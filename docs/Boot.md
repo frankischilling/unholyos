@@ -5139,8 +5139,11 @@ TempleOS reference use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and
 512 MiB. The test driver boots each ISO with
 `-machine pc -cpu qemu64 -m 512 -boot d -cdrom <iso> -display none
 -monitor none -serial file:<log> -qmp stdio -no-reboot`. The reference
-run also uses GDB to upload the HolyC fixture. Booting the raw renderer
-on a VGA text-mode console remains unverified.
+run also uses GDB to upload the HolyC fixture. The startup test harness
+sends Adam's fixture traces to serial through a temporary key device
+so the traces leave the demo frames intact. It removes the device
+before the terminal starts. Booting the raw renderer on a VGA
+text-mode console remains unverified.
 
 ## Subsystem map
 
