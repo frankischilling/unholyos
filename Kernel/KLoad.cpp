@@ -180,6 +180,8 @@ void SysTryHC(), SysUntryHC(), ThrowHC(), PutExceptHC(), YorNHC();
 void ChkCodePtrHC(), ChkOnStkHC(), UnusedStkHC(), CallerHC(), TaskCallerHC();
 void StkRepHC(), CallerRepHC();
 void RawPrintHC(), RawDHC(), RawDmHC(), TaskRegAddrHC(), RawDrHC(), DrHC();
+void BptFindHC(), BptSHC(), BptRHC(), BHC(), B2HC(), GHC(), G2HC(), SHC(),
+    PanicHC(), DbgHC(), ExitHC(), HelpHC(), DocTopHC();
 void BreakHC(), BreakLockHC(), BreakUnlockHC();
 void StrPrintJoinHC(), StrPrintHC(), CatPrintHC(), MStrPrintHC(), PrintHC();
 void PrintErrHC(), PrintWarnHC(), PutCharsHC(), IsRawHC(), DefineLstLoadHC();
@@ -311,6 +313,7 @@ void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
 void CPURepHC(), PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
 void tSHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
 void SndHC(), ScrnCastHC(), SndRstHC(), BeepHC(), MuteHC(), IsMuteHC();
+void SilentHC(), IsSilentHC();
 void SndShiftHC(), AUWriteHC();
 void SawHC(), FullSawHC(), CawHC(), FullCawHC(), TriHC(), FullTriHC();
 void SndTaskEndCBHC(), tMHC(), BeatHC(), MusicSetOctaveHC(), MusicSetMeterHC();
@@ -1185,6 +1188,16 @@ bool LoadKernel(CTask &task)
       {"TaskRegAddr", reinterpret_cast<uintptr_t>(TaskRegAddrHC)},
       {"RawDr", reinterpret_cast<uintptr_t>(RawDrHC)},
       {"Dr", reinterpret_cast<uintptr_t>(DrHC)},
+      {"BptFind", reinterpret_cast<uintptr_t>(BptFindHC)},
+      {"BptS", reinterpret_cast<uintptr_t>(BptSHC)},
+      {"BptR", reinterpret_cast<uintptr_t>(BptRHC)},
+      {"B", reinterpret_cast<uintptr_t>(BHC)},
+      {"B2", reinterpret_cast<uintptr_t>(B2HC)},
+      {"G", reinterpret_cast<uintptr_t>(GHC)},
+      {"G2", reinterpret_cast<uintptr_t>(G2HC)},
+      {"S", reinterpret_cast<uintptr_t>(SHC)},
+      {"Panic", reinterpret_cast<uintptr_t>(PanicHC)},
+      {"Dbg", reinterpret_cast<uintptr_t>(DbgHC)},
       {"ClassRep2", reinterpret_cast<uintptr_t>(ClassRep2HC)},
       {"ClassRep", reinterpret_cast<uintptr_t>(ClassRepHC)},
       {"ClassRepD", reinterpret_cast<uintptr_t>(ClassRepDHC)},
@@ -1265,6 +1278,7 @@ bool LoadKernel(CTask &task)
       {"BreakLock", reinterpret_cast<uintptr_t>(BreakLockHC)},
       {"BreakUnlock", reinterpret_cast<uintptr_t>(BreakUnlockHC)},
       {"YorN", reinterpret_cast<uintptr_t>(YorNHC)},
+      {"Help", reinterpret_cast<uintptr_t>(HelpHC)},
       {"StrPrintJoin", reinterpret_cast<uintptr_t>(StrPrintJoinHC)},
       {"StrPrint", reinterpret_cast<uintptr_t>(StrPrintHC)},
       {"CatPrint", reinterpret_cast<uintptr_t>(CatPrintHC)},
@@ -1289,7 +1303,7 @@ bool LoadKernel(CTask &task)
       {"_YIELD", reinterpret_cast<uintptr_t>(_YIELD)},
       {"_TASK_END_NOW", reinterpret_cast<uintptr_t>(_TASK_END_NOW)},
       {"Spawn", reinterpret_cast<uintptr_t>(SpawnHC)},
-      {"Exit", reinterpret_cast<uintptr_t>(Exit)},
+      {"Exit", reinterpret_cast<uintptr_t>(ExitHC)},
       {"TaskValidate", reinterpret_cast<uintptr_t>(TaskValidateHC)},
       {"Kill", reinterpret_cast<uintptr_t>(KillHC)},
       {"Suspend", reinterpret_cast<uintptr_t>(SuspendHC)},
@@ -1538,6 +1552,8 @@ bool LoadKernel(CTask &task)
       {"Beep", reinterpret_cast<uintptr_t>(BeepHC)},
       {"Mute", reinterpret_cast<uintptr_t>(MuteHC)},
       {"IsMute", reinterpret_cast<uintptr_t>(IsMuteHC)},
+      {"Silent", reinterpret_cast<uintptr_t>(SilentHC)},
+      {"IsSilent", reinterpret_cast<uintptr_t>(IsSilentHC)},
       {"IsRaw", reinterpret_cast<uintptr_t>(IsRawHC)},
       {"Raw", reinterpret_cast<uintptr_t>(RawHC)},
       {"RawPutChar", reinterpret_cast<uintptr_t>(RawPutCharHC)},
@@ -1628,6 +1644,7 @@ bool LoadKernel(CTask &task)
       {"DocLock", reinterpret_cast<uintptr_t>(DocLockHC)},
       {"DocUnlock", reinterpret_cast<uintptr_t>(DocUnlockHC)},
       {"DocEntryRun", reinterpret_cast<uintptr_t>(DocEntryRunHC)},
+      {"DocTop", reinterpret_cast<uintptr_t>(DocTopHC)},
       {"DocBottom", reinterpret_cast<uintptr_t>(DocBottomHC)},
       {"DocCenter", reinterpret_cast<uintptr_t>(DocCenterHC)},
       {"DocCollapse", reinterpret_cast<uintptr_t>(DocCollapseHC)},

@@ -116,6 +116,16 @@ extern "C" uint64_t YorNCpp()
   }
 }
 
+extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
+
+extern "C" void HelpCpp()
+{
+  if (IsDbgModeCpp())
+    DbgHelp();
+  else
+    PopUpCpp("Type(\"::/Doc/HelpIndex.DD\");DocTop;View;", nullptr, nullptr);
+}
+
 extern "C" int64_t LstMatchCpp(const uint8_t *needle, const uint8_t *list,
                                uint64_t flags);
 

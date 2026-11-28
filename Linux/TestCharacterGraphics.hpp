@@ -165,7 +165,7 @@ struct CModuleFile
 
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
-  None, Progress, DictionaryInstall, DictionaryGenerator, DictionaryGeneratorHolyC,
+  None, Progress, Debugger, DictionaryInstall, DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
   ExternImportOption, ExternImportOptionJIT,
@@ -639,6 +639,109 @@ static void DriveCharacterGraphics(
     std::cout << startup_output << '\n';
   }
   cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  if (desktop == CDesktopTest::Debugger) {
+    constexpr size_t cols = 80, rows = 60, font_size = 256 * 8;
+    constexpr size_t raw_size = cols * rows * 8;
+    cmd(R"("DBGADDR %X %X %X\n",text.raw_scrn_image,text.font,&Fs->fault_num;)");
+    const auto state = addresses("DBGADDR ", {raw_size, font_size, 8});
+    cmd("U8 dbg_restored;");
+    cmd(R"("DBGSTATE %X %X %X\n",&text.raw_col,&Fs->rip,&dbg_restored;)");
+    const auto saved = addresses("DBGSTATE ", {8, 8, 1});
+    auto save_memory = [&](uint64_t addr, size_t size, const char *name) {
+      auto dest = dir / name;
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(addr) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + dest.string() + R"("}})");
+      auto bytes = FileRead(dest);
+      Check(bytes.size() == size, "Incomplete raw debugger capture");
+      return bytes;
+    };
+    auto font = save_memory(state[1], font_size, "debugger-font.bin");
+    // RawPutChar reverses the bits of each font row before writing VRAM.
+    for (auto &row : font) {
+      auto bits = ((row & 0x55) << 1) | ((row & 0xAA) >> 1);
+      bits = ((bits & 0x33) << 2) | ((bits & 0xCC) >> 2);
+      row = uint8_t((bits << 4) | (bits >> 4));
+    }
+    auto match_text = [&](const Bytes &screen, std::string_view wanted,
+                          size_t x, size_t y) {
+      for (size_t i = 0; i < wanted.size(); ++i)
+        for (size_t j = 0; j < 8; ++j)
+          if (screen[(y * 8 + j) * cols + x + i] !=
+              font[uint8_t(wanted[i]) * 8 + j])
+            return false;
+      return true;
+    };
+    auto has_text = [&](const Bytes &screen, std::string_view wanted) {
+      for (size_t y = 0; y < rows; ++y)
+        for (size_t x = 0; x + wanted.size() <= cols; ++x)
+          if (match_text(screen, wanted, x, y))
+            return true;
+      return false;
+    };
+    auto wait_raw = [&](std::string_view text, int64_t fault) {
+      for (unsigned attempt = 0; attempt < 260; ++attempt) {
+        if (ReadPhysical<1>(vm, state[2])[0] == uint64_t(fault)) {
+          const auto cursor = ReadPhysical<1>(vm, saved[0])[0];
+          const auto col = cursor % cols;
+          if (col == prompt.size() || col == prompt.size() + 1) {
+            const auto raw = save_memory(state[0], raw_size, "debugger-raw.bin");
+            if (match_text(raw, prompt, 0, cursor / cols % rows) &&
+                has_text(raw, text))
+              return;
+          }
+        }
+        std::this_thread::sleep_for(35ms);
+      }
+      snapshot("debugger-timeout");
+      throw std::runtime_error("Missing debugger output: " + std::string(text));
+    };
+    cmd(R"(U0 DbgProbe() {Silent;Dbg("Debugger context",7);)"
+        R"(dbg_restored=IsSilent && IsDbgMode==0 && IsRaw==0;Silent(0);})");
+    cmd("DbgProbe;");
+    wait_raw("TempleOS Debugger", 0x32);
+    wait_raw("!!! Debugger context0000000000000007 !!!", 0x32);
+    snapshot("debugger-entry");
+    cmd("Help;");
+    wait_raw("//Resume execution.", 0x32);
+    snapshot("debugger-help");
+    cmd("G;");
+    auto wait_state = [&](uint8_t value, const char *error) {
+      for (unsigned attempt = 0; attempt < 180; ++attempt) {
+        if (ReadPhysical<1>(vm, saved[2], 'b')[0] == value)
+          return;
+        std::this_thread::sleep_for(30ms);
+      }
+      snapshot("debugger-state-timeout");
+      throw std::runtime_error(error);
+    };
+    wait_state(1, "Debugger did not restore the console state");
+
+    cmd("U0 DbgProbeLeaf() {dbg_restored=dbg_restored+2;}");
+    cmd("B(&DbgProbeLeaf);DbgProbeLeaf;dbg_restored=dbg_restored+4*(B2==0);");
+    wait_raw("Fault:0x03", 3);
+    const auto break_rip = ReadPhysical<1>(vm, saved[1])[0];
+    Check(in_memory(break_rip, 15), "Invalid saved breakpoint address");
+    snapshot("debugger-breakpoint");
+    cmd(R"(_RAX=0x12345678;"DBGREG %d\n",_RAX==0x12345678 && _RIP==&DbgProbeLeaf;)");
+    wait_raw("DBGREG 1", 3);
+    cmd("G;");
+    wait_raw("Do one of the following, first:", 3);
+    cmd("S;");
+    wait_raw("Fault:0x01", 1);
+    const auto step_rip = ReadPhysical<1>(vm, saved[1])[0];
+    Check(step_rip > break_rip && step_rip - break_rip <= 15,
+          "Single step did not advance the saved instruction pointer");
+
+    std::this_thread::sleep_for(650ms);
+    wait_raw("Fault:0x01", 1);
+    snapshot("debugger-step");
+    cmd("G2;");
+    wait_state(7, "Debugger did not resume the function and clear its breakpoints");
+    snapshot("debugger-resumed");
+    std::cout << "Debugger entry, breakpoint, single-step and resume passed\n";
+    return;
+  }
   const bool forward_warning = desktop == CDesktopTest::CompilerForwardWarning;
   const bool header_warning = desktop == CDesktopTest::CompilerHeaderWarning;
   const bool compiler_warning = desktop == CDesktopTest::CompilerWarning ||

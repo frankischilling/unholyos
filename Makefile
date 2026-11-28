@@ -1007,6 +1007,12 @@ test-raw-reports: $(RAW_REPORT_TEST_ISO) $(BOOT_TEST)
 
 test: test-raw-reports
 
+.PHONY: test-debugger
+test-debugger: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --debugger "$(QEMU)" $(ISO)
+
+test: test-debugger
+
 .PHONY: test-registry
 test-registry: $(REGISTRY_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --registry "$(QEMU)" $(REGISTRY_TEST_ISO)

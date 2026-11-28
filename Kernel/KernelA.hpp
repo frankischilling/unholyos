@@ -174,7 +174,8 @@ static_assert(sizeof(CPCIDev) == 0x30 &&
               offsetof(CPCIDev, sub_code) == 0x18 &&
               offsetof(CPCIDev, vendor_str) == 0x20);
 
-constexpr unsigned I_DIV_ZERO = 0, I_NMI = 2, I_TIMER = 0x20, I_KBD = 0x21,
+constexpr unsigned I_DIV_ZERO = 0, I_SINGLE_STEP = 1, I_NMI = 2, I_BPT = 3,
+                   I_PAGE_FAULT = 14, I_TIMER = 0x20, I_KBD = 0x21,
                    I_MS = 0x2C;
 constexpr unsigned I_MP_CRASH = 0x30, I_WAKE = 0x31, I_DBG = 0x32;
 
@@ -1695,13 +1696,22 @@ static_assert(sizeof(CJob) == 0x70 && offsetof(CJob, aux1) == 0x48 &&
 static_assert(sizeof(CJobCtrl) == 0x28 && offsetof(CJobCtrl, next_done) == 0x10 &&
               offsetof(CJobCtrl, flags) == 0x20);
 
+struct CBpt
+{
+  CBpt *next;
+  uint8_t *addr, val, pad[7];
+};
+static_assert(sizeof(CBpt) == 24 && offsetof(CBpt, addr) == 8 &&
+              offsetof(CBpt, val) == 16);
+
 constexpr uint32_t TASKF_KILL_TASK = 1 << 1, TASKF_SUSPENDED = 1 << 2,
                    TASKF_IDLE = 1 << 3, TASKF_CMD_LINE_PMT = 1 << 4,
                    TASKF_INPUT_FILTER_TASK = 1 << 5, TASKF_FILTER_INPUT = 1 << 6,
-                   TASKF_HAS_SONG = 1 << 7, TASKF_AWAITING_MSG = 1 << 9,
+                   TASKF_HAS_SONG = 1 << 7, TASKF_DISABLE_BPTS = 1 << 8,
+                   TASKF_AWAITING_MSG = 1 << 9,
                    TASKF_BREAK_LOCKED = 1 << 10,
                    TASKF_PENDING_BREAK = 1 << 11, TASKF_BREAK_TO_SHIFT_ESC = 1 << 12,
-                   TASKF_NONTIMER_RAND = 1 << 14;
+                   TASKF_KILL_AFTER_DBG = 1 << 13, TASKF_NONTIMER_RAND = 1 << 14;
 constexpr int64_t DYING_JIFFIES = JIFFY_FREQ / 5;
 
 struct [[gnu::may_alias]] CTaskDying
@@ -1877,7 +1887,8 @@ static_assert(offsetof(CCPU, cpu_flags) == 0x10 &&
               offsetof(CCPU, idle_pt_hits) == 0x20);
 static_assert(offsetof(CCPU, total_jiffies) == 0x30 &&
               offsetof(CCPU, swap_cnter) == 0x50);
-static_assert(offsetof(CTask, stk) == 0x310 && sizeof(CTask) == 0x4A8);
+static_assert(offsetof(CTask, stk) == 0x310 &&
+              offsetof(CTask, bpt_lst) == 0x390 && sizeof(CTask) == 0x4A8);
 static_assert(offsetof(CTask, last_except) == 0x320 &&
               offsetof(CTask, catch_except) == 0x378);
 static_assert(offsetof(CSysFixedArea, adam) == 0x300);

@@ -25,6 +25,7 @@ uint64_t sys_os_version = __builtin_bit_cast(uint64_t, 5.030);
 uint8_t *rev_bits_table, *set_bits_table;
 uint64_t *pow10_I64;
 CExt *ext;
+char *(*fp_getstr2)(int64_t flags);
 
 extern "C" {
 uint64_t MEM_HEAP_LIMIT;

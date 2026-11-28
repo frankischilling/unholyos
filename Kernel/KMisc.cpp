@@ -273,6 +273,20 @@ extern "C" uint64_t IsMuteCpp()
   return __atomic_load_n(&sys_semas[SEMA_MUTE].flags, __ATOMIC_RELAXED) & 1;
 }
 
+extern "C" uint64_t SilentCpp(uint8_t val)
+{
+  auto &flags = CurrentTask()->display_flags;
+  const auto old = val
+      ? __atomic_fetch_or(&flags, DISPLAYF_SILENT, __ATOMIC_RELAXED)
+      : __atomic_fetch_and(&flags, ~DISPLAYF_SILENT, __ATOMIC_RELAXED);
+  return (old & DISPLAYF_SILENT) != 0;
+}
+
+extern "C" uint64_t IsSilentCpp()
+{
+  return (CurrentTask()->display_flags & DISPLAYF_SILENT) != 0;
+}
+
 extern "C" uint64_t SingleUserCpp(uint8_t val)
 {
   auto &flags = sys_semas[SEMA_SINGLE_USER].flags;
