@@ -489,8 +489,20 @@ static size_t Ui(char *buf,const uint8_t *rip,size_t available,
   char instruction[384];
   auto n=UiDecode(instruction,sizeof(instruction),rip,available,seg_size,jump);
   CUiOut out{buf,1024};
+  if (!just_ins && n && !IsRawCpp()) {
+    const uint64_t addr=reinterpret_cast<uintptr_t>(rip);
+    if (auto *src=SrcEdLink(addr,1)) {
+      const uint64_t args[]{addr,reinterpret_cast<uintptr_t>(src)};
+      if (auto *link=StrPrintJoin(nullptr,"$LK,\"%p\",A=\"%s\"$",2,args)) {
+        out.Text(link);
+        out.Ch('\n');
+        Free(link);
+      }
+      Free(src);
+    }
+  }
   if (just_ins) out.Text(instruction);
-  else for (size_t i=0;i<n;i+=6) {
+  else for (size_t i=0;i<n && i<12;i+=6) {
     uint64_t addr=reinterpret_cast<uintptr_t>(rip+i);
     auto *location=StrPrintJoin(nullptr,"%24tp ",1,&addr);
     if (location) {
@@ -524,26 +536,30 @@ extern "C" const uint8_t *UCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
   if (!rip) return rip;
   if (seg_size==16)
     PrintWarnCpp("16-bit unassembly is not well supported.\n",0,nullptr,nullptr);
+  PutS("$HL,1$");
   while (cnt>0) {
     --cnt;
     UiCpp(buf,&rip,seg_size,nullptr,false);
     PutS(buf);
   }
+  PutS("$HL,0$");
   return rip;
 }
 
 extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
 {
-  if (!rip || cnt<=0) return 0;
+  if (!rip) return 0;
   if (seg_size==16)
     PrintWarnCpp("16-bit unassembly is not well supported.\n",0,nullptr,nullptr);
   if (seg_size!=16 && seg_size!=32 && seg_size!=64) seg_size=64;
   int64_t i=0,jump=-1;
   char buf[1024];
+  PutS("$HL,1$");
   while (cnt>0) {
     auto n=Ui(buf,rip,cnt,seg_size,jump,false);
     if (!n) break;
     PutS(buf); rip+=n; cnt-=n; ++i;
   }
+  PutS("$HL,0$");
   return i;
 }

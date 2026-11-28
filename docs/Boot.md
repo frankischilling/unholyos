@@ -4271,6 +4271,25 @@ The compiler loader contract now includes `Ui`, `U` and `Un` among its
 twelve public HolyC entry points. Operand families and source-link
 formatting beyond the fixtures remain unverified.
 
+## Disassembly listings
+
+`UAsmListingProbe.HC` compiles a HolyC function from the RAM drive
+and finds an instruction with a source line. It checks the link at
+the start of a full listing, the instruction-only and raw modes, and
+the two byte columns for a ten-byte instruction. It also saves the
+DolDoc output from `U` and `Un` and checks its source link and
+highlight commands. The expected result is `UAsm listing 1F`.
+
+```sh
+make -j6 test-uasm
+make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-uasm
+build/Linux/TestBoot --uasm-listing-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/uasm-listing-reference
+```
+
+The test uses `uasm-test.iso` and the same QEMU settings as the opcode
+order probe.
+
 ## Original Adam math source
 
 `Adam/AMath.HC` is preserved byte-for-byte from the pinned reference

@@ -19,4 +19,5 @@ I64 UANative()
   if (Un(ua_bad+2,3)==3 && Un(ua_prefix,1)==1 && Un(ua_bad,0)==0) res|=32;
   return res;
 }
-"UAsm native %X\n",UANative;
+I64 ua_native_checks=UANative;
+"\nUAsm native %X\n",ua_native_checks;
