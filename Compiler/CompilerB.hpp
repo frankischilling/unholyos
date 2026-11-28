@@ -22,6 +22,43 @@ public:
   {
   }
 
+  void SourceMap(CDbgInfo &info,uint32_t base)
+  {
+    source_lines=reinterpret_cast<uint32_t *>(
+        reinterpret_cast<uint8_t *>(&info)+offsetof(CDbgInfo,body));
+    source_min=info.min_line;
+    source_max=info.max_line;
+    source_base=base;
+  }
+
+  void RecordSourceLine()
+  {
+    if (source_line && !*source_line)
+      *source_line=source_base+source_offset;
+  }
+
+  class CSourceLine
+  {
+  public:
+    CSourceLine(CCodeOut &out,uint32_t line)
+        : out(out), previous(out.source_line)
+    {
+      if (out.source_lines)
+        out.SetSourceLine(out.source_min<=line && line<=out.source_max
+            ? out.source_lines+(line-out.source_min) : nullptr);
+    }
+
+    ~CSourceLine()
+    {
+      if (out.source_lines)
+        out.SetSourceLine(previous);
+    }
+
+  private:
+    CCodeOut &out;
+    uint32_t *previous;
+  };
+
   template <class... T> void Bytes(T... bytes)
   {
     (Byte(static_cast<uint8_t>(bytes)), ...);
@@ -327,6 +364,14 @@ public:
   size_t size = 0;
 
 private:
+  void SetSourceLine(uint32_t *line)
+  {
+    // Finish the range emitted by the current node before changing scope.
+    if (source_offset!=size) RecordSourceLine();
+    source_line=line;
+    source_offset=size;
+  }
+
   void Byte(uint8_t byte)
   {
     if (buf)
@@ -337,6 +382,9 @@ private:
   uint8_t *buf;
   CAOT *aot;
   const COptRegPlan &locals;
+  uint32_t *source_lines=nullptr,*source_line=nullptr;
+  uint32_t source_min=0,source_max=0,source_base=0;
+  size_t source_offset=0;
 };
 
 

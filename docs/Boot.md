@@ -5064,6 +5064,13 @@ function and its source link from the parent when debugger mode is set.
 The TempleOS AOT project includes its kernel type declarations before
 the shared module source.
 
+`Linux/Fixtures/ExprMapProbe.HC` checks three call operands on separate
+lines of one return expression. For both JIT code and a guest-built
+module, it verifies distinct addresses, looks up all three line numbers,
+and checks the editor link for the middle operand. It reports
+`Expression JIT 7` and `Expression AOT 7` on both native builds and the
+pinned reference.
+
 ```sh
 make -j8 BUILD=build/gcc test-source-map
 make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-source-map

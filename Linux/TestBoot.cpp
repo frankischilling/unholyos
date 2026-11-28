@@ -7203,6 +7203,8 @@ int main(int argc, char **argv)
       } else if (!reference && source_map) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SourceMapProbe.HC",
                               "SourceMapProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ExprMapProbe.HC",
+                              "ExprMapProbe.HC");
       } else if (!reference && help_idx) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/HelpIdxProbe.HC",
                               "HelpIdxProbe.HC");

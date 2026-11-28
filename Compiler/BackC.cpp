@@ -29,6 +29,7 @@ static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &target,CMemOp op,
                         unsigned depth,unsigned stack_slots)
 {
+  CCodeOut::CSourceLine line(out,target.line_num);
   const auto &addr=target.address;
   if (!addr.valid) {
     if (!Emit(out,code,target.left,depth,stack_slots)) return false;
@@ -62,6 +63,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (depth >= 512)
     return false;
   const auto &node = code[index];
+  CCodeOut::CSourceLine line(out,node.line_num);
   auto op = node.code;
   if (op == IC_GET_RFLAGS) {
     out.Bytes(0x9C, 0x58); // PUSHFQ; POP RAX
@@ -444,22 +446,19 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
 }
 
 static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
-                     unsigned stack_slots, uint32_t *lines, uint32_t base)
+                     unsigned stack_slots)
 {
   auto *code = coc.code;
   for (auto i = coc.first; i != NO_IC; i = code[i].next) {
     auto &node = code[i];
-    if (lines && node.line_num >= coc.min_line && node.line_num <= coc.max_line) {
-      auto &addr = lines[node.line_num - coc.min_line];
-      if (!addr)
-        addr = base + out.size;
-    }
+    CCodeOut::CSourceLine line(out,node.line_num);
     switch (node.code) {
     case IC_ASM:
       if (!out.Asm(*reinterpret_cast<CAsm *>(node.data)))
         return false;
       break;
     case IC_LABEL:
+      out.RecordSourceLine();
       node.data = out.size;
       break;
     case IC_JMP:
@@ -472,9 +471,11 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
       out.LabelBranch(node,node.code,code[node.right].data);
       break;
     case IC_SUB_ENTRY:
+      out.RecordSourceLine();
       ++stack_slots;
       break;
     case IC_CATCH_ENTRY:
+      out.RecordSourceLine();
       node.data = stack_slots;
       stack_slots = 1; // TestExcept enters the handler on its aligned stack.
       break;
@@ -515,8 +516,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
 }
 
 static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
-                         CRawType type, const CHashFun *fun,
-                         uint32_t *lines = nullptr, uint32_t base = 0)
+                         CRawType type, const CHashFun *fun)
 {
   unsigned stack_slots = 0;
   if (fun) {
@@ -527,7 +527,7 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
     stack_slots = 1+out.LocalsEnter();
   }
   if (root == NO_IC) {
-    if (!EmitBody(out, coc, type, stack_slots, lines, base))
+    if (!EmitBody(out, coc, type, stack_slots))
       return false;
   } else {
     if (!Emit(out, coc.code, root, 0, stack_slots))
@@ -595,7 +595,6 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   if (!result)
     return nullptr;
   CDbgInfo *dbg_info = nullptr;
-  uint32_t *lines = nullptr;
   const uint32_t base = aot ? aot->size : reinterpret_cast<uintptr_t>(result);
   if (fun && coc.min_line) {
     const CDbgInfo info{coc.min_line, coc.max_line, {}};
@@ -606,13 +605,15 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
     }
     dbg_info->min_line = info.min_line;
     dbg_info->max_line = info.max_line;
-    lines = reinterpret_cast<uint32_t *>(
+    auto *lines = reinterpret_cast<uint32_t *>(
         reinterpret_cast<uint8_t *>(dbg_info) + offsetof(CDbgInfo, body));
     lines[0] = base;
     lines[info.max_line - info.min_line + size_t{1}] = base + total_size;
   }
   CCodeOut out(result, aot, locals);
-  if (!EmitFunction(out, coc, root, type, fun, lines, base) || out.failed ||
+  if (dbg_info)
+    out.SourceMap(*dbg_info,base);
+  if (!EmitFunction(out, coc, root, type, fun) || out.failed ||
       out.size!=size.size ||
       (coc.asm_first && !AsmPublish(*coc.asm_first, result))) {
     Free(dbg_info);
