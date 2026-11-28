@@ -242,6 +242,11 @@ extern "C" {
 uint32_t sys_ctrl_alt_flags;
 }
 
+static void CtrlAltDel(int64_t)
+{
+  __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_DEL, __ATOMIC_RELAXED);
+}
+
 void CtrlAltC(int64_t)
 {
   __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_C, __ATOMIC_RELAXED);
@@ -270,6 +275,10 @@ extern "C" void CtrlAltXCpp(int64_t)
 void KbdCtrlAltKey(int64_t sc)
 {
   const auto code = uint8_t(sc);
+  if (code == SC_DELETE && !(sc & SCF_SHIFT)) {
+    CtrlAltDel(sc);
+    return;
+  }
   auto ch = code == SC_TAB ? 'n' : ScanCode2CharCpp(code);
   if (ch < 'a' || ch > 'z' || !keydev.fp_ctrl_alt_cbs)
     return;

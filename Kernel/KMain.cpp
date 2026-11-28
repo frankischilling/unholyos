@@ -3,6 +3,8 @@
 #include "../Linux/BootProbe.hpp"
 #include "KernelB.hpp"
 
+extern "C" [[noreturn]] void SysHlt();
+
 static bool SysGlblsInit()
 {
   uint32_t eax = 1, ebx, ecx = 0, edx;
@@ -104,6 +106,16 @@ static void TimersInit()
     cnts.HPET_kHz_freq = 0;
     cnts.HPET_initial = 0;
   }
+}
+
+extern "C" [[noreturn]] void RebootCpp()
+{
+  asm volatile("cli; movw $0,0x472" : : : "memory");
+  OutU8(0x70, 0x8F);
+  OutU8(0x71, 0);
+  OutU8(0x70, 0);
+  OutU8(0x92, InU8(0x92) | 1);
+  SysHlt();
 }
 
 extern "C" void KMainCpp()

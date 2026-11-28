@@ -1381,6 +1381,16 @@ The reference calls it through `EXT_WIN_TO_TOP`. Ctrl-Alt-X selects the
 next task and passes the former focus task through the regular task-end
 path. The native kill helper guards the window manager and Seth task.
 
+`Kernel/KMain.cpp` implements `Reboot` from `Kernel/KMain.HC`. It
+disables interrupts, clears the BIOS reset flag and the CMOS shutdown
+code, and requests a hardware reset through port `0x92`. Shift-Delete
+with Ctrl and Alt held follows the regular keyboard path. Ctrl-Alt-Delete
+sets the scheduler flag, which core 0 consumes before focus, kill, or
+break. The kernel currently starts only core 0. Halting other cores
+through the reference's `MPHalt` path still needs multiprocessor support.
+`Adam/Training.cpp` lists the Delete and Tab aliases before the
+letter callbacks, following `KeyMapCtrlAltFamily` in `Adam/Training.HC`.
+
 ## Kernel memory dumps
 
 `Kernel/KDbg.cpp` translates `D`, `Dm`, and `Da` from `Kernel/KDbg.HC`.

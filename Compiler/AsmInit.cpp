@@ -3698,6 +3698,7 @@ static bool CmpRuntimeHeaders(CHashTable *table)
       {"ScanMsg", I64, FF_RET1, {{"_arg1", I64Ptr, true}, {"_arg2", I64Ptr, true}, {"mask", I64, true, ~uint64_t{1}}, {"task", TaskPtr, true}}},
       {"GetMsg", I64, FF_RET1, {{"_arg1", I64Ptr, true}, {"_arg2", I64Ptr, true}, {"mask", I64, true, ~uint64_t{1}}, {"task", TaskPtr, true}}},
       {"Yield", U0, FF_RET1, {}, "_YIELD"},
+      {"Reboot", U0, FF_RET1, {}},
       {"Spawn",
        TaskPtr,
        FF_RET1,

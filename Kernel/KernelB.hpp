@@ -169,6 +169,7 @@ extern "C" [[noreturn]] void SrvTaskContCpp();
 extern "C" void InputFilterTaskHC();
 extern "C" uint64_t SingleUserCpp(uint8_t val);
 extern "C" [[noreturn]] void Exit();
+extern "C" [[noreturn]] void RebootCpp();
 void UserTaskCont();
 extern "C" void GCpp(uintptr_t ip, CTask *task);
 void DbgHelp();

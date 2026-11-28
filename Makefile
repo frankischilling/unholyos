@@ -1020,6 +1020,12 @@ test-task-shortcuts: $(ISO) $(BOOT_TEST)
 
 test: test-task-shortcuts
 
+.PHONY: test-reboot
+test-reboot: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --reboot "$(QEMU)" $(ISO)
+
+test: test-reboot
+
 .PHONY: test-registry
 test-registry: $(REGISTRY_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --registry "$(QEMU)" $(REGISTRY_TEST_ISO)
