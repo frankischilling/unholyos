@@ -268,6 +268,7 @@ static_assert(sizeof(CHashFun) == 168 && offsetof(CHashFun, cls) == 0 &&
               offsetof(CHashFun, exe_addr) == 152 &&
               offsetof(CHashFun, ext_lst) == 160);
 CHashFun *PrsFunNew();
+constexpr int8_t REG_REGS_NUM = 16;
 constexpr int8_t REG_UNDEF = INT8_MIN, REG_NONE = 32, REG_ALLOC = 33;
 bool PrsReg(CCmpCtrl &cc, int8_t &reg);
 struct CPrsDeclarator

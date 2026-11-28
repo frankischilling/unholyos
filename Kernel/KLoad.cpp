@@ -94,7 +94,8 @@ void CdHC(), IsDirHC(), DirHC(), PutDirLinkHC(), FilesFindHC(), FileFindHC(),
     FilesFindMatchHC(), DirEntryDelHC(), DirEntryDel2HC(), DirTreeDelHC(), DirTreeDel2HC();
 void DirContextNewHC(), DirContextDelHC(), Str2I64HC(), StrScanHC();
 void Str2DateHC(), GetI64HC(), GetF64HC(), GetDateHC();
-void Str2F64HC(), ChkPtrHC(), ClassRep2HC(), ClassRepHC(), ClassRepDHC();
+void Str2F64HC(), ChkPtrHC(), ClassRep2HC(), ClassRepHC(), ClassRepDHC(),
+    FunRepHC(), UfHC();
 void DHC(), DmHC(), DaHC();
 void DocMaxHC(), DocDataFmtHC(), DocDataScanHC();
 void DocFormHC(), DocEdHC(), DocFormFwdHC(), DocFormBwdHC(), ViewHC(),
@@ -1187,6 +1188,8 @@ bool LoadKernel(CTask &task)
       {"ClassRep2", reinterpret_cast<uintptr_t>(ClassRep2HC)},
       {"ClassRep", reinterpret_cast<uintptr_t>(ClassRepHC)},
       {"ClassRepD", reinterpret_cast<uintptr_t>(ClassRepDHC)},
+      {"FunRep", reinterpret_cast<uintptr_t>(FunRepHC)},
+      {"Uf", reinterpret_cast<uintptr_t>(UfHC)},
       {"DocMax", reinterpret_cast<uintptr_t>(DocMaxHC)},
       {"DocDataFmt", reinterpret_cast<uintptr_t>(DocDataFmtHC)},
       {"DocDataScan", reinterpret_cast<uintptr_t>(DocDataScanHC)},

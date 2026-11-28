@@ -1257,6 +1257,12 @@ allow the original `Demo/LastClass.HC` to run unchanged. `CTask` reflection
 still covers only the implemented member declarations; native reports
 therefore need not have the reference's number of nested records.
 
+`FunRep` reports argument and local locations from the compiler's function
+record. With a frame and a task, it copies the frame and overlays the task's
+saved registers before calling `ClassRep`. `Uf` uses the debug map's final
+entry to find the code length, then calls `Un` and prints the length. It calls
+`U` for a symbol without a debug map.
+
 `Adam/DolDoc/DocForm.cpp` follows `DocForm.HC` for metadata-driven form
 construction, navigation, bound data formatting and scanning, list fields,
 checkboxes, and reallocated string fields. `DocEd.cpp` handles modal editing

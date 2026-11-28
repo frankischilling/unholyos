@@ -4000,12 +4000,16 @@ constexpr CTextProbe uasm_operand_probe{
     "OPERAND 1F 4 [ENTER|I16 0010]\n"
     "UAsm operands done\n", {}, true};
 
+constexpr CTextProbe uasm_funrep_probe{
+    "uasm-funrep", "/FunRepProbe.HC", "", "Function report ", "Function report ",
+    "Function report 1F\n", {}, true};
+
 constexpr CTextProbe uasm_probes[]{
     {"uasm","/UAsmProbe.HC","","UAsm probe ","UAsm probe ",
      "UAsm probe FFF\n",{},true},
     {"uasm-native","/UAsmNativeProbe.HC","","UAsm native ","UAsm native ",
      "UAsm native 3F\n",{},true},
-    uasm_order_probe,uasm_listing_probe,uasm_operand_probe};
+    uasm_order_probe,uasm_listing_probe,uasm_operand_probe,uasm_funrep_probe};
 constexpr CTextProbe uasm_aot_probes[]{
     {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","UAsm AOT load ",
      "UAsm AOT compile 0\nUAsm probe FFF\nUAsm AOT load 1\n",{},true}};
@@ -8056,6 +8060,8 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--uasm-listing-reference" ||
        std::string_view(argv[1]) == "--uasm-operand" ||
        std::string_view(argv[1]) == "--uasm-operand-reference" ||
+       std::string_view(argv[1]) == "--uasm-funrep" ||
+       std::string_view(argv[1]) == "--uasm-funrep-reference" ||
        std::string_view(argv[1]) == "--uasm-reference" ||
        std::string_view(argv[1]) == "--uasm-aot" ||
        std::string_view(argv[1]) == "--storage-services" ||
@@ -8152,6 +8158,7 @@ int main(int argc, char **argv)
     bool uasm_order=std::string_view(argv[1]).starts_with("--uasm-order");
     bool uasm_listing=std::string_view(argv[1]).starts_with("--uasm-listing");
     bool uasm_operand=std::string_view(argv[1]).starts_with("--uasm-operand");
+    bool uasm_funrep=std::string_view(argv[1]).starts_with("--uasm-funrep");
     bool storage_services_probe =
         std::string_view(argv[1]).starts_with("--storage-services");
     bool cluster_entry_probe =
@@ -8241,6 +8248,8 @@ int main(int argc, char **argv)
       text_probes=std::span<const CTextProbe>(&uasm_listing_probe,1);
     else if (uasm_operand)
       text_probes=std::span<const CTextProbe>(&uasm_operand_probe,1);
+    else if (uasm_funrep)
+      text_probes=std::span<const CTextProbe>(&uasm_funrep_probe,1);
     else if (uasm_probe)
       text_probes=uasm_aot?std::span<const CTextProbe>(uasm_aot_probes):
                           std::span<const CTextProbe>(uasm_probes);
@@ -8592,6 +8601,7 @@ int main(int argc, char **argv)
               << " --uasm-order[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-listing[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-operand[-reference] qemu image.iso [capture-dir]\n"
+              << " --uasm-funrep[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-aot qemu image.iso [capture-dir]\n"
               << " --storage-services[-reference] qemu image.iso [capture-dir]\n"
               << " --cluster-entry[-reference] qemu image.iso [capture-dir]\n"

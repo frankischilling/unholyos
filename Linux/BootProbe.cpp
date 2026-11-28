@@ -2234,6 +2234,7 @@ void BootProbe()
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmOrderProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmListingProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmOperandProbe.HC");
+      BootFileProgramReport(*adam_task->cur_dv,"/FunRepProbe.HC");
     }
     BootFileProgramReport(*adam_task->cur_dv, "/ColorConversionsProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/FormatMissingArgsProbe.HC");

@@ -10,7 +10,7 @@ GLOBAL StrNewHC,AStrNewHC,_STRCPY,_STRCMP,_STRIMATCH,StrOccHC
 GLOBAL Spaces2TabsHC,StrUtilHC,StrFirstOccHC,StrFirstRemHC,StrLastOccHC,StrLastRemHC
 GLOBAL StrFindHC,Tabs2SpacesHC,ScaleIndentHC,MStrUtilHC
 GLOBAL Str2I64HC,Str2DateHC,StrScanHC
-GLOBAL Str2F64HC,ChkPtrHC,ClassRep2HC,ClassRepHC,ClassRepDHC
+GLOBAL Str2F64HC,ChkPtrHC,ClassRep2HC,ClassRepHC,ClassRepDHC,FunRepHC,UfHC
 GLOBAL DHC,DmHC,DaHC
 GLOBAL DocMaxHC,DocDataFmtHC,DocDataScanHC
 GLOBAL DocFormHC,DocEdHC,DocFormFwdHC,DocFormBwdHC,ViewHC,HomeSetHC,ToUpperHC
@@ -407,7 +407,7 @@ EXTERN FAT32DirNewCpp
 EXTERN RedSeaDirNewCpp
 EXTERN DirNewCpp
 EXTERN DirContextNewCpp,DirContextDelCpp,Str2I64Cpp,Str2DateCpp,StrScanCpp
-EXTERN Str2F64Cpp,ChkPtrCpp,ClassRep2Cpp,ClassRepCpp,ClassRepDCpp
+EXTERN Str2F64Cpp,ChkPtrCpp,ClassRep2Cpp,ClassRepCpp,ClassRepDCpp,FunRepCpp,UfCpp
 EXTERN DCpp,DmCpp,DaCpp
 EXTERN RawPrintCpp,RawDCpp,RawDmCpp,TaskRegAddr,RawDrCpp,DrCpp
 EXTERN DocMaxCpp,DocDataFmtCpp,DocDataScanCpp
@@ -895,6 +895,8 @@ HOLYC_CPP DaHC,DaCpp,2
 HOLYC_CPP ClassRep2HC,ClassRep2Cpp,8
 HOLYC_CPP ClassRepHC,ClassRepCpp,5
 HOLYC_CPP ClassRepDHC,ClassRepDCpp,5
+HOLYC_CPP FunRepHC,FunRepCpp,4
+HOLYC_CPP UfHC,UfCpp,1
 HOLYC_CPP DocMaxHC,DocMaxCpp,1
 HOLYC_CPP DocDataFmtHC,DocDataFmtCpp,3
 HOLYC_CPP DocDataScanHC,DocDataScanCpp,2
