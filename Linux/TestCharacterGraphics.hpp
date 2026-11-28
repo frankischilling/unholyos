@@ -165,7 +165,8 @@ struct CModuleFile
 
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
-  None, Progress, Debugger, DictionaryInstall, DictionaryGenerator, DictionaryGeneratorHolyC,
+  None, Progress, Debugger, UnhandledException, DictionaryInstall,
+  DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
   ExternImportOption, ExternImportOptionJIT,
@@ -639,13 +640,21 @@ static void DriveCharacterGraphics(
     std::cout << startup_output << '\n';
   }
   cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  if (desktop == CDesktopTest::Debugger) {
+  const bool unhandled = desktop == CDesktopTest::UnhandledException;
+  if (desktop == CDesktopTest::Debugger || unhandled) {
     constexpr size_t cols = 80, rows = 60, font_size = 256 * 8;
     constexpr size_t raw_size = cols * rows * 8;
-    cmd(R"("DBGADDR %X %X %X\n",text.raw_scrn_image,text.font,&Fs->fault_num;)");
+    auto enter_setup = [&](std::string_view line) {
+      type(line);
+      if (unhandled)
+        wait_text(line);
+      key("ret");
+    };
+    enter_setup("U8 dr;");
+    enter_setup(R"("DBGADDR %X %X %X\n",text.raw_scrn_image,text.font,&Fs->fault_num;)");
     const auto state = addresses("DBGADDR ", {raw_size, font_size, 8});
-    cmd("U8 dbg_restored;");
-    cmd(R"("DBGSTATE %X %X %X\n",&text.raw_col,&Fs->rip,&dbg_restored;)");
+    auto fault_address = state[2];
+    enter_setup(R"("DBGSTATE %X %X %X\n",&text.raw_col,&Fs->rip,&dr;)");
     const auto saved = addresses("DBGSTATE ", {8, 8, 1});
     auto save_memory = [&](uint64_t addr, size_t size, const char *name) {
       auto dest = dir / name;
@@ -681,7 +690,7 @@ static void DriveCharacterGraphics(
     };
     auto wait_raw = [&](std::string_view text, int64_t fault) {
       for (unsigned attempt = 0; attempt < 260; ++attempt) {
-        if (ReadPhysical<1>(vm, state[2])[0] == uint64_t(fault)) {
+        if (ReadPhysical<1>(vm, fault_address)[0] == uint64_t(fault)) {
           const auto cursor = ReadPhysical<1>(vm, saved[0])[0];
           const auto col = cursor % cols;
           if (col == prompt.size() || col == prompt.size() + 1) {
@@ -696,16 +705,6 @@ static void DriveCharacterGraphics(
       snapshot("debugger-timeout");
       throw std::runtime_error("Missing debugger output: " + std::string(text));
     };
-    cmd(R"(U0 DbgProbe() {Silent;Dbg("Debugger context",7);)"
-        R"(dbg_restored=IsSilent && IsDbgMode==0 && IsRaw==0;Silent(0);})");
-    cmd("DbgProbe;");
-    wait_raw("TempleOS Debugger", 0x32);
-    wait_raw("!!! Debugger context0000000000000007 !!!", 0x32);
-    snapshot("debugger-entry");
-    cmd("Help;");
-    wait_raw("//Resume execution.", 0x32);
-    snapshot("debugger-help");
-    cmd("G;");
     auto wait_state = [&](uint8_t value, const char *error) {
       for (unsigned attempt = 0; attempt < 180; ++attempt) {
         if (ReadPhysical<1>(vm, saved[2], 'b')[0] == value)
@@ -715,10 +714,54 @@ static void DriveCharacterGraphics(
       snapshot("debugger-state-timeout");
       throw std::runtime_error(error);
     };
+    if (unhandled) {
+      enter_setup("CTask *dt;");
+      enter_setup(R"(Bool ExRaw(Bool r){return IsRaw==r&&IsDbgMode==0;})");
+      enter_setup(R"(U0 Ex2(){Bool r=IsRaw;throw('Uncaught',1);dr=2*ExRaw(r);})");
+      enter_setup(R"(U0 Ex(U8*d){dt=Fs;if(d) Yield;Ex2;})");
+      enter_setup(R"("DBGTASK %X %X %X\n",Fs,&dt,&Fs->fault_num;)");
+      const auto task = addresses("DBGTASK ");
+      const auto fault_offset = task[2] - task[0];
+      Check(fault_offset < 4096, "Invalid offset to the task fault number");
+      enter_setup("Spawn(&Ex);");
+      uint64_t child = 0;
+      for (unsigned attempt = 0; attempt < 180; ++attempt) {
+        child = ReadPhysical<1>(vm, task[1])[0];
+        if (child)
+          break;
+        std::this_thread::sleep_for(30ms);
+      }
+      if (!in_memory(child, fault_offset + 8)) {
+        const auto screen = visible(capture());
+        snapshot("exception-task-timeout");
+        save_memory(state[0], raw_size, "exception-task-raw.bin");
+        throw std::runtime_error("The exception task did not start\n" +
+                                 vm.Hmp("info registers") + "\n" + screen);
+      }
+      fault_address = child + fault_offset;
+      wait_raw("Except:Uncaught:", 0x32);
+      wait_raw("!!! Unhandled Exception !!!", 0x32);
+      snapshot("exception-debugger");
+      cmd("G;");
+      wait_state(2, "The HolyC task did not continue after throw");
+      snapshot("exception-resumed");
+      std::cout << "Unhandled HolyC exception entered the debugger and resumed\n";
+      return;
+    }
+    cmd(R"(U0 DbgProbe() {Silent;Dbg("Debugger context",7);)"
+        R"(dr=IsSilent && IsDbgMode==0 && IsRaw==0;Silent(0);})");
+    cmd("DbgProbe;");
+    wait_raw("TempleOS Debugger", 0x32);
+    wait_raw("!!! Debugger context0000000000000007 !!!", 0x32);
+    snapshot("debugger-entry");
+    cmd("Help;");
+    wait_raw("//Resume execution.", 0x32);
+    snapshot("debugger-help");
+    cmd("G;");
     wait_state(1, "Debugger did not restore the console state");
 
-    cmd("U0 DbgProbeLeaf() {dbg_restored=dbg_restored+2;}");
-    cmd("B(&DbgProbeLeaf);DbgProbeLeaf;dbg_restored=dbg_restored+4*(B2==0);");
+    cmd("U0 DbgProbeLeaf() {dr=dr+2;}");
+    cmd("B(&DbgProbeLeaf);DbgProbeLeaf;dr=dr+4*(B2==0);");
     wait_raw("Fault:0x03", 3);
     const auto break_rip = ReadPhysical<1>(vm, saved[1])[0];
     Check(in_memory(break_rip, 15), "Invalid saved breakpoint address");

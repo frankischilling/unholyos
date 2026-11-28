@@ -2,7 +2,7 @@
 
 GLOBAL SysTryHC,ThrowHC,TestExcept,RaiseHolyC
 GLOBAL CallHolyC0Checked,CallHolyC1Checked,CallHolyC2Checked,CallHolyC3Checked,CallHolyC4Checked
-EXTERN SysTryCpp,SysUntryCpp,ThrowCpp,CallHolyC0,CallHolyC1,CallHolyC2,CallHolyC3,CallHolyC4
+EXTERN SysTryCpp,SysUntryCpp,ThrowCpp,ThrowNativeCpp,CallHolyC0,CallHolyC1,CallHolyC2,CallHolyC3,CallHolyC4
 
 SECTION .text
 BITS 64
@@ -43,24 +43,35 @@ SysTryHC:
 	POP	RBP
 	RET	16
 .oom:
-	MOV	RAX,'OutMem'
-	PUSH	0
-	PUSH	RAX
-	CALL	ThrowHC
+	MOV	RDI,'OutMem'
+	CALL	RaiseHolyC
 
 ThrowHC:
 	PUSH	RBP
 	MOV	RBP,RSP
+	PUSH	RSI
+	PUSH	RDI
+	PUSH	R10
+	PUSH	R11
 	MOV	RDI,[RBP+16]
 	MOV	RSI,[RBP+24]
 	MOV	RDX,RBP
 	AND	RSP,-16
 	CALL	ThrowCpp
+	LEA	RSP,[RBP-32]
+	POP	R11
+	POP	R10
+	POP	RDI
+	POP	RSI
+	POP	RBP
+	RET	16
 
 RaiseHolyC:
-	PUSH	0
-	PUSH	RDI
-	CALL	ThrowHC
+	PUSH	RBP
+	MOV	RBP,RSP
+	XOR	ESI,ESI
+	MOV	RDX,RBP
+	CALL	ThrowNativeCpp
 
 TestExcept:
 	; Run the HolyC catch on the throw stack and return here for its decision.

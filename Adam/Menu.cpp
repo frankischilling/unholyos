@@ -5,8 +5,6 @@
 extern "C" int64_t Char2ScanCodeCpp(int64_t ch, int64_t sc_flags);
 extern "C" int64_t GrPrintCpp(CDC *dc, int64_t x, int64_t y, const char *fmt,
                               int64_t argc, const uint64_t *argv);
-extern "C" [[noreturn]] void ThrowCpp(int64_t tag, uint8_t no_log,
-                                      const uintptr_t *frame);
 
 CTask *MenuTask()
 {
@@ -166,7 +164,7 @@ static void MenuExcept(const char *error, uint64_t exception)
   if (exception)
     RethrowHolyC();
   if (error)
-    ThrowCpp(COMPILER_ERROR, true, nullptr);
+    ThrowNativeCpp(COMPILER_ERROR, true, nullptr);
 }
 
 extern "C" CMenu *MenuNewCpp(const char *st, int64_t flags, CTask *task)

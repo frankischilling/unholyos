@@ -184,6 +184,9 @@ extern "C" void SYS_IDLE_PT();
 uint8_t *Caller(const uintptr_t *frame, int64_t depth, const CTask &task);
 extern "C" [[noreturn]] void RaiseHolyC(uint64_t tag);
 [[noreturn]] void RethrowHolyC();
+extern "C" [[noreturn]] void ThrowNativeCpp(int64_t tag, uint8_t no_log,
+                                            const uintptr_t *frame);
+extern "C" void PanicCpp(const char *msg, int64_t msg_num, uint8_t panic);
 extern "C" uint64_t CallHolyC0(const uint8_t *entry);
 extern "C" bool CallHolyC0Checked(const uint8_t *entry, uint64_t *result);
 extern "C" bool CallHolyC1Checked(uintptr_t function, uint64_t arg1);

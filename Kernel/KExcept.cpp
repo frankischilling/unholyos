@@ -4,6 +4,7 @@ extern "C" void TestExcept(const CExcept *entry);
 extern "C" [[noreturn]] void SysHlt();
 extern "C" void BreakHC();
 extern "C" void PostMsgCpp(CTask *, int64_t, int64_t, int64_t, int64_t);
+extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
 static CExcept *ExceptQueue(CTask &task)
 {
@@ -62,11 +63,19 @@ static void ReportException(const CTask &task)
 extern "C" void PutExceptCpp(uint8_t catch_it)
 {
   auto &task = *CurrentTask();
-  ReportException(task);
+  if (SYS_RUN_LEVEL & RLF_ADAM_SERVER) {
+    const uint64_t tag = task.except_ch;
+    uint64_t callers[8];
+    for (size_t i = 0; i < 8; i++)
+      callers[i] = reinterpret_cast<uintptr_t>(task.except_callers[i]);
+    PrintCpp("Except:%c:", 1, &tag);
+    PrintCpp("%P:%P:%P:%P:%P:%P\n", 8, callers);
+  } else
+    ReportException(task);
   task.catch_except = catch_it != 0;
 }
 
-[[noreturn]] void RethrowHolyC()
+static void DispatchException()
 {
   auto &task = *CurrentTask();
   task.catch_except = false;
@@ -75,13 +84,25 @@ extern "C" void PutExceptCpp(uint8_t catch_it)
     TestExcept(task.last_except);
     SysUntryCpp();
   }
-  ReportException(task);
-  SerialPutS("Unhandled Exception\r\n");
-  SysHlt();
+  if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER)) {
+    ReportException(task);
+    SerialPutS("Unhandled Exception\r\n");
+    SysHlt();
+  }
+  const bool raw = RawCpp(true);
+  PutExceptCpp(false);
+  PanicCpp("Unhandled Exception", 0, true);
+  RawCpp(raw);
 }
 
-extern "C" [[noreturn]] void ThrowCpp(int64_t tag, uint8_t no_log,
-                                      const uintptr_t *frame)
+[[noreturn]] void RethrowHolyC()
+{
+  DispatchException();
+  Exit();
+}
+
+static void PrepareException(int64_t tag, uint8_t no_log,
+                             const uintptr_t *frame)
 {
   auto &task = *CurrentTask();
   task.except_ch = tag;
@@ -91,6 +112,18 @@ extern "C" [[noreturn]] void ThrowCpp(int64_t tag, uint8_t no_log,
   task.except_rbp = reinterpret_cast<uintptr_t>(frame);
   if (!no_log)
     ReportException(task);
+}
+
+extern "C" void ThrowCpp(int64_t tag, uint8_t no_log, const uintptr_t *frame)
+{
+  PrepareException(tag, no_log, frame);
+  DispatchException();
+}
+
+extern "C" [[noreturn]] void ThrowNativeCpp(int64_t tag, uint8_t no_log,
+                                            const uintptr_t *frame)
+{
+  PrepareException(tag, no_log, frame);
   RethrowHolyC();
 }
 
