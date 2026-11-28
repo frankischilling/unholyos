@@ -177,7 +177,7 @@ GLOBAL FirstDayOfMonHC,LastDayOfMonHC,FirstDayOfYearHC,LastDayOfYearHC
 GLOBAL DocTermNewHC,DocGetKeyHC,DocScanLineHC,GetStrHC,GetSHC,UserCmdLineHC
 GLOBAL TextCharHC,TextLenStrHC,TextLenAttrStrHC,TextLenAttrHC,TextPrintHC
 GLOBAL TextRectHC,TextBorderHC,WinZBufUpdateHC
-GLOBAL RawHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC,PutSrcLinkHC,FixSetHC,AdamErrHC
+GLOBAL RawHC,RawPutCharHC,VGAFlushHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC,PutSrcLinkHC,FixSetHC,AdamErrHC
 GLOBAL CPURepHC,MPCPURepEntry,PCIRepHC,MemBIOSRepHC,MemPageRepHC
 EXTERN CPURep,MPCPURep,PCIRep,MemBIOSRep,MemPageRep
 GLOBAL tSHC,BusyHC,SleepUntilHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
@@ -482,7 +482,7 @@ EXTERN FirstDayOfMonCpp,LastDayOfMonCpp,FirstDayOfYearCpp,LastDayOfYearCpp
 EXTERN DocTermNewCpp,DocGetKeyCpp,DocScanLineCpp,GetStrCpp,GetSCpp,UserCmdLineCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
-EXTERN RawCpp,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp
+EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp
 EXTERN tSCpp,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN ScrnCastCpp,SndRstCpp,BeepCpp,MuteCpp,IsMuteCpp
 EXTERN SndShiftCpp,AUWriteCpp
@@ -1146,6 +1146,8 @@ HOLYC_CPP DocBinsValidateHC,DocBinsValidateCpp,1
 HOLYC_CPP DocPutLineHC,DocPutLineCpp,2
 HOLYC_PRINT DocPrintHC,DocPrintCpp,2
 HOLYC_CPP RawHC,RawCpp,1
+HOLYC_CPP RawPutCharHC,RawPutChar,1
+HOLYC_CPP VGAFlushHC,VGAFlush,0
 HOLYC_CPP DbgModeHC,DbgModeCpp,1
 HOLYC_CPP IsDbgModeHC,IsDbgModeCpp,0
 HOLYC_CPP CPURepHC,CPURep,1

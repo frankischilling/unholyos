@@ -200,7 +200,10 @@ extern "C" bool KDInputFilterPutSCpp(const uint8_t *text)
 
 extern "C" bool KDRawPutSCpp(const char *text)
 {
-  if (!IsRawCpp() && DocPut())
+  if (IsRawCpp()) {
+    for (auto *p = reinterpret_cast<const uint8_t *>(text); *p; ++p)
+      RawPutChar(*p);
+  } else if (DocPut())
     return false;
   SerialPutS(text);
   return true;
@@ -209,7 +212,11 @@ extern "C" bool KDRawPutSCpp(const char *text)
 extern "C" bool KDRawPutKeyCpp(int64_t ch, int64_t)
 {
   const char text[]{static_cast<char>(ch), 0};
-  return KDRawPutSCpp(text);
+  if (!IsRawCpp())
+    return KDRawPutSCpp(text);
+  RawPutChar(ch);
+  SerialPutS(text);
+  return true;
 }
 
 extern "C" void PutCharsCpp(uint64_t chars)

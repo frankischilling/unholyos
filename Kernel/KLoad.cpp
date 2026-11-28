@@ -305,7 +305,7 @@ void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(),
      DocCollapseHC();
 void WinBorderHC(), SettingsPushHC(), SettingsPopHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC();
-void RawHC(), DbgModeHC(), IsDbgModeHC();
+void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
 void CPURepHC(), PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
 void tSHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
 void SndHC(), ScrnCastHC(), SndRstHC(), BeepHC(), MuteHC(), IsMuteHC();
@@ -1530,6 +1530,8 @@ bool LoadKernel(CTask &task)
       {"IsMute", reinterpret_cast<uintptr_t>(IsMuteHC)},
       {"IsRaw", reinterpret_cast<uintptr_t>(IsRawHC)},
       {"Raw", reinterpret_cast<uintptr_t>(RawHC)},
+      {"RawPutChar", reinterpret_cast<uintptr_t>(RawPutCharHC)},
+      {"VGAFlush", reinterpret_cast<uintptr_t>(VGAFlushHC)},
       {"DbgMode", reinterpret_cast<uintptr_t>(DbgModeHC)},
       {"IsDbgMode", reinterpret_cast<uintptr_t>(IsDbgModeHC)},
       {"CPURep", reinterpret_cast<uintptr_t>(CPURepHC)},
