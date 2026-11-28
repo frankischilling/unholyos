@@ -1391,8 +1391,18 @@ the selected operand's signed-zero and NaN payload bits.
 HolyC names, argument order, return register, and callee stack cleanup.
 The focused fixture runs through both source execution and a guest-built
 TOSB module; the host driver compares them with the pinned runtime trace.
-Fault delivery for zero divisors and signed division overflow, and
-unmasked floating-point exceptions, remain outside this comparison.
+Unmasked floating-point exceptions remain outside this comparison.
+
+## CPU divide errors
+
+`IntDivZero` in `Kernel/KInts.asm` builds the interrupt handler frame
+and calls the existing HolyC throw entry with `'DivZero'` on core 0.
+This follows `IntDivZero` in `Kernel/KInts.HC`. The throw retains the
+faulting instruction in the caller chain and unwinds to the first
+HolyC handler that accepts the exception. The secondary-core path
+still uses the boot fault report. The reference forwards AP crash
+records to core 0, which requires the remaining multiprocessor
+startup and interrupt work.
 
 ## Kernel bit-field helpers
 

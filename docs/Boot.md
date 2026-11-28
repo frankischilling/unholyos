@@ -4221,6 +4221,30 @@ from machine-code deallocation. These tests use a single QEMU CPU;
 they do not establish SMP atomicity, every hardware port behavior, or
 all reference register and memory operand selections.
 
+## CPU divide errors
+
+`DivFaultProbe.HC` raises six CPU divide errors in HolyC functions.
+It checks signed and unsigned division and remainder by zero, and
+signed division and remainder overflow. The inner handler confirms
+that the saved caller points to `DIV` or `IDIV` and declines the
+exception. The outer handler accepts `'DivZero'`. The probe also checks
+valid arithmetic, the exception queue, and the interrupt-enable flag
+after unwinding.
+
+```sh
+make -j6 test-backend
+make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-backend
+build/Linux/TestBoot --divide-fault-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/divide-fault-reference
+build/Linux/TestBoot --divide-fault-aot-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/divide-fault-aot-reference
+```
+
+The native images are `backend-test.iso` and `backend-aot-test.iso`.
+Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
+The expected result is `Divide fault FF` in both source and loaded
+module execution, with AOT compile result 0 and load result 1.
+
 ## Kernel bit-field helpers
 
 `BitFieldProbe.HC` checks `BFieldOrU32` and `BFieldExtU32` across byte and
