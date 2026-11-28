@@ -1363,6 +1363,64 @@ static bool CmpTaskData(CHashTable *table, CHashClass *cls)
          CmpJobData(table, cls);
 }
 
+static bool CmpDbgData(CHashTable *table, CHashClass *task)
+{
+  auto *cache=CmpKernelClass(table,"CFunSegCache",sizeof(CFunSegCache));
+  auto *crash=CmpKernelClass(table,"CMPCrash",sizeof(CMPCrash));
+  auto *glbls=CmpKernelClass(table,"CDbgGlbls",sizeof(CDbgGlbls));
+  if (!cache || !crash || !glbls)
+    return false;
+  auto *i64=FindType("I64",table),*u8=FindType("U8",table);
+  auto *f64=FindType("F64",table),*boolean=FindType("Bool",table);
+  const struct {
+    CHashClass *record;
+    const char *name;
+    CHashClass *type;
+    size_t offset;
+  } fields[]{
+      {cache,"base",i64,offsetof(CFunSegCache,base)},
+      {cache,"limit",i64,offsetof(CFunSegCache,limit)},
+      {cache,"time_stamp",f64,offsetof(CFunSegCache,time_stamp)},
+      {crash,"cpu_num",i64,offsetof(CMPCrash,cpu_num)},
+      {crash,"task",task+1,offsetof(CMPCrash,task)},
+      {crash,"rip",i64,offsetof(CMPCrash,rip)},
+      {crash,"msg",u8+1,offsetof(CMPCrash,msg)},
+      {crash,"msg_num",i64,offsetof(CMPCrash,msg_num)},
+      {glbls,"focus_task",task+1,offsetof(CDbgGlbls,focus_task)},
+      {glbls,"msg",u8+1,offsetof(CDbgGlbls,msg)},
+      {glbls,"msg_num",i64,offsetof(CDbgGlbls,msg_num)},
+      {glbls,"mp_crash",crash+1,offsetof(CDbgGlbls,mp_crash)},
+      {glbls,"int_fault_code",u8+1,offsetof(CDbgGlbls,int_fault_code)},
+      {glbls,"fix_file_line",u8+1,offsetof(CDbgGlbls,fix_file_line)},
+      {glbls,"fun_seg_cache",cache+1,offsetof(CDbgGlbls,fun_seg_cache)},
+      {glbls,"fun_seg_cache_index",i64,offsetof(CDbgGlbls,fun_seg_cache_index)},
+      {glbls,"panic",boolean,offsetof(CDbgGlbls,panic)},
+  };
+  auto *heap=CurrentTask()->data_heap;
+  for (const auto &field:fields) {
+    auto *name=StrNew(field.name,heap);
+    if (!name || !MemberAdd(*field.record,name,*field.type,field.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  // HolyC declares one character followed by the record's reserved bytes.
+  auto *name=StrNew("str",heap);
+  auto *str=name?MemberAdd(*cache,name,*u8,offsetof(CFunSegCache,str)):nullptr;
+  if (!str) {
+    Free(name);
+    return false;
+  }
+  auto *dim=reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim),heap));
+  if (!dim)
+    return false;
+  dim->cnt=dim->total_cnt=1;
+  str->dim.next=dim;
+  str->dim.total_cnt=str->size=1;
+  return CmpKernelGlobal(table,"dbg",glbls,
+                         reinterpret_cast<void *>(CmpSysExport("dbg")));
+}
+
 static bool CmpKbdData(CHashTable *table)
 {
   auto *cls = CmpKernelClass(table, "CKbdStateGlbls", sizeof(CKbdStateGlbls));
@@ -4158,6 +4216,7 @@ static bool CmpFillHash(CHashTable *table)
          CmpComplexData(table) && CmpQueData(table) && CmpFifoData(table) && CmpDateData(table) &&
          CmpBinData(table) && CmpDirData(table) &&
          CmpDocData(table, *task) && CmpTaskData(table, task) &&
+         CmpDbgData(table, task) &&
          CmpKbdData(table) && CmpKeyDevData(table) && CmpACDictData(table) &&
          CmpTextData(table) &&
          CmpMouseData(table) && CmpPaletteData(table) && CmpDCData(table) &&

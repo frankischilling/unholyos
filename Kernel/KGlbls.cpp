@@ -8,7 +8,7 @@ CAutoCompleteGlbls ac;
 CAutoCompleteDictGlbls acd;
 CBlkDevGlbls blkdev;
 CDate local_time_offset;
-CDbgGlbls dbg;
+alignas(int64_t) CDbgGlbls dbg;
 CSema sys_semas[SEMA_SEMAS_NUM];
 CScrnCastGlbls scrncast;
 CKbdStateGlbls kbd;

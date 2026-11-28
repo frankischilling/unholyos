@@ -5069,7 +5069,11 @@ lines of one return expression. For both JIT code and a guest-built
 module, it verifies distinct addresses, looks up all three line numbers,
 and checks the editor link for the middle operand. It reports
 `Expression JIT 7` and `Expression AOT 7` on both native builds and the
-pinned reference.
+pinned reference. `FunSegCacheProbe.HC` checks function names and offsets
+in `%p` and `%P`, the idle label, and the debugger's cache range and
+timestamp rule. It verifies the debugger record sizes through the
+HolyC type information. Both native builds and pinned TempleOS report
+`Function segment cache 3F`.
 
 ```sh
 make -j8 BUILD=build/gcc test-source-map
