@@ -2390,8 +2390,23 @@ range would extend beyond the allocated data. `Kernel/FunSeg.cpp`
 exports `SrcLineNum`, `SrcFileName`, and `SrcEdLink`. `FunSegFind`
 searches the current task's symbol tables in normal mode. In debugger
 mode it searches each active CPU's task list, as in `Kernel/FunSeg.HC`.
-UnholyOS currently starts one CPU. Kernel and compiler maps for the
-host-built binaries are still pending.
+UnholyOS currently starts one CPU.
+
+The native ISO includes `Kernel/Kernel.MAP.Z`, `Compiler/Compiler.MAP.Z`,
+and their source files. `Linux/MakeBIN.cpp` produces the same DolDoc map
+format used by `Compiler/CHash.HC`. For the kernel it reads the linked
+export table used by `LoadKernel`. For the compiler it uses the TOSB
+payload layout and export bindings. `Linux/SourceMap.hpp` reads the
+outermost DWARF source positions through binutils. A map uses one file
+per export, so instructions in another file can lack their own line entry.
+
+`MakeHome.cpp` loads both maps before starting the user tasks, following
+`MakeHome.HC`. It attaches them to the table that owns the boot exports.
+A typed HolyC header can use the original export's source information if
+their names and entry addresses match. Assembly adapters can point into
+`Kernel/KernelA.inc` when that is where NASM reports the instruction.
+DolDoc opens the native source extensions in plain-text mode so the
+editor preserves dollar signs in C++ and assembly.
 
 `Kernel/Job.cpp` follows `Kernel/Job.HC` for `PopUp` and `PopUpPrint`.
 The servant enters `SrvCmdLine` and runs the standard execute job.

@@ -124,6 +124,7 @@ struct CBootMedia
   uint64_t lba, shift, drive, blocks, root, bitmap, kernel_clus, kernel_size,
       kernel_hash;
   Bytes compiler;
+  std::array<bool, 2> native_maps;
 };
 
 constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
@@ -577,8 +578,14 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
   uint64_t hash = 14695981039346656037ULL;
   for (uint8_t byte : kernel)
     hash = (hash ^ byte) * 1099511628211ULL;
+  const auto has_map = [&](std::string_view directory, std::string_view file) {
+    const auto entry = FindRedSeaEntryOrZero(disc, root, directory);
+    return entry && FindRedSeaEntryOrZero(disc, ReadLE(disc, entry + 40, 8), file);
+  };
+  const std::array native_maps{has_map("Kernel", "Kernel.MAP.Z"),
+                               has_map("Compiler", "Compiler.MAP.Z")};
   return {lba, shift, drive, blocks, root, bitmap_blocks, start, size, hash,
-           std::move(compiler)};
+          std::move(compiler), native_maps};
 }
 
 class CMonitor
@@ -1643,13 +1650,21 @@ static bool GuestBytesEqual(CMonitor &vm, uint64_t address,
   return true;
 }
 
+struct CNativeSourceMap
+{
+  uint64_t link, lines, start, limit;
+};
+
 static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
                                     uint64_t owner, uint64_t &graphics,
                                     uint64_t &winmgr_slot, uint64_t &disk,
                                     uint64_t &key_device, uint64_t &god,
-                                    const CCompilerState &compiler)
+                                    const CCompilerState &compiler,
+                                    const std::array<bool, 2> &native_maps,
+                                    std::vector<CNativeSourceMap> &maps)
 {
   uint64_t used = 0, count = 0;
+  std::array<uint64_t, 2> map_count{};
   bool kernel = false, hash_del = false, hash_src = false, put_str = false;
   std::array<bool, std::size(system_defines)> system_seen{};
   std::array<bool, std::size(compiler_defines)> compiler_seen{};
@@ -1668,7 +1683,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
     for (size_t j = 0; j < buckets.size(); j++) {
       for (uint64_t addr = buckets[j]; addr;) {
         Check(++count <= 1024 && addr >= 16, "Bad boot hash chain");
-        auto entry = ReadPhysical<5>(vm, addr - 16);
+        auto entry = ReadPhysical<11>(vm, addr - 16);
         auto type = static_cast<uint32_t>(entry[4]);
         bool module = type == 0x01004000;
         bool define = type == 4;
@@ -1786,6 +1801,18 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
           definition_used += entry[1] + name[1] + link[1] + data[1] + index[1];
           used += link[1] + data[1] + index[1];
         }
+        if (type == 0x08000001 && (entry[5] || entry[7])) {
+          const auto source = entry[5], map = entry[7], value = entry[10];
+          const bool in_kernel =
+              kernel_payload_begin <= value && value < kernel_payload_end;
+          Check(source && map && native_maps[!in_kernel] &&
+                    (in_kernel || (compiler.payload_begin <= value &&
+                                   value < compiler.payload_end)),
+                "Unexpected native source map");
+          maps.push_back({source, map, value,
+                          in_kernel ? kernel_payload_end : compiler.payload_end});
+          ++map_count[!in_kernel];
+        }
         kernel |= module && str == "/Kernel/Kernel";
         hash_del |= !module && str == "HashDel";
         hash_src |= !module && str == "HashSrcFileSet";
@@ -1831,6 +1858,9 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
   std::cout << "Verified Adam definitions "
             << (compiler.initialized ? std::size(adam_defines) : 0) << ", heap bytes "
             << adam_define_used << '\n';
+  Check((map_count[0] != 0) == native_maps[0] &&
+            (map_count[1] != 0) == native_maps[1],
+        "Missing native source maps from boot media");
   return used;
 }
 
@@ -2087,7 +2117,8 @@ public:
   }
 
   std::array<uint64_t, 2> Verify(uint64_t table, uint64_t classes,
-                                 uint64_t kernel)
+                                 uint64_t kernel,
+                                 std::span<const CNativeSourceMap> maps)
   {
     VerifyTable(table, classes, false);
     VerifyTable(classes, kernel, true);
@@ -2096,6 +2127,13 @@ public:
     std::cout << "Verified Adam source functions " << sources.size()
               << ", owned code allocations " << used[0]
               << ", owned data allocations " << used[1] << '\n';
+    if (!maps.empty()) {
+      const auto before = used[1];
+      for (const auto &map : maps)
+        NativeMap(map);
+      std::cout << "Verified native source maps " << maps.size()
+                << ", heap bytes " << used[1] - before << '\n';
+    }
     return used;
   }
 
@@ -2179,6 +2217,37 @@ private:
         }
     }
     Check(ended, "Unterminated Adam startup string");
+  }
+
+  void NativeMap(const CNativeSourceMap &map)
+  {
+    String(map.link);
+    constexpr uint64_t fl = uint64_t('F') | (uint64_t('L') << 8) |
+                            (uint64_t(':') << 16);
+    Check((Read<1>(map.link)[0] & 0xFFFFFF) == fl,
+          "Invalid native source link");
+    const auto bounds = Read<2>(map.lines);
+    const CDbgInfo info{uint32_t(bounds[0]), uint32_t(bounds[0] >> 32),
+                        {uint32_t(bounds[1])}};
+    const auto size = info.Size();
+    Check(info.min_line && size && info.body[0] == map.start,
+          "Native source map does not start at the exported address");
+    Allocation(map.lines, 1, size);
+
+    const auto sentinel = map.lines + size - sizeof(uint32_t);
+    const auto end = uint32_t(Read<1>(sentinel & ~uint64_t{7})[0] >>
+                              ((sentinel & 4) * 8));
+    Check(map.start < end && end <= map.limit,
+          "Native source map runs outside its module");
+    for (uint64_t address = map.lines + offsetof(CDbgInfo, body);
+         address < sentinel; address += sizeof(uint64_t)) {
+      const auto pair = Read<1>(address)[0];
+      const uint32_t first = pair, second = pair >> 32;
+      Check((!first || (map.start <= first && first < end)) &&
+                (address + sizeof(uint32_t) == sentinel || !second ||
+                 (map.start <= second && second < end)),
+            "Native source line address runs outside its function");
+    }
   }
 
   void Dimensions(uint64_t address)
@@ -2807,7 +2876,8 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                         const std::vector<CTestE820> &e820, uint64_t idle,
                         uint64_t graphics, uint64_t disk, uint64_t winmgr, uint64_t left,
                         uint64_t right, uint64_t god, bool desktop,
-                        const CCompilerState &compiler)
+                        const CCompilerState &compiler,
+                        std::span<const CNativeSourceMap> maps)
 {
   constexpr uint64_t adam = 0x100300, adam_hc = 0x101188, code_pool = 0x1007A8;
   constexpr uint64_t code_base = 0x1000000, page = 512;
@@ -2904,7 +2974,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                            pool ? data : code, kernel_table);
     CAdamSourceAllocations graph(vm, dir, adam_hc, expected_data_hc,
                                  code, pool ? data : code);
-    source_used = graph.Verify(adam_table, classes, kernel_table);
+    source_used = graph.Verify(adam_table, classes, kernel_table, maps);
   } else
     Check(adam_table == kernel_table, "Compiler failure published Adam sources");
   const uint64_t code_bytes = ram_end - heap + limit - code_base;
@@ -3027,7 +3097,8 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
         "Incorrect heap limit or data pool");
 }
 
-static void VerifyFixedArea(CMonitor &vm, const fs::path &dir, uint64_t heap,
+static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
+                            const fs::path &dir, uint64_t heap,
                             const std::string &registers,
                             const std::string &output, bool desktop,
                             const CCompilerState &compiler)
@@ -3042,9 +3113,12 @@ static void VerifyFixedArea(CMonitor &vm, const fs::path &dir, uint64_t heap,
   uint64_t range_bytes = VerifyDeviceRanges(vm, output, e820);
   uint64_t owner = ReadPhysical<1>(vm, adam + 0x28)[0];
   uint64_t graphics = 0, winmgr_slot = 0, disk = 0, key_device = 0, god = 0;
+  std::vector<CNativeSourceMap> maps;
   uint64_t symbol_used =
       VerifyKernelSymbols(vm, top + 0x28, owner, graphics, winmgr_slot,
-                           disk, key_device, god, compiler);
+                          disk, key_device, god, compiler,
+                          desktop ? media.native_maps : std::array<bool, 2>{},
+                          maps);
   const uint64_t key_device_used =
       VerifyKeyDevHeap(vm, key_device, owner, compiler.initialized, desktop);
   uint64_t winmgr = ReadPhysical<1>(vm, winmgr_slot)[0];
@@ -3094,7 +3168,7 @@ static void VerifyFixedArea(CMonitor &vm, const fs::path &dir, uint64_t heap,
         "Invalid idle task record");
   VerifyPools(vm, dir, heap, ram_end, output, range_bytes, symbol_used,
               key_device_used, e820, idle, graphics, disk, winmgr, left, right,
-              god, desktop, compiler);
+              god, desktop, compiler, maps);
 
   constexpr uint64_t task_alloced = 0x44800;
   uint64_t used_block = ram_end - task_alloced;
@@ -6280,7 +6354,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     uint64_t heap = VerifyHandoff(vm, output, media, registers, desktop);
     const auto compiler = VerifyCompiler(vm, dir, output, media, phase);
     if (!startup)
-      VerifyFixedArea(vm, dir, heap, registers, output, desktop, compiler);
+      VerifyFixedArea(vm, media, dir, heap, registers, output, desktop, compiler);
     VerifyUncachedAlias(vm, output);
     VerifyKernelGlobals(vm, output);
     VerifyInterrupts(vm, output, registers, startup, desktop);
@@ -7078,6 +7152,7 @@ int main(int argc, char **argv)
        mode == "--god-doodle" || mode == "--god-doodle-reference" ||
        mode == "--help-idx" || mode == "--help-idx-reference" ||
        mode == "--source-map" || mode == "--source-map-reference" ||
+       mode == "--native-source-map" || mode == "--native-source-map-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
     const bool reference = mode.ends_with("-reference");
     const bool aot = mode.ends_with("-aot");
@@ -7094,6 +7169,7 @@ int main(int argc, char **argv)
     const bool god_doodle = mode.starts_with("--god-doodle");
     const bool help_idx = mode.starts_with("--help-idx");
     const bool source_map = mode.starts_with("--source-map");
+    const bool native_source_map = mode.starts_with("--native-source-map");
     const bool progress = mode.starts_with("--progress");
     char path[] = "/tmp/unholyos-document-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
@@ -7117,6 +7193,13 @@ int main(int argc, char **argv)
       } else if (!reference && god_vocabulary) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/GodVocabularyProbe.HC",
                               "GodVocabularyProbe.HC");
+      } else if (!reference && native_source_map) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/NativeSourceMapProbe.HC",
+                              "NativeSourceMapProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Kernel/KernelA.inc", "KernelA.inc", "Kernel");
+        VerifyHostModuleMedia(argv[3], "Kernel/Mem/MAllocFree.cpp", "MAllocFree.cpp",
+                              "Kernel/Mem");
+        VerifyHostModuleMedia(argv[3], "Compiler/CMain.cpp", "CMain.cpp", "Compiler");
       } else if (!reference && source_map) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SourceMapProbe.HC",
                               "SourceMapProbe.HC");
@@ -7191,6 +7274,8 @@ int main(int argc, char **argv)
         probes = help_idx_probes;
       else if (source_map)
         probes = source_map_probes;
+      else if (native_source_map)
+        probes = {};
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
       else if (aot)
@@ -7199,8 +7284,10 @@ int main(int argc, char **argv)
                              reference, false, false, false, false, false,
                              false, false, false, probes, {}, 0x20000000,
                              once && !reference ? "Once startup 2A 2 2" : "",
-                             CStockStartup::None, progress ? CDesktopTest::Progress
-                                                           : CDesktopTest::None);
+                             CStockStartup::None,
+                             progress ? CDesktopTest::Progress :
+                             native_source_map ? CDesktopTest::NativeSourceMap :
+                                                 CDesktopTest::None);
       vm.Quit();
       if (argc == 4)
         fs::remove_all(dir);
@@ -8349,6 +8436,7 @@ int main(int argc, char **argv)
               << " --god-doodle[-reference] qemu image.iso [capture-dir]\n"
               << " --help-idx[-reference] qemu image.iso [capture-dir]\n"
               << " --source-map[-reference] qemu image.iso [capture-dir]\n"
+              << " --native-source-map[-reference] qemu image.iso [capture-dir]\n"
               << " --dictionary-reference qemu image.iso [capture-dir]\n"
               << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"
               << " --dictionary-generator[-reference|-holyc][-check] qemu image.iso disk.img [capture-dir]\n"

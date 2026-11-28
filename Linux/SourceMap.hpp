@@ -1,0 +1,220 @@
+#pragma once
+
+#include "../Kernel/KernelA.hpp"
+#include "BootMedia.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cerrno>
+#include <charconv>
+#include <cstdio>
+#include <map>
+#include <memory>
+#include <spawn.h>
+#include <string>
+#include <sys/wait.h>
+#include <system_error>
+
+extern char **environ;
+
+static_assert(offsetof(CDocBin, data) - offsetof(CDocBin, num) == 16);
+
+struct CSourceMapExport
+{
+  std::string name;
+  uint64_t start, limit, offset;
+};
+
+struct CSourceMapLine
+{
+  std::string file;
+  uint32_t line;
+};
+
+static std::string SourceMapPath(std::string_view path)
+{
+  const auto root = std::filesystem::current_path();
+  auto name = std::filesystem::path(path).lexically_normal();
+  if (name.is_absolute())
+    name = name.lexically_relative(root);
+  if (name.empty() || *name.begin() == "..")
+    return {};
+  const auto ext = name.extension();
+  if (ext != ".cpp" && ext != ".hpp" && ext != ".asm" && ext != ".inc")
+    return {};
+  if (std::filesystem::is_regular_file(root / name))
+    return name.generic_string();
+  if (ext == ".inc") {
+    // NASM prefixes project-relative includes with the assembly file's
+    // directory.
+    for (auto first = std::next(name.begin()); first != name.end(); ++first) {
+      std::filesystem::path suffix;
+      for (auto part = first; part != name.end(); ++part)
+        suffix /= *part;
+      if (std::filesystem::is_regular_file(root / suffix))
+        return suffix.generic_string();
+    }
+  }
+  return {};
+}
+
+static std::map<uint64_t, CSourceMapLine>
+SourceMapLines(const std::filesystem::path &image, const std::string &section,
+               const char *addr2line, std::span<const CSourceMapExport> exports)
+{
+  auto close = [](FILE *file) { std::fclose(file); };
+  using CFile = std::unique_ptr<FILE, decltype(close)>;
+  CFile input(std::tmpfile(), close), output(std::tmpfile(), close);
+  if (!input || !output)
+    throw std::system_error(errno, std::generic_category(),
+                            "Source map stream");
+
+  std::vector<std::pair<uint64_t, uint64_t>> ranges;
+  for (const auto &entry : exports)
+    ranges.emplace_back(entry.start, entry.limit);
+  std::sort(ranges.begin(), ranges.end());
+  uint64_t next = 0, requested = 0;
+  for (const auto &[start, limit] : ranges) {
+    for (auto addr = std::max(next, start); addr < limit; ++addr) {
+      if (std::fprintf(input.get(), "0x%llx\n",
+                       static_cast<unsigned long long>(addr)) < 0)
+        throw std::runtime_error("Could not write addresses for addr2line");
+      ++requested;
+    }
+    next = std::max(next, limit);
+  }
+  if (std::fflush(input.get()) || std::fseek(input.get(), 0, SEEK_SET))
+    throw std::runtime_error("Could not rewind source map addresses");
+
+  posix_spawn_file_actions_t actions;
+  int error = posix_spawn_file_actions_init(&actions);
+  if (error)
+    throw std::system_error(error, std::generic_category(), "addr2line setup");
+  error = posix_spawn_file_actions_adddup2(&actions, fileno(input.get()), 0);
+  if (!error)
+    error = posix_spawn_file_actions_adddup2(&actions, fileno(output.get()), 1);
+  auto elf = image.string();
+  std::array<const char *, 8> args{
+      addr2line, "-a", "-i", "-e", elf.c_str(), "-j", section.c_str(), nullptr};
+  pid_t pid = 0;
+  if (!error)
+    error = posix_spawnp(&pid, addr2line, &actions, nullptr,
+                         const_cast<char *const *>(args.data()), environ);
+  posix_spawn_file_actions_destroy(&actions);
+  if (error)
+    throw std::system_error(error, std::generic_category(), addr2line);
+  int status = 0;
+  pid_t waited;
+  do {
+    waited = waitpid(pid, &status, 0);
+  } while (waited < 0 && errno == EINTR);
+  if (waited != pid || !WIFEXITED(status) || WEXITSTATUS(status) ||
+      std::fseek(output.get(), 0, SEEK_SET))
+    throw std::runtime_error("addr2line failed for " + elf + " " + section);
+
+  std::map<uint64_t, CSourceMapLine> lines;
+  std::map<std::string, std::string, std::less<>> paths;
+  std::array<char, 8192> buffer{};
+  uint64_t addr = 0, received = 0;
+  while (std::fgets(buffer.data(), buffer.size(), output.get())) {
+    std::string_view row(buffer.data());
+    if (!row.ends_with('\n'))
+      throw std::runtime_error("Incomplete addr2line output");
+    row.remove_suffix(1);
+    if (row.starts_with("0x")) {
+      uint64_t value;
+      const auto parsed =
+          std::from_chars(row.data() + 2, row.data() + row.size(), value, 16);
+      if (parsed.ec == std::errc{} && parsed.ptr == row.data() + row.size()) {
+        if (received && value <= addr)
+          throw std::runtime_error("addr2line returned unordered addresses");
+        addr = value;
+        ++received;
+        continue;
+      }
+    }
+    const auto colon = row.rfind(':');
+    if (!received || colon == row.npos)
+      throw std::runtime_error("Unexpected addr2line output");
+    uint32_t line;
+    const auto parsed =
+        std::from_chars(row.data() + colon + 1, row.data() + row.size(), line);
+    if (parsed.ec != std::errc{} || !line)
+      continue;
+    const auto raw = row.substr(0, colon);
+    auto [file, added] = paths.try_emplace(std::string(raw));
+    if (added)
+      file->second = SourceMapPath(raw);
+    // With -i the enclosing function follows its inlined callees.
+    if (!file->second.empty())
+      lines.insert_or_assign(addr, CSourceMapLine{file->second, line});
+  }
+  if (std::ferror(output.get()) || received != requested)
+    throw std::runtime_error("addr2line output did not cover every address");
+  return lines;
+}
+
+class CSourceMap
+{
+public:
+  void Add(const CSourceMapExport &entry,
+           const std::map<uint64_t, CSourceMapLine> &lines)
+  {
+    const auto first = lines.lower_bound(entry.start);
+    if (first == lines.end() || first->first >= entry.limit)
+      return;
+    const auto &file = first->second.file;
+    std::map<uint32_t, uint32_t> body;
+    for (auto row = first; row != lines.end() && row->first < entry.limit;
+         ++row)
+      if (row->second.file == file)
+        body.try_emplace(row->second.line,
+                         entry.offset + row->first - entry.start);
+    const uint32_t min = body.begin()->first, max = body.rbegin()->first;
+    const uint64_t size =
+        offsetof(CDbgInfo, body) + (uint64_t{max} - min + 2) * sizeof(uint32_t);
+    if (size > UINT32_MAX ||
+        entry.offset + entry.limit - entry.start > UINT32_MAX ||
+        entry.name.find_first_of("$\"\\\r\n") != entry.name.npos ||
+        file.find_first_of("$\"\\,\r\n") != file.npos)
+      throw std::runtime_error("Invalid source map extent or name for " +
+                               entry.name);
+    ++count;
+    text += "$LK,\"" + entry.name + "\",A=\"FL:::/" + file + "," +
+            std::to_string(first->second.line) +
+            "\",BI=" + std::to_string(count) + "$\n";
+    U32(count);
+    U32(0);
+    U32(size);
+    U32(1);
+    U32(min);
+    U32(max);
+    body.begin()->second = entry.offset;
+    for (uint64_t line = min; line <= max; ++line) {
+      const auto address = body.find(line);
+      U32(address != body.end() ? address->second : 0);
+    }
+    U32(entry.offset + entry.limit - entry.start);
+  }
+
+  Bytes Save() const
+  {
+    if (!count)
+      throw std::runtime_error("No exported source lines found");
+    Bytes bytes(text.begin(), text.end());
+    bytes.push_back(0);
+    bytes.insert(bytes.end(), bins.begin(), bins.end());
+    return bytes;
+  }
+
+private:
+  std::string text;
+  Bytes bins;
+  uint32_t count = 0;
+
+  void U32(uint32_t value)
+  {
+    for (unsigned byte = 0; byte < 4; ++byte)
+      bins.push_back(value >> (byte * 8));
+  }
+};

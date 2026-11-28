@@ -110,6 +110,7 @@ enum : int64_t
 };
 extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **filename,
                                char **needle, int64_t *num, int64_t flags);
+bool DocNativeSource(const char *filename);
 bool DocFileEd(int64_t type, const char *filename, const char *needle,
                int64_t *num, int64_t flags);
 extern "C" int64_t PopUpMenuCpp(CDoc *doc, int64_t dof_flags);
