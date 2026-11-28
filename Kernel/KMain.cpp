@@ -45,7 +45,9 @@ static bool SysGlblsInit()
 
   QueInit(dev.pci_head.next, dev.pci_head.last);
   dev.mem64_ptr = MEM_MAPPED_SPACE;
-  return true;
+  dbg.fun_seg_cache=reinterpret_cast<CFunSegCache *>(
+      CAlloc(FUN_SEG_CACHE_SIZE*sizeof(CFunSegCache),hc));
+  return dbg.fun_seg_cache;
 }
 
 static bool SysGrInit()

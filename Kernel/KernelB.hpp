@@ -172,6 +172,7 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
                           const char *task_name, int64_t target_cpu,
                           CTask *parent, int64_t stk_size, uint64_t flags);
 bool Core0TaskInit();
+extern "C" void SYS_IDLE_PT();
 
 uint8_t *Caller(const uintptr_t *frame, int64_t depth, const CTask &task);
 extern "C" [[noreturn]] void RaiseHolyC(uint64_t tag);
@@ -207,6 +208,7 @@ extern "C" char *CatPrintCpp(char *dst, const char *fmt, int64_t argc,
 extern "C" void PrintWarnCpp(const char *fmt, int64_t argc,
                              const uint64_t *argv, const uintptr_t *frame);
 const CHash *FunSegFind(uintptr_t addr, uint64_t &offset);
+char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags);
 const CHashSrcSym *HashSourceSymbol(const CHash *entry);
 extern "C" int64_t SrcLineNumCpp(uintptr_t addr, int64_t count);
 extern "C" char *SrcFileNameCpp(uintptr_t addr, int64_t count, CTask *mem_task);
@@ -454,7 +456,7 @@ extern CBlkDevGlbls blkdev;
 extern CProgress sys_progresses[PROGRESS_BARS_NUM] asm("SYS_PROGRESSES");
 void ProgressBarsRegTf(const char *path);
 extern "C" void ProgressBarsRstCpp(const char *path);
-extern CDbgGlbls dbg;
+alignas(int64_t) extern CDbgGlbls dbg;
 extern CSema sys_semas[SEMA_SEMAS_NUM];
 extern CScrnCastGlbls scrncast;
 extern CJob sys_macro_head;

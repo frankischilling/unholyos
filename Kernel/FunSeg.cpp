@@ -77,6 +77,101 @@ extern "C" const CHash *FunSegFindCpp(uintptr_t addr, uint64_t *offset)
   return FunSegFind(addr, offset ? *offset : unused);
 }
 
+static void FunSegCacheAdd(const CHash *sym,uintptr_t addr)
+{
+  if (!dbg.fun_seg_cache || !sym || !(sym->type&HTT_FUN))
+    return;
+  const auto &fun=*reinterpret_cast<const CHashFun *>(sym);
+  const auto *info=static_cast<const CDbgInfo *>(fun.cls.sym.dbg_info);
+  if (!info || info->max_line<info->min_line)
+    return;
+
+  const auto *body=reinterpret_cast<const uint32_t *>(info)+2;
+  auto *index=reinterpret_cast<int64_t *>(
+      reinterpret_cast<uint8_t *>(&dbg)+offsetof(CDbgGlbls,fun_seg_cache_index));
+  auto i=__atomic_fetch_add(index,1,__ATOMIC_SEQ_CST);
+  auto &entry=dbg.fun_seg_cache[i&(FUN_SEG_CACHE_SIZE-1)];
+  entry.base=addr<body[0]?addr:body[0];
+  const auto limit=body[uint64_t(info->max_line)-info->min_line+1];
+  entry.limit=addr>=limit?addr+1:limit;
+  size_t len=StrLen(sym->str);
+  if (len>=sizeof(entry.str))
+    len=sizeof(entry.str)-1;
+  MemCpy(entry.str,sym->str,len);
+  entry.str[len]=0;
+  entry.time_stamp=tSCpp();
+}
+
+static const char *FunSegCacheFind(uintptr_t addr,uint64_t &offset)
+{
+  if (addr==reinterpret_cast<uintptr_t>(SYS_IDLE_PT)) {
+    offset=0;
+    return "SYS_IDLE_PT";
+  }
+  if (!dbg.fun_seg_cache)
+    return nullptr;
+  // FunSeg.HC tests for a timestamp more than eight seconds ahead.
+  const auto timeout=F64AddBits(tSCpp(),__builtin_bit_cast(uint64_t,8.0));
+  for (unsigned i=0;i<FUN_SEG_CACHE_SIZE;i++) {
+    const auto &entry=dbg.fun_seg_cache[i];
+    if (entry.base<=addr && addr<entry.limit &&
+        F64CompareBits(entry.time_stamp,timeout)>0) {
+      offset=addr-entry.base;
+      return entry.str;
+    }
+  }
+  return nullptr;
+}
+
+char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags)
+{
+  if (!(flags&PRTF_TRUNCATE))
+    field_len=0;
+  const bool short_name=flags&PRTF_COMMA;
+  uint64_t offset=0;
+  const char *str=nullptr;
+  bool is_fun=false;
+  if (addr) {
+    str=FunSegCacheFind(addr,offset);
+    if (str)
+      is_fun=addr!=reinterpret_cast<uintptr_t>(SYS_IDLE_PT);
+    else if (const auto *sym=FunSegFind(addr,offset)) {
+      FunSegCacheAdd(sym,addr);
+      str=sym->str;
+      is_fun=sym->type&HTT_FUN;
+    }
+  }
+  if (!str) {
+    if (short_name)
+      return StrNew(".",MemTaskHeap(nullptr));
+    const uint64_t args[]{uint64_t(field_len),addr};
+    return field_len?MStrPrintCpp("%*tX",2,args)
+                    :MStrPrintCpp("%X",1,args+1);
+  }
+
+  char *fun_name=nullptr;
+  if (is_fun) {
+    const uint64_t arg=reinterpret_cast<uintptr_t>(str);
+    fun_name=MStrPrintCpp("&%s",1,&arg);
+    if (!fun_name)
+      return nullptr;
+    str=fun_name;
+  }
+  if (!short_name)
+    field_len=field_len>7?field_len-7:0;
+  if ((flags&PRTF_LEFT_JUSTIFY) && field_len>0 &&
+      StrLen(str)<uint64_t(field_len))
+    field_len=0;
+  const uint64_t args[]{uint64_t(field_len),reinterpret_cast<uintptr_t>(str),
+                        offset>0xFFFF?0xFFFF:offset};
+  const char *fmt=short_name?(field_len?"%*ts":"%s")
+                            :(field_len?"%*ts+0x%04X":"%s+0x%04X");
+  auto *result=MStrPrintCpp(fmt,(short_name?1:2)+bool(field_len),
+                            args+!field_len);
+  Free(fun_name);
+  return result;
+}
+
 static int64_t LineFromMap(const CDbgInfo &dbg_info, uintptr_t addr,
                            int64_t count)
 {

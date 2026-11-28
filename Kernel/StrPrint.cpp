@@ -9,20 +9,6 @@ extern "C" uint64_t F64Log10Bits(uint64_t bits);
 extern "C" int64_t F64ToI64(uint64_t value, uint16_t rounding);
 extern "C" uint64_t F64FromI64(int64_t value);
 
-enum : unsigned
-{
-  PRTF_PAD_ZERO = 1 << 0,
-  PRTF_LEFT_JUSTIFY = 1 << 1,
-  PRTF_TRUNCATE = 1 << 2,
-  PRTF_COMMA = 1 << 3,
-  PRTF_DOLLAR = 1 << 4,
-  PRTF_SLASH = 1 << 5,
-  PRTF_QUESTION = 1 << 6,
-  PRTF_AUX_FMT_NUM = 1 << 7,
-  PRTF_DECIMAL = 1 << 8,
-  PRTF_NEG_AUX_FMT_NUM = 1 << 9,
-};
-
 struct CPrintFmt
 {
   int64_t width, precision, aux;
@@ -423,44 +409,6 @@ static void OutDateTime(CPrintOut &out, uint64_t value, bool date)
   OutInteger(out, third < 0 ? -third : third, two, 10, true, third < 0);
 }
 
-static void OutFunSeg(CPrintOut &out, uint64_t addr, const CPrintFmt &fmt)
-{
-  uint64_t offset;
-  auto *sym = FunSegFind(addr, offset);
-  bool short_name = fmt.flags & PRTF_COMMA;
-  if (!sym) {
-    if (short_name)
-      out.Put('.');
-    else
-      OutInteger(out, addr,
-                 {fmt.flags & PRTF_TRUNCATE ? fmt.width : 0, 0, 0,
-                  fmt.flags & PRTF_TRUNCATE},
-                 16);
-    return;
-  }
-  int64_t width = (fmt.flags & PRTF_TRUNCATE) ? fmt.width : 0;
-  if (!short_name)
-    width = width > 7 ? width - 7 : 0;
-  bool is_fun = sym->type & HTT_FUN;
-  size_t length = StrLen(sym->str) + is_fun;
-  if (width) {
-    size_t columns = width > 0 ? width : 0;
-    if (length > columns)
-      length = columns;
-    else if (!(fmt.flags & PRTF_LEFT_JUSTIFY))
-      out.Fill(' ', columns - length);
-  }
-  if (is_fun && length) {
-    out.Put('&');
-    length--;
-  }
-  out.Put(sym->str, length);
-  if (!short_name) {
-    out.Put("+0x", 3);
-    OutInteger(out, offset, {4, 0, 0, PRTF_PAD_ZERO}, 16);
-  }
-}
-
 constexpr uint64_t F64_SIGN = 0x8000000000000000, F64_INF = 0x7FF0000000000000;
 constexpr uint64_t F64_ONE = 0x3FF0000000000000, F64_TWO = 0x4000000000000000,
                    F64_TEN = 0x4024000000000000,
@@ -685,17 +633,13 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
   case 'p':
   case 'P': {
     uint64_t addr = args.Take();
-    CPrintOut symbol(nullptr);
-    bool link = kind == 'P' && (buffer || !IsRawCpp());
-    if (link)
-      symbol.Put("$LK,\"", 5);
-    OutFunSeg(symbol, addr, fmt);
-    if (link) {
-      symbol.Put("\",A=\"AD:0x", 10);
-      OutInteger(symbol, addr, {}, 16);
-      symbol.Put("\"$", 2);
+    allocated=StrPrintFunSeg(addr,fmt.width,fmt.flags);
+    if (allocated && kind=='P' && (buffer || !IsRawCpp())) {
+      const uint64_t link_args[]{reinterpret_cast<uintptr_t>(allocated),addr};
+      auto *link=MStrPrintCpp("$LK,\"%s\",A=\"AD:0x%X\"$",2,link_args);
+      Free(allocated);
+      allocated=link;
     }
-    allocated = symbol.Finish();
     text = allocated;
     break;
   }

@@ -1817,6 +1817,12 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
         hash_del |= !module && str == "HashDel";
         hash_src |= !module && str == "HashSrcFileSet";
         put_str |= !module && str == "PUT_STR";
+        if (type == 0x08000001 && str == "dbg") {
+          const auto cache = ReadPhysical<1>(
+              vm, entry[10] + offsetof(CDbgGlbls, fun_seg_cache))[0];
+          used += VerifyCompilerAllocation(
+              vm, cache, owner, FUN_SEG_CACHE_SIZE * sizeof(CFunSegCache));
+        }
         if (type == 0x08000001 && str == "gr")
           graphics = ReadPhysical<1>(vm, addr + 64)[0];
         if (type == 0x08000001 && str == "sys_winmgr_task")
@@ -1977,6 +1983,9 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CMemBlk",
                                        "CBlkPool",
                                        "CHeapCtrl",
+                                       "CFunSegCache",
+                                       "CMPCrash",
+                                       "CDbgGlbls",
                                        "CKbdStateGlbls",
                                        "CKeyDevEntry",
                                        "CKeyDevGlbls",
@@ -2014,7 +2023,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 100);
+  static_assert(class_count == 103);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -2073,6 +2082,15 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 88, "Startup CDocEntryBase record has the wrong size");
           if (name == "CDbgInfo")
             Check(block[8] == 12, "Startup CDbgInfo record has the wrong size");
+          if (name == "CFunSegCache")
+            Check(block[8] == sizeof(CFunSegCache),
+                  "Startup CFunSegCache record has the wrong size");
+          if (name == "CMPCrash")
+            Check(block[8] == sizeof(CMPCrash),
+                  "Startup CMPCrash record has the wrong size");
+          if (name == "CDbgGlbls")
+            Check(block[8] == sizeof(CDbgGlbls),
+                  "Startup CDbgGlbls record has the wrong size");
           if (name == "CSoundEffectFrame")
             Check(block[8] == 14,
                   "Startup CSoundEffectFrame record has the wrong size");
@@ -7205,6 +7223,8 @@ int main(int argc, char **argv)
                               "SourceMapProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ExprMapProbe.HC",
                               "ExprMapProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/FunSegCacheProbe.HC",
+                              "FunSegCacheProbe.HC");
       } else if (!reference && help_idx) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/HelpIdxProbe.HC",
                               "HelpIdxProbe.HC");

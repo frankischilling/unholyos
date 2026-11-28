@@ -2390,7 +2390,16 @@ range would extend beyond the allocated data. `Kernel/FunSeg.cpp`
 exports `SrcLineNum`, `SrcFileName`, and `SrcEdLink`. `FunSegFind`
 searches the current task's symbol tables in normal mode. In debugger
 mode it searches each active CPU's task list, as in `Kernel/FunSeg.HC`.
-UnholyOS currently starts one CPU.
+UnholyOS currently starts one CPU. `StrPrintFunSeg` formats the names
+used by `%p` and `%P`, including the special name for `SYS_IDLE_PT`.
+`SysGlblsInit` in `Kernel/KMain.cpp` allocates the 256-entry function
+segment cache. Like `FunSegCacheFind` in `Kernel/FunSeg.HC`, a cache
+entry qualifies only if its timestamp is greater than `tS+8.0`.
+`Compiler/AsmInit.cpp` exposes the packed `CDbgGlbls`, `CMPCrash`,
+and `CFunSegCache` records through the typed `dbg` global. The HolyC
+cache record declares a one-character name and reserves the remaining
+bytes. The native record uses that same space as a 40-byte character
+array.
 
 `Compiler/PrsLib.cpp` records the lexer line on intermediate code, as
 `ICAdd` does in `Compiler/PrsLib.HC`. `Compiler/BackC.cpp` and

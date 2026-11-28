@@ -601,9 +601,27 @@ struct CDbgInfo
 };
 static_assert(sizeof(CDbgInfo) == 12 && offsetof(CDbgInfo, body) == 8);
 
-struct CMPCrash;
-struct CFunSegCache;
+constexpr unsigned FUN_SEG_CACHE_SIZE=256, FUN_SEG_CACHE_STR_LEN=40;
 
+struct CFunSegCache
+{
+  uintptr_t base,limit;
+  uint64_t time_stamp;
+  char str[FUN_SEG_CACHE_STR_LEN];
+};
+static_assert(sizeof(CFunSegCache)==64 && offsetof(CFunSegCache,str)==24);
+
+struct CMPCrash
+{
+  int64_t cpu_num;
+  CTask *task;
+  int64_t rip;
+  const char *msg;
+  int64_t msg_num;
+};
+static_assert(sizeof(CMPCrash)==40 && offsetof(CMPCrash,msg_num)==32);
+
+#pragma pack(push, 1)
 struct CDbgGlbls
 {
   CTask *focus_task;
@@ -616,9 +634,27 @@ struct CDbgGlbls
   int64_t fun_seg_cache_index;
   bool panic;
 };
+#pragma pack(pop)
 
-static_assert(sizeof(CSema) == 128 && sizeof(CDbgGlbls) == 72 &&
-              offsetof(CDbgGlbls, fix_file_line) == 40);
+static_assert(sizeof(CSema) == 128 && sizeof(CDbgGlbls) == 65 &&
+              offsetof(CDbgGlbls, fix_file_line) == 40 &&
+              offsetof(CDbgGlbls, fun_seg_cache) == 48 &&
+              offsetof(CDbgGlbls, fun_seg_cache_index) == 56 &&
+              offsetof(CDbgGlbls, panic) == 64);
+
+enum : unsigned
+{
+  PRTF_PAD_ZERO = 1 << 0,
+  PRTF_LEFT_JUSTIFY = 1 << 1,
+  PRTF_TRUNCATE = 1 << 2,
+  PRTF_COMMA = 1 << 3,
+  PRTF_DOLLAR = 1 << 4,
+  PRTF_SLASH = 1 << 5,
+  PRTF_QUESTION = 1 << 6,
+  PRTF_AUX_FMT_NUM = 1 << 7,
+  PRTF_DECIMAL = 1 << 8,
+  PRTF_NEG_AUX_FMT_NUM = 1 << 9,
+};
 
 struct CRedSeaBoot
 {

@@ -956,6 +956,7 @@ bool LoadKernel(CTask &task)
       {"blkdev_text_attr", reinterpret_cast<uintptr_t>(blkdev_text_attr)},
       {"drv_text_attr", reinterpret_cast<uintptr_t>(drv_text_attr)},
       {"dbg", reinterpret_cast<uintptr_t>(&dbg)},
+      {"SYS_IDLE_PT", reinterpret_cast<uintptr_t>(SYS_IDLE_PT)},
       {"sys_semas", reinterpret_cast<uintptr_t>(sys_semas)},
       {"_BEQU", reinterpret_cast<uintptr_t>(_BEQU)},
       {"_BIT_FIELD_EXT_U32", reinterpret_cast<uintptr_t>(_BIT_FIELD_EXT_U32)},
