@@ -147,6 +147,9 @@ constexpr CTextProbe source_map_probes[]{
      "Function segment cache ", "Function segment cache 3F\n", {}, true},
     {"stack-probe", "/StackProbe.HC", "", "Stack report checks ",
      "Stack report checks ", "Stack report checks 7F\n", {}, true}};
+constexpr CTextProbe raw_vga_probes[]{
+    {"raw-vga", "/RawVGAProbe.HC", "", "Raw VGA checks ",
+     "Raw VGA checks ", "Raw VGA checks FF\n", {}, true}};
 constexpr CTextProbe dictionary_probes[]{
     {"dictionary", "/DictionaryProbe.HC", "", "Dictionary probe ",
      "Dictionary probe 3F", "Dictionary probe 3F\n", {}, true}};
@@ -1464,8 +1467,9 @@ static void DriveCharacterGraphics(
       const bool expression_map = std::string_view(probe.name) == "expression-map";
       const bool funseg_cache = std::string_view(probe.name) == "funseg-cache";
       const bool stack_probe = std::string_view(probe.name) == "stack-probe";
+      const bool raw_vga = std::string_view(probe.name) == "raw-vga";
       const bool debugger_probe = source_map || expression_map || funseg_cache ||
-                                  stack_probe;
+                                  stack_probe || raw_vga;
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
         cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
@@ -1488,6 +1492,8 @@ static void DriveCharacterGraphics(
           cmd("FunSegCacheProbe;0;");
         else if (stack_probe)
           cmd("StackProbe;0;");
+        else if (raw_vga)
+          cmd("RawVGAProbe;0;");
         else {
           cmd(reference
                   ? "MapProbeMain(TRUE);MapProbeOpen;0;"
@@ -1684,6 +1690,40 @@ static void DriveCharacterGraphics(
       if (output != probe.expected)
         failures +=
             std::string("Reference output differs: ") + probe.source + "\n";
+      if (raw_vga && output == probe.expected) {
+        cmd("RawVGAPicture;0;");
+        // Match the five cells from the pinned standard 8x8 font.
+        constexpr uint64_t glyphs[]{
+            0, 0x006666667E66663C, 0x003E66663E66663E, 0x003C66060606663C, 0};
+        bool pictured = false;
+        for (unsigned attempt = 0; attempt < 20 && !pictured; ++attempt) {
+          snapshot("raw-vga-display");
+          const auto rgb = ReadVGA(dir / "raw-vga-display.ppm");
+          pictured = true;
+          for (unsigned y = 0; y < 8 && pictured; ++y)
+            for (unsigned x = 0; x < 40 && pictured; ++x) {
+              const auto expected = (glyphs[x / 8] >> (y * 8 + x % 8)) & 1 ? 255 : 0;
+              const auto offset = ((88 + y) * 640 + 56 + x) * 3;
+              pictured = rgb[offset] == expected &&
+                         rgb[offset + 1] == expected &&
+                         rgb[offset + 2] == expected;
+            }
+          if (!pictured)
+            std::this_thread::sleep_for(75ms);
+        }
+        Check(pictured, "Raw VGA glyphs did not match the 40 by 8 screenshot crop");
+        std::cout << "Raw VGA screenshot matched all 320 pixels\n";
+        wait([&](const Cells &cells) {
+          const auto restored = visible(cells);
+          const auto call = restored.find("RawVGAPicture;0;");
+          if (call == std::string::npos)
+            return false;
+          const auto next = restored.find(prompt, call);
+          return next != std::string::npos &&
+                 restored.find_first_not_of(' ', next + prompt.size()) ==
+                     (next / 81 + 1) * 81 - 1;
+        }, "Raw VGA output did not return to the DolDoc prompt");
+      }
       if (help_idx && output == probe.expected)
         std::cout << (reference ? "Generated help editor returned to the prompt\n"
                                 : "Generated help editor and popup returned to the prompt\n");

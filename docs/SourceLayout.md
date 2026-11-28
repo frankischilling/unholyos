@@ -822,7 +822,17 @@ Davis's two 256-glyph fonts from the corresponding HolyC sources.
 aliases, border characters and raw-screen buffer. `CtrlAltF` in
 `Kernel/KeyDev.cpp` exchanges the active and auxiliary fonts. The
 keyboard handler invokes it directly; the general shortcut callback
-registry and raw console rendering remain pending.
+registry remains pending.
+
+`RawPutChar` in `Kernel/Display.cpp` follows `Kernel/Display.HC`. It
+handles the raw cursor, dollar commands, control characters, and
+scrolling. The graphics path writes the standard 8×8 glyphs to all four
+VGA planes and to the raw screen cache. The text path writes character
+and attribute pairs. Backspace at cell zero keeps the cursor within
+the screen buffer. `KDRawPutKey` and `KDRawPutS` route raw output from
+`Kernel/KeyDev.cpp` to the display and keep the serial mirror for boot
+logs. Normal output continues through DolDoc. `VGAFlush` asks the
+window manager to redraw when raw mode ends.
 `TextLenAttrStr` in `Adam/Gr/GrTextBase.asm` clips packed character
 and attribute cells. `TextPrint` in `GrTextBase.cpp` formats through
 the native variadic bridge and uses the clipped text-layer writer.

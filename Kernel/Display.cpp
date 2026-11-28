@@ -1,9 +1,106 @@
 #include "KernelB.hpp"
 #include "../Adam/Gr/GrGlbls.hpp"
 
-constexpr unsigned FONT_HEIGHT = 16;
+constexpr unsigned BOOT_FONT_HEIGHT = 16;
 
-void VGAFlush()
+extern "C" void RawPutChar(int64_t ch)
+{
+  if (text.raw_col < 0 || text.cols <= 0 || text.rows <= 0)
+    return;
+  if (!(text.raw_flags & RWF_SHOW_DOLLAR)) {
+    if (ch == '$') {
+      if (text.raw_flags & RWF_IN_DOLLAR) {
+        text.raw_flags &= ~RWF_IN_DOLLAR;
+        if (!(text.raw_flags & RWF_LAST_DOLLAR))
+          return;
+      } else {
+        text.raw_flags |= RWF_IN_DOLLAR | RWF_LAST_DOLLAR;
+        return;
+      }
+    }
+    text.raw_flags &= ~RWF_LAST_DOLLAR;
+    if (text.raw_flags & RWF_IN_DOLLAR)
+      return;
+  }
+
+  if (ch == '\t' || ch == '\n') {
+    const auto columns = ch == '\t' ? 8 : text.cols;
+    do {
+      const auto before = text.raw_col;
+      RawPutChar(' ');
+      if (before == text.raw_col)
+        break;
+    } while (text.raw_col % columns);
+    return;
+  }
+  if (ch == CH_BACKSPACE) {
+    if (text.raw_col) {
+      --text.raw_col;
+      RawPutChar(' ');
+      --text.raw_col;
+    }
+    return;
+  }
+  if (ch < 0 || uint64_t(ch) >= sizeof(char_bmp_displayable) * 8 ||
+      !(char_bmp_displayable[ch / 32] & (uint32_t{1} << (ch & 31))))
+    return;
+
+  auto row = text.raw_col / text.cols % text.rows;
+  const auto col = text.raw_col % text.cols;
+  const bool scroll =
+      (text.raw_flags & RWF_SCROLL) && text.raw_col && !row && !col;
+  if (!(SYS_RUN_LEVEL & RLF_VGA)) {
+    if (!text.vga_text_alias)
+      return;
+    auto *vga = text.vga_text_alias;
+    const auto width = text.cols * 2;
+    if (scroll) {
+      const auto limit = width * (text.rows - 1);
+      MemCpy(vga, vga + width, limit);
+      MemSet(vga + limit, 0, width);
+      text.raw_col -= text.cols;
+      row = text.rows - 1;
+    }
+    auto *cell =
+        reinterpret_cast<volatile uint8_t *>(vga + row * width + col * 2);
+    cell[0] = ch;
+    cell[1] = WHITE;
+  } else {
+    if (!text.vga_alias || !text.raw_scrn_image || !text.font)
+      return;
+    constexpr unsigned font_height = sizeof(*text.font);
+    constexpr unsigned row_bytes = GR_WIDTH / 8;
+    constexpr unsigned scroll_bytes = row_bytes * font_height;
+    constexpr unsigned image_bytes = row_bytes * GR_HEIGHT;
+
+    OutU8(0x3C4, 2);
+    OutU8(0x3C5, 0x0F);
+    if (scroll) {
+      auto *image = text.raw_scrn_image;
+      MemCpy(image, image + scroll_bytes, image_bytes - scroll_bytes);
+      MemSet(image + image_bytes - scroll_bytes, 0, scroll_bytes);
+      MemCpy(text.vga_alias, image, image_bytes);
+      text.raw_col -= text.cols;
+      row = text.rows - 1;
+    }
+
+    const auto flags = GetRFlags();
+    asm volatile("cli" ::: "memory");
+    const auto offset = row * scroll_bytes + col;
+    auto *video = reinterpret_cast<volatile uint8_t *>(text.vga_alias + offset);
+    auto *image = text.raw_scrn_image + offset;
+    auto glyph = text.font[uint8_t(ch)];
+    for (unsigned i = 0; i < font_height; i++, glyph >>= 8) {
+      const auto bits = rev_bits_table[uint8_t(glyph)];
+      image[i * row_bytes] = bits;
+      video[i * row_bytes] = bits;
+    }
+    SetRFlags(flags);
+  }
+  ++text.raw_col;
+}
+
+extern "C" void VGAFlush()
 {
   __atomic_fetch_or(&sys_semas[SEMA_FLUSH_VGA_IMAGE].flags, 1,
                     __ATOMIC_RELAXED);
@@ -68,8 +165,8 @@ void BootPutS(const char *text)
       video[i] = 0;
 
     for (unsigned col = 0; col < row_bytes && text[col]; col++) {
-      const auto *glyph = font + static_cast<uint8_t>(text[col]) * FONT_HEIGHT;
-      for (unsigned row = 0; row < FONT_HEIGHT; row++)
+      const auto *glyph = font + static_cast<uint8_t>(text[col]) * BOOT_FONT_HEIGHT;
+      for (unsigned row = 0; row < BOOT_FONT_HEIGHT; row++)
         video[row * row_bytes + col] = glyph[row];
     }
   } else {

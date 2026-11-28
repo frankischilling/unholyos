@@ -35,10 +35,11 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocTerm.cpp HomeSys.cpp \
 	Adam/ABlkDev/ADskA.cpp Adam/ABlkDev/Mount.cpp Adam/Opt/Boot/DskISORedSea.cpp Adam/MakeAdam.cpp MakeHome.cpp
 GUEST_TEST_SRC := Linux/BootProbe.cpp
+GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm
 COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compiler/AsmResolve.cpp Compiler/AsmLib.cpp Compiler/CHash.cpp Compiler/CExcept.cpp Compiler/CMisc.cpp Compiler/Lex.cpp Compiler/LexLib.cpp Compiler/AsmInit.cpp Compiler/PrsLib.cpp \
 	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp
-ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o)
+ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(GUEST_TEST_ASM_SRC:%.asm=$(BUILD)/%.asm.o)
 CXX_OBJ := $(CXX_SRC:%.cpp=$(BUILD)/%.o) $(GUEST_TEST_SRC:%.cpp=$(BUILD)/%.o)
 COMPILER_ASM_OBJ := $(COMPILER_ASM_SRC:%.asm=$(BUILD)/%.asm.o)
 COMPILER_CXX_OBJ := $(COMPILER_CXX_SRC:%.cpp=$(BUILD)/%.o)
@@ -188,6 +189,8 @@ FUN_SEG_CACHE_PROBE := Linux/Fixtures/FunSegCacheProbe.HC
 STACK_PROBE := Linux/Fixtures/StackProbe.HC
 NATIVE_SOURCE_MAP_PROBE := Linux/Fixtures/NativeSourceMapProbe.HC
 SOURCE_MAP_TEST_ISO := $(BUILD)/source-map-test.iso
+RAW_VGA_PROBE := Linux/Fixtures/RawVGAProbe.HC
+RAW_VGA_TEST_ISO := $(BUILD)/raw-vga-test.iso
 DOC_TREE_AOT_PROBE := Linux/Fixtures/DocTreeAOTProbe.HC
 DOC_TREE_TEST_ISO := $(BUILD)/doc-tree-test.iso
 REGISTRY_DEMO := Demo/RegistryDemo.HC
@@ -657,6 +660,9 @@ $(GOD_DOODLE_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD_DOO
 $(SOURCE_MAP_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SOURCE_MAP_PROBE) $(EXPR_MAP_PROBE) $(FUN_SEG_CACHE_PROBE) $(STACK_PROBE) $(NATIVE_SOURCE_MAP_PROBE) $(NATIVE_MAP_FILES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(SOURCE_MAP_PROBE) --file $(EXPR_MAP_PROBE) --file $(FUN_SEG_CACHE_PROBE) --file $(STACK_PROBE) --file $(NATIVE_SOURCE_MAP_PROBE) $(NATIVE_MAP_ARGS)
 
+$(RAW_VGA_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_VGA_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_VGA_PROBE)
+
 $(HELP_IDX_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(HELP_IDX_PROBE) Doc/HelpSystem.DD $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file-at Doc/HelpSystem.DD Doc/HelpSystem.DD --dir Home --file $(HELP_IDX_PROBE)
 
@@ -980,6 +986,12 @@ test-native-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --native-source-map "$(QEMU)" $(SOURCE_MAP_TEST_ISO)
 
 test: test-native-source-map
+
+.PHONY: test-raw-vga
+test-raw-vga: $(RAW_VGA_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --raw-vga "$(QEMU)" $(RAW_VGA_TEST_ISO)
+
+test: test-raw-vga
 
 .PHONY: test-registry
 test-registry: $(REGISTRY_TEST_ISO) $(BOOT_TEST)

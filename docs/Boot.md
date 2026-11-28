@@ -5112,6 +5112,39 @@ Both tests boot `source-map-test.iso` with the same map and source
 files shipped in `unholyos.iso`. The host build uses binutils
 `addr2line` to resolve the DWARF records emitted by GCC or Clang and NASM.
 
+## Raw VGA output
+
+`Linux/Fixtures/RawVGAProbe.HC` checks the raw cursor, glyph cache,
+control characters, escaped dollars, wrapping, scrolling, and output
+routing through `PutS` and `PutChars`. It verifies that normal output
+returns to DolDoc. The text-mode check uses a 4×2 memory buffer for
+the VGA aperture. It checks the character and attribute bytes and the
+first row after a scroll.
+
+The QEMU test expects `Raw VGA checks FF`, compares all 320 pixels of
+the 40×8 ` ABC ` crop with the reference font, and waits for a fresh
+DolDoc prompt after leaving raw mode. The crop begins at pixel (56, 88)
+on a 640×480 display.
+
+```sh
+make -j8 BUILD=build/gcc test-raw-vga
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-raw-vga
+build/gcc/Linux/TestBoot --raw-vga-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO /tmp/raw-vga-reference
+```
+
+The native images are `build/gcc/raw-vga-test.iso` and
+`build/clang/raw-vga-test.iso`. Both native builds and the pinned
+TempleOS reference use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and
+512 MiB. The test driver boots each ISO with
+`-machine pc -cpu qemu64 -m 512 -boot d -cdrom <iso> -display none
+-monitor none -serial file:<log> -qmp stdio -no-reboot`. The reference
+run also uses GDB to upload the HolyC fixture. The startup test harness
+sends Adam's fixture traces to serial through a temporary key device
+so the traces leave the demo frames intact. It removes the device
+before the terminal starts. Booting the raw renderer on a VGA
+text-mode console remains unverified.
+
 ## Subsystem map
 
 | Area | Pinned TempleOS entry points | UnholyOS scope |

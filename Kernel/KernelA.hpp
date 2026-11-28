@@ -1541,6 +1541,9 @@ static_assert(sizeof(CKbdStateGlbls) == 130 &&
               offsetof(CKbdStateGlbls, down_bitmap) == 64 &&
               offsetof(CKbdStateGlbls, irqs_working) == 129);
 
+constexpr uint64_t RWF_IN_DOLLAR = 1, RWF_LAST_DOLLAR = 2,
+                   RWF_SHOW_DOLLAR = 4, RWF_SCROLL = 8;
+
 struct [[gnu::packed]] CTextGlbls
 {
   int64_t raw_col,raw_flags;

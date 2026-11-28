@@ -2137,6 +2137,23 @@ void BootKernelCfgReport()
   SerialPutS("\r\n");
 }
 
+extern "C" void BootProbePutKeyHC(),BootProbePutSHC();
+extern "C" void KeyDevRemCpp(CKeyDevEntry *entry);
+
+extern "C" bool BootProbePutSCpp(const char *str)
+{
+  if (CurrentTask()!=adam_task || !IsRawCpp())
+    return false;
+  SerialPutS(str);
+  return true;
+}
+
+extern "C" bool BootProbePutKeyCpp(int64_t ch,int64_t)
+{
+  const char str[]{static_cast<char>(ch),0};
+  return BootProbePutSCpp(str);
+}
+
 void BootProbe()
 {
   SerialPutS("UnholyOS: text base ");
@@ -2145,6 +2162,10 @@ void BootProbe()
   SerialPutHex(SYS_RUN_LEVEL);
   SerialPutS("\r\n");
   if (adam_task->cur_dv) {
+    // Keep fixture traces from overwriting the frames inspected by TestBoot.
+    auto *trace=KeyDevAddCpp(reinterpret_cast<uintptr_t>(BootProbePutKeyHC),
+                            reinterpret_cast<uintptr_t>(BootProbePutSHC),
+                            0x50000000,false);
     BootFileProgramReport(*adam_task->cur_dv, "/DriveServicesProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/PathNamesProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/DirectoryServicesProbe.HC");
@@ -2432,5 +2453,7 @@ void BootProbe()
     BootFixedAsmReport(*adam_task->cur_dv, *adam_task);
     BootSwitchReport(*adam_task->cur_dv, *adam_task);
     BootISOReport(*adam_task->cur_dv);
+    if (trace)
+      KeyDevRemCpp(trace);
   }
 }
