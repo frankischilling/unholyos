@@ -3229,6 +3229,8 @@ static bool CmpRuntimeHeaders(CHashTable *table)
        {{"addr", U8Ptr}, {"cnt", I64, true, 1}, {"mem_task", TaskPtr, true}}},
       {"SrcEdLink", U8Ptr, FF_RET1,
        {{"addr", U8Ptr}, {"cnt", I64, true, 1}, {"mem_task", TaskPtr, true}}},
+      {"PutSrcLink", Bool, FF_RET1,
+       {{"addr", U8Ptr}, {"cnt", I64, true, 1}, {"buf", U8Ptr, true}}},
       {"AOnceFlush", U0, FF_RET1, {}},
       {"OnceFlush", U0, FF_RET1, {}},
       {"AOnce", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},

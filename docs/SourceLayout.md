@@ -275,10 +275,12 @@ assembler skips that entry when encoding an instruction. The
 disassembler preserves the table's tie order, including the `XCHG`
 forms selected for `0x90` and the position of `FWAIT`.
 
-`Ui` formats the supported ModR/M, SIB, register and immediate operands.
-`U` walks an instruction count and `Un` walks a byte range. If the
-selected entry needs bytes beyond that range or uses an unimplemented
-operand form, decoding emits `DU8` and advances one byte. Full listings
+`Ui` uses the register and interrupt definition lists, preserves repeated
+segment overrides, and formats x87, absolute memory and branch operands.
+Branch operands use the debugger's symbol format in debug mode and
+prefer a source link in normal mode. `U` walks an instruction count
+and `Un` walks a byte range. If the selected entry needs bytes beyond
+that range, decoding emits `DU8` and advances one byte. Full listings
 prepend a DolDoc source link for mapped addresses in normal output and
 show up to two groups of six bytes. `U` and `Un` emit the reference
 highlight commands around the listing. Remaining operand families

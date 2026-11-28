@@ -4278,7 +4278,9 @@ and finds an instruction with a source line. It checks the link at
 the start of a full listing, the instruction-only and raw modes, and
 the two byte columns for a ten-byte instruction. It also saves the
 DolDoc output from `U` and `Un` and checks its source link and
-highlight commands. The expected result is `UAsm listing 1F`.
+highlight commands. The branch tests compare a mapped source link,
+the debugger's symbol format, and an unmapped destination. The
+expected result is `UAsm listing 3F`.
 
 ```sh
 make -j6 test-uasm
@@ -4289,6 +4291,25 @@ build/Linux/TestBoot --uasm-listing-reference qemu-system-x86_64 \
 
 The test uses `uasm-test.iso` and the same QEMU settings as the opcode
 order probe.
+
+## Disassembly operands
+
+`UAsmOperandProbe.HC` compares 32 encodings and their consumed lengths
+with `Compiler/UAsm.HC` in the pinned guest. It checks x87 stack
+registers, repeated segment overrides, absolute memory operands,
+interrupt names, and the extra byte after `ENTER`. Its relative
+targets are printed as offsets from the next instruction so traces
+from both guests can be compared.
+
+```sh
+make -j6 test-uasm
+make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-uasm
+build/Linux/TestBoot --uasm-operand-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/uasm-operand-reference
+```
+
+The native images are `uasm-test.iso` under each build directory.
+QEMU 8.2.2 runs both guests with `pc`, `qemu64`, one vCPU, and 512 MiB.
 
 ## Original Adam math source
 
