@@ -1149,6 +1149,23 @@ build/Linux/TestBoot --keyboard-shortcuts-reference qemu-system-x86_64 \
 
 Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 
+## Keyboard callbacks in the window manager
+
+The QEMU probe registers a HolyC Ctrl-Alt-Q callback, sends the physical
+chord, and reads the task pointer, interrupt flag, and elapsed guest
+jiffies across a 220 ms `Sleep`. It also checks that the terminal accepts
+another command after the callback returns.
+
+```sh
+make -j4 test-keyboard-callbacks
+build/Linux/TestBoot --keyboard-callbacks qemu-system-x86_64 \
+  build/unholyos.iso build/keyboard-callbacks-native
+build/Linux/TestBoot --keyboard-callbacks-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/keyboard-callbacks-reference
+```
+
+Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
+
 ## User terminals
 
 The terminal test opens a task with `User` and passes a formatted HolyC

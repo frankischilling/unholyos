@@ -1026,6 +1026,12 @@ test-keyboard-shortcuts: $(ISO) $(BOOT_TEST)
 
 test: test-keyboard-shortcuts
 
+.PHONY: test-keyboard-callbacks
+test-keyboard-callbacks: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --keyboard-callbacks "$(QEMU)" $(ISO)
+
+test: test-keyboard-callbacks
+
 .PHONY: test-user-terminal
 test-user-terminal: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --user-terminal "$(QEMU)" $(ISO)

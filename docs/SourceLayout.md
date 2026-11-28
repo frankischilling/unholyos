@@ -1393,9 +1393,8 @@ with Ctrl and Alt held follows the regular keyboard path. Ctrl-Alt-Delete
 sets the scheduler flag, which core 0 consumes before focus, kill, or
 break. The kernel currently starts only core 0. Halting other cores
 through the reference's `MPHalt` path still needs multiprocessor support.
-`CtrlAltT` opens a terminal for Ctrl-Alt-T and Ctrl-Alt-Escape.
-The staged keyboard handler records the request. The window manager
-runs `User` so its wait can yield from a regular task context.
+`CtrlAltT` calls `User` for Ctrl-Alt-T and Ctrl-Alt-Escape once
+document startup is ready. Its wait can yield from the window manager.
 `Adam/Training.cpp` lists the Delete, Escape, and Tab aliases before
 the letter callbacks, following `KeyMapCtrlAltFamily` in
 `Adam/Training.HC`.
@@ -2390,8 +2389,15 @@ document untouched during those requests.
 
 `Kernel/SerialDev/Keyboard.cpp` follows `KbdBuildSC` in the reference's
 `Keyboard.HC`. It decodes Ctrl-Alt chords on packet receipt and again
-when it drains the staged FIFO. Unshifted callbacks follow the
-registered interrupt flag. The reference's shifted descriptor test
+when it drains the staged FIFO. `WinMgrSleep` in `Adam/WinMgr.cpp` drains
+the FIFO before sleeping, as `KbdMsHndlr` does in the reference's
+`Adam/WinMgr.HC`. Task callbacks run with the window manager's interrupt
+state restored so HolyC code can sleep or yield. Debugger polling still
+drains the keyboard in the polling task, as in `GetKey` in
+`Kernel/SerialDev/Message.HC`. The scheduler handles native message
+routing and consumes staged input while the window manager is absent.
+Unshifted callbacks follow the registered interrupt flag. The reference's
+shifted descriptor test
 runs in both passes, so a shifted chord can invoke the callback twice.
 `CtrlAltD` sets a breakpoint on the actual
 interrupt return address, or on the window manager's saved instruction

@@ -685,6 +685,7 @@ static uint64_t WinMgrSleep(uint64_t ideal)
     music.cur_song_task = nullptr;
   }
   __atomic_fetch_add(WinMgrUpdates(), 1, __ATOMIC_RELAXED);
+  KbdInputService(true);
   SleepUntilCpp(ideal / 30);
   return ideal;
 }
@@ -692,10 +693,8 @@ static uint64_t WinMgrSleep(uint64_t ideal)
 extern "C" [[noreturn]] void WinMgrTask(int64_t)
 {
   auto ideal = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED) * 30;
-  for (;;) {
-    StartPendingTerminals();
+  for (;;)
     ideal = WinMgrSleep(ideal);
-  }
 }
 
 bool WinMgrInit()

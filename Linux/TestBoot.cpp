@@ -7352,6 +7352,7 @@ int main(int argc, char **argv)
        mode == "--unhandled-exception" || mode == "--unhandled-exception-reference" ||
        mode == "--task-shortcuts" || mode == "--task-shortcuts-reference" ||
        mode == "--keyboard-shortcuts" || mode == "--keyboard-shortcuts-reference" ||
+       mode == "--keyboard-callbacks" || mode == "--keyboard-callbacks-reference" ||
        mode == "--user-terminal" || mode == "--user-terminal-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
     const bool reference = mode.ends_with("-reference");
@@ -7376,6 +7377,7 @@ int main(int argc, char **argv)
     const bool debugger = mode.starts_with("--debugger");
     const bool task_shortcuts = mode.starts_with("--task-shortcuts");
     const bool keyboard_shortcuts = mode.starts_with("--keyboard-shortcuts");
+    const bool keyboard_callbacks = mode.starts_with("--keyboard-callbacks");
     const bool user_terminal = mode.starts_with("--user-terminal");
     const bool progress = mode.starts_with("--progress");
     char path[] = "/tmp/unholyos-document-XXXXXX";
@@ -7454,7 +7456,7 @@ int main(int argc, char **argv)
         VerifyHostModuleMedia(argv[3], "Demo/RegistryDemo.HC",
                               "RegistryDemo.HC", "Demo");
       } else if (!reference && !debugger && !unhandled && !task_shortcuts &&
-                 !user_terminal && !keyboard_shortcuts) {
+                 !user_terminal && !keyboard_shortcuts && !keyboard_callbacks) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeProbe.HC",
                               "DocTreeProbe.HC");
         if (aot)
@@ -7499,7 +7501,7 @@ int main(int argc, char **argv)
       else if (source_map)
         probes = source_map_probes;
       else if (native_source_map || debugger || unhandled || task_shortcuts ||
-               user_terminal || keyboard_shortcuts)
+               user_terminal || keyboard_shortcuts || keyboard_callbacks)
         probes = {};
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
@@ -7511,6 +7513,7 @@ int main(int argc, char **argv)
                              once && !reference ? "Once startup 2A 2 2" : "",
                              CStockStartup::None,
                              keyboard_shortcuts ? CDesktopTest::KeyboardShortcuts :
+                             keyboard_callbacks ? CDesktopTest::KeyboardCallbacks :
                              user_terminal ? CDesktopTest::UserTerminal :
                              task_shortcuts ? CDesktopTest::TaskShortcuts :
                              unhandled ? CDesktopTest::UnhandledException :
@@ -8711,6 +8714,7 @@ int main(int argc, char **argv)
               << " --unhandled-exception[-reference] qemu image.iso [capture-dir]\n"
               << " --task-shortcuts[-reference] qemu image.iso [capture-dir]\n"
               << " --keyboard-shortcuts[-reference] qemu image.iso [capture-dir]\n"
+              << " --keyboard-callbacks[-reference] qemu image.iso [capture-dir]\n"
               << " --user-terminal[-reference] qemu image.iso [capture-dir]\n"
               << " --reboot[-reference] qemu image.iso [capture-dir]\n"
               << " --raw-reports[-reference] qemu image.iso [capture-dir]\n"
