@@ -3851,14 +3851,27 @@ constexpr CTextProbe address_fold_aot_probes[]{
      "Address fold AOT compile 0\nAddress fold 3FFFF\nAddress fold AOT load 1\n",
      {}, true}};
 
+constexpr std::string_view div_fault_exceptions[]{
+    "DivZero", "DivZero", "DivZero", "DivZero", "DivZero", "DivZero"};
+constexpr CTextProbe div_fault_probe{
+    "divide-fault", "/DivFaultProbe.HC", "", "Divide fault ", "Divide fault ",
+    "Divide fault FF\n", div_fault_exceptions, true};
+constexpr CTextProbe div_fault_aot_probe{
+    "divide-fault-aot", "/DivFaultAOTProbe.HC", "", "Divide fault AOT compile ",
+    "Divide fault AOT load ",
+    "Divide fault AOT compile 0\nDivide fault FF\nDivide fault AOT load 1\n",
+    div_fault_exceptions, true};
+
 constexpr CTextProbe backend_probes[]{
     {"backend","/BackendProbe.HC","","Backend probe ","Backend probe ",
      "Backend probe 7FFFFF\n",{},true},
     {"backend-native","/BackendNativeProbe.HC","","Backend native ","Backend native ",
-     "Backend native 7FF\n",{},true}};
+     "Backend native 7FF\n",{},true},
+    div_fault_probe};
 constexpr CTextProbe backend_aot_probes[]{
     {"backend-aot","/BackendAOTProbe.HC","","Backend AOT compile ","Backend AOT load ",
-     "Backend AOT compile 0\nBackend probe 7FFFFF\nBackend AOT load 1\n",{},true}};
+     "Backend AOT compile 0\nBackend probe 7FFFFF\nBackend AOT load 1\n",{},true},
+    div_fault_aot_probe};
 
 constexpr CTextProbe adam_math_probes[]{
     {"adam-math","/AdamMathProbe.HC","","Adam math ","Adam math ",
@@ -8041,6 +8054,10 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--backend" ||
        std::string_view(argv[1]) == "--backend-reference" ||
        std::string_view(argv[1]) == "--backend-aot" ||
+       std::string_view(argv[1]) == "--divide-fault" ||
+       std::string_view(argv[1]) == "--divide-fault-reference" ||
+       std::string_view(argv[1]) == "--divide-fault-aot" ||
+       std::string_view(argv[1]) == "--divide-fault-aot-reference" ||
        std::string_view(argv[1]) == "--adam-math" ||
        std::string_view(argv[1]) == "--adam-math-reference" ||
        std::string_view(argv[1]) == "--adam-math-aot" ||
@@ -8146,6 +8163,8 @@ int main(int argc, char **argv)
     bool address_fold_aot=std::string_view(argv[1])=="--address-fold-aot";
     bool backend_probe=std::string_view(argv[1]).starts_with("--backend");
     bool backend_aot=std::string_view(argv[1])=="--backend-aot";
+    const bool divide_fault = std::string_view(argv[1]).starts_with("--divide-fault");
+    const bool divide_fault_aot = std::string_view(argv[1]).starts_with("--divide-fault-aot");
     bool adam_math_probe=std::string_view(argv[1]).starts_with("--adam-math");
     bool adam_math_aot=std::string_view(argv[1])=="--adam-math-aot";
     bool adam_mem_probe=std::string_view(argv[1]).starts_with("--adam-mem");
@@ -8177,7 +8196,7 @@ int main(int argc, char **argv)
                               format_missing_args_probe || class_records_probe ||
                               list_utilities_probe || storage_services_probe ||
                               cluster_entry_probe || disk_cache_probe || storage_lifecycle_probe ||
-                              file_backed_redsea_probe || nested_redsea_probe || optical_image_probe || optimizer_probe || register_allocation_probe || address_fold_probe || backend_probe || uasm_probe || adam_math_probe || adam_mem_probe || adam_task_probe;
+                              file_backed_redsea_probe || nested_redsea_probe || optical_image_probe || optimizer_probe || register_allocation_probe || address_fold_probe || backend_probe || divide_fault || uasm_probe || adam_math_probe || adam_mem_probe || adam_task_probe;
     std::span<const CTextProbe> text_probes;
     if (math)
       text_probes = math_probes;
@@ -8230,6 +8249,8 @@ int main(int argc, char **argv)
       text_probes=address_fold_aot
           ? std::span<const CTextProbe>(address_fold_aot_probes)
           : std::span<const CTextProbe>(address_fold_probes);
+    else if (divide_fault)
+      text_probes = {divide_fault_aot ? &div_fault_aot_probe : &div_fault_probe, 1};
     else if (backend_probe)
       text_probes=backend_aot?std::span<const CTextProbe>(backend_aot_probes):
                              std::span<const CTextProbe>(backend_probes);
@@ -8327,6 +8348,9 @@ int main(int argc, char **argv)
         if (backend_aot)
           VerifyHostModuleMedia(argv[3],"Linux/Fixtures/BackendProbe.HC",
                                 "BackendProbe.HC");
+        if (backend_aot || divide_fault_aot)
+          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DivFaultProbe.HC",
+                                "DivFaultProbe.HC");
         if (adam_math_aot)
           VerifyHostModuleMedia(argv[3],"Linux/Fixtures/AdamMathProbe.HC",
                                 "AdamMathProbe.HC");
@@ -8398,6 +8422,12 @@ int main(int argc, char **argv)
         DriveCharacterGraphics(vm, dir, "", true, false, false, false, false,
                                false, false, false, false,
                                internal_types_reference_probes, source);
+      } else if (divide_fault_aot && reference) {
+        const CModuleFile source[]{
+            {fs::absolute("Linux/Fixtures/DivFaultProbe.HC"),
+             "DivFaultProbe.HC", "divide-fault-source"}};
+        DriveCharacterGraphics(vm, dir, "", true, false, false, false, false,
+                               false, false, false, false, text_probes, source);
       } else if (function_records_probe && reference) {
         const CModuleFile source[]{
             {fs::absolute("Linux/Fixtures/FunctionRecordsProbe.HC"),
@@ -8559,6 +8589,7 @@ int main(int argc, char **argv)
               << " --address-fold-aot qemu image.iso [capture-dir]\n"
               << " --backend[-reference] qemu image.iso [capture-dir]\n"
               << " --backend-aot qemu image.iso [capture-dir]\n"
+              << " --divide-fault[-aot][-reference] qemu image.iso [capture-dir]\n"
               << " --adam-math qemu image.iso [capture-dir]\n"
               << " --adam-math-reference qemu image.iso [capture-dir]\n"
               << " --adam-math-aot qemu image.iso [capture-dir]\n"

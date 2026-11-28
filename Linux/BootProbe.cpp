@@ -2204,11 +2204,13 @@ void BootProbe()
       BootFileProgramReport(*adam_task->cur_dv, "/AddressFoldNativeProbe.HC");
     }
     if (RedSeaFileLookup(*adam_task->cur_dv,"/BackendAOTProbe.HC",
-                         false,false,optimizer_entry,optimizer_prefix))
+                         false,false,optimizer_entry,optimizer_prefix)) {
       BootFileProgramReport(*adam_task->cur_dv,"/BackendAOTProbe.HC");
-    else {
+      BootFileProgramReport(*adam_task->cur_dv,"/DivFaultAOTProbe.HC");
+    } else {
       BootFileProgramReport(*adam_task->cur_dv,"/BackendProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/BackendNativeProbe.HC");
+      BootFileProgramReport(*adam_task->cur_dv,"/DivFaultProbe.HC");
     }
     if (RedSeaFileLookup(*adam_task->cur_dv,"/AdamMathAOTProbe.HC",
                          false,false,optimizer_entry,optimizer_prefix))

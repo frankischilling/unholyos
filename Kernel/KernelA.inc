@@ -95,6 +95,7 @@
 %define CExcept_R15		112
 %define CExcept_SIZE		120
 
+%define CCPU_NUM		0x08
 %define CCPU_FLAGS		0x10
 %define CCPU_IDLE_PT_HITS	0x20
 %define CCPU_TOTAL_JIFFIES	0x30
