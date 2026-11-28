@@ -1130,6 +1130,27 @@ build/Linux/TestBoot --task-shortcuts-reference qemu-system-x86_64 \
 
 Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 
+## Hardware reset
+
+The reboot test runs the HolyC `Reboot;` command and then sends
+Ctrl-Alt-Delete after the guest boots again. QEMU records two
+guest-initiated hardware resets. Between resets the driver verifies
+that Ctrl-Alt-Shift-Delete leaves the terminal responsive. After the
+second reset the driver enters another HolyC command at the prompt.
+
+```sh
+make -j4 test-reboot
+build/Linux/TestBoot --reboot qemu-system-x86_64 \
+  build/unholyos.iso build/reboot-native
+build/Linux/TestBoot --reboot-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/reboot-reference
+```
+
+Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
+The capture directory contains the QMP reset events and a screenshot
+of the final terminal. The key-map regression also checks the Ctrl-Alt
+Delete and Tab descriptions.
+
 ## Flood filling
 
 `FloodFillProbe.HC` compares region fills, boundary-color fills, dither

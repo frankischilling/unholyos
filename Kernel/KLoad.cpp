@@ -195,7 +195,7 @@ void HashValHC(), HashDelHC(), HashTableDelHC(), HashSrcFileSetHC();
 void HashPublicHC();
 void HashTablePurgeHC(), KillHC();
 void SpawnHC(), TaskValidateHC(), SuspendHC(), IsSuspendedHC();
-void TaskQueInsHC(), TaskQueRemHC(), SingleUserHC(), IsSingleUserHC();
+void TaskQueInsHC(), TaskQueRemHC(), SingleUserHC(), IsSingleUserHC(), RebootHC();
 void ProgressBarsRstHC();
 void _TASK_END_NOW();
 void JobDelHC(),TaskRstAwaitingMsgHC(),TaskExeHC(),TaskTextHC();
@@ -1300,6 +1300,7 @@ bool LoadKernel(CTask &task)
       {"SleepUntil", reinterpret_cast<uintptr_t>(SleepUntilHC)},
       {"Sleep", reinterpret_cast<uintptr_t>(SleepHC)},
       {"Yield", reinterpret_cast<uintptr_t>(_YIELD)},
+      {"Reboot", reinterpret_cast<uintptr_t>(RebootHC)},
       {"_YIELD", reinterpret_cast<uintptr_t>(_YIELD)},
       {"_TASK_END_NOW", reinterpret_cast<uintptr_t>(_TASK_END_NOW)},
       {"Spawn", reinterpret_cast<uintptr_t>(SpawnHC)},

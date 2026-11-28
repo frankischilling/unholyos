@@ -165,7 +165,8 @@ struct CModuleFile
 
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
-  None, Progress, Debugger, UnhandledException, TaskShortcuts, DictionaryInstall,
+  None, Progress, Debugger, UnhandledException, TaskShortcuts,
+  RebootCall, RebootKey, RebootPrompt, DictionaryInstall,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -281,6 +282,8 @@ static void DriveCharacterGraphics(
   auto cmd = [&](std::string_view text) { type(text); key("ret"); };
   uint64_t base = 0;
   if (reference) {
+    auto debug = dir / "debugcon.bin";
+    const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
     std::this_thread::sleep_for(12s);
     key("n");
     std::this_thread::sleep_for(2s);
@@ -288,9 +291,8 @@ static void DriveCharacterGraphics(
     std::this_thread::sleep_for(2s);
     cmd("I64 cgtext=gr.text_base;");
     cmd("I64 cgi;for(cgi=0;cgi<8;cgi++)OutU8(0xE9,cgtext.u8[cgi]);");
-    auto debug = dir / "debugcon.bin";
     for (unsigned i = 0; i < 100; i++) {
-      if (fs::exists(debug) && fs::file_size(debug) >= 8) {
+      if (fs::exists(debug) && fs::file_size(debug) >= old_size + 8) {
         const auto bytes = FileRead(debug);
         base = ReadLE(bytes, bytes.size() - 8, 8);
         break;
@@ -645,6 +647,23 @@ static void DriveCharacterGraphics(
     std::cout << startup_output << '\n';
   }
   cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  if (desktop == CDesktopTest::RebootCall) {
+    enter_setup("Reboot;");
+    return;
+  }
+  if (desktop == CDesktopTest::RebootKey) {
+    key("ctrl-alt-shift-delete");
+    enter_setup(R"("Shifted Delete returned\n";)");
+    wait_text("Shifted Delete returned ");
+    key("ctrl-alt-delete");
+    return;
+  }
+  if (desktop == CDesktopTest::RebootPrompt) {
+    enter_setup(R"("Terminal returned\n";)");
+    wait_text("Terminal returned ");
+    snapshot("reboot-terminal");
+    return;
+  }
   if (desktop == CDesktopTest::TaskShortcuts) {
     enter_setup("CTask *kt[3];");
     enter_setup("U0 KSHold(U8*d){while(1) Sleep(90+(d==0));}");
@@ -1833,9 +1852,12 @@ static void DriveCharacterGraphics(
       if (std::string_view(probe.name) == "key-map") {
         wait_text("Press the key map probe chord");
         key("ctrl-alt-q");
-        wait([&](const Cells &cells) {
+        const auto key_map = visible(wait([&](const Cells &cells) {
           return visible(cells).find("KeyMap Completed.") != std::string::npos;
-        }, "KeyMap did not complete its key description scan", 2700);
+        }, "KeyMap did not complete its key description scan", 2700));
+        Check(std::regex_search(key_map, std::regex(R"(CTRL ALT +DELETE +Cmd /Reboot)")) &&
+              std::regex_search(key_map, std::regex(R"(CTRL ALT +TAB +Cmd /Next Focus Task)")),
+              "KeyMap is missing the Delete or Tab command description");
       }
       const auto cells = wait(
           [&](const Cells &cells) {

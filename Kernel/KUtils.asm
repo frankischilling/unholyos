@@ -190,7 +190,7 @@ GLOBAL CurSongTaskHC
 GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
 GLOBAL SpawnHC,TaskValidateHC,SuspendHC,IsSuspendedHC,TaskQueInsHC,TaskQueRemHC
 GLOBAL KillHC
-GLOBAL SingleUserHC,IsSingleUserHC
+GLOBAL SingleUserHC,IsSingleUserHC,RebootHC
 GLOBAL ProgressBarsRstHC
 GLOBAL JobDelHC,TaskRstAwaitingMsgHC,TaskExeHC,TaskTextHC
 GLOBAL TaskMsgHC,JobResScanHC,JobResGetHC,TaskWaitHC
@@ -256,7 +256,7 @@ GLOBAL ScanCharHC,ScanKeyHC,GetKeyHC,GetCharHC
 EXTERN CPUStructInitCpp,TaskInitCpp
 EXTERN SpawnCpp,TaskValidateCpp,SuspendCpp,IsSuspendedCpp,TaskQueInsCpp,TaskQueRemCpp
 EXTERN KillCpp
-EXTERN SingleUserCpp,IsSingleUserCpp
+EXTERN SingleUserCpp,IsSingleUserCpp,RebootCpp
 EXTERN ProgressBarsRstCpp
 EXTERN JobDelCpp,TaskRstAwaitingMsgCpp,TaskExeCpp,TaskTextCpp
 EXTERN TaskMsgCpp,JobResScanCpp,JobResGetCpp,TaskWaitCpp
@@ -509,6 +509,7 @@ HOLYC_CPP TaskQueInsHC,TaskQueInsCpp,2
 HOLYC_CPP TaskQueRemHC,TaskQueRemCpp,1
 HOLYC_CPP SingleUserHC,SingleUserCpp,1
 HOLYC_CPP IsSingleUserHC,IsSingleUserCpp,0
+HOLYC_CPP RebootHC,RebootCpp,0
 HOLYC_CPP ProgressBarsRstHC,ProgressBarsRstCpp,1
 HOLYC_CPP JobDelHC,JobDelCpp,1
 HOLYC_CPP TaskRstAwaitingMsgHC,TaskRstAwaitingMsgCpp,1

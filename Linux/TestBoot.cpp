@@ -23,6 +23,7 @@
 #include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
+#include <utility>
 
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
@@ -597,7 +598,8 @@ class CMonitor
 public:
   CMonitor(const char *qemu, const fs::path &iso, const fs::path &dir,
            const char *machine, const char *memory, bool secondary_slave,
-           const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false)
+           const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
+           bool allow_reboot=false)
       : deadline(Clock::now() + 30s)
   {
     std::string image = fs::absolute(iso).string();
@@ -620,6 +622,7 @@ public:
     std::string serial = "file:" + (dir / "serial.log").string();
     std::string log = (dir / "qemu.log").string();
     std::string debug = "file:" + (dir / "debugcon.bin").string();
+    const char *no_reboot = allow_reboot ? nullptr : "-no-reboot";
 
     int fd[2];
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, fd) < 0)
@@ -638,7 +641,7 @@ public:
                "-boot", "d", "-cdrom", image.c_str(), "-drive", ata.c_str(),
                "-display", "none", "-monitor", "none", "-serial", serial.c_str(),
                "-qmp", "stdio", "-debugcon", debug.c_str(), "-gdb",
-               "tcp:127.0.0.1:45362", "-no-reboot",
+               "tcp:127.0.0.1:45362", no_reboot,
                static_cast<char *>(nullptr));
         _exit(127);
       }
@@ -647,20 +650,20 @@ public:
                "-boot", "d", "-cdrom", image.c_str(), "-display", "none",
                "-monitor", "none", "-serial", serial.c_str(), "-qmp",
                "stdio", "-debugcon", debug.c_str(), "-gdb",
-               "tcp:127.0.0.1:45362", "-no-reboot",
+               "tcp:127.0.0.1:45362", no_reboot,
                static_cast<char *>(nullptr));
       if (!disk.empty()) {
         execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-m",memory,
                "-boot","d","-cdrom",image.c_str(),"-drive",ata.c_str(),
                "-display","none","-monitor","none","-serial",serial.c_str(),
-               "-qmp","stdio","-no-reboot",static_cast<char *>(nullptr));
+               "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
         _exit(127);
       }
       execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-m", memory,
              "-boot", "d", secondary_slave ? "-drive" : "-cdrom",
              secondary_slave ? drive.c_str() : image.c_str(), "-display",
              "none", "-monitor", "none", "-serial", serial.c_str(), "-qmp",
-             "stdio", "-no-reboot", static_cast<char *>(nullptr));
+             "stdio", no_reboot, static_cast<char *>(nullptr));
       _exit(127);
     }
 
@@ -692,10 +695,12 @@ public:
     Command(R"({"execute":"qmp_capabilities"})");
   }
 
-  std::string WaitSerial(const fs::path &serial, std::string_view marker)
+  std::string WaitSerial(const fs::path &serial, std::string_view marker,
+                         size_t offset = 0)
   {
     while (Clock::now() < deadline) {
       std::string output = ReadText(serial);
+      output.erase(0, offset);
       if (output.find(marker) != std::string::npos)
         return output;
       if (output.find(BOOT_MARKER) != std::string::npos)
@@ -709,9 +714,16 @@ public:
     throw std::runtime_error("Timed out waiting for " + std::string(marker));
   }
 
-  std::string Boot(const fs::path &serial)
+  std::string Boot(const fs::path &serial, size_t offset = 0)
   {
-    return WaitSerial(serial, BOOT_MARKER);
+    return WaitSerial(serial, BOOT_MARKER, offset);
+  }
+
+  std::string WaitGuestReset()
+  {
+    while (guest_reset.empty())
+      Receive();
+    return std::exchange(guest_reset, {});
   }
 
   void ResetDeadline(Clock::duration timeout)
@@ -771,6 +783,9 @@ private:
       if (end != std::string::npos) {
         std::string line = buffer.substr(0, end);
         buffer.erase(0, end + 1);
+        if (line.find("\"event\": \"RESET\"") != std::string::npos &&
+            line.find("\"guest-reset\"") != std::string::npos)
+          guest_reset = line;
         return line;
       }
 
@@ -792,7 +807,7 @@ private:
   }
 
   Clock::time_point deadline;
-  std::string buffer;
+  std::string buffer, guest_reset;
   pid_t pid;
   int sock;
 };
@@ -7264,6 +7279,48 @@ int main(int argc, char **argv)
     }
   }
   if ((argc == 4 || argc == 5) &&
+      (mode == "--reboot" || mode == "--reboot-reference")) {
+    const bool reference = mode.ends_with("-reference");
+    char path[] = "/tmp/unholyos-reboot-XXXXXX";
+    if (argc == 4 && !mkdtemp(path))
+      return 1;
+    const fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
+    try {
+      fs::create_directories(dir);
+      std::ofstream resets(dir / "reset-events.jsonl");
+      Check(resets.good(), "Cannot open the QEMU reset log");
+      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference, true);
+      vm.Connect();
+      const auto serial = dir / "serial.log";
+      size_t offset = 0;
+      for (auto action : {CDesktopTest::RebootCall, CDesktopTest::RebootKey,
+                          CDesktopTest::RebootPrompt}) {
+        vm.ResetDeadline(45s);
+        auto boot = reference ? std::string{} : vm.Boot(serial, offset);
+        if (!reference)
+          offset = fs::file_size(serial);
+        DriveCharacterGraphics(vm, dir, boot, reference,
+                               false, false, false, false, false, false, false, false,
+                               {}, {}, 0x20000000, {}, CStockStartup::None, action);
+        if (action != CDesktopTest::RebootPrompt) {
+          vm.ResetDeadline(12s);
+          resets << vm.WaitGuestReset() << '\n';
+          resets.flush();
+          Check(resets.good(), "Cannot write the QEMU reset log");
+        }
+      }
+      vm.Quit();
+      resets.close();
+      std::cout << "Reboot and Ctrl-Alt-Delete both reset the VM and returned to the prompt\n";
+      if (argc == 4)
+        fs::remove_all(dir);
+      return 0;
+    } catch (const std::exception &error) {
+      std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
+      return 1;
+    }
+  }
+  if ((argc == 4 || argc == 5) &&
       (mode == "--doc-tree" || mode == "--doc-tree-reference" ||
        mode == "--doc-tree-aot" || mode == "--registry" ||
        mode == "--registry-reference" || mode == "--once" ||
@@ -8637,6 +8694,7 @@ int main(int argc, char **argv)
               << " --debugger[-reference] qemu image.iso [capture-dir]\n"
               << " --unhandled-exception[-reference] qemu image.iso [capture-dir]\n"
               << " --task-shortcuts[-reference] qemu image.iso [capture-dir]\n"
+              << " --reboot[-reference] qemu image.iso [capture-dir]\n"
               << " --raw-reports[-reference] qemu image.iso [capture-dir]\n"
               << " --dictionary-reference qemu image.iso [capture-dir]\n"
               << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"

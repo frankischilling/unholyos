@@ -2,6 +2,7 @@
 #include "Training.hpp"
 
 extern "C" int64_t Char2ScanCodeCpp(int64_t ch, int64_t sc_flags);
+extern "C" void RebootHC(), WinToTopHC();
 extern "C" void PostMsgCpp(CTask *task, int64_t code, int64_t arg1,
                            int64_t arg2, int64_t flags);
 
@@ -43,27 +44,33 @@ static char *KeyMapKeyMStrPrint(int64_t sc, uintptr_t hndlr,
   return res;
 }
 
+static void KeyMapKeyPrint(int64_t sc, uintptr_t hndlr, const char *desc)
+{
+  auto *text = KeyMapKeyMStrPrint(sc, hndlr, desc, nullptr);
+  PutS(text);
+  Free(text);
+}
+
 void KeyMapCtrlAltFamily(bool no_shift, bool shift)
 {
   const auto flags = SCF_CTRL | SCF_ALT |
                      (no_shift && shift ? SCF_NO_SHIFT : 0);
+  if (no_shift) {
+    KeyMapKeyPrint(SC_DELETE | flags, reinterpret_cast<uintptr_t>(RebootHC),
+                   "Cmd /Reboot");
+    KeyMapKeyPrint(SC_TAB | flags, reinterpret_cast<uintptr_t>(WinToTopHC),
+                   "Cmd /Next Focus Task");
+  }
   for (int64_t i = 0; i < 26; i++) {
     auto callback = keydev.fp_ctrl_alt_cbs[i];
     if (!callback)
       continue;
     const auto sc = Char2ScanCodeCpp(i + 'a', 0);
-    if (no_shift && keydev.ctrl_alt_no_shift_descs[i]) {
-      auto *text = KeyMapKeyMStrPrint(sc | flags, callback,
-                                     keydev.ctrl_alt_no_shift_descs[i], nullptr);
-      PutS(text);
-      Free(text);
-    }
-    if (shift && keydev.ctrl_alt_shift_descs[i]) {
-      auto *text = KeyMapKeyMStrPrint(sc | SCF_CTRL | SCF_ALT | SCF_SHIFT,
-                                     callback, keydev.ctrl_alt_shift_descs[i], nullptr);
-      PutS(text);
-      Free(text);
-    }
+    if (no_shift && keydev.ctrl_alt_no_shift_descs[i])
+      KeyMapKeyPrint(sc | flags, callback, keydev.ctrl_alt_no_shift_descs[i]);
+    if (shift && keydev.ctrl_alt_shift_descs[i])
+      KeyMapKeyPrint(sc | SCF_CTRL | SCF_ALT | SCF_SHIFT,
+                     callback, keydev.ctrl_alt_shift_descs[i]);
   }
 }
 

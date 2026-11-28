@@ -1484,7 +1484,8 @@ constexpr uint8_t SC_ESC = 0x01, SC_TAB = 0x0F, SC_ENTER = 0x1C,
                   SC_GUI = 0xDB;
 constexpr int64_t GSF_SHIFT_ESC_EXIT = 1, GSF_WITH_NEW_LINE = 2;
 
-constexpr unsigned CTRL_ALT_C = 1, CTRL_ALT_X = 2, CTRL_ALT_TAB = 3;
+constexpr unsigned CTRL_ALT_DEL = 0, CTRL_ALT_C = 1,
+                   CTRL_ALT_X = 2, CTRL_ALT_TAB = 3;
 
 constexpr int64_t KDF_HAS_DESCS = 1;
 struct CKeyDevEntry
