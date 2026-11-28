@@ -73,6 +73,7 @@
 %define CTask_R15		0x1A0
 %define CTask_FPU		0x1B0
 %define CTask_SWAP_CNT		0x1B8
+%define CTask_BPT_LST		0x390
 %define CTask_FAULT_NUM		0x440
 %define CTask_FAULT_ERR_CODE	0x448
 %define CTask_LAST_EXCEPT	0x320
@@ -94,6 +95,12 @@
 %define CExcept_R14		104
 %define CExcept_R15		112
 %define CExcept_SIZE		120
+
+%define CBpt_NEXT		0
+%define CBpt_ADDR		8
+%define CBpt_VAL		16
+%define OC_BPT			0xCC
+%define TASKf_DISABLE_BPTS	8
 
 %define CCPU_NUM		0x08
 %define CCPU_FLAGS		0x10

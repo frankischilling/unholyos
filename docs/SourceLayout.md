@@ -1404,6 +1404,36 @@ still uses the boot fault report. The reference forwards AP crash
 records to core 0, which requires the remaining multiprocessor
 startup and interrupt work.
 
+## Interactive debugger
+
+`INT_FAULT` in `Kernel/KInts.asm` records the interrupt number, error
+code, and CPU state in `CTask` as in `Kernel/KInts.HC`. `Fault2` and
+`Fault3` in `Kernel/KDbg.cpp` run the terminal on the faulting task.
+They use the raw `SysGetStr2` reader until that terminal exits, restore
+the previous console state, and return through `TASK_CONTEXT_RESTORE`.
+The NASM entry leaves the hardware frame beneath the interrupted stack
+pointer for the C++ call and restores the saved pointer with `IRETQ`.
+The native path polls the keyboard and enters the debugger terminal
+immediately after setting focus. The raw cursor uses the block glyph
+from Message.HC so blinking preserves the prompt.
+
+`BptFind`, `BptS`, `BptR`, `B`, and `B2` use the task's `CBpt` list.
+`TASK_CONTEXT_SAVE` restores the original bytes and
+`TASK_CONTEXT_RESTORE` installs the selected task's breakpoints unless
+the task is single-stepping. `G` checks the saved instruction pointer,
+`S` sets its trap flag, and `G2` clears the breakpoints before resuming.
+The register definitions from `KernelA.HH` expand to the saved task
+fields, so commands can read and write registers in the interrupted
+context. Early boot faults, secondary cores, and tasks with an
+external debugger still use the boot fault report.
+
+`Kernel/StrB.cpp` passes `Help` to the debugger's command list or opens
+the help index as in `Kernel/StrB.HC`. `DocTop` in
+`Adam/DolDoc/DocRecalcLib.cpp` moves the popup cursor to the beginning of
+that document. The keyboard test covers the debugger help path.
+External debugger callbacks and nested faults remain outside the
+tested behavior.
+
 ## Kernel bit-field helpers
 
 `Kernel/KUtils.asm` follows `_BIT_FIELD_EXT_U32` and `_BIT_FIELD_OR_U32`

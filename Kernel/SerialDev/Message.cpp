@@ -135,7 +135,7 @@ extern "C" int64_t GetKeyCpp(int64_t *scan_code, uint8_t echo, uint8_t raw_curso
     if (raw_cursor && IsRawCpp() && cnts.time_stamp_freq) {
       bool cursor = (GetTSC() * 5 / uint64_t(cnts.time_stamp_freq)) & 1;
       if (cursor != cursor_on) {
-        PutKeyCpp(cursor ? CH_CURSOR : CH_BACKSPACE, 0);
+        PutKeyCpp(cursor ? 0xDB : CH_BACKSPACE, 0);
         cursor_on = cursor;
       }
     }
@@ -153,7 +153,7 @@ extern "C" int64_t GetKeyCpp(int64_t *scan_code, uint8_t echo, uint8_t raw_curso
     }
     __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
   }
-  if (cursor_on)
+  if (cursor_on && raw_cursor && IsRawCpp())
     PutKeyCpp(CH_BACKSPACE, 0);
   if (echo)
     PutKeyCpp(ch, sc);
@@ -217,13 +217,12 @@ extern "C" char *GetStrCpp(const char *msg, const char *dft, int64_t flags)
     PrintCpp(msg, 1, &arg);
   }
   char *st;
-  if (!IsRawCpp() && DocPut())
+  if (fp_getstr2)
+    st = fp_getstr2(flags);
+  else if (!IsRawCpp() && DocPut())
     st = DocGetStr2(flags);
-  else {
-    char buf[512];
-    GetSCpp(buf, sizeof(buf), false);
-    st = StrNew(buf, task->data_heap);
-  }
+  else
+    st = SysGetStr2(flags);
   if (st && !*st && dft) {
     Free(st);
     st = StrNew(dft, task->data_heap);

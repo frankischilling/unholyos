@@ -181,7 +181,7 @@ GLOBAL RawHC,RawPutCharHC,VGAFlushHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC,PutSrcL
 GLOBAL CPURepHC,MPCPURepEntry,PCIRepHC,MemBIOSRepHC,MemPageRepHC
 EXTERN CPURep,MPCPURep,PCIRep,MemBIOSRep,MemPageRep
 GLOBAL tSHC,BusyHC,SleepUntilHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
-GLOBAL ScrnCastHC,SndRstHC,BeepHC,MuteHC,IsMuteHC
+GLOBAL ScrnCastHC,SndRstHC,BeepHC,MuteHC,IsMuteHC,SilentHC,IsSilentHC
 GLOBAL SndShiftHC,AUWriteHC
 GLOBAL SndTaskEndCBHC,tMHC,BeatHC,MusicSetOctaveHC,MusicSetMeterHC,MusicSetNoteLenHC
 GLOBAL SawHC,FullSawHC,CawHC,FullCawHC,TriHC,FullTriHC
@@ -207,6 +207,7 @@ GLOBAL GrPaletteColorSetHC,GrPaletteColorGetHC
 GLOBAL GrPaletteGetHC,GrPaletteSetHC,PaletteSetStdHC,WinMgrTaskEntry
 GLOBAL CallHolyC1,CallHolyC3,CallHolyC4,CallHolyC5
 GLOBAL RawPrintHC,RawDHC,RawDmHC,TaskRegAddrHC,RawDrHC,DrHC
+GLOBAL BptFindHC,BptSHC,BptRHC,BHC,B2HC,GHC,G2HC,SHC,PanicHC,DbgHC,ExitHC,HelpHC,DocTopHC
 GLOBAL GrScaleZoomHC,DrawStdMsHC,WinFinalUpdateHC
 GLOBAL SignI64HC,RandI16HC,RandU16HC,RandI32HC
 GLOBAL RandU32HC,RandI64HC,RandU64HC,RandHC
@@ -410,6 +411,7 @@ EXTERN DirContextNewCpp,DirContextDelCpp,Str2I64Cpp,Str2DateCpp,StrScanCpp
 EXTERN Str2F64Cpp,ChkPtrCpp,ClassRep2Cpp,ClassRepCpp,ClassRepDCpp,FunRepCpp,UfCpp
 EXTERN DCpp,DmCpp,DaCpp
 EXTERN RawPrintCpp,RawDCpp,RawDmCpp,TaskRegAddr,RawDrCpp,DrCpp
+EXTERN BptFindCpp,BptSCpp,BptRCpp,BCpp,B2Cpp,GCpp,G2Cpp,SCpp,PanicCpp,DbgCpp,ExitCpp,HelpCpp,DocTopCpp
 EXTERN DocMaxCpp,DocDataFmtCpp,DocDataScanCpp
 EXTERN DocFormCpp,DocEdCpp,DocFormFwdCpp,DocFormBwdCpp,ViewCpp,HomeSetCpp,ToUpperCpp
 EXTERN DocMenuCpp,PopUpMenuCpp,PopUpFormCpp,DocMenuTryCpp,DocMenuEndTaskCBCpp
@@ -486,7 +488,7 @@ EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
 EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp
 EXTERN tSCpp,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
-EXTERN ScrnCastCpp,SndRstCpp,BeepCpp,MuteCpp,IsMuteCpp
+EXTERN ScrnCastCpp,SndRstCpp,BeepCpp,MuteCpp,IsMuteCpp,SilentCpp,IsSilentCpp
 EXTERN SndShiftCpp,AUWriteCpp
 EXTERN SawCpp,FullSawCpp,CawCpp,FullCawCpp,TriCpp,FullTriCpp
 EXTERN SoundEffectEndTaskCBCpp,SoundEffectTaskCpp,NoiseCpp,SweepCpp
@@ -889,6 +891,19 @@ HOLYC_CPP RawDmHC,RawDmCpp,3
 HOLYC_CPP TaskRegAddrHC,TaskRegAddr,2
 HOLYC_CPP RawDrHC,RawDrCpp,1
 HOLYC_CPP DrHC,DrCpp,1
+HOLYC_CPP BptFindHC,BptFindCpp,3
+HOLYC_CPP BptSHC,BptSCpp,3
+HOLYC_CPP BptRHC,BptRCpp,4
+HOLYC_CPP BHC,BCpp,3
+HOLYC_CPP B2HC,B2Cpp,2
+HOLYC_CPP GHC,GCpp,2
+HOLYC_CPP G2HC,G2Cpp,2
+HOLYC_CPP SHC,SCpp,2
+HOLYC_CPP PanicHC,PanicCpp,3
+HOLYC_CPP DbgHC,DbgCpp,2
+HOLYC_CPP ExitHC,ExitCpp,0
+HOLYC_CPP HelpHC,HelpCpp,0
+HOLYC_CPP DocTopHC,DocTopCpp,1
 HOLYC_CPP DHC,DCpp,3
 HOLYC_CPP DmHC,DmCpp,2
 HOLYC_CPP DaHC,DaCpp,2
@@ -1201,6 +1216,8 @@ HOLYC_CPP SweepHC,SweepCpp,3
 HOLYC_CPP BeepHC,BeepCpp,2
 HOLYC_CPP MuteHC,MuteCpp,1
 HOLYC_CPP IsMuteHC,IsMuteCpp,0
+HOLYC_CPP SilentHC,SilentCpp,1
+HOLYC_CPP IsSilentHC,IsSilentCpp,0
 HOLYC_CPP PutFileLinkHC,PutFileLinkCpp,4
 HOLYC_CPP FunSegFindHC,FunSegFindCpp,2
 HOLYC_CPP SrcLineNumHC,SrcLineNumCpp,2

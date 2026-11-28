@@ -4245,6 +4245,29 @@ Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 The expected result is `Divide fault FF` in both source and loaded
 module execution, with AOT compile result 0 and load result 1.
 
+## Interactive debugger
+
+`TestBoot --debugger` types HolyC commands into the terminal and reads
+the raw debugger screen. It enters `Dbg` with console output silenced,
+checks the debugger message and help, then resumes with `G` and
+checks that the previous output setting returned. The second run sets a live breakpoint, checks
+that `G` asks for a step or breakpoint removal, reads `_RIP`, writes
+`_RAX`, single-steps with `S`, and resumes with `G2`. The test waits for the original function to run
+and checks that the breakpoint list is empty. Capture directories hold
+screenshots of debugger entry, help, break, step, and return to the
+terminal.
+
+```sh
+make -j6 test-debugger
+make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-debugger
+build/Linux/TestBoot --debugger qemu-system-x86_64 \
+  build/unholyos.iso build/debugger-native
+build/Linux/TestBoot --debugger-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/debugger-reference
+```
+
+Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
+
 ## Kernel bit-field helpers
 
 `BitFieldProbe.HC` checks `BFieldOrU32` and `BFieldExtU32` across byte and

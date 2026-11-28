@@ -5,6 +5,16 @@ extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 void UserStartUp();
 void SrvStartUp();
 
+extern "C" void ExitCpp()
+{
+  auto *task = CurrentTask();
+  if (task == sys_focus_task && IsDbgModeCpp()) {
+    __atomic_fetch_or(&task->task_flags, TASKF_KILL_AFTER_DBG, __ATOMIC_RELAXED);
+    GCpp(INVALID_PTR, task);
+  } else
+    Exit();
+}
+
 bool CmpCall(CCmpCtrl &cc, const uint8_t *machine, uint64_t &result)
 {
   if (CallHolyC0Checked(machine, &result))
@@ -54,7 +64,7 @@ bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
   return !cc.jit_exception;
 }
 
-static void UserTaskCont()
+void UserTaskCont()
 {
   auto *task = CurrentTask();
   for (;;) {

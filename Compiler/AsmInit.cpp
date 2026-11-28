@@ -1403,7 +1403,8 @@ static bool CmpDbgData(CHashTable *table, CHashClass *task)
   auto *cache=CmpKernelClass(table,"CFunSegCache",sizeof(CFunSegCache));
   auto *crash=CmpKernelClass(table,"CMPCrash",sizeof(CMPCrash));
   auto *glbls=CmpKernelClass(table,"CDbgGlbls",sizeof(CDbgGlbls));
-  if (!cache || !crash || !glbls)
+  auto *bpt=CmpKernelClass(table,"CBpt",sizeof(CBpt));
+  if (!cache || !crash || !glbls || !bpt)
     return false;
   auto *i64=FindType("I64",table),*u8=FindType("U8",table);
   auto *f64=FindType("F64",table),*boolean=FindType("Bool",table);
@@ -1430,6 +1431,10 @@ static bool CmpDbgData(CHashTable *table, CHashClass *task)
       {glbls,"fun_seg_cache",cache+1,offsetof(CDbgGlbls,fun_seg_cache)},
       {glbls,"fun_seg_cache_index",i64,offsetof(CDbgGlbls,fun_seg_cache_index)},
       {glbls,"panic",boolean,offsetof(CDbgGlbls,panic)},
+      {bpt,"next",bpt+1,offsetof(CBpt,next)},
+      {bpt,"addr",u8+1,offsetof(CBpt,addr)},
+      {bpt,"val",u8,offsetof(CBpt,val)},
+      {task,"bpt_lst",bpt+1,offsetof(CTask,bpt_lst)},
   };
   auto *heap=CurrentTask()->data_heap;
   for (const auto &field:fields) {
@@ -2590,6 +2595,7 @@ static bool CmpRuntimeHeaders(CHashTable *table)
     TaskPtrPtr,
     HashGenericPtr,
     KeyDevEntryPtr,
+    BptPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -2644,6 +2650,7 @@ static bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CTask", table) + 2,
       FindType("CHashGeneric", table) + 1,
       FindType("CKeyDevEntry", table) + 1,
+      FindType("CBpt", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass };
@@ -2983,6 +2990,23 @@ static bool CmpRuntimeHeaders(CHashTable *table)
       {"TaskRegAddr", I64Ptr, FF_RET1, {{"task", TaskPtr}, {"reg_num", I64}}},
       {"RawDr", U0, FF_RET1, {{"task", TaskPtr, true}}},
       {"Dr", U0, FF_RET1, {{"task", TaskPtr, true}}},
+      {"BptFind", BptPtr, FF_RET1,
+       {{"needle_addr", U8Ptr}, {"haystack_task", TaskPtr, true},
+        {"rem", Bool, true}}},
+      {"BptS", Bool, FF_RET1,
+       {{"addr", U8Ptr}, {"task", TaskPtr, true}, {"live", Bool, true, true}}},
+      {"BptR", Bool, FF_RET1,
+       {{"addr", U8Ptr}, {"task", TaskPtr, true}, {"live", Bool, true, true},
+        {"rem", Bool, true, true}}},
+      {"B", Bool, FF_RET1,
+       {{"addr", U8Ptr}, {"task", TaskPtr, true}, {"live", Bool, true, true}}},
+      {"B2", I64, FF_RET1, {{"task", TaskPtr, true}, {"live", Bool, true, true}}},
+      {"G", U0, FF_RET1, {{"ms", U8Ptr, true, INVALID_PTR}, {"task", TaskPtr, true}}},
+      {"G2", U0, FF_RET1, {{"ms", U8Ptr, true, INVALID_PTR}, {"task", TaskPtr, true}}},
+      {"S", U0, FF_RET1, {{"ms", U8Ptr, true, INVALID_PTR}, {"task", TaskPtr, true}}},
+      {"Panic", U0, FF_RET1,
+       {{"msg", U8Ptr, true}, {"msg_num", I64, true}, {"panic", Bool, true, true}}},
+      {"Dbg", U0, FF_RET1, {{"msg", U8Ptr, true}, {"msg_num", I64, true}}},
       {"ClassRep2", Bool, FF_RET1,
        {{"doc", DocPtr}, {"_d", U8Ptr}, {"class_name", U8Ptr, LastClass},
         {"depth", I64}, {"max_depth", I64}, {"dynamic", Bool},
@@ -3328,6 +3352,7 @@ static bool CmpRuntimeHeaders(CHashTable *table)
       {"UserCmdLine", U0, FF_RET1, {{"dummy", I64, true}}},
       {"DocLock", Bool, FF_RET1, {{"doc", DocPtr}}},
       {"DocUnlock", Bool, FF_RET1, {{"doc", DocPtr}}},
+      {"DocTop", U0, FF_RET1, {{"doc", DocPtr, true}}},
       {"DocBottom", U0, FF_RET1, {{"doc", DocPtr, true}}},
       {"DocCenter", U0, FF_RET1, {{"doc", DocPtr, true}, {"recalc_flags", I64, true}}},
       {"DocCollapse", U0, FF_RET1, {{"collapse", Bool, true, 1}, {"doc", DocPtr, true}}},
@@ -3680,6 +3705,7 @@ static bool CmpRuntimeHeaders(CHashTable *table)
         {"target_cpu", I64, true, UINT64_MAX}, {"parent", TaskPtr, true},
         {"stk_size", I64, true}, {"flags", I64, true, JOBF_ADD_TO_QUE}}},
       {"Exit", U0, FF_RET1, {}},
+      {"Help", U0, FF_RET1, {}},
       {"TaskValidate", Bool, FF_RET1, {{"task", TaskPtr}}},
       {"Kill", Bool, FF_RET1,
        {{"task", TaskPtr}, {"wait", Bool, true, 1}, {"just_break", Bool, true}}},
@@ -3726,6 +3752,8 @@ static bool CmpRuntimeHeaders(CHashTable *table)
       {"Beep", U0, FF_RET1, {{"ona", I8, true, 62}, {"busy", Bool, true}}},
       {"Mute", Bool, FF_RET1, {{"val", Bool}}},
       {"IsMute", Bool, FF_RET1, {}},
+      {"Silent", Bool, FF_RET1, {{"val", Bool, true, true}}},
+      {"IsSilent", Bool, FF_RET1, {}},
       {"Call", I64, FF_RET1, {{"addr", U64}}},
       {"StreamPrint", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
       {"StreamDir", U0, FF_RET1, {}},
@@ -4033,7 +4061,14 @@ static bool CmpFillHash(CHashTable *table)
       {"TEXT_COLS","80"}, {"TEXT_ROWS","60"}, {"TASKf_NONTIMER_RAND","14"},
       {"RLf_VGA","1"}, {"RWF_IN_DOLLAR","1"}, {"RWF_LAST_DOLLAR","2"},
       {"RWF_SHOW_DOLLAR","4"}, {"RWF_SCROLL","8"},
-      {"TASKf_INPUT_FILTER_TASK","5"}, {"TASKf_AWAITING_MSG","9"},
+      {"TASKf_INPUT_FILTER_TASK","5"}, {"TASKf_DISABLE_BPTS","8"},
+      {"TASKf_AWAITING_MSG","9"}, {"TASKf_KILL_AFTER_DBG","13"},
+      {"_RAX","Fs->rax"}, {"_RBX","Fs->rbx"}, {"_RCX","Fs->rcx"},
+      {"_RDX","Fs->rdx"}, {"_RSI","Fs->rsi"}, {"_RDI","Fs->rdi"},
+      {"_RBP","Fs->rbp"}, {"_RSP","Fs->rsp"}, {"_RIP","Fs->rip"},
+      {"_R8","Fs->r8"}, {"_R9","Fs->r9"}, {"_R10","Fs->r10"},
+      {"_R11","Fs->r11"}, {"_R12","Fs->r12"}, {"_R13","Fs->r13"},
+      {"_R14","Fs->r14"}, {"_R15","Fs->r15"},
       {"TASKf_BREAK_LOCKED","10"}, {"TASKf_PENDING_BREAK","11"}, {"TASKf_BREAK_TO_SHIFT_ESC","12"},
       {"ATTRF_BLINK","0x10000000"}, {"ATTRF_INVERT","0x20000000"},
       {"ATTRF_SEL","0x40000000"}, {"ATTRF_UNDERLINE","0x80000000"},

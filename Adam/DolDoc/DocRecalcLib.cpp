@@ -47,6 +47,20 @@ void DocDelToEntry(CDoc &doc, CDocEntryBase *clear_entry, bool clear_holds)
   }
 }
 
+extern "C" void DocTopCpp(CDoc *doc)
+{
+  if (!doc)
+    doc = DocPut();
+  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
+    return;
+  CDocLock lock(*doc);
+  doc->cur_entry = doc->head.next;
+  doc->cur_col = doc->cur_entry->min_col;
+  doc->x = doc->y = doc->line_start_col = doc->top_line_num = 0;
+  DocFormFwdCpp(doc, false);
+  DocRecalc(*doc);
+}
+
 extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags)
 {
   if (!doc)

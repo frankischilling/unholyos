@@ -1,4 +1,7 @@
 #include "KernelB.hpp"
+#include "../Compiler/CompilerA.hpp"
+
+// Based on Terry A. Davis's public-domain Kernel/KDbg.HC.
 
 extern "C" [[noreturn]] void SysHlt();
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
@@ -448,7 +451,7 @@ extern "C" void DrCpp(CTask *task)
   PrintCpp("RIP:%016X\n",1,&rip);
 }
 
-extern "C" [[noreturn]] void BootFault(const CTask *task)
+[[noreturn]] static void BootFault(const CTask *task)
 {
   SerialPutS("\r\nUnholyOS: fault ");
   SerialPutHex(task->fault_num);
@@ -458,4 +461,303 @@ extern "C" [[noreturn]] void BootFault(const CTask *task)
   SerialPutHex(task->rip);
   SerialPutS("\r\n");
   SysHlt();
+}
+
+
+char *SysGetStr2(int64_t)
+{
+  char buf[512];
+  GetSCpp(buf, sizeof(buf), false);
+  return StrNew(buf, CurrentTask()->data_heap);
+}
+
+constexpr uint8_t OC_BPT = 0xCC;
+constexpr uint64_t RFLAG_TRAP = 1 << 8;
+
+class CDbgLock
+{
+  uint64_t flags;
+
+public:
+  CDbgLock()
+  {
+    asm volatile("pushfq; popq %0; cli" : "=r"(flags) : : "memory");
+  }
+  ~CDbgLock() { SetRFlags(flags); }
+};
+
+extern "C" CBpt *BptFindCpp(const uint8_t *addr, CTask *task, uint8_t rem)
+{
+  if (!task)
+    task = CurrentTask();
+  CDbgLock lock;
+  CBpt *result = nullptr;
+  auto **link = &task->bpt_lst;
+  while (auto *item = *link) {
+    if (item->addr == addr) {
+      result = item;
+      if (rem) {
+        *link = item->next;
+        continue;
+      }
+    }
+    link = &item->next;
+  }
+  return result;
+}
+
+extern "C" uint64_t BptSCpp(uint8_t *addr, CTask *task, uint8_t live)
+{
+  if (!task)
+    task = CurrentTask();
+  CDbgLock lock;
+  if (BptFindCpp(addr, task, false))
+    return true;
+  auto *item = reinterpret_cast<CBpt *>(CAlloc(sizeof(CBpt), task->data_heap));
+  if (!item)
+    return false;
+  item->addr = addr;
+  item->val = *addr;
+  item->next = task->bpt_lst;
+  task->bpt_lst = item;
+  if (task == CurrentTask() && live)
+    *addr = OC_BPT;
+  return false;
+}
+
+extern "C" uint64_t BptRCpp(uint8_t *addr, CTask *task, uint8_t live,
+                             uint8_t rem)
+{
+  if (!task)
+    task = CurrentTask();
+  CDbgLock lock;
+  auto *item = BptFindCpp(addr, task, rem);
+  if (!item)
+    return false;
+  if (task == CurrentTask() && live)
+    *item->addr = item->val;
+  if (rem)
+    Free(item);
+  return true;
+}
+
+extern "C" uint64_t BCpp(uint8_t *addr, CTask *task, uint8_t live)
+{
+  CDbgLock lock;
+  if (BptFindCpp(addr, task, false)) {
+    BptRCpp(addr, task, live, true);
+    return true;
+  }
+  BptSCpp(addr, task, live);
+  return false;
+}
+
+extern "C" int64_t B2Cpp(CTask *task, uint8_t live)
+{
+  if (!task)
+    task = CurrentTask();
+  CDbgLock lock;
+  auto *item = task->bpt_lst;
+  task->bpt_lst = nullptr;
+  int64_t count = 0;
+  while (item) {
+    auto *next = item->next;
+    if (task == CurrentTask() && live)
+      *item->addr = item->val;
+    Free(item);
+    item = next;
+    ++count;
+  }
+  return count;
+}
+
+extern "C" void GCpp(uintptr_t ip, CTask *task)
+{
+  if (!task)
+    task = CurrentTask();
+  if (ip != INVALID_PTR)
+    task->rip = ip;
+  if (BptFindCpp(reinterpret_cast<uint8_t *>(task->rip), task, false)) {
+    PutS("\nDo one of the following, first:\n"
+         ">S;\t\t\t//Single step\n"
+         ">B2;\t\t\t//Clear all break points\n"
+         ">G2;\t\t\t//Clear all break points and Go\n\n"
+         "After resuming, <CTRL-ALT-n> next focus task\n"
+         "After resuming, <CTRL-ALT-v> flushes scrn VGA cache\n");
+    return;
+  }
+  __atomic_fetch_and(&task->task_flags, ~TASKF_DISABLE_BPTS, __ATOMIC_RELAXED);
+  task->rflags &= ~RFLAG_TRAP;
+  SuspendCpp(task, false);
+  if (task != CurrentTask())
+    Exit();
+  if (IsDbgModeCpp() && task->next_cc != reinterpret_cast<CCmpCtrl *>(&task->next_cc)) {
+    PutS("Exit Dbg\n");
+    task->last_cc->flags &= ~CCF_PMT;
+  }
+}
+
+extern "C" void G2Cpp(uintptr_t ip, CTask *task)
+{
+  if (!task)
+    task = CurrentTask();
+  B2Cpp(task, true);
+  if (SYS_RUN_LEVEL & RLF_DOC)
+    WinFocusCpp(dbg.focus_task);
+  VGAFlush();
+  GCpp(ip, task);
+}
+
+extern "C" void SCpp(uintptr_t ip, CTask *task)
+{
+  if (!task)
+    task = CurrentTask();
+  CDbgLock lock;
+  if (ip != INVALID_PTR)
+    task->rip = ip;
+  __atomic_fetch_or(&task->task_flags, TASKF_DISABLE_BPTS, __ATOMIC_RELAXED);
+  task->rflags |= RFLAG_TRAP;
+  SuspendCpp(task, false);
+  if (task != CurrentTask())
+    Exit();
+  if (IsDbgModeCpp() && task->next_cc != reinterpret_cast<CCmpCtrl *>(&task->next_cc))
+    task->last_cc->flags &= ~CCF_PMT;
+}
+
+void DbgHelp()
+{
+  PutS("\nThe cmd line is basically the same as normal.\tHere are some common\n"
+       "debugging commands.\n\n"
+       ">EdLite(\"FileName\");\t\t//Edit file.\n"
+       ">D(0x100000);\t\t\t//Dump page tables.\n"
+       ">Dm(0x100000);\t\t\t//Dump page tables.\n"
+       ">Dm(Fs,sizeof(CTask));\t\t//Dump current task record.\n"
+       ">ClassRep(Fs,\"CTask\",1);\t//Dump current task record.\n"
+       ">ClassRep(Fs,,1);\t\t//(It knows lastclass.)\n"
+       ">CallerRep;\t\t\t//Stack trace report.\n"
+       ">Da(_RSP);\t\t\t//Dump stk.\n"
+       ">Dr;\t\t\t\t//Dump Regs.\n"
+       ">1+2*3+&Print;\t\t\t//Show calculation res.\n"
+       ">*(0x70000)(I64 *)=0x123456789;\t//Assign value to 0x70000-0x70007.\n"
+       ">_RAX=0x1234;\t\t\t//Set RAX to 0x1234.\n"
+       ">_RIP=&Break;\t\t\t//Set RIP.\n"
+       ">I64 i;\t\t\t\t//Declare variable.\n"
+       ">i=_RCX+_RDX;\t\t\t//Assign to variable.\n"
+       ">U(&Print+0x8);\t\t\t//Unassemble Print.\n"
+       ">Uf(\"Print\");\t\t\t//Unassembler function \"Print\".\n"
+       ">Man(\"Print\");\t\t\t//Edit Src for \"Print\".\n"
+       ">E(_RIP);\t\t\t//Edit Src Code.\n"
+       ">Fix;\t\t\t\t//Edit Last Err Src Code.\n"
+       ">B(&Main+0x20);\t\t\t//Toggle break point.\n"
+       ">B2;\t\t\t\t//Clear all break points.\n"
+       ">S;\t\t\t\t//Single step.\n"
+       ">G;\t\t\t\t//Resume execution.\n"
+       ">G2;\t\t\t\t//B2;VGAFlush;WinFocus;G;\n"
+       ">Exit;\t\t\t\t//Exit (kill) task.\n\n"
+       "After resuming, <CTRL-ALT-n> next focus task.\n"
+       "After resuming, <CTRL-ALT-v> flushes scrn VGA cache.\n\n");
+}
+
+static void Dbg2(CTask *task)
+{
+  if (dbg.panic) {
+    const auto *ui = reinterpret_cast<const CHashExport *>(
+        HashFind("Ui", adam_task->hash_table, HTT_EXPORT_SYS_SYM));
+    const auto *ip = reinterpret_cast<const uint8_t *>(task->rip);
+    if (ui && ChkPtrRange(ip, 15)) {
+      char buf[1024]{};
+      CallHolyC5(ui->val, reinterpret_cast<uintptr_t>(buf),
+                 reinterpret_cast<uintptr_t>(&ip), 64, 0, false);
+      PutS(buf);
+    }
+  } else
+    dbg.panic = true;
+  const auto waiting = __atomic_fetch_and(&task->task_flags,
+      ~TASKF_AWAITING_MSG, __ATOMIC_RELAXED) & TASKF_AWAITING_MSG;
+  const auto win_inhibit = task->win_inhibit;
+  task->win_inhibit = WIG_USER_TASK_DFT;
+  sys_focus_task = task;
+  kbd.scan_code = 0;
+  auto *old_getstr2 = fp_getstr2;
+  fp_getstr2 = SysGetStr2;
+  UserTaskCont();
+  fp_getstr2 = old_getstr2;
+  task->win_inhibit = win_inhibit;
+  if (waiting)
+    __atomic_fetch_or(&task->task_flags, TASKF_AWAITING_MSG, __ATOMIC_RELAXED);
+  else
+    __atomic_fetch_and(&task->task_flags, ~TASKF_AWAITING_MSG, __ATOMIC_RELAXED);
+}
+
+static void Fault3(CTask *task)
+{
+  PutS("\n\tTempleOS Debugger\n\n>Help;\t//For help.\n\n");
+  BeepCpp(62, true);
+  if (task->fault_num == I_DBG && dbg.msg) {
+    const uint64_t msg = reinterpret_cast<uintptr_t>(dbg.msg);
+    PrintCpp("\n!!! %s", 1, &msg);
+    if (dbg.msg_num) {
+      const uint64_t msg_num = dbg.msg_num;
+      PrintCpp("%016X", 1, &msg_num);
+    }
+    PutS(" !!!\n\n");
+  }
+  if (dbg.panic)
+    CallerRepCpp(task->rbp, task, nullptr);
+  Dbg2(task);
+}
+
+extern "C" void Fault2(CTask *task)
+{
+  if (!(SYS_RUN_LEVEL & RLF_COMPILER) || CurrentCPU()->num || task->dbg_task)
+    BootFault(task);
+  const auto old_flags = text.raw_flags;
+  const bool old_single = SingleUserCpp(true);
+  if (!IsDbgModeCpp())
+    dbg.focus_task = sys_focus_task;
+  sys_focus_task = nullptr;
+  if (task->fault_num == I_BPT)
+    --task->rip;
+  const bool old_raw = RawCpp(true);
+  const bool old_silent = SilentCpp(false);
+  text.raw_flags |= RWF_SHOW_DOLLAR | RWF_SCROLL;
+
+  const uint64_t title = reinterpret_cast<uintptr_t>(task->task_title);
+  PrintCpp("Task \"%s\"\n", 1, &title);
+  const uint64_t fault = task->fault_num;
+  const uint64_t args[]{fault, fault,
+      reinterpret_cast<uintptr_t>("ST_INT_NAMES"), uint64_t(task->fault_err_code)};
+  PrintCpp("Fault:0x%02X %Z\t\tErr Code:%08X\n", 4, args);
+  const bool old_dbg = DbgModeCpp(true);
+  const uint64_t context[]{uint64_t(task->rip), uint64_t(task->rip), uint64_t(task->rsp)};
+  PrintCpp("RIP:%08X:%p  RSP:%08X\n", 3, context);
+  if (task->fault_num == I_PAGE_FAULT) {
+    uintptr_t addr;
+    asm volatile("movq %%cr2,%0" : "=r"(addr));
+    const uint64_t fault_addr[]{addr, addr};
+    PrintCpp("Fault Addr:%08X:%p\n", 2, fault_addr);
+  }
+  Fault3(task);
+  DbgModeCpp(old_dbg);
+  SilentCpp(old_silent);
+  RawCpp(old_raw);
+  text.raw_flags = old_flags;
+  SingleUserCpp(old_single);
+  if (__atomic_fetch_and(&task->task_flags, ~TASKF_KILL_AFTER_DBG,
+                         __ATOMIC_RELAXED) & TASKF_KILL_AFTER_DBG)
+    Exit();
+}
+
+extern "C" void PanicCpp(const char *msg, int64_t msg_num, uint8_t panic)
+{
+  CDbgLock lock;
+  dbg.msg = msg;
+  dbg.msg_num = msg_num;
+  dbg.panic = panic;
+  asm volatile("int %0" : : "i"(I_DBG) : "cc", "memory");
+}
+
+extern "C" void DbgCpp(const char *msg, int64_t msg_num)
+{
+  PanicCpp(msg, msg_num, false);
 }

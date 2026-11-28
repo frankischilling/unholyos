@@ -1991,6 +1991,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CFunSegCache",
                                        "CMPCrash",
                                        "CDbgGlbls",
+                                       "CBpt",
                                        "CKbdStateGlbls",
                                        "CKeyDevEntry",
                                        "CKeyDevGlbls",
@@ -2028,7 +2029,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 104);
+  static_assert(class_count == 105);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -2099,6 +2100,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           if (name == "CDbgGlbls")
             Check(block[8] == sizeof(CDbgGlbls),
                   "Startup CDbgGlbls record has the wrong size");
+          if (name == "CBpt")
+            Check(block[8] == sizeof(CBpt), "Startup CBpt record has the wrong size");
           if (name == "CSoundEffectFrame")
             Check(block[8] == 14,
                   "Startup CSoundEffectFrame record has the wrong size");
@@ -7276,6 +7279,7 @@ int main(int argc, char **argv)
        mode == "--native-source-map" || mode == "--native-source-map-reference" ||
        mode == "--raw-vga" || mode == "--raw-vga-reference" ||
        mode == "--raw-reports" || mode == "--raw-reports-reference" ||
+       mode == "--debugger" || mode == "--debugger-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
     const bool reference = mode.ends_with("-reference");
     const bool aot = mode.ends_with("-aot");
@@ -7295,6 +7299,7 @@ int main(int argc, char **argv)
     const bool native_source_map = mode.starts_with("--native-source-map");
     const bool raw_vga = mode.starts_with("--raw-vga");
     const bool raw_reports = mode.starts_with("--raw-reports");
+    const bool debugger = mode.starts_with("--debugger");
     const bool progress = mode.starts_with("--progress");
     char path[] = "/tmp/unholyos-document-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
@@ -7371,7 +7376,7 @@ int main(int argc, char **argv)
                               "RegistryProbe.HC");
         VerifyHostModuleMedia(argv[3], "Demo/RegistryDemo.HC",
                               "RegistryDemo.HC", "Demo");
-      } else if (!reference) {
+      } else if (!reference && !debugger) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeProbe.HC",
                               "DocTreeProbe.HC");
         if (aot)
@@ -7415,7 +7420,7 @@ int main(int argc, char **argv)
         probes = raw_report_probes;
       else if (source_map)
         probes = source_map_probes;
-      else if (native_source_map)
+      else if (native_source_map || debugger)
         probes = {};
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
@@ -7426,6 +7431,7 @@ int main(int argc, char **argv)
                              false, false, false, probes, {}, 0x20000000,
                              once && !reference ? "Once startup 2A 2 2" : "",
                              CStockStartup::None,
+                             debugger ? CDesktopTest::Debugger :
                              progress ? CDesktopTest::Progress :
                              native_source_map ? CDesktopTest::NativeSourceMap :
                                                  CDesktopTest::None);
@@ -8618,6 +8624,7 @@ int main(int argc, char **argv)
               << " --native-source-map[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]
               << " --raw-vga[-reference] qemu image.iso [capture-dir]\n"
+              << " --debugger[-reference] qemu image.iso [capture-dir]\n"
               << " --raw-reports[-reference] qemu image.iso [capture-dir]\n"
               << " --dictionary-reference qemu image.iso [capture-dir]\n"
               << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"
