@@ -3,6 +3,7 @@ CXX := g++
 NASM := nasm
 LD := ld
 OBJCOPY := objcopy
+ADDR2LINE := addr2line
 HOSTCXX := g++
 QEMU := qemu-system-x86_64
 HOSTCXXFLAGS := -std=c++20 -O2 -Wall -Wextra -Werror
@@ -32,7 +33,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/DolDoc/DocPlain.cpp Adam/DolDoc/DocBin.cpp Adam/DolDoc/DocPutS.cpp Adam/DolDoc/DocFile.cpp Adam/DolDoc/DocClipBoard.cpp Adam/DolDoc/DocTree.cpp \
 	Adam/DolDoc/DocChar.cpp Adam/DolDoc/DocPutKey.cpp Adam/DolDoc/DocRun.cpp Adam/DolDoc/MakeDoc.cpp \
 	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocTerm.cpp HomeSys.cpp \
-	Adam/ABlkDev/ADskA.cpp Adam/ABlkDev/Mount.cpp Adam/Opt/Boot/DskISORedSea.cpp Adam/MakeAdam.cpp
+	Adam/ABlkDev/ADskA.cpp Adam/ABlkDev/Mount.cpp Adam/Opt/Boot/DskISORedSea.cpp Adam/MakeAdam.cpp MakeHome.cpp
 GUEST_TEST_SRC := Linux/BootProbe.cpp
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm
 COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compiler/AsmResolve.cpp Compiler/AsmLib.cpp Compiler/CHash.cpp Compiler/CExcept.cpp Compiler/CMisc.cpp Compiler/Lex.cpp Compiler/LexLib.cpp Compiler/AsmInit.cpp Compiler/PrsLib.cpp \
@@ -45,6 +46,15 @@ COMPILER_OBJECT := $(BUILD)/Compiler/Compiler.o
 COMPILER_MODULE := $(BUILD)/Compiler/Compiler.BIN
 COMPILER_BINDINGS := Compiler/Compiler.bindings
 KERNEL := $(BUILD)/0000Boot/0000Kernel.BIN.C
+KERNEL_MAP := $(BUILD)/Kernel/Kernel.MAP
+COMPILER_MAP := $(BUILD)/Compiler/Compiler.MAP
+NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC)
+NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) Kernel/KernelA.inc \
+	$(wildcard $(addsuffix *.hpp,$(sort $(dir $(NATIVE_CODE))))))
+NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES)
+NATIVE_MAP_ARGS := --compress-at Kernel/Kernel.MAP.Z $(KERNEL_MAP) \
+	--compress-at Compiler/Compiler.MAP.Z $(COMPILER_MAP) \
+	$(foreach src,$(NATIVE_MAP_SOURCES),--file-at $(src) $(src))
 LOADER := $(BUILD)/Adam/Opt/Boot/BootDVD.BIN
 ISO := $(BUILD)/unholyos.iso
 ISO_TOOL := $(BUILD)/Linux/MakeISO
@@ -173,6 +183,7 @@ GOD_DOODLE_TEST_ISO := $(BUILD)/god-doodle-test.iso
 HELP_IDX_PROBE := Linux/Fixtures/HelpIdxProbe.HC
 HELP_IDX_TEST_ISO := $(BUILD)/help-idx-test.iso
 SOURCE_MAP_PROBE := Linux/Fixtures/SourceMapProbe.HC
+NATIVE_SOURCE_MAP_PROBE := Linux/Fixtures/NativeSourceMapProbe.HC
 SOURCE_MAP_TEST_ISO := $(BUILD)/source-map-test.iso
 DOC_TREE_AOT_PROBE := Linux/Fixtures/DocTreeAOTProbe.HC
 DOC_TREE_TEST_ISO := $(BUILD)/doc-tree-test.iso
@@ -354,17 +365,17 @@ test-kernel-cfg-boot: $(BUILD)/kernel-cfg-test.iso $(FAT_WRITE_DISK) $(BOOT_TEST
 	$(BOOT_TEST) --kernel-cfg "$(QEMU)" $(BUILD)/kernel-cfg-test.iso $(FAT_WRITE_DISK) \
 		$(KCFG_TEST_PROFILE) $(KCFG_TEST_MEMORY) $(BUILD)/kernel-cfg-$(KCFG_TEST_MEMORY)
 
-$(ASM_OBJ) $(COMPILER_ASM_OBJ): $(BUILD)/%.asm.o: %.asm Kernel/KernelA.inc
+$(ASM_OBJ) $(COMPILER_ASM_OBJ): $(BUILD)/%.asm.o: %.asm Kernel/KernelA.inc Makefile
 	mkdir -p $(@D)
-	$(NASM) $(NASMFLAGS) -f elf64 -o $@ $<
+	$(NASM) $(NASMFLAGS) -g -F dwarf -f elf64 -o $@ $<
 
-$(CXX_OBJ): $(BUILD)/%.o: %.cpp
+$(CXX_OBJ): $(BUILD)/%.o: %.cpp Makefile
 	mkdir -p $(@D)
-	$(CXX) $(CXXFLAGS) -c -o $@ $<
+	$(CXX) $(CXXFLAGS) -g1 -c -o $@ $<
 
-$(COMPILER_CXX_OBJ): $(BUILD)/%.o: %.cpp
+$(COMPILER_CXX_OBJ): $(BUILD)/%.o: %.cpp Makefile
 	mkdir -p $(@D)
-	$(CXX) $(CXXFLAGS) -fPIC -fcf-protection=none -c -o $@ $<
+	$(CXX) $(CXXFLAGS) -g1 -fPIC -fcf-protection=none -c -o $@ $<
 
 $(COMPILER_OBJECT): $(COMPILER_CXX_OBJ) $(COMPILER_ASM_OBJ)
 	$(LD) -m elf_x86_64 -r --no-relax --force-group-allocation -o $@ $^
@@ -447,7 +458,13 @@ test-branch-layout: $(BRANCH_LAYOUT_TEST)
 
 test: test-branch-layout
 
-$(BIN_TOOL): Linux/MakeBIN.cpp Linux/BootMedia.hpp Kernel/KernelA.hpp
+$(KERNEL_MAP): $(BUILD)/Kernel/Kernel.elf $(BIN_TOOL)
+	$(BIN_TOOL) --kernel-map $< $@ $(ADDR2LINE)
+
+$(COMPILER_MAP): $(COMPILER_OBJECT) $(COMPILER_BINDINGS) $(BIN_TOOL)
+	$(BIN_TOOL) --compiler-map $< $(COMPILER_BINDINGS) $@ $(ADDR2LINE)
+
+$(BIN_TOOL): Linux/MakeBIN.cpp Linux/BootMedia.hpp Linux/SourceMap.hpp Kernel/KernelA.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
@@ -634,8 +651,8 @@ $(GOD_VOCAB_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD_VOCA
 $(GOD_DOODLE_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD_DOODLE_PROBE) $(GOD_HELP) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file-at $(GOD_HELP) $(GOD_HELP) --dir Home --file $(GOD_DOODLE_PROBE)
 
-$(SOURCE_MAP_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SOURCE_MAP_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(SOURCE_MAP_PROBE)
+$(SOURCE_MAP_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SOURCE_MAP_PROBE) $(NATIVE_SOURCE_MAP_PROBE) $(NATIVE_MAP_FILES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(SOURCE_MAP_PROBE) --file $(NATIVE_SOURCE_MAP_PROBE) $(NATIVE_MAP_ARGS)
 
 $(HELP_IDX_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(HELP_IDX_PROBE) Doc/HelpSystem.DD $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file-at Doc/HelpSystem.DD Doc/HelpSystem.DD --dir Home --file $(HELP_IDX_PROBE)
@@ -729,9 +746,10 @@ $(MUSIC_PRECISION_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MUSIC_P
 $(STRINGS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STRINGS_PROBES) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(STRINGS_PROBES) $(FILE_WRITE_PROBE))
 
-$(ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(AC_WORDS) $(AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE)
+$(ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(NATIVE_MAP_FILES) $(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(AC_WORDS) $(AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) $(AC_DICT_ARGS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) --dir Home \
-		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP),--file-at $(asset) $(asset))
+		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP),--file-at $(asset) $(asset)) \
+		$(NATIVE_MAP_ARGS)
 
 $(CHARACTER_GRAPHICS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(GAME_DEMOS) $(CHARACTER_GRAPHICS_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CHARACTER_GRAPHICS_PROBE) \
@@ -953,6 +971,12 @@ test-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --source-map "$(QEMU)" $(SOURCE_MAP_TEST_ISO)
 
 test: test-source-map
+
+.PHONY: test-native-source-map
+test-native-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --native-source-map "$(QEMU)" $(SOURCE_MAP_TEST_ISO)
+
+test: test-native-source-map
 
 .PHONY: test-registry
 test-registry: $(REGISTRY_TEST_ISO) $(BOOT_TEST)

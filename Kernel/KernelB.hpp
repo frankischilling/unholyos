@@ -207,6 +207,7 @@ extern "C" char *CatPrintCpp(char *dst, const char *fmt, int64_t argc,
 extern "C" void PrintWarnCpp(const char *fmt, int64_t argc,
                              const uint64_t *argv, const uintptr_t *frame);
 const CHash *FunSegFind(uintptr_t addr, uint64_t &offset);
+const CHashSrcSym *HashSourceSymbol(const CHash *entry);
 extern "C" int64_t SrcLineNumCpp(uintptr_t addr, int64_t count);
 extern "C" char *SrcFileNameCpp(uintptr_t addr, int64_t count, CTask *mem_task);
 extern "C" char *SrcEdLink(uintptr_t addr, int64_t count, CTask *mem_task = nullptr);
@@ -257,6 +258,7 @@ bool WinMgrInit();
 extern uint64_t sys_font_std[256],sys_font_cyrillic[256];
 void WinDerivedValsUpdate(CTask *task);
 bool StartUpTasks();
+bool MakeHome(CHashTable *kernel);
 bool MakeAdam();
 extern "C" uint64_t RandU16Cpp();
 extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,

@@ -7056,6 +7056,7 @@ int main(int argc, char **argv)
        mode == "--god-doodle" || mode == "--god-doodle-reference" ||
        mode == "--help-idx" || mode == "--help-idx-reference" ||
        mode == "--source-map" || mode == "--source-map-reference" ||
+       mode == "--native-source-map" || mode == "--native-source-map-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
     const bool reference = mode.ends_with("-reference");
     const bool aot = mode.ends_with("-aot");
@@ -7072,6 +7073,7 @@ int main(int argc, char **argv)
     const bool god_doodle = mode.starts_with("--god-doodle");
     const bool help_idx = mode.starts_with("--help-idx");
     const bool source_map = mode.starts_with("--source-map");
+    const bool native_source_map = mode.starts_with("--native-source-map");
     const bool progress = mode.starts_with("--progress");
     char path[] = "/tmp/unholyos-document-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
@@ -7095,6 +7097,13 @@ int main(int argc, char **argv)
       } else if (!reference && god_vocabulary) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/GodVocabularyProbe.HC",
                               "GodVocabularyProbe.HC");
+      } else if (!reference && native_source_map) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/NativeSourceMapProbe.HC",
+                              "NativeSourceMapProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Kernel/KernelA.inc", "KernelA.inc", "Kernel");
+        VerifyHostModuleMedia(argv[3], "Kernel/Mem/MAllocFree.cpp", "MAllocFree.cpp",
+                              "Kernel/Mem");
+        VerifyHostModuleMedia(argv[3], "Compiler/CMain.cpp", "CMain.cpp", "Compiler");
       } else if (!reference && source_map) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SourceMapProbe.HC",
                               "SourceMapProbe.HC");
@@ -7169,6 +7178,8 @@ int main(int argc, char **argv)
         probes = help_idx_probes;
       else if (source_map)
         probes = source_map_probes;
+      else if (native_source_map)
+        probes = {};
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
       else if (aot)
@@ -7177,8 +7188,10 @@ int main(int argc, char **argv)
                              reference, false, false, false, false, false,
                              false, false, false, probes, {}, 0x20000000,
                              once && !reference ? "Once startup 2A 2 2" : "",
-                             CStockStartup::None, progress ? CDesktopTest::Progress
-                                                           : CDesktopTest::None);
+                             CStockStartup::None,
+                             progress ? CDesktopTest::Progress :
+                             native_source_map ? CDesktopTest::NativeSourceMap :
+                                                 CDesktopTest::None);
       vm.Quit();
       if (argc == 4)
         fs::remove_all(dir);
@@ -8327,6 +8340,7 @@ int main(int argc, char **argv)
               << " --god-doodle[-reference] qemu image.iso [capture-dir]\n"
               << " --help-idx[-reference] qemu image.iso [capture-dir]\n"
               << " --source-map[-reference] qemu image.iso [capture-dir]\n"
+              << " --native-source-map[-reference] qemu image.iso [capture-dir]\n"
               << " --dictionary-reference qemu image.iso [capture-dir]\n"
               << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"
               << " --dictionary-generator[-reference|-holyc][-check] qemu image.iso disk.img [capture-dir]\n"

@@ -879,7 +879,9 @@ bool LoadKernel(CTask &task)
     const char *name;
     uintptr_t value;
   };
-  static const CKernelExport exports[]{
+  static_assert(sizeof(CKernelExport) == 16 &&
+                offsetof(CKernelExport, value) == 8);
+  static const CKernelExport exports[] asm("kernel_exports"){
       {"SYS_COMPILE_TIME", reinterpret_cast<uintptr_t>(SYS_COMPILE_TIME)},
       {"SYS_CPU_STRUCTS", reinterpret_cast<uintptr_t>(&cpu_structs)},
       {"SYS_MP_CNT", reinterpret_cast<uintptr_t>(&mp_cnt)},

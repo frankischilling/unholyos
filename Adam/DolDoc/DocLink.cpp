@@ -16,6 +16,22 @@ extern "C" char *DocEntryLinkCpp(CDoc *doc, CDocEntryBase *entry)
   return st ? StrNew(st, MemTaskHeap(doc->mem_task)) : nullptr;
 }
 
+bool DocNativeSource(const char *filename)
+{
+  const char *base = filename;
+  for (const char *p = filename; *p; ++p)
+    if (*p == '/')
+      base = p + 1;
+  const auto *ext = FileExtDot(base);
+  if (!ext)
+    return false;
+  const char *types[]{".cpp", ".hpp", ".asm", ".inc"};
+  for (const char *type : types)
+    if (!StrNICmpCpp(ext, type, 4))
+      return !ext[4] || !StrNICmpCpp(ext + 4, ".Z", 3);
+  return false;
+}
+
 bool DocFileEd(int64_t type, const char *filename, const char *needle,
                int64_t *num, int64_t edf_dof_flags)
 {
@@ -46,6 +62,8 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
         base = s + 1;
     if (!FileNameChk(base))
       return false;
+    if (DocNativeSource(filename))
+      flags |= DOCF_PLAIN_TEXT | DOCF_NO_CURSOR;
     constexpr auto find_parents = FUF_JUST_FILES | FUF_Z_OR_NOT_Z |
                                   FUF_SCAN_PARENTS;
     if (edf_dof_flags & EDF_BAIL)
@@ -134,7 +152,7 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
         }
       filename2 = st + 3;
       if (res == LK_MAN_PAGE) {
-        auto *sym = reinterpret_cast<CHashSrcSym *>(
+        auto *sym = HashSourceSymbol(
             HashFind(filename2, task->hash_table, HTG_SRC_SYM));
         res = sym && sym->src_link && *sym->src_link
                   ? EdLinkCvtCpp(sym->src_link, &filename, &needle_str, &num,

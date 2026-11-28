@@ -211,6 +211,7 @@ extern "C" void KMainCpp()
     return;
   }
   GrEnd();
+  auto *kernel_symbols = adam_task->hash_table;
   if (!MakeAdam()) {
     BootPutS("Could not load Adam sources");
     SerialPutS("UnholyOS: Could not load Adam sources\r\n");
@@ -256,7 +257,7 @@ extern "C" void KMainCpp()
   } else
     SerialPutS("UnholyOS: Could not initialize the registry\r\n");
   DbgModeCpp(false);
-  if (!StartUpTasks())
+  if (!MakeHome(kernel_symbols))
     SerialPutS("UnholyOS: Could not start the user task\r\n");
   SYS_RUN_LEVEL |= RLF_ADAM_SERVER;
   SerialPutS("UnholyOS: kernel entered in 64-bit mode\r\n");

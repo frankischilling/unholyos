@@ -5075,6 +5075,24 @@ The native media are `build/gcc/source-map-test.iso` and
 `build/clang/source-map-test.iso`. Both builds and the pinned reference
 run use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 
+The standard ISO also loads maps for the host-built binaries. The boot
+test looks up a kernel and a compiler address, verifies the shipped
+native sources against their host files, and opens the compiler source
+in the editor. The same probe checks the matching compressed HolyC
+source paths on pinned TempleOS. It reports "Native boot maps F" and
+"Native source editor 1" after Shift-Esc returns to the prompt.
+
+```sh
+make -j8 BUILD=build/gcc test-native-source-map
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-native-source-map
+build/gcc/Linux/TestBoot --native-source-map-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO /tmp/native-source-map-reference
+```
+
+Both tests boot `source-map-test.iso` with the same map and source
+files shipped in `unholyos.iso`. The host build uses binutils
+`addr2line` to resolve the DWARF records emitted by GCC or Clang and NASM.
+
 ## Subsystem map
 
 | Area | Pinned TempleOS entry points | UnholyOS scope |

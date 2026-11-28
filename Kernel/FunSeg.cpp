@@ -129,10 +129,27 @@ static bool HasMappedSource(const CDbgInfo &info, uintptr_t addr, int64_t count)
   return false;
 }
 
+const CHashSrcSym *HashSourceSymbol(const CHash *entry)
+{
+  if (!entry || !(entry->type & HTG_SRC_SYM))
+    return nullptr;
+  const auto *sym = reinterpret_cast<const CHashSrcSym *>(entry);
+  if (sym->src_link || sym->dbg_info || !(entry->type & HTT_FUN))
+    return sym;
+  const auto &fun = *reinterpret_cast<const CHashFun *>(entry);
+  if (!(fun.cls.flags & FF__EXTERN))
+    return sym;
+  const auto *exported = reinterpret_cast<const CHashExport *>(
+      HashFind(entry->str, CurrentTask()->hash_table, HTT_EXPORT_SYS_SYM));
+  if (exported && exported->val == reinterpret_cast<uintptr_t>(fun.exe_addr))
+    return &exported->sym;
+  return sym;
+}
+
 extern "C" int64_t SrcLineNumCpp(uintptr_t addr, int64_t count)
 {
   uint64_t offset;
-  auto *sym = reinterpret_cast<const CHashSrcSym *>(FunSegFind(addr, offset));
+  auto *sym = HashSourceSymbol(FunSegFind(addr, offset));
   if (!sym)
     return -1;
   if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info))
@@ -149,7 +166,7 @@ extern "C" int64_t SrcLineNumCpp(uintptr_t addr, int64_t count)
 extern "C" char *SrcFileNameCpp(uintptr_t addr, int64_t count, CTask *mem_task)
 {
   uint64_t offset;
-  auto *sym = reinterpret_cast<const CHashSrcSym *>(FunSegFind(addr, offset));
+  auto *sym = HashSourceSymbol(FunSegFind(addr, offset));
   if (!sym || !sym->src_link)
     return nullptr;
   if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info))

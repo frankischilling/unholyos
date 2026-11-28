@@ -377,7 +377,7 @@ extern "C" void PopUpHelpIndexCpp(const char *idx, CTask *parent)
   }
 }
 
-extern "C" void MapFileLoadCpp(const char *filename)
+void MapFileLoad(const char *filename, CHashTable *table)
 {
   auto *name = filename ? ExtDftCpp(filename, "MAP.Z") : nullptr;
   if (!name)
@@ -391,7 +391,7 @@ extern "C" void MapFileLoadCpp(const char *filename)
     FileExtRemCpp(absname, nullptr);
     if (StrLen(absname) > 2 && absname[1] == ':')
       if (auto *module =
-              HashSingleTableFind(absname + 2, task->hash_table, HTT_MODULE))
+              HashSingleTableFind(absname + 2, table, HTT_MODULE))
         base = reinterpret_cast<CHashGeneric *>(module)->user_data0 +
                sizeof(CBinFile);
     Free(absname);
@@ -410,7 +410,7 @@ extern "C" void MapFileLoadCpp(const char *filename)
     if (!st)
       continue;
     auto *sym = reinterpret_cast<CHashSrcSym *>(
-        HashSingleTableFind(st, task->hash_table, HTG_SRC_SYM));
+        HashSingleTableFind(st, table, HTG_SRC_SYM));
     Free(st);
     if (!sym)
       continue;
@@ -448,4 +448,9 @@ extern "C" void MapFileLoadCpp(const char *filename)
         body[i] += uint32_t(base);
   }
   DocDelCpp(doc);
+}
+
+extern "C" void MapFileLoadCpp(const char *filename)
+{
+  MapFileLoad(filename, CurrentTask()->hash_table);
 }

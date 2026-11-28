@@ -1,5 +1,6 @@
 #include "../Kernel/KernelA.hpp"
 #include "BootMedia.hpp"
+#include "SourceMap.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -179,7 +180,7 @@ static std::string SectionName(const CElfSection &section, size_t index)
   return "section " + std::to_string(index) + " (" + section.name + ")";
 }
 
-static CElfFile ReadElf(const fs::path &path)
+static CElfFile ReadElf(const fs::path &path, uint16_t kind = ET_REL)
 {
   CElfFile elf;
   elf.bytes = ReadFile(path);
@@ -188,11 +189,13 @@ static CElfFile ReadElf(const fs::path &path)
       header.e_ident[EI_CLASS] != ELFCLASS64 ||
       header.e_ident[EI_DATA] != ELFDATA2LSB ||
       header.e_ident[EI_VERSION] != EV_CURRENT ||
-      header.e_version != EV_CURRENT || header.e_type != ET_REL ||
+      header.e_version != EV_CURRENT || header.e_type != kind ||
       header.e_machine != EM_X86_64)
-    Fail("Expected an x86-64 little-endian ELF64 ET_REL object");
-  if (header.e_ehsize != sizeof(header) || header.e_phoff || header.e_phnum ||
-      header.e_phentsize || header.e_entry || header.e_flags)
+    Fail(kind == ET_REL ? "Expected an x86-64 little-endian ELF64 ET_REL object"
+                        : "Expected an x86-64 little-endian ELF64 ET_EXEC image");
+  if (header.e_ehsize != sizeof(header) || header.e_flags ||
+      (kind == ET_REL && (header.e_phoff || header.e_phnum ||
+                          header.e_phentsize || header.e_entry)))
     Fail("Unsupported ELF header layout or execution metadata");
   if (header.e_shentsize != sizeof(Elf64_Shdr) || !header.e_shnum ||
       header.e_shnum >= SHN_LORESERVE || header.e_shstrndx == SHN_UNDEF ||
@@ -239,7 +242,7 @@ static CElfFile ReadElf(const fs::path &path)
     if (section.allocated) {
       constexpr uint64_t flags =
           SHF_WRITE | SHF_ALLOC | SHF_EXECINSTR | SHF_MERGE | SHF_STRINGS;
-      if ((sh.sh_flags & ~flags) || sh.sh_addr ||
+      if ((sh.sh_flags & ~flags) || (kind == ET_REL && sh.sh_addr) ||
           (sh.sh_type != SHT_PROGBITS && sh.sh_type != SHT_NOBITS))
         Fail(where + ": unsupported allocated section semantics");
       if (section.name == ".init" || section.name == ".fini" ||
@@ -292,8 +295,9 @@ static CElfFile ReadElf(const fs::path &path)
     if (type != STT_NOTYPE && type != STT_OBJECT && type != STT_FUNC &&
         type != STT_SECTION && type != STT_FILE)
       Fail(where + ": unsupported ELF symbol type");
+    const bool linked_unique = kind == ET_EXEC && binding == STB_GNU_UNIQUE;
     if ((binding != STB_LOCAL && binding != STB_GLOBAL &&
-         binding != STB_WEAK) ||
+         binding != STB_WEAK && !linked_unique) ||
         (symbol.st_other & ~3U) ||
         (i < symtab.sh_info) != (binding == STB_LOCAL))
       Fail(where + ": unsupported symbol binding or visibility");
@@ -306,8 +310,9 @@ static CElfFile ReadElf(const fs::path &path)
     } else if (symbol.st_shndx >= elf.sections.size()) {
       Fail(where + ": unsupported or invalid symbol section index");
     } else {
-      CheckRange(symbol.st_value, symbol.st_size,
-                 elf.sections[symbol.st_shndx].header.sh_size, where);
+      const auto &section = elf.sections[symbol.st_shndx].header;
+      CheckRange(symbol.st_value - section.sh_addr, symbol.st_size,
+                 section.sh_size, where);
     }
     elf.symbols.push_back({symbol, name});
   }
@@ -392,18 +397,19 @@ static CBindings ReadBindings(const fs::path &path)
   return bindings;
 }
 
-static size_t FindSymbol(const CElfFile &elf, const CBinding &binding)
+static size_t FindSymbol(const CElfFile &elf, std::string_view name,
+                         const std::string &where)
 {
   size_t found = SIZE_MAX;
   for (size_t i = 1; i < elf.symbols.size(); i++) {
-    if (elf.symbols[i].name != binding.symbol_name)
+    if (elf.symbols[i].name != name)
       continue;
     if (found != SIZE_MAX)
-      Fail(BindingName(binding) + ": ambiguous ELF symbol name");
+      Fail(where + ": ambiguous ELF symbol name");
     found = i;
   }
   if (found == SIZE_MAX)
-    Fail(BindingName(binding) + ": ELF symbol not found");
+    Fail(where + ": ELF symbol not found");
   return found;
 }
 
@@ -424,7 +430,7 @@ static uint64_t SymbolOffset(const CElfFile &elf, size_t index,
 static void BindSymbols(const CElfFile &elf, CBindings &bindings)
 {
   auto bind_export = [&elf](CBinding &binding, bool entry) {
-    binding.symbol = FindSymbol(elf, binding);
+    binding.symbol = FindSymbol(elf, binding.symbol_name, BindingName(binding));
     const auto &s = elf.symbols[binding.symbol].header;
     const auto where = BindingName(binding);
     SymbolOffset(elf, binding.symbol, where);
@@ -443,7 +449,7 @@ static void BindSymbols(const CElfFile &elf, CBindings &bindings)
     bind_export(binding, false);
   for (size_t i = 0; i < bindings.imports.size(); i++) {
     auto &binding = bindings.imports[i];
-    binding.symbol = FindSymbol(elf, binding);
+    binding.symbol = FindSymbol(elf, binding.symbol_name, BindingName(binding));
     const auto &s = elf.symbols[binding.symbol].header;
     const unsigned type = ELF64_ST_TYPE(s.st_info);
     const auto where = BindingName(binding);
@@ -767,21 +773,133 @@ static void WriteImage(const fs::path &output, const Bytes &bytes)
   }
 }
 
+static uint64_t SourceMapLimit(const CElfFile &elf, size_t index, uint64_t start)
+{
+  const auto &section = elf.sections[index].header;
+  auto limit = section.sh_size;
+  uint64_t size = 0;
+  for (const auto &symbol : elf.symbols) {
+    const auto &s = symbol.header;
+    if (s.st_shndx != index || ELF64_ST_TYPE(s.st_info) == STT_SECTION)
+      continue;
+    const auto value = s.st_value - section.sh_addr;
+    if (value == start && ELF64_ST_TYPE(s.st_info) == STT_FUNC)
+      size = std::max(size, s.st_size);
+    if (start < value && (ELF64_ST_TYPE(s.st_info) == STT_FUNC ||
+                          ELF64_ST_BIND(s.st_info) != STB_LOCAL))
+      limit = std::min(limit, value);
+  }
+  return size ? start + size : limit;
+}
+
+static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
+                     const char *addr2line,
+                     std::span<const std::vector<CSourceMapExport>> exports)
+{
+  CSourceMap map;
+  for (size_t i = 0; i < exports.size(); ++i) {
+    if (exports[i].empty())
+      continue;
+    const auto lines = SourceMapLines(input, elf.sections[i].name,
+                                      addr2line, exports[i]);
+    for (const auto &entry : exports[i])
+      map.Add(entry, lines);
+  }
+  return map.Save();
+}
+
+static size_t LinkedSection(const CElfFile &elf, uint64_t address, bool code)
+{
+  for (size_t i = 1; i < elf.sections.size(); ++i) {
+    const auto &s = elf.sections[i];
+    if (s.allocated && s.header.sh_type == SHT_PROGBITS &&
+        (!code || (s.header.sh_flags & SHF_EXECINSTR)) &&
+        address >= s.header.sh_addr && address - s.header.sh_addr < s.header.sh_size)
+      return i;
+  }
+  return 0;
+}
+
+static Bytes MakeKernelMap(const fs::path &input, const char *addr2line)
+{
+  const auto elf = ReadElf(input, ET_EXEC);
+  const auto &start = elf.symbols[FindSymbol(elf, "SYS_KERNEL", "Kernel entry")].header;
+  const auto &exports = elf.symbols[FindSymbol(elf, "kernel_exports", "Kernel export table")].header;
+  if (exports.st_shndx >= elf.sections.size() || !exports.st_size ||
+      exports.st_size % 16 || ELF64_ST_TYPE(exports.st_info) != STT_OBJECT)
+    Fail("Invalid kernel export table");
+  const auto &table = elf.sections[exports.st_shndx].header;
+  if (table.sh_type != SHT_PROGBITS || !(table.sh_flags & SHF_ALLOC))
+    Fail("Kernel export table is not file-backed");
+  const auto base = table.sh_offset + (exports.st_value - table.sh_addr);
+  std::vector<std::vector<CSourceMapExport>> map(elf.sections.size());
+  for (uint64_t i = 0; i < exports.st_size; i += 16) {
+    const auto value = ReadLE(elf.bytes, base + i + 8, 8);
+    const auto section = LinkedSection(elf, value, true);
+    if (!section || value < start.st_value)
+      continue;
+    const auto ptr = ReadLE(elf.bytes, base + i, 8);
+    const auto names = LinkedSection(elf, ptr, false);
+    if (!names)
+      Fail("Invalid kernel export name address");
+    const auto &strings = elf.sections[names].header;
+    auto name = ReadString(elf.bytes, strings, ptr - strings.sh_addr,
+                           "Kernel export name");
+    const auto offset = value - elf.sections[section].header.sh_addr;
+    map[section].push_back({std::move(name), offset,
+                            SourceMapLimit(elf, section, offset),
+                            value - start.st_value});
+  }
+  return MakeMap(elf, input, addr2line, map);
+}
+
+static Bytes MakeCompilerMap(const fs::path &input, const fs::path &manifest,
+                             const char *addr2line)
+{
+  auto elf = ReadElf(input);
+  auto bindings = ReadBindings(manifest);
+  MakeLayout(elf, bindings);
+  std::vector<std::vector<CSourceMapExport>> map(elf.sections.size());
+  for (const auto &binding : bindings.exports) {
+    const auto &s = elf.symbols[binding.symbol].header;
+    if (!(elf.sections[s.st_shndx].header.sh_flags & SHF_EXECINSTR) ||
+        ELF64_ST_TYPE(s.st_info) == STT_OBJECT)
+      continue;
+    map[s.st_shndx].push_back(
+        {binding.guest_name, s.st_value,
+         SourceMapLimit(elf, s.st_shndx, s.st_value),
+         SymbolOffset(elf, binding.symbol, BindingName(binding))});
+  }
+  return MakeMap(elf, input, addr2line, map);
+}
+
 int main(int argc, char **argv)
 {
-  if (argc != 4) {
-    std::cerr << "Usage: " << argv[0] << " input.o bindings.txt output.BIN\n";
+  const bool kernel_map = argc == 5 && std::string_view(argv[1]) == "--kernel-map";
+  const bool compiler_map = argc == 6 && std::string_view(argv[1]) == "--compiler-map";
+  if (argc != 4 && !kernel_map && !compiler_map) {
+    std::cerr << "Usage: " << argv[0] << " input.o bindings.txt output.BIN\n"
+              << "       " << argv[0] << " --kernel-map kernel.elf output.MAP addr2line\n"
+              << "       " << argv[0] << " --compiler-map input.o bindings.txt output.MAP addr2line\n";
     return 2;
   }
   try {
+    if (kernel_map) {
+      WriteImage(argv[3], MakeKernelMap(argv[2], argv[4]));
+      return 0;
+    }
+    if (compiler_map) {
+      WriteImage(argv[4], MakeCompilerMap(argv[2], argv[3], argv[5]));
+      return 0;
+    }
     auto elf = ReadElf(argv[1]);
     auto bindings = ReadBindings(argv[2]);
     const auto image = MakeLayout(elf, bindings);
     const auto bytes = MakeBin(elf, bindings, image);
     WriteImage(argv[3], bytes);
   } catch (const std::exception &error) {
-    std::cerr << "MakeBIN: " << argv[1] << " (bindings " << argv[2]
-              << "): " << error.what() << '\n';
+    std::cerr << "MakeBIN: " << argv[1] << ' ' << argv[2]
+              << ": " << error.what() << '\n';
     return 1;
   }
 }

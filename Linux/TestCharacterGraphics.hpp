@@ -157,7 +157,7 @@ enum class CDesktopTest {
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
   ExternImportOption, ExternImportOptionJIT,
-  AOTDataHeap, AOTDataHeapInvalid
+  AOTDataHeap, AOTDataHeapInvalid, NativeSourceMap
 };
 
 static void CheckAOTDataHeapImage(const Bytes &bin)
@@ -1221,6 +1221,33 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::NativeSourceMap) {
+    if (reference) {
+      const auto fixture = fs::absolute("Linux/Fixtures/NativeSourceMapProbe.HC");
+      upload(fixture, false, false);
+      cmd("FileWrite(\"B:/NativeSourceMapProbe.HC\",cgprobe," +
+          std::to_string(fs::file_size(fixture)) + ");");
+      cmd(R"hc(ExeFile2("B:/NativeSourceMapProbe.HC");0;)hc");
+    } else
+      cmd(R"hc(ExeFile2("::/NativeSourceMapProbe.HC");0;)hc");
+    cmd(reference ? "NativeMapProbe(TRUE);0;" : "NativeMapProbe;0;");
+    const auto result = visible(wait_text("\n Native boot maps "));
+    Check(result.find("\n Native boot maps F") != std::string::npos,
+          ("Boot source map lookup failed\n" + result).c_str());
+    cmd("NativeMapOpen;0;");
+    const auto source = reference ? "I64 Cmp(U8 *filename" : "CExeResult ExePutS(";
+    wait_text(source);
+    snapshot("native-map-editor");
+    key("shift-esc");
+    wait_text("\n Native source editor 1");
+    wait([&](const Cells &cells) {
+      const auto screen = visible(cells);
+      return screen.find(source) == std::string::npos &&
+             screen.find(prompt) != std::string::npos;
+    }, "Source editor did not return to the prompt");
+    std::cout << "Boot source maps resolved kernel and compiler addresses and opened source\n";
+    return;
+  }
   if (extern_import) {
     const bool jit = desktop == CDesktopTest::ExternImportOptionJIT;
     const auto *name = jit ? "ExternImportOptionInvalid.HC" : "ExternImportOption.PRJ";

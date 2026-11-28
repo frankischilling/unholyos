@@ -134,7 +134,8 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
     }
   } else if (type >= 0 && filename && !IsRawCpp()) {
     const bool in_memory = LK_DOC <= type && type <= LK_DOC_LINE;
-    if ((edf_dof_flags & EDF_BAIL) || in_memory || FilesFindMatch(filename, FILEMASK_TXT) ||
+    if ((edf_dof_flags & EDF_BAIL) || in_memory || DocNativeSource(filename) ||
+        FilesFindMatch(filename, FILEMASK_TXT) ||
         PopUpCancelOkCpp("$RED$$BK,1$WARNING:$FG$$BK,0$ Not Text File\n\n", nullptr))
       res = DocFileEd(type, filename, needle_str, &num, edf_dof_flags);
   }
