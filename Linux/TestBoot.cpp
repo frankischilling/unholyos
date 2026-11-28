@@ -410,12 +410,13 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 48 && data_imports == 34 &&
+  Check(native_imports == 49 && data_imports == 34 &&
             import_names.contains("god") &&
             import_names.contains("__unholyos_sysv.AdamErrCpp") &&
             import_names.contains("__unholyos_sysv.DefineLstLoadCpp") &&
             import_names.contains("__unholyos_sysv.FixSetCpp") &&
             import_names.contains("__unholyos_sysv.IsRawCpp") &&
+            import_names.contains("__unholyos_sysv.MSize") &&
             import_names.contains("__unholyos_sysv.PutFileLinkCpp") &&
             import_names.contains("char_bmp_displayable") &&
             !import_names.contains("__unholyos_sysv.F64PowerBits"),
@@ -1908,6 +1909,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CCntsGlbls",
                                        "CHash",
                                        "CHashGeneric",
+                                       "CDbgInfo",
                                        "CHashSrcSym",
                                        "CHashDefineStr",
                                        "CHashTable",
@@ -1982,7 +1984,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 99);
+  static_assert(class_count == 100);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -2039,6 +2041,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 80, "Startup CProgress record has the wrong size");
           if (name == "CDocEntryBase")
             Check(block[8] == 88, "Startup CDocEntryBase record has the wrong size");
+          if (name == "CDbgInfo")
+            Check(block[8] == 12, "Startup CDbgInfo record has the wrong size");
           if (name == "CSoundEffectFrame")
             Check(block[8] == 14,
                   "Startup CSoundEffectFrame record has the wrong size");
@@ -2264,7 +2268,26 @@ private:
               !(uint16_t(fun[10] >> 48) & 0x3001) &&
               bool(fun[2] & 0x01000000) == (name != "TaskRepTask"),
           "Adam function did not retain its original source and definition");
-    Allocation(fun[19], 0);
+    const auto code_size = Allocation(fun[19], 0);
+    const auto map = fun[5];
+    Check(map, "Adam function has no source line table");
+    const auto range = Read<1>(map)[0];
+    const uint64_t min = uint32_t(range), max = range >> 32;
+    Check(min && max >= min, "Invalid Adam source line range");
+    const auto lines = max - min + 1;
+    Allocation(map, 1, 8 + (lines + 1) * 4);
+    auto address = [&](uint64_t index) {
+      const auto pair = Read<1>(map + 8 + (index / 2) * 8)[0];
+      return uint32_t(pair >> ((index % 2) * 32));
+    };
+    const uint64_t first = address(0), end = address(lines);
+    Check(first == fun[19] && end > first && end - first <= code_size,
+          "Adam source line table has the wrong code extent");
+    for (uint64_t i = 0; i < lines; i++) {
+      const auto addr = address(i);
+      Check(!addr || (addr >= first && addr < end),
+            "Adam source line points outside its function");
+    }
   }
 
   void StartupDefine(const std::array<uint64_t, 11> &def)
@@ -2343,14 +2366,14 @@ private:
             String(fun[3]);
             String(fun[4]);
             String(fun[6]);
-            Check(!fun[5] && !fun[7] && !fun[20],
+            Check(!fun[7] && !fun[20],
                   "Unexpected Adam function relocation metadata");
             Members(fun[11], 0);
             if (fun[3])
               SourceFunction(ReadGuestName(vm, fun[1]), fun);
             else
-              Check((uint16_t(fun[10] >> 48) & 0x2000) && fun[19],
-                    "Adam runtime header is not bound");
+              Check((uint16_t(fun[10] >> 48) & 0x2000) && fun[19] && !fun[5],
+                    "Adam runtime header is unbound or has a source map");
           } else if (type == 8) {
             Check(!classes, "Typed global in the wrong Adam table");
             Allocation(address, 1, 136);
@@ -7054,6 +7077,7 @@ int main(int argc, char **argv)
        mode == "--god-bible" || mode == "--god-bible-reference" ||
        mode == "--god-doodle" || mode == "--god-doodle-reference" ||
        mode == "--help-idx" || mode == "--help-idx-reference" ||
+       mode == "--source-map" || mode == "--source-map-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
     const bool reference = mode.ends_with("-reference");
     const bool aot = mode.ends_with("-aot");
@@ -7069,6 +7093,7 @@ int main(int argc, char **argv)
     const bool god_bible = mode.starts_with("--god-bible");
     const bool god_doodle = mode.starts_with("--god-doodle");
     const bool help_idx = mode.starts_with("--help-idx");
+    const bool source_map = mode.starts_with("--source-map");
     const bool progress = mode.starts_with("--progress");
     char path[] = "/tmp/unholyos-document-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
@@ -7092,6 +7117,9 @@ int main(int argc, char **argv)
       } else if (!reference && god_vocabulary) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/GodVocabularyProbe.HC",
                               "GodVocabularyProbe.HC");
+      } else if (!reference && source_map) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SourceMapProbe.HC",
+                              "SourceMapProbe.HC");
       } else if (!reference && help_idx) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/HelpIdxProbe.HC",
                               "HelpIdxProbe.HC");
@@ -7161,6 +7189,8 @@ int main(int argc, char **argv)
         probes = god_doodle_probes;
       else if (help_idx)
         probes = help_idx_probes;
+      else if (source_map)
+        probes = source_map_probes;
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
       else if (aot)
@@ -8318,6 +8348,7 @@ int main(int argc, char **argv)
               << " --god-bible[-reference] qemu image.iso [capture-dir]\n"
               << " --god-doodle[-reference] qemu image.iso [capture-dir]\n"
               << " --help-idx[-reference] qemu image.iso [capture-dir]\n"
+              << " --source-map[-reference] qemu image.iso [capture-dir]\n"
               << " --dictionary-reference qemu image.iso [capture-dir]\n"
               << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"
               << " --dictionary-generator[-reference|-holyc][-check] qemu image.iso disk.img [capture-dir]\n"
