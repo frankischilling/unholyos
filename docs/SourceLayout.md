@@ -1349,6 +1349,21 @@ bootstrap's `SysTryHC` aligns its internal C++ call and saves the
 unpadded guest stack for resumption. The original demo cautions against
 returning from a catch body. That path is outside the tested scope.
 
+When the exception queue is exhausted, `throw` follows
+`Kernel/KExcept.HC` by selecting raw output, printing `PutExcept(FALSE)`,
+and entering `Panic("Unhandled Exception")`. After `G`, the NASM `ThrowHC`
+adapter restores the HolyC call frame and returns to the caller. The
+core 0 divide handler keeps its original interrupt frame on the stack
+for an `IRETQ` if its throw returns. That hardware path resumes at the
+faulting instruction.
+
+The freestanding C++ callers of `RaiseHolyC` and `RethrowHolyC` use the
+same handler queue and debugger. Those callers require a nonreturning
+function. If they exhaust the queue and the debugger resumes, their
+task exits. Before the Adam server starts, the unhandled path writes
+the serial diagnostic and halts. The initial throw diagnostic uses
+the native serial log.
+
 `Kernel/KExcept.cpp` follows `Break`, `BreakLock`, and
 `BreakUnlock` in `KExcept.HC`. `KeyDev.cpp` records the
 Ctrl-Alt-C request and `Sched.asm` handles it after saving the

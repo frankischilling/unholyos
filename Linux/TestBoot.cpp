@@ -7280,6 +7280,7 @@ int main(int argc, char **argv)
        mode == "--raw-vga" || mode == "--raw-vga-reference" ||
        mode == "--raw-reports" || mode == "--raw-reports-reference" ||
        mode == "--debugger" || mode == "--debugger-reference" ||
+       mode == "--unhandled-exception" || mode == "--unhandled-exception-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
     const bool reference = mode.ends_with("-reference");
     const bool aot = mode.ends_with("-aot");
@@ -7299,7 +7300,8 @@ int main(int argc, char **argv)
     const bool native_source_map = mode.starts_with("--native-source-map");
     const bool raw_vga = mode.starts_with("--raw-vga");
     const bool raw_reports = mode.starts_with("--raw-reports");
-    const bool debugger = mode.starts_with("--debugger");
+    const bool unhandled = mode.starts_with("--unhandled-exception");
+    const bool debugger = mode.starts_with("--debugger") || unhandled;
     const bool progress = mode.starts_with("--progress");
     char path[] = "/tmp/unholyos-document-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
@@ -7431,6 +7433,7 @@ int main(int argc, char **argv)
                              false, false, false, probes, {}, 0x20000000,
                              once && !reference ? "Once startup 2A 2 2" : "",
                              CStockStartup::None,
+                             unhandled ? CDesktopTest::UnhandledException :
                              debugger ? CDesktopTest::Debugger :
                              progress ? CDesktopTest::Progress :
                              native_source_map ? CDesktopTest::NativeSourceMap :
@@ -8625,6 +8628,7 @@ int main(int argc, char **argv)
               << "       " << argv[0]
               << " --raw-vga[-reference] qemu image.iso [capture-dir]\n"
               << " --debugger[-reference] qemu image.iso [capture-dir]\n"
+              << " --unhandled-exception[-reference] qemu image.iso [capture-dir]\n"
               << " --raw-reports[-reference] qemu image.iso [capture-dir]\n"
               << " --dictionary-reference qemu image.iso [capture-dir]\n"
               << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"

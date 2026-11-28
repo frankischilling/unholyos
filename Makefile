@@ -1010,6 +1010,7 @@ test: test-raw-reports
 .PHONY: test-debugger
 test-debugger: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --debugger "$(QEMU)" $(ISO)
+	$(BOOT_TEST) --unhandled-exception "$(QEMU)" $(ISO)
 
 test: test-debugger
 

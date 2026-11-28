@@ -1595,6 +1595,23 @@ Terry A. Davis's original `Demo/Exceptions.HC` is included unchanged.
 The boot driver answers `n` and `y` to produce `Point2`. The inner handler
 reports the tag, then the outer handler accepts it.
 
+The unhandled test starts a separate HolyC task with no installed
+handler. The task throws `'Uncaught'`, the host checks the raw exception
+report and debugger prompt, and then sends `G`. The test reads a flag
+written by the task after `throw` to verify that execution continued and
+that the raw display and debugger settings returned to their prior
+values.
+
+```sh
+make -j6 test-debugger
+build/Linux/TestBoot --unhandled-exception qemu-system-x86_64 \
+  build/unholyos.iso build/unhandled-native
+build/Linux/TestBoot --unhandled-exception-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/unhandled-reference
+```
+
+Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
+
 ## PC speaker and recorded sound events
 
 `make -j4 test BUILD=build/pc-speaker` builds
