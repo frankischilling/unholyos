@@ -2825,7 +2825,9 @@ static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
   for (auto table : {callbacks, normal, shifted})
     used += VerifyCompilerAllocation(vm, table, owner, 26 * sizeof(uint64_t));
 
-  Check(fields[7] == (1 << ('C' - 'A')), "Invalid Ctrl-Alt interrupt flags");
+  constexpr uint64_t irq_flags =
+      (1U << ('C' - 'A')) | (1U << ('N' - 'A')) | (1U << ('X' - 'A'));
+  Check(fields[7] == irq_flags, "Invalid Ctrl-Alt interrupt flags");
   auto handlers = ReadPhysical<26>(vm, callbacks);
   auto no_shift = ReadPhysical<26>(vm, normal);
   auto with_shift = ReadPhysical<26>(vm, shifted);
@@ -2838,6 +2840,8 @@ static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
       break;
     case 'C': desc = "Cmd /Break Execution"; break;
     case 'F': desc = "Cmd /Toggle Aux Font"; break;
+    case 'N': desc = "Cmd /Next Focus Task"; break;
+    case 'X': desc = "Cmd /Kill Focused Task"; break;
     case 'Z':
       if (compiler_initialized) {
         desc = "Cmd /Zoom In";
