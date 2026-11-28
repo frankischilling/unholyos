@@ -1,5 +1,45 @@
 #include "KernelB.hpp"
 
+static void TaskFocusNext()
+{
+  auto *start = sys_focus_task;
+  sys_focus_task = nullptr;
+  if (!TaskValidateCpp(start))
+    start = adam_task;
+  auto *task = start->next_task;
+  do {
+    if (!(task->win_inhibit & WIF_SELF_FOCUS)) {
+      sys_focus_task = task;
+      WinToTopCpp(task, true);
+      return;
+    }
+    task = task->next_task;
+  } while (task != start);
+}
+
+static CTask *EndFocusUser(CTask *next)
+{
+  auto *task = sys_focus_task;
+  TaskFocusNext();
+  if (TaskValidateCpp(task) && !(task->win_inhibit & WIF_SELF_FOCUS) &&
+      KillTask(task, false))
+    return task;
+  return next;
+}
+
+extern "C" CTask *HandleSysFKeyEvent(CTask *next)
+{
+  constexpr uint32_t tab = 1U << CTRL_ALT_TAB, kill = 1U << CTRL_ALT_X,
+                     stop = 1U << CTRL_ALT_C;
+  while (__atomic_fetch_and(&sys_ctrl_alt_flags, ~tab, __ATOMIC_RELAXED) & tab)
+    TaskFocusNext();
+  if (__atomic_fetch_and(&sys_ctrl_alt_flags, ~kill, __ATOMIC_RELAXED) & kill)
+    return EndFocusUser(next);
+  if (__atomic_fetch_and(&sys_ctrl_alt_flags, ~stop, __ATOMIC_RELAXED) & stop)
+    return BreakFocusUser(next);
+  return next;
+}
+
 extern "C" void TaskQueInsCpp(CTask *task, CTask *pred)
 {
   uint64_t rflags;

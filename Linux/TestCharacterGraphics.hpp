@@ -165,7 +165,7 @@ struct CModuleFile
 
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
-  None, Progress, Debugger, UnhandledException, DictionaryInstall,
+  None, Progress, Debugger, UnhandledException, TaskShortcuts, DictionaryInstall,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -341,6 +341,11 @@ static void DriveCharacterGraphics(
     return wait([&](const Cells &cells) {
       return visible(cells).find(wanted) != std::string::npos;
     }, "Missing character graphics terminal output");
+  };
+  auto enter_setup = [&](std::string_view line) {
+    type(line);
+    wait_text(line);
+    key("ret");
   };
   auto snapshot = [&](const char *name) {
     fs::copy_file(path, dir / (std::string(name) + ".bin"),
@@ -640,21 +645,93 @@ static void DriveCharacterGraphics(
     std::cout << startup_output << '\n';
   }
   cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  if (desktop == CDesktopTest::TaskShortcuts) {
+    enter_setup("CTask *kt[3];");
+    enter_setup("U0 KSHold(U8*d){while(1) Sleep(90+(d==0));}");
+    enter_setup(R"(kt[0]=Spawn(&KSHold,0,"Key A");)");
+    enter_setup(R"(kt[1]=Spawn(&KSHold,0,"Key B");)");
+    enter_setup(R"(kt[2]=Spawn(&KSHold,0,"Key C");)");
+    enter_setup("kt[0]->win_inhibit=0;kt[1]->win_inhibit=1;");
+    enter_setup("kt[2]->win_inhibit=0;");
+    enter_setup(R"("KSADDR %X %X %X\n",&sys_focus_task,kt,&sys_winmgr_task;)");
+    const auto addr = addresses("KSADDR ", {8, 24, 8});
+    const auto tasks = ReadPhysical<3>(vm, addr[1]);
+    const auto manager = ReadPhysical<1>(vm, addr[2])[0];
+    auto field = [&](uint64_t task, size_t offset, char width = 'g') {
+      Check(in_memory(task, sizeof(CTask)), "Invalid task address in scheduler");
+      return ReadPhysical<1>(vm, task + offset, width)[0];
+    };
+    auto focus = [&] { return ReadPhysical<1>(vm, addr[0])[0]; };
+    auto next_focus = [&](uint64_t start) {
+      auto task = start;
+      for (unsigned i = 0; i < 100; ++i) {
+        task = field(task, offsetof(CTask, next_task));
+        if (!(field(task, offsetof(CTask, win_inhibit), 'w') & WIF_SELF_FOCUS))
+          return task;
+        if (task == start)
+          break;
+      }
+      throw std::runtime_error("No eligible task in scheduler list");
+    };
+    auto wait_task = [&](auto check, const char *error) {
+      for (unsigned i = 0; i < 180; ++i) {
+        if (check())
+          return;
+        std::this_thread::sleep_for(30ms);
+      }
+      capture();
+      snapshot("task-shortcuts-timeout");
+      throw std::runtime_error(error);
+    };
+
+    Check(field(tasks[0], offsetof(CTask, next_task)) == tasks[1] &&
+          field(tasks[1], offsetof(CTask, next_task)) == tasks[2] &&
+          (field(tasks[1], offsetof(CTask, win_inhibit), 'w') & WIF_SELF_FOCUS),
+          "The probe tasks are in the wrong order");
+    enter_setup("sys_focus_task=kt[0];");
+    wait_task([&] { return focus() == tasks[0]; }, "Could not focus the first probe task");
+    key("ctrl-alt-n");
+    wait_task([&] { return focus() == tasks[2]; }, "Ctrl-Alt-N did not skip the self-focus task");
+    Check(field(manager, offsetof(CTask, last_task)) == tasks[2],
+          "Ctrl-Alt-N did not raise the selected task");
+    capture();
+    snapshot("task-shortcuts-focus");
+
+    const auto after_kill = next_focus(tasks[2]);
+    Check(after_kill != tasks[2], "The focused task has no eligible successor");
+    key("ctrl-alt-x");
+    wait_task([&] {
+      return focus() == after_kill &&
+          field(tasks[2], offsetof(CTask, task_signature), 'w') != TASK_SIGNATURE_VAL;
+    }, "Ctrl-Alt-X did not refocus and end the selected task");
+    Check(field(tasks[0], offsetof(CTask, task_signature), 'w') == TASK_SIGNATURE_VAL &&
+          field(tasks[1], offsetof(CTask, task_signature), 'w') == TASK_SIGNATURE_VAL,
+          "Ctrl-Alt-X ended another task");
+
+    const auto after_tab = next_focus(after_kill);
+    Check(after_tab != after_kill, "The test has no task to select with Ctrl-Alt-Tab");
+    key("ctrl-alt-tab");
+    wait_task([&] { return focus() == after_tab; }, "Ctrl-Alt-Tab did not advance focus");
+    capture();
+    snapshot("task-shortcuts-tab");
+    std::cout << "Ctrl-Alt-N and Tab changed focus; Ctrl-Alt-X ended the focused task\n";
+    return;
+  }
   const bool unhandled = desktop == CDesktopTest::UnhandledException;
   if (desktop == CDesktopTest::Debugger || unhandled) {
     constexpr size_t cols = 80, rows = 60, font_size = 256 * 8;
     constexpr size_t raw_size = cols * rows * 8;
-    auto enter_setup = [&](std::string_view line) {
-      type(line);
+    auto debugger_setup = [&](std::string_view line) {
       if (unhandled)
-        wait_text(line);
-      key("ret");
+        enter_setup(line);
+      else
+        cmd(line);
     };
-    enter_setup("U8 dr;");
-    enter_setup(R"("DBGADDR %X %X %X\n",text.raw_scrn_image,text.font,&Fs->fault_num;)");
+    debugger_setup("U8 dr;");
+    debugger_setup(R"("DBGADDR %X %X %X\n",text.raw_scrn_image,text.font,&Fs->fault_num;)");
     const auto state = addresses("DBGADDR ", {raw_size, font_size, 8});
     auto fault_address = state[2];
-    enter_setup(R"("DBGSTATE %X %X %X\n",&text.raw_col,&Fs->rip,&dr;)");
+    debugger_setup(R"("DBGSTATE %X %X %X\n",&text.raw_col,&Fs->rip,&dr;)");
     const auto saved = addresses("DBGSTATE ", {8, 8, 1});
     auto save_memory = [&](uint64_t addr, size_t size, const char *name) {
       auto dest = dir / name;

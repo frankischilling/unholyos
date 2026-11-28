@@ -7281,6 +7281,7 @@ int main(int argc, char **argv)
        mode == "--raw-reports" || mode == "--raw-reports-reference" ||
        mode == "--debugger" || mode == "--debugger-reference" ||
        mode == "--unhandled-exception" || mode == "--unhandled-exception-reference" ||
+       mode == "--task-shortcuts" || mode == "--task-shortcuts-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
     const bool reference = mode.ends_with("-reference");
     const bool aot = mode.ends_with("-aot");
@@ -7301,7 +7302,8 @@ int main(int argc, char **argv)
     const bool raw_vga = mode.starts_with("--raw-vga");
     const bool raw_reports = mode.starts_with("--raw-reports");
     const bool unhandled = mode.starts_with("--unhandled-exception");
-    const bool debugger = mode.starts_with("--debugger") || unhandled;
+    const bool debugger = mode.starts_with("--debugger");
+    const bool task_shortcuts = mode.starts_with("--task-shortcuts");
     const bool progress = mode.starts_with("--progress");
     char path[] = "/tmp/unholyos-document-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
@@ -7378,7 +7380,7 @@ int main(int argc, char **argv)
                               "RegistryProbe.HC");
         VerifyHostModuleMedia(argv[3], "Demo/RegistryDemo.HC",
                               "RegistryDemo.HC", "Demo");
-      } else if (!reference && !debugger) {
+      } else if (!reference && !debugger && !unhandled && !task_shortcuts) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeProbe.HC",
                               "DocTreeProbe.HC");
         if (aot)
@@ -7422,7 +7424,7 @@ int main(int argc, char **argv)
         probes = raw_report_probes;
       else if (source_map)
         probes = source_map_probes;
-      else if (native_source_map || debugger)
+      else if (native_source_map || debugger || unhandled || task_shortcuts)
         probes = {};
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
@@ -7433,6 +7435,7 @@ int main(int argc, char **argv)
                              false, false, false, probes, {}, 0x20000000,
                              once && !reference ? "Once startup 2A 2 2" : "",
                              CStockStartup::None,
+                             task_shortcuts ? CDesktopTest::TaskShortcuts :
                              unhandled ? CDesktopTest::UnhandledException :
                              debugger ? CDesktopTest::Debugger :
                              progress ? CDesktopTest::Progress :
@@ -8629,6 +8632,7 @@ int main(int argc, char **argv)
               << " --raw-vga[-reference] qemu image.iso [capture-dir]\n"
               << " --debugger[-reference] qemu image.iso [capture-dir]\n"
               << " --unhandled-exception[-reference] qemu image.iso [capture-dir]\n"
+              << " --task-shortcuts[-reference] qemu image.iso [capture-dir]\n"
               << " --raw-reports[-reference] qemu image.iso [capture-dir]\n"
               << " --dictionary-reference qemu image.iso [capture-dir]\n"
               << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"

@@ -1371,9 +1371,15 @@ task context, following `BREAK_FOCUS_USER` in `Sched.HC`.
 Locked tasks receive a pending flag; unlocking delivers the
 exception. The Shift-Esc path posts a keyboard message without
 replacing the saved return address. Native drive and block locks
-do not yield while held. Full drive-lock release, general
-Ctrl-Alt callback registration and preemptive scheduling remain
-pending.
+do not yield while held. Full drive-lock release is still pending.
+
+`Kernel/Sched.cpp` follows `TaskFocusNext` and `END_FOCUS_USER` in
+`Kernel/Sched.HC`. The core 0 scheduler handles focus, kill, and break in
+that order. Ctrl-Alt-N and Ctrl-Alt-Tab follow the task queue, skip tasks
+marked for self-focus, and call the native `WinToTopCpp` directly.
+The reference calls it through `EXT_WIN_TO_TOP`. Ctrl-Alt-X selects the
+next task and passes the former focus task through the regular task-end
+path. The native kill helper guards the window manager and Seth task.
 
 ## Kernel memory dumps
 
@@ -2365,8 +2371,8 @@ document untouched during those requests.
 
 `Kernel/SerialDev/Keyboard.cpp` dispatches registered Ctrl-Alt handlers
 from the staged PS/2 decoder. Native interrupt-time dispatch remains
-pending. The current built-ins register Break, the auxiliary font, and
-both zoom directions. The rest of the reference default registrations,
+pending. The current built-ins register Break, the auxiliary font, next
+focus, kill focused task, and both zoom directions. The rest of the reference default registrations,
 source descriptions for additional editor commands, and the editor's
 key-map popup macro still need work.
 

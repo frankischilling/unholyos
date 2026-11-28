@@ -58,6 +58,9 @@
 %define CTask_STK		0x310
 %define CTaskStk_SIZE		8
 %define CTaskStk_BASE		24
+%define CTRL_ALT_C		1
+%define CTRL_ALT_X		2
+%define CTRL_ALT_TAB		3
 %define TASKf_KILL_TASK		1
 %define TASKf_SUSPENDED		2
 %define TASKf_IDLE		3

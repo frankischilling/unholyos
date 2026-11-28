@@ -235,7 +235,7 @@ extern "C" uint64_t KillCpp(CTask *task, uint8_t wait, uint8_t just_break)
     return false;
   }
   sys_focus_task = task;
-  __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << 1, __ATOMIC_RELAXED);
+  __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_C, __ATOMIC_RELAXED);
   return true;
 }
 

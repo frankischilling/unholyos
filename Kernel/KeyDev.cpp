@@ -6,7 +6,7 @@ CKeyDevGlbls keydev;
 
 extern "C" void KDInputFilterPutKeyHC(), KDInputFilterPutSHC(),
                 KDRawPutKeyHC(), KDRawPutSHC();
-extern "C" void CtrlAltCHC(), CtrlAltFHC();
+extern "C" void CtrlAltCHC(), CtrlAltFHC(), CtrlAltNHC(), CtrlAltXHC();
 
 extern "C" void KeyDevRemCpp(CKeyDevEntry *entry)
 {
@@ -104,6 +104,10 @@ bool KeyDevInit()
                   "Cmd /Break Execution", nullptr, true);
   CtrlAltCBSetCpp('F', reinterpret_cast<uintptr_t>(CtrlAltFHC),
                   "Cmd /Toggle Aux Font", nullptr, false);
+  CtrlAltCBSetCpp('N', reinterpret_cast<uintptr_t>(CtrlAltNHC),
+                  "Cmd /Next Focus Task", nullptr, true);
+  CtrlAltCBSetCpp('X', reinterpret_cast<uintptr_t>(CtrlAltXHC),
+                  "Cmd /Kill Focused Task", nullptr, true);
   return KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDInputFilterPutKeyHC),
                      reinterpret_cast<uintptr_t>(KDInputFilterPutSHC), 0x40000000, false) &&
          KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDRawPutKeyHC),
@@ -240,7 +244,7 @@ uint32_t sys_ctrl_alt_flags;
 
 void CtrlAltC(int64_t)
 {
-  __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << 1, __ATOMIC_RELAXED);
+  __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_C, __ATOMIC_RELAXED);
 }
 
 extern "C" void CtrlAltCCpp(int64_t sc)
@@ -253,9 +257,20 @@ extern "C" void CtrlAltFCpp(int64_t sc)
   CtrlAltF(sc);
 }
 
+extern "C" void CtrlAltNCpp(int64_t)
+{
+  __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_TAB, __ATOMIC_RELAXED);
+}
+
+extern "C" void CtrlAltXCpp(int64_t)
+{
+  __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_X, __ATOMIC_RELAXED);
+}
+
 void KbdCtrlAltKey(int64_t sc)
 {
-  auto ch = ScanCode2CharCpp(uint8_t(sc));
+  const auto code = uint8_t(sc);
+  auto ch = code == SC_TAB ? 'n' : ScanCode2CharCpp(code);
   if (ch < 'a' || ch > 'z' || !keydev.fp_ctrl_alt_cbs)
     return;
   auto i = ch - 'a';
