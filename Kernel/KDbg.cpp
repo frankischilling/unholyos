@@ -41,28 +41,201 @@ extern "C" uint64_t ChkPtrCpp(const void *ptr)
   return ChkPtr(ptr);
 }
 
-uint8_t *Caller(const uintptr_t *frame, int64_t depth, const CTask &task)
+bool ChkCodePtr(uintptr_t addr)
 {
-  if (!task.stk || task.stk->stk_size < 16 || depth < 0)
+  if (MEM_HEAP_BASE<=addr && addr<=MEM_HEAP_LIMIT) {
+    const auto *page=MemPageTable(addr);
+    return page && (*page&1);
+  }
+  return MEM_BOOT_BASE<=addr && addr<0xA0000;
+}
+
+extern "C" uint64_t ChkCodePtrCpp(uintptr_t addr)
+{
+  return ChkCodePtr(addr);
+}
+
+struct CStackBounds
+{
+  uintptr_t base,limit;
+
+  bool Contains(uintptr_t addr,size_t size=0) const
+  {
+    return base && base<=addr && addr<=limit && size<=limit-addr;
+  }
+};
+
+static CStackBounds TaskStack(const CTask &task)
+{
+  const auto *stk=task.stk;
+  if (!ChkPtrRange(stk,sizeof(*stk)) || stk->stk_size<0)
+    return {};
+  const auto base=reinterpret_cast<uintptr_t>(stk+1);
+  if (uint64_t(stk->stk_size)>UINTPTR_MAX-base)
+    return {};
+  return {base,base+stk->stk_size};
+}
+
+extern "C" uint64_t ChkOnStkCpp(uintptr_t ptr,const CTask *task)
+{
+  const auto flags=GetRFlags();
+  asm volatile("cli" ::: "memory");
+  const bool okay=task ? ChkPtrRange(task,sizeof(*task)) &&
+                        TaskStack(*task).Contains(ptr)
+                       : MEM_HEAP_BASE<=ptr && ptr<=MEM_HEAP_LIMIT;
+  SetRFlags(flags);
+  return okay;
+}
+
+extern "C" int64_t UnusedStkCpp(const CTask *task,uintptr_t rsp)
+{
+  const auto *current=CurrentTask();
+  if (!task)
+    task=current;
+  const auto flags=GetRFlags();
+  asm volatile("cli" ::: "memory");
+  const auto stk=ChkPtrRange(task,sizeof(*task)) ? TaskStack(*task)
+                                                 : CStackBounds{};
+  const auto unused=stk.base
+      ? int64_t((task==current ? rsp : uint64_t(task->rsp))-stk.base) : 0;
+  SetRFlags(flags);
+  return unused;
+}
+
+static uintptr_t StackWord(uintptr_t addr)
+{
+  uintptr_t value;
+  MemCpy(&value,reinterpret_cast<const void *>(addr),sizeof(value));
+  return value;
+}
+
+static uint8_t *Caller(uintptr_t frame,int64_t depth,CStackBounds stk)
+{
+  if (depth<0)
     return nullptr;
-  uintptr_t base = reinterpret_cast<uintptr_t>(task.stk + 1);
-  uintptr_t last = base + task.stk->stk_size - 2 * sizeof(uintptr_t);
-  auto addr = reinterpret_cast<uintptr_t>(frame);
-  while (base <= addr && addr <= last) {
-    uintptr_t words[2];
-    MemCpy(words, reinterpret_cast<const void *>(addr), sizeof(words));
+  while (stk.Contains(frame,2*sizeof(uintptr_t))) {
     if (!depth--)
-      return reinterpret_cast<uint8_t *>(words[1]);
-    if (words[0] <= addr)
+      return reinterpret_cast<uint8_t *>(StackWord(frame+sizeof(uintptr_t)));
+    const auto prev=StackWord(frame);
+    if (prev<=frame)
       break;
-    addr = words[0];
+    frame=prev;
   }
   return nullptr;
 }
 
-extern "C" uint8_t *CallerCpp(const uintptr_t *frame, int64_t depth)
+uint8_t *Caller(const uintptr_t *frame,int64_t depth,const CTask &task)
 {
-  return Caller(frame, depth, *CurrentTask());
+  return Caller(reinterpret_cast<uintptr_t>(frame),depth,TaskStack(task));
+}
+
+extern "C" uint8_t *CallerCpp(const uintptr_t *frame,int64_t depth)
+{
+  return Caller(frame,depth,*CurrentTask());
+}
+
+static bool StackTaskValid(CTask *task)
+{
+  return ChkPtrRange(task,sizeof(*task)) && TaskValidateCpp(task);
+}
+
+static uintptr_t TaskIP(const CTask &task,uintptr_t rsp,CStackBounds stk)
+{
+  if (uint64_t(task.rip)!=reinterpret_cast<uintptr_t>(_RET))
+    return task.rip;
+  return stk.Contains(rsp,sizeof(uintptr_t)) ? StackWord(rsp) : 0;
+}
+
+extern "C" uint8_t *TaskCallerCpp(CTask *task,int64_t num,uint8_t saved_context,
+                                  const uintptr_t *frame)
+{
+  auto *current=CurrentTask();
+  if (!task)
+    task=current;
+  if (num<0)
+    return nullptr;
+  if (task==current && !saved_context)
+    return Caller(frame,num,*current);
+  if (!StackTaskValid(task))
+    return nullptr;
+  const auto stk=TaskStack(*task);
+  if (num)
+    return Caller(task->rbp,num-1,stk);
+  return reinterpret_cast<uint8_t *>(TaskIP(*task,task->rsp,stk));
+}
+
+extern "C" void StkRepCpp(CTask *task,const uintptr_t *frame)
+{
+  auto *current=CurrentTask();
+  if (!task)
+    task=current;
+  if (!StackTaskValid(task))
+    return;
+
+  constexpr size_t STK_REP_LEN=32;
+  uintptr_t words[STK_REP_LEN]{};
+  const auto flags=GetRFlags();
+  asm volatile("cli" ::: "memory");
+  const auto stk=TaskStack(*task);
+  auto rbp=uint64_t(task->rbp);
+  auto rsp=uint64_t(task->rsp);
+  if (task==current && stk.Contains(reinterpret_cast<uintptr_t>(frame),
+                                    3*sizeof(uintptr_t))) {
+    rbp=StackWord(reinterpret_cast<uintptr_t>(frame));
+    rsp=reinterpret_cast<uintptr_t>(frame+3);
+  }
+  auto addr=TaskIP(*task,rsp,stk);
+  if (stk.Contains(rsp)) {
+    const size_t available=(stk.limit-rsp)/sizeof(uintptr_t);
+    const size_t count=available<STK_REP_LEN ? available : STK_REP_LEN;
+    MemCpy(words,reinterpret_cast<const void *>(rsp),count*sizeof(*words));
+  }
+  SetRFlags(flags);
+
+  auto *old_hash=current->hash_table;
+  current->hash_table=task->hash_table;
+  for (size_t i=0;i<STK_REP_LEN;i++) {
+    const uint64_t row[]{rsp+i*sizeof(uintptr_t),i*sizeof(uintptr_t),words[i]};
+    PrintCpp("%08X [RSP+%04X]: %016X ",3,row);
+    while (rsp<=rbp && stk.Contains(rbp,sizeof(uintptr_t)) &&
+           !((rbp-rsp)%sizeof(uintptr_t))) {
+      const size_t j=(rbp-rsp)/sizeof(uintptr_t);
+      if (j>=i)
+        break;
+      addr=words[j+1];
+      if (words[j]<=rbp)
+        break;
+      rbp=words[j];
+    }
+    if (words[i]==addr)
+      PrintCpp("$RED$",0,nullptr);
+    PrintCpp("%P$FG$\n",1,&row[2]);
+  }
+  PrintCpp("\n",0,nullptr);
+  current->hash_table=old_hash;
+}
+
+extern "C" void CallerRepCpp(uintptr_t rbp,CTask *task,const uintptr_t *frame)
+{
+  auto *current=CurrentTask();
+  if (!task)
+    task=current;
+  if (!StackTaskValid(task))
+    return;
+  if (!rbp)
+    rbp=task==current ? reinterpret_cast<uintptr_t>(frame) : task->rbp;
+  PrintCpp("CallerRep:\n",0,nullptr);
+  const auto stk=TaskStack(*task);
+  while (stk.Contains(rbp,2*sizeof(uintptr_t))) {
+    const auto ptr=rbp+sizeof(uintptr_t);
+    const auto addr=StackWord(ptr);
+    const uint64_t row[]{ptr,addr,addr};
+    PrintCpp("%08X:%08tX:%P\n",3,row);
+    const auto prev=StackWord(rbp);
+    if (prev<=rbp)
+      break;
+    rbp=prev;
+  }
 }
 
 extern "C" void DCpp(const uint8_t *addr, int64_t cnt, uint8_t show_offset)

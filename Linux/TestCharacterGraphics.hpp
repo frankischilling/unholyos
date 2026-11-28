@@ -144,7 +144,9 @@ constexpr CTextProbe source_map_probes[]{
     {"expression-map", "/ExprMapProbe.HC", "", "Expression JIT ",
      "Expression AOT ", "Expression JIT 7\nExpression AOT 7\n", {}, true},
     {"funseg-cache", "/FunSegCacheProbe.HC", "", "Function segment cache ",
-     "Function segment cache ", "Function segment cache 3F\n", {}, true}};
+     "Function segment cache ", "Function segment cache 3F\n", {}, true},
+    {"stack-probe", "/StackProbe.HC", "", "Stack report checks ",
+     "Stack report checks ", "Stack report checks 7F\n", {}, true}};
 constexpr CTextProbe dictionary_probes[]{
     {"dictionary", "/DictionaryProbe.HC", "", "Dictionary probe ",
      "Dictionary probe 3F", "Dictionary probe 3F\n", {}, true}};
@@ -1461,6 +1463,9 @@ static void DriveCharacterGraphics(
       const bool source_map = std::string_view(probe.name) == "source-map";
       const bool expression_map = std::string_view(probe.name) == "expression-map";
       const bool funseg_cache = std::string_view(probe.name) == "funseg-cache";
+      const bool stack_probe = std::string_view(probe.name) == "stack-probe";
+      const bool debugger_probe = source_map || expression_map || funseg_cache ||
+                                  stack_probe;
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
         cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
@@ -1468,7 +1473,7 @@ static void DriveCharacterGraphics(
       }
       if (reference && probe.reference_file)
         cmd(std::string("DocClear(,1);ExeFile2(\"") + probe.reference_file + "\");");
-      else if (source_map || expression_map || funseg_cache) {
+      else if (debugger_probe) {
         const std::string name = (reference ? "B:" : "::") + std::string(probe.source);
         if (reference) {
           const auto source = fs::absolute(std::string("Linux/Fixtures") + probe.source);
@@ -1481,6 +1486,8 @@ static void DriveCharacterGraphics(
           cmd(reference ? "ExprMapProbe(TRUE);0;" : "ExprMapProbe;0;");
         else if (funseg_cache)
           cmd("FunSegCacheProbe;0;");
+        else if (stack_probe)
+          cmd("StackProbe;0;");
         else {
           cmd(reference
                   ? "MapProbeMain(TRUE);MapProbeOpen;0;"
@@ -1657,8 +1664,7 @@ static void DriveCharacterGraphics(
                 terminal_line(prompt_pos / 81) == prompt,
             "Reference probe did not return to an empty command prompt");
       bool timed = false;
-      const bool answer = !reference || help_idx || source_map ||
-                          expression_map || funseg_cache ||
+      const bool answer = !reference || help_idx || debugger_probe ||
                           std::string_view(probe.name) == "startup-exec";
       const std::regex timing(answer ? R"([0-9]+\.[0-9]{6}s ans=0x00000000=0)"
                                      : R"([0-9]+\.[0-9]{6}s)");

@@ -51,6 +51,7 @@ extern "C" int64_t LstMatchCpp(const uint8_t *needle, const uint8_t *list,
 extern "C" int64_t DefineMatchCpp(const uint8_t *needle, const char *name,
                                   uint64_t flags);
 bool ChkPtr(const void *ptr);
+bool ChkCodePtr(uintptr_t addr);
 bool ChkPtrRange(const void *ptr, size_t size);
 extern "C" uint64_t ChkPtrCpp(const void *ptr);
 
@@ -80,7 +81,7 @@ inline void SetRFlags(uint64_t flags)
   asm volatile("pushq %0; popfq" : : "r"(flags) : "cc", "memory");
 }
 
-extern "C" void _YIELD();
+extern "C" void _YIELD(), _RET();
 extern "C" uint64_t TaskValidateCpp(CTask *task);
 bool KillTask(CTask *task, bool wait = true);
 extern "C" uint64_t SuspendCpp(CTask *task, uint8_t state);

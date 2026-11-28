@@ -833,6 +833,8 @@ struct CTaskStk
   CTaskStk *next_stk;
   int64_t stk_size, stk_ptr;
 };
+static_assert(sizeof(CTaskStk)==24 && offsetof(CTaskStk,stk_size)==8 &&
+              offsetof(CTaskStk,stk_ptr)==16);
 
 struct CExcept
 {

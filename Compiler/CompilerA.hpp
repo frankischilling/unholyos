@@ -445,6 +445,8 @@ enum CICode : uint8_t
   IC_OUT_U16,
   IC_OUT_U32,
   IC_GET_RFLAGS = 0x6C,
+  IC_GET_RBP = 0x71,
+  IC_GET_RSP = 0x73,
   IC_RDTSC = 0x76,
   IC_BT = 0x77,
   IC_BTS,

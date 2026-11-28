@@ -1,6 +1,6 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL CPUStructInit,TaskInit,SET_GS_BASE,SET_FS_BASE,CallModuleMain,CallHolyC0,CallHolyC2
+GLOBAL CPUStructInit,TaskInit,SET_GS_BASE,SET_FS_BASE,_RET,CallModuleMain,CallHolyC0,CallHolyC2
 GLOBAL _MEMCPY,_MEMSET,_MEMSET_U16,_MEMSET_U32,_MEMSET_I64,_MEMCMP,_BEQU,_CALL,_CLAMP_I64
 GLOBAL _LBEQU
 GLOBAL _BIT_FIELD_OR_U32,_BIT_FIELD_EXT_U32
@@ -1485,6 +1485,7 @@ SET_SEG_BASE:
 	WRMSR
 	POP	RDX
 	POP	RCX
+_RET:
 	RET
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

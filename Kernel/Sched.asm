@@ -2,7 +2,7 @@
 
 GLOBAL TASK_CONTEXT_SAVE,TASK_CONTEXT_RESTORE,RESTORE_SETH_TASK_IF_READY
 GLOBAL _YIELD,_TASK_END_NOW,Exit,SYS_IDLE_PT
-EXTERN SET_FS_BASE,TaskEnd,TaskKillDying,SysHlt,cnts,sys_semas,KbdMsService
+EXTERN SET_FS_BASE,_RET,TaskEnd,TaskKillDying,SysHlt,cnts,sys_semas,KbdMsService
 EXTERN sys_ctrl_alt_flags,BreakFocusUser
 
 SECTION .text
@@ -110,7 +110,7 @@ _YIELD:
 .save:
 	CLI
 	CALL	TASK_CONTEXT_SAVE
-	LEA	RAX,[REL .ret]
+	LEA	RAX,[REL _RET]
 	MOV	[RSI+CTask_RIP],RAX
 	POP	QWORD [RSI+CTask_RFLAGS]
 	MOV	[RSI+CTask_RSP],RSP
@@ -123,8 +123,6 @@ _YIELD:
 	MOV	RSP,RBX
 	MOV	RSI,[RBP+CTask_NEXT_TASK]
 	JMP	RESTORE_RSI_TASK
-.ret:
-	RET
 
 RESTORE_RSI_TASK:
 	TEST	DWORD [REL sys_ctrl_alt_flags],1<<1
