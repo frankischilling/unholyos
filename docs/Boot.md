@@ -4279,8 +4279,9 @@ the start of a full listing, the instruction-only and raw modes, and
 the two byte columns for a ten-byte instruction. It also saves the
 DolDoc output from `U` and `Un` and checks its source link and
 highlight commands. The branch tests compare a mapped source link,
-the debugger's symbol format, and an unmapped destination. The
-expected result is `UAsm listing 3F`.
+the debugger's symbol format, and an unmapped destination. The range
+test requests six bytes of a ten-byte instruction and checks the full
+listing. The expected result is `UAsm listing 7F`.
 
 ```sh
 make -j6 test-uasm

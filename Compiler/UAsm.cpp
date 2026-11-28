@@ -622,14 +622,14 @@ extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
   if (!rip) return 0;
   if (seg_size==16)
     PrintWarnCpp("16-bit unassembly is not well supported.\n",0,nullptr,nullptr);
-  if (seg_size!=16 && seg_size!=32 && seg_size!=64) seg_size=64;
-  int64_t i=0,jump=-1;
+  int64_t i = 0;
   char buf[1024];
   PutS("$HL,1$");
-  while (cnt>0) {
-    auto n=Ui(buf,rip,cnt,seg_size,jump,false);
-    if (!n) break;
-    PutS(buf); rip+=n; cnt-=n; ++i;
+  for (; cnt > 0; ++i) {
+    const auto *start = rip;
+    UiCpp(buf, &rip, seg_size, nullptr, false);
+    PutS(buf);
+    cnt -= rip - start;
   }
   PutS("$HL,0$");
   return i;
