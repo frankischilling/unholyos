@@ -833,6 +833,15 @@ the screen buffer. `KDRawPutKey` and `KDRawPutS` route raw output from
 `Kernel/KeyDev.cpp` to the display and keep the serial mirror for boot
 logs. Normal output continues through DolDoc. `VGAFlush` asks the
 window manager to redraw when raw mode ends.
+
+`Kernel/KDbg.cpp` follows `Kernel/KDbg.HC` for `RawPrint`, `RawD`, and
+`RawDm`. The timed reports temporarily turn on raw output, clear the
+input filter, and restore both settings and the interrupt state.
+`TaskRegAddr` maps x86 register numbers to saved `CTask` fields.
+`Dr` prints the saved register set. `RawDr` adds the symbol,
+disassembly, and border in the right half of the raw screen. The
+native panel checks that the instruction bytes are mapped before
+calling the compiler module's `Ui` through a HolyC stack adapter.
 `TextLenAttrStr` in `Adam/Gr/GrTextBase.asm` clips packed character
 and attribute cells. `TextPrint` in `GrTextBase.cpp` formats through
 the native variadic bridge and uses the clipped text-layer writer.

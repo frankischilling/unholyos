@@ -190,6 +190,8 @@ NATIVE_SOURCE_MAP_PROBE := Linux/Fixtures/NativeSourceMapProbe.HC
 SOURCE_MAP_TEST_ISO := $(BUILD)/source-map-test.iso
 RAW_VGA_PROBE := Linux/Fixtures/RawVGAProbe.HC
 RAW_VGA_TEST_ISO := $(BUILD)/raw-vga-test.iso
+RAW_REPORT_PROBE := Linux/Fixtures/RawReportProbe.HC
+RAW_REPORT_TEST_ISO := $(BUILD)/raw-report-test.iso
 DOC_TREE_AOT_PROBE := Linux/Fixtures/DocTreeAOTProbe.HC
 DOC_TREE_TEST_ISO := $(BUILD)/doc-tree-test.iso
 REGISTRY_DEMO := Demo/RegistryDemo.HC
@@ -662,6 +664,9 @@ $(SOURCE_MAP_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SOURCE_
 $(RAW_VGA_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_VGA_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_VGA_PROBE)
 
+$(RAW_REPORT_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_REPORT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_REPORT_PROBE)
+
 $(HELP_IDX_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(HELP_IDX_PROBE) Doc/HelpSystem.DD $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file-at Doc/HelpSystem.DD Doc/HelpSystem.DD --dir Home --file $(HELP_IDX_PROBE)
 
@@ -991,6 +996,12 @@ test-raw-vga: $(RAW_VGA_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --raw-vga "$(QEMU)" $(RAW_VGA_TEST_ISO)
 
 test: test-raw-vga
+
+.PHONY: test-raw-reports
+test-raw-reports: $(RAW_REPORT_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --raw-reports "$(QEMU)" $(RAW_REPORT_TEST_ISO)
+
+test: test-raw-reports
 
 .PHONY: test-registry
 test-registry: $(REGISTRY_TEST_ISO) $(BOOT_TEST)

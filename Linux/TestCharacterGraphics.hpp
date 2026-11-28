@@ -150,6 +150,9 @@ constexpr CTextProbe source_map_probes[]{
 constexpr CTextProbe raw_vga_probes[]{
     {"raw-vga", "/RawVGAProbe.HC", "", "Raw VGA checks ",
      "Raw VGA checks ", "Raw VGA checks FF\n", {}, true}};
+constexpr CTextProbe raw_report_probes[]{
+    {"raw-report", "/RawReportProbe.HC", "", "Raw report checks ",
+     "Raw report checks ", "Raw report checks 3F\n", {}, true}};
 constexpr CTextProbe dictionary_probes[]{
     {"dictionary", "/DictionaryProbe.HC", "", "Dictionary probe ",
      "Dictionary probe 3F", "Dictionary probe 3F\n", {}, true}};
@@ -1468,8 +1471,9 @@ static void DriveCharacterGraphics(
       const bool funseg_cache = std::string_view(probe.name) == "funseg-cache";
       const bool stack_probe = std::string_view(probe.name) == "stack-probe";
       const bool raw_vga = std::string_view(probe.name) == "raw-vga";
+      const bool raw_report = std::string_view(probe.name) == "raw-report";
       const bool debugger_probe = source_map || expression_map || funseg_cache ||
-                                  stack_probe || raw_vga;
+                                  stack_probe || raw_vga || raw_report;
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
         cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
@@ -1494,6 +1498,8 @@ static void DriveCharacterGraphics(
           cmd("StackProbe;0;");
         else if (raw_vga)
           cmd("RawVGAProbe;0;");
+        else if (raw_report)
+          cmd("RawReportProbe;0;");
         else {
           cmd(reference
                   ? "MapProbeMain(TRUE);MapProbeOpen;0;"

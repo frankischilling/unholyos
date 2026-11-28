@@ -194,6 +194,8 @@ extern "C" int64_t CallHolyC3(uintptr_t function, uint64_t arg1, uint64_t arg2,
                               uint64_t arg3);
 extern "C" int64_t CallHolyC4(uintptr_t function, uint64_t arg1, uint64_t arg2,
                               uint64_t arg3, uint64_t arg4);
+extern "C" int64_t CallHolyC5(uintptr_t function, uint64_t arg1, uint64_t arg2,
+                              uint64_t arg3, uint64_t arg4, uint64_t arg5);
 
 constexpr uint64_t STR_PRINT_ERROR = 0x746E697250727453;    // StrPrint
 constexpr uint64_t UNDEF_DEFINE_ERROR = 0x6665446665646E55; // UndefDef
@@ -226,6 +228,7 @@ extern CDate local_time_offset;
 extern uint16_t mon_start_days1[12], mon_start_days2[12];
 extern "C" uint64_t Pow10I64Cpp(int64_t exponent);
 extern "C" uint64_t IsRawCpp();
+extern "C" int64_t *TaskRegAddr(CTask *task,int64_t reg_num);
 extern "C" uint64_t RawCpp(uint8_t enabled);
 extern "C" uint64_t DbgModeCpp(uint8_t enabled);
 extern "C" uint64_t IsDbgModeCpp();

@@ -5142,6 +5142,28 @@ TempleOS reference use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and
 run also uses GDB to upload the HolyC fixture. Booting the raw renderer
 on a VGA text-mode console remains unverified.
 
+## Raw debugger reports
+
+`Linux/Fixtures/RawReportProbe.HC` verifies all 16 saved register
+addresses and out-of-range indexes, then checks the DolDoc register
+report. The raw tests check formatted output, byte dumps with offsets
+and addresses, restoration of the input filter and interrupt state,
+and the register panel's register rows, decoded `RET`, and border.
+They expect `Raw report checks 3F`.
+
+```sh
+make -j8 BUILD=build/gcc test-raw-reports
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-raw-reports
+build/gcc/Linux/TestBoot --raw-reports-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO /tmp/raw-reports-reference
+```
+
+The native images are `build/gcc/raw-report-test.iso` and
+`build/clang/raw-report-test.iso`. The tests use the same QEMU
+configuration as the raw VGA probe above. Instruction names come
+from `Ui`. The pinned `Compiler/UAsm.HC` reports opcode `0x90` as
+`XCHG U32 EAX,U32 EAX`. The current `Compiler/UAsm.cpp` reports `NOP`.
+
 ## Subsystem map
 
 | Area | Pinned TempleOS entry points | UnholyOS scope |

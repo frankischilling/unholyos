@@ -178,6 +178,7 @@ void FmtHC();
 void SysTryHC(), SysUntryHC(), ThrowHC(), PutExceptHC(), YorNHC();
 void ChkCodePtrHC(), ChkOnStkHC(), UnusedStkHC(), CallerHC(), TaskCallerHC();
 void StkRepHC(), CallerRepHC();
+void RawPrintHC(), RawDHC(), RawDmHC(), TaskRegAddrHC(), RawDrHC(), DrHC();
 void BreakHC(), BreakLockHC(), BreakUnlockHC();
 void StrPrintJoinHC(), StrPrintHC(), CatPrintHC(), MStrPrintHC(), PrintHC();
 void PrintErrHC(), PrintWarnHC(), PutCharsHC(), IsRawHC(), DefineLstLoadHC();
@@ -1177,6 +1178,12 @@ bool LoadKernel(CTask &task)
       {"D", reinterpret_cast<uintptr_t>(DHC)},
       {"Dm", reinterpret_cast<uintptr_t>(DmHC)},
       {"Da", reinterpret_cast<uintptr_t>(DaHC)},
+      {"RawPrint", reinterpret_cast<uintptr_t>(RawPrintHC)},
+      {"RawD", reinterpret_cast<uintptr_t>(RawDHC)},
+      {"RawDm", reinterpret_cast<uintptr_t>(RawDmHC)},
+      {"TaskRegAddr", reinterpret_cast<uintptr_t>(TaskRegAddrHC)},
+      {"RawDr", reinterpret_cast<uintptr_t>(RawDrHC)},
+      {"Dr", reinterpret_cast<uintptr_t>(DrHC)},
       {"ClassRep2", reinterpret_cast<uintptr_t>(ClassRep2HC)},
       {"ClassRep", reinterpret_cast<uintptr_t>(ClassRepHC)},
       {"ClassRepD", reinterpret_cast<uintptr_t>(ClassRepDHC)},
