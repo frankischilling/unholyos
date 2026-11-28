@@ -6,7 +6,9 @@ CKeyDevGlbls keydev;
 
 extern "C" void KDInputFilterPutKeyHC(), KDInputFilterPutSHC(),
                 KDRawPutKeyHC(), KDRawPutSHC();
-extern "C" void CtrlAltCHC(), CtrlAltFHC(), CtrlAltNHC(), CtrlAltTHC(), CtrlAltXHC();
+extern "C" void CtrlAltCHC(), CtrlAltDHC(), CtrlAltFHC(), CtrlAltMHC(),
+                CtrlAltNHC(), CtrlAltTHC(), CtrlAltVHC(), CtrlAltXHC();
+extern "C" uint64_t BptSCpp(uint8_t *addr, CTask *task, uint8_t live);
 
 extern "C" void KeyDevRemCpp(CKeyDevEntry *entry)
 {
@@ -76,6 +78,8 @@ extern "C" void CtrlAltCBSetCpp(uint8_t ch, uintptr_t hndlr, const char *no_shif
     Free(shifted);
     return;
   }
+  const auto flags = GetRFlags();
+  asm volatile("cli" : : : "memory");
   auto *old_normal = keydev.ctrl_alt_no_shift_descs[ch];
   auto *old_shift = keydev.ctrl_alt_shift_descs[ch];
   keydev.fp_ctrl_alt_cbs[ch] = hndlr;
@@ -85,6 +89,7 @@ extern "C" void CtrlAltCBSetCpp(uint8_t ch, uintptr_t hndlr, const char *no_shif
     keydev.ctrl_alt_in_irq_flags |= uint64_t{1} << ch;
   else
     keydev.ctrl_alt_in_irq_flags &= ~(uint64_t{1} << ch);
+  SetRFlags(flags);
   Free(old_normal);
   Free(old_shift);
 }
@@ -102,12 +107,18 @@ bool KeyDevInit()
     return false;
   CtrlAltCBSetCpp('C', reinterpret_cast<uintptr_t>(CtrlAltCHC),
                   "Cmd /Break Execution", nullptr, true);
+  CtrlAltCBSetCpp('D', reinterpret_cast<uintptr_t>(CtrlAltDHC),
+                  "Cmd /Enter Debugger", nullptr, true);
   CtrlAltCBSetCpp('F', reinterpret_cast<uintptr_t>(CtrlAltFHC),
                   "Cmd /Toggle Aux Font", nullptr, false);
+  CtrlAltCBSetCpp('M', reinterpret_cast<uintptr_t>(CtrlAltMHC),
+                  "Cmd /Toggle Mute", nullptr, false);
   CtrlAltCBSetCpp('N', reinterpret_cast<uintptr_t>(CtrlAltNHC),
                   "Cmd /Next Focus Task", nullptr, true);
   CtrlAltCBSetCpp('T', reinterpret_cast<uintptr_t>(CtrlAltTHC),
                   "Cmd /Terminal Window", nullptr, false);
+  CtrlAltCBSetCpp('V', reinterpret_cast<uintptr_t>(CtrlAltVHC),
+                  "Cmd /VGA Flush", nullptr, true);
   CtrlAltCBSetCpp('X', reinterpret_cast<uintptr_t>(CtrlAltXHC),
                   "Cmd /Kill Focused Task", nullptr, true);
   return KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDInputFilterPutKeyHC),
@@ -259,9 +270,26 @@ extern "C" void CtrlAltCCpp(int64_t sc)
   CtrlAltC(sc);
 }
 
+extern "C" void CtrlAltDCpp(int64_t)
+{
+  if (IsDbgModeCpp())
+    return;
+  if (CurrentTask() == CurrentCPU()->idle_task) {
+    auto *task = sys_winmgr_task;
+    if (task && task->rip)
+      BptSCpp(reinterpret_cast<uint8_t *>(task->rip), task, true);
+  } else if (keydev.ctrl_alt_ret_addr && *keydev.ctrl_alt_ret_addr)
+    BptSCpp(reinterpret_cast<uint8_t *>(*keydev.ctrl_alt_ret_addr), nullptr, true);
+}
+
 extern "C" void CtrlAltFCpp(int64_t sc)
 {
   CtrlAltF(sc);
+}
+
+extern "C" void CtrlAltMCpp(int64_t)
+{
+  MuteCpp(!IsMuteCpp());
 }
 
 extern "C" void CtrlAltNCpp(int64_t)
@@ -285,25 +313,40 @@ void StartPendingTerminals()
     UserCpp(nullptr, 0, nullptr);
 }
 
+extern "C" void CtrlAltVCpp(int64_t)
+{
+  VGAFlush();
+}
+
 extern "C" void CtrlAltXCpp(int64_t)
 {
   __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_X, __ATOMIC_RELAXED);
 }
 
-void KbdCtrlAltKey(int64_t sc)
+void KbdCtrlAltKey(int64_t sc, bool in_irq)
 {
   const auto code = uint8_t(sc);
   if (code == SC_DELETE && !(sc & SCF_SHIFT)) {
-    CtrlAltDel(sc);
+    if (in_irq)
+      CtrlAltDel(sc);
     return;
   }
   auto ch = code == SC_ESC ? 't' : code == SC_TAB ? 'n' : ScanCode2CharCpp(code);
   if (ch < 'a' || ch > 'z' || !keydev.fp_ctrl_alt_cbs)
     return;
-  auto i = ch - 'a';
+  kbd.last_down_scan_code = sc;
+  const auto i = ch - 'a';
   auto fn = keydev.fp_ctrl_alt_cbs[i];
-  const auto *desc = sc & SCF_SHIFT ? keydev.ctrl_alt_shift_descs[i]
-                                    : keydev.ctrl_alt_no_shift_descs[i];
-  if (fn && desc)
-    CallHolyC1(fn, sc);
+  const bool irq_callback = (keydev.ctrl_alt_in_irq_flags >> i) & 1;
+  const bool dispatch = sc & SCF_SHIFT ? keydev.ctrl_alt_shift_descs[i] != nullptr
+      : irq_callback == in_irq && keydev.ctrl_alt_no_shift_descs[i];
+  if (fn && dispatch) {
+    if (in_irq) {
+      alignas(16) CFPU saved;
+      asm volatile("fxsave %0" : "=m"(saved));
+      CallHolyC1(fn, sc);
+      asm volatile("fxrstor %0" : : "m"(saved));
+    } else
+      CallHolyC1(fn, sc);
+  }
 }

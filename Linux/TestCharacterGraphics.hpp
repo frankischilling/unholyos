@@ -165,7 +165,8 @@ struct CModuleFile
 
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
-  None, Progress, Debugger, UnhandledException, TaskShortcuts, UserTerminal,
+  None, Progress, Debugger, UnhandledException, KeyboardShortcuts,
+  TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
@@ -789,11 +790,12 @@ static void DriveCharacterGraphics(
     return;
   }
   const bool unhandled = desktop == CDesktopTest::UnhandledException;
-  if (desktop == CDesktopTest::Debugger || unhandled) {
+  const bool keyboard_shortcuts = desktop == CDesktopTest::KeyboardShortcuts;
+  if (desktop == CDesktopTest::Debugger || unhandled || keyboard_shortcuts) {
     constexpr size_t cols = 80, rows = 60, font_size = 256 * 8;
     constexpr size_t raw_size = cols * rows * 8;
     auto debugger_setup = [&](std::string_view line) {
-      if (unhandled)
+      if (unhandled || keyboard_shortcuts)
         enter_setup(line);
       else
         cmd(line);
@@ -862,6 +864,48 @@ static void DriveCharacterGraphics(
       snapshot("debugger-state-timeout");
       throw std::runtime_error(error);
     };
+    if (keyboard_shortcuts) {
+      enter_setup("I64 kc=0;");
+      enter_setup("U0 KQ(I64 s){kc=kc+1+(s==0);}");
+      enter_setup(R"(CtrlAltCBSet('Q',&KQ,"Cmd /Q","Cmd /SQ",1);)");
+      key("ctrl-alt-q");
+      enter_setup(R"("IRQ chord %d\n",kc;)");
+      wait_text("IRQ chord 1 ");
+      key("ctrl-alt-shift-q");
+      enter_setup(R"("Shift chord %d\n",kc;)");
+      wait_text("Shift chord 3 ");
+
+      enter_setup("Mute(0);");
+      key("ctrl-alt-m");
+      enter_setup(R"("Muted %d\n",IsMute;)");
+      wait_text("Muted 1 ");
+      key("ctrl-alt-m");
+      enter_setup(R"("Unmuted %d\n",IsMute;)");
+      wait_text("Unmuted 0 ");
+
+      enter_setup("U8 *kv=&sys_semas[SEMA_FLUSH_VGA_IMAGE].val;");
+      enter_setup("U0 KCV(){LBtr(kv,0);dr=1;while(Bt(kv,0)==0){}dr=2;}");
+      enter_setup("KCV;");
+      wait_state(1, "The VGA test did not enter its busy loop");
+      key("ctrl-alt-v");
+      wait_state(2, "Ctrl-Alt-V did not request a VGA flush from the IRQ");
+
+      enter_setup("U0 KCD(){dr=3;while(dr==3){}dr=5;}");
+      enter_setup(R"("KBDFUN %X %X %X\n",&KCD,&Fs->rip,&dr;)");
+      const auto code = addresses("KBDFUN ");
+      enter_setup("KCD;");
+      wait_state(3, "The debugger test did not enter its busy loop");
+      key("ctrl-alt-d");
+      wait_raw("Fault:0x03", 3);
+      const auto rip = ReadPhysical<1>(vm, saved[1])[0];
+      Check(rip >= code[0] && rip - code[0] < 256,
+            "The debugger did not stop inside the interrupted HolyC function");
+      snapshot("keyboard-debugger");
+      cmd("dr=4;G2;");
+      wait_state(5, "The interrupted HolyC function did not resume");
+      std::cout << "Ctrl-Alt-M toggled mute, V requested a VGA flush, and D interrupted HolyC\n";
+      return;
+    }
     if (unhandled) {
       enter_setup("CTask *dt;");
       enter_setup(R"(Bool ExRaw(Bool r){return IsRaw==r&&IsDbgMode==0;})");
@@ -1909,7 +1953,10 @@ static void DriveCharacterGraphics(
         }, "KeyMap did not complete its key description scan", 2700));
         Check(std::regex_search(key_map, std::regex(R"(CTRL ALT +DELETE +Cmd /Reboot)")) &&
               std::regex_search(key_map, std::regex(R"(CTRL ALT +ESC +Cmd /Terminal Window)")) &&
-              std::regex_search(key_map, std::regex(R"(CTRL ALT +TAB +Cmd /Next Focus Task)")),
+              std::regex_search(key_map, std::regex(R"(CTRL ALT +TAB +Cmd /Next Focus Task)")) &&
+              std::regex_search(key_map, std::regex(R"(CTRL ALT +d +Cmd /Enter Debugger)")) &&
+              std::regex_search(key_map, std::regex(R"(CTRL ALT +m +Cmd /Toggle Mute)")) &&
+              std::regex_search(key_map, std::regex(R"(CTRL ALT +v +Cmd /VGA Flush)")),
               "KeyMap is missing a Ctrl-Alt command description");
       }
       const auto cells = wait(

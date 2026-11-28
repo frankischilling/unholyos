@@ -2826,7 +2826,8 @@ static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
     used += VerifyCompilerAllocation(vm, table, owner, 26 * sizeof(uint64_t));
 
   constexpr uint64_t irq_flags =
-      (1U << ('C' - 'A')) | (1U << ('N' - 'A')) | (1U << ('X' - 'A'));
+      (1U << ('C' - 'A')) | (1U << ('D' - 'A')) | (1U << ('N' - 'A')) |
+      (1U << ('V' - 'A')) | (1U << ('X' - 'A'));
   Check(fields[7] == irq_flags, "Invalid Ctrl-Alt interrupt flags");
   auto handlers = ReadPhysical<26>(vm, callbacks);
   auto no_shift = ReadPhysical<26>(vm, normal);
@@ -2839,9 +2840,12 @@ static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
         desc = "Cmd /Bible";
       break;
     case 'C': desc = "Cmd /Break Execution"; break;
+    case 'D': desc = "Cmd /Enter Debugger"; break;
     case 'F': desc = "Cmd /Toggle Aux Font"; break;
+    case 'M': desc = "Cmd /Toggle Mute"; break;
     case 'N': desc = "Cmd /Next Focus Task"; break;
     case 'T': desc = "Cmd /Terminal Window"; break;
+    case 'V': desc = "Cmd /VGA Flush"; break;
     case 'X': desc = "Cmd /Kill Focused Task"; break;
     case 'Z':
       if (compiler_initialized) {
@@ -7344,6 +7348,7 @@ int main(int argc, char **argv)
        mode == "--debugger" || mode == "--debugger-reference" ||
        mode == "--unhandled-exception" || mode == "--unhandled-exception-reference" ||
        mode == "--task-shortcuts" || mode == "--task-shortcuts-reference" ||
+       mode == "--keyboard-shortcuts" || mode == "--keyboard-shortcuts-reference" ||
        mode == "--user-terminal" || mode == "--user-terminal-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
     const bool reference = mode.ends_with("-reference");
@@ -7367,6 +7372,7 @@ int main(int argc, char **argv)
     const bool unhandled = mode.starts_with("--unhandled-exception");
     const bool debugger = mode.starts_with("--debugger");
     const bool task_shortcuts = mode.starts_with("--task-shortcuts");
+    const bool keyboard_shortcuts = mode.starts_with("--keyboard-shortcuts");
     const bool user_terminal = mode.starts_with("--user-terminal");
     const bool progress = mode.starts_with("--progress");
     char path[] = "/tmp/unholyos-document-XXXXXX";
@@ -7445,7 +7451,7 @@ int main(int argc, char **argv)
         VerifyHostModuleMedia(argv[3], "Demo/RegistryDemo.HC",
                               "RegistryDemo.HC", "Demo");
       } else if (!reference && !debugger && !unhandled && !task_shortcuts &&
-                 !user_terminal) {
+                 !user_terminal && !keyboard_shortcuts) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeProbe.HC",
                               "DocTreeProbe.HC");
         if (aot)
@@ -7489,7 +7495,8 @@ int main(int argc, char **argv)
         probes = raw_report_probes;
       else if (source_map)
         probes = source_map_probes;
-      else if (native_source_map || debugger || unhandled || task_shortcuts || user_terminal)
+      else if (native_source_map || debugger || unhandled || task_shortcuts ||
+               user_terminal || keyboard_shortcuts)
         probes = {};
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
@@ -7500,6 +7507,7 @@ int main(int argc, char **argv)
                              false, false, false, probes, {}, 0x20000000,
                              once && !reference ? "Once startup 2A 2 2" : "",
                              CStockStartup::None,
+                             keyboard_shortcuts ? CDesktopTest::KeyboardShortcuts :
                              user_terminal ? CDesktopTest::UserTerminal :
                              task_shortcuts ? CDesktopTest::TaskShortcuts :
                              unhandled ? CDesktopTest::UnhandledException :
@@ -8699,6 +8707,7 @@ int main(int argc, char **argv)
               << " --debugger[-reference] qemu image.iso [capture-dir]\n"
               << " --unhandled-exception[-reference] qemu image.iso [capture-dir]\n"
               << " --task-shortcuts[-reference] qemu image.iso [capture-dir]\n"
+              << " --keyboard-shortcuts[-reference] qemu image.iso [capture-dir]\n"
               << " --user-terminal[-reference] qemu image.iso [capture-dir]\n"
               << " --reboot[-reference] qemu image.iso [capture-dir]\n"
               << " --raw-reports[-reference] qemu image.iso [capture-dir]\n"

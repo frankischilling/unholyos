@@ -61,6 +61,8 @@ static constexpr uint8_t num_lock_map[]{
 static bool ready;
 
 static void KbdStageByte(uint8_t raw_byte);
+static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
+                           uint64_t last_sc, bool in_irq);
 
 bool KbdCmdSend(uint16_t port, uint8_t value)
 {
@@ -102,6 +104,9 @@ static void KbdStageByte(uint8_t raw_byte)
   if (now - uint64_t(kbd.timestamp) > uint64_t(cnts.time_stamp_freq) / 8)
     packet.out_ptr = packet.in_ptr;
   kbd.timestamp = now;
+  static uint8_t last_raw_byte;
+  static uint64_t last_sc;
+  last_sc = KbdBuildSC(raw_byte, last_raw_byte, last_sc, true);
   bool first = !FifoCnt(packet);
   FifoIns(packet, raw_byte);
   if (first && raw_byte == 0xE0)
@@ -283,7 +288,7 @@ extern "C" char *ScanCode2KeyNameCpp(int64_t sc)
 }
 
 static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
-                           uint64_t last_sc)
+                           uint64_t last_sc, bool in_irq)
 {
   if (raw_byte == 0xE0) {
     last_raw_byte = raw_byte;
@@ -341,29 +346,37 @@ static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
     }
   }
   flags |= new_key;
-  if (set_leds)
+  const auto result = uint64_t(flags | sc) | (uint64_t(flags | sc_raw) << 32);
+  if (!(result & SCF_KEY_UP) &&
+      (result & (SCF_CTRL | SCF_ALT)) == (SCF_CTRL | SCF_ALT))
+    KbdCtrlAltKey(result, in_irq);
+  if (set_leds && !in_irq)
     KbdLEDsSet(flags, true);
-  return uint64_t(flags | sc) | (uint64_t(flags | sc_raw) << 32);
+  return result;
 }
 
-void Ps2PktRead()
+void Ps2PktRead(uintptr_t **ret_addr)
 {
   auto status = InU8(KBD_CTRL);
   if (status & 1) {
     auto raw_byte = InU8(KBD_PORT);
     if (status & 0x20)
       MsHardStageByte(raw_byte);
-    else
+    else {
+      auto **previous = keydev.ctrl_alt_ret_addr;
+      keydev.ctrl_alt_ret_addr = ret_addr;
       KbdStageByte(raw_byte);
+      keydev.ctrl_alt_ret_addr = previous;
+    }
   }
 }
 
 extern "C" void IRQKbd();
-extern "C" void IRQKbdCpp()
+extern "C" void IRQKbdCpp(uintptr_t **ret_addr)
 {
   OutU8(0x20, 0x20);
   kbd.irqs_working = true;
-  Ps2PktRead();
+  Ps2PktRead(ret_addr);
 }
 
 bool KbdInit()
@@ -397,9 +410,9 @@ static void KbdHndlr()
   uint8_t raw_byte;
   if (!FifoRem(*kbd.fifo2, raw_byte))
     return;
-  auto sc = KbdBuildSC(raw_byte, last_raw_byte, kbd.scan_code);
+  auto sc = KbdBuildSC(raw_byte, last_raw_byte, kbd.scan_code, false);
   if (raw_byte == 0xE0 && FifoRem(*kbd.fifo2, raw_byte))
-    sc = KbdBuildSC(raw_byte, last_raw_byte, sc);
+    sc = KbdBuildSC(raw_byte, last_raw_byte, sc, false);
   if (sc & SCF_NEW_KEY) {
     kbd.new_key_timestamp = kbd.timestamp;
     sc &= ~(uint64_t{SCF_NEW_KEY} | (uint64_t{SCF_NEW_KEY} << 32));
@@ -416,9 +429,6 @@ static void KbdHndlr()
     }
   }
   kbd.scan_code = sc;
-  if (!(sc & SCF_KEY_UP) &&
-      (sc & (SCF_CTRL | SCF_ALT)) == (SCF_CTRL | SCF_ALT))
-    KbdCtrlAltKey(sc);
 }
 
 static void KbdMsgsQue()
