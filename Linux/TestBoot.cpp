@@ -411,7 +411,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 50 && data_imports == 34 &&
+  Check(native_imports == 51 && data_imports == 34 &&
             import_names.contains("god") &&
             import_names.contains("__unholyos_sysv.AdamErrCpp") &&
             import_names.contains("__unholyos_sysv.DefineLstLoadCpp") &&
@@ -420,6 +420,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.MSize") &&
             import_names.contains("__unholyos_sysv.PutFileLinkCpp") &&
             import_names.contains("__unholyos_sysv.QSortNative") &&
+            import_names.contains("__unholyos_sysv.SrcEdLink") &&
             import_names.contains("char_bmp_displayable") &&
             !import_names.contains("__unholyos_sysv.F64PowerBits"),
         "Compiler native or data import contract differs");
@@ -3958,12 +3959,16 @@ constexpr CTextProbe uasm_order_probe{
     "ORDER 21 3 [MOV|U32 EAX,U32 [AX]]\n"
     "UAsm order done\n", {}, true};
 
+constexpr CTextProbe uasm_listing_probe{
+    "uasm-listing", "/UAsmListingProbe.HC", "", "UAsm listing ", "UAsm listing ",
+    "UAsm listing 1F\n", {}, true};
+
 constexpr CTextProbe uasm_probes[]{
     {"uasm","/UAsmProbe.HC","","UAsm probe ","UAsm probe ",
      "UAsm probe FFF\n",{},true},
     {"uasm-native","/UAsmNativeProbe.HC","","UAsm native ","UAsm native ",
      "UAsm native 3F\n",{},true},
-    uasm_order_probe};
+    uasm_order_probe,uasm_listing_probe};
 constexpr CTextProbe uasm_aot_probes[]{
     {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","UAsm AOT load ",
      "UAsm AOT compile 0\nUAsm probe FFF\nUAsm AOT load 1\n",{},true}};
@@ -8010,6 +8015,8 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--uasm" ||
        std::string_view(argv[1]) == "--uasm-order" ||
        std::string_view(argv[1]) == "--uasm-order-reference" ||
+       std::string_view(argv[1]) == "--uasm-listing" ||
+       std::string_view(argv[1]) == "--uasm-listing-reference" ||
        std::string_view(argv[1]) == "--uasm-reference" ||
        std::string_view(argv[1]) == "--uasm-aot" ||
        std::string_view(argv[1]) == "--storage-services" ||
@@ -8104,6 +8111,7 @@ int main(int argc, char **argv)
     bool uasm_probe=std::string_view(argv[1]).starts_with("--uasm");
     bool uasm_aot=std::string_view(argv[1])=="--uasm-aot";
     bool uasm_order=std::string_view(argv[1]).starts_with("--uasm-order");
+    bool uasm_listing=std::string_view(argv[1]).starts_with("--uasm-listing");
     bool storage_services_probe =
         std::string_view(argv[1]).starts_with("--storage-services");
     bool cluster_entry_probe =
@@ -8189,6 +8197,8 @@ int main(int argc, char **argv)
                                std::span<const CTextProbe>(adam_task_probes);
     else if (uasm_order)
       text_probes=std::span<const CTextProbe>(&uasm_order_probe,1);
+    else if (uasm_listing)
+      text_probes=std::span<const CTextProbe>(&uasm_listing_probe,1);
     else if (uasm_probe)
       text_probes=uasm_aot?std::span<const CTextProbe>(uasm_aot_probes):
                           std::span<const CTextProbe>(uasm_probes);
@@ -8538,6 +8548,7 @@ int main(int argc, char **argv)
               << " --stock-once qemu image.iso [capture-dir]\n"
               << " --uasm[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-order[-reference] qemu image.iso [capture-dir]\n"
+              << " --uasm-listing[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-aot qemu image.iso [capture-dir]\n"
               << " --storage-services[-reference] qemu image.iso [capture-dir]\n"
               << " --cluster-entry[-reference] qemu image.iso [capture-dir]\n"

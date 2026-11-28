@@ -278,8 +278,11 @@ forms selected for `0x90` and the position of `FWAIT`.
 `Ui` formats the supported ModR/M, SIB, register and immediate operands.
 `U` walks an instruction count and `Un` walks a byte range. If the
 selected entry needs bytes beyond that range or uses an unimplemented
-operand form, decoding emits `DU8` and advances one byte. Remaining
-operand families and source-link formatting need coverage.
+operand form, decoding emits `DU8` and advances one byte. Full listings
+prepend a DolDoc source link for mapped addresses in normal output and
+show up to two groups of six bytes. `U` and `Un` emit the reference
+highlight commands around the listing. Remaining operand families
+need coverage.
 
 The primitive probe checks selected record fields and pointer
 companions. Its original comparison at `24030d55` preceded the class
