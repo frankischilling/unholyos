@@ -284,6 +284,170 @@ extern "C" void DaCpp(const uint8_t *const *addr, int64_t cnt)
   }
 }
 
+struct CRawDbgState
+{
+  uint64_t flags;
+  bool raw, input_filter;
+};
+
+static CRawDbgState RawDbgEnter()
+{
+  const auto flags = GetRFlags();
+  asm volatile("cli" ::: "memory");
+  const bool raw = RawCpp(true);
+  const bool input_filter =
+      __atomic_fetch_and(&CurrentTask()->task_flags, ~TASKF_INPUT_FILTER_TASK,
+                         __ATOMIC_RELAXED) &
+      TASKF_INPUT_FILTER_TASK;
+  return {flags, raw, input_filter};
+}
+
+static void RawDbgLeave(CRawDbgState state)
+{
+  SetRFlags(state.flags);
+  auto *flags = &CurrentTask()->task_flags;
+  if (state.input_filter)
+    __atomic_fetch_or(flags, TASKF_INPUT_FILTER_TASK, __ATOMIC_RELAXED);
+  else
+    __atomic_fetch_and(flags, ~TASKF_INPUT_FILTER_TASK, __ATOMIC_RELAXED);
+  RawCpp(state.raw);
+}
+
+extern "C" void RawPrintCpp(int64_t mS, const char *fmt, int64_t argc,
+                            const uint64_t *argv)
+{
+  auto *buf = StrPrintJoin(nullptr, fmt, argc, argv);
+  if (!buf)
+    return;
+  const auto state = RawDbgEnter();
+  const uint64_t arg = reinterpret_cast<uintptr_t>(buf);
+  PrintCpp("%s", 1, &arg);
+  BusyCpp(int64_t(uint64_t(mS) << 10));
+  RawDbgLeave(state);
+  Free(buf);
+}
+
+extern "C" void RawDCpp(int64_t mS, const uint8_t *addr, int64_t cnt)
+{
+  const auto state = RawDbgEnter();
+  DCpp(addr, cnt, true);
+  BusyCpp(int64_t(uint64_t(mS) << 10));
+  RawDbgLeave(state);
+}
+
+extern "C" void RawDmCpp(int64_t mS, const uint8_t *addr, int64_t cnt)
+{
+  const auto state = RawDbgEnter();
+  DmCpp(addr, cnt);
+  BusyCpp(int64_t(uint64_t(mS) << 10));
+  RawDbgLeave(state);
+}
+
+extern "C" int64_t *TaskRegAddr(CTask *task, int64_t reg_num)
+{
+  switch (reg_num) {
+  case 0:
+    return &task->rax;
+  case 1:
+    return &task->rcx;
+  case 2:
+    return &task->rdx;
+  case 3:
+    return &task->rbx;
+  case 4:
+    return &task->rsp;
+  case 5:
+    return &task->rbp;
+  case 6:
+    return &task->rsi;
+  case 7:
+    return &task->rdi;
+  case 8:
+    return &task->r8;
+  case 9:
+    return &task->r9;
+  case 10:
+    return &task->r10;
+  case 11:
+    return &task->r11;
+  case 12:
+    return &task->r12;
+  case 13:
+    return &task->r13;
+  case 14:
+    return &task->r14;
+  case 15:
+    return &task->r15;
+  }
+  return nullptr;
+}
+
+constexpr int64_t RAWDR_COL = 40;
+
+extern "C" void RawDrCpp(CTask *task)
+{
+  const auto old_col = text.raw_col;
+  const bool old_raw = RawCpp(true);
+  if (!task)
+    task = CurrentTask();
+
+  int64_t i = 0;
+  for (; i < 16; i++) {
+    text.raw_col = i * text.cols + RAWDR_COL;
+    const uint64_t args[]{uint64_t(i),
+                          reinterpret_cast<uintptr_t>("ST_U64_REGS"),
+                          uint64_t(*TaskRegAddr(task, i))};
+    PrintCpp("\xBA%3Z:%016X\n", 3, args);
+  }
+
+  text.raw_col = i++ * text.cols + RAWDR_COL;
+  const uint64_t rip = task->rip;
+  PrintCpp("\xBARIP:%016X\n", 1, &rip);
+
+  const auto current_rip = uint64_t(CurrentTask()->rip);
+  text.raw_col = i++ * text.cols + RAWDR_COL;
+  const uint64_t location[]{uint64_t(text.cols - (RAWDR_COL + 1) - 1),
+                            current_rip};
+  PrintCpp("\xBA%-*tp\n", 2, location);
+
+  text.raw_col = i++ * text.cols + RAWDR_COL;
+  PutCharsCpp(0xBA);
+  const auto *ip = reinterpret_cast<const uint8_t *>(current_rip);
+  const auto *ui = (SYS_RUN_LEVEL & RLF_COMPILER) && ChkPtrRange(ip, 15)
+                       ? reinterpret_cast<const CHashExport *>(HashFind(
+                             "Ui", adam_task->hash_table, HTT_EXPORT_SYS_SYM))
+                       : nullptr;
+  if (ui) {
+    char buf[1024]{};
+    CallHolyC5(ui->val, reinterpret_cast<uintptr_t>(buf),
+               reinterpret_cast<uintptr_t>(&ip), 64, 0, true);
+    PutS(buf);
+  } else
+    PutCharsCpp('\n');
+
+  text.raw_col = i * text.cols + RAWDR_COL;
+  PutCharsCpp(0xC8);
+  for (int64_t j = 0; j < text.cols - RAWDR_COL - 1; j++)
+    PutCharsCpp(0xCD);
+
+  text.raw_col = old_col;
+  RawCpp(old_raw);
+}
+
+extern "C" void DrCpp(CTask *task)
+{
+  if (!task)
+    task = CurrentTask();
+  for (int64_t i = 0; i < 16; i++) {
+    const uint64_t args[]{uint64_t(i),
+                          reinterpret_cast<uintptr_t>("ST_U64_REGS"),
+                          uint64_t(*TaskRegAddr(task, i))};
+    PrintCpp("%3Z:%016X\n", 3, args);
+  }
+  const uint64_t rip = task->rip;
+  PrintCpp("RIP:%016X\n",1,&rip);
+}
+
 extern "C" [[noreturn]] void BootFault(const CTask *task)
 {
   SerialPutS("\r\nUnholyOS: fault ");

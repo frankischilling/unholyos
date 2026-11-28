@@ -205,7 +205,8 @@ GLOBAL KDDocPutKeyHC,KDDocPutSHC
 GLOBAL GridInitHC,MsSetHC
 GLOBAL GrPaletteColorSetHC,GrPaletteColorGetHC
 GLOBAL GrPaletteGetHC,GrPaletteSetHC,PaletteSetStdHC,WinMgrTaskEntry
-GLOBAL CallHolyC1,CallHolyC3,CallHolyC4
+GLOBAL CallHolyC1,CallHolyC3,CallHolyC4,CallHolyC5
+GLOBAL RawPrintHC,RawDHC,RawDmHC,TaskRegAddrHC,RawDrHC,DrHC
 GLOBAL GrScaleZoomHC,DrawStdMsHC,WinFinalUpdateHC
 GLOBAL SignI64HC,RandI16HC,RandU16HC,RandI32HC
 GLOBAL RandU32HC,RandI64HC,RandU64HC,RandHC
@@ -408,6 +409,7 @@ EXTERN DirNewCpp
 EXTERN DirContextNewCpp,DirContextDelCpp,Str2I64Cpp,Str2DateCpp,StrScanCpp
 EXTERN Str2F64Cpp,ChkPtrCpp,ClassRep2Cpp,ClassRepCpp,ClassRepDCpp
 EXTERN DCpp,DmCpp,DaCpp
+EXTERN RawPrintCpp,RawDCpp,RawDmCpp,TaskRegAddr,RawDrCpp,DrCpp
 EXTERN DocMaxCpp,DocDataFmtCpp,DocDataScanCpp
 EXTERN DocFormCpp,DocEdCpp,DocFormFwdCpp,DocFormBwdCpp,ViewCpp,HomeSetCpp,ToUpperCpp
 EXTERN DocMenuCpp,PopUpMenuCpp,PopUpFormCpp,DocMenuTryCpp,DocMenuEndTaskCBCpp
@@ -881,6 +883,12 @@ HOLYC_CPP Str2DateHC,Str2DateCpp,1
 HOLYC_CPP Str2F64HC,Str2F64Cpp,2
 HOLYC_PRINT StrScanHC,StrScanCpp,2
 HOLYC_CPP ChkPtrHC,ChkPtrCpp,1
+HOLYC_PRINT RawPrintHC,RawPrintCpp,2
+HOLYC_CPP RawDHC,RawDCpp,3
+HOLYC_CPP RawDmHC,RawDmCpp,3
+HOLYC_CPP TaskRegAddrHC,TaskRegAddr,2
+HOLYC_CPP RawDrHC,RawDrCpp,1
+HOLYC_CPP DrHC,DrCpp,1
 HOLYC_CPP DHC,DCpp,3
 HOLYC_CPP DmHC,DmCpp,2
 HOLYC_CPP DaHC,DaCpp,2
@@ -1252,6 +1260,9 @@ DefineLstLoadHC:
 %if %2 = 2 || %2 = 4
 	SUB	RSP,8
 %endif
+%if %2 >= 5
+	PUSH	R9
+%endif
 %if %2 >= 4
 	PUSH	R8
 %endif
@@ -1280,6 +1291,7 @@ CALL_HOLYC_CALLBACK CallHolyC1,1
 CALL_HOLYC_CALLBACK CallHolyC2,2
 CALL_HOLYC_CALLBACK CallHolyC3,3
 CALL_HOLYC_CALLBACK CallHolyC4,4
+CALL_HOLYC_CALLBACK CallHolyC5,5
 
 CallModuleMain:
 CallHolyC0:

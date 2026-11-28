@@ -7176,6 +7176,7 @@ int main(int argc, char **argv)
        mode == "--source-map" || mode == "--source-map-reference" ||
        mode == "--native-source-map" || mode == "--native-source-map-reference" ||
        mode == "--raw-vga" || mode == "--raw-vga-reference" ||
+       mode == "--raw-reports" || mode == "--raw-reports-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
     const bool reference = mode.ends_with("-reference");
     const bool aot = mode.ends_with("-aot");
@@ -7194,6 +7195,7 @@ int main(int argc, char **argv)
     const bool source_map = mode.starts_with("--source-map");
     const bool native_source_map = mode.starts_with("--native-source-map");
     const bool raw_vga = mode.starts_with("--raw-vga");
+    const bool raw_reports = mode.starts_with("--raw-reports");
     const bool progress = mode.starts_with("--progress");
     char path[] = "/tmp/unholyos-document-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
@@ -7220,6 +7222,9 @@ int main(int argc, char **argv)
       } else if (!reference && raw_vga) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/RawVGAProbe.HC",
                               "RawVGAProbe.HC");
+      } else if (!reference && raw_reports) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/RawReportProbe.HC",
+                              "RawReportProbe.HC");
       } else if (!reference && native_source_map) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/NativeSourceMapProbe.HC",
                               "NativeSourceMapProbe.HC");
@@ -7307,6 +7312,8 @@ int main(int argc, char **argv)
         probes = help_idx_probes;
       else if (raw_vga)
         probes = raw_vga_probes;
+      else if (raw_reports)
+        probes = raw_report_probes;
       else if (source_map)
         probes = source_map_probes;
       else if (native_source_map)
@@ -8474,6 +8481,7 @@ int main(int argc, char **argv)
               << " --native-source-map[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]
               << " --raw-vga[-reference] qemu image.iso [capture-dir]\n"
+              << " --raw-reports[-reference] qemu image.iso [capture-dir]\n"
               << " --dictionary-reference qemu image.iso [capture-dir]\n"
               << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"
               << " --dictionary-generator[-reference|-holyc][-check] qemu image.iso disk.img [capture-dir]\n"
