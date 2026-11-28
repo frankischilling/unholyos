@@ -1473,7 +1473,8 @@ constexpr uint32_t SCF_E0_PREFIX = 1 << 7, SCF_KEY_UP = 1 << 8,
                    SCF_NEW_KEY = 1 << 15, SCF_MS_L_DOWN = 1 << 16,
                    SCF_MS_R_DOWN = 1 << 17, SCF_DELETE = 1 << 18, SCF_INS = 1 << 19,
                    SCF_NO_SHIFT = 1U << 30, SCF_KEY_DESC = 1U << 31;
-constexpr uint8_t SC_ENTER = 0x1C, SC_SHIFT = 0x2A, SC_CTRL = 0x1D,
+constexpr uint8_t SC_ESC = 0x01, SC_TAB = 0x0F, SC_ENTER = 0x1C,
+                  SC_SHIFT = 0x2A, SC_CTRL = 0x1D,
                   SC_ALT = 0x38, SC_CAPS = 0x3A, SC_NUM = 0x45,
                   SC_F1 = 0x3B, SC_F6 = 0x40, SC_F7 = 0x41, SC_F10 = 0x44,
                   SC_SCROLL = 0x46, SC_HOME = 0x47, SC_CURSOR_UP = 0x48,
@@ -1482,6 +1483,8 @@ constexpr uint8_t SC_ENTER = 0x1C, SC_SHIFT = 0x2A, SC_CTRL = 0x1D,
                   SC_INS = 0x52, SC_DELETE = 0x53, SC_PRTSCRN1 = 0xAA,
                   SC_GUI = 0xDB;
 constexpr int64_t GSF_SHIFT_ESC_EXIT = 1, GSF_WITH_NEW_LINE = 2;
+
+constexpr unsigned CTRL_ALT_C = 1, CTRL_ALT_X = 2, CTRL_ALT_TAB = 3;
 
 constexpr int64_t KDF_HAS_DESCS = 1;
 struct CKeyDevEntry

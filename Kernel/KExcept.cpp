@@ -157,11 +157,8 @@ static void BreakTask(CTask *task)
   TaskRstAwaitingMsgCpp(task);
 }
 
-extern "C" CTask *BreakFocusUser(CTask *next)
+CTask *BreakFocusUser(CTask *next)
 {
-  if (!(__atomic_fetch_and(&sys_ctrl_alt_flags, ~(1U << 1), __ATOMIC_RELAXED) &
-        (1U << 1)))
-    return next;
   auto *task = sys_focus_task;
   if (!TaskValidateCpp(task) || (task->win_inhibit & WIF_SELF_FOCUS))
     return next;

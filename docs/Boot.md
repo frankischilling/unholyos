@@ -1093,9 +1093,8 @@ from `BreakLock` and `BreakUnlock`, actual Ctrl-Alt-C while locked,
 pending exception delivery, Shift-Esc conversion and cleanup of the
 exception queue. Both guests reported `Break probe 7F`. Its SHA-256 is
 `f2bddabc37572a13d5988c17aaa2326568a6ad448b0f056827daae3fb9d915c3`.
-The scheduler delivers a break at a saved task context. It does not
-yet preempt arbitrary busy user code or implement the full callback
-registry or debugger. Exception diagnostics still use serial output.
+The scheduler delivers a break at a saved task context. Arbitrary busy
+user code still depends on a scheduling point to receive it.
 
 ```sh
 make -j4 BUILD=build/gr-arcs
@@ -1111,6 +1110,25 @@ The same driver accepts `--tic-tac-toe-reference` and
 copies the exact probe into allocated guest memory with GDB and
 checks the uploaded bytes before executing it. Native regression
 runs do not require GDB.
+
+## Task shortcuts
+
+The task-shortcut test starts three HolyC tasks in scheduler queue order.
+Ctrl-Alt-N skips the self-focus task and raises the next eligible task.
+Ctrl-Alt-X closes the raised task and transfers focus to its successor.
+Ctrl-Alt-Tab then advances through the queue. The driver uses PS/2
+keystrokes and reads the focus pointer, task queue, and task signatures
+from QEMU.
+
+```sh
+make -j4 test-task-shortcuts
+build/Linux/TestBoot --task-shortcuts qemu-system-x86_64 \
+  build/unholyos.iso build/task-shortcuts-native
+build/Linux/TestBoot --task-shortcuts-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/task-shortcuts-reference
+```
+
+Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 
 ## Flood filling
 

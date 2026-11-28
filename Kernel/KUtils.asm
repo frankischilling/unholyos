@@ -199,7 +199,7 @@ GLOBAL SrvTaskContHC,ScanMsgHC,FlushMsgsHC,GetMsgHC
 GLOBAL InputFilterTaskHC
 GLOBAL Char2ScanCodeHC,ScanCode2CharHC,KbdTypeMaticHC,PutKeyHC,KbdMsEvtTimeHC
 GLOBAL KeyDescSetHC,KeyDevAddHC,KeyDevRemHC
-GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltFHC,CtrlAltZHC
+GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltFHC,CtrlAltNHC,CtrlAltXHC,CtrlAltZHC
 GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
 GLOBAL KDDocPutKeyHC,KDDocPutSHC
 GLOBAL GridInitHC,MsSetHC
@@ -266,7 +266,7 @@ EXTERN PopUpCpp,PopUpPrintCpp,SrvCmdLineCpp,OneTimePopUpCpp,RegOneTimePopUpCpp
 EXTERN InputFilterTaskCpp
 EXTERN Char2ScanCodeCpp,ScanCode2CharCpp,KbdTypeMaticCpp,PutKeyCpp,KbdMsEvtTimeCpp
 EXTERN KeyDescSetCpp,KeyDevAddCpp,KeyDevRemCpp
-EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltFCpp,CtrlAltZCpp
+EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltFCpp,CtrlAltNCpp,CtrlAltXCpp,CtrlAltZCpp
 EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
 EXTERN KDDocPutKeyCpp,KDDocPutSCpp
 EXTERN GridInitCpp,MsSetCpp
@@ -675,6 +675,8 @@ HOLYC_CPP KeyDevRemHC,KeyDevRemCpp,1
 HOLYC_CPP CtrlAltCBSetHC,CtrlAltCBSetCpp,5
 HOLYC_CPP CtrlAltCHC,CtrlAltCCpp,1
 HOLYC_CPP CtrlAltFHC,CtrlAltFCpp,1
+HOLYC_CPP CtrlAltNHC,CtrlAltNCpp,1
+HOLYC_CPP CtrlAltXHC,CtrlAltXCpp,1
 HOLYC_CPP CtrlAltZHC,CtrlAltZCpp,1
 HOLYC_CPP KDInputFilterPutKeyHC,KDInputFilterPutKeyCpp,2,1
 HOLYC_CPP KDInputFilterPutSHC,KDInputFilterPutSCpp,1,1

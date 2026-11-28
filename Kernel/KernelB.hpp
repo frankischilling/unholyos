@@ -269,7 +269,7 @@ void CtrlAltF(int64_t sc);
 void CtrlAltC(int64_t sc);
 extern "C" uint32_t sys_ctrl_alt_flags;
 extern "C" void BreakCpp();
-extern "C" CTask *BreakFocusUser(CTask *next);
+CTask *BreakFocusUser(CTask *next);
 bool WinMgrInit();
 extern uint64_t sys_font_std[256],sys_font_cyrillic[256];
 void WinDerivedValsUpdate(CTask *task);

@@ -1014,6 +1014,12 @@ test-debugger: $(ISO) $(BOOT_TEST)
 
 test: test-debugger
 
+.PHONY: test-task-shortcuts
+test-task-shortcuts: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --task-shortcuts "$(QEMU)" $(ISO)
+
+test: test-task-shortcuts
+
 .PHONY: test-registry
 test-registry: $(REGISTRY_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --registry "$(QEMU)" $(REGISTRY_TEST_ISO)

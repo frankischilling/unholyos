@@ -336,7 +336,7 @@ static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
     }
     if ((flags & (SCF_CTRL | SCF_ALT)) == (SCF_CTRL | SCF_ALT)) {
       auto ch = ScanCode2CharCpp(code);
-      if (code == 1 || code == 0x0F || ('a' <= ch && ch <= 'z'))
+      if (code == SC_ESC || code == SC_TAB || ('a' <= ch && ch <= 'z'))
         new_key = 0;
     }
   }
