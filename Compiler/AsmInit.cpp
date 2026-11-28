@@ -134,19 +134,25 @@ static bool AsmPrsOpcode(CCmpCtrl &cc, CHashTable *table, CHeapCtrl *heap,
   CInst entries[32];
   MemSet(entries, 0, sizeof(entries));
   unsigned count = 0;
-  if (LexRaw(cc) == ',')
-    LexRaw(cc); // OpCodes.DD puts a comma after REP_OUTSB.
+  if (LexRaw(cc) == ',') {
+    if (LexRaw(cc) != TK_I64)
+      return false;
+    // The leading comma in REP_OUTSB contributes an empty sort entry.
+    auto &ins = entries[count++];
+    ins.slash_val = ins.uasm_slash_val = SV_NONE;
+  }
   while (cc.token == TK_I64) {
     if (count == sizeof(entries) / sizeof(*entries))
       return false;
     auto &ins = entries[count];
     ins.ins_entry_num = count++;
     ins.slash_val = SV_NONE;
-    do {
+    while (cc.token == TK_I64) {
       if (ins.opcode_cnt == sizeof(ins.opcode) || uint64_t(cc.cur_i64) > 0xFF)
         return false;
       ins.opcode[ins.opcode_cnt++] = cc.cur_i64;
-    } while (LexRaw(cc) == TK_I64);
+      LexRaw(cc);
+    }
     if (cc.token == ',') {
       LexRaw(cc);
       if (!AsmPrsInsFlags(cc, ins) || !AsmPrsArgType(cc, ins.arg1, ins.size1) ||
