@@ -13,7 +13,7 @@ CXXFLAGS := -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie \
 	-mno-red-zone -mgeneral-regs-only -MMD -MP
 
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm \
-	Kernel/KMathA.asm Kernel/StrA.asm Kernel/KInts.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/PCIBIOS.asm \
+	Kernel/KMathA.asm Kernel/StrA.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/PCIBIOS.asm \
 	Kernel/Mem/PageTables.asm Kernel/SerialDev/SerialBoot.asm Adam/Opt/Boot/DskISORedSea.asm \
 	Adam/ASnd.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm
 CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp Kernel/KDbg.cpp Kernel/MultiProc.cpp Kernel/Display.cpp Kernel/FontStd.cpp Kernel/FontCyrillic.cpp Kernel/SerialDev/Serial.cpp \
@@ -185,6 +185,7 @@ HELP_IDX_TEST_ISO := $(BUILD)/help-idx-test.iso
 SOURCE_MAP_PROBE := Linux/Fixtures/SourceMapProbe.HC
 EXPR_MAP_PROBE := Linux/Fixtures/ExprMapProbe.HC
 FUN_SEG_CACHE_PROBE := Linux/Fixtures/FunSegCacheProbe.HC
+STACK_PROBE := Linux/Fixtures/StackProbe.HC
 NATIVE_SOURCE_MAP_PROBE := Linux/Fixtures/NativeSourceMapProbe.HC
 SOURCE_MAP_TEST_ISO := $(BUILD)/source-map-test.iso
 DOC_TREE_AOT_PROBE := Linux/Fixtures/DocTreeAOTProbe.HC
@@ -653,8 +654,8 @@ $(GOD_VOCAB_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD_VOCA
 $(GOD_DOODLE_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD_DOODLE_PROBE) $(GOD_HELP) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file-at $(GOD_HELP) $(GOD_HELP) --dir Home --file $(GOD_DOODLE_PROBE)
 
-$(SOURCE_MAP_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SOURCE_MAP_PROBE) $(EXPR_MAP_PROBE) $(FUN_SEG_CACHE_PROBE) $(NATIVE_SOURCE_MAP_PROBE) $(NATIVE_MAP_FILES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(SOURCE_MAP_PROBE) --file $(EXPR_MAP_PROBE) --file $(FUN_SEG_CACHE_PROBE) --file $(NATIVE_SOURCE_MAP_PROBE) $(NATIVE_MAP_ARGS)
+$(SOURCE_MAP_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SOURCE_MAP_PROBE) $(EXPR_MAP_PROBE) $(FUN_SEG_CACHE_PROBE) $(STACK_PROBE) $(NATIVE_SOURCE_MAP_PROBE) $(NATIVE_MAP_FILES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(SOURCE_MAP_PROBE) --file $(EXPR_MAP_PROBE) --file $(FUN_SEG_CACHE_PROBE) --file $(STACK_PROBE) --file $(NATIVE_SOURCE_MAP_PROBE) $(NATIVE_MAP_ARGS)
 
 $(HELP_IDX_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(HELP_IDX_PROBE) Doc/HelpSystem.DD $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file-at Doc/HelpSystem.DD Doc/HelpSystem.DD --dir Home --file $(HELP_IDX_PROBE)

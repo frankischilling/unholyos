@@ -2401,6 +2401,16 @@ cache record declares a one-character name and reserves the remaining
 bytes. The native record uses that same space as a 40-byte character
 array.
 
+`Kernel/KDbg.cpp` follows `Kernel/KDbg.HC` for `ChkCodePtr`,
+`ChkOnStk`, `UnusedStk`, `Caller`, `TaskCaller`, `StkRep`, and
+`CallerRep`. NASM adapters in `Kernel/KDbg.asm` pass the HolyC frame
+before entering C++. The compiler supplies `GetRBP` and `GetRSP` as
+register reads and exposes `CTaskStk.stk_base` at byte 24. For a task
+paused in `Yield`, `Kernel/Sched.asm` saves the shared `_RET` address
+from `Kernel/KUtils.asm`. `TaskCaller` uses the return address at the
+saved stack pointer in that case. `StkRep` keeps the 32-row layout and
+pads with zero if a snapshot reaches the end of its stack allocation.
+
 `Compiler/PrsLib.cpp` records the lexer line on intermediate code, as
 `ICAdd` does in `Compiler/PrsLib.HC`. `Compiler/BackC.cpp` and
 `Compiler/CompilerB.hpp` record the first emitted address for each line

@@ -1258,10 +1258,38 @@ static CHashClass *CmpHeapData(CHashTable *table, CHashClass *task)
   return cls;
 }
 
+static CHashClass *CmpTaskStkData(CHashTable *table)
+{
+  auto *cls=CmpKernelClass(table,"CTaskStk",sizeof(CTaskStk));
+  if (!cls)
+    return nullptr;
+  auto *i64=FindType("I64",table);
+  const struct {
+    const char *name;
+    CHashClass *type;
+    size_t offset;
+  } fields[]{
+      {"next_stk",cls+1,offsetof(CTaskStk,next_stk)},
+      {"stk_size",i64,offsetof(CTaskStk,stk_size)},
+      {"stk_ptr",i64,offsetof(CTaskStk,stk_ptr)},
+      {"stk_base",FindType("U0",table),sizeof(CTaskStk)},
+  };
+  auto *heap=CurrentTask()->data_heap;
+  for (const auto &field:fields) {
+    auto *name=StrNew(field.name,heap);
+    if (!name || !MemberAdd(*cls,name,*field.type,field.offset)) {
+      Free(name);
+      return nullptr;
+    }
+  }
+  return cls;
+}
+
 static bool CmpTaskData(CHashTable *table, CHashClass *cls)
 {
   auto *except = CmpExceptData(table);
-  if (!except)
+  auto *stk = CmpTaskStkData(table);
+  if (!except || !stk)
     return false;
   auto *hc = CmpHeapData(table, cls);
   if (!hc)
@@ -1325,6 +1353,7 @@ static bool CmpTaskData(CHashTable *table, CHashClass *cls)
       {"next_child_task", cls + 1, offsetof(CTask, next_child_task)},
       {"last_child_task", cls + 1, offsetof(CTask, last_child_task)},
       {"swap_cnter", i64, offsetof(CTask, swap_cnter)},
+      {"stk", stk + 1, offsetof(CTask, stk)},
       {"next_except", except + 1, offsetof(CTask, next_except)},
       {"last_except", except + 1, offsetof(CTask, last_except)},
       {"except_rbp", i64, offsetof(CTask, except_rbp)},
@@ -2926,6 +2955,15 @@ static bool CmpRuntimeHeaders(CHashTable *table)
       {"Fs", TaskPtr, FF_INTERNAL, {}, nullptr, IC_FS},
       {"Gs", CpuPtr, FF_INTERNAL, {}, nullptr, IC_GS},
       {"ChkPtr", Bool, FF_RET1, {{"ptr", U8Ptr}}},
+      {"ChkCodePtr", Bool, FF_RET1, {{"ptr", U8Ptr}}},
+      {"ChkOnStk", Bool, FF_RET1, {{"ptr", U8Ptr}, {"task", TaskPtr, true}}},
+      {"UnusedStk", I64, FF_RET1, {{"task", TaskPtr, true}}},
+      {"TaskCaller", U8Ptr, FF_RET1,
+       {{"task", TaskPtr, true}, {"num", I64, true},
+        {"saved_context", Bool, true}}},
+      {"StkRep", U0, FF_RET1, {{"task", TaskPtr, true}}},
+      {"CallerRep", U0, FF_RET1,
+       {{"rbp", U8PtrPtr, true}, {"task", TaskPtr, true}}},
       {"D", U0, FF_RET1, {{"addr", U8Ptr}, {"cnt", I64, true, 0x80},
                           {"show_offset", Bool, true, 1}}},
       {"Dm", U0, FF_RET1, {{"addr", U8Ptr}, {"cnt", I64, true, 0x80}}},
@@ -2941,6 +2979,8 @@ static bool CmpRuntimeHeaders(CHashTable *table)
        {{"_d", U8Ptr}, {"class_name", U8Ptr, LastClass}, {"max_depth", I64, true, 2},
         {"fun", Bool, true}, {"offset", I64, true}}},
       {"GetRFlags", I64, FF_INTERNAL, {}, nullptr, IC_GET_RFLAGS},
+      {"GetRBP", U8Ptr, FF_INTERNAL, {}, nullptr, IC_GET_RBP},
+      {"GetRSP", U8Ptr, FF_INTERNAL, {}, nullptr, IC_GET_RSP},
       {"GetTSC", I64, FF_INTERNAL, {}, nullptr, IC_RDTSC},
       {"Bsf", I64, FF_INTERNAL, {{"bit_field_val", I64}}, nullptr, IC_BSF},
       {"Bsr", I64, FF_INTERNAL, {{"bit_field_val", I64}}, nullptr, IC_BSR},

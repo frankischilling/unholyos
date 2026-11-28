@@ -40,13 +40,7 @@ static void HashFunSegFind(const CHashTable &table, uintptr_t addr,
 const CHash *FunSegFind(uintptr_t addr, uint64_t &offset)
 {
   offset = 0xFFFF;
-  if (!addr)
-    return nullptr;
-  if (addr >= MEM_HEAP_BASE && addr <= MEM_HEAP_LIMIT) {
-    auto *page = MemPageTable(addr);
-    if (!page || !(*page & 1))
-      return nullptr;
-  } else if (addr < MEM_BOOT_BASE || addr >= 0xA0000)
+  if (!ChkCodePtr(addr))
     return nullptr;
 
   const CHash *symbol = nullptr;

@@ -5075,6 +5075,14 @@ timestamp rule. It verifies the debugger record sizes through the
 HolyC type information. Both native builds and pinned TempleOS report
 `Function segment cache 3F`.
 
+`Linux/Fixtures/StackProbe.HC` checks the HolyC stack record and its
+inclusive bounds, live callers, and the saved return address and frames
+of a suspended child. It checks the 56-byte difference between the
+caller's stack pointer and the live `UnusedStk` measurement. It captures `StkRep`
+and `CallerRep` in DolDoc and checks their stack rows, function names,
+and restoration of the caller's symbol table. It expects
+`Stack report checks 7F`.
+
 ```sh
 make -j8 BUILD=build/gcc test-source-map
 make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-source-map

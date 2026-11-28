@@ -69,6 +69,10 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     out.Bytes(0x9C, 0x58); // PUSHFQ; POP RAX
     return true;
   }
+  if (op==IC_GET_RBP || op==IC_GET_RSP) {
+    out.Bytes(0x48,0x89,op==IC_GET_RBP?0xE8:0xE0); // MOV RAX,RBP or RSP
+    return true;
+  }
   if (op==IC_RDTSC)
     return ICCopyTemplate(out,CMP_TEMPLATE_RDTSC);
   if (op>=IC_IN_U8 && op<=IC_IN_U32) {

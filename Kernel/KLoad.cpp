@@ -175,7 +175,9 @@ void FAT32DirNewHC();
 void RedSeaDirNewHC();
 void DirNewHC();
 void FmtHC();
-void SysTryHC(), SysUntryHC(), ThrowHC(), CallerHC(), PutExceptHC(), YorNHC();
+void SysTryHC(), SysUntryHC(), ThrowHC(), PutExceptHC(), YorNHC();
+void ChkCodePtrHC(), ChkOnStkHC(), UnusedStkHC(), CallerHC(), TaskCallerHC();
+void StkRepHC(), CallerRepHC();
 void BreakHC(), BreakLockHC(), BreakUnlockHC();
 void StrPrintJoinHC(), StrPrintHC(), CatPrintHC(), MStrPrintHC(), PrintHC();
 void PrintErrHC(), PrintWarnHC(), PutCharsHC(), IsRawHC(), DefineLstLoadHC();
@@ -957,6 +959,7 @@ bool LoadKernel(CTask &task)
       {"drv_text_attr", reinterpret_cast<uintptr_t>(drv_text_attr)},
       {"dbg", reinterpret_cast<uintptr_t>(&dbg)},
       {"SYS_IDLE_PT", reinterpret_cast<uintptr_t>(SYS_IDLE_PT)},
+      {"_RET", reinterpret_cast<uintptr_t>(_RET)},
       {"sys_semas", reinterpret_cast<uintptr_t>(sys_semas)},
       {"_BEQU", reinterpret_cast<uintptr_t>(_BEQU)},
       {"_BIT_FIELD_EXT_U32", reinterpret_cast<uintptr_t>(_BIT_FIELD_EXT_U32)},
@@ -1165,6 +1168,12 @@ bool LoadKernel(CTask &task)
       {"Str2F64", reinterpret_cast<uintptr_t>(Str2F64HC)},
       {"StrScan", reinterpret_cast<uintptr_t>(StrScanHC)},
       {"ChkPtr", reinterpret_cast<uintptr_t>(ChkPtrHC)},
+      {"ChkCodePtr", reinterpret_cast<uintptr_t>(ChkCodePtrHC)},
+      {"ChkOnStk", reinterpret_cast<uintptr_t>(ChkOnStkHC)},
+      {"UnusedStk", reinterpret_cast<uintptr_t>(UnusedStkHC)},
+      {"TaskCaller", reinterpret_cast<uintptr_t>(TaskCallerHC)},
+      {"StkRep", reinterpret_cast<uintptr_t>(StkRepHC)},
+      {"CallerRep", reinterpret_cast<uintptr_t>(CallerRepHC)},
       {"D", reinterpret_cast<uintptr_t>(DHC)},
       {"Dm", reinterpret_cast<uintptr_t>(DmHC)},
       {"Da", reinterpret_cast<uintptr_t>(DaHC)},
