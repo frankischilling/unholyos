@@ -165,7 +165,7 @@ struct CModuleFile
 
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
-  None, Progress, Debugger, UnhandledException, TaskShortcuts,
+  None, Progress, Debugger, UnhandledException, TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
@@ -662,6 +662,58 @@ static void DriveCharacterGraphics(
     enter_setup(R"("Terminal returned\n";)");
     wait_text("Terminal returned ");
     snapshot("reboot-terminal");
+    return;
+  }
+  if (desktop == CDesktopTest::UserTerminal) {
+    enter_setup("CTask *ut;");
+    enter_setup(R"("UTADDR %X %X %X\n",&sys_focus_task,&ut,Fs;)");
+    const auto addr = addresses("UTADDR ");
+    auto focus = [&] { return ReadPhysical<1>(vm, addr[0])[0]; };
+    auto new_terminal = [&](uint64_t old) {
+      uint64_t task = 0;
+      constexpr uint32_t ready = TASKF_IDLE | TASKF_CMD_LINE_PMT;
+      wait([&](const Cells &) {
+        task = focus();
+        return task != old && in_memory(task, sizeof(CTask)) &&
+            (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags), 'w')[0] &
+             ready) == ready;
+      }, "The new user task did not reach its command prompt");
+      return task;
+    };
+    auto check_input = [&](uint64_t task) {
+      std::ostringstream label;
+      label << "UTFS " << std::uppercase << std::hex << task << ' ';
+      enter_setup(R"("UTFS %X\n",Fs;)");
+      wait_text(label.str());
+    };
+
+    enter_setup(R"hc(ut=User("\"Initial %%%%d %d\\n\",41;\n",7);)hc");
+    const auto initial = new_terminal(addr[2]);
+    wait([&](const Cells &) { return ReadPhysical<1>(vm, addr[1])[0] == initial; },
+         "User did not return the new task pointer");
+    wait_text("Initial 41 7 ");
+    check_input(initial);
+
+    enter_setup("User;");
+    const auto plain = new_terminal(initial);
+    check_input(plain);
+
+    key("ctrl-alt-t");
+    const auto hotkey = new_terminal(plain);
+    check_input(hotkey);
+
+    key("ctrl-alt-esc");
+    const auto alias = new_terminal(hotkey);
+    check_input(alias);
+
+    enter_setup(R"hc(Adam("U0 UTShow(){LBts(&Fs->display_flags,0);WinToTop;}");)hc");
+    enter_setup(R"hc(Adam("U0 UserStartUp(){DocTermNew;UTShow;\"UTHOOK\\n\";}");)hc");
+    enter_setup("User;");
+    const auto custom = new_terminal(alias);
+    wait_text("UTHOOK ");
+    check_input(custom);
+    snapshot("user-terminal");
+    std::cout << "User opened terminals with initial text, keyboard shortcuts, and the startup hook\n";
     return;
   }
   if (desktop == CDesktopTest::TaskShortcuts) {
@@ -1856,8 +1908,9 @@ static void DriveCharacterGraphics(
           return visible(cells).find("KeyMap Completed.") != std::string::npos;
         }, "KeyMap did not complete its key description scan", 2700));
         Check(std::regex_search(key_map, std::regex(R"(CTRL ALT +DELETE +Cmd /Reboot)")) &&
+              std::regex_search(key_map, std::regex(R"(CTRL ALT +ESC +Cmd /Terminal Window)")) &&
               std::regex_search(key_map, std::regex(R"(CTRL ALT +TAB +Cmd /Next Focus Task)")),
-              "KeyMap is missing the Delete or Tab command description");
+              "KeyMap is missing a Ctrl-Alt command description");
       }
       const auto cells = wait(
           [&](const Cells &cells) {

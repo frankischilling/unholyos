@@ -987,16 +987,21 @@ edited document. `Kernel/SerialDev/Message.cpp` dispatches `GetStr` and
 `Kernel/KTask.cpp` starts `UserCmdLine` and runs the native compiler using
 the line stream from `Compiler/CMisc.cpp` and `Compiler/Lex.cpp`.
 `CmdLinePmt` adds the trailing semicolon used by the reference's lexer
-lookahead. Input skips the original filter and form actions while those
-editor subsystems are pending. `HomeSys.cpp` loads the original
-`::/Doc/Start.DD` in `UserStartUp` and waits until each user task
-reaches its prompt before raising the first and calling `WinTileVert`.
+lookahead. Some of the reference's form actions remain pending.
+`User` spawns `UserCmdLine`, waits for the task to become idle, and
+formats optional startup text before passing it to `XTalk`, as in
+`Kernel/KTask.HC`. `UserCmdLine` looks up the named `UserStartUp` hook
+in the task's hash chain. `TaskInit` takes the initial window bounds
+from `text.cols` and `text.rows` once graphics is initialized.
+The native default in `HomeSys.cpp` loads
+the original `::/Doc/Start.DD`. Boot waits until each user task reaches
+its prompt before raising the first and calling `WinTileVert`.
 `Adam/ADefine.cpp` supplies the `DD_OS_NAME_VERSION` title definition
 used by the document. `Adam/Win.cpp` follows `WinToTop`, `WinFocus`,
 `WinRefocus`, and the reference tiling functions. The window manager
 restores focus on a refresh after the focused task exits. The terminals
 use generic frames below the boot banner. `UserStartUp` calls `Dir`
-after showing each terminal. `XTalk` input and autocomplete remain pending.
+after showing each terminal.
 
 `Adam/DolDoc/DocFile.cpp` follows `DocRead`, `DocInsDoc`, `DocType`
 and `Type`. It reads through the task's file path and inserts copies
@@ -1388,8 +1393,12 @@ with Ctrl and Alt held follows the regular keyboard path. Ctrl-Alt-Delete
 sets the scheduler flag, which core 0 consumes before focus, kill, or
 break. The kernel currently starts only core 0. Halting other cores
 through the reference's `MPHalt` path still needs multiprocessor support.
-`Adam/Training.cpp` lists the Delete and Tab aliases before the
-letter callbacks, following `KeyMapCtrlAltFamily` in `Adam/Training.HC`.
+`CtrlAltT` opens a terminal for Ctrl-Alt-T and Ctrl-Alt-Escape.
+The staged keyboard handler records the request. The window manager
+runs `User` so its wait can yield from a regular task context.
+`Adam/Training.cpp` lists the Delete, Escape, and Tab aliases before
+the letter callbacks, following `KeyMapCtrlAltFamily` in
+`Adam/Training.HC`.
 
 ## Kernel memory dumps
 
@@ -2382,7 +2391,8 @@ document untouched during those requests.
 `Kernel/SerialDev/Keyboard.cpp` dispatches registered Ctrl-Alt handlers
 from the staged PS/2 decoder. Native interrupt-time dispatch remains
 pending. The current built-ins register Break, the auxiliary font, next
-focus, kill focused task, and both zoom directions. The rest of the reference default registrations,
+focus, terminal window, kill focused task, and both zoom directions.
+The rest of the reference default registrations,
 source descriptions for additional editor commands, and the editor's
 key-map popup macro still need work.
 

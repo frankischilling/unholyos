@@ -1130,6 +1130,25 @@ build/Linux/TestBoot --task-shortcuts-reference qemu-system-x86_64 \
 
 Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 
+## User terminals
+
+The terminal test opens a task with `User` and passes a formatted HolyC
+command through `XTalk`. It checks the return pointer and the resulting
+terminal output, then opens fresh terminals with plain `User;`,
+Ctrl-Alt-T, and Ctrl-Alt-Escape. A final launch calls a `UserStartUp`
+function defined in Adam. Each terminal accepts a command and reports
+its own `Fs`.
+
+```sh
+make -j4 test-user-terminal
+build/Linux/TestBoot --user-terminal qemu-system-x86_64 \
+  build/unholyos.iso build/user-terminal-native
+build/Linux/TestBoot --user-terminal-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/user-terminal-reference
+```
+
+Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
+
 ## Hardware reset
 
 The reboot test runs the HolyC `Reboot;` command and then sends
@@ -1149,7 +1168,7 @@ build/Linux/TestBoot --reboot-reference qemu-system-x86_64 \
 Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 The capture directory contains the QMP reset events and a screenshot
 of the final terminal. The key-map regression also checks the Ctrl-Alt
-Delete and Tab descriptions.
+Delete, Escape, and Tab descriptions.
 
 ## Flood filling
 

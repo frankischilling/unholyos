@@ -3350,6 +3350,7 @@ static bool CmpRuntimeHeaders(CHashTable *table)
         {"lo", Date, true, 0x8000000000000000ULL}, {"hi", Date, true, 0x7FFFFFFFFFFFFFFFULL}}},
       {"GetS", I64, FF_RET1, {{"buf", U8Ptr}, {"size", I64}, {"allow_ext", Bool, true, 1}}},
       {"UserCmdLine", U0, FF_RET1, {{"dummy", I64, true}}},
+      {"User", TaskPtr, FF_DOT_DOT_DOT, {{"fmt", U8Ptr, true}}},
       {"DocLock", Bool, FF_RET1, {{"doc", DocPtr}}},
       {"DocUnlock", Bool, FF_RET1, {{"doc", DocPtr}}},
       {"DocTop", U0, FF_RET1, {{"doc", DocPtr, true}}},

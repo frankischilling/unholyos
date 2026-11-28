@@ -692,8 +692,10 @@ static uint64_t WinMgrSleep(uint64_t ideal)
 extern "C" [[noreturn]] void WinMgrTask(int64_t)
 {
   auto ideal = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED) * 30;
-  for (;;)
+  for (;;) {
+    StartPendingTerminals();
     ideal = WinMgrSleep(ideal);
+  }
 }
 
 bool WinMgrInit()
