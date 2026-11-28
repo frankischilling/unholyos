@@ -193,6 +193,8 @@ enum : uint8_t
   ARGT_M16,
   ARGT_M32,
   ARGT_M64,
+  ARGT_MOFFS8 = 28,
+  ARGT_MOFFS64 = 31,
   ARGT_AL = 32,
   ARGT_AX,
   ARGT_EAX,

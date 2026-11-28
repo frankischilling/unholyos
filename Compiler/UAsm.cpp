@@ -136,6 +136,29 @@ struct CUiOut
   void Finish() { if (cap) buf[len]=0; }
 };
 
+static void UiAddress(CUiOut &out, uint64_t addr, const char *fmt)
+{
+  if (auto *text = StrPrintJoin(nullptr, fmt, 1, &addr)) {
+    out.Text(text);
+    Free(text);
+  }
+}
+
+static bool UiPutSrcLink(CUiOut &out, uint64_t addr, int64_t count)
+{
+  auto *src = SrcEdLink(addr, count);
+  if (!src)
+    return false;
+  const uint64_t args[]{addr, reinterpret_cast<uintptr_t>(src)};
+  auto *link = StrPrintJoin(nullptr, "$LK,\"%p\",A=\"%s\"$", 2, args);
+  Free(src);
+  if (!link)
+    return false;
+  out.Text(link);
+  Free(link);
+  return true;
+}
+
 struct CUiReader
 {
   const uint8_t *start;
@@ -161,31 +184,54 @@ struct CUiReader
 
 struct CUiPrefix
 {
-  unsigned seg_size,op_size,addr_size;
-  uint8_t rex=0;
-  const char *segment="";
+  unsigned seg_size, op_size, addr_size;
+  uint8_t rex = 0;
+  char segment[25]{};
 };
 
-static CUiPrefix UiPrefixes(CUiReader &r,unsigned size)
+static CUiPrefix UiPrefixes(CUiReader &r, unsigned size)
 {
-  CUiPrefix p{size,size==16?16u:32u,size};
-  while (r.okay && r.pos<r.cap) {
-    auto byte=r.Peek();
+  CUiPrefix p{size, size == 16 ? 16u : 32u, size};
+  unsigned segment_len = 0;
+  while (r.okay && r.pos < r.cap) {
+    auto byte = r.Peek();
+    const char *segment = nullptr;
     switch (byte) {
-      case 0x2E: p.segment="CS:"; break;
-      case 0x36: p.segment="SS:"; break;
-      case 0x3E: p.segment="DS:"; break;
-      case 0x26: p.segment="ES:"; break;
-      case 0x64: p.segment="FS:"; break;
-      case 0x65: p.segment="GS:"; break;
-      case 0x66: p.op_size=p.op_size==16?32:16; break;
-      case 0x67: p.addr_size=p.addr_size==16?32:16; break;
-      default:
-        if (size!=64 || byte<0x40 || byte>0x4F)
-          return p;
-        p.rex=byte;
-        if (byte&8) p.op_size=64;
-        break;
+    case 0x2E:
+      segment = "CS:";
+      break;
+    case 0x36:
+      segment = "SS:";
+      break;
+    case 0x3E:
+      segment = "DS:";
+      break;
+    case 0x26:
+      segment = "ES:";
+      break;
+    case 0x64:
+      segment = "FS:";
+      break;
+    case 0x65:
+      segment = "GS:";
+      break;
+    case 0x66:
+      p.op_size = p.op_size == 16 ? 32 : 16;
+      break;
+    case 0x67:
+      p.addr_size = p.addr_size == 16 ? 32 : 16;
+      break;
+    default:
+      if (size != 64 || byte < 0x40 || byte > 0x4F)
+        return p;
+      p.rex = byte;
+      if (byte & 8)
+        p.op_size = 64;
+      break;
+    }
+    if (segment && segment_len < sizeof(p.segment) - 1) {
+      MemCpy(p.segment + segment_len, segment, 3);
+      segment_len += 3;
     }
     r.Read();
   }
@@ -210,12 +256,6 @@ static unsigned UiImmSize(unsigned a)
   return 0;
 }
 
-static bool UiSupported(unsigned a)
-{
-  return a==ARGT_NONE || UiImmSize(a) || UiReg(a) || UiMem(a) ||
-         (a>=28 && a<=31) || (a>=ARGT_AL && a<=ARGT_DX) ||
-         (a>=ARGT_SREG && a<=ARGT_STI);
-}
 
 static int InstSearchCompare(const CInst &ins, const CUiReader &r,
                              unsigned opsize)
@@ -305,37 +345,39 @@ static const CInst *InstEntryFind(const CUiReader &r, const CUiPrefix &p)
     if ((wide != entry && (wide->flags & IEF_REX_ONLY_R8_R15)) || xor_like)
       entry = wide;
   }
-  if (!entry->opcode_cnt || entry->opcode_cnt > r.cap - r.pos ||
-      !UiSupported(entry->arg1) || !UiSupported(entry->arg2))
+  if (!entry->opcode_cnt || entry->opcode_cnt > r.cap - r.pos)
     return nullptr;
   return entry;
 }
 
-static void UiRegName(CUiOut &out,unsigned reg,unsigned size,bool rex)
+static void UiRegName(CUiOut &out, unsigned reg, unsigned size, bool rex)
 {
-  static constexpr const char *names[][8]={
-      {"AL","CL","DL","BL","AH","CH","DH","BH"},
-      {"AX","CX","DX","BX","SP","BP","SI","DI"},
-      {"EAX","ECX","EDX","EBX","ESP","EBP","ESI","EDI"},
-      {"RAX","RCX","RDX","RBX","RSP","RBP","RSI","RDI"}};
-  static constexpr const char *low_rex[]{"RSPu8","RBPu8","RSIu8","RDIu8"};
-  if (reg>=16)
+  const char *list;
+  switch (size) {
+  case 8:
+    list = rex ? "ST_U8_REX_REGS" : "ST_U8_REGS";
+    break;
+  case 16:
+    list = "ST_U16_REGS";
+    break;
+  case 32:
+    list = "ST_U32_REGS";
+    break;
+  case 64:
+    list = "ST_U64_REGS";
+    break;
+  default:
     return;
-  if (reg>=8) {
-    out.Ch('R');
-    if (reg>=10) out.Ch('1');
-    out.Ch('0'+reg%10);
-    if (size!=64) out.Text(size==8?"u8":size==16?"u16":"u32");
-  } else if (size==8 && rex && reg>=4)
-    out.Text(low_rex[reg-4]);
-  else
-    out.Text(names[size==8?0:size==16?1:size==32?2:3][reg]);
+  }
+  if (const auto *name = DefineSubCpp(reg, list))
+    out.Text(name);
 }
 
-static void UiSize(CUiOut &out,unsigned size,bool sign)
+static void UiSize(CUiOut &out, unsigned size, bool sign)
 {
-  if (!size) return;
-  out.Ch(sign?'I':'U');
+  if (!size)
+    return;
+  out.Ch(sign ? 'I' : 'U');
   out.Text(size==8?"8 ":size==16?"16 ":size==32?"32 ":"64 ");
 }
 
@@ -401,120 +443,149 @@ static void UiMemory(CUiOut &out, CUiReader &r, const CUiPrefix &p,
   }
 }
 
-static size_t UiDecode(char *buf,size_t cap,const uint8_t *rip,size_t available,
-                       unsigned seg_size,int64_t &jump)
+static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
+                       size_t available, unsigned seg_size, int64_t &jump)
 {
-  CUiReader r{rip,available<15?available:15};
-  CUiOut out{buf,cap};
-  jump=-1;
-  auto p=UiPrefixes(r,seg_size);
-  const auto *ins=InstEntryFind(r,p);
+  CUiReader r{rip, available < 15 ? available : 15};
+  CUiOut out{buf, cap};
+  jump = -1;
+  auto p = UiPrefixes(r, seg_size);
+  const auto *ins = InstEntryFind(r, p);
   if (ins) {
-    const auto &op=InstOwner(*ins);
-    r.pos+=ins->opcode_cnt;
-    unsigned plus=REG_NONE,reg=REG_NONE,rm=0,mod=0;
-    if (ins->flags&IEF_PLUS_OPCODE)
-      plus=rip[r.pos-1]-ins->opcode[ins->opcode_cnt-1]+((p.rex&1)?8:0);
-    bool mem=UiMem(ins->arg1)||UiMem(ins->arg2);
+    const auto &op = InstOwner(*ins);
+    r.pos += ins->opcode_cnt;
+    const auto opcode_end = r.pos;
+    unsigned plus = REG_NONE, reg = REG_NONE, rm = 0, mod = 0;
+    if (ins->flags & IEF_PLUS_OPCODE)
+      plus = rip[r.pos - 1] - ins->opcode[ins->opcode_cnt - 1] +
+             ((p.rex & 1) ? 8 : 0);
+    bool mem = UiMem(ins->arg1) || UiMem(ins->arg2);
     if (mem) {
-      auto b=r.Read();
-      mod=b>>6; rm=(b&7)+((p.rex&1)?8:0);
-      if (ins->slash_val>=8)
-        reg=(b>>3&7)+((p.rex&4)?8:0);
+      auto b = r.Read();
+      mod = b >> 6;
+      rm = (b & 7) + ((p.rex & 1) ? 8 : 0);
+      if (ins->slash_val >= 8)
+        reg = (b >> 3 & 7) + ((p.rex & 4) ? 8 : 0);
     }
-    unsigned args[]{ins->arg1,ins->arg2},sizes[]{ins->size1,ins->size2};
-    char operands[2][128];
-    operands[0][0]=operands[1][0]=0;
-    unsigned tail=UiImmSize(args[0])+UiImmSize(args[1])+
-                  bool(ins->flags&IEF_ENDING_ZERO);
+    unsigned args[]{ins->arg1, ins->arg2}, sizes[]{ins->size1, ins->size2};
+    char operands[2][512];
+    operands[0][0] = operands[1][0] = 0;
+    unsigned tail = UiImmSize(args[0]) + UiImmSize(args[1]) +
+                    bool(ins->flags & IEF_ENDING_ZERO);
     // Decode the encoded memory operand before any immediate, irrespective
     // of which display operand owns the ModR/M r/m field.
-    int mem_arg=UiMem(args[1])?1:UiMem(args[0])?0:-1;
-    if (mem_arg>=0) {
-      CUiOut a{operands[mem_arg],sizeof(operands[mem_arg])};
-      UiSize(a,sizes[mem_arg],false);
-      UiMemory(a,r,p,mod,rm,sizes[mem_arg],tail);
+    int mem_arg = UiMem(args[1]) ? 1 : UiMem(args[0]) ? 0 : -1;
+    if (mem_arg >= 0) {
+      CUiOut a{operands[mem_arg], sizeof(operands[mem_arg])};
+      UiSize(a, sizes[mem_arg], false);
+      UiMemory(a, r, p, mod, rm, sizes[mem_arg], tail);
       a.Finish();
     }
-    for (unsigned i=0;i<2 && r.okay;++i) {
-      unsigned arg=args[i],size=sizes[i];
-      if (!arg || int(i)==mem_arg) continue;
-      CUiOut a{operands[i],sizeof(operands[i])};
-      UiSize(a,size,(uasm.signed_arg_mask>>arg)&1);
-      if (auto n=UiImmSize(arg)) {
-        auto bits=r.Read(n);
-        if (arg>=ARGT_REL8 && arg<=ARGT_REL32) {
-          jump=uint64_t(reinterpret_cast<uintptr_t>(rip))+r.pos+UiSigned(bits,n);
-          a.Hex(jump);
+    for (unsigned i = 0; i < 2 && r.okay; ++i) {
+      unsigned arg = args[i], size = sizes[i];
+      if (!arg || int(i) == mem_arg)
+        continue;
+      CUiOut a{operands[i], sizeof(operands[i])};
+      UiSize(a, size, (uasm.signed_arg_mask >> arg) & 1);
+      if (auto n = UiImmSize(arg)) {
+        auto bits = r.Read(n);
+        if (arg >= ARGT_REL8 && arg <= ARGT_REL32) {
+          jump = uint64_t(reinterpret_cast<uintptr_t>(rip)) + r.pos +
+                 UiSigned(bits, n);
+          const bool debug = IsDbgModeCpp();
+          if (debug || !UiPutSrcLink(a, jump, 512))
+            UiAddress(a, jump, debug ? "%p" : "%P");
           a.Ch(' ');
-        } else a.Hex(bits,n*2);
+        } else {
+          a.Hex(bits, n * 2);
+          if (!i && n == 1 && ins->opcode[0] == 0xCD)
+            if (const auto *name = DefineSubCpp(bits, "ST_INT_NAMES")) {
+              a.Ch(' ');
+              a.Text(name);
+            }
+        }
       } else if (UiReg(arg))
-        UiRegName(a,mem?reg:plus,size,p.rex!=0);
-      else if (arg>=ARGT_AL && arg<=ARGT_DX) {
-        static constexpr const char *fixed[]{"AL","AX","EAX","RAX","CL","DX"};
-        a.Text(fixed[arg-ARGT_AL]);
-      } else if (arg==ARGT_SREG) {
-        static constexpr const char *seg[]{"ES","CS","SS","DS","FS","GS"};
-        if (reg<6) a.Text(seg[reg]); else r.okay=false;
-      } else if (arg>=ARGT_SS && arg<=ARGT_ST0) {
-        static constexpr const char *fixed[]{"SS","DS","ES","FS","GS","CS","ST0"};
-        a.Text(fixed[arg-ARGT_SS]);
-      } else if (arg==ARGT_STI) {
-        a.Text("ST"); a.Ch('0'+(plus&7));
-      } else if (arg>=28 && arg<=31) {
-        a.Text(p.segment); a.Ch('['); a.Hex(r.Read(p.addr_size/8)); a.Ch(']');
-      } else r.okay=false;
+        UiRegName(a, mem ? reg : plus, size, p.rex != 0);
+      else if (arg >= ARGT_AL && arg <= ARGT_DX) {
+        static constexpr const char *fixed[]{"AL",  "AX", "EAX",
+                                             "RAX", "CL", "DX"};
+        a.Text(fixed[arg - ARGT_AL]);
+      } else if (arg == ARGT_SREG) {
+        if (reg < 6)
+          if (const auto *name = DefineSubCpp(reg, "ST_SEG_REGS"))
+            a.Text(name);
+      } else if (arg >= ARGT_SS && arg <= ARGT_ST0) {
+        static constexpr const char *fixed[]{"SS", "DS", "ES", "FS",
+                                             "GS", "CS", "ST0"};
+        a.Text(fixed[arg - ARGT_SS]);
+      } else if (arg == ARGT_STI) {
+        const int st = rip[opcode_end - 1] - ins->opcode[ins->opcode_cnt - 1];
+        if (const auto *name = DefineSubCpp(st, "ST_FSTK_REGS"))
+          a.Text(name);
+      } else if (arg >= ARGT_MOFFS8 && arg <= ARGT_MOFFS64) {
+        a.Text(p.segment);
+        a.Ch('[');
+        a.Hex(r.Read(size == 8 ? 1 : p.addr_size == 16 ? 2 : 4));
+        a.Ch(']');
+      }
       a.Finish();
     }
-    if (ins->flags&IEF_ENDING_ZERO)
-      if (r.Read()!=0) r.okay=false;
+    if (ins->flags & IEF_ENDING_ZERO)
+      r.Read();
     if (r.okay) {
       out.Text(op.hash.str);
-      if (*operands[0]) { out.Ch('\t'); out.Text(operands[0]); }
-      if (*operands[1]) { out.Ch(','); out.Text(operands[1]); }
-      out.Ch('\n'); out.Finish();
+      if (*operands[0]) {
+        out.Ch('\t');
+        out.Text(operands[0]);
+      }
+      if (*operands[1]) {
+        out.Ch(',');
+        out.Text(operands[1]);
+      }
+      out.Ch('\n');
+      out.Finish();
       return r.pos;
     }
   }
   // Keep the byte walk moving when the selected form cannot be decoded.
-  jump=-1;
-  if (!available) { out.Finish(); return 0; }
-  out.Text("DU8\t"); out.Hex(*rip,2); out.Ch('\n'); out.Finish();
+  jump = -1;
+  if (!available) {
+    out.Finish();
+    return 0;
+  }
+  out.Text("DU8\t");
+  out.Hex(*rip, 2);
+  out.Ch('\n');
+  out.Finish();
   return 1;
 }
 
-static size_t Ui(char *buf,const uint8_t *rip,size_t available,
-                 unsigned seg_size,int64_t &jump,bool just_ins)
+static size_t Ui(char *buf, const uint8_t *rip, size_t available,
+                 unsigned seg_size, int64_t &jump, bool just_ins)
 {
-  char instruction[384];
-  auto n=UiDecode(instruction,sizeof(instruction),rip,available,seg_size,jump);
-  CUiOut out{buf,1024};
-  if (!just_ins && n && !IsRawCpp()) {
-    const uint64_t addr=reinterpret_cast<uintptr_t>(rip);
-    if (auto *src=SrcEdLink(addr,1)) {
-      const uint64_t args[]{addr,reinterpret_cast<uintptr_t>(src)};
-      if (auto *link=StrPrintJoin(nullptr,"$LK,\"%p\",A=\"%s\"$",2,args)) {
-        out.Text(link);
+  char instruction[1024];
+  auto n = UiDecode(instruction, sizeof(instruction), rip, available, seg_size,
+                    jump);
+  CUiOut out{buf, 1024};
+  if (!just_ins && n && !IsRawCpp() &&
+      UiPutSrcLink(out, reinterpret_cast<uintptr_t>(rip), 1))
+    out.Ch('\n');
+  if (just_ins)
+    out.Text(instruction);
+  else
+    for (size_t i = 0; i < n && i < 12; i += 6) {
+      UiAddress(out, reinterpret_cast<uintptr_t>(rip + i), "%24tp ");
+      for (unsigned j = 0; j < 6; ++j)
+        if (i + j < n)
+          out.Hex(rip[i + j], 2);
+        else
+          out.Text("  ");
+      if (!i) {
+        out.Ch(' ');
+        out.Text(instruction);
+      } else
         out.Ch('\n');
-        Free(link);
-      }
-      Free(src);
     }
-  }
-  if (just_ins) out.Text(instruction);
-  else for (size_t i=0;i<n && i<12;i+=6) {
-    uint64_t addr=reinterpret_cast<uintptr_t>(rip+i);
-    auto *location=StrPrintJoin(nullptr,"%24tp ",1,&addr);
-    if (location) {
-      out.Text(location);
-      Free(location);
-    }
-    for (unsigned j=0;j<6;++j)
-      if (i+j<n) out.Hex(rip[i+j],2);
-      else out.Text("  ");
-    if (!i) { out.Ch(' '); out.Text(instruction); }
-    else out.Ch('\n');
-  }
   out.Finish();
   return n;
 }

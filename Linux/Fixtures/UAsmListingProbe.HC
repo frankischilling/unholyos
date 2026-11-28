@@ -44,6 +44,36 @@ U0 UAListingProbe()
       }
   rip=start;
   if (src) {
+    U8 code[16],link[512],*branch=code;
+    I64 delta=start-(code+5),target,sub=0;
+    Bool debug=DbgMode(FALSE);
+    MemSet(code,0,sizeof(code));
+    code[0]=0xE9;
+    for (i=0;i<4;i++)
+      code[1+i]=delta>>(8*i);
+    if (PutSrcLink(start,512,link)) {
+      StrPrint(expected,"JMP\tI32 %s \n",link);
+      Ui(buf,&branch,64,&target,TRUE);
+      if (branch==code+5 && target==start && !StrCmp(buf,expected))
+        sub|=1;
+    }
+    DbgMode(TRUE);
+    branch=code;
+    StrPrint(expected,"JMP\tI32 %p \n",start);
+    Ui(buf,&branch,64,&target,TRUE);
+    if (branch==code+5 && target==start && !StrCmp(buf,expected))
+      sub|=2;
+    DbgMode(FALSE);
+    branch=code;
+    code[0]=0xEB;
+    code[1]=0xFE;
+    StrPrint(expected,"JMP\tI8 %P \n",branch);
+    Ui(buf,&branch,64,&target,TRUE);
+    if (branch==code+2 && target==code && !StrCmp(buf,expected))
+      sub|=4;
+    DbgMode(debug);
+    if (sub==7)
+      check|=0x20;
     StrPrint(expected,"$$LK,\"%p\",A=\"%s\"$$\n",start,src);
     Ui(buf,&rip);
     if (rip>start && StrMatch("UAListingBody.HC,",src) &&

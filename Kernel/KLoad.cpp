@@ -1781,6 +1781,8 @@ bool LoadKernel(CTask &task)
       {"__unholyos_sysv.I64MulF64Bits",
        reinterpret_cast<uintptr_t>(I64MulF64Bits)},
       {"__unholyos_sysv.IsRawCpp", reinterpret_cast<uintptr_t>(IsRawCpp)},
+      {"__unholyos_sysv.IsDbgModeCpp", reinterpret_cast<uintptr_t>(IsDbgModeCpp)},
+      {"__unholyos_sysv.DefineSubCpp", reinterpret_cast<uintptr_t>(DefineSubCpp)},
       {"__unholyos_sysv.SrcEdLink", reinterpret_cast<uintptr_t>(SrcEdLink)},
       {"__unholyos_sysv.LinkedLstDelCpp",
        reinterpret_cast<uintptr_t>(LinkedLstDelCpp)},
