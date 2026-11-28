@@ -278,9 +278,9 @@ forms selected for `0x90` and the position of `FWAIT`.
 `Ui` uses the register and interrupt definition lists, preserves repeated
 segment overrides, and formats x87, absolute memory and branch operands.
 Branch operands use the debugger's symbol format in debug mode and
-prefer a source link in normal mode. `U` walks an instruction count
-and `Un` walks a byte range. If the selected entry needs bytes beyond
-that range, decoding emits `DU8` and advances one byte. Full listings
+prefer a source link in normal mode. `U` walks an instruction count.
+`Un` tests the start of each instruction against the byte range and
+finishes the instruction even when it crosses the end. Full listings
 prepend a DolDoc source link for mapped addresses in normal output and
 show up to two groups of six bytes. `U` and `Un` emit the reference
 highlight commands around the listing. Remaining operand families

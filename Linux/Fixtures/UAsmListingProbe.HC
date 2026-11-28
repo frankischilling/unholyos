@@ -112,6 +112,14 @@ U0 UAListingProbe()
         check|=0x10;
       Free(save);
     }
+    DocClear(doc);
+    if (Un(ua_listing_code,6)==1) {
+      save=DocSave(doc);
+      if (save && StrMatch("48B878563412 MOV",save) &&
+          StrMatch("0000000012345678",save))
+        check|=0x40;
+      Free(save);
+    }
     Fs->put_doc=old_doc;
     DocDel(doc);
   }

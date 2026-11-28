@@ -3962,7 +3962,7 @@ constexpr CTextProbe uasm_order_probe{
 
 constexpr CTextProbe uasm_listing_probe{
     "uasm-listing", "/UAsmListingProbe.HC", "", "UAsm listing ", "UAsm listing ",
-    "UAsm listing 3F\n", {}, true};
+    "UAsm listing 7F\n", {}, true};
 
 constexpr CTextProbe uasm_operand_probe{
     "uasm-operand", "/UAsmOperandProbe.HC", "", "OPERAND 00 ", "UAsm operands done",
