@@ -140,7 +140,9 @@ constexpr CTextProbe help_idx_probes[]{
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
     {"source-map", "/SourceMapProbe.HC", "", "Source map checks ",
-     "Address map editor ", "Source map checks 7FF\nAddress map editor 1\n", {}, true}};
+     "Address map editor ", "Source map checks 7FF\nAddress map editor 1\n", {}, true},
+    {"expression-map", "/ExprMapProbe.HC", "", "Expression JIT ",
+     "Expression AOT ", "Expression JIT 7\nExpression AOT 7\n", {}, true}};
 constexpr CTextProbe dictionary_probes[]{
     {"dictionary", "/DictionaryProbe.HC", "", "Dictionary probe ",
      "Dictionary probe 3F", "Dictionary probe 3F\n", {}, true}};
@@ -1455,6 +1457,7 @@ static void DriveCharacterGraphics(
       const bool god_doodle = std::string_view(probe.name) == "god-doodle";
       const bool help_idx = std::string_view(probe.name) == "help-idx";
       const bool source_map = std::string_view(probe.name) == "source-map";
+      const bool expression_map = std::string_view(probe.name) == "expression-map";
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
         cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
@@ -1462,22 +1465,25 @@ static void DriveCharacterGraphics(
       }
       if (reference && probe.reference_file)
         cmd(std::string("DocClear(,1);ExeFile2(\"") + probe.reference_file + "\");");
-      else if (source_map) {
+      else if (source_map || expression_map) {
+        const std::string name = (reference ? "B:" : "::") + std::string(probe.source);
         if (reference) {
           const auto source = fs::absolute(std::string("Linux/Fixtures") + probe.source);
           upload(source, false, false);
-          cmd("FileWrite(\"B:/SourceMapProbe.HC\",cgprobe," +
+          cmd("FileWrite(\"" + name + "\",cgprobe," +
               std::to_string(fs::file_size(source)) + ");");
         }
-        cmd(reference
-                ? R"hc(ExeFile2("B:/SourceMapProbe.HC");0;)hc"
-                : R"hc(ExeFile2("::/SourceMapProbe.HC");0;)hc");
-        cmd(reference
-                ? "MapProbeMain(TRUE);MapProbeOpen;0;"
-                : "MapProbeMain;MapProbeOpen;0;");
-        wait_text("x=x*5;");
-        snapshot("source-map-editor");
-        key("shift-esc");
+        cmd("ExeFile2(\"" + name + "\");0;");
+        if (expression_map)
+          cmd(reference ? "ExprMapProbe(TRUE);0;" : "ExprMapProbe;0;");
+        else {
+          cmd(reference
+                  ? "MapProbeMain(TRUE);MapProbeOpen;0;"
+                  : "MapProbeMain;MapProbeOpen;0;");
+          wait_text("x=x*5;");
+          snapshot("source-map-editor");
+          key("shift-esc");
+        }
       } else if (help_idx) {
         if (reference) {
           const auto source = fs::absolute(std::string("Linux/Fixtures") + probe.source);
@@ -1646,7 +1652,7 @@ static void DriveCharacterGraphics(
                 terminal_line(prompt_pos / 81) == prompt,
             "Reference probe did not return to an empty command prompt");
       bool timed = false;
-      const bool answer = !reference || help_idx || source_map ||
+      const bool answer = !reference || help_idx || source_map || expression_map ||
                           std::string_view(probe.name) == "startup-exec";
       const std::regex timing(answer ? R"([0-9]+\.[0-9]{6}s ans=0x00000000=0)"
                                      : R"([0-9]+\.[0-9]{6}s)");

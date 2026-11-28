@@ -2392,6 +2392,15 @@ searches the current task's symbol tables in normal mode. In debugger
 mode it searches each active CPU's task list, as in `Kernel/FunSeg.HC`.
 UnholyOS currently starts one CPU.
 
+`Compiler/PrsLib.cpp` records the lexer line on intermediate code, as
+`ICAdd` does in `Compiler/PrsLib.HC`. `Compiler/BackC.cpp` and
+`Compiler/CompilerB.hpp` record the first emitted address for each line
+in the final pass, following `Compiler/OptPass789A.HC`. The native
+emitter walks expression trees, so each child uses its own line while
+it emits instructions. Folded operands may leave empty line slots.
+The same map is used for JIT functions and written to disk for AOT
+modules.
+
 The native ISO includes `Kernel/Kernel.MAP.Z`, `Compiler/Compiler.MAP.Z`,
 and their source files. `Linux/MakeBIN.cpp` produces the same DolDoc map
 format used by `Compiler/CHash.HC`. For the kernel it reads the linked
