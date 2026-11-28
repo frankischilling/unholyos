@@ -1,6 +1,9 @@
 #include "DolDoc/DolDoc.hpp"
 #include "../Compiler/CompilerA.hpp"
 
+extern "C" uint64_t HashValCpp(const CHash *entry);
+extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+
 template <class... T>
 static CDocEntryBase *RepPrint(CDoc &doc, const char *fmt, T... args)
 {
@@ -217,4 +220,92 @@ extern "C" void ClassRepDCpp(void *d, const char *class_name, int64_t max_depth,
                              uint64_t fun, int64_t offset)
 {
   ClassRepDoc(d, class_name, max_depth, fun, offset, true);
+}
+
+static void UpdateRegVarImg(const CHashFun &fun, uint8_t *frame, CTask *task)
+{
+  for (auto *ml = fun.cls.member_lst_and_root; ml; ml = ml->next) {
+    if (auto *reg = TaskRegAddr(task, ml->reg)) {
+      auto *tmpc = ml->member_class;
+      while (tmpc->fwd_class)
+        tmpc = tmpc->fwd_class;
+      MemCpy(frame + ml->offset, reg, tmpc->size);
+    }
+  }
+}
+
+extern "C" void FunRepCpp(const char *st, uint8_t *rbp, int64_t max_depth,
+                           CTask *task)
+{
+  if (!st)
+    return;
+  auto *fun = reinterpret_cast<const CHashFun *>(
+      HashFind(st, CurrentTask()->hash_table, HTT_FUN));
+  if (!fun)
+    return;
+  if (rbp) {
+    if (!task) {
+      ClassRepCpp(rbp, st, max_depth, true, 0);
+      return;
+    }
+
+    // Locals below RBP are followed by the saved frame and arguments.
+    const auto local = fun->cls.size;
+    const auto size = int64_t(fun->arg_cnt) * 8 - local + 16;
+    auto *img = MAlloc(size, MemTaskHeap(nullptr));
+    if (!img)
+      return;
+    MemCpy(img, rbp + local, size);
+    auto *frame = img - local;
+    UpdateRegVarImg(*fun, frame, task);
+    const auto offset = reinterpret_cast<uintptr_t>(rbp) -
+                        reinterpret_cast<uintptr_t>(frame);
+    ClassRepCpp(frame, st, max_depth, true, static_cast<int64_t>(offset));
+    Free(img);
+    return;
+  }
+
+  for (auto *ml = fun->cls.member_lst_and_root; ml; ml = ml->next) {
+    const auto name = reinterpret_cast<uintptr_t>(ml->str);
+    if (0 <= ml->reg && ml->reg < REG_REGS_NUM) {
+      const uint64_t args[]{uint64_t(ml->reg),
+                            reinterpret_cast<uintptr_t>("ST_U64_REGS"), name};
+      PrintCpp("%08Z %s\n", 3, args);
+    } else {
+      const uint64_t args[]{uint64_t(ml->offset), name};
+      PrintCpp("%08tX %s\n", 2, args);
+    }
+  }
+  const uint64_t size = fun->cls.size;
+  PrintCpp("%08tX Stk Size\n", 1, &size);
+}
+
+extern "C" void UfCpp(const char *st)
+{
+  if (!st)
+    return;
+  const auto *sym = reinterpret_cast<const CHashSrcSym *>(
+      HashFind(st, CurrentTask()->hash_table, HTT_FUN | HTT_EXPORT_SYS_SYM));
+  if (!sym)
+    return;
+  if (sym->hash.type & HTT_FUN)
+    FunRepCpp(st, nullptr, 2, nullptr);
+  const auto *dbg_info = static_cast<const CDbgInfo *>(sym->dbg_info);
+  if (dbg_info && dbg_info->min_line <= dbg_info->max_line) {
+    const auto *body = reinterpret_cast<const uint32_t *>(
+        reinterpret_cast<const uint8_t *>(dbg_info) + offsetof(CDbgInfo, body));
+    const auto lines = size_t(dbg_info->max_line) - dbg_info->min_line + 1;
+    const int64_t size = int64_t(body[lines]) - body[0];
+    const auto *un = reinterpret_cast<const CHashExport *>(
+        HashFind("Un", adam_task->hash_table, HTT_EXPORT_SYS_SYM));
+    if (un)
+      CallHolyC3(un->val, body[0], size, 64);
+    const uint64_t size_arg = size;
+    PrintCpp("Code Size:%04X\n", 1, &size_arg);
+  } else {
+    const auto *u = reinterpret_cast<const CHashExport *>(
+        HashFind("U", adam_task->hash_table, HTT_EXPORT_SYS_SYM));
+    if (u)
+      CallHolyC3(u->val, HashValCpp(&sym->hash), 20, 64);
+  }
 }

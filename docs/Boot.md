@@ -4311,6 +4311,22 @@ build/Linux/TestBoot --uasm-operand-reference qemu-system-x86_64 \
 The native images are `uasm-test.iso` under each build directory.
 QEMU 8.2.2 runs both guests with `pc`, `qemu64`, one vCPU, and 512 MiB.
 
+## Function reports and disassembly by name
+
+`FunRepProbe.HC` checks local and argument locations, values read from a
+supplied frame, and a saved register overlaid on a copy of that frame.
+It also checks `Uf` with a debug map and with the map removed. The
+expected result is `Function report 1F`.
+
+```sh
+make -j6 test-uasm
+build/Linux/TestBoot --uasm-funrep-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/uasm-funrep-reference
+```
+
+The native test uses `uasm-test.iso`. Both guests use QEMU 8.2.2
+with `pc`, `qemu64`, one vCPU, and 512 MiB.
+
 ## Original Adam math source
 
 `Adam/AMath.HC` is preserved byte-for-byte from the pinned reference
