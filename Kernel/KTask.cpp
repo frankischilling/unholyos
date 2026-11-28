@@ -2,6 +2,7 @@
 #include "../Compiler/CompilerA.hpp"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void UserCmdLineHC();
 void UserStartUp();
 void SrvStartUp();
 
@@ -89,9 +90,37 @@ extern "C" void UserCmdLineCpp(int64_t)
 {
   auto *task = CurrentTask();
   task->win_inhibit = WIG_USER_TASK_DFT;
-  UserStartUp();
+  auto *startup = HashFind("UserStartUp", task->hash_table,
+                           HTT_FUN | HTT_EXPORT_SYS_SYM);
+  if (startup) {
+    auto *entry = startup->type & HTT_FUN
+        ? reinterpret_cast<CHashFun *>(startup)->exe_addr
+        : reinterpret_cast<uint8_t *>(reinterpret_cast<CHashExport *>(startup)->val);
+    if (entry)
+      CallHolyC0(entry);
+  } else
+    UserStartUp();
+  if (!(__atomic_fetch_or(&task->display_flags, DISPLAYF_SHOW, __ATOMIC_RELAXED) &
+        DISPLAYF_SHOW))
+    PanicCpp(nullptr, 0, false);
   if (DocPut())
     UserTaskCont();
+}
+
+extern "C" CTask *UserCpp(const char *fmt, int64_t argc, const uint64_t *argv)
+{
+  auto *task = SpawnCpp(reinterpret_cast<uintptr_t>(UserCmdLineHC), nullptr,
+                        nullptr, -1, nullptr, 0, JOBF_ADD_TO_QUE);
+  if (!task)
+    return nullptr;
+  TaskWaitCpp(task, false);
+  if (fmt) {
+    if (auto *text = StrPrintJoin(nullptr, fmt, argc, argv)) {
+      XTalk(task, text, 0, nullptr);
+      Free(text);
+    }
+  }
+  return task;
 }
 
 extern "C" [[noreturn]] void SrvTaskContCpp()
@@ -178,13 +207,13 @@ extern "C" CTask *TaskInitCpp(CTask *task, size_t stk_size)
     return nullptr;
   task->rsp = reinterpret_cast<uintptr_t>(task->stk + 1) + task->stk->stk_size;
 
-  // This task starts before the display and drive tables are initialized.
   task->text_attr = 0xF1;
   task->border_attr = 0x0F;
   task->border_src = task->title_src = 0;
   task->win_left = 1;
+  task->win_right = text.cols - 2;
   task->win_top = 13;
-  task->win_right = task->win_bottom = -2;
+  task->win_bottom = text.rows - 2;
 
   const char *home = blkdev.home_dir;
   if (home)

@@ -2,7 +2,7 @@
 #include "Training.hpp"
 
 extern "C" int64_t Char2ScanCodeCpp(int64_t ch, int64_t sc_flags);
-extern "C" void RebootHC(), WinToTopHC();
+extern "C" void RebootHC(), UserHC(), WinToTopHC();
 extern "C" void PostMsgCpp(CTask *task, int64_t code, int64_t arg1,
                            int64_t arg2, int64_t flags);
 
@@ -58,6 +58,8 @@ void KeyMapCtrlAltFamily(bool no_shift, bool shift)
   if (no_shift) {
     KeyMapKeyPrint(SC_DELETE | flags, reinterpret_cast<uintptr_t>(RebootHC),
                    "Cmd /Reboot");
+    KeyMapKeyPrint(SC_ESC | flags, reinterpret_cast<uintptr_t>(UserHC),
+                   "Cmd /Terminal Window");
     KeyMapKeyPrint(SC_TAB | flags, reinterpret_cast<uintptr_t>(WinToTopHC),
                    "Cmd /Next Focus Task");
   }

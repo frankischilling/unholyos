@@ -138,7 +138,7 @@ GLOBAL RegDftHC,RegExeHC,RegWriteHC,RegCntHC,RegAppendHC,AdamHC
 GLOBAL OneTimePopUpHC,RegOneTimePopUpHC,PopUpHC,PopUpPrintHC,SrvCmdLineHC
 GLOBAL InsRegHC,InsReregHC,InsUnregHC
 GLOBAL AOnceFlushHC,OnceFlushHC,AOnceHC,OnceHC,AOnceDrvHC,OnceDrvHC,OnceExeHC
-GLOBAL OnceExeTryHC,XTalkHC
+GLOBAL OnceExeTryHC,XTalkHC,UserHC
 GLOBAL XTalkWaitHC,InStrHC,InFileHC,InHC,XTalkStrHC,XTalkStrWaitHC
 GLOBAL InGetStrHC,InPrintHC,InGetKeyHC,InGetCharHC,InUntilKeyHC,InUntilCharHC,InViewHC
 GLOBAL InSetMsPlotHC,InSetMsHC
@@ -199,7 +199,7 @@ GLOBAL SrvTaskContHC,ScanMsgHC,FlushMsgsHC,GetMsgHC
 GLOBAL InputFilterTaskHC
 GLOBAL Char2ScanCodeHC,ScanCode2CharHC,KbdTypeMaticHC,PutKeyHC,KbdMsEvtTimeHC
 GLOBAL KeyDescSetHC,KeyDevAddHC,KeyDevRemHC
-GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltFHC,CtrlAltNHC,CtrlAltXHC,CtrlAltZHC
+GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltFHC,CtrlAltNHC,CtrlAltTHC,CtrlAltXHC,CtrlAltZHC
 GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
 GLOBAL KDDocPutKeyHC,KDDocPutSHC
 GLOBAL GridInitHC,MsSetHC
@@ -266,7 +266,7 @@ EXTERN PopUpCpp,PopUpPrintCpp,SrvCmdLineCpp,OneTimePopUpCpp,RegOneTimePopUpCpp
 EXTERN InputFilterTaskCpp
 EXTERN Char2ScanCodeCpp,ScanCode2CharCpp,KbdTypeMaticCpp,PutKeyCpp,KbdMsEvtTimeCpp
 EXTERN KeyDescSetCpp,KeyDevAddCpp,KeyDevRemCpp
-EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltFCpp,CtrlAltNCpp,CtrlAltXCpp,CtrlAltZCpp
+EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltFCpp,CtrlAltNCpp,CtrlAltTCpp,CtrlAltXCpp,CtrlAltZCpp
 EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
 EXTERN KDDocPutKeyCpp,KDDocPutSCpp
 EXTERN GridInitCpp,MsSetCpp
@@ -447,7 +447,7 @@ EXTERN FunSegFindCpp,SrcLineNumCpp,SrcFileNameCpp,SrcEdLink
 EXTERN RegDftCpp,RegExeCpp,RegWriteCpp,RegCntCpp,RegAppendCpp,AdamCpp
 EXTERN InsRegCpp,InsReregCpp,InsUnregCpp
 EXTERN AOnceFlushCpp,OnceFlushCpp,AOnceCpp,OnceCpp,AOnceDrvCpp,OnceDrvCpp,OnceExeCpp
-EXTERN OnceExeTryCpp,XTalkCpp
+EXTERN OnceExeTryCpp,XTalkCpp,UserCpp
 EXTERN XTalkWaitCpp,InStrCpp,InFileCpp,InCpp,XTalkStrCpp,XTalkStrWaitCpp
 EXTERN InGetStrCpp,InPrintCpp,InGetKeyCpp,InGetCharCpp,InUntilKeyCpp,InUntilCharCpp,InViewCpp
 EXTERN InSetMsPlotCpp,InSetMsCpp
@@ -677,6 +677,7 @@ HOLYC_CPP CtrlAltCBSetHC,CtrlAltCBSetCpp,5
 HOLYC_CPP CtrlAltCHC,CtrlAltCCpp,1
 HOLYC_CPP CtrlAltFHC,CtrlAltFCpp,1
 HOLYC_CPP CtrlAltNHC,CtrlAltNCpp,1
+HOLYC_CPP CtrlAltTHC,CtrlAltTCpp,1
 HOLYC_CPP CtrlAltXHC,CtrlAltXCpp,1
 HOLYC_CPP CtrlAltZHC,CtrlAltZCpp,1
 HOLYC_CPP KDInputFilterPutKeyHC,KDInputFilterPutKeyCpp,2,1
@@ -1238,6 +1239,7 @@ HOLYC_CPP InsReregHC,InsReregCpp,1
 HOLYC_CPP InsUnregHC,InsUnregCpp,1
 HOLYC_PRINT AdamErrHC,AdamErrCpp,1
 HOLYC_PRINT XTalkHC,XTalkCpp,2
+HOLYC_PRINT UserHC,UserCpp,1
 HOLYC_PRINT XTalkWaitHC,XTalkWaitCpp,2
 HOLYC_PRINT InStrHC,InStrCpp,1
 HOLYC_CPP InFileHC,InFileCpp,1

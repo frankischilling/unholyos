@@ -1020,6 +1020,12 @@ test-task-shortcuts: $(ISO) $(BOOT_TEST)
 
 test: test-task-shortcuts
 
+.PHONY: test-user-terminal
+test-user-terminal: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --user-terminal "$(QEMU)" $(ISO)
+
+test: test-user-terminal
+
 .PHONY: test-reboot
 test-reboot: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --reboot "$(QEMU)" $(ISO)

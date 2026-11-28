@@ -1,8 +1,6 @@
 #include "Adam/AutoComplete/AutoComplete.hpp"
 #include "Adam/DolDoc/DolDoc.hpp"
 
-extern "C" void UserCmdLineHC();
-
 void UserStartUp()
 {
   auto *task = CurrentTask();
@@ -40,15 +38,13 @@ void SrvStartUp()
 
 bool StartUpTasks()
 {
-  auto *user1 = SpawnCpp(reinterpret_cast<uintptr_t>(UserCmdLineHC), nullptr,
-                         nullptr, -1, nullptr, 0, JOBF_ADD_TO_QUE);
+  auto *user1 = UserCpp(nullptr, 0, nullptr);
   if (!user1)
     return false;
   TaskWaitCpp(user1, true);
   if (!TaskValidateCpp(user1))
     return false;
-  auto *user2 = SpawnCpp(reinterpret_cast<uintptr_t>(UserCmdLineHC), nullptr,
-                         nullptr, -1, nullptr, 0, JOBF_ADD_TO_QUE);
+  auto *user2 = UserCpp(nullptr, 0, nullptr);
   if (!user2)
     return false;
   TaskWaitCpp(user2, true);

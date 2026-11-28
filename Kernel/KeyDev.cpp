@@ -6,7 +6,7 @@ CKeyDevGlbls keydev;
 
 extern "C" void KDInputFilterPutKeyHC(), KDInputFilterPutSHC(),
                 KDRawPutKeyHC(), KDRawPutSHC();
-extern "C" void CtrlAltCHC(), CtrlAltFHC(), CtrlAltNHC(), CtrlAltXHC();
+extern "C" void CtrlAltCHC(), CtrlAltFHC(), CtrlAltNHC(), CtrlAltTHC(), CtrlAltXHC();
 
 extern "C" void KeyDevRemCpp(CKeyDevEntry *entry)
 {
@@ -106,6 +106,8 @@ bool KeyDevInit()
                   "Cmd /Toggle Aux Font", nullptr, false);
   CtrlAltCBSetCpp('N', reinterpret_cast<uintptr_t>(CtrlAltNHC),
                   "Cmd /Next Focus Task", nullptr, true);
+  CtrlAltCBSetCpp('T', reinterpret_cast<uintptr_t>(CtrlAltTHC),
+                  "Cmd /Terminal Window", nullptr, false);
   CtrlAltCBSetCpp('X', reinterpret_cast<uintptr_t>(CtrlAltXHC),
                   "Cmd /Kill Focused Task", nullptr, true);
   return KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDInputFilterPutKeyHC),
@@ -267,6 +269,22 @@ extern "C" void CtrlAltNCpp(int64_t)
   __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_TAB, __ATOMIC_RELAXED);
 }
 
+static uint32_t pending_terminals;
+
+extern "C" void CtrlAltTCpp(int64_t)
+{
+  __atomic_fetch_add(&pending_terminals, 1, __ATOMIC_RELAXED);
+}
+
+void StartPendingTerminals()
+{
+  if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER))
+    return;
+  auto count = __atomic_exchange_n(&pending_terminals, 0, __ATOMIC_RELAXED);
+  while (count--)
+    UserCpp(nullptr, 0, nullptr);
+}
+
 extern "C" void CtrlAltXCpp(int64_t)
 {
   __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_X, __ATOMIC_RELAXED);
@@ -279,7 +297,7 @@ void KbdCtrlAltKey(int64_t sc)
     CtrlAltDel(sc);
     return;
   }
-  auto ch = code == SC_TAB ? 'n' : ScanCode2CharCpp(code);
+  auto ch = code == SC_ESC ? 't' : code == SC_TAB ? 'n' : ScanCode2CharCpp(code);
   if (ch < 'a' || ch > 'z' || !keydev.fp_ctrl_alt_cbs)
     return;
   auto i = ch - 'a';
