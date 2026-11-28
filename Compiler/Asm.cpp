@@ -736,7 +736,7 @@ private:
   void AsmTableMatch(CAsmTableIns &best, const CInst &ins, const CAsmArg &a,
                      const CAsmArg &b, unsigned argc) const
   {
-    if ((!ins.arg1) != (!argc) || (!ins.arg2) != (argc < 2) ||
+    if (!ins.opcode_cnt || (!ins.arg1) != (!argc) || (!ins.arg2) != (argc < 2) ||
         (argc && !AsmMatchArg(a, ins.arg1)) ||
         (argc == 2 && !AsmMatchArg(b, ins.arg2)) ||
         (mode == 64 && (ins.flags & IEF_NOT_IN_64_BIT)) ||
@@ -830,7 +830,12 @@ private:
   bool PrsTableInst(const CHashOpcode &op)
   {
     auto *forms = AsmInstEntries(op);
-    unsigned argc = !!forms[0].arg1 + !!forms[0].arg2;
+    unsigned first = 0;
+    while (first < op.inst_entry_cnt && !forms[first].opcode_cnt)
+      first++;
+    if (first == op.inst_entry_cnt)
+      return false;
+    unsigned argc = !!forms[first].arg1 + !!forms[first].arg2;
     CAsmArg a, b;
     if ((argc && !PrsAsmArg(a)) || (argc == 2 && (!Eat(',') || !PrsAsmArg(b))))
       return false;

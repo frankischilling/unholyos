@@ -10,11 +10,8 @@ struct CUAsmGlbls
   uint64_t ins64_arg_mask,signed_arg_mask,mem_arg_mask;
 };
 static CUAsmGlbls uasm;
-
-static unsigned InstKey(const CInst &ins)
-{
-  return ins.opcode[0];
-}
+constexpr uint64_t INS64_ARG_MASK =
+    0x0880888880ULL | (1ULL << ARGT_ST0) | (1ULL << ARGT_STI);
 
 static const CHashOpcode &InstOwner(const CInst &ins)
 {
@@ -23,19 +20,46 @@ static const CHashOpcode &InstOwner(const CInst &ins)
       ins.ins_entry_num*sizeof(CInst)-offsetof(CHashOpcode,ins));
 }
 
-static void InstSort(const CInst **table,size_t count)
+static unsigned InstOpcodeCount(const CInst &ins)
 {
-  // Stable ordering within each first-opcode group preserves the source
-  // order of equivalent immediate forms in a dictionary entry.
-  for (size_t i=1;i<count;++i) {
-    auto *ins=table[i];
-    size_t j=i;
-    while (j && InstKey(*table[j-1])>InstKey(*ins)) {
-      table[j]=table[j-1];
-      --j;
-    }
-    table[j]=ins;
-  }
+  return ins.opcode_cnt - bool(ins.flags & IEF_STI_LIKE);
+}
+
+static bool InstHasArg(const CInst &ins, uint64_t mask)
+{
+  return (mask >> ins.arg1 & 1) || (mask >> ins.arg2 & 1);
+}
+
+static bool InstImm64(const CInst &ins)
+{
+  return ins.arg2 == ARGT_IMM64 || ins.arg2 == ARGT_UIMM64;
+}
+
+static int64_t InstEntriesCompare(const void *a, const void *b)
+{
+  const auto &one = **static_cast<const CInst *const *>(a);
+  const auto &two = **static_cast<const CInst *const *>(b);
+  const auto count1 = InstOpcodeCount(one), count2 = InstOpcodeCount(two);
+  unsigned i = 0;
+  for (; i < count1 && i < count2; i++)
+    if (int diff = one.opcode[i] - two.opcode[i])
+      return diff;
+  if (count1 != count2)
+    return int(count1) - int(count2);
+  if ((one.flags & IEF_STI_LIKE) && (two.flags & IEF_STI_LIKE))
+    return one.opcode[i] - two.opcode[i];
+  if (int diff = (one.flags & IEF_STI_LIKE) - (two.flags & IEF_STI_LIKE))
+    return diff;
+  if (int diff = one.slash_val - two.slash_val)
+    return diff;
+  if (int diff = (one.flags & IEF_OP_SIZE32) - (two.flags & IEF_OP_SIZE32))
+    return diff;
+  if (int diff =
+          InstHasArg(one, INS64_ARG_MASK) - InstHasArg(two, INS64_ARG_MASK))
+    return diff;
+  if (int diff = (one.flags & IEF_48_REX) - (two.flags & IEF_48_REX))
+    return diff;
+  return InstImm64(one) - InstImm64(two);
 }
 
 bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
@@ -44,7 +68,7 @@ bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
     return true;
   CUAsmGlbls next;
   MemSet(&next,0,sizeof(next));
-  next.ins64_arg_mask=0x0880888880ULL|(1ULL<<ARGT_ST0)|(1ULL<<ARGT_STI);
+  next.ins64_arg_mask=INS64_ARG_MASK;
   next.signed_arg_mask=0xFE;
   next.mem_arg_mask=0xFULL<<ARGT_M8;
   for (int64_t i=0;i<=hash.mask;++i)
@@ -83,8 +107,8 @@ bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
             next.table_64[b++]=&ins[j];
         }
       }
-  InstSort(next.table_16_32,a);
-  InstSort(next.table_64,b);
+  QSortNative(next.table_16_32,a,sizeof(CInst *),InstEntriesCompare);
+  QSortNative(next.table_64,b,sizeof(CInst *),InstEntriesCompare);
   uasm=next;
   return true;
 }
@@ -154,8 +178,8 @@ static CUiPrefix UiPrefixes(CUiReader &r,unsigned size)
       case 0x26: p.segment="ES:"; break;
       case 0x64: p.segment="FS:"; break;
       case 0x65: p.segment="GS:"; break;
-      case 0x66: p.op_size=size==16?32:16; break;
-      case 0x67: p.addr_size=size==16?32:size==32?16:32; break;
+      case 0x66: p.op_size=p.op_size==16?32:16; break;
+      case 0x67: p.addr_size=p.addr_size==16?32:16; break;
       default:
         if (size!=64 || byte<0x40 || byte>0x4F)
           return p;
@@ -171,11 +195,6 @@ static CUiPrefix UiPrefixes(CUiReader &r,unsigned size)
 static bool UiMem(unsigned a)
 {
   return a>=ARGT_RM8 && a<=ARGT_M64;
-}
-
-static bool UiMemOnly(unsigned a)
-{
-  return a>=ARGT_M8 && a<=ARGT_M64;
 }
 
 static bool UiReg(unsigned a)
@@ -198,99 +217,98 @@ static bool UiSupported(unsigned a)
          (a>=ARGT_SREG && a<=ARGT_STI);
 }
 
-static bool UiNamed(const CInst &ins,const char *name)
+static int InstSearchCompare(const CInst &ins, const CUiReader &r,
+                             unsigned opsize)
 {
-  const char *s=InstOwner(ins).hash.str;
-  while (*s && *s==*name) { ++s; ++name; }
-  return *s==*name;
-}
+  const unsigned count = InstOpcodeCount(ins);
+  const uint8_t *code = r.start + r.pos;
+  const auto available = r.cap - r.pos;
+  for (unsigned i = 0; i < count; i++) {
+    if (i >= available)
+      return -1;
+    unsigned op = code[i];
+    if (i + 1 == ins.opcode_cnt && (ins.flags & IEF_PLUS_OPCODE))
+      op &= 0xF8;
+    if (int diff = int(op) - ins.opcode[i])
+      return diff;
+  }
 
-static int InstMatch(const CInst &ins,const CUiReader &r,const CUiPrefix &p)
-{
-  if (!ins.opcode_cnt || ins.opcode_cnt>r.cap-r.pos ||
-      !UiSupported(ins.arg1) || !UiSupported(ins.arg2))
+  const unsigned arg1 = ins.arg1, arg2 = ins.arg2;
+  const auto slash = ins.uasm_slash_val;
+  const bool wide =
+      InstHasArg(ins, uasm.ins64_arg_mask) || (ins.flags & IEF_48_REX);
+  const bool want_wide = opsize == 64 || arg1 == ARGT_M64 || arg2 == ARGT_M64;
+  if (slash <= 7 || slash == SV_I_REG || slash == SV_STI_LIKE) {
+    if (count >= available)
+      return -1;
+    const auto modrm = code[count];
+    if (slash >= SV_I_REG) {
+      const auto last = ins.opcode[ins.opcode_cnt - 1];
+      const int diff = (modrm >> 3) - (last >> 3);
+      return diff || slash == SV_I_REG ? diff : modrm - last;
+    }
+    if (InstHasArg(ins, uasm.mem_arg_mask) && (modrm >> 6) == 3)
+      return 1;
+    if (const int diff = (modrm >> 3 & 7) - ins.slash_val)
+      return diff;
+  }
+  if (opsize == 16 && (ins.flags & IEF_OP_SIZE32))
     return -1;
-  unsigned modrm_pos=r.pos+ins.opcode_cnt;
-  for (unsigned i=0;i<ins.opcode_cnt;++i) {
-    auto v=r.start[r.pos+i];
-    if (i+1==ins.opcode_cnt && (ins.flags&IEF_PLUS_OPCODE))
-      v&=0xF8;
-    if (v!=ins.opcode[i]) return -1;
-  }
-  const bool mem=UiMem(ins.arg1)||UiMem(ins.arg2);
-  uint8_t modrm=0;
-  if (mem) {
-    if (modrm_pos>=r.cap) return -1;
-    modrm=r.start[modrm_pos];
-    if (ins.slash_val<8 && (modrm>>3&7)!=ins.slash_val)
-      return -1;
-    if ((UiMemOnly(ins.arg1)||UiMemOnly(ins.arg2)) && (modrm>>6)==3)
-      return -1;
-    if (ins.slash_val==SV_NONE && (ins.opcode[0]==0xC6 || ins.opcode[0]==0xC7)
-        && (modrm>>3&7))
-      return -1;
-  }
-  bool floating=ins.arg1==ARGT_ST0 || ins.arg1==ARGT_STI ||
-                ins.arg2==ARGT_ST0 || ins.arg2==ARGT_STI ||
-                (ins.flags&IEF_STI_LIKE);
-  bool wide=ins.arg1==ARGT_R64 || ins.arg2==ARGT_R64 ||
-            ins.arg1==ARGT_RM64 || ins.arg2==ARGT_RM64 ||
-            ins.arg1==ARGT_RAX || ins.arg2==ARGT_RAX ||
-            (ins.flags&IEF_48_REX);
-  unsigned op=p.op_size;
-  const bool implicit64=p.seg_size==64 && op==32 &&
-      (UiNamed(ins,"PUSH") || UiNamed(ins,"POP") ||
-       UiNamed(ins,"CALL") || UiNamed(ins,"JMP")) && wide;
-  bool short_rex=(ins.flags&IEF_REX_ONLY_R8_R15) && p.rex &&
-                 !(p.rex&8) && wide;
-  if (!floating) {
-    if (p.seg_size!=64 && (wide || (ins.flags&IEF_48_REX))) return -1;
-    if ((ins.flags&IEF_OP_SIZE16) && op!=16) return -1;
-    if ((ins.flags&IEF_OP_SIZE32) && op==16) return -1;
-    if (wide && op!=64 && !implicit64 && !short_rex) return -1;
-    if (op==64 && !wide && (ins.flags&IEF_OP_SIZE32) &&
-        (ins.size1==32 || ins.size2==32) &&
-        !(ins.arg1==ARGT_REL32 || ins.arg2==ARGT_REL32 ||
-          ins.arg1==ARGT_IMM32 || ins.arg1==ARGT_UIMM32))
-      return -1;
-  }
-  int score=int(ins.opcode_cnt)*128;
-  if (!(ins.flags&IEF_PLUS_OPCODE)) score+=32;
-  if (mem && ins.slash_val<8) score+=16;
-  if (wide && (op==64 || implicit64 || short_rex)) score+=8;
-  if (op==64 && (ins.flags&IEF_REX_ONLY_R8_R15) && !short_rex &&
-      !(UiNamed(ins,"PUSH")||UiNamed(ins,"POP")||UiNamed(ins,"CALL")))
-    score-=12;
-  // The reference unassembler chooses signed immediate forms when
-  // the dictionary has otherwise identical signed and unsigned entries.
-  if ((ins.arg1>=ARGT_IMM8 && ins.arg1<=ARGT_IMM64) ||
-      (ins.arg2>=ARGT_IMM8 && ins.arg2<=ARGT_IMM64)) ++score;
-  return score;
+  if (opsize != 16 && (ins.flags & IEF_OP_SIZE16))
+    return 1;
+  if (!want_wide)
+    return wide ? -1 : 0;
+  if (wide)
+    return 0;
+  if (slash >= SV_R_REG && arg2 == ARGT_NONE && arg1 >= ARGT_IMM8 &&
+      arg1 <= ARGT_UIMM64)
+    return 0;
+  return 1;
 }
 
-static const CInst *InstEntryFind(const CUiReader &r,const CUiPrefix &p)
+static const CInst *InstTableFind(const CInst *const *table, size_t count,
+                                  const CUiReader &r, unsigned opsize)
 {
-  if (!r.okay || r.pos>=r.cap) return nullptr;
-  auto **table=p.seg_size==64?uasm.table_64:uasm.table_16_32;
-  auto count=p.seg_size==64?uasm.table_64_entries:uasm.table_16_32_entries;
-  const CInst *best=nullptr;
-  int score=-1;
-  const unsigned key=r.start[r.pos];
-  unsigned keys[]{key,key&0xF8};
-  for (unsigned k=0;k<2;++k) {
-    if (k && keys[0]==keys[1]) break;
-    size_t lo=0,hi=count;
-    while (lo<hi) {
-      auto mid=lo+(hi-lo)/2;
-      if (InstKey(*table[mid])<keys[k]) lo=mid+1;
-      else hi=mid;
-    }
-    for (;lo<count && InstKey(*table[lo])==keys[k];++lo) {
-      auto n=InstMatch(*table[lo],r,p);
-      if (n>score) { score=n; best=table[lo]; }
-    }
+  size_t i = 0, j = count - 1;
+  for (;;) {
+    const auto k = (i + j) >> 1;
+    const auto *entry = table[k];
+    const int order = InstSearchCompare(*entry, r, opsize);
+    if (order > 0) {
+      if (k == i)
+        return table[j];
+      i = k;
+    } else if (order < 0) {
+      if (k - i <= 1)
+        return table[i];
+      j = k;
+    } else
+      return entry;
   }
-  return best;
+}
+
+static const CInst *InstEntryFind(const CUiReader &r, const CUiPrefix &p)
+{
+  if (!r.okay || r.pos >= r.cap)
+    return nullptr;
+  auto **table = p.seg_size == 64 ? uasm.table_64 : uasm.table_16_32;
+  auto count =
+      p.seg_size == 64 ? uasm.table_64_entries : uasm.table_16_32_entries;
+  if (!count)
+    return nullptr;
+  auto *entry = InstTableFind(table, count, r, p.op_size);
+  if (p.op_size == 32 && p.seg_size == 64) {
+    const auto *wide = InstTableFind(table, count, r, 64);
+    const bool xor_like =
+        (wide->flags & IEF_REX_XOR_LIKE) && r.pos + 1 < r.cap &&
+        ((r.start[r.pos + 1] >> 3) & 7) == (r.start[r.pos + 1] & 7);
+    if ((wide != entry && (wide->flags & IEF_REX_ONLY_R8_R15)) || xor_like)
+      entry = wide;
+  }
+  if (!entry->opcode_cnt || entry->opcode_cnt > r.cap - r.pos ||
+      !UiSupported(entry->arg1) || !UiSupported(entry->arg2))
+    return nullptr;
+  return entry;
 }
 
 static void UiRegName(CUiOut &out,unsigned reg,unsigned size,bool rex)
@@ -301,6 +319,8 @@ static void UiRegName(CUiOut &out,unsigned reg,unsigned size,bool rex)
       {"EAX","ECX","EDX","EBX","ESP","EBP","ESI","EDI"},
       {"RAX","RCX","RDX","RBX","RSP","RBP","RSI","RDI"}};
   static constexpr const char *low_rex[]{"RSPu8","RBPu8","RSIu8","RDIu8"};
+  if (reg>=16)
+    return;
   if (reg>=8) {
     out.Ch('R');
     if (reg>=10) out.Ch('1');
@@ -327,59 +347,58 @@ static int64_t UiSigned(uint64_t value,unsigned bytes)
   return int64_t(value);
 }
 
-static void UiMemory(CUiOut &out,CUiReader &r,const CUiPrefix &p,
-                     unsigned mod,unsigned rm,unsigned size,unsigned tail)
+static void UiMemory(CUiOut &out, CUiReader &r, const CUiPrefix &p,
+                     unsigned mod, unsigned rm, unsigned size, unsigned tail)
 {
-  if (mod==3) {
-    UiRegName(out,rm,size,p.rex!=0);
-    return;
-  }
   out.Text(p.segment);
-  unsigned base=rm,index=4,scale=1;
-  bool sib=p.addr_size!=16 && (rm&7)==4;
+  if (mod == 3) {
+    UiRegName(out, rm, size, p.rex != 0);
+    return;
+  }
+
+  unsigned base = rm, index = 4, scale = 1;
+  const bool sib = (rm & 7) == 4;
   if (sib) {
-    auto s=r.Read();
-    base=(s&7)+((p.rex&1)?8:0);
-    index=(s>>3&7)+((p.rex&2)?8:0);
-    scale=1u<<(s>>6);
+    auto s = r.Read();
+    base = (s & 7) + ((p.rex & 1) ? 8 : 0);
+    index = (s >> 3 & 7) + ((p.rex & 2) ? 8 : 0);
+    scale = 1u << (s >> 6);
   }
-  if (p.addr_size==16) {
-    static constexpr const char *ea[]{"BX+SI","BX+DI","BP+SI","BP+DI",
-                                      "SI","DI","BP","BX"};
-    if (!mod && (rm&7)==6) {
-      out.Ch('['); out.Hex(r.Read(2)); out.Ch(']');
-    } else {
-      if (mod) out.Hex(r.Read(mod==1?1:2),mod==1?2:4);
-      out.Ch('['); out.Text(ea[rm&7]); out.Ch(']');
-    }
-    return;
-  }
-  if (!mod && (base&7)==5) {
-    auto disp=r.Read(4);
-    if (!sib) {
-      if (p.addr_size==64)
-        disp=uint64_t(int64_t(int32_t(disp)))+
-             reinterpret_cast<uintptr_t>(r.start)+r.pos+tail;
-      out.Ch('['); out.Hex(disp); out.Ch(']');
-      return;
-    }
-    out.Hex(disp,8);
+  if (mod)
+    out.Hex(r.Read(mod == 1 ? 1 : 4), mod == 1 ? 2 : 8);
+
+  if (!mod && (rm & 7) == 5) {
+    uint64_t disp = int64_t(int32_t(r.Read(4)));
+    if (p.seg_size == 64)
+      disp += reinterpret_cast<uintptr_t>(r.start) + r.pos + tail;
     out.Ch('[');
-    if (index!=4) {
-      UiRegName(out,index,p.addr_size,p.rex!=0);
-      out.Ch('*'); out.Ch('0'+scale);
-    } else out.Ch('0');
+    out.Hex(disp);
     out.Ch(']');
-    return;
+  } else if (sib) {
+    const unsigned addr = p.seg_size == 64 ? 64 : 32;
+    if (!mod && base == 5) {
+      out.Hex(r.Read(4), 8);
+      out.Ch('[');
+      UiRegName(out, index, addr, p.rex != 0);
+      out.Ch('*');
+      out.Ch('0' + scale);
+      out.Ch(']');
+    } else {
+      out.Ch('[');
+      UiRegName(out, base, addr, p.rex != 0);
+      if (index != 4) {
+        out.Ch('+');
+        UiRegName(out, index, addr, p.rex != 0);
+        out.Ch('*');
+        out.Ch('0' + scale);
+      }
+      out.Ch(']');
+    }
+  } else {
+    out.Ch('[');
+    UiRegName(out, rm, p.addr_size, p.rex != 0);
+    out.Ch(']');
   }
-  if (mod) out.Hex(r.Read(mod==1?1:4),mod==1?2:8);
-  out.Ch('[');
-  UiRegName(out,base,p.addr_size,p.rex!=0);
-  if (sib && index!=4) {
-    out.Ch('+'); UiRegName(out,index,p.addr_size,p.rex!=0);
-    out.Ch('*'); out.Ch('0'+scale);
-  }
-  out.Ch(']');
 }
 
 static size_t UiDecode(char *buf,size_t cap,const uint8_t *rip,size_t available,
@@ -393,14 +412,15 @@ static size_t UiDecode(char *buf,size_t cap,const uint8_t *rip,size_t available,
   if (ins) {
     const auto &op=InstOwner(*ins);
     r.pos+=ins->opcode_cnt;
-    unsigned plus=0,reg=0,rm=0,mod=0;
+    unsigned plus=REG_NONE,reg=REG_NONE,rm=0,mod=0;
     if (ins->flags&IEF_PLUS_OPCODE)
-      plus=(rip[r.pos-1]&7)+((p.rex&1)?8:0);
+      plus=rip[r.pos-1]-ins->opcode[ins->opcode_cnt-1]+((p.rex&1)?8:0);
     bool mem=UiMem(ins->arg1)||UiMem(ins->arg2);
     if (mem) {
       auto b=r.Read();
       mod=b>>6; rm=(b&7)+((p.rex&1)?8:0);
-      reg=(b>>3&7)+((p.rex&4)?8:0);
+      if (ins->slash_val>=8)
+        reg=(b>>3&7)+((p.rex&4)?8:0);
     }
     unsigned args[]{ins->arg1,ins->arg2},sizes[]{ins->size1,ins->size2};
     char operands[2][128];
@@ -456,8 +476,7 @@ static size_t UiDecode(char *buf,size_t cap,const uint8_t *rip,size_t available,
       return r.pos;
     }
   }
-  // A malformed or unsupported form must not invent an instruction or
-  // stall U/Un. Preserve the byte and continue at the following address.
+  // Keep the byte walk moving when the selected form cannot be decoded.
   jump=-1;
   if (!available) { out.Finish(); return 0; }
   out.Text("DU8\t"); out.Hex(*rip,2); out.Ch('\n'); out.Finish();

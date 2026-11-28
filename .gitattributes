@@ -10,6 +10,7 @@ Linux/Fixtures/FunSegCacheProbe.HC text eol=lf
 Linux/Fixtures/StackProbe.HC text eol=lf
 Linux/Fixtures/RawVGAProbe.HC text eol=lf
 Linux/Fixtures/RawReportProbe.HC text eol=lf
+Linux/Fixtures/UAsmOrderProbe.HC text eol=lf
 Linux/Fixtures/NativeSourceMapProbe.HC text eol=lf
 Linux/Fixtures/ACDictGen.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Linux/Fixtures/DictionaryGenInput.DD text eol=lf

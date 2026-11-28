@@ -4245,25 +4245,31 @@ branch destinations and the full line's byte display. They include REX
 registers, SIB, signed immediate formatting, RIP-relative addressing,
 stack instructions and x87 operations.
 
-The native companion produces `UAsm native 3F`, checking unknown-opcode
-progress, operand-size prefixes, 64-bit immediates, instruction-count and
-byte-range walks, and a truncated encoding at the byte-range limit. The
-guest AOT fixture compiles with result 0, produces `UAsm probe FFF` and
-loads with result 1, exercising the public compiler-module symbol binding.
+The native companion produces `UAsm native 3F`. It checks the
+nearest-entry decode, operand-size prefixes, 64-bit immediates, and
+instruction-count and byte-range walks. Decoding a truncated final
+instruction advances by one byte. The guest AOT fixture compiles with
+result 0, produces `UAsm probe FFF` and loads with result 1.
+
+`UAsmOrderProbe.HC` compares 34 decoded strings and instruction lengths
+across 16-, 32-, and 64-bit modes. It covers `XCHG` operand order,
+`WAIT`/`FWAIT`, signed and unsigned `MOV` forms, repeated size
+prefixes, and the reference's nearest-entry choices. Both native builds
+use `uasm-test.iso`. All guests run QEMU 8.2.2 with `pc`, `qemu64`,
+one vCPU, and 512 MiB. The reference run uses GDB to upload the fixture.
 
 ```sh
 make -j6 test-uasm
 make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-uasm
 build/Linux/TestBoot --uasm-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/uasm-reference
+build/Linux/TestBoot --uasm-order-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/uasm-order-reference
 ```
 
 The compiler loader contract now includes `Ui`, `U` and `Un` among its
-twelve public HolyC entry points. The reference comparison covers the
-selected 64-bit encodings only. It does not establish complete decoder,
-formatting, source-link or debugger parity, or compatibility for every
-16/32-bit instruction. `Un` deliberately bounds decoding by the given
-byte range, including at a partial final instruction.
+twelve public HolyC entry points. Operand families and source-link
+formatting beyond the fixtures remain unverified.
 
 ## Original Adam math source
 
@@ -5163,9 +5169,8 @@ build/gcc/Linux/TestBoot --raw-reports-reference qemu-system-x86_64 \
 
 The native images are `build/gcc/raw-report-test.iso` and
 `build/clang/raw-report-test.iso`. The tests use the same QEMU
-configuration as the raw VGA probe above. Instruction names come
-from `Ui`. The pinned `Compiler/UAsm.HC` reports opcode `0x90` as
-`XCHG U32 EAX,U32 EAX`. The current `Compiler/UAsm.cpp` reports `NOP`.
+configuration as the raw VGA probe above. The register panel gets
+instruction names from the compiler module's `Ui` entry.
 
 ## Subsystem map
 

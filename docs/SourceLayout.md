@@ -267,16 +267,19 @@ migration restores the listed fields and registration inputs; shared
 compiler ownership, `CCmpGlbls`, `CmpFillTables` and `cmp.ic_nop`
 remain unfinished.
 
-`Compiler/UAsm.cpp` builds separate 16/32-bit and 64-bit instruction
-views from the non-alias entries of the original opcode dictionary.
-`Ui` resolves prefixes, opcode extensions, registers, ModR/M and SIB
-operands, immediate values and relative destinations for the supported
-forms. `U` walks an instruction count and `Un` walks a byte range;
-unsupported or truncated encodings advance by one byte. Their typed
-headers and stack adapters use the existing compiler module ABI. These
-are partial translations of the reference disassembler: complete
-selection rules, operand families, 16/32-bit behavior, source links
-and debugger presentation remain to be verified or implemented.
+`Compiler/UAsm.cpp` follows `Compiler/UAsm.HC` to build separate
+16/32-bit and 64-bit views of the opcode dictionary, sort them, and
+choose an entry with a binary search. The leading comma in
+`OPCODE REP_OUTSB` contributes an empty entry to the sort. The
+assembler skips that entry when encoding an instruction. The
+disassembler preserves the table's tie order, including the `XCHG`
+forms selected for `0x90` and the position of `FWAIT`.
+
+`Ui` formats the supported ModR/M, SIB, register and immediate operands.
+`U` walks an instruction count and `Un` walks a byte range. If the
+selected entry needs bytes beyond that range or uses an unimplemented
+operand form, decoding emits `DU8` and advances one byte. Remaining
+operand families and source-link formatting need coverage.
 
 The primitive probe checks selected record fields and pointer
 companions. Its original comparison at `24030d55` preceded the class

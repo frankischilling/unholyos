@@ -1768,6 +1768,7 @@ bool LoadKernel(CTask &task)
       {"__unholyos_sysv.HashAdd", reinterpret_cast<uintptr_t>(HashAdd)},
       {"__unholyos_sysv.HashDel", reinterpret_cast<uintptr_t>(HashDel)},
       {"__unholyos_sysv.HashFind", reinterpret_cast<uintptr_t>(HashFind)},
+      {"__unholyos_sysv.QSortNative", reinterpret_cast<uintptr_t>(QSortNative)},
       {"__unholyos_sysv.HashRemove", reinterpret_cast<uintptr_t>(HashRemove)},
       {"__unholyos_sysv.HashSingleTableFind",
        reinterpret_cast<uintptr_t>(HashSingleTableFind)},
