@@ -1909,6 +1909,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CCntsGlbls",
                                        "CHash",
                                        "CHashGeneric",
+                                       "CDbgInfo",
                                        "CHashSrcSym",
                                        "CHashDefineStr",
                                        "CHashTable",
@@ -1983,7 +1984,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 99);
+  static_assert(class_count == 100);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -2040,6 +2041,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 80, "Startup CProgress record has the wrong size");
           if (name == "CDocEntryBase")
             Check(block[8] == 88, "Startup CDocEntryBase record has the wrong size");
+          if (name == "CDbgInfo")
+            Check(block[8] == 12, "Startup CDbgInfo record has the wrong size");
           if (name == "CSoundEffectFrame")
             Check(block[8] == 14,
                   "Startup CSoundEffectFrame record has the wrong size");
@@ -2265,7 +2268,26 @@ private:
               !(uint16_t(fun[10] >> 48) & 0x3001) &&
               bool(fun[2] & 0x01000000) == (name != "TaskRepTask"),
           "Adam function did not retain its original source and definition");
-    Allocation(fun[19], 0);
+    const auto code_size = Allocation(fun[19], 0);
+    const auto map = fun[5];
+    Check(map, "Adam function has no source line table");
+    const auto range = Read<1>(map)[0];
+    const uint64_t min = uint32_t(range), max = range >> 32;
+    Check(min && max >= min, "Invalid Adam source line range");
+    const auto lines = max - min + 1;
+    Allocation(map, 1, 8 + (lines + 1) * 4);
+    auto address = [&](uint64_t index) {
+      const auto pair = Read<1>(map + 8 + (index / 2) * 8)[0];
+      return uint32_t(pair >> ((index % 2) * 32));
+    };
+    const uint64_t first = address(0), end = address(lines);
+    Check(first == fun[19] && end > first && end - first <= code_size,
+          "Adam source line table has the wrong code extent");
+    for (uint64_t i = 0; i < lines; i++) {
+      const auto addr = address(i);
+      Check(!addr || (addr >= first && addr < end),
+            "Adam source line points outside its function");
+    }
   }
 
   void StartupDefine(const std::array<uint64_t, 11> &def)
@@ -2344,14 +2366,14 @@ private:
             String(fun[3]);
             String(fun[4]);
             String(fun[6]);
-            Check(!fun[5] && !fun[7] && !fun[20],
+            Check(!fun[7] && !fun[20],
                   "Unexpected Adam function relocation metadata");
             Members(fun[11], 0);
             if (fun[3])
               SourceFunction(ReadGuestName(vm, fun[1]), fun);
             else
-              Check((uint16_t(fun[10] >> 48) & 0x2000) && fun[19],
-                    "Adam runtime header is not bound");
+              Check((uint16_t(fun[10] >> 48) & 0x2000) && fun[19] && !fun[5],
+                    "Adam runtime header is unbound or has a source map");
           } else if (type == 8) {
             Check(!classes, "Typed global in the wrong Adam table");
             Allocation(address, 1, 136);
