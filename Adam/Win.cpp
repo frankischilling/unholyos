@@ -3,6 +3,7 @@
 #include "Gr/GrExt.hpp"
 #include "Menu.hpp"
 #include "Ctrls/CtrlsA.hpp"
+#include "DolDoc/DolDoc.hpp"
 
 #include <bit>
 
@@ -86,6 +87,55 @@ static void DrawProgressBars(CDC *dc)
       Free(st);
     }
   }
+}
+
+static CTask *ext_ASCII_task;
+extern "C" void ExtendedASCIIHC();
+extern "C" void CtrlAltAHC();
+extern "C" void PostMsgCpp(CTask *task, int64_t msg_code, int64_t arg1,
+                          int64_t arg2, int64_t flags);
+
+extern "C" void ExtendedASCIICpp(int64_t)
+{
+  auto *doc = DocNewCpp(nullptr, nullptr);
+  if (!doc)
+    return;
+  constexpr char header[] = "Sel Char and Press <ESC>\n$LTBLUE$";
+  DocPutS(*doc, header, sizeof(header) - 1);
+  for (uint64_t i = 0; i < 256; ++i) {
+    if (i >= CH_SHIFT_SPACE && i != 0x7F) {
+      char literal[]{char(i), 0};
+      const char *label = literal;
+      switch (i) {
+        case CH_SHIFT_SPACE: label = R"(\x1F)"; break;
+        case '$': label = R"(\x24)"; break;
+        case '"': label = R"(\")"; break;
+        case '\\': label = R"(\\)"; break;
+      }
+      const uint64_t args[]{reinterpret_cast<uintptr_t>(label), i};
+      DocPrintCpp(doc, R"($MU-UL,"%s",LE=%d$)", 2, args);
+    } else
+      DocPutS(*doc, " ", 1);
+    if ((i & 15) == 15)
+      DocPutS(*doc, "\n", 1);
+  }
+  const auto ch = PopUpMenuCpp(doc, 0);
+  DocDelCpp(doc);
+  if (ch >= 0)
+    PostMsgCpp(ext_ASCII_task, MSG_KEY_DOWN_UP, ch, Char2ScanCodeCpp(ch, 0), 0);
+}
+
+extern "C" void CtrlAltACpp(int64_t)
+{
+  if ((ext_ASCII_task = sys_focus_task))
+    SpawnCpp(reinterpret_cast<uintptr_t>(ExtendedASCIIHC), nullptr, nullptr, -1,
+             nullptr, 0, JOBF_ADD_TO_QUE);
+}
+
+void WinInit()
+{
+  CtrlAltCBSetCpp('A', reinterpret_cast<uintptr_t>(CtrlAltAHC),
+                  "Cmd /Extended ASCII", nullptr, false);
 }
 
 extern "C" CTask *WinRefocusCpp(CTask *task)

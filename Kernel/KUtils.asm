@@ -201,6 +201,7 @@ GLOBAL Char2ScanCodeHC,ScanCode2CharHC,KbdTypeMaticHC,PutKeyHC,KbdMsEvtTimeHC
 GLOBAL KeyDescSetHC,KeyDevAddHC,KeyDevRemHC
 GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
 GLOBAL CtrlAltNHC,CtrlAltTHC,CtrlAltVHC,CtrlAltXHC,CtrlAltZHC
+GLOBAL CtrlAltAHC,ExtendedASCIIHC
 GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
 GLOBAL KDDocPutKeyHC,KDDocPutSHC
 GLOBAL GridInitHC,MsSetHC
@@ -269,6 +270,7 @@ EXTERN Char2ScanCodeCpp,ScanCode2CharCpp,KbdTypeMaticCpp,PutKeyCpp,KbdMsEvtTimeC
 EXTERN KeyDescSetCpp,KeyDevAddCpp,KeyDevRemCpp
 EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
 EXTERN CtrlAltNCpp,CtrlAltTCpp,CtrlAltVCpp,CtrlAltXCpp,CtrlAltZCpp
+EXTERN CtrlAltACpp,ExtendedASCIICpp
 EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
 EXTERN KDDocPutKeyCpp,KDDocPutSCpp
 EXTERN GridInitCpp,MsSetCpp
@@ -685,6 +687,8 @@ HOLYC_CPP CtrlAltTHC,CtrlAltTCpp,1
 HOLYC_CPP CtrlAltVHC,CtrlAltVCpp,1
 HOLYC_CPP CtrlAltXHC,CtrlAltXCpp,1
 HOLYC_CPP CtrlAltZHC,CtrlAltZCpp,1
+HOLYC_CPP CtrlAltAHC,CtrlAltACpp,1
+HOLYC_CPP ExtendedASCIIHC,ExtendedASCIICpp,1
 HOLYC_CPP KDInputFilterPutKeyHC,KDInputFilterPutKeyCpp,2,1
 HOLYC_CPP KDInputFilterPutSHC,KDInputFilterPutSCpp,1,1
 HOLYC_CPP KDRawPutKeyHC,KDRawPutKeyCpp,2,1
