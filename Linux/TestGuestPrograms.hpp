@@ -555,8 +555,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
       std::cout << "Preserved the video base and inputs after failed writes\n";
     }
     vm.ResetDeadline(45s);
-    cmd(R"("WPF %X %X %X\n",&sys_focus_task,Fs,&ms.pos.x;)");
-    auto [focus, previous, mouse] = addresses("WPF ", {8, sizeof(CTask), 16});
+    cmd(R"("WPF %X %X %X\n",&sys_focus_task,Fs,sys_winmgr_task;)");
+    auto [focus, previous, manager] = addresses("WPF ", {8, sizeof(CTask), sizeof(CTask)});
+    cmd(R"("WPM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+    auto mouse = addresses("WPM ", {16, 1, 1});
     cmd("WinVert(2,20);WinVert(2,20,Fs->last_task);");
     wait([&](const Cells &cells) {
       auto screen = visible(cells);
@@ -569,19 +571,15 @@ inline void CCharacterGraphicsTest::RunPrograms()
              screen.find("___Lines___ ___Reads___") != std::string::npos;
     }, "Wallpaper did not draw its status rows");
     snapshot("wallpaper");
-    cmd("MsSet(620,466);");
-    wait([&](const Cells &) {
-      return ReadPhysical<2>(vm, mouse) == std::array<uint64_t, 2>{620, 466};
-    }, "Mouse did not reach Term");
-    MouseButton(vm, "left", true);
+    click_cell(58 * 81 + 77, mouse);
     wait([&](const Cells &) {
       auto task = ReadPhysical<1>(vm, focus)[0];
       constexpr auto ready = TASKF_IDLE | TASKF_CMD_LINE_PMT;
-      return task != previous && in_memory(task, sizeof(CTask)) &&
+      return task != previous && task != manager &&
+             in_memory(task, sizeof(CTask)) &&
              (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags), 'w')[0] &
               ready) == ready;
     }, "Term did not open a command prompt");
-    MouseButton(vm, "left", false);
     snapshot("wallpaper-terminal");
     std::cout << "Wallpaper showed system status and Term opened a new terminal\n";
     return;
