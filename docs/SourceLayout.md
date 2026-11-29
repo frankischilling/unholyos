@@ -1140,8 +1140,16 @@ The second endpoint supplies those fields at exactly one half. The
 rotated rectangle angle is blended, while ellipse and polygon angles
 come from the chosen endpoint. Incompatible element types raise
 `Graphics` as in TempleOS. UnholyOS also rejects mismatched point counts
-and frees its temporary result before raising the exception. Sprite hit
-testing and the editor remain pending.
+and frees its temporary result before raising the exception.
+
+`Adam/DolDoc/DocRecalc.cpp` follows the `DOCT_SPRITE` case in
+`DocRecalc.HC`. It uses `DCF_LOCATE_NEAREST` on the task's device-context
+alias and compares pixel distances with the text cursor candidates.
+Hidden sprites can receive the cursor, while entries marked
+`DOCEF_NO_CLICK_ON` are skipped. For a regular tag in a find-only pass,
+TempleOS exhausts the tag counter to -1. With `DOCEF_FROM_START`, that
+places the tested pixels one character after the tag. Animated mesh
+preview, scrolling tags and the sprite editor remain pending.
 
 ## Directory listing
 

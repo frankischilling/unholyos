@@ -435,51 +435,76 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
                                        : 0;
     const bool newline = type == DOCT_NEW_LINE || type == DOCT_SOFT_NEW_LINE;
     auto tab_width = ((x + 8) & ~7) - x;
-    if (find_cursor && !(entry->de_flags & DOCEF_NO_CLICK_ON) &&
-        (!(doc.flags & DOCF_FORM) || DocFormEntry(*entry)) &&
-        ((entry->de_flags & DOCEF_TAG) || newline || type == DOCT_TAB)) {
+    const bool draw_entry = screen && !(entry->de_flags & DOCEF_DONT_DRAW);
+    const bool find_entry =
+        find_cursor && !(entry->de_flags & DOCEF_NO_CLICK_ON) &&
+        (!(doc.flags & DOCF_FORM) || DocFormEntry(*entry));
+    const bool sprite = type == DOCT_SPRITE;
+    const bool border = task && (entry->de_flags & DOCEF_BORDER_PLOT) &&
+                        !(task->display_flags & DISPLAYF_NO_BORDER);
+    const auto col = x - x0, row = y - y0;
+    auto attr = entry->settings.final_u32_attr;
+    if (doc.cur_entry == entry && type != DOCT_TEXT &&
+        !(doc.flags & DOCF_DONT_HIGHLIGHT_CURSOR))
+      attr ^= 0xFF00;
+    uint64_t sprite_dist = INT64_MAX;
+    if (sprite && full->bin_data && task && gr.dc2 &&
+        (draw_entry || find_entry) && (SYS_RUN_LEVEL & RLF_VGA)) {
+      if (!sprite_dc)
+        sprite_dc = DCAliasCpp(gr.dc2, task);
+      if (sprite_dc) {
+        DCRstCpp(sprite_dc);
+        sprite_dc->flags &= ~(DCF_DONT_DRAW | DCF_LOCATE_NEAREST);
+        if (!draw_entry)
+          sprite_dc->flags |= DCF_DONT_DRAW;
+        if (find_entry)
+          sprite_dc->flags |= DCF_LOCATE_NEAREST;
+        sprite_dc->cur_x =
+            (doc.x - x0) * 8 + task->pix_left + (border_doc ? 0 : task->scroll_x);
+        sprite_dc->cur_y =
+            (doc.y - y0) * 8 + task->pix_top + (border_doc ? 0 : task->scroll_y);
+        sprite_dc->cur_z = 0;
+        sprite_dc->color.c0.color =
+            ((attr >> 12) & 15) ^ (task->text_attr >> 4);
+        sprite_dc->bkcolor = sprite_dc->color;
+        auto sprite_x = col;
+        if (entry->de_flags & DOCEF_TAG) {
+          if (!(entry->de_flags & DOCEF_FROM_START))
+            sprite_x += len;
+          else if (find_cursor && !draw_entry && !border)
+            // DocRecalc.HC subtracts the exhausted tag counter, which is -1.
+            sprite_x += int64_t(len) + 1;
+        }
+        Sprite3(*sprite_dc, sprite_x * 8, row * 8, 0, full->bin_data->data,
+                full->bin_data->size);
+        if (find_entry)
+          sprite_dist = sprite_dc->nearest_dist;
+      }
+    }
+    if (find_entry && ((entry->de_flags & DOCEF_TAG) || newline ||
+                       type == DOCT_TAB || sprite)) {
       int64_t width = type == DOCT_TAB ? tab_width : len;
       // The screen pass draws visible entries as a range. Its cursor search
       // sees their starting cell, while the explicit find pass sees each cell.
-      bool draw_range = screen && !(entry->de_flags & DOCEF_DONT_DRAW);
-      int64_t col = draw_range ? 0 : int64_t(doc.x) - x;
-      if (col < 0)
-        col = 0;
-      if (col >= width)
-        col = width ? width - 1 : 0;
-      if (col < int64_t(entry->min_col))
-        col = entry->min_col;
-      __int128 dx = int64_t(doc.x) - x - col, dy = int64_t(doc.y) - y;
+      int64_t text_col = draw_entry ? 0 : int64_t(doc.x) - x;
+      if (text_col < 0)
+        text_col = 0;
+      if (text_col >= width)
+        text_col = width ? width - 1 : 0;
+      if (text_col < int64_t(entry->min_col))
+        text_col = entry->min_col;
+      __int128 dx = int64_t(doc.x) - x - text_col, dy = int64_t(doc.y) - y;
       unsigned __int128 distance = (dx * dx + dy * dy) * 64;
+      if (sprite && sprite_dist <= distance)
+        distance = sprite_dist;
       if (distance <= best_d) {
         best_entry = entry;
         best_d = distance;
-        best_col = type == DOCT_TEXT || type == DOCT_DATA ? col : entry->min_col;
+        best_col =
+            type == DOCT_TEXT || type == DOCT_DATA ? text_col : entry->min_col;
       }
     }
-    if (screen && !(entry->de_flags & DOCEF_DONT_DRAW)) {
-      const auto col = x - x0, row = y - y0;
-      auto attr = entry->settings.final_u32_attr;
-      bool border = (entry->de_flags & DOCEF_BORDER_PLOT) &&
-                    !(task->display_flags & DISPLAYF_NO_BORDER);
-      if (doc.cur_entry == entry && type != DOCT_TEXT &&
-          !(doc.flags & DOCF_DONT_HIGHLIGHT_CURSOR))
-        attr ^= 0xFF00;
-      if (type == DOCT_SPRITE && full->bin_data && gr.dc2 &&
-          !(entry->de_flags & DOCEF_DONT_DRAW) && (SYS_RUN_LEVEL & RLF_VGA)) {
-        if (!sprite_dc)
-          sprite_dc = DCAliasCpp(gr.dc2, task);
-        if (sprite_dc) {
-          DCRstCpp(sprite_dc);
-          sprite_dc->color.c0.color =
-              ((attr >> 12) & 15) ^ (task->text_attr >> 4);
-          sprite_dc->bkcolor = sprite_dc->color;
-          auto sprite_x =
-              col - ((entry->de_flags & DOCEF_FROM_START) ? len : 0);
-          Sprite3(*sprite_dc, sprite_x * 8, row * 8, 0, full->bin_data->data,
-                  full->bin_data->size);
-        }
-      }
+    if (draw_entry) {
       if (newline) {
         TextLenAttrCpp(task, col, row, task->win_width - col,
                        uint32_t(settings.cur_text_attr) << 8);
@@ -602,7 +627,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     if (find_cursor) {
       doc.cur_entry = best_entry;
       doc.cur_col = best_col;
-      doc.best_d = best_d;
+      doc.best_d = best_d < 8 ? 0 : best_d;
     }
     doc.x = doc.cur_entry->x + doc.cur_col;
     doc.y = doc.cur_entry->y;
