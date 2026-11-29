@@ -267,7 +267,6 @@ bool GrInit1();
 bool GrInit2();
 void AMouseInit();
 void GrUpdateScrn();
-void BootTextLayer();
 extern "C" void WinZBufUpdateCpp();
 extern "C" CTask *WinRefocusCpp(CTask *task);
 extern "C" int64_t WinToTopCpp(CTask *task, uint8_t update_z_buf);

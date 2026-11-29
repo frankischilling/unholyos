@@ -1021,8 +1021,13 @@ assign depth in task queue order and track which windows remain visible.
 The bootstrap keeps its depth buffer empty until the first window update.
 The map clears cells before walking the queue, so a removed window
 leaves no stale depth even when the desktop does not fill the screen.
-`Adam/Gr/GrScrn.cpp` draws visible windows over the boot banner and
-background, then expands that text layer on the next graphics refresh.
+`Adam/Gr/GrScrn.cpp` starts the visible-window pass with the window
+manager, as in `Adam/Gr/GrScrn.HC::GrUpdateTasks`. After clearing that
+window, it calls `gr.fp_wall_paper` with the window manager's task.
+Other windows draw over the result in task order. The next graphics
+refresh expands the text layer. The bootstrap installs its kernel
+banner in this slot. TempleOS installs the status display from
+`Adam/WallPaper.HC`, which still needs translation.
 `Adam/Gr/GrTextBase.asm` clips and writes text cells.
 `Adam/Gr/GrTextBase.cpp` fills rectangles and draws the original CP437 frame.
 

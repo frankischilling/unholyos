@@ -248,11 +248,15 @@ static void GrUpdateTaskWin(CTask *task)
                   task == sys_focus_task);
   TextRectCpp(task->win_left, task->win_right, task->win_top, task->win_bottom,
               static_cast<uint32_t>(task->text_attr) << 8);
-  if (!(task->win_inhibit & WIF_SELF_DOC))
+  bool drawn = true;
+  if (task == sys_winmgr_task) {
+    if (gr.fp_wall_paper)
+      drawn = CallHolyC1Checked(gr.fp_wall_paper,
+                                reinterpret_cast<uintptr_t>(task));
+  } else if (!(task->win_inhibit & WIF_SELF_DOC))
     DocUpdateTaskDocs(task);
 
-  bool drawn = true;
-  if (TaskValidateCpp(task) && task->draw_it) {
+  if (drawn && TaskValidateCpp(task) && task->draw_it) {
     if (auto *dc = DCAliasCpp(gr.dc2, task)) {
       uint64_t result;
       drawn = CallHolyC2Checked(reinterpret_cast<uintptr_t>(task->draw_it),
@@ -289,20 +293,19 @@ static void GrUpdateTasks()
                       __ATOMIC_RELAXED) &
       1)
     WinZBufUpdateCpp();
-  BootTextLayer();
-  for (auto *task = sys_winmgr_task->next_task; task != sys_winmgr_task;
-       task = task->next_task) {
+  auto *task = sys_winmgr_task;
+  do {
     if (!TaskValidateCpp(task))
       break;
-    if (!(task->display_flags & DISPLAYF_SHOW))
-      continue;
     auto z = task->win_z_num;
-    if (!gr.highest_uncovered ||
-        gr.win_uncovered_bitmap[z >> 4] & (1 << (z & 15)))
+    if ((task->display_flags & DISPLAYF_SHOW) &&
+        (!gr.highest_uncovered ||
+         (gr.win_uncovered_bitmap[z >> 4] & (1 << (z & 15)))))
       GrUpdateTaskWin(task);
     if (!TaskValidateCpp(task))
       break;
-  }
+    task = task->next_task;
+  } while (task != sys_winmgr_task);
 }
 
 void GrUpdateScrn()

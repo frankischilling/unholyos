@@ -33,6 +33,7 @@ static_assert(sizeof(CGrGlbls) == 10507 && offsetof(CGrGlbls, dc) == 24 &&
               offsetof(CGrGlbls, win_z_buf) == 72 &&
               offsetof(CGrGlbls, win_uncovered_bitmap) == 88 &&
               offsetof(CGrGlbls, fp_final_scrn_update) == 128 &&
+              offsetof(CGrGlbls, fp_wall_paper) == 136 &&
               offsetof(CGrGlbls, fp_draw_ms) == 144 &&
               offsetof(CGrGlbls, fp_draw_grab_ms) == 152 &&
               offsetof(CGrGlbls, empty_sprite) == 160 &&
