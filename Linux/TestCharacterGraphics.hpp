@@ -168,7 +168,7 @@ enum class CDesktopTest {
   None, Progress, Debugger, UnhandledException, KeyboardShortcuts, KeyboardCallbacks,
   ExtendedASCII, MouseGrid,
   TaskShortcuts, UserTerminal,
-  RebootCall, RebootKey, RebootPrompt, DictionaryInstall,
+  RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -1383,7 +1383,8 @@ static void DriveCharacterGraphics(
     }
     return;
   }
-  if (desktop == CDesktopTest::DictionaryInstall) {
+  if (desktop == CDesktopTest::DictionaryInstall ||
+      desktop == CDesktopTest::DictionaryWriteFailure) {
     const auto expected = FileRead("Adam/AutoComplete/ACDefs.DATA");
     const auto blocks = (expected.size() + 511) / 512;
     vm.ResetDeadline(420s);
@@ -1431,7 +1432,9 @@ static void DriveCharacterGraphics(
           return std::regex_search(visible(cells), ready_count);
         },
         "The writable dictionary did not finish initialization", 10000);
-    if (visible(ready).find("DIC ready 1743D") == std::string::npos)
+    const bool write_failure = desktop == CDesktopTest::DictionaryWriteFailure;
+    if (!write_failure &&
+        visible(ready).find("DIC ready 1743D") == std::string::npos)
       throw std::runtime_error(
           "The installed dictionary did not load 95,293 words\n" +
           visible(ready));
@@ -1447,6 +1450,13 @@ static void DriveCharacterGraphics(
                  !ReadPhysical<1>(vm, progress[2], 'b')[0];
         },
         "The dictionary progress bar did not clear");
+    if (write_failure) {
+      cmd("AutoComplete(0);WinMax;");
+      cmd(R"hc(U8 *du="/Adam/AutoComplete/ACDefs.DATA";)hc");
+      cmd(R"hc("DIC kept %X %X\n",FileFind(dcz)>0,FileFind(du)==0;)hc");
+      wait_text("DIC kept 1 1");
+      return;
+    }
     cmd("AutoComplete(0);WinMax;");
     cmd(R"hc(if(FileFind(dcz)==0)"DIC removed %X\n",1;)hc");
     wait_text("DIC removed 1");

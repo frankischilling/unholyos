@@ -229,9 +229,20 @@ build/ata-check/Linux/TestBoot --ata-write qemu-system-x86_64 \
 ```
 
 The ATA implementation uses LBA28 PIO and flushes the device write cache.
-It does not yet implement the reference's multi-sector mode, LBA48, retry
-and exception behavior, or general disk caching. FAT32 remains read-only
-by default, and the block test does not establish file-write compatibility.
+FAT32 mounts read-only by default. The reference's multiple-sector mode,
+LBA48 commands, guest exception delivery, and general disk caching remain
+pending.
+
+`test-ata-recovery` injects a single IDE read or write error 70 sectors
+into the same 130-sector test. It compares the entire disk after each
+boot. `AtaRecoveryProbe.HC` also leaves a two-sector read pending and checks
+that an ordinary `BlkRead` of a guard sector succeeds afterward. These
+UnholyOS runs use QEMU 8.2.2, `pc`, `qemu64`, 512 MiB, one CPU, and a
+private writable copy of the raw IDE image attached at index 0.
+
+```sh
+make -j4 BUILD=build/ata-check test-ata-recovery
+```
 
 ## FAT32 file and directory mutations
 
@@ -4997,6 +5008,17 @@ make -j4 test-dictionary-install
 build/Linux/TestBoot --dictionary-install-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/dictionary-install.img \
   build/dictionary-install-reference
+```
+
+`test-dictionary-recovery` runs the writable dictionary install twice in
+UnholyOS. Both runs inject an IDE write error about 8.9 MB into
+`ACDefs.DATA`. The one-time error run checks the complete dictionary and
+the loaded word count. The recurring error run checks that the compressed
+input remains, the incomplete output stays out of the directory, and both
+FAT copies match the original allocation tables after shutdown.
+
+```sh
+make -j4 test-dictionary-recovery
 ```
 
 ### Generating the Webster dictionary

@@ -1092,8 +1092,13 @@ partitions and assigns free drive letters starting at `C:`. The ATA
 device is marked read-only. `DskBlk.cpp` dispatches reads and protected
 block writes to that device. `DskATA.cpp` implements `ATABlkSel` and
 `ATAWriteBlks` using LBA28 PIO sector transfers, with channel-wide
-serialization, bounded status polling, and a cache flush. The byte-range
-helper preserves untouched bytes of partial sectors. Raw writes require
+serialization, bounded status polling, and a cache flush. The routines
+follow the three-retry limit in `Kernel/BlkDev/DskATA.HC`. The native PIO
+loop restarts each failed batch from its original sector and buffer.
+If a failed command leaves the channel occupied, the driver resets it
+under the same channel lock and reselects the drive before returning or
+retrying. The byte-range helper preserves untouched bytes of partial
+sectors. Raw writes require
 the device to be writable or `BDF_READ_ONLY_OVERRIDE` to be set; the
 default read-only mount remains in effect for filesystem mutations.
 Extended partitions, general automatic IDE discovery, LBA48, multiple
