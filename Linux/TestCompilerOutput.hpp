@@ -155,7 +155,9 @@ constexpr CTextProbe class_records_probes[]{
     {"class-offset", "/ClassOffsetProbe.HC", "", "Class offsets ", "Class offsets done",
      "Class offsets 18 2 5 9 9 15 144\nClass offsets done\n"},
     {"wallpaper-stats", "/WallPaperStatsProbe.HC", "", "Wallpaper stats ",
-     "Wallpaper stats done", "Wallpaper stats 1F\nWallpaper stats done\n"}};
+     "Wallpaper stats done", "Wallpaper stats 1F\nWallpaper stats done\n"},
+    {"heap-helpers", "/HeapHelpersProbe.HC", "", "Heap helpers ",
+     "Heap helpers done", "Heap helpers 7F\nHeap helpers done\n"}};
 
 constexpr CTextProbe memory_dump_probes[]{
     {"memory-dump", "/MemoryDumpProbe.HC", "", "Memory dump probe ",

@@ -6,6 +6,7 @@ GLOBAL _LBEQU
 GLOBAL _BIT_FIELD_OR_U32,_BIT_FIELD_EXT_U32
 GLOBAL memcpy,memset
 GLOBAL _MALLOC,_FREE,_MSIZE,_MSIZE2,_MHEAP_CTRL,CAllocHC,MAllocIdentHC
+GLOBAL AMAllocHC,AMAllocIdentHC,MAllocAlignedHC,CAllocAlignedHC
 GLOBAL StrNewHC,AStrNewHC,_STRCPY,_STRCMP,_STRIMATCH,StrOccHC
 GLOBAL Spaces2TabsHC,StrUtilHC,StrFirstOccHC,StrFirstRemHC,StrLastOccHC,StrLastRemHC
 GLOBAL StrFindHC,Tabs2SpacesHC,ScaleIndentHC,MStrUtilHC
@@ -341,6 +342,7 @@ EXTERN Mat4x4RotZCpp,Mat4x4ScaleCpp,Mat4x4TranslationEquCpp,Mat4x4TranslationAdd
 EXTERN DCSymmetrySetCpp,RefreshCpp
 EXTERN ScanCharCpp,ScanKeyCpp,GetKeyCpp,GetCharCpp
 EXTERN MAllocCpp,FreeCpp,MSizeCpp,MSize2Cpp,MHeapCtrlCpp,CAllocCpp,MAllocIdentCpp
+EXTERN AMAllocCpp,AMAllocIdentCpp,MAllocAlignedCpp,CAllocAlignedCpp
 EXTERN StrNewCpp,AStrNewCpp,StrCpyCpp,StrCmpCpp,StrIMatchCpp,StrOccCpp
 EXTERN Spaces2TabsCpp,StrUtilCpp,StrFirstOccCpp,StrFirstRemCpp,StrLastOccCpp,StrLastRemCpp
 EXTERN StrFindCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilCpp
@@ -783,6 +785,10 @@ HOLYC_CPP _MSIZE,MSizeCpp,1
 HOLYC_CPP _MSIZE2,MSize2Cpp,1
 HOLYC_CPP _MHEAP_CTRL,MHeapCtrlCpp,1
 HOLYC_CPP CAllocHC,CAllocCpp,2
+HOLYC_CPP AMAllocHC,AMAllocCpp,1
+HOLYC_CPP AMAllocIdentHC,AMAllocIdentCpp,1
+HOLYC_CPP MAllocAlignedHC,MAllocAlignedCpp,4
+HOLYC_CPP CAllocAlignedHC,CAllocAlignedCpp,4
 HOLYC_CPP MAllocIdentHC,MAllocIdentCpp,2
 HOLYC_CPP StrNewHC,StrNewCpp,2
 HOLYC_CPP AStrNewHC,AStrNewCpp,1

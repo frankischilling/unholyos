@@ -2782,6 +2782,15 @@ unregistered. These calls stand in for the `MakeAdam.HC` include and the
 
 ## Original Adam memory inspection
 
+`Kernel/Mem/MAllocFree.cpp` exposes `AMAlloc`, `AMAllocIdent`,
+`MAllocIdent`, `MAllocAligned` and `CAllocAligned` under their HolyC
+signatures. The Adam wrappers use Adam's data heap. Both aligned calls
+use the native loader's allocator and its negative displacement before
+the returned pointer. `MSize` and `MSize2` still report the backing
+allocation sizes. The allocator requires a nonzero power of two and
+rejects offsets that would place the displacement outside the allocated
+payload.
+
 `Adam/AMem.HC` is preserved from the pinned reference. `CmpHeapData`
 registers the non-debug `CMemUnused`, `CMemUsed`, `CMemBlk`, `CBlkPool`
 and complete `CHeapCtrl` layouts, including the zero-width aliases and

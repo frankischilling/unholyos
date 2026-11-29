@@ -73,6 +73,7 @@ void _BIT_FIELD_EXT_U32(), _BIT_FIELD_OR_U32();
 void _MEMCPY(), _MEMSET(), _MEMSET_U16(), _MEMSET_U32(), _MEMSET_I64(), _MEMCMP();
 void _MALLOC(), _FREE(), _MHEAP_CTRL(), _MSIZE(), _MSIZE2();
 void CAllocHC(), MAllocIdentHC(), StrNewHC(), AStrNewHC();
+void AMAllocHC(), AMAllocIdentHC(), MAllocAlignedHC(), CAllocAlignedHC();
 void ACAllocHC(), TaskDerivedValsUpdateHC();
 void _STRCMP(), _STRCPY(), _STRIMATCH(), StrOccHC();
 void TO_UPPER(), _STRICMP(), _STRNCMP(), _STRNICMP();
@@ -1026,6 +1027,10 @@ bool LoadKernel(CTask &task)
       {"MSize2", reinterpret_cast<uintptr_t>(_MSIZE2)},
       {"CAlloc", reinterpret_cast<uintptr_t>(CAllocHC)},
       {"ACAlloc", reinterpret_cast<uintptr_t>(ACAllocHC)},
+      {"AMAlloc", reinterpret_cast<uintptr_t>(AMAllocHC)},
+      {"AMAllocIdent", reinterpret_cast<uintptr_t>(AMAllocIdentHC)},
+      {"MAllocAligned", reinterpret_cast<uintptr_t>(MAllocAlignedHC)},
+      {"CAllocAligned", reinterpret_cast<uintptr_t>(CAllocAlignedHC)},
       {"TaskDerivedValsUpdate", reinterpret_cast<uintptr_t>(TaskDerivedValsUpdateHC)},
       {"MAllocIdent", reinterpret_cast<uintptr_t>(MAllocIdentHC)},
       {"StrNew", reinterpret_cast<uintptr_t>(StrNewHC)},
