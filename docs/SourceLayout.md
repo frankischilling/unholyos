@@ -2567,7 +2567,10 @@ the selected range before compiling it and releases the original document
 lock before executing the copy.
 
 `Adam/DolDoc/DocClipBoard.cpp` also implements Terry A. Davis's shared
-`sys_clip_doc`. Copy and cut remove the selection bit and omit data, hex,
+`sys_clip_doc`. Startup creates it after Adam's source files load, following
+the order in `Adam/MakeAdam.HC`. The boot test checks the empty document and
+accounts for its three heap allocations. Copy and cut remove the selection
+bit and omit data, hex,
 and checkbox entries from the clipboard. Paste copies the document entries
 at the cursor or sends the copied tags through the data field's key input.
 `DocNew.cpp` resets the clipboard's entries, binary data, undo queue, and

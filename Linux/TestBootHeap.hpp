@@ -1332,21 +1332,43 @@ static uint64_t VerifyDriveSectorCaches(CMonitor &vm, uint64_t disk,
   return used;
 }
 
-static uint64_t VerifyRegistryHeap(CMonitor &vm, uint64_t owner, uint64_t adam)
+static uint64_t VerifyAdamDocumentHeap(CMonitor &vm, uint64_t doc,
+                                       uint64_t owner, uint64_t adam)
 {
-  const auto symbols = ReadBootSymbols(vm);
-  const auto doc = ReadPhysical<1>(vm, symbols.exports.at("sys_registry_doc"))[0];
-  Check(ReadPhysical<1>(vm, doc + offsetof(CDoc, doc_signature), 'w')[0] ==
+  Check(doc && ReadPhysical<1>(vm, doc + offsetof(CDoc, doc_signature), 'w')[0] ==
             DOC_SIGNATURE_VAL &&
         ReadPhysical<1>(vm, doc + offsetof(CDoc, mem_task))[0] == adam,
-        "Missing Adam registry document");
+        "Invalid Adam document signature or owner");
   auto used = VerifyCompilerAllocation(vm, doc, owner, sizeof(CDoc));
   used += VerifyCompilerAllocation(
       vm, ReadPhysical<1>(vm, doc + offsetof(CDoc, find_replace))[0], owner,
       sizeof(CEdFindText));
   used += VerifyCompilerAllocation(
       vm, ReadPhysical<1>(vm, doc + offsetof(CDoc, dollar_buf))[0], owner, 84);
+  return used;
+}
 
+static uint64_t VerifyClipboardHeap(CMonitor &vm, uint64_t owner, uint64_t adam)
+{
+  const auto symbols = ReadBootSymbols(vm);
+  const auto doc = ReadPhysical<1>(vm, symbols.exports.at("sys_clip_doc"))[0];
+  const auto used = VerifyAdamDocumentHeap(vm, doc, owner, adam);
+  const auto head = doc + offsetof(CDoc, head);
+  const auto bins = doc + offsetof(CDoc, bin_head);
+  const auto undo = doc + offsetof(CDoc, undo_head);
+  Check(ReadPhysical<2>(vm, head) == std::array<uint64_t, 2>{head, head} &&
+            ReadPhysical<2>(vm, bins) == std::array<uint64_t, 2>{bins, bins} &&
+            ReadPhysical<2>(vm, undo) == std::array<uint64_t, 2>{undo, undo} &&
+            ReadPhysical<1>(vm, doc + offsetof(CDoc, cur_entry))[0] == head,
+        "The startup clipboard is not empty");
+  return used;
+}
+
+static uint64_t VerifyRegistryHeap(CMonitor &vm, uint64_t owner, uint64_t adam)
+{
+  const auto symbols = ReadBootSymbols(vm);
+  const auto doc = ReadPhysical<1>(vm, symbols.exports.at("sys_registry_doc"))[0];
+  auto used = VerifyAdamDocumentHeap(vm, doc, owner, adam);
   const auto head = doc + offsetof(CDoc, head);
   auto last = head;
   auto entry = ReadPhysical<1>(vm, head)[0];
@@ -1648,6 +1670,8 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                               pool ? data.ranges : code.ranges);
   const uint64_t registry_used =
       desktop ? VerifyRegistryHeap(vm, expected_data_hc, adam) : 0;
+  const uint64_t clipboard_used =
+      desktop ? VerifyClipboardHeap(vm, expected_data_hc, adam) : 0;
   // The two God FIFOs each use a 32-byte record and a 16 KiB buffer.
   const uint64_t god_fifo_used = desktop ? 2 * (32 + 16 + 33 * page - 24) : 0;
   const uint64_t god_vocab_used =
@@ -1663,7 +1687,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                              drive_used + initial_message_used + graphics_used +
                              asm_hash_used + raw_used + fifo_used + key_device_used +
                              compiler.data_used + cache_used + sector_cache_used +
-                             source_used[1] + registry_used + god_fifo_used +
+                             source_used[1] + registry_used + clipboard_used + god_fifo_used +
                              god_vocab_used + directory_data_used + tss_used;
   // Default registration executes four statements with inline string data.
   // The compiler retains the StrCpy, two HashPublic, and Print allocations.
