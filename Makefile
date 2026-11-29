@@ -32,7 +32,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/DolDoc/DocNew.cpp Adam/DolDoc/DocDblBuf.cpp Adam/DolDoc/DocRecalc.cpp Adam/DolDoc/DocRecalcLib.cpp \
 	Adam/DolDoc/DocPlain.cpp Adam/DolDoc/DocBin.cpp Adam/DolDoc/DocPutS.cpp Adam/DolDoc/DocFile.cpp Adam/DolDoc/DocClipBoard.cpp Adam/DolDoc/DocTree.cpp \
 	Adam/DolDoc/DocChar.cpp Adam/DolDoc/DocPutKey.cpp Adam/DolDoc/DocRun.cpp Adam/DolDoc/MakeDoc.cpp \
-	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocTerm.cpp HomeSys.cpp \
+	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocGr.cpp Adam/DolDoc/DocTerm.cpp HomeSys.cpp \
 	Adam/ABlkDev/ADskA.cpp Adam/ABlkDev/ADskB.cpp Adam/ABlkDev/Mount.cpp Adam/Opt/Utils/LineRep.cpp Adam/Opt/Boot/DskISORedSea.cpp Adam/MakeAdam.cpp MakeHome.cpp
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
@@ -335,7 +335,7 @@ CMP_PROBES := $(addprefix Linux/Fixtures/,CmpProbeRunner.HC CmpProbe.PRJ CmpProb
 	AsmListingProbe.HC AsmListingScope.HC SchedulerProbe.HC JobProbe.HC SoundProbe.HC SoundRecord.HC AUProbe.HC MusicProbe.HC \
 	KeyboardProbe.HC MsgLoop.HC MouseProbe.HC PaletteProbe.HC DCProbe.HC BitmapDiffProbe.HC CaptureProbe.HC RasterProbe.HC Blot3Probe.HC DepthSpansProbe.HC MatrixProbe.HC PenProbe.HC ArrowProbe.HC ArcProbe.HC SplineProbe.HC TaskSettingsProbe.HC WinScrollProbe.HC ScrollControlsProbe.HC DocRefreshProbe.HC ViewAnglesProbe.HC MenuProbe.HC MenuProbe.DD Lines.HC \
 	ScreenProbe.HC FontTextProbe.HC PromptProbe.HC DateOffsetProbe.HC CursorProbe.HC CursorExcept.HC Grid.HC FunctionPtrProbe.HC VariadicProbe.HC VariadicPtrProbe.HC DocFrame.HC DocButton.HC DocCallback.HC TryProbe.HC Exceptions.HC DirectoryProbe.HC DirContextProbe.HC FileStreamProbe.HC FileCopyProbe.HC FileOperationsProbe.HC DocBinLinkProbe.HC SpriteProbe.HC MemberMetaProbe.HC LastClassProbe.HC)
-GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC \
+GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC Demo/Graphics/Doodle.HC \
 	Demo/Graphics/Symmetry.HC Demo/Graphics/CommonAncestor.HC Demo/Graphics/Shading.HC Demo/Graphics/ScrnCapture.HC Demo/Graphics/BSpline.HC \
 	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
 DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
@@ -436,7 +436,7 @@ $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cp
 
 BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp \
 	Linux/TestBootHeap.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
-	Linux/TestCharacterGraphics.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp \
+	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp
 
@@ -1312,6 +1312,12 @@ test-host-disc: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --host-disc "$(QEMU)" $(ISO)
 
 test: test-host-disc
+
+.PHONY: test-doc-graphics
+test-doc-graphics: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doc-graphics "$(QEMU)" $(ISO)
+
+test: test-doc-graphics
 
 .PHONY: test-multiproc
 test-multiproc: $(MULTIPROC_TEST_ISO) $(BOOT_TEST)

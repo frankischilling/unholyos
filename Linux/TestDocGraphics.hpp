@@ -1,0 +1,170 @@
+#pragma once
+
+inline void CCharacterGraphicsTest::RunDocGraphics()
+{
+  cmd("WinMax;I64 dgr=-999,dgmat[16];0;");
+  cmd(R"("DGA %X %X %X\n",&dgr,dgmat,&Fs->popup_task;0;)");
+  const auto vars = addresses("DGA ", {8, 128, 8});
+  cmd(R"("DGS %X %X %X\n",&Fs->next_settings,&Fs->win_top,&Fs->win_left;0;)");
+  const auto task = addresses("DGS ");
+  const auto settings = ReadPhysical<1>(vm, task[0]);
+  cmd(R"("DGM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;0;)");
+  const auto mouse = addresses("DGM ", {16, 1, 1});
+  auto result = [&](int64_t value) {
+    wait(
+        [&](const Cells &) {
+          return ReadPhysical<1>(vm, vars[0])[0] == uint64_t(value) &&
+                 !ReadPhysical<1>(vm, vars[2])[0];
+        },
+        "The graphics dialog did not return its selection", 350);
+  };
+  auto palette = [&](std::string_view test, std::string_view options,
+                     std::string_view label, int64_t value) {
+    vm.ResetDeadline(80s);
+    cmd("DocClear(,1);dgr=PopUpColor(\"" + std::string(test) + "\\n\"" +
+        std::string(options) + ");0;");
+    const auto screen = visible(wait_text(label));
+    Check(screen.find(test) != std::string::npos, "Missing palette header");
+    click_cell(screen.find(label), mouse);
+    result(value);
+  };
+  palette("Palette color", ",0,0", "__RED", 4);
+  palette("Palette transparent", ",1,0", "TRANSPARENT", 255);
+  palette("Palette default", ",0,1", "DEFAULT", INT32_MIN);
+  cmd(R"(DocClear(,1);dgr=PopUpColor;0;)");
+  wait_text("__LTGREEN");
+  key("shift-esc");
+  result(-1);
+
+  vm.ResetDeadline(80s);
+  cmd(R"(DocClear(,1);dgr=PopUpColorLighting("Lighting colors\n");0;)");
+  const auto lighting = visible(wait_text("__WHITE"));
+  Check(lighting.find("Single-Sided Full-Range") != std::string::npos &&
+            lighting.find("Double-Sided Half-Range") != std::string::npos,
+        "Missing lighting choices");
+  const auto white = lighting.rfind("__WHITE");
+  Check(white % 81 > 20, "Missing paired lighting choices");
+  snapshot("lighting-colors");
+  click_cell(white, mouse);
+  result(0x300F);
+
+  vm.ResetDeadline(80s);
+  cmd("MemSet(dgmat,0xA5,128);dgr=PopUpTransform(dgmat);0;");
+  wait_text("Angles are in degrees");
+  key("shift-esc");
+  result(0);
+  const auto untouched = ReadPhysical<16>(vm, vars[1]);
+  Check(
+      std::all_of(untouched.begin(), untouched.end(),
+                  [](uint64_t word) { return word == 0xA5A5A5A5A5A5A5A5ULL; }),
+      "Canceled transform changed the matrix");
+
+  cmd("dgr=PopUpTransform(dgmat);0;");
+  wait_text("Z Offset:");
+  snapshot("transform-fields");
+  key("esc");
+  result(1);
+  constexpr uint64_t scale = uint64_t{1} << 32;
+  std::array<uint64_t, 16> identity{};
+  identity[0] = identity[5] = identity[10] = identity[15] = scale;
+  Check(ReadPhysical<16>(vm, vars[1]) == identity,
+        "The default transform did not produce the identity matrix");
+
+  vm.ResetDeadline(80s);
+  cmd("dgr=-999;dgr=PopUpTransform(dgmat);0;");
+  wait_text("Z Offset:");
+  key("home");
+  const char *fields[]{
+      "    2.000000", "    3.000000", "    4.000000", "   90.000000", nullptr,
+      nullptr,        "    1.500000", "   -2.250000", "    3.250000",
+  };
+  for (size_t i = 0; i < std::size(fields); i++) {
+    if (fields[i])
+      type(fields[i]);
+    if (i + 1 < std::size(fields))
+      key("tab");
+  }
+  snapshot("transform-edit");
+  key("esc");
+  result(1);
+  std::array<uint64_t, 16> transformed{};
+  transformed[1] = uint64_t{0} - 3 * scale;
+  transformed[3] = 3 * scale / 2;
+  transformed[4] = 2 * scale;
+  transformed[7] = uint64_t{0} - 9 * scale / 4;
+  transformed[10] = 4 * scale;
+  transformed[11] = 13 * scale / 4;
+  transformed[15] = scale;
+  Check(ReadPhysical<16>(vm, vars[1]) == transformed,
+        "The edited transform matrix differs");
+
+  vm.ResetDeadline(80s);
+  auto dither_title = [&](std::string_view title) {
+    return visible(wait(
+        [&](const Cells &cells) {
+          const auto screen = visible(cells);
+          const auto found = screen.rfind(title);
+          return ReadPhysical<1>(vm, vars[2])[0] &&
+                 found != std::string::npos &&
+                 screen[found + title.size()] == ' ';
+        },
+        "Missing dither dialog"));
+  };
+  cmd(R"(DocClear(,1);dgr=PopUpColorDither("Dither swatches\n");0;)");
+  const auto swatches = dither_title("Dither swatches");
+  const auto title = swatches.rfind("Dither swatches");
+  const auto x = (title % 81) * 8, y = (title / 81) * 8 + 16;
+  Check(x + 170 <= 640 && y + 170 <= 480, "Dither grid is outside the screen");
+  bool drawn = false;
+  for (unsigned i = 0; i < 20 && !drawn; ++i) {
+    snapshot("dither-grid");
+    const auto frame = ReadVGA(dir / "dither-grid.ppm");
+    auto pixel = [&](size_t dx, size_t dy) {
+      const auto *p = &frame[((y + dy) * 640 + x + dx) * 3];
+      return std::array<uint8_t, 3>{p[0], p[1], p[2]};
+    };
+    drawn = pixel(4, 4) == std::array<uint8_t, 3>{0, 0, 0} &&
+            pixel(15, 4) == std::array<uint8_t, 3>{0, 0, 168} &&
+            pixel(4, 24) == std::array<uint8_t, 3>{0, 168, 0} &&
+            pixel(25, 24) == std::array<uint8_t, 3>{0, 168, 0};
+    if (!drawn)
+      std::this_thread::sleep_for(65ms);
+  }
+  Check(drawn, "The dither grid did not paint the expected palette");
+  click_pixel(x + 25, y + 15, mouse);
+  result(0x40020001);
+  cmd(R"(DocClear(,1);dgr=PopUpColorDither("Dither cancel\n");0;)");
+  dither_title("Dither cancel");
+  key("esc");
+  result(-1);
+
+  vm.ResetDeadline(80s);
+  cmd("DocClear(,1);0;");
+  cmd(R"(Cd("::/Demo/Graphics");0;)");
+  wait_text("T:/Demo/Graphics>");
+  cmd(R"(FlushMsgs;ExeFile2("Doodle");0;)");
+  wait([&](const Cells &) { return ReadPhysical<1>(vm, task[0]) != settings; },
+       "The original Doodle did not enter its drawing loop");
+  click_pixel(320, 200, mouse, true);
+  const auto doodle = visible(wait_text("__RED"));
+  click_cell(doodle.find("__RED"), mouse);
+  move_pointer(120, 120, mouse);
+  pointer_button(true, mouse);
+  move_pointer(180, 120, mouse);
+  pointer_button(false, mouse);
+  snapshot("doodle-stroke");
+  const auto frame = ReadVGA(dir / "doodle-stroke.ppm");
+  const auto *pixel = &frame[(120 * 640 + 150) * 3];
+  Check(pixel[0] > 120 && pixel[1] < 100 && pixel[2] < 100,
+        "Doodle did not draw with the selected red color");
+  key("spc");
+  wait(
+      [&](const Cells &cells) {
+        return ReadPhysical<1>(vm, task[0]) == settings &&
+               visible(cells).find("T:/Demo/Graphics>") != std::string::npos;
+      },
+      "Doodle did not restore its settings and return to the prompt");
+  std::cout << "Palette, lighting, transform and dither dialogs matched\n";
+  std::cout
+      << "Doodle.HC selected red, drew a stroke and restored its settings\n";
+}

@@ -565,6 +565,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CCtrl",
                                        "CWinScroll",
                                        "CViewAngles",
+                                       "CTransformForm",
                                        "CCtrlBttnState",
                                        "CArcCompress",
                                        "CArcEntry",
@@ -576,7 +577,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 132);
+  static_assert(class_count == 133);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -635,6 +636,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 536, "Startup CCmpGlbls record has the wrong size");
           if (name == "CCtrlBttnState")
             Check(block[8] == 40, "Startup button state has the wrong size");
+          if (name == "CTransformForm")
+            Check(block[8] == 72, "Startup transform form has the wrong size");
           if (name == "CArcCompress")
             Check(block[8] == 17, "Startup archive header has the wrong size");
           if (name == "CArcEntry")

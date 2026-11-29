@@ -331,6 +331,8 @@ void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(),
      DocCollapseHC();
 void WinBorderHC(), SettingsPushHC(), SettingsPopHC();
 void HostChgDskHC();
+void PopUpColorHC(), PopUpColorLightingHC(), PopUpTransformHC();
+void DitherColor2HC(), PopUpColorDitherHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC();
 void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
 void CPURepHC(), PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
@@ -1250,6 +1252,11 @@ bool LoadKernel(CTask &task)
       {"DocForm", reinterpret_cast<uintptr_t>(DocFormHC)},
       {"DocMenu", reinterpret_cast<uintptr_t>(DocMenuHC)},
       {"PopUpMenu", reinterpret_cast<uintptr_t>(PopUpMenuHC)},
+      {"PopUpColor", reinterpret_cast<uintptr_t>(PopUpColorHC)},
+      {"PopUpColorLighting", reinterpret_cast<uintptr_t>(PopUpColorLightingHC)},
+      {"PopUpTransform", reinterpret_cast<uintptr_t>(PopUpTransformHC)},
+      {"DitherColor2", reinterpret_cast<uintptr_t>(DitherColor2HC)},
+      {"PopUpColorDither", reinterpret_cast<uintptr_t>(PopUpColorDitherHC)},
       {"PopUp1", reinterpret_cast<uintptr_t>(PopUp1HC)},
       {"PopUp2", reinterpret_cast<uintptr_t>(PopUp2HC)},
       {"PopUpOk", reinterpret_cast<uintptr_t>(PopUpOkHC)},

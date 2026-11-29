@@ -7,7 +7,8 @@ inline void CCharacterGraphicsTest::RunDesktop()
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
     std::this_thread::sleep_for(
-        desktop == CDesktopTest::SpriteCode || desktop == CDesktopTest::HostDisc
+        desktop == CDesktopTest::SpriteCode || desktop == CDesktopTest::HostDisc ||
+                desktop == CDesktopTest::DocGraphics
             ? 25s : 12s);
     if (desktop == CDesktopTest::SpriteCode) {
       // The install prompt can open behind the other terminal.
@@ -978,6 +979,10 @@ inline void CCharacterGraphicsTest::RunDesktop()
     std::cout
         << "Dictionary progress reached " << written << " of " << blocks
         << " blocks and cleared. Expanded definitions and word count matched\n";
+    return;
+  }
+  if (desktop == CDesktopTest::DocGraphics) {
+    RunDocGraphics();
     return;
   }
   if (desktop == CDesktopTest::HostDisc) {
