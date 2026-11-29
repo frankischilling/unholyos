@@ -248,8 +248,10 @@ static void DriveDigits(CMonitor &vm, const fs::path &dir,
     }
   };
   auto check_pattern = [&](std::string_view pattern) {
-    auto length = find("Length:" + std::to_string(pattern.size()));
-    Check(length != 0 && cells[length + 1] == 0x8F, "Digits length differs");
+    auto label = "Length:" + std::to_string(pattern.size());
+    wait(label, "PRESS A KEY");
+    auto length = find(label);
+    Check(find("Pattern") && cells[length + 1] == 0x8F, "Digits pattern heading differs");
     check_digits(length + 2 * 80 * 4, pattern);
   };
   auto check_hidden = [&](size_t count) {
@@ -312,7 +314,6 @@ static void DriveDigits(CMonitor &vm, const fs::path &dir,
             "Digits legend colors differ");
   }
   key("spc");
-  wait("Pattern", "PRESS A KEY");
   check_pattern("4");
   snapshot("pattern1");
   key("spc");
@@ -320,7 +321,6 @@ static void DriveDigits(CMonitor &vm, const fs::path &dir,
   check_hidden(1);
   snapshot("guess1");
   key("4");
-  wait("Pattern", "Length:2");
   check_pattern("40");
   snapshot("pattern2");
   key("spc");
@@ -335,7 +335,6 @@ static void DriveDigits(CMonitor &vm, const fs::path &dir,
   check_digits(score + 80 * 4, "40");
   snapshot("score");
   key("spc");
-  wait("Pattern", "Length:1");
   check_pattern("9");
   snapshot("restart");
   key("spc");
