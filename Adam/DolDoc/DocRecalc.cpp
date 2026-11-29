@@ -277,6 +277,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
 {
   if (doc.doc_signature != DOC_SIGNATURE_VAL)
     return false;
+  const auto cur_time = tSCpp();
   const auto mode = recalc_flags & RECALCG_MASK;
   const bool screen = mode == RECALCt_TO_SCRN;
   bool find_cursor = mode == RECALCt_FIND_CURSOR;
@@ -326,6 +327,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       screen ? y0 + task->win_height - 1 - (border_doc ? 0 : task->scroll_y / 8)
              : 0;
   CDC *sprite_dc = nullptr;
+  int32_t *depth_buf = nullptr;
   uint32_t format = 0;
   auto &head = doc.head;
   auto *best_entry = &head;
@@ -450,8 +452,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     uint64_t sprite_dist = INT64_MAX;
     if (sprite && full->bin_data && task && gr.dc2 &&
         (draw_entry || find_entry) && (SYS_RUN_LEVEL & RLF_VGA)) {
-      if (!sprite_dc)
+      if (!sprite_dc) {
         sprite_dc = DCAliasCpp(gr.dc2, task);
+        if (sprite_dc)
+          sprite_dc->depth_buf = nullptr;
+      }
       if (sprite_dc) {
         DCRstCpp(sprite_dc);
         sprite_dc->flags &= ~(DCF_DONT_DRAW | DCF_LOCATE_NEAREST);
@@ -475,10 +480,29 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
             // DocRecalc.HC subtracts the exhausted tag counter, which is -1.
             sprite_x += int64_t(len) + 1;
         }
-        Sprite3(*sprite_dc, sprite_x * 8, row * 8, 0, full->bin_data->data,
-                full->bin_data->size);
-        if (find_entry)
+        auto xx = sprite_x * 8, yy = row * 8;
+        auto *elems = full->bin_data->data;
+        auto size = full->bin_data->size;
+        auto types = SpriteTypeMask(elems, size);
+        if (types & ((1U << SPT_MESH) | (1U << SPT_SHIFTABLE_MESH))) {
+          if (!depth_buf)
+            depth_buf = DCDepthBufAllocCpp(sprite_dc);
+          else
+            sprite_dc->depth_buf = depth_buf;
+          Mat4x4RotZCpp(sprite_dc->r,
+                        F64MulBits(cur_time, std::bit_cast<uint64_t>(3.1)));
+          Mat4x4RotYCpp(sprite_dc->r,
+                        F64MulBits(cur_time, std::bit_cast<uint64_t>(1.9)));
+          Mat4x4RotXCpp(sprite_dc->r, cur_time);
+          sprite_dc->flags |= DCF_TRANSFORMATION;
+          sprite_dc->x = xx;
+          sprite_dc->y = yy;
+          sprite_dc->z = GR_Z_ALL;
+          xx = yy = 0;
+        }
+        if (Sprite3(*sprite_dc, xx, yy, 0, elems, size) && find_entry)
           sprite_dist = sprite_dc->nearest_dist;
+        sprite_dc->depth_buf = nullptr;
       }
     }
     if (find_entry && ((entry->de_flags & DOCEF_TAG) || newline ||
@@ -611,6 +635,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     __atomic_fetch_or(&task->task_flags, TASKF_HAS_SONG, __ATOMIC_RELAXED);
   if (sprite_dc)
     DCDelCpp(sprite_dc);
+  Free(depth_buf);
   if (full_refresh) {
     if (clear_entry) {
       DocDelToEntry(doc, clear_entry,

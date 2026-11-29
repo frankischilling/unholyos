@@ -166,6 +166,7 @@ extern "C" int64_t Gr3MeshCpp(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
                               int64_t tri_cnt, const CMeshTri *tri);
 size_t SpriteElemSize(const uint8_t *elem, size_t available);
 size_t SpriteSize(const uint8_t *elems, size_t available);
+int64_t SpriteTypeMask(const uint8_t *elems, size_t available);
 bool Sprite3(CDC &dc, int64_t x, int64_t y, int64_t z, const uint8_t *elems,
              size_t available, bool just_one_elem = false);
 

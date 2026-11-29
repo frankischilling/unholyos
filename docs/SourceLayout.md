@@ -1148,8 +1148,14 @@ alias and compares pixel distances with the text cursor candidates.
 Hidden sprites can receive the cursor, while entries marked
 `DOCEF_NO_CLICK_ON` are skipped. For a regular tag in a find-only pass,
 TempleOS exhausts the tag counter to -1. With `DOCEF_FROM_START`, that
-places the tested pixels one character after the tag. Animated mesh
-preview, scrolling tags and the sprite editor remain pending.
+places the tested pixels one character after the tag.
+
+`SpriteTypeMask` in `SpriteNew.cpp` walks the packed attachment within
+its declared length. `DocRecalc.cpp` uses that mask to apply the preview
+transform to mesh and shiftable mesh sprites. It samples time once per
+refresh, rotates Z, Y, then X, and shares one depth buffer across the
+mesh entries in that refresh. The invalid-sprite placeholder from
+`AMouse.HC`, scrolling tags, and the sprite editor remain pending.
 
 ## Directory listing
 

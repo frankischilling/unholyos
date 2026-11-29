@@ -499,6 +499,7 @@ static_assert(sizeof(CProgress) == 80 && offsetof(CProgress, max) == 8 &&
               offsetof(CProgress, desc) == 32);
 constexpr int64_t TEXT_COLS = 80, TEXT_ROWS = 60;
 constexpr int64_t GR_SCALE = int64_t{1} << 32;
+constexpr int64_t GR_Z_ALL = INT32_MAX / 2;
 enum : uint32_t
 {
   DCF_COMPRESSED = 1,
