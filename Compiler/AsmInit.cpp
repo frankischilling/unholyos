@@ -541,6 +541,7 @@ static bool CmpFillHash(CHashTable *table)
       {"FF_NEW_FILE", "2"}, {"FF_BUF_DIRTY", "4"}, {"FF_NEEDS_WRITE", "8"},
       {"FF_CONTIGUOUS", "16"}, {"FF_USE_OLD_DATETIME", "32"},
       {"FUF_RECURSE", "1"}, {"FUF_PUBLIC", "0x40"}, {"FUF_MAP", "0x80"},
+      {"FUf_EXPAND", "8"}, {"FUF_EXPAND", "0x100"},
       {"FUF_SINGLE", "0x200"},
       {"FUF_JUST_DIRS", "0x400"}, {"FUF_JUST_FILES", "0x800"},
       {"FUF_JUST_TXT", "0x1000"}, {"FUF_JUST_DD", "0x2000"},

@@ -161,6 +161,8 @@ void FileWriteHC(), BlkDevNextFreeSlotHC(), BlkDevAddHC(), Let2DrvHC();
 void FSizeHC(), FOpenHC(), FCloseHC(), FBlkReadHC(), FBlkWriteHC();
 void FileAttrHC(), CopySingleHC();
 void DelHC(),CopyHC(),MoveHC(),CopyTreeHC(),DelTreeHC(),DirMkHC(),ScanFlagsHC();
+void DirTreeSerializeHC(), DirTreeUnserializeHC(), SizeHC(), FileCntHC(),
+    FFHC(), ZipHC(), UnzipHC();
 void BlkReadHC(), BlkWriteHC();
 void ClusNumNextHC();
 void Clus2BlkHC();
@@ -1271,6 +1273,13 @@ bool LoadKernel(CTask &task)
       {"Del", reinterpret_cast<uintptr_t>(DelHC)},
       {"Copy", reinterpret_cast<uintptr_t>(CopyHC)},
       {"Move", reinterpret_cast<uintptr_t>(MoveHC)},
+      {"DirTreeSerialize", reinterpret_cast<uintptr_t>(DirTreeSerializeHC)},
+      {"DirTreeUnserialize", reinterpret_cast<uintptr_t>(DirTreeUnserializeHC)},
+      {"Size", reinterpret_cast<uintptr_t>(SizeHC)},
+      {"FileCnt", reinterpret_cast<uintptr_t>(FileCntHC)},
+      {"FF", reinterpret_cast<uintptr_t>(FFHC)},
+      {"Zip", reinterpret_cast<uintptr_t>(ZipHC)},
+      {"Unzip", reinterpret_cast<uintptr_t>(UnzipHC)},
       {"CopyTree", reinterpret_cast<uintptr_t>(CopyTreeHC)},
       {"DelTree", reinterpret_cast<uintptr_t>(DelTreeHC)},
       {"DirMk", reinterpret_cast<uintptr_t>(DirMkHC)},
