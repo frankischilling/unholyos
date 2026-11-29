@@ -170,7 +170,7 @@ enum class CDesktopTest {
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
   ScreenCastVideo, MultiProc, SpriteMesh, SpriteCurves, SpriteText, SpriteGeometry,
-  SpriteInterpolation, DocSpriteHit, DocSpriteMesh,
+  SpriteInterpolation, DocSpriteHit, DocSpriteMesh, GrabMouse,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -1789,6 +1789,37 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::GrabMouse) {
+    if (reference) {
+      cmd("I64 mouse_src_size;");
+      cmd(R"(U8 *mouse_src=FileRead("::/Adam/AMouse.HC",&mouse_src_size);)");
+      cmd(R"("MOUSESRC %X %X %X\n",mouse_src,&mouse_src_size,&mouse_src;)");
+      const auto source = addresses("MOUSESRC ", {1, 8, 8});
+      const auto size = ReadPhysical<1>(vm, source[1])[0];
+      Check(size && size < 65536, "Invalid reference AMouse.HC size");
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(source[0]) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + (dir / "AMouse.HC").string() + R"("}})");
+      cmd("Free(mouse_src);");
+      upload(fs::absolute("Linux/Fixtures/GrabMouseProbe.HC"), true);
+    } else
+      cmd(R"hc(ExeFile2("::/GrabMouseProbe.HC");0;)hc");
+    const auto result = visible(wait_text("GRABMS "));
+    constexpr size_t bytes = 4 * 32 * 32;
+    const auto fields = addresses("GRABPIX ", {bytes, 8, 8});
+    const auto file = dir / "grab-mouse.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(bytes) +
+               R"(,"filename":")" + file.string() + R"("}})");
+    Check(result.find("GRABMS 7 38") != std::string::npos,
+          ("Unexpected mouse sprite results\n" + result).c_str());
+    constexpr uint32_t expected[]{0x173949B8, 0xE197EF31, 0x317BFD1D,
+                                  0x317BFD1D};
+    CheckSpriteFrames(FileRead(file), 32 * 32, expected);
+    cmd("Free(grab_mouse_pixels);");
+    std::cout << "Drew both grab cursors and the invalid-sprite placeholder\n";
+    return;
+  }
   if (desktop == CDesktopTest::DocSpriteMesh) {
     if (reference)
       upload(fs::absolute("Linux/Fixtures/DocSpriteMeshProbe.HC"), true);

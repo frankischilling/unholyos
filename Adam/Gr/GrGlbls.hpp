@@ -35,6 +35,7 @@ static_assert(sizeof(CGrGlbls) == 10507 && offsetof(CGrGlbls, dc) == 24 &&
               offsetof(CGrGlbls, fp_final_scrn_update) == 128 &&
               offsetof(CGrGlbls, fp_draw_ms) == 144 &&
               offsetof(CGrGlbls, fp_draw_grab_ms) == 152 &&
+              offsetof(CGrGlbls, empty_sprite) == 160 &&
               offsetof(CGrGlbls, pen_brushes) == 168 &&
               offsetof(CGrGlbls, collision_pen_brushes) == 680 &&
               offsetof(CGrGlbls, even_pen_brushes) == 1192 &&

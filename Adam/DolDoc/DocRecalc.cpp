@@ -482,8 +482,13 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         }
         auto xx = sprite_x * 8, yy = row * 8;
         auto *elems = full->bin_data->data;
-        auto size = full->bin_data->size;
+        size_t size = full->bin_data->size;
         auto types = SpriteTypeMask(elems, size);
+        if (types & (1U << SPT_TYPES_NUM)) {
+          elems = gr.empty_sprite;
+          size = SpriteSize(elems, INT64_MAX);
+          types = SpriteTypeMask(elems, size);
+        }
         if (types & ((1U << SPT_MESH) | (1U << SPT_SHIFTABLE_MESH))) {
           if (!depth_buf)
             depth_buf = DCDepthBufAllocCpp(sprite_dc);

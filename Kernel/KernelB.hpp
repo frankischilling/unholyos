@@ -264,6 +264,7 @@ extern uint8_t gr_rainbow_10[10];
 bool GrPaletteInit();
 void GrPaletteIndicesSet();
 bool GrInit2();
+void AMouseInit();
 void GrUpdateScrn();
 void BootTextLayer();
 extern "C" void WinZBufUpdateCpp();
