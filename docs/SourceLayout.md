@@ -1162,6 +1162,14 @@ window manager calls `DrawGrabMs` through the HolyC callback. DolDoc
 draws the placeholder when `SpriteTypeMask` detects an invalid
 attachment. Scrolling tags and the sprite editor remain pending.
 
+`GrInitA.cpp` registers the two sprite element name lists from
+`GrInitA.HC`. `Gr.hpp` follows the packed queued `CSprite` layout in
+`Gr.HH`, including the 16-byte queue prefix and the overlaid element
+records. `SpriteNew.cpp` exposes the queued-element size and summary.
+`SpriteCode.cpp` writes the text form used by the sprite editor.
+`Sprite2Code` validates the packed stream before it writes. The
+`Code2Sprite` parser remains pending.
+
 ## Directory listing
 
 `Kernel/BlkDev/DskFind.cpp` follows `FilesFind` and `FileFind` in

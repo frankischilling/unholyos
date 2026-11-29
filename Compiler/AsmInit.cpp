@@ -1812,18 +1812,42 @@ static bool CmpSpriteData(CHashTable *table)
 {
   auto *tri = CmpKernelClass(table, "CMeshTri", sizeof(CMeshTri));
   auto *base = CmpKernelClass(table, "CSpriteBase", sizeof(CSpriteBase));
+  auto *color = CmpKernelClass(table, "CSpriteColor", sizeof(CSpriteColor));
+  auto *dither = CmpKernelClass(table, "CSpriteDitherColor", sizeof(CSpriteDitherColor));
+  auto *thick = CmpKernelClass(table, "CSpriteT", sizeof(CSpriteT));
   auto *pt = CmpKernelClass(table, "CSpritePt", sizeof(CSpritePt));
+  auto *rad = CmpKernelClass(table, "CSpritePtRad", sizeof(CSpritePtRad));
+  auto *pp = CmpKernelClass(table, "CSpritePtPt", sizeof(CSpritePtPt));
+  auto *ppa = CmpKernelClass(table, "CSpritePtPtAng", sizeof(CSpritePtPtAng));
+  auto *pwh = CmpKernelClass(table, "CSpritePtWH", sizeof(CSpritePtWH));
+  auto *pwhu = CmpKernelClass(table, "CSpritePtWHU8s", sizeof(CSpritePtWHU8s));
+  auto *pwha = CmpKernelClass(table, "CSpritePtWHAng", sizeof(CSpritePtWHAng));
+  auto *pwhas =
+      CmpKernelClass(table, "CSpritePtWHAngSides", sizeof(CSpritePtWHAngSides));
+  auto *nu = CmpKernelClass(table, "CSpriteNumU8s", sizeof(CSpriteNumU8s));
+  auto *npu = CmpKernelClass(table, "CSpriteNumPtU8s", sizeof(CSpriteNumPtU8s));
   auto *pt_str = CmpKernelClass(table, "CSpritePtStr", sizeof(CSpritePtStr));
   auto *mesh = CmpKernelClass(table, "CSpriteMeshU8s", sizeof(CSpriteMeshU8s));
   auto *shift =
       CmpKernelClass(table, "CSpritePtMeshU8s", sizeof(CSpritePtMeshU8s));
+  auto *sprite = CmpKernelClass(table, "CSprite", sizeof(CSprite));
   auto *i32 = FindType("I32", table), *u8 = FindType("U8", table);
+  auto *u0 = FindType("U0", table), *u16 = FindType("U16", table);
+  auto *f64 = FindType("F64", table);
   auto *heap = CurrentTask()->data_heap;
-  if (!tri || !base || !pt || !pt_str || !mesh || !shift)
+  if (!tri || !base || !color || !dither || !thick || !pt || !rad || !pp ||
+      !ppa || !pwh || !pwhu || !pwha || !pwhas || !nu || !npu || !pt_str ||
+      !mesh || !shift || !sprite)
     return false;
+  color->base_class = dither->base_class = thick->base_class = base;
+  nu->base_class = npu->base_class = base;
   mesh->base_class = base;
   shift->base_class = base;
   pt->base_class = base;
+  rad->base_class = pp->base_class = pwh->base_class = pt;
+  ppa->base_class = pp;
+  pwhu->base_class = pwha->base_class = pwh;
+  pwhas->base_class = pwha;
   pt_str->base_class = pt;
   const struct
   {
@@ -1835,8 +1859,26 @@ static bool CmpSpriteData(CHashTable *table)
       {"color", tri, i32, offsetof(CMeshTri, color)},
       {"nums", tri, i32, offsetof(CMeshTri, nums), 3},
       {"type", base, u8, offsetof(CSpriteBase, type)},
+      {"color", color, u8, offsetof(CSpriteColor, color)},
+      {"dither_color", dither, u16, offsetof(CSpriteDitherColor, dither_color)},
+      {"thick", thick, i32, offsetof(CSpriteT, thick)},
       {"x1", pt, i32, offsetof(CSpritePt, x1)},
       {"y1", pt, i32, offsetof(CSpritePt, y1)},
+      {"radius", rad, i32, offsetof(CSpritePtRad, radius)},
+      {"x2", pp, i32, offsetof(CSpritePtPt, x2)},
+      {"y2", pp, i32, offsetof(CSpritePtPt, y2)},
+      {"angle", ppa, f64, offsetof(CSpritePtPtAng, angle)},
+      {"width", pwh, i32, offsetof(CSpritePtWH, width)},
+      {"height", pwh, i32, offsetof(CSpritePtWH, height)},
+      {"u", pwhu, u8, sizeof(CSpritePtWHU8s), 0},
+      {"angle", pwha, f64, offsetof(CSpritePtWHAng, angle)},
+      {"sides", pwhas, i32, offsetof(CSpritePtWHAngSides, sides)},
+      {"num", nu, i32, offsetof(CSpriteNumU8s, num)},
+      {"u", nu, u8, sizeof(CSpriteNumU8s), 0},
+      {"num", npu, i32, offsetof(CSpriteNumPtU8s, num)},
+      {"x", npu, i32, offsetof(CSpriteNumPtU8s, x)},
+      {"y", npu, i32, offsetof(CSpriteNumPtU8s, y)},
+      {"u", npu, u8, sizeof(CSpriteNumPtU8s), 0},
       {"st", pt_str, u8, sizeof(CSpritePtStr), 0},
       {"vertex_cnt", mesh, i32, offsetof(CSpriteMeshU8s, vertex_cnt)},
       {"tri_cnt", mesh, i32, offsetof(CSpriteMeshU8s, tri_cnt)},
@@ -1847,6 +1889,26 @@ static bool CmpSpriteData(CHashTable *table)
       {"vertex_cnt", shift, i32, offsetof(CSpritePtMeshU8s, vertex_cnt)},
       {"tri_cnt", shift, i32, offsetof(CSpritePtMeshU8s, tri_cnt)},
       {"u", shift, u8, sizeof(CSpritePtMeshU8s), 0},
+      {"next", sprite, sprite + 1, offsetof(CSprite, next)},
+      {"last", sprite, sprite + 1, offsetof(CSprite, last)},
+      {"start", sprite, u0, offsetof(CSprite, type)},
+      {"type", sprite, u8, offsetof(CSprite, type)},
+      {"b", sprite, base, offsetof(CSprite, b)},
+      {"c", sprite, color, offsetof(CSprite, c)},
+      {"d", sprite, dither, offsetof(CSprite, d)},
+      {"t", sprite, thick, offsetof(CSprite, t)},
+      {"p", sprite, pt, offsetof(CSprite, p)},
+      {"pp", sprite, pp, offsetof(CSprite, pp)},
+      {"ppa", sprite, ppa, offsetof(CSprite, ppa)},
+      {"pr", sprite, rad, offsetof(CSprite, pr)},
+      {"pwhu", sprite, pwhu, offsetof(CSprite, pwhu)},
+      {"pwha", sprite, pwha, offsetof(CSprite, pwha)},
+      {"pwhas", sprite, pwhas, offsetof(CSprite, pwhas)},
+      {"nu", sprite, nu, offsetof(CSprite, nu)},
+      {"npu", sprite, npu, offsetof(CSprite, npu)},
+      {"mu", sprite, mesh, offsetof(CSprite, mu)},
+      {"pmu", sprite, shift, offsetof(CSprite, pmu)},
+      {"ps", sprite, pt_str, offsetof(CSprite, ps)},
   };
   for (const auto &member : members) {
     auto *name = StrNew(member.name, heap);
@@ -2744,6 +2806,7 @@ static bool CmpRuntimeHeaders(CHashTable *table)
     KeyDevEntryPtr,
     BptPtr,
     MeshTriPtr,
+    SpritePtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -2800,6 +2863,7 @@ static bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CKeyDevEntry", table) + 1,
       FindType("CBpt", table) + 1,
       FindType("CMeshTri", table) + 1,
+      FindType("CSprite", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass };
@@ -3651,6 +3715,10 @@ static bool CmpRuntimeHeaders(CHashTable *table)
       {"DocSprite", DocEntryPtr, FF_RET1,
        {{"doc", DocPtr, true}, {"elems", U8Ptr}, {"fmt", U8Ptr, true}}},
       {"Sprite", DocEntryPtr, FF_RET1, {{"elems", U8Ptr}, {"fmt", U8Ptr, true}}},
+      {"SpriteElemSize", I64, FF_RET1, {{"tmpg", SpritePtr}}},
+      {"SpriteElem2Summary", U8Ptr, FF_RET1, {{"tmpg", SpritePtr}}},
+      {"Sprite2Code", U0, FF_RET1,
+       {{"doc", DocPtr, true}, {"elems", U8Ptr}}},
       {"GrPeek", I64, FF_RET1, {{"dc", DCPtr, true}, {"x", I64}, {"y", I64}}},
       {"GrFloodFill", I64, FF_RET1, {{"dc", DCPtr, true}, {"x", I64}, {"y", I64},
        {"not_color", Bool, true}, {"z", I64, true}, {"db", I32Ptr, true}}},
@@ -4255,6 +4323,7 @@ static bool CmpFillHash(CHashTable *table)
       {"\xE3", "(0x400921FB54442D18(F64))"},
       {"GR_WIDTH","640"}, {"GR_HEIGHT","480"}, {"GR_SCALE","(1<<32)"},
       {"GR_Z_ALL","0x3FFFFFFF"},
+      {"SPG_TYPE_MASK","0x7F"}, {"SPF_SEL","0x80"}, {"SPf_SEL","7"},
       {"GR_PEN_BRUSHES_NUM","64"},
       {"SPT_END","0"}, {"SPT_COLOR","1"}, {"SPT_DITHER_COLOR","2"},
       {"SPT_THICK","3"}, {"SPT_PLANAR_SYMMETRY","4"}, {"SPT_TRANSFORM_ON","5"},

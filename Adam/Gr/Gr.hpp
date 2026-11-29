@@ -38,6 +38,7 @@ enum : uint8_t
 };
 
 constexpr uint8_t SPG_TYPE_MASK = 0x7F;
+constexpr uint8_t SPF_SEL = 0x80;
 
 struct [[gnu::packed]] CMeshTri
 {
@@ -96,6 +97,11 @@ struct [[gnu::packed]] CSpritePtWH
   int32_t width, height;
 };
 
+struct [[gnu::packed]] CSpritePtWHU8s
+{
+  CSpritePtWH pwh;
+};
+
 struct [[gnu::packed]] CSpritePtWHAng
 {
   CSpritePtWH pwh;
@@ -138,6 +144,33 @@ struct [[gnu::packed]] CSpritePtMeshU8s
   int32_t x, y, z, vertex_cnt, tri_cnt;
 };
 
+struct [[gnu::packed]] CSprite
+{
+  CSprite *next, *last;
+  union {
+    uint8_t type;
+    CSpriteBase b;
+    CSpriteColor c;
+    CSpriteDitherColor d;
+    CSpriteT t;
+    CSpritePt p;
+    CSpritePtPt pp;
+    CSpritePtPtAng ppa;
+    CSpritePtRad pr;
+    CSpritePtWHU8s pwhu;
+    CSpritePtWHAng pwha;
+    CSpritePtWHAngSides pwhas;
+    CSpriteNumU8s nu;
+    CSpriteNumPtU8s npu;
+    CSpriteMeshU8s mu;
+    CSpritePtMeshU8s pmu;
+    CSpritePtStr ps;
+  };
+};
+
+static_assert(sizeof(CSprite) == 45 && offsetof(CSprite, type) == 16 &&
+              offsetof(CSprite, pwhas) == 16 && offsetof(CSprite, ps) == 16 &&
+              sizeof(CSpritePtWHU8s) == 17);
 static_assert(sizeof(CMeshTri) == 16 && offsetof(CMeshTri, nums) == 4 &&
               sizeof(CSpriteBase) == 1 && sizeof(CSpriteColor) == 2 &&
               sizeof(CSpriteDitherColor) == 3 && sizeof(CSpriteT) == 5 &&
