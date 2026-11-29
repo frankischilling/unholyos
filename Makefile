@@ -431,7 +431,13 @@ $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-$(BOOT_TEST): Linux/TestBoot.cpp Adam/God/GodBible.hpp Linux/BootMedia.hpp Linux/TestCharacterGraphics.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp Kernel/KernelA.hpp
+BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp \
+	Linux/TestBootHeap.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
+	Linux/TestCharacterGraphics.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp \
+	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
+	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp
+
+$(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Adam/God/GodBible.hpp Linux/BootMedia.hpp Kernel/KernelA.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 

@@ -1,0 +1,258 @@
+#pragma once
+
+static void WriteQemuDiskFault(const fs::path &path, const char *event,
+                               uint64_t sector, bool once)
+{
+  std::ofstream config(path);
+  config << "[inject-error]\n"
+         << "event = \"" << event << "\"\n"
+         << "errno = \"" << EIO << "\"\n"
+         << "sector = \"" << sector << "\"\n"
+         << "once = \"" << (once ? "on" : "off") << "\"\n";
+  config.close();
+  Check(bool(config), "Could not write ATA fault configuration");
+}
+
+class CMonitor
+{
+public:
+  CMonitor(const char *qemu, const fs::path &iso, const fs::path &dir,
+           const char *machine, const char *memory, bool secondary_slave,
+           const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
+           bool allow_reboot=false, const fs::path &disk_fault={},
+           const char *cpus="1")
+      : deadline(Clock::now() + 30s)
+  {
+    std::string image = fs::absolute(iso).string();
+    std::string drive = "file=";
+    for (char ch : image) {
+      drive += ch;
+      if (ch == ',')
+        drive += ch;
+    }
+    drive += ",if=ide,index=3,media=cdrom";
+    std::string ata="file=";
+    if (!disk.empty()) {
+      auto image_path = fs::absolute(disk).string();
+      if (!disk_fault.empty())
+        image_path = "blkdebug:" + fs::absolute(disk_fault).string() + ':' + image_path;
+      for (char ch:image_path) {
+        ata+=ch;
+        if (ch==',') ata+=ch;
+      }
+      ata+=",if=ide,index=0,format=raw,snapshot=";
+      ata+=persistent_disk?"off":"on";
+      if (!disk_fault.empty())
+        ata += ",rerror=report,werror=report";
+    }
+    std::string serial = "file:" + (dir / "serial.log").string();
+    std::string log = (dir / "qemu.log").string();
+    std::string debug = "file:" + (dir / "debugcon.bin").string();
+    const char *no_reboot = allow_reboot ? nullptr : "-no-reboot";
+
+    int fd[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, fd) < 0)
+      throw std::runtime_error("Cannot open QEMU monitor socket");
+    pid = fork();
+    if (pid == 0) {
+      close(fd[0]);
+      int err = open(log.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0600);
+      if (err < 0 || dup2(fd[1], STDIN_FILENO) < 0 ||
+          dup2(fd[1], STDOUT_FILENO) < 0 || dup2(err, STDERR_FILENO) < 0)
+        _exit(126);
+      close(fd[1]);
+      close(err);
+      if (debugcon && !disk.empty()) {
+        execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
+               "-boot", "d", "-cdrom", image.c_str(), "-drive", ata.c_str(),
+               "-display", "none", "-monitor", "none", "-serial", serial.c_str(),
+               "-qmp", "stdio", "-debugcon", debug.c_str(), "-gdb",
+               "tcp:127.0.0.1:45362", no_reboot,
+               static_cast<char *>(nullptr));
+        _exit(127);
+      }
+      if (debugcon)
+        execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
+               "-boot", "d", "-cdrom", image.c_str(), "-display", "none",
+               "-monitor", "none", "-serial", serial.c_str(), "-qmp",
+               "stdio", "-debugcon", debug.c_str(), "-gdb",
+               "tcp:127.0.0.1:45362", no_reboot,
+               static_cast<char *>(nullptr));
+      if (!disk.empty()) {
+        execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
+               "-boot","d","-cdrom",image.c_str(),"-drive",ata.c_str(),
+               "-display","none","-monitor","none","-serial",serial.c_str(),
+               "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
+        _exit(127);
+      }
+      execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
+             "-boot", "d", secondary_slave ? "-drive" : "-cdrom",
+             secondary_slave ? drive.c_str() : image.c_str(), "-display",
+             "none", "-monitor", "none", "-serial", serial.c_str(), "-qmp",
+             "stdio", no_reboot, static_cast<char *>(nullptr));
+      _exit(127);
+    }
+
+    close(fd[1]);
+    if (pid < 0) {
+      close(fd[0]);
+      throw std::runtime_error("Cannot start QEMU");
+    }
+    sock = fd[0];
+  }
+
+  CMonitor(const CMonitor &) = delete;
+  CMonitor &operator=(const CMonitor &) = delete;
+
+  ~CMonitor()
+  {
+    close(sock);
+    if (pid > 0) {
+      kill(pid, SIGKILL);
+      while (waitpid(pid, nullptr, 0) < 0 && errno == EINTR) {
+      }
+    }
+  }
+
+  void Connect()
+  {
+    Check(Receive().find("\"QMP\"") != std::string::npos,
+          "Missing QEMU monitor greeting");
+    Command(R"({"execute":"qmp_capabilities"})");
+  }
+
+  std::string WaitSerial(const fs::path &serial, std::string_view marker,
+                         size_t offset = 0)
+  {
+    while (Clock::now() < deadline) {
+      std::string output = ReadText(serial);
+      output.erase(0, offset);
+      if (output.find(marker) != std::string::npos)
+        return output;
+      if (output.find(BOOT_MARKER) != std::string::npos)
+        throw std::runtime_error("Guest finished before " + std::string(marker));
+      if (waitpid(pid, nullptr, WNOHANG) == pid) {
+        pid = -1;
+        throw std::runtime_error("QEMU stopped before kernel entry");
+      }
+      std::this_thread::sleep_for(50ms);
+    }
+    throw std::runtime_error("Timed out waiting for " + std::string(marker));
+  }
+
+  std::string Boot(const fs::path &serial, size_t offset = 0)
+  {
+    return WaitSerial(serial, BOOT_MARKER, offset);
+  }
+
+  std::string WaitGuestReset()
+  {
+    while (guest_reset.empty())
+      Receive();
+    return std::exchange(guest_reset, {});
+  }
+
+  void ResetDeadline(Clock::duration timeout)
+  {
+    deadline = Clock::now() + timeout;
+  }
+
+  void Quit()
+  {
+    Command(R"({"execute":"quit"})");
+    for (unsigned attempt=0;attempt<200;attempt++) {
+      int status=0;
+      if (waitpid(pid,&status,WNOHANG)==pid) {
+        pid=-1;
+        Check(WIFEXITED(status) && WEXITSTATUS(status)==0,"QEMU quit failed");
+        return;
+      }
+      std::this_thread::sleep_for(10ms);
+    }
+    throw std::runtime_error("QEMU did not exit after quit");
+  }
+
+  std::string Hmp(const std::string &command)
+  {
+    return Command(
+        R"({"execute":"human-monitor-command","arguments":{"command-line":")" +
+        command + R"("}})");
+  }
+
+  std::string Command(std::string request)
+  {
+    request += '\n';
+    size_t sent = 0;
+    while (sent < request.size()) {
+      ssize_t count = send(sock, request.data() + sent, request.size() - sent,
+                           MSG_NOSIGNAL);
+      if (count < 0 && errno == EINTR)
+        continue;
+      Check(count > 0, "Cannot send QEMU monitor command");
+      sent += static_cast<size_t>(count);
+    }
+
+    for (;;) {
+      std::string response = Receive();
+      if (response.find("\"error\"") != std::string::npos)
+        throw std::runtime_error(response);
+      if (response.find("\"return\"") != std::string::npos)
+        return response;
+    }
+  }
+
+private:
+  std::string Receive()
+  {
+    for (;;) {
+      size_t end = buffer.find('\n');
+      if (end != std::string::npos) {
+        std::string line = buffer.substr(0, end);
+        buffer.erase(0, end + 1);
+        if (line.find("\"event\": \"RESET\"") != std::string::npos &&
+            line.find("\"guest-reset\"") != std::string::npos)
+          guest_reset = line;
+        return line;
+      }
+
+      auto left =
+          std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now());
+      Check(left > 0ms, "QEMU monitor timed out");
+      pollfd input{sock, POLLIN, 0};
+      int status = poll(&input, 1, static_cast<int>(left.count()));
+      if (status < 0 && errno == EINTR)
+        continue;
+      Check(status > 0, "QEMU monitor timed out");
+      char data[4096];
+      ssize_t count = recv(sock, data, sizeof(data), 0);
+      if (count < 0 && errno == EINTR)
+        continue;
+      Check(count > 0, "QEMU closed the monitor connection");
+      buffer.append(data, count);
+    }
+  }
+
+  Clock::time_point deadline;
+  std::string buffer, guest_reset;
+  pid_t pid;
+  int sock;
+};
+
+template <size_t Count>
+static std::array<uint64_t, Count> ReadPhysical(CMonitor &vm, uint64_t addr,
+                                                char width = 'g')
+{
+  std::ostringstream command;
+  command << "xp /" << Count << width << "x 0x" << std::hex << addr;
+  std::string reply = vm.Hmp(command.str());
+  const std::regex hex(R"(0x([0-9a-f]+))");
+  std::array<uint64_t, Count> values;
+  auto token = std::sregex_iterator(reply.begin(), reply.end(), hex);
+  for (auto &value : values) {
+    Check(token != std::sregex_iterator(), "QEMU physical memory read failed");
+    value = std::stoull((*token)[1].str(), nullptr, 16);
+    ++token;
+  }
+  Check(token == std::sregex_iterator(), "QEMU physical memory read overflow");
+  return values;
+}
