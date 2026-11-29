@@ -1507,6 +1507,21 @@ file preserves those bytes and has SHA-256
 Both guests run the demo and report `X: -11 to 49` and `Y: -12 to 23`.
 The reference test also compares the loaded file to the packaged copy.
 
+## Sprite interpolation
+
+`make -j4 test-sprite-interpolation` runs a HolyC probe for six packed
+poses, including both endpoints and the halfway transition. It checks
+changes to coordinates and a rotated rectangle angle, selection of
+discrete text and color, and the `Graphics` exception for incompatible
+elements.
+
+`TestBoot --sprite-interpolation-reference` runs the same probe on
+pinned TempleOS. The GCC and Clang builds matched all 3,072 captured
+bytes under QEMU 8.2.2 with PC, `qemu64`, one vCPU, and 512 MiB. The
+captures include each packed pose in a 512-byte slot with zero padding.
+Their SHA-256 was
+`0ce78cb189edd6f43cf1040ccae95cef410471f511df9f8919881c5344f52899`.
+
 ## 2D raster drawing
 
 `make -j4 test BUILD=build/raster` exercises clipping, extents, depth,

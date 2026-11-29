@@ -170,6 +170,7 @@ enum class CDesktopTest {
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
   ScreenCastVideo, MultiProc, SpriteMesh, SpriteCurves, SpriteText, SpriteGeometry,
+  SpriteInterpolation,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -1788,6 +1789,27 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::SpriteInterpolation) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteInterpolationProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/SpriteInterpolationProbe.HC");0;)hc");
+    const auto result = visible(wait_text("GEOMIX "));
+    Check(result.find("GEOMIX 1FF ") != std::string::npos,
+          ("Unexpected sprite interpolation results\n" + result).c_str());
+    constexpr size_t bytes = 6 * 512;
+    const auto fields = addresses("MIXBUF ", {bytes, 8, 8});
+    const auto file = dir / "sprite-interpolation.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(bytes) +
+               R"(,"filename":")" + file.string() + R"("}})");
+    constexpr uint32_t expected[]{0xC9CF37A9, 0xF33D8FC9, 0x44FD4C07,
+                                  0x07040B24, 0x5CA650B5, 0xD1753AC9};
+    CheckSpriteFrames(FileRead(file), 512, expected);
+    cmd("Free(mix_buf);");
+    std::cout << "Interpolated six packed sprite poses\n";
+    return;
+  }
   if (desktop == CDesktopTest::SpriteGeometry) {
     if (reference)
       upload(fs::absolute("Linux/Fixtures/SpriteGeometryProbe.HC"), true);
