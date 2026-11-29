@@ -2150,6 +2150,41 @@ the startup document and a `Home` directory. The reference ran the same
 fixture via `ExePutS` after creating a RAM drive. Both ran under QEMU
 8.2.2, PC, `qemu64`, 512 MiB. Logs are in `build/capture-check/`.
 
+### Video recording
+
+`ScreenCastVideoProbe.HC` supplies two deterministic frames through the
+window manager's final draw hook. It checks that `ScrnCast` records one
+full frame, skips unchanged frames, and saves the changed rectangle. It
+also checks that stopping releases the snapshot and that audio-only
+mode writes no video. `GR2MV` combines the frames and removes the input
+files when requested. A larger fixture fills the first movie file with
+26 frames. The next file starts with a reconstructed 640-by-480 frame
+that includes the incoming delta.
+
+The native runs also block the recording path, then repair it and
+check that the first successful write is a full frame. Export to the
+read-only DVD keeps the original GR file. Both guests use a private
+64 MiB RedSea RAM disk in QEMU 8.2.2 with `pc`, `qemu64`, 512 MiB, and
+one CPU. The driver saves the movie bytes and zeros the two
+wall-clock timestamps for comparison. The split keyframe has a fixed
+timestamp and is saved unchanged.
+
+GCC and Clang matched the pinned TempleOS run byte for byte over the
+1,026-byte normalized movie and the 307,249-byte split keyframe. Their
+respective SHA-256 values are
+`b8ecf4ad668dade43ddaa570c60329e170aba46fa26f654cb120822e37fb5e00` and
+`22219c55912f01aad6a1dbdef64292889e4e80b4b9db8e88ca3b56c91412aa5f`.
+
+```sh
+make -j4 test-screencast-video
+build/Linux/TestBoot --screencast-video qemu-system-x86_64 \
+  build/screencast-video-test.iso build/video-native
+build/Linux/TestBoot --screencast-video-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/video-reference
+cmp build/video-native/screencast-normalized.mv build/video-reference/screencast-normalized.mv
+cmp build/video-native/screencast-keyframe.mv build/video-reference/screencast-keyframe.mv
+```
+
 ## Kernel math helpers
 
 `MathHelpersProbe.HC` compares the native helpers with

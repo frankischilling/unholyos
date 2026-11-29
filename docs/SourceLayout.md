@@ -567,8 +567,23 @@ scheduler. `Adam/Gr/ScrnCast.cpp` follows the `SndShift` and `AUWrite`
 functions in `Adam/Gr/ScrnCast.HC`. The compiler exposes the packed
 sound types and the live `scrncast` global. The AU writer includes the
 queue sentinel and stores timestamps as raw CDate values, followed by
-one signed note byte. Music notation playback is described below;
-video capture and the remaining desktop sound APIs are pending.
+one signed note byte. Music notation playback is described below.
+
+`Adam/WinMgr.cpp` follows `WinMgrSleep` and `WinMgrTask` in
+`Adam/WinMgr.HC` for video recording. It keeps an alias of the unzoomed
+composite and uses the capture start time to date the first full GR
+frame and each changed rectangle. The native snapshot owns its pixels.
+A failed GR write leaves the previous frame available so the next saved
+frame can still be reconstructed.
+
+`GR2MV` follows the active implementation in `Adam/Gr/ScrnCast.HC`.
+The reference also has a duplicate in `Adam/Gr/GrMV.HC` that
+`MakeGr.HC` does not include. The movie files contain consecutive
+compressed GR records. The split threshold reserves the reference's
+`GR_FILE_MAX`, including its original compression control record size,
+and the first record in a new file is a full composite. With `+d`,
+UnholyOS deletes a batch of input frames after its movie file is written
+successfully. The reference deletes the inputs while building the batch.
 
 ## VGA palette
 
@@ -606,7 +621,6 @@ unzoomed composite. `GrComposites.cpp` carries `GRScrnCaptureWrite` and
 `GRScrnCaptureRead`, including the current VGA palette on write and the
 equivalent raster operation on read. Its HolyC adapter widens the SysV
 Boolean return to preserve the reference's full-register TRUE and FALSE.
-Movie capture and playback remain pending.
 
 `GrInit2` allocates the six screen contexts. The persistent `gr.dc`
 starts transparent with `DCF_SCRN_BITMAP | DCF_ON_TOP`. The context

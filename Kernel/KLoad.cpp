@@ -316,7 +316,7 @@ void CPURepHC(), PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
 void tSHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
 void SndHC(), ScrnCastHC(), SndRstHC(), BeepHC(), MuteHC(), IsMuteHC();
 void SilentHC(), IsSilentHC();
-void SndShiftHC(), AUWriteHC();
+void GR2MVHC(), SndShiftHC(), AUWriteHC();
 void SawHC(), FullSawHC(), CawHC(), FullCawHC(), TriHC(), FullTriHC();
 void SndTaskEndCBHC(), tMHC(), BeatHC(), MusicSetOctaveHC(), MusicSetMeterHC();
 void MusicSetNoteLenHC(), Note2OnaHC(), Ona2NoteHC(), Ona2OctaveHC();
@@ -1531,6 +1531,7 @@ bool LoadKernel(CTask &task)
       {"Freq2Ona", reinterpret_cast<uintptr_t>(Freq2OnaHC)},
       {"Snd", reinterpret_cast<uintptr_t>(SndHC)},
       {"ScrnCast", reinterpret_cast<uintptr_t>(ScrnCastHC)},
+      {"GR2MV", reinterpret_cast<uintptr_t>(GR2MVHC)},
       {"SndShift", reinterpret_cast<uintptr_t>(SndShiftHC)},
       {"AUWrite", reinterpret_cast<uintptr_t>(AUWriteHC)},
       {"SndRst", reinterpret_cast<uintptr_t>(SndRstHC)},

@@ -7383,6 +7383,7 @@ int main(int argc, char **argv)
        mode == "--keyboard-callbacks" || mode == "--keyboard-callbacks-reference" ||
        mode == "--extended-ascii" || mode == "--extended-ascii-reference" ||
        mode == "--mouse-grid" || mode == "--mouse-grid-reference" ||
+       mode == "--screencast-video" || mode == "--screencast-video-reference" ||
        mode == "--user-terminal" || mode == "--user-terminal-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
     const bool reference = mode.ends_with("-reference");
@@ -7410,6 +7411,7 @@ int main(int argc, char **argv)
     const bool keyboard_callbacks = mode.starts_with("--keyboard-callbacks");
     const bool extended_ascii = mode.starts_with("--extended-ascii");
     const bool mouse_grid = mode.starts_with("--mouse-grid");
+    const bool screencast = mode.starts_with("--screencast-video");
     const bool user_terminal = mode.starts_with("--user-terminal");
     const bool progress = mode.starts_with("--progress");
     char path[] = "/tmp/unholyos-document-XXXXXX";
@@ -7420,6 +7422,9 @@ int main(int argc, char **argv)
       fs::create_directories(dir);
       if (!reference && progress) {
         VerifyHostModuleMedia(argv[3], "Demo/Progress.HC", "Progress.HC", "Demo");
+      } else if (!reference && screencast) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ScreenCastVideoProbe.HC",
+                              "ScreenCastVideoProbe.HC");
       } else if (!reference && popup) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/PopupProbe.HC",
                               "PopupProbe.HC");
@@ -7489,7 +7494,7 @@ int main(int argc, char **argv)
                               "RegistryDemo.HC", "Demo");
       } else if (!reference && !debugger && !unhandled && !task_shortcuts &&
                  !user_terminal && !keyboard_shortcuts && !keyboard_callbacks &&
-                 !extended_ascii && !mouse_grid) {
+                 !extended_ascii && !mouse_grid && !screencast) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeProbe.HC",
                               "DocTreeProbe.HC");
         if (aot)
@@ -7535,7 +7540,7 @@ int main(int argc, char **argv)
         probes = source_map_probes;
       else if (native_source_map || debugger || unhandled || task_shortcuts ||
                user_terminal || keyboard_shortcuts || keyboard_callbacks ||
-               extended_ascii || mouse_grid)
+               extended_ascii || mouse_grid || screencast)
         probes = {};
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
@@ -7550,6 +7555,7 @@ int main(int argc, char **argv)
                              keyboard_callbacks ? CDesktopTest::KeyboardCallbacks :
                              extended_ascii ? CDesktopTest::ExtendedASCII :
                              mouse_grid ? CDesktopTest::MouseGrid :
+                             screencast ? CDesktopTest::ScreenCastVideo :
                              user_terminal ? CDesktopTest::UserTerminal :
                              task_shortcuts ? CDesktopTest::TaskShortcuts :
                              unhandled ? CDesktopTest::UnhandledException :
@@ -8846,6 +8852,7 @@ int main(int argc, char **argv)
               << " --break[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]
               << " --screen-capture[-reference] qemu image.iso [capture-dir]\n"
+              << " --screencast-video[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]
               << " --spline[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]
