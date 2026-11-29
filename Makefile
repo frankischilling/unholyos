@@ -29,7 +29,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/ADefine.cpp Adam/AMouse.cpp Adam/ADbg.cpp Adam/ARegistry.cpp Adam/InsReg.cpp Adam/Host.cpp Adam/Training.cpp Adam/InFile.cpp Adam/ASnd.cpp Adam/Snd/SndMath.cpp Adam/God/GodExt.cpp Adam/God/GodBible.cpp Adam/God/HolySpirit.cpp Adam/God/GodSong.cpp Adam/God/GodDoodle.cpp Adam/AHash.cpp Adam/TaskSettings.cpp Adam/CPURep.cpp Adam/DevInfo.cpp Adam/AutoComplete/ACTask.cpp Adam/AutoComplete/ACInit.cpp Adam/AutoComplete/ACFill.cpp Adam/Ctrls/CtrlsA.cpp Adam/Ctrls/CtrlsBttn.cpp Adam/Menu.cpp Adam/Win.cpp Adam/WinMgr.cpp Adam/WallPaper.cpp Adam/Gr/GrGlbls.cpp Adam/Gr/GrPalette.cpp Adam/Gr/GrDC.cpp Adam/Gr/GrInitB.cpp Adam/Gr/GrMath.cpp \
 	Adam/AutoComplete/ACDictGen.cpp Adam/Gr/GrBitMap.cpp Adam/Gr/GrPrimatives.cpp Adam/Gr/GrComposites.cpp Adam/Gr/GrScrn.cpp Adam/Gr/GrEnd.cpp Adam/Gr/GrTextBase.cpp \
 	Adam/Gr/GrInitA.cpp Adam/Gr/SpriteNew.cpp Adam/Gr/GrSpritePlot.cpp Adam/Gr/SpriteCode.cpp Adam/Gr/ScrnCast.cpp \
-	Adam/DolDoc/DocNew.cpp Adam/DolDoc/DocDblBuf.cpp Adam/DolDoc/DocRecalc.cpp Adam/DolDoc/DocRecalcLib.cpp \
+	Adam/DolDoc/DocNew.cpp Adam/DolDoc/DocDblBuf.cpp Adam/DolDoc/DocHighlight.cpp Adam/DolDoc/DocRecalc.cpp Adam/DolDoc/DocRecalcLib.cpp \
 	Adam/DolDoc/DocPlain.cpp Adam/DolDoc/DocBin.cpp Adam/DolDoc/DocPutS.cpp Adam/DolDoc/DocFile.cpp Adam/DolDoc/DocClipBoard.cpp Adam/DolDoc/DocTree.cpp \
 	Adam/DolDoc/DocChar.cpp Adam/DolDoc/DocPutKey.cpp Adam/DolDoc/DocRun.cpp Adam/DolDoc/MakeDoc.cpp \
 	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocGr.cpp Adam/DolDoc/DocTerm.cpp HomeSys.cpp \
@@ -1318,6 +1318,12 @@ test-doc-graphics: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-graphics "$(QEMU)" $(ISO)
 
 test: test-doc-graphics
+
+.PHONY: test-doc-highlight
+test-doc-highlight: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doc-highlight "$(QEMU)" $(ISO)
+
+test: test-doc-highlight
 
 .PHONY: test-multiproc
 test-multiproc: $(MULTIPROC_TEST_ISO) $(BOOT_TEST)

@@ -179,7 +179,7 @@ GLOBAL Char2KeyNameHC,ScanCode2KeyNameHC
 GLOBAL WinBorderHC,SettingsPushHC,SettingsPopHC
 GLOBAL HostChgDskHC,HostChgDskBodyHC
 GLOBAL DocLockHC,DocUnlockHC,DocEntryRunHC,DocBottomHC,DocClearHC,NowHC
-GLOBAL DocCursorHC,DocHighlightCursorHC,DocScrollHC
+GLOBAL DocCursorHC,DocHighlightHC,DocHighlightCursorHC,DocScrollHC
 GLOBAL Struct2DateHC,Date2StructHC,YearStartDateHC,DayOfWeekHC
 GLOBAL FirstDayOfMonHC,LastDayOfMonHC,FirstDayOfYearHC,LastDayOfYearHC
 GLOBAL DocTermNewHC,DocGetKeyHC,DocScanLineHC,GetStrHC,GetSHC,UserCmdLineHC
@@ -520,7 +520,7 @@ EXTERN Char2KeyNameCpp,ScanCode2KeyNameCpp
 EXTERN WinBorderCpp,SettingsPushCpp,SettingsPopCpp
 EXTERN HostChgDskCpp,HostChgDskBodyCpp
 EXTERN DocLockCpp,DocUnlockCpp,DocEntryRunCpp,DocBottomCpp,DocClearCpp,NowCpp
-EXTERN DocCursorCpp,DocHighlightCursorCpp,DocScrollCpp
+EXTERN DocCursorCpp,DocHighlightCpp,DocHighlightCursorCpp,DocScrollCpp
 EXTERN Struct2DateCpp,Date2StructCpp,YearStartDateCpp,DayOfWeekCpp
 EXTERN FirstDayOfMonCpp,LastDayOfMonCpp,FirstDayOfYearCpp,LastDayOfYearCpp
 EXTERN DocTermNewCpp,DocGetKeyCpp,DocScanLineCpp,GetStrCpp,GetSCpp,UserCmdLineCpp
@@ -1197,6 +1197,7 @@ HOLYC_CPP DocCollapseHC,DocCollapseCpp,2
 HOLYC_CPP DocBottomHC,DocBottomCpp,1
 HOLYC_CPP DocClearHC,DocClearCpp,2
 HOLYC_CPP DocCursorHC,DocCursorCpp,2,1
+HOLYC_CPP DocHighlightHC,DocHighlightCpp,4
 HOLYC_CPP DocHighlightCursorHC,DocHighlightCursorCpp,2,1
 HOLYC_CPP DocScrollHC,DocScrollCpp,2,1
 HOLYC_CPP NowHC,NowCpp,0

@@ -301,7 +301,7 @@ void DocMenuHC(), PopUpMenuHC(), PopUpFormHC(), PopUpHC(), PopUpPrintHC(),
 void DocPrintHC(), Doc2PlainTextHC(), DocBinsValidateHC(), DocPutLineHC();
 void DocPutHC(), DocDisplayHC(), DocBorderHC(), DocRecalcHC(), DocPutKeyHC();
 void DocLockHC(), DocUnlockHC(), DocEntryRunHC(), DocBottomHC(), DocClearHC(), NowHC();
-void DocCursorHC(), DocHighlightCursorHC(), DocScrollHC();
+void DocCursorHC(), DocHighlightHC(), DocHighlightCursorHC(), DocScrollHC();
 void Struct2DateHC(), Date2StructHC(), YearStartDateHC(), DayOfWeekHC();
 void FirstDayOfMonHC(), LastDayOfMonHC(), FirstDayOfYearHC(), LastDayOfYearHC();
 void DocTermNewHC(), DocGetKeyHC(), DocScanLineHC(), GetStrHC(), GetSHC(),
@@ -1750,6 +1750,7 @@ bool LoadKernel(CTask &task)
       {"DocCollapse", reinterpret_cast<uintptr_t>(DocCollapseHC)},
       {"DocClear", reinterpret_cast<uintptr_t>(DocClearHC)},
       {"DocCursor", reinterpret_cast<uintptr_t>(DocCursorHC)},
+      {"DocHighlight", reinterpret_cast<uintptr_t>(DocHighlightHC)},
       {"DocHighlightCursor", reinterpret_cast<uintptr_t>(DocHighlightCursorHC)},
       {"DocScroll", reinterpret_cast<uintptr_t>(DocScrollHC)},
       {"Now", reinterpret_cast<uintptr_t>(NowHC)},

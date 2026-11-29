@@ -2772,6 +2772,17 @@ escape. `make test-doc-graphics` drives the dialogs and checks their results
 under QEMU. It also runs Terry A. Davis's original `Demo/Graphics/Doodle.HC`
 from the pinned tree and draws with a color chosen through the palette.
 
+`Adam/DolDoc/DocHighlight.cpp` follows Terry A. Davis's `DocHighlight.HC`.
+`DocRecalc.cpp` enables highlighting for source filenames and honors the
+DolDoc `HL` command. The highlighter looks up names in Adam's hash table,
+alternates the colors of nested parentheses and braces, and carries quote
+and block-comment state across entries. Hard and soft line breaks end a
+line comment. `make test-doc-highlight` checks the colors in the guest's
+character layer, including nested comments, multiline quotes, and both
+values of `HL`. The HolyC `DocHighlight` entry point also returns the
+null-terminated array of character and attribute words used by the
+original `ToHtml.HC` demos.
+
 `Adam/DolDoc/DocPutKey.cpp` dispatches F1 and Shift-F1 to `Ed` using
 the same Help Index and About TempleOS paths as `DocPutKey.HC`.
 `Ed` and `PopUpEd` live in `DocEd.cpp`. `DocLink.cpp` resolves

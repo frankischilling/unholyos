@@ -907,6 +907,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"DocCollapse", U0, FF_RET1, {{"collapse", Bool, true, 1}, {"doc", DocPtr, true}}},
       {"DocClear", U0, FF_RET1, {{"doc", DocPtr, true}, {"clear_holds", Bool, true}}},
       {"DocCursor", Bool, FF_RET1, {{"show", Bool, true}, {"doc", DocPtr, true}}},
+      {"DocHighlight", U32Ptr, FF_RET1,
+       {{"doc_e", DocEntryPtr}, {"src", U8Ptr}, {"len", I64}, {"_tmp_u32_attr", I64}}},
       {"DocHighlightCursor", Bool, FF_RET1, {{"show", Bool, true}, {"doc", DocPtr, true}}},
       {"DocScroll", Bool, FF_RET1, {{"val", Bool, true}, {"doc", DocPtr, true}}},
       {"DocEntryRun", I64, FF_RET1, {{"doc", DocPtr}, {"doc_e", DocEntryPtr},
