@@ -555,6 +555,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CSndData",
                                        "CScrnCastGlbls",
                                        "CMusicGlbls",
+                                       "CSndWaveCtrl",
                                        "CSoundEffectFrame",
                                        "CGodGlbls",
                                        "CMakeSongSettings",
@@ -575,7 +576,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 131);
+  static_assert(class_count == 132);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -663,6 +664,9 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           if (name == "CSoundEffectFrame")
             Check(block[8] == 14,
                   "Startup CSoundEffectFrame record has the wrong size");
+          if (name == "CSndWaveCtrl")
+            Check(block[8] == 72,
+                  "Startup CSndWaveCtrl record has the wrong size");
           if (name == "CGodGlbls")
             Check(block[8] == 65, "Startup CGodGlbls record has the wrong size");
           if (name == "CMakeSongSettings")

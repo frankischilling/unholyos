@@ -76,6 +76,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     CtrlBttnStatePtr,
     ArcCompressPtr,
     ArcCtrlPtr,
+    SndWaveCtrlPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -137,6 +138,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CCtrlBttnState", table) + 1,
       FindType("CArcCompress", table) + 1,
       FindType("CArcCtrl", table) + 1,
+      FindType("CSndWaveCtrl", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass };
@@ -1330,6 +1332,16 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"Note2Ona", I8, FF_RET1, {{"note", I64}, {"octave", I64, true, 4}}},
       {"Ona2Note", I8, FF_RET1, {{"ona", I8}}},
       {"Ona2Octave", I8, FF_RET1, {{"ona", I8}}},
+      {"SndWaveCtrlNew", SndWaveCtrlPtr, FF_RET1,
+       {{"sample_rate", I64, true, 8000}, {"sample_bits", I64, true, 24},
+        {"channels", I64, true, 2}, {"mem_task", TaskPtr, true}}},
+      {"SndWaveCtrlDel", U0, FF_RET1, {{"swc", SndWaveCtrlPtr}}},
+      {"SndWaveAddBuf", U0, FF_RET1,
+       {{"swc", SndWaveCtrlPtr}, {"buf", U8Ptr}, {"num_samples", I64},
+        {"_freq", F64}, {"_waveform", I64, true, 1},
+        {"_amp", F64, true, 0x3FF0000000000000ULL},
+        {"_left", F64, true, 0x3FF0000000000000ULL},
+        {"_right", F64, true, 0x3FF0000000000000ULL}}},
       {"Play", U0, FF_RET1, {{"st", U8Ptr}, {"words", U8Ptr, true}}},
       {"MusicSettingsRst", U0, FF_RET1, {}},
       {"Noise", TaskPtr, FF_RET1,

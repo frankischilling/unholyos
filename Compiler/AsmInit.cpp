@@ -413,6 +413,8 @@ static bool CmpFillHash(CHashTable *table)
       {"HTT_FUN", "0x40"}, {"HTT_EXPORT_SYS_SYM", "0x01"},
       {"HTT_MODULE", "0x04000"}, {"HTT_FRAME_PTR", "0x10000"},
       {"SE_NOISE", "0"}, {"SE_SWEEP", "1"},
+      {"WF_NULL", "0"}, {"WF_SQUARE", "1"}, {"WF_SINE", "2"}, {"WF_TRI", "3"},
+      {"WF_SAWTOOTH", "4"}, {"WF_NOISE", "5"}, {"WF_WAVEFORMS_NUM", "6"},
       {"HTT_INVALID", "0"}, {"HTT_GLBL_VAR", "0x08"},
       {"HTT_DEFINE_STR", "0x04"}, {"HTF_PUBLIC", "0x01000000"},
       {"MLMF_IS_STR", "1"},

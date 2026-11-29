@@ -1895,6 +1895,9 @@ void BootProbe()
     BootVariadicReport(*adam_task->cur_dv, *adam_task, "/WaveformProbe.HC",
                        "/WaveformProbe.BIN.Z",
                        "Cmp(\"::/WaveformProbe.HC\",,\"B:/WaveformProbe.BIN.Z\");");
+    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/SndWaveProbe.HC",
+                       "/SndWaveProbe.BIN.Z",
+                       "Cmp(\"::/SndWaveProbe.HC\",,\"B:/SndWaveProbe.BIN.Z\");");
     BootVariadicReport(*adam_task->cur_dv, *adam_task, "/SoundEffectsProbe.HC",
                        "/SoundEffectsProbe.BIN.Z",
                        "Cmp(\"::/SoundEffectsProbe.HC\",,\"B:/SoundEffectsProbe.BIN.Z\");");
