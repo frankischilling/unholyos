@@ -1189,7 +1189,8 @@ Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 
 The Ctrl-Alt-A probe checks all 256 positions in the character chooser,
 including the blank control-code entries and the escaped DolDoc
-characters. It selects byte `0x9A` with the mouse and checks that the
+characters. It waits for the VGA frame to show the glyphs before saving
+the capture. It selects byte `0x9A` with the mouse and checks that the
 terminal that opened the chooser receives key-down and key-up messages
 for that byte.
 

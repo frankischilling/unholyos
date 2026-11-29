@@ -739,9 +739,20 @@ static void DriveCharacterGraphics(
       Check(uint8_t(cells[(top + i / 16) * 80 + x + i % 16]) == expected,
             "The character chooser grid has the wrong character");
     }
-    snapshot("extended-ascii-menu");
     constexpr unsigned selected = 0x9A;
-    click_cell((top + selected / 16) * 81 + x + selected % 16, mouse);
+    const auto column = x + selected % 16, line = top + selected / 16;
+    wait([&](const Cells &) {
+      snapshot("extended-ascii-menu");
+      const auto rgb = ReadVGA(dir / "extended-ascii-menu.ppm");
+      for (unsigned dy = 0; dy < 8; ++dy)
+        for (unsigned dx = 0; dx < 8; ++dx) {
+          const auto *p = &rgb[((line * 8 + dy) * 640 + column * 8 + dx) * 3];
+          if (p[0] == 0x57 && p[1] == 0x57 && p[2] == 0xFF)
+            return true;
+        }
+      return false;
+    }, "The extended ASCII glyphs did not reach the VGA frame");
+    click_cell(line * 81 + column, mouse);
     if (visible(capture()).find("Sel Char and Press <ESC>") != std::string::npos)
       key("esc");
     wait_text("ASCII events 2 3 ");
