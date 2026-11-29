@@ -169,7 +169,7 @@ enum class CDesktopTest {
   ExtendedASCII, MouseGrid,
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
-  ScreenCastVideo,
+  ScreenCastVideo, MultiProc,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -1775,6 +1775,46 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::MultiProc) {
+    vm.ResetDeadline(180s);
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/MultiProcProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/MultiProcProbe.HC");0;)hc");
+    std::string terminal;
+    std::smatch match;
+    const std::regex result("MP probe ([0-9]+) ([0-9A-F]+) ");
+    wait([&](const Cells &cells) {
+      terminal = visible(cells);
+      if (terminal.find("Except:Compiler") != std::string::npos ||
+          terminal.find("Compiler Parse Error") != std::string::npos)
+        throw std::runtime_error("Could not compile the multicore probe\n" + terminal);
+      return std::regex_search(terminal, match, result);
+    }, "The multicore probe did not finish", 4000);
+    Check(match[2].str() == "FF", ("Multicore check failed\n" + terminal).c_str());
+    unsigned count = std::stoul(match[1].str());
+    std::ofstream outcome(dir / "multicore-count.txt");
+    outcome << count << '\n';
+    outcome.close();
+    Check(bool(outcome), "Could not save multicore count");
+    if (count > 1) {
+      cmd(R"hc(ExeFile2("::/Demo/MultiCore/Lock.HC");0;)hc");
+      const std::string locked = "Correct Cnt:2000000 Actual Cnt:2000000";
+      wait([&](const Cells &cells) {
+        const auto screen = visible(cells);
+        if (screen.find("Except:Compiler") != std::string::npos ||
+            screen.find("Compiler Parse Error") != std::string::npos)
+          throw std::runtime_error("Could not compile original Lock.HC\n" + screen);
+        const auto first = screen.find("Correct Cnt:2000000 Actual Cnt:");
+        return first != std::string::npos &&
+               screen.find(locked, first + 1) != std::string::npos;
+      }, "The original Lock.HC demo did not finish both tests", 4000);
+      std::cout << "Original Lock.HC counted 0x2000000 locked increments\n";
+    }
+    std::cout << "Verified Seth tasks, job results and timers with "
+              << count << " configured CPUs\n";
+    return;
+  }
   if (desktop == CDesktopTest::ScreenCastVideo) {
     cmd("CBlkDev *scvbd=BlkDevNextFreeSlot('B',BDT_RAM);");
     cmd("scvbd->max_blk=131071;BlkDevAdd(scvbd,,0,1);");

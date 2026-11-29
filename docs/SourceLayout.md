@@ -482,8 +482,24 @@ same task.
 `Kernel/KTask.HC`. A new task starts with its HolyC data argument above
 its return address to `Exit`. `HeapCtrlDel` in `Kernel/Mem/HeapCtrl.cpp`
 returns the task's pages after the dying queue delay. The bootstrap
-scheduler checks that queue from `Yield`. TempleOS uses the window
-manager on Core 0 and the Seth loop on other cores for this check.
+scheduler checks that queue from `Yield` on each core.
+
+`Kernel/MultiProc.asm` follows `COREAP_16BIT_INIT` and `AP_32BIT_INIT`
+in `Kernel/MultiProc.HC`. Core 0 copies the real-mode entry to
+`0x97000`, supplies the live GDT pointer, and sends INIT and two SIPIs.
+Secondary CPUs reserve a slot in the startup count before moving to
+their own `CCPU.start_stk` and entering long mode. The native count has
+a closed bit so late APs can stop before touching an unassigned slot.
+`MultiProc.cpp` creates each secondary CPU's Seth and idle task, loads
+the shared IDT and the per-CPU TSS, and publishes CPUs after Seth is
+waiting for work. The AP idle record keeps the Core 0 owner pointer as
+in the reference. The hardware GS base still points to the local CPU.
+
+Core 0 forwards PIT ticks via the local APIC. Secondary CPUs update
+their own counters and wake their own runnable queues without
+advancing the global jiffy twice. The PS/2 service stays on Core 0.
+The startup path covers the reference's xAPIC mapping. Core restart,
+cross-core debugger entry, and x2APIC machines remain unverified.
 
 `Compiler/PrsExp.cpp` and `Compiler/BackC.cpp` emit an inline FS read for
 `Fs` and relocate a function address taken with `&`. The bootstrap
@@ -500,6 +516,24 @@ text input, messages, and completion queues. `SrvTaskCont` in
 and `InputFilterTask` in `Kernel/SerialDev/Message.HC`. The compiler
 inlines `GetRFlags` and exposes the queue fields and message constants
 used by these APIs.
+
+`JobQue` selects the target CPU's Seth queue. `JobRunOne` runs HolyC
+callbacks and completes them through the existing result queue.
+For a different CPU, `Spawn` posts a spawn request and waits for the
+new task. Each runnable queue is still local to its CPU. A shared lock
+protects insertion and removal in the child list when the parent and
+child belong to different CPUs. The task's saved `gs` field inherits
+from its parent, while the target CPU's hardware GS base identifies
+where the task runs. Explicit same-core spawning uses the native
+direct path.
+
+`lock` in `Compiler/PrsStmt.cpp` scopes to the next statement or
+block, following `PrsStmt.HC` and `PrsLib.HC`. The native backend
+uses locked XADD for integer increment, decrement, add, and subtract
+updates. Bitwise assignments use a locked CMPXCHG loop so the
+expression can return the value committed by that update. Bit set,
+reset, and complement use the existing locked intrinsics. Other
+compound arithmetic forms are outside this lowering.
 
 `ScanMsg` returns an empty result when a foreign task has an execution or
 text job at the head of its queue. It leaves that job for its owning task

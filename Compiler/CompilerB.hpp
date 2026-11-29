@@ -396,6 +396,7 @@ void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
                       const CIntermediateCode &rhs,CRawType left,
                       bool by_val,unsigned stack_slots,
                       uint8_t local_reg=0,const COptAddress *frame=nullptr);
+bool ICLockedUpdate(CCodeOut &out, CICode op, CRawType type, bool postfix);
 bool ICUnary(CCodeOut &out,CICode op,CRawType type);
 void ICMinMax(CCodeOut &out,CICode op);
 void ICBitOps(CCodeOut &out,CICode op,bool immediate,int64_t bit);

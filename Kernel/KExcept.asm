@@ -2,6 +2,7 @@
 
 GLOBAL SysTryHC,ThrowHC,TestExcept,RaiseHolyC
 GLOBAL CallHolyC0Checked,CallHolyC1Checked,CallHolyC2Checked,CallHolyC3Checked,CallHolyC4Checked
+GLOBAL CallHolyC1ResultChecked
 EXTERN SysTryCpp,SysUntryCpp,ThrowCpp,ThrowNativeCpp,CallHolyC0,CallHolyC1,CallHolyC2,CallHolyC3,CallHolyC4
 
 SECTION .text
@@ -115,7 +116,7 @@ TakeExcept:
 	MOV	RSP,[RAX+CExcept_RSP]
 	JMP	QWORD [RAX+CExcept_HNDLR_UNTRY]
 
-%macro CALL_HOLYC_CHECKED 3
+%macro CALL_HOLYC_CHECKED 3-4 0
 %1:
 	PUSH	RBP
 	MOV	RBP,RSP
@@ -130,7 +131,9 @@ TakeExcept:
 %if %3 >= 2
 	MOV	R14,RDX
 %endif
-%if %3 = 2
+%if %4
+	MOV	RBX,RDX
+%elif %3 = 2
 	MOV	RBX,RCX
 %elif %3 = 3
 	MOV	R15,RCX
@@ -161,7 +164,7 @@ TakeExcept:
 	CALL	%2
 %if %3 = 0
 	MOV	[R13],RAX
-%elif %3 >= 2
+%elif %3 >= 2 || %4
 	MOV	[RBX],RAX
 %endif
 	MOV	R12D,1
@@ -188,6 +191,7 @@ TakeExcept:
 
 CALL_HOLYC_CHECKED CallHolyC0Checked,CallHolyC0,0
 CALL_HOLYC_CHECKED CallHolyC1Checked,CallHolyC1,1
+CALL_HOLYC_CHECKED CallHolyC1ResultChecked,CallHolyC1,1,1
 CALL_HOLYC_CHECKED CallHolyC2Checked,CallHolyC2,2
 CALL_HOLYC_CHECKED CallHolyC3Checked,CallHolyC3,3
 CALL_HOLYC_CHECKED CallHolyC4Checked,CallHolyC4,4

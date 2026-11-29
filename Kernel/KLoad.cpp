@@ -199,7 +199,7 @@ void TaskQueInsHC(), TaskQueRemHC(), SingleUserHC(), IsSingleUserHC(), RebootHC(
 void ProgressBarsRstHC();
 void _TASK_END_NOW();
 void JobDelHC(),TaskRstAwaitingMsgHC(),TaskExeHC(),TaskTextHC();
-void TaskMsgHC(),JobResScanHC(),JobResGetHC(),TaskWaitHC();
+void TaskMsgHC(),JobResScanHC(),JobResGetHC(),TaskWaitHC(),JobQueHC();
 void PostMsgHC(),PostMsgWaitHC(),MsgHC(),JobsHndlrHC();
 void SrvTaskContHC(),ScanMsgHC(),FlushMsgsHC(),GetMsgHC();
 void InputFilterTaskHC();
@@ -1323,6 +1323,7 @@ bool LoadKernel(CTask &task)
       {"TaskMsg", reinterpret_cast<uintptr_t>(TaskMsgHC)},
       {"JobResScan", reinterpret_cast<uintptr_t>(JobResScanHC)},
       {"JobResGet", reinterpret_cast<uintptr_t>(JobResGetHC)},
+      {"JobQue", reinterpret_cast<uintptr_t>(JobQueHC)},
       {"TaskWait", reinterpret_cast<uintptr_t>(TaskWaitHC)},
       {"PostMsg", reinterpret_cast<uintptr_t>(PostMsgHC)},
       {"PostMsgWait", reinterpret_cast<uintptr_t>(PostMsgWaitHC)},

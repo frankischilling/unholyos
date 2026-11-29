@@ -55,16 +55,23 @@ static CJob *JobNew(int64_t code, CTask *master, int64_t flags)
   return job;
 }
 
-static bool JobPost(CJob *job, CTask *task)
+bool JobPost(CJob *job, CTask *task)
 {
   auto &ctrl = task->srv_ctrl;
-  CMemLock lock(reinterpret_cast<uint64_t &>(ctrl.flags));
-  if (!TaskValidateCpp(task))
-    return false;
-  job->ctrl = &ctrl;
-  __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
-  TaskRstAwaitingMsgCpp(task);
-  QueIns(*job, *ctrl.last_waiting);
+  unsigned target;
+  uint32_t previous;
+  {
+    CMemLock lock(reinterpret_cast<uint64_t &>(ctrl.flags));
+    if (!TaskValidateCpp(task))
+      return false;
+    job->ctrl = &ctrl;
+    target = task->gs->num;
+    QueIns(*job, *ctrl.last_waiting);
+    previous = __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
+    TaskRstAwaitingMsgCpp(task);
+  }
+  if ((previous & TASKF_AWAITING_MSG) && target != CurrentCPU()->num)
+    MPInt(I_WAKE, target);
   return true;
 }
 
@@ -251,15 +258,33 @@ enum
   JOB_DONE, JOB_CONT, JOB_EXIT,
 };
 
+static bool JobRunnable(const CJobCtrl &ctrl)
+{
+  auto *job = ctrl.next_waiting;
+  return job != reinterpret_cast<const CJob *>(&ctrl.next_waiting) &&
+         (job->job_code == JOBT_EXE_STR || job->job_code == JOBT_CALL ||
+          job->job_code == JOBT_SPAWN_TASK);
+}
+
+bool TaskJobIdle(CTask *task)
+{
+  auto &ctrl = task->srv_ctrl;
+  CMemLock lock(reinterpret_cast<uint64_t &>(ctrl.flags));
+  if (JobRunnable(ctrl))
+    return false;
+  __atomic_fetch_or(&task->task_flags, TASKF_IDLE | TASKF_AWAITING_MSG,
+                    __ATOMIC_RELEASE);
+  return true;
+}
+
 static int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
 {
   CJob *job;
   {
     CMemLock lock(reinterpret_cast<uint64_t &>(ctrl.flags));
-    job = ctrl.next_waiting;
-    if (job == reinterpret_cast<CJob *>(&ctrl.next_waiting) ||
-        job->job_code != JOBT_EXE_STR)
+    if (!JobRunnable(ctrl))
       return JOB_DONE;
+    job = ctrl.next_waiting;
     QueRem(*job);
     job->flags |= JOBF_DISPATCHED;
   }
@@ -268,7 +293,22 @@ static int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
   auto old_flags = GetRFlags();
   SetRFlags(run_flags);
   __atomic_fetch_and(&CurrentTask()->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
-  job->res = ExePutS(reinterpret_cast<const char *>(job->aux_str), nullptr, 0).value;
+  switch (job->job_code) {
+  case JOBT_CALL: {
+    uint64_t result;
+    if (job->addr && CallHolyC1ResultChecked(reinterpret_cast<uintptr_t>(job->addr),
+            reinterpret_cast<uintptr_t>(job->fun_arg), &result))
+      job->res = result;
+    break;
+  }
+  case JOBT_SPAWN_TASK:
+    job->spawned_task = SpawnCpp(reinterpret_cast<uintptr_t>(job->addr),
+        job->fun_arg, reinterpret_cast<const char *>(job->aux_str), -1,
+        reinterpret_cast<CTask *>(job->aux1), job->aux2, flags);
+    break;
+  default:
+    job->res = ExePutS(reinterpret_cast<const char *>(job->aux_str), nullptr, 0).value;
+  }
   SetRFlags(old_flags);
 
   auto *master = job->master_task;
@@ -304,7 +344,8 @@ extern "C" int64_t JobsHndlrCpp(uint64_t run_flags, CTask *task)
     auto action = JobRunOne(run_flags, task->srv_ctrl);
     if (action == JOB_DONE)
       break;
-    if (action == JOB_EXIT)
+    if (action == JOB_EXIT &&
+        (!CurrentCPU()->num || task != CurrentCPU()->seth_task))
       Exit();
     ++count;
   }

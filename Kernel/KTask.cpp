@@ -133,9 +133,8 @@ extern "C" [[noreturn]] void SrvTaskContCpp()
     if (JobsHndlrCpp(flags, task) && task->title_src == TTS_TASK_NAME)
       MemCpy(task->task_title, task->task_name, sizeof(task->task_name));
     FlushMsgsCpp(task);
-    __atomic_fetch_or(&task->task_flags, TASKF_IDLE | TASKF_AWAITING_MSG,
-                      __ATOMIC_RELAXED);
-    _YIELD();
+    if (TaskJobIdle(task))
+      _YIELD();
     SetRFlags(flags);
   }
 }
@@ -148,6 +147,7 @@ extern "C" [[noreturn]] void SrvCmdLineCpp(int64_t)
 }
 
 static int64_t sys_num_spawned_tasks;
+uint64_t task_tree_flags;
 
 static CFPU *TaskFPUInit(CHeapCtrl *hc, const CFPU *initial)
 {
@@ -185,7 +185,7 @@ extern "C" CTask *TaskInitCpp(CTask *task, size_t stk_size)
 
   task->addr = task->next_task = task->last_task =
       task->next_input_filter_task = task->last_input_filter_task = task;
-  task->task_num = sys_num_spawned_tasks++;
+  task->task_num = __atomic_fetch_add(&sys_num_spawned_tasks, 1, __ATOMIC_RELAXED);
   task->rflags = 0x200;
   task->win_inhibit = WIG_TASK_DFT;
   task->next_child_task = task->last_child_task = reinterpret_cast<CTask *>(
@@ -232,7 +232,7 @@ extern "C" uint64_t TaskValidateCpp(CTask *task)
 {
   auto addr = reinterpret_cast<uintptr_t>(task);
   return addr && addr <= INT32_MAX && task->addr == task &&
-         task->task_signature == TASK_SIGNATURE_VAL;
+         __atomic_load_n(&task->task_signature, __ATOMIC_ACQUIRE) == TASK_SIGNATURE_VAL;
 }
 
 bool KillTask(CTask *task, bool wait)
@@ -288,8 +288,10 @@ extern "C" uint64_t IsSuspendedCpp(CTask *task)
          (__atomic_load_n(&task->task_flags, __ATOMIC_RELAXED) & TASKF_SUSPENDED);
 }
 
-static void TaskDel(CTask *task)
+void TaskDel(CTask *task)
 {
+  if (!task)
+    return;
   auto *code = task->code_heap;
   auto *data = task->data_heap;
   HeapCtrlDel(code);
@@ -298,14 +300,37 @@ static void TaskDel(CTask *task)
   Free(task);
 }
 
+static CTask *SpawnQue(uintptr_t fp_start_addr, uint8_t *data,
+                       const char *name, int64_t target_cpu, CTask *parent,
+                       int64_t stk_size, uint64_t flags)
+{
+  auto *job = JobQueCpp(fp_start_addr, data, target_cpu,
+                        flags & ~JOBF_FREE_ON_COMPLETE, JOBT_SPAWN_TASK, name,
+                        reinterpret_cast<intptr_t>(parent), stk_size);
+  if (!job)
+    return nullptr;
+  auto *caller = CurrentTask();
+  while (!(__atomic_load_n(&job->flags, __ATOMIC_ACQUIRE) & JOBF_DONE)) {
+    __atomic_fetch_or(&caller->task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
+    _YIELD();
+  }
+  __atomic_fetch_and(&caller->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
+  auto *task = job->spawned_task;
+  JobResGetCpp(job);
+  return task;
+}
+
 extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
                           const char *task_name, int64_t target_cpu,
                           CTask *parent, int64_t stk_size, uint64_t flags)
 {
   auto *cpu = CurrentCPU();
-  if (target_cpu > cpu->num || stk_size < 0 ||
+  if (stk_size < 0 ||
       (!fp_start_addr && (flags & JOBF_ADD_TO_QUE)))
     return nullptr;
+  if (target_cpu >= 0 && target_cpu != cpu->num)
+    return SpawnQue(fp_start_addr, data, task_name, target_cpu, parent, stk_size,
+                    flags);
   if (!parent)
     parent = cpu->seth_task;
   if (!TaskValidateCpp(parent))
@@ -328,8 +353,6 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
   *--rsp = reinterpret_cast<uintptr_t>(data);
   *--rsp = reinterpret_cast<uintptr_t>(Exit);
   task->rsp = reinterpret_cast<uintptr_t>(rsp);
-  task->hash_table->next = parent->hash_table;
-
   if (!task_name)
     task_name = "Unnamed Task";
   size_t len = 0;
@@ -342,9 +365,17 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
   if (flags & JOBF_ADD_TO_QUE) {
     uint64_t rflags;
     asm volatile("pushfq; popq %0; cli" : "=r"(rflags) : : "memory");
-    TaskQueInsChild(task);
-    TaskQueInsCpp(task, nullptr);
+    bool inserted = TaskQueInsChild(task);
+    if (inserted)
+      TaskQueInsCpp(task, nullptr);
     asm volatile("pushq %0; popfq" : : "r"(rflags) : "cc", "memory");
+    if (!inserted) {
+      TaskDel(task);
+      return nullptr;
+    }
+  } else {
+    task->gs = parent->gs;
+    task->hash_table->next = parent->hash_table;
   }
   return task;
 }
@@ -379,11 +410,17 @@ extern "C" CTask *TaskEnd()
   auto *child_head = reinterpret_cast<CTask *>(
       reinterpret_cast<uintptr_t>(&task->next_child_task) -
       offsetof(CTask, next_sibling_task));
-  if (task->next_child_task != child_head) {
-    for (auto *child = task->next_child_task; child != child_head;
-         child = child->next_sibling_task)
-      child->task_flags |= TASKF_KILL_TASK;
-    return next;
+  {
+    CMemLock lock(task_tree_flags);
+    if (task->next_child_task != child_head) {
+      for (auto *child = task->next_child_task; child != child_head;
+           child = child->next_sibling_task)
+        __atomic_fetch_or(&child->task_flags, TASKF_KILL_TASK, __ATOMIC_RELAXED);
+      return next;
+    }
+    __atomic_store_n(&task->task_signature, 0, __ATOMIC_RELEASE);
+    task->last_sibling_task->next_sibling_task = task->next_sibling_task;
+    task->next_sibling_task->last_sibling_task = task->last_sibling_task;
   }
 
   if (__atomic_fetch_and(&task->display_flags, ~DISPLAYF_SHOW,
@@ -396,13 +433,13 @@ extern "C" CTask *TaskEnd()
     SingleUserCpp(false);
     sys_focus_task = nullptr;
   }
-  JobQueDel(reinterpret_cast<CJob *>(&task->srv_ctrl.next_waiting));
-  JobQueDel(reinterpret_cast<CJob *>(&task->srv_ctrl.next_done));
-  task->task_signature = 0;
+  {
+    CMemLock lock(reinterpret_cast<uint64_t &>(task->srv_ctrl.flags));
+    JobQueDel(reinterpret_cast<CJob *>(&task->srv_ctrl.next_waiting));
+    JobQueDel(reinterpret_cast<CJob *>(&task->srv_ctrl.next_done));
+  }
   task->last_input_filter_task->next_input_filter_task = task->next_input_filter_task;
   task->next_input_filter_task->last_input_filter_task = task->last_input_filter_task;
-  task->last_sibling_task->next_sibling_task = task->next_sibling_task;
-  task->next_sibling_task->last_sibling_task = task->last_sibling_task;
   TaskQueRemCpp(task);
 
   task->wake_jiffy = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED) + DYING_JIFFIES;

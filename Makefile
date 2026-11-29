@@ -13,7 +13,7 @@ CXXFLAGS := -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie \
 	-mno-red-zone -mgeneral-regs-only -MMD -MP
 
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm \
-	Kernel/KMathA.asm Kernel/StrA.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/PCIBIOS.asm \
+	Kernel/KMathA.asm Kernel/StrA.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
 	Kernel/Mem/PageTables.asm Kernel/SerialDev/SerialBoot.asm Adam/Opt/Boot/DskISORedSea.asm \
 	Adam/ASnd.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm
 CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp Kernel/KDbg.cpp Kernel/MultiProc.cpp Kernel/Display.cpp Kernel/FontStd.cpp Kernel/FontCyrillic.cpp Kernel/SerialDev/Serial.cpp \
@@ -270,6 +270,9 @@ SOUND_EFFECTS_PROBE := Linux/Fixtures/SoundEffectsProbe.HC
 SOUND_EFFECTS_TEST_ISO := $(BUILD)/sound-effects-test.iso
 SCREEN_CAST_VIDEO_PROBE := Linux/Fixtures/ScreenCastVideoProbe.HC
 SCREEN_CAST_VIDEO_TEST_ISO := $(BUILD)/screencast-video-test.iso
+MULTIPROC_PROBE := Linux/Fixtures/MultiProcProbe.HC
+MULTIPROC_DEMO := Demo/MultiCore/Lock.HC
+MULTIPROC_TEST_ISO := $(BUILD)/multiproc-test.iso
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
@@ -760,6 +763,9 @@ $(SOUND_EFFECTS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(SOUND_EFFECTS_PROBE
 $(SCREEN_CAST_VIDEO_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SCREEN_CAST_VIDEO_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SCREEN_CAST_VIDEO_PROBE)
 
+$(MULTIPROC_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(MULTIPROC_PROBE) $(MULTIPROC_DEMO)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(MULTIPROC_PROBE) --file-at $(MULTIPROC_DEMO) $(MULTIPROC_DEMO)
+
 $(WAVEFORM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(WAVEFORM_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(WAVEFORM_PROBE) --file $(FILE_WRITE_PROBE)
 
@@ -769,9 +775,9 @@ $(MUSIC_PRECISION_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MUSIC_P
 $(STRINGS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STRINGS_PROBES) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(STRINGS_PROBES) $(FILE_WRITE_PROBE))
 
-$(ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(NATIVE_MAP_FILES) $(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(AC_WORDS) $(AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE)
+$(ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(NATIVE_MAP_FILES) $(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(AC_WORDS) $(AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE) $(MULTIPROC_DEMO)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) $(AC_DICT_ARGS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) --dir Home \
-		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP),--file-at $(asset) $(asset)) \
+		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(MULTIPROC_DEMO),--file-at $(asset) $(asset)) \
 		$(NATIVE_MAP_ARGS)
 
 $(CHARACTER_GRAPHICS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(GAME_DEMOS) $(CHARACTER_GRAPHICS_PROBE)
@@ -1232,6 +1238,14 @@ test-screencast-video: $(SCREEN_CAST_VIDEO_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --screencast-video "$(QEMU)" $(SCREEN_CAST_VIDEO_TEST_ISO)
 
 test: test-screencast-video
+
+.PHONY: test-multiproc
+test-multiproc: $(MULTIPROC_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --multiproc "$(QEMU)" $(MULTIPROC_TEST_ISO) 1
+	$(BOOT_TEST) --multiproc "$(QEMU)" $(MULTIPROC_TEST_ISO) 2
+	$(BOOT_TEST) --multiproc "$(QEMU)" $(MULTIPROC_TEST_ISO) 4
+
+test: test-multiproc
 
 run: $(ISO)
 	$(QEMU) -machine pc -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio

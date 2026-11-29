@@ -2452,15 +2452,15 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
 {
   auto *cpu = CmpKernelClass(table, "CCPU", sizeof(CCPU));
   auto *dying = CmpKernelClass(table, "CTaskDying", sizeof(CTaskDying));
-  auto *tss = CmpKernelClass(table, "CTSS", 0);
+  auto *tss = CmpKernelClass(table, "CTSS", sizeof(CTSS));
   if (!cpu || !dying || !tss)
     return false;
-  tss->flags |= CF_EXTERN;
   auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
   auto *f64 = FindType("F64", table);
   auto *u8 = FindType("U8", table);
   auto *u16 = FindType("U16", table);
+  auto *u32 = FindType("U32", table);
   auto *boolean = FindType("Bool", table);
   auto *u0 = FindType("U0", table);
   const struct {
@@ -2468,6 +2468,27 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
     CHashClass *cls, *type;
     size_t offset, count = 0;
   } fields[]{
+      {"res1", tss, u32, offsetof(CTSS, res1)},
+      {"rsp0", tss, i64, offsetof(CTSS, rsp0)},
+      {"rsp1", tss, i64, offsetof(CTSS, rsp1)},
+      {"rsp2", tss, i64, offsetof(CTSS, rsp2)},
+      {"res2", tss, i64, offsetof(CTSS, res2)},
+      {"ist1", tss, i64, offsetof(CTSS, ist1)},
+      {"ist2", tss, i64, offsetof(CTSS, ist2)},
+      {"ist3", tss, i64, offsetof(CTSS, ist3)},
+      {"ist4", tss, i64, offsetof(CTSS, ist4)},
+      {"ist5", tss, i64, offsetof(CTSS, ist5)},
+      {"ist6", tss, i64, offsetof(CTSS, ist6)},
+      {"ist7", tss, i64, offsetof(CTSS, ist7)},
+      {"res3", tss, i64, offsetof(CTSS, res3)},
+      {"res4", tss, u16, offsetof(CTSS, res4)},
+      {"io_map_offset", tss, u16, offsetof(CTSS, io_map_offset)},
+      {"io_map", tss, u8, offsetof(CTSS, io_map), sizeof(CTSS::io_map)},
+      {"st0", tss, i64 + 1, offsetof(CTSS, st0)},
+      {"st1", tss, i64 + 1, offsetof(CTSS, st1)},
+      {"st2", tss, i64 + 1, offsetof(CTSS, st2)},
+      {"tr", tss, u16, offsetof(CTSS, tr)},
+      {"tr_ring3", tss, u16, offsetof(CTSS, tr_ring3)},
       {"addr", cpu, cpu + 1, offsetof(CCPU, addr)},
       {"num", cpu, i64, offsetof(CCPU, num)},
       {"cpu_flags", cpu, i64, offsetof(CCPU, cpu_flags)},
@@ -3127,6 +3148,10 @@ static bool CmpRuntimeHeaders(CHashTable *table)
       {"TaskMsg", JobPtr, FF_RET1, {{"srv", TaskPtr}, {"master", TaskPtr}, {"msg_code", I64}, {"arg1", I64}, {"arg2", I64}, {"flags", I64}}},
       {"JobResScan", Bool, FF_RET1, {{"rqst", JobPtr, true}, {"_res", I64Ptr, true}}},
       {"JobResGet", I64, FF_RET1, {{"rqst", JobPtr, true}}},
+      {"JobQue", JobPtr, FF_RET1,
+       {{"fp_addr", U8Ptr}, {"data", U8Ptr, true}, {"target_cpu", I64, true, 1},
+        {"flags", I64, true, JOBF_FREE_ON_COMPLETE}, {"job_code", I64, true, JOBT_CALL},
+        {"aux_str", U8Ptr, true}, {"aux1", I64, true}, {"aux2", I64, true}}},
       {"TaskWait", U0, FF_RET1, {{"task", TaskPtr, true}, {"cmd_line_pmt", Bool, true}}},
       {"PostMsg", U0, FF_RET1, {{"task", TaskPtr}, {"msg_code", I64}, {"arg1", I64}, {"arg2", I64}, {"flags", I64, true}}},
       {"PostMsgWait", U0, FF_RET1, {{"task", TaskPtr}, {"msg_code", I64}, {"arg1", I64}, {"arg2", I64}, {"flags", I64, true}}},
@@ -4345,6 +4370,7 @@ static bool CmpFillHash(CHashTable *table)
       {"JOBT_MSG", "1"},
       {"JOBT_EXE_STR", "2"},
       {"JOBT_CALL", "3"},
+      {"MP_PROCESSORS_NUM", "128"},
       {"JOBT_SPAWN_TASK", "4"},
       {"MSG_KEY_DOWN_UP", "-2"},
       {"MSG_MS_L_DOWN_UP", "-5"},

@@ -181,6 +181,13 @@ public:
       return cc.htc.fun && PrsLocal(*cc.htc.fun, *cls);
     auto keyword = Keyword(cc);
     switch (keyword) {
+    case KW_LOCK: {
+      Lex(cc);
+      ++coc.lock_cnt;
+      bool okay = Statement(depth + 1, brk);
+      --coc.lock_cnt;
+      return okay;
+    }
     case KW_ASM:
       return cc.htc.fun && PrsAsmBlk(cc, cc.aot, &coc);
     case KW_STATIC:

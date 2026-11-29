@@ -194,6 +194,7 @@ GLOBAL SingleUserHC,IsSingleUserHC,RebootHC
 GLOBAL ProgressBarsRstHC
 GLOBAL JobDelHC,TaskRstAwaitingMsgHC,TaskExeHC,TaskTextHC
 GLOBAL TaskMsgHC,JobResScanHC,JobResGetHC,TaskWaitHC
+GLOBAL CoreAPSethInitHC,JobQueHC
 GLOBAL PostMsgHC,PostMsgWaitHC,MsgHC,JobsHndlrHC
 GLOBAL SrvTaskContHC,ScanMsgHC,FlushMsgsHC,GetMsgHC
 GLOBAL InputFilterTaskHC
@@ -263,6 +264,7 @@ EXTERN SingleUserCpp,IsSingleUserCpp,RebootCpp
 EXTERN ProgressBarsRstCpp
 EXTERN JobDelCpp,TaskRstAwaitingMsgCpp,TaskExeCpp,TaskTextCpp
 EXTERN TaskMsgCpp,JobResScanCpp,JobResGetCpp,TaskWaitCpp
+EXTERN CoreAPSethInitCpp,JobQueCpp
 EXTERN PostMsgCpp,PostMsgWaitCpp,MsgCpp,JobsHndlrCpp
 EXTERN SrvTaskContCpp,ScanMsgCpp,FlushMsgsCpp,GetMsgCpp
 EXTERN PopUpCpp,PopUpPrintCpp,SrvCmdLineCpp,OneTimePopUpCpp,RegOneTimePopUpCpp
@@ -524,6 +526,8 @@ HOLYC_CPP TaskTextHC,TaskTextCpp,4
 HOLYC_CPP TaskMsgHC,TaskMsgCpp,6
 HOLYC_CPP JobResScanHC,JobResScanCpp,2
 HOLYC_CPP JobResGetHC,JobResGetCpp,1
+HOLYC_CPP CoreAPSethInitHC,CoreAPSethInitCpp,1
+HOLYC_CPP JobQueHC,JobQueCpp,8
 HOLYC_CPP TaskWaitHC,TaskWaitCpp,2
 HOLYC_CPP PostMsgHC,PostMsgCpp,5
 HOLYC_CPP PostMsgWaitHC,PostMsgWaitCpp,5

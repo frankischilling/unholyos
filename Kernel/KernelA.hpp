@@ -6,6 +6,7 @@
 constexpr uint32_t RLF_VGA = 1 << 1;
 constexpr uint32_t RLF_FULL_HEAPS = 1 << 7;
 constexpr uint32_t RLF_INTERRUPTS = 1 << 9;
+constexpr uint32_t RLF_MP = 1 << 11;
 constexpr uint32_t RLF_COMPILER = 1 << 12;
 constexpr uint32_t RLF_DOC = 1 << 13;
 constexpr uint32_t RLF_REGISTRY = 1 << 15;
@@ -16,7 +17,23 @@ constexpr uint32_t RLF_ONCE_USER = 1 << 20;
 
 struct CTask;
 struct CTaskDying;
-struct CTSS;
+
+constexpr unsigned MP_PROCESSORS_NUM = 128;
+
+struct [[gnu::packed]] CTSS
+{
+  uint32_t res1;
+  uint64_t rsp0, rsp1, rsp2, res2, ist1, ist2, ist3, ist4, ist5, ist6, ist7, res3;
+  uint16_t res4, io_map_offset;
+  uint8_t io_map[0x10000 / 8];
+  uint8_t *st0, *st1, *st2;
+  uint16_t tr, tr_ring3;
+};
+
+static_assert(offsetof(CTSS, rsp0) == 4 &&
+              offsetof(CTSS, io_map_offset) == 102 &&
+              offsetof(CTSS, io_map) == 104 &&
+              offsetof(CTSS, tr) == 8320 && sizeof(CTSS) == 8324);
 
 struct CDate
 {
@@ -61,7 +78,8 @@ struct CCPU
 
 static_assert(sizeof(CCPU) == 0x100 && offsetof(CCPU, num) == 8);
 static_assert(offsetof(CCPU, seth_task) == 0x38 &&
-              offsetof(CCPU, idle_task) == 0x40);
+              offsetof(CCPU, idle_task) == 0x40 &&
+              offsetof(CCPU, start_stk) == 0x80);
 static_assert(__builtin_offsetof(CCPU, next_dying) == 0x60);
 
 constexpr uint32_t MBS_UNUSED_SIGNATURE_VAL = 0x6E55424D; // MBUn
@@ -800,7 +818,7 @@ struct CDevGlbls
 {
   CIdtEntry *idt;
   uintptr_t mem64_ptr, uncached_alias;
-  uint8_t mp_apic_ids[128];
+  uint8_t mp_apic_ids[MP_PROCESSORS_NUM];
   CMemRange mem32_head;
   CPCIDev pci_head;
 };

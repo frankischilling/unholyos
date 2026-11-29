@@ -1,0 +1,124 @@
+I64 mp_probe_child[MP_PROCESSORS_NUM];
+CTask *mp_probe_parent;
+U8 mp_lock_byte;
+I16 mp_lock_word;
+I32 mp_lock_value;
+I64 mp_lock_mask,mp_lock_n;
+
+I64 MPProbeCall(I64 num)
+{
+  if (Gs->num==num && &cpu_structs[num]==Gs &&
+      Fs==Gs->seth_task && Fs->gs==Gs)
+    return 0x5A00+num;
+  return -1;
+}
+
+U0 MPProbeRun(I64 num)
+{
+  if (Gs->num==num && Fs->gs==Gs && Fs->parent_task==Gs->seth_task) {
+    mp_probe_child[num]=1;
+    I64 before=Gs->total_jiffies;
+    Sleep(20);
+    if (Gs->total_jiffies>before)
+      mp_probe_child[num]=2;
+  }
+}
+
+U0 MPProbeForeignParent(I64 num)
+{
+  if (Gs->num==num && Fs->gs==cpu_structs && Fs->parent_task==mp_probe_parent)
+    mp_probe_child[num]=3;
+}
+
+Bool MPProbeLockedUpdate()
+{
+  I64 old,before;
+  mp_lock_byte=254;
+  mp_lock_word=-2;
+  mp_lock_value=0x12345678;
+  mp_lock_mask=0;
+  mp_lock_n=4;
+  lock {
+    old=mp_lock_byte++;
+    ++mp_lock_byte;
+    before=++mp_lock_word;
+    mp_lock_word+=3;
+    lock {
+      mp_lock_value&=0x00FF00FF;
+      mp_lock_value|=0x8000;
+      mp_lock_value^=0x78;
+    }
+    Bts(&mp_lock_mask,62);
+    mp_lock_n-=1;
+  }
+  Bool okay=old==254 && !mp_lock_byte && before==-1 && mp_lock_word==2 &&
+            mp_lock_value==0x348000 && mp_lock_mask==(1<<62) && mp_lock_n==3;
+  if (!okay)
+    "MP lock values %X %X %X %X %X %X %X\n",old,mp_lock_byte,before,
+          mp_lock_word,mp_lock_value,mp_lock_mask,mp_lock_n;
+  return okay;
+}
+
+U0 MultiProcProbe()
+{
+  I64 i,bits=0,ticks[MP_PROCESSORS_NUM];
+  CCPU *c;
+  CTask *child;
+  CJob *jobs[MP_PROCESSORS_NUM];
+  Bool okay=sizeof(CTSS)==8324;
+  for (i=0;i<mp_cnt;i++) {
+    c=&cpu_structs[i];
+    if (c->addr!=c || c->num!=i || !c->tss || c->tss->io_map_offset!=104 ||
+        c->tss->tr!=0x80+i*16 || c->tss->io_map[0]!=0xFF ||
+        c->seth_task->gs!=c || c->idle_task->gs!=cpu_structs)
+      okay=FALSE;
+    ticks[i]=c->total_jiffies;
+  }
+  if (okay)
+    bits|=1;
+  Sleep(40);
+  okay=TRUE;
+  for (i=0;i<mp_cnt;i++)
+    if (cpu_structs[i].total_jiffies<=ticks[i])
+      okay=FALSE;
+  if (okay)
+    bits|=2;
+  for (i=0;i<mp_cnt;i++)
+    jobs[i]=JobQue(&MPProbeCall,i,i,0);
+  okay=TRUE;
+  for (i=0;i<mp_cnt;i++)
+    if (!jobs[i] || JobResGet(jobs[i])!=0x5A00+i)
+      okay=FALSE;
+  if (okay)
+    bits|=4;
+
+  i=mp_cnt-1;
+  child=Spawn(&MPProbeRun,i,"Multicore probe",i);
+  if (child && child->gs==&cpu_structs[i] && child->parent_task==cpu_structs[i].seth_task)
+    bits|=8;
+  I64 deadline=cnts.jiffies+2000;
+  while (TaskValidate(child) && cnts.jiffies<deadline)
+    Yield;
+  if (child && !TaskValidate(child) && mp_probe_child[i]==2)
+    bits|=16;
+
+  try {
+    JobQue(&MPProbeCall,0,mp_cnt,0);
+  } catch {
+    if (Fs->except_ch=='MultCore')
+      bits|=32;
+    Fs->catch_except=TRUE;
+  }
+  if (MPProbeLockedUpdate())
+    bits|=64;
+  mp_probe_parent=Fs;
+  child=Spawn(&MPProbeForeignParent,i,"Foreign parent probe",i,Fs);
+  deadline=cnts.jiffies+2000;
+  while (TaskValidate(child) && cnts.jiffies<deadline)
+    Yield;
+  if (child && !TaskValidate(child) && mp_probe_child[i]==3)
+    bits|=128;
+  "MP probe %d %X\n",mp_cnt,bits;
+}
+
+MultiProcProbe;

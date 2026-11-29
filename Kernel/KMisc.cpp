@@ -45,6 +45,9 @@ extern "C" void IntCore0TimerHndlr()
 {
   __atomic_add_fetch(&cnts.jiffies, uint64_t{1}, __ATOMIC_RELAXED);
   cnts.timer += SYS_TIMER0_PERIOD + 1;
+  auto count = __atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE);
+  for (int64_t i = 1; i < count; ++i)
+    MPInt(I_TIMER, i);
   OutU8(0x20, 0x20);
 }
 

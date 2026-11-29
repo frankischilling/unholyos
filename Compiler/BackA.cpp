@@ -64,6 +64,44 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
   }
 }
 
+bool ICLockedUpdate(CCodeOut &out, CICode op, CRawType type, bool postfix)
+{
+  // RDX holds the lvalue address and RAX holds the right operand.
+  size_t width = TypeSize(type);
+  if (!width || type == RT_F64)
+    return false;
+  if (op == IC_ADD_EQU || op == IC_SUB_EQU) {
+    if (op == IC_SUB_EQU)
+      out.Bytes(0x48, 0xF7, 0xD8); // NEG RAX
+    if (!postfix)
+      out.Bytes(0x48, 0x89, 0xC1); // MOV RCX,RAX
+    out.Bytes(0xF0); // LOCK
+    if (width == 2) out.Bytes(0x66);
+    if (width == 8) out.Bytes(0x48);
+    out.Bytes(0x0F, width == 1 ? 0xC0 : 0xC1, 0x02); // XADD [RDX],RAX
+    if (!postfix)
+      out.Bytes(0x48, 0x01, 0xC8); // ADD RAX,RCX
+  } else if (IC_AND_EQU <= op && op <= IC_XOR_EQU) {
+    // Keep both the right operand and the successful new value.
+    constexpr uint8_t ins[]{0x21, 0x09, 0x31};
+    out.Bytes(0x48, 0x89, 0xC1); // MOV RCX,RAX
+    out.Bytes(0x48, 0x89, 0xD0); // MOV RAX,RDX
+    out.Load(type);
+    auto retry = out.size;
+    out.Bytes(0x49, 0x89, 0xC0); // MOV R8,RAX
+    out.Bytes(0x49, ins[op - IC_AND_EQU], 0xC8);
+    out.Bytes(0xF0); // LOCK
+    if (width == 2) out.Bytes(0x66);
+    out.Bytes(width == 8 ? 0x4C : 0x44, 0x0F,
+              width == 1 ? 0xB0 : 0xB1, 0x02); // CMPXCHG [RDX],R8
+    out.PatchBranch(out.Branch(IC_BR_NOT_ZERO, true), retry, true);
+    out.Bytes(0x4C, 0x89, 0xC0); // MOV RAX,R8
+  } else
+    return false;
+  out.Extend(type, 0xC0);
+  return !out.failed;
+}
+
 void ICCompoundAssign(CCodeOut &out, CIntermediateCode node,
                              const CIntermediateCode &rhs, CRawType left,
                              bool by_val, unsigned stack_slots,

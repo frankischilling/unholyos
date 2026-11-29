@@ -63,6 +63,10 @@ static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
     if (node.code==IC_STR_CONST)
       continue;
     int64_t offset;
+    if (node.locked && node.left < count &&
+        code[node.left].code == IC_DEREF &&
+        OptFrameRef(code,count,code[node.left].left,offset))
+      return true;
     if (OptFrameRef(code,count,node.left,offset) &&
         !OptDirectFrameAccess(fun,node,offset))
       return true;
