@@ -268,6 +268,8 @@ DOC_SONG_TEST_ISO := $(BUILD)/doc-song-test.iso
 WAVEFORM_TEST_ISO := $(BUILD)/waveform-test.iso
 SOUND_EFFECTS_PROBE := Linux/Fixtures/SoundEffectsProbe.HC
 SOUND_EFFECTS_TEST_ISO := $(BUILD)/sound-effects-test.iso
+SCREEN_CAST_VIDEO_PROBE := Linux/Fixtures/ScreenCastVideoProbe.HC
+SCREEN_CAST_VIDEO_TEST_ISO := $(BUILD)/screencast-video-test.iso
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
@@ -755,6 +757,9 @@ $(DOC_SONG_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_
 $(SOUND_EFFECTS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(SOUND_EFFECTS_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SOUND_EFFECTS_PROBE) --file $(FILE_WRITE_PROBE)
 
+$(SCREEN_CAST_VIDEO_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SCREEN_CAST_VIDEO_PROBE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SCREEN_CAST_VIDEO_PROBE)
+
 $(WAVEFORM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(WAVEFORM_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(WAVEFORM_PROBE) --file $(FILE_WRITE_PROBE)
 
@@ -1221,6 +1226,12 @@ test-sound-effects: $(SOUND_EFFECTS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --sound-effects "$(QEMU)" $(SOUND_EFFECTS_TEST_ISO)
 
 test: test-sound-effects
+
+.PHONY: test-screencast-video
+test-screencast-video: $(SCREEN_CAST_VIDEO_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --screencast-video "$(QEMU)" $(SCREEN_CAST_VIDEO_TEST_ISO)
+
+test: test-screencast-video
 
 run: $(ISO)
 	$(QEMU) -machine pc -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio

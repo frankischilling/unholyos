@@ -437,15 +437,24 @@ extern "C" CDC *DCLoadCpp(const uint8_t *src, int64_t *_size, CTask *task)
   return DCLoad(src, SIZE_MAX, _size, task);
 }
 
+bool GRWriteFile(const char *filename, CDC *dc, int64_t dcsf_flags,
+                 int64_t *size)
+{
+  int64_t bytes;
+  auto *st = ExtDftCpp(filename, "GR.Z");
+  auto *src = DCSaveCpp(dc, &bytes, dcsf_flags);
+  auto clus = st && src ? FileWriteCpp(st, src, bytes, 0, 0) : 0;
+  Free(st);
+  Free(src);
+  if (size)
+    *size = bytes;
+  return clus && clus != INVALID_CLUS;
+}
+
 extern "C" int64_t GRWriteCpp(const char *filename, CDC *dc, int64_t dcsf_flags)
 {
   int64_t size;
-  auto *st = ExtDftCpp(filename, "GR.Z");
-  auto *src = DCSaveCpp(dc, &size, dcsf_flags);
-  if (st && src)
-    FileWriteCpp(st, src, size, 0, 0);
-  Free(st);
-  Free(src);
+  GRWriteFile(filename, dc, dcsf_flags, &size);
   return size;
 }
 

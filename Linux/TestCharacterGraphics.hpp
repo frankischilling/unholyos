@@ -169,6 +169,7 @@ enum class CDesktopTest {
   ExtendedASCII, MouseGrid,
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
+  ScreenCastVideo,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -1774,6 +1775,76 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::ScreenCastVideo) {
+    cmd("CBlkDev *scvbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+    cmd("scvbd->max_blk=131071;BlkDevAdd(scvbd,,0,1);");
+    cmd(R"(Cd("B:/");)");
+    wait_text("B:/>");
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/ScreenCastVideoProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/ScreenCastVideoProbe.HC");0;)hc");
+    const auto result = wait_text("SC video ");
+    Check(visible(result).find("SC video FF ") != std::string::npos,
+          ("Video capture probe failed\n" + visible(result)).c_str());
+    auto save = [&](std::string_view marker, const fs::path &file) {
+      const auto fields = addresses(marker, {1, 8, 8});
+      const auto size = ReadPhysical<1>(vm, fields[1])[0];
+      Check(size > 49 && size <= 307200 * 2 && in_memory(fields[0], size),
+            "Invalid captured movie buffer");
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(fields[0]) + R"(,"size":)" +
+                 std::to_string(size) + R"(,"filename":")" +
+                 file.string() + R"("}})");
+    };
+    cmd(R"("SCMV %X %X %X\n",scv_movie,&scv_movie_size,&scv_movie;)");
+    const auto saved = dir / "screencast.mv";
+    save("SCMV ", saved);
+    auto movie = FileRead(saved);
+    Check(ReadLE(movie, 8, 8) == 0 && ReadLE(movie, 16, 4) == 640 &&
+              ReadLE(movie, 24, 4) == 480 && ReadLE(movie, 28, 4) == 1,
+          "Invalid full frame");
+    const auto packed = ReadLE(movie, 32, 8);
+    Check(movie.size() >= 98 && packed >= 17 && packed <= movie.size() - 81,
+          "The movie should contain a full frame and one delta");
+    const auto full_size = 32 + packed;
+    Check(ReadLE(movie, full_size + 8, 4) == 41 &&
+              ReadLE(movie, full_size + 12, 4) == 31 &&
+              ReadLE(movie, full_size + 16, 4) == 2 &&
+              ReadLE(movie, full_size + 24, 4) == 2 &&
+              ReadLE(movie, full_size + 28, 4) == 1 &&
+              ReadLE(movie, full_size + 32, 8) == movie.size() - full_size - 32 &&
+              ReadLE(movie, full_size, 8) > ReadLE(movie, 0, 8),
+          "Invalid video delta");
+    std::fill_n(movie.begin(), 8, 0);
+    std::fill_n(movie.begin() + full_size, 8, 0);
+    std::ofstream normalized(dir / "screencast-normalized.mv", std::ios::binary);
+    normalized.write(reinterpret_cast<const char *>(movie.data()), movie.size());
+    normalized.close();
+    Check(bool(normalized), "Could not save movie comparison bytes");
+    std::cout << "Captured one full frame and one delta in " << movie.size()
+              << " movie bytes, then deleted the input frames\n";
+    vm.ResetDeadline(240s);
+    cmd("SCVSplit;0;");
+    const auto split = wait(
+        [&](const Cells &cells) {
+          return visible(cells).find("SC split ") != std::string::npos;
+        },
+        "Movie split did not finish", 6000);
+    Check(visible(split).find("SC split 7 ") != std::string::npos,
+          ("Incorrect movie split\n" + visible(split)).c_str());
+    cmd(R"("SCKF %X %X %X\n",scv_keyframe,&scv_keyframe_size,&scv_keyframe;)");
+    save("SCKF ", dir / "screencast-keyframe.mv");
+    std::cout << "Split the movie at the reference limit and rebuilt its next keyframe\n";
+    if (!reference) {
+      cmd("SCVWriteFailure;0;");
+      const auto failure = wait_text("\n SC failure ");
+      Check(visible(failure).find("\n SC failure 7 ") != std::string::npos,
+            ("Failed video writes damaged the recording\n" + visible(failure)).c_str());
+      std::cout << "Preserved the video base and inputs after failed writes\n";
+    }
+    return;
+  }
   if (desktop == CDesktopTest::NativeSourceMap) {
     if (reference) {
       const auto fixture = fs::absolute("Linux/Fixtures/NativeSourceMapProbe.HC");

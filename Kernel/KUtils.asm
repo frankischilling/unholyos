@@ -182,7 +182,7 @@ GLOBAL CPURepHC,MPCPURepEntry,PCIRepHC,MemBIOSRepHC,MemPageRepHC
 EXTERN CPURep,MPCPURep,PCIRep,MemBIOSRep,MemPageRep
 GLOBAL tSHC,BusyHC,SleepUntilHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
 GLOBAL ScrnCastHC,SndRstHC,BeepHC,MuteHC,IsMuteHC,SilentHC,IsSilentHC
-GLOBAL SndShiftHC,AUWriteHC
+GLOBAL GR2MVHC,SndShiftHC,AUWriteHC
 GLOBAL SndTaskEndCBHC,tMHC,BeatHC,MusicSetOctaveHC,MusicSetMeterHC,MusicSetNoteLenHC
 GLOBAL SawHC,FullSawHC,CawHC,FullCawHC,TriHC,FullTriHC
 GLOBAL Note2OnaHC,Ona2NoteHC,Ona2OctaveHC,PlayHC,MusicSettingsRstHC
@@ -495,7 +495,7 @@ EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
 EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp
 EXTERN tSCpp,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN ScrnCastCpp,SndRstCpp,BeepCpp,MuteCpp,IsMuteCpp,SilentCpp,IsSilentCpp
-EXTERN SndShiftCpp,AUWriteCpp
+EXTERN GR2MVCpp,SndShiftCpp,AUWriteCpp
 EXTERN SawCpp,FullSawCpp,CawCpp,FullCawCpp,TriCpp,FullTriCpp
 EXTERN SoundEffectEndTaskCBCpp,SoundEffectTaskCpp,NoiseCpp,SweepCpp
 EXTERN SndTaskEndCBCpp,tMCpp,BeatCpp,MusicSetOctaveCpp,MusicSetMeterCpp,MusicSetNoteLenCpp
@@ -1205,6 +1205,7 @@ HOLYC_CPP Ona2FreqHC,Ona2FreqCpp,1
 HOLYC_CPP Freq2OnaHC,Freq2OnaCpp,1
 HOLYC_CPP SndHC,SndCpp,1
 HOLYC_CPP ScrnCastHC,ScrnCastCpp,3
+HOLYC_CPP GR2MVHC,GR2MVCpp,3
 HOLYC_CPP SndShiftHC,SndShiftCpp,2
 HOLYC_CPP AUWriteHC,AUWriteCpp,4
 HOLYC_CPP SndRstHC,SndRstCpp,0

@@ -1,4 +1,5 @@
 #include "DolDoc/DolDoc.hpp"
+#include "Gr/GrExt.hpp"
 #include "Gr/GrGlbls.hpp"
 #include "Menu.hpp"
 #include "ASnd.hpp"
@@ -612,6 +613,46 @@ static void WinBorderMouse(bool was_down)
 
 extern "C" void WinMgrTaskEntry();
 
+static void WinScrnCast(uint64_t time)
+{
+  auto *alias = scrncast.dc2_alias;
+  auto *dc = scrncast.dc;
+  if (!__atomic_load_n(&scrncast.record, __ATOMIC_ACQUIRE) ||
+      scrncast.just_audio) {
+    if (dc) {
+      DCDelCpp(dc);
+      scrncast.dc = nullptr;
+    }
+    return;
+  }
+  if (!alias || !scrncast.print_fmt)
+    return;
+  const size_t size = size_t(alias->width_internal) * alias->height;
+  auto *frame = dc ? DCDiffCpp(dc, alias) : DCCopyCpp(alias, CurrentTask());
+  if (!frame)
+    return;
+  // A snapshot owns the pixels copied from the live screen alias.
+  frame->flags &= ~DCF_ALIAS;
+  frame->alias = nullptr;
+  constexpr uint64_t sign = uint64_t{1} << 63;
+  auto dt = F64AddBits(time, scrncast.t0_tS ^ sign);
+  frame->cdt = scrncast.t0_now +
+               F64ToI64(F64MulBits(F64FromI64(49710), dt), 0xC00);
+  uint64_t args[] = {frame->cdt};
+  auto *name = MStrPrintCpp(scrncast.print_fmt, 1, args);
+  bool saved = name && GRWriteFile(name, frame, DCSF_COMPRESSED);
+  Free(name);
+  if (!saved) {
+    DCDelCpp(frame);
+    return;
+  }
+  if (dc) {
+    DCDelCpp(frame);
+    MemCpy(dc->body, alias->body, size);
+  } else
+    scrncast.dc = frame;
+}
+
 static uint64_t WinMgrSleep(uint64_t ideal)
 {
   constexpr auto one = std::bit_cast<uint64_t>(1.0);
@@ -669,6 +710,7 @@ static uint64_t WinMgrSleep(uint64_t ideal)
   if (win_menu.menu && win_menu.keyboard && !sys_cur_submenu_entry)
     win_menu.pos.y = 0;
   __atomic_fetch_and(&refresh, ~uint64_t{1}, __ATOMIC_RELAXED);
+  WinScrnCast(time);
   if (auto *task = sys_focus_task;
       task && !(__atomic_load_n(&task->task_flags, __ATOMIC_RELAXED) &
                 TASKF_HAS_SONG)) {
@@ -692,6 +734,7 @@ static uint64_t WinMgrSleep(uint64_t ideal)
 
 extern "C" [[noreturn]] void WinMgrTask(int64_t)
 {
+  scrncast.dc2_alias = DCAliasCpp(gr.dc2, CurrentTask());
   auto ideal = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED) * 30;
   for (;;)
     ideal = WinMgrSleep(ideal);
