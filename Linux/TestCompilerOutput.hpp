@@ -151,7 +151,9 @@ constexpr std::string_view class_records_output = "CR heaps 1\n"
                                                   "CR DONE\n";
 constexpr CTextProbe class_records_probes[]{
     {"class-records", "/ClassRecordsProbe.HC", "", "CR heaps ", "CR DONE",
-     class_records_output}};
+     class_records_output},
+    {"class-offset", "/ClassOffsetProbe.HC", "", "Class offsets ", "Class offsets done",
+     "Class offsets 18 2 5 9 9 15 144\nClass offsets done\n"}};
 
 constexpr CTextProbe memory_dump_probes[]{
     {"memory-dump", "/MemoryDumpProbe.HC", "", "Memory dump probe ",

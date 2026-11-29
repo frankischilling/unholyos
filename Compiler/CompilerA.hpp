@@ -111,7 +111,8 @@ constexpr int64_t CCF_CMD_LINE = 0x001, CCF_PMT = 0x002, CCF_NO_DEFINES = 0x010,
                   CCF_ASM_EXPRESSIONS = 0x0000800000,
                   CCF_USE_LAST_U16 = 0x0200000000,
                   CCF_LAST_WAS_DOT = 0x0400000000,
-                  CCF_AOT_COMPILE = 0x0800000000;
+                  CCF_AOT_COMPILE = 0x0800000000,
+                  CCF_CLASS_DOL_OFFSET = 0x4000000000;
 constexpr int64_t LFSF_DOC = 1, LFSF_DEFINE = 2;
 constexpr int64_t COMPILER_ERROR = 0x72656C69706D6F43; // Compiler
 constexpr int64_t OPTF_WARN_UNUSED_VAR = 1 << 0x10,

@@ -903,6 +903,7 @@ static void BootClassRecordsReport(const CDrv &dv)
 {
   if (!BootFileProgramReport(dv, "/ClassRecordsProbe.HC").okay)
     return;
+  BootFileProgramReport(dv, "/ClassOffsetProbe.HC");
   constexpr auto *name = "CClassRecordsNativeRetry";
   auto *table = adam_task->hash_table;
   uint64_t checks = 0;
