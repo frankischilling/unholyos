@@ -169,7 +169,7 @@ enum class CDesktopTest {
   ExtendedASCII, MouseGrid,
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
-  ScreenCastVideo, MultiProc, SpriteMesh,
+  ScreenCastVideo, MultiProc, SpriteMesh, SpriteCurves,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -220,6 +220,19 @@ static void CheckAOTDataHeapImage(const Bytes &bin)
   Check(pos < bin.size() && heap_sizes == std::map<std::string, uint64_t>{
             {"HeapCounter", 8}, {"HeapSlots", 65536}},
         "TOSB heap records have the wrong names or allocation sizes");
+}
+
+static void CheckSpriteFrames(const Bytes &bytes, size_t frame_size,
+                              std::span<const uint32_t> expected)
+{
+  Check(bytes.size() == expected.size() * frame_size,
+        "Incomplete sprite canvas bytes");
+  for (size_t frame = 0; frame < expected.size(); frame++) {
+    uint32_t hash = 0;
+    for (size_t i = 0; i < frame_size; i++)
+      hash = 31 * hash + bytes[frame * frame_size + i];
+    Check(hash == expected[frame], "Sprite canvas differs from TempleOS");
+  }
 }
 
 // Uses the same QMP input and physical-memory readers as the boot tests.
@@ -1775,6 +1788,30 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::SpriteCurves) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteCurvesProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/SpriteCurvesProbe.HC");0;)hc");
+    const auto result = visible(wait_text("CURVES "));
+    Check(result.find("CURVES 1FF 9 5120") != std::string::npos,
+          ("Sprite curve layout or state differs from TempleOS\n" + result)
+              .c_str());
+    constexpr size_t frame_size = 80 * 64, pixels = 9 * frame_size;
+    cmd(R"("CURVEBUF %X %X %X\n",curve_buf,&curve_n,&curve_buf;)");
+    const auto fields = addresses("CURVEBUF ", {pixels, 8, 8});
+    const auto bitmap = dir / "sprite-curves.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(pixels) +
+               R"(,"filename":")" + bitmap.string() + R"("}})");
+    constexpr uint32_t expected[]{0x9561FCCA, 0x53A5E4F6, 0x6511B2B7,
+                                  0xA80222DE, 0x318D0FC2, 0x61B1BBF6,
+                                  0x62737AE0, 0x93233775, 0x8CEF14DF};
+    CheckSpriteFrames(FileRead(bitmap), frame_size, expected);
+    cmd("Free(curve_buf);");
+    std::cout << "Rendered nine packed sprite curves and rotated rectangles\n";
+    return;
+  }
   if (desktop == CDesktopTest::SpriteMesh) {
     if (reference)
       upload(fs::absolute("Linux/Fixtures/SpriteMeshProbe.HC"), true);
@@ -1810,16 +1847,9 @@ static void DriveCharacterGraphics(
     vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
                std::to_string(fields[0]) + R"(,"size":)" + std::to_string(pixels) +
                R"(,"filename":")" + bitmap.string() + R"("}})");
-    const auto bytes = FileRead(bitmap);
-    Check(bytes.size() == pixels, "Incomplete sprite mesh pixels");
     constexpr uint32_t expected[]{0xC8C0E04A, 0xF33F72AB, 0xC8C0E04A,
                                   0xDB700F76, 0xB86BDEB6};
-    for (size_t frame = 0; frame < std::size(expected); frame++) {
-      uint32_t hash = 0;
-      for (size_t i = 0; i < frame_size; i++)
-        hash = 31 * hash + bytes[frame * frame_size + i];
-      Check(hash == expected[frame], "Sprite mesh canvas differs from TempleOS");
-    }
+    CheckSpriteFrames(FileRead(bitmap), frame_size, expected);
     cmd("Free(mesh_probe_pixels);");
     std::cout << "Mesh " << mesh << "\nBody " << body << '\n';
     return;

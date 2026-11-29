@@ -36,6 +36,15 @@ extern "C" int64_t GrFloodFill3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
 extern "C" int64_t GrBlot3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
                               CDC *img);
 extern "C" int64_t *Mat4x4IdentEquCpp(int64_t *r);
+extern "C" int64_t *Mat4x4IdentNewCpp(CTask *mem_task);
+extern "C" void Mat4x4MulXYZCpp(const int64_t *r, int64_t *x, int64_t *y,
+                               int64_t *z);
+extern "C" int64_t *Mat4x4MulMat4x4NewCpp(const int64_t *m1, const int64_t *m2,
+                                          CTask *mem_task);
+extern "C" int64_t *Mat4x4RotZCpp(int64_t *m, uint64_t angle);
+extern "C" int64_t *Mat4x4TranslationEquCpp(int64_t *r, int64_t x, int64_t y,
+                                            int64_t z);
+extern "C" void DCMat4x4SetCpp(CDC *dc, int64_t *r);
 void DCTransformPoint(CDC &dc, CD3I64 &p);
 extern "C" void DCThickScaleCpp(CDC *dc);
 extern "C" void DCReflectCpp(CDC *dc, int64_t *x, int64_t *y, int64_t *z);
@@ -93,6 +102,14 @@ extern "C" bool GrEllipse3Cpp(CDC *dc, int64_t cx, int64_t cy, int64_t cz,
 extern "C" bool GrCircle3Cpp(CDC *dc, int64_t cx, int64_t cy, int64_t cz,
                              int64_t radius, int64_t step, uint64_t start,
                              uint64_t length);
+extern "C" bool GrRegPoly3Cpp(CDC *dc, int64_t cx, int64_t cy, int64_t cz,
+                              int64_t xr, int64_t yr, int64_t sides,
+                              uint64_t rotation, int64_t step, uint64_t start,
+                              uint64_t length);
+extern "C" int64_t Gr2BSpline3Cpp(CDC *dc, const CD3I32 *ctrl, int64_t cnt,
+                                  bool closed);
+extern "C" bool Gr3BSpline3Cpp(CDC *dc, const CD3I32 *ctrl, int64_t cnt,
+                               bool closed);
 extern "C" void GrBorderCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
                             int64_t y2, int64_t step, int64_t start);
 extern "C" CDC *DCExtCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
