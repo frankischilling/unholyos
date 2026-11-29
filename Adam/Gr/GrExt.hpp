@@ -10,6 +10,8 @@ extern "C" bool TextLenAttrStrCpp(CTask *task,int64_t x,int64_t y,int64_t len,
                                   const uint32_t *attr);
 extern "C" bool TextLenAttrCpp(CTask *task, int64_t x, int64_t y, int64_t len,
                                 uint32_t attr);
+extern "C" void TextPrintCpp(CTask *task, int64_t x, int64_t y, int64_t attr,
+                              const char *fmt, const uint64_t *args);
 extern "C" void TextRectCpp(int64_t l, int64_t r, int64_t t, int64_t b, uint32_t d);
 extern "C" void TextBorderCpp(CTask *task, int64_t l, int64_t r, int64_t t,
                                 int64_t b, uint32_t attr, uint8_t solid);

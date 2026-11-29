@@ -1029,13 +1029,21 @@ manager, as in `Adam/Gr/GrScrn.HC::GrUpdateTasks`. After clearing that
 window, it calls `gr.fp_wall_paper` with the window manager's task.
 Other windows draw over the result in task order. The next graphics
 refresh expands the text layer. The bootstrap installs its kernel
-banner in this slot. TempleOS installs the status display from
-`Adam/WallPaper.HC`, which still needs translation.
-Its HolyC code can read `sys_code_bp` and `sys_data_bp` through the
+banner in this slot. `Adam/WallPaper.cpp::WallPaperInit` replaces the
+banner after registry initialization, following `StartOS.HC`. The
+wallpaper draws the date, frame rate, free memory, CPU load and key name
+on the top row. It draws block pool, disk, progress and task statistics at
+the bottom, along with the original sprite for the terminal button.
+Its caller labels resolve through the current CPU's task symbol tables.
+Translator-generated symbols can differ from names in the original
+TempleOS compiler and kernel. The HolyC code can read
+`sys_code_bp` and `sys_data_bp` through the
 typed `CBlkPool` bindings in `Compiler/KernelRecords.cpp`. Both names
 alias the assembly storage declared in `Kernel/KernelB.HH` and defined
 by `Kernel/Mem/PageTables.asm`. `Kernel/KMisc.cpp::BlinkCpp` implements
-the jiffy-based phase used by the reference terminal button.
+the jiffy-based phase used by the terminal button. `TermBttnNew` publishes
+the control in the desktop task's queue. A click reaches it only where a
+foreground window leaves the desktop uncovered.
 `Adam/Gr/GrTextBase.asm` clips and writes text cells.
 `Adam/Gr/GrTextBase.cpp` fills rectangles and draws the original CP437 frame.
 
@@ -1086,7 +1094,7 @@ its prompt before raising the first and calling `WinTileVert`.
 used by the document. `Adam/Win.cpp` follows `WinToTop`, `WinFocus`,
 `WinRefocus`, and the reference tiling functions. The window manager
 restores focus on a refresh after the focused task exits. The terminals
-use generic frames below the boot banner. `UserStartUp` calls `Dir`
+use generic frames below the wallpaper status line. `UserStartUp` calls `Dir`
 after showing each terminal.
 
 `Adam/DolDoc/DocFile.cpp` follows `DocRead`, `DocInsDoc`, `DocType`

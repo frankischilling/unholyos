@@ -490,6 +490,8 @@ static bool WinCtrlMouse(bool old_lb, bool old_rb)
 
   static int64_t wheel_z;
   auto *task = WinTaskAt(ms.pos.x, ms.pos.y);
+  if (!task)
+    task = sys_winmgr_task;
   auto *focus = sys_focus_task;
   if (!TaskValidateCpp(focus))
     wheel_z = ms.pos.z;
@@ -791,6 +793,7 @@ bool WinMgrInit()
   task->win_bottom = TEXT_ROWS - 1;
   WinDerivedValsUpdate(task);
   task->display_flags |= DISPLAYF_NO_BORDER | DISPLAYF_SHOW;
+  task->win_inhibit &= ~WIF_SELF_CTRLS;
   gr.dc->win_task = task;
   return true;
 }
