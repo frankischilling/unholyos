@@ -149,13 +149,16 @@ extern "C" CJob *TaskMsgCpp(CTask *srv, CTask *master, int64_t msg_code,
 
   auto old_flags = GetRFlags();
   auto *original = srv;
-  if ((__atomic_load_n(&sys_semas[SEMA_RECORD_MACRO].flags, __ATOMIC_RELAXED) & 1) &&
-      srv != sys_macro_task && msg_code == MSG_KEY_DOWN) {
-    auto *copy = reinterpret_cast<CJob *>(MAlloc(sizeof(CJob), adam_task->data_heap));
-    if (copy) {
-      MemCpy(copy, job, sizeof(CJob));
-      asm volatile("cli" : : : "memory");
-      QueIns(*copy, *sys_macro_head.last);
+  auto &record = sys_semas[SEMA_RECORD_MACRO].flags;
+  if (msg_code == MSG_KEY_DOWN && (__atomic_load_n(&record, __ATOMIC_RELAXED) & 1)) {
+    CMemLock lock(sys_macro_lock);
+    if ((__atomic_load_n(&record, __ATOMIC_RELAXED) & 1) &&
+        srv != __atomic_load_n(&sys_macro_task, __ATOMIC_ACQUIRE)) {
+      auto *copy = reinterpret_cast<CJob *>(MAlloc(sizeof(CJob), adam_task->data_heap));
+      if (copy) {
+        MemCpy(copy, job, sizeof(CJob));
+        QueIns(*copy, *sys_macro_head.last);
+      }
     }
   }
   asm volatile("cli" : : : "memory");

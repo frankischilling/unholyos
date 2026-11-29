@@ -201,7 +201,7 @@ struct CModuleFile
 
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
-  None, Progress, HostDisc, DocGraphics, DocHighlight, DocClipboard, RevFile,
+  None, Progress, HostDisc, DocGraphics, DocHighlight, DocClipboard, RevFile, DocMacro,
   Debugger, UnhandledException,
   KeyboardShortcuts, KeyboardCallbacks,
   ExtendedASCII, MouseGrid,
@@ -672,6 +672,7 @@ struct CCharacterGraphicsTest
   void RunDocHighlight();
   void RunDocClipboard();
   void RunRevFile();
+  void RunDocMacro();
   void RunPrograms();
   void RunGames();
 };

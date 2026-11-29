@@ -497,6 +497,9 @@ extern CSema sys_semas[SEMA_SEMAS_NUM];
 extern CScrnCastGlbls scrncast;
 extern CJob sys_macro_head;
 extern CTask *sys_macro_task;
+extern uint64_t sys_macro_lock;
+extern "C" void PostMsgWaitCpp(CTask *task, int64_t msg_code, int64_t arg1,
+                               int64_t arg2, int64_t flags);
 extern CDevGlbls dev;
 extern uint64_t sys_cache_line_width;
 extern uint64_t sys_os_version;

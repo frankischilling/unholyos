@@ -53,6 +53,10 @@ static void DocKeyDescription(int64_t ch, int64_t sc)
       if (!ctrl)
         desc = shift ? "Cmd /About" : "Cmd /Help";
       break;
+    case SC_F2:
+      if (!ctrl)
+        desc = shift ? "Edit/Play Macro" : "Edit/Macro";
+      break;
     case SC_F6:
       if (!ctrl)
         desc = shift ? "Cmd /God Doodle" : "Cmd /God Song";
@@ -124,6 +128,21 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
   if (!ch && uint8_t(sc) == SC_F1 &&
       !(sc & (SCF_CTRL | SCF_ALT | SCF_KEY_DESC))) {
     EdCpp(sc & SCF_SHIFT ? "::/Doc/AboutTempleOS.DD.Z" : "::/Doc/HelpIndex.DD.Z", 0);
+    return;
+  }
+  if (!ch && uint8_t(sc) == SC_F2 && !(sc & (SCF_CTRL | SCF_ALT | SCF_KEY_UP))) {
+    const bool unlock = DocUnlock(*doc);
+    if (sc & SCF_SHIFT) {
+      auto *task = __atomic_load_n(&sys_macro_task, __ATOMIC_ACQUIRE);
+      if (TaskValidateCpp(task))
+        PostMsgWaitCpp(task, MSG_KEY_DOWN_UP, CH_SHIFT_ESC, 0, 0);
+      SysMacroStripKeyCpp(&sys_macro_head, ch, sc);
+      PlaySysMacroCpp(1);
+    } else {
+      EdMacroUtilCpp();
+    }
+    if (unlock)
+      DocLock(*doc);
     return;
   }
   if (!ch && uint8_t(sc) == SC_F6 &&

@@ -2802,6 +2802,15 @@ values of `HL`. The HolyC `DocHighlight` entry point also returns the
 null-terminated array of character and attribute words used by the
 original `ToHtml.HC` demos.
 
+`Adam/DolDoc/DocMacro.cpp` follows Terry A. Davis's macro recorder and
+editor menu. `Kernel/Job.cpp` records key-down messages while recording is
+enabled and excludes the macro popup task. The recorder groups printable
+keystrokes into HolyC strings and emits `Msg` calls for other keys. F2 opens
+the original menu and Shift-F2 removes its own scan code before playback.
+The Shift press remains in the recording, as it does in TempleOS.
+`make test-doc-macro` checks the recorded source and its effect in the
+editor.
+
 `Adam/DolDoc/DocPutKey.cpp` dispatches F1 and Shift-F1 to `Ed` using
 the same Help Index and About TempleOS paths as `DocPutKey.HC`.
 `Ed` and `PopUpEd` live in `DocEd.cpp`. `DocLink.cpp` resolves
