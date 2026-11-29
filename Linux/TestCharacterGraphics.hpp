@@ -166,6 +166,7 @@ struct CModuleFile
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
   None, Progress, Debugger, UnhandledException, KeyboardShortcuts, KeyboardCallbacks,
+  ExtendedASCII,
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall,
   DictionaryGenerator, DictionaryGeneratorHolyC,
@@ -715,6 +716,39 @@ static void DriveCharacterGraphics(
     check_input(custom);
     snapshot("user-terminal");
     std::cout << "User opened terminals with initial text, keyboard shortcuts, and the startup hook\n";
+    return;
+  }
+  if (desktop == CDesktopTest::ExtendedASCII) {
+    enter_setup("I64 ae[3];ae[0]=0;");
+    enter_setup("U0 ExPick(I64 a,I64 m){if(a==0x9A){ae[0]=ae[0]+1;ae[ae[0]]=m;}}");
+    enter_setup("U0 ExWait(){I64 a,b,m;while(ae[0]<2){m=GetMsg(&a,&b,12);ExPick(a,m);}}");
+    enter_setup(R"("AEADDR %X %X %X\n",&ms.pos.x,&ms.lb,ae;)");
+    const auto mouse = addresses("AEADDR ", {16, 1, 24});
+    enter_setup(R"(ExWait;"ASCII events %d %d\n",ae[1],ae[2];)");
+    key("ctrl-alt-a");
+    wait_text("Sel Char and Press <ESC>");
+    constexpr std::string_view anchor = "PQRSTUVWXYZ";
+    const auto cells = wait_text(anchor);
+    const auto offset = visible(cells).find(anchor);
+    const auto x = offset % 81, y = offset / 81;
+    Check(x + 16 <= 80 && y >= 5 && y + 10 < 60,
+          "The character chooser grid is outside the screen");
+    const auto top = y - 5;
+    for (unsigned i = 0; i < 256; ++i) {
+      const auto expected = i < CH_SHIFT_SPACE || i == 0x7F ? ' ' : i;
+      Check(uint8_t(cells[(top + i / 16) * 80 + x + i % 16]) == expected,
+            "The character chooser grid has the wrong character");
+    }
+    snapshot("extended-ascii-menu");
+    constexpr unsigned selected = 0x9A;
+    click_cell((top + selected / 16) * 81 + x + selected % 16, mouse);
+    if (visible(capture()).find("Sel Char and Press <ESC>") != std::string::npos)
+      key("esc");
+    wait_text("ASCII events 2 3 ");
+    Check(ReadPhysical<3>(vm, mouse[2]) == std::array<uint64_t, 3>{2, 2, 3},
+          "The character chooser did not post key down and up to the original task");
+    snapshot("extended-ascii-delivery");
+    std::cout << "Ctrl-Alt-A displayed all 256 cells and posted the selected 0x9A key\n";
     return;
   }
   if (desktop == CDesktopTest::KeyboardCallbacks) {

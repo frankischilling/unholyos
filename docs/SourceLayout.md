@@ -1398,6 +1398,10 @@ document startup is ready. Its wait can yield from the window manager.
 `Adam/Training.cpp` lists the Delete, Escape, and Tab aliases before
 the letter callbacks, following `KeyMapCtrlAltFamily` in
 `Adam/Training.HC`.
+`Adam/Win.cpp` translates `ExtendedASCII` and `CtrlAltA` from
+`Adam/Win.HC`. The callback saves the focused task, starts the chooser
+task, and posts the chosen byte to the saved task through the regular
+`PostMsg` input-filter path. The paired message uses `MSG_KEY_DOWN_UP`.
 
 ## Kernel memory dumps
 

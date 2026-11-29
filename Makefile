@@ -1032,6 +1032,12 @@ test-keyboard-callbacks: $(ISO) $(BOOT_TEST)
 
 test: test-keyboard-callbacks
 
+.PHONY: test-extended-ascii
+test-extended-ascii: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --extended-ascii "$(QEMU)" $(ISO)
+
+test: test-extended-ascii
+
 .PHONY: test-user-terminal
 test-user-terminal: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --user-terminal "$(QEMU)" $(ISO)

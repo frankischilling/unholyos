@@ -254,6 +254,7 @@ extern "C" void KMainCpp()
     return;
   }
   BootPutS("UnholyOS kernel entered in 64-bit mode");
+  WinInit();
   if (!WinMgrInit()) {
     SerialPutS("UnholyOS: Could not start the window manager\r\n");
     return;
