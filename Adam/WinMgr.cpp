@@ -653,6 +653,42 @@ static void WinScrnCast(uint64_t time)
     scrncast.dc = frame;
 }
 
+static void WinCalcIdles()
+{
+  auto *t = winmgr.t;
+  const auto calc_idle_time = tSCpp();
+  t->calc_idle_delta_time = F64AddBits(calc_idle_time, t->last_calc_idle_time ^ (1ull << 63));
+  if (F64CompareBits(t->calc_idle_delta_time, std::bit_cast<uint64_t>(0.25)) <= 0)
+    return;
+
+  int64_t idle_pt_hits[MP_PROCESSORS_NUM];
+  const auto flags = GetRFlags();
+  asm volatile("cli" : : : "memory");
+  const auto total_jiffies = cpu_structs[0].total_jiffies;
+  for (int64_t i = 0; i < mp_cnt; ++i)
+    idle_pt_hits[i] = __atomic_load_n(&cpu_structs[i].idle_pt_hits, __ATOMIC_RELAXED);
+  SetRFlags(flags);
+
+  const auto total_jiffies_delta = total_jiffies - t->last_total_jiffies;
+  for (int64_t i = 0; i < mp_cnt; ++i) {
+    constexpr auto lo = std::bit_cast<uint64_t>(0.01), hi = std::bit_cast<uint64_t>(0.99);
+    auto factor = lo;
+    const auto k = idle_pt_hits[i] - t->last_idle_pt_hits[i];
+    if (total_jiffies_delta && k >= 0) {
+      factor = F64DivBits(F64FromI64(k), F64FromI64(total_jiffies_delta));
+      if (F64CompareBits(factor, lo) < 0)
+        factor = lo;
+      else if (F64CompareBits(factor, hi) > 0)
+        factor = hi;
+    }
+    MemCpy(&cpu_structs[i].idle_factor, &factor, sizeof(factor));
+    t->last_idle_pt_hits[i] = idle_pt_hits[i];
+  }
+  t->last_total_jiffies = total_jiffies;
+  t->last_calc_idle_time = calc_idle_time;
+  ++t->calc_idle_cnt;
+}
+
 static uint64_t WinMgrSleep(uint64_t ideal)
 {
   constexpr auto one = std::bit_cast<uint64_t>(1.0);
@@ -665,6 +701,8 @@ static uint64_t WinMgrSleep(uint64_t ideal)
     winmgr.fps = delta < one ? F64DivBits(one, delta) : one;
   else
     winmgr.fps = std::bit_cast<uint64_t>(99.0);
+
+  WinCalcIdles();
 
   static CWinDocMouse left, right;
   WinRefocusCpp(sys_focus_task);

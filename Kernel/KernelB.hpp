@@ -289,7 +289,7 @@ extern "C" uint32_t sys_ctrl_alt_flags;
 extern "C" void BreakCpp();
 CTask *BreakFocusUser(CTask *next);
 bool WinMgrInit();
-void WinInit();
+bool WinInit();
 extern uint64_t sys_font_std[256],sys_font_cyrillic[256];
 void WinDerivedValsUpdate(CTask *task);
 bool StartUpTasks();

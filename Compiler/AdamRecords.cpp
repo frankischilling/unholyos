@@ -666,6 +666,41 @@ static bool CmpDCData(CHashTable *table)
                          5, lighting_args, lighting_types))
     return false;
 
+  auto *timing = CmpKernelClass(table, "CWinMgrTimingGlbls", sizeof(CWinMgrTimingGlbls));
+  if (!timing)
+    return false;
+  const struct {
+    const char *name;
+    size_t offset;
+    CHashClass *type;
+    int64_t count = 0;
+  } times[]{
+      {"last_total_jiffies", offsetof(CWinMgrTimingGlbls, last_total_jiffies), i64},
+      {"last_idle_pt_hits", offsetof(CWinMgrTimingGlbls, last_idle_pt_hits), i64, MP_PROCESSORS_NUM},
+      {"last_swap_cnter", offsetof(CWinMgrTimingGlbls, last_swap_cnter), i64, MP_PROCESSORS_NUM},
+      {"last_calc_idle_time", offsetof(CWinMgrTimingGlbls, last_calc_idle_time), FindType("F64", table)},
+      {"calc_idle_delta_time", offsetof(CWinMgrTimingGlbls, calc_idle_delta_time), FindType("F64", table)},
+      {"calc_idle_cnt", offsetof(CWinMgrTimingGlbls, calc_idle_cnt), i64},
+  };
+  for (const auto &field : times) {
+    auto *name = StrNew(field.name, heap);
+    auto *member = name ? MemberAdd(*timing, name, *field.type, field.offset) : nullptr;
+    if (!member) {
+      Free(name);
+      return false;
+    }
+    if (field.count) {
+      auto *axis = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+      if (!axis)
+        return false;
+      axis->cnt = field.count;
+      axis->total_cnt = 1;
+      member->dim.next = axis;
+      member->dim.total_cnt = field.count;
+      member->size = field.type->size * field.count;
+    }
+  }
+
   auto *wm = CmpKernelClass(table, "CWinMgrGlbls", sizeof(CWinMgrGlbls));
   if (!wm)
     return false;
@@ -676,9 +711,13 @@ static bool CmpDCData(CHashTable *table)
     CHashClass *type;
   } options[]{
       {"updates", offsetof(CWinMgrGlbls, updates), i64},
+      {"ode_time", offsetof(CWinMgrGlbls, ode_time), FindType("F64", table)},
+      {"last_ode_time", offsetof(CWinMgrGlbls, last_ode_time), FindType("F64", table)},
       {"fps", offsetof(CWinMgrGlbls, fps), FindType("F64", table)},
+      {"ideal_refresh_tS", offsetof(CWinMgrGlbls, ideal_refresh_tS), FindType("F64", table)},
       {"last_refresh_tS", offsetof(CWinMgrGlbls, last_refresh_tS),
        FindType("F64", table)},
+      {"t", offsetof(CWinMgrGlbls, t), timing + 1},
       {"show_menu", offsetof(CWinMgrGlbls, show_menu), boolean},
       {"grab_scroll", offsetof(CWinMgrGlbls, grab_scroll), boolean},
       {"grab_scroll_closed", offsetof(CWinMgrGlbls, grab_scroll_closed), boolean},

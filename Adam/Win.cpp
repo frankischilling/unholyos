@@ -179,12 +179,20 @@ extern "C" void CtrlAltACpp(int64_t)
              nullptr, 0, JOBF_ADD_TO_QUE);
 }
 
-void WinInit()
+bool WinInit()
 {
+  winmgr.ideal_refresh_tS = tSCpp();
+  winmgr.last_refresh_tS = tSCpp();
+  winmgr.t = reinterpret_cast<CWinMgrTimingGlbls *>(
+      CAlloc(sizeof(CWinMgrTimingGlbls), CurrentTask()->data_heap));
+  if (!winmgr.t)
+    return false;
+  winmgr.t->last_calc_idle_time = tSCpp();
   CtrlAltCBSetCpp('G', reinterpret_cast<uintptr_t>(CtrlAltGHC),
                   "Cmd /Grid On", "Cmd /Grid Off", false);
   CtrlAltCBSetCpp('A', reinterpret_cast<uintptr_t>(CtrlAltAHC),
                   "Cmd /Extended ASCII", nullptr, false);
+  return true;
 }
 
 extern "C" CTask *WinRefocusCpp(CTask *task)

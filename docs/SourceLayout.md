@@ -809,6 +809,22 @@ renderers read glyphs through the writable `text.font` pointer.
 `PressAKey` in `Kernel/StrB.cpp` prints the blinking prompt and
 reads a nonzero character without echo, as in `StrB.HC`.
 
+## Window manager timing
+
+`Adam/Win.cpp` allocates the timing record declared in
+`Kernel/KernelA.HH::CWinMgrTimingGlbls` and initializes its timestamps as
+in `Adam/Win.HC`. The guest compiler exposes both 128-entry counter arrays
+and the `winmgr.t` pointer to HolyC. `Adam/WinMgr.HC::WinCalcIdles` runs
+from `WinMgrSleep`. After more than a quarter second it snapshots the idle
+ticks for each CPU and the total ticks on CPU 0. It clamps each CPU's idle
+fraction to the range 0.01 through 0.99. The boot check verifies the
+2,080-byte timing record belongs to Adam's data heap.
+
+`Linux/Fixtures/WinTimingProbe.HC` reads two consecutive samples and
+checks the resulting idle fraction for each CPU. The same fixture ran
+on the rewrite with one, two and four virtual CPUs and on TempleOS with
+two virtual CPUs.
+
 ## Window input masks
 
 The HolyC compiler exposes the `WIf_` bit indices, `WIF_` masks, and
