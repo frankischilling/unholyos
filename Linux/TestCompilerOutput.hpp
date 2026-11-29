@@ -1,0 +1,545 @@
+#pragma once
+
+constexpr std::string_view host_module_output =
+    "HM results 00000000000001FF 00000000000001FF\n"
+    "HM local 000000000000003F 000000000000003F\n"
+    "HM pair 000000000000001F\n"
+    "HM DONE\n";
+constexpr CTextProbe host_module_probes[]{
+    {"host-module", "/HostModuleLoadProbe.HC", "/HostModuleProbe.BIN",
+     "HM results ", "HM DONE", host_module_output}};
+
+constexpr std::string_view native_import_output =
+    "NI START\n"
+    "NI native direct\n"
+    "NI native indirect\n"
+    "NI HolyC public\n"
+    "NI result 000000000000001F\n"
+    "NI bindings 0000000000000007\n"
+    "NI DONE\n";
+constexpr CTextProbe native_import_probes[]{
+    {"native-import", "/NativeImportLoadProbe.HC", "/NativeImportProbe.BIN",
+     "NI START", "NI DONE", native_import_output}};
+
+constexpr std::string_view late_import_output = "LI default 1 1\n"
+                                                "LI repeat 2 1\n"
+                                                "LI resolved 2 0\n"
+                                                "LI call 42\n"
+                                                "LI again 3\n"
+                                                "LI just 0\n"
+                                                "LI passes 1 2\n"
+                                                "LI checks FFFF\n"
+                                                "LI DONE\n";
+constexpr CTextProbe late_import_probes[]{
+    {"late-import", "/LateImportLoadProbe.HC", "/LateImportConsumer.BIN",
+     "LI default ", "LI DONE", late_import_output}};
+
+constexpr std::string_view load_api_output = "LA paths 3F counts 1 33 17 33\n"
+                                             "LA flags F\n"
+                                             "LA override F F\n"
+                                             "LA failures F\n"
+                                             "LA small 7\n"
+                                             "LA retained 3\n"
+                                             "LA DONE\n";
+constexpr CTextProbe load_api_probes[]{{"load-api", "/LoadApiProbe.HC",
+                                        "/LoadApiConsumer.BIN", "LA paths ",
+                                        "LA DONE", load_api_output}};
+
+constexpr std::string_view load_pass2_output =
+    "LP table 12 1212 121212 6\n"
+    "LP unsigned 1 2\n"
+    "LP empty 1 1\n"
+    "LP throw 6761543273736150 19 2 1\n"
+    "LP module 0 1 2 2 42 3\n"
+    "LP checks FFFF\n"
+    "LP DONE\n";
+constexpr CTextProbe load_pass2_probes[]{
+    {"load-pass2", "/LoadPass2Probe.HC", "/LateImportConsumer.BIN", "LP table ",
+     "LP DONE", load_pass2_output}};
+
+constexpr std::string_view compiler_defines_output = "CD lists 3FFF 3FFF\n"
+                                                     "CD entries 207 207\n"
+                                                     "CD bytes 3FFF 3FFF\n"
+                                                     "CD stable 3FFF\n"
+                                                     "CD selected FF\n"
+                                                     "CD compile 42\n"
+                                                     "CD DONE\n";
+constexpr CTextProbe compiler_defines_probes[]{
+    {"compiler-defines", "/CompilerDefinesProbe.HC", "", "CD lists ", "CD DONE",
+     compiler_defines_output}};
+
+constexpr std::string_view string_defines_exceptions[]{"UndefDef", "UndefDef",
+                                                       "StrPrint", "StrPrint"};
+constexpr std::string_view string_defines_output =
+    "SD copy 1F\n"
+    "SD values F\n"
+    "SD duplicate F\n"
+    "SD print F\n"
+    "SD caller F\n"
+    "ERROR: Undefined Define: 'ST_SD_MISSING_VALUE'.\n"
+    "ERROR: Undefined Define: 'ST_SD_MISSING_COUNT'.\n"
+    "SD errors F\n"
+    "SD cleanup 7\n"
+    "SD DONE\n";
+constexpr CTextProbe string_defines_probes[]{
+    {"string-defines", "/StringDefinesProbe.HC", "", "SD copy ", "SD DONE",
+     string_defines_output, string_defines_exceptions}};
+
+constexpr std::string_view system_defines_output =
+    "SY lists 3FF entries 170 bytes 980\n"
+    "SY storage 3FF 3FF\n"
+    "SY consumers FF\n"
+    "SY flags 2003 1A00000\n"
+    "SY date Sat|Feb\n"
+    "SY DONE\n";
+constexpr CTextProbe system_defines_probes[]{
+    {"system-defines", "/SystemDefinesProbe.HC", "", "SY lists ", "SY DONE",
+     system_defines_output}};
+
+constexpr std::string_view color_conversions_exceptions[]{"StrPrint"};
+constexpr std::string_view color_conversions_output = "CC abi 3F\n"
+                                                      "CC names 16\n"
+                                                      "CC numeric 256\n"
+                                                      "CC u16 40\n"
+                                                      "CC u32 32\n"
+                                                      "CC format 18\n"
+                                                      "CC delimiters F\n"
+                                                      "CC shadow F\n"
+                                                      "CC heap 24 0 7\n"
+                                                      "CC DONE\n";
+constexpr CTextProbe color_conversions_probes[]{
+    {"color-conversions", "/ColorConversionsProbe.HC", "", "CC abi ", "CC DONE",
+     color_conversions_output, color_conversions_exceptions}};
+
+constexpr std::string_view format_missing_args_exceptions[]{
+    "StrPrint", "StrPrint", "StrPrint", "StrPrint",
+    "StrPrint", "StrPrint", "StrPrint", "StrPrint"};
+constexpr std::string_view format_missing_args_output = "FM errors FF\n"
+                                                        "FM bytes FF\n"
+                                                        "FM stack FF\n"
+                                                        "FM queue FF\n"
+                                                        "FM DONE\n";
+constexpr CTextProbe format_missing_args_probes[]{
+    {"format-missing-args", "/FormatMissingArgsProbe.HC", "", "FM errors ",
+     "FM DONE", format_missing_args_output, format_missing_args_exceptions}};
+
+constexpr std::string_view internal_types_output =
+    "IT table 1FFFF size 170 writable 1\n"
+    "IT metadata 1FFFF pointers 68\n"
+    "IT views 3F members 24\n"
+    "IT layout 3F\n"
+    "IT void FF stack FF\n"
+    "IT float 1\n"
+    "IT runtime F\n"
+    "IT DONE\n";
+constexpr CTextProbe internal_types_probes[]{
+    {"internal-types", "/InternalTypesProbe.HC", "/InternalTypesProbe.BIN.Z",
+     "IT table ", "IT DONE", internal_types_output}};
+const std::string internal_types_aot_output =
+    std::string(internal_types_output) +
+    "IT AOT compile 0\nIT AOT load 1\nIT AOT DONE\n";
+const CTextProbe internal_types_reference_probes[]{
+    internal_types_probes[0],
+    {"internal-types-aot", "/InternalTypesAOTProbe.HC", "", "IT table ",
+     "IT AOT DONE", internal_types_aot_output}};
+
+constexpr std::string_view class_records_output = "CR heaps 1\n"
+                                                  "CR forward FF pointers F\n"
+                                                  "CR complete FF members 3\n"
+                                                  "CR cleanup 7\n"
+                                                  "CR heap 3\n"
+                                                  "CR DONE\n";
+constexpr CTextProbe class_records_probes[]{
+    {"class-records", "/ClassRecordsProbe.HC", "", "CR heaps ", "CR DONE",
+     class_records_output}};
+
+constexpr CTextProbe memory_dump_probes[]{
+    {"memory-dump", "/MemoryDumpProbe.HC", "", "Memory dump probe ",
+     "Memory dump probe ", "Memory dump probe F\n", {}, true}};
+
+constexpr CTextProbe bit_field_probes[]{
+    {"bit-field", "/BitFieldProbe.HC", "", "Bit field checks ", "Bit field checks 3F",
+     "Bit field checks 3F\n", {}, true}};
+
+constexpr std::string_view function_records_common_output =
+    "FR heaps 1\n"
+    "FR named F pointers FFFF\n"
+    "FR args 7\n"
+    "FR callbacks F pointers FFFF\n"
+    "FR behavior FF stack F\n"
+    "FR cleanup 1F heap 3\n";
+const std::string function_records_source_output =
+    std::string(function_records_common_output) +
+    "FR image F phase 0\nFR DONE\n";
+const std::string function_records_module_output =
+    std::string(function_records_common_output) +
+    "FR image F phase 1\nFR DONE\n";
+const CTextProbe function_records_probes[]{
+    {"function-records", "/FunctionRecordsProbe.HC", "", "FR heaps ", "FR DONE",
+     function_records_source_output},
+    {"function-records-aot", "/FunctionRecordsProbe.BIN.Z", "", "FR heaps ",
+     "FR DONE", function_records_module_output}};
+const std::string function_records_aot_output =
+    function_records_module_output +
+    "FR AOT compile 0\nFR AOT load 1\nFR AOT DONE\n";
+const CTextProbe function_records_reference_probes[]{
+    {"function-records", "/FunctionRecordsProbe.HC", "", "FR heaps ", "FR DONE",
+     function_records_source_output, {}, false, "B:/FunctionRecordsProbe.HC"},
+    {"function-records-aot", "/FunctionRecordsAOTProbe.HC", "", "FR heaps ",
+     "FR AOT DONE", function_records_aot_output}};
+constexpr CTextProbe function_records_layout_probes[]{
+    {"function-records-layout", "/FunctionRecordLayoutProbe.HC", "",
+     "FR layout 840", "FR layout DONE",
+     "FR layout 840 856 1 F\nFR layout 840 856 1 F\nFR layout DONE\n", {}, true}};
+
+constexpr CTextProbe frame_ptr_probes[]{
+    {"frame-ptr", "/FramePtrProbe.HC", "/FramePtrProbe.BIN.Z",
+     "Frame pointers ", "Frame pointers 3FF", "Frame pointers 3FF\n"}};
+
+constexpr CTextProbe list_utilities_probes[]{
+    {"list-utilities", "/ListUtilitiesProbe.HC", "", "LU linked ", "LU DONE",
+     "LU linked 7F\nLU queue 7F\nLU DONE\n"}};
+
+constexpr CTextProbe optimizer_probes[]{
+    {"optimizer", "/OptimizerProbe.HC", "", "Optimizer probe ",
+     "Optimizer probe ", "Optimizer probe 3FF\n", {}, true}};
+constexpr CTextProbe optimizer_aot_probes[]{
+    {"optimizer-aot", "/OptimizerAOTProbe.HC", "", "Optimizer AOT compile ",
+     "Optimizer AOT load ",
+     "Optimizer AOT compile 0\nOptimizer probe 3FF\nOptimizer AOT load 1\n",
+     {}, true}};
+
+constexpr CTextProbe register_allocation_probes[]{
+    {"register-allocation", "/RegisterAllocationProbe.HC", "",
+     "Register allocation ", "Register allocation ",
+     "Register allocation 7F\n", {}, true},
+    {"register-allocation-native", "/RegisterAllocationNativeProbe.HC", "",
+     "Register allocation native ", "Register allocation native ",
+     "Register allocation native 3F\n", {}, true}};
+constexpr CTextProbe register_allocation_aot_probes[]{
+    {"register-allocation-aot", "/RegisterAllocationAOTProbe.HC", "",
+     "Register AOT compile ", "Register AOT load ",
+     "Register AOT compile 0\nRegister allocation 7F\nRegister AOT load 1\n",
+     {}, true}};
+
+constexpr CTextProbe address_fold_probes[]{
+    {"address-fold", "/AddressFoldProbe.HC", "",
+     "Address fold ", "Address fold ", "Address fold 3FFFF\n", {}, true},
+    {"address-fold-native", "/AddressFoldNativeProbe.HC", "",
+     "Address fold native ", "Address fold native ",
+     "Address fold native FFF\n", {}, true}};
+constexpr CTextProbe address_fold_aot_probes[]{
+    {"address-fold-aot", "/AddressFoldAOTProbe.HC", "",
+     "Address fold AOT compile ", "Address fold AOT load ",
+     "Address fold AOT compile 0\nAddress fold 3FFFF\nAddress fold AOT load 1\n",
+     {}, true}};
+
+constexpr std::string_view div_fault_exceptions[]{
+    "DivZero", "DivZero", "DivZero", "DivZero", "DivZero", "DivZero"};
+constexpr CTextProbe div_fault_probe{
+    "divide-fault", "/DivFaultProbe.HC", "", "Divide fault ", "Divide fault ",
+    "Divide fault FF\n", div_fault_exceptions, true};
+constexpr CTextProbe div_fault_aot_probe{
+    "divide-fault-aot", "/DivFaultAOTProbe.HC", "", "Divide fault AOT compile ",
+    "Divide fault AOT load ",
+    "Divide fault AOT compile 0\nDivide fault FF\nDivide fault AOT load 1\n",
+    div_fault_exceptions, true};
+
+constexpr CTextProbe backend_probes[]{
+    {"backend","/BackendProbe.HC","","Backend probe ","Backend probe ",
+     "Backend probe 7FFFFF\n",{},true},
+    {"backend-native","/BackendNativeProbe.HC","","Backend native ","Backend native ",
+     "Backend native 7FF\n",{},true},
+    div_fault_probe};
+constexpr CTextProbe backend_aot_probes[]{
+    {"backend-aot","/BackendAOTProbe.HC","","Backend AOT compile ","Backend AOT load ",
+     "Backend AOT compile 0\nBackend probe 7FFFFF\nBackend AOT load 1\n",{},true},
+    div_fault_aot_probe};
+
+constexpr CTextProbe adam_math_probes[]{
+    {"adam-math","/AdamMathProbe.HC","","Adam math ","Adam math ",
+     "Adam math 1FFF\n",{},true}};
+constexpr CTextProbe adam_math_aot_probes[]{
+    {"adam-math-aot","/AdamMathAOTProbe.HC","","Adam math AOT compile ","Adam math AOT load ",
+     "Adam math AOT compile 0\nAdam math 1FFF\nAdam math AOT load 1\n",{},true}};
+
+constexpr CTextProbe adam_mem_probes[]{
+    {"adam-mem","/AdamMemProbe.HC","","Adam memory ","Adam memory ",
+     "Adam memory FFF\n",{},true}};
+constexpr CTextProbe adam_mem_aot_probes[]{
+    {"adam-mem-aot","/AdamMemAOTProbe.HC","","Adam memory AOT compile ","Adam memory AOT load ",
+     "Adam memory AOT compile 0\nTask can't HeapRep on self.\nTask can't HeapRep on self.\nAdam memory FFF\nAdam memory AOT load 1\n",{},true}};
+
+constexpr CTextProbe adam_task_probes[]{
+    {"adam-task","/AdamTaskProbe.HC","","Adam tasks ","Adam tasks ",
+     "Adam tasks FF\n",{},true}};
+constexpr CTextProbe adam_task_aot_probes[]{
+    {"adam-task-aot","/AdamTaskAOTProbe.HC","","Adam tasks AOT compile ","Adam tasks AOT load ",
+     "Adam tasks AOT compile 0\nAdam tasks FF\nAdam tasks AOT load 1\n",{},true}};
+
+constexpr CTextProbe adam_startup_probes[]{
+    {"adam-startup","/AdamStartupProbe.HC","","Adam startup ","Adam startup ",
+     "Adam startup FF\n",{},true}};
+
+constexpr CTextProbe doc_tree_probes[]{
+    {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",
+     "Tree disk 0 1 61 1 73\nDoc tree 3FF\n",{},true}};
+constexpr CTextProbe doc_tree_aot_probes[]{
+    {"doc-tree-aot","/DocTreeAOTProbe.HC","","Tree disk ","Tree AOT done",
+     "Tree disk 0 1 61 1 73\nDoc tree 3FF\nTree AOT done\n",{},true}};
+
+constexpr CTextProbe registry_probes[]{
+    {"registry","/RegistryProbe.HC","","High Score:","Registry probe ",
+     "High Score:1.23000\nVal:1234\nRegistry probe 7F flags 123\n",{},true}};
+constexpr CTextProbe registry_reference_probes[]{
+    {"registry","/RegistryProbe.HC","","High Score:","Registry probe ",
+     "High Score:1.23000\nVal:1234\nRegistry probe 7F flags 0\n",{},true}};
+
+constexpr CTextProbe once_probes[]{
+    {"once", "/OnceProbe.HC", "", "Once probe ", "Once probe ",
+     "Once probe FF\n", {}, true}};
+
+constexpr CTextProbe popup_probes[]{
+    {"popup-menus", "/PopupProbe.HC", "", "Popup probe ", "Popup probe ",
+     "Popup probe 1FF\n", {}, true}};
+
+constexpr CTextProbe ins_reg_probes[]{
+    {"ins-reg", "/InsRegProbe.HC", "", "InsReg probe ", "InsReg probe ",
+     "InsReg probe 7F\n", {}, true}};
+constexpr CTextProbe startup_exec_probes[]{
+    {"startup-exec", "/StartupExecProbe.HC", "", "Startup exec ", "Startup exec ",
+     "Startup exec 3F input F\n", {}, true}};
+
+constexpr CTextProbe dev_info_probes[]{
+    {"dev-info", "/DevInfoProbe.HC", "", "Device reports ", "Device reports ",
+     "Device reports 3FF\n", {}, true}};
+
+constexpr CTextProbe cpu_rep_probes[]{
+    {"cpu-rep", "/CPURepProbe.HC", "", "CPU reports ", "CPU reports ",
+     "CPU reports FF\n", {}, true}};
+
+constexpr CTextProbe uasm_order_probe{
+    "uasm-order", "/UAsmOrderProbe.HC", "", "ORDER 00 ", "UAsm order done",
+    "ORDER 00 1 [XCHG|U32 EAX,U32 EAX]\n"
+    "ORDER 01 1 [XCHG|U16 AX,U16 AX]\n"
+    "ORDER 02 1 [XCHG|U32 EAX,U32 EAX]\n"
+    "ORDER 03 2 [XCHG|U16 AX,U16 AX]\n"
+    "ORDER 04 2 [XCHG|U16 AX,U16 AX]\n"
+    "ORDER 05 2 [XCHG|U64 RAX,U64 RAX]\n"
+    "ORDER 06 2 [XCHG|U32 R8u32,U32 EAX]\n"
+    "ORDER 07 2 [XCHG|U64 R8,U64 RAX]\n"
+    "ORDER 08 1 [XCHG|U32 ECX,U32 EAX]\n"
+    "ORDER 09 2 [XCHG|U16 AX,U16 CX]\n"
+    "ORDER 0A 2 [XCHG|U64 RCX,U64 RAX]\n"
+    "ORDER 0B 2 [XCHG|U64 R9,U64 RAX]\n"
+    "ORDER 0C 2 [XCHG|U64 R15,U64 RAX]\n"
+    "ORDER 0D 1 [CWDE]\n"
+    "ORDER 0E 2 [CBW]\n"
+    "ORDER 0F 2 [CDQE]\n"
+    "ORDER 10 1 [CDQ]\n"
+    "ORDER 11 2 [CWD]\n"
+    "ORDER 12 2 [CQO]\n"
+    "ORDER 13 1 [FWAIT]\n"
+    "ORDER 14 2 [FCHS]\n"
+    "ORDER 15 2 [PAUSE]\n"
+    "ORDER 16 2 [PAUSE]\n"
+    "ORDER 17 2 [SHL1|U32 EAX]\n"
+    "ORDER 18 3 [MOV|U64 RAX,U64 RBX]\n"
+    "ORDER 19 1 [RET]\n"
+    "ORDER 1A 2 [BSWAP|U64 ]\n"
+    "ORDER 1B 4 [MOV|U16 AX,U16 1234]\n"
+    "ORDER 1C 10 [MOV|U64 RAX,I64 0000000012345678]\n"
+    "ORDER 1D 2 [REP_MOVSB]\n"
+    "ORDER 1E 3 [REP_MOVSB]\n"
+    "ORDER 1F 3 [XCHG|U32 EAX,U32 EAX]\n"
+    "ORDER 20 3 [XCHG|U16 AX,U16 AX]\n"
+    "ORDER 21 3 [MOV|U32 EAX,U32 [AX]]\n"
+    "UAsm order done\n", {}, true};
+
+constexpr CTextProbe uasm_listing_probe{
+    "uasm-listing", "/UAsmListingProbe.HC", "", "UAsm listing ", "UAsm listing ",
+    "UAsm listing 7F\n", {}, true};
+
+constexpr CTextProbe uasm_operand_probe{
+    "uasm-operand", "/UAsmOperandProbe.HC", "", "OPERAND 00 ", "UAsm operands done",
+    "OPERAND 00 2 [FLD|ST3]\n"
+    "OPERAND 01 2 [FSTP|ST3]\n"
+    "OPERAND 02 2 [FADD|ST0,ST5]\n"
+    "OPERAND 03 2 [FADDP|ST3,ST0]\n"
+    "OPERAND 04 2 [FXCH|ST3]\n"
+    "OPERAND 05 2 [FSUBRP,ST0]\n"
+    "OPERAND 06 5 [MOV|U64 RAX,U64 FS:GS:[RAX]]\n"
+    "OPERAND 07 12 [MOV|U64 RAX,U64 FS:FS:FS:FS:FS:FS:FS:FS:[RAX]]\n"
+    "OPERAND 08 5 [MOV|U64 RAX,U64 FS:GS:RCX]\n"
+    "OPERAND 09 6 [MOV|U16 AX,U16 [12345678]]\n"
+    "OPERAND 0A 5 [MOV|U32 EAX,U32 [12345678]]\n"
+    "OPERAND 0B 6 [MOV|U16 [12345678],U16 AX]\n"
+    "OPERAND 0C 3 [MOV|U16 AX,U16 [1234]]\n"
+    "OPERAND 0D 6 [MOV|U32 GS:[12345678],U32 EAX]\n"
+    "OPERAND 0E 4 [MOV|U32 [1234],U32 EAX]\n"
+    "OPERAND 0F 2 [INT|U8 00 Divide Error]\n"
+    "OPERAND 10 2 [INT|U8 03 Breakpoint]\n"
+    "OPERAND 11 2 [INT|U8 0E Page Fault]\n"
+    "OPERAND 12 2 [INT|U8 80]\n"
+    "OPERAND 13 2 [INT|U8 FF]\n"
+    "OPERAND 14 1 [INT3]\n"
+    "OPERAND 15 2 [MOV|U16 AX]\n"
+    "OPERAND 16 2 [MOV|DS,U16 [RAX]]\n"
+    "OPERAND 17 4 [JO|I16 rel 192]\n"
+    "OPERAND 18 4 [JO|I16 rel 192]\n"
+    "OPERAND 19 5 [JO|I16 rel 192]\n"
+    "OPERAND 1A 2 [JMP|U16 [RAX]]\n"
+    "OPERAND 1B 3 [RET1|I16 0020]\n"
+    "OPERAND 1C 2 [FABS]\n"
+    "OPERAND 1D 2 [FSTSW]\n"
+    "OPERAND 1E 4 [ENTER|I16 0010]\n"
+    "OPERAND 1F 4 [ENTER|I16 0010]\n"
+    "UAsm operands done\n", {}, true};
+
+constexpr CTextProbe uasm_funrep_probe{
+    "uasm-funrep", "/FunRepProbe.HC", "", "Function report ", "Function report ",
+    "Function report 1F\n", {}, true};
+
+constexpr CTextProbe uasm_probes[]{
+    {"uasm","/UAsmProbe.HC","","UAsm probe ","UAsm probe ",
+     "UAsm probe FFF\n",{},true},
+    {"uasm-native","/UAsmNativeProbe.HC","","UAsm native ","UAsm native ",
+     "UAsm native 3F\n",{},true},
+    uasm_order_probe,uasm_listing_probe,uasm_operand_probe,uasm_funrep_probe};
+constexpr CTextProbe uasm_aot_probes[]{
+    {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","UAsm AOT load ",
+     "UAsm AOT compile 0\nUAsm probe FFF\nUAsm AOT load 1\n",{},true}};
+
+constexpr CTextProbe storage_services_probes[]{
+    {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
+     "Drive services ", "Drive services 7FF\n", {}, true},
+    {"path-names", "/PathNamesProbe.HC", "", "Path names ",
+     "Path names ", "Path names 1FFF\n", {}, true},
+    {"directory-services", "/DirectoryServicesProbe.HC", "", "Directory services ",
+     "Directory services ", "Directory services FFF\n", {}, true}};
+
+constexpr CTextProbe cluster_entry_probes[]{
+    {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",
+     "Cluster entry ", "Cluster entry FFF\n", {}, true}};
+
+constexpr CTextProbe fat_cluster_probes[]{
+    {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",
+     "FAT32 cluster entry ", "FAT32 cluster entry 7FF\n", {}, true}};
+
+constexpr CTextProbe disk_cache_probes[]{
+    {"disk-cache", "/DiskCacheProbe.HC", "", "Disk cache ",
+     "Disk cache ", "Disk cache 3FFFF\n", {}, true}};
+constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv", "Drv"};
+constexpr CTextProbe storage_lifecycle_probes[]{
+    {"storage-lifecycle", "/StorageLifecycleProbe.HC", "", "Storage lifecycle ",
+     "Storage lifecycle ", "Storage lifecycle 1FFF\n", {}, true},
+    {"storage-lifecycle-native", "/StorageLifecycleNativeProbe.HC", "", "Storage lifecycle native ",
+     "Storage lifecycle native ", "Storage lifecycle native 1F\n", storage_lifecycle_exceptions, true}};
+
+constexpr CTextProbe fat_sector_cache_probes[]{
+    {"fat-sector-cache", "/FatSectorCacheProbe.HC", "", "FAT sector cache ",
+     "FAT sector cache ", "FAT sector cache FF 3FF\n", {}, true},
+    {"fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
+     "FAT sector native ", "FAT sector native ", "FAT sector native 3F\n", {}, true}};
+
+static void CheckBootProbeOrder(const std::string &serial,
+                                std::span<const char *const> paths)
+{
+  const auto module = serial.find("UnholyOS: compiler module ");
+  const auto boot = serial.find(BOOT_MARKER);
+  std::smatch initialized;
+  Check(
+      std::regex_search(
+          serial, initialized,
+          std::regex(
+              R"(UnholyOS: text base 0x[0-9a-f]+, compiler run level (0x[0-9a-f]+)\r\n)")) &&
+          std::stoull(initialized[1].str(), nullptr, 16) == 0x12FF &&
+          module != std::string::npos &&
+          module < size_t(initialized.position()) && boot != std::string::npos,
+      "Missing text probe initialization or startup report");
+  size_t previous = initialized.position() + initialized.length();
+  for (const auto *path : paths) {
+    const auto start = std::string("UnholyOS: executing ") + path + "\r\n";
+    const auto finish = std::string("UnholyOS: finished ") + path +
+                        ", checks 0x0000000000000001\r\n";
+    const auto begin = serial.find(start), end = serial.find(finish, begin);
+    Check(begin != std::string::npos && end != std::string::npos &&
+              previous <= begin && begin < end && end + finish.size() <= boot &&
+              serial.find(start, begin + start.size()) == std::string::npos &&
+              serial.find(finish, end + finish.size()) == std::string::npos,
+          "Text probe did not run once in order between initialization and "
+          "startup");
+    previous = end + finish.size();
+  }
+}
+
+static void CheckBootSourceProbe(const std::string &serial,
+                                 const CTextProbe &probe, const fs::path &dir)
+{
+  const auto output = TextProbeOutput(serial, probe, probe.source);
+  const char *paths[]{probe.source};
+  CheckBootProbeOrder(serial, paths);
+  std::ofstream file(dir / (std::string(probe.name) + "-native.txt"));
+  file << output;
+  file.close();
+  Check(bool(file), "Could not record source probe output");
+  std::cout << output;
+  Check(output == probe.expected, "Source probe output differs from TempleOS");
+}
+
+static void CheckClassRecordRecovery(std::string_view serial)
+{
+  constexpr std::string_view prefix = "UnholyOS: class record recovery checks ";
+  constexpr std::string_view expected =
+      "UnholyOS: class record recovery checks 0x00000000000000ff\r\n";
+  constexpr std::string_view source_finished =
+      "UnholyOS: finished /ClassRecordsProbe.HC, checks 0x0000000000000001\r\n";
+  const auto source = serial.find(source_finished);
+  const auto recovery = serial.find(prefix), boot = serial.find(BOOT_MARKER);
+  Check(source != std::string_view::npos &&
+            recovery != std::string_view::npos &&
+            boot != std::string_view::npos &&
+            source + source_finished.size() <= recovery &&
+            serial[recovery - 1] == '\n' &&
+            serial.substr(recovery, expected.size()) == expected &&
+            recovery + expected.size() <= boot &&
+            serial.find(prefix, recovery + prefix.size()) ==
+                std::string_view::npos,
+        "Class record recovery did not complete once between the source probe "
+        "and startup");
+}
+
+constexpr std::string_view assert_warning_output = "AW result 42\nAW DONE\n";
+constexpr CTextProbe assert_warning_probes[]{
+    {"assert-warning", "/AssertWarningProbe.HC", "/AssertWarningProbe.BIN.Z",
+     "AW result ", "AW DONE", assert_warning_output}};
+
+static void CheckAssertWarning(std::string_view serial)
+{
+  constexpr std::string_view warning =
+      ". . . . WARNING: Assert Failed \"I64\" T:/AssertWarningProbe.HC,4 "
+      "I64 AssertWarningValue(I64 value)\n";
+  CheckProgramOutput(serial, "/AssertWarningProbe.HC",
+                     std::string(warning) + std::string(assert_warning_output),
+                     '1');
+  CheckProgramOutput(serial, "/AssertWarningProbe.BIN.Z", assert_warning_output,
+                     '1');
+  constexpr std::string_view source_end =
+      "UnholyOS: finished /AssertWarningProbe.HC, checks "
+      "0x0000000000000001\r\n";
+  constexpr std::string_view module_start =
+      "UnholyOS: executing /AssertWarningProbe.BIN.Z\r\n";
+  auto begin = serial.find(source_end);
+  Check(begin != std::string_view::npos,
+        "Missing assert warning source completion");
+  begin += source_end.size();
+  const auto end = serial.find(module_start, begin);
+  Check(end != std::string_view::npos,
+        "Missing assert warning module execution");
+  const auto compiled = serial.substr(begin, end - begin);
+  const std::regex expected(
+      R"(\. \. \. \. WARNING: Assert Failed "I64" T:/AssertWarningProbe\.HC,4 )"
+      R"(I64 AssertWarningValue\(I64 value\)\nErrs:0 Warns:1 Code:[0-9A-F]+ Size:[0-9A-F]+\n)");
+  Check(std::regex_match(compiled.begin(), compiled.end(), expected),
+        "Assert warning AOT diagnostic or warning count differs");
+}

@@ -1,0 +1,1057 @@
+#pragma once
+
+inline void CCharacterGraphicsTest::RunDesktop()
+{
+  vm.ResetDeadline(150s);
+  if (reference) {
+    auto debug = dir / "debugcon.bin";
+    const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
+    std::this_thread::sleep_for(desktop == CDesktopTest::SpriteCode ? 25s : 12s);
+    if (desktop == CDesktopTest::SpriteCode) {
+      // The install prompt can open behind the other terminal.
+      vm.Hmp("mouse_move -220 0");
+      std::this_thread::sleep_for(150ms);
+      vm.Hmp("mouse_button 1");
+      std::this_thread::sleep_for(80ms);
+      vm.Hmp("mouse_button 0");
+    }
+    key("n");
+    std::this_thread::sleep_for(2s);
+    key("n");
+    std::this_thread::sleep_for(2s);
+    cmd("I64 cgtext=gr.text_base;");
+    cmd("I64 cgi;for(cgi=0;cgi<8;cgi++)OutU8(0xE9,cgtext.u8[cgi]);");
+    for (unsigned i = 0; i < 100; i++) {
+      if (fs::exists(debug) && fs::file_size(debug) >= old_size + 8) {
+        const auto bytes = FileRead(debug);
+        base = ReadLE(bytes, bytes.size() - 8, 8);
+        break;
+      }
+      std::this_thread::sleep_for(50ms);
+    }
+    if (!in_memory(base, 19200))
+      vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
+                 (dir / "reference-startup.ppm").string() + R"("}})");
+  } else {
+    std::smatch match;
+    Check(std::regex_search(boot, match, std::regex(R"(text base (0x[0-9a-f]+))")),
+          "Missing text base address");
+    base = std::stoull(match[1].str(), nullptr, 16);
+  }
+  Check(in_memory(base, 19200), "Invalid character graphics text buffer");
+  wait_text("T:/Home>");
+  if (stock != CStockStartup::None) {
+    const auto prompt = visible(wait_text("Install onto hard drive (y or n)?"));
+    Check(prompt.find("the live CD without installing.") != std::string::npos,
+          "The live DVD option is missing");
+    snapshot("install-prompt");
+    key("n");
+    wait_text("Take Tour(y or n)?");
+    snapshot("take-tour");
+    if (stock == CStockStartup::Decline) {
+      key("n");
+      const auto screen = visible(wait_text("Take Tour(y or n)? NO"));
+      Check(screen.find("Install onto hard drive (y or n)? NO") != std::string::npos,
+            "The install prompt did not accept No");
+      wait_text("T:/Home>");
+      snapshot("live-prompt");
+      std::cout << "Declined installation and tour on the stock Once script\n";
+      key("f1");
+      wait_text("Keyboard Ctrls");
+      snapshot("help-index");
+      key("shift-f1");
+      wait_text("Owner/President:");
+      snapshot("about");
+      key("shift-esc");
+      wait_text("Keyboard Ctrls");
+      key("shift-esc");
+      wait_text("T:/Home>");
+      cmd("WinMax;DocClear(,1);Seed(12345);TipOfDay;");
+      wait_text("* Use <CTRL-ALT-f> to toggle between Std Font and Cyrillic Font.");
+      snapshot("tip-of-day");
+      std::cout << "Displayed the seeded tip from the original Tips.DD\n";
+      cmd(R"(ExeFile2("::/InputTrainingProbe.HC");0;)");
+      training_input();
+      snapshot("training-input");
+      std::cout << "Training result FF\n";
+      cmd(R"(ExeFile2("::/FileEditorProbe.HC");0;)");
+      file_editor();
+      snapshot("file-editor");
+      std::cout << "File editor 1FF\n";
+    } else {
+      key("y");
+      const auto menu = visible(wait_text("Part 12: Test Suite"));
+      Check(menu.find("TempleOS Tours") != std::string::npos &&
+                menu.find("Part  1: The help system") != std::string::npos &&
+                menu.find("Done") != std::string::npos,
+            "The original tour menu is incomplete");
+      snapshot("tour-menu");
+      key("spc");
+      wait_text("for the main help index.");
+      key("x");
+      wait_text("Press the <F1> key");
+      key("spc");
+      key("f1");
+      wait_text("Keyboard Ctrls");
+      wait_text("to abort and exit.");
+      snapshot("tour-help-index");
+      key("shift-esc");
+      constexpr const char *mods[]{"ctrl", "ctrl-shift", "alt", "alt-shift",
+                                    "ctrl-alt", "ctrl-alt-shift"};
+      constexpr const char *names[]{"CTRL", "CTRL SHIFT", "ALT", "ALT SHIFT",
+                                     "CTRL ALT", "CTRL ALT SHIFT"};
+      for (size_t i = 0; i < std::size(mods); i++) {
+        wait_text(std::string("hold the <") + names[i] + ">");
+        if (i < 4) {
+          vm.Hmp(std::string("sendkey ") + mods[i] + " 1400");
+          std::this_thread::sleep_for(1575ms);
+          continue;
+        }
+        KeyboardKey(vm, "ctrl", true);
+        KeyboardKey(vm, "alt", true);
+        if (i == 5)
+          KeyboardKey(vm, "shift", true);
+        const auto held_since = std::chrono::steady_clock::now();
+        const auto description = i == 4 ? "CTRL ALT z         Cmd /Zoom In"
+                                        : "CTRL ALT SHIFT z         Cmd /Zoom Out";
+        wait([&](const Cells &cells) {
+          const auto screen = visible(cells);
+          return screen.find(description) != std::string::npos &&
+                 (i == 5 || screen.find("Cmd /Toggle Aux Font") != std::string::npos);
+        }, "Missing held Ctrl-Alt command descriptions");
+        snapshot(i == 4 ? "autocomplete-ctrl-alt" : "autocomplete-ctrl-alt-shift");
+        std::this_thread::sleep_until(held_since + 2s);
+        if (i == 5)
+          KeyboardKey(vm, "shift", false);
+        KeyboardKey(vm, "alt", false);
+        KeyboardKey(vm, "ctrl", false);
+        if (i == 4)
+          wait_text("AutoComplete is in StandBy");
+      }
+      wait_text("TempleOS Tours");
+      snapshot("first-tour-complete");
+      key("shift-esc");
+      wait([&](const Cells &cells) {
+        const auto screen = visible(cells);
+        return screen.find("TempleOS Tours") == std::string::npos &&
+               screen.find("Directory of T:/Home") != std::string::npos &&
+               screen.find("T:/Home>") != std::string::npos;
+      }, "The stock tour did not return to the home prompt");
+      snapshot("tour-exit");
+      cmd("AutoComplete(0);0;");
+      wait([&](const Cells &cells) {
+        return visible(cells).find("AutoComplete is in StandBy") == std::string::npos;
+      }, "AutoComplete task stayed visible after shutdown");
+      cmd("AutoComplete(1);0;");
+      wait_text("AutoComplete is in StandBy");
+      snapshot("autocomplete-restarted");
+      std::cout << "AutoComplete displayed Ctrl-Alt descriptions and restarted\n";
+      std::cout << "Completed the first tour chapter and returned to the prompt\n";
+      cmd(R"(ACInit("::/ACIndex.TXT*");)");
+      wait_text("ACIndex.TXT.Z");
+      type("AcIndex");
+      wait([&](const Cells &cells) {
+        const auto screen = visible(cells);
+        return screen.find("Word:AcIndex") != std::string::npos &&
+               screen.find("F01 AcIndexGamma") != std::string::npos &&
+               screen.find("F02 AcIndexBeta") != std::string::npos &&
+               screen.find("F03 AcIndexAlpha") != std::string::npos &&
+               screen.find("acIndexWrong") == std::string::npos;
+      }, "Missing frequency-ordered completion for the active prefix");
+      snapshot("autocomplete-words");
+      key("ctrl-f1");
+      wait_text("T:/Home>AcIndexGamma");
+      key("shift-esc");
+      wait_text("AutoComplete is in StandBy");
+      std::cout << "AutoComplete ranked and inserted a completion from compressed text\n";
+      cmd("WinMax;");
+      cmd(R"(ExeFile2("::/DictionaryProbe.HC");0;)");
+      wait_text("Dictionary probe 3F");
+      dictionary_keys();
+      std::cout << "Dictionary probe 3F and keyboard actions passed\n";
+      pane_links();
+    }
+    return;
+  }
+  if (!startup_output.empty()) {
+    auto screen = visible(wait_text(startup_output));
+    Check(screen.find(startup_output) == screen.rfind(startup_output),
+          "Startup command ran in multiple terminals");
+    snapshot("once-startup");
+    std::cout << startup_output << '\n';
+  }
+  cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  if (desktop == CDesktopTest::RebootCall) {
+    enter_setup("Reboot;");
+    return;
+  }
+  if (desktop == CDesktopTest::RebootKey) {
+    key("ctrl-alt-shift-delete");
+    enter_setup(R"("Shifted Delete returned\n";)");
+    wait_text("Shifted Delete returned ");
+    key("ctrl-alt-delete");
+    return;
+  }
+  if (desktop == CDesktopTest::RebootPrompt) {
+    enter_setup(R"("Terminal returned\n";)");
+    wait_text("Terminal returned ");
+    snapshot("reboot-terminal");
+    return;
+  }
+  if (desktop == CDesktopTest::UserTerminal) {
+    enter_setup("CTask *ut;");
+    enter_setup(R"("UTADDR %X %X %X\n",&sys_focus_task,&ut,Fs;)");
+    const auto addr = addresses("UTADDR ");
+    auto focus = [&] { return ReadPhysical<1>(vm, addr[0])[0]; };
+    auto new_terminal = [&](uint64_t old) {
+      uint64_t task = 0;
+      constexpr uint32_t ready = TASKF_IDLE | TASKF_CMD_LINE_PMT;
+      wait([&](const Cells &) {
+        task = focus();
+        return task != old && in_memory(task, sizeof(CTask)) &&
+            (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags), 'w')[0] &
+             ready) == ready;
+      }, "The new user task did not reach its command prompt");
+      return task;
+    };
+    auto check_input = [&](uint64_t task) {
+      std::ostringstream label;
+      label << "UTFS " << std::uppercase << std::hex << task << ' ';
+      enter_setup(R"("UTFS %X\n",Fs;)");
+      wait_text(label.str());
+    };
+
+    enter_setup(R"hc(ut=User("\"Initial %%%%d %d\\n\",41;\n",7);)hc");
+    const auto initial = new_terminal(addr[2]);
+    wait([&](const Cells &) { return ReadPhysical<1>(vm, addr[1])[0] == initial; },
+         "User did not return the new task pointer");
+    wait_text("Initial 41 7 ");
+    check_input(initial);
+
+    enter_setup("User;");
+    const auto plain = new_terminal(initial);
+    check_input(plain);
+
+    key("ctrl-alt-t");
+    const auto hotkey = new_terminal(plain);
+    check_input(hotkey);
+
+    key("ctrl-alt-esc");
+    const auto alias = new_terminal(hotkey);
+    check_input(alias);
+
+    enter_setup(R"hc(Adam("U0 UTShow(){LBts(&Fs->display_flags,0);WinToTop;}");)hc");
+    enter_setup(R"hc(Adam("U0 UserStartUp(){DocTermNew;UTShow;\"UTHOOK\\n\";}");)hc");
+    enter_setup("User;");
+    const auto custom = new_terminal(alias);
+    wait_text("UTHOOK ");
+    check_input(custom);
+    snapshot("user-terminal");
+    std::cout << "User opened terminals with initial text, keyboard shortcuts, and the startup hook\n";
+    return;
+  }
+  if (desktop == CDesktopTest::MouseGrid) {
+    enter_setup("GridInit;ms_grid.x=11.5;ms_grid.y=13.5;");
+    enter_setup("ms_grid.x_offset=3.25;ms_grid.y_offset=4.75;");
+    enter_setup(R"("MGADDR %X %X %X\n",&ms.pos.x,&ms.lb,&ms_grid;)");
+    const auto mouse = addresses("MGADDR ", {16, 1, 80});
+    enter_setup(R"("MGHARD %X %X %X\n",&ms_hard.prescale.x,text.font,&ms.pos.x;)");
+    const auto metrics = addresses("MGHARD ", {24, 2048, 16});
+    const auto hard = metrics[0];
+    auto grid = [&] { return ReadPhysical<10>(vm, mouse[2]); };
+    const auto initial = grid();
+    constexpr std::string_view coordinates = "Show Coordinates";
+    auto open_grid = [&] {
+      key("ctrl-alt-g");
+      const auto menu = visible(wait_text(coordinates));
+      Check(menu.find("Snap Grid") != std::string::npos &&
+                menu.find("X Spacing:11.500") != std::string::npos &&
+                menu.find("Z Speed") != std::string::npos,
+            "The mouse grid form is missing fields");
+    };
+    auto check_box = [&](std::string_view label) {
+      key("spc");
+      wait_text("[X] " + std::string(label));
+    };
+    auto close_grid = [&](const char *chord) {
+      key(chord);
+      wait([&](const Cells &cells) {
+        return visible(cells).find(coordinates) == std::string::npos;
+      }, "The mouse grid form did not close");
+    };
+    open_grid();
+    snapshot("mouse-grid-form");
+    key("tab");
+    check_box("Show Grid");
+    close_grid("shift-esc");
+    wait([&](const Cells &) { return grid() == initial; },
+         "Cancel did not restore the mouse grid");
+
+    open_grid();
+    check_box("Snap Grid");
+    key("tab");
+    check_box("Show Grid");
+    key("tab");
+    check_box(coordinates);
+    for (unsigned field = 0; field < 7; ++field)
+      key("tab");
+    key("right");
+    key("2");
+    wait_text("X Speed  : 2.000");
+    const auto before = ReadPhysical<3>(vm, hard);
+    close_grid("esc");
+    wait([&](const Cells &) {
+      const auto current = grid();
+      return (current[0] & 0xFFFFFF) == 0x010101 &&
+             current[7] == std::bit_cast<uint64_t>(2.0);
+    }, "The mouse grid form did not retain its accepted settings");
+    const auto scaled_x = uint64_t(int64_t(before[0]) / 2);
+    wait([&](const Cells &) {
+      return ReadPhysical<3>(vm, hard) ==
+          std::array<uint64_t, 3>{scaled_x, before[1], before[2]};
+    }, "Applying the new grid speed did not rescale the mouse");
+    enter_setup("MsSet(119,121,0,0,0);");
+    wait([&](const Cells &) {
+      return ReadPhysical<2>(vm, mouse[0]) == std::array<uint64_t, 2>{118, 112};
+    }, "The mouse did not snap to the fractional grid");
+    constexpr std::string_view position = "(118,112)";
+    std::array<uint64_t, position.size()> glyphs{};
+    for (size_t i = 0; i < glyphs.size(); ++i)
+      glyphs[i] = ReadPhysical<1>(vm, metrics[1] + uint8_t(position[i]) * 8)[0];
+    wait([&](const Cells &) {
+      snapshot("mouse-grid-overlay");
+      const auto rgb = ReadVGA(dir / "mouse-grid-overlay.ppm");
+      auto black = [&](size_t x, size_t y) {
+        const auto *p = &rgb[(y * 640 + x) * 3];
+        return !(p[0] || p[1] || p[2]);
+      };
+      if (!black(578, 440) || black(579, 440) ||
+          !black(614, 274) || black(614, 275))
+        return false;
+      // Omit the grid lines that cross the coordinate text.
+      constexpr std::array<size_t, 6> vertical{566, 578, 589, 601, 612, 624};
+      for (size_t i = 0; i < glyphs.size(); ++i)
+        for (size_t row = 0; row < 7; ++row)
+          for (size_t col = 0; col < 8; ++col) {
+            const auto x = 560 + i * 8 + col;
+            if (std::find(vertical.begin(), vertical.end(), x) == vertical.end() &&
+                black(x, 24 + row) != bool(glyphs[i] & (1ULL << (row * 8 + col))))
+              return false;
+          }
+      return true;
+    }, "The grid and coordinate text did not reach the expected VGA pixels");
+
+    enter_setup("ms_grid.x_speed=2.0;ms_grid.y_speed=3.0;ms_grid.z_speed=4.0;");
+    wait([&](const Cells &) {
+      const auto current = grid();
+      return current[7] == std::bit_cast<uint64_t>(2.0) &&
+             current[8] == std::bit_cast<uint64_t>(3.0) &&
+             current[9] == std::bit_cast<uint64_t>(4.0);
+    }, "The mouse grid speed setup did not run");
+    const auto old_motion = ReadPhysical<3>(vm, hard);
+    key("ctrl-alt-shift-g");
+    const auto eight = std::bit_cast<uint64_t>(8.0);
+    const auto one = std::bit_cast<uint64_t>(1.0);
+    const std::array<uint64_t, 9> defaults{eight, eight, eight, 0, 0, 0,
+                                          one, one, one};
+    wait([&](const Cells &) {
+      const auto current = grid();
+      return !(current[0] & 0xFFFFFF) &&
+          std::equal(current.begin() + 1, current.end(), defaults.begin());
+    }, "Ctrl-Alt-Shift-G did not restore the default grid");
+    const std::array<uint64_t, 3> expected{
+        old_motion[0] * 2, old_motion[1] * 3, old_motion[2] * 4};
+    wait([&](const Cells &) { return ReadPhysical<3>(vm, hard) == expected; },
+         "Reset did not preserve the mouse position across speed changes");
+    snapshot("mouse-grid-reset");
+    std::cout << "The mouse grid form applied and cancelled settings, rendered the grid and reset the mouse\n";
+    return;
+  }
+  if (desktop == CDesktopTest::ExtendedASCII) {
+    enter_setup("I64 ae[3];ae[0]=0;");
+    enter_setup("U0 ExPick(I64 a,I64 m){if(a==0x9A){ae[0]=ae[0]+1;ae[ae[0]]=m;}}");
+    enter_setup("U0 ExWait(){I64 a,b,m;while(ae[0]<2){m=GetMsg(&a,&b,12);ExPick(a,m);}}");
+    enter_setup(R"("AEADDR %X %X %X\n",&ms.pos.x,&ms.lb,ae;)");
+    const auto mouse = addresses("AEADDR ", {16, 1, 24});
+    enter_setup(R"(ExWait;"ASCII events %d %d\n",ae[1],ae[2];)");
+    key("ctrl-alt-a");
+    wait_text("Sel Char and Press <ESC>");
+    constexpr std::string_view anchor = "PQRSTUVWXYZ";
+    const auto cells = wait_text(anchor);
+    const auto offset = visible(cells).find(anchor);
+    const auto x = offset % 81, y = offset / 81;
+    Check(x + 16 <= 80 && y >= 5 && y + 10 < 60,
+          "The character chooser grid is outside the screen");
+    const auto top = y - 5;
+    for (unsigned i = 0; i < 256; ++i) {
+      const auto expected = i < CH_SHIFT_SPACE || i == 0x7F ? ' ' : i;
+      Check(uint8_t(cells[(top + i / 16) * 80 + x + i % 16]) == expected,
+            "The character chooser grid has the wrong character");
+    }
+    constexpr unsigned selected = 0x9A;
+    const auto column = x + selected % 16, line = top + selected / 16;
+    wait([&](const Cells &) {
+      snapshot("extended-ascii-menu");
+      const auto rgb = ReadVGA(dir / "extended-ascii-menu.ppm");
+      for (unsigned dy = 0; dy < 8; ++dy)
+        for (unsigned dx = 0; dx < 8; ++dx) {
+          const auto *p = &rgb[((line * 8 + dy) * 640 + column * 8 + dx) * 3];
+          if (p[0] == 0x57 && p[1] == 0x57 && p[2] == 0xFF)
+            return true;
+        }
+      return false;
+    }, "The extended ASCII glyphs did not reach the VGA frame");
+    click_cell(line * 81 + column, mouse);
+    if (visible(capture()).find("Sel Char and Press <ESC>") != std::string::npos)
+      key("esc");
+    wait_text("ASCII events 2 3 ");
+    Check(ReadPhysical<3>(vm, mouse[2]) == std::array<uint64_t, 3>{2, 2, 3},
+          "The character chooser did not post key down and up to the original task");
+    snapshot("extended-ascii-delivery");
+    std::cout << "Ctrl-Alt-A displayed all 256 cells and posted the selected 0x9A key\n";
+    return;
+  }
+  if (desktop == CDesktopTest::KeyboardCallbacks) {
+    enter_setup("I64 kc[4];CTask *kt[2];");
+    enter_setup("kt[0]=0;kt[1]=0;");
+    enter_setup("U0 KB(){kt[0]=Fs;kc[0]=GetRFlags;kc[1]=cnts.jiffies;}");
+    enter_setup("U0 KE(){kc[2]=cnts.jiffies;kt[1]=Fs;}");
+    enter_setup("U0 KQ(I64 s){kc[3]=s;KB;Sleep(220);KE;}");
+    enter_setup(R"(CtrlAltCBSet('Q',&KQ,"Cmd /Q");)");
+    enter_setup(R"("KCADDR %X %X %X\n",kc,kt,&sys_winmgr_task;)");
+    const auto addr = addresses("KCADDR ", {32, 16, 8});
+    const auto manager = ReadPhysical<1>(vm, addr[2])[0];
+    Check(in_memory(manager, 1), "Invalid window manager task");
+    key("ctrl-alt-q");
+    std::array<uint64_t, 2> tasks{};
+    for (unsigned attempt = 0; attempt < 180; ++attempt) {
+      tasks = ReadPhysical<2>(vm, addr[1]);
+      if (tasks[1])
+        break;
+      std::this_thread::sleep_for(30ms);
+    }
+    Check(tasks[0] == manager && tasks[1] == manager,
+          "Keyboard callback did not run and resume in the window manager");
+    const auto state = ReadPhysical<4>(vm, addr[0]);
+    Check(state[0] & 0x200, "Keyboard callback ran with interrupts masked");
+    Check(state[2] >= state[1] + 220, "Keyboard callback resumed before its sleep expired");
+    Check(state[3], "Keyboard callback received no scan code");
+    enter_setup(R"("Callback complete %d\n",kt[1]==sys_winmgr_task;)");
+    wait_text("Callback complete 1 ");
+    snapshot("keyboard-callback");
+    std::cout << "Ctrl-Alt callback slept and resumed in the window manager\n";
+    return;
+  }
+  if (desktop == CDesktopTest::TaskShortcuts) {
+    enter_setup("CTask *kt[3];");
+    enter_setup("U0 KSHold(U8*d){while(1) Sleep(90+(d==0));}");
+    enter_setup(R"(kt[0]=Spawn(&KSHold,0,"Key A");)");
+    enter_setup(R"(kt[1]=Spawn(&KSHold,0,"Key B");)");
+    enter_setup(R"(kt[2]=Spawn(&KSHold,0,"Key C");)");
+    enter_setup("kt[0]->win_inhibit=0;kt[1]->win_inhibit=1;");
+    enter_setup("kt[2]->win_inhibit=0;");
+    enter_setup(R"("KSADDR %X %X %X\n",&sys_focus_task,kt,&sys_winmgr_task;)");
+    const auto addr = addresses("KSADDR ", {8, 24, 8});
+    const auto tasks = ReadPhysical<3>(vm, addr[1]);
+    const auto manager = ReadPhysical<1>(vm, addr[2])[0];
+    auto field = [&](uint64_t task, size_t offset, char width = 'g') {
+      Check(in_memory(task, sizeof(CTask)), "Invalid task address in scheduler");
+      return ReadPhysical<1>(vm, task + offset, width)[0];
+    };
+    auto focus = [&] { return ReadPhysical<1>(vm, addr[0])[0]; };
+    auto next_focus = [&](uint64_t start) {
+      auto task = start;
+      for (unsigned i = 0; i < 100; ++i) {
+        task = field(task, offsetof(CTask, next_task));
+        if (!(field(task, offsetof(CTask, win_inhibit), 'w') & WIF_SELF_FOCUS))
+          return task;
+        if (task == start)
+          break;
+      }
+      throw std::runtime_error("No eligible task in scheduler list");
+    };
+    auto wait_task = [&](auto check, const char *error) {
+      for (unsigned i = 0; i < 180; ++i) {
+        if (check())
+          return;
+        std::this_thread::sleep_for(30ms);
+      }
+      capture();
+      snapshot("task-shortcuts-timeout");
+      throw std::runtime_error(error);
+    };
+
+    Check(field(tasks[0], offsetof(CTask, next_task)) == tasks[1] &&
+          field(tasks[1], offsetof(CTask, next_task)) == tasks[2] &&
+          (field(tasks[1], offsetof(CTask, win_inhibit), 'w') & WIF_SELF_FOCUS),
+          "The probe tasks are in the wrong order");
+    enter_setup("sys_focus_task=kt[0];");
+    wait_task([&] { return focus() == tasks[0]; }, "Could not focus the first probe task");
+    key("ctrl-alt-n");
+    wait_task([&] { return focus() == tasks[2]; }, "Ctrl-Alt-N did not skip the self-focus task");
+    Check(field(manager, offsetof(CTask, last_task)) == tasks[2],
+          "Ctrl-Alt-N did not raise the selected task");
+    capture();
+    snapshot("task-shortcuts-focus");
+
+    const auto after_kill = next_focus(tasks[2]);
+    Check(after_kill != tasks[2], "The focused task has no eligible successor");
+    key("ctrl-alt-x");
+    wait_task([&] {
+      return focus() == after_kill &&
+          field(tasks[2], offsetof(CTask, task_signature), 'w') != TASK_SIGNATURE_VAL;
+    }, "Ctrl-Alt-X did not refocus and end the selected task");
+    Check(field(tasks[0], offsetof(CTask, task_signature), 'w') == TASK_SIGNATURE_VAL &&
+          field(tasks[1], offsetof(CTask, task_signature), 'w') == TASK_SIGNATURE_VAL,
+          "Ctrl-Alt-X ended another task");
+
+    const auto after_tab = next_focus(after_kill);
+    Check(after_tab != after_kill, "The test has no task to select with Ctrl-Alt-Tab");
+    key("ctrl-alt-tab");
+    wait_task([&] { return focus() == after_tab; }, "Ctrl-Alt-Tab did not advance focus");
+    capture();
+    snapshot("task-shortcuts-tab");
+    std::cout << "Ctrl-Alt-N and Tab changed focus; Ctrl-Alt-X ended the focused task\n";
+    return;
+  }
+  const bool unhandled = desktop == CDesktopTest::UnhandledException;
+  const bool keyboard_shortcuts = desktop == CDesktopTest::KeyboardShortcuts;
+  if (desktop == CDesktopTest::Debugger || unhandled || keyboard_shortcuts) {
+    constexpr size_t cols = 80, rows = 60, font_size = 256 * 8;
+    constexpr size_t raw_size = cols * rows * 8;
+    auto debugger_setup = [&](std::string_view line) {
+      if (unhandled || keyboard_shortcuts)
+        enter_setup(line);
+      else
+        cmd(line);
+    };
+    debugger_setup("U8 dr;");
+    debugger_setup(R"("DBGADDR %X %X %X\n",text.raw_scrn_image,text.font,&Fs->fault_num;)");
+    const auto state = addresses("DBGADDR ", {raw_size, font_size, 8});
+    auto fault_address = state[2];
+    debugger_setup(R"("DBGSTATE %X %X %X\n",&text.raw_col,&Fs->rip,&dr;)");
+    const auto saved = addresses("DBGSTATE ", {8, 8, 1});
+    auto save_memory = [&](uint64_t addr, size_t size, const char *name) {
+      auto dest = dir / name;
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(addr) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + dest.string() + R"("}})");
+      auto bytes = FileRead(dest);
+      Check(bytes.size() == size, "Incomplete raw debugger capture");
+      return bytes;
+    };
+    auto font = save_memory(state[1], font_size, "debugger-font.bin");
+    // RawPutChar reverses the bits of each font row before writing VRAM.
+    for (auto &row : font) {
+      auto bits = ((row & 0x55) << 1) | ((row & 0xAA) >> 1);
+      bits = ((bits & 0x33) << 2) | ((bits & 0xCC) >> 2);
+      row = uint8_t((bits << 4) | (bits >> 4));
+    }
+    auto match_text = [&](const Bytes &screen, std::string_view wanted,
+                          size_t x, size_t y) {
+      for (size_t i = 0; i < wanted.size(); ++i)
+        for (size_t j = 0; j < 8; ++j)
+          if (screen[(y * 8 + j) * cols + x + i] !=
+              font[uint8_t(wanted[i]) * 8 + j])
+            return false;
+      return true;
+    };
+    auto has_text = [&](const Bytes &screen, std::string_view wanted) {
+      for (size_t y = 0; y < rows; ++y)
+        for (size_t x = 0; x + wanted.size() <= cols; ++x)
+          if (match_text(screen, wanted, x, y))
+            return true;
+      return false;
+    };
+    auto wait_raw = [&](std::string_view text, int64_t fault) {
+      for (unsigned attempt = 0; attempt < 260; ++attempt) {
+        if (ReadPhysical<1>(vm, fault_address)[0] == uint64_t(fault)) {
+          const auto cursor = ReadPhysical<1>(vm, saved[0])[0];
+          const auto col = cursor % cols;
+          if (col == prompt.size() || col == prompt.size() + 1) {
+            const auto raw = save_memory(state[0], raw_size, "debugger-raw.bin");
+            if (match_text(raw, prompt, 0, cursor / cols % rows) &&
+                has_text(raw, text))
+              return;
+          }
+        }
+        std::this_thread::sleep_for(35ms);
+      }
+      snapshot("debugger-timeout");
+      throw std::runtime_error("Missing debugger output: " + std::string(text));
+    };
+    auto wait_state = [&](uint8_t value, const char *error) {
+      for (unsigned attempt = 0; attempt < 180; ++attempt) {
+        if (ReadPhysical<1>(vm, saved[2], 'b')[0] == value)
+          return;
+        std::this_thread::sleep_for(30ms);
+      }
+      snapshot("debugger-state-timeout");
+      throw std::runtime_error(error);
+    };
+    if (keyboard_shortcuts) {
+      enter_setup("I64 kc=0;");
+      enter_setup("U0 KQ(I64 s){kc=kc+1+(s==0);}");
+      enter_setup(R"(CtrlAltCBSet('Q',&KQ,"Cmd /Q","Cmd /SQ",1);)");
+      key("ctrl-alt-q");
+      enter_setup(R"("IRQ chord %d\n",kc;)");
+      wait_text("IRQ chord 1 ");
+      key("ctrl-alt-shift-q");
+      enter_setup(R"("Shift chord %d\n",kc;)");
+      wait_text("Shift chord 3 ");
+
+      enter_setup("Mute(0);");
+      key("ctrl-alt-m");
+      enter_setup(R"("Muted %d\n",IsMute;)");
+      wait_text("Muted 1 ");
+      key("ctrl-alt-m");
+      enter_setup(R"("Unmuted %d\n",IsMute;)");
+      wait_text("Unmuted 0 ");
+
+      enter_setup("U8 *kv=&sys_semas[SEMA_FLUSH_VGA_IMAGE].val;");
+      enter_setup("U0 KCV(){LBtr(kv,0);dr=1;while(Bt(kv,0)==0){}dr=2;}");
+      enter_setup("KCV;");
+      wait_state(1, "The VGA test did not enter its busy loop");
+      key("ctrl-alt-v");
+      wait_state(2, "Ctrl-Alt-V did not request a VGA flush from the IRQ");
+
+      enter_setup("U0 KCD(){dr=3;while(dr==3){}dr=5;}");
+      enter_setup(R"("KBDFUN %X %X %X\n",&KCD,&Fs->rip,&dr;)");
+      const auto code = addresses("KBDFUN ");
+      enter_setup("KCD;");
+      wait_state(3, "The debugger test did not enter its busy loop");
+      key("ctrl-alt-d");
+      wait_raw("Fault:0x03", 3);
+      const auto rip = ReadPhysical<1>(vm, saved[1])[0];
+      Check(rip >= code[0] && rip - code[0] < 256,
+            "The debugger did not stop inside the interrupted HolyC function");
+      snapshot("keyboard-debugger");
+      cmd("dr=4;G2;");
+      wait_state(5, "The interrupted HolyC function did not resume");
+      std::cout << "Ctrl-Alt-M toggled mute, V requested a VGA flush, and D interrupted HolyC\n";
+      return;
+    }
+    if (unhandled) {
+      enter_setup("CTask *dt;");
+      enter_setup(R"(Bool ExRaw(Bool r){return IsRaw==r&&IsDbgMode==0;})");
+      enter_setup(R"(U0 Ex2(){Bool r=IsRaw;throw('Uncaught',1);dr=2*ExRaw(r);})");
+      enter_setup(R"(U0 Ex(U8*d){dt=Fs;if(d) Yield;Ex2;})");
+      enter_setup(R"("DBGTASK %X %X %X\n",Fs,&dt,&Fs->fault_num;)");
+      const auto task = addresses("DBGTASK ");
+      const auto fault_offset = task[2] - task[0];
+      Check(fault_offset < 4096, "Invalid offset to the task fault number");
+      enter_setup("Spawn(&Ex);");
+      uint64_t child = 0;
+      for (unsigned attempt = 0; attempt < 180; ++attempt) {
+        child = ReadPhysical<1>(vm, task[1])[0];
+        if (child)
+          break;
+        std::this_thread::sleep_for(30ms);
+      }
+      if (!in_memory(child, fault_offset + 8)) {
+        const auto screen = visible(capture());
+        snapshot("exception-task-timeout");
+        save_memory(state[0], raw_size, "exception-task-raw.bin");
+        throw std::runtime_error("The exception task did not start\n" +
+                                 vm.Hmp("info registers") + "\n" + screen);
+      }
+      fault_address = child + fault_offset;
+      wait_raw("Except:Uncaught:", 0x32);
+      wait_raw("!!! Unhandled Exception !!!", 0x32);
+      snapshot("exception-debugger");
+      cmd("G;");
+      wait_state(2, "The HolyC task did not continue after throw");
+      snapshot("exception-resumed");
+      std::cout << "Unhandled HolyC exception entered the debugger and resumed\n";
+      return;
+    }
+    cmd(R"(U0 DbgProbe() {Silent;Dbg("Debugger context",7);)"
+        R"(dr=IsSilent && IsDbgMode==0 && IsRaw==0;Silent(0);})");
+    cmd("DbgProbe;");
+    wait_raw("TempleOS Debugger", 0x32);
+    wait_raw("!!! Debugger context0000000000000007 !!!", 0x32);
+    snapshot("debugger-entry");
+    cmd("Help;");
+    wait_raw("//Resume execution.", 0x32);
+    snapshot("debugger-help");
+    cmd("G;");
+    wait_state(1, "Debugger did not restore the console state");
+
+    cmd("U0 DbgProbeLeaf() {dr=dr+2;}");
+    cmd("B(&DbgProbeLeaf);DbgProbeLeaf;dr=dr+4*(B2==0);");
+    wait_raw("Fault:0x03", 3);
+    const auto break_rip = ReadPhysical<1>(vm, saved[1])[0];
+    Check(in_memory(break_rip, 15), "Invalid saved breakpoint address");
+    snapshot("debugger-breakpoint");
+    cmd(R"(_RAX=0x12345678;"DBGREG %d\n",_RAX==0x12345678 && _RIP==&DbgProbeLeaf;)");
+    wait_raw("DBGREG 1", 3);
+    cmd("G;");
+    wait_raw("Do one of the following, first:", 3);
+    cmd("S;");
+    wait_raw("Fault:0x01", 1);
+    const auto step_rip = ReadPhysical<1>(vm, saved[1])[0];
+    Check(step_rip > break_rip && step_rip - break_rip <= 15,
+          "Single step did not advance the saved instruction pointer");
+
+    std::this_thread::sleep_for(650ms);
+    wait_raw("Fault:0x01", 1);
+    snapshot("debugger-step");
+    cmd("G2;");
+    wait_state(7, "Debugger did not resume the function and clear its breakpoints");
+    snapshot("debugger-resumed");
+    std::cout << "Debugger entry, breakpoint, single-step and resume passed\n";
+    return;
+  }
+  if (desktop == CDesktopTest::MenuDiagnostic || compiler_probe ||
+      desktop == CDesktopTest::AOTDataHeapInvalid ||
+      desktop == CDesktopTest::ExternImportOptionJIT)
+    cmd("I64 dsz;U8 *dout;");
+  if (compiler_probe ||
+      (!reference && (extern_import || desktop == CDesktopTest::AOTDataHeap ||
+                      desktop == CDesktopTest::AOTDataHeapInvalid))) {
+    cmd("CBlkDev *db=BlkDevNextFreeSlot('A',BDT_RAM);");
+    cmd("db->max_blk=131071;");
+    cmd(R"("DB %X\n",BlkDevAdd(db,I64_MIN,FALSE,TRUE);)");
+    wait_text("DB 1");
+    cmd(R"(Cd("A:/");)");
+    wait_text("A:/>");
+  }
+  if (desktop == CDesktopTest::CompilerCmpDiagnostic) {
+    cmd(R"(U8 *ci="public I64i CmpStaleExport;\nCmpStaleExport=UnboundCmpName;\n";)");
+    cmd(R"(FileWrite("Partial.HC",ci,StrLen(ci));)");
+    cmd(R"("DI %X\n",Cmp("Partial.HC",,"Bad.BIN");)");
+    wait_text("DI 2");
+    const auto rejected = save_diagnostic("compiler-partial.bin");
+    Check(rejected.find(R"(Invalid lval at "UnboundCmpName")") != std::string::npos &&
+              rejected.find("FL:A:/Partial.HC,2") != std::string::npos &&
+              rejected.find("Errs:2 Warns:0 Code:0 Size:0") != std::string::npos,
+          "Failed partial Cmp reported the wrong error, source, or output size");
+    std::cout << "HolyC Cmp reported the late error without publishing output\n";
+    return;
+  }
+  if (desktop == CDesktopTest::CompilerDiagnostic) {
+    cmd("NoSuchParserName; // undefined statement");
+    wait_compiler_exception("A:/>");
+    const auto prompt_doc = save_diagnostic("compiler-prompt.bin");
+    Check(prompt_doc.find(R"(Undefined identifier at ";")") != std::string::npos,
+          "Missing undefined identifier diagnostic or lookahead token");
+    cmd("DocClear(,1);");
+    cmd(R"(U8 *bad="I64 Broke(){return 4+; } // bad expression\n";)");
+    cmd(R"("DW %X\n",FileWrite("Bad.HC",bad,StrLen(bad));)");
+    wait_text("DW ");
+    cmd(R"("DF %X\n",ExeFile("Bad.HC");)");
+    wait_text("DF 0");
+    cmd(R"(ExeFile2("Bad.HC");)");
+    wait_compiler_exception("A:/>");
+    cmd(R"(U8 *bo="4+; // bad AOT expression\n";)");
+    cmd(R"(FileWrite("BadAot.PRJ",bo,StrLen(bo));)");
+    cmd(R"("DA %X\n",Cmp("BadAot.PRJ",,"Bad.BIN");)");
+    wait_text("DA 2");
+    cmd(R"("DR %X %X\n",FileFind("Bad.BIN")==0,6*7;)");
+    wait_text("DR 1 2A");
+    const auto doc = save_diagnostic("compiler-file.bin");
+    size_t next = 0;
+    auto report = [&](std::string_view diagnostic, std::string_view link,
+                      std::string_view line) {
+      const auto message = doc.find(diagnostic, next);
+      const auto file = doc.find(link, message);
+      const auto source = doc.find(line, file);
+      Check(message != std::string::npos && file != std::string::npos &&
+                source != std::string::npos && file < doc.find('\n', message) &&
+                source < doc.find('\n', file),
+            "Missing compiler diagnostic token, link, or source line");
+      next = source + 1;
+    };
+    constexpr std::string_view missing = R"(Missing expression at ";")";
+    constexpr std::string_view parse = R"(Compiler Parse Error at ";")";
+    constexpr std::string_view jit = "FL:A:/Bad.HC,1",
+                               jit_line = "I64 Broke(){return 4+; } // bad expression";
+    for (unsigned i = 0; i < 2; i++) {
+      report(missing, jit, jit_line);
+      report(parse, jit, jit_line);
+    }
+    constexpr std::string_view aot = "FL:A:/BadAot.PRJ,1",
+                               aot_line = "4+; // bad AOT expression";
+    report(missing, aot, aot_line);
+    report(parse, aot, aot_line);
+    report(R"(";" $LK,)", aot, aot_line);
+    std::cout << "HolyC diagnostics matched the prompt, ExeFile, ExeFile2 and Cmp paths\n";
+    return;
+  }
+  if (desktop == CDesktopTest::MenuDiagnostic) {
+    cmd("CBlkDev *mdb=BlkDevNextFreeSlot('A',BDT_RAM);");
+    cmd("mdb->max_blk=131071;");
+    cmd(R"("MB %X\n",BlkDevAdd(mdb,I64_MIN,FALSE,TRUE);)");
+    wait_text("MB 1");
+    cmd(R"(Cd("A:/");)");
+    wait_text("A:/>");
+    cmd(R"(U8 *bad="Root {\nLeaf(1)\n} // End of menu\n";)");
+    cmd(R"("MW %X\n",FileWrite("BadMenu.HC",bad,StrLen(bad));)");
+    wait_text("MW ");
+    cmd(R"(CMenu *oldm=MenuPush("Root {Leaf(1);}");)");
+    cmd(R"hc(if(oldm)"MS %X\n",1;)hc");
+    wait_text("MS 1");
+    cmd(R"(MenuFilePush("BadMenu.HC");)");
+    wait_compiler_exception("A:/>");
+    cmd(R"("Menu intact %X\n",Fs->cur_menu==oldm;)");
+    const auto terminal = visible(wait_text("Menu intact 1"));
+    std::ofstream(dir / "menu-diagnostic-terminal.txt") << terminal;
+    snapshot("menu-diagnostic");
+    Check(terminal.find(R"(Missing ';' at"}")") != std::string::npos &&
+              terminal.find("Except:Compiler") != std::string::npos,
+          "Missing menu parser token or exception");
+    const auto doc = save_diagnostic("menu-diagnostic-document.bin");
+    const auto link = doc.find("FL:A:/BadMenu.HC,3");
+    Check(link != std::string::npos &&
+              doc.find("} // End of menu", link) != std::string::npos,
+          "Missing menu parser source link or source line");
+    cmd("MenuPop;");
+    std::cout << "Malformed menu reported its source and preserved the menu stack\n";
+    return;
+  }
+  if (desktop == CDesktopTest::DictionaryGenerator ||
+      desktop == CDesktopTest::DictionaryGeneratorHolyC) {
+    vm.ResetDeadline(1200s);
+    const bool holyc = reference || desktop == CDesktopTest::DictionaryGeneratorHolyC;
+    cmd("CBlkDev *genbd=BlkDevNextFreeSlot('A',BDT_RAM);");
+    auto wait_number = [&](std::string_view prefix, unsigned attempts) {
+      const std::regex number("(^|\n) {0,4}" + std::string(prefix) +
+                              " [1-9A-Fa-f][0-9A-Fa-f]*\\b");
+      return wait([&](const Cells &cells) {
+        return std::regex_search(visible(cells), number);
+      }, "Missing dictionary generator transfer result", attempts);
+    };
+    cmd("genbd->max_blk=262143;");
+    cmd(R"("GB %X\n",BlkDevAdd(genbd,I64_MIN,FALSE,TRUE);)");
+    try {
+      wait_number("GB", 1200);
+      cmd(R"(Cd("A:/");)");
+      wait_text("A:/>");
+    } catch (...) {
+      snapshot("ram-disk-terminal");
+      throw;
+    }
+    if (reference) {
+      cmd(R"("GM %X\n",ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);)");
+      wait_number("GM", 1200);
+    }
+    cmd(R"(DirMk("Adam");DirMk("Adam/AutoComplete");)");
+    cmd(R"(Cd("Adam/AutoComplete");)");
+    wait_text("A:/Adam/AutoComplete>");
+    cmd("I64 gn;U8 *gp;");
+    cmd(R"(gp=FileRead("C:/DICTIONARY.DD",&gn);"GR %X\n",gn;)");
+    wait_number("GR", 6000);
+    cmd(R"("GW %X\n",FileWrite("DICTIONARY.DD",gp,gn);)");
+    wait_number("GW", 6000);
+    cmd("Free(gp);");
+    if (holyc)
+      cmd(R"(Copy("C:/ACDictGen.HC","ACDictGen.HC");)");
+    cmd(holyc ? R"(ExeFile2("ACDictGen.HC");"DGG return %X\n",1;)"
+              : R"(ACDictGen;"DGG return %X\n",1;)");
+    const auto done = wait([&](const Cells &cells) {
+      const auto screen = visible(cells);
+      return screen.find("DGG return 1") != std::string::npos ||
+             screen.find("Except:Compiler") != std::string::npos;
+    }, "The dictionary generator did not finish", 28000);
+    const auto terminal = visible(done);
+    std::ofstream(dir / "generator-terminal.txt") << terminal;
+    if (terminal.find("Word File Size:") == std::string::npos ||
+        terminal.find("Word Count") == std::string::npos)
+      throw std::runtime_error(
+          "The dictionary generator returned without writing the files\n" + terminal);
+    snapshot("dictionary-generator");
+    struct CGeneratedFile {
+      const char *name, *evidence, *marker;
+    };
+    constexpr CGeneratedFile files[]{
+        {"DICTIONARY2.DD", "DICTIONARY2.DD", "GPP "},
+        {"ACDefs.DATA", "ACDefs.DATA", "GDF "},
+        {"ACWords.DATA.Z", "ACWords.DATA", "GWD "}};
+    for (const auto &file : files) {
+      cmd(std::string(R"(gp=FileRead(")") + file.name + R"(",&gn);")" +
+          file.marker + R"(read %X\n",gn;)");
+      wait_number(std::string(file.marker) + "read", 6000);
+      cmd(std::string("\"") + file.marker + R"(%X %X %X\n",gp,&gn,&gp;)");
+      const auto fields = addresses(file.marker, {1, 8, 8}, 6000);
+      const auto size = ReadPhysical<1>(vm, fields[1])[0];
+      Check(size && in_memory(fields[0], size), "Invalid generated dictionary file size");
+      const auto output = dir / file.evidence;
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(fields[0]) + R"(,"size":)" +
+                 std::to_string(size) + R"(,"filename":")" + output.string() + R"("}})");
+      Check(fs::file_size(output) == size, "Incomplete generated dictionary file capture");
+      cmd("Free(gp);");
+      std::cout << file.evidence << " has " << size << " bytes\n";
+    }
+    return;
+  }
+  if (desktop == CDesktopTest::DictionaryInstall ||
+      desktop == CDesktopTest::DictionaryWriteFailure) {
+    const auto expected = FileRead("Adam/AutoComplete/ACDefs.DATA");
+    const auto blocks = (expected.size() + 511) / 512;
+    vm.ResetDeadline(420s);
+    if (reference)
+      cmd("ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);");
+    cmd("Let2Drv('C',0)->drv_let;");
+    wait_text("=67");
+    cmd("Let2Drv('C',0)->bd->flags&=~BDF_READ_ONLY;");
+    cmd(R"(Cd("C:/");)");
+    wait_text("C:/>");
+    if (reference)
+      cmd(R"(blkdev.home_dir=AStrNew("C:/");)");
+    cmd(R"(U8 *dcz="/Adam/AutoComplete/ACDefs.DATA.Z";)");
+    cmd(R"hc(if(FileFind(dcz))"DIC staged %X\n",1;)hc");
+    wait_text("DIC staged 1");
+    cmd(R"("ACP %X %X %X\n",&progress1,&progress1_max,progress1_desc;)");
+    const auto progress = addresses("ACP ", {8, 8, 48});
+    Check(progress[1] == progress[0] + 8,
+          "The dictionary progress fields are not adjacent");
+    constexpr char desc[] = "Uncompressing Dictionary";
+    bool named = false, rendered = false;
+    uint64_t written = 0, observed_max = 0;
+    type(R"(ACInit;"DIC ready %X\n",acd.num_words;)");
+    vm.Hmp("sendkey ret 35");
+    const std::regex ready_count(R"((^|\n) {0,4}DIC ready [0-9a-fA-F]+\b)");
+    const auto ready = wait(
+        [&](const Cells &cells) {
+          const auto counters = ReadPhysical<2>(vm, progress[0]);
+          const auto val = counters[0], max = counters[1];
+          observed_max = std::max(observed_max, max);
+          if (max == blocks) {
+            written = std::max(written, val);
+            if (!named) {
+              const auto label =
+                  ReadPhysical<sizeof(desc)>(vm, progress[2], 'b');
+              named = std::equal(label.begin(), label.end(), desc);
+            }
+            if (named && val >= blocks / 10 && !rendered) {
+              snapshot("dictionary-install-progress");
+              const auto rgb = ReadVGA(dir / "dictionary-install-progress.ppm");
+              const auto *pixel = &rgb[(172 * 640 + 105) * 3];
+              rendered = pixel[1] > 200 && pixel[0] < 150 && pixel[2] < 150;
+            }
+          }
+          return std::regex_search(visible(cells), ready_count);
+        },
+        "The writable dictionary did not finish initialization", 10000);
+    const bool write_failure = desktop == CDesktopTest::DictionaryWriteFailure;
+    if (!write_failure &&
+        visible(ready).find("DIC ready 1743D") == std::string::npos)
+      throw std::runtime_error(
+          "The installed dictionary did not load 95,293 words\n" +
+          visible(ready));
+    if (!named || !written || !rendered)
+      throw std::runtime_error(
+          "Did not observe the dictionary write progress (maximum " +
+          std::to_string(observed_max) + ", value " + std::to_string(written) +
+          ")");
+    wait(
+        [&](const Cells &) {
+          return !ReadPhysical<1>(vm, progress[0])[0] &&
+                 !ReadPhysical<1>(vm, progress[1])[0] &&
+                 !ReadPhysical<1>(vm, progress[2], 'b')[0];
+        },
+        "The dictionary progress bar did not clear");
+    if (write_failure) {
+      cmd("AutoComplete(0);WinMax;");
+      cmd(R"hc(U8 *du="/Adam/AutoComplete/ACDefs.DATA";)hc");
+      cmd(R"hc("DIC kept %X %X\n",FileFind(dcz)>0,FileFind(du)==0;)hc");
+      wait_text("DIC kept 1 1");
+      return;
+    }
+    cmd("AutoComplete(0);WinMax;");
+    cmd(R"hc(if(FileFind(dcz)==0)"DIC removed %X\n",1;)hc");
+    wait_text("DIC removed 1");
+    cmd(R"(I64 dsz;U8 *dict=FileRead("/Adam/AutoComplete/ACDefs.DATA",&dsz);"DIB %X %X %X\n",dict,&dsz,&progress1;)");
+    const auto data = addresses("DIB ", {expected.size(), 8, 8}, 2200);
+    Check(ReadPhysical<1>(vm, data[1])[0] == expected.size(),
+          "The expanded definitions size differs");
+    auto installed = dir / "installed-definitions.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(data[0]) + R"(,"size":)" +
+               std::to_string(expected.size()) + R"(,"filename":")" +
+               installed.string() + R"("}})");
+    Check(FileRead(installed) == expected,
+          "The expanded definitions bytes differ");
+    std::cout
+        << "Dictionary progress reached " << written << " of " << blocks
+        << " blocks and cleared. Expanded definitions and word count matched\n";
+    return;
+  }
+  if (desktop == CDesktopTest::Progress) {
+    cmd(R"("PGM %X %X %X\n",&progress1,&sys_progresses[0].val,&progress1_max;)");
+    const auto progress = addresses("PGM ");
+    Check(progress[0] == progress[1] && progress[2] - progress[0] == 8,
+          "Progress fields do not alias the CProgress record");
+    cmd(R"(ExeFile2("::/Demo/Progress.HC");)");
+    const char *phases[]{
+        "With description.", "With description and elapsed time.",
+        "With description, elapsed time and registry total time.",
+        "No description."};
+    const auto render = dir / "progress-current.ppm";
+    for (size_t i = 0; i < std::size(phases); i++) {
+      wait_text(phases[i]);
+      Check(ReadPhysical<2>(vm, progress[0]) == std::array<uint64_t, 2>{},
+            "The earlier progress bar did not reset");
+      key("spc");
+      bool filled = false;
+      for (unsigned attempt = 0; attempt < 60; attempt++) {
+        vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
+                   render.string() + R"("}})");
+        const auto rgb = ReadVGA(render);
+        auto green = [&](int x) {
+          const auto *pixel = &rgb[(172 * 640 + x) * 3];
+          return pixel[1] > 200 && pixel[0] < 150 && pixel[2] < 150;
+        };
+        if (green(105) && !green(520)) {
+          filled = true;
+          break;
+        }
+        std::this_thread::sleep_for(45ms);
+      }
+      Check(filled, "The Progress demo bar did not partially fill");
+      fs::copy_file(render,
+                    dir / ("progress-" + std::to_string(i + 1) + ".ppm"),
+                    fs::copy_options::overwrite_existing);
+      wait(
+          [&](const Cells &) {
+            return ReadPhysical<2>(vm, progress[0]) ==
+                   std::array<uint64_t, 2>{};
+          },
+          "The Progress demo did not clear the bar", 330);
+    }
+    wait_text("Watch the progress on the wallpaper.");
+    vm.ResetDeadline(300s);
+    key("spc");
+    uint64_t val = 0;
+    wait(
+        [&](const Cells &) {
+          val = ReadPhysical<1>(vm, progress[0])[0];
+          return val > 0 && val < 12000000;
+        },
+        "The Progress demo assembly loop did not update the shared counter");
+    const auto first = val;
+    for (unsigned i = 0; val && i < 1800; i++) {
+      std::this_thread::sleep_for(150ms);
+      val = ReadPhysical<1>(vm, progress[0])[0];
+    }
+    if (val)
+      throw std::runtime_error(
+          "The Progress demo assembly loop did not clear the counter (" +
+          std::to_string(first) + " to " + std::to_string(val) + ")");
+    std::cout << "Progress.HC drew and reset its four display phases and ran its assembly loop\n";
+    return;
+  }
+  if (reference_dictionary) {
+    cmd("CBlkDev *dictbd=BlkDevNextFreeSlot('A',BDT_RAM);");
+    cmd("dictbd->max_blk=131071;BlkDevAdd(dictbd,I64_MIN,FALSE,TRUE);");
+    cmd(R"(Cd("A:/");DirMk("Adam");DirMk("Adam/AutoComplete");DirMk("Home");)");
+    cmd(R"(Copy("::/Adam/AutoComplete/ACDefs.DATA.Z","/Adam/AutoComplete/ACDefs.DATA");)");
+    cmd(R"(Cd("/Home");)");
+    wait([&](const Cells &cells) {
+      return visible(cells).find(prompt) != std::string::npos;
+    }, "The reference dictionary did not finish copying to the RAM drive", 2500);
+    cmd(R"(blkdev.home_dir=AStrNew("A:/Home");)");
+  }
+  RunPrograms();
+}

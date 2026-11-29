@@ -1,0 +1,596 @@
+#pragma once
+
+#include "BootMedia.hpp"
+#include "../Adam/God/GodBible.hpp"
+#include "../Kernel/KernelA.hpp"
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cerrno>
+#include <chrono>
+#include <csignal>
+#include <fcntl.h>
+#include <iomanip>
+#include <initializer_list>
+#include <iostream>
+#include <map>
+#include <poll.h>
+#include <regex>
+#include <set>
+#include <span>
+#include <sstream>
+#include <string>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <thread>
+#include <unistd.h>
+#include <utility>
+
+namespace fs = std::filesystem;
+using namespace std::chrono_literals;
+using Clock = std::chrono::steady_clock;
+using namespace std::string_view_literals;
+
+constexpr std::string_view BOOT_MARKER =
+    "UnholyOS: kernel entered in 64-bit mode";
+constexpr std::string_view COMPILER_FAILURE_MARKER =
+    "UnholyOS: Could not load compiler module\r\n";
+constexpr std::string_view COMPILER_BIND_FAILURE_MARKER =
+    "UnholyOS: Could not bind compiler imports\r\n";
+constexpr std::string_view COMPILER_INIT_FAILURE_MARKER =
+    "UnholyOS: Could not initialize compiler module\r\n";
+constexpr std::string_view ADAM_SOURCE_FAILURE_MARKER =
+    "UnholyOS: Could not load Adam sources\r\n";
+
+enum class CBootPhase
+{
+  Desktop,
+  CompilerUnavailable,
+  CompilerInvalid,
+  CompilerMissingExport,
+  CompilerInvalidExport,
+  CompilerUnresolvedImport,
+  OpcodeUnavailable,
+  OpcodeInvalid,
+  AdamSourceFailed
+};
+
+static bool CompilerLoaded(CBootPhase phase)
+{
+  return phase != CBootPhase::CompilerUnavailable &&
+         phase != CBootPhase::CompilerInvalid;
+}
+
+static bool CompilerBound(CBootPhase phase)
+{
+  return phase == CBootPhase::Desktop || phase == CBootPhase::OpcodeUnavailable ||
+         phase == CBootPhase::OpcodeInvalid || phase == CBootPhase::AdamSourceFailed;
+}
+
+static bool CompilerInitialized(CBootPhase phase)
+{
+  return phase == CBootPhase::Desktop || phase == CBootPhase::AdamSourceFailed;
+}
+
+static std::string_view CompilerFailureMarker(CBootPhase phase)
+{
+  if (phase == CBootPhase::AdamSourceFailed)
+    return ADAM_SOURCE_FAILURE_MARKER;
+  if (!CompilerLoaded(phase))
+    return COMPILER_FAILURE_MARKER;
+  return CompilerBound(phase) ? COMPILER_INIT_FAILURE_MARKER
+                              : COMPILER_BIND_FAILURE_MARKER;
+}
+
+static void Check(bool ok, const char *msg)
+{
+  if (!ok)
+    throw std::runtime_error(msg);
+}
+
+static std::string ReadText(const fs::path &path)
+{
+  std::ifstream file(path);
+  std::ostringstream out;
+  out << file.rdbuf();
+  return out.str();
+}
+
+static std::string_view ProgramOutput(std::string_view serial, const char *path,
+                                     char checks = '3')
+{
+  auto start = std::string("UnholyOS: executing ") + path + "\r\n";
+  auto finish = std::string("UnholyOS: finished ") + path +
+                ", checks 0x000000000000000" + checks + "\r\n";
+  auto begin = serial.find(start);
+  Check(begin != std::string::npos, "Missing native HolyC source program");
+  begin += start.size();
+  auto end = serial.find(finish, begin);
+  Check(end != std::string::npos,
+        "The native HolyC source program or heap cleanup failed");
+  return serial.substr(begin, end - begin);
+}
+
+static void CheckProgramOutput(std::string_view serial, const char *path,
+                               std::string_view expected, char checks = '3')
+{
+  const auto actual=ProgramOutput(serial,path,checks);
+  if (actual!=expected)
+    throw std::runtime_error(std::string("Native HolyC source output differed for ")+
+                             path+"\nExpected:\n"+std::string(expected)+
+                             "\nActual:\n"+std::string(actual));
+}
+
+struct CBootMedia
+{
+  uint64_t lba, shift, drive, blocks, root, bitmap, kernel_clus, kernel_size,
+      kernel_hash;
+  Bytes compiler;
+  std::array<bool, 2> native_maps;
+};
+
+constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
+                                                   "LexStmt2Bin",
+                                                   "ExePutS",
+                                                   "ClassMemberLstDel",
+                                                   "CmpAsmHashLoad",
+                                                   "LexSourceInit",
+                                                   "LexSourceDel",
+                                                   "Lex",
+                                                   "LexTypedExpression2Bin",
+                                                   "MemberMetaDataCpp",
+                                                   "AsmHashFind",
+                                                   "CmpAsmHashNew",
+                                                   "LexAttachDoc",
+                                                   "LexRaw",
+                                                   "LexExpression2Bin",
+                                                   "ExeFile",
+                                                   "LexExceptReport"};
+constexpr std::string_view compiler_public_names[]{
+    "Cmp", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
+    "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
+    "StreamPrint", "StreamDir", "MemberMetaData", "MemberMetaFind",
+    "MemberFind", "U", "Ui", "Un", "Option", "GetOption"};
+constexpr std::string_view compiler_status_name =
+    "__unholyos_compiler.CInitStatus";
+constexpr std::string_view compiler_types_name = "internal_types_table";
+
+// TempleOS Compiler/CInit.HC fields and names, Terry A. Davis.
+// C++ initializes the unused name bytes to zero.
+struct CExpectedInternalType
+{
+  uint8_t type, size;
+  char name[8];
+};
+constexpr CExpectedInternalType compiler_internal_types[]{
+    {2, 0, "I0i"},  {2, 0, "I0"},    {3, 0, "U0i"},   {3, 0, "U0"},
+    {4, 1, "I8i"},  {4, 1, "I8"},    {4, 1, "Bool"},  {5, 1, "U8i"},
+    {5, 1, "U8"},   {6, 2, "I16i"},  {7, 2, "U16i"},  {8, 4, "I32i"},
+    {9, 4, "U32i"}, {10, 8, "I64i"}, {11, 8, "U64i"}, {14, 8, "F64i"},
+    {14, 8, "F64"}};
+static_assert(sizeof(CExpectedInternalType) == 10 &&
+              sizeof(compiler_internal_types) == 170);
+constexpr auto compiler_internal_type_bytes =
+    std::bit_cast<std::array<uint8_t, 170>>(compiler_internal_types);
+
+struct CCompilerRecord
+{
+  size_t offset, name_offset, offsets_offset = 0;
+  uint8_t type;
+  uint32_t value;
+  std::string name;
+  std::vector<uint32_t> offsets;
+};
+
+static std::vector<CCompilerRecord> CompilerRecords(const Bytes &image)
+{
+  Check(image.size() >= 33 && HasBytes(image, 4, "TOSB") &&
+            ReadLE(image, 8, 8) == INT64_MAX &&
+            ReadLE(image, 24, 8) == image.size(),
+        "Invalid host-built compiler header");
+  const auto patch = ReadLE(image, 16, 8);
+  Check(patch >= 32 && patch < image.size() && image[2] >= 4 && image[2] < 31,
+        "Invalid compiler payload bounds or alignment");
+  const auto payload = patch - 32;
+  std::vector<CCompilerRecord> records;
+  bool importing = false;
+  size_t at = patch;
+  while (at < image.size() && image[at]) {
+    const auto begin = at;
+    const auto type = image[at++];
+    const auto value = uint32_t(ReadLE(image, at, 4));
+    at += 4;
+    const auto name_begin = at;
+    while (at < image.size() && image[at])
+      ++at;
+    Check(at < image.size(), "Unterminated compiler patch name");
+    CCompilerRecord record{begin, name_begin, 0, type, value,
+                           std::string(image.begin() + name_begin,
+                                       image.begin() + at), {}};
+    ++at;
+    if (type == 8 || type == 11) {
+      const size_t width = type == 8 ? 4 : 8;
+      Check((!record.name.empty() || importing) && value <= payload &&
+                width <= payload - value,
+            "Invalid compiler import patch");
+      importing = true;
+    } else {
+      importing = false;
+      if (type == 16 || type == 17) {
+        Check(!record.name.empty() && (type == 17 || value < payload),
+              "Invalid compiler export patch");
+      } else if (type == 20) {
+        Check(value <= (image.size() - at) / 4,
+              "Truncated compiler absolute patches");
+        record.offsets_offset = at;
+        for (uint32_t i = 0; i < value; ++i) {
+          const auto offset = uint32_t(ReadLE(image, at, 4));
+          Check(offset <= payload && 4 <= payload - offset,
+                "Compiler absolute patch outside payload");
+          record.offsets.push_back(offset);
+          at += 4;
+        }
+      } else
+        Check(type == 25 && value < payload && record.name.empty(),
+              "Unexpected compiler patch record");
+    }
+    records.push_back(std::move(record));
+  }
+  Check(at < image.size() && image.size() - at <= 16 &&
+            std::all_of(image.begin() + at, image.end(),
+                        [](uint8_t byte) { return byte == 0; }),
+        "Invalid compiler patch terminator or padding");
+  return records;
+}
+
+static size_t
+CompilerInternalTypesOffset(const Bytes &image,
+                            const std::vector<CCompilerRecord> &records)
+{
+  const CCompilerRecord *table = nullptr;
+  for (const auto &record : records)
+    if (record.name == compiler_types_name) {
+      Check(!table && record.type == 16,
+            "Compiler internal type table needs one relative export");
+      table = &record;
+    }
+  const auto payload = ReadLE(image, 16, 8) - 32;
+  Check(table && table->value <= payload &&
+            compiler_internal_type_bytes.size() <= payload - table->value,
+        "Compiler internal type table is outside its payload");
+  const size_t offset = 32 + size_t(table->value);
+  Check(std::equal(compiler_internal_type_bytes.begin(),
+                   compiler_internal_type_bytes.end(), image.begin() + offset),
+        "Compiler internal type table differs from its C++ initializer");
+  return offset;
+}
+
+static void WriteLE(Bytes &bytes, size_t offset, uint64_t value, size_t width)
+{
+  Check(offset <= bytes.size() && width <= bytes.size() - offset,
+        "Compiler test patch is outside its file");
+  for (size_t i = 0; i < width; ++i, value >>= 8)
+    bytes[offset + i] = value;
+}
+
+static Bytes CompilerVariant(Bytes image, CBootPhase phase)
+{
+  if (phase == CBootPhase::CompilerInvalid) {
+    Check(HasBytes(image, 4, "TOSB"), "Missing compiler signature to corrupt");
+    image[4] ^= 1;
+  } else if (phase == CBootPhase::CompilerMissingExport ||
+             phase == CBootPhase::CompilerInvalidExport ||
+             phase == CBootPhase::CompilerUnresolvedImport) {
+    const auto records = CompilerRecords(image);
+    bool changed = false;
+    for (const auto &record : records) {
+      if (phase == CBootPhase::CompilerUnresolvedImport) {
+        if ((record.type != 8 && record.type != 11) || record.name.empty())
+          continue;
+        image[record.name_offset] = '!';
+      } else {
+        if (record.type != 16 || record.name != "__unholyos_sysv.AsmHashLoad")
+          continue;
+        if (phase == CBootPhase::CompilerMissingExport)
+          image[record.name_offset] = '!';
+        else {
+          image[record.offset] = 17;
+          WriteLE(image, record.offset + 1, 0, 4);
+        }
+      }
+      changed = true;
+      break;
+    }
+    Check(changed, "Required compiler failure-test record is missing");
+  }
+  return image;
+}
+
+static std::string_view RedSeaName(const Bytes &image, size_t entry);
+static size_t RedSeaDirectory(const Bytes &image, uint64_t cluster);
+
+static size_t FindRedSeaEntryOrZero(const Bytes &disc, uint64_t directory,
+                                    std::string_view name)
+{
+  constexpr size_t blk = 512;
+  auto end = RedSeaDirectory(disc, directory);
+  for (size_t entry = directory * blk + 128; entry < end; entry += 64) {
+    auto found = RedSeaName(disc, entry);
+    if (found.empty())
+      break;
+    if (found == name)
+      return entry;
+  }
+  return 0;
+}
+
+static size_t FindRedSeaEntry(const Bytes &disc, uint64_t directory,
+                              std::string_view name)
+{
+  if (auto entry = FindRedSeaEntryOrZero(disc, directory, name))
+    return entry;
+  throw std::runtime_error("Missing RedSea entry " + std::string(name));
+}
+
+static void VerifyStartDoc(const Bytes &disc, uint64_t root)
+{
+  constexpr size_t blk = 512;
+  auto entry = FindRedSeaEntry(disc, root, "Doc");
+  Check(ReadLE(disc, entry, 2) == 0x810, "Invalid Doc directory attributes");
+  auto doc = ReadLE(disc, entry + 40, 8);
+  auto file = FindRedSeaEntry(disc, doc, "Start.DD.Z");
+  Check(ReadLE(disc, doc * blk + 64 + 40, 8) == root,
+        "Doc directory has the wrong parent");
+  auto start = ReadLE(disc, file + 40, 8);
+  auto size = ReadLE(disc, file + 48, 8);
+  Check(ReadLE(disc, file, 2) == 0xC00 && size == 200 &&
+            start < disc.size() / blk && size <= disc.size() - start * blk,
+        "Invalid Start.DD.Z extent");
+  uint64_t hash = 14695981039346656037ULL;
+  for (size_t i = 0; i < size; i++)
+    hash = (hash ^ disc[start * blk + i]) * 1099511628211ULL;
+  Check(hash == 0x0C20EFB983195E6C0ULL, "Start.DD.Z differs from TempleOS");
+}
+
+static void VerifyOpcodeResource(const Bytes &disc, uint64_t root,
+                                  CBootPhase phase)
+{
+  constexpr size_t blk = 512;
+  auto entry = FindRedSeaEntry(disc, root, "Compiler");
+  Check(ReadLE(disc, entry, 2) == 0x810,
+        "Invalid Compiler directory attributes");
+  auto compiler = ReadLE(disc, entry + 40, 8);
+  if (phase == CBootPhase::OpcodeUnavailable) {
+    Check(!FindRedSeaEntryOrZero(disc, compiler, "OpCodes.DD"),
+          "Failure image still contains the opcode dictionary");
+    return;
+  }
+  auto file = FindRedSeaEntry(disc, compiler, "OpCodes.DD");
+  auto start = ReadLE(disc, file + 40, 8);
+  auto size = ReadLE(disc, file + 48, 8);
+  Bytes source = FileRead("Compiler/OpCodes.DD");
+  if (phase == CBootPhase::OpcodeInvalid) {
+    Check(source.size() >= 2, "Opcode dictionary is too short to corrupt");
+    source[0] = ';';
+    source[1] = 0;
+  }
+  Check(ReadLE(disc, file, 2) == 0x800 && source.size() == 28105 &&
+            size == source.size() && start < disc.size() / blk &&
+            size <= disc.size() - start * blk,
+        "Invalid Compiler/OpCodes.DD extent");
+  Check(std::equal(source.begin(), source.end(), disc.begin() + start * blk),
+        "Packaged Compiler/OpCodes.DD differs from the reference source");
+}
+
+static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
+                                  const fs::path &kernel_path, CBootPhase phase)
+{
+  constexpr size_t blk = 512;
+  const auto directory = FindRedSeaEntry(disc, root, "Compiler");
+  const auto compiler = ReadLE(disc, directory + 40, 8);
+  if (phase == CBootPhase::CompilerUnavailable) {
+    Check(!FindRedSeaEntryOrZero(disc, compiler, "Compiler.BIN"),
+          "Failure image still contains the compiler module");
+    return {};
+  }
+  const auto file = FindRedSeaEntry(disc, compiler, "Compiler.BIN");
+  const auto start = ReadLE(disc, file + 40, 8);
+  const auto size = ReadLE(disc, file + 48, 8);
+  auto expected = FileRead(kernel_path.parent_path().parent_path() /
+                           "Compiler/Compiler.BIN");
+  const auto records = CompilerRecords(expected);
+  std::set<std::string> import_names, export_names;
+  size_t native_imports = 0, data_imports = 0;
+  for (const auto &record : records)
+    if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
+      Check(import_names.insert(record.name).second,
+            "Duplicate compiler import group");
+      if (record.name.starts_with("__unholyos_sysv."))
+        ++native_imports;
+      else
+        ++data_imports;
+    } else if (record.type == 16 || record.type == 17) {
+      Check(record.type == 16 && export_names.insert(record.name).second,
+            "Compiler exports must be unique and relative");
+    }
+  Check(native_imports == 53 && data_imports == 34 &&
+            import_names.contains("god") &&
+            import_names.contains("__unholyos_sysv.AdamErrCpp") &&
+            import_names.contains("__unholyos_sysv.DefineLstLoadCpp") &&
+            import_names.contains("__unholyos_sysv.FixSetCpp") &&
+            import_names.contains("__unholyos_sysv.IsRawCpp") &&
+            import_names.contains("__unholyos_sysv.IsDbgModeCpp") &&
+            import_names.contains("__unholyos_sysv.DefineSubCpp") &&
+            import_names.contains("__unholyos_sysv.MSize") &&
+            import_names.contains("__unholyos_sysv.PutFileLinkCpp") &&
+            import_names.contains("__unholyos_sysv.QSortNative") &&
+            import_names.contains("__unholyos_sysv.SrcEdLink") &&
+            import_names.contains("char_bmp_displayable") &&
+            !import_names.contains("__unholyos_sysv.F64PowerBits"),
+        "Compiler native or data import contract differs");
+  std::set<std::string> expected_exports{std::string(compiler_status_name),
+                                         std::string(compiler_types_name)};
+  for (auto name : compiler_native_names)
+    expected_exports.insert("__unholyos_sysv." + std::string(name));
+  for (auto name : compiler_public_names)
+    expected_exports.emplace(name);
+  Check(export_names == expected_exports,
+        "Compiler native, HolyC, or data export contract differs");
+  CompilerInternalTypesOffset(expected, records);
+  expected = CompilerVariant(std::move(expected), phase);
+  Check(ReadLE(disc, file, 2) == 0x800 && !expected.empty() &&
+            size == expected.size() && start < disc.size() / blk &&
+            size <= disc.size() - start * blk,
+        "Invalid Compiler/Compiler.BIN extent");
+  Check(std::equal(expected.begin(), expected.end(), disc.begin() + start * blk),
+        "Packaged Compiler/Compiler.BIN differs from the expected module");
+  return expected;
+}
+
+static void VerifyHostModuleMedia(const fs::path &iso, const fs::path &module,
+                                  const char *name = "HostModuleProbe.BIN",
+                                  const char *directory = nullptr)
+{
+  constexpr size_t blk = 512, redsea = 88 * blk;
+  const auto disc = FileRead(iso), expected = FileRead(module);
+  auto root = ReadLE(disc, redsea + 24, 8);
+  if (directory)
+    for (const auto &part : fs::path(directory)) {
+      const auto dir = FindRedSeaEntry(disc, root, part.string());
+      Check(ReadLE(disc, dir, 2) & 0x10, "Expected media directory");
+      root = ReadLE(disc, dir + 40, 8);
+    }
+  const auto entry = FindRedSeaEntry(disc, root, name);
+  const auto start = ReadLE(disc, entry + 40, 8);
+  const auto size = ReadLE(disc, entry + 48, 8);
+  if (ReadLE(disc, entry, 2) != 0x800 || expected.empty() ||
+      size != expected.size() || start >= disc.size() / blk ||
+      size > disc.size() - start * blk)
+    throw std::runtime_error("Invalid " + std::string(name) + " extent");
+  if (!std::equal(expected.begin(), expected.end(), disc.begin() + start * blk))
+    throw std::runtime_error("Packaged " + std::string(name) +
+                             " differs from the host module");
+  std::cout << "Verified " << size << " packaged host module bytes\n";
+}
+
+static void VerifyHome(const Bytes &disc, uint64_t root)
+{
+  constexpr size_t blk = 512;
+  auto record = FindRedSeaEntry(disc, root, "Home");
+  auto clus = ReadLE(disc, record + 40, 8);
+  auto pos = clus * blk;
+  auto end = RedSeaDirectory(disc, clus);
+  Check(ReadLE(disc, record, 2) == 0x810 &&
+            ReadLE(disc, record + 48, 8) == blk && end - pos == blk &&
+            RedSeaName(disc, pos) == "Home" &&
+            ReadLE(disc, pos + 40, 8) == clus &&
+            RedSeaName(disc, pos + 64) == ".." &&
+            ReadLE(disc, pos + 64 + 40, 8) == root &&
+            RedSeaName(disc, pos + 128).empty(),
+        "Invalid empty RedSea Home directory");
+}
+
+static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
+                              CBootPhase media_phase = CBootPhase::Desktop)
+{
+  constexpr size_t blk = 512, dvd = 4 * blk, primary = 16 * dvd,
+                   catalog = 20 * dvd, loader = 21 * dvd, redsea = 88 * blk;
+  Bytes disc = FileRead(iso);
+  Check(disc.size() % dvd == 0, "CD ends on a partial sector");
+  Check(HasBytes(disc, primary,
+                 "\x01"
+                 "CD001\x01") &&
+            HasBytes(disc, primary + 314, "TempleOS RedSea"),
+        "Missing RedSea primary descriptor");
+  Check(ReadLE(disc, 17 * dvd + 71, 4) == 20, "Invalid El Torito catalog LBA");
+  uint16_t sum = 0;
+  for (size_t i = 0; i < 32; i += 2)
+    sum += ReadLE(disc, catalog + i, 2);
+  Check(!sum && HasBytes(disc, catalog + 4, "TempleOS\0"sv) &&
+            ReadLE(disc, catalog + 30, 2) == 0xAA55,
+        "Invalid El Torito catalog checksum");
+  Check(ReadLE(disc, catalog + 32, 8) == 0x0004000000000088 &&
+            ReadLE(disc, catalog + 40, 4) == 21,
+        "Invalid BIOS boot entry");
+
+  uint64_t drive = ReadLE(disc, redsea + 8, 8);
+  uint64_t blocks = ReadLE(disc, redsea + 16, 8);
+  uint64_t root = ReadLE(disc, redsea + 24, 8);
+  uint64_t bitmap_blocks = ReadLE(disc, redsea + 32, 8);
+  Check(disc[redsea + 3] == 0x88 && ReadLE(disc, redsea + 510, 2) == 0xAA55,
+        "Invalid RedSea boot block");
+  Check(drive == 88 && blocks == disc.size() / blk - drive &&
+            bitmap_blocks == CeilDiv(blocks, 4096),
+        "Invalid RedSea bounds");
+  Check(root == drive + bitmap_blocks + 1 && root < disc.size() / blk,
+        "Invalid RedSea root");
+  VerifyStartDoc(disc, root);
+  VerifyOpcodeResource(disc, root, media_phase);
+  auto compiler = VerifyCompilerMedia(disc, root, kernel_path, media_phase);
+  VerifyHome(disc, root);
+
+  // TempleOS packs CISOPriDesc and writes the cluster at the record start.
+  for (size_t base : {16 * dvd, 18 * dvd}) {
+    Check(ReadLE(disc, base + 152, 4) == root,
+          "The ISO descriptor root differs from TempleOS");
+    uint32_t root_big = 0;
+    for (size_t i = 0; i < 4; i++)
+      root_big = (root_big << 8) | disc[base + 156 + i];
+    Check(root_big == root && ReadLE(disc, base + 160, 4) == 0,
+          "The ISO root palindrome is misplaced");
+    Check(HasBytes(disc, base + 314, "TempleOS RedSea") &&
+              disc[base + 877] == 1 && ReadLE(disc, base + 2044, 4) == 0,
+          "The packed ISO descriptor or sector tail differs from TempleOS");
+  }
+
+  size_t dir = root * blk + 128;
+  Check(ReadLE(disc, dir, 2) == 0x810 &&
+            HasBytes(disc, dir + 2, "0000Boot\0"sv),
+        "Missing RedSea boot directory");
+  uint64_t boot = ReadLE(disc, dir + 40, 8);
+  Check(boot < disc.size() / blk, "Invalid boot directory extent");
+  size_t entry = boot * blk + 128;
+  Check(ReadLE(disc, entry, 2) == 0x800 &&
+            HasBytes(disc, entry + 2, "0000Kernel.BIN.C\0"sv),
+        "Missing RedSea kernel file");
+  uint64_t start = ReadLE(disc, entry + 40, 8);
+  uint64_t size = ReadLE(disc, entry + 48, 8);
+  Bytes kernel = FileRead(kernel_path);
+  Check(start < disc.size() / blk && size <= disc.size() - start * blk &&
+            size == kernel.size() && size >= 36,
+        "Invalid RedSea kernel extent");
+  size_t header = start * blk;
+  Check(std::equal(kernel.begin(), kernel.end(), disc.begin() + header),
+        "RedSea kernel differs from the built kernel");
+  Check(HasBytes(disc, header,
+                 "\xEB\x1E\x07\x00"
+                 "TOSB"sv) &&
+            ReadLE(disc, header + 24, 8) == size && disc[header + 32] == 0xE9,
+        "Invalid CBinFile or CKernel header");
+
+  constexpr std::string_view marker = "UNHOLYOS-CD-LBA!";
+  std::string_view stage1(reinterpret_cast<const char *>(disc.data() + loader),
+                          dvd);
+  size_t off = stage1.find(marker);
+  Check(off != stage1.npos && off + marker.size() + 8 <= dvd,
+        "Missing DVD loader extent");
+  off += loader + marker.size();
+  uint64_t lba = ReadLE(disc, off, 4), sectors = ReadLE(disc, off + 4, 2),
+           shift = ReadLE(disc, off + 6, 2);
+  Check(lba == start / 4 && shift == start % 4 &&
+            sectors == CeilDiv(size, dvd) + (shift != 0) &&
+            lba + sectors <= disc.size() / dvd,
+        "Invalid DVD extent");
+  uint64_t hash = 14695981039346656037ULL;
+  for (uint8_t byte : kernel)
+    hash = (hash ^ byte) * 1099511628211ULL;
+  const auto has_map = [&](std::string_view directory, std::string_view file) {
+    const auto entry = FindRedSeaEntryOrZero(disc, root, directory);
+    return entry && FindRedSeaEntryOrZero(disc, ReadLE(disc, entry + 40, 8), file);
+  };
+  const std::array native_maps{has_map("Kernel", "Kernel.MAP.Z"),
+                               has_map("Compiler", "Compiler.MAP.Z")};
+  return {lba, shift, drive, blocks, root, bitmap_blocks, start, size, hash,
+          std::move(compiler), native_maps};
+}

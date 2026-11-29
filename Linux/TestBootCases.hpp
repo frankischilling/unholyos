@@ -1,0 +1,925 @@
+#pragma once
+
+static void VerifyGuestISO(const char *qemu, CMonitor &vm,
+                           const fs::path &dir, const fs::path &source,
+                           const fs::path &kernel, const char *memory,
+                           const std::string &output)
+{
+  auto report=ProgramOutput(output,"/RedSeaISOProbe.HC",'1');
+  constexpr std::string_view result="ISO probe 1 1 0 0 0\n";
+  Check(report.ends_with(result),"Guest ISO builder result differed");
+  report.remove_suffix(result.size());
+  size_t copied=0;
+  while (!report.empty()) {
+    auto end=report.find('\n');
+    Check(end!=std::string_view::npos,"Incomplete ISO copy diagnostic");
+    auto line=report.substr(0,end);
+    if (line.starts_with("Copying ")) {
+      Check(line.find(" to Q:/")!=std::string_view::npos,
+            "ISO copy did not target mounted writable image");
+      copied++;
+    } else
+      Check(line.starts_with("Make Directory:"),"Unexpected ISO copy diagnostic");
+    report.remove_prefix(end+1);
+  }
+  Check(copied>0,"Guest ISO builder did not copy through mounted image");
+  auto image = CaptureGuestFile(vm, dir, output, "GuestBuild.ISO.C");
+  auto media = VerifyMedia(image, kernel);
+  auto original = VerifyMedia(source, kernel);
+  VerifyCopiedTree(FileRead(source), original.root, FileRead(image), media.root);
+  VerifyGuestDataISO(CaptureGuestFile(vm, dir, output, "GuestData.ISO.C"));
+  if (std::string_view(memory) == "512") {
+    auto reboot = dir / "reboot";
+    fs::create_directory(reboot);
+    fs::path serial = reboot / "serial.log";
+    CMonitor rebuilt(qemu, image, reboot, "pc", memory, false);
+    rebuilt.Connect();
+    DriveKeyboard(rebuilt, serial);
+    DriveMouse(rebuilt, serial);
+    DriveLines(rebuilt, serial);
+    DriveCursor(rebuilt, serial);
+    DriveGrid(rebuilt, serial);
+    DriveDocFrame(rebuilt, serial);
+    DriveDocButton(rebuilt, serial);
+    DriveDocCallback(rebuilt, serial);
+    DriveExceptions(rebuilt, serial);
+    DriveScreen(rebuilt, serial);
+    DriveFontText(rebuilt,serial);
+    DrivePrompts(rebuilt,serial);
+    auto boot = rebuilt.Boot(serial);
+    CheckProgramOutput(boot, "/DCProbe.HC", dc_output, '1');
+    CheckProgramOutput(boot, "/BitmapDiffProbe.HC", "bitmap diff 7F E76D01B74919B2D4\n", '1');
+    CheckProgramOutput(boot, "/CaptureProbe.HC", "capture probe 7F\n", '1');
+    CheckProgramOutput(boot, "/RasterProbe.HC", raster_output, '1');
+    CheckProgramOutput(boot, "/Blot3Probe.HC", blot3_output, '1');
+    CheckProgramOutput(boot, "/DepthSpansProbe.HC", depth_spans_output, '1');
+    CheckProgramOutput(boot, "/MatrixProbe.HC", matrix_output, '1');
+    CheckProgramOutput(boot, "/PenProbe.HC", pen_output, '1');
+    CheckProgramOutput(boot, "/ArrowProbe.HC", arrow_output, '1');
+    CheckProgramOutput(boot, "/ArcProbe.HC", arc_output, '1');
+    CheckProgramOutput(boot, "/SplineProbe.HC", spline_output, '1');
+    CheckProgramOutput(boot, "/FloodFillProbe.HC", flood_fill_output, '1');
+    CheckProgramOutput(boot, "/SpriteFloodProbe.HC", sprite_flood_output, '1');
+    CheckProgramOutput(boot, "/TaskSettingsProbe.HC", task_settings_output,
+                       '1');
+    CheckProgramOutput(boot, "/WinScrollProbe.HC", win_scroll_output, '1');
+    CheckProgramOutput(boot, "/ScrollControlsProbe.HC", scroll_controls_output,
+                       '1');
+    CheckProgramOutput(boot, "/DocRefreshProbe.HC", doc_refresh_output, '1');
+    CheckProgramOutput(boot, "/ViewAnglesProbe.HC", view_angles_output, '1');
+    CheckProgramOutput(boot, "/MenuProbe.HC", menu_output, '1');
+    CheckProgramOutput(boot, "/CursorProbe.HC", cursor_output, '1');
+    CheckProgramOutput(boot, "/CursorExcept.HC", "cursor exception 1\n", '1');
+    CheckProgramOutput(boot, "/FunctionPtrProbe.HC", function_ptr_output, '1');
+    CheckProgramOutput(boot, "/FunctionPtrProbe.BIN.Z", function_ptr_output,
+                       '1');
+    CheckProgramOutput(boot, "/VariadicProbe.HC", variadic_output, '1');
+    CheckProgramOutput(boot, "/VariadicProbe.BIN.Z", variadic_output, '1');
+    CheckProgramOutput(boot, "/VariadicPtrProbe.HC", variadic_ptr_output, '1');
+    CheckProgramOutput(boot, "/VariadicPtrProbe.BIN.Z", variadic_ptr_output, '1');
+    CheckProgramOutput(boot, "/DocFrame.HC", doc_frame_output, '1');
+    CheckProgramOutput(boot, "/DocButton.HC", doc_button_output, '1');
+    CheckProgramOutput(boot, "/DirectoryProbe.HC",
+                       "Make Directory:DirProbe\nMake Directory:Sub\nDirectory probe 1FF\n",
+                       '1');
+    CheckProgramOutput(boot, "/DirContextProbe.HC",
+                       "Make Directory:DirScope\nMake Directory:Nested\nDir context FF\n", '1');
+    CheckProgramOutput(boot, "/FileStreamProbe.HC", "File stream probe 3FF\n", '1');
+    CheckProgramOutput(boot, "/FileCopyProbe.HC", file_copy_output, '1');
+    CheckProgramOutput(boot, "/Doc/QueueProbe.HC", "Queue probe FF\n", '1');
+    CheckProgramOutput(boot, "/QueueProbe.BIN.Z", "Queue probe FF\n", '1');
+    CheckProgramOutput(boot, "/MathHelpersProbe.HC", math_helpers_output, '1');
+    CheckProgramOutput(boot, "/MathHelpersProbe.BIN.Z", math_helpers_output,
+                       '1');
+    CheckProgramOutput(boot, "/MusicPrecision.HC", music_precision_output, '1');
+    CheckProgramOutput(boot, "/MusicPrecision.BIN.Z", music_precision_output, '1');
+    CheckTextProbes(boot, string_probes);
+    CheckProgramOutput(boot, "/FifoProbe.HC", "FIFO probe 1FF\n", '1');
+    Check(boot.find("UnholyOS: FIFO heap cleanup 0x0000000000000001") !=
+          std::string::npos, "FIFO allocations leaked");
+    CheckProgramOutput(boot, "/TimeClockProbe.HC", time_clock_output, '1');
+    CheckProgramOutput(boot, "/FileOperationsProbe.HC", file_operations_output, '1');
+    CheckProgramOutput(boot, "/MemberMetaProbe.HC", "Member metadata 7F\n", '1');
+    CheckProgramOutput(boot, "/ClassMeta.HC", class_meta_output, '1');
+    CheckProgramOutput(boot, "/MemSetProbe.HC", "Memory set probe 3FF\n", '1');
+    CheckProgramOutput(boot, "/ClassReportProbe.HC", class_report_output, '1');
+    CheckProgramOutput(boot, "/LastClassProbe.HC", last_class_output, '1');
+    CheckProgramOutput(boot, "/LastClassProbe.BIN.Z", last_class_output, '1');
+    CheckProgramOutput(boot, "/DateOffsetProbe.HC",
+                       "date fraction EE4120D\n"
+                       "date local 02/29/24 00:00:00 utc B47ECC0000000\n"
+                       "date negative 02/29/24 00:00:00 utc B47ED40000000\n"
+                       "Date offset 3FF\n", '1');
+    CheckProgramOutput(boot, "/DocBinLinkProbe.HC", "Doc bin links 1F\n", '1');
+    CheckProgramOutput(boot, "/SpriteProbe.HC", "sprite bitmap 12546 0 0 4\n",
+                       '1');
+    CheckProgramOutput(boot, "/DocCallback.HC", doc_callback_output, '1');
+    CheckTry(boot);
+    if (boot.find("UnholyOS: document callback propagation 0x0000000000000001") ==
+        std::string::npos)
+      throw std::runtime_error("DolDoc callback exception did not propagate");
+    CheckProgramOutput(boot, "/ScreenProbe.HC", screen_output, '1');
+    CheckFontText(boot);
+    auto registers = StopAtIdle(rebuilt);
+    rebuilt.ResetDeadline(60s);
+    VerifyHandoff(rebuilt, boot, media, registers, true);
+    VerifyBootDrive(rebuilt, boot, media, true, false);
+    VerifyCompiler(rebuilt, reboot, boot, media, CBootPhase::Desktop);
+    rebuilt.Command(R"({"execute":"cont"})");
+    DriveUserTask(rebuilt, reboot, boot, true);
+    rebuilt.Command(R"({"execute":"quit"})");
+    fs::copy_file(image, source.parent_path() / "unholyos-guest-built.iso",
+                  fs::copy_options::overwrite_existing);
+  }
+}
+
+static void TestBoot(const char *qemu, const fs::path &iso,
+                     const fs::path &kernel, const char *machine,
+                     const char *memory, uint32_t host_bridge,
+                     bool hpet_enabled, bool secondary_slave = false,
+                     bool startup = false,
+                     CBootPhase phase = CBootPhase::Desktop,
+                     bool modified_media = false)
+{
+  const bool desktop = phase == CBootPhase::Desktop;
+  auto media = VerifyMedia(iso, kernel,
+                           modified_media ? phase : CBootPhase::Desktop);
+  char path[] = "/tmp/unholyos-boot-XXXXXX";
+  Check(mkdtemp(path), "Cannot create a temporary QEMU directory");
+  fs::path dir = path, serial = dir / "serial.log", screen = dir / "screen.ppm";
+  try {
+    CMonitor vm(qemu, iso, dir, machine, memory, secondary_slave);
+    vm.Connect();
+    if (startup) {
+      DriveKeyboard(vm, serial);
+      DriveMouse(vm, serial);
+      DriveLines(vm, serial);
+      DriveCursor(vm, serial);
+      DriveGrid(vm, serial);
+      DriveDocFrame(vm, serial);
+      DriveDocButton(vm, serial);
+      DriveDocCallback(vm, serial);
+      DriveExceptions(vm, serial);
+      DriveScreen(vm, serial);
+      DriveFontText(vm,serial);
+      DrivePrompts(vm,serial);
+    }
+    std::string output = desktop
+                             ? vm.Boot(serial)
+                             : vm.WaitSerial(serial, CompilerFailureMarker(phase));
+    std::string registers = StopAtIdle(vm);
+    vm.ResetDeadline(60s);
+    if (!desktop) {
+      output = ReadText(serial);
+      Check(output.find(BOOT_MARKER) == std::string::npos &&
+                output.find("UnholyOS: text base ") == std::string::npos,
+            "Compiler failure reported completed startup");
+    }
+    for (auto marker : {COMPILER_FAILURE_MARKER, COMPILER_BIND_FAILURE_MARKER,
+                         COMPILER_INIT_FAILURE_MARKER, ADAM_SOURCE_FAILURE_MARKER})
+      Check((output.find(marker) != std::string::npos) ==
+                (!desktop && marker == CompilerFailureMarker(phase)),
+            "Compiler stopped at the wrong startup phase");
+    if (phase == CBootPhase::AdamSourceFailed)
+      Check(output.find("UnholyOS: Adam source ready") == std::string::npos &&
+                output.find("UnholyOS: Adam source failed /Adam/TaskRep.HC\r\n") != std::string::npos &&
+                output.find("UnholyOS: Adam source rollback, code bytes 0x0000000000000000, data bytes 0x0000000000000000\r\n") != std::string::npos,
+            "Failed Adam startup did not discard its private source namespace");
+    uint64_t heap = VerifyHandoff(vm, output, media, registers, desktop);
+    const auto compiler = VerifyCompiler(vm, dir, output, media, phase);
+    if (!startup)
+      VerifyFixedArea(vm, media, dir, heap, registers, output, desktop, compiler);
+    VerifyUncachedAlias(vm, output);
+    VerifyKernelGlobals(vm, output);
+    VerifyInterrupts(vm, output, registers, startup, desktop);
+    VerifyClock(vm, output, host_bridge, hpet_enabled);
+    VerifyBootDrive(vm, output, media, host_bridge == 0x12378086,
+                    secondary_slave);
+
+    if (startup) {
+      Check(output.find("UnholyOS: opcode resource checks "
+                        "0x0000000000000007\r\n") != std::string::npos,
+            "Opcode resource first load, retry, or cache checks failed");
+      CheckAssertWarning(output);
+      CheckProgramOutput(output, "/DCProbe.HC", dc_output, '1');
+      CheckProgramOutput(output, "/BitmapDiffProbe.HC", "bitmap diff 7F E76D01B74919B2D4\n", '1');
+      CheckProgramOutput(output, "/CaptureProbe.HC", "capture probe 7F\n", '1');
+      CheckProgramOutput(output, "/RasterProbe.HC", raster_output, '1');
+      CheckProgramOutput(output, "/Blot3Probe.HC", blot3_output, '1');
+      CheckProgramOutput(output, "/DepthSpansProbe.HC", depth_spans_output, '1');
+      CheckProgramOutput(output, "/MatrixProbe.HC", matrix_output, '1');
+      CheckProgramOutput(output, "/PenProbe.HC", pen_output, '1');
+      CheckProgramOutput(output, "/ArrowProbe.HC", arrow_output, '1');
+      CheckProgramOutput(output, "/ArcProbe.HC", arc_output, '1');
+      CheckProgramOutput(output, "/SplineProbe.HC", spline_output, '1');
+      CheckProgramOutput(output, "/FloodFillProbe.HC", flood_fill_output, '1');
+      CheckProgramOutput(output, "/SpriteFloodProbe.HC", sprite_flood_output, '1');
+      CheckProgramOutput(output, "/TaskSettingsProbe.HC", task_settings_output,
+                         '1');
+      CheckProgramOutput(output, "/WinScrollProbe.HC", win_scroll_output, '1');
+      CheckProgramOutput(output, "/ScrollControlsProbe.HC", scroll_controls_output,
+                         '1');
+      CheckProgramOutput(output, "/DocRefreshProbe.HC", doc_refresh_output, '1');
+      CheckProgramOutput(output, "/ViewAnglesProbe.HC", view_angles_output, '1');
+      CheckProgramOutput(output, "/MenuProbe.HC", menu_output, '1');
+      CheckProgramOutput(output, "/CursorProbe.HC", cursor_output, '1');
+      CheckProgramOutput(output, "/CursorExcept.HC", "cursor exception 1\n",
+                         '1');
+      CheckProgramOutput(output, "/FunctionPtrProbe.HC", function_ptr_output,
+                         '1');
+      CheckProgramOutput(output, "/FunctionPtrProbe.BIN.Z", function_ptr_output,
+                         '1');
+      CheckProgramOutput(output, "/VariadicProbe.HC", variadic_output, '1');
+      CheckProgramOutput(output, "/VariadicProbe.BIN.Z", variadic_output, '1');
+      CheckProgramOutput(output, "/VariadicPtrProbe.HC", variadic_ptr_output, '1');
+      CheckProgramOutput(output, "/VariadicPtrProbe.BIN.Z", variadic_ptr_output,
+                         '1');
+      CheckProgramOutput(output, "/DocFrame.HC", doc_frame_output, '1');
+      CheckProgramOutput(output, "/DocButton.HC", doc_button_output, '1');
+      CheckProgramOutput(output, "/DirectoryProbe.HC",
+                         "Make Directory:DirProbe\nMake Directory:Sub\nDirectory probe 1FF\n",
+                         '1');
+      CheckProgramOutput(output, "/DirContextProbe.HC",
+                         "Make Directory:DirScope\nMake Directory:Nested\nDir context FF\n",
+                         '1');
+      CheckProgramOutput(output, "/FileStreamProbe.HC", "File stream probe 3FF\n",
+                         '1');
+      CheckProgramOutput(output, "/FileCopyProbe.HC", file_copy_output, '1');
+      CheckProgramOutput(output, "/Doc/QueueProbe.HC", "Queue probe FF\n", '1');
+      CheckProgramOutput(output, "/QueueProbe.BIN.Z", "Queue probe FF\n", '1');
+      CheckProgramOutput(output, "/MathHelpersProbe.HC", math_helpers_output,
+                         '1');
+      CheckProgramOutput(output, "/MathHelpersProbe.BIN.Z", math_helpers_output,
+                         '1');
+      CheckProgramOutput(output, "/MusicPrecision.HC", music_precision_output,
+                         '1');
+      CheckProgramOutput(output, "/MusicPrecision.BIN.Z", music_precision_output,
+                         '1');
+      CheckTextProbes(output, string_probes);
+      CheckProgramOutput(output, "/FifoProbe.HC", "FIFO probe 1FF\n", '1');
+      Check(output.find("UnholyOS: FIFO heap cleanup 0x0000000000000001") !=
+            std::string::npos, "FIFO allocations leaked");
+      CheckProgramOutput(output, "/TimeClockProbe.HC", time_clock_output, '1');
+      CheckProgramOutput(output, "/FileOperationsProbe.HC", file_operations_output, '1');
+      CheckProgramOutput(output, "/MemberMetaProbe.HC", "Member metadata 7F\n", '1');
+      CheckProgramOutput(output, "/ClassMeta.HC", class_meta_output, '1');
+      CheckProgramOutput(output, "/MemSetProbe.HC", "Memory set probe 3FF\n", '1');
+      CheckProgramOutput(output, "/ClassReportProbe.HC", class_report_output, '1');
+      CheckProgramOutput(output, "/LastClassProbe.HC", last_class_output, '1');
+      CheckProgramOutput(output, "/LastClassProbe.BIN.Z", last_class_output, '1');
+      CheckProgramOutput(output, "/DateOffsetProbe.HC",
+                         "date fraction EE4120D\n"
+                         "date local 02/29/24 00:00:00 utc B47ECC0000000\n"
+                         "date negative 02/29/24 00:00:00 utc B47ED40000000\n"
+                         "Date offset 3FF\n", '1');
+      CheckProgramOutput(output, "/DocBinLinkProbe.HC", "Doc bin links 1F\n",
+                         '1');
+      CheckProgramOutput(output, "/SpriteProbe.HC", "sprite bitmap 12546 0 0 4\n",
+                         '1');
+      CheckProgramOutput(output, "/DocCallback.HC", doc_callback_output, '1');
+      CheckTry(output);
+      if (output.find("UnholyOS: document callback propagation 0x0000000000000001") ==
+          std::string::npos)
+        throw std::runtime_error("DolDoc callback exception did not propagate");
+      CheckProgramOutput(output, "/ScreenProbe.HC", screen_output, '1');
+      CheckFontText(output);
+      CheckProgramOutput(output, "/PaletteProbe.HC",
+                         "palette tables 8 AAAA55550000 777777777777 12 BROWN LTRED\n"
+                         "palette start 0 AAAA55550000 FFFFFFFFFFFF\n"
+                         "palette gray 16 75D675D675D6\n"
+                         "palette channels CF3C 5555 1040 0\n"
+                         "palette yellow FFFFFFFF0000\n"
+                         "palette restored FFFFFFFFFFFF AAAA\n", '1');
+      CheckProgramOutput(output, "/MouseProbe.HC",
+                         "mouse ready 168 131 80 1 1 4\n"
+                         "mouse msg 4 170 154 0 0\n"
+                         "mouse msg 5 170 154 1 0\n"
+                         "mouse msg 6 170 154 0 0\n"
+                         "mouse msg 9 170 154 0 1\n"
+                         "mouse msg 10 170 154 0 0\n"
+                         "mouse wheel ready\n"
+                         "mouse wheel -1\n"
+                         "mouse wheel back\n"
+                         "mouse irq 1\n"
+                         "mouse snap 168 152 171 157\n"
+                         "mouse double ready\n"
+                         "mouse double 7 160 160\n"
+                         "mouse double 8 160 160\n", '1');
+      CheckProgramOutput(output, "/KeyboardProbe.HC",
+                         "kbd map 21E 41E 33 0 130\n"
+                         "kbd empty 0\n"
+                         "kbd wait key\n"
+                         "kbd key 0 000000C800000048\n"
+                         "kbd wait char\n"
+                         "kbd char 65 0000021E0000021E\n"
+                         "kbd irq 1\n", '1');
+      constexpr std::string_view msg_loop =
+          "CMD:02 ARG1:00000062 ARG2:0000003000000030\n"
+          "CMD:03 ARG1:00000062 ARG2:0000013000000130\n"
+          "CMD:02 ARG1:00000000 ARG2:0000022A0000022A\n"
+          "CMD:02 ARG1:00000043 ARG2:0000022E0000022E\n"
+          "CMD:03 ARG1:00000043 ARG2:0000032E0000032E\n"
+          "CMD:03 ARG1:00000000 ARG2:0000012A0000012A\n"
+          "CMD:02 ARG1:00000000 ARG2:000000CD0000004D\n"
+          "CMD:03 ARG1:00000000 ARG2:000001CD0000014D\n"
+          "CMD:02 ARG1:00000000 ARG2:0000003A0000003A\n"
+          "CMD:03 ARG1:00000000 ARG2:0000113A0000113A\n"
+          "CMD:03 ARG1:00000000 ARG2:0000117A0000117A\n"
+          "CMD:03 ARG1:00000000 ARG2:0000117A0000117A\n"
+          "CMD:02 ARG1:00000044 ARG2:0000102000001020\n"
+          "CMD:03 ARG1:00000044 ARG2:0000112000001120\n"
+          "CMD:02 ARG1:00000000 ARG2:0000103A0000103A\n"
+          "CMD:03 ARG1:00000000 ARG2:0000013A0000013A\n"
+          "CMD:03 ARG1:00000000 ARG2:0000017A0000017A\n"
+          "CMD:03 ARG1:00000000 ARG2:0000017A0000017A\n"
+          "CMD:02 ARG1:00000064 ARG2:0000002000000020\n"
+          "CMD:03 ARG1:00000064 ARG2:0000012000000120\n"
+          "CMD:02 ARG1:0000001B ARG2:0000000100000001\n";
+      Check(output.find(msg_loop) != std::string::npos &&
+                output.find("UnholyOS: finished /MsgLoop.HC, checks "
+                            "0x0000000000000001") != std::string::npos,
+            "The original message loop did not match TempleOS");
+      Check(output.find("StartOS.HC size 0x0000000000000486, hash "
+                        "0x68b531597d446b26") != std::string::npos,
+            "The guest did not expand StartOS.HC.Z to the expected source");
+      Check(output.find("source lexer 0x8676a65fcd40fc3d, "
+                        "lexer flags 0xbf6dea4d260e4444") != std::string::npos,
+            "The source lexer token stream differed from TempleOS");
+      Check(output.find("source directives 0x488c2a2299a5649f "
+                        "0x3c00b321bf773ea3, heap 0x0000000000000001, "
+                        "symbols 0x0000000000000001") != std::string::npos,
+            "The compiler source directive probe did not match TempleOS");
+      Check(output.find("DolDoc source 0x5bdc53a30085a3c4, "
+                        "text 0x22cc259f6558ab8f, sprite 0xc37e51fd8b8a58ba, "
+                        "heap 0x0000000000000001") != std::string::npos,
+            "The DolDoc source probe did not match TempleOS");
+      Check(output.find("native expressions 0x000000000000002a, "
+                        "hash 0x452a7a6d75541fd2, heap 0x0000000000000001, "
+                        "rejected 0x0000000000000001") != std::string::npos &&
+                output.find(R"(WARNING: Assert Failed "INT:1" )"
+                            "/ExpressionProbe.HC,21 1 + 2 * 3;") != std::string::npos,
+            "The native expression probe did not match TempleOS");
+      Check(output.find("native functions 0x000000000000001b, hash "
+                        "0x6ebe7d79f6232350, checks "
+                        "0x000000000000000f") != std::string::npos,
+            "The native HolyC function results or stack ABI differed");
+      constexpr std::string_view print_output =
+          "123.45679M\n12.345000K\n123456.79K\n12.345000K\n\n"
+          "With the ',' flag:\n123,456.8K\n 12.345,0K\n\n"
+          "Floating Point:\n1.2345678900000m\n12.345000000000K\n"
+          "        1234.57\xe6\n 12345000000.00\xe6\n\n"
+          "xxxxxxxxxxxxxxxxxxxxxxxxx\nyyyyyyyyyyyyyyyyyyyyyyyyy\nzzzz\n\n";
+      CheckProgramOutput(output, "/Print.HC", print_output, '1');
+      CheckProgramOutput(output, "/PrintSourceProbe.HC",
+                         "join ab 1 2  -2.50\nparen 7 kept %\nraw B\n"
+                         "100% raw\norder 21\n");
+      CheckProgramOutput(output, "/StreamProbe.HC",
+                         "load 1 0\nstream 87 77 11 46\n", '1');
+      Check(output.find("source file result 0x00000000000000a4") !=
+                    std::string::npos &&
+                output.find("stream checks 0x000000000000000f") !=
+                    std::string::npos,
+            "The source file result or compile-time stream cleanup failed");
+      CheckProgramOutput(output, "/MemoryProbe.HC",
+                         "grid 12 -280 2 1100000\nptr 2 2 24 8\n"
+                         "local 5492 narrow 255\nbyte -1 187 255 -1\n"
+                         "cast 0123456789ABCDF1 -15 CDF1 3FF0000000000000\n"
+                         "text ABC B byte -1\n", '1');
+      CheckProgramOutput(output, "/SubIntAccess.HC",
+                         "q\t\t=FEDCBA9876543210\nq.i16[2]\t=FFFFFFFFFFFFBA98\n"
+                         "q.u8[5]\t\t=00000000000000BA\n"
+                         "q.i32[1].u8[2]\t=00000000000000DC\n"
+                         "q.i32[0].i8[1]\t=0000000000000032\n", '1');
+      Check(output.find("memory type checks 0x000000000000000f") !=
+                std::string::npos,
+            "Typed memory declarations, result types, or heap cleanup failed");
+      CheckProgramOutput(output, "/AggregateProbe.HC",
+                         "node 9 1 -3 7\nclass 9 1 11 9 127\n"
+                         "union 6 1 5 5678 EF B2 A1B2\n"
+                         "init 12 1 12 18 one two\narray 24 60 4 hi!\n"
+                         "omitted 0 0\nlocal 274 static 33\nstatic 34\n", '1');
+      Check(output.find("aggregate checks 0x000000000000000f") !=
+                std::string::npos,
+            "Class initialization, forward declaration, or cleanup failed");
+      CheckProgramOutput(output, "/CompoundProbe.HC",
+                         "alias 33\norder 12 store 33\nchain 29\nmath 29 15 1\n"
+                         "byte -127\nbyte store -127 shift 60\n"
+                         "bits BC\nbits B0\nbits A2\nbits 288\nbits store 88\n"
+                         "pointer 13\npointer 33\nfloat 15.00\nfloat 2.25\n"
+                         "float 1.12\nmixed 27\nsigned shift -2\n"
+                         "signed divide -5\nfloat shift 4\nfloat bits -1.00\n"
+                         "narrow runtime 129\nnarrow store -127\n", '1');
+      Check(output.find("compound checks 0x0000000000000001") !=
+                std::string::npos,
+            "Invalid compound assignment published a symbol or leaked memory");
+      Check(output.find("Unresolved Reference:LoadProbe") != std::string::npos,
+            "The caller import was not deferred");
+      Check(output.find("TOSB probe 0x0000000000000028, caller "
+                        "0x000000000000001c, relocated 0x0000000000000001, "
+                        "aligned 0x0000000000000001, kernel copy "
+                        "0x0000000000000001, heap value "
+                        "0x0000000000000028") != std::string::npos,
+            "The guest did not run both native TOSB fixtures");
+      Check(output.find("runtime probe 0x00000000000000ff") !=
+                std::string::npos,
+            "The native HolyC runtime probe did not pass all checks");
+      Check(output.find("file probe 0x000000000000007f") != std::string::npos,
+            "The native HolyC file probe did not pass all checks");
+      Check(output.find("write probe 0x000000000000007f") != std::string::npos,
+            "The native HolyC file-write probe did not pass all checks");
+      Check(output.find("exception probe 0x000000000000007f") !=
+                    std::string::npos &&
+                output.find("Except:Print:0x") != std::string::npos &&
+                output.find("Except:Leaf:") == std::string::npos,
+            "The native HolyC exception probe did not pass all checks");
+      Check(
+          output.find("format probe 0x00000000000001ff") != std::string::npos &&
+              output.find("FORMAT-PRINT abc:29\nTAB\n") != std::string::npos &&
+              output.find("ERROR: FORMAT-ERR 7E\n") != std::string::npos &&
+              output.find("WARNING: FORMAT-WARN xy\n") != std::string::npos &&
+              output.find(
+                  "ERROR: Undefined Define: 'ST_FORMAT_PROBE_MISSING'.\n") !=
+                  std::string::npos &&
+              output.find("FORMAT-SILENT") == std::string::npos &&
+              output.find("SILENT!") == std::string::npos,
+          "The native HolyC formatter probe did not pass all checks");
+      Check(output.find("hash probe 0x000000000000003f") != std::string::npos &&
+                output.find("Unresolved Reference:HashTargetFn") !=
+                    std::string::npos &&
+                output.find("Unresolved Reference:HashTargetVar") !=
+                    std::string::npos &&
+                output.find("UnholyOS: typed imports resolved") !=
+                    std::string::npos,
+            "The native HolyC symbol probe did not pass all checks");
+      Check(output.find("document probe 0x000000000000007f") !=
+                    std::string::npos &&
+                output.find("DOC-LINE\n") != std::string::npos,
+            "The native HolyC document probe did not pass all checks");
+      Check(output.find("compiler runtime probe 0x000000000000003f") !=
+                    std::string::npos &&
+                output.find("RAW-LOCATION.HC,0027\n") != std::string::npos,
+            "The native HolyC compiler runtime probe did not pass all checks");
+      auto isolated = output.find("UnholyOS: AOT symbols isolated");
+      Check(output.find("cmp compile 0\n") != std::string::npos &&
+                output.find("cmp reject 2\n") != std::string::npos &&
+                output.find("cmp print 0\n") != std::string::npos &&
+                isolated != std::string::npos &&
+                output.find("UnholyOS: AOT source map") != std::string::npos &&
+                output.find("$LK,\"CmpProbeSum\",A=\"FL:::/CmpProbe.PRJ.Z,") !=
+                    std::string::npos &&
+                output.find("cmp module 32 ready\n") != std::string::npos &&
+                output.find("cmp module 32 ready\n") > isolated &&
+                output.find("UnholyOS: AOT result 0x0000000000000020") !=
+                    std::string::npos,
+            "Guest Cmp failed to build or load the HolyC module");
+      CheckProgramOutput(output, "/CmpPrint.BIN.Z", print_output, '1');
+      if (std::string_view(memory) == "512")
+        fs::copy_file(CaptureGuestFile(vm, dir, output, "CmpOutput.BIN.Z"),
+                      iso.parent_path() / "CmpOutput.BIN.Z",
+                      fs::copy_options::overwrite_existing);
+      Check(output.find("native link build 0 0\n") != std::string::npos &&
+                output.find("Unresolved Reference:NativeLinkAdd") !=
+                    std::string::npos &&
+                output.find("Unresolved Reference:NativeLinkBias") !=
+                    std::string::npos &&
+                output.find("native link 34\n") != std::string::npos &&
+                output.find("native late build 0\n") != std::string::npos &&
+                output.find("Unresolved Reference:NativeLateFn") !=
+                    std::string::npos &&
+                output.find("Unresolved Reference:NativeLateData") !=
+                    std::string::npos &&
+                output.find("native late 34\n") != std::string::npos &&
+                output.find("UnholyOS: AOT system alias matched") !=
+                    std::string::npos &&
+                output.find("UnholyOS: extern and import rejection matched") !=
+                    std::string::npos,
+            "Guest-built imports or extern declarations failed to link");
+      CheckProgramOutput(output, "/ImportExtern.HC",
+                         "native extern 15 34 49\nnative extern date 1\n", '1');
+      if (std::string_view(memory) == "512")
+        for (auto *name : {"ImportCaller.BIN.Z", "ImportProvider.BIN.Z"})
+          fs::copy_file(CaptureGuestFile(vm, dir, output, name),
+                        iso.parent_path() / name,
+                        fs::copy_options::overwrite_existing);
+      Check(
+          output.find("asm build 0 0 0 0 0 0 0\n") != std::string::npos &&
+              output.find("UnholyOS: asm rejected unresolved local") !=
+                  std::string::npos &&
+              output.find("UnholyOS: asm opcode modes and alignment matched") !=
+                  std::string::npos,
+          "Guest assembly build, label cleanup, or opcode check failed");
+      CheckProgramOutput(output, "/DivByHand.HC", "123456/10=12345\n", '1');
+      CheckProgramOutput(output, "/AsmHelloWorld.HC",
+                         "0A Hello World\n09 Hello World\n08 Hello World\n"
+                         "07 Hello World\n06 Hello World\n05 Hello World\n"
+                         "04 Hello World\n03 Hello World\n02 Hello World\n"
+                         "01 Hello World\n", '1');
+      CheckProgramOutput(output, "/MulByHand.HC",
+                         "2*7   =0xE\n100*10=0x3E8\n"
+                         "0x0123466789ABCDEF*0x1000001=0x000000000001234568ACF13578ABCDEF\n", '1');
+      CheckProgramOutput(output, "/PutDec.HC", "122333221\n", '1');
+      CheckProgramOutput(
+          output, "/AsmAndC3.HC",
+          "Meaning of life:42\nMeaning of life:42\nMeaning of life:42\n", '1');
+      CheckProgramOutput(output, "/InlineAsmProbe.HC",
+                         "inline import\ninline asm 42\ninline counters 1\n",
+                         '1');
+      CheckProgramOutput(output, "/InlineAsmProbe.BIN.Z",
+                         "inline import\ninline asm 42\ninline counters 1\n",
+                         '1');
+      Check(
+          output.find("UnholyOS: goto rejected missing and duplicate labels") !=
+              std::string::npos,
+          "Compiler accepted an invalid goto label");
+      CheckProgramOutput(output, "/GotoProbe.HC", "goto 42 5\n", '1');
+      CheckProgramOutput(output, "/GotoProbe.BIN.Z", "goto 42 5\n", '1');
+      Check(output.find("UnholyOS: opcode table mode bytes matched") !=
+                std::string::npos,
+            "Opcode table emitted unexpected mode prefixes");
+      std::ostringstream buzz_fizz;
+      buzz_fizz << std::hex << std::uppercase << std::setfill('0');
+      for (unsigned n = 1; n <= 100; n++) {
+        buzz_fizz << std::setw(16) << n << ' ';
+        if (n % 6 == 0)
+          buzz_fizz << "FIZZ ";
+        if (n % 7 == 0)
+          buzz_fizz << "BUZZ ";
+        buzz_fizz << '\n';
+      }
+      CheckProgramOutput(output, "/BuzzFizz.HC", buzz_fizz.str(), '1');
+      CheckProgramOutput(output, "/OpcodeProbe.HC", "opcode table 42 2 2 42\n",
+                         '1');
+      CheckProgramOutput(output, "/OpcodeProbe.BIN.Z",
+                         "opcode table 42 2 2 42\n", '1');
+      for (const char *msg :
+           {"UnholyOS: JIT branch values and bytes matched",
+            "UnholyOS: AOT branch values and bytes matched",
+            "UnholyOS: short and near branch imports matched",
+            "UnholyOS: short branches rejected out-of-range targets",
+            "Branch out of range at line:"})
+        Check(output.find(msg) != std::string::npos,
+              "Assembly branch values, bytes, or range checks differed");
+      constexpr std::string_view listing =
+          "                        00000000 _ASM_LIST_VALUES::\n"
+          "B8 0000002A             00000000 \tMOV RAX,42\n"
+          "                        00000000   RET\n"
+          "C3                      00000005 \n"
+          "                        00000005   // Values use both byte and "
+          "scalar columns.\n"
+          "AB 00                   00000006   DU8 0xAB,0;\n"
+          "34 12                   00000008   DU16 0x1234;\n"
+          "11223344                0000000A   DU32 0x11223344;\n"
+          "1122334455667788        0000000E   DU64 0x1122334455667788;\n"
+          "                        0000000E   NOLIST\n"
+          "                        00000017 _ASM_LIST_TAIL::\n"
+          "90 90 90 90 90 90 90 90 \n"
+          "90 90                   00000017   DU8 10 DUP (0x90);\n"
+          "EB DD                   00000021   JMP @@done\n"
+          "00                      00000023   DU8 0;\n"
+          "                        00000024 @@done:\n"
+          "                        00000024   RET\n"
+          "C3 ";
+      CheckProgramOutput(output, "/AsmListingProbe.HC", listing, '1');
+      auto cmp_listing = "UnholyOS: executing listing Cmp\r\n" +
+                         std::string(listing) + "Errs:0 Warns:0 ";
+      Check(output.find(cmp_listing) != std::string::npos &&
+                output.find("UnholyOS: listed module returned 42") !=
+                    std::string::npos,
+            "DolDoc assembly listing or the loaded code differed");
+      CheckProgramOutput(
+          output, "/AsmListingScope.HC",
+          "44 33 22 11             0000FFFC   DU32 0x11223344;\n"
+          "1122334455667788        00010000   DU64 0x1122334455667788;\n"
+          "                        00010000   NOLIST\n"
+          "90 B8 0000002F             00000000     MOV RAX,47\n"
+          "                        00000000     NOP\n"
+          "90                      00000005     NOLIST\n"
+          "inline listing 47\n",
+          '1');
+      CheckProgramOutput(output, "/SoundProbe.HC",
+                         "sound notes 0000000000000000 407B800000000000 "
+                         "407EDE22007F791A 4029F4E00A91D08E\n"
+                         "sound keys 0 60 60 1 127\n",
+                         '1');
+      for (const char *msg :
+           {"UnholyOS: beeps completed and stopped",
+            "UnholyOS: speaker gate, mute and reset matched",
+            "UnholyOS: sound event queue and default format matched"})
+        Check(output.find(msg) != std::string::npos,
+              "The speaker, timing, or sound event recording failed");
+      VerifyAU(vm, dir, output);
+      VerifyMusic(vm, dir, output);
+      CheckProgramOutput(output, "/FixedAsm.HC", "fixed jit 1 42\n", '1');
+      CheckProgramOutput(output, "/FixedImage.BIN", "fixed load 42\n", '1');
+      Check(output.find("UnholyOS: invalid ORG left the destination intact") !=
+                std::string::npos,
+            "Invalid ORG modified its destination or published a symbol");
+      Check(output.find(
+                "UnholyOS: BINFILE checked missing file and terminator") !=
+                std::string::npos,
+            "BINFILE missing-file or terminator behavior changed");
+      Check(
+          output.find(
+              "UnholyOS: rejected malformed fixed image before copying") !=
+              std::string::npos,
+          "Invalid fixed image modified its destination or published a symbol");
+      Check(output.find("switch build 0\n") != std::string::npos &&
+                output.find("UnholyOS: switch rejected duplicate case") !=
+                    std::string::npos,
+            "Guest switch build or duplicate case check failed");
+      CheckProgramOutput(output, "/NullCase.HC",
+                         "Zero\nOne\nTwo\nThree\nTen\nEleven\n", '1');
+      CheckProgramOutput(output, "/SubSwitch.HC",
+                         "Zero [One] Two [Three] Four [Five] \n", '1');
+      for (const char *name : {"/SwitchProbe.HC", "/SwitchProbe.BIN.Z"})
+        CheckProgramOutput(output, name, "switch 12 2 -1 99 17 34\n", '1');
+      for (const char *name : {"/SchedulerProbe.HC", "/SchedulerProbe.BIN.Z"})
+        CheckProgramOutput(output, name, "sched 1234 1 1 1 1\n", '1');
+      for (const char *name : {"/JobProbe.HC", "/JobProbe.BIN.Z"})
+        CheckProgramOutput(output, name,
+                           "jobs masks 2 65 3 30 0 0 0\n"
+                           "jobs result 42 47 1 77 22\n"
+                           "jobs servant 93 0\n", '1');
+      Check(output.find("UnholyOS: dead tasks reaped") != std::string::npos,
+            "Terminated tasks remain in the scheduler queues");
+      CheckProgramOutput(output, "/DivByHand.BIN.Z", "123456/10=12345\n", '1');
+      CheckProgramOutput(output, "/AsmProbe.BIN.Z",
+                         "asm import\nasm result 42\n", '1');
+      if (std::string_view(memory) == "512") {
+        for (auto *name :
+             {"AsmProbe.BIN.Z", "DivByHand.BIN.Z", "InlineAsmProbe.BIN.Z",
+              "GotoProbe.BIN.Z", "SwitchProbe.BIN.Z", "OpcodeProbe.BIN.Z",
+              "FixedImage.BIN", "AsmBranchProbe.BIN.Z",
+              "AsmBranchImport.BIN.Z", "AsmListingProbe.BIN.Z",
+              "SchedulerProbe.BIN.Z", "JobProbe.BIN.Z", "SoundRecord.BIN.Z"})
+          fs::copy_file(CaptureGuestFile(vm, dir, output, name),
+                        iso.parent_path() / name,
+                        fs::copy_options::overwrite_existing);
+        constexpr struct
+        {
+          const char *name;
+          size_t size;
+          uint64_t hash;
+        } graphics_files[]{
+            {"DCProbe.GR.Z", 118, 0x1F9B24E015B471C5},
+            {"RasterProbe.GR.Z", 137, 0x707AB6E911CC6482},
+        };
+        for (const auto &expected : graphics_files) {
+          auto path = CaptureGuestFile(vm, dir, output, expected.name);
+          const auto archive = FileRead(path);
+          uint64_t hash = 0xCBF29CE484222325;
+          for (uint8_t byte : archive)
+            hash = (hash ^ byte) * 0x100000001B3;
+          Check(archive.size() == expected.size && hash == expected.hash,
+                "The GR.Z disk file differs from pinned TempleOS");
+          fs::copy_file(path, iso.parent_path() / expected.name,
+                        fs::copy_options::overwrite_existing);
+        }
+      }
+      VerifyGuestISO(qemu, vm, dir, iso, kernel, memory, output);
+      vm.ResetDeadline(5s);
+      if (std::string_view(memory) == "4608") {
+        std::smatch address;
+        Check(std::regex_search(output, address,
+                                std::regex(R"(heap address (0x[0-9a-f]+))")) &&
+                  std::stoull(address[1].str(), nullptr, 16) >= (1ULL << 32),
+              "The module's data allocation did not use RAM above 4 GiB");
+      }
+    }
+    if (desktop && !startup && std::string_view(machine) == "pc" &&
+        std::string_view(memory) == "512" && !secondary_slave) {
+      vm.Command(R"({"execute":"cont"})");
+      DriveUserTask(vm, dir, output);
+    }
+    vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
+               screen.string() + R"("}})");
+    VerifyVGA(screen);
+    vm.Command(R"({"execute":"quit"})");
+    std::cout << "QEMU " << machine << " with " << memory << " MiB\n" << output;
+    if (desktop)
+      std::cout
+          << "Verified RedSea, BIOS handoff, long mode, VGA, kernel "
+             "tables, interrupt gates, PIT, PCI, and the boot DVD.\n"
+          << (startup
+                  ? "Verified StartOS.HC expansion, native HolyC compilation, "
+                    "TOSB execution, runtime calls, and guest-built ISO "
+                    "contents.\n"
+                  : "Verified Adam startup, allocator pools, and device "
+                    "memory.\n");
+    else
+      std::cout
+          << "Verified BIOS handoff, long mode, VGA, kernel tables, "
+             "interrupt gates, PIT, PCI, allocator pools, and device memory.\n"
+             "Compiler startup stopped before Adam graphics and terminal tasks.\n";
+  } catch (...) {
+    std::cerr << ReadText(serial) << ReadText(dir / "qemu.log");
+    std::error_code ignored;
+    fs::remove_all(dir, ignored);
+    throw;
+  }
+  fs::remove_all(dir);
+}
+
+static void TestCompilerFailures(const char *qemu, const fs::path &iso,
+                                  const fs::path &kernel)
+{
+  const auto original = FileRead(iso);
+  const auto media = VerifyMedia(iso, kernel);
+  const auto directory = FindRedSeaEntry(original, media.root, "Compiler");
+  const auto compiler_dir = ReadLE(original, directory + 40, 8);
+  const auto module_entry = FindRedSeaEntry(original, compiler_dir, "Compiler.BIN");
+  const auto opcode_entry = FindRedSeaEntry(original, compiler_dir, "OpCodes.DD");
+  const auto module_start = ReadLE(original, module_entry + 40, 8) * 512;
+  const auto opcode_start = ReadLE(original, opcode_entry + 40, 8) * 512;
+  const auto adam_entry = FindRedSeaEntry(original, media.root, "Adam");
+  const auto adam_dir = ReadLE(original, adam_entry + 40, 8);
+  const auto taskrep_entry = FindRedSeaEntry(original, adam_dir, "TaskRep.HC");
+  const auto taskrep_start = ReadLE(original, taskrep_entry + 40, 8) * 512;
+  struct CCase
+  {
+    const char *name;
+    CBootPhase phase;
+  };
+  constexpr CCase cases[]{
+      {"missing-module", CBootPhase::CompilerUnavailable},
+      {"corrupt-module", CBootPhase::CompilerInvalid},
+      {"missing-export", CBootPhase::CompilerMissingExport},
+      {"invalid-export", CBootPhase::CompilerInvalidExport},
+      {"unresolved-import", CBootPhase::CompilerUnresolvedImport},
+      {"missing-opcodes", CBootPhase::OpcodeUnavailable},
+      {"malformed-opcodes", CBootPhase::OpcodeInvalid},
+      {"missing-adam-source", CBootPhase::AdamSourceFailed},
+      {"malformed-adam-source", CBootPhase::AdamSourceFailed}};
+  char path[] = "/tmp/unholyos-compiler-failures-XXXXXX";
+  Check(mkdtemp(path), "Cannot create compiler failure-test directory");
+  const fs::path dir = path;
+  try {
+    for (const auto &test : cases) {
+      auto image = original;
+      if (test.phase == CBootPhase::AdamSourceFailed) {
+        if (std::string_view(test.name) == "missing-adam-source") {
+          constexpr std::string_view name = "Unavailable.HC";
+          std::fill(image.begin() + taskrep_entry + 2,
+                    image.begin() + taskrep_entry + 40, 0);
+          std::copy(name.begin(), name.end(), image.begin() + taskrep_entry + 2);
+        } else {
+          // Preserve the extent and the earlier successful source files.
+          constexpr std::string_view malformed = "U0 AdamBad( {";
+          std::copy(malformed.begin(), malformed.end(), image.begin() + taskrep_start);
+          image[taskrep_start + malformed.size()] = 0;
+        }
+      } else if (test.phase == CBootPhase::CompilerUnavailable ||
+          test.phase == CBootPhase::OpcodeUnavailable) {
+        const auto entry = test.phase == CBootPhase::CompilerUnavailable
+                               ? module_entry : opcode_entry;
+        constexpr std::string_view name = "Unavailable.BIN";
+        std::fill(image.begin() + entry + 2, image.begin() + entry + 40, 0);
+        std::copy(name.begin(), name.end(), image.begin() + entry + 2);
+      } else if (test.phase == CBootPhase::OpcodeInvalid) {
+        image[opcode_start] = ';';
+        image[opcode_start + 1] = 0;
+      } else {
+        const auto module = CompilerVariant(media.compiler, test.phase);
+        Check(module.size() == media.compiler.size(),
+              "Compiler failure mutation changed the file extent");
+        std::copy(module.begin(), module.end(), image.begin() + module_start);
+      }
+      const auto variant = dir / (std::string(test.name) + ".iso");
+      std::ofstream file(variant, std::ios::binary);
+      file.write(reinterpret_cast<const char *>(image.data()), image.size());
+      file.close();
+      Check(bool(file), "Could not write private compiler failure image");
+      std::cout << "Compiler failure case: " << test.name << '\n';
+      TestBoot(qemu, variant, kernel, "pc", "512", 0x12378086, true, false,
+                false, test.phase, true);
+    }
+  } catch (...) {
+    std::error_code ignored;
+    fs::remove_all(dir, ignored);
+    throw;
+  }
+  fs::remove_all(dir);
+}
+
+static void VerifyDatabaseRecords(const Bytes &disk)
+{
+  constexpr size_t fat = 2080 * 512, data = 3102 * 512, cluster_bytes = 1024;
+  constexpr uint32_t eoc = 0x0FFFFFF8;
+  constexpr std::string_view alias = "DATABASEDEM";
+  Check(disk.size() == 68699136, "Wrong database disk geometry");
+  auto offset = [](uint32_t cluster) {
+    Check(cluster >= 2 && cluster < 65538, "Invalid database cluster");
+    return data + cluster * cluster_bytes;
+  };
+  auto next = [&](uint32_t cluster) {
+    return uint32_t(ReadLE(disk, fat + cluster * 4, 4)) & 0x0FFFFFFF;
+  };
+  uint32_t first = 0;
+  std::set<uint32_t> visited;
+  for (uint32_t c = 2; c < eoc && !first; c = next(c)) {
+    size_t begin = offset(c);
+    Check(visited.insert(c).second, "Database root chain loops");
+    for (size_t p = begin; p < begin + cluster_bytes; p += 32) {
+      if (!disk[p]) break;
+      if (disk[p] == 0xE5 || (disk[p + 11] & 0x18) ||
+          !std::equal(alias.begin(), alias.end(), disk.begin() + p))
+        continue;
+      Check(ReadLE(disk, p + 28, 4) == 100 * 512,
+            "Wrong on-disk database size");
+      first = uint32_t(ReadLE(disk, p + 20, 2) << 16 |
+                       ReadLE(disk, p + 26, 2));
+      break;
+    }
+  }
+  Check(first != 0, "Missing on-disk database entry");
+  Bytes actual;
+  visited.clear();
+  uint32_t c = first;
+  for (size_t i = 0; i < 50; ++i) {
+    size_t begin = offset(c);
+    Check(visited.insert(c).second, "Database allocation chain loops");
+    actual.insert(actual.end(), disk.begin() + begin,
+                  disk.begin() + begin + cluster_bytes);
+    c = next(c);
+  }
+  Check(c >= eoc, "Database allocation chain has wrong length");
+  Bytes expected(100 * 512, 0);
+  auto record = [&](size_t n, std::string_view name, std::string_view address) {
+    std::copy(name.begin(), name.end(), expected.begin() + n * 512);
+    std::copy(address.begin(), address.end(), expected.begin() + n * 512 + 32);
+  };
+  record(7, "Ada", "13 Pine");
+  record(8, "Bob", "45 Elm");
+  Check(actual == expected, "Database record bytes differ from saved forms");
+}
+
+static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
+                              const fs::path &disk,std::string_view profile,
+                              const char *memory,const fs::path &dir)
+{
+  bool text=profile=="text",alt=profile=="alt";
+  Check(text || alt || profile=="default","Unknown kernel configuration profile");
+  fs::create_directories(dir);
+  auto serial=dir/"serial.log";
+  CMonitor vm(qemu,iso,dir,"pc",memory,false,disk);
+  vm.Connect();
+  vm.ResetDeadline(90s);
+  constexpr std::string_view text_marker=
+      "UnholyOS: text mode kernel ready; graphical Adam startup disabled";
+  auto output=vm.WaitSerial(serial,text?text_marker:BOOT_MARKER);
+  auto require=[&](std::string_view marker) {
+    if (output.find(marker)==std::string::npos)
+      throw std::runtime_error("Missing kernel configuration evidence: "+
+                               std::string(marker));
+  };
+  require("UnholyOS: kernel cfg checks 0x00000000000000ff");
+  require(text?"VGA 0x0000000000000000, rows 0x0000000000000019":
+               "VGA 0x0000000000000001, rows 0x000000000000003c");
+  if (alt) {
+    require("mem flag/value 0x0000000000000001/0x000000000000006b");
+    require("heap flag/value 0x0000000000000001/0x00000000000000a5");
+    require("var flag/value 0x0000000000000001/0x000000000000003c");
+    require("var bytes 0x000000003c3c3c3c");
+    require("boot 0x0000000000000055, HD 0x0000000000000044, mounted HD 0x0000000000000001");
+    require("home U:/Account, cache request 0x0000000000008000, cache bytes 0x0000000000007600");
+  } else if (text) {
+    require("mem flag/value 0x0000000000000001/0x0000000000000000");
+    require("heap flag/value 0x0000000000000001/0x0000000000000000");
+    require("var flag/value 0x0000000000000001/0x0000000000000000");
+    require("var bytes 0x0000000000000000");
+    require("boot 0x0000000000000056, HD 0x0000000000000044, mounted HD 0x0000000000000000");
+    require("home V:/Home, cache request 0x0000000000000000, cache bytes 0x0000000000000000");
+    require("raw screen 0x0000000000000000");
+    Check(output.find(BOOT_MARKER)==std::string::npos &&
+          output.find("UnholyOS: text base ")==std::string::npos,
+          "Text mode started the graphical desktop");
+    auto registers=StopAtIdle(vm);
+    std::smatch flags;
+    Check(std::regex_search(registers,flags,std::regex(R"(RFL=([0-9a-f]+))")) &&
+          !(std::stoull(flags[1].str(),nullptr,16)&0x200),
+          "Text mode did not stop with interrupts disabled");
+    constexpr std::string_view message=
+        "Text mode: kernel ready; graphical Adam startup disabled";
+    auto cells=ReadPhysical<message.size()>(vm,0xB8000,'h');
+    for (size_t i=0;i<message.size();i++)
+      Check((cells[i]&0xFF)==uint8_t(message[i]),
+            "Text-mode status does not match VGA text memory");
+  } else {
+    require("mem flag/value 0x0000000000000000/0x0000000000000000");
+    require("heap flag/value 0x0000000000000000/0x0000000000000000");
+    require("var flag/value 0x0000000000000000/0x0000000000000000");
+    require("boot 0x0000000000000054, HD 0x0000000000000043, mounted HD 0x0000000000000001");
+    require("home T:/Home");
+    if (std::string_view(memory)=="512")
+      require("cache request 0x0000000000010370");
+  }
+  if (!text) {
+    require("UnholyOS: text base ");
+    Check(output.find("Could not start the user task")==std::string::npos,
+          "Graphical startup failed");
+  }
+  vm.ResetDeadline(10s);
+  vm.Quit();
+  std::cout << "Kernel configuration " << profile << ", " << memory
+            << " MiB: passed\n" << output;
+}

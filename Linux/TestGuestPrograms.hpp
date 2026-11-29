@@ -1,0 +1,1185 @@
+#pragma once
+
+inline void CCharacterGraphicsTest::RunPrograms()
+{
+  if (music_demo) {
+    vm.ResetDeadline(180s);
+    cmd("I64 mu1=&scrncast.snd_head,mu2=&scrncast.ona;");
+    cmd("I64 mu3=&music.play_note_num;");
+    cmd(R"("Sound MU %X %X %X\n",mu1,mu2,mu3;)");
+    auto [head, ona, note_num] = addresses("MU ", {24, 1, 8});
+    cmd("ScrnCast(1,1);DocClear(,1);");
+    cmd(R"(ExeFile("::/Demo/Snd/OhGreat.HC");)");
+    wait([&](const Cells &cells) {
+      return visible(cells).find("is a god of love.") != std::string::npos;
+    }, "OhGreat did not play its first line", 600);
+    snapshot("music-playing");
+    // The original checks ScanChar between complete verses, not each note.
+    key("x");
+    wait([&](const Cells &cells) {
+      auto screen = visible(cells);
+      return std::regex_search(screen, std::regex(":/Home> *\\n")) &&
+             screen.find("world isn't always nice.") != std::string::npos;
+    }, "OhGreat did not finish the song after a real key", 2400);
+    Check(ReadPhysical<1>(vm, ona, 'b')[0] == 0,
+          "OhGreat left the speaker playing");
+    Check(ReadPhysical<1>(vm, note_num)[0] == 4,
+          "OhGreat did not finish its last phrase");
+    auto node = ReadPhysical<1>(vm, head)[0];
+    auto previous = head;
+    auto last_time = ReadPhysical<1>(vm, head + 16)[0];
+    Bytes notes;
+    std::set<uint64_t> visited;
+    while (node != head) {
+      Check(in_memory(node, 25) && visited.insert(node).second &&
+                notes.size() < 512, "Invalid recorded song queue");
+      auto entry = ReadPhysical<3>(vm, node);
+      Check(entry[1] == previous && entry[2] >= last_time,
+            "Broken song queue or timestamps");
+      notes.push_back(ReadPhysical<1>(vm, node + 24, 'b')[0]);
+      previous = node;
+      last_time = entry[2];
+      node = entry[0];
+    }
+    Check(ReadPhysical<1>(vm, head + 8)[0] == previous && !notes.empty(),
+          "OhGreat did not record a complete sound queue");
+    // One complete verse captured from the pinned TempleOS guest.
+    constexpr uint8_t tones[]{
+      79, 77, 75, 74, 75, 77, 79, 70, 68, 67, 68, 70,
+      79, 77, 75, 74, 75, 77, 79, 70, 68, 67, 68, 70,
+      74, 75, 77, 75, 77, 75, 74, 70, 68, 67, 68, 70,
+      79, 77, 75, 74, 75, 77, 79, 70, 68, 67, 68, 70,
+      79, 77, 75, 74, 75, 77, 79, 70, 68, 67, 68, 70,
+      79, 77, 75, 74, 75, 77, 79, 70, 68, 67, 68, 70,
+      74, 75, 77, 75, 77, 75, 74, 70, 68, 67, 68, 70,
+    };
+    Bytes expected{0, 0};
+    for (auto tone : tones) {
+      expected.push_back(tone);
+      expected.push_back(0);
+    }
+    expected.push_back(0);
+    Check(notes == expected, "OhGreat note events differ from the reference");
+    std::cout << "OhGreat events " << notes.size() << ':';
+    for (auto note : notes) std::cout << ' ' << unsigned(note);
+    std::cout << '\n';
+    std::ofstream out(dir / "music-notes.bin", std::ios::binary);
+    out.write(reinterpret_cast<const char *>(notes.data()), notes.size());
+    out.close();
+    snapshot("music-exit");
+    cmd("ScrnCast(0,1);");
+    cmd(R"("Done Music exit %d\n",7*9;)");
+    wait_text("Music exit 63");
+    return;
+  }
+  if (blot) {
+    cmd(R"("BL %X %X %X\n",gr.dc->body,&Fs->pix_left,&Fs->pix_top;)");
+    auto [pixels, left, top] = addresses("BL ", {640 * 480, 8, 8});
+    cmd("DocClear(,1);DCFill;MsSet(620,460);");
+    cmd(R"(ExeFile("::/Demo/Graphics/Blot.HC");)");
+    wait_text("PRESS A KEY");
+    auto bitmap = [&](std::string name) {
+      auto file = dir / (name + ".raw");
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(pixels) + R"(,"size":307200,"filename":")" +
+                 file.string() + R"("}})");
+      auto bytes = FileRead(file);
+      Check(bytes.size() == 640 * 480, "Incomplete blot drawing");
+      return bytes;
+    };
+    auto drawn = bitmap("blot-drawn");
+    std::array<uint64_t, 256> colors{};
+    uint64_t hash = 0xcbf29ce484222325ULL;
+    for (auto pixel : drawn) {
+      colors[pixel]++;
+      hash = (hash ^ pixel) * 0x100000001b3ULL;
+    }
+    std::cout << "Blot " << std::hex << hash << std::dec << " origin "
+              << ReadPhysical<1>(vm, left)[0] << ' ' << ReadPhysical<1>(vm, top)[0]
+              << " colors " << colors[4] << ' ' << colors[1] << ' ' << colors[14]
+              << ' ' << colors[255] << '\n';
+    Check(colors[4] && colors[1] && colors[14], "Blot did not draw all three colors");
+    Check(hash == 0xed339cb81a835d9dULL && colors[4] == 17188 &&
+              colors[1] == 3556 && colors[14] == 1600 && colors[255] == 284856,
+          "Blot drawing differs from the pinned reference");
+    snapshot("blot-drawn");
+    key("spc");
+    wait([&](const Cells &) {
+      auto data = bitmap("blot-cleared");
+      return std::all_of(data.begin(), data.end(), [](uint8_t c) { return c == 255; });
+    }, "Blot did not clear graphics on exit");
+    wait_text("T:/Home>");
+    cmd("3*21;");
+    wait_text("=63");
+    snapshot("blot-exit");
+    return;
+  }
+  if (screen_capture) {
+    cmd("CBlkDev *scbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+    cmd("scbd->max_blk=4095;BlkDevAdd(scbd,,0,1);HomeSet(\"B:/\");");
+    cmd("Let2Drv('B',0)->drv_let;");
+    wait_text("=66");
+    cmd("CTask *sct=gr.dc->win_task;");
+    cmd(R"("SC %X %X %X\n",gr.dc->body,&sct->pix_left,&sct->pix_top;)");
+    auto [pixels, left, top] = addresses("SC ", {640 * 480, 8, 8});
+    cmd("DocClear(,1);DCFill;MsSet(480,360);");
+    cmd("U8 *scbody=gr.dc->body;");
+    cmd("I64 sci;for(sci=0;sci<8;sci++)MemSet(scbody+156484+sci*640,4,16);");
+    auto bitmap = [&] {
+      auto file = dir / "capture-bitmap.bin";
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(pixels) + R"(,"size":307200,"filename":")" +
+                 file.string() + R"("}})");
+      auto data = FileRead(file);
+      Check(data.size() == 640 * 480, "Incomplete capture overlay");
+      return data;
+    };
+    cmd(R"(ExeFile("::/Demo/Graphics/ScrnCapture.HC");)");
+    wait_text("Capture scrn...");
+    wait_text("PRESS A KEY");
+    snapshot("capture-prompt");
+    key("spc");
+    wait_text("View captured scrn...");
+    snapshot("capture-view-prompt");
+    key("spc");
+    const int x = 324 + int(ReadPhysical<1>(vm, left)[0]);
+    const int y = 244 + int(ReadPhysical<1>(vm, top)[0]);
+    Check(x >= 0 && x + 16 <= 640 && y >= 0 && y + 8 <= 480,
+          "Screen capture rectangle outside window");
+    wait([&](const Cells &) {
+      const auto data = bitmap();
+      if (std::count_if(data.begin(), data.end(), [](uint8_t c) {return c < 16;}) < 10000)
+        return false;
+      for (int j = 0; j < 8; j++)
+        for (int i = 0; i < 16; i++)
+          if (data[(y+j)*640+x+i] != 4)
+            return false;
+      return true;
+    }, "Original capture did not restore the image and test rectangle");
+    snapshot("capture-replay");
+    key("spc");
+    wait([&](const Cells &) {
+      const auto data = bitmap();
+      return std::all_of(data.begin(), data.end(), [](uint8_t c) {return c == 255;});
+    }, "Screen capture did not clear the overlay");
+    wait_text("T:/Home>");
+    cmd(R"(CDC *sd=GRRead("B:/DemoScrnShot");)");
+    cmd(R"("SAVED %d %d %d\n",sd->width,sd->height,sd->body[156484];)");
+    wait_text("SAVED 640 480 4");
+    cmd("DCDel(sd);");
+    snapshot("capture-cleanup");
+    std::cout << "Original ScrnCapture.HC saved, replayed and cleared a GR image\n";
+  }
+  if (desktop == CDesktopTest::SpriteCode) {
+    if (reference) {
+      cmd("I64 spt_n;");
+      cmd(R"(U8 *spt_p=FileRead("::/Demo/Graphics/SpriteText.HC",&spt_n);)");
+      cmd(R"("SPRTSRC %X %X %X\n",spt_p,&spt_n,&spt_p;)");
+      const auto source = addresses("SPRTSRC ", {1, 8, 8});
+      const auto size = ReadPhysical<1>(vm, source[1])[0];
+      Check(size && size < 65536, "Invalid reference SpriteText.HC size");
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(source[0]) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + (dir / "SpriteText.HC").string() + R"("}})");
+      Check(FileRead(dir / "SpriteText.HC") == FileRead("Demo/Graphics/SpriteText.HC"),
+            "SpriteText.HC differs from the original distribution");
+      cmd("Free(spt_p);");
+    }
+    cmd(R"hc(DocClear(,1);ExeFile2("::/Demo/Graphics/SpriteText.HC");0;)hc");
+    const auto output = visible(wait_text("33333333333};"));
+    Check(output.find("ENTIRE SPRITE CODE") != std::string::npos &&
+              output.find("Color{BROWN/DKGRAY};") != std::string::npos &&
+              output.find("Rect{(-77,-6):(156,246)};") != std::string::npos &&
+              output.find("PolyPoint 491 (10,63)") != std::string::npos,
+          ("Original SpriteText.HC did not emit sprite code\n" + output).c_str());
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteCodeProbe.HC"), true);
+    else
+      cmd(R"hc(DocClear(,1);ExeFile2("::/SpriteCodeProbe.HC");0;)hc");
+    const auto report = visible(wait_text("SPRTCODE "));
+    Check(report.find("SPRT ABI 45 16 16 16") != std::string::npos &&
+              report.find("SPRT HDR 17 17 25 17 13 13") != std::string::npos &&
+              report.find("SPRTCODE 13 281 538") != std::string::npos,
+          ("Sprite code output or queued element layout differs\n" + report).c_str());
+    constexpr size_t bytes = 8192;
+    const auto fields = addresses("CODEBUF ", {bytes, 8, 8});
+    const auto file = dir / "sprite-code.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(bytes) +
+               R"(,"filename":")" + file.string() + R"("}})");
+    constexpr uint32_t expected[]{0x4F990E26, 0x9434F9C6};
+    CheckSpriteFrames(FileRead(file), 4096, expected);
+    cmd("Free(sprite_code_report);");
+    std::cout << "Ran the original SpriteText.HC demo\n";
+    return;
+  }
+  if (desktop == CDesktopTest::GrabMouse) {
+    if (reference) {
+      cmd("I64 mouse_src_size;");
+      cmd(R"(U8 *mouse_src=FileRead("::/Adam/AMouse.HC",&mouse_src_size);)");
+      cmd(R"("MOUSESRC %X %X %X\n",mouse_src,&mouse_src_size,&mouse_src;)");
+      const auto source = addresses("MOUSESRC ", {1, 8, 8});
+      const auto size = ReadPhysical<1>(vm, source[1])[0];
+      Check(size && size < 65536, "Invalid reference AMouse.HC size");
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(source[0]) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + (dir / "AMouse.HC").string() + R"("}})");
+      cmd("Free(mouse_src);");
+      upload(fs::absolute("Linux/Fixtures/GrabMouseProbe.HC"), true);
+    } else
+      cmd(R"hc(ExeFile2("::/GrabMouseProbe.HC");0;)hc");
+    const auto result = visible(wait_text("GRABMS "));
+    constexpr size_t bytes = 4 * 32 * 32;
+    const auto fields = addresses("GRABPIX ", {bytes, 8, 8});
+    const auto file = dir / "grab-mouse.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(bytes) +
+               R"(,"filename":")" + file.string() + R"("}})");
+    Check(result.find("GRABMS 7 38") != std::string::npos,
+          ("Unexpected mouse sprite results\n" + result).c_str());
+    constexpr uint32_t expected[]{0x173949B8, 0xE197EF31, 0x317BFD1D,
+                                  0x317BFD1D};
+    CheckSpriteFrames(FileRead(file), 32 * 32, expected);
+    cmd("Free(grab_mouse_pixels);");
+    std::cout << "Drew both grab cursors and the invalid-sprite placeholder\n";
+    return;
+  }
+  if (desktop == CDesktopTest::DocSpriteMesh) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/DocSpriteMeshProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/DocSpriteMeshProbe.HC");0;)hc");
+    const auto result = visible(wait_text("DOCMESH "));
+    constexpr size_t bytes = 5 * 64 * 64;
+    const auto fields = addresses("DMPIX ", {bytes, 8, 8});
+    const auto file = dir / "doc-sprite-mesh.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(bytes) +
+               R"(,"filename":")" + file.string() + R"("}})");
+    Check(result.find("DOCMESH F ") != std::string::npos,
+          ("Unexpected DolDoc sprite mesh results\n" + result).c_str());
+    constexpr uint32_t expected[]{0x67BF1E81, 0x02658651, 0xF147932A,
+                                  0x67BF1E81, 0x67BF1E81};
+    CheckSpriteFrames(FileRead(file), 64 * 64, expected);
+    cmd("Free(doc_mesh_pixels);");
+    std::cout << "Rotated DolDoc meshes and shared depth between sprite entries\n";
+    return;
+  }
+  if (desktop == CDesktopTest::DocSpriteHit) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/DocSpriteHitProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/DocSpriteHitProbe.HC");0;)hc");
+    const auto result = visible(wait_text("Sprite hit "));
+    Check(result.find("Sprite hit 0 49 0 -1 0 -1 0") != std::string::npos,
+          ("Unexpected DolDoc sprite hit results\n" + result).c_str());
+    std::cout << "Matched DolDoc sprite hits, hidden sprites and tag origins\n";
+    return;
+  }
+  if (desktop == CDesktopTest::SpriteInterpolation) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteInterpolationProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/SpriteInterpolationProbe.HC");0;)hc");
+    const auto result = visible(wait_text("GEOMIX "));
+    Check(result.find("GEOMIX 1FF ") != std::string::npos,
+          ("Unexpected sprite interpolation results\n" + result).c_str());
+    constexpr size_t bytes = 6 * 512;
+    const auto fields = addresses("MIXBUF ", {bytes, 8, 8});
+    const auto file = dir / "sprite-interpolation.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(bytes) +
+               R"(,"filename":")" + file.string() + R"("}})");
+    constexpr uint32_t expected[]{0xC9CF37A9, 0xF33D8FC9, 0x44FD4C07,
+                                  0x07040B24, 0x5CA650B5, 0xD1753AC9};
+    CheckSpriteFrames(FileRead(file), 512, expected);
+    cmd("Free(mix_buf);");
+    std::cout << "Interpolated six packed sprite poses\n";
+    return;
+  }
+  if (desktop == CDesktopTest::SpriteGeometry) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteGeometryProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/SpriteGeometryProbe.HC");0;)hc");
+    const auto result = visible(wait_text("GEO "));
+    Check(result.find("GEO 3F0F 6 14336") != std::string::npos,
+          ("Sprite transform state or extent differs from TempleOS\n" + result)
+              .c_str());
+    constexpr size_t frame_size = 128 * 112, pixels = 6 * frame_size;
+    const auto fields = addresses("GEOBUF ", {pixels, 8, 8});
+    const auto bitmap = dir / "sprite-geometry.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(pixels) +
+               R"(,"filename":")" + bitmap.string() + R"("}})");
+    constexpr uint32_t expected[]{0x00B4D6AC, 0x7D0FF540, 0xE69A51CE,
+                                  0x9C2ADCF5, 0x6C93CCBE, 0xDB16463A};
+    CheckSpriteFrames(FileRead(bitmap), frame_size, expected);
+    cmd("Free(geo_buf);");
+    cmd(R"hc(ExeFile2("::/Demo/Graphics/Extents.HC");0;)hc");
+    wait_text("PRESS A KEY");
+    key("spc");
+    const auto extents = visible(wait_text("Y: "));
+    Check(extents.find("X: -11 to 49") != std::string::npos &&
+              extents.find("Y: -12 to 23") != std::string::npos,
+          ("Original Extents.HC reported different bounds\n" + extents)
+              .c_str());
+    if (reference) {
+      cmd("I64 ext_size;");
+      cmd(R"(U8 *ext_src=FileRead("::/Demo/Graphics/Extents.HC",&ext_size);)");
+      cmd(R"("EXTSRC %X %X %X\n",ext_src,&ext_size,&ext_src;)");
+      const auto source = addresses("EXTSRC ", {1, 8, 8});
+      const auto size = ReadPhysical<1>(vm, source[1])[0];
+      Check(size && size < 65536, "Invalid reference Extents.HC size");
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(source[0]) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + (dir / "Extents.HC").string() + R"("}})");
+      Check(FileRead(dir / "Extents.HC") == FileRead("Demo/Graphics/Extents.HC"),
+            "Extents.HC differs from the original distribution");
+      cmd("Free(ext_src);");
+    }
+    std::cout << "Original Extents.HC reported X: -11 to 49 and Y: -12 to 23\n";
+    std::cout << "Verified sprite rotation, extent, and raster conversion\n";
+    return;
+  }
+  if (desktop == CDesktopTest::SpriteText) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteTextProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/SpriteTextProbe.HC");0;)hc");
+    const auto result = visible(wait_text("GRTEXT "));
+    Check(result.find("GRTEXT FF 8 20480") != std::string::npos,
+          ("Sprite text ABI or return values differ from TempleOS\n" + result)
+              .c_str());
+    constexpr size_t frame_size = 160 * 128, pixels = 8 * frame_size;
+    const auto fields = addresses("TEXTBUF ", {pixels, 8, 8});
+    const auto bitmap = dir / "sprite-text.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(pixels) +
+               R"(,"filename":")" + bitmap.string() + R"("}})");
+    constexpr uint32_t expected[]{0xC22B3FC0, 0x76A7B396, 0x08A2F7DC,
+                                  0x61C724D6, 0x03AB0000, 0xF2414248,
+                                  0xADF8A374, 0xD662EB64};
+    CheckSpriteFrames(FileRead(bitmap), frame_size, expected);
+    cmd("Free(text_buf);");
+    std::cout << "Rendered packed text and called the HolyC graphics text APIs\n";
+    return;
+  }
+  if (desktop == CDesktopTest::SpriteCurves) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteCurvesProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/SpriteCurvesProbe.HC");0;)hc");
+    const auto result = visible(wait_text("CURVES "));
+    Check(result.find("CURVES 1FF 9 5120") != std::string::npos,
+          ("Sprite curve layout or state differs from TempleOS\n" + result)
+              .c_str());
+    constexpr size_t frame_size = 80 * 64, pixels = 9 * frame_size;
+    cmd(R"("CURVEBUF %X %X %X\n",curve_buf,&curve_n,&curve_buf;)");
+    const auto fields = addresses("CURVEBUF ", {pixels, 8, 8});
+    const auto bitmap = dir / "sprite-curves.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(pixels) +
+               R"(,"filename":")" + bitmap.string() + R"("}})");
+    constexpr uint32_t expected[]{0x9561FCCA, 0x53A5E4F6, 0x6511B2B7,
+                                  0xA80222DE, 0x318D0FC2, 0x61B1BBF6,
+                                  0x62737AE0, 0x93233775, 0x8CEF14DF};
+    CheckSpriteFrames(FileRead(bitmap), frame_size, expected);
+    cmd("Free(curve_buf);");
+    std::cout << "Rendered nine packed sprite curves and rotated rectangles\n";
+    return;
+  }
+  if (desktop == CDesktopTest::SpriteMesh) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteMeshProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/SpriteMeshProbe.HC");0;)hc");
+    std::string terminal;
+    std::smatch mesh_match, body_match;
+    const std::regex mesh_result(R"(MESH ([0-9]+ [0-9]+ [0-9]+ [0-9]+ [A-F0-9]+))");
+    const std::regex body_result(R"(BODY ([A-F0-9]+ [A-F0-9]+ [A-F0-9]+ [A-F0-9]+))");
+    wait(
+        [&](const Cells &cells) {
+          terminal = visible(cells);
+          if (terminal.find("Compiler Parse Error") != std::string::npos ||
+              terminal.find("Except:Compiler") != std::string::npos)
+            throw std::runtime_error(
+                "Could not compile the sprite mesh probe\n" + terminal);
+          return std::regex_search(terminal, mesh_match, mesh_result) &&
+                 std::regex_search(terminal, body_match, body_result);
+        },
+        "The sprite mesh probe did not finish");
+    const std::string mesh = mesh_match[1].str(), body = body_match[1].str();
+    Check(mesh == "31 60 5 16667 C8C0E04A" &&
+              body == "F33F72AB C8C0E04A DB700F76 B86BDEB6",
+          ("Sprite mesh output differs from TempleOS\n" + terminal).c_str());
+    std::ofstream outcome(dir / "sprite-mesh.txt");
+    outcome << mesh << '\n' << body << '\n';
+    outcome.close();
+    Check(bool(outcome), "Could not save sprite mesh result");
+    constexpr size_t frame_size = 80 * 32, pixels = 5 * frame_size;
+    cmd(R"("MESHBUF %X %X %X\n",mesh_probe_pixels,&mesh_calls,&mesh_winding;)");
+    const auto fields = addresses("MESHBUF ", {pixels, 8, 8});
+    const auto bitmap = dir / "sprite-mesh.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(pixels) +
+               R"(,"filename":")" + bitmap.string() + R"("}})");
+    constexpr uint32_t expected[]{0xC8C0E04A, 0xF33F72AB, 0xC8C0E04A,
+                                  0xDB700F76, 0xB86BDEB6};
+    CheckSpriteFrames(FileRead(bitmap), frame_size, expected);
+    cmd("Free(mesh_probe_pixels);");
+    std::cout << "Mesh " << mesh << "\nBody " << body << '\n';
+    return;
+  }
+  if (desktop == CDesktopTest::MultiProc) {
+    vm.ResetDeadline(180s);
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/MultiProcProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/MultiProcProbe.HC");0;)hc");
+    std::string terminal;
+    std::smatch match;
+    const std::regex result("MP probe ([0-9]+) ([0-9A-F]+) ");
+    wait([&](const Cells &cells) {
+      terminal = visible(cells);
+      if (terminal.find("Except:Compiler") != std::string::npos ||
+          terminal.find("Compiler Parse Error") != std::string::npos)
+        throw std::runtime_error("Could not compile the multicore probe\n" + terminal);
+      return std::regex_search(terminal, match, result);
+    }, "The multicore probe did not finish", 4000);
+    Check(match[2].str() == "FF", ("Multicore check failed\n" + terminal).c_str());
+    unsigned count = std::stoul(match[1].str());
+    std::ofstream outcome(dir / "multicore-count.txt");
+    outcome << count << '\n';
+    outcome.close();
+    Check(bool(outcome), "Could not save multicore count");
+    if (count > 1) {
+      cmd(R"hc(ExeFile2("::/Demo/MultiCore/Lock.HC");0;)hc");
+      const std::string locked = "Correct Cnt:2000000 Actual Cnt:2000000";
+      wait([&](const Cells &cells) {
+        const auto screen = visible(cells);
+        if (screen.find("Except:Compiler") != std::string::npos ||
+            screen.find("Compiler Parse Error") != std::string::npos)
+          throw std::runtime_error("Could not compile original Lock.HC\n" + screen);
+        const auto first = screen.find("Correct Cnt:2000000 Actual Cnt:");
+        return first != std::string::npos &&
+               screen.find(locked, first + 1) != std::string::npos;
+      }, "The original Lock.HC demo did not finish both tests", 4000);
+      std::cout << "Original Lock.HC counted 0x2000000 locked increments\n";
+    }
+    std::cout << "Verified Seth tasks, job results and timers with "
+              << count << " configured CPUs\n";
+    return;
+  }
+  if (desktop == CDesktopTest::ScreenCastVideo) {
+    cmd("CBlkDev *scvbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+    cmd("scvbd->max_blk=131071;BlkDevAdd(scvbd,,0,1);");
+    cmd(R"(Cd("B:/");)");
+    wait_text("B:/>");
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/ScreenCastVideoProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/ScreenCastVideoProbe.HC");0;)hc");
+    const auto result = wait_text("SC video ");
+    Check(visible(result).find("SC video FF ") != std::string::npos,
+          ("Video capture probe failed\n" + visible(result)).c_str());
+    auto save = [&](std::string_view marker, const fs::path &file) {
+      const auto fields = addresses(marker, {1, 8, 8});
+      const auto size = ReadPhysical<1>(vm, fields[1])[0];
+      Check(size > 49 && size <= 307200 * 2 && in_memory(fields[0], size),
+            "Invalid captured movie buffer");
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(fields[0]) + R"(,"size":)" +
+                 std::to_string(size) + R"(,"filename":")" +
+                 file.string() + R"("}})");
+    };
+    cmd(R"("SCMV %X %X %X\n",scv_movie,&scv_movie_size,&scv_movie;)");
+    const auto saved = dir / "screencast.mv";
+    save("SCMV ", saved);
+    auto movie = FileRead(saved);
+    Check(ReadLE(movie, 8, 8) == 0 && ReadLE(movie, 16, 4) == 640 &&
+              ReadLE(movie, 24, 4) == 480 && ReadLE(movie, 28, 4) == 1,
+          "Invalid full frame");
+    const auto packed = ReadLE(movie, 32, 8);
+    Check(movie.size() >= 98 && packed >= 17 && packed <= movie.size() - 81,
+          "The movie should contain a full frame and one delta");
+    const auto full_size = 32 + packed;
+    Check(ReadLE(movie, full_size + 8, 4) == 41 &&
+              ReadLE(movie, full_size + 12, 4) == 31 &&
+              ReadLE(movie, full_size + 16, 4) == 2 &&
+              ReadLE(movie, full_size + 24, 4) == 2 &&
+              ReadLE(movie, full_size + 28, 4) == 1 &&
+              ReadLE(movie, full_size + 32, 8) == movie.size() - full_size - 32 &&
+              ReadLE(movie, full_size, 8) > ReadLE(movie, 0, 8),
+          "Invalid video delta");
+    std::fill_n(movie.begin(), 8, 0);
+    std::fill_n(movie.begin() + full_size, 8, 0);
+    std::ofstream normalized(dir / "screencast-normalized.mv", std::ios::binary);
+    normalized.write(reinterpret_cast<const char *>(movie.data()), movie.size());
+    normalized.close();
+    Check(bool(normalized), "Could not save movie comparison bytes");
+    std::cout << "Captured one full frame and one delta in " << movie.size()
+              << " movie bytes, then deleted the input frames\n";
+    vm.ResetDeadline(240s);
+    cmd("SCVSplit;0;");
+    const auto split = wait(
+        [&](const Cells &cells) {
+          return visible(cells).find("SC split ") != std::string::npos;
+        },
+        "Movie split did not finish", 6000);
+    Check(visible(split).find("SC split 7 ") != std::string::npos,
+          ("Incorrect movie split\n" + visible(split)).c_str());
+    cmd(R"("SCKF %X %X %X\n",scv_keyframe,&scv_keyframe_size,&scv_keyframe;)");
+    save("SCKF ", dir / "screencast-keyframe.mv");
+    std::cout << "Split the movie at the reference limit and rebuilt its next keyframe\n";
+    if (!reference) {
+      cmd("SCVWriteFailure;0;");
+      const auto failure = wait_text("\n SC failure ");
+      Check(visible(failure).find("\n SC failure 7 ") != std::string::npos,
+            ("Failed video writes damaged the recording\n" + visible(failure)).c_str());
+      std::cout << "Preserved the video base and inputs after failed writes\n";
+    }
+    return;
+  }
+  if (desktop == CDesktopTest::NativeSourceMap) {
+    if (reference) {
+      const auto fixture = fs::absolute("Linux/Fixtures/NativeSourceMapProbe.HC");
+      upload(fixture, false, false);
+      cmd("FileWrite(\"B:/NativeSourceMapProbe.HC\",cgprobe," +
+          std::to_string(fs::file_size(fixture)) + ");");
+      cmd(R"hc(ExeFile2("B:/NativeSourceMapProbe.HC");0;)hc");
+    } else
+      cmd(R"hc(ExeFile2("::/NativeSourceMapProbe.HC");0;)hc");
+    cmd(reference ? "NativeMapProbe(TRUE);0;" : "NativeMapProbe;0;");
+    const auto result = visible(wait_text("\n Native boot maps "));
+    Check(result.find("\n Native boot maps F") != std::string::npos,
+          ("Boot source map lookup failed\n" + result).c_str());
+    cmd("NativeMapOpen;0;");
+    const auto source = reference ? "I64 Cmp(U8 *filename" : "CExeResult ExePutS(";
+    wait_text(source);
+    snapshot("native-map-editor");
+    key("shift-esc");
+    wait_text("\n Native source editor 1");
+    wait([&](const Cells &cells) {
+      const auto screen = visible(cells);
+      return screen.find(source) == std::string::npos &&
+             screen.find(prompt) != std::string::npos;
+    }, "Source editor did not return to the prompt");
+    std::cout << "Boot source maps resolved kernel and compiler addresses and opened source\n";
+    return;
+  }
+  if (extern_import) {
+    const bool jit = desktop == CDesktopTest::ExternImportOptionJIT;
+    const auto *name = jit ? "ExternImportOptionInvalid.HC" : "ExternImportOption.PRJ";
+    const std::string source = jit ? "ETO.HC" : "ETO.PRJ";
+    if (reference) {
+      cmd(R"(Cd("B:/");)");
+      wait_text("B:/>");
+      const auto project = fs::absolute(fs::path("Linux/Fixtures") / name);
+      upload(project, false, false);
+      cmd("FileWrite(\"" + source + "\",cgprobe," +
+          std::to_string(fs::file_size(project)) + ");");
+    } else
+      cmd(std::string("Copy(\"::/") + name + "\",\"" + source + "\");");
+    if (jit) {
+      cmd(R"(ExeFile2("ETO.HC");)");
+      wait_compiler_exception(reference ? "B:/>" : "A:/>");
+      const auto doc = save_diagnostic("extern-import-jit.bin");
+      const auto *link = reference ? "FL:B:/ETO.HC,4" : "FL:A:/ETO.HC,4";
+      Check(doc.find(R"(import not needed at ";")") != std::string::npos &&
+                doc.find(link) != std::string::npos,
+            "JIT extern conversion reported a different error");
+      std::cout << "JIT rejected the converted import at the declaration\n";
+      return;
+    }
+    cmd(R"("EC %X\n",Cmp("ETO.PRJ",,"ETO.BIN");)");
+    wait_text("EC 0");
+    cmd("public I64 ETOProvider(I64 n){return n*2;}");
+    cmd("public I64 ETOData=11,_ETOData=13;");
+    cmd(R"hc(if(Load("ETO.BIN"))"EL %X\n",1;)hc");
+    wait_text("EL 1");
+    cmd("_extern _ETORun I64 ETORun(I64 value);");
+    cmd(R"("EV %X\n",ETORun(2);)");
+    wait_text("EV 2A");
+    std::cout << "Cmp and Load matched extern conversion and local forward declarations\n";
+    return;
+  }
+  if (desktop == CDesktopTest::AOTDataHeap || desktop == CDesktopTest::AOTDataHeapInvalid) {
+    const bool invalid = desktop == CDesktopTest::AOTDataHeapInvalid;
+    const auto *name = invalid ? "HeapGlobalsInvalid.PRJ" : "HeapGlobals.PRJ";
+    if (reference) {
+      cmd(R"(Cd("B:/");)");
+      wait_text("B:/>");
+      const auto project = fs::absolute(fs::path("Linux/Fixtures") / name);
+      upload(project, false, false);
+      cmd(R"(FileWrite("Heap.PRJ",cgprobe,)" + std::to_string(fs::file_size(project)) + ");");
+    } else
+      cmd(std::string(R"(Copy("::/)") + name + R"(","Heap.PRJ");)");
+    cmd(R"("HC %X\n",Cmp("Heap.PRJ",,"Heap.BIN");)");
+    wait_text(invalid ? "HC 1" : "HC 0");
+    if (invalid) {
+      cmd(R"("HN %X\n",FileFind("Heap.BIN")==0;)");
+      wait_text("HN 1");
+      const auto doc = save_diagnostic("aot-heap-invalid.bin");
+      Check(doc.find("Can't init glbl var on data heap in AOT module") != std::string::npos &&
+                doc.find("Errs:1 Warns:0 Code:0 Size:0") != std::string::npos,
+            "AOT heap initializer reported a different error");
+      std::cout << "Cmp rejected the AOT heap initializer without publishing a module\n";
+      return;
+    }
+    cmd(R"(I64 hs;U8 *hb=FileRead("Heap.BIN",&hs);)");
+    cmd(R"("HB %X %X %X\n",hb,&hs,&hb;)");
+    const auto fields = addresses("HB ", {1, 8, 8});
+    const auto size = ReadPhysical<1>(vm, fields[1])[0];
+    Check(size && size < 8192 && in_memory(fields[0], size), "Invalid TOSB buffer");
+    const auto module = dir / "heap-module.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(size) +
+               R"(,"filename":")" + module.string() + R"("}})");
+    CheckAOTDataHeapImage(FileRead(module));
+    cmd(R"hc(if(Load("Heap.BIN"))"HL %X\n",1;)hc");
+    wait_text("HL 1");
+    cmd("_extern _HeapProbeRun I64 HeapRun(I64 v);");
+    cmd("_extern _HeapProbeRead I64 HeapRead();");
+    cmd(R"("HV %X\n",HeapRun(40);)");
+    wait_text("HV 2A");
+    cmd(R"("HR %X\n",HeapRead;)");
+    wait_text("HR 28");
+    std::cout << "Cmp and Load matched the AOT data-heap records and runtime results\n";
+    return;
+  }
+  if (compiler_warning) {
+    const auto *name = "CompilerWarningProbe.HC";
+    const auto *call = R"("WJ %X\n",WarnUnused(42);)";
+    if (forward_warning) {
+      name = "ForwardTypeWarningProbe.HC";
+      call = R"("WJ %X\n",ForwardRead;)";
+    } else if (header_warning) {
+      name = "HeaderWarningProbe.HC";
+      call = R"("WJ %X\n",HeaderRead(42);)";
+    }
+    if (reference)
+      upload(fs::absolute(fs::path("Linux/Fixtures") / name));
+    else
+      cmd(std::string("ExeFile2(\"::/") + name + "\");");
+    wait_text("WW 1");
+    cmd("DocClear(,1);");
+    cmd(R"("WC %X\n",Cmp("Warn.PRJ",,"Warn.BIN");)");
+    wait_text("WC 0");
+    cmd(R"(ExeFile("Warn.PRJ");)");
+    cmd(call);
+    wait_text("WJ 2A");
+    const auto doc = save_diagnostic("compiler-warnings.bin");
+    auto occurrences = [&](std::string_view str) {
+      size_t count = 0;
+      for (auto pos = doc.find(str); pos != std::string::npos;
+           pos = doc.find(str, pos + str.size()))
+        count++;
+      return count;
+    };
+    if (header_warning) {
+      Check(occurrences("Fun Header return mismatch '") == 4 &&
+                occurrences("Fun Header return mismatch 'FHReturn'") == 2 &&
+                occurrences("Fun Header return mismatch 'FHOn'") == 2 &&
+                occurrences("Fun header args mismatch '") == 18 &&
+                occurrences("Unused extern 'FHRedecl'") == 4 &&
+                doc.find("Errs:0 Warns:25 ") != std::string::npos,
+            "Function header warnings or AOT count differ");
+      for (const auto *symbol : {"FHName", "FHClass", "FHCount", "FHNum", "FHText",
+                                 "FHAdd", "FHDrop", "FHRedecl", "FHOn"}) {
+        const auto expected = std::string("Fun header args mismatch '") + symbol + "'";
+        if (occurrences(expected) != 2)
+          throw std::runtime_error("Unexpected count for " + expected);
+      }
+      std::cout << "Function header return and argument warnings matched\n";
+      return;
+    }
+    if (forward_warning) {
+      Check(occurrences("Unused extern 'NoUseClass'") == 2 &&
+                occurrences("Unused extern 'NoUseUnion'") == 2 &&
+                !occurrences("Unused extern 'UsedClass'") &&
+                !occurrences("Unused extern 'UsedUnion'") &&
+                doc.find("Errs:0 Warns:2 ") != std::string::npos,
+            "Forward type warnings or AOT count differ");
+      std::cout << "Unused forward class and union warnings matched\n";
+      return;
+    }
+    Check(occurrences(R"(Assert Failed "I64i")") == 2 &&
+              occurrences("Function should return val in fun 'NoValue'.") == 4 &&
+              occurrences("Function should NOT return val in fun 'VoidValue'.") == 2 &&
+              occurrences("Unused extern 'WarnUnused'") == 2 &&
+              occurrences("FL:A:/Warn.PRJ,2") >= 6 &&
+              occurrences("FL:A:/Warn.PRJ,3") >= 2 &&
+              doc.find("Errs:0 Warns:5 ") != std::string::npos,
+          "Compiler warning text, source links or AOT count differ");
+    std::cout << "HolyC assertion, return and unused-extern warnings matched\n";
+    return;
+  }
+  if (!module_files.empty()) {
+    Check(reference && !text_probes.empty(),
+          "A module transfer needs a reference text probe");
+    vm.ResetDeadline(300s);
+    cmd("CBlkDev *hmdrive=Let2BlkDev('B',FALSE);");
+    cmd("I64 hmcluster=0,hmsize=0;U8 *hmfile,*hmpath;Bool hmready;");
+    for (const auto &module : module_files) {
+      vm.ResetDeadline(300s);
+      const auto expected = FileRead(module.source);
+      cmd("DocClear(,1);");
+      upload(module.source, false, false);
+      cmd(std::string("hmpath=\"B:/") + module.guest_name + "\";");
+      cmd("hmready=hmdrive && hmdrive->type==BDT_RAM;");
+      cmd("hmready=hmready && FileFind(hmpath)==0;");
+      cmd(R"("HMREADY:%d:END\n",hmready;)");
+      wait_text("HMREADY:1:END");
+      cmd("hmcluster=FileWrite(hmpath,cgprobe," +
+          std::to_string(expected.size()) + ");");
+      cmd("Free(cgprobe);");
+      cmd("hmsize=0;hmfile=FileRead(hmpath,&hmsize);");
+      cmd(R"("HMFILE:%X:%X:%X:END\n",hmfile,hmsize,hmcluster;)");
+      const std::regex pattern(
+          "HMFILE:([0-9A-Fa-f]+):([0-9A-Fa-f]+):([0-9A-Fa-f]+):END");
+      std::smatch match;
+      std::string screen;
+      wait(
+          [&](const Cells &cells) {
+            screen = visible(cells);
+            return std::regex_search(screen, match, pattern);
+          },
+          "Missing reference module file readback");
+      const auto addr = std::stoull(match[1].str(), nullptr, 16);
+      const auto size = std::stoull(match[2].str(), nullptr, 16);
+      const auto cluster = std::stoull(match[3].str(), nullptr, 16);
+      Check(size == expected.size() && cluster && cluster != UINT64_MAX &&
+                in_memory(addr, size),
+            "Invalid reference module file readback");
+      const auto readback =
+          dir / (std::string(module.evidence_name) + "-file-readback.bin");
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(addr) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + readback.string() + R"("}})");
+      Check(FileRead(readback) == expected,
+            "Reference module file bytes differ");
+      cmd("Free(hmfile);");
+      std::cout << "Verified " << size
+                << " module bytes after upload and RAM-file readback\n";
+    }
+  }
+  if (!text_probes.empty()) {
+    std::string failures;
+    for (const auto &probe : text_probes) {
+      vm.ResetDeadline(150s);
+      cmd("DocClear(,1);");
+      const bool god_input = std::string_view(probe.name) == "god-input";
+      const bool god_song = std::string_view(probe.name) == "god-song";
+      const bool god_bible = std::string_view(probe.name) == "god-bible";
+      const bool god_doodle = std::string_view(probe.name) == "god-doodle";
+      const bool help_idx = std::string_view(probe.name) == "help-idx";
+      const bool source_map = std::string_view(probe.name) == "source-map";
+      const bool expression_map = std::string_view(probe.name) == "expression-map";
+      const bool funseg_cache = std::string_view(probe.name) == "funseg-cache";
+      const bool stack_probe = std::string_view(probe.name) == "stack-probe";
+      const bool raw_vga = std::string_view(probe.name) == "raw-vga";
+      const bool raw_report = std::string_view(probe.name) == "raw-report";
+      const bool debugger_probe = source_map || expression_map || funseg_cache ||
+                                  stack_probe || raw_vga || raw_report;
+      std::array<uint64_t, 3> mouse{};
+      if (god_input || god_song) {
+        cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+        mouse = addresses("GIM ", {16, 1, 1});
+      }
+      if (reference && probe.reference_file)
+        cmd(std::string("DocClear(,1);ExeFile2(\"") + probe.reference_file + "\");");
+      else if (debugger_probe) {
+        const std::string name = (reference ? "B:" : "::") + std::string(probe.source);
+        if (reference) {
+          const auto source = fs::absolute(std::string("Linux/Fixtures") + probe.source);
+          upload(source, false, false);
+          cmd("FileWrite(\"" + name + "\",cgprobe," +
+              std::to_string(fs::file_size(source)) + ");");
+        }
+        cmd("ExeFile2(\"" + name + "\");0;");
+        if (expression_map)
+          cmd(reference ? "ExprMapProbe(TRUE);0;" : "ExprMapProbe;0;");
+        else if (funseg_cache)
+          cmd("FunSegCacheProbe;0;");
+        else if (stack_probe)
+          cmd("StackProbe;0;");
+        else if (raw_vga)
+          cmd("RawVGAProbe;0;");
+        else if (raw_report)
+          cmd("RawReportProbe;0;");
+        else {
+          cmd(reference
+                  ? "MapProbeMain(TRUE);MapProbeOpen;0;"
+                  : "MapProbeMain;MapProbeOpen;0;");
+          wait_text("x=x*5;");
+          snapshot("source-map-editor");
+          key("shift-esc");
+        }
+      } else if (help_idx) {
+        if (reference) {
+          const auto source = fs::absolute(std::string("Linux/Fixtures") + probe.source);
+          upload(source, false, false);
+          cmd("FileWrite(\"B:/HelpIdxProbe.HC\",cgprobe," +
+              std::to_string(fs::file_size(source)) + ");");
+        }
+        cmd(reference
+                ? R"hc(ExeFile2("B:/HelpIdxProbe.HC");"Help fixture ready\n";0;)hc"
+                : R"hc(ExeFile2("::/HelpIdxProbe.HC");"Help fixture ready\n";0;)hc");
+        wait_text("\n Help fixture ready");
+        if (!reference) {
+          cmd(R"(PopUpHelpIndex("PopupGuide",Fs);)");
+          wait([&](const Cells &cells) {
+            const auto screen = visible(cells);
+            return screen.find("PopupGuide") != std::string::npos &&
+                   screen.find("The help index preprocessor") != std::string::npos;
+          }, "Generated help popup did not show its category", 3000);
+          snapshot("help-idx-popup");
+          key("shift-esc");
+          wait([&](const Cells &cells) {
+            const auto screen = visible(cells);
+            return screen.find(prompt) != std::string::npos &&
+                   screen.find("The help index preprocessor") == std::string::npos;
+          }, "Generated help popup did not return to the prompt");
+        }
+        cmd("DocClear(,1);HelpIdxOpen;0;");
+      } else if (reference)
+        upload(fs::absolute(std::string("Linux/Fixtures") + probe.source), true);
+      else if (god_input || god_song || god_bible || god_doodle ||
+               std::string_view(probe.name) == "doc-song" ||
+               std::string_view(probe.name) == "god-vocabulary")
+        cmd(std::string("ExeFile2(\"::") + probe.source + "\");0;");
+      else
+        cmd(std::string("ExeFile(\"::") + probe.source + "\");0;");
+      if (std::string_view(probe.name) == "popup-menus") {
+        wait_text("Menu Beta");
+        snapshot("popup-menu");
+        key("tab");
+        key("spc");
+        wait_text("Cancel menu");
+        key("shift-esc");
+        wait_text("Popup Value:");
+        key("esc");
+        wait_text("One-time probe");
+        snapshot("popup-checkbox");
+        key("spc");
+        key("tab");
+        key("spc");
+        wait_text("One-time cancel");
+        key("shift-esc");
+        wait_text("Registry Notice");
+        key("spc");
+        key("tab");
+        key("spc");
+      }
+      if (help_idx) {
+        wait([&](const Cells &cells) {
+          return visible(cells).find("Alpha comment from source") != std::string::npos;
+        }, "Generated help editor did not show the source comment", 3000);
+        snapshot("help-idx-editor");
+        key("shift-esc");
+      }
+      if (std::string_view(probe.name) == "training-input")
+        training_input();
+      if (std::string_view(probe.name) == "file-editor")
+        file_editor();
+      auto accept_timer = [&](const char *capture_name) {
+        wait_text("a random num from a timer.");
+        const auto screen = visible(wait_text("Latch:"));
+        const auto button = screen.rfind("OKAY");
+        Check(button != screen.find("OKAY"), "Missing timer OKAY button");
+        snapshot(capture_name);
+        click_cell(button, mouse);
+      };
+      if (god_input)
+        accept_timer("god-input-timer");
+      if (god_song) {
+        wait_text("Octave:4");
+        snapshot("god-song-settings");
+        key("esc");
+        accept_timer("god-song-first-timer");
+        wait_text("Octave:4");
+        key("home");
+        key("spc");
+        wait_text("Complex");
+        key("home");
+        key("down");
+        key("down");
+        key("esc");
+        wait_text("[Complex]");
+        key("tab");
+        key("spc");
+        key("tab");
+        key("spc");
+        key("tab");
+        key("esc");
+        accept_timer("god-song-second-timer");
+      }
+      if (std::string_view(probe.name) == "key-map") {
+        wait_text("Press the key map probe chord");
+        key("ctrl-alt-q");
+        const auto key_map = visible(wait([&](const Cells &cells) {
+          return visible(cells).find("KeyMap Completed.") != std::string::npos;
+        }, "KeyMap did not complete its key description scan", 2700));
+        Check(std::regex_search(key_map, std::regex(R"(CTRL ALT +DELETE +Cmd /Reboot)")) &&
+              std::regex_search(key_map, std::regex(R"(CTRL ALT +ESC +Cmd /Terminal Window)")) &&
+              std::regex_search(key_map, std::regex(R"(CTRL ALT +TAB +Cmd /Next Focus Task)")) &&
+              std::regex_search(key_map, std::regex(R"(CTRL ALT +d +Cmd /Enter Debugger)")) &&
+              std::regex_search(key_map, std::regex(R"(CTRL ALT +m +Cmd /Toggle Mute)")) &&
+              std::regex_search(key_map, std::regex(R"(CTRL ALT +v +Cmd /VGA Flush)")),
+              "KeyMap is missing a Ctrl-Alt command description");
+      }
+      const auto cells = wait(
+          [&](const Cells &cells) {
+            const auto screen = visible(cells);
+            const auto finish = screen.find(probe.finish);
+            return finish != std::string::npos &&
+                   screen.find(prompt, finish) != std::string::npos;
+          },
+          "Missing completed reference text probe",
+          god_bible || god_doodle || help_idx ? 3000 : 180);
+      const auto screen = visible(cells);
+      std::ofstream screen_file(
+          dir / (std::string(probe.name) + "-reference-screen.txt"));
+      screen_file << screen;
+      screen_file.close();
+      Check(bool(screen_file), "Could not record reference text screen");
+      snapshot(probe.name);
+      if (std::string_view(probe.name) == "memory-dump")
+        Check(screen.find(".. $ABCDEFGHIJKL") != std::string::npos,
+              "Memory dump character column differs");
+      const auto first = screen.find(probe.first);
+      Check(first != std::string::npos,
+            "Missing first reference text probe line");
+      if (std::string_view(probe.name) == "assert-warning") {
+        Check(first / 81 > 2 && first % 81 == 1,
+              "Reference assert warning did not precede the program body");
+        const auto diagnostic =
+            std::string_view(screen).substr(2 * 81 + 1, first - (2 * 81 + 1));
+        const auto warning = diagnostic.find("WARNING:");
+        const auto assertion = diagnostic.find("Assert Failed ");
+        Check(warning != std::string_view::npos && assertion > warning &&
+                  assertion != std::string_view::npos &&
+                  diagnostic.find("WARNING:", warning + 1) ==
+                      std::string_view::npos &&
+                  diagnostic.find("Assert Failed ", assertion + 1) ==
+                      std::string_view::npos &&
+                  diagnostic.find("ERROR:") == std::string_view::npos,
+              "Reference failed assertion did not produce exactly one warning");
+      } else if (!probe.allow_prefix)
+        Check(
+            first / 81 == 2 && first % 81 == 1,
+            "Reference text probe did not begin at the cleared window origin");
+      else
+        Check(first % 81 == 1,"Reference probe result did not begin at a line");
+      const auto finish = screen.find(probe.finish, first);
+      Check(finish != std::string::npos,
+            "Missing last reference text probe line");
+      auto terminal_line = [&](size_t row) {
+        auto line = std::string_view(screen).substr(row * 81 + first % 81,
+                                                    80 - first % 81);
+        const auto end = line.find_last_not_of(' ');
+        return line.substr(0, end == std::string_view::npos ? 0 : end + 1);
+      };
+      std::string output;
+      for (size_t row = first / 81; row <= finish / 81; row++) {
+        output.append(terminal_line(row));
+        output += '\n';
+      }
+      const auto prompt_pos = screen.find(prompt, finish);
+      Check(prompt_pos != std::string::npos && prompt_pos % 81 == first % 81 &&
+                terminal_line(prompt_pos / 81) == prompt,
+            "Reference probe did not return to an empty command prompt");
+      bool timed = false;
+      const bool answer = !reference || help_idx || debugger_probe ||
+                          std::string_view(probe.name) == "startup-exec";
+      const std::regex timing(answer ? R"([0-9]+\.[0-9]{6}s ans=0x00000000=0)"
+                                     : R"([0-9]+\.[0-9]{6}s)");
+      for (size_t row = finish / 81 + 1; row < prompt_pos / 81; row++) {
+        const auto line = terminal_line(row);
+        if (line.empty())
+          continue;
+        Check(!timed && std::regex_match(line.begin(), line.end(), timing),
+              "Unexpected reference output after the text probe");
+        timed = true;
+      }
+      std::ofstream file(dir / (std::string(probe.name) + "-reference.txt"));
+      file << output;
+      file.close();
+      Check(bool(file), "Could not record reference text probe output");
+      std::cout << output;
+      if (output != probe.expected)
+        failures +=
+            std::string("Reference output differs: ") + probe.source + "\n";
+      if (raw_vga && output == probe.expected) {
+        cmd("RawVGAPicture;0;");
+        // Match the five cells from the pinned standard 8x8 font.
+        constexpr uint64_t glyphs[]{
+            0, 0x006666667E66663C, 0x003E66663E66663E, 0x003C66060606663C, 0};
+        bool pictured = false;
+        for (unsigned attempt = 0; attempt < 20 && !pictured; ++attempt) {
+          snapshot("raw-vga-display");
+          const auto rgb = ReadVGA(dir / "raw-vga-display.ppm");
+          pictured = true;
+          for (unsigned y = 0; y < 8 && pictured; ++y)
+            for (unsigned x = 0; x < 40 && pictured; ++x) {
+              const auto expected = (glyphs[x / 8] >> (y * 8 + x % 8)) & 1 ? 255 : 0;
+              const auto offset = ((88 + y) * 640 + 56 + x) * 3;
+              pictured = rgb[offset] == expected &&
+                         rgb[offset + 1] == expected &&
+                         rgb[offset + 2] == expected;
+            }
+          if (!pictured)
+            std::this_thread::sleep_for(75ms);
+        }
+        Check(pictured, "Raw VGA glyphs did not match the 40 by 8 screenshot crop");
+        std::cout << "Raw VGA screenshot matched all 320 pixels\n";
+        wait([&](const Cells &cells) {
+          const auto restored = visible(cells);
+          const auto call = restored.find("RawVGAPicture;0;");
+          if (call == std::string::npos)
+            return false;
+          const auto next = restored.find(prompt, call);
+          return next != std::string::npos &&
+                 restored.find_first_not_of(' ', next + prompt.size()) ==
+                     (next / 81 + 1) * 81 - 1;
+        }, "Raw VGA output did not return to the DolDoc prompt");
+      }
+      if (help_idx && output == probe.expected)
+        std::cout << (reference ? "Generated help editor returned to the prompt\n"
+                                : "Generated help editor and popup returned to the prompt\n");
+      if (god_doodle && output == probe.expected) {
+        vm.ResetDeadline(150s);
+        cmd(R"hc("GDDC %X %X %X\n",&god.doodle_dc,&god.doodle_ch,&god.doodle_done;)hc");
+        const auto state = addresses("GDDC ", {8, 8, 1});
+        cmd(R"hc("GDDM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)hc");
+        const auto mouse = addresses("GDDM ", {16, 1, 1});
+        key("shift-f6");
+        wait_text("can puppet you.");
+        const auto intro = visible(wait_text("OKAY"));
+        snapshot("god-doodle-intro");
+        click_cell(intro.rfind("OKAY"), mouse);
+        wait([&](const Cells &) {
+          return ReadPhysical<1>(vm, state[0])[0] != 0;
+        }, "Shift-F6 did not start the doodle");
+        wait([&](const Cells &) {
+          snapshot("god-doodle-canvas");
+          const auto rgb = ReadVGA(dir / "god-doodle-canvas.ppm");
+          for (size_t y = 231; y < 248; y++)
+            for (size_t x = 220; x < 421; x++) {
+              const auto p = (y * 640 + x) * 3;
+              if (rgb[p + 1] > rgb[p] + 64 && rgb[p + 1] > rgb[p + 2] + 64)
+                return true;
+            }
+          return false;
+        }, "Doodle canvas did not draw the green keyboard instructions", 100);
+        auto expect_key = [&](const char *name, uint64_t ch) {
+          key(name);
+          const std::string failure = "Doodle did not receive " + std::string(name);
+          uint64_t observed = 0;
+          try {
+            wait([&](const Cells &) {
+              observed = ReadPhysical<1>(vm, state[1])[0];
+              return observed == ch;
+            }, failure.c_str());
+          } catch (const std::runtime_error &error) {
+            throw std::runtime_error("Doodle key was " + std::to_string(observed) +
+                                     "\n" + error.what());
+          }
+        };
+        expect_key("ret", '\n');
+        expect_key("1", '1');
+        expect_key("spc", ' ');
+        key("shift-esc");
+        wait([&](const Cells &cells) {
+          return visible(cells).find(prompt) != std::string::npos &&
+                 ReadPhysical<1>(vm, state[0])[0] == 0 &&
+                 ReadPhysical<1>(vm, state[1])[0] == CH_SHIFT_ESC &&
+                 ReadPhysical<1>(vm, state[2], 'b')[0] == 0;
+        }, "Doodle cancellation did not restore the prompt", 600);
+        std::cout << "Shift-F6 accepted clear, smoothing, and drawing keys, then cancelled\n";
+      }
+      if (god_bible && output == probe.expected) {
+        vm.ResetDeadline(150s);
+        cmd("DocClear(,1);");
+        key("ctrl-alt-b");
+        wait([&](const Cells &cells) {
+          const auto screen = visible(cells);
+          return screen.find("Genesis") != std::string::npos;
+        }, "Ctrl-Alt-B did not open the Bible book trees", 3000);
+        snapshot("bible-viewer");
+        key("shift-esc");
+        wait([&](const Cells &cells) {
+          const auto screen = visible(cells);
+          return screen.find(prompt) != std::string::npos &&
+                 screen.find("Genesis") == std::string::npos;
+        }, "Bible viewer did not return to the prompt", 600);
+        std::cout << "Ctrl-Alt-B opened the Bible viewer and returned to the prompt\n";
+      }
+      if (std::string_view(probe.name) == "dictionary" && output == probe.expected) {
+        cmd("AutoComplete(1);");
+        dictionary_keys();
+        std::cout << "Dictionary keyboard actions passed\n";
+        pane_links();
+      }
+    }
+    if (!failures.empty())
+      throw std::runtime_error(failures);
+    if (std::string_view(text_probes.front().name) == "popup-menus") {
+      cmd(R"(ExeFile("::/Demo/DolDoc/MenuBttn.HC");0;)");
+      wait_text("Menu Demo");
+      key("tab");
+      key("spc");
+      wait_text("100 Hz");
+      snapshot("menu-button-demo");
+      key("tab");
+      key("spc");
+      wait([&](const Cells &cells) {
+        auto screen = visible(cells);
+        return screen.find("100 Hz") == std::string::npos &&
+               screen.find("Menu Demo") != std::string::npos;
+      }, "MenuBttn.HC did not return from the frequency popup");
+      key("end");
+      key("spc");
+      wait_text("T:/Home>");
+      std::cout << "MenuBttn.HC opened the frequency menu and returned to the prompt\n";
+    }
+    if (std::string_view(text_probes.front().name) == "ins-reg") {
+      cmd("InsReg;0;");
+      wait_text("Install Registration");
+      wait_text("Host OS:");
+      wait_text("Host VM:");
+      wait_text("Your Initials:");
+      wait_text("This Machine Num (Choose Any):");
+      snapshot("ins-reg-form");
+      key("spc");
+      wait_text("Windows");
+      key("down");
+      key("down");
+      key("esc");
+      wait_text("[Linux]");
+      key("tab");
+      key("spc");
+      wait_text("VirtualBox");
+      key("down");
+      key("down");
+      key("down");
+      key("esc");
+      wait_text("[QEMU]");
+      key("tab");
+      type("ABC");
+      key("tab");
+      type("4");
+      wait_text("This Machine Num (Choose Any):4");
+      snapshot("ins-reg-filled");
+      key("esc");
+      wait_text("InsReg:ABC:4");
+      cmd(R"("Reg fields %d %d\n",ins_reg.host_os,ins_reg.host_vm;0;)");
+      wait_text("Reg fields 2 3");
+      snapshot("ins-reg-saved");
+      std::cout << "Install registration saved Linux, QEMU, ABC and 4\n";
+    }
+    return;
+  }
+  RunGames();
+}

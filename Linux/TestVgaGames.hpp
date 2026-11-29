@@ -1,0 +1,357 @@
+#pragma once
+
+static Bytes ReadVGA(const fs::path &path)
+{
+  std::ifstream file(path, std::ios::binary);
+  std::string magic;
+  int width, height, depth;
+  Check(bool(file >> magic >> width >> height >> depth) && magic == "P6" &&
+            width == 640 && height == 480 && depth == 255 && file.get() == '\n',
+        "QEMU did not enter 640x480 VGA mode");
+  Bytes rgb(640 * 480 * 3);
+  Check(bool(file.read(reinterpret_cast<char *>(rgb.data()), rgb.size())),
+        "The VGA screenshot is incomplete");
+  return rgb;
+}
+
+static void VerifyVGA(const fs::path &path)
+{
+  const auto rgb = ReadVGA(path);
+  Check(std::any_of(rgb.begin(), rgb.end(), [](uint8_t byte) { return byte; }),
+        "The VGA screenshot is blank");
+}
+
+static void MouseMove(CMonitor &vm, int x, int y)
+{
+  vm.Command(
+      R"({"execute":"input-send-event","arguments":{"events":[{"type":"rel","data":{"axis":"x","value":)" +
+      std::to_string(x) + R"(}},{"type":"rel","data":{"axis":"y","value":)" +
+      std::to_string(y) + R"(}}]}})");
+}
+
+static void MouseButton(CMonitor &vm, const char *name, bool down)
+{
+  vm.Command(
+      std::string(
+          R"({"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"button":")") +
+      name + R"(","down":)" + (down ? "true" : "false") + R"(}}]}})");
+}
+
+static void KeyboardKey(CMonitor &vm, const char *name, bool down)
+{
+  vm.Command(
+      std::string(
+          R"({"execute":"input-send-event","arguments":{"events":[{"type":"key","data":{"key":{"type":"qcode","data":")") +
+      name + R"("},"down":)" + (down ? "true" : "false") + R"(}}]}})");
+}
+
+static void DriveSymmetry(CMonitor &vm, const fs::path &screen)
+{
+  auto wait_frame = [&](auto ready, const char *error) {
+    for (unsigned i = 0; i < 100; i++) {
+      vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
+                 screen.string() + R"("}})");
+      if (ready(ReadVGA(screen)))
+        return;
+      std::this_thread::sleep_for(25ms);
+    }
+    throw std::runtime_error(error);
+  };
+  auto pixel = [](const Bytes &rgb, int x, int y) {
+    auto pos = (y * 640 + x) * 3;
+    return uint32_t(rgb[pos]) << 16 | uint32_t(rgb[pos + 1]) << 8 |
+           rgb[pos + 2];
+  };
+  auto button = [&](const char *name, bool down) {
+    MouseButton(vm, name, down);
+    std::this_thread::sleep_for(125ms);
+  };
+  enum class Stage
+  {
+    DefaultAxis,
+    NewAxis,
+    HorizontalPair,
+    SingleStroke
+  };
+  auto strokes = [&](const Bytes &rgb, Stage stage) {
+    for (int y = 150; y <= 286; y++)
+      for (int x = 174; x <= 466; x++) {
+        auto color = pixel(rgb, x, y);
+        if (stage >= Stage::NewAxis && y == 224 && 181 <= x && x <= 284) {
+          if (color < 0x800000 || (color & 0xFFFF))
+            return false;
+          continue;
+        }
+        if ((stage >= Stage::NewAxis && x == 180 && y == 224) ||
+            (stage == Stage::SingleStroke && x == 356 && y == 168)) {
+          if (color >= 0x800000 || (color & 0xFFFF) != 0xFFFF)
+            return false;
+          continue;
+        }
+        bool ink =
+            ((x == 180 || x == 460) && y >= 152 && y <= 224) ||
+            (stage >= Stage::HorizontalPair && (y == 168 || y == 280) &&
+             x >= 284 && x <= 356) ||
+            (stage == Stage::SingleStroke && x == 406 && y >= 208 && y <= 252);
+        if (color != (ink ? 0 : 0xFFFFFF))
+          return false;
+      }
+    return true;
+  };
+
+  button("left", true);
+  MouseMove(vm, 0, 144);
+  wait_frame([&](const Bytes &rgb) { return strokes(rgb, Stage::DefaultAxis); },
+             "Symmetry.HC did not mirror the stroke across the default axis");
+  button("left", false);
+
+  button("right", true);
+  MouseMove(vm, 208, 0);
+  wait_frame([&](const Bytes &rgb) { return strokes(rgb, Stage::NewAxis); },
+             "Symmetry.HC did not show its red axis");
+  button("right", false);
+  wait_frame([&](const Bytes &rgb) { return strokes(rgb, Stage::NewAxis); },
+             "Symmetry.HC did not retain its red axis");
+
+  MouseMove(vm, 0, -112);
+  std::this_thread::sleep_for(125ms);
+  button("left", true);
+  MouseMove(vm, 144, 0);
+  wait_frame(
+      [&](const Bytes &rgb) { return strokes(rgb, Stage::HorizontalPair); },
+      "Symmetry.HC did not mirror the stroke across the new axis");
+  button("left", false);
+
+  button("right", true);
+  button("right", false);
+  MouseMove(vm, 100, 80);
+  std::this_thread::sleep_for(125ms);
+  button("left", true);
+  MouseMove(vm, 0, 88);
+  wait_frame(
+      [&](const Bytes &rgb) { return strokes(rgb, Stage::SingleStroke); },
+      "Symmetry.HC did not disable symmetry after a stationary click");
+  button("left", false);
+
+  vm.Hmp("sendkey esc 60");
+  wait_frame(
+      [&](const Bytes &rgb) {
+        for (int y = 150; y <= 286; y++)
+          for (int x = 174; x <= 466; x++)
+            if (pixel(rgb, x, y) != 0xFFFFFF)
+              return false;
+        return true;
+      },
+      "Symmetry.HC left strokes on VGA after Escape");
+}
+
+static void DriveDigits(CMonitor &vm, const fs::path &dir,
+                        const std::string &boot)
+{
+  vm.ResetDeadline(30s);
+  std::smatch match;
+  Check(std::regex_search(boot, match, std::regex(R"(text base (0x[0-9a-f]+))")),
+        "Missing boot text layer address");
+  auto addr = std::stoull(match[1].str(), nullptr, 16);
+  auto path = dir / "digits-text.bin";
+  auto key = [&](std::string name) {
+    vm.Hmp("sendkey " + name + " 35");
+    std::this_thread::sleep_for(65ms);
+  };
+  auto type_cmd = [&](std::string_view cmd) {
+    for (char ch : cmd) {
+      if (ch >= 'A' && ch <= 'Z')
+        key("shift-" + std::string(1, char(ch + 'a' - 'A')));
+      else {
+        switch (ch) {
+        case '(':
+          key("shift-9");
+          break;
+        case ')':
+          key("shift-0");
+          break;
+        case ':':
+          key("shift-semicolon");
+          break;
+        case ';':
+          key("semicolon");
+          break;
+        case '"':
+          key("shift-apostrophe");
+          break;
+        case '/':
+          key("slash");
+          break;
+        case '.':
+          key("dot");
+          break;
+        case ',':
+          key("comma");
+          break;
+        default:
+          key(std::string(1, ch));
+          break;
+        }
+      }
+    }
+    key("ret");
+  };
+  Bytes cells;
+  auto read = [&] {
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(addr) + R"(,"size":19200,"filename":")" +
+               path.string() + R"("}})");
+    cells = FileRead(path);
+    Check(cells.size() == 80 * 60 * 4, "Incomplete Digits text layer");
+  };
+  auto line = [&](size_t y) {
+    std::string result;
+    for (size_t x = 1; x < 79; ++x)
+      result += char(cells[(y * 80 + x) * 4]);
+    return result;
+  };
+  auto find = [&](std::string_view wanted) {
+    for (size_t y = 2; y < 59; ++y) {
+      auto x = line(y).find(wanted);
+      if (x != std::string::npos)
+        return (y * 80 + x + 1) * 4;
+    }
+    return size_t{0};
+  };
+  auto wait = [&](std::string_view wanted, std::string_view also = {}) {
+    for (unsigned i = 0; i < 160; ++i) {
+      read();
+      if (find(wanted) && (also.empty() || find(also)))
+        return;
+      std::this_thread::sleep_for(25ms);
+    }
+    std::string visible;
+    for (size_t y = 2; y < 30; ++y) {
+      for (char ch : line(y))
+        visible += ch >= 32 && ch < 127 ? ch : ' ';
+      visible += '\n';
+    }
+    throw std::runtime_error("Digits missing " + std::string(wanted) + "\n" +
+                             visible);
+  };
+  auto snapshot = [&](const char *phase) {
+    fs::copy_file(path, dir / (std::string("digits-") + phase + ".bin"),
+                  fs::copy_options::overwrite_existing);
+  };
+  constexpr uint8_t rainbow[]{0, 6, 4, 12, 14, 2, 1, 5, 7, 15};
+  auto check_digits = [&](size_t start, std::string_view pattern) {
+    for (size_t i = 0; i < pattern.size(); ++i) {
+      Check(cells[start + i * 4] == uint8_t(pattern[i]),
+            "Digits pattern differs");
+      Check(cells[start + i * 4 + 1] == (0x80 | rainbow[pattern[i] - '0']),
+            "Digits pattern color differs");
+    }
+  };
+  auto check_pattern = [&](std::string_view pattern) {
+    auto length = find("Length:" + std::to_string(pattern.size()));
+    Check(length != 0 && cells[length + 1] == 0x8F, "Digits length differs");
+    check_digits(length + 2 * 80 * 4, pattern);
+  };
+  auto check_hidden = [&](size_t count) {
+    auto length = find("Length:" + std::to_string(count));
+    Check(length && !find("Pattern"), "Digits still displays the pattern");
+    for (size_t i = 0; i < count; ++i) {
+      auto ch = cells[length + 2 * 80 * 4 + i * 4];
+      Check(ch < '0' || ch > '9', "Digits did not hide the answer");
+    }
+  };
+  wait("T:/Home>");
+  constexpr uint64_t adam = 0x100300, last_task = 0x88;
+  const auto winmgr = ReadPhysical<1>(vm, adam + last_task)[0];
+  const auto task = ReadPhysical<1>(vm, winmgr + last_task)[0];
+  const auto doc = ReadPhysical<1>(vm, task + 0x30)[0];
+  auto wait_prompt = [&] {
+    for (unsigned i = 0; i < 160; ++i) {
+      if ((ReadPhysical<1>(vm, task + 0x18, 'w')[0] & 0x218) == 0x218)
+        return;
+      std::this_thread::sleep_for(25ms);
+    }
+    throw std::runtime_error("Digits terminal did not reach its command prompt");
+  };
+  wait_prompt();
+  Check(ReadPhysical<1>(vm, doc + 104)[0] == doc,
+        "Digits terminal cursor is not at the command prompt");
+  type_cmd("WinMax;");
+  wait_prompt();
+  constexpr std::array<uint64_t, 4> maximized{1, 78, 2, 58};
+  bool resized = false;
+  for (unsigned i = 0; i < 160; ++i) {
+    if (ReadPhysical<4>(vm, task + 0x48) == maximized) {
+      resized = true;
+      break;
+    }
+    std::this_thread::sleep_for(25ms);
+  }
+  Check(resized, "Digits terminal did not maximize");
+  wait_prompt();
+  type_cmd("DocClear(,1);Seed(12345);");
+  wait("ans=0x00003039=12345", "T:/Home>");
+  wait_prompt();
+  const auto before = cells[find("T:/Home>") + 1];
+  type_cmd(R"(ExeFile("::/Demo/Games/Digits.HC");)");
+  wait("PRESS A KEY", "colored based on electrical engineering color codes.");
+  snapshot("intro");
+  const auto intro = find("This is a memory game.  Try to remember the digits "
+                          "and enter them.  They are");
+  Check(intro && find("colored based on electrical engineering color codes.") ==
+                      intro + 80 * 4,
+        "Digits introduction did not wrap at the reference word boundary");
+  constexpr const char *names[]{"BLACK", "BROWN", "RED", "LTRED", "YELLOW",
+                                "GREEN", "BLUE", "PURPLE", "LTGRAY", "WHITE"};
+  for (size_t i = 0; i < std::size(names); ++i) {
+    auto legend = std::to_string(i) + ": " + names[i];
+    auto pos = find(legend);
+    Check(pos == intro + (i + 2) * 80 * 4, "Digits rainbow legend differs");
+    for (size_t j = 0; j < legend.size(); ++j)
+      Check(cells[pos + 4 * j + 1] == (0x80 | rainbow[i]),
+            "Digits legend colors differ");
+  }
+  key("spc");
+  wait("Pattern", "PRESS A KEY");
+  check_pattern("4");
+  snapshot("pattern1");
+  key("spc");
+  wait("Guess", "Length:1");
+  check_hidden(1);
+  snapshot("guess1");
+  key("4");
+  wait("Pattern", "Length:2");
+  check_pattern("40");
+  snapshot("pattern2");
+  key("spc");
+  wait("Guess", "Length:2");
+  check_hidden(2);
+  snapshot("guess2");
+  key("4");
+  key("1");
+  wait("Score:2", "PRESS A KEY");
+  const auto score = find("Score:2");
+  check_digits(score - 80 * 4, "41");
+  check_digits(score + 80 * 4, "40");
+  snapshot("score");
+  key("spc");
+  wait("Pattern", "Length:1");
+  check_pattern("9");
+  snapshot("restart");
+  key("spc");
+  wait("Guess", "Length:1");
+  key("esc");
+  wait("T:/Home>");
+  wait_prompt();
+  Check(!find("Guess") && cells[find("T:/Home>") + 1] == before,
+        "Digits did not restore the terminal");
+  snapshot("exit");
+  type_cmd(R"(ExeFile("::/Demo/Games/Digits.HC");)");
+  wait("PRESS A KEY");
+  key("shift-esc");
+  wait("T:/Home>");
+  wait_prompt();
+  Check(!find("PRESS A KEY") && cells[find("T:/Home>") + 1] == before,
+        "Digits did not restore the terminal after Shift-Escape");
+  std::cout << "Digits.HC matched seeded patterns, score, restart and Escape\n";
+}
