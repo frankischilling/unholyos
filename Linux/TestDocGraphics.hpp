@@ -1,5 +1,57 @@
 #pragma once
 
+inline void CCharacterGraphicsTest::RunDocHighlight()
+{
+  cmd("WinMax;0;");
+  cmd(R"(DocClear(,1);StrCpy(DocPut->filename.name,"Highlight.HC");)"
+      R"(DocPrint(,"\x24\x46G,15\x24U0 hp() {\nif ((1)) 'x'; // U0\n/* outer\n)"
+      R"(/* inner */ still\n*/ U0\n\"first\nsecond\"; U0\n\x24HL,0\x24U0 plain)"
+      R"(\x24HL,1\x24 U0\n}\n");DocPut->line_start_col=0;0;)");
+  wait(
+      [&](const Cells &cells) {
+        const auto text = visible(cells);
+        return text.find("second\"; U0") != std::string::npos &&
+               text.find("U0 plain U0") != std::string::npos;
+      }, "The syntax highlight document did not draw", 200);
+  std::this_thread::sleep_for(150ms);
+  const auto screen = capture();
+  const auto text = visible(screen);
+  auto color = [&](std::string_view line, size_t col, uint32_t expected) {
+    const size_t at = text.rfind(line);
+    if (at == std::string::npos)
+      throw std::runtime_error("Missing highlight text " + std::string(line));
+    const auto cell = at - at / 81 + col;
+    const auto actual = (screen[cell] >> 8) & 15;
+    if (actual != expected)
+      throw std::runtime_error("Highlight color for " + std::string(line) +
+                               " at column " + std::to_string(col) + " was " +
+                               std::to_string(actual) + ", expected " +
+                               std::to_string(expected));
+  };
+  color("U0 hp() {", 1, 1);
+  color("if ((1)) 'x'; // U0", 0, 1);
+  color("if ((1)) 'x'; // U0", 3, 15);
+  color("if ((1)) 'x'; // U0", 4, 7);
+  color("if ((1)) 'x'; // U0", 10, 6);
+  color("if ((1)) 'x'; // U0", 17, 2);
+  color("/* outer", 3, 2);
+  color("/* inner */ still", 12, 2);
+  color("*/ U0", 3, 1);
+  color("\"first", 1, 6);
+  color("second\"; U0", 1, 6);
+  color("second\"; U0", 9, 1);
+  color("U0 plain U0", 0, 15);
+  color("U0 plain U0", 9, 1);
+  snapshot("doc-highlight");
+
+  cmd("CDocEntry *he=CAlloc(sizeof(CDocEntry));0;");
+  cmd(R"(U32 *ha=DocHighlight(he,"U0",2,0x5F000);0;)");
+  enter_setup(R"("HLC %X %X %X\n",ha[0],ha[1],ha[2];0;)");
+  wait_text("HLC 5F155 5F130 0");
+  cmd("Free(ha);Free(he);0;");
+  std::cout << "HolyC keyword, comment and quote colors, highlight toggles and API matched\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocGraphics()
 {
   cmd("WinMax;I64 dgr=-999,dgmat[16];0;");

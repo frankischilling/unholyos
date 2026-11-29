@@ -10,7 +10,7 @@ in UnholyOS. It includes include-only and project-organization files.
 | --- | ---: | ---: | ---: |
 | `Kernel` | 76 | 69 | 7 |
 | `Compiler` | 33 | 33 | 0 |
-| `Adam` | 132 | 81 | 51 |
+| `Adam` | 132 | 82 | 50 |
 | `Apps` | 71 | 3 | 68 |
 | `Demo` | 203 | 30 | 173 |
 

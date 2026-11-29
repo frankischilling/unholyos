@@ -7,6 +7,12 @@ constexpr uint64_t DOCG_PLAIN_ENTRY =
     DOCEF_TAG | DOCG_BL_IV_UL | DOCEF_HIGHLIGHT | DOCEF_WORD_WRAP |
     DOCEF_SKIP | DOCEF_FILTER_SKIP;
 
+enum : uint8_t
+{
+  DOCSS_NORMAL, DOCSS_SINGLE_QUOTE, DOCSS_DBL_QUOTE, DOCSS_COMMENT,
+  DOCSS_CPP_Z_COMMENT,
+};
+
 struct CDocReadContext
 {
   const char *name;
@@ -66,6 +72,8 @@ extern "C" uint64_t DocTreeAppendCpp(CDoc *doc, const char *path, uint8_t write,
                                       const uint64_t *argv);
 extern "C" uint64_t DocTreeExeCpp(CDoc *doc, const char *path);
 bool DocRecalc(CDoc &doc, uint64_t recalc_flags = RECALCt_NORMAL);
+uint32_t *DocHighlight(CDocEntryBase &doc_e, char *src, size_t len,
+                       uint32_t attr);
 void DocUpdateTaskDocs(CTask *task);
 extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc);
 extern "C" int64_t DocGetKeyCpp(int64_t *sc);

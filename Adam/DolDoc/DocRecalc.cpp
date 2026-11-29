@@ -8,6 +8,7 @@
 extern "C" void DCRstCpp(CDC *dc);
 
 static constexpr uint64_t DOCF_WORD_WRAP = DOCEF_WORD_WRAP;
+static constexpr uint64_t DOCF_HIGHLIGHT = DOCEF_HIGHLIGHT;
 
 static bool SameText(const CDocEntryBase &a, const CDocEntryBase &b)
 {
@@ -346,6 +347,10 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
                         doc.old_cur_entry == doc.cur_entry &&
                         doc.old_cur_col == doc.cur_col;
   doc.flags &= ~(DOCF_BWD_MOVEMENT | DOCF_WORD_WRAP);
+  if (!(doc.flags & DOCG_PLAIN) && FilesFindMatch(doc.filename.name, FILEMASK_SRC))
+    doc.flags |= DOCF_HIGHLIGHT;
+  else
+    doc.flags &= ~DOCF_HIGHLIGHT;
   if (full_refresh)
     doc.min_x = doc.max_x = doc.min_y = doc.max_y = 0;
   for (auto *entry = head.next; entry != &head;) {
@@ -418,8 +423,8 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     }
     const auto *full = reinterpret_cast<const CDocEntry *>(entry);
     ++num_entries;
-    entry->de_flags = (entry->de_flags & ~DOCEF_WORD_WRAP) |
-                      (doc.flags & DOCF_WORD_WRAP);
+    constexpr auto layout_flags = DOCEF_WORD_WRAP | DOCEF_HIGHLIGHT;
+    entry->de_flags = (entry->de_flags & ~layout_flags) | (doc.flags & layout_flags);
     if (full_refresh) {
       entry->x = x;
       entry->y = y;
@@ -449,6 +454,14 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     if (doc.cur_entry == entry && type != DOCT_TEXT &&
         !(doc.flags & DOCF_DONT_HIGHLIGHT_CURSOR))
       attr ^= 0xFF00;
+    uint32_t *hl = nullptr;
+    if (type == DOCT_TEXT && len && !border && (entry->de_flags & DOCEF_HIGHLIGHT)) {
+      hl = DocHighlight(*entry, entry->tag, len, attr);
+      settings.state = entry->settings.state;
+      settings.comment_depth = entry->settings.comment_depth;
+      settings.paren_depth = entry->settings.paren_depth;
+      settings.brace_depth = entry->settings.brace_depth;
+    }
     uint64_t sprite_dist = INT64_MAX;
     if (sprite && full->bin_data && task && gr.dc2 &&
         (draw_entry || find_entry) && (SYS_RUN_LEVEL & RLF_VGA)) {
@@ -549,7 +562,9 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
           for (uint32_t i = 0; i < len; ++i)
             TextCharCpp(task, true, col + i, row,
                         attr | static_cast<uint8_t>(entry->tag[i]));
-        } else
+        } else if (hl)
+          TextLenAttrStrCpp(task, col, row, len, hl);
+        else
           TextLenStrCpp(task, col, row, len, attr, entry->tag);
       }
       if (len && (entry->de_flags & DOCEF_HAS_BORDER))
@@ -557,7 +572,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
                       static_cast<uint8_t>(attr >> 8),
                       (entry->de_flags & DOCEF_SOLID_BORDER) != 0);
     }
+    if (hl)
+      Free(hl);
     if (newline) {
+      if ((entry->de_flags & DOCEF_HIGHLIGHT) && settings.state == DOCSS_CPP_Z_COMMENT)
+        entry->settings.state = settings.state = DOCSS_NORMAL;
       x = settings.left_margin + settings.indent;
       y++;
       if (++page_line >= settings.page_len)
@@ -594,6 +613,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         doc.flags |= DOCF_WORD_WRAP;
       else
         doc.flags &= ~DOCF_WORD_WRAP;
+    } else if (type == DOCT_HIGHLIGHT) {
+      if (full->attr)
+        doc.flags |= DOCF_HIGHLIGHT;
+      else
+        doc.flags &= ~DOCF_HIGHLIGHT;
     } else if (type >= DOCT_BLINK && type <= DOCT_UNDERLINE) {
       constexpr uint32_t masks[]{ATTRF_BLINK, ATTRF_INVERT, ATTRF_UNDERLINE};
       auto mask = masks[type - DOCT_BLINK];
