@@ -3580,6 +3580,8 @@ static bool CmpRuntimeHeaders(CHashTable *table)
        {{"elems", U8Ptr}, {"min_x", I64Ptr, true}, {"max_x", I64Ptr, true},
         {"min_y", I64Ptr, true}, {"max_y", I64Ptr, true}}},
       {"Sprite2DC", DCPtr, FF_RET1, {{"elems", U8Ptr}}},
+      {"SpriteInterpolate", U8Ptr, FF_RET1,
+       {{"t", F64}, {"elems0", U8Ptr}, {"elems1", U8Ptr}}},
       {"GrBlot3", I64, FF_RET1,
        {{"dc", DCPtr, true}, {"x1", I64}, {"y1", I64}, {"z1", I64},
         {"img", DCPtr}}},

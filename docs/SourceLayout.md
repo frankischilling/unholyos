@@ -1132,8 +1132,16 @@ restores the previous matrix pointer and transform flag. `SpriteExtents`
 draws with the same bounds-only context and midpoint offset as the
 reference. `GrDC.cpp` permits the `I32_MAX` coordinate range when
 `DCNew` has no bitmap. `Sprite2DC` uses the measured bounds to allocate
-and draw the image. Sprite interpolation, hit testing, and the editor
-remain pending.
+and draw the image.
+
+`SpriteInterpolate` follows `GrSpritePlot.HC`. It blends the coordinates
+with 32.32 weights and uses the nearer endpoint for discrete fields.
+The second endpoint supplies those fields at exactly one half. The
+rotated rectangle angle is blended, while ellipse and polygon angles
+come from the chosen endpoint. Incompatible element types raise
+`Graphics` as in TempleOS. UnholyOS also rejects mismatched point counts
+and frees its temporary result before raising the exception. Sprite hit
+testing and the editor remain pending.
 
 ## Directory listing
 

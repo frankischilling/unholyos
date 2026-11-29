@@ -282,6 +282,8 @@ SPRITE_TEXT_TEST_ISO := $(BUILD)/sprite-text-test.iso
 SPRITE_GEOMETRY_PROBE := Linux/Fixtures/SpriteGeometryProbe.HC
 SPRITE_GEOMETRY_TEST_ISO := $(BUILD)/sprite-geometry-test.iso
 SPRITE_EXTENTS_DEMO := Demo/Graphics/Extents.HC
+SPRITE_INTERPOLATION_PROBE := Linux/Fixtures/SpriteInterpolationProbe.HC
+SPRITE_INTERPOLATION_TEST_ISO := $(BUILD)/sprite-interpolation-test.iso
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
@@ -788,6 +790,9 @@ $(SPRITE_GEOMETRY_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_GEOMETRY_PROBE) \
 		--file-at $(SPRITE_EXTENTS_DEMO) $(SPRITE_EXTENTS_DEMO)
 
+$(SPRITE_INTERPOLATION_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_INTERPOLATION_PROBE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_INTERPOLATION_PROBE)
+
 $(WAVEFORM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(WAVEFORM_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(WAVEFORM_PROBE) --file $(FILE_WRITE_PROBE)
 
@@ -1292,6 +1297,12 @@ test-sprite-geometry: $(SPRITE_GEOMETRY_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --sprite-geometry "$(QEMU)" $(SPRITE_GEOMETRY_TEST_ISO)
 
 test: test-sprite-geometry
+
+.PHONY: test-sprite-interpolation
+test-sprite-interpolation: $(SPRITE_INTERPOLATION_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --sprite-interpolation "$(QEMU)" $(SPRITE_INTERPOLATION_TEST_ISO)
+
+test: test-sprite-interpolation
 
 run: $(ISO)
 	$(QEMU) -machine pc -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio
