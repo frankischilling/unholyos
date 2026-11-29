@@ -165,7 +165,7 @@ struct CModuleFile
 
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
-  None, Progress, Debugger, UnhandledException, KeyboardShortcuts,
+  None, Progress, Debugger, UnhandledException, KeyboardShortcuts, KeyboardCallbacks,
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall,
   DictionaryGenerator, DictionaryGeneratorHolyC,
@@ -715,6 +715,37 @@ static void DriveCharacterGraphics(
     check_input(custom);
     snapshot("user-terminal");
     std::cout << "User opened terminals with initial text, keyboard shortcuts, and the startup hook\n";
+    return;
+  }
+  if (desktop == CDesktopTest::KeyboardCallbacks) {
+    enter_setup("I64 kc[4];CTask *kt[2];");
+    enter_setup("kt[0]=0;kt[1]=0;");
+    enter_setup("U0 KB(){kt[0]=Fs;kc[0]=GetRFlags;kc[1]=cnts.jiffies;}");
+    enter_setup("U0 KE(){kc[2]=cnts.jiffies;kt[1]=Fs;}");
+    enter_setup("U0 KQ(I64 s){kc[3]=s;KB;Sleep(220);KE;}");
+    enter_setup(R"(CtrlAltCBSet('Q',&KQ,"Cmd /Q");)");
+    enter_setup(R"("KCADDR %X %X %X\n",kc,kt,&sys_winmgr_task;)");
+    const auto addr = addresses("KCADDR ", {32, 16, 8});
+    const auto manager = ReadPhysical<1>(vm, addr[2])[0];
+    Check(in_memory(manager, 1), "Invalid window manager task");
+    key("ctrl-alt-q");
+    std::array<uint64_t, 2> tasks{};
+    for (unsigned attempt = 0; attempt < 180; ++attempt) {
+      tasks = ReadPhysical<2>(vm, addr[1]);
+      if (tasks[1])
+        break;
+      std::this_thread::sleep_for(30ms);
+    }
+    Check(tasks[0] == manager && tasks[1] == manager,
+          "Keyboard callback did not run and resume in the window manager");
+    const auto state = ReadPhysical<4>(vm, addr[0]);
+    Check(state[0] & 0x200, "Keyboard callback ran with interrupts masked");
+    Check(state[2] >= state[1] + 220, "Keyboard callback resumed before its sleep expired");
+    Check(state[3], "Keyboard callback received no scan code");
+    enter_setup(R"("Callback complete %d\n",kt[1]==sys_winmgr_task;)");
+    wait_text("Callback complete 1 ");
+    snapshot("keyboard-callback");
+    std::cout << "Ctrl-Alt callback slept and resumed in the window manager\n";
     return;
   }
   if (desktop == CDesktopTest::TaskShortcuts) {

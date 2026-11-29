@@ -287,6 +287,11 @@ extern "C" char *ScanCode2KeyNameCpp(int64_t sc)
   return StrNew(buf, CurrentTask()->data_heap);
 }
 
+static bool KbdCtrlAltDown(uint64_t sc)
+{
+  return (sc & (SCF_KEY_UP | SCF_CTRL | SCF_ALT)) == (SCF_CTRL | SCF_ALT);
+}
+
 static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
                            uint64_t last_sc, bool in_irq)
 {
@@ -347,9 +352,8 @@ static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
   }
   flags |= new_key;
   const auto result = uint64_t(flags | sc) | (uint64_t(flags | sc_raw) << 32);
-  if (!(result & SCF_KEY_UP) &&
-      (result & (SCF_CTRL | SCF_ALT)) == (SCF_CTRL | SCF_ALT))
-    KbdCtrlAltKey(result, in_irq);
+  if (in_irq && KbdCtrlAltDown(result))
+    KbdCtrlAltKey(result, true);
   if (set_leds && !in_irq)
     KbdLEDsSet(flags, true);
   return result;
@@ -404,15 +408,25 @@ bool KbdInit()
   return okay;
 }
 
-static void KbdHndlr()
+static bool KbdHndlr(bool dispatch_callbacks)
 {
   static uint8_t last_raw_byte;
+  auto flags = GetRFlags();
+  asm volatile("cli" : : : "memory");
   uint8_t raw_byte;
-  if (!FifoRem(*kbd.fifo2, raw_byte))
-    return;
+  if (!FifoRem(*kbd.fifo2, raw_byte)) {
+    SetRFlags(flags);
+    return false;
+  }
   auto sc = KbdBuildSC(raw_byte, last_raw_byte, kbd.scan_code, false);
   if (raw_byte == 0xE0 && FifoRem(*kbd.fifo2, raw_byte))
     sc = KbdBuildSC(raw_byte, last_raw_byte, sc, false);
+  if (dispatch_callbacks && KbdCtrlAltDown(sc)) {
+    // Task callbacks can sleep or yield.
+    SetRFlags(flags);
+    KbdCtrlAltKey(sc, false);
+    asm volatile("cli" : : : "memory");
+  }
   if (sc & SCF_NEW_KEY) {
     kbd.new_key_timestamp = kbd.timestamp;
     sc &= ~(uint64_t{SCF_NEW_KEY} | (uint64_t{SCF_NEW_KEY} << 32));
@@ -429,6 +443,15 @@ static void KbdHndlr()
     }
   }
   kbd.scan_code = sc;
+  SetRFlags(flags);
+  return true;
+}
+
+void KbdInputService(bool dispatch_callbacks)
+{
+  if (kbd.fifo2)
+    while (KbdHndlr(dispatch_callbacks)) {
+    }
 }
 
 static void KbdMsgsQue()
@@ -454,8 +477,8 @@ extern "C" void KbdMsService()
     return;
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
-  while (FifoCnt(*kbd.fifo2))
-    KbdHndlr();
+  if (!sys_winmgr_task)
+    KbdInputService(false);
   MsHardHndlr();
   WinMsInput();
   // Capture menu and grab gestures before queuing application input.
@@ -474,6 +497,7 @@ void KbdPoll()
   if (ready || ms_hard.installed)
     while (InU8(KBD_CTRL) & 1)
       Ps2PktRead();
+  KbdInputService(true);
   KbdMsService();
   SetRFlags(flags);
 }

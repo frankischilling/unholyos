@@ -297,19 +297,9 @@ extern "C" void CtrlAltNCpp(int64_t)
   __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_TAB, __ATOMIC_RELAXED);
 }
 
-static uint32_t pending_terminals;
-
 extern "C" void CtrlAltTCpp(int64_t)
 {
-  __atomic_fetch_add(&pending_terminals, 1, __ATOMIC_RELAXED);
-}
-
-void StartPendingTerminals()
-{
-  if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER))
-    return;
-  auto count = __atomic_exchange_n(&pending_terminals, 0, __ATOMIC_RELAXED);
-  while (count--)
+  if (SYS_RUN_LEVEL & RLF_DOC)
     UserCpp(nullptr, 0, nullptr);
 }
 
@@ -334,12 +324,15 @@ void KbdCtrlAltKey(int64_t sc, bool in_irq)
   auto ch = code == SC_ESC ? 't' : code == SC_TAB ? 'n' : ScanCode2CharCpp(code);
   if (ch < 'a' || ch > 'z' || !keydev.fp_ctrl_alt_cbs)
     return;
+  auto flags = GetRFlags();
+  asm volatile("cli" : : : "memory");
   kbd.last_down_scan_code = sc;
   const auto i = ch - 'a';
   auto fn = keydev.fp_ctrl_alt_cbs[i];
   const bool irq_callback = (keydev.ctrl_alt_in_irq_flags >> i) & 1;
   const bool dispatch = sc & SCF_SHIFT ? keydev.ctrl_alt_shift_descs[i] != nullptr
       : irq_callback == in_irq && keydev.ctrl_alt_no_shift_descs[i];
+  SetRFlags(flags);
   if (fn && dispatch) {
     if (in_irq) {
       alignas(16) CFPU saved;

@@ -89,6 +89,7 @@ extern "C" void MsgCpp(int64_t msg_code, int64_t arg1, int64_t arg2, int64_t fla
 extern "C" CJob *TaskMsgCpp(CTask *srv, CTask *master, int64_t code,
                            int64_t arg1, int64_t arg2, int64_t flags);
 extern "C" void KbdMsService();
+void KbdInputService(bool dispatch_callbacks);
 extern "C" int64_t KbdMsEvtTimeCpp();
 void KbdPoll();
 bool KbdMsInit();
@@ -269,7 +270,6 @@ extern "C" void GrScaleZoomCpp(uint64_t scale);
 void CtrlAltZ(int64_t sc);
 void CtrlAltF(int64_t sc);
 void CtrlAltC(int64_t sc);
-void StartPendingTerminals();
 extern "C" uint32_t sys_ctrl_alt_flags;
 extern "C" void BreakCpp();
 CTask *BreakFocusUser(CTask *next);
