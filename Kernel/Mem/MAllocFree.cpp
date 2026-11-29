@@ -109,21 +109,24 @@ uint8_t *CAlloc(size_t size, CHeapCtrl *hc)
 }
 
 uint8_t *MAllocAligned(size_t size, size_t alignment, CHeapCtrl *hc,
-                       size_t misalignment)
+                       int64_t misalignment)
 {
-  if (!alignment || (alignment & (alignment - 1)) || misalignment >= alignment)
+  if (!alignment || (alignment & (alignment - 1)))
     return nullptr;
   size_t mask = alignment - 1;
-  if (mask > SIZE_MAX - sizeof(int64_t) - misalignment)
+  const auto reserve = static_cast<__int128>(mask) + sizeof(int64_t) + misalignment;
+  if (reserve < sizeof(int64_t) || reserve > INT64_MAX || size > SIZE_MAX - reserve)
     return nullptr;
-  size_t extra = mask + sizeof(int64_t) + misalignment;
-  if (extra > INT64_MAX || size > SIZE_MAX - extra)
-    return nullptr;
+  const size_t extra = reserve;
   auto *ptr = MAlloc(size + extra, hc);
   if (!ptr)
     return nullptr;
   uintptr_t base = reinterpret_cast<uintptr_t>(ptr);
   uintptr_t addr = ((base + sizeof(int64_t) + mask) & ~mask) + misalignment;
+  if (addr - base < sizeof(int64_t) || addr - base > extra) {
+    Free(ptr);
+    return nullptr;
+  }
   int64_t offset = -static_cast<int64_t>(addr - base);
   MemCpy(reinterpret_cast<void *>(addr - sizeof(offset)), &offset,
          sizeof(offset));
@@ -184,6 +187,11 @@ extern "C" uint8_t *MAllocCpp(size_t size, void *mem_task)
   return MAlloc(size, MemTaskHeap(mem_task));
 }
 
+extern "C" uint8_t *AMAllocCpp(size_t size)
+{
+  return MAllocCpp(size, adam_task);
+}
+
 extern "C" uint8_t *CAllocCpp(size_t size, void *mem_task)
 {
   return CAlloc(size, MemTaskHeap(mem_task));
@@ -223,6 +231,26 @@ extern "C" uint8_t *MAllocIdentCpp(const void *src, void *mem_task)
   auto *ptr = MAlloc(size, MemTaskHeap(mem_task));
   if (ptr)
     MemCpy(ptr, src, size);
+  return ptr;
+}
+
+extern "C" uint8_t *AMAllocIdentCpp(const void *src)
+{
+  return MAllocIdentCpp(src, adam_task);
+}
+
+extern "C" uint8_t *MAllocAlignedCpp(size_t size, size_t alignment,
+                                     void *mem_task, int64_t misalignment)
+{
+  return MAllocAligned(size, alignment, MemTaskHeap(mem_task), misalignment);
+}
+
+extern "C" uint8_t *CAllocAlignedCpp(size_t size, size_t alignment,
+                                     void *mem_task, int64_t misalignment)
+{
+  auto *ptr = MAllocAlignedCpp(size, alignment, mem_task, misalignment);
+  if (ptr)
+    MemSet(ptr, 0, size);
   return ptr;
 }
 

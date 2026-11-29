@@ -466,7 +466,7 @@ size_t MSize2(const void *ptr);
 uint8_t *CAlloc(size_t size, CHeapCtrl *hc);
 char *StrNew(const char *src, CHeapCtrl *hc);
 uint8_t *MAllocAligned(size_t size, size_t alignment, CHeapCtrl *hc,
-                       size_t misalignment = 0);
+                       int64_t misalignment = 0);
 
 uint64_t BIOSTotalMem();
 bool BlkPoolsInit(CTask *task);
