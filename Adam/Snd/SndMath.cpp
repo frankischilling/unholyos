@@ -27,6 +27,8 @@ static int64_t ToI64(uint64_t value)
 }
 
 extern "C" int64_t RandI16Cpp();
+extern "C" uint64_t SndWavePhaseStep(int64_t sample_rate,uint64_t freq);
+extern "C" uint64_t SndWaveTrianglePhase(uint64_t phase);
 
 static uint64_t SinPhaseCont(uint64_t last_y,uint64_t last_dydt,
   uint64_t current_amp,uint64_t phase_offset)
@@ -99,7 +101,7 @@ extern "C" void SndWaveAddBufCpp(CSndWaveCtrl *swc,uint8_t *buf,int64_t num_samp
   amp=F64MulBits(F64(2147483647.0),amp);
   if (F64AtLeast(amp,F64(2147483647.0)))
     amp=F64(2147483647.0);
-  const uint64_t f=F64MulBits(F64DivBits(TAU,F64FromI64(swc->sample_rate)),freq);
+  const uint64_t f=SndWavePhaseStep(swc->sample_rate,freq);
   switch (waveform) {
     case WF_NOISE:
       a=F64MulBits(F64DivBits(F64(2.0),PI),amp);
@@ -132,7 +134,7 @@ extern "C" void SndWaveAddBufCpp(CSndWaveCtrl *swc,uint8_t *buf,int64_t num_samp
           const auto sign=F64CompareBits(swc->last_y,0);
           uint64_t y=sign==1 ? amp^(uint64_t{1}<<63) : sign<0 ? amp : 0;
           swc->next_y=F64AddBits(y,F64(0.00001));
-          phase=F64SubBits(phase,PI);
+          phase=SndWaveTrianglePhase(phase);
         }
         j=ToI64(F64DivBits(F64AddBits(F64MulBits(swc->last_y,F64SubBits(PI,phase)),
           F64MulBits(swc->next_y,phase)),PI));

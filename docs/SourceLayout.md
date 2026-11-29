@@ -2026,7 +2026,9 @@ for `SndWaveCtrlNew`, `SndWaveCtrlDel`, `SinPhaseCont`, and
 from `Adam/Snd/MakeSnd.HC`, the waveform constants, and the three public
 functions. The mixer adds to existing sample values and keeps phase
 between calls. Like the reference, 24-bit samples occupy 32-bit slots
-and the added value has its low byte cleared.
+and the added value has its low byte cleared. `SndMath.asm` keeps the
+phase-step division and multiplication together on the x87 stack. Its
+triangle half-cycle subtraction uses x87 pi to match the observed phase bits.
 
 The reference leaves the sample unassigned for `WF_NULL` and unknown
 waveform numbers. The translation adds zero in those cases. Its allocator
@@ -2036,8 +2038,8 @@ returns null on allocation failure. The recording-to-file routines in
 `make test-snd-wave` compares HolyC source and guest-compiled module output
 with the pinned TempleOS results. The probe mixes square, sine, triangle,
 sawtooth, and seeded noise into 16-bit mono, 24-bit stereo, and 32-bit
-stereo buffers. It checks the mixed buffer hashes, final phase bits, control
-defaults and reset behavior. The reference test loads the original
+stereo buffers at 8 and 44.1 kHz. It checks the mixed buffer hashes, final
+phase bits, control defaults and reset behavior. The reference test loads the original
 `Adam/Snd/SndMath.HC` bytes into the stock DVD's RAM drive before running
 the shared probe.
 
