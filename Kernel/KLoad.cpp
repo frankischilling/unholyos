@@ -290,6 +290,7 @@ void DocTermNewHC(), DocGetKeyHC(), DocScanLineHC(), GetStrHC(), GetSHC(),
 void WinHorzHC(), WinVertHC(), TextCharHC(), TextLenStrHC(), TextLenAttrHC(),
     TextLenAttrStrHC(), TextPrintHC(), TextRectHC(), TextBorderHC(), WinZBufUpdateHC();
 void WinRefocusHC(), WinToTopHC(), WinFocusHC(), WinTileHorzHC(), WinTileVertHC(), WinMaxHC();
+void WinGridHC();
 void WinScrollNullHC(), WinScrollRestoreHC();
 void CtrlFindUniqueHC(), CtrlInsideHC(), WinScrollsInitHC();
 void ViewAnglesNewHC(), ViewAnglesDelHC(), D3I32NormHC(), AutoCompleteHC(),
@@ -1594,6 +1595,7 @@ bool LoadKernel(CTask &task)
       {"WinTileHorz", reinterpret_cast<uintptr_t>(WinTileHorzHC)},
       {"WinTileVert", reinterpret_cast<uintptr_t>(WinTileVertHC)},
       {"WinMax", reinterpret_cast<uintptr_t>(WinMaxHC)},
+      {"WinGrid", reinterpret_cast<uintptr_t>(WinGridHC)},
       {"WinBorder", reinterpret_cast<uintptr_t>(WinBorderHC)},
       {"WinScrollNull", reinterpret_cast<uintptr_t>(WinScrollNullHC)},
       {"WinScrollRestore", reinterpret_cast<uintptr_t>(WinScrollRestoreHC)},
