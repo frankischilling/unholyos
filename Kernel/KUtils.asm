@@ -152,6 +152,7 @@ GLOBAL CtrlFindUniqueHC
 GLOBAL CtrlInsideHC
 GLOBAL WinScrollsInitHC,ViewAnglesNewHC,ViewAnglesDelHC
 GLOBAL DrawViewAnglesCtrlHC,UpdateDerivedViewAnglesCtrlHC,LeftClickViewAnglesHC
+GLOBAL DrawCtrlBttnHC,LeftClickCtrlBttnHC,CtrlBttnNewHC,CtrlBttnDelHC
 GLOBAL D3I32NormHC,AutoCompleteHC,ACInitHC,ACTaskHC,ACTaskEndCBHC
 GLOBAL ACDictGenHC
 GLOBAL ACProgressTaskHC
@@ -485,6 +486,7 @@ EXTERN CtrlFindUniqueCpp
 EXTERN CtrlInsideCpp
 EXTERN WinScrollsInitCpp,ViewAnglesNewCpp,ViewAnglesDelCpp
 EXTERN DrawViewAnglesCtrlCpp,UpdateDerivedViewAnglesCtrlCpp,LeftClickViewAnglesCpp
+EXTERN DrawCtrlBttnCpp,LeftClickCtrlBttnCpp,CtrlBttnNewCpp,CtrlBttnDelCpp
 EXTERN D3I32NormCpp,AutoCompleteCpp,ACInitCpp,ACTaskCpp,ACTaskEndCBCpp
 EXTERN ACDictGenCpp
 EXTERN ACProgressTaskCpp
@@ -1100,6 +1102,10 @@ HOLYC_CPP ACDPopUpDefHC,ACDPopUpDefCpp,3
 HOLYC_CPP DrawViewAnglesCtrlHC,DrawViewAnglesCtrlCpp,2
 HOLYC_CPP UpdateDerivedViewAnglesCtrlHC,UpdateDerivedViewAnglesCtrlCpp,1
 HOLYC_CPP LeftClickViewAnglesHC,LeftClickViewAnglesCpp,4
+HOLYC_CPP DrawCtrlBttnHC,DrawCtrlBttnCpp,2
+HOLYC_CPP LeftClickCtrlBttnHC,LeftClickCtrlBttnCpp,4
+HOLYC_CPP CtrlBttnNewHC,CtrlBttnNewCpp,8
+HOLYC_CPP CtrlBttnDelHC,CtrlBttnDelCpp,1
 HOLYC_CPP MenuSubEntryFindHC,MenuSubEntryFindCpp,2
 HOLYC_CPP MenuEntryFindHC,MenuEntryFindCpp,2
 HOLYC_CPP MenuNewHC,MenuNewCpp,3

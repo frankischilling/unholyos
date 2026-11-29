@@ -157,7 +157,9 @@ constexpr CTextProbe class_records_probes[]{
     {"wallpaper-stats", "/WallPaperStatsProbe.HC", "", "Wallpaper stats ",
      "Wallpaper stats done", "Wallpaper stats 1F\nWallpaper stats done\n"},
     {"heap-helpers", "/HeapHelpersProbe.HC", "", "Heap helpers ",
-     "Heap helpers done", "Heap helpers 7F\nHeap helpers done\n"}};
+     "Heap helpers done", "Heap helpers 7F\nHeap helpers done\n"},
+    {"button-controls", "/ButtonControlsProbe.HC", "", "Button controls ",
+     "Button controls done", "Button controls FF\nButton controls done\n"}};
 
 constexpr CTextProbe memory_dump_probes[]{
     {"memory-dump", "/MemoryDumpProbe.HC", "", "Memory dump probe ",

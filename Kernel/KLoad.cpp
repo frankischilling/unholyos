@@ -306,6 +306,7 @@ void WinRefocusHC(), WinToTopHC(), WinFocusHC(), WinTileHorzHC(), WinTileVertHC(
 void WinGridHC();
 void WinScrollNullHC(), WinScrollRestoreHC();
 void CtrlFindUniqueHC(), CtrlInsideHC(), WinScrollsInitHC();
+void CtrlBttnNewHC(), CtrlBttnDelHC();
 void ViewAnglesNewHC(), ViewAnglesDelHC(), D3I32NormHC(), AutoCompleteHC(),
      ACInitHC();
 void ACDWordsLoadHC(), ACDWordPtAtHC(), ACDDefGetHC(), ACDDefsGetHC(),
@@ -1658,6 +1659,8 @@ bool LoadKernel(CTask &task)
       {"WinScrollsInit", reinterpret_cast<uintptr_t>(WinScrollsInitHC)},
       {"ViewAnglesNew", reinterpret_cast<uintptr_t>(ViewAnglesNewHC)},
       {"ViewAnglesDel", reinterpret_cast<uintptr_t>(ViewAnglesDelHC)},
+      {"CtrlBttnNew", reinterpret_cast<uintptr_t>(CtrlBttnNewHC)},
+      {"CtrlBttnDel", reinterpret_cast<uintptr_t>(CtrlBttnDelHC)},
       {"AutoComplete", reinterpret_cast<uintptr_t>(AutoCompleteHC)},
       {"ACInit", reinterpret_cast<uintptr_t>(ACInitHC)},
       {"ACDictGen", reinterpret_cast<uintptr_t>(ACDictGenHC)},

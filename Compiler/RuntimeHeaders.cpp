@@ -73,6 +73,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     MeshTriPtr,
     SpritePtr,
     HeapCtrlPtr,
+    CtrlBttnStatePtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -131,6 +132,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CMeshTri", table) + 1,
       FindType("CSprite", table) + 1,
       FindType("CHeapCtrl", table) + 1,
+      FindType("CCtrlBttnState", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass };
@@ -645,6 +647,12 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"WinScrollsInit", U0, FF_RET1, {{"task", TaskPtr}}},
       {"ViewAnglesNew", CtrlPtr, FF_RET1, {{"task", TaskPtr, true}}},
       {"ViewAnglesDel", U0, FF_RET1, {{"task", TaskPtr, true}}},
+      {"CtrlBttnNew", CtrlPtr, FF_RET1,
+       {{"x", I64}, {"y", I64}, {"width", I64, true, uint64_t(-1)},
+        {"height", I64, true, uint64_t(-1)}, {"num_states", I64, true, 1},
+        {"state_texts", U8Ptr}, {"state_colors", I32Ptr},
+        {"_s", CtrlBttnStatePtr, true}}},
+      {"CtrlBttnDel", U0, FF_RET1, {{"c", CtrlPtr}}},
       {"AutoComplete", Bool, FF_RET1, {{"val", Bool, true}}},
       {"ACInit", U0, FF_RET1, {{"mask", U8Ptr, true}}},
       {"ACDictGen", U0, FF_RET1, {}},
