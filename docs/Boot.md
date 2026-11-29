@@ -233,8 +233,8 @@ FAT32 mounts read-only by default. The reference's multiple-sector mode,
 LBA48 commands, guest exception delivery, and general disk caching remain
 pending.
 
-`test-ata-recovery` injects a single IDE read or write error in the second
-batch of the same 130-sector test. It compares the entire disk after each
+`test-ata-recovery` injects a single IDE read or write error 70 sectors
+into the same 130-sector test. It compares the entire disk after each
 boot. `AtaRecoveryProbe.HC` also leaves a two-sector read pending and checks
 that an ordinary `BlkRead` of a guard sector succeeds afterward. These
 UnholyOS runs use QEMU 8.2.2, `pc`, `qemu64`, 512 MiB, one CPU, and a
