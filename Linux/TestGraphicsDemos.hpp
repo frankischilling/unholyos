@@ -297,11 +297,20 @@ inline void CCharacterGraphicsTest::RunGames()
       // TakeTurn beeps for 500 ms, then sleeps another 200 ms before
       // drawing the next frame. Do not compare a stale cursor preview.
       frames(35);
-      auto value = image_hash();
-      for (unsigned i = 0; i < 30; i++) {
+      uint64_t value = 0;
+      bool have_frame = false;
+      for (unsigned i = 0; i < 120; i++) {
         std::this_thread::sleep_for(40ms);
+        // DrawBoard clears the live surface before drawing the pieces.
+        // Refresh sets TASKf_IDLE after DrawBoard returns.
+        vm.Command(R"({"execute":"stop"})");
+        if (!(ReadPhysical<1>(vm, flags, 'w')[0] & TASKF_IDLE)) {
+          vm.Command(R"({"execute":"cont"})");
+          continue;
+        }
         auto next = image_hash();
-        if (next == value) {
+        vm.Command(R"({"execute":"cont"})");
+        if (have_frame && next == value) {
           std::cout << "TicTacToe " << name << ' ' << std::hex << value
                     << std::dec << '\n';
           fs::copy_file(image_path, dir / (std::string(name) + ".raw"),
@@ -314,8 +323,9 @@ inline void CCharacterGraphicsTest::RunGames()
           return value;
         }
         value = next;
+        have_frame = true;
       }
-      throw std::runtime_error("TicTacToe graphics did not settle");
+      throw std::runtime_error(std::string("TicTacToe graphics did not settle at ") + name);
     };
     wait_board();
     const auto empty = draw("tic-empty");
