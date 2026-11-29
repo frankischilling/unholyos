@@ -1380,6 +1380,14 @@ remain unsupported.
 
 ## Class member metadata
 
+`Compiler/PrsStmt.cpp` tracks the class offset used by
+`Compiler/PrsVar.HC::PrsVarLst`. In a declaration, `$$` gives the current
+byte offset. An inherited class starts at the size of its base. Members of
+an anonymous union share the union's origin. `Adam/WallPaper.HC` uses
+`STR_LEN-$$` to size its caller-stack buffer. Assigning a new location
+with `$$=expression` and using `$$` as the instruction pointer outside a
+class require separate compiler support.
+
 `PrsMemberMeta` in `Compiler/PrsVar.cpp` follows the class-member branch
 of `PrsVarLst` in `Compiler/PrsVar.HC`. A declaration can attach named
 strings and evaluated expressions to each member, including `format`

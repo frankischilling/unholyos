@@ -18,6 +18,7 @@ static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
   if (depth == 127 || cc.token != '{')
     return false;
   auto origin = owner.size;
+  cc.class_dol_offset = origin;
   for (Lex(cc); cc.token != '}';) {
     if (cc.token == ';') {
       Lex(cc);
@@ -27,6 +28,7 @@ static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
       Lex(cc);
       if (!PrsClassBody(cc, owner, true, depth + 1))
         return false;
+      cc.class_dol_offset = overlay ? origin : owner.size;
       Lex(cc);
       continue;
     }
@@ -53,6 +55,7 @@ static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
       auto end = offset + member->size;
       if (end > owner.size)
         owner.size = end;
+      cc.class_dol_offset = overlay ? origin : owner.size;
       if (!PrsMemberMeta(cc, *member))
         return false;
     } while (cc.token == ',');
@@ -99,8 +102,13 @@ static CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
       Lex(cc);
     }
   }
+  auto old_flag = cc.flags & CCF_CLASS_DOL_OFFSET;
+  auto old_offset = cc.class_dol_offset;
+  cc.flags |= CCF_CLASS_DOL_OFFSET;
   okay = okay && PrsClassBody(cc, *cls, overlay, 0) && cls->size &&
          (!scalar || cls->size == scalar->size);
+  cc.flags = (cc.flags & ~CCF_CLASS_DOL_OFFSET) | old_flag;
+  cc.class_dol_offset = old_offset;
   if (!okay) {
     if (reuse) {
       ClassMemberLstDel(cls);

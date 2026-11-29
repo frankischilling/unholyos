@@ -622,6 +622,11 @@ private:
       return Add(
           {0, value, NO_IC, op, type, false, false, coc.code[value].runtime});
     }
+    if (token == '$' && (cc.flags & CCF_CLASS_DOL_OFFSET)) {
+      auto offset = cc.class_dol_offset;
+      Lex(cc);
+      return Int(offset);
+    }
     if (token == TK_I64 || token == TK_CHAR_CONST || token == TK_INS_BIN_SIZE) {
       auto bits = static_cast<uint64_t>(cc.cur_i64);
       auto type = cc.cur_i64 < 0 ? RT_U64 : RT_I64;
