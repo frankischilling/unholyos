@@ -6,7 +6,9 @@ inline void CCharacterGraphicsTest::RunDesktop()
   if (reference) {
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
-    std::this_thread::sleep_for(desktop == CDesktopTest::SpriteCode ? 25s : 12s);
+    std::this_thread::sleep_for(
+        desktop == CDesktopTest::SpriteCode || desktop == CDesktopTest::HostDisc
+            ? 25s : 12s);
     if (desktop == CDesktopTest::SpriteCode) {
       // The install prompt can open behind the other terminal.
       vm.Hmp("mouse_move -220 0");
@@ -976,6 +978,49 @@ inline void CCharacterGraphicsTest::RunDesktop()
     std::cout
         << "Dictionary progress reached " << written << " of " << blocks
         << " blocks and cleared. Expanded definitions and word count matched\n";
+    return;
+  }
+  if (desktop == CDesktopTest::HostDisc) {
+    cmd("WinMax;I64 hvm=ins_reg.host_vm,hr=-1;0;");
+    cmd(R"("HDM %X %X %X\n",&hr,&Fs->next_settings,&Fs->win_width;0;)");
+    const auto vars=addresses("HDM ",{8,8,16});
+    const auto settings=ReadPhysical<1>(vm,vars[1]);
+    const auto window=ReadPhysical<2>(vm,vars[2]);
+    const struct
+    {
+      int host;
+      const char *image,*guide,*capture;
+      bool confirm;
+    } cases[]{
+        {2,"guide.iso.C","When browsing, change the file mask","host-disc-vmware-compressed",false},
+        {2,"plain.iso","Click CDROM Icon in bottom-right border","host-disc-vmware",false},
+        {3,"qemu.iso","change ide1-cd0 qemu.iso","host-disc-qemu",true},
+        {0,"disc.iso","Place the CDDVD disc.iso in the drive.","host-disc-default",false},
+    };
+    for (const auto &entry : cases) {
+      vm.ResetDeadline(70s);
+      cmd("hr=-1;ins_reg.host_vm="+std::to_string(entry.host)+
+          ";hr=HostChgDsk(\""+entry.image+"\");0;");
+      const auto title=std::string("Set to ")+entry.image;
+      const auto screen=visible(wait([&](const Cells &cells) {
+        const auto text=visible(cells);
+        return text.find(title)!=std::string::npos &&
+               text.find(entry.guide)!=std::string::npos &&
+               text.find("PRESS A KEY")!=std::string::npos;
+      },"The media dialog displayed the wrong instructions",500));
+      if (std::string_view(entry.image)=="plain.iso")
+        Check(screen.find("When browsing")==std::string::npos,
+              "The ordinary ISO inherited the compressed-image instructions");
+      snapshot(entry.capture);
+      key(entry.confirm ? "spc" : "shift-esc");
+      wait([&](const Cells &) {
+        return ReadPhysical<1>(vm,vars[0])[0]==uint64_t(entry.confirm) &&
+               ReadPhysical<1>(vm,vars[1])==settings &&
+               ReadPhysical<2>(vm,vars[2])==window;
+      },"The dialog did not return its selection and restore the window");
+    }
+    cmd("ins_reg.host_vm=hvm;0;");
+    std::cout << "Media instructions, return values and window restoration matched\n";
     return;
   }
   if (desktop == CDesktopTest::Progress) {

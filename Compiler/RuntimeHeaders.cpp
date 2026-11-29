@@ -668,6 +668,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"WinTileHorz", U0, FF_RET1, {}},
       {"WinTileVert", U0, FF_RET1, {}},
       {"WinMax", U0, FF_RET1, {{"task", TaskPtr, true}}},
+      {"HostChgDsk", Bool, FF_RET1, {{"iso_filename", U8Ptr}}},
       {"WinGrid", U0, FF_RET1, {{"val", Bool}}},
       {"WinBorder", Bool, FF_RET1, {{"val", Bool, true}, {"task", TaskPtr, true}}},
       {"ProgressBarsRst", U0, FF_RET1, {{"path", U8Ptr, true}}},

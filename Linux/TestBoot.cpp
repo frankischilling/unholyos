@@ -238,6 +238,7 @@ int main(int argc, char **argv)
        mode == "--keyboard-callbacks" || mode == "--keyboard-callbacks-reference" ||
        mode == "--extended-ascii" || mode == "--extended-ascii-reference" ||
        mode == "--mouse-grid" || mode == "--mouse-grid-reference" ||
+       mode == "--host-disc" || mode == "--host-disc-reference" ||
        mode == "--screencast-video" || mode == "--screencast-video-reference" ||
        mode == "--user-terminal" || mode == "--user-terminal-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
@@ -266,6 +267,7 @@ int main(int argc, char **argv)
     const bool keyboard_callbacks = mode.starts_with("--keyboard-callbacks");
     const bool extended_ascii = mode.starts_with("--extended-ascii");
     const bool mouse_grid = mode.starts_with("--mouse-grid");
+    const bool host_disc = mode.starts_with("--host-disc");
     const bool screencast = mode.starts_with("--screencast-video");
     const bool user_terminal = mode.starts_with("--user-terminal");
     const bool progress = mode.starts_with("--progress");
@@ -351,7 +353,7 @@ int main(int argc, char **argv)
                               "RegistryDemo.HC", "Demo");
       } else if (!reference && !debugger && !unhandled && !task_shortcuts &&
                  !user_terminal && !keyboard_shortcuts && !keyboard_callbacks &&
-                 !extended_ascii && !mouse_grid && !screencast) {
+                 !extended_ascii && !mouse_grid && !screencast && !host_disc) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeProbe.HC",
                               "DocTreeProbe.HC");
         if (aot)
@@ -397,7 +399,7 @@ int main(int argc, char **argv)
         probes = source_map_probes;
       else if (native_source_map || debugger || unhandled || task_shortcuts ||
                user_terminal || keyboard_shortcuts || keyboard_callbacks ||
-               extended_ascii || mouse_grid || screencast)
+               extended_ascii || mouse_grid || screencast || host_disc)
         probes = {};
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
@@ -412,6 +414,7 @@ int main(int argc, char **argv)
                              keyboard_callbacks ? CDesktopTest::KeyboardCallbacks :
                              extended_ascii ? CDesktopTest::ExtendedASCII :
                              mouse_grid ? CDesktopTest::MouseGrid :
+                             host_disc ? CDesktopTest::HostDisc :
                              screencast ? CDesktopTest::ScreenCastVideo :
                              user_terminal ? CDesktopTest::UserTerminal :
                              task_shortcuts ? CDesktopTest::TaskShortcuts :
@@ -1730,6 +1733,7 @@ int main(int argc, char **argv)
               << " --waveform[-reference] qemu image.iso [capture-dir]\n"
               << " --snd-wave qemu image.iso [capture-dir]\n"
               << " --snd-wave-reference qemu image.iso SndMath.HC capture-dir\n"
+              << " --host-disc[-reference] qemu image.iso [capture-dir]\n"
               << " --sound-effects[-reference] qemu image.iso [capture-dir]\n"
               << " --frame-ptr[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]

@@ -1875,6 +1875,8 @@ struct [[gnu::packed]] CInsReg
   int64_t machine_num;
 };
 
+constexpr int64_t VM_VMWARE=2, VM_QEMU=3;
+
 static_assert(sizeof(CInsReg) == 33 && offsetof(CInsReg, registered) == 0 &&
               offsetof(CInsReg, host_os) == 1 && offsetof(CInsReg, host_vm) == 9 &&
               offsetof(CInsReg, initials) == 17 && offsetof(CInsReg, machine_num) == 25);

@@ -201,7 +201,7 @@ struct CModuleFile
 
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
-  None, Progress, Debugger, UnhandledException, KeyboardShortcuts, KeyboardCallbacks,
+  None, Progress, HostDisc, Debugger, UnhandledException, KeyboardShortcuts, KeyboardCallbacks,
   ExtendedASCII, MouseGrid,
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,

@@ -2004,6 +2004,19 @@ valid across sleeps while the renderer can replace or free the
 global copy. The task sleeps briefly when a score has no notes so
 the cooperative scheduler can continue refreshing the desktop.
 
+## Changing the host disc
+
+`Adam/Host.cpp` ports `HostChgDsk` from Terry A. Davis's `Adam/Host.HC`.
+The dialog uses the selected VM from `ins_reg.host_vm` and keeps the
+case-sensitive compressed-image check for VMware. Shift-Esc returns
+false. Other keys run `DskChg('T')`. The checked call reports guest
+exceptions and restores the saved window settings before returning.
+
+The shared QEMU test checks the two VMware instructions, the QEMU
+instructions, and the physical-disc instructions. It checks both key
+paths and confirms the window dimensions and settings stack return to
+their previous values. The confirmation case refreshes the mounted DVD.
+
 ## Music waveform functions
 
 `Saw`, `FullSaw`, `Caw`, `FullCaw`, `Tri`, and `FullTri` in
