@@ -278,6 +278,8 @@ int main(int argc, char **argv)
       if (!reference && progress) {
         VerifyHostModuleMedia(argv[3], "Demo/Progress.HC", "Progress.HC", "Demo");
       } else if (!reference && screencast) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/WallPaperProbe.HC",
+                              "WallPaperProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ScreenCastVideoProbe.HC",
                               "ScreenCastVideoProbe.HC");
       } else if (!reference && popup) {

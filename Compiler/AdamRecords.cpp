@@ -654,6 +654,13 @@ static bool CmpDCData(CHashTable *table)
                            callback.argc, args, types))
       return false;
 
+  const char *wall_args[]{"task"};
+  CHashClass *wall_types[]{task};
+  if (!CmpKernelCallback(table, *glbl, "fp_wall_paper",
+                         offsetof(CGrGlbls, fp_wall_paper), *u0, 1,
+                         wall_args, wall_types))
+    return false;
+
   const char *transform_args[]{"dc", "_x", "_y", "_z"};
   CHashClass *transform_types[]{dc + 1, i64 + 1, i64 + 1, i64 + 1};
   if (!CmpKernelCallback(table, *dc, "transform", offsetof(CDC, transform),
