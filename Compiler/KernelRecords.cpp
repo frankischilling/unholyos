@@ -438,6 +438,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
                            *FindType("Bool", table), 4, key_args, key_types) &&
          CmpKernelGlobal(table, "sys_registry_doc", doc + 1,
                          reinterpret_cast<void *>(CmpSysExport("sys_registry_doc"))) &&
+         CmpKernelGlobal(table, "sys_clip_doc", doc + 1,
+                         reinterpret_cast<void *>(CmpSysExport("sys_clip_doc"))) &&
          CmpKernelGlobal(table, "sys_msg_flags", i64,
                          reinterpret_cast<void *>(CmpSysExport("sys_msg_flags")), 1) &&
          CmpKernelGlobal(table, "registry_version", f64,

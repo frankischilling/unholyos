@@ -136,6 +136,24 @@ extern "C" CDocEntryBase *DocPrintCpp(CDoc *doc, const char *fmt, int64_t argc,
   return entry;
 }
 
+void DocPrintPartialData(CDoc &doc, const char *text)
+{
+  auto *buf = StrNew(text, CurrentTask()->data_heap);
+  if (!buf)
+    return;
+  const bool handled =
+      doc.user_put_s &&
+      CallHolyC3(doc.user_put_s, reinterpret_cast<uintptr_t>(&doc),
+                 reinterpret_cast<uintptr_t>(doc.user_put_data),
+                 reinterpret_cast<uintptr_t>(buf));
+  if (!handled)
+    for (const auto *ptr = buf; *ptr; ptr++)
+      DocPutKeyCpp(&doc, uint8_t(*ptr), 0);
+  Free(buf);
+  if (!handled && !(doc.flags & DOCF_DONT_SWAP_OUT))
+    _YIELD();
+}
+
 extern "C" CDocEntryBase *DocPutLineCpp(CDoc *doc, CDocEntryBase *entry)
 {
   if (!doc)

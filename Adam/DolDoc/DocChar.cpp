@@ -1,8 +1,78 @@
 #include "DolDoc.hpp"
 
+static bool IsEditableText(const CDocEntryBase &entry)
+{
+  constexpr auto dont_edit = DOCEF_DEFINE | DOCEF_HTML_LINK | DOCEF_AUX_STR |
+                             DOCEF_BIN_PTR_LINK | (1ull << 14) | DOCEF_TAG_CB;
+  return entry.Type() == DOCT_TEXT && entry.tag &&
+         !(entry.de_flags & dont_edit);
+}
+
+static CDocEntryBase *EdSplitTag(CDoc &doc, CDocEntryBase &entry, uint32_t col)
+{
+  auto *suffix = DocEntryNewBase(doc, entry.type, entry.de_flags);
+  if (!suffix)
+    return nullptr;
+  suffix->tag = StrNew(entry.tag + col, MemTaskHeap(doc.mem_task));
+  if (!suffix->tag) {
+    Free(suffix);
+    return nullptr;
+  }
+  suffix->x = entry.x;
+  suffix->y = entry.y;
+  suffix->page_line_num = entry.page_line_num;
+  suffix->settings = entry.settings;
+  suffix->max_col = entry.max_col - col;
+  entry.tag[col] = 0;
+  entry.max_col = col;
+  DocEntryInsert(*suffix, *entry.next);
+  return suffix;
+}
+
+static void EdSelect(CDocEntryBase &entry, int64_t sc)
+{
+  if (sc >= 0)
+    entry.type = (entry.type & ~ATTRF_SEL) | (sc & SCF_SHIFT ? ATTRF_SEL : 0);
+}
+
 void EdCursorLeft(CDoc &doc, int64_t sc)
 {
   auto *entry = doc.cur_entry;
+  if (!(sc & SCF_CTRL) &&
+      ((sc & SCF_SHIFT) || ((entry->type | entry->last->type) & ATTRF_SEL))) {
+    auto col = doc.cur_col;
+    if (col > int64_t(entry->min_col)) {
+      if (IsEditableText(*entry) && col < int64_t(entry->max_col) &&
+          !EdSplitTag(doc, *entry, col))
+        return;
+      --col;
+    } else {
+      while (entry->last != &doc.head &&
+             (entry->last->Type() == DOCT_SOFT_NEW_LINE ||
+              entry->last->Type() == DOCT_INDENT ||
+              (entry->last->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP)))) {
+        entry = entry->last;
+        EdSelect(*entry, sc);
+      }
+      if (entry->last == &doc.head || entry->last->Type() == DOCT_PMT)
+        return;
+      entry = entry->last;
+      col =
+          entry->max_col > entry->min_col ? entry->max_col - 1 : entry->min_col;
+    }
+    if (IsEditableText(*entry) && col > int64_t(entry->min_col)) {
+      auto *suffix = EdSplitTag(doc, *entry, col);
+      if (!suffix)
+        return;
+      entry = suffix;
+      col = entry->min_col;
+    }
+    EdSelect(*entry, sc);
+    doc.cur_entry = entry;
+    doc.cur_col = col;
+    DocFormBwd(doc);
+    return;
+  }
   if (doc.cur_col > int64_t(entry->min_col) && !(sc & SCF_CTRL)) {
     --doc.cur_col;
     return;
@@ -30,6 +100,50 @@ void EdCursorLeft(CDoc &doc, int64_t sc)
 void EdCursorRight(CDoc &doc, int64_t sc)
 {
   auto *entry = doc.cur_entry;
+  if (entry != &doc.head && !(sc & SCF_CTRL) &&
+      ((sc & SCF_SHIFT) || (entry->type & ATTRF_SEL))) {
+    auto col = doc.cur_col;
+    if (col < int64_t(entry->max_col)) {
+      if (IsEditableText(*entry) && col > int64_t(entry->min_col)) {
+        auto *suffix = EdSplitTag(doc, *entry, col);
+        if (!suffix)
+          return;
+        entry = suffix;
+        col = entry->min_col;
+      }
+      ++col;
+      auto *next = entry->next;
+      if (IsEditableText(*entry) && col < int64_t(entry->max_col)) {
+        next = EdSplitTag(doc, *entry, col);
+        if (!next)
+          return;
+      } else if (col < int64_t(entry->max_col)) {
+        next = entry;
+      }
+      EdSelect(*entry, sc);
+      if (next != entry)
+        col = next->min_col;
+      entry = next;
+    } else {
+      if (col <= int64_t(entry->min_col))
+        EdSelect(*entry, sc);
+      entry = entry->next;
+      while (entry != &doc.head &&
+             (entry->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP))) {
+        EdSelect(*entry, sc);
+        entry = entry->next;
+      }
+      if (entry->Type() == DOCT_SOFT_NEW_LINE) {
+        EdSelect(*entry, sc);
+        entry = entry->next;
+      }
+      col = entry->min_col;
+    }
+    doc.cur_entry = entry;
+    doc.cur_col = col;
+    DocFormFwd(doc);
+    return;
+  }
   if (!(sc & SCF_CTRL) && doc.cur_col + 1 < int64_t(entry->max_col)) {
     ++doc.cur_col;
     return;
@@ -46,6 +160,112 @@ void EdCursorRight(CDoc &doc, int64_t sc)
       return;
     }
   }
+}
+
+void EdLineDown(CDoc &doc, int64_t sc)
+{
+  CDocLock lock(doc);
+  if (sc != INT64_MIN)
+    sc = uint32_t(sc);
+  auto *entry = doc.cur_entry;
+  if (entry->Type() == DOCT_HEX_ED) {
+    const auto &hex = *reinterpret_cast<CDocEntry *>(entry);
+    doc.cur_col += hex.hex_ed_width * 3;
+    if (doc.cur_col >= hex.len * 3) {
+      doc.cur_entry = entry = entry->next;
+      doc.cur_col = entry->min_col;
+      doc.x = entry->x + doc.cur_col;
+      doc.y = entry->y;
+    }
+    return;
+  }
+  const auto x = doc.x;
+  auto y = doc.y;
+  if (IsEditableText(*entry) && doc.cur_col > int64_t(entry->min_col) &&
+      doc.cur_col + 1 < int64_t(entry->max_col)) {
+    auto *suffix = EdSplitTag(doc, *entry, doc.cur_col);
+    if (!suffix)
+      return;
+    EdSelect(*suffix, sc);
+    suffix->x += doc.cur_col;
+    entry = suffix;
+    doc.cur_col = entry->min_col;
+  }
+  auto *start = entry;
+  constexpr auto skipped = DOCEF_SKIP | DOCEF_FILTER_SKIP;
+  while (entry != &doc.head && (entry->y <= y || (entry->de_flags & skipped)))
+    entry = entry->next;
+  doc.y = y = entry->y;
+  uint64_t old_flags = 0;
+  uint32_t old_type = entry->type;
+  while (entry != &doc.head &&
+         ((entry->y <= y && entry->x <= x) || (entry->de_flags & skipped))) {
+    old_flags = entry->de_flags;
+    old_type = entry->type;
+    entry = entry->next;
+  }
+  if (entry->last != &doc.head &&
+      ((entry->x > x && entry->last->y >= y) || entry->y > y)) {
+    doc.cur_entry = entry = entry->last;
+    const auto line_break = [](const CDocEntryBase &e) {
+      return e.Type() == DOCT_NEW_LINE || e.Type() == DOCT_SOFT_NEW_LINE ||
+             e.Type() == DOCT_INDENT;
+    };
+    if (!(line_break(*entry) && line_break(*entry->last)))
+      DocFormBwd(doc);
+    entry = doc.cur_entry;
+  }
+  constexpr uint64_t invisible =
+      (1ull << DOCT_PMT) | (1ull << DOCT_PAGE_LEN) |
+      (1ull << DOCT_LEFT_MARGIN) | (1ull << DOCT_RIGHT_MARGIN) |
+      (1ull << DOCT_HEADER) | (1ull << DOCT_FOOTER) | (1ull << DOCT_INDENT) |
+      (1ull << DOCT_FOREGROUND) | (1ull << DOCT_BACKGROUND) |
+      (1ull << DOCT_DFT_FOREGROUND) | (1ull << DOCT_DFT_BACKGROUND) |
+      (1ull << DOCT_WORD_WRAP) | (1ull << DOCT_HIGHLIGHT) |
+      (1ull << DOCT_BLINK) | (1ull << DOCT_INVERT) | (1ull << DOCT_UNDERLINE) |
+      (1ull << DOCT_SHIFTED_X) | (1ull << DOCT_SHIFTED_Y) |
+      (1ull << DOCT_SPRITE);
+  while (start != &doc.head && (start != entry || IsEditableText(*entry))) {
+    if (start->y < y || start->x < x || (start->de_flags & skipped) ||
+        (start->x == x && !start->max_col && start->Type() < 64 &&
+         (invisible & (1ull << start->Type()))))
+      EdSelect(*start, sc);
+    if (start == entry)
+      break;
+    start = start->next;
+  }
+  int64_t col = entry->min_col;
+  if (entry->de_flags & DOCEF_TAG) {
+    col = int64_t(x) - entry->x;
+    const int64_t max_col = int64_t(entry->max_col) - !IsEditableText(*entry);
+    if (col > max_col)
+      col = max_col;
+    if (col < int64_t(entry->min_col))
+      col = entry->min_col;
+  }
+  if (IsEditableText(*entry) && col > int64_t(entry->min_col) &&
+      col + 1 < int64_t(entry->max_col)) {
+    if (auto *suffix = EdSplitTag(doc, *entry, col)) {
+      suffix->type = DOCT_TEXT | (old_type & 0xFFFFFF00);
+      suffix->de_flags = old_flags | DOCEF_TAG;
+      suffix->x += col;
+      entry = suffix;
+      col = entry->min_col;
+    }
+  }
+  doc.cur_entry = entry;
+  doc.cur_col = col;
+  DocFormFwd(doc);
+  if (!(doc.flags & DOCF_FORM))
+    for (; entry != &doc.head && entry != doc.cur_entry; entry = entry->next)
+      EdSelect(*entry, sc);
+  doc.x = doc.cur_entry->x + doc.cur_col;
+}
+
+extern "C" void EdLineDownCpp(CDoc *doc, int64_t sc)
+{
+  if (doc && doc->doc_signature == DOC_SIGNATURE_VAL)
+    EdLineDown(*doc, sc);
 }
 
 void EdCharDel(CDoc &doc)

@@ -4,6 +4,8 @@
 #include "../God/GodDoodle.hpp"
 #include "../God/GodSong.hpp"
 
+static constexpr int64_t CH_CTRLC = 3, CH_CTRLV = 22, CH_CTRLX = 24;
+
 static bool DocACKey(int64_t ch, int64_t sc)
 {
   auto key = uint8_t(sc);
@@ -39,6 +41,12 @@ static void DocKeyDescription(int64_t ch, int64_t sc)
     desc = shift ? "Cmd /Src Code of Sym" : "Edit/Autocomplete Sym";
   else if (DocACDigit(ch, sc))
     desc = shift ? "Cmd /Word Definition" : "Edit/Autocomplete Word";
+  else if (!shift && ch == CH_CTRLC)
+    desc = "Edit/Copy to Clip";
+  else if (!shift && ch == CH_CTRLV)
+    desc = "Edit/Paste Clip";
+  else if (!shift && ch == CH_CTRLX)
+    desc = "Edit/Cut To Clip";
   else if (!ch)
     switch (uint8_t(sc)) {
     case SC_F1:
@@ -54,16 +62,27 @@ static void DocKeyDescription(int64_t ch, int64_t sc)
         desc = shift ? "Cmd /God Passage" : "Cmd /God Word";
       break;
     case SC_CURSOR_LEFT:
-      if (!shift)
-        desc = ctrl ? "Edit/GoTo Start of Line" : "Edit/Cursor Left";
+      desc = ctrl ? "Edit/GoTo Start of Line" :
+             shift ? "Edit/Cursor Left, Sel" : "Edit/Cursor Left";
       break;
     case SC_CURSOR_RIGHT:
-      if (!shift)
-        desc = ctrl ? "Edit/GoTo End of Line" : "Edit/Cursor Right";
+      desc = ctrl ? "Edit/GoTo End of Line" :
+             shift ? "Edit/Cursor Right, Sel" : "Edit/Cursor Right";
+      break;
+    case SC_CURSOR_DOWN:
+      desc = shift ? "Edit/Cursor Down, Sel" : "Edit/Cursor Down";
       break;
     case SC_HOME: desc = "Edit/GoTo Top of Doc"; break;
     case SC_END: desc = "Edit/GoTo Doc End"; break;
-    case SC_DELETE: desc = "Char  /Delete"; break;
+    case SC_DELETE:
+      if (!ctrl)
+        desc = shift ? "Edit/Cut To Clip" : "Char  /Delete";
+      break;
+    case SC_INS:
+      if (!(shift && ctrl))
+        desc = shift ? "Edit/Paste Clip" :
+               ctrl ? "Edit/Copy to Clip" : "Edit/Toggle Overstrike";
+      break;
     }
   if (desc)
     SetKeyDescription(desc);
@@ -131,18 +150,42 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
   CDocLock lock(*doc);
   if (sc & (SCF_ALT | SCF_KEY_DESC))
     return;
+  const bool ctrl = sc & SCF_CTRL, shift = sc & SCF_SHIFT;
+  const auto key = sc & 0x7F;
+  if (!(sc & SCF_KEY_UP)) {
+    if ((!shift && ch == CH_CTRLC) || (!ch && key == SC_INS && ctrl && !shift)) {
+      ClipCopyCpp(doc);
+      return;
+    }
+    if ((!shift && ch == CH_CTRLX) || (!ch && key == SC_DELETE && shift && !ctrl)) {
+      ClipCutCpp(doc);
+      return;
+    }
+    if ((!shift && ch == CH_CTRLV) || (!ch && key == SC_INS && shift && !ctrl)) {
+      ClipPasteCpp(doc);
+      return;
+    }
+  }
   if ((doc->flags & DOCF_FORM) && DocFormKey(*doc, ch, sc))
     return;
   if (!ch) {
     switch (sc & 0x7F) {
     case SC_CURSOR_LEFT:  EdCursorLeft(*doc, sc); break;
     case SC_CURSOR_RIGHT: EdCursorRight(*doc, sc); break;
+    case SC_CURSOR_DOWN:  EdLineDown(*doc, sc); break;
     case SC_HOME:
       doc->cur_entry = doc->head.next;
       doc->cur_col = doc->cur_entry->min_col;
       break;
     case SC_END: DocBottomCpp(doc); break;
-    case SC_DELETE: EdCharDel(*doc); break;
+    case SC_DELETE:
+      if (!ctrl && !shift)
+        EdCharDel(*doc);
+      break;
+    case SC_INS:
+      if (!ctrl && !shift)
+        doc->flags ^= DOCF_OVERSTRIKE;
+      break;
     }
     return;
   }

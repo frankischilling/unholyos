@@ -40,6 +40,7 @@ extern "C" CDoc *DocDisplayCpp(CTask *task);
 extern "C" CDoc *DocBorderCpp(CTask *task);
 extern "C" void DocTermNewCpp();
 extern "C" CDoc *DocNewCpp(const char *filename, CTask *task);
+void DocRst(CDoc &doc, bool is_old);
 extern "C" void DocDelCpp(CDoc *doc);
 extern "C" void DocLoadCpp(CDoc *doc, const uint8_t *src, int64_t size);
 extern "C" CDoc *DocReadCpp(const char *name, int64_t flags);
@@ -48,6 +49,7 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
 extern "C" uint8_t *DocSaveCpp(CDoc *doc, size_t *size);
 extern "C" uint64_t DocWriteCpp(CDoc *doc, uint8_t prompt);
 bool DocInsDoc(CDoc &doc, CDoc &source);
+extern "C" void DocInsDocCpp(CDoc *doc, CDoc *source);
 extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
                                int64_t trailing_new_lines);
 extern "C" uint64_t TypeCpp(const char *name, int64_t trailing_new_lines);
@@ -58,6 +60,12 @@ void DocEntryDel(CDoc &doc, CDocEntryBase &entry);
 void DocEntryError(CDocEntry &entry);
 bool DocInsEntry(CDoc &doc, CDocEntryBase &entry);
 void DocEntryInsert(CDocEntryBase &entry, CDocEntryBase &before);
+void DocRemSoftNewLines(CDoc &doc, CDocEntryBase *start = nullptr);
+bool ClipBoardInit();
+extern "C" void ClipDelCpp();
+extern "C" void ClipCopyCpp(CDoc *doc);
+extern "C" void ClipCutCpp(CDoc *doc);
+extern "C" void ClipPasteCpp(CDoc *doc);
 extern "C" void DocCutCpp(CDoc *doc, CDocEntryBase *start, CDocEntryBase *end);
 extern "C" CDoc *DocCopyCpp(CDoc *doc, CDocEntryBase *start, CDocEntryBase *end);
 extern "C" uint64_t DocTreeFindCpp(CDoc *doc, const char *path,
@@ -82,6 +90,7 @@ extern "C" char *DocScanLineCpp(CDoc *doc, CDocEntryBase *entry,
 char *DocGetStr2(int64_t flags);
 void EdCursorLeft(CDoc &doc, int64_t sc);
 void EdCursorRight(CDoc &doc, int64_t sc);
+void EdLineDown(CDoc &doc, int64_t sc);
 void EdCharDel(CDoc &doc);
 bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc);
 extern "C" int64_t DocEntryRunCpp(CDoc *doc, CDocEntryBase *entry, uint8_t exited,
@@ -100,6 +109,7 @@ CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
 void DocDump(CDoc &doc, int64_t us_delay);
 extern "C" CDocEntryBase *DocPrintCpp(CDoc *doc, const char *fmt, int64_t argc,
                                       const uint64_t *argv);
+void DocPrintPartialData(CDoc &doc, const char *text);
 void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d = DOCM_CANCEL);
 bool DocDataScan(CDoc &doc, CDocEntry &entry);
 bool DocFormEntry(const CDocEntryBase &entry);

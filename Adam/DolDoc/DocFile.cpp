@@ -238,6 +238,7 @@ bool DocInsDoc(CDoc &doc, CDoc &source)
       return discard();
     DocEntryInsert(*copy, staged);
   }
+  DocRemSoftNewLines(doc);
   if (staged.next != &staged) {
     auto *first = staged.next;
     auto *next = first->next;
@@ -251,6 +252,15 @@ bool DocInsDoc(CDoc &doc, CDoc &source)
   }
   DocRecalc(doc);
   return true;
+}
+
+extern "C" void DocInsDocCpp(CDoc *doc, CDoc *source)
+{
+  if (!doc)
+    doc = DocPut();
+  if (doc && source && doc->doc_signature == DOC_SIGNATURE_VAL &&
+      source->doc_signature == DOC_SIGNATURE_VAL)
+    DocInsDoc(*doc, *source);
 }
 
 extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,

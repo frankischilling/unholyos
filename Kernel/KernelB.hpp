@@ -501,6 +501,7 @@ extern CDevGlbls dev;
 extern uint64_t sys_cache_line_width;
 extern uint64_t sys_os_version;
 extern CDoc *sys_registry_doc;
+extern CDoc *sys_clip_doc;
 extern int64_t sys_msg_flags[1];
 extern uint64_t registry_version;
 extern CInsReg ins_reg;

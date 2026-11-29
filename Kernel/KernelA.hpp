@@ -1145,7 +1145,7 @@ constexpr uint64_t DOCF_PLAIN_TEXT = 1, DOCF_PLAIN_TEXT_TABS = 2,
                    DOCF_NO_SCROLL_BARS = 0x2000, DOCF_DONT_SHOW = 0x8000,
                    DOCF_HAS_SONG = 0x10000, DOCF_BWD_MOVEMENT = 0x40000,
                    DOCF_DO_FULL_REFRESH = 0x200000,
-                   DOCF_BREAK_UNLOCKED = 0x400000,
+                   DOCF_DONT_SWAP_OUT = 0x100000, DOCF_BREAK_UNLOCKED = 0x400000,
                    DOCF_OVERSTRIKE = 1ull << 32, DOCF_IN_DOLLAR = 0x200000000;
 constexpr uint64_t DOCEF_TAG = 1, DOCEF_LEN = 2, DOCEF_AUX_STR = 4,
                    DOCEF_DEFINE = 8, DOCEF_HTML_LINK = 16, DOCEF_LEFT_EXP = 32,

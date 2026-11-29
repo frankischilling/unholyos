@@ -273,11 +273,12 @@ void Mat4x4RotXHC(),Mat4x4RotYHC(),Mat4x4RotZHC(),Mat4x4ScaleHC();
 void Mat4x4TranslationEquHC(),Mat4x4TranslationAddHC(),DCSymmetrySetHC(),RefreshHC();
 void ScanCharHC(),ScanKeyHC(),GetKeyHC(),GetCharHC();
 void _HASH_REM_DEL(), SysSymImportsResolveHC(), LoadPass2HC(), LoadHC();
-void DocNewHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC(),
+void DocNewHC(), DocRstHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC(),
     DocWriteHC();
 void DocReadHC(), DocTypeHC(), TypeHC();
 void KeyMapHC(),TipOfDayHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
+void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineDownHC();
 void DocTreeWriteHC(), DocTreeAppendHC(), DocTreeFWriteHC(), DocTreeFAppendHC();
 void DocTreeWriteJoinHC(), DocTreeAppendJoinHC(), ExeDocHC(), DocTreeExeHC(),
     DocTreeFExeHC();
@@ -988,6 +989,7 @@ bool LoadKernel(CTask &task)
       PROGRESS_EXPORTS(4, 3),
 #undef PROGRESS_EXPORTS
       {"sys_registry_doc", reinterpret_cast<uintptr_t>(&sys_registry_doc)},
+      {"sys_clip_doc", reinterpret_cast<uintptr_t>(&sys_clip_doc)},
       {"sys_msg_flags", reinterpret_cast<uintptr_t>(sys_msg_flags)},
       {"registry_version", reinterpret_cast<uintptr_t>(&registry_version)},
       {"ins_reg", reinterpret_cast<uintptr_t>(&ins_reg)},
@@ -1763,6 +1765,7 @@ bool LoadKernel(CTask &task)
       {"FirstDayOfYear", reinterpret_cast<uintptr_t>(FirstDayOfYearHC)},
       {"LastDayOfYear", reinterpret_cast<uintptr_t>(LastDayOfYearHC)},
       {"DocNew", reinterpret_cast<uintptr_t>(DocNewHC)},
+      {"DocRst", reinterpret_cast<uintptr_t>(DocRstHC)},
       {"DocDel", reinterpret_cast<uintptr_t>(DocDelHC)},
       {"DocLoad", reinterpret_cast<uintptr_t>(DocLoadHC)},
       {"DocSize", reinterpret_cast<uintptr_t>(DocSizeHC)},
@@ -1771,6 +1774,12 @@ bool LoadKernel(CTask &task)
       {"DocRead", reinterpret_cast<uintptr_t>(DocReadHC)},
       {"DocCut", reinterpret_cast<uintptr_t>(DocCutHC)},
       {"DocCopy", reinterpret_cast<uintptr_t>(DocCopyHC)},
+      {"DocInsDoc", reinterpret_cast<uintptr_t>(DocInsDocHC)},
+      {"ClipDel", reinterpret_cast<uintptr_t>(ClipDelHC)},
+      {"ClipCopy", reinterpret_cast<uintptr_t>(ClipCopyHC)},
+      {"ClipCut", reinterpret_cast<uintptr_t>(ClipCutHC)},
+      {"ClipPaste", reinterpret_cast<uintptr_t>(ClipPasteHC)},
+      {"EdLineDown", reinterpret_cast<uintptr_t>(EdLineDownHC)},
       {"DocTreeFind", reinterpret_cast<uintptr_t>(DocTreeFindHC)},
       {"DocTreeFFind", reinterpret_cast<uintptr_t>(DocTreeFFindHC)},
       {"DocTreeMake", reinterpret_cast<uintptr_t>(DocTreeMakeHC)},
