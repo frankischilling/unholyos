@@ -2251,6 +2251,7 @@ void BootProbe()
       if (BootFileProgramReport(*adam_task->cur_dv,"/AtaWriteProbe.HC").okay)
         BootATAByteReport(*MountedDrive('C'));
       BootFileProgramReport(*adam_task->cur_dv,"/AtaWriteRejectProbe.HC");
+      BootFileProgramReport(*adam_task->cur_dv,"/AtaRecoveryProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/Fat32WriteProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/Fat32FormatProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/Fat32StreamProbe.HC");

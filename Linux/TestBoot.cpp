@@ -593,13 +593,26 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
           std::move(compiler), native_maps};
 }
 
+static void WriteQemuDiskFault(const fs::path &path, const char *event,
+                               uint64_t sector, bool once)
+{
+  std::ofstream config(path);
+  config << "[inject-error]\n"
+         << "event = \"" << event << "\"\n"
+         << "errno = \"" << EIO << "\"\n"
+         << "sector = \"" << sector << "\"\n"
+         << "once = \"" << (once ? "on" : "off") << "\"\n";
+  config.close();
+  Check(bool(config), "Could not write ATA fault configuration");
+}
+
 class CMonitor
 {
 public:
   CMonitor(const char *qemu, const fs::path &iso, const fs::path &dir,
            const char *machine, const char *memory, bool secondary_slave,
            const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
-           bool allow_reboot=false)
+           bool allow_reboot=false, const fs::path &disk_fault={})
       : deadline(Clock::now() + 30s)
   {
     std::string image = fs::absolute(iso).string();
@@ -612,12 +625,17 @@ public:
     drive += ",if=ide,index=3,media=cdrom";
     std::string ata="file=";
     if (!disk.empty()) {
-      for (char ch:fs::absolute(disk).string()) {
+      auto image_path = fs::absolute(disk).string();
+      if (!disk_fault.empty())
+        image_path = "blkdebug:" + fs::absolute(disk_fault).string() + ':' + image_path;
+      for (char ch:image_path) {
         ata+=ch;
         if (ch==',') ata+=ch;
       }
       ata+=",if=ide,index=0,format=raw,snapshot=";
       ata+=persistent_disk?"off":"on";
+      if (!disk_fault.empty())
+        ata += ",rerror=report,werror=report";
     }
     std::string serial = "file:" + (dir / "serial.log").string();
     std::string log = (dir / "qemu.log").string();
@@ -7715,8 +7733,10 @@ int main(int argc, char **argv)
     }
   }
   if ((argc == 5 || argc == 6) &&
-      (mode == "--dictionary-install" || mode == "--dictionary-install-reference")) {
+      (mode == "--dictionary-install" || mode == "--dictionary-install-reference" ||
+       mode == "--dictionary-retry" || mode == "--dictionary-write-failure")) {
     const bool reference = mode.ends_with("-reference");
+    const bool write_failure = mode == "--dictionary-write-failure";
     char path[] = "/tmp/unholyos-dictionary-install-XXXXXX";
     if (argc == 5 && !mkdtemp(path))
       return 1;
@@ -7726,12 +7746,23 @@ int main(int argc, char **argv)
       const auto original = FileRead(argv[4]);
       const auto disk = dir / "owned.img";
       fs::copy_file(argv[4], disk);
-      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, disk, true, reference);
+      fs::path fault;
+      if (write_failure || mode == "--dictionary-retry") {
+        // This fixture puts ACDefs.DATA at LBA 27078. Fail 8.9 MB into its write.
+        constexpr uint64_t definitions_lba = 27078, written_sectors = 8948736 / 512;
+        fault = dir / "ata-error.conf";
+        WriteQemuDiskFault(fault, "write_aio", definitions_lba + written_sectors,
+                           !write_failure);
+      }
+      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, disk, true, reference,
+                  false, fault);
       vm.Connect();
       DriveCharacterGraphics(vm, dir, reference ? "" : vm.Boot(dir / "serial.log"),
                              reference, false, false, false, false, false,
                              false, false, false, {}, {}, 0x20000000, {},
-                             CStockStartup::None, CDesktopTest::DictionaryInstall);
+                             CStockStartup::None, write_failure
+                                 ? CDesktopTest::DictionaryWriteFailure
+                                 : CDesktopTest::DictionaryInstall);
       vm.Quit();
       const auto written = FileRead(disk);
       constexpr size_t fat1 = 2080 * 512, fat2 = 2593 * 512, fat_bytes = 513 * 512;
@@ -7741,6 +7772,12 @@ int main(int argc, char **argv)
                 std::equal(written.begin() + fat1, written.begin() + fat2,
                            written.begin() + fat2),
             "The dictionary disk FAT mirrors differ");
+      if (write_failure) {
+        Check(std::equal(written.begin() + fat1, written.begin() + fat2 + fat_bytes,
+                         original.begin() + fat1),
+              "The failed dictionary write left allocated clusters");
+        std::cout << "Both FAT copies match the original after the failed dictionary write\n";
+      }
       Check(FileRead(argv[4]) == original, "The dictionary disk fixture was modified");
       if (argc == 5)
         fs::remove_all(dir);
@@ -8557,7 +8594,8 @@ int main(int argc, char **argv)
       return 1;
     }
   }
-  if (argc==5 && std::string_view(argv[1])=="--ata-write") {
+  if (argc==5 && (mode=="--ata-write" || mode=="--ata-retry-read" ||
+                  mode=="--ata-retry-write")) {
     char path[]="/tmp/unholyos-ata-XXXXXX";
     if (!mkdtemp(path)) return 1;
     fs::path dir=path,disk=dir/"owned.img";
@@ -8568,18 +8606,26 @@ int main(int argc, char **argv)
       Check(std::all_of(original.begin()+start-512,original.end(),
                        [](uint8_t b){return b==0;}),"ATA fixture scratch area is not empty");
       fs::copy_file(argv[4],disk);
+      fs::path fault;
+      if (mode != "--ata-write") {
+        fault = dir / "ata-error.conf";
+        WriteQemuDiskFault(fault, mode == "--ata-retry-read" ? "read_aio" : "write_aio",
+                           start / 512 + 70, true);
+      }
       auto expected=original;
       for (size_t i=0;i<bytes;i++) expected[start+i]=i*37+(i>>8)+90;
       for (unsigned pass=0;pass<2;pass++) {
         auto run=dir/(pass?"reboot":"write");
         fs::create_directory(run);
-        CMonitor vm(argv[2],argv[3],run,"pc","512",false,disk,true);
+        CMonitor vm(argv[2],argv[3],run,"pc","512",false,disk,true,false,false,
+                    pass ? fs::path{} : fault);
         vm.Connect();
         auto output=vm.Boot(run/"serial.log");
         CheckProgramOutput(output,"/AtaWriteProbe.HC",
             pass?"ATA persisted pattern\nATA write probe 3F\n":
                  "ATA wrote pattern\nATA write probe 3F\n",'1');
         CheckProgramOutput(output,"/AtaWriteRejectProbe.HC","ATA reject probe 1F\n",'1');
+        CheckProgramOutput(output,"/AtaRecoveryProbe.HC","ATA recovery probe 7\n",'1');
         Check(output.find("UnholyOS: ATA partial sectors 0x0000000000000001\r\n")!=std::string::npos,
               "ATA partial sector write or restore failed");
         CheckProgramOutput(output,"/Fat32RejectProbe.HC",
@@ -8588,7 +8634,11 @@ int main(int argc, char **argv)
         Check(FileRead(disk)==expected,"ATA disk bytes differed from expected image");
       }
       Check(FileRead(argv[4])==original,"Original ATA fixture was modified");
-      std::cout<<"Verified ATA writes, protection, exact disk bytes and cold reboot\n";
+      if (fault.empty())
+        std::cout << "Verified ATA writes, protection, exact disk bytes and cold reboot\n";
+      else
+        std::cout << "Recovered an ATA " << (mode == "--ata-retry-read" ? "read" : "write")
+                  << " error and verified the disk after a cold boot\n";
       fs::remove_all(dir);
       return 0;
     } catch (const std::exception &error) {
@@ -8730,6 +8780,8 @@ int main(int argc, char **argv)
               << " --raw-reports[-reference] qemu image.iso [capture-dir]\n"
               << " --dictionary-reference qemu image.iso [capture-dir]\n"
               << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"
+              << " --dictionary-retry|--dictionary-write-failure qemu image.iso disk.img [capture-dir]\n"
+              << " --ata-write|--ata-retry-read|--ata-retry-write qemu image.iso disk.img\n"
               << " --dictionary-generator[-reference|-holyc][-check] qemu image.iso disk.img [capture-dir]\n"
               << " --menu-diagnostic[-reference] qemu image.iso [capture-dir]\n"
               << " --compiler-diagnostic[-reference] qemu image.iso [capture-dir]\n"

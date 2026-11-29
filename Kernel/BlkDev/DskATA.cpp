@@ -6,7 +6,10 @@ constexpr uint8_t ATA_NOP = 0, ATA_READ = 0x20, ATA_WRITE = 0x30,
 constexpr uint8_t ATAS_ERR = 1, ATAS_DRQ = 8, ATAS_DF = 0x20,
                   ATAS_DRDY = 0x40, ATAS_BSY = 0x80;
 constexpr uint16_t ATAR0_DATA = 0, ATAR0_FEAT = 1, ATAR0_LCYL = 4,
-                   ATAR0_HCYL = 5, ATAR0_SEL = 6, ATAR0_STAT = 7, ATAR0_CMD = 7;
+                   ATAR0_HCYL = 5, ATAR0_SEL = 6, ATAR0_STAT = 7, ATAR0_CMD = 7,
+                   ATAR1_CTRL = 2;
+constexpr uint8_t ATA_CTRL = 0x08, ATA_SRST = 0x04;
+constexpr unsigned ATA_PIO_RETRIES = 3;
 
 // Both units and all partitions on a controller share its command registers.
 // PIO does not yield to another guest task while the command is in progress.
@@ -184,14 +187,36 @@ bool ATAIdentifyRecord(CBlkDev &bd)
   return true;
 }
 
+static bool ATAPIOReady(const CBlkDev &bd, uint64_t deadline)
+{
+  const auto status = ATAWait(bd, deadline, 0);
+  return status > 0 && (status & (ATAS_DRDY | ATAS_DRQ | ATAS_DF)) == ATAS_DRDY;
+}
+
+static bool ATARecoverPIO(const CBlkDev &bd)
+{
+  // An idle drive accepts a new command after ERR. A data phase that
+  // still owns the port must end before we touch the task file again.
+  if (ATAPIOReady(bd, ATADeadline(1000)))
+    return true;
+  if (!bd.base1)
+    return false;
+  const auto ctrl = bd.base1 + ATAR1_CTRL;
+  OutU8(ctrl, ATA_CTRL | ATA_SRST);
+  BusyCpp(20);
+  OutU8(ctrl, ATA_CTRL);
+  BusyCpp(2000);
+  ATASel(bd);
+  return ATAPIOReady(bd, ATADeadline(5000));
+}
+
 static bool ATABlkSel(const CBlkDev &bd,uint32_t lba,uint8_t cnt,uint64_t deadline)
 {
   if (!cnt || uint64_t(lba)+cnt>0x10000000 ||
       uint64_t(lba)+cnt>uint64_t(bd.max_blk)+1)
     return false;
   ATASel(bd);
-  int status=ATAWait(bd,deadline,0);
-  if (status<=0 || (status&ATAS_DRQ) || !(status&ATAS_DRDY))
+  if (!ATAPIOReady(bd,deadline))
     return false;
   OutU8(bd.base0+ATAR0_SEL,0xE0 | bd.unit<<4 | (lba>>24));
   OutU8(bd.base0+2,cnt);
@@ -203,15 +228,20 @@ static bool ATABlkSel(const CBlkDev &bd,uint32_t lba,uint8_t cnt,uint64_t deadli
 
 static bool ATAReadBlks(CBlkDev &bd,uint8_t *buf,uint32_t lba,uint8_t cnt)
 {
-  uint64_t deadline=ATADeadline(1000+uint64_t(cnt)*10);
-  if (!ATABlkSel(bd,lba,cnt,deadline))
-    return false;
-  ATACmd(bd,ATA_READ);
-  if (!ATAGetRes(bd,deadline,buf,size_t(cnt)*BLK_SIZE,BLK_SIZE))
-    return false;
-  __atomic_add_fetch(&blkdev.read_cnt,cnt,__ATOMIC_RELAXED);
-  bd.flags&=~BDF_LAST_WAS_WRITE;
-  return true;
+  for (unsigned retry = 0; retry <= ATA_PIO_RETRIES; ++retry) {
+    const auto deadline = ATADeadline(1000 + uint64_t(cnt) * 10);
+    if (ATABlkSel(bd, lba, cnt, deadline)) {
+      ATACmd(bd, ATA_READ);
+      if (ATAGetRes(bd, deadline, buf, size_t(cnt) * BLK_SIZE, BLK_SIZE)) {
+        __atomic_add_fetch(&blkdev.read_cnt, cnt, __ATOMIC_RELAXED);
+        bd.flags &= ~BDF_LAST_WAS_WRITE;
+        return true;
+      }
+    }
+    if (!ATARecoverPIO(bd))
+      break;
+  }
+  return false;
 }
 
 bool ATAReadBytes(CBlkDev &bd,uint8_t *buf,uint64_t pos,size_t bytes)
@@ -245,16 +275,15 @@ bool ATAReadBytes(CBlkDev &bd,uint8_t *buf,uint64_t pos,size_t bytes)
   return true;
 }
 
-static bool ATAWriteBlks(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt)
+static bool ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt)
 {
-  uint64_t deadline=ATADeadline(1000+uint64_t(cnt)*10);
-  if (!ATABlkSel(bd,lba,cnt,deadline))
+  if (!ATABlkSel(bd,lba,cnt,ATADeadline(1000)))
     return false;
   ATACmd(bd,ATA_WRITE);
   bd.flags|=BDF_LAST_WAS_WRITE;
   uint16_t port=bd.base0+ATAR0_DATA;
   for (unsigned i=0;i<cnt;i++) {
-    if (!ATAWaitDRQ(bd,deadline))
+    if (!ATAWaitDRQ(bd,ATADeadline(1000)))
       return false;
     size_t words=BLK_SIZE/2;
     asm volatile("cld; rep outsw" : "+S"(buf), "+c"(words) : "d"(port) : "memory");
@@ -262,11 +291,22 @@ static bool ATAWriteBlks(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt
     for (unsigned j=0;j<4;j++)
       InU8(bd.base0+ATAR0_STAT);
   }
-  int status=ATAWait(bd,deadline,0);
+  int status=ATAWait(bd,ATADeadline(1000),0);
   if (status<=0 || (status&(ATAS_DRQ|ATAS_ERR|ATAS_DF)))
     return false;
   __atomic_add_fetch(&blkdev.write_cnt,cnt,__ATOMIC_RELAXED);
   return true;
+}
+
+static bool ATAWriteBlks(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt)
+{
+  for (unsigned retry = 0; retry <= ATA_PIO_RETRIES; ++retry) {
+    if (ATAWriteBlksOnce(bd, buf, lba, cnt))
+      return true;
+    if (!ATARecoverPIO(bd))
+      break;
+  }
+  return false;
 }
 
 bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes)
@@ -306,7 +346,10 @@ bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes)
   // Success means the controller has finished writing its cache as well.
   ATACmd(bd,ATA_FLUSH);
   int status=ATAWait(bd,ATADeadline(5000),0);
-  return status>0 && !(status&(ATAS_DRQ|ATAS_ERR|ATAS_DF));
+  if (status>0 && !(status&(ATAS_DRQ|ATAS_ERR|ATAS_DF)))
+    return true;
+  ATARecoverPIO(bd);
+  return false;
 }
 
 static bool ATAPIWritePktWord(const CBlkDev &bd, uint64_t deadline,

@@ -254,7 +254,8 @@ FAT_STREAM_PROBE := Linux/Fixtures/Fat32StreamProbe.HC
 FAT_TREE_ISO := $(BUILD)/fat32-tree-test.iso
 FAT_TREE_PROBE := Linux/Fixtures/Fat32TreeProbe.HC
 ATA_TEST_ISO := $(BUILD)/ata-test.iso
-ATA_PROBES := Linux/Fixtures/AtaWriteProbe.HC Linux/Fixtures/AtaWriteRejectProbe.HC
+ATA_PROBES := Linux/Fixtures/AtaWriteProbe.HC Linux/Fixtures/AtaWriteRejectProbe.HC \
+	Linux/Fixtures/AtaRecoveryProbe.HC
 BREAK_TEST_ISO := $(BUILD)/break-test.iso
 BREAK_PROBE := Linux/Fixtures/BreakProbe.HC
 MATH_TEST_ISO := $(BUILD)/math-test.iso
@@ -1074,6 +1075,13 @@ test-dictionary-install: $(ISO) $(AC_INSTALL_DISK) $(BOOT_TEST)
 
 test: test-dictionary-install
 
+.PHONY: test-dictionary-recovery
+test-dictionary-recovery: $(ISO) $(AC_INSTALL_DISK) $(BOOT_TEST)
+	$(BOOT_TEST) --dictionary-retry "$(QEMU)" $(ISO) $(AC_INSTALL_DISK)
+	$(BOOT_TEST) --dictionary-write-failure "$(QEMU)" $(ISO) $(AC_INSTALL_DISK)
+
+test: test-dictionary-recovery
+
 .PHONY: test-dictionary-generator
 test-dictionary-generator: $(ISO) $(AC_GEN_DISK) $(BOOT_TEST)
 	$(BOOT_TEST) --dictionary-generator-check "$(QEMU)" $(ISO) $(AC_GEN_DISK)
@@ -1210,6 +1218,13 @@ test: test-sound-effects
 
 run: $(ISO)
 	$(QEMU) -machine pc -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio
+
+.PHONY: test-ata-recovery
+test-ata-recovery: $(ATA_TEST_ISO) $(FAT_DISK) $(BOOT_TEST)
+	$(BOOT_TEST) --ata-retry-read "$(QEMU)" $(ATA_TEST_ISO) $(FAT_DISK)
+	$(BOOT_TEST) --ata-retry-write "$(QEMU)" $(ATA_TEST_ISO) $(FAT_DISK)
+
+test: test-ata-recovery
 
 test: $(ISO) $(BOOT_TEST) $(COMPRESS_TEST) $(STR_COMPARE_TEST) $(STARTUP_TEST_ISO) $(FAT_TEST_ISO) $(FAT_DISK) $(FAT_INVALID_DISK) $(ATA_TEST_ISO) $(FAT_WRITE_DISK) $(FAT_WRITE_ISO) $(FAT_STREAM_ISO) $(FAT_TREE_ISO) $(FAT_FORMAT_ISO) $(BREAK_TEST_ISO) $(CHARACTER_GRAPHICS_TEST_ISO) test-host-modules test-native-imports test-late-imports test-load-api test-load-pass2 test-compiler-defines test-string-defines test-system-defines test-color-conversions test-format-missing-args test-internal-types test-class-records
 	$(COMPRESS_TEST) $(STARTUP_FIXTURE) Linux/Fixtures/KDbg.HC.Z
