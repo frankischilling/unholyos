@@ -246,6 +246,7 @@ GLOBAL GrBlot3HC,DCSymmetry3SetHC,DCReflectHC
 GLOBAL GrHLineHC,GrVLineHC,GrFillTri0HC,GrFillPoly3HC,GrRect3HC
 GLOBAL Gr3MeshHC
 GLOBAL GrBorderHC,GrArrow3HC,GrPutCharHC,GrPrintHC,PressAKeyHC
+GLOBAL GrVPrintHC,GrPutChar3HC,GrPrint3HC,GrVPrint3HC,GrTextBox3HC,GrTextDiamond3HC
 GLOBAL Mat4x4MulXYZHC,DCTransformHC,Mat4x4IdentEquHC,Mat4x4IdentNewHC
 GLOBAL Mat4x4NormSqr65536HC,DCMat4x4SetHC,DCLightingHC,DCFillHC
 GLOBAL DCClearHC,DCRstHC,DCExtentsInitHC,DCAliasHC
@@ -315,6 +316,7 @@ EXTERN GrBlot3Cpp,DCSymmetry3SetCpp,DCReflectCpp
 EXTERN GrHLineCpp,GrVLineCpp,GrFillTri0Cpp,GrFillPoly3Cpp,GrRect3Cpp
 EXTERN Gr3MeshCpp
 EXTERN GrBorderCpp,GrArrow3Cpp,GrPutCharCpp,GrPrintCpp,PressAKeyCpp
+EXTERN GrVPrintCpp,GrPutChar3Cpp,GrPrint3Cpp,GrVPrint3Cpp,GrTextBox3Cpp,GrTextDiamond3Cpp
 EXTERN Mat4x4MulXYZCpp,DCTransformCpp,Mat4x4IdentEquCpp,Mat4x4IdentNewCpp
 EXTERN Mat4x4NormSqr65536Cpp,DCMat4x4SetCpp,DCLightingCpp,DCFillCpp
 EXTERN DCClearCpp,DCRstCpp,DCExtentsInitCpp,DCAliasCpp
@@ -595,16 +597,33 @@ HOLYC_CPP GrBorderHC,GrBorderCpp,7
 HOLYC_CPP GrArrow3HC,GrArrow3Cpp,10,1
 HOLYC_CPP GrPutCharHC,GrPutCharCpp,4
 
-GrPrintHC:
+%macro GR_PRINT 2-3 0
+%1:
 	HC_FRAME_ENTER
 	MOV	RDI,[RBP+16]
 	MOV	RSI,[RBP+24]
 	MOV	RDX,[RBP+32]
 	MOV	RCX,[RBP+40]
 	MOV	R8,[RBP+48]
+%if %3
+	MOV	R9,[RBP+56]
+	AND	RSP,-16
+	SUB	RSP,16
+	LEA	RAX,[RBP+64]
+	MOV	[RSP],RAX
+%else
 	LEA	R9,[RBP+56]
-	HC_FRAME_CALL GrPrintCpp
+%endif
+	HC_FRAME_CALL %2
 	RET
+%endmacro
+GR_PRINT GrPrintHC,GrPrintCpp
+GR_PRINT GrVPrintHC,GrVPrintCpp
+HOLYC_CPP GrPutChar3HC,GrPutChar3Cpp,5,1
+GR_PRINT GrPrint3HC,GrPrint3Cpp,1
+GR_PRINT GrVPrint3HC,GrVPrint3Cpp,1
+HOLYC_CPP GrTextBox3HC,GrTextBox3Cpp,6,1
+HOLYC_CPP GrTextDiamond3HC,GrTextDiamond3Cpp,6,1
 HOLYC_CPP DCSymmetry3SetHC,DCSymmetry3SetCpp,10
 HOLYC_CPP DCReflectHC,DCReflectCpp,4
 HOLYC_CPP DocSpriteHC,DocSpriteCpp,3

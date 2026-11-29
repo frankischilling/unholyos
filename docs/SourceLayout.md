@@ -1115,8 +1115,17 @@ and open and closed B-splines to the existing 3D draw calls. The
 `SPT_ROTATED_RECT` case in `GrSpritePlot.HC` composes a temporary matrix
 from the device context, the negated angle, and the transformed
 origin. Restoring the original matrix through `DCMat4x4Set` also
-recalculates the pen scale, as in the reference. Text elements, sprite
-hit testing, and the sprite editor remain pending.
+recalculates the pen scale, as in the reference.
+
+`GrBitMap.cpp`, `GrPrimatives.cpp`, and `GrComposites.cpp` provide the
+graphics text routines used by `SPT_TEXT`, `SPT_TEXT_BOX`, and
+`SPT_TEXT_DIAMOND` in `GrSpritePlot.HC`. The 3D calls transform the
+origin and draw the glyphs in 2D. `GrVPutS` consumes the text offset
+commands while keeping the glyph positions, as in Terry A. Davis's
+reference. The diamond trims each line and expands its diagonals to
+enclose the text. The compiler exposes the packed `CSpritePtStr`
+header and its trailing string. Sprite hit testing and the editor
+remain pending.
 
 ## Directory listing
 

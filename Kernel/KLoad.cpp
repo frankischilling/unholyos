@@ -244,6 +244,8 @@ void GrBlot3HC(),DCSymmetry3SetHC(),DCReflectHC();
 void GrHLineHC(),GrVLineHC(),GrFillTri0HC(),GrFillPoly3HC(),GrRect3HC();
 void Gr3MeshHC();
 void GrBorderHC(),GrArrow3HC(),GrPutCharHC(),GrPrintHC(),PressAKeyHC();
+void GrVPrintHC(),GrPutChar3HC(),GrPrint3HC(),GrVPrint3HC();
+void GrTextBox3HC(),GrTextDiamond3HC();
 void Mat4x4MulXYZHC(),DCTransformHC(),Mat4x4IdentEquHC(),Mat4x4IdentNewHC();
 void Mat4x4NormSqr65536HC(),DCMat4x4SetHC(),DCLightingHC(),DCFillHC();
 void DCClearHC(),DCRstHC(),DCExtentsInitHC(),DCAliasHC();
@@ -1441,6 +1443,12 @@ bool LoadKernel(CTask &task)
       {"GrArrow3", reinterpret_cast<uintptr_t>(GrArrow3HC)},
       {"GrPutChar", reinterpret_cast<uintptr_t>(GrPutCharHC)},
       {"GrPrint", reinterpret_cast<uintptr_t>(GrPrintHC)},
+      {"GrVPrint", reinterpret_cast<uintptr_t>(GrVPrintHC)},
+      {"GrPutChar3", reinterpret_cast<uintptr_t>(GrPutChar3HC)},
+      {"GrPrint3", reinterpret_cast<uintptr_t>(GrPrint3HC)},
+      {"GrVPrint3", reinterpret_cast<uintptr_t>(GrVPrint3HC)},
+      {"GrTextBox3", reinterpret_cast<uintptr_t>(GrTextBox3HC)},
+      {"GrTextDiamond3", reinterpret_cast<uintptr_t>(GrTextDiamond3HC)},
       {"PressAKey", reinterpret_cast<uintptr_t>(PressAKeyHC)},
       {"DCSymmetry3Set", reinterpret_cast<uintptr_t>(DCSymmetry3SetHC)},
       {"DCReflect", reinterpret_cast<uintptr_t>(DCReflectHC)},

@@ -586,6 +586,49 @@ static bool GrProjectedCurve(CDC *dc, int64_t cx, int64_t cy, int64_t cz,
   return res;
 }
 
+extern "C" int64_t GrPutCharCpp(CDC *dc, int64_t x, int64_t y, uint8_t ch);
+
+extern "C" bool GrPutChar3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
+                              uint8_t ch)
+{
+  if (!dc)
+    dc = gr.dc;
+  CD3I64 p{x, y, z};
+  if (dc->flags & DCF_TRANSFORMATION)
+    DCTransformPoint(*dc, p);
+  return GrPutCharCpp(dc, p.x, p.y, ch) != 0;
+}
+
+extern "C" int64_t GrPrint3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
+                               const char *fmt, int64_t argc,
+                               const uint64_t *argv)
+{
+  if (!dc)
+    dc = gr.dc;
+  auto *buf = StrPrintJoin(nullptr, fmt, argc, argv);
+  CD3I64 p{x, y, z};
+  if (dc->flags & DCF_TRANSFORMATION)
+    DCTransformPoint(*dc, p);
+  auto res = GrPutS(dc, p.x, p.y, buf);
+  Free(buf);
+  return res;
+}
+
+extern "C" int64_t GrVPrint3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
+                                const char *fmt, int64_t argc,
+                                const uint64_t *argv)
+{
+  if (!dc)
+    dc = gr.dc;
+  auto *buf = StrPrintJoin(nullptr, fmt, argc, argv);
+  CD3I64 p{x, y, z};
+  if (dc->flags & DCF_TRANSFORMATION)
+    DCTransformPoint(*dc, p);
+  auto res = GrVPutS(dc, p.x, p.y, buf);
+  Free(buf);
+  return res;
+}
+
 extern "C" bool GrEllipse3Cpp(CDC *dc, int64_t cx, int64_t cy, int64_t cz,
                               int64_t xr, int64_t yr, uint64_t rotation,
                               int64_t step, uint64_t start, uint64_t length)

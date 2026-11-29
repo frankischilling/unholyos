@@ -126,6 +126,117 @@ extern "C" bool GrArrow3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
   return res;
 }
 
+extern "C" bool GrTextBox3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
+                              const char *s, int64_t border)
+{
+  constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
+  if (!s)
+    return false;
+  if (!dc)
+    dc = gr.dc;
+  CD3I64 p{x1, y1, z1};
+  if (dc->flags & DCF_TRANSFORMATION)
+    DCTransformPoint(*dc, p);
+
+  int64_t w = 0, w_max = 0, h = FONT_HEIGHT;
+  for (auto *ptr = s; *ptr; ptr++) {
+    if (*ptr == '\t')
+      w = (w + FONT_WIDTH + 8 * FONT_WIDTH - 1) & -8 * FONT_WIDTH;
+    else if (*ptr == '\n') {
+      if (w > w_max)
+        w_max = w;
+      w = 0;
+      h += FONT_HEIGHT;
+    } else
+      w += FONT_WIDTH;
+  }
+  if (w > w_max)
+    w_max = w;
+  auto res = GrPutS(dc, p.x, p.y, s);
+  int64_t l = uint64_t(p.x) - border, r = uint64_t(p.x) + w_max + border,
+          t = uint64_t(p.y) - border, b = uint64_t(p.y) + h + border;
+  res |= GrLineCpp(dc, l, t, r, t, 1, 0);
+  res |= GrLineCpp(dc, l, b, r, b, 1, 0);
+  res |= GrLineCpp(dc, l, t, l, b, 1, 0);
+  res |= GrLineCpp(dc, r, t, r, b, 1, 0);
+  return res != 0;
+}
+
+extern "C" bool GrTextDiamond3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
+                                  const char *_s, int64_t border)
+{
+  constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
+  constexpr uint64_t DIAMOND_SLOPE_MAX = 0x4006000000000000; // 2.75
+  if (!_s)
+    return false;
+  if (!dc)
+    dc = gr.dc;
+  CD3I64 p{x1, y1, z1};
+  if (dc->flags & DCF_TRANSFORMATION)
+    DCTransformPoint(*dc, p);
+
+  auto *s = StrNew(_s, CurrentTask()->data_heap);
+  if (!s)
+    return false;
+  int64_t h = FONT_HEIGHT;
+  auto *ptr = s;
+  for (; *ptr; ptr++) {
+    if (*ptr == '\r' || *ptr == '\t')
+      *ptr = ' ';
+    else if (*ptr == '\n') {
+      *ptr = 0;
+      h += FONT_HEIGHT;
+    }
+  }
+  auto *ptr_end = ptr + 1;
+  int64_t y = uint64_t(p.y) - (h >> 1), res = 0;
+  int64_t dx = FONT_WIDTH + uint64_t(border), dy = dx + uint64_t(h >> 1);
+  const auto slope_min = F64DivBits(F64FromI64(1), DIAMOND_SLOPE_MAX);
+  auto ceil = [](uint64_t n) { return F64ToI64(n, 0x0800); };
+  auto max = [](int64_t a, int64_t b) { return a > b ? a : b; };
+  ptr = s;
+  while (ptr != ptr_end) {
+    char *st = ptr;
+    ptr += StrLen(st) + 1;
+    StrUtilCpp(st, SUF_REM_LEADING | SUF_REM_TRAILING);
+    int64_t w = (StrLen(st) * FONT_WIDTH) >> 1;
+    res |= GrPutS(dc, uint64_t(p.x) - w, y, st);
+    if (w) {
+      w += uint64_t(border);
+      int64_t dx_old, dy_old;
+      do {
+        dx_old = dx;
+        dy_old = dy;
+        auto m = F64DivBits(F64FromI64(dx), F64FromI64(dy));
+        if (F64CompareBits(m, slope_min) < 0) {
+          dy = max(dy, ceil(F64MulBits(DIAMOND_SLOPE_MAX, F64FromI64(dx))));
+          m = slope_min;
+        } else if (F64CompareBits(m, DIAMOND_SLOPE_MAX) > 0) {
+          dy = max(dy, ceil(F64DivBits(F64FromI64(dx), DIAMOND_SLOPE_MAX)));
+          m = DIAMOND_SLOPE_MAX;
+        }
+        dx = max(
+            dx, uint64_t(w) +
+                    ceil(F64MulBits(m, F64FromI64(AbsI64(uint64_t(y) - p.y)))));
+        dx = max(
+            dx, uint64_t(w) +
+                    ceil(F64MulBits(m, F64FromI64(AbsI64(uint64_t(y) +
+                                                         FONT_HEIGHT - p.y)))));
+      } while (dx != dx_old || dy != dy_old);
+    }
+    y += uint64_t(FONT_HEIGHT);
+  }
+  Free(s);
+
+  int64_t l = uint64_t(p.x) - dx, r = uint64_t(p.x) + dx,
+          t = uint64_t(p.y) - dy, b = uint64_t(p.y) + dy;
+  res |= GrLineCpp(dc, p.x, t, r, p.y, 1, 0);
+  res |= GrLineCpp(dc, r, p.y, p.x, b, 1, 0);
+  res |= GrLineCpp(dc, p.x, b, l, p.y, 1, 0);
+  res |= GrLineCpp(dc, l, p.y, p.x, t, 1, 0);
+  return res != 0;
+}
+
 static int64_t Gr3MeshPass(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
                            int64_t tri_cnt, const CMeshTri *tri, bool mirror)
 {
