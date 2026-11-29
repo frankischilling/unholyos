@@ -1038,6 +1038,12 @@ test-extended-ascii: $(ISO) $(BOOT_TEST)
 
 test: test-extended-ascii
 
+.PHONY: test-mouse-grid
+test-mouse-grid: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --mouse-grid "$(QEMU)" $(ISO)
+
+test: test-mouse-grid
+
 .PHONY: test-user-terminal
 test-user-terminal: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --user-terminal "$(QEMU)" $(ISO)

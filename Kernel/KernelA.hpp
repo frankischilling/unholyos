@@ -1672,7 +1672,9 @@ static_assert(sizeof(CMsHardStateGlbls) == 131 &&
 static_assert(sizeof(CMsStateGlbls) == 168 &&
               offsetof(CMsStateGlbls, scale) == 96 &&
               offsetof(CMsStateGlbls, lb) == 160);
-static_assert(sizeof(CGridGlbls) == 80 && offsetof(CGridGlbls, x) == 8);
+static_assert(sizeof(CGridGlbls) == 80 && offsetof(CGridGlbls, x) == 8 &&
+              offsetof(CGridGlbls, x_offset) == 32 &&
+              offsetof(CGridGlbls, x_speed) == 56);
 
 constexpr uint32_t WIF_SELF_FOCUS = 1 << 0, WIF_SELF_CTRLS = 1 << 2,
                    WIF_SELF_MS_L = 1 << 3, WIF_SELF_MS_R = 1 << 5,
