@@ -431,6 +431,16 @@ struct CCharacterGraphicsTest
     wait_text("A web-footed bird");
     snapshot("dictionary-definition");
     key("shift-esc");
+    wait([&](const Cells &cells) {
+      auto screen = visible(cells);
+      return screen.find("A web-footed bird") == std::string::npos &&
+             screen.find(prompt + "Albatros") != std::string::npos;
+    }, "The dictionary definition did not close");
+    // Refresh the completion from the terminal after its focus returns.
+    key("backspace");
+    wait_text("Word:Albatro ");
+    key("s");
+    wait_text("Word:Albatros ");
     wait_text("'0' Albatross");
     key("ctrl-0");
     wait_text(prompt + "Albatross");
