@@ -77,7 +77,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
     auto [pixels, left, top] = addresses("BL ", {640 * 480, 8, 8});
     cmd("DocClear(,1);DCFill;MsSet(620,460);");
     cmd(R"(ExeFile("::/Demo/Graphics/Blot.HC");)");
-    wait_text("PRESS A KEY");
+    // The demo refreshes and sleeps after each of its 64 blits.
+    wait([&](const Cells &cells) {
+      return visible(cells).find("PRESS A KEY") != std::string::npos;
+    }, "Blot animation did not reach its prompt", 650);
     auto bitmap = [&](std::string name) {
       auto file = dir / (name + ".raw");
       vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
