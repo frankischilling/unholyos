@@ -95,7 +95,7 @@ bool KbdMsInit();
 bool KbdInit();
 bool KbdCmdSend(uint16_t port, uint8_t value);
 bool KbdCmdRead(uint8_t &value, bool auxiliary = false);
-void Ps2PktRead();
+void Ps2PktRead(uintptr_t **ret_addr = nullptr);
 void MsHardStageByte(uint8_t raw_byte);
 bool MsHardDrvrInstall();
 void MsInit();
@@ -145,7 +145,7 @@ extern "C" void CtrlAltCBSetCpp(uint8_t ch, uintptr_t hndlr, const char *no_shif
                                 const char *shift, uint8_t in_irq);
 void GrEnd();
 void SetKeyDescription(const char *desc, uintptr_t hndlr = 0);
-void KbdCtrlAltKey(int64_t sc);
+void KbdCtrlAltKey(int64_t sc, bool in_irq);
 extern "C" uint8_t ScanCode2CharCpp(int64_t sc);
 extern "C" char *Char2KeyNameCpp(int64_t ch, uint8_t include_ctrl);
 extern "C" char *ScanCode2KeyNameCpp(int64_t sc);

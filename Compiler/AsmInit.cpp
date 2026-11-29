@@ -1495,6 +1495,34 @@ static bool CmpKbdData(CHashTable *table)
   return CmpKernelGlobal(table, "kbd", cls, &kbd);
 }
 
+static bool CmpSemaData(CHashTable *table)
+{
+  auto *sema = CmpKernelClass(table, "CSema", sizeof(CSema));
+  auto *boolean = FindType("Bool", table);
+  auto *heap = CurrentTask()->data_heap;
+  auto *val = StrNew("val", heap);
+  if (!sema || !val || !MemberAdd(*sema, val, *boolean, 0)) {
+    Free(val);
+    return false;
+  }
+  auto *name = StrNew("pad", heap);
+  auto *pad = name ? MemberAdd(*sema, name, *boolean, 1) : nullptr;
+  if (!pad) {
+    Free(name);
+    return false;
+  }
+  auto *axis = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+  if (!axis)
+    return false;
+  axis->cnt = sizeof(CSema) - 1;
+  axis->total_cnt = 1;
+  pad->dim.next = axis;
+  pad->dim.total_cnt = pad->size = axis->cnt;
+  auto *shared = reinterpret_cast<void *>(CmpSysExport("sys_semas"));
+  return shared &&
+      CmpKernelGlobal(table, "sys_semas", sema, shared, SEMA_SEMAS_NUM);
+}
+
 static bool CmpKeyDevData(CHashTable *table)
 {
   auto *entry = CmpKernelClass(table, "CKeyDevEntry", sizeof(CKeyDevEntry));
@@ -1515,6 +1543,7 @@ static bool CmpKeyDevData(CHashTable *table)
       {"flags", entry, i64, offsetof(CKeyDevEntry, flags)},
       {"put_key_head", glbls, entry, offsetof(CKeyDevGlbls, put_key_head)},
       {"ctrl_alt_in_irq_flags", glbls, i64, offsetof(CKeyDevGlbls, ctrl_alt_in_irq_flags)},
+      {"ctrl_alt_ret_addr", glbls, i64 + 2, offsetof(CKeyDevGlbls, ctrl_alt_ret_addr)},
       {"ctrl_alt_no_shift_descs", glbls, u8 + 2, offsetof(CKeyDevGlbls, ctrl_alt_no_shift_descs)},
       {"ctrl_alt_shift_descs", glbls, u8 + 2, offsetof(CKeyDevGlbls, ctrl_alt_shift_descs)},
       {"hndlr", glbls, u8 + 1, offsetof(CKeyDevGlbls, hndlr)},
@@ -4108,7 +4137,8 @@ static bool CmpFillHash(CHashTable *table)
       {"SK_NAME", "0"}, {"SK_CLUS", "1"},
       {"BDF_INITIALIZED", "2"}, {"BDF_REMOVABLE", "1"}, {"BDF_READ_CACHE", "32"},
       {"DVlf_LOCKED", "0"}, {"BDlf_LOCKED", "0"},
-      {"DSK_CACHE_HASH_SIZE", "0x2000"}, {"SEMA_DSK_CACHE", "11"},
+      {"DSK_CACHE_HASH_SIZE", "0x2000"}, {"SEMA_FLUSH_VGA_IMAGE", "9"},
+      {"SEMA_DSK_CACHE", "11"},
       {"BDF_INIT_IN_PROGRESS", "128"},
       {"DOF_SIZE_MIN", "1"}, {"DOF_INTERCEPT_TASK_END", "2"},
       {"OS_OTHER", "0"}, {"OS_NATIVE", "1"}, {"OS_LINUX", "2"}, {"OS_WINDOWS", "3"},
@@ -4320,7 +4350,8 @@ static bool CmpFillHash(CHashTable *table)
          CmpBinData(table) && CmpDirData(table) &&
          CmpDocData(table, *task) && CmpTaskData(table, task) &&
          CmpDbgData(table, task) &&
-         CmpKbdData(table) && CmpKeyDevData(table) && CmpACDictData(table) &&
+         CmpSemaData(table) && CmpKbdData(table) && CmpKeyDevData(table) &&
+         CmpACDictData(table) &&
          CmpTextData(table) &&
          CmpMouseData(table) && CmpPaletteData(table) && CmpDCData(table) &&
          CmpScrnCastData(table) && CmpMusicData(table) &&

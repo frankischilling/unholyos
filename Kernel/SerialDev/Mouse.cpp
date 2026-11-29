@@ -147,12 +147,12 @@ void MsHardStageByte(uint8_t raw_byte)
 }
 
 extern "C" void IRQMsHard();
-extern "C" void IRQMsHardCpp()
+extern "C" void IRQMsHardCpp(uintptr_t **ret_addr)
 {
   OutU8(0xA0, 0x20);
   OutU8(0x20, 0x20);
   ms_hard.irqs_working = true;
-  Ps2PktRead();
+  Ps2PktRead(ret_addr);
 }
 
 static bool KbdMsCmdAck(uint8_t value)

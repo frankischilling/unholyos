@@ -2388,13 +2388,18 @@ messages while the editor waits for ordinary keys. `DocPutKey`
 describes the editor actions currently implemented and leaves the
 document untouched during those requests.
 
-`Kernel/SerialDev/Keyboard.cpp` dispatches registered Ctrl-Alt handlers
-from the staged PS/2 decoder. Native interrupt-time dispatch remains
-pending. The current built-ins register Break, the auxiliary font, next
-focus, terminal window, kill focused task, and both zoom directions.
-The rest of the reference default registrations,
-source descriptions for additional editor commands, and the editor's
-key-map popup macro still need work.
+`Kernel/SerialDev/Keyboard.cpp` follows `KbdBuildSC` in the reference's
+`Keyboard.HC`. It decodes Ctrl-Alt chords on packet receipt and again
+when it drains the staged FIFO. Unshifted callbacks follow the
+registered interrupt flag. The reference's shifted descriptor test
+runs in both passes, so a shifted chord can invoke the callback twice.
+`CtrlAltD` sets a breakpoint on the actual
+interrupt return address, or on the window manager's saved instruction
+pointer when the CPU is idle. The native PS/2 interrupt adapter exposes
+the saved address during packet dispatch and preserves FPU state around
+HolyC interrupt callbacks. `CtrlAltM` toggles mute and `CtrlAltV` requests
+a VGA flush. Additional editor descriptions and the editor's key-map
+popup macro still need work.
 
 `Adam/AutoComplete/ACTask.cpp` follows `ACTask`, `ACTaskCtrl`, and
 `ACTaskAlt` in `Adam/AutoComplete/ACTask.HC`. The task waits for the

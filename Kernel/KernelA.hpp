@@ -1505,7 +1505,9 @@ struct CKeyDevGlbls
   uintptr_t hndlr;
 };
 static_assert(sizeof(CKeyDevEntry) == 48 && offsetof(CKeyDevEntry, put_key) == 32);
-static_assert(sizeof(CKeyDevGlbls) == 240 && offsetof(CKeyDevGlbls, desc) == 88 &&
+static_assert(sizeof(CKeyDevGlbls) == 240 &&
+              offsetof(CKeyDevGlbls, ctrl_alt_ret_addr) == 64 &&
+              offsetof(CKeyDevGlbls, desc) == 88 &&
               offsetof(CKeyDevGlbls, hndlr) == 232);
 
 constexpr int64_t SUF_REM_CTRL_CHARS = 0x001, SUF_REM_LEADING = 0x002,

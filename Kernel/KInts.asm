@@ -65,6 +65,7 @@ IRQ_TIMER:
 	PUSH	R11
 	PUSH	RBX
 	MOV	RBX,RSP
+	LEA	RDI,[RBX+80]	; RIP below the ten saved registers
 	AND	RSP,-16
 	CLD
 	CALL	%2
