@@ -245,3 +245,59 @@ bool ArcExpandBuf(const uint8_t *src, size_t src_size, uint8_t *dst,
                         arc.expanded_size,
                         arc.compression_type == CT_7_BIT ? 7 : 8, *ctrl);
 }
+
+#if !__STDC_HOSTED__
+uint8_t *ExpandBuf(const uint8_t *data, size_t size, size_t &expanded,
+                   CHeapCtrl *hc)
+{
+  CArcCompress arc;
+  if (!ArcReadHeader(data, size, arc) || arc.expanded_size > MEM_MAPPED_SPACE)
+    return nullptr;
+  auto *res = MAlloc(arc.expanded_size + 1, hc);
+  if (!res)
+    return nullptr;
+  CArcCtrl *ctrl = nullptr;
+  if (arc.compression_type != CT_NONE && arc.expanded_size)
+    ctrl = reinterpret_cast<CArcCtrl *>(MAlloc(sizeof(CArcCtrl), hc));
+  bool ok = ArcExpandBuf(data, size, res, arc.expanded_size, ctrl);
+  Free(ctrl);
+  if (!ok) {
+    Free(res);
+    return nullptr;
+  }
+  expanded = arc.expanded_size;
+  res[expanded] = 0;
+  return res;
+}
+
+extern "C" uint8_t *ExpandBufCpp(const CArcCompress *arc, void *mem_task)
+{
+  constexpr uint64_t compress_error = 0x73736572706D6F43; // 'Compress'
+  if (!arc || arc->compression_type < CT_NONE ||
+      arc->compression_type > CT_8_BIT || arc->expanded_size > MEM_MAPPED_SPACE)
+    RaiseHolyC(compress_error);
+  size_t expanded;
+  return ExpandBuf(reinterpret_cast<const uint8_t *>(arc), arc->compressed_size,
+                   expanded, MemTaskHeap(mem_task));
+}
+
+extern "C" CArcCompress *CompressBufCpp(const uint8_t *src, int64_t size,
+                                        void *mem_task)
+{
+  if (uint64_t(size) > SIZE_MAX / 8 - ARC_WRITE_OVERHEAD || (size && !src))
+    return nullptr;
+  size_t capacity = size + ARC_WRITE_OVERHEAD;
+  auto *hc = CurrentTask()->data_heap;
+  auto *buf = MAlloc(capacity, hc);
+  auto *ctrl =
+      reinterpret_cast<CArcEncodeCtrl *>(MAlloc(sizeof(CArcEncodeCtrl), hc));
+  size_t bytes =
+      buf && ctrl ? ArcCompressBuf(src, size, buf, capacity, *ctrl) : 0;
+  Free(ctrl);
+  auto *res = bytes ? MAlloc(bytes, MemTaskHeap(mem_task)) : nullptr;
+  if (res)
+    MemCpy(res, buf, bytes);
+  Free(buf);
+  return reinterpret_cast<CArcCompress *>(res);
+}
+#endif

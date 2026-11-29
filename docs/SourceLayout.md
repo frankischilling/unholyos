@@ -1395,6 +1395,24 @@ unit is supplied. It uses the stored size if the header block cannot
 be read. `FF`, `Zip`, and `Unzip` use the
 reference's file utility flags, including recursive descent by default.
 
+`Adam/Opt/Utils/LineRep.cpp` follows `LineRep1`, `LineRep2`,
+`LineRep`, and `SizeRep` in Terry A. Davis's `LineRep.HC`.
+The line report uses the last entry's DolDoc row plus two, and
+both reports build collapsed directory sections with file links.
+`SizeRep` accumulates file sizes without adding directory storage.
+It shares the compressed-file length lookup with `ADskB.cpp`.
+
+`Kernel/Compress.cpp` exposes `CompressBuf` and `ExpandBuf` with the
+17-byte `CArcCompress` record from `Kernel/KernelA.HH`. The record's
+zero-width `body` marks the first payload byte. Both APIs allocate
+their result on the requested task heap, and expansion appends a
+zero byte. The existing bounded decoder rejects invalid streams.
+The reference's incremental `ArcCtrlNew` interface remains separate.
+
+The ISO includes Terry A. Davis's unchanged
+`Demo/Dsk/SerializeTree.HC` and `Demo/DolDoc/DemoDoc.DD` from
+TempleOS `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
+
 ## HolyC function pointers
 
 `Compiler/PrsVar.cpp` follows `PrsType` in `Compiler/PrsVar.HC` for

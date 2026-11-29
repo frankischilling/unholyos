@@ -488,6 +488,7 @@ static bool CmpFillHash(CHashTable *table)
       {"DOCF_NO_SCROLL_BARS", "0x2000"}, {"TSF_SAME_SONG", "1"},
       {"CDATE_FREQ", "49710"},
       {"STR_LEN", "144"}, {"CDIR_FILENAME_LEN", "38"}, {"CDIR_SIZE", "64"},
+      {"CT_NONE", "1"}, {"CT_7_BIT", "2"}, {"CT_8_BIT", "3"},
       {"BLK_SIZE_BITS", "9"}, {"BLK_SIZE", "512"}, {"DVD_BLK_SIZE", "2048"},
       {"BDT_NULL", "0"}, {"BDT_RAM", "1"}, {"BDT_ATA", "2"},
       {"BDT_ISO_FILE_READ", "3"}, {"BDT_ISO_FILE_WRITE", "4"}, {"BDT_ATAPI", "5"},

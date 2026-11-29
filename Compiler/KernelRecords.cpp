@@ -1,3 +1,4 @@
+#include "../Kernel/Compress.hpp"
 #include "../Kernel/KernelB.hpp"
 #include "CompilerA.hpp"
 #include "CompilerB.hpp"
@@ -608,7 +609,8 @@ static bool CmpDirData(CHashTable *table)
   auto *glbls = CmpKernelClass(table, "CBlkDevGlbls", sizeof(CBlkDevGlbls));
   auto *cache = CmpKernelClass(table, "CCacheBlk", sizeof(CCacheBlk));
   auto *free_lst = CmpKernelClass(table,"CFreeLst",sizeof(CFreeLst));
-  if (!cache || !free_lst) return false;
+  auto *arc = CmpKernelClass(table, "CArcCompress", sizeof(CArcCompress));
+  if (!cache || !free_lst || !arc) return false;
   if (!entry || !context || !drive || !bd || !file || !glbls)
     return false;
   auto *heap = CurrentTask()->data_heap;
@@ -633,6 +635,10 @@ static bool CmpDirData(CHashTable *table)
       {"clus", entry, i64, offsetof(CDirEntry, clus)},
       {"size", entry, i64, offsetof(CDirEntry, size)},
       {"datetime", entry, FindType("CDate", table), offsetof(CDirEntry, datetime)},
+      {"compressed_size", arc, i64, offsetof(CArcCompress, compressed_size)},
+      {"expanded_size", arc, i64, offsetof(CArcCompress, expanded_size)},
+      {"compression_type", arc, u8, offsetof(CArcCompress, compression_type)},
+      {"body", arc, FindType("U0", table), sizeof(CArcCompress)},
       {"old_dv", context, drive + 1, offsetof(CDirContext, old_dv)},
       {"dv", context, drive + 1, offsetof(CDirContext, dv)},
       {"old_dir", context, u8 + 1, offsetof(CDirContext, old_dir)},

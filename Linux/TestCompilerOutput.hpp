@@ -426,7 +426,9 @@ constexpr CTextProbe storage_services_probes[]{
     {"directory-services", "/DirectoryServicesProbe.HC", "", "Directory services ",
      "Directory services ", "Directory services FFF\n", {}, true},
     {"file-utilities", "/FileUtilitiesProbe.HC", "", "File utilities ",
-     "File utilities done", "File utilities 1FF\nFile utilities done\n", {}, true}};
+     "File utilities done", "File utilities 1FF\nFile utilities done\n", {}, true},
+    {"file-reports", "/FileReportsProbe.HC", "", "File reports ",
+     "File reports done", "File reports 3FF 5 3 2\nFile reports done\n", {}, true}};
 
 constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",

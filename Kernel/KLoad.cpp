@@ -163,6 +163,8 @@ void FileAttrHC(), CopySingleHC();
 void DelHC(),CopyHC(),MoveHC(),CopyTreeHC(),DelTreeHC(),DirMkHC(),ScanFlagsHC();
 void DirTreeSerializeHC(), DirTreeUnserializeHC(), SizeHC(), FileCntHC(),
     FFHC(), ZipHC(), UnzipHC();
+void LineRep1HC(), LineRep2HC(), LineRepHC(), SizeRepHC();
+void CompressBufHC(), ExpandBufHC();
 void BlkReadHC(), BlkWriteHC();
 void ClusNumNextHC();
 void Clus2BlkHC();
@@ -1277,6 +1279,12 @@ bool LoadKernel(CTask &task)
       {"DirTreeUnserialize", reinterpret_cast<uintptr_t>(DirTreeUnserializeHC)},
       {"Size", reinterpret_cast<uintptr_t>(SizeHC)},
       {"FileCnt", reinterpret_cast<uintptr_t>(FileCntHC)},
+      {"LineRep1", reinterpret_cast<uintptr_t>(LineRep1HC)},
+      {"LineRep2", reinterpret_cast<uintptr_t>(LineRep2HC)},
+      {"LineRep", reinterpret_cast<uintptr_t>(LineRepHC)},
+      {"SizeRep", reinterpret_cast<uintptr_t>(SizeRepHC)},
+      {"CompressBuf", reinterpret_cast<uintptr_t>(CompressBufHC)},
+      {"ExpandBuf", reinterpret_cast<uintptr_t>(ExpandBufHC)},
       {"FF", reinterpret_cast<uintptr_t>(FFHC)},
       {"Zip", reinterpret_cast<uintptr_t>(ZipHC)},
       {"Unzip", reinterpret_cast<uintptr_t>(UnzipHC)},
