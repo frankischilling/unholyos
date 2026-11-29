@@ -330,6 +330,7 @@ void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(),
      EdLinkCvtHC(), DocGoToLineHC(), DocFindHC(), DocAnchorFindHC(), DocCenterHC(),
      DocCollapseHC();
 void WinBorderHC(), SettingsPushHC(), SettingsPopHC();
+void HostChgDskHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC();
 void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
 void CPURepHC(), PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
@@ -1712,6 +1713,7 @@ bool LoadKernel(CTask &task)
       {"sys_cur_submenu_entry", reinterpret_cast<uintptr_t>(&sys_cur_submenu_entry)},
       {"SettingsPush", reinterpret_cast<uintptr_t>(SettingsPushHC)},
       {"SettingsPop", reinterpret_cast<uintptr_t>(SettingsPopHC)},
+      {"HostChgDsk", reinterpret_cast<uintptr_t>(HostChgDskHC)},
       {"WinZBufUpdate", reinterpret_cast<uintptr_t>(WinZBufUpdateHC)},
       {"TextChar", reinterpret_cast<uintptr_t>(TextCharHC)},
       {"_TEXT_CHAR", reinterpret_cast<uintptr_t>(TextCharHC)},

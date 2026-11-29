@@ -175,6 +175,7 @@ GLOBAL MenuFilePushHC
 GLOBAL MenuPopHC
 GLOBAL Char2KeyNameHC,ScanCode2KeyNameHC
 GLOBAL WinBorderHC,SettingsPushHC,SettingsPopHC
+GLOBAL HostChgDskHC,HostChgDskBodyHC
 GLOBAL DocLockHC,DocUnlockHC,DocEntryRunHC,DocBottomHC,DocClearHC,NowHC
 GLOBAL DocCursorHC,DocHighlightCursorHC,DocScrollHC
 GLOBAL Struct2DateHC,Date2StructHC,YearStartDateHC,DayOfWeekHC
@@ -513,6 +514,7 @@ EXTERN MenuFilePushCpp
 EXTERN MenuPopCpp
 EXTERN Char2KeyNameCpp,ScanCode2KeyNameCpp
 EXTERN WinBorderCpp,SettingsPushCpp,SettingsPopCpp
+EXTERN HostChgDskCpp,HostChgDskBodyCpp
 EXTERN DocLockCpp,DocUnlockCpp,DocEntryRunCpp,DocBottomCpp,DocClearCpp,NowCpp
 EXTERN DocCursorCpp,DocHighlightCursorCpp,DocScrollCpp
 EXTERN Struct2DateCpp,Date2StructCpp,YearStartDateCpp,DayOfWeekCpp
@@ -1145,6 +1147,8 @@ HOLYC_CPP ScanCode2KeyNameHC,ScanCode2KeyNameCpp,1
 HOLYC_CPP WinBorderHC,WinBorderCpp,2,1
 HOLYC_CPP SettingsPushHC,SettingsPushCpp,2
 HOLYC_CPP SettingsPopHC,SettingsPopCpp,2
+HOLYC_CPP HostChgDskHC,HostChgDskCpp,1,1
+HOLYC_CPP HostChgDskBodyHC,HostChgDskBodyCpp,1,1
 HOLYC_CPP WinZBufUpdateHC,WinZBufUpdateCpp,0
 HOLYC_CPP TextCharHC,TextCharCpp,5
 HOLYC_CPP TextLenStrHC,TextLenStrCpp,6
