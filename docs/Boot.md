@@ -1215,6 +1215,24 @@ build/Linux/TestBoot --extended-ascii-reference qemu-system-x86_64 \
 
 Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 
+## Mouse grid
+
+The QEMU probe opens the grid form with Ctrl-Alt-G, checks its labels,
+and tests both cancel and apply. It checks vertical and horizontal
+lines and pointer snapping at fractional spacings and offsets. It checks
+the rendered coordinates and mouse prescaling after a speed edit and
+after resetting all three axes with Ctrl-Alt-Shift-G.
+
+```sh
+make -j4 test-mouse-grid
+build/Linux/TestBoot --mouse-grid qemu-system-x86_64 \
+  build/unholyos.iso build/mouse-grid-native
+build/Linux/TestBoot --mouse-grid-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/mouse-grid-reference
+```
+
+Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
+
 ## Hardware reset
 
 The reboot test runs the HolyC `Reboot;` command and then sends

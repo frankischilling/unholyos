@@ -166,7 +166,7 @@ struct CModuleFile
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
   None, Progress, Debugger, UnhandledException, KeyboardShortcuts, KeyboardCallbacks,
-  ExtendedASCII,
+  ExtendedASCII, MouseGrid,
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
   DictionaryGenerator, DictionaryGeneratorHolyC,
@@ -716,6 +716,123 @@ static void DriveCharacterGraphics(
     check_input(custom);
     snapshot("user-terminal");
     std::cout << "User opened terminals with initial text, keyboard shortcuts, and the startup hook\n";
+    return;
+  }
+  if (desktop == CDesktopTest::MouseGrid) {
+    enter_setup("GridInit;ms_grid.x=11.5;ms_grid.y=13.5;");
+    enter_setup("ms_grid.x_offset=3.25;ms_grid.y_offset=4.75;");
+    enter_setup(R"("MGADDR %X %X %X\n",&ms.pos.x,&ms.lb,&ms_grid;)");
+    const auto mouse = addresses("MGADDR ", {16, 1, 80});
+    enter_setup(R"("MGHARD %X %X %X\n",&ms_hard.prescale.x,text.font,&ms.pos.x;)");
+    const auto metrics = addresses("MGHARD ", {24, 2048, 16});
+    const auto hard = metrics[0];
+    auto grid = [&] { return ReadPhysical<10>(vm, mouse[2]); };
+    const auto initial = grid();
+    constexpr std::string_view coordinates = "Show Coordinates";
+    auto open_grid = [&] {
+      key("ctrl-alt-g");
+      const auto menu = visible(wait_text(coordinates));
+      Check(menu.find("Snap Grid") != std::string::npos &&
+                menu.find("X Spacing:11.500") != std::string::npos &&
+                menu.find("Z Speed") != std::string::npos,
+            "The mouse grid form is missing fields");
+    };
+    auto check_box = [&](std::string_view label) {
+      key("spc");
+      wait_text("[X] " + std::string(label));
+    };
+    auto close_grid = [&](const char *chord) {
+      key(chord);
+      wait([&](const Cells &cells) {
+        return visible(cells).find(coordinates) == std::string::npos;
+      }, "The mouse grid form did not close");
+    };
+    open_grid();
+    snapshot("mouse-grid-form");
+    key("tab");
+    check_box("Show Grid");
+    close_grid("shift-esc");
+    wait([&](const Cells &) { return grid() == initial; },
+         "Cancel did not restore the mouse grid");
+
+    open_grid();
+    check_box("Snap Grid");
+    key("tab");
+    check_box("Show Grid");
+    key("tab");
+    check_box(coordinates);
+    for (unsigned field = 0; field < 7; ++field)
+      key("tab");
+    key("right");
+    key("2");
+    wait_text("X Speed  : 2.000");
+    const auto before = ReadPhysical<3>(vm, hard);
+    close_grid("esc");
+    wait([&](const Cells &) {
+      const auto current = grid();
+      return (current[0] & 0xFFFFFF) == 0x010101 &&
+             current[7] == std::bit_cast<uint64_t>(2.0);
+    }, "The mouse grid form did not retain its accepted settings");
+    const auto scaled_x = uint64_t(int64_t(before[0]) / 2);
+    wait([&](const Cells &) {
+      return ReadPhysical<3>(vm, hard) ==
+          std::array<uint64_t, 3>{scaled_x, before[1], before[2]};
+    }, "Applying the new grid speed did not rescale the mouse");
+    enter_setup("MsSet(119,121,0,0,0);");
+    wait([&](const Cells &) {
+      return ReadPhysical<2>(vm, mouse[0]) == std::array<uint64_t, 2>{118, 112};
+    }, "The mouse did not snap to the fractional grid");
+    constexpr std::string_view position = "(118,112)";
+    std::array<uint64_t, position.size()> glyphs{};
+    for (size_t i = 0; i < glyphs.size(); ++i)
+      glyphs[i] = ReadPhysical<1>(vm, metrics[1] + uint8_t(position[i]) * 8)[0];
+    wait([&](const Cells &) {
+      snapshot("mouse-grid-overlay");
+      const auto rgb = ReadVGA(dir / "mouse-grid-overlay.ppm");
+      auto black = [&](size_t x, size_t y) {
+        const auto *p = &rgb[(y * 640 + x) * 3];
+        return !(p[0] || p[1] || p[2]);
+      };
+      if (!black(578, 440) || black(579, 440) ||
+          !black(614, 274) || black(614, 275))
+        return false;
+      // Omit the grid lines that cross the coordinate text.
+      constexpr std::array<size_t, 6> vertical{566, 578, 589, 601, 612, 624};
+      for (size_t i = 0; i < glyphs.size(); ++i)
+        for (size_t row = 0; row < 7; ++row)
+          for (size_t col = 0; col < 8; ++col) {
+            const auto x = 560 + i * 8 + col;
+            if (std::find(vertical.begin(), vertical.end(), x) == vertical.end() &&
+                black(x, 24 + row) != bool(glyphs[i] & (1ULL << (row * 8 + col))))
+              return false;
+          }
+      return true;
+    }, "The grid and coordinate text did not reach the expected VGA pixels");
+
+    enter_setup("ms_grid.x_speed=2.0;ms_grid.y_speed=3.0;ms_grid.z_speed=4.0;");
+    wait([&](const Cells &) {
+      const auto current = grid();
+      return current[7] == std::bit_cast<uint64_t>(2.0) &&
+             current[8] == std::bit_cast<uint64_t>(3.0) &&
+             current[9] == std::bit_cast<uint64_t>(4.0);
+    }, "The mouse grid speed setup did not run");
+    const auto old_motion = ReadPhysical<3>(vm, hard);
+    key("ctrl-alt-shift-g");
+    const auto eight = std::bit_cast<uint64_t>(8.0);
+    const auto one = std::bit_cast<uint64_t>(1.0);
+    const std::array<uint64_t, 9> defaults{eight, eight, eight, 0, 0, 0,
+                                          one, one, one};
+    wait([&](const Cells &) {
+      const auto current = grid();
+      return !(current[0] & 0xFFFFFF) &&
+          std::equal(current.begin() + 1, current.end(), defaults.begin());
+    }, "Ctrl-Alt-Shift-G did not restore the default grid");
+    const std::array<uint64_t, 3> expected{
+        old_motion[0] * 2, old_motion[1] * 3, old_motion[2] * 4};
+    wait([&](const Cells &) { return ReadPhysical<3>(vm, hard) == expected; },
+         "Reset did not preserve the mouse position across speed changes");
+    snapshot("mouse-grid-reset");
+    std::cout << "The mouse grid form applied and cancelled settings, rendered the grid and reset the mouse\n";
     return;
   }
   if (desktop == CDesktopTest::ExtendedASCII) {

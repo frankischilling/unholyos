@@ -776,6 +776,19 @@ static bool CmpProgressData(CHashTable *table)
                          PROGRESS_BARS_NUM);
 }
 
+static bool CmpMemberFormat(CMemberLst &member, const char *format,
+                            CHeapCtrl *heap)
+{
+  auto *meta = reinterpret_cast<CMemberLstMeta *>(CAlloc(sizeof(CMemberLstMeta), heap));
+  if (!meta)
+    return false;
+  member.meta = meta;
+  meta->str = StrNew("format", heap);
+  meta->flags = MLMF_IS_STR;
+  meta->user_data = reinterpret_cast<uintptr_t>(StrNew(format, heap));
+  return meta->str && meta->user_data;
+}
+
 static bool CmpInsRegData(CHashTable *table)
 {
   auto *cls = CmpKernelClass(table, "CInsReg", sizeof(CInsReg));
@@ -819,17 +832,8 @@ static bool CmpInsRegData(CHashTable *table)
       member->dim.total_cnt = field.count;
       member->size = field.count * field.type->size;
     }
-    if (field.format) {
-      auto *meta = reinterpret_cast<CMemberLstMeta *>(CAlloc(sizeof(CMemberLstMeta), heap));
-      if (!meta)
-        return false;
-      member->meta = meta;
-      meta->str = StrNew("format", heap);
-      meta->flags = MLMF_IS_STR;
-      meta->user_data = reinterpret_cast<uintptr_t>(StrNew(field.format, heap));
-      if (!meta->str || !meta->user_data)
-        return false;
-    }
+    if (field.format && !CmpMemberFormat(*member, field.format, heap))
+      return false;
   }
   return CmpKernelGlobal(table, "ins_reg", cls,
                          reinterpret_cast<void *>(CmpSysExport("ins_reg")));
@@ -1687,6 +1691,8 @@ static bool CmpMouseData(CHashTable *table)
     const char *name;
     CHashClass *record, *type;
     size_t offset;
+    const char *format = nullptr;
+    unsigned count = 0;
   } members[]{
       {"x", i_pt, i64, offsetof(CD3I64, x)},
       {"y", i_pt, i64, offsetof(CD3I64, y)},
@@ -1727,25 +1733,40 @@ static bool CmpMouseData(CHashTable *table)
       {"installed", hard, boolean, offsetof(CMsHardStateGlbls, installed)},
       {"install_in_progress", hard, boolean, offsetof(CMsHardStateGlbls, install_in_progress)},
       {"irqs_working", hard, boolean, offsetof(CMsHardStateGlbls, irqs_working)},
-      {"snap", grid, boolean, offsetof(CGridGlbls, snap)},
-      {"show", grid, boolean, offsetof(CGridGlbls, show)},
-      {"coord", grid, boolean, offsetof(CGridGlbls, coord)},
-      {"x", grid, f64, offsetof(CGridGlbls, x)},
-      {"y", grid, f64, offsetof(CGridGlbls, y)},
-      {"z", grid, f64, offsetof(CGridGlbls, z)},
-      {"x_offset", grid, f64, offsetof(CGridGlbls, x_offset)},
-      {"y_offset", grid, f64, offsetof(CGridGlbls, y_offset)},
-      {"z_offset", grid, f64, offsetof(CGridGlbls, z_offset)},
-      {"x_speed", grid, f64, offsetof(CGridGlbls, x_speed)},
-      {"y_speed", grid, f64, offsetof(CGridGlbls, y_speed)},
-      {"z_speed", grid, f64, offsetof(CGridGlbls, z_speed)},
+      {"snap", grid, boolean, offsetof(CGridGlbls, snap), "$CB,\"Snap Grid\"$\n"},
+      {"show", grid, boolean, offsetof(CGridGlbls, show), "$CB,\"Show Grid\"$\n"},
+      {"coord", grid, boolean, offsetof(CGridGlbls, coord), "$CB,\"Show Coordinates\"$\n"},
+      {"pad", grid, FindType("U8", table), offsetof(CGridGlbls, pad),
+       nullptr, sizeof(CGridGlbls::pad)},
+      {"x", grid, f64, offsetof(CGridGlbls, x), "$DA-TRM,A=\"X Spacing:%6.3f\"$\n"},
+      {"y", grid, f64, offsetof(CGridGlbls, y), "$DA-TRM,A=\"Y Spacing:%6.3f\"$\n"},
+      {"z", grid, f64, offsetof(CGridGlbls, z), "$DA-TRM,A=\"Z Spacing:%6.3f\"$\n"},
+      {"x_offset", grid, f64, offsetof(CGridGlbls, x_offset), "$DA-TRM,A=\"X Offset :%6.3f\"$\n"},
+      {"y_offset", grid, f64, offsetof(CGridGlbls, y_offset), "$DA-TRM,A=\"Y Offset :%6.3f\"$\n"},
+      {"z_offset", grid, f64, offsetof(CGridGlbls, z_offset), "$DA-TRM,A=\"Z Offset :%6.3f\"$\n"},
+      {"x_speed", grid, f64, offsetof(CGridGlbls, x_speed), "$DA-TRM,A=\"X Speed  :%6.3f\"$\n"},
+      {"y_speed", grid, f64, offsetof(CGridGlbls, y_speed), "$DA-TRM,A=\"Y Speed  :%6.3f\"$\n"},
+      {"z_speed", grid, f64, offsetof(CGridGlbls, z_speed), "$DA-TRM,A=\"Z Speed  :%6.3f\"$\n"},
   };
   for (const auto &member : members) {
     auto *name = StrNew(member.name, heap);
-    if (!name || !MemberAdd(*member.record, name, *member.type, member.offset)) {
+    auto *entry = name ? MemberAdd(*member.record, name, *member.type, member.offset)
+                       : nullptr;
+    if (!entry) {
       Free(name);
       return false;
     }
+    if (member.count) {
+      auto *axis = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+      if (!axis)
+        return false;
+      axis->cnt = member.count;
+      axis->total_cnt = 1;
+      entry->dim.next = axis;
+      entry->dim.total_cnt = entry->size = member.count;
+    }
+    if (member.format && !CmpMemberFormat(*entry, member.format, heap))
+      return false;
   }
   return CmpKernelGlobal(table, "ms", state, &ms) &&
          CmpKernelGlobal(table, "ms_hard", hard, &ms_hard) &&
@@ -3163,6 +3184,7 @@ static bool CmpRuntimeHeaders(CHashTable *table)
       {"WinTileHorz", U0, FF_RET1, {}},
       {"WinTileVert", U0, FF_RET1, {}},
       {"WinMax", U0, FF_RET1, {{"task", TaskPtr, true}}},
+      {"WinGrid", U0, FF_RET1, {{"val", Bool}}},
       {"WinBorder", Bool, FF_RET1, {{"val", Bool, true}, {"task", TaskPtr, true}}},
       {"ProgressBarsRst", U0, FF_RET1, {{"path", U8Ptr, true}}},
       {"WinScrollNull", U0, FF_RET1, {{"task", TaskPtr}, {"s", D3I64Ptr}}},

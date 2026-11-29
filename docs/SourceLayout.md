@@ -871,6 +871,15 @@ the alias. The compiler attaches the HolyC signatures to the callback
 slots. Terry A. Davis's unchanged `Demo/Graphics/Grid.HC` saves and
 replaces the cursor callback through its original typed declaration.
 
+`Adam/Win.cpp` translates `DrawWinGrid`, `WinGrid`, and `CtrlAltG`
+from `Adam/Win.HC`. `WinFinalUpdate` draws the grid and coordinates
+before the progress bars, menu, and pointer. The grid form edits the
+shared `ms_grid` record and restores its saved settings on cancel.
+Applying or resetting the grid rescales the mouse's three prescale
+coordinates by the old speed divided by the new speed.
+`Compiler/AsmInit.cpp` supplies the field formats from `CGridGlbls`
+in `Kernel/KernelA.HH` to the native compiler.
+
 `DCBlotColor4` in `Adam/Gr/GrAsm.asm` caches eight indexed pixels at a
 time and packs their low four bits into VGA planes. The screen update
 can zoom those planes before copying them to VGA. `GrUpdateLine64`

@@ -89,6 +89,53 @@ static void DrawProgressBars(CDC *dc)
   }
 }
 
+static void DrawWinGrid(CDC *dc)
+{
+  constexpr auto width = std::bit_cast<uint64_t>(double(GR_WIDTH));
+  constexpr auto height = std::bit_cast<uint64_t>(double(GR_HEIGHT));
+  dc->color = {{BLACK, 0}, {0, 0}};
+  dc->thick = 1;
+  for (auto d = ms_grid.x_offset; F64CompareBits(d, width) < 0;
+       d = F64AddBits(d, ms_grid.x)) {
+    auto x = F64ToI64(d, 0x0C00);
+    GrLineCpp(dc, x, 0, x, GR_HEIGHT - 1, 1, 0);
+  }
+  for (auto d = ms_grid.y_offset; F64CompareBits(d, height) < 0;
+       d = F64AddBits(d, ms_grid.y)) {
+    auto y = F64ToI64(d, 0x0C00);
+    GrLineCpp(dc, 0, y, GR_WIDTH - 1, y, 1, 0);
+  }
+}
+
+extern "C" void WinGridCpp(uint8_t val)
+{
+  const auto last_grid = ms_grid;
+  if (!val || PopUpFormCpp(reinterpret_cast<uint8_t *>(&ms_grid), "CGridGlbls",
+                         DOF_SIZE_MIN, nullptr, nullptr)) {
+    if (!val)
+      GridInitCpp();
+    const auto rescale = [](int64_t prescale, uint64_t last, uint64_t speed) {
+      return F64ToI64(F64MulBits(F64FromI64(prescale), F64DivBits(last, speed)),
+                      0x0C00);
+    };
+    ms_hard.prescale.x = rescale(ms_hard.prescale.x, last_grid.x_speed,
+                                ms_grid.x_speed);
+    ms_hard.prescale.y = rescale(ms_hard.prescale.y, last_grid.y_speed,
+                                ms_grid.y_speed);
+    ms_hard.prescale.z = rescale(ms_hard.prescale.z, last_grid.z_speed,
+                                ms_grid.z_speed);
+  } else
+    ms_grid = last_grid;
+}
+
+extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
+extern "C" void CtrlAltGHC();
+
+extern "C" void CtrlAltGCpp(int64_t sc)
+{
+  PopUpCpp(sc & SCF_SHIFT ? "WinGrid(OFF);" : "WinGrid(ON);", nullptr, nullptr);
+}
+
 static CTask *ext_ASCII_task;
 extern "C" void ExtendedASCIIHC();
 extern "C" void CtrlAltAHC();
@@ -134,6 +181,8 @@ extern "C" void CtrlAltACpp(int64_t)
 
 void WinInit()
 {
+  CtrlAltCBSetCpp('G', reinterpret_cast<uintptr_t>(CtrlAltGHC),
+                  "Cmd /Grid On", "Cmd /Grid Off", false);
   CtrlAltCBSetCpp('A', reinterpret_cast<uintptr_t>(CtrlAltAHC),
                   "Cmd /Extended ASCII", nullptr, false);
 }
@@ -456,6 +505,13 @@ static void DrawMs(CDC *dc)
 
 extern "C" void WinFinalUpdateCpp(CDC *dc)
 {
+  if (ms_grid.show)
+    DrawWinGrid(dc);
+  if (ms_grid.coord) {
+    const uint64_t args[]{uint64_t(ms.pos.x), uint64_t(ms.pos.y)};
+    GrPrintCpp(dc, GR_WIDTH - FONT_WIDTH * 10, FONT_HEIGHT * 3,
+               "(%03d,%03d)", 2, args);
+  }
   if (SYS_RUN_LEVEL & RLF_VGA)
     DrawProgressBars(dc);
   if (winmgr.show_menu)

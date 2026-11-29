@@ -2867,6 +2867,12 @@ static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
     case 'C': desc = "Cmd /Break Execution"; break;
     case 'D': desc = "Cmd /Enter Debugger"; break;
     case 'F': desc = "Cmd /Toggle Aux Font"; break;
+    case 'G':
+      if (desktop) {
+        desc = "Cmd /Grid On";
+        shift_desc = "Cmd /Grid Off";
+      }
+      break;
     case 'M': desc = "Cmd /Toggle Mute"; break;
     case 'N': desc = "Cmd /Next Focus Task"; break;
     case 'T': desc = "Cmd /Terminal Window"; break;
@@ -7376,6 +7382,7 @@ int main(int argc, char **argv)
        mode == "--keyboard-shortcuts" || mode == "--keyboard-shortcuts-reference" ||
        mode == "--keyboard-callbacks" || mode == "--keyboard-callbacks-reference" ||
        mode == "--extended-ascii" || mode == "--extended-ascii-reference" ||
+       mode == "--mouse-grid" || mode == "--mouse-grid-reference" ||
        mode == "--user-terminal" || mode == "--user-terminal-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
     const bool reference = mode.ends_with("-reference");
@@ -7402,6 +7409,7 @@ int main(int argc, char **argv)
     const bool keyboard_shortcuts = mode.starts_with("--keyboard-shortcuts");
     const bool keyboard_callbacks = mode.starts_with("--keyboard-callbacks");
     const bool extended_ascii = mode.starts_with("--extended-ascii");
+    const bool mouse_grid = mode.starts_with("--mouse-grid");
     const bool user_terminal = mode.starts_with("--user-terminal");
     const bool progress = mode.starts_with("--progress");
     char path[] = "/tmp/unholyos-document-XXXXXX";
@@ -7481,7 +7489,7 @@ int main(int argc, char **argv)
                               "RegistryDemo.HC", "Demo");
       } else if (!reference && !debugger && !unhandled && !task_shortcuts &&
                  !user_terminal && !keyboard_shortcuts && !keyboard_callbacks &&
-                 !extended_ascii) {
+                 !extended_ascii && !mouse_grid) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeProbe.HC",
                               "DocTreeProbe.HC");
         if (aot)
@@ -7527,7 +7535,7 @@ int main(int argc, char **argv)
         probes = source_map_probes;
       else if (native_source_map || debugger || unhandled || task_shortcuts ||
                user_terminal || keyboard_shortcuts || keyboard_callbacks ||
-               extended_ascii)
+               extended_ascii || mouse_grid)
         probes = {};
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
@@ -7541,6 +7549,7 @@ int main(int argc, char **argv)
                              keyboard_shortcuts ? CDesktopTest::KeyboardShortcuts :
                              keyboard_callbacks ? CDesktopTest::KeyboardCallbacks :
                              extended_ascii ? CDesktopTest::ExtendedASCII :
+                             mouse_grid ? CDesktopTest::MouseGrid :
                              user_terminal ? CDesktopTest::UserTerminal :
                              task_shortcuts ? CDesktopTest::TaskShortcuts :
                              unhandled ? CDesktopTest::UnhandledException :
@@ -8775,6 +8784,7 @@ int main(int argc, char **argv)
               << " --keyboard-shortcuts[-reference] qemu image.iso [capture-dir]\n"
               << " --keyboard-callbacks[-reference] qemu image.iso [capture-dir]\n"
               << " --extended-ascii[-reference] qemu image.iso [capture-dir]\n"
+              << " --mouse-grid[-reference] qemu image.iso [capture-dir]\n"
               << " --user-terminal[-reference] qemu image.iso [capture-dir]\n"
               << " --reboot[-reference] qemu image.iso [capture-dir]\n"
               << " --raw-reports[-reference] qemu image.iso [capture-dir]\n"
