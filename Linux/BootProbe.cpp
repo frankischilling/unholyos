@@ -906,6 +906,7 @@ static void BootClassRecordsReport(const CDrv &dv)
   BootFileProgramReport(dv, "/ClassOffsetProbe.HC");
   BootFileProgramReport(dv, "/WallPaperStatsProbe.HC");
   BootFileProgramReport(dv, "/HeapHelpersProbe.HC");
+  BootFileProgramReport(dv, "/ButtonControlsProbe.HC");
   constexpr auto *name = "CClassRecordsNativeRetry";
   auto *table = adam_task->hash_table;
   uint64_t checks = 0;

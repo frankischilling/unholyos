@@ -863,6 +863,17 @@ The same control queue hosts the X, Y, and Z sliders from `CtrlsA.HC`.
 slider rounds to a multiple of two before clamping, and its drawing
 preserves HolyC's precedence in the scale tick expression.
 
+`Adam/Ctrls/CtrlsBttn.cpp` follows Terry A. Davis's `CtrlsBttn.HC`.
+`CtrlBttnNew` adds a button to the current task's control queue. It
+sizes the button from the longest label when width is omitted and
+changes state on a left press. The draw callback falls back to the
+first label if a state's label is missing and inverts both color
+bytes for the text. The HolyC compiler exposes the 40-byte
+`CCtrlBttnState` record and the original constructor defaults.
+`CtrlBttnDel` tests `c->flags` as in TempleOS, where
+`BTF_DONT_FREE` and `CTRLF_SHOW` share bit zero. Deleting a shown
+button therefore leaves its state storage in place.
+
 `Adam/DolDoc/DocTerm.cpp` puts `MENU` and `[X]` in the border
 document at the reference positions. The rest of the standard
 border document from `Adam/DolDoc/DocTerm.HC`'s `DocBorderNew`

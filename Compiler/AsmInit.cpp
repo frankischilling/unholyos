@@ -589,6 +589,7 @@ static bool CmpFillHash(CHashTable *table)
       {"CTRLT_VIEWING_ANGLES", "3"},
       {"VIEWANGLES_SPACING", "22"}, {"VIEWANGLES_RANGE", "48"},
       {"VIEWANGLES_BORDER", "2"}, {"VIEWANGLES_SNAP", "2"},
+      {"BTTN_BORDER", "2"}, {"BTF_DONT_FREE", "1"},
       {"RLf_ONCE_ADAM", "19"},
       {"RLf_ONCE_USER", "20"},
       {"CTRLF_SHOW", "1"},

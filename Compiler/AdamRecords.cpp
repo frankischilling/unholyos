@@ -1,4 +1,5 @@
 #include "../Kernel/KernelB.hpp"
+#include "../Adam/Ctrls/CtrlsBttn.hpp"
 #include "../Adam/God/GodBible.hpp"
 #include "../Adam/God/GodSong.hpp"
 #include "../Adam/Gr/Gr.hpp"
@@ -1090,7 +1091,8 @@ static bool CmpCtrlData(CHashTable *table, CHashClass *task)
   auto *ctrl = CmpKernelClass(table, "CCtrl", sizeof(CCtrl));
   auto *scroll = CmpKernelClass(table, "CWinScroll", sizeof(CWinScroll));
   auto *view = CmpKernelClass(table, "CViewAngles", sizeof(CViewAngles));
-  if (!ctrl || !scroll || !view)
+  auto *bttn = CmpKernelClass(table, "CCtrlBttnState", sizeof(CCtrlBttnState));
+  if (!ctrl || !scroll || !view || !bttn)
     return false;
   auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
@@ -1139,6 +1141,11 @@ static bool CmpCtrlData(CHashTable *table, CHashClass *task)
       {"cbd", view, color_rop, offsetof(CViewAngles, cbd)},
       {"cbg", view, color_rop, offsetof(CViewAngles, cbg)},
       {"cfg", view, color_rop, offsetof(CViewAngles, cfg)},
+      {"state", bttn, i64, offsetof(CCtrlBttnState, state)},
+      {"num_states", bttn, i64, offsetof(CCtrlBttnState, num_states)},
+      {"flags", bttn, i64, offsetof(CCtrlBttnState, flags)},
+      {"state_texts", bttn, u8 + 1, offsetof(CCtrlBttnState, state_texts)},
+      {"state_colors", bttn, color_rop + 1, offsetof(CCtrlBttnState, state_colors)},
       {"next_ctrl", task, ctrl + 1, offsetof(CTask, next_ctrl)},
       {"last_ctrl", task, ctrl + 1, offsetof(CTask, last_ctrl)},
       {"horz_scroll", task, scroll, offsetof(CTask, horz_scroll)},
