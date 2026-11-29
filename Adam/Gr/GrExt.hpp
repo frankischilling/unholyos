@@ -41,10 +41,17 @@ extern "C" void Mat4x4MulXYZCpp(const int64_t *r, int64_t *x, int64_t *y,
                                int64_t *z);
 extern "C" int64_t *Mat4x4MulMat4x4NewCpp(const int64_t *m1, const int64_t *m2,
                                           CTask *mem_task);
+extern "C" int64_t *Mat4x4MulMat4x4EquCpp(int64_t *dst, const int64_t *m1,
+                                          const int64_t *m2);
+extern "C" int64_t *Mat4x4RotXCpp(int64_t *m, uint64_t angle);
+extern "C" int64_t *Mat4x4RotYCpp(int64_t *m, uint64_t angle);
 extern "C" int64_t *Mat4x4RotZCpp(int64_t *m, uint64_t angle);
 extern "C" int64_t *Mat4x4TranslationEquCpp(int64_t *r, int64_t x, int64_t y,
                                             int64_t z);
 extern "C" void DCMat4x4SetCpp(CDC *dc, int64_t *r);
+extern "C" int64_t *Mat4x4TranslationAddCpp(int64_t *r, int64_t x, int64_t y,
+                                            int64_t z);
+extern "C" void DCExtentsInitCpp(CDC *dc);
 void DCTransformPoint(CDC &dc, CD3I64 &p);
 extern "C" void DCThickScaleCpp(CDC *dc);
 extern "C" void DCReflectCpp(CDC *dc, int64_t *x, int64_t *y, int64_t *z);

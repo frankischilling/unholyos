@@ -1485,6 +1485,28 @@ pinned TempleOS ISO. Under QEMU 8.2.2 with PC, `qemu64`, one vCPU, and
 and all 163,840 canvas bytes. The capture SHA-256 was
 `269eaca2455d78cbf3492dcf7ba3b417a833485193afcc005e6c7e0c682789a2`.
 
+## Sprite rotation and bounds
+
+`make -j4 test-sprite-geometry` checks matrix composition, each axis
+rotation, the default angle, context restoration, and conversion from
+sprite bounds to a device context. It also checks the null bitmap at
+`I32_MAX`, optional extent outputs, and flood fill exclusion.
+`TestBoot --sprite-geometry-reference` runs the same HolyC probe on
+the TempleOS distribution ISO. GCC and Clang matched all 86,016 canvas
+bytes under QEMU 8.2.2 with PC, `qemu64`, one vCPU, and 512 MiB.
+The capture SHA-256 was
+`a78ccc38b56a6daf717a676479f5d25da8d6cdb84491e9beca03222a32f3e841`.
+
+Terry A. Davis's unmodified `Demo/Graphics/Extents.HC` comes from
+`FileRead` inside the reference `TOS_Distro.ISO` guest. The ISO SHA-256
+is `3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b`.
+The pinned Git copy has two spaces in place of comment control bytes
+and omits a coordinate byte from the packed sprite. The distribution
+file preserves those bytes and has SHA-256
+`1e97f94d1b1cc30781d66aa863f4d38b20a81a2abd51d1f3e1e9706a7e761a52`.
+Both guests run the demo and report `X: -11 to 49` and `Y: -12 to 23`.
+The reference test also compares the loaded file to the packaged copy.
+
 ## 2D raster drawing
 
 `make -j4 test BUILD=build/raster` exercises clipping, extents, depth,

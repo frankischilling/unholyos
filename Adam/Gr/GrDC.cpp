@@ -197,7 +197,8 @@ extern "C" CDC *DCAliasCpp(CDC *dc, CTask *task)
 extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,
                          uint8_t null_bitmap)
 {
-  if (width < 0 || width > INT32_MAX - 7 || height < 0 || height > INT32_MAX)
+  if (width < 0 || width > (null_bitmap ? INT32_MAX : INT32_MAX - 7) ||
+      height < 0 || height > INT32_MAX)
     return nullptr;
   if (!task)
     task = CurrentTask();
