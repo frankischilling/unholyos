@@ -3,10 +3,9 @@
 #include "GrExt.hpp"
 
 constexpr size_t MV_FILE_MAX = 0x007FF000;
-// GR_FILE_MAX uses the pinned HolyC CArcCtrl size to decide when to split.
 constexpr size_t GR_FILE_MAX = offsetof(CDC, palette) +
                                COLORS_NUM * sizeof(CBGR48) +
-                               19 * 8 + ARC_TABLE_SIZE * (16 + 8) +
+                               sizeof(CArcCtrl) +
                                GR_WIDTH * GR_HEIGHT;
 static_assert(GR_FILE_MAX == 405816);
 

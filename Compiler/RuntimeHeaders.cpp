@@ -75,6 +75,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     HeapCtrlPtr,
     CtrlBttnStatePtr,
     ArcCompressPtr,
+    ArcCtrlPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -135,6 +136,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CHeapCtrl", table) + 1,
       FindType("CCtrlBttnState", table) + 1,
       FindType("CArcCompress", table) + 1,
+      FindType("CArcCtrl", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass };
@@ -324,6 +326,13 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"src", U8Ptr}, {"size", I64}, {"mem_task", TaskPtr, true}}},
       {"ExpandBuf", U8Ptr, FF_RET1,
        {{"arc", ArcCompressPtr}, {"mem_task", TaskPtr, true}}},
+      {"ArcEntryGet", U0, FF_RET1, {{"c", ArcCtrlPtr}}, "_ARC_ENTRY_GET"},
+      {"ArcCompressBuf", U0, FF_RET1, {{"c", ArcCtrlPtr}}},
+      {"ArcFinishCompression", Bool, FF_RET1, {{"c", ArcCtrlPtr}}},
+      {"ArcExpandBuf", U0, FF_RET1, {{"c", ArcCtrlPtr}}},
+      {"ArcCtrlNew", ArcCtrlPtr, FF_RET1,
+       {{"expand", Bool}, {"compression_type", I64, true, 3}}},
+      {"ArcCtrlDel", U0, FF_RET1, {{"c", ArcCtrlPtr}}},
       {"FF", I64, FF_RET1, {{"files_find_mask", U8Ptr}, {"fu_flags", U8Ptr, true}}},
       {"Zip", I64, FF_RET1, {{"files_find_mask", U8Ptr, true, 0, "*"}, {"fu_flags", U8Ptr, true}}},
       {"Unzip", I64, FF_RET1, {{"files_find_mask", U8Ptr, true, 0, "*.Z"}, {"fu_flags", U8Ptr, true}}},

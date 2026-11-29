@@ -114,6 +114,7 @@ GLOBAL FileAttrHC,CopySingleHC
 GLOBAL DelHC,CopyHC,MoveHC,CopyTreeHC,DelTreeHC,DirMkHC,ScanFlagsHC
 GLOBAL DirTreeSerializeHC,DirTreeUnserializeHC,SizeHC,FileCntHC,FFHC,ZipHC,UnzipHC
 GLOBAL LineRep1HC,LineRep2HC,LineRepHC,SizeRepHC,CompressBufHC,ExpandBufHC
+GLOBAL ArcCompressBufHC,ArcFinishCompressionHC,ArcExpandBufHC,ArcCtrlNewHC,ArcCtrlDelHC
 GLOBAL RedSeaISOHC,RedSeaISO9660HC
 GLOBAL SysUntryHC,PutExceptHC,YorNHC,StrPrintFlagsHC,GetOutOfDollarHC,AreYouSureHC
 GLOBAL BreakHC,BreakLockHC,BreakUnlockHC
@@ -454,6 +455,7 @@ EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,DirMkCpp,ScanFlagsCpp
 EXTERN DirTreeSerializeCpp,DirTreeUnserializeCpp,SizeCpp,FileCntCpp,FFCpp,ZipCpp,UnzipCpp
 EXTERN LineRep1Cpp,LineRep2Cpp,LineRepCpp,SizeRepCpp,CompressBufCpp,ExpandBufCpp
+EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
 EXTERN SysUntryCpp,PutExceptCpp,YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
 EXTERN StrPrintJoin,CatPrintCpp,MStrPrintCpp,PrintCpp,PrintErrCpp,PrintWarnCpp
@@ -1041,6 +1043,11 @@ HOLYC_CPP LineRepHC,LineRepCpp,2
 HOLYC_CPP SizeRepHC,SizeRepCpp,2
 HOLYC_CPP CompressBufHC,CompressBufCpp,3
 HOLYC_CPP ExpandBufHC,ExpandBufCpp,2
+HOLYC_CPP ArcCompressBufHC,ArcCompressBufCpp,1
+HOLYC_CPP ArcFinishCompressionHC,ArcFinishCompressionCpp,1,1
+HOLYC_CPP ArcExpandBufHC,ArcExpandBufCpp,1
+HOLYC_CPP ArcCtrlNewHC,ArcCtrlNewCpp,2
+HOLYC_CPP ArcCtrlDelHC,ArcCtrlDelCpp,1
 HOLYC_CPP FFHC,FFCpp,2
 HOLYC_CPP ZipHC,ZipCpp,2
 HOLYC_CPP UnzipHC,UnzipCpp,2

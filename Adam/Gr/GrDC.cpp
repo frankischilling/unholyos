@@ -410,8 +410,8 @@ static CDC *DCLoad(const uint8_t *src, size_t available, int64_t *_size,
     bool okay = true;
     if (compressed) {
       auto *ctrl = arc.compression_type != CT_NONE
-                       ? reinterpret_cast<CArcCtrl *>(
-                             MAlloc(sizeof(CArcCtrl), CurrentTask()->data_heap))
+                       ? reinterpret_cast<CArcDecodeCtrl *>(
+                             MAlloc(sizeof(CArcDecodeCtrl), CurrentTask()->data_heap))
                        : nullptr;
       okay = ArcExpandBuf(body, stored, res->body, body_size, ctrl);
       Free(ctrl);
