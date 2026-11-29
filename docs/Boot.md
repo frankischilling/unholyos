@@ -1522,6 +1522,16 @@ captures include each packed pose in a 512-byte slot with zero padding.
 Their SHA-256 was
 `0ce78cb189edd6f43cf1040ccae95cef410471f511df9f8919881c5344f52899`.
 
+## DolDoc sprite cursor search
+
+`make -j4 test-doc-sprite-hit` builds the probe ISO and calls the guest's
+native `DocRecalc` with `RECALCt_FIND_CURSOR`. It checks cursor selection,
+the reported squared distance, hidden and non-clickable entries, and
+the tagged origin with and without `DOCEF_FROM_START`.
+
+`TestBoot --doc-sprite-hit-reference` runs the same HolyC source on pinned
+TempleOS. Both guests reported `Sprite hit 0 49 0 -1 0 -1 0` under QEMU
+8.2.2 with PC, `qemu64`, one vCPU, and 512 MiB.
 ## 2D raster drawing
 
 `make -j4 test BUILD=build/raster` exercises clipping, extents, depth,

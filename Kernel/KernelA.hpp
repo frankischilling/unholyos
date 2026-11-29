@@ -1313,6 +1313,7 @@ static_assert(sizeof(CDocEntryBase) == 88 &&
 static_assert(sizeof(CDoc) == 768 && offsetof(CDoc, head) == 0 &&
               offsetof(CDoc, cur_entry) == 104 &&
               offsetof(CDoc, x) == 184 && offsetof(CDoc, y) == 188 &&
+              offsetof(CDoc, best_d) == 224 &&
               offsetof(CDoc, filename) == 304 &&
               offsetof(CDoc, bin_head) == 632);
 

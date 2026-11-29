@@ -170,7 +170,7 @@ enum class CDesktopTest {
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
   ScreenCastVideo, MultiProc, SpriteMesh, SpriteCurves, SpriteText, SpriteGeometry,
-  SpriteInterpolation,
+  SpriteInterpolation, DocSpriteHit,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -1789,6 +1789,17 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::DocSpriteHit) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/DocSpriteHitProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/DocSpriteHitProbe.HC");0;)hc");
+    const auto result = visible(wait_text("Sprite hit "));
+    Check(result.find("Sprite hit 0 49 0 -1 0 -1 0") != std::string::npos,
+          ("Unexpected DolDoc sprite hit results\n" + result).c_str());
+    std::cout << "Matched DolDoc sprite hits, hidden sprites and tag origins\n";
+    return;
+  }
   if (desktop == CDesktopTest::SpriteInterpolation) {
     if (reference)
       upload(fs::absolute("Linux/Fixtures/SpriteInterpolationProbe.HC"), true);

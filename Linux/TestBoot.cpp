@@ -7445,13 +7445,16 @@ int main(int argc, char **argv)
        mode == "--sprite-text" || mode == "--sprite-text-reference" ||
        mode == "--sprite-geometry" || mode == "--sprite-geometry-reference" ||
        mode == "--sprite-interpolation" ||
-       mode == "--sprite-interpolation-reference")) {
+       mode == "--sprite-interpolation-reference" ||
+       mode == "--doc-sprite-hit" || mode == "--doc-sprite-hit-reference")) {
     const bool reference = mode.ends_with("-reference");
     const bool curves = mode.starts_with("--sprite-curves");
     const bool sprite_text = mode.starts_with("--sprite-text");
     const bool geometry = mode.starts_with("--sprite-geometry");
     const bool interpolation = mode.starts_with("--sprite-interpolation");
-    const char *probe = interpolation ? "SpriteInterpolationProbe.HC"
+    const bool doc_sprite_hit = mode.starts_with("--doc-sprite-hit");
+    const char *probe = doc_sprite_hit ? "DocSpriteHitProbe.HC"
+                        : interpolation ? "SpriteInterpolationProbe.HC"
                         : geometry    ? "SpriteGeometryProbe.HC"
                         : sprite_text ? "SpriteTextProbe.HC"
                         : curves      ? "SpriteCurvesProbe.HC"
@@ -7475,7 +7478,8 @@ int main(int argc, char **argv)
           vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference,
           false, false, false, false, false, false, false, false, {}, {},
           0x20000000, {}, CStockStartup::None,
-          interpolation ? CDesktopTest::SpriteInterpolation
+          doc_sprite_hit ? CDesktopTest::DocSpriteHit
+          : interpolation ? CDesktopTest::SpriteInterpolation
           : geometry    ? CDesktopTest::SpriteGeometry
           : sprite_text ? CDesktopTest::SpriteText
           : curves    ? CDesktopTest::SpriteCurves
@@ -8991,6 +8995,7 @@ int main(int argc, char **argv)
               << " --sprite-text[-reference] qemu image.iso [capture-dir]\n"
               << " --sprite-geometry[-reference] qemu image.iso [capture-dir]\n"
               << " --sprite-interpolation[-reference] qemu image.iso [capture-dir]\n"
+              << " --doc-sprite-hit[-reference] qemu image.iso [capture-dir]\n"
               << " --multiproc[-reference] qemu image.iso cpus [capture-dir]\n"
               << "       " << argv[0]
               << " --spline[-reference] qemu image.iso [capture-dir]\n"
