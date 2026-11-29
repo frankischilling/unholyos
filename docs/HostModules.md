@@ -129,8 +129,9 @@ U8 *Load(U8 *filename,I64 ld_flags=0,CBinFile *bfh_addr=INVALID_PTR);
 ```
 
 The result points to the 32-byte `CBinFile` header. Its payload starts
-32 bytes later. `Compiler/AsmInit.cpp` supplies the packed class members,
-signed `I64` header fields, constants, and argument defaults. Compile-time
+32 bytes later. `Compiler/KernelRecords.cpp` supplies the packed class members
+and signed `I64` header fields. `Compiler/AsmInit.cpp` registers the constants,
+and `Compiler/RuntimeHeaders.cpp` supplies the argument defaults. Compile-time
 assertions check every native header offset. `Kernel/KLoad.asm::LoadHC`
 accepts the three HolyC stack arguments, calls `LoadCpp`, returns the
 header address in `RAX`, and removes 24 argument bytes. The internal C++
@@ -432,7 +433,7 @@ source link in the current Adam data heap. Each index points into the
 original list literal, matching `Kernel/KDefine.HC::DefineLstLoad`.
 Those literals therefore remain in the resident compiler module.
 
-`Compiler/AsmInit.cpp` also supplies the existing public `DefineMatch`
+`Compiler/RuntimeHeaders.cpp` also supplies the existing public `DefineMatch`
 function's typed declaration from `Kernel/KernelC.HH`, including its
 default flags value of zero. Ordinary HolyC calls use the existing
 three-argument stack adapter.

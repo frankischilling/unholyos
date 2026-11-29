@@ -97,7 +97,7 @@ native image-loading core with the existing C++ boot callers.
 24-byte cleanup. The exported `Load` returns the binary header address.
 The compiler declaration preserves `Kernel/KernelC.HH`'s `U8 *` return,
 default flags, and `CBinFile *` destination default of `INVALID_PTR`.
-`Compiler/AsmInit.cpp` installs the 32-byte packed `CBinFile` class,
+`Compiler/KernelRecords.cpp` installs the 32-byte packed `CBinFile` class,
 including signed `I64` origin and size fields, and the loader constants.
 Native size and offset assertions cover every header member.
 
@@ -222,7 +222,7 @@ different from the reference's caller-address metadata. Registration
 failure leaves completed lists in place; a later opcode failure retains
 all 14. [Host modules](HostModules.md#compiler-definition-lists) records
 the list counts, ownership, initialization order, and remaining steps.
-`Compiler/AsmInit.cpp` supplies the missing typed `DefineMatch`
+`Compiler/RuntimeHeaders.cpp` supplies the missing typed `DefineMatch`
 declaration from `Kernel/KernelC.HH`; its existing public adapter and
 runtime implementation retain their three-argument ABI.
 The common source and native failure-phase evidence are recorded in
@@ -332,7 +332,7 @@ function-specific fields. Compile-time assertions cover the complete
 `CHashFun` size and field offsets.
 
 Named functions in `PrsStmt.cpp`, pointer signatures in `PrsVar.cpp`, and
-runtime headers in `AsmInit.cpp` use this constructor. Their callers still
+runtime headers in `RuntimeHeaders.cpp` use this constructor. Their callers still
 set the return class, names, flags, arguments, defaults, and executable
 address. `PrsFunPtrNew` returns the selected companion, while existing
 `FunPtrBase` users recover the base with the 168-byte stride and free the
@@ -925,7 +925,7 @@ before the progress bars, menu, and pointer. The grid form edits the
 shared `ms_grid` record and restores its saved settings on cancel.
 Applying or resetting the grid rescales the mouse's three prescale
 coordinates by the old speed divided by the new speed.
-`Compiler/AsmInit.cpp` supplies the field formats from `CGridGlbls`
+`Compiler/AdamRecords.cpp` supplies the field formats from `CGridGlbls`
 in `Kernel/KernelA.HH` to the native compiler.
 
 `DCBlotColor4` in `Adam/Gr/GrAsm.asm` caches eight indexed pixels at a
@@ -1377,7 +1377,7 @@ override the default. Direct string defaults use the same ownership and
 AOT storage rules. Constant metadata expressions work in AOT; expressions
 that require executing or relocating unfinished AOT code remain pending.
 
-`AsmInit.cpp` exposes the compiler's member and class records for HolyC
+`KernelRecords.cpp` exposes the compiler's member and class records for HolyC
 reflection, including `Fs->hash_table`, `HashFind`, and `MemberFind`.
 The records retain their ABI sizes; debugger and external-usage pointers
 are exposed as opaque addresses. The original `Demo/ClassMeta.HC` runs
@@ -1464,7 +1464,7 @@ It skips define-expansion frames to reach the source file. The `__DIR__`
 define invokes it through `#exe`. This is needed by the unchanged
 application loaders rather than a fixed path for any particular app.
 
-`Compiler/AsmInit.cpp` describes the implemented block-device globals
+`Compiler/KernelRecords.cpp` describes the implemented block-device globals
 using the actual `CBlkDevGlbls` fields and array offsets, including
 `home_dir`. Cache pointers remain outside the exposed record members
 until the cache subsystem is implemented. The original `Apps/TimeClock`
@@ -1561,7 +1561,7 @@ second operand, `Max` selects the first, and `Clamp` selects its upper
 bound when the upper comparison is unordered. These choices also retain
 the selected operand's signed-zero and NaN payload bits.
 
-`Compiler/AsmInit.cpp` supplies the signatures from `Kernel/KernelC.HH`.
+`Compiler/RuntimeHeaders.cpp` supplies the signatures from `Kernel/KernelC.HH`.
 `Kernel/KLoad.cpp` and the explicit `KUtils.asm` adapters expose the same
 HolyC names, argument order, return register, and callee stack cleanup.
 The focused fixture runs through both source execution and a guest-built
@@ -1616,7 +1616,7 @@ in `Kernel/KUtils.HC`. Both routines address the byte containing the bit
 offset and access a quadword there. Extraction uses the x86 shift-count
 mask, so widths 0 and 64 both produce zero. Both routines pop 24 bytes
 of arguments. `Kernel/KLoad.cpp` exports the assembly labels and
-`Compiler/AsmInit.cpp` supplies the HolyC declarations from `KernelB.HH`.
+`Compiler/RuntimeHeaders.cpp` supplies the HolyC declarations from `KernelB.HH`.
 The same tables expose `BEqu` for the existing `_BEQU` entry point.
 
 ## String scanning and transformations
@@ -1625,7 +1625,7 @@ The same tables expose `BEqu` for the existing `_BEQU` entry point.
 loop and conversion order. The variadic adapter in `Kernel/KUtils.asm`
 passes the two fixed arguments, argument count, and inline argument
 vector to C++. The caller retains responsibility for the variadic stack.
-`Kernel/KLoad.cpp` and `Compiler/AsmInit.cpp` expose the original name
+`Kernel/KLoad.cpp` and `Compiler/RuntimeHeaders.cpp` expose the original name
 and typed signature.
 
 Literal format characters advance the source without testing equality.
@@ -1702,7 +1702,7 @@ bits of `RAX`. The comparison entries retain their HolyC stack arguments
 and `RET 16` or `RET 24` cleanup. Their explicit C++ adapters preserve
 `RBX`, which the reference routines use as byte scratch, and translate
 the SysV argument registers into that stack layout. `KLoad.cpp` exports
-the original raw symbols and public names; `AsmInit.cpp` supplies the
+the original raw symbols and public names; `RuntimeHeaders.cpp` supplies the
 signatures from `Kernel/KernelC.HH`, including required count arguments.
 
 `Str2F64` now calls `StrNCmp` for its infinity prefix, and `Str2Date`
@@ -1731,7 +1731,7 @@ string. A formatting exception therefore occurs before publication.
 
 The public adapters remain in `Kernel/KUtils.asm`, with exports in
 `Kernel/KLoad.cpp` and declarations from `Kernel/KernelC.HH` registered
-by `Compiler/AsmInit.cpp`. `Define` and `DefineCnt` pop one stack argument;
+by `Compiler/RuntimeHeaders.cpp`. `Define` and `DefineCnt` pop one stack argument;
 `DefineLoad` pops two and passes its real HolyC frame. `DefinePrint` has
 two fixed arguments followed by `argc` and inline `argv`, with caller
 cleanup. Its return type is `U0`.
@@ -1869,7 +1869,7 @@ subsystem parity. Exact comparisons and their limits are recorded in
 error case also exposed the shared formatter's deferred missing-argument
 error. `CPrintArgs::Take` now raises immediately; a separate supplied-buffer
 fixture checks partial output, dynamic arguments, and exception restoration.
-`Compiler/AsmInit.cpp` also registers the existing `CatPrint` export with
+`Compiler/RuntimeHeaders.cpp` also registers the existing `CatPrint` export with
 the reference's two `U8 *` fixed arguments, variadic caller cleanup, and
 `U8 *` result.
 
@@ -2021,7 +2021,7 @@ If allocation fails, they free the partially copied list or queue and
 return null. The reference assumes allocation succeeds. The public
 HolyC adapters follow the existing `KUtils.asm` convention with one
 or two stack arguments and the original names exported by `KLoad.cpp`.
-`Compiler/AsmInit.cpp` registers all eight list and queue functions
+`Compiler/RuntimeHeaders.cpp` registers all eight list and queue functions
 with the declarations and defaults in `Kernel/KernelC.HH`.
 The matching guest test covers empty lists, allocated payloads, link
 order, ownership and cleanup. See [Boot.md](Boot.md#linked-lists-and-queues).
@@ -2380,8 +2380,8 @@ parity remain incomplete.
 provides its missing exponential and logarithmic operations and related
 rounding, sign, power and x87 control entries using the HolyC stack-call
 ABI. `Kernel/KLoad.cpp` exports the assembly labels and public aliases;
-`Compiler/AsmInit.cpp` registers their typed headers and the two-member
-`Complex` class. The class occupies 16 bytes with binary64 members at
+`Compiler/RuntimeHeaders.cpp` registers their typed headers.
+`Compiler/KernelRecords.cpp` registers the two-member `Complex` class. The class occupies 16 bytes with binary64 members at
 offsets 0 and 8. The native compiler processes the original math file in
 the JIT and AOT test media and in the ordinary Adam startup namespace;
 the full original startup sequence remains pending. The tested scope
@@ -2656,7 +2656,7 @@ used by `%p` and `%P`, including the special name for `SYS_IDLE_PT`.
 `SysGlblsInit` in `Kernel/KMain.cpp` allocates the 256-entry function
 segment cache. Like `FunSegCacheFind` in `Kernel/FunSeg.HC`, a cache
 entry qualifies only if its timestamp is greater than `tS+8.0`.
-`Compiler/AsmInit.cpp` exposes the packed `CDbgGlbls`, `CMPCrash`,
+`Compiler/KernelRecords.cpp` exposes the packed `CDbgGlbls`, `CMPCrash`,
 and `CFunSegCache` records through the typed `dbg` global. The HolyC
 cache record declares a one-character name and reserves the remaining
 bytes. The native record uses that same space as a 40-byte character
