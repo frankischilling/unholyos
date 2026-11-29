@@ -1,5 +1,5 @@
+#include "ADskB.hpp"
 #include "../../Kernel/Compress.hpp"
-#include "../../Kernel/KernelB.hpp"
 
 constexpr size_t CDIR_START = offsetof(CDirEntry, attr);
 constexpr size_t CDIR_SIZE = sizeof(CDirEntry) - CDIR_START;
@@ -75,7 +75,7 @@ extern "C" CDirEntry *DirTreeUnserializeCpp(const uint8_t *src)
   return nullptr;
 }
 
-static uint64_t FileUtilityFlags(const char *dft, const char *fu_flags)
+uint64_t FileUtilityFlags(const char *dft, const char *fu_flags)
 {
   uint64_t flags = 0;
   auto *list =
@@ -85,21 +85,26 @@ static uint64_t FileUtilityFlags(const char *dft, const char *fu_flags)
   return flags;
 }
 
+uint64_t FileEntrySize(const CDirEntry &de, uint64_t flags)
+{
+  if (de.size && (flags & FUF_EXPAND) && !(de.attr & RS_ATTR_DIR) &&
+      (FileAttrCpp(de.name, 0) & RS_ATTR_COMPRESSED)) {
+    uint8_t buf[BLK_SIZE];
+    auto *dv = Let2DrvCpp(*de.full_name, false);
+    if (dv && BlkReadCpp(dv, buf, Clus2BlkCpp(dv, de.clus), 1)) {
+      CArcCompress arc;
+      MemCpy(&arc, buf, sizeof(arc));
+      return arc.expanded_size;
+    }
+  }
+  return de.size;
+}
+
 static uint64_t Size1(CDirEntry *tmpde, uint64_t flags, uint64_t round_to)
 {
-  uint8_t buf[BLK_SIZE];
   uint64_t res = 0;
   for (; tmpde; tmpde = tmpde->next) {
-    uint64_t size = tmpde->size;
-    if (size && (flags & FUF_EXPAND) && !(tmpde->attr & RS_ATTR_DIR) &&
-        (FileAttrCpp(tmpde->name, 0) & RS_ATTR_COMPRESSED)) {
-      auto *dv = Let2DrvCpp(*tmpde->full_name, false);
-      if (dv && BlkReadCpp(dv, buf, Clus2BlkCpp(dv, tmpde->clus), 1)) {
-        CArcCompress arc;
-        MemCpy(&arc, buf, sizeof(arc));
-        size = arc.expanded_size;
-      }
-    }
+    uint64_t size = FileEntrySize(*tmpde, flags);
     if (round_to)
       size = CeilU64Cpp(tmpde->size, round_to);
     if (tmpde->attr & RS_ATTR_DIR)

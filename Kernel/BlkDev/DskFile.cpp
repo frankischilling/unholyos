@@ -89,29 +89,6 @@ bool RedSeaFileLookup(const CDrv &dv,const char *path,bool alternate,
   return dv.fs_type==FSt_REDSEA && FsFileLookup(dv,path,alternate,scan_parents,entry,prefix);
 }
 
-static uint8_t *ExpandBuf(const uint8_t *data, size_t size, size_t &expanded,
-                          CHeapCtrl *hc)
-{
-  CArcCompress arc;
-  if (!ArcReadHeader(data, size, arc) || arc.expanded_size > MEM_MAPPED_SPACE)
-    return nullptr;
-  auto *res = MAlloc(arc.expanded_size + 1, hc);
-  if (!res)
-    return nullptr;
-  CArcCtrl *ctrl = nullptr;
-  if (arc.compression_type != CT_NONE && arc.expanded_size)
-    ctrl = reinterpret_cast<CArcCtrl *>(MAlloc(sizeof(CArcCtrl), hc));
-  bool ok = ArcExpandBuf(data, size, res, arc.expanded_size, ctrl);
-  Free(ctrl);
-  if (!ok) {
-    Free(res);
-    return nullptr;
-  }
-  expanded = arc.expanded_size;
-  res[expanded] = 0;
-  return res;
-}
-
 static uint8_t *FileReadFound(const CDrv &dv, const CRedSeaDirEntry &entry,
                                 CHeapCtrl *hc, bool block_storage)
 {

@@ -1683,6 +1683,7 @@ void BootProbe()
     BootFileProgramReport(*adam_task->cur_dv, "/PathNamesProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/DirectoryServicesProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/FileUtilitiesProbe.HC");
+    BootFileProgramReport(*adam_task->cur_dv, "/FileReportsProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/ClusterEntryProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/DiskCacheProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/StorageLifecycleProbe.HC");

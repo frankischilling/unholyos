@@ -13,7 +13,10 @@ struct [[gnu::packed]] CArcCompress
   uint8_t compression_type;
 };
 
-static_assert(sizeof(CArcCompress) == 17);
+static_assert(sizeof(CArcCompress) == 17 &&
+              offsetof(CArcCompress, compressed_size) == 0 &&
+              offsetof(CArcCompress, expanded_size) == 8 &&
+              offsetof(CArcCompress, compression_type) == 16);
 
 struct CArcEntry
 {
@@ -44,3 +47,9 @@ bool ArcExpandBuf(const uint8_t *src, size_t src_size, uint8_t *dst,
                   size_t dst_size, CArcCtrl *ctrl);
 size_t ArcCompressBuf(const uint8_t *src, size_t size, uint8_t *dst,
                       size_t dst_size, CArcEncodeCtrl &ctrl);
+
+#if !__STDC_HOSTED__
+struct CHeapCtrl;
+uint8_t *ExpandBuf(const uint8_t *data, size_t size, size_t &expanded,
+                   CHeapCtrl *hc);
+#endif
