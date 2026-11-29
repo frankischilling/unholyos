@@ -28,7 +28,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Kernel/BlkDev/DskStrA.cpp Kernel/BlkDev/DskStrB.cpp Kernel/BlkDev/DskDirA.cpp Kernel/BlkDev/DskDirB.cpp Kernel/BlkDev/DskDirContext.cpp Kernel/BlkDev/DskFind.cpp Kernel/BlkDev/DskBlk.cpp Kernel/BlkDev/DskClus.cpp Kernel/BlkDev/DskCache.cpp Kernel/BlkDev/DskFmt.cpp Kernel/Compress.cpp \
 	Adam/ADefine.cpp Adam/AMouse.cpp Adam/ADbg.cpp Adam/ARegistry.cpp Adam/InsReg.cpp Adam/Training.cpp Adam/InFile.cpp Adam/ASnd.cpp Adam/God/GodExt.cpp Adam/God/GodBible.cpp Adam/God/HolySpirit.cpp Adam/God/GodSong.cpp Adam/God/GodDoodle.cpp Adam/AHash.cpp Adam/TaskSettings.cpp Adam/CPURep.cpp Adam/DevInfo.cpp Adam/AutoComplete/ACTask.cpp Adam/AutoComplete/ACInit.cpp Adam/AutoComplete/ACFill.cpp Adam/Ctrls/CtrlsA.cpp Adam/Menu.cpp Adam/Win.cpp Adam/WinMgr.cpp Adam/Gr/GrGlbls.cpp Adam/Gr/GrPalette.cpp Adam/Gr/GrDC.cpp Adam/Gr/GrInitB.cpp Adam/Gr/GrMath.cpp \
 	Adam/AutoComplete/ACDictGen.cpp Adam/Gr/GrBitMap.cpp Adam/Gr/GrPrimatives.cpp Adam/Gr/GrComposites.cpp Adam/Gr/GrScrn.cpp Adam/Gr/GrEnd.cpp Adam/Gr/GrTextBase.cpp \
-	Adam/Gr/SpriteNew.cpp Adam/Gr/GrSpritePlot.cpp Adam/Gr/ScrnCast.cpp \
+	Adam/Gr/GrInitA.cpp Adam/Gr/SpriteNew.cpp Adam/Gr/GrSpritePlot.cpp Adam/Gr/SpriteCode.cpp Adam/Gr/ScrnCast.cpp \
 	Adam/DolDoc/DocNew.cpp Adam/DolDoc/DocDblBuf.cpp Adam/DolDoc/DocRecalc.cpp Adam/DolDoc/DocRecalcLib.cpp \
 	Adam/DolDoc/DocPlain.cpp Adam/DolDoc/DocBin.cpp Adam/DolDoc/DocPutS.cpp Adam/DolDoc/DocFile.cpp Adam/DolDoc/DocClipBoard.cpp Adam/DolDoc/DocTree.cpp \
 	Adam/DolDoc/DocChar.cpp Adam/DolDoc/DocPutKey.cpp Adam/DolDoc/DocRun.cpp Adam/DolDoc/MakeDoc.cpp \
@@ -290,6 +290,9 @@ DOC_SPRITE_MESH_PROBE := Linux/Fixtures/DocSpriteMeshProbe.HC
 DOC_SPRITE_MESH_TEST_ISO := $(BUILD)/doc-sprite-mesh-test.iso
 GRAB_MOUSE_PROBE := Linux/Fixtures/GrabMouseProbe.HC
 GRAB_MOUSE_TEST_ISO := $(BUILD)/grab-mouse-test.iso
+SPRITE_CODE_DEMO := Demo/Graphics/SpriteText.HC
+SPRITE_CODE_PROBE := Linux/Fixtures/SpriteCodeProbe.HC
+SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
@@ -332,7 +335,7 @@ CMP_PROBES := $(addprefix Linux/Fixtures/,CmpProbeRunner.HC CmpProbe.PRJ CmpProb
 	ScreenProbe.HC FontTextProbe.HC PromptProbe.HC DateOffsetProbe.HC CursorProbe.HC CursorExcept.HC Grid.HC FunctionPtrProbe.HC VariadicProbe.HC VariadicPtrProbe.HC DocFrame.HC DocButton.HC DocCallback.HC TryProbe.HC Exceptions.HC DirectoryProbe.HC DirContextProbe.HC FileStreamProbe.HC FileCopyProbe.HC FileOperationsProbe.HC DocBinLinkProbe.HC SpriteProbe.HC MemberMetaProbe.HC LastClassProbe.HC)
 GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC \
 	Demo/Graphics/Symmetry.HC Demo/Graphics/CommonAncestor.HC Demo/Graphics/Shading.HC Demo/Graphics/ScrnCapture.HC Demo/Graphics/BSpline.HC \
-	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC $(SPRITE_EXTENTS_DEMO)
+	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
 GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC
 APP_FILES := Apps/TimeClock/Load.HC Apps/TimeClock/Install.HC Apps/TimeClock/TimeClk.HC
 CLASS_META_DEMO := Demo/ClassMeta.HC Demo/LastClass.HC
@@ -807,6 +810,10 @@ $(DOC_SPRITE_MESH_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER
 
 $(GRAB_MOUSE_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(GRAB_MOUSE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(GRAB_MOUSE_PROBE)
+
+$(SPRITE_CODE_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_CODE_DEMO) $(SPRITE_CODE_PROBE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_CODE_PROBE) \
+		--file-at $(SPRITE_CODE_DEMO) $(SPRITE_CODE_DEMO)
 
 $(WAVEFORM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(WAVEFORM_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(WAVEFORM_PROBE) --file $(FILE_WRITE_PROBE)
@@ -1336,6 +1343,12 @@ test-grab-mouse: $(GRAB_MOUSE_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --grab-mouse "$(QEMU)" $(GRAB_MOUSE_TEST_ISO)
 
 test: test-grab-mouse
+
+.PHONY: test-sprite-code
+test-sprite-code: $(SPRITE_CODE_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --sprite-code "$(QEMU)" $(SPRITE_CODE_TEST_ISO)
+
+test: test-sprite-code
 
 run: $(ISO)
 	$(QEMU) -machine pc -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio

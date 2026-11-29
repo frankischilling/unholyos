@@ -166,6 +166,7 @@ Linux/Fixtures/SplineProbe.HC text eol=lf
 Demo/Graphics/BSpline.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Graphics/Blot.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Graphics/Extents.HC -text whitespace=cr-at-eol,-blank-at-eol
+Demo/Graphics/SpriteText.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Linux/Fixtures/BreakProbe.HC text eol=lf
 Linux/Fixtures/TaskSettingsProbe.HC text eol=lf
 Linux/Fixtures/Lines.HC -text

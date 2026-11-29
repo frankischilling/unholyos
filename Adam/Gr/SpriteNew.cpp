@@ -1,5 +1,6 @@
 #include "../../Kernel/KernelB.hpp"
 #include "Gr.hpp"
+#include <initializer_list>
 
 int64_t sprite_elem_base_sizes[SPT_TYPES_NUM]{
     sizeof(CSpriteBase),         // SPT_END
@@ -25,7 +26,7 @@ int64_t sprite_elem_base_sizes[SPT_TYPES_NUM]{
     sizeof(CSpriteNumU8s),       // SPT_BSPLINE3_CLOSED
     sizeof(CSpritePt),           // SPT_FLOOD_FILL
     sizeof(CSpritePt),           // SPT_FLOOD_FILL_NOT
-    sizeof(CSpritePtWH),         // SPT_BITMAP
+    sizeof(CSpritePtWHU8s),      // SPT_BITMAP
     sizeof(CSpriteMeshU8s),      // SPT_MESH
     sizeof(CSpritePtMeshU8s),    // SPT_SHIFTABLE_MESH
     sizeof(CSpritePtPt),         // SPT_ARROW
@@ -33,6 +34,12 @@ int64_t sprite_elem_base_sizes[SPT_TYPES_NUM]{
     sizeof(CSpritePtStr),        // SPT_TEXT_BOX
     sizeof(CSpritePtStr),        // SPT_TEXT_DIAMOND
 };
+
+static const uint8_t *SpriteElem(const CSprite *tmpg)
+{
+  return reinterpret_cast<const uint8_t *>(reinterpret_cast<uintptr_t>(tmpg) +
+                                            offsetof(CSprite, type));
+}
 
 size_t SpriteElemSize(const uint8_t *elem, size_t available)
 {
@@ -93,6 +100,11 @@ size_t SpriteElemSize(const uint8_t *elem, size_t available)
   return extra <= available - base ? base + extra : 0;
 }
 
+extern "C" int64_t SpriteElemSizeCpp(const CSprite *tmpg)
+{
+  return tmpg ? SpriteElemSize(SpriteElem(tmpg), INT64_MAX) : 0;
+}
+
 size_t SpriteSize(const uint8_t *elems, size_t available)
 {
   for (size_t pos = 0; elems && pos < available;) {
@@ -141,4 +153,78 @@ extern "C" uint8_t *DC2SpriteCpp(CDC *tmpb)
     MemCpy(elems+sizeof(tmpg),tmpb->body,size);
   }
   return elems;
+}
+
+extern "C" char *SpriteElem2SummaryCpp(const CSprite *tmpg)
+{
+  if (!tmpg)
+    return nullptr;
+  auto *elem = SpriteElem(tmpg);
+  auto type = *elem & SPG_TYPE_MASK;
+  char buf[144], buf2[144];
+  StrCpyCpp(buf, DefineSubCpp(type, "ST_SPRITE_ELEM_TYPES"));
+  auto cat = [&](const char *fmt, std::initializer_list<uint64_t> args) {
+    CatPrintCpp(buf, fmt, args.size(), args.begin());
+  };
+  auto n = [elem](size_t offset) -> uint64_t {
+    int32_t value;
+    MemCpy(&value, elem + offset, sizeof(value));
+    return int64_t(value);
+  };
+  switch (type) {
+  case SPT_COLOR:
+    cat(" %s", {reinterpret_cast<uintptr_t>(Color2StrCpp(buf2, elem[1]))});
+    break;
+  case SPT_DITHER_COLOR: {
+    uint32_t c = ROPF_DITHER | elem[1] | (uint32_t(elem[2]) << 16);
+    cat(" %s", {reinterpret_cast<uintptr_t>(Color2StrCpp(buf2, c))});
+    break;
+  }
+  case SPT_PT:
+  case SPT_FLOOD_FILL:
+  case SPT_FLOOD_FILL_NOT:
+  case SPT_SHIFT:
+    cat(" (%d,%d)", {n(1), n(5)});
+    break;
+  case SPT_LINE:
+  case SPT_ARROW:
+  case SPT_PLANAR_SYMMETRY:
+  case SPT_RECT:
+  case SPT_ROTATED_RECT:
+    cat(" (%d,%d),(%d,%d)", {n(1), n(5), n(9), n(13)});
+    break;
+  case SPT_CIRCLE:
+    cat(" (%d,%d):%dR", {n(1), n(5), n(9)});
+    break;
+  case SPT_THICK:
+    cat(" %d", {n(1)});
+    break;
+  case SPT_TEXT:
+  case SPT_TEXT_BOX:
+  case SPT_TEXT_DIAMOND:
+    cat(" %d,%d:%-16t$$Q", {n(1), n(5), reinterpret_cast<uintptr_t>(elem + 9)});
+    break;
+  case SPT_POLYLINE:
+  case SPT_POLYPT:
+    cat(" %d (%d,%d)", {n(1), n(5), n(9)});
+    break;
+  case SPT_ELLIPSE:
+  case SPT_POLYGON:
+  case SPT_BITMAP:
+    cat(" (%d,%d):%dW,%dH", {n(1), n(5), n(9), n(13)});
+    break;
+  case SPT_BSPLINE2:
+  case SPT_BSPLINE3:
+  case SPT_BSPLINE2_CLOSED:
+  case SPT_BSPLINE3_CLOSED:
+    cat(" %d", {n(1)});
+    break;
+  case SPT_MESH:
+    cat(" %dV,%dT", {n(1), n(5)});
+    break;
+  case SPT_SHIFTABLE_MESH:
+    cat(" %dV,%dT", {n(13), n(17)});
+    break;
+  }
+  return StrNew(buf, CurrentTask()->data_heap);
 }

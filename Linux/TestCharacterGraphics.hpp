@@ -170,7 +170,7 @@ enum class CDesktopTest {
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
   ScreenCastVideo, MultiProc, SpriteMesh, SpriteCurves, SpriteText, SpriteGeometry,
-  SpriteInterpolation, DocSpriteHit, DocSpriteMesh, GrabMouse,
+  SpriteInterpolation, DocSpriteHit, DocSpriteMesh, GrabMouse, SpriteCode,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -301,7 +301,15 @@ static void DriveCharacterGraphics(
   if (reference) {
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
-    std::this_thread::sleep_for(12s);
+    std::this_thread::sleep_for(desktop == CDesktopTest::SpriteCode ? 25s : 12s);
+    if (desktop == CDesktopTest::SpriteCode) {
+      // The install prompt can open behind the other terminal.
+      vm.Hmp("mouse_move -220 0");
+      std::this_thread::sleep_for(150ms);
+      vm.Hmp("mouse_button 1");
+      std::this_thread::sleep_for(80ms);
+      vm.Hmp("mouse_button 0");
+    }
     key("n");
     std::this_thread::sleep_for(2s);
     key("n");
@@ -316,6 +324,9 @@ static void DriveCharacterGraphics(
       }
       std::this_thread::sleep_for(50ms);
     }
+    if (!in_memory(base, 19200))
+      vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
+                 (dir / "reference-startup.ppm").string() + R"("}})");
   } else {
     std::smatch match;
     Check(std::regex_search(boot, match, std::regex(R"(text base (0x[0-9a-f]+))")),
@@ -1789,6 +1800,49 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::SpriteCode) {
+    if (reference) {
+      cmd("I64 spt_n;");
+      cmd(R"(U8 *spt_p=FileRead("::/Demo/Graphics/SpriteText.HC",&spt_n);)");
+      cmd(R"("SPRTSRC %X %X %X\n",spt_p,&spt_n,&spt_p;)");
+      const auto source = addresses("SPRTSRC ", {1, 8, 8});
+      const auto size = ReadPhysical<1>(vm, source[1])[0];
+      Check(size && size < 65536, "Invalid reference SpriteText.HC size");
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(source[0]) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + (dir / "SpriteText.HC").string() + R"("}})");
+      Check(FileRead(dir / "SpriteText.HC") == FileRead("Demo/Graphics/SpriteText.HC"),
+            "SpriteText.HC differs from the original distribution");
+      cmd("Free(spt_p);");
+    }
+    cmd(R"hc(DocClear(,1);ExeFile2("::/Demo/Graphics/SpriteText.HC");0;)hc");
+    const auto output = visible(wait_text("33333333333};"));
+    Check(output.find("ENTIRE SPRITE CODE") != std::string::npos &&
+              output.find("Color{BROWN/DKGRAY};") != std::string::npos &&
+              output.find("Rect{(-77,-6):(156,246)};") != std::string::npos &&
+              output.find("PolyPoint 491 (10,63)") != std::string::npos,
+          ("Original SpriteText.HC did not emit sprite code\n" + output).c_str());
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteCodeProbe.HC"), true);
+    else
+      cmd(R"hc(DocClear(,1);ExeFile2("::/SpriteCodeProbe.HC");0;)hc");
+    const auto report = visible(wait_text("SPRTCODE "));
+    Check(report.find("SPRT ABI 45 16 16 16") != std::string::npos &&
+              report.find("SPRT HDR 17 17 25 17 13 13") != std::string::npos &&
+              report.find("SPRTCODE 13 281 538") != std::string::npos,
+          ("Sprite code output or queued element layout differs\n" + report).c_str());
+    constexpr size_t bytes = 8192;
+    const auto fields = addresses("CODEBUF ", {bytes, 8, 8});
+    const auto file = dir / "sprite-code.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(bytes) +
+               R"(,"filename":")" + file.string() + R"("}})");
+    constexpr uint32_t expected[]{0x4F990E26, 0x9434F9C6};
+    CheckSpriteFrames(FileRead(file), 4096, expected);
+    cmd("Free(sprite_code_report);");
+    std::cout << "Ran the original SpriteText.HC demo\n";
+    return;
+  }
   if (desktop == CDesktopTest::GrabMouse) {
     if (reference) {
       cmd("I64 mouse_src_size;");

@@ -434,6 +434,7 @@ static bool CmpFillHash(CHashTable *table)
       {"\xE3", "(0x400921FB54442D18(F64))"},
       {"GR_WIDTH","640"}, {"GR_HEIGHT","480"}, {"GR_SCALE","(1<<32)"},
       {"GR_Z_ALL","0x3FFFFFFF"},
+      {"SPG_TYPE_MASK","0x7F"}, {"SPF_SEL","0x80"}, {"SPf_SEL","7"},
       {"GR_PEN_BRUSHES_NUM","64"},
       {"SPT_END","0"}, {"SPT_COLOR","1"}, {"SPT_DITHER_COLOR","2"},
       {"SPT_THICK","3"}, {"SPT_PLANAR_SYMMETRY","4"}, {"SPT_TRANSFORM_ON","5"},

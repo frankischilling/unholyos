@@ -263,6 +263,7 @@ extern CBGR48 gr_palette_std[COLORS_NUM], gr_palette_gray[COLORS_NUM];
 extern uint8_t gr_rainbow_10[10];
 bool GrPaletteInit();
 void GrPaletteIndicesSet();
+bool GrInit1();
 bool GrInit2();
 void AMouseInit();
 void GrUpdateScrn();
