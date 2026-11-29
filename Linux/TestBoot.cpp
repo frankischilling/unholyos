@@ -2955,6 +2955,32 @@ static uint64_t VerifyGodVocabulary(CMonitor &vm, uint64_t god,
   return used;
 }
 
+static uint64_t VerifyBootstrapTSS(CMonitor &vm, uint64_t owner)
+{
+  constexpr uint64_t boot_cpu = SYS_FIXED_AREA + 0x200;
+  auto tss = ReadPhysical<1>(vm, boot_cpu + offsetof(CCPU, tss))[0];
+  uint64_t used = VerifyCompilerAllocation(vm, tss, owner, sizeof(CTSS));
+  Check(ReadPhysical<1>(vm, tss + offsetof(CTSS, io_map_offset), 'h')[0] ==
+                offsetof(CTSS, io_map) &&
+            ReadPhysical<1>(vm, tss + offsetof(CTSS, io_map), 'b')[0] == 0xFF &&
+            ReadPhysical<1>(vm, tss + offsetof(CTSS, st0) - 1, 'b')[0] == 0xFF &&
+            ReadPhysical<2>(vm, tss + offsetof(CTSS, tr), 'h') ==
+                std::array<uint64_t, 2>{0x80, 0x880},
+        "Invalid bootstrap task-state segment");
+  const auto stacks = ReadPhysical<3>(vm, tss + offsetof(CTSS, st0));
+  const auto tops = ReadPhysical<3>(vm, tss + offsetof(CTSS, rsp0));
+  Check(stacks[0] != stacks[1] && stacks[0] != stacks[2] &&
+            stacks[1] != stacks[2],
+        "Bootstrap interrupt stacks share an allocation");
+  for (size_t i = 0; i < stacks.size(); ++i) {
+    auto actual = VerifyCompilerAllocation(vm, stacks[i], owner, MEM_DFT_STK);
+    Check(tops[i] == stacks[i] + actual - sizeof(CMemUsed),
+          "Invalid bootstrap interrupt stack top");
+    used += actual;
+  }
+  return used;
+}
+
 static void VerifyPools(CMonitor &vm, const fs::path &dir,
                         uint64_t heap, uint64_t ram_end,
                         const std::string &output, uint64_t range_bytes,
@@ -3081,12 +3107,13 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   const auto directory_header = ReadPhysical<2>(vm, directory - 16);
   const uint64_t directory_data_used =
       pool && directory_header[0] == expected_data_hc ? directory_header[1] : 0;
+  const uint64_t tss_used = VerifyBootstrapTSS(vm, expected_data_hc);
   const uint64_t boot_used = range_bytes + late_used + symbol_used +
                              drive_used + initial_message_used + graphics_used +
                              asm_hash_used + raw_used + fifo_used + key_device_used +
                              compiler.data_used + cache_used + sector_cache_used +
                              source_used[1] + registry_used + god_fifo_used +
-                             god_vocab_used + directory_data_used;
+                             god_vocab_used + directory_data_used + tss_used;
   // Default registration executes four statements with inline string data.
   // The compiler retains the StrCpy, two HashPublic, and Print allocations.
   const uint64_t registry_code_used = desktop ? 64 + 88 + 88 + 96 : 0;
