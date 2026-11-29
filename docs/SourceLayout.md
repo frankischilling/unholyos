@@ -2848,3 +2848,23 @@ shifted read can extend beyond that file's last RedSea block. The loader
 is the NASM `BootDVD.BIN` embedded by `DskISORedSea.asm`.
 
 The native compiler, runtime, desktop, and device subsystems remain incomplete. Source correspondence is a review aid. [Boot.md](Boot.md) records the implemented scope and runtime comparisons; new changes need their own validation before those claims expand.
+
+## String flags and confirmation prompts
+
+`Kernel/StrB.cpp` translates `StrPrintFlags`, `AreYouSure` and
+`GetOutOfDollar` from Terry A. Davis's `Kernel/StrB.HC`.
+`StrPrintFlags` clears its destination and appends each selected list
+entry in ascending bit order with `CatPrint`. `Fmt` calls `AreYouSure`
+when the caller requests confirmation. `PrintErr` and `PrintWarn` call
+`GetOutOfDollar` before printing the caller addresses. Raw output checks
+`text.raw_flags`. DolDoc output uses the current task's output document
+through `DocPut`, the C++ entry for the reference's `fp_doc_put` call.
+
+The string probe checks an empty mask, the destination return pointer,
+and bits 0, 7 and 63. The guest compiled and ran the probe from source
+and from its compiled module. The source probe also ran on TempleOS V5.03.
+Both systems printed `SF empty 1 0` and `SF set 1 +A+H+L`.
+In the terminal, both systems returned 0 for No and 1 for Yes.
+A separate check emitted a dollar character and read the raw or DolDoc
+mode bit before and after `GetOutOfDollar`. Both guests returned 1 before
+the call and 0 afterward for each output path.

@@ -177,6 +177,9 @@ void FAT32DirNewHC();
 void RedSeaDirNewHC();
 void DirNewHC();
 void FmtHC();
+void AreYouSureHC();
+void GetOutOfDollarHC();
+void StrPrintFlagsHC();
 void SysTryHC(), SysUntryHC(), ThrowHC(), PutExceptHC(), YorNHC();
 void ChkCodePtrHC(), ChkOnStkHC(), UnusedStkHC(), CallerHC(), TaskCallerHC();
 void StkRepHC(), CallerRepHC();
@@ -1290,6 +1293,9 @@ bool LoadKernel(CTask &task)
       {"BreakLock", reinterpret_cast<uintptr_t>(BreakLockHC)},
       {"BreakUnlock", reinterpret_cast<uintptr_t>(BreakUnlockHC)},
       {"YorN", reinterpret_cast<uintptr_t>(YorNHC)},
+      {"StrPrintFlags", reinterpret_cast<uintptr_t>(StrPrintFlagsHC)},
+      {"GetOutOfDollar", reinterpret_cast<uintptr_t>(GetOutOfDollarHC)},
+      {"AreYouSure", reinterpret_cast<uintptr_t>(AreYouSureHC)},
       {"Help", reinterpret_cast<uintptr_t>(HelpHC)},
       {"StrPrintJoin", reinterpret_cast<uintptr_t>(StrPrintJoinHC)},
       {"StrPrint", reinterpret_cast<uintptr_t>(StrPrintHC)},

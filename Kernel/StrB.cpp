@@ -1,4 +1,5 @@
 #include "KernelB.hpp"
+#include "../Adam/DolDoc/DolDoc.hpp"
 
 extern "C" char *Tabs2SpacesCpp(const char *src)
 {
@@ -91,6 +92,17 @@ extern "C" char *MStrUtilCpp(const char *src, int64_t flags,
   return dst2;
 }
 
+extern "C" void GetOutOfDollarCpp()
+{
+  if (IsRawCpp()) {
+    if (text.raw_flags & RWF_IN_DOLLAR)
+      PutCharsCpp('$');
+  } else if (auto *doc = DocPut()) {
+    if (doc->flags & DOCF_IN_DOLLAR)
+      PutCharsCpp('$');
+  }
+}
+
 extern "C" int64_t GetCharCpp(int64_t *scan_code, uint8_t echo,
                               uint8_t raw_cursor);
 
@@ -114,6 +126,12 @@ extern "C" uint64_t YorNCpp()
       return false;
     }
   }
+}
+
+extern "C" uint64_t AreYouSureCpp()
+{
+  PutS("ARE YOU SURE ");
+  return YorNCpp();
 }
 
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
@@ -162,4 +180,16 @@ extern "C" void ScanFlagsCpp(uint8_t *dst, const uint8_t *list,
       dst[i >> 3] &= ~bit;
   }
   Free(buf);
+}
+
+extern "C" char *StrPrintFlagsCpp(char *dst, const char *list, uint64_t flags)
+{
+  *dst = 0;
+  while (flags) {
+    const uint64_t i = __builtin_ctzll(flags);
+    flags &= flags - 1;
+    const uint64_t args[]{i, reinterpret_cast<uintptr_t>(list)};
+    CatPrintCpp(dst, "+%z", 2, args);
+  }
+  return dst;
 }

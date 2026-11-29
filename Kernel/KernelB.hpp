@@ -827,6 +827,8 @@ extern "C" uint64_t MoveCpp(const char *f1, const char *f2);
 extern "C" int64_t CopyTreeCpp(const char *src, const char *dst,
                                 uint8_t no_mask);
 extern "C" int64_t DelTreeCpp(const char *mask, const char *fu_flags);
+extern "C" void GetOutOfDollarCpp();
+extern "C" uint64_t AreYouSureCpp();
 extern "C" void ScanFlagsCpp(uint8_t *dst, const uint8_t *list,
                              const char *src);
 int64_t DirEntryCompareName(const CRedSeaDirEntry &a, const CRedSeaDirEntry &b);

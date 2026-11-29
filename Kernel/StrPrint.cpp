@@ -760,6 +760,7 @@ static void PrintDiagnostic(const char *label, const uintptr_t *frame,
                             const char *fmt, int64_t argc, const uint64_t *argv)
 {
   auto *buf = StrPrintJoin(nullptr, fmt, argc, argv);
+  GetOutOfDollarCpp();
   const auto &task = *CurrentTask();
   if (!(task.display_flags & DISPLAYF_SILENT)) {
     uint64_t addrs[]{reinterpret_cast<uintptr_t>(Caller(frame, 0, task)),

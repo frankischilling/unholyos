@@ -1908,6 +1908,10 @@ void BootProbe()
                        "Cmp(\"::/StringUtilitiesProbe.HC\",,\"B:/"
                        "StringUtilitiesProbe.BIN.Z\");");
     BootVariadicReport(
+        *adam_task->cur_dv, *adam_task, "/StrPrintFlagsProbe.HC",
+        "/StrPrintFlagsProbe.BIN.Z",
+        "Cmp(\"::/StrPrintFlagsProbe.HC\",,\"B:/StrPrintFlagsProbe.BIN.Z\");");
+    BootVariadicReport(
         *adam_task->cur_dv, *adam_task, "/FloatScanProbe.HC",
         "/FloatScanProbe.BIN.Z",
         "Cmp(\"::/FloatScanProbe.HC\",,\"B:/FloatScanProbe.BIN.Z\");");
