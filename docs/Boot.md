@@ -1560,6 +1560,19 @@ ISO. Its 948 bytes have SHA-256
 `2fd65fee7a23ba1c74bb8f2b7a275e4a51ee32af960616b2dd4b72dcc22fb02b`.
 The three arrays use the full attachments from this file. The checked-out
 file omits byte `05` at offset 926, inside the invalid-sprite placeholder.
+
+## Sprite text export
+
+`make -j4 test-sprite-code` runs Terry A. Davis's original
+`Demo/Graphics/SpriteText.HC` and a separate probe for queued sprite
+records, summaries, and text export. `TestBoot --sprite-code-reference`
+runs both on pinned TempleOS under QEMU 8.2.2 with PC, `qemu64`, one
+vCPU, and 512 MiB. The 281 summary bytes and 538 source bytes matched.
+The two captured buffers include zero padding and have SHA-256
+`ee74bf0fac860425c1a18aee5d0694c01246c350c1d1c852f19b07c632b28cd8`.
+
+The 961-byte demo comes from the pinned TempleOS ISO. Its SHA-256 is
+`471b3559bcb82175f6479cf31731ac93e863f2486717c3626ac81e899635a6a7`.
 ## 2D raster drawing
 
 `make -j4 test BUILD=build/raster` exercises clipping, extents, depth,

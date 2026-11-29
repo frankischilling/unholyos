@@ -250,6 +250,10 @@ extern "C" void KMainCpp()
     return;
   }
   BootKernelCfgReport();
+  if (!GrInit1()) {
+    SerialPutS("UnholyOS: Could not load sprite definitions\r\n");
+    return;
+  }
   if (!GrInit2()) {
     SerialPutS("UnholyOS: Could not allocate graphics device contexts\r\n");
     return;

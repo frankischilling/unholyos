@@ -1652,7 +1652,24 @@ constexpr CDefineList adam_startup_lists[]{
     {"ST_HOST_VMS", "Other\0Native\0VMware\0QEMU\0VirtualBox\0", 5},
     {"ST_RHYTHM_COMPLEXITY", "Simple\0Normal\0Complex\0", 3},
     {"ST_BIBLE_BOOKS", ST_BIBLE_BOOKS, 66},
-    {"ST_BIBLE_BOOK_LINES", ST_BIBLE_BOOK_LINES, 67}};
+    {"ST_BIBLE_BOOK_LINES", ST_BIBLE_BOOK_LINES, 67},
+    {"ST_SPRITE_ELEM_TYPES",
+     "End\0Color\0Dither Color\0"
+     "Thick\0Planar Symmetry\0Transform On\0Transform Off\0Shift\0"
+     "Point\0PolyPoint\0Line\0PolyLine\0Rect\0Rotated Rect\0"
+     "Circle\0Ellipse\0Polygon\0BSpline2\0BSpline2 Closed\0"
+     "BSpline3\0BSpline3 Closed\0"
+     "Flood Fill\0Flood Fill Not Color\0BitMap\0Mesh\0Shiftable Mesh\0"
+     "Arrow\0Text\0Text Box\0Text Diamond\0",
+     30},
+    {"ST_SPRITE_ELEM_CODES",
+     "End\0Color\0Color\0"
+     "Thick\0PlanarSymmetry\0Transform\0Transform\0Shift\0"
+     "Pt\0PolyPt\0Line\0PolyLine\0Rect\0Rect\0"
+     "Circle\0Ellipse\0Polygon\0BSpline2\0BSpline2\0BSpline3\0BSpline3\0"
+     "FloodFill\0FloodFill\0BitMap\0Mesh\0Mesh\0"
+     "Arrow\0Text\0TextBox\0TextDiamond\0",
+     30}};
 
 template <size_t Count>
 constexpr std::array<uint64_t, 3>
@@ -2048,10 +2065,23 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CWinMgrGlbls",
                                        "CMeshTri",
                                        "CSpriteBase",
+                                       "CSpriteColor",
+                                       "CSpriteDitherColor",
+                                       "CSpriteT",
                                        "CSpritePt",
+                                       "CSpritePtRad",
+                                       "CSpritePtPt",
+                                       "CSpritePtPtAng",
+                                       "CSpritePtWH",
+                                       "CSpritePtWHU8s",
+                                       "CSpritePtWHAng",
+                                       "CSpritePtWHAngSides",
+                                       "CSpriteNumU8s",
+                                       "CSpriteNumPtU8s",
                                        "CSpritePtStr",
                                        "CSpriteMeshU8s",
                                        "CSpritePtMeshU8s",
+                                       "CSprite",
                                        "CAUData",
                                        "CSndData",
                                        "CScrnCastGlbls",
@@ -2071,7 +2101,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 112);
+  static_assert(class_count == 125);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -2206,7 +2236,7 @@ public:
     VerifyTable(table, classes, false);
     VerifyTable(classes, kernel, true);
     Check(sources.size() == 25, "Missing original Adam startup functions");
-    Check(startup_defines.size() == 8, "Missing Adam startup defines");
+    Check(startup_defines.size() == 10, "Missing Adam startup defines");
     std::cout << "Verified Adam source functions " << sources.size()
               << ", owned code allocations " << used[0]
               << ", owned data allocations " << used[1] << '\n';
@@ -7448,7 +7478,8 @@ int main(int argc, char **argv)
        mode == "--sprite-interpolation-reference" ||
        mode == "--doc-sprite-hit" || mode == "--doc-sprite-hit-reference" ||
        mode == "--doc-sprite-mesh" || mode == "--doc-sprite-mesh-reference" ||
-       mode == "--grab-mouse" || mode == "--grab-mouse-reference")) {
+       mode == "--grab-mouse" || mode == "--grab-mouse-reference" ||
+       mode == "--sprite-code" || mode == "--sprite-code-reference")) {
     const bool reference = mode.ends_with("-reference");
     const bool curves = mode.starts_with("--sprite-curves");
     const bool sprite_text = mode.starts_with("--sprite-text");
@@ -7457,7 +7488,9 @@ int main(int argc, char **argv)
     const bool doc_sprite_hit = mode.starts_with("--doc-sprite-hit");
     const bool doc_sprite_mesh = mode.starts_with("--doc-sprite-mesh");
     const bool grab_mouse = mode.starts_with("--grab-mouse");
-    const char *probe = grab_mouse ? "GrabMouseProbe.HC"
+    const bool sprite_code = mode.starts_with("--sprite-code");
+    const char *probe = sprite_code ? "SpriteCodeProbe.HC"
+                        : grab_mouse ? "GrabMouseProbe.HC"
                         : doc_sprite_mesh ? "DocSpriteMeshProbe.HC"
                         : doc_sprite_hit ? "DocSpriteHitProbe.HC"
                         : interpolation ? "SpriteInterpolationProbe.HC"
@@ -7474,6 +7507,9 @@ int main(int argc, char **argv)
       if (!reference)
         VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / probe,
                               probe);
+      if (!reference && sprite_code)
+        VerifyHostModuleMedia(argv[3], "Demo/Graphics/SpriteText.HC",
+                              "SpriteText.HC", "Demo/Graphics");
       if (!reference && geometry)
         VerifyHostModuleMedia(argv[3], "Demo/Graphics/Extents.HC", "Extents.HC",
                               "Demo/Graphics");
@@ -7484,7 +7520,8 @@ int main(int argc, char **argv)
           vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference,
           false, false, false, false, false, false, false, false, {}, {},
           0x20000000, {}, CStockStartup::None,
-          grab_mouse ? CDesktopTest::GrabMouse
+          sprite_code ? CDesktopTest::SpriteCode
+          : grab_mouse ? CDesktopTest::GrabMouse
           : doc_sprite_mesh ? CDesktopTest::DocSpriteMesh
           : doc_sprite_hit ? CDesktopTest::DocSpriteHit
           : interpolation ? CDesktopTest::SpriteInterpolation
@@ -9006,6 +9043,7 @@ int main(int argc, char **argv)
               << " --doc-sprite-hit[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-sprite-mesh[-reference] qemu image.iso [capture-dir]\n"
               << " --grab-mouse[-reference] qemu image.iso [capture-dir]\n"
+              << " --sprite-code[-reference] qemu image.iso [capture-dir]\n"
               << " --multiproc[-reference] qemu image.iso cpus [capture-dir]\n"
               << "       " << argv[0]
               << " --spline[-reference] qemu image.iso [capture-dir]\n"
