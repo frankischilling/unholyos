@@ -1021,6 +1021,7 @@ bool LoadKernel(CTask &task)
       {"_FREE", reinterpret_cast<uintptr_t>(_FREE)},
       {"Free", reinterpret_cast<uintptr_t>(_FREE)},
       {"_MHEAP_CTRL", reinterpret_cast<uintptr_t>(_MHEAP_CTRL)},
+      {"MHeapCtrl", reinterpret_cast<uintptr_t>(_MHEAP_CTRL)},
       {"_MSIZE", reinterpret_cast<uintptr_t>(_MSIZE)},
       {"MSize", reinterpret_cast<uintptr_t>(_MSIZE)},
       {"_MSIZE2", reinterpret_cast<uintptr_t>(_MSIZE2)},

@@ -72,6 +72,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     BptPtr,
     MeshTriPtr,
     SpritePtr,
+    HeapCtrlPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -129,6 +130,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CBpt", table) + 1,
       FindType("CMeshTri", table) + 1,
       FindType("CSprite", table) + 1,
+      FindType("CHeapCtrl", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass };
@@ -338,6 +340,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"Free", U0, FF_RET1, {{"addr", U8Ptr}}, "_FREE"},
       {"MSize", I64, FF_RET1, {{"src", U8Ptr}}, "_MSIZE"},
       {"MSize2", I64, FF_RET1, {{"src", U8Ptr}}, "_MSIZE2"},
+      {"MHeapCtrl", HeapCtrlPtr, FF_RET1, {{"src", U8Ptr}}, "_MHEAP_CTRL"},
       {"HashFind", HashPtr, FF_RET1,
        {{"needle_str", U8Ptr}, {"haystack_table", HashTablePtr}, {"mask", I64},
         {"instance", I64, true, 1}}, "_HASH_FIND"},
