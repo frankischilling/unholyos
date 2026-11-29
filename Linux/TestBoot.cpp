@@ -2046,6 +2046,10 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CDC",
                                        "CGrGlbls",
                                        "CWinMgrGlbls",
+                                       "CMeshTri",
+                                       "CSpriteBase",
+                                       "CSpriteMeshU8s",
+                                       "CSpritePtMeshU8s",
                                        "CAUData",
                                        "CSndData",
                                        "CScrnCastGlbls",
@@ -2065,7 +2069,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 106);
+  static_assert(class_count == 110);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -2147,6 +2151,14 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 65, "Startup CGodGlbls record has the wrong size");
           if (name == "CMakeSongSettings")
             Check(block[8] == 26, "Startup song settings record has the wrong size");
+          if (name == "CMeshTri")
+            Check(block[8] == 16, "Startup mesh triangle has the wrong size");
+          if (name == "CSpriteBase")
+            Check(block[8] == 1, "Startup sprite base has the wrong size");
+          if (name == "CSpriteMeshU8s")
+            Check(block[8] == 9, "Startup mesh header has the wrong size");
+          if (name == "CSpritePtMeshU8s")
+            Check(block[8] == 21, "Startup shiftable mesh header has the wrong size");
           Check(((block[10] >> 32) & 255) == 0,
                 "Startup class base has pointer stars");
           for (uint64_t stars = 1; stars <= 4; ++stars) {
