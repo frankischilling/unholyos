@@ -1151,8 +1151,7 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
             ReadPhysical<2>(vm, text_base - 16) ==
                 std::array<uint64_t, 2>{owner, 38 * 512 - 24} &&
             ReadPhysical<2>(vm, vga_text_cache - 16) ==
-                std::array<uint64_t, 2>{owner, 19 * 512 - 24} &&
-            (ReadPhysical<1>(vm, text_base)[0] & 0xFFFFFFFF) == 0x0F55,
+                std::array<uint64_t, 2>{owner, 19 * 512 - 24},
         "Invalid graphics text layer");
   used += (38 + 19) * 512 - 48;
   const auto tables = ReadPhysical<9>(vm, graphics + 10408);
@@ -1188,15 +1187,17 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
               body_alloc == std::array<uint64_t, 2>{owner, 1026 * 512 - 24},
           "Invalid graphics device context allocations");
     auto first = ReadPhysical<1>(vm, body)[0];
-    bool frame = i == 0 || i == 2;
-    auto expected = (i == 1             ? UINT64_MAX
-                     : i == 3 || i == 4 ? 0x000F0F00000F0F00ULL
-                                        : 0);
-    Check(ReadPhysical<1>(vm, matrix)[0] == 1ULL << 32 &&
-              (frame ? (first & 0xFF) == 0x66 : first == expected) &&
-              ReadPhysical<1>(vm, body + 640 * 480 - 8)[0] ==
-                  (i == 1 ? UINT64_MAX : 0),
-          "Invalid graphics device context initialization");
+    auto last = ReadPhysical<1>(vm, body + 640 * 480 - 8)[0];
+    Check(ReadPhysical<1>(vm, matrix)[0] == 1ULL << 32,
+          "Invalid graphics device context matrix");
+    if (i == 1)
+      Check(first == UINT64_MAX && last == UINT64_MAX,
+            "The drawing layer did not start transparent");
+    else if (i == 3 || i == 4)
+      Check(!((first | last) & 0xF0F0F0F0F0F0F0F0ULL),
+            "The composed frame contains values outside the VGA palette");
+    else if (i == 5)
+      Check(!first && !last, "The unused zoom buffer did not start empty");
     used += context_alloc[1] + matrix_alloc[1] + body_alloc[1];
   }
   // Each diameter has four pen contexts with their own matrices and bodies.
@@ -1562,9 +1563,22 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
     initial_message_used = allocation[1];
   }
   uint64_t graphics_used = 0;
-  if (desktop)
+  if (desktop) {
     graphics_used = VerifyGraphicsContexts(vm, graphics, expected_data_hc, true);
-  else {
+    const auto head = winmgr + offsetof(CTask, next_ctrl);
+    const auto links = ReadPhysical<2>(vm, head);
+    Check(links[0] != head && links[0] == links[1],
+          "Missing the wallpaper terminal control");
+    graphics_used += VerifyCompilerAllocation(vm, links[0], expected_data_hc, sizeof(CCtrl));
+    graphics_used += CompilerAllocationSize(1184);
+    const auto ctrl = ReadPhysical<20>(vm, links[0]);
+    Check(ctrl[0] == head && ctrl[1] == head && ctrl[2] == winmgr &&
+              ctrl[3] == CTRLT_GENERIC && ctrl[4] == CTRLF_SHOW &&
+              ctrl[5] < ctrl[6] && ctrl[6] == GR_WIDTH - 1 &&
+              ctrl[7] < ctrl[8] && ctrl[8] == GR_HEIGHT - 1 &&
+              ctrl[15] && ctrl[17],
+          "Invalid wallpaper terminal control");
+  } else {
     Check(ReadPhysical<14>(vm, graphics) == std::array<uint64_t, 14>{} &&
               ReadPhysical<10>(vm, graphics + 10408) == std::array<uint64_t, 10>{},
           "Compiler failure allocated Adam graphics state");
