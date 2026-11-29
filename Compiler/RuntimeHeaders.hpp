@@ -1,0 +1,16 @@
+#pragma once
+
+#include "../Kernel/KernelB.hpp"
+
+CHashClass *FindType(const char *name, CHashTable *table);
+bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
+                     void *addr, size_t count = 0);
+CHashClass *CmpKernelClass(CHashTable *table, const char *name, size_t size);
+bool CmpKernelCallback(CHashTable *table, CHashClass &record,
+                       const char *member, size_t offset,
+                       CHashClass &result, unsigned argc,
+                       const char *const *names,
+                       CHashClass *const *types);
+bool CmpKernelRecords(CHashTable *table, CHashClass *task);
+bool CmpAdamRecords(CHashTable *table, CHashClass *task);
+bool CmpRuntimeHeaders(CHashTable *table);

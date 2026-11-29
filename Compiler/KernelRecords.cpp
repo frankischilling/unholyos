@@ -1,0 +1,1199 @@
+#include "../Kernel/KernelB.hpp"
+#include "CompilerA.hpp"
+#include "CompilerB.hpp"
+#include "RuntimeHeaders.hpp"
+
+static constexpr auto type_mask = HTT_INTERNAL_TYPE | HTT_CLASS;
+
+CHashClass *FindType(const char *name, CHashTable *table)
+{
+  return reinterpret_cast<CHashClass *>(HashFind(name, table, type_mask));
+}
+
+bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
+                     void *addr, size_t count)
+{
+  auto *heap = CurrentTask()->data_heap;
+  auto *var =
+      reinterpret_cast<CHashGlblVar *>(CAlloc(sizeof(CHashGlblVar), heap));
+  if (!var)
+    return false;
+  var->sym.hash.type = HTT_GLBL_VAR | HTF_PUBLIC;
+  var->sym.hash.str = StrNew(name, heap);
+  var->sym.import_name = StrNew(name, heap);
+  if (!var->sym.hash.str || !var->sym.import_name) {
+    HashDel(&var->sym.hash);
+    return false;
+  }
+  var->size = cls->size;
+  var->flags = GVF_IMPORT | GVF_ALIAS;
+  var->var_class = cls;
+  var->dim.cnt = 1;
+  var->dim.total_cnt = count ? count : 1;
+  if (count) {
+    auto *axis = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim),heap));
+    if (!axis) {
+      HashDel(&var->sym.hash);
+      return false;
+    }
+    axis->cnt = count;
+    axis->total_cnt = 1;
+    var->dim.next = axis;
+    var->size = cls->size * count;
+  }
+  var->data_addr = reinterpret_cast<uint8_t *>(addr);
+  HashAdd(&var->sym.hash, table);
+  return true;
+}
+
+static bool CmpRuntimeData(CHashTable *table)
+{
+  auto *heap = CurrentTask()->data_heap;
+  auto *cls = PrsClassNew();
+  if (!cls)
+    return false;
+  cls->sym.hash.type |= HTF_PUBLIC;
+  cls->sym.hash.str = StrNew("CCntsGlbls", heap);
+  cls->size = offsetof(CCntsGlbls, time_stamp_calibrated) + 1;
+  if (!cls->sym.hash.str) {
+    HashDel(&cls->sym.hash);
+    return false;
+  }
+  HashAdd(&cls->sym.hash, table);
+
+  auto *i64 = FindType("I64", table);
+  auto *boolean = FindType("Bool", table);
+  constexpr const char *members[]{
+      "jiffies",
+      "timer",
+      "time_stamp_freq",
+      "time_stamp_kHz_freq",
+      "time_stamp_freq_initial",
+      "HPET_freq",
+      "HPET_kHz_freq",
+      "HPET_initial",
+      "time_stamp_calibrated",
+  };
+  static_assert(offsetof(CCntsGlbls, time_stamp_freq) == 16 &&
+                offsetof(CCntsGlbls, time_stamp_calibrated) == 64);
+  for (unsigned i = 0; i < sizeof(members) / sizeof(*members); ++i) {
+    auto *name = StrNew(members[i], heap);
+    if (!name || !MemberAdd(*cls, name, *(i == 8 ? boolean : i64), 8 * i)) {
+      Free(name);
+      return false;
+    }
+  }
+
+  return CmpKernelGlobal(table, "cnts", cls, &cnts) &&
+         CmpKernelGlobal(table, "sys_boot_src", FindType("U32", table),
+                         reinterpret_cast<void *>(CmpSysExport("SYS_BOOT_SRC"))) &&
+         CmpKernelGlobal(table, "sys_run_level", FindType("U32", table),
+                         reinterpret_cast<void *>(CmpSysExport("sys_run_level")));
+}
+
+CHashClass *CmpKernelClass(CHashTable *table, const char *name, size_t size)
+{
+  auto *cls = PrsClassNew();
+  if (!cls)
+    return nullptr;
+  cls->sym.hash.type |= HTF_PUBLIC;
+  cls->sym.hash.str = StrNew(name, CurrentTask()->data_heap);
+  if (!cls->sym.hash.str) {
+    HashDel(&cls->sym.hash);
+    return nullptr;
+  }
+  cls->size = size;
+  HashAdd(&cls->sym.hash, table);
+  return cls;
+}
+
+static bool CmpMemberData(CHashTable *table)
+{
+  auto *hash = CmpKernelClass(table, "CHash", sizeof(CHash));
+  auto *generic = CmpKernelClass(table, "CHashGeneric", sizeof(CHashGeneric));
+  auto *dbg_info = CmpKernelClass(table, "CDbgInfo", sizeof(CDbgInfo));
+  auto *sym = CmpKernelClass(table, "CHashSrcSym", sizeof(CHashSrcSym));
+  auto *define = CmpKernelClass(table, "CHashDefineStr", sizeof(CHashDefineStr));
+  auto *ht = CmpKernelClass(table, "CHashTable", sizeof(CHashTable));
+  auto *dim = CmpKernelClass(table, "CArrayDim", sizeof(CArrayDim));
+  auto *meta = CmpKernelClass(table, "CMemberLstMeta", sizeof(CMemberLstMeta));
+  auto *member = CmpKernelClass(table, "CMemberLst", sizeof(CMemberLst));
+  auto *cls = CmpKernelClass(table, "CHashClass", sizeof(CHashClass));
+  auto *fun = CmpKernelClass(table, "CHashFun", sizeof(CHashFun));
+  if (!hash || !generic || !dbg_info || !sym || !define || !ht || !dim ||
+      !meta || !member || !cls || !fun)
+    return false;
+  generic->base_class = hash;
+  sym->base_class = hash;
+  define->base_class = sym;
+  cls->base_class = sym;
+  fun->base_class = cls;
+  auto *heap = CurrentTask()->data_heap;
+  auto *i64 = FindType("I64", table);
+  auto *u8 = FindType("U8", table);
+  auto *u32 = FindType("U32", table);
+  auto *u16 = FindType("U16", table);
+  auto *i8 = FindType("I8", table);
+  auto *ptr = u8 + 1;
+  const struct
+  {
+    const char *name;
+    CHashClass *record, *type;
+    size_t offset, count = 0;
+  } members[]{
+      {"next", hash, hash + 1, offsetof(CHash, next)},
+      {"str", hash, ptr, offsetof(CHash, str)},
+      {"type", hash, u32, offsetof(CHash, type)},
+      {"use_cnt", hash, u32, offsetof(CHash, use_cnt)},
+      {"user_data0", generic, i64, offsetof(CHashGeneric, user_data0)},
+      {"user_data1", generic, i64, offsetof(CHashGeneric, user_data1)},
+      {"user_data2", generic, i64, offsetof(CHashGeneric, user_data2)},
+      {"src_link", sym, ptr, offsetof(CHashSrcSym, src_link)},
+      {"idx", sym, ptr, offsetof(CHashSrcSym, idx)},
+      {"dbg_info", sym, dbg_info + 1, offsetof(CHashSrcSym, dbg_info)},
+      {"import_name", sym, ptr, offsetof(CHashSrcSym, import_name)},
+      {"ie_lst", sym, ptr, offsetof(CHashSrcSym, ie_lst)},
+      {"min_line", dbg_info, u32, offsetof(CDbgInfo, min_line)},
+      {"max_line", dbg_info, u32, offsetof(CDbgInfo, max_line)},
+      {"body", dbg_info, u32, offsetof(CDbgInfo, body), 1},
+      {"data", define, ptr, offsetof(CHashDefineStr, data)},
+      {"sub_idx", define, u8 + 2, offsetof(CHashDefineStr, sub_idx)},
+      {"cnt", define, i64, offsetof(CHashDefineStr, cnt)},
+      {"next", ht, ht + 1, offsetof(CHashTable, next)},
+      {"mask", ht, i64, offsetof(CHashTable, mask)},
+      {"locked_flags", ht, i64, offsetof(CHashTable, locked_flags)},
+      {"body", ht, hash + 2, offsetof(CHashTable, body)},
+      {"next", dim, dim + 1, offsetof(CArrayDim, next)},
+      {"cnt", dim, i64, offsetof(CArrayDim, cnt)},
+      {"total_cnt", dim, i64, offsetof(CArrayDim, total_cnt)},
+      {"next", meta, meta + 1, offsetof(CMemberLstMeta, next)},
+      {"str", meta, ptr, offsetof(CMemberLstMeta, str)},
+      {"flags", meta, i64, offsetof(CMemberLstMeta, flags)},
+      {"user_data", meta, i64, offsetof(CMemberLstMeta, user_data)},
+      {"next", member, member + 1, offsetof(CMemberLst, next)},
+      {"left", member, member + 1, offsetof(CMemberLst, left)},
+      {"right", member, member + 1, offsetof(CMemberLst, right)},
+      {"left_class_base", member, member + 1, offsetof(CMemberLst, left_class_base)},
+      {"right_class_base", member, member + 1, offsetof(CMemberLst, right_class_base)},
+      {"str", member, ptr, offsetof(CMemberLst, str)},
+      {"member_class", member, cls + 1, offsetof(CMemberLst, member_class)},
+      {"member_class_base", member, cls + 1, offsetof(CMemberLst, member_class_base)},
+      {"meta", member, meta + 1, offsetof(CMemberLst, meta)},
+      {"use_cnt", member, u32, offsetof(CMemberLst, use_cnt)},
+      {"flags", member, u16, offsetof(CMemberLst, flags)},
+      {"reg", member, i8, offsetof(CMemberLst, reg)},
+      {"pad", member, i8, offsetof(CMemberLst, pad)},
+      {"offset", member, i64, offsetof(CMemberLst, offset)},
+      {"size", member, i64, offsetof(CMemberLst, size)},
+      {"dim", member, dim, offsetof(CMemberLst, dim)},
+      {"static_data", member, ptr, offsetof(CMemberLst, static_data)},
+      {"static_data_rip", member, i64, offsetof(CMemberLst, static_data_rip)},
+      {"dft_val", member, i64, offsetof(CMemberLst, dft_val)},
+      {"fun_ptr", member, fun + 1, offsetof(CMemberLst, fun_ptr)},
+      {"size", cls, i64, offsetof(CHashClass, size)},
+      {"neg_offset", cls, i64, offsetof(CHashClass, neg_offset)},
+      {"member_cnt", cls, u32, offsetof(CHashClass, member_cnt)},
+      {"ptr_stars_cnt", cls, u8, offsetof(CHashClass, ptr_stars_cnt)},
+      {"raw_type", cls, u8, offsetof(CHashClass, raw_type)},
+      {"flags", cls, u16, offsetof(CHashClass, flags)},
+      {"member_lst_and_root", cls, member + 1, offsetof(CHashClass, member_lst_and_root)},
+      {"member_class_base_root", cls, member + 1, offsetof(CHashClass, member_class_base_root)},
+      {"last_in_member_lst", cls, member + 1, offsetof(CHashClass, last_in_member_lst)},
+      {"base_class", cls, cls + 1, offsetof(CHashClass, base_class)},
+      {"fwd_class", cls, cls + 1, offsetof(CHashClass, fwd_class)},
+      {"return_class", fun, cls + 1, offsetof(CHashFun, return_class)},
+      {"arg_cnt", fun, u32, offsetof(CHashFun, arg_cnt)},
+      {"pad", fun, u32, offsetof(CHashFun, pad)},
+      {"used_reg_mask", fun, u32, offsetof(CHashFun, used_reg_mask)},
+      {"clobbered_reg_mask", fun, u32, offsetof(CHashFun, clobbered_reg_mask)},
+      {"exe_addr", fun, ptr, offsetof(CHashFun, exe_addr)},
+      {"ext_lst", fun, ptr, offsetof(CHashFun, ext_lst)},
+  };
+  for (const auto &field : members) {
+    auto *name = StrNew(field.name, heap);
+    auto *m = name ? MemberAdd(*field.record, name, *field.type, field.offset) : nullptr;
+    if (!m) {
+      Free(name);
+      return false;
+    }
+    if (field.count) {
+      auto *axis = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+      if (!axis)
+        return false;
+      axis->cnt = field.count;
+      axis->total_cnt = 1;
+      m->dim.next = axis;
+      m->dim.total_cnt = field.count;
+      m->size = field.count * field.type->size;
+    }
+  }
+  return true;
+}
+
+static bool CmpJobData(CHashTable *table, CHashClass *task)
+{
+  auto *job = CmpKernelClass(table, "CJob", sizeof(CJob));
+  auto *ctrl = CmpKernelClass(table, "CJobCtrl", sizeof(CJobCtrl));
+  if (!job || !ctrl)
+    return false;
+  auto *heap = CurrentTask()->data_heap;
+  auto *i64 = FindType("I64", table);
+  auto *u8 = FindType("U8", table);
+  const struct
+  {
+    const char *name;
+    CHashClass *record, *type;
+    size_t offset;
+  } members[]{
+      {"next", job, job + 1, offsetof(CJob, next)},
+      {"last", job, job + 1, offsetof(CJob, last)},
+      {"ctrl", job, ctrl + 1, offsetof(CJob, ctrl)},
+      {"job_code", job, i64, offsetof(CJob, job_code)},
+      {"flags", job, i64, offsetof(CJob, flags)},
+      {"msg_code", job, i64, offsetof(CJob, msg_code)},
+      {"fun_arg", job, u8 + 1, offsetof(CJob, fun_arg)},
+      {"aux_str", job, u8 + 1, offsetof(CJob, aux_str)},
+      {"aux1", job, i64, offsetof(CJob, aux1)},
+      {"aux2", job, i64, offsetof(CJob, aux2)},
+      {"res", job, i64, offsetof(CJob, res)},
+      {"spawned_task", job, task + 1, offsetof(CJob, spawned_task)},
+      {"master_task", job, task + 1, offsetof(CJob, master_task)},
+      {"next_waiting", ctrl, job + 1, offsetof(CJobCtrl, next_waiting)},
+      {"last_waiting", ctrl, job + 1, offsetof(CJobCtrl, last_waiting)},
+      {"next_done", ctrl, job + 1, offsetof(CJobCtrl, next_done)},
+      {"last_done", ctrl, job + 1, offsetof(CJobCtrl, last_done)},
+      {"flags", ctrl, i64, offsetof(CJobCtrl, flags)},
+      {"srv_ctrl", task, ctrl, offsetof(CTask, srv_ctrl)},
+  };
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    if (!name || !MemberAdd(*member.record, name, *member.type, member.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  return true;
+}
+
+bool CmpKernelCallback(CHashTable *table, CHashClass &record,
+                       const char *member, size_t offset,
+                       CHashClass &result, unsigned argc,
+                       const char *const *names,
+                       CHashClass *const *types)
+{
+  auto *heap = CurrentTask()->data_heap;
+  CPrsDeclarator decl;
+  decl.name = StrNew(member, heap);
+  decl.fun_ptr = PrsFunPtrNew(result, 1, FF_RET1);
+  if (!decl.name || !decl.fun_ptr)
+    return false;
+  auto *storage = FindType("U0", table) + 1;
+  auto *entry = MemberAdd(record, decl.name, *storage, offset);
+  if (!entry)
+    return false;
+  auto &signature = *FunPtrBase(decl.fun_ptr);
+  decl.Bind(*entry);
+  for (unsigned i = 0; i < argc; i++) {
+    auto *name = StrNew(names[i], heap);
+    if (!name || !MemberAdd(signature.cls, name, *types[i], 16 + 8 * i)) {
+      Free(name);
+      return false;
+    }
+    ++signature.arg_cnt;
+  }
+  return true;
+}
+
+static bool CmpDocData(CHashTable *table, CHashClass &task)
+{
+  static_assert(offsetof(CDocEntry,define_str)==128 &&
+                offsetof(CDocEntry,my_fmt_data)==160);
+  auto *doc = CmpKernelClass(table, "CDoc", sizeof(CDoc));
+  auto *base = CmpKernelClass(table, "CDocEntryBase", sizeof(CDocEntryBase));
+  auto *entry = CmpKernelClass(table, "CDocEntry", sizeof(CDocEntry));
+  auto *bin = CmpKernelClass(table, "CDocBin", sizeof(CDocBin));
+  auto *filename = CmpKernelClass(table, "CEdFileName", sizeof(CEdFileName));
+  if (!doc || !base || !entry || !bin || !filename)
+    return false;
+  auto *i32 = FindType("I32", table);
+  auto *i64 = FindType("I64", table);
+  auto *u64 = FindType("U64", table);
+  auto *u8 = FindType("U8", table);
+  auto *u8ptr = u8 + 1;
+  auto *heap = CurrentTask()->data_heap;
+  const struct
+  {
+    const char *name;
+    CHashClass *record, *type;
+    size_t offset, count = 0;
+  } members[]{
+      {"head", doc, base, offsetof(CDoc, head)},
+      {"flags", doc, u64, offsetof(CDoc, flags)},
+      {"locked_flags", doc, u64, offsetof(CDoc, locked_flags)},
+      {"cur_entry", doc, entry + 1, offsetof(CDoc, cur_entry)},
+      {"cur_col", doc, i32, offsetof(CDoc, cur_col)},
+      {"top_line_num", doc, i32, offsetof(CDoc, top_line_num)},
+      {"line_start_col", doc, i32, offsetof(CDoc, line_start_col)},
+      {"win_task", doc, &task + 1, offsetof(CDoc, win_task)},
+      {"mem_task", doc, &task + 1, offsetof(CDoc, mem_task)},
+      {"owning_task", doc, &task + 1, offsetof(CDoc, owning_task)},
+      {"x", doc, i32, offsetof(CDoc, x)},
+      {"y", doc, i32, offsetof(CDoc, y)},
+      {"best_d", doc, i64, offsetof(CDoc, best_d)},
+      {"cmd_U8", doc, i64, offsetof(CDoc, cmd_U8)},
+      {"updates_cnt", doc, i64, offsetof(CDoc, updates_cnt)},
+      {"max_entries", doc, i64, offsetof(CDoc, max_entries)},
+      {"filename", doc, filename, offsetof(CDoc, filename)},
+      {"doc_signature", doc, FindType("U32", table),
+       offsetof(CDoc, doc_signature)},
+      {"user_put_data", doc, u8ptr, offsetof(CDoc, user_put_data)},
+      {"bin_head", doc, bin, offsetof(CDoc, bin_head)},
+      {"next", base, base + 1, offsetof(CDocEntryBase, next)},
+      {"last", base, base + 1, offsetof(CDocEntryBase, last)},
+      {"tag", base, u8ptr, offsetof(CDocEntryBase, tag)},
+      {"type_u8", base, u8, offsetof(CDocEntryBase, type)},
+      {"de_flags", entry, u64,
+       offsetof(CDocEntry, base) + offsetof(CDocEntryBase, de_flags)},
+      {"tag", entry, u8ptr,
+       offsetof(CDocEntry, base) + offsetof(CDocEntryBase, tag)},
+      {"last", entry, entry + 1,
+       offsetof(CDocEntry, base) + offsetof(CDocEntryBase, last)},
+      {"next", entry, entry + 1, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, next)},
+      {"type_u8", entry, FindType("U8", table), offsetof(CDocEntry, base) + offsetof(CDocEntryBase, type)},
+      {"x", entry, i32, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, x)},
+      {"y", entry, i32, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, y)},
+      {"min_col", entry, FindType("U32", table), offsetof(CDocEntry, base) + offsetof(CDocEntryBase, min_col)},
+      {"max_col", entry, FindType("U32", table), offsetof(CDocEntry, base) + offsetof(CDocEntryBase, max_col)},
+      {"aux_str", entry, u8ptr, offsetof(CDocEntry, aux_str)},
+      {"define_str", entry, u8ptr, offsetof(CDocEntry, define_str)},
+      {"my_fmt_data", entry, u8ptr, offsetof(CDocEntry, my_fmt_data)},
+      {"raw_type", entry, FindType("U8", table), offsetof(CDocEntry, raw_type)},
+      {"len", entry, i32, offsetof(CDocEntry, len)},
+      {"data", entry, u8ptr, offsetof(CDocEntry, data)},
+      {"left_exp", entry, i64, offsetof(CDocEntry, left_exp)},
+      {"attr", entry, i64, offsetof(CDocEntry, attr)},
+      {"right_exp", entry, i64, offsetof(CDocEntry, right_exp)},
+      {"bin_ptr_link", entry, u8ptr, offsetof(CDocEntry, bin_ptr_link)},
+      {"bin_num", entry, i32, offsetof(CDocEntry, bin_num)},
+      {"bin_data", entry, bin + 1, offsetof(CDocEntry, bin_data)},
+      {"next", bin, bin + 1, offsetof(CDocBin, next)},
+      {"last", bin, bin + 1, offsetof(CDocBin, last)},
+      {"tmp_use_cnt", bin, i32, offsetof(CDocBin, tmp_use_cnt)},
+      {"renum_num", bin, i32, offsetof(CDocBin, renum_num)},
+      {"tag", bin, u8ptr, offsetof(CDocBin, tag)},
+      {"start", bin, FindType("U0", table), offsetof(CDocBin, num)},
+      {"num", bin, FindType("U32", table), offsetof(CDocBin, num)},
+      {"flags", bin, FindType("U32", table), offsetof(CDocBin, flags)},
+      {"size", bin, FindType("U32", table), offsetof(CDocBin, size)},
+      {"use_cnt", bin, FindType("U32", table), offsetof(CDocBin, use_cnt)},
+      {"end", bin, FindType("U0", table), offsetof(CDocBin, data)},
+      {"data", bin, u8ptr, offsetof(CDocBin, data)},
+      {"dirc", filename, FindType("CDirContext", table) + 1,
+       offsetof(CEdFileName, dirc)},
+      {"name", filename, u8, offsetof(CEdFileName, name),
+       sizeof(CEdFileName::name)},
+  };
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    auto *m = name ? MemberAdd(*member.record, name, *member.type, member.offset)
+                   : nullptr;
+    if (!m) {
+      Free(name);
+      return false;
+    }
+    if (member.count) {
+      auto *axis = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+      if (!axis)
+        return false;
+      axis->cnt = member.count;
+      axis->total_cnt = 1;
+      m->dim.next = axis;
+      m->dim.total_cnt = member.count;
+      m->size = member.count * member.type->size;
+    }
+  }
+
+  const char *args[]{"doc", "doc_e", "mem_task"};
+  CHashClass *types[]{doc + 1, entry + 1, &task + 1};
+  const char *key_args[]{"doc", "data", "ch", "sc"};
+  CHashClass *key_types[]{doc + 1, u8ptr, i64, i64};
+  auto *f64 = FindType("F64", table);
+  return CmpKernelCallback(table, *entry, "left_cb",
+                           offsetof(CDocEntry, left_cb), *i64, 2, args,
+                           types) &&
+         CmpKernelCallback(table, *entry, "right_cb",
+                           offsetof(CDocEntry, right_cb), *i64, 2, args,
+                           types) &&
+         CmpKernelCallback(table, *entry, "tag_cb", offsetof(CDocEntry, tag_cb),
+                           *u8ptr, 3, args, types) &&
+         CmpKernelCallback(table, *doc, "left_click_link",
+                           offsetof(CDoc, left_click_link), *i64, 2, args,
+                           types) &&
+         CmpKernelCallback(table, *doc, "right_click_link",
+                           offsetof(CDoc, right_click_link), *i64, 2, args,
+                           types) &&
+         CmpKernelCallback(table, *doc, "user_put_key",
+                           offsetof(CDoc, user_put_key),
+                           *FindType("Bool", table), 4, key_args, key_types) &&
+         CmpKernelGlobal(table, "sys_registry_doc", doc + 1,
+                         reinterpret_cast<void *>(CmpSysExport("sys_registry_doc"))) &&
+         CmpKernelGlobal(table, "sys_msg_flags", i64,
+                         reinterpret_cast<void *>(CmpSysExport("sys_msg_flags")), 1) &&
+         CmpKernelGlobal(table, "registry_version", f64,
+                         reinterpret_cast<void *>(CmpSysExport("registry_version"))) &&
+         CmpKernelGlobal(table, "sys_os_version", f64,
+                         reinterpret_cast<void *>(CmpSysExport("sys_os_version")));
+}
+
+static bool CmpQueData(CHashTable *table)
+{
+  auto *que=CmpKernelClass(table,"CQue",sizeof(CQue));
+  if (!que)
+    return false;
+  auto *heap=CurrentTask()->data_heap;
+  const char *fields[]{"next","last"};
+  for (const char *field : fields) {
+    auto *name=StrNew(field,heap);
+    size_t offset=*field=='n' ? offsetof(CQue,next) : offsetof(CQue,last);
+    if (!name || !MemberAdd(*que,name,*(que+1),offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool CmpComplexData(CHashTable *table)
+{
+  auto *cls=CmpKernelClass(table,"Complex",sizeof(Complex));
+  auto *f64=FindType("F64",table);
+  if (!cls || !f64)
+    return false;
+  const char *fields[]{"x","y"};
+  for (const char *field : fields) {
+    auto *name=StrNew(field,CurrentTask()->data_heap);
+    if (!name || !MemberAdd(*cls,name,*f64,*field=='x'?0:8)) {
+      Free(name);
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool CmpFifoData(CHashTable *table)
+{
+  auto *u8 = CmpKernelClass(table, "CFifoU8", sizeof(CFifoU8));
+  auto *i64 = CmpKernelClass(table, "CFifoI64", sizeof(CFifoI64));
+  if (!u8 || !i64)
+    return false;
+  auto *heap = CurrentTask()->data_heap;
+  auto *integer = FindType("I64", table);
+  const struct {
+    const char *name;
+    CHashClass *record, *type;
+    size_t offset;
+  } members[]{
+      {"buf", u8, FindType("U8", table) + 1, offsetof(CFifoU8, buf)},
+      {"mask", u8, integer, offsetof(CFifoU8, mask)},
+      {"in_ptr", u8, integer, offsetof(CFifoU8, in_ptr)},
+      {"out_ptr", u8, integer, offsetof(CFifoU8, out_ptr)},
+      {"buf", i64, integer + 1, offsetof(CFifoI64, buf)},
+      {"mask", i64, integer, offsetof(CFifoI64, mask)},
+      {"in_ptr", i64, integer, offsetof(CFifoI64, in_ptr)},
+      {"out_ptr", i64, integer, offsetof(CFifoI64, out_ptr)},
+  };
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    if (!name || !MemberAdd(*member.record, name, *member.type, member.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool CmpDateData(CHashTable *table)
+{
+  auto *date = CmpKernelClass(table, "CDate", sizeof(CDate));
+  auto *ds = CmpKernelClass(table, "CDateStruct", sizeof(CDateStruct));
+  if (!date || !ds)
+    return false;
+  date->raw_type = RT_I64;
+  date->fwd_class = FindType("I64i", table);
+  auto *heap = CurrentTask()->data_heap;
+  auto *time = StrNew("time", heap);
+  if (!time ||
+      !MemberAdd(*date, time, *FindType("U32", table), offsetof(CDate, time))) {
+    Free(time);
+    return false;
+  }
+  auto *day = StrNew("date", heap);
+  if (!day ||
+      !MemberAdd(*date, day, *FindType("I32", table), offsetof(CDate, date))) {
+    Free(day);
+    return false;
+  }
+  const struct {
+    const char *name;
+    size_t offset;
+  } fields[]{
+      {"sec10000", offsetof(CDateStruct, sec10000)},
+      {"sec100", offsetof(CDateStruct, sec100)},
+      {"sec", offsetof(CDateStruct, sec)},
+      {"min", offsetof(CDateStruct, min)},
+      {"hour", offsetof(CDateStruct, hour)},
+      {"day_of_week", offsetof(CDateStruct, day_of_week)},
+      {"day_of_mon", offsetof(CDateStruct, day_of_mon)},
+      {"mon", offsetof(CDateStruct, mon)},
+      {"year", offsetof(CDateStruct, year)},
+  };
+  for (const auto &field : fields) {
+    auto *name = StrNew(field.name, heap);
+    auto *type = FindType(field.offset == offsetof(CDateStruct, year) ? "I32" : "U8", table);
+    if (!name || !MemberAdd(*ds, name, *type, field.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  auto *u16 = FindType("U16", table);
+  return CmpKernelGlobal(table, "local_time_offset", date, &local_time_offset) &&
+         CmpKernelGlobal(table, "mon_start_days1", u16, mon_start_days1, 12) &&
+         CmpKernelGlobal(table, "mon_start_days2", u16, mon_start_days2, 12);
+}
+
+static bool CmpBinData(CHashTable *table)
+{
+  static_assert(sizeof(CBinFile) == 32 && offsetof(CBinFile, jmp) == 0 &&
+                offsetof(CBinFile, module_align_bits) == 2 &&
+                offsetof(CBinFile, reserved) == 3 &&
+                offsetof(CBinFile, bin_signature) == 4 &&
+                offsetof(CBinFile, org) == 8 &&
+                offsetof(CBinFile, patch_table_offset) == 16 &&
+                offsetof(CBinFile, file_size) == 24);
+  auto *bin = CmpKernelClass(table, "CBinFile", sizeof(CBinFile));
+  if (!bin)
+    return false;
+  auto *heap = CurrentTask()->data_heap;
+  const struct
+  {
+    const char *name, *type;
+    size_t offset;
+  } members[]{
+      {"jmp", "U16", offsetof(CBinFile, jmp)},
+      {"module_align_bits", "U8", offsetof(CBinFile, module_align_bits)},
+      {"reserved", "U8", offsetof(CBinFile, reserved)},
+      {"bin_signature", "U32", offsetof(CBinFile, bin_signature)},
+      {"org", "I64", offsetof(CBinFile, org)},
+      {"patch_table_offset", "I64", offsetof(CBinFile, patch_table_offset)},
+      {"file_size", "I64", offsetof(CBinFile, file_size)},
+  };
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    if (!name ||
+        !MemberAdd(*bin, name, *FindType(member.type, table), member.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool CmpDirData(CHashTable *table)
+{
+  auto *entry = CmpKernelClass(table, "CDirEntry", sizeof(CDirEntry));
+  auto *context = CmpKernelClass(table, "CDirContext", sizeof(CDirContext));
+  auto *drive = CmpKernelClass(table, "CDrv", sizeof(CDrv));
+  auto *bd = CmpKernelClass(table, "CBlkDev", sizeof(CBlkDev));
+  auto *file = CmpKernelClass(table, "CFile", sizeof(CFile));
+  auto *glbls = CmpKernelClass(table, "CBlkDevGlbls", sizeof(CBlkDevGlbls));
+  auto *cache = CmpKernelClass(table, "CCacheBlk", sizeof(CCacheBlk));
+  auto *free_lst = CmpKernelClass(table,"CFreeLst",sizeof(CFreeLst));
+  if (!cache || !free_lst) return false;
+  if (!entry || !context || !drive || !bd || !file || !glbls)
+    return false;
+  auto *heap = CurrentTask()->data_heap;
+  auto *i64 = FindType("I64", table);
+  auto *u8 = FindType("U8", table);
+  const struct
+  {
+    const char *name;
+    CHashClass *record, *type;
+    size_t offset;
+      size_t count = 0;
+  } members[]{
+      {"next", entry, entry + 1, offsetof(CDirEntry, next)},
+      {"parent", entry, entry + 1, offsetof(CDirEntry, parent)},
+      {"sub", entry, entry + 1, offsetof(CDirEntry, sub)},
+      {"full_name", entry, u8 + 1, offsetof(CDirEntry, full_name)},
+      {"user_data", entry, i64, offsetof(CDirEntry, user_data)},
+      {"user_data2", entry, i64, offsetof(CDirEntry, user_data2)},
+      {"start", entry, FindType("U0", table), offsetof(CDirEntry, attr)},
+      {"attr", entry, FindType("U16", table), offsetof(CDirEntry, attr)},
+      {"name", entry, u8, offsetof(CDirEntry, name), CDIR_FILENAME_LEN},
+      {"clus", entry, i64, offsetof(CDirEntry, clus)},
+      {"size", entry, i64, offsetof(CDirEntry, size)},
+      {"datetime", entry, FindType("CDate", table), offsetof(CDirEntry, datetime)},
+      {"old_dv", context, drive + 1, offsetof(CDirContext, old_dv)},
+      {"dv", context, drive + 1, offsetof(CDirContext, dv)},
+      {"old_dir", context, u8 + 1, offsetof(CDirContext, old_dir)},
+      {"mask", context, u8 + 1, offsetof(CDirContext, mask)},
+      {"locked_flags", drive, i64, offsetof(CDrv, locked_flags)},
+      {"dv_signature", drive, FindType("U32", table), offsetof(CDrv, dv_signature)},
+      {"drv_let", drive, u8, offsetof(CDrv, drv_let)},
+      {"pad", drive, u8, offsetof(CDrv, pad)},
+      {"fs_type", drive, FindType("U16", table), offsetof(CDrv, fs_type)},
+      {"drv_offset", drive, i64, offsetof(CDrv, drv_offset)},
+      {"size", drive, i64, offsetof(CDrv, size)},
+      {"prt_num", drive, i64, offsetof(CDrv, prt_num)},
+      {"file_system_info_sect", drive, i64, offsetof(CDrv, file_system_info_sect)},
+      {"fat1", drive, i64, offsetof(CDrv, fat1)},
+      {"fat2", drive, i64, offsetof(CDrv, fat2)},
+      {"root_clus", drive, i64, offsetof(CDrv, root_clus)},
+      {"data_area", drive, i64, offsetof(CDrv, data_area)},
+      {"spc", drive, i64, offsetof(CDrv, spc)},
+      {"fat32_local_time_offset", drive, FindType("CDate", table), offsetof(CDrv, fat32_local_time_offset)},
+      {"owning_task", drive, FindType("CTask", table) + 1, offsetof(CDrv, owning_task)},
+      {"bd", drive, bd + 1, offsetof(CDrv, bd)},
+      {"fat_blk_dirty", drive, i64, offsetof(CDrv, fat_blk_dirty)},
+      {"cur_fat_blk_num", drive, i64, offsetof(CDrv, cur_fat_blk_num)},
+      {"cur_fat_blk", drive, FindType("U32", table) + 1, offsetof(CDrv, cur_fat_blk)},
+      {"next_free", drive, free_lst+1, offsetof(CDrv,next_free)},
+      {"last_free", drive, free_lst+1, offsetof(CDrv,last_free)},
+      {"next", free_lst, free_lst+1, offsetof(CFreeLst,next)},
+      {"last", free_lst, free_lst+1, offsetof(CFreeLst,last)},
+      {"start", free_lst, i64, offsetof(CFreeLst,start)},
+      {"size", free_lst, i64, offsetof(CFreeLst,size)},
+      {"lock_fwding", bd, bd + 1, offsetof(CBlkDev, lock_fwding)},
+      {"locked_flags", bd, i64, offsetof(CBlkDev, locked_flags)},
+      {"bd_signature", bd, FindType("U32", table), offsetof(CBlkDev, bd_signature)},
+      {"type", bd, FindType("U32", table), offsetof(CBlkDev, type)},
+      {"flags", bd, FindType("U32", table), offsetof(CBlkDev, flags)},
+      {"first_drv_let", bd, u8, offsetof(CBlkDev, first_drv_let)},
+      {"unit", bd, u8, offsetof(CBlkDev, unit)},
+      {"pad", bd, u8, offsetof(CBlkDev, pad), 2},
+      {"base0", bd, FindType("U32", table), offsetof(CBlkDev, base0)},
+      {"base1", bd, FindType("U32", table), offsetof(CBlkDev, base1)},
+      {"blk_size", bd, FindType("U32", table), offsetof(CBlkDev, blk_size)},
+      {"drv_offset", bd, i64, offsetof(CBlkDev, drv_offset)},
+      {"init_root_dir_blks", bd, i64, offsetof(CBlkDev, init_root_dir_blks)},
+      {"max_blk", bd, i64, offsetof(CBlkDev, max_blk)},
+      {"dev_id_record", bd, FindType("U16", table) + 1, offsetof(CBlkDev, dev_id_record)},
+      {"RAM_dsk", bd, u8 + 1, offsetof(CBlkDev, RAM_dsk)},
+      {"file_dsk_name", bd, u8 + 1, offsetof(CBlkDev, file_dsk_name)},
+      {"file_dsk", bd, file + 1, offsetof(CBlkDev, file_dsk)},
+      {"owning_task", bd, FindType("CTask", table) + 1, offsetof(CBlkDev, owning_task)},
+      {"last_time", bd, FindType("F64", table), offsetof(CBlkDev, last_time)},
+      {"max_reads", bd, FindType("U32", table), offsetof(CBlkDev, max_reads)},
+      {"max_writes", bd, FindType("U32", table), offsetof(CBlkDev, max_writes)},
+      {"flags", file, i64, offsetof(CFile, flags)},
+      {"de", file, entry, offsetof(CFile, de)},
+      {"dv", file, drive + 1, offsetof(CFile, dv)},
+      {"fblk_num", file, i64, offsetof(CFile, fblk_num)},
+      {"clus", file, i64, offsetof(CFile, clus)},
+      {"file_clus_num", file, i64, offsetof(CFile, file_clus_num)},
+      {"max_blk", file, i64, offsetof(CFile, max_blk)},
+      {"clus_buf", file, u8 + 1, offsetof(CFile, clus_buf)},
+      {"next_lru", cache, cache + 1, offsetof(CCacheBlk, next_lru)},
+      {"last_lru", cache, cache + 1, offsetof(CCacheBlk, last_lru)},
+      {"next_hash", cache, cache + 1, offsetof(CCacheBlk, next_hash)},
+      {"last_hash", cache, cache + 1, offsetof(CCacheBlk, last_hash)},
+      {"dv", cache, drive + 1, offsetof(CCacheBlk, dv)},
+      {"blk", cache, i64, offsetof(CCacheBlk, blk)},
+      {"body", cache, u8, offsetof(CCacheBlk, body), BLK_SIZE},
+      {"blkdevs", glbls, bd + 1, offsetof(CBlkDevGlbls, blkdevs)},
+      {"dft_iso_filename", glbls, u8 + 1, offsetof(CBlkDevGlbls, dft_iso_filename)},
+      {"dft_iso_c_filename", glbls, u8 + 1, offsetof(CBlkDevGlbls, dft_iso_c_filename)},
+      {"tmp_filename", glbls, u8 + 1, offsetof(CBlkDevGlbls, tmp_filename)},
+      {"home_dir", glbls, u8 + 1, offsetof(CBlkDevGlbls, home_dir)},
+      {"cache_base", glbls, cache + 1, offsetof(CBlkDevGlbls, cache_base)},
+      {"cache_ctrl", glbls, cache + 1, offsetof(CBlkDevGlbls, cache_ctrl)},
+      {"cache_hash_table", glbls, cache + 2, offsetof(CBlkDevGlbls, cache_hash_table)},
+      {"cache_size", glbls, i64, offsetof(CBlkDevGlbls, cache_size)},
+      {"read_cnt", glbls, i64, offsetof(CBlkDevGlbls, read_cnt)},
+      {"write_cnt", glbls, i64, offsetof(CBlkDevGlbls, write_cnt)},
+      {"drvs", glbls, drive + 1, offsetof(CBlkDevGlbls, drvs)},
+      {"let_to_drv", glbls, drive + 1, offsetof(CBlkDevGlbls, let_to_drv), 32},
+      {"mount_ide_auto_cnt", glbls, i64, offsetof(CBlkDevGlbls, mount_ide_auto_cnt)},
+      {"ins_base0", glbls, i64, offsetof(CBlkDevGlbls, ins_base0)},
+      {"ins_base1", glbls, i64, offsetof(CBlkDevGlbls, ins_base1)},
+      {"boot_drv_let", glbls, u8, offsetof(CBlkDevGlbls, boot_drv_let)},
+      {"first_hd_drv_let", glbls, u8, offsetof(CBlkDevGlbls, first_hd_drv_let)},
+      {"first_dvd_drv_let", glbls, u8, offsetof(CBlkDevGlbls, first_dvd_drv_let)},
+      {"dvd_boot_is_good", glbls, FindType("Bool", table), offsetof(CBlkDevGlbls, dvd_boot_is_good)},
+      {"ins_unit", glbls, FindType("Bool", table), offsetof(CBlkDevGlbls, ins_unit)},
+      {"pad", glbls, FindType("Bool", table), offsetof(CBlkDevGlbls, pad), 3},
+  };
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    auto *m = name ? MemberAdd(*member.record, name, *member.type, member.offset)
+                   : nullptr;
+    if (!m) {
+      Free(name);
+      return false;
+    }
+    if (member.count) {
+      auto *axis =
+          reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+      if (!axis)
+        return false;
+      axis->cnt = member.count;
+      axis->total_cnt = 1;
+      m->dim.next = axis;
+      m->dim.total_cnt = member.count;
+      m->size = member.count * member.type->size;
+    }
+  }
+  return CmpKernelGlobal(table, "blkdev", glbls, &blkdev) &&
+         CmpKernelGlobal(table, "blkdev_text_attr", u8, blkdev_text_attr, 6) &&
+         CmpKernelGlobal(table, "drv_text_attr", u8, drv_text_attr, 3);
+}
+
+static CHashClass *CmpExceptData(CHashTable *table)
+{
+  auto *cls = CmpKernelClass(table, "CExcept", sizeof(CExcept));
+  if (!cls)
+    return nullptr;
+  auto *heap = CurrentTask()->data_heap;
+  auto *i64 = FindType("I64", table);
+  const struct
+  {
+    const char *name;
+    CHashClass *type;
+    size_t offset;
+  } members[]{
+      {"next", cls + 1, offsetof(CExcept, next)},
+      {"last", cls + 1, offsetof(CExcept, last)},
+      {"hndlr_catch", i64, offsetof(CExcept, hndlr_catch)},
+      {"hndlr_untry", i64, offsetof(CExcept, hndlr_untry)},
+      {"rsp", i64, offsetof(CExcept, rsp)},
+      {"rbp", i64, offsetof(CExcept, rbp)},
+      {"rflags", i64, offsetof(CExcept, rflags)},
+      {"rsi", i64, offsetof(CExcept, rsi)},
+      {"rdi", i64, offsetof(CExcept, rdi)},
+      {"r10", i64, offsetof(CExcept, r10)},
+      {"r11", i64, offsetof(CExcept, r11)},
+      {"r12", i64, offsetof(CExcept, r12)},
+      {"r13", i64, offsetof(CExcept, r13)},
+      {"r14", i64, offsetof(CExcept, r14)},
+      {"r15", i64, offsetof(CExcept, r15)},
+  };
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    if (!name || !MemberAdd(*cls, name, *member.type, member.offset)) {
+      Free(name);
+      return nullptr;
+    }
+  }
+  return cls;
+}
+
+static CHashClass *CmpHeapData(CHashTable *table, CHashClass *task)
+{
+  auto *cls = CmpKernelClass(table, "CHeapCtrl", sizeof(CHeapCtrl));
+  auto *unused = CmpKernelClass(table, "CMemUnused", sizeof(CMemUnused));
+  auto *used = CmpKernelClass(table, "CMemUsed", sizeof(CMemUsed));
+  auto *block = CmpKernelClass(table, "CMemBlk", sizeof(CMemBlk));
+  auto *pool = CmpKernelClass(table, "CBlkPool", sizeof(CBlkPool));
+  if (!cls || !unused || !used || !block || !pool)
+    return nullptr;
+  auto *heap = CurrentTask()->data_heap;
+  auto *u32 = FindType("U32", table);
+  auto *i64 = FindType("I64", table);
+  auto *u0 = FindType("U0", table);
+  static_assert(sizeof(CHeapCtrl) == 0x460 &&
+                offsetof(CHeapCtrl, hc_signature) == 8 &&
+                offsetof(CHeapCtrl, locked_flags) == 0x10 &&
+                offsetof(CHeapCtrl, alloced_u8s) == 0x18 &&
+                offsetof(CHeapCtrl, used_u8s) == 0x20 &&
+                offsetof(CHeapCtrl, mem_task) == 0x28);
+  const struct
+  {
+    const char *name;
+    CHashClass *record;
+    CHashClass *type;
+    size_t offset;
+    size_t count = 0;
+  } members[]{
+      // The non-debug heap layout retains zero-width reference members.
+      {"hc", unused, u0, 0},
+      {"caller1", unused, u0, 0},
+      {"caller2", unused, u0, 0},
+      {"next", unused, unused + 1, offsetof(CMemUnused, next)},
+      {"size", unused, i64, offsetof(CMemUnused, size)},
+      {"hc", used, cls + 1, offsetof(CMemUsed, hc)},
+      {"caller1", used, u0, 8},
+      {"caller2", used, u0, 8},
+      {"next", used, u0, 8},
+      {"last", used, u0, 8},
+      {"size", used, i64, offsetof(CMemUsed, size)},
+      {"start", used, u0, sizeof(CMemUsed)},
+      {"next", block, block + 1, offsetof(CMemBlk, next)},
+      {"last", block, block + 1, offsetof(CMemBlk, last)},
+      {"mb_signature", block, u32, offsetof(CMemBlk, mb_signature)},
+      {"pags", block, u32, offsetof(CMemBlk, pags)},
+      {"locked_flags", pool, i64, offsetof(CBlkPool, locked_flags)},
+      {"alloced_u8s", pool, i64, offsetof(CBlkPool, alloced_u8s)},
+      {"used_u8s", pool, i64, offsetof(CBlkPool, used_u8s)},
+      {"mem_free_lst", pool, block + 1, offsetof(CBlkPool, mem_free_lst)},
+      {"mem_free_2meg_lst", pool, block + 1, offsetof(CBlkPool, mem_free_2meg_lst)},
+      {"free_pag_hash", pool, block + 1, offsetof(CBlkPool, free_pag_hash), MEM_FREE_PAG_HASH_SIZE},
+      {"free_pag_hash2", pool, block + 1, offsetof(CBlkPool, free_pag_hash2), 64 - MEM_PAG_BITS},
+      {"bp", cls, pool + 1, offsetof(CHeapCtrl, bp)},
+      {"hc_signature", cls, u32, offsetof(CHeapCtrl, hc_signature)},
+      {"pad", cls, u32, offsetof(CHeapCtrl, pad)},
+      {"locked_flags", cls, i64, offsetof(CHeapCtrl, locked_flags)},
+      {"alloced_u8s", cls, i64, offsetof(CHeapCtrl, alloced_u8s)},
+      {"used_u8s", cls, i64, offsetof(CHeapCtrl, used_u8s)},
+      {"mem_task", cls, task + 1, offsetof(CHeapCtrl, mem_task)},
+      {"next_mem_blk", cls, block + 1, offsetof(CHeapCtrl, next_mem_blk)},
+      {"last_mem_blk", cls, block + 1, offsetof(CHeapCtrl, last_mem_blk)},
+      {"last_mergable", cls, block + 1, offsetof(CHeapCtrl, last_mergable)},
+      {"malloc_free_lst", cls, unused + 1, offsetof(CHeapCtrl, malloc_free_lst)},
+      {"next_um", cls, used + 1, offsetof(CHeapCtrl, next_um)},
+      {"last_um", cls, used + 1, offsetof(CHeapCtrl, last_um)},
+      {"heap_hash", cls, unused + 1, offsetof(CHeapCtrl, heap_hash), MEM_HEAP_HASH_SIZE / sizeof(void *)},
+  };
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    auto *entry = name ? MemberAdd(*member.record, name, *member.type, member.offset) : nullptr;
+    if (!entry) {
+      Free(name);
+      return nullptr;
+    }
+    if (member.count) {
+      auto *axis = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+      if (!axis)
+        return nullptr;
+      axis->cnt = member.count;
+      axis->total_cnt = 1;
+      entry->dim.next = axis;
+      entry->dim.total_cnt = member.count;
+      entry->size = member.count * member.type->size;
+    }
+  }
+  return cls;
+}
+
+static CHashClass *CmpTaskStkData(CHashTable *table)
+{
+  auto *cls=CmpKernelClass(table,"CTaskStk",sizeof(CTaskStk));
+  if (!cls)
+    return nullptr;
+  auto *i64=FindType("I64",table);
+  const struct {
+    const char *name;
+    CHashClass *type;
+    size_t offset;
+  } fields[]{
+      {"next_stk",cls+1,offsetof(CTaskStk,next_stk)},
+      {"stk_size",i64,offsetof(CTaskStk,stk_size)},
+      {"stk_ptr",i64,offsetof(CTaskStk,stk_ptr)},
+      {"stk_base",FindType("U0",table),sizeof(CTaskStk)},
+  };
+  auto *heap=CurrentTask()->data_heap;
+  for (const auto &field:fields) {
+    auto *name=StrNew(field.name,heap);
+    if (!name || !MemberAdd(*cls,name,*field.type,field.offset)) {
+      Free(name);
+      return nullptr;
+    }
+  }
+  return cls;
+}
+
+static bool CmpTaskData(CHashTable *table, CHashClass *cls)
+{
+  auto *except = CmpExceptData(table);
+  auto *stk = CmpTaskStkData(table);
+  if (!except || !stk)
+    return false;
+  auto *hc = CmpHeapData(table, cls);
+  if (!hc)
+    return false;
+  static_assert(offsetof(CTask, code_heap) == 0x20 &&
+                offsetof(CTask, data_heap) == 0x28);
+  auto *heap = CurrentTask()->data_heap;
+  auto *u32 = FindType("U32", table);
+  auto *i64 = FindType("I64", table);
+  auto *u8 = FindType("U8", table);
+  struct
+  {
+    const char *name;
+    CHashClass *type;
+    size_t offset;
+    size_t count = 0;
+  } members[]{
+      {"addr", cls + 1, offsetof(CTask, addr)},
+      {"task_signature", u32, offsetof(CTask, task_signature)},
+      {"win_inhibit", u32, offsetof(CTask, win_inhibit)},
+      {"pix_left", i64, offsetof(CTask, pix_left)},
+      {"pix_top", i64, offsetof(CTask, pix_top)},
+      {"pix_right", i64, offsetof(CTask, pix_right)},
+      {"pix_bottom", i64, offsetof(CTask, pix_bottom)},
+      {"pix_width", i64, offsetof(CTask, pix_width)},
+      {"pix_height", i64, offsetof(CTask, pix_height)},
+      {"rand_seed", i64, offsetof(CTask, rand_seed)},
+      {"win_z_num", FindType("U16", table), offsetof(CTask, win_z_num)},
+      {"scroll_x", i64, offsetof(CTask, scroll_x)},
+      {"scroll_y", i64, offsetof(CTask, scroll_y)},
+      {"scroll_z", i64, offsetof(CTask, scroll_z)},
+      {"wake_jiffy", i64, offsetof(CTask, wake_jiffy)},
+      {"task_flags", u32, offsetof(CTask, task_flags)},
+      {"display_flags", u32, offsetof(CTask, display_flags)},
+      {"code_heap", hc + 1, offsetof(CTask, code_heap)},
+      {"data_heap", hc + 1, offsetof(CTask, data_heap)},
+      {"text_attr", u8, offsetof(CTask, text_attr)},
+      {"border_attr", u8, offsetof(CTask, border_attr)},
+      {"border_src", u8, offsetof(CTask, border_src)},
+      {"title_src", u8, offsetof(CTask, title_src)},
+      {"task_title", u8, offsetof(CTask, task_title),
+       sizeof(CTask::task_title)},
+      {"song_task", cls + 1, offsetof(CTask, song_task)},
+      {"animate_task", cls + 1, offsetof(CTask, animate_task)},
+      {"put_doc", FindType("CDoc", table) + 1, offsetof(CTask, put_doc)},
+      {"display_doc", FindType("CDoc", table) + 1,
+       offsetof(CTask, display_doc)},
+      {"border_doc", FindType("CDoc", table) + 1, offsetof(CTask, border_doc)},
+      {"win_left", i64, offsetof(CTask, win_left)},
+      {"win_right", i64, offsetof(CTask, win_right)},
+      {"win_top", i64, offsetof(CTask, win_top)},
+      {"win_bottom", i64, offsetof(CTask, win_bottom)},
+      {"win_width", i64, offsetof(CTask, win_width)},
+      {"win_height", i64, offsetof(CTask, win_height)},
+      {"cur_dir", u8 + 1, offsetof(CTask, cur_dir)},
+      {"cur_dv", FindType("CDrv", table) + 1, offsetof(CTask, cur_dv)},
+      {"hash_table", FindType("CHashTable", table) + 1, offsetof(CTask, hash_table)},
+      {"parent_task", cls + 1, offsetof(CTask, parent_task)},
+      {"next_task", cls + 1, offsetof(CTask, next_task)},
+      {"last_task", cls + 1, offsetof(CTask, last_task)},
+      {"next_child_task", cls + 1, offsetof(CTask, next_child_task)},
+      {"last_child_task", cls + 1, offsetof(CTask, last_child_task)},
+      {"swap_cnter", i64, offsetof(CTask, swap_cnter)},
+      {"stk", stk + 1, offsetof(CTask, stk)},
+      {"next_except", except + 1, offsetof(CTask, next_except)},
+      {"last_except", except + 1, offsetof(CTask, last_except)},
+      {"except_rbp", i64, offsetof(CTask, except_rbp)},
+      {"except_ch", i64, offsetof(CTask, except_ch)},
+      {"except_callers", u8 + 1, offsetof(CTask, except_callers),
+       sizeof(CTask::except_callers) / sizeof(uint8_t *)},
+      {"catch_except", FindType("Bool", table), offsetof(CTask, catch_except)},
+      {"task_num", i64, offsetof(CTask, task_num)},
+      {"user_data", i64, offsetof(CTask, user_data)},
+  };
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    auto *entry =
+        name ? MemberAdd(*cls, name, *member.type, member.offset) : nullptr;
+    if (!entry) {
+      Free(name);
+      return false;
+    }
+    if (member.count) {
+      auto *axis =
+          reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+      if (!axis)
+        return false;
+      axis->cnt = member.count;
+      axis->total_cnt = 1;
+      entry->dim.next = axis;
+      entry->dim.total_cnt = member.count;
+      entry->size = member.count * member.type->size;
+    }
+  }
+  return CmpKernelGlobal(table, "adam_task", cls + 1, &adam_task) &&
+         CmpKernelGlobal(table, "sys_winmgr_task", cls + 1, &sys_winmgr_task) &&
+         CmpKernelGlobal(table, "sys_focus_task", cls + 1, &sys_focus_task) &&
+         CmpKernelGlobal(table, "sys_task_being_scrn_updated", cls + 1,
+                         &sys_task_being_scrn_updated) &&
+         CmpJobData(table, cls);
+}
+
+static bool CmpDbgData(CHashTable *table, CHashClass *task)
+{
+  auto *cache=CmpKernelClass(table,"CFunSegCache",sizeof(CFunSegCache));
+  auto *crash=CmpKernelClass(table,"CMPCrash",sizeof(CMPCrash));
+  auto *glbls=CmpKernelClass(table,"CDbgGlbls",sizeof(CDbgGlbls));
+  auto *bpt=CmpKernelClass(table,"CBpt",sizeof(CBpt));
+  if (!cache || !crash || !glbls || !bpt)
+    return false;
+  auto *i64=FindType("I64",table),*u8=FindType("U8",table);
+  auto *f64=FindType("F64",table),*boolean=FindType("Bool",table);
+  const struct {
+    CHashClass *record;
+    const char *name;
+    CHashClass *type;
+    size_t offset;
+  } fields[]{
+      {cache,"base",i64,offsetof(CFunSegCache,base)},
+      {cache,"limit",i64,offsetof(CFunSegCache,limit)},
+      {cache,"time_stamp",f64,offsetof(CFunSegCache,time_stamp)},
+      {crash,"cpu_num",i64,offsetof(CMPCrash,cpu_num)},
+      {crash,"task",task+1,offsetof(CMPCrash,task)},
+      {crash,"rip",i64,offsetof(CMPCrash,rip)},
+      {crash,"msg",u8+1,offsetof(CMPCrash,msg)},
+      {crash,"msg_num",i64,offsetof(CMPCrash,msg_num)},
+      {glbls,"focus_task",task+1,offsetof(CDbgGlbls,focus_task)},
+      {glbls,"msg",u8+1,offsetof(CDbgGlbls,msg)},
+      {glbls,"msg_num",i64,offsetof(CDbgGlbls,msg_num)},
+      {glbls,"mp_crash",crash+1,offsetof(CDbgGlbls,mp_crash)},
+      {glbls,"int_fault_code",u8+1,offsetof(CDbgGlbls,int_fault_code)},
+      {glbls,"fix_file_line",u8+1,offsetof(CDbgGlbls,fix_file_line)},
+      {glbls,"fun_seg_cache",cache+1,offsetof(CDbgGlbls,fun_seg_cache)},
+      {glbls,"fun_seg_cache_index",i64,offsetof(CDbgGlbls,fun_seg_cache_index)},
+      {glbls,"panic",boolean,offsetof(CDbgGlbls,panic)},
+      {bpt,"next",bpt+1,offsetof(CBpt,next)},
+      {bpt,"addr",u8+1,offsetof(CBpt,addr)},
+      {bpt,"val",u8,offsetof(CBpt,val)},
+      {task,"bpt_lst",bpt+1,offsetof(CTask,bpt_lst)},
+  };
+  auto *heap=CurrentTask()->data_heap;
+  for (const auto &field:fields) {
+    auto *name=StrNew(field.name,heap);
+    if (!name || !MemberAdd(*field.record,name,*field.type,field.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  // HolyC declares one character followed by the record's reserved bytes.
+  auto *name=StrNew("str",heap);
+  auto *str=name?MemberAdd(*cache,name,*u8,offsetof(CFunSegCache,str)):nullptr;
+  if (!str) {
+    Free(name);
+    return false;
+  }
+  auto *dim=reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim),heap));
+  if (!dim)
+    return false;
+  dim->cnt=dim->total_cnt=1;
+  str->dim.next=dim;
+  str->dim.total_cnt=str->size=1;
+  return CmpKernelGlobal(table,"dbg",glbls,
+                         reinterpret_cast<void *>(CmpSysExport("dbg")));
+}
+
+static bool CmpKbdData(CHashTable *table)
+{
+  auto *cls = CmpKernelClass(table, "CKbdStateGlbls", sizeof(CKbdStateGlbls));
+  if (!cls)
+    return false;
+  auto *heap = CurrentTask()->data_heap;
+  auto *i64 = FindType("I64", table);
+  auto *boolean = FindType("Bool", table);
+  const struct {
+    const char *name;
+    CHashClass *type;
+    size_t offset;
+  } members[]{
+      {"scan_code", i64, offsetof(CKbdStateGlbls, scan_code)},
+      {"last_down_scan_code", i64, offsetof(CKbdStateGlbls, last_down_scan_code)},
+      {"cnt", i64, offsetof(CKbdStateGlbls, cnt)},
+      {"timestamp", i64, offsetof(CKbdStateGlbls, timestamp)},
+      {"new_key_timestamp", i64, offsetof(CKbdStateGlbls, new_key_timestamp)},
+      {"fifo", FindType("CFifoU8", table) + 1, offsetof(CKbdStateGlbls, fifo)},
+      {"fifo2", FindType("CFifoU8", table) + 1, offsetof(CKbdStateGlbls, fifo2)},
+      {"scan_code_fifo", FindType("CFifoI64", table) + 1, offsetof(CKbdStateGlbls, scan_code_fifo)},
+      {"rst", boolean, offsetof(CKbdStateGlbls, rst)},
+      {"irqs_working", boolean, offsetof(CKbdStateGlbls, irqs_working)},
+  };
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    if (!name || !MemberAdd(*cls, name, *member.type, member.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  return CmpKernelGlobal(table, "kbd", cls, &kbd);
+}
+
+static bool CmpSemaData(CHashTable *table)
+{
+  auto *sema = CmpKernelClass(table, "CSema", sizeof(CSema));
+  auto *boolean = FindType("Bool", table);
+  auto *heap = CurrentTask()->data_heap;
+  auto *val = StrNew("val", heap);
+  if (!sema || !val || !MemberAdd(*sema, val, *boolean, 0)) {
+    Free(val);
+    return false;
+  }
+  auto *name = StrNew("pad", heap);
+  auto *pad = name ? MemberAdd(*sema, name, *boolean, 1) : nullptr;
+  if (!pad) {
+    Free(name);
+    return false;
+  }
+  auto *axis = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+  if (!axis)
+    return false;
+  axis->cnt = sizeof(CSema) - 1;
+  axis->total_cnt = 1;
+  pad->dim.next = axis;
+  pad->dim.total_cnt = pad->size = axis->cnt;
+  auto *shared = reinterpret_cast<void *>(CmpSysExport("sys_semas"));
+  return shared &&
+      CmpKernelGlobal(table, "sys_semas", sema, shared, SEMA_SEMAS_NUM);
+}
+
+static bool CmpKeyDevData(CHashTable *table)
+{
+  auto *entry = CmpKernelClass(table, "CKeyDevEntry", sizeof(CKeyDevEntry));
+  auto *glbls = CmpKernelClass(table, "CKeyDevGlbls", sizeof(CKeyDevGlbls));
+  if (!entry || !glbls)
+    return false;
+  auto *i64 = FindType("I64", table), *u8 = FindType("U8", table);
+  auto *boolean = FindType("Bool", table);
+  auto *heap = CurrentTask()->data_heap;
+  const struct {
+    const char *name;
+    CHashClass *record, *type;
+    size_t offset;
+  } members[]{
+      {"next", entry, entry + 1, offsetof(CKeyDevEntry, next)},
+      {"last", entry, entry + 1, offsetof(CKeyDevEntry, last)},
+      {"priority", entry, i64, offsetof(CKeyDevEntry, priority)},
+      {"flags", entry, i64, offsetof(CKeyDevEntry, flags)},
+      {"put_key_head", glbls, entry, offsetof(CKeyDevGlbls, put_key_head)},
+      {"ctrl_alt_in_irq_flags", glbls, i64, offsetof(CKeyDevGlbls, ctrl_alt_in_irq_flags)},
+      {"ctrl_alt_ret_addr", glbls, i64 + 2, offsetof(CKeyDevGlbls, ctrl_alt_ret_addr)},
+      {"ctrl_alt_no_shift_descs", glbls, u8 + 2, offsetof(CKeyDevGlbls, ctrl_alt_no_shift_descs)},
+      {"ctrl_alt_shift_descs", glbls, u8 + 2, offsetof(CKeyDevGlbls, ctrl_alt_shift_descs)},
+      {"hndlr", glbls, u8 + 1, offsetof(CKeyDevGlbls, hndlr)},
+  };
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    if (!name || !MemberAdd(*member.record, name, *member.type, member.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  auto *name = StrNew("desc", heap);
+  auto *desc = name ? MemberAdd(*glbls, name, *u8, offsetof(CKeyDevGlbls, desc)) : nullptr;
+  if (!desc) {
+    Free(name);
+    return false;
+  }
+  auto *dim = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+  if (!dim)
+    return false;
+  dim->cnt = sizeof(CKeyDevGlbls::desc);
+  dim->total_cnt = 1;
+  desc->dim.next = dim;
+  desc->dim.total_cnt = desc->size = dim->cnt;
+  const char *kn[]{"ch", "sc"}, *sn[]{"st"};
+  CHashClass *kt[]{i64, i64}, *st[]{u8 + 1};
+  return CmpKernelCallback(table, *entry, "put_key", offsetof(CKeyDevEntry, put_key),
+                           *boolean, 2, kn, kt) &&
+         CmpKernelCallback(table, *entry, "put_s", offsetof(CKeyDevEntry, put_s),
+                           *boolean, 1, sn, st) &&
+         CmpKernelGlobal(table, "keydev", glbls,
+                         reinterpret_cast<void *>(CmpSysExport("keydev")));
+}
+
+bool CmpKernelRecords(CHashTable *table, CHashClass *task)
+{
+  return CmpMemberData(table) && CmpRuntimeData(table) &&
+         CmpComplexData(table) && CmpQueData(table) && CmpFifoData(table) && CmpDateData(table) &&
+         CmpBinData(table) && CmpDirData(table) &&
+         CmpDocData(table, *task) && CmpTaskData(table, task) &&
+         CmpDbgData(table, task) &&
+         CmpSemaData(table) && CmpKbdData(table) && CmpKeyDevData(table);
+}
