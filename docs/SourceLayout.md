@@ -1110,8 +1110,13 @@ mesh records and their zero-length payload fields from `Gr.HH`, along
 with the `I64` size table from `SpriteNew.HC`.
 
 `Sprite3B` applies its temporary translation and restores the caller's
-context. Additional drawing elements, sprite hit testing, and the
-sprite editor remain pending.
+context. `Sprite3` dispatches packed circles, ellipses, regular polygons,
+and open and closed B-splines to the existing 3D draw calls. The
+`SPT_ROTATED_RECT` case in `GrSpritePlot.HC` composes a temporary matrix
+from the device context, the negated angle, and the transformed
+origin. Restoring the original matrix through `DCMat4x4Set` also
+recalculates the pen scale, as in the reference. Text elements, sprite
+hit testing, and the sprite editor remain pending.
 
 ## Directory listing
 

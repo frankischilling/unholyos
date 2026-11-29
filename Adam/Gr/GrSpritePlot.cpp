@@ -38,22 +38,38 @@ static void SpritePolyline(CDC &dc, uint64_t x, uint64_t y, uint64_t z,
   }
 }
 
-static void SpriteMesh(CDC &dc, const uint8_t *data, int64_t vertex_cnt,
-                       int64_t tri_cnt, uint64_t x, uint64_t y, uint64_t z)
+static CD3I32 *SpritePoints(const uint8_t *data, int64_t cnt, uint64_t x,
+                           uint64_t y, uint64_t z)
 {
-  size_t bytes = vertex_cnt * sizeof(CD3I32);
+  size_t bytes = cnt * sizeof(CD3I32);
   auto *p = reinterpret_cast<CD3I32 *>(MAlloc(bytes, CurrentTask()->data_heap));
   if (!p)
-    return;
+    return nullptr;
   MemCpy(p, data, bytes);
-  for (int64_t i = 0; i < vertex_cnt; i++) {
+  for (int64_t i = 0; i < cnt; i++) {
     p[i].x = int32_t(p[i].x + x);
     p[i].y = int32_t(p[i].y + y);
     p[i].z = int32_t(p[i].z + z);
   }
+  return p;
+}
+
+static void SpriteMesh(CDC &dc, const uint8_t *data, int64_t vertex_cnt,
+                       int64_t tri_cnt, uint64_t x, uint64_t y, uint64_t z)
+{
+  auto *p = SpritePoints(data, vertex_cnt, x, y, z);
+  if (!p)
+    return;
   Gr3MeshCpp(&dc, vertex_cnt, p, tri_cnt,
-             reinterpret_cast<const CMeshTri *>(data + bytes));
+             reinterpret_cast<const CMeshTri *>(data + vertex_cnt * sizeof(*p)));
   Free(p);
+}
+
+static uint64_t SpriteAngle(const uint8_t *angle)
+{
+  uint64_t bits;
+  MemCpy(&bits, angle, sizeof(bits));
+  return bits;
 }
 
 bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
@@ -66,8 +82,12 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
       (1u << SPT_RECT) | (1u << SPT_BITMAP) | (1u << SPT_TRANSFORM_ON) |
       (1u << SPT_TRANSFORM_OFF) | (1u << SPT_PLANAR_SYMMETRY) |
       (1u << SPT_ARROW) | (1u << SPT_FLOOD_FILL) | (1u << SPT_FLOOD_FILL_NOT) |
-      (1u << SPT_MESH) | (1u << SPT_SHIFTABLE_MESH);
+      (1u << SPT_MESH) | (1u << SPT_SHIFTABLE_MESH) | (1u << SPT_ROTATED_RECT) |
+      (1u << SPT_CIRCLE) | (1u << SPT_ELLIPSE) | (1u << SPT_POLYGON) |
+      (1u << SPT_BSPLINE2) | (1u << SPT_BSPLINE2_CLOSED) |
+      (1u << SPT_BSPLINE3) | (1u << SPT_BSPLINE3_CLOSED);
   constexpr uint32_t flags_3d = DCF_TRANSFORMATION | DCF_SYMMETRY;
+  constexpr uint64_t tau = 0x401921FB54442D18;
   if (!elems || !available)
     return false;
   uint32_t mask = 0;
@@ -183,10 +203,73 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
                    int64_t(pp.y2) - pp.p.y1);
       break;
     }
+    case SPT_ROTATED_RECT: {
+      CSpritePtPt pp;
+      MemCpy(&pp, elem, sizeof(pp));
+      int64_t x1 = x + pp.p.x1, y1 = y + pp.p.y1, z1 = z;
+      auto *old_r = dc.r;
+      Mat4x4MulXYZCpp(old_r, &x1, &y1, &z1);
+      auto *r2 = Mat4x4IdentNewCpp(nullptr);
+      if (!r2)
+        break;
+      uint64_t angle = SpriteAngle(elem + offsetof(CSpritePtPtAng, angle));
+      Mat4x4RotZCpp(r2, angle ^ (1ULL << 63));
+      Mat4x4TranslationEquCpp(r2, x1, y1, z1);
+      auto *r = Mat4x4MulMat4x4NewCpp(old_r, r2, nullptr);
+      if (r) {
+        dc.flags |= DCF_TRANSFORMATION;
+        DCMat4x4SetCpp(&dc, r);
+        GrRect3Cpp(&dc, 0, 0, 0, int64_t(pp.x2) - pp.p.x1,
+                   int64_t(pp.y2) - pp.p.y1);
+        Free(dc.r);
+        DCMat4x4SetCpp(&dc, old_r);
+        dc.flags = (dc.flags & ~DCF_TRANSFORMATION) | old_flags;
+      }
+      Free(r2);
+      break;
+    }
+    case SPT_CIRCLE: {
+      CSpritePtRad pr;
+      MemCpy(&pr, elem, sizeof(pr));
+      GrCircle3Cpp(&dc, x + pr.p.x1, y + pr.p.y1, z, pr.radius, 1, 0, tau);
+      break;
+    }
+    case SPT_ELLIPSE:
+    case SPT_POLYGON: {
+      CSpritePtWH pwh;
+      MemCpy(&pwh, elem, sizeof(pwh));
+      uint64_t angle = SpriteAngle(elem + offsetof(CSpritePtWHAng, angle));
+      if (type == SPT_ELLIPSE)
+        GrEllipse3Cpp(&dc, x + pwh.p.x1, y + pwh.p.y1, z, pwh.width, pwh.height,
+                      angle, 1, 0, tau);
+      else {
+        int32_t sides;
+        MemCpy(&sides, elem + offsetof(CSpritePtWHAngSides, sides), sizeof(sides));
+        GrRegPoly3Cpp(&dc, x + pwh.p.x1, y + pwh.p.y1, z, pwh.width, pwh.height,
+                      sides, angle, 1, 0, tau);
+      }
+      break;
+    }
     case SPT_POLYLINE: {
       CSpriteNumU8s line;
       MemCpy(&line, elem, sizeof(line));
       SpritePolyline(dc, x, y, z, elem + sizeof(line), line.num);
+      break;
+    }
+    case SPT_BSPLINE2:
+    case SPT_BSPLINE2_CLOSED:
+    case SPT_BSPLINE3:
+    case SPT_BSPLINE3_CLOSED: {
+      CSpriteNumU8s spline;
+      MemCpy(&spline, elem, sizeof(spline));
+      auto *p = SpritePoints(elem + sizeof(spline), spline.num, x, y, z);
+      if (!p)
+        break;
+      if (type == SPT_BSPLINE2 || type == SPT_BSPLINE2_CLOSED)
+        Gr2BSpline3Cpp(&dc, p, spline.num, type == SPT_BSPLINE2_CLOSED);
+      else
+        Gr3BSpline3Cpp(&dc, p, spline.num, type == SPT_BSPLINE3_CLOSED);
+      Free(p);
       break;
     }
     case SPT_BITMAP: {

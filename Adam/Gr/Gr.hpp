@@ -150,6 +150,10 @@ static_assert(offsetof(CSpriteMeshU8s, vertex_cnt) == 1 &&
               offsetof(CSpritePtMeshU8s, x) == 1 &&
               offsetof(CSpritePtMeshU8s, vertex_cnt) == 13 &&
               offsetof(CSpritePtMeshU8s, tri_cnt) == 17);
+static_assert(offsetof(CSpritePtPtAng, angle) == 17 &&
+              offsetof(CSpritePtWHAng, angle) == 17 &&
+              offsetof(CSpritePtWHAngSides, sides) == 25 &&
+              offsetof(CSpriteNumU8s, num) == 1);
 
 extern int64_t sprite_elem_base_sizes[SPT_TYPES_NUM];
 extern "C" int64_t Gr3MeshCpp(CDC *dc, int64_t vertex_cnt, CD3I32 *p,

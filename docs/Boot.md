@@ -1458,6 +1458,20 @@ The capture SHA-256 was
 `2b87c55e03f3616a09bd1bbfa4ceefbf8f084e1c6f2f939552585822af867b07`.
 The mesh editor and GrModels application remain outside this test.
 
+## Sprite curves and rotated rectangles
+
+`make -j4 test-sprite-curves` runs the same HolyC probe on nine canvases.
+It checks both rotated rectangle transform modes, the circle, ellipse,
+regular polygon, and four B-spline element types. It also checks that
+the original matrix, flags, and color are restored.
+
+`TestBoot --sprite-curves-reference` runs the unchanged probe on the
+pinned TempleOS ISO. Compare its `sprite-curves.bin` with the capture
+from `--sprite-curves`. Under QEMU 8.2.2 with PC, `qemu64`, one vCPU,
+and 512 MiB, the GCC and Clang builds matched all 46,080 canvas bytes.
+The capture SHA-256 was
+`02ea8ea2495f71fac4a959d6d53cb4e20d3ea18a5796d061d1086a88efbeb2c5`.
+
 ## 2D raster drawing
 
 `make -j4 test BUILD=build/raster` exercises clipping, extents, depth,

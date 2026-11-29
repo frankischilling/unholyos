@@ -275,6 +275,8 @@ MULTIPROC_DEMO := Demo/MultiCore/Lock.HC
 MULTIPROC_TEST_ISO := $(BUILD)/multiproc-test.iso
 SPRITE_MESH_PROBE := Linux/Fixtures/SpriteMeshProbe.HC
 SPRITE_MESH_TEST_ISO := $(BUILD)/sprite-mesh-test.iso
+SPRITE_CURVES_PROBE := Linux/Fixtures/SpriteCurvesProbe.HC
+SPRITE_CURVES_TEST_ISO := $(BUILD)/sprite-curves-test.iso
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
@@ -771,6 +773,9 @@ $(MULTIPROC_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODUL
 $(SPRITE_MESH_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_MESH_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_MESH_PROBE)
 
+$(SPRITE_CURVES_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_CURVES_PROBE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_CURVES_PROBE)
+
 $(WAVEFORM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(WAVEFORM_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(WAVEFORM_PROBE) --file $(FILE_WRITE_PROBE)
 
@@ -1257,6 +1262,12 @@ test-sprite-mesh: $(SPRITE_MESH_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --sprite-mesh "$(QEMU)" $(SPRITE_MESH_TEST_ISO)
 
 test: test-sprite-mesh
+
+.PHONY: test-sprite-curves
+test-sprite-curves: $(SPRITE_CURVES_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --sprite-curves "$(QEMU)" $(SPRITE_CURVES_TEST_ISO)
+
+test: test-sprite-curves
 
 run: $(ISO)
 	$(QEMU) -machine pc -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio
