@@ -453,6 +453,12 @@ inline void CCharacterGraphicsTest::RunPrograms()
     outcome << count << '\n';
     outcome.close();
     Check(bool(outcome), "Could not save multicore count");
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/WinTimingProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/WinTimingProbe.HC");0;)hc");
+    wait_text("Window idle sample 1");
+    std::cout << "CPU idle factors matched consecutive timer samples\n";
     if (count > 1) {
       cmd(R"hc(ExeFile2("::/Demo/MultiCore/Lock.HC");0;)hc");
       const std::string locked = "Correct Cnt:2000000 Actual Cnt:2000000";
