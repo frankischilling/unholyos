@@ -555,11 +555,33 @@ inline void CCharacterGraphicsTest::RunPrograms()
       std::cout << "Preserved the video base and inputs after failed writes\n";
     }
     vm.ResetDeadline(45s);
-    cmd(R"("WPF %X %X %X\n",&sys_focus_task,Fs,sys_winmgr_task;)");
+    wait_text("B:/> ");
+    enter_setup(R"("WPF %X %X %X\n",&sys_focus_task,Fs,sys_winmgr_task;)");
     auto [focus, previous, manager] = addresses("WPF ", {8, sizeof(CTask), sizeof(CTask)});
-    cmd(R"("WPM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+    constexpr auto ready = TASKF_IDLE | TASKF_CMD_LINE_PMT;
+    auto prompt_ready = [&](uint64_t task) {
+      return in_memory(task, sizeof(CTask)) &&
+             (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags), 'w')[0] &
+              ready) == ready;
+    };
+    auto wait_prompt = [&] {
+      wait([&](const Cells &) { return prompt_ready(previous); },
+           "Wallpaper setup command did not return to its prompt");
+    };
+    wait_prompt();
+    enter_setup(R"("WPM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
     auto mouse = addresses("WPM ", {16, 1, 1});
-    cmd("WinVert(2,20);WinVert(2,20,Fs->last_task);");
+    wait_prompt();
+    auto right = ReadPhysical<1>(vm, previous + offsetof(CTask, last_task))[0];
+    Check(in_memory(right, sizeof(CTask)) && right != manager && right != previous,
+          "Could not find the right terminal to expose the wallpaper");
+    enter_setup("WinVert(2,20,Fs->last_task);");
+    wait_prompt();
+    enter_setup("WinVert(2,20);");
+    wait_prompt();
+    for (auto task : {previous, right})
+      Check(ReadPhysical<1>(vm, task + offsetof(CTask, win_bottom))[0] == 20,
+            "Terminal still covers the wallpaper");
     wait([&](const Cells &cells) {
       auto screen = visible(cells);
       auto top = std::string_view(screen).substr(0, 80);
@@ -574,11 +596,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
     click_cell(58 * 81 + 77, mouse);
     wait([&](const Cells &) {
       auto task = ReadPhysical<1>(vm, focus)[0];
-      constexpr auto ready = TASKF_IDLE | TASKF_CMD_LINE_PMT;
-      return task != previous && task != manager &&
-             in_memory(task, sizeof(CTask)) &&
-             (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags), 'w')[0] &
-              ready) == ready;
+      return task != previous && task != right && task != manager &&
+             prompt_ready(task);
     }, "Term did not open a command prompt");
     snapshot("wallpaper-terminal");
     std::cout << "Wallpaper showed system status and Term opened a new terminal\n";
