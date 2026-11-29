@@ -7424,6 +7424,34 @@ int main(int argc, char **argv)
     }
   }
   if ((argc == 4 || argc == 5) &&
+      (mode == "--sprite-mesh" || mode == "--sprite-mesh-reference")) {
+    const bool reference = mode.ends_with("-reference");
+    char path[] = "/tmp/unholyos-sprite-mesh-XXXXXX";
+    if (argc == 4 && !mkdtemp(path))
+      return 1;
+    const auto dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
+    try {
+      fs::create_directories(dir);
+      if (!reference)
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteMeshProbe.HC",
+                              "SpriteMeshProbe.HC");
+      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
+                  reference);
+      vm.Connect();
+      DriveCharacterGraphics(
+          vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference,
+          false, false, false, false, false, false, false, false, {}, {},
+          0x20000000, {}, CStockStartup::None, CDesktopTest::SpriteMesh);
+      vm.Quit();
+      if (argc == 4)
+        fs::remove_all(dir);
+      return 0;
+    } catch (const std::exception &error) {
+      std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
+      return 1;
+    }
+  }
+  if ((argc == 4 || argc == 5) &&
       (mode == "--doc-tree" || mode == "--doc-tree-reference" ||
        mode == "--doc-tree-aot" || mode == "--registry" ||
        mode == "--registry-reference" || mode == "--once" ||
@@ -8920,6 +8948,7 @@ int main(int argc, char **argv)
               << "       " << argv[0]
               << " --screen-capture[-reference] qemu image.iso [capture-dir]\n"
               << " --screencast-video[-reference] qemu image.iso [capture-dir]\n"
+              << " --sprite-mesh[-reference] qemu image.iso [capture-dir]\n"
               << " --multiproc[-reference] qemu image.iso cpus [capture-dir]\n"
               << "       " << argv[0]
               << " --spline[-reference] qemu image.iso [capture-dir]\n"

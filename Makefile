@@ -273,6 +273,8 @@ SCREEN_CAST_VIDEO_TEST_ISO := $(BUILD)/screencast-video-test.iso
 MULTIPROC_PROBE := Linux/Fixtures/MultiProcProbe.HC
 MULTIPROC_DEMO := Demo/MultiCore/Lock.HC
 MULTIPROC_TEST_ISO := $(BUILD)/multiproc-test.iso
+SPRITE_MESH_PROBE := Linux/Fixtures/SpriteMeshProbe.HC
+SPRITE_MESH_TEST_ISO := $(BUILD)/sprite-mesh-test.iso
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
@@ -766,6 +768,9 @@ $(SCREEN_CAST_VIDEO_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPIL
 $(MULTIPROC_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(MULTIPROC_PROBE) $(MULTIPROC_DEMO)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(MULTIPROC_PROBE) --file-at $(MULTIPROC_DEMO) $(MULTIPROC_DEMO)
 
+$(SPRITE_MESH_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_MESH_PROBE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_MESH_PROBE)
+
 $(WAVEFORM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(WAVEFORM_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(WAVEFORM_PROBE) --file $(FILE_WRITE_PROBE)
 
@@ -1246,6 +1251,12 @@ test-multiproc: $(MULTIPROC_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --multiproc "$(QEMU)" $(MULTIPROC_TEST_ISO) 4
 
 test: test-multiproc
+
+.PHONY: test-sprite-mesh
+test-sprite-mesh: $(SPRITE_MESH_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --sprite-mesh "$(QEMU)" $(SPRITE_MESH_TEST_ISO)
+
+test: test-sprite-mesh
 
 run: $(ISO)
 	$(QEMU) -machine pc -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio

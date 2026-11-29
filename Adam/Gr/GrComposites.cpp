@@ -1,4 +1,5 @@
 #include "../../Kernel/KernelB.hpp"
+#include "Gr.hpp"
 #include "GrExt.hpp"
 #include "GrGlbls.hpp"
 
@@ -122,6 +123,73 @@ extern "C" bool GrArrow3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
   if (!was_symmetry || !(dc->flags & DCF_JUST_MIRROR))
     res |= GrArrow3Pass(dc, p1, p2, w, step, start);
   dc->flags |= was_transform | was_symmetry;
+  return res;
+}
+
+static int64_t Gr3MeshPass(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
+                           int64_t tri_cnt, const CMeshTri *tri, bool mirror)
+{
+  int64_t res = 0;
+  for (int64_t i = 0; i < tri_cnt; i++, tri++) {
+    int32_t n0 = tri->nums[0], n1 = tri->nums[mirror ? 2 : 1],
+            n2 = tri->nums[mirror ? 1 : 2];
+    if (n0 < 0 || n0 >= vertex_cnt || n1 < 0 || n1 >= vertex_cnt || n2 < 0 ||
+        n2 >= vertex_cnt)
+      continue;
+    CallHolyC5(reinterpret_cast<uintptr_t>(dc->lighting),
+               reinterpret_cast<uintptr_t>(dc),
+               reinterpret_cast<uintptr_t>(p + n0),
+               reinterpret_cast<uintptr_t>(p + n1),
+               reinterpret_cast<uintptr_t>(p + n2), uint32_t(tri->color));
+    res += GrFillTri0Cpp(dc, p + n0, p + n1, p + n2);
+  }
+  return res;
+}
+
+extern "C" int64_t Gr3MeshCpp(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
+                              int64_t tri_cnt, const CMeshTri *tri)
+{
+  if (!dc)
+    dc = gr.dc;
+  if (!p || !dc || vertex_cnt <= 0 ||
+      uint64_t(vertex_cnt) > INT64_MAX / sizeof(CD3I32) ||
+      (!tri && tri_cnt > 0))
+    return 0;
+  auto old_color = dc->color;
+  size_t bytes = vertex_cnt * sizeof(CD3I32);
+  auto *heap = CurrentTask()->data_heap;
+  CD3I32 *pt = nullptr;
+  if (dc->flags & DCF_TRANSFORMATION) {
+    pt = reinterpret_cast<CD3I32 *>(MAlloc(bytes, heap));
+    if (!pt)
+      return 0;
+    for (int64_t i = 0; i < vertex_cnt; i++) {
+      CD3I64 v{p[i].x, p[i].y, p[i].z};
+      DCTransformPoint(*dc, v);
+      pt[i] = {int32_t(v.x), int32_t(v.y), int32_t(v.z)};
+    }
+    p = pt;
+  }
+
+  int64_t res = 0;
+  if (dc->flags & DCF_SYMMETRY) {
+    auto *pt_sym = reinterpret_cast<CD3I32 *>(MAlloc(bytes, heap));
+    if (pt_sym) {
+      for (int64_t i = 0; i < vertex_cnt; i++) {
+        CD3I64 v{p[i].x, p[i].y, p[i].z};
+        DCReflectCpp(dc, &v.x, &v.y, &v.z);
+        pt_sym[i] = {int32_t(v.x), int32_t(v.y), int32_t(v.z)};
+      }
+      res = Gr3MeshPass(dc, vertex_cnt, pt_sym, tri_cnt, tri, true);
+      Free(pt_sym);
+    }
+    if (dc->flags & DCF_JUST_MIRROR)
+      goto mesh_done;
+  }
+  res += Gr3MeshPass(dc, vertex_cnt, p, tri_cnt, tri, false);
+mesh_done:
+  dc->color = old_color;
+  Free(pt);
   return res;
 }
 

@@ -169,7 +169,7 @@ enum class CDesktopTest {
   ExtendedASCII, MouseGrid,
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
-  ScreenCastVideo, MultiProc,
+  ScreenCastVideo, MultiProc, SpriteMesh,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -1775,6 +1775,55 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::SpriteMesh) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteMeshProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/SpriteMeshProbe.HC");0;)hc");
+    std::string terminal;
+    std::smatch mesh_match, body_match;
+    const std::regex mesh_result(R"(MESH ([0-9]+ [0-9]+ [0-9]+ [0-9]+ [A-F0-9]+))");
+    const std::regex body_result(R"(BODY ([A-F0-9]+ [A-F0-9]+ [A-F0-9]+ [A-F0-9]+))");
+    wait(
+        [&](const Cells &cells) {
+          terminal = visible(cells);
+          if (terminal.find("Compiler Parse Error") != std::string::npos ||
+              terminal.find("Except:Compiler") != std::string::npos)
+            throw std::runtime_error(
+                "Could not compile the sprite mesh probe\n" + terminal);
+          return std::regex_search(terminal, mesh_match, mesh_result) &&
+                 std::regex_search(terminal, body_match, body_result);
+        },
+        "The sprite mesh probe did not finish");
+    const std::string mesh = mesh_match[1].str(), body = body_match[1].str();
+    Check(mesh == "31 60 5 16667 C8C0E04A" &&
+              body == "F33F72AB C8C0E04A DB700F76 B86BDEB6",
+          ("Sprite mesh output differs from TempleOS\n" + terminal).c_str());
+    std::ofstream outcome(dir / "sprite-mesh.txt");
+    outcome << mesh << '\n' << body << '\n';
+    outcome.close();
+    Check(bool(outcome), "Could not save sprite mesh result");
+    constexpr size_t frame_size = 80 * 32, pixels = 5 * frame_size;
+    cmd(R"("MESHBUF %X %X %X\n",mesh_probe_pixels,&mesh_calls,&mesh_winding;)");
+    const auto fields = addresses("MESHBUF ", {pixels, 8, 8});
+    const auto bitmap = dir / "sprite-mesh.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(pixels) +
+               R"(,"filename":")" + bitmap.string() + R"("}})");
+    const auto bytes = FileRead(bitmap);
+    Check(bytes.size() == pixels, "Incomplete sprite mesh pixels");
+    constexpr uint32_t expected[]{0xC8C0E04A, 0xF33F72AB, 0xC8C0E04A,
+                                  0xDB700F76, 0xB86BDEB6};
+    for (size_t frame = 0; frame < std::size(expected); frame++) {
+      uint32_t hash = 0;
+      for (size_t i = 0; i < frame_size; i++)
+        hash = 31 * hash + bytes[frame * frame_size + i];
+      Check(hash == expected[frame], "Sprite mesh canvas differs from TempleOS");
+    }
+    cmd("Free(mesh_probe_pixels);");
+    std::cout << "Mesh " << mesh << "\nBody " << body << '\n';
+    return;
+  }
   if (desktop == CDesktopTest::MultiProc) {
     vm.ResetDeadline(180s);
     if (reference)

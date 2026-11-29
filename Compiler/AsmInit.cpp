@@ -1,6 +1,7 @@
 #include "../Kernel/KernelB.hpp"
 #include "../Adam/God/GodBible.hpp"
 #include "../Adam/God/GodSong.hpp"
+#include "../Adam/Gr/Gr.hpp"
 #include "../Adam/Gr/GrExt.hpp"
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "../Adam/Menu.hpp"
@@ -1806,6 +1807,66 @@ static bool CmpPaletteData(CHashTable *table)
                          gr_rainbow_10, 10);
 }
 
+static bool CmpSpriteData(CHashTable *table)
+{
+  auto *tri = CmpKernelClass(table, "CMeshTri", sizeof(CMeshTri));
+  auto *base = CmpKernelClass(table, "CSpriteBase", sizeof(CSpriteBase));
+  auto *mesh = CmpKernelClass(table, "CSpriteMeshU8s", sizeof(CSpriteMeshU8s));
+  auto *shift =
+      CmpKernelClass(table, "CSpritePtMeshU8s", sizeof(CSpritePtMeshU8s));
+  auto *i32 = FindType("I32", table), *u8 = FindType("U8", table);
+  auto *heap = CurrentTask()->data_heap;
+  if (!tri || !base || !mesh || !shift)
+    return false;
+  mesh->base_class = base;
+  shift->base_class = base;
+  const struct
+  {
+    const char *name;
+    CHashClass *record, *type;
+    size_t offset;
+    int64_t count = -1;
+  } members[]{
+      {"color", tri, i32, offsetof(CMeshTri, color)},
+      {"nums", tri, i32, offsetof(CMeshTri, nums), 3},
+      {"type", base, u8, offsetof(CSpriteBase, type)},
+      {"vertex_cnt", mesh, i32, offsetof(CSpriteMeshU8s, vertex_cnt)},
+      {"tri_cnt", mesh, i32, offsetof(CSpriteMeshU8s, tri_cnt)},
+      {"u", mesh, u8, sizeof(CSpriteMeshU8s), 0},
+      {"x", shift, i32, offsetof(CSpritePtMeshU8s, x)},
+      {"y", shift, i32, offsetof(CSpritePtMeshU8s, y)},
+      {"z", shift, i32, offsetof(CSpritePtMeshU8s, z)},
+      {"vertex_cnt", shift, i32, offsetof(CSpritePtMeshU8s, vertex_cnt)},
+      {"tri_cnt", shift, i32, offsetof(CSpritePtMeshU8s, tri_cnt)},
+      {"u", shift, u8, sizeof(CSpritePtMeshU8s), 0},
+  };
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    auto *entry =
+        name ? MemberAdd(*member.record, name, *member.type, member.offset)
+             : nullptr;
+    if (!entry) {
+      Free(name);
+      return false;
+    }
+    if (member.count >= 0) {
+      auto *dim =
+          reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+      if (!dim)
+        return false;
+      dim->cnt = member.count;
+      dim->total_cnt = 1;
+      entry->dim.next = dim;
+      entry->dim.total_cnt = member.count;
+      entry->size = member.type->size * member.count;
+    }
+  }
+  auto *sizes =
+      reinterpret_cast<void *>(CmpSysExport("sprite_elem_base_sizes"));
+  return sizes && CmpKernelGlobal(table, "sprite_elem_base_sizes",
+                                  FindType("I64", table), sizes, SPT_TYPES_NUM);
+}
+
 static bool CmpDCData(CHashTable *table)
 {
   auto *color16 = CmpKernelClass(table, "CColorROPU16", sizeof(CColorROPU16));
@@ -1971,6 +2032,12 @@ static bool CmpDCData(CHashTable *table)
   CHashClass *transform_types[]{dc + 1, i64 + 1, i64 + 1, i64 + 1};
   if (!CmpKernelCallback(table, *dc, "transform", offsetof(CDC, transform),
                          *u0, 4, transform_args, transform_types))
+    return false;
+
+  const char *lighting_args[]{"dc", "p1", "p2", "p3", "color"};
+  CHashClass *lighting_types[]{dc + 1, p + 1, p + 1, p + 1, color32};
+  if (!CmpKernelCallback(table, *dc, "lighting", offsetof(CDC, lighting), *u0,
+                         5, lighting_args, lighting_types))
     return false;
 
   auto *wm = CmpKernelClass(table, "CWinMgrGlbls", sizeof(CWinMgrGlbls));
@@ -2667,6 +2734,7 @@ static bool CmpRuntimeHeaders(CHashTable *table)
     HashGenericPtr,
     KeyDevEntryPtr,
     BptPtr,
+    MeshTriPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -2722,6 +2790,7 @@ static bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CHashGeneric", table) + 1,
       FindType("CKeyDevEntry", table) + 1,
       FindType("CBpt", table) + 1,
+      FindType("CMeshTri", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass };
@@ -3502,6 +3571,14 @@ static bool CmpRuntimeHeaders(CHashTable *table)
         {"p4", D3I32Ptr}}},
       {"GrFillPoly3", I64, FF_RET1,
        {{"dc", DCPtr, true}, {"n", I64}, {"poly", D3I32Ptr}}},
+      {"Gr3Mesh",
+       I64,
+       FF_RET1,
+       {{"dc", DCPtr, true},
+        {"vertex_cnt", I64},
+        {"p", D3I32Ptr},
+        {"tri_cnt", I64},
+        {"tri", MeshTriPtr}}},
       {"GrRect3", I64, FF_RET1,
        {{"dc", DCPtr, true}, {"x", I64}, {"y", I64}, {"z", I64}, {"w", I64},
         {"h", I64}}},
@@ -4138,7 +4215,8 @@ static bool CmpFillHash(CHashTable *table)
       {"SPT_TRANSFORM_OFF","6"}, {"SPT_SHIFT","7"}, {"SPT_PT","8"},
       {"SPT_POLYPT","9"}, {"SPT_LINE","10"}, {"SPT_POLYLINE","11"},
       {"SPT_RECT","12"}, {"SPT_FLOOD_FILL","21"}, {"SPT_FLOOD_FILL_NOT","22"},
-      {"SPT_BITMAP","23"}, {"SPT_ARROW","26"},
+      {"SPT_BITMAP","23"}, {"SPT_MESH","24"}, {"SPT_SHIFTABLE_MESH","25"},
+      {"SPT_ARROW","26"},
       {"TEXT_COLS","80"}, {"TEXT_ROWS","60"}, {"TASKf_NONTIMER_RAND","14"},
       {"RLf_VGA","1"}, {"RWF_IN_DOLLAR","1"}, {"RWF_LAST_DOLLAR","2"},
       {"RWF_SHOW_DOLLAR","4"}, {"RWF_SCROLL","8"},
@@ -4405,7 +4483,7 @@ static bool CmpFillHash(CHashTable *table)
          CmpACDictData(table) &&
          CmpTextData(table) &&
          CmpMouseData(table) && CmpPaletteData(table) && CmpDCData(table) &&
-         CmpScrnCastData(table) && CmpMusicData(table) &&
+         CmpSpriteData(table) && CmpScrnCastData(table) && CmpMusicData(table) &&
          CmpSoundEffectFrameData(table) && CmpGodData(table) &&
          CmpMakeSongSettings(table) &&
          CmpTaskSettingsData(table) && CmpMenuData(table, task) &&

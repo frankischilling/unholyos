@@ -1,7 +1,7 @@
 #include "../../Kernel/KernelB.hpp"
 #include "Gr.hpp"
 
-static constexpr uint8_t sprite_elem_base_sizes[SPT_TYPES_NUM]{
+int64_t sprite_elem_base_sizes[SPT_TYPES_NUM]{
     sizeof(CSpriteBase),         // SPT_END
     sizeof(CSpriteColor),        // SPT_COLOR
     sizeof(CSpriteDitherColor),  // SPT_DITHER_COLOR
