@@ -75,31 +75,13 @@ static uint64_t SpriteAngle(const uint8_t *angle)
 bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
              size_t available, bool just_one_elem)
 {
-  constexpr uint32_t supported =
-      (1u << SPT_END) | (1u << SPT_COLOR) | (1u << SPT_DITHER_COLOR) |
-      (1u << SPT_THICK) | (1u << SPT_SHIFT) | (1u << SPT_PT) |
-      (1u << SPT_POLYPT) | (1u << SPT_LINE) | (1u << SPT_POLYLINE) |
-      (1u << SPT_RECT) | (1u << SPT_BITMAP) | (1u << SPT_TRANSFORM_ON) |
-      (1u << SPT_TRANSFORM_OFF) | (1u << SPT_PLANAR_SYMMETRY) |
-      (1u << SPT_ARROW) | (1u << SPT_FLOOD_FILL) | (1u << SPT_FLOOD_FILL_NOT) |
-      (1u << SPT_MESH) | (1u << SPT_SHIFTABLE_MESH) | (1u << SPT_ROTATED_RECT) |
-      (1u << SPT_CIRCLE) | (1u << SPT_ELLIPSE) | (1u << SPT_POLYGON) |
-      (1u << SPT_BSPLINE2) | (1u << SPT_BSPLINE2_CLOSED) |
-      (1u << SPT_BSPLINE3) | (1u << SPT_BSPLINE3_CLOSED);
   constexpr uint32_t flags_3d = DCF_TRANSFORMATION | DCF_SYMMETRY;
   constexpr uint64_t tau = 0x401921FB54442D18;
   if (!elems || !available)
     return false;
-  uint32_t mask = 0;
-  size_t size;
-  if (just_one_elem) {
-    size = SpriteElemSize(elems, available);
-    if (size)
-      mask = 1u << (*elems & SPG_TYPE_MASK);
-  } else {
-    size = SpriteSize(elems, available, &mask);
-  }
-  if (!size || (mask & ~supported))
+  size_t size = just_one_elem ? SpriteElemSize(elems, available)
+                              : SpriteSize(elems, available);
+  if (!size)
     return false;
   uint64_t x = x0, y = y0, z = z0;
   auto old_color = dc.color;
@@ -166,6 +148,22 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
         y += pt.y1;
       } else
         GrPlot3Cpp(&dc, pt.x1 + x, pt.y1 + y, z);
+      break;
+    }
+    case SPT_TEXT:
+    case SPT_TEXT_BOX:
+    case SPT_TEXT_DIAMOND: {
+      CSpritePtStr ps;
+      MemCpy(&ps, elem, sizeof(ps));
+      const auto *s = reinterpret_cast<const char *>(elem + sizeof(ps));
+      auto x1 = x + ps.p.x1, y1 = y + ps.p.y1;
+      if (type == SPT_TEXT) {
+        uint64_t arg = reinterpret_cast<uintptr_t>(s);
+        GrPrint3Cpp(&dc, x1, y1, z, "%s", 1, &arg);
+      } else if (type == SPT_TEXT_BOX)
+        GrTextBox3Cpp(&dc, x1, y1, z, s, 2);
+      else
+        GrTextDiamond3Cpp(&dc, x1, y1, z, s, 2);
       break;
     }
     case SPT_FLOOD_FILL:

@@ -117,6 +117,17 @@ extern "C" CDC *DCExtCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
 
 extern "C" int64_t GrPrintCpp(CDC *dc, int64_t x, int64_t y, const char *fmt,
                               int64_t argc, const uint64_t *argv);
+extern "C" int64_t GrVPrintCpp(CDC *dc, int64_t x, int64_t y, const char *fmt,
+                               int64_t argc, const uint64_t *argv);
+int64_t GrPutS(CDC *dc, int64_t x, int64_t y, const char *s);
+int64_t GrVPutS(CDC *dc, int64_t x, int64_t y, const char *s);
+extern "C" int64_t GrPrint3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
+                               const char *fmt, int64_t argc,
+                               const uint64_t *argv);
+extern "C" bool GrTextBox3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
+                              const char *s, int64_t border);
+extern "C" bool GrTextDiamond3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
+                                  const char *s, int64_t border);
 
 inline uint64_t AbsI64(int64_t n)
 {

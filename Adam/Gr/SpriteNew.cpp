@@ -29,9 +29,9 @@ int64_t sprite_elem_base_sizes[SPT_TYPES_NUM]{
     sizeof(CSpriteMeshU8s),      // SPT_MESH
     sizeof(CSpritePtMeshU8s),    // SPT_SHIFTABLE_MESH
     sizeof(CSpritePtPt),         // SPT_ARROW
-    sizeof(CSpritePt),           // SPT_TEXT
-    sizeof(CSpritePt),           // SPT_TEXT_BOX
-    sizeof(CSpritePt),           // SPT_TEXT_DIAMOND
+    sizeof(CSpritePtStr),        // SPT_TEXT
+    sizeof(CSpritePtStr),        // SPT_TEXT_BOX
+    sizeof(CSpritePtStr),        // SPT_TEXT_DIAMOND
 };
 
 size_t SpriteElemSize(const uint8_t *elem, size_t available)
@@ -93,21 +93,16 @@ size_t SpriteElemSize(const uint8_t *elem, size_t available)
   return extra <= available - base ? base + extra : 0;
 }
 
-size_t SpriteSize(const uint8_t *elems, size_t available, uint32_t *type_mask)
+size_t SpriteSize(const uint8_t *elems, size_t available)
 {
-  uint32_t mask = 0;
   for (size_t pos = 0; elems && pos < available;) {
     auto type = elems[pos] & SPG_TYPE_MASK;
     auto size = SpriteElemSize(elems + pos, available - pos);
     if (!size)
       return 0;
     pos += size;
-    if (type == SPT_END) {
-      if (type_mask)
-        *type_mask = mask;
+    if (type == SPT_END)
       return pos;
-    }
-    mask |= uint32_t{1} << type;
   }
   return 0;
 }

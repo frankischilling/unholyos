@@ -2048,6 +2048,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CWinMgrGlbls",
                                        "CMeshTri",
                                        "CSpriteBase",
+                                       "CSpritePt",
+                                       "CSpritePtStr",
                                        "CSpriteMeshU8s",
                                        "CSpritePtMeshU8s",
                                        "CAUData",
@@ -2069,7 +2071,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 110);
+  static_assert(class_count == 112);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -2155,6 +2157,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 16, "Startup mesh triangle has the wrong size");
           if (name == "CSpriteBase")
             Check(block[8] == 1, "Startup sprite base has the wrong size");
+          if (name == "CSpritePt" || name == "CSpritePtStr")
+            Check(block[8] == 9, "Startup sprite point has the wrong size");
           if (name == "CSpriteMeshU8s")
             Check(block[8] == 9, "Startup mesh header has the wrong size");
           if (name == "CSpritePtMeshU8s")
@@ -7437,10 +7441,14 @@ int main(int argc, char **argv)
   }
   if ((argc == 4 || argc == 5) &&
       (mode == "--sprite-mesh" || mode == "--sprite-mesh-reference" ||
-       mode == "--sprite-curves" || mode == "--sprite-curves-reference")) {
+       mode == "--sprite-curves" || mode == "--sprite-curves-reference" ||
+       mode == "--sprite-text" || mode == "--sprite-text-reference")) {
     const bool reference = mode.ends_with("-reference");
     const bool curves = mode.starts_with("--sprite-curves");
-    const char *probe = curves ? "SpriteCurvesProbe.HC" : "SpriteMeshProbe.HC";
+    const bool sprite_text = mode.starts_with("--sprite-text");
+    const char *probe = sprite_text ? "SpriteTextProbe.HC"
+                        : curves   ? "SpriteCurvesProbe.HC"
+                                   : "SpriteMeshProbe.HC";
     char path[] = "/tmp/unholyos-sprite-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
       return 1;
@@ -7457,7 +7465,9 @@ int main(int argc, char **argv)
           vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference,
           false, false, false, false, false, false, false, false, {}, {},
           0x20000000, {}, CStockStartup::None,
-          curves ? CDesktopTest::SpriteCurves : CDesktopTest::SpriteMesh);
+          sprite_text ? CDesktopTest::SpriteText
+          : curves    ? CDesktopTest::SpriteCurves
+                      : CDesktopTest::SpriteMesh);
       vm.Quit();
       if (argc == 4)
         fs::remove_all(dir);
@@ -8966,6 +8976,7 @@ int main(int argc, char **argv)
               << " --screencast-video[-reference] qemu image.iso [capture-dir]\n"
               << " --sprite-mesh[-reference] qemu image.iso [capture-dir]\n"
               << " --sprite-curves[-reference] qemu image.iso [capture-dir]\n"
+              << " --sprite-text[-reference] qemu image.iso [capture-dir]\n"
               << " --multiproc[-reference] qemu image.iso cpus [capture-dir]\n"
               << "       " << argv[0]
               << " --spline[-reference] qemu image.iso [capture-dir]\n"

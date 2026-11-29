@@ -1472,6 +1472,19 @@ and 512 MiB, the GCC and Clang builds matched all 46,080 canvas bytes.
 The capture SHA-256 was
 `02ea8ea2495f71fac4a959d6d53cb4e20d3ea18a5796d061d1086a88efbeb2c5`.
 
+## Sprite text
+
+`make -j4 test-sprite-text` checks the HolyC calling convention and the
+raster output for horizontal and vertical text, transformed glyphs,
+boxes, and diamonds. The probe also renders all three packed text
+elements through `Sprite3` and checks the null and empty label cases.
+
+`TestBoot --sprite-text-reference` runs the same HolyC probe on the
+pinned TempleOS ISO. Under QEMU 8.2.2 with PC, `qemu64`, one vCPU, and
+512 MiB, the GCC and Clang builds matched the TempleOS return values
+and all 163,840 canvas bytes. The capture SHA-256 was
+`269eaca2455d78cbf3492dcf7ba3b417a833485193afcc005e6c7e0c682789a2`.
+
 ## 2D raster drawing
 
 `make -j4 test BUILD=build/raster` exercises clipping, extents, depth,

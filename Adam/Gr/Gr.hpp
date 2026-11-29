@@ -121,6 +121,11 @@ struct [[gnu::packed]] CSpriteNumPtU8s
   int32_t num, x, y;
 };
 
+struct [[gnu::packed]] CSpritePtStr
+{
+  CSpritePt p;
+};
+
 struct [[gnu::packed]] CSpriteMeshU8s
 {
   uint8_t type;
@@ -154,13 +159,13 @@ static_assert(offsetof(CSpritePtPtAng, angle) == 17 &&
               offsetof(CSpritePtWHAng, angle) == 17 &&
               offsetof(CSpritePtWHAngSides, sides) == 25 &&
               offsetof(CSpriteNumU8s, num) == 1);
+static_assert(sizeof(CSpritePtStr) == 9 && offsetof(CSpritePtStr, p) == 0);
 
 extern int64_t sprite_elem_base_sizes[SPT_TYPES_NUM];
 extern "C" int64_t Gr3MeshCpp(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
                               int64_t tri_cnt, const CMeshTri *tri);
 size_t SpriteElemSize(const uint8_t *elem, size_t available);
-size_t SpriteSize(const uint8_t *elems, size_t available,
-                  uint32_t *type_mask = nullptr);
+size_t SpriteSize(const uint8_t *elems, size_t available);
 bool Sprite3(CDC &dc, int64_t x, int64_t y, int64_t z, const uint8_t *elems,
              size_t available, bool just_one_elem = false);
 

@@ -364,7 +364,7 @@ extern "C" int64_t GrPutCharCpp(CDC *dc, int64_t x, int64_t y, uint8_t ch)
   return 1;
 }
 
-static int64_t GrPutS(CDC *dc, int64_t x, int64_t y, const char *s)
+int64_t GrPutS(CDC *dc, int64_t x, int64_t y, const char *s)
 {
   constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
   int64_t x0 = x, sx = 0, sy = 0, res = 0;
@@ -392,11 +392,46 @@ static int64_t GrPutS(CDC *dc, int64_t x, int64_t y, const char *s)
   return res;
 }
 
+int64_t GrVPutS(CDC *dc, int64_t x, int64_t y, const char *s)
+{
+  constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
+  int64_t y0 = y, res = 0;
+  while (s && *s) {
+    if (*s == '\n') {
+      y = y0;
+      x = uint64_t(x) + FONT_WIDTH;
+      s++;
+    } else if (*s == '\t') {
+      constexpr uint64_t tab = 8 * FONT_HEIGHT;
+      y = uint64_t(y0) +
+          ((uint64_t(y) - y0 + FONT_HEIGHT + tab - 1) & ~(tab - 1));
+      s++;
+    } else if (s[0] == '$' && s[1] == 'S' && (s[2] == 'X' || s[2] == 'Y') &&
+               s[3] == ',' && s[4] && s[5] && (s[4] != '-' || s[6])) {
+      // GrVPutS consumes offset commands without applying them to glyphs.
+      s += 6 + (s[4] == '-');
+    } else {
+      res += GrPutCharCpp(dc, x, y, *s++);
+      y = uint64_t(y) + FONT_HEIGHT;
+    }
+  }
+  return res;
+}
+
 extern "C" int64_t GrPrintCpp(CDC *dc, int64_t x, int64_t y, const char *fmt,
                               int64_t argc, const uint64_t *argv)
 {
   auto *buf = StrPrintJoin(nullptr, fmt, argc, argv);
   auto res = GrPutS(dc, x, y, buf);
+  Free(buf);
+  return res;
+}
+
+extern "C" int64_t GrVPrintCpp(CDC *dc, int64_t x, int64_t y, const char *fmt,
+                               int64_t argc, const uint64_t *argv)
+{
+  auto *buf = StrPrintJoin(nullptr, fmt, argc, argv);
+  auto res = GrVPutS(dc, x, y, buf);
   Free(buf);
   return res;
 }

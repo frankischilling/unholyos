@@ -1811,15 +1811,19 @@ static bool CmpSpriteData(CHashTable *table)
 {
   auto *tri = CmpKernelClass(table, "CMeshTri", sizeof(CMeshTri));
   auto *base = CmpKernelClass(table, "CSpriteBase", sizeof(CSpriteBase));
+  auto *pt = CmpKernelClass(table, "CSpritePt", sizeof(CSpritePt));
+  auto *pt_str = CmpKernelClass(table, "CSpritePtStr", sizeof(CSpritePtStr));
   auto *mesh = CmpKernelClass(table, "CSpriteMeshU8s", sizeof(CSpriteMeshU8s));
   auto *shift =
       CmpKernelClass(table, "CSpritePtMeshU8s", sizeof(CSpritePtMeshU8s));
   auto *i32 = FindType("I32", table), *u8 = FindType("U8", table);
   auto *heap = CurrentTask()->data_heap;
-  if (!tri || !base || !mesh || !shift)
+  if (!tri || !base || !pt || !pt_str || !mesh || !shift)
     return false;
   mesh->base_class = base;
   shift->base_class = base;
+  pt->base_class = base;
+  pt_str->base_class = pt;
   const struct
   {
     const char *name;
@@ -1830,6 +1834,9 @@ static bool CmpSpriteData(CHashTable *table)
       {"color", tri, i32, offsetof(CMeshTri, color)},
       {"nums", tri, i32, offsetof(CMeshTri, nums), 3},
       {"type", base, u8, offsetof(CSpriteBase, type)},
+      {"x1", pt, i32, offsetof(CSpritePt, x1)},
+      {"y1", pt, i32, offsetof(CSpritePt, y1)},
+      {"st", pt_str, u8, sizeof(CSpritePtStr), 0},
       {"vertex_cnt", mesh, i32, offsetof(CSpriteMeshU8s, vertex_cnt)},
       {"tri_cnt", mesh, i32, offsetof(CSpriteMeshU8s, tri_cnt)},
       {"u", mesh, u8, sizeof(CSpriteMeshU8s), 0},
@@ -3593,6 +3600,22 @@ static bool CmpRuntimeHeaders(CHashTable *table)
        {{"dc", DCPtr, true}, {"x", I64}, {"y", I64}, {"ch", U8}}},
       {"GrPrint", I64, FF_DOT_DOT_DOT,
        {{"dc", DCPtr, true}, {"x", I64}, {"y", I64}, {"fmt", U8Ptr}}},
+      {"GrVPrint", I64, FF_DOT_DOT_DOT,
+       {{"dc", DCPtr, true}, {"x", I64}, {"y", I64}, {"fmt", U8Ptr}}},
+      {"GrPutChar3", Bool, FF_RET1,
+       {{"dc", DCPtr, true}, {"x", I64}, {"y", I64}, {"z", I64}, {"ch", U8}}},
+      {"GrPrint3", I64, FF_DOT_DOT_DOT,
+       {{"dc", DCPtr, true}, {"x", I64}, {"y", I64}, {"z", I64},
+        {"fmt", U8Ptr}}},
+      {"GrVPrint3", I64, FF_DOT_DOT_DOT,
+       {{"dc", DCPtr, true}, {"x", I64}, {"y", I64}, {"z", I64},
+        {"fmt", U8Ptr}}},
+      {"GrTextBox3", Bool, FF_RET1,
+       {{"dc", DCPtr, true}, {"x1", I64}, {"y1", I64}, {"z1", I64},
+        {"s", U8Ptr}, {"border", I64, true, 2}}},
+      {"GrTextDiamond3", Bool, FF_RET1,
+       {{"dc", DCPtr, true}, {"x1", I64}, {"y1", I64}, {"z1", I64},
+        {"_s", U8Ptr}, {"border", I64, true, 2}}},
       {"PressAKey", I64, FF_RET1, {}},
       {"DCSymmetrySet", Bool, FF_RET1,
        {{"dc", DCPtr, true}, {"x1", I64}, {"y1", I64}, {"x2", I64},
@@ -4220,7 +4243,8 @@ static bool CmpFillHash(CHashTable *table)
       {"SPT_BSPLINE3_CLOSED","20"}, {"SPT_FLOOD_FILL","21"},
       {"SPT_FLOOD_FILL_NOT","22"},
       {"SPT_BITMAP","23"}, {"SPT_MESH","24"}, {"SPT_SHIFTABLE_MESH","25"},
-      {"SPT_ARROW","26"},
+      {"SPT_ARROW","26"}, {"SPT_TEXT","27"}, {"SPT_TEXT_BOX","28"},
+      {"SPT_TEXT_DIAMOND","29"},
       {"TEXT_COLS","80"}, {"TEXT_ROWS","60"}, {"TASKf_NONTIMER_RAND","14"},
       {"RLf_VGA","1"}, {"RWF_IN_DOLLAR","1"}, {"RWF_LAST_DOLLAR","2"},
       {"RWF_SHOW_DOLLAR","4"}, {"RWF_SCROLL","8"},

@@ -169,7 +169,7 @@ enum class CDesktopTest {
   ExtendedASCII, MouseGrid,
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
-  ScreenCastVideo, MultiProc, SpriteMesh, SpriteCurves,
+  ScreenCastVideo, MultiProc, SpriteMesh, SpriteCurves, SpriteText,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -1788,6 +1788,29 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::SpriteText) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteTextProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/SpriteTextProbe.HC");0;)hc");
+    const auto result = visible(wait_text("GRTEXT "));
+    Check(result.find("GRTEXT FF 8 20480") != std::string::npos,
+          ("Sprite text ABI or return values differ from TempleOS\n" + result)
+              .c_str());
+    constexpr size_t frame_size = 160 * 128, pixels = 8 * frame_size;
+    const auto fields = addresses("TEXTBUF ", {pixels, 8, 8});
+    const auto bitmap = dir / "sprite-text.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(pixels) +
+               R"(,"filename":")" + bitmap.string() + R"("}})");
+    constexpr uint32_t expected[]{0xC22B3FC0, 0x76A7B396, 0x08A2F7DC,
+                                  0x61C724D6, 0x03AB0000, 0xF2414248,
+                                  0xADF8A374, 0xD662EB64};
+    CheckSpriteFrames(FileRead(bitmap), frame_size, expected);
+    cmd("Free(text_buf);");
+    std::cout << "Rendered packed text and called the HolyC graphics text APIs\n";
+    return;
+  }
   if (desktop == CDesktopTest::SpriteCurves) {
     if (reference)
       upload(fs::absolute("Linux/Fixtures/SpriteCurvesProbe.HC"), true);
