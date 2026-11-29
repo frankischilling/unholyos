@@ -49,6 +49,7 @@ Demo/Graphics/SpritePut.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Graphics/SpritePutExt.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Graphics/3DPoly.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Graphics/Box.HC -text whitespace=cr-at-eol,-blank-at-eol
+Demo/Graphics/Doodle.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Symmetry.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/PullDownMenu.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Graphics/CommonAncestor.HC -text whitespace=cr-at-eol,-blank-at-eol

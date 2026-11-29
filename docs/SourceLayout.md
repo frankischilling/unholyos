@@ -2757,6 +2757,21 @@ every document recalculation.
 and `PopUpCancelOk` from `Adam/DolDoc/DocPopUp.HC`. The buttons and
 optional header and footer are placed in a document passed to `PopUpMenu`.
 
+`Adam/DolDoc/DocGr.cpp` ports Terry A. Davis's palette, lighting, transform,
+and dither dialogs from `Adam/DolDoc/DocGr.HC`. The palettes keep their
+DolDoc options, return values, and lighting flags. The compiler registers
+the 72-byte `CTransformForm` with the original field names and formats.
+`PopUpTransform` applies scale, Z/Y/X rotations, and translation to the
+32.32 matrix. Cancel leaves the caller's matrix intact. As in the reference,
+the form allocation stays on the caller's heap.
+
+The dither dialog draws the 17-by-17 grid in a popup task. It uses
+`DitherFrame` to place the swatches after the header, returns the two palette
+indices on mouse release, and restores the task settings on selection or
+escape. `make test-doc-graphics` drives the dialogs and checks their results
+under QEMU. It also runs Terry A. Davis's original `Demo/Graphics/Doodle.HC`
+from the pinned tree and draws with a color chosen through the palette.
+
 `Adam/DolDoc/DocPutKey.cpp` dispatches F1 and Shift-F1 to `Ed` using
 the same Help Index and About TempleOS paths as `DocPutKey.HC`.
 `Ed` and `PopUpEd` live in `DocEd.cpp`. `DocLink.cpp` resolves

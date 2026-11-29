@@ -201,7 +201,8 @@ struct CModuleFile
 
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
-  None, Progress, HostDisc, Debugger, UnhandledException, KeyboardShortcuts, KeyboardCallbacks,
+  None, Progress, HostDisc, DocGraphics, Debugger, UnhandledException,
+  KeyboardShortcuts, KeyboardCallbacks,
   ExtendedASCII, MouseGrid,
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
@@ -509,8 +510,7 @@ struct CCharacterGraphicsTest
     return result;
   }
 
-  void click_cell(size_t index, const std::array<uint64_t, 3> &mouse) {
-    const int64_t x = (index % 81) * 8 + 4, y = (index / 81) * 8 + 4;
+  void move_pointer(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse) {
     bool reached = false;
     for (unsigned i = 0; i < 90; i++) {
       const auto coords = ReadPhysical<2>(vm, mouse[0]);
@@ -525,14 +525,28 @@ struct CCharacterGraphicsTest
     }
     Check(reached, "Mouse did not reach the DolDoc entry");
     std::this_thread::sleep_for(100ms);
-    for (bool down : {true, false}) {
-      MouseButton(vm, "left", down);
-      unsigned i = 0;
-      while (bool(ReadPhysical<1>(vm, mouse[1], 'b')[0]) != down && ++i < 100)
-        std::this_thread::sleep_for(25ms);
-      Check(i < 100, "Mouse button state did not change");
-      std::this_thread::sleep_for(down ? 180ms : 400ms);
-    }
+  }
+
+  void pointer_button(bool down, const std::array<uint64_t, 3> &mouse,
+                      bool right = false) {
+    MouseButton(vm, right ? "right" : "left", down);
+    unsigned i = 0;
+    while (bool(ReadPhysical<1>(vm, mouse[right ? 2 : 1], 'b')[0]) != down &&
+           ++i < 100)
+      std::this_thread::sleep_for(25ms);
+    Check(i < 100, "Mouse button state did not change");
+    std::this_thread::sleep_for(down ? 180ms : 400ms);
+  }
+
+  void click_pixel(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,
+                   bool right = false) {
+    move_pointer(x, y, mouse);
+    pointer_button(true, mouse, right);
+    pointer_button(false, mouse, right);
+  }
+
+  void click_cell(size_t index, const std::array<uint64_t, 3> &mouse) {
+    click_pixel((index % 81) * 8 + 4, (index / 81) * 8 + 4, mouse);
   }
 
   void pane_links() {
@@ -653,6 +667,7 @@ struct CCharacterGraphicsTest
   }
 
   void RunDesktop();
+  void RunDocGraphics();
   void RunPrograms();
   void RunGames();
 };

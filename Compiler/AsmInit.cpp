@@ -508,6 +508,7 @@ static bool CmpFillHash(CHashTable *table)
       {"VM_QEMU", "3"}, {"VM_VIRTUALBOX", "4"},
       {"RR_UNREGISTER", "-1"}, {"RR_REGISTER", "0"}, {"RR_REREGISTER", "1"},
       {"DOCM_CANCEL", "-1"},
+      {"DOC_DFT", "(-2147483648)"},
       {"DOF_DONT_HOME", "4"}, {"DOF_WIN_MAX", "8"}, {"DOF_DONT_TEXT_ATTR", "16"},
       {"DOF_DONT_WINMGR_SYNC", "32"}, {"DOF_DONT_SHOW", "64"},
       {"EDf_BAIL", "8"}, {"EDf_COLLAPSE", "9"}, {"EDf_UNCOLLAPSE", "10"},

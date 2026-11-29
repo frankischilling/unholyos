@@ -1,4 +1,5 @@
 #include "../Kernel/KernelB.hpp"
+#include "../Adam/DolDoc/DocGr.hpp"
 #include "../Adam/Ctrls/CtrlsBttn.hpp"
 #include "../Adam/God/GodBible.hpp"
 #include "../Adam/God/GodSong.hpp"
@@ -89,6 +90,43 @@ static bool CmpMemberFormat(CMemberLst &member, const char *format,
   meta->flags = MLMF_IS_STR;
   meta->user_data = reinterpret_cast<uintptr_t>(StrNew(format, heap));
   return meta->str && meta->user_data;
+}
+
+static bool CmpTransformFormData(CHashTable *table)
+{
+  auto *cls=CmpKernelClass(table,"CTransformForm",sizeof(CTransformForm));
+  auto *f64=FindType("F64",table);
+  if (!cls || !f64)
+    return false;
+  auto *heap=CurrentTask()->data_heap;
+  const struct
+  {
+    const char *name;
+    size_t offset;
+    const char *format;
+  } fields[]{
+    {"x_scale",offsetof(CTransformForm,x_scale),"$DA-TRM,A=\"X Scale :%12.6f\"$\n"},
+    {"y_scale",offsetof(CTransformForm,y_scale),"$DA-TRM,A=\"Y Scale :%12.6f\"$\n"},
+    {"z_scale",offsetof(CTransformForm,z_scale),"$DA-TRM,A=\"Z Scale :%12.6f\"$\n"},
+    {"\xE9_z",offsetof(CTransformForm,theta_z),
+      "\nAngles are in degrees\n$DA-TRM,A=\"Z-Axis  :%12.6f\"$\n"},
+    {"\xE9_y",offsetof(CTransformForm,theta_y),"$DA-TRM,A=\"Y-Axis  :%12.6f\"$\n"},
+    {"\xE9_x",offsetof(CTransformForm,theta_x),"$DA-TRM,A=\"X-Axis  :%12.6f\"$\n"},
+    {"x_offset",offsetof(CTransformForm,x_offset),"\n$DA-TRM,A=\"X Offset:%12.6f\"$\n"},
+    {"y_offset",offsetof(CTransformForm,y_offset),"$DA-TRM,A=\"Y Offset:%12.6f\"$\n"},
+    {"z_offset",offsetof(CTransformForm,z_offset),"$DA-TRM,A=\"Z Offset:%12.6f\"$\n"},
+  };
+  for (const auto &field:fields) {
+    auto *name=StrNew(field.name,heap);
+    auto *member=name ? MemberAdd(*cls,name,*f64,field.offset) : nullptr;
+    if (!member) {
+      Free(name);
+      return false;
+    }
+    if (!CmpMemberFormat(*member,field.format,heap))
+      return false;
+  }
+  return true;
 }
 
 static bool CmpInsRegData(CHashTable *table)
@@ -1392,7 +1430,8 @@ bool CmpAdamRecords(CHashTable *table, CHashClass *task)
          CmpSndWaveCtrlData(table) && CmpSoundEffectFrameData(table) && CmpGodData(table) &&
          CmpMakeSongSettings(table) &&
          CmpTaskSettingsData(table) && CmpMenuData(table, task) &&
-         CmpCtrlData(table, task) && CmpInsRegData(table) &&
+         CmpCtrlData(table, task) && CmpTransformFormData(table) &&
+         CmpInsRegData(table) &&
          CmpProgressData(table) &&
          CmpClassReportData(table, *task);
 }
