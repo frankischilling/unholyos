@@ -289,6 +289,8 @@ extern "C" uint32_t sys_ctrl_alt_flags;
 extern "C" void BreakCpp();
 CTask *BreakFocusUser(CTask *next);
 bool WinMgrInit();
+bool WallPaperInit();
+extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf);
 bool WinInit();
 extern uint64_t sys_font_std[256],sys_font_cyrillic[256];
 void WinDerivedValsUpdate(CTask *task);
@@ -306,6 +308,7 @@ extern "C" void GrPaletteSetCpp(const CBGR48 *bgr48);
 extern "C" void PutExceptCpp(uint8_t catch_it);
 extern "C" uint8_t *MAllocCpp(size_t size, void *mem_task);
 extern "C" uint8_t *CAllocCpp(size_t size, void *mem_task);
+extern "C" uint8_t *ACAllocCpp(size_t size);
 extern "C" uint8_t *MAllocIdentCpp(const void *src, void *mem_task);
 extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
                                  uint64_t count, uint64_t date, uint64_t attr);

@@ -73,6 +73,7 @@ void _BIT_FIELD_EXT_U32(), _BIT_FIELD_OR_U32();
 void _MEMCPY(), _MEMSET(), _MEMSET_U16(), _MEMSET_U32(), _MEMSET_I64(), _MEMCMP();
 void _MALLOC(), _FREE(), _MHEAP_CTRL(), _MSIZE(), _MSIZE2();
 void CAllocHC(), MAllocIdentHC(), StrNewHC(), AStrNewHC();
+void ACAllocHC(), TaskDerivedValsUpdateHC();
 void _STRCMP(), _STRCPY(), _STRIMATCH(), StrOccHC();
 void TO_UPPER(), _STRICMP(), _STRNCMP(), _STRNICMP();
 void _STRMATCH(), Spaces2TabsHC(), StrUtilHC(), StrFirstOccHC(), StrFirstRemHC();
@@ -691,6 +692,10 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
   COMPILER_BIND(LexExceptReport);
 #undef COMPILER_BIND
 
+  auto cmp_addr = CompilerExport(module, "cmp", sizeof(CCmpGlbls), payload);
+  if (cmp_addr % alignof(CCmpGlbls))
+    return false;
+  imports.cmp = reinterpret_cast<const CCmpGlbls *>(cmp_addr);
   auto address = CompilerExport(module, "__unholyos_compiler.CInitStatus",
                                 sizeof(int64_t), payload);
   if (!address || address % alignof(int64_t) ||
@@ -1020,6 +1025,8 @@ bool LoadKernel(CTask &task)
       {"_MSIZE2", reinterpret_cast<uintptr_t>(_MSIZE2)},
       {"MSize2", reinterpret_cast<uintptr_t>(_MSIZE2)},
       {"CAlloc", reinterpret_cast<uintptr_t>(CAllocHC)},
+      {"ACAlloc", reinterpret_cast<uintptr_t>(ACAllocHC)},
+      {"TaskDerivedValsUpdate", reinterpret_cast<uintptr_t>(TaskDerivedValsUpdateHC)},
       {"MAllocIdent", reinterpret_cast<uintptr_t>(MAllocIdentHC)},
       {"StrNew", reinterpret_cast<uintptr_t>(StrNewHC)},
       {"AStrNew", reinterpret_cast<uintptr_t>(AStrNewHC)},

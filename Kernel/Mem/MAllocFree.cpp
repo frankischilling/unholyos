@@ -189,6 +189,11 @@ extern "C" uint8_t *CAllocCpp(size_t size, void *mem_task)
   return CAlloc(size, MemTaskHeap(mem_task));
 }
 
+extern "C" uint8_t *ACAllocCpp(size_t size)
+{
+  return CAllocCpp(size, adam_task);
+}
+
 extern "C" void FreeCpp(void *ptr)
 {
   Free(ptr);

@@ -554,6 +554,34 @@ inline void CCharacterGraphicsTest::RunPrograms()
             ("Failed video writes damaged the recording\n" + visible(failure)).c_str());
       std::cout << "Preserved the video base and inputs after failed writes\n";
     }
+    vm.ResetDeadline(45s);
+    cmd(R"("WPF %X %X %X\n",&sys_focus_task,Fs,sys_winmgr_task;)");
+    auto [focus, previous, manager] = addresses("WPF ", {8, sizeof(CTask), sizeof(CTask)});
+    cmd(R"("WPM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+    auto mouse = addresses("WPM ", {16, 1, 1});
+    cmd("WinVert(2,20);WinVert(2,20,Fs->last_task);");
+    wait([&](const Cells &cells) {
+      auto screen = visible(cells);
+      auto top = std::string_view(screen).substr(0, 80);
+      return top.find("FPS:") != std::string_view::npos &&
+             top.find(" Mem:") != std::string_view::npos &&
+             top.substr(40, 4) == " CPU" && (cells[0] >> 8) == 0x1F &&
+             screen.find("ProgressBars:") != std::string::npos &&
+             screen.find("ContextSwaps/s:") != std::string::npos &&
+             screen.find("___Lines___ ___Reads___") != std::string::npos;
+    }, "Wallpaper did not draw its status rows");
+    snapshot("wallpaper");
+    click_cell(58 * 81 + 77, mouse);
+    wait([&](const Cells &) {
+      auto task = ReadPhysical<1>(vm, focus)[0];
+      constexpr auto ready = TASKF_IDLE | TASKF_CMD_LINE_PMT;
+      return task != previous && task != manager &&
+             in_memory(task, sizeof(CTask)) &&
+             (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags), 'w')[0] &
+              ready) == ready;
+    }, "Term did not open a command prompt");
+    snapshot("wallpaper-terminal");
+    std::cout << "Wallpaper showed system status and Term opened a new terminal\n";
     return;
   }
   if (desktop == CDesktopTest::NativeSourceMap) {

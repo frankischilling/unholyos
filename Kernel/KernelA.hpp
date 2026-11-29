@@ -1743,7 +1743,7 @@ struct CBpt
 static_assert(sizeof(CBpt) == 24 && offsetof(CBpt, addr) == 8 &&
               offsetof(CBpt, val) == 16);
 
-constexpr uint32_t TASKF_KILL_TASK = 1 << 1, TASKF_SUSPENDED = 1 << 2,
+constexpr uint32_t TASKF_TASK_LOCK = 1 << 0, TASKF_KILL_TASK = 1 << 1, TASKF_SUSPENDED = 1 << 2,
                    TASKF_IDLE = 1 << 3, TASKF_CMD_LINE_PMT = 1 << 4,
                    TASKF_INPUT_FILTER_TASK = 1 << 5, TASKF_FILTER_INPUT = 1 << 6,
                    TASKF_HAS_SONG = 1 << 7, TASKF_DISABLE_BPTS = 1 << 8,

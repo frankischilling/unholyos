@@ -1,3 +1,4 @@
+#include "../Adam/Ctrls/CtrlsA.hpp"
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Compiler/CompilerA.hpp"
 
@@ -233,6 +234,23 @@ extern "C" uint64_t TaskValidateCpp(CTask *task)
   auto addr = reinterpret_cast<uintptr_t>(task);
   return addr && addr <= INT32_MAX && task->addr == task &&
          __atomic_load_n(&task->task_signature, __ATOMIC_ACQUIRE) == TASK_SIGNATURE_VAL;
+}
+
+extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf)
+{
+  if (!task)
+    task = CurrentTask();
+  auto flags = GetRFlags();
+  asm volatile("cli" ::: "memory");
+  while (__atomic_fetch_or(&task->task_flags, TASKF_TASK_LOCK, __ATOMIC_ACQUIRE) &
+         TASKF_TASK_LOCK)
+    asm volatile("pause");
+  WinDerivedValsUpdate(task);
+  CtrlsUpdate(task);
+  if (update_z_buf && (task->display_flags & DISPLAYF_SHOW))
+    __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1, __ATOMIC_RELAXED);
+  __atomic_fetch_and(&task->task_flags, ~TASKF_TASK_LOCK, __ATOMIC_RELEASE);
+  SetRFlags(flags);
 }
 
 bool KillTask(CTask *task, bool wait)

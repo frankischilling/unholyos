@@ -182,6 +182,8 @@ GLOBAL CPURepHC,MPCPURepEntry,PCIRepHC,MemBIOSRepHC,MemPageRepHC
 EXTERN CPURep,MPCPURep,PCIRep,MemBIOSRep,MemPageRep
 GLOBAL tSHC,BusyHC,SleepUntilHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
 GLOBAL BlinkHC
+GLOBAL WallPaperHC,DrawTermBttnHC,LeftClickTermBttnHC
+GLOBAL ACAllocHC,TaskDerivedValsUpdateHC
 GLOBAL ScrnCastHC,SndRstHC,BeepHC,MuteHC,IsMuteHC,SilentHC,IsSilentHC
 GLOBAL GR2MVHC,SndShiftHC,AUWriteHC
 GLOBAL SndTaskEndCBHC,tMHC,BeatHC,MusicSetOctaveHC,MusicSetMeterHC,MusicSetNoteLenHC
@@ -510,6 +512,8 @@ EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
 EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp
 EXTERN tSCpp,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN BlinkCpp
+EXTERN WallPaper,DrawTermBttn,LeftClickTermBttn
+EXTERN ACAllocCpp,TaskDerivedValsUpdateCpp
 EXTERN ScrnCastCpp,SndRstCpp,BeepCpp,MuteCpp,IsMuteCpp,SilentCpp,IsSilentCpp
 EXTERN GR2MVCpp,SndShiftCpp,AUWriteCpp
 EXTERN SawCpp,FullSawCpp,CawCpp,FullCawCpp,TriCpp,FullTriCpp
@@ -1250,6 +1254,11 @@ HOLYC_CPP MemBIOSRepHC,MemBIOSRep,0
 HOLYC_CPP MemPageRepHC,MemPageRep,0
 HOLYC_CPP tSHC,tSCpp,0
 HOLYC_CPP BlinkHC,BlinkCpp,1
+HOLYC_CPP WallPaperHC,WallPaper,1
+HOLYC_CPP DrawTermBttnHC,DrawTermBttn,2
+HOLYC_CPP LeftClickTermBttnHC,LeftClickTermBttn,4
+HOLYC_CPP ACAllocHC,ACAllocCpp,1
+HOLYC_CPP TaskDerivedValsUpdateHC,TaskDerivedValsUpdateCpp,2
 HOLYC_CPP BusyHC,BusyCpp,1
 HOLYC_CPP SleepUntilHC,SleepUntilCpp,1
 HOLYC_CPP SleepHC,SleepCpp,1
