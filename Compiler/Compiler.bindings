@@ -1,6 +1,7 @@
 entry CInitHC
 export CInitStatus __unholyos_compiler.CInitStatus
 export internal_types_table internal_types_table
+export cmp cmp
 
 export CmpHC Cmp
 export ExePutSHC ExePutS
@@ -97,6 +98,8 @@ import native _Z7HashDelP5CHash __unholyos_sysv.HashDel
 import native _Z8HashFindPKcP10CHashTablejm __unholyos_sysv.HashFind
 import native _Z11QSortNativePvlmPFlPKvS1_E __unholyos_sysv.QSortNative
 
+import data SYS_CODE_BP SYS_CODE_BP
+import data SYS_DATA_BP SYS_DATA_BP
 import data SYS_RUN_LEVEL SYS_RUN_LEVEL
 import data adam_task adam_task
 import data blkdev blkdev

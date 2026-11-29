@@ -155,6 +155,7 @@ constexpr std::string_view compiler_public_names[]{
 constexpr std::string_view compiler_status_name =
     "__unholyos_compiler.CInitStatus";
 constexpr std::string_view compiler_types_name = "internal_types_table";
+constexpr std::string_view compiler_glbls_name = "cmp";
 
 // TempleOS Compiler/CInit.HC fields and names, Terry A. Davis.
 // C++ initializes the unused name bytes to zero.
@@ -414,7 +415,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 53 && data_imports == 34 &&
+  Check(native_imports == 53 && data_imports == 36 &&
+            import_names.contains("SYS_CODE_BP") &&
+            import_names.contains("SYS_DATA_BP") &&
             import_names.contains("god") &&
             import_names.contains("__unholyos_sysv.AdamErrCpp") &&
             import_names.contains("__unholyos_sysv.DefineLstLoadCpp") &&
@@ -430,13 +433,22 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             !import_names.contains("__unholyos_sysv.F64PowerBits"),
         "Compiler native or data import contract differs");
   std::set<std::string> expected_exports{std::string(compiler_status_name),
-                                         std::string(compiler_types_name)};
+                                         std::string(compiler_types_name),
+                                         std::string(compiler_glbls_name)};
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));
   for (auto name : compiler_public_names)
     expected_exports.emplace(name);
   Check(export_names == expected_exports,
         "Compiler native, HolyC, or data export contract differs");
+  const auto globals = std::find_if(records.begin(), records.end(),
+      [](const auto &record) { return record.type == 16 &&
+                                    record.name == compiler_glbls_name; });
+  const auto payload = ReadLE(expected, 16, 8) - 32;
+  Check(globals != records.end() && !(globals->value & 7) &&
+            globals->value <= payload && payload - globals->value >= 536 &&
+            ReadLE(expected, 32 + globals->value + 528, 8) == 0,
+        "Compiler line counter is outside the image or starts nonzero");
   CompilerInternalTypesOffset(expected, records);
   expected = CompilerVariant(std::move(expected), phase);
   Check(ReadLE(disc, file, 2) == 0x800 && !expected.empty() &&

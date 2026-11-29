@@ -179,7 +179,8 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
                                     const std::array<bool, 2> &native_maps,
                                     std::vector<CNativeSourceMap> &maps)
 {
-  uint64_t used = 0, count = 0;
+  uint64_t used = 0;
+  std::set<uint64_t> seen_entries;
   std::array<uint64_t, 2> map_count{};
   bool kernel = false, hash_del = false, hash_src = false, put_str = false;
   std::array<bool, std::size(system_defines)> system_seen{};
@@ -198,7 +199,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
     auto buckets = ReadPhysical<64>(vm, table_body + i * 8);
     for (size_t j = 0; j < buckets.size(); j++) {
       for (uint64_t addr = buckets[j]; addr;) {
-        Check(++count <= 1024 && addr >= 16, "Bad boot hash chain");
+        Check(addr >= 16 && seen_entries.insert(addr).second, "Bad boot hash chain");
         auto entry = ReadPhysical<11>(vm, addr - 16);
         auto type = static_cast<uint32_t>(entry[4]);
         bool module = type == 0x01004000;
@@ -566,10 +567,11 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CCPU",
                                        "CTaskDying",
                                        "CTSS",
+                                       "CCmpGlbls",
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 126);
+  static_assert(class_count == 127);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -624,6 +626,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           const auto block = ReadPhysical<80>(vm, address);
           if (name == "CProgress")
             Check(block[8] == 80, "Startup CProgress record has the wrong size");
+          if (name == "CCmpGlbls")
+            Check(block[8] == 536, "Startup CCmpGlbls record has the wrong size");
           if (name == "CDocEntryBase")
             Check(block[8] == 88, "Startup CDocEntryBase record has the wrong size");
           if (name == "CDbgInfo")

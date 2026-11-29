@@ -187,6 +187,7 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
     case DOCT_NEW_LINE:
       file.line_start = reinterpret_cast<const char *>(base->next);
       file.line_num = int64_t{base->y} + 2;
+      __atomic_add_fetch(&cmp.compiled_lines, 1, __ATOMIC_RELAXED);
       return '\n';
     case DOCT_TAB:
       file.line_num = int64_t{base->y} + 1;
@@ -265,6 +266,7 @@ int64_t LexGetChar(CCmpCtrl &cc)
       continue;
     if (ch == '\n' && !(file->flags & LFSF_DOC)) {
       ++file->line_num;
+      __atomic_add_fetch(&cmp.compiled_lines, 1, __ATOMIC_RELAXED);
       file->line_start = cc.cur_buf_ptr;
     } else if (ch == CH_SHIFT_SPACE) {
       ch = ' ';
