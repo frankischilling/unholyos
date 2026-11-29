@@ -347,6 +347,97 @@ extern "C" void Sprite3BCpp(CDC *dc, int64_t x, int64_t y, int64_t z,
       (dc->flags & ~DCF_TRANSFORMATION) | (old_flags & DCF_TRANSFORMATION);
 }
 
+extern "C" void Sprite3Mat4x4BCpp(CDC *dc, int64_t x, int64_t y, int64_t z,
+                                  const uint8_t *elems, const int64_t *m)
+{
+  if (!dc)
+    dc = gr.dc;
+  if (!dc || !m)
+    return;
+  int64_t r[16], new_m[16];
+  auto *old_r = dc->r;
+  auto old_flags = dc->flags & DCF_TRANSFORMATION;
+  MemCpy(new_m, m, sizeof(new_m));
+  dc->flags |= DCF_TRANSFORMATION;
+  Mat4x4TranslationAddCpp(new_m, x, y, z);
+  dc->r = Mat4x4MulMat4x4EquCpp(r, old_r, new_m);
+  Sprite3(*dc, 0, 0, 0, elems, INT64_MAX);
+  dc->r = old_r;
+  dc->flags = (dc->flags & ~DCF_TRANSFORMATION) | old_flags;
+}
+
+extern "C" void Sprite3XBCpp(CDC *dc, int64_t x, int64_t y, int64_t z,
+                              const uint8_t *elems, uint64_t angle)
+{
+  int64_t r[16];
+  Mat4x4IdentEquCpp(r);
+  Mat4x4RotXCpp(r, angle);
+  Sprite3Mat4x4BCpp(dc, x, y, z, elems, r);
+}
+
+extern "C" void Sprite3YBCpp(CDC *dc, int64_t x, int64_t y, int64_t z,
+                              const uint8_t *elems, uint64_t angle)
+{
+  int64_t r[16];
+  Mat4x4IdentEquCpp(r);
+  Mat4x4RotYCpp(r, angle);
+  Sprite3Mat4x4BCpp(dc, x, y, z, elems, r);
+}
+
+extern "C" void Sprite3ZBCpp(CDC *dc, int64_t x, int64_t y, int64_t z,
+                              const uint8_t *elems, uint64_t angle)
+{
+  int64_t r[16];
+  Mat4x4IdentEquCpp(r);
+  Mat4x4RotZCpp(r, angle);
+  Sprite3Mat4x4BCpp(dc, x, y, z, elems, r);
+}
+
+extern "C" void SpriteExtentsCpp(const uint8_t *elems, int64_t *min_x,
+                                  int64_t *max_x, int64_t *min_y,
+                                  int64_t *max_y)
+{
+  constexpr int64_t origin = INT32_MAX / 2;
+  auto *dc = DCNewCpp(INT32_MAX, INT32_MAX, nullptr, true);
+  int64_t x1 = INT64_MAX, x2 = INT64_MIN, y1 = INT64_MAX, y2 = INT64_MIN;
+  if (dc) {
+    DCExtentsInitCpp(dc);
+    Sprite3(*dc, origin, origin, origin, elems, INT64_MAX);
+    x1 = dc->min_x;
+    x2 = dc->max_x;
+    y1 = dc->min_y;
+    y2 = dc->max_y;
+    if (x1 <= x2) {
+      x1 -= origin;
+      x2 -= origin;
+    }
+    if (y1 <= y2) {
+      y1 -= origin;
+      y2 -= origin;
+    }
+  }
+  if (min_x)
+    *min_x = x1;
+  if (max_x)
+    *max_x = x2;
+  if (min_y)
+    *min_y = y1;
+  if (max_y)
+    *max_y = y2;
+  DCDelCpp(dc);
+}
+
+extern "C" CDC *Sprite2DCCpp(const uint8_t *elems)
+{
+  int64_t min_x, max_x, min_y, max_y;
+  SpriteExtentsCpp(elems, &min_x, &max_x, &min_y, &max_y);
+  auto *res = DCNewCpp(uint64_t(max_x) - min_x + 1,
+                      uint64_t(max_y) - min_y + 1, nullptr, false);
+  if (res)
+    Sprite3(*res, 0 - uint64_t(min_x), 0 - uint64_t(min_y), 0, elems, INT64_MAX);
+  return res;
+}
+
 extern "C" CDocEntryBase *DocSpriteCpp(CDoc *doc, const uint8_t *elems,
                                        const char *fmt)
 {

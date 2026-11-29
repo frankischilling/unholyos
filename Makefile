@@ -279,6 +279,9 @@ SPRITE_CURVES_PROBE := Linux/Fixtures/SpriteCurvesProbe.HC
 SPRITE_CURVES_TEST_ISO := $(BUILD)/sprite-curves-test.iso
 SPRITE_TEXT_PROBE := Linux/Fixtures/SpriteTextProbe.HC
 SPRITE_TEXT_TEST_ISO := $(BUILD)/sprite-text-test.iso
+SPRITE_GEOMETRY_PROBE := Linux/Fixtures/SpriteGeometryProbe.HC
+SPRITE_GEOMETRY_TEST_ISO := $(BUILD)/sprite-geometry-test.iso
+SPRITE_EXTENTS_DEMO := Demo/Graphics/Extents.HC
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
@@ -321,7 +324,7 @@ CMP_PROBES := $(addprefix Linux/Fixtures/,CmpProbeRunner.HC CmpProbe.PRJ CmpProb
 	ScreenProbe.HC FontTextProbe.HC PromptProbe.HC DateOffsetProbe.HC CursorProbe.HC CursorExcept.HC Grid.HC FunctionPtrProbe.HC VariadicProbe.HC VariadicPtrProbe.HC DocFrame.HC DocButton.HC DocCallback.HC TryProbe.HC Exceptions.HC DirectoryProbe.HC DirContextProbe.HC FileStreamProbe.HC FileCopyProbe.HC FileOperationsProbe.HC DocBinLinkProbe.HC SpriteProbe.HC MemberMetaProbe.HC LastClassProbe.HC)
 GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC \
 	Demo/Graphics/Symmetry.HC Demo/Graphics/CommonAncestor.HC Demo/Graphics/Shading.HC Demo/Graphics/ScrnCapture.HC Demo/Graphics/BSpline.HC \
-	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC
+	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC $(SPRITE_EXTENTS_DEMO)
 GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC
 APP_FILES := Apps/TimeClock/Load.HC Apps/TimeClock/Install.HC Apps/TimeClock/TimeClk.HC
 CLASS_META_DEMO := Demo/ClassMeta.HC Demo/LastClass.HC
@@ -780,6 +783,10 @@ $(SPRITE_CURVES_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_M
 
 $(SPRITE_TEXT_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_TEXT_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_TEXT_PROBE)
+
+$(SPRITE_GEOMETRY_TEST_ISO): $(LOADER) $(KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_GEOMETRY_PROBE) $(SPRITE_EXTENTS_DEMO)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_GEOMETRY_PROBE) \
+		--file-at $(SPRITE_EXTENTS_DEMO) $(SPRITE_EXTENTS_DEMO)
 
 $(WAVEFORM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(WAVEFORM_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(WAVEFORM_PROBE) --file $(FILE_WRITE_PROBE)
@@ -1279,6 +1286,12 @@ test-sprite-text: $(SPRITE_TEXT_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --sprite-text "$(QEMU)" $(SPRITE_TEXT_TEST_ISO)
 
 test: test-sprite-text
+
+.PHONY: test-sprite-geometry
+test-sprite-geometry: $(SPRITE_GEOMETRY_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --sprite-geometry "$(QEMU)" $(SPRITE_GEOMETRY_TEST_ISO)
+
+test: test-sprite-geometry
 
 run: $(ISO)
 	$(QEMU) -machine pc -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio

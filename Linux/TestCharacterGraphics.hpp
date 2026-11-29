@@ -169,7 +169,7 @@ enum class CDesktopTest {
   ExtendedASCII, MouseGrid,
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
-  ScreenCastVideo, MultiProc, SpriteMesh, SpriteCurves, SpriteText,
+  ScreenCastVideo, MultiProc, SpriteMesh, SpriteCurves, SpriteText, SpriteGeometry,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -1788,6 +1788,51 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::SpriteGeometry) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/SpriteGeometryProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/SpriteGeometryProbe.HC");0;)hc");
+    const auto result = visible(wait_text("GEO "));
+    Check(result.find("GEO 3F0F 6 14336") != std::string::npos,
+          ("Sprite transform state or extent differs from TempleOS\n" + result)
+              .c_str());
+    constexpr size_t frame_size = 128 * 112, pixels = 6 * frame_size;
+    const auto fields = addresses("GEOBUF ", {pixels, 8, 8});
+    const auto bitmap = dir / "sprite-geometry.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(pixels) +
+               R"(,"filename":")" + bitmap.string() + R"("}})");
+    constexpr uint32_t expected[]{0x00B4D6AC, 0x7D0FF540, 0xE69A51CE,
+                                  0x9C2ADCF5, 0x6C93CCBE, 0xDB16463A};
+    CheckSpriteFrames(FileRead(bitmap), frame_size, expected);
+    cmd("Free(geo_buf);");
+    cmd(R"hc(ExeFile2("::/Demo/Graphics/Extents.HC");0;)hc");
+    wait_text("PRESS A KEY");
+    key("spc");
+    const auto extents = visible(wait_text("Y: "));
+    Check(extents.find("X: -11 to 49") != std::string::npos &&
+              extents.find("Y: -12 to 23") != std::string::npos,
+          ("Original Extents.HC reported different bounds\n" + extents)
+              .c_str());
+    if (reference) {
+      cmd("I64 ext_size;");
+      cmd(R"(U8 *ext_src=FileRead("::/Demo/Graphics/Extents.HC",&ext_size);)");
+      cmd(R"("EXTSRC %X %X %X\n",ext_src,&ext_size,&ext_src;)");
+      const auto source = addresses("EXTSRC ", {1, 8, 8});
+      const auto size = ReadPhysical<1>(vm, source[1])[0];
+      Check(size && size < 65536, "Invalid reference Extents.HC size");
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(source[0]) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + (dir / "Extents.HC").string() + R"("}})");
+      Check(FileRead(dir / "Extents.HC") == FileRead("Demo/Graphics/Extents.HC"),
+            "Extents.HC differs from the original distribution");
+      cmd("Free(ext_src);");
+    }
+    std::cout << "Original Extents.HC reported X: -11 to 49 and Y: -12 to 23\n";
+    std::cout << "Verified sprite rotation, extent, and raster conversion\n";
+    return;
+  }
   if (desktop == CDesktopTest::SpriteText) {
     if (reference)
       upload(fs::absolute("Linux/Fixtures/SpriteTextProbe.HC"), true);

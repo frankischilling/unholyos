@@ -1124,7 +1124,15 @@ origin and draw the glyphs in 2D. `GrVPutS` consumes the text offset
 commands while keeping the glyph positions, as in Terry A. Davis's
 reference. The diamond trims each line and expands its diagonals to
 enclose the text. The compiler exposes the packed `CSpritePtStr`
-header and its trailing string. Sprite hit testing and the editor
+header and its trailing string.
+
+`Sprite3Mat4x4B` and the three axis wrappers follow `GrSpritePlot.HC`.
+The draw uses the temporary matrix with the existing pen scale and
+restores the previous matrix pointer and transform flag. `SpriteExtents`
+draws with the same bounds-only context and midpoint offset as the
+reference. `GrDC.cpp` permits the `I32_MAX` coordinate range when
+`DCNew` has no bitmap. `Sprite2DC` uses the measured bounds to allocate
+and draw the image. Sprite interpolation, hit testing, and the editor
 remain pending.
 
 ## Directory listing

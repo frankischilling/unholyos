@@ -7442,13 +7442,16 @@ int main(int argc, char **argv)
   if ((argc == 4 || argc == 5) &&
       (mode == "--sprite-mesh" || mode == "--sprite-mesh-reference" ||
        mode == "--sprite-curves" || mode == "--sprite-curves-reference" ||
-       mode == "--sprite-text" || mode == "--sprite-text-reference")) {
+       mode == "--sprite-text" || mode == "--sprite-text-reference" ||
+       mode == "--sprite-geometry" || mode == "--sprite-geometry-reference")) {
     const bool reference = mode.ends_with("-reference");
     const bool curves = mode.starts_with("--sprite-curves");
     const bool sprite_text = mode.starts_with("--sprite-text");
-    const char *probe = sprite_text ? "SpriteTextProbe.HC"
-                        : curves   ? "SpriteCurvesProbe.HC"
-                                   : "SpriteMeshProbe.HC";
+    const bool geometry = mode.starts_with("--sprite-geometry");
+    const char *probe = geometry      ? "SpriteGeometryProbe.HC"
+                        : sprite_text ? "SpriteTextProbe.HC"
+                        : curves      ? "SpriteCurvesProbe.HC"
+                                      : "SpriteMeshProbe.HC";
     char path[] = "/tmp/unholyos-sprite-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
       return 1;
@@ -7458,6 +7461,9 @@ int main(int argc, char **argv)
       if (!reference)
         VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / probe,
                               probe);
+      if (!reference && geometry)
+        VerifyHostModuleMedia(argv[3], "Demo/Graphics/Extents.HC", "Extents.HC",
+                              "Demo/Graphics");
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
                   reference);
       vm.Connect();
@@ -7465,7 +7471,8 @@ int main(int argc, char **argv)
           vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference,
           false, false, false, false, false, false, false, false, {}, {},
           0x20000000, {}, CStockStartup::None,
-          sprite_text ? CDesktopTest::SpriteText
+          geometry    ? CDesktopTest::SpriteGeometry
+          : sprite_text ? CDesktopTest::SpriteText
           : curves    ? CDesktopTest::SpriteCurves
                       : CDesktopTest::SpriteMesh);
       vm.Quit();
@@ -8977,6 +8984,7 @@ int main(int argc, char **argv)
               << " --sprite-mesh[-reference] qemu image.iso [capture-dir]\n"
               << " --sprite-curves[-reference] qemu image.iso [capture-dir]\n"
               << " --sprite-text[-reference] qemu image.iso [capture-dir]\n"
+              << " --sprite-geometry[-reference] qemu image.iso [capture-dir]\n"
               << " --multiproc[-reference] qemu image.iso cpus [capture-dir]\n"
               << "       " << argv[0]
               << " --spline[-reference] qemu image.iso [capture-dir]\n"

@@ -241,6 +241,8 @@ GLOBAL D3I32DistHC
 GLOBAL D3I32DistSqrHC
 GLOBAL D3I32NormSqrHC
 GLOBAL SpriteSizeHC,Sprite3HC,Sprite3BHC,DocSpriteHC,SpriteHC
+GLOBAL Sprite3Mat4x4BHC,Sprite3XBHC,Sprite3YBHC,Sprite3ZBHC
+GLOBAL SpriteExtentsHC,Sprite2DCHC
 GLOBAL DC2SpriteHC,DCExtHC,DCDiffHC,DocGRHC
 GLOBAL GrBlot3HC,DCSymmetry3SetHC,DCReflectHC
 GLOBAL GrHLineHC,GrVLineHC,GrFillTri0HC,GrFillPoly3HC,GrRect3HC
@@ -311,6 +313,8 @@ EXTERN D3I32DistCpp
 EXTERN D3I32DistSqrCpp
 EXTERN D3I32NormSqrCpp
 EXTERN SpriteSizeCpp,Sprite3Cpp,Sprite3BCpp,DocSpriteCpp,SpriteCpp
+EXTERN Sprite3Mat4x4BCpp,Sprite3XBCpp,Sprite3YBCpp,Sprite3ZBCpp
+EXTERN SpriteExtentsCpp,Sprite2DCCpp
 EXTERN DC2SpriteCpp,DCExtCpp,DCDiffCpp,DocGRCpp
 EXTERN GrBlot3Cpp,DCSymmetry3SetCpp,DCReflectCpp
 EXTERN GrHLineCpp,GrVLineCpp,GrFillTri0Cpp,GrFillPoly3Cpp,GrRect3Cpp
@@ -586,6 +590,12 @@ HOLYC_CPP DCDiffHC,DCDiffCpp,2
 HOLYC_CPP DocGRHC,DocGRCpp,2
 HOLYC_CPP Sprite3HC,Sprite3Cpp,6
 HOLYC_CPP Sprite3BHC,Sprite3BCpp,5
+HOLYC_CPP Sprite3Mat4x4BHC,Sprite3Mat4x4BCpp,6
+HOLYC_CPP Sprite3XBHC,Sprite3XBCpp,6
+HOLYC_CPP Sprite3YBHC,Sprite3YBCpp,6
+HOLYC_CPP Sprite3ZBHC,Sprite3ZBCpp,6
+HOLYC_CPP SpriteExtentsHC,SpriteExtentsCpp,5
+HOLYC_CPP Sprite2DCHC,Sprite2DCCpp,1
 HOLYC_CPP GrBlot3HC,GrBlot3Cpp,5
 HOLYC_CPP GrHLineHC,GrHLineCpp,6
 HOLYC_CPP GrVLineHC,GrVLineCpp,6
