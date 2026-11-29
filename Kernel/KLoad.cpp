@@ -324,7 +324,7 @@ void WinBorderHC(), SettingsPushHC(), SettingsPopHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC();
 void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
 void CPURepHC(), PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
-void tSHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
+void tSHC(), BlinkHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
 void SndHC(), ScrnCastHC(), SndRstHC(), BeepHC(), MuteHC(), IsMuteHC();
 void SilentHC(), IsSilentHC();
 void GR2MVHC(), SndShiftHC(), AUWriteHC();
@@ -975,6 +975,10 @@ bool LoadKernel(CTask &task)
       {"registry_version", reinterpret_cast<uintptr_t>(&registry_version)},
       {"ins_reg", reinterpret_cast<uintptr_t>(&ins_reg)},
       {"blkdev", reinterpret_cast<uintptr_t>(&blkdev)},
+      {"SYS_CODE_BP", reinterpret_cast<uintptr_t>(&SYS_CODE_BP)},
+      {"SYS_DATA_BP", reinterpret_cast<uintptr_t>(&SYS_DATA_BP)},
+      {"sys_code_bp", reinterpret_cast<uintptr_t>(&SYS_CODE_BP)},
+      {"sys_data_bp", reinterpret_cast<uintptr_t>(&SYS_DATA_BP)},
       {"blkdev_text_attr", reinterpret_cast<uintptr_t>(blkdev_text_attr)},
       {"drv_text_attr", reinterpret_cast<uintptr_t>(drv_text_attr)},
       {"dbg", reinterpret_cast<uintptr_t>(&dbg)},
@@ -1314,6 +1318,7 @@ bool LoadKernel(CTask &task)
       {"PutChars", reinterpret_cast<uintptr_t>(PutCharsHC)},
       {"PutS", reinterpret_cast<uintptr_t>(PutSHC)},
       {"tS", reinterpret_cast<uintptr_t>(tSHC)},
+      {"Blink", reinterpret_cast<uintptr_t>(BlinkHC)},
       {"Busy", reinterpret_cast<uintptr_t>(BusyHC)},
       {"SleepUntil", reinterpret_cast<uintptr_t>(SleepUntilHC)},
       {"Sleep", reinterpret_cast<uintptr_t>(SleepHC)},

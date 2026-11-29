@@ -529,6 +529,19 @@ struct CCodeBytes
 
 enum class CMemOp : uint8_t { Lea, Load, Store };
 
+struct CCmpGlbls
+{
+  // The native optimizer uses the CIntermediateCode below. Keep the
+  // original space for the compiler tables so compiled_lines retains its ABI.
+  uint8_t tables[528];
+  int64_t compiled_lines;
+};
+
+static_assert(sizeof(CCmpGlbls) == 536 &&
+              offsetof(CCmpGlbls, compiled_lines) == 528);
+extern "C" CCmpGlbls cmp;
+bool CmpGlblsInit(CHashTable *table);
+
 struct CIntermediateCode
 {
   uint64_t data;

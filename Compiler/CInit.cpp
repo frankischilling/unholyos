@@ -1,5 +1,24 @@
 #include "../Kernel/KernelB.hpp"
 #include "CompilerA.hpp"
+#include "RuntimeHeaders.hpp"
+
+extern "C" {
+CCmpGlbls cmp;
+}
+
+bool CmpGlblsInit(CHashTable *table)
+{
+  auto *record = CmpKernelClass(table, "CCmpGlbls", sizeof(CCmpGlbls));
+  if (!record)
+    return false;
+  auto *name = StrNew("compiled_lines", CurrentTask()->data_heap);
+  if (!name || !MemberAdd(*record, name, *FindType("I64", table),
+                         offsetof(CCmpGlbls, compiled_lines))) {
+    Free(name);
+    return false;
+  }
+  return CmpKernelGlobal(table, "cmp", record, &cmp);
+}
 
 // TempleOS Compiler/CInit.HC, internal_types_table (Terry A. Davis).
 CInternalType internal_types_table[INTERNAL_TYPES_NUM] = {

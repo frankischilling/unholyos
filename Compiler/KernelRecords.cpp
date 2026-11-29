@@ -871,6 +871,9 @@ static CHashClass *CmpHeapData(CHashTable *table, CHashClass *task)
       entry->size = member.count * member.type->size;
     }
   }
+  if (!CmpKernelGlobal(table, "sys_code_bp", pool + 1, &SYS_CODE_BP) ||
+      !CmpKernelGlobal(table, "sys_data_bp", pool + 1, &SYS_DATA_BP))
+    return nullptr;
   return cls;
 }
 

@@ -264,8 +264,11 @@ The reference registers these primitives once in `AsmHashLoad` and
 stores their addresses in `cmp.internal_types`. The native compiler
 still initializes separate child hash tables on first use. The table
 migration restores the listed fields and registration inputs; shared
-compiler ownership, `CCmpGlbls`, `CmpFillTables` and `cmp.ic_nop`
-remain unfinished.
+compiler ownership, `CmpFillTables` and `cmp.ic_nop` remain unfinished.
+`Compiler/CInit.cpp` registers `CCmpGlbls.compiled_lines` at its original
+offset. The preceding fields remain reserved for the reference's compiler
+tables. As in `Compiler/Lex.HC::LexGetChar`, the lexer counts newlines
+from plain source and DolDoc entries before returning the character.
 
 `Compiler/UAsm.cpp` follows `Compiler/UAsm.HC` to build separate
 16/32-bit and 64-bit views of the opcode dictionary, sort them, and
@@ -1028,6 +1031,11 @@ Other windows draw over the result in task order. The next graphics
 refresh expands the text layer. The bootstrap installs its kernel
 banner in this slot. TempleOS installs the status display from
 `Adam/WallPaper.HC`, which still needs translation.
+Its HolyC code can read `sys_code_bp` and `sys_data_bp` through the
+typed `CBlkPool` bindings in `Compiler/KernelRecords.cpp`. Both names
+alias the assembly storage declared in `Kernel/KernelB.HH` and defined
+by `Kernel/Mem/PageTables.asm`. `Kernel/KMisc.cpp::BlinkCpp` implements
+the jiffy-based phase used by the reference terminal button.
 `Adam/Gr/GrTextBase.asm` clips and writes text cells.
 `Adam/Gr/GrTextBase.cpp` fills rectangles and draws the original CP437 frame.
 

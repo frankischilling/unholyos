@@ -448,7 +448,7 @@ static bool CmpFillHash(CHashTable *table)
       {"SPT_BITMAP","23"}, {"SPT_MESH","24"}, {"SPT_SHIFTABLE_MESH","25"},
       {"SPT_ARROW","26"}, {"SPT_TEXT","27"}, {"SPT_TEXT_BOX","28"},
       {"SPT_TEXT_DIAMOND","29"},
-      {"TEXT_COLS","80"}, {"TEXT_ROWS","60"}, {"TASKf_NONTIMER_RAND","14"},
+      {"TEXT_COLS","80"}, {"TEXT_ROWS","60"}, {"JIFFY_FREQ","1000"}, {"TASKf_NONTIMER_RAND","14"},
       {"RLf_VGA","1"}, {"RWF_IN_DOLLAR","1"}, {"RWF_LAST_DOLLAR","2"},
       {"RWF_SHOW_DOLLAR","4"}, {"RWF_SCROLL","8"},
       {"TASKf_INPUT_FILTER_TASK","5"}, {"TASKf_DISABLE_BPTS","8"},
@@ -709,7 +709,7 @@ static bool CmpFillHash(CHashTable *table)
   }
   auto *task = CmpKernelClass(table, "CTask", sizeof(CTask));
   return task && CmpKernelRecords(table, task) && CmpAdamRecords(table, task) &&
-         CmpRuntimeHeaders(table);
+         CmpGlblsInit(table) && CmpRuntimeHeaders(table);
 }
 
 CHashTable *CmpAsmHashNew()

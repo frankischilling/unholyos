@@ -115,6 +115,7 @@ extern "C" void GridInitCpp();
 extern "C" void MsSetCpp(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r);
 void MsUpdate(int64_t x, int64_t y, int64_t z, bool l, bool r);
 extern "C" uint64_t tSCpp();
+extern "C" uint64_t BlinkCpp(uint64_t hz);
 extern "C" uint64_t F64FromI64(int64_t value);
 extern "C" int64_t F64ToI64(uint64_t value, uint16_t rounding);
 extern "C" uint64_t F64MulBits(uint64_t a, uint64_t b);

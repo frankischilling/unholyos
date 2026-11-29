@@ -9,6 +9,15 @@ extern "C" uint64_t F64PowerBits(uint64_t base, uint64_t exponent);
 extern "C" uint64_t F64FromI64(int64_t value);
 extern "C" int64_t F64ToI64(uint64_t value, uint16_t rounding);
 
+extern "C" uint64_t BlinkCpp(uint64_t hz)
+{
+  if (!(hz << 1))
+    return false;
+  auto jiffies = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED);
+  auto phase = F64MulBits(F64FromI64(2 * jiffies), hz);
+  return F64ToI64(F64DivBits(phase, F64FromI64(JIFFY_FREQ)), 0xC00) & 1;
+}
+
 extern "C" uint64_t RawCpp(uint8_t enabled)
 {
   if (enabled)

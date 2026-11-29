@@ -443,6 +443,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"PutChars", U0, FF_RET1, {{"ch", U64}}},
       {"PutS", U0, FF_RET1, {{"st", U8Ptr}}},
       {"tS", F64, FF_RET1, {}},
+      {"Blink", Bool, FF_RET1, {{"Hz", F64, true, 0x4004000000000000}}},
       {"Busy", U0, FF_RET1, {{"microseconds", I64}}},
       {"SleepUntil", U0, FF_RET1, {{"wake_jiffy", I64}}},
       {"Sleep", U0, FF_RET1, {{"mS", I64}}},
