@@ -1095,10 +1095,23 @@ Bitmap and rectangle elements pass through `GrBlot3` and `GrRect3`.
 The two flood-fill elements pass through `GrFloodFill3`; the boundary-color
 variant clears the secondary color for that element and restores it before
 the next one. These elements support depth, transforms, and planar symmetry.
-`Sprite3B` applies its
-temporary translation and restores the caller's context. The remaining
-3D drawing elements, sprite hit testing, and the sprite editor remain
-pending.
+`SPT_MESH` and `SPT_SHIFTABLE_MESH` pass the original packed vertex and
+triangle lists to `Gr3Mesh`. Shiftable meshes add their origin to the
+device context when transformation is enabled and to the vertices otherwise.
+The element removes its context offset after drawing.
+
+`GrComposites.cpp` follows Terry A. Davis's `Gr3Mesh` in
+`Adam/Gr/GrComposites.HC`. It transforms vertices before reflection,
+reverses the reflected triangle winding, and invokes the context's HolyC
+lighting callback before rasterizing each triangle. It restores the
+caller's color and skips triangles whose indices fall outside the vertex
+array. The reference assumes valid indices. The compiler publishes the
+mesh records and their zero-length payload fields from `Gr.HH`, along
+with the `I64` size table from `SpriteNew.HC`.
+
+`Sprite3B` applies its temporary translation and restores the caller's
+context. Additional drawing elements, sprite hit testing, and the
+sprite editor remain pending.
 
 ## Directory listing
 

@@ -38,6 +38,24 @@ static void SpritePolyline(CDC &dc, uint64_t x, uint64_t y, uint64_t z,
   }
 }
 
+static void SpriteMesh(CDC &dc, const uint8_t *data, int64_t vertex_cnt,
+                       int64_t tri_cnt, uint64_t x, uint64_t y, uint64_t z)
+{
+  size_t bytes = vertex_cnt * sizeof(CD3I32);
+  auto *p = reinterpret_cast<CD3I32 *>(MAlloc(bytes, CurrentTask()->data_heap));
+  if (!p)
+    return;
+  MemCpy(p, data, bytes);
+  for (int64_t i = 0; i < vertex_cnt; i++) {
+    p[i].x = int32_t(p[i].x + x);
+    p[i].y = int32_t(p[i].y + y);
+    p[i].z = int32_t(p[i].z + z);
+  }
+  Gr3MeshCpp(&dc, vertex_cnt, p, tri_cnt,
+             reinterpret_cast<const CMeshTri *>(data + bytes));
+  Free(p);
+}
+
 bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
              size_t available, bool just_one_elem)
 {
@@ -47,8 +65,8 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
       (1u << SPT_POLYPT) | (1u << SPT_LINE) | (1u << SPT_POLYLINE) |
       (1u << SPT_RECT) | (1u << SPT_BITMAP) | (1u << SPT_TRANSFORM_ON) |
       (1u << SPT_TRANSFORM_OFF) | (1u << SPT_PLANAR_SYMMETRY) |
-      (1u << SPT_ARROW) | (1u << SPT_FLOOD_FILL) |
-      (1u << SPT_FLOOD_FILL_NOT);
+      (1u << SPT_ARROW) | (1u << SPT_FLOOD_FILL) | (1u << SPT_FLOOD_FILL_NOT) |
+      (1u << SPT_MESH) | (1u << SPT_SHIFTABLE_MESH);
   constexpr uint32_t flags_3d = DCF_TRANSFORMATION | DCF_SYMMETRY;
   if (!elems || !available)
     return false;
@@ -182,6 +200,30 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
       img.body = const_cast<uint8_t *>(elem + sizeof(pwh));
       img.dc_signature = DCS_SIGNATURE_VAL;
       GrBlot3Cpp(&dc, pwh.p.x1 + x, pwh.p.y1 + y, z, &img);
+      break;
+    }
+    case SPT_MESH: {
+      CSpriteMeshU8s mesh;
+      MemCpy(&mesh, elem, sizeof(mesh));
+      SpriteMesh(dc, elem + sizeof(mesh), mesh.vertex_cnt, mesh.tri_cnt, x, y,
+                 z);
+      break;
+    }
+    case SPT_SHIFTABLE_MESH: {
+      CSpritePtMeshU8s mesh;
+      MemCpy(&mesh, elem, sizeof(mesh));
+      const uint8_t *data = elem + sizeof(mesh);
+      if (dc.flags & DCF_TRANSFORMATION) {
+        dc.x = int32_t(uint32_t(dc.x) + mesh.x);
+        dc.y = int32_t(uint32_t(dc.y) + mesh.y);
+        dc.z = int32_t(uint32_t(dc.z) + mesh.z);
+        SpriteMesh(dc, data, mesh.vertex_cnt, mesh.tri_cnt, x, y, z);
+        dc.x = int32_t(uint32_t(dc.x) - mesh.x);
+        dc.y = int32_t(uint32_t(dc.y) - mesh.y);
+        dc.z = int32_t(uint32_t(dc.z) - mesh.z);
+      } else
+        SpriteMesh(dc, data, mesh.vertex_cnt, mesh.tri_cnt, x + mesh.x,
+                   y + mesh.y, z + mesh.z);
       break;
     }
     }

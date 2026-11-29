@@ -1435,6 +1435,29 @@ UnholyOS under QEMU 9.2.0 with PC, `qemu64`, and 512 MiB. The boot
 suite checks those lines at each tested RAM size and on the ISO
 built in the guest.
 
+## Mesh sprites
+
+`make -j4 test-sprite-mesh` boots the mesh test ISO and runs
+`Linux/Fixtures/SpriteMeshProbe.HC` through the guest compiler. The
+probe checks the packed record layout, the pixel count from `Gr3Mesh`,
+the HolyC lighting callback order, and the restored color and
+translation. It draws a direct mesh, a mirror-only mesh, a packed mesh
+sprite, and a shiftable mesh sprite with and without transformation.
+
+```sh
+build/Linux/TestBoot --sprite-mesh-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/sprite-mesh-reference
+build/Linux/TestBoot --sprite-mesh qemu-system-x86_64 \
+  build/sprite-mesh-test.iso build/sprite-mesh-native
+cmp build/sprite-mesh-reference/sprite-mesh.bin build/sprite-mesh-native/sprite-mesh.bin
+```
+
+With QEMU 8.2.2, PC, `qemu64`, one vCPU and 512 MiB, the GCC and Clang
+builds matched pinned TempleOS's output and all 12,800 canvas bytes.
+The capture SHA-256 was
+`2b87c55e03f3616a09bd1bbfa4ceefbf8f084e1c6f2f939552585822af867b07`.
+The mesh editor and GrModels application remain outside this test.
+
 ## 2D raster drawing
 
 `make -j4 test BUILD=build/raster` exercises clipping, extents, depth,

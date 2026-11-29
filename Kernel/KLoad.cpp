@@ -1,5 +1,6 @@
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Adam/God/GodExt.hpp"
+#include "../Adam/Gr/Gr.hpp"
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "../Adam/Menu.hpp"
 #include "../Compiler/CompilerA.hpp"
@@ -241,6 +242,7 @@ void SpriteSizeHC(),Sprite3HC(),Sprite3BHC(),DocSpriteHC(),SpriteHC();
 void DC2SpriteHC(),DCExtHC(),DCDiffHC(),DocGRHC();
 void GrBlot3HC(),DCSymmetry3SetHC(),DCReflectHC();
 void GrHLineHC(),GrVLineHC(),GrFillTri0HC(),GrFillPoly3HC(),GrRect3HC();
+void Gr3MeshHC();
 void GrBorderHC(),GrArrow3HC(),GrPutCharHC(),GrPrintHC(),PressAKeyHC();
 void Mat4x4MulXYZHC(),DCTransformHC(),Mat4x4IdentEquHC(),Mat4x4IdentNewHC();
 void Mat4x4NormSqr65536HC(),DCMat4x4SetHC(),DCLightingHC(),DCFillHC();
@@ -911,6 +913,8 @@ bool LoadKernel(CTask &task)
       {"gr_palette_std", reinterpret_cast<uintptr_t>(gr_palette_std)},
       {"gr_palette_gray", reinterpret_cast<uintptr_t>(gr_palette_gray)},
       {"gr", reinterpret_cast<uintptr_t>(&gr)},
+      {"sprite_elem_base_sizes",
+       reinterpret_cast<uintptr_t>(sprite_elem_base_sizes)},
       {"sys_winmgr_task", reinterpret_cast<uintptr_t>(&sys_winmgr_task)},
       {"sys_focus_task", reinterpret_cast<uintptr_t>(&sys_focus_task)},
       {"sys_task_being_scrn_updated",
@@ -1431,6 +1435,7 @@ bool LoadKernel(CTask &task)
       {"GrVLine", reinterpret_cast<uintptr_t>(GrVLineHC)},
       {"GrFillTri0", reinterpret_cast<uintptr_t>(GrFillTri0HC)},
       {"GrFillPoly3", reinterpret_cast<uintptr_t>(GrFillPoly3HC)},
+      {"Gr3Mesh", reinterpret_cast<uintptr_t>(Gr3MeshHC)},
       {"GrRect3", reinterpret_cast<uintptr_t>(GrRect3HC)},
       {"GrBorder", reinterpret_cast<uintptr_t>(GrBorderHC)},
       {"GrArrow3", reinterpret_cast<uintptr_t>(GrArrow3HC)},

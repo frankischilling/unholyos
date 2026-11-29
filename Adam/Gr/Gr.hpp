@@ -133,18 +133,27 @@ struct [[gnu::packed]] CSpritePtMeshU8s
   int32_t x, y, z, vertex_cnt, tri_cnt;
 };
 
-static_assert(sizeof(CMeshTri) == 16 && sizeof(CSpriteBase) == 1 &&
-              sizeof(CSpriteColor) == 2 && sizeof(CSpriteDitherColor) == 3 &&
-              sizeof(CSpriteT) == 5 && sizeof(CSpritePt) == 9 &&
-              offsetof(CSpritePt, x1) == 1 && sizeof(CSpritePtRad) == 13 &&
-              sizeof(CSpritePtPt) == 17 && sizeof(CSpritePtPtAng) == 25);
+static_assert(sizeof(CMeshTri) == 16 && offsetof(CMeshTri, nums) == 4 &&
+              sizeof(CSpriteBase) == 1 && sizeof(CSpriteColor) == 2 &&
+              sizeof(CSpriteDitherColor) == 3 && sizeof(CSpriteT) == 5 &&
+              sizeof(CSpritePt) == 9 && offsetof(CSpritePt, x1) == 1 &&
+              sizeof(CSpritePtRad) == 13 && sizeof(CSpritePtPt) == 17 &&
+              sizeof(CSpritePtPtAng) == 25);
 static_assert(sizeof(CSpritePtWH) == 17 && offsetof(CSpritePtWH, width) == 9 &&
               offsetof(CSpritePtWH, height) == 13 &&
               sizeof(CSpritePtWHAng) == 25 &&
               sizeof(CSpritePtWHAngSides) == 29 && sizeof(CSpriteNumU8s) == 5 &&
               sizeof(CSpriteNumPtU8s) == 13 && sizeof(CSpriteMeshU8s) == 9 &&
               sizeof(CSpritePtMeshU8s) == 21);
+static_assert(offsetof(CSpriteMeshU8s, vertex_cnt) == 1 &&
+              offsetof(CSpriteMeshU8s, tri_cnt) == 5 &&
+              offsetof(CSpritePtMeshU8s, x) == 1 &&
+              offsetof(CSpritePtMeshU8s, vertex_cnt) == 13 &&
+              offsetof(CSpritePtMeshU8s, tri_cnt) == 17);
 
+extern int64_t sprite_elem_base_sizes[SPT_TYPES_NUM];
+extern "C" int64_t Gr3MeshCpp(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
+                              int64_t tri_cnt, const CMeshTri *tri);
 size_t SpriteElemSize(const uint8_t *elem, size_t available);
 size_t SpriteSize(const uint8_t *elems, size_t available,
                   uint32_t *type_mask = nullptr);
