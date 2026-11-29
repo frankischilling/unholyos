@@ -1011,6 +1011,27 @@ int main(int argc, char **argv)
       return 1;
     }
   }
+  if (argc == 6 && mode == "--snd-wave-reference") {
+    const auto dir = fs::absolute(argv[5]);
+    try {
+      fs::create_directories(dir);
+      const CModuleFile files[]{
+          {fs::absolute(argv[4]), "SndMath.HC", "snd-math"},
+          {fs::absolute("Linux/Fixtures/SndWaveRef.HC"), "SndWaveRef.HC", "snd-wave-header"},
+          {fs::absolute("Linux/Fixtures/SndWaveProbe.HC"), "SndWaveProbe.HC", "snd-wave-probe"},
+      };
+      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, true);
+      vm.Connect();
+      DriveCharacterGraphics(vm, dir, "", true, false, false, false, false,
+                             false, false, false, false,
+                             std::span(&snd_wave_probe, 1), files);
+      vm.Quit();
+      return 0;
+    } catch (const std::exception &error) {
+      std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
+      return 1;
+    }
+  }
   if ((argc == 4 || argc == 5) &&
       (std::string_view(argv[1]) == "--character-graphics" ||
        std::string_view(argv[1]) == "--character-graphics-reference" ||
@@ -1022,6 +1043,7 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--music-precision-reference" ||
        std::string_view(argv[1]) == "--waveform" ||
        std::string_view(argv[1]) == "--waveform-reference" ||
+       std::string_view(argv[1]) == "--snd-wave" ||
        std::string_view(argv[1]) == "--sound-effects" ||
        std::string_view(argv[1]) == "--sound-effects-reference" ||
        std::string_view(argv[1]) == "--strings" ||
@@ -1216,6 +1238,8 @@ int main(int argc, char **argv)
       text_probes = doc_song_probes;
     else if (waveform)
       text_probes = waveform_probes;
+    else if (mode == "--snd-wave")
+      text_probes = std::span(&snd_wave_probe, 1);
     else if (sound_effects)
       text_probes = sound_effects_probes;
     else if (std::string_view(argv[1]).starts_with("--strings"))
@@ -1334,6 +1358,9 @@ int main(int argc, char **argv)
       if (waveform && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/WaveformProbe.HC",
                               "WaveformProbe.HC");
+      if (mode == "--snd-wave")
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SndWaveProbe.HC",
+                              "SndWaveProbe.HC");
       if (bit_field_probe && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/BitFieldProbe.HC",
                               "BitFieldProbe.HC");
@@ -1701,6 +1728,8 @@ int main(int argc, char **argv)
               << " --music-precision[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-song[-reference] qemu image.iso [capture-dir]\n"
               << " --waveform[-reference] qemu image.iso [capture-dir]\n"
+              << " --snd-wave qemu image.iso [capture-dir]\n"
+              << " --snd-wave-reference qemu image.iso SndMath.HC capture-dir\n"
               << " --sound-effects[-reference] qemu image.iso [capture-dir]\n"
               << " --frame-ptr[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]

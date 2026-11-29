@@ -109,6 +109,26 @@ constexpr CTextProbe sound_effects_probes[]{
 constexpr CTextProbe waveform_probes[]{
     {"waveform", "/WaveformProbe.HC", "/WaveformProbe.BIN.Z", "WSaw ",
      "Waveforms done", waveform_output}};
+constexpr std::string_view snd_wave_output =
+    "PCM 16 1 1 8B98B969C1221560 400F4518B3AA8678\n"
+    "PCM 24 2 1 4614BD058BDEA899 400F4518B3AA8678\n"
+    "PCM 32 2 1 390C2DEADB4378C9 400F4518B3AA8678\n"
+    "PCM 16 1 2 65C63D5BD19468EF 400CB9984349E0E6\n"
+    "PCM 24 2 2 D736E761BB3EEE46 400CB9984349E0E6\n"
+    "PCM 32 2 2 5118296D3BB2C1C9 400CB9984349E0E6\n"
+    "PCM 16 1 3 EB33CBD4718C024D 400F4518B3AA8678\n"
+    "PCM 24 2 3 EE927ED1E545B2AF 400F4518B3AA8678\n"
+    "PCM 32 2 3 000B1C51DFE8A4BE 400F4518B3AA8678\n"
+    "PCM 16 1 4 E59CA37D656F3DC4 400F4518B3AA8678\n"
+    "PCM 24 2 4 8ADA44481B53E320 400F4518B3AA8678\n"
+    "PCM 32 2 4 E244F5BC72276D4D 400F4518B3AA8678\n"
+    "PCM 16 1 5 B4E481CAA3492D6D 400F4518B3AA8678\n"
+    "PCM 24 2 5 54AC903BFA908BDD 400F4518B3AA8678\n"
+    "PCM 32 2 5 39ADC451438F7485 400F4518B3AA8678\n"
+    "PCM done F\n";
+constexpr CTextProbe snd_wave_probe{
+    "snd-wave", "/SndWaveProbe.HC", "/SndWaveProbe.BIN.Z",
+    "PCM 16 ", "PCM done F", snd_wave_output, {}, true};
 constexpr CTextProbe training_input_probes[]{
     {"training-input", "/InputTrainingProbe.HC", "",
      "Training result ", "Training result FF", "Training result FF\n", {}, true}};

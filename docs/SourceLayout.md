@@ -2020,6 +2020,27 @@ store. The triangle routines store the scaled phase before comparing
 it to their bounds. The public functions use the HolyC stack
 convention and return the binary64 word in RAX.
 
+`Adam/Snd/SndMath.cpp` follows Terry A. Davis's `Adam/Snd/SndMath.HC`
+for `SndWaveCtrlNew`, `SndWaveCtrlDel`, `SinPhaseCont`, and
+`SndWaveAddBuf`. The compiler exposes the 72-byte `CSndWaveCtrl` record
+from `Adam/Snd/MakeSnd.HC`, the waveform constants, and the three public
+functions. The mixer adds to existing sample values and keeps phase
+between calls. Like the reference, 24-bit samples occupy 32-bit slots
+and the added value has its low byte cleared.
+
+The reference leaves the sample unassigned for `WF_NULL` and unknown
+waveform numbers. The translation adds zero in those cases. Its allocator
+returns null on allocation failure. The recording-to-file routines in
+`Adam/Snd/SndFile.HC` remain to be ported.
+
+`make test-snd-wave` compares HolyC source and guest-compiled module output
+with the pinned TempleOS results. The probe mixes square, sine, triangle,
+sawtooth, and seeded noise into 16-bit mono, 24-bit stereo, and 32-bit
+stereo buffers. It checks the mixed buffer hashes, final phase bits, control
+defaults and reset behavior. The reference test loads the original
+`Adam/Snd/SndMath.HC` bytes into the stock DVD's RAM drive before running
+the shared probe.
+
 ## God input
 
 `Adam/God/GodExt.hpp` keeps the `CGodGlbls` record from

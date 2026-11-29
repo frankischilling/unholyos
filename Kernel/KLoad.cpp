@@ -340,6 +340,7 @@ void GR2MVHC(), SndShiftHC(), AUWriteHC();
 void SawHC(), FullSawHC(), CawHC(), FullCawHC(), TriHC(), FullTriHC();
 void SndTaskEndCBHC(), tMHC(), BeatHC(), MusicSetOctaveHC(), MusicSetMeterHC();
 void MusicSetNoteLenHC(), Note2OnaHC(), Ona2NoteHC(), Ona2OctaveHC();
+void SndWaveCtrlNewHC(), SndWaveCtrlDelHC(), SndWaveAddBufHC();
 void NoiseHC(), SweepHC();
 void PlayHC(), MusicSettingsRstHC();
 }
@@ -1629,6 +1630,9 @@ bool LoadKernel(CTask &task)
       {"Note2Ona", reinterpret_cast<uintptr_t>(Note2OnaHC)},
       {"Ona2Note", reinterpret_cast<uintptr_t>(Ona2NoteHC)},
       {"Ona2Octave", reinterpret_cast<uintptr_t>(Ona2OctaveHC)},
+      {"SndWaveCtrlNew", reinterpret_cast<uintptr_t>(SndWaveCtrlNewHC)},
+      {"SndWaveCtrlDel", reinterpret_cast<uintptr_t>(SndWaveCtrlDelHC)},
+      {"SndWaveAddBuf", reinterpret_cast<uintptr_t>(SndWaveAddBufHC)},
       {"Play", reinterpret_cast<uintptr_t>(PlayHC)},
       {"MusicSettingsRst", reinterpret_cast<uintptr_t>(MusicSettingsRstHC)},
       {"Noise", reinterpret_cast<uintptr_t>(NoiseHC)},

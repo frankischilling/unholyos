@@ -6,6 +6,7 @@
 #include "../Adam/Gr/GrExt.hpp"
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "../Adam/Menu.hpp"
+#include "../Adam/Snd/MakeSnd.hpp"
 #include "CompilerA.hpp"
 #include "CompilerB.hpp"
 #include "RuntimeHeaders.hpp"
@@ -837,6 +838,39 @@ static bool CmpMusicData(CHashTable *table)
   return CmpKernelGlobal(table, "music", cls, &music);
 }
 
+static bool CmpSndWaveCtrlData(CHashTable *table)
+{
+  auto *cls=CmpKernelClass(table,"CSndWaveCtrl",sizeof(CSndWaveCtrl));
+  if (!cls)
+    return false;
+  auto *heap=CurrentTask()->data_heap;
+  auto *i64=FindType("I64",table), *f64=FindType("F64",table);
+  const struct
+  {
+    const char *name;
+    CHashClass *type;
+    size_t offset;
+  } fields[]{
+      {"sample_rate",i64,offsetof(CSndWaveCtrl,sample_rate)},
+      {"sample_bits",i64,offsetof(CSndWaveCtrl,sample_bits)},
+      {"channels",i64,offsetof(CSndWaveCtrl,channels)},
+      {"freq_multiplier",f64,offsetof(CSndWaveCtrl,freq_multiplier)},
+      {"amp_multiplier",f64,offsetof(CSndWaveCtrl,amp_multiplier)},
+      {"phase",f64,offsetof(CSndWaveCtrl,phase)},
+      {"last_y",f64,offsetof(CSndWaveCtrl,last_y)},
+      {"last_dydt",f64,offsetof(CSndWaveCtrl,last_dydt)},
+      {"next_y",f64,offsetof(CSndWaveCtrl,next_y)},
+  };
+  for (const auto &field:fields) {
+    auto *name=StrNew(field.name,heap);
+    if (!name || !MemberAdd(*cls,name,*field.type,field.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  return true;
+}
+
 static bool CmpSoundEffectFrameData(CHashTable *table)
 {
   auto *cls=CmpKernelClass(table,"CSoundEffectFrame",sizeof(CSoundEffectFrame));
@@ -1355,7 +1389,7 @@ bool CmpAdamRecords(CHashTable *table, CHashClass *task)
          CmpTextData(table) &&
          CmpMouseData(table) && CmpPaletteData(table) && CmpDCData(table) &&
          CmpSpriteData(table) && CmpScrnCastData(table) && CmpMusicData(table) &&
-         CmpSoundEffectFrameData(table) && CmpGodData(table) &&
+         CmpSndWaveCtrlData(table) && CmpSoundEffectFrameData(table) && CmpGodData(table) &&
          CmpMakeSongSettings(table) &&
          CmpTaskSettingsData(table) && CmpMenuData(table, task) &&
          CmpCtrlData(table, task) && CmpInsRegData(table) &&
