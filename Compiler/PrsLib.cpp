@@ -140,6 +140,13 @@ uint32_t CCodeCtrl::Add(const CIntermediateCode &entry)
   }
   code[used] = entry;
   code[used].line_num = ICLine(cmp);
+  if (lock_cnt) {
+    auto &node = code[used];
+    if (IC_BTS <= node.code && node.code <= IC_BTC)
+      node.code = static_cast<CICode>(node.code - IC_BTS + IC_LBTS);
+    node.locked = ICIsCompoundAssign(node.code) ||
+                  (IC__PP <= node.code && node.code <= IC_MM_);
+  }
   return used++;
 }
 

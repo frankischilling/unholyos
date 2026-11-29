@@ -44,6 +44,7 @@ extern "C" {
 void IntDivZero();
 void IntMPCrash();
 void IntWake();
+void IntSpurious();
 void IRQ_TIMER();
 void INT_FAULT();
 [[noreturn]] void SysHlt();
@@ -95,5 +96,6 @@ bool IntInit2()
   IntEntrySet(I_WAKE, IntWake, IDTET_IRQ, 0);
   IntEntrySet(I_DBG, reinterpret_cast<void (*)()>(faults + 7 * I_DBG),
               IDTET_IRQ, 0);
+  IntEntrySet(0xFF, IntSpurious, IDTET_IRQ, 0);
   return true;
 }

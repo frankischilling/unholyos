@@ -19,6 +19,7 @@
 %define MEM_E820_ENTRIES_NUM	48
 %define MEM_E820_SIZE		20
 %define MP_PROCESSORS_NUM	128
+%define MP_VECT_ADDR		0x97000
 
 %define GDT_BOOT_DS		0x10
 %define GDT_BOOT_CS		0x20
@@ -113,6 +114,7 @@
 %define CCPU_SETH_TASK		0x38
 %define CCPU_IDLE_TASK		0x40
 %define CCPU_SWAP_CNT		0x50
+%define CCPU_SIZE		0x100
 
 %define CTask_WIN_LEFT 0x48
 %define CTask_WIN_RIGHT 0x50

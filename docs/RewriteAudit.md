@@ -101,13 +101,15 @@ part of the full rewrite.
   task ordering, rendered report contents, interrupt restoration and
   child cleanup. CPU enumeration currently covers the initialized boot
   CPU. The original report's Kill command now executes through the
-  public task API; SMP startup and graphical link activation remain pending.
+  public task API. Graphical link activation remains pending.
 - `Adam/DevInfo.cpp` restores the three public device reports. The
   standard DVD includes the pinned PCI database, and the memory reports
   read the kernel's live boot and page-table records.
 - `Adam/CPURep.cpp` reports clock frequency and samples CPU yields and
   TSC cycles. Adam enters the server loop after terminal startup so it can
-  service jobs. Application-processor startup remains outstanding.
+  service jobs. Application processors start their own Seth tasks and
+  service explicitly assigned jobs. CPU restart and cross-core
+  exception and debugger behavior still need work.
 - `Adam/MakeAdam.cpp` compiles the unchanged math, memory and task-report
   sources during ordinary boot. Child tasks inherit the resulting Adam
   namespace instead of rebuilding compiler types independently. Missing

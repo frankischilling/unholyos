@@ -68,14 +68,18 @@ extern "C" void TaskQueRemCpp(CTask *task)
   asm volatile("pushq %0; popfq" : : "r"(rflags) : "cc", "memory");
 }
 
-void TaskQueInsChild(CTask *task)
+bool TaskQueInsChild(CTask *task)
 {
-  uint64_t rflags;
-  asm volatile("pushfq; popq %0; cli" : "=r"(rflags) : : "memory");
-  auto *pred = task->parent_task->last_child_task;
+  CMemLock lock(task_tree_flags);
+  auto *parent = task->parent_task;
+  if (!TaskValidateCpp(parent))
+    return false;
+  task->gs = parent->gs;
+  task->hash_table->next = parent->hash_table;
+  auto *pred = parent->last_child_task;
   auto *last = pred->last_sibling_task;
   last->next_sibling_task = pred->last_sibling_task = task;
   task->last_sibling_task = last;
   task->next_sibling_task = pred;
-  asm volatile("pushq %0; popfq" : : "r"(rflags) : "cc", "memory");
+  return true;
 }

@@ -157,6 +157,8 @@ extern "C" int64_t GetSCpp(char *buf, int64_t size, uint8_t allow_ext);
 extern char *(*fp_getstr2)(int64_t flags);
 char *SysGetStr2(int64_t flags);
 void JobCtrlInit(CJobCtrl *ctrl);
+bool JobPost(CJob *job, CTask *task);
+bool TaskJobIdle(CTask *task);
 void JobQueDel(CJob *head);
 extern "C" void JobDelCpp(CJob *job);
 extern "C" void TaskRstAwaitingMsgCpp(CTask *task);
@@ -178,11 +180,19 @@ extern "C" void GCpp(uintptr_t ip, CTask *task);
 void DbgHelp();
 extern "C" void TaskQueInsCpp(CTask *task, CTask *pred);
 extern "C" void TaskQueRemCpp(CTask *task);
-void TaskQueInsChild(CTask *task);
+extern uint64_t task_tree_flags;
+bool TaskQueInsChild(CTask *task);
+void TaskDel(CTask *task);
 extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
                           const char *task_name, int64_t target_cpu,
                           CTask *parent, int64_t stk_size, uint64_t flags);
 bool Core0TaskInit();
+void Core0StartMP();
+void MPInt(uint8_t num, unsigned cpu_num);
+extern "C" int64_t JobResGetCpp(CJob *rqst);
+extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
+                           int64_t flags, int64_t job_code, const char *aux_str,
+                           int64_t aux1, int64_t aux2);
 extern "C" void SYS_IDLE_PT();
 
 uint8_t *Caller(const uintptr_t *frame, int64_t depth, const CTask &task);
@@ -194,6 +204,8 @@ extern "C" void PanicCpp(const char *msg, int64_t msg_num, uint8_t panic);
 extern "C" uint64_t CallHolyC0(const uint8_t *entry);
 extern "C" bool CallHolyC0Checked(const uint8_t *entry, uint64_t *result);
 extern "C" bool CallHolyC1Checked(uintptr_t function, uint64_t arg1);
+extern "C" bool CallHolyC1ResultChecked(uintptr_t function, uint64_t arg1,
+                                        uint64_t *result);
 extern "C" bool CallHolyC2Checked(uintptr_t function, uint64_t arg1,
                                   uint64_t arg2, uint64_t *result);
 extern "C" bool CallHolyC3Checked(uintptr_t function, uint64_t arg1,

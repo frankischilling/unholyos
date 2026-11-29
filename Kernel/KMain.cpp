@@ -173,6 +173,7 @@ extern "C" void KMainCpp()
     SerialPutS("UnholyOS: Could not initialize the idle task\r\n");
     return;
   }
+  Core0StartMP();
   if (!KbdMsInit()) {
     SerialPutS("UnholyOS: Could not allocate keyboard and mouse FIFOs\r\n");
     return;

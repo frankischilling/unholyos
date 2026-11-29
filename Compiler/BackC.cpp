@@ -220,6 +220,17 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   if (op == IC_ASSIGN || ICIsCompoundAssign(op)) {
     const auto &target = code[node.left];
+    if (node.locked) {
+      if (target.local_reg ||
+          !EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots))
+        return false;
+      out.Bytes(0x50); // Save the lvalue across RHS evaluation.
+      if (!Emit(out,code,node.right,depth+1,stack_slots+1))
+        return false;
+      out.Convert(code[node.right].type, target.type);
+      out.Bytes(0x5A); // POP RDX
+      return ICLockedUpdate(out,op,target.type,false);
+    }
     if (target.local_reg) {
       if (!Emit(out,code,node.right,depth+1,stack_slots))
         return false;
@@ -297,9 +308,17 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   if (IC__PP <= op && op <= IC_MM_) {
     const auto &target = code[node.left];
+    const bool postfix = op == IC_PP_ || op == IC_MM_;
+    const bool inc = op == IC__PP || op == IC_PP_;
+    if (node.locked) {
+      if (target.local_reg ||
+          !EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots))
+        return false;
+      out.Bytes(0x48,0x89,0xC2); // MOV RDX,RAX
+      out.MoveRAX(node.data);
+      return ICLockedUpdate(out,inc?IC_ADD_EQU:IC_SUB_EQU,target.type,postfix);
+    }
     if (target.local_reg) {
-      bool postfix=op==IC_PP_ || op==IC_MM_;
-      bool inc=op==IC__PP || op==IC_PP_;
       out.LocalLoad(target.local_reg);
       if (postfix)
         out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
@@ -318,8 +337,6 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.Bytes(0x50); // Save the address for the store.
       out.Load(target.type);
     }
-    const bool postfix = op == IC_PP_ || op == IC_MM_;
-    const bool inc = op == IC__PP || op == IC_PP_;
     if (postfix)
       out.Bytes(0x50);
     if (target.type == RT_F64) {

@@ -612,7 +612,8 @@ public:
   CMonitor(const char *qemu, const fs::path &iso, const fs::path &dir,
            const char *machine, const char *memory, bool secondary_slave,
            const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
-           bool allow_reboot=false, const fs::path &disk_fault={})
+           bool allow_reboot=false, const fs::path &disk_fault={},
+           const char *cpus="1")
       : deadline(Clock::now() + 30s)
   {
     std::string image = fs::absolute(iso).string();
@@ -655,7 +656,7 @@ public:
       close(fd[1]);
       close(err);
       if (debugcon && !disk.empty()) {
-        execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-m", memory,
+        execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
                "-boot", "d", "-cdrom", image.c_str(), "-drive", ata.c_str(),
                "-display", "none", "-monitor", "none", "-serial", serial.c_str(),
                "-qmp", "stdio", "-debugcon", debug.c_str(), "-gdb",
@@ -664,20 +665,20 @@ public:
         _exit(127);
       }
       if (debugcon)
-        execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-m", memory,
+        execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
                "-boot", "d", "-cdrom", image.c_str(), "-display", "none",
                "-monitor", "none", "-serial", serial.c_str(), "-qmp",
                "stdio", "-debugcon", debug.c_str(), "-gdb",
                "tcp:127.0.0.1:45362", no_reboot,
                static_cast<char *>(nullptr));
       if (!disk.empty()) {
-        execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-m",memory,
+        execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
                "-boot","d","-cdrom",image.c_str(),"-drive",ata.c_str(),
                "-display","none","-monitor","none","-serial",serial.c_str(),
                "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
         _exit(127);
       }
-      execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-m", memory,
+      execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
              "-boot", "d", secondary_slave ? "-drive" : "-cdrom",
              secondary_slave ? drive.c_str() : image.c_str(), "-display",
              "none", "-monitor", "none", "-serial", serial.c_str(), "-qmp",
@@ -1404,7 +1405,8 @@ static void VerifyInterrupts(CMonitor &vm, const std::string &output,
     bool uses_stub =
         (vector > 0 && vector < 0x20 && vector != 2) || vector == 0x32;
     bool dedicated = vector == 0 || vector == 2 || vector == 0x20 ||
-                     vector == 0x21 || vector == 0x2C || vector == 0x30 || vector == 0x31;
+                     vector == 0x21 || vector == 0x2C || vector == 0x30 ||
+                     vector == 0x31 || vector == 0xFF;
     if (uses_stub)
       Check(targets[vector] == stubs + vector * 7, "Incorrect fault gate");
     else if (!dedicated)
@@ -7356,6 +7358,44 @@ int main(int argc, char **argv)
       return 1;
     }
   }
+  if ((argc == 5 || argc == 6) &&
+      (mode == "--multiproc" || mode == "--multiproc-reference")) {
+    const bool reference = mode.ends_with("-reference");
+    char path[] = "/tmp/unholyos-multiproc-XXXXXX";
+    if (argc == 5 && !mkdtemp(path))
+      return 1;
+    const auto dir = argc == 6 ? fs::absolute(argv[5]) : fs::path(path);
+    try {
+      const std::string count = argv[4];
+      size_t parsed;
+      const auto cpus = std::stoul(count, &parsed);
+      Check(parsed == count.size() && cpus >= 1 && cpus <= 128,
+            "Invalid QEMU CPU count");
+      fs::create_directories(dir);
+      if (!reference) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/MultiProcProbe.HC",
+                              "MultiProcProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Demo/MultiCore/Lock.HC", "Lock.HC",
+                              "Demo/MultiCore");
+      }
+      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
+                  reference, false, {}, count.c_str());
+      vm.Connect();
+      DriveCharacterGraphics(vm, dir, reference ? "" : vm.Boot(dir / "serial.log"),
+                             reference, false, false, false, false, false,
+                             false, false, false, {}, {}, 0x20000000, {},
+                             CStockStartup::None, CDesktopTest::MultiProc);
+      vm.Quit();
+      Check(ReadText(dir / "multicore-count.txt") == std::to_string(cpus) + "\n",
+            "The guest started a different number of CPUs than QEMU supplied");
+      if (argc == 5)
+        fs::remove_all(dir);
+      return 0;
+    } catch (const std::exception &error) {
+      std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
+      return 1;
+    }
+  }
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-tree" || mode == "--doc-tree-reference" ||
        mode == "--doc-tree-aot" || mode == "--registry" ||
@@ -8853,6 +8893,7 @@ int main(int argc, char **argv)
               << "       " << argv[0]
               << " --screen-capture[-reference] qemu image.iso [capture-dir]\n"
               << " --screencast-video[-reference] qemu image.iso [capture-dir]\n"
+              << " --multiproc[-reference] qemu image.iso cpus [capture-dir]\n"
               << "       " << argv[0]
               << " --spline[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]

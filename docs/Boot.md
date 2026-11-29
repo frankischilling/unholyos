@@ -733,10 +733,34 @@ Pinned TempleOS and UnholyOS printed `sched 1234 1 1 1 1` from both
 the same source and the UnholyOS-built module. Both guests ran under
 QEMU 9.2.0 with the PC machine, `qemu64`, and 512 MiB.
 
-The scheduler runs on Core 0. `Sleep` and `SleepUntil` yield there, and
-the timer wakes the idle task when the runnable queue has no ready work.
-The cross-core job queue, window focus and keyboard controls, and task
-end callbacks are pending.
+The timer rechecks the local runnable queue when it interrupts the
+idle task. `Sleep` and `SleepUntil` use this path on Core 0 and on
+secondary CPUs.
+
+## Multicore startup and jobs
+
+`MultiProcProbe.HC` checks the CPU count, the Seth and idle records,
+the task-state segment, and the timers with 1, 2, and 4 vCPUs. It runs
+a HolyC job on each Seth task, collects the results, and starts a
+task that sleeps, wakes on its assigned CPU, and returns. The probe
+checks a task with a parent on another CPU, the invalid-CPU exception,
+and locked memory updates.
+
+The two- and four-CPU runs also execute Terry A. Davis's unmodified
+`Demo/MultiCore/Lock.HC` and require all 33,554,432 locked increments
+to be counted. The unlocked count varies with scheduling. The demo's
+SHA-256 is `02b3029b9a9b0084877f8d241364f0b9826eb9236dd81fa316d897acdb2e27b7`.
+
+```sh
+make -j4 test-multiproc
+build/Linux/TestBoot --multiproc-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO 4 build/multiproc-reference
+```
+
+Both guests use QEMU 8.2.2 with `pc`, `qemu64`, 512 MiB, and the
+explicit CPU count. The driver compares the guest CPU count with the
+requested count. The GCC build also passed the probe and the original
+demo with eight vCPUs. Physical machines remain unverified.
 
 ## Task frame pointers
 
@@ -769,8 +793,6 @@ an input-filter task, and a servant exiting after completing a job.
 Pinned TempleOS and UnholyOS printed the same three result lines from
 the same source and from the UnholyOS-built module under QEMU 9.2.0 with
 the PC machine, `qemu64`, and 512 MiB.
-
-Cross-core dispatch remains pending.
 
 ## PS/2 keyboard
 
@@ -5488,7 +5510,7 @@ instruction names from the compiler module's `Ui` entry.
 | DVD boot and CPU startup | `BootDVD.HC`, `KStart16.HC` through `KStart64.HC`, `PCIBIOS.HC` | DVD entry, firmware discovery, segmentation, paging, long mode, and BIOS32 PCI reads |
 | Interrupts and timers | `Kernel/KInts.HC`, `Kernel/KMain.HC`, `Kernel/KMisc.HC` | Both IDT stages, PIC setup, PIT ticks, HPET, the initial TSC calibration sample, and boot fault diagnostics. Debugger recovery is pending. |
 | Memory | `Kernel/Mem/PageTables.HC`, `BlkPool.HC`, `MAllocFree.HC` | Initial identity map, code and data pools, and early heap allocation. Heap allocation and freeing, the 32-bit device range list, and the uncached device alias are active. |
-| Tasking and CPUs | `Kernel/KTask.HC`, `Sched.HC`, `MultiProc.HC` | Core 0 runs Adam, the idle task, and spawned tasks with cooperative switching and PIT wakeups. Starting additional CPUs remains pending. |
+| Tasking and CPUs | `Kernel/KTask.HC`, `Sched.HC`, `MultiProc.HC` | Core 0 runs Adam and the desktop. Secondary CPUs run Seth tasks with local queues, PIT forwarding, HolyC jobs, and explicitly assigned tasks. CPU restart and cross-core debugging remain pending. |
 | Storage | `Kernel/BlkDev/DskATA.HC`, `DskATAId.HC`, `DskCDDVD.HC`, `DskBlkDev.HC`, `FileSysRedSea.HC`, `FileSysFAT.HC`, `DskFile.HC`, `DskStrA.HC`, `Kernel/Compress.HC` | Boot DVD identification, task-relative reads, writable RedSea RAM drives, and `.Z` expansion and encoding. ATA block writes, explicitly enabled FAT32 file and directory mutations, and buffered streams persist across cold boots. Fragmented streams, recursive file operations, cluster reclamation, and quick and full formatting of mounted FAT32 primary partitions are tested. Unmounted partitions and full cache and error-path parity remain pending. |
 | Graphics | `Kernel/Display.HC`, `Adam/Gr/GrScrn.HC` | VGA text and graphics composition, 16-color palette, cursor, zoom, and a scheduled refresh task |
 | Input and sound | `Kernel/SerialDev/Keyboard.HC`, `Mouse.HC`, `Message.HC`, `Kernel/KMisc.HC`, `Adam/Gr/ScrnCast.HC`, `Adam/ASnd.HC` | PS/2 keyboard and mouse messages, PC speaker tones, queued sound recording, event shifting, packed AU output, music notation playback, and waveform math. Full desktop input and remaining media APIs are pending. |
