@@ -2,7 +2,7 @@
 #include "GrExt.hpp"
 #include "GrGlbls.hpp"
 
-extern "C" void DrawStdMsHC(), WinFinalUpdateHC();
+extern "C" void DrawStdMsHC(), WinFinalUpdateHC(), BootTextLayerHC();
 
 static void GrFreePenBrushes()
 {
@@ -166,6 +166,7 @@ bool GrInit2()
   gr.zoomed_dc->flags |= DCF_SCRN_BITMAP;
   gr.fp_draw_ms = reinterpret_cast<uintptr_t>(DrawStdMsHC);
   gr.fp_final_scrn_update = reinterpret_cast<uintptr_t>(WinFinalUpdateHC);
+  gr.fp_wall_paper = reinterpret_cast<uintptr_t>(BootTextLayerHC);
   auto *task = CurrentTask();
   task->win_left = task->win_top = 0;
   task->win_right = TEXT_COLS - 1;

@@ -809,6 +809,22 @@ renderers read glyphs through the writable `text.font` pointer.
 `PressAKey` in `Kernel/StrB.cpp` prints the blinking prompt and
 reads a nonzero character without echo, as in `StrB.HC`.
 
+## Window manager timing
+
+`Adam/Win.cpp` allocates the timing record declared in
+`Kernel/KernelA.HH::CWinMgrTimingGlbls` and initializes its timestamps as
+in `Adam/Win.HC`. The guest compiler exposes both 128-entry counter arrays
+and the `winmgr.t` pointer to HolyC. `Adam/WinMgr.HC::WinCalcIdles` runs
+from `WinMgrSleep`. After more than a quarter second it snapshots the idle
+ticks for each CPU and the total ticks on CPU 0. It clamps each CPU's idle
+fraction to the range 0.01 through 0.99. The boot check verifies the
+2,080-byte timing record belongs to Adam's data heap.
+
+`Linux/Fixtures/WinTimingProbe.HC` reads two consecutive samples and
+checks the resulting idle fraction for each CPU. The same fixture ran
+on the rewrite with one, two and four virtual CPUs and on TempleOS with
+two virtual CPUs.
+
 ## Window input masks
 
 The HolyC compiler exposes the `WIf_` bit indices, `WIF_` masks, and
@@ -1005,8 +1021,13 @@ assign depth in task queue order and track which windows remain visible.
 The bootstrap keeps its depth buffer empty until the first window update.
 The map clears cells before walking the queue, so a removed window
 leaves no stale depth even when the desktop does not fill the screen.
-`Adam/Gr/GrScrn.cpp` draws visible windows over the boot banner and
-background, then expands that text layer on the next graphics refresh.
+`Adam/Gr/GrScrn.cpp` starts the visible-window pass with the window
+manager, as in `Adam/Gr/GrScrn.HC::GrUpdateTasks`. After clearing that
+window, it calls `gr.fp_wall_paper` with the window manager's task.
+Other windows draw over the result in task order. The next graphics
+refresh expands the text layer. The bootstrap installs its kernel
+banner in this slot. TempleOS installs the status display from
+`Adam/WallPaper.HC`, which still needs translation.
 `Adam/Gr/GrTextBase.asm` clips and writes text cells.
 `Adam/Gr/GrTextBase.cpp` fills rectangles and draws the original CP437 frame.
 

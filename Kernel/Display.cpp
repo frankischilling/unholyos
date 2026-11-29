@@ -125,7 +125,7 @@ void WinDerivedValsUpdate(CTask *task)
 
 static uint32_t boot_text[TEXT_COLS];
 
-void BootTextLayer()
+extern "C" void BootTextLayer(CTask *)
 {
   MemCpy(gr.text_base, boot_text, sizeof(boot_text));
   MemSet(gr.text_base + TEXT_COLS, 0, (TEXT_ROWS - 1) * sizeof(boot_text));
@@ -139,7 +139,7 @@ void BootPutS(const char *text)
       boot_text[col] = (WHITE << 8) | static_cast<uint8_t>(text[col]);
     for (; col < TEXT_COLS; col++)
       boot_text[col] = 0;
-    BootTextLayer();
+    BootTextLayer(nullptr);
     VGAFlush();
     GrUpdateScrn();
     return;

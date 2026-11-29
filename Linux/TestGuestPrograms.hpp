@@ -453,6 +453,12 @@ inline void CCharacterGraphicsTest::RunPrograms()
     outcome << count << '\n';
     outcome.close();
     Check(bool(outcome), "Could not save multicore count");
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/WinTimingProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/WinTimingProbe.HC");0;)hc");
+    wait_text("Window idle sample 1");
+    std::cout << "CPU idle factors matched consecutive timer samples\n";
     if (count > 1) {
       cmd(R"hc(ExeFile2("::/Demo/MultiCore/Lock.HC");0;)hc");
       const std::string locked = "Correct Cnt:2000000 Actual Cnt:2000000";
@@ -472,6 +478,12 @@ inline void CCharacterGraphicsTest::RunPrograms()
     return;
   }
   if (desktop == CDesktopTest::ScreenCastVideo) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/WallPaperProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/WallPaperProbe.HC");0;)hc");
+    wait_text("Wallpaper hook 7");
+    std::cout << "Wallpaper callback drew the top cell in window manager context\n";
     cmd("CBlkDev *scvbd=BlkDevNextFreeSlot('B',BDT_RAM);");
     cmd("scvbd->max_blk=131071;BlkDevAdd(scvbd,,0,1);");
     cmd(R"(Cd("B:/");)");

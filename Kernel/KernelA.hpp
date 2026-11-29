@@ -1663,7 +1663,17 @@ static_assert(sizeof(CAutoCompleteDictGlbls) == 114 &&
               offsetof(CAutoCompleteDictGlbls, fillins) == 32 &&
               offsetof(CAutoCompleteDictGlbls, has_words) == 112);
 
-struct CWinMgrTimingGlbls;
+struct CWinMgrTimingGlbls
+{
+  int64_t last_total_jiffies;
+  int64_t last_idle_pt_hits[MP_PROCESSORS_NUM], last_swap_cnter[MP_PROCESSORS_NUM];
+  uint64_t last_calc_idle_time, calc_idle_delta_time;
+  int64_t calc_idle_cnt;
+};
+
+static_assert(sizeof(CWinMgrTimingGlbls) == 2080 &&
+              offsetof(CWinMgrTimingGlbls, last_swap_cnter) == 1032 &&
+              offsetof(CWinMgrTimingGlbls, last_calc_idle_time) == 2056);
 
 struct [[gnu::packed]] CWinMgrGlbls
 {

@@ -175,7 +175,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
                                     uint64_t owner, uint64_t &graphics,
                                     uint64_t &winmgr_slot, uint64_t &disk,
                                     uint64_t &key_device, uint64_t &god,
-                                    const CCompilerState &compiler,
+                                    const CCompilerState &compiler, bool desktop,
                                     const std::array<bool, 2> &native_maps,
                                     std::vector<CNativeSourceMap> &maps)
 {
@@ -338,6 +338,13 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
               vm, entry[10] + offsetof(CDbgGlbls, fun_seg_cache))[0];
           used += VerifyCompilerAllocation(
               vm, cache, owner, FUN_SEG_CACHE_SIZE * sizeof(CFunSegCache));
+        }
+        if (type == 0x08000001 && str == "winmgr") {
+          const auto timing = ReadPhysical<1>(vm, entry[10] + offsetof(CWinMgrGlbls, t))[0];
+          if (desktop)
+            used += VerifyCompilerAllocation(vm, timing, owner, sizeof(CWinMgrTimingGlbls));
+          else
+            Check(!timing, "Window timing initialized before desktop startup");
         }
         if (type == 0x08000001 && str == "gr")
           graphics = ReadPhysical<1>(vm, addr + 64)[0];
@@ -522,6 +529,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CGrSym",
                                        "CDC",
                                        "CGrGlbls",
+                                       "CWinMgrTimingGlbls",
                                        "CWinMgrGlbls",
                                        "CMeshTri",
                                        "CSpriteBase",
@@ -561,7 +569,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 125);
+  static_assert(class_count == 126);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -1734,7 +1742,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   std::vector<CNativeSourceMap> maps;
   uint64_t symbol_used =
       VerifyKernelSymbols(vm, top + 0x28, owner, graphics, winmgr_slot,
-                          disk, key_device, god, compiler,
+                          disk, key_device, god, compiler, desktop,
                           desktop ? media.native_maps : std::array<bool, 2>{},
                           maps);
   const uint64_t key_device_used =
