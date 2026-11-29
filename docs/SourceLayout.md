@@ -1407,7 +1407,16 @@ It shares the compressed-file length lookup with `ADskB.cpp`.
 zero-width `body` marks the first payload byte. Both APIs allocate
 their result on the requested task heap, and expansion appends a
 zero byte. The existing bounded decoder rejects invalid streams.
-The reference's incremental `ArcCtrlNew` interface remains separate.
+
+The piece-by-piece API uses the 98,456-byte `CArcCtrl` record and
+16-byte `CArcEntry` from `Kernel/KernelA.HH`. HolyC looks up the
+8-bit `CArcEntry.pad` at offset 11 despite the duplicate name in the
+reference declaration. `Kernel/Compress.asm` implements
+`_ARC_ENTRY_GET`, including the 12-bit dictionary's circular search
+for a leaf entry. The C++ code keeps the partial code and pending
+expansion stack across calls. Compression takes byte input and bit
+output, while expansion takes bit input and byte output. The
+screen-cast file split uses the actual control record size.
 
 The ISO includes Terry A. Davis's unchanged
 `Demo/Dsk/SerializeTree.HC` and `Demo/DolDoc/DemoDoc.DD` from

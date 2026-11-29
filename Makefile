@@ -13,7 +13,7 @@ CXXFLAGS := -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie \
 	-mno-red-zone -mgeneral-regs-only -MMD -MP
 
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm \
-	Kernel/KMathA.asm Kernel/StrA.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
+	Kernel/KMathA.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
 	Kernel/Mem/PageTables.asm Kernel/SerialDev/SerialBoot.asm Adam/Opt/Boot/DskISORedSea.asm \
 	Adam/ASnd.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm
 CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp Kernel/KDbg.cpp Kernel/MultiProc.cpp Kernel/Display.cpp Kernel/FontStd.cpp Kernel/FontCyrillic.cpp Kernel/SerialDev/Serial.cpp \
@@ -114,7 +114,7 @@ FUNCTION_RECORD_LAYOUT_PROBE := Linux/Fixtures/FunctionRecordLayoutProbe.HC
 FUNCTION_RECORDS_TEST_ISO := $(BUILD)/function-records-test.iso
 LIST_UTILITIES_PROBE := Linux/Fixtures/ListUtilitiesProbe.HC
 LIST_UTILITIES_TEST_ISO := $(BUILD)/list-utilities-test.iso
-STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/,DriveServicesProbe.HC PathNamesProbe.HC DirectoryServicesProbe.HC FileUtilitiesProbe.HC FileReportsProbe.HC)
+STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/,DriveServicesProbe.HC PathNamesProbe.HC DirectoryServicesProbe.HC FileUtilitiesProbe.HC FileReportsProbe.HC ArchiveStreamProbe.HC)
 STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
 CLUSTER_ENTRY_PROBE := Linux/Fixtures/ClusterEntryProbe.HC
 CLUSTER_ENTRY_TEST_ISO := $(BUILD)/cluster-entry-test.iso

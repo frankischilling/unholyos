@@ -599,6 +599,69 @@ static bool CmpBinData(CHashTable *table)
   return true;
 }
 
+static bool CmpArcData(CHashTable *table)
+{
+  auto *entry = CmpKernelClass(table, "CArcEntry", sizeof(CArcEntry));
+  auto *ctrl = CmpKernelClass(table, "CArcCtrl", sizeof(CArcCtrl));
+  if (!entry || !ctrl)
+    return false;
+  auto *heap = CurrentTask()->data_heap;
+  auto *i64 = FindType("I64", table);
+  auto *u8 = FindType("U8", table);
+  struct
+  {
+    const char *name;
+    CHashClass *record, *type;
+    size_t offset, count = 0;
+  } fields[]{
+      {"next", entry, entry + 1, offsetof(CArcEntry, next)},
+      {"basecode", entry, FindType("U16", table), offsetof(CArcEntry, basecode)},
+      {"ch", entry, u8, offsetof(CArcEntry, ch)},
+      {"pad", entry, u8, offsetof(CArcEntry, pad)},
+      {"src_pos", ctrl, i64, offsetof(CArcCtrl, src_pos)},
+      {"src_size", ctrl, i64, offsetof(CArcCtrl, src_size)},
+      {"dst_pos", ctrl, i64, offsetof(CArcCtrl, dst_pos)},
+      {"dst_size", ctrl, i64, offsetof(CArcCtrl, dst_size)},
+      {"src_buf", ctrl, u8 + 1, offsetof(CArcCtrl, src_buf)},
+      {"dst_buf", ctrl, u8 + 1, offsetof(CArcCtrl, dst_buf)},
+      {"min_bits", ctrl, i64, offsetof(CArcCtrl, min_bits)},
+      {"min_table_entry", ctrl, i64, offsetof(CArcCtrl, min_table_entry)},
+      {"cur_entry", ctrl, entry + 1, offsetof(CArcCtrl, cur_entry)},
+      {"next_entry", ctrl, entry + 1, offsetof(CArcCtrl, next_entry)},
+      {"cur_bits_in_use", ctrl, i64, offsetof(CArcCtrl, cur_bits_in_use)},
+      {"next_bits_in_use", ctrl, i64, offsetof(CArcCtrl, next_bits_in_use)},
+      {"stk_ptr", ctrl, u8 + 1, offsetof(CArcCtrl, stk_ptr)},
+      {"stk_base", ctrl, u8 + 1, offsetof(CArcCtrl, stk_base)},
+      {"free_idx", ctrl, i64, offsetof(CArcCtrl, free_idx)},
+      {"free_limit", ctrl, i64, offsetof(CArcCtrl, free_limit)},
+      {"saved_basecode", ctrl, i64, offsetof(CArcCtrl, saved_basecode)},
+      {"entry_used", ctrl, i64, offsetof(CArcCtrl, entry_used)},
+      {"last_ch", ctrl, i64, offsetof(CArcCtrl, last_ch)},
+      {"compress", ctrl, entry, offsetof(CArcCtrl, compress), ARC_TABLE_SIZE},
+      {"hash", ctrl, entry + 1, offsetof(CArcCtrl, hash), ARC_TABLE_SIZE},
+  };
+  for (const auto &field : fields) {
+    auto *name = StrNew(field.name, heap);
+    auto *member = name ? MemberAdd(*field.record, name, *field.type, field.offset)
+                        : nullptr;
+    if (!member) {
+      Free(name);
+      return false;
+    }
+    if (field.count) {
+      auto *axis = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+      if (!axis)
+        return false;
+      axis->cnt = field.count;
+      axis->total_cnt = 1;
+      member->dim.next = axis;
+      member->dim.total_cnt = field.count;
+      member->size = field.type->size * field.count;
+    }
+  }
+  return true;
+}
+
 static bool CmpDirData(CHashTable *table)
 {
   auto *entry = CmpKernelClass(table, "CDirEntry", sizeof(CDirEntry));
@@ -1201,7 +1264,7 @@ bool CmpKernelRecords(CHashTable *table, CHashClass *task)
 {
   return CmpMemberData(table) && CmpRuntimeData(table) &&
          CmpComplexData(table) && CmpQueData(table) && CmpFifoData(table) && CmpDateData(table) &&
-         CmpBinData(table) && CmpDirData(table) &&
+         CmpBinData(table) && CmpArcData(table) && CmpDirData(table) &&
          CmpDocData(table, *task) && CmpTaskData(table, task) &&
          CmpDbgData(table, task) &&
          CmpSemaData(table) && CmpKbdData(table) && CmpKeyDevData(table);

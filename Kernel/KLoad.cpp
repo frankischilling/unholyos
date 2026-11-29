@@ -165,6 +165,8 @@ void DirTreeSerializeHC(), DirTreeUnserializeHC(), SizeHC(), FileCntHC(),
     FFHC(), ZipHC(), UnzipHC();
 void LineRep1HC(), LineRep2HC(), LineRepHC(), SizeRepHC();
 void CompressBufHC(), ExpandBufHC();
+void _ARC_ENTRY_GET(), ArcCompressBufHC(), ArcFinishCompressionHC(),
+    ArcExpandBufHC(), ArcCtrlNewHC(), ArcCtrlDelHC();
 void BlkReadHC(), BlkWriteHC();
 void ClusNumNextHC();
 void Clus2BlkHC();
@@ -1285,6 +1287,12 @@ bool LoadKernel(CTask &task)
       {"SizeRep", reinterpret_cast<uintptr_t>(SizeRepHC)},
       {"CompressBuf", reinterpret_cast<uintptr_t>(CompressBufHC)},
       {"ExpandBuf", reinterpret_cast<uintptr_t>(ExpandBufHC)},
+      {"_ARC_ENTRY_GET", reinterpret_cast<uintptr_t>(_ARC_ENTRY_GET)},
+      {"ArcCompressBuf", reinterpret_cast<uintptr_t>(ArcCompressBufHC)},
+      {"ArcFinishCompression", reinterpret_cast<uintptr_t>(ArcFinishCompressionHC)},
+      {"ArcExpandBuf", reinterpret_cast<uintptr_t>(ArcExpandBufHC)},
+      {"ArcCtrlNew", reinterpret_cast<uintptr_t>(ArcCtrlNewHC)},
+      {"ArcCtrlDel", reinterpret_cast<uintptr_t>(ArcCtrlDelHC)},
       {"FF", reinterpret_cast<uintptr_t>(FFHC)},
       {"Zip", reinterpret_cast<uintptr_t>(ZipHC)},
       {"Unzip", reinterpret_cast<uintptr_t>(UnzipHC)},

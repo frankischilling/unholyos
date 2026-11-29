@@ -46,7 +46,7 @@ static void TestArchive(const char *path, size_t size, uint8_t type,
             header.expanded_size == size && header.compression_type == type,
         "Unexpected archive header");
 
-  CArcCtrl ctrl;
+  CArcDecodeCtrl ctrl;
   Bytes out(size + 1, 0xA5);
   Check(ArcExpandBuf(arc.data(), arc.size(), out.data(), size, &ctrl) &&
             out.back() == 0xA5,

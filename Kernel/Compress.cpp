@@ -20,7 +20,7 @@ bool ArcReadHeader(const uint8_t *src, size_t src_size, CArcCompress &arc)
   return min_codes <= payload && payload <= SIZE_MAX / 8;
 }
 
-static bool ArcEntryGet(CArcCtrl &c)
+static bool ArcEntryGet(CArcDecodeCtrl &c)
 {
   c.cur_entry = c.next_entry;
   if (c.next_bits_in_use < ARC_BITS_MAX) {
@@ -172,7 +172,7 @@ size_t ArcCompressBuf(const uint8_t *src, size_t size, uint8_t *dst,
 }
 
 static bool ArcExpandCodes(const uint8_t *src, size_t bits, uint8_t *dst,
-                           size_t size, unsigned min_bits, CArcCtrl &c)
+                           size_t size, unsigned min_bits, CArcDecodeCtrl &c)
 {
   MemSet(&c, 0, sizeof(c));
   c.min_table_entry = c.free_idx = 1U << min_bits;
@@ -227,7 +227,7 @@ static bool ArcExpandCodes(const uint8_t *src, size_t bits, uint8_t *dst,
 }
 
 bool ArcExpandBuf(const uint8_t *src, size_t src_size, uint8_t *dst,
-                  size_t dst_size, CArcCtrl *ctrl)
+                  size_t dst_size, CArcDecodeCtrl *ctrl)
 {
   CArcCompress arc;
   if (!ArcReadHeader(src, src_size, arc) || arc.expanded_size > dst_size)
@@ -247,6 +247,139 @@ bool ArcExpandBuf(const uint8_t *src, size_t src_size, uint8_t *dst,
 }
 
 #if !__STDC_HOSTED__
+extern "C" void ArcEntryGetCpp(CArcCtrl *c);
+constexpr uint64_t COMPRESS_ERROR = 0x73736572706D6F43; // 'Compress'
+
+extern "C" void ArcCompressBufCpp(CArcCtrl *c)
+{
+  auto pos = c->src_pos;
+  auto basecode = c->saved_basecode;
+  if (basecode == UINT32_MAX) {
+    if (pos >= c->src_size)
+      return;
+    basecode = c->src_buf[pos++];
+  }
+  while (pos < c->src_size && c->dst_pos + c->cur_bits_in_use <= c->dst_size) {
+    ArcEntryGetCpp(c);
+    while (pos < c->src_size) {
+      auto ch = c->src_buf[pos++];
+      auto *tmp = c->hash[basecode];
+      while (tmp && tmp->ch != ch)
+        tmp = tmp->next;
+      if (tmp) {
+        basecode = tmp - c->compress;
+        continue;
+      }
+
+      ArcCodeWrite(c->dst_buf, c->dst_pos, basecode);
+      c->dst_pos += c->cur_bits_in_use;
+      c->entry_used = true;
+      tmp = c->cur_entry;
+      tmp->basecode = basecode;
+      tmp->ch = ch;
+      tmp->next = c->hash[basecode];
+      c->hash[basecode] = tmp;
+      basecode = ch;
+      break;
+    }
+  }
+  c->saved_basecode = basecode;
+  c->src_pos = pos;
+}
+
+extern "C" bool ArcFinishCompressionCpp(CArcCtrl *c)
+{
+  if (c->dst_pos + c->cur_bits_in_use > c->dst_size)
+    return false;
+  ArcCodeWrite(c->dst_buf, c->dst_pos, c->saved_basecode);
+  c->dst_pos += c->next_bits_in_use;
+  return true;
+}
+
+extern "C" void ArcExpandBufCpp(CArcCtrl *c)
+{
+  auto *dst = c->dst_buf + c->dst_pos;
+  auto *limit = c->dst_buf + c->dst_size;
+  auto drain = [&] {
+    while (dst < limit && c->stk_ptr != c->stk_base)
+      *dst++ = *--c->stk_ptr;
+  };
+  size_t pos = c->src_pos;
+  drain();
+  if (dst < limit && pos <= uint64_t(c->src_size)) {
+    unsigned lastcode = c->saved_basecode;
+    if (lastcode == UINT32_MAX && ArcCodeRead(c->src_buf, c->src_size, pos,
+                                              c->next_bits_in_use, lastcode)) {
+      *dst++ = lastcode;
+      ArcEntryGetCpp(c);
+      c->last_ch = lastcode;
+    }
+    unsigned basecode;
+    while (lastcode != UINT32_MAX && dst < limit &&
+           ArcCodeRead(c->src_buf, c->src_size, pos, c->next_bits_in_use,
+                       basecode)) {
+      unsigned code = basecode;
+      if (c->cur_entry == &c->compress[basecode]) {
+        *c->stk_ptr++ = c->last_ch;
+        code = lastcode;
+      }
+      while (code >= uint64_t(c->min_table_entry)) {
+        if (code >= ARC_TABLE_SIZE ||
+            c->stk_ptr == c->stk_base + ARC_TABLE_SIZE - 1)
+          RaiseHolyC(COMPRESS_ERROR);
+        *c->stk_ptr++ = c->compress[code].ch;
+        code = c->compress[code].basecode;
+      }
+      *c->stk_ptr++ = code;
+      c->last_ch = code;
+
+      c->entry_used = true;
+      auto *tmp = c->cur_entry;
+      tmp->basecode = lastcode;
+      tmp->ch = c->last_ch;
+      tmp->next = c->hash[lastcode];
+      c->hash[lastcode] = tmp;
+      ArcEntryGetCpp(c);
+      drain();
+      lastcode = basecode;
+    }
+    c->saved_basecode = lastcode;
+  }
+  c->src_pos = pos;
+  c->dst_pos = dst - c->dst_buf;
+}
+
+extern "C" CArcCtrl *ArcCtrlNewCpp(uint8_t expand, int64_t compression_type)
+{
+  auto *hc = CurrentTask()->data_heap;
+  auto *c = reinterpret_cast<CArcCtrl *>(CAlloc(sizeof(CArcCtrl), hc));
+  if (!c)
+    return nullptr;
+  if (expand) {
+    c->stk_base = MAlloc(ARC_TABLE_SIZE, hc);
+    if (!c->stk_base) {
+      Free(c);
+      return nullptr;
+    }
+    c->stk_ptr = c->stk_base;
+  }
+  c->min_bits = compression_type == CT_7_BIT ? 7 : 8;
+  c->min_table_entry = c->free_idx = 1 << c->min_bits;
+  c->next_bits_in_use = c->min_bits + 1;
+  c->free_limit = 1 << c->next_bits_in_use;
+  c->saved_basecode = UINT32_MAX;
+  c->entry_used = true;
+  ArcEntryGetCpp(c);
+  c->entry_used = true;
+  return c;
+}
+
+extern "C" void ArcCtrlDelCpp(CArcCtrl *c)
+{
+  Free(c->stk_base);
+  Free(c);
+}
+
 uint8_t *ExpandBuf(const uint8_t *data, size_t size, size_t &expanded,
                    CHeapCtrl *hc)
 {
@@ -256,9 +389,10 @@ uint8_t *ExpandBuf(const uint8_t *data, size_t size, size_t &expanded,
   auto *res = MAlloc(arc.expanded_size + 1, hc);
   if (!res)
     return nullptr;
-  CArcCtrl *ctrl = nullptr;
+  CArcDecodeCtrl *ctrl = nullptr;
   if (arc.compression_type != CT_NONE && arc.expanded_size)
-    ctrl = reinterpret_cast<CArcCtrl *>(MAlloc(sizeof(CArcCtrl), hc));
+    ctrl =
+        reinterpret_cast<CArcDecodeCtrl *>(MAlloc(sizeof(CArcDecodeCtrl), hc));
   bool ok = ArcExpandBuf(data, size, res, arc.expanded_size, ctrl);
   Free(ctrl);
   if (!ok) {
@@ -272,10 +406,9 @@ uint8_t *ExpandBuf(const uint8_t *data, size_t size, size_t &expanded,
 
 extern "C" uint8_t *ExpandBufCpp(const CArcCompress *arc, void *mem_task)
 {
-  constexpr uint64_t compress_error = 0x73736572706D6F43; // 'Compress'
   if (!arc || arc->compression_type < CT_NONE ||
       arc->compression_type > CT_8_BIT || arc->expanded_size > MEM_MAPPED_SPACE)
-    RaiseHolyC(compress_error);
+    RaiseHolyC(COMPRESS_ERROR);
   size_t expanded;
   return ExpandBuf(reinterpret_cast<const uint8_t *>(arc), arc->compressed_size,
                    expanded, MemTaskHeap(mem_task));
