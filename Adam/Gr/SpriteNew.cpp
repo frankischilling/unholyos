@@ -112,6 +112,22 @@ extern "C" int64_t SpriteSizeCpp(const uint8_t *elems)
   return SpriteSize(elems, INT64_MAX);
 }
 
+int64_t SpriteTypeMask(const uint8_t *elems, size_t available)
+{
+  int64_t res = 0;
+  for (size_t pos = 0; elems && pos < available;) {
+    auto type = elems[pos] & SPG_TYPE_MASK;
+    if (type == SPT_END)
+      return res;
+    auto size = SpriteElemSize(elems + pos, available - pos);
+    if (!size)
+      break;
+    res |= int64_t{1} << type;
+    pos += size;
+  }
+  return int64_t{1} << SPT_TYPES_NUM;
+}
+
 extern "C" uint8_t *DC2SpriteCpp(CDC *tmpb)
 {
   if (!tmpb || !tmpb->body || tmpb->width<0 || tmpb->height<0 ||

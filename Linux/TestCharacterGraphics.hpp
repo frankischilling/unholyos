@@ -170,7 +170,7 @@ enum class CDesktopTest {
   TaskShortcuts, UserTerminal,
   RebootCall, RebootKey, RebootPrompt, DictionaryInstall, DictionaryWriteFailure,
   ScreenCastVideo, MultiProc, SpriteMesh, SpriteCurves, SpriteText, SpriteGeometry,
-  SpriteInterpolation, DocSpriteHit,
+  SpriteInterpolation, DocSpriteHit, DocSpriteMesh,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
@@ -1789,6 +1789,27 @@ static void DriveCharacterGraphics(
       cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   };
+  if (desktop == CDesktopTest::DocSpriteMesh) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/DocSpriteMeshProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/DocSpriteMeshProbe.HC");0;)hc");
+    const auto result = visible(wait_text("DOCMESH "));
+    constexpr size_t bytes = 5 * 64 * 64;
+    const auto fields = addresses("DMPIX ", {bytes, 8, 8});
+    const auto file = dir / "doc-sprite-mesh.bin";
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(fields[0]) + R"(,"size":)" + std::to_string(bytes) +
+               R"(,"filename":")" + file.string() + R"("}})");
+    Check(result.find("DOCMESH F ") != std::string::npos,
+          ("Unexpected DolDoc sprite mesh results\n" + result).c_str());
+    constexpr uint32_t expected[]{0x67BF1E81, 0x02658651, 0xF147932A,
+                                  0x67BF1E81, 0x67BF1E81};
+    CheckSpriteFrames(FileRead(file), 64 * 64, expected);
+    cmd("Free(doc_mesh_pixels);");
+    std::cout << "Rotated DolDoc meshes and shared depth between sprite entries\n";
+    return;
+  }
   if (desktop == CDesktopTest::DocSpriteHit) {
     if (reference)
       upload(fs::absolute("Linux/Fixtures/DocSpriteHitProbe.HC"), true);

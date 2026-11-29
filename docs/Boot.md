@@ -1532,6 +1532,19 @@ the tagged origin with and without `DOCEF_FROM_START`.
 `TestBoot --doc-sprite-hit-reference` runs the same HolyC source on pinned
 TempleOS. Both guests reported `Sprite hit 0 49 0 -1 0 -1 0` under QEMU
 8.2.2 with PC, `qemu64`, one vCPU, and 512 MiB.
+
+## DolDoc sprite mesh previews
+
+`make -j4 test-doc-sprite-mesh` renders packed mesh and shiftable mesh
+entries through the native DolDoc screen refresh. The HolyC probe
+captures two rotation phases, draws a farther mesh alone, then draws it
+behind the first mesh on two successive refreshes. It controls the HPET
+time ratio and the lighting seed for the captures.
+
+`TestBoot --doc-sprite-mesh-reference` runs the same probe on pinned
+TempleOS under QEMU 8.2.2 with PC, `qemu64`, one vCPU, and 512 MiB. The
+five 64×64 canvases matched byte for byte. Their SHA-256 was
+`a4fda33f240c019180698ab22c8602c63664a56650ea879d7b5c789475017624`.
 ## 2D raster drawing
 
 `make -j4 test BUILD=build/raster` exercises clipping, extents, depth,
