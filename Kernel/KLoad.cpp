@@ -210,7 +210,7 @@ void KeyDescSetHC(),KeyDevAddHC(),KeyDevRemHC(),CtrlAltCBSetHC();
 void GridInitHC(),MsSetHC();
 void GrPaletteColorSetHC(),GrPaletteColorGetHC();
 void GrPaletteGetHC(),GrPaletteSetHC(),PaletteSetStdHC();
-void GrScaleZoomHC(),DrawStdMsHC();
+void GrScaleZoomHC(),DrawStdMsHC(),DrawGrabMsHC();
 void SignI64HC(),RandI16HC(),RandU16HC(),RandI32HC();
 void RandU32HC(),RandI64HC(),RandU64HC(),RandHC();
 void SeedHC(),IsPixCovered0HC(),GrPlot0HC(),GrPeek0HC();
@@ -1376,6 +1376,7 @@ bool LoadKernel(CTask &task)
       {"GrPaletteSet", reinterpret_cast<uintptr_t>(GrPaletteSetHC)},
       {"GrScaleZoom", reinterpret_cast<uintptr_t>(GrScaleZoomHC)},
       {"DrawStdMs", reinterpret_cast<uintptr_t>(DrawStdMsHC)},
+      {"DrawGrabMs", reinterpret_cast<uintptr_t>(DrawGrabMsHC)},
       {"PaletteSetStd", reinterpret_cast<uintptr_t>(PaletteSetStdHC)},
       {"SYS_POW", reinterpret_cast<uintptr_t>(SYS_POW)},
       {"_SIGN", reinterpret_cast<uintptr_t>(_SIGN)},

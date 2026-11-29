@@ -1545,6 +1545,21 @@ time ratio and the lighting seed for the captures.
 TempleOS under QEMU 8.2.2 with PC, `qemu64`, one vCPU, and 512 MiB. The
 five 64×64 canvases matched byte for byte. Their SHA-256 was
 `a4fda33f240c019180698ab22c8602c63664a56650ea879d7b5c789475017624`.
+
+## Grab-scroll sprites
+
+`make -j4 test-grab-mouse` calls `DrawGrabMs` and the installed HolyC
+callback, then refreshes a DolDoc entry with valid and invalid sprite
+data. `TestBoot --grab-mouse-reference` runs the same source on pinned
+TempleOS with QEMU 8.2.2, PC, `qemu64`, one vCPU, and 512 MiB. All four
+32×32 canvases matched byte for byte. Their SHA-256 was
+`634e38bd85a8cfb51a42230df65fc4c03cdb5fcedf7f3e5208a5d324f63bd746`.
+
+The reference test also reads the original `Adam/AMouse.HC` from the
+ISO. Its 948 bytes have SHA-256
+`2fd65fee7a23ba1c74bb8f2b7a275e4a51ee32af960616b2dd4b72dcc22fb02b`.
+The three arrays use the full attachments from this file. The checked-out
+file omits byte `05` at offset 926, inside the invalid-sprite placeholder.
 ## 2D raster drawing
 
 `make -j4 test BUILD=build/raster` exercises clipping, extents, depth,

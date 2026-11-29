@@ -272,6 +272,7 @@ extern "C" void KMainCpp()
       InsUnregCpp(0);
   } else
     SerialPutS("UnholyOS: Could not initialize the registry\r\n");
+  AMouseInit();
   DbgModeCpp(false);
   if (!MakeHome(kernel_symbols))
     SerialPutS("UnholyOS: Could not start the user task\r\n");

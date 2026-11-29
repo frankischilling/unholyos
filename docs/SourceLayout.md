@@ -1154,8 +1154,13 @@ places the tested pixels one character after the tag.
 its declared length. `DocRecalc.cpp` uses that mask to apply the preview
 transform to mesh and shiftable mesh sprites. It samples time once per
 refresh, rotates Z, Y, then X, and shares one depth buffer across the
-mesh entries in that refresh. The invalid-sprite placeholder from
-`AMouse.HC`, scrolling tags, and the sprite editor remain pending.
+mesh entries in that refresh.
+
+`Adam/AMouse.cpp` installs the grab-scroll callback and defines the
+three packed sprites from Terry A. Davis's `Adam/AMouse.HC`. The
+window manager calls `DrawGrabMs` through the HolyC callback. DolDoc
+draws the placeholder when `SpriteTypeMask` detects an invalid
+attachment. Scrolling tags and the sprite editor remain pending.
 
 ## Directory listing
 
