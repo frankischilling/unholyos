@@ -112,7 +112,7 @@ GLOBAL FmtHC
 GLOBAL FileAttrHC,CopySingleHC
 GLOBAL DelHC,CopyHC,MoveHC,CopyTreeHC,DelTreeHC,DirMkHC,ScanFlagsHC
 GLOBAL RedSeaISOHC,RedSeaISO9660HC
-GLOBAL SysUntryHC,PutExceptHC,YorNHC
+GLOBAL SysUntryHC,PutExceptHC,YorNHC,StrPrintFlagsHC,GetOutOfDollarHC,AreYouSureHC
 GLOBAL BreakHC,BreakLockHC,BreakUnlockHC
 EXTERN BreakCpp,BreakLockCpp,BreakUnlockCpp
 GLOBAL StrPrintJoinHC,StrPrintHC,CatPrintHC,MStrPrintHC,PrintHC,PrintErrHC,PrintWarnHC
@@ -443,7 +443,7 @@ EXTERN FSizeCpp,FOpenCpp,FCloseCpp,FBlkReadCpp,FBlkWriteCpp
 EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,DirMkCpp,ScanFlagsCpp
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
-EXTERN SysUntryCpp,PutExceptCpp,YorNCpp
+EXTERN SysUntryCpp,PutExceptCpp,YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
 EXTERN StrPrintJoin,CatPrintCpp,MStrPrintCpp,PrintCpp,PrintErrCpp,PrintWarnCpp
 EXTERN PutCharsCpp,PutS,PutHexCpp,IsRawCpp,DefineLstLoadCpp,DefineSubCpp,DefineMatchCpp
 EXTERN DefineCpp,DefineLoadCpp,DefineCntCpp,DefinePrintCpp
@@ -1024,6 +1024,9 @@ HOLYC_CPP BlkWriteHC,BlkWriteCpp,4
 HOLYC_CPP FmtHC,FmtCpp,4
 HOLYC_CPP SysUntryHC,SysUntryCpp,0
 HOLYC_CPP YorNHC,YorNCpp,0
+HOLYC_CPP StrPrintFlagsHC,StrPrintFlagsCpp,3
+HOLYC_CPP GetOutOfDollarHC,GetOutOfDollarCpp,0
+HOLYC_CPP AreYouSureHC,AreYouSureCpp,0
 HOLYC_CPP PutExceptHC,PutExceptCpp,1
 HOLYC_CPP BreakHC,BreakCpp,0
 HOLYC_CPP BreakLockHC,BreakLockCpp,1,1

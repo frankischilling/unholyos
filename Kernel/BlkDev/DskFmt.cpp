@@ -1,7 +1,5 @@
 #include "../KernelB.hpp"
 
-extern "C" uint64_t YorNCpp();
-
 // Only an already mounted primary ATA partition can be reformatted here.
 // Validate its original extent and retain all unrelated MBR bytes.
 bool DrvTypeSet(CDrv &dv, uint8_t type, bool write)
@@ -46,10 +44,8 @@ bool DrvTypeSet(CDrv &dv, uint8_t type, bool write)
 extern "C" void FmtCpp(uint8_t drv_let, uint8_t quick, uint8_t confirm, int64_t type)
 {
   auto *dv=Let2DrvCpp(drv_let,false);
-  if (confirm) {
-    PutS("ARE YOU SURE ");
-    if (!YorNCpp()) return;
-  }
+  if (confirm && !AreYouSureCpp())
+    return;
   if (!dv || !dv->bd) {
     PutS("Invalid Drive\n");
     return;
