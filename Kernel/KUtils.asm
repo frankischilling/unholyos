@@ -112,6 +112,7 @@ GLOBAL FSizeHC,FOpenHC,FCloseHC,FBlkReadHC,FBlkWriteHC
 GLOBAL FmtHC
 GLOBAL FileAttrHC,CopySingleHC
 GLOBAL DelHC,CopyHC,MoveHC,CopyTreeHC,DelTreeHC,DirMkHC,ScanFlagsHC
+GLOBAL DirTreeSerializeHC,DirTreeUnserializeHC,SizeHC,FileCntHC,FFHC,ZipHC,UnzipHC
 GLOBAL RedSeaISOHC,RedSeaISO9660HC
 GLOBAL SysUntryHC,PutExceptHC,YorNHC,StrPrintFlagsHC,GetOutOfDollarHC,AreYouSureHC
 GLOBAL BreakHC,BreakLockHC,BreakUnlockHC
@@ -450,6 +451,7 @@ EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenCpp,FCloseCpp,FBlkReadCpp,FBlkWriteCpp
 EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,DirMkCpp,ScanFlagsCpp
+EXTERN DirTreeSerializeCpp,DirTreeUnserializeCpp,SizeCpp,FileCntCpp,FFCpp,ZipCpp,UnzipCpp
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
 EXTERN SysUntryCpp,PutExceptCpp,YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
 EXTERN StrPrintJoin,CatPrintCpp,MStrPrintCpp,PrintCpp,PrintErrCpp,PrintWarnCpp
@@ -1027,6 +1029,13 @@ HOLYC_CPP CopySingleHC,CopySingleCpp,2
 HOLYC_CPP DelHC,DelCpp,4
 HOLYC_CPP CopyHC,CopyCpp,2
 HOLYC_CPP MoveHC,MoveCpp,2
+HOLYC_CPP DirTreeSerializeHC,DirTreeSerializeCpp,2
+HOLYC_CPP DirTreeUnserializeHC,DirTreeUnserializeCpp,1
+HOLYC_CPP SizeHC,SizeCpp,3
+HOLYC_CPP FileCntHC,FileCntCpp,1
+HOLYC_CPP FFHC,FFCpp,2
+HOLYC_CPP ZipHC,ZipCpp,2
+HOLYC_CPP UnzipHC,UnzipCpp,2
 HOLYC_CPP CopyTreeHC,CopyTreeCpp,3
 HOLYC_CPP DelTreeHC,DelTreeCpp,2
 HOLYC_CPP DirMkHC,DirMkCpp,2

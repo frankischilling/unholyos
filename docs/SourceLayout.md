@@ -1381,6 +1381,20 @@ fragmented stream growth, and reclamation across cold boots. Error paths,
 resident-cache deletion behavior, and restoring a deleted current
 directory are not yet fully matched to TempleOS.
 
+`Adam/ABlkDev/ADskB.cpp` follows `ADskB.HC` for the public directory
+tree and file utility operations. Serialization writes a marker and
+the 64-byte `CDirEntry.start` payload for each entry. It emits a zero
+marker at the end of each sibling list. Deserialization rebuilds the
+sibling and child links and leaves the fields before `start` zeroed,
+including the parent link and absolute name. The original API takes
+a pointer to a terminated tree and expects complete input.
+`Size` counts directory entries returned by the recursive search even
+when their children do not match the mask. It uses the compressed
+header with `+x` and rounds the stored size when a nonzero rounding
+unit is supplied. It uses the stored size if the header block cannot
+be read. `FF`, `Zip`, and `Unzip` use the
+reference's file utility flags, including recursive descent by default.
+
 ## HolyC function pointers
 
 `Compiler/PrsVar.cpp` follows `PrsType` in `Compiler/PrsVar.HC` for
