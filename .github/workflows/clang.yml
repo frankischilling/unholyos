@@ -6,14 +6,24 @@ on:
     branches: [main]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
+  suite:
+    uses: ./.github/workflows/qemu-suite.yml
+    with:
+      compiler: clang++-20
+      packages: clang-20
+
   qemu-clang:
+    needs: suite
+    if: always()
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - run: sudo apt-get update
-      - run: sudo apt-get install -y clang-20 nasm qemu-system-x86
-      - run: make -j4 --output-sync=target test CXX=clang++-20 HOSTCXX=clang++-20
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.suite.result }}
