@@ -467,7 +467,9 @@ constexpr CTextProbe storage_services_probes[]{
      "Archive stream done", "Archive layout 98456 16 152 65688 11 8\n"
      "Archive stream 2 14418 574AC5CB 3FF\n"
      "Archive stream 3 16158 2A90155A 3FF\n"
-     "Archive stream done\n", {}, true}};
+     "Archive stream done\n", {}, true},
+    {"ed-lite", "/EdLiteProbe.HC", "", "EdLite checks ", "EdLite checks ",
+     "EdLite checks 3F\n", {}, true}};
 
 constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",

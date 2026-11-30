@@ -1918,6 +1918,18 @@ startup and interrupt work.
 
 ## Interactive debugger
 
+`Kernel/EdLite.cpp` follows `EdLite.HC` for the debugger's raw text editor.
+It draws the line queue through `RawPutChar`, reads keys through `GetKey`,
+and writes LF-separated lines while preserving the opaque data after the
+first NUL. Escape saves and Shift-Escape discards edits. The editor
+restores the entry task's raw, debugger, single-user and interrupt state.
+It changes line allocation to return safely if memory runs out.
+
+Raw `Ed` calls use `EdLite`. `Fix` opens the saved file-and-line string.
+`Kernel/FunSeg.cpp` follows `FunSeg.HC` for `E` and `Man`, which use
+`EdLiteFileLine` in raw mode and the DolDoc editor otherwise. The native
+adapters preserve the reference arguments and defaults.
+
 `INT_FAULT` in `Kernel/KInts.asm` records the interrupt number, error
 code, and CPU state in `CTask` as in `Kernel/KInts.HC`. `Fault2` and
 `Fault3` in `Kernel/KDbg.cpp` run the terminal on the faulting task.
