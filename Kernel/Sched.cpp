@@ -29,8 +29,8 @@ static CTask *EndFocusUser(CTask *next)
 
 extern "C" CTask *HandleSysFKeyEvent(CTask *next)
 {
-  constexpr uint32_t tab = 1U << CTRL_ALT_TAB, kill = 1U << CTRL_ALT_X,
-                     stop = 1U << CTRL_ALT_C;
+  constexpr uint64_t tab = 1ULL << CTRL_ALT_TAB, kill = 1ULL << CTRL_ALT_X,
+                     stop = 1ULL << CTRL_ALT_C;
   while (__atomic_fetch_and(&sys_ctrl_alt_flags, ~tab, __ATOMIC_RELAXED) & tab)
     TaskFocusNext();
   if (__atomic_fetch_and(&sys_ctrl_alt_flags, ~kill, __ATOMIC_RELAXED) & kill)

@@ -238,6 +238,22 @@ return binary64 bits in `RAX`. Vector results return the destination in
 `RAX`, and each entry removes its own arguments. The bootstrap compiler
 binds the public names and uses the `_D3_*` labels for AOT imports.
 
+`Kernel/KStart32.asm` supplies the heap debug and staff-mode bytes from
+`Kernel/KStart32.HC`. Both have the pinned image's default value. The
+staff-mode task-exit logging path remains open. The exported memory
+fields reflect the running page tables and allocator bounds. The page
+table setup writes the reference 2 MiB page size, and the heap base uses
+an eight-byte field so HolyC can read it as a pointer.
+
+The `SYS_CTRL_ALT_FLAGS` export shares the keyboard and scheduler's
+64-bit flags word. The two `SYS_MP_CNT_*` startup fields share the
+processor admission count and lock in `Kernel/MultiProc.asm` and
+`Kernel/MultiProc.cpp`. The bootstrap core leaves the lock set after
+admission closes. Late processors park in the existing halt loop.
+`Kernel/KUtils.asm` supplies the register exchanges, `_CPUID`, and
+`_SET_MSR` from `Kernel/KUtils.HC`. The CPUID result record contains four
+eight-byte register slots in RAX, RBX, RCX, RDX order.
+
 After PS/2 setup, `Kernel/KMain.cpp` loads `/Compiler/Compiler.BIN`
 from the selected boot drive with `LDF_JUST_LOAD | LDF_SILENT`, binds
 the reverse imports, and invokes `LoadPass2`. The Adam task, its heaps,

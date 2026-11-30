@@ -252,7 +252,7 @@ void CtrlAltF(int64_t)
 }
 
 extern "C" {
-uint32_t sys_ctrl_alt_flags;
+uint64_t sys_ctrl_alt_flags;
 }
 
 static void CtrlAltDel(int64_t)

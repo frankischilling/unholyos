@@ -6,7 +6,6 @@ constexpr uint32_t LAPIC_APIC_ID = 0xFEE00020, LAPIC_LDR = 0xFEE000D0,
                    LAPIC_ICR_LOW = 0xFEE00300, LAPIC_ICR_HIGH = 0xFEE00310,
                    LAPIC_LVT_ERR = 0xFEE00370;
 constexpr uint32_t LAPICF_APIC_ENABLED = 0x100;
-constexpr uint32_t MP_ADMISSION_CLOSED = 1U << 31;
 constexpr uint64_t RFLAGG_NORMAL = 0x202;
 constexpr size_t MEM_INTERRUPT_STK = MEM_DFT_STK;
 constexpr uint16_t GDT_TR = 0x80,
@@ -14,7 +13,8 @@ constexpr uint16_t GDT_TR = 0x80,
 
 extern "C" {
 extern uint8_t COREAP_16BIT_INIT[], AP_GDT_PTR[], COREAP_16BIT_INIT_END[];
-uint32_t mp_cnt_initial, mp_start_ready;
+uint64_t mp_cnt_initial = 1, mp_cnt_lock = 1;
+uint32_t mp_admission_closed, mp_start_ready;
 CCPU *mp_sipi_cpus;
 void CoreAPSethInitHC();
 }
@@ -170,6 +170,8 @@ void Core0StartMP()
   MemCpy(start + (AP_GDT_PTR - COREAP_16BIT_INIT), &gdtr, sizeof(gdtr));
   mp_sipi_cpus = slots;
   __atomic_store_n(&mp_cnt_initial, 1, __ATOMIC_RELEASE);
+  __atomic_store_n(&mp_admission_closed, 0, __ATOMIC_RELEASE);
+  __atomic_store_n(&mp_cnt_lock, 0, __ATOMIC_RELEASE);
 
   MPAPICInit();
   LAPIC(LAPIC_LVT_ERR) = (LAPIC(LAPIC_LVT_ERR) & ~0xFFU) | (MP_VECT_ADDR >> 12);
@@ -184,8 +186,11 @@ void Core0StartMP()
       LAPIC(LAPIC_ICR_LOW) = 0xC4600 | (MP_VECT_ADDR >> 12);
     BusyCpp(100000);
   }
-  const auto found = __atomic_fetch_or(&mp_cnt_initial, MP_ADMISSION_CLOSED,
-                                       __ATOMIC_ACQ_REL);
+  while (__atomic_fetch_or(&mp_cnt_lock, uint64_t{1}, __ATOMIC_ACQUIRE) & 1)
+    asm volatile("pause");
+  __atomic_store_n(&mp_admission_closed, 1, __ATOMIC_RELEASE);
+  const auto count = __atomic_load_n(&mp_cnt_initial, __ATOMIC_RELAXED);
+  const auto found = count < MP_PROCESSORS_NUM ? count : MP_PROCESSORS_NUM;
   if (found == 1) {
     Free(slots);
     return;
