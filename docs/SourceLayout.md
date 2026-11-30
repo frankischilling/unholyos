@@ -3113,13 +3113,25 @@ editor and HolyC checks in a 512 MiB PC VM with one `qemu64` CPU. Run
 to drive the same checks on TempleOS. `DocExports.inc` supplies the
 editor entries in `Kernel/KLoad.cpp` in their existing order.
 `DocTerm.cpp` opens file links through the reference left-click
-callback. `DocLink.cpp` evaluates the HolyC expression in an `AD:` link
-and passes the address and byte count to `SrcEdLink`.
+callback. The terminal's right-click callback runs the file menu from
+`DocTerm.HC`. It resolves file links through `DocLinkFile`, edits
+destination paths with the `CEdFileName` form, and calls the guest's file,
+editor, and compiler services. `DocEd.cpp` implements `Plain` and
+`DocPopUp.cpp` implements `AdamFile`. Run `make test-terminal-file-menu`
+to drive the menu through the PS/2 mouse in a 512 MiB PC VM with one
+`qemu64` CPU. The runner accepts `--terminal-file-menu-reference` and
+the original `TOS_Distro.ISO` for the same input sequence on TempleOS.
+The file name, masks, and buttons match the captured reference cells.
+The native `DocEd.cpp::DocEdCpp` popup leaves an extra row and column
+inside the frame in this probe. Its frame color also differs from the
+reference `DocEd.HC::DocEd` capture.
+`DocLink.cpp` also evaluates the HolyC expression in an `AD:` link and
+passes the address and byte count to `SrcEdLink`.
 `DocFile.cpp` captures undo snapshots with the original cursor marker and
 TSC interval. Alt-Backspace restores from the document's undo queue, and
 the file editor shows its count in the border. Restore keeps the break-lock
-bit from the current `DocLock` acquisition. Raw-mode editing and the
-right-click terminal file menu remain pending.
+bit from the current `DocLock` acquisition. Raw-mode editing, the
+terminal's editor pull-down menu, and the F5 link shortcut remain pending.
 
 `Adam/AHash.cpp` follows `Who`, `HashDepthRep`, `DocHelpIdx`, and
 `PopUpHelpIndex` from `Adam/AHash.HC`. Help reports use topics and help

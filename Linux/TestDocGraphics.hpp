@@ -115,6 +115,135 @@ inline void CCharacterGraphicsTest::RunDocBorderTitle()
   std::cout << "Live terminal and editor titles scrolled with drive colors\n";
 }
 
+inline void CCharacterGraphicsTest::RunTerminalFileMenu()
+{
+  vm.ResetDeadline(300s);
+  enter_setup("WinHorz(3,76);WinVert(4,38);");
+  enter_setup(R"("TFM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse = addresses("TFM ", {16, 1, 1});
+  enter_setup("DocClear(,1);");
+  enter_setup(R"(PutFileLink("MenuProbe","::/Doc/Start.DD");"\n";)");
+  auto open = [&](std::string_view label) {
+    const auto screen = visible(wait_text_at_column(label, 3));
+    const auto at = screen.rfind(label);
+    click_pixel((at % 81) * 8 + 4, (at / 81) * 8 + 4, mouse, true);
+    return visible(wait_text("Move or Rename"));
+  };
+  auto menu = open("MenuProbe");
+  for (auto label : {"Include           JIT", "Adam Include      JIT", "Copy",
+                     "Delete", "Type           TXT;GR", "DolDoc Edit        DD",
+                     "Mount           ISO.C", "Plain Text Edit   TXT",
+                     "Infile             IN", "Cancel"})
+    Check(menu.find(label) != std::string::npos,
+          "Missing terminal file action");
+  snapshot("terminal-file-menu");
+  key("shift-esc");
+  wait(
+      [&](const Cells &cells) {
+        return visible(cells).find("Move or Rename") == std::string::npos;
+      },
+      "The canceled file menu did not close");
+  menu = open("MenuProbe");
+  click_cell(menu.find("Type           TXT;GR"), mouse);
+  wait_text("Public Domain Operating System");
+  snapshot("terminal-file-type");
+
+  enter_setup(R"(U8 *tf=DocLinkFile("FL:::/Doc/Start.DD,2");)");
+  enter_setup(R"("MENU FILE %s\n",tf;Free(tf);)");
+  wait_text("MENU FILE T:/Doc/Start.DD");
+
+  enter_setup("CBlkDev *td=BlkDevNextFreeSlot('B',BDT_RAM);");
+  enter_setup("td->max_blk=4095;BlkDevAdd(td,,0,1);");
+  enter_setup(R"(FileWrite("B:/FILE0.TXT","menu bytes",10);)");
+  auto file_link = [&](std::string_view path) {
+    enter_setup("DocClear(,1);");
+    enter_setup("PutFileLink(\"ScratchLink\",\"" + std::string(path) +
+                "\");\"\\n\";");
+    return open("ScratchLink");
+  };
+  auto rename_to = [&](std::string label, char digit) {
+    label = "FileName:" + label;
+    const auto digit_at = label.find(".TXT") - 1;
+    const auto form = visible(wait_text(label));
+    click_cell(form.find(label) + digit_at, mouse);
+    key(std::string(1, digit));
+    label[digit_at] = digit;
+    wait_text(label);
+    key("esc");
+  };
+  menu = file_link("B:/FILE0.TXT");
+  click_cell(menu.find("Include           JIT"), mouse);
+  wait_text("Not .HC File");
+  key("shift-esc");
+  wait(
+      [&](const Cells &cells) {
+        return visible(cells).find("Not .HC File") == std::string::npos;
+      },
+      "The canceled file warning did not close");
+  menu = file_link("B:/FILE0.TXT");
+  click_cell(menu.find("Copy"), mouse);
+  rename_to("B:/FILE0.TXT", '1');
+  enter_setup(
+      R"("MC %d %d\n",FileFind("B:/FILE0.TXT"),FileFind("B:/FILE1.TXT");)");
+  wait_text("MC 1 1");
+  menu = file_link("B:/FILE1.TXT");
+  click_cell(menu.find("Move or Rename"), mouse);
+  rename_to("B:/FILE1.TXT", '2');
+  enter_setup(
+      R"("MM %d %d\n",FileFind("B:/FILE1.TXT"),FileFind("B:/FILE2.TXT");)");
+  wait_text("MM 0 1");
+  menu = file_link("B:/FILE2.TXT");
+  click_cell(menu.find("Delete"), mouse);
+  enter_setup(R"("MD %d\n",FileFind("B:/FILE2.TXT");)");
+  wait_text("MD 0");
+
+  enter_setup(R"(U8 *mi="I64 MenuRun(){return 42;}";)");
+  enter_setup(R"(FileWrite("B:/MenuRun.HC",mi,StrLen(mi));)");
+  menu = file_link("B:/MenuRun.HC");
+  click_cell(menu.find("Include           JIT"), mouse);
+  enter_setup(R"("ME %d\n",MenuRun;)");
+  wait_text("ME 42");
+
+  enter_setup(R"(mi="public I64 MenuAdam(){return 43;}";)");
+  enter_setup(R"(FileWrite("B:/MenuAdam.HC",mi,StrLen(mi));)");
+  menu = file_link("B:/MenuAdam.HC");
+  click_cell(menu.find("Adam Include      JIT"), mouse);
+  enter_setup(R"("MA %d\n",MenuAdam;)");
+  wait_text("MA 43");
+
+  enter_setup(R"(mi="\x24RED\x24MENU EDIT BODY";)");
+  enter_setup(R"(FileWrite("B:/MenuEdit.DD",mi,StrLen(mi));)");
+  menu = file_link("B:/MenuEdit.DD");
+  click_cell(menu.find("DolDoc Edit        DD"), mouse);
+  wait_text_at_column("MENU EDIT BODY", 3);
+  key("shift-esc");
+  wait_text_at_column("ScratchLink", 3);
+  menu = file_link("B:/MenuEdit.DD");
+  click_cell(menu.find("Plain Text Edit   TXT"), mouse);
+  wait_text_at_column("$RED$MENU EDIT BODY", 3);
+  key("shift-esc");
+  wait_text_at_column("ScratchLink", 3);
+
+  enter_setup(R"(mi="FileWrite(\"B:/Ran.TXT\",\"ok\",2);\n";)");
+  enter_setup(R"(FileWrite("B:/MenuInput.IN",mi,StrLen(mi));)");
+  menu = file_link("B:/MenuInput.IN");
+  click_cell(menu.find("Infile             IN"), mouse);
+  enter_setup(R"("MI %d\n",FileFind("B:/Ran.TXT");)");
+  wait_text("MI 1");
+
+  if (reference)
+    enter_setup(R"(ExeFile("::/Adam/Opt/Boot/BootDVDIns.HC",CCF_CMD_LINE);)");
+  enter_setup(R"(DirMk("B:/IMGSRC");)");
+  enter_setup(R"(FileWrite("B:/IMGSRC/DATA.TXT","menu bytes",10);)");
+  enter_setup(R"(RedSeaISO("B:/Menu.ISO.C","B:/IMGSRC");)");
+  menu = file_link("B:/Menu.ISO.C");
+  click_cell(menu.find("Mount           ISO.C"), mouse);
+  enter_setup(R"(mi=FileRead("M:/DATA.TXT");)");
+  enter_setup(R"("MO %d\n",mi && MemCmp(mi,"menu bytes",10)==0;Free(mi);)");
+  wait_text("MO 1");
+  std::cout << "Terminal file menu canceled and ran all ten actions\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocHighlight()
 {
   cmd("WinMax;0;");

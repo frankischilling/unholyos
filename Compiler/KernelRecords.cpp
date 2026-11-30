@@ -426,7 +426,7 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"dirc", filename, FindType("CDirContext", table) + 1,
        offsetof(CEdFileName, dirc)},
       {"name", filename, u8, offsetof(CEdFileName, name),
-       sizeof(CEdFileName::name)},
+       sizeof(CEdFileName::name), "$DA-P,LEN=255,A=\"FileName:%s\"$"},
       {"find_text", find, u8, offsetof(CEdFindText, find_text), sizeof(CEdFindText::find_text),
        "$DA-P,A=\"Find        :%s\"$\n"},
       {"replace_text", find, u8, offsetof(CEdFindText, replace_text), sizeof(CEdFindText::replace_text),
