@@ -31,6 +31,8 @@ void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                  const uintptr_t *frame);
 void _BEQU(), _LBEQU(), _CALL(), _CLAMP_I64();
 void _CALL_IND(), _CALLEXTNUM(), _CALLEXTSTR(), _FAR_CALL32();
+void _REP_IN_U32(), _REP_IN_U16(), _REP_IN_U8();
+void _REP_OUT_U32(), _REP_OUT_U16(), _REP_OUT_U8(), _CLAMP_U64();
 void _BIT_FIELD_EXT_U32(), _BIT_FIELD_OR_U32();
 void _MEMCPY(), _MEMSET(), _MEMSET_U16(), _MEMSET_U32(), _MEMSET_I64(), _MEMCMP();
 void _MALLOC(), _FREE(), _MHEAP_CTRL(), _MSIZE(), _MSIZE2();
@@ -43,6 +45,7 @@ void _STRMATCH(), Spaces2TabsHC(), StrUtilHC(), StrFirstOccHC(), StrFirstRemHC()
 void StrLastOccHC(), StrLastRemHC(), StrFindHC(), Tabs2SpacesHC(), ScaleIndentHC();
 void MStrUtilHC();
 void _HASH_ADD(), _HASH_ADD_AFTER(), _HASH_FIND(), _HASH_SINGLE_TABLE_FIND();
+void _HASH_STR(), _HASH_BUCKET_FIND();
 void HashTableNewHC(), HashTypeNumHC(), CeilU64HC(), Pow10I64HC();
 void HashGenericAddHC(), FramePtrHC(), FramePtrAddHC(), FramePtrSetHC(), FramePtrDelHC();
 void ClampHC(), MinHC(), MaxHC(), FloorU64HC(), RoundI64HC(), FloorI64HC(), CeilI64HC();
@@ -173,7 +176,7 @@ void HashTablePurgeHC(), KillHC();
 void SpawnHC(), TaskValidateHC(), SuspendHC(), IsSuspendedHC();
 void TaskQueInsHC(), TaskQueRemHC(), SingleUserHC(), IsSingleUserHC(), RebootHC();
 void ProgressBarsRstHC();
-void _TASK_END_NOW();
+void _TASK_CONTEXT_RESTORE(), _TASK_END_NOW();
 void JobDelHC(),TaskRstAwaitingMsgHC(),TaskExeHC(),TaskTextHC();
 void TaskMsgHC(),JobResScanHC(),JobResGetHC(),TaskWaitHC(),JobQueHC();
 void PostMsgHC(),PostMsgWaitHC(),MsgHC(),JobsHndlrHC();
@@ -441,6 +444,14 @@ bool LoadKernel(CTask &task)
       {"C32_EDI", reinterpret_cast<uintptr_t>(&C32_EDI)},
       {"C32_EFLAGS", reinterpret_cast<uintptr_t>(&C32_EFLAGS)},
       {"SYS_PCI_SERVICES", reinterpret_cast<uintptr_t>(&SYS_PCI_SERVICES)},
+      {"SYS_PCIBIOS_SERVICE_DIR", reinterpret_cast<uintptr_t>(&SYS_PCIBIOS_SERVICE_DIR)},
+      {"_REP_IN_U32", reinterpret_cast<uintptr_t>(_REP_IN_U32)},
+      {"_REP_IN_U16", reinterpret_cast<uintptr_t>(_REP_IN_U16)},
+      {"_REP_IN_U8", reinterpret_cast<uintptr_t>(_REP_IN_U8)},
+      {"_REP_OUT_U32", reinterpret_cast<uintptr_t>(_REP_OUT_U32)},
+      {"_REP_OUT_U16", reinterpret_cast<uintptr_t>(_REP_OUT_U16)},
+      {"_REP_OUT_U8", reinterpret_cast<uintptr_t>(_REP_OUT_U8)},
+      {"_CLAMP_U64", reinterpret_cast<uintptr_t>(_CLAMP_U64)},
       {"Call", reinterpret_cast<uintptr_t>(_CALL)},
       {"_CLAMP_I64", reinterpret_cast<uintptr_t>(_CLAMP_I64)},
       {"ClampI64", reinterpret_cast<uintptr_t>(_CLAMP_I64)},
@@ -506,6 +517,8 @@ bool LoadKernel(CTask &task)
       {"_HASH_ADD", reinterpret_cast<uintptr_t>(_HASH_ADD)},
       {"_HASH_ADD_AFTER", reinterpret_cast<uintptr_t>(_HASH_ADD_AFTER)},
       {"_HASH_FIND", reinterpret_cast<uintptr_t>(_HASH_FIND)},
+      {"_HASH_STR", reinterpret_cast<uintptr_t>(_HASH_STR)},
+      {"_HASH_BUCKET_FIND", reinterpret_cast<uintptr_t>(_HASH_BUCKET_FIND)},
       {"HashFind", reinterpret_cast<uintptr_t>(_HASH_FIND)},
       {"_HASH_SINGLE_TABLE_FIND",
        reinterpret_cast<uintptr_t>(_HASH_SINGLE_TABLE_FIND)},
@@ -806,6 +819,7 @@ bool LoadKernel(CTask &task)
       {"Yield", reinterpret_cast<uintptr_t>(_YIELD)},
       {"Reboot", reinterpret_cast<uintptr_t>(RebootHC)},
       {"_YIELD", reinterpret_cast<uintptr_t>(_YIELD)},
+      {"_TASK_CONTEXT_RESTORE", reinterpret_cast<uintptr_t>(_TASK_CONTEXT_RESTORE)},
       {"_TASK_END_NOW", reinterpret_cast<uintptr_t>(_TASK_END_NOW)},
       {"Spawn", reinterpret_cast<uintptr_t>(SpawnHC)},
       {"Exit", reinterpret_cast<uintptr_t>(ExitHC)},
@@ -974,6 +988,7 @@ bool LoadKernel(CTask &task)
       {"GrCircle3", reinterpret_cast<uintptr_t>(GrCircle3HC)},
       {"GrEllipse3", reinterpret_cast<uintptr_t>(GrEllipse3HC)},
       {"Arg", reinterpret_cast<uintptr_t>(ArgHC)},
+      {"_ARG", reinterpret_cast<uintptr_t>(ArgHC)},
       {"Line", reinterpret_cast<uintptr_t>(LineHC)},
       {"RegPoly", reinterpret_cast<uintptr_t>(RegPolyHC)},
       {"GrRegPoly", reinterpret_cast<uintptr_t>(GrRegPolyHC)},

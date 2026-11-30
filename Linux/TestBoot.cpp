@@ -641,9 +641,12 @@ int main(int argc, char **argv)
       fs::create_directories(dir);
       if (!reference) {
         VerifyHostModuleMedia(argv[3], argv[4], guest_name);
-        if (native_import)
+        if (native_import) {
           VerifyHostModuleMedia(argv[3], "Linux/Fixtures/CallABIProbe.HC",
                                 "CallABIProbe.HC");
+          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/PortHashABIProbe.HC",
+                                "PortHashABIProbe.HC");
+        }
         if (has_provider)
           VerifyHostModuleMedia(argv[3], argv[5], "LateImportProvider.BIN");
         if (holyc_source)
@@ -674,10 +677,14 @@ int main(int argc, char **argv)
             std::span(modules, native_import || has_provider ? 2 : 1));
       } else {
         const auto serial = vm.Boot(dir / "serial.log");
-        if (native_import)
+        if (native_import) {
           Check(serial.find("UnholyOS: call ABI checks passed\r\n") !=
                     std::string::npos,
                 "HolyC call ABI checks failed");
+          Check(serial.find("UnholyOS: port and hash ABI checks passed\r\n") !=
+                    std::string::npos,
+                "HolyC port and hash ABI checks failed");
+        }
         const auto first = serial.find(probes[0].first);
         const auto finish =
             std::string(probes[0].finish) + (holyc_source ? "\n" : "\r\n");
