@@ -106,7 +106,7 @@ extern "C" void VGAFlush()
                     __ATOMIC_RELAXED);
 }
 
-void WinDerivedValsUpdate(CTask *task)
+extern "C" void WinDerivedValsUpdate(CTask *task)
 {
   if (!task)
     task = CurrentTask();
@@ -121,6 +121,20 @@ void WinDerivedValsUpdate(CTask *task)
   task->pix_bottom = 8 * (uint64_t(task->win_bottom) + 1) - 1;
   task->pix_height = uint64_t(task->pix_bottom) - task->pix_top + 1;
   SetRFlags(flags);
+}
+
+extern "C" bool WinInside(int64_t x, int64_t y, CTask *task, int64_t border)
+{
+  if (!task)
+    task = CurrentTask();
+  if (!TaskValidateCpp(task) || !(task->display_flags & DISPLAYF_SHOW))
+    return false;
+  if (task->display_flags & DISPLAYF_NO_BORDER)
+    border = 0;
+  return int64_t(uint64_t(task->pix_left) - border) <= x &&
+         x <= int64_t(uint64_t(task->pix_right) + border) &&
+         int64_t(uint64_t(task->pix_top) - border) <= y &&
+         y <= int64_t(uint64_t(task->pix_bottom) + border);
 }
 
 static uint32_t boot_text[TEXT_COLS];

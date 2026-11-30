@@ -1,6 +1,7 @@
 %define BOOT_RAM_BASE		0x7C00
 %define BOOT_RAM_LIMIT		0x97000
 %define BOOT_STK_SIZE		0x200
+%define BOOT_SRC_RAM		2
 %define BOOT_SRC_HARDDRV	3
 %define BOOT_SRC_DVD		4
 %define BLK_SIZE		512

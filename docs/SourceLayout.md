@@ -582,6 +582,11 @@ in the reference. The hardware GS base still points to the local CPU.
 The HolyC exports bracket the same real-mode bytes copied by Core 0.
 `Adam/ADefine.HC` uses them to compute `DD_MP_VECT_END`.
 
+`Kernel/KStart64.asm` brackets the high-copy RAM reboot transition with
+`SYS_RAM_REBOOT` and `SYS_RAM_REBOOT_END`, as in `Kernel/KStart64.HC`.
+The jump to the native 32-bit entry uses its linked low address. Boot
+device recovery after an actual RAM reboot needs a runtime comparison.
+
 Core 0 forwards PIT ticks via the local APIC. Secondary CPUs update
 their own counters and wake their own runnable queues without
 advancing the global jiffy twice. The PS/2 service stays on Core 0.
@@ -640,6 +645,16 @@ runs from the scheduler and message scanner until the window manager
 takes over. The HolyC `KbdMsgsQue` entry returns the last key message
 code, or `MSG_NULL` when no scan code was delivered. `KbdMsInit` allocates
 the five input FIFOs from the task heap.
+
+The `KbdMsHndlr` entry in `Kernel/SerialDev/Mouse.cpp` processes buffered
+keyboard and mouse data before the original window manager sleeps. Both
+polling paths use the controller's auxiliary status bit to route each byte.
+On systems without HPET, the reset drain uses a bounded count of port reads.
+
+`Kernel/Display.cpp` exposes the rectangle update and inclusive pixel
+test used by `Adam/WinMgr.HC`. `WinInside` uses the current task when
+omitted, respects its visibility, and omits the margin for borderless
+windows.
 
 `Kernel/KDataTypes.cpp` and the shared ring operations in
 `Kernel/KernelB.hpp` implement both FIFO types from `Kernel/KDataTypes.HC`.

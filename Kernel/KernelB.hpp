@@ -293,7 +293,7 @@ bool WallPaperInit();
 extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf);
 bool WinInit();
 extern uint64_t sys_font_std[256],sys_font_cyrillic[256];
-void WinDerivedValsUpdate(CTask *task);
+extern "C" void WinDerivedValsUpdate(CTask *task);
 bool StartUpTasks();
 bool MakeHome(CHashTable *kernel);
 bool MakeAdam();

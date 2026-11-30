@@ -207,7 +207,8 @@ EXTERN CPURep,MPCPURep,PCIRep,MemBIOSRep,MemPageRep
 GLOBAL tSHC,TimeCalHC,BusyHC,SleepUntilHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
 GLOBAL BlinkHC
 GLOBAL WallPaperHC,DrawTermBttnHC,LeftClickTermBttnHC
-GLOBAL ACAllocHC,TaskDerivedValsUpdateHC
+GLOBAL ACAllocHC,TaskDerivedValsUpdateHC,WinDerivedValsUpdateHC
+GLOBAL WinInsideHC
 GLOBAL ScrnCastHC,SndRstHC,BeepHC,MuteHC,IsMuteHC,SilentHC,IsSilentHC
 GLOBAL GR2MVHC,SndShiftHC,AUWriteHC
 GLOBAL SndTaskEndCBHC,tMHC,BeatHC,MusicSetOctaveHC,MusicSetMeterHC,MusicSetNoteLenHC
@@ -227,7 +228,7 @@ GLOBAL PostMsgHC,PostMsgWaitHC,MsgHC,JobsHndlrHC
 GLOBAL SrvTaskContHC,ScanMsgHC,FlushMsgsHC,GetMsgHC
 GLOBAL InputFilterTaskHC
 GLOBAL Char2ScanCodeHC,ScanCode2CharHC,KbdTypeMaticHC,PutKeyHC,KbdMsEvtTimeHC
-GLOBAL KbdMsgsQueHC
+GLOBAL KbdMsHndlrHC,KbdMsgsQueHC
 GLOBAL KeyDescSetHC,KeyDevAddHC,KeyDevRemHC
 GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
 GLOBAL CtrlAltNHC,CtrlAltTHC,CtrlAltVHC,CtrlAltXHC,CtrlAltZHC
@@ -305,7 +306,7 @@ EXTERN SrvTaskContCpp,ScanMsgCpp,FlushMsgsCpp,GetMsgCpp
 EXTERN PopUpCpp,PopUpPrintCpp,SrvCmdLineCpp,OneTimePopUpCpp,RegOneTimePopUpCpp
 EXTERN InputFilterTaskCpp
 EXTERN Char2ScanCodeCpp,ScanCode2CharCpp,KbdTypeMaticCpp,PutKeyCpp,KbdMsEvtTimeCpp
-EXTERN KbdMsgsQue
+EXTERN KbdMsHndlr,KbdMsgsQue
 EXTERN KeyDescSetCpp,KeyDevAddCpp,KeyDevRemCpp
 EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
 EXTERN CtrlAltNCpp,CtrlAltTCpp,CtrlAltVCpp,CtrlAltXCpp,CtrlAltZCpp
@@ -559,7 +560,8 @@ EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcL
 EXTERN tSCpp,TimeCal,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN BlinkCpp
 EXTERN WallPaper,DrawTermBttn,LeftClickTermBttn
-EXTERN ACAllocCpp,TaskDerivedValsUpdateCpp
+EXTERN ACAllocCpp,TaskDerivedValsUpdateCpp,WinDerivedValsUpdate
+EXTERN WinInside
 EXTERN ScrnCastCpp,SndRstCpp,BeepCpp,MuteCpp,IsMuteCpp,SilentCpp,IsSilentCpp
 EXTERN GR2MVCpp,SndShiftCpp,AUWriteCpp
 EXTERN SawCpp,FullSawCpp,CawCpp,FullCawCpp,TriCpp,FullTriCpp
@@ -611,6 +613,7 @@ HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2
 HOLYC_CPP ScanCode2CharHC,ScanCode2CharCpp,1,1
 HOLYC_CPP KbdTypeMaticHC,KbdTypeMaticCpp,1
 HOLYC_CPP KbdMsEvtTimeHC,KbdMsEvtTimeCpp,0
+HOLYC_CPP KbdMsHndlrHC,KbdMsHndlr,2
 HOLYC_CPP KbdMsgsQueHC,KbdMsgsQue,0
 HOLYC_CPP GridInitHC,GridInitCpp,0
 HOLYC_CPP MsSetHC,MsSetCpp,5
@@ -1385,6 +1388,8 @@ HOLYC_CPP DrawTermBttnHC,DrawTermBttn,2
 HOLYC_CPP LeftClickTermBttnHC,LeftClickTermBttn,4
 HOLYC_CPP ACAllocHC,ACAllocCpp,1
 HOLYC_CPP TaskDerivedValsUpdateHC,TaskDerivedValsUpdateCpp,2
+HOLYC_CPP WinDerivedValsUpdateHC,WinDerivedValsUpdate,1
+HOLYC_CPP WinInsideHC,WinInside,4,1
 HOLYC_CPP BusyHC,BusyCpp,1
 HOLYC_CPP SleepUntilHC,SleepUntilCpp,1
 HOLYC_CPP SleepHC,SleepCpp,1

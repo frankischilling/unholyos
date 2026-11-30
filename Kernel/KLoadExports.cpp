@@ -20,6 +20,7 @@ extern uint8_t SYS_STAFF_MODE_FLAG, SYS_HEAP_DBG_FLAG;
 extern uint64_t mem_page_size asm("MEM_PAGE_SIZE");
 extern uint64_t mp_cnt_initial, mp_cnt_lock;
 extern uint8_t COREAP_16BIT_INIT[], COREAP_16BIT_INIT_END[];
+extern uint8_t SYS_RAM_REBOOT[], SYS_RAM_REBOOT_END[];
 void SysSymImportsResolveCpp(const char *name, int64_t flags);
 void ACDictGenHC();
 char *DirFileCpp(const char *dirname, const char *name, const char *extension);
@@ -50,7 +51,8 @@ void _MEMCPY(), _MEMSET(), _MEMSET_U16(), _MEMSET_U32(), _MEMSET_I64(), _MEMCMP(
 void _MALLOC(), _FREE(), _MHEAP_CTRL(), _MSIZE(), _MSIZE2();
 void CAllocHC(), MAllocIdentHC(), StrNewHC(), AStrNewHC();
 void AMAllocHC(), AMAllocIdentHC(), MAllocAlignedHC(), CAllocAlignedHC();
-void ACAllocHC(), TaskDerivedValsUpdateHC();
+void ACAllocHC(), TaskDerivedValsUpdateHC(), WinDerivedValsUpdateHC();
+void WinInsideHC();
 void _STRCMP(), _STRCPY(), _STRIMATCH(), StrOccHC();
 void TO_UPPER(), _STRICMP(), _STRNCMP(), _STRNICMP();
 void _STRMATCH(), Spaces2TabsHC(), StrUtilHC(), StrFirstOccHC(), StrFirstRemHC();
@@ -197,7 +199,7 @@ void PostMsgHC(),PostMsgWaitHC(),MsgHC(),JobsHndlrHC();
 void SrvTaskContHC(),ScanMsgHC(),FlushMsgsHC(),GetMsgHC();
 void InputFilterTaskHC();
 void Char2ScanCodeHC(),ScanCode2CharHC(),KbdTypeMaticHC(),PutKeyHC();
-void KbdMsEvtTimeHC(),KbdMsgsQueHC();
+void KbdMsEvtTimeHC(),KbdMsHndlrHC(),KbdMsgsQueHC();
 void KeyDescSetHC(),KeyDevAddHC(),KeyDevRemHC(),CtrlAltCBSetHC();
 void GridInitHC(),MsSetHC();
 void GrPaletteColorSetHC(),GrPaletteColorGetHC();
@@ -400,6 +402,8 @@ bool LoadKernel(CTask &task)
       {"SYS_BOOT_PATCH_TABLE_BASE",
        reinterpret_cast<uintptr_t>(&SYS_BOOT_PATCH_TABLE_BASE)},
       {"SYS_BOOT_SRC", reinterpret_cast<uintptr_t>(&SYS_BOOT_SRC)},
+      {"SYS_RAM_REBOOT", reinterpret_cast<uintptr_t>(SYS_RAM_REBOOT)},
+      {"SYS_RAM_REBOOT_END", reinterpret_cast<uintptr_t>(SYS_RAM_REBOOT_END)},
       {"SYS_RUN_LEVEL", reinterpret_cast<uintptr_t>(&SYS_RUN_LEVEL)},
       {"sys_run_level", reinterpret_cast<uintptr_t>(&SYS_RUN_LEVEL)},
       {"SYS_MEM_INIT_FLAG", reinterpret_cast<uintptr_t>(&sys_mem_init_flag)},
@@ -536,6 +540,8 @@ bool LoadKernel(CTask &task)
       {"MAllocAligned", reinterpret_cast<uintptr_t>(MAllocAlignedHC)},
       {"CAllocAligned", reinterpret_cast<uintptr_t>(CAllocAlignedHC)},
       {"TaskDerivedValsUpdate", reinterpret_cast<uintptr_t>(TaskDerivedValsUpdateHC)},
+      {"WinDerivedValsUpdate", reinterpret_cast<uintptr_t>(WinDerivedValsUpdateHC)},
+      {"WinInside", reinterpret_cast<uintptr_t>(WinInsideHC)},
       {"MAllocIdent", reinterpret_cast<uintptr_t>(MAllocIdentHC)},
       {"StrNew", reinterpret_cast<uintptr_t>(StrNewHC)},
       {"AStrNew", reinterpret_cast<uintptr_t>(AStrNewHC)},
@@ -931,6 +937,7 @@ bool LoadKernel(CTask &task)
       {"ScanCode2Char", reinterpret_cast<uintptr_t>(ScanCode2CharHC)},
       {"KbdTypeMatic", reinterpret_cast<uintptr_t>(KbdTypeMaticHC)},
       {"KbdMsEvtTime", reinterpret_cast<uintptr_t>(KbdMsEvtTimeHC)},
+      {"KbdMsHndlr", reinterpret_cast<uintptr_t>(KbdMsHndlrHC)},
       {"KbdMsgsQue", reinterpret_cast<uintptr_t>(KbdMsgsQueHC)},
       {"GridInit", reinterpret_cast<uintptr_t>(GridInitHC)},
       {"MsSet", reinterpret_cast<uintptr_t>(MsSetHC)},

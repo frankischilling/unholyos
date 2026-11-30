@@ -301,6 +301,26 @@ static void MsHardSet(int64_t x, int64_t y, int64_t z, bool l, bool r)
   MsHardSetPost();
 }
 
+static void KbdMsRst()
+{
+  auto flags = GetRFlags();
+  asm volatile("cli" ::: "memory");
+  if (auto freq = cnts.HPET_freq) {
+    const auto start = HPET();
+    const auto ticks = freq * 3 / 100;
+    while (HPET() - start < ticks)
+      InU8(KBD_PORT);
+  } else
+    for (unsigned i = 0; i < 30000; ++i)
+      InU8(KBD_PORT);
+  FifoFlush(*kbd.fifo2);
+  FifoFlush(*ms_hard.fifo2);
+  FifoFlush(*kbd.scan_code_fifo);
+  kbd.scan_code = 0;
+  kbd.rst = false;
+  SetRFlags(flags);
+}
+
 bool MsHardDrvrInstall()
 {
   auto flags = GetRFlags();
@@ -319,4 +339,30 @@ bool MsHardDrvrInstall()
   ms_hard.install_in_progress = false;
   SetRFlags(flags);
   return okay;
+}
+
+extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms)
+{
+  if (ms_hard.install_in_progress) {
+    _YIELD();
+    return;
+  }
+  if (!kbd.fifo2 || !ms_hard.fifo2)
+    return;
+  if (!kbd.rst && (poll_kbd || (poll_ms && ms_hard.installed && !ms_hard.irqs_working))) {
+    auto flags = GetRFlags();
+    asm volatile("cli" ::: "memory");
+    while (InU8(KBD_CTRL) & 1)
+      Ps2PktRead();
+    SetRFlags(flags);
+  }
+  if (kbd.rst) {
+    KbdMsRst();
+    return;
+  }
+  KbdInputService(true);
+  if (ms_hard.installed)
+    MsHardHndlr();
+  else if (FifoCnt(*ms_hard.fifo2))
+    KbdMsRst();
 }
