@@ -194,7 +194,11 @@ const CTextProbe function_records_probes[]{
     {"parameter-separators", "/ParameterSeparatorProbe.HC", "", "Parameter separators ",
      "DONE", "Parameter separators 7F DONE\n", {}, true},
     {"parameter-separators-aot", "/ParameterSeparatorProbe.BIN.Z", "",
-     "Parameter separators ", "DONE", "Parameter separators 7F DONE\n", {}, true}};
+     "Parameter separators ", "DONE", "Parameter separators 7F DONE\n", {}, true},
+    {"string-initializers", "/VarInitStringProbe.HC", "", "String initializers ",
+     "DONE", "String initializers 1F DONE\n", {}, true},
+    {"string-initializers-aot", "/VarInitStringProbe.BIN.Z", "",
+     "String initializers ", "DONE", "String initializers 1F DONE\n", {}, true}};
 const std::string function_records_aot_output =
     function_records_module_output +
     "FR AOT compile 0\nFR AOT load 1\nFR AOT DONE\n";

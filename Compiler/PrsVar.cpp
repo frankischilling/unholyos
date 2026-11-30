@@ -294,8 +294,26 @@ bool PrsArrayDims(CCmpCtrl &cc, CArrayDim &dim, size_t item_size)
   return cc.token != TK_ERROR;
 }
 
-static bool PrsScalarInit(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst)
+static bool PrsScalarInit(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst,
+                          const uint8_t *base)
 {
+  if (cc.aot && cc.token == TK_STR && cls.ptr_stars_cnt == 1 &&
+      (ClassRawType(*(&cls - 1)) == RT_I8 ||
+       ClassRawType(*(&cls - 1)) == RT_U8)) {
+    size_t len;
+    auto *str = LexExtStr(cc, len);
+    if (!str)
+      return false;
+    uint64_t rip = cc.aot->size;
+    bool okay = cc.token != TK_ERROR &&
+                AOTStore(*cc.aot, nullptr, nullptr,
+                         reinterpret_cast<const uint8_t *>(str), len) &&
+                AOTRelAdd(*cc.aot, dst - base, base, nullptr, IET_ABS_ADDR);
+    Free(str);
+    if (okay)
+      MemCpy(dst, &rip, sizeof(rip));
+    return okay;
+  }
   auto flags = cc.flags;
   cc.flags &= ~CCF_HAS_MISC_DATA;
   auto *machine =
@@ -316,7 +334,7 @@ static bool PrsScalarInit(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst)
 }
 
 static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
-                        uint8_t *dst, unsigned depth)
+                        uint8_t *dst, const uint8_t *base, unsigned depth)
 {
   if (depth == 127)
     return false;
@@ -339,7 +357,7 @@ static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
     for (int64_t i = 0; i < axis->cnt; ++i) {
       if (i && cc.token == ',')
         Lex(cc);
-      if (!PrsVarInit2(cc, cls, axis->next, dst + i * stride, depth + 1))
+      if (!PrsVarInit2(cc, cls, axis->next, dst + i * stride, base, depth + 1))
         return false;
     }
     if (braces) {
@@ -352,7 +370,7 @@ static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
     return true;
   }
   if (ClassRawType(cls) != RT_AGGREGATE)
-    return PrsScalarInit(cc, cls, dst);
+    return PrsScalarInit(cc, cls, dst, base);
   if (cc.token != '{')
     return false;
   Lex(cc);
@@ -361,7 +379,7 @@ static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
   for (auto *member = cls.member_lst_and_root; member; member = member->next) {
     if (member->size > cls.size - offset ||
         !PrsVarInit2(cc, *member->member_class, member->dim.next, dst + offset,
-                     depth + 1))
+                     base, depth + 1))
       return false;
     offset += member->size;
     if (cc.token == ',')
@@ -385,5 +403,5 @@ bool PrsVarInit(CCmpCtrl &cc, CHashClass &cls, CArrayDim &dim, uint8_t *&data,
   if (cc.token != '=')
     return true;
   Lex(cc);
-  return PrsVarInit2(cc, cls, dim.next, data, 0);
+  return PrsVarInit2(cc, cls, dim.next, data, data, 0);
 }
