@@ -5,6 +5,7 @@
       {"AdamFile", reinterpret_cast<uintptr_t>(AdamFileHC)},
       {"DocEntryLink", reinterpret_cast<uintptr_t>(DocEntryLinkHC)},
       {"EdLinkCvt", reinterpret_cast<uintptr_t>(EdLinkCvtHC)},
+      {"DocLinkChk", reinterpret_cast<uintptr_t>(DocLinkChkHC)},
       {"DocLinkFile", reinterpret_cast<uintptr_t>(DocLinkFileHC)},
       {"DocGoToLine", reinterpret_cast<uintptr_t>(DocGoToLineHC)},
       {"DocFind", reinterpret_cast<uintptr_t>(DocFindHC)},

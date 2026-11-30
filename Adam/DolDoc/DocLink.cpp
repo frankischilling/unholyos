@@ -2,7 +2,7 @@
 #include "../God/GodBible.hpp"
 #include "../../Compiler/CompilerA.hpp"
 
-extern "C" void DocEdHC(), DocEntryRunHC(), DocWriteHC();
+extern "C" void DocEdHC(), DocEntryRunHC(), DocWriteHC(), DocLinkChkTypeHC();
 
 extern "C" char *DocEntryLinkCpp(CDoc *doc, CDocEntryBase *entry)
 {
@@ -270,6 +270,56 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
     Free(needle_str);
   if (_num)
     *_num = num;
+  return res;
+}
+
+extern "C" bool DocLinkChkTypeCpp(const char *link_st)
+{
+  char *filename = nullptr;
+  bool res = false;
+  switch (EdLinkCvtCpp(link_st, &filename, nullptr, nullptr, 0)) {
+  case -1:
+    break;
+  case LK_FILE_LINE:
+  case LK_PLAIN_LINE:
+  case LK_FILE:
+    res = FileFindCpp(filename, nullptr,
+                      FUF_JUST_FILES | FUF_Z_OR_NOT_Z | FUF_SCAN_PARENTS);
+    break;
+  case LK_BIBLE_FIND: {
+    if (auto *st = StrNew(link_st + 3, CurrentTask()->data_heap)) {
+      if (auto *comma = StrLastOccCpp(st, reinterpret_cast<const uint8_t *>(",")))
+        *comma = 0;
+      res = DefineMatchCpp(reinterpret_cast<const uint8_t *>(st),
+                           "ST_BIBLE_BOOKS", 1) >= 0;
+      Free(st);
+    }
+    break;
+  }
+  default:
+    Free(filename);
+    return EdCpp(link_st, EDF_BAIL);
+  }
+  Free(filename);
+  return res;
+}
+
+extern "C" bool DocLinkChkCpp(CDoc *doc, const char *link_st)
+{
+  if (!doc || !link_st)
+    return false;
+  auto *st = FileNameAbs(doc->filename.name, *CurrentTask());
+  auto *dirc = st ? DirContextNewCpp(st, false, false, false) : nullptr;
+  Free(st);
+  if (!dirc)
+    return false;
+  uint64_t res;
+  const bool okay = CallHolyC1ResultChecked(
+      reinterpret_cast<uintptr_t>(DocLinkChkTypeHC),
+      reinterpret_cast<uintptr_t>(link_st), &res);
+  DirContextDelCpp(dirc, true);
+  if (!okay)
+    RethrowHolyC();
   return res;
 }
 
