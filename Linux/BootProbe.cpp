@@ -1778,6 +1778,9 @@ void BootProbe()
                     "UnholyOS: compiler runtime probe ");
     BootProbeReport(*adam_task->cur_dv, *adam_task, "/FileWriteProbe.BIN",
                     "FileWriteProbeResult", "UnholyOS: write probe ");
+    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/D3VectorProbe.HC",
+                       "/D3VectorProbe.BIN.Z",
+                       "Cmp(\"::/D3VectorProbe.HC\",,\"B:/D3VectorProbe.BIN.Z\");");
     BootVariadicReport(
         *adam_task->cur_dv, *adam_task, "/InternalTypesProbe.HC",
         "/InternalTypesProbe.BIN.Z",

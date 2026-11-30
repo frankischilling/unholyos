@@ -1,6 +1,6 @@
 #include "KernelB.hpp"
 
-static uint64_t HashStr(const char *name)
+extern "C" uint64_t HashStrCpp(const char *name)
 {
   if (!name)
     return 0;
@@ -8,6 +8,11 @@ static uint64_t HashStr(const char *name)
   for (const auto *p = reinterpret_cast<const uint8_t *>(name); *p; p++)
     value = (value << 1) + (value >> 63) + *p;
   return value + (value >> 16) + ((value >> 15) & 1);
+}
+
+extern "C" CHash **HashBucketFindCpp(const char *name, CHashTable *table)
+{
+  return &table->body[HashStrCpp(name) & table->mask];
 }
 
 static CHash **HashFindInBucket(const char *name, CHash **link, uint32_t mask,
@@ -36,7 +41,7 @@ CHash *HashSingleTableFind(const char *name, CHashTable *table, uint32_t mask,
   if (!instance)
     return nullptr;
   auto **link = HashFindInBucket(
-      name, &table->body[HashStr(name) & table->mask], mask, instance);
+      name, HashBucketFindCpp(name, table), mask, instance);
   return link ? *link : nullptr;
 }
 
@@ -45,7 +50,7 @@ CHash *HashFind(const char *name, CHashTable *table, uint32_t mask,
 {
   if (!instance || !table)
     return nullptr;
-  uint64_t hash = HashStr(name);
+  uint64_t hash = HashStrCpp(name);
   for (; table; table = table->next)
     if (auto **link = HashFindInBucket(name, &table->body[hash & table->mask],
                                        mask, instance))
@@ -64,12 +69,12 @@ static void HashAddAt(CHash *entry, CHash *&link)
 
 void HashAdd(CHash *entry, CHashTable *table)
 {
-  HashAddAt(entry, table->body[HashStr(entry->str) & table->mask]);
+  HashAddAt(entry, *HashBucketFindCpp(entry->str, table));
 }
 
 void HashRemove(CHash *entry, CHashTable *table)
 {
-  auto **link = &table->body[HashStr(entry->str) & table->mask];
+  auto **link = HashBucketFindCpp(entry->str, table);
   uint64_t flags;
   asm volatile("pushfq; popq %0; cli" : "=r"(flags) : : "memory");
   while (*link && *link != entry)
@@ -87,7 +92,7 @@ extern "C" uint64_t HashRemDelCpp(CHash *entry, CHashTable *table,
   uint64_t flags;
   asm volatile("pushfq; popq %0; cli" : "=r"(flags) : : "memory");
   auto **link = HashFindInBucket(
-      entry->str, &table->body[HashStr(entry->str) & table->mask],
+      entry->str, HashBucketFindCpp(entry->str, table),
       entry->type & ~HTG_FLAGS_MASK, instance);
   bool removed = link && *link == entry;
   if (removed)

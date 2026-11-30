@@ -215,6 +215,29 @@ registers and uses the same mode switch as the C++ BIOS32 calls. The C++
 PCI helpers use bit zero of `SYS_SEMAS[SEMA_FAR_CALL32]`, matching the
 reference callers' lock around the register cells and the far call.
 
+`Kernel/KUtils.asm` supplies the three input widths and three output
+widths from `Kernel/KUtils.HC`. Each entry takes a buffer, count, and
+port, advances the buffer by the instruction width, and removes the
+three stack slots. The hash exports from `Kernel/KHashA.HC` share the
+existing string hash and return the address of the selected bucket.
+`Kernel/Sched.asm` loads the active task from FS at `_TASK_CONTEXT_RESTORE`
+before entering the same restore path that the scheduler uses.
+
+The pinned `Compiler/OpCodes.DD:920` has a trailing comma after
+`OPCODE REP_OUTSB`. In the pinned `0000Boot/0000Kernel.BIN.C`,
+`_REP_OUT_U8` contains byte `00` at file offset `0x2D51`. The CPU decodes
+that byte and the two following register restores as an `ADD` instruction.
+The stock VGA probe stalled at the byte-output check. NASM emits `F3 6E`
+for the `REP_OUTSB` operation in `Kernel/KUtils.HC`, and the UnholyOS
+probe completed the byte-output check.
+
+`Kernel/KMathA.asm` supplies the 18 `CD3` entries from `Kernel/KMathA.HC`.
+The routines keep the reference x87 calculation and store order, including
+the cross product when the destination aliases an operand. Scalar results
+return binary64 bits in `RAX`. Vector results return the destination in
+`RAX`, and each entry removes its own arguments. The bootstrap compiler
+binds the public names and uses the `_D3_*` labels for AOT imports.
+
 After PS/2 setup, `Kernel/KMain.cpp` loads `/Compiler/Compiler.BIN`
 from the selected boot drive with `LDF_JUST_LOAD | LDF_SILENT`, binds
 the reverse imports, and invokes `LoadPass2`. The Adam task, its heaps,

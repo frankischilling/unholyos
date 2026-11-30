@@ -420,6 +420,9 @@ void BootNativeImportReport(const CDrv &dv, CTask &task)
   const auto call_abi = BootFileProgramReport(dv, "/CallABIProbe.HC");
   if (call_abi.okay && call_abi.value == 0x7F)
     SerialPutS("UnholyOS: call ABI checks passed\r\n");
+  const auto port_hash_abi = BootFileProgramReport(dv, "/PortHashABIProbe.HC");
+  if (port_hash_abi.okay && port_hash_abi.value == 0xFF)
+    SerialPutS("UnholyOS: port and hash ABI checks passed\r\n");
   auto address = [&](const char *name) {
     auto *entry = reinterpret_cast<CHashExport *>(
         HashFind(name, task.hash_table, HTT_EXPORT_SYS_SYM));

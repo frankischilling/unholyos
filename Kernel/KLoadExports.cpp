@@ -12,6 +12,8 @@
 static_assert(offsetof(CTask, hash_table) == 0x3D0 &&
               offsetof(CHash, type) == 16 && offsetof(CHashExport, val) == 64 &&
               HTT_EXPORT_SYS_SYM == 1 && HTT_FUN == 0x40);
+static_assert(sizeof(CD3) == 24 && offsetof(CD3, x) == 0 &&
+              offsetof(CD3, y) == 8 && offsetof(CD3, z) == 16);
 
 extern "C" {
 void SysSymImportsResolveCpp(const char *name, int64_t flags);
@@ -24,6 +26,9 @@ char *ExtChgCpp(const char *name, const char *ext);
 uint64_t F64PowerBits(uint64_t base, uint64_t exponent);
 void SYS_POW();
 void _SIGN(),_ROUND(),_TRUNC(),_FLOOR(),_CEIL(),_POW(),_POW10(),_EXP();
+void _D3_NORM(),_D3_NORM_SQR(),_D3_DIST(),_D3_DIST_SQR(),_D3_CROSS(),_D3_DOT();
+void _D3_ADD(),_D3_SUB(),_D3_MUL(),_D3_DIV(),_D3_ZERO(),_D3_COPY(),_D3_EQU();
+void _D3_ADD_EQU(),_D3_SUB_EQU(),_D3_MUL_EQU(),_D3_DIV_EQU(),_D3_UNIT();
 void _LOG10(),_LOG2(),_LN(),_FLDCW(),_FSTCW(),_FSTSW(),_FCLEX();
 uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
 void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
@@ -31,6 +36,8 @@ void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                  const uintptr_t *frame);
 void _BEQU(), _LBEQU(), _CALL(), _CLAMP_I64();
 void _CALL_IND(), _CALLEXTNUM(), _CALLEXTSTR(), _FAR_CALL32();
+void _REP_IN_U32(), _REP_IN_U16(), _REP_IN_U8();
+void _REP_OUT_U32(), _REP_OUT_U16(), _REP_OUT_U8(), _CLAMP_U64();
 void _BIT_FIELD_EXT_U32(), _BIT_FIELD_OR_U32();
 void _MEMCPY(), _MEMSET(), _MEMSET_U16(), _MEMSET_U32(), _MEMSET_I64(), _MEMCMP();
 void _MALLOC(), _FREE(), _MHEAP_CTRL(), _MSIZE(), _MSIZE2();
@@ -43,6 +50,7 @@ void _STRMATCH(), Spaces2TabsHC(), StrUtilHC(), StrFirstOccHC(), StrFirstRemHC()
 void StrLastOccHC(), StrLastRemHC(), StrFindHC(), Tabs2SpacesHC(), ScaleIndentHC();
 void MStrUtilHC();
 void _HASH_ADD(), _HASH_ADD_AFTER(), _HASH_FIND(), _HASH_SINGLE_TABLE_FIND();
+void _HASH_STR(), _HASH_BUCKET_FIND();
 void HashTableNewHC(), HashTypeNumHC(), CeilU64HC(), Pow10I64HC();
 void HashGenericAddHC(), FramePtrHC(), FramePtrAddHC(), FramePtrSetHC(), FramePtrDelHC();
 void ClampHC(), MinHC(), MaxHC(), FloorU64HC(), RoundI64HC(), FloorI64HC(), CeilI64HC();
@@ -173,7 +181,7 @@ void HashTablePurgeHC(), KillHC();
 void SpawnHC(), TaskValidateHC(), SuspendHC(), IsSuspendedHC();
 void TaskQueInsHC(), TaskQueRemHC(), SingleUserHC(), IsSingleUserHC(), RebootHC();
 void ProgressBarsRstHC();
-void _TASK_END_NOW();
+void _TASK_CONTEXT_RESTORE(), _TASK_END_NOW();
 void JobDelHC(),TaskRstAwaitingMsgHC(),TaskExeHC(),TaskTextHC();
 void TaskMsgHC(),JobResScanHC(),JobResGetHC(),TaskWaitHC(),JobQueHC();
 void PostMsgHC(),PostMsgWaitHC(),MsgHC(),JobsHndlrHC();
@@ -441,6 +449,14 @@ bool LoadKernel(CTask &task)
       {"C32_EDI", reinterpret_cast<uintptr_t>(&C32_EDI)},
       {"C32_EFLAGS", reinterpret_cast<uintptr_t>(&C32_EFLAGS)},
       {"SYS_PCI_SERVICES", reinterpret_cast<uintptr_t>(&SYS_PCI_SERVICES)},
+      {"SYS_PCIBIOS_SERVICE_DIR", reinterpret_cast<uintptr_t>(&SYS_PCIBIOS_SERVICE_DIR)},
+      {"_REP_IN_U32", reinterpret_cast<uintptr_t>(_REP_IN_U32)},
+      {"_REP_IN_U16", reinterpret_cast<uintptr_t>(_REP_IN_U16)},
+      {"_REP_IN_U8", reinterpret_cast<uintptr_t>(_REP_IN_U8)},
+      {"_REP_OUT_U32", reinterpret_cast<uintptr_t>(_REP_OUT_U32)},
+      {"_REP_OUT_U16", reinterpret_cast<uintptr_t>(_REP_OUT_U16)},
+      {"_REP_OUT_U8", reinterpret_cast<uintptr_t>(_REP_OUT_U8)},
+      {"_CLAMP_U64", reinterpret_cast<uintptr_t>(_CLAMP_U64)},
       {"Call", reinterpret_cast<uintptr_t>(_CALL)},
       {"_CLAMP_I64", reinterpret_cast<uintptr_t>(_CLAMP_I64)},
       {"ClampI64", reinterpret_cast<uintptr_t>(_CLAMP_I64)},
@@ -506,6 +522,8 @@ bool LoadKernel(CTask &task)
       {"_HASH_ADD", reinterpret_cast<uintptr_t>(_HASH_ADD)},
       {"_HASH_ADD_AFTER", reinterpret_cast<uintptr_t>(_HASH_ADD_AFTER)},
       {"_HASH_FIND", reinterpret_cast<uintptr_t>(_HASH_FIND)},
+      {"_HASH_STR", reinterpret_cast<uintptr_t>(_HASH_STR)},
+      {"_HASH_BUCKET_FIND", reinterpret_cast<uintptr_t>(_HASH_BUCKET_FIND)},
       {"HashFind", reinterpret_cast<uintptr_t>(_HASH_FIND)},
       {"_HASH_SINGLE_TABLE_FIND",
        reinterpret_cast<uintptr_t>(_HASH_SINGLE_TABLE_FIND)},
@@ -806,6 +824,7 @@ bool LoadKernel(CTask &task)
       {"Yield", reinterpret_cast<uintptr_t>(_YIELD)},
       {"Reboot", reinterpret_cast<uintptr_t>(RebootHC)},
       {"_YIELD", reinterpret_cast<uintptr_t>(_YIELD)},
+      {"_TASK_CONTEXT_RESTORE", reinterpret_cast<uintptr_t>(_TASK_CONTEXT_RESTORE)},
       {"_TASK_END_NOW", reinterpret_cast<uintptr_t>(_TASK_END_NOW)},
       {"Spawn", reinterpret_cast<uintptr_t>(SpawnHC)},
       {"Exit", reinterpret_cast<uintptr_t>(ExitHC)},
@@ -974,6 +993,29 @@ bool LoadKernel(CTask &task)
       {"GrCircle3", reinterpret_cast<uintptr_t>(GrCircle3HC)},
       {"GrEllipse3", reinterpret_cast<uintptr_t>(GrEllipse3HC)},
       {"Arg", reinterpret_cast<uintptr_t>(ArgHC)},
+      {"_ARG", reinterpret_cast<uintptr_t>(ArgHC)},
+#define D3_EXPORT(name, label)                                                  \
+      {#name, reinterpret_cast<uintptr_t>(label)},                               \
+      {#label, reinterpret_cast<uintptr_t>(label)},
+      D3_EXPORT(D3Norm, _D3_NORM)
+      D3_EXPORT(D3NormSqr, _D3_NORM_SQR)
+      D3_EXPORT(D3Dist, _D3_DIST)
+      D3_EXPORT(D3DistSqr, _D3_DIST_SQR)
+      D3_EXPORT(D3Cross, _D3_CROSS)
+      D3_EXPORT(D3Dot, _D3_DOT)
+      D3_EXPORT(D3Add, _D3_ADD)
+      D3_EXPORT(D3Sub, _D3_SUB)
+      D3_EXPORT(D3Mul, _D3_MUL)
+      D3_EXPORT(D3Div, _D3_DIV)
+      D3_EXPORT(D3Zero, _D3_ZERO)
+      D3_EXPORT(D3Copy, _D3_COPY)
+      D3_EXPORT(D3Equ, _D3_EQU)
+      D3_EXPORT(D3AddEqu, _D3_ADD_EQU)
+      D3_EXPORT(D3SubEqu, _D3_SUB_EQU)
+      D3_EXPORT(D3MulEqu, _D3_MUL_EQU)
+      D3_EXPORT(D3DivEqu, _D3_DIV_EQU)
+      D3_EXPORT(D3Unit, _D3_UNIT)
+#undef D3_EXPORT
       {"Line", reinterpret_cast<uintptr_t>(LineHC)},
       {"RegPoly", reinterpret_cast<uintptr_t>(RegPolyHC)},
       {"GrRegPoly", reinterpret_cast<uintptr_t>(GrRegPolyHC)},
