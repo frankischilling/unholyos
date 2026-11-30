@@ -1,4 +1,5 @@
 #include "../Kernel/Compress.hpp"
+#include "../Kernel/BlkDev/DskAddDev.hpp"
 #include "../Kernel/KernelB.hpp"
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "CompilerA.hpp"
@@ -718,12 +719,15 @@ static bool CmpDirData(CHashTable *table)
   auto *cache = CmpKernelClass(table, "CCacheBlk", sizeof(CCacheBlk));
   auto *free_lst = CmpKernelClass(table,"CFreeLst",sizeof(CFreeLst));
   auto *arc = CmpKernelClass(table, "CArcCompress", sizeof(CArcCompress));
-  if (!cache || !free_lst || !arc) return false;
+  auto *prt = CmpKernelClass(table, "CMBRPrt", sizeof(CMBRPrt));
+  auto *mbr = CmpKernelClass(table, "CMasterBoot", sizeof(CMasterBoot));
+  if (!cache || !free_lst || !arc || !prt || !mbr) return false;
   if (!entry || !context || !drive || !bd || !file || !glbls)
     return false;
   auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
   auto *u8 = FindType("U8", table);
+  auto *u16 = FindType("U16", table), *u32 = FindType("U32", table);
   const struct
   {
     const char *name;
@@ -731,6 +735,19 @@ static bool CmpDirData(CHashTable *table)
     size_t offset;
       size_t count = 0;
   } members[]{
+      {"active", prt, u8, offsetof(CMBRPrt, active)},
+      {"start_head", prt, u8, offsetof(CMBRPrt, start_head)},
+      {"start_cyl", prt, u16, offsetof(CMBRPrt, start_cyl)},
+      {"type", prt, u8, offsetof(CMBRPrt, type)},
+      {"end_head", prt, u8, offsetof(CMBRPrt, end_head)},
+      {"end_cyl", prt, u16, offsetof(CMBRPrt, end_cyl)},
+      {"offset", prt, u32, offsetof(CMBRPrt, offset)},
+      {"size", prt, u32, offsetof(CMBRPrt, size)},
+      {"code", mbr, u8, offsetof(CMasterBoot, code), sizeof(CMasterBoot::code)},
+      {"media_id", mbr, u32, offsetof(CMasterBoot, media_id)},
+      {"zero", mbr, u16, offsetof(CMasterBoot, zero)},
+      {"p", mbr, prt, offsetof(CMasterBoot, p), 4},
+      {"signature", mbr, u16, offsetof(CMasterBoot, signature)},
       {"next", entry, entry + 1, offsetof(CDirEntry, next)},
       {"parent", entry, entry + 1, offsetof(CDirEntry, parent)},
       {"sub", entry, entry + 1, offsetof(CDirEntry, sub)},

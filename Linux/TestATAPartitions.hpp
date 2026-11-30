@@ -17,9 +17,10 @@ static int TestATAPartitions(int argc, char **argv, bool reference)
     if (argc == 6)
       Check(fs::create_directory(dir), "ATA capture directory already exists");
     constexpr size_t blk = 512, first = 2048, part_size = 132130, gap = 63;
+    constexpr size_t last_size = 63 * 255 - gap;
     constexpr size_t ebr1 = first + part_size, logical1 = ebr1 + gap,
                      ebr2 = logical1 + part_size, logical2 = ebr2 + gap,
-                     end = logical2 + part_size;
+                     end = logical2 + last_size;
 
     const auto original = FileRead(argv[4]);
     Check(original.size() == ebr1 * blk, "Wrong primary FAT32 image size");
@@ -37,10 +38,11 @@ static int TestATAPartitions(int argc, char **argv, bool reference)
       WriteLE(image, p + 12, size, 4);
       WriteLE(image, table * blk + 510, 0xAA55, 2);
     };
-    partition(initial, 0, 1, 15, ebr1, end - ebr1);
+    // DskPrt can leave the last cylinder outside the extended size field.
+    partition(initial, 0, 1, 15, ebr1, ebr2 - ebr1);
     partition(initial, ebr1, 0, 0x8C, gap, part_size);
-    partition(initial, ebr1, 1, 5, ebr2 - ebr1, gap + part_size);
-    partition(initial, ebr2, 0, 1, gap, part_size);
+    partition(initial, ebr1, 1, 5, ebr2 - ebr1, gap + last_size);
+    partition(initial, ebr2, 0, 1, gap, last_size);
 
     auto disk = dir / "owned.img";
     auto save = [&](const Bytes &image) {
@@ -79,11 +81,11 @@ static int TestATAPartitions(int argc, char **argv, bool reference)
           "Format changed bytes outside the selected logical partition and its "
           "type");
     Check(ReadLE(formatted, logical2 * blk + 510, 2) == 0xAA55 &&
-              ReadLE(formatted, logical2 * blk + 32, 4) == part_size,
+              ReadLE(formatted, logical2 * blk + 32, 4) == last_size,
           "Incorrect logical FAT32 boot sector");
     size_t fat1 = (logical2 + 32) * blk,
            fat_sects = ReadLE(formatted, logical2 * blk + 36, 4);
-    Check(fat_sects == 1033 &&
+    Check(fat_sects == 126 &&
               std::equal(formatted.begin() + fat1,
                          formatted.begin() + fat1 + fat_sects * blk,
                          formatted.begin() + fat1 + fat_sects * blk),
@@ -95,7 +97,7 @@ static int TestATAPartitions(int argc, char **argv, bool reference)
       expected_table[446] = 0;
       expected_table[450] = 1;
       initial[logical2 * blk] = 0x42;
-      partition(initial, ebr2, 1, 5, ebr2 - ebr1, gap + part_size);
+      partition(initial, ebr2, 1, 5, ebr2 - ebr1, gap + last_size);
       save(initial);
       boot("cycle", ata_cycle_probe);
       Check(FileRead(disk) == initial, "Cyclic partition layout was modified");

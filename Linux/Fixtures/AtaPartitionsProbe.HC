@@ -1,3 +1,9 @@
+#assert sizeof(CMBRPrt)==16
+#assert offset(CMBRPrt.offset)==8
+#assert sizeof(CMasterBoot)==512
+#assert offset(CMasterBoot.p)==446
+#assert offset(CMasterBoot.signature)==510
+
 Bool AtaPartitionPayload(U8 *name)
 {
   I64 size;
@@ -11,8 +17,12 @@ U0 AtaPartitionsProbe()
 {
   CBlkDev *bd;
   CDrv *primary,*first,*last;
+  CMasterBoot mbr;
   I64 res=0,flags,size;
   U8 *buf,*data,*name="E:/Logical.TXT";
+  MemSet(&mbr,0,BLK_SIZE);
+  mbr.p[2].offset=0x12345678;
+  if ((&mbr)(U8 *)[486]!=0x78 || (&mbr)(U8 *)[489]!=0x12) goto done;
   if (!Let2Drv('C',FALSE)) {
     bd=BlkDevNextFreeSlot('C',BDT_ATA);
     bd->base0=0x1F0;
@@ -27,7 +37,7 @@ U0 AtaPartitionsProbe()
   if (primary->drv_offset==2048 && first->drv_offset==134241 &&
       last->drv_offset==266434 && primary->prt_num==0 &&
       first->prt_num==2 && last->prt_num==4 &&
-      primary->size==132130 && first->size==132130 && last->size==132130 &&
+      primary->size==132130 && first->size==132130 && last->size==16002 &&
       primary->bd==first->bd && first->bd==last->bd)
     res|=1;
   if (AtaPartitionPayload("C:/FRAG.BIN") && AtaPartitionPayload("D:/FRAG.BIN"))

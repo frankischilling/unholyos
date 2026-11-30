@@ -53,6 +53,35 @@ bool FAT32GetClusLink(const CDrv &dv,uint64_t c,uint32_t &next)
          (!next || next>=FAT32_EOC || FAT32ValidClus(dv,next));
 }
 
+static uint8_t FAT32SectsPerClus(uint32_t sects)
+{
+  if (sects<=500000) return 1;
+  if (sects<=2000000) return 2;
+  if (sects<=6000000) return 4;
+  if (sects<=12000000) return 8;
+  if (sects<=33000000) return 16;
+  if (sects<=67000000) return 32;
+  return 64;
+}
+
+static uint32_t FAT32SectsPerFat(uint32_t sects,uint8_t spc)
+{
+  return (sects/spc)/(BLK_SIZE/4)+1;
+}
+
+// FAT32Fmt in the reference uses this layout even below 65,525 clusters.
+static bool FAT32SmallBoot(const CFAT32Boot &br)
+{
+  return br.sects_per_clus==FAT32SectsPerClus(br.sects) &&
+         br.sects_per_fat==FAT32SectsPerFat(br.sects,br.sects_per_clus) &&
+         br.reserved_sects==32 && br.copies_of_fat==2 &&
+         !br.sects_per_track && !br.num_heads && !br.hidden_sects &&
+         !br.backup_boot_sect && br.file_system_info_sect==1 && br.root_clus==2 &&
+         br.media_desc==0xF8 && br.log_drv_num==0x80 && br.ext_signature==0x29 &&
+         !StrNCmpCpp(reinterpret_cast<const char *>(br.oem_name),"MSWIN4.1",8) &&
+         !StrNCmpCpp(reinterpret_cast<const char *>(br.fat_name),"FAT32   ",8);
+}
+
 bool FAT32Init(CDrv &dv)
 {
   CFAT32Boot br;
@@ -73,7 +102,7 @@ bool FAT32Init(CDrv &dv)
   if (first>=br.sects || first<2*uint64_t(br.sects_per_clus))
     return false;
   uint64_t clusters=(br.sects-first)/br.sects_per_clus;
-  if (clusters<65525 || clusters>=FAT32_RESERVED-2 ||
+  if ((clusters<65525 && !FAT32SmallBoot(br)) || clusters>=FAT32_RESERVED-2 ||
       (clusters+2)*4>uint64_t(br.sects_per_fat)*BLK_SIZE ||
       br.root_clus<2 || br.root_clus>=clusters+2)
     return false;
@@ -124,18 +153,12 @@ bool FAT32Fmt(CDrv &dv, bool quick)
   br.jump_and_nop[2]=0x90;
   MemCpy(br.oem_name,"MSWIN4.1",8);
   br.bytes_per_sect=BLK_SIZE;
-  if (dv.size<=500000) br.sects_per_clus=1;
-  else if (dv.size<=2000000) br.sects_per_clus=2;
-  else if (dv.size<=6000000) br.sects_per_clus=4;
-  else if (dv.size<=12000000) br.sects_per_clus=8;
-  else if (dv.size<=33000000) br.sects_per_clus=16;
-  else if (dv.size<=67000000) br.sects_per_clus=32;
-  else br.sects_per_clus=64;
+  br.sects_per_clus=FAT32SectsPerClus(dv.size);
   br.reserved_sects=32;
   br.copies_of_fat=2;
   br.media_desc=0xF8;
   br.sects=dv.size;
-  br.sects_per_fat=(br.sects/br.sects_per_clus)/(BLK_SIZE/4)+1;
+  br.sects_per_fat=FAT32SectsPerFat(br.sects,br.sects_per_clus);
   br.root_clus=2;
   br.file_system_info_sect=1;
   br.log_drv_num=0x80;
@@ -145,8 +168,7 @@ bool FAT32Fmt(CDrv &dv, bool quick)
   br.signature=0xAA55;
   uint64_t first=br.reserved_sects+2*uint64_t(br.sects_per_fat);
   uint64_t clear=first+4*br.sects_per_clus;
-  if (clear>br.sects || (br.sects-first)/br.sects_per_clus<65525 ||
-      (br.sects-first)/br.sects_per_clus>=FAT32_RESERVED-2)
+  if (clear>br.sects || (br.sects-first)/br.sects_per_clus>=FAT32_RESERVED-2)
     return false;
   br.serial_num=RandU32Cpp();
   fis.signature1=0x41615252;
