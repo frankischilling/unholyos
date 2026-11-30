@@ -474,7 +474,9 @@ constexpr CTextProbe storage_services_probes[]{
     {"ed-lite", "/EdLiteProbe.HC", "", "EdLite checks ", "EdLite checks ",
      "EdLite checks 3F\n", {}, true},
     {"to-doldoc", "/ToDolDocProbe.HC", "", "ToDolDoc checks ", "ToDolDoc checks ",
-     "ToDolDoc checks 3F\n", {}, true}};
+     "ToDolDoc checks 3F\n", {}, true},
+    {"ode", "/ODEProbe.HC", "", "ODE checks ", "ODE checks ",
+     "ODE checks 3FF\n", {}, true}};
 
 constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",

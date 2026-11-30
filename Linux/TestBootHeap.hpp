@@ -479,6 +479,10 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
         "Startup class table inherited the wrong symbols");
   constexpr std::string_view views[]{"U16", "I16", "U32", "I32", "U64", "I64"};
   constexpr std::string_view records[]{"Complex",
+                                       "COrder2D3",
+                                       "CMass",
+                                       "CSpring",
+                                       "CMathODE",
                                        "CCntsGlbls",
                                        "CHash",
                                        "CHashGeneric",
@@ -599,7 +603,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 142);
+  static_assert(class_count == 146);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -652,6 +656,14 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           Check((hash & 1023) == bucket + i,
                 "Startup class is in the wrong hash bucket");
           const auto block = ReadPhysical<80>(vm, address);
+          if (name == "COrder2D3")
+            Check(block[8] == 48, "Startup ODE state has the wrong size");
+          if (name == "CMass")
+            Check(block[8] == 104, "Startup ODE mass has the wrong size");
+          if (name == "CSpring")
+            Check(block[8] == 80, "Startup ODE spring has the wrong size");
+          if (name == "CMathODE")
+            Check(block[8] == 368, "Startup ODE record has the wrong size");
           if (name == "CProgress")
             Check(block[8] == 80, "Startup CProgress record has the wrong size");
           if (name == "CHashAC" || name == "CAutoCompleteGlbls")

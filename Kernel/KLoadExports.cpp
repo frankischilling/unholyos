@@ -8,6 +8,7 @@
 #include "../Compiler/CompilerA.hpp"
 #include "KExts.hpp"
 #include "KernelB.hpp"
+#include "../Adam/AMathODE.hpp"
 
 static_assert(offsetof(CTask, hash_table) == 0x3D0 &&
               offsetof(CHash, type) == 16 && offsetof(CHashExport, val) == 64 &&
@@ -336,6 +337,9 @@ void SawHC(), FullSawHC(), CawHC(), FullCawHC(), TriHC(), FullTriHC();
 void SndTaskEndCBHC(), tMHC(), BeatHC(), MusicSetOctaveHC(), MusicSetMeterHC();
 void MusicSetNoteLenHC(), Note2OnaHC(), Ona2NoteHC(), Ona2OctaveHC();
 void SndWaveCtrlNewHC(), SndWaveCtrlDelHC(), SndWaveAddBufHC();
+void LowPass1HC(),ODENewHC(),ODEPauseHC(),ODEDelHC(),ODESizeHC(),ODERenumHC();
+void MassFindHC(),SpringFindHC(),MassOrSpringFindHC(),MassFindNumHC();
+void ODERstInactiveHC(),ODEsUpdateHC();
 void NoiseHC(), SweepHC();
 void PlayHC(), MusicSettingsRstHC();
 }
@@ -1159,6 +1163,19 @@ bool LoadKernel(CTask &task)
       {"GetS", reinterpret_cast<uintptr_t>(GetSHC)},
       {"GetChar", reinterpret_cast<uintptr_t>(GetCharHC)},
       {"Ona2Freq", reinterpret_cast<uintptr_t>(Ona2FreqHC)},
+      {"LowPass1", reinterpret_cast<uintptr_t>(LowPass1HC)},
+      {"ODENew", reinterpret_cast<uintptr_t>(ODENewHC)},
+      {"ODEPause", reinterpret_cast<uintptr_t>(ODEPauseHC)},
+      {"ODEDel", reinterpret_cast<uintptr_t>(ODEDelHC)},
+      {"ODESize", reinterpret_cast<uintptr_t>(ODESizeHC)},
+      {"ODERenum", reinterpret_cast<uintptr_t>(ODERenumHC)},
+      {"MassFind", reinterpret_cast<uintptr_t>(MassFindHC)},
+      {"SpringFind", reinterpret_cast<uintptr_t>(SpringFindHC)},
+      {"MassOrSpringFind", reinterpret_cast<uintptr_t>(MassOrSpringFindHC)},
+      {"MassFindNum", reinterpret_cast<uintptr_t>(MassFindNumHC)},
+      {"ODERstInactive", reinterpret_cast<uintptr_t>(ODERstInactiveHC)},
+      {"ODEsUpdate", reinterpret_cast<uintptr_t>(ODEsUpdateHC)},
+      {"ode_alloced_factor", reinterpret_cast<uintptr_t>(&ode_alloced_factor)},
       {"Freq2Ona", reinterpret_cast<uintptr_t>(Freq2OnaHC)},
       {"Snd", reinterpret_cast<uintptr_t>(SndHC)},
       {"ScrnCast", reinterpret_cast<uintptr_t>(ScrnCastHC)},

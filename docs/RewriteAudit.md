@@ -10,9 +10,9 @@ in UnholyOS. It includes include-only and project-organization files.
 | --- | ---: | ---: | ---: |
 | `Kernel` | 76 | 69 | 7 |
 | `Compiler` | 33 | 33 | 0 |
-| `Adam` | 132 | 94 | 38 |
+| `Adam` | 132 | 95 | 37 |
 | `Apps` | 71 | 3 | 68 |
-| `Demo` | 203 | 31 | 172 |
+| `Demo` | 203 | 32 | 171 |
 
 A corresponding path can contain a partial translation. Counts do not
 establish that a file builds or that an original program runs. Asset,

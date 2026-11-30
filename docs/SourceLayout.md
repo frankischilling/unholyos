@@ -2847,6 +2847,37 @@ the JIT and AOT test media and in the ordinary Adam startup namespace;
 the full original startup sequence remains pending. The tested scope
 and reference comparison are in [Boot.md](Boot.md).
 
+## Ordinary differential equations
+
+`Adam/AMathODE.cpp` follows `Adam/AMathODE.HC`. It provides the
+mass and spring queues, force calculation, the adaptive Cash–Karp
+integrator, and the simulation budget used by the window manager.
+`Adam/Gr/GrScrn.cpp` visits task ODE queues after the window pass, as
+in `GrUpdateTaskODEs` and `WinMgrTask` in the reference.
+`Adam/AMathODE.hpp` checks the sizes and offsets of the records from
+`Kernel/KernelA.HH`. `Compiler/ODERecords.cpp` publishes their HolyC
+fields and callback signatures, including the original `CSpring.const`
+name. `Adam/AMathODE.asm` adapts the public calls and the worker entry
+to the HolyC stack ABI.
+
+The native arithmetic helpers round each operator result to binary64.
+Expressions that stay in x87 registers in the reference can retain
+extra precision between operations. The solver handles callback
+failures through the existing HolyC exception bridge. Worker failures
+clear the worker completion bits and propagate an `ODEMP` exception
+on the calling task so the window manager can continue. The separate
+Euler and RK4 routines in the reference are unused by `ODEsUpdate` and
+remain pending.
+
+The DVD image includes Terry A. Davis's original
+`Demo/Templates/ODE1.HC` and `Doc/ODE.DD` from the pinned tree.
+The kernel C++ build uses `-Oz` to preserve the DVD loader's
+`0x96600` memory boundary. The separate compiler module keeps its
+existing optimization settings. In `Kernel/BlkDev/DskCFile.cpp`,
+`FBlkWrite` computes the signed FAT32 stream block count by quotient
+and remainder to avoid a compiler runtime dependency on 128-bit
+division. The block count and write bounds remain the same.
+
 ## Original Adam task reporting
 
 `Adam/TaskRep.HC` uses the unchanged recursive report from the pinned
