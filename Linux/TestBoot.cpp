@@ -17,6 +17,7 @@
 #include "TestGraphicsDemos.hpp"
 
 #include "TestCompilerOutput.hpp"
+#include "TestATAPartitions.hpp"
 #include "TestUserTerminal.hpp"
 #include "TestGuestFiles.hpp"
 #include "TestInputDevices.hpp"
@@ -25,6 +26,9 @@
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if ((argc==5 || argc==6) &&
+      (mode=="--ata-partitions" || mode=="--ata-partitions-reference"))
+    return TestATAPartitions(argc,argv,mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-clipboard" || mode == "--doc-clipboard-reference")) {
     const bool reference = mode.ends_with("-reference");
@@ -1782,6 +1786,7 @@ int main(int argc, char **argv)
               << " --optical-image qemu image.iso [capture-dir]\n"
               << " --fat32-image[-reference] qemu image.iso disk.img [capture-dir]\n"
               << " --fat32-cluster[-reference] qemu image.iso disk.img [capture-dir]\n"
+              << " --ata-partitions[-reference] qemu image.iso disk.img [capture-dir]\n"
               << " --fat-sector-cache[-reference] qemu image.iso disk.img [capture-dir]\n"
               << "       " << argv[0]
               << " --host-module[-reference] qemu image.iso module.BIN [capture-dir]\n"

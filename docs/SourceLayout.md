@@ -1251,10 +1251,13 @@ signatures before exposing the volume. Cluster numbers map to the data
 area starting at cluster 2. Reads reject invalid, cyclic, and short
 allocation chains. DOS modification timestamps convert to `CDate`.
 
-`DskATA.cpp` now reads ATA IDENTIFY capacity and LBA28 sectors using
-PIO; `DskAddDev.cpp` recognizes validated primary MBR FAT32 partitions
-on ATA devices. DVD startup probes the primary IDE master for these
-partitions and assigns free drive letters starting at `C:`. The ATA
+`DskATA.cpp` reads ATA IDENTIFY capacity and LBA28 sectors using PIO.
+`DskAddDev.cpp` reads the primary MBR and follows extended links from
+their base, counting nonempty entries in `CDrv.prt_num` in the order
+used by `DskAddDev.HC::BlkDevAdd`. DVD startup probes the primary IDE
+master and assigns free drive letters starting at `C:`. FAT32 and
+RedSea entries receive filesystem validation. NTFS and other disk types
+keep their reference drive records for low-level access. The ATA
 device is marked read-only. `DskBlk.cpp` dispatches reads and protected
 block writes to that device. `DskATA.cpp` implements `ATABlkSel` and
 `ATAWriteBlks` using LBA28 PIO sector transfers, with channel-wide
@@ -1313,13 +1316,16 @@ unchanged.
 thresholds, boot record, FSInfo signatures, two FAT copies, and root
 cluster allocation. `BlkWriteZero` in `DskBlk.cpp` clears the metadata
 region for a quick format or the entire partition for a full format.
-The current ATA formatter accepts an existing mounted FAT32 primary
-partition only, checks its extent and excludes overlapping partitions.
-It preserves unrelated MBR bytes. `Fmt` honors confirmation and refuses
-read-only devices; it also supports the existing RAM RedSea formatting
-path. Formatting unmounted partitions, extended partitions, ATA RedSea,
-progress indicators, and complete error and cache behavior remain pending.
-Formatting is destructive and is not transactional.
+The ATA formatter accepts mounted FAT32 volumes and the type `01` entries
+that `DskPrt.HC` prepares for formatting. `DrvTypeSet` checks the full
+partition chain and updates the active and type bytes in the volume's
+own MBR or EBR record. It rejects writes when the chain loops, overlaps,
+or extends beyond the device. The mount path retains validated partition
+entries when traversal encounters a bad link. `Fmt` honors confirmation,
+refuses read-only devices, and supports RAM RedSea formatting.
+Whole-disk partition creation, ATA RedSea formatting, progress indicators,
+and complete error and cache behavior remain pending. Formatting can
+leave partial changes if an I/O error occurs.
 
 ## File streams
 

@@ -111,10 +111,12 @@ bool FAT32Init(CDrv &dv)
 bool FAT32Fmt(CDrv &dv, bool quick)
 {
   if (!dv.bd || dv.bd->type!=BDT_ATA || (dv.bd->flags&BDF_READ_ONLY) ||
-      dv.fs_type!=FSt_FAT32 || dv.drv_offset<=0 || dv.size<=0 ||
-      uint64_t(dv.size)>UINT32_MAX || !DrvTypeSet(dv,0x0B,false))
+      (dv.fs_type!=FSt_FAT32 && dv.fs_type!=FSt_UNKNOWN) ||
+      dv.drv_offset<=0 || dv.size<=0 || uint64_t(dv.size)>UINT32_MAX)
     return false;
   CDiskLock lock(dv);
+  if (!DrvTypeSet(dv,0x0B,false))
+    return false;
   CFAT32Boot br{};
   CFAT32FileInfoSect fis{};
   br.jump_and_nop[0]=0xEB;
