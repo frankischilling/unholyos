@@ -66,6 +66,102 @@ bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
   return !cc.jit_exception;
 }
 
+// KernelA.HH's CCmpCtrl shares the prefix through opts with the bootstrap compiler.
+struct [[gnu::may_alias]] CCmpCtrlHolyC
+{
+  uint8_t prefix[offsetof(CCmpCtrl, jit_exception)];
+  int64_t pass_trace, saved_pass_trace, error_cnt, warning_cnt;
+  int64_t cur_ic_float_op_num, last_ic_float_op_num;
+  void *last_float_op_ic;
+  uint8_t float_flags[8];
+  uint8_t coc[48];
+  void *ps, *aotc;
+  int64_t aot_depth, pmt_line;
+};
+
+static_assert(sizeof(CCmpCtrlHolyC) == 472 &&
+              offsetof(CCmpCtrlHolyC, error_cnt) == 344 &&
+              offsetof(CCmpCtrlHolyC, pmt_line) == 464);
+
+static void ExeCmdLineTitle(CTask &task, const CLexFile *file)
+{
+  if (!file)
+    return;
+  auto *dst = task.task_title;
+  const auto *limit = dst + sizeof(task.task_title) - 1;
+  if (file->flags & LFSF_DOC) {
+    auto *entry = file->cur_entry;
+    while (entry && file->doc && entry != &file->doc->head && dst < limit) {
+      if (entry->Type() == DOCT_TEXT && entry->tag) {
+        auto *src = entry->tag;
+        while (*src && dst < limit)
+          *dst++ = *src++;
+      } else if (entry->Type() == DOCT_TAB || entry->Type() == DOCT_NEW_LINE)
+        *dst++ = '.';
+      entry = entry->next;
+    }
+  } else {
+    auto *src = file->line_start;
+    if (!src || !*src)
+      return;
+    while (*src && dst < limit)
+      *dst++ = *src++;
+  }
+  *dst = 0;
+}
+
+extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
+{
+  auto &task = *CurrentTask();
+  const auto *lex = reinterpret_cast<const CHashExport *>(
+      HashFind("LexStmt2Bin", task.hash_table, HTT_EXPORT_SYS_SYM));
+  if (!cc || !lex || !lex->val ||
+      (lex->sym.hash.type & (HTF_IMPORT | HTF_UNRESOLVED)))
+    RaiseHolyC(COMPILER_ERROR);
+  const auto lex_stmt = lex->val;
+  auto &ctrl = *reinterpret_cast<CCmpCtrlHolyC *>(cc);
+  constexpr uint8_t TTS_LOCKED_CONST = 1, TTS_CUR_LEX = 4;
+  constexpr uint64_t CMPF_PRS_SEMICOLON = 8;
+  const auto title_src = task.title_src;
+  uint8_t title[sizeof(task.task_title)];
+  MemCpy(title, task.task_title, sizeof(title));
+  if (title_src != TTS_LOCKED_CONST)
+    task.title_src = TTS_CUR_LEX;
+  uint64_t result = 0;
+  while (cc->token != TK_EOF &&
+         (cc->token != '}' || !(cc->flags & CCF_EXE_BLK))) {
+    if (task.title_src == TTS_CUR_LEX)
+      ExeCmdLineTitle(task, cc->lex_include_stk);
+    cc->flags &= ~CCF_HAS_MISC_DATA;
+    int64_t type = RT_I64;
+    auto address = CallHolyC3(lex_stmt, reinterpret_cast<uintptr_t>(cc),
+                             reinterpret_cast<uintptr_t>(&type), CMPF_PRS_SEMICOLON);
+    if (uint64_t(address) == INVALID_PTR)
+      continue;
+    auto *machine = reinterpret_cast<uint8_t *>(address);
+    if (!(cc->flags & CCF_JUST_LOAD)) {
+      auto start = GetTSC();
+      result = CallHolyC0(machine);
+      task.answer = result;
+      task.answer_type = type;
+      if (cnts.time_stamp_freq > 0) {
+        auto elapsed = F64DivBits(F64FromI64(GetTSC() - start),
+                                  F64FromI64(cnts.time_stamp_freq));
+        MemCpy(&task.answer_time, &elapsed, sizeof(elapsed));
+      }
+      task.new_answer = true;
+      ctrl.pmt_line = 0;
+    }
+    if (!(cc->flags & CCF_HAS_MISC_DATA))
+      Free(machine);
+  }
+  if (task.title_src != TTS_LOCKED_CONST) {
+    task.title_src = title_src;
+    MemCpy(task.task_title, title, sizeof(title));
+  }
+  return cc->flags & CCF_JUST_LOAD ? !ctrl.error_cnt : result;
+}
+
 void UserTaskCont()
 {
   auto *task = CurrentTask();

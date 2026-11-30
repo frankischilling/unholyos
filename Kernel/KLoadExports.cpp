@@ -269,7 +269,7 @@ void DocCursorHC(), DocHighlightHC(), DocHighlightCursorHC(), DocScrollHC();
 void Struct2DateHC(), Date2StructHC(), YearStartDateHC(), DayOfWeekHC();
 void FirstDayOfMonHC(), LastDayOfMonHC(), FirstDayOfYearHC(), LastDayOfYearHC();
 void DocTermNewHC(), DocGetKeyHC(), DocScanLineHC(), GetStrHC(), GetSHC(),
-     UserCmdLineHC(), UserHC();
+     UserCmdLineHC(), UserHC(), ExeCmdLineHC();
 void WinHorzHC(), WinVertHC(), TextCharHC(), TextLenStrHC(), TextLenAttrHC(),
     TextLenAttrStrHC(), TextPrintHC(), TextRectHC(), TextBorderHC(), WinZBufUpdateHC();
 void WinRefocusHC(), WinToTopHC(), WinFocusHC(), WinTileHorzHC(), WinTileVertHC(), WinMaxHC();
@@ -830,6 +830,7 @@ bool LoadKernel(CTask &task)
       {"PopUp", reinterpret_cast<uintptr_t>(PopUpHC)},
       {"PopUpPrint", reinterpret_cast<uintptr_t>(PopUpPrintHC)},
       {"UserCmdLine", reinterpret_cast<uintptr_t>(UserCmdLineHC)},
+      {"ExeCmdLine", reinterpret_cast<uintptr_t>(ExeCmdLineHC)},
       {"User", reinterpret_cast<uintptr_t>(UserHC)},
       {"ScanMsg", reinterpret_cast<uintptr_t>(ScanMsgHC)},
       {"FlushMsgs", reinterpret_cast<uintptr_t>(FlushMsgsHC)},

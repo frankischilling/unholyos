@@ -186,6 +186,21 @@ offsets 0, 8, and 16. The assembly dispatch preserves the hidden
 return-storage argument. Their public HolyC adapters retain the
 reference's integer return convention.
 
+The HolyC `ExeCmdLine` export in `Kernel/KTask.cpp` follows
+`Kernel/KTask.HC`. It calls the loaded compiler's HolyC
+`LexStmt2Bin` from the task's symbol table and passes
+`CMPF_PRS_SEMICOLON`, the default in `Compiler/CompilerB.HH`.
+The assembly entry accepts
+one argument and removes its stack slot. The adapter uses the common
+`CCmpCtrl` prefix for tokens and flags, and the pinned record's tail for
+`error_cnt` and `pmt_line`. The bootstrap compiler uses its SysV
+entry with the shorter C++ compiler control record.
+
+`Compiler/PrsStmt.HC` marks AOT function definitions and globals in
+the module payload for export. `Compiler/PrsStmt.cpp` emits those
+names with or without a `public` qualifier. AOT globals on the data
+heap keep their allocation and reference records.
+
 After PS/2 setup, `Kernel/KMain.cpp` loads `/Compiler/Compiler.BIN`
 from the selected boot drive with `LDF_JUST_LOAD | LDF_SILENT`, binds
 the reverse imports, and invokes `LoadPass2`. The Adam task, its heaps,
