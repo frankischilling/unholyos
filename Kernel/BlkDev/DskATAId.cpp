@@ -29,10 +29,9 @@ bool BootDVDProbe(const CBlkDev &bd)
   return false;
 }
 
-static bool BootDVDProbeChannel(CBlkDev &bd, uint16_t base0, uint16_t base1)
+static bool BootDVDProbeChannel(CBlkDev &bd, uint16_t base0)
 {
   bd.base0 = base0;
-  bd.base1 = base1;
   for (bd.unit = 0; bd.unit < 2; bd.unit++)
     if (BootDVDProbe(bd))
       return true;
@@ -41,6 +40,7 @@ static bool BootDVDProbeChannel(CBlkDev &bd, uint16_t base0, uint16_t base1)
 
 bool BootDVDProbeAll(CBlkDev &bd)
 {
+  bd.base1=0;
   for (unsigned subclass = 0; subclass < 256; subclass++) {
     for (unsigned i = 0; i <= UINT16_MAX; i++) {
       int32_t pci = PCIClassFind(0x010100 | subclass, i);
@@ -53,13 +53,12 @@ bool BootDVDProbeAll(CBlkDev &bd)
         uint32_t ctrl = PCIReadU32(bus, device, function, reg + 4);
         if ((cmd & 1) && (ctrl & 1) && (cmd & ~7U) && cmd <= UINT16_MAX &&
             ctrl <= UINT16_MAX &&
-            BootDVDProbeChannel(bd, cmd & ~7U, ctrl & ~3U))
+            BootDVDProbeChannel(bd, cmd & ~7U))
           return true;
       }
     }
   }
-  return BootDVDProbeChannel(bd, 0x1F0, 0x3F4) ||
-         BootDVDProbeChannel(bd, 0x170, 0x374);
+  return BootDVDProbeChannel(bd, 0x1F0) || BootDVDProbeChannel(bd, 0x170);
 }
 
 static void ATARepEntry(uint16_t base0,uint16_t base1,uint8_t unit,

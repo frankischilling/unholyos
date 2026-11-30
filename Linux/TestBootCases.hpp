@@ -857,8 +857,8 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
                               const fs::path &disk,std::string_view profile,
                               const char *memory,const fs::path &dir)
 {
-  bool text=profile=="text",alt=profile=="alt";
-  Check(text || alt || profile=="default","Unknown kernel configuration profile");
+  bool text=profile=="text",alt=profile=="alt",auto_ide=profile=="ide-auto";
+  Check(text || alt || auto_ide || profile=="default","Unknown kernel configuration profile");
   fs::create_directories(dir);
   auto serial=dir/"serial.log";
   CMonitor vm(qemu,iso,dir,"pc",memory,false,disk);
@@ -875,7 +875,15 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
   require("UnholyOS: kernel cfg checks 0x00000000000000ff");
   require(text?"VGA 0x0000000000000000, rows 0x0000000000000019":
                "VGA 0x0000000000000001, rows 0x000000000000003c");
-  if (alt) {
+  if (auto_ide) {
+    require("mem flag/value 0x0000000000000001/0x00000000000000a5");
+    require("heap flag/value 0x0000000000000001/0x0000000000000000");
+    require("boot 0x0000000000000055, HD 0x0000000000000044, mounted HD 0x0000000000000001");
+    require("home U:/Account, cache request 0x0000000000008000, cache bytes 0x0000000000007600");
+    require("IDE auto count 0x0000000000000002, first DVD 0x0000000000000055, "
+            "boot command port 0x0000000000000170, boot unit 0x0000000000000000, "
+            "shared control port 0x0000000000000374");
+  } else if (alt) {
     require("mem flag/value 0x0000000000000001/0x000000000000006b");
     require("heap flag/value 0x0000000000000001/0x00000000000000a5");
     require("var flag/value 0x0000000000000001/0x000000000000003c");

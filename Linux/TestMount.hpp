@@ -111,6 +111,7 @@ static int TestMount(int argc, char **argv, bool reference)
         test.cmd("CBlkDev *il=Let2BlkDev(':');");
         test.cmd("CBlkDev *im=BlkDevNextFreeSlot('Y',BDT_ATAPI);");
         test.cmd("im->base0=il->base0;im->unit=il->unit;");
+        test.cmd("im->base1=0x374;");
         test.cmd(R"("IO attached %d\n",BlkDevAdd(im,,FALSE,FALSE);)");
         test.wait_text("attached 1");
         test.cmd("Bool pl=BlkDevLock(il),pa=BlkDevLock(im);");
@@ -208,6 +209,20 @@ static int TestMount(int argc, char **argv, bool reference)
             R"("IDE invalid %d\n",ATAMount('X',BDT_ATAPI,0x170,0x374,2)==NULL;)");
         const auto report = test.visible(test.wait_text("invalid 1"));
         std::ofstream(run / "ide-auto.txt") << report;
+        test.cmd("CBlkDev *ir=BlkDevNextFreeSlot('X',BDT_ATAPI);");
+        test.cmd("ir->base0=ix->base0;ir->unit=ix->unit;");
+        if (!reference) {
+          test.cmd("Bool ihold=BlkDevLock(ix);");
+          test.cmd(R"("IDE held %d %d\n",ihold,BlkDevAdd(ir,,FALSE,TRUE);)");
+          test.wait_text("held 1 0");
+          test.cmd(R"("IDE kept %d\n",Let2BlkDev('X')==ix;)");
+          test.wait_text("kept 1");
+          test.cmd("BlkDevUnlock(ix);");
+        }
+        test.cmd(R"("IDE replace %d\n",BlkDevAdd(ir,,FALSE,TRUE);)");
+        test.wait_text("replace 1");
+        test.cmd(R"("IDE mapped %d\n",Let2BlkDev('X')==ir;)");
+        test.wait_text("mapped 1");
         Check(FileRead(disk) == before_auto, "MountIDEAuto changed the disk");
       }
       vm.Quit();

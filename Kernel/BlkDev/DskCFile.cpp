@@ -37,7 +37,8 @@ bool BlkDevSameBacking(const CBlkDev &a,const CBlkDev &b)
   if (a.type==BDT_RAM && b.type==BDT_RAM)
     return a.RAM_dsk && a.RAM_dsk==b.RAM_dsk;
   return a.type==b.type && (a.type==BDT_ATA || a.type==BDT_ATAPI) &&
-         a.base0==b.base0 && a.base1==b.base1 && a.unit==b.unit;
+         a.base0==b.base0 && a.unit==b.unit &&
+         (a.type==BDT_ATAPI || a.base1==b.base1);
 }
 
 static bool ImageType(const CBlkDev &bd)

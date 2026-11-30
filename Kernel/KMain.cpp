@@ -170,6 +170,12 @@ extern "C" void KMainCpp()
     return;
   }
   adam_task->cur_dv = BlkDevsInitAll();
+  if (blkdev.dvd_boot_is_good && adam_task->cur_dv) {
+    const auto *bd=adam_task->cur_dv->bd;
+    blkdev.ins_base0=bd->base0;
+    blkdev.ins_base1=bd->base1;
+    blkdev.ins_unit=bd->unit;
+  }
   if (!Core0TaskInit()) {
     SerialPutS("UnholyOS: Could not initialize the idle task\r\n");
     return;

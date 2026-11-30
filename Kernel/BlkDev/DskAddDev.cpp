@@ -67,7 +67,7 @@ bool BlkDevGlblsInit()
   blkdev.home_dir = home_dir;
   blkdev.boot_drv_let = kcfg_boot_drv_let;
   blkdev.first_hd_drv_let = kcfg_first_hd_drv_let;
-  blkdev.first_dvd_drv_let = BOOT_DVD_LET;
+  blkdev.first_dvd_drv_let = kcfg_first_dvd_drv_let;
   for (size_t i = 0; i < DRVS_NUM; i++)
     blkdev.let_to_drv[i] = drives + i;
   auto *bp=SYS_DATA_BP?SYS_DATA_BP:SYS_CODE_BP;
@@ -421,9 +421,11 @@ static int64_t BlkDevAddATAPI(CBlkDev *bd,bool make_free)
     return 0;
   CMemLock lock(disk_lock_flags);
   auto &target=blkdev.drvs[letter-'A'];
-  if (auto *mounted=MountedDrive(letter))
-    return mounted==&target && mounted->bd && BlkDevSameBacking(*mounted->bd,*bd);
-  if (target.dv_signature==DRV_SIGNATURE_VAL || !DrvDeleteReady(&target))
+  if (auto *mounted=MountedDrive(letter); mounted && mounted!=&target)
+    return 0;
+  if ((target.dv_signature==DRV_SIGNATURE_VAL &&
+       (!make_free || !target.bd || target.bd->type!=BDT_ATAPI)) ||
+      !DrvDeleteReady(&target))
     return 0;
 
   CDrv drive{};
@@ -761,26 +763,17 @@ CDrv *BlkDevsInitAll()
 {
   if ((SYS_BOOT_SRC & 0xFFFF) != BOOT_SRC_DVD)
     return nullptr;
+  if (kcfg_mount_ide_auto)
+    MountIDEAutoCpp();
   auto *dvd = BlkDevNextFreeSlot(blkdev.boot_drv_let, BDT_ATAPI);
-  if (!dvd || !BootDVDProbeAll(*dvd) || !ATAPIReadCapacity(*dvd))
+  if (!dvd || !BootDVDProbeAll(*dvd) ||
+      !BlkDevAddCpp(dvd,INT64_MIN,false,true) || !BlkDevInitCpp(dvd))
     return nullptr;
 
-  auto *drive = blkdev.let_to_drv[blkdev.boot_drv_let - 'A'];
-  drive->bd = dvd;
-  if (!ISOInit(*drive) || !DrvFATCacheInit(*drive)) {
-    DrvFATCacheDrop(*drive);
-    MemSet(drive, 0, sizeof(*drive));
-    return nullptr;
-  }
-  dvd->bd_signature = BD_SIGNATURE_VAL;
-  dvd->flags |= BDF_INITIALIZED;
-  dvd->max_reads = 128;
-  dvd->max_writes = 0xFFFF * 4;
-  drive->drv_let = dvd->first_drv_let;
-  drive->dv_signature = DRV_SIGNATURE_VAL;
   blkdev.dvd_boot_is_good = true;
   // Discover the primary legacy IDE disk without touching its contents.
-  if (kcfg_mount_primary_hd && (dvd->base0!=0x1F0 || dvd->unit!=0)) {
+  if (!kcfg_mount_ide_auto && kcfg_mount_primary_hd &&
+      (dvd->base0!=0x1F0 || dvd->unit!=0)) {
     if (auto *disk=BlkDevNextFreeSlot(blkdev.first_hd_drv_let,BDT_ATA)) {
       disk->base0=0x1F0;
       disk->base1=0x3F4;
@@ -788,5 +781,5 @@ CDrv *BlkDevsInitAll()
       BlkDevAddCpp(disk,INT64_MIN,false,false);
     }
   }
-  return drive;
+  return MountedDrive(blkdev.boot_drv_let);
 }
