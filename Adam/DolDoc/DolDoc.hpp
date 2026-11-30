@@ -3,6 +3,9 @@
 #include "../../Kernel/KernelB.hpp"
 
 constexpr uint64_t DOCG_PLAIN = DOCF_PLAIN_TEXT | DOCF_PLAIN_TEXT_TABS;
+constexpr uint64_t DOCEF_SCROLLING_X = 1ull << 14;
+constexpr uint64_t DOCEG_DONT_EDIT = DOCEF_DEFINE | DOCEF_HTML_LINK |
+    DOCEF_AUX_STR | DOCEF_BIN_PTR_LINK | DOCEF_SCROLLING_X | DOCEF_TAG_CB;
 constexpr uint64_t DOCG_PLAIN_ENTRY =
     DOCEF_TAG | DOCG_BL_IV_UL | DOCEF_HIGHLIGHT | DOCEF_WORD_WRAP |
     DOCEF_SKIP | DOCEF_FILTER_SKIP;
@@ -12,6 +15,13 @@ enum : uint8_t
   DOCSS_NORMAL, DOCSS_SINGLE_QUOTE, DOCSS_DBL_QUOTE, DOCSS_COMMENT,
   DOCSS_CPP_Z_COMMENT,
 };
+
+struct CEdLineGoTo
+{
+  int64_t line;
+};
+
+static_assert(sizeof(CEdLineGoTo) == 8);
 
 struct CDocReadContext
 {
@@ -61,6 +71,8 @@ void DocEntryError(CDocEntry &entry);
 bool DocInsEntry(CDoc &doc, CDocEntryBase &entry);
 void DocEntryInsert(CDocEntryBase &entry, CDocEntryBase &before);
 void DocRemSoftNewLines(CDoc &doc, CDocEntryBase *start = nullptr);
+CDocEntryBase *DocSplitTag(CDoc &doc, CDocEntryBase &entry, int64_t col,
+                           uint32_t type);
 bool ClipBoardInit();
 extern "C" void ClipDelCpp();
 extern "C" void ClipCopyCpp(CDoc *doc);
@@ -93,6 +105,7 @@ extern "C" int64_t DocGetKeyCpp(int64_t *sc);
 extern "C" char *DocScanLineCpp(CDoc *doc, CDocEntryBase *entry,
                                 int64_t *cur_col, CDocEntryBase **end);
 char *DocGetStr2(int64_t flags);
+extern "C" int64_t EdCurU8Cpp(CDoc *doc);
 void EdCursorLeft(CDoc &doc, int64_t sc);
 void EdCursorRight(CDoc &doc, int64_t sc);
 void EdLineDown(CDoc &doc, int64_t sc);
@@ -104,6 +117,11 @@ extern "C" void DocBottomCpp(CDoc *doc);
 extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags);
 extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc);
 extern "C" bool DocGoToLineCpp(CDoc *doc, int64_t line_num);
+extern "C" void EdFindNextCpp(CDoc *doc);
+extern "C" bool EdFindPairedCpp(CDoc *doc, uint8_t plus, uint8_t minus,
+                               bool fwd, bool abort_on_dbl_colon);
+int64_t EdFindReplace(CDoc &doc);
+void EdGoToLine(CDoc &doc);
 extern "C" bool DocFindCpp(CDoc *doc, int64_t start_line_num, const char *needle,
                            int64_t match);
 extern "C" bool DocAnchorFindCpp(CDoc *doc, const char *needle);

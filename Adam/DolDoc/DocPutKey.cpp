@@ -4,7 +4,8 @@
 #include "../God/GodDoodle.hpp"
 #include "../God/GodSong.hpp"
 
-static constexpr int64_t CH_CTRLC = 3, CH_CTRLV = 22, CH_CTRLX = 24;
+static constexpr int64_t CH_CTRLC = 3, CH_CTRLF = 6, CH_CTRLG = 7,
+                         CH_CTRLV = 22, CH_CTRLX = 24;
 
 static bool DocACKey(int64_t ch, int64_t sc)
 {
@@ -43,6 +44,12 @@ static void DocKeyDescription(int64_t ch, int64_t sc)
     desc = shift ? "Cmd /Word Definition" : "Edit/Autocomplete Word";
   else if (!shift && ch == CH_CTRLC)
     desc = "Edit/Copy to Clip";
+  else if (!shift && ch == CH_CTRLF)
+    desc = "Edit/Find & Replace";
+  else if (!shift && ch == CH_CTRLG)
+    desc = "Edit/GoTo Line Num";
+  else if (ctrl && (ch == '[' || ch == ']'))
+    desc = shift ? "Edit/GoTo matching brace" : "Edit/GoTo matching bracket";
   else if (!shift && ch == CH_CTRLV)
     desc = "Edit/Paste Clip";
   else if (!shift && ch == CH_CTRLX)
@@ -56,6 +63,10 @@ static void DocKeyDescription(int64_t ch, int64_t sc)
     case SC_F2:
       if (!ctrl)
         desc = shift ? "Edit/Play Macro" : "Edit/Macro";
+      break;
+    case SC_F3:
+      if (!ctrl)
+        desc = shift ? "Edit/Find Last" : "Edit/Find Next";
       break;
     case SC_F6:
       if (!ctrl)
@@ -166,6 +177,16 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       GodWordCpp(17);
     return;
   }
+  if (!(sc & (SCF_ALT | SCF_SHIFT | SCF_KEY_UP))) {
+    if (ch == CH_CTRLF) {
+      EdFindReplace(*doc);
+      return;
+    }
+    if (ch == CH_CTRLG) {
+      EdGoToLine(*doc);
+      return;
+    }
+  }
   CDocLock lock(*doc);
   if (sc & (SCF_ALT | SCF_KEY_DESC))
     return;
@@ -182,6 +203,17 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     }
     if ((!shift && ch == CH_CTRLV) || (!ch && key == SC_INS && shift && !ctrl)) {
       ClipPasteCpp(doc);
+      return;
+    }
+    if (!ch && key == SC_F3 && !ctrl) {
+      doc->find_replace->scan_fwd = !shift;
+      EdFindNextCpp(doc);
+      return;
+    }
+    if (ctrl && (ch == '[' || ch == ']')) {
+      const bool fwd = ch == ']';
+      const uint8_t open = shift ? '{' : '[', close = shift ? '}' : ']';
+      EdFindPairedCpp(doc, fwd ? open : close, fwd ? close : open, fwd, false);
       return;
     }
   }

@@ -6,6 +6,18 @@
 #include "CompilerB.hpp"
 #include "RuntimeHeaders.hpp"
 
+bool CmpMemberFormat(CMemberLst &member, const char *format, CHeapCtrl *heap)
+{
+  auto *meta = reinterpret_cast<CMemberLstMeta *>(CAlloc(sizeof(CMemberLstMeta), heap));
+  if (!meta)
+    return false;
+  member.meta = meta;
+  meta->str = StrNew("format", heap);
+  meta->flags = MLMF_IS_STR;
+  meta->user_data = reinterpret_cast<uintptr_t>(StrNew(format, heap));
+  return meta->str && meta->user_data;
+}
+
 bool CmpRuntimeHeaders(CHashTable *table)
 {
   enum : uint8_t
@@ -742,6 +754,20 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"ClipCut", U0, FF_RET1, {{"doc", DocPtr}}},
       {"ClipPaste", U0, FF_RET1, {{"doc", DocPtr}}},
       {"EdLineDown", U0, FF_RET1, {{"doc", DocPtr}, {"sc", I64, true, uint64_t(INT64_MIN)}}},
+      {"EdCurU8", I64, FF_RET1, {{"doc", DocPtr}}},
+      {"EdCursorLeft", U0, FF_RET1, {{"doc", DocPtr}, {"sc", I64, true, uint64_t(INT64_MIN)}}},
+      {"EdCursorRight", U0, FF_RET1, {{"doc", DocPtr}, {"sc", I64, true, uint64_t(INT64_MIN)}}},
+      {"EdFindNext", U0, FF_RET1, {{"doc", DocPtr}}},
+      {"EdSelAll", U0, FF_RET1, {{"doc", DocPtr}, {"sel", Bool}}},
+      {"EdFindPaired", Bool, FF_RET1,
+       {{"doc", DocPtr}, {"plus", U8}, {"minus", U8}, {"fwd", Bool},
+        {"abort_on_dbl_colon", Bool, true}}},
+      {"EdGoToFun", Bool, FF_RET1,
+       {{"doc", DocPtr}, {"fwd", Bool}, {"abort_on_dbl_colon", Bool}}},
+      {"EdSelFun", U0, FF_RET1, {{"doc", DocPtr}, {"abort_on_dbl_colon", Bool, true}}},
+      {"EdReplace", I64, FF_RET1,
+       {{"doc", DocPtr}, {"find", U8Ptr}, {"replace", U8Ptr}, {"sel", Bool, true, 1},
+        {"match_case", Bool, true, 1}, {"whole_labels", Bool, true}}},
       {"SysMacroStripKey", U0, FF_RET1,
        {{"macro_head", JobPtr}, {"arg1", I64}, {"arg2", I64}}},
       {"SysMacro2Str", U8Ptr, FF_RET1, {{"macro_head", JobPtr}}},

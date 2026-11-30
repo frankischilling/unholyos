@@ -436,7 +436,7 @@ $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cp
 
 BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp \
 	Linux/TestBootHeap.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
-	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp \
+	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp
 
@@ -1338,6 +1338,12 @@ test-doc-macro: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-macro "$(QEMU)" $(ISO)
 
 test: test-doc-macro
+
+.PHONY: test-doc-find
+test-doc-find: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doc-find "$(QEMU)" $(ISO)
+
+test: test-doc-find
 
 .PHONY: test-multiproc
 test-multiproc: $(MULTIPROC_TEST_ISO) $(BOOT_TEST)

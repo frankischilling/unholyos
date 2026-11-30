@@ -79,19 +79,6 @@ static bool CmpProgressData(CHashTable *table)
                          PROGRESS_BARS_NUM);
 }
 
-static bool CmpMemberFormat(CMemberLst &member, const char *format,
-                            CHeapCtrl *heap)
-{
-  auto *meta = reinterpret_cast<CMemberLstMeta *>(CAlloc(sizeof(CMemberLstMeta), heap));
-  if (!meta)
-    return false;
-  member.meta = meta;
-  meta->str = StrNew("format", heap);
-  meta->flags = MLMF_IS_STR;
-  meta->user_data = reinterpret_cast<uintptr_t>(StrNew(format, heap));
-  return meta->str && meta->user_data;
-}
-
 static bool CmpTransformFormData(CHashTable *table)
 {
   auto *cls=CmpKernelClass(table,"CTransformForm",sizeof(CTransformForm));

@@ -279,6 +279,8 @@ void DocReadHC(), DocTypeHC(), TypeHC();
 void KeyMapHC(),TipOfDayHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
 void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineDownHC();
+void EdCurU8HC(), EdCursorLeftHC(), EdCursorRightHC(), EdFindNextHC(), EdSelAllHC();
+void EdFindPairedHC(), EdGoToFunHC(), EdSelFunHC(), EdReplaceHC();
 void SysMacroStripKeyHC(), SysMacro2StrHC(), PlaySysMacroHC(), EdInsCapturedMacroHC(),
     PopUpMacroMenuHC(), MacroTaskHC(), EdMacroUtilHC();
 void DocTreeWriteHC(), DocTreeAppendHC(), DocTreeFWriteHC(), DocTreeFAppendHC();
@@ -1277,6 +1279,15 @@ bool LoadKernel(CTask &task)
       {"EdLinkCvt", reinterpret_cast<uintptr_t>(EdLinkCvtHC)},
       {"DocGoToLine", reinterpret_cast<uintptr_t>(DocGoToLineHC)},
       {"DocFind", reinterpret_cast<uintptr_t>(DocFindHC)},
+      {"EdCurU8", reinterpret_cast<uintptr_t>(EdCurU8HC)},
+      {"EdCursorLeft", reinterpret_cast<uintptr_t>(EdCursorLeftHC)},
+      {"EdCursorRight", reinterpret_cast<uintptr_t>(EdCursorRightHC)},
+      {"EdFindNext", reinterpret_cast<uintptr_t>(EdFindNextHC)},
+      {"EdSelAll", reinterpret_cast<uintptr_t>(EdSelAllHC)},
+      {"EdFindPaired", reinterpret_cast<uintptr_t>(EdFindPairedHC)},
+      {"EdGoToFun", reinterpret_cast<uintptr_t>(EdGoToFunHC)},
+      {"EdSelFun", reinterpret_cast<uintptr_t>(EdSelFunHC)},
+      {"EdReplace", reinterpret_cast<uintptr_t>(EdReplaceHC)},
       {"DocAnchorFind", reinterpret_cast<uintptr_t>(DocAnchorFindHC)},
       {"DocFormFwd", reinterpret_cast<uintptr_t>(DocFormFwdHC)},
       {"DocFormBwd", reinterpret_cast<uintptr_t>(DocFormBwdHC)},

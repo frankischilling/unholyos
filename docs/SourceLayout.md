@@ -2816,7 +2816,15 @@ the same Help Index and About TempleOS paths as `DocPutKey.HC`.
 `Ed` and `PopUpEd` live in `DocEd.cpp`. `DocLink.cpp` resolves
 file, plain-text, Bible verse, in-memory, and symbol-source links. It
 restores the caller's working directory when the editor returns. `DocFind.cpp`
-supplies the one-based line, tag search, and named-anchor operations.
+supplies the one-based line, tag search, and named-anchor operations. The
+editor uses its original Find and Replace and Go to Line forms. F3 and
+Shift-F3 search from the cursor in opposite directions. Replacement uses a
+document marker to stop after one pass, and Escape clears a line filter
+before leaving the editor. `GodBible.cpp` uses the same tag search for verse
+links, as in `Adam/God/GodBible.HC`. Run `make test-doc-find` for the
+editor and HolyC checks in a 512 MiB PC VM with one `qemu64` CPU. Run
+`build/Linux/TestBoot --doc-find-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO`
+to drive the same checks on TempleOS.
 `DocTerm.cpp` opens file links through the reference left-click
 callback. `DocLink.cpp` evaluates the HolyC expression in an `AD:` link
 and passes the address and byte count to `SrcEdLink`. Raw-mode editing,

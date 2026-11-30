@@ -642,7 +642,7 @@ static bool CmpFillHash(CHashTable *table)
       {"WIf_FOCUS_TASK_MS_WHEEL", "23"},
       {"WIf_FOCUS_TASK_BORDER", "24"},
       {"WIf_FOCUS_TASK_GRAB_SCROLL", "25"},
-      {"SC_F1", "0x3B"}, {"SC_F6", "0x40"}, {"SC_F7", "0x41"},
+      {"SC_F1", "0x3B"}, {"SC_F3", "0x3D"}, {"SC_F6", "0x40"}, {"SC_F7", "0x41"},
       {"SC_CURSOR_UP", "0x48"},
       {"SC_CURSOR_LEFT", "0x4B"},
       {"SC_CURSOR_RIGHT", "0x4D"},

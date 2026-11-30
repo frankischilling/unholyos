@@ -10,6 +10,7 @@
 #include "TestDocGraphics.hpp"
 #include "TestDocClipboard.hpp"
 #include "TestDocMacro.hpp"
+#include "TestDocFind.hpp"
 #include "TestDesktopSession.hpp"
 #include "TestGuestPrograms.hpp"
 #include "TestGraphicsDemos.hpp"
@@ -275,6 +276,7 @@ int main(int argc, char **argv)
        mode == "--doc-graphics" || mode == "--doc-graphics-reference" ||
        mode == "--doc-highlight" || mode == "--doc-highlight-reference" ||
        mode == "--doc-macro" || mode == "--doc-macro-reference" ||
+       mode == "--doc-find" || mode == "--doc-find-reference" ||
        mode == "--screencast-video" || mode == "--screencast-video-reference" ||
        mode == "--user-terminal" || mode == "--user-terminal-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
@@ -307,6 +309,7 @@ int main(int argc, char **argv)
     const bool doc_graphics = mode.starts_with("--doc-graphics");
     const bool doc_highlight = mode.starts_with("--doc-highlight");
     const bool doc_macro = mode.starts_with("--doc-macro");
+    const bool doc_find = mode.starts_with("--doc-find");
     const bool screencast = mode.starts_with("--screencast-video");
     const bool user_terminal = mode.starts_with("--user-terminal");
     const bool progress = mode.starts_with("--progress");
@@ -395,7 +398,7 @@ int main(int argc, char **argv)
       } else if (!reference && !debugger && !unhandled && !task_shortcuts &&
                  !user_terminal && !keyboard_shortcuts && !keyboard_callbacks &&
                  !extended_ascii && !mouse_grid && !screencast && !host_disc &&
-                 !doc_highlight && !doc_macro) {
+                 !doc_highlight && !doc_macro && !doc_find) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeProbe.HC",
                               "DocTreeProbe.HC");
         if (aot)
@@ -442,7 +445,7 @@ int main(int argc, char **argv)
       else if (native_source_map || debugger || unhandled || task_shortcuts ||
                user_terminal || keyboard_shortcuts || keyboard_callbacks ||
                extended_ascii || mouse_grid || screencast || host_disc || doc_graphics ||
-               doc_highlight || doc_macro)
+               doc_highlight || doc_macro || doc_find)
         probes = {};
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
@@ -461,6 +464,7 @@ int main(int argc, char **argv)
                              doc_graphics ? CDesktopTest::DocGraphics :
                              doc_highlight ? CDesktopTest::DocHighlight :
                              doc_macro ? CDesktopTest::DocMacro :
+                             doc_find ? CDesktopTest::DocFind :
                              screencast ? CDesktopTest::ScreenCastVideo :
                              user_terminal ? CDesktopTest::UserTerminal :
                              task_shortcuts ? CDesktopTest::TaskShortcuts :
@@ -1784,6 +1788,7 @@ int main(int argc, char **argv)
               << " --doc-highlight[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-clipboard[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-macro[-reference] qemu image.iso [capture-dir]\n"
+              << " --doc-find[-reference] qemu image.iso [capture-dir]\n"
               << " --sound-effects[-reference] qemu image.iso [capture-dir]\n"
               << " --frame-ptr[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]
