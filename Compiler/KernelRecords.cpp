@@ -325,7 +325,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
   auto *filename = CmpKernelClass(table, "CEdFileName", sizeof(CEdFileName));
   auto *find = CmpKernelClass(table, "CEdFindText", sizeof(CEdFindText));
   auto *gtl = CmpKernelClass(table, "CEdLineGoTo", sizeof(CEdLineGoTo));
-  if (!doc || !base || !entry || !bin || !filename || !find || !gtl)
+  auto *undo = CmpKernelClass(table, "CDocUndo", sizeof(CDocUndo));
+  if (!doc || !base || !entry || !bin || !filename || !find || !gtl || !undo)
     return false;
   auto *i32 = FindType("I32", table);
   auto *i64 = FindType("I64", table);
@@ -352,6 +353,7 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"win_task", doc, &task + 1, offsetof(CDoc, win_task)},
       {"mem_task", doc, &task + 1, offsetof(CDoc, mem_task)},
       {"owning_task", doc, &task + 1, offsetof(CDoc, owning_task)},
+      {"undo_cnt", doc, i32, offsetof(CDoc, undo_cnt)},
       {"x", doc, i32, offsetof(CDoc, x)},
       {"y", doc, i32, offsetof(CDoc, y)},
       {"best_d", doc, i64, offsetof(CDoc, best_d)},
@@ -364,6 +366,7 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
        offsetof(CDoc, doc_signature)},
       {"user_put_data", doc, u8ptr, offsetof(CDoc, user_put_data)},
       {"bin_head", doc, bin, offsetof(CDoc, bin_head)},
+      {"undo_head", doc, undo, offsetof(CDoc, undo_head)},
       {"next", base, base + 1, offsetof(CDocEntryBase, next)},
       {"last", base, base + 1, offsetof(CDocEntryBase, last)},
       {"tag", base, u8ptr, offsetof(CDocEntryBase, tag)},
@@ -425,6 +428,12 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"filter_lines", find, i64, offsetof(CEdFindText, filter_lines), 0,
        "$DA,A=\"Filter Lines:%d\"$\n"},
       {"line", gtl, i64, offsetof(CEdLineGoTo, line), 0, "$DA,A=\"Go to Line:%d\"$"},
+      {"next", undo, undo + 1, offsetof(CDocUndo, next)},
+      {"last", undo, undo + 1, offsetof(CDocUndo, last)},
+      {"size", undo, i64, offsetof(CDocUndo, size)},
+      {"doc_flags", undo, i64, offsetof(CDocUndo, doc_flags)},
+      {"time_stamp", undo, i64, offsetof(CDocUndo, time_stamp)},
+      {"body", undo, u8ptr, offsetof(CDocUndo, body)},
   };
   for (const auto &member : members) {
     auto *name = StrNew(member.name, heap);

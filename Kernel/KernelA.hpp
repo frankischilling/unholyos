@@ -1137,17 +1137,19 @@ enum : uint8_t
   DOCT_TYPES_NUM
 };
 
-constexpr uint64_t DOCF_PLAIN_TEXT = 1, DOCF_PLAIN_TEXT_TABS = 2,
+constexpr uint64_t DOCF_PLAIN_TEXT = 1, DOCF_PLAIN_TEXT_TABS = 2, DOCF_AUTO_SAVE = 4,
                    DOCF_NO_CURSOR = 8, DOCF_CARRIAGE_RETURN = 16,
                    DOCF_DBL_DOLLARS = 32, DOCF_COLOR_NAMES = 64,
                    DOCF_BORDER_DOC = 0x100, DOCF_FORM = 0x200,
                    DOCF_SIZE_MIN = 0x400, DOCF_HIDE_CURSOR = 0x800,
                    DOCF_DONT_HIGHLIGHT_CURSOR = 0x1000,
-                   DOCF_NO_SCROLL_BARS = 0x2000, DOCF_DONT_SHOW = 0x8000,
+                   DOCF_NO_SCROLL_BARS = 0x2000, DOCF_ALLOW_UNDO = 0x4000,
+                   DOCF_DONT_SHOW = 0x8000,
                    DOCF_HAS_SONG = 0x10000, DOCF_BWD_MOVEMENT = 0x40000,
                    DOCF_DO_FULL_REFRESH = 0x200000,
                    DOCF_DONT_SWAP_OUT = 0x100000, DOCF_BREAK_UNLOCKED = 0x400000,
-                   DOCF_OVERSTRIKE = 1ull << 32, DOCF_IN_DOLLAR = 0x200000000;
+                   DOCF_OVERSTRIKE = 1ull << 32, DOCF_IN_DOLLAR = 0x200000000,
+                   DOCF_UNDO_DIRTY = 0x1000000000;
 constexpr uint64_t DOCEF_TAG = 1, DOCEF_LEN = 2, DOCEF_AUX_STR = 4,
                    DOCEF_DEFINE = 8, DOCEF_HTML_LINK = 16, DOCEF_LEFT_EXP = 32,
                    DOCEF_LEFT_MACRO = 64, DOCEF_RIGHT_EXP = 128,
@@ -1274,6 +1276,9 @@ struct CDocUndo
   int64_t size, doc_flags, time_stamp;
   uint8_t *body;
 };
+
+static_assert(sizeof(CDocUndo) == 48 && offsetof(CDocUndo, time_stamp) == 32 &&
+              offsetof(CDocUndo, body) == 40);
 
 struct CDoc
 {
@@ -1498,7 +1503,7 @@ constexpr uint32_t SCF_E0_PREFIX = 1 << 7, SCF_KEY_UP = 1 << 8,
                    SCF_NEW_KEY = 1 << 15, SCF_MS_L_DOWN = 1 << 16,
                    SCF_MS_R_DOWN = 1 << 17, SCF_DELETE = 1 << 18, SCF_INS = 1 << 19,
                    SCF_NO_SHIFT = 1U << 30, SCF_KEY_DESC = 1U << 31;
-constexpr uint8_t SC_ESC = 0x01, SC_TAB = 0x0F, SC_ENTER = 0x1C,
+constexpr uint8_t SC_ESC = 0x01, SC_BACKSPACE = 0x0E, SC_TAB = 0x0F, SC_ENTER = 0x1C,
                   SC_SHIFT = 0x2A, SC_CTRL = 0x1D,
                   SC_ALT = 0x38, SC_CAPS = 0x3A, SC_NUM = 0x45,
                   SC_F1 = 0x3B, SC_F2 = 0x3C, SC_F3 = 0x3D, SC_F6 = 0x40,
