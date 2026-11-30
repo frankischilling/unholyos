@@ -170,7 +170,11 @@ extern "C" void KMainCpp()
     return;
   }
   adam_task->cur_dv = BlkDevsInitAll();
-  if (blkdev.dvd_boot_is_good && adam_task->cur_dv) {
+  blkdev.ins_base0=kcfg_boot_dvd_base0;
+  blkdev.ins_base1=kcfg_boot_dvd_base1;
+  blkdev.ins_unit=kcfg_boot_dvd_unit;
+  if (blkdev.dvd_boot_is_good && adam_task->cur_dv &&
+      adam_task->cur_dv->bd->type==BDT_ATAPI) {
     const auto *bd=adam_task->cur_dv->bd;
     blkdev.ins_base0=bd->base0;
     blkdev.ins_base1=bd->base1;

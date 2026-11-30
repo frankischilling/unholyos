@@ -7,6 +7,7 @@ GLOBAL sys_var_init_flag,sys_var_init_val
 GLOBAL kcfg_home_dir,kcfg_boot_drv_let,kcfg_first_hd_drv_let,kcfg_mount_primary_hd
 GLOBAL kcfg_first_dvd_drv_let,kcfg_mount_ide_auto
 GLOBAL kcfg_boot_dvd_base0,kcfg_boot_dvd_base1,kcfg_boot_dvd_unit
+GLOBAL kcfg_boot_hd_base0,kcfg_boot_hd_base1,kcfg_boot_hd_unit,kcfg_boot_hd_prt_num
 GLOBAL kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit
 EXTERN SYS_RUN_LEVEL,__sys_run_level_offset
 EXTERN SYS_INIT_PAGE_TABLES,SYS_INIT_16MEG_SYS_CODE_BP,SYS_ENTER_LONG_MODE
@@ -40,7 +41,7 @@ CORE0_32BIT_INIT:
 	SUB	ECX,EDI
 	REP STOSB
 
-	; The linker resolves startup addresses at the CD load address.
+	; The linker resolves startup addresses at the BIOS load address.
 	BTS	DWORD [SYS_RUN_LEVEL],RLf_PATCHED
 	CALL	SYS_SERIAL_INIT
 	CALL	SYS_FIND_PCIBIOS_SERVICE_DIR
@@ -64,13 +65,18 @@ kcfg_first_dvd_drv_let:	DB KCFG_FIRST_DVD_DRV_LET
 kcfg_mount_ide_auto:	DB KCFG_MOUNT_IDE_AUTO
 kcfg_mount_primary_hd:	DB KCFG_MOUNT_PRIMARY_HD
 kcfg_boot_dvd_unit:	DB KCFG_BOOT_DVD_UNIT
+kcfg_boot_hd_unit:	DB KCFG_BOOT_HD_UNIT
 kcfg_home_dir:		DB KCFG_HOME_DIR,0
 ALIGN 4
 kcfg_boot_dvd_base0:	DW KCFG_BOOT_DVD_BASE0
 kcfg_boot_dvd_base1:	DW KCFG_BOOT_DVD_BASE1
+kcfg_boot_hd_base0:	DW KCFG_BOOT_HD_BASE0
+kcfg_boot_hd_base1:	DW KCFG_BOOT_HD_BASE1
 kcfg_cache_min:		DD KCFG_CACHE_MIN
 kcfg_cache_max:		DD KCFG_CACHE_MAX
 kcfg_cache_limit:	DD KCFG_CACHE_LIMIT
+ALIGN 8
+kcfg_boot_hd_prt_num:	DQ KCFG_BOOT_HD_PRT_NUM
 
 SECTION .bss
 ALIGNB 8

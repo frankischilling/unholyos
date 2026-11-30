@@ -251,7 +251,7 @@ static_assert(sizeof(CBinFile) == BIN_HEADER_SIZE &&
               offsetof(CBinFile, org) == 8 &&
               offsetof(CBinFile, patch_table_offset) == 16 &&
               offsetof(CBinFile, file_size) == 24);
-constexpr unsigned BOOT_SRC_DVD = 4;
+constexpr unsigned BOOT_SRC_HARDDRV = 3, BOOT_SRC_DVD = 4;
 constexpr uint32_t BDT_NULL = 0, BDT_RAM = 1, BDT_ATA = 2,
                    BDT_ISO_FILE_READ = 3, BDT_ISO_FILE_WRITE = 4, BDT_ATAPI = 5;
 constexpr uint16_t FSt_REDSEA = 1, FSt_FAT32 = 2, FSt_ISO9660 = 3,
@@ -739,7 +739,7 @@ struct [[gnu::packed]] CFAT32DirEntryLong
 };
 
 static_assert(sizeof(CFAT32Boot)==512 && offsetof(CFAT32Boot,root_clus)==44 &&
-              offsetof(CFAT32Boot,signature)==510);
+              offsetof(CFAT32Boot,code)==90 && offsetof(CFAT32Boot,signature)==510);
 static_assert(sizeof(CFAT32FileInfoSect)==512 && sizeof(CFAT32DirEntry)==32 &&
               offsetof(CFAT32DirEntry,WrtTime)==22 &&
               sizeof(CFAT32DirEntryLong)==32);

@@ -50,7 +50,8 @@ COMPILER_BINDINGS := Compiler/Compiler.bindings
 KERNEL := $(BUILD)/0000Boot/0000Kernel.BIN.C
 KERNEL_MAP := $(BUILD)/Kernel/Kernel.MAP
 COMPILER_MAP := $(BUILD)/Compiler/Compiler.MAP
-NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC)
+HDD_BOOT_SOURCES := $(addprefix Adam/Opt/Boot/,BootMHD.asm BootMHD2.asm BootHD.asm)
+NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
 NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) Kernel/KernelA.inc \
 	$(wildcard $(addsuffix *.hpp,$(sort $(dir $(NATIVE_CODE))))))
 NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES)
@@ -59,6 +60,12 @@ NATIVE_MAP_ARGS := --compress-at Kernel/Kernel.MAP.Z $(KERNEL_MAP) \
 	$(foreach src,$(NATIVE_MAP_SOURCES),--file-at $(src) $(src))
 LOADER := $(BUILD)/Adam/Opt/Boot/BootDVD.BIN
 ISO := $(BUILD)/unholyos.iso
+HDD_LOADERS := $(HDD_BOOT_SOURCES:%.asm=$(BUILD)/%.BIN)
+HDD_IMAGE := $(BUILD)/unholyos-hd.img
+HDD_TEST_IMAGE := $(BUILD)/hard-drive-test.img
+HDD_BOOT_LETTER ?= D
+HDD_KCFG_NASMFLAGS ?= -DKCFG_BOOT_DVD_BASE0=0x170
+HDD_KERNEL_MAP := $(BUILD)/Kernel/KernelHD.MAP
 ISO_TOOL := $(BUILD)/Linux/MakeISO
 BOOT_TEST := $(BUILD)/Linux/TestBoot
 COMPRESS_TEST := $(BUILD)/Linux/TestCompress
@@ -395,11 +402,26 @@ $(LOADER): Adam/Opt/Boot/BootDVD.asm Kernel/KernelA.inc
 	mkdir -p $(@D)
 	$(NASM) -f bin -o $@ $<
 
+$(HDD_LOADERS): $(BUILD)/%.BIN: %.asm Kernel/KernelA.inc
+	mkdir -p $(@D)
+	$(NASM) -f bin -o $@ $<
+
 $(BUILD)/Adam/Opt/Boot/DskISORedSea.asm.o: NASMFLAGS += -D'BDVD_FILE="$(LOADER)"'
 $(BUILD)/Adam/Opt/Boot/DskISORedSea.asm.o: $(LOADER)
 
 $(BUILD)/Kernel/KStart16.asm.o $(BUILD)/Kernel/KStart32.asm.o: Kernel/KCfg.inc
 $(BUILD)/Kernel/KStart16.asm.o $(BUILD)/Kernel/KStart32.asm.o: NASMFLAGS += $(KCFG_NASMFLAGS)
+
+$(BUILD)/Kernel/KStart32HD.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc
+	mkdir -p $(@D)
+	$(NASM) -D'KCFG_BOOT_DRV_LET="$(HDD_BOOT_LETTER)"' \
+		-D'KCFG_FIRST_HD_DRV_LET="$(HDD_BOOT_LETTER)"' $(HDD_KCFG_NASMFLAGS) -f elf64 -o $@ $<
+
+$(BUILD)/Kernel/KernelHD.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32HD.asm.o,$(ASM_OBJ)) $(CXX_OBJ) Kernel/Kernel.ld
+	$(LD) -m elf_x86_64 --build-id=none -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
+
+$(BUILD)/Kernel/KernelHD.BIN.C: $(BUILD)/Kernel/KernelHD.elf
+	$(OBJCOPY) -O binary $< $@
 
 $(BUILD)/Linux/KernelCfgExplicitTest.asm.o: KCFG_TEST_DVD := -DKCFG_BOOT_DVD_BASE0=0x170
 $(BUILD)/Linux/KernelCfgTest.asm.o $(BUILD)/Linux/KernelCfgExplicitTest.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc
@@ -486,6 +508,7 @@ BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/Tes
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
+BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp
 
 $(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Adam/God/GodBible.hpp Linux/BootMedia.hpp Kernel/KernelA.hpp
 	mkdir -p $(@D)
@@ -551,6 +574,8 @@ test-branch-layout: $(BRANCH_LAYOUT_TEST)
 test: test-branch-layout
 
 $(KERNEL_MAP): $(BUILD)/Kernel/Kernel.elf $(BIN_TOOL)
+$(HDD_KERNEL_MAP): $(BUILD)/Kernel/KernelHD.elf $(BIN_TOOL)
+$(KERNEL_MAP) $(HDD_KERNEL_MAP):
 	$(BIN_TOOL) --kernel-map $< $@ $(ADDR2LINE)
 
 $(COMPILER_MAP): $(COMPILER_OBJECT) $(COMPILER_BINDINGS) $(BIN_TOOL)
@@ -596,7 +621,7 @@ $(LATE_IMPORT_PROVIDER): $(LATE_IMPORT_PROVIDER_OBJECT) Linux/Fixtures/LateImpor
 $(LOAD_API_CONSUMER): $(LOAD_API_CONSUMER_OBJECT) Linux/Fixtures/LoadApiConsumer.bindings $(BIN_TOOL)
 	$(BIN_TOOL) $(LOAD_API_CONSUMER_OBJECT) Linux/Fixtures/LoadApiConsumer.bindings $@
 
-$(FAT_TOOL): Linux/MakeFAT32.cpp Kernel/Compress.cpp Kernel/Compress.hpp Kernel/KernelA.hpp Kernel/KernelB.hpp
+$(FAT_TOOL): Linux/MakeFAT32.cpp Linux/MakeFAT32Boot.hpp Kernel/Compress.cpp Kernel/Compress.hpp Kernel/KernelA.hpp Kernel/KernelB.hpp Kernel/BlkDev/DskAddDev.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -935,12 +960,30 @@ $(MUSIC_PRECISION_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MUSIC_P
 $(STRINGS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STRINGS_PROBES) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(STRINGS_PROBES) $(FILE_WRITE_PROBE))
 
-$(ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(NATIVE_MAP_FILES) $(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(AC_WORDS) $(AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE) $(MULTIPROC_DEMO) $(DISK_DEMOS) Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/DemoPoemBwd.DD
-	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) $(AC_DICT_ARGS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) --dir Home \
+DISTRO_MEDIA := $(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(AC_WORDS) $(AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE) $(MULTIPROC_DEMO) $(DISK_DEMOS) Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/DemoPoemBwd.DD
+DISTRO_ARGS := $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) $(AC_DICT_ARGS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) --dir Home \
 		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(MULTIPROC_DEMO) $(DISK_DEMOS),--file-at $(asset) $(asset)) \
 		--file-at Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/Rev.HC \
-		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD \
-		$(NATIVE_MAP_ARGS)
+		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD
+
+$(ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(NATIVE_MAP_FILES) $(DISTRO_MEDIA)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(DISTRO_ARGS) $(NATIVE_MAP_ARGS)
+
+HDD_PROBE := Linux/Fixtures/HDBootProbe.HC
+$(HDD_TEST_IMAGE): HDD_EXTRA_ARGS := --file-at HDBootProbe.HC $(HDD_PROBE)
+$(HDD_TEST_IMAGE): $(HDD_PROBE)
+$(HDD_IMAGE): HDD_EXTRA_ARGS = $(subst $(KERNEL_MAP),$(HDD_KERNEL_MAP),$(NATIVE_MAP_ARGS))
+$(HDD_IMAGE): $(HDD_KERNEL_MAP) $(filter-out $(KERNEL_MAP),$(NATIVE_MAP_FILES))
+$(HDD_IMAGE) $(HDD_TEST_IMAGE): $(FAT_TOOL) $(HDD_LOADERS) $(BUILD)/Kernel/KernelHD.BIN.C \
+		$(DISTRO_MEDIA) $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(GOD_VOCAB)
+	$(FAT_TOOL) $@ boot $(HDD_BOOT_LETTER) $(HDD_LOADERS) $(BUILD)/Kernel/KernelHD.BIN.C $(DISTRO_ARGS) $(HDD_EXTRA_ARGS)
+
+.PHONY: hard-drive test-hard-drive-boot
+hard-drive: $(HDD_IMAGE)
+test-hard-drive-boot: $(HDD_TEST_IMAGE) $(BOOT_TEST)
+	$(BOOT_TEST) --hard-drive "$(QEMU)" $(HDD_TEST_IMAGE) $(BUILD)/hard-drive-test
+
+test: test-hard-drive-boot
 
 $(CHARACTER_GRAPHICS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(GAME_DEMOS) $(CHARACTER_GRAPHICS_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CHARACTER_GRAPHICS_PROBE) \

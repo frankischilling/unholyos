@@ -759,12 +759,40 @@ extern "C" uint64_t GetBaseUnitCpp(CBlkDev *bd)
   return true;
 }
 
+static CDrv *BootHDMount()
+{
+  auto let=blkdev.boot_drv_let;
+  auto *drive=MountedDrive(let);
+  if (!drive) {
+    auto *hd=BlkDevNextFreeSlot(let,BDT_ATA);
+    if (!hd)
+      return nullptr;
+    hd->base0=kcfg_boot_hd_base0;
+    hd->base1=kcfg_boot_hd_base1;
+    hd->unit=kcfg_boot_hd_unit;
+    if (!BlkDevAddCpp(hd,kcfg_boot_hd_prt_num,false,false))
+      return nullptr;
+    drive=MountedDrive(let);
+  }
+  if (!drive || drive->bd->type!=BDT_ATA ||
+      drive->bd->base0!=kcfg_boot_hd_base0 || drive->bd->base1!=kcfg_boot_hd_base1 ||
+      drive->bd->unit!=kcfg_boot_hd_unit ||
+      (kcfg_boot_hd_prt_num>=0 && drive->prt_num!=kcfg_boot_hd_prt_num) ||
+      !BlkDevInitCpp(drive->bd))
+    return nullptr;
+  drive->bd->flags &= ~BDF_READ_ONLY;
+  return drive;
+}
+
 CDrv *BlkDevsInitAll()
 {
-  if ((SYS_BOOT_SRC & 0xFFFF) != BOOT_SRC_DVD)
+  auto source=SYS_BOOT_SRC&0xFFFF;
+  if (source!=BOOT_SRC_DVD && source!=BOOT_SRC_HARDDRV)
     return nullptr;
   if (kcfg_mount_ide_auto)
     MountIDEAutoCpp();
+  if (source==BOOT_SRC_HARDDRV)
+    return BootHDMount();
   auto *dvd = BlkDevNextFreeSlot(blkdev.boot_drv_let, BDT_ATAPI);
   if (!dvd)
     return nullptr;
