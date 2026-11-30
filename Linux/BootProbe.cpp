@@ -569,24 +569,6 @@ static void BootPrintReport(const CDrv &dv, const char *path)
   Free(src);
 }
 
-static CExeResult BootFileProgramReport(const CDrv &dv, const char *path)
-{
-  CRedSeaDirEntry entry;
-  size_t prefix;
-  if (!RedSeaFileLookup(dv,path,false,false,entry,prefix))
-    return {};
-  SerialPutS("UnholyOS: executing ");
-  SerialPutS(path);
-  SerialPutS("\r\n");
-  auto run = ExeFile(path);
-  SerialPutS("UnholyOS: finished ");
-  SerialPutS(path);
-  SerialPutS(", checks ");
-  SerialPutHex(run.okay);
-  SerialPutS("\r\n");
-  return run;
-}
-
 static void BootTimeClockReport(const CDrv &dvd)
 {
   CRedSeaDirEntry entry;
@@ -606,22 +588,6 @@ static void BootTimeClockReport(const CDrv &dvd)
   }
   Free(home);
   Free(saved_dir);
-}
-
-static void BootGuestFileReport(const CDrv &ram, const char *path)
-{
-  CRedSeaDirEntry entry;
-  size_t prefix;
-  if (!RedSeaFileLookup(ram, path, false, false, entry, prefix))
-    return;
-  SerialPutS("UnholyOS: guest file ");
-  SerialPutS(path);
-  SerialPutS(", address ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(ram.bd->RAM_dsk) +
-               entry.clus * BLK_SIZE);
-  SerialPutS(", size ");
-  SerialPutHex(entry.size);
-  SerialPutS("\r\n");
 }
 
 static void BootRasterReport(const CDrv &dv)
@@ -659,31 +625,6 @@ static void BootGridReport(const CDrv &dv)
     if (before[i] != after[i])
       return;
   SerialPutS("UnholyOS: Grid restored the cursor and mouse grid\r\n");
-}
-
-static void BootVariadicReport(const CDrv &dvd, CTask &task, const char *source,
-                               const char *path, const char *compile)
-{
-  if (!BootFileProgramReport(dvd, source).okay)
-    return;
-  auto *ram = MountedDrive('B');
-  if (!ram)
-    return;
-  auto compiled = ExePutS(compile, nullptr, 0);
-  if (!compiled.okay || compiled.value)
-    return;
-  SerialPutS("UnholyOS: executing ");
-  SerialPutS(path);
-  SerialPutS("\r\n");
-  auto *mod = Load(*ram, path, task, LDF_JUST_LOAD);
-  bool okay = mod && LoadPass2(*mod);
-  SerialPutS("UnholyOS: finished ");
-  SerialPutS(path);
-  SerialPutS(", checks ");
-  SerialPutHex(okay);
-  SerialPutS("\r\n");
-  if (okay)
-    BootGuestFileReport(*ram, path);
 }
 
 static void BootFunctionPtrReport(const CDrv &dvd, CTask &task)
@@ -1914,6 +1855,9 @@ void BootProbe()
     BootVariadicReport(*adam_task->cur_dv, *adam_task, "/FramePtrProbe.HC",
                        "/FramePtrProbe.BIN.Z",
                        "Cmp(\"::/FramePtrProbe.HC\",,\"B:/FramePtrProbe.BIN.Z\");");
+    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/ProcessorIntrinsicProbe.HC",
+                       "/ProcessorIntrinsicProbe.BIN.Z",
+                       "Cmp(\"::/ProcessorIntrinsicProbe.HC\",,\"B:/ProcessorIntrinsicProbe.BIN.Z\");");
     BootVariadicReport(
         *adam_task->cur_dv, *adam_task, "/StrScanProbe.HC",
         "/StrScanProbe.BIN.Z",

@@ -323,6 +323,7 @@ SPRITE_CODE_DEMO := Demo/Graphics/SpriteText.HC
 SPRITE_CODE_PROBE := Linux/Fixtures/SpriteCodeProbe.HC
 SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
+PROCESSOR_INTRINSIC_PROBE := Linux/Fixtures/ProcessorIntrinsicProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
 STRINGS_PROBES := Linux/Fixtures/StrScanProbe.HC Linux/Fixtures/DocScanProbe.HC Linux/Fixtures/StringUtilitiesProbe.HC Linux/Fixtures/StrPrintFlagsProbe.HC \
@@ -927,8 +928,9 @@ $(BREAK_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(BREAK_PROBE)
 $(MATH_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MATH_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(MATH_PROBE) --file $(FILE_WRITE_PROBE)
 
-$(FRAME_PTR_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(FRAME_PTR_PROBE) $(FILE_WRITE_PROBE)
-	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(FRAME_PTR_PROBE) --file $(FILE_WRITE_PROBE)
+$(FRAME_PTR_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(FRAME_PTR_PROBE) $(PROCESSOR_INTRINSIC_PROBE) $(FILE_WRITE_PROBE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(FRAME_PTR_PROBE) \
+		--file $(PROCESSOR_INTRINSIC_PROBE) --file $(FILE_WRITE_PROBE)
 
 $(DOC_SONG_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_SONG_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_SONG_PROBE)

@@ -163,11 +163,11 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     switch (code[i].code) {
       case IC_ASM: case IC_CALL_TRY: case IC_CATCH_ENTRY:
       case IC_SUB_CALL: case IC_SUB_ENTRY: case IC_RET:
-      case IC_GET_LABEL: case IC_GET_RFLAGS:
+      case IC_GET_LABEL:
         safe=false;
         break;
       default:
-        if (OptContextTransfer(code[i]))
+        if (OptContextTransfer(code[i]) || ICExplicitProcessorState(code[i]))
           safe=false;
         break;
     }

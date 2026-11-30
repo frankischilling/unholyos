@@ -25,6 +25,40 @@ static bool FrameAddress(const COptAddress &addr)
   return addr.valid && addr.base==NO_IC && addr.index==NO_IC;
 }
 
+static void StackScratch(CCodeOut &out,bool load,unsigned slot)
+{
+  const bool short_disp=slot<16;
+  out.Bytes(0x48,load?0x8B:0x89,short_disp?0x4C:0x8C,0x24);
+  out.Immediate(8*slot,short_disp?1:4); // MOV RCX,[RSP+disp] or its inverse.
+}
+
+static void EmitUserStack(CCodeOut &out,bool push,unsigned pending)
+{
+  if (!pending) {
+    out.Bytes(push?0x50:0x58); // PUSH or POP RAX.
+    return;
+  }
+  // Expression spills and call setup words sit below the user's stack.
+  // Keep their order while inserting or removing a word above them.
+  if (push) out.Bytes(0x48,0x8D,0x64,0x24,0xF8); // LEA RSP,[RSP-8]
+  out.Bytes(0x51); // Preserve RCX without changing flags.
+  if (push) {
+    for (unsigned i=1;i<=pending;i++) {
+      StackScratch(out,true,i+1);
+      StackScratch(out,false,i);
+    }
+    out.Memory(CMemOp::Store,RT_I64,4,16,0,8*(pending+1));
+  } else {
+    out.Memory(CMemOp::Load,RT_I64,4,16,0,8*(pending+1));
+    for (unsigned i=pending;i>0;i--) {
+      StackScratch(out,true,i);
+      StackScratch(out,false,i+1);
+    }
+  }
+  out.Bytes(0x59); // POP RCX
+  if (!push) out.Bytes(0x48,0x8D,0x64,0x24,0x08); // LEA RSP,[RSP+8]
+}
+
 static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &target,CMemOp op,
                         unsigned depth,unsigned stack_slots)
@@ -68,6 +102,30 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (op == IC_GET_RFLAGS) {
     out.Bytes(0x9C, 0x58); // PUSHFQ; POP RAX
     return true;
+  }
+  if (op==IC_CARRY) {
+    out.Bytes(0x0F,0x92,0xC0,0x83,0xE0,0x01); // SETC AL; AND EAX,1
+    return true;
+  }
+  if (op==IC_GET_RAX) return true;
+  if (op==IC_POP) {
+    EmitUserStack(out,false,stack_slots-out.stack_base);
+    return true;
+  }
+  if (op==IC_PUSH || op==IC_SET_RAX || op==IC_SET_RBP || op==IC_SET_RSP ||
+      op==IC_SET_RFLAGS || op==IC_CLFLUSH || op==IC_INVLPG) {
+    if (!Emit(out,code,node.left,depth+1,stack_slots)) return false;
+    out.Convert(code[node.left].type,RT_I64);
+    switch (op) {
+      case IC_PUSH:       EmitUserStack(out,true,stack_slots-out.stack_base); break;
+      case IC_SET_RBP:    out.Bytes(0x48,0x89,0xC5); break; // MOV RBP,RAX
+      case IC_SET_RSP:    out.Bytes(0x48,0x89,0xC4); break; // MOV RSP,RAX
+      case IC_SET_RFLAGS: out.Bytes(0x50,0x9D); break; // PUSH RAX; POPFQ
+      case IC_CLFLUSH:    out.Bytes(0x0F,0xAE,0x38); break; // CLFLUSH [RAX]
+      case IC_INVLPG:     out.Bytes(0x0F,0x01,0x38); break; // INVLPG [RAX]
+      default: break; // SetRAX leaves the operand in RAX.
+    }
+    return !out.failed;
   }
   if (op==IC_GET_RBP || op==IC_GET_RSP) {
     out.Bytes(0x48,0x89,op==IC_GET_RBP?0xE8:0xE0); // MOV RAX,RBP or RSP
@@ -244,9 +302,17 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     }
     bool frame=FrameAddress(target.address);
     if (!frame) {
-      if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots))
-        return false;
-      out.Bytes(0x50); // Save address across RHS evaluation.
+      const auto &address=code[target.left];
+      if (!target.address.valid && address.code==IC_RBP) {
+        // Preserve the incoming accumulator and the stack slot for the address.
+        out.Bytes(0x48,0x8D,0x95); // LEA RDX,[RBP+disp32]
+        out.Immediate(address.data,4);
+        out.Bytes(0x52); // PUSH RDX
+      } else {
+        if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots))
+          return false;
+        out.Bytes(0x50); // PUSH RAX
+      }
     }
     if (!Emit(out, code, node.right, depth + 1, stack_slots + !frame))
       return false;
@@ -254,11 +320,11 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.Convert(code[node.right].type, target.type);
       out.Extend(target.type, 0xC0);
     } else {
-      auto address = code[target.left].code;
+      auto mode=code[target.left].code;
       ICCompoundAssign(out, node, code[node.right], target.type,
-                       address == IC_IMM_I64 || address == IC_DATA_ADDR ||
-                           address == IC_GLBL_ADDR || address == IC_RBP,
-                       stack_slots + !frame,0,frame?&target.address:nullptr);
+                       mode==IC_IMM_I64 || mode==IC_DATA_ADDR ||
+                           mode==IC_GLBL_ADDR || mode==IC_RBP,
+                       stack_slots+!frame,0,frame?&target.address:nullptr);
     }
     if (frame)
       out.Memory(CMemOp::Store,target.type,5,16,0,target.address.disp);
@@ -473,6 +539,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
   for (auto i = coc.first; i != NO_IC; i = code[i].next) {
     auto &node = code[i];
     CCodeOut::CSourceLine line(out,node.line_num);
+    out.stack_base=stack_slots;
     switch (node.code) {
     case IC_ASM:
       if (!out.Asm(*reinterpret_cast<CAsm *>(node.data)))
@@ -551,6 +618,7 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
     if (!EmitBody(out, coc, type, stack_slots))
       return false;
   } else {
+    out.stack_base=stack_slots;
     if (!Emit(out, coc.code, root, 0, stack_slots))
       return false;
     out.Convert(coc.code[root].type, type);

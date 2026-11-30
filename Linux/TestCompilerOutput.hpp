@@ -206,7 +206,9 @@ constexpr CTextProbe function_records_layout_probes[]{
 
 constexpr CTextProbe frame_ptr_probes[]{
     {"frame-ptr", "/FramePtrProbe.HC", "/FramePtrProbe.BIN.Z",
-     "Frame pointers ", "Frame pointers 3FF", "Frame pointers 3FF\n"}};
+     "Frame pointers ", "Frame pointers 3FF", "Frame pointers 3FF\n"},
+    {"processor-intrinsics", "/ProcessorIntrinsicProbe.HC", "/ProcessorIntrinsicProbe.BIN.Z",
+     "Processor intrinsics ", "DONE", "Processor intrinsics 7FF DONE\n"}};
 
 constexpr CTextProbe list_utilities_probes[]{
     {"list-utilities", "/ListUtilitiesProbe.HC", "", "LU linked ", "LU DONE",

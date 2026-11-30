@@ -753,7 +753,8 @@ struct CPrsDecl
 static int PrsInternalArgCount(uint64_t op)
 {
   switch (op) {
-  case IC_FS: case IC_GS: case IC_GET_RFLAGS: case IC_RDTSC:
+  case IC_FS: case IC_GS: case IC_GET_RFLAGS: case IC_RDTSC: case IC_CARRY:
+  case IC_GET_RAX: case IC_GET_RBP: case IC_GET_RSP: case IC_POP:
     return 0;
   case IC_TO_I64: case IC_TO_F64: case IC_TO_BOOL: case IC_TOUPPER:
   case IC_IN_U8: case IC_IN_U16: case IC_IN_U32:
@@ -761,6 +762,8 @@ static int PrsInternalArgCount(uint64_t op)
   case IC_STRLEN: case IC_ABS_I64: case IC_SIGN_I64:
   case IC_SQR_I64: case IC_SQR_U64: case IC_SQR: case IC_ABS:
   case IC_SQRT: case IC_SIN: case IC_COS: case IC_TAN: case IC_ATAN:
+  case IC_PUSH: case IC_SET_RAX: case IC_SET_RBP: case IC_SET_RSP:
+  case IC_SET_RFLAGS: case IC_CLFLUSH: case IC_INVLPG:
     return 1;
   case IC_OUT_U8: case IC_OUT_U16: case IC_OUT_U32:
   case IC_BT: case IC_BTS: case IC_BTR: case IC_BTC:

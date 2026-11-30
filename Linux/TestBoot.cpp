@@ -1461,9 +1461,12 @@ int main(int argc, char **argv)
       if (doc_song && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocSongProbe.HC",
                               "DocSongProbe.HC");
-      if (frame_ptr && !reference)
+      if (frame_ptr && !reference) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/FramePtrProbe.HC",
                               "FramePtrProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ProcessorIntrinsicProbe.HC",
+                              "ProcessorIntrinsicProbe.HC");
+      }
       if (sound_effects && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SoundEffectsProbe.HC",
                               "SoundEffectsProbe.HC");

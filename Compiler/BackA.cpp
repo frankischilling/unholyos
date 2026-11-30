@@ -142,6 +142,20 @@ void ICCompoundAssign(CCodeOut &out, CIntermediateCode node,
     out.Bytes(0x48, 0x8B, 0x04, 0x24); // MOV RAX,[RSP]
     out.Load(left);
   }
+  if (by_val && IsInt(left) && IsInt(right) && rhs.code==IC_IMM_I64 &&
+      (op==IC_ADD || op==IC_SUB)) {
+    // ICAddSubEctImm uses INC/DEC for unit steps, preserving carry.
+    auto delta=op==IC_ADD?rhs.data:0-rhs.data;
+    if (!delta) return;
+    if (delta==1 || delta==UINT64_MAX) {
+      auto width=local_reg?8:TypeSize(left);
+      if (width==2) out.Bytes(0x66);
+      if (width==8) out.Bytes(0x48);
+      out.Bytes(width==1?0xFE:0xFF,delta==1?0xC0:0xC8);
+      out.Extend(left,0xC0);
+      return;
+    }
+  }
   if (!bit_op && (left == RT_F64 || right == RT_F64)) {
     node.code = op;
     FltBinary(out, node, left, right, stack_slots);
