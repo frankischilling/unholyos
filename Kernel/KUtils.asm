@@ -37,6 +37,7 @@ GLOBAL HashPublicHC
 GLOBAL HashTablePurgeHC
 GLOBAL HashTableNewHC,HashTypeNumHC,CeilU64HC,Pow10I64HC
 GLOBAL HashGenericAddHC,FramePtrHC,FramePtrAddHC,FramePtrSetHC,FramePtrDelHC
+GLOBAL HashLstAddHC,HashDefineLstAddHC
 GLOBAL ClampHC,MinHC,MaxHC,FloorU64HC,RoundI64HC,FloorI64HC,CeilI64HC
 GLOBAL LinkedLstDelHC,LinkedLstCopyHC,LinkedLstCntHC,LinkedLstSizeHC
 GLOBAL QueDelHC,QueCopyHC,QueCntHC,QueSizeHC
@@ -375,6 +376,7 @@ EXTERN ext
 EXTERN HashRemDelCpp,HashValCpp,HashDelCpp,HashTableDelCpp,HashSrcFileSetCpp,SysSymImportsResolveCpp
 EXTERN HashPublicCpp
 EXTERN HashGenericAddCpp,FramePtrCpp,FramePtrAddCpp,FramePtrSetCpp,FramePtrDelCpp
+EXTERN HashLstAddCpp,HashDefineLstAddCpp
 EXTERN HashTablePurgeCpp
 EXTERN HashTableNewCpp,HashTypeNumCpp,CeilU64Cpp,Pow10I64Cpp
 EXTERN ClampCpp,MinCpp,MaxCpp,FloorU64Cpp,RoundI64Cpp,FloorI64Cpp,CeilI64Cpp
@@ -862,6 +864,8 @@ HOLYC_CPP HashTablePurgeHC,HashTablePurgeCpp,1
 HOLYC_CPP HashSrcFileSetHC,HashSrcFileSetCpp,3
 HOLYC_CPP HashPublicHC,HashPublicCpp,3
 HOLYC_CPP HashGenericAddHC,HashGenericAddCpp,6
+HOLYC_CPP HashLstAddHC,HashLstAddCpp,3
+HOLYC_CPP HashDefineLstAddHC,HashDefineLstAddCpp,3
 HOLYC_CPP FramePtrHC,FramePtrCpp,2
 HOLYC_CPP FramePtrAddHC,FramePtrAddCpp,3
 HOLYC_CPP FramePtrSetHC,FramePtrSetCpp,3

@@ -425,6 +425,7 @@ void BootNativeImportReport(const CDrv &dv, CTask &task)
     SerialPutS("UnholyOS: port and hash ABI checks passed\r\n");
   BootFileProgramReport(dv, "/KernelFieldProbe.HC");
   BootFileProgramReport(dv, "/BitTableProbe.HC");
+  BootFileProgramReport(dv, "/HashListProbe.HC");
   auto address = [&](const char *name) {
     auto *entry = reinterpret_cast<CHashExport *>(
         HashFind(name, task.hash_table, HTT_EXPORT_SYS_SYM));

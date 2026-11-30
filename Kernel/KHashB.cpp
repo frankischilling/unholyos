@@ -228,6 +228,38 @@ extern "C" CHashGeneric *HashPublicCpp(const char *st, uint64_t mask,
 }
 
 
+extern "C" int64_t HashLstAddCpp(const char *lst,int64_t type,CHashTable *table)
+{
+  int64_t count=0;
+  auto *heap=CurrentTask()->data_heap;
+  while (lst && *lst) {
+    bool alias=*lst=='@';
+    lst+=alias;
+    auto *entry=reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric),heap));
+    if (!entry)
+      break;
+    entry->hash.str=StrNew(lst,heap);
+    if (!entry->hash.str) {
+      Free(entry);
+      break;
+    }
+    count+=!alias;
+    entry->user_data0=count-1;
+    entry->hash.type=type;
+    HashAdd(&entry->hash,table);
+    lst+=StrLen(lst)+1;
+  }
+  return count;
+}
+
+extern "C" int64_t HashDefineLstAddCpp(const char *dname,int64_t type,
+                                       CHashTable *table)
+{
+  auto *entry=reinterpret_cast<CHashDefineStr *>(
+      HashFind(dname,CurrentTask()->hash_table,HTT_DEFINE_STR));
+  return entry ? HashLstAddCpp(entry->data,type,table) : 0;
+}
+
 extern "C" int64_t FramePtrCpp(const char *name,CTask *task)
 {
   if (!task) task=CurrentTask();

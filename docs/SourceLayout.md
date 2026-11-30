@@ -2792,6 +2792,12 @@ exports and invalid entries without modifying inherited tables.
 native compiler. The original `Adam/Gr/GrAsm.HC` loads `rev_bits_table`
 through its address when converting bitmap rows for VGA output.
 
+`Kernel/KHashB.cpp` adds `HashLstAdd` and `HashDefineLstAdd` from the
+original kernel. Each name receives its zero-based index in `user_data0`.
+An `@` alias shares the preceding index, and a leading alias receives
+`-1`. The original `Adam/Gr/GrInitB.HC` uses the define-list entry point
+to build its sprite hash table.
+
 ## Document trees
 
 `Adam/DolDoc/DocTree.cpp` follows the reference tree paths and relative

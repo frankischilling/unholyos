@@ -652,6 +652,8 @@ int main(int argc, char **argv)
                                 "KernelFieldProbe.HC");
           VerifyHostModuleMedia(argv[3], "Linux/Fixtures/BitTableProbe.HC",
                                 "BitTableProbe.HC");
+          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/HashListProbe.HC",
+                                "HashListProbe.HC");
         }
         if (has_provider)
           VerifyHostModuleMedia(argv[3], argv[5], "LateImportProvider.BIN");
@@ -694,6 +696,8 @@ int main(int argc, char **argv)
                 "HolyC kernel field ABI checks failed");
           Check(serial.find("Bit table ABI 7 DONE\n") != std::string::npos,
                 "HolyC bit table ABI checks failed");
+          Check(serial.find("Hash list ABI 3F DONE\n") != std::string::npos,
+                "HolyC hash list ABI checks failed");
           const auto d3_source = serial.find("D3 ABI FFF DONE\n");
           const auto d3_aot = serial.find("UnholyOS: executing /D3VectorProbe.BIN.Z\r\n");
           Check(d3_source != std::string::npos && d3_aot != std::string::npos &&

@@ -59,6 +59,7 @@ void _HASH_ADD(), _HASH_ADD_AFTER(), _HASH_FIND(), _HASH_SINGLE_TABLE_FIND();
 void _HASH_STR(), _HASH_BUCKET_FIND();
 void HashTableNewHC(), HashTypeNumHC(), CeilU64HC(), Pow10I64HC();
 void HashGenericAddHC(), FramePtrHC(), FramePtrAddHC(), FramePtrSetHC(), FramePtrDelHC();
+void HashLstAddHC(), HashDefineLstAddHC();
 void ClampHC(), MinHC(), MaxHC(), FloorU64HC(), RoundI64HC(), FloorI64HC(), CeilI64HC();
 void LinkedLstDelHC(), LinkedLstCopyHC(), LinkedLstCntHC(), LinkedLstSizeHC();
 void QueDelHC(), QueCopyHC(), QueCntHC(), QueSizeHC();
@@ -571,6 +572,8 @@ bool LoadKernel(CTask &task)
       {"HashSrcFileSet", reinterpret_cast<uintptr_t>(HashSrcFileSetHC)},
       {"HashPublic", reinterpret_cast<uintptr_t>(HashPublicHC)},
       {"HashGenericAdd", reinterpret_cast<uintptr_t>(HashGenericAddHC)},
+      {"HashLstAdd", reinterpret_cast<uintptr_t>(HashLstAddHC)},
+      {"HashDefineLstAdd", reinterpret_cast<uintptr_t>(HashDefineLstAddHC)},
       {"FramePtr", reinterpret_cast<uintptr_t>(FramePtrHC)},
       {"FramePtrAdd", reinterpret_cast<uintptr_t>(FramePtrAddHC)},
       {"FramePtrSet", reinterpret_cast<uintptr_t>(FramePtrSetHC)},
