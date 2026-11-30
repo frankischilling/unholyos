@@ -35,8 +35,9 @@ part of the full rewrite.
   best-fit selection. Drive and device deletion, enabling/disabling, and initial
   disk-change handling are implemented; complete chain ownership,
   recovery after persistent hardware I/O errors, general open-stream lifetime,
-  extended and unmounted partitions, persistent FSInfo ownership, removable-media
-  behavior and multi-CPU locking still need work.
+  whole-disk partition creation, persistent FSInfo ownership, removable-media
+  behavior and multi-CPU locking still need work. ATA discovery follows
+  extended partition chains, and `Fmt` can initialize mounted logical volumes.
   `DskCluster.HC` is present in the reference tree but not included by
   its `MakeBlkDev.HC`; the active cluster implementation is `DskClus.HC`.
 - `Kernel/KCfg.inc` and `Kernel/KCfg.hpp` implement host-build configuration

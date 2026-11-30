@@ -24,6 +24,7 @@ bool RedSeaInit(CDrv &dv)
                        first * BLK_SIZE, sizeof(boot)) ||
       boot.signature != MBR_PT_REDSEA || boot.signature2 != 0xAA55 ||
       boot.sects > end - first || !boot.bitmap_sects ||
+      (dv.bd->type==BDT_ATA && (dv.size<=0 || boot.sects>uint64_t(dv.size))) ||
       boot.bitmap_sects >= boot.sects ||
       (boot.sects - 1) / (8 * BLK_SIZE) >= boot.bitmap_sects ||
       boot.root_clus < first + boot.bitmap_sects ||

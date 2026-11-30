@@ -1,42 +1,33 @@
 #include "../KernelB.hpp"
+#include "DskAddDev.hpp"
 
-// Only an already mounted primary ATA partition can be reformatted here.
-// Validate its original extent and retain all unrelated MBR bytes.
+// Resolve the exact MBR or EBR slot and retain its other bytes.
 bool DrvTypeSet(CDrv &dv, uint8_t type, bool write)
 {
   if (!dv.bd || dv.bd->type!=BDT_ATA || (dv.bd->flags&BDF_READ_ONLY) ||
       DrvHasImageDependents(dv) ||
       dv.drv_offset<=0 || dv.size<=0)
     return false;
-  uint8_t mbr[BLK_SIZE];
-  if (!BlkDevReadBytes(*dv.bd,mbr,0,sizeof(mbr)) || mbr[510]!=0x55 || mbr[511]!=0xAA)
+  CATAPartition parts[DRVS_NUM];
+  size_t count;
+  if (!ATAPartitions(*dv.bd,parts,count))
     return false;
-  int64_t num=0;
-  for (unsigned i=0;i<4;i++) {
-    auto *p=mbr+446+16*i;
-    if (!p[4]) continue;
-    uint32_t offset,size;
-    MemCpy(&offset,p+8,4);
-    MemCpy(&size,p+12,4);
-    if (num++!=dv.prt_num) continue;
-    if ((p[4]!=0x0B && p[4]!=0x0C && p[4]!=0x1B && p[4]!=0x1C) ||
-        offset!=uint64_t(dv.drv_offset) || size!=uint64_t(dv.size) ||
-        uint64_t(offset)+size>uint64_t(dv.bd->max_blk)+1)
+  for (size_t i=0;i<count;i++) {
+    const auto &part=parts[i];
+    if (part.prt_num!=uint64_t(dv.prt_num))
+      continue;
+    if ((!MBRFAT32Type(part.type) && part.type!=1) ||
+        part.offset!=uint64_t(dv.drv_offset) || part.size!=uint64_t(dv.size))
       return false;
-    for (unsigned j=0;j<4;j++) {
-      if (j==i) continue;
-      const auto *q=mbr+446+16*j;
-      if (!q[4]) continue;
-      uint32_t other,count;
-      MemCpy(&other,q+8,4);
-      MemCpy(&count,q+12,4);
-      if (count && other<uint64_t(offset)+size && offset<uint64_t(other)+count)
-        return false;
-    }
     if (!write) return true;
-    p[0]=0x80;
-    p[4]=type;
-    return BlkDevWriteBytes(*dv.bd,mbr,0,sizeof(mbr));
+    uint64_t pos=part.table*BLK_SIZE;
+    uint8_t mbr[BLK_SIZE];
+    if (!BlkDevReadBytes(*dv.bd,mbr,pos,sizeof(mbr)))
+      return false;
+    auto *p=mbr+offsetof(CMasterBoot,p)+part.slot*sizeof(CMBRPrt);
+    p[offsetof(CMBRPrt,active)]=0x80;
+    p[offsetof(CMBRPrt,type)]=type;
+    return BlkDevWriteBytes(*dv.bd,mbr,pos,sizeof(mbr));
   }
   return false;
 }

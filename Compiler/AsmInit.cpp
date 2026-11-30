@@ -541,6 +541,7 @@ static bool CmpFillHash(CHashTable *table)
       {"BDF_READ_ONLY", "4"}, {"BDF_READ_ONLY_OVERRIDE", "8"},
       {"BDF_LAST_WAS_WRITE", "16"}, {"RS_ATTR_READ_ONLY", "1"},
       {"FSt_FAT32", "2"}, {"FSt_REDSEA", "1"},
+      {"FSt_NTFS", "4"}, {"FSt_UNKNOWN", "5"},
       {"FStf_DISABLE", "15"}, {"FSG_TYPE_MASK", "0x7FFF"},
       {"RS_ATTR_RESIDENT", "0x200"}, {"RS_ATTR_COMPRESSED", "0x400"},
       {"RS_ATTR_CONTIGUOUS", "0x800"},

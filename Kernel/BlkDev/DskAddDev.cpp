@@ -1,4 +1,5 @@
 #include "../KernelB.hpp"
+#include "DskAddDev.hpp"
 #include "../../Adam/Opt/Boot/DskISORedSea.hpp"
 
 static uint8_t *ram_owned[BLKDEVS_NUM];
@@ -76,6 +77,124 @@ bool BlkDevGlblsInit()
   return true;
 }
 
+bool MBRFAT32Type(uint8_t type)
+{
+  switch (type) {
+    case 0x0B: case 0x0C: case 0x1B: case 0x1C: case 0x8B: case 0x8C:
+      return true;
+    default:
+      return false;
+  }
+}
+
+static bool MBRExtendedType(uint8_t type)
+{
+  return type==5 || type==15;
+}
+
+static bool ATAInPartition(const CATAPartition &part,uint64_t blk)
+{
+  return blk>=part.offset && blk-part.offset<part.size;
+}
+
+// Follow DskAddDev.HC's order and count the nonempty links in prt_num.
+// DskPrt.HC can leave the last cylinder outside the extended size field.
+// Bound each actual table and partition by the disk and reject overlaps.
+bool ATAPartitions(CBlkDev &bd,CATAPartition (&parts)[DRVS_NUM],size_t &count)
+{
+  count=0;
+  if (bd.max_blk<0 || uint64_t(bd.max_blk)>=UINT64_MAX/BLK_SIZE)
+    return false;
+  uint64_t limit=uint64_t(bd.max_blk)+1,table=0,ext_base=0,num=0;
+  uint64_t tables[DRVS_NUM];
+  size_t table_count=0;
+  bool valid=true;
+  for (;;) {
+    if (table>=limit || table_count==DRVS_NUM)
+      return false;
+    for (size_t i=0;i<table_count;i++)
+      if (table==tables[i])
+        return false;
+    for (size_t i=0;i<count;i++)
+      if (ATAInPartition(parts[i],table))
+        return false;
+    tables[table_count++]=table;
+
+    CMasterBoot mbr;
+    if (!BlkDevReadBytes(bd,reinterpret_cast<uint8_t *>(&mbr),table*BLK_SIZE,
+                         sizeof(mbr)) || mbr.signature!=0xAA55)
+      return false;
+    uint32_t link=0;
+    bool linked=false;
+    for (uint8_t i=0;i<4;i++) {
+      CMBRPrt entry;
+      MemCpy(&entry,reinterpret_cast<const uint8_t *>(&mbr)+
+                    offsetof(CMasterBoot,p)+i*sizeof(entry),sizeof(entry));
+      if (!entry.type)
+        continue;
+      uint64_t current=num++;
+      if (MBRExtendedType(entry.type)) {
+        if (linked)
+          return false;
+        linked=true;
+        link=entry.offset;
+        continue;
+      }
+      uint64_t start=table+entry.offset;
+      bool okay=entry.offset && entry.size && start<limit && entry.size<=limit-start;
+      for (size_t j=0;okay && j<count;j++)
+        okay=!ATAInPartition(parts[j],start) &&
+             !(parts[j].offset>=start && parts[j].offset-start<entry.size);
+      for (size_t j=0;okay && j<table_count;j++)
+        okay=tables[j]<start || tables[j]-start>=entry.size;
+      if (!okay) {
+        valid=false;
+        continue;
+      }
+      if (count==DRVS_NUM)
+        return false;
+      parts[count++]={table,start,current,entry.size,i,entry.type};
+    }
+    if (!linked)
+      return valid;
+    if (!link)
+      return false;
+    if (!table)
+      ext_base=link;
+    else if (ext_base>=limit || link>=limit-ext_base)
+      return false;
+    table=table ? ext_base+link : ext_base;
+  }
+}
+
+bool ATAPartitionInit(CDrv &dv,uint16_t fs_type)
+{
+  if (fs_type==FSt_REDSEA) {
+    if (!RedSeaInit(dv))
+      return false;
+  } else if (fs_type==FSt_FAT32) {
+    if (!FAT32Init(dv))
+      return false;
+  } else
+    return true;
+  return DrvFATCacheInit(dv);
+}
+
+static bool ATAInitPartition(CDrv &dv,uint8_t type)
+{
+  if (MBRFAT32Type(type)) {
+    CRedSeaBoot br;
+    if (!BlkDevReadBytes(*dv.bd,reinterpret_cast<uint8_t *>(&br),
+                         uint64_t(dv.drv_offset)*BLK_SIZE,sizeof(br)))
+      return false;
+    dv.fs_type=br.signature==MBR_PT_REDSEA ? FSt_REDSEA : FSt_FAT32;
+  } else if (type==MBR_PT_REDSEA)
+    dv.fs_type=FSt_REDSEA;
+  else
+    dv.fs_type=type==0x07 ? FSt_NTFS : FSt_UNKNOWN;
+  return ATAPartitionInit(dv,dv.fs_type);
+}
+
 static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
 {
   if (whole_drv || bd->first_drv_let<'C' || bd->first_drv_let>'L' ||
@@ -85,23 +204,15 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
   MemCpy(&device,bd,sizeof(device));
   if (ATAProbe(device)!=BDT_ATA || !ATAReadCapacity(device))
     return 0;
-  uint8_t mbr[BLK_SIZE];
-  if (!ATAReadBytes(device,mbr,0,sizeof(mbr)) || mbr[510]!=0x55 || mbr[511]!=0xAA)
-    return 0;
-  int64_t res=0,num=0;
+  device.bd_signature=BD_SIGNATURE_VAL;
+  CATAPartition parts[DRVS_NUM];
+  size_t count;
+  ATAPartitions(device,parts,count);
+  int64_t res=0;
   char letter=device.first_drv_let;
-  for (unsigned i=0;i<4;i++) {
-    auto *p=mbr+446+16*i;
-    if (!p[4])
-      continue;
-    auto current=num++;
-    if ((prt_num>=0 && current!=prt_num) ||
-        (p[4]!=0x0B && p[4]!=0x0C && p[4]!=0x1B && p[4]!=0x1C))
-      continue;
-    uint32_t offset,size;
-    MemCpy(&offset,p+8,sizeof(offset));
-    MemCpy(&size,p+12,sizeof(size));
-    if (!offset || !size || uint64_t(offset)+size>uint64_t(device.max_blk)+1)
+  for (size_t i=0;i<count;i++) {
+    const auto &part=parts[i];
+    if (prt_num>=0 && part.prt_num!=uint64_t(prt_num))
       continue;
     while (letter<='L' && (MountedDrive(letter) ||
            blkdev.drvs[letter-'A'].dv_signature==DRV_SIGNATURE_VAL))
@@ -110,11 +221,11 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
       break;
     CDrv drive{};
     drive.bd=&device;
-    drive.drv_offset=offset;
-    drive.size=size;
-    drive.prt_num=current;
+    drive.drv_offset=part.offset;
+    drive.size=part.size;
+    drive.prt_num=part.prt_num;
     drive.drv_let=letter;
-    if (!FAT32Init(drive) || !DrvFATCacheInit(drive))
+    if (!ATAInitPartition(drive,part.type))
       continue;
     auto &target=blkdev.drvs[letter-'A'];
     {
@@ -133,7 +244,6 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
     letter++;
   }
   if (res) {
-    device.bd_signature=BD_SIGNATURE_VAL;
     device.flags|=BDF_INITIALIZED | BDF_READ_ONLY;
     BlkDevShareController(device);
     MemCpy(bd,&device,sizeof(device));

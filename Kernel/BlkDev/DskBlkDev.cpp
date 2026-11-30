@@ -1,4 +1,5 @@
 #include "../KernelB.hpp"
+#include "DskAddDev.hpp"
 
 uint64_t disk_lock_flags;
 
@@ -182,10 +183,9 @@ bool BlkDevEnsureInitialized(CBlkDev &bd)
       if (res)
         for (size_t i=0;i<DRVS_NUM;i++) {
           auto &dv=blkdev.drvs[i];
-          if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd==&bd &&
-              (dv.fs_type&FSG_TYPE_MASK)==FSt_FAT32) {
+          if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd==&bd) {
             uint16_t disabled=dv.fs_type&~FSG_TYPE_MASK;
-            res=FAT32Init(dv) && DrvFATCacheInit(dv);
+            res=ATAPartitionInit(dv,dv.fs_type&FSG_TYPE_MASK);
             dv.fs_type|=disabled;
             if (!res) break;
           }

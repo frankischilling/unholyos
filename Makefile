@@ -256,6 +256,8 @@ FAT_WRITE_ISO := $(BUILD)/fat32-write-test.iso
 FAT_WRITE_PROBE := Linux/Fixtures/Fat32WriteProbe.HC
 FAT_FORMAT_ISO := $(BUILD)/fat32-format-test.iso
 FAT_FORMAT_PROBE := Linux/Fixtures/Fat32FormatProbe.HC
+ATA_PARTITIONS_ISO := $(BUILD)/ata-partitions-test.iso
+ATA_PARTITIONS_PROBE := Linux/Fixtures/AtaPartitionsProbe.HC
 FAT_STREAM_ISO := $(BUILD)/fat32-stream-test.iso
 FAT_STREAM_PROBE := Linux/Fixtures/Fat32StreamProbe.HC
 FAT_TREE_ISO := $(BUILD)/fat32-tree-test.iso
@@ -452,7 +454,7 @@ BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/Tes
 	Linux/TestBootHeap.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
-	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp
+	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestATAPartitions.hpp
 
 $(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Adam/God/GodBible.hpp Linux/BootMedia.hpp Kernel/KernelA.hpp
 	mkdir -p $(@D)
@@ -785,6 +787,15 @@ $(FAT_WRITE_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FAT_WRITE_PRO
 
 $(FAT_FORMAT_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FAT_FORMAT_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FAT_FORMAT_PROBE)
+
+$(ATA_PARTITIONS_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ATA_PARTITIONS_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(ATA_PARTITIONS_PROBE)
+
+.PHONY: test-ata-partitions
+test-ata-partitions: $(BOOT_TEST) $(ATA_PARTITIONS_ISO) $(FAT_WRITE_DISK)
+	$(BOOT_TEST) --ata-partitions "$(QEMU)" $(ATA_PARTITIONS_ISO) $(FAT_WRITE_DISK)
+
+test: test-ata-partitions
 
 $(FAT_STREAM_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FAT_STREAM_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FAT_STREAM_PROBE)
