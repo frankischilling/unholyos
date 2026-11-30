@@ -16,6 +16,15 @@
 %ifndef KCFG_BOOT_DRV_LET
 %define KCFG_BOOT_DRV_LET 'T'
 %endif
+%ifndef KCFG_BOOT_DVD_BASE0
+%define KCFG_BOOT_DVD_BASE0 0
+%endif
+%ifndef KCFG_BOOT_DVD_BASE1
+%define KCFG_BOOT_DVD_BASE1 0
+%endif
+%ifndef KCFG_BOOT_DVD_UNIT
+%define KCFG_BOOT_DVD_UNIT 0
+%endif
 %ifndef KCFG_HOME_DIR
 %define KCFG_HOME_DIR "::/Home"
 %endif
@@ -49,6 +58,12 @@
 %endif
 %if KCFG_BOOT_DRV_LET < 'T' || KCFG_BOOT_DRV_LET > 'Z' || KCFG_FIRST_DVD_DRV_LET < 'T' || KCFG_FIRST_DVD_DRV_LET > 'Z' || KCFG_FIRST_HD_DRV_LET < 'C' || KCFG_FIRST_HD_DRV_LET > 'L'
 %error Invalid DVD or ATA drive letter
+%endif
+%if KCFG_BOOT_DVD_BASE0 < 0 || KCFG_BOOT_DVD_BASE0 > 0xFFF8 || KCFG_BOOT_DVD_BASE1 < 0 || KCFG_BOOT_DVD_BASE1 > 0xFFFF || KCFG_BOOT_DVD_UNIT < 0 || KCFG_BOOT_DVD_UNIT > 1
+%error Invalid configured DVD ports or unit
+%endif
+%if !KCFG_BOOT_DVD_BASE0 && (KCFG_BOOT_DVD_BASE1 || KCFG_BOOT_DVD_UNIT)
+%error A configured DVD control port or unit requires a command port
 %endif
 %if KCFG_CACHE_MIN < 0 || KCFG_CACHE_MAX < KCFG_CACHE_MIN || KCFG_CACHE_MAX > 0x7FFFFFFF || KCFG_CACHE_LIMIT < 1 || KCFG_CACHE_LIMIT > 0xFFFFFFFF
 %error Invalid disk cache scaling range

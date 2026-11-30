@@ -22,6 +22,7 @@ int main()
   assert(kcfg_boot_drv_let=='U' && kcfg_first_hd_drv_let=='D');
   assert(kcfg_first_dvd_drv_let=='U' && kcfg_mount_ide_auto==1 &&
          kcfg_mount_primary_hd==0);
+  assert(!kcfg_boot_dvd_base0 && !kcfg_boot_dvd_base1 && !kcfg_boot_dvd_unit);
   assert(std::strcmp(kcfg_home_dir,"::/Account")==0);
   assert(KCfgHomeDrive(kcfg_home_dir,kcfg_boot_drv_let)=='U');
   assert(KCfgScale2Mem(0x20000000,kcfg_cache_min,kcfg_cache_max,

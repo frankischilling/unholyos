@@ -401,11 +401,12 @@ $(BUILD)/Adam/Opt/Boot/DskISORedSea.asm.o: $(LOADER)
 $(BUILD)/Kernel/KStart16.asm.o $(BUILD)/Kernel/KStart32.asm.o: Kernel/KCfg.inc
 $(BUILD)/Kernel/KStart16.asm.o $(BUILD)/Kernel/KStart32.asm.o: NASMFLAGS += $(KCFG_NASMFLAGS)
 
-$(BUILD)/Linux/KernelCfgTest.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc
+$(BUILD)/Linux/KernelCfgExplicitTest.asm.o: KCFG_TEST_DVD := -DKCFG_BOOT_DVD_BASE0=0x170
+$(BUILD)/Linux/KernelCfgTest.asm.o $(BUILD)/Linux/KernelCfgExplicitTest.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc
 	mkdir -p $(@D)
 	$(NASM) -DKCFG_MEM_INIT=0xA5 -DKCFG_HEAP_INIT=0 -DKCFG_VAR_INIT=-1 \
 		-DKCFG_BOOT_DRV_LET=85 -DKCFG_FIRST_HD_DRV_LET=68 -DKCFG_MOUNT_PRIMARY_HD=0 \
-		-DKCFG_FIRST_DVD_DRV_LET=85 -DKCFG_MOUNT_IDE_AUTO=1 \
+		-DKCFG_FIRST_DVD_DRV_LET=85 -DKCFG_MOUNT_IDE_AUTO=1 $(KCFG_TEST_DVD) \
 		-D'KCFG_HOME_DIR="::/Account"' -DKCFG_CACHE_MIN=32768 -DKCFG_CACHE_MAX=32768 \
 		-DKCFG_CACHE_LIMIT=0x80000000 -f elf64 -o $@ $<
 
@@ -421,13 +422,16 @@ test: test-kernel-cfg
 KCFG_BOOT_MEDIA := $(LOADER) $(ISO_TOOL) $(STARTUP_DOC) Linux/Fixtures/KernelCfgProbe.HC $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(GOD_VOCAB)
 $(BUILD)/kernel-cfg-test.iso: $(KERNEL) $(KCFG_BOOT_MEDIA)
 $(BUILD)/kernel-cfg-ide-test.iso: $(BUILD)/Kernel/KernelCfgTest.BIN.C $(KCFG_BOOT_MEDIA)
-$(BUILD)/kernel-cfg-test.iso $(BUILD)/kernel-cfg-ide-test.iso:
+$(BUILD)/kernel-cfg-explicit-ide-test.iso: $(BUILD)/Kernel/KernelCfgExplicitTest.BIN.C $(KCFG_BOOT_MEDIA)
+$(BUILD)/kernel-cfg-test.iso $(BUILD)/kernel-cfg-ide-test.iso $(BUILD)/kernel-cfg-explicit-ide-test.iso:
 	$(ISO_TOOL) $(LOADER) $< $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --dir Account --file Linux/Fixtures/KernelCfgProbe.HC
 
-$(BUILD)/Kernel/KernelCfgTest.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Linux/KernelCfgTest.asm.o,$(ASM_OBJ)) $(CXX_OBJ) Kernel/Kernel.ld
+$(BUILD)/Kernel/KernelCfgTest.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Linux/KernelCfgTest.asm.o,$(ASM_OBJ))
+$(BUILD)/Kernel/KernelCfgExplicitTest.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Linux/KernelCfgExplicitTest.asm.o,$(ASM_OBJ))
+$(BUILD)/Kernel/KernelCfgTest.elf $(BUILD)/Kernel/KernelCfgExplicitTest.elf: $(CXX_OBJ) Kernel/Kernel.ld
 	$(LD) -m elf_x86_64 --build-id=none -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
 
-$(BUILD)/Kernel/KernelCfgTest.BIN.C: $(BUILD)/Kernel/KernelCfgTest.elf
+$(BUILD)/Kernel/KernelCfgTest.BIN.C $(BUILD)/Kernel/KernelCfgExplicitTest.BIN.C: $(BUILD)/Kernel/%.BIN.C: $(BUILD)/Kernel/%.elf
 	$(OBJCOPY) -O binary $< $@
 
 KCFG_TEST_PROFILE ?= default
@@ -441,7 +445,11 @@ test-kernel-cfg-boot: $(BUILD)/kernel-cfg-test.iso $(FAT_WRITE_DISK) $(BOOT_TEST
 test-kernel-cfg-ide: $(BUILD)/kernel-cfg-ide-test.iso $(FAT_WRITE_DISK) $(BOOT_TEST)
 	$(BOOT_TEST) --kernel-cfg "$(QEMU)" $< $(FAT_WRITE_DISK) ide-auto 512 $(BUILD)/kernel-cfg-ide
 
-test: test-kernel-cfg-ide
+.PHONY: test-kernel-cfg-explicit-ide
+test-kernel-cfg-explicit-ide: $(BUILD)/kernel-cfg-explicit-ide-test.iso $(FAT_WRITE_DISK) $(BOOT_TEST)
+	$(BOOT_TEST) --kernel-cfg "$(QEMU)" $< $(FAT_WRITE_DISK) ide-explicit 512 $(BUILD)/kernel-cfg-ide-explicit
+
+test: test-kernel-cfg-ide test-kernel-cfg-explicit-ide
 
 $(ASM_OBJ) $(COMPILER_ASM_OBJ): $(BUILD)/%.asm.o: %.asm Kernel/KernelA.inc Makefile
 	mkdir -p $(@D)

@@ -2247,6 +2247,8 @@ The host bootstrap's `KCFG_MOUNT_IDE_AUTO` option runs before the explicit
 DVD registration, following `DskAddDev.HC::BlkDevsInitAll`.
 `BootDVDProbeAll` leaves the control port at zero, and kernel startup
 saves the boot DVD's port and unit to the installer fields for `ATAIDDrvs`.
+For a supplied DVD port, startup uses `Mount.HC::Mount2`'s allocation rule
+and opens the configured boot letter after both mount steps.
 
 `Kernel/BlkDev/DskStrA.cpp` supplies extension handling, filename checks,
 temporary names and the directory-entry lookup. `DskStrB.cpp` translates
