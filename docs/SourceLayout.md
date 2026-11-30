@@ -1154,6 +1154,21 @@ mouse. `Kernel/KMisc.cpp` calls the registry writer directly from
 resolves the same writer through `CallExtStr`. Dictionary installation
 uses the first bar through `ACProgressTask`.
 
+## DolDoc plain-text export
+
+`Adam/Opt/Utils/ToTXT.cpp` follows `Adam/Opt/Utils/ToTXT.HC` by Terry
+A. Davis. `Doc2TXT` walks the recalculated entry coordinates. It
+expands tabs to eight-column stops, transliterates six CP437 symbols,
+and omits HTML and sprite payloads. `ToTXT` applies the requested wrap
+width, restores the caller's task settings, and writes the converted
+document. It stops if the output path exceeds the filename field.
+
+`make test-doc-to-txt` runs the same HolyC probe used on the pinned
+TempleOS disc. The probe checks saved bytes for empty documents, tabs,
+blank lines, extended characters, literal dollars, link text, and
+inline HTML. It also checks default filename extensions, an explicit
+output path, eight-column wrapping, and restoration of the window width.
+
 ## DolDoc windows
 
 `Adam/Gr/GrInitB.cpp` follows `WinZBufFill` and `WinZBufUpdate` to
