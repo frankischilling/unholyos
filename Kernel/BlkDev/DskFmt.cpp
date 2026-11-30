@@ -2,7 +2,7 @@
 #include "DskAddDev.hpp"
 
 // Resolve the exact MBR or EBR slot and retain its other bytes.
-bool DrvTypeSet(CDrv &dv, uint8_t type, bool write)
+bool DrvTypeSet(CDrv &dv,uint8_t type,bool write,uint64_t *partition_size)
 {
   if (!dv.bd || dv.bd->type!=BDT_ATA || (dv.bd->flags&BDF_READ_ONLY) ||
       DrvHasImageDependents(dv) ||
@@ -19,6 +19,7 @@ bool DrvTypeSet(CDrv &dv, uint8_t type, bool write)
     if ((!MBRFAT32Type(part.type) && part.type!=MBR_PT_REDSEA && part.type!=1) ||
         part.offset!=uint64_t(dv.drv_offset) || part.size<uint64_t(dv.size))
       return false;
+    if (partition_size) *partition_size=part.size;
     if (!write) return true;
     uint64_t pos=part.table*BLK_SIZE;
     uint8_t mbr[BLK_SIZE];

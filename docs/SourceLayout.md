@@ -1375,6 +1375,8 @@ and checks the device's write protection.
 partitions and shares the formatter used by RAM and file-backed volumes.
 The partition entry uses FAT32 type `0x0B`, matching `RedSeaFmt`'s call
 to `DrvTypeSet`. The volume record carries RedSea signature `0x88`.
+When formatting a mounted FAT32 volume, both formatters use the partition
+entry's sector count, matching the size retained by `FAT32Init` in TempleOS.
 Quick format replaces the boot record, bitmap, and root directory. Full
 format clears the entire volume before writing those records. The native
 formatter validates the partition chain before writing and updates its

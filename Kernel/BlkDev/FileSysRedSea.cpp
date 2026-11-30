@@ -76,6 +76,13 @@ static bool RedSeaFormat(CDrv &dv,size_t root_blocks,bool quick,bool ata_partiti
       !DrvFreeListValid(dv))
     return false;
   uint64_t blocks = dv.size;
+  // RedSeaFmt uses the FAT32 MBR type. RedSeaInit reads the volume signature.
+  if (ata_partition) {
+    uint64_t partition_size;
+    if (!DrvTypeSet(dv,MBR_PT_FAT32a,false,&partition_size))
+      return false;
+    if (dv.fs_type==FSt_FAT32) blocks=partition_size;
+  }
   uint64_t map_blocks =
       (blocks + clusters_per_bitmap_block - 1) / clusters_per_bitmap_block;
   if (!map_blocks || root_blocks >= blocks ||
@@ -84,12 +91,12 @@ static bool RedSeaFormat(CDrv &dv,size_t root_blocks,bool quick,bool ata_partiti
   if (!DrvFATWriteAllowed(dv.bd, uint64_t(dv.drv_offset) * BLK_SIZE,
                           blocks * BLK_SIZE))
     return false;
-  // RedSeaFmt uses the FAT32 MBR type. RedSeaInit reads the volume signature.
-  if (ata_partition && !DrvTypeSet(dv,MBR_PT_FAT32a,false))
-    return false;
   DrvFATCacheReset(dv);
   DskCacheInvalidateDevice(dv.bd);
-  if (ata_partition) dv.fs_type=FSt_UNKNOWN;
+  if (ata_partition) {
+    dv.fs_type=FSt_UNKNOWN;
+    dv.size=blocks;
+  }
   if ((!quick || ata_partition) && !BlkWriteZero(dv,dv.drv_offset,quick?1:blocks))
     return false;
   uint64_t root = dv.drv_offset + map_blocks + 1;

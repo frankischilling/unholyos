@@ -144,8 +144,9 @@ bool FAT32Fmt(CDrv &dv, bool quick)
       dv.drv_offset<=0 || dv.size<=0 || uint64_t(dv.size)>UINT32_MAX)
     return false;
   CDiskLock lock(dv);
+  uint64_t partition_size;
   if ((dv.fat_blk_dirty&1) || !DrvFreeListValid(dv) ||
-      !DrvTypeSet(dv,MBR_PT_FAT32a,false))
+      !DrvTypeSet(dv,MBR_PT_FAT32a,false,&partition_size))
     return false;
   CFAT32Boot br{};
   CFAT32FileInfoSect fis{};
@@ -154,11 +155,11 @@ bool FAT32Fmt(CDrv &dv, bool quick)
   br.jump_and_nop[2]=0x90;
   MemCpy(br.oem_name,"MSWIN4.1",8);
   br.bytes_per_sect=BLK_SIZE;
-  br.sects_per_clus=FAT32SectsPerClus(dv.size);
   br.reserved_sects=32;
   br.copies_of_fat=2;
   br.media_desc=0xF8;
-  br.sects=dv.size;
+  br.sects=dv.fs_type==FSt_FAT32?partition_size:dv.size;
+  br.sects_per_clus=FAT32SectsPerClus(br.sects);
   br.sects_per_fat=FAT32SectsPerFat(br.sects,br.sects_per_clus);
   br.root_clus=2;
   br.file_system_info_sect=1;
@@ -188,6 +189,7 @@ bool FAT32Fmt(CDrv &dv, bool quick)
   DrvResidentClear(dv);
   DrvFATCacheReset(dv);
   dv.fs_type=FSt_UNKNOWN;
+  dv.size=br.sects;
   if (!BlkWriteZero(dv,dv.drv_offset,quick?clear:br.sects) ||
       !BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&fis),start+BLK_SIZE,sizeof(fis)) ||
       !BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(fat),

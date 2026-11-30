@@ -67,12 +67,12 @@ static int TestRedSeaFormat(const char *qemu, const fs::path &iso,
       fs::create_directory(run);
       const auto disk = run / "owned.img";
       const size_t start = quick ? first : logical,
-                   size = quick ? part_size : logical_size;
+                   size = quick ? part_size + 2 : logical_size;
       auto image = original;
       if (quick) {
         // Keep a tail outside the BPB volume but inside its partition entry.
-        image.resize((ebr + 2) * blk, 0xA7);
-        WriteLE(image, 458, part_size + 2, 4);
+        image.resize((start + size + 2) * blk, 0xA7);
+        WriteLE(image, 458, size, 4);
       } else {
         image.resize((logical + size + 2) * blk, 0xA7);
         auto entry = [&](size_t at, uint8_t type, size_t offset,
@@ -142,6 +142,7 @@ static int TestRedSeaFormat(const char *qemu, const fs::path &iso,
       if (quick) {
         Check(ReadLE(rebooted, start * blk, 3) == 0x9058EB &&
                   ReadLE(rebooted, start * blk + 510, 2) == 0xAA55 &&
+                  ReadLE(rebooted, start * blk + 32, 4) == size &&
                   ReadLE(rebooted, start * blk + 44, 4) == 2 &&
                   rebooted.size() == formatted.size() &&
                   std::equal(formatted.begin(), formatted.begin() + start * blk,

@@ -715,7 +715,7 @@ bool RedSeaDirClus(const CDrv &dv, const char *path, size_t count,
 bool RedSeaIsDir(const CDrv &dv, const char *path);
 bool FAT32Init(CDrv &dv);
 bool FAT32Fmt(CDrv &dv, bool quick);
-bool DrvTypeSet(CDrv &dv, uint8_t type, bool write);
+bool DrvTypeSet(CDrv &dv,uint8_t type,bool write,uint64_t *partition_size=nullptr);
 bool BlkWriteZero(CDrv &dv, uint64_t blk, uint64_t cnt);
 bool FAT32FileFind(const CDrv &dv, uint64_t dir, const char *name,
                    bool directory, CRedSeaDirEntry &entry);
