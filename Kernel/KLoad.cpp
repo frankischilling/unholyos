@@ -155,7 +155,7 @@ void DrvTextAttrGetHC();
 void DrvRepHC();
 void BlkDevChkHC();
 void Let2BlkDevHC();
-void UnmountHC(),MountFileHC();
+void Mount2HC(),MountHC(),UnmountHC(),MountFileHC(),GetBaseUnitHC();
 void RedSeaISOHC(),RedSeaISO9660HC();
 void FileWriteHC(), BlkDevNextFreeSlotHC(), BlkDevAddHC(), Let2DrvHC();
 void FSizeHC(), FOpenHC(), FCloseHC(), FBlkReadHC(), FBlkWriteHC();
@@ -1208,6 +1208,9 @@ bool LoadKernel(CTask &task)
       {"DrvRep", reinterpret_cast<uintptr_t>(DrvRepHC)},
       {"BlkDevChk", reinterpret_cast<uintptr_t>(BlkDevChkHC)},
       {"Let2BlkDev", reinterpret_cast<uintptr_t>(Let2BlkDevHC)},
+      {"Mount2", reinterpret_cast<uintptr_t>(Mount2HC)},
+      {"Mount", reinterpret_cast<uintptr_t>(MountHC)},
+      {"GetBaseUnit", reinterpret_cast<uintptr_t>(GetBaseUnitHC)},
       {"Unmount", reinterpret_cast<uintptr_t>(UnmountHC)},
       {"MountFile", reinterpret_cast<uintptr_t>(MountFileHC)},
       {"Cd", reinterpret_cast<uintptr_t>(CdHC)},

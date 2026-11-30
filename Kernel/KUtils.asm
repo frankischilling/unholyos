@@ -91,7 +91,7 @@ GLOBAL DrvTextAttrGetHC
 GLOBAL DrvRepHC
 GLOBAL BlkDevChkHC
 GLOBAL Let2BlkDevHC
-GLOBAL UnmountHC,MountFileHC
+GLOBAL Mount2HC,MountHC,UnmountHC,MountFileHC,GetBaseUnitHC
 GLOBAL CdHC,IsDirHC,DirHC,PutDirLinkHC,FilesFindHC,FileFindHC,FilesFindMatchHC
 GLOBAL DirEntryDelHC,DirEntryDel2HC,DirTreeDelHC,DirTreeDel2HC
 GLOBAL ClusNumNextHC
@@ -428,7 +428,7 @@ EXTERN DrvTextAttrGetCpp
 EXTERN DrvRepCpp
 EXTERN BlkDevChkCpp
 EXTERN Let2BlkDevCpp
-EXTERN UnmountCpp,MountFileCpp
+EXTERN Mount2Cpp,MountCpp,UnmountCpp,MountFileCpp,GetBaseUnitCpp
 EXTERN CdCpp,IsDirCpp,DirCpp,PutDirLinkCpp,FilesFindCpp,FileFindCpp,FilesFindMatchCpp
 EXTERN DirEntryDelCpp,DirEntryDel2Cpp,DirTreeDelCpp,DirTreeDel2Cpp
 EXTERN ClusNumNextCpp
@@ -951,6 +951,9 @@ HOLYC_CPP DrvTextAttrGetHC,DrvTextAttrGetCpp,1
 HOLYC_CPP DrvRepHC,DrvRepCpp,0
 HOLYC_CPP BlkDevChkHC,BlkDevChkCpp,2
 HOLYC_CPP Let2BlkDevHC,Let2BlkDevCpp,2
+HOLYC_CPP Mount2HC,Mount2Cpp,3
+HOLYC_CPP MountHC,MountCpp,1
+HOLYC_CPP GetBaseUnitHC,GetBaseUnitCpp,1
 HOLYC_CPP UnmountHC,UnmountCpp,1
 HOLYC_CPP MountFileHC,MountFileCpp,1
 HOLYC_CPP CdHC,CdCpp,2

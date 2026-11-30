@@ -3,7 +3,7 @@
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor);
 
-static bool BootDVDProbe(const CBlkDev &bd)
+bool BootDVDProbe(const CBlkDev &bd)
 {
   if (ATAProbe(bd) != BDT_ATAPI || !ATAPIStartStop(bd, true))
     return false;

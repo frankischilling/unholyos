@@ -254,7 +254,8 @@ static_assert(sizeof(CBinFile) == BIN_HEADER_SIZE &&
 constexpr unsigned BOOT_SRC_DVD = 4;
 constexpr uint32_t BDT_NULL = 0, BDT_RAM = 1, BDT_ATA = 2,
                    BDT_ISO_FILE_READ = 3, BDT_ISO_FILE_WRITE = 4, BDT_ATAPI = 5;
-constexpr uint16_t FSt_REDSEA = 1, FSt_FAT32 = 2, FSt_NTFS = 4, FSt_UNKNOWN = 5;
+constexpr uint16_t FSt_REDSEA = 1, FSt_FAT32 = 2, FSt_ISO9660 = 3,
+                   FSt_NTFS = 4, FSt_UNKNOWN = 5;
 constexpr uint16_t FSG_TYPE_MASK = 0x7FFF;
 constexpr unsigned FStf_DISABLE = 15;
 constexpr uint8_t MBR_PT_REDSEA = 0x88;

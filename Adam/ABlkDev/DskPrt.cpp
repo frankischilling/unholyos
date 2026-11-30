@@ -5,6 +5,7 @@ extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" uint64_t YorNCpp();
 extern "C" int64_t GetI64Cpp(const char *msg,int64_t dft,int64_t lo,int64_t hi);
 extern "C" void FmtCpp(uint8_t drv_let,uint8_t quick,uint8_t confirm,int64_t type);
+extern "C" uint64_t MountCpp(uint8_t caller_is_prtdsk);
 
 namespace {
 
@@ -55,6 +56,11 @@ extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
     return 0;
   PutS("\n");
   auto *bd=drv_let?Let2BlkDevCpp(drv_let,false):nullptr;
+  if (!bd) {
+    drv_let=MountCpp(true);
+    if (drv_let)
+      bd=Let2BlkDevCpp(drv_let,false);
+  }
   if (!bd || bd->type!=BDT_ATA || bd->max_blk<0)
     return 0;
   if (bd->flags&BDF_READ_ONLY) {
