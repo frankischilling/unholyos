@@ -34,7 +34,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/DolDoc/DocChar.cpp Adam/DolDoc/DocPutKey.cpp Adam/DolDoc/DocRun.cpp Adam/DolDoc/DocMacro.cpp Adam/DolDoc/DocInit.cpp Adam/DolDoc/MakeDoc.cpp \
 	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocGr.cpp Adam/DolDoc/DocTerm.cpp HomeSys.cpp \
 	Adam/ABlkDev/ADskA.cpp Adam/ABlkDev/ADskB.cpp Adam/ABlkDev/Mount.cpp Adam/ABlkDev/DskChk.cpp Adam/ABlkDev/DskPrt.cpp \
-	Adam/Opt/Utils/LineRep.cpp Adam/Opt/Boot/DskISORedSea.cpp Adam/Opt/Boot/BootHDIns.cpp Adam/Opt/Boot/BootMHDIns.cpp Adam/MakeAdam.cpp MakeHome.cpp
+	Adam/Opt/Utils/LineRep.cpp Adam/Opt/Boot/DskISORedSea.cpp Adam/Opt/Boot/BootHDIns.cpp Adam/Opt/Boot/BootMHDIns.cpp Adam/MakeAdam.cpp StartOS.cpp MakeHome.cpp
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm
@@ -184,7 +184,7 @@ ADAM_TASK_PROBE := Linux/Fixtures/AdamTaskProbe.HC
 ADAM_TASK_AOT_PROBE := Linux/Fixtures/AdamTaskAOTProbe.HC
 ADAM_TASK_TEST_ISO := $(BUILD)/adam-task-test.iso
 ADAM_TASK_AOT_TEST_ISO := $(BUILD)/adam-task-aot-test.iso
-ADAM_STARTUP_PROBE := Linux/Fixtures/AdamStartupProbe.HC
+ADAM_STARTUP_PROBES := Linux/Fixtures/AdamStartupProbe.HC Linux/Fixtures/AdamTaskStartProbe.HC
 DEV_INFO_TEST_ISO := $(BUILD)/dev-info-test.iso
 DEV_INFO_PROBE := Linux/Fixtures/DevInfoProbe.HC
 CPU_REP_TEST_ISO := $(BUILD)/cpu-rep-test.iso
@@ -532,7 +532,7 @@ $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cp
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
 BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp \
-	Linux/TestBootHeap.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
+	Linux/TestBootHeap.hpp Linux/TestBootDocs.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
@@ -788,8 +788,8 @@ $(ADAM_TASK_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ADAM_MEM
 $(ADAM_TASK_AOT_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ADAM_MEM_SOURCE) $(ADAM_TASK_SOURCE) $(ADAM_TASK_PROBE) $(ADAM_TASK_AOT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(ADAM_TASK_PROBE) --file $(ADAM_TASK_AOT_PROBE)
 
-$(ADAM_STARTUP_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ADAM_STARTUP_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(ADAM_STARTUP_PROBE)
+$(ADAM_STARTUP_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ADAM_STARTUP_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(ADAM_STARTUP_PROBES))
 
 $(ENDIAN_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ENDIAN_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(ENDIAN_PROBE)

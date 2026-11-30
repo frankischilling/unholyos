@@ -313,7 +313,9 @@ constexpr CTextProbe endian_probes[]{
 
 constexpr CTextProbe adam_startup_probes[]{
     {"adam-startup","/AdamStartupProbe.HC","","Adam startup ","Adam startup ",
-     "Adam startup 1FF\n",{},true}};
+     "Adam startup 1FF\n",{},true},
+    {"adam-task-startup","/AdamTaskStartProbe.HC","","Adam task startup ",
+     "Adam task startup ","Adam task startup 7F\n",{},true}};
 
 constexpr CTextProbe doc_tree_probes[]{
     {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",
@@ -506,7 +508,7 @@ static void CheckBootProbeOrder(const std::string &serial,
           serial, initialized,
           std::regex(
               R"(UnholyOS: text base 0x[0-9a-f]+, compiler run level (0x[0-9a-f]+)\r\n)")) &&
-          std::stoull(initialized[1].str(), nullptr, 16) == 0x12FF &&
+          std::stoull(initialized[1].str(), nullptr, 16) == 0x72FF &&
           module != std::string::npos &&
           module < size_t(initialized.position()) && boot != std::string::npos,
       "Missing text probe initialization or startup report");

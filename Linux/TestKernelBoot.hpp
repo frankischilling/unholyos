@@ -191,9 +191,9 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   const auto level = symbols.exports.find("SYS_RUN_LEVEL");
   Check(level != symbols.exports.end(), "Missing live compiler run level");
   Check(ReadPhysical<1>(vm, level->second, 'w')[0] ==
-            (phase == CBootPhase::Desktop ? 0x4B2FFu
+            (phase == CBootPhase::Desktop ? 0x5F2FFu
              : CompilerInitialized(phase) ? 0x12FFu : 0x2FFu),
-        "Compiler run level was published before successful initialization");
+        "Unexpected run level for the boot phase");
   std::smatch match;
   Check(std::regex_search(output, match,
                          std::regex(R"(compiler imports (0x[0-9a-f]+))")),
