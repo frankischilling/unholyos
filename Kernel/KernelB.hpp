@@ -883,6 +883,7 @@ void QSortI64Native(int64_t *base, int64_t count,
                     int64_t (*compare)(int64_t, int64_t));
 char *ToggleZorNotZ(const char *name, CHeapCtrl *hc);
 void ResidentDriveClear(char letter);
+void DrvResidentClear(CDrv &dv);
 uint8_t *FileRead(const CDrv &dv, const char *path, size_t &size,
                   CHeapCtrl *hc);
 extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,

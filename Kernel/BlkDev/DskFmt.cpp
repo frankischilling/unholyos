@@ -16,8 +16,8 @@ bool DrvTypeSet(CDrv &dv, uint8_t type, bool write)
     const auto &part=parts[i];
     if (part.prt_num!=uint64_t(dv.prt_num))
       continue;
-    if ((!MBRFAT32Type(part.type) && part.type!=1) ||
-        part.offset!=uint64_t(dv.drv_offset) || part.size!=uint64_t(dv.size))
+    if ((!MBRFAT32Type(part.type) && part.type!=MBR_PT_REDSEA && part.type!=1) ||
+        part.offset!=uint64_t(dv.drv_offset) || part.size<uint64_t(dv.size))
       return false;
     if (!write) return true;
     uint64_t pos=part.table*BLK_SIZE;
@@ -48,6 +48,8 @@ extern "C" void FmtCpp(uint8_t drv_let, uint8_t quick, uint8_t confirm, int64_t 
   bool res=false;
   if (type==FSt_FAT32 && dv->bd->type==BDT_ATA)
     res=FAT32Fmt(*dv,quick);
+  else if (type==FSt_REDSEA && dv->bd->type==BDT_ATA && dv->drv_offset>0)
+    res=RedSeaFormatDrive(*dv,quick);
   else if ((dv->bd->type==BDT_RAM || dv->bd->type==BDT_ISO_FILE_WRITE) &&
            (type==FSt_FAT32 || type==FSt_REDSEA)) {
     if (type==FSt_FAT32) PutS("Using RedSea File System.\n");

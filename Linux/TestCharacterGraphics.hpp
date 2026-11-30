@@ -295,7 +295,7 @@ struct CCharacterGraphicsTest
   using Cells = std::array<uint32_t, 80 * 60>;
   const bool reference_dictionary = reference && !text_probes.empty() &&
       std::string_view(text_probes.front().name) == "dictionary";
-  const std::string prompt = reference_dictionary ? "A:/Home>" : "T:/Home>";
+  std::string prompt = reference_dictionary ? "A:/Home>" : "T:/Home>";
   const bool forward_warning = desktop == CDesktopTest::CompilerForwardWarning;
   const bool header_warning = desktop == CDesktopTest::CompilerHeaderWarning;
   const bool compiler_warning = desktop == CDesktopTest::CompilerWarning ||
@@ -668,7 +668,7 @@ struct CCharacterGraphicsTest
                 : "ExePutS(cgprobe);Free(cgprobe);");
   }
 
-  void RunDesktop();
+  void RunDesktop(std::string_view initial_prompt="T:/Home>");
   void RunDocGraphics();
   void RunDocHighlight();
   void RunDocClipboard();

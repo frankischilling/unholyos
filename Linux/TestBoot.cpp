@@ -18,6 +18,7 @@
 
 #include "TestCompilerOutput.hpp"
 #include "TestATAPartitions.hpp"
+#include "TestRedSeaFormat.hpp"
 #include "TestATAWhole.hpp"
 #include "TestATAReport.hpp"
 #include "TestDskPrt.hpp"
@@ -48,6 +49,10 @@ int main(int argc, char **argv)
   if ((argc==5 || argc==6) &&
       (mode=="--ata-partitions" || mode=="--ata-partitions-reference"))
     return TestATAPartitions(argc,argv,mode.ends_with("-reference"));
+  if ((argc==6 && mode=="--redsea-format") ||
+      ((argc==6 || argc==7) && mode=="--redsea-format-reference"))
+    return TestRedSeaFormat(argv[2],argv[3],argv[4],fs::absolute(argv[5]),
+                            mode.ends_with("-reference"),argc==7?argv[6]:"T:/Home>");
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-clipboard" || mode == "--doc-clipboard-reference")) {
     const bool reference = mode.ends_with("-reference");

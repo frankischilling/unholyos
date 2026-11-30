@@ -1,6 +1,6 @@
 #pragma once
 
-inline void CCharacterGraphicsTest::RunDesktop()
+inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
 {
   vm.ResetDeadline(150s);
   if (reference) {
@@ -45,7 +45,9 @@ inline void CCharacterGraphicsTest::RunDesktop()
     base = std::stoull(match[1].str(), nullptr, 16);
   }
   Check(in_memory(base, 19200), "Invalid character graphics text buffer");
-  wait_text("T:/Home>");
+  if (!reference_dictionary)
+    prompt = initial_prompt;
+  wait_text(initial_prompt);
   if (stock != CStockStartup::None) {
     const auto prompt = visible(wait_text("Install onto hard drive (y or n)?"));
     Check(prompt.find("the live CD without installing.") != std::string::npos,

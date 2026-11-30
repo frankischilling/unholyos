@@ -1361,18 +1361,33 @@ letters or while a drive is locked or backs a mounted image.
 thresholds, boot record, FSInfo signatures, two FAT copies, and root
 cluster allocation. `BlkWriteZero` in `DskBlk.cpp` clears the metadata
 region for a quick format or the entire partition for a full format.
-The ATA formatter accepts mounted FAT32 volumes and the type `01` entries
-that `DskPrt.HC` prepares for formatting. Volumes below 65,525 clusters
+The ATA FAT32 formatter accepts mounted FAT32 and RedSea volumes and the
+type `01` entries that `DskPrt.HC` prepares for formatting. Volumes below 65,525 clusters
 use the boot record and sector layout written by the pinned formatter.
 `DrvTypeSet` checks the full
 partition chain and updates the active and type bytes in the volume's
 own MBR or EBR record. It rejects writes when the chain loops, overlaps,
 or extends beyond the device. The mount path retains validated partition
-entries when traversal encounters a bad link. `Fmt` honors confirmation,
-refuses read-only devices, and supports RAM RedSea formatting.
-ATA RedSea formatting, progress indicators, and complete error and cache
-behavior remain pending. Formatting can
-leave partial changes if an I/O error occurs.
+entries when traversal encounters a bad link. `Fmt` honors confirmation
+and checks the device's write protection.
+
+`FileSysRedSea.cpp::RedSeaFormatDrive` follows `RedSeaFmt` for ATA
+partitions and shares the formatter used by RAM and file-backed volumes.
+The partition entry uses FAT32 type `0x0B`, matching `RedSeaFmt`'s call
+to `DrvTypeSet`. The volume record carries RedSea signature `0x88`.
+Quick format replaces the boot record, bitmap, and root directory. Full
+format clears the entire volume before writing those records. The native
+formatter validates the partition chain before writing and updates its
+partition entry after writing the volume. During an ATA format, the
+in-memory filesystem type stays unknown until the new volume initializes.
+An I/O error can leave partial on-disk changes.
+
+`make test-redsea-format` checks a quick format of a primary FAT32
+volume smaller than its partition and a full format of a logical
+partition. It checks the raw records and bytes outside each volume,
+reboots both disks, and
+converts the primary RedSea volume back to FAT32. The full-format
+progress display and remaining error behavior still need coverage.
 
 ## File streams
 
