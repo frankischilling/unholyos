@@ -30,10 +30,14 @@
 #include "TestGuestFiles.hpp"
 #include "TestInputDevices.hpp"
 #include "TestBootCases.hpp"
+#include "TestDocToTXT.hpp"
 
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if ((argc == 4 || argc == 5) &&
+      (mode == "--doc-to-txt" || mode == "--doc-to-txt-reference"))
+    return TestDocToTXT(argc, argv, mode.ends_with("-reference"));
   if (argc==5 && mode=="--hard-drive")
     return TestHDBoot(argv[2],argv[3],fs::absolute(argv[4]));
   if (argc==8 && mode=="--partition-boot-install")
@@ -1917,6 +1921,7 @@ int main(int argc, char **argv)
               << "       " << argv[0] << " --music[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]
               << " --music-precision[-reference] qemu image.iso [capture-dir]\n"
+              << " --doc-to-txt[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-song[-reference] qemu image.iso [capture-dir]\n"
               << " --waveform[-reference] qemu image.iso [capture-dir]\n"
               << " --snd-wave qemu image.iso [capture-dir]\n"

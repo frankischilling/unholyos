@@ -1154,6 +1154,21 @@ mouse. `Kernel/KMisc.cpp` calls the registry writer directly from
 resolves the same writer through `CallExtStr`. Dictionary installation
 uses the first bar through `ACProgressTask`.
 
+## DolDoc plain-text export
+
+`Adam/Opt/Utils/ToTXT.cpp` follows `Adam/Opt/Utils/ToTXT.HC` by Terry
+A. Davis. `Doc2TXT` walks the recalculated entry coordinates. It
+expands tabs to eight-column stops, transliterates six CP437 symbols,
+and omits HTML and sprite payloads. `ToTXT` applies the requested wrap
+width, restores the caller's task settings, and writes the converted
+document. It stops if the output path exceeds the filename field.
+
+`make test-doc-to-txt` runs the same HolyC probe used on the pinned
+TempleOS disc. The probe checks saved bytes for empty documents, tabs,
+blank lines, extended characters, literal dollars, link text, and
+inline HTML. It also checks default filename extensions, an explicit
+output path, eight-column wrapping, and restoration of the window width.
+
 ## DolDoc windows
 
 `Adam/Gr/GrInitB.cpp` follows `WinZBufFill` and `WinZBufUpdate` to
@@ -1606,6 +1621,27 @@ both reports build collapsed directory sections with file links.
 `SizeRep` accumulates file sizes without adding directory storage.
 It shares the compressed-file length lookup with `ADskB.cpp`.
 
+`Adam/Opt/Utils/LinkChk.cpp` follows Terry A. Davis's `LinkChk.HC`.
+It scans DolDoc files in cluster order by default and reports broken
+links and malformed entries as file links to their rows. A key press
+stops the scan and returns the number of problems found so far.
+`Adam/DolDoc/DocLink.cpp`
+resolves links from the document's directory. As in `DocLinkChk`,
+file-line links check whether the file exists, and Bible links check
+the book name. Help index and dictionary links are accepted without
+checking the term. The other link types use the editor with `EDF_BAIL`.
+In raw mode, `EdLite` opens the editor even when that flag is set.
+The native adapters restore the directory, output document, locks and
+progress bar before propagating an exception from an address link.
+
+`LinkChkProbe.HC` runs in the storage-services suite. The pinned
+TempleOS image and the GCC and Clang builds returned the same check
+mask and counts under QEMU 8.2.2 with one `qemu64` CPU and 512 MiB of
+RAM. The fixture checks parent-directory and `.Z` lookup, find and line
+links, Bible book names, malformed entries, diagnostics, recursion,
+cancellation and read-only scanning. The native boot run also checks
+state restoration after a HolyC exception.
+
 `Kernel/Compress.cpp` exposes `CompressBuf` and `ExpandBuf` with the
 17-byte `CArcCompress` record from `Kernel/KernelA.HH`. The record's
 zero-width `body` marks the first payload byte. Both APIs allocate
@@ -1929,6 +1965,12 @@ Raw `Ed` calls use `EdLite`. `Fix` opens the saved file-and-line string.
 `Kernel/FunSeg.cpp` follows `FunSeg.HC` for `E` and `Man`, which use
 `EdLiteFileLine` in raw mode and the DolDoc editor otherwise. The native
 adapters preserve the reference arguments and defaults.
+
+`EdLiteProbe.HC` feeds both guests the same key sequence. GCC, Clang,
+and pinned TempleOS returned `EdLite checks 3F` under QEMU 8.2.2 with
+one `qemu64` CPU and 512 MiB of RAM. The checks cover line joining,
+cancel and save, the compressed document's binary tail, `Ed`, `Fix`,
+`Man`, `E`, and restoration of the editor's mode and interrupt state.
 
 `INT_FAULT` in `Kernel/KInts.asm` records the interrupt number, error
 code, and CPU state in `CTask` as in `Kernel/KInts.HC`. `Fault2` and
