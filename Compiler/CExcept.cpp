@@ -136,3 +136,18 @@ void UnusedExternWarning(CCmpCtrl &cc, const CHashClass &cls)
   PrintWarnCpp("Unused extern '%s'\n", 1, &arg, nullptr);
   cc.warning_cnt++;
 }
+
+void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun)
+{
+  const auto *file=cc.lex_include_stk;
+  const auto &type=member.member_class->sym.hash;
+  if (!file || !(type.type&HTT_INTERNAL_TYPE) || !type.str ||
+      !StrCmpCpp(reinterpret_cast<const uint8_t *>(type.str),
+                 reinterpret_cast<const uint8_t *>("Bool")))
+    return;
+  const uint64_t args[]={reinterpret_cast<uintptr_t>(file->full_name),
+                         uint64_t(file->line_num),
+                         reinterpret_cast<uintptr_t>(member.str),
+                         reinterpret_cast<uintptr_t>(fun.cls.sym.hash.str)};
+  PrintWarnCpp("Using 64-bit reg var.\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n",4,args,nullptr);
+}

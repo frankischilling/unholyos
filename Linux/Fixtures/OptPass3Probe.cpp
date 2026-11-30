@@ -141,6 +141,20 @@ void AliasProbe()
   Check(unsupported.reg==REG_NONE,"unsupported named register reports fallback");
 }
 
+void NarrowArgumentProbe()
+{
+  CProbe p;
+  auto &arg=p.Member(p.u8,16,REG_ALLOC);
+  arg.size=8;
+  auto i=p.Access(arg);
+  p.Run();
+  Check(p.plan.count==1 && p.Promoted(arg) && p.code[i].local_reg==arg.reg,
+        "a narrow parameter with a word-sized ABI slot can get a register");
+  Check(p.plan.regs[0].home_offset==16 && !p.plan.shadow_bytes &&
+         p.plan.narrow_args==(1U<<arg.reg),
+        "narrow parameter uses the argument slot and keeps declared-width reads");
+}
+
 void FrameExposureProbe()
 {
   {
@@ -168,11 +182,16 @@ void FrameExposureProbe()
     auto &fp=p.Member(p.f64,-24,REG_ALLOC);
     auto t=p.Access(target),n=p.Access(narrow),f=p.Access(fp);
     p.Run();
-    Check(p.plan.count==1 && p.Promoted(target) && p.code[t].local_reg,
-          "exact narrow and floating frame loads do not disable safe promotion");
-    Check(!p.Promoted(narrow) && !p.Promoted(fp) &&
-          !p.code[n].local_reg && !p.code[f].local_reg,
-          "incompatible types still use memory");
+    Check(p.plan.count==2 && p.Promoted(target) && p.code[t].local_reg &&
+          p.Promoted(narrow) && p.code[n].local_reg,
+          "word and narrow integers can share register allocation");
+    Check(!p.Promoted(fp) && !p.code[f].local_reg,
+          "floating slots still use memory");
+    const auto &word=p.plan.regs[0].m==&target?p.plan.regs[0]:p.plan.regs[1];
+    const auto &small=p.plan.regs[0].m==&narrow?p.plan.regs[0]:p.plan.regs[1];
+    Check(word.offset==-8 && word.home_offset==word.offset,"word spill uses its frame slot");
+    Check(small.offset==-9 && small.home_offset==-104 && p.plan.shadow_bytes==8,
+          "narrow spill keeps its whole register outside the original frame");
   }
   {
     CProbe p;
@@ -290,6 +309,7 @@ int main()
   try {
     AllocationProbe();
     AliasProbe();
+    NarrowArgumentProbe();
     FrameExposureProbe();
     ContextProbe();
     ControlProbe();

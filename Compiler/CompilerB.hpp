@@ -97,9 +97,21 @@ public:
     }
   }
 
-  void LocalLoad(uint8_t reg)
+  void LocalLoad(uint8_t reg,CRawType type)
   {
     Bytes(0x4C,0x89,0xC0+((reg&7)<<3)); // MOV RAX,R12..R15
+    if (!(locals.narrow_args&(1U<<reg)))
+      return;
+    // Parameters have word-sized slots but reads still use their declared type.
+    switch (type) {
+      case RT_I8: Bytes(0x48,0x0F,0xBE,0xC0); break; // MOVSX RAX,AL
+      case RT_U8: Bytes(0x0F,0xB6,0xC0); break;      // MOVZX EAX,AL
+      case RT_I16: Bytes(0x48,0x0F,0xBF,0xC0); break; // MOVSX RAX,AX
+      case RT_U16: Bytes(0x0F,0xB7,0xC0); break;       // MOVZX EAX,AX
+      case RT_I32: Bytes(0x48,0x63,0xC0); break;       // MOVSXD RAX,EAX
+      case RT_U32: Bytes(0x89,0xC0); break;             // MOV EAX,EAX
+      default: break;
+    }
   }
 
   void LocalStore(uint8_t reg)
@@ -109,9 +121,9 @@ public:
 
   void LocalFrame(bool load,const COptReg &reg)
   {
-    bool short_disp=reg.offset>=-128 && reg.offset<=127;
+    bool short_disp=reg.home_offset>=-128 && reg.home_offset<=127;
     Bytes(0x4C,load?0x8B:0x89,(short_disp?0x45:0x85)+((reg.reg&7)<<3));
-    Immediate(reg.offset,short_disp?1:4);
+    Immediate(reg.home_offset,short_disp?1:4);
   }
 
   void LocalsToFrame()
@@ -124,12 +136,25 @@ public:
     for (unsigned i=0;i<locals.count;i++) LocalFrame(true,locals.regs[i]);
   }
 
+  unsigned LocalShadowSize() const
+  {
+    return (locals.shadow_bytes+15)&~15U;
+  }
+
   unsigned LocalsEnter()
   {
     for (unsigned i=0;i<locals.count;i++)
       Bytes(0x41,0x50+(locals.regs[i].reg&7));
     // Preserve the initial contents of frame slots, including arguments.
-    LocalsFromFrame();
+    for (unsigned i=0;i<locals.count;i++) {
+      const auto &reg=locals.regs[i];
+      if (reg.home_offset==reg.offset)
+        LocalFrame(true,reg);
+      else {
+        Memory(CMemOp::Load,ClassRawType(*reg.m->member_class),5,16,0,reg.offset);
+        LocalStore(reg.reg);
+      }
+    }
     return locals.count;
   }
 

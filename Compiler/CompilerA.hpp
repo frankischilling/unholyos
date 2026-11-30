@@ -137,6 +137,7 @@ void LexPutPos(const CCmpCtrl &cc);
 void LexWarn(CCmpCtrl &cc, const char *message = nullptr);
 void LexExceptReport(const CCmpCtrl &cc, const char *message);
 void UnusedExternWarning(CCmpCtrl &cc, const CHashClass &cls);
+void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun);
 int64_t LexRaw(CCmpCtrl &cc);
 int64_t Lex(CCmpCtrl &cc);
 char *LexExtStr(CCmpCtrl &cc, size_t &size);
@@ -568,14 +569,15 @@ struct CIntermediateCode
 struct COptReg
 {
   CMemberLst *m;
-  int64_t offset;
+  int64_t offset,home_offset;
   uint8_t reg;
+  bool automatic;
 };
 
 struct COptRegPlan
 {
-  COptReg regs[4]{};
-  unsigned count = 0;
+  COptReg regs[4];
+  unsigned count = 0,shadow_bytes = 0,narrow_args = 0;
 };
 
 class CAsm;
