@@ -2786,6 +2786,18 @@ option bits are stored, but not all their reference effects are implemented.
 `Kernel/KHashB.cpp` implements the same-table purge of superseded raw
 exports and invalid entries without modifying inherited tables.
 
+`Kernel/KLoadExports.cpp` exports the live `rev_bits_table` and
+`set_bits_table` pointer slots declared in `Kernel/KernelC.HH`.
+`Compiler/KernelRecords.cpp` registers them as `U8 *` globals for the
+native compiler. The original `Adam/Gr/GrAsm.HC` loads `rev_bits_table`
+through its address when converting bitmap rows for VGA output.
+
+`Kernel/KHashB.cpp` adds `HashLstAdd` and `HashDefineLstAdd` from the
+original kernel. Each name receives its zero-based index in `user_data0`.
+An `@` alias shares the preceding index, and a leading alias receives
+`-1`. The original `Adam/Gr/GrInitB.HC` uses the define-list entry point
+to build its sprite hash table.
+
 ## Document trees
 
 `Adam/DolDoc/DocTree.cpp` follows the reference tree paths and relative
@@ -3231,9 +3243,10 @@ the reference disc path `::/Misc/PCIDevices.DD.Z`.
 
 `MemBIOSRep` reads the 32-bit device range queue and the BIOS E801 and
 E820 handoff records. `MemPageRep` reads the mapping size, page counts,
-table bases and heap bounds recorded by the kernel. NASM keeps the
-current 32-bit page-table base fields used by the bootstrap, and the
-report widens them for display. The boot path uses 2 MiB pages. The
+table bases and heap bounds recorded by the kernel. HolyC sees the live
+E801 and E820 arrays from `Kernel/KStart16.HC` and the six 64-bit page
+count and base slots from `Kernel/KStart32.HC`. The bootstrap writes
+the low dword of each base slot and uses 2 MiB pages. The
 three public report names use the HolyC calling convention through
 `Kernel/KUtils.asm`.
 

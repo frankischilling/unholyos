@@ -87,7 +87,12 @@ static bool CmpRuntimeData(CHashTable *table)
     }
   }
 
+  auto *u8_ptr = FindType("U8", table) + 1;
   return CmpKernelGlobal(table, "cnts", cls, &cnts) &&
+         CmpKernelGlobal(table, "rev_bits_table", u8_ptr,
+                         reinterpret_cast<void *>(CmpSysExport("rev_bits_table"))) &&
+         CmpKernelGlobal(table, "set_bits_table", u8_ptr,
+                         reinterpret_cast<void *>(CmpSysExport("set_bits_table"))) &&
          CmpKernelGlobal(table, "sys_boot_src", FindType("U32", table),
                          reinterpret_cast<void *>(CmpSysExport("SYS_BOOT_SRC"))) &&
          CmpKernelGlobal(table, "sys_run_level", FindType("U32", table),
@@ -123,8 +128,9 @@ static bool CmpMemberData(CHashTable *table)
   auto *member = CmpKernelClass(table, "CMemberLst", sizeof(CMemberLst));
   auto *cls = CmpKernelClass(table, "CHashClass", sizeof(CHashClass));
   auto *fun = CmpKernelClass(table, "CHashFun", sizeof(CHashFun));
+  auto *e820 = CmpKernelClass(table, "CMemE820", sizeof(CMemE820));
   if (!hash || !generic || !dbg_info || !sym || !define || !ht || !dim ||
-      !meta || !member || !cls || !fun)
+      !meta || !member || !cls || !fun || !e820)
     return false;
   generic->base_class = hash;
   sym->base_class = hash;
@@ -144,6 +150,10 @@ static bool CmpMemberData(CHashTable *table)
     CHashClass *record, *type;
     size_t offset, count = 0;
   } members[]{
+      {"base", e820, ptr, offsetof(CMemE820, base)},
+      {"len", e820, i64, offsetof(CMemE820, len)},
+      {"type", e820, u8, offsetof(CMemE820, type)},
+      {"pad", e820, u8, offsetof(CMemE820, pad), 3},
       {"next", hash, hash + 1, offsetof(CHash, next)},
       {"str", hash, ptr, offsetof(CHash, str)},
       {"type", hash, u32, offsetof(CHash, type)},

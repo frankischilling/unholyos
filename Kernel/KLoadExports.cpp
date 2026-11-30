@@ -59,6 +59,7 @@ void _HASH_ADD(), _HASH_ADD_AFTER(), _HASH_FIND(), _HASH_SINGLE_TABLE_FIND();
 void _HASH_STR(), _HASH_BUCKET_FIND();
 void HashTableNewHC(), HashTypeNumHC(), CeilU64HC(), Pow10I64HC();
 void HashGenericAddHC(), FramePtrHC(), FramePtrAddHC(), FramePtrSetHC(), FramePtrDelHC();
+void HashLstAddHC(), HashDefineLstAddHC();
 void ClampHC(), MinHC(), MaxHC(), FloorU64HC(), RoundI64HC(), FloorI64HC(), CeilI64HC();
 void LinkedLstDelHC(), LinkedLstCopyHC(), LinkedLstCntHC(), LinkedLstSizeHC();
 void QueDelHC(), QueCopyHC(), QueCntHC(), QueSizeHC();
@@ -381,6 +382,14 @@ bool LoadKernel(CTask &task)
       {"MEM_MAPPED_SPACE", reinterpret_cast<uintptr_t>(&MEM_MAPPED_SPACE)},
       {"MEM_PHYSICAL_SPACE", reinterpret_cast<uintptr_t>(&MEM_PHYSICAL_SPACE)},
       {"MEM_PAGE_SIZE", reinterpret_cast<uintptr_t>(&mem_page_size)},
+      {"MEM_E801", reinterpret_cast<uintptr_t>(MEM_E801)},
+      {"MEM_E820", reinterpret_cast<uintptr_t>(MEM_E820)},
+      {"MEM_2MEG_NUM", reinterpret_cast<uintptr_t>(&MEM_2MEG_NUM)},
+      {"MEM_1GIG_NUM", reinterpret_cast<uintptr_t>(&MEM_1GIG_NUM)},
+      {"MEM_512GIG_NUM", reinterpret_cast<uintptr_t>(&MEM_512GIG_NUM)},
+      {"MEM_PML2", reinterpret_cast<uintptr_t>(&MEM_PML2)},
+      {"MEM_PML3", reinterpret_cast<uintptr_t>(&MEM_PML3)},
+      {"MEM_PML4", reinterpret_cast<uintptr_t>(&MEM_PML4)},
       {"SYS_GDT", reinterpret_cast<uintptr_t>(SYS_GDT)},
       {"SYS_CACHE_LINE_WIDTH", reinterpret_cast<uintptr_t>(&sys_cache_line_width)},
       {"SYS_BOOT_BLK", reinterpret_cast<uintptr_t>(&SYS_BOOT_BLK)},
@@ -398,6 +407,8 @@ bool LoadKernel(CTask &task)
       {"SYS_VAR_INIT_FLAG", reinterpret_cast<uintptr_t>(&sys_var_init_flag)},
       {"SYS_VAR_INIT_VAL", reinterpret_cast<uintptr_t>(&sys_var_init_val)},
       {"adam_task", reinterpret_cast<uintptr_t>(&adam_task)},
+      {"rev_bits_table", reinterpret_cast<uintptr_t>(&rev_bits_table)},
+      {"set_bits_table", reinterpret_cast<uintptr_t>(&set_bits_table)},
       {"sys_os_version", reinterpret_cast<uintptr_t>(&sys_os_version)},
       {"SYS_PROGRESSES", reinterpret_cast<uintptr_t>(sys_progresses)},
       {"sys_progresses", reinterpret_cast<uintptr_t>(sys_progresses)},
@@ -569,6 +580,8 @@ bool LoadKernel(CTask &task)
       {"HashSrcFileSet", reinterpret_cast<uintptr_t>(HashSrcFileSetHC)},
       {"HashPublic", reinterpret_cast<uintptr_t>(HashPublicHC)},
       {"HashGenericAdd", reinterpret_cast<uintptr_t>(HashGenericAddHC)},
+      {"HashLstAdd", reinterpret_cast<uintptr_t>(HashLstAddHC)},
+      {"HashDefineLstAdd", reinterpret_cast<uintptr_t>(HashDefineLstAddHC)},
       {"FramePtr", reinterpret_cast<uintptr_t>(FramePtrHC)},
       {"FramePtrAdd", reinterpret_cast<uintptr_t>(FramePtrAddHC)},
       {"FramePtrSet", reinterpret_cast<uintptr_t>(FramePtrSetHC)},
