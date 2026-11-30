@@ -2566,6 +2566,25 @@ restores the context and document lock on failure. Branch execution copies
 the selected range before compiling it and releases the original document
 lock before executing the copy.
 
+`Adam/DolDoc/DocClipBoard.cpp` also implements Terry A. Davis's shared
+`sys_clip_doc`. Startup creates it after Adam's source files load, following
+the order in `Adam/MakeAdam.HC`. The boot test checks the empty document and
+accounts for its three heap allocations. Copy and cut remove the selection
+bit and omit data, hex,
+and checkbox entries from the clipboard. Paste copies the document entries
+at the cursor or sends the copied tags through the data field's key input.
+`DocNew.cpp` resets the clipboard's entries, binary data, undo queue, and
+cursor. `DocChar.cpp` splits text at selection boundaries, and
+`DocPutKey.cpp` dispatches the clipboard shortcuts. A failed copy keeps
+the previous clipboard contents and leaves the selection intact.
+
+`make test-doc-clipboard` exercises selection and clipboard shortcuts in
+QEMU and runs the unchanged `Demo/RevFileDemo/Rev.HC` from the pinned tree.
+The demo uses `EdLineDown`, `ClipCut`, and `ClipPaste` to reverse the order
+of the lines in William Cullen Bryant's *To a Waterfowl*. The original demo
+and its input are stored byte for byte, and the ISO packages the poem at
+the `.DD.Z` path the demo opens.
+
 ## Registry
 
 `Adam/ARegistry.cpp` follows `Adam/ARegistry.HC` for the cached

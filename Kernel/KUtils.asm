@@ -126,10 +126,11 @@ GLOBAL PutSHC,PutHexHC
 GLOBAL PutCharsHC,IsRawHC,DefineLstLoadHC,DefineSubHC,DefineMatchHC
 GLOBAL DefineHC,DefineLoadHC,DefineCntHC,DefinePrintHC
 GLOBAL Color2StrHC,Str2ColorU16HC,Str2ColorU32HC
-GLOBAL DocNewHC,DocDelHC,DocLoadHC,DocSizeHC,DocSaveHC,DocWriteHC
+GLOBAL DocNewHC,DocRstHC,DocDelHC,DocLoadHC,DocSizeHC,DocSaveHC,DocWriteHC
 GLOBAL DocReadHC,DocTypeHC,TypeHC
 GLOBAL KeyMapHC,TipOfDayHC
 GLOBAL DocCutHC,DocCopyHC,DocTreeFindHC,DocTreeFFindHC,DocTreeMakeHC
+GLOBAL DocInsDocHC,ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC,EdLineDownHC
 GLOBAL DocTreeWriteHC,DocTreeAppendHC,DocTreeFWriteHC,DocTreeFAppendHC
 GLOBAL DocTreeWriteJoinHC,DocTreeAppendJoinHC,ExeDocHC,DocTreeExeHC,DocTreeFExeHC
 GLOBAL GodBitsInsHC,GodHexInsHC,GodBitsHC,TimeStampCBHC,KbdMsTimeCBHC
@@ -468,10 +469,11 @@ EXTERN StrPrintJoin,CatPrintCpp,MStrPrintCpp,PrintCpp,PrintErrCpp,PrintWarnCpp
 EXTERN PutCharsCpp,PutS,PutHexCpp,IsRawCpp,DefineLstLoadCpp,DefineSubCpp,DefineMatchCpp
 EXTERN DefineCpp,DefineLoadCpp,DefineCntCpp,DefinePrintCpp
 EXTERN Color2StrCpp,Str2ColorU16Cpp,Str2ColorU32Cpp
-EXTERN DocNewCpp,DocDelCpp,DocLoadCpp,DocSizeCpp,DocSaveCpp,DocWriteCpp
+EXTERN DocNewCpp,DocRstCpp,DocDelCpp,DocLoadCpp,DocSizeCpp,DocSaveCpp,DocWriteCpp
 EXTERN DocReadCpp,DocTypeCpp,TypeCpp
 EXTERN KeyMapCpp,TipOfDayCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
+EXTERN DocInsDocCpp,ClipDelCpp,ClipCopyCpp,ClipCutCpp,ClipPasteCpp,EdLineDownCpp
 EXTERN DocTreeWriteCpp,DocTreeAppendCpp,DocTreeFWriteCpp,DocTreeFAppendCpp
 EXTERN ExeDocCpp,DocTreeExeCpp,DocTreeFExeCpp
 EXTERN GodBitsInsCpp,GodHexInsCpp,GodBitsCpp,TimeStampCBCpp,KbdMsTimeCBCpp
@@ -1210,6 +1212,7 @@ HOLYC_CPP LastDayOfMonHC,LastDayOfMonCpp,1
 HOLYC_CPP FirstDayOfYearHC,FirstDayOfYearCpp,1
 HOLYC_CPP LastDayOfYearHC,LastDayOfYearCpp,1
 HOLYC_CPP DocNewHC,DocNewCpp,2
+HOLYC_CPP DocRstHC,DocRstCpp,2
 HOLYC_CPP DocDelHC,DocDelCpp,1
 HOLYC_CPP DocLoadHC,DocLoadCpp,3
 HOLYC_CPP DocSizeHC,DocSizeCpp,1
@@ -1218,6 +1221,12 @@ HOLYC_CPP DocWriteHC,DocWriteCpp,2
 HOLYC_CPP DocReadHC,DocReadCpp,2
 HOLYC_CPP DocCutHC,DocCutCpp,3
 HOLYC_CPP DocCopyHC,DocCopyCpp,3
+HOLYC_CPP DocInsDocHC,DocInsDocCpp,2
+HOLYC_CPP ClipDelHC,ClipDelCpp,0
+HOLYC_CPP ClipCopyHC,ClipCopyCpp,1
+HOLYC_CPP ClipCutHC,ClipCutCpp,1
+HOLYC_CPP ClipPasteHC,ClipPasteCpp,1
+HOLYC_CPP EdLineDownHC,EdLineDownCpp,2
 HOLYC_CPP DocTreeFindHC,DocTreeFindCpp,5
 HOLYC_CPP DocTreeFFindHC,DocTreeFFindCpp,2
 HOLYC_CPP DocTreeMakeHC,DocTreeMakeCpp,2

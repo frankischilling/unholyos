@@ -8,6 +8,7 @@
 #include "TestFileBackedRedSea.hpp"
 #include "TestCharacterGraphics.hpp"
 #include "TestDocGraphics.hpp"
+#include "TestDocClipboard.hpp"
 #include "TestDesktopSession.hpp"
 #include "TestGuestPrograms.hpp"
 #include "TestGraphicsDemos.hpp"
@@ -21,6 +22,36 @@
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if ((argc == 4 || argc == 5) &&
+      (mode == "--doc-clipboard" || mode == "--doc-clipboard-reference")) {
+    const bool reference = mode.ends_with("-reference");
+    char path[] = "/tmp/unholyos-clipboard-XXXXXX";
+    if (argc == 4 && !mkdtemp(path))
+      return 1;
+    const fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
+    try {
+      if (!reference)
+        VerifyHostModuleMedia(argv[3], "Demo/RevFileDemo/Rev.HC", "Rev.HC",
+                              "Demo/RevFileDemo");
+      for (auto action : {CDesktopTest::DocClipboard, CDesktopTest::RevFile}) {
+        const auto run = dir / (action == CDesktopTest::DocClipboard ? "keys" : "rev");
+        fs::create_directories(run);
+        CMonitor vm(argv[2], argv[3], run, "pc", "512", false, {}, false, reference);
+        vm.Connect();
+        DriveCharacterGraphics(vm, run, reference ? "" : vm.Boot(run / "serial.log"),
+                               reference, false, false, false, false, false,
+                               false, false, false, {}, {}, 0x20000000, {},
+                               CStockStartup::None, action);
+        vm.Quit();
+      }
+      if (argc == 4)
+        fs::remove_all(dir);
+      return 0;
+    } catch (const std::exception &error) {
+      std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
+      return 1;
+    }
+  }
   if ((argc == 4 || argc == 5) && mode == "--stock-once") {
     char path[] = "/tmp/unholyos-stock-once-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
@@ -1747,6 +1778,7 @@ int main(int argc, char **argv)
               << " --host-disc[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-graphics[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-highlight[-reference] qemu image.iso [capture-dir]\n"
+              << " --doc-clipboard[-reference] qemu image.iso [capture-dir]\n"
               << " --sound-effects[-reference] qemu image.iso [capture-dir]\n"
               << " --frame-ptr[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]

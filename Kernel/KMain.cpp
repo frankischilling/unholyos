@@ -1,3 +1,4 @@
+#include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Adam/God/GodBible.hpp"
 #include "../Adam/God/GodSong.hpp"
 #include "../Linux/BootProbe.hpp"
@@ -230,6 +231,10 @@ extern "C" void KMainCpp()
   if (!MakeAdam()) {
     BootPutS("Could not load Adam sources");
     SerialPutS("UnholyOS: Could not load Adam sources\r\n");
+    return;
+  }
+  if (!ClipBoardInit()) {
+    SerialPutS("UnholyOS: Could not create the clipboard document\r\n");
     return;
   }
   if (!GodExtInit()) {

@@ -184,6 +184,24 @@ void DocEntryInsert(CDocEntryBase &entry, CDocEntryBase &before)
   before.last = &entry;
 }
 
+void DocRemSoftNewLines(CDoc &doc, CDocEntryBase *start)
+{
+  CDocLock lock(doc);
+  for (auto *entry = start ? start : doc.head.next; entry != &doc.head;) {
+    auto *next = entry->next;
+    if (entry->Type() == DOCT_SOFT_NEW_LINE) {
+      if (doc.cur_entry == entry) {
+        doc.cur_entry = next;
+        doc.cur_col = next->min_col;
+      }
+      DocEntryDel(doc, *entry);
+    } else if (start && entry->Type() == DOCT_NEW_LINE) {
+      break;
+    }
+    entry = next;
+  }
+}
+
 bool DocInsEntry(CDoc &doc, CDocEntryBase &entry)
 {
   auto *position = doc.cur_entry;
@@ -223,6 +241,55 @@ bool DocInsEntry(CDoc &doc, CDocEntryBase &entry)
   return true;
 }
 
+void DocRst(CDoc &doc, bool is_old)
+{
+  CDocLock lock(doc);
+  if (is_old) {
+    while (doc.head.next != &doc.head)
+      DocEntryDel(doc, *doc.head.next);
+    for (auto *undo = doc.undo_head.next; undo != &doc.undo_head;) {
+      auto *next = undo->next;
+      Free(undo->body);
+      Free(undo);
+      undo = next;
+    }
+    while (doc.bin_head.next != &doc.bin_head)
+      DocBinFree(*doc.bin_head.next);
+  }
+  doc.flags &= DOCF_BREAK_UNLOCKED;
+  doc.head.next = doc.head.last = &doc.head;
+  QueInit(doc.bin_head.next, doc.bin_head.last);
+  QueInit(doc.undo_head.next, doc.undo_head.last);
+  doc.undo_head.time_stamp = doc.undo_cnt = 0;
+  doc.cur_bin_num = 1;
+  doc.dollar_buf_ptr = 0;
+  doc.cmd_U8 = ' ';
+  doc.page_line_num = 0;
+  doc.best_d = INT64_MAX;
+
+  const auto saved_attr = doc.settings_head.final_u32_attr;
+  doc.settings_head = {};
+  doc.settings_head.final_u32_attr = saved_attr;
+  doc.settings_head.page_len = 66;
+  doc.settings_head.cur_text_attr = doc.settings_head.dft_text_attr = 0xF0;
+  doc.head.type = DOCT_ERROR;
+  doc.head.de_flags = 0;
+  doc.head.x = doc.head.y = doc.head.page_line_num = 0;
+  doc.head.min_col = doc.head.max_col = 0;
+  doc.head.settings = doc.settings_head;
+  doc.cur_entry = &doc.head;
+  doc.cur_col = doc.x = doc.y = doc.line_start_col = doc.top_line_num = 0;
+  DocRecalc(doc);
+}
+
+extern "C" void DocRstCpp(CDoc *doc, uint8_t is_old)
+{
+  if (!doc)
+    doc = DocPut();
+  if (doc && doc->doc_signature == DOC_SIGNATURE_VAL)
+    DocRst(*doc, is_old);
+}
+
 extern "C" CDoc *DocNewCpp(const char *filename, CTask *task)
 {
   if (!task)
@@ -251,18 +318,8 @@ extern "C" CDoc *DocNewCpp(const char *filename, CTask *task)
       doc->find_replace->pmt = true;
   doc->mem_task = doc->win_task = task;
   doc->left_click_link = reinterpret_cast<uintptr_t>(EdLeftClickLinkHC);
-  doc->max_entries = doc->best_d = INT64_MAX;
-  doc->head.type = DOCT_ERROR;
-  doc->cur_entry = &doc->head;
-  doc->head.next = doc->head.last = &doc->head;
-  QueInit(doc->bin_head.next, doc->bin_head.last);
-  QueInit(doc->undo_head.next, doc->undo_head.last);
-  doc->cur_bin_num = 1;
-  doc->cmd_U8 = ' ';
-  doc->settings_head.page_len = 66;
-  doc->settings_head.cur_text_attr = doc->settings_head.dft_text_attr = 0xF0;
-  MemCpy(&doc->head.settings, &doc->settings_head, sizeof(CDocSettings));
-  CDocLock lock(*doc);
+  doc->max_entries = INT64_MAX;
+  DocRst(*doc, false);
   doc->doc_signature = DOC_SIGNATURE_VAL;
   return doc;
 }
@@ -273,16 +330,7 @@ extern "C" void DocDelCpp(CDoc *doc)
     return;
   DocLock(*doc);
   doc->doc_signature = 0;
-  while (doc->head.next != &doc->head)
-    DocEntryDel(*doc, *doc->head.next);
-  for (auto *undo = doc->undo_head.next; undo != &doc->undo_head;) {
-    auto *next = undo->next;
-    Free(undo->body);
-    Free(undo);
-    undo = next;
-  }
-  while (doc->bin_head.next != &doc->bin_head)
-    DocBinFree(*doc->bin_head.next);
+  DocRst(*doc, true);
   Free(doc->find_replace);
   Free(doc->dollar_buf);
   DocUnlock(*doc);

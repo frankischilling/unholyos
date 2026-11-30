@@ -12,7 +12,7 @@ in UnholyOS. It includes include-only and project-organization files.
 | `Compiler` | 33 | 33 | 0 |
 | `Adam` | 132 | 82 | 50 |
 | `Apps` | 71 | 3 | 68 |
-| `Demo` | 203 | 30 | 173 |
+| `Demo` | 203 | 31 | 172 |
 
 A corresponding path can contain a partial translation. Counts do not
 establish that a file builds or that an original program runs. Asset,
@@ -123,9 +123,10 @@ part of the full rewrite.
 - `Adam/DolDoc/DocTree.cpp` implements nested branch lookup, creation,
   replacement, append, file persistence and execution from the actual
   document entries. `DocClipBoard.cpp` supplies inclusive range copy and
-  cut. Both native toolchains execute the shared tree fixture in JIT and
-  AOT mode, including a caught Break and read-only media. The remaining
-  clipboard operations and popup/menu integration remain outstanding.
+  cut and the shared clipboard used by the editor. Both native toolchains
+  execute the tree fixture in JIT and AOT mode, including a caught Break
+  and read-only media. Clipboard integration in the file manager and
+  sprite editor remains outstanding.
 - `Adam/ARegistry.cpp` initializes the registry before user startup and
   implements the original branch defaults, execution, counts, writes,
   and appends. The Once queue uses the original branch and run-level

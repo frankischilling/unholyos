@@ -464,6 +464,7 @@ static bool CmpFillHash(CHashTable *table)
       {"TASKf_BREAK_LOCKED","10"}, {"TASKf_PENDING_BREAK","11"}, {"TASKf_BREAK_TO_SHIFT_ESC","12"},
       {"ATTRF_BLINK","0x10000000"}, {"ATTRF_INVERT","0x20000000"},
       {"ATTRF_SEL","0x40000000"}, {"ATTRF_UNDERLINE","0x80000000"},
+      {"DOCET_SEL", "0x40000000"}, {"DOCEt_SEL", "30"},
       {"ATTRf_BLINK","28"}, {"ATTRf_INVERT","29"},
       {"ATTRf_SEL","30"}, {"ATTRf_UNDERLINE","31"},
       {"FONT_WIDTH","8"}, {"FONT_HEIGHT","8"},
