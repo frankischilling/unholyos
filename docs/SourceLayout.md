@@ -2232,7 +2232,12 @@ the 56-byte `CATARep` layout, reverse discovery order, and one-based
 device numbers. The report keeps locks already held by the caller.
 The PCI path falls back to legacy IDE ports when a BAR pair cannot
 describe valid x86 I/O ports. The interactive `Mount` command uses
-these device numbers. Full `MountIDEAuto` selection remains open.
+these device numbers. `ATAIDDrvs` prefers the boot device for its type
+and the original installer DVD when booted from ATA. `MountIDEAuto`
+mounts the preferred ATA and ATAPI devices first, then the remaining
+legacy IDE candidates, and records the successful device count in
+`blkdev.mount_ide_auto_cnt`. HolyC can call these routines directly.
+The boot-time `CFG_MOUNT_IDE_AUTO` option remains open.
 
 `Kernel/BlkDev/DskStrA.cpp` supplies extension handling, filename checks,
 temporary names and the directory-entry lookup. `DskStrB.cpp` translates

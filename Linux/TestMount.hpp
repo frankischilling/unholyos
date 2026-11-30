@@ -170,6 +170,33 @@ static int TestMount(int argc, char **argv, bool reference)
         const auto config =
             test.visible(test.wait_text("config output 1 DONE"));
         std::ofstream(run / "config.txt") << config;
+      } else {
+        const auto before_auto = FileRead(disk);
+        test.cmd(
+            R"(DocClear(,1);I64 m1=MountIDEAuto,m2=MountIDEAuto;"IDE mounts %d %d %d DONE\n",m1,m2,blkdev.mount_ide_auto_cnt;)");
+        test.wait_text("mounts 2 2 2 DONE");
+        test.cmd(
+            R"("IDE disks %X %X DONE\n",Let2BlkDev('D')->base0,Let2BlkDev('E')->base0;)");
+        test.wait_text("disks 1F0 1F0 DONE");
+        test.cmd(
+            R"("IDE optical %X %X DONE\n",Let2BlkDev('U')->base0,Let2BlkDev('V')->base0;)");
+        test.wait_text("optical 170 170 DONE");
+        test.cmd(R"(CATARep *ih=NULL,*ia=NULL,*ic=NULL;ATARep(FALSE,TRUE,&ih);)");
+        test.cmd(R"(CATARep *ib=ATAIDDrvs(ih,&ia,&ic);)");
+        test.cmd(
+            R"("IDE selected %X %X %d\n",ia->base0,ic->base0,ib==ic;)");
+        test.wait_text("selected 1F0 170 1");
+        test.cmd("LinkedLstDel(ih);");
+        test.cmd(
+            R"(CBlkDev *ix=ATAMount('X',BDT_ATAPI,0x170,0x374,0);)");
+        test.cmd(
+            R"("IDE direct %d\n",ix&&ix==Let2BlkDev('X',FALSE);)");
+        test.wait_text("direct 1");
+        test.cmd(
+            R"("IDE invalid %d\n",ATAMount('X',BDT_ATAPI,0x170,0x374,2)==NULL;)");
+        const auto report = test.visible(test.wait_text("invalid 1"));
+        std::ofstream(run / "ide-auto.txt") << report;
+        Check(FileRead(disk) == before_auto, "MountIDEAuto changed the disk");
       }
       vm.Quit();
 
