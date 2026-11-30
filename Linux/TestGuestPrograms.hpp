@@ -549,9 +549,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
     std::cout << "Split the movie at the reference limit and rebuilt its next keyframe\n";
     if (!reference) {
       cmd("SCVWriteFailure;0;");
-      const auto failure = wait_text("\n SC failure ");
-      Check(visible(failure).find("\n SC failure 7 ") != std::string::npos,
-            ("Failed video writes damaged the recording\n" + visible(failure)).c_str());
+      wait_text_at_column("SC failure 7 ", 1,
+                          "Failed video writes damaged the recording");
       std::cout << "Preserved the video base and inputs after failed writes\n";
     }
     vm.ResetDeadline(45s);
@@ -613,15 +612,13 @@ inline void CCharacterGraphicsTest::RunPrograms()
     } else
       cmd(R"hc(ExeFile2("::/NativeSourceMapProbe.HC");0;)hc");
     cmd(reference ? "NativeMapProbe(TRUE);0;" : "NativeMapProbe;0;");
-    const auto result = visible(wait_text("\n Native boot maps "));
-    Check(result.find("\n Native boot maps F") != std::string::npos,
-          ("Boot source map lookup failed\n" + result).c_str());
+    wait_text_at_column("Native boot maps F", 1, "Boot source map lookup failed");
     cmd("NativeMapOpen;0;");
     const auto source = reference ? "I64 Cmp(U8 *filename" : "CExeResult ExePutS(";
     wait_text(source);
     snapshot("native-map-editor");
     key("shift-esc");
-    wait_text("\n Native source editor 1");
+    wait_text_at_column("Native source editor 1", 1);
     wait([&](const Cells &cells) {
       const auto screen = visible(cells);
       return screen.find(source) == std::string::npos &&
@@ -892,7 +889,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
         cmd(reference
                 ? R"hc(ExeFile2("B:/HelpIdxProbe.HC");"Help fixture ready\n";0;)hc"
                 : R"hc(ExeFile2("::/HelpIdxProbe.HC");"Help fixture ready\n";0;)hc");
-        wait_text("\n Help fixture ready");
+        wait_text_at_column("Help fixture ready", 1);
         if (!reference) {
           cmd(R"(PopUpHelpIndex("PopupGuide",Fs);)");
           wait([&](const Cells &cells) {

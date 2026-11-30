@@ -398,6 +398,18 @@ struct CCharacterGraphicsTest
     }, "Missing character graphics terminal output");
   }
 
+  Cells wait_text_at_column(std::string_view wanted, size_t column,
+                            const char *error = "Missing terminal text at the expected column") {
+    return wait([&](const Cells &cells) {
+      const auto screen = visible(cells);
+      for (size_t row = 0; row < 60; row++)
+        if (std::string_view(screen).substr(row * 81 + column, 80 - column)
+                .starts_with(wanted))
+          return true;
+      return false;
+    }, error);
+  }
+
   void enter_setup(std::string_view line) {
     type(line);
     wait_text(line);
