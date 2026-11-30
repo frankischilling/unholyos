@@ -398,6 +398,8 @@ bool LoadKernel(CTask &task)
       {"SYS_VAR_INIT_FLAG", reinterpret_cast<uintptr_t>(&sys_var_init_flag)},
       {"SYS_VAR_INIT_VAL", reinterpret_cast<uintptr_t>(&sys_var_init_val)},
       {"adam_task", reinterpret_cast<uintptr_t>(&adam_task)},
+      {"rev_bits_table", reinterpret_cast<uintptr_t>(&rev_bits_table)},
+      {"set_bits_table", reinterpret_cast<uintptr_t>(&set_bits_table)},
       {"sys_os_version", reinterpret_cast<uintptr_t>(&sys_os_version)},
       {"SYS_PROGRESSES", reinterpret_cast<uintptr_t>(sys_progresses)},
       {"sys_progresses", reinterpret_cast<uintptr_t>(sys_progresses)},

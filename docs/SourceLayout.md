@@ -2786,6 +2786,12 @@ option bits are stored, but not all their reference effects are implemented.
 `Kernel/KHashB.cpp` implements the same-table purge of superseded raw
 exports and invalid entries without modifying inherited tables.
 
+`Kernel/KLoadExports.cpp` exports the live `rev_bits_table` and
+`set_bits_table` pointer slots declared in `Kernel/KernelC.HH`.
+`Compiler/KernelRecords.cpp` registers them as `U8 *` globals for the
+native compiler. The original `Adam/Gr/GrAsm.HC` loads `rev_bits_table`
+through its address when converting bitmap rows for VGA output.
+
 ## Document trees
 
 `Adam/DolDoc/DocTree.cpp` follows the reference tree paths and relative

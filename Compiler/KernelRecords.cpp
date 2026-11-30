@@ -87,7 +87,12 @@ static bool CmpRuntimeData(CHashTable *table)
     }
   }
 
+  auto *u8_ptr = FindType("U8", table) + 1;
   return CmpKernelGlobal(table, "cnts", cls, &cnts) &&
+         CmpKernelGlobal(table, "rev_bits_table", u8_ptr,
+                         reinterpret_cast<void *>(CmpSysExport("rev_bits_table"))) &&
+         CmpKernelGlobal(table, "set_bits_table", u8_ptr,
+                         reinterpret_cast<void *>(CmpSysExport("set_bits_table"))) &&
          CmpKernelGlobal(table, "sys_boot_src", FindType("U32", table),
                          reinterpret_cast<void *>(CmpSysExport("SYS_BOOT_SRC"))) &&
          CmpKernelGlobal(table, "sys_run_level", FindType("U32", table),
