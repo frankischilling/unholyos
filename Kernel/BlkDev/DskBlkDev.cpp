@@ -22,10 +22,7 @@ CBlkDev *BlkDevLockTarget(CBlkDev *bd)
     if (!bd->lock_fwding) return bd;
     if (!BlkDevRegistered(bd->lock_fwding)) return nullptr;
     if (bd->type!=BDT_ISO_FILE_READ && bd->type!=BDT_ISO_FILE_WRITE &&
-        ((bd->type!=BDT_ATA && bd->type!=BDT_ATAPI) ||
-         (bd->lock_fwding->type!=BDT_ATA && bd->lock_fwding->type!=BDT_ATAPI) ||
-         bd->base0!=bd->lock_fwding->base0 ||
-         bd->base1!=bd->lock_fwding->base1))
+        !BlkDevSameController(*bd,*bd->lock_fwding))
       return nullptr;
     bd=bd->lock_fwding;
   }
