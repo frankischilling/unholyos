@@ -273,7 +273,15 @@ static bool CmpJobData(CHashTable *table, CHashClass *task)
       return false;
     }
   }
-  return true;
+  return CmpKernelGlobal(table, "sys_macro_head", job,
+                         reinterpret_cast<void *>(CmpSysExport("sys_macro_head"))) &&
+         CmpKernelGlobal(table, "sys_macro_task", task + 1,
+                         reinterpret_cast<void *>(CmpSysExport("sys_macro_task"))) &&
+         CmpKernelGlobal(table, "captured_macro_name", u8,
+                         reinterpret_cast<void *>(CmpSysExport("captured_macro_name")),
+                         STR_LEN) &&
+         CmpKernelGlobal(table, "sys_macro_repeat_n", i64,
+                         reinterpret_cast<void *>(CmpSysExport("sys_macro_repeat_n")));
 }
 
 bool CmpKernelCallback(CHashTable *table, CHashClass &record,

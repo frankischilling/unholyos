@@ -3,7 +3,6 @@
 
 extern "C" uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
 
-constexpr size_t STR_LEN = 144;
 constexpr int64_t LEX_RESCAN = -2;
 constexpr uint64_t OUT_MEM = 0x6D654D74754FULL; // OutMem
 static const char lex_zeros[] = "";

@@ -131,6 +131,8 @@ GLOBAL DocReadHC,DocTypeHC,TypeHC
 GLOBAL KeyMapHC,TipOfDayHC
 GLOBAL DocCutHC,DocCopyHC,DocTreeFindHC,DocTreeFFindHC,DocTreeMakeHC
 GLOBAL DocInsDocHC,ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC,EdLineDownHC
+GLOBAL SysMacroStripKeyHC,SysMacro2StrHC,PlaySysMacroHC,EdInsCapturedMacroHC
+GLOBAL PopUpMacroMenuHC,MacroTaskHC,EdMacroUtilHC
 GLOBAL DocTreeWriteHC,DocTreeAppendHC,DocTreeFWriteHC,DocTreeFAppendHC
 GLOBAL DocTreeWriteJoinHC,DocTreeAppendJoinHC,ExeDocHC,DocTreeExeHC,DocTreeFExeHC
 GLOBAL GodBitsInsHC,GodHexInsHC,GodBitsHC,TimeStampCBHC,KbdMsTimeCBHC
@@ -474,6 +476,8 @@ EXTERN DocReadCpp,DocTypeCpp,TypeCpp
 EXTERN KeyMapCpp,TipOfDayCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
 EXTERN DocInsDocCpp,ClipDelCpp,ClipCopyCpp,ClipCutCpp,ClipPasteCpp,EdLineDownCpp
+EXTERN SysMacroStripKeyCpp,SysMacro2StrCpp,PlaySysMacroCpp,EdInsCapturedMacroCpp
+EXTERN PopUpMacroMenuCpp,MacroTaskCpp,EdMacroUtilCpp
 EXTERN DocTreeWriteCpp,DocTreeAppendCpp,DocTreeFWriteCpp,DocTreeFAppendCpp
 EXTERN ExeDocCpp,DocTreeExeCpp,DocTreeFExeCpp
 EXTERN GodBitsInsCpp,GodHexInsCpp,GodBitsCpp,TimeStampCBCpp,KbdMsTimeCBCpp
@@ -1227,6 +1231,13 @@ HOLYC_CPP ClipCopyHC,ClipCopyCpp,1
 HOLYC_CPP ClipCutHC,ClipCutCpp,1
 HOLYC_CPP ClipPasteHC,ClipPasteCpp,1
 HOLYC_CPP EdLineDownHC,EdLineDownCpp,2
+HOLYC_CPP SysMacroStripKeyHC,SysMacroStripKeyCpp,3
+HOLYC_CPP SysMacro2StrHC,SysMacro2StrCpp,1
+HOLYC_CPP PlaySysMacroHC,PlaySysMacroCpp,1
+HOLYC_CPP EdInsCapturedMacroHC,EdInsCapturedMacroCpp,0
+HOLYC_CPP PopUpMacroMenuHC,PopUpMacroMenuCpp,0
+HOLYC_CPP MacroTaskHC,MacroTaskCpp,1
+HOLYC_CPP EdMacroUtilHC,EdMacroUtilCpp,0
 HOLYC_CPP DocTreeFindHC,DocTreeFindCpp,5
 HOLYC_CPP DocTreeFFindHC,DocTreeFFindCpp,2
 HOLYC_CPP DocTreeMakeHC,DocTreeMakeCpp,2

@@ -83,6 +83,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags = RECALCt_NORMAL);
 uint32_t *DocHighlight(CDocEntryBase &doc_e, char *src, size_t len,
                        uint32_t attr);
 void DocUpdateTaskDocs(CTask *task);
+extern char captured_macro_name[STR_LEN];
+extern int64_t sys_macro_repeat_n;
+extern "C" void SysMacroStripKeyCpp(CJob *macro_head, int64_t arg1, int64_t arg2);
+extern "C" void PlaySysMacroCpp(uint64_t n);
+extern "C" void EdMacroUtilCpp();
 extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc);
 extern "C" int64_t DocGetKeyCpp(int64_t *sc);
 extern "C" char *DocScanLineCpp(CDoc *doc, CDocEntryBase *entry,

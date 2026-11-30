@@ -9,7 +9,8 @@ inline void CCharacterGraphicsTest::RunDesktop()
     std::this_thread::sleep_for(
         desktop == CDesktopTest::SpriteCode || desktop == CDesktopTest::HostDisc ||
                 desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
-                desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile
+                desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
+                desktop == CDesktopTest::DocMacro
             ? 25s : 12s);
     if (desktop == CDesktopTest::SpriteCode) {
       // The install prompt can open behind the other terminal.
@@ -996,6 +997,10 @@ inline void CCharacterGraphicsTest::RunDesktop()
   }
   if (desktop == CDesktopTest::RevFile) {
     RunRevFile();
+    return;
+  }
+  if (desktop == CDesktopTest::DocMacro) {
+    RunDocMacro();
     return;
   }
   if (desktop == CDesktopTest::HostDisc) {

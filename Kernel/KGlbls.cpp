@@ -19,6 +19,7 @@ CMsStateGlbls ms, ms_last, old_ms;
 CGridGlbls ms_grid;
 CJob sys_macro_head;
 CTask *sys_macro_task;
+uint64_t sys_macro_lock;
 CDevGlbls dev;
 CCntsGlbls cnts{1, 0, 2676302000, 2676302, 2676302000, 0, 0, 0, false};
 uint64_t sys_cache_line_width;
