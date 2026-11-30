@@ -219,6 +219,20 @@ static void ATADrivePublish(CDrv &target,CDrv &drive,CBlkDev &bd)
   MemCpy(&target,&drive,sizeof(drive));
 }
 
+static bool ATAReplaceReady(CBlkDev &bd,size_t first,size_t end)
+{
+  for (size_t i=0;i<DRVS_NUM;i++) {
+    auto &dv=blkdev.drvs[i];
+    bool planned=first<=i && i<end;
+    auto *mounted=planned?MountedDrive('A'+i):nullptr;
+    if ((planned && ((mounted && mounted!=&dv) ||
+         (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd!=&bd))) ||
+        ((planned || dv.bd==&bd) && !DrvDeleteReady(&dv)))
+      return false;
+  }
+  return true;
+}
+
 static int64_t ATARemount(CBlkDev &bd,CBlkDev &device,
                          const CATAPartition *parts,size_t count,
                          int64_t prt_num,bool whole_drv)
@@ -239,15 +253,8 @@ static int64_t ATARemount(CBlkDev &bd,CBlkDev &device,
   {
     CMemLock lock(disk_lock_flags);
     size_t end=first+ready;
-    for (size_t i=0;i<DRVS_NUM;i++) {
-      auto &dv=blkdev.drvs[i];
-      bool planned=first<=i && i<end;
-      auto *mounted=planned?MountedDrive('A'+i):nullptr;
-      if ((planned && ((mounted && mounted!=&dv) ||
-           (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd!=&bd))) ||
-          ((planned || dv.bd==&bd) && !DrvDeleteReady(&dv)))
-        goto failed;
-    }
+    if (!ATAReplaceReady(bd,first,end))
+      goto failed;
     for (size_t i=0;i<DRVS_NUM;i++)
       if ((i<first || end<=i) && blkdev.drvs[i].bd==&bd)
         DrvDelete(blkdev.drvs[i]);
@@ -264,6 +271,68 @@ failed:
   while (ready)
     DrvFATCacheDrop(drives[--ready]);
   return 0;
+}
+
+bool ATARepartition(CBlkDev &bd,const CATAPartitionTable *tables,
+                    size_t table_count,size_t partition_count)
+{
+  CMasterBoot saved['L'-'C'+1];
+  CMemLock mount(mount_flags);
+  size_t first=bd.first_drv_let-'A',end=first+partition_count;
+  if (bd.bd_signature!=BD_SIGNATURE_VAL || bd.type!=BDT_ATA ||
+      (bd.flags&BDF_READ_ONLY) || first<'C'-'A' || first>'L'-'A' ||
+      end>'L'-'A'+1 || !partition_count || !table_count ||
+      table_count>sizeof(saved)/sizeof(*saved))
+    return false;
+  {
+    CMemLock lock(disk_lock_flags);
+    if (!ATAReplaceReady(bd,first,end))
+      return false;
+  }
+
+  size_t written=0;
+  {
+    CDiskLock lock(bd);
+    for (size_t i=0;i<table_count;i++) {
+      if (tables[i].blk>uint64_t(bd.max_blk) ||
+          !BlkDevReadBytes(bd,reinterpret_cast<uint8_t *>(&saved[i]),
+                           tables[i].blk*BLK_SIZE,BLK_SIZE))
+        return false;
+    }
+    do {
+      const auto &table=tables[written++];
+      if (!BlkDevWriteBytes(bd,reinterpret_cast<const uint8_t *>(&table.mbr),
+                            table.blk*BLK_SIZE,BLK_SIZE))
+        goto restore;
+    } while (written<table_count);
+  }
+
+  {
+    CATAPartition parts[DRVS_NUM];
+    size_t count;
+    if (ATAPartitions(bd,parts,count) && count==partition_count &&
+        ATARemount(bd,bd,parts,count,-1,false)==int64_t(count))
+      return true;
+  }
+restore:
+  bool restored=true;
+  while (written) {
+    size_t i=--written;
+    uint64_t pos=tables[i].blk*BLK_SIZE;
+    uint8_t current[BLK_SIZE];
+    auto *old=reinterpret_cast<const uint8_t *>(&saved[i]);
+    if (BlkDevReadBytes(bd,current,pos,BLK_SIZE)) {
+      size_t byte=0;
+      while (byte<BLK_SIZE && current[byte]==old[byte])
+        byte++;
+      if (byte==BLK_SIZE)
+        continue;
+    }
+    restored&=BlkDevWriteBytes(bd,old,pos,BLK_SIZE);
+  }
+  if (!restored)
+    PutS("Partition table restore failed\n");
+  return false;
 }
 
 static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
