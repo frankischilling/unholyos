@@ -453,6 +453,7 @@ constexpr CTextProbe uasm_aot_probes[]{
      "Asm members AOT compile 0\nAsm member offsets 3F DONE\nAsm members AOT load 1\n",{},true}};
 
 constexpr std::string_view link_check_exceptions[]{"BadLink"};
+constexpr std::string_view file_find_exceptions[]{"FUF"};
 constexpr CTextProbe storage_services_probes[]{
     {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
      "Drive services ", "Drive services 7FF\n", {}, true},
@@ -476,7 +477,9 @@ constexpr CTextProbe storage_services_probes[]{
     {"to-doldoc", "/ToDolDocProbe.HC", "", "ToDolDoc checks ", "ToDolDoc checks ",
      "ToDolDoc checks 3F\n", {}, true},
     {"ode", "/ODEProbe.HC", "", "ODE checks ", "ODE checks ",
-     "ODE checks 3FF\n", {}, true}};
+     "ODE checks 3FF\n", {}, true},
+    {"file-find", "/FindProbe.HC", "", "File find checks ", "File find checks ",
+     "File find checks 7F\n", file_find_exceptions, true}};
 
 constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",

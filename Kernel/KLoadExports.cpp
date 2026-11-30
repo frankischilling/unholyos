@@ -340,6 +340,7 @@ void SndWaveCtrlNewHC(), SndWaveCtrlDelHC(), SndWaveAddBufHC();
 void LowPass1HC(),ODENewHC(),ODEPauseHC(),ODEDelHC(),ODESizeHC(),ODERenumHC();
 void MassFindHC(),SpringFindHC(),MassOrSpringFindHC(),MassFindNumHC();
 void ODERstInactiveHC(),ODEsUpdateHC();
+void FindHC(),FileOccHC();
 void NoiseHC(), SweepHC();
 void PlayHC(), MusicSettingsRstHC();
 }
@@ -798,6 +799,8 @@ bool LoadKernel(CTask &task)
       {"LineRep2", reinterpret_cast<uintptr_t>(LineRep2HC)},
       {"LineRep", reinterpret_cast<uintptr_t>(LineRepHC)},
       {"LinkChk", reinterpret_cast<uintptr_t>(LinkChkHC)},
+      {"Find", reinterpret_cast<uintptr_t>(FindHC)},
+      {"FileOcc", reinterpret_cast<uintptr_t>(FileOccHC)},
       {"SizeRep", reinterpret_cast<uintptr_t>(SizeRepHC)},
       {"CompressBuf", reinterpret_cast<uintptr_t>(CompressBufHC)},
       {"ExpandBuf", reinterpret_cast<uintptr_t>(ExpandBufHC)},

@@ -804,6 +804,31 @@ The reference runs also use the GDB stub to upload the probe. The
 GCC 13.3.0 kernel ends at `0x8d860` and the Clang 20.1.2 kernel
 ends at `0x910e0`, both below the DVD loader boundary at `0x96600`.
 
+## File search and replacement
+
+`FindProbe.HC` checks wildcard recursion, case and label boundaries,
+and overlapping matches. It replaces matches in plain and compressed
+text files, verifies the saved bytes, and checks that the default mask
+excludes binary files. It also checks the `FUF` exception and the
+silent mode used by `FileOcc`.
+
+GCC, Clang, and pinned TempleOS reported `File find checks 7F`
+with one vCPU. The test uses the same QEMU 8.2.2, `pc`, `qemu64`,
+and 512 MiB configuration as the storage services run above.
+The popup test clicks REPLACE, clicks SKIP FILE at the next match,
+then cancels a second search with Shift-Esc. Both native builds and
+pinned TempleOS saved exactly one replacement.
+
+```sh
+make -j8 BUILD=build/gcc test-storage-services test-popup-menus
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 \
+  test-storage-services test-popup-menus
+build/gcc/Linux/TestBoot --storage-services-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/find-reference
+build/gcc/Linux/TestBoot --popup-menus-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/find-menu-reference
+```
+
 ## Task frame pointers
 
 `FramePtrProbe.HC` checks missing names, duplicate entries, default

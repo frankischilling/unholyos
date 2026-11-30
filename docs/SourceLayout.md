@@ -2878,6 +2878,20 @@ existing optimization settings. In `Kernel/BlkDev/DskCFile.cpp`,
 and remainder to avoid a compiler runtime dependency on 128-bit
 division. The block count and write bounds remain the same.
 
+## File search and replacement
+
+`Adam/Opt/Utils/Find.cpp` follows Terry A. Davis's `Find.HC`.
+`Find` uses the directory masks and option list shared by Adam's file
+utilities. It reads documents as plain text with tabs, reports the first
+match on each text entry in search mode, and retains the per-match menu
+and its replace, skip, edit and abort actions. `FileOcc` restores
+the caller's silent mode after a caught exception. An empty needle returns
+zero before traversal so it cannot advance past the end of a text entry.
+
+The DVD includes the original `Doc/FileUtils.DD` from the pinned tree.
+The editor command `FindWiz` depends on `PopUpPickDir` and the original
+file manager. The wizard and its keyboard shortcut remain pending.
+
 ## Original Adam task reporting
 
 `Adam/TaskRep.HC` uses the unchanged recursive report from the pinned
