@@ -40,7 +40,8 @@ void BootKernelCfgReport()
             blkdev.first_hd_drv_let==kcfg_first_hd_drv_let &&
             blkdev.first_dvd_drv_let==kcfg_first_dvd_drv_let &&
             blkdev.dvd_boot_is_good && dvd->bd->type==BDT_ATAPI &&
-            dvd->bd->base1==0 && blkdev.ins_base0==dvd->bd->base0 &&
+            (kcfg_boot_dvd_base0 || dvd->bd->base1==0) &&
+            blkdev.ins_base0==dvd->bd->base0 &&
             blkdev.ins_base1==dvd->bd->base1 && blkdev.ins_unit==dvd->bd->unit;
   auto *home=DirNameAbs("~",*adam_task);
   auto *idle=CurrentCPU()->idle_task;
@@ -109,8 +110,15 @@ void BootKernelCfgReport()
   SerialPutS("UnholyOS: IDE auto count "); SerialPutHex(blkdev.mount_ide_auto_cnt);
   SerialPutS(", first DVD "); SerialPutHex(blkdev.first_dvd_drv_let);
   SerialPutS(", boot command port "); SerialPutHex(dvd->bd->base0);
+  SerialPutS(", boot control port "); SerialPutHex(dvd->bd->base1);
   SerialPutS(", boot unit "); SerialPutHex(dvd->bd->unit);
   SerialPutS(", shared control port ");
   SerialPutHex(dvd->bd->lock_fwding?dvd->bd->lock_fwding->base1:0);
   SerialPutS("\r\n");
+  if (auto *next=MountedDrive(blkdev.boot_drv_let+1)) {
+    SerialPutS("UnholyOS: next DVD command port "); SerialPutHex(next->bd->base0);
+    SerialPutS(", control port "); SerialPutHex(next->bd->base1);
+    SerialPutS(", unit "); SerialPutHex(next->bd->unit);
+    SerialPutS("\r\n");
+  }
 }

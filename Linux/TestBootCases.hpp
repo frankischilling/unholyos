@@ -857,7 +857,8 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
                               const fs::path &disk,std::string_view profile,
                               const char *memory,const fs::path &dir)
 {
-  bool text=profile=="text",alt=profile=="alt",auto_ide=profile=="ide-auto";
+  bool text=profile=="text",alt=profile=="alt",explicit_ide=profile=="ide-explicit";
+  bool auto_ide=profile=="ide-auto" || explicit_ide;
   Check(text || alt || auto_ide || profile=="default","Unknown kernel configuration profile");
   fs::create_directories(dir);
   auto serial=dir/"serial.log";
@@ -881,8 +882,14 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
     require("boot 0x0000000000000055, HD 0x0000000000000044, mounted HD 0x0000000000000001");
     require("home U:/Account, cache request 0x0000000000008000, cache bytes 0x0000000000007600");
     require("IDE auto count 0x0000000000000002, first DVD 0x0000000000000055, "
-            "boot command port 0x0000000000000170, boot unit 0x0000000000000000, "
-            "shared control port 0x0000000000000374");
+            "boot command port 0x0000000000000170");
+    require(explicit_ide?"boot control port 0x0000000000000374, boot unit 0x0000000000000000, "
+                         "shared control port 0x0000000000000000":
+                         "boot control port 0x0000000000000000, boot unit 0x0000000000000000, "
+                         "shared control port 0x0000000000000374");
+    if (explicit_ide)
+      require("next DVD command port 0x0000000000000170, control port 0x0000000000000000, "
+              "unit 0x0000000000000000");
   } else if (alt) {
     require("mem flag/value 0x0000000000000001/0x000000000000006b");
     require("heap flag/value 0x0000000000000001/0x00000000000000a5");

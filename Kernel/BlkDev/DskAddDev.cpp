@@ -766,8 +766,21 @@ CDrv *BlkDevsInitAll()
   if (kcfg_mount_ide_auto)
     MountIDEAutoCpp();
   auto *dvd = BlkDevNextFreeSlot(blkdev.boot_drv_let, BDT_ATAPI);
-  if (!dvd || !BootDVDProbeAll(*dvd) ||
-      !BlkDevAddCpp(dvd,INT64_MIN,false,true) || !BlkDevInitCpp(dvd))
+  if (!dvd)
+    return nullptr;
+  bool probe=!kcfg_boot_dvd_base0;
+  if (probe) {
+    if (!BootDVDProbeAll(*dvd))
+      return nullptr;
+  } else {
+    dvd->base0=kcfg_boot_dvd_base0;
+    dvd->base1=kcfg_boot_dvd_base1;
+    dvd->unit=kcfg_boot_dvd_unit;
+  }
+  if (!BlkDevAddCpp(dvd,INT64_MIN,false,probe))
+    return nullptr;
+  auto *drive=MountedDrive(blkdev.boot_drv_let);
+  if (!drive || !BlkDevInitCpp(drive->bd))
     return nullptr;
 
   blkdev.dvd_boot_is_good = true;
@@ -781,5 +794,5 @@ CDrv *BlkDevsInitAll()
       BlkDevAddCpp(disk,INT64_MIN,false,false);
     }
   }
-  return MountedDrive(blkdev.boot_drv_let);
+  return drive;
 }

@@ -13,6 +13,9 @@ values to NASM when building the kernel.
 | `KCFG_VAR_INIT` | `-1` | Fill otherwise uninitialized HolyC global variable storage. |
 | `KCFG_TEXT_MODE` | `0` | Skip the BIOS graphics mode call and stop after compiler initialization when set to 1. |
 | `KCFG_BOOT_DRV_LET` | `'T'` | Mount the boot DVD at the chosen letter (T through Z). |
+| `KCFG_BOOT_DVD_BASE0` | `0` | Set the DVD command port. Zero selects boot-disc probing. |
+| `KCFG_BOOT_DVD_BASE1` | `0` | Set the control port for a DVD with a configured command port. |
+| `KCFG_BOOT_DVD_UNIT` | `0` | Select master (0) or slave (1) for a DVD with a configured command port. |
 | `KCFG_HOME_DIR` | `"::/Home"` | Set the account directory for path resolution and new tasks. |
 | `KCFG_FIRST_HD_DRV_LET` | `'C'` | First drive letter for ATA partitions (C through L). |
 | `KCFG_FIRST_DVD_DRV_LET` | `'T'` | First drive letter for automatically mounted ATAPI drives (T through Z). |
@@ -75,6 +78,13 @@ The FAT32 disk appears at D:. The boot DVD's explicit mapping has
 control port zero and shares the controller lock with the automatically
 registered device. The test checks that the automatic count remains two
 and that the kernel saves the explicit DVD's ports as the installer ports.
+
+With a configured command port, the kernel registers the DVD at the
+first available letter from `KCFG_BOOT_DRV_LET`, as the reference
+`Mount2` does for a supplied port. If the IDE scan already assigned
+the boot letter, startup opens that automatic mapping.
+`make test-kernel-cfg-explicit-ide` checks U: from the scan and the
+configured port entry at V:.
 
 The same alternate build can be tested with `KCFG_TEST_MEMORY=4608`.
 On QEMU 8.2.2 with machine pc, CPU qemu64 and a snapshot of the primary
