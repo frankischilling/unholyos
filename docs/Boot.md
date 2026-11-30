@@ -853,11 +853,13 @@ QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB. The native
 incomplete final group, default and explicit word bitmaps, and long
 line counts. It verifies `SU` and `S2T` with plain and compressed
 files and checks positive and negative indentation scaling.
+`ScaleIndentAllocationProbe.HC` checks that a negative tab count
+leaves room for the entire suffix and terminator in the native guest.
 
 GCC, Clang, and pinned TempleOS reported `String utilities 7F` using
 `test-storage-services` and `--storage-services-reference`. The tests
 use the QEMU configuration listed above. Both native builds passed
-`test-boot`. The kernel ends at `0x8f1a0` with GCC and `0x92ae0`
+`test-boot`. The kernel ends at `0x8f1e0` with GCC and `0x92b20`
 with Clang, below the DVD loader boundary at `0x96600`.
 
 ## Task frame pointers

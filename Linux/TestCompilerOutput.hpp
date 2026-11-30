@@ -483,7 +483,10 @@ constexpr CTextProbe storage_services_probes[]{
     {"doc-utils", "/DocUtilsProbe.HC", "", "Doc utilities ", "Doc utilities ",
      "Doc utilities 7F\n", {}, true},
     {"str-utils", "/StrUtilsProbe.HC", "", "String utilities ", "String utilities ",
-     "String utilities 7F\n", {}, true}};
+     "String utilities 7F\n", {}, true},
+    {"scale-indent-allocation", "/ScaleIndentAllocationProbe.HC", "",
+     "ScaleIndent allocation ", "ScaleIndent allocation ",
+     "ScaleIndent allocation 1\n", {}, true, nullptr, true}};
 
 constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",

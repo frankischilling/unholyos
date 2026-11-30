@@ -834,6 +834,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
   if (!text_probes.empty()) {
     std::string failures;
     for (const auto &probe : text_probes) {
+      if (reference && probe.native_only)
+        continue;
       vm.ResetDeadline(150s);
       cmd("DocClear(,1);");
       const bool god_input = std::string_view(probe.name) == "god-input";
