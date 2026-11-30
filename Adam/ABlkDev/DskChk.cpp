@@ -326,7 +326,8 @@ bool DrvMapAllocated(const uint8_t *bitmap,int64_t c,bool fat32)
 
 void DrvMapView(CDrv *dv,int64_t s,bool fat32)
 {
-  constexpr int64_t h=GR_HEIGHT-3*FONT_HEIGHT,w=(GR_WIDTH-FONT_WIDTH)<<1,l=w*h;
+  // HolyC evaluates the shift in GR_WIDTH-FONT_WIDTH<<1 before subtraction.
+  constexpr int64_t h=GR_HEIGHT-3*FONT_HEIGHT,w=GR_WIDTH-(FONT_WIDTH<<1),l=w*h;
   auto *dc=DCAliasCpp(nullptr,nullptr);
   if (!dc)
     return;
