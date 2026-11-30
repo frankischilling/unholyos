@@ -133,6 +133,7 @@ extern "C" bool DocFindCpp(CDoc *doc, int64_t start_line_num, const char *needle
 extern "C" bool DocAnchorFindCpp(CDoc *doc, const char *needle);
 void DocDelToEntry(CDoc &doc, CDocEntryBase *clear_entry, bool clear_holds);
 bool DocDelToNum(CDoc &doc, int64_t count);
+void DocBorderLstDraw(const CDoc &doc);
 CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
                        const CDocReadContext *context = nullptr);
 void DocDump(CDoc &doc, int64_t us_delay);
