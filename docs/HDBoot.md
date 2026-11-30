@@ -98,5 +98,33 @@ The guest installer can place the menu on a writable RedSea ATA volume.
 Installation and stage-size updates were verified on a scratch RedSea
 partition formatted by the pinned guest.
 
-The host build still supplies the partition boot record and kernel file
-for this test. `BootHDIns` and its in-guest rebuild remain open.
+## Guest partition boot installation
+
+`BootHDInsRecord('D')` installs the partition boot record using an
+existing `D:/Kernel.BIN.C`. It accepts writable ATA FAT32, ATA RedSea,
+and RAM RedSea volumes. It checks that the kernel has a valid TOSB
+header and a contiguous, allocated extent that fits below the relocated
+BIOS loader.
+
+This implements the record-writing stage of Terry A. Davis's
+`Adam/Opt/Boot/BootHDIns.HC::BootHDIns`. It writes the jump at bytes 0–2
+and the loader at bytes 90–509. The existing volume header and signature
+are preserved. As in the reference, the installer writes the primary
+record, leaving the FAT32 backup sector untouched. The installed loader
+uses the kernel file's absolute sector address and rounded-up sector
+count. The build step in the reference's `MakeAll` and the complete
+`BootHDIns` command remain open.
+
+`make test-partition-boot-install` clears the primary boot code in a
+scratch FAT32 image. It also formats a second scratch disk as RedSea and
+copies the kernel and startup files to it from the installer DVD. It
+checks the record and referenced kernel bytes on both disks, then boots
+each from the master menu without optical media. The same test patches
+a RAM RedSea volume and checks that missing and malformed kernel files
+leave the record intact.
+
+The pinned TempleOS guest also installed to an ATA RedSea partition and
+cold-booted from it under the same QEMU configuration. Both guests
+reached `D:/Home>` and ran `HDBootProbe.HC`. The filesystem record
+reported `IDE VOLUME 1 800 20422` on RedSea. The BIOS handoff, ATA ports,
+and installer DVD identity matched the FAT32 runs above.
