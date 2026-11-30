@@ -166,32 +166,49 @@ static bool CmpInsRegData(CHashTable *table)
                          reinterpret_cast<void *>(CmpSysExport("ins_reg")));
 }
 
-static bool CmpACDictData(CHashTable *table)
+static bool CmpACData(CHashTable *table, CHashClass *task)
 {
-  auto *cls = CmpKernelClass(table, "CAutoCompleteDictGlbls",
-                             sizeof(CAutoCompleteDictGlbls));
-  if (!cls)
+  auto *word = CmpKernelClass(table, "CHashAC", sizeof(CHashAC));
+  auto *state = CmpKernelClass(table, "CAutoCompleteGlbls", sizeof(CAutoCompleteGlbls));
+  auto *dict = CmpKernelClass(table, "CAutoCompleteDictGlbls",
+                              sizeof(CAutoCompleteDictGlbls));
+  auto *hash = FindType("CHash", table);
+  auto *ht = FindType("CHashTable", table);
+  if (!word || !state || !dict || !hash || !ht)
     return false;
+  word->base_class = hash;
   auto *heap = CurrentTask()->data_heap;
-  auto *i64 = FindType("I64", table), *u8 = FindType("U8", table);
+  auto *i32 = FindType("I32", table), *u32 = FindType("U32", table);
+  auto *i64 = FindType("I64", table), *ptr = FindType("U8", table) + 1;
   auto *boolean = FindType("Bool", table);
   const struct {
     const char *name;
-    CHashClass *type;
+    CHashClass *record, *type;
     size_t offset;
     int64_t count = 0;
   } members[]{
-      {"word_lst", u8 + 1, offsetof(CAutoCompleteDictGlbls, word_lst)},
-      {"word_lst_size", i64, offsetof(CAutoCompleteDictGlbls, word_lst_size)},
-      {"num_words", i64, offsetof(CAutoCompleteDictGlbls, num_words)},
-      {"num_fillins", i64, offsetof(CAutoCompleteDictGlbls, num_fillins)},
-      {"fillins", u8 + 1, offsetof(CAutoCompleteDictGlbls, fillins), ACD_FILLINS_NUM},
-      {"has_words", boolean, offsetof(CAutoCompleteDictGlbls, has_words)},
-      {"has_defs", boolean, offsetof(CAutoCompleteDictGlbls, has_defs)},
+      {"num", word, i32, offsetof(CHashAC, num)},
+      {"hits", word, u32, offsetof(CHashAC, hits)},
+      {"num_words", state, i64, offsetof(CAutoCompleteGlbls, num_words)},
+      {"hash_table", state, ht + 1, offsetof(CAutoCompleteGlbls, hash_table)},
+      {"cur_word", state, ptr, offsetof(CAutoCompleteGlbls, cur_word)},
+      {"flags", state, i64, offsetof(CAutoCompleteGlbls, flags)},
+      {"task", state, task + 1, offsetof(CAutoCompleteGlbls, task)},
+      {"partial_len", state, i64, offsetof(CAutoCompleteGlbls, partial_len)},
+      {"num_fillins", state, i64, offsetof(CAutoCompleteGlbls, num_fillins)},
+      {"fillin_hits", state, i64, offsetof(CAutoCompleteGlbls, fillin_hits), AC_FILLINS_NUM + 1},
+      {"fillin_matches", state, word + 1, offsetof(CAutoCompleteGlbls, fillin_matches), AC_FILLINS_NUM + 1},
+      {"word_lst", dict, ptr, offsetof(CAutoCompleteDictGlbls, word_lst)},
+      {"word_lst_size", dict, i64, offsetof(CAutoCompleteDictGlbls, word_lst_size)},
+      {"num_words", dict, i64, offsetof(CAutoCompleteDictGlbls, num_words)},
+      {"num_fillins", dict, i64, offsetof(CAutoCompleteDictGlbls, num_fillins)},
+      {"fillins", dict, ptr, offsetof(CAutoCompleteDictGlbls, fillins), ACD_FILLINS_NUM},
+      {"has_words", dict, boolean, offsetof(CAutoCompleteDictGlbls, has_words)},
+      {"has_defs", dict, boolean, offsetof(CAutoCompleteDictGlbls, has_defs)},
   };
   for (const auto &member : members) {
     auto *name = StrNew(member.name, heap);
-    auto *entry = name ? MemberAdd(*cls, name, *member.type, member.offset) : nullptr;
+    auto *entry = name ? MemberAdd(*member.record, name, *member.type, member.offset) : nullptr;
     if (!entry) {
       Free(name);
       return false;
@@ -207,7 +224,9 @@ static bool CmpACDictData(CHashTable *table)
       entry->size = member.type->size * member.count;
     }
   }
-  return CmpKernelGlobal(table, "acd", cls,
+  return CmpKernelGlobal(table, "ac", state,
+                         reinterpret_cast<void *>(CmpSysExport("ac"))) &&
+         CmpKernelGlobal(table, "acd", dict,
                          reinterpret_cast<void *>(CmpSysExport("acd")));
 }
 
@@ -1410,7 +1429,7 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
 
 bool CmpAdamRecords(CHashTable *table, CHashClass *task)
 {
-  return CmpACDictData(table) &&
+  return CmpACData(table, task) &&
          CmpTextData(table) &&
          CmpMouseData(table) && CmpPaletteData(table) && CmpDCData(table) &&
          CmpSpriteData(table) && CmpScrnCastData(table) && CmpMusicData(table) &&

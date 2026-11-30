@@ -1,5 +1,12 @@
 // Run in an ordinary terminal, using the inherited Adam source namespace.
 // No include of AMath.HC, AMem.HC or TaskRep.HC is needed.
+#assert sizeof(CHashAC)==32
+#assert sizeof(CAutoCompleteGlbls)==232
+#assert offset(CAutoCompleteGlbls.hash_table)==8
+#assert offset(CAutoCompleteGlbls.fillin_hits)==56
+#assert offset(CAutoCompleteGlbls.fillin_matches)==144
+#assert AC_FILLINS_NUM==10 && CH_CTRLS==0x13 && CH_SHIFT_SPACE==0x1F
+
 I64 adam_startup_options=0;
 if (!Option(OPTf_NO_REG_VAR,ON) && GetOption(OPTf_NO_REG_VAR))
   adam_startup_options|=1;
@@ -36,6 +43,8 @@ U0 AdamStartupProbe()
   CTask *child;
   CDoc *doc=DocNew,*saved=Fs->put_doc;
   U8 *report,*link,*p;
+  CHashAC word;
+  CAutoCompleteGlbls matches;
   Bool old_raw=Raw(FALSE);
   if (adam_startup_options==3 && AdamStartupStack(4)==42 &&
       !(stack_fun->used_reg_mask & 0xF000)) res|=1;
@@ -87,6 +96,15 @@ U0 AdamStartupProbe()
   DocDel(doc);
   if (!TaskValidate(child)) res|=128;
   else Kill(child);
+  word.type=HTT_WORD;
+  word.num=-2;
+  word.hits=0xFEDCBA98;
+  matches.fillin_hits[AC_FILLINS_NUM]=word.hits;
+  matches.fillin_matches[AC_FILLINS_NUM]=&word;
+  if (&ac && matches.fillin_hits[AC_FILLINS_NUM]==0xFEDCBA98 &&
+      matches.fillin_matches[AC_FILLINS_NUM]->type==HTT_WORD &&
+      matches.fillin_matches[AC_FILLINS_NUM]->num==-2 &&
+      matches.fillin_matches[AC_FILLINS_NUM]->hits==0xFEDCBA98) res|=256;
   "Adam startup %X\n",res;
 }
 

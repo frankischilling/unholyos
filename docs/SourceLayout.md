@@ -2980,6 +2980,11 @@ pointer so `AutoComplete(ON)` can start another pane after shutdown.
 `ACHashAdd` in `ACInit.HC`. It walks the requested text-file mask in
 cluster order, indexes case-sensitive words from expanded file contents,
 and counts repeated words in the 32-byte `CHashAC` records.
+The kernel publishes `ac` from `Kernel/KGlbls.cpp`, following `KernelC.HH`.
+Both the bootstrap compiler and the original `ACInit.HC` use that shared
+state, including its hash table and the two 11-element fill-in lists.
+The bootstrap namespace also supplies the `KernelA.HH` control character
+definitions when an inherited task compiles `Doc/EdPullDown.DD`.
 `HomeSys.cpp` runs the reference startup mask after queuing `Once` on
 media that include `Doc/StandBy.DD.Z`. The regular boot image lets the
 user start the pane and choose a file mask with `ACInit(mask)`.
