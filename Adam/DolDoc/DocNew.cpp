@@ -100,6 +100,20 @@ static size_t DocEntryPayload(CDocEntryBase &base, bool discard)
   return bytes;
 }
 
+void DocUndoDel(CDocUndo *undo)
+{
+  Free(undo->body);
+  Free(undo);
+}
+
+void DocUndoCntSet(CDoc &doc)
+{
+  CDocLock lock(doc);
+  doc.undo_cnt = 0;
+  for (auto *undo = doc.undo_head.next; undo != &doc.undo_head; undo = undo->next)
+    doc.undo_cnt++;
+}
+
 CDocEntryBase *DocEntryCopy(CDoc &doc, const CDocEntryBase &entry)
 {
   auto *copy =
@@ -249,8 +263,7 @@ void DocRst(CDoc &doc, bool is_old)
       DocEntryDel(doc, *doc.head.next);
     for (auto *undo = doc.undo_head.next; undo != &doc.undo_head;) {
       auto *next = undo->next;
-      Free(undo->body);
-      Free(undo);
+      DocUndoDel(undo);
       undo = next;
     }
     while (doc.bin_head.next != &doc.bin_head)

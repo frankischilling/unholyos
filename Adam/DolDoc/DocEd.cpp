@@ -39,6 +39,16 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
     WinMaxCpp(task);
   bool unlock = DocLock(*doc);
   doc->win_task = task;
+  if (doc->flags & DOCF_ALLOW_UNDO) {
+    auto *base = DocPrintCpp(border,
+        "$CM+BY+LX+NC,1,1$$DA+BD+RD-TRM,RT=U32,A=\"Undo:%%03d\"$\n",
+        0, nullptr);
+    if (base && base->Type() == DOCT_DATA) {
+      auto &entry = *reinterpret_cast<CDocEntry *>(base);
+      entry.data = reinterpret_cast<uint8_t *>(&doc->undo_cnt);
+      DocDataFmt(*border, entry);
+    }
+  }
   if (task->title_src != 1) { // TTS_LOCKED_CONST
     task->title_src = 3; // TTS_ED_FILENAME
     MemCpy(task->task_title, doc->filename.name, sizeof(task->task_title) - 1);

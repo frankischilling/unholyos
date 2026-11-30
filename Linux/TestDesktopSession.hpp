@@ -10,7 +10,8 @@ inline void CCharacterGraphicsTest::RunDesktop()
         desktop == CDesktopTest::SpriteCode || desktop == CDesktopTest::HostDisc ||
                 desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
                 desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
-                desktop == CDesktopTest::DocMacro || desktop == CDesktopTest::DocFind
+                desktop == CDesktopTest::DocMacro || desktop == CDesktopTest::DocFind ||
+                desktop == CDesktopTest::DocUndo
             ? 25s : 12s);
     if (desktop == CDesktopTest::SpriteCode) {
       // The install prompt can open behind the other terminal.
@@ -997,6 +998,10 @@ inline void CCharacterGraphicsTest::RunDesktop()
   }
   if (desktop == CDesktopTest::RevFile) {
     RunRevFile();
+    return;
+  }
+  if (desktop == CDesktopTest::DocUndo) {
+    RunDocUndo();
     return;
   }
   if (desktop == CDesktopTest::DocFind) {

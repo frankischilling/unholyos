@@ -484,6 +484,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CDocEntryBase",
                                        "CDocEntry",
                                        "CDocBin",
+                                       "CDocUndo",
                                        "CEdFileName",
                                        "CEdFindText",
                                        "CEdLineGoTo",
@@ -579,7 +580,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 135);
+  static_assert(class_count == 136);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -652,6 +653,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 304, "Startup find form has the wrong size");
           if (name == "CEdLineGoTo")
             Check(block[8] == 8, "Startup line form has the wrong size");
+          if (name == "CDocUndo")
+            Check(block[8] == 48, "Startup undo record has the wrong size");
           if (name == "CDbgInfo")
             Check(block[8] == 12, "Startup CDbgInfo record has the wrong size");
           if (name == "CTaskStk")
