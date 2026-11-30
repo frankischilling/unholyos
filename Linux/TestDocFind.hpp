@@ -85,24 +85,34 @@ inline void CCharacterGraphicsTest::RunDocFind()
   key("esc");
   wait_text(prompt);
 
+  if (!reference) {
+    enter_setup(R"(ExeFile("::/DocFindProbe.HC");)");
+    wait_text("DFR 4 blue blue redder");
+    wait_text("DFS 1 hello red blue");
+    wait_text("DFB 93 91");
+    std::cout << "DolDoc search, replace, filter and cursor checks passed\n";
+    return;
+  }
   cmd("CDoc *fa=DocNew;I64 df_count;0;");
   cmd(R"(DocPrint(fa,"red RED redder\nred red\n");DocTop(fa);0;)");
   cmd("DocRecalc(fa);EdSelAll(fa,TRUE);0;");
   cmd(R"(df_count=EdReplace(fa,"red","blue",TRUE,FALSE,TRUE);0;)");
   cmd(R"(U8 *ft=DocScanLine(fa,fa->head.next);0;)");
-  cmd(R"("DFR %d %s\n",df_count,ft;0;)");
+  enter_setup(R"("DFR %d %s\n",df_count,ft;)");
   wait_text("DFR 4 blue blue redder");
 
   cmd("DocRst(fa,TRUE);0;");
   cmd(R"(DocPrint(fa,"hello red red");DocTop(fa);DocRecalc(fa);0;)");
   cmd(R"(DocFind(fa,I64_MIN,"red",1);EdCursorRight(fa);0;)");
   cmd(R"(df_count=EdReplace(fa,"red","blue",FALSE);0;)");
-  cmd(R"(ft=DocScanLine(fa,fa->head.next);"DFS %d %s\n",df_count,ft;0;)");
+  cmd("ft=DocScanLine(fa,fa->head.next);0;");
+  enter_setup(R"("DFS %d %s\n",df_count,ft;)");
   wait_text("DFS 1 hello red blue");
 
   cmd(R"(DocRst(fa,TRUE);DocPrint(fa,"a[{x}]z");DocTop(fa);DocRecalc(fa);0;)");
   cmd(R"(EdCursorRight(fa);EdFindPaired(fa,'[',']',TRUE);I64 fc=EdCurU8(fa);0;)");
-  cmd(R"(EdFindPaired(fa,']','[',FALSE);"DFB %d %d\n",fc,EdCurU8(fa);0;)");
+  cmd("EdFindPaired(fa,']','[',FALSE);0;");
+  enter_setup(R"("DFB %d %d\n",fc,EdCurU8(fa);)");
   wait_text("DFB 93 91");
   std::cout << "DolDoc search, replace, filter and cursor checks passed\n";
 }

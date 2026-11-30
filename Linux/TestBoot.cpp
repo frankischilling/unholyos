@@ -319,7 +319,10 @@ int main(int argc, char **argv)
     const fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
     try {
       fs::create_directories(dir);
-      if (!reference && progress) {
+      if (!reference && doc_find) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocFindProbe.HC",
+                              "DocFindProbe.HC");
+      } else if (!reference && progress) {
         VerifyHostModuleMedia(argv[3], "Demo/Progress.HC", "Progress.HC", "Demo");
       } else if (!reference && doc_graphics) {
         VerifyHostModuleMedia(argv[3], "Demo/Graphics/Doodle.HC", "Doodle.HC", "Demo/Graphics");

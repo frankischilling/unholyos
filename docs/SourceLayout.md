@@ -2824,7 +2824,8 @@ before leaving the editor. `GodBible.cpp` uses the same tag search for verse
 links, as in `Adam/God/GodBible.HC`. Run `make test-doc-find` for the
 editor and HolyC checks in a 512 MiB PC VM with one `qemu64` CPU. Run
 `build/Linux/TestBoot --doc-find-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO`
-to drive the same checks on TempleOS.
+to drive the same checks on TempleOS. `DocExports.inc` supplies the
+editor entries in `Kernel/KLoad.cpp` in their existing order.
 `DocTerm.cpp` opens file links through the reference left-click
 callback. `DocLink.cpp` evaluates the HolyC expression in an `AD:` link
 and passes the address and byte count to `SrcEdLink`. Raw-mode editing,
