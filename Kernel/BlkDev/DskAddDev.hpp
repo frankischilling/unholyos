@@ -45,3 +45,10 @@ bool ATARepartition(CBlkDev &bd, const CATAPartitionTable *tables,
                     size_t table_count, size_t partition_count);
 bool ATAPartitionInit(CDrv &dv, uint16_t fs_type);
 bool MBRFAT32Type(uint8_t type);
+
+inline bool BlkDevSameController(const CBlkDev &bd,const CBlkDev &other)
+{
+  return bd.base0==other.base0 &&
+         (bd.type==BDT_ATA || bd.type==BDT_ATAPI) &&
+         (other.type==BDT_ATA || other.type==BDT_ATAPI);
+}

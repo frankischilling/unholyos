@@ -108,6 +108,18 @@ static int TestMount(int argc, char **argv, bool reference)
         const auto optical = test.visible(test.wait_text("DVD 1 DONE"));
         std::ofstream(run / "optical.txt") << optical;
 
+        test.cmd("CBlkDev *il=Let2BlkDev(':');");
+        test.cmd("CBlkDev *im=BlkDevNextFreeSlot('Y',BDT_ATAPI);");
+        test.cmd("im->base0=il->base0;im->unit=il->unit;");
+        test.cmd(R"("IO attached %d\n",BlkDevAdd(im,,FALSE,FALSE);)");
+        test.wait_text("attached 1");
+        test.cmd("Bool pl=BlkDevLock(il),pa=BlkDevLock(im);");
+        test.cmd(R"("IO lock %d %d %d\n",im->lock_fwding==il,pl,pa;)");
+        const auto locked = test.visible(test.wait_text("lock 1 1 0"));
+        std::ofstream(run / "controller-lock.txt") << locked;
+        test.cmd("if (pa) BlkDevUnlock(im); if (pl) BlkDevUnlock(il);");
+        test.cmd("Unmount('Y');");
+
         test.cmd(
             R"(DocClear(,1);blkdev.boot_drv_let='C';"Mount write %02X DONE\n",Mount;)");
         test.wait_text("to exit):");

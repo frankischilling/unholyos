@@ -29,8 +29,7 @@ static void BlkDevShareController(CBlkDev &bd)
   for (size_t i=0;i<BLKDEVS_NUM;i++) {
     auto *other=&blkdev.blkdevs[i];
     if (other!=&bd && other->bd_signature==BD_SIGNATURE_VAL &&
-        (other->type==BDT_ATA || other->type==BDT_ATAPI) &&
-        other->base0==bd.base0 && other->base1==bd.base1) {
+        BlkDevSameController(bd,*other)) {
       bd.lock_fwding=BlkDevLockTarget(other);
       break;
     }

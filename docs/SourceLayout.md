@@ -1344,6 +1344,9 @@ For an occupied letter, `make_free` remounts the same physical ATA
 device. The rewrite keeps unrelated devices at their existing letters.
 ATAPI registration starts with the reference `FSt_ISO9660` marker and
 zero size. Reading a supported RedSea disc initializes the drive.
+`DskAddDev.HC::BlkDevLockFwdingSet` groups ATA and ATAPI devices by
+command port. An ATAPI alias registered with control port zero shares the
+same controller lock as a device registered with an explicit control port.
 The generated `GetBaseUnit` call probes for the boot disc before
 prompting for ports. The guest build configuration and its
 `CFG_DONT_PROBE` option still need a native build path.
