@@ -62,7 +62,7 @@ RedSea RAM drive.
 
 `make test-user-terminal` also checks cursor movement through earlier
 terminal lines. It opens `GetStr` with two lines of text, presses Up
-twice, and checks where the typed character lands in the earlier output.
+twice, and checks that typing changes the earlier output.
 
 To compare redraws, boot each ISO with the same QEMU settings. In a
 maximized terminal with AutoComplete off, clear the document and fill

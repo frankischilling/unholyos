@@ -212,7 +212,8 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     key("up");
     key("up");
     type("x");
-    const std::regex earlier_line(R"([0-9]+\.[0-9]{6}xs)");
+    // TempleOS can land on the first text line or on the earlier timing line.
+    const std::regex earlier_line(R"(xFirst cursor line|[0-9]+\.[0-9]{6}xs)");
     wait([&](const Cells &cells) {
       return std::regex_search(visible(cells),earlier_line);
     }, "Up Arrow did not move the cursor into the earlier terminal output");
