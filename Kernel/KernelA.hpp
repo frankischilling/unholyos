@@ -1658,8 +1658,8 @@ struct CAutoCompleteGlbls
   CHashAC *fillin_matches[AC_FILLINS_NUM + 1];
 };
 
-static_assert(sizeof(CAutoCompleteGlbls) == 232 &&
-              offsetof(CAutoCompleteGlbls, task) == 32);
+static_assert(sizeof(CAutoCompleteGlbls) == 232 && offsetof(CAutoCompleteGlbls, hash_table) == 8 &&
+              offsetof(CAutoCompleteGlbls, task) == 32 && offsetof(CAutoCompleteGlbls, fillin_matches) == 144);
 
 constexpr int64_t ACD_BLK_SIZE = 0x4000, ACD_FILLINS_NUM = 10;
 constexpr int64_t ACD_H1 = 0, ACD_H1_END = 1, ACD_DEF = 2, ACD_DEF_END = 3,

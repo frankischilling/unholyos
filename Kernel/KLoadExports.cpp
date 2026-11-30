@@ -361,6 +361,7 @@ bool LoadKernel(CTask &task)
       {"mon_start_days2", reinterpret_cast<uintptr_t>(mon_start_days2)},
       {"kbd", reinterpret_cast<uintptr_t>(&kbd)},
       {"keydev", reinterpret_cast<uintptr_t>(&keydev)},
+      {"ac", reinterpret_cast<uintptr_t>(&ac)},
       {"acd", reinterpret_cast<uintptr_t>(&acd)},
       {"text", reinterpret_cast<uintptr_t>(&text)},
       {"ms", reinterpret_cast<uintptr_t>(&ms)},

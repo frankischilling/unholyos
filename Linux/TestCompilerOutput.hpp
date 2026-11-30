@@ -310,7 +310,7 @@ constexpr CTextProbe adam_task_aot_probes[]{
 
 constexpr CTextProbe adam_startup_probes[]{
     {"adam-startup","/AdamStartupProbe.HC","","Adam startup ","Adam startup ",
-     "Adam startup FF\n",{},true}};
+     "Adam startup 1FF\n",{},true}};
 
 constexpr CTextProbe doc_tree_probes[]{
     {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",
