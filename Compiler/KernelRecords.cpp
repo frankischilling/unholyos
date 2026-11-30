@@ -721,7 +721,8 @@ static bool CmpDirData(CHashTable *table)
   auto *arc = CmpKernelClass(table, "CArcCompress", sizeof(CArcCompress));
   auto *prt = CmpKernelClass(table, "CMBRPrt", sizeof(CMBRPrt));
   auto *mbr = CmpKernelClass(table, "CMasterBoot", sizeof(CMasterBoot));
-  if (!cache || !free_lst || !arc || !prt || !mbr) return false;
+  auto *ata_rep = CmpKernelClass(table, "CATARep", sizeof(CATARep));
+  if (!cache || !free_lst || !arc || !prt || !mbr || !ata_rep) return false;
   if (!entry || !context || !drive || !bd || !file || !glbls)
     return false;
   auto *heap = CurrentTask()->data_heap;
@@ -748,6 +749,13 @@ static bool CmpDirData(CHashTable *table)
       {"zero", mbr, u16, offsetof(CMasterBoot, zero)},
       {"p", mbr, prt, offsetof(CMasterBoot, p), 4},
       {"signature", mbr, u16, offsetof(CMasterBoot, signature)},
+      {"next", ata_rep, ata_rep + 1, offsetof(CATARep, next)},
+      {"num", ata_rep, i64, offsetof(CATARep, num)},
+      {"type", ata_rep, i64, offsetof(CATARep, type)},
+      {"base0", ata_rep, i64, offsetof(CATARep, base0)},
+      {"base1", ata_rep, i64, offsetof(CATARep, base1)},
+      {"unit", ata_rep, i64, offsetof(CATARep, unit)},
+      {"irq", ata_rep, i64, offsetof(CATARep, irq)},
       {"next", entry, entry + 1, offsetof(CDirEntry, next)},
       {"parent", entry, entry + 1, offsetof(CDirEntry, parent)},
       {"sub", entry, entry + 1, offsetof(CDirEntry, sub)},
