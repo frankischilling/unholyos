@@ -1,11 +1,25 @@
 #include "DolDoc.hpp"
 
+extern "C" int64_t EdCurU8Cpp(CDoc *doc)
+{
+  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
+    return -1;
+  CDocLock lock(*doc);
+  const auto &entry = *doc->cur_entry;
+  if (entry.Type() == DOCT_TEXT && entry.tag &&
+      doc->cur_col >= int64_t(entry.min_col) && doc->cur_col < int64_t(entry.max_col))
+    return uint8_t(entry.tag[doc->cur_col]);
+  if (entry.Type() == DOCT_TAB)
+    return '\t';
+  if (entry.Type() == DOCT_NEW_LINE || entry.Type() == DOCT_SOFT_NEW_LINE)
+    return '\n';
+  return -1;
+}
+
 static bool IsEditableText(const CDocEntryBase &entry)
 {
-  constexpr auto dont_edit = DOCEF_DEFINE | DOCEF_HTML_LINK | DOCEF_AUX_STR |
-                             DOCEF_BIN_PTR_LINK | (1ull << 14) | DOCEF_TAG_CB;
   return entry.Type() == DOCT_TEXT && entry.tag &&
-         !(entry.de_flags & dont_edit);
+         !(entry.de_flags & DOCEG_DONT_EDIT);
 }
 
 static CDocEntryBase *EdSplitTag(CDoc &doc, CDocEntryBase &entry, uint32_t col)
@@ -27,6 +41,22 @@ static CDocEntryBase *EdSplitTag(CDoc &doc, CDocEntryBase &entry, uint32_t col)
   entry.max_col = col;
   DocEntryInsert(*suffix, *entry.next);
   return suffix;
+}
+
+extern "C" void EdCursorLeftCpp(CDoc *doc, int64_t sc)
+{
+  if (doc && doc->doc_signature == DOC_SIGNATURE_VAL) {
+    CDocLock lock(*doc);
+    EdCursorLeft(*doc, sc);
+  }
+}
+
+extern "C" void EdCursorRightCpp(CDoc *doc, int64_t sc)
+{
+  if (doc && doc->doc_signature == DOC_SIGNATURE_VAL) {
+    CDocLock lock(*doc);
+    EdCursorRight(*doc, sc);
+  }
 }
 
 static void EdSelect(CDocEntryBase &entry, int64_t sc)

@@ -132,27 +132,6 @@ extern "C" void BookLinesCpp(CDoc *doc_out, int64_t start, int64_t lines,
     }
 }
 
-// EdFindNext's forward, case-sensitive scan for a fresh plain-text document.
-static void BibleFindNext(CDoc &doc, const char *verse)
-{
-  auto *start = doc.cur_entry;
-  auto *entry = start;
-  do {
-    if (entry != &doc.head && entry->Type() == DOCT_TEXT && entry->tag) {
-      auto col = entry == start ? doc.cur_col + 1 : entry->min_col;
-      if (col < entry->max_col)
-        if (auto *found = StrFindCpp(verse, entry->tag + col, 0)) {
-          doc.cur_entry = entry;
-          auto at = found - entry->tag;
-          doc.cur_col = at < entry->max_col ? at : entry->max_col - 1;
-          DocCenterCpp(&doc, RECALCt_NORMAL);
-          return;
-        }
-    }
-    entry = entry->next;
-  } while (entry != start);
-}
-
 extern "C" void BibleVerseCpp(CDoc *doc_out, const char *verse, int64_t lines)
 {
   if (!doc_out)
@@ -176,8 +155,12 @@ extern "C" void BibleVerseCpp(CDoc *doc_out, const char *verse, int64_t lines)
       const auto start =
           Str2I64Cpp(DefineSubCpp(i, "ST_BIBLE_BOOK_LINES"), 10, nullptr);
       DocGoToLineCpp(doc_in, start);
-      if (*needle)
-        BibleFindNext(*doc_in, needle);
+      auto &find = *doc_in->find_replace;
+      const auto len = StrLen(needle);
+      if (len && len < sizeof(find.find_text)) {
+        MemCpy(find.find_text, needle, len + 1);
+        EdFindNextCpp(doc_in);
+      }
       BiblePutLines(doc_out, doc_in, lines);
       DocDelCpp(doc_in);
     }

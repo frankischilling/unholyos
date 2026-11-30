@@ -21,6 +21,8 @@ GLOBAL DitherColorDrawItHC,DitherColor2HC,PopUpColorDitherHC
 GLOBAL PopUp1HC,PopUp2HC,PopUpOkHC,PopUpCancelOkHC
 GLOBAL EdHC,PopUpEdHC,EdLeftClickLinkHC,DocEntryLinkHC,EdLinkCvtHC
 GLOBAL DocFindHC,DocGoToLineHC,DocAnchorFindHC,DocCenterHC,DocCollapseHC
+GLOBAL EdCurU8HC,EdCursorLeftHC,EdCursorRightHC,EdFindNextHC,EdSelAllHC
+GLOBAL EdFindPairedHC,EdGoToFunHC,EdSelFunHC,EdReplaceHC
 GLOBAL GetI64HC,GetF64HC,GetDateHC
 GLOBAL _HASH_ADD,_HASH_ADD_AFTER,_HASH_FIND,_HASH_SINGLE_TABLE_FIND
 GLOBAL _HASH_REM_DEL,HashValHC,HashDelHC,HashTableDelHC,HashSrcFileSetHC,SysSymImportsResolveHC
@@ -456,6 +458,8 @@ EXTERN DitherColorDrawItCpp,DitherColor2Cpp,PopUpColorDitherCpp
 EXTERN PopUp1Cpp,PopUp2Cpp,PopUpOkCpp,PopUpCancelOkCpp
 EXTERN EdCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkCpp,EdLinkCvtCpp
 EXTERN DocFindCpp,DocGoToLineCpp,DocAnchorFindCpp,DocCenterCpp,DocCollapseCpp
+EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp,EdFindNextCpp,EdSelAllCpp
+EXTERN EdFindPairedCpp,EdGoToFunCpp,EdSelFunCpp,EdReplaceCpp
 EXTERN GetI64Cpp,GetF64Cpp,GetDateCpp
 EXTERN FileWriteCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadCpp,BlkWriteCpp
 EXTERN FmtCpp
@@ -1036,6 +1040,15 @@ HOLYC_CPP DocEntryLinkHC,DocEntryLinkCpp,2
 HOLYC_CPP EdLinkCvtHC,EdLinkCvtCpp,5
 HOLYC_CPP DocGoToLineHC,DocGoToLineCpp,2,1
 HOLYC_CPP DocFindHC,DocFindCpp,4,1
+HOLYC_CPP EdCurU8HC,EdCurU8Cpp,1
+HOLYC_CPP EdCursorLeftHC,EdCursorLeftCpp,2
+HOLYC_CPP EdCursorRightHC,EdCursorRightCpp,2
+HOLYC_CPP EdFindNextHC,EdFindNextCpp,1
+HOLYC_CPP EdSelAllHC,EdSelAllCpp,2
+HOLYC_CPP EdFindPairedHC,EdFindPairedCpp,5,1
+HOLYC_CPP EdGoToFunHC,EdGoToFunCpp,3,1
+HOLYC_CPP EdSelFunHC,EdSelFunCpp,2
+HOLYC_CPP EdReplaceHC,EdReplaceCpp,6
 HOLYC_CPP DocAnchorFindHC,DocAnchorFindCpp,2,1
 HOLYC_CPP DocFormFwdHC,DocFormFwdCpp,2
 HOLYC_CPP DocFormBwdHC,DocFormBwdCpp,2

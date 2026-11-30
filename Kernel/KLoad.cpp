@@ -279,6 +279,8 @@ void DocReadHC(), DocTypeHC(), TypeHC();
 void KeyMapHC(),TipOfDayHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
 void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineDownHC();
+void EdCurU8HC(), EdCursorLeftHC(), EdCursorRightHC(), EdFindNextHC(), EdSelAllHC();
+void EdFindPairedHC(), EdGoToFunHC(), EdSelFunHC(), EdReplaceHC();
 void SysMacroStripKeyHC(), SysMacro2StrHC(), PlaySysMacroHC(), EdInsCapturedMacroHC(),
     PopUpMacroMenuHC(), MacroTaskHC(), EdMacroUtilHC();
 void DocTreeWriteHC(), DocTreeAppendHC(), DocTreeFWriteHC(), DocTreeFAppendHC();
@@ -1270,17 +1272,7 @@ bool LoadKernel(CTask &task)
       {"PopUpOk", reinterpret_cast<uintptr_t>(PopUpOkHC)},
       {"PopUpCancelOk", reinterpret_cast<uintptr_t>(PopUpCancelOkHC)},
       {"PopUpForm", reinterpret_cast<uintptr_t>(PopUpFormHC)},
-      {"DocEd", reinterpret_cast<uintptr_t>(DocEdHC)},
-      {"Ed", reinterpret_cast<uintptr_t>(EdHC)},
-      {"PopUpEd", reinterpret_cast<uintptr_t>(PopUpEdHC)},
-      {"DocEntryLink", reinterpret_cast<uintptr_t>(DocEntryLinkHC)},
-      {"EdLinkCvt", reinterpret_cast<uintptr_t>(EdLinkCvtHC)},
-      {"DocGoToLine", reinterpret_cast<uintptr_t>(DocGoToLineHC)},
-      {"DocFind", reinterpret_cast<uintptr_t>(DocFindHC)},
-      {"DocAnchorFind", reinterpret_cast<uintptr_t>(DocAnchorFindHC)},
-      {"DocFormFwd", reinterpret_cast<uintptr_t>(DocFormFwdHC)},
-      {"DocFormBwd", reinterpret_cast<uintptr_t>(DocFormBwdHC)},
-      {"View", reinterpret_cast<uintptr_t>(ViewHC)},
+#include "../Adam/DolDoc/DocExports.inc"
       {"HomeSet", reinterpret_cast<uintptr_t>(HomeSetHC)},
       {"ToUpper", reinterpret_cast<uintptr_t>(ToUpperHC)},
       {"FileWrite", reinterpret_cast<uintptr_t>(FileWriteHC)},

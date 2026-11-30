@@ -3,30 +3,46 @@
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
+static void EdUndoFilter(CDoc &doc)
+{
+  CDocLock lock(doc);
+  for (auto *doc_e = doc.head.next; doc_e != &doc.head; doc_e = doc_e->next)
+    doc_e->de_flags &= ~DOCEF_FILTER_SKIP;
+  doc.find_replace->filter_lines = 0;
+}
+
 extern "C" int64_t DocGetKeyCpp(int64_t *sc)
 {
   int64_t ch, scan_code;
   auto *task = CurrentTask();
-  const bool old_key_desc =
-      __atomic_fetch_and(&task->win_inhibit, ~WIF_SELF_KEY_DESC, __ATOMIC_RELAXED) &
-      WIF_SELF_KEY_DESC;
-  do {
-    ch = GetKeyCpp(&scan_code, true, false);
-  } while (scan_code & SCF_KEY_DESC);
-  if (old_key_desc)
-    __atomic_fetch_or(&task->win_inhibit, WIF_SELF_KEY_DESC, __ATOMIC_RELAXED);
-  else
-    __atomic_fetch_and(&task->win_inhibit, ~WIF_SELF_KEY_DESC, __ATOMIC_RELAXED);
-  if (auto *doc = DocPut(); doc && DocRecalc(*doc)) {
-    auto *task = doc->win_task;
-    if (doc->y < doc->top_line_num)
-      doc->top_line_num = doc->y;
-    else if (task->win_height && doc->y >= doc->top_line_num + task->win_height)
-      doc->top_line_num = doc->y - task->win_height + 1;
-    if (doc->x < doc->line_start_col)
-      doc->line_start_col = doc->x;
-    else if (task->win_width && doc->x >= doc->line_start_col + task->win_width)
-      doc->line_start_col = doc->x - task->win_width + 1;
+  for (;;) {
+    const bool old_key_desc =
+        __atomic_fetch_and(&task->win_inhibit, ~WIF_SELF_KEY_DESC, __ATOMIC_RELAXED) &
+        WIF_SELF_KEY_DESC;
+    do {
+      ch = GetKeyCpp(&scan_code, true, false);
+    } while (scan_code & SCF_KEY_DESC);
+    if (old_key_desc)
+      __atomic_fetch_or(&task->win_inhibit, WIF_SELF_KEY_DESC, __ATOMIC_RELAXED);
+    else
+      __atomic_fetch_and(&task->win_inhibit, ~WIF_SELF_KEY_DESC, __ATOMIC_RELAXED);
+
+    auto *doc = DocPut();
+    if (doc && DocRecalc(*doc)) {
+      auto *win_task = doc->win_task;
+      if (doc->y < doc->top_line_num)
+        doc->top_line_num = doc->y;
+      else if (win_task->win_height && doc->y >= doc->top_line_num + win_task->win_height)
+        doc->top_line_num = doc->y - win_task->win_height + 1;
+      if (doc->x < doc->line_start_col)
+        doc->line_start_col = doc->x;
+      else if (win_task->win_width && doc->x >= doc->line_start_col + win_task->win_width)
+        doc->line_start_col = doc->x - win_task->win_width + 1;
+    }
+    if ((ch == CH_ESC || ch == CH_SHIFT_ESC) && doc && doc->find_replace->filter_lines)
+      EdUndoFilter(*doc);
+    else
+      break;
   }
   if (sc)
     *sc = scan_code;

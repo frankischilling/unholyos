@@ -51,31 +51,40 @@ static void DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, bool same_win)
   }
 }
 
-static CDocEntryBase *DocSplitTag(CDoc &doc, CDocEntryBase &entry, size_t i)
+CDocEntryBase *DocSplitTag(CDoc &doc, CDocEntryBase &entry, int64_t col,
+                           uint32_t type)
 {
-  auto *suffix = DocEntryNewBase(doc, entry.type, entry.de_flags);
-  auto *newline = DocEntryNewBase(
-      doc, DOCT_SOFT_NEW_LINE | (entry.type & 0xFFFFFF00),
-      entry.de_flags & ~DOCEF_TAG);
-  auto *heap = MemTaskHeap(doc.mem_task);
-  auto *tail = suffix ? StrNew(entry.tag + i, heap) : nullptr;
-  if (!suffix || !newline || !tail) {
-    Free(tail);
-    Free(suffix);
-    Free(newline);
+  const bool text = entry.Type() == DOCT_TEXT && entry.tag && col > 0;
+  auto &prev = text ? entry : *entry.last;
+  // The inserted entry owns no tag or optional entry payload.
+  const auto flags = prev.de_flags & DOCG_PLAIN_ENTRY & ~DOCEF_TAG;
+  auto *split = DocEntryNewBase(doc, type | (prev.type & 0xFFFFFF00), flags);
+  if (!split)
     return nullptr;
+  if (text && uint64_t(col) < StrLen(entry.tag)) {
+    auto *suffix = DocEntryCopy(doc, entry);
+    if (!suffix) {
+      Free(split);
+      return nullptr;
+    }
+    for (size_t i = 0; (suffix->tag[i] = suffix->tag[i + col]); i++) {
+    }
+    suffix->min_col = 0;
+    suffix->max_col = StrLen(suffix->tag);
+    entry.tag[col] = 0;
+    entry.max_col = col;
+    DocEntryInsert(*suffix, *entry.next);
+    if (doc.cur_entry == &entry && doc.cur_col >= col) {
+      doc.cur_entry = suffix;
+      doc.cur_col -= col;
+    }
   }
-  suffix->tag = tail;
-  suffix->max_col = StrLen(tail);
-  entry.tag[i] = 0;
-  entry.max_col = i;
-  DocEntryInsert(*suffix, *entry.next);
-  DocEntryInsert(*newline, *suffix);
-  if (doc.cur_entry == &entry && doc.cur_col >= int64_t(i)) {
-    doc.cur_entry = suffix;
-    doc.cur_col -= i;
-  }
-  return newline;
+  split->x = entry.x + col;
+  split->y = entry.y;
+  split->page_line_num = prev.page_line_num;
+  split->settings = prev.settings;
+  DocEntryInsert(*split, *prev.next);
+  return split;
 }
 
 static CDocEntryBase *DocWordWrapAdd(CDoc &doc, CDocEntryBase &entry,
@@ -95,7 +104,7 @@ static CDocEntryBase *DocWordWrapAdd(CDoc &doc, CDocEntryBase &entry,
           i = j + 1;
           break;
         }
-      if (i > 0 && i < len && DocSplitTag(doc, entry, i)) {
+      if (i > 0 && i < len && DocSplitTag(doc, entry, i, DOCT_SOFT_NEW_LINE)) {
         len = i;
         return nullptr;
       }

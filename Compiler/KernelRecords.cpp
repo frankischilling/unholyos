@@ -1,5 +1,6 @@
 #include "../Kernel/Compress.hpp"
 #include "../Kernel/KernelB.hpp"
+#include "../Adam/DolDoc/DolDoc.hpp"
 #include "CompilerA.hpp"
 #include "CompilerB.hpp"
 #include "RuntimeHeaders.hpp"
@@ -322,19 +323,24 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
   auto *entry = CmpKernelClass(table, "CDocEntry", sizeof(CDocEntry));
   auto *bin = CmpKernelClass(table, "CDocBin", sizeof(CDocBin));
   auto *filename = CmpKernelClass(table, "CEdFileName", sizeof(CEdFileName));
-  if (!doc || !base || !entry || !bin || !filename)
+  auto *find = CmpKernelClass(table, "CEdFindText", sizeof(CEdFindText));
+  auto *gtl = CmpKernelClass(table, "CEdLineGoTo", sizeof(CEdLineGoTo));
+  if (!doc || !base || !entry || !bin || !filename || !find || !gtl)
     return false;
   auto *i32 = FindType("I32", table);
   auto *i64 = FindType("I64", table);
   auto *u64 = FindType("U64", table);
   auto *u8 = FindType("U8", table);
   auto *u8ptr = u8 + 1;
+  auto *boolean = FindType("Bool", table);
+  auto *u32 = FindType("U32", table);
   auto *heap = CurrentTask()->data_heap;
   const struct
   {
     const char *name;
     CHashClass *record, *type;
     size_t offset, count = 0;
+    const char *format = nullptr;
   } members[]{
       {"head", doc, base, offsetof(CDoc, head)},
       {"flags", doc, u64, offsetof(CDoc, flags)},
@@ -352,6 +358,7 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"cmd_U8", doc, i64, offsetof(CDoc, cmd_U8)},
       {"updates_cnt", doc, i64, offsetof(CDoc, updates_cnt)},
       {"max_entries", doc, i64, offsetof(CDoc, max_entries)},
+      {"find_replace", doc, find + 1, offsetof(CDoc, find_replace)},
       {"filename", doc, filename, offsetof(CDoc, filename)},
       {"doc_signature", doc, FindType("U32", table),
        offsetof(CDoc, doc_signature)},
@@ -361,6 +368,7 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"last", base, base + 1, offsetof(CDocEntryBase, last)},
       {"tag", base, u8ptr, offsetof(CDocEntryBase, tag)},
       {"type_u8", base, u8, offsetof(CDocEntryBase, type)},
+      {"type", base, u32, offsetof(CDocEntryBase, type)},
       {"de_flags", entry, u64,
        offsetof(CDocEntry, base) + offsetof(CDocEntryBase, de_flags)},
       {"tag", entry, u8ptr,
@@ -368,7 +376,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"last", entry, entry + 1,
        offsetof(CDocEntry, base) + offsetof(CDocEntryBase, last)},
       {"next", entry, entry + 1, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, next)},
-      {"type_u8", entry, FindType("U8", table), offsetof(CDocEntry, base) + offsetof(CDocEntryBase, type)},
+      {"type_u8", entry, u8, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, type)},
+      {"type", entry, u32, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, type)},
       {"x", entry, i32, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, x)},
       {"y", entry, i32, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, y)},
       {"min_col", entry, FindType("U32", table), offsetof(CDocEntry, base) + offsetof(CDocEntryBase, min_col)},
@@ -401,6 +410,21 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
        offsetof(CEdFileName, dirc)},
       {"name", filename, u8, offsetof(CEdFileName, name),
        sizeof(CEdFileName::name)},
+      {"find_text", find, u8, offsetof(CEdFindText, find_text), sizeof(CEdFindText::find_text),
+       "$DA-P,A=\"Find        :%s\"$\n"},
+      {"replace_text", find, u8, offsetof(CEdFindText, replace_text), sizeof(CEdFindText::replace_text),
+       "$DA-P,A=\"Replace     :%s\"$\n"},
+      {"replace", find, boolean, offsetof(CEdFindText, replace), 0, "$CB,\"Replace\"$\n"},
+      {"scan_fwd", find, boolean, offsetof(CEdFindText, scan_fwd), 0, "$CB,\"Fwd\"$\n"},
+      {"scan_sel_text", find, boolean, offsetof(CEdFindText, scan_sel_text), 0, "$CB,\"Selection\"$\n"},
+      {"match_case", find, boolean, offsetof(CEdFindText, match_case), 0, "$CB,\"Match Case\"$\n"},
+      {"whole_labels", find, boolean, offsetof(CEdFindText, whole_labels), 0, "$CB,\"Whole Labels\"$\n"},
+      {"local_var", find, boolean, offsetof(CEdFindText, local_var), 0, "$CB,\"Rename Local Var\"$\n"},
+      {"pmt", find, boolean, offsetof(CEdFindText, pmt)},
+      {"pad", find, boolean, offsetof(CEdFindText, pad)},
+      {"filter_lines", find, i64, offsetof(CEdFindText, filter_lines), 0,
+       "$DA,A=\"Filter Lines:%d\"$\n"},
+      {"line", gtl, i64, offsetof(CEdLineGoTo, line), 0, "$DA,A=\"Go to Line:%d\"$"},
   };
   for (const auto &member : members) {
     auto *name = StrNew(member.name, heap);
@@ -420,6 +444,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       m->dim.total_cnt = member.count;
       m->size = member.count * member.type->size;
     }
+    if (member.format && !CmpMemberFormat(*m, member.format, heap))
+      return false;
   }
 
   const char *args[]{"doc", "doc_e", "mem_task"};
