@@ -3,6 +3,7 @@
 #include "../Gr/Gr.hpp"
 #include "../Gr/GrExt.hpp"
 #include "../Gr/GrGlbls.hpp"
+#include "../Menu.hpp"
 #include <bit>
 
 extern "C" void DCRstCpp(CDC *dc);
@@ -88,7 +89,7 @@ CDocEntryBase *DocSplitTag(CDoc &doc, CDocEntryBase &entry, int64_t col,
 }
 
 static CDocEntryBase *DocWordWrapAdd(CDoc &doc, CDocEntryBase &entry,
-                                    uint32_t &len, int64_t right_margin,
+                                    int64_t &len, int64_t right_margin,
                                     int64_t x, int64_t left_margin)
 {
   int64_t i = right_margin + 1 - x;
@@ -98,7 +99,7 @@ static CDocEntryBase *DocWordWrapAdd(CDoc &doc, CDocEntryBase &entry,
          doc.cur_col == int64_t(entry.next->min_col)) ||
         (doc.cur_entry == &entry && doc.cur_col == i))
       --i;
-    if (int64_t(len) > i) {
+    if (len > i) {
       for (int64_t j = i; j > 8 - (x + 1 - left_margin) && j >= 0; --j)
         if (entry.tag[j] == ' ' || entry.tag[j] == CH_SHIFT_SPACE) {
           i = j + 1;
@@ -109,10 +110,10 @@ static CDocEntryBase *DocWordWrapAdd(CDoc &doc, CDocEntryBase &entry,
         return nullptr;
       }
     }
-    if (int64_t(len) == i)
+    if (len == i)
       return nullptr;
   }
-  if (int64_t(len) >= i && entry.last != &doc.head &&
+  if (len >= i && entry.last != &doc.head &&
       entry.last->Type() != DOCT_SOFT_NEW_LINE &&
       entry.last->Type() != DOCT_NEW_LINE &&
       entry.last->Type() != DOCT_CURSOR_MOVEMENT) {
@@ -350,6 +351,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   MemCpy(&settings, &doc.settings_head, sizeof(settings));
   int32_t x = 0, y = 0, page_line = 0;
   int64_t num_entries = 0;
+  bool more = false;
   int64_t right_margin = task ? task->win_width - 1 : 0;
   const bool same_win = task && doc.old_win_left == task->win_left &&
                         doc.old_win_right == task->win_right &&
@@ -418,7 +420,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         } while (child != &head && level > settings.indent);
       }
     }
-    uint32_t len = entry->tag ? StrLen(entry->tag) : 0;
+    const int64_t tag_len = entry->tag ? StrLen(entry->tag) : 0;
+    const bool scrolling_x = entry->de_flags & DOCEF_SCROLLING_X;
+    int64_t len = scrolling_x
+                      ? reinterpret_cast<const CDocEntry *>(entry)->scroll_len
+                      : tag_len;
     constexpr auto position = DOCEF_LEFT_X | DOCEF_CENTER_X | DOCEF_RIGHT_X |
                               DOCEF_TOP_Y | DOCEF_CENTER_Y | DOCEF_BOTTOM_Y;
     if (task && (entry->de_flags & position))
@@ -466,7 +472,8 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         !(doc.flags & DOCF_DONT_HIGHLIGHT_CURSOR))
       attr ^= 0xFF00;
     uint32_t *hl = nullptr;
-    if (type == DOCT_TEXT && len && !border && (entry->de_flags & DOCEF_HIGHLIGHT)) {
+    if (type == DOCT_TEXT && len && !border && !scrolling_x &&
+        (entry->de_flags & DOCEF_HIGHLIGHT)) {
       hl = DocHighlight(*entry, entry->tag, len, attr);
       settings.state = entry->settings.state;
       settings.comment_depth = entry->settings.comment_depth;
@@ -539,7 +546,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       int64_t width = type == DOCT_TAB ? tab_width : len;
       // The screen pass draws visible entries as a range. Its cursor search
       // sees their starting cell, while the explicit find pass sees each cell.
-      int64_t text_col = draw_entry ? 0 : int64_t(doc.x) - x;
+      int64_t text_col = draw_entry || scrolling_x ? 0 : int64_t(doc.x) - x;
       if (text_col < 0)
         text_col = 0;
       if (text_col >= width)
@@ -569,11 +576,32 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         } else
           TextLenStrCpp(task, col, row, count, attr, "        ");
       } else if (len && (entry->de_flags & DOCEF_TAG)) {
-        if (border) {
-          for (uint32_t i = 0; i < len; ++i)
+        if (scrolling_x) {
+          if (tag_len && len > 0) {
+            auto pixels =
+                F64MulBits(cur_time, F64FromI64(FONT_WIDTH * DOC_SCROLL_SPEED));
+            const auto span = tag_len * FONT_WIDTH;
+            auto i = F64ToI64(pixels, 0x0C00) % span;
+            if (i < 0)
+              i += span;
+            auto scroll_attr =
+                (attr & 0xFFE0FF00) |
+                (uint32_t((FONT_WIDTH - 1 - i) & (FONT_WIDTH - 1)) << 16);
+            i /= FONT_WIDTH;
+            for (int64_t k = 0; k < len; k++) {
+              auto ch = uint8_t(entry->tag[(i + k) % tag_len]);
+              if (!(char_bmp_displayable[ch / 32] & (uint32_t{1} << (ch & 31))))
+                ch = '.';
+              TextCharCpp(task, border, col + k, row, scroll_attr | ch);
+            }
+          }
+        } else if (border) {
+          for (int64_t i = 0; i < len; ++i)
             TextCharCpp(task, true, col + i, row,
                         attr | static_cast<uint8_t>(entry->tag[i]));
-        } else if (hl)
+        } else if (y > y_plot_bottom)
+          more = true;
+        else if (hl)
           TextLenAttrStrCpp(task, col, row, len, hl);
         else
           TextLenStrCpp(task, col, row, len, attr, entry->tag);
@@ -710,6 +738,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     }
   }
   if (screen && has_cursor) {
+    doc.flags = (doc.flags & ~DOCF_MORE) | (more ? DOCF_MORE : 0);
     DocScreenCursor(doc, *task);
     if (full_refresh && scroll_bars) {
       auto range = [](CWinScroll &s, int64_t min, int64_t max, int64_t pos) {

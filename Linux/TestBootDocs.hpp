@@ -24,6 +24,7 @@ static uint64_t VerifyAdamTerminalHeap(CMonitor &vm, uint64_t owner,
   Check(put == display && put != border, "Invalid Adam terminal documents");
   auto used = VerifyAdamDocumentHeap(vm, put, owner, adam) +
               VerifyAdamDocumentHeap(vm, border, owner, adam);
+  unsigned titles = 0;
   for (auto doc : {put, border}) {
     Check(ReadPhysical<1>(vm, doc + offsetof(CDoc, win_task))[0] == adam,
           "Adam terminal document has the wrong window");
@@ -35,11 +36,31 @@ static uint64_t VerifyAdamTerminalHeap(CMonitor &vm, uint64_t owner,
       Check(count < 64, "Invalid Adam terminal entry list");
       used += VerifyCompilerAllocation(vm, entry, owner, entry_size);
       const auto fields = ReadPhysical<5>(vm, entry);
-      Check(fields[1] == previous && !(fields[4] & DOCEF_AUX_STR),
-            "Invalid Adam terminal entry");
+      Check(fields[1] == previous, "Invalid Adam terminal back link");
+      uint64_t tag_capacity = 0;
+      if (fields[4] & DOCEF_AUX_STR) {
+        const auto aux =
+            ReadPhysical<1>(vm, entry + offsetof(CDocEntry, aux_str))[0];
+        constexpr char format[] = "%s...";
+        used += VerifyCompilerAllocation(vm, aux, owner, sizeof(format));
+        const auto [width, length] =
+            ReadPhysical<2>(vm, entry + offsetof(CDocEntry, scroll_len), 'w');
+        constexpr auto title_flags = DOCEF_SCROLLING_X | DOCEF_TAG;
+        Check(doc == border && uint8_t(fields[3]) == DOCT_DATA &&
+                  (fields[4] & title_flags) == title_flags && width == 15 &&
+                  length == STR_LEN - 1 && ReadGuestName(vm, aux) == format &&
+                  ReadPhysical<1>(vm, entry + offsetof(CDocEntry, data))[0] ==
+                      adam + offsetof(CTask, task_title),
+              "Invalid Adam terminal title entry");
+        titles++;
+        tag_capacity = length + 2;
+      }
       if (fields[4] & DOCEF_TAG) {
         const auto tag = ReadGuestName(vm, fields[2]);
-        used += VerifyCompilerAllocation(vm, fields[2], owner, tag.size() + 1);
+        if (tag_capacity)
+          Check(tag == "Adam Task CPU00...", "Invalid Adam terminal title tag");
+        used += VerifyCompilerAllocation(
+            vm, fields[2], owner, tag_capacity ? tag_capacity : tag.size() + 1);
       }
       previous = entry;
       entry = fields[0];
@@ -47,6 +68,7 @@ static uint64_t VerifyAdamTerminalHeap(CMonitor &vm, uint64_t owner,
     Check(ReadPhysical<2>(vm, head)[1] == previous,
           "Invalid Adam terminal entry tail");
   }
+  Check(titles == 1, "Missing Adam terminal title field");
 
   const auto head = adam + offsetof(CTask, next_ctrl);
   const auto [horz, vert] = ReadPhysical<2>(vm, head);

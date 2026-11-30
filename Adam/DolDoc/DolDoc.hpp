@@ -3,7 +3,7 @@
 #include "../../Kernel/KernelB.hpp"
 
 constexpr uint64_t DOCG_PLAIN = DOCF_PLAIN_TEXT | DOCF_PLAIN_TEXT_TABS;
-constexpr uint64_t DOCEF_SCROLLING_X = 1ull << 14;
+constexpr int64_t DOC_SCROLL_SPEED = 8;
 constexpr uint64_t DOCEG_DONT_EDIT = DOCEF_DEFINE | DOCEF_HTML_LINK |
     DOCEF_AUX_STR | DOCEF_BIN_PTR_LINK | DOCEF_SCROLLING_X | DOCEF_TAG_CB;
 constexpr uint64_t DOCG_PLAIN_ENTRY =
@@ -50,7 +50,14 @@ CDoc *DocPut();
 extern "C" CDoc *DocPutCpp(CTask *task);
 extern "C" CDoc *DocDisplayCpp(CTask *task);
 extern "C" CDoc *DocBorderCpp(CTask *task);
+extern "C" CDoc *DocBorderNewCpp(CDoc *pdoc);
 extern "C" void DocTermNewCpp();
+void DocBorderTitle(CDoc &doc,CTask &task,int64_t scroll_len,bool hold);
+void DocBorderStatus(CDoc &border,CDoc &doc,void (*callback)(),const char *tag);
+extern "C" {
+void EdOverStrikeCBHC(),EdAutoSaveCBHC(),EdFilterCBHC();
+void EdDollarCBHC(),EdMoreCBHC(),EdDollarTypeCBHC();
+}
 extern "C" CDoc *DocNewCpp(const char *filename, CTask *task);
 void DocUndoDel(CDocUndo *undo);
 void DocUndoCntSet(CDoc &doc);

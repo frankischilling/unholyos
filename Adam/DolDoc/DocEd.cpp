@@ -14,6 +14,65 @@ extern "C" uint64_t ViewCpp()
   return ch == CH_ESC;
 }
 
+static char *EdStatusChar(CTask *mem_task, unsigned char ch)
+{
+  auto *st = reinterpret_cast<char *>(MAlloc(8, MemTaskHeap(mem_task)));
+  if (st) {
+    st[0] = ch;
+    st[1] = 0;
+  }
+  return st;
+}
+
+extern "C" char *EdOverStrikeCBCpp(CDoc *, CDocEntryBase *doc_e,
+                                   CTask *mem_task)
+{
+  auto *doc = reinterpret_cast<CDoc *>(doc_e->user_data);
+  return EdStatusChar(mem_task, doc->flags & DOCF_OVERSTRIKE ? 'O' : 0xC4);
+}
+
+extern "C" char *EdAutoSaveCBCpp(CDoc *, CDocEntryBase *doc_e, CTask *mem_task)
+{
+  auto *doc = reinterpret_cast<CDoc *>(doc_e->user_data);
+  return EdStatusChar(mem_task, doc->flags & DOCF_AUTO_SAVE ? 'S' : 0xC4);
+}
+
+extern "C" char *EdFilterCBCpp(CDoc *, CDocEntryBase *doc_e, CTask *mem_task)
+{
+  auto *doc = reinterpret_cast<CDoc *>(doc_e->user_data);
+  return EdStatusChar(mem_task, doc->find_replace->filter_lines ? 'F' : 0xC4);
+}
+
+extern "C" char *EdDollarCBCpp(CDoc *, CDocEntryBase *doc_e, CTask *mem_task)
+{
+  auto *doc = reinterpret_cast<CDoc *>(doc_e->user_data);
+  return EdStatusChar(mem_task, doc->flags & DOCF_IN_DOLLAR ? '$' : 0xC4);
+}
+
+extern "C" char *EdMoreCBCpp(CDoc *, CDocEntryBase *doc_e, CTask *mem_task)
+{
+  auto *doc = reinterpret_cast<CDoc *>(doc_e->user_data);
+  return StrNew(doc->flags & DOCF_MORE ? "More\xC4" : "\xC4\xC4\xC4\xC4\xC4",
+                MemTaskHeap(mem_task));
+}
+
+extern "C" char *EdDollarTypeCBCpp(CDoc *, CDocEntryBase *doc_e,
+                                   CTask *mem_task)
+{
+  auto *doc = reinterpret_cast<CDoc *>(doc_e->user_data);
+  auto *src = DefineSubCpp(doc->cur_entry->Type(), "ST_DOC_CMDS");
+  if (doc->cur_entry == &doc->head)
+    src = "EOF";
+  else if (!src)
+    src = "ERR";
+  auto *st = reinterpret_cast<char *>(CAlloc(8, MemTaskHeap(mem_task)));
+  if (st) {
+    const uint64_t arg = reinterpret_cast<uintptr_t>(src);
+    StrPrintJoin(st, "%-3ts", 1, &arg);
+  }
+  return st;
+}
+
 extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
 {
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
@@ -23,8 +82,8 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   if (!border)
     return false;
   border->flags |= DOCF_BORDER_DOC;
-  constexpr char controls[] = "$CM+H+TY+NC,0,-1$$TX+H+RX+BD,\"[X]\"$"
-                              "$BK,1$$TX+H+LX+BD,\"MENU\"$$BK,0$";
+  constexpr char controls[] = "$CM+TY+LX+NC,0,-1$$TX+RX+BD,\"[X]\"$"
+                              "$BK,1$$TX+LX+BD,\"MENU\"$$BK,0$";
   DocPutS(*border, controls, sizeof(controls) - 1);
   auto *old_put = task->put_doc;
   auto *old_display = task->display_doc;
@@ -39,6 +98,12 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
     WinMaxCpp(task);
   bool unlock = DocLock(*doc);
   doc->win_task = task;
+  if (task->title_src != 1) { // TTS_LOCKED_CONST
+    task->title_src = 3;      // TTS_ED_FILENAME
+    MemCpy(task->task_title, doc->filename.name, sizeof(task->task_title) - 1);
+    task->task_title[sizeof(task->task_title) - 1] = 0;
+  }
+  DocBorderTitle(*border, *task, 16, false);
   if (doc->flags & DOCF_ALLOW_UNDO) {
     auto *base = DocPrintCpp(border,
         "$CM+BY+LX+NC,1,1$$DA+BD+RD-TRM,RT=U32,A=\"Undo:%%03d\"$\n",
@@ -49,11 +114,27 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
       DocDataFmt(*border, entry);
     }
   }
-  if (task->title_src != 1) { // TTS_LOCKED_CONST
-    task->title_src = 3; // TTS_ED_FILENAME
-    MemCpy(task->task_title, doc->filename.name, sizeof(task->task_title) - 1);
-    task->task_title[sizeof(task->task_title) - 1] = 0;
-  }
+  constexpr char bottom[] = "$CM+BY+RX+NC,-31,1$";
+  constexpr char status[] = "$TX+BD+TC,\" \"$";
+  constexpr char more[] = "$TX+BD+TC,\"     \"$";
+  DocPutS(*border, bottom, sizeof(bottom) - 1);
+  DocBorderStatus(*border, *doc, EdMoreCBHC, more);
+  DocBorderStatus(*border, *doc, EdDollarTypeCBHC, status);
+  DocBorderStatus(*border, *doc, EdFilterCBHC, status);
+  DocBorderStatus(*border, *doc, EdOverStrikeCBHC, status);
+  DocBorderStatus(*border, *doc, EdAutoSaveCBHC, status);
+  DocBorderStatus(*border, *doc, EdDollarCBHC, status);
+  auto bind = [&](const char *markup, int64_t &field) {
+    if (auto *base = DocPrintCpp(border, markup, 0, nullptr);
+        base && base->Type() == DOCT_DATA) {
+      auto &entry = *reinterpret_cast<CDocEntry *>(base);
+      entry.data = reinterpret_cast<uint8_t *>(&field);
+      DocDataFmt(*border, entry);
+    }
+  };
+  bind("$DA+BD+RD-TRM,A=\"Line:%%04d \"$", doc->line);
+  bind("$DA+BD+RD-TRM,A=\"Col:%%04d\"$", doc->col);
+  DocPutS(*border, "\n", 1);
   if (!(dof_flags & DOF_DONT_HOME)) {
     doc->cur_entry = doc->head.next;
     doc->cur_col = doc->cur_entry->min_col;

@@ -292,7 +292,7 @@ void DocLockHC(), DocUnlockHC(), DocEntryRunHC(), DocBottomHC(), DocClearHC(), N
 void DocCursorHC(), DocHighlightHC(), DocHighlightCursorHC(), DocScrollHC();
 void Struct2DateHC(), Date2StructHC(), YearStartDateHC(), DayOfWeekHC();
 void FirstDayOfMonHC(), LastDayOfMonHC(), FirstDayOfYearHC(), LastDayOfYearHC();
-void DocTermNewHC(), DocGetKeyHC(), DocScanLineHC(), GetStrHC(), GetSHC(),
+void DocBorderNewHC(), DocTermNewHC(), DocGetKeyHC(), DocScanLineHC(), GetStrHC(), GetSHC(),
      UserCmdLineHC(), UserHC(), ExeCmdLineHC();
 void WinHorzHC(), WinVertHC(), TextCharHC(), TextLenStrHC(), TextLenAttrHC(),
     TextLenAttrStrHC(), TextPrintHC(), TextRectHC(), TextBorderHC(), WinZBufUpdateHC();
@@ -1277,6 +1277,7 @@ bool LoadKernel(CTask &task)
       {"DocBorder", reinterpret_cast<uintptr_t>(DocBorderHC)},
       {"DocRecalc", reinterpret_cast<uintptr_t>(DocRecalcHC)},
       {"DocPutKey", reinterpret_cast<uintptr_t>(DocPutKeyHC)},
+      {"DocBorderNew", reinterpret_cast<uintptr_t>(DocBorderNewHC)},
       {"DocTermNew", reinterpret_cast<uintptr_t>(DocTermNewHC)},
       {"DocGetKey", reinterpret_cast<uintptr_t>(DocGetKeyHC)},
       {"DocScanLine", reinterpret_cast<uintptr_t>(DocScanLineHC)},

@@ -992,10 +992,14 @@ bytes for the text. The HolyC compiler exposes the 40-byte
 `BTF_DONT_FREE` and `CTRLF_SHOW` share bit zero. Deleting a shown
 button therefore leaves its state storage in place.
 
-`Adam/DolDoc/DocTerm.cpp` puts `MENU` and `[X]` in the border
-document at the reference positions. The rest of the standard
-border document from `Adam/DolDoc/DocTerm.HC`'s `DocBorderNew`
-still needs its title, task address, and editor indicators.
+`Adam/DolDoc/DocTerm.cpp` builds the standard border from
+`Adam/DolDoc/DocTerm.HC::DocBorderNew`. The live task title uses the
+original 15-column scrolling field beside the task address. The bottom
+border uses the editing-status callbacks from `Adam/DolDoc/DocEd.HC`.
+The editor uses a 16-column title and the original line and column fields.
+`DocTerm.asm` and `DocEd.asm` adapt those entry points to the HolyC ABI.
+`DocRecalc.cpp` uses the reference `SCX` width for layout and advances
+the displayed glyphs and pixel shift at eight characters per second.
 
 ## Task settings and drawing callbacks
 
