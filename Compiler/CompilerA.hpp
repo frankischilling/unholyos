@@ -257,7 +257,7 @@ bool PrsMemberMeta(CCmpCtrl &cc, CMemberLst &member);
 static_assert(offsetof(CMemberLst, next) == 0 &&
               offsetof(CHashClass, last_in_member_lst) == 104);
 CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
-                      int64_t offset);
+                      int64_t offset, CCmpCtrl *cc = nullptr);
 CHashClass *PrsClass(const CCmpCtrl &cc);
 CHashClass *PrsStars(CCmpCtrl &cc, CHashClass *cls);
 CHashClass *PrsClassNew();
@@ -612,6 +612,7 @@ struct CCodeCtrl
   uint32_t LValue(uint32_t address, CHashClass &cls,
                   const CArrayDim *dim = nullptr,
                   const CHashFun *fun_ptr = nullptr);
+  uint32_t LocalLValue(const CMemberLst &member);
   uint32_t Count() const
   {
     return used;

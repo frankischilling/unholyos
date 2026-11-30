@@ -657,17 +657,10 @@ private:
     }
     if (token == TK_IDENT && cc.local_var_entry) {
       const auto *member = cc.local_var_entry;
-      bool fixed = member->flags & MLF_STATIC;
-      if ((fixed && !member->static_data) || (!fixed && !fun))
+      if (!(member->flags & MLF_STATIC) && !fun)
         return NO_IC;
       Lex(cc);
-      auto address = fixed
-                         ? Add({reinterpret_cast<uintptr_t>(member->static_data), NO_IC,
-                                NO_IC, IC_DATA_ADDR, RT_I64, false, false, true})
-                         : Add({static_cast<uint64_t>(member->offset), NO_IC,
-                                NO_IC, IC_RBP, RT_I64, false, false, true});
-      return coc.LValue(address, *member->member_class, member->dim.next,
-                        FunPtrBase(member->fun_ptr));
+      return coc.LocalLValue(*member);
     }
     if (token == TK_IDENT && !cc.hash_entry && !(cc.flags & CCF_ASM_EXPRESSIONS))
       return Error("Invalid lval at ");

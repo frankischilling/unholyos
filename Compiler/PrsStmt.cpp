@@ -24,6 +24,22 @@ static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
       Lex(cc);
       continue;
     }
+    if (cc.token == '$') {
+      if (Lex(cc) != '=')
+        return false;
+      Lex(cc);
+      uint64_t value;
+      if (!LexExpression(cc, value) || cc.token != ';')
+        return false;
+      auto offset = static_cast<int64_t>(value);
+      if (offset < INT32_MIN || offset > INT32_MAX)
+        return false;
+      if (-offset > owner.neg_offset)
+        owner.neg_offset = -offset;
+      (overlay ? origin : owner.size) = cc.class_dol_offset = offset;
+      Lex(cc);
+      continue;
+    }
     if (Keyword(cc) == KW_UNION) {
       Lex(cc);
       if (!PrsClassBody(cc, owner, true, depth + 1))
@@ -38,12 +54,14 @@ static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
     do {
       Lex(cc);
       CPrsDeclarator decl;
-      if (!PrsType(cc, *base, decl) || !decl.name || !ClassComplete(*decl.cls) ||
-          MemberFind(decl.name, &owner))
+      if (!PrsType(cc, *base, decl) || !decl.name)
         return false;
       auto *cls = decl.cls;
+      if ((cls->flags & CF_EXTERN) || cls->size < 0 ||
+          (!cls->size && !IsVoid(ClassRawType(*cls))))
+        return false;
       auto offset = overlay ? origin : owner.size;
-      auto *member = MemberAdd(owner, decl.name, *cls, offset);
+      auto *member = MemberAdd(owner, decl.name, *cls, offset, &cc);
       if (!member)
         return false;
       decl.Bind(*member);
@@ -105,7 +123,9 @@ static CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
   auto old_flag = cc.flags & CCF_CLASS_DOL_OFFSET;
   auto old_offset = cc.class_dol_offset;
   cc.flags |= CCF_CLASS_DOL_OFFSET;
-  okay = okay && PrsClassBody(cc, *cls, overlay, 0) && cls->size &&
+  okay = okay && PrsClassBody(cc, *cls, overlay, 0);
+  cls->size += cls->neg_offset;
+  okay = okay && cls->size > 0 && cls->size <= INT32_MAX &&
          (!scalar || cls->size == scalar->size);
   cc.flags = (cc.flags & ~CCF_CLASS_DOL_OFFSET) | old_flag;
   cc.class_dol_offset = old_offset;
@@ -113,6 +133,7 @@ static CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
     if (reuse) {
       ClassMemberLstDel(cls);
       cls->base_class = nullptr;
+      cls->neg_offset = 0;
     } else {
       HashRemove(&cls->sym.hash, table);
       HashDel(&cls->sym.hash);
@@ -384,7 +405,7 @@ private:
           !ClassComplete(*decl.cls))
         return false;
       auto *cls = decl.cls;
-      auto *member = MemberAdd(fun.cls, decl.name, *cls, 0);
+      auto *member = MemberAdd(fun.cls, decl.name, *cls, 0, &cc);
       if (!member)
         return false;
       decl.Bind(*member);
@@ -409,16 +430,19 @@ private:
         return false;
       member->offset = fun.cls.size = -frame;
       if (cc.token == '=') {
-        if (member->dim.next || !TypeSize(ClassRawType(*cls)))
+        // The initializer assigns through the declared name, including repeats.
+        auto *target = MemberFind(member->str, &fun.cls);
+        --target->use_cnt;
+        auto type = ClassRawType(*target->member_class);
+        if (target->dim.next || !TypeSize(type))
           return false;
         Lex(cc);
         auto value = PrsExpression(cc, coc);
         if (value == NO_IC || !TypeSize(coc.code[value].type))
           return false;
-        auto type = ClassRawType(*cls);
-        auto address = coc.Add({static_cast<uint64_t>(member->offset), NO_IC,
-                                NO_IC, IC_RBP, RT_I64, false, false, true});
-        auto slot = coc.LValue(address, *cls);
+        auto slot = coc.LocalLValue(*target);
+        if (slot == NO_IC)
+          return false;
         auto store =
             coc.Add({0, slot, value, IC_ASSIGN, type, false, false, true});
         coc.Append(IC_END_EXP, store);

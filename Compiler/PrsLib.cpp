@@ -2,15 +2,22 @@
 #include "CompilerA.hpp"
 
 CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
-                      int64_t offset)
+                      int64_t offset, CCmpCtrl *cc)
 {
+  auto *s = reinterpret_cast<const uint8_t *>(name);
+  if (cc && MemberFind(name, &owner) &&
+      StrCmpCpp(s, reinterpret_cast<const uint8_t *>("pad")) &&
+      StrCmpCpp(s, reinterpret_cast<const uint8_t *>("reserved")) &&
+      StrCmpCpp(s, reinterpret_cast<const uint8_t *>("_anon_"))) {
+    cc->parse_error = "Duplicate member at ";
+    return nullptr;
+  }
   auto **link = &owner.member_lst_and_root;
   while (*link) {
-    auto cmp = StrCmpCpp(reinterpret_cast<const uint8_t *>((*link)->str),
-                         reinterpret_cast<const uint8_t *>(name));
-    if (!cmp)
+    auto cmp = StrCmpCpp(reinterpret_cast<const uint8_t *>((*link)->str), s);
+    if (!cmp && !cc)
       return nullptr;
-    link = cmp < 0 ? &(*link)->left : &(*link)->right;
+    link = cmp <= 0 ? &(*link)->left : &(*link)->right;
   }
   auto *member = reinterpret_cast<CMemberLst *>(
       CAlloc(sizeof(CMemberLst), CurrentTask()->data_heap));
@@ -215,4 +222,18 @@ uint32_t CCodeCtrl::LValue(uint32_t address, CHashClass &cls,
                 true, NO_IC, &cls + 1, dim, fun_ptr});
   return Add({0, address, NO_IC, IC_DEREF, ClassRawType(cls), false, false,
               true, NO_IC, &cls, nullptr, fun_ptr});
+}
+
+uint32_t CCodeCtrl::LocalLValue(const CMemberLst &member)
+{
+  bool fixed = member.flags & MLF_STATIC;
+  if (fixed && !member.static_data)
+    return NO_IC;
+  auto address = fixed
+                   ? Add({reinterpret_cast<uintptr_t>(member.static_data), NO_IC,
+                          NO_IC, IC_DATA_ADDR, RT_I64, false, false, true})
+                   : Add({static_cast<uint64_t>(member.offset), NO_IC, NO_IC,
+                          IC_RBP, RT_I64, false, false, true});
+  return LValue(address, *member.member_class, member.dim.next,
+                FunPtrBase(member.fun_ptr));
 }
