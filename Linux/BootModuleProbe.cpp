@@ -417,6 +417,9 @@ void BootNativeImportReport(const CDrv &dv, CTask &task)
   CRedSeaDirEntry file;
   if (!RedSeaFileFind(dv, dv.root_clus, "NativeImportProbe.BIN", false, file))
     return;
+  const auto call_abi = BootFileProgramReport(dv, "/CallABIProbe.HC");
+  if (call_abi.okay && call_abi.value == 0x7F)
+    SerialPutS("UnholyOS: call ABI checks passed\r\n");
   auto address = [&](const char *name) {
     auto *entry = reinterpret_cast<CHashExport *>(
         HashFind(name, task.hash_table, HTT_EXPORT_SYS_SYM));

@@ -9,6 +9,10 @@
 #include "KExts.hpp"
 #include "KernelB.hpp"
 
+static_assert(offsetof(CTask, hash_table) == 0x3D0 &&
+              offsetof(CHash, type) == 16 && offsetof(CHashExport, val) == 64 &&
+              HTT_EXPORT_SYS_SYM == 1 && HTT_FUN == 0x40);
+
 extern "C" {
 void SysSymImportsResolveCpp(const char *name, int64_t flags);
 void ACDictGenHC();
@@ -26,6 +30,7 @@ void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                  const uintptr_t *frame);
 void _BEQU(), _LBEQU(), _CALL(), _CLAMP_I64();
+void _CALL_IND(), _CALLEXTNUM(), _CALLEXTSTR(), _FAR_CALL32();
 void _BIT_FIELD_EXT_U32(), _BIT_FIELD_OR_U32();
 void _MEMCPY(), _MEMSET(), _MEMSET_U16(), _MEMSET_U32(), _MEMSET_I64(), _MEMCMP();
 void _MALLOC(), _FREE(), _MHEAP_CTRL(), _MSIZE(), _MSIZE2();
@@ -353,6 +358,9 @@ bool LoadKernel(CTask &task)
       {"music", reinterpret_cast<uintptr_t>(&music)},
       {"god", reinterpret_cast<uintptr_t>(&god)},
       {"MEM_BOOT_BASE", reinterpret_cast<uintptr_t>(&MEM_BOOT_BASE)},
+      {"SYS_BOOT_BLK", reinterpret_cast<uintptr_t>(&SYS_BOOT_BLK)},
+      {"SYS_BOOT_PATCH_TABLE_BASE",
+       reinterpret_cast<uintptr_t>(&SYS_BOOT_PATCH_TABLE_BASE)},
       {"SYS_BOOT_SRC", reinterpret_cast<uintptr_t>(&SYS_BOOT_SRC)},
       {"SYS_RUN_LEVEL", reinterpret_cast<uintptr_t>(&SYS_RUN_LEVEL)},
       {"sys_run_level", reinterpret_cast<uintptr_t>(&SYS_RUN_LEVEL)},
@@ -409,6 +417,7 @@ bool LoadKernel(CTask &task)
       {"dbg", reinterpret_cast<uintptr_t>(&dbg)},
       {"SYS_IDLE_PT", reinterpret_cast<uintptr_t>(SYS_IDLE_PT)},
       {"_RET", reinterpret_cast<uintptr_t>(_RET)},
+      {"SYS_SEMAS", reinterpret_cast<uintptr_t>(sys_semas)},
       {"sys_semas", reinterpret_cast<uintptr_t>(sys_semas)},
       {"_BEQU", reinterpret_cast<uintptr_t>(_BEQU)},
       {"_BIT_FIELD_EXT_U32", reinterpret_cast<uintptr_t>(_BIT_FIELD_EXT_U32)},
@@ -419,6 +428,19 @@ bool LoadKernel(CTask &task)
       {"BFieldOrU32", reinterpret_cast<uintptr_t>(_BIT_FIELD_OR_U32)},
       {"LBEqu", reinterpret_cast<uintptr_t>(_LBEQU)},
       {"_CALL", reinterpret_cast<uintptr_t>(_CALL)},
+      {"_CALLEXTSTR", reinterpret_cast<uintptr_t>(_CALLEXTSTR)},
+      {"_CALL_IND", reinterpret_cast<uintptr_t>(_CALL_IND)},
+      {"SYS_EXTERN_TABLE", reinterpret_cast<uintptr_t>(&ext)},
+      {"_CALLEXTNUM", reinterpret_cast<uintptr_t>(_CALLEXTNUM)},
+      {"_FAR_CALL32", reinterpret_cast<uintptr_t>(_FAR_CALL32)},
+      {"C32_EAX", reinterpret_cast<uintptr_t>(&C32_EAX)},
+      {"C32_EBX", reinterpret_cast<uintptr_t>(&C32_EBX)},
+      {"C32_ECX", reinterpret_cast<uintptr_t>(&C32_ECX)},
+      {"C32_EDX", reinterpret_cast<uintptr_t>(&C32_EDX)},
+      {"C32_ESI", reinterpret_cast<uintptr_t>(&C32_ESI)},
+      {"C32_EDI", reinterpret_cast<uintptr_t>(&C32_EDI)},
+      {"C32_EFLAGS", reinterpret_cast<uintptr_t>(&C32_EFLAGS)},
+      {"SYS_PCI_SERVICES", reinterpret_cast<uintptr_t>(&SYS_PCI_SERVICES)},
       {"Call", reinterpret_cast<uintptr_t>(_CALL)},
       {"_CLAMP_I64", reinterpret_cast<uintptr_t>(_CLAMP_I64)},
       {"ClampI64", reinterpret_cast<uintptr_t>(_CLAMP_I64)},

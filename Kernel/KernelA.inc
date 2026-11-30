@@ -84,8 +84,13 @@
 %define CTask_FAULT_ERR_CODE	0x448
 %define CTask_LAST_EXCEPT	0x320
 %define CTask_CATCH_EXCEPT	0x378
+%define CTask_HASH_TABLE	0x3D0
 %define CTask_LAST_FUN		0x410
+%define CHash_TYPE		16
+%define CHashExport_VAL		64
 %define CHashFun_EXE_ADDR	152
+%define HTT_EXPORT_SYS_SYM	1
+%define HTT_FUN			0x40
 
 %define CExcept_HNDLR_CATCH	16
 %define CExcept_HNDLR_UNTRY	24

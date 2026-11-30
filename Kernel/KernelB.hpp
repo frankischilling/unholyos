@@ -553,6 +553,8 @@ extern "C" uint64_t MuteCpp(uint8_t val);
 extern "C" uint64_t IsMuteCpp();
 extern "C" uint64_t SilentCpp(uint8_t val);
 extern "C" uint64_t IsSilentCpp();
+extern "C" uint32_t C32_EAX, C32_EBX, C32_ECX, C32_EDX, C32_ESI, C32_EDI,
+    C32_EFLAGS;
 uint8_t PCIReadU8(uint8_t bus, uint8_t device, uint8_t function, uint8_t reg);
 uint16_t PCIReadU16(uint8_t bus, uint8_t device, uint8_t function, uint8_t reg);
 uint32_t PCIReadU32(uint8_t bus, uint8_t device, uint8_t function, uint8_t reg);

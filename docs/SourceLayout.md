@@ -201,6 +201,20 @@ the module payload for export. `Compiler/PrsStmt.cpp` emits those
 names with or without a `public` qualifier. AOT globals on the data
 heap keep their allocation and reference records.
 
+`Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
+`_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current
+task's dictionary for a HolyC function or a system export. The numbered
+call reads the table that `Kernel/KMain.cpp` allocates and publishes as
+`SYS_EXTERN_TABLE`. The assembly copies the arguments into the callee's
+stack frame. The callee removes the copy and the original caller removes
+the variadic frame.
+
+`Kernel/PCIBIOS.asm` publishes `_FAR_CALL32` and the seven `C32_*` register
+cells from `Kernel/PCIBIOS.HC`. The HolyC entry preserves the caller's
+registers and uses the same mode switch as the C++ BIOS32 calls. The C++
+PCI helpers use bit zero of `SYS_SEMAS[SEMA_FAR_CALL32]`, matching the
+reference callers' lock around the register cells and the far call.
+
 After PS/2 setup, `Kernel/KMain.cpp` loads `/Compiler/Compiler.BIN`
 from the selected boot drive with `LDF_JUST_LOAD | LDF_SILENT`, binds
 the reverse imports, and invokes `LoadPass2`. The Adam task, its heaps,
