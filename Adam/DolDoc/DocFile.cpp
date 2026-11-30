@@ -263,6 +263,62 @@ extern "C" void DocInsDocCpp(CDoc *doc, CDoc *source)
     DocInsDoc(*doc, *source);
 }
 
+bool DocCaptureUndo(CDoc &doc, bool force)
+{
+  CDocLock lock(doc);
+  if (!(doc.flags & DOCF_ALLOW_UNDO))
+    return false;
+  const uint64_t time_stamp = GetTSC();
+  const auto interval = uint64_t(cnts.time_stamp_freq) << 4;
+  if (!force && (!(doc.flags & DOCF_UNDO_DIRTY) ||
+                 time_stamp <= uint64_t(doc.undo_head.last->time_stamp) + interval))
+    return false;
+
+  auto *undo = reinterpret_cast<CDocUndo *>(CAlloc(sizeof(CDocUndo), MemTaskHeap(doc.mem_task)));
+  if (!undo)
+    return false;
+  const auto flags = doc.flags;
+  doc.flags &= ~DOCF_NO_CURSOR;
+  size_t size;
+  undo->body = DocSave(doc, &size);
+  doc.flags = flags;
+  if (!undo->body) {
+    DocUndoDel(undo);
+    return false;
+  }
+  undo->time_stamp = time_stamp;
+  undo->size = size;
+  QueIns(*undo, *doc.undo_head.last);
+  doc.flags &= ~DOCF_UNDO_DIRTY;
+  doc.undo_cnt++;
+  undo->doc_flags = doc.flags;
+  if (doc.flags & DOCF_AUTO_SAVE)
+    DocWriteCpp(&doc, false);
+  return true;
+}
+
+void DocUndoRestore(CDoc &doc)
+{
+  CDocLock lock(doc);
+  auto *undo = doc.undo_head.last;
+  if (undo != &doc.undo_head) {
+    QueRem(*undo);
+    auto *next = doc.undo_head.next, *last = doc.undo_head.last;
+    QueInit(doc.undo_head.next, doc.undo_head.last);
+    const auto flags = (undo->doc_flags & ~DOCF_BREAK_UNLOCKED) |
+                       (doc.flags & DOCF_BREAK_UNLOCKED);
+    DocRst(doc, true);
+    doc.flags = flags & ~DOCF_NO_CURSOR;
+    DocLoadCpp(&doc, undo->body, undo->size);
+    doc.flags = flags;
+    DocUndoDel(undo);
+    doc.undo_head.next = next;
+    doc.undo_head.last = last;
+  }
+  DocUndoCntSet(doc);
+  doc.flags &= ~DOCF_UNDO_DIRTY;
+}
+
 extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
                                int64_t trailing_new_lines)
 {

@@ -23,8 +23,11 @@ static void DocKeyDescription(int64_t ch, int64_t sc)
 {
   const char *desc = nullptr;
   const bool ctrl = sc & SCF_CTRL, shift = sc & SCF_SHIFT;
-  if (sc & SCF_ALT)
+  if (sc & SCF_ALT) {
+    if (ch == CH_BACKSPACE && !ctrl && !shift)
+      SetKeyDescription("Edit/Undo");
     return;
+  }
   if (!ctrl && ch >= 0 && ch <= UINT8_MAX &&
       (char_bmp_printable[ch / 32] & (1U << (ch % 32)))) {
     auto *name = Char2KeyNameCpp(ch, false);
@@ -113,8 +116,19 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       CallHolyC4(doc->user_put_key, reinterpret_cast<uintptr_t>(doc),
                  reinterpret_cast<uintptr_t>(doc->user_put_data), ch, sc))
     return;
+  {
+    CDocLock lock(*doc);
+    if (!DocCleanScanCode(uint8_t(sc)))
+      doc->flags |= DOCF_UNDO_DIRTY;
+    DocCaptureUndo(*doc);
+  }
   if (sc & SCF_KEY_DESC) {
     DocKeyDescription(ch, sc);
+    return;
+  }
+  if (sc & SCF_ALT) {
+    if (ch == CH_BACKSPACE && !(sc & (SCF_CTRL | SCF_SHIFT | SCF_KEY_UP)))
+      DocUndoRestore(*doc);
     return;
   }
   if (DocACKey(ch, sc)) {
@@ -243,6 +257,7 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
   if (ch == CH_BACKSPACE) {
     if (sc & SCF_SHIFT)
       return;
+    DocCaptureUndo(*doc);
     auto *entry = doc->cur_entry;
     auto col = doc->cur_col;
     EdCursorLeft(*doc, sc & ~SCF_CTRL);

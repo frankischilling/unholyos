@@ -2828,8 +2828,12 @@ to drive the same checks on TempleOS. `DocExports.inc` supplies the
 editor entries in `Kernel/KLoad.cpp` in their existing order.
 `DocTerm.cpp` opens file links through the reference left-click
 callback. `DocLink.cpp` evaluates the HolyC expression in an `AD:` link
-and passes the address and byte count to `SrcEdLink`. Raw-mode editing,
-the right-click terminal file menu, and undo remain pending.
+and passes the address and byte count to `SrcEdLink`.
+`DocFile.cpp` captures undo snapshots with the original cursor marker and
+TSC interval. Alt-Backspace restores from the document's undo queue, and
+the file editor shows its count in the border. Restore keeps the break-lock
+bit from the current `DocLock` acquisition. Raw-mode editing and the
+right-click terminal file menu remain pending.
 
 `Adam/AHash.cpp` follows `Who`, `HashDepthRep`, `DocHelpIdx`, and
 `PopUpHelpIndex` from `Adam/AHash.HC`. Help reports use topics and help

@@ -41,6 +41,8 @@ private:
   CDoc *locked;
 };
 
+bool DocInit();
+bool DocCleanScanCode(uint8_t sc);
 bool DocCanLock(const CDoc &doc);
 bool DocLock(CDoc &doc);
 bool DocUnlock(CDoc &doc);
@@ -50,6 +52,10 @@ extern "C" CDoc *DocDisplayCpp(CTask *task);
 extern "C" CDoc *DocBorderCpp(CTask *task);
 extern "C" void DocTermNewCpp();
 extern "C" CDoc *DocNewCpp(const char *filename, CTask *task);
+void DocUndoDel(CDocUndo *undo);
+void DocUndoCntSet(CDoc &doc);
+bool DocCaptureUndo(CDoc &doc, bool force = false);
+void DocUndoRestore(CDoc &doc);
 void DocRst(CDoc &doc, bool is_old);
 extern "C" void DocDelCpp(CDoc *doc);
 extern "C" void DocLoadCpp(CDoc *doc, const uint8_t *src, int64_t size);

@@ -70,7 +70,7 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
       res = FileFindCpp(filename, nullptr, find_parents);
     else if (!(res = FileFindCpp(filename, nullptr, FUF_JUST_FILES)))
       other_found = FileFindCpp(filename, nullptr, find_parents);
-    doc = DocReadCpp(filename, flags);
+    doc = DocReadCpp(filename, flags | DOCF_ALLOW_UNDO);
     if (doc) {
       doc->desc = 0x74696445; // Edit
       task->border_src = 2; // BDS_ED_FILENAME_DRV
