@@ -695,9 +695,9 @@ the current task and current CPU.
 
 `Compiler/BackC.cpp` emits the register and memory instructions used by
 `Compiler/OptPass789A.HC`. It keeps temporary expression words separate
-from the stack items observed by `Push` and `Pop`. When assigning the
-result of an intrinsic to a frame slot, the compiler can store directly
-without disturbing RAX to compute the slot address. As in
+from the stack items observed by `Push` and `Pop`. The compiler stages raw
+frame addresses in RDX so the right-hand side can read RAX. `GetRSP`
+continues to read the hardware stack pointer. As in
 `BackA.HC::ICAddSubEctImm`, adding or subtracting an immediate unit
 step in place uses INC or DEC, preserving the carry flag.
 

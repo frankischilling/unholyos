@@ -128,10 +128,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return !out.failed;
   }
   if (op==IC_GET_RBP || op==IC_GET_RSP) {
-    if (op==IC_GET_RSP && stack_slots!=out.stack_base)
-      out.Memory(CMemOp::Lea,RT_I64,4,16,0,8*(stack_slots-out.stack_base));
-    else
-      out.Bytes(0x48,0x89,op==IC_GET_RBP?0xE8:0xE0); // MOV RAX,RBP or RSP
+    out.Bytes(0x48,0x89,op==IC_GET_RBP?0xE8:0xE0); // MOV RAX,RBP or RSP
     return true;
   }
   if (op==IC_RDTSC)
@@ -303,14 +300,19 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.LocalStore(target.local_reg);
       return true;
     }
-    auto address=target.address;
-    if (!address.valid && code[target.left].code==IC_RBP)
-      address={NO_IC,NO_IC,static_cast<int32_t>(code[target.left].data),0,true};
-    bool frame=FrameAddress(address);
+    bool frame=FrameAddress(target.address);
     if (!frame) {
-      if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots))
-        return false;
-      out.Bytes(0x50); // Save address across RHS evaluation.
+      const auto &address=code[target.left];
+      if (!target.address.valid && address.code==IC_RBP) {
+        // Preserve the incoming accumulator and the stack slot for the address.
+        out.Bytes(0x48,0x8D,0x95); // LEA RDX,[RBP+disp32]
+        out.Immediate(address.data,4);
+        out.Bytes(0x52); // PUSH RDX
+      } else {
+        if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots))
+          return false;
+        out.Bytes(0x50); // PUSH RAX
+      }
     }
     if (!Emit(out, code, node.right, depth + 1, stack_slots + !frame))
       return false;
@@ -322,10 +324,10 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       ICCompoundAssign(out, node, code[node.right], target.type,
                        mode==IC_IMM_I64 || mode==IC_DATA_ADDR ||
                            mode==IC_GLBL_ADDR || mode==IC_RBP,
-                       stack_slots+!frame,0,frame?&address:nullptr);
+                       stack_slots+!frame,0,frame?&target.address:nullptr);
     }
     if (frame)
-      out.Memory(CMemOp::Store,target.type,5,16,0,address.disp);
+      out.Memory(CMemOp::Store,target.type,5,16,0,target.address.disp);
     else {
       out.Bytes(0x5A); // POP RDX
       out.Store(target.type);
