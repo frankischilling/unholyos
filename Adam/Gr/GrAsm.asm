@@ -1,4 +1,5 @@
 GLOBAL GrUpdateLine64,GrUpdateLine64FlushCache,DCBlotColor4,IsPixCovered0Cpp
+GLOBAL GrRopEquU8NoClipping
 EXTERN gr,rev_bits_table
 
 SECTION .text
@@ -106,6 +107,22 @@ IsPixCovered0Cpp:
 	JAE	.done
 	INC	EAX
 .done:
+	RET
+
+; Apply the foreground color to the set pixels of each glyph row.
+GrRopEquU8NoClipping:
+	MOV	R8,[REL gr]		; CGrGlbls.to_8_bits
+%rep 8
+	MOVZX	EAX,DIL
+	MOV	R9,[RSI]
+	MOV	R10,R9
+	XOR	R10,RCX
+	AND	R10,[R8+RAX*8]
+	XOR	R9,R10
+	MOV	[RSI],R9
+	SHR	RDI,8
+	ADD	RSI,RDX
+%endrep
 	RET
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

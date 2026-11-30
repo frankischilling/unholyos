@@ -350,6 +350,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   CDocSettings settings;
   MemCpy(&settings, &doc.settings_head, sizeof(settings));
   int32_t x = 0, y = 0, page_line = 0;
+  int64_t cursor_y=INT64_MIN;
   int64_t num_entries = 0;
   bool more = false;
   int64_t right_margin = task ? task->win_width - 1 : 0;
@@ -472,9 +473,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
                         !(task->display_flags & DISPLAYF_NO_BORDER);
     const auto col = x - x0, row = y - y0;
     auto attr = entry->settings.final_u32_attr;
-    if (doc.cur_entry == entry && type != DOCT_TEXT &&
-        !(doc.flags & DOCF_DONT_HIGHLIGHT_CURSOR))
-      attr ^= 0xFF00;
+    if (doc.cur_entry==entry) {
+      cursor_y=entry->y;
+      if (type!=DOCT_TEXT && !(doc.flags&DOCF_DONT_HIGHLIGHT_CURSOR))
+        attr^=0xFF00;
+    }
     uint32_t *hl = nullptr;
     if (type == DOCT_TEXT && len && !border && !scrolling_x &&
         (entry->de_flags & DOCEF_HIGHLIGHT)) {
@@ -633,6 +636,10 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       x = (x + 8) & ~7;
     } else if (type == DOCT_PMT) {
       settings.cur_text_attr = (settings.cur_text_attr & 0xF0) | GREEN;
+      if (y==cursor_y) {
+        doc.cur_entry=entry->next;
+        doc.cur_col=doc.cur_entry->min_col;
+      }
     } else if (type == DOCT_CLEAR &&
                !(entry->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP))) {
       clear_entry = entry;

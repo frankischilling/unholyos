@@ -1219,6 +1219,12 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
     throw std::runtime_error(message.str());
   }
   uint64_t used = (19 + 17) * 512 - 48;
+  for (size_t i=0;i<2;i++)
+    used+=VerifyCompilerAllocation(vm,contexts[i],owner,256*sizeof(uint64_t));
+  Check(contexts[0]!=contexts[1] &&
+            ReadPhysical<1>(vm,contexts[0]+0x81*8)[0]==0xFF000000000000FFULL &&
+            ReadPhysical<1>(vm,contexts[1]+0x81*8)[0]==0x8181818181818181ULL,
+        "Invalid glyph mask or color table");
   auto text_base = ReadPhysical<1>(vm, graphics + 64)[0];
   auto vga_text_cache = ReadPhysical<1>(vm, graphics + 104)[0];
   Check(text_base >= 16 && vga_text_cache >= 16 &&

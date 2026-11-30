@@ -28,7 +28,8 @@ struct [[gnu::packed]] CGrGlbls
   bool continuous_scroll, hide_row, hide_col;
 };
 
-static_assert(sizeof(CGrGlbls) == 10507 && offsetof(CGrGlbls, dc) == 24 &&
+static_assert(sizeof(CGrGlbls) == 10507 && offsetof(CGrGlbls, to_8_bits) == 0 &&
+              offsetof(CGrGlbls, dc) == 24 &&
               offsetof(CGrGlbls, text_base) == 64 &&
               offsetof(CGrGlbls, win_z_buf) == 72 &&
               offsetof(CGrGlbls, win_uncovered_bitmap) == 88 &&

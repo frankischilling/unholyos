@@ -60,6 +60,42 @@ on the ISO built in the guest. `DirectoryProbe.HC` checks the native
 searches, flattening, and directory changes on the DVD and on a writable
 RedSea RAM drive.
 
+`make test-user-terminal` also checks cursor movement through earlier
+terminal lines. It opens `GetStr` with two lines of text, presses Up
+twice, and checks that typing changes the earlier output.
+
+To compare redraws, boot each ISO with the same QEMU settings. In a
+maximized terminal with AutoComplete off, clear the document and fill
+it with 58 lines of text. The timed call forces 350 window manager
+updates. The desktop normally runs at about 30 FPS.
+
+```c
+WinMax;AutoComplete(0);DocClear(,1);
+U8 *s="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi";
+I64 i;for(i=0;i<58;i++)"%s%s%X\n",s,s,i;
+F64 bench=tS;Refresh(350,1);"Redraw microseconds %d\n",ToI64(1000000*(tS-bench));
+```
+
+With QEMU 10.2.1, PC, `qemu64`, one vCPU, and 512 MiB, the 350
+updates took 2.03 seconds on UnholyOS `13582cd`, 1.38 seconds with the
+glyph mask routine, and 1.90 seconds on the TempleOS release at the
+pinned revision. Normal desktop refresh stayed near 30 FPS in all
+three runs. [TempleOS release](https://github.com/cia-foundation/TempleOS/releases/tag/final)
+
+With native Windows QEMU 10.2.50, PC, `qemu64`, eight vCPUs, and 8 GiB,
+the original desktop completed 18.9 to 23.6 frames per second in two
+samples of about six seconds. With the elapsed-time schedule and glyph
+masks, it completed 29.9 FPS in both samples. The pinned TempleOS release
+completed 30.1 FPS after maximizing the terminal and disabling
+AutoComplete to read the counter. UnholyOS received 635 PIT ticks per
+second in the 18.9 FPS run and 618 in the first 29.9 FPS run.
+`make test-user-terminal` checks that the refresh deadline advances.
+
+```sh
+make -j8 --output-sync=target all
+qemu-system-x86_64 -machine pc -cpu qemu64 -smp 8 -m 8192 -boot d -cdrom build/unholyos.iso -serial stdio
+```
+
 `DirContextProbe.HC` checks the native record layout, nested contexts,
 mask splitting, directory creation, and restore behavior. The DolDoc
 probe reads the external attachment from `SpritePutExt.HC` and
