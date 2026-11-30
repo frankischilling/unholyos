@@ -1,4 +1,6 @@
 #include "DolDoc.hpp"
+#include "../Gr/GrExt.hpp"
+#include <bit>
 
 extern "C" int64_t DocMaxCpp(int64_t entries)
 {
@@ -45,6 +47,38 @@ void DocDelToEntry(CDoc &doc, CDocEntryBase *clear_entry, bool clear_holds)
       break;
     entry = next;
   }
+}
+
+static int64_t DocDescLen(uint64_t desc)
+{
+  const auto high_bit = int64_t(std::bit_width(desc)) - 1;
+  return (high_bit + 7) >> 3;
+}
+
+void DocBorderLstDraw(const CDoc &doc)
+{
+  auto *task = doc.win_task;
+  int64_t y = -1;
+  for (auto *tmpl = &doc; tmpl && tmpl->doc_signature == DOC_SIGNATURE_VAL;
+       tmpl = tmpl->parent_doc)
+    y += DocDescLen(tmpl->desc) + 1;
+  if (y > task->win_height)
+    y = task->win_height;
+
+  CD3I64 saved_scroll;
+  WinScrollNullCpp(task, &saved_scroll);
+  const auto attr = uint32_t(task->border_attr) << 8;
+  for (auto *tmpl = &doc; tmpl && tmpl->doc_signature == DOC_SIGNATURE_VAL;
+       tmpl = tmpl->parent_doc) {
+    auto i = DocDescLen(tmpl->desc);
+    auto ch = uint64_t(EndianI64Cpp(tmpl->desc << (((8 - i) * 8) & 63)));
+    while (i-- && y > 0) {
+      TextCharCpp(task, true, -1, --y, attr | (ch & 0xFF));
+      ch >>= 8;
+    }
+    y--;
+  }
+  WinScrollRestoreCpp(task, &saved_scroll);
 }
 
 extern "C" void DocTopCpp(CDoc *doc)

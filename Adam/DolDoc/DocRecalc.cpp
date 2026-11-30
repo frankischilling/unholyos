@@ -331,6 +331,8 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       doc.line_start_col = doc.top_line_num = 0;
     doc.settings_head.cur_text_attr = doc.settings_head.dft_text_attr =
         border_doc ? task->border_attr : task->text_attr;
+    if (!border_doc && !(task->display_flags & DISPLAYF_NO_BORDER))
+      DocBorderLstDraw(doc);
   }
   const int64_t x0 = doc.line_start_col, y0 = doc.top_line_num;
   const int64_t y_plot_bottom =

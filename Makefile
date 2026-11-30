@@ -1569,6 +1569,12 @@ test-doc-undo: $(DOC_UNDO_TEST_ISO) $(BOOT_TEST)
 
 test: test-doc-undo
 
+.PHONY: test-doc-border-labels
+test-doc-border-labels: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doc-border-labels "$(QEMU)" $(ISO)
+
+test: test-doc-border-labels
+
 .PHONY: test-multiproc
 test-multiproc: $(MULTIPROC_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --multiproc "$(QEMU)" $(MULTIPROC_TEST_ISO) 1

@@ -1,5 +1,29 @@
 #pragma once
 
+inline void CCharacterGraphicsTest::RunDocBorderLabels()
+{
+  cmd("WinHorz(3,76);WinVert(4,30);");
+  cmd("DocPut->desc='Child';CDoc *border_parent=DocNew;");
+  cmd("border_parent->desc='Parent';DocPut->parent_doc=border_parent;");
+  auto column = [](const Cells &cells, unsigned row, unsigned count) {
+    std::string chars;
+    for (unsigned i = 0; i < count; i++)
+      chars += char(cells[(row + i) * 80 + 2] & 255);
+    return chars;
+  };
+  wait([&](const Cells &cells) {
+    return column(cells, 4, 6) == "Parent" && column(cells, 11, 5) == "Child";
+  }, "Document labels differ in the left border");
+  snapshot("border-labels");
+
+  cmd("WinVert(4,11);");
+  wait([&](const Cells &cells) {
+    return column(cells, 4, 2) == "nt" && column(cells, 7, 5) == "Child";
+  }, "Clipped document labels differ in the left border");
+  snapshot("border-clipped");
+  std::cout << "Document border labels matched before and after clipping\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocHighlight()
 {
   cmd("WinMax;0;");

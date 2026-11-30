@@ -1002,6 +1002,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     RunRevFile();
     return;
   }
+  if (desktop == CDesktopTest::DocBorderLabels) {
+    RunDocBorderLabels();
+    return;
+  }
   if (desktop == CDesktopTest::DocUndo) {
     RunDocUndo();
     return;
