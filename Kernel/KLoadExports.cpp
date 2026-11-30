@@ -12,6 +12,8 @@
 static_assert(offsetof(CTask, hash_table) == 0x3D0 &&
               offsetof(CHash, type) == 16 && offsetof(CHashExport, val) == 64 &&
               HTT_EXPORT_SYS_SYM == 1 && HTT_FUN == 0x40);
+static_assert(sizeof(CD3) == 24 && offsetof(CD3, x) == 0 &&
+              offsetof(CD3, y) == 8 && offsetof(CD3, z) == 16);
 
 extern "C" {
 void SysSymImportsResolveCpp(const char *name, int64_t flags);
@@ -24,6 +26,9 @@ char *ExtChgCpp(const char *name, const char *ext);
 uint64_t F64PowerBits(uint64_t base, uint64_t exponent);
 void SYS_POW();
 void _SIGN(),_ROUND(),_TRUNC(),_FLOOR(),_CEIL(),_POW(),_POW10(),_EXP();
+void _D3_NORM(),_D3_NORM_SQR(),_D3_DIST(),_D3_DIST_SQR(),_D3_CROSS(),_D3_DOT();
+void _D3_ADD(),_D3_SUB(),_D3_MUL(),_D3_DIV(),_D3_ZERO(),_D3_COPY(),_D3_EQU();
+void _D3_ADD_EQU(),_D3_SUB_EQU(),_D3_MUL_EQU(),_D3_DIV_EQU(),_D3_UNIT();
 void _LOG10(),_LOG2(),_LN(),_FLDCW(),_FSTCW(),_FSTSW(),_FCLEX();
 uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
 void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
@@ -989,6 +994,28 @@ bool LoadKernel(CTask &task)
       {"GrEllipse3", reinterpret_cast<uintptr_t>(GrEllipse3HC)},
       {"Arg", reinterpret_cast<uintptr_t>(ArgHC)},
       {"_ARG", reinterpret_cast<uintptr_t>(ArgHC)},
+#define D3_EXPORT(name, label)                                                  \
+      {#name, reinterpret_cast<uintptr_t>(label)},                               \
+      {#label, reinterpret_cast<uintptr_t>(label)},
+      D3_EXPORT(D3Norm, _D3_NORM)
+      D3_EXPORT(D3NormSqr, _D3_NORM_SQR)
+      D3_EXPORT(D3Dist, _D3_DIST)
+      D3_EXPORT(D3DistSqr, _D3_DIST_SQR)
+      D3_EXPORT(D3Cross, _D3_CROSS)
+      D3_EXPORT(D3Dot, _D3_DOT)
+      D3_EXPORT(D3Add, _D3_ADD)
+      D3_EXPORT(D3Sub, _D3_SUB)
+      D3_EXPORT(D3Mul, _D3_MUL)
+      D3_EXPORT(D3Div, _D3_DIV)
+      D3_EXPORT(D3Zero, _D3_ZERO)
+      D3_EXPORT(D3Copy, _D3_COPY)
+      D3_EXPORT(D3Equ, _D3_EQU)
+      D3_EXPORT(D3AddEqu, _D3_ADD_EQU)
+      D3_EXPORT(D3SubEqu, _D3_SUB_EQU)
+      D3_EXPORT(D3MulEqu, _D3_MUL_EQU)
+      D3_EXPORT(D3DivEqu, _D3_DIV_EQU)
+      D3_EXPORT(D3Unit, _D3_UNIT)
+#undef D3_EXPORT
       {"Line", reinterpret_cast<uintptr_t>(LineHC)},
       {"RegPoly", reinterpret_cast<uintptr_t>(RegPolyHC)},
       {"GrRegPoly", reinterpret_cast<uintptr_t>(GrRegPolyHC)},

@@ -231,6 +231,13 @@ The stock VGA probe stalled at the byte-output check. NASM emits `F3 6E`
 for the `REP_OUTSB` operation in `Kernel/KUtils.HC`, and the UnholyOS
 probe completed the byte-output check.
 
+`Kernel/KMathA.asm` supplies the 18 `CD3` entries from `Kernel/KMathA.HC`.
+The routines keep the reference x87 calculation and store order, including
+the cross product when the destination aliases an operand. Scalar results
+return binary64 bits in `RAX`. Vector results return the destination in
+`RAX`, and each entry removes its own arguments. The bootstrap compiler
+binds the public names and uses the `_D3_*` labels for AOT imports.
+
 After PS/2 setup, `Kernel/KMain.cpp` loads `/Compiler/Compiler.BIN`
 from the selected boot drive with `LDF_JUST_LOAD | LDF_SILENT`, binds
 the reverse imports, and invokes `LoadPass2`. The Adam task, its heaps,

@@ -646,6 +646,8 @@ int main(int argc, char **argv)
                                 "CallABIProbe.HC");
           VerifyHostModuleMedia(argv[3], "Linux/Fixtures/PortHashABIProbe.HC",
                                 "PortHashABIProbe.HC");
+          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/D3VectorProbe.HC",
+                                "D3VectorProbe.HC");
         }
         if (has_provider)
           VerifyHostModuleMedia(argv[3], argv[5], "LateImportProvider.BIN");
@@ -684,6 +686,12 @@ int main(int argc, char **argv)
           Check(serial.find("UnholyOS: port and hash ABI checks passed\r\n") !=
                     std::string::npos,
                 "HolyC port and hash ABI checks failed");
+          const auto d3_source = serial.find("D3 ABI FFF DONE\n");
+          const auto d3_aot = serial.find("UnholyOS: executing /D3VectorProbe.BIN.Z\r\n");
+          Check(d3_source != std::string::npos && d3_aot != std::string::npos &&
+                    d3_source < d3_aot &&
+                    serial.find("D3 ABI FFF DONE\n", d3_aot) != std::string::npos,
+                "HolyC vector results differ in source or loaded AOT code");
         }
         const auto first = serial.find(probes[0].first);
         const auto finish =
