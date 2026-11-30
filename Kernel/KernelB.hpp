@@ -792,6 +792,7 @@ extern "C" int64_t ClusBlkWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,int64_t
 extern "C" int64_t ClusWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,int64_t cnt);
 extern "C" int64_t ClusAllocCpp(CDrv *dv,int64_t c,int64_t cnt,uint8_t contiguous);
 bool FAT32GetClusLink(const CDrv &dv,uint64_t c,uint32_t &next);
+bool FAT32FreeOrphan(CDrv &dv,uint32_t c,uint32_t expected);
 extern "C" int64_t FAT32AllocClusCpp(CDrv *dv,int64_t c,int64_t cnt);
 extern "C" int64_t FAT32AllocContiguousClusCpp(CDrv *dv,int64_t cnt);
 extern "C" void FAT32FreeClusCpp(CDrv *dv,int64_t c);

@@ -1395,6 +1395,16 @@ unit is supplied. It uses the stored size if the header block cannot
 be read. `FF`, `Zip`, and `Unzip` use the
 reference's file utility flags, including recursive descent by default.
 
+`Adam/ABlkDev/DskChk.cpp` follows `DskChk.HC` for disk allocation checks,
+free-space queries, the drive allocation map, and the partition chart.
+`RedSeaChkDsk` and `FAT32ChkDsk` use the recursive directory readers
+directly so a failed enumeration cannot lead to orphan repair. The
+FAT32 walker stops after reporting a repeated link in a cyclic chain.
+Orphan repair clears each unreferenced FAT entry in both copies and
+keeps reserved and bad-cluster entries. This prevents an orphan link
+into a live file from freeing that file's chain, which can happen when
+`FAT32ChkDsk` in the reference calls `FAT32FreeClus`.
+
 `Adam/Opt/Utils/LineRep.cpp` follows `LineRep1`, `LineRep2`,
 `LineRep`, and `SizeRep` in Terry A. Davis's `LineRep.HC`.
 The line report uses the last entry's DolDoc row plus two, and

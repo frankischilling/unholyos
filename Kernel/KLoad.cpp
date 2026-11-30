@@ -161,6 +161,7 @@ void FileWriteHC(), BlkDevNextFreeSlotHC(), BlkDevAddHC(), Let2DrvHC();
 void FSizeHC(), FOpenHC(), FCloseHC(), FBlkReadHC(), FBlkWriteHC();
 void FileAttrHC(), CopySingleHC();
 void DelHC(),CopyHC(),MoveHC(),CopyTreeHC(),DelTreeHC(),DirMkHC(),ScanFlagsHC();
+void DskChkHC(),DrvViewHC(),DskViewHC(),DrvUnusedHC();
 void DirTreeSerializeHC(), DirTreeUnserializeHC(), SizeHC(), FileCntHC(),
     FFHC(), ZipHC(), UnzipHC();
 void LineRep1HC(), LineRep2HC(), LineRepHC(), SizeRepHC();
@@ -1308,6 +1309,10 @@ bool LoadKernel(CTask &task)
       {"CopyTree", reinterpret_cast<uintptr_t>(CopyTreeHC)},
       {"DelTree", reinterpret_cast<uintptr_t>(DelTreeHC)},
       {"DirMk", reinterpret_cast<uintptr_t>(DirMkHC)},
+      {"DskChk", reinterpret_cast<uintptr_t>(DskChkHC)},
+      {"DrvView", reinterpret_cast<uintptr_t>(DrvViewHC)},
+      {"DskView", reinterpret_cast<uintptr_t>(DskViewHC)},
+      {"DrvUnused", reinterpret_cast<uintptr_t>(DrvUnusedHC)},
       {"ScanFlags", reinterpret_cast<uintptr_t>(ScanFlagsHC)},
       {"RedSeaISO", reinterpret_cast<uintptr_t>(RedSeaISOHC)},
       {"RedSeaISO9660", reinterpret_cast<uintptr_t>(RedSeaISO9660HC)},

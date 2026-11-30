@@ -248,6 +248,16 @@ static bool FAT32SetLink(CDrv &dv,uint32_t c,uint32_t next)
   return true;
 }
 
+bool FAT32FreeOrphan(CDrv &dv,uint32_t c,uint32_t expected)
+{
+  CDiskLock lock(dv);
+  uint32_t link=expected&0x0FFFFFFF,raw;
+  return FAT32Writable(dv) && FAT32ValidClus(dv,c) && c!=dv.root_clus &&
+         link && (link<FAT32_RESERVED || link>=FAT32_EOC) &&
+         DrvFATRead(dv,c/(BLK_SIZE/4),&raw,(c%(BLK_SIZE/4))*4,4) &&
+         raw==expected && FAT32SetLink(dv,c,0);
+}
+
 // Commit the links that share a FAT sector while the drive is locked.
 static uint64_t FAT32SetLinkBatch(CDrv &dv, const uint32_t *chain,
                                   uint64_t first, uint64_t count, bool clear)
