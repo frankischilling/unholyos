@@ -22,6 +22,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Adam/DolDoc/*.HC` | Corresponding `.cpp` files under `Adam/DolDoc/` | Native document records and operations as implemented |
 | `Adam/ADefine.HC` | `Adam/ADefine.cpp` | Startup document name definition |
 | `Adam/Opt/Boot/BootDVD.HC` | `Adam/Opt/Boot/BootDVD.asm` | DVD boot loader |
+| `Adam/Opt/Boot/BootMHD.HC`, `BootMHD2.HC`, `BootHD.HC` | Corresponding `.asm` files under `Adam/Opt/Boot/` | BIOS master boot record, partition menu, and volume boot record. See [hard-drive boot](HDBoot.md) for the handoff and remaining installer work. |
 | `Adam/Opt/Boot/DskISORedSea.HC` | `Adam/Opt/Boot/DskISORedSea.cpp`, `DskISORedSea.asm` | RedSea ISO construction and the guest's stage-one image |
 
 Use `Kernel`, including its capital K, in the filesystem, include paths, and build definitions. An existing Windows checkout can retain an older lowercase directory name even when Git tracks the correct case. Check actual directory names when preparing a Linux build.

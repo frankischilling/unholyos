@@ -23,7 +23,7 @@ public:
            const char *cpus="1")
       : deadline(Clock::now() + 30s)
   {
-    std::string image = fs::absolute(iso).string();
+    std::string image = iso.empty() ? std::string{} : fs::absolute(iso).string();
     std::string drive = "file=";
     for (char ch : image) {
       drive += ch;
@@ -62,6 +62,13 @@ public:
         _exit(126);
       close(fd[1]);
       close(err);
+      if (iso.empty() && !disk.empty()) {
+        execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
+               "-boot","c","-drive",ata.c_str(),"-display","none","-monitor",
+               "none","-serial",serial.c_str(),"-qmp","stdio",no_reboot,
+               static_cast<char *>(nullptr));
+        _exit(127);
+      }
       if (debugcon && !disk.empty()) {
         execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
                "-boot", "d", "-cdrom", image.c_str(), "-drive", ata.c_str(),

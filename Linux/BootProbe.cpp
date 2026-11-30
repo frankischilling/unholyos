@@ -1585,7 +1585,8 @@ void BootPreCompilerProbe()
                BootFifoCheck(ms_hard.fifo, 8) &&
                BootFifoCheck(ms_hard.fifo2, 0x1000));
   SerialPutS("\r\n");
-  SerialPutS("UnholyOS: DVD LBA ");
+  SerialPutS((SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_HARDDRV?
+             "UnholyOS: hard-drive boot block ":"UnholyOS: DVD LBA ");
   SerialPutHex(SYS_BOOT_BLK);
   SerialPutS(", source ");
   SerialPutHex(SYS_BOOT_SRC & 0xFFFF);
@@ -1644,9 +1645,9 @@ void BootPreCompilerProbe()
   SerialPutS(", compiler imports ");
   SerialPutHex(reinterpret_cast<uintptr_t>(&compiler_imports));
   SerialPutS("\r\n");
-  if (adam_task->cur_dv)
+  if (adam_task->cur_dv && (SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_DVD)
     BootDVDReport(*adam_task->cur_dv);
-  else
+  else if ((SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_DVD)
     SerialPutS("UnholyOS: Could not mount the boot DVD\r\n");
 }
 
