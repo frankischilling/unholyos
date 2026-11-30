@@ -438,6 +438,13 @@ Named imports keep the chosen width in their TOSB relocation records.
 The remaining assembler diagnostics include the reference's
 suggestion to use an I8 displacement when a wider branch would fit.
 
+`PrsOffsetOf` in `Compiler/PrsExp.cpp` follows the member path in
+`Compiler/PrsExp.HC` and sums byte offsets for a path such as
+`CTask.last_fun`. The assembler uses that value in data and instruction
+operands. It shares the same `sizeof` and `offset` parsing with HolyC
+expressions. `Compiler/CMisc.HC` uses a member displacement after an
+`FS:` override. The following bracket is parsed as an assembly address.
+
 `Compiler/AsmLib.cpp` implements `AsmLineLst` from
 `Compiler/AsmLib.HC`. It keeps offsets into the active source so a
 popped include cannot leave a stale line pointer. `LexPutLine` in
