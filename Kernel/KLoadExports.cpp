@@ -19,6 +19,7 @@ extern "C" {
 extern uint8_t SYS_STAFF_MODE_FLAG, SYS_HEAP_DBG_FLAG;
 extern uint64_t mem_page_size asm("MEM_PAGE_SIZE");
 extern uint64_t mp_cnt_initial, mp_cnt_lock;
+extern uint8_t COREAP_16BIT_INIT[], COREAP_16BIT_INIT_END[];
 void SysSymImportsResolveCpp(const char *name, int64_t flags);
 void ACDictGenHC();
 char *DirFileCpp(const char *dirname, const char *name, const char *extension);
@@ -187,6 +188,7 @@ void HashPublicHC();
 void HashTablePurgeHC(), KillHC();
 void SpawnHC(), TaskValidateHC(), SuspendHC(), IsSuspendedHC();
 void TaskQueInsHC(), TaskQueRemHC(), SingleUserHC(), IsSingleUserHC(), RebootHC();
+void TaskKillDyingHC();
 void ProgressBarsRstHC();
 void _TASK_CONTEXT_RESTORE(), _TASK_END_NOW();
 void JobDelHC(),TaskRstAwaitingMsgHC(),TaskExeHC(),TaskTextHC();
@@ -195,7 +197,7 @@ void PostMsgHC(),PostMsgWaitHC(),MsgHC(),JobsHndlrHC();
 void SrvTaskContHC(),ScanMsgHC(),FlushMsgsHC(),GetMsgHC();
 void InputFilterTaskHC();
 void Char2ScanCodeHC(),ScanCode2CharHC(),KbdTypeMaticHC(),PutKeyHC();
-void KbdMsEvtTimeHC();
+void KbdMsEvtTimeHC(),KbdMsgsQueHC();
 void KeyDescSetHC(),KeyDevAddHC(),KeyDevRemHC(),CtrlAltCBSetHC();
 void GridInitHC(),MsSetHC();
 void GrPaletteColorSetHC(),GrPaletteColorGetHC();
@@ -320,7 +322,7 @@ void DitherColor2HC(), PopUpColorDitherHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC();
 void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
 void CPURepHC(), PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
-void tSHC(), BlinkHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
+void tSHC(), TimeCalHC(), BlinkHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
 void SndHC(), ScrnCastHC(), SndRstHC(), BeepHC(), MuteHC(), IsMuteHC();
 void SilentHC(), IsSilentHC();
 void GR2MVHC(), SndShiftHC(), AUWriteHC();
@@ -347,6 +349,8 @@ bool LoadKernel(CTask &task)
       {"SYS_MP_CNT", reinterpret_cast<uintptr_t>(&mp_cnt)},
       {"SYS_MP_CNT_INITIAL", reinterpret_cast<uintptr_t>(&mp_cnt_initial)},
       {"SYS_MP_CNT_LOCK", reinterpret_cast<uintptr_t>(&mp_cnt_lock)},
+      {"COREAP_16BIT_INIT", reinterpret_cast<uintptr_t>(COREAP_16BIT_INIT)},
+      {"COREAP_16BIT_INIT_END", reinterpret_cast<uintptr_t>(COREAP_16BIT_INIT_END)},
       {"cpu_structs", reinterpret_cast<uintptr_t>(&cpu_structs)},
       {"mp_cnt", reinterpret_cast<uintptr_t>(&mp_cnt)},
       {"cnts", reinterpret_cast<uintptr_t>(&cnts)},
@@ -861,6 +865,7 @@ bool LoadKernel(CTask &task)
       {"PutChars", reinterpret_cast<uintptr_t>(PutCharsHC)},
       {"PutS", reinterpret_cast<uintptr_t>(PutSHC)},
       {"tS", reinterpret_cast<uintptr_t>(tSHC)},
+      {"TimeCal", reinterpret_cast<uintptr_t>(TimeCalHC)},
       {"Blink", reinterpret_cast<uintptr_t>(BlinkHC)},
       {"Busy", reinterpret_cast<uintptr_t>(BusyHC)},
       {"SleepUntil", reinterpret_cast<uintptr_t>(SleepUntilHC)},
@@ -878,6 +883,7 @@ bool LoadKernel(CTask &task)
       {"IsSuspended", reinterpret_cast<uintptr_t>(IsSuspendedHC)},
       {"TaskQueIns", reinterpret_cast<uintptr_t>(TaskQueInsHC)},
       {"TaskQueRem", reinterpret_cast<uintptr_t>(TaskQueRemHC)},
+      {"TaskKillDying", reinterpret_cast<uintptr_t>(TaskKillDyingHC)},
       {"SingleUser", reinterpret_cast<uintptr_t>(SingleUserHC)},
       {"IsSingleUser", reinterpret_cast<uintptr_t>(IsSingleUserHC)},
       {"ProgressBarsRst", reinterpret_cast<uintptr_t>(ProgressBarsRstHC)},
@@ -925,6 +931,7 @@ bool LoadKernel(CTask &task)
       {"ScanCode2Char", reinterpret_cast<uintptr_t>(ScanCode2CharHC)},
       {"KbdTypeMatic", reinterpret_cast<uintptr_t>(KbdTypeMaticHC)},
       {"KbdMsEvtTime", reinterpret_cast<uintptr_t>(KbdMsEvtTimeHC)},
+      {"KbdMsgsQue", reinterpret_cast<uintptr_t>(KbdMsgsQueHC)},
       {"GridInit", reinterpret_cast<uintptr_t>(GridInitHC)},
       {"MsSet", reinterpret_cast<uintptr_t>(MsSetHC)},
       {"GrPaletteColorSet", reinterpret_cast<uintptr_t>(GrPaletteColorSetHC)},

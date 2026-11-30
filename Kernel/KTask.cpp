@@ -568,6 +568,8 @@ extern "C" void TaskKillDying()
   auto now = int64_t(__atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED));
   if (cpu->kill_jiffy >= now)
     return;
+  const auto flags = GetRFlags();
+  asm volatile("cli" ::: "memory");
   auto *head = reinterpret_cast<CTaskDying *>(&cpu->next_dying);
   while (cpu->next_dying != head && cpu->next_dying->wake_jiffy < now) {
     auto *task = cpu->next_dying;
@@ -575,6 +577,7 @@ extern "C" void TaskKillDying()
     TaskDel(reinterpret_cast<CTask *>(task));
   }
   cpu->kill_jiffy = now + DYING_JIFFIES;
+  SetRFlags(flags);
 }
 
 extern "C" [[noreturn]] void TaskInitFailed()

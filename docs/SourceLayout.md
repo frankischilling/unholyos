@@ -563,7 +563,11 @@ same task.
 `Kernel/KTask.HC`. A new task starts with its HolyC data argument above
 its return address to `Exit`. `HeapCtrlDel` in `Kernel/Mem/HeapCtrl.cpp`
 returns the task's pages after the dying queue delay. The bootstrap
-scheduler checks that queue from `Yield` on each core.
+scheduler checks that queue from `Yield` on each core. The HolyC
+`TaskKillDying` entry uses the same per-CPU queue and restores the caller's
+interrupt state after reaping. The original `Adam/WinMgr.HC` calls it in
+server mode. The window manager also calls `TimeCal` on refresh. That
+entry uses the same PIT or HPET calibration state as `Kernel/KMisc.cpp`.
 
 `Kernel/MultiProc.asm` follows `COREAP_16BIT_INIT` and `AP_32BIT_INIT`
 in `Kernel/MultiProc.HC`. Core 0 copies the real-mode entry to
@@ -575,6 +579,8 @@ a closed bit so late APs can stop before touching an unassigned slot.
 the shared IDT and the per-CPU TSS, and publishes CPUs after Seth is
 waiting for work. The AP idle record keeps the Core 0 owner pointer as
 in the reference. The hardware GS base still points to the local CPU.
+The HolyC exports bracket the same real-mode bytes copied by Core 0.
+`Adam/ADefine.HC` uses them to compute `DD_MP_VECT_END`.
 
 Core 0 forwards PIT ticks via the local APIC. Secondary CPUs update
 their own counters and wake their own runnable queues without
@@ -631,7 +637,9 @@ for controller setup, the translated scan tables, and the
 `KbdPktRead`, `KbdHndlr`, and `KbdMsgsQue` stages. `IRQKbd` in
 `Kernel/KInts.asm` acknowledges IRQ1 and buffers bytes. Queue delivery
 runs from the scheduler and message scanner until the window manager
-takes over. `KbdMsInit` allocates the five input FIFOs from the task heap.
+takes over. The HolyC `KbdMsgsQue` entry returns the last key message
+code, or `MSG_NULL` when no scan code was delivered. `KbdMsInit` allocates
+the five input FIFOs from the task heap.
 
 `Kernel/KDataTypes.cpp` and the shared ring operations in
 `Kernel/KernelB.hpp` implement both FIFO types from `Kernel/KDataTypes.HC`.
@@ -2799,6 +2807,10 @@ An `@` alias shares the preceding index, and a leading alias receives
 to build its sprite hash table.
 
 ## Document trees
+
+`Adam/DolDoc/DocInit.cpp` publishes `ST_DOC_CMDS`, `ST_DOC_FLAGS`, and
+`ST_LINK_TYPES` in Adam's symbol table in the order and byte encoding of
+`Adam/DolDoc/DocInit.HC`. Child tasks inherit the definitions.
 
 `Adam/DolDoc/DocTree.cpp` follows the reference tree paths and relative
 indent records. It finds existing branches, creates nested missing branches,

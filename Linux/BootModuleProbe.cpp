@@ -427,6 +427,7 @@ void BootNativeImportReport(const CDrv &dv, CTask &task)
   BootFileProgramReport(dv, "/BitTableProbe.HC");
   BootFileProgramReport(dv, "/HashListProbe.HC");
   BootFileProgramReport(dv, "/MemoryLabelProbe.HC");
+  BootFileProgramReport(dv, "/APEntryProbe.HC");
   auto address = [&](const char *name) {
     auto *entry = reinterpret_cast<CHashExport *>(
         HashFind(name, task.hash_table, HTT_EXPORT_SYS_SYM));

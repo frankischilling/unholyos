@@ -204,7 +204,7 @@ GLOBAL TextRectHC,TextBorderHC,WinZBufUpdateHC
 GLOBAL RawHC,RawPutCharHC,VGAFlushHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC,PutSrcLinkHC,FixSetHC,AdamErrHC
 GLOBAL CPURepHC,MPCPURepEntry,PCIRepHC,MemBIOSRepHC,MemPageRepHC
 EXTERN CPURep,MPCPURep,PCIRep,MemBIOSRep,MemPageRep
-GLOBAL tSHC,BusyHC,SleepUntilHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
+GLOBAL tSHC,TimeCalHC,BusyHC,SleepUntilHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
 GLOBAL BlinkHC
 GLOBAL WallPaperHC,DrawTermBttnHC,LeftClickTermBttnHC
 GLOBAL ACAllocHC,TaskDerivedValsUpdateHC
@@ -217,7 +217,7 @@ GLOBAL SndWaveCtrlNewHC,SndWaveCtrlDelHC,SndWaveAddBufHC
 GLOBAL CurSongTaskHC
 GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
 GLOBAL SpawnHC,TaskValidateHC,SuspendHC,IsSuspendedHC,TaskQueInsHC,TaskQueRemHC
-GLOBAL KillHC
+GLOBAL KillHC,TaskKillDyingHC
 GLOBAL SingleUserHC,IsSingleUserHC,RebootHC
 GLOBAL ProgressBarsRstHC
 GLOBAL JobDelHC,TaskRstAwaitingMsgHC,TaskExeHC,TaskTextHC
@@ -227,6 +227,7 @@ GLOBAL PostMsgHC,PostMsgWaitHC,MsgHC,JobsHndlrHC
 GLOBAL SrvTaskContHC,ScanMsgHC,FlushMsgsHC,GetMsgHC
 GLOBAL InputFilterTaskHC
 GLOBAL Char2ScanCodeHC,ScanCode2CharHC,KbdTypeMaticHC,PutKeyHC,KbdMsEvtTimeHC
+GLOBAL KbdMsgsQueHC
 GLOBAL KeyDescSetHC,KeyDevAddHC,KeyDevRemHC
 GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
 GLOBAL CtrlAltNHC,CtrlAltTHC,CtrlAltVHC,CtrlAltXHC,CtrlAltZHC
@@ -293,7 +294,7 @@ GLOBAL DCSymmetrySetHC,RefreshHC
 GLOBAL ScanCharHC,ScanKeyHC,GetKeyHC,GetCharHC
 EXTERN CPUStructInitCpp,TaskInitCpp
 EXTERN SpawnCpp,TaskValidateCpp,SuspendCpp,IsSuspendedCpp,TaskQueInsCpp,TaskQueRemCpp
-EXTERN KillCpp
+EXTERN KillCpp,TaskKillDying
 EXTERN SingleUserCpp,IsSingleUserCpp,RebootCpp
 EXTERN ProgressBarsRstCpp
 EXTERN JobDelCpp,TaskRstAwaitingMsgCpp,TaskExeCpp,TaskTextCpp
@@ -304,6 +305,7 @@ EXTERN SrvTaskContCpp,ScanMsgCpp,FlushMsgsCpp,GetMsgCpp
 EXTERN PopUpCpp,PopUpPrintCpp,SrvCmdLineCpp,OneTimePopUpCpp,RegOneTimePopUpCpp
 EXTERN InputFilterTaskCpp
 EXTERN Char2ScanCodeCpp,ScanCode2CharCpp,KbdTypeMaticCpp,PutKeyCpp,KbdMsEvtTimeCpp
+EXTERN KbdMsgsQue
 EXTERN KeyDescSetCpp,KeyDevAddCpp,KeyDevRemCpp
 EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
 EXTERN CtrlAltNCpp,CtrlAltTCpp,CtrlAltVCpp,CtrlAltXCpp,CtrlAltZCpp
@@ -554,7 +556,7 @@ EXTERN ExeCmdLineCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
 EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp
-EXTERN tSCpp,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
+EXTERN tSCpp,TimeCal,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN BlinkCpp
 EXTERN WallPaper,DrawTermBttn,LeftClickTermBttn
 EXTERN ACAllocCpp,TaskDerivedValsUpdateCpp
@@ -578,6 +580,7 @@ HOLYC_CPP SuspendHC,SuspendCpp,2
 HOLYC_CPP IsSuspendedHC,IsSuspendedCpp,1
 HOLYC_CPP TaskQueInsHC,TaskQueInsCpp,2
 HOLYC_CPP TaskQueRemHC,TaskQueRemCpp,1
+HOLYC_CPP TaskKillDyingHC,TaskKillDying,0
 HOLYC_CPP SingleUserHC,SingleUserCpp,1
 HOLYC_CPP IsSingleUserHC,IsSingleUserCpp,0
 HOLYC_CPP RebootHC,RebootCpp,0
@@ -608,6 +611,7 @@ HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2
 HOLYC_CPP ScanCode2CharHC,ScanCode2CharCpp,1,1
 HOLYC_CPP KbdTypeMaticHC,KbdTypeMaticCpp,1
 HOLYC_CPP KbdMsEvtTimeHC,KbdMsEvtTimeCpp,0
+HOLYC_CPP KbdMsgsQueHC,KbdMsgsQue,0
 HOLYC_CPP GridInitHC,GridInitCpp,0
 HOLYC_CPP MsSetHC,MsSetCpp,5
 HOLYC_CPP GrPaletteColorSetHC,GrPaletteColorSetCpp,2
@@ -1374,6 +1378,7 @@ HOLYC_CPP PCIRepHC,PCIRep,0
 HOLYC_CPP MemBIOSRepHC,MemBIOSRep,0
 HOLYC_CPP MemPageRepHC,MemPageRep,0
 HOLYC_CPP tSHC,tSCpp,0
+HOLYC_CPP TimeCalHC,TimeCal,0
 HOLYC_CPP BlinkHC,BlinkCpp,1
 HOLYC_CPP WallPaperHC,WallPaper,1
 HOLYC_CPP DrawTermBttnHC,DrawTermBttn,2
