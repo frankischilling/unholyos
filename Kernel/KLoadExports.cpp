@@ -146,6 +146,7 @@ void ATARepHC(),ATARepFindHC(),ATAIDDrvsHC(),ATAMountHC(),MountIDEAutoHC();
 void DirTreeSerializeHC(), DirTreeUnserializeHC(), SizeHC(), FileCntHC(),
     FFHC(), ZipHC(), UnzipHC();
 void LineRep1HC(), LineRep2HC(), LineRepHC(), SizeRepHC();
+void LinkChkHC();
 void CompressBufHC(), ExpandBufHC();
 void _ARC_ENTRY_GET(), ArcCompressBufHC(), ArcFinishCompressionHC(),
     ArcExpandBufHC(), ArcCtrlNewHC(), ArcCtrlDelHC();
@@ -315,7 +316,7 @@ void MenuFilePushHC();
 void MenuPopHC();
 void Char2KeyNameHC(), ScanCode2KeyNameHC(), PopUp1HC(), PopUpOkHC();
 void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(),
-     PlainHC(), DocLinkFileHC(), AdamFileHC(),
+     PlainHC(), DocLinkChkHC(), DocLinkFileHC(), AdamFileHC(),
      EdLinkCvtHC(), DocGoToLineHC(), DocFindHC(), DocAnchorFindHC(), DocCenterHC(),
      DocCollapseHC();
 void WinBorderHC(), SettingsPushHC(), SettingsPopHC();
@@ -791,6 +792,7 @@ bool LoadKernel(CTask &task)
       {"LineRep1", reinterpret_cast<uintptr_t>(LineRep1HC)},
       {"LineRep2", reinterpret_cast<uintptr_t>(LineRep2HC)},
       {"LineRep", reinterpret_cast<uintptr_t>(LineRepHC)},
+      {"LinkChk", reinterpret_cast<uintptr_t>(LinkChkHC)},
       {"SizeRep", reinterpret_cast<uintptr_t>(SizeRepHC)},
       {"CompressBuf", reinterpret_cast<uintptr_t>(CompressBufHC)},
       {"ExpandBuf", reinterpret_cast<uintptr_t>(ExpandBufHC)},
