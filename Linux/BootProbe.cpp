@@ -1646,6 +1646,7 @@ void BootProbe()
     BootFileProgramReport(*adam_task->cur_dv, "/ArchiveStreamProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/LinkChkProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/EdLiteProbe.HC");
+    BootFileProgramReport(*adam_task->cur_dv, "/ToDolDocProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/ClusterEntryProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/DiskCacheProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/StorageLifecycleProbe.HC");

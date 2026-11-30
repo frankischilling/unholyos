@@ -799,6 +799,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"DocRead", DocPtr, FF_RET1, {{"name", U8Ptr, true}, {"flags", I64, true}}},
       {"DocLoad", U0, FF_RET1, {{"doc", DocPtr}, {"src2", U8Ptr}, {"size", I64}}},
       {"Doc2TXT", DocPtr, FF_RET1, {{"doc_in", DocPtr}}},
+      {"ToDolDoc", U0, FF_RET1,
+       {{"files_find_mask", U8Ptr}, {"fu_flags", U8Ptr, true}}},
       {"ToTXT", U0, FF_RET1,
        {{"_in_name", U8Ptr}, {"_out_name", U8Ptr, true}, {"width", I64, true, 70}}},
       {"DocWrite", Bool, FF_RET1, {{"doc", DocPtr}, {"prompt", Bool, true}}},

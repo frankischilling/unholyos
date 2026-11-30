@@ -472,7 +472,9 @@ constexpr CTextProbe storage_services_probes[]{
     {"link-check", "/LinkChkProbe.HC", "", "Link check ", "Link check done",
      "Link check 7F 3 0 0\nLink check done\n", link_check_exceptions, true},
     {"ed-lite", "/EdLiteProbe.HC", "", "EdLite checks ", "EdLite checks ",
-     "EdLite checks 3F\n", {}, true}};
+     "EdLite checks 3F\n", {}, true},
+    {"to-doldoc", "/ToDolDocProbe.HC", "", "ToDolDoc checks ", "ToDolDoc checks ",
+     "ToDolDoc checks 3F\n", {}, true}};
 
 constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",
