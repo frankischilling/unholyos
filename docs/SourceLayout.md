@@ -1317,6 +1317,13 @@ An explicit `BlkDevAdd` call with `whole_drv` creates the initial raw
 drive record that `DskPrt.HC` expects. It probes ATA sector zero and
 exposes the device's capacity after `drv_offset` without requiring a
 partition table. Reinitialization checks that this range still fits.
+With `make_free` set, `BlkDevAdd` can remount a registered ATA device
+at the same drive letters. It validates all selected partitions before
+replacing that device's drive records. A failed validation, busy drive,
+or drive letter owned by another device leaves the existing records in
+place. `Kernel/BlkDev/DskAddDev.HC::BlkDevAdd` calls `DrvMakeFreeSlot`
+as each entry is visited. Staging the replacement keeps the current
+mounts usable when validation fails.
 
 `DskFmt.cpp` follows `DskFmt.HC` for `Fmt` and partition type updates.
 `FAT32Fmt` in `FileSysFAT.cpp` uses the pinned sector-per-cluster

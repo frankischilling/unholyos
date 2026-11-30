@@ -195,6 +195,77 @@ static bool ATAInitPartition(CDrv &dv,uint8_t type)
   return ATAPartitionInit(dv,dv.fs_type);
 }
 
+static bool ATAInitDrive(CDrv &drive,CBlkDev &device,char letter,
+                         const CATAPartition &part,bool whole_drv)
+{
+  drive.bd=&device;
+  drive.drv_offset=part.offset;
+  drive.size=part.size;
+  drive.prt_num=part.prt_num;
+  drive.drv_let=letter;
+  if (whole_drv) {
+    drive.fs_type=FSt_REDSEA;
+    return true;
+  }
+  return ATAInitPartition(drive,part.type);
+}
+
+static void ATADrivePublish(CDrv &target,CDrv &drive,CBlkDev &bd)
+{
+  DrvDelete(target);
+  blkdev.let_to_drv[drive.drv_let-'A']=&target;
+  drive.dv_signature=DRV_SIGNATURE_VAL;
+  drive.bd=&bd;
+  MemCpy(&target,&drive,sizeof(drive));
+}
+
+static int64_t ATARemount(CBlkDev &bd,CBlkDev &device,
+                         const CATAPartition *parts,size_t count,
+                         int64_t prt_num,bool whole_drv)
+{
+  CDrv drives['L'-'C'+1]{};
+  size_t first=bd.first_drv_let-'A',ready=0;
+  for (size_t i=0;i<count;i++) {
+    if (!whole_drv && prt_num>=0 && parts[i].prt_num!=uint64_t(prt_num))
+      continue;
+    char letter=bd.first_drv_let+ready;
+    if (letter>'L' || !ATAInitDrive(drives[ready],device,letter,parts[i],whole_drv))
+      goto failed;
+    ready++;
+  }
+  if (!ready)
+    return 0;
+
+  {
+    CMemLock lock(disk_lock_flags);
+    size_t end=first+ready;
+    for (size_t i=0;i<DRVS_NUM;i++) {
+      auto &dv=blkdev.drvs[i];
+      bool planned=first<=i && i<end;
+      auto *mounted=planned?MountedDrive('A'+i):nullptr;
+      if ((planned && ((mounted && mounted!=&dv) ||
+           (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd!=&bd))) ||
+          ((planned || dv.bd==&bd) && !DrvDeleteReady(&dv)))
+        goto failed;
+    }
+    for (size_t i=0;i<DRVS_NUM;i++)
+      if ((i<first || end<=i) && blkdev.drvs[i].bd==&bd)
+        DrvDelete(blkdev.drvs[i]);
+    bd.max_blk=device.max_blk;
+    bd.blk_size=device.blk_size;
+    bd.max_reads=device.max_reads;
+    bd.max_writes=device.max_writes;
+    bd.flags|=BDF_INITIALIZED;
+    for (size_t i=0;i<ready;i++)
+      ATADrivePublish(blkdev.drvs[first+i],drives[i],bd);
+  }
+  return ready;
+failed:
+  while (ready)
+    DrvFATCacheDrop(drives[--ready]);
+  return 0;
+}
+
 static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
 {
   if (bd->first_drv_let<'C' || bd->first_drv_let>'L' ||
@@ -216,8 +287,10 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
     parts[0]={0,uint64_t(device.drv_offset),0,
               uint32_t(device.max_blk+1-device.drv_offset),0,MBR_PT_REDSEA};
     count=1;
-  } else
-    ATAPartitions(device,parts,count);
+  } else if (!ATAPartitions(device,parts,count) && bd->bd_signature==BD_SIGNATURE_VAL)
+    return 0;
+  if (bd->bd_signature==BD_SIGNATURE_VAL)
+    return ATARemount(*bd,device,parts,count,prt_num,whole_drv);
   int64_t res=0;
   char letter=device.first_drv_let;
   for (size_t i=0;i<count;i++) {
@@ -230,14 +303,7 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
     if (letter>'L')
       break;
     CDrv drive{};
-    drive.bd=&device;
-    drive.drv_offset=part.offset;
-    drive.size=part.size;
-    drive.prt_num=part.prt_num;
-    drive.drv_let=letter;
-    if (whole_drv)
-      drive.fs_type=FSt_REDSEA;
-    else if (!ATAInitPartition(drive,part.type))
+    if (!ATAInitDrive(drive,device,letter,part,whole_drv))
       continue;
     auto &target=blkdev.drvs[letter-'A'];
     {
@@ -246,11 +312,7 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
         DrvFATCacheDrop(drive);
         continue;
       }
-      DrvDelete(target);
-      blkdev.let_to_drv[letter-'A']=&target;
-      drive.dv_signature=DRV_SIGNATURE_VAL;
-      drive.bd=bd;
-      MemCpy(&target,&drive,sizeof(drive));
+      ATADrivePublish(target,drive,*bd);
     }
     res++;
     letter++;
@@ -419,7 +481,8 @@ extern "C" int64_t BlkDevAddCpp(CBlkDev *bd, int64_t prt_num, uint8_t whole_drv,
   unsigned slot = 0;
   while (slot < BLKDEVS_NUM && bd != blkdev.blkdevs + slot)
     slot++;
-  if (slot!=BLKDEVS_NUM && bd->bd_signature!=BD_SIGNATURE_VAL && bd->type==BDT_ATA)
+  if (slot!=BLKDEVS_NUM && bd->type==BDT_ATA &&
+      (bd->bd_signature!=BD_SIGNATURE_VAL || make_free))
     return BlkDevAddATA(bd,prt_num,whole_drv);
   if (slot == BLKDEVS_NUM || bd->bd_signature == BD_SIGNATURE_VAL ||
       bd->type != BDT_RAM || bd->first_drv_let < 'A' ||
