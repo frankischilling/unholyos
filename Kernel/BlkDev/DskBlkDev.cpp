@@ -185,7 +185,13 @@ bool BlkDevEnsureInitialized(CBlkDev &bd)
           auto &dv=blkdev.drvs[i];
           if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd==&bd) {
             uint16_t disabled=dv.fs_type&~FSG_TYPE_MASK;
-            res=ATAPartitionInit(dv,dv.fs_type&FSG_TYPE_MASK);
+            uint16_t type=dv.fs_type&FSG_TYPE_MASK;
+            // A whole ATA device has a drive record before it has a filesystem.
+            if (type==FSt_REDSEA && !dv.spc)
+              res=dv.drv_offset>=0 && dv.drv_offset<=bd.max_blk &&
+                  dv.size==bd.max_blk+1-dv.drv_offset;
+            else
+              res=ATAPartitionInit(dv,type);
             dv.fs_type|=disabled;
             if (!res) break;
           }
