@@ -4,6 +4,7 @@ struct CDrv;
 struct CLoadedModule;
 struct CHashImport;
 struct CTask;
+struct CExeResult;
 
 // Guest boot checks and serial reports consumed by TestBoot.cpp.
 void BootPreCompilerProbe();
@@ -18,3 +19,7 @@ void BootModuleReport(const CDrv &dv, CTask &task);
 void BootLateImportReport(const CDrv &dv, CTask &task);
 void BootHostModuleReport(const CDrv &dv, CTask &task);
 void BootNativeImportReport(const CDrv &dv, CTask &task);
+CExeResult BootFileProgramReport(const CDrv &dv, const char *path);
+void BootGuestFileReport(const CDrv &dv, const char *path);
+void BootVariadicReport(const CDrv &dvd, CTask &task, const char *source,
+                        const char *path, const char *compile);

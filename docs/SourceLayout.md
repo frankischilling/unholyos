@@ -685,6 +685,22 @@ test. Probability dithering uses the task RNG from `Kernel/KMathB.cpp`.
 The HolyC adapters extend narrow RNG returns through RAX. `Line` shares
 the same walker with the typed HolyC callback adapter.
 
+## Processor intrinsics
+
+`Kernel/KernelB.HH` declares processor intrinsics using the numeric
+opcodes in `Compiler/CompilerA.HH`. `PrsStmt` accepts the reference
+declarations for the carry flag, stack, register and cache operations.
+The native compiler reserves the pinned `IC_FS` and `IC_GS` values for
+the current task and current CPU.
+
+`Compiler/BackC.cpp` emits the register and memory instructions used by
+`Compiler/OptPass789A.HC`. It keeps temporary expression words separate
+from the stack items observed by `Push` and `Pop`. When assigning the
+result of an intrinsic to a frame slot, the compiler can store directly
+without disturbing RAX to compute the slot address. As in
+`BackA.HC::ICAddSubEctImm`, adding or subtracting an immediate unit
+step in place uses INC or DEC, preserving the carry flag.
+
 ## Graphics transforms and refresh
 
 `Adam/Gr/GrMath.cpp` follows `Mat4x4MulMat4x4Equ`, the three

@@ -387,6 +387,7 @@ public:
   }
 
   size_t size = 0;
+  unsigned stack_base=0;
 
 private:
   void SetSourceLine(uint32_t *line)

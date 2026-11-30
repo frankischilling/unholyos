@@ -380,11 +380,8 @@ enum CICode : uint8_t
   IC_STR_CONST,
   IC_GET_LABEL = 0x12,
   IC_RBP = 0x13,
-  IC_DATA_ADDR = 0x14,
-  IC_GLBL_ADDR = 0x15,
-  IC_ASM_ADDR = 0x16,
-  IC_FS = 0x17,
-  IC_GS = 0x18,
+  IC_FS = 0x15,
+  IC_GS = 0x17,
   IC_TO_I64 = 0x1B,
   IC_TO_F64 = 0x1C,
   IC_TO_BOOL = 0x1D,
@@ -443,6 +440,9 @@ enum CICode : uint8_t
   IC_CALL_INDIRECT,
   IC_ASM = 0x61,
   IC_PUSH = 0x62,
+  IC_POP,
+  IC_CLFLUSH,
+  IC_INVLPG,
   IC_IN_U8 = 0x66,
   IC_IN_U16,
   IC_IN_U32,
@@ -450,8 +450,14 @@ enum CICode : uint8_t
   IC_OUT_U16,
   IC_OUT_U32,
   IC_GET_RFLAGS = 0x6C,
-  IC_GET_RBP = 0x71,
-  IC_GET_RSP = 0x73,
+  IC_CARRY,
+  IC_SET_RFLAGS,
+  IC_GET_RAX,
+  IC_SET_RAX,
+  IC_GET_RBP,
+  IC_SET_RBP,
+  IC_GET_RSP,
+  IC_SET_RSP,
   IC_RDTSC = 0x76,
   IC_BT = 0x77,
   IC_BTS,
@@ -492,6 +498,9 @@ enum CICode : uint8_t
   IC_SUB_ENTRY = 0xF0,
   IC_CALL_TRY,
   IC_CATCH_ENTRY,
+  IC_DATA_ADDR,
+  IC_GLBL_ADDR,
+  IC_ASM_ADDR,
 };
 
 constexpr bool ICIsComparison(CICode code)
@@ -565,6 +574,19 @@ struct CIntermediateCode
   uint32_t line_num = 0;
   bool locked = false;
 };
+
+constexpr bool ICExplicitProcessorState(const CIntermediateCode &node)
+{
+  switch (node.code) {
+  case IC_PUSH:
+    return node.runtime;
+  case IC_POP: case IC_GET_RFLAGS: case IC_CARRY: case IC_SET_RFLAGS:
+  case IC_GET_RAX: case IC_SET_RAX: case IC_SET_RBP: case IC_SET_RSP:
+    return true;
+  default:
+    return false;
+  }
+}
 
 struct COptReg
 {
