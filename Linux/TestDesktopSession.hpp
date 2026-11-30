@@ -1010,6 +1010,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     RunDocBorderTitle();
     return;
   }
+  if (desktop == CDesktopTest::TerminalFileMenu) {
+    RunTerminalFileMenu();
+    return;
+  }
   if (desktop == CDesktopTest::DocUndo) {
     RunDocUndo();
     return;

@@ -156,6 +156,7 @@ void DocFormBwd(CDoc &doc, bool giveup = false);
 bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc);
 extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags);
 extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags);
+extern "C" bool PlainCpp(const char *filename, int64_t edf_dof_flags);
 extern "C" int64_t PopUpEdCpp(const char *filename, CTask *parent, CTask **popup);
 extern "C" char *DocEntryLinkCpp(CDoc *doc, CDocEntryBase *entry);
 enum : int64_t
@@ -166,12 +167,14 @@ enum : int64_t
 };
 extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **filename,
                                char **needle, int64_t *num, int64_t flags);
+extern "C" char *DocLinkFileCpp(const char *link_st, CTask *mem_task);
 bool DocNativeSource(const char *filename);
 bool DocFileEd(int64_t type, const char *filename, const char *needle,
                int64_t *num, int64_t flags);
 extern "C" int64_t PopUpMenuCpp(CDoc *doc, int64_t dof_flags);
 extern "C" bool PopUpOkCpp(const char *header, const char *footer);
 extern "C" bool PopUpCancelOkCpp(const char *header, const char *footer);
+extern "C" int64_t AdamFileCpp(const char *filename, uint8_t warn_ext);
 extern "C" uint64_t ViewCpp();
 extern "C" uint64_t PopUpFormCpp(uint8_t *d, const char *class_name,
                                  int64_t dof_flags, const char *header,

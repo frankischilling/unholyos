@@ -272,3 +272,31 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
     *_num = num;
   return res;
 }
+
+extern "C" char *DocLinkFileCpp(const char *link_st, CTask *mem_task)
+{
+  if (!link_st)
+    return nullptr;
+  char *filename = nullptr, *res = nullptr;
+  auto &task = *CurrentTask();
+  switch (EdLinkCvtCpp(link_st, &filename, nullptr, nullptr, 0)) {
+  case LK_FILE:
+  case LK_FILE_ANCHOR:
+  case LK_FILE_FIND:
+  case LK_FILE_LINE:
+  case LK_PLAIN:
+  case LK_PLAIN_FIND:
+  case LK_PLAIN_LINE:
+    if (auto *st =
+            FileNameAbs(filename, task, FUF_Z_OR_NOT_Z | FUF_SCAN_PARENTS)) {
+      res = StrNew(st, task.data_heap);
+      Free(st);
+    }
+    break;
+  case LK_BIBLE_FIND:
+    res = StrNew(BIBLE_FILENAME, MemTaskHeap(mem_task));
+    break;
+  }
+  Free(filename);
+  return res;
+}

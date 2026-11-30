@@ -235,7 +235,17 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
   return res;
 }
 
-extern "C" int64_t PopUpEdCpp(const char *filename, CTask *parent, CTask **popup)
+extern "C" bool PlainCpp(const char *filename, int64_t edf_dof_flags)
+{
+  const uint64_t arg = reinterpret_cast<uintptr_t>(filename);
+  auto *link = MStrPrintCpp("PI:%s", 1, &arg);
+  const bool res = link && EdCpp(link, edf_dof_flags);
+  Free(link);
+  return res;
+}
+
+extern "C" int64_t PopUpEdCpp(const char *filename, CTask *parent,
+                              CTask **popup)
 {
   const uint64_t arg = reinterpret_cast<uintptr_t>(filename);
   auto *src = MStrPrintCpp("Ed(\"%Q\");", 1, &arg);

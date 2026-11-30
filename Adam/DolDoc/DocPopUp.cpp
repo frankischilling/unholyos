@@ -1,5 +1,7 @@
 #include "DolDoc.hpp"
 
+extern "C" int64_t AdamCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+
 extern "C" int64_t PopUp1Cpp(const char *b1, int64_t n1, const char *header,
                              const char *footer)
 {
@@ -56,4 +58,21 @@ extern "C" bool PopUpOkCpp(const char *header, const char *footer)
 extern "C" bool PopUpCancelOkCpp(const char *header, const char *footer)
 {
   return PopUp2Cpp("OKAY", 1, "CANCEL", 0, header, footer) > 0;
+}
+
+extern "C" int64_t AdamFileCpp(const char *filename, uint8_t warn_ext)
+{
+  auto *name = FileNameAbs(filename, *CurrentTask());
+  auto *name2 = name ? ExtDftCpp(name, "HC.Z") : nullptr;
+  int64_t res = 0;
+  if (name2 &&
+      (!warn_ext || FilesFindMatch(name2, FILEMASK_JIT) ||
+       PopUpCancelOkCpp("$RED$$BK,1$WARNING:$FG$$BK,0$ Not .HC File\n\n",
+                        nullptr))) {
+    const uint64_t arg = reinterpret_cast<uintptr_t>(name2);
+    res = AdamCpp("#include \"%s\";", 1, &arg);
+  }
+  Free(name2);
+  Free(name);
+  return res;
 }
