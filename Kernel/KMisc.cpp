@@ -87,7 +87,7 @@ uint64_t GetTSC()
   return (uint64_t{hi} << 32) | lo;
 }
 
-int64_t TimeCal()
+extern "C" int64_t TimeCal()
 {
   static uint64_t time_stamp_start, timer_start, HPET_start;
   uint64_t flags;

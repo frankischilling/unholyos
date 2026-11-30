@@ -534,7 +534,7 @@ bool IntInit2();
 void IntsInit();
 uint64_t SysTimerRead();
 uint64_t HPET();
-int64_t TimeCal();
+extern "C" int64_t TimeCal();
 extern "C" uint64_t tSCpp();
 extern "C" void BusyCpp(int64_t microseconds);
 extern "C" void SleepUntilCpp(int64_t wake_jiffy);

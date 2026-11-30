@@ -105,7 +105,18 @@ constexpr CDefineList adam_defines[]{
     {"ST_RAINBOW_10",
      "BLACK\0BROWN\0RED\0LTRED\0YELLOW\0GREEN\0BLUE\0PURPLE\0LTGRAY\0WHITE\0",
      10},
-    {"DD_OS_NAME_VERSION", "UnholyOS\0", 1}};
+    {"DD_OS_NAME_VERSION", "UnholyOS\0", 1},
+    {"ST_DOC_CMDS",
+     "TX\0CR\0SR\0TB\0PB\0CU\0MK\0PT\0CL\0PL\0LM\0RM\0HD\0FO\0ID\0FG\0"
+     "BG\0FD\0BD\0WW\0HL\0BK\0IV\0UL\0SX\0SY\0CM\0AN\0LK\0BT\0"
+     "DA\0CB\0LS\0MA\0MU\0HX\0TR\0SP\0IB\0IS\0SO\0HC\0ER\0", 43},
+    {"ST_DOC_FLAGS",
+     "T\0LEN\0A\0D\0HTML\0LE\0LM\0RE\0RM\0BI\0BP\0RT\0SX\0SY\0SCX\0U\0"
+     "LC\0LIS\0RC\0RIS\0LX\0CX\0RX\0TY\0CY\0BY\0HL\0WW\0BK\0IV\0SEL\0UL\0"
+     "TC\0PRY\0MRX\0WR\0L\0X\0Q\0FST\0B\0S\0BD\0C\0CA\0RD\0UD\0P\0M\0"
+     "TRM\0Z\0H\0TR\0LS\0SK\0PU\0SIF\0FS\0NC\0DD\0DL\0DRT\0", 62},
+    {"ST_LINK_TYPES",
+     "FI\0FA\0FF\0FL\0MN\0PI\0PF\0PL\0BF\0DN\0HI\0AD\0AI\0AA\0AF\0AL\0", 16}};
 
 constexpr CDefineList adam_startup_lists[]{
     {"ST_HOST_OSES", "Other\0Native\0Linux\0Windows\0", 4},
@@ -150,9 +161,9 @@ static_assert(std::size(system_defines) == 10 &&
                   std::array<uint64_t, 3>{170, 980, 4296});
 static_assert(DefineListTotals(compiler_defines) ==
               std::array<uint64_t, 3>{207, 946, 5360});
-static_assert(std::size(adam_defines) == 2 &&
+static_assert(std::size(adam_defines) == 5 &&
               DefineListTotals(adam_defines) ==
-                  std::array<uint64_t, 3>{11, 71, 560});
+                  std::array<uint64_t, 3>{132, 436, 2488});
 
 static bool GuestBytesEqual(CMonitor &vm, uint64_t address,
                             std::string_view expected)
@@ -378,7 +389,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
       "Compiler definitions or their allocation total differ by startup phase");
   Check(std::all_of(adam_seen.begin(), adam_seen.end(),
                     [&](bool seen) { return seen == compiler.initialized; }) &&
-            adam_define_used == (compiler.initialized ? 560u : 0u),
+            adam_define_used == (compiler.initialized ? DefineListTotals(adam_defines)[2] : 0u),
         "Adam definitions or their allocation total differ by startup phase");
   std::cout << "Verified system definitions " << std::size(system_defines)
             << ", heap bytes " << system_define_used << '\n';

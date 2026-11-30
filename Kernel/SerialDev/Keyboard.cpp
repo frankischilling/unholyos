@@ -454,14 +454,17 @@ void KbdInputService(bool dispatch_callbacks)
     }
 }
 
-static void KbdMsgsQue()
+extern "C" int64_t KbdMsgsQue()
 {
-  if (auto *focus = sys_focus_task) {
+  int64_t msg_code = MSG_NULL;
+  if (auto *focus = sys_focus_task; focus && kbd.scan_code_fifo) {
     int64_t sc;
-    while (FifoRem(*kbd.scan_code_fifo, sc))
-      TaskMsgCpp(focus, nullptr, sc & SCF_KEY_UP ? MSG_KEY_UP : MSG_KEY_DOWN,
-                 ScanCode2CharCpp(sc), sc, 0);
+    while (FifoRem(*kbd.scan_code_fifo, sc)) {
+      msg_code = sc & SCF_KEY_UP ? MSG_KEY_UP : MSG_KEY_DOWN;
+      TaskMsgCpp(focus, nullptr, msg_code, ScanCode2CharCpp(sc), sc, 0);
+    }
   }
+  return msg_code;
 }
 
 extern "C" int64_t KbdMsEvtTimeCpp()
