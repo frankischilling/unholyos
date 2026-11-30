@@ -2213,6 +2213,14 @@ does. The drive color tables retain the reference names and contents and
 are exposed as data exports. The compiler registers their array metadata,
 the drive and device members, and the typed HolyC declarations.
 
+`Kernel/BlkDev/DskATAId.cpp` follows `DskATAId.HC::ATARep` and
+`ATARepFind` for IDE and PCI discovery. The optional report list uses
+the 56-byte `CATARep` layout, reverse discovery order, and one-based
+device numbers. The report keeps locks already held by the caller.
+The PCI path falls back to legacy IDE ports when a BAR pair cannot
+describe valid x86 I/O ports. Automatic drive selection and the
+interactive `Mount` command remain separate work.
+
 `Kernel/BlkDev/DskStrA.cpp` supplies extension handling, filename checks,
 temporary names and the directory-entry lookup. `DskStrB.cpp` translates
 `CFileNameTo`, `Name2DirClus` and `Name2ParentDirClus`; the filesystem's

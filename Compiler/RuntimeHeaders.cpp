@@ -89,6 +89,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
     ArcCompressPtr,
     ArcCtrlPtr,
     SndWaveCtrlPtr,
+    ATARepPtr,
+    ATARepPtrPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -151,6 +153,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CArcCompress", table) + 1,
       FindType("CArcCtrl", table) + 1,
       FindType("CSndWaveCtrl", table) + 1,
+      FindType("CATARep", table) + 1,
+      FindType("CATARep", table) + 2,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass };
@@ -328,6 +332,9 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"DskChk", I64, FF_RET1,
        {{"drv_let", U8, true}, {"fix", Bool, true}, {"confirm", Bool, true, 1}}},
       {"DskPrt", I64, FF_DOT_DOT_DOT, {{"drv_let", U8, true}}},
+      {"ATARep", I64, FF_RET1,
+       {{"pmt", Bool, true, 1}, {"just_ide", Bool, true}, {"_head", ATARepPtrPtr, true}}},
+      {"ATARepFind", ATARepPtr, FF_RET1, {{"haystack_head", ATARepPtr}, {"needle_num", I64}}},
       {"DrvView", U0, FF_RET1, {{"drv_let", U8, true}}},
       {"DskView", U0, FF_RET1, {{"drv_let", U8, true}}},
       {"DrvUnused", I64, FF_RET1, {{"drv_let", U8, true}}},

@@ -419,6 +419,13 @@ static_assert(sizeof(CBlkDevGlbls) == 384 &&
               offsetof(CBlkDevGlbls, let_to_drv) == 96 &&
               offsetof(CBlkDevGlbls, boot_drv_let) == 376);
 
+struct CATARep
+{
+  CATARep *next;
+  int64_t num,type,base0,base1,unit,irq;
+};
+static_assert(sizeof(CATARep)==56 && offsetof(CATARep,irq)==48);
+
 enum : size_t
 {
   SEMA_RECORD_MACRO = 1,

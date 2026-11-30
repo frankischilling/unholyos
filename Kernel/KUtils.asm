@@ -117,6 +117,7 @@ GLOBAL FmtHC
 GLOBAL FileAttrHC,CopySingleHC
 GLOBAL DelHC,CopyHC,MoveHC,CopyTreeHC,DelTreeHC,DirMkHC,ScanFlagsHC
 GLOBAL DskChkHC,DskPrtHC,DrvViewHC,DskViewHC,DrvUnusedHC
+GLOBAL ATARepHC,ATARepFindHC
 GLOBAL DirTreeSerializeHC,DirTreeUnserializeHC,SizeHC,FileCntHC,FFHC,ZipHC,UnzipHC
 GLOBAL LineRep1HC,LineRep2HC,LineRepHC,SizeRepHC,CompressBufHC,ExpandBufHC
 GLOBAL ArcCompressBufHC,ArcFinishCompressionHC,ArcExpandBufHC,ArcCtrlNewHC,ArcCtrlDelHC
@@ -468,6 +469,7 @@ EXTERN FSizeCpp,FOpenCpp,FCloseCpp,FBlkReadCpp,FBlkWriteCpp
 EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,DirMkCpp,ScanFlagsCpp
 EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
+EXTERN ATARepCpp,ATARepFindCpp
 EXTERN DirTreeSerializeCpp,DirTreeUnserializeCpp,SizeCpp,FileCntCpp,FFCpp,ZipCpp,UnzipCpp
 EXTERN LineRep1Cpp,LineRep2Cpp,LineRepCpp,SizeRepCpp,CompressBufCpp,ExpandBufCpp
 EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
@@ -1091,6 +1093,8 @@ HOLYC_CPP DelTreeHC,DelTreeCpp,2
 HOLYC_CPP DirMkHC,DirMkCpp,2
 HOLYC_CPP DskChkHC,DskChkCpp,3
 HOLYC_PRINT DskPrtHC,DskPrtCpp,1
+HOLYC_CPP ATARepHC,ATARepCpp,3
+HOLYC_CPP ATARepFindHC,ATARepFindCpp,2
 HOLYC_CPP DrvViewHC,DrvViewCpp,1
 HOLYC_CPP DskViewHC,DskViewCpp,1
 HOLYC_CPP DrvUnusedHC,DrvUnusedCpp,1

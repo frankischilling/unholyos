@@ -260,6 +260,8 @@ ATA_PARTITIONS_ISO := $(BUILD)/ata-partitions-test.iso
 ATA_PARTITIONS_PROBE := Linux/Fixtures/AtaPartitionsProbe.HC
 ATA_WHOLE_ISO := $(BUILD)/ata-whole-test.iso
 ATA_WHOLE_PROBE := Linux/Fixtures/AtaWholeProbe.HC
+ATA_REPORT_ISO := $(BUILD)/ata-report-test.iso
+ATA_REPORT_PROBE := Linux/Fixtures/ATAReportProbe.HC
 DSK_PRT_ISO := $(BUILD)/dsk-prt-test.iso
 DSK_PRT_PROBE := Linux/Fixtures/DskPrtProbe.HC
 FAT_STREAM_ISO := $(BUILD)/fat32-stream-test.iso
@@ -458,7 +460,7 @@ BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/Tes
 	Linux/TestBootHeap.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
-	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp
+	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp
 
 $(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Adam/God/GodBible.hpp Linux/BootMedia.hpp Kernel/KernelA.hpp
 	mkdir -p $(@D)
@@ -818,6 +820,15 @@ test-dsk-prt: $(BOOT_TEST) $(DSK_PRT_ISO)
 	$(BOOT_TEST) --dsk-prt "$(QEMU)" $(DSK_PRT_ISO)
 
 test: test-dsk-prt
+
+$(ATA_REPORT_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ATA_REPORT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(ATA_REPORT_PROBE)
+
+.PHONY: test-ata-report
+test-ata-report: $(BOOT_TEST) $(ATA_REPORT_ISO)
+	$(BOOT_TEST) --ata-report "$(QEMU)" $(ATA_REPORT_ISO)
+
+test: test-ata-report
 
 $(FAT_STREAM_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FAT_STREAM_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FAT_STREAM_PROBE)

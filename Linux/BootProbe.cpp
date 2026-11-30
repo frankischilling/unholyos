@@ -1764,6 +1764,7 @@ void BootProbe()
     BootNativeImportReport(*adam_task->cur_dv, *adam_task);
     BootFileProgramReport(*adam_task->cur_dv,"/AtaWholeProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv,"/DskPrtProbe.HC");
+    BootFileProgramReport(*adam_task->cur_dv,"/ATAReportProbe.HC");
     if (MountedDrive('C')) {
       BootFileProgramReport(*adam_task->cur_dv,"/AtaPartitionsProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/Fat32ReadProbe.HC");
