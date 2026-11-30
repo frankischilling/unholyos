@@ -3121,10 +3121,11 @@ editor, and compiler services. `DocEd.cpp` implements `Plain` and
 to drive the menu through the PS/2 mouse in a 512 MiB PC VM with one
 `qemu64` CPU. The runner accepts `--terminal-file-menu-reference` and
 the original `TOS_Distro.ISO` for the same input sequence on TempleOS.
-The file name, masks, and buttons match the captured reference cells.
-The native `DocEd.cpp::DocEdCpp` popup leaves an extra row and column
-inside the frame in this probe. Its frame color also differs from the
-reference `DocEd.HC::DocEd` capture.
+The probe checks the file name, masks, buttons, and popup frame.
+`DocRecalc.cpp::DocRecalc` sizes documents with `DOCF_SIZE_MIN` from their
+extents and the screen edges, including when a displayed document changes.
+`Kernel/KTask.cpp::TaskInitCpp` takes the initial border color from the
+boot drive as in `Kernel/KTask.HC::TaskInit`.
 `DocLink.cpp` also evaluates the HolyC expression in an `AD:` link and
 passes the address and byte count to `SrcEdLink`.
 `DocFile.cpp` captures undo snapshots with the original cursor marker and

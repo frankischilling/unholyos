@@ -130,12 +130,24 @@ inline void CCharacterGraphicsTest::RunTerminalFileMenu()
     return visible(wait_text("Move or Rename"));
   };
   auto menu = open("MenuProbe");
-  for (auto label : {"Include           JIT", "Adam Include      JIT", "Copy",
-                     "Delete", "Type           TXT;GR", "DolDoc Edit        DD",
-                     "Mount           ISO.C", "Plain Text Edit   TXT",
-                     "Infile             IN", "Cancel"})
+  for (auto label :
+       {"T:/Doc/Start.DD.Z", "TXT=*.HC*;*.HH*;*.IN*;*.PRJ*;*.DD*;*.TXT*",
+        "DD =*.HC*;*.HH*;*.IN*;*.PRJ*;*.DD*", "JIT=*.HC*;*.HH*", "GR =*.GR*",
+        "Include           JIT", "Adam Include      JIT", "Copy", "Delete",
+        "Type           TXT;GR", "DolDoc Edit        DD",
+        "Mount           ISO.C", "Plain Text Edit   TXT",
+        "Infile             IN", "Cancel"})
     Check(menu.find(label) != std::string::npos,
-          "Missing terminal file action");
+          "Missing terminal file menu text");
+  constexpr uint32_t color = 0x9000;
+  wait(
+      [&](const Cells &cells) {
+        return cells[12 * 80] == (color | 7) &&
+               cells[12 * 80 + 48] == (color | 9) &&
+               cells[38 * 80] == (color | 11) &&
+               cells[38 * 80 + 48] == (color | 13);
+      },
+      "Terminal file menu frame differs from the reference");
   snapshot("terminal-file-menu");
   key("shift-esc");
   wait(
