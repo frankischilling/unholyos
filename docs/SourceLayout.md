@@ -223,6 +223,14 @@ existing string hash and return the address of the selected bucket.
 `Kernel/Sched.asm` loads the active task from FS at `_TASK_CONTEXT_RESTORE`
 before entering the same restore path that the scheduler uses.
 
+The pinned `Compiler/OpCodes.DD:920` has a trailing comma after
+`OPCODE REP_OUTSB`. In the pinned `0000Boot/0000Kernel.BIN.C`,
+`_REP_OUT_U8` contains byte `00` at file offset `0x2D51`. The CPU decodes
+that byte and the two following register restores as an `ADD` instruction.
+The stock VGA probe stalled at the byte-output check. NASM emits `F3 6E`
+for the `REP_OUTSB` operation in `Kernel/KUtils.HC`, and the UnholyOS
+probe completed the byte-output check.
+
 After PS/2 setup, `Kernel/KMain.cpp` loads `/Compiler/Compiler.BIN`
 from the selected boot drive with `LDF_JUST_LOAD | LDF_SILENT`, binds
 the reverse imports, and invokes `LoadPass2`. The Adam task, its heaps,
