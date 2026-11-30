@@ -190,7 +190,15 @@ const CTextProbe function_records_probes[]{
     {"function-records", "/FunctionRecordsProbe.HC", "", "FR heaps ", "FR DONE",
      function_records_source_output},
     {"function-records-aot", "/FunctionRecordsProbe.BIN.Z", "", "FR heaps ",
-     "FR DONE", function_records_module_output}};
+     "FR DONE", function_records_module_output},
+    {"parameter-separators", "/ParameterSeparatorProbe.HC", "", "Parameter separators ",
+     "DONE", "Parameter separators 7F DONE\n", {}, true},
+    {"parameter-separators-aot", "/ParameterSeparatorProbe.BIN.Z", "",
+     "Parameter separators ", "DONE", "Parameter separators 7F DONE\n", {}, true},
+    {"string-initializers", "/VarInitStringProbe.HC", "", "String initializers ",
+     "DONE", "String initializers 1F DONE\n", {}, true},
+    {"string-initializers-aot", "/VarInitStringProbe.BIN.Z", "",
+     "String initializers ", "DONE", "String initializers 1F DONE\n", {}, true}};
 const std::string function_records_aot_output =
     function_records_module_output +
     "FR AOT compile 0\nFR AOT load 1\nFR AOT DONE\n";
@@ -208,7 +216,9 @@ constexpr CTextProbe frame_ptr_probes[]{
     {"frame-ptr", "/FramePtrProbe.HC", "/FramePtrProbe.BIN.Z",
      "Frame pointers ", "Frame pointers 3FF", "Frame pointers 3FF\n"},
     {"processor-intrinsics", "/ProcessorIntrinsicProbe.HC", "/ProcessorIntrinsicProbe.BIN.Z",
-     "Processor intrinsics ", "DONE", "Processor intrinsics 7FF DONE\n"}};
+     "Processor intrinsics ", "DONE", "Processor intrinsics 7FF DONE\n"},
+    {"scalar-deref", "/ScalarDerefProbe.HC", "/ScalarDerefProbe.BIN.Z",
+     "Scalar dereference ", "DONE", "Scalar dereference 3F DONE\n"}};
 
 constexpr CTextProbe list_utilities_probes[]{
     {"list-utilities", "/ListUtilitiesProbe.HC", "", "LU linked ", "LU DONE",
@@ -424,10 +434,13 @@ constexpr CTextProbe uasm_probes[]{
      "UAsm probe FFF\n",{},true},
     {"uasm-native","/UAsmNativeProbe.HC","","UAsm native ","UAsm native ",
      "UAsm native 3F\n",{},true},
+    {"asm-data-list","/AsmDataListProbe.HC","","Asm data list ","DONE",
+     "Asm data list 3F DONE\n",{},true},
     uasm_order_probe,uasm_listing_probe,uasm_operand_probe,uasm_funrep_probe};
 constexpr CTextProbe uasm_aot_probes[]{
-    {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","UAsm AOT load ",
-     "UAsm AOT compile 0\nUAsm probe FFF\nUAsm AOT load 1\n",{},true}};
+    {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","Asm data AOT load ",
+     "UAsm AOT compile 0\nUAsm probe FFF\nUAsm AOT load 1\n"
+     "Asm data AOT compile 0\nAsm data list 3F DONE\nAsm data AOT load 1\n",{},true}};
 
 constexpr CTextProbe storage_services_probes[]{
     {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",

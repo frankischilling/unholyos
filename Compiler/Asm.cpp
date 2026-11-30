@@ -589,27 +589,38 @@ private:
 
   bool PrsAsmDefine(unsigned width)
   {
-    do {
+    auto keep_new_lines = cc.flags & CCF_KEEP_NEW_LINES;
+    cc.flags &= ~CCF_KEEP_NEW_LINES;
+    if (cc.token == '\n')
+      Lex(cc);
+    while (!failed && cc.token > TK_EOF && cc.token != ';') {
       if (cc.token == TK_STR) {
         for (int64_t i = 0; i < cc.cur_str_len - 1; ++i)
           Byte(cc.cur_str[i]);
         Lex(cc);
       } else {
         CAsmNum n;
-        if (!Expression(n))
-          return false;
+        if (!Expression(n)) {
+          failed = true;
+          break;
+        }
         if (cc.token == TK_IDENT && AsmKeyword(cc.cur_str) == AKW_DUP) {
           Lex(cc);
           CAsmNum value;
           if (!Constant(n) || n.addend > (INT32_MAX - size - origin) / width ||
-              !Eat('(') || !Expression(value) || !Eat(')'))
-            return false;
+              !Eat('(') || !Expression(value) || !Eat(')')) {
+            failed = true;
+            break;
+          }
           for (uint64_t i = 0; i < n.addend && !failed; ++i)
             AsmStoreNum(value, width);
         } else
           AsmStoreNum(n, width);
       }
-    } while (!failed && cc.token == ',' && Eat(','));
+      if (cc.token == ',')
+        Lex(cc);
+    }
+    cc.flags |= keep_new_lines;
     return !failed && Eat(';');
   }
 

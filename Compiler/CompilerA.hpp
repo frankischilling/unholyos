@@ -660,7 +660,7 @@ struct CAOT
   CAOTBinBlk *first = nullptr, *last = nullptr;
   CAOTImportExport *first_ie = nullptr, *last_ie = nullptr;
   CAOTHeapGlbl *heap_glbls = nullptr;
-  size_t size = 0, warning_cnt = 0;
+  size_t size = 0, warning_cnt = 0, pending_abs_sites = 0;
   uint8_t max_align_bits = 3;
   uint64_t org = INVALID_PTR;
   unsigned lst_col = 0;

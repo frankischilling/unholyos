@@ -1543,6 +1543,18 @@ retains the reference's 127-element array metadata. Variadic functions use
 caller cleanup, including indirect calls. Explicit `argpop` variadic calls
 remain unsupported.
 
+`Compiler/PrsVar.cpp::PrsFunArgs` follows the function-argument branch
+of `PrsVarLst` in `Compiler/PrsVar.HC`. Semicolons can separate formal
+parameters in definitions, prototypes, and function pointer types.
+The parser skips empty semicolon groups and accepts a trailing comma.
+The mixed separators in `KernelC.HH::StrPrintHex` still produce three
+parameter slots. Calls use the same comma syntax and stack layout.
+Unnamed parameters retain the reference name `_anon_` and the
+`MLF_NO_UNUSED_WARN` flag in their member records.
+Function prototypes can end with their closing parenthesis, as in the
+`B` declaration in `Kernel/KernelC.HH`. The compiler registers the
+declaration before reading the next statement.
+
 ## Class member metadata
 
 `Compiler/PrsStmt.cpp` tracks the class offset used by

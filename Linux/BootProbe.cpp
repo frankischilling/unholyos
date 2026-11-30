@@ -1693,6 +1693,7 @@ void BootProbe()
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmAOTProbe.HC");
     else {
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmProbe.HC");
+      BootFileProgramReport(*adam_task->cur_dv,"/AsmDataListProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmNativeProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmOrderProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmListingProbe.HC");
@@ -1784,6 +1785,12 @@ void BootProbe()
         *adam_task->cur_dv, *adam_task, "/FunctionRecordsProbe.HC",
         "/FunctionRecordsProbe.BIN.Z",
         "Cmp(\"::/FunctionRecordsProbe.HC\",,\"B:/FunctionRecordsProbe.BIN.Z\");");
+    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/ParameterSeparatorProbe.HC",
+                       "/ParameterSeparatorProbe.BIN.Z",
+                       "Cmp(\"::/ParameterSeparatorProbe.HC\",,\"B:/ParameterSeparatorProbe.BIN.Z\");");
+    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/VarInitStringProbe.HC",
+                       "/VarInitStringProbe.BIN.Z",
+                       "Cmp(\"::/VarInitStringProbe.HC\",,\"B:/VarInitStringProbe.BIN.Z\");");
     BootStagedLoadReport(*adam_task->cur_dv, "/LoadApiProbe.HC",
                          "::/LoadApiConsumer.BIN", "B:/LoadApiConsumer.BIN",
                          "UnholyOS: Load API input bytes verified\r\n");
@@ -1858,6 +1865,9 @@ void BootProbe()
     BootVariadicReport(*adam_task->cur_dv, *adam_task, "/ProcessorIntrinsicProbe.HC",
                        "/ProcessorIntrinsicProbe.BIN.Z",
                        "Cmp(\"::/ProcessorIntrinsicProbe.HC\",,\"B:/ProcessorIntrinsicProbe.BIN.Z\");");
+    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/ScalarDerefProbe.HC",
+                       "/ScalarDerefProbe.BIN.Z",
+                       "Cmp(\"::/ScalarDerefProbe.HC\",,\"B:/ScalarDerefProbe.BIN.Z\");");
     BootVariadicReport(
         *adam_task->cur_dv, *adam_task, "/StrScanProbe.HC",
         "/StrScanProbe.BIN.Z",

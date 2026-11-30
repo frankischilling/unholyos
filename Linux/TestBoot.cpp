@@ -1466,7 +1466,12 @@ int main(int argc, char **argv)
                               "FramePtrProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ProcessorIntrinsicProbe.HC",
                               "ProcessorIntrinsicProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ScalarDerefProbe.HC",
+                              "ScalarDerefProbe.HC");
       }
+      if (function_records_probe && !reference)
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ParameterSeparatorProbe.HC",
+                              "ParameterSeparatorProbe.HC");
       if (sound_effects && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SoundEffectsProbe.HC",
                               "SoundEffectsProbe.HC");
@@ -1546,9 +1551,11 @@ int main(int argc, char **argv)
         } else if (function_records_probe) {
           for (const auto &probe : text_probes)
             CheckBootSourceProbe(output, probe, dir);
-          const char *paths[]{text_probes[0].source, text_probes[1].source};
+          const char *paths[]{text_probes[0].source, text_probes[1].source,
+                              text_probes[2].source, text_probes[3].source};
           CheckBootProbeOrder(output, paths);
           CaptureGuestFile(vm, dir, output, "FunctionRecordsProbe.BIN.Z");
+          CaptureGuestFile(vm, dir, output, "ParameterSeparatorProbe.BIN.Z");
           std::cout << "Function records matched in source and loaded AOT code\n";
         } else {
           RecordTextProbes(output, text_probes, dir);

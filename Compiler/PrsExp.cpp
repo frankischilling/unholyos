@@ -387,7 +387,7 @@ private:
                : nullptr;
   }
 
-  uint32_t Deref(uint32_t value)
+  uint32_t Deref(uint32_t value, bool unary = false)
   {
     if (value == NO_IC)
       return NO_IC;
@@ -396,6 +396,8 @@ private:
       return Add({0, value, NO_IC, IC_HOLYC_TYPECAST, RT_I64, false, false,
                   true, NO_IC, node.cls, nullptr, signature});
     auto *cls = node.cls;
+    if (unary && cls && !cls->ptr_stars_cnt && IsInt(node.type))
+      return coc.LValue(value, *cls);
     if (!cls || !cls->ptr_stars_cnt || !ClassComplete(*(cls - 1)))
       return NO_IC;
     return coc.LValue(value, *(cls - 1), node.dim ? node.dim->next : nullptr,
@@ -578,7 +580,7 @@ private:
       }
       auto value = Term(depth + 1);
       if (token == '*')
-        return Deref(value);
+        return Deref(value, true);
       // Array expressions already carry the address of their first element.
       if (value != NO_IC && coc.code[value].dim)
         return value;
