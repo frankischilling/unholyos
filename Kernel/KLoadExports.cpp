@@ -16,6 +16,9 @@ static_assert(sizeof(CD3) == 24 && offsetof(CD3, x) == 0 &&
               offsetof(CD3, y) == 8 && offsetof(CD3, z) == 16);
 
 extern "C" {
+extern uint8_t SYS_STAFF_MODE_FLAG, SYS_HEAP_DBG_FLAG;
+extern uint64_t mem_page_size asm("MEM_PAGE_SIZE");
+extern uint64_t mp_cnt_initial, mp_cnt_lock;
 void SysSymImportsResolveCpp(const char *name, int64_t flags);
 void ACDictGenHC();
 char *DirFileCpp(const char *dirname, const char *name, const char *extension);
@@ -38,6 +41,9 @@ void _BEQU(), _LBEQU(), _CALL(), _CLAMP_I64();
 void _CALL_IND(), _CALLEXTNUM(), _CALLEXTSTR(), _FAR_CALL32();
 void _REP_IN_U32(), _REP_IN_U16(), _REP_IN_U8();
 void _REP_OUT_U32(), _REP_OUT_U16(), _REP_OUT_U8(), _CLAMP_U64();
+void _CPUID(), _SET_MSR(), SysHlt();
+void _XCHG_I64(), _XCHG_U32(), _XCHG_U16(), _XCHG_U8();
+void _LXCHG_I64(), _LXCHG_U32(), _LXCHG_U16(), _LXCHG_U8();
 void _BIT_FIELD_EXT_U32(), _BIT_FIELD_OR_U32();
 void _MEMCPY(), _MEMSET(), _MEMSET_U16(), _MEMSET_U32(), _MEMSET_I64(), _MEMCMP();
 void _MALLOC(), _FREE(), _MHEAP_CTRL(), _MSIZE(), _MSIZE2();
@@ -338,6 +344,8 @@ bool LoadKernel(CTask &task)
       {"SYS_COMPILE_TIME", reinterpret_cast<uintptr_t>(SYS_COMPILE_TIME)},
       {"SYS_CPU_STRUCTS", reinterpret_cast<uintptr_t>(&cpu_structs)},
       {"SYS_MP_CNT", reinterpret_cast<uintptr_t>(&mp_cnt)},
+      {"SYS_MP_CNT_INITIAL", reinterpret_cast<uintptr_t>(&mp_cnt_initial)},
+      {"SYS_MP_CNT_LOCK", reinterpret_cast<uintptr_t>(&mp_cnt_lock)},
       {"cpu_structs", reinterpret_cast<uintptr_t>(&cpu_structs)},
       {"mp_cnt", reinterpret_cast<uintptr_t>(&mp_cnt)},
       {"cnts", reinterpret_cast<uintptr_t>(&cnts)},
@@ -359,6 +367,8 @@ bool LoadKernel(CTask &task)
        reinterpret_cast<uintptr_t>(sprite_elem_base_sizes)},
       {"sys_winmgr_task", reinterpret_cast<uintptr_t>(&sys_winmgr_task)},
       {"sys_focus_task", reinterpret_cast<uintptr_t>(&sys_focus_task)},
+      {"SYS_FOCUS_TASK", reinterpret_cast<uintptr_t>(&sys_focus_task)},
+      {"SYS_CTRL_ALT_FLAGS", reinterpret_cast<uintptr_t>(&sys_ctrl_alt_flags)},
       {"sys_task_being_scrn_updated",
        reinterpret_cast<uintptr_t>(&sys_task_being_scrn_updated)},
       {"winmgr", reinterpret_cast<uintptr_t>(&winmgr)},
@@ -366,6 +376,13 @@ bool LoadKernel(CTask &task)
       {"music", reinterpret_cast<uintptr_t>(&music)},
       {"god", reinterpret_cast<uintptr_t>(&god)},
       {"MEM_BOOT_BASE", reinterpret_cast<uintptr_t>(&MEM_BOOT_BASE)},
+      {"MEM_HEAP_BASE", reinterpret_cast<uintptr_t>(&MEM_HEAP_BASE)},
+      {"MEM_HEAP_LIMIT", reinterpret_cast<uintptr_t>(&MEM_HEAP_LIMIT)},
+      {"MEM_MAPPED_SPACE", reinterpret_cast<uintptr_t>(&MEM_MAPPED_SPACE)},
+      {"MEM_PHYSICAL_SPACE", reinterpret_cast<uintptr_t>(&MEM_PHYSICAL_SPACE)},
+      {"MEM_PAGE_SIZE", reinterpret_cast<uintptr_t>(&mem_page_size)},
+      {"SYS_GDT", reinterpret_cast<uintptr_t>(SYS_GDT)},
+      {"SYS_CACHE_LINE_WIDTH", reinterpret_cast<uintptr_t>(&sys_cache_line_width)},
       {"SYS_BOOT_BLK", reinterpret_cast<uintptr_t>(&SYS_BOOT_BLK)},
       {"SYS_BOOT_PATCH_TABLE_BASE",
        reinterpret_cast<uintptr_t>(&SYS_BOOT_PATCH_TABLE_BASE)},
@@ -373,6 +390,8 @@ bool LoadKernel(CTask &task)
       {"SYS_RUN_LEVEL", reinterpret_cast<uintptr_t>(&SYS_RUN_LEVEL)},
       {"sys_run_level", reinterpret_cast<uintptr_t>(&SYS_RUN_LEVEL)},
       {"SYS_MEM_INIT_FLAG", reinterpret_cast<uintptr_t>(&sys_mem_init_flag)},
+      {"SYS_HEAP_DBG_FLAG", reinterpret_cast<uintptr_t>(&SYS_HEAP_DBG_FLAG)},
+      {"SYS_STAFF_MODE_FLAG", reinterpret_cast<uintptr_t>(&SYS_STAFF_MODE_FLAG)},
       {"SYS_MEM_INIT_VAL", reinterpret_cast<uintptr_t>(&sys_mem_init_val)},
       {"SYS_HEAP_INIT_FLAG", reinterpret_cast<uintptr_t>(&sys_heap_init_flag)},
       {"SYS_HEAP_INIT_VAL", reinterpret_cast<uintptr_t>(&sys_heap_init_val)},
@@ -449,6 +468,7 @@ bool LoadKernel(CTask &task)
       {"C32_EDI", reinterpret_cast<uintptr_t>(&C32_EDI)},
       {"C32_EFLAGS", reinterpret_cast<uintptr_t>(&C32_EFLAGS)},
       {"SYS_PCI_SERVICES", reinterpret_cast<uintptr_t>(&SYS_PCI_SERVICES)},
+      {"SYS_PCI_BUSES", reinterpret_cast<uintptr_t>(&SYS_PCI_BUSES)},
       {"SYS_PCIBIOS_SERVICE_DIR", reinterpret_cast<uintptr_t>(&SYS_PCIBIOS_SERVICE_DIR)},
       {"_REP_IN_U32", reinterpret_cast<uintptr_t>(_REP_IN_U32)},
       {"_REP_IN_U16", reinterpret_cast<uintptr_t>(_REP_IN_U16)},
@@ -457,6 +477,17 @@ bool LoadKernel(CTask &task)
       {"_REP_OUT_U16", reinterpret_cast<uintptr_t>(_REP_OUT_U16)},
       {"_REP_OUT_U8", reinterpret_cast<uintptr_t>(_REP_OUT_U8)},
       {"_CLAMP_U64", reinterpret_cast<uintptr_t>(_CLAMP_U64)},
+      {"_CPUID", reinterpret_cast<uintptr_t>(_CPUID)},
+      {"_SET_MSR", reinterpret_cast<uintptr_t>(_SET_MSR)},
+      {"_SYS_HLT", reinterpret_cast<uintptr_t>(SysHlt)},
+      {"_XCHG_I64", reinterpret_cast<uintptr_t>(_XCHG_I64)},
+      {"_XCHG_U32", reinterpret_cast<uintptr_t>(_XCHG_U32)},
+      {"_XCHG_U16", reinterpret_cast<uintptr_t>(_XCHG_U16)},
+      {"_XCHG_U8", reinterpret_cast<uintptr_t>(_XCHG_U8)},
+      {"_LXCHG_I64", reinterpret_cast<uintptr_t>(_LXCHG_I64)},
+      {"_LXCHG_U32", reinterpret_cast<uintptr_t>(_LXCHG_U32)},
+      {"_LXCHG_U16", reinterpret_cast<uintptr_t>(_LXCHG_U16)},
+      {"_LXCHG_U8", reinterpret_cast<uintptr_t>(_LXCHG_U8)},
       {"Call", reinterpret_cast<uintptr_t>(_CALL)},
       {"_CLAMP_I64", reinterpret_cast<uintptr_t>(_CLAMP_I64)},
       {"ClampI64", reinterpret_cast<uintptr_t>(_CLAMP_I64)},

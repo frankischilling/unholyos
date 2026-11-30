@@ -1,7 +1,7 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL COREAP_16BIT_INIT,AP_GDT_PTR,COREAP_16BIT_INIT_END
-EXTERN mp_cnt_initial,mp_sipi_cpus,mp_start_ready
+EXTERN mp_cnt_initial,mp_cnt_lock,mp_admission_closed,mp_sipi_cpus,mp_start_ready
 EXTERN SYS_ENTER_LONG_MODE,SET_GS_BASE,SET_FS_BASE,TASK_CONTEXT_RESTORE,SysHlt
 
 SECTION .text
@@ -36,12 +36,18 @@ AP_32BIT_INIT:
 	MOV	SS,AX
 
 .reserve:
+	CMP	DWORD [mp_admission_closed],0
+	JNE	.halt32
+	LOCK BTS DWORD [mp_cnt_lock],0
+	JNC	.admitted
+	PAUSE
+	JMP	.reserve
+.admitted:
 	MOV	EAX,[mp_cnt_initial]
+	LOCK INC DWORD [mp_cnt_initial]
+	LOCK BTR DWORD [mp_cnt_lock],0
 	CMP	EAX,MP_PROCESSORS_NUM
 	JAE	.halt32
-	LEA	EDI,[EAX+1]
-	LOCK CMPXCHG [mp_cnt_initial],EDI
-	JNE	.reserve
 	MOV	EDI,EAX
 	MOV	ESI,EAX
 	SHL	ESI,8			; sizeof(CCPU)

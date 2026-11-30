@@ -4,6 +4,7 @@
 GLOBAL CORE0_32BIT_INIT
 GLOBAL sys_mem_init_flag,sys_mem_init_val,sys_heap_init_flag,sys_heap_init_val
 GLOBAL sys_var_init_flag,sys_var_init_val
+GLOBAL SYS_STAFF_MODE_FLAG,SYS_HEAP_DBG_FLAG
 GLOBAL kcfg_home_dir,kcfg_boot_drv_let,kcfg_first_hd_drv_let,kcfg_mount_primary_hd
 GLOBAL kcfg_first_dvd_drv_let,kcfg_mount_ide_auto
 GLOBAL kcfg_boot_dvd_base0,kcfg_boot_dvd_base1,kcfg_boot_dvd_unit
@@ -57,6 +58,8 @@ SECTION .data
 	KCFG_INIT_BYTE sys_mem_init_flag,sys_mem_init_val,KCFG_MEM_INIT
 	KCFG_INIT_BYTE sys_heap_init_flag,sys_heap_init_val,KCFG_HEAP_INIT
 	KCFG_INIT_BYTE sys_var_init_flag,sys_var_init_val,KCFG_VAR_INIT
+SYS_STAFF_MODE_FLAG:	DB 0
+SYS_HEAP_DBG_FLAG:	DB 0
 
 SECTION .rodata
 kcfg_boot_drv_let:	DB KCFG_BOOT_DRV_LET
