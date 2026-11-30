@@ -212,7 +212,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     key("up");
     key("up");
     type("x");
-    wait_text("xFirst cursor line");
+    const std::regex earlier_line(R"([0-9]+\.[0-9]{6}xs)");
+    wait([&](const Cells &cells) {
+      return std::regex_search(visible(cells),earlier_line);
+    }, "Up Arrow did not move the cursor into the earlier terminal output");
     key("end");
     key("ret");
     std::cout<<"Up Arrow moved through earlier terminal lines\n";
