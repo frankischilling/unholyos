@@ -2896,6 +2896,19 @@ The DVD includes the original `Doc/FileUtils.DD` from the pinned tree.
 The editor command `FindWiz` depends on `PopUpPickDir` and the original
 file manager. The wizard and its keyboard shortcut remain pending.
 
+## DolDoc file utilities
+
+`Adam/Opt/Utils/DocUtils.cpp` follows Terry A. Davis's `DocUtils.HC`.
+`CursorRem` removes ASCII 5 cursor markers from text files.
+`Collapse` sets or clears the collapse flag on DolDoc trees. Both
+commands write the original directory timestamp with the file data.
+TempleOS restores it with a separate `Touch` call.
+
+`DocOpt` removes redundant link targets, eligible `.Z` suffixes, and
+duplicate formatting entries. It uses the default duplicate type mask
+from `Adam/DolDoc/DocInit.HC`. The writable `doldoc` type flag record
+remains pending.
+
 ## Original Adam task reporting
 
 `Adam/TaskRep.HC` uses the unchanged recursive report from the pinned
