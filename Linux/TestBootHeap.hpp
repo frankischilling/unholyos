@@ -1,5 +1,7 @@
 #pragma once
 
+#include <bit>
+
 constexpr uint64_t late_used = 0x2828, fault_used = 0x7E8;
 constexpr uint64_t drive_pages = 7 + 9, drive_alloced = drive_pages * 512;
 constexpr uint64_t drive_used = drive_alloced - 2 * 24 + 40 + 40 + 32 + 24;
@@ -1822,10 +1824,15 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   Check(ReadPhysical<1>(vm, fixed, 'h')[0] == 0x37F,
         "Missing initial FPU image");
   auto cpu = ReadPhysical<14>(vm, boot_cpu);
-  Check(cpu[0] == boot_cpu && !cpu[1] && cpu[5] == 0x3F847AE147AE147C &&
-            cpu[7] == adam && cpu[8] && cpu[8] != adam &&
+  Check(cpu[0] == boot_cpu && !cpu[1] && cpu[7] == adam &&
+            cpu[8] && cpu[8] != adam &&
             cpu[12] == boot_cpu + 0x60 && cpu[13] == cpu[12],
         "Invalid bootstrap CPU record");
+  // WinCalcIdles replaces the bootstrap value while the desktop is running.
+  const auto idle_factor = std::bit_cast<double>(cpu[5]);
+  Check(desktop ? 0.01 <= idle_factor && idle_factor <= 0.99
+                : cpu[5] == 0x3F847AE147AE147C,
+        "Invalid bootstrap CPU idle factor");
   uint64_t idle = cpu[8];
   auto idle_task = ReadPhysical<4>(vm, idle);
   Check(idle_task[0] == idle && static_cast<uint32_t>(idle_task[1]) == 0x536B7354 &&
