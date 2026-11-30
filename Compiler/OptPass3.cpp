@@ -4,16 +4,20 @@
 // member by direct dereferences, rejecting addresses that escape the lvalue.
 static bool OptFrameMember(const CHashFun &fun,const CMemberLst &m)
 {
-  if (!m.member_class || m.size!=8 || m.dim.next ||
+  if (!m.member_class || m.dim.next ||
       m.dim.total_cnt!=1 || (m.flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) ||
-      m.reg==REG_NONE || m.offset%8)
+      m.reg==REG_NONE)
     return false;
   auto type=ClassRawType(*m.member_class);
-  if (type!=RT_I64 && type!=RT_U64)
+  if (type<RT_I8 || type>RT_U64)
     return false;
+  int64_t width=TypeSize(type);
   if (m.offset<0)
-    return m.offset>=fun.cls.size && m.offset<=-8;
-  return m.offset>=16 && uint64_t(m.offset-16)/8<fun.arg_cnt;
+    return m.size==width && !(m.offset%width) &&
+           m.offset>=fun.cls.size && m.offset<=-width &&
+           (width==8 || fun.cls.size>=INT32_MIN+64);
+  return m.size==8 && m.offset>=16 && !(m.offset%8) &&
+         uint64_t(m.offset-16)/8<fun.arg_cnt;
 }
 
 static bool OptFrameRef(const CIntermediateCode *code,uint32_t count,
@@ -144,13 +148,13 @@ static bool OptRegUsed(const COptRegPlan &plan,const CMemberLst *m,uint8_t reg)
 
 static void OptRegAdd(COptRegPlan &plan,CMemberLst &m,uint8_t reg)
 {
-  plan.regs[plan.count++]={&m,m.offset,reg};
+  plan.regs[plan.count++]={&m,m.offset,m.offset,reg,m.reg==REG_UNDEF || m.reg==REG_ALLOC};
 }
 
 void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
               COptRegPlan &plan,bool no_reg_var)
 {
-  plan={};
+  plan.count=plan.shadow_bytes=plan.narrow_args=0;
   constexpr uint32_t reg_mask=0xF000; // R12..R15, preserved by SysV.
   fun.used_reg_mask&=~reg_mask;
   bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT) && !no_reg_var;
@@ -209,8 +213,16 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     if (m->reg>=0 && m->reg<16 && !OptRegUsed(plan,m,0))
       m->reg=REG_NONE;
 
+  int64_t frame_size=(-fun.cls.size+15)&~int64_t(15);
   for (unsigned r=0;r<plan.count;r++) {
-    const auto &reg=plan.regs[r];
+    auto &reg=plan.regs[r];
+    if (reg.m->size<8) {
+      // The reference keeps all 64 bits once a narrow variable gets a register.
+      // An opaque call can clobber it, so spill below the original frame slots.
+      plan.shadow_bytes+=8;
+      reg.home_offset=-frame_size-plan.shadow_bytes;
+    } else if (reg.offset>=16 && TypeSize(ClassRawType(*reg.m->member_class))<8)
+      plan.narrow_args|=1U<<reg.reg;
     reg.m->reg=reg.reg;
     fun.used_reg_mask|=uint32_t{1}<<reg.reg;
     for (uint32_t i=0;i<count;i++) {

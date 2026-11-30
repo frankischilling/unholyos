@@ -135,7 +135,7 @@ void ICCompoundAssign(CCodeOut &out, CIntermediateCode node,
   }
   out.Bytes(0x48, 0x89, 0xC1);       // MOV RCX,RAX
   if (local_reg)
-    out.LocalLoad(local_reg);
+    out.LocalLoad(local_reg,left);
   else if (frame)
     out.Memory(CMemOp::Load,left,5,16,0,frame->disp);
   else {

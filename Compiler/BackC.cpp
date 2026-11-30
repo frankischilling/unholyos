@@ -319,7 +319,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       return ICLockedUpdate(out,inc?IC_ADD_EQU:IC_SUB_EQU,target.type,postfix);
     }
     if (target.local_reg) {
-      out.LocalLoad(target.local_reg);
+      out.LocalLoad(target.local_reg,target.type);
       if (postfix)
         out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
       out.AddSub(inc,node.data);
@@ -358,7 +358,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op==IC_DEREF && node.local_reg) {
-    out.LocalLoad(node.local_reg);
+    out.LocalLoad(node.local_reg,node.type);
     return true;
   }
   if (op==IC_DEREF && node.address.valid)
@@ -542,7 +542,7 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
   unsigned stack_slots = 0;
   if (fun) {
     out.Bytes(0x55, 0x48, 0x89, 0xE5); // PUSH RBP / MOV RBP,RSP
-    auto frame_size = static_cast<int32_t>((-fun->cls.size + 15) & ~15);
+    auto frame_size = static_cast<int32_t>(((-fun->cls.size+15)&~15)+out.LocalShadowSize());
     if (frame_size)
       out.StackAdjust(-frame_size);
     stack_slots = 1+out.LocalsEnter();
@@ -575,8 +575,13 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   OptPass012(coc.code,coc.Count());
   const bool no_reg_var = GetOptionCpp(OPTf_NO_REG_VAR);
   COptRegPlan locals;
-  if (fun)
+  if (fun) {
     OptPass3(coc.code,coc.Count(),*fun,locals,no_reg_var);
+    if (coc.cmp)
+      for (unsigned i=0;i<locals.count;i++)
+        if (locals.regs[i].automatic && locals.regs[i].m->size<8)
+          NarrowRegWarning(*coc.cmp,*locals.regs[i].m,*fun);
+  }
   OptPass4(coc.code,coc.Count());
   OptPass5(coc.code,coc.Count());
   OptPass6(coc.code,coc.Count(),fun,no_reg_var);

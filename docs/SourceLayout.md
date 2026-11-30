@@ -2450,8 +2450,8 @@ reference validation.
 register hints on local and parameter declarations. The parser retains the
 hint in `CMemberLst.reg`. Static variables remain in memory.
 
-`OptPass3.cpp` scores direct accesses to eight-byte integer and pointer
-frame members. It gives explicit R12 through R15 requests priority, then
+`OptPass3.cpp` scores direct accesses to integer and pointer frame
+members. It gives explicit R12 through R15 requests priority, then
 allocates hinted and frequently used members. R12 and R13 are preferred
 for nonpointer members. The selected registers appear in the member
 records and `CHashFun.used_reg_mask`; the dereference nodes carry the
@@ -2460,13 +2460,20 @@ actual register operands for the emitter.
 `BackC.cpp` keeps existing frame offsets and saves the assigned registers
 in the prologue. It emits direct register loads, assignments, compound
 assignments and prefix/postfix updates. Calls synchronize the frame
-slots after argument evaluation and reload them after returning. The
+slots after argument evaluation and reload them after returning. A
+narrow local starts with its declared memory width and keeps the full
+64-bit value once promoted, following `Compiler/OptPass3.HC` and
+`OptPass4.HC`. Its spill slot sits below the original frame so a call
+can preserve the upper bits without overwriting neighboring variables.
+The compiler emits the reference warning for automatically allocated
+narrow internal integer types other than `Bool`. The
 epilogue restores the saved registers in reverse order; the call
 alignment calculation includes the extra stack slots.
 
-The allocation is conservative. Narrow values, floating-point values,
-aggregates, arrays, static storage, `noreg` members and unsupported named
-registers stay in memory. A frame address that escapes a direct typed
+The allocation is conservative. Promoted parameters keep their
+declared-width reads and their eight-byte ABI slots. Floating-point
+values, aggregates, arrays, static storage, `noreg` members and unsupported named registers
+also stay in memory. A frame address that escapes a direct typed
 member access disables allocation for the entire function, since HolyC
 pointer arithmetic can reach neighboring frame slots. Functions with
 inline assembly, try/catch, known context transfers, subroutine control

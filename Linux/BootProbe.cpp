@@ -1706,10 +1706,12 @@ void BootProbe()
     else
       BootFileProgramReport(*adam_task->cur_dv, "/OptimizerProbe.HC");
     if (RedSeaFileLookup(*adam_task->cur_dv, "/RegisterAllocationAOTProbe.HC",
-                         false, false, optimizer_entry, optimizer_prefix))
+                         false, false, optimizer_entry, optimizer_prefix)) {
       BootFileProgramReport(*adam_task->cur_dv, "/RegisterAllocationAOTProbe.HC");
-    else {
+      BootFileProgramReport(*adam_task->cur_dv, "/NarrowRegisterAOTProbe.HC");
+    } else {
       BootFileProgramReport(*adam_task->cur_dv, "/RegisterAllocationProbe.HC");
+      BootFileProgramReport(*adam_task->cur_dv, "/NarrowRegisterProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv, "/RegisterAllocationNativeProbe.HC");
     }
     if (RedSeaFileLookup(*adam_task->cur_dv, "/AddressFoldAOTProbe.HC",
