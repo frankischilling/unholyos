@@ -46,6 +46,9 @@ U0 AtaPartitionsProbe()
   flags=bd->flags;
   buf=CAlloc(BLK_SIZE);
   if (BlkRead(last,buf,last->drv_offset,1) && buf[0]==0x42) {
+    if (!BlkDevAdd(bd,,FALSE,TRUE) && Let2Drv('C',FALSE)==primary &&
+        Let2Drv('D',FALSE)==first && Let2Drv('E',FALSE)==last &&
+        AtaPartitionPayload("D:/FRAG.BIN")) res|=8;
     bd->flags&=~BDF_READ_ONLY;
     Fmt('E',TRUE,FALSE);
     if (last->fs_type==FSt_UNKNOWN &&
@@ -57,6 +60,21 @@ U0 AtaPartitionsProbe()
     return;
   }
   Free(buf);
+  if (BlkDevAdd(bd,7,TRUE,TRUE)!=1) goto done;
+  primary=Let2Drv('C',FALSE);
+  if (primary && primary->bd==bd && primary->fs_type==FSt_REDSEA) {
+    bd->flags&=~BDF_INITIALIZED;
+    if (BlkDevAdd(bd,,FALSE,TRUE)!=3) goto done;
+    primary=Let2Drv('C',FALSE);
+    first=Let2Drv('D',FALSE);
+    last=Let2Drv('E',FALSE);
+    if (primary && first && last && primary->bd==bd && first->bd==bd && last->bd==bd &&
+        (bd->flags&BDF_READ_ONLY)==(flags&BDF_READ_ONLY) &&
+        AtaPartitionPayload("C:/FRAG.BIN") && AtaPartitionPayload("D:/FRAG.BIN"))
+      res|=32;
+  }
+  last=Let2Drv('E',FALSE);
+  if (!last) goto done;
   if (!FileFind(name) && last->fs_type==FSt_UNKNOWN) {
     bd->flags&=~BDF_READ_ONLY;
     Fmt('E',TRUE,FALSE);

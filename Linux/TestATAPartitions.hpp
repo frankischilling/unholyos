@@ -2,10 +2,10 @@
 
 constexpr CTextProbe ata_partitions_probe{
     "ata-partitions",      "/AtaPartitionsProbe.HC",  "", "Logical ATA layout ",
-    "Logical ATA layout ", "Logical ATA layout 1F\n", {}, true};
+    "Logical ATA layout ", "Logical ATA layout 3F\n", {}, true};
 constexpr CTextProbe ata_cycle_probe{
     "ata-partition-cycle", "/AtaPartitionsProbe.HC", "", "Cyclic ATA layout ",
-    "Cyclic ATA layout ",  "Cyclic ATA layout 07\n", {}, true};
+    "Cyclic ATA layout ",  "Cyclic ATA layout 0F\n", {}, true};
 
 static int TestATAPartitions(int argc, char **argv, bool reference)
 {
