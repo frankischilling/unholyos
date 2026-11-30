@@ -975,6 +975,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"Str2ColorU16", ColorROP16, FF_RET1, {{"st", U8Ptr}}},
       {"Str2ColorU32", ColorROP, FF_RET1, {{"st", U8Ptr}}},
       {"DocPutKey", U0, FF_RET1, {{"doc", DocPtr}, {"ch", I64, true}, {"sc", I64, true}}},
+      {"DocBorderNew", DocPtr, FF_RET1, {{"pdoc", DocPtr}}},
       {"DocTermNew", U0, FF_RET1, {}},
       {"DocGetKey", I64, FF_RET1, {{"_sc", I64Ptr, true}}},
       {"DocScanLine", U8Ptr, FF_RET1, {{"doc", DocPtr}, {"doc_e", DocEntryPtr},

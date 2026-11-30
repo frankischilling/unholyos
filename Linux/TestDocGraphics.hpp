@@ -24,6 +24,71 @@ inline void CCharacterGraphicsTest::RunDocBorderLabels()
   std::cout << "Document border labels matched before and after clipping\n";
 }
 
+inline void CCharacterGraphicsTest::RunDocBorderTitle()
+{
+  cmd("WinHorz(3,76);WinVert(4,30);");
+  cmd(R"(Fs->title_src=0;StrCpy(Fs->task_title,"AlphaWindow123456789");)");
+  constexpr size_t title_cell = 3 * 80 + 32;
+  auto title = [&](std::string_view value, size_t width,
+                   std::string_view previous = {}) {
+    std::string shown;
+    const auto ring = std::string(value) + "...";
+    const auto repeated = ring + ring;
+    wait(
+        [&](const Cells &frame) {
+          const auto shift = (frame[title_cell] >> 16) & 31;
+          std::string field;
+          for (size_t i = 0; i < width; i++) {
+            const auto cell = frame[title_cell + i];
+            if (!(cell & ATTRF_INVERT) || ((cell >> 16) & 31) != shift)
+              return false;
+            field += char(cell & 255);
+          }
+          if (shift >= 8 || repeated.find(field) >= ring.size() ||
+              field == previous)
+            return false;
+          shown = field;
+          return true;
+        },
+        "The centered scrolling window title differs");
+    return shown;
+  };
+  const auto before = title("AlphaWindow123456789", 15);
+  title("AlphaWindow123456789", 15, before);
+  cmd(R"("BTA %X %X %X\n",Fs,DocPut,DocBorder;)");
+  std::ostringstream task_address;
+  task_address << std::uppercase << std::hex << addresses("BTA ")[0];
+  const auto address = task_address.str();
+  wait(
+      [&](const Cells &cells) {
+        for (size_t i = 0; i < address.size(); i++) {
+          const auto cell = cells[3 * 80 + 48 + i];
+          if (!(cell & ATTRF_INVERT) || (cell & 255) != uint8_t(address[i]))
+            return false;
+        }
+        return true;
+      },
+      "Missing task address beside the terminal title");
+  cmd("CDoc *btest=DocBorderNew(NULL);");
+  cmd(R"("BNEW %X\n",btest->flags&0x100;)");
+  wait_text("BNEW 100");
+  cmd("DocDel(btest);");
+  cmd(R"(StrCpy(Fs->task_title,"BravoWindow987654321");)");
+  title("BravoWindow987654321", 15);
+  snapshot("terminal-title");
+
+  key("insert");
+  wait([](const Cells &cells) { return (cells[31 * 80 + 71] & 255) == 'O'; },
+       "Missing terminal overstrike indicator");
+  key("insert");
+  cmd(R"(CDoc *be=DocNew;StrCpy(be->filename.name,"EditorTitleXYZ.HC");DocEd(be);DocDel(be);)");
+  title("EditorTitleXYZ.HC", 16);
+  snapshot("editor-title");
+  key("esc");
+  title("BravoWindow987654321", 15);
+  std::cout << "Live terminal and editor titles scrolled and restored\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocHighlight()
 {
   cmd("WinMax;0;");
