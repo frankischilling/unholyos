@@ -1333,7 +1333,20 @@ keeps the previous sectors until the new table mounts and attempts to
 restore them after a write or remount failure. The command honors the
 device's existing write policy. It rejects a plan with no primary slot,
 which would place the reference's first EBR over the MBR at sector zero.
-Interactive attachment through `Mount(TRUE)` remains pending.
+When the requested drive is absent, `DskPrt` calls `Mount(TRUE)`.
+
+`Adam/ABlkDev/Mount.cpp` follows `Mount.HC::Mount2` and `Mount`.
+It collects the selected drive settings and writes the HolyC calls
+to the supplied configuration document or executes a temporary
+document. A confirmed whole-device mount enables writes for that
+ATA device so the initial format and the calling `DskPrt` can finish.
+For an occupied letter, `make_free` remounts the same physical ATA
+device. The rewrite keeps unrelated devices at their existing letters.
+ATAPI registration starts with the reference `FSt_ISO9660` marker and
+zero size. Reading a supported RedSea disc initializes the drive.
+The generated `GetBaseUnit` call probes for the boot disc before
+prompting for ports. The guest build configuration and its
+`CFG_DONT_PROBE` option still need a native build path.
 
 `DskFmt.cpp` follows `DskFmt.HC` for `Fmt` and partition type updates.
 `FAT32Fmt` in `FileSysFAT.cpp` uses the pinned sector-per-cluster
@@ -2218,8 +2231,8 @@ the drive and device members, and the typed HolyC declarations.
 the 56-byte `CATARep` layout, reverse discovery order, and one-based
 device numbers. The report keeps locks already held by the caller.
 The PCI path falls back to legacy IDE ports when a BAR pair cannot
-describe valid x86 I/O ports. Automatic drive selection and the
-interactive `Mount` command remain separate work.
+describe valid x86 I/O ports. The interactive `Mount` command uses
+these device numbers. Full `MountIDEAuto` selection remains open.
 
 `Kernel/BlkDev/DskStrA.cpp` supplies extension handling, filename checks,
 temporary names and the directory-entry lookup. `DskStrB.cpp` translates

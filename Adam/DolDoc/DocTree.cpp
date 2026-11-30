@@ -291,7 +291,7 @@ CExeResult ExeDoc(CDoc &doc, int64_t flags)
           cc.parse_error_count != 0};
 }
 
-static uint64_t DocResult(CExeResult result)
+uint64_t DocResult(CExeResult result)
 {
   constexpr int64_t brk = 0x6B61657242;
   if (result.exception && result.exception != COMPILER_ERROR &&

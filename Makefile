@@ -460,7 +460,7 @@ BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/Tes
 	Linux/TestBootHeap.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
-	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp
+	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
 
 $(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Adam/God/GodBible.hpp Linux/BootMedia.hpp Kernel/KernelA.hpp
 	mkdir -p $(@D)
@@ -829,6 +829,12 @@ test-ata-report: $(BOOT_TEST) $(ATA_REPORT_ISO)
 	$(BOOT_TEST) --ata-report "$(QEMU)" $(ATA_REPORT_ISO)
 
 test: test-ata-report
+
+.PHONY: test-mount
+test-mount: $(BOOT_TEST) $(ISO)
+	$(BOOT_TEST) --mount "$(QEMU)" $(ISO)
+
+test: test-mount
 
 $(FAT_STREAM_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FAT_STREAM_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FAT_STREAM_PROBE)

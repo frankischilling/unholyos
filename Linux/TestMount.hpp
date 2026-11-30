@@ -1,0 +1,197 @@
+#pragma once
+
+static int TestMount(int argc, char **argv, bool reference)
+{
+  char path[] = "/tmp/unholyos-mount-XXXXXX";
+  if (argc == 4 && !mkdtemp(path))
+    return 1;
+  auto dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
+  try {
+    if (argc == 5)
+      Check(fs::create_directory(dir),
+            "Mount capture directory already exists");
+    constexpr size_t blk = 512, blocks = 2 * 63 * 255;
+    for (bool from_dsk_prt : {false, true}) {
+      const auto run = dir / (from_dsk_prt ? "dsk-prt" : "mount");
+      fs::create_directory(run);
+      const auto disk = run / "owned.img";
+      std::ofstream blank(disk, std::ios::binary);
+      blank.seekp(blocks * blk - 1);
+      blank.put('\0');
+      blank.close();
+      Check(bool(blank), "Could not create the blank ATA image");
+
+      CMonitor vm(argv[2], argv[3], run, "pc", "512", false, disk, true,
+                  reference);
+      vm.Connect();
+      const auto boot = reference ? std::string{} : vm.Boot(run / "serial.log");
+      CCharacterGraphicsTest test{vm,
+                                  run,
+                                  boot,
+                                  reference,
+                                  false,
+                                  false,
+                                  false,
+                                  false,
+                                  false,
+                                  false,
+                                  false,
+                                  false,
+                                  {},
+                                  {},
+                                  0x20000000,
+                                  {},
+                                  CStockStartup::None,
+                                  CDesktopTest::RebootPrompt};
+      test.RunDesktop();
+      vm.ResetDeadline(180s);
+
+      auto select = [&](const char *letter, const char *device, bool ata) {
+        test.wait_text("to exit):");
+        test.key(letter);
+        if (ata) {
+          test.wait_text("Partition Num");
+          test.key("ret");
+        }
+        test.wait_text("to skip.");
+        test.key("p");
+        test.wait_text("I/O Port Base0:");
+        test.key(device);
+        test.key("ret");
+      };
+      auto finish_mount = [&](const char *marker) {
+        test.wait(
+            [&](const auto &cells) {
+              auto text = test.visible(cells);
+              auto first = text.find("to exit):");
+              return first != std::string::npos &&
+                     text.find("to exit):", first + 9) != std::string::npos;
+            },
+            "Mount did not prompt again after attaching a drive");
+        test.key("ret");
+        test.wait_text(marker);
+      };
+      test.cmd(from_dsk_prt
+                   ? R"(DocClear(,1);"DskPrt mount %d DONE\n",DskPrt(0,1.0);)"
+                   : R"(DocClear(,1);"Mount whole %02X DONE\n",Mount(TRUE);)");
+      select("c", "1", true);
+      test.wait_text("Reformat WHOLE drive!");
+      test.key("y");
+      const auto result =
+          from_dsk_prt ? "DskPrt mount 32130 DONE" : "Mount whole 43 DONE";
+      const auto screen = test.visible(test.wait_text(result));
+      std::ofstream(run / "whole.txt") << screen;
+
+      if (!from_dsk_prt) {
+        test.cmd(R"(DocClear(,1);"Mount repeat %02X DONE\n",Mount;)");
+        test.wait_text("to exit):");
+        test.key("c");
+        test.wait_text("Partition Num");
+        test.key("ret");
+        test.wait_text("to skip.");
+        test.key("s");
+        test.wait_text("I/O Port Base0:");
+        test.type("0x1f0");
+        test.key("ret");
+        test.wait_text("I/O Port Base1:");
+        test.type("0x3f4");
+        test.key("ret");
+        test.wait_text("Unit:");
+        test.key("0");
+        finish_mount("repeat 00 DONE");
+        test.cmd(R"(DocClear(,1);"Mount optical %02X DONE\n",Mount;)");
+        select("u", "2", false);
+        finish_mount("optical 00 DONE");
+        test.cmd(R"("Mount DVD before %d DONE\n",Let2Drv('U')->fs_type;)");
+        test.wait_text("DVD before 3 DONE");
+        test.cmd(R"(DskChg('U');"Mount DVD %d DONE\n",Let2Drv('U')->fs_type;)");
+        const auto optical = test.visible(test.wait_text("DVD 1 DONE"));
+        std::ofstream(run / "optical.txt") << optical;
+
+        test.cmd(
+            R"(DocClear(,1);blkdev.boot_drv_let='C';"Mount write %02X DONE\n",Mount;)");
+        test.wait_text("to exit):");
+        test.key("q");
+        test.wait_text("Blks of 512 bytes:");
+        test.type("1024");
+        test.key("ret");
+        finish_mount("write 00 DONE");
+        test.cmd(
+            R"("Mount image %d DONE\n",Let2Drv('Q')->fs_type;Unmount('Q');)");
+        test.wait_text("image 1 DONE");
+
+        test.cmd(R"(DocClear(,1);"Mount read %02X DONE\n",Mount;)");
+        test.wait_text("to exit):");
+        test.key("m");
+        test.wait_text("File Name:");
+        test.type("C:/DrvQ.ISO.C");
+        test.key("ret");
+        finish_mount("read 00 DONE");
+        test.cmd(
+            R"(blkdev.boot_drv_let='T';"Mount image read %d DONE\n",Let2Drv('M')->fs_type;)");
+        const auto images = test.visible(test.wait_text("image read 1 DONE"));
+        std::ofstream(run / "images.txt") << images;
+
+        test.cmd(R"(DocClear(,1);"Mount missing %02X DONE\n",Mount;)");
+        test.wait_text("to exit):");
+        test.key("n");
+        test.wait_text("File Name:");
+        test.type("C:/Missing.ISO.C");
+        test.key("ret");
+        test.wait_text("missing 00 DONE");
+        test.cmd(R"("Mount missing drive %d DONE\n",Let2Drv('N',FALSE)==NULL;)");
+        test.wait_text("missing drive 1 DONE");
+
+        test.cmd(
+            R"(DocClear(,1);U8 *mount_ram=AMAlloc(1024*512);"Mount RAM %02X DONE\n",Mount;)");
+        test.wait_text("to exit):");
+        test.key("b");
+        test.wait_text("Addr of RAM disk");
+        test.type("mount_ram");
+        test.key("ret");
+        test.wait_text("Blks of 512 bytes:");
+        test.type("1024");
+        test.key("ret");
+        finish_mount("RAM 00 DONE");
+        test.cmd(R"("Mount RAM fs %d DONE\n",Let2Drv('B')->fs_type;)");
+        const auto memory = test.visible(test.wait_text("RAM fs 1 DONE"));
+        std::ofstream(run / "ram.txt") << memory;
+
+        test.cmd(
+            R"(DocClear(,1);CDoc *mcfg=DocNew;"Mount config %02X DONE\n",Mount2('T',mcfg,FALSE);)");
+        test.wait_text("to exit):");
+        test.key("q");
+        test.wait_text("Blks of 512 bytes:");
+        test.type("1024");
+        test.key("ret");
+        finish_mount("config 00 DONE");
+        test.cmd(
+            R"(U8 *mcfg_text=DocSave(mcfg);"Mount config output %d DONE\n",StrMatch("bd->max_blk=(1024)-1;",mcfg_text)>0;Free(mcfg_text);DocDel(mcfg);)");
+        const auto config =
+            test.visible(test.wait_text("config output 1 DONE"));
+        std::ofstream(run / "config.txt") << config;
+      }
+      vm.Quit();
+
+      const auto data = FileRead(disk);
+      constexpr size_t p = 446, start = 63 * blk;
+      Check(data.size() == blocks * blk && ReadLE(data, 510, 2) == 0xAA55 &&
+                data[p] == 0x80 && data[p + 4] == 0x0B &&
+                ReadLE(data, p + 8, 4) == 63 &&
+                ReadLE(data, p + 12, 4) == blocks - 63,
+            "Mount wrote an unexpected partition table");
+      Check(ReadLE(data, start + 510, 2) == 0xAA55 &&
+                ReadLE(data, start + 32, 4) == blocks - 63,
+            "Mount did not format the new volume");
+      std::ofstream(run / "mbr.bin", std::ios::binary)
+          .write(reinterpret_cast<const char *>(data.data()), blk);
+      std::cout << result << '\n';
+    }
+    if (argc == 4)
+      fs::remove_all(dir);
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
+    return 1;
+  }
+}

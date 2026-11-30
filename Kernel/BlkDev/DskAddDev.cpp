@@ -28,7 +28,7 @@ static void BlkDevShareController(CBlkDev &bd)
 {
   for (size_t i=0;i<BLKDEVS_NUM;i++) {
     auto *other=&blkdev.blkdevs[i];
-    if (other->bd_signature==BD_SIGNATURE_VAL &&
+    if (other!=&bd && other->bd_signature==BD_SIGNATURE_VAL &&
         (other->type==BDT_ATA || other->type==BDT_ATAPI) &&
         other->base0==bd.base0 && other->base1==bd.base1) {
       bd.lock_fwding=BlkDevLockTarget(other);
@@ -335,11 +335,20 @@ restore:
   return false;
 }
 
-static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
+static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv,bool make_free)
 {
   if (bd->first_drv_let<'C' || bd->first_drv_let>'L' ||
       !bd->base0 || bd->unit>1)
     return 0;
+  if (make_free && bd->bd_signature!=BD_SIGNATURE_VAL) {
+    if (auto *drive=MountedDrive(bd->first_drv_let)) {
+      auto *old=drive->bd;
+      if (!old || old->first_drv_let!=bd->first_drv_let ||
+          !BlkDevSameBacking(*old,*bd))
+        return 0;
+      bd=old;
+    }
+  }
   CBlkDev device;
   MemCpy(&device,bd,sizeof(device));
   if (ATAProbe(device)!=BDT_ATA || !ATAReadCapacity(device))
@@ -366,9 +375,10 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
     const auto &part=parts[i];
     if (!whole_drv && prt_num>=0 && part.prt_num!=uint64_t(prt_num))
       continue;
-    while (letter<='L' && (MountedDrive(letter) ||
-           blkdev.drvs[letter-'A'].dv_signature==DRV_SIGNATURE_VAL))
-      letter++;
+    if (!make_free)
+      while (letter<='L' && (MountedDrive(letter) ||
+             blkdev.drvs[letter-'A'].dv_signature==DRV_SIGNATURE_VAL))
+        letter++;
     if (letter>'L')
       break;
     CDrv drive{};
@@ -377,8 +387,11 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
     auto &target=blkdev.drvs[letter-'A'];
     {
       CMemLock lock(disk_lock_flags);
-      if (!DrvDeleteReady(&target)) {
+      if (MountedDrive(letter) || target.dv_signature==DRV_SIGNATURE_VAL ||
+          !DrvDeleteReady(&target)) {
         DrvFATCacheDrop(drive);
+        if (make_free)
+          break;
         continue;
       }
       ATADrivePublish(target,drive,*bd);
@@ -393,6 +406,38 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
     ATAIdentifyRecord(*bd);
   }
   return res;
+}
+
+static int64_t BlkDevAddATAPI(CBlkDev *bd,bool make_free)
+{
+  if (bd->first_drv_let<'T' || bd->first_drv_let>'Z' ||
+      !bd->base0 || bd->base0>UINT16_MAX-7 || bd->unit>1)
+    return 0;
+  char letter=bd->first_drv_let;
+  if (!make_free)
+    while (letter<='Z' && (MountedDrive(letter) ||
+           blkdev.drvs[letter-'A'].dv_signature==DRV_SIGNATURE_VAL))
+      letter++;
+  if (letter>'Z')
+    return 0;
+  CMemLock lock(disk_lock_flags);
+  auto &target=blkdev.drvs[letter-'A'];
+  if (auto *mounted=MountedDrive(letter))
+    return mounted==&target && mounted->bd && BlkDevSameBacking(*mounted->bd,*bd);
+  if (target.dv_signature==DRV_SIGNATURE_VAL || !DrvDeleteReady(&target))
+    return 0;
+
+  CDrv drive{};
+  drive.drv_let=letter;
+  drive.fs_type=FSt_ISO9660;
+  bd->bd_signature=BD_SIGNATURE_VAL;
+  bd->first_drv_let=letter;
+  bd->flags=(bd->flags&~BDF_INITIALIZED)|BDF_READ_ONLY|BDF_REMOVABLE;
+  bd->max_reads=128;
+  bd->max_writes=0xFFFF*4;
+  BlkDevShareController(*bd);
+  ATADrivePublish(target,drive,*bd);
+  return 1;
 }
 
 static bool BlkDevImageSlot(const CBlkDev *bd)
@@ -552,7 +597,9 @@ extern "C" int64_t BlkDevAddCpp(CBlkDev *bd, int64_t prt_num, uint8_t whole_drv,
     slot++;
   if (slot!=BLKDEVS_NUM && bd->type==BDT_ATA &&
       (bd->bd_signature!=BD_SIGNATURE_VAL || make_free))
-    return BlkDevAddATA(bd,prt_num,whole_drv);
+    return BlkDevAddATA(bd,prt_num,whole_drv,make_free);
+  if (slot!=BLKDEVS_NUM && bd->type==BDT_ATAPI && bd->bd_signature!=BD_SIGNATURE_VAL)
+    return BlkDevAddATAPI(bd,make_free);
   if (slot == BLKDEVS_NUM || bd->bd_signature == BD_SIGNATURE_VAL ||
       bd->type != BDT_RAM || bd->first_drv_let < 'A' ||
       bd->first_drv_let > 'B' || bd->drv_offset < 0 ||
@@ -673,6 +720,42 @@ extern "C" uint64_t DrvEnableCpp(uint8_t drv_let,uint8_t val)
   }
   if (!okay) RaiseHolyC(0x767244); // Drv
   return old;
+}
+
+extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor);
+
+extern "C" uint64_t GetBaseUnitCpp(CBlkDev *bd)
+{
+  if (!bd || bd->type!=BDT_ATAPI || BootDVDProbeAll(*bd))
+    return false;
+  PutS("\nDon't worry.  This is not a product\n"
+       "registration.\tTempleOS just needs the\n"
+       "I/O port numbers for the CD/DVD.\n"
+       "\nRetry the ports above or check Windows\n"
+       "system information under I/O ports for\n"
+       "'IDE', 'ATA' or 'SATA'.\n"
+       "In Linux, use 'lspci -v' for ports.\n"
+       "\n\nEnter 4-digit hex I/O Port number.\n"
+       "CD/DVD I/O Port Base0: 0x");
+  char st[STR_LEN];
+  GetSCpp(st,STR_LEN,false);
+  bd->base0=Str2I64Cpp(st,16,nullptr);
+  bd->base1=0;
+  bd->unit=0;
+  if (!bd->base0) {
+    blkdev.dvd_boot_is_good=false;
+    return false;
+  }
+  PutS("\nUnit (0 or 1): ");
+  int64_t ch;
+  do
+    ch=GetCharCpp(nullptr,false,false);
+  while (ch<'0' || ch>'1');
+  char echo[]={char(ch),0};
+  PutS(echo);
+  bd->unit=ch-'0';
+  blkdev.dvd_boot_is_good=BootDVDProbe(*bd);
+  return true;
 }
 
 CDrv *BlkDevsInitAll()

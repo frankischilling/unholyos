@@ -21,6 +21,7 @@
 #include "TestATAWhole.hpp"
 #include "TestATAReport.hpp"
 #include "TestDskPrt.hpp"
+#include "TestMount.hpp"
 #include "TestUserTerminal.hpp"
 #include "TestGuestFiles.hpp"
 #include "TestInputDevices.hpp"
@@ -29,6 +30,8 @@
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if ((argc==4 || argc==5) && (mode=="--mount" || mode=="--mount-reference"))
+    return TestMount(argc,argv,mode.ends_with("-reference"));
   if ((argc==4 || argc==5) && (mode=="--ata-report" || mode=="--ata-report-reference"))
     return TestATAReport(argc,argv,mode.ends_with("-reference"));
   if ((argc==4 || argc==5) && (mode=="--dsk-prt" || mode=="--dsk-prt-reference"))
@@ -1804,6 +1807,7 @@ int main(int argc, char **argv)
               << " --ata-partitions[-reference] qemu image.iso disk.img [capture-dir]\n"
               << " --ata-whole-device[-reference] qemu image.iso [capture-dir]\n"
               << " --dsk-prt[-reference] qemu image.iso [capture-dir]\n"
+              << " --mount[-reference] qemu image.iso [capture-dir]\n"
               << " --ata-report[-reference] qemu image.iso [capture-dir]\n"
               << " --disk-check[-reference] qemu image.iso disk.img [capture-dir]\n"
               << " --fat-sector-cache[-reference] qemu image.iso disk.img [capture-dir]\n"

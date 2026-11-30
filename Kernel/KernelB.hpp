@@ -569,6 +569,7 @@ bool ATAPIReadCapacity(CBlkDev &bd);
 bool ATAPIReadBlks2(const CBlkDev &bd, uint8_t *buf, uint32_t lba,
                     uint32_t count);
 bool BootDVDProbeAll(CBlkDev &bd);
+bool BootDVDProbe(const CBlkDev &bd);
 bool ATAPIReadBytes(const CBlkDev &bd, uint8_t *buf, uint64_t pos,
                     size_t bytes);
 
