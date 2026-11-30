@@ -218,7 +218,9 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
         res = false;
       }
     }
-  } else if (type >= 0 && filename && !IsRawCpp()) {
+  } else if (type >= 0 && filename && IsRawCpp()) {
+    res = EdLiteCpp(filename, num, edf_dof_flags);
+  } else if (type >= 0 && filename) {
     const bool in_memory = LK_DOC <= type && type <= LK_DOC_LINE;
     if ((edf_dof_flags & EDF_BAIL) || in_memory || DocNativeSource(filename) ||
         FilesFindMatch(filename, FILEMASK_TXT) ||

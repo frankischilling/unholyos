@@ -1629,8 +1629,8 @@ stops the scan and returns the number of problems found so far.
 resolves links from the document's directory. As in `DocLinkChk`,
 file-line links check whether the file exists, and Bible links check
 the book name. Help index and dictionary links are accepted without
-checking the term. The other link types use the editor's `EDF_BAIL`
-path. In raw mode, that path still lacks TempleOS's `EdLite` fallback.
+checking the term. The other link types use the editor with `EDF_BAIL`.
+In raw mode, `EdLite` opens the editor even when that flag is set.
 The native adapters restore the directory, output document, locks and
 progress bar before propagating an exception from an address link.
 
@@ -1953,6 +1953,24 @@ records to core 0, which requires the remaining multiprocessor
 startup and interrupt work.
 
 ## Interactive debugger
+
+`Kernel/EdLite.cpp` follows `EdLite.HC` for the debugger's raw text editor.
+It draws the line queue through `RawPutChar`, reads keys through `GetKey`,
+and writes LF-separated lines while preserving the opaque data after the
+first NUL. Escape saves and Shift-Escape discards edits. The editor
+restores the entry task's raw, debugger, single-user and interrupt state.
+It changes line allocation to return safely if memory runs out.
+
+Raw `Ed` calls use `EdLite`. `Fix` opens the saved file-and-line string.
+`Kernel/FunSeg.cpp` follows `FunSeg.HC` for `E` and `Man`, which use
+`EdLiteFileLine` in raw mode and the DolDoc editor otherwise. The native
+adapters preserve the reference arguments and defaults.
+
+`EdLiteProbe.HC` feeds both guests the same key sequence. GCC, Clang,
+and pinned TempleOS returned `EdLite checks 3F` under QEMU 8.2.2 with
+one `qemu64` CPU and 512 MiB of RAM. The checks cover line joining,
+cancel and save, the compressed document's binary tail, `Ed`, `Fix`,
+`Man`, `E`, and restoration of the editor's mode and interrupt state.
 
 `INT_FAULT` in `Kernel/KInts.asm` records the interrupt number, error
 code, and CPU state in `CTask` as in `Kernel/KInts.HC`. `Fault2` and
