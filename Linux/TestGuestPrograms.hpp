@@ -1214,6 +1214,39 @@ inline void CCharacterGraphicsTest::RunPrograms()
       key("spc");
       wait_text("T:/Home>");
       std::cout << "MenuBttn.HC opened the frequency menu and returned to the prompt\n";
+      cmd(R"("FNM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+      const auto mouse = addresses("FNM ", {16, 1, 1});
+      cmd("CBlkDev *fbd=NULL;");
+      cmd("if(Let2Drv('B',0)==0)fbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+      cmd("if(fbd){fbd->max_blk=4095;BlkDevAdd(fbd,,0,1);}0;");
+      cmd(R"hc(if(FileWrite("B:/F.TXT","foo foo\n",8))"FM %d\n",1;)hc");
+      wait_text("FM 1");
+      wait_text(prompt);
+      cmd(R"hc(Find("foo","B:/F.TXT",,"bar");0;)hc");
+      auto find_menu = visible(wait_text("ABORT FILE"));
+      auto replace = find_menu.find("REPLACE");
+      Check(replace != std::string::npos, "Missing Find REPLACE button");
+      snapshot("find-replace-menu");
+      click_cell(replace, mouse);
+      click_cell(visible(wait_text("SKIP FILE")).find("SKIP FILE"), mouse);
+      wait([&](const Cells &cells) {
+        const auto screen = visible(cells);
+        return screen.find("ABORT FILE") == std::string::npos &&
+               screen.find(prompt) != std::string::npos;
+      }, "Find SKIP FILE did not return to the prompt");
+      cmd(R"hc(Find("foo","B:/F.TXT",,"baz");0;)hc");
+      wait_text("ABORT ALL");
+      key("shift-esc");
+      wait([&](const Cells &cells) {
+        const auto screen = visible(cells);
+        return screen.find("ABORT ALL") == std::string::npos &&
+               screen.find(prompt) != std::string::npos;
+      }, "Find did not return to the prompt after cancellation");
+      cmd(R"hc(U8 *find_result=FileRead("B:/F.TXT");)hc");
+      cmd(R"hc("Find menu %d\n",StrCmp(find_result,"bar foo\n")==0;)hc");
+      wait_text("Find menu 1");
+      cmd("Free(find_result);");
+      std::cout << "Find replaced one match, saved on SKIP FILE and canceled by key\n";
     }
     if (std::string_view(text_probes.front().name) == "ins-reg") {
       cmd("InsReg;0;");
