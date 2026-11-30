@@ -834,6 +834,19 @@ build/gcc/Linux/TestBoot --popup-menus-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/find-menu-reference
 ```
 
+## DolDoc file utilities
+
+`DocUtilsProbe.HC` removes the cursor from a compressed text file
+and collapses and expands a compressed DolDoc tree. It checks the
+original timestamps after each rewrite. It also checks duplicate
+formatting, redundant link targets, the removal of valid `.Z`
+suffixes, and the aggressive `+R` option for unresolved links.
+
+GCC, Clang, and pinned TempleOS reported `Doc utilities 7F` using
+`test-storage-services` and `--storage-services-reference` under
+QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB. The native
+`test-boot` profiles also passed with both compilers.
+
 ## Task frame pointers
 
 `FramePtrProbe.HC` checks missing names, duplicate entries, default

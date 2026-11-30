@@ -479,7 +479,9 @@ constexpr CTextProbe storage_services_probes[]{
     {"ode", "/ODEProbe.HC", "", "ODE checks ", "ODE checks ",
      "ODE checks 1FFF\n", {}, true},
     {"file-find", "/FindProbe.HC", "", "File find checks ", "File find checks ",
-     "File find checks 7F\n", file_find_exceptions, true}};
+     "File find checks 7F\n", file_find_exceptions, true},
+    {"doc-utils", "/DocUtilsProbe.HC", "", "Doc utilities ", "Doc utilities ",
+     "Doc utilities 7F\n", {}, true}};
 
 constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",
