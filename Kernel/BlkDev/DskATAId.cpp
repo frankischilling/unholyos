@@ -168,3 +168,81 @@ extern "C" CATARep *ATARepFindCpp(CATARep *head,int64_t needle_num)
   }
   return nullptr;
 }
+
+extern "C" CATARep *ATAIDDrvsCpp(CATARep *head,CATARep **_ata_drv,
+                                CATARep **_atapi_drv)
+{
+  CATARep *res=nullptr,*ata_drv=nullptr,*atapi_drv=nullptr;
+  auto *bd=Let2BlkDevCpp(':',false);
+  bool ins_found=false;
+  for (auto *tmpha=head;tmpha;tmpha=tmpha->next) {
+    if (!res && bd && bd->type==tmpha->type &&
+        bd->base0==tmpha->base0 && bd->unit==tmpha->unit) {
+      if (bd->type==BDT_ATAPI)
+        res=atapi_drv=tmpha;
+      else if (bd->type==BDT_ATA && bd->base1==tmpha->base1)
+        res=ata_drv=tmpha;
+    }
+    if (!res || res->type!=tmpha->type) {
+      if (tmpha->type==BDT_ATA) {
+        if (!ata_drv || tmpha->unit<ata_drv->unit ||
+            (tmpha->unit==ata_drv->unit && tmpha->num<ata_drv->num))
+          ata_drv=tmpha;
+      } else if (tmpha->type==BDT_ATAPI) {
+        if (!atapi_drv || (!ins_found && (tmpha->unit<atapi_drv->unit ||
+            (tmpha->unit==atapi_drv->unit && tmpha->num<atapi_drv->num))))
+          atapi_drv=tmpha;
+      }
+    }
+    if (tmpha->type==BDT_ATAPI && bd && bd->type==BDT_ATA &&
+        tmpha->base0==blkdev.ins_base0 && tmpha->unit==blkdev.ins_unit &&
+        !ins_found) {
+      atapi_drv=tmpha;
+      ins_found=true;
+    }
+  }
+  if (_ata_drv) *_ata_drv=ata_drv;
+  if (_atapi_drv) *_atapi_drv=atapi_drv;
+  return res;
+}
+
+extern "C" CBlkDev *ATAMountCpp(uint8_t first_drv_let,int64_t type,int64_t base0,
+                               int64_t base1,int64_t unit)
+{
+  if (first_drv_let<'A' || first_drv_let>='A'+DRVS_NUM ||
+      (type!=BDT_ATA && type!=BDT_ATAPI) || unit<0 || unit>1)
+    return nullptr;
+  auto *res=BlkDevNextFreeSlot(first_drv_let,type);
+  if (!res)
+    return nullptr;
+  res->unit=unit;
+  res->base0=base0;
+  res->base1=base1;
+  return BlkDevAddCpp(res,INT64_MIN,false,false)?res:nullptr;
+}
+
+extern "C" int64_t MountIDEAutoCpp()
+{
+  int64_t res=0;
+  CATARep *head=nullptr,*ata_drv=nullptr,*atapi_drv=nullptr;
+  ATARepCpp(false,true,&head);
+  ATAIDDrvsCpp(head,&ata_drv,&atapi_drv);
+  if (ata_drv && ATAMountCpp(blkdev.first_hd_drv_let,BDT_ATA,
+                             ata_drv->base0,ata_drv->base1,ata_drv->unit))
+    res++;
+  if (atapi_drv && ATAMountCpp(blkdev.first_dvd_drv_let,BDT_ATAPI,
+                               atapi_drv->base0,atapi_drv->base1,atapi_drv->unit))
+    res++;
+  for (auto *tmpha=head;tmpha;tmpha=tmpha->next)
+    if (tmpha!=ata_drv && tmpha!=atapi_drv) {
+      if (tmpha->type==BDT_ATA && ATAMountCpp(blkdev.first_hd_drv_let,BDT_ATA,
+                                              tmpha->base0,tmpha->base1,tmpha->unit))
+        res++;
+      else if (tmpha->type==BDT_ATAPI && ATAMountCpp(blkdev.first_dvd_drv_let,
+               BDT_ATAPI,tmpha->base0,tmpha->base1,tmpha->unit))
+        res++;
+    }
+  LinkedLstDelCpp(head);
+  blkdev.mount_ide_auto_cnt=res;
+  return res;
+}
