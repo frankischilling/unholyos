@@ -14,7 +14,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Kernel/KStart16.HC`, `KStart32.HC`, `KStart64.HC` | Corresponding `.asm` files under `Kernel/` | Firmware entry and CPU mode transitions |
 | `Kernel/Mem/PageTables.HC` | `Kernel/Mem/PageTables.asm`, `PageTables.cpp` | Early page tables and memory mapping |
 | `Kernel/KMain.HC` | `Kernel/KMain.cpp` | Kernel initialization and startup |
-| `Kernel/KLoad.HC` | `Kernel/KLoad.cpp`, `KLoad.asm` | TOSB loading, patch records, module registration, and the public HolyC `Load` adapter |
+| `Kernel/KLoad.HC` | `Kernel/KLoad.cpp`, `KLoadExports.cpp`, `KLoad.asm` | TOSB loading, patch records, module registration, kernel exports, and the public HolyC `Load` adapter |
 | `Kernel/KDefine.HC` | `Kernel/KDefine.cpp` | String and list definitions, lookup, formatting, undefined-name exceptions, and packed color conversion as implemented |
 | Compiler imports in `Kernel/Kernel.PRJ`, guarded-import guidance in `Kernel/KExts.HC` | `Kernel/KExts.hpp`, `KExts.cpp`, `KExts.asm` | Typed native reverse imports and guards for the separately loaded compiler |
 | `Kernel/BlkDev/*.HC` | Corresponding `.cpp` files under `Kernel/BlkDev/` | Block devices, paths, files, and filesystems as implemented |
@@ -23,6 +23,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Adam/ADefine.HC` | `Adam/ADefine.cpp` | Startup document name definition |
 | `Adam/Opt/Boot/BootDVD.HC` | `Adam/Opt/Boot/BootDVD.asm` | DVD boot loader |
 | `Adam/Opt/Boot/BootMHD.HC`, `BootMHD2.HC`, `BootHD.HC` | Corresponding `.asm` files under `Adam/Opt/Boot/` | BIOS master boot record, partition menu, and volume boot record. See [hard-drive boot](HDBoot.md) for the handoff and remaining installer work. |
+| `Adam/Opt/Boot/BootMHDIns.HC` | `Adam/Opt/Boot/BootMHDIns.cpp`, `BootMHDIns.asm` | Guest installation, backup, restoration, and clearing of the master boot record |
 | `Adam/Opt/Boot/DskISORedSea.HC` | `Adam/Opt/Boot/DskISORedSea.cpp`, `DskISORedSea.asm` | RedSea ISO construction and the guest's stage-one image |
 
 Use `Kernel`, including its capital K, in the filesystem, include paths, and build definitions. An existing Windows checkout can retain an older lowercase directory name even when Git tracks the correct case. Check actual directory names when preparing a Linux build.

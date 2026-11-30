@@ -69,6 +69,34 @@ the BIOS menu entry, runs `HDBootProbe.HC` through `ExeFile` in the
 desktop, and writes and reads back a file on FAT32. It saves the BIOS
 menu, terminal capture, and serial log in `build/hard-drive-test/`.
 
-The host build prepares the image. A guest port of `BootHDIns`,
-`BootMHDIns`, and the native rebuild they use remains open. The runtime
-comparison covers this FAT32 partition and BIOS IDE configuration.
+## Guest master boot installation
+
+`BootMHDIns('D')` installs the master boot menu to the disk containing
+`D:`. The second argument can limit the menu to a list of partitions on
+that disk. The installer saves sector zero at `/0000Boot/OldMBR.BIN.C`,
+writes the contiguous `/0000Boot/BootMHD2.BIN.C` file, and changes the
+master boot code. The partition table and any nonzero media ID are
+preserved. `BootMHDOldRead`, `BootMHDOldWrite`, and `BootMHDZero` expose
+the same sector-zero operations as the reference.
+
+The installer caps the menu at its eight slots, including the saved
+record. It keeps the stage file's physical extent during reinstall and
+updates its recorded size when the sector count matches. It reports
+failure if the existing file lacks a matching contiguous extent. This
+keeps the previous MBR pointing to allocated sectors while reinstalling.
+
+`make test-master-boot-install` copies a prepared FAT32 image into a
+scratch directory. It boots a DVD, runs the HolyC backup, clear, restore,
+install, and reinstall commands, then boots the installed disk without
+the DVD. The test checks sector zero and the partition table byte for
+byte at the relevant steps. It also verifies the stage size update
+during reinstall.
+
+The pinned TempleOS installer ran the same sector-zero probe on a copy
+of the test image. Its installed MBR also booted the native partition.
+The guest installer can place the menu on a writable RedSea ATA volume.
+Installation and stage-size updates were verified on a scratch RedSea
+partition formatted by the pinned guest.
+
+The host build still supplies the partition boot record and kernel file
+for this test. `BootHDIns` and its in-guest rebuild remain open.

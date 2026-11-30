@@ -745,7 +745,8 @@ inline bool WritableFS(const CDrv &dv)
 {
   return dv.bd && BlkDevImageCanWrite(dv.bd) && !BlkDevImageBacking(dv.bd) &&
          ((dv.fs_type==FSt_REDSEA &&
-           (dv.bd->type==BDT_RAM || dv.bd->type==BDT_ISO_FILE_WRITE)) ||
+           (dv.bd->type==BDT_RAM || dv.bd->type==BDT_ISO_FILE_WRITE ||
+            dv.bd->type==BDT_ATA)) ||
           (dv.fs_type==FSt_FAT32 && dv.bd->type==BDT_ATA));
 }
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0);
