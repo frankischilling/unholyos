@@ -53,6 +53,19 @@ int main(int argc, char **argv)
       return 1;
     }
   }
+  if (argc == 6 && mode == "--boot-startup") {
+    try {
+      const std::string_view memory = argv[5];
+      Check(memory == "512" || memory == "3072" || memory == "4608",
+            "Startup test memory must be 512, 3072, or 4608 MiB");
+      TestBoot(argv[2], argv[3], argv[4], "pc", argv[5], 0x12378086, true,
+               false, true);
+      return 0;
+    } catch (const std::exception &error) {
+      std::cerr << error.what() << '\n';
+      return 1;
+    }
+  }
   if ((argc == 4 || argc == 5) && mode == "--stock-once") {
     char path[] = "/tmp/unholyos-stock-once-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
@@ -1657,6 +1670,8 @@ int main(int argc, char **argv)
   if (argc != 4 && argc != 5) {
     std::cerr << "Usage: " << argv[0]
               << " qemu image.iso kernel [startup-test.iso]\n"
+              << "       " << argv[0]
+              << " --boot-startup qemu startup-test.iso kernel memory-MiB\n"
               << "       " << argv[0]
               << " --q35-no-compiler qemu image.iso kernel\n"
               << "       " << argv[0]
