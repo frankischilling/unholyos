@@ -16,7 +16,8 @@ static std::string HDBootMenu(CMonitor &vm,const fs::path &dir)
   return text;
 }
 
-static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir)
+static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir,
+                      unsigned fs_type=FSt_FAT32)
 {
   try {
     fs::create_directories(dir);
@@ -59,14 +60,15 @@ static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir)
     std::ofstream(dir/"guest.txt")<<visible;
     test.snapshot("guest");
     Check(visible.find("IDE BOOT 3 D 2 1F0 3F4 0")!=std::string::npos &&
-          visible.find("IDE VOLUME 2 800 20422")!=std::string::npos &&
+          visible.find("IDE VOLUME "+std::to_string(fs_type)+" 800 20422")!=std::string::npos &&
           visible.find("IDE INSTALL 170 0 0")!=std::string::npos,
           "Hard-drive boot state differs from TempleOS");
     test.cmd(R"(FileWrite("HDBootWrite.TXT","ATA",3);)");
     test.cmd(R"("IDE WRITE %s DONE\n",FileRead("HDBootWrite.TXT");)");
     std::ofstream(dir/"write.txt")<<test.visible(test.wait_text("IDE WRITE ATA DONE"));
     vm.Quit();
-    std::cout<<"Cold ATA/FAT32 boot reached D:/Home and ran HolyC without a DVD\n";
+    std::cout<<"Cold ATA/"<<(fs_type==FSt_FAT32?"FAT32":"RedSea")
+             <<" boot reached D:/Home and ran HolyC without a DVD\n";
     return 0;
   } catch (const std::exception &error) {
     std::cerr<<ReadText(dir/"serial.log")<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';

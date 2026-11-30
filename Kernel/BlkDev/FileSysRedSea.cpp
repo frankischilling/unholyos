@@ -514,7 +514,7 @@ static bool RedSeaDirHead(const CDrv &dv, CRedSeaDir dir, CRedSeaDirEntry &head)
          RedSeaExtent(dv, dir.cluster, head.size);
 }
 
-static bool RedSeaAllocated(const CDrv &dv, uint64_t c, uint64_t cnt)
+bool RedSeaAllocated(const CDrv &dv, uint64_t c, uint64_t cnt)
 {
   if (!RedSeaClusterRange(dv, c, cnt))
     return false;

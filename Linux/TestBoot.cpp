@@ -24,6 +24,7 @@
 #include "TestDskPrt.hpp"
 #include "TestMount.hpp"
 #include "TestHDBoot.hpp"
+#include "TestHDInstall.hpp"
 #include "TestMHDInstall.hpp"
 #include "TestUserTerminal.hpp"
 #include "TestGuestFiles.hpp"
@@ -35,6 +36,8 @@ int main(int argc, char **argv)
   std::string_view mode = argc > 1 ? argv[1] : "";
   if (argc==5 && mode=="--hard-drive")
     return TestHDBoot(argv[2],argv[3],fs::absolute(argv[4]));
+  if (argc==8 && mode=="--partition-boot-install")
+    return TestHDInstall(argv[2],argv[3],argv[4],argv[5],argv[6],fs::absolute(argv[7]));
   if (argc==6 && mode=="--master-boot-install")
     return TestMHDInstall(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
   if ((argc==4 || argc==5) && (mode=="--mount" || mode=="--mount-reference"))

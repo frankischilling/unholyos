@@ -2,6 +2,7 @@
 
 %define MODULE_SIZE BLK_SIZE
 %define BOOT_HIGH_LOC_HD ((BOOT_RAM_LIMIT-BOOT_STK_SIZE-MODULE_SIZE)>>4)
+%define BHD_MAX_SECTORS (((BOOT_HIGH_LOC_HD<<4)-BOOT_RAM_BASE)/BLK_SIZE)
 
 BITS 16
 ORG 0
@@ -50,7 +51,7 @@ BHD_HISTART:
 	MOV	CX,[BHD_BLK_CNT]
 	TEST	CX,CX
 	JZ	.failure
-	CMP	CX,((BOOT_HIGH_LOC_HD<<4)-BOOT_RAM_BASE)/BLK_SIZE
+	CMP	CX,BHD_MAX_SECTORS
 	JA	.failure
 
 .read:
@@ -85,5 +86,5 @@ BHD_HISTART:
 BHD_END:
 	TIMES MODULE_SIZE-2-($-$$) DB 0
 	DW 0xAA55
-	; File-only patch offsets. The installer copies just the sector.
-	DW BHD_BLK_CNT-BHD_START,BHD_DAP_BLK-BHD_START
+	; Installer metadata follows the sector and is never written to disk.
+	DW BHD_BLK_CNT-BHD_START,BHD_DAP_BLK-BHD_START,BHD_MAX_SECTORS

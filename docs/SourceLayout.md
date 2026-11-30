@@ -23,6 +23,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Adam/ADefine.HC` | `Adam/ADefine.cpp` | Startup document name definition |
 | `Adam/Opt/Boot/BootDVD.HC` | `Adam/Opt/Boot/BootDVD.asm` | DVD boot loader |
 | `Adam/Opt/Boot/BootMHD.HC`, `BootMHD2.HC`, `BootHD.HC` | Corresponding `.asm` files under `Adam/Opt/Boot/` | BIOS master boot record, partition menu, and volume boot record. See [hard-drive boot](HDBoot.md) for the handoff and remaining installer work. |
+| `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.cpp`, `BootHDIns.asm` | Guest partition boot record installation for an existing kernel image. The in-guest build is pending. |
 | `Adam/Opt/Boot/BootMHDIns.HC` | `Adam/Opt/Boot/BootMHDIns.cpp`, `BootMHDIns.asm` | Guest installation, backup, restoration, and clearing of the master boot record |
 | `Adam/Opt/Boot/DskISORedSea.HC` | `Adam/Opt/Boot/DskISORedSea.cpp`, `DskISORedSea.asm` | RedSea ISO construction and the guest's stage-one image |
 

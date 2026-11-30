@@ -699,6 +699,7 @@ bool ISOInit(CDrv &dv);
 bool RedSeaInit(CDrv &dv);
 bool RedSeaFormatRAM(CDrv &dv, size_t root_blocks);
 bool RedSeaFormatDrive(CDrv &dv,bool quick);
+bool RedSeaAllocated(const CDrv &dv,uint64_t c,uint64_t cnt);
 extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let);
 extern "C" void RedSeaFmtCpp(uint8_t drv_let,uint8_t quick);
 extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv);

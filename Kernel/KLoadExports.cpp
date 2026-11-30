@@ -3,6 +3,7 @@
 #include "../Adam/Gr/Gr.hpp"
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "../Adam/Menu.hpp"
+#include "../Adam/Opt/Boot/BootHDIns.hpp"
 #include "../Adam/Opt/Boot/BootMHDIns.hpp"
 #include "../Compiler/CompilerA.hpp"
 #include "KExts.hpp"
@@ -1248,6 +1249,7 @@ bool LoadKernel(CTask &task)
       {"BootMHDOldRead", reinterpret_cast<uintptr_t>(BootMHDOldReadHC)},
       {"BootMHDOldWrite", reinterpret_cast<uintptr_t>(BootMHDOldWriteHC)},
       {"BootMHDZero", reinterpret_cast<uintptr_t>(BootMHDZeroHC)},
+      {"BootHDInsRecord", reinterpret_cast<uintptr_t>(BootHDInsRecordHC)},
       {"BootMHDIns", reinterpret_cast<uintptr_t>(BootMHDInsHC)},
       {"DocType", reinterpret_cast<uintptr_t>(DocTypeHC)},
       {"Type", reinterpret_cast<uintptr_t>(TypeHC)},

@@ -881,6 +881,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"BootMHDOldRead", U0, FF_RET1, {{"src_drv", U8}, {"dst_drv", U8}}},
       {"BootMHDOldWrite", U0, FF_RET1, {{"src_drv", U8}, {"dst_drv", U8}}},
       {"BootMHDZero", U0, FF_RET1, {{"dst_drv", U8}}},
+      {"BootHDInsRecord", Bool, FF_RET1, {{"drv_let", U8, true}}},
       {"BootMHDIns", Bool, FF_RET1, {{"drv_let", U8}, {"drv_lst", U8Ptr, true}}},
       {"DocSave", U8Ptr, FF_RET1, {{"doc", DocPtr}, {"_size", I64Ptr, true}}},
       {"DocType", Bool, FF_RET1,
