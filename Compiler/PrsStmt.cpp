@@ -823,8 +823,7 @@ static bool PrsFunDecl(CCmpCtrl &cc, CHashFun &fun, const CPrsDecl &decl,
       if (aot) {
         if (external->sym.hash.type & HTF_IMM)
           return false;
-        if ((sym.hash.type & HTF_PUBLIC) &&
-            !AOTLabel(*aot, nullptr, sym.hash.str, external->val))
+        if (!AOTLabel(*aot, nullptr, sym.hash.str, external->val))
           return false;
         fun.ext_lst = const_cast<CHashExport *>(external);
         fun.cls.flags |= FF__EXTERN;
@@ -955,8 +954,7 @@ static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
   fun->exe_addr = machine;
   fun->cls.flags &= ~CF_EXTERN;
   if (aot) {
-    if (!AOTStore(*aot, fun, visibility & HTF_PUBLIC ? name : nullptr,
-                  machine, size))
+    if (!AOTStore(*aot, fun, name, machine, size))
       return false;
     for (auto *member = fun->cls.member_lst_and_root; member;
          member = member->next)
@@ -1082,7 +1080,7 @@ static bool PrsGlobal(CCmpCtrl &cc, CPrsDeclarator &parsed, uint32_t visibility,
     var->flags |= GVF_ARRAY;
   HashSrcFileSetCpp(&cc, &var->sym, 0);
   auto *table = cc.htc.glbl_hash_table;
-  if (aot && (var->flags & GVF_ALIAS) && (visibility & HTF_PUBLIC)) {
+  if (aot && (var->flags & GVF_ALIAS)) {
     auto *external = reinterpret_cast<const CHashExport *>(var->data_addr);
     if (!AOTLabel(*aot, nullptr, name, external->val)) {
       HashDel(&var->sym.hash);
@@ -1093,8 +1091,7 @@ static bool PrsGlobal(CCmpCtrl &cc, CPrsDeclarator &parsed, uint32_t visibility,
   if (decl.mode >= 0)
     return true;
   if (aot)
-    return aot_heap || AOTStore(*aot, var, visibility & HTF_PUBLIC ? name : nullptr,
-                               var->data_addr, var->size);
+    return aot_heap || AOTStore(*aot, var, name, var->data_addr, var->size);
   for (uint64_t i = 2;; ++i) {
     auto *entry = HashSingleTableFind(name, table, HTT_GLBL_VAR, i);
     if (!entry || !(entry->type & HTF_UNRESOLVED))

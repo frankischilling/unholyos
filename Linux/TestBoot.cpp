@@ -1558,6 +1558,8 @@ int main(int argc, char **argv)
           CheckBootProbeOrder(output, paths);
           CaptureGuestFile(vm, dir, output, "FunctionRecordsProbe.BIN.Z");
           CaptureGuestFile(vm, dir, output, "ParameterSeparatorProbe.BIN.Z");
+          Check(output.find("UnholyOS: AOT default exports\r\n") != std::string::npos,
+                "AOT function or global without public modifier was not exported");
           std::cout << "Function records matched in source and loaded AOT code\n";
         } else {
           RecordTextProbes(output, text_probes, dir);
