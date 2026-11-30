@@ -3,6 +3,7 @@
 #include "../../Kernel/KernelB.hpp"
 
 constexpr uint64_t DOCG_PLAIN = DOCF_PLAIN_TEXT | DOCF_PLAIN_TEXT_TABS;
+constexpr uint8_t BDS_CONST = 0, BDS_CUR_DRV = 1, BDS_ED_FILENAME_DRV = 2;
 constexpr int64_t DOC_SCROLL_SPEED = 8;
 constexpr uint64_t DOCEG_DONT_EDIT = DOCEF_DEFINE | DOCEF_HTML_LINK |
     DOCEF_AUX_STR | DOCEF_BIN_PTR_LINK | DOCEF_SCROLLING_X | DOCEF_TAG_CB;

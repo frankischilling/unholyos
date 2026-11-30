@@ -33,7 +33,8 @@ inline void CCharacterGraphicsTest::RunDocBorderTitle()
                    std::string_view previous = {}) {
     std::string shown;
     const auto ring = std::string(value) + "...";
-    const auto repeated = ring + ring;
+    const auto repeated = ring + ring + ring;
+    const auto error = "Missing centered scrolling title for " + std::string(value);
     wait(
         [&](const Cells &frame) {
           const auto shift = (frame[title_cell] >> 16) & 31;
@@ -50,11 +51,25 @@ inline void CCharacterGraphicsTest::RunDocBorderTitle()
           shown = field;
           return true;
         },
-        "The centered scrolling window title differs");
+        error.c_str());
     return shown;
   };
   const auto before = title("AlphaWindow123456789", 15);
   title("AlphaWindow123456789", 15, before);
+  // Pinned DrvTextAttrGet values for the fixture's T, C, and A drives.
+  constexpr uint8_t dvd = 0x90, ata = 0xF1, ram = 0xB4;
+  auto border_color = [&](uint8_t wanted) {
+    wait(
+        [&](const Cells &cells) {
+          return ((cells[title_cell] >> 8) & 255) == wanted &&
+                 ((cells[3 * 80 + 2] >> 8) & 255) == wanted;
+        },
+        "The frame and title did not use the expected drive color");
+  };
+  cmd("Fs->border_src=0;Fs->border_attr=0x6E;");
+  border_color(0x6E);
+  cmd("Fs->border_src=1;Fs->border_attr=0xE5;");
+  border_color(dvd);
   cmd(R"("BTA %X %X %X\n",Fs,DocPut,DocBorder;)");
   std::ostringstream task_address;
   task_address << std::uppercase << std::hex << addresses("BTA ")[0];
@@ -81,12 +96,23 @@ inline void CCharacterGraphicsTest::RunDocBorderTitle()
   wait([](const Cells &cells) { return (cells[31 * 80 + 71] & 255) == 'O'; },
        "Missing terminal overstrike indicator");
   key("insert");
-  cmd(R"(CDoc *be=DocNew;StrCpy(be->filename.name,"EditorTitleXYZ.HC");DocEd(be);DocDel(be);)");
-  title("EditorTitleXYZ.HC", 16);
+  cmd("DocClear(,1);");
+  enter_setup("CDoc *be=DocNew;");
+  enter_setup(R"(StrCpy(be->filename.name,"C:/Old.HC");)");
+  enter_setup("I64 br_go=0;");
+  enter_setup(R"(U0 BRSet(){StrCpy(be->filename.name,"A:/New.HC");})");
+  enter_setup("U0 BRWait(U8*d){while(br_go==0) Yield;Sleep(1500);BRSet;}");
+  enter_setup("Spawn(&BRWait,0);");
+  enter_setup("Fs->border_src=2;br_go=1;DocEd(be);DocDel(be);Fs->border_src=1;");
+  title("C:/Old.HC", 16);
+  border_color(ata);
+  title("A:/New.HC", 16);
+  border_color(ram);
   snapshot("editor-title");
   key("esc");
   title("BravoWindow987654321", 15);
-  std::cout << "Live terminal and editor titles scrolled and restored\n";
+  border_color(dvd);
+  std::cout << "Live terminal and editor titles scrolled with drive colors\n";
 }
 
 inline void CCharacterGraphicsTest::RunDocHighlight()
@@ -101,7 +127,8 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
         const auto text = visible(cells);
         return text.find("second\"; U0") != std::string::npos &&
                text.find("U0 plain U0") != std::string::npos;
-      }, "The syntax highlight document did not draw", 200);
+      },
+      "The syntax highlight document did not draw", 200);
   std::this_thread::sleep_for(150ms);
   const auto screen = capture();
   const auto text = visible(screen);

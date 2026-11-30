@@ -73,7 +73,7 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
     doc = DocReadCpp(filename, flags | DOCF_ALLOW_UNDO);
     if (doc) {
       doc->desc = 0x74696445; // Edit
-      task->border_src = 2; // BDS_ED_FILENAME_DRV
+      task->border_src = BDS_ED_FILENAME_DRV;
     }
   }
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)

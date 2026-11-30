@@ -177,12 +177,19 @@ extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds)
 
 void DocUpdateTaskDocs(CTask *task)
 {
+  if (task->border_src == BDS_CUR_DRV && task->cur_dv)
+    task->border_attr = DrvTextAttrGetCpp(Drv2LetCpp(task->cur_dv));
   if (task->title_src == TTS_TASK_NAME) {
     MemSet(task->task_title, 0, sizeof(task->task_title));
     MemCpy(task->task_title, task->task_name, sizeof(task->task_name));
   }
-  if (auto *doc = DocDisplayCpp(task); doc && !(doc->flags & DOCF_DONT_SHOW))
+  if (auto *doc = DocDisplayCpp(task); doc && !(doc->flags & DOCF_DONT_SHOW)) {
+    if (task->border_src == BDS_ED_FILENAME_DRV)
+      task->border_attr = DrvTextAttrGetCpp(doc->filename.name[0]);
+    if (task->title_src == TTS_ED_FILENAME)
+      MemCpy(task->task_title, doc->filename.name, STR_LEN - 1);
     DocRecalc(*doc, RECALCt_TO_SCRN | RECALCF_HAS_CURSOR);
+  }
   if (auto *doc = DocBorderCpp(task); doc && !(doc->flags & DOCF_DONT_SHOW)) {
     CD3I64 saved_scroll;
     WinScrollNullCpp(task, &saved_scroll);

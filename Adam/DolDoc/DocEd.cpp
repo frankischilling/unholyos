@@ -99,7 +99,7 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   bool unlock = DocLock(*doc);
   doc->win_task = task;
   if (task->title_src != 1) { // TTS_LOCKED_CONST
-    task->title_src = 3;      // TTS_ED_FILENAME
+    task->title_src = TTS_ED_FILENAME;
     MemCpy(task->task_title, doc->filename.name, sizeof(task->task_title) - 1);
     task->task_title[sizeof(task->task_title) - 1] = 0;
   }

@@ -1000,6 +1000,10 @@ The editor uses a 16-column title and the original line and column fields.
 `DocTerm.asm` and `DocEd.asm` adapt those entry points to the HolyC ABI.
 `DocRecalc.cpp` uses the reference `SCX` width for layout and advances
 the displayed glyphs and pixel shift at eight characters per second.
+`DocRecalcLib.cpp::DocUpdateTaskDocs` refreshes the border color from
+the selected drive source and copies the visible editor's filename
+into its task title. It leaves constant colors and titles to their
+callers.
 
 ## Task settings and drawing callbacks
 
