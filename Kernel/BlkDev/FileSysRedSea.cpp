@@ -52,12 +52,12 @@ extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let)
          br.signature==MBR_PT_REDSEA && br.signature2==0xAA55;
 }
 
-static bool RedSeaWriteDevice(const CDrv &dv)
+static bool RedSeaWriteDevice(const CDrv &dv,bool format_ata=false)
 {
   return dv.bd && !(dv.bd->flags & BDF_READ_ONLY) &&
          ((dv.bd->type == BDT_RAM && dv.bd->RAM_dsk) ||
           (dv.bd->type == BDT_ISO_FILE_WRITE && BlkDevImageCanWrite(dv.bd)) ||
-          (dv.bd->type == BDT_ATA && dv.fs_type == FSt_REDSEA)) &&
+          (dv.bd->type == BDT_ATA && (format_ata || dv.fs_type == FSt_REDSEA))) &&
          !BlkDevImageBacking(dv.bd) &&
          dv.bd->max_blk >= 0 &&
          uint64_t(dv.bd->max_blk) < SIZE_MAX / BLK_SIZE &&
@@ -66,15 +66,23 @@ static bool RedSeaWriteDevice(const CDrv &dv)
          uint64_t(dv.size) <= uint64_t(dv.bd->max_blk) + 1 - dv.drv_offset;
 }
 
-bool RedSeaFormatRAM(CDrv &dv, size_t root_blocks)
+static bool RedSeaFormat(CDrv &dv,size_t root_blocks,bool quick,bool ata_partition)
 {
   constexpr size_t clusters_per_bitmap_block = 8 * BLK_SIZE;
-  if (!RedSeaWriteDevice(dv) || !root_blocks || (dv.fat_blk_dirty & 1))
+  if (!RedSeaWriteDevice(dv,ata_partition) || !root_blocks || (dv.fat_blk_dirty & 1))
     return false;
   CDiskLock lock(dv);
-  if (!RedSeaWriteDevice(dv) || (dv.fat_blk_dirty & 1))
+  if (!RedSeaWriteDevice(dv,ata_partition) || (dv.fat_blk_dirty & 1) ||
+      !DrvFreeListValid(dv))
     return false;
   uint64_t blocks = dv.size;
+  // RedSeaFmt uses the FAT32 MBR type. RedSeaInit reads the volume signature.
+  if (ata_partition) {
+    uint64_t partition_size;
+    if (!DrvTypeSet(dv,MBR_PT_FAT32a,false,&partition_size))
+      return false;
+    if (dv.fs_type==FSt_FAT32) blocks=partition_size;
+  }
   uint64_t map_blocks =
       (blocks + clusters_per_bitmap_block - 1) / clusters_per_bitmap_block;
   if (!map_blocks || root_blocks >= blocks ||
@@ -85,6 +93,12 @@ bool RedSeaFormatRAM(CDrv &dv, size_t root_blocks)
     return false;
   DrvFATCacheReset(dv);
   DskCacheInvalidateDevice(dv.bd);
+  if (ata_partition) {
+    dv.fs_type=FSt_UNKNOWN;
+    dv.size=blocks;
+  }
+  if ((!quick || ata_partition) && !BlkWriteZero(dv,dv.drv_offset,quick?1:blocks))
+    return false;
   uint64_t root = dv.drv_offset + map_blocks + 1;
   CRedSeaBoot boot{};
   boot.signature = MBR_PT_REDSEA;
@@ -120,18 +134,23 @@ bool RedSeaFormatRAM(CDrv &dv, size_t root_blocks)
                           root * BLK_SIZE, sizeof(dir)) &&
          BlkDevWriteBytes(*dv.bd, reinterpret_cast<const uint8_t *>(&boot),
                           uint64_t(dv.drv_offset) * BLK_SIZE, sizeof(boot)) &&
+         (!ata_partition || DrvTypeSet(dv,MBR_PT_FAT32a,true)) &&
          RedSeaInit(dv);
+}
+
+bool RedSeaFormatRAM(CDrv &dv,size_t root_blocks)
+{
+  return RedSeaFormat(dv,root_blocks,true,false);
 }
 
 bool RedSeaFormatDrive(CDrv &dv,bool quick)
 {
   CDiskLock lock(dv);
-  if (!RedSeaWriteDevice(dv) || (dv.fat_blk_dirty&1)) return false;
-  ResidentDriveClear(dv.drv_let);
-  DrvFATCacheReset(dv);
+  bool ata_partition=dv.bd && dv.bd->type==BDT_ATA && dv.drv_offset>0;
+  if (!RedSeaWriteDevice(dv,ata_partition) || (dv.fat_blk_dirty&1)) return false;
+  DrvResidentClear(dv);
   auto root=dv.bd->init_root_dir_blks;
-  return (quick || BlkWriteZero(dv,dv.drv_offset,dv.size)) &&
-         RedSeaFormatRAM(dv,root>0?root:1) && DrvFATCacheInit(dv) &&
+  return RedSeaFormat(dv,root>0?root:1,quick,ata_partition) && DrvFATCacheInit(dv) &&
          (dv.bd->type!=BDT_ISO_FILE_WRITE || RedSeaISO9660Write(dv));
 }
 

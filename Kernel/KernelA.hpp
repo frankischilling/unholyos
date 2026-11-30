@@ -258,7 +258,7 @@ constexpr uint16_t FSt_REDSEA = 1, FSt_FAT32 = 2, FSt_ISO9660 = 3,
                    FSt_NTFS = 4, FSt_UNKNOWN = 5;
 constexpr uint16_t FSG_TYPE_MASK = 0x7FFF;
 constexpr unsigned FStf_DISABLE = 15;
-constexpr uint8_t MBR_PT_REDSEA = 0x88;
+constexpr uint8_t MBR_PT_FAT32a = 0x0B, MBR_PT_REDSEA = 0x88;
 constexpr uint32_t BD_SIGNATURE_VAL = 0x56534442;  // BDSV
 constexpr uint32_t DRV_SIGNATURE_VAL = 0x56535644; // DVSV
 constexpr uint32_t BDF_REMOVABLE = 1, BDF_INITIALIZED = 2, BDF_READ_ONLY = 4,

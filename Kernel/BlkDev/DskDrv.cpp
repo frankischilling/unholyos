@@ -342,7 +342,7 @@ void DrvFreeListClear(CDrv &dv)
   dv.next_free=dv.last_free=nullptr;
 }
 
-static void DrvResidentClear(CDrv &dv)
+void DrvResidentClear(CDrv &dv)
 {
   if (adam_task && adam_task->hash_table)
     for (size_t i=0;i<DRVS_NUM;i++)

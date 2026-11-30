@@ -715,7 +715,7 @@ bool RedSeaDirClus(const CDrv &dv, const char *path, size_t count,
 bool RedSeaIsDir(const CDrv &dv, const char *path);
 bool FAT32Init(CDrv &dv);
 bool FAT32Fmt(CDrv &dv, bool quick);
-bool DrvTypeSet(CDrv &dv, uint8_t type, bool write);
+bool DrvTypeSet(CDrv &dv,uint8_t type,bool write,uint64_t *partition_size=nullptr);
 bool BlkWriteZero(CDrv &dv, uint64_t blk, uint64_t cnt);
 bool FAT32FileFind(const CDrv &dv, uint64_t dir, const char *name,
                    bool directory, CRedSeaDirEntry &entry);
@@ -883,6 +883,7 @@ void QSortI64Native(int64_t *base, int64_t count,
                     int64_t (*compare)(int64_t, int64_t));
 char *ToggleZorNotZ(const char *name, CHeapCtrl *hc);
 void ResidentDriveClear(char letter);
+void DrvResidentClear(CDrv &dv);
 uint8_t *FileRead(const CDrv &dv, const char *path, size_t &size,
                   CHeapCtrl *hc);
 extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
