@@ -1869,6 +1869,9 @@ void BootProbe()
     BootVariadicReport(*adam_task->cur_dv, *adam_task, "/ScalarDerefProbe.HC",
                        "/ScalarDerefProbe.BIN.Z",
                        "Cmp(\"::/ScalarDerefProbe.HC\",,\"B:/ScalarDerefProbe.BIN.Z\");");
+    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/AggregateScalarProbe.HC",
+                       "/AggregateScalarProbe.BIN.Z",
+                       "Cmp(\"::/AggregateScalarProbe.HC\",,\"B:/AggregateScalarProbe.BIN.Z\");");
     BootVariadicReport(
         *adam_task->cur_dv, *adam_task, "/StrScanProbe.HC",
         "/StrScanProbe.BIN.Z",

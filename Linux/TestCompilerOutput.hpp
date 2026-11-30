@@ -218,7 +218,9 @@ constexpr CTextProbe frame_ptr_probes[]{
     {"processor-intrinsics", "/ProcessorIntrinsicProbe.HC", "/ProcessorIntrinsicProbe.BIN.Z",
      "Processor intrinsics ", "DONE", "Processor intrinsics 7FF DONE\n"},
     {"scalar-deref", "/ScalarDerefProbe.HC", "/ScalarDerefProbe.BIN.Z",
-     "Scalar dereference ", "DONE", "Scalar dereference 3F DONE\n"}};
+     "Scalar dereference ", "DONE", "Scalar dereference 3F DONE\n"},
+    {"aggregate-scalar", "/AggregateScalarProbe.HC", "/AggregateScalarProbe.BIN.Z",
+     "Aggregate scalar ", "DONE", "Aggregate scalar 7F DONE\n"}};
 
 constexpr CTextProbe list_utilities_probes[]{
     {"list-utilities", "/ListUtilitiesProbe.HC", "", "LU linked ", "LU DONE",

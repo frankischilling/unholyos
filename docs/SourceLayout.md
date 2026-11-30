@@ -1588,6 +1588,14 @@ retained in the member list. Lookup finds the first declaration in the
 nearest class, while repeated padding fields still contribute to the
 layout of `CPCIDev` and other reference records.
 
+`PrsClassNew` gives an ordinary class the signed 64-bit raw type
+`RT_PTR`, as in `Compiler/PrsLib.HC`. Reading a class value uses
+that raw type, while member selection and array indexing use the class
+layout. In `Compiler/OptPass789A.HC`, `reg_offsets[i]>0` therefore
+compares the first eight bytes of the record as a signed integer.
+Direct assignment to an ordinary class still raises the invalid lvalue
+error.
+
 `PrsMemberMeta` in `Compiler/PrsVar.cpp` follows the class-member branch
 of `PrsVarLst` in `Compiler/PrsVar.HC`. A declaration can attach named
 strings and evaluated expressions to each member, including `format`

@@ -1468,6 +1468,8 @@ int main(int argc, char **argv)
                               "ProcessorIntrinsicProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ScalarDerefProbe.HC",
                               "ScalarDerefProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AggregateScalarProbe.HC",
+                              "AggregateScalarProbe.HC");
       }
       if (function_records_probe && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ParameterSeparatorProbe.HC",

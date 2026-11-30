@@ -740,7 +740,9 @@ private:
   {
     Lex(cc);
     const bool assignment = op.code == IC_ASSIGN || ICIsCompoundAssign(op.code);
-    if (assignment && !IsLValue(left))
+    auto *left_cls = coc.code[left].cls;
+    if (assignment && (!IsLValue(left) ||
+                       (left_cls && ClassRawType(*left_cls) == RT_AGGREGATE)))
       return Error("Invalid lval at ");
     uint32_t right = Expression(op.precedence, depth + 1);
     if (right == NO_IC)
