@@ -5,6 +5,7 @@ GLOBAL CORE0_32BIT_INIT
 GLOBAL sys_mem_init_flag,sys_mem_init_val,sys_heap_init_flag,sys_heap_init_val
 GLOBAL sys_var_init_flag,sys_var_init_val
 GLOBAL kcfg_home_dir,kcfg_boot_drv_let,kcfg_first_hd_drv_let,kcfg_mount_primary_hd
+GLOBAL kcfg_first_dvd_drv_let,kcfg_mount_ide_auto
 GLOBAL kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit
 EXTERN SYS_RUN_LEVEL,__sys_run_level_offset
 EXTERN SYS_INIT_PAGE_TABLES,SYS_INIT_16MEG_SYS_CODE_BP,SYS_ENTER_LONG_MODE
@@ -58,6 +59,8 @@ SECTION .data
 SECTION .rodata
 kcfg_boot_drv_let:	DB KCFG_BOOT_DRV_LET
 kcfg_first_hd_drv_let:	DB KCFG_FIRST_HD_DRV_LET
+kcfg_first_dvd_drv_let:	DB KCFG_FIRST_DVD_DRV_LET
+kcfg_mount_ide_auto:	DB KCFG_MOUNT_IDE_AUTO
 kcfg_mount_primary_hd:	DB KCFG_MOUNT_PRIMARY_HD
 kcfg_home_dir:		DB KCFG_HOME_DIR,0
 ALIGN 4

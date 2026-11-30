@@ -1350,6 +1350,9 @@ same controller lock as a device registered with an explicit control port.
 The generated `GetBaseUnit` call probes for the boot disc before
 prompting for ports. The guest build configuration and its
 `CFG_DONT_PROBE` option still need a native build path.
+An explicit ATAPI replacement uses the same drive letter when the drive
+can be released. The native checks reject replacement through remapped
+letters or while a drive is locked or backs a mounted image.
 
 `DskFmt.cpp` follows `DskFmt.HC` for `Fmt` and partition type updates.
 `FAT32Fmt` in `FileSysFAT.cpp` uses the pinned sector-per-cluster
@@ -2240,7 +2243,10 @@ and the original installer DVD when booted from ATA. `MountIDEAuto`
 mounts the preferred ATA and ATAPI devices first, then the remaining
 legacy IDE candidates, and records the successful device count in
 `blkdev.mount_ide_auto_cnt`. HolyC can call these routines directly.
-The boot-time `CFG_MOUNT_IDE_AUTO` option remains open.
+The host bootstrap's `KCFG_MOUNT_IDE_AUTO` option runs before the explicit
+DVD registration, following `DskAddDev.HC::BlkDevsInitAll`.
+`BootDVDProbeAll` leaves the control port at zero, and kernel startup
+saves the boot DVD's port and unit to the installer fields for `ATAIDDrvs`.
 
 `Kernel/BlkDev/DskStrA.cpp` supplies extension handling, filename checks,
 temporary names and the directory-entry lookup. `DskStrB.cpp` translates

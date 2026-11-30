@@ -20,7 +20,8 @@ int main()
   assert(sys_heap_init_flag==1 && sys_heap_init_val==0);
   assert(sys_var_init_flag==0 && sys_var_init_val==0);
   assert(kcfg_boot_drv_let=='U' && kcfg_first_hd_drv_let=='D');
-  assert(kcfg_mount_primary_hd==0);
+  assert(kcfg_first_dvd_drv_let=='U' && kcfg_mount_ide_auto==1 &&
+         kcfg_mount_primary_hd==0);
   assert(std::strcmp(kcfg_home_dir,"::/Account")==0);
   assert(KCfgHomeDrive(kcfg_home_dir,kcfg_boot_drv_let)=='U');
   assert(KCfgScale2Mem(0x20000000,kcfg_cache_min,kcfg_cache_max,
