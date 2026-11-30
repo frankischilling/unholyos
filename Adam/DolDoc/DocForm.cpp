@@ -493,7 +493,7 @@ extern "C" uint64_t DocFormCpp(uint8_t *d, const char *class_name,
   bool res = false;
   auto old_border_src = task->border_src;
   if (doc->head.next != &doc->head) {
-    task->border_src = 0; // BDS_CONST
+    task->border_src = BDS_CONST;
     DocRecalc(*doc);
     res = DocEdCpp(doc, dof_flags);
     if (res && doc->cur_entry != &doc->head) {
@@ -548,7 +548,7 @@ extern "C" int64_t DocMenuCpp(CDoc *doc, int64_t dof_flags)
   const auto old_break = __atomic_fetch_or(
       &task->task_flags, TASKF_BREAK_TO_SHIFT_ESC, __ATOMIC_RELAXED);
   task->task_end_cb = DocMenuEndTaskCBHC;
-  task->border_src = 0; // BDS_CONST
+  task->border_src = BDS_CONST;
   doc->desc = 0x756E654D; // Menu
   uint64_t res;
   const bool okay = CallHolyC2Checked(
