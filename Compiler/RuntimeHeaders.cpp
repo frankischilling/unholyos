@@ -327,6 +327,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"DelTree", I64, FF_RET1, {{"files_find_mask", U8Ptr}, {"fu_flags", U8Ptr, true}}},
       {"DskChk", I64, FF_RET1,
        {{"drv_let", U8, true}, {"fix", Bool, true}, {"confirm", Bool, true, 1}}},
+      {"DskPrt", I64, FF_DOT_DOT_DOT, {{"drv_let", U8, true}}},
       {"DrvView", U0, FF_RET1, {{"drv_let", U8, true}}},
       {"DskView", U0, FF_RET1, {{"drv_let", U8, true}}},
       {"DrvUnused", I64, FF_RET1, {{"drv_let", U8, true}}},

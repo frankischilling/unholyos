@@ -33,7 +33,15 @@ struct CATAPartition
   uint8_t slot, type;
 };
 
+struct CATAPartitionTable
+{
+  uint64_t blk;
+  CMasterBoot mbr;
+};
+
 bool ATAPartitions(CBlkDev &bd, CATAPartition (&parts)[DRVS_NUM],
                    size_t &count);
+bool ATARepartition(CBlkDev &bd, const CATAPartitionTable *tables,
+                    size_t table_count, size_t partition_count);
 bool ATAPartitionInit(CDrv &dv, uint16_t fs_type);
 bool MBRFAT32Type(uint8_t type);

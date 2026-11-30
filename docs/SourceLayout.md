@@ -1325,6 +1325,16 @@ place. `Kernel/BlkDev/DskAddDev.HC::BlkDevAdd` calls `DrvMakeFreeSlot`
 as each entry is visited. Staging the replacement keeps the current
 mounts usable when validation fails.
 
+`Adam/ABlkDev/DskPrt.cpp` follows `DskPrt.HC::DskPrt` for attached ATA
+devices. It uses the reference cylinder size, 63-sector headers, three
+primary slots, extended partition size, and EBR links. It remounts the
+result and calls quick FAT32 format for each volume. The table writer
+keeps the previous sectors until the new table mounts and attempts to
+restore them after a write or remount failure. The command honors the
+device's existing write policy. It rejects a plan with no primary slot,
+which would place the reference's first EBR over the MBR at sector zero.
+Interactive attachment through `Mount(TRUE)` remains pending.
+
 `DskFmt.cpp` follows `DskFmt.HC` for `Fmt` and partition type updates.
 `FAT32Fmt` in `FileSysFAT.cpp` uses the pinned sector-per-cluster
 thresholds, boot record, FSInfo signatures, two FAT copies, and root
@@ -1339,8 +1349,8 @@ own MBR or EBR record. It rejects writes when the chain loops, overlaps,
 or extends beyond the device. The mount path retains validated partition
 entries when traversal encounters a bad link. `Fmt` honors confirmation,
 refuses read-only devices, and supports RAM RedSea formatting.
-Whole-disk partition creation, ATA RedSea formatting, progress indicators,
-and complete error and cache behavior remain pending. Formatting can
+ATA RedSea formatting, progress indicators, and complete error and cache
+behavior remain pending. Formatting can
 leave partial changes if an I/O error occurs.
 
 ## File streams
