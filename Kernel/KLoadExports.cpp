@@ -258,7 +258,7 @@ void ScanCharHC(),ScanKeyHC(),GetKeyHC(),GetCharHC();
 void _HASH_REM_DEL(), SysSymImportsResolveHC(), LoadPass2HC(), LoadHC();
 void DocNewHC(), DocRstHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC(),
     DocWriteHC();
-void DocReadHC(), DocTypeHC(), TypeHC();
+void DocReadHC(), DocTypeHC(), TypeHC(), Doc2TXTHC(), ToTXTHC();
 void KeyMapHC(),TipOfDayHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
 void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineDownHC();
@@ -1311,6 +1311,8 @@ bool LoadKernel(CTask &task)
       {"DocSave", reinterpret_cast<uintptr_t>(DocSaveHC)},
       {"DocWrite", reinterpret_cast<uintptr_t>(DocWriteHC)},
       {"DocRead", reinterpret_cast<uintptr_t>(DocReadHC)},
+      {"Doc2TXT", reinterpret_cast<uintptr_t>(Doc2TXTHC)},
+      {"ToTXT", reinterpret_cast<uintptr_t>(ToTXTHC)},
       {"DocCut", reinterpret_cast<uintptr_t>(DocCutHC)},
       {"DocCopy", reinterpret_cast<uintptr_t>(DocCopyHC)},
       {"DocInsDoc", reinterpret_cast<uintptr_t>(DocInsDocHC)},
