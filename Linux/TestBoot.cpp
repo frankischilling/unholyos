@@ -323,6 +323,7 @@ int main(int argc, char **argv)
        mode == "--doc-macro" || mode == "--doc-macro-reference" ||
        mode == "--doc-find" || mode == "--doc-find-reference" ||
        mode == "--doc-undo" || mode == "--doc-undo-reference" ||
+       mode == "--doc-border-labels" || mode == "--doc-border-labels-reference" ||
        mode == "--screencast-video" || mode == "--screencast-video-reference" ||
        mode == "--user-terminal" || mode == "--user-terminal-reference" ||
        mode == "--progress" || mode == "--progress-reference")) {
@@ -357,6 +358,7 @@ int main(int argc, char **argv)
     const bool doc_macro = mode.starts_with("--doc-macro");
     const bool doc_find = mode.starts_with("--doc-find");
     const bool doc_undo = mode.starts_with("--doc-undo");
+    const bool doc_border_labels = mode.starts_with("--doc-border-labels");
     const bool screencast = mode.starts_with("--screencast-video");
     const bool user_terminal = mode.starts_with("--user-terminal");
     const bool progress = mode.starts_with("--progress");
@@ -451,7 +453,7 @@ int main(int argc, char **argv)
       } else if (!reference && !debugger && !unhandled && !task_shortcuts &&
                  !user_terminal && !keyboard_shortcuts && !keyboard_callbacks &&
                  !extended_ascii && !mouse_grid && !screencast && !host_disc &&
-                 !doc_highlight && !doc_macro && !doc_find) {
+                 !doc_highlight && !doc_macro && !doc_find && !doc_border_labels) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeProbe.HC",
                               "DocTreeProbe.HC");
         if (aot)
@@ -498,7 +500,7 @@ int main(int argc, char **argv)
       else if (native_source_map || debugger || unhandled || task_shortcuts ||
                user_terminal || keyboard_shortcuts || keyboard_callbacks ||
                extended_ascii || mouse_grid || screencast || host_disc || doc_graphics ||
-               doc_highlight || doc_macro || doc_find || doc_undo)
+               doc_highlight || doc_macro || doc_find || doc_undo || doc_border_labels)
         probes = {};
       else if (mode == "--dictionary-reference")
         probes = dictionary_probes;
@@ -519,6 +521,7 @@ int main(int argc, char **argv)
                              doc_macro ? CDesktopTest::DocMacro :
                              doc_find ? CDesktopTest::DocFind :
                              doc_undo ? CDesktopTest::DocUndo :
+                             doc_border_labels ? CDesktopTest::DocBorderLabels :
                              screencast ? CDesktopTest::ScreenCastVideo :
                              user_terminal ? CDesktopTest::UserTerminal :
                              task_shortcuts ? CDesktopTest::TaskShortcuts :
@@ -1917,6 +1920,7 @@ int main(int argc, char **argv)
               << " --doc-macro[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-find[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-undo[-reference] qemu image.iso [capture-dir]\n"
+              << " --doc-border-labels[-reference] qemu image.iso [capture-dir]\n"
               << " --sound-effects[-reference] qemu image.iso [capture-dir]\n"
               << " --frame-ptr[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]
