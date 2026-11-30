@@ -462,6 +462,14 @@ inline void CCharacterGraphicsTest::RunPrograms()
       cmd(R"hc(ExeFile2("::/WinTimingProbe.HC");0;)hc");
     wait_text("Window idle sample 1");
     std::cout << "CPU idle factors matched consecutive timer samples\n";
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/ODEProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/Linux/Fixtures/ODEProbe.HC");0;)hc");
+    const auto ode_screen=visible(wait_text("ODE checks "));
+    Check(ode_screen.find("ODE checks 3FF")!=std::string::npos,
+          ("ODE probe failed\n"+ode_screen).c_str());
+    std::cout << "ODE checks 3FF\n";
     if (count > 1) {
       cmd(R"hc(ExeFile2("::/Demo/MultiCore/Lock.HC");0;)hc");
       const std::string locked = "Correct Cnt:2000000 Actual Cnt:2000000";

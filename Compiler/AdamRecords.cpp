@@ -1427,6 +1427,8 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
          CmpKernelGlobal(table, "mp_cnt", i64, count);
 }
 
+bool CmpODERecords(CHashTable *table,CHashClass *task);
+
 bool CmpAdamRecords(CHashTable *table, CHashClass *task)
 {
   return CmpACData(table, task) &&
@@ -1438,6 +1440,6 @@ bool CmpAdamRecords(CHashTable *table, CHashClass *task)
          CmpTaskSettingsData(table) && CmpMenuData(table, task) &&
          CmpCtrlData(table, task) && CmpTransformFormData(table) &&
          CmpInsRegData(table) &&
-         CmpProgressData(table) &&
+         CmpProgressData(table) && CmpODERecords(table,task) &&
          CmpClassReportData(table, *task);
 }

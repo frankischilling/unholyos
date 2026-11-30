@@ -567,7 +567,9 @@ extern "C" uint64_t FBlkWriteCpp(CFile *f, const uint8_t *buf, int64_t blk,
     if (!WritableFS(*f->dv) || __int128(blk)+cnt>UINT32_MAX/BLK_SIZE)
       return false;
     if (f->flags&FF_CONTIGUOUS) {
-      if (__int128(blk)+cnt>(__int128(f->de.size)+BLK_SIZE-1)/BLK_SIZE ||
+      const auto size=f->de.size;
+      const int64_t blocks=size/int64_t(BLK_SIZE)+(size%int64_t(BLK_SIZE)!=0);
+      if (size<0 || blk+cnt>blocks ||
           !FAT32WriteBlocks(*f,buf,blk,cnt)) return false;
     } else {
       if (!FAT32StreamEnsure(*f,uint64_t(blk)+cnt,true)) return false;

@@ -1,0 +1,583 @@
+#include "AMathODE.hpp"
+#include "../Kernel/KernelB.hpp"
+
+extern "C" uint64_t F64ExpBits(uint64_t),F64PowerBits(uint64_t,uint64_t);
+extern "C" uint64_t ClampCpp(uint64_t,uint64_t,uint64_t);
+extern "C" uint64_t KillCpp(CTask *,uint8_t,uint8_t);
+extern "C" void ODEMPTaskHC(),ODEMPDeriveHC(),ODEAdvanceHC();
+
+using F64=COdeF64;
+
+static F64 operator+(F64 a,F64 b) { return F64::FromBits(F64AddBits(a.bits,b.bits)); }
+static F64 operator-(F64 a,F64 b) { return F64::FromBits(F64SubBits(a.bits,b.bits)); }
+static F64 operator*(F64 a,F64 b) { return F64::FromBits(F64MulBits(a.bits,b.bits)); }
+static F64 operator/(F64 a,F64 b) { return F64::FromBits(F64DivBits(a.bits,b.bits)); }
+static bool operator<(F64 a,F64 b) { return F64CompareBits(a.bits,b.bits)<0; }
+static bool operator<=(F64 a,F64 b) { return F64CompareBits(a.bits,b.bits)<=0; }
+static bool operator==(F64 a,F64 b) { return F64CompareBits(a.bits,b.bits)==0; }
+static F64 Abs(F64 a) { return F64::FromBits(F64AbsBits(a.bits)); }
+static F64 Sqrt(F64 a) { return F64::FromBits(F64SqrtBits(a.bits)); }
+static F64 Pow(F64 a,F64 b) { return F64::FromBits(F64PowerBits(a.bits,b.bits)); }
+static F64 Clamp(F64 a,F64 b,F64 c) { return F64::FromBits(ClampCpp(a.bits,b.bits,c.bits)); }
+static F64 Sqr(F64 a) { return a*a; }
+static F64 TS() { return F64::FromBits(tSCpp()); }
+
+extern "C" uint64_t LowPass1Cpp(uint64_t a,uint64_t y0,uint64_t y,uint64_t dt)
+{
+  const auto d=F64::FromBits(F64ExpBits(F64MulBits(a^(uint64_t{1}<<63),dt)));
+  return (F64::FromBits(y0)*d+F64::FromBits(y)*(1.0-d)).bits;
+}
+
+static void ODERstPtrs(CMathODE &ode)
+{
+  const auto n=ode.n_internal;
+  auto *ptr=ode.array_base;
+  ode.state_internal=ptr; ptr+=n;
+  ode.state_scale=ptr;    ptr+=n;
+  ode.DstateDt=ptr;       ptr+=n;
+  ode.initial_state=ptr;  ptr+=n;
+  ode.tmp0=ptr; ptr+=n;
+  ode.tmp1=ptr; ptr+=n;
+  ode.tmp2=ptr; ptr+=n;
+  ode.tmp3=ptr; ptr+=n;
+  ode.tmp4=ptr; ptr+=n;
+  ode.tmp5=ptr; ptr+=n;
+  ode.tmp6=ptr; ptr+=n;
+  ode.tmp7=ptr;
+}
+
+extern "C" CMathODE *ODENewCpp(int64_t n,uint64_t max_tolerance,uint64_t flags)
+{
+  if (n<0 || uint64_t(n)>INT64_MAX/(12*sizeof(F64)))
+    return nullptr;
+  auto *task=CurrentTask();
+  auto *ode=reinterpret_cast<CMathODE *>(CAlloc(sizeof(CMathODE),task->data_heap));
+  if (!ode)
+    return nullptr;
+  ode->t_scale=1.0;
+  ode->flags=flags;
+  ode->n_internal=ode->n=n;
+  ode->h=1e-6;
+  ode->h_min=1e-64;
+  ode->h_max=1e32;
+  ode->max_tolerance=ode->min_tolerance=ode->tolerance_internal=F64::FromBits(max_tolerance);
+  ode->win_task=ode->mem_task=task;
+  QueInit(ode->next_mass,ode->last_mass);
+  QueInit(ode->next_spring,ode->last_spring);
+  const auto size=n*sizeof(F64);
+  ode->state=reinterpret_cast<F64 *>(CAlloc(size,task->data_heap));
+  ode->array_base=reinterpret_cast<F64 *>(MAlloc(12*size,task->data_heap));
+  if (!ode->state || !ode->array_base) {
+    Free(ode->state);
+    Free(ode->array_base);
+    Free(ode);
+    return nullptr;
+  }
+  ODERstPtrs(*ode);
+  return ode;
+}
+
+extern "C" bool ODEPauseCpp(CMathODE *ode,uint8_t val)
+{
+  if (!ode)
+    return false;
+  const auto flags=val ? __atomic_fetch_or(&ode->flags,ODEF_PAUSED,__ATOMIC_ACQ_REL)
+                       : __atomic_fetch_and(&ode->flags,~ODEF_PAUSED,__ATOMIC_ACQ_REL);
+  if (val)
+    while (__atomic_load_n(&ode->flags,__ATOMIC_ACQUIRE)&ODEF_BUSY)
+      _YIELD();
+  return flags&ODEF_PAUSED;
+}
+
+extern "C" void ODEDelCpp(CMathODE *ode)
+{
+  if (!ode)
+    return;
+  ODEPauseCpp(ode,true);
+  Free(ode->state);
+  Free(ode->array_base);
+  if (ode->slave_tasks) {
+    for (int64_t i=0;i<mp_cnt;i++)
+      KillCpp(ode->slave_tasks[i],true,false);
+    Free(ode->slave_tasks);
+  }
+  Free(ode);
+}
+
+extern "C" int64_t ODESizeCpp(const CMathODE *ode)
+{
+  return ode ? MSize2(ode->state)+MSize2(ode->array_base)+MSize2(ode) : 0;
+}
+
+static CMass *MassHead(CMathODE &ode) { return reinterpret_cast<CMass *>(&ode.next_mass); }
+static CSpring *SpringHead(CMathODE &ode) { return reinterpret_cast<CSpring *>(&ode.next_spring); }
+
+static void ODESetMassesPtrs(CMathODE &ode,F64 *state,F64 *DstateDt)
+{
+  auto *ptr1=reinterpret_cast<COrder2D3 *>(state+ode.n);
+  auto *ptr2=reinterpret_cast<COrder2D3 *>(DstateDt+ode.n);
+  for (auto *tmpm=ode.next_mass;tmpm!=MassHead(ode);tmpm=tmpm->next) {
+    tmpm->state=ptr1++;
+    tmpm->DstateDt=ptr2++;
+  }
+}
+
+static bool ODEState2Internal(CMathODE &ode)
+{
+  if (__atomic_load_n(&ode.flags,__ATOMIC_ACQUIRE)&ODEF_HAS_MASSES) {
+    int64_t mass_cnt=0;
+    for (auto *tmpm=ode.next_mass;tmpm!=MassHead(ode);tmpm=tmpm->next)
+      mass_cnt++;
+    const auto max=INT64_MAX/(12*sizeof(F64));
+    if (uint64_t(mass_cnt)>(max-ode.n)/6)
+      return false;
+    const int64_t n=ode.n+6*mass_cnt;
+    auto *base=reinterpret_cast<F64 *>(MAlloc(12*n*sizeof(F64),MemTaskHeap(ode.mem_task)));
+    if (!base)
+      return false;
+    Free(ode.array_base);
+    ode.n_internal=n;
+    ode.array_base=base;
+    ODERstPtrs(ode);
+    ODESetMassesPtrs(ode,ode.state_internal,ode.state_internal);
+    for (auto *tmpm=ode.next_mass;tmpm!=MassHead(ode);tmpm=tmpm->next)
+      *tmpm->state=tmpm->saved_state;
+  }
+  MemCpy(ode.state_internal,ode.state,ode.n*sizeof(F64));
+  return true;
+}
+
+static void ODEInternal2State(CMathODE &ode)
+{
+  MemCpy(ode.state,ode.state_internal,ode.n*sizeof(F64));
+  if (__atomic_load_n(&ode.flags,__ATOMIC_ACQUIRE)&ODEF_HAS_MASSES) {
+    ODESetMassesPtrs(ode,ode.state_internal,ode.state_internal);
+    for (auto *tmpm=ode.next_mass;tmpm!=MassHead(ode);tmpm=tmpm->next)
+      tmpm->saved_state=*tmpm->state;
+  }
+}
+
+extern "C" void ODERenumCpp(CMathODE *ode)
+{
+  uint32_t i=0;
+  for (auto *tmpm=ode->next_mass;tmpm!=MassHead(*ode);tmpm=tmpm->next)
+    tmpm->num=i++;
+  i=0;
+  for (auto *tmps=ode->next_spring;tmps!=SpringHead(*ode);tmps=tmps->next) {
+    tmps->num=i++;
+    tmps->end1_num=tmps->end1->num;
+    tmps->end2_num=tmps->end2->num;
+  }
+}
+
+static CMass *MassFind(CMathODE &ode,F64 x,F64 y,F64 z,F64 &best_dd)
+{
+  CMass *best=nullptr;
+  for (auto *tmpm=ode.next_mass;tmpm!=MassHead(ode);tmpm=tmpm->next) {
+    const auto &s=tmpm->saved_state;
+    const auto dd=Sqr(s.x-x)+Sqr(s.y-y)+Sqr(s.z-z);
+    if (dd<best_dd) {
+      best_dd=dd;
+      best=tmpm;
+    }
+  }
+  return best;
+}
+
+static CSpring *SpringFind(CMathODE &ode,F64 x,F64 y,F64 z,F64 &best_dd)
+{
+  CSpring *best=nullptr;
+  for (auto *tmps=ode.next_spring;tmps!=SpringHead(ode);tmps=tmps->next) {
+    const auto &a=tmps->end1->saved_state,&b=tmps->end2->saved_state;
+    const auto dd=Sqr((a.x+b.x)/2.0-x)+Sqr((a.y+b.y)/2.0-y)+Sqr((a.z+b.z)/2.0-z);
+    if (dd<best_dd) {
+      best_dd=dd;
+      best=tmps;
+    }
+  }
+  return best;
+}
+
+constexpr auto F64_MAX_ODE=F64::FromBits(0x7fefffffffffffff);
+
+extern "C" CMass *MassFindCpp(CMathODE *ode,F64 x,F64 y,F64 z)
+{
+  auto best=F64_MAX_ODE;
+  return MassFind(*ode,x,y,z,best);
+}
+
+extern "C" CSpring *SpringFindCpp(CMathODE *ode,F64 x,F64 y,F64 z)
+{
+  auto best=F64_MAX_ODE;
+  return SpringFind(*ode,x,y,z,best);
+}
+
+extern "C" void MassOrSpringFindCpp(CMathODE *ode,CMass **res_mass,CSpring **res_spring,
+                                    F64 x,F64 y,F64 z)
+{
+  auto best=F64_MAX_ODE;
+  auto *mass=MassFind(*ode,x,y,z,best);
+  auto *spring=SpringFind(*ode,x,y,z,best);
+  if (res_mass)
+    *res_mass=spring ? nullptr : mass;
+  if (res_spring)
+    *res_spring=spring;
+}
+
+extern "C" CMass *MassFindNumCpp(CMathODE *ode,int64_t num)
+{
+  for (auto *tmpm=ode->next_mass;tmpm!=MassHead(*ode);tmpm=tmpm->next)
+    if (tmpm->num==num)
+      return tmpm;
+  return nullptr;
+}
+
+extern "C" void ODERstInactiveCpp(CMathODE *ode)
+{
+  for (auto *tmpm=ode->next_mass;tmpm!=MassHead(*ode);tmpm=tmpm->next)
+    tmpm->flags&=~MSF_INACTIVE;
+  for (auto *tmps=ode->next_spring;tmps!=SpringHead(*ode);tmps=tmps->next)
+    tmps->flags&=~SSF_INACTIVE;
+}
+
+static void ODECalcSprings(CMathODE &ode)
+{
+  for (auto *tmps=ode.next_spring;tmps!=SpringHead(ode);tmps=tmps->next) {
+    if (tmps->flags&SSF_INACTIVE) {
+      tmps->displacement=tmps->f=0.0;
+      continue;
+    }
+    auto &a=*tmps->end1->state,&b=*tmps->end2->state;
+    const auto x=b.x-a.x,y=b.y-a.y,z=b.z-a.z;
+    const auto d=Sqrt(Sqr(x)+Sqr(y)+Sqr(z));
+    tmps->displacement=d-tmps->rest_len;
+    tmps->f=tmps->displacement*tmps->constant;
+    if ((0.0<tmps->f && (tmps->flags&SSF_NO_TENSION)) ||
+        (tmps->f<0.0 && (tmps->flags&SSF_NO_COMPRESSION)))
+      tmps->f=0.0;
+    if (0.0<d) {
+      const auto f=tmps->f/d,fx=f*x,fy=f*y,fz=f*z;
+      auto &p=*tmps->end1->DstateDt,&q=*tmps->end2->DstateDt;
+      p.DxDt=p.DxDt+fx; p.DyDt=p.DyDt+fy; p.DzDt=p.DzDt+fz;
+      q.DxDt=q.DxDt-fx; q.DyDt=q.DyDt-fy; q.DzDt=q.DzDt-fz;
+    }
+  }
+}
+
+static F64 VelocityNormSqr(const COrder2D3 &a)
+{
+  return Sqr(a.DxDt)+Sqr(a.DyDt)+Sqr(a.DzDt);
+}
+
+static void ODECalcDrag(CMathODE &ode)
+{
+  if (!(ode.drag_v.bits || ode.drag_v2.bits || ode.drag_v3.bits))
+    return;
+  for (auto *tmpm=ode.next_mass;tmpm!=MassHead(ode);tmpm=tmpm->next) {
+    if (tmpm->flags&MSF_INACTIVE || !tmpm->drag_profile_factor.bits)
+      continue;
+    const auto &a=*tmpm->state;
+    const auto dd=VelocityNormSqr(a);
+    if (!dd.bits)
+      continue;
+    auto d=ode.drag_v;
+    if (ode.drag_v2.bits) d=d+ode.drag_v2*Sqrt(dd);
+    if (ode.drag_v3.bits) d=d+dd*ode.drag_v3;
+    d=d*tmpm->drag_profile_factor;
+    auto &p=*tmpm->DstateDt;
+    p.DxDt=p.DxDt-d*a.DxDt;
+    p.DyDt=p.DyDt-d*a.DyDt;
+    p.DzDt=p.DzDt-d*a.DzDt;
+  }
+}
+
+static void ODEApplyAccelerationLimit(CMathODE &ode)
+{
+  if (!ode.acceleration_limit.bits)
+    return;
+  for (auto *tmpm=ode.next_mass;tmpm!=MassHead(ode);tmpm=tmpm->next) {
+    if (tmpm->flags&MSF_INACTIVE)
+      continue;
+    auto &a=*tmpm->DstateDt;
+    const auto d=Sqrt(VelocityNormSqr(a));
+    if (ode.acceleration_limit<d) {
+      const auto f=ode.acceleration_limit/d;
+      a.DxDt=a.DxDt*f; a.DyDt=a.DyDt*f; a.DzDt=a.DzDt*f;
+    }
+  }
+}
+
+constexpr uint64_t ODEF_MP_ERROR=1ull<<63;
+
+extern "C" void ODEMPDeriveCpp(CMathODE *ode,int64_t cpu_num)
+{
+  CallHolyC5(ode->mp_derive,reinterpret_cast<uintptr_t>(ode),ode->mp_t.bits,
+             cpu_num,reinterpret_cast<uintptr_t>(ode->mp_state),
+             reinterpret_cast<uintptr_t>(ode->mp_DstateDt));
+}
+
+extern "C" void ODEMPTaskCpp(CMathODE *ode)
+{
+  const auto cpu_num=CurrentCPU()->num;
+  const auto mask=uint64_t{1}<<cpu_num;
+  for (;;) {
+    while (!(__atomic_load_n(&ode->mp_not_done_flags,__ATOMIC_ACQUIRE)&mask))
+      _YIELD();
+    uint64_t result;
+    if (ode->mp_derive && !CallHolyC2Checked(reinterpret_cast<uintptr_t>(ODEMPDeriveHC),
+              reinterpret_cast<uintptr_t>(ode),cpu_num,&result))
+      __atomic_fetch_or(&ode->flags,ODEF_MP_ERROR,__ATOMIC_RELEASE);
+    __atomic_fetch_and(&ode->mp_not_done_flags,~mask,__ATOMIC_ACQ_REL);
+  }
+}
+
+static bool ODEMPWake(CMathODE &ode)
+{
+  if (mp_cnt<1 || mp_cnt>64)
+    return false;
+  if (!ode.slave_tasks) {
+    auto **tasks=reinterpret_cast<CTask **>(CAlloc(mp_cnt*sizeof(CTask *),MemTaskHeap(ode.mem_task)));
+    if (!tasks)
+      return false;
+    for (int64_t i=0;i<mp_cnt;i++) {
+      tasks[i]=SpawnCpp(reinterpret_cast<uintptr_t>(ODEMPTaskHC),
+                        reinterpret_cast<uint8_t *>(&ode),"ODE Slave",i,
+                        nullptr,0,JOBF_ADD_TO_QUE);
+      if (!tasks[i]) {
+        while (i)
+          KillCpp(tasks[--i],true,false);
+        Free(tasks);
+        return false;
+      }
+    }
+    ode.slave_tasks=tasks;
+  }
+  for (int64_t i=0;i<mp_cnt;i++) {
+    SuspendCpp(ode.slave_tasks[i],false);
+    MPInt(I_WAKE,i);
+  }
+  return true;
+}
+
+static void ODEMPSleep(CMathODE &ode)
+{
+  if (ode.slave_tasks)
+    for (int64_t i=0;i<mp_cnt;i++)
+      SuspendCpp(ode.slave_tasks[i],true);
+}
+
+static void ODECallMPDerivative(CMathODE &ode,F64 t,F64 *state,F64 *DstateDt)
+{
+  ode.mp_t=t;
+  ode.mp_state=state;
+  ode.mp_DstateDt=DstateDt;
+  const auto mask=mp_cnt==64 ? UINT64_MAX : (uint64_t{1}<<mp_cnt)-1;
+  __atomic_store_n(&ode.mp_not_done_flags,mask,__ATOMIC_RELEASE);
+  do _YIELD();
+  while (__atomic_load_n(&ode.mp_not_done_flags,__ATOMIC_ACQUIRE));
+  if (__atomic_fetch_and(&ode.flags,~ODEF_MP_ERROR,__ATOMIC_ACQ_REL)&ODEF_MP_ERROR)
+    RaiseHolyC(0x504d45444f); // ODEMP
+}
+
+static void ODECallDerivative(CMathODE &ode,F64 t,F64 *state,F64 *DstateDt)
+{
+  if (__atomic_load_n(&ode.flags,__ATOMIC_ACQUIRE)&ODEF_HAS_MASSES) {
+    ODESetMassesPtrs(ode,state,DstateDt);
+    for (auto *tmpm=ode.next_mass;tmpm!=MassHead(ode);tmpm=tmpm->next)
+      if (!(tmpm->flags&MSF_INACTIVE)) {
+        auto &p=*tmpm->DstateDt;
+        const auto &a=*tmpm->state;
+        p={a.DxDt,a.DyDt,a.DzDt,0.0,0.0,0.0};
+      }
+    ODECalcSprings(ode);
+    ODECalcDrag(ode);
+  }
+  if (ode.mp_derive)
+    ODECallMPDerivative(ode,t,state,DstateDt);
+  if (ode.derive)
+    CallHolyC4(ode.derive,reinterpret_cast<uintptr_t>(&ode),t.bits,
+               reinterpret_cast<uintptr_t>(state),reinterpret_cast<uintptr_t>(DstateDt));
+  if (__atomic_load_n(&ode.flags,__ATOMIC_ACQUIRE)&ODEF_HAS_MASSES) {
+    for (auto *tmpm=ode.next_mass;tmpm!=MassHead(ode);tmpm=tmpm->next)
+      if (!(tmpm->flags&MSF_INACTIVE)) {
+        auto &p=*tmpm->DstateDt;
+        if (tmpm->flags&MSF_FIXED)
+          p={};
+        else if (tmpm->mass.bits) {
+          p.DxDt=p.DxDt/tmpm->mass;
+          p.DyDt=p.DyDt/tmpm->mass;
+          p.DzDt=p.DzDt/tmpm->mass;
+        }
+      }
+    ODEApplyAccelerationLimit(ode);
+  }
+}
+
+constexpr F64 ODEa2=0.2,ODEa3=0.3,ODEa4=0.6,ODEa5=1.0,ODEa6=0.875;
+constexpr F64 ODEb21=0.2,ODEb31=3.0/40.0,ODEb32=9.0/40.0;
+constexpr F64 ODEb41=0.3,ODEb42=-0.9,ODEb43=1.2;
+constexpr F64 ODEb51=-11.0/54.0,ODEb52=2.5,ODEb53=-70.0/27.0,ODEb54=35.0/27.0;
+constexpr F64 ODEb61=1631.0/55296.0,ODEb62=175.0/512.0,ODEb63=575.0/13824.0,
+              ODEb64=44275.0/110592.0,ODEb65=253.0/4096.0;
+constexpr F64 ODEc1=37.0/378.0,ODEc3=250.0/621.0,ODEc4=125.0/594.0,ODEc6=512.0/1771.0;
+constexpr F64 ODEdc1=37.0/378.0-2825.0/27648.0,ODEdc3=250.0/621.0-18575.0/48384.0,
+              ODEdc4=125.0/594.0-13525.0/55296.0,ODEdc5=-277.0/14336.0,
+              ODEdc6=512.0/1771.0-0.25;
+
+static void ODECashKarp(CMathODE &ode)
+{
+  const auto n=ode.n_internal;
+  const auto h=ode.h;
+  auto *state=ode.state_internal,*DstateDt=ode.DstateDt;
+  auto *ak2=ode.tmp0,*ak3=ode.tmp1,*ak4=ode.tmp2,*ak5=ode.tmp3,*ak6=ode.tmp4;
+  auto *tmpstate=ode.tmp5,*outstate=ode.tmp6,*stateerr=ode.tmp7;
+
+  for (int64_t i=0;i<n;i++)
+    tmpstate[i]=state[i]+ODEb21*h*DstateDt[i];
+  ODECallDerivative(ode,ode.t+ODEa2*h,tmpstate,ak2);
+  for (int64_t i=0;i<n;i++)
+    tmpstate[i]=state[i]+h*(ODEb31*DstateDt[i]+ODEb32*ak2[i]);
+  ODECallDerivative(ode,ode.t+ODEa3*h,tmpstate,ak3);
+  for (int64_t i=0;i<n;i++)
+    tmpstate[i]=state[i]+h*(ODEb41*DstateDt[i]+ODEb42*ak2[i]+ODEb43*ak3[i]);
+  ODECallDerivative(ode,ode.t+ODEa4*h,tmpstate,ak4);
+  for (int64_t i=0;i<n;i++)
+    tmpstate[i]=state[i]+h*(ODEb51*DstateDt[i]+ODEb52*ak2[i]+ODEb53*ak3[i]+ODEb54*ak4[i]);
+  ODECallDerivative(ode,ode.t+ODEa5*h,tmpstate,ak5);
+  for (int64_t i=0;i<n;i++)
+    tmpstate[i]=state[i]+h*(ODEb61*DstateDt[i]+ODEb62*ak2[i]+ODEb63*ak3[i]+
+                            ODEb64*ak4[i]+ODEb65*ak5[i]);
+  ODECallDerivative(ode,ode.t+ODEa6*h,tmpstate,ak6);
+  for (int64_t i=0;i<n;i++)
+    outstate[i]=state[i]+h*(ODEc1*DstateDt[i]+ODEc3*ak3[i]+ODEc4*ak4[i]+ODEc6*ak6[i]);
+  for (int64_t i=0;i<n;i++)
+    stateerr[i]=h*(ODEdc1*DstateDt[i]+ODEdc3*ak3[i]+ODEdc4*ak4[i]+ODEdc5*ak5[i]+ODEdc6*ak6[i]);
+}
+
+constexpr F64 SAFETY=0.9,PGROW=-0.2,PSHRNK=-0.25,ERRCON=1.89e-4;
+
+static void ODERK5OneStep(CMathODE &ode)
+{
+  F64 errmax;
+  for (;;) {
+    ode.h=Clamp(ode.h,ode.h_min,ode.h_max);
+    ODECashKarp(ode);
+    errmax=0.0;
+    for (int64_t i=0;i<ode.n_internal;i++) {
+      const auto tmp=Abs(ode.tmp7[i]/ode.state_scale[i]);
+      if (errmax<tmp)
+        errmax=tmp;
+    }
+    errmax=errmax/ode.tolerance_internal;
+    if (errmax<=1.0 || ode.h==ode.h_min)
+      break;
+    const auto tmp=ode.h*SAFETY*Pow(errmax,PSHRNK);
+    const auto shrink=0.1*ode.h;
+    ode.h=tmp<shrink ? shrink : tmp;
+  }
+  ode.t=ode.t+ode.h;
+  ode.h=ode.h*(ERRCON<errmax ? SAFETY*Pow(errmax,PGROW) : F64(5.0));
+  ode.h=Clamp(ode.h,ode.h_min,ode.h_max);
+  MemCpy(ode.state_internal,ode.tmp6,ode.n_internal*sizeof(F64));
+}
+
+F64 ode_alloced_factor=0.75;
+
+extern "C" void ODEAdvanceCpp(CMathODE *ode,F64 t_desired,F64 timeout_time)
+{
+  const auto t_initial=ode->t;
+  if (ode->mp_derive && !ODEMPWake(*ode))
+    RaiseHolyC(0x504d45444f); // ODEMP
+  if (!ODEState2Internal(*ode))
+    RaiseHolyC(0x636f6c6c4145444f); // ODEAlloc
+  MemCpy(ode->initial_state,ode->state_internal,ode->n_internal*sizeof(F64));
+  bool timed_out=false;
+  while (ode->t<t_desired) {
+    ode->h_max=t_desired-ode->t;
+    ODECallDerivative(*ode,ode->t,ode->state_internal,ode->DstateDt);
+    for (int64_t i=0;i<ode->n_internal;i++)
+      ode->state_scale[i]=Abs(ode->state_internal[i])+
+                          Abs(ode->DstateDt[i]*ode->h)+ode->tolerance_internal;
+    ODERK5OneStep(*ode);
+    if (timeout_time<TS()) {
+      ode->base_t=ode->base_t+t_desired-ode->t;
+      timed_out=true;
+      break;
+    }
+  }
+  if (!timed_out && ode->t!=t_desired) {
+    auto interpolation=ode->t-t_initial;
+    if (interpolation.bits) {
+      interpolation=(t_desired-t_initial)/interpolation;
+      if (interpolation!=1.0)
+        for (int64_t i=0;i<ode->n_internal;i++)
+          ode->state_internal[i]=(ode->state_internal[i]-ode->initial_state[i])*
+                                   interpolation+ode->initial_state[i];
+    }
+    ode->t=t_desired;
+  }
+  ODEInternal2State(*ode);
+  ODECallDerivative(*ode,ode->t,ode->state_internal,ode->DstateDt);
+}
+
+extern "C" void ODEsUpdateCpp(CTask *task)
+{
+  auto *head=reinterpret_cast<CMathODE *>(&task->next_ode);
+  if (task->next_ode==head) {
+    const uint64_t zero=0;
+    MemCpy(&task->last_ode_time,&zero,sizeof(zero));
+    return;
+  }
+  if (task->win_inhibit&WIF_SELF_ODE)
+    return;
+
+  const auto start_time=TS();
+  uint64_t last_bits;
+  MemCpy(&last_bits,&task->last_ode_time,sizeof(last_bits));
+  const auto frame=1.0/F64::FromBits(winmgr.fps);
+  const auto timeout_time=start_time+(F64::FromBits(last_bits)/frame+0.1)/
+      (F64::FromBits(winmgr.last_ode_time)/frame+0.1)*ode_alloced_factor*frame;
+  for (auto *ode=task->next_ode;ode!=head;) {
+    const auto t_initial=ode->t;
+    auto d=TS();
+    if (!(__atomic_load_n(&ode->flags,__ATOMIC_ACQUIRE)&ODEF_STARTED)) {
+      ode->base_t=d;
+      __atomic_fetch_or(&ode->flags,ODEF_STARTED,__ATOMIC_ACQ_REL);
+    }
+    d=d-(ode->base_t+t_initial);
+    const auto t_desired=ode->t_scale*d+t_initial;
+    bool okay=true,busy=false;
+    if (__atomic_load_n(&ode->flags,__ATOMIC_ACQUIRE)&ODEF_PAUSED)
+      ode->base_t=ode->base_t+t_desired-ode->t;
+    else {
+      const auto flags=__atomic_fetch_or(&ode->flags,ODEF_BUSY,__ATOMIC_ACQ_REL);
+      busy=true;
+      if (flags&ODEF_PAUSED)
+        ode->base_t=ode->base_t+t_desired-ode->t;
+      else if (ode->derive || ode->mp_derive) {
+        uint64_t result;
+        okay=CallHolyC3Checked(reinterpret_cast<uintptr_t>(ODEAdvanceHC),
+                 reinterpret_cast<uintptr_t>(ode),t_desired.bits,timeout_time.bits,&result);
+        ODEMPSleep(*ode);
+      }
+    }
+    ode->base_t=ode->base_t+(1.0-ode->t_scale)*d;
+    auto *next=ode->next;
+    if (busy)
+      __atomic_fetch_and(&ode->flags,~ODEF_BUSY,__ATOMIC_RELEASE);
+    if (!okay)
+      RethrowHolyC();
+    ode=next;
+  }
+
+  const auto d=(TS()-start_time)/(timeout_time-start_time)-0.75;
+  for (auto *ode=task->next_ode;ode!=head;ode=ode->next)
+    if (!(__atomic_load_n(&ode->flags,__ATOMIC_ACQUIRE)&ODEF_PAUSED) && ode->derive) {
+      if (ode->min_tolerance!=ode->max_tolerance)
+        ode->tolerance_internal=ode->tolerance_internal*Pow(0.0<d ? F64(10.0) : F64(2.0),d);
+      ode->tolerance_internal=Clamp(ode->tolerance_internal,ode->min_tolerance,ode->max_tolerance);
+    }
+  const auto elapsed=TS()-start_time;
+  MemCpy(&task->last_ode_time,&elapsed.bits,sizeof(elapsed.bits));
+  winmgr.ode_time=F64AddBits(winmgr.ode_time,elapsed.bits);
+}

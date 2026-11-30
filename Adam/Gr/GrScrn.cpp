@@ -3,6 +3,10 @@
 #include "../DolDoc/DolDoc.hpp"
 #include "GrGlbls.hpp"
 #include "../Ctrls/CtrlsA.hpp"
+#include "../AMathODE.hpp"
+
+extern "C" void ODEsUpdateHC();
+extern "C" uint64_t ClampCpp(uint64_t,uint64_t,uint64_t);
 
 constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
 
@@ -285,10 +289,30 @@ static void GrUpdateTaskWin(CTask *task)
   sys_task_being_scrn_updated = nullptr;
 }
 
+static void GrUpdateTaskODEs(CTask *task)
+{
+  if (task->next_ode==reinterpret_cast<CMathODE *>(&task->next_ode)) {
+    ODEsUpdateCpp(task);
+    return;
+  }
+  sys_task_being_scrn_updated=task;
+  if (!CallHolyC1Checked(reinterpret_cast<uintptr_t>(ODEsUpdateHC),
+                         reinterpret_cast<uintptr_t>(task))) {
+    if (TaskValidateCpp(task))
+      task->win_inhibit|=WIF_SELF_ODE;
+    PutS("Exception in WinMgr: Update Task ODEs\n");
+    PutExceptCpp(true);
+    SleepCpp(3000);
+    VGAFlush();
+  }
+  sys_task_being_scrn_updated=nullptr;
+}
+
 static void GrUpdateTasks()
 {
   if (!sys_winmgr_task)
     return;
+  winmgr.ode_time=0;
   if (__atomic_load_n(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags,
                       __ATOMIC_RELAXED) &
       1)
@@ -306,6 +330,27 @@ static void GrUpdateTasks()
       break;
     task = task->next_task;
   } while (task != sys_winmgr_task);
+  for (int64_t i=0;i<mp_cnt;i++) {
+    auto *head=cpu_structs[i].seth_task;
+    task=head;
+    do {
+      if (!TaskValidateCpp(task))
+        break;
+      GrUpdateTaskODEs(task);
+      if (!TaskValidateCpp(task))
+        break;
+      task=task->next_task;
+    } while (task!=head);
+  }
+  winmgr.last_ode_time=winmgr.ode_time;
+  if (F64CompareBits(winmgr.fps,0)>0) {
+    uint64_t idle;
+    MemCpy(&idle,&CurrentCPU()->idle_factor,sizeof(idle));
+    constexpr COdeF64 tenth=0.1,low=0.2,high=0.8,one=1.0;
+    const auto target=ClampCpp(F64SubBits(idle,tenth.bits),low.bits,high.bits);
+    ode_alloced_factor.bits=LowPass1Cpp(tenth.bits,ode_alloced_factor.bits,target,
+                                        F64DivBits(one.bits,winmgr.fps));
+  }
 }
 
 void GrUpdateScrn()
