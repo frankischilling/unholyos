@@ -2865,9 +2865,13 @@ Expressions that stay in x87 registers in the reference can retain
 extra precision between operations. The solver handles callback
 failures through the existing HolyC exception bridge. Worker failures
 clear the worker completion bits and propagate an `ODEMP` exception
-on the calling task so the window manager can continue. The separate
-Euler and RK4 routines in the reference are unused by `ODEsUpdate` and
-remain pending.
+on the calling task so the window manager can continue.
+
+HolyC can call `ODECallDerivative`, the Euler `ODEOneStep`,
+`ODERK4OneStep`, and `ODERK5OneStep` on an initialized solver record.
+RK4 uses the initial slope in `tmp3` after writing the derivative to
+`DstateDt`, matching the reference. `ODEsUpdate` continues to use RK5
+and manages the worker tasks around its integration loop.
 
 The DVD image includes Terry A. Davis's original
 `Demo/Templates/ODE1.HC` and `Doc/ODE.DD` from the pinned tree.

@@ -467,9 +467,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
     else
       cmd(R"hc(ExeFile2("::/Linux/Fixtures/ODEProbe.HC");0;)hc");
     const auto ode_screen=visible(wait_text("ODE checks "));
-    Check(ode_screen.find("ODE checks 3FF")!=std::string::npos,
+    Check(ode_screen.find("ODE checks 1FFF")!=std::string::npos,
           ("ODE probe failed\n"+ode_screen).c_str());
-    std::cout << "ODE checks 3FF\n";
+    std::cout << "ODE checks 1FFF\n";
     if (count > 1) {
       cmd(R"hc(ExeFile2("::/Demo/MultiCore/Lock.HC");0;)hc");
       const std::string locked = "Correct Cnt:2000000 Actual Cnt:2000000";

@@ -38,6 +38,39 @@ I64 ODEProbeScalar()
   return bits;
 }
 
+I64 ODEProbeSteps()
+{
+  CMathODE *o=ODENew(1);
+  I64 bits=0;
+  o->derive=&ODEProbeDerive;
+  o->state_internal[0]=3.0;
+  o->h=0.5;
+  ODECallDerivative(o,0.0,o->state_internal,o->DstateDt);
+  ODEOneStep(o);
+  if (o->user_data==2 && o->DstateDt[0]==2.0 && o->t==0.5 &&
+      o->state_internal[0]==4.0)
+    bits|=0x400;
+
+  o->state_internal[0]=3.0;
+  o->t=0.0;
+  o->tmp3[0]=8.0;
+  ODERK4OneStep(o);
+  if (o->user_data==6 && o->tmp3[0]==8.0 && o->DstateDt[0]==2.0 &&
+      o->t==0.5 && Abs(o->state_internal[0]-4.5)<1e-12)
+    bits|=0x800;
+
+  o->state_internal[0]=3.0;
+  o->state_scale[0]=3.0;
+  o->t=0.0;
+  ODERK5OneStep(o);
+  if (o->user_data==11 && o->t==0.5 &&
+      Abs(o->state_internal[0]-4.0)<1e-12)
+    bits|=0x1000;
+
+  ODEDel(o);
+  return bits;
+}
+
 I64 ODEProbeMasses()
 {
   I64 bits=0;
@@ -144,7 +177,7 @@ U0 ODEProbe()
   stopped=Suspend(sys_winmgr_task);
   winmgr.fps=20.0;
   Fs->win_inhibit&=~WIF_SELF_ODE;
-  bits=ODEProbeScalar|ODEProbeMasses|ODEProbeWorkers;
+  bits=ODEProbeScalar|ODEProbeMasses|ODEProbeWorkers|ODEProbeSteps;
   if (ODEProbeTemplate)
     bits|=512;
   if (sizeof(COrder2D3)==48 && sizeof(CMass)==104 && sizeof(CSpring)==80 &&

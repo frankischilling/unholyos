@@ -97,6 +97,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     MassPtrPtr,
     SpringPtr,
     SpringPtrPtr,
+    F64Ptr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -165,6 +166,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CMathODE", table) + 1,
       FindType("CMass", table) + 1, FindType("CMass", table) + 2,
       FindType("CSpring", table) + 1, FindType("CSpring", table) + 2,
+      FindType("F64", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass };
@@ -1479,6 +1481,11 @@ bool CmpRuntimeHeaders(CHashTable *table)
         {"x", F64}, {"y", F64}, {"z", F64, true}}},
       {"MassFindNum", MassPtr, FF_RET1, {{"ode", ODEPtr}, {"num", I64}}},
       {"ODERstInactive", U0, FF_RET1, {{"ode", ODEPtr}}},
+      {"ODECallDerivative", U0, FF_RET1,
+       {{"ode", ODEPtr}, {"t", F64}, {"state", F64Ptr}, {"DstateDt", F64Ptr}}},
+      {"ODEOneStep", U0, FF_RET1, {{"ode", ODEPtr}}},
+      {"ODERK4OneStep", U0, FF_RET1, {{"ode", ODEPtr}}},
+      {"ODERK5OneStep", U0, FF_RET1, {{"ode", ODEPtr}}},
       {"ODEsUpdate", U0, FF_RET1, {{"task", TaskPtr}}},
       {"Ona2Freq", F64, FF_RET1, {{"ona", I64}}},
       {"Freq2Ona", I8, FF_RET1, {{"freq", F64}}},

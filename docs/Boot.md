@@ -775,17 +775,22 @@ It verifies mass and spring lookup, force and acceleration limits,
 per-CPU callbacks, and callbacks from the running window manager. It
 also includes Terry A. Davis's unmodified `Demo/Templates/ODE1.HC`
 and runs `Init` and `CleanUp` to check the original queue lifecycle.
-GCC and Clang reported `ODE checks 3FF` with 1, 2, and 4 vCPUs.
-Pinned TempleOS reported the same result with 1 and 2 vCPUs.
+The probe runs `ODECallDerivative`, `ODEOneStep`, `ODERK4OneStep`,
+and `ODERK5OneStep` on initialized records. It gives RK4 different
+values in `tmp3` and `DstateDt` to check which slope it uses.
+GCC, Clang, and pinned TempleOS reported `ODE checks 1FFF`
+with 1, 2, and 4 vCPUs.
 
 ```sh
-make -j8 BUILD=build/gcc all test-storage-services test-multiproc test-fat32-image
+make -j8 BUILD=build/gcc all test-boot test-storage-services test-multiproc test-fat32-image
 make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 \
-  all test-storage-services test-multiproc test-fat32-image
+  all test-boot test-storage-services test-multiproc test-fat32-image
 build/gcc/Linux/TestBoot --storage-services-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/ode-reference
 build/gcc/Linux/TestBoot --multiproc-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO 2 build/ode-multiproc-reference
+build/gcc/Linux/TestBoot --multiproc-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO 4 build/ode-multiproc-reference-4
 ```
 
 The native test images are `storage-services-test.iso` and
@@ -801,8 +806,8 @@ qemu-system-x86_64 -machine pc -cpu qemu64 -smp <cpus> -m 512 \
 ```
 
 The reference runs also use the GDB stub to upload the probe. The
-GCC 13.3.0 kernel ends at `0x8d860` and the Clang 20.1.2 kernel
-ends at `0x910e0`, both below the DVD loader boundary at `0x96600`.
+GCC 13.3.0 kernel ends at `0x8e3c0` and the Clang 20.1.2 kernel
+ends at `0x91c30`, both below the DVD loader boundary at `0x96600`.
 
 ## File search and replacement
 
