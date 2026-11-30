@@ -443,6 +443,10 @@ constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",
      "FAT32 cluster entry ", "FAT32 cluster entry 7FF\n", {}, true}};
 
+constexpr CTextProbe disk_check_probe{
+    "disk-check", "/DskChkProbe.HC", "", "Disk checks ", "Disk checks ",
+    "Disk checks 1F 1F\n", {}, true};
+
 constexpr CTextProbe disk_cache_probes[]{
     {"disk-cache", "/DiskCacheProbe.HC", "", "Disk cache ",
      "Disk cache ", "Disk cache 3FFFF\n", {}, true}};

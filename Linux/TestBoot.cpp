@@ -927,18 +927,23 @@ int main(int argc, char **argv)
       (std::string_view(argv[1])=="--fat32-cluster" ||
        std::string_view(argv[1])=="--fat32-cluster-reference" ||
        std::string_view(argv[1])=="--fat-sector-cache" ||
-       std::string_view(argv[1])=="--fat-sector-cache-reference")) {
+       std::string_view(argv[1])=="--fat-sector-cache-reference" ||
+       std::string_view(argv[1])=="--disk-check" ||
+       std::string_view(argv[1])=="--disk-check-reference")) {
     bool reference=std::string_view(argv[1]).ends_with("-reference");
     bool sector_cache=std::string_view(argv[1]).starts_with("--fat-sector-cache");
+    bool disk_check=std::string_view(argv[1]).starts_with("--disk-check");
     std::span<const CTextProbe> probes=sector_cache
         ? std::span<const CTextProbe>(fat_sector_cache_probes)
-        : std::span<const CTextProbe>(fat_cluster_probes);
+        : disk_check ? std::span(&disk_check_probe,1)
+                     : std::span<const CTextProbe>(fat_cluster_probes);
     char path[]="/tmp/unholyos-fat32-cluster-XXXXXX";
     if (argc==5 && !mkdtemp(path)) return 1;
     fs::path dir=argc==6 ? fs::absolute(argv[5]) : fs::path(path);
     try {
       fs::create_directories(dir);
-      const auto original=sector_cache?FileRead(argv[4]):std::vector<uint8_t>{};
+      const auto original=sector_cache || disk_check
+                              ? FileRead(argv[4]) : std::vector<uint8_t>{};
       if (!reference)
         for (const auto &probe:probes)
           VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
@@ -954,7 +959,7 @@ int main(int argc, char **argv)
           CheckBootSourceProbe(boot,probe,dir);
       }
       vm.Quit();
-      if (sector_cache)
+      if (sector_cache || disk_check)
         Check(FileRead(argv[4])==original,"Original FAT32 snapshot was modified");
       if (argc==5) fs::remove_all(dir);
       return 0;
@@ -1775,6 +1780,7 @@ int main(int argc, char **argv)
               << " --optical-image qemu image.iso [capture-dir]\n"
               << " --fat32-image[-reference] qemu image.iso disk.img [capture-dir]\n"
               << " --fat32-cluster[-reference] qemu image.iso disk.img [capture-dir]\n"
+              << " --disk-check[-reference] qemu image.iso disk.img [capture-dir]\n"
               << " --fat-sector-cache[-reference] qemu image.iso disk.img [capture-dir]\n"
               << "       " << argv[0]
               << " --host-module[-reference] qemu image.iso module.BIN [capture-dir]\n"
