@@ -410,10 +410,12 @@ extern "C" void DskViewCpp(uint8_t drv_let)
                         F64FromI64(bd->max_blk+1));
     };
     auto x=[h](int64_t r,uint64_t angle) {
-      return (h>>1)+F64ToI64(F64MulBits(F64FromI64(r),F64CosBits(angle)),0x0C00);
+      uint64_t offset=F64MulBits(F64FromI64(r),F64CosBits(angle));
+      return F64ToI64(F64AddBits(F64FromI64(h>>1),offset),0x0C00);
     };
     auto y=[v](int64_t r,uint64_t angle) {
-      return (v>>1)+F64ToI64(F64MulBits(F64FromI64(r),F64SinBits(angle)),0x0C00);
+      uint64_t offset=F64MulBits(F64FromI64(r),F64SinBits(angle));
+      return F64ToI64(F64AddBits(F64FromI64(v>>1),offset),0x0C00);
     };
     int64_t j=1;
     for (size_t i=0;i<DRVS_NUM;i++) {
