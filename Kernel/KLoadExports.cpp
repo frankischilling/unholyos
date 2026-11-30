@@ -19,6 +19,7 @@ extern "C" {
 extern uint8_t SYS_STAFF_MODE_FLAG, SYS_HEAP_DBG_FLAG;
 extern uint64_t mem_page_size asm("MEM_PAGE_SIZE");
 extern uint64_t mp_cnt_initial, mp_cnt_lock;
+extern uint8_t COREAP_16BIT_INIT[], COREAP_16BIT_INIT_END[];
 void SysSymImportsResolveCpp(const char *name, int64_t flags);
 void ACDictGenHC();
 char *DirFileCpp(const char *dirname, const char *name, const char *extension);
@@ -347,6 +348,8 @@ bool LoadKernel(CTask &task)
       {"SYS_MP_CNT", reinterpret_cast<uintptr_t>(&mp_cnt)},
       {"SYS_MP_CNT_INITIAL", reinterpret_cast<uintptr_t>(&mp_cnt_initial)},
       {"SYS_MP_CNT_LOCK", reinterpret_cast<uintptr_t>(&mp_cnt_lock)},
+      {"COREAP_16BIT_INIT", reinterpret_cast<uintptr_t>(COREAP_16BIT_INIT)},
+      {"COREAP_16BIT_INIT_END", reinterpret_cast<uintptr_t>(COREAP_16BIT_INIT_END)},
       {"cpu_structs", reinterpret_cast<uintptr_t>(&cpu_structs)},
       {"mp_cnt", reinterpret_cast<uintptr_t>(&mp_cnt)},
       {"cnts", reinterpret_cast<uintptr_t>(&cnts)},

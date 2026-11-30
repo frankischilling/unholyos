@@ -575,6 +575,8 @@ a closed bit so late APs can stop before touching an unassigned slot.
 the shared IDT and the per-CPU TSS, and publishes CPUs after Seth is
 waiting for work. The AP idle record keeps the Core 0 owner pointer as
 in the reference. The hardware GS base still points to the local CPU.
+The HolyC exports bracket the same real-mode bytes copied by Core 0.
+`Adam/ADefine.HC` uses them to compute `DD_MP_VECT_END`.
 
 Core 0 forwards PIT ticks via the local APIC. Secondary CPUs update
 their own counters and wake their own runnable queues without
