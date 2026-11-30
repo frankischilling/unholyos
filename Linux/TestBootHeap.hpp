@@ -478,6 +478,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CMemberLst",
                                        "CHashClass",
                                        "CHashFun",
+                                       "CMemE820",
                                        "CJob",
                                        "CJobCtrl",
                                        "CDoc",
@@ -583,7 +584,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 139);
+  static_assert(class_count == 140);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -656,6 +657,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 512, "Startup MBR record has the wrong size");
           if (name == "CATARep")
             Check(block[8] == 56, "Startup ATA report record has the wrong size");
+          if (name == "CMemE820")
+            Check(block[8] == 20, "Startup E820 record has the wrong size");
           if (name == "CDocEntryBase")
             Check(block[8] == 88, "Startup CDocEntryBase record has the wrong size");
           if (name == "CEdFindText")
