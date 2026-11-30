@@ -56,7 +56,8 @@ static bool RedSeaWriteDevice(const CDrv &dv)
 {
   return dv.bd && !(dv.bd->flags & BDF_READ_ONLY) &&
          ((dv.bd->type == BDT_RAM && dv.bd->RAM_dsk) ||
-          (dv.bd->type == BDT_ISO_FILE_WRITE && BlkDevImageCanWrite(dv.bd))) &&
+          (dv.bd->type == BDT_ISO_FILE_WRITE && BlkDevImageCanWrite(dv.bd)) ||
+          (dv.bd->type == BDT_ATA && dv.fs_type == FSt_REDSEA)) &&
          !BlkDevImageBacking(dv.bd) &&
          dv.bd->max_blk >= 0 &&
          uint64_t(dv.bd->max_blk) < SIZE_MAX / BLK_SIZE &&
