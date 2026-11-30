@@ -1154,7 +1154,15 @@ mouse. `Kernel/KMisc.cpp` calls the registry writer directly from
 resolves the same writer through `CallExtStr`. Dictionary installation
 uses the first bar through `ACProgressTask`.
 
-## DolDoc plain-text export
+## DolDoc and plain-text conversion
+
+`Adam/Opt/Utils/ToDolDoc.cpp` follows Terry A. Davis's `ToDolDoc.HC`.
+It opens each selected file as plain text and writes it back with doubled
+dollar signs so the DolDoc parser will display them literally. The file
+mask recurses by default and accepts the reference's file utility flags.
+`ToDolDocProbe.HC` checks the saved bytes, including tabs, repeated
+conversion, recursion flags, and compressed files. The GCC and Clang
+builds matched the pinned TempleOS result in QEMU 8.2.2.
 
 `Adam/Opt/Utils/ToTXT.cpp` follows `Adam/Opt/Utils/ToTXT.HC` by Terry
 A. Davis. `Doc2TXT` walks the recalculated entry coordinates. It
