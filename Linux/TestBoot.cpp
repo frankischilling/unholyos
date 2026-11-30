@@ -538,6 +538,7 @@ int main(int argc, char **argv)
   }
   if ((argc == 4 || argc == 5) &&
       (mode == "--adam-startup" || mode == "--adam-startup-reference" ||
+       mode == "--endian" || mode == "--endian-reference" ||
        mode == "--dev-info" || mode == "--dev-info-reference" ||
        mode == "--cpu-rep" || mode == "--cpu-rep-reference")) {
     const bool reference = mode.ends_with("-reference");
@@ -546,6 +547,8 @@ int main(int argc, char **argv)
       probes = dev_info_probes;
     else if (mode.starts_with("--cpu-rep"))
       probes = cpu_rep_probes;
+    else if (mode.starts_with("--endian"))
+      probes = endian_probes;
     const auto &probe = probes.front();
     char path[] = "/tmp/unholyos-adam-startup-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
@@ -1820,6 +1823,7 @@ int main(int argc, char **argv)
               << " --adam-task[-reference|-aot] qemu image.iso [capture-dir]\n"
               << " --dev-info[-reference] qemu image.iso [capture-dir]\n"
               << " --cpu-rep[-reference] qemu image.iso [capture-dir]\n"
+              << " --endian[-reference] qemu image.iso [capture-dir]\n"
               << " --registry[-reference] qemu image.iso [capture-dir]\n"
               << " --once[-reference] qemu image.iso [capture-dir]\n"
               << " --popup-menus[-reference] qemu image.iso [capture-dir]\n"

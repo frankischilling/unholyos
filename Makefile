@@ -190,6 +190,8 @@ DEV_INFO_PROBE := Linux/Fixtures/DevInfoProbe.HC
 CPU_REP_TEST_ISO := $(BUILD)/cpu-rep-test.iso
 CPU_REP_PROBE := Linux/Fixtures/CPURepProbe.HC
 ADAM_STARTUP_TEST_ISO := $(BUILD)/adam-startup-test.iso
+ENDIAN_PROBE := Linux/Fixtures/EndianProbe.HC
+ENDIAN_TEST_ISO := $(BUILD)/endian-test.iso
 DOC_TREE_PROBE := Linux/Fixtures/DocTreeProbe.HC
 KEY_MAP_PROBE := Linux/Fixtures/KeyMapProbe.HC
 KEY_MAP_TEST_ISO := $(BUILD)/key-map-test.iso
@@ -789,6 +791,9 @@ $(ADAM_TASK_AOT_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ADAM
 $(ADAM_STARTUP_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ADAM_STARTUP_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(ADAM_STARTUP_PROBE)
 
+$(ENDIAN_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ENDIAN_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(ENDIAN_PROBE)
+
 $(DOC_TREE_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_TREE_PROBE) $(DOC_TREE_AOT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_TREE_PROBE) --file $(DOC_TREE_AOT_PROBE)
 
@@ -1216,6 +1221,12 @@ test-adam-startup: $(ADAM_STARTUP_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --adam-startup "$(QEMU)" $(ADAM_STARTUP_TEST_ISO)
 
 test: test-adam-startup
+
+.PHONY: test-endian
+test-endian: $(ENDIAN_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --endian "$(QEMU)" $(ENDIAN_TEST_ISO)
+
+test: test-endian
 
 .PHONY: test-doc-tree
 test-doc-tree: $(DOC_TREE_TEST_ISO) $(BOOT_TEST)

@@ -308,6 +308,9 @@ constexpr CTextProbe adam_task_aot_probes[]{
     {"adam-task-aot","/AdamTaskAOTProbe.HC","","Adam tasks AOT compile ","Adam tasks AOT load ",
      "Adam tasks AOT compile 0\nAdam tasks FF\nAdam tasks AOT load 1\n",{},true}};
 
+constexpr CTextProbe endian_probes[]{
+    {"endian", "/EndianProbe.HC", "", "Endian ", " DONE", "Endian F DONE\n", {}, true}};
+
 constexpr CTextProbe adam_startup_probes[]{
     {"adam-startup","/AdamStartupProbe.HC","","Adam startup ","Adam startup ",
      "Adam startup 1FF\n",{},true}};

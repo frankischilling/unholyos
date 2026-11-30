@@ -9,6 +9,21 @@ extern "C" uint64_t F64PowerBits(uint64_t base, uint64_t exponent);
 extern "C" uint64_t F64FromI64(int64_t value);
 extern "C" int64_t F64ToI64(uint64_t value, uint16_t rounding);
 
+extern "C" uint64_t EndianU16Cpp(uint16_t d)
+{
+  return __builtin_bswap16(d);
+}
+
+extern "C" uint64_t EndianU32Cpp(uint32_t d)
+{
+  return __builtin_bswap32(d);
+}
+
+extern "C" int64_t EndianI64Cpp(int64_t d)
+{
+  return static_cast<int64_t>(__builtin_bswap64(d));
+}
+
 extern "C" uint64_t BlinkCpp(uint64_t hz)
 {
   if (!(hz << 1))
