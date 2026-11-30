@@ -549,7 +549,6 @@ int main(int argc, char **argv)
       probes = cpu_rep_probes;
     else if (mode.starts_with("--endian"))
       probes = endian_probes;
-    const auto &probe = probes.front();
     char path[] = "/tmp/unholyos-adam-startup-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
       return 1;
@@ -557,8 +556,9 @@ int main(int argc, char **argv)
     try {
       fs::create_directories(dir);
       if (!reference)
-        VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,
-                              probe.source + 1);
+        for (const auto &probe : probes)
+          VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,
+                                probe.source + 1);
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
       vm.Connect();
       DriveCharacterGraphics(vm, dir, reference ? "" : vm.Boot(dir / "serial.log"),

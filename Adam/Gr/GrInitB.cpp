@@ -167,10 +167,5 @@ bool GrInit2()
   gr.fp_draw_ms = reinterpret_cast<uintptr_t>(DrawStdMsHC);
   gr.fp_final_scrn_update = reinterpret_cast<uintptr_t>(WinFinalUpdateHC);
   gr.fp_wall_paper = reinterpret_cast<uintptr_t>(BootTextLayerHC);
-  auto *task = CurrentTask();
-  task->win_left = task->win_top = 0;
-  task->win_right = TEXT_COLS - 1;
-  task->win_bottom = TEXT_ROWS - 1;
-  WinDerivedValsUpdate(task);
   return true;
 }

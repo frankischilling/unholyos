@@ -14,6 +14,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Kernel/KStart16.HC`, `KStart32.HC`, `KStart64.HC` | Corresponding `.asm` files under `Kernel/` | Firmware entry and CPU mode transitions |
 | `Kernel/Mem/PageTables.HC` | `Kernel/Mem/PageTables.asm`, `PageTables.cpp` | Early page tables and memory mapping |
 | `Kernel/KMain.HC` | `Kernel/KMain.cpp` | Kernel initialization and startup |
+| `StartOS.HC` | `StartOS.cpp` | Native Adam and desktop startup after the compiler loads |
 | `Kernel/KLoad.HC` | `Kernel/KLoad.cpp`, `KLoadExports.cpp`, `KLoad.asm` | TOSB loading, patch records, module registration, kernel exports, and the public HolyC `Load` adapter |
 | `Kernel/KDefine.HC` | `Kernel/KDefine.cpp` | String and list definitions, lookup, formatting, undefined-name exceptions, and packed color conversion as implemented |
 | Compiler imports in `Kernel/Kernel.PRJ`, guarded-import guidance in `Kernel/KExts.HC` | `Kernel/KExts.hpp`, `KExts.cpp`, `KExts.asm` | Typed native reverse imports and guards for the separately loaded compiler |
@@ -3284,9 +3285,20 @@ three public report names use the HolyC calling convention through
 
 ## Remaining structural work
 
-`Kernel/KMain.cpp` contains `SysGlblsInit`, `TimersInit`, and `KMainCpp`, in the relative definition order of their reference counterparts. `KMainCpp` calls `BootProbe` after the window manager starts and before user startup. The standard and startup-test ISOs use the same kernel, so both retain that verification call. Earlier reports now cover the kernel state before compiler loading and the loaded compiler image; the opcode-resource probe runs before the module entry. These reports remain in `Linux/BootProbe.cpp`. [Source structure verification](SourceStructureVerification.md) records the earlier layout review; the compiler load cutover requires its own runtime evidence in [Boot.md](Boot.md).
+`Kernel/KMain.cpp` contains `SysGlblsInit`, `TimersInit`, and `KMainCpp`, in the relative definition order of their reference counterparts. `StartOS.cpp` calls `BootProbe` after the window manager starts and before user startup. The standard and startup-test ISOs use the same kernel, so both retain that verification call. Earlier reports now cover the kernel state before compiler loading and the loaded compiler image; the opcode-resource probe runs before the module entry. These reports remain in `Linux/BootProbe.cpp`. [Source structure verification](SourceStructureVerification.md) records the earlier layout review; the compiler load cutover requires its own runtime evidence in [Boot.md](Boot.md).
 
-Startup remains partial. The current kernel initializes several Adam subsystems directly after the separate compiler's initialization gate. The reference loads the compiler and executes `StartOS.HC`, which includes `Adam/MakeAdam.HC`. Matching that startup path requires further compiler and runtime work. GCC and Clang builds passed the seven focused failure cases and the boot and startup matrices, including guest ISO generation and cold boot. [Boot.md](Boot.md) records the tested scope.
+After `SysGrInit`, `Kernel/KMain.cpp` sets Adam's name, title and right
+edge and updates its window geometry, following `Kernel/KMain.HC::KMain`.
+Once the compiler is ready, `StartOS.cpp` creates Adam's terminal document,
+sets the window to rows 2 through 10, and starts the window manager. It
+sets the display and input flags before home startup. The hosted fixture
+reads the task and its screen geometry after both user terminals start.
+
+The native startup initializes several Adam subsystems through C++ entry
+points. The reference executes `StartOS.HC`, which includes the full
+`Adam/MakeAdam.HC` source. Running that source through the regular startup
+path still requires compiler and runtime work. [Boot.md](Boot.md)
+records the scope of the boot and startup tests.
 
 The host-linked image retains Adam and the boot probes in low memory;
 the compiler objects now form the separate TOSB module.

@@ -1,10 +1,8 @@
-#include "../Adam/DolDoc/DolDoc.hpp"
-#include "../Adam/God/GodBible.hpp"
-#include "../Adam/God/GodSong.hpp"
 #include "../Linux/BootProbe.hpp"
 #include "KernelB.hpp"
 
 extern "C" [[noreturn]] void SysHlt();
+bool StartOS();
 
 static bool SysGlblsInit()
 {
@@ -148,6 +146,14 @@ extern "C" void KMainCpp()
     SerialPutS("UnholyOS: Could not initialize text globals\r\n");
     return;
   }
+  constexpr char adam_name[]="Adam Task CPU00";
+  MemCpy(adam_task->task_name,adam_name,sizeof(adam_name));
+  MemCpy(adam_task->task_title,adam_task->task_name,sizeof(adam_name));
+  adam_task->title_src=TTS_TASK_NAME;
+  adam_task->win_right=text.cols-2;
+  adam_task->win_top++;
+  TaskDerivedValsUpdateCpp(adam_task,true);
+
   if (!SysDefinesLoad()) {
     SerialPutS("UnholyOS: Could not register system definitions\r\n");
     return;
@@ -228,74 +234,8 @@ extern "C" void KMainCpp()
     for (;;)
       asm volatile("cli; hlt" : : : "memory");
   }
-  if (!GrPaletteInit()) {
-    SerialPutS("UnholyOS: Could not register color names\r\n");
+  if (!StartOS())
     return;
-  }
-  if (!MakeDoc()) {
-    SerialPutS("UnholyOS: Could not register document definitions\r\n");
-    return;
-  }
-  GrEnd();
-  auto *kernel_symbols = adam_task->hash_table;
-  if (!MakeAdam()) {
-    BootPutS("Could not load Adam sources");
-    SerialPutS("UnholyOS: Could not load Adam sources\r\n");
-    return;
-  }
-  if (!ClipBoardInit()) {
-    SerialPutS("UnholyOS: Could not create the clipboard document\r\n");
-    return;
-  }
-  if (!GodExtInit()) {
-    SerialPutS("UnholyOS: Could not allocate God input FIFOs\r\n");
-    return;
-  }
-  if (!InsRegInit()) {
-    SerialPutS("UnholyOS: Could not register install form lists\r\n");
-    return;
-  }
-  if (!BibleInit()) {
-    SerialPutS("UnholyOS: Could not register Bible definitions\r\n");
-    return;
-  }
-  GodInitCpp(GOD_WORD_FILE_MASK, nullptr);
-  if (!GodSongInit()) {
-    SerialPutS("UnholyOS: Could not register song rhythm list\r\n");
-    return;
-  }
-  BootKernelCfgReport();
-  if (!GrInit1()) {
-    SerialPutS("UnholyOS: Could not load sprite definitions\r\n");
-    return;
-  }
-  if (!GrInit2()) {
-    SerialPutS("UnholyOS: Could not allocate graphics device contexts\r\n");
-    return;
-  }
-  BootPutS("UnholyOS kernel entered in 64-bit mode");
-  if (!WinInit() || !WinMgrInit()) {
-    SerialPutS("UnholyOS: Could not start the window manager\r\n");
-    return;
-  }
-
-  MusicSettingsRstCpp();
-  BootProbe();
-  adam_task->win_inhibit |= WIF_SELF_FOCUS;
-  SYS_RUN_LEVEL |= RLF_DOC;
-  adam_task->display_flags |= DISPLAYF_CHILDREN_NOT_ON_TOP;
-  if (RegInit()) {
-    SYS_RUN_LEVEL |= RLF_REGISTRY;
-    if (!ins_reg.registered)
-      InsUnregCpp(0);
-  } else
-    SerialPutS("UnholyOS: Could not initialize the registry\r\n");
-  if (!WallPaperInit())
-    SerialPutS("UnholyOS: Could not initialize the wallpaper\r\n");
-  AMouseInit();
-  DbgModeCpp(false);
-  if (!MakeHome(kernel_symbols))
-    SerialPutS("UnholyOS: Could not start the user task\r\n");
   SYS_RUN_LEVEL |= RLF_ADAM_SERVER;
   SerialPutS("UnholyOS: kernel entered in 64-bit mode\r\n");
   SrvTaskContCpp();

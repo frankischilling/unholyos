@@ -784,7 +784,7 @@ bool WinMgrInit()
 {
   sys_winmgr_task =
       SpawnCpp(reinterpret_cast<uintptr_t>(WinMgrTaskEntry), nullptr,
-               "Window Manager", 0, adam_task, 0, JOBF_ADD_TO_QUE);
+               "Window Mgr", 0, adam_task, 0, JOBF_ADD_TO_QUE);
   auto *task = sys_winmgr_task;
   if (!task)
     return false;
@@ -795,5 +795,7 @@ bool WinMgrInit()
   task->display_flags |= DISPLAYF_NO_BORDER | DISPLAYF_SHOW;
   task->win_inhibit &= ~WIF_SELF_CTRLS;
   gr.dc->win_task = task;
+  WinZBufUpdateCpp();
+  SYS_RUN_LEVEL |= RLF_WINMGR;
   return true;
 }

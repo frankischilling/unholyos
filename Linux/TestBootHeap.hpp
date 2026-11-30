@@ -1186,15 +1186,15 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
       ReadPhysical<1>(vm, z_buf + (2 * 80 + 1) * 2, 'h')[0],
       ReadPhysical<1>(vm, z_buf + (2 * 80 + 41) * 2, 'h')[0],
       ReadPhysical<1>(vm, z_buf + 9592)[0]};
-  // Compiler failure precedes the first request to update window depths.
+  // The tiled terminals cover Adam at depth 2 after desktop startup.
   const auto expected_depth =
-      desktop ? std::array<uint64_t, 4>{0x0001000100010001, 3, 2,
-                                        0x0002000200020002}
+      desktop ? std::array<uint64_t, 4>{0x0001000100010001, 4, 3,
+                                        0x0003000300030003}
               : std::array<uint64_t, 4>{};
   auto coverage = ReadPhysical<1>(vm, bitmap)[0];
   auto highest = ReadPhysical<1>(vm, graphics + 96)[0];
-  if (depth != expected_depth || coverage != (desktop ? 14 : 0) ||
-      (!desktop && highest)) {
+  if (depth != expected_depth || coverage != (desktop ? 0x1A : 0) ||
+      highest != (desktop ? 4u : 0u)) {
     std::ostringstream message;
     message << "Invalid startup window depth or coverage ("
             << (desktop ? "desktop" : "compiler unavailable") << ", depth"
@@ -1369,72 +1369,7 @@ static uint64_t VerifyDriveSectorCaches(CMonitor &vm, uint64_t disk,
   return used;
 }
 
-static uint64_t VerifyAdamDocumentHeap(CMonitor &vm, uint64_t doc,
-                                       uint64_t owner, uint64_t adam)
-{
-  Check(doc && ReadPhysical<1>(vm, doc + offsetof(CDoc, doc_signature), 'w')[0] ==
-            DOC_SIGNATURE_VAL &&
-        ReadPhysical<1>(vm, doc + offsetof(CDoc, mem_task))[0] == adam,
-        "Invalid Adam document signature or owner");
-  auto used = VerifyCompilerAllocation(vm, doc, owner, sizeof(CDoc));
-  used += VerifyCompilerAllocation(
-      vm, ReadPhysical<1>(vm, doc + offsetof(CDoc, find_replace))[0], owner,
-      sizeof(CEdFindText));
-  used += VerifyCompilerAllocation(
-      vm, ReadPhysical<1>(vm, doc + offsetof(CDoc, dollar_buf))[0], owner, 84);
-  return used;
-}
-
-static uint64_t VerifyClipboardHeap(CMonitor &vm, uint64_t owner, uint64_t adam)
-{
-  const auto symbols = ReadBootSymbols(vm);
-  const auto doc = ReadPhysical<1>(vm, symbols.exports.at("sys_clip_doc"))[0];
-  const auto used = VerifyAdamDocumentHeap(vm, doc, owner, adam);
-  const auto head = doc + offsetof(CDoc, head);
-  const auto bins = doc + offsetof(CDoc, bin_head);
-  const auto undo = doc + offsetof(CDoc, undo_head);
-  Check(ReadPhysical<2>(vm, head) == std::array<uint64_t, 2>{head, head} &&
-            ReadPhysical<2>(vm, bins) == std::array<uint64_t, 2>{bins, bins} &&
-            ReadPhysical<2>(vm, undo) == std::array<uint64_t, 2>{undo, undo} &&
-            ReadPhysical<1>(vm, doc + offsetof(CDoc, cur_entry))[0] == head,
-        "The startup clipboard is not empty");
-  return used;
-}
-
-static uint64_t VerifyRegistryHeap(CMonitor &vm, uint64_t owner, uint64_t adam)
-{
-  const auto symbols = ReadBootSymbols(vm);
-  const auto doc = ReadPhysical<1>(vm, symbols.exports.at("sys_registry_doc"))[0];
-  auto used = VerifyAdamDocumentHeap(vm, doc, owner, adam);
-  const auto head = doc + offsetof(CDoc, head);
-  auto last = head;
-  auto entry = ReadPhysical<1>(vm, head)[0];
-  std::set<std::string> trees;
-  for (unsigned count = 0; entry != head; count++) {
-    Check(count < 64 && entry >= 16, "Invalid registry entry list");
-    auto links = ReadPhysical<4>(vm, entry);
-    Check(links[1] == last, "Invalid registry back link");
-    const auto type = uint8_t(links[3]);
-    const auto flags = ReadPhysical<1>(vm, entry + offsetof(CDocEntryBase, de_flags))[0];
-    const bool extended = type == DOCT_TREE || type == DOCT_INDENT;
-    used += VerifyCompilerAllocation(vm, entry, owner,
-        extended ? sizeof(CDocEntry) : sizeof(CDocEntryBase));
-    if (links[2]) {
-      Check(flags & DOCEF_TAG, "Unexpected registry tag");
-      const auto tag = ReadGuestName(vm, links[2]);
-      used += VerifyCompilerAllocation(vm, links[2], owner, tag.size() + 1);
-      if (type == DOCT_TREE)
-        Check(tag.size() >= 3 && trees.insert(tag.substr(3)).second,
-              ("Invalid or duplicate default registry branch " + tag).c_str());
-    }
-    last = entry;
-    entry = links[0];
-  }
-  Check(trees == std::set<std::string>{"Adam", "InsReg", "SysMsgFlags", "SysRegVer"} &&
-            ReadPhysical<2>(vm, head)[1] == last,
-        "Missing default registry branches");
-  return used;
-}
+#include "TestBootDocs.hpp"
 
 static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
                                   bool compiler_initialized, bool desktop)
@@ -1635,9 +1570,14 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
     Check(queues[0] > 16 && queues[0] != srv && queues[0] == queues[1],
           "Missing the initial mouse position message");
     auto initial = ReadPhysical<14>(vm, queues[0]);
+    const auto left = ReadPhysical<1>(vm, adam + offsetof(CTask, pix_left))[0];
+    const auto top = ReadPhysical<1>(vm, adam + offsetof(CTask, pix_top))[0];
+    const auto [scroll_x, scroll_y] =
+        ReadPhysical<2>(vm, adam + offsetof(CTask, scroll_x));
     Check(initial[0] == srv && initial[1] == srv && initial[2] == srv &&
-              initial[3] == 1 && initial[5] == 4 && initial[9] == 320 &&
-              initial[10] == 240 && !initial[13],
+              initial[3] == 1 && initial[5] == MSG_MS_MOVE &&
+              initial[9] == GR_WIDTH / 2 - left - scroll_x &&
+              initial[10] == GR_HEIGHT / 2 - top - scroll_y && !initial[13],
           "Invalid initial mouse position message");
     auto allocation = ReadPhysical<2>(vm, queues[0] - 16);
     Check(allocation[0] == expected_data_hc && allocation[1] == 0x80,
@@ -1709,6 +1649,8 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
       desktop ? VerifyRegistryHeap(vm, expected_data_hc, adam) : 0;
   const uint64_t clipboard_used =
       desktop ? VerifyClipboardHeap(vm, expected_data_hc, adam) : 0;
+  const uint64_t terminal_used =
+      desktop ? VerifyAdamTerminalHeap(vm, expected_data_hc, adam) : 0;
   // The two God FIFOs each use a 32-byte record and a 16 KiB buffer.
   const uint64_t god_fifo_used = desktop ? 2 * (32 + 16 + 33 * page - 24) : 0;
   const uint64_t god_vocab_used =
@@ -1724,7 +1666,8 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                              drive_used + initial_message_used + graphics_used +
                              asm_hash_used + raw_used + fifo_used + key_device_used +
                              compiler.data_used + cache_used + sector_cache_used +
-                             source_used[1] + registry_used + clipboard_used + god_fifo_used +
+                             source_used[1] + registry_used + clipboard_used + terminal_used +
+                             god_fifo_used +
                              god_vocab_used + directory_data_used + tss_used;
   // Default registration executes four statements with inline string data.
   // The compiler retains the StrCpy, two HashPublic, and Print allocations.
@@ -1897,8 +1840,12 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   constexpr uint64_t task_alloced = 0x44800;
   uint64_t used_block = ram_end - task_alloced;
   uint64_t stk = used_block + 0x28;
-  Check(ReadPhysical<1>(vm, adam)[0] == adam &&
-            ReadPhysical<1>(vm, adam + 8)[0] == 0x0052F3FF536B7354,
+  const auto task_header = ReadPhysical<2>(vm, adam);
+  const auto inhibit = desktop ? WIG_TASK_DFT-WIF_SELF_BORDER-
+                                     WIF_SELF_GRAB_SCROLL-WIF_SELF_CTRLS
+                               : WIG_TASK_DFT;
+  Check(task_header[0] == adam && uint32_t(task_header[1]) == TASK_SIGNATURE_VAL &&
+            uint32_t(task_header[1] >> 32) == inhibit,
         "Invalid Adam task header");
   auto saved = ReadPhysical<2>(vm, adam + 0x120);
   Check(bool(saved[0] & 0x200) == !desktop && saved[1] > stk + 24 &&

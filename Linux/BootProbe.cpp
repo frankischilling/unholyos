@@ -592,7 +592,12 @@ static void BootTimeClockReport(const CDrv &dvd)
 
 static void BootRasterReport(const CDrv &dv)
 {
-  if (!BootFileProgramReport(dv, "/RasterProbe.HC").okay)
+  // RasterProbe writes a synthetic depth entry even with one visible window.
+  const auto highest=gr.highest_uncovered;
+  gr.highest_uncovered=0;
+  const auto raster=BootFileProgramReport(dv, "/RasterProbe.HC");
+  gr.highest_uncovered=highest;
+  if (!raster.okay)
     return;
   if (auto *ram = MountedDrive('B'))
     BootGuestFileReport(*ram, "/RasterProbe.GR.Z");
@@ -1618,7 +1623,18 @@ void BootProbe()
   SerialPutHex(SYS_RUN_LEVEL);
   SerialPutS("\r\n");
   if (adam_task->cur_dv) {
-    // Keep fixture traces from overwriting the frames inspected by TestBoot.
+    // Keep raw fixture traces out of Adam's terminal.
+    const auto was_raw=RawCpp(true);
+    const auto doc_level=SYS_RUN_LEVEL&RLF_DOC;
+    const bool full_screen=FileFindCpp("/RasterProbe.HC",nullptr,FUF_JUST_FILES);
+    const auto left=adam_task->win_left,right=adam_task->win_right;
+    const auto top=adam_task->win_top,bottom=adam_task->win_bottom;
+    if (full_screen) {
+      // The startup test ISO also runs the pre-DolDoc compiler fixtures.
+      SYS_RUN_LEVEL&=~RLF_DOC;
+      WinHorzCpp(0,TEXT_COLS-1,adam_task);
+      WinVertCpp(0,TEXT_ROWS-1,adam_task);
+    }
     auto *trace=KeyDevAddCpp(reinterpret_cast<uintptr_t>(BootProbePutKeyHC),
                             reinterpret_cast<uintptr_t>(BootProbePutSHC),
                             0x50000000,false);
@@ -1959,5 +1975,11 @@ void BootProbe()
     BootISOReport(*adam_task->cur_dv);
     if (trace)
       KeyDevRemCpp(trace);
+    if (full_screen) {
+      WinHorzCpp(left,right,adam_task);
+      WinVertCpp(top,bottom,adam_task);
+      SYS_RUN_LEVEL=(SYS_RUN_LEVEL&~RLF_DOC)|doc_level;
+    }
+    RawCpp(was_raw);
   }
 }
