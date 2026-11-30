@@ -3243,9 +3243,10 @@ the reference disc path `::/Misc/PCIDevices.DD.Z`.
 
 `MemBIOSRep` reads the 32-bit device range queue and the BIOS E801 and
 E820 handoff records. `MemPageRep` reads the mapping size, page counts,
-table bases and heap bounds recorded by the kernel. NASM keeps the
-current 32-bit page-table base fields used by the bootstrap, and the
-report widens them for display. The boot path uses 2 MiB pages. The
+table bases and heap bounds recorded by the kernel. HolyC sees the live
+E801 and E820 arrays from `Kernel/KStart16.HC` and the six 64-bit page
+count and base slots from `Kernel/KStart32.HC`. The bootstrap writes
+the low dword of each base slot and uses 2 MiB pages. The
 three public report names use the HolyC calling convention through
 `Kernel/KUtils.asm`.
 
