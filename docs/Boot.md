@@ -82,6 +82,20 @@ glyph mask routine, and 1.90 seconds on the TempleOS release at the
 pinned revision. Normal desktop refresh stayed near 30 FPS in all
 three runs. [TempleOS release](https://github.com/cia-foundation/TempleOS/releases/tag/final)
 
+With native Windows QEMU 10.2.50, PC, `qemu64`, eight vCPUs, and 8 GiB,
+the original desktop completed 18.9 to 23.6 frames per second in two
+samples of about six seconds. With the elapsed-time schedule and glyph
+masks, it completed 29.9 FPS in both samples. The pinned TempleOS release
+completed 30.1 FPS after maximizing the terminal and disabling
+AutoComplete to read the counter. UnholyOS received 635 PIT ticks per
+second in the 18.9 FPS run and 618 in the first 29.9 FPS run.
+`make test-user-terminal` checks that the refresh deadline advances.
+
+```sh
+make -j8 --output-sync=target all
+qemu-system-x86_64 -machine pc -cpu qemu64 -smp 8 -m 8192 -boot d -cdrom build/unholyos.iso -serial stdio
+```
+
 `DirContextProbe.HC` checks the native record layout, nested contexts,
 mask splitting, directory creation, and restore behavior. The DolDoc
 probe reads the external attachment from `SpritePutExt.HC` and

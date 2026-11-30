@@ -1224,6 +1224,12 @@ interval. `DOCF_DO_FULL_REFRESH` and `DOCF_BWD_MOVEMENT` override that
 interval. A document locked by another task is retried on a later refresh
 in the cooperative bootstrap.
 
+`Adam/WinMgr.cpp::WinMgrSleep` follows the elapsed-time schedule in
+`Adam/WinMgr.HC`. It advances `winmgr.ideal_refresh_tS` by
+`1001/30000` seconds and converts the remaining delay to jiffies before
+rendering. A late PIT interrupt can delay a wakeup, while subsequent
+frames still use the elapsed-time schedule.
+
 `Adam/DolDoc/DocChar.cpp::EdLineUp` follows the backward entry scan in
 `Adam/DolDoc/DocChar.HC` and exposes the same HolyC call.
 `DocPutKey` uses it for Up and Shift+Up. Ctrl+Up follows the reference

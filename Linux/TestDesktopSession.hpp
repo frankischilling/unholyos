@@ -221,6 +221,11 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     key("ret");
     std::cout<<"Up Arrow moved through earlier terminal lines\n";
 
+    enter_setup("F64 w0=winmgr.ideal_refresh_tS;");
+    enter_setup(R"("WM deadline %d\n",winmgr.ideal_refresh_tS>w0&&w0>0;)");
+    wait_text("WM deadline 1");
+    std::cout<<"Window manager advanced its elapsed-time refresh deadline\n";
+
     enter_setup("CTask *ut;");
     enter_setup(R"("UTADDR %X %X %X\n",&sys_focus_task,&ut,Fs;)");
     const auto addr = addresses("UTADDR ");
