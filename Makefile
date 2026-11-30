@@ -690,8 +690,11 @@ $(FORMAT_MISSING_ARGS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) 
 $(INTERNAL_TYPES_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(INTERNAL_TYPES_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(INTERNAL_TYPES_PROBE) --file $(FILE_WRITE_PROBE)
 
-$(CLASS_RECORDS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CLASS_RECORDS_PROBE) Linux/Fixtures/ClassOffsetProbe.HC Linux/Fixtures/WallPaperStatsProbe.HC Linux/Fixtures/HeapHelpersProbe.HC Linux/Fixtures/ButtonControlsProbe.HC
-	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CLASS_RECORDS_PROBE) --file Linux/Fixtures/ClassOffsetProbe.HC --file Linux/Fixtures/WallPaperStatsProbe.HC --file Linux/Fixtures/HeapHelpersProbe.HC --file Linux/Fixtures/ButtonControlsProbe.HC
+CLASS_RECORDS_PROBES := $(CLASS_RECORDS_PROBE) Linux/Fixtures/ClassOffsetProbe.HC Linux/Fixtures/ZeroSizeMemberProbe.HC \
+	Linux/Fixtures/ClassLocationProbe.HC Linux/Fixtures/WallPaperStatsProbe.HC \
+	Linux/Fixtures/HeapHelpersProbe.HC Linux/Fixtures/ButtonControlsProbe.HC
+$(CLASS_RECORDS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CLASS_RECORDS_PROBES)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(CLASS_RECORDS_PROBES))
 
 $(FUNCTION_RECORDS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(FUNCTION_RECORDS_PROBE) $(FUNCTION_RECORD_LAYOUT_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FUNCTION_RECORDS_PROBE) --file $(FUNCTION_RECORD_LAYOUT_PROBE) --file $(FILE_WRITE_PROBE)

@@ -1533,9 +1533,25 @@ remain unsupported.
 `Compiler/PrsVar.HC::PrsVarLst`. In a declaration, `$$` gives the current
 byte offset. An inherited class starts at the size of its base. Members of
 an anonymous union share the union's origin. `Adam/WallPaper.HC` uses
-`STR_LEN-$$` to size its caller-stack buffer. Assigning a new location
-with `$$=expression` and using `$$` as the instruction pointer outside a
-class require separate compiler support.
+`STR_LEN-$$` to size its caller-stack buffer. A `$$=expression;`
+directive changes the next member's offset. Inside a union it changes
+the origin for subsequent members of that union. The class records its
+largest negative displacement in `neg_offset` and adds that prefix to
+its final size, preserving the signed member offsets used by
+`Demo/Lectures/NegDisp.HC`. The parser bounds locations and final sizes
+to signed 32-bit displacements.
+
+`U0` and `I0` members have entries in the member list and occupy zero
+bytes. Their names, offsets, metadata, initializer positions, and
+addresses are available to HolyC. The pinned `Kernel/KernelA.HH`
+uses them in `CMass` and `CKernel`, and uses the location directive to
+align `CKernel.sys_gdt`.
+
+`MemberAdd` permits repeated `pad`, `reserved`, and `_anon_` names in
+source declarations, as in `Compiler/LexLib.HC`. Each declaration is
+retained in the member list. Lookup finds the first declaration in the
+nearest class, while repeated padding fields still contribute to the
+layout of `CPCIDev` and other reference records.
 
 `PrsMemberMeta` in `Compiler/PrsVar.cpp` follows the class-member branch
 of `PrsVarLst` in `Compiler/PrsVar.HC`. A declaration can attach named

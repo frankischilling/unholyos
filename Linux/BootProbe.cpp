@@ -903,10 +903,10 @@ static void BootClassRecordsReport(const CDrv &dv)
 {
   if (!BootFileProgramReport(dv, "/ClassRecordsProbe.HC").okay)
     return;
-  BootFileProgramReport(dv, "/ClassOffsetProbe.HC");
-  BootFileProgramReport(dv, "/WallPaperStatsProbe.HC");
-  BootFileProgramReport(dv, "/HeapHelpersProbe.HC");
-  BootFileProgramReport(dv, "/ButtonControlsProbe.HC");
+  const char *probes[]{"/ClassOffsetProbe.HC", "/ZeroSizeMemberProbe.HC",
+                       "/ClassLocationProbe.HC", "/WallPaperStatsProbe.HC",
+                       "/HeapHelpersProbe.HC", "/ButtonControlsProbe.HC"};
+  for (auto *path : probes) BootFileProgramReport(dv, path);
   constexpr auto *name = "CClassRecordsNativeRetry";
   auto *table = adam_task->hash_table;
   uint64_t checks = 0;
@@ -928,13 +928,14 @@ static void BootClassRecordsReport(const CDrv &dv)
       auto data_forward = adam_task->data_heap->used_u8s;
       auto code_forward = adam_task->code_heap->used_u8s;
       auto invalid = ExePutS("class CClassRecordsNativeRetry {"
-                             "U8 first; I16 bad[-1];};",
+                             "$$=-16; U8 first; I16 first;};",
                              nullptr, 0);
       if (!invalid.okay)
         checks |= 2;
       bool reset = HashFind(name, table, HTT_CLASS) == &cls->sym.hash &&
-                   (cls->flags & CF_EXTERN) && !cls->size && !cls->member_cnt &&
-                   !cls->member_lst_and_root && !cls->member_class_base_root &&
+                   (cls->flags & CF_EXTERN) && !cls->size && !cls->neg_offset &&
+                   !cls->member_cnt && !cls->member_lst_and_root &&
+                   !cls->member_class_base_root &&
                    cls->last_in_member_lst == sentinel;
       if (reset)
         checks |= 4;

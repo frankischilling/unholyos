@@ -129,7 +129,7 @@ static bool PrsDotDotDot(CCmpCtrl &cc, CHashFun &fun, int8_t reg)
   auto *heap = CurrentTask()->data_heap;
   auto offset = 16 + 8 * fun.arg_cnt;
   auto *name = StrNew("argc", heap);
-  auto *member = name ? MemberAdd(fun.cls, name, *i64, offset) : nullptr;
+  auto *member = name ? MemberAdd(fun.cls, name, *i64, offset, &cc) : nullptr;
   if (!member) {
     Free(name);
     return false;
@@ -139,7 +139,7 @@ static bool PrsDotDotDot(CCmpCtrl &cc, CHashFun &fun, int8_t reg)
   --fun.cls.member_cnt; // Only explicitly declared arguments are counted.
 
   name = StrNew("argv", heap);
-  member = name ? MemberAdd(fun.cls, name, *i64, offset + 8) : nullptr;
+  member = name ? MemberAdd(fun.cls, name, *i64, offset + 8, &cc) : nullptr;
   if (!member) {
     Free(name);
     return false;
@@ -186,7 +186,7 @@ bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth)
     if (!decl.name)
       return false;
     auto *member =
-        MemberAdd(fun.cls, decl.name, *decl.cls, 16 + 8 * fun.arg_cnt);
+        MemberAdd(fun.cls, decl.name, *decl.cls, 16 + 8 * fun.arg_cnt, &cc);
     if (!member)
       return false;
     decl.Bind(*member);
@@ -257,6 +257,7 @@ bool PrsArrayDims(CCmpCtrl &cc, CArrayDim &dim, size_t item_size)
 {
   dim.total_cnt = 1;
   auto **tail = &dim.next;
+  const auto elem_limit = INT32_MAX / (item_size ? item_size : 1);
   int64_t nonzero_product = 1;
   unsigned rank = 0;
   while (cc.token == '[') {
@@ -270,7 +271,7 @@ bool PrsArrayDims(CCmpCtrl &cc, CArrayDim &dim, size_t item_size)
       uint64_t value;
       bool okay = machine && cc.token == ']' && CmpCall(cc, machine, value);
       Free(machine);
-      if (!okay || value > INT32_MAX / item_size / nonzero_product)
+      if (!okay || value > elem_limit / nonzero_product)
         return false;
       count = value;
     }
