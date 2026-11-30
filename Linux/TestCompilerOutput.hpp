@@ -477,7 +477,7 @@ constexpr CTextProbe storage_services_probes[]{
     {"to-doldoc", "/ToDolDocProbe.HC", "", "ToDolDoc checks ", "ToDolDoc checks ",
      "ToDolDoc checks 3F\n", {}, true},
     {"ode", "/ODEProbe.HC", "", "ODE checks ", "ODE checks ",
-     "ODE checks 3FF\n", {}, true},
+     "ODE checks 1FFF\n", {}, true},
     {"file-find", "/FindProbe.HC", "", "File find checks ", "File find checks ",
      "File find checks 7F\n", file_find_exceptions, true}};
 

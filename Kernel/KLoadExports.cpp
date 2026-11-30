@@ -340,6 +340,7 @@ void SndWaveCtrlNewHC(), SndWaveCtrlDelHC(), SndWaveAddBufHC();
 void LowPass1HC(),ODENewHC(),ODEPauseHC(),ODEDelHC(),ODESizeHC(),ODERenumHC();
 void MassFindHC(),SpringFindHC(),MassOrSpringFindHC(),MassFindNumHC();
 void ODERstInactiveHC(),ODEsUpdateHC();
+void ODECallDerivativeHC(),ODEOneStepHC(),ODERK4OneStepHC(),ODERK5OneStepHC();
 void FindHC(),FileOccHC();
 void NoiseHC(), SweepHC();
 void PlayHC(), MusicSettingsRstHC();
@@ -1177,6 +1178,10 @@ bool LoadKernel(CTask &task)
       {"MassOrSpringFind", reinterpret_cast<uintptr_t>(MassOrSpringFindHC)},
       {"MassFindNum", reinterpret_cast<uintptr_t>(MassFindNumHC)},
       {"ODERstInactive", reinterpret_cast<uintptr_t>(ODERstInactiveHC)},
+      {"ODECallDerivative", reinterpret_cast<uintptr_t>(ODECallDerivativeHC)},
+      {"ODEOneStep", reinterpret_cast<uintptr_t>(ODEOneStepHC)},
+      {"ODERK4OneStep", reinterpret_cast<uintptr_t>(ODERK4OneStepHC)},
+      {"ODERK5OneStep", reinterpret_cast<uintptr_t>(ODERK5OneStepHC)},
       {"ODEsUpdate", reinterpret_cast<uintptr_t>(ODEsUpdateHC)},
       {"ode_alloced_factor", reinterpret_cast<uintptr_t>(&ode_alloced_factor)},
       {"Freq2Ona", reinterpret_cast<uintptr_t>(Freq2OnaHC)},

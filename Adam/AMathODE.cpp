@@ -379,8 +379,10 @@ static void ODECallMPDerivative(CMathODE &ode,F64 t,F64 *state,F64 *DstateDt)
     RaiseHolyC(0x504d45444f); // ODEMP
 }
 
-static void ODECallDerivative(CMathODE &ode,F64 t,F64 *state,F64 *DstateDt)
+extern "C" void ODECallDerivativeCpp(CMathODE *o, F64 t, F64 *state,
+                                      F64 *DstateDt)
 {
+  auto &ode = *o;
   if (__atomic_load_n(&ode.flags,__ATOMIC_ACQUIRE)&ODEF_HAS_MASSES) {
     ODESetMassesPtrs(ode,state,DstateDt);
     for (auto *tmpm=ode.next_mass;tmpm!=MassHead(ode);tmpm=tmpm->next)
@@ -413,6 +415,42 @@ static void ODECallDerivative(CMathODE &ode,F64 t,F64 *state,F64 *DstateDt)
   }
 }
 
+extern "C" void ODEOneStepCpp(CMathODE *ode)
+{
+  ODECallDerivativeCpp(ode, ode->t, ode->state_internal, ode->DstateDt);
+  for (int64_t i = 0; i < ode->n_internal; i++)
+    ode->state_internal[i] = ode->state_internal[i] + ode->h * ode->DstateDt[i];
+  ode->t = ode->t + ode->h;
+}
+
+extern "C" void ODERK4OneStepCpp(CMathODE *ode)
+{
+  const auto n = ode->n_internal;
+  auto *dym = ode->tmp0, *dyt = ode->tmp1, *yt = ode->tmp2;
+  auto *DstateDt = ode->tmp3;
+  const auto hh = 0.5 * ode->h;
+  const auto h6 = ode->h / 6.0;
+  const auto xh = ode->t + hh;
+
+  // The reference writes DstateDt on the record and uses tmp3 for the slope.
+  ODECallDerivativeCpp(ode, ode->t, ode->state_internal, ode->DstateDt);
+  for (int64_t i = 0; i < n; i++)
+    yt[i] = ode->state_internal[i] + hh * DstateDt[i];
+  ODECallDerivativeCpp(ode, xh, yt, dyt);
+  for (int64_t i = 0; i < n; i++)
+    yt[i] = ode->state_internal[i] + hh * dyt[i];
+  ODECallDerivativeCpp(ode, xh, yt, dym);
+  for (int64_t i = 0; i < n; i++) {
+    yt[i] = ode->state_internal[i] + ode->h * dym[i];
+    dym[i] = dym[i] + dyt[i];
+  }
+  ode->t = ode->t + ode->h;
+  ODECallDerivativeCpp(ode, ode->t, yt, dyt);
+  for (int64_t i = 0; i < n; i++)
+    ode->state_internal[i] =
+        ode->state_internal[i] + h6 * (DstateDt[i] + dyt[i] + 2.0 * dym[i]);
+}
+
 constexpr F64 ODEa2=0.2,ODEa3=0.3,ODEa4=0.6,ODEa5=1.0,ODEa6=0.875;
 constexpr F64 ODEb21=0.2,ODEb31=3.0/40.0,ODEb32=9.0/40.0;
 constexpr F64 ODEb41=0.3,ODEb42=-0.9,ODEb43=1.2;
@@ -434,20 +472,20 @@ static void ODECashKarp(CMathODE &ode)
 
   for (int64_t i=0;i<n;i++)
     tmpstate[i]=state[i]+ODEb21*h*DstateDt[i];
-  ODECallDerivative(ode,ode.t+ODEa2*h,tmpstate,ak2);
+  ODECallDerivativeCpp(&ode,ode.t+ODEa2*h,tmpstate,ak2);
   for (int64_t i=0;i<n;i++)
     tmpstate[i]=state[i]+h*(ODEb31*DstateDt[i]+ODEb32*ak2[i]);
-  ODECallDerivative(ode,ode.t+ODEa3*h,tmpstate,ak3);
+  ODECallDerivativeCpp(&ode,ode.t+ODEa3*h,tmpstate,ak3);
   for (int64_t i=0;i<n;i++)
     tmpstate[i]=state[i]+h*(ODEb41*DstateDt[i]+ODEb42*ak2[i]+ODEb43*ak3[i]);
-  ODECallDerivative(ode,ode.t+ODEa4*h,tmpstate,ak4);
+  ODECallDerivativeCpp(&ode,ode.t+ODEa4*h,tmpstate,ak4);
   for (int64_t i=0;i<n;i++)
     tmpstate[i]=state[i]+h*(ODEb51*DstateDt[i]+ODEb52*ak2[i]+ODEb53*ak3[i]+ODEb54*ak4[i]);
-  ODECallDerivative(ode,ode.t+ODEa5*h,tmpstate,ak5);
+  ODECallDerivativeCpp(&ode,ode.t+ODEa5*h,tmpstate,ak5);
   for (int64_t i=0;i<n;i++)
     tmpstate[i]=state[i]+h*(ODEb61*DstateDt[i]+ODEb62*ak2[i]+ODEb63*ak3[i]+
                             ODEb64*ak4[i]+ODEb65*ak5[i]);
-  ODECallDerivative(ode,ode.t+ODEa6*h,tmpstate,ak6);
+  ODECallDerivativeCpp(&ode,ode.t+ODEa6*h,tmpstate,ak6);
   for (int64_t i=0;i<n;i++)
     outstate[i]=state[i]+h*(ODEc1*DstateDt[i]+ODEc3*ak3[i]+ODEc4*ak4[i]+ODEc6*ak6[i]);
   for (int64_t i=0;i<n;i++)
@@ -456,8 +494,9 @@ static void ODECashKarp(CMathODE &ode)
 
 constexpr F64 SAFETY=0.9,PGROW=-0.2,PSHRNK=-0.25,ERRCON=1.89e-4;
 
-static void ODERK5OneStep(CMathODE &ode)
+extern "C" void ODERK5OneStepCpp(CMathODE *o)
 {
+  auto &ode = *o;
   F64 errmax;
   for (;;) {
     ode.h=Clamp(ode.h,ode.h_min,ode.h_max);
@@ -494,11 +533,11 @@ extern "C" void ODEAdvanceCpp(CMathODE *ode,F64 t_desired,F64 timeout_time)
   bool timed_out=false;
   while (ode->t<t_desired) {
     ode->h_max=t_desired-ode->t;
-    ODECallDerivative(*ode,ode->t,ode->state_internal,ode->DstateDt);
+    ODECallDerivativeCpp(ode,ode->t,ode->state_internal,ode->DstateDt);
     for (int64_t i=0;i<ode->n_internal;i++)
       ode->state_scale[i]=Abs(ode->state_internal[i])+
                           Abs(ode->DstateDt[i]*ode->h)+ode->tolerance_internal;
-    ODERK5OneStep(*ode);
+    ODERK5OneStepCpp(ode);
     if (timeout_time<TS()) {
       ode->base_t=ode->base_t+t_desired-ode->t;
       timed_out=true;
@@ -517,7 +556,7 @@ extern "C" void ODEAdvanceCpp(CMathODE *ode,F64 t_desired,F64 timeout_time)
     ode->t=t_desired;
   }
   ODEInternal2State(*ode);
-  ODECallDerivative(*ode,ode->t,ode->state_internal,ode->DstateDt);
+  ODECallDerivativeCpp(ode,ode->t,ode->state_internal,ode->DstateDt);
 }
 
 extern "C" void ODEsUpdateCpp(CTask *task)
