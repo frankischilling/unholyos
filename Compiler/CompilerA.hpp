@@ -299,6 +299,8 @@ CHashFun *PrsFunPtrNew(CHashClass &result, unsigned stars, uint16_t flags);
 bool PrsType(CCmpCtrl &cc, CHashClass &base, CPrsDeclarator &decl,
              uint16_t flags = 0, bool local = false, unsigned depth = 0);
 bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth = 0);
+bool PrsSizeOf(CCmpCtrl &cc, bool offset, uint64_t &result);
+bool PrsOffsetOf(CCmpCtrl &cc, uint64_t &result);
 bool PrsArrayDims(CCmpCtrl &cc, CArrayDim &dim, size_t item_size);
 bool PrsVarInit(CCmpCtrl &cc, CHashClass &cls, CArrayDim &dim, uint8_t *&data,
                 CHeapCtrl *heap);

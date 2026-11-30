@@ -247,7 +247,8 @@ INS_REG_TEST_ISO := $(BUILD)/ins-reg-test.iso
 STARTUP_EXEC_PROBE := Linux/Fixtures/StartupExecProbe.HC
 STARTUP_EXEC_TEST_ISO := $(BUILD)/startup-exec-test.iso
 ASM_DATA_LIST_PROBE := Linux/Fixtures/AsmDataListProbe.HC
-UASM_PROBES := $(addprefix Linux/Fixtures/,UAsmProbe.HC UAsmNativeProbe.HC UAsmOrderProbe.HC UAsmListingProbe.HC UAsmOperandProbe.HC FunRepProbe.HC) $(ASM_DATA_LIST_PROBE)
+ASM_MEMBER_OFFSET_PROBE := Linux/Fixtures/AsmMemberOffsetProbe.HC
+UASM_PROBES := $(addprefix Linux/Fixtures/,UAsmProbe.HC UAsmNativeProbe.HC UAsmOrderProbe.HC UAsmListingProbe.HC UAsmOperandProbe.HC FunRepProbe.HC) $(ASM_DATA_LIST_PROBE) $(ASM_MEMBER_OFFSET_PROBE)
 UASM_TEST_ISO := $(BUILD)/uasm-test.iso
 UASM_AOT_PROBE := Linux/Fixtures/UAsmAOTProbe.HC
 UASM_AOT_TEST_ISO := $(BUILD)/uasm-aot-test.iso
@@ -328,6 +329,7 @@ SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 PROCESSOR_INTRINSIC_PROBE := Linux/Fixtures/ProcessorIntrinsicProbe.HC
 SCALAR_DEREF_PROBE := Linux/Fixtures/ScalarDerefProbe.HC
+AGGREGATE_SCALAR_PROBE := Linux/Fixtures/AggregateScalarProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
 STRINGS_PROBES := Linux/Fixtures/StrScanProbe.HC Linux/Fixtures/DocScanProbe.HC Linux/Fixtures/StringUtilitiesProbe.HC Linux/Fixtures/StrPrintFlagsProbe.HC \
@@ -848,7 +850,7 @@ $(UASM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(UASM_PROBES) 
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(UASM_PROBES))
 
 $(UASM_AOT_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(UASM_PROBES) $(UASM_AOT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file Linux/Fixtures/UAsmProbe.HC --file $(ASM_DATA_LIST_PROBE) --file $(UASM_AOT_PROBE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file Linux/Fixtures/UAsmProbe.HC --file $(ASM_DATA_LIST_PROBE) --file $(ASM_MEMBER_OFFSET_PROBE) --file $(UASM_AOT_PROBE)
 
 $(NESTED_REDSEA_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(NESTED_REDSEA_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(NESTED_REDSEA_PROBES))
@@ -934,9 +936,9 @@ $(BREAK_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(BREAK_PROBE)
 $(MATH_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MATH_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(MATH_PROBE) --file $(FILE_WRITE_PROBE)
 
-$(FRAME_PTR_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(FRAME_PTR_PROBE) $(PROCESSOR_INTRINSIC_PROBE) $(SCALAR_DEREF_PROBE) $(FILE_WRITE_PROBE)
+$(FRAME_PTR_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(FRAME_PTR_PROBE) $(PROCESSOR_INTRINSIC_PROBE) $(SCALAR_DEREF_PROBE) $(AGGREGATE_SCALAR_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(FRAME_PTR_PROBE) \
-		--file $(PROCESSOR_INTRINSIC_PROBE) --file $(SCALAR_DEREF_PROBE) --file $(FILE_WRITE_PROBE)
+		--file $(PROCESSOR_INTRINSIC_PROBE) --file $(SCALAR_DEREF_PROBE) --file $(AGGREGATE_SCALAR_PROBE) --file $(FILE_WRITE_PROBE)
 
 $(DOC_SONG_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_SONG_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_SONG_PROBE)

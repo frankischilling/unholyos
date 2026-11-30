@@ -220,7 +220,11 @@ uint32_t CCodeCtrl::LValue(uint32_t address, CHashClass &cls,
   if (dim)
     return Add({0, address, NO_IC, IC_HOLYC_TYPECAST, RT_I64, false, false,
                 true, NO_IC, &cls + 1, dim, fun_ptr});
-  return Add({0, address, NO_IC, IC_DEREF, ClassRawType(cls), false, false,
+  auto type = ClassRawType(cls);
+  // The class remains available for member selection and array stride.
+  if (type == RT_AGGREGATE)
+    type = static_cast<CRawType>(cls.raw_type);
+  return Add({0, address, NO_IC, IC_DEREF, type, false, false,
               true, NO_IC, &cls, nullptr, fun_ptr});
 }
 

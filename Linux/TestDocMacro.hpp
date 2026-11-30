@@ -16,11 +16,13 @@ inline void CCharacterGraphicsTest::RunDocMacro()
 
   cmd("CDoc *dm=DocNew;DocEd(dm);0;");
   key("f2");
-  const auto form = visible(wait_text("Click Here"));
-  Check(form.find("Name:") != std::string::npos &&
-            form.find("Repeat N:") != std::string::npos &&
-            form.find("SHIFT-F2 will play macro.") != std::string::npos,
-        "The macro menu lost a field or the playback hint");
+  wait([&](const Cells &cells) {
+    const auto form = visible(cells);
+    return form.find("Click Here") != std::string::npos &&
+           form.find("Name:") != std::string::npos &&
+           form.find("Repeat N:") != std::string::npos &&
+           form.find("SHIFT-F2 will play macro.") != std::string::npos;
+  }, "The macro menu lost a field or the playback hint");
   snapshot("macro-menu");
   choose("RECORD");
   wait(

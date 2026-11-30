@@ -98,6 +98,72 @@ static CBinaryOp BinaryOp(int64_t token)
 
 constexpr unsigned PRS_STK_MAX = 127;
 
+static bool PrsMemberPath(CCmpCtrl &cc, CHashClass *&cls, uint64_t &offset,
+                          uint64_t &count)
+{
+  while (cc.token == '.') {
+    if (Lex(cc) != TK_IDENT)
+      return false;
+    auto *member = MemberFind(cc.cur_str, cls);
+    if (!member)
+      return false;
+    if (cc.local_var_entry)
+      --cc.local_var_entry->use_cnt;
+    cls = member->member_class;
+    count = member->dim.total_cnt;
+    offset += member->offset;
+    Lex(cc);
+  }
+  return cc.token != TK_ERROR;
+}
+
+bool PrsSizeOf(CCmpCtrl &cc, bool offset, uint64_t &result)
+{
+  unsigned parens = 0;
+  while (Lex(cc) == '(')
+    ++parens;
+  if (cc.token != TK_IDENT)
+    return false;
+  auto *cls = PrsClass(cc);
+  uint64_t count = 1, member_offset = 0;
+  if (cc.local_var_entry && cc.htc.fun) {
+    cls = cc.local_var_entry->member_class;
+    count = cc.local_var_entry->dim.total_cnt;
+  } else if (cc.hash_entry && (cc.hash_entry->type & HTT_GLBL_VAR)) {
+    auto *var = reinterpret_cast<CHashGlblVar *>(cc.hash_entry);
+    cls = var->var_class;
+    count = var->dim.total_cnt;
+  }
+  if (!cls)
+    return false;
+  Lex(cc);
+  if (!PrsMemberPath(cc, cls, member_offset, count))
+    return false;
+  if (cc.token == '*') {
+    cls = PrsStars(cc, cls);
+    count = 1;
+  }
+  while (parens--) {
+    if (cc.token != ')')
+      return false;
+    Lex(cc);
+  }
+  if (!cls)
+    return false;
+  result = offset ? member_offset : cls->size * count;
+  return cc.token != TK_ERROR;
+}
+
+bool PrsOffsetOf(CCmpCtrl &cc, uint64_t &result)
+{
+  auto *cls = PrsClass(cc);
+  if (!cls || Lex(cc) != '.')
+    return false;
+  uint64_t count = 1;
+  result = 0;
+  return PrsMemberPath(cc, cls, result, count);
+}
+
 class CPrsStk
 {
 public:
@@ -472,49 +538,6 @@ private:
     return TypeCast(value, *cls);
   }
 
-  uint32_t SizeOf(bool offset)
-  {
-    unsigned parens = 0;
-    while (Lex(cc) == '(')
-      ++parens;
-    if (cc.token != TK_IDENT)
-      return NO_IC;
-    auto *cls = PrsClass(cc);
-    int64_t count = 1, member_offset = 0;
-    if (cc.local_var_entry && fun) {
-      cls = cc.local_var_entry->member_class;
-      count = cc.local_var_entry->dim.total_cnt;
-    } else if (cc.hash_entry && (cc.hash_entry->type & HTT_GLBL_VAR)) {
-      auto *var = reinterpret_cast<CHashGlblVar *>(cc.hash_entry);
-      cls = var->var_class;
-      count = var->dim.total_cnt;
-    }
-    if (!cls)
-      return NO_IC;
-    Lex(cc);
-    while (cc.token == '.') {
-      if (Lex(cc) != TK_IDENT)
-        return NO_IC;
-      auto *member = MemberFind(cc.cur_str, cls);
-      if (!member)
-        return NO_IC;
-      cls = member->member_class;
-      count = member->dim.total_cnt;
-      member_offset += member->offset;
-      Lex(cc);
-    }
-    if (cc.token == '*') {
-      cls = PrsStars(cc, cls);
-      count = 1;
-    }
-    while (parens--) {
-      if (cc.token != ')')
-        return NO_IC;
-      Lex(cc);
-    }
-    return cls ? Int(offset ? member_offset : cls->size * count) : NO_IC;
-  }
-
   uint32_t IncDec(uint32_t value, bool inc, bool prefix)
   {
     if (!IsLValue(value))
@@ -672,8 +695,14 @@ private:
         auto keyword = reinterpret_cast<CHashGeneric *>(hash)->user_data0;
         if (keyword == KW_DEFINED)
           return Defined();
-        if (keyword == KW_SIZEOF || keyword == KW_OFFSET)
-          return SizeOf(keyword == KW_OFFSET);
+        if (keyword == KW_SIZEOF || keyword == KW_OFFSET) {
+          uint64_t result;
+          return PrsSizeOf(cc, keyword == KW_OFFSET, result) ? Int(result) : NO_IC;
+        }
+      }
+      if (hash->type & HTT_CLASS) {
+        uint64_t result;
+        return PrsOffsetOf(cc, result) ? Int(result) : NO_IC;
       }
       if (hash->type & HTT_EXPORT_SYS_SYM) {
         auto *sym = reinterpret_cast<const CHashExport *>(hash);
@@ -711,7 +740,9 @@ private:
   {
     Lex(cc);
     const bool assignment = op.code == IC_ASSIGN || ICIsCompoundAssign(op.code);
-    if (assignment && !IsLValue(left))
+    auto *left_cls = coc.code[left].cls;
+    if (assignment && (!IsLValue(left) ||
+                       (left_cls && ClassRawType(*left_cls) == RT_AGGREGATE)))
       return Error("Invalid lval at ");
     uint32_t right = Expression(op.precedence, depth + 1);
     if (right == NO_IC)

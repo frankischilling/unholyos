@@ -438,6 +438,13 @@ Named imports keep the chosen width in their TOSB relocation records.
 The remaining assembler diagnostics include the reference's
 suggestion to use an I8 displacement when a wider branch would fit.
 
+`PrsOffsetOf` in `Compiler/PrsExp.cpp` follows the member path in
+`Compiler/PrsExp.HC` and sums byte offsets for a path such as
+`CTask.last_fun`. The assembler uses that value in data and instruction
+operands. It shares the same `sizeof` and `offset` parsing with HolyC
+expressions. `Compiler/CMisc.HC` uses a member displacement after an
+`FS:` override. The following bracket is parsed as an assembly address.
+
 `Compiler/AsmLib.cpp` implements `AsmLineLst` from
 `Compiler/AsmLib.HC`. It keeps offsets into the active source so a
 popped include cannot leave a stale line pointer. `LexPutLine` in
@@ -1580,6 +1587,14 @@ source declarations, as in `Compiler/LexLib.HC`. Each declaration is
 retained in the member list. Lookup finds the first declaration in the
 nearest class, while repeated padding fields still contribute to the
 layout of `CPCIDev` and other reference records.
+
+`PrsClassNew` gives an ordinary class the signed 64-bit raw type
+`RT_PTR`, as in `Compiler/PrsLib.HC`. Reading a class value uses
+that raw type, while member selection and array indexing use the class
+layout. In `Compiler/OptPass789A.HC`, `reg_offsets[i]>0` therefore
+compares the first eight bytes of the record as a signed integer.
+Direct assignment to an ordinary class still raises the invalid lvalue
+error.
 
 `PrsMemberMeta` in `Compiler/PrsVar.cpp` follows the class-member branch
 of `PrsVarLst` in `Compiler/PrsVar.HC`. A declaration can attach named

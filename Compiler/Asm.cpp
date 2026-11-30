@@ -362,16 +362,27 @@ private:
       if (cc.local_var_entry)
         return false;
       auto *entry = cc.hash_entry;
-      if (entry && (entry->type & HTT_GLBL_VAR) && !aot)
+      if (entry && (entry->type & HTT_CLASS)) {
+        if (!PrsOffsetOf(cc, n.addend))
+          return false;
+      } else if (entry && (entry->type & HTT_KEYWORD)) {
+        auto kw = reinterpret_cast<const CHashGeneric *>(entry)->user_data0;
+        if ((kw != KW_SIZEOF && kw != KW_OFFSET) ||
+            !PrsSizeOf(cc, kw == KW_OFFSET, n.addend))
+          return false;
+      } else if (entry && (entry->type & HTT_GLBL_VAR) && !aot) {
         return LexExpression(cc, n.addend);
-      if (entry && (entry->type & HTT_EXPORT_SYS_SYM) &&
-          (entry->type & HTF_IMM) &&
-          !(entry->type & (HTF_IMPORT | HTF_UNRESOLVED))) {
+      } else if (entry && (entry->type & HTT_EXPORT_SYS_SYM) &&
+                 (entry->type & HTF_IMM) &&
+                 !(entry->type & (HTF_IMPORT | HTF_UNRESOLVED))) {
         n.addend = reinterpret_cast<const CHashExport *>(entry)->val;
         n.c_address = true;
-      } else if (!(n.plus = Symbol(cc.cur_str)))
-        return false;
-      Lex(cc);
+        Lex(cc);
+      } else {
+        if (!(n.plus = Symbol(cc.cur_str)))
+          return false;
+        Lex(cc);
+      }
     } else
       return false;
     for (unsigned p; (p = Precedence(cc.token)) >= prec;) {
