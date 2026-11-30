@@ -153,19 +153,14 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   if (dof_flags & DOF_SIZE_MIN)
     doc->flags |= DOCF_SIZE_MIN;
   DocRecalc(*doc);
-  if (doc->flags & DOCF_SIZE_MIN) {
-    auto right = task->win_left + doc->max_x - doc->min_x + 1;
-    auto bottom = task->win_top + doc->max_y - doc->min_y + 1;
-    if (right < task->win_right)
-      WinHorzCpp(task->win_left, right, task);
-    if (bottom < task->win_bottom)
-      WinVertCpp(task->win_top, bottom, task);
-  }
   doc->flags |= DOCF_DO_FULL_REFRESH;
   DocUnlock(*doc);
   WinZBufUpdateCpp();
-  if (!(dof_flags & DOF_DONT_WINMGR_SYNC))
+  if (!(dof_flags & DOF_DONT_WINMGR_SYNC)) {
     RefreshCpp(2, true);
+    if (doc->flags & DOCF_SIZE_MIN)
+      RefreshCpp(2, true);
+  }
   uint64_t accepted;
   const bool okay = CallHolyC0Checked(
       reinterpret_cast<const uint8_t *>(ViewHC), &accepted);
@@ -185,7 +180,7 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
     task->title_src = old_title_src;
     MemCpy(task->task_title, old_title, sizeof(old_title));
   }
-  if (doc->flags & DOCF_SIZE_MIN) {
+  if (dof_flags & DOF_SIZE_MIN) {
     WinHorzCpp(old_left, old_right, task);
     WinVertCpp(old_top, old_bottom, task);
   }

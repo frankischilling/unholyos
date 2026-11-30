@@ -305,7 +305,7 @@ extern "C" CTask *TaskInitCpp(CTask *task, size_t stk_size)
   task->rsp = reinterpret_cast<uintptr_t>(task->stk + 1) + task->stk->stk_size;
 
   task->text_attr = 0xF1;
-  task->border_attr = 0x0F;
+  task->border_attr = DrvTextAttrGetCpp(':');
   task->border_src = task->title_src = 0;
   task->win_left = 1;
   task->win_right = text.cols - 2;

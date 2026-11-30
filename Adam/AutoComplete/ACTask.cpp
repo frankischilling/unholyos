@@ -48,10 +48,6 @@ static void ACDocShow()
   if (task->display_flags & DISPLAYF_SHOW)
     return;
   DocRecalc(*doc);
-  auto right = task->win_left + doc->max_x - doc->min_x;
-  auto bottom = task->win_top + doc->max_y - doc->min_y;
-  WinHorzCpp(task->win_left, right < TEXT_COLS - 2 ? right : TEXT_COLS - 2, task);
-  WinVertCpp(task->win_top, bottom < TEXT_ROWS - 2 ? bottom : TEXT_ROWS - 2, task);
   task->display_flags |= DISPLAYF_SHOW;
   WinZBufUpdateCpp();
 }

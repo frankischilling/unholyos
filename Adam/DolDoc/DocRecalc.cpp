@@ -353,10 +353,14 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   int64_t num_entries = 0;
   bool more = false;
   int64_t right_margin = task ? task->win_width - 1 : 0;
-  const bool same_win = task && doc.old_win_left == task->win_left &&
-                        doc.old_win_right == task->win_right &&
-                        doc.old_win_top == task->win_top &&
-                        doc.old_win_bottom == task->win_bottom &&
+  const int64_t win_left = task ? task->win_left : 0;
+  const int64_t win_right = task ? task->win_right : 0;
+  const int64_t win_top = task ? task->win_top : 0;
+  const int64_t win_bottom = task ? task->win_bottom : 0;
+  const bool same_win = task && doc.old_win_left == win_left &&
+                        doc.old_win_right == win_right &&
+                        doc.old_win_top == win_top &&
+                        doc.old_win_bottom == win_bottom &&
                         doc.old_cur_entry == doc.cur_entry &&
                         doc.old_cur_col == doc.cur_col;
   doc.flags &= ~(DOCF_BWD_MOVEMENT | DOCF_WORD_WRAP);
@@ -717,6 +721,17 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     head.y = y;
     head.page_line_num = page_line;
     MemCpy(&head.settings, &settings, sizeof(settings));
+    if (task && (doc.flags & DOCF_SIZE_MIN)) {
+      const int64_t border = !(task->display_flags & DISPLAYF_NO_BORDER);
+      const int64_t left = win_left < border ? border : win_left;
+      const int64_t top = win_top < border ? border : win_top;
+      const int64_t right = left + doc.max_x - doc.min_x;
+      const int64_t bottom = top + doc.max_y - doc.min_y;
+      const int64_t max_right = TEXT_COLS - 1 - border;
+      const int64_t max_bottom = TEXT_ROWS - 1 - border;
+      WinHorzCpp(left, right < max_right ? right : max_right, task);
+      WinVertCpp(top, bottom < max_bottom ? bottom : max_bottom, task);
+    }
     if (find_cursor) {
       doc.cur_entry = best_entry;
       doc.cur_col = best_col;
@@ -729,10 +744,10 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     if (has_cursor && task)
       DocRecalcCursor(doc, *task, screen);
     if (task) {
-      doc.old_win_left = task->win_left;
-      doc.old_win_right = task->win_right;
-      doc.old_win_top = task->win_top;
-      doc.old_win_bottom = task->win_bottom;
+      doc.old_win_left = win_left;
+      doc.old_win_right = win_right;
+      doc.old_win_top = win_top;
+      doc.old_win_bottom = win_bottom;
       doc.old_cur_entry = doc.cur_entry;
       doc.old_cur_col = doc.cur_col;
     }
