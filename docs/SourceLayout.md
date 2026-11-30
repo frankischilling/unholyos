@@ -1313,6 +1313,11 @@ full filesystem exception parity, or Unicode support. FAT32 mutations
 require an explicitly writable ATA device; the normal mount policy is
 unchanged.
 
+An explicit `BlkDevAdd` call with `whole_drv` creates the initial raw
+drive record that `DskPrt.HC` expects. It probes ATA sector zero and
+exposes the device's capacity after `drv_offset` without requiring a
+partition table. Reinitialization checks that this range still fits.
+
 `DskFmt.cpp` follows `DskFmt.HC` for `Fmt` and partition type updates.
 `FAT32Fmt` in `FileSysFAT.cpp` uses the pinned sector-per-cluster
 thresholds, boot record, FSInfo signatures, two FAT copies, and root

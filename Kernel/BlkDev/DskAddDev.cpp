@@ -197,7 +197,7 @@ static bool ATAInitPartition(CDrv &dv,uint8_t type)
 
 static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
 {
-  if (whole_drv || bd->first_drv_let<'C' || bd->first_drv_let>'L' ||
+  if (bd->first_drv_let<'C' || bd->first_drv_let>'L' ||
       !bd->base0 || bd->unit>1)
     return 0;
   CBlkDev device;
@@ -207,12 +207,22 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
   device.bd_signature=BD_SIGNATURE_VAL;
   CATAPartition parts[DRVS_NUM];
   size_t count;
-  ATAPartitions(device,parts,count);
+  if (whole_drv) {
+    // The reference tests sector zero even when no MBR has been written.
+    uint8_t sector[BLK_SIZE];
+    if (device.drv_offset<0 || device.drv_offset>device.max_blk ||
+        !ATAReadBytes(device,sector,0,sizeof(sector)))
+      return 0;
+    parts[0]={0,uint64_t(device.drv_offset),0,
+              uint32_t(device.max_blk+1-device.drv_offset),0,MBR_PT_REDSEA};
+    count=1;
+  } else
+    ATAPartitions(device,parts,count);
   int64_t res=0;
   char letter=device.first_drv_let;
   for (size_t i=0;i<count;i++) {
     const auto &part=parts[i];
-    if (prt_num>=0 && part.prt_num!=uint64_t(prt_num))
+    if (!whole_drv && prt_num>=0 && part.prt_num!=uint64_t(prt_num))
       continue;
     while (letter<='L' && (MountedDrive(letter) ||
            blkdev.drvs[letter-'A'].dv_signature==DRV_SIGNATURE_VAL))
@@ -225,7 +235,9 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv)
     drive.size=part.size;
     drive.prt_num=part.prt_num;
     drive.drv_let=letter;
-    if (!ATAInitPartition(drive,part.type))
+    if (whole_drv)
+      drive.fs_type=FSt_REDSEA;
+    else if (!ATAInitPartition(drive,part.type))
       continue;
     auto &target=blkdev.drvs[letter-'A'];
     {
