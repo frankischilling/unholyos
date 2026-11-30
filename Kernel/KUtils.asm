@@ -3,6 +3,7 @@
 GLOBAL CPUStructInit,TaskInit,SET_GS_BASE,SET_FS_BASE,_RET,CallModuleMain,CallHolyC0,CallHolyC2
 GLOBAL _MEMCPY,_MEMSET,_MEMSET_U16,_MEMSET_U32,_MEMSET_I64,_MEMCMP,_BEQU,_CALL,_CLAMP_I64
 GLOBAL _LBEQU
+GLOBAL _CALL_IND,_CALLEXTNUM,_CALLEXTSTR
 GLOBAL _BIT_FIELD_OR_U32,_BIT_FIELD_EXT_U32
 GLOBAL memcpy,memset
 GLOBAL _MALLOC,_FREE,_MSIZE,_MSIZE2,_MHEAP_CTRL,CAllocHC,MAllocIdentHC
@@ -363,6 +364,7 @@ EXTERN StrNewCpp,AStrNewCpp,StrCpyCpp,StrCmpCpp,StrIMatchCpp,StrOccCpp
 EXTERN Spaces2TabsCpp,StrUtilCpp,StrFirstOccCpp,StrFirstRemCpp,StrLastOccCpp,StrLastRemCpp
 EXTERN StrFindCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilCpp
 EXTERN HashAddCpp,HashAddAfterCpp,HashFindCpp,HashSingleTableFindCpp
+EXTERN ext
 EXTERN HashRemDelCpp,HashValCpp,HashDelCpp,HashTableDelCpp,HashSrcFileSetCpp,SysSymImportsResolveCpp
 EXTERN HashPublicCpp
 EXTERN HashGenericAddCpp,FramePtrCpp,FramePtrAddCpp,FramePtrSetCpp,FramePtrDelCpp
@@ -1647,6 +1649,61 @@ _CALL:
 .done:
 	POP	RBP
 	RET	8
+
+_CALL_IND:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RSI
+	PUSH	RDI
+	MOV	RDX,[RBP+16]
+	JMP	CallExtArgs
+
+_CALLEXTNUM:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RSI
+	PUSH	RDI
+	MOV	RDX,[RBP+16]
+	MOV	RAX,[REL ext]
+	MOV	RDX,[RAX+RDX*8]
+	JMP	CallExtArgs
+
+_CALLEXTSTR:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RSI
+	PUSH	RDI
+	PUSH	1
+	PUSH	HTT_FUN|HTT_EXPORT_SYS_SYM
+	PUSH	QWORD [FS:CTask_HASH_TABLE]
+	PUSH	QWORD [RBP+16]
+	CALL	_HASH_FIND
+	MOV	RDX,RAX
+	TEST	RAX,RAX
+	JZ	CallExtArgs
+	TEST	DWORD [RAX+CHash_TYPE],HTT_FUN
+	JZ	.export
+	MOV	RDX,[RAX+CHashFun_EXE_ADDR]
+	JMP	CallExtArgs
+.export:
+	MOV	RDX,[RAX+CHashExport_VAL]
+
+CallExtArgs:
+	XOR	EAX,EAX
+	TEST	RDX,RDX
+	JZ	.done
+	MOV	RCX,[RBP+24]		; argc
+	LEA	RSI,[RBP+32]		; argv
+	SHL	RCX,3
+	SUB	RSP,RCX
+	MOV	RDI,RSP
+	REP MOVSB
+	CALL	RDX			; Target removes its arguments.
+.done:
+	POP	RDI
+	POP	RSI
+	POP	RBP
+	RET				; Caller removes the variadic frame.
 
 _BIT_FIELD_OR_U32:
 	PUSH	RBP
