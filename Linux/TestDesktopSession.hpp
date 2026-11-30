@@ -207,6 +207,16 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     return;
   }
   if (desktop == CDesktopTest::UserTerminal) {
+    cmd(R"(Free(GetStr("First cursor line\nSecond cursor line\n"));)");
+    wait_text("Second cursor line ");
+    key("up");
+    key("up");
+    type("x");
+    wait_text("xFirst cursor line");
+    key("end");
+    key("ret");
+    std::cout<<"Up Arrow moved through earlier terminal lines\n";
+
     enter_setup("CTask *ut;");
     enter_setup(R"("UTADDR %X %X %X\n",&sys_focus_task,&ut,Fs;)");
     const auto addr = addresses("UTADDR ");

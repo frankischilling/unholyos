@@ -817,6 +817,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"ClipCopy", U0, FF_RET1, {{"doc", DocPtr}}},
       {"ClipCut", U0, FF_RET1, {{"doc", DocPtr}}},
       {"ClipPaste", U0, FF_RET1, {{"doc", DocPtr}}},
+      {"EdLineUp", U0, FF_RET1, {{"doc", DocPtr}, {"sc", I64, true, uint64_t(INT64_MIN)}}},
       {"EdLineDown", U0, FF_RET1, {{"doc", DocPtr}, {"sc", I64, true, uint64_t(INT64_MIN)}}},
       {"EdCurU8", I64, FF_RET1, {{"doc", DocPtr}}},
       {"EdCursorLeft", U0, FF_RET1, {{"doc", DocPtr}, {"sc", I64, true, uint64_t(INT64_MIN)}}},

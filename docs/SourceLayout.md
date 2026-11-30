@@ -1206,6 +1206,11 @@ the control in the desktop task's queue. A click reaches it only where a
 foreground window leaves the desktop uncovered.
 `Adam/Gr/GrTextBase.asm` clips and writes text cells.
 `Adam/Gr/GrTextBase.cpp` fills rectangles and draws the original CP437 frame.
+`Adam/Gr/GrInitB.cpp` builds the byte masks and repeated colors from
+`GrSetUpTables`. `GrUpdateTextFG` in `Adam/Gr/GrScrn.cpp` passes visible
+glyphs to `Adam/Gr/GrAsm.asm::GrRopEquU8NoClipping`. It blends eight
+pixels at a time as in `Adam/Gr/GrAsm.HC`, retaining the background under
+unset bits and the existing panning and clipping rules.
 
 `Adam/DolDoc/DocDblBuf.cpp` provides the task's put, display, and border
 document accessors. `DocRecalcLib.cpp` draws the display and border
@@ -1218,6 +1223,12 @@ scrollbar requests. `WinMgrSleep` measures the frame rate for the full-pass
 interval. `DOCF_DO_FULL_REFRESH` and `DOCF_BWD_MOVEMENT` override that
 interval. A document locked by another task is retried on a later refresh
 in the cooperative bootstrap.
+
+`Adam/DolDoc/DocChar.cpp::EdLineUp` follows the backward entry scan in
+`Adam/DolDoc/DocChar.HC` and exposes the same HolyC call.
+`DocPutKey` uses it for Up and Shift+Up. Ctrl+Up follows the reference
+Home path. `DocRecalc` keeps the cursor after the prompt marker when
+movement lands in the prompt prefix on an earlier command line.
 
 `RECALCt_FIND_CURSOR` finds the closest cell in the laid-out text and
 updates the document cursor. `Adam/WinMgr.cpp` finds the top visible
