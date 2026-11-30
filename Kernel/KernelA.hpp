@@ -1062,7 +1062,7 @@ constexpr uint16_t FF_ARGPOP = 1 << 10, FF_NOARGPOP = 1 << 11,
                    FF_RET1 = 1 << 15;
 constexpr uint16_t MLF_DFT_AVAILABLE = 1, MLF_LASTCLASS = 2,
                    MLF_STR_DFT_AVAILABLE = 4, MLF_FUN = 8,
-                   MLF_DOT_DOT_DOT = 16, MLF_STATIC = 64;
+                   MLF_DOT_DOT_DOT = 16, MLF_NO_UNUSED_WARN = 32, MLF_STATIC = 64;
 
 inline bool FunPopsArgs(const CHashFun &fun)
 {

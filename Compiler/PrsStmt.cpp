@@ -813,7 +813,6 @@ static bool PrsFunDecl(CCmpCtrl &cc, CHashFun &fun, const CPrsDecl &decl,
     auto *prior = HashSingleTableFind(sym.hash.str, table, HTT_FUN);
     if (!decl.alias && prior && !(prior->type & (HTF_IMPORT | HTF_UNRESOLVED))) {
       HashDel(&sym.hash);
-      Lex(cc);
       return true;
     }
     const char *name = decl.alias ? decl.alias : sym.hash.str;
@@ -840,7 +839,6 @@ static bool PrsFunDecl(CCmpCtrl &cc, CHashFun &fun, const CPrsDecl &decl,
     }
   }
   HashAdd(&sym.hash, table);
-  Lex(cc);
   return true;
 }
 
@@ -900,11 +898,10 @@ static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
     HashDel(&symbol.hash);
     return false;
   }
-  Lex(cc);
   if (fun->arg_cnt && 8 * fun->arg_cnt <= INT16_MAX &&
       !(fun->cls.flags & FF_DOT_DOT_DOT))
     fun->cls.flags |= FF_RET1;
-  if (cc.token != (decl.mode >= 0 ? ';' : '{')) {
+  if (decl.mode < 0 && Lex(cc) != '{') {
     HashDel(&symbol.hash);
     return false;
   }
@@ -918,8 +915,11 @@ static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
       PrsFunHeader(cc, *fun, *header);
   }
   if (decl.mode >= 0) {
-    if (PrsFunDecl(cc, *fun, decl, aot))
+    if (PrsFunDecl(cc, *fun, decl, aot)) {
+      if (Lex(cc) == ';')
+        Lex(cc);
       return true;
+    }
     HashDel(&symbol.hash);
     return false;
   }

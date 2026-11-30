@@ -157,12 +157,19 @@ static bool PrsDotDotDot(CCmpCtrl &cc, CHashFun &fun, int8_t reg)
   return true;
 }
 
+static bool PrsArgEnd(int64_t token)
+{
+  return token == ')' || token == ',' || token == ';';
+}
+
 bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth)
 {
   Lex(cc); // Skip '('.
-  if (cc.token == ')')
-    return true;
-  do {
+  for (;;) {
+    while (cc.token == ';')
+      Lex(cc);
+    if (cc.token == ')')
+      return true;
     CPrsDeclarator decl;
     if (!PrsReg(cc, decl.reg))
       return false;
@@ -175,14 +182,9 @@ bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth)
     if (!PrsType(cc, *base, decl, 0, true, depth) ||
         !TypeSize(ClassRawType(*decl.cls)) || fun.arg_cnt >= UINT16_MAX / 8)
       return false;
-    if (!decl.name && (cc.token == ',' || cc.token == ')')) {
-      auto *name = StrNew("_anon_0000", CurrentTask()->data_heap);
-      if (!name)
-        return false;
-      for (unsigned i = 0; i < 4; ++i)
-        name[9 - i] = "0123456789abcdef"[(fun.arg_cnt >> (4 * i)) & 15];
-      decl.name = name;
-    }
+    bool anonymous = !decl.name;
+    if (anonymous && PrsArgEnd(cc.token))
+      decl.name = StrNew("_anon_", CurrentTask()->data_heap);
     if (!decl.name)
       return false;
     auto *member =
@@ -190,6 +192,8 @@ bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth)
     if (!member)
       return false;
     decl.Bind(*member);
+    if (anonymous)
+      member->flags |= MLF_NO_UNUSED_WARN;
     member->size = 8;
     ++fun.arg_cnt;
     if (cc.token == '=') {
@@ -208,7 +212,7 @@ bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth)
         member->flags |= MLF_STR_DFT_AVAILABLE;
       } else {
         auto *machine = LexTypedExpression2Bin(cc, ClassRawType(*decl.cls));
-        if (!machine || (cc.token != ')' && cc.token != ',')) {
+        if (!machine || !PrsArgEnd(cc.token)) {
           Free(machine);
           return false;
         }
@@ -217,16 +221,14 @@ bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth)
         if (!okay)
           return false;
       }
-      if (cc.token != ')' && cc.token != ',')
-        return false;
       member->flags |= MLF_DFT_AVAILABLE;
     }
+    if (!PrsArgEnd(cc.token))
+      return false;
     if (cc.token == ')')
       return true;
-    if (cc.token != ',')
-      return false;
     Lex(cc);
-  } while (true);
+  }
 }
 
 bool PrsMemberMeta(CCmpCtrl &cc, CMemberLst &member)

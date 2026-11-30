@@ -190,7 +190,11 @@ const CTextProbe function_records_probes[]{
     {"function-records", "/FunctionRecordsProbe.HC", "", "FR heaps ", "FR DONE",
      function_records_source_output},
     {"function-records-aot", "/FunctionRecordsProbe.BIN.Z", "", "FR heaps ",
-     "FR DONE", function_records_module_output}};
+     "FR DONE", function_records_module_output},
+    {"parameter-separators", "/ParameterSeparatorProbe.HC", "", "Parameter separators ",
+     "DONE", "Parameter separators 7F DONE\n", {}, true},
+    {"parameter-separators-aot", "/ParameterSeparatorProbe.BIN.Z", "",
+     "Parameter separators ", "DONE", "Parameter separators 7F DONE\n", {}, true}};
 const std::string function_records_aot_output =
     function_records_module_output +
     "FR AOT compile 0\nFR AOT load 1\nFR AOT DONE\n";
