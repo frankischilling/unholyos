@@ -1466,6 +1466,8 @@ int main(int argc, char **argv)
                               "FramePtrProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ProcessorIntrinsicProbe.HC",
                               "ProcessorIntrinsicProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ScalarDerefProbe.HC",
+                              "ScalarDerefProbe.HC");
       }
       if (function_records_probe && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ParameterSeparatorProbe.HC",

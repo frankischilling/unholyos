@@ -216,7 +216,9 @@ constexpr CTextProbe frame_ptr_probes[]{
     {"frame-ptr", "/FramePtrProbe.HC", "/FramePtrProbe.BIN.Z",
      "Frame pointers ", "Frame pointers 3FF", "Frame pointers 3FF\n"},
     {"processor-intrinsics", "/ProcessorIntrinsicProbe.HC", "/ProcessorIntrinsicProbe.BIN.Z",
-     "Processor intrinsics ", "DONE", "Processor intrinsics 7FF DONE\n"}};
+     "Processor intrinsics ", "DONE", "Processor intrinsics 7FF DONE\n"},
+    {"scalar-deref", "/ScalarDerefProbe.HC", "/ScalarDerefProbe.BIN.Z",
+     "Scalar dereference ", "DONE", "Scalar dereference 3F DONE\n"}};
 
 constexpr CTextProbe list_utilities_probes[]{
     {"list-utilities", "/ListUtilitiesProbe.HC", "", "LU linked ", "LU DONE",
