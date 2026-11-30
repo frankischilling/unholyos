@@ -245,7 +245,8 @@ INS_REG_PROBE := Linux/Fixtures/InsRegProbe.HC
 INS_REG_TEST_ISO := $(BUILD)/ins-reg-test.iso
 STARTUP_EXEC_PROBE := Linux/Fixtures/StartupExecProbe.HC
 STARTUP_EXEC_TEST_ISO := $(BUILD)/startup-exec-test.iso
-UASM_PROBES := $(addprefix Linux/Fixtures/,UAsmProbe.HC UAsmNativeProbe.HC UAsmOrderProbe.HC UAsmListingProbe.HC UAsmOperandProbe.HC FunRepProbe.HC)
+ASM_DATA_LIST_PROBE := Linux/Fixtures/AsmDataListProbe.HC
+UASM_PROBES := $(addprefix Linux/Fixtures/,UAsmProbe.HC UAsmNativeProbe.HC UAsmOrderProbe.HC UAsmListingProbe.HC UAsmOperandProbe.HC FunRepProbe.HC) $(ASM_DATA_LIST_PROBE)
 UASM_TEST_ISO := $(BUILD)/uasm-test.iso
 UASM_AOT_PROBE := Linux/Fixtures/UAsmAOTProbe.HC
 UASM_AOT_TEST_ISO := $(BUILD)/uasm-aot-test.iso
@@ -845,7 +846,7 @@ $(UASM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(UASM_PROBES) 
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(UASM_PROBES))
 
 $(UASM_AOT_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(UASM_PROBES) $(UASM_AOT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file Linux/Fixtures/UAsmProbe.HC --file $(UASM_AOT_PROBE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file Linux/Fixtures/UAsmProbe.HC --file $(ASM_DATA_LIST_PROBE) --file $(UASM_AOT_PROBE)
 
 $(NESTED_REDSEA_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(NESTED_REDSEA_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(NESTED_REDSEA_PROBES))

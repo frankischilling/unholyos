@@ -1693,6 +1693,7 @@ void BootProbe()
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmAOTProbe.HC");
     else {
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmProbe.HC");
+      BootFileProgramReport(*adam_task->cur_dv,"/AsmDataListProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmNativeProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmOrderProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmListingProbe.HC");

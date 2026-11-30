@@ -428,10 +428,13 @@ constexpr CTextProbe uasm_probes[]{
      "UAsm probe FFF\n",{},true},
     {"uasm-native","/UAsmNativeProbe.HC","","UAsm native ","UAsm native ",
      "UAsm native 3F\n",{},true},
+    {"asm-data-list","/AsmDataListProbe.HC","","Asm data list ","DONE",
+     "Asm data list 3F DONE\n",{},true},
     uasm_order_probe,uasm_listing_probe,uasm_operand_probe,uasm_funrep_probe};
 constexpr CTextProbe uasm_aot_probes[]{
-    {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","UAsm AOT load ",
-     "UAsm AOT compile 0\nUAsm probe FFF\nUAsm AOT load 1\n",{},true}};
+    {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","Asm data AOT load ",
+     "UAsm AOT compile 0\nUAsm probe FFF\nUAsm AOT load 1\n"
+     "Asm data AOT compile 0\nAsm data list 3F DONE\nAsm data AOT load 1\n",{},true}};
 
 constexpr CTextProbe storage_services_probes[]{
     {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
