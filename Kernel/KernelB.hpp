@@ -254,6 +254,8 @@ extern CDate local_time_offset;
 extern uint16_t mon_start_days1[12], mon_start_days2[12];
 extern "C" uint64_t Pow10I64Cpp(int64_t exponent);
 extern "C" uint64_t IsRawCpp();
+extern "C" bool EdLiteCpp(const char *filename, int64_t num, int64_t edf_dof_flags);
+bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags);
 extern "C" int64_t *TaskRegAddr(CTask *task,int64_t reg_num);
 extern "C" uint64_t RawCpp(uint8_t enabled);
 extern "C" uint64_t DbgModeCpp(uint8_t enabled);

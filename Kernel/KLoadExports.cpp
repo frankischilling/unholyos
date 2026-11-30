@@ -260,7 +260,7 @@ void ScanCharHC(),ScanKeyHC(),GetKeyHC(),GetCharHC();
 void _HASH_REM_DEL(), SysSymImportsResolveHC(), LoadPass2HC(), LoadHC();
 void DocNewHC(), DocRstHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC(),
     DocWriteHC();
-void DocReadHC(), DocTypeHC(), TypeHC(), Doc2TXTHC(), ToTXTHC();
+void DocReadHC(), DocTypeHC(), TypeHC(), Doc2TXTHC(), ToTXTHC(), ToDolDocHC();
 void KeyMapHC(),TipOfDayHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
 void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineDownHC();
@@ -279,6 +279,7 @@ void BibleDocHC(), BibleViewHC();
 void GodDoodleSpriteHC(), GodDoodleHC();
 void WhoHC(), HashDepthRepHC(), DocHelpIdxHC(), PopUpHelpIndexHC(), MapFileLoadHC();
 void FunSegFindHC(), SrcLineNumHC(), SrcFileNameHC(), SrcEdLinkHC();
+void EHC(), ManHC(), EdLiteHC(), FixHC();
 void RegDftHC(), RegExeHC(), RegWriteHC(), RegCntHC(), RegAppendHC(), AdamHC();
 void InsRegHC(), InsReregHC(), InsUnregHC();
 void AOnceFlushHC(), OnceFlushHC(), AOnceHC(), OnceHC(), AOnceDrvHC(),
@@ -1225,7 +1226,11 @@ bool LoadKernel(CTask &task)
       {"SrcFileName", reinterpret_cast<uintptr_t>(SrcFileNameHC)},
       {"SrcEdLink", reinterpret_cast<uintptr_t>(SrcEdLinkHC)},
       {"PutSrcLink", reinterpret_cast<uintptr_t>(PutSrcLinkHC)},
+      {"E", reinterpret_cast<uintptr_t>(EHC)},
+      {"Man", reinterpret_cast<uintptr_t>(ManHC)},
+      {"EdLite", reinterpret_cast<uintptr_t>(EdLiteHC)},
       {"FixSet", reinterpret_cast<uintptr_t>(FixSetHC)},
+      {"Fix", reinterpret_cast<uintptr_t>(FixHC)},
       {"AdamErr", reinterpret_cast<uintptr_t>(AdamErrHC)},
       {"DefineLoad", reinterpret_cast<uintptr_t>(DefineLoadHC)},
       {"DefineLstLoad", reinterpret_cast<uintptr_t>(DefineLstLoadHC)},
@@ -1332,6 +1337,7 @@ bool LoadKernel(CTask &task)
       {"DocRead", reinterpret_cast<uintptr_t>(DocReadHC)},
       {"Doc2TXT", reinterpret_cast<uintptr_t>(Doc2TXTHC)},
       {"ToTXT", reinterpret_cast<uintptr_t>(ToTXTHC)},
+      {"ToDolDoc", reinterpret_cast<uintptr_t>(ToDolDocHC)},
       {"DocCut", reinterpret_cast<uintptr_t>(DocCutHC)},
       {"DocCopy", reinterpret_cast<uintptr_t>(DocCopyHC)},
       {"DocInsDoc", reinterpret_cast<uintptr_t>(DocInsDocHC)},

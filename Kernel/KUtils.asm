@@ -139,7 +139,7 @@ GLOBAL PutCharsHC,IsRawHC,DefineLstLoadHC,DefineSubHC,DefineMatchHC
 GLOBAL DefineHC,DefineLoadHC,DefineCntHC,DefinePrintHC
 GLOBAL Color2StrHC,Str2ColorU16HC,Str2ColorU32HC
 GLOBAL DocNewHC,DocRstHC,DocDelHC,DocLoadHC,DocSizeHC,DocSaveHC,DocWriteHC
-GLOBAL DocReadHC,DocTypeHC,TypeHC,Doc2TXTHC,ToTXTHC
+GLOBAL DocReadHC,DocTypeHC,TypeHC,Doc2TXTHC,ToTXTHC,ToDolDocHC
 GLOBAL KeyMapHC,TipOfDayHC
 GLOBAL DocCutHC,DocCopyHC,DocTreeFindHC,DocTreeFFindHC,DocTreeMakeHC
 GLOBAL DocInsDocHC,ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC,EdLineDownHC
@@ -155,6 +155,7 @@ GLOBAL BibleDocHC,BibleViewHC,CtrlAltBHC
 GLOBAL GodDoodleSpriteHC,GodDoodleHC,GodDoodleDrawHC,GodDoodleRunHC
 GLOBAL WhoHC,HashDepthRepHC,DocHelpIdxHC,PopUpHelpIndexHC,MapFileLoadHC
 GLOBAL FunSegFindHC,SrcLineNumHC,SrcFileNameHC,SrcEdLinkHC
+GLOBAL EHC,ManHC,EdLiteHC,FixHC
 GLOBAL RegDftHC,RegExeHC,RegWriteHC,RegCntHC,RegAppendHC,AdamHC
 GLOBAL OneTimePopUpHC,RegOneTimePopUpHC,PopUpHC,PopUpPrintHC,SrvCmdLineHC
 GLOBAL InsRegHC,InsReregHC,InsUnregHC
@@ -496,7 +497,7 @@ EXTERN PutCharsCpp,PutS,PutHexCpp,IsRawCpp,DefineLstLoadCpp,DefineSubCpp,DefineM
 EXTERN DefineCpp,DefineLoadCpp,DefineCntCpp,DefinePrintCpp
 EXTERN Color2StrCpp,Str2ColorU16Cpp,Str2ColorU32Cpp
 EXTERN DocNewCpp,DocRstCpp,DocDelCpp,DocLoadCpp,DocSizeCpp,DocSaveCpp,DocWriteCpp
-EXTERN DocReadCpp,DocTypeCpp,TypeCpp,Doc2TXTCpp,ToTXTCpp
+EXTERN DocReadCpp,DocTypeCpp,TypeCpp,Doc2TXTCpp,ToTXTCpp,ToDolDocCpp
 EXTERN KeyMapCpp,TipOfDayCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
 EXTERN DocInsDocCpp,ClipDelCpp,ClipCopyCpp,ClipCutCpp,ClipPasteCpp,EdLineDownCpp
@@ -558,6 +559,7 @@ EXTERN ExeCmdLineCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
 EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp
+EXTERN ECpp,ManCpp,EdLiteCpp,FixCpp
 EXTERN tSCpp,TimeCal,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN EndianU16Cpp,EndianU32Cpp,EndianI64Cpp
 EXTERN BlinkCpp
@@ -1282,6 +1284,7 @@ HOLYC_CPP DocWriteHC,DocWriteCpp,2
 HOLYC_CPP DocReadHC,DocReadCpp,2
 HOLYC_CPP Doc2TXTHC,Doc2TXTCpp,1
 HOLYC_CPP ToTXTHC,ToTXTCpp,3
+HOLYC_CPP ToDolDocHC,ToDolDocCpp,2
 HOLYC_CPP DocCutHC,DocCutCpp,3
 HOLYC_CPP DocCopyHC,DocCopyCpp,3
 HOLYC_CPP DocInsDocHC,DocInsDocCpp,2
@@ -1444,7 +1447,11 @@ HOLYC_CPP SrcLineNumHC,SrcLineNumCpp,2
 HOLYC_CPP SrcFileNameHC,SrcFileNameCpp,3
 HOLYC_CPP SrcEdLinkHC,SrcEdLink,3
 HOLYC_CPP PutSrcLinkHC,PutSrcLinkCpp,3
+HOLYC_CPP EHC,ECpp,3,1
+HOLYC_CPP ManHC,ManCpp,2,1
+HOLYC_CPP EdLiteHC,EdLiteCpp,3,1
 HOLYC_CPP FixSetHC,FixSetCpp,2
+HOLYC_CPP FixHC,FixCpp,1,1
 HOLYC_PRINT AdamHC,AdamCpp,1
 HOLYC_CPP PopUpHC,PopUpCpp,3
 HOLYC_PRINT PopUpPrintHC,PopUpPrintCpp,1

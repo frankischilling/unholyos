@@ -1,4 +1,5 @@
 #include "KernelB.hpp"
+#include "../Adam/DolDoc/DolDoc.hpp"
 
 static bool HasLower(const char *name)
 {
@@ -303,4 +304,30 @@ extern "C" uint64_t PutSrcLinkCpp(uintptr_t addr, int64_t count, char *buf)
     Free(link);
   }
   return 1;
+}
+
+extern "C" bool ECpp(uintptr_t addr, int64_t cnt, int64_t edf_dof_flags)
+{
+  auto *st = SrcEdLink(addr, cnt);
+  if (!st)
+    return false;
+  const bool res = IsRawCpp() ? EdLiteFileLine(st, edf_dof_flags)
+                              : EdCpp(st, edf_dof_flags);
+  Free(st);
+  return res;
+}
+
+extern "C" bool ManCpp(const char *st, int64_t edf_dof_flags)
+{
+  if (!st)
+    return false;
+  if (IsRawCpp()) {
+    auto *sym = HashSourceSymbol(HashFind(st, CurrentTask()->hash_table, HTG_SRC_SYM));
+    return sym && sym->src_link && EdLiteFileLine(sym->src_link, edf_dof_flags);
+  }
+  const uint64_t arg = reinterpret_cast<uintptr_t>(st);
+  auto *st2 = MStrPrintCpp("MN:%s", 1, &arg);
+  const bool res = st2 && EdCpp(st2, edf_dof_flags);
+  Free(st2);
+  return res;
 }
