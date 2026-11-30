@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   qemu-clang:
     runs-on: ubuntu-24.04
@@ -12,4 +16,4 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: sudo apt-get update
       - run: sudo apt-get install -y clang-20 nasm qemu-system-x86
-      - run: make -j2 test CXX=clang++-20 HOSTCXX=clang++-20
+      - run: make -j4 --output-sync=target test CXX=clang++-20 HOSTCXX=clang++-20

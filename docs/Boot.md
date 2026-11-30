@@ -3,13 +3,18 @@
 Build on Linux with GNU Make, a C++20 compiler with an x86-64 ELF target, GNU binutils, and NASM. Use QEMU to run the disc. On Windows, run the build in Ubuntu under WSL and use native QEMU to open the VM window.
 
 ```sh
-make -j2 test
+make -j4 --output-sync=target test
 qemu-system-x86_64 -machine pc -cpu qemu64 -m 512 -boot d -cdrom build/unholyos.iso -serial stdio
 ```
 
 The C++20 host tools build the RedSea image and check it against the kernel built by Make. The test starts fresh PC VMs with 512 MiB, 3 GiB, and 4.5 GiB of RAM. It checks the RedSea boot records, the BIOS handoff, the long-mode registers, the code and data pools, the bootstrap CPU record, Adam's heap and stack, the 32-bit device ranges, the 4 GiB uncached alias, the second-stage interrupt gates, PIT ticks, and the 640×480 framebuffer. It checks PCI reads and boot clock setup on PC, Q35, and PC with HPET disabled. On PC, the guest mounts the DVD, locates `/0000Boot/0000Kernel.BIN.C`, and reports the file's checksum. The test checks the checksum against the build and runs with the DVD attached to either unit on the secondary IDE channel. When Q35 boots from its default AHCI controller, the kernel reports that it could not mount the DVD. With Clang installed, select it with `Makefile` overrides `CXX=clang++ HOSTCXX=clang++`. The window displays `UnholyOS kernel entered in 64-bit mode`.
 
 `make test` also builds `build/unholyos-startup-test.iso` with the original `StartOS.HC.Z`, compiler fixtures, and eleven TOSB module fixtures. The guest asks for `/StartOS.HC` through `FileRead` and reports the length and checksum of the expanded bytes. At 512 MiB, 3 GiB, and 4.5 GiB, the test scans the lexer fixtures, compiles and runs scalar HolyC expressions and functions, compiles and runs the original `Demo/Print.HC` from source, and runs the compiled modules from the RedSea DVD. `build/unholyos.iso` is the standard boot image.
+
+The GCC and Clang CI jobs each run `make -j4 --output-sync=target test`.
+The three startup memory sizes run as separate Make targets so a long boot
+can overlap other tests. To rerun the 512 MiB startup and guest-built ISO
+checks on their own, use `make test-boot-startup-512`.
 
 The [kernel source structure verification](SourceStructureVerification.md)
 records the build and boot checks for the extraction of guest probes from

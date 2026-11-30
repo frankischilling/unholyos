@@ -368,6 +368,13 @@ $(ISO) $(foreach target,$(filter %_ISO,$(.VARIABLES)),$($(target))): $(ADAM_STAR
 .PHONY: test-function-records
 all: $(ISO)
 
+STARTUP_BOOT_TESTS := test-boot-startup-512 test-boot-startup-3072 test-boot-startup-4608
+
+# Start the longest boot and desktop tests before the smaller probes.
+test: $(STARTUP_BOOT_TESTS) test-boot test-boot-database test-boot-database-persistent \
+	test-boot-demos test-boot-graphics test-boot-music test-compiler-failures \
+	test-boot-storage test-boot-tools test-break
+
 $(LOADER): Adam/Opt/Boot/BootDVD.asm Kernel/KernelA.inc
 	mkdir -p $(@D)
 	$(NASM) -f bin -o $@ $<
@@ -1411,10 +1418,25 @@ test-ata-recovery: $(ATA_TEST_ISO) $(FAT_DISK) $(BOOT_TEST)
 
 test: test-ata-recovery
 
-test: $(ISO) $(BOOT_TEST) $(COMPRESS_TEST) $(STR_COMPARE_TEST) $(STARTUP_TEST_ISO) $(FAT_TEST_ISO) $(FAT_DISK) $(FAT_INVALID_DISK) $(ATA_TEST_ISO) $(FAT_WRITE_DISK) $(FAT_WRITE_ISO) $(FAT_STREAM_ISO) $(FAT_TREE_ISO) $(FAT_FORMAT_ISO) $(BREAK_TEST_ISO) $(CHARACTER_GRAPHICS_TEST_ISO) test-host-modules test-native-imports test-late-imports test-load-api test-load-pass2 test-compiler-defines test-string-defines test-system-defines test-color-conversions test-format-missing-args test-internal-types test-class-records
+.PHONY: $(STARTUP_BOOT_TESTS) test-boot test-boot-database test-boot-database-persistent \
+	test-boot-demos test-boot-graphics test-boot-music test-compiler-failures \
+	test-boot-storage test-boot-tools test-break
+
+$(STARTUP_BOOT_TESTS): test-boot-startup-%: $(STARTUP_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --boot-startup "$(QEMU)" $< $(KERNEL) $*
+
+test-boot: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) "$(QEMU)" $< $(KERNEL)
+
+test-boot-tools: $(COMPRESS_TEST) $(STR_COMPARE_TEST)
 	$(COMPRESS_TEST) $(STARTUP_FIXTURE) Linux/Fixtures/KDbg.HC.Z
 	$(STR_COMPARE_TEST)
-	$(BOOT_TEST) --compiler-failures "$(QEMU)" $(ISO) $(KERNEL)
+
+test-compiler-failures: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --compiler-failures "$(QEMU)" $< $(KERNEL)
+
+test-boot-storage: $(BOOT_TEST) $(FAT_TEST_ISO) $(FAT_DISK) $(FAT_INVALID_DISK) \
+	$(ATA_TEST_ISO) $(FAT_WRITE_DISK) $(FAT_WRITE_ISO) $(FAT_STREAM_ISO) $(FAT_TREE_ISO) $(FAT_FORMAT_ISO)
 	$(BOOT_TEST) --fat32 "$(QEMU)" $(FAT_TEST_ISO) $(FAT_DISK) valid
 	$(BOOT_TEST) --fat32 "$(QEMU)" $(FAT_TEST_ISO) $(FAT_INVALID_DISK) invalid
 	$(BOOT_TEST) --ata-write "$(QEMU)" $(ATA_TEST_ISO) $(FAT_DISK)
@@ -1422,15 +1444,30 @@ test: $(ISO) $(BOOT_TEST) $(COMPRESS_TEST) $(STR_COMPARE_TEST) $(STARTUP_TEST_IS
 	$(BOOT_TEST) --fat32-format "$(QEMU)" $(FAT_FORMAT_ISO) $(FAT_WRITE_DISK)
 	$(BOOT_TEST) --fat32-stream "$(QEMU)" $(FAT_STREAM_ISO) $(FAT_WRITE_DISK)
 	$(BOOT_TEST) --fat32-tree "$(QEMU)" $(FAT_TREE_ISO) $(FAT_WRITE_DISK)
-	$(BOOT_TEST) "$(QEMU)" $< $(KERNEL) $(STARTUP_TEST_ISO)
-	$(BOOT_TEST) --character-graphics "$(QEMU)" $(CHARACTER_GRAPHICS_TEST_ISO)
+
+test-boot-graphics: $(CHARACTER_GRAPHICS_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --character-graphics "$(QEMU)" $<
+
+test-boot-music: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --music "$(QEMU)" $<
+
+test-boot-demos: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --tic-tac-toe "$(QEMU)" $<
 	$(BOOT_TEST) --screen-capture "$(QEMU)" $<
 	$(BOOT_TEST) --spline "$(QEMU)" $<
 	$(BOOT_TEST) --blot "$(QEMU)" $<
-	$(BOOT_TEST) --break "$(QEMU)" $(BREAK_TEST_ISO)
+
+test-break: $(BREAK_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --break "$(QEMU)" $<
+
+test-boot-database: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --database "$(QEMU)" $<
+
+test-boot-database-persistent: $(ISO) $(FAT_WRITE_DISK) $(BOOT_TEST)
 	$(BOOT_TEST) --database-persistent "$(QEMU)" $< $(FAT_WRITE_DISK)
+
+test: test-host-modules test-native-imports test-late-imports test-load-api test-load-pass2 \
+	test-compiler-defines test-string-defines test-system-defines test-color-conversions \
+	test-format-missing-args test-internal-types test-class-records
 
 -include $(CXX_OBJ:.o=.d) $(COMPILER_CXX_OBJ:.o=.d) $(HOST_MODULE_CPP:.o=.d) $(NATIVE_IMPORT_CPP:.o=.d)
