@@ -2909,6 +2909,21 @@ duplicate formatting entries. It uses the default duplicate type mask
 from `Adam/DolDoc/DocInit.HC`. The writable `doldoc` type flag record
 remains pending.
 
+## String file utilities
+
+`Adam/Opt/Utils/StrUtils.cpp` follows Terry A. Davis's `StrUtils.HC`.
+`Sort` orders complete line groups by their first text entry and leaves
+the final incomplete group outside the sort. A nonpositive
+group size returns zero before opening the file. `Words` uses the
+`char_bmp_alpha` symbol as its default bitmap and appends its results
+to the current document. `LongLines`, `SU`, and `S2T` use the
+reference file masks and preserve the original defaults for recursion.
+
+`Kernel/StrB.cpp` sizes `ScaleIndent` for the tabs and spaces it
+actually emits. A negative scaled width emits no tabs and keeps the
+reference's low-three-bit space count. Including a negative tab count
+in the allocation could leave it too small for the copied text.
+
 ## Original Adam task reporting
 
 `Adam/TaskRep.HC` uses the unchanged recursive report from the pinned

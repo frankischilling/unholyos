@@ -57,14 +57,16 @@ extern "C" char *ScaleIndentCpp(const char *src, uint64_t indent_scale_factor)
   }
   src--;
   col = F64ToI64(F64MulBits(indent_scale_factor, F64FromI64(col)), 0);
+  const auto tabs = col > 0 ? col / 8 : 0;
+  const auto spaces = col & 7;
   auto *dst = reinterpret_cast<char *>(
-      MAlloc(StrLen(src) + col / 8 + (col & 7) + 1, CurrentTask()->data_heap));
+      MAlloc(StrLen(src) + tabs + spaces + 1, CurrentTask()->data_heap));
   if (!dst)
     RaiseHolyC(0x6D654D74754FULL);
   char *dst2 = dst;
-  for (i = col / 8; i > 0; i--)
+  for (i = tabs; i > 0; i--)
     *dst2++ = '\t';
-  for (i = col & 7; i > 0; i--)
+  for (i = spaces; i > 0; i--)
     *dst2++ = ' ';
   StrCpyCpp(dst2, src);
   return dst;
