@@ -513,6 +513,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CEdFileLink", "CEdFileAnchorLink", "CEdFileFindLink",
                                        "CEdFileLineLink", "CEdManPageLink", "CEdAddrLink",
                                        "CEdPlaceAnchor", "CEdBibleLink", "CEdDefLink",
+                                       "CEdText", "CEdTree", "CEdSong", "CEdHtmlCode",
+                                       "CEdPageSetting1", "CEdPageSetting2", "CEdCursorMovement",
                                        "CEdFindText",
                                        "CEdLineGoTo",
                                        "CInsReg",
@@ -616,7 +618,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 159);
+  static_assert(class_count == 166);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);

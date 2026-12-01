@@ -3563,8 +3563,14 @@ drag and drop, and media actions remain to be ported.
 uses `PopUpLinkType`, `GetLink`, and `EdInsLink` from `DocWidgetWiz.HC`.
 The link forms share a byte layout and keep separate HolyC class names
 and field metadata. The wizard also inserts syntax highlighting markers.
-The remaining text-widget forms still need to be ported. The original
-help is Terry A. Davis's `Doc/Widget.DD`.
+`EdInsText`, `EdInsTree`, `EdInsHtml`, and `EdInsSong` use the reference
+form fields to write their DolDoc commands. `EdInsTree` inserts the
+branch, indentation, and placeholder together before recalculating.
+`EdInsColor`, `EdInsPageSetting`, and `EdInsCursorMovement` use the
+reference palette, page settings, and coordinate expressions. The
+macro, button, check box, list, menu value, data, and hex editor
+forms still need to be ported. The original help is Terry A. Davis's
+`Doc/Widget.DD`.
 
 `Ctrl+Shift+L` opens the Code Tools menu from Terry A. Davis's
 `Adam/DolDoc/DocCodeTools.HC`. The reindent command runs two HolyC lexer
