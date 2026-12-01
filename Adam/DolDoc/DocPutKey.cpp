@@ -1,123 +1,10 @@
-#include "DolDoc.hpp"
+#include "DocPutKey.hpp"
 #include "../AutoComplete/AutoComplete.hpp"
 #include "../God/GodBible.hpp"
 #include "../God/GodDoodle.hpp"
 #include "../God/GodSong.hpp"
 
-static constexpr int64_t CH_CTRLC = 3, CH_CTRLF = 6, CH_CTRLG = 7,
-                         CH_CTRLL = 12, CH_CTRLR = 18, CH_CTRLV = 22, CH_CTRLX = 24;
-
-static bool DocACKey(int64_t ch, int64_t sc)
-{
-  auto key = uint8_t(sc);
-  return !ch && (sc & (SCF_CTRL | SCF_ALT)) == SCF_CTRL && SC_F1 <= key &&
-         key <= SC_F10;
-}
-
-static bool DocACDigit(int64_t ch, int64_t sc)
-{
-  return '0' <= ch && ch <= '9' && (sc & (SCF_CTRL | SCF_ALT)) == SCF_CTRL;
-}
-
-static void DocKeyDescription(int64_t ch, int64_t sc)
-{
-  const char *desc = nullptr;
-  const bool ctrl = sc & SCF_CTRL, shift = sc & SCF_SHIFT;
-  if (sc & SCF_ALT) {
-    if (ch == CH_BACKSPACE && !ctrl && !shift)
-      SetKeyDescription("Edit/Undo");
-    return;
-  }
-  if (!ctrl && ch >= 0 && ch <= UINT8_MAX &&
-      (char_bmp_printable[ch / 32] & (1U << (ch % 32)))) {
-    auto *name = Char2KeyNameCpp(ch, false);
-    const uint64_t arg = reinterpret_cast<uintptr_t>(name);
-    auto *text = name ? MStrPrintCpp("Char  /'%s'", 1, &arg) : nullptr;
-    if (text)
-      SetKeyDescription(text);
-    Free(text);
-    Free(name);
-    return;
-  }
-  if (ch == CH_BACKSPACE && !shift)
-    desc = "Char  /Back Space";
-  else if (DocACKey(ch, sc))
-    desc = shift ? "Cmd /Src Code of Sym" : "Edit/Autocomplete Sym";
-  else if (DocACDigit(ch, sc))
-    desc = shift ? "Cmd /Word Definition" : "Edit/Autocomplete Word";
-  else if (!shift && ch == CH_CTRLC)
-    desc = "Edit/Copy to Clip";
-  else if (!shift && ch == CH_CTRLF)
-    desc = "Edit/Find & Replace";
-  else if (!shift && ch == CH_CTRLG)
-    desc = "Edit/GoTo Line Num";
-  else if (shift && ch == CH_CTRLL)
-    desc = "Cmd /Code Tools";
-  else if (ctrl && (ch == '[' || ch == ']'))
-    desc = shift ? "Edit/GoTo matching brace" : "Edit/GoTo matching bracket";
-  else if (!shift && ch == CH_CTRLR)
-    desc = "Cmd /Sprite Graphic Resource";
-  else if (!shift && ch == CH_CTRLV)
-    desc = "Edit/Paste Clip";
-  else if (!shift && ch == CH_CTRLX)
-    desc = "Edit/Cut To Clip";
-  else if (!ch)
-    switch (uint8_t(sc)) {
-    case SC_F1:
-      if (!ctrl)
-        desc = shift ? "Cmd /About" : "Cmd /Help";
-      break;
-    case SC_F2:
-      if (!ctrl)
-        desc = shift ? "Edit/Play Macro" : "Edit/Macro";
-      break;
-    case SC_F3:
-      if (!ctrl)
-        desc = shift ? "Edit/Find Last" : "Edit/Find Next";
-      break;
-    case SC_F6:
-      if (!ctrl)
-        desc = shift ? "Cmd /God Doodle" : "Cmd /God Song";
-      break;
-    case SC_F7:
-      if (!ctrl)
-        desc = shift ? "Cmd /God Passage" : "Cmd /God Word";
-      break;
-    case SC_CURSOR_LEFT:
-      desc = ctrl ? "Edit/GoTo Start of Line" :
-             shift ? "Edit/Cursor Left, Sel" : "Edit/Cursor Left";
-      break;
-    case SC_CURSOR_RIGHT:
-      desc = ctrl ? "Edit/GoTo End of Line" :
-             shift ? "Edit/Cursor Right, Sel" : "Edit/Cursor Right";
-      break;
-    case SC_CURSOR_DOWN:
-      desc = shift ? "Edit/Cursor Down, Sel" : "Edit/Cursor Down";
-      break;
-    case SC_CURSOR_UP:
-      if (!ctrl) {
-        desc=shift ? "Edit/Cursor Up, Sel" : "Edit/Cursor Up";
-        break;
-      }
-      [[fallthrough]];
-    case SC_HOME:
-      if (!ctrl || uint8_t(sc)==SC_CURSOR_UP)
-        desc=shift ? "Edit/GoTo Top of Doc, Sel" : "Edit/GoTo Top of Doc";
-      break;
-    case SC_END: desc = "Edit/GoTo Doc End"; break;
-    case SC_DELETE:
-      if (!ctrl)
-        desc = shift ? "Edit/Cut To Clip" : "Char  /Delete";
-      break;
-    case SC_INS:
-      if (!(shift && ctrl))
-        desc = shift ? "Edit/Paste Clip" :
-               ctrl ? "Edit/Copy to Clip" : "Edit/Toggle Overstrike";
-      break;
-    }
-  if (desc)
-    SetKeyDescription(desc);
-}
+extern "C" int64_t DocMenuCpp(CDoc *doc, int64_t dof_flags);
 
 extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
 {
@@ -136,7 +23,7 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     DocCaptureUndo(*doc);
   }
   if (sc & SCF_KEY_DESC) {
-    DocKeyDescription(ch, sc);
+    DocKeyDescriptionCpp(ch, sc);
     return;
   }
   if (sc & SCF_ALT) {
@@ -226,6 +113,15 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     EdCodeToolsCpp(doc);
     if (unlock)
       DocLock(*doc);
+    return;
+  }
+  if (ch == CH_CTRLM && (sc & (SCF_CTRL | SCF_KEY_UP)) == SCF_CTRL) {
+    if (sc & SCF_SHIFT) {
+      EdCpp("~/PersonalNotes.DD.Z", 0);
+    } else if (auto *menu = DocReadCpp("~/PersonalMenu.DD.Z", 0)) {
+      DocMenuCpp(menu, 0);
+      DocDelCpp(menu);
+    }
     return;
   }
   CDocLock lock(*doc);

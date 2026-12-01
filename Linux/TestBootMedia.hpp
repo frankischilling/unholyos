@@ -450,7 +450,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 106 && data_imports == 41 &&
+  Check(native_imports == 108 && data_imports == 42 &&
             holyc_imports == std::size(drawing_imports) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
@@ -488,7 +488,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          std::string(compiler_types_name),
                                          std::string(compiler_glbls_name),
                                          std::string(compiler_code_tools_name),
-                                         std::string(compiler_sprite_resource_name)};
+                                         std::string(compiler_sprite_resource_name),
+                                         "__unholyos_sysv.DocKeyDescriptionCpp"};
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));
   for (auto name : compiler_public_names)

@@ -3515,6 +3515,20 @@ editor and HolyC checks in a 512 MiB PC VM with one `qemu64` CPU. Run
 to drive the same checks on TempleOS. `DocExports.inc` supplies the
 editor entries in `Kernel/KLoad.cpp` in their existing order.
 
+Ctrl+M in `DocPutKey.cpp` reads `~/PersonalMenu.DD.Z` and opens it through
+`DocMenu` in the current task. `WinMgr.cpp` sends the same key message
+when the title-bar MENU action is clicked. Ctrl+Shift+M opens
+`~/PersonalNotes.DD.Z` through `Ed`. The boot media compress Terry A.
+Davis's unchanged default payloads from the TempleOS CD at the root.
+The pinned Git copy of `PersonalMenu.DD` contains the same markup but
+has a truncated binary section. The CD copy includes all 28 graphics
+records. The existing file search lets the home directory supply a
+customized copy. [Boot.md](Boot.md#personal-menu-and-personal-notes)
+records the guest checks.
+
+`DocPutKeyDesc.cpp` keeps the key descriptions from `DocPutKey.HC` in
+the compiler module to fit the resident kernel below the DVD loader.
+
 `Ctrl+Shift+L` opens the Code Tools menu from Terry A. Davis's
 `Adam/DolDoc/DocCodeTools.HC`. The reindent command runs two HolyC lexer
 cursors over the current function, preserves the reference's tab and

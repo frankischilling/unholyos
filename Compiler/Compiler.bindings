@@ -60,6 +60,7 @@ export SpriteEdTextHC SpriteEdText
 export SpriteSelUnselShiftPtsHC SpriteSelUnselShiftPts
 export SpriteSideBarTaskHC SpriteSideBarTask
 export DocSpriteResourceCpp __unholyos_sysv.DocSpriteResourceCpp
+export DocKeyDescriptionCpp __unholyos_sysv.DocKeyDescriptionCpp
 export PopUpGetStr2HC PopUpGetStr2
 export PopUpGetStrHC PopUpGetStr
 
@@ -92,6 +93,8 @@ import native SrcEdLink __unholyos_sysv.SrcEdLink
 import native LinkedLstDelCpp __unholyos_sysv.LinkedLstDelCpp
 import native LstMatchCpp __unholyos_sysv.LstMatchCpp
 import native MStrPrintCpp __unholyos_sysv.MStrPrintCpp
+import native Char2KeyNameCpp __unholyos_sysv.Char2KeyNameCpp
+import native _Z17SetKeyDescriptionPKcm __unholyos_sysv.SetKeyDescription
 import native Pow10I64Cpp __unholyos_sysv.Pow10I64Cpp
 import native PrintCpp __unholyos_sysv.PrintCpp
 import native PrintErrCpp __unholyos_sysv.PrintErrCpp
@@ -242,6 +245,7 @@ import data char_bmp_alpha char_bmp_alpha
 import data char_bmp_alpha_numeric char_bmp_alpha_numeric
 import data char_bmp_alpha_numeric_no_at char_bmp_alpha_numeric_no_at
 import data char_bmp_displayable char_bmp_displayable
+import data char_bmp_printable char_bmp_printable
 import data char_bmp_non_eol char_bmp_non_eol
 import data char_bmp_non_eol_white_space char_bmp_non_eol_white_space
 import data char_bmp_white_space char_bmp_white_space

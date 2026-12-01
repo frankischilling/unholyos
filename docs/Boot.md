@@ -5544,6 +5544,29 @@ build/Linux/TestBoot --menu-diagnostic-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/menu-diagnostic-reference
 ```
 
+## Personal Menu and Personal Notes
+
+QEMU 8.2.2 opened Terry A. Davis's original Personal Menu from Ctrl+M and
+from the title-bar MENU action under GCC, Clang, and the pinned TempleOS
+guest. The menu showed the embedded Titanium and Diamond entries.
+Shift+Esc returned to the original prompt. The original
+`Cd;Dir;` menu entry listed the home directory and returned to the
+prompt. Ctrl+Shift+M opened the original Personal Notes in the editor,
+and Shift+Esc closed it. The harness saves each screen when an output
+directory is supplied.
+
+```sh
+make -j8 test-personal-menu
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-personal-menu
+build/Linux/TestBoot --personal-menu-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/personal-menu-reference
+```
+
+The harness uses `build/unholyos-test.iso` or the pinned DVD with a
+PC machine, one `qemu64` CPU, 512 MiB, and CD boot. The standard
+distribution also includes both original files from the reference CD
+at the root.
+
 ## Extern conversion during ahead-of-time compilation
 
 `ExternImportOption.PRJ` enables `OPTf_EXTERNS_TO_IMPORTS` around both

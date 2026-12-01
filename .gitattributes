@@ -271,6 +271,8 @@ Doc/SpriteMain.DD -text
 Doc/SpriteSideBar.DD -text
 Doc/SpriteBitMap.DD -text whitespace=cr-at-eol
 Doc/Resource.DD -text
+PersonalMenu.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+PersonalNotes.DD -text whitespace=cr-at-eol,-blank-at-eof
 Linux/Fixtures/SpriteMenuProbe.HC text eol=lf
 Linux/Fixtures/SpriteBitMapProbe.HC text eol=lf
 Linux/Fixtures/SpriteMeshEditorProbe.HC text eol=lf

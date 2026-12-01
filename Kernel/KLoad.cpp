@@ -410,6 +410,7 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
   COMPILER_BIND(LexExceptReport);
   COMPILER_BIND(EdCodeToolsCpp);
   COMPILER_BIND(DocSpriteResourceCpp);
+  COMPILER_BIND(DocKeyDescriptionCpp);
 #undef COMPILER_BIND
 
   auto cmp_addr = CompilerExport(module, "cmp", sizeof(CCmpGlbls), payload);

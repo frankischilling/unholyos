@@ -1594,6 +1594,8 @@ bool LoadKernel(CTask &task)
       {"LstMatchCpp", reinterpret_cast<uintptr_t>(LstMatchCpp)},
       {"MAlloc", reinterpret_cast<uintptr_t>(MAlloc)},
       {"MSize", reinterpret_cast<uintptr_t>(MSize)},
+      {"Char2KeyNameCpp", reinterpret_cast<uintptr_t>(Char2KeyNameCpp)},
+      {"SetKeyDescription", reinterpret_cast<uintptr_t>(SetKeyDescription)},
       {"MStrPrintCpp",
        reinterpret_cast<uintptr_t>(MStrPrintCpp)},
       {"Pow10I64Cpp", reinterpret_cast<uintptr_t>(Pow10I64Cpp)},
