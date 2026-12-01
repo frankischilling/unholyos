@@ -1470,8 +1470,14 @@ The DVD and hard disk store Terry A. Davis's original `Doc/SpriteMain.DD`,
 `Doc/SpriteEd.DD`, `Doc/SpriteSideBar.DD`, and `Doc/Resource.DD` under
 their original compressed names. `SpriteMenuProbe.HC` uses the physical
 keyboard and mouse to enter the menus, save and abort text edits, and make
-a new sprite. The drawing modes, the remaining edit commands, and the
-specialized resource forms still need translation.
+a new sprite. The edit menu also follows `SpriteEd.HC::SpriteSetOrigin`
+and the pointer-driven Set Origin, Shift Selected Elems, and Insert Shift
+SubOrigin actions. Set Origin keeps the tag width and preceding shift
+elements in the anchor calculation. Insert Clip Sprite's copies each sprite
+in clipboard order before the sidebar's current insertion point. The queue
+probe exercises signed 32-bit coordinate wrapping, both mesh formats, and
+selection preservation. The drawing modes, graphical point selection and adjustment,
+transforms, and specialized resource forms still need translation.
 
 ## Directory listing
 

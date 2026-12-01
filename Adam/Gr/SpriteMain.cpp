@@ -2,6 +2,8 @@
 #include "../DolDoc/DolDoc.hpp"
 #include "../Menu.hpp"
 
+#include <bit>
+
  extern "C" char *EdSpriteCpp(int64_t bin_num);
 
 constexpr int64_t SPT_INS_SCRN_BITMAP = -3, SPT_INS_TRANSPARENT_SCRN_BITMAP = -4,
@@ -101,23 +103,31 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
   int64_t cur_elem_num = 0;
   for (auto *elem = head->next; elem != head; elem = elem->next)
     ++cur_elem_num;
-  const int64_t x = (int64_t(doc_ce->base.x) + doc_ce->base.max_col -
-                     doc->line_start_col) * FONT_WIDTH;
-  const int64_t y = (doc_ce->base.y - doc->top_line_num) * FONT_HEIGHT;
+  int64_t xx = (int64_t(doc_ce->base.x) + doc_ce->base.max_col -
+                doc->line_start_col) * FONT_WIDTH;
+  const int64_t yy = (doc_ce->base.y - doc->top_line_num) * FONT_HEIGHT;
 
   int64_t res;
   for (;;) {
     task->win_inhibit =
         WIG_TASK_DFT - WIF_SELF_FOCUS - WIF_SELF_BORDER - WIF_SELF_GRAB_SCROLL;
-    if (winmgr.fps < 10)
+    if (winmgr.fps < std::bit_cast<uint64_t>(10.0))
       doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
     MemCpy(task->task_title, settings->task_title, sizeof(task->task_title));
     task->border_src = settings->border_src;
     task->title_src = settings->title_src;
+    if (doc_ce->base.tag)
+      xx -= StrLen(doc_ce->base.tag) * FONT_WIDTH;
     const auto eletype = PopUpSpriteMain(&head, &cur_elem_num, doc, doc_ce);
+    if (doc_ce->base.tag)
+      xx += StrLen(doc_ce->base.tag) * FONT_WIDTH;
     SpriteEdUpdateCpp(doc, doc_ce, head);
     if (eletype == SPT_ED_MENU) {
-      res = SpriteEdCpp(doc, doc_ce, x, y, &head, &cur_elem_num);
+      int64_t x, y;
+      SpriteSetSettings(head, cur_elem_num, &x, &y);
+      task->title_src = TTS_CONST;
+      task->border_src = BDS_CONST;
+      res = SpriteEdCpp(doc, doc_ce, xx + x, yy + y, &head, &cur_elem_num);
       if (res != SPE_CONT)
         break;
     } else if (eletype == SPT_EXIT || eletype == DOCM_CANCEL) {

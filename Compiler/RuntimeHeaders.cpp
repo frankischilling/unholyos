@@ -1238,6 +1238,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"head", SpritePtr}, {"_size", I64Ptr, true}}},
       {"SpriteEdUpdate", U0, FF_RET1,
        {{"doc", DocPtr}, {"doc_ce", DocEntryPtr}, {"head", SpritePtr}}},
+      {"SpriteSetOrigin", U0, FF_RET1,
+       {{"head", SpritePtr}, {"dx", I64}, {"dy", I64}, {"dz", I64}}},
       {"SpriteEdText", Bool, FF_RET1,
        {{"_head", SpritePtrPtr}, {"_cur_elem_num", I64Ptr}}},
       {"SpriteSideBarTask", U0, FF_RET1,

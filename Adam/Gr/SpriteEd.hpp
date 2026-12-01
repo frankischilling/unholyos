@@ -10,6 +10,8 @@ constexpr int64_t SPED_SEL_UNSEL_ALL = 0, SPED_SEL = 2, SPED_SEL_RECTS = 3,
                   SPED_SHIFT_SUB_ORIGIN = 11, SPED_TEXT_ED = 12,
                   SPED_INS_CLIP = 13, SPED_MAIN_MENU = 14, SPED_EXIT = 15;
 
+CSprite *SpriteSetSettings(CSprite *head, int64_t elem_num,
+                           int64_t *_xx = nullptr, int64_t *_yy = nullptr);
 void SpriteQueDel(CSprite *head);
 CSprite *Sprite2SpriteQue(const uint8_t *elems, size_t available);
 extern "C" void SpriteEdUpdateCpp(CDoc *doc, CDocEntry *doc_ce, CSprite *head);
