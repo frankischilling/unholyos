@@ -1242,6 +1242,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"head", SpritePtr}, {"dx", I64}, {"dy", I64}, {"dz", I64}}},
       {"SpriteEdText", Bool, FF_RET1,
        {{"_head", SpritePtrPtr}, {"_cur_elem_num", I64Ptr}}},
+      {"SpriteSelUnselShiftPts", Bool, FF_RET1,
+       {{"elems", U8Ptr}, {"x", I64}, {"y", I64}, {"_cur_elem_num", I64Ptr}, {"mode", I64}}},
       {"SpriteSideBarTask", U0, FF_RET1,
        {{"parent", TaskPtr}, {"_head", SpritePtrPtr}, {"_cur_elem_num", I64Ptr}}},
       {"GrPeek", I64, FF_RET1, {{"dc", DCPtr, true}, {"x", I64}, {"y", I64}}},

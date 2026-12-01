@@ -1676,20 +1676,3 @@ bool LoadKernel(CTask &task)
   }
   return ok;
 }
-
-extern "C" CTaskSettings *SettingsPushCpp(CTask *task, int64_t flags);
-extern "C" void SettingsPopCpp(CTask *task, int64_t flags);
-extern "C" char *SpriteElem2SummaryCpp(const CSprite *elem);
-extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds);
-extern "C" void DocBinsValidateCpp(CDoc *doc);
-extern "C" bool DocHighlightCursorCpp(bool show, CDoc *doc);
-
-extern "C" const CSpriteEditorImports *SpriteEditorImports()
-{
-  static const CSpriteEditorImports imports{
-      SettingsPushCpp, SettingsPopCpp, AutoCompleteCpp, RefreshCpp,
-      DocDataFmtCpp, DocSpriteCpp, DocBinsValidateCpp, MAllocIdentCpp,
-      SpriteElem2SummaryCpp, DocClearCpp, DocHighlightCursorCpp,
-      TaskValidateCpp, ViewCpp, DocPutCpp};
-  return &imports;
-}

@@ -22,24 +22,46 @@ extern "C" int64_t SpriteEdCpp(CDoc *doc, CDocEntry *doc_ce, int64_t x, int64_t 
 CTask *SpriteSideBarStart(CSprite **_head, int64_t *_cur_elem_num);
 void SpriteSideBarStop(CTask *task, CSprite **_head, int64_t *_cur_elem_num);
 
-// System V calls from the loaded sprite editor to the resident Adam services.
-struct CSpriteEditorImports
+// The DVD loader keeps resident kernel addresses below 1 MiB.
+template <typename Ret, typename... Args>
+struct CSpriteEditorImport
 {
-  CTaskSettings *(*SettingsPush)(CTask *, int64_t);
-  void (*SettingsPop)(CTask *, int64_t);
-  uint64_t (*AutoComplete)(uint8_t);
-  void (*Refresh)(int64_t, uint8_t);
-  void (*DocDataFmt)(CDoc *, CDocEntry *, int64_t);
-  CDocEntryBase *(*DocSprite)(CDoc *, const uint8_t *, const char *);
-  void (*DocBinsValidate)(CDoc *);
-  uint8_t *(*MAllocIdent)(const void *, void *);
-  char *(*SpriteElem2Summary)(const CSprite *);
-  void (*DocClear)(CDoc *, uint8_t);
-  bool (*DocHighlightCursor)(bool, CDoc *);
-  uint64_t (*TaskValidate)(CTask *);
-  uint64_t (*View)();
-  CDoc *(*DocPut)(CTask *);
+  uint32_t addr;
+
+  Ret operator()(Args... args) const
+  {
+    return reinterpret_cast<Ret (*)(Args...)>(uintptr_t(addr))(args...);
+  }
 };
 
-static_assert(sizeof(CSpriteEditorImports) == 14 * sizeof(uintptr_t));
+// System V entries in Kernel/KLoad.asm.
+struct CSpriteEditorImports
+{
+  CSpriteEditorImport<CTaskSettings *, CTask *, int64_t> SettingsPush;
+  CSpriteEditorImport<void, CTask *, int64_t> SettingsPop;
+  CSpriteEditorImport<uint64_t, uint8_t> AutoComplete;
+  CSpriteEditorImport<void, int64_t, uint8_t> Refresh;
+  CSpriteEditorImport<void, CDoc *, CDocEntry *, int64_t> DocDataFmt;
+  CSpriteEditorImport<CDocEntryBase *, CDoc *, const uint8_t *, const char *> DocSprite;
+  CSpriteEditorImport<void, CDoc *> DocBinsValidate;
+  CSpriteEditorImport<uint8_t *, const void *, void *> MAllocIdent;
+  CSpriteEditorImport<char *, const CSprite *> SpriteElem2Summary;
+  CSpriteEditorImport<void, CDoc *, uint8_t> DocClear;
+  CSpriteEditorImport<bool, bool, CDoc *> DocHighlightCursor;
+  CSpriteEditorImport<uint64_t, CTask *> TaskValidate;
+  CSpriteEditorImport<uint64_t> View;
+  CSpriteEditorImport<CDoc *, CTask *> DocPut;
+  CSpriteEditorImport<CDC *, CDC *, CTask *> DCAlias;
+  CSpriteEditorImport<void, CDC *> DCDel;
+  CSpriteEditorImport<void, CDC *, uint32_t> DCFill;
+  CSpriteEditorImport<int64_t, CDC *, int64_t, int64_t, int64_t, int64_t> GrRect;
+  CSpriteEditorImport<void, CDC *, int64_t, int64_t, int64_t, int64_t,
+                      int64_t, int64_t> GrBorder;
+  CSpriteEditorImport<uint64_t, uint64_t> Blink;
+  CSpriteEditorImport<int64_t, int64_t *, int64_t *, uint64_t, CTask *> ScanMsg;
+};
+
+static_assert(sizeof(CSpriteEditorImports) == 21 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, DCAlias) == 14 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, ScanMsg) == 20 * sizeof(uint32_t));
 extern "C" const CSpriteEditorImports *SpriteEditorImports();
