@@ -420,13 +420,20 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                            "Compiler/Compiler.BIN");
   const auto records = CompilerRecords(expected);
   std::set<std::string> import_names, export_names;
-  size_t native_imports = 0, data_imports = 0;
+  constexpr std::string_view drawing_imports[]{
+      "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
+      "GrEllipse3", "GrRegPoly3", "PopUpColor", "PopUpColorDither",
+      "DCScrnCapture", "GrPeek"};
+  size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
       Check(import_names.insert(record.name).second,
             "Duplicate compiler import group");
       if (record.name.starts_with("__unholyos_sysv."))
         ++native_imports;
+      else if (std::ranges::find(drawing_imports, record.name) !=
+               std::end(drawing_imports))
+        ++holyc_imports;
       else
         ++data_imports;
     } else if (record.type == 16 || record.type == 17) {
@@ -434,6 +441,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             "Compiler exports must be unique and relative");
     }
   Check(native_imports == 106 && data_imports == 40 &&
+            holyc_imports == std::size(drawing_imports) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
             import_names.contains("god") &&

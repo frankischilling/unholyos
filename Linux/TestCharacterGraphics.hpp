@@ -713,6 +713,7 @@ struct CCharacterGraphicsTest
   void RunDocBorderTitle();
   void RunTerminalFileMenu();
   void RunPrograms();
+  void RunSpriteDrawing();
   void RunGames();
 };
 

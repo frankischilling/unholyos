@@ -11,9 +11,15 @@ constexpr int64_t SPED_SEL_UNSEL_ALL = 0, SPED_SEL = 2, SPED_SEL_RECTS = 3,
                   SPED_SHIFT_SUB_ORIGIN = 11, SPED_TEXT_ED = 12,
                   SPED_INS_CLIP = 13, SPED_MAIN_MENU = 14, SPED_EXIT = 15;
 
-CSprite *SpriteSetSettings(CSprite *head, int64_t elem_num,
-                           int64_t *_xx = nullptr, int64_t *_yy = nullptr);
+CSprite *SpriteSetSettings(CDC *dc, CSprite *head, int64_t elem_num,
+                           int64_t x = 0, int64_t y = 0,
+                           uint32_t *_color = nullptr, int64_t *_xx = nullptr,
+                           int64_t *_yy = nullptr);
+void SpriteQueClear(CSprite *head);
 void SpriteQueDel(CSprite *head);
+CSprite *SpriteElemAlloc(size_t size);
+bool SpritePolyPtPlot(CDC *aux, int64_t x, int64_t y, int64_t z);
+CSprite *SpritePolyPtEncode(CSprite *head, int32_t x, int32_t y);
 CSprite *Sprite2SpriteQue(const uint8_t *elems, size_t available);
 extern "C" void SpriteEdUpdateCpp(CDoc *doc, CDocEntry *doc_ce, CSprite *head);
 extern "C" bool SpriteEdTextCpp(CSprite **_head, int64_t *_cur_elem_num);

@@ -169,6 +169,19 @@ import native _Z8KillTaskP5CTaskb __unholyos_sysv.KillTask
 import native _Z9DocRecalcR4CDocm __unholyos_sysv.DocRecalc
 import native _Z9DocUnlockR4CDoc __unholyos_sysv.DocUnlock
 
+import holyc DCRstHC DCRst
+import holyc DCSymmetry3SetHC DCSymmetry3Set
+import holyc GrLine3HC GrLine3
+import holyc GrArrow3HC GrArrow3
+import holyc GrRect3HC GrRect3
+import holyc GrCircle3HC GrCircle3
+import holyc GrEllipse3HC GrEllipse3
+import holyc GrRegPoly3HC GrRegPoly3
+import holyc PopUpColorHC PopUpColor
+import holyc PopUpColorDitherHC PopUpColorDither
+import holyc DCScrnCaptureHC DCScrnCapture
+import holyc GrPeekHC GrPeek
+
 import data SYS_CODE_BP SYS_CODE_BP
 import data SYS_DATA_BP SYS_DATA_BP
 import data SYS_RUN_LEVEL SYS_RUN_LEVEL
