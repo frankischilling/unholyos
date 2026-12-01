@@ -35,9 +35,18 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
     }
     test.cmd(R"("Distro boot %d\n",6*7;)");
-    const auto terminal = test.visible(test.wait_text("Distro boot 42"));
+    test.wait_text("Distro boot 42");
+    test.cmd(R"("Startup Tmp %d %d %d\n",DrvIsWritable>0,IsDir("/Tmp"),IsDir("/Tmp/ScrnShots");)");
+    const auto terminal = test.visible(test.wait([&](const auto &cells) {
+      const auto screen = test.visible(cells);
+      return screen.find("Startup Tmp 0 ") != std::string::npos ||
+             screen.find("Startup Tmp 1 ") != std::string::npos;
+    }, "Missing the boot drive temporary directory result"));
     std::ofstream(dir / "distro-terminal.txt") << terminal;
     test.snapshot("distro-terminal");
+    Check(terminal.find(hard_drive ? "Startup Tmp 1 1 0" : "Startup Tmp 0 1 1") !=
+              std::string::npos,
+          "Unexpected temporary directory state for the boot drive");
     vm.Quit();
     std::cout << (reference ? "TempleOS" : "UnholyOS") << " distribution "
               << (hard_drive ? "hard drive" : "DVD")

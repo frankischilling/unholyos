@@ -3527,6 +3527,12 @@ describes the BIOS size limit and the handoff from the kernel to Adam.
 [Source structure verification](SourceStructureVerification.md) records
 the earlier layout review. [Boot.md](Boot.md) describes the current tests.
 
+`StartOS.cpp` follows `StartOS.HC` by checking the current drive after
+wallpaper setup and creating `/Tmp` on writable media before `MakeHome`.
+The call uses the existing `DrvIsWritable` and `DirMk` implementations.
+The distribution DVD includes `/Tmp/ScrnShots` as in
+`Misc/DoDistro.HC::MakeMyISO`.
+
 After `SysGrInit`, `Kernel/KMain.cpp` sets Adam's name, title and right
 edge and updates its window geometry, following `Kernel/KMain.HC::KMain`.
 Once the compiler is ready, `StartOS.cpp` creates Adam's terminal document,

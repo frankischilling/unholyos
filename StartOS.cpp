@@ -90,6 +90,8 @@ bool StartOS()
     SerialPutS("UnholyOS: Could not initialize the registry\r\n");
   if (!WallPaperInit())
     SerialPutS("UnholyOS: Could not initialize the wallpaper\r\n");
+  if (DrvIsWritableCpp(0, false))
+    DirMkCpp("/Tmp", 0);
   AMouseInit();
   DbgModeCpp(false);
   SYS_RUN_LEVEL |= RLF_HOME;

@@ -9,7 +9,10 @@ qemu-system-x86_64 -machine pc -cpu qemu64 -m 512 -boot d -cdrom build/unholyos.
 
 The distribution DVD boots a kernel without the guest test probes.
 `make test-distro-boot` starts the distribution DVD and hard-drive image
-in fresh PC VMs and runs an expression at the HolyC prompt. It saves
+in fresh PC VMs, runs an expression at the HolyC prompt, and checks
+the temporary directory layout on both media. Startup creates `/Tmp`
+on the writable boot drive. The DVD ships `/Tmp/ScrnShots` as in
+`Misc/DoDistro.HC`. The test saves
 serial logs and terminal captures in `build/distro-dvd-boot/` and
 `build/distro-hd-boot/`.
 Use the same PC settings and terminal command on the stock TempleOS
