@@ -5700,6 +5700,25 @@ build/Linux/TestBoot --doc-widget-controls-reference qemu-system-x86_64 \
 The harness boots `build/unholyos-test.iso` or the pinned DVD with
 QEMU 8.2.2, `pc`, `qemu64`, one CPU, 512 MiB, and CD boot.
 
+## DolDoc sprite resources
+
+`test-sprite-resource-actions` uses the Ctrl+R menu to insert a pointer,
+a duplicate, and a size for the same existing attachment. It draws a
+point for each new macro, menu item, and file link. It saves the six
+documents with `DocSave`, including a literal percent sign in the macro tag.
+All six saved documents matched byte for byte on GCC, Clang, and the
+pinned TempleOS guest, including the binary attachment records.
+
+```sh
+make -j8 test-sprite-resource-actions
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-sprite-resource-actions
+build/Linux/TestBoot --sprite-resource-actions-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/sprite-resource-actions-reference
+```
+
+The harness boots `build/unholyos-test.iso` or the pinned DVD with
+QEMU 8.2.2, `pc`, `qemu64`, one CPU, 512 MiB, and CD boot.
+
 ## Extern conversion during ahead-of-time compilation
 
 `ExternImportOption.PRJ` enables `OPTf_EXTERNS_TO_IMPORTS` around both

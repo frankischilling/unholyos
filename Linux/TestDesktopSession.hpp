@@ -14,7 +14,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
                                 desktop == CDesktopTest::TourBasics ||
                                 desktop == CDesktopTest::TourLinks ||
                                 desktop == CDesktopTest::DocWidgetContent ||
-                                desktop == CDesktopTest::DocWidgetControls;
+                                desktop == CDesktopTest::DocWidgetControls ||
+                                desktop == CDesktopTest::SpriteResourceActions;
     std::this_thread::sleep_for(
         startup_prompt || desktop == CDesktopTest::HostDisc ||
                 desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
@@ -33,7 +34,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
     const auto prompt_wait = desktop == CDesktopTest::FileManager ||
                                      desktop == CDesktopTest::TourLinks ||
                                      desktop == CDesktopTest::DocWidgetContent ||
-                                     desktop == CDesktopTest::DocWidgetControls ? 5s : 2s;
+                                     desktop == CDesktopTest::DocWidgetControls ||
+                                     desktop == CDesktopTest::SpriteResourceActions ? 5s : 2s;
     key("n");
     std::this_thread::sleep_for(prompt_wait);
     key("n");
@@ -80,6 +82,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
   }
   if (desktop == CDesktopTest::DocWidgetControls) {
     RunDocWidgetControls();
+    return;
+  }
+  if (desktop == CDesktopTest::SpriteResourceActions) {
+    RunSpriteResourceActions();
     return;
   }
   if (stock != CStockStartup::None) {
@@ -1643,6 +1649,91 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
   wait_text("Columns:4");
   CompleteDocWidget("widget-hex.dd", "Count:", "$$HX,128,4$$");
   std::cout << "Saved macro, menu value, button, check box, list, data, and hex widgets\n";
+}
+
+inline void CCharacterGraphicsTest::RunSpriteResourceActions()
+{
+  StartDocWidgetTest();
+  vm.ResetDeadline(210s);
+  enter_setup("U8 wdsprite[1];wdsprite[0]=0;");
+  enter_setup(R"("SRMS %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse = addresses("SRMS ", {16, 1, 1});
+  const auto choose = [&](std::string_view label) {
+    click_cell(visible(wait_text(label)).find(label), mouse);
+  };
+  const auto open = [&](std::string_view label, bool seeded) {
+    enter_setup("wd=DocNew;");
+    if (seeded)
+      enter_setup("DocSprite(wd,wdsprite);DocBottom(wd);");
+    enter_setup("DocEd(wd,DOF_WIN_MAX+DOF_DONT_HOME);");
+    wait_text("Line:0001");
+    key("ctrl-r");
+    wait_text("Graphic Sprite Resource Menu");
+    choose(label);
+  };
+  const auto draw = [&] {
+    wait_text("Sprite SideBar");
+    choose("+] Sprite Edit Menu");
+    choose("Edit as Text");
+    wait_text("Sprite Edit as Text");
+    type("Pt{(8,13)};");
+    wait_text("Pt{(8,13)};");
+    key("esc");
+    choose("Exit  Sprite");
+    wait([](const Cells &cells) {
+      const auto text = visible(cells);
+      return text.find("Sprite SideBar") == std::string::npos && text.find("Line:") != std::string::npos;
+    }, "The new sprite did not return to the document editor");
+  };
+
+  open("Ptr to Sprite", true);
+  wait_text("Bin Num:1");
+  type("Ptr");
+  CompleteDocWidget("sprite-pointer.dd", "Bin Num:", R"($IB,"Ptr",BI=1$)");
+
+  open("Duplicate Sprite", true);
+  wait_text("Bin Num:1");
+  type("Dup");
+  CompleteDocWidget("sprite-duplicate.dd", "Bin Num:", R"($SP,"Dup",BI=1$)");
+
+  open("Sprite Size", true);
+  wait_text("Bin Num:1");
+  type("Len");
+  CompleteDocWidget("sprite-size.dd", "Bin Num:", R"($IS,"Len",BI=1$)");
+
+  open("Sprite Macro", false);
+  wait_text("Tag Text       :");
+  type("50%Mark");
+  key("down");
+  type("6*7;");
+  wait_text("Macro          :6*7;");
+  key("esc");
+  draw();
+  SaveDocWidget("sprite-macro.dd", R"("50%Mark",LM="6*7;",BI=1$)");
+
+  open("Sprite Menu Item", false);
+  wait_text("Tag Text       :");
+  type("MenuMark");
+  key("down");
+  type("42");
+  wait_text("Expression     :42");
+  key("esc");
+  draw();
+  SaveDocWidget("sprite-menu-item.dd", R"("MenuMark",LE=42,BI=1$)");
+
+  open("Sprite Link", false);
+  wait_text("Link Type Menu");
+  key("spc");
+  wait_text("File          :");
+  type("LinkMark");
+  key("down");
+  type("T:/Doc/Resource.DD");
+  wait_text("File          :T:/Doc/Resource.DD");
+  key("esc");
+  draw();
+  SaveDocWidget("sprite-link.dd", R"("LinkMark",A="FI:T:/Doc/Resource.DD",BI=1$)");
+
+  std::cout << "Saved sprite pointers, duplicates, sizes, macros, menu items, and links\n";
 }
 
 inline void CCharacterGraphicsTest::RunDocRunKey()

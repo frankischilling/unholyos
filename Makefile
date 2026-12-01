@@ -1535,6 +1535,12 @@ test-doc-widget-controls: $(TEST_ISO) $(BOOT_TEST)
 
 test: test-doc-widget-controls
 
+.PHONY: test-sprite-resource-actions
+test-sprite-resource-actions: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --sprite-resource-actions "$(QEMU)" $(TEST_ISO)
+
+test: test-sprite-resource-actions
+
 .PHONY: test-personal-menu
 test-personal-menu: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --personal-menu "$(QEMU)" $(TEST_ISO)

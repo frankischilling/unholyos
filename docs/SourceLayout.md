@@ -3580,6 +3580,14 @@ two trailing `CH_CURSOR` bytes after the quoted Check Box, List, Data,
 and Hex Edit examples. `DocFile.cpp::SaveDoc` writes one. The widget
 comparison uses `DOCF_NO_CURSOR` on both guests.
 
+`Ctrl+R` uses `DocWidgetWiz.HC::EdInsBin` for sprite pointers,
+duplicates, and sizes. Local entries resolve the existing binary number
+through `DocBin.cpp::DocBinFindNum`. A file reference can use either a
+binary number or a tag. Sprite macros, menu items, and links reuse the
+DolDoc form and link pickers before opening the sprite editor. The C++
+port escapes literal percent signs before passing the format to `DocSprite`,
+which supplies the new binary number when it inserts the sprite.
+
 `Ctrl+Shift+L` opens the Code Tools menu from Terry A. Davis's
 `Adam/DolDoc/DocCodeTools.HC`. The reindent command runs two HolyC lexer
 cursors over the current function, preserves the reference's tab and

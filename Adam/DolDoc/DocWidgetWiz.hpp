@@ -92,6 +92,21 @@ struct [[gnu::packed]] CEdHexEd
   uint8_t zero,refresh;
 };
 
+struct [[gnu::packed]] CEdBin
+{
+  char tag[512];
+  int64_t bin_num;
+  char bin_ptr_link_file[512];
+  int64_t bin_ptr_link_bin_num;
+  char bin_ptr_link_tag[512];
+};
+
+struct [[gnu::packed]] CEdMacroSprite
+{
+  char tag[512],exp[512];
+  uint8_t escape,popup,is_in_str;
+};
+
 struct [[gnu::packed]] CEdTree
 {
   char tag[512];
@@ -114,6 +129,11 @@ static_assert(sizeof(CEdBttn)==1544 && offsetof(CEdBttn,left_macro)==518 &&
 static_assert(sizeof(CEdCheckBox)==521 && offsetof(CEdCheckBox,type)==513);
 static_assert(sizeof(CEdLst)==1033 && offsetof(CEdLst,define_str)==512 && offsetof(CEdLst,type)==1025);
 static_assert(sizeof(CEdHexEd)==18 && offsetof(CEdHexEd,cols)==8 && offsetof(CEdHexEd,zero)==16);
+static_assert(sizeof(CEdBin)==1552 && offsetof(CEdBin,bin_num)==512 &&
+              offsetof(CEdBin,bin_ptr_link_file)==520 && offsetof(CEdBin,bin_ptr_link_bin_num)==1032 &&
+              offsetof(CEdBin,bin_ptr_link_tag)==1040);
+static_assert(sizeof(CEdMacroSprite)==1027 && offsetof(CEdMacroSprite,exp)==512 &&
+              offsetof(CEdMacroSprite,escape)==1024 && offsetof(CEdMacroSprite,is_in_str)==1026);
 static_assert(sizeof(CEdPageSetting1)==513 && offsetof(CEdPageSetting1,winrel)==512);
 static_assert(sizeof(CEdCursorMovement)==1033 && offsetof(CEdCursorMovement,right_exp)==512 &&
               offsetof(CEdCursorMovement,left_x)==1024 && offsetof(CEdCursorMovement,quote)==1032);

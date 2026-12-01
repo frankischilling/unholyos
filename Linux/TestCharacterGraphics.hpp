@@ -214,7 +214,7 @@ enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
   None, Progress, HostDisc, DocGraphics, DocHighlight, DocClipboard, RevFile, DocMacro,
   DocFind, DocRenumAsm, DocUndo, DocPlainToggle, DocRunKey, TourBasics, TourLinks,
-  DocWidgetContent, DocWidgetControls, FileManager,
+  DocWidgetContent, DocWidgetControls, SpriteResourceActions, FileManager,
   DocBorderLabels,
   DocBorderTitle, TerminalFileMenu,
   Debugger, UnhandledException,
@@ -714,6 +714,7 @@ struct CCharacterGraphicsTest
   void CompleteDocWidget(const char *name, std::string_view field, std::string_view markup);
   void RunDocWidgetContent();
   void RunDocWidgetControls();
+  void RunSpriteResourceActions();
   void RunDocRunKey();
   void RunFileManager();
   void RunDocGraphics();
