@@ -22,7 +22,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .startup_output = {}, .stock = CStockStartup::None,
         .desktop = CDesktopTest::None};
     if (reference) {
-      test.RunDesktop();
+      test.WaitDesktop("T:/Home>");
     } else {
       Check(boot.find("UnholyOS: PS/2 heap FIFOs") == std::string::npos &&
                 boot.find("UnholyOS: text base") == std::string::npos,
@@ -32,8 +32,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
           vm, symbols.exports.at("gr") + offsetof(CGrGlbls, text_base))[0];
       Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
             "Invalid distribution graphics text layer");
+      test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
     }
-    test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
     test.cmd(R"("Distro boot %d\n",6*7;)");
     const auto terminal = test.visible(test.wait_text("Distro boot 42"));
     std::ofstream(dir / "distro-terminal.txt") << terminal;

@@ -1,6 +1,6 @@
 #pragma once
 
-inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
+inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
 {
   vm.ResetDeadline(150s);
   if (reference) {
@@ -48,6 +48,11 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
   if (!reference_dictionary)
     prompt = initial_prompt;
   wait_text(initial_prompt);
+}
+
+inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
+{
+  WaitDesktop(initial_prompt);
   if (stock != CStockStartup::None) {
     const auto prompt = visible(wait_text("Install onto hard drive (y or n)?"));
     Check(prompt.find("the live CD without installing.") != std::string::npos,
