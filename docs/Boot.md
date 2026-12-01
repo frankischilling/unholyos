@@ -5634,8 +5634,10 @@ for renaming the original to `ChoicX.HC`. The test cancels a drive
 format, cancels the first deletion, and confirms the second.
 It drags a file and a directory into `Made`, verifies that the screen
 callback is restored after each drop, and checks both source and
-destination paths on the scratch disk. File Manager returns to the
-`B:/Pick` prompt after each operation.
+destination paths on the scratch disk. It builds `Media.ISO.C` from
+`Made`, mounts it on `M:`, reads the original byte from `M:/Pack/Leaf.HC`,
+and unmounts the drive. File Manager returns to the `B:/Pick` prompt after
+each operation.
 
 ```sh
 make -j8 test-file-manager

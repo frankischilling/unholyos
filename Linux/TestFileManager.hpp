@@ -234,6 +234,49 @@ inline void CCharacterGraphicsTest::RunFileManager()
   wait_text("FM moved tree 0");
   enter_setup(R"("FM original tree %d\n",IsDir("B:/Pick/Pack");)");
   wait_text("FM original tree 0");
+
+  enter_setup("U8 *fm_old_iso=blkdev.dft_iso_c_filename;");
+  enter_setup(R"(blkdev.dft_iso_c_filename=StrNew("B:/Pick/Media.ISO.C");)");
+  open_manager();
+  key("down");
+  wait([&](const Cells &) { return selected("Made"); }, "The image source is not selected");
+  key("ret");
+  choose_menu("MAKE ISO.C (CD/DVD) FILE");
+  wait_entry("Media.ISO.C");
+  close_manager();
+  enter_setup("Free(blkdev.dft_iso_c_filename);");
+  enter_setup("blkdev.dft_iso_c_filename=fm_old_iso;");
+  enter_setup(R"("FM image drive %c\n",DrvNextFreeLet('M');)");
+  wait_text("FM image drive M");
+
+  open_manager();
+  key("down");
+  key("down");
+  wait([&](const Cells &) { return selected("Media.ISO.C"); }, "The image file is not selected");
+  key("ret");
+  choose_menu("MOUNT ISO.C FILE");
+  wait_entry("M:/");
+  close_manager();
+  enter_setup(R"(I64 fm_len;U8 *fm_leaf=FileRead("M:/Pack/Leaf.HC",&fm_len);)");
+  enter_setup(R"("FM mounted leaf %d\n",fm_leaf&&fm_len==1&&*fm_leaf==0x3B;)");
+  wait_text("FM mounted leaf 1");
+  enter_setup("Free(fm_leaf);");
+
+  open_manager();
+  key("down");
+  key("down");
+  key("down");
+  wait([&](const Cells &) { return selected("M:/"); }, "The mounted image drive is not selected");
+  key("ret");
+  choose_menu("UNMOUNT");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find("File Manager") != std::string::npos && text.find("M:/") == std::string::npos;
+  }, "The mounted drive remained in File Manager");
+  close_manager();
+  enter_setup(R"("FM unmounted %d\n",Let2Drv('M',FALSE)==NULL;)");
+  wait_text("FM unmounted 1");
   std::cout << "File Manager opened its menu, created a directory, pasted and renamed a file, "
-               "canceled a format, confirmed a deletion, and dragged a file and directory\n";
+               "canceled a format, confirmed a deletion, dragged a file and directory, "
+               "and built, mounted, and unmounted a RedSea image\n";
 }
