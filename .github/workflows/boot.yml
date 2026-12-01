@@ -17,12 +17,3 @@ jobs:
     uses: ./.github/workflows/qemu-suite.yml
     with:
       compiler: g++
-
-  qemu:
-    needs: suite
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      - run: test "$RESULT" = success
-        env:
-          RESULT: ${{ needs.suite.result }}

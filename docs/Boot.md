@@ -41,12 +41,12 @@ controller, the kernel cannot mount the DVD. Select Clang with
 
 `make test` also builds `build/unholyos-startup-test.iso` with the original `StartOS.HC.Z`, compiler fixtures, and eleven TOSB module fixtures. The guest asks for `/StartOS.HC` through `FileRead` and reports the length and checksum of the expanded bytes. At 512 MiB, 3 GiB, and 4.5 GiB, the test scans the lexer fixtures, compiles and runs scalar HolyC expressions and functions, compiles and runs the original `Demo/Print.HC` from source, and runs the compiled modules from the RedSea DVD. `build/unholyos.iso` is the standard boot image.
 
-The GCC and Clang workflows each start six shards in parallel. Each shard
+The GCC and Clang workflows each start four shards in parallel. Each shard
 builds the tools and images its tests need. The shards reuse cached Ubuntu
 package downloads for their runner image and compiler. `Linux/TestPlan.cpp`
 reads the prerequisites of `make test` from GNU Make's database and assigns
 each target to one shard, so new tests join CI when they join the local
-suite. Each compiler's final check requires all its shards to succeed.
+suite. Each workflow reports the result of its shards directly.
 
 The six standard boot configurations and
 three startup memory sizes run as separate Make targets so a long boot
