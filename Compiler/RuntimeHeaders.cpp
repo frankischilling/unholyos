@@ -1240,6 +1240,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"doc", DocPtr}, {"doc_ce", DocEntryPtr}, {"head", SpritePtr}}},
       {"SpriteEdText", Bool, FF_RET1,
        {{"_head", SpritePtrPtr}, {"_cur_elem_num", I64Ptr}}},
+      {"SpriteSideBarTask", U0, FF_RET1,
+       {{"parent", TaskPtr}, {"_head", SpritePtrPtr}, {"_cur_elem_num", I64Ptr}}},
       {"GrPeek", I64, FF_RET1, {{"dc", DCPtr, true}, {"x", I64}, {"y", I64}}},
       {"GrFloodFill", I64, FF_RET1, {{"dc", DCPtr, true}, {"x", I64}, {"y", I64},
        {"not_color", Bool, true}, {"z", I64, true}, {"db", I32Ptr, true}}},

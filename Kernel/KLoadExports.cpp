@@ -1,6 +1,7 @@
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Adam/God/GodExt.hpp"
 #include "../Adam/Gr/Gr.hpp"
+#include "../Adam/Gr/SpriteEd.hpp"
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "../Adam/Menu.hpp"
 #include "../Adam/Opt/Boot/BootHDIns.hpp"
@@ -1613,6 +1614,7 @@ bool LoadKernel(CTask &task)
       {"Str2ColorU32Cpp", reinterpret_cast<uintptr_t>(Str2ColorU32Cpp)},
       {"PopUpPrintCpp", reinterpret_cast<uintptr_t>(PopUpPrintCpp)},
       {"Sprite2CodeCpp", reinterpret_cast<uintptr_t>(Sprite2CodeCpp)},
+      {"SpriteEditorImports", reinterpret_cast<uintptr_t>(SpriteEditorImports)},
       {"SpriteElemSize", reinterpret_cast<uintptr_t>(SpriteElemSize)},
       {"StrNew", reinterpret_cast<uintptr_t>(StrNew)},
       {"StrPrintJoin",
@@ -1673,4 +1675,21 @@ bool LoadKernel(CTask &task)
     pending = next;
   }
   return ok;
+}
+
+extern "C" CTaskSettings *SettingsPushCpp(CTask *task, int64_t flags);
+extern "C" void SettingsPopCpp(CTask *task, int64_t flags);
+extern "C" char *SpriteElem2SummaryCpp(const CSprite *elem);
+extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds);
+extern "C" void DocBinsValidateCpp(CDoc *doc);
+extern "C" bool DocHighlightCursorCpp(bool show, CDoc *doc);
+
+extern "C" const CSpriteEditorImports *SpriteEditorImports()
+{
+  static const CSpriteEditorImports imports{
+      SettingsPushCpp, SettingsPopCpp, AutoCompleteCpp, RefreshCpp,
+      DocDataFmtCpp, DocSpriteCpp, DocBinsValidateCpp, MAllocIdentCpp,
+      SpriteElem2SummaryCpp, DocClearCpp, DocHighlightCursorCpp,
+      TaskValidateCpp, ViewCpp, DocPutCpp};
+  return &imports;
 }

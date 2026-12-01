@@ -1455,8 +1455,23 @@ diagnostic document and returns to the same draft. The in-memory document link
 and Terry A. Davis's `Doc/SpriteEdText.DD` keep the original target and bytes.
 The media builder stores the help document as `Doc/SpriteEdText.DD.Z`.
 It allocates the replacement before releasing the existing attachment.
-The main sprite menu and its
-Ctrl+R entry point remain pending.
+`DocPutKey.cpp` handles Ctrl+R on formatted, non-form documents. The editor
+uses `DocWidgetWiz.HC::PopUpSpriteType` for a new resource and
+`SpriteMain.HC::EdSpriteEd` for an existing attachment. `SpriteMain.cpp`,
+`SpriteEd.cpp`, and `SpriteSideBar.cpp` translate the paired menus and
+element list. The edit menu applies text changes to the working sprite.
+Exit commits the attachment with selection cleared. Abort restores the
+original attachment or removes a newly inserted entry. The sidebar keeps
+the owning editor task's heap for its rebuilt queues, so the queue survives
+the sidebar task. The asynchronous servant inherits the editor task's hash
+chain for HolyC symbol lookup.
+
+The DVD and hard disk store Terry A. Davis's original `Doc/SpriteMain.DD`,
+`Doc/SpriteEd.DD`, `Doc/SpriteSideBar.DD`, and `Doc/Resource.DD` under
+their original compressed names. `SpriteMenuProbe.HC` uses the physical
+keyboard and mouse to enter the menus, save and abort text edits, and make
+a new sprite. The drawing modes, the remaining edit commands, and the
+specialized resource forms still need translation.
 
 ## Directory listing
 

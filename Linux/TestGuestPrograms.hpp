@@ -289,6 +289,82 @@ inline void CCharacterGraphicsTest::RunPrograms()
     capture_edit("EDITB2 ", "sprite-edit-canceled.bin", {1,4,0x88,4,0,0,0,6,0,0,0,0});
     cmd("Free(edit_sprite_body);");
     std::cout << "Edited a sprite, reopened a malformed draft, and preserved the canceled attachment\n";
+    vm.ResetDeadline(240s);
+    if (reference)
+      upload("Linux/Fixtures/SpriteMenuProbe.HC", true);
+    else
+      cmd(R"hc(DocClear(,1);ExeFile2("::/SpriteMenuProbe.HC");0;)hc");
+    cmd(R"("SPMOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+    const auto mouse = addresses("SPMOUSE ", {16, 1, 1});
+    const auto choose = [&](std::string_view label) {
+      click_cell(visible(wait_text(label)).find(label), mouse);
+    };
+    const auto open_sprite = [&](int run) {
+      cmd(("SpriteMenuProbe(" + std::to_string(run) + ");").c_str());
+      wait_text("Sprite resource probe");
+      key("ctrl-r");
+      if (run == 3) {
+        wait_text("Graphic Sprite Resource Menu");
+        choose("Make Sprite");
+      }
+      wait_text("Sprite Main Menu");
+      wait_text("Sprite SideBar");
+      if (run == 1) {
+        const auto pt = visible(wait_text("(4,6)")).find("(4,6)");
+        click_cell(pt, mouse);
+        wait([&](const Cells &cells) {
+          const auto pos = visible(cells).find("(4,6)");
+          if (pos == std::string::npos)
+            return false;
+          constexpr uint8_t red_on_white = 0xFC;
+          const auto attr = uint8_t(cells[(pos / 81) * 80 + pos % 81 + 2] >> 8);
+          return attr == red_on_white || attr == (red_on_white ^ 0xFF);
+        }, "Picking a sprite element did not mark its sidebar row red");
+      }
+      choose("+] Sprite Edit Menu");
+      wait_text("Select/Unselect All");
+      if (run == 1) {
+        choose("+] Sprite Main Menu");
+        wait_text("Planar Symmetry");
+        choose("+] Sprite Edit Menu");
+        wait_text("Select/Unselect All");
+      }
+      choose("Edit as Text");
+      wait_text("Sprite Edit as Text");
+      if (run != 3)
+        wait_text("Pt{(4,6)};");
+      key("end");
+      type("Pt{(8,13)};");
+      wait_text("Pt{(8,13)};");
+      key("esc");
+      wait([&](const Cells &cells) {
+        const auto text = visible(cells);
+        return text.find("Sprite Edit as Text") == std::string::npos &&
+               text.find("Select/Unselect All") != std::string::npos;
+      }, "The sprite edit menu did not reopen");
+      choose(run == 2 ? "Abort Sprite" : "Exit  Sprite");
+      wait([&](const Cells &cells) {
+        const auto text = visible(cells);
+        return text.find("Sprite resource probe") != std::string::npos &&
+               text.find("Sprite SideBar") == std::string::npos &&
+               text.find("Select/Unselect All") == std::string::npos;
+      }, "The sprite editor did not return to the document");
+      key("esc");
+    };
+    open_sprite(1);
+    wait_text("SPMENU1 1 21");
+    capture_edit("SPMENUB1 ", "sprite-menu-saved.bin",
+                 {1,4,8,4,0,0,0,6,0,0,0,8,8,0,0,0,13,0,0,0,0});
+    open_sprite(2);
+    wait_text("SPMENU2 1 12");
+    capture_edit("SPMENUB2 ", "sprite-menu-aborted.bin",
+                 {1,4,8,4,0,0,0,6,0,0,0,0});
+    open_sprite(3);
+    wait_text("SPMENU3 1 10");
+    capture_edit("SPMENUB3 ", "sprite-menu-inserted.bin",
+                 {8,8,0,0,0,13,0,0,0,0});
+    cmd("Free(sprite_menu_body);");
+    std::cout << "Used Ctrl+R to edit, abort and insert sprite resources\n";
     return;
   }
   if (desktop == CDesktopTest::GrabMouse) {

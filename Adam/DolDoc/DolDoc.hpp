@@ -141,6 +141,7 @@ extern "C" void EdSelFunCpp(CDoc *doc, bool abort_on_dbl_colon);
 extern "C" int64_t EdReplaceCpp(CDoc *doc, const char *find, const char *replace,
                                 bool sel, bool match_case, bool whole_labels);
 extern "C" void EdRenumAsmCpp(CDoc *doc);
+extern "C" void DocSpriteResourceCpp(CDoc *doc);
 extern "C" void EdCodeTools2Cpp(CDoc *doc, int64_t tool_action, bool beep);
 extern "C" void EdCodeToolsCpp(CDoc *doc);
 extern "C" void TemplateCtrlSliderCpp(CDoc *doc);

@@ -165,8 +165,10 @@ constexpr std::string_view compiler_public_names[]{
     "MemberFind", "U", "Ui", "Un", "Option", "GetOption", "EdRenumAsm",
     "EdCodeTools2", "EdPopUpChSC", "EdCodeTools", "CtrlSliderGet",
     "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
-    "SpriteEdUpdate", "SpriteEdText"};
+    "SpriteEdUpdate", "SpriteEdText", "SpriteSideBarTask"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
+constexpr std::string_view compiler_sprite_resource_name =
+    "__unholyos_sysv.DocSpriteResourceCpp";
 constexpr std::string_view compiler_status_name =
     "__unholyos_compiler.CInitStatus";
 constexpr std::string_view compiler_types_name = "internal_types_table";
@@ -430,7 +432,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 105 && data_imports == 39 &&
+  Check(native_imports == 106 && data_imports == 39 &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
             import_names.contains("god") &&
@@ -456,6 +458,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.PopUpPrintCpp") &&
             import_names.contains("__unholyos_sysv.Sprite2CodeCpp") &&
             import_names.contains("__unholyos_sysv.SpriteElemSize") &&
+            import_names.contains("__unholyos_sysv.SpriteEditorImports") &&
             import_names.contains("dbg") && import_names.contains("sys_semas") &&
             import_names.contains("char_bmp_white_space") &&
             import_names.contains("char_bmp_displayable") &&
@@ -464,7 +467,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   std::set<std::string> expected_exports{std::string(compiler_status_name),
                                          std::string(compiler_types_name),
                                          std::string(compiler_glbls_name),
-                                         std::string(compiler_code_tools_name)};
+                                         std::string(compiler_code_tools_name),
+                                         std::string(compiler_sprite_resource_name)};
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));
   for (auto name : compiler_public_names)
