@@ -36,7 +36,10 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
                                      desktop == CDesktopTest::DocWidgetContent ||
                                      desktop == CDesktopTest::DocWidgetControls ||
                                      desktop == CDesktopTest::SpriteResourceActions ? 5s : 2s;
-    if (desktop == CDesktopTest::DocWidgetContent) {
+    if (desktop == CDesktopTest::DocWidgetControls) {
+      key("ctrl-alt-t");
+      std::this_thread::sleep_for(prompt_wait);
+    } else if (desktop == CDesktopTest::DocWidgetContent) {
       // Once.HC checks the DVD for the tour before asking the second question.
       vm.Hmp("sendkey n 200");
       std::this_thread::sleep_for(12s);
@@ -1707,6 +1710,48 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
   wait_text("Columns:4");
   CompleteDocWidget("widget-hex.dd", "Count:", "$$HX,128,4$$", 2);
   std::cout << "Saved macro, menu value, button, check box, list, data, and hex widgets\n";
+
+  vm.ResetDeadline(90s);
+  enter_setup(R"(I64 pv=PopUpRangeI64(3,9,3,"Range\x20choices\n");)");
+  wait_text("Range choices");
+  key("down");
+  key("spc");
+  enter_setup(R"("POP range %d\n",pv;)");
+  wait_text("POP range 6");
+
+  enter_setup(R"(pv=PopUpGetI64("Integer value (%d):",4,2,8);)");
+  constexpr std::string_view prompt = "Integer value (4):";
+  wait_text(prompt);
+  cmd("99");
+  wait([&](const Cells &cells) {
+    const auto screen = visible(cells);
+    const auto first = screen.find(prompt);
+    return first != std::string::npos &&
+           screen.find(prompt, first + prompt.size()) != std::string::npos;
+  }, "The integer popup did not retry after an out-of-range input");
+  cmd("2*3");
+  enter_setup(R"("POP number %d\n",pv;)");
+  wait_text("POP number 6");
+
+  const auto answer = [&](bool yes) {
+    enter_setup(R"(DocClear(,1);pv=PopUpNoYes("Pick\x20answer\n");)");
+    wait_text("Pick answer");
+    if (!yes)
+      key("tab");
+    key("spc");
+    wait([&](const Cells &cells) {
+      const auto screen = visible(cells);
+      return screen.find("Pick answer") == std::string::npos &&
+             screen.find("T:/Home>") != std::string::npos;
+    }, "The yes/no popup did not return to the prompt");
+  };
+  answer(false);
+  enter_setup(R"("POP no %d\n",pv;)");
+  wait_text("POP no 0");
+  answer(true);
+  enter_setup(R"("POP yes %d\n",pv;)");
+  wait_text("POP yes 1");
+  std::cout << "Integer and yes/no popups returned the expected values\n";
 }
 
 inline void CCharacterGraphicsTest::RunSpriteResourceActions()

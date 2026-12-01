@@ -8,6 +8,9 @@ extern "C" uint64_t PopUpChangeDir(const char *name, uint8_t make_dirs);
 extern "C" uint64_t PopUpDocForm(uint8_t *data, const char *class_name,
                                  int64_t dof_flags, const char *header,
                                  const char *footer);
+extern "C" int64_t PopUpNoYesButtons(const char *b1, int64_t n1, const char *b2,
+                                     int64_t n2, const char *header,
+                                     const char *footer);
 extern "C" void SrvCmdLineHC();
 extern "C" CJob *TaskExeCpp(CTask *srv, CTask *master, const char *src,
                             int64_t flags);
@@ -150,6 +153,11 @@ extern "C" int64_t PopUpPickDefineSubCpp(const char *name)
   return PopUpPickLstCpp(PopUpDefine(name));
 }
 
+extern "C" bool PopUpNoYesCpp(const char *header, const char *footer)
+{
+  return PopUpNoYesButtons("YES", 1, "NO", 0, header, footer) > 0;
+}
+
 extern "C" char *PopUpGetStr2Cpp(const char *header, CTask *mem_task)
 {
   if (header) {
@@ -185,4 +193,28 @@ extern "C" int64_t PopUpGetI64Cpp(const char *msg, int64_t dft, int64_t lo,
   const auto res = PopUpCpp(st, task, nullptr);
   Free(st);
   return res;
+}
+
+extern "C" int64_t PopUpRangeI64Cpp(int64_t lo, int64_t hi, int64_t step,
+                                    const char *header, const char *footer)
+{
+  if (step <= 0)
+    return DOCM_CANCEL;
+  auto *doc = DocNewCpp(nullptr, nullptr);
+  if (!doc)
+    return DOCM_CANCEL;
+  if (header)
+    DocPutS(*doc, header, StrLen(header));
+  DocPrintCpp(doc, "$LTBLUE$", 0, nullptr);
+  for (int64_t i = lo; i <= hi; i += step) {
+    const uint64_t args[]{uint64_t(i), uint64_t(i)};
+    DocPrintCpp(doc, "$MU,\"%d\",LE=%d$\n", 2, args);
+    if (i > INT64_MAX - step)
+      break;
+  }
+  if (footer)
+    DocPutS(*doc, footer, StrLen(footer));
+  const auto result = PopUpMenuCpp(doc, 0);
+  DocDelCpp(doc);
+  return result;
 }
