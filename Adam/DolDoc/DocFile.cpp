@@ -108,14 +108,13 @@ static bool PlainEntry(const CDocEntryBase &entry)
 static void SaveDoc(CDocOut &out, const CDoc &doc)
 {
   const auto &head = doc.head;
-  bool cursor = !(doc.flags & DOCF_NO_CURSOR);
   bool escape_dollars =
       !(doc.flags & DOCG_PLAIN) || (doc.flags & DOCF_DBL_DOLLARS);
   for (auto *entry = head.next; entry != &head; entry = entry->next) {
-    bool here = cursor && entry == doc.cur_entry;
-    if (here && (!PlainEntry(*entry) || doc.cur_col <= 0) && entry != head.next)
-      out.Put(CH_CURSOR);
     switch (entry->Type()) {
+    case DOCT_CURSOR:
+      out.Put(CH_CURSOR);
+      break;
     case DOCT_TAB:
       out.Put('\t');
       break;
@@ -131,16 +130,11 @@ static void SaveDoc(CDocOut &out, const CDoc &doc)
       break;
     case DOCT_TEXT:
       if (PlainEntry(*entry)) {
-        int32_t col = 0;
-        for (auto *src = entry->tag; src && *src; src++, col++) {
-          if (here && col && col == doc.cur_col)
-            out.Put(CH_CURSOR);
+        for (auto *src = entry->tag; src && *src; src++) {
           out.Put(*src);
           if (escape_dollars && *src == '$')
             out.Put('$');
         }
-        if (here && col && doc.cur_col >= col)
-          out.Put(CH_CURSOR);
         break;
       }
       [[fallthrough]];
@@ -151,8 +145,6 @@ static void SaveDoc(CDocOut &out, const CDoc &doc)
       break;
     }
   }
-  if (cursor && doc.cur_entry == &head && head.next != &head)
-    out.Put(CH_CURSOR);
   out.Put(char{0});
   for (auto *bin = doc.bin_head.next; bin != &doc.bin_head; bin = bin->next) {
     if (bin->use_cnt > uint32_t(bin->tmp_use_cnt)) {
@@ -167,16 +159,26 @@ uint8_t *DocSave(CDoc &doc, size_t *size)
   CDocLock lock(doc);
   if (!(doc.flags & DOCG_PLAIN))
     DocBinsValidate(doc);
-  DocRecalc(doc);
+  const auto recalc_flags = doc.flags & DOCF_NO_CURSOR ? RECALCt_NORMAL : RECALCF_ADD_CURSOR;
+  DocRecalc(doc, recalc_flags);
+  if (doc.head.next->Type() == DOCT_CURSOR)
+    DocEntryDel(doc, *doc.head.next);
   CDocOut measure;
   SaveDoc(measure, doc);
   auto *data = MAlloc(measure.len, CurrentTask()->data_heap);
-  if (!data)
-    return nullptr;
-  CDocOut out(data);
-  SaveDoc(out, doc);
-  if (size)
-    *size = out.len - (doc.bin_head.next == &doc.bin_head);
+  if (data) {
+    CDocOut out(data);
+    SaveDoc(out, doc);
+    if (size)
+      *size = out.len - (doc.bin_head.next == &doc.bin_head);
+  }
+  if (recalc_flags)
+    for (auto *entry = doc.head.next; entry != &doc.head;) {
+      auto *next = entry->next;
+      if (entry->Type() == DOCT_CURSOR)
+        DocEntryDel(doc, *entry);
+      entry = next;
+    }
   return data;
 }
 

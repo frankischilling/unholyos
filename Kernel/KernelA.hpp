@@ -1179,7 +1179,7 @@ constexpr uint32_t DOCG_BL_IV_UL = ATTRF_BLINK | ATTRF_INVERT | ATTRF_UNDERLINE,
                    DOC_SIGNATURE_VAL = 0x53636F44;
 constexpr uint32_t RECALCt_NORMAL = 0, RECALCt_FIND_CURSOR = 1,
                    RECALCt_TO_SCRN = 2, RECALCG_MASK = 0xFF,
-                   RECALCF_HAS_CURSOR = 0x100;
+                   RECALCF_HAS_CURSOR = 0x100, RECALCF_ADD_CURSOR = 0x200;
 constexpr int64_t DOC_DFT = INT32_MIN;
 constexpr int64_t DOCM_CANCEL = -1;
 constexpr uint64_t DOF_SIZE_MIN = 1, DOF_INTERCEPT_TASK_END = 2,

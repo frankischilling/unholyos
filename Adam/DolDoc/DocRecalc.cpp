@@ -301,6 +301,28 @@ static void DocRefreshTag(CDoc &doc, CDocEntryBase &entry)
   return entry.tag ? entry.min_col + 1 : 0;
 }
 
+[[gnu::noinline]] static CDocEntryBase *DocAddCursor(CDoc &doc, CDocEntryBase &entry,
+                                                   int64_t &len)
+{
+  const bool after = entry.Type() == DOCT_TEXT && doc.cur_col >= len;
+  if (entry.Type() == DOCT_TEXT && 0 < doc.cur_col && doc.cur_col < len &&
+      !(entry.de_flags & ~DOCG_PLAIN_ENTRY) && !(entry.type & DOCG_BL_IV_UL)) {
+    auto *cursor = DocSplitTag(doc, entry, doc.cur_col, DOCT_CURSOR);
+    if (cursor)
+      len = StrLen(entry.tag);
+    return cursor;
+  }
+  auto *cursor = DocEntryNewBase(doc, DOCT_CURSOR | (entry.type & 0xFFFFFF00));
+  if (cursor) {
+    cursor->x = entry.x;
+    cursor->y = entry.y;
+    cursor->page_line_num = entry.page_line_num;
+    cursor->settings = entry.settings;
+    DocEntryInsert(*cursor, *(after ? entry.next : &entry));
+  }
+  return cursor;
+}
+
 bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
 {
   if (doc.doc_signature != DOC_SIGNATURE_VAL)
@@ -362,6 +384,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   auto &head = doc.head;
   auto *best_entry = &head;
   CDocEntryBase *clear_entry = nullptr;
+  CDocEntryBase *added_cursor = nullptr;
   uint32_t best_col = 0;
   unsigned __int128 best_d = INT64_MAX;
   CDocSettings settings;
@@ -403,7 +426,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         doc.cur_col = doc.cur_entry->min_col;
       }
       auto *next = entry->next;
-      if (full_refresh)
+      if (full_refresh && entry != added_cursor)
         DocEntryDel(doc, *entry);
       else if (entry->y > y_plot_bottom)
         break;
@@ -490,6 +513,8 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     auto attr = entry->settings.final_u32_attr;
     if (doc.cur_entry==entry) {
       cursor_y=entry->y;
+      if ((recalc_flags & RECALCF_ADD_CURSOR) && !added_cursor)
+        added_cursor = DocAddCursor(doc, *entry, len);
       if (type!=DOCT_TEXT && !(doc.flags&DOCF_DONT_HIGHLIGHT_CURSOR))
         attr^=0xFF00;
     }
@@ -743,6 +768,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     head.y = y;
     head.page_line_num = page_line;
     MemCpy(&head.settings, &settings, sizeof(settings));
+    if (doc.cur_entry == &head && (recalc_flags & RECALCF_ADD_CURSOR)) {
+      // Visiting a cursor inserted after the final tag moves the caret to the head.
+      int64_t len = 0;
+      DocAddCursor(doc, head, len);
+    }
     if (task && (doc.flags & DOCF_SIZE_MIN)) {
       const int64_t border = !(task->display_flags & DISPLAYF_NO_BORDER);
       const int64_t left = win_left < border ? border : win_left;
