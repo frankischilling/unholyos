@@ -464,7 +464,7 @@ extern "C" void DrCpp(CTask *task)
 }
 
 
-char *SysGetStr2(int64_t)
+extern "C" char *SysGetStr2Cpp(int64_t)
 {
   char buf[512];
   GetSCpp(buf, sizeof(buf), false);
@@ -678,8 +678,8 @@ static void Dbg2(CTask *task)
   task->win_inhibit = WIG_USER_TASK_DFT;
   sys_focus_task = task;
   kbd.scan_code = 0;
-  auto *old_getstr2 = fp_getstr2;
-  fp_getstr2 = SysGetStr2;
+  const auto old_getstr2 = fp_getstr2;
+  fp_getstr2 = reinterpret_cast<uintptr_t>(SysGetStr2HC);
   UserTaskCont();
   fp_getstr2 = old_getstr2;
   task->win_inhibit = win_inhibit;

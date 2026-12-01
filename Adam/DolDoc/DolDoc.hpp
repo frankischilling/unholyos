@@ -118,7 +118,6 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc);
 extern "C" int64_t DocGetKeyCpp(int64_t *sc);
 extern "C" char *DocScanLineCpp(CDoc *doc, CDocEntryBase *entry,
                                 int64_t *cur_col, CDocEntryBase **end);
-char *DocGetStr2(int64_t flags);
 extern "C" int64_t EdCurU8Cpp(CDoc *doc);
 void EdCursorLeft(CDoc &doc, int64_t sc);
 void EdCursorRight(CDoc &doc, int64_t sc);

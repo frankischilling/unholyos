@@ -1,5 +1,4 @@
 #include "KernelB.hpp"
-#include "../Adam/DolDoc/DolDoc.hpp"
 
 extern "C" char *Tabs2SpacesCpp(const char *src)
 {
@@ -99,8 +98,10 @@ extern "C" void GetOutOfDollarCpp()
   if (IsRawCpp()) {
     if (text.raw_flags & RWF_IN_DOLLAR)
       PutCharsCpp('$');
-  } else if (auto *doc = DocPut()) {
-    if (doc->flags & DOCF_IN_DOLLAR)
+  } else if (const auto doc_put = fp_doc_put) {
+    auto *doc = reinterpret_cast<CDoc *>(
+        CallHolyC1(doc_put, reinterpret_cast<uintptr_t>(CurrentTask())));
+    if (doc && (doc->flags & DOCF_IN_DOLLAR))
       PutCharsCpp('$');
   }
 }

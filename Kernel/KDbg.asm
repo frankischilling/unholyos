@@ -2,12 +2,15 @@
 
 GLOBAL ChkCodePtrHC,ChkOnStkHC,UnusedStkHC,CallerHC,TaskCallerHC,StkRepHC,CallerRepHC
 EXTERN ChkCodePtrCpp,ChkOnStkCpp,UnusedStkCpp,CallerCpp,TaskCallerCpp,StkRepCpp,CallerRepCpp
+GLOBAL SysGetStr2HC
+EXTERN SysGetStr2Cpp
 
 SECTION .text
 BITS 64
 
 HOLYC_CPP ChkCodePtrHC,ChkCodePtrCpp,1
 HOLYC_CPP ChkOnStkHC,ChkOnStkCpp,2
+HOLYC_CPP SysGetStr2HC,SysGetStr2Cpp,1
 
 UnusedStkHC:
 	; Measure the guest stack before C++ alignment and spills.

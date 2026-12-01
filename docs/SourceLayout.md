@@ -3533,8 +3533,22 @@ unavailable public function exports. `CmpAsmHashLoad` then treats the
 presence of `I64i` as completed initialization. Later module relocations
 do not update those copied aliases or add the skipped headers. Metadata
 for these providers must support later registration while retaining the
-globals' reference ownership. The kernel's direct DolDoc input calls
-also need the reference `fp_getstr2` callback before Adam is separated.
+globals' reference ownership.
+
+Kernel line input now uses the `fp_getstr2` slot from
+`Kernel/SerialDev/Message.HC`. Kernel startup installs
+`SysGetStr2`, and `Adam/DolDoc/MakeDoc.cpp`
+installs `DocGetStr2` and `DocPut` after the DolDoc keyboard device.
+`Kernel/StrB.cpp::GetOutOfDollarCpp` calls `fp_doc_put` for document
+output. The debugger temporarily installs `SysGetStr2` and restores
+the prior callback on exit, as in `Kernel/KDbg.HC`.
+
+The slots contain HolyC stack-call addresses. The compiler's aliases
+retain the pointer signatures and zero defaults from `Kernel/KernelC.HH`.
+The Adam input adapter keeps the existing raw fallback when a task is
+in raw mode or has no valid output document. Other kernel dependencies
+on DolDoc remain, including cross-task output and terminal error
+recovery.
 
 `Linux/MakeBIN.cpp` supplies a C++20 host producer for the native TOSB
 module format. It converts explicitly bound ELF64 objects and retains

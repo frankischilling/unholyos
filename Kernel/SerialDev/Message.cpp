@@ -1,6 +1,5 @@
 #include "../KernelB.hpp"
 #include "../../Compiler/CompilerA.hpp"
-#include "../../Adam/DolDoc/DolDoc.hpp"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
@@ -216,16 +215,12 @@ extern "C" char *GetStrCpp(const char *msg, const char *dft, int64_t flags)
     uint64_t arg = reinterpret_cast<uintptr_t>(dft);
     PrintCpp(msg, 1, &arg);
   }
-  char *st;
-  if (fp_getstr2)
-    st = fp_getstr2(flags);
-  else if (!IsRawCpp() && DocPut())
-    st = DocGetStr2(flags);
-  else
-    st = SysGetStr2(flags);
-  if (st && !*st && dft) {
+  const auto getstr2 = fp_getstr2;
+  auto *st = getstr2 ? reinterpret_cast<char *>(CallHolyC1(getstr2, flags))
+                    : SysGetStr2Cpp(flags);
+  if (st && !*st) {
     Free(st);
-    st = StrNew(dft, task->data_heap);
+    st = StrNew(dft ? dft : "", task->data_heap);
   }
   return st;
 }

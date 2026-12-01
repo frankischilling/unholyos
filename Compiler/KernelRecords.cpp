@@ -14,7 +14,7 @@ CHashClass *FindType(const char *name, CHashTable *table)
 }
 
 bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
-                     void *addr, size_t count)
+                     void *addr, size_t count, CHashFun *fun_ptr)
 {
   auto *heap = CurrentTask()->data_heap;
   auto *var =
@@ -45,6 +45,10 @@ bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
     var->size = cls->size * count;
   }
   var->data_addr = reinterpret_cast<uint8_t *>(addr);
+  if (fun_ptr) {
+    var->flags |= GVF_FUN;
+    var->fun_ptr = fun_ptr;
+  }
   HashAdd(&var->sym.hash, table);
   return true;
 }
@@ -296,6 +300,26 @@ static bool CmpJobData(CHashTable *table, CHashClass *task)
                          reinterpret_cast<void *>(CmpSysExport("sys_macro_repeat_n")));
 }
 
+static bool CmpCallbackArgs(CHashFun &signature, unsigned argc,
+                             const char *const *names, CHashClass *const *types,
+                             bool zero_default = false)
+{
+  auto *heap = CurrentTask()->data_heap;
+  for (unsigned i = 0; i < argc; i++) {
+    auto *name = StrNew(names[i], heap);
+    auto *arg = name ? MemberAdd(signature.cls, name, *types[i], 16 + 8 * i)
+                     : nullptr;
+    if (!arg) {
+      Free(name);
+      return false;
+    }
+    if (zero_default)
+      arg->flags |= MLF_DFT_AVAILABLE;
+    ++signature.arg_cnt;
+  }
+  return true;
+}
+
 bool CmpKernelCallback(CHashTable *table, CHashClass &record,
                        const char *member, size_t offset,
                        CHashClass &result, unsigned argc,
@@ -308,20 +332,29 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
   decl.fun_ptr = PrsFunPtrNew(result, 1, FF_RET1);
   if (!decl.name || !decl.fun_ptr)
     return false;
+  if (!CmpCallbackArgs(*FunPtrBase(decl.fun_ptr), argc, names, types))
+    return false;
   auto *storage = FindType("U0", table) + 1;
   auto *entry = MemberAdd(record, decl.name, *storage, offset);
   if (!entry)
     return false;
-  auto &signature = *FunPtrBase(decl.fun_ptr);
   decl.Bind(*entry);
-  for (unsigned i = 0; i < argc; i++) {
-    auto *name = StrNew(names[i], heap);
-    if (!name || !MemberAdd(signature.cls, name, *types[i], 16 + 8 * i)) {
-      Free(name);
-      return false;
-    }
-    ++signature.arg_cnt;
-  }
+  return true;
+}
+
+static bool CmpDocCallback(CHashTable *table, const char *name,
+                           CHashClass &result, const char *arg,
+                           CHashClass *type)
+{
+  auto *addr = reinterpret_cast<void *>(CmpSysExport(name));
+  CPrsDeclarator decl;
+  decl.fun_ptr = PrsFunPtrNew(result, 1, FF_RET1);
+  if (!addr || !decl.fun_ptr ||
+      !CmpCallbackArgs(*FunPtrBase(decl.fun_ptr), 1, &arg, &type, true) ||
+      !CmpKernelGlobal(table, name, FindType("U0", table) + 1, addr, 0,
+                       decl.fun_ptr))
+    return false;
+  decl.TakeFun();
   return true;
 }
 
@@ -497,6 +530,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
                          reinterpret_cast<void *>(CmpSysExport("sys_registry_doc"))) &&
          CmpKernelGlobal(table, "sys_clip_doc", doc + 1,
                          reinterpret_cast<void *>(CmpSysExport("sys_clip_doc"))) &&
+         CmpDocCallback(table, "fp_getstr2", *u8ptr, "flags", i64) &&
+         CmpDocCallback(table, "fp_doc_put", doc[1], "task", &task + 1) &&
          CmpKernelGlobal(table, "sys_msg_flags", i64,
                          reinterpret_cast<void *>(CmpSysExport("sys_msg_flags")), 1) &&
          CmpKernelGlobal(table, "registry_version", f64,
