@@ -1,4 +1,5 @@
 #include "../../Kernel/KernelB.hpp"
+#include "Gr.hpp"
 #include "GrExt.hpp"
 #include "GrGlbls.hpp"
 
@@ -126,6 +127,37 @@ extern "C" void WinZBufUpdateCpp()
   SetRFlags(flags);
 }
 
+static void GrSpriteHashDel(CHashTable *table)
+{
+  // These entries have the private sprite type mask, separate from kernel symbols.
+  if (table)
+    for (int64_t i = 0; i <= table->mask; i++)
+      for (auto *entry = table->body[i]; entry; entry = entry->next)
+        entry->type = 0;
+  HashTableDelCpp(table);
+}
+
+static CHashTable *GrSpriteHashNew()
+{
+  auto *heap = CurrentTask()->data_heap;
+  auto *table = HashTableNew(512, heap);
+  if (!table)
+    return nullptr;
+  for (int64_t i = 0; i < SPT_TYPES_NUM; i++) {
+    auto *entry = reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric), heap));
+    const char *name = DefineSubCpp(i, "ST_SPRITE_ELEM_CODES");
+    if (!entry || !(entry->hash.str = StrNew(name, heap))) {
+      Free(entry);
+      GrSpriteHashDel(table);
+      return nullptr;
+    }
+    entry->hash.type = SPHT_ELEM_CODE;
+    entry->user_data0 = i;
+    HashAdd(&entry->hash, table);
+  }
+  return table;
+}
+
 bool GrInit2()
 {
   gr.scrn_zoom = 1;
@@ -142,9 +174,10 @@ bool GrInit2()
       CAllocCpp(TEXT_COLS * TEXT_ROWS * sizeof(uint16_t), nullptr));
   auto *win_uncovered_bitmap =
       reinterpret_cast<uint16_t *>(CAllocCpp(0x10000 / 8, nullptr));
+  auto *sprite_hash = GrSpriteHashNew();
   CDC *dc[6]{};
   bool okay = to_8_bits && to_8_colors && text_base && vga_text_cache &&
-              win_z_buf && win_uncovered_bitmap;
+              win_z_buf && win_uncovered_bitmap && sprite_hash;
   for (auto &surface : dc) {
     if (!okay)
       break;
@@ -154,6 +187,7 @@ bool GrInit2()
   if (!okay || !GrSetUpTables(to_8_bits,to_8_colors)) {
     for (auto *surface : dc)
       DCDelCpp(surface);
+    GrSpriteHashDel(sprite_hash);
     Free(win_uncovered_bitmap);
     Free(win_z_buf);
     Free(vga_text_cache);
@@ -167,6 +201,7 @@ bool GrInit2()
   gr.text_base = text_base;
   gr.vga_text_cache = vga_text_cache;
   gr.win_z_buf = win_z_buf;
+  gr.sprite_hash = sprite_hash;
   gr.win_uncovered_bitmap = win_uncovered_bitmap;
   gr.dc2 = dc[0];
   gr.dc2->flags |= DCF_SCRN_BITMAP;
