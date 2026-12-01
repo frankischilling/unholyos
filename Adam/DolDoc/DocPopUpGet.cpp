@@ -25,3 +25,17 @@ extern "C" char *PopUpGetStrCpp(const char *header)
   Free(st);
   return res;
 }
+
+extern "C" int64_t PopUpGetI64Cpp(const char *msg, int64_t dft, int64_t lo,
+                                   int64_t hi)
+{
+  auto *task = CurrentTask();
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(msg), uint64_t(dft),
+                        uint64_t(lo), uint64_t(hi)};
+  auto *st = MStrPrintCpp("GetI64(0x%X,0x%X,0x%X,0x%X);", 4, args);
+  if (!st)
+    return dft;
+  const auto res = PopUpCpp(st, task, nullptr);
+  Free(st);
+  return res;
+}

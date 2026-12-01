@@ -426,7 +426,14 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPrint3",
       "GrTextBox3", "GrTextDiamond3", "GrPeek", "Sprite3", "SpriteExtents",
       "GrBlot", "GrPlot", "GrPlot3", "GrFloodFill", "DCCopy", "Color2Str",
-      "GRWrite", "DocForm", "GrPrint"};
+      "GRWrite", "DocForm", "GrPrint",
+      "CtrlFindUnique", "Mat4x4IdentNew", "Mat4x4RotX", "Mat4x4RotY", "Mat4x4RotZ",
+      "Mat4x4Scale", "CtrlInside", "FramePtr", "FramePtrAdd", "FramePtrDel",
+      "JobQue", "TaskDerivedValsUpdate", "GridInit", "Yield", "GrLine",
+      "GrFillTri0", "DCDepthBufAlloc", "D3I32Norm", "GrCircle", "MenuPush",
+      "MenuPop", "MenuEntryFind", "ViewAnglesNew", "ViewAnglesDel", "WinBorder",
+      "PopUp2", "PopUpColorLighting", "Noise", "Beep", "Freq2Ona",
+      "JobResGet"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
@@ -443,7 +450,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 106 && data_imports == 40 &&
+  Check(native_imports == 106 && data_imports == 41 &&
             holyc_imports == std::size(drawing_imports) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&

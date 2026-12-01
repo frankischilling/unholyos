@@ -1566,7 +1566,28 @@ and its coordinates. The probes used QEMU 8.2.2 with `-machine pc -cpu qemu64
 DVD through `Linux/TestBoot`. Use `--sprite-bitmap-reference` with the TempleOS
 DVD to repeat the reference run.
 
-Mesh creation and editing still need translation.
+`SpriteMain.HC::SMMesh` and `SMShiftableMesh` open the mesh editor from the
+Sprite Main Menu. The C++ editor works on a copy when it opens an existing
+mesh and replaces that element on save. A shiftable mesh stores its origin
+before the vertex and triangle counts. The remaining mesh records use
+12-byte vertices and 16-byte triangles. The original editor's in-memory
+vertex, triangle, and frame records occupy 68, 64, and 312 bytes.
+
+`Adam/Gr/SpriteMesh.cpp` translates the mesh viewport, viewing angles,
+selection, placement, clipboard, and transforms from `SpriteMesh.HC`.
+The compiler module invokes the graphics callbacks through HolyC adapters.
+It holds the frame while queued rendering jobs use it and releases it
+while the editor waits for popup or mouse input.
+
+`make test-sprite-mesh-editor` checks an existing mesh after swapping and
+inverting axes and reversing its triangle. The probe also places vertices
+in a shiftable mesh, forms a triangle, and duplicates it through the
+clipboard. QEMU 8.2.2 used PC, `qemu64`, and 512 MiB. GCC matched the
+pinned TempleOS DVD with one vCPU, and Clang matched it with two. Both
+comparisons produced identical 71-byte and 135-byte sprite streams.
+The probe checks the guest's processor count. Run `build/Linux/TestBoot --sprite-mesh-editor-reference
+qemu-system-x86_64 TOS_Distro.ISO capture-dir 2` to repeat the reference
+comparison with the pinned DVD.
 
 ## Directory listing
 

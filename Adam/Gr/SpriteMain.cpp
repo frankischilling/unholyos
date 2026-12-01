@@ -1,4 +1,5 @@
 #include "SpriteBitMap.hpp"
+#include "SpriteMesh.hpp"
 #include "GrGlbls.hpp"
 #include "../DolDoc/DolDoc.hpp"
 #include "../Menu.hpp"
@@ -19,6 +20,8 @@ extern "C" int64_t SpriteGrPrint3(CDC *dc, int64_t x, int64_t y, int64_t z,
 extern "C" decltype(Sprite3Cpp) Sprite3Draw;
 extern "C" void SpriteExtentsDraw(const uint8_t *elems, int64_t *x1,
                                   int64_t *x2, int64_t *y1, int64_t *y2);
+extern "C" int64_t MeshPopUp2(const char *b1, int64_t n1, const char *b2,
+                              int64_t n2, const char *header, const char *footer);
 
 constexpr int64_t SPT_MENU = -2, SPT_INS_SCRN_BITMAP = -3,
                   SPT_INS_TRANSPARENT_SCRN_BITMAP = -4, SPT_ED_MENU = -5,
@@ -592,6 +595,85 @@ static CSpriteBitMapExtents SMDragBitMap(CDC *dc, CSpriteXY pt)
   return a;
 }
 
+static void SMEditMesh(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
+                       int64_t &cur_elem_num, bool shiftable, int64_t x,
+                       int64_t y)
+{
+  auto *at = SpriteSetSettings(nullptr, head, cur_elem_num);
+  const auto type = at == head ? SPT_END : at->type & SPG_TYPE_MASK;
+  const bool replace = type == SPT_MESH || type == SPT_SHIFTABLE_MESH;
+  const int64_t z = shiftable && type == SPT_SHIFTABLE_MESH ? at->pmu.z : 0;
+  uint8_t *original = nullptr;
+  size_t available = 0;
+  if (replace) {
+    const auto header = type == SPT_MESH
+                            ? offsetof(CSpriteMeshU8s, vertex_cnt)
+                            : offsetof(CSpritePtMeshU8s, vertex_cnt);
+    const auto allocated = MSize(at) - offsetof(CSprite, type);
+    const auto extent = SpriteElemSize(&at->type, allocated);
+    if (extent < header + 2 * sizeof(int32_t))
+      return;
+    available = extent - header;
+    original = MAlloc(available, CurrentTask()->data_heap);
+    if (!original)
+      return;
+    MemCpy(original, &at->type + header, available);
+    int32_t n;
+    MemCpy(&n, original, sizeof(n));
+    auto *data = original + 2 * sizeof(int32_t);
+    const auto dx = (type == SPT_SHIFTABLE_MESH ? at->pmu.x : 0) - x;
+    const auto dy = (type == SPT_SHIFTABLE_MESH ? at->pmu.y : 0) - y;
+    const auto dz = (type == SPT_SHIFTABLE_MESH ? at->pmu.z : 0) - z;
+    for (int32_t i = 0; i < n; ++i, data += sizeof(CD3I32)) {
+      CD3I32 p;
+      MemCpy(&p, data, sizeof(p));
+      p.x = int32_t(uint64_t(p.x) + dx);
+      p.y = int32_t(uint64_t(p.y) + dy);
+      p.z = int32_t(uint64_t(p.z) + dz);
+      MemCpy(data, &p, sizeof(p));
+    }
+  }
+  int64_t size;
+  auto *mesh = SpriteMeshEd(original, available, &size, true);
+  Free(original);
+  if (!mesh)
+    return;
+  const size_t header = shiftable ? offsetof(CSpritePtMeshU8s, vertex_cnt)
+                                 : offsetof(CSpriteMeshU8s, vertex_cnt);
+  auto *next = SpriteElemAlloc(header + size);
+  if (next) {
+    if (shiftable) {
+      next->type = SPT_SHIFTABLE_MESH;
+      next->pmu.x = int32_t(x);
+      next->pmu.y = int32_t(y);
+      next->pmu.z = int32_t(z);
+    } else
+      next->type = SPT_MESH;
+    MemCpy(&next->type + header, mesh, size);
+    QueIns(*next, *at->last);
+    if (replace) {
+      QueRem(*at);
+      Free(at);
+    } else
+      ++cur_elem_num;
+    SpriteEdUpdateCpp(doc, doc_ce, head);
+  }
+  Free(mesh);
+}
+
+static void SMMesh(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
+                    int64_t &cur_elem_num)
+{
+  SMEditMesh(doc, doc_ce, head, cur_elem_num, false, 0, 0);
+}
+
+static void SMShiftableMesh(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
+                             CSpriteXY org, CSpriteXY pt,
+                             int64_t &cur_elem_num)
+{
+  SMEditMesh(doc, doc_ce, head, cur_elem_num, true, pt.x - org.x, pt.y - org.y);
+}
+
 static void SMTaskTitleSet(CTask *task, int64_t eletype)
 {
   task->title_src = TTS_CONST;
@@ -798,6 +880,34 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
       elem = SMTextFamily(eletype, doc_ce, dc, {xx, yy}, color);
       eletype = SPT_MENU;
       break;
+    case SPT_MESH:
+      doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+      SMMesh(doc, doc_ce, head, cur_elem_num);
+      eletype = SPT_MENU;
+      break;
+    case SPT_SHIFTABLE_MESH: {
+      doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+      static constexpr char prompt[] =
+          "Study the $LK,\"X-Caliber\",A=\"FF:::/PersonalMenu.DD.Z,X-Caliber\"$ icon.\n\n"
+          "It has black rectangle background with stars.  The\n"
+          "mesh is in front and rotates.  To keep the background\n"
+          "rectangle from rotating, "
+          "$GREEN$TRANSFORM OFF$FG$ has been used.\n\n"
+          "The X-Caliber mesh has a different origin for rotation.\n"
+          "To avoid clipping, it also has also been moved in the\n"
+          "negative Z direction by editing the sprite as text\n"
+          "and changing the first vector.\n\n"
+          "For the mesh you are creating, use same origin as\n"
+          "the rest of the sprite?  If $GREEN$YES$FG$, you can always\n"
+          "shift the mesh origin point in the sprite edit menu.\n";
+      if (MeshPopUp2("YES", 1, "NO", 0, prompt, nullptr) > 0) {
+        doc_ce->base.de_flags = old_de_flags;
+        SMShiftableMesh(doc, doc_ce, head, org, org, cur_elem_num);
+        eletype = SPT_MENU;
+      } else
+        PopUpOkCpp("Select Origin.\n", nullptr);
+      break;
+    }
     case SPT_BITMAP: {
       doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
       bm_bkcolor = SpritePopUpColor("Background Color\n\n", true, false);
@@ -916,6 +1026,13 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
           break;
         case SPT_POLYPT:
           elem = SMPolyPoint(dc, org, pt, color);
+          break;
+        case SPT_SHIFTABLE_MESH:
+          GetMsgCpp(nullptr, nullptr, 1ull << MSG_MS_L_UP, task);
+          doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+          SMShiftableMesh(doc, doc_ce, head, org, pt, cur_elem_num);
+          doc_ce->base.de_flags = old_de_flags;
+          eletype = SPT_MENU;
           break;
         }
       }
