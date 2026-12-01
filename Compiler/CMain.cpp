@@ -72,6 +72,14 @@ bool AOTLabel(CAOT &aot, const void *symbol, const char *name, size_t rip)
   return true;
 }
 
+const CAOTBinBlk *AOTBinBlkFind(const CAOT &aot, const void *symbol)
+{
+  auto *block = aot.first;
+  while (block && block->symbol != symbol)
+    block = block->next;
+  return block;
+}
+
 bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
                 uint8_t type)
 {
@@ -262,9 +270,7 @@ static CBinFile *AOTBinMake(const CAOT &aot)
     } else if (ie->type == IET_ABS_ADDR) {
       continue;
     } else {
-      auto *target = aot.first;
-      while (target && target->symbol != ie->symbol)
-        target = target->next;
+      auto *target = AOTBinBlkFind(aot, ie->symbol);
       if (!target) {
         Free(bfh);
         return nullptr;
