@@ -420,7 +420,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                            "Compiler/Compiler.BIN");
   const auto records = CompilerRecords(expected);
   std::set<std::string> import_names, export_names;
-  constexpr std::string_view drawing_imports[]{
+  constexpr std::string_view holyc_import_names[]{
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
       "GrEllipse3", "GrRegPoly3", "PopUpColor", "PopUpColorDither",
       "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPrint3",
@@ -438,7 +438,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Move", "CopyTree",
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
       "Msg", "DskChg", "MountFile", "Let2BlkDev", "Unmount", "Fmt", "RedSeaISO",
-      "GrPutChar", "WinToTop", "FlushMsgs"};
+      "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
+      "DocBottom", "DocEntryRun", "Exit"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
@@ -446,8 +447,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             "Duplicate compiler import group");
       if (record.name.starts_with("__unholyos_sysv."))
         ++native_imports;
-      else if (std::ranges::find(drawing_imports, record.name) !=
-               std::end(drawing_imports))
+      else if (std::ranges::find(holyc_import_names, record.name) !=
+               std::end(holyc_import_names))
         ++holyc_imports;
       else
         ++data_imports;
@@ -455,8 +456,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 109 && data_imports == 42 &&
-            holyc_imports == std::size(drawing_imports) &&
+  Check(native_imports == 111 && data_imports == 42 &&
+            holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
             import_names.contains("god") &&
@@ -472,6 +473,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.QSortNative") &&
             import_names.contains("__unholyos_sysv.SrcEdLink") &&
             import_names.contains("__unholyos_sysv.DocCaptureUndo") &&
+            import_names.contains("__unholyos_sysv.DocEntryCopy") &&
+            import_names.contains("__unholyos_sysv.SysGetStr2Cpp") &&
             import_names.contains("__unholyos_sysv.EdReplaceCpp") &&
             import_names.contains("__unholyos_sysv.GetMsgCpp") &&
             import_names.contains("__unholyos_sysv.TaskExeCpp") &&
@@ -500,7 +503,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "__unholyos_sysv.DocPickNameCpp",
                                          "__unholyos_sysv.EdInsWidgetWizCpp",
                                          "FileMgr", "PopUpPickFile", "PopUpPickDir",
-                                         "PopUpPickLst", "PopUpPickDefineSub"};
+                                         "PopUpCd", "PopUpPickLst", "PopUpPickDefineSub",
+                                         "DocGetStr2"};
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));
   for (auto name : compiler_public_names)

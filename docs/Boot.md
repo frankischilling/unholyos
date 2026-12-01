@@ -5637,7 +5637,9 @@ callback is restored after each drop, and checks both source and
 destination paths on the scratch disk. It builds `Media.ISO.C` from
 `Made`, mounts it on `M:`, reads the original byte from `M:/Pack/Leaf.HC`,
 and unmounts the drive. File Manager returns to the `B:/Pick` prompt after
-each operation.
+each operation. The Directory link in `Dir` opens the directory picker.
+Canceling preserves `B:/Pick`. Selecting `Made` changes the working
+directory to `B:/Pick/Made` and lists that directory.
 
 ```sh
 make -j8 test-file-manager

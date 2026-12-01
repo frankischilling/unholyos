@@ -67,10 +67,12 @@ export EdInsWidgetWizCpp __unholyos_sysv.EdInsWidgetWizCpp
 export FileMgrHC FileMgr
 export PopUpPickFileHC PopUpPickFile
 export PopUpPickDirHC PopUpPickDir
+export PopUpCdHC PopUpCd
 export PopUpPickLstHC PopUpPickLst
 export PopUpPickDefineSubHC PopUpPickDefineSub
 export PopUpGetStr2HC PopUpGetStr2
 export PopUpGetStrHC PopUpGetStr
+export DocGetStr2HC DocGetStr2
 
 import native AdamErrCpp __unholyos_sysv.AdamErrCpp
 import native DefineLstLoadCpp __unholyos_sysv.DefineLstLoadCpp
@@ -170,6 +172,8 @@ import native WinHorzCpp __unholyos_sysv.WinHorzCpp
 import native WinVertCpp __unholyos_sysv.WinVertCpp
 import native _Z10ToFileLinePKcRl __unholyos_sysv.ToFileLine
 import native _Z11DocEntryDelR4CDocR13CDocEntryBase __unholyos_sysv.DocEntryDel
+import native _Z12DocEntryCopyR4CDocRK13CDocEntryBase __unholyos_sysv.DocEntryCopy
+import native SysGetStr2Cpp __unholyos_sysv.SysGetStr2Cpp
 import native _Z11MemTaskHeapPv __unholyos_sysv.MemTaskHeap
 import native _Z13EdCursorRightR4CDocl __unholyos_sysv.EdCursorRight
 import native _Z14DocCaptureUndoR4CDocb __unholyos_sysv.DocCaptureUndo
@@ -259,6 +263,11 @@ import holyc PlainHC Plain
 import holyc AdamFileHC AdamFile
 import holyc PopUpFileHC PopUpFile
 import holyc CdHC Cd
+import holyc DocGetKeyHC DocGetKey
+import holyc DocScanLineHC DocScanLine
+import holyc DocBottomHC DocBottom
+import holyc DocEntryRunHC DocEntryRun
+import holyc ExitHC Exit
 import holyc SilentHC Silent
 import holyc MoveHC Move
 import holyc CopyTreeHC CopyTree
