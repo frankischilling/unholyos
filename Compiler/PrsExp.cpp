@@ -559,11 +559,21 @@ private:
       return NO_IC;
     Lex(cc);
     cls = PrsStars(cc, cls);
-    if (!cls || (!cls->size && !IsVoid(ClassRawType(*cls))) || cc.token != ')')
+    if (!cls || (!cls->size && !IsVoid(ClassRawType(*cls))))
+      return NO_IC;
+    CArrayDim *dim = nullptr;
+    if (cc.token == '[') {
+      dim = coc.ArrayDimNew();
+      if (!dim || !PrsArrayDims(cc, *dim, cls->size))
+        return NO_IC;
+    }
+    if (cc.token != ')')
       return NO_IC;
     Lex(cc);
-    if (IsLValue(value) && !coc.code[value].grouped &&
-        !IsVoid(ClassRawType(*cls)))
+    const bool lvalue = IsLValue(value) && !coc.code[value].grouped;
+    if (dim)
+      return coc.LValue(lvalue ? coc.code[value].left : value, *cls, dim->next);
+    if (lvalue && !IsVoid(ClassRawType(*cls)))
       return coc.LValue(coc.code[value].left, *cls);
     return TypeCast(value, *cls);
   }

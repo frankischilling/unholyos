@@ -671,6 +671,28 @@ inline void CCharacterGraphicsTest::RunPrograms()
     std::cout << "Cmp and Load matched extern conversion and local forward declarations\n";
     return;
   }
+  if (desktop == CDesktopTest::ArrayCast) {
+    if (reference) {
+      cmd(R"(Cd("B:/");)");
+      wait_text("B:/>");
+      const auto source = fs::absolute("Linux/Fixtures/ArrayCastProbe.HC");
+      upload(source, false, false);
+      cmd(R"(FileWrite("Cast.HC",cgprobe,)" + std::to_string(fs::file_size(source)) + ");");
+    } else
+      cmd(R"(Copy("::/ArrayCastProbe.HC","Cast.HC");)");
+    cmd(R"(ExeFile2("Cast.HC");)");
+    cmd(R"("CJ %X\n",_ArrayCastProbe;)");
+    wait_text("CJ 1F");
+    cmd(R"("CC %X\n",Cmp("Cast.HC",,"Cast.BIN");)");
+    wait_text("CC 0");
+    cmd(R"hc(if(Load("Cast.BIN"))"CL %X\n",1;)hc");
+    wait_text("CL 1");
+    cmd("_extern _ArrayCastProbe I64 CastLoaded();");
+    cmd(R"("CA %X\n",CastLoaded;)");
+    wait_text("CA 1F");
+    std::cout << "Postfix array casts matched in source and loaded code\n";
+    return;
+  }
   if (desktop == CDesktopTest::AOTHeapStaticInit) {
     if (reference) {
       cmd(R"(Cd("B:/");)");

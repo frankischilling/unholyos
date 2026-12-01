@@ -132,6 +132,12 @@ CCodeCtrl::~CCodeCtrl()
     Free(label->name);
     Free(label);
   }
+  while (array_dims) {
+    auto *shape = array_dims;
+    array_dims = shape->next;
+    LinkedLstDelCpp(shape->dim.next);
+    Free(shape);
+  }
   Free(code);
 }
 
@@ -225,6 +231,17 @@ bool CCodeCtrl::GoToLabelsDefined() const
     if (!label->defined)
       return false;
   return true;
+}
+
+CArrayDim *CCodeCtrl::ArrayDimNew()
+{
+  auto *shape = reinterpret_cast<CCodeArrayDim *>(
+      CAlloc(sizeof(CCodeArrayDim), CurrentTask()->data_heap));
+  if (!shape)
+    return nullptr;
+  shape->next = array_dims;
+  array_dims = shape;
+  return &shape->dim;
 }
 
 uint32_t CCodeCtrl::LValue(uint32_t address, CHashClass &cls,

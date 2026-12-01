@@ -350,6 +350,15 @@ casts and other invalid zero-size classes. `BackC.cpp::CCodeOut::Convert`
 leaves floating-point results unconverted when either side is `I0` or
 `U0`.
 
+`PrsExp.cpp::Cast` follows `Compiler/PrsExp.HC::PrsUnaryModifier` for
+postfix array casts. It reads the dimensions through `PrsArrayDims` and
+keeps them with the intermediate code until code generation finishes.
+An unparenthesized lvalue supplies its storage address. A parenthesized
+address expression supplies its value. The resulting array supports
+dimension-based indexing and writes through the view. `ArrayCastProbe.HC`
+checks both address forms in source execution and in code compiled by
+`Cmp` and loaded by `Load` on UnholyOS and the pinned TempleOS DVD.
+
 The reference registers these primitives once in `AsmHashLoad` and
 stores their addresses in `cmp.internal_types`. The native compiler
 still initializes separate child hash tables on first use. The table
