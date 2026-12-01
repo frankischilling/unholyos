@@ -5717,6 +5717,8 @@ format, and the default hex dimensions. The last four forms insert
 quoted DolDoc source. The saved files include one trailing cursor byte
 for each of the first three forms and two for each quoted form.
 All seven saves matched the pinned TempleOS DVD byte for byte on GCC and Clang.
+The popup checks select 6 from a stepped integer range, reject 99 and
+accept `2*3` in a bounded integer prompt, and choose both NO and YES.
 
 ```sh
 make -j8 test-doc-widget-controls

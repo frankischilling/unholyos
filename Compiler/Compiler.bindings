@@ -76,6 +76,9 @@ export PopUpPickLstHC PopUpPickLst
 export PopUpPickDefineSubHC PopUpPickDefineSub
 export PopUpGetStr2HC PopUpGetStr2
 export PopUpGetStrHC PopUpGetStr
+export PopUpNoYesHC PopUpNoYes
+export PopUpGetI64HC PopUpGetI64
+export PopUpRangeI64HC PopUpRangeI64
 export DocGetStr2HC DocGetStr2
 
 import native AdamErrCpp __unholyos_sysv.AdamErrCpp

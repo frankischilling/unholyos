@@ -1312,6 +1312,9 @@ the copied entry's action. `Kernel/SerialDev/Message.cpp` dispatches
 view closes. The document stays with its caller for `PopUpViewDoc`.
 `PopUpViewPrint` allocates its formatted document in the child task. The
 C++ functions return `NULL` when they cannot start the viewer job.
+`PopUpNoYes`, `PopUpGetI64`, and `PopUpRangeI64` follow the same reference
+file. `PopUpRangeI64` cancels a nonpositive step and stops at signed
+integer overflow.
 `Kernel/KTask.cpp` starts `UserCmdLine` and runs the native compiler using
 the line stream from `Compiler/CMisc.cpp` and `Compiler/Lex.cpp`.
 `CmdLinePmt` adds the trailing semicolon used by the reference's lexer

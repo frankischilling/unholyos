@@ -6,6 +6,8 @@ GLOBAL PopUpViewDocHC,PopUpViewPrintHC
 EXTERN PopUpViewDocCpp,PopUpViewPrintCpp
 GLOBAL PopUpGetStr2HC,PopUpGetStrHC
 EXTERN PopUpGetStr2Cpp,PopUpGetStrCpp
+GLOBAL PopUpNoYesHC,PopUpGetI64HC,PopUpRangeI64HC
+EXTERN PopUpNoYesCpp,PopUpGetI64Cpp,PopUpRangeI64Cpp
 GLOBAL PopUpPickFileHC,PopUpPickDirHC
 EXTERN PopUpPickFileCpp,PopUpPickDirCpp
 GLOBAL FileNameFormHC,PopUpFileNameHC
@@ -24,10 +26,14 @@ HOLYC_CPP PopUpFileNameHC,PopUpFileNameCpp,2
 HOLYC_CPP PopUpCdHC,PopUpCdCpp,0
 HOLYC_CPP PopUpPickLstHC,PopUpPickLstCpp,1
 HOLYC_CPP PopUpPickDefineSubHC,PopUpPickDefineSubCpp,1
+HOLYC_CPP PopUpNoYesHC,PopUpNoYesCpp,2
 HOLYC_CPP PopUpGetStr2HC,PopUpGetStr2Cpp,2
 HOLYC_CPP PopUpGetStrHC,PopUpGetStrCpp,1
+HOLYC_CPP PopUpGetI64HC,PopUpGetI64Cpp,4
+HOLYC_CPP PopUpRangeI64HC,PopUpRangeI64Cpp,5
 SPRITE_DRAW_IMPORT PopUpDefine,DefineHC,1
 SPRITE_DRAW_IMPORT PopUpChangeDir,CdHC,2
 SPRITE_DRAW_IMPORT PopUpDocForm,DocFormHC,5
+SPRITE_DRAW_IMPORT PopUpNoYesButtons,PopUp2HC,6
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
