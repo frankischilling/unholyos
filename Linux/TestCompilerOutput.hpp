@@ -219,7 +219,8 @@ constexpr CTextProbe var_init_runtime_reference_probes[]{
      "B:/VarInitRuntimeProbe.HC"},
     {"runtime-initializers-aot", "/VarInitRuntimeAOTProbe.HC", "",
      "Runtime initializers ", "VI AOT DONE",
-     "Runtime initializers 3F DONE\nVI AOT compile 0\nVI AOT load 1\nVI AOT DONE\n"}};
+     "Runtime initializers 3F DONE\nVI AOT compile 0\nVI AOT load 1\nVI AOT DONE\n",
+     {}, true}};
 constexpr CTextProbe function_records_layout_probes[]{
     {"function-records-layout", "/FunctionRecordLayoutProbe.HC", "",
      "FR layout 840", "FR layout DONE",
