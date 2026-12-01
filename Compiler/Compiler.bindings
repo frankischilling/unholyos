@@ -78,7 +78,11 @@ export PopUpGetStr2HC PopUpGetStr2
 export PopUpGetStrHC PopUpGetStr
 export PopUpNoYesHC PopUpNoYes
 export PopUpGetI64HC PopUpGetI64
+export PopUpGetF64HC PopUpGetF64
 export PopUpRangeI64HC PopUpRangeI64
+export PopUpRangeF64HC PopUpRangeF64
+export PopUpRangeF64ExpHC PopUpRangeF64Exp
+export PopUpRangeF64LogHC PopUpRangeF64Log
 export DocGetStr2HC DocGetStr2
 
 import native AdamErrCpp __unholyos_sysv.AdamErrCpp
@@ -124,6 +128,9 @@ import native StrCmpCpp __unholyos_sysv.StrCmpCpp
 import native CallHolyC1Checked __unholyos_sysv.CallHolyC1Checked
 import native F64FromI64 __unholyos_sysv.F64FromI64
 import native F64MulBits __unholyos_sysv.F64MulBits
+import native F64DivBits __unholyos_sysv.F64DivBits
+import native F64AddBits __unholyos_sysv.F64AddBits
+import native F64CompareBits __unholyos_sysv.F64CompareBits
 import native F64ToI64 __unholyos_sysv.F64ToI64
 import native Str2ColorU32Cpp __unholyos_sysv.Str2ColorU32Cpp
 import native PopUpPrintCpp __unholyos_sysv.PopUpPrintCpp
@@ -275,6 +282,8 @@ import holyc DocScanLineHC DocScanLine
 import holyc DocBottomHC DocBottom
 import holyc DocEntryRunHC DocEntryRun
 import holyc ExitHC Exit
+import holyc _LN Ln
+import holyc _EXP Exp
 import holyc SilentHC Silent
 import holyc MoveHC Move
 import holyc CopyTreeHC CopyTree
