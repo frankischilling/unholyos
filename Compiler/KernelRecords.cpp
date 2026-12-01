@@ -444,7 +444,10 @@ static bool CmpDocWidgetWizData(CHashTable *table)
   auto *song=CmpKernelClass(table,"CEdSong",sizeof(CEdSong));
   auto *html_code=CmpKernelClass(table,"CEdHtmlCode",sizeof(CEdHtmlCode));
   auto *tree=CmpKernelClass(table,"CEdTree",sizeof(CEdTree));
-  if (!text || !song || !html_code || !tree)
+  auto *page=CmpKernelClass(table,"CEdPageSetting1",sizeof(CEdPageSetting1));
+  auto *page_win=CmpKernelClass(table,"CEdPageSetting2",sizeof(CEdPageSetting1));
+  auto *cursor=CmpKernelClass(table,"CEdCursorMovement",sizeof(CEdCursorMovement));
+  if (!text || !song || !html_code || !tree || !page || !page_win || !cursor)
     return false;
   const CDocWidgetMember text_fields[]{
     {"tag",u8,offsetof(CEdText,tag),512,tag},
@@ -475,10 +478,35 @@ static bool CmpDocWidgetWizData(CHashTable *table)
     {"indent",i64,offsetof(CEdTree,indent),0,"$DA,A=\"Indention:%d\"$\n"},
     {"collapsed",boolean,offsetof(CEdTree,collapsed),0,"$CB,\"Collapsed\"$\n"},
   };
+  constexpr char setting[]="$DA-P,A=\"Setting Val:%s\"$\n";
+  const CDocWidgetMember page_fields[]{
+    {"val",u8,offsetof(CEdPageSetting1,val),512,setting},
+    {"winrel",boolean,offsetof(CEdPageSetting1,winrel),0,nullptr},
+  };
+  const CDocWidgetMember page_win_fields[]{
+    page_fields[0],
+    {"winrel",boolean,offsetof(CEdPageSetting1,winrel),0,"$CB,\"Win Relative\"$\n"},
+  };
+  const CDocWidgetMember cursor_fields[]{
+    {"left_exp",u8,offsetof(CEdCursorMovement,left_exp),512,"$DA-P,A=\"X Expression (LE):%s\"$\n"},
+    {"right_exp",u8,offsetof(CEdCursorMovement,right_exp),512,"$DA-P,A=\"Y Expression (RE):%s\"$\n"},
+    {"left_x",boolean,offsetof(CEdCursorMovement,left_x),0,"$CB,\"Left   X \"$\n"},
+    {"center_x",boolean,offsetof(CEdCursorMovement,center_x),0,"$CB,\"Center X \"$\n"},
+    {"right_x",boolean,offsetof(CEdCursorMovement,right_x),0,"$CB,\"Right  X \"$\n"},
+    {"margin_rel",boolean,offsetof(CEdCursorMovement,margin_rel),0,"$CB,\"Margin Rel X\"$\n"},
+    {"top_y",boolean,offsetof(CEdCursorMovement,top_y),0,"$CB,\"Top    Y \"$\n"},
+    {"center_y",boolean,offsetof(CEdCursorMovement,center_y),0,"$CB,\"Center Y \"$\n"},
+    {"bottom_y",boolean,offsetof(CEdCursorMovement,bottom_y),0,"$CB,\"Bottom Y \"$\n"},
+    {"page_rel",boolean,offsetof(CEdCursorMovement,page_rel),0,"$CB,\"Page Rel Y\"$\n"},
+    {"quote",boolean,offsetof(CEdCursorMovement,quote),0,"$CB,\"Quote\"$\n"},
+  };
   return CmpDocWidgetMembers(*text,text_fields) &&
          CmpDocWidgetMembers(*song,song_fields) &&
          CmpDocWidgetMembers(*html_code,html_fields) &&
-         CmpDocWidgetMembers(*tree,tree_fields);
+         CmpDocWidgetMembers(*tree,tree_fields) &&
+         CmpDocWidgetMembers(*page,page_fields) &&
+         CmpDocWidgetMembers(*page_win,page_win_fields) &&
+         CmpDocWidgetMembers(*cursor,cursor_fields);
 }
 
 static bool CmpDocData(CHashTable *table, CHashClass &task)

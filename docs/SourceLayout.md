@@ -3566,9 +3566,11 @@ and field metadata. The wizard also inserts syntax highlighting markers.
 `EdInsText`, `EdInsTree`, `EdInsHtml`, and `EdInsSong` use the reference
 form fields to write their DolDoc commands. `EdInsTree` inserts the
 branch, indentation, and placeholder together before recalculating.
-The color, page, cursor, macro, button, check box, list, menu value,
-data, and hex editor forms still need to be ported. The original help
-is Terry A. Davis's `Doc/Widget.DD`.
+`EdInsColor`, `EdInsPageSetting`, and `EdInsCursorMovement` use the
+reference palette, page settings, and coordinate expressions. The
+macro, button, check box, list, menu value, data, and hex editor
+forms still need to be ported. The original help is Terry A. Davis's
+`Doc/Widget.DD`.
 
 `Ctrl+Shift+L` opens the Code Tools menu from Terry A. Davis's
 `Adam/DolDoc/DocCodeTools.HC`. The reindent command runs two HolyC lexer

@@ -3,6 +3,7 @@
 
 extern "C" uint64_t WizDocForm(uint8_t *data, const char *name, int64_t flags,
                                const char *header, const char *footer);
+extern "C" int64_t WizPopUpColor(const char *header,uint8_t allow_transparent,uint8_t allow_dft);
 
 static constexpr char ctrl_L_footer[]=
     "\n$MU-X+Q,\"Abort\",LE=DOCM_CANCEL$\n"
@@ -160,23 +161,16 @@ static void EdInsLink(CDoc *doc)
   Free(st);
 }
 
-constexpr int64_t WIZ_HIGHLIGHT_ON=DOCT_ERROR+1,WIZ_HIGHLIGHT_OFF=DOCT_ERROR+2;
+struct CWidgetChoice { const char *name; int64_t type; };
 
-static int64_t PopUpWidgetType()
+template <size_t N>
+static int64_t PopUpWidgetMenu(const char *title,const CWidgetChoice (&widgets)[N])
 {
   auto *doc=DocNewCpp(nullptr,nullptr);
   if (!doc)
     return DOCM_CANCEL;
-  DocPrintCpp(doc,"$PURPLE$$TX+CX,\"Text Widgets Menu\"$\n\n$LTBLUE$",0,nullptr);
-  const struct { const char *name; int64_t type; } widgets[]{
-    {"Link",DOCT_LINK}, {"Text",DOCT_TEXT}, {"Tree Branch",DOCT_TREE},
-    {"Color",DOCT_FOREGROUND}, {"Page Settings",DOCT_PAGE_LEN},
-    {"Cursor Movement",DOCT_CURSOR_MOVEMENT}, {"Macro",DOCT_MACRO},
-    {"Bttn",DOCT_BTTN}, {"Check Box",DOCT_CHECK_BOX}, {"List",DOCT_LST},
-    {"Menu Val",DOCT_MENU_VAL}, {"Data",DOCT_DATA}, {"Hex Edit",DOCT_HEX_ED},
-    {"Syntax Highlight ON",WIZ_HIGHLIGHT_ON}, {"Syntax Highlight OFF",WIZ_HIGHLIGHT_OFF},
-    {"HTML",DOCT_HTML_CODE}, {"Song",DOCT_SONG},
-  };
+  const uint64_t heading=reinterpret_cast<uintptr_t>(title);
+  DocPrintCpp(doc,"$PURPLE$$TX+CX,\"%s\"$\n\n$LTBLUE$",1,&heading);
   for (const auto &widget : widgets) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(widget.name),uint64_t(widget.type)};
     DocPrintCpp(doc,"$MU,\"%s\",LE=%d$\n",2,args);
@@ -187,26 +181,104 @@ static int64_t PopUpWidgetType()
   return res;
 }
 
+static int64_t PopUpColorType()
+{
+  constexpr CWidgetChoice types[]{
+    {"Foreground",DOCT_FOREGROUND}, {"Background",DOCT_BACKGROUND},
+    {"Default Foreground",DOCT_DFT_FOREGROUND}, {"Default Background",DOCT_DFT_BACKGROUND},
+  };
+  return PopUpWidgetMenu("Color Type Menu",types);
+}
+
+static int64_t PopUpPageSettingType()
+{
+  constexpr CWidgetChoice types[]{
+    {"Page Length",DOCT_PAGE_LEN}, {"Page Header",DOCT_HEADER}, {"Page Footer",DOCT_FOOTER},
+    {"Left Margin",DOCT_LEFT_MARGIN}, {"Right Margin",DOCT_RIGHT_MARGIN},
+  };
+  return PopUpWidgetMenu("Page Setting Menu",types);
+}
+
+static void EdInsColor(CDoc *doc)
+{
+  const auto type=PopUpColorType();
+  if (type<0)
+    return;
+  const auto col=WizPopUpColor(nullptr,false,true);
+  const uint64_t args[]{uint64_t(type),reinterpret_cast<uintptr_t>("ST_DOC_CMDS"),uint64_t(col)};
+  if (col==DOC_DFT)
+    DocPrintCpp(doc,"$%Z$",2,args);
+  else if (col>=0)
+    DocPrintCpp(doc,"$%Z,%d$",3,args);
+}
+
+static void EdInsPageSetting(CDoc *doc)
+{
+  const auto type=PopUpPageSettingType();
+  if (type<0)
+    return;
+  auto *e=reinterpret_cast<CEdPageSetting1 *>(CAlloc(sizeof(CEdPageSetting1),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  const char *form=type==DOCT_RIGHT_MARGIN || type==DOCT_PAGE_LEN ? "CEdPageSetting2" : "CEdPageSetting1";
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),form,0,nullptr,nullptr)) {
+    const char *value=*e->val ? e->val : "0";
+    const uint64_t args[]{uint64_t(type),reinterpret_cast<uintptr_t>("ST_DOC_CMDS"),
+                         reinterpret_cast<uintptr_t>(value)};
+    if (e->winrel)
+      DocPrintCpp(doc,"$%Z+WR,%s$",3,args);
+    else if (*e->val)
+      DocPrintCpp(doc,"$%Z,%s$",3,args);
+    else
+      DocPrintCpp(doc,"$%Z$",2,args);
+  }
+  Free(e);
+}
+
+constexpr int64_t WIZ_HIGHLIGHT_ON=DOCT_ERROR+1,WIZ_HIGHLIGHT_OFF=DOCT_ERROR+2;
+
+static int64_t PopUpWidgetType()
+{
+  constexpr CWidgetChoice widgets[]{
+    {"Link",DOCT_LINK}, {"Text",DOCT_TEXT}, {"Tree Branch",DOCT_TREE},
+    {"Color",DOCT_FOREGROUND}, {"Page Settings",DOCT_PAGE_LEN},
+    {"Cursor Movement",DOCT_CURSOR_MOVEMENT}, {"Macro",DOCT_MACRO},
+    {"Bttn",DOCT_BTTN}, {"Check Box",DOCT_CHECK_BOX}, {"List",DOCT_LST},
+    {"Menu Val",DOCT_MENU_VAL}, {"Data",DOCT_DATA}, {"Hex Edit",DOCT_HEX_ED},
+    {"Syntax Highlight ON",WIZ_HIGHLIGHT_ON}, {"Syntax Highlight OFF",WIZ_HIGHLIGHT_OFF},
+    {"HTML",DOCT_HTML_CODE}, {"Song",DOCT_SONG},
+  };
+  return PopUpWidgetMenu("Text Widgets Menu",widgets);
+}
+
+struct CWidgetOption { uint8_t enabled; const char *text; };
+
+template <size_t N>
+static void WidgetOptions(char *end,const CWidgetOption (&options)[N])
+{
+  for (const auto &opt : options)
+    if (opt.enabled) {
+      const auto size=StrLen(opt.text);
+      MemCpy(end,opt.text,size);
+      end+=size;
+    }
+  *end=0;
+}
+
 static void EdInsText(CDoc *doc)
 {
   auto *e=reinterpret_cast<CEdText *>(CAlloc(sizeof(CEdText),CurrentTask()->data_heap));
   if (!e)
     return;
   if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdText",0,nullptr,ctrl_L_footer)) {
-    const struct { uint8_t enabled; const char *option; } options[]{
+    const CWidgetOption options[]{
       {e->left_x,"+LX"}, {e->center_x,"+CX"}, {e->right_x,"+RX"},
       {e->margin_rel,"+MRX"}, {e->blink,"+BK"}, {e->invert,"+IV"},
       {e->underline,"+UL"},
       {e->tree,"+TR"}, {e->collapsed,"+C"},
     };
-    char flags[32],*end=flags;
-    for (const auto &opt : options)
-      if (opt.enabled) {
-        const auto size=StrLen(opt.option);
-        MemCpy(end,opt.option,size);
-        end+=size;
-      }
-    *end=0;
+    char flags[32];
+    WidgetOptions(flags,options);
     const uint64_t tag=reinterpret_cast<uintptr_t>(e->tag);
     const uint64_t define=reinterpret_cast<uintptr_t>(e->define_str);
     const uint64_t html=reinterpret_cast<uintptr_t>(e->html_link);
@@ -258,6 +330,28 @@ static void EdInsHtml(CDoc *doc)
   Free(e);
 }
 
+static void EdInsCursorMovement(CDoc *doc)
+{
+  auto *e=reinterpret_cast<CEdCursorMovement *>(CAlloc(sizeof(CEdCursorMovement),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdCursorMovement",0,nullptr,ctrl_L_footer)) {
+    const CWidgetOption options[]{
+      {e->left_x,"+LX"}, {e->center_x,"+CX"}, {e->right_x,"+RX"}, {e->margin_rel,"+MRX"},
+      {e->top_y,"+TY"}, {e->center_y,"+CY"}, {e->bottom_y,"+BY"}, {e->page_rel,"+PRY"},
+      {!*e->left_exp,"-LE"}, {!*e->right_exp,"-RE"},
+    };
+    char flags[40];
+    WidgetOptions(flags,options);
+    const auto quote=reinterpret_cast<uintptr_t>(e->quote?"$":"");
+    const uint64_t args[]{quote,reinterpret_cast<uintptr_t>(flags),
+      reinterpret_cast<uintptr_t>(*e->left_exp?",LE=":""),reinterpret_cast<uintptr_t>(e->left_exp),
+      reinterpret_cast<uintptr_t>(*e->right_exp?",RE=":""),reinterpret_cast<uintptr_t>(e->right_exp),quote};
+    DocPrintCpp(doc,"%s$CM%s%s%s%s%s$%s",7,args);
+  }
+  Free(e);
+}
+
 static void EdInsTree(CDoc *doc)
 {
   auto *e=reinterpret_cast<CEdTree *>(CAlloc(sizeof(CEdTree),CurrentTask()->data_heap));
@@ -288,6 +382,12 @@ static void EdInsTree(CDoc *doc)
 extern "C" void EdInsWidgetWizCpp(CDoc *doc)
 {
   switch (PopUpWidgetType()) {
+    case DOCT_FOREGROUND:
+      EdInsColor(doc);
+      break;
+    case DOCT_PAGE_LEN:
+      EdInsPageSetting(doc);
+      break;
     case DOCT_LINK:
       EdInsLink(doc);
       break;
@@ -296,6 +396,9 @@ extern "C" void EdInsWidgetWizCpp(CDoc *doc)
       break;
     case DOCT_TREE:
       EdInsTree(doc);
+      break;
+    case DOCT_CURSOR_MOVEMENT:
+      EdInsCursorMovement(doc);
       break;
     case DOCT_SONG:
       EdInsSong(doc);
