@@ -123,22 +123,26 @@ inline void CCharacterGraphicsTest::RunTerminalFileMenu()
   const auto mouse = addresses("TFM ", {16, 1, 1});
   enter_setup("DocClear(,1);");
   enter_setup(R"(PutFileLink("MenuProbe","::/Doc/Start.DD");"\n";)");
-  auto open = [&](std::string_view label) {
+  constexpr std::string_view labels[]{
+      "TXT=*.HC*;*.HH*;*.IN*;*.PRJ*;*.DD*;*.TXT*",
+      "DD =*.HC*;*.HH*;*.IN*;*.PRJ*;*.DD*", "JIT=*.HC*;*.HH*", "GR =*.GR*",
+      "Include           JIT", "Adam Include      JIT", "Copy", "Delete",
+      "Type           TXT;GR", "DolDoc Edit        DD", "Move or Rename",
+      "Mount           ISO.C", "Plain Text Edit   TXT", "Infile             IN",
+      "Cancel"};
+  auto open = [&](std::string_view label, std::string_view filename = {}) {
     const auto screen = visible(wait_text_at_column(label, 3));
     const auto at = screen.rfind(label);
     click_pixel((at % 81) * 8 + 4, (at / 81) * 8 + 4, mouse, true);
-    return visible(wait_text("Move or Rename"));
+    return visible(wait([&](const Cells &cells) {
+      const auto menu = visible(cells);
+      return menu.find(filename) != std::string::npos &&
+             std::ranges::all_of(labels, [&](std::string_view item) {
+               return menu.find(item) != std::string::npos;
+             });
+    }, "The terminal file menu did not show its expected labels"));
   };
-  auto menu = open("MenuProbe");
-  for (auto label :
-       {"T:/Doc/Start.DD.Z", "TXT=*.HC*;*.HH*;*.IN*;*.PRJ*;*.DD*;*.TXT*",
-        "DD =*.HC*;*.HH*;*.IN*;*.PRJ*;*.DD*", "JIT=*.HC*;*.HH*", "GR =*.GR*",
-        "Include           JIT", "Adam Include      JIT", "Copy", "Delete",
-        "Type           TXT;GR", "DolDoc Edit        DD",
-        "Mount           ISO.C", "Plain Text Edit   TXT",
-        "Infile             IN", "Cancel"})
-    Check(menu.find(label) != std::string::npos,
-          "Missing terminal file menu text");
+  auto menu = open("MenuProbe", "T:/Doc/Start.DD.Z");
   constexpr uint32_t color = 0x9000;
   wait(
       [&](const Cells &cells) {
