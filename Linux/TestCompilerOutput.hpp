@@ -504,6 +504,10 @@ constexpr CTextProbe doc_callbacks_aot_probe{
     "doc-callbacks-aot", "/DocCallbacksBuild.HC", "", "Callback compile ",
     "DONE", "Callback compile 0\n$\nDocument callbacks FF DONE\n", {}, true};
 
+constexpr CTextProbe task_output_probe{
+    "task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",
+    "Task output 4F DONE\n", {}, true};
+
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",
      "FAT32 cluster entry ", "FAT32 cluster entry 7FF\n", {}, true}};

@@ -699,6 +699,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"Msg", U0, FF_RET1, {{"msg_code", I64}, {"arg1", I64}, {"arg2", I64}, {"flags", I64, true}}},
       {"JobsHndlr", I64, FF_RET1, {{"run_flags", I64}, {"task", TaskPtr, true}}},
       {"Adam", I64, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
+      {"AdamErr", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
+      {"AdamLog", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
       {"XTalk", U0, FF_DOT_DOT_DOT, {{"task", TaskPtr}, {"fmt", U8Ptr}}},
       {"XTalkWait", U0, FF_DOT_DOT_DOT, {{"task", TaskPtr}, {"fmt", U8Ptr}}},
       {"InStr", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},

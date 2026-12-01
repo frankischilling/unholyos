@@ -1,4 +1,4 @@
-#include "../Adam/DolDoc/DolDoc.hpp"
+#include "KernelB.hpp"
 
 extern "C" {
 CKeyDevGlbls keydev;
@@ -137,29 +137,13 @@ static const CKeyDevEntry *KeyDevNext(bool first, int64_t priority)
   return nullptr;
 }
 
-void PutTaskS(CTask &task, const char *text)
-{
-  if (!text || (task.display_flags & DISPLAYF_SILENT))
-    return;
-  if (task.display_flags & DISPLAYF_NOT_RAW) {
-    auto *target = task.task_flags & TASKF_INPUT_FILTER_TASK ? task.parent_task
-                                                            : &task;
-    auto *doc = target ? target->put_doc : nullptr;
-    if (doc && doc->doc_signature == DOC_SIGNATURE_VAL) {
-      DocPutS(*doc, text, StrLen(text));
-      return;
-    }
-  }
-  SerialPutS(text);
-}
-
 extern "C" void PutS(const char *text)
 {
   auto &task = *CurrentTask();
   if (!text || (task.display_flags & DISPLAYF_SILENT))
     return;
   if (!keydev.put_key_head.next) {
-    PutTaskS(task, text);
+    SerialPutS(text);
     return;
   }
   while ((kbd.scan_code & SCF_SCROLL) && sys_focus_task == &task)
@@ -220,8 +204,13 @@ extern "C" bool KDRawPutSCpp(const char *text)
   if (IsRawCpp()) {
     for (auto *p = reinterpret_cast<const uint8_t *>(text); *p; ++p)
       RawPutChar(*p);
-  } else if (DocPut())
-    return false;
+  } else {
+    auto *task = CurrentTask();
+    if (task->task_flags & TASKF_INPUT_FILTER_TASK)
+      task = task->parent_task;
+    if (task && task->put_doc && task->put_doc->doc_signature == DOC_SIGNATURE_VAL)
+      return false;
+  }
   SerialPutS(text);
   return true;
 }

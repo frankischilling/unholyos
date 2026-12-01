@@ -202,7 +202,7 @@ GLOBAL DocTermNewHC,DocGetKeyHC,DocScanLineHC,GetStrHC,GetSHC,UserCmdLineHC
 GLOBAL ExeCmdLineHC
 GLOBAL TextCharHC,TextLenStrHC,TextLenAttrStrHC,TextLenAttrHC,TextPrintHC
 GLOBAL TextRectHC,TextBorderHC,WinZBufUpdateHC
-GLOBAL RawHC,RawPutCharHC,VGAFlushHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC,PutSrcLinkHC,FixSetHC,AdamErrHC
+GLOBAL RawHC,RawPutCharHC,VGAFlushHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC,PutSrcLinkHC,FixSetHC,AdamErrHC,AdamLogHC
 GLOBAL CPURepHC,MPCPURepEntry,PCIRepHC,MemBIOSRepHC,MemPageRepHC
 EXTERN CPURep,MPCPURep,PCIRep,MemBIOSRep,MemPageRep
 GLOBAL tSHC,TimeCalHC,BusyHC,SleepUntilHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
@@ -558,7 +558,7 @@ EXTERN DocTermNewCpp,DocGetKeyCpp,DocScanLineCpp,GetStrCpp,GetSCpp,UserCmdLineCp
 EXTERN ExeCmdLineCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
-EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp
+EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp,AdamLogCpp
 EXTERN ECpp,ManCpp,EdLiteCpp,FixCpp
 EXTERN tSCpp,TimeCal,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN EndianU16Cpp,EndianU32Cpp,EndianI64Cpp
@@ -1461,6 +1461,7 @@ HOLYC_CPP InsRegHC,InsRegCpp,2
 HOLYC_CPP InsReregHC,InsReregCpp,1
 HOLYC_CPP InsUnregHC,InsUnregCpp,1
 HOLYC_PRINT AdamErrHC,AdamErrCpp,1
+HOLYC_PRINT AdamLogHC,AdamLogCpp,1
 HOLYC_PRINT XTalkHC,XTalkCpp,2
 HOLYC_PRINT UserHC,UserCpp,1
 HOLYC_PRINT XTalkWaitHC,XTalkWaitCpp,2

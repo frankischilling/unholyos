@@ -273,6 +273,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     const auto custom = new_terminal(alias);
     wait_text("UTHOOK ");
     check_input(custom);
+    enter_setup(R"(if (DocLock(DocPut)) throw('TLock',TRUE);)");
+    wait_text("Except:TLock");
+    enter_setup(R"("UT unlocked %d\n",Fs->put_doc->owning_task!=Fs;)");
+    wait_text("UT unlocked 1");
     snapshot("user-terminal");
     std::cout << "User opened terminals with initial text, keyboard shortcuts, and the startup hook\n";
     return;

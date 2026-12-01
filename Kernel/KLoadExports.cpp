@@ -325,7 +325,7 @@ void WinBorderHC(), SettingsPushHC(), SettingsPopHC();
 void HostChgDskHC();
 void PopUpColorHC(), PopUpColorLightingHC(), PopUpTransformHC();
 void DitherColor2HC(), PopUpColorDitherHC();
-void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC();
+void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC(), AdamLogHC();
 void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
 void CPURepHC(), PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
 void tSHC(), TimeCalHC(), BlinkHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
@@ -1247,6 +1247,7 @@ bool LoadKernel(CTask &task)
       {"FixSet", reinterpret_cast<uintptr_t>(FixSetHC)},
       {"Fix", reinterpret_cast<uintptr_t>(FixHC)},
       {"AdamErr", reinterpret_cast<uintptr_t>(AdamErrHC)},
+      {"AdamLog", reinterpret_cast<uintptr_t>(AdamLogHC)},
       {"DefineLoad", reinterpret_cast<uintptr_t>(DefineLoadHC)},
       {"DefineLstLoad", reinterpret_cast<uintptr_t>(DefineLstLoadHC)},
       {"Define", reinterpret_cast<uintptr_t>(DefineHC)},

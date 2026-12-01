@@ -1,6 +1,5 @@
 #include "../Adam/Ctrls/CtrlsA.hpp"
-#include "../Adam/DolDoc/DolDoc.hpp"
-#include "../Compiler/CompilerA.hpp"
+#include "KExts.hpp"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void UserCmdLineHC();
@@ -169,11 +168,13 @@ void UserTaskCont()
     const auto result = ExePutS(nullptr, nullptr, CCF_CMD_LINE | CCF_PMT);
     if (result.okay)
       break;
-    auto *doc = DocPut();
-    if (!doc)
+    auto *doc = task->put_doc;
+    if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
       break;
-    DocUnlock(*doc);
-    DocBottomCpp(doc);
+    if (auto unlock = doc_imports.DocUnlock)
+      CallHolyC1(unlock, reinterpret_cast<uintptr_t>(doc));
+    if (auto bottom = doc_imports.DocBottom)
+      CallHolyC1(bottom, reinterpret_cast<uintptr_t>(doc));
     if (result.exception || result.parse_error) {
       uint64_t tag = result.exception ? result.exception : COMPILER_ERROR;
       PrintCpp("Except:%c\n", 1, &tag);
@@ -200,7 +201,7 @@ extern "C" void UserCmdLineCpp(int64_t)
   if (!(__atomic_fetch_or(&task->display_flags, DISPLAYF_SHOW, __ATOMIC_RELAXED) &
         DISPLAYF_SHOW))
     PanicCpp(nullptr, 0, false);
-  if (DocPut())
+  if (task->put_doc && task->put_doc->doc_signature == DOC_SIGNATURE_VAL)
     UserTaskCont();
 }
 

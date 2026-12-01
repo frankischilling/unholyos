@@ -52,3 +52,12 @@ static_assert(sizeof(CExeResult) == 24 && offsetof(CExeResult, value) == 0 &&
 
 extern "C" const CCompilerImports *compiler_imports;
 bool CompilerImportsPublish(const CCompilerImports &imports);
+
+// HolyC stack-call imports supplied by Adam's DolDoc implementation.
+struct CDocImports
+{
+  uintptr_t DocUnlock, DocBottom;
+};
+
+extern CDocImports doc_imports;
+bool DocImportsBind(CHashTable *table);
