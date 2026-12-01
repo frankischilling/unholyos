@@ -1115,7 +1115,7 @@ static bool PrsGlobal(CCmpCtrl &cc, CPrsDeclarator &parsed, uint32_t visibility,
   const bool aot_heap = aot && on_data_heap;
   const bool okay = decl.mode >= 0
       ? PrsGlobalDecl(cc, *var, decl, aot)
-      : aot_heap || PrsVarInit(cc, type, var->dim, var->data_addr, heap);
+      : aot_heap || PrsVarInit(cc, type, var->dim, var->data_addr, heap, var);
   var->size = type.size * var->dim.total_cnt;
   if (!okay || (aot_heap && !PrsAOTHeapGlbl(cc, *aot, *var)) ||
       (cc.token != ',' && cc.token != ';')) {

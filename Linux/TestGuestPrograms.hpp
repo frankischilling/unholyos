@@ -877,7 +877,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
         cmd(R"(ExeFile2("B:/SndWaveRef.HC");0;)");
         cmd(R"(DocClear(,1);ExeFile2("B:/SndWaveProbe.HC");0;)");
       } else if (reference && probe.reference_file)
-        cmd(std::string("DocClear(,1);ExeFile2(\"") + probe.reference_file + "\");");
+        cmd(std::string("DocClear(,1);ExeFile2(\"") + probe.reference_file + "\");0;");
       else if (debugger_probe) {
         const std::string name = (reference ? "B:" : "::") + std::string(probe.source);
         if (reference) {
@@ -1080,7 +1080,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
                 terminal_line(prompt_pos / 81) == prompt,
             "Reference probe did not return to an empty command prompt");
       bool timed = false;
-      const bool answer = !reference || help_idx || debugger_probe || snd_wave ||
+      const bool answer = !reference || probe.reference_file || help_idx ||
+                          debugger_probe || snd_wave ||
                           std::string_view(probe.name) == "startup-exec";
       const std::regex timing(answer ? R"([0-9]+\.[0-9]{6}s ans=0x00000000=0)"
                                      : R"([0-9]+\.[0-9]{6}s)");

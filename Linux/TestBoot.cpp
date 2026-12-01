@@ -1264,6 +1264,7 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--bit-field-reference" ||
        std::string_view(argv[1]) == "--function-records" ||
        std::string_view(argv[1]) == "--function-records-reference" ||
+       std::string_view(argv[1]) == "--var-init-runtime-reference" ||
        std::string_view(argv[1]) == "--function-records-layout" ||
        std::string_view(argv[1]) == "--function-records-layout-reference" ||
        std::string_view(argv[1]) == "--list-utilities" ||
@@ -1577,9 +1578,12 @@ int main(int argc, char **argv)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AggregateScalarProbe.HC",
                               "AggregateScalarProbe.HC");
       }
-      if (function_records_probe && !reference)
+      if (function_records_probe && !reference) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ParameterSeparatorProbe.HC",
                               "ParameterSeparatorProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/VarInitRuntimeProbe.HC",
+                              "VarInitRuntimeProbe.HC");
+      }
       if (sound_effects && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SoundEffectsProbe.HC",
                               "SoundEffectsProbe.HC");
@@ -1638,7 +1642,8 @@ int main(int argc, char **argv)
                                 "UAsmProbe.HC");
       }
       const bool large_memory = class_records_probe || function_records_probe ||
-                                function_records_layout_probe || adam_mem_large;
+                                function_records_layout_probe || adam_mem_large ||
+                                mode == "--var-init-runtime-reference";
       const char *memory = large_memory ? "3072" : "512";
       CMonitor vm(argv[2], argv[3], dir, "pc", memory, false, {}, false,
                   reference);
@@ -1665,6 +1670,7 @@ int main(int argc, char **argv)
           CheckBootProbeOrder(output, paths);
           CaptureGuestFile(vm, dir, output, "FunctionRecordsProbe.BIN.Z");
           CaptureGuestFile(vm, dir, output, "ParameterSeparatorProbe.BIN.Z");
+          CaptureGuestFile(vm, dir, output, "VarInitRuntimeProbe.BIN.Z");
           Check(output.find("UnholyOS: AOT default exports\r\n") != std::string::npos,
                 "AOT function or global without public modifier was not exported");
           std::cout << "Function records matched in source and loaded AOT code\n";
@@ -1698,14 +1704,20 @@ int main(int argc, char **argv)
              "DivFaultProbe.HC", "divide-fault-source"}};
         DriveCharacterGraphics(vm, dir, "", true, false, false, false, false,
                                false, false, false, false, text_probes, source);
-      } else if (function_records_probe && reference) {
+      } else if ((function_records_probe && reference) ||
+                 mode == "--var-init-runtime-reference") {
         const CModuleFile source[]{
             {fs::absolute("Linux/Fixtures/FunctionRecordsProbe.HC"),
-             "FunctionRecordsProbe.HC", "function-records-source"}};
+             "FunctionRecordsProbe.HC", "function-records-source"},
+            {fs::absolute("Linux/Fixtures/VarInitRuntimeProbe.HC"),
+             "VarInitRuntimeProbe.HC", "runtime-initializers-source"}};
+        const bool runtime_initializers = mode == "--var-init-runtime-reference";
+        text_probes = runtime_initializers
+            ? std::span<const CTextProbe>(var_init_runtime_reference_probes)
+            : std::span<const CTextProbe>(function_records_reference_probes);
         DriveCharacterGraphics(vm, dir, "", true, false, false, false, false,
-                               false, false, false, false,
-                               function_records_reference_probes, source,
-                               0xC0000000ULL);
+                               false, false, false, false, text_probes,
+                               {&source[runtime_initializers], 1}, 0xC0000000ULL);
       } else if (character || tic || breaks || screen_capture || spline ||
                  flood_fill || blot || sprite_flood || music_demo ||
                  !text_probes.empty())
@@ -1793,6 +1805,7 @@ int main(int argc, char **argv)
               << " --memory-dump[-reference] qemu image.iso [capture-dir]\n"
               << " --bit-field[-reference] qemu image.iso [capture-dir]\n"
               << " --function-records[-reference] qemu image.iso [capture-dir]\n"
+              << " --var-init-runtime-reference qemu image.iso [capture-dir]\n"
               << " --function-records-layout[-reference] qemu image.iso [capture-dir]\n"
               << " --list-utilities[-reference] qemu image.iso [capture-dir]\n"
               << " --optimizer[-reference] qemu image.iso [capture-dir]\n"

@@ -186,6 +186,8 @@ const std::string function_records_source_output =
 const std::string function_records_module_output =
     std::string(function_records_common_output) +
     "FR image F phase 1\nFR DONE\n";
+constexpr std::string_view var_init_runtime_output =
+    "Runtime initializers 3F DONE\n";
 const CTextProbe function_records_probes[]{
     {"function-records", "/FunctionRecordsProbe.HC", "", "FR heaps ", "FR DONE",
      function_records_source_output},
@@ -198,7 +200,11 @@ const CTextProbe function_records_probes[]{
     {"string-initializers", "/VarInitStringProbe.HC", "", "String initializers ",
      "DONE", "String initializers 1F DONE\n", {}, true},
     {"string-initializers-aot", "/VarInitStringProbe.BIN.Z", "",
-     "String initializers ", "DONE", "String initializers 1F DONE\n", {}, true}};
+     "String initializers ", "DONE", "String initializers 1F DONE\n", {}, true},
+    {"runtime-initializers", "/VarInitRuntimeProbe.HC", "",
+     "Runtime initializers ", "DONE", var_init_runtime_output, {}, true},
+    {"runtime-initializers-aot", "/VarInitRuntimeProbe.BIN.Z", "",
+     "Runtime initializers ", "DONE", var_init_runtime_output, {}, true}};
 const std::string function_records_aot_output =
     function_records_module_output +
     "FR AOT compile 0\nFR AOT load 1\nFR AOT DONE\n";
@@ -207,6 +213,13 @@ const CTextProbe function_records_reference_probes[]{
      function_records_source_output, {}, false, "B:/FunctionRecordsProbe.HC"},
     {"function-records-aot", "/FunctionRecordsAOTProbe.HC", "", "FR heaps ",
      "FR AOT DONE", function_records_aot_output}};
+constexpr CTextProbe var_init_runtime_reference_probes[]{
+    {"runtime-initializers", "/VarInitRuntimeProbe.HC", "",
+     "Runtime initializers ", "DONE", var_init_runtime_output, {}, false,
+     "B:/VarInitRuntimeProbe.HC"},
+    {"runtime-initializers-aot", "/VarInitRuntimeAOTProbe.HC", "",
+     "Runtime initializers ", "VI AOT DONE",
+     "Runtime initializers 3F DONE\nVI AOT compile 0\nVI AOT load 1\nVI AOT DONE\n"}};
 constexpr CTextProbe function_records_layout_probes[]{
     {"function-records-layout", "/FunctionRecordLayoutProbe.HC", "",
      "FR layout 840", "FR layout DONE",
