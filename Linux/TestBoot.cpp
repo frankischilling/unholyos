@@ -913,7 +913,7 @@ int main(int argc, char **argv)
           VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / source, source);
       if (diagnostic == CDesktopTest::CompilerWarning && !reference)
         for (const auto *source : {"CompilerWarningProbe.HC", "ForwardTypeWarningProbe.HC",
-                                   "HeaderWarningProbe.HC"})
+                                   "HeaderWarningProbe.HC", "LocalWarningProbe.HC"})
           VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / source, source);
       auto run = [&](const fs::path &capture, CDesktopTest test) {
         fs::create_directories(capture);
@@ -937,6 +937,7 @@ int main(int argc, char **argv)
       else if (diagnostic == CDesktopTest::CompilerWarning) {
         run(dir / "forward-types", CDesktopTest::CompilerForwardWarning);
         run(dir / "function-headers", CDesktopTest::CompilerHeaderWarning);
+        run(dir / "local-variables", CDesktopTest::CompilerLocalWarning);
       }
       if (argc == 4)
         fs::remove_all(dir);
