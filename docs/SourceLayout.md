@@ -3559,9 +3559,14 @@ open branches and restores the selection when its path still exists.
 current directory or beside the current file. It skips an entry when its
 parent tree is already included. Shift+arrow passes through the usual
 DolDoc selection code. Ctrl+V and Shift+Insert paste and rebuild the tree.
+`PopUpFMRight` opens on Enter or right-click and uses the two-column
+button layout from `FileMgr.HC`. `FMRightClick` posts the same key
+messages as the reference. The media actions reuse `DskChg`, `MountFile`,
+`Unmount`, `Fmt`, and `RedSeaISO`. `FMFmtDrv` retains the confirmation
+before formatting the selected drive.
 The distribution includes Terry A. Davis's original `Doc/FileMgr.DD`
-and `Doc/FileMgrPullDown.DD`. The right-click menu, drag and drop, and
-media actions remain to be ported.
+and `Doc/FileMgrPullDown.DD`. Drag and drop and the `DVDImageWrite`
+backend for Burn ISO remain to be ported.
 
 `Ctrl+L` opens `DocWidgetWiz.cpp::PopUpWidgetType`. The link choice
 uses `PopUpLinkType`, `GetLink`, and `EdInsLink` from `DocWidgetWiz.HC`.

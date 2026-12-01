@@ -5627,9 +5627,11 @@ the pickers from the DolDoc command line. F4 inserts the selected
 filename. Shift+F4 inserts the directory. Shift+Escape cancels the
 picker and preserves the input already typed at the prompt. GCC,
 Clang, and the pinned TempleOS guest passed the picker checks.
-The same test opens File Manager, creates `Made`, and copies `Choice.HC`
-into it using Shift+Down, Ctrl+C, and Shift+Insert. It renames the
-original to `ChoicX.HC`, cancels the first deletion, and confirms the second.
+The same test opens File Manager, presses Enter to open its menu, and
+uses Make Directory to create `Made`. It copies `Choice.HC` into `Made`
+using Shift+Down, Ctrl+C, and Shift+Insert. Right-click opens the menu
+for renaming the original to `ChoicX.HC`. The test cancels a drive
+format, cancels the first deletion, and confirms the second.
 It checks the refreshed directory tree and the scratch disk after
 the File Manager returns to `B:/Pick`.
 
