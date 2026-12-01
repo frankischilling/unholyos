@@ -533,7 +533,11 @@ these warnings in its summary. Function headers follow `PrsFunJoin` and
 and numeric and string defaults. The comparison uses the earlier argument
 count and the reference limit for variadic member lists. AOT compilation
 skips the runtime bindings that UnholyOS seeds in its compiler table.
-Unused local variable diagnostics still need their reference bookkeeping.
+`PrsNoWarn` accepts a comma-separated list of local names and marks their
+`CMemberLst` entries. The function parser uses the lexer-maintained use
+counts to report unused locals and unnecessary `no_warn` statements.
+These messages follow `Compiler/PrsStmt.HC::PrsFun` and leave the
+`Cmp` warning total unchanged.
 
 The compiler also registers the 65-byte `CCntsGlbls` guest class
 from `Kernel/KernelA.HH`. Its typed `cnts` symbol aliases the

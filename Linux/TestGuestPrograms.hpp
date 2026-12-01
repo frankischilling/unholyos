@@ -724,6 +724,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
     } else if (header_warning) {
       name = "HeaderWarningProbe.HC";
       call = R"("WJ %X\n",HeaderRead(42);)";
+    } else if (local_warning) {
+      name = "LocalWarningProbe.HC";
+      call = R"("WJ %X\n",NWRead(42);)";
     }
     if (reference)
       upload(fs::absolute(fs::path("Linux/Fixtures") / name));
@@ -744,6 +747,17 @@ inline void CCharacterGraphicsTest::RunPrograms()
         count++;
       return count;
     };
+    if (local_warning) {
+      Check(occurrences("Unused var") == 2 &&
+                occurrences("'spare' in 'NWUnused'") == 2 &&
+                occurrences("Unneeded no_warn") == 4 &&
+                occurrences("'active' in 'NWUsed'") == 2 &&
+                occurrences("'active' in 'NWStill'") == 2 &&
+                doc.find("Errs:0 Warns:0 ") != std::string::npos,
+            "Local-variable warnings or AOT count differ");
+      std::cout << "Local-variable and no_warn diagnostics matched\n";
+      return;
+    }
     if (header_warning) {
       Check(occurrences("Fun Header return mismatch '") == 4 &&
                 occurrences("Fun Header return mismatch 'FHReturn'") == 2 &&

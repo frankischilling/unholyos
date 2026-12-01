@@ -5590,6 +5590,12 @@ and disabling the mismatch warnings through `OPTf_WARN_HEADER_MISMATCH`.
 `Cmp` reports 25 warnings and no errors. `ExeFile` emits the same
 warnings, and the latest definition and default values produce 42.
 
+`LocalWarningProbe.HC` checks the warnings for unused parameters and
+unnecessary `no_warn` in both `Cmp` and `ExeFile`. It also checks
+anonymous parameters, comma-separated suppression, and the
+`OPTf_WARN_UNUSED_VAR` setting. The function returns 42 and `Cmp`
+reports zero counted warnings.
+
 ```sh
 make -j4 test-compiler-warning
 build/Linux/TestBoot --compiler-warning-reference qemu-system-x86_64 \

@@ -212,7 +212,7 @@ enum class CDesktopTest {
   SpriteInterpolation, DocSpriteHit, DocSpriteMesh, GrabMouse, SpriteCode,
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
-  CompilerForwardWarning, CompilerHeaderWarning,
+  CompilerForwardWarning, CompilerHeaderWarning, CompilerLocalWarning,
   ExternImportOption, ExternImportOptionJIT,
   AOTDataHeap, AOTDataHeapInvalid, NativeSourceMap, FileDiff
 };
@@ -298,8 +298,9 @@ struct CCharacterGraphicsTest
   std::string prompt = reference_dictionary ? "A:/Home>" : "T:/Home>";
   const bool forward_warning = desktop == CDesktopTest::CompilerForwardWarning;
   const bool header_warning = desktop == CDesktopTest::CompilerHeaderWarning;
+  const bool local_warning = desktop == CDesktopTest::CompilerLocalWarning;
   const bool compiler_warning = desktop == CDesktopTest::CompilerWarning ||
-                                forward_warning || header_warning;
+                                forward_warning || header_warning || local_warning;
   const bool compiler_probe = desktop == CDesktopTest::CompilerDiagnostic ||
                               desktop == CDesktopTest::CompilerCmpDiagnostic ||
                               compiler_warning;

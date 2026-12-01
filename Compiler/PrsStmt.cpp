@@ -254,6 +254,9 @@ public:
       return Consume(';');
     case KW_GOTO:
       return cc.htc.fun && PrsGoTo();
+    case KW_NO_WARN:
+      Lex(cc);
+      return PrsNoWarn() && Consume(';');
     case KW_RETURN:
       if (leave == NO_IC || !PrsUntry(try_cnt))
         return false;
@@ -283,6 +286,25 @@ public:
   }
 
 private:
+  bool PrsNoWarn()
+  {
+    while (cc.token == TK_IDENT) {
+      auto *member = cc.local_var_entry;
+      if (!member) {
+        cc.parse_error = "Expecting local var at ";
+        return false;
+      }
+      member->flags |= MLF_NO_UNUSED_WARN;
+      if (Lex(cc) == ',')
+        Lex(cc);
+      else if (cc.token != ';') {
+        cc.parse_error = "Expecting ',' at ";
+        return false;
+      }
+    }
+    return true;
+  }
+
   bool Consume(int64_t token)
   {
     if (cc.token != token)
@@ -875,6 +897,31 @@ static void PrsFunHeader(CCmpCtrl &cc, const CHashFun &fun, const CHashFun &head
   }
 }
 
+static void PrsWarnUnused(const CCmpCtrl &cc, const CHashFun &fun)
+{
+  auto *file = cc.lex_include_stk;
+  if (!file)
+    return;
+  for (auto *member = fun.cls.member_lst_and_root; member; member = member->next) {
+    const char *warning = nullptr;
+    if (member->flags & MLF_NO_UNUSED_WARN) {
+      if (member->use_cnt > 1 &&
+          StrCmpCpp(reinterpret_cast<const uint8_t *>(member->str),
+                    reinterpret_cast<const uint8_t *>("_anon_")))
+        warning = "Unneeded no_warn";
+    } else if (!member->use_cnt && (cc.opts & OPTF_WARN_UNUSED_VAR))
+      warning = "Unused var";
+    if (warning) {
+      const uint64_t args[]{reinterpret_cast<uintptr_t>(warning),
+                           reinterpret_cast<uintptr_t>(file->full_name),
+                           uint64_t(file->line_num),
+                           reinterpret_cast<uintptr_t>(member->str),
+                           reinterpret_cast<uintptr_t>(fun.cls.sym.hash.str)};
+      PrintWarnCpp("%s\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n", 5, args, nullptr);
+    }
+  }
+}
+
 static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
                    uint32_t visibility, uint16_t flags, CAOT *aot,
                    const CPrsDecl &decl)
@@ -969,6 +1016,7 @@ static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
     CurrentTask()->last_fun = fun;
   }
   Lex(cc);
+  PrsWarnUnused(cc, *fun);
   return true;
 }
 
