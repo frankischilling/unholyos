@@ -331,6 +331,7 @@ void MenuPopHC();
 void Char2KeyNameHC(), ScanCode2KeyNameHC(), PopUp1HC(), PopUpOkHC();
 void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(),
      PlainHC(), DocLinkChkHC(), DocLinkFileHC(), AdamFileHC(), PopUpFileHC(),
+     PopUpRunFileHC(),
      EdLinkCvtHC(), DocGoToLineHC(), DocFindHC(), DocAnchorFindHC(), DocCenterHC(),
      DocCollapseHC();
 void WinBorderHC(), SettingsPushHC(), SettingsPopHC();

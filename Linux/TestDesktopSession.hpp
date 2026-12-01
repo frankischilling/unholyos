@@ -1351,4 +1351,7 @@ inline void CCharacterGraphicsTest::RunDocRunKey()
   wait_text("DR owner 57");
   snapshot("doc-run-adam");
   std::cout << "F5 ran the document and sibling Run.HC.Z in servants and Shift-F5 included in Adam\n";
+  cmd(R"("DR result %d\n",PopUpRunFile("B:/DocRun/Args",0,11,9);)");
+  wait_text("DR result 42");
+  snapshot("doc-run-arguments");
 }

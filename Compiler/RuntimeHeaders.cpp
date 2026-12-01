@@ -1045,6 +1045,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"PopUpFile", I64, FF_RET1,
        {{"filename", U8Ptr}, {"warn_ext", Bool, true, 1}, {"parent", TaskPtr, true},
         {"_pu_task", TaskPtrPtr, true}}},
+      {"PopUpRunFile", I64, FF_DOT_DOT_DOT,
+       {{"filename", U8Ptr}, {"ccf_flags", I64, true}}},
       {"PopUpForm", Bool, FF_RET1,
        {{"_d", U8Ptr}, {"class_name", U8Ptr, LastClass},
         {"dof_flags", I64, true, 1}, {"header", U8Ptr, true}, {"footer", U8Ptr, true}}},

@@ -3543,6 +3543,9 @@ link, or save the open document and use its filename. A sibling
 `Run.HC.Z` takes precedence. `DocPopUp.cpp::PopUpFileCpp` runs the file
 in a servant that enters `Kernel/KTask.cpp::UserTaskCont`. Shift+F5
 uses `AdamFileCpp` to include the file in Adam.
+`DocPopUp.cpp::PopUpRunFileCpp` loads the file in a synchronous servant,
+calls `LastFun` with the caller's HolyC argument vector, and returns
+the function result.
 
 `Ctrl+Shift+L` opens the Code Tools menu from Terry A. Davis's
 `Adam/DolDoc/DocCodeTools.HC`. The reindent command runs two HolyC lexer

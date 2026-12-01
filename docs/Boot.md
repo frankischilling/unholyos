@@ -5606,6 +5606,8 @@ the new source in a servant. The servant accepts another HolyC command
 and returns `42`. For a document with a sibling `Run.HC.Z`, F5 runs
 the sibling in the servant and Shift+F5 includes it in Adam. The
 harness checks the value left in Adam by the included program.
+It also calls `PopUpRunFile` with 11 and 9. All three guests return
+`42` from the loaded function.
 
 ```sh
 make -j8 test-doc-run-key

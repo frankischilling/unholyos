@@ -101,3 +101,24 @@ extern "C" int64_t PopUpFileCpp(const char *filename, uint8_t warn_ext,
   Free(name);
   return res;
 }
+
+extern "C" int64_t PopUpRunFileCpp(const char *filename, int64_t ccf_flags,
+                                   int64_t argc, const uint64_t *argv)
+{
+  auto *name = FileNameAbs(filename, *CurrentTask());
+  auto *name2 = name ? ExtDftCpp(name, "HC.Z") : nullptr;
+  int64_t res = 0;
+  if (name2) {
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(name2), uint64_t(ccf_flags),
+                          uint64_t(argc), reinterpret_cast<uintptr_t>(argv)};
+    auto *src = MStrPrintCpp(
+        "\"$$WW+H,1$$\";ExeFile2(\"%s\",0x%X);LastFun(0x%X,0x%X);", 4, args);
+    if (src) {
+      res = PopUpCpp(src, CurrentTask(), nullptr);
+      Free(src);
+    }
+  }
+  Free(name2);
+  Free(name);
+  return res;
+}
