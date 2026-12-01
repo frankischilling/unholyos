@@ -40,7 +40,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/Opt/Boot/DskISORedSea.cpp Adam/Opt/Boot/BootHDIns.cpp Adam/Opt/Boot/BootMHDIns.cpp Adam/MakeAdam.cpp StartOS.cpp MakeHome.cpp
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
-COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm Adam/ABlkDev/FileMgr.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocPopUpGet.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm
+COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm Adam/ABlkDev/FileMgr.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm
 COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compiler/AsmResolve.cpp Compiler/AsmLib.cpp Compiler/CHash.cpp Compiler/CExcept.cpp Compiler/CMisc.cpp Compiler/Lex.cpp Compiler/LexLib.cpp Compiler/AsmInit.cpp Compiler/KernelRecords.cpp Compiler/AdamRecords.cpp Compiler/RuntimeHeaders.cpp Compiler/PrsLib.cpp \
 	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp Compiler/ODERecords.cpp \
 	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
@@ -277,7 +277,7 @@ STOCK_TOUR := $(wildcard Misc/Tour/*.IN)
 PERSONAL_DOCS := PersonalMenu.DD PersonalNotes.DD
 PERSONAL_DOC_ARGS := $(foreach asset,$(PERSONAL_DOCS),--compress-at $(asset).Z $(asset))
 STARTUP_TIPS := Doc/Tips.DD Doc/Customize.DD
-HELP_DOCS := Doc/HelpIndex.DD Doc/AboutTempleOS.DD Doc/Welcome.DD Doc/DemoIndex.DD Doc/CmdLineOverview.DD Doc/Credits.DD Doc/HelpSystem.DD Doc/ODE.DD Doc/FileUtils.DD Doc/FileMgr.DD Doc/FileMgrPullDown.DD
+HELP_DOCS := Doc/HelpIndex.DD Doc/AboutTempleOS.DD Doc/Welcome.DD Doc/DemoIndex.DD Doc/CmdLineOverview.DD Doc/Credits.DD Doc/HelpSystem.DD Doc/ODE.DD Doc/FileUtils.DD Doc/FileMgr.DD Doc/FileMgrPullDown.DD Doc/Widget.DD
 SPRITE_ED_HELP := $(addprefix Doc/,SpriteEdText.DD SpriteEd.DD SpriteMain.DD SpriteSideBar.DD SpriteBitMap.DD Resource.DD)
 SPRITE_ED_HELP_ARGS := $(foreach doc,$(SPRITE_ED_HELP),--compress-at $(doc).Z $(doc))
 AC_STANDBY := Doc/StandBy.DD
@@ -1516,6 +1516,12 @@ test-tour-basics: $(STOCK_ONCE_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --tour-basics "$(QEMU)" $(STOCK_ONCE_TEST_ISO)
 
 test: test-tour-basics
+
+.PHONY: test-tour-links
+test-tour-links: $(STOCK_ONCE_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --tour-links "$(QEMU)" $(STOCK_ONCE_TEST_ISO)
+
+test: test-tour-links
 
 .PHONY: test-personal-menu
 test-personal-menu: $(TEST_ISO) $(BOOT_TEST)

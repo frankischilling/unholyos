@@ -495,6 +495,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "__unholyos_sysv.DocKeyDescriptionCpp",
                                          "__unholyos_sysv.DocPlainToggleCpp",
                                          "__unholyos_sysv.DocPickNameCpp",
+                                         "__unholyos_sysv.EdInsWidgetWizCpp",
                                          "FileMgr", "PopUpPickFile", "PopUpPickDir"};
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));

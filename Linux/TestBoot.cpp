@@ -143,16 +143,8 @@ int main(int argc, char **argv)
   }
   if ((argc == 4 || argc == 5) && mode == "--stock-once")
     return TestStockOnce(argc, argv);
-  if ((argc == 4 || argc == 5) &&
-      (mode == "--tour-basics" || mode == "--tour-basics-reference"))
-    return TestStockDesktop(argc, argv, mode.ends_with("-reference"),
-                            CDesktopTest::TourBasics);
-  if (mode == "--personal-menu" || mode == "--personal-menu-reference")
-    return TestStockDesktop(argc, argv, mode.ends_with("-reference"),
-                            CDesktopTest::PersonalMenu);
-  if (mode == "--file-manager" || mode == "--file-manager-reference")
-    return TestStockDesktop(argc, argv, mode.ends_with("-reference"),
-                            CDesktopTest::FileManager);
+  if (const auto desktop = StockDesktopMode(mode); desktop != CDesktopTest::None)
+    return TestStockDesktop(argc, argv, mode.ends_with("-reference"), desktop);
   if ((argc == 4 || argc == 5) &&
       (mode == "--reboot" || mode == "--reboot-reference")) {
     const bool reference = mode.ends_with("-reference");
@@ -1874,6 +1866,7 @@ int main(int argc, char **argv)
               << " --stock-once qemu image.iso [capture-dir]\n"
               << " --tour-basics[-reference] qemu image.iso [capture-dir]\n"
               << " --file-manager[-reference] qemu image.iso [capture-dir]\n"
+              << " --tour-links[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-order[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-listing[-reference] qemu image.iso [capture-dir]\n"

@@ -5641,6 +5641,24 @@ build/Linux/TestBoot --file-manager-reference qemu-system-x86_64 \
 The harness boots `build/unholyos-test.iso` or the pinned DVD with
 QEMU 8.2.2, a PC machine, one `qemu64` CPU, 512 MiB, and CD boot.
 
+## Fifth Tour chapter
+
+`test-tour-links` runs Terry A. Davis's original `Misc/Tour/Tour5.IN`.
+It checks the Ctrl+L widget menu and the link type menu, then uses F4
+to choose a Tour source file in the link form. It accepts the form and
+checks that the editor displays the chosen file link. The chapter ends
+back at the Tour menu, which then returns to a working terminal prompt.
+
+```sh
+make -j8 test-tour-links
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-tour-links
+build/Linux/TestBoot --tour-links-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/tour-links-reference
+```
+
+The harness boots `build/stock-once-test.iso` or the pinned DVD with
+QEMU 8.2.2, `pc`, `qemu64`, one CPU, 512 MiB, and CD boot.
+
 ## Extern conversion during ahead-of-time compilation
 
 `ExternImportOption.PRJ` enables `OPTf_EXTERNS_TO_IMPORTS` around both

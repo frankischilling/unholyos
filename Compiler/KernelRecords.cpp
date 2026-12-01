@@ -2,6 +2,7 @@
 #include "../Kernel/BlkDev/DskAddDev.hpp"
 #include "../Kernel/KernelB.hpp"
 #include "../Adam/DolDoc/DolDoc.hpp"
+#include "../Adam/DolDoc/DocWidgetWiz.hpp"
 #include "CompilerA.hpp"
 #include "CompilerB.hpp"
 #include "RuntimeHeaders.hpp"
@@ -358,6 +359,78 @@ static bool CmpDocCallback(CHashTable *table, const char *name,
   return true;
 }
 
+static bool CmpDocWidgetWizData(CHashTable *table)
+{
+  constexpr char tag[]="$DA-P,A=\"Tag Text      :%s\"$\n";
+  constexpr char file[]="$DA-P,A=\"File          :%s\"$\n";
+  constexpr char html[]="$DA-P,A=\"Html Link     :%s\"$\n";
+  constexpr char popup[]="$CB,\"PopUp\"$\n", quote[]="$CB,\"Quote\"$\n";
+  constexpr char hide[]="$CB,\"Hide\"$\n";
+  constexpr char anchor[]="$DA-P,A=\"Anchor Label  :%s\"$\n";
+  constexpr char line_num[]="$DA-TRM,A=\"Line Num      :%04d\"$\n";
+  const struct {
+    const char *name,*file,*book,*aux,*num,*popup,*hide;
+  } forms[]{
+    {"CEdFileLink",file,nullptr,nullptr,nullptr,popup,nullptr},
+    {"CEdFileAnchorLink",file,nullptr,anchor,nullptr,popup,nullptr},
+    {"CEdFileFindLink",file,nullptr,"$DA-P,A=\"Str        :%s\"$\n",
+     "$DA-TRM,A=\"Occurrence Num:%04d\"$\n",popup,nullptr},
+    {"CEdFileLineLink",file,nullptr,nullptr,line_num,popup,nullptr},
+    {"CEdManPageLink",nullptr,nullptr,"$DA-P,A=\"Label         :%s\"$\n",
+     nullptr,popup,nullptr},
+    {"CEdAddrLink",nullptr,nullptr,"$DA-P,A=\"Addr Exp   :%s\"$\n",
+     "$DA-TRM,A=\"Bin Size      :%04d\"$\n",popup,nullptr},
+    {"CEdPlaceAnchor",nullptr,nullptr,anchor,nullptr,nullptr,hide},
+    {"CEdBibleLink",nullptr,"$LS,D=\"ST_BIBLE_BOOKS\"$\n",
+     "$DA-P,A=\"Chapter Verse :%s\"$\n",nullptr,popup,nullptr},
+    {"CEdDefLink",nullptr,nullptr,"$DA-P,A=\"Word          :%s\"$\n",
+     "$DA-TRM,A=\"Def Num       :%4d\"$\n",popup,nullptr},
+  };
+  auto *heap=CurrentTask()->data_heap;
+  auto *u8=FindType("U8",table),*i64=FindType("I64",table),*boolean=FindType("Bool",table);
+  for (const auto &form : forms) {
+    auto *cls=CmpKernelClass(table,form.name,sizeof(CEdFileLink));
+    if (!cls)
+      return false;
+    const struct {
+      const char *name;
+      CHashClass *type;
+      size_t offset,count;
+      const char *format;
+    } fields[]{
+      {"tag",u8,offsetof(CEdFileLink,tag),512,tag},
+      {"file",u8,offsetof(CEdFileLink,file),512,form.file},
+      {"book",i64,offsetof(CEdFileLink,book),0,form.book},
+      {"aux",u8,offsetof(CEdFileLink,aux),512,form.aux},
+      {"num",i64,offsetof(CEdFileLink,num),0,form.num},
+      {"html_link",u8,offsetof(CEdFileLink,html_link),512,html},
+      {"pop_up",boolean,offsetof(CEdFileLink,pop_up),0,form.popup},
+      {"quote",boolean,offsetof(CEdFileLink,quote),0,quote},
+      {"hide",boolean,offsetof(CEdFileLink,hide),0,form.hide},
+    };
+    for (const auto &field : fields) {
+      auto *name=StrNew(field.name,heap);
+      auto *m=name?MemberAdd(*cls,name,*field.type,field.offset):nullptr;
+      if (!m) {
+        Free(name);
+        return false;
+      }
+      if (field.count) {
+        auto *axis=reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim),heap));
+        if (!axis)
+          return false;
+        axis->cnt=field.count;
+        axis->total_cnt=1;
+        m->dim.next=axis;
+        m->dim.total_cnt=m->size=field.count;
+      }
+      if (field.format && !CmpMemberFormat(*m,field.format,heap))
+        return false;
+    }
+  }
+  return true;
+}
+
 static bool CmpDocData(CHashTable *table, CHashClass &task)
 {
   static_assert(offsetof(CDocEntry,define_str)==128 &&
@@ -509,7 +582,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
   const char *key_args[]{"doc", "data", "ch", "sc"};
   CHashClass *key_types[]{doc + 1, u8ptr, i64, i64};
   auto *f64 = FindType("F64", table);
-  return CmpKernelCallback(table, *entry, "left_cb",
+  return CmpDocWidgetWizData(table) &&
+         CmpKernelCallback(table, *entry, "left_cb",
                            offsetof(CDocEntry, left_cb), *i64, 2, args,
                            types) &&
          CmpKernelCallback(table, *entry, "right_cb",
