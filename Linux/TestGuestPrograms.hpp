@@ -727,6 +727,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
     } else if (local_warning) {
       name = "LocalWarningProbe.HC";
       call = R"("WJ %X\n",NWRead(42);)";
+    } else if (parser_warning) {
+      name = "ParserWarningProbe.HC";
+      call = R"("WJ %X\n",PWRead;)";
     }
     if (reference)
       upload(fs::absolute(fs::path("Linux/Fixtures") / name));
@@ -738,8 +741,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
     wait_text("WC 0");
     cmd(R"(ExeFile("Warn.PRJ");)");
     cmd(call);
-    wait_text("WJ 2A");
-    const auto doc = save_diagnostic("compiler-warnings.bin");
+    if (!parser_warning)
+      wait_text("WJ 2A");
+    const auto doc = save_diagnostic("compiler-warnings.bin", parser_warning);
     auto occurrences = [&](std::string_view str) {
       size_t count = 0;
       for (auto pos = doc.find(str); pos != std::string::npos;
@@ -747,6 +751,27 @@ inline void CCharacterGraphicsTest::RunPrograms()
         count++;
       return count;
     };
+    if (parser_warning) {
+      Check(occurrences("Duplicate type at ") == 2 &&
+                occurrences("Duplicate type at in fun 'PWType'.") == 2 &&
+                occurrences("Unnecessary parenthesis ") == 10 &&
+                occurrences("WJ 2A") == 1 &&
+                doc.find("Errs:0 Warns:6 ") != std::string::npos,
+            "Parser warnings or AOT count differ");
+      for (const auto *symbol : {"PWAtom", "PWLeft", "PWRight", "PWPrefix"}) {
+        const auto expected = std::string("Unnecessary parenthesis in fun '") +
+                              symbol + "'.";
+        if (occurrences(expected) != 2)
+          throw std::runtime_error("Unexpected count for " + expected);
+      }
+      Check(occurrences(R"(Unnecessary parenthesis ";")") == 2,
+            "Global parenthesis warning differs");
+      for (const auto *line : {"4\"", "5\"", "6\"", "7\"", "10\"", "15\""})
+        Check(occurrences(std::string("FL:A:/Warn.PRJ,") + line) == 2,
+              "Parser warning source link differs");
+      std::cout << "Parenthesis and duplicate local type diagnostics matched\n";
+      return;
+    }
     if (local_warning) {
       Check(occurrences("Unused var") == 2 &&
                 occurrences("'spare' in 'NWUnused'") == 2 &&

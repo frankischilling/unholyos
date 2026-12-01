@@ -213,6 +213,7 @@ enum class CDesktopTest {
   DictionaryGenerator, DictionaryGeneratorHolyC,
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning, CompilerLocalWarning,
+  CompilerParserWarning,
   ExternImportOption, ExternImportOptionJIT,
   AOTDataHeap, AOTDataHeapInvalid, NativeSourceMap, FileDiff
 };
@@ -299,8 +300,10 @@ struct CCharacterGraphicsTest
   const bool forward_warning = desktop == CDesktopTest::CompilerForwardWarning;
   const bool header_warning = desktop == CDesktopTest::CompilerHeaderWarning;
   const bool local_warning = desktop == CDesktopTest::CompilerLocalWarning;
+  const bool parser_warning = desktop == CDesktopTest::CompilerParserWarning;
   const bool compiler_warning = desktop == CDesktopTest::CompilerWarning ||
-                                forward_warning || header_warning || local_warning;
+                                forward_warning || header_warning || local_warning ||
+                                parser_warning;
   const bool compiler_probe = desktop == CDesktopTest::CompilerDiagnostic ||
                               desktop == CDesktopTest::CompilerCmpDiagnostic ||
                               compiler_warning;
@@ -612,8 +615,10 @@ struct CCharacterGraphicsTest
     }, "The terminal did not return after its Compiler exception");
   }
 
-  std::string save_diagnostic(const char *filename) {
+  std::string save_diagnostic(const char *filename, bool clear = false) {
     cmd("dout=DocSave(DocPut,&dsz);");
+    if (clear)
+      cmd("DocClear(,1);");
     cmd(R"("DGP %X %X %X\n",dout,&dsz,&dout;)");
     const auto fields = addresses("DGP ", {1, 8, 8});
     const auto size = ReadPhysical<1>(vm, fields[1])[0];

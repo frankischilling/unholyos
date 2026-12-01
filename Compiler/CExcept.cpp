@@ -111,6 +111,13 @@ void LexWarn(CCmpCtrl &cc, const char *message)
   cc.warning_cnt++;
 }
 
+void ParenWarning(CCmpCtrl &cc)
+{
+  if ((cc.opts & OPTF_WARN_PAREN) &&
+      !(cc.lex_include_stk->flags & LFSF_DEFINE))
+    LexWarn(cc, "Unnecessary parenthesis ");
+}
+
 void LexExceptReport(const CCmpCtrl &cc, const char *message)
 {
   if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER))

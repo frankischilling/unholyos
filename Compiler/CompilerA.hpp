@@ -116,6 +116,8 @@ constexpr int64_t CCF_CMD_LINE = 0x001, CCF_PMT = 0x002, CCF_NO_DEFINES = 0x010,
 constexpr int64_t LFSF_DOC = 1, LFSF_DEFINE = 2;
 constexpr int64_t COMPILER_ERROR = 0x72656C69706D6F43; // Compiler
 constexpr int64_t OPTF_WARN_UNUSED_VAR = 1 << 0x10,
+                  OPTF_WARN_PAREN = 1 << 0x11,
+                  OPTF_WARN_DUP_TYPES = 1 << 0x12,
                   OPTF_WARN_HEADER_MISMATCH = 1 << 0x13;
 constexpr int64_t OPTf_EXTERNS_TO_IMPORTS = 0x20, OPTf_NO_REG_VAR = 0x22;
 constexpr int64_t OPTf_GLBLS_ON_DATA_HEAP = 0x23;
@@ -135,6 +137,7 @@ int64_t LexGetChar(CCmpCtrl &cc);
 const char *LexPutLine(const CLexFile &file, const char *start);
 void LexPutPos(const CCmpCtrl &cc);
 void LexWarn(CCmpCtrl &cc, const char *message = nullptr);
+void ParenWarning(CCmpCtrl &cc);
 void LexExceptReport(const CCmpCtrl &cc, const char *message);
 void UnusedExternWarning(CCmpCtrl &cc, const CHashClass &cls);
 void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun);
@@ -257,7 +260,8 @@ bool PrsMemberMeta(CCmpCtrl &cc, CMemberLst &member);
 static_assert(offsetof(CMemberLst, next) == 0 &&
               offsetof(CHashClass, last_in_member_lst) == 104);
 CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
-                      int64_t offset, CCmpCtrl *cc = nullptr);
+                      int64_t offset, CCmpCtrl *cc = nullptr,
+                      bool first_local = false);
 CHashClass *PrsClass(const CCmpCtrl &cc);
 CHashClass *PrsStars(CCmpCtrl &cc, CHashClass *cls);
 CHashClass *PrsClassNew();

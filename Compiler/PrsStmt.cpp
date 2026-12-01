@@ -418,6 +418,7 @@ private:
   bool PrsLocal(CHashFun &fun, CHashClass &base, bool is_static = false,
                 int8_t reg = REG_UNDEF)
   {
+    bool first = true;
     do {
       Lex(cc);
       CPrsDeclarator decl;
@@ -427,9 +428,11 @@ private:
           !ClassComplete(*decl.cls))
         return false;
       auto *cls = decl.cls;
-      auto *member = MemberAdd(fun.cls, decl.name, *cls, 0, &cc);
+      auto *member = MemberAdd(fun.cls, decl.name, *cls, 0, &cc,
+                               first && !is_static);
       if (!member)
         return false;
+      first = false;
       decl.Bind(*member);
       if (!PrsArrayDims(cc, member->dim, cls->size))
         return false;

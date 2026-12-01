@@ -53,7 +53,14 @@ bool MakeAdam()
     CExeResult result{};
     if (source) {
       Free(source);
-      result = ExeFile(file);
+      const uint64_t name = reinterpret_cast<uintptr_t>(file);
+      auto *program = MStrPrintCpp(
+          "#exe {Option(OPTf_WARN_PAREN,ON);Option(OPTf_WARN_DUP_TYPES,ON);}\n"
+          "#include \"%s\";", 1, &name);
+      if (program) {
+        result = ExePutS(program, file, 0);
+        Free(program);
+      }
     }
     if (!result.okay || result.exception) {
       // No child may inherit partially initialized compiler symbols.

@@ -548,6 +548,17 @@ counts to report unused locals and unnecessary `no_warn` statements.
 These messages follow `Compiler/PrsStmt.HC::PrsFun` and leave the
 `Cmp` warning total unchanged.
 
+`Compiler/PrsExp.cpp` follows `PrsExpression2` in `Compiler/PrsExp.HC`
+for `OPTf_WARN_PAREN`. It tracks surrounding operators through the
+expression parser and suppresses the warning in macro expansion, as in
+`Compiler/CExcept.HC::ParenWarning`. The local declaration parser uses
+the function's class-base member tree for `OPTf_WARN_DUP_TYPES`, following
+`Compiler/LexLib.HC::MemberAdd`. It indexes the first local declarator
+in each statement by the class before pointer stars. `MakeAdam.cpp`
+enables both options while compiling the original Adam sources, as
+`StartOS.HC` does before its Adam include. Each native source compile
+has its own compiler context, so the options end with that compile.
+
 The compiler also registers the 65-byte `CCntsGlbls` guest class
 from `Kernel/KernelA.HH`. Its typed `cnts` symbol aliases the
 kernel storage defined in `Kernel/KGlbls.cpp` and uses the export
