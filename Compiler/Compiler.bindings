@@ -67,6 +67,8 @@ export EdInsWidgetWizCpp __unholyos_sysv.EdInsWidgetWizCpp
 export FileMgrHC FileMgr
 export PopUpPickFileHC PopUpPickFile
 export PopUpPickDirHC PopUpPickDir
+export PopUpPickLstHC PopUpPickLst
+export PopUpPickDefineSubHC PopUpPickDefineSub
 export PopUpGetStr2HC PopUpGetStr2
 export PopUpGetStrHC PopUpGetStr
 
@@ -189,6 +191,7 @@ import holyc GrCircle3HC GrCircle3
 import holyc GrEllipse3HC GrEllipse3
 import holyc GrRegPoly3HC GrRegPoly3
 import holyc PopUpColorHC PopUpColor
+import holyc DefineHC Define
 import holyc PopUpColorDitherHC PopUpColorDither
 import holyc DCScrnCaptureHC DCScrnCapture
 import holyc DCExtHC DCExt

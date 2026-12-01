@@ -13,7 +13,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
                                 desktop == CDesktopTest::FileManager ||
                                 desktop == CDesktopTest::TourBasics ||
                                 desktop == CDesktopTest::TourLinks ||
-                                desktop == CDesktopTest::DocWidgetContent;
+                                desktop == CDesktopTest::DocWidgetContent ||
+                                desktop == CDesktopTest::DocWidgetControls;
     std::this_thread::sleep_for(
         startup_prompt || desktop == CDesktopTest::HostDisc ||
                 desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
@@ -31,7 +32,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
     }
     const auto prompt_wait = desktop == CDesktopTest::FileManager ||
                                      desktop == CDesktopTest::TourLinks ||
-                                     desktop == CDesktopTest::DocWidgetContent ? 5s : 2s;
+                                     desktop == CDesktopTest::DocWidgetContent ||
+                                     desktop == CDesktopTest::DocWidgetControls ? 5s : 2s;
     key("n");
     std::this_thread::sleep_for(prompt_wait);
     key("n");
@@ -74,6 +76,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
   }
   if (desktop == CDesktopTest::DocWidgetContent) {
     RunDocWidgetContent();
+    return;
+  }
+  if (desktop == CDesktopTest::DocWidgetControls) {
+    RunDocWidgetControls();
     return;
   }
   if (stock != CStockStartup::None) {
@@ -1470,44 +1476,55 @@ inline void CCharacterGraphicsTest::RunTourLinks()
   std::cout << "Completed the fifth tour chapter and inserted its chosen file link\n";
 }
 
-inline void CCharacterGraphicsTest::RunDocWidgetContent()
+inline void CCharacterGraphicsTest::StartDocWidgetTest()
 {
   vm.ResetDeadline(180s);
   enter_setup("AutoComplete(0);");
   enter_setup("WinMax;");
   enter_setup("CDoc *wd;I64 dsz;U8 *dout;");
-  const auto open = [&](unsigned row) {
-    enter_setup("wd=DocNew;DocEd(wd,DOF_WIN_MAX);");
-    wait_text("Line:0001");
-    key("ctrl-l");
-    wait_text("Text Widgets Menu");
-    for (unsigned i = 0; i < row; i++)
-      key("down");
-    key("spc");
-  };
-  const auto save = [&](const char *name, std::string_view markup) {
-    key("shift-esc");
-    wait([&](const Cells &cells) {
-      const auto text = visible(cells);
-      return text.find("Line:") == std::string::npos && text.find("T:/Home>") != std::string::npos;
-    }, "The editor did not return to the terminal");
-    const auto saved = save_diagnostic(name, true, "wd");
-    if (saved.find(markup) == std::string::npos)
-      throw std::runtime_error("Saved widget differs in " + std::string(name));
-    enter_setup("DocDel(wd);");
-  };
-  const auto complete = [&](const char *name, std::string_view field,
-                             std::string_view markup) {
-    key("esc");
-    wait([&](const Cells &cells) {
-      const auto text = visible(cells);
-      return text.find(field) == std::string::npos && text.find("Line:") != std::string::npos;
-    }, "The widget form did not return to the editor");
-    save(name, markup);
-  };
+}
 
+inline void CCharacterGraphicsTest::OpenDocWidget(unsigned row)
+{
+  enter_setup("wd=DocNew;DocEd(wd,DOF_WIN_MAX);");
+  wait_text("Line:0001");
+  key("ctrl-l");
+  wait_text("Text Widgets Menu");
+  for (unsigned i = 0; i < row; i++)
+    key("down");
+  key("spc");
+}
+
+inline void CCharacterGraphicsTest::SaveDocWidget(const char *name, std::string_view markup)
+{
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find("Line:") == std::string::npos && text.find("T:/Home>") != std::string::npos;
+  }, "The editor did not return to the terminal");
+  enter_setup("wd->flags|=DOCF_NO_CURSOR;");
+  const auto saved = save_diagnostic(name, true, "wd");
+  if (saved.find(markup) == std::string::npos)
+    throw std::runtime_error("Saved widget differs in " + std::string(name));
+  enter_setup("DocDel(wd);");
+}
+
+inline void CCharacterGraphicsTest::CompleteDocWidget(const char *name, std::string_view field,
+                                                     std::string_view markup)
+{
+  key("esc");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find(field) == std::string::npos && text.find("Line:") != std::string::npos;
+  }, "The widget form did not return to the editor");
+  SaveDocWidget(name, markup);
+}
+
+inline void CCharacterGraphicsTest::RunDocWidgetContent()
+{
+  StartDocWidgetTest();
   constexpr std::string_view tag = "Tag Text      :";
-  open(1);
+  OpenDocWidget(1);
   wait_text(tag);
   type("TextMark");
   key("down");
@@ -1518,27 +1535,27 @@ inline void CCharacterGraphicsTest::RunDocWidgetContent()
     key("down");
   key("spc");
   wait_text("[X] Invert");
-  complete("widget-text.dd", tag, "$TX+CX+IV,\"TextMark\"$");
+  CompleteDocWidget("widget-text.dd", tag, "$TX+CX+IV,\"TextMark\"$");
 
-  open(2);
+  OpenDocWidget(2);
   wait_text("Indention:2");
   type("BranchMark");
-  complete("widget-tree.dd", tag, "$TR,\"BranchMark\"$\n$ID,2$*\n$ID,-2$");
+  CompleteDocWidget("widget-tree.dd", tag, "$TR,\"BranchMark\"$\n$ID,2$*\n$ID,-2$");
 
-  open(15);
+  OpenDocWidget(15);
   wait_text("Html Code:");
   type("<b>HtmlMark</b>");
-  complete("widget-html.dd", "Html Code:", "$HC,\"<b>HtmlMark</b>\"$");
+  CompleteDocWidget("widget-html.dd", "Html Code:", "$HC,\"<b>HtmlMark</b>\"$");
 
-  open(16);
+  OpenDocWidget(16);
   wait_text("Song          :");
   type("CueMark");
   key("down");
   type("4CDE");
   wait_text("Song          :4CDE");
-  complete("widget-song.dd", "Song          :", "$SO,\"CueMark\",A=\"4CDE\"$");
+  CompleteDocWidget("widget-song.dd", "Song          :", "$SO,\"CueMark\",A=\"4CDE\"$");
 
-  open(3);
+  OpenDocWidget(3);
   wait_text("Color Type Menu");
   key("spc");
   wait_text("__BLACK");
@@ -1549,9 +1566,9 @@ inline void CCharacterGraphicsTest::RunDocWidgetContent()
     const auto text = visible(cells);
     return text.find("__BLACK") == std::string::npos && text.find("Line:") != std::string::npos;
   }, "The color chooser did not return to the editor");
-  save("widget-color.dd", "$FG,4$");
+  SaveDocWidget("widget-color.dd", "$FG,4$");
 
-  open(4);
+  OpenDocWidget(4);
   wait_text("Page Setting Menu");
   key("spc");
   wait_text("Setting Val:");
@@ -1559,17 +1576,73 @@ inline void CCharacterGraphicsTest::RunDocWidgetContent()
   key("down");
   key("spc");
   wait_text("[X] Win Relative");
-  complete("widget-page.dd", "Setting Val:", "$PL+WR,42$");
+  CompleteDocWidget("widget-page.dd", "Setting Val:", "$PL+WR,42$");
 
-  open(5);
+  OpenDocWidget(5);
   wait_text("X Expression (LE):");
   type("3");
   key("down");
   key("down");
   key("spc");
   wait_text("[X] Left   X");
-  complete("widget-cursor.dd", "X Expression (LE):", "$CM-RE+LX,LE=3$");
+  CompleteDocWidget("widget-cursor.dd", "X Expression (LE):", "$CM-RE+LX,LE=3$");
   std::cout << "Saved content, color, page, and cursor widgets from their forms\n";
+}
+
+inline void CCharacterGraphicsTest::RunDocWidgetControls()
+{
+  StartDocWidgetTest();
+  constexpr std::string_view tag = "Tag Text      :";
+  constexpr std::string_view macro_tag = "Tag Text                  :";
+  OpenDocWidget(6);
+  wait_text(macro_tag);
+  type("MacroMark");
+  key("down");
+  type("6*7;");
+  wait_text("Left Click Macro          :6*7;");
+  CompleteDocWidget("widget-macro.dd", macro_tag, R"($MA,"MacroMark",LM="6*7;"$)");
+
+  OpenDocWidget(10);
+  wait_text(macro_tag);
+  type("ValueMark");
+  key("down");
+  key("down");
+  type("42");
+  CompleteDocWidget("widget-menu-value.dd", macro_tag, R"($MU,"ValueMark",LE=42$)");
+
+  OpenDocWidget(7);
+  wait_text(tag);
+  type("ButtonMark");
+  for (unsigned i = 0; i < 9; i++)
+    key("down");
+  type("42");
+  wait_text("Left Click Expression:42");
+  CompleteDocWidget("widget-button.dd", tag, R"($BT,"ButtonMark",LE=42$)");
+
+  OpenDocWidget(8);
+  wait_text(tag);
+  type("CheckMark");
+  CompleteDocWidget("widget-check.dd", tag, R"($$CB,\"CheckMark\"$$)");
+
+  OpenDocWidget(9);
+  wait_text("Dft Sel    :");
+  key("down");
+  type("ST_COLORS");
+  wait_text("Define Str    :ST_COLORS");
+  CompleteDocWidget("widget-list.dd", "Dft Sel    :", R"($$LS,D=\"ST_COLORS\"$$)");
+
+  OpenDocWidget(11);
+  wait_text("String");
+  key("spc");
+  wait_text("Format Str:");
+  type("Value:%d");
+  CompleteDocWidget("widget-data.dd", "Format Str:", R"($$DA,RT=I8,A=\"Value:%d\"$$)");
+
+  OpenDocWidget(12);
+  wait_text("Count:128");
+  wait_text("Columns:4");
+  CompleteDocWidget("widget-hex.dd", "Count:", "$$HX,128,4$$");
+  std::cout << "Saved macro, menu value, button, check box, list, data, and hex widgets\n";
 }
 
 inline void CCharacterGraphicsTest::RunDocRunKey()

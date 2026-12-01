@@ -596,7 +596,7 @@ $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cp
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
 BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp Linux/TestStockOnce.hpp Linux/TestDocPlainToggle.hpp Linux/TestDocRunKey.hpp \
-	Linux/TestBootHeap.hpp Linux/TestBootDocs.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
+	Linux/TestBootHeap.hpp Linux/TestBootClasses.hpp Linux/TestBootDocs.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDocToTXT.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp Linux/TestSpriteDrawing.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
@@ -1528,6 +1528,12 @@ test-doc-widget-content: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-widget-content "$(QEMU)" $(TEST_ISO)
 
 test: test-doc-widget-content
+
+.PHONY: test-doc-widget-controls
+test-doc-widget-controls: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doc-widget-controls "$(QEMU)" $(TEST_ISO)
+
+test: test-doc-widget-controls
 
 .PHONY: test-personal-menu
 test-personal-menu: $(TEST_ISO) $(BOOT_TEST)

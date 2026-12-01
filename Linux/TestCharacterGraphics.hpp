@@ -214,7 +214,7 @@ enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
   None, Progress, HostDisc, DocGraphics, DocHighlight, DocClipboard, RevFile, DocMacro,
   DocFind, DocRenumAsm, DocUndo, DocPlainToggle, DocRunKey, TourBasics, TourLinks,
-  DocWidgetContent, FileManager,
+  DocWidgetContent, DocWidgetControls, FileManager,
   DocBorderLabels,
   DocBorderTitle, TerminalFileMenu,
   Debugger, UnhandledException,
@@ -347,6 +347,7 @@ struct CCharacterGraphicsTest
         case '"': key("shift-apostrophe"); break;
         case '\'': key("apostrophe"); break;
         case '\\': key("backslash"); break;
+        case '|': key("shift-backslash"); break;
         case '%': key("shift-5"); break;
         case '<': key("shift-comma"); break;
         case '>': key("shift-dot"); break;
@@ -707,7 +708,12 @@ struct CCharacterGraphicsTest
   void RunDesktop(std::string_view initial_prompt="T:/Home>");
   void RunTourBasics();
   void RunTourLinks();
+  void StartDocWidgetTest();
+  void OpenDocWidget(unsigned row);
+  void SaveDocWidget(const char *name, std::string_view markup);
+  void CompleteDocWidget(const char *name, std::string_view field, std::string_view markup);
   void RunDocWidgetContent();
+  void RunDocWidgetControls();
   void RunDocRunKey();
   void RunFileManager();
   void RunDocGraphics();

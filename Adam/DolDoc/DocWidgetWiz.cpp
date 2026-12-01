@@ -1,5 +1,6 @@
 #include "DolDoc.hpp"
 #include "DocWidgetWiz.hpp"
+#include "../../Compiler/CompilerA.hpp"
 
 extern "C" uint64_t WizDocForm(uint8_t *data, const char *name, int64_t flags,
                                const char *header, const char *footer);
@@ -330,6 +331,80 @@ static void EdInsHtml(CDoc *doc)
   Free(e);
 }
 
+static char *WidgetQuotedField(const char *prefix,const char *text,bool quote)
+{
+  const uint64_t arg=reinterpret_cast<uintptr_t>(text);
+  auto *encoded=MStrPrintCpp("%q",1,&arg);
+  if (!encoded)
+    return nullptr;
+  const auto mark=reinterpret_cast<uintptr_t>(quote?"\\\"":"\"");
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(prefix),mark,
+    reinterpret_cast<uintptr_t>(encoded),mark};
+  auto *field=MStrPrintCpp("%s%s%$Q%s",4,args);
+  Free(encoded);
+  return field;
+}
+
+static void EdInsAction(CDoc *doc,const char *command,const char *flags,
+                        const char *tag,const char *left_macro,const char *left_exp,
+                        const char *shift_x,const char *shift_y,const char *scroll_x,bool quote)
+{
+  auto *label=*tag?WidgetQuotedField(",",tag,quote):nullptr;
+  auto *macro=*left_macro?WidgetQuotedField(",LM=",left_macro,quote):nullptr;
+  if ((!*tag || label) && (!*left_macro || macro)) {
+    const auto mark=reinterpret_cast<uintptr_t>(quote?"$$":"$");
+    const uint64_t args[]{mark,reinterpret_cast<uintptr_t>(command),
+      reinterpret_cast<uintptr_t>(flags),reinterpret_cast<uintptr_t>(label?label:""),
+      reinterpret_cast<uintptr_t>(*left_exp?",LE=":""),reinterpret_cast<uintptr_t>(left_exp),
+      reinterpret_cast<uintptr_t>(macro?macro:""),
+      reinterpret_cast<uintptr_t>(*shift_x?",SX=":""),reinterpret_cast<uintptr_t>(shift_x),
+      reinterpret_cast<uintptr_t>(*shift_y?",SY=":""),reinterpret_cast<uintptr_t>(shift_y),
+      reinterpret_cast<uintptr_t>(*scroll_x?",SCX=":""),reinterpret_cast<uintptr_t>(scroll_x),mark};
+    DocPrintCpp(doc,"%s%s%s%s%s%s%s%s%s%s%s%s%s%s",14,args);
+  }
+  Free(label);
+  Free(macro);
+}
+
+static void EdInsMacroMenu(CDoc *doc,bool is_macro)
+{
+  auto *e=reinterpret_cast<CEdMacroMenu *>(CAlloc(sizeof(CEdMacroMenu),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  e->underline=e->escape=true;
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdMacroMenu",0,nullptr,ctrl_L_footer) &&
+      (*e->tag || is_macro)) {
+    const CWidgetOption options[]{
+      {e->popup,"+PU-X"}, {e->left_x,"+LX"}, {e->center_x,"+CX"}, {e->right_x,"+RX"},
+      {e->margin_rel,"+MRX"}, {e->blink,"+BK"}, {e->invert,"+IV"}, {!e->underline,"-UL"},
+      {!e->escape,"-X"}, {e->left_is_in_str,"+LIS"},
+    };
+    char flags[40];
+    WidgetOptions(flags,options);
+    EdInsAction(doc,is_macro?"MA":"MU",flags,e->tag,e->left_macro,e->left_exp,
+                e->shift_x,e->shift_y,e->scroll_x,false);
+  }
+  Free(e);
+}
+
+static void EdInsBttn(CDoc *doc)
+{
+  auto *e=reinterpret_cast<CEdBttn *>(CAlloc(sizeof(CEdBttn),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  e->escape=true;
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdBttn",0,nullptr,ctrl_L_footer) && *e->tag) {
+    const CWidgetOption options[]{
+      {e->popup,"+PU-X"}, {e->left_x,"+LX"}, {e->center_x,"+CX"}, {e->right_x,"+RX"},
+      {e->margin_rel,"+MRX"}, {!e->escape,"-X"}, {e->left_is_in_str,"+LIS"},
+    };
+    char flags[32];
+    WidgetOptions(flags,options);
+    EdInsAction(doc,"BT",flags,e->tag,e->left_macro,e->left_exp,"","","",e->quote);
+  }
+  Free(e);
+}
+
 static void EdInsCursorMovement(CDoc *doc)
 {
   auto *e=reinterpret_cast<CEdCursorMovement *>(CAlloc(sizeof(CEdCursorMovement),CurrentTask()->data_heap));
@@ -348,6 +423,115 @@ static void EdInsCursorMovement(CDoc *doc)
       reinterpret_cast<uintptr_t>(*e->left_exp?",LE=":""),reinterpret_cast<uintptr_t>(e->left_exp),
       reinterpret_cast<uintptr_t>(*e->right_exp?",RE=":""),reinterpret_cast<uintptr_t>(e->right_exp),quote};
     DocPrintCpp(doc,"%s$CM%s%s%s%s%s$%s",7,args);
+  }
+  Free(e);
+}
+
+static void EdInsData(CDoc *doc)
+{
+  constexpr int64_t DOCE_LEN_DFT=64,RT_F32=12,RT_UF32=13;
+  const auto selected=PopUpPickDefineSubCpp("ST_NATURAL_TYPES");
+  if (selected<0)
+    return;
+  auto *e=reinterpret_cast<CEdDataNum *>(CAlloc(sizeof(CEdDataNum),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  e->term=true;
+  e->len=DOCE_LEN_DFT;
+  auto type=selected+RT_I8;
+  const bool string=type==RT_UF32;
+  if (string)
+    type=RT_I64;
+  else if (type==RT_F32)
+    type=RT_F64;
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),string?"CEdDataStr":"CEdDataNum",0,nullptr,
+                 ctrl_L_footer)) {
+    const CWidgetOption options[]{
+      {string && e->remalloc,"+M"}, {string && !e->remalloc,"-P"},
+      {!e->term && !e->remalloc,"-TRM"}, {e->refresh,"+RD"}, {e->update,"+UD"},
+    };
+    char flags[24];
+    WidgetOptions(flags,options);
+    const char *name=type==RT_I64?nullptr:DefineSubCpp(type,"ST_RAW_TYPES");
+    auto *text=WidgetQuotedField(",A=",e->fmt_str,true);
+    if (text) {
+      const uint64_t head=reinterpret_cast<uintptr_t>(flags);
+      const uint64_t payload=reinterpret_cast<uintptr_t>(text);
+      if (e->remalloc) {
+        const uint64_t args[]{head,payload};
+        DocPrintCpp(doc,"$$DA%s%s$$",2,args);
+      } else {
+        const uint64_t rt=reinterpret_cast<uintptr_t>(name?",RT=":"");
+        const uint64_t raw=reinterpret_cast<uintptr_t>(name?name:"");
+        if (e->len==DOCE_LEN_DFT) {
+          const uint64_t args[]{head,rt,raw,payload};
+          DocPrintCpp(doc,"$$DA%s%s%s%s$$",4,args);
+        } else {
+          const uint64_t args[]{head,uint64_t(e->len),rt,raw,payload};
+          DocPrintCpp(doc,"$$DA%s,LEN=%d%s%s%s$$",5,args);
+        }
+      }
+    }
+    Free(text);
+  }
+  Free(e);
+}
+
+static void EdInsCheckBox(CDoc *doc)
+{
+  auto *e=reinterpret_cast<CEdCheckBox *>(CAlloc(sizeof(CEdCheckBox),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdCheckBox",0,nullptr,ctrl_L_footer)) {
+    const auto type=e->type+RT_I8;
+    const char *name=type==RT_I8?nullptr:DefineSubCpp(type,"ST_RAW_TYPES");
+    auto *tag=WidgetQuotedField(",",e->tag,true);
+    if (tag) {
+      const uint64_t args[]{reinterpret_cast<uintptr_t>(e->refresh?"+RD":""),
+        reinterpret_cast<uintptr_t>(name?",RT=":""),reinterpret_cast<uintptr_t>(name?name:""),
+        reinterpret_cast<uintptr_t>(tag)};
+      DocPrintCpp(doc,"$$CB%s%s%s%s$$",4,args);
+    }
+    Free(tag);
+  }
+  Free(e);
+}
+
+static void EdInsLst(CDoc *doc)
+{
+  auto *e=reinterpret_cast<CEdLst *>(CAlloc(sizeof(CEdLst),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  e->type=RT_I64-RT_I8;
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdLst",0,nullptr,ctrl_L_footer)) {
+    const auto type=e->type+RT_I8;
+    const char *name=type==RT_I64?nullptr:DefineSubCpp(type,"ST_RAW_TYPES");
+    auto *tag=*e->tag?WidgetQuotedField(",",e->tag,true):nullptr;
+    auto *list=WidgetQuotedField(",D=",e->define_str,true);
+    if ((!*e->tag || tag) && list) {
+      const uint64_t args[]{reinterpret_cast<uintptr_t>(e->refresh?"+RD":""),
+        reinterpret_cast<uintptr_t>(name?",RT=":""),reinterpret_cast<uintptr_t>(name?name:""),
+        reinterpret_cast<uintptr_t>(tag?tag:""),reinterpret_cast<uintptr_t>(list)};
+      DocPrintCpp(doc,"$$LS%s%s%s%s%s$$",5,args);
+    }
+    Free(tag);
+    Free(list);
+  }
+  Free(e);
+}
+
+static void EdInsHexEd(CDoc *doc)
+{
+  auto *e=reinterpret_cast<CEdHexEd *>(CAlloc(sizeof(CEdHexEd),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  e->cnt=128;
+  e->cols=4;
+  e->zero=true;
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdHexEd",0,nullptr,ctrl_L_footer)) {
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(e->zero?"":"-Z"),
+      reinterpret_cast<uintptr_t>(e->refresh?"+RD":""),uint64_t(e->cnt),uint64_t(e->cols)};
+    DocPrintCpp(doc,"$$HX%s%s,%d,%d$$",4,args);
   }
   Free(e);
 }
@@ -397,8 +581,29 @@ extern "C" void EdInsWidgetWizCpp(CDoc *doc)
     case DOCT_TREE:
       EdInsTree(doc);
       break;
+    case DOCT_MACRO:
+      EdInsMacroMenu(doc,true);
+      break;
+    case DOCT_MENU_VAL:
+      EdInsMacroMenu(doc,false);
+      break;
     case DOCT_CURSOR_MOVEMENT:
       EdInsCursorMovement(doc);
+      break;
+    case DOCT_BTTN:
+      EdInsBttn(doc);
+      break;
+    case DOCT_DATA:
+      EdInsData(doc);
+      break;
+    case DOCT_CHECK_BOX:
+      EdInsCheckBox(doc);
+      break;
+    case DOCT_LST:
+      EdInsLst(doc);
+      break;
+    case DOCT_HEX_ED:
+      EdInsHexEd(doc);
       break;
     case DOCT_SONG:
       EdInsSong(doc);

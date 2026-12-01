@@ -38,6 +38,13 @@ struct [[gnu::packed]] CEdCursorMovement
   uint8_t left_x,center_x,right_x,margin_rel,top_y,center_y,bottom_y,page_rel,quote;
 };
 
+struct [[gnu::packed]] CEdDataNum
+{
+  char fmt_str[512];
+  int64_t len;
+  uint8_t term,remalloc,refresh,update;
+};
+
 struct [[gnu::packed]] CEdSong
 {
   char tag[512],song[512];
@@ -46,6 +53,43 @@ struct [[gnu::packed]] CEdSong
 struct [[gnu::packed]] CEdHtmlCode
 {
   char tag[512];
+};
+
+struct [[gnu::packed]] CEdMacroMenu
+{
+  char tag[512],left_macro[512],left_exp[512];
+  uint8_t popup,left_is_in_str,left_x,center_x,right_x,margin_rel,blink,invert,underline,escape;
+  char scroll_x[512],shift_x[512],shift_y[512];
+};
+
+struct [[gnu::packed]] CEdBttn
+{
+  char tag[512];
+  uint8_t popup,left_x,center_x,right_x,margin_rel,escape;
+  char left_macro[512];
+  uint8_t left_is_in_str;
+  char left_exp[512];
+  uint8_t quote;
+};
+
+struct [[gnu::packed]] CEdCheckBox
+{
+  char tag[512];
+  uint8_t refresh;
+  int64_t type;
+};
+
+struct [[gnu::packed]] CEdLst
+{
+  char tag[512],define_str[512];
+  uint8_t refresh;
+  int64_t type;
+};
+
+struct [[gnu::packed]] CEdHexEd
+{
+  int64_t cnt,cols;
+  uint8_t zero,refresh;
 };
 
 struct [[gnu::packed]] CEdTree
@@ -61,8 +105,19 @@ static_assert(sizeof(CEdText)==3081 && offsetof(CEdText,left_x)==512 &&
               offsetof(CEdText,html_link)==2569);
 static_assert(sizeof(CEdSong)==1024 && offsetof(CEdSong,song)==512);
 static_assert(sizeof(CEdHtmlCode)==512);
+static_assert(sizeof(CEdMacroMenu)==3082 && offsetof(CEdMacroMenu,left_macro)==512 &&
+              offsetof(CEdMacroMenu,left_exp)==1024 && offsetof(CEdMacroMenu,popup)==1536 &&
+              offsetof(CEdMacroMenu,scroll_x)==1546 && offsetof(CEdMacroMenu,shift_y)==2570);
+static_assert(sizeof(CEdBttn)==1544 && offsetof(CEdBttn,left_macro)==518 &&
+              offsetof(CEdBttn,left_is_in_str)==1030 && offsetof(CEdBttn,left_exp)==1031 &&
+              offsetof(CEdBttn,quote)==1543);
+static_assert(sizeof(CEdCheckBox)==521 && offsetof(CEdCheckBox,type)==513);
+static_assert(sizeof(CEdLst)==1033 && offsetof(CEdLst,define_str)==512 && offsetof(CEdLst,type)==1025);
+static_assert(sizeof(CEdHexEd)==18 && offsetof(CEdHexEd,cols)==8 && offsetof(CEdHexEd,zero)==16);
 static_assert(sizeof(CEdPageSetting1)==513 && offsetof(CEdPageSetting1,winrel)==512);
 static_assert(sizeof(CEdCursorMovement)==1033 && offsetof(CEdCursorMovement,right_exp)==512 &&
               offsetof(CEdCursorMovement,left_x)==1024 && offsetof(CEdCursorMovement,quote)==1032);
+static_assert(sizeof(CEdDataNum)==524 && offsetof(CEdDataNum,len)==512 &&
+              offsetof(CEdDataNum,term)==520 && offsetof(CEdDataNum,update)==523);
 static_assert(sizeof(CEdTree)==521 && offsetof(CEdTree,indent)==512 &&
               offsetof(CEdTree,collapsed)==520);
