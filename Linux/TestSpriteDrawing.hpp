@@ -207,6 +207,22 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
     snapshot(tool == "Text"       ? "text-preview"
              : tool == "Text Box" ? "text-box-preview"
                                   : "text-diamond-preview");
+    if (tool == "Text Diamond") {
+      const auto frame = FileRead(dir / "text-diamond-preview.ppm");
+      constexpr std::string_view header = "P6\n640 480\n255\n";
+      Check(HasBytes(frame, 0, header) &&
+                frame.size() == header.size() + 640 * 480 * 3,
+            "Invalid sprite preview frame");
+      const auto green = [&](int64_t dx, int64_t dy) {
+        const auto px = draw_x + x + dx, py = draw_y + y + dy;
+        if (px < 0 || px >= 640 || py < 0 || py >= 480)
+          return false;
+        const auto off = header.size() + (py * 640 + px) * 3;
+        return frame[off + 1] > frame[off] && frame[off + 1] > frame[off + 2];
+      };
+      Check(green(-42, 0) && green(42, 0) && green(0, -16) && green(0, 16),
+            "Text diamond preview has incorrect outline extents");
+    }
     pointer_button(false, mouse);
     draw_menu();
   };

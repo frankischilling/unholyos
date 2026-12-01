@@ -1537,6 +1537,10 @@ empty prompt returns to the menu without adding an element. The compiler
 module contains the popup routines from `DocPopUp.HC` in
 `Adam/DolDoc/DocPopUpGet.cpp`.
 
+`GrComposites.HC::GrTextDiamond3` uses the HolyC binary64 value of
+`DIAMOND_SLOPE_MAX`. It is one representable step above the C++ value
+of `2.75`, which affects the rounded outline at the slope limit.
+
 Bitmap editing and mesh creation and editing still need translation.
 
 ## Directory listing
