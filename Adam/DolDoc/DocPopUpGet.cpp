@@ -11,6 +11,8 @@ extern "C" uint64_t PopUpDocForm(uint8_t *data, const char *class_name,
 extern "C" int64_t PopUpNoYesButtons(const char *b1, int64_t n1, const char *b2,
                                      int64_t n2, const char *header,
                                      const char *footer);
+extern "C" uint64_t PopUpLn(uint64_t value);
+extern "C" uint64_t PopUpExp(uint64_t value);
 extern "C" void SrvCmdLineHC();
 extern "C" CJob *TaskExeCpp(CTask *srv, CTask *master, const char *src,
                             int64_t flags);
@@ -195,6 +197,20 @@ extern "C" int64_t PopUpGetI64Cpp(const char *msg, int64_t dft, int64_t lo,
   return res;
 }
 
+extern "C" uint64_t PopUpGetF64Cpp(const char *msg, uint64_t dft, uint64_t lo,
+                                   uint64_t hi)
+{
+  auto *task = CurrentTask();
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(msg), dft, lo, hi};
+  auto *st =
+      MStrPrintCpp("GetF64(0x%X,0x%X(F64),0x%X(F64),0x%X(F64));", 4, args);
+  if (!st)
+    return dft;
+  const auto res = PopUpCpp(st, task, nullptr);
+  Free(st);
+  return res;
+}
+
 extern "C" int64_t PopUpRangeI64Cpp(int64_t lo, int64_t hi, int64_t step,
                                     const char *header, const char *footer)
 {
@@ -217,4 +233,57 @@ extern "C" int64_t PopUpRangeI64Cpp(int64_t lo, int64_t hi, int64_t step,
   const auto result = PopUpMenuCpp(doc, 0);
   DocDelCpp(doc);
   return result;
+}
+
+static uint64_t PopUpRangeF64(uint64_t lo, uint64_t hi, uint64_t by,
+                              const char *fmt, const char *header,
+                              const char *footer, bool multiply)
+{
+  auto *doc = DocNewCpp(nullptr, nullptr);
+  if (!doc)
+    return uint64_t(DOCM_CANCEL);
+  if (header)
+    DocPutS(*doc, header, StrLen(header));
+  DocPrintCpp(doc, "$LTBLUE$", 0, nullptr);
+  for (uint64_t d = lo; F64CompareBits(d, hi) <= 0;) {
+    auto *label = StrPrintJoin(nullptr, fmt, 1, &d);
+    if (!label)
+      break;
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(label), d};
+    DocPrintCpp(doc, "$MU,\"%s\",LE=0x%X$\n", 2, args);
+    Free(label);
+    const auto next = multiply ? F64MulBits(d, by) : F64AddBits(d, by);
+    if (F64CompareBits(next, d) != 1)
+      break;
+    d = next;
+  }
+  if (footer)
+    DocPutS(*doc, footer, StrLen(footer));
+  const auto result = PopUpMenuCpp(doc, 0);
+  DocDelCpp(doc);
+  return result;
+}
+
+extern "C" uint64_t PopUpRangeF64Cpp(uint64_t lo, uint64_t hi, uint64_t step,
+                                     const char *fmt, const char *header,
+                                     const char *footer)
+{
+  return PopUpRangeF64(lo, hi, step, fmt, header, footer, false);
+}
+
+extern "C" uint64_t PopUpRangeF64ExpCpp(uint64_t lo, uint64_t hi,
+                                        uint64_t factor, const char *fmt,
+                                        const char *header, const char *footer)
+{
+  return PopUpRangeF64(lo, hi, factor, fmt, header, footer, true);
+}
+
+extern "C" uint64_t PopUpRangeF64LogCpp(uint64_t lo, uint64_t hi, int64_t steps,
+                                        const char *fmt, const char *header,
+                                        const char *footer)
+{
+  const auto intervals = F64FromI64(int64_t(uint64_t(steps) - 1));
+  const auto factor =
+      PopUpExp(F64DivBits(PopUpLn(F64DivBits(hi, lo)), intervals));
+  return PopUpRangeF64ExpCpp(lo, hi, factor, fmt, header, footer);
 }

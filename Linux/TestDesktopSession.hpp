@@ -1752,6 +1752,34 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
   enter_setup(R"("POP yes %d\n",pv;)");
   wait_text("POP yes 1");
   std::cout << "Integer and yes/no popups returned the expected values\n";
+
+  vm.ResetDeadline(100s);
+  enter_setup(R"(F64 pf=PopUpGetF64("Float value (%3.1f):",1.0,1.0,2.0);)");
+  wait_text("Float value (1.0):");
+  cmd("1.25+0.5");
+  enter_setup(R"("POP float %.2f\n",pf;)");
+  wait_text("POP float 1.75");
+
+  const auto select_second = [&](std::string_view header) {
+    wait_text(header);
+    key("down");
+    key("spc");
+  };
+  enter_setup(R"(pf=PopUpRangeF64(0.5,1.5,0.5,"%.2f","Linear\x20range\n");)");
+  select_second("Linear range");
+  enter_setup(R"("POP linear %.2f\n",pf;)");
+  wait_text("POP linear 1.00");
+
+  enter_setup(R"(pf=PopUpRangeF64Exp(1.0,8.0,2.0,,"Factor\x20range\n");)");
+  select_second("Factor range");
+  enter_setup(R"("POP factor %.2f\n",pf;)");
+  wait_text("POP factor 2.00");
+
+  enter_setup(R"(pf=PopUpRangeF64Log(1.0,8.0,4,,"Log\x20range\n");)");
+  select_second("Log range");
+  enter_setup(R"("POP log %.2f\n",pf;)");
+  wait_text("POP log 2.00");
+  std::cout << "Floating point popups returned the entered and selected values\n";
 }
 
 inline void CCharacterGraphicsTest::RunSpriteResourceActions()

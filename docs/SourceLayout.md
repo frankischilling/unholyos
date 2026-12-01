@@ -1315,6 +1315,9 @@ C++ functions return `NULL` when they cannot start the viewer job.
 `PopUpNoYes`, `PopUpGetI64`, and `PopUpRangeI64` follow the same reference
 file. `PopUpRangeI64` cancels a nonpositive step and stops at signed
 integer overflow.
+The floating point prompt and ranges use the HolyC stack ABI for their
+F64 arguments and results. `PopUpRangeF64` and `PopUpRangeF64Exp` stop
+when the next value fails to advance or is unordered.
 `Kernel/KTask.cpp` starts `UserCmdLine` and runs the native compiler using
 the line stream from `Compiler/CMisc.cpp` and `Compiler/Lex.cpp`.
 `CmdLinePmt` adds the trailing semicolon used by the reference's lexer

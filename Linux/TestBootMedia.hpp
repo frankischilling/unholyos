@@ -439,7 +439,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
       "Msg", "DskChg", "MountFile", "Let2BlkDev", "Unmount", "Fmt", "RedSeaISO",
       "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
-      "DocBottom", "DocEntryRun", "Exit"};
+      "DocBottom", "DocEntryRun", "Exit", "Ln", "Exp"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
@@ -456,7 +456,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 111 && data_imports == 42 &&
+  Check(native_imports == 114 && data_imports == 42 &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
@@ -481,6 +481,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.CallHolyC1Checked") &&
             import_names.contains("__unholyos_sysv.F64FromI64") &&
             import_names.contains("__unholyos_sysv.F64MulBits") &&
+            import_names.contains("__unholyos_sysv.F64DivBits") &&
+            import_names.contains("__unholyos_sysv.F64AddBits") &&
+            import_names.contains("__unholyos_sysv.F64CompareBits") &&
             import_names.contains("__unholyos_sysv.F64ToI64") &&
             import_names.contains("__unholyos_sysv.Str2ColorU32Cpp") &&
             import_names.contains("__unholyos_sysv.PopUpPrintCpp") &&
@@ -507,6 +510,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "FileNameForm", "PopUpFileName", "PopUpCd",
                                          "PopUpPickLst", "PopUpPickDefineSub",
                                          "PopUpNoYes", "PopUpGetI64", "PopUpRangeI64",
+                                         "PopUpGetF64", "PopUpRangeF64", "PopUpRangeF64Exp",
+                                         "PopUpRangeF64Log",
                                          "DocGetStr2"};
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));

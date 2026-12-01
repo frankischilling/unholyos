@@ -5719,6 +5719,8 @@ for each of the first three forms and two for each quoted form.
 All seven saves matched the pinned TempleOS DVD byte for byte on GCC and Clang.
 The popup checks select 6 from a stepped integer range, reject 99 and
 accept `2*3` in a bounded integer prompt, and choose both NO and YES.
+They also enter `1.25+0.5` in a floating point prompt and choose the
+second value in each of the linear, exponential, and logarithmic ranges.
 
 ```sh
 make -j8 test-doc-widget-controls
