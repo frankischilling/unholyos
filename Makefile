@@ -72,6 +72,7 @@ HDD_KCFG_NASMFLAGS ?= -DKCFG_BOOT_DVD_BASE0=0x170
 HDD_KERNEL_MAP := $(BUILD)/Kernel/KernelHD.MAP
 ISO_TOOL := $(BUILD)/Linux/MakeISO
 BOOT_TEST := $(BUILD)/Linux/TestBoot
+TEST_PLAN := $(BUILD)/Linux/TestPlan
 COMPRESS_TEST := $(BUILD)/Linux/TestCompress
 STR_COMPARE_TEST := $(BUILD)/Linux/TestStrCompare
 OPT_PASS_TEST := $(BUILD)/Linux/TestOptPass012
@@ -418,6 +419,9 @@ $(ISO) $(foreach target,$(filter %_ISO,$(.VARIABLES)),$($(target))): $(ADAM_STAR
 .PHONY: test-function-records
 all: $(ISO)
 
+.PHONY: ci-prepare
+ci-prepare: $(BOOT_TEST) $(ISO) $(STARTUP_TEST_ISO) $(TEST_PLAN)
+
 STARTUP_BOOT_TESTS := test-boot-startup-512 test-boot-startup-3072 test-boot-startup-4608
 
 # Start the longest boot and desktop tests before the smaller probes.
@@ -545,6 +549,10 @@ BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/Tes
 BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp
 
 $(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Adam/God/GodBible.hpp Linux/BootMedia.hpp Kernel/KernelA.hpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+$(TEST_PLAN): Linux/TestPlan.cpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
