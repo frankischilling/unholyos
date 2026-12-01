@@ -93,6 +93,15 @@ emits `IET_DATA_HEAP` for referenced globals, and the existing loader
 allocates storage and patches each reference. Unreferenced declarations
 produce no record.
 
+`Compiler/PrsVar.cpp::PrsVarInit` follows `Compiler/PrsVar.HC` for scalar
+initializers of global and static storage. Source execution evaluates the
+expression as the declaration is compiled. For AOT module storage, a
+runtime expression becomes an `IET_MAIN` assignment to the relocated
+destination. The loader runs those assignments in declaration order. A
+direct string initializer of a character pointer retains its
+`IET_ABS_ADDR` relocation. The native AOT compiler still rejects
+nonconstant static initializers when `OPTf_GLBLS_ON_DATA_HEAP` is enabled.
+
 ## Public HolyC module loading
 
 `Kernel/KLoad.cpp::LoadCpp` follows `Kernel/KLoad.HC::Load`, sharing the

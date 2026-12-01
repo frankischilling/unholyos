@@ -303,7 +303,7 @@ bool PrsSizeOf(CCmpCtrl &cc, bool offset, uint64_t &result);
 bool PrsOffsetOf(CCmpCtrl &cc, uint64_t &result);
 bool PrsArrayDims(CCmpCtrl &cc, CArrayDim &dim, size_t item_size);
 bool PrsVarInit(CCmpCtrl &cc, CHashClass &cls, CArrayDim &dim, uint8_t *&data,
-                CHeapCtrl *heap);
+                CHeapCtrl *heap, const void *symbol = nullptr);
 constexpr unsigned PTR_STARS_NUM = 4;
 
 enum CRawType : uint8_t
@@ -741,6 +741,7 @@ uint8_t *LexStatementExpression2Bin(CCmpCtrl &cc, CRawType &type,
 uint8_t *LexTypedExpression2Bin(CCmpCtrl &cc, CRawType type,
                                 bool strings = false);
 uint32_t PrsExpression(CCmpCtrl &cc, CCodeCtrl &coc);
+uint32_t PrsVarExpression(CCmpCtrl &cc, CCodeCtrl &coc);
 uint32_t PrsPrint(CCmpCtrl &cc, CCodeCtrl &coc);
 void OptPass012(CIntermediateCode *code, uint32_t count);
 void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,

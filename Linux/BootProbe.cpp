@@ -1820,6 +1820,9 @@ void BootProbe()
     BootVariadicReport(*adam_task->cur_dv, *adam_task, "/VarInitStringProbe.HC",
                        "/VarInitStringProbe.BIN.Z",
                        "Cmp(\"::/VarInitStringProbe.HC\",,\"B:/VarInitStringProbe.BIN.Z\");");
+    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/VarInitRuntimeProbe.HC",
+                       "/VarInitRuntimeProbe.BIN.Z",
+                       "Cmp(\"::/VarInitRuntimeProbe.HC\",,\"B:/VarInitRuntimeProbe.BIN.Z\");");
     if (HashFind("VarInitStringCheck", adam_task->hash_table, HTT_EXPORT_SYS_SYM) &&
         HashFind("var_init_rows", adam_task->hash_table, HTT_EXPORT_SYS_SYM))
       SerialPutS("UnholyOS: AOT default exports\r\n");

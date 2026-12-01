@@ -824,6 +824,12 @@ uint32_t PrsExpression(CCmpCtrl &cc, CCodeCtrl &coc)
   return ps.Parse();
 }
 
+uint32_t PrsVarExpression(CCmpCtrl &cc, CCodeCtrl &coc)
+{
+  CPrsStk ps(cc, coc, nullptr, true);
+  return ps.Parse();
+}
+
 uint32_t PrsPrint(CCmpCtrl &cc, CCodeCtrl &coc)
 {
   CPrsStk ps(cc, coc, cc.htc.fun, true);

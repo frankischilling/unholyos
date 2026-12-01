@@ -295,38 +295,62 @@ bool PrsArrayDims(CCmpCtrl &cc, CArrayDim &dim, size_t item_size)
 }
 
 static bool PrsScalarInit(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst,
-                          const uint8_t *base)
+                          const uint8_t *base, const void *symbol)
 {
-  if (cc.aot && cc.token == TK_STR && cls.ptr_stars_cnt == 1 &&
+  auto *aot = cc.flags & CCF_AOT_COMPILE ? cc.aot : nullptr;
+  if (aot && cc.token == TK_STR && cls.ptr_stars_cnt == 1 &&
       (ClassRawType(*(&cls - 1)) == RT_I8 ||
        ClassRawType(*(&cls - 1)) == RT_U8)) {
     size_t len;
     auto *str = LexExtStr(cc, len);
     if (!str)
       return false;
-    uint64_t rip = cc.aot->size;
+    uint64_t rip = aot->size;
     bool okay = cc.token != TK_ERROR &&
-                AOTStore(*cc.aot, nullptr, nullptr,
+                AOTStore(*aot, nullptr, nullptr,
                          reinterpret_cast<const uint8_t *>(str), len) &&
-                AOTRelAdd(*cc.aot, dst - base, base, nullptr, IET_ABS_ADDR);
+                AOTRelAdd(*aot, dst - base, base, nullptr, IET_ABS_ADDR);
     Free(str);
     if (okay)
       MemCpy(dst, &rip, sizeof(rip));
     return okay;
   }
-  auto flags = cc.flags;
-  cc.flags &= ~CCF_HAS_MISC_DATA;
-  auto *machine =
-      LexTypedExpression2Bin(cc, ClassRawType(cls), cls.ptr_stars_cnt);
-  bool keep = cc.flags & CCF_HAS_MISC_DATA;
-  cc.flags = (cc.flags & ~CCF_HAS_MISC_DATA) | (flags & CCF_HAS_MISC_DATA);
-  if (!machine || (cc.token != ',' && cc.token != '}' && cc.token != ';')) {
-    Free(machine);
+  CCodeCtrl coc;
+  auto value_ic = PrsVarExpression(cc, coc);
+  if (value_ic == NO_IC || coc.code[value_ic].type == RT_AGGREGATE ||
+      (cc.token != ',' && cc.token != '}' && cc.token != ';'))
     return false;
+  auto type = ClassRawType(cls);
+  if (aot && (coc.code[value_ic].runtime || coc.has_misc_data)) {
+    if (cc.opts & (1ULL << OPTf_GLBLS_ON_DATA_HEAP))
+      return false;
+    // The data block can follow its initializer in the module image.
+    auto address = coc.Add({reinterpret_cast<uintptr_t>(symbol), NO_IC, NO_IC,
+                            IC_DATA_ADDR, RT_I64, false, false, true});
+    if (address != NO_IC && dst != base)
+      address = coc.Add({static_cast<uint64_t>(dst - base), address, NO_IC,
+                         IC_ADD_CONST, RT_I64, false, false, true});
+    auto target = coc.LValue(address, cls);
+    if (target == NO_IC)
+      return false;
+    auto assignment = coc.Add({0, target, value_ic, IC_ASSIGN, type, false,
+                               false, true, NO_IC, &cls});
+    if (assignment == NO_IC)
+      return false;
+    MemSet(dst, 0, cls.size);
+    size_t size;
+    auto *machine = COCCompile(coc, assignment, type, nullptr, aot, &size);
+    bool okay =
+        machine && AOTStore(*aot, nullptr, nullptr, machine, size, true);
+    Free(machine);
+    return okay;
   }
+  auto *machine = COCCompile(coc, value_ic, type, nullptr, nullptr);
+  if (!machine)
+    return false;
   uint64_t value;
   auto okay = CmpCall(cc, machine, value);
-  if (!keep)
+  if (!coc.has_misc_data)
     Free(machine);
   if (okay)
     MemCpy(dst, &value, cls.size);
@@ -334,7 +358,8 @@ static bool PrsScalarInit(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst,
 }
 
 static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
-                        uint8_t *dst, const uint8_t *base, unsigned depth)
+                        uint8_t *dst, const uint8_t *base, const void *symbol,
+                        unsigned depth)
 {
   if (depth == 127)
     return false;
@@ -357,7 +382,8 @@ static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
     for (int64_t i = 0; i < axis->cnt; ++i) {
       if (i && cc.token == ',')
         Lex(cc);
-      if (!PrsVarInit2(cc, cls, axis->next, dst + i * stride, base, depth + 1))
+      if (!PrsVarInit2(cc, cls, axis->next, dst + i * stride, base, symbol,
+                       depth + 1))
         return false;
     }
     if (braces) {
@@ -370,7 +396,7 @@ static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
     return true;
   }
   if (ClassRawType(cls) != RT_AGGREGATE)
-    return PrsScalarInit(cc, cls, dst, base);
+    return PrsScalarInit(cc, cls, dst, base, symbol);
   if (cc.token != '{')
     return false;
   Lex(cc);
@@ -379,7 +405,7 @@ static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
   for (auto *member = cls.member_lst_and_root; member; member = member->next) {
     if (member->size > cls.size - offset ||
         !PrsVarInit2(cc, *member->member_class, member->dim.next, dst + offset,
-                     base, depth + 1))
+                     base, symbol, depth + 1))
       return false;
     offset += member->size;
     if (cc.token == ',')
@@ -392,7 +418,7 @@ static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
 }
 
 bool PrsVarInit(CCmpCtrl &cc, CHashClass &cls, CArrayDim &dim, uint8_t *&data,
-                CHeapCtrl *heap)
+                CHeapCtrl *heap, const void *symbol)
 {
   auto size = cls.size * dim.total_cnt;
   data = MAlloc(size, heap);
@@ -403,5 +429,5 @@ bool PrsVarInit(CCmpCtrl &cc, CHashClass &cls, CArrayDim &dim, uint8_t *&data,
   if (cc.token != '=')
     return true;
   Lex(cc);
-  return PrsVarInit2(cc, cls, dim.next, data, data, 0);
+  return PrsVarInit2(cc, cls, dim.next, data, data, symbol ? symbol : data, 0);
 }
