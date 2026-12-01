@@ -38,6 +38,23 @@ Clang may emit a System V `memcpy` call for aggregate copies. Its assembly
 entry returns the original destination; the HolyC `_MEMCPY` entry retains
 the reference calling convention and return value.
 
+## File comparison and merge
+
+`make test-file-diff` builds `build/file-diff-test.iso` and drives the
+guest's popup menus with PS/2 input. The test checks both separate and
+remaining changes, verifies that aborting a file discards accepted
+changes, and checks that aborting all files suppresses the next menu.
+It verifies the written bytes, binary-only differences, `Merge`
+reports, the `NewFiles` cutoff, and `ZipRep` percentages and order.
+
+To run the same HolyC fixture on pinned TempleOS, use the original DVD
+with QEMU 8.2.2, PC, `qemu64`, one vCPU, and 512 MiB.
+
+```sh
+build/Linux/TestBoot --file-diff-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/file-diff-reference
+```
+
 ## Windows bitmap files
 
 `make test-file-bmp` boots `build/file-bmp-test.iso` and runs the HolyC
