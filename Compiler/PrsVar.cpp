@@ -294,36 +294,17 @@ bool PrsArrayDims(CCmpCtrl &cc, CArrayDim &dim, size_t item_size)
   return cc.token != TK_ERROR;
 }
 
-static bool PrsScalarInit(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst,
-                          const uint8_t *base, const void *symbol)
+static bool PrsScalarInitExpr(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst,
+                              const uint8_t *base, const void *symbol,
+                              CAOT *aot, bool at_cmp)
 {
-  auto *aot = cc.flags & CCF_AOT_COMPILE ? cc.aot : nullptr;
-  if (aot && cc.token == TK_STR && cls.ptr_stars_cnt == 1 &&
-      (ClassRawType(*(&cls - 1)) == RT_I8 ||
-       ClassRawType(*(&cls - 1)) == RT_U8)) {
-    size_t len;
-    auto *str = LexExtStr(cc, len);
-    if (!str)
-      return false;
-    uint64_t rip = aot->size;
-    bool okay = cc.token != TK_ERROR &&
-                AOTStore(*aot, nullptr, nullptr,
-                         reinterpret_cast<const uint8_t *>(str), len) &&
-                AOTRelAdd(*aot, dst - base, base, nullptr, IET_ABS_ADDR);
-    Free(str);
-    if (okay)
-      MemCpy(dst, &rip, sizeof(rip));
-    return okay;
-  }
   CCodeCtrl coc;
   auto value_ic = PrsVarExpression(cc, coc);
   if (value_ic == NO_IC || coc.code[value_ic].type == RT_AGGREGATE ||
       (cc.token != ',' && cc.token != '}' && cc.token != ';'))
     return false;
   auto type = ClassRawType(cls);
-  if (aot && (coc.code[value_ic].runtime || coc.has_misc_data)) {
-    if (cc.opts & (1ULL << OPTf_GLBLS_ON_DATA_HEAP))
-      return false;
+  if (aot && !at_cmp && (coc.code[value_ic].runtime || coc.has_misc_data)) {
     // The data block can follow its initializer in the module image.
     auto address = coc.Add({reinterpret_cast<uintptr_t>(symbol), NO_IC, NO_IC,
                             IC_DATA_ADDR, RT_I64, false, false, true});
@@ -345,6 +326,22 @@ static bool PrsScalarInit(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst,
     Free(machine);
     return okay;
   }
+  if (at_cmp) {
+    // Module functions still need relocation. Module data aliases hold
+    // symbol records in place of live data pointers.
+    for (uint32_t i = 0; i < coc.Count(); ++i) {
+      const auto &node = coc.code[i];
+      if ((node.code == IC_CALL || node.code == IC_ADDR) &&
+          AOTBinBlkFind(*aot, reinterpret_cast<const void *>(node.data)))
+        return false;
+      if (node.code == IC_GLBL_ADDR) {
+        auto *var = reinterpret_cast<const CHashGlblVar *>(node.data);
+        if (!var->data_addr ||
+            (var->flags & (GVF_ALIAS | GVF_IMPORT)) == GVF_ALIAS)
+          return false;
+      }
+    }
+  }
   auto *machine = COCCompile(coc, value_ic, type, nullptr, nullptr);
   if (!machine)
     return false;
@@ -354,6 +351,37 @@ static bool PrsScalarInit(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst,
     Free(machine);
   if (okay)
     MemCpy(dst, &value, cls.size);
+  return okay;
+}
+
+static bool PrsScalarInit(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst,
+                          const uint8_t *base, const void *symbol)
+{
+  auto *aot = cc.flags & CCF_AOT_COMPILE ? cc.aot : nullptr;
+  if (aot && cc.token == TK_STR && cls.ptr_stars_cnt == 1 &&
+      (ClassRawType(*(&cls - 1)) == RT_I8 ||
+       ClassRawType(*(&cls - 1)) == RT_U8)) {
+    size_t len;
+    auto *str = LexExtStr(cc, len);
+    if (!str)
+      return false;
+    uint64_t rip = aot->size;
+    bool okay = cc.token != TK_ERROR &&
+                AOTStore(*aot, nullptr, nullptr,
+                         reinterpret_cast<const uint8_t *>(str), len) &&
+                AOTRelAdd(*aot, dst - base, base, nullptr, IET_ABS_ADDR);
+    Free(str);
+    if (okay)
+      MemCpy(dst, &rip, sizeof(rip));
+    return okay;
+  }
+  const bool at_cmp = aot && (cc.opts & (1ULL << OPTf_GLBLS_ON_DATA_HEAP));
+  if (!at_cmp)
+    return PrsScalarInitExpr(cc, cls, dst, base, symbol, aot, false);
+  // PrsVarInit evaluates this expression in the compiling task.
+  cc.flags &= ~CCF_AOT_COMPILE;
+  const bool okay = PrsScalarInitExpr(cc, cls, dst, base, symbol, aot, true);
+  cc.flags |= CCF_AOT_COMPILE;
   return okay;
 }
 

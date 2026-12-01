@@ -893,6 +893,7 @@ int main(int argc, char **argv)
        mode == "--compiler-diagnostic" || mode == "--compiler-diagnostic-reference" ||
        mode == "--extern-import-option" || mode == "--extern-import-option-reference" ||
        mode == "--aot-data-heap" || mode == "--aot-data-heap-reference" ||
+       mode == "--aot-heap-static-init" || mode == "--aot-heap-static-init-reference" ||
        mode == "--compiler-warning" || mode == "--compiler-warning-reference" ||
        mode == "--compiler-parser-warning" || mode == "--compiler-parser-warning-reference"))
     return TestCompilerDiagnostics(argc, argv, mode);
@@ -1814,6 +1815,7 @@ int main(int argc, char **argv)
               << " --compiler-diagnostic[-reference] qemu image.iso [capture-dir]\n"
               << " --extern-import-option[-reference] qemu image.iso [capture-dir]\n"
               << " --aot-data-heap[-reference] qemu image.iso [capture-dir]\n"
+              << " --aot-heap-static-init[-reference] qemu image.iso [capture-dir]\n"
               << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
               << " --stock-once qemu image.iso [capture-dir]\n"
               << " --uasm[-reference] qemu image.iso [capture-dir]\n"

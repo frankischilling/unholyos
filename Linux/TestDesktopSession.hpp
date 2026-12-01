@@ -755,7 +755,8 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     cmd("I64 dsz;U8 *dout;");
   if (compiler_probe ||
       (!reference && (extern_import || desktop == CDesktopTest::AOTDataHeap ||
-                      desktop == CDesktopTest::AOTDataHeapInvalid))) {
+                      desktop == CDesktopTest::AOTDataHeapInvalid ||
+                      desktop == CDesktopTest::AOTHeapStaticInit))) {
     cmd("CBlkDev *db=BlkDevNextFreeSlot('A',BDT_RAM);");
     cmd("db->max_blk=131071;");
     cmd(R"("DB %X\n",BlkDevAdd(db,I64_MIN,FALSE,TRUE);)");

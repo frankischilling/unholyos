@@ -215,7 +215,7 @@ enum class CDesktopTest {
   CompilerForwardWarning, CompilerHeaderWarning, CompilerLocalWarning,
   CompilerParserWarning,
   ExternImportOption, ExternImportOptionJIT,
-  AOTDataHeap, AOTDataHeapInvalid, NativeSourceMap, FileDiff
+  AOTDataHeap, AOTDataHeapInvalid, AOTHeapStaticInit, NativeSourceMap, FileDiff
 };
 
 static void CheckAOTDataHeapImage(const Bytes &bin)

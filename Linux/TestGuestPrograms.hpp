@@ -671,6 +671,28 @@ inline void CCharacterGraphicsTest::RunPrograms()
     std::cout << "Cmp and Load matched extern conversion and local forward declarations\n";
     return;
   }
+  if (desktop == CDesktopTest::AOTHeapStaticInit) {
+    if (reference) {
+      cmd(R"(Cd("B:/");)");
+      wait_text("B:/>");
+      const auto project = fs::absolute("Linux/Fixtures/HeapStaticInit.PRJ");
+      upload(project, false, false);
+      cmd(R"(FileWrite("HS.PRJ",cgprobe,)" + std::to_string(fs::file_size(project)) + ");");
+    } else
+      cmd(R"(Copy("::/HeapStaticInit.PRJ","HS.PRJ");)");
+    cmd(R"(I64 hs0=GetTSC; "HC %X\n",Cmp("HS.PRJ",,"HS.BIN"); I64 hs1=GetTSC;)");
+    wait_text("HC 0");
+    cmd(R"hc(I64 hs2=GetTSC; if(Load("HS.BIN"))"HL %X\n",1; I64 hs3=GetTSC;)hc");
+    wait_text("HL 1");
+    cmd("_extern _HeapStaticCmp I64 HSC();");
+    cmd("_extern _HeapStaticLoad I64 HSL();");
+    cmd("_extern _HeapStaticValues I64 HSV();");
+    cmd(R"(I64 hsc=HSC,hsl=HSL;)");
+    cmd(R"("HS %X %X %X\n",hs0<=hsc&&hsc<=hs1,hs2<=hsl&&hsl<=hs3,HSV;)");
+    wait_text("HS 1 1 222");
+    std::cout << "AOT static values matched compile and load timing, arrays and string relocation\n";
+    return;
+  }
   if (desktop == CDesktopTest::AOTDataHeap || desktop == CDesktopTest::AOTDataHeapInvalid) {
     const bool invalid = desktop == CDesktopTest::AOTDataHeapInvalid;
     const auto *name = invalid ? "HeapGlobalsInvalid.PRJ" : "HeapGlobals.PRJ";

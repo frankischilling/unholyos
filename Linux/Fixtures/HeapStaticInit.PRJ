@@ -1,0 +1,25 @@
+// Static initializer timing from Terry A. Davis's Compiler/PrsVar.HC,
+// TempleOS c26482bb6ad3f80106d28504ec5db3c6a360732c.
+_intern 0x76 I64i HeapStaticTSC();
+_intern 0x84 I64i HeapStaticLen(U8 *text);
+
+#exe {Option(0x23,1);};
+public I64i _HeapStaticCmp()
+{
+  static I64i stamp=HeapStaticTSC();
+  return stamp;
+}
+
+public I64i _HeapStaticValues()
+{
+  static I16i sizes[2]={HeapStaticLen("alpha"),HeapStaticLen("beta")};
+  static U8 *text="module";
+  return 100*sizes[0]+10*sizes[1]+HeapStaticLen(text);
+}
+
+#exe {Option(0x23,0);};
+public I64i _HeapStaticLoad()
+{
+  static I64i stamp=HeapStaticTSC();
+  return stamp;
+}

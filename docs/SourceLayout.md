@@ -95,12 +95,21 @@ produce no record.
 
 `Compiler/PrsVar.cpp::PrsVarInit` follows `Compiler/PrsVar.HC` for scalar
 initializers of global and static storage. Source execution evaluates the
-expression as the declaration is compiled. For AOT module storage, a
-runtime expression becomes an `IET_MAIN` assignment to the relocated
-destination. The loader runs those assignments in declaration order. A
-direct string initializer of a character pointer retains its
-`IET_ABS_ADDR` relocation. The native AOT compiler still rejects
-nonconstant static initializers when `OPTf_GLBLS_ON_DATA_HEAP` is enabled.
+expression as the declaration is compiled. With `OPTf_GLBLS_ON_DATA_HEAP`
+enabled, `Cmp` evaluates static initializers in the compiling task and
+writes the results into the module. With the option disabled, a runtime
+expression becomes an `IET_MAIN` assignment to the relocated destination.
+The loader runs those assignments in declaration order. A direct string
+initializer of a character pointer retains its `IET_ABS_ADDR` relocation.
+Compile-time evaluation rejects references to unlinked module functions
+and storage that has no runtime address.
+
+`make test-aot-data-heap` tests both option settings and existing data-heap
+globals in QEMU. `Linux/Fixtures/HeapStaticInit.PRJ` uses `GetTSC` to
+bracket the static initializer between the start and end of either
+`Cmp` or `Load`. It also checks narrow array elements initialized by a
+string intrinsic and a relocated character pointer. The same project runs
+on the pinned TempleOS DVD with `TestBoot --aot-heap-static-init-reference`.
 
 ## Public HolyC module loading
 
