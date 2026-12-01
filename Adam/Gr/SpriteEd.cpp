@@ -27,13 +27,19 @@ CSprite *SpriteSetSettings(CSprite *head, int64_t elem_num, int64_t *_xx,
   return res;
 }
 
-void SpriteQueDel(CSprite *head)
+static void SpriteQueClear(CSprite *head)
 {
   for (auto *elem = head->next; elem != head;) {
     auto *next = elem->next;
     Free(elem);
     elem = next;
   }
+  head->next = head->last = head;
+}
+
+void SpriteQueDel(CSprite *head)
+{
+  SpriteQueClear(head);
   Free(head);
 }
 
@@ -110,10 +116,11 @@ extern "C" uint8_t *SpriteQue2SpriteCpp(CSprite *head, int64_t *size)
   return SpriteQue2Sprite(head, size, CurrentTask()->data_heap);
 }
 
-extern "C" void SpriteEdUpdateCpp(CDoc *doc, CDocEntry *doc_ce, CSprite *head)
+static bool SpriteEdUpdate(CDoc *doc, CDocEntry *doc_ce, CSprite *head)
 {
   if (!doc || !doc_ce)
-    return;
+    return false;
+  bool res = false;
   const bool unlock = DocLock(*doc);
   if (auto *bin = doc_ce->bin_data) {
     int64_t size;
@@ -122,12 +129,19 @@ extern "C" void SpriteEdUpdateCpp(CDoc *doc, CDocEntry *doc_ce, CSprite *head)
       Free(bin->data);
       bin->data = data;
       bin->size = size;
+      res = true;
     } else {
       Free(data);
     }
   }
   if (unlock)
     DocUnlock(*doc);
+  return res;
+}
+
+extern "C" void SpriteEdUpdateCpp(CDoc *doc, CDocEntry *doc_ce, CSprite *head)
+{
+  SpriteEdUpdate(doc, doc_ce, head);
 }
 
 static int32_t SpriteCoordAdd(int32_t coord, int64_t delta)
@@ -210,6 +224,386 @@ extern "C" void SpriteSetOriginCpp(CSprite *head, int64_t dx, int64_t dy, int64_
   }
 }
 
+static constexpr uint64_t sprite_f64_sign = uint64_t{1} << 63;
+static constexpr int64_t sprite_axis_scale = 0x10000;
+
+static uint8_t *SpriteBody(CSprite *elem)
+{
+  return reinterpret_cast<uint8_t *>(elem) + offsetof(CSprite, type);
+}
+
+static CSprite *SpriteElemAlloc(size_t size)
+{
+  return reinterpret_cast<CSprite *>(
+      CAlloc(offsetof(CSprite, type) + size, CurrentTask()->data_heap));
+}
+
+static CD3I64 SpriteTransformXYZ(const int64_t *r, int64_t x, int64_t y,
+                                 int64_t z = 0)
+{
+  SpriteEditorImports()->Mat4x4MulXYZ(r, &x, &y, &z);
+  return {x, y, z};
+}
+
+static void SpriteR2P(CD3I64 p, uint64_t &mag, uint64_t &arg)
+{
+  const auto &kernel = *SpriteEditorImports();
+  const auto x = F64FromI64(p.x), y = F64FromI64(p.y);
+  arg = kernel.F64Arg(x, y);
+  mag = kernel.F64Sqrt(kernel.F64Add(F64MulBits(x, x), F64MulBits(y, y)));
+}
+
+struct CSpriteTransformAxes
+{
+  int64_t width, height;
+  uint64_t angle;
+};
+
+static CSpriteTransformAxes SpriteTransformAxes(const int64_t *r, int64_t width,
+                                                int64_t height, uint64_t angle)
+{
+  const auto &kernel = *SpriteEditorImports();
+  const auto c = kernel.F64Cos(angle ^ sprite_f64_sign);
+  const auto s = kernel.F64Sin(angle ^ sprite_f64_sign);
+  const auto xr = F64FromI64(width * sprite_axis_scale);
+  const auto yr = F64FromI64(height * sprite_axis_scale);
+  const auto x = SpriteTransformXYZ(r, F64ToI64(F64MulBits(xr, c), 0x0C00),
+                                    F64ToI64(F64MulBits(xr, s), 0x0C00));
+  const auto y = SpriteTransformXYZ(
+      r, F64ToI64(F64MulBits(yr, s ^ sprite_f64_sign), 0x0C00),
+      F64ToI64(F64MulBits(yr, c), 0x0C00));
+  uint64_t m1, arg1, m2, arg2;
+  SpriteR2P(x, m1, arg1);
+  SpriteR2P(y, m2, arg2);
+  m2 = F64MulBits(m2,
+                  kernel.F64Sin(kernel.F64Add(arg2, arg1 ^ sprite_f64_sign)) &
+                      ~sprite_f64_sign);
+  return {F64ToI64(m1, 0x0C00) / sprite_axis_scale,
+          F64ToI64(m2, 0x0C00) / sprite_axis_scale, arg1 ^ sprite_f64_sign};
+}
+
+static CSprite *SpriteTransformCircle(int64_t *r, CSprite *tmpg)
+{
+  auto *tmpg1 = SpriteElemAlloc(sizeof(CSpritePtWHAng));
+  if (!tmpg1)
+    return nullptr;
+  tmpg1->type = SPT_ELLIPSE | (tmpg->type & SPF_SEL);
+  const auto center = SpriteTransformXYZ(r, tmpg->p.x1, tmpg->p.y1);
+  tmpg1->p.x1 = center.x;
+  tmpg1->p.y1 = center.y;
+
+  const auto radius = int64_t(tmpg->pr.radius) * sprite_axis_scale;
+  uint64_t m1, arg1;
+  SpriteR2P(SpriteTransformXYZ(r, radius, 0), m1, arg1);
+  const auto y = SpriteTransformXYZ(r, 0, radius);
+  const auto square = uint64_t(y.x) * y.x + uint64_t(y.y) * y.y;
+  const auto m2 = SpriteEditorImports()->F64Sqrt(F64FromI64(int64_t(square)));
+  tmpg1->pwha.pwh.width = F64ToI64(m1, 0x0C00) / sprite_axis_scale;
+  tmpg1->pwha.pwh.height = F64ToI64(m2, 0x0C00) / sprite_axis_scale;
+  const auto angle = arg1 ^ sprite_f64_sign;
+  MemCpy(SpriteBody(tmpg1) + offsetof(CSpritePtWHAng, angle), &angle,
+         sizeof(angle));
+  return tmpg1;
+}
+
+static CSprite *SpriteTransformEllipse(int64_t *r, CSprite *tmpg)
+{
+  const bool polygon = (tmpg->type & SPG_TYPE_MASK) == SPT_POLYGON;
+  auto *tmpg1 = SpriteElemAlloc(polygon ? sizeof(CSpritePtWHAngSides)
+                                        : sizeof(CSpritePtWHAng));
+  if (!tmpg1)
+    return nullptr;
+  tmpg1->type = tmpg->type;
+  if (polygon)
+    tmpg1->pwhas.sides = tmpg->pwhas.sides;
+  const auto center = SpriteTransformXYZ(r, tmpg->p.x1, tmpg->p.y1);
+  tmpg1->p.x1 = center.x;
+  tmpg1->p.y1 = center.y;
+
+  uint64_t angle;
+  MemCpy(&angle, SpriteBody(tmpg) + offsetof(CSpritePtWHAng, angle),
+         sizeof(angle));
+  const auto axes = SpriteTransformAxes(r, tmpg->pwha.pwh.width,
+                                        tmpg->pwha.pwh.height, angle);
+  tmpg1->pwha.pwh.width = axes.width < 1 ? 1 : axes.width;
+  tmpg1->pwha.pwh.height = axes.height < 1 ? 1 : axes.height;
+  MemCpy(SpriteBody(tmpg1) + offsetof(CSpritePtWHAng, angle), &axes.angle,
+         sizeof(angle));
+  return tmpg1;
+}
+
+static CSprite *SpriteTransformRect(int64_t *r, CSprite *tmpg, uint64_t angle)
+{
+  auto *tmpg1 = SpriteElemAlloc(sizeof(CSpritePtPtAng));
+  if (!tmpg1)
+    return nullptr;
+  tmpg1->type = SPT_ROTATED_RECT | (tmpg->type & SPF_SEL);
+  const auto corner = SpriteTransformXYZ(r, tmpg->p.x1, tmpg->p.y1);
+  tmpg1->p.x1 = corner.x;
+  tmpg1->p.y1 = corner.y;
+  const auto axes =
+      SpriteTransformAxes(r, int64_t(tmpg->pp.x2) - tmpg->p.x1,
+                          int64_t(tmpg->pp.y2) - tmpg->p.y1, angle);
+  tmpg1->pp.x2 = SpriteCoordAdd(tmpg1->p.x1, axes.width < 1 ? 1 : axes.width);
+  tmpg1->pp.y2 = SpriteCoordAdd(tmpg1->p.y1, axes.height < 1 ? 1 : axes.height);
+  MemCpy(SpriteBody(tmpg1) + offsetof(CSpritePtPtAng, angle), &axes.angle,
+         sizeof(angle));
+  return tmpg1;
+}
+
+static CSprite *SpriteTransformBitMap(int64_t *r, CSprite *tmpg)
+{
+  const auto &kernel = *SpriteEditorImports();
+  const auto width = tmpg->pwhu.pwh.width, height = tmpg->pwhu.pwh.height;
+  const int64_t x = tmpg->p.x1, y = tmpg->p.y1;
+  const auto p = SpriteTransformXYZ(r, x, y);
+  auto lo = p, hi = p;
+  const CD3I64 corners[]{SpriteTransformXYZ(r, x, y + height),
+                         SpriteTransformXYZ(r, x + width, y),
+                         SpriteTransformXYZ(r, x + width, y + height)};
+  for (const auto q : corners) {
+    if (q.x < lo.x)
+      lo.x = q.x;
+    if (q.y < lo.y)
+      lo.y = q.y;
+    if (q.z < lo.z)
+      lo.z = q.z;
+    if (q.x > hi.x)
+      hi.x = q.x;
+    if (q.y > hi.y)
+      hi.y = q.y;
+  }
+  const auto w = uint64_t(hi.x) - lo.x, h = uint64_t(hi.y) - lo.y;
+  if (w >= INT32_MAX - 7 || h >= INT32_MAX)
+    return nullptr;
+  auto *dc3 = kernel.DCNew(w + 1, h + 1, nullptr, false);
+  if (!dc3)
+    return nullptr;
+  CDC img;
+  MemSet(&img, 0, sizeof(img));
+  img.width = width;
+  img.width_internal = (int64_t(width) + 7) & ~7;
+  img.height = height;
+  img.body = SpriteBody(tmpg) + sizeof(CSpritePtWHU8s);
+  img.dc_signature = DCS_SIGNATURE_VAL;
+
+  dc3->color = std::bit_cast<CColorROPU32>(uint32_t(TRANSPARENT));
+  kernel.GrRect(dc3, 0, 0, w + 1, h + 1);
+  Free(dc3->r);
+  kernel.DCMat4x4Set(dc3, r);
+  dc3->flags |= DCF_TRANSFORMATION;
+  dc3->x = uint64_t(x) - lo.x;
+  dc3->y = uint64_t(y) - lo.y;
+  dc3->z = uint64_t(0) - lo.z;
+  kernel.GrBlot3(dc3, 0, 0, 0, &img);
+  auto *elems = kernel.DC2Sprite(dc3);
+  dc3->r = nullptr;
+  kernel.DCDel(dc3);
+  if (!elems)
+    return nullptr;
+  const auto size = SpriteElemSize(elems, MSize(elems));
+  auto *tmpg1 = size ? SpriteElemAlloc(size) : nullptr;
+  if (tmpg1) {
+    MemCpy(SpriteBody(tmpg1), elems, size);
+    tmpg1->type = tmpg->type;
+    tmpg1->p.x1 = p.x;
+    tmpg1->p.y1 = p.y;
+  }
+  Free(elems);
+  return tmpg1;
+}
+
+static bool SpritePolyPtPlot(CDC *aux, int64_t x, int64_t y, int64_t)
+{
+  auto *head = reinterpret_cast<CSprite *>(aux->body);
+  auto *tmpg = SpriteElemAlloc(sizeof(CSpritePt));
+  if (!tmpg)
+    return false;
+  tmpg->type = SPT_PT;
+  tmpg->p.x1 = x;
+  tmpg->p.y1 = y;
+  QueIns(*tmpg, *head->last);
+  return true;
+}
+
+static CSprite *SpriteTransformPolyPt(const int64_t *r, CSprite *tmpg)
+{
+  constexpr int8_t gr_x_offsets[]{-1, 0, 1, -1, 1, -1, 0, 1},
+      gr_y_offsets[]{-1, -1, -1, 0, 0, 1, 1, 1};
+  constexpr uint8_t polypt_map[]{0, 1, 2, 3, 0, 4, 5, 6, 7};
+  const auto &kernel = *SpriteEditorImports();
+  CSprite head2;
+  head2.next = head2.last = &head2;
+  CDC aux;
+  // Line passes the context through to SpritePolyPtPlot.
+  aux.body = reinterpret_cast<uint8_t *>(&head2);
+  int64_t x1 = tmpg->npu.x, y1 = tmpg->npu.y;
+  const auto start = SpriteTransformXYZ(r, x1, y1);
+  auto last = start;
+  const auto *ptr = SpriteBody(tmpg) + sizeof(CSpriteNumPtU8s);
+  for (uint64_t i = 0, end = uint64_t(tmpg->npu.num) * 3; i < end; i += 3) {
+    const unsigned shift = i & 7;
+    unsigned bits = ptr[i >> 3] >> shift;
+    if (shift > 5)
+      bits |= unsigned(ptr[(i >> 3) + 1]) << (8 - shift);
+    const auto j = bits & 7;
+    x1 += gr_x_offsets[j];
+    y1 += gr_y_offsets[j];
+    const auto p = SpriteTransformXYZ(r, x1, y1);
+    if (!kernel.Line(&aux, uint64_t(last.x) - start.x,
+                     uint64_t(last.y) - start.y, 0, uint64_t(p.x) - start.x,
+                     uint64_t(p.y) - start.y, 0, SpritePolyPtPlot, 1, 0)) {
+      SpriteQueClear(&head2);
+      return nullptr;
+    }
+    last = p;
+  }
+
+  int32_t x3 = 0, y3 = 0;
+  uint64_t num = 0;
+  for (auto *tmpg1 = head2.next; tmpg1 != &head2;) {
+    auto *next = tmpg1->next;
+    if (tmpg1->p.x1 == x3 && tmpg1->p.y1 == y3) {
+      QueRem(*tmpg1);
+      Free(tmpg1);
+    } else {
+      ++num;
+      x3 = tmpg1->p.x1;
+      y3 = tmpg1->p.y1;
+    }
+    tmpg1 = next;
+  }
+
+  auto *tmpg3 =
+      num <= INT32_MAX
+          ? SpriteElemAlloc(sizeof(CSpriteNumPtU8s) + ((num * 3 + 7) >> 3))
+          : nullptr;
+  if (tmpg3) {
+    tmpg3->type = SPT_POLYPT | (tmpg->type & SPF_SEL);
+    tmpg3->npu.num = num;
+    tmpg3->npu.x = start.x;
+    tmpg3->npu.y = start.y;
+    auto *dst = SpriteBody(tmpg3) + sizeof(CSpriteNumPtU8s);
+    const auto sign = [](int32_t a, int32_t b) { return (a > b) - (a < b); };
+    x3 = y3 = 0;
+    uint64_t i = 0;
+    for (auto *tmpg1 = head2.next; tmpg1 != &head2;
+         tmpg1 = tmpg1->next, i += 3) {
+      const auto value = polypt_map[sign(tmpg1->p.x1, x3) + 1 +
+                                    3 * (sign(tmpg1->p.y1, y3) + 1)];
+      const unsigned shift = i & 7;
+      dst[i >> 3] |= value << shift;
+      if (shift > 5)
+        dst[(i >> 3) + 1] |= value >> (8 - shift);
+      x3 = tmpg1->p.x1;
+      y3 = tmpg1->p.y1;
+    }
+  }
+  SpriteQueClear(&head2);
+  return tmpg3;
+}
+
+static void SpriteTransformCoords(const int64_t *r, uint8_t *ptr, int64_t count,
+                                  bool xyz)
+{
+  const size_t stride = xyz ? sizeof(CD3I32) : 2 * sizeof(int32_t);
+  for (int64_t i = 0; i < count; ++i, ptr += stride) {
+    CD3I32 p{};
+    MemCpy(&p, ptr, stride);
+    const auto q = SpriteTransformXYZ(r, p.x, p.y, p.z);
+    p = {int32_t(q.x), int32_t(q.y), int32_t(q.z)};
+    MemCpy(ptr, &p, stride);
+  }
+}
+
+static bool SpriteTransformQue(CSprite *head, int64_t *r)
+{
+  const auto &kernel = *SpriteEditorImports();
+  for (auto *tmpg = head->next; tmpg != head; tmpg = tmpg->next) {
+    if (!(tmpg->type & SPF_SEL))
+      continue;
+    auto *tmpg1 = tmpg;
+    auto *body = SpriteBody(tmpg);
+    switch (tmpg->type & SPG_TYPE_MASK) {
+    case SPT_THICK: {
+      const auto norm =
+          kernel.F64Sqrt(F64FromI64(kernel.Mat4x4NormSqr65536(r)));
+      tmpg->t.thick = F64ToI64(
+          F64MulBits(F64FromI64(tmpg->t.thick),
+                     kernel.F64Div(norm, F64FromI64(sprite_axis_scale))),
+          0x0C00);
+      if (tmpg->t.thick < 0)
+        tmpg->t.thick = 0;
+      break;
+    }
+    case SPT_PLANAR_SYMMETRY:
+    case SPT_ARROW:
+    case SPT_LINE:
+      SpriteTransformCoords(r, body + offsetof(CSpritePtPt, x2), 1, false);
+      [[fallthrough]];
+    case SPT_PT:
+    case SPT_FLOOD_FILL:
+    case SPT_FLOOD_FILL_NOT:
+    case SPT_TEXT:
+    case SPT_TEXT_BOX:
+    case SPT_TEXT_DIAMOND:
+      SpriteTransformCoords(r, body + offsetof(CSpritePt, x1), 1, false);
+      break;
+    case SPT_BITMAP:
+      tmpg1 = SpriteTransformBitMap(r, tmpg);
+      break;
+    case SPT_ROTATED_RECT: {
+      uint64_t angle;
+      MemCpy(&angle, body + offsetof(CSpritePtPtAng, angle), sizeof(angle));
+      tmpg1 = SpriteTransformRect(r, tmpg, angle);
+      break;
+    }
+    case SPT_RECT:
+      tmpg1 = SpriteTransformRect(r, tmpg, 0);
+      break;
+    case SPT_CIRCLE:
+      tmpg1 = SpriteTransformCircle(r, tmpg);
+      break;
+    case SPT_ELLIPSE:
+    case SPT_POLYGON:
+      tmpg1 = SpriteTransformEllipse(r, tmpg);
+      break;
+    case SPT_POLYLINE:
+      SpriteTransformCoords(r, body + sizeof(CSpriteNumU8s), tmpg->nu.num,
+                            false);
+      break;
+    case SPT_POLYPT:
+      tmpg1 = SpriteTransformPolyPt(r, tmpg);
+      break;
+    case SPT_BSPLINE2:
+    case SPT_BSPLINE3:
+    case SPT_BSPLINE2_CLOSED:
+    case SPT_BSPLINE3_CLOSED:
+      SpriteTransformCoords(r, body + sizeof(CSpriteNumU8s), tmpg->nu.num,
+                            true);
+      break;
+    case SPT_SHIFTABLE_MESH:
+      SpriteTransformCoords(r, body + offsetof(CSpritePtMeshU8s, x), 1, true);
+      SpriteTransformCoords(r, body + sizeof(CSpritePtMeshU8s),
+                            tmpg->pmu.vertex_cnt, true);
+      break;
+    case SPT_MESH:
+      SpriteTransformCoords(r, body + sizeof(CSpriteMeshU8s),
+                            tmpg->mu.vertex_cnt, true);
+      break;
+    }
+    if (!tmpg1)
+      return false;
+    if (tmpg1 != tmpg) {
+      QueIns(*tmpg1, *tmpg);
+      QueRem(*tmpg);
+      Free(tmpg);
+      tmpg = tmpg1;
+    }
+  }
+  return true;
+}
+
 static bool SpriteEdTextPopUp(CDoc *doc)
 {
   const uint64_t args[]{reinterpret_cast<uintptr_t>(doc),0};
@@ -282,6 +676,19 @@ static int64_t SpriteQueSelAll(CSprite *head, bool val = true)
   for (auto *elem = head->next; elem != head; elem = elem->next, ++res)
     elem->type = (elem->type & SPG_TYPE_MASK) | (val ? SPF_SEL : 0);
   return res;
+}
+
+extern "C" uint8_t *SpriteTransformCpp(const uint8_t *elems, int64_t *r)
+{
+  auto *head = r ? Sprite2SpriteQue(elems, INT64_MAX) : nullptr;
+  if (!head)
+    return nullptr;
+  SpriteQueSelAll(head);
+  auto *result = SpriteTransformQue(head, r)
+                     ? SpriteQue2SpriteCpp(head, nullptr)
+                     : nullptr;
+  SpriteQueDel(head);
+  return result;
 }
 
 static int64_t PopUpSpriteEd(CSprite **_head, int64_t *_cur_elem_num)
@@ -800,6 +1207,28 @@ extern "C" int64_t SpriteEdCpp(CDoc *doc, CDocEntry *doc_ce, int64_t x, int64_t 
       case SPED_SHIFT_RECTS:
         SpriteEdCtrlPts(doc, doc_ce, x, y, _head, _cur_elem_num, i, old_de_flags);
         break;
+      case SPED_TRANSFORM_SEL: {
+        if (!SpriteQueSelCnt(*_head))
+          SpriteQueSelAll(*_head);
+        int64_t r[16];
+        if (SpriteEditorImports()->PopUpTransform(r)) {
+          int64_t size;
+          auto *elems = SpriteQue2SpriteCpp(*_head, &size);
+          auto *head = elems ? Sprite2SpriteQue(elems, size) : nullptr;
+          Free(elems);
+          if (head) {
+            if (SpriteTransformQue(head, r) &&
+                SpriteEdUpdate(doc, doc_ce, head)) {
+              SpriteQueDel(*_head);
+              *_head = head;
+            } else
+              SpriteQueDel(head);
+          }
+        }
+        if (!SpriteQueSelCnt(*_head, false))
+          SpriteQueSelAll(*_head, false);
+        break;
+      }
       case SPED_SHIFT_SUB_ORIGIN: {
         doc_ce->base.de_flags = old_de_flags;
         auto *insert_pt = SpriteSetSettings(*_head, *_cur_elem_num);

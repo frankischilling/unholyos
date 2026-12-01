@@ -166,7 +166,7 @@ constexpr std::string_view compiler_public_names[]{
     "EdCodeTools2", "EdPopUpChSC", "EdCodeTools", "CtrlSliderGet",
     "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
     "SpriteEdUpdate", "SpriteSetOrigin", "SpriteEdText", "SpriteSelUnselShiftPts",
-    "SpriteSideBarTask"};
+    "SpriteSideBarTask", "SpriteTransform"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
 constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";

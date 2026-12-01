@@ -65,6 +65,31 @@ U0 SpritePointOverlayProbe()
   "SPCTRLPX %X %X %X\n",dc->body,&dc->width_internal,&dc->height;
 }
 
+U8 *sprite_transform_body=NULL;
+I64 sprite_transform_size=0;
+
+U0 SpriteTransformProbe(U8 *elems,I64 run_num)
+{
+  I64 r[16],scale=1<<32;
+  Mat4x4IdentEqu(r);
+  if (run_num==1) {
+    r[0]=0; r[1]=-3*scale; r[3]=5*scale;
+    r[4]=2*scale; r[5]=0; r[7]=-7*scale;
+    r[10]=4*scale; r[11]=9*scale;
+  } else {
+    r[0]=-scale; r[1]=scale/2; r[2]=-scale/4;
+    r[4]=scale/2; r[5]=3*scale/2; r[7]=scale/2;
+    r[8]=scale/4; r[9]=-scale/2; r[11]=-scale;
+  }
+  Free(sprite_transform_body);
+  sprite_transform_body=SpriteTransform(elems,r);
+  sprite_transform_size=0;
+  if (sprite_transform_body)
+    sprite_transform_size=SpriteSize(sprite_transform_body);
+  "SPTRANS%d %X %X %X\n",run_num,sprite_transform_body,
+    &sprite_transform_size,elems;
+}
+
 U0 SpriteMenuProbe(I64 run_num)
 {
   U8 initial[30],clip[10],*body=initial;
@@ -105,15 +130,18 @@ U0 SpriteMenuProbe(I64 run_num)
       MemCpy(clip+1,pt,sizeof(pt));
       DocSprite(sys_clip_doc,clip);
     }
-    if (run_num==5) {
+    if (run_num>=5) {
       shape=DocNew;
-      DocPrint(shape,"Color{RED}; Line{(16,24),(48,24)}; Pt{(90,40)}; "
-                     "Ellipse{(116,72):(18,10),0};");
+      if (run_num==5)
+        DocPrint(shape,"Color{RED}; Line{(16,24),(48,24)}; Pt{(90,40)}; "
+                       "Ellipse{(116,72):(18,10),0};");
+      else
+        DocPrint(shape,"Color{RED}; Line{(16,24),(48,24)}; Pt{(90,40)};");
       body=Code2Sprite(shape);
       DocDel(shape);
     }
     entry=DocSprite(doc,body,"$$SP,\"<Probe>\",BI=%d$$");
-    if (run_num==5)
+    if (run_num>=5)
       Free(body);
     doc->cur_entry=entry;
     doc->cur_col=0;
