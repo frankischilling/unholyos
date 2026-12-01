@@ -115,8 +115,7 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
     cmd("CBlkDev *ctbd=BlkDevNextFreeSlot('B',BDT_RAM);0;");
     cmd("ctbd->max_blk=4095;BlkDevAdd(ctbd,,0,1);0;");
   }
-  cmd("CodeToolsCheckNew(0);EdCodeTools2(code_doc,1,0);0;");
-  cmd(R"("CTC %d %d\n",FileFind("B:/CodeCheck.HC"),FileFind("B:/Ran.TXT");0;)");
+  cmd("CodeToolsCheck;");
   wait_text("CTC 1 0");
   cmd("CodeToolsCheckNew(1);DocEd(code_doc);0;");
   wait_text("return CodeCheckMissing;");

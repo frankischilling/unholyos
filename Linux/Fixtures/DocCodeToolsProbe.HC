@@ -54,6 +54,13 @@ U0 CodeToolsCheckNew(Bool error)
   DocPrint(code_doc,"}\n\nFileWrite(\"B:/Ran.TXT\",\"ran\",3);\n");
 }
 
+U0 CodeToolsCheck()
+{
+  CodeToolsCheckNew(FALSE);
+  EdCodeTools2(code_doc,1,FALSE);
+  "CTC %d %d\n",FileFind("B:/CodeCheck.HC"),FileFind("B:/Ran.TXT");
+}
+
 U0 CodeToolsSliderNew()
 {
   DocDel(code_doc);
