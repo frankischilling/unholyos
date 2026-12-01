@@ -15,7 +15,7 @@ void DocBinDel(CDoc &, CDocBin *bin)
     DocBinFree(*bin);
 }
 
-static CDocBin *DocBinFindNum(CDoc &doc, uint32_t num)
+CDocBin *DocBinFindNum(CDoc &doc, uint32_t num)
 {
   for (auto *bin = doc.bin_head.next; bin != &doc.bin_head; bin = bin->next)
     if (bin->num == num)

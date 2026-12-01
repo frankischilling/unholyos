@@ -78,6 +78,7 @@ import native DirCurCpp __unholyos_sysv.DirCurCpp
 import native DirFileCpp __unholyos_sysv.DirFileCpp
 import native Doc2PlainTextCpp __unholyos_sysv.Doc2PlainTextCpp
 import native DocDelCpp __unholyos_sysv.DocDelCpp
+import native _Z13DocBinFindNumR4CDocj __unholyos_sysv.DocBinFindNum
 import native DocLoadCpp __unholyos_sysv.DocLoadCpp
 import native DocNewCpp __unholyos_sysv.DocNewCpp
 import native DocPrintCpp __unholyos_sysv.DocPrintCpp
@@ -192,6 +193,7 @@ import holyc GrEllipse3HC GrEllipse3
 import holyc GrRegPoly3HC GrRegPoly3
 import holyc PopUpColorHC PopUpColor
 import holyc DefineHC Define
+import holyc PopUpOkHC PopUpOk
 import holyc PopUpColorDitherHC PopUpColorDither
 import holyc DCScrnCaptureHC DCScrnCapture
 import holyc DCExtHC DCExt

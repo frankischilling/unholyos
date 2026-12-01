@@ -5,6 +5,7 @@
 extern "C" uint64_t WizDocForm(uint8_t *data, const char *name, int64_t flags,
                                const char *header, const char *footer);
 extern "C" int64_t WizPopUpColor(const char *header,uint8_t allow_transparent,uint8_t allow_dft);
+extern "C" uint64_t WizPopUpOk(const char *header,const char *footer);
 
 static constexpr char ctrl_L_footer[]=
     "\n$MU-X+Q,\"Abort\",LE=DOCM_CANCEL$\n"
@@ -536,6 +537,49 @@ static void EdInsHexEd(CDoc *doc)
   Free(e);
 }
 
+static void EdInsBin(CDoc *doc,int64_t bin_num,int64_t type)
+{
+  if (!doc)
+    return;
+  auto *heap=CurrentTask()->data_heap;
+  auto *e=reinterpret_cast<CEdBin *>(CAlloc(sizeof(CEdBin),heap));
+  if (!e)
+    return;
+  const uint64_t num=bin_num;
+  if (auto *tag=MStrPrintCpp("<%d>",1,&num)) {
+    MemCpy(e->tag,tag,StrLen(tag)+1);
+    Free(tag);
+  }
+  e->bin_num=bin_num;
+  e->bin_ptr_link_bin_num=1;
+  constexpr char header[]="Note: Normally, you enter no file,\n"
+      "just a bin num.  If You enter a\n"
+      "file, enter a file bin num or a file\n"
+      "bin tag.\n\n";
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdBin",0,header,ctrl_L_footer)) {
+    const uint64_t args[]{uint64_t(type),reinterpret_cast<uintptr_t>("ST_DOC_CMDS"),
+      reinterpret_cast<uintptr_t>(e->tag),uint64_t(e->bin_num),
+      reinterpret_cast<uintptr_t>(e->bin_ptr_link_file),
+      *e->bin_ptr_link_tag?reinterpret_cast<uintptr_t>(e->bin_ptr_link_tag):uint64_t(e->bin_ptr_link_bin_num)};
+    if (*e->bin_ptr_link_file) {
+      const char *fmt=*e->bin_ptr_link_tag?"$%Z,\"%$Q\",BI=%d,BP=\"%s,%s\"$":
+                                           "$%Z,\"%$Q\",BI=%d,BP=\"%s,%d\"$";
+      DocPrintCpp(doc,fmt,6,args);
+    } else {
+      const bool unlock=DocLock(*doc);
+      const bool exists=e->bin_num>=0 && uint64_t(e->bin_num)<=UINT32_MAX &&
+                        DocBinFindNum(*doc,uint32_t(e->bin_num));
+      if (exists)
+        DocPrintCpp(doc,"$%Z,\"%$Q\",BI=%d$",4,args);
+      if (unlock)
+        DocUnlock(*doc);
+      if (!exists)
+        WizPopUpOk("Invalid Binary Num",nullptr);
+    }
+  }
+  Free(e);
+}
+
 static void EdInsTree(CDoc *doc)
 {
   auto *e=reinterpret_cast<CEdTree *>(CAlloc(sizeof(CEdTree),CurrentTask()->data_heap));
@@ -640,10 +684,93 @@ static int64_t PopUpSpriteType()
   return res;
 }
 
+static char *EdSpriteLink(bool *pop_up,char **html_link)
+{
+  char *tag=nullptr,*link=nullptr,*res=nullptr;
+  bool quote=false;
+  const auto type=PopUpLinkType(false);
+  if (type>=0 && GetLink(type,&tag,&link,pop_up,&quote,html_link)) {
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(tag),reinterpret_cast<uintptr_t>(link)};
+    res=MStrPrintCpp("\"%$Q\",A=\"%$Q\"",2,args);
+  }
+  Free(tag);
+  Free(link);
+  return res;
+}
+
+static char *EdSpriteFormat(const char *flags,const char *tag,const char *html_link)
+{
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(flags),reinterpret_cast<uintptr_t>(tag),
+                       reinterpret_cast<uintptr_t>(html_link)};
+  auto *prefix=html_link?MStrPrintCpp("$SP%s,%s,HTML=\"%$Q\"",3,args):
+                         MStrPrintCpp("$SP%s,%s",2,args);
+  if (!prefix)
+    return nullptr;
+  constexpr char suffix[]=",BI=%d$";
+  size_t size=sizeof(suffix);
+  for (auto *p=prefix; *p; p++)
+    size+=1+(*p=='%');
+  auto *fmt=reinterpret_cast<char *>(MAlloc(size,CurrentTask()->data_heap));
+  if (fmt) {
+    auto *out=fmt;
+    // DocSprite supplies the binary number in a second formatting pass.
+    for (auto *p=prefix; *p; p++) {
+      if (*p=='%')
+        *out++='%';
+      *out++=*p;
+    }
+    MemCpy(out,suffix,sizeof(suffix));
+  }
+  Free(prefix);
+  return fmt;
+}
+
 extern "C" char *EdSpriteCpp(int64_t bin_num)
 {
-  const uint64_t arg = bin_num;
-  if (PopUpSpriteType() == 0)
-    return MStrPrintCpp("$SP,\"<%d>\",BI=%%d$", 1, &arg);
-  return nullptr;
+  enum { EST_SPRITE,EST_SPRITE_PTR,EST_DUP_SPRITE,EST_SPRITE_SIZE,
+         EST_SPRITE_MACRO,EST_SPRITE_MENU,EST_SPRITE_LINK };
+  const auto type=PopUpSpriteType();
+  const uint64_t arg=bin_num;
+  if (type==EST_SPRITE)
+    return MStrPrintCpp("$SP,\"<%d>\",BI=%%d$",1,&arg);
+  if (type==EST_SPRITE_PTR || type==EST_DUP_SPRITE || type==EST_SPRITE_SIZE) {
+    const auto command=type==EST_SPRITE_PTR?DOCT_INS_BIN:
+                       type==EST_SPRITE_SIZE?DOCT_INS_BIN_SIZE:DOCT_SPRITE;
+    EdInsBin(DocPut(),bin_num-1,command);
+    return nullptr;
+  }
+  char flags[24],*tag=nullptr,*html_link=nullptr;
+  if (type==EST_SPRITE_LINK) {
+    bool pop_up=false;
+    tag=EdSpriteLink(&pop_up,&html_link);
+    const CWidgetOption options[]{{true,"+L"},{pop_up,"+PU"}};
+    WidgetOptions(flags,options);
+  } else if (type==EST_SPRITE_MACRO || type==EST_SPRITE_MENU) {
+    auto *e=reinterpret_cast<CEdMacroSprite *>(CAlloc(sizeof(CEdMacroSprite),CurrentTask()->data_heap));
+    if (!e)
+      return nullptr;
+    e->escape=true;
+    const bool macro=type==EST_SPRITE_MACRO;
+    if (WizDocForm(reinterpret_cast<uint8_t *>(e),macro?"CEdMacroSprite":"CEdMenuSprite",0,
+                   nullptr,ctrl_L_footer)) {
+      const CWidgetOption options[]{{macro,"+UL"},{macro && e->is_in_str,"+LIS"},
+        {macro && e->popup,"+PU"},{e->escape,"+X"}};
+      WidgetOptions(flags,options);
+      const uint64_t args[]{reinterpret_cast<uintptr_t>(e->tag),reinterpret_cast<uintptr_t>(e->exp)};
+      if (macro) {
+        auto *text=MStrPrintCpp("%q",1,args+1);
+        if (text) {
+          const uint64_t encoded[]{args[0],reinterpret_cast<uintptr_t>(text)};
+          tag=MStrPrintCpp("\"%$Q\",LM=\"%$Q\"",2,encoded);
+          Free(text);
+        }
+      } else
+        tag=MStrPrintCpp("\"%$Q\",LE=%s",2,args);
+    }
+    Free(e);
+  }
+  auto *res=tag?EdSpriteFormat(flags,tag,html_link):nullptr;
+  Free(tag);
+  Free(html_link);
+  return res;
 }

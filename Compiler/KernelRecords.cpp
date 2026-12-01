@@ -454,8 +454,12 @@ static bool CmpDocWidgetWizData(CHashTable *table)
   auto *hex=CmpKernelClass(table,"CEdHexEd",sizeof(CEdHexEd));
   auto *number=CmpKernelClass(table,"CEdDataNum",sizeof(CEdDataNum));
   auto *string=CmpKernelClass(table,"CEdDataStr",sizeof(CEdDataNum));
+  auto *bin=CmpKernelClass(table,"CEdBin",sizeof(CEdBin));
+  auto *macro_sprite=CmpKernelClass(table,"CEdMacroSprite",sizeof(CEdMacroSprite));
+  auto *menu_sprite=CmpKernelClass(table,"CEdMenuSprite",sizeof(CEdMacroSprite));
   if (!text || !song || !html_code || !tree || !page || !page_win || !cursor ||
-      !macro || !button || !check || !list || !hex || !number || !string)
+      !macro || !button || !check || !list || !hex || !number || !string ||
+      !bin || !macro_sprite || !menu_sprite)
     return false;
   const CDocWidgetMember text_fields[]{
     {"tag",u8,offsetof(CEdText,tag),512,tag},
@@ -575,6 +579,27 @@ static bool CmpDocWidgetWizData(CHashTable *table)
     number_fields[4],
     number_fields[5],
   };
+  const CDocWidgetMember bin_fields[]{
+    {"tag",u8,offsetof(CEdBin,tag),512,tag},
+    {"bin_num",i64,offsetof(CEdBin,bin_num),0,"$DA,A=\"Bin Num:%d\"$\n"},
+    {"bin_ptr_link_file",u8,offsetof(CEdBin,bin_ptr_link_file),512,"$DA-P,A=\"File:%s\"$\n"},
+    {"bin_ptr_link_bin_num",i64,offsetof(CEdBin,bin_ptr_link_bin_num),0,"$DA,A=\"File Bin Num:%d\"$\n"},
+    {"bin_ptr_link_tag",u8,offsetof(CEdBin,bin_ptr_link_tag),512,"$DA-P,A=\"File Bin Tag:%s\"$\n"},
+  };
+  const CDocWidgetMember macro_sprite_fields[]{
+    {"tag",u8,offsetof(CEdMacroSprite,tag),512,"$DA-P,A=\"Tag Text       :%s\"$\n"},
+    {"exp",u8,offsetof(CEdMacroSprite,exp),512,"$DA-P,A=\"Macro          :%s\"$\n"},
+    {"escape",boolean,offsetof(CEdMacroSprite,escape),0,"$CB,\"Escape\"$\n"},
+    {"popup",boolean,offsetof(CEdMacroSprite,popup),0,popup},
+    {"is_in_str",boolean,offsetof(CEdMacroSprite,is_in_str),0,"$CB,\"InStr\"$\n"},
+  };
+  const CDocWidgetMember menu_sprite_fields[]{
+    macro_sprite_fields[0],
+    {"exp",u8,offsetof(CEdMacroSprite,exp),512,"$DA-P,A=\"Expression     :%s\"$\n"},
+    macro_sprite_fields[2],
+    {"popup",boolean,offsetof(CEdMacroSprite,popup),0,nullptr},
+    {"is_in_str",boolean,offsetof(CEdMacroSprite,is_in_str),0,nullptr},
+  };
   return CmpDocWidgetMembers(*text,text_fields) &&
          CmpDocWidgetMembers(*song,song_fields) &&
          CmpDocWidgetMembers(*html_code,html_fields) &&
@@ -588,7 +613,10 @@ static bool CmpDocWidgetWizData(CHashTable *table)
          CmpDocWidgetMembers(*list,list_fields) &&
          CmpDocWidgetMembers(*hex,hex_fields) &&
          CmpDocWidgetMembers(*number,number_fields) &&
-         CmpDocWidgetMembers(*string,string_fields);
+         CmpDocWidgetMembers(*string,string_fields) &&
+         CmpDocWidgetMembers(*bin,bin_fields) &&
+         CmpDocWidgetMembers(*macro_sprite,macro_sprite_fields) &&
+         CmpDocWidgetMembers(*menu_sprite,menu_sprite_fields);
 }
 
 static bool CmpDocData(CHashTable *table, CHashClass &task)

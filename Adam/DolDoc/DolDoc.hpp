@@ -211,6 +211,7 @@ bool DocBinPtrRst(CDoc &doc, CDocEntry &entry, const CDocReadContext *context);
 void DocBinsValidate(CDoc &doc);
 void DocBinDel(CDoc &doc, CDocBin *bin);
 void DocBinFree(CDocBin &bin);
+CDocBin *DocBinFindNum(CDoc &doc, uint32_t num);
 
 class CDocOut
 {

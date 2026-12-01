@@ -1510,6 +1510,7 @@ bool LoadKernel(CTask &task)
       {"Doc2PlainTextCpp",
        reinterpret_cast<uintptr_t>(Doc2PlainTextCpp)},
       {"DocDelCpp", reinterpret_cast<uintptr_t>(DocDelCpp)},
+      {"DocBinFindNum", reinterpret_cast<uintptr_t>(DocBinFindNum)},
       {"DocLoadCpp", reinterpret_cast<uintptr_t>(DocLoadCpp)},
       {"DocNewCpp", reinterpret_cast<uintptr_t>(DocNewCpp)},
       {"DocPrintCpp", reinterpret_cast<uintptr_t>(DocPrintCpp)},

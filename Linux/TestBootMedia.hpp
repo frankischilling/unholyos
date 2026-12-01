@@ -436,7 +436,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "JobResGet", "FilesFind", "DirTreeDel", "DocTop", "DocPutKey",
       "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Move", "CopyTree",
-      "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define"};
+      "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
@@ -453,7 +453,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 108 && data_imports == 42 &&
+  Check(native_imports == 109 && data_imports == 42 &&
             holyc_imports == std::size(drawing_imports) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
@@ -464,6 +464,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.IsRawCpp") &&
             import_names.contains("__unholyos_sysv.IsDbgModeCpp") &&
             import_names.contains("__unholyos_sysv.DefineSubCpp") &&
+            import_names.contains("__unholyos_sysv.DocBinFindNum") &&
             import_names.contains("__unholyos_sysv.MSize") &&
             import_names.contains("__unholyos_sysv.PutFileLinkCpp") &&
             import_names.contains("__unholyos_sysv.QSortNative") &&
