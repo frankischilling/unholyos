@@ -46,7 +46,9 @@ once, then run ten parallel shards. `Linux/TestPlan.cpp` reads the
 prerequisites of `make test` from GNU Make's database, so new tests join
 CI when they join the local suite. Each compiler's final check requires
 all its shards to succeed.
-The three startup memory sizes run as separate Make targets so a long boot
+The preparation job caches the Ubuntu packages for its compiler and runner image.
+The shards reuse those downloads. The six standard boot configurations and
+three startup memory sizes run as separate Make targets so a long boot
 can overlap other tests. To rerun the 512 MiB startup and guest-built ISO
 checks on their own, use `make test-boot-startup-512`.
 

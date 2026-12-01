@@ -1,0 +1,33 @@
+name: Install QEMU suite tools
+description: Share Ubuntu package downloads across runners on the same image.
+inputs:
+  packages:
+    description: Additional compiler packages
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - id: image
+      shell: bash
+      run: echo "version=${ImageVersion:?}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+      id: cache
+      with:
+        path: ${{ runner.temp }}/qemu-debs/*.deb
+        key: qemu-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ inputs.packages }}-${{ hashFiles('.github/actions/install-tools/action.yml') }}
+    - shell: bash
+      env:
+        CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        EXTRA_PACKAGES: ${{ inputs.packages }}
+      run: |
+        read -ra extra <<< "$EXTRA_PACKAGES"
+        packages=(nasm qemu-system-x86 "${extra[@]}")
+        archives="$RUNNER_TEMP/qemu-debs"
+        if [[ "$CACHE_HIT" == true ]]; then
+          sudo apt-get install -y --no-download --no-install-recommends "$archives"/*.deb "${packages[@]}" && exit 0
+        fi
+        mkdir -p "$archives"
+        sudo apt-get update -qq
+        sudo apt-get -o Dir::Cache::archives="$archives" install --download-only -y --no-install-recommends "${packages[@]}"
+        sudo apt-get -o Dir::Cache::archives="$archives" install --no-download -y --no-install-recommends "${packages[@]}"

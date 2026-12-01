@@ -16,7 +16,6 @@ defaults:
 
 env:
   COMPILER: ${{ inputs.compiler }}
-  EXTRA_PACKAGES: ${{ inputs.packages }}
 
 jobs:
   prepare:
@@ -27,11 +26,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Install build tools
-        run: |
-          read -ra packages <<< "$EXTRA_PACKAGES"
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends nasm "${packages[@]}"
+      - uses: ./.github/actions/install-tools
+        with:
+          packages: ${{ inputs.packages }}
       - name: Build shared images and tools
         run: make -j4 --output-sync=target ci-prepare CXX="$COMPILER" HOSTCXX="$COMPILER"
       - name: Plan test shards
@@ -61,11 +58,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Install test tools
-        run: |
-          read -ra packages <<< "$EXTRA_PACKAGES"
-          sudo apt-get update -qq
-          sudo apt-get install -y nasm qemu-system-x86 "${packages[@]}"
+      - uses: ./.github/actions/install-tools
+        with:
+          packages: ${{ inputs.packages }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: qemu-build
