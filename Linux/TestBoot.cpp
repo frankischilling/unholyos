@@ -1764,30 +1764,9 @@ int main(int argc, char **argv)
     }
   }
   if ((argc == 4 || argc == 5) &&
-      (std::string_view(argv[1]) == "--digits" ||
-       std::string_view(argv[1]) == "--user-task")) {
-    char path[] = "/tmp/unholyos-user-task-XXXXXX";
-    if (argc == 4 && !mkdtemp(path))
-      return 1;
-    fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
-    try {
-      fs::create_directories(dir);
-      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false);
-      vm.Connect();
-      auto output = vm.Boot(dir / "serial.log");
-      if (std::string_view(argv[1]) == "--digits")
-        DriveDigits(vm, dir, output);
-      else
-        DriveUserTask(vm, dir, output);
-      vm.Command(R"({"execute":"quit"})");
-      if (argc == 4)
-        fs::remove_all(dir);
-      return 0;
-    } catch (const std::exception &error) {
-      std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
-      return 1;
-    }
-  }
+      (mode == "--digits" || mode == "--user-task" ||
+       mode == "--home-startup" || mode == "--home-startup-root"))
+    return TestUserTask(argc, argv, mode);
   if (argc != 4 && argc != 5) {
     std::cerr << "Usage: " << argv[0]
               << " qemu image.iso kernel [startup-test.iso]\n"

@@ -1,6 +1,7 @@
 #include "Adam/DolDoc/DolDoc.hpp"
 #include "Adam/God/GodBible.hpp"
 #include "Adam/God/GodSong.hpp"
+#include "HomeSys.hpp"
 #include "Kernel/KernelB.hpp"
 #include "Linux/BootProbe.hpp"
 

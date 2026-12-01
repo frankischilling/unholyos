@@ -784,6 +784,8 @@ public:
     VerifyTable(classes, kernel, true);
     Check(sources.size() == 25, "Missing original Adam startup functions");
     Check(startup_defines.size() == 10, "Missing Adam startup defines");
+    Check(home_functions.size() == 2 && home_functions == home_exports,
+          "Adam startup hooks did not bind to their native exports");
     std::cout << "Verified Adam source functions " << sources.size()
               << ", owned code allocations " << used[0]
               << ", owned data allocations " << used[1] << '\n';
@@ -807,6 +809,12 @@ private:
   std::map<uint64_t, Bytes> snapshots;
   std::set<std::string> sources;
   std::set<std::string> startup_defines;
+  std::map<std::string, uint64_t> home_functions, home_exports;
+
+  static bool HomeStartUpName(const std::string &name)
+  {
+    return name == "UserStartUp" || name == "SrvStartUp";
+  }
 
   static bool Contains(const std::pair<uint64_t, uint64_t> &range,
                        uint64_t address, uint64_t size)
@@ -1098,8 +1106,15 @@ private:
             Check(!fun[7] && !fun[20],
                   "Unexpected Adam function relocation metadata");
             Members(fun[11], 0);
-            if (fun[3])
-              SourceFunction(ReadGuestName(vm, fun[1]), fun);
+            const auto name = ReadGuestName(vm, fun[1]);
+            if (HomeStartUpName(name)) {
+              Check((uint16_t(fun[10] >> 48) & FF__EXTERN) &&
+                        !fun[5] && !fun[11] && !fun[17] && fun[16] &&
+                        Read<1>(fun[16] + offsetof(CHashClass, size))[0] == 0 &&
+                        home_functions.emplace(name, fun[19]).second,
+                    "Invalid typed HomeSys startup hook");
+            } else if (fun[3])
+              SourceFunction(name, fun);
             else
               Check((uint16_t(fun[10] >> 48) & 0x2000) && fun[19] && !fun[5],
                     "Adam runtime header is unbound or has a source map");
@@ -1128,6 +1143,16 @@ private:
                     "Unexpected compiler namespace definition");
             } else
               StartupDefine(def);
+          } else if (!classes && type == HTT_EXPORT_SYS_SYM) {
+            Allocation(address, 1, sizeof(CHashExport));
+            String(entry[1]);
+            const auto name = ReadGuestName(vm, entry[1]);
+            const auto symbol = Read<9>(address);
+            Check(HomeStartUpName(name) && uint32_t(symbol[2]) ==
+                      (HTT_EXPORT_SYS_SYM | HTF_IMM) &&
+                      symbol[8] && symbol[8] < 0x96600 &&
+                      home_exports.emplace(name, symbol[8]).second,
+                  "Invalid native HomeSys startup export");
           } else {
             Check(classes && (type == 1 || type == 0x200),
                   "Unexpected Adam namespace entry type");

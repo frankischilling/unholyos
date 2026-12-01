@@ -1265,10 +1265,15 @@ the line stream from `Compiler/CMisc.cpp` and `Compiler/Lex.cpp`.
 lookahead. Some of the reference's form actions remain pending.
 `User` spawns `UserCmdLine`, waits for the task to become idle, and
 formats optional startup text before passing it to `XTalk`, as in
-`Kernel/KTask.HC`. `UserCmdLine` looks up the named `UserStartUp` hook
-in the task's hash chain. `TaskInit` takes the initial window bounds
+`Kernel/KTask.HC`. `UserCmdLine` and `SrvCmdLine` call the named
+`UserStartUp` and `SrvStartUp` hooks through `_CALLEXTSTR` in the current
+task's hash chain. `MakeHome.cpp` executes `~/HomeSys` when present,
+with the root file as fallback, and then calls `Cd("..")` as in
+`MakeHome.HC`. When neither file exists, `HomeSys.cpp` publishes the native
+defaults in Adam's symbol table. A child's task-local definition can
+override the inherited hook. `TaskInit` takes the initial window bounds
 from `text.cols` and `text.rows` once graphics is initialized.
-The native default in `HomeSys.cpp` loads
+The native user hook in `HomeSys.cpp` loads
 the original `::/Doc/Start.DD`. Boot waits until each user task reaches
 its prompt before raising the first and calling `WinTileVert`.
 `Adam/ADefine.cpp` supplies the `DD_OS_NAME_VERSION` title definition

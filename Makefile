@@ -16,7 +16,7 @@ CXXFLAGS := -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie \
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm \
 	Kernel/KMathA.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
 	Kernel/Mem/PageTables.asm Kernel/SerialDev/SerialBoot.asm Adam/Opt/Boot/DskISORedSea.asm \
-	Adam/Opt/Boot/BootHDIns.asm Adam/Opt/Boot/BootMHDIns.asm Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm \
+	Adam/Opt/Boot/BootHDIns.asm Adam/Opt/Boot/BootMHDIns.asm Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm HomeSys.asm \
 	Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocDblBuf.asm Adam/Opt/Utils/LinkChk.asm Adam/Opt/Utils/Find.asm Adam/Opt/Utils/DocUtils.asm Adam/Opt/Utils/StrUtils.asm Adam/Opt/Utils/FileBMP.asm Adam/Opt/Utils/Diff.asm Adam/Opt/Utils/Merge.asm Adam/AMathODE.asm
 CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp Kernel/KDbg.cpp Kernel/MultiProc.cpp Kernel/Display.cpp Kernel/FontStd.cpp Kernel/FontCyrillic.cpp Kernel/SerialDev/Serial.cpp \
 	Kernel/KTask.cpp Kernel/Sched.cpp Kernel/KHashA.cpp Kernel/KHashB.cpp Kernel/KLoad.cpp Kernel/KLoadExports.cpp Kernel/KMathB.cpp Kernel/StrA.cpp \
@@ -56,7 +56,7 @@ COMPILER_MAP := $(BUILD)/Compiler/Compiler.MAP
 HDD_BOOT_SOURCES := $(addprefix Adam/Opt/Boot/,BootMHD.asm BootMHD2.asm BootHD.asm)
 NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
 NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) Kernel/KernelA.inc \
-	$(wildcard $(addsuffix *.hpp,$(sort $(dir $(NATIVE_CODE))))))
+	$(patsubst ./%,%,$(wildcard $(addsuffix *.hpp,$(sort $(dir $(NATIVE_CODE)))))))
 NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES)
 NATIVE_MAP_ARGS := --compress-at Kernel/Kernel.MAP.Z $(KERNEL_MAP) \
 	--compress-at Compiler/Compiler.MAP.Z $(COMPILER_MAP) \
@@ -245,6 +245,9 @@ ONCE_PROBE := Linux/Fixtures/OnceProbe.HC
 ONCE_HOME := Linux/Fixtures/OnceHome.HC
 ONCE_BOOT := Linux/Fixtures/OnceBoot.DD
 ONCE_TEST_ISO := $(BUILD)/once-test.iso
+HOME_SYS_PROBE := Linux/Fixtures/HomeSysProbe.HC
+HOME_SYS_TEST_ISO := $(BUILD)/home-sys-test.iso
+HOME_SYS_ROOT_TEST_ISO := $(BUILD)/home-sys-root-test.iso
 STOCK_ONCE_TEST_ISO := $(BUILD)/stock-once-test.iso
 AC_INSTALL_DISK := $(BUILD)/dictionary-install.img
 AC_GEN_INPUT ?= Linux/Fixtures/DictionaryGenInput.DD
@@ -872,6 +875,11 @@ $(REGISTRY_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(REGISTRY_
 $(ONCE_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ONCE_PROBE) $(ONCE_HOME) $(ONCE_BOOT) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at Home/Registry.HC.Z $(ONCE_BOOT) --file-at Home/Once.HC $(ONCE_HOME) --file $(ONCE_PROBE)
 
+$(HOME_SYS_TEST_ISO) $(HOME_SYS_ROOT_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(HOME_SYS_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
+		--compress-at HomeSys.HC.Z $(HOME_SYS_PROBE) \
+		$(if $(filter $(HOME_SYS_TEST_ISO),$@),--file-at Home/HomeSys.HC $(HOME_SYS_PROBE))
+
 $(STOCK_ONCE_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) Once.HC $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(STOCK_TOUR) $(INPUT_TRAINING_PROBE) $(FILE_EDITOR_PROBE) $(AC_INDEX_PROBE) $(AC_DICT_PROBE) $(AC_WORDS) $(AC_DEFS) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) --dir Home --file Once.HC --file $(INPUT_TRAINING_PROBE) --file $(FILE_EDITOR_PROBE) \
 		--compress-at ACIndex.TXT.Z $(AC_INDEX_PROBE) --file $(AC_DICT_PROBE) $(AC_DICT_ARGS) \
@@ -1406,6 +1414,13 @@ test-user-terminal: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --user-terminal "$(QEMU)" $(ISO)
 
 test: test-user-terminal
+
+.PHONY: test-home-startup
+test-home-startup: $(HOME_SYS_TEST_ISO) $(HOME_SYS_ROOT_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --home-startup "$(QEMU)" $(HOME_SYS_TEST_ISO)
+	$(BOOT_TEST) --home-startup-root "$(QEMU)" $(HOME_SYS_ROOT_TEST_ISO)
+
+test: test-home-startup
 
 .PHONY: test-reboot
 test-reboot: $(ISO) $(BOOT_TEST)
