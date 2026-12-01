@@ -7,19 +7,53 @@
 extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask, CTask *task);
 extern "C" void RegOneTimePopUpCpp(int64_t flag_num, const char *msg);
 
-CSprite *SpriteSetSettings(CSprite *head, int64_t elem_num, int64_t *_xx,
+extern "C" void SpriteDCRst(CDC *dc);
+extern "C" decltype(DCSymmetry3SetCpp) SpriteDCSymmetry3Set;
+
+CSprite *SpriteSetSettings(CDC *dc, CSprite *head, int64_t elem_num, int64_t x,
+                           int64_t y, uint32_t *_color, int64_t *_xx,
                            int64_t *_yy)
 {
   auto *res = head->next;
   int64_t xx = 0, yy = 0;
-  while (elem_num > 0 && res != head) {
-    if ((res->type & SPG_TYPE_MASK) == SPT_SHIFT) {
+  uint32_t color = BLACK;
+  if (dc)
+    SpriteDCRst(dc);
+  for (; elem_num > 0 && res != head; --elem_num, res = res->next) {
+    switch (res->type & SPG_TYPE_MASK) {
+    case SPT_COLOR:
+      color = res->c.color;
+      if (dc)
+        dc->color = std::bit_cast<CColorROPU32>(color);
+      break;
+    case SPT_DITHER_COLOR:
+      color = ROPF_DITHER | uint8_t(res->d.dither_color) |
+              (uint32_t(res->d.dither_color & 0xFF00) << 8);
+      if (dc)
+        dc->color = std::bit_cast<CColorROPU32>(color);
+      break;
+    case SPT_THICK:
+      if (dc)
+        dc->thick = res->t.thick;
+      break;
+    case SPT_SHIFT:
       xx += res->p.x1;
       yy += res->p.y1;
+      break;
+    case SPT_PLANAR_SYMMETRY:
+      if (dc) {
+        const auto x2 = x + xx + res->pp.x2, y2 = y + yy + res->pp.y2;
+        if (SpriteDCSymmetry3Set(dc, x + xx + res->p.x1, y + yy + res->p.y1, 0,
+                                 x2, y2, 0, x2, y2, 1))
+          dc->flags |= DCF_SYMMETRY;
+        else
+          dc->flags &= ~DCF_SYMMETRY;
+      }
+      break;
     }
-    res = res->next;
-    --elem_num;
   }
+  if (_color)
+    *_color = color;
   if (_xx)
     *_xx = xx;
   if (_yy)
@@ -27,7 +61,7 @@ CSprite *SpriteSetSettings(CSprite *head, int64_t elem_num, int64_t *_xx,
   return res;
 }
 
-static void SpriteQueClear(CSprite *head)
+void SpriteQueClear(CSprite *head)
 {
   for (auto *elem = head->next; elem != head;) {
     auto *next = elem->next;
@@ -232,7 +266,7 @@ static uint8_t *SpriteBody(CSprite *elem)
   return reinterpret_cast<uint8_t *>(elem) + offsetof(CSprite, type);
 }
 
-static CSprite *SpriteElemAlloc(size_t size)
+CSprite *SpriteElemAlloc(size_t size)
 {
   return reinterpret_cast<CSprite *>(
       CAlloc(offsetof(CSprite, type) + size, CurrentTask()->data_heap));
@@ -413,7 +447,7 @@ static CSprite *SpriteTransformBitMap(int64_t *r, CSprite *tmpg)
   return tmpg1;
 }
 
-static bool SpritePolyPtPlot(CDC *aux, int64_t x, int64_t y, int64_t)
+bool SpritePolyPtPlot(CDC *aux, int64_t x, int64_t y, int64_t)
 {
   auto *head = reinterpret_cast<CSprite *>(aux->body);
   auto *tmpg = SpriteElemAlloc(sizeof(CSpritePt));
@@ -430,7 +464,6 @@ static CSprite *SpriteTransformPolyPt(const int64_t *r, CSprite *tmpg)
 {
   constexpr int8_t gr_x_offsets[]{-1, 0, 1, -1, 1, -1, 0, 1},
       gr_y_offsets[]{-1, -1, -1, 0, 0, 1, 1, 1};
-  constexpr uint8_t polypt_map[]{0, 1, 2, 3, 0, 4, 5, 6, 7};
   const auto &kernel = *SpriteEditorImports();
   CSprite head2;
   head2.next = head2.last = &head2;
@@ -459,9 +492,21 @@ static CSprite *SpriteTransformPolyPt(const int64_t *r, CSprite *tmpg)
     last = p;
   }
 
-  int32_t x3 = 0, y3 = 0;
+  auto *tmpg3 = SpritePolyPtEncode(&head2, 0, 0);
+  if (tmpg3) {
+    tmpg3->npu.x = start.x;
+    tmpg3->npu.y = start.y;
+    tmpg3->type |= tmpg->type & SPF_SEL;
+  }
+  return tmpg3;
+}
+
+CSprite *SpritePolyPtEncode(CSprite *head, int32_t x, int32_t y)
+{
+  constexpr uint8_t polypt_map[]{0, 1, 2, 3, 0, 4, 5, 6, 7};
+  int32_t x3 = x, y3 = y;
   uint64_t num = 0;
-  for (auto *tmpg1 = head2.next; tmpg1 != &head2;) {
+  for (auto *tmpg1 = head->next; tmpg1 != head;) {
     auto *next = tmpg1->next;
     if (tmpg1->p.x1 == x3 && tmpg1->p.y1 == y3) {
       QueRem(*tmpg1);
@@ -479,16 +524,16 @@ static CSprite *SpriteTransformPolyPt(const int64_t *r, CSprite *tmpg)
           ? SpriteElemAlloc(sizeof(CSpriteNumPtU8s) + ((num * 3 + 7) >> 3))
           : nullptr;
   if (tmpg3) {
-    tmpg3->type = SPT_POLYPT | (tmpg->type & SPF_SEL);
+    tmpg3->type = SPT_POLYPT;
     tmpg3->npu.num = num;
-    tmpg3->npu.x = start.x;
-    tmpg3->npu.y = start.y;
+    tmpg3->npu.x = x;
+    tmpg3->npu.y = y;
     auto *dst = SpriteBody(tmpg3) + sizeof(CSpriteNumPtU8s);
     const auto sign = [](int32_t a, int32_t b) { return (a > b) - (a < b); };
-    x3 = y3 = 0;
+    x3 = x;
+    y3 = y;
     uint64_t i = 0;
-    for (auto *tmpg1 = head2.next; tmpg1 != &head2;
-         tmpg1 = tmpg1->next, i += 3) {
+    for (auto *tmpg1 = head->next; tmpg1 != head; tmpg1 = tmpg1->next, i += 3) {
       const auto value = polypt_map[sign(tmpg1->p.x1, x3) + 1 +
                                     3 * (sign(tmpg1->p.y1, y3) + 1)];
       const unsigned shift = i & 7;
@@ -499,7 +544,7 @@ static CSprite *SpriteTransformPolyPt(const int64_t *r, CSprite *tmpg)
       y3 = tmpg1->p.y1;
     }
   }
-  SpriteQueClear(&head2);
+  SpriteQueClear(head);
   return tmpg3;
 }
 
@@ -1118,7 +1163,7 @@ static void SpriteEdInsertClip(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
   auto *clip = sys_clip_doc;
   if (!clip)
     return;
-  auto *insert_pt = SpriteSetSettings(head, *_cur_elem_num);
+  auto *insert_pt = SpriteSetSettings(nullptr, head, *_cur_elem_num);
   const bool unlock = DocLock(*clip);
   for (auto *entry = clip->head.next; entry != &clip->head; entry = entry->next) {
     if (entry->Type() != DOCT_SPRITE)
@@ -1231,7 +1276,7 @@ extern "C" int64_t SpriteEdCpp(CDoc *doc, CDocEntry *doc_ce, int64_t x, int64_t 
       }
       case SPED_SHIFT_SUB_ORIGIN: {
         doc_ce->base.de_flags = old_de_flags;
-        auto *insert_pt = SpriteSetSettings(*_head, *_cur_elem_num);
+        auto *insert_pt = SpriteSetSettings(nullptr, *_head, *_cur_elem_num);
         auto *tmpg = reinterpret_cast<CSprite *>(
             CAlloc(offsetof(CSprite, type) + sizeof(CSpritePt), task->data_heap));
         if (!tmpg)

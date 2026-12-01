@@ -37,6 +37,8 @@
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if (mode == "--sprite-drawing" || mode == "--sprite-drawing-reference")
+    return TestSpriteDrawing(argc, argv, mode.ends_with("-reference"));
   if (argc == 5 && (mode == "--distro-boot" || mode == "--distro-hd-boot" ||
                    mode == "--distro-boot-reference"))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),

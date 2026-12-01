@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TestSpriteDrawing.hpp"
+
 #include <tuple>
 
 inline void CCharacterGraphicsTest::RunPrograms()
@@ -602,8 +604,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
     capture_edit("SPMENUB6 ", "sprite-menu-transformed.bin",
                  {1,4,10,24,0,0,0,19,0,0,0,56,0,0,0,19,0,0,0,
                   8,93,0,0,0,42,0,0,0,0});
-    cmd("Free(sprite_menu_body);");
+    cmd("Free(sprite_menu_body);sprite_menu_body=NULL;");
     std::cout << "Transformed the selection, canceled an edit, and transformed all elements\n";
+
     return;
   }
   if (desktop == CDesktopTest::GrabMouse) {

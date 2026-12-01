@@ -1505,7 +1505,21 @@ reflection, shear, and translation. The editor test checks the saved bytes
 after a selected transform, a canceled transform, and an all-element
 transform.
 
-The drawing modes and specialized resource forms still need translation.
+The Sprite Main Menu drawing actions follow `SpriteMain.HC::SpriteMainEd`
+and its drawing helpers. The editor replays preceding color, thickness,
+shift, and planar symmetry elements at the sidebar's insertion point.
+Point and flood fill add one element on a click. Lines, arrows, rectangles,
+and circles finish on release. Ellipse and polygon collect extents before
+rotation. Freehand paths use the same direction encoder as `SpriteTransform`,
+and the polyline and spline tools collect points until the right button is
+released. The drawing calls go through the kernel's existing HolyC exports
+using module-side adapters in `SpriteMain.asm`. The drawing test compares
+the saved attachment against TempleOS after changing color and thickness,
+drawing around a sub-origin, and enabling and clearing symmetry. Run it
+with `make test-sprite-drawing`.
+
+Text placement, bitmap editing and capture, and mesh creation and editing
+still need translation.
 
 ## Directory listing
 

@@ -4,10 +4,26 @@
 
 #include <bit>
 
- extern "C" char *EdSpriteCpp(int64_t bin_num);
+extern "C" char *EdSpriteCpp(int64_t bin_num);
+extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
+                             CTask *task);
+extern "C" void RegOneTimePopUpCpp(int64_t flag_num, const char *msg);
+extern "C" decltype(GrLine3Cpp) SpriteGrLine3;
+extern "C" decltype(GrArrow3Cpp) SpriteGrArrow3;
+extern "C" decltype(GrRect3Cpp) SpriteGrRect3;
+extern "C" decltype(GrCircle3Cpp) SpriteGrCircle3;
+extern "C" decltype(GrEllipse3Cpp) SpriteGrEllipse3;
+extern "C" decltype(GrRegPoly3Cpp) SpriteGrRegPoly3;
+extern "C" int64_t SpritePopUpColor(const char *header,
+                                    uint8_t allow_transparent,
+                                    uint8_t allow_dft);
+extern "C" int64_t SpritePopUpColorDither(const char *header);
+extern "C" decltype(DCScrnCaptureCpp) SpriteDCScrnCapture;
+extern "C" decltype(GrPeekCpp) SpriteGrPeek;
 
-constexpr int64_t SPT_INS_SCRN_BITMAP = -3, SPT_INS_TRANSPARENT_SCRN_BITMAP = -4,
-                  SPT_ED_MENU = -5, SPT_EXIT = -6;
+constexpr int64_t SPT_MENU = -2, SPT_INS_SCRN_BITMAP = -3,
+                  SPT_INS_TRANSPARENT_SCRN_BITMAP = -4, SPT_ED_MENU = -5,
+                  SPT_EXIT = -6;
 
 static int64_t PopUpSpriteMain(CSprite **_head, int64_t *_cur_elem_num,
                                CDoc *doc, CDocEntry *doc_e)
@@ -83,6 +99,318 @@ static int64_t PopUpSpriteMain(CSprite **_head, int64_t *_cur_elem_num,
   return res;
 }
 
+static constexpr uint64_t sprite_drag =
+    (1ull << MSG_MS_L_UP) | (1ull << MSG_MS_MOVE);
+static constexpr uint64_t sprite_tau = 0x401921FB54442D18;
+static constexpr uint64_t sprite_half_pi = 0x3FF921FB54442D18;
+static constexpr uint64_t sprite_f64_sign = 1ull << 63;
+static constexpr uint32_t COLORROP_NO_ROP0_MASK = 0xFFFF00FF;
+
+struct CSpriteXY
+{
+  int64_t x, y;
+};
+
+static int64_t SMPopUpRange(int64_t lo, int64_t hi, const char *header)
+{
+  auto *doc = DocNewCpp(nullptr, nullptr);
+  if (!doc)
+    return DOCM_CANCEL;
+  DocPrintCpp(doc, header, 0, nullptr);
+  DocPrintCpp(doc, "$LTBLUE$", 0, nullptr);
+  for (int64_t i = lo; i <= hi; ++i) {
+    const uint64_t value[]{uint64_t(i), uint64_t(i)};
+    DocPrintCpp(doc, "$MU,\"%d\",LE=%d$\n", 2, value);
+  }
+  const auto result = PopUpMenuCpp(doc, 0);
+  DocDelCpp(doc);
+  return result;
+}
+
+static void SpriteScrnInit(CDC *dc)
+{
+  const auto &kernel = *SpriteEditorImports();
+  kernel.Refresh(1, false);
+  kernel.DCFill(dc, TRANSPARENT);
+  if (!(dc->flags & DCF_SYMMETRY))
+    return;
+  const auto old_pen_width = dc->thick;
+  const auto old_color = dc->color;
+  dc->flags &= ~DCF_SYMMETRY;
+  dc->thick = 1;
+  const auto xx = (int64_t(dc->sym.sny) * 8192) >> 32;
+  const auto yy = (-int64_t(dc->sym.snx) * 8192) >> 32;
+  constexpr uint32_t colors[]{RED, WHITE, BLACK};
+  for (int64_t i = 0; i < 3; ++i) {
+    dc->color = std::bit_cast<CColorROPU32>(colors[i]);
+    SpriteGrLine3(dc, dc->sym.sx - xx, dc->sym.sy - yy, 0, dc->sym.sx + xx,
+                  dc->sym.sy + yy, 0, 3, i);
+  }
+  dc->flags |= DCF_SYMMETRY;
+  dc->color = old_color;
+  dc->thick = old_pen_width;
+}
+
+template <typename Draw>
+static CSpriteXY SMDrag(CDC *dc, CSpriteXY pt, Draw draw, bool final = true)
+{
+  int64_t msg_code;
+  do {
+    draw(pt);
+    msg_code = GetMsgCpp(&pt.x, &pt.y, sprite_drag, nullptr);
+    SpriteScrnInit(dc);
+  } while (msg_code != MSG_MS_L_UP);
+  if (final)
+    draw(pt);
+  return pt;
+}
+
+static CSprite *SMLineFamily(int64_t type, CDC *dc, CSpriteXY org, CSpriteXY p1,
+                             uint32_t color)
+{
+  const auto flags = dc->flags;
+  const auto thick = dc->thick;
+  const bool symmetry = type == SPT_PLANAR_SYMMETRY;
+  if (symmetry) {
+    dc->flags &= ~DCF_SYMMETRY;
+    dc->thick = 1;
+    color = ROPF_DITHER | (uint32_t(WHITE) << 16) | BLACK;
+  }
+  CSpriteXY lo = p1, hi = p1;
+  const auto end = SMDrag(
+      dc, p1,
+      [&](CSpriteXY p2) {
+        dc->color = std::bit_cast<CColorROPU32>(color & COLORROP_NO_ROP0_MASK);
+        if (type == SPT_RECT) {
+          lo = {p1.x < p2.x ? p1.x : p2.x, p1.y < p2.y ? p1.y : p2.y};
+          hi = {p1.x > p2.x ? p1.x : p2.x, p1.y > p2.y ? p1.y : p2.y};
+          SpriteGrRect3(dc, lo.x, lo.y, 0, hi.x - lo.x, hi.y - lo.y);
+        } else if (type == SPT_ARROW) {
+          SpriteGrArrow3(dc, p1.x, p1.y, 0, p2.x, p2.y, 0, GR_ARROW_WIDTH, 1,
+                         0);
+          hi = p2;
+        } else {
+          SpriteGrLine3(dc, p1.x, p1.y, 0, p2.x, p2.y, 0, 1, 0);
+          hi = p2;
+        }
+      },
+      !symmetry);
+  if (symmetry)
+    hi = end;
+  dc->flags = (flags & DCF_SYMMETRY) | (dc->flags & ~DCF_SYMMETRY);
+  dc->thick = thick;
+  auto *res = SpriteElemAlloc(sizeof(CSpritePtPt));
+  if (res) {
+    res->type = type;
+    res->p.x1 = lo.x - org.x;
+    res->p.y1 = lo.y - org.y;
+    res->pp.x2 = hi.x - org.x;
+    res->pp.y2 = hi.y - org.y;
+  }
+  return res;
+}
+
+static CSprite *SMCircle(CDC *dc, CSpriteXY org, CSpriteXY pt, uint32_t color)
+{
+  int64_t radius = 0;
+  SMDrag(dc, pt, [&](CSpriteXY end) {
+    const auto dx = pt.x - end.x, dy = pt.y - end.y;
+    radius = F64ToI64(
+        SpriteEditorImports()->F64Sqrt(F64FromI64(dx * dx + dy * dy)), 0x0C00);
+    dc->color = std::bit_cast<CColorROPU32>(color & COLORROP_NO_ROP0_MASK);
+    SpriteGrCircle3(dc, pt.x, pt.y, 0, radius, 1, 0, sprite_tau);
+  });
+  auto *res = SpriteElemAlloc(sizeof(CSpritePtRad));
+  if (res) {
+    res->type = SPT_CIRCLE;
+    res->p.x1 = pt.x - org.x;
+    res->p.y1 = pt.y - org.y;
+    res->pr.radius = radius;
+  }
+  return res;
+}
+
+static CSprite *SMEllipse(int64_t type, CDC *dc, CSpriteXY org, CSpriteXY pt,
+                          int64_t sides, uint32_t color)
+{
+  const auto &kernel = *SpriteEditorImports();
+  const bool polygon = type == SPT_POLYGON;
+  CSpriteXY center = pt;
+  int64_t width = 0, height = 0;
+  const auto extents = [&](CSpriteXY p2) {
+    center = {(pt.x + p2.x) >> 1, (pt.y + p2.y) >> 1};
+    width = AbsI64(pt.x - p2.x) >> 1;
+    height = AbsI64(pt.y - p2.y) >> 1;
+  };
+  const auto draw = [&](uint64_t angle) {
+    dc->color = std::bit_cast<CColorROPU32>(color & COLORROP_NO_ROP0_MASK);
+    if (polygon)
+      SpriteGrRegPoly3(dc, center.x, center.y, 0, width, height, sides, angle,
+                       1, 0, sprite_tau);
+    else
+      SpriteGrEllipse3(dc, center.x, center.y, 0, width, height, angle, 1, 0,
+                       sprite_tau);
+  };
+  const auto last = SMDrag(
+      dc, pt,
+      [&](CSpriteXY p2) {
+        extents(p2);
+        draw(0);
+      },
+      false);
+  extents(last);
+
+  const auto arg = [&](CSpriteXY p2) {
+    return kernel.F64Arg(F64FromI64(p2.x - center.x),
+                         F64FromI64(p2.y - center.y));
+  };
+  const bool tall = width < height;
+  auto angle2 = arg(last);
+  if (tall)
+    angle2 = kernel.F64Add(angle2, sprite_half_pi | sprite_f64_sign);
+  uint64_t angle = 0;
+  SMDrag(dc, last, [&](CSpriteXY p2) {
+    angle = kernel.F64Add(arg(p2), angle2 ^ sprite_f64_sign) ^ sprite_f64_sign;
+    if (tall)
+      angle = kernel.F64Add(angle, sprite_half_pi);
+    draw(angle);
+  });
+  auto *res = SpriteElemAlloc(polygon ? sizeof(CSpritePtWHAngSides)
+                                      : sizeof(CSpritePtWHAng));
+  if (res) {
+    res->type = type;
+    res->p.x1 = center.x - org.x;
+    res->p.y1 = center.y - org.y;
+    res->pwha.pwh.width = width;
+    res->pwha.pwh.height = height;
+    auto *data = reinterpret_cast<uint8_t *>(res) + offsetof(CSprite, type);
+    MemCpy(data + offsetof(CSpritePtWHAng, angle), &angle, sizeof(angle));
+    if (polygon)
+      res->pwhas.sides = sides;
+  }
+  return res;
+}
+
+static CSprite *SMPolyLineFamily(int64_t type, CDC *dc, CSpriteXY org,
+                                 CSpriteXY pt, uint32_t color)
+{
+  CSprite head2;
+  head2.next = head2.last = &head2;
+  auto last = pt;
+  int64_t num = 0, msg_code;
+  const auto pen = std::bit_cast<CColorROPU32>(color & COLORROP_NO_ROP0_MASK);
+  do {
+    do {
+      dc->color = pen;
+      if (num)
+        SpriteGrLine3(dc, pt.x, pt.y, 0, last.x, last.y, 0, 1, 0);
+      CSpriteXY next;
+      msg_code = GetMsgCpp(&next.x, &next.y,
+                           sprite_drag | (1ull << MSG_MS_R_UP), nullptr);
+      dc->color = std::bit_cast<CColorROPU32>(uint32_t(TRANSPARENT));
+      if (num)
+        SpriteGrLine3(dc, pt.x, pt.y, 0, last.x, last.y, 0, 1, 0);
+      last = next;
+    } while (msg_code != MSG_MS_L_UP && msg_code != MSG_MS_R_UP);
+    if (msg_code == MSG_MS_L_UP) {
+      dc->color = pen;
+      if (num)
+        SpriteGrLine3(dc, pt.x, pt.y, 0, last.x, last.y, 0, 1, 0);
+      auto *elem = SpriteElemAlloc(sizeof(CSpritePt));
+      if (!elem) {
+        SpriteQueClear(&head2);
+        return nullptr;
+      }
+      elem->type = SPT_PT;
+      elem->p.x1 = last.x - org.x;
+      elem->p.y1 = last.y - org.y;
+      QueIns(*elem, *head2.last);
+      pt = last;
+      ++num;
+    }
+  } while (msg_code != MSG_MS_R_UP);
+
+  const bool line = type == SPT_POLYLINE;
+  const size_t stride = line ? 2 * sizeof(int32_t) : sizeof(CD3I32);
+  auto *res =
+      num > (line ? 1 : 2) && num <= INT32_MAX
+          ? SpriteElemAlloc(sizeof(CSpriteNumU8s) + size_t(num) * stride)
+          : nullptr;
+  if (res) {
+    res->type = type;
+    res->nu.num = num;
+    auto *dst = reinterpret_cast<uint8_t *>(res) + offsetof(CSprite, type) +
+                sizeof(CSpriteNumU8s);
+    for (auto *elem = head2.next; elem != &head2;
+         elem = elem->next, dst += stride) {
+      const CD3I32 p{elem->p.x1, elem->p.y1, 0};
+      MemCpy(dst, &p, stride);
+    }
+  }
+  SpriteQueClear(&head2);
+  return res;
+}
+
+static CSprite *SMPolyPoint(CDC *dc, CSpriteXY org, CSpriteXY pt,
+                            uint32_t color)
+{
+  CSprite head2;
+  head2.next = head2.last = &head2;
+  CDC aux;
+  aux.body = reinterpret_cast<uint8_t *>(&head2);
+  const auto start = pt;
+  dc->color = std::bit_cast<CColorROPU32>(color & COLORROP_NO_ROP0_MASK);
+  int64_t msg_code;
+  do {
+    CSpriteXY next;
+    msg_code = GetMsgCpp(&next.x, &next.y, sprite_drag, nullptr);
+    SpriteGrLine3(dc, pt.x, pt.y, 0, next.x, next.y, 0, 1, 0);
+    if (!SpriteEditorImports()->Line(&aux, pt.x - org.x, pt.y - org.y, 0,
+                                     next.x - org.x, next.y - org.y, 0,
+                                     SpritePolyPtPlot, 1, 0)) {
+      SpriteQueClear(&head2);
+      return nullptr;
+    }
+    pt = next;
+  } while (msg_code != MSG_MS_L_UP);
+  return SpritePolyPtEncode(&head2, start.x - org.x, start.y - org.y);
+}
+
+static void SMTaskTitleSet(CTask *task, int64_t eletype)
+{
+  task->title_src = TTS_CONST;
+  task->border_src = BDS_CONST;
+  if (eletype >= 0) {
+    const char *title = DefineSubCpp(eletype, "ST_SPRITE_ELEM_TYPES");
+    const auto len = StrLen(title);
+    const auto size =
+        len < sizeof(task->task_title) ? len : sizeof(task->task_title) - 1;
+    MemCpy(task->task_title, title, size);
+    task->task_title[size] = 0;
+  }
+}
+
+static CSprite *SMPoint(int64_t type, CSpriteXY org, CSpriteXY pt)
+{
+  auto *elem = SpriteElemAlloc(sizeof(CSpritePt));
+  if (elem) {
+    elem->type = type;
+    elem->p.x1 = pt.x - org.x;
+    elem->p.y1 = pt.y - org.y;
+  }
+  return elem;
+}
+
+static CSprite *SMColor(uint32_t color)
+{
+  auto *elem = SpriteElemAlloc(sizeof(CSpriteColor));
+  if (elem) {
+    elem->type = SPT_COLOR;
+    elem->c.color = color;
+  }
+  return elem;
+}
+
 extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
 {
   auto *doc_ce = reinterpret_cast<CDocEntry *>(doc->cur_entry);
@@ -98,46 +426,226 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
     SpriteQueDel(head);
     return SPE_ABORT;
   }
+  auto *dc = kernel.DCAlias(nullptr, task);
+  if (!dc) {
+    kernel.SettingsPop(task, 0);
+    SpriteQueDel(head);
+    return SPE_ABORT;
+  }
   kernel.AutoComplete(false);
   kernel.Refresh(2, true);
   int64_t cur_elem_num = 0;
   for (auto *elem = head->next; elem != head; elem = elem->next)
     ++cur_elem_num;
-  int64_t xx = (int64_t(doc_ce->base.x) + doc_ce->base.max_col -
-                doc->line_start_col) * FONT_WIDTH;
+  int64_t xx =
+      (int64_t(doc_ce->base.x) + doc_ce->base.max_col - doc->line_start_col) *
+      FONT_WIDTH;
   const int64_t yy = (doc_ce->base.y - doc->top_line_num) * FONT_HEIGHT;
 
-  int64_t res;
+  int64_t eletype = SPT_MENU, sides = 0, res = SPE_EXIT;
   for (;;) {
-    task->win_inhibit =
-        WIG_TASK_DFT - WIF_SELF_FOCUS - WIF_SELF_BORDER - WIF_SELF_GRAB_SCROLL;
-    if (winmgr.fps < std::bit_cast<uint64_t>(10.0))
-      doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
-    MemCpy(task->task_title, settings->task_title, sizeof(task->task_title));
-    task->border_src = settings->border_src;
-    task->title_src = settings->title_src;
-    if (doc_ce->base.tag)
-      xx -= StrLen(doc_ce->base.tag) * FONT_WIDTH;
-    const auto eletype = PopUpSpriteMain(&head, &cur_elem_num, doc, doc_ce);
-    if (doc_ce->base.tag)
-      xx += StrLen(doc_ce->base.tag) * FONT_WIDTH;
-    SpriteEdUpdateCpp(doc, doc_ce, head);
+    CSpriteXY org;
+    uint32_t color;
+    auto *insert_pt = SpriteSetSettings(dc, head, cur_elem_num, xx, yy, &color,
+                                        &org.x, &org.y);
+    org.x += xx;
+    org.y += yy;
+    kernel.DCFill(nullptr, TRANSPARENT);
+    if (eletype == SPT_MENU) {
+      task->win_inhibit = WIG_TASK_DFT - WIF_SELF_FOCUS - WIF_SELF_BORDER -
+                          WIF_SELF_GRAB_SCROLL;
+      if (winmgr.fps < std::bit_cast<uint64_t>(10.0))
+        doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+      MemCpy(task->task_title, settings->task_title, sizeof(task->task_title));
+      task->border_src = settings->border_src;
+      task->title_src = settings->title_src;
+      if (doc_ce->base.tag)
+        xx -= StrLen(doc_ce->base.tag) * FONT_WIDTH;
+      eletype = PopUpSpriteMain(&head, &cur_elem_num, doc, doc_ce);
+      if (doc_ce->base.tag)
+        xx += StrLen(doc_ce->base.tag) * FONT_WIDTH;
+      insert_pt = SpriteSetSettings(dc, head, cur_elem_num, xx, yy, &color,
+                                    &org.x, &org.y);
+      org.x += xx;
+      org.y += yy;
+      SpriteEdUpdateCpp(doc, doc_ce, head);
+      if (eletype == SPT_FLOOD_FILL || eletype == SPT_FLOOD_FILL_NOT)
+        RegOneTimePopUpCpp(0, "$RED$$BK,1$WARNING:$FG$$BK,0$ This is affected "
+                              "by what's underneath\n"
+                              "when it is drawn.  You will probably want to\n"
+                              "convert it to a bitmap.\n\n"
+                              "A tip on artistry you might consider\n"
+                              "is using lines to fill regions because\n"
+                              "brush strokes look cool.\n");
+      if (eletype == SPT_PLANAR_SYMMETRY)
+        RegOneTimePopUpCpp(2, "Right-click to turn-off symmetry.\n");
+      doc_ce->base.de_flags = old_de_flags;
+    }
+    SMTaskTitleSet(task, eletype);
     if (eletype == SPT_ED_MENU) {
-      int64_t x, y;
-      SpriteSetSettings(head, cur_elem_num, &x, &y);
-      task->title_src = TTS_CONST;
-      task->border_src = BDS_CONST;
-      res = SpriteEdCpp(doc, doc_ce, xx + x, yy + y, &head, &cur_elem_num);
+      res = SpriteEdCpp(doc, doc_ce, org.x, org.y, &head, &cur_elem_num);
+      doc_ce->base.de_flags = old_de_flags;
       if (res != SPE_CONT)
         break;
-    } else if (eletype == SPT_EXIT || eletype == DOCM_CANCEL) {
+      eletype = SPT_MENU;
+      continue;
+    }
+    if (eletype == SPT_EXIT || eletype == DOCM_CANCEL) {
       res = eletype == SPT_EXIT ? SPE_EXIT : SPE_ABORT;
       break;
     }
+
+    CSprite *elem = nullptr;
+    switch (eletype) {
+    case SPT_COLOR: {
+      doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+      const auto selected = SpritePopUpColor(nullptr, true, false);
+      if (selected >= 0)
+        elem = SMColor(selected);
+      eletype = SPT_MENU;
+      break;
+    }
+    case SPT_DITHER_COLOR: {
+      doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+      const auto selected = SpritePopUpColorDither(nullptr);
+      if (selected >= 0) {
+        const auto pen = std::bit_cast<CColorROPU32>(uint32_t(selected));
+        elem = SpriteElemAlloc(sizeof(CSpriteDitherColor));
+        if (elem) {
+          elem->type = SPT_DITHER_COLOR;
+          elem->d.dither_color = pen.c0.color | (uint16_t(pen.c1.color) << 8);
+        }
+      }
+      eletype = SPT_MENU;
+      break;
+    }
+    case SPT_THICK: {
+      doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+      const auto selected = SMPopUpRange(1, 16, "Thick\n");
+      if (selected >= 1) {
+        elem = SpriteElemAlloc(sizeof(CSpriteT));
+        if (elem) {
+          elem->type = SPT_THICK;
+          elem->t.thick = selected;
+        }
+      }
+      eletype = SPT_MENU;
+      break;
+    }
+    case SPT_TRANSFORM_ON:
+    case SPT_TRANSFORM_OFF:
+      elem = SpriteElemAlloc(sizeof(CSpriteBase));
+      if (elem)
+        elem->type = eletype;
+      eletype = SPT_MENU;
+      break;
+    case SPT_POLYGON:
+      if (!sides) {
+        doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+        sides = SMPopUpRange(3, 16, "Num of Sides\n");
+        if (sides < 3) {
+          sides = 0;
+          eletype = SPT_MENU;
+        }
+      }
+      break;
+    case SPT_PT:
+    case SPT_LINE:
+    case SPT_ARROW:
+    case SPT_PLANAR_SYMMETRY:
+    case SPT_RECT:
+    case SPT_CIRCLE:
+    case SPT_ELLIPSE:
+    case SPT_POLYPT:
+    case SPT_POLYLINE:
+    case SPT_BSPLINE2:
+    case SPT_BSPLINE3:
+    case SPT_BSPLINE2_CLOSED:
+    case SPT_BSPLINE3_CLOSED:
+    case SPT_FLOOD_FILL:
+    case SPT_FLOOD_FILL_NOT:
+      break;
+    default:
+      eletype = SPT_MENU;
+      break;
+    }
     doc_ce->base.de_flags = old_de_flags;
+
+    if (eletype != SPT_MENU) {
+      SpriteScrnInit(dc);
+      CSpriteXY pt;
+      constexpr uint64_t mask = (1ull << MSG_KEY_DOWN) | (1ull << MSG_MS_R_UP) |
+                                (1ull << MSG_MS_L_DOWN);
+      const auto msg_code = GetMsgCpp(&pt.x, &pt.y, mask, task);
+      if (msg_code == MSG_KEY_DOWN) {
+        if (pt.x == CH_ESC || pt.x == CH_SHIFT_ESC) {
+          res = pt.x == CH_ESC ? SPE_EXIT : SPE_ABORT;
+          break;
+        }
+        if (pt.x == 't')
+          elem = SMColor(TRANSPARENT);
+        else if (pt.x == 'c') {
+          if (auto *screen = SpriteDCScrnCapture(false, nullptr)) {
+            elem = SMColor(SpriteGrPeek(screen, ms.pos.x, ms.pos.y) ^ 15);
+            kernel.DCDel(screen);
+          }
+        }
+      } else if (msg_code == MSG_MS_R_UP) {
+        if (eletype == SPT_PLANAR_SYMMETRY) {
+          elem = SpriteElemAlloc(sizeof(CSpritePtPt));
+          if (elem)
+            elem->type = SPT_PLANAR_SYMMETRY;
+        }
+        eletype = SPT_MENU;
+      } else if (msg_code == MSG_MS_L_DOWN) {
+        switch (eletype) {
+        case SPT_LINE:
+        case SPT_ARROW:
+        case SPT_PLANAR_SYMMETRY:
+        case SPT_RECT:
+          elem = SMLineFamily(eletype, dc, org, pt, color);
+          if (eletype == SPT_PLANAR_SYMMETRY)
+            eletype = SPT_MENU;
+          break;
+        case SPT_CIRCLE:
+          elem = SMCircle(dc, org, pt, color);
+          break;
+        case SPT_ELLIPSE:
+        case SPT_POLYGON:
+          elem = SMEllipse(eletype, dc, org, pt, sides, color);
+          if (eletype == SPT_POLYGON)
+            eletype = SPT_MENU;
+          break;
+        case SPT_PT:
+        case SPT_FLOOD_FILL:
+        case SPT_FLOOD_FILL_NOT:
+          elem = SMPoint(eletype, org, pt);
+          break;
+        case SPT_POLYLINE:
+        case SPT_BSPLINE2:
+        case SPT_BSPLINE3:
+        case SPT_BSPLINE2_CLOSED:
+        case SPT_BSPLINE3_CLOSED:
+          elem = SMPolyLineFamily(eletype, dc, org, pt, color);
+          break;
+        case SPT_POLYPT:
+          elem = SMPolyPoint(dc, org, pt, color);
+          break;
+        }
+      }
+    }
+    if (elem) {
+      QueIns(*elem, *insert_pt->last);
+      SpriteEdUpdateCpp(doc, doc_ce, head);
+      ++cur_elem_num;
+    }
+    if (eletype == SPT_MENU)
+      sides = 0;
   }
+  kernel.DCFill(nullptr, TRANSPARENT);
   kernel.SettingsPop(task, 0);
   doc_ce->base.de_flags = old_de_flags;
+  kernel.DCDel(dc);
   SpriteQueDel(head);
   return res;
 }

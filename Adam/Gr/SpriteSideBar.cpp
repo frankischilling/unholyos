@@ -23,7 +23,7 @@ static CSprite *SpriteSideBar2SpriteQue(CDoc &doc, CSprite *head,
     const auto n = reinterpret_cast<const CDocEntry *>(entry)->left_exp;
     if (n < 0)
       continue;
-    auto *elem = SpriteSetSettings(head, n);
+    auto *elem = SpriteSetSettings(nullptr, head, n);
     if (elem == head)
       continue;
     auto *copy = reinterpret_cast<CSprite *>(kernel.MAllocIdent(elem, mem_task));

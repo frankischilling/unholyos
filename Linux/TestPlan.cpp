@@ -21,6 +21,7 @@ static unsigned Weight(std::string_view target)
       {"test-demo-tic-tac-toe", 90},
       {"test-boot-database-persistent", 80},
       {"test-compiler-failures", 75},
+      {"test-sprite-drawing", 75},
       {"test-boot-storage", 70},
       {"test-dictionary-generator", 65},
       {"test-doc-find", 60},

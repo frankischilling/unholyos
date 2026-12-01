@@ -135,8 +135,10 @@ U0 SpriteMenuProbe(I64 run_num)
       if (run_num==5)
         DocPrint(shape,"Color{RED}; Line{(16,24),(48,24)}; Pt{(90,40)}; "
                        "Ellipse{(116,72):(18,10),0};");
-      else
+      else if (run_num==6)
         DocPrint(shape,"Color{RED}; Line{(16,24),(48,24)}; Pt{(90,40)};");
+      else
+        DocPrint(shape,"Color{RED}; Shift{(4,3)}; Pt{(10,12)};");
       body=Code2Sprite(shape);
       DocDel(shape);
     }
