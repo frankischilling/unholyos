@@ -40,10 +40,10 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/Opt/Boot/DskISORedSea.cpp Adam/Opt/Boot/BootHDIns.cpp Adam/Opt/Boot/BootMHDIns.cpp Adam/MakeAdam.cpp StartOS.cpp MakeHome.cpp
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
-COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm Adam/DolDoc/DocCodeTools.asm Adam/Gr/SpriteCode.asm
+COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm Adam/DolDoc/DocCodeTools.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm
 COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compiler/AsmResolve.cpp Compiler/AsmLib.cpp Compiler/CHash.cpp Compiler/CExcept.cpp Compiler/CMisc.cpp Compiler/Lex.cpp Compiler/LexLib.cpp Compiler/AsmInit.cpp Compiler/KernelRecords.cpp Compiler/AdamRecords.cpp Compiler/RuntimeHeaders.cpp Compiler/PrsLib.cpp \
 	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp Compiler/ODERecords.cpp \
-	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp
+	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o)
 CXX_OBJ := $(CXX_SRC:%.cpp=$(BUILD)/%.o)
 TEST_STARTUP_OBJ := $(BUILD)/Linux/KernelTest/Kernel/KMain.o $(BUILD)/Linux/KernelTest/StartOS.o
@@ -275,6 +275,7 @@ FILE_EDITOR_PROBE := Linux/Fixtures/FileEditorProbe.HC
 STOCK_TOUR := $(wildcard Misc/Tour/*.IN)
 STARTUP_TIPS := Doc/Tips.DD Doc/Customize.DD
 HELP_DOCS := Doc/HelpIndex.DD Doc/AboutTempleOS.DD Doc/Welcome.DD Doc/DemoIndex.DD Doc/CmdLineOverview.DD Doc/Credits.DD Doc/HelpSystem.DD Doc/ODE.DD Doc/FileUtils.DD
+SPRITE_ED_HELP := Doc/SpriteEdText.DD
 AC_STANDBY := Doc/StandBy.DD
 AC_INDEX_PROBE := Linux/Fixtures/ACIndex.TXT
 AC_DICT_PROBE := Linux/Fixtures/DictionaryProbe.HC
@@ -373,6 +374,7 @@ GRAB_MOUSE_TEST_ISO := $(BUILD)/grab-mouse-test.iso
 SPRITE_CODE_DEMO := Demo/Graphics/SpriteText.HC
 SPRITE_CODE_PROBE := Linux/Fixtures/SpriteCodeProbe.HC
 SPRITE_PARSE_PROBE := Linux/Fixtures/SpriteParseProbe.HC
+SPRITE_EDIT_PROBE := Linux/Fixtures/SpriteTextEditProbe.HC
 SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 PROCESSOR_INTRINSIC_PROBE := Linux/Fixtures/ProcessorIntrinsicProbe.HC
@@ -1070,9 +1072,10 @@ $(DOC_SPRITE_MESH_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COM
 $(GRAB_MOUSE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(GRAB_MOUSE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(GRAB_MOUSE_PROBE)
 
-$(SPRITE_CODE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_CODE_DEMO) $(SPRITE_CODE_PROBE) $(SPRITE_PARSE_PROBE)
+$(SPRITE_CODE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_CODE_DEMO) $(SPRITE_CODE_PROBE) $(SPRITE_PARSE_PROBE) $(SPRITE_EDIT_PROBE) $(SPRITE_ED_HELP)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_CODE_PROBE) \
-		--file $(SPRITE_PARSE_PROBE) --file-at $(SPRITE_CODE_DEMO) $(SPRITE_CODE_DEMO)
+		--file $(SPRITE_PARSE_PROBE) --file $(SPRITE_EDIT_PROBE) \
+		--compress-at $(SPRITE_ED_HELP).Z $(SPRITE_ED_HELP) --file-at $(SPRITE_CODE_DEMO) $(SPRITE_CODE_DEMO)
 
 $(WAVEFORM_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(WAVEFORM_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(WAVEFORM_PROBE) --file $(FILE_WRITE_PROBE)
@@ -1086,9 +1089,9 @@ $(MUSIC_PRECISION_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MU
 $(STRINGS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STRINGS_PROBES) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(STRINGS_PROBES) $(FILE_WRITE_PROBE))
 
-DISTRO_MEDIA := $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(GOD_VOCAB) \
+DISTRO_MEDIA := $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(GOD_VOCAB) $(SPRITE_ED_HELP) \
 	$(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(AC_WORDS) $(AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE) $(MULTIPROC_DEMO) $(ODE_TEMPLATE) $(DISK_DEMOS) Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/DemoPoemBwd.DD
-DISTRO_ARGS := $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) $(AC_DICT_ARGS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) --dir Home \
+DISTRO_ARGS := $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) $(AC_DICT_ARGS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) --compress-at $(SPRITE_ED_HELP).Z $(SPRITE_ED_HELP) --dir Home \
 		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(MULTIPROC_DEMO) $(ODE_TEMPLATE) $(DISK_DEMOS),--file-at $(asset) $(asset)) \
 		--file-at Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/Rev.HC \
 		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD

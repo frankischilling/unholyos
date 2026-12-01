@@ -164,7 +164,8 @@ constexpr std::string_view compiler_public_names[]{
     "StreamPrint", "StreamDir", "MemberMetaData", "MemberMetaFind",
     "MemberFind", "U", "Ui", "Un", "Option", "GetOption", "EdRenumAsm",
     "EdCodeTools2", "EdPopUpChSC", "EdCodeTools", "CtrlSliderGet",
-    "TemplateCtrlSlider", "Code2Sprite"};
+    "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
+    "SpriteEdUpdate", "SpriteEdText"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
 constexpr std::string_view compiler_status_name =
     "__unholyos_compiler.CInitStatus";
@@ -429,7 +430,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 102 && data_imports == 39 &&
+  Check(native_imports == 105 && data_imports == 39 &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
             import_names.contains("god") &&
@@ -452,6 +453,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.F64MulBits") &&
             import_names.contains("__unholyos_sysv.F64ToI64") &&
             import_names.contains("__unholyos_sysv.Str2ColorU32Cpp") &&
+            import_names.contains("__unholyos_sysv.PopUpPrintCpp") &&
+            import_names.contains("__unholyos_sysv.Sprite2CodeCpp") &&
+            import_names.contains("__unholyos_sysv.SpriteElemSize") &&
             import_names.contains("dbg") && import_names.contains("sys_semas") &&
             import_names.contains("char_bmp_white_space") &&
             import_names.contains("char_bmp_displayable") &&

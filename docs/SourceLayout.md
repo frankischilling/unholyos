@@ -1446,7 +1446,17 @@ the optional size.
 It rejects an underfilled bitmap before packing it. The reference packer
 copies the full extent declared in the header even when the source supplies
 fewer pixels. The host bootstrap puts the parser in the loaded compiler
-module to fit below the DVD loader. The sprite editor itself remains pending.
+module to fit below the DVD loader.
+
+`SpriteEd.cpp` translates `Sprite2SpriteQue`, `SpriteQue2Sprite`,
+`SpriteEdUpdate`, and `SpriteEdText` from `SpriteEd.HC`. It preserves the
+queue and attachment when the text dialog is canceled. A failed parse opens a
+diagnostic document and returns to the same draft. The in-memory document link
+and Terry A. Davis's `Doc/SpriteEdText.DD` keep the original target and bytes.
+The media builder stores the help document as `Doc/SpriteEdText.DD.Z`.
+It allocates the replacement before releasing the existing attachment.
+The main sprite menu and its
+Ctrl+R entry point remain pending.
 
 ## Directory listing
 

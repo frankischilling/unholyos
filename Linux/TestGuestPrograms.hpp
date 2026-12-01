@@ -240,6 +240,55 @@ inline void CCharacterGraphicsTest::RunPrograms()
     cmd("Free(sprite_parse_body);");
     cmd("Free(sprite_parse_again);");
     std::cout << "Parsed sprite code, round-tripped it, and recovered from an error\n";
+    vm.ResetDeadline(150s);
+    if (reference)
+      upload("Linux/Fixtures/SpriteTextEditProbe.HC", true);
+    else
+      cmd(R"hc(DocClear(,1);ExeFile2("::/SpriteTextEditProbe.HC");0;)hc");
+    const auto open_edit = [&](const char *call) {
+      cmd(call);
+      wait_text("Sprite Edit as Text");
+      wait_text("Click for Help");
+      wait_text("Pt{(4,6)};");
+      key("end");
+    };
+    const auto capture_edit = [&](const char *marker, const char *name,
+                                  const Bytes &expected) {
+      const auto result = addresses(marker, {1, 8, 1});
+      const auto size = ReadPhysical<1>(vm, result[1])[0];
+      Check(size == expected.size() && in_memory(result[0], size),
+            "Invalid edited sprite extent");
+      const auto path = dir / name;
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(result[0]) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + path.string() + R"("}})");
+      Check(FileRead(path) == expected, "Edited sprite attachment bytes differ");
+    };
+    open_edit("SpriteTextEditProbe(1);");
+    type("Pt{(8,13)};");
+    wait_text("Pt{(8,13)};");
+    key("esc");
+    wait_text("EDIT1 1 3 15");
+    capture_edit("EDITB1 ", "sprite-edit-accepted.bin",
+                 {1,4,8,4,0,0,0,6,0,0,0,8,8,0,0,0,13,0,0,0,0});
+
+    open_edit("SpriteTextEditProbe(2);");
+    type("Bogus{};");
+    wait_text("Bogus{};");
+    key("esc");
+    wait_text("sprite element type name at");
+    key("esc");
+    wait([&](const Cells &cells) {
+      const auto text = visible(cells);
+      return text.find("sprite element type name at") == std::string::npos &&
+             text.find("Sprite Edit as Text") != std::string::npos &&
+             text.find("Bogus{};") != std::string::npos;
+    }, "The sprite text editor did not reopen the malformed draft");
+    key("shift-esc");
+    wait_text("EDIT2 0 2 15");
+    capture_edit("EDITB2 ", "sprite-edit-canceled.bin", {1,4,0x88,4,0,0,0,6,0,0,0,0});
+    cmd("Free(edit_sprite_body);");
+    std::cout << "Edited a sprite, reopened a malformed draft, and preserved the canceled attachment\n";
     return;
   }
   if (desktop == CDesktopTest::GrabMouse) {
