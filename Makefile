@@ -43,7 +43,7 @@ GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocPopUpGet.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm
 COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compiler/AsmResolve.cpp Compiler/AsmLib.cpp Compiler/CHash.cpp Compiler/CExcept.cpp Compiler/CMisc.cpp Compiler/Lex.cpp Compiler/LexLib.cpp Compiler/AsmInit.cpp Compiler/KernelRecords.cpp Compiler/AdamRecords.cpp Compiler/RuntimeHeaders.cpp Compiler/PrsLib.cpp \
 	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp Compiler/ODERecords.cpp \
-	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
+	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
 	Adam/Gr/SpriteMain.cpp Adam/Gr/SpriteBitMap.cpp Adam/Gr/SpriteMesh.cpp Adam/Gr/SpriteSideBar.cpp Adam/DolDoc/DocPopUpGet.cpp Adam/DolDoc/DocWidgetWiz.cpp
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o)
 CXX_OBJ := $(CXX_SRC:%.cpp=$(BUILD)/%.o)
@@ -274,6 +274,8 @@ AC_GEN_DISK ?= $(BUILD)/dictionary-generator.img
 INPUT_TRAINING_PROBE := Linux/Fixtures/InputTrainingProbe.HC
 FILE_EDITOR_PROBE := Linux/Fixtures/FileEditorProbe.HC
 STOCK_TOUR := $(wildcard Misc/Tour/*.IN)
+PERSONAL_DOCS := PersonalMenu.DD PersonalNotes.DD
+PERSONAL_DOC_ARGS := $(foreach asset,$(PERSONAL_DOCS),--compress-at $(asset).Z $(asset))
 STARTUP_TIPS := Doc/Tips.DD Doc/Customize.DD
 HELP_DOCS := Doc/HelpIndex.DD Doc/AboutTempleOS.DD Doc/Welcome.DD Doc/DemoIndex.DD Doc/CmdLineOverview.DD Doc/Credits.DD Doc/HelpSystem.DD Doc/ODE.DD Doc/FileUtils.DD
 SPRITE_ED_HELP := $(addprefix Doc/,SpriteEdText.DD SpriteEd.DD SpriteMain.DD SpriteSideBar.DD SpriteBitMap.DD Resource.DD)
@@ -589,7 +591,7 @@ $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp \
+BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp Linux/TestStockOnce.hpp \
 	Linux/TestBootHeap.hpp Linux/TestBootDocs.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDocToTXT.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp Linux/TestSpriteDrawing.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
@@ -687,6 +689,8 @@ $(HOST_MODULE_CPP) $(NATIVE_IMPORT_CPP): $(BUILD)/Linux/Fixtures/%.cpp.o: Linux/
 $(HOST_MODULE_ASM) $(NATIVE_IMPORT_ASM) $(NATIVE_IMPORT_REFERENCE_OBJECT) $(LATE_IMPORT_CONSUMER_OBJECT) $(LATE_IMPORT_PROVIDER_OBJECT) $(LOAD_API_CONSUMER_OBJECT): $(BUILD)/Linux/Fixtures/%.asm.o: Linux/Fixtures/%.asm
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -f elf64 -o $@ $<
+
+$(BUILD)/Adam/DolDoc/DocPutKey.o $(BUILD)/Adam/DolDoc/DocPutKeyDesc.o: Adam/DolDoc/DocPutKey.hpp
 
 $(HOST_MODULE_OBJECT): $(HOST_MODULE_CPP) $(HOST_MODULE_ASM)
 	$(LD) -m elf_x86_64 -r --no-relax --force-group-allocation -o $@ $^
@@ -919,9 +923,9 @@ $(HOME_SYS_TEST_ISO) $(HOME_SYS_ROOT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_T
 		--compress-at HomeSys.HC.Z $(HOME_SYS_PROBE) \
 		$(if $(filter $(HOME_SYS_TEST_ISO),$@),--file-at Home/HomeSys.HC $(HOME_SYS_PROBE))
 
-$(STOCK_ONCE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) Once.HC $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(STOCK_TOUR) $(INPUT_TRAINING_PROBE) $(FILE_EDITOR_PROBE) $(AC_INDEX_PROBE) $(AC_DICT_PROBE) $(AC_WORDS) $(AC_DEFS) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+$(STOCK_ONCE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) Once.HC $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(STOCK_TOUR) $(PERSONAL_DOCS) $(INPUT_TRAINING_PROBE) $(FILE_EDITOR_PROBE) $(AC_INDEX_PROBE) $(AC_DICT_PROBE) $(AC_WORDS) $(AC_DEFS) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) --dir Home --file Once.HC --file $(INPUT_TRAINING_PROBE) --file $(FILE_EDITOR_PROBE) \
-		--compress-at ACIndex.TXT.Z $(AC_INDEX_PROBE) --file $(AC_DICT_PROBE) $(AC_DICT_ARGS) \
+		--compress-at ACIndex.TXT.Z $(AC_INDEX_PROBE) --file $(AC_DICT_PROBE) $(AC_DICT_ARGS) $(PERSONAL_DOC_ARGS) \
 		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(STOCK_TOUR),--file-at $(asset) $(asset))
 
 $(POPUP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(POPUP_PROBE) $(POPUP_DEMO) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
@@ -1092,9 +1096,9 @@ $(MUSIC_PRECISION_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MU
 $(STRINGS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STRINGS_PROBES) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(STRINGS_PROBES) $(FILE_WRITE_PROBE))
 
-DISTRO_MEDIA := $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(GOD_VOCAB) $(SPRITE_ED_HELP) \
+DISTRO_MEDIA := $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(GOD_VOCAB) $(SPRITE_ED_HELP) $(PERSONAL_DOCS) \
 	$(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(AC_WORDS) $(AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE) $(MULTIPROC_DEMO) $(ODE_TEMPLATE) $(DISK_DEMOS) Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/DemoPoemBwd.DD
-DISTRO_ARGS := $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) $(AC_DICT_ARGS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) $(SPRITE_ED_HELP_ARGS) --dir Home \
+DISTRO_ARGS := $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) $(AC_DICT_ARGS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) $(SPRITE_ED_HELP_ARGS) $(PERSONAL_DOC_ARGS) --dir Home \
 		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(MULTIPROC_DEMO) $(ODE_TEMPLATE) $(DISK_DEMOS),--file-at $(asset) $(asset)) \
 		--file-at Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/Rev.HC \
 		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD
@@ -1494,6 +1498,12 @@ test: test-once
 .PHONY: test-stock-once
 test-stock-once: $(STOCK_ONCE_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --stock-once "$(QEMU)" $(STOCK_ONCE_TEST_ISO)
+
+.PHONY: test-personal-menu
+test-personal-menu: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --personal-menu "$(QEMU)" $(TEST_ISO)
+
+test: test-personal-menu
 
 test: test-stock-once
 

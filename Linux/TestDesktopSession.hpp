@@ -6,14 +6,16 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
   if (reference) {
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
+    const bool startup_prompt = desktop == CDesktopTest::SpriteCode ||
+                                desktop == CDesktopTest::PersonalMenu;
     std::this_thread::sleep_for(
-        desktop == CDesktopTest::SpriteCode || desktop == CDesktopTest::HostDisc ||
+        startup_prompt || desktop == CDesktopTest::HostDisc ||
                 desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
                 desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
                 desktop == CDesktopTest::DocMacro || desktop == CDesktopTest::DocFind ||
                 desktop == CDesktopTest::DocUndo || desktop == CDesktopTest::DocRenumAsm
             ? 25s : 12s);
-    if (desktop == CDesktopTest::SpriteCode) {
+    if (startup_prompt) {
       // The install prompt can open behind the other terminal.
       vm.Hmp("mouse_move -220 0");
       std::this_thread::sleep_for(150ms);
@@ -192,6 +194,44 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
           "Startup command ran in multiple terminals");
     snapshot("once-startup");
     std::cout << startup_output << '\n';
+  }
+  if (desktop == CDesktopTest::PersonalMenu) {
+    cmd(R"hc(WinMax;AutoComplete(0);DocClear(,1);"PMMS %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)hc");
+    const auto mouse = addresses("PMMS ", {16, 1, 1});
+    constexpr std::string_view menu_text = "Copy this file to your /Home";
+    key("ctrl-m");
+    wait_text(menu_text);
+    wait_text("Titanium Diamond");
+    snapshot("personal-menu-key");
+    key("shift-esc");
+    const auto home = visible(wait([&](const Cells &cells) {
+      const auto text = visible(cells);
+      return text.find(menu_text) == std::string::npos &&
+             text.find("T:/Home>") != std::string::npos &&
+             text.find(" MENU") != std::string::npos;
+    }, "Personal Menu did not return to the caller"));
+    Check(home.find("Bin Not Found") == std::string::npos,
+          "The Personal Menu is missing embedded sprite data");
+    const auto menu = home.find(" MENU");
+    click_cell(menu + 1, mouse);
+    const auto menu_screen = visible(wait_text("Cd;Dir;"));
+    snapshot("personal-menu-title");
+    const auto macro = menu_screen.find("Cd;Dir;");
+    click_cell(macro + 2, mouse);
+    wait([&](const Cells &cells) {
+      const auto text = visible(cells);
+      return text.find(menu_text) == std::string::npos &&
+             text.find("Directory of T:/Home") != std::string::npos &&
+             text.find("T:/Home>") != std::string::npos;
+    }, "The Personal Menu directory macro did not return to the prompt");
+    snapshot("personal-menu-macro");
+    key("ctrl-shift-m");
+    wait_text("Place your notes or TODO here.");
+    snapshot("personal-notes");
+    key("shift-esc");
+    wait_text("T:/Home>");
+    std::cout << "Opened Personal Menu by key and title, ran its directory macro, then opened Personal Notes\n";
+    return;
   }
   cmd("WinMax;AutoComplete(0);DocClear(,1);");
   if (desktop == CDesktopTest::RebootCall) {
