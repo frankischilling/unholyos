@@ -18,12 +18,3 @@ jobs:
     with:
       compiler: clang++-20
       packages: clang-20
-
-  qemu-clang:
-    needs: suite
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      - run: test "$RESULT" = success
-        env:
-          RESULT: ${{ needs.suite.result }}
