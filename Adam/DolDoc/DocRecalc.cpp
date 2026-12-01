@@ -180,29 +180,33 @@ static uint8_t DocColor(const CDocEntryBase &entry, uint8_t text)
   return (text & 0xF0) | ink;
 }
 
+[[gnu::noinline]] static int64_t DocCursorOrigin(int64_t origin, int64_t cursor,
+                                                 int64_t min, int64_t max,
+                                                 int64_t width, int64_t scroll)
+{
+  scroll /= 8;
+  origin -= scroll;
+  const auto last_origin = max - width + 1;
+  if (origin > last_origin)
+    origin = last_origin;
+  if (origin < min)
+    origin = min;
+  const auto cursor_origin = cursor - width + 1;
+  if (origin < cursor_origin)
+    origin = cursor_origin;
+  if (cursor < origin)
+    origin = cursor;
+  return origin + scroll;
+}
+
 static void DocRecalcCursor(CDoc &doc, const CTask &task, bool screen)
 {
-  const int64_t sx = screen ? 0 : task.scroll_x / 8;
-  const int64_t sy = screen ? 0 : task.scroll_y / 8;
-  int64_t x0 = doc.line_start_col - sx, y0 = doc.top_line_num - sy;
-  if (x0 + task.win_width - 1 > doc.max_x)
-    x0 = doc.max_x - task.win_width + 1;
-  if (x0 < doc.min_x)
-    x0 = doc.min_x;
-  if (doc.x - x0 >= task.win_width)
-    x0 = doc.x - task.win_width + 1;
-  if (doc.x < x0)
-    x0 = doc.x;
-  if (y0 + task.win_height - 1 > doc.max_y)
-    y0 = doc.max_y - task.win_height + 1;
-  if (y0 < doc.min_y)
-    y0 = doc.min_y;
-  if (doc.y - y0 >= task.win_height)
-    y0 = doc.y - task.win_height + 1;
-  if (doc.y < y0)
-    y0 = doc.y;
-  doc.line_start_col = x0 + sx;
-  doc.top_line_num = y0 + sy;
+  doc.line_start_col =
+      DocCursorOrigin(doc.line_start_col, doc.x, doc.min_x, doc.max_x,
+                      task.win_width, screen ? 0 : task.scroll_x);
+  doc.top_line_num =
+      DocCursorOrigin(doc.top_line_num, doc.y, doc.min_y, doc.max_y,
+                      task.win_height, screen ? 0 : task.scroll_y);
 }
 
 static void DocScreenCursor(const CDoc &doc, const CTask &task)
@@ -282,6 +286,19 @@ static void DocRefreshTag(CDoc &doc, CDocEntryBase &entry)
     if (doc.cur_col >= len)
       doc.cur_col = len ? len - 1 : 0;
   }
+}
+
+[[gnu::noinline]] static uint32_t DocMaxCol(const CDocEntryBase &entry,
+                                            uint8_t type, uint32_t len)
+{
+  if (type == DOCT_TEXT || type == DOCT_DATA)
+    return len;
+  if (type == DOCT_SPRITE) {
+    if (entry.de_flags & (DOCEF_TREE | DOCEF_LST))
+      return 1;
+    return entry.de_flags & DOCEF_TAG ? len : 0;
+  }
+  return entry.tag ? entry.min_col + 1 : 0;
 }
 
 bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
@@ -459,21 +476,14 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         (entry->type & 0xFFFFFF00u) | format |
         ((uint32_t(settings.shifted_x) & 31) << 16) |
         ((uint32_t(settings.shifted_y) & 31) << 21);
-    const bool sprite = type == DOCT_SPRITE;
-    if (sprite)
-      entry->max_col = entry->de_flags & (DOCEF_TREE | DOCEF_LST) ? 1
-                       : entry->de_flags & DOCEF_TAG              ? len
-                                                                  : 0;
-    else
-      entry->max_col = type == DOCT_TEXT || type == DOCT_DATA ? len
-                       : entry->tag ? entry->min_col + 1
-                                    : 0;
+    entry->max_col = DocMaxCol(*entry, type, len);
     const bool newline = type == DOCT_NEW_LINE || type == DOCT_SOFT_NEW_LINE;
     auto tab_width = ((x + 8) & ~7) - x;
     const bool draw_entry = screen && !(entry->de_flags & DOCEF_DONT_DRAW);
     const bool find_entry =
         find_cursor && !(entry->de_flags & DOCEF_NO_CLICK_ON) &&
         (!(doc.flags & DOCF_FORM) || DocFormEntry(*entry));
+    const bool sprite = type == DOCT_SPRITE;
     const bool border = task && (entry->de_flags & DOCEF_BORDER_PLOT) &&
                         !(task->display_flags & DISPLAYF_NO_BORDER);
     const auto col = x - x0, row = y - y0;
