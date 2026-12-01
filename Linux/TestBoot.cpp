@@ -139,8 +139,13 @@ int main(int argc, char **argv)
   }
   if ((argc == 4 || argc == 5) && mode == "--stock-once")
     return TestStockOnce(argc, argv);
+  if ((argc == 4 || argc == 5) &&
+      (mode == "--tour-basics" || mode == "--tour-basics-reference"))
+    return TestStockDesktop(argc, argv, mode.ends_with("-reference"),
+                            CDesktopTest::TourBasics);
   if (mode == "--personal-menu" || mode == "--personal-menu-reference")
-    return TestPersonalMenu(argc, argv, mode.ends_with("-reference"));
+    return TestStockDesktop(argc, argv, mode.ends_with("-reference"),
+                            CDesktopTest::PersonalMenu);
   if ((argc == 4 || argc == 5) &&
       (mode == "--reboot" || mode == "--reboot-reference")) {
     const bool reference = mode.ends_with("-reference");
@@ -1860,6 +1865,7 @@ int main(int argc, char **argv)
               << " --mixed-chain[-reference] qemu image.iso [capture-dir]\n"
               << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
               << " --stock-once qemu image.iso [capture-dir]\n"
+              << " --tour-basics[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-order[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-listing[-reference] qemu image.iso [capture-dir]\n"

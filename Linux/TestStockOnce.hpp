@@ -44,11 +44,11 @@ static int TestStockOnce(int argc, char **argv)
   }
 }
 
-static int TestPersonalMenu(int argc, char **argv, bool reference)
+static int TestStockDesktop(int argc, char **argv, bool reference, CDesktopTest desktop)
 {
   if (argc != 4 && argc != 5)
     return 1;
-  char path[] = "/tmp/unholyos-personal-menu-XXXXXX";
+  char path[] = "/tmp/unholyos-stock-desktop-XXXXXX";
   if (argc == 4 && !mkdtemp(path))
     return 1;
   const fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
@@ -60,7 +60,7 @@ static int TestPersonalMenu(int argc, char **argv, bool reference)
     DriveCharacterGraphics(vm, dir, boot, reference, false, false, false,
                            false, false, false, false, false, {}, {},
                            0x20000000, {}, CStockStartup::None,
-                           CDesktopTest::PersonalMenu);
+                           desktop);
     vm.Quit();
     if (argc == 4)
       fs::remove_all(dir);

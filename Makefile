@@ -1504,6 +1504,12 @@ test: test-once
 test-stock-once: $(STOCK_ONCE_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --stock-once "$(QEMU)" $(STOCK_ONCE_TEST_ISO)
 
+.PHONY: test-tour-basics
+test-tour-basics: $(STOCK_ONCE_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --tour-basics "$(QEMU)" $(STOCK_ONCE_TEST_ISO)
+
+test: test-tour-basics
+
 .PHONY: test-personal-menu
 test-personal-menu: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --personal-menu "$(QEMU)" $(TEST_ISO)

@@ -5585,6 +5585,19 @@ build/Linux/TestBoot --doc-plain-toggle-reference qemu-system-x86_64 \
 The harness uses `build/doc-plain-toggle-test.iso` or the pinned DVD
 with QEMU 8.2.2, a PC machine, one `qemu64` CPU, 512 MiB, and CD boot.
 
+`make test-tour-basics` drives Terry A. Davis's unchanged second
+tour chapter on `build/stock-once-test.iso`. It opens Personal Menu,
+follows the chapter's keyboard sequence, checks the raw DolDoc link
+markup after Ctrl+T, and returns from the tour to the home prompt.
+The same chapter passed under GCC, Clang, and the pinned DVD with
+the same QEMU settings.
+
+```sh
+make -j8 test-tour-basics
+build/Linux/TestBoot --tour-basics-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/tour-basics-reference
+```
+
 ## Extern conversion during ahead-of-time compilation
 
 `ExternImportOption.PRJ` enables `OPTf_EXTERNS_TO_IMPORTS` around both
