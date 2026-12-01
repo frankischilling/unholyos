@@ -10,12 +10,23 @@ extern "C" void FMSettingsPop(CTask *task, int64_t flags);
 extern "C" CMenu *FMMenuFilePush(const char *name);
 extern "C" void FMMenuPop();
 extern "C" void FMWinZBufUpdate();
+extern "C" void FMRefresh(int64_t count, uint8_t force);
 extern "C" void FMEd(const char *name, int64_t flags);
 extern "C" void FMPlain(const char *name, int64_t flags);
 extern "C" void FMAdamFile(const char *name, bool warn_ext);
 extern "C" void FMPopUpFile(const char *name, bool warn_ext, CTask *parent,
                               CTask **popup);
 extern "C" uint64_t FMCd(const char *name, uint8_t make_dirs);
+extern "C" uint64_t FMDocForm(uint8_t *data, const char *class_name,
+                                 int64_t dof_flags, const char *header,
+                                 const char *footer);
+extern "C" uint64_t FMSilent(uint8_t val);
+extern "C" uint64_t FMMove(const char *src, const char *dst);
+extern "C" int64_t FMCopyTree(const char *src, const char *dst, uint8_t no_mask);
+extern "C" int64_t FMDelTree(const char *name, const char *flags);
+extern "C" uint64_t FMDel(const char *name, uint8_t mask, uint8_t dir, uint8_t print);
+extern "C" uint64_t FMDirMk(const char *name, int64_t entry_cnt);
+extern "C" uint64_t FMPopUpCancelOk(const char *header, const char *footer);
 extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
                               CTask *task);
 
@@ -54,6 +65,76 @@ static CDirEntry *Cd2DirEntry(CDirEntry *entry, const char *abs_name)
   return nullptr;
 }
 
+struct CFMUncollapsedLst
+{
+  CFMUncollapsedLst *next;
+  const char *name;
+};
+
+static CDirEntry *FMEntry(CDocEntryBase &entry)
+{
+  if (entry.Type() == DOCT_TREE || entry.Type() == DOCT_MENU_VAL)
+    return reinterpret_cast<CDirEntry *>(entry.user_data);
+  return nullptr;
+}
+
+static CFMUncollapsedLst *FMCollectUncollapsedLst(CDoc &doc)
+{
+  CFMUncollapsedLst *res = nullptr;
+  for (auto *entry = doc.head.next; entry != &doc.head; entry = entry->next) {
+    if (entry->Type() != DOCT_TREE || (entry->de_flags & DOCEF_CHECKED_COLLAPSED))
+      continue;
+    if (auto *dir = FMEntry(*entry)) {
+      auto *node = reinterpret_cast<CFMUncollapsedLst *>(
+          MAlloc(sizeof(CFMUncollapsedLst), CurrentTask()->data_heap));
+      if (!node)
+        break;
+      node->name = dir->full_name;
+      node->next = res;
+      res = node;
+    }
+  }
+  return res;
+}
+
+static void FMMarkUncollapsed(CDoc &doc, CFMUncollapsedLst *list,
+                               const char *cur_entry, const char *next_entry)
+{
+  for (auto *entry = doc.head.next; entry != &doc.head; entry = entry->next) {
+    auto *dir = FMEntry(*entry);
+    if (!dir)
+      continue;
+    const auto length = StrLen(dir->full_name);
+    if (entry->Type() == DOCT_TREE)
+      for (auto *node = list; node; node = node->next)
+        if (StrLen(node->name) == length &&
+            !StrNCmpCpp(node->name, dir->full_name, length)) {
+          entry->de_flags &= ~DOCEF_CHECKED_COLLAPSED;
+          break;
+        }
+    if (cur_entry) {
+      const char *match = cur_entry;
+      if (StrNCmpCpp(cur_entry, dir->full_name, length))
+        match = next_entry;
+      if (match && !StrNCmpCpp(match, dir->full_name, length)) {
+        doc.cur_entry = entry;
+        doc.cur_col = entry->min_col;
+        if (StrLen(match) == length)
+          cur_entry = nullptr;
+      }
+    }
+  }
+}
+
+static void FMDelUncollapsedLst(CFMUncollapsedLst *list)
+{
+  while (list) {
+    auto *next = list->next;
+    Free(list);
+    list = next;
+  }
+}
+
 static void FMRebuildDocDrv(uint8_t drv_let, CDoc &doc, CDirEntry *&head, bool init)
 {
   auto *heap = CurrentTask()->data_heap;
@@ -84,13 +165,13 @@ static void FMRebuildDocDrv(uint8_t drv_let, CDoc &doc, CDirEntry *&head, bool i
   DocPrintCpp(&doc, "$ID,-2$", 0, nullptr);
 }
 
-static CDoc *FMRebuildDoc(CDirEntry *&head, int64_t mode)
+static CDoc *FMRebuildDoc(CDirEntry *&head, int64_t mode, CDoc *parent_doc)
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
     return nullptr;
   doc->desc = 0x6E614D656C6946; // FileMan
-  doc->parent_doc = DocPut();
+  doc->parent_doc = parent_doc;
   doc->flags |= DOCF_FORM;
   if (mode == FM_NORMAL)
     DocPrintCpp(doc, "$PURPLE$File Manager\n\n"
@@ -119,6 +200,104 @@ static CDoc *FMRebuildDoc(CDirEntry *&head, int64_t mode)
   return doc;
 }
 
+static void FMRebuildDoc(CDoc *&doc, CDirEntry *&head, int64_t mode)
+{
+  const bool unlock = DocLock(*doc);
+  auto *cur = doc->cur_entry;
+  auto *entry = FMEntry(*cur);
+  const char *next_name = nullptr;
+  if (cur != &doc->head)
+    for (auto *next = cur->next; next != &doc->head; next = next->next) {
+      auto *candidate = FMEntry(*next);
+      if (!candidate)
+        continue;
+      auto *parent = candidate->parent;
+      while (parent && parent != entry)
+        parent = parent->parent;
+      if (!parent) {
+        next_name = candidate->full_name;
+        break;
+      }
+    }
+  auto *list = FMCollectUncollapsedLst(*doc);
+  CDirEntry *new_head = nullptr;
+  auto *next_doc = FMRebuildDoc(new_head, mode, doc->parent_doc);
+  if (next_doc)
+    FMMarkUncollapsed(*next_doc, list, entry ? entry->full_name : nullptr, next_name);
+  FMDelUncollapsedLst(list);
+  if (unlock)
+    DocUnlock(*doc);
+  if (!next_doc)
+    return;
+
+  DocCenterCpp(next_doc, RECALCt_NORMAL);
+  auto *task = CurrentTask();
+  task->put_doc = task->display_doc = nullptr;
+  FMRefresh(1, false);
+  DocDelCpp(doc);
+  FMDirTreeDel(head);
+  doc = next_doc;
+  head = new_head;
+  task->put_doc = task->display_doc = doc;
+  FMWinZBufUpdate();
+}
+
+static void FMRename(CDirEntry &entry, uint8_t type)
+{
+  auto *parent = entry.parent;
+  if (!parent || !FMCd(parent->full_name, false))
+    return;
+  CEdFileName fn;
+  MemSet(&fn, 0, sizeof(fn));
+  const auto length = StrLen(entry.name);
+  if (length >= sizeof(fn.name))
+    return;
+  MemCpy(fn.name, entry.name, length + 1);
+  if (!FMDocForm(reinterpret_cast<uint8_t *>(&fn), "CEdFileName", 0,
+                 nullptr, nullptr))
+    return;
+  if (type == DOCT_MENU_VAL) {
+    FMSilent(true);
+    FMMove(entry.name, fn.name);
+    FMSilent(false);
+  } else if (StrLen(fn.name) != length || StrNCmpCpp(entry.name, fn.name, length)) {
+    FMSilent(true);
+    if (FMCopyTree(entry.name, fn.name, true))
+      FMDelTree(entry.name, nullptr);
+    FMSilent(false);
+  }
+}
+
+static void FMMkDir(CDirEntry &entry, uint8_t type)
+{
+  auto *parent = type == DOCT_TREE ? &entry : entry.parent;
+  if (!parent || !FMCd(parent->full_name, false))
+    return;
+  CEdFileName fn;
+  MemSet(&fn, 0, sizeof(fn));
+  if (FMDocForm(reinterpret_cast<uint8_t *>(&fn), "CEdFileName", 0,
+                nullptr, nullptr)) {
+    FMSilent(true);
+    FMDirMk(fn.name, 0);
+    FMSilent(false);
+  }
+}
+
+static void FMDelete(CDirEntry &entry, uint8_t type)
+{
+  const uint64_t arg = reinterpret_cast<uintptr_t>(entry.full_name);
+  FMSilent(true);
+  auto *text = MStrPrintCpp("Delete: %s", 1, &arg);
+  if (text && FMPopUpCancelOk(text, nullptr)) {
+    if (type == DOCT_TREE)
+      FMDelTree(entry.full_name, nullptr);
+    else
+      FMDel(entry.full_name, false, false, true);
+  }
+  Free(text);
+  FMSilent(false);
+}
+
 extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
 {
   auto *task = CurrentTask();
@@ -128,7 +307,7 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
   auto *settings = FMSettingsPush(nullptr, 0);
   auto *menu = FMMenuFilePush("::/Doc/FileMgrPullDown.DD");
   CDirEntry *head = nullptr;
-  auto *doc = FMRebuildDoc(head, mode);
+  auto *doc = FMRebuildDoc(head, mode, DocPut());
   char *res = nullptr;
   if (doc) {
     if (old_cur_dir) {
@@ -155,8 +334,7 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
       const bool unlock = DocLock(*doc);
       auto *cur = doc->cur_entry;
       const auto type = cur->Type();
-      auto *entry = type == DOCT_TREE || type == DOCT_MENU_VAL
-                        ? reinterpret_cast<CDirEntry *>(cur->user_data) : nullptr;
+      auto *entry = FMEntry(*cur);
       if (msg == MSG_KEY_DOWN && (arg1 == CH_ESC || arg1 == CH_SHIFT_ESC)) {
         if (arg1 == CH_ESC && entry) {
           if (mode == FM_PICK_FILE && type == DOCT_MENU_VAL)
@@ -174,7 +352,22 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
       }
       if (unlock)
         DocUnlock(*doc);
-      if (entry && type == DOCT_MENU_VAL &&
+      constexpr int64_t CH_CTRLY = 0x19;
+      if (msg == MSG_KEY_DOWN && uint8_t(arg2) == SC_DELETE &&
+          !(arg2 & (SCF_SHIFT | SCF_CTRL)))
+        arg1 = CH_CTRLY;
+      if (msg == MSG_KEY_DOWN && !(arg2 & SCF_ALT) &&
+          (arg1 == 'r' || arg1 == 'd' || arg1 == CH_CTRLY)) {
+        if (entry) {
+          if (arg1 == 'r')
+            FMRename(*entry, type);
+          else if (arg1 == 'd')
+            FMMkDir(*entry, type);
+          else
+            FMDelete(*entry, type);
+        }
+        FMRebuildDoc(doc, head, mode);
+      } else if (entry && type == DOCT_MENU_VAL &&
           (msg == MSG_MS_L_UP || arg1 == ' ')) {
         FMEd(entry->full_name, 0);
       } else if (entry && type == DOCT_MENU_VAL && arg1 == CH_SHIFT_SPACE) {

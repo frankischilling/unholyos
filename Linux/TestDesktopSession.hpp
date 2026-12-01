@@ -1404,4 +1404,81 @@ inline void CCharacterGraphicsTest::RunFileManager()
   cmd("OK\\n\";");
   wait_text("CancelOK ");
   std::cout << "F4 inserted a filename, Shift-F4 inserted a directory, and cancel kept the input\n";
+
+  enter_setup(R"("FMMS %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse = addresses("FMMS ", {16, 1, 1});
+  const auto open_manager = [&] {
+    enter_setup("FileMgr;0;");
+    wait_text("File Manager");
+  };
+  const auto close_manager = [&] {
+    key("shift-esc");
+    wait([&](const Cells &cells) {
+      const auto text = visible(cells);
+      return text.find("File Manager") == std::string::npos &&
+             text.find("B:/Pick>") != std::string::npos;
+    }, "File Manager did not restore the working directory and prompt");
+  };
+  const auto wait_entry = [&](std::string_view name) {
+    wait([&](const Cells &cells) {
+      const auto text = visible(cells);
+      return text.find("File Manager") != std::string::npos &&
+             text.find("FileName:") == std::string::npos &&
+             text.find(name) != std::string::npos;
+    }, "The refreshed directory tree is missing the changed entry");
+  };
+  open_manager();
+  key("d");
+  wait_text("FileName:");
+  type("Made");
+  wait_text("FileName:Made");
+  key("esc");
+  wait_entry("Made");
+  snapshot("file-manager-mkdir");
+  close_manager();
+
+  open_manager();
+  key("down");
+  key("down");
+  key("r");
+  constexpr std::string_view old_name = "FileName:Choice.HC";
+  const auto rename = visible(wait_text(old_name));
+  click_cell(rename.find(old_name) + old_name.find(".HC") - 1, mouse);
+  key("shift-x");
+  wait_text("FileName:ChoicX.HC");
+  key("esc");
+  wait_entry("ChoicX.HC");
+  snapshot("file-manager-rename");
+  close_manager();
+
+  open_manager();
+  key("down");
+  key("down");
+  key("delete");
+  wait_text("Delete: B:/Pick/ChoicX.HC");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find("Delete: B:/Pick/ChoicX.HC") == std::string::npos &&
+           text.find("File Manager") != std::string::npos &&
+           text.find("ChoicX.HC") != std::string::npos;
+  }, "Cancelling the deletion did not keep the file");
+  key("delete");
+  wait_text("Delete: B:/Pick/ChoicX.HC");
+  const auto yes = visible(wait_text("OKAY"));
+  click_cell(yes.find("OKAY"), mouse);
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find("File Manager") != std::string::npos &&
+           text.find("ChoicX.HC") == std::string::npos;
+  }, "The deleted file remained in the directory tree");
+  close_manager();
+  enter_setup(R"("FM mkdir %d\n",IsDir("Made");)");
+  wait_text("FM mkdir 1");
+  enter_setup(R"("FM old %d\n",FileFind("Choice.HC")==NULL;)");
+  wait_text("FM old 1");
+  enter_setup(R"("FM deleted %d\n",FileFind("ChoicX.HC")==NULL;)");
+  wait_text("FM deleted 1");
+  snapshot("file-manager-after-delete");
+  std::cout << "File Manager created a directory, renamed a file, and confirmed a deletion\n";
 }
