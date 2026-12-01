@@ -3,11 +3,38 @@
 Build on Linux with GNU Make, a C++20 compiler with an x86-64 ELF target, GNU binutils, and NASM. Use QEMU to run the disc. On Windows, run the build in Ubuntu under WSL and use native QEMU to open the VM window.
 
 ```sh
-make -j4 --output-sync=target test
+make -j4 --output-sync=target all
 qemu-system-x86_64 -machine pc -cpu qemu64 -m 512 -boot d -cdrom build/unholyos.iso -serial stdio
 ```
 
-The C++20 host tools build the RedSea image and check it against the kernel built by Make. The test starts fresh PC VMs with 512 MiB, 3 GiB, and 4.5 GiB of RAM. It checks the RedSea boot records, the BIOS handoff, the long-mode registers, the code and data pools, the bootstrap CPU record, Adam's heap and stack, the 32-bit device ranges, the 4 GiB uncached alias, the second-stage interrupt gates, PIT ticks, and the 640×480 framebuffer. It checks PCI reads and boot clock setup on PC, Q35, and PC with HPET disabled. On PC, the guest mounts the DVD, locates `/0000Boot/0000Kernel.BIN.C`, and reports the file's checksum. The test checks the checksum against the build and runs with the DVD attached to either unit on the secondary IDE channel. When Q35 boots from its default AHCI controller, the kernel reports that it could not mount the DVD. With Clang installed, select it with `Makefile` overrides `CXX=clang++ HOSTCXX=clang++`. The window displays `UnholyOS kernel entered in 64-bit mode`.
+The distribution DVD boots a kernel without the guest test probes.
+`make test-distro-boot` starts the distribution DVD and hard-drive image
+in fresh PC VMs and runs an expression at the HolyC prompt. It saves
+serial logs and terminal captures in `build/distro-dvd-boot/` and
+`build/distro-hd-boot/`.
+Use the same PC settings and terminal command on the stock TempleOS
+DVD with the reference runner.
+
+```sh
+build/Linux/TestBoot --distro-boot-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/distro-dvd-reference
+```
+
+`make -j4 --output-sync=target test` runs the full suite. Detailed boot
+checks use `build/unholyos-test.iso` and its instrumented kernel. The C++20
+host tools build the RedSea image and check it against the kernel built
+by Make. The test starts fresh PC VMs with 512 MiB, 3 GiB, and 4.5 GiB of
+RAM. It checks the RedSea boot records, the BIOS handoff, the long-mode
+registers, the code and data pools, the bootstrap CPU record, Adam's heap
+and stack, the 32-bit device ranges, the 4 GiB uncached alias, the
+second-stage interrupt gates, PIT ticks, and the 640×480 framebuffer.
+It checks PCI reads and boot clock setup on PC, Q35, and PC with HPET
+disabled. On PC, the guest mounts the DVD, locates
+`/0000Boot/0000Kernel.BIN.C`, and reports the file's checksum. The test checks
+that checksum against the build and runs with the DVD attached to either
+unit on the secondary IDE channel. When Q35 boots from its default AHCI
+controller, the kernel cannot mount the DVD. Select Clang with
+`CXX=clang++ HOSTCXX=clang++`.
 
 `make test` also builds `build/unholyos-startup-test.iso` with the original `StartOS.HC.Z`, compiler fixtures, and eleven TOSB module fixtures. The guest asks for `/StartOS.HC` through `FileRead` and reports the length and checksum of the expanded bytes. At 512 MiB, 3 GiB, and 4.5 GiB, the test scans the lexer fixtures, compiles and runs scalar HolyC expressions and functions, compiles and runs the original `Demo/Print.HC` from source, and runs the compiled modules from the RedSea DVD. `build/unholyos.iso` is the standard boot image.
 

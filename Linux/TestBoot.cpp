@@ -37,6 +37,10 @@
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if (argc == 5 && (mode == "--distro-boot" || mode == "--distro-hd-boot" ||
+                   mode == "--distro-boot-reference"))
+    return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),
+                           mode == "--distro-hd-boot", mode.ends_with("-reference"));
   if ((argc==4 || argc==5) && (mode=="--file-diff" || mode=="--file-diff-reference"))
     return TestFileDiff(argc,argv,mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&

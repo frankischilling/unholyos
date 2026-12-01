@@ -1,5 +1,54 @@
 #pragma once
 
+#include "../Adam/Gr/GrGlbls.hpp"
+
+static int TestDistroBoot(const char *qemu, const fs::path &media,
+                          const fs::path &dir, bool hard_drive, bool reference)
+{
+  try {
+    fs::create_directories(dir);
+    CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
+                hard_drive ? media : fs::path{}, false, reference);
+    vm.Connect();
+    if (hard_drive)
+      ChooseHDBoot(vm, dir);
+    const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
+    CCharacterGraphicsTest test{
+        .vm = vm, .dir = dir, .boot = boot,
+        .reference = reference, .tic = false, .breaks = false,
+        .screen_capture = false, .spline = false, .flood_fill = false,
+        .blot = false, .sprite_flood = false, .music_demo = false,
+        .text_probes = {}, .module_files = {}, .memory_limit = 0x20000000,
+        .startup_output = {}, .stock = CStockStartup::None,
+        .desktop = CDesktopTest::None};
+    if (reference) {
+      test.RunDesktop();
+    } else {
+      Check(boot.find("UnholyOS: PS/2 heap FIFOs") == std::string::npos &&
+                boot.find("UnholyOS: text base") == std::string::npos,
+            "Distribution kernel ran fixture instrumentation");
+      const auto symbols = ReadBootSymbols(vm);
+      test.base = ReadPhysical<1>(
+          vm, symbols.exports.at("gr") + offsetof(CGrGlbls, text_base))[0];
+      Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
+            "Invalid distribution graphics text layer");
+    }
+    test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
+    test.cmd(R"("Distro boot %d\n",6*7;)");
+    const auto terminal = test.visible(test.wait_text("Distro boot 42"));
+    std::ofstream(dir / "distro-terminal.txt") << terminal;
+    test.snapshot("distro-terminal");
+    vm.Quit();
+    std::cout << (reference ? "TempleOS" : "UnholyOS") << " distribution "
+              << (hard_drive ? "hard drive" : "DVD")
+              << " boot reached the HolyC prompt and returned 42\n";
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
+    return 1;
+  }
+}
+
 static void VerifyGuestISO(const char *qemu, CMonitor &vm,
                            const fs::path &dir, const fs::path &source,
                            const fs::path &kernel, const char *memory,
