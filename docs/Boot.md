@@ -1408,7 +1408,8 @@ command through `XTalk`. It checks the return pointer and the resulting
 terminal output, then opens fresh terminals with plain `User;`,
 Ctrl-Alt-T, and Ctrl-Alt-Escape. A final launch calls a `UserStartUp`
 function defined in Adam. Each terminal accepts a command and reports
-its own `Fs`.
+its own `Fs`. The last terminal also defines its own `SrvStartUp` and
+checks that `PopUpPrint` inherits the hook and returns its job result.
 
 ```sh
 make -j4 test-user-terminal
@@ -1419,6 +1420,13 @@ build/Linux/TestBoot --user-terminal-reference qemu-system-x86_64 \
 ```
 
 Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
+
+`make test-home-startup` boots two test discs. The first includes both
+`Home/HomeSys.HC` and a compressed root `HomeSys.HC.Z`. The second
+includes the root file alone. The same HolyC fixture reports the
+starting hook namespace, the selected script directory, both hook
+calls, and the servant's job result. The host also checks Adam's
+working directory after `MakeHome` returns.
 
 ## Extended ASCII chooser
 

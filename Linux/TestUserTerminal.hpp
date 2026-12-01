@@ -1084,3 +1084,59 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   key("q");
   std::cout << "Scrollbar thumbs and wheel scrolled the terminal document\n";
 }
+
+static int TestUserTask(int argc, char **argv, std::string_view mode)
+{
+  char path[] = "/tmp/unholyos-user-task-XXXXXX";
+  if (argc == 4 && !mkdtemp(path))
+    return 1;
+  const fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
+  try {
+    fs::create_directories(dir);
+    CMonitor vm(argv[2], argv[3], dir, "pc", "512", false);
+    vm.Connect();
+    const auto output = vm.Boot(dir / "serial.log");
+    if (mode == "--digits")
+      DriveDigits(vm, dir, output);
+    else if (mode == "--user-task")
+      DriveUserTask(vm, dir, output);
+    else {
+      const auto expected = mode == "--home-startup-root"
+                                ? "HomeSys T:/ 1 1 42 1 0\n"
+                                : "HomeSys T:/Home 1 1 42 1 0\n";
+      if (output.find(expected) == std::string::npos) {
+        std::this_thread::sleep_for(150ms);
+        std::smatch match;
+        if (std::regex_search(output, match, std::regex(R"(text base (0x[0-9a-f]+))"))) {
+          const auto capture = dir / "home-startup-text.bin";
+          vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                     std::to_string(std::stoull(match[1].str(), nullptr, 16)) +
+                     R"(,"size":19200,"filename":")" + capture.string() + R"("}})");
+          const auto cells = FileRead(capture);
+          std::ofstream terminal(dir / "home-startup-text.txt");
+          for (size_t i = 0; i + 4 <= cells.size(); i += 4) {
+            terminal << (cells[i] ? static_cast<char>(cells[i]) : ' ');
+            if ((i + 4) % (80 * 4) == 0)
+              terminal << '\n';
+          }
+        }
+        throw std::runtime_error("Unexpected HomeSys startup output\n" + output);
+      }
+      std::smatch match;
+      Check(std::regex_search(output, match, std::regex(R"(, focus (0x[0-9a-f]+),)")),
+            "Missing Adam's early boot task");
+      const auto adam = std::stoull(match[1].str(), nullptr, 16);
+      const auto cwd = ReadPhysical<1>(vm, adam + offsetof(CTask, cur_dir))[0];
+      Check(cwd && (ReadPhysical<1>(vm, cwd)[0] & 0xFFFF) == '/',
+            "Adam did not return to the root directory after HomeSys");
+      std::cout << expected;
+    }
+    vm.Command(R"({"execute":"quit"})");
+    if (argc == 4)
+      fs::remove_all(dir);
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
+    return 1;
+  }
+}

@@ -205,6 +205,7 @@ extern "C" [[noreturn]] void ThrowNativeCpp(int64_t tag, uint8_t no_log,
                                             const uintptr_t *frame);
 extern "C" void PanicCpp(const char *msg, int64_t msg_num, uint8_t panic);
 extern "C" uint64_t CallHolyC0(const uint8_t *entry);
+extern "C" uint64_t CallExtStr0(const char *name);
 extern "C" bool CallHolyC0Checked(const uint8_t *entry, uint64_t *result);
 extern "C" bool CallHolyC1Checked(uintptr_t function, uint64_t arg1);
 extern "C" bool CallHolyC1ResultChecked(uintptr_t function, uint64_t arg1,
@@ -298,8 +299,6 @@ extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf);
 bool WinInit();
 extern uint64_t sys_font_std[256],sys_font_cyrillic[256];
 extern "C" void WinDerivedValsUpdate(CTask *task);
-bool StartUpTasks();
-bool MakeHome(CHashTable *kernel);
 bool MakeAdam();
 extern "C" uint64_t RandU16Cpp();
 extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,

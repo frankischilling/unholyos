@@ -3,8 +3,6 @@
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void UserCmdLineHC();
-void UserStartUp();
-void SrvStartUp();
 
 extern "C" void ExitCpp()
 {
@@ -188,16 +186,7 @@ extern "C" void UserCmdLineCpp(int64_t)
 {
   auto *task = CurrentTask();
   task->win_inhibit = WIG_USER_TASK_DFT;
-  auto *startup = HashFind("UserStartUp", task->hash_table,
-                           HTT_FUN | HTT_EXPORT_SYS_SYM);
-  if (startup) {
-    auto *entry = startup->type & HTT_FUN
-        ? reinterpret_cast<CHashFun *>(startup)->exe_addr
-        : reinterpret_cast<uint8_t *>(reinterpret_cast<CHashExport *>(startup)->val);
-    if (entry)
-      CallHolyC0(entry);
-  } else
-    UserStartUp();
+  CallExtStr0("UserStartUp");
   if (!(__atomic_fetch_or(&task->display_flags, DISPLAYF_SHOW, __ATOMIC_RELAXED) &
         DISPLAYF_SHOW))
     PanicCpp(nullptr, 0, false);
@@ -240,7 +229,7 @@ extern "C" [[noreturn]] void SrvTaskContCpp()
 extern "C" [[noreturn]] void SrvCmdLineCpp(int64_t)
 {
   CurrentTask()->win_inhibit = WIG_USER_TASK_DFT;
-  SrvStartUp();
+  CallExtStr0("SrvStartUp");
   SrvTaskContCpp();
 }
 

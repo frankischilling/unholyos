@@ -282,8 +282,13 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     }, "The exception left the terminal document locked");
     enter_setup(R"("Terminal recovered\n";)");
     wait_text("Terminal recovered ");
+    enter_setup("I64 usvc=0;");
+    enter_setup("U0 SrvStartUp(){DocTermNew;UTShow;usvc=7;}");
+    enter_setup(R"(I64 ures;ures=PopUpPrint("6*7;");)");
+    enter_setup(R"("USVC %d %d\n",usvc,ures;)");
+    wait_text("USVC 7 42");
     snapshot("user-terminal");
-    std::cout << "User opened terminals with initial text, keyboard shortcuts, and the startup hook\n";
+    std::cout << "User and servant tasks ran their inherited startup hooks\n";
     return;
   }
   if (desktop == CDesktopTest::MouseGrid) {
