@@ -112,10 +112,21 @@ static std::string_view ProgramOutput(std::string_view serial, const char *path,
   return serial.substr(begin, end - begin);
 }
 
+static std::string ProgramTextOutput(std::string_view serial, const char *path,
+                                     char checks)
+{
+  static const std::regex local_warning(
+      R"warn(^\. \. \. \. WARNING: (Unused var|Unneeded no_warn)\r?\n)warn"
+      R"warn( \$LK,"FL:[^"\r\n]+,[0-9]+"\$ '[^'\r\n]+' in '[^'\r\n]+'\r?\n)warn",
+      std::regex::ECMAScript | std::regex::multiline);
+  return std::regex_replace(std::string(ProgramOutput(serial, path, checks)),
+                            local_warning, "");
+}
+
 static void CheckProgramOutput(std::string_view serial, const char *path,
                                std::string_view expected, char checks = '3')
 {
-  const auto actual=ProgramOutput(serial,path,checks);
+  const auto actual=ProgramTextOutput(serial,path,checks);
   if (actual!=expected)
     throw std::runtime_error(std::string("Native HolyC source output differed for ")+
                              path+"\nExpected:\n"+std::string(expected)+

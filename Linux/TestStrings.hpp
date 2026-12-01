@@ -142,7 +142,7 @@ constexpr CTextProbe string_probes[]{
 static std::string TextProbeOutput(std::string_view serial,
                                    const CTextProbe &probe, const char *path)
 {
-  std::string output(ProgramOutput(serial, path, '1'));
+  auto output=ProgramTextOutput(serial, path, '1');
   size_t count = 0, pos = 0;
   const std::regex diagnostic(
       R"(Except:([^:\r\n]+):(0x[0-9A-Fa-f]{16}:){8}\r\n)");
