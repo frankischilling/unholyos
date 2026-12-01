@@ -213,7 +213,7 @@ struct CModuleFile
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
   None, Progress, HostDisc, DocGraphics, DocHighlight, DocClipboard, RevFile, DocMacro,
-  DocFind, DocRenumAsm, DocUndo, DocPlainToggle, DocRunKey, TourBasics, FileManager,
+  DocFind, DocRenumAsm, DocUndo, DocPlainToggle, DocRunKey, TourBasics, TourLinks, FileManager,
   DocBorderLabels,
   DocBorderTitle, TerminalFileMenu,
   Debugger, UnhandledException,
@@ -704,6 +704,7 @@ struct CCharacterGraphicsTest
   void WaitDesktop(std::string_view initial_prompt);
   void RunDesktop(std::string_view initial_prompt="T:/Home>");
   void RunTourBasics();
+  void RunTourLinks();
   void RunDocRunKey();
   void RunFileManager();
   void RunDocGraphics();

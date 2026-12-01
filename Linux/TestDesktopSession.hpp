@@ -11,7 +11,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
                                 desktop == CDesktopTest::DocPlainToggle ||
                                 desktop == CDesktopTest::DocRunKey ||
                                 desktop == CDesktopTest::FileManager ||
-                                desktop == CDesktopTest::TourBasics;
+                                desktop == CDesktopTest::TourBasics ||
+                                desktop == CDesktopTest::TourLinks;
     std::this_thread::sleep_for(
         startup_prompt || desktop == CDesktopTest::HostDisc ||
                 desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
@@ -27,7 +28,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
       std::this_thread::sleep_for(80ms);
       vm.Hmp("mouse_button 0");
     }
-    const auto prompt_wait = desktop == CDesktopTest::FileManager ? 5s : 2s;
+    const auto prompt_wait = desktop == CDesktopTest::FileManager ||
+                                     desktop == CDesktopTest::TourLinks ? 5s : 2s;
     key("n");
     std::this_thread::sleep_for(prompt_wait);
     key("n");
@@ -62,6 +64,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
   WaitDesktop(initial_prompt);
   if (desktop == CDesktopTest::TourBasics) {
     RunTourBasics();
+    return;
+  }
+  if (desktop == CDesktopTest::TourLinks) {
+    RunTourLinks();
     return;
   }
   if (stock != CStockStartup::None) {
@@ -1302,6 +1308,160 @@ inline void CCharacterGraphicsTest::RunTourBasics()
            text.find("T:/Home>") != std::string::npos;
   }, "The second tour chapter did not return to the home prompt");
   std::cout << "Completed the second tour chapter and returned to the prompt\n";
+}
+
+inline void CCharacterGraphicsTest::RunTourLinks()
+{
+  if (!reference) {
+    wait_text("Install onto hard drive (y or n)?");
+    key("n");
+    wait_text("Take Tour(y or n)?");
+    key("n");
+    wait_text("Take Tour(y or n)? NO");
+  }
+  enter_setup("AutoComplete(0);");
+  wait([](const Cells &cells) {
+    return visible(cells).find("AutoComplete is in StandBy") == std::string::npos;
+  }, "The AutoComplete pane hid the test's console output");
+  enter_setup("WinMax;");
+  enter_setup(R"("TF %X %X %X\n",&sys_focus_task,Fs,DocPut;)");
+  const auto focus = addresses("TF ")[0];
+  const auto read = [&](uint64_t address) {
+    return in_memory(address, 8) ? ReadPhysical<1>(vm, address)[0] : 0;
+  };
+  const auto focused_doc = [&] { return read(read(focus) + offsetof(CTask, put_doc)); };
+  const auto entry = [&] { return read(focused_doc() + offsetof(CDoc, cur_entry)); };
+  const auto tag = [&] {
+    const auto ptr = read(entry() + offsetof(CDocEntryBase, tag));
+    std::string text;
+    for (size_t i = 0; ptr && i < 32; i += 8) {
+      auto value = read(ptr + i);
+      for (unsigned byte = 0; byte < 8; byte++, value >>= 8) {
+        if (!uint8_t(value))
+          return text;
+        text += char(value);
+      }
+    }
+    return text;
+  };
+  const auto desc = [&] { return read(focused_doc() + offsetof(CDoc, desc)); };
+  enter_setup(R"(Cd("::/Misc/Tour");)");
+  wait_text("T:/Misc/Tour>");
+  enter_setup(R"(InFile("Tour");)");
+  constexpr std::string_view chapter = "Part  5: Choose filename, choose dir";
+  wait_text(chapter);
+  for (unsigned i = 0; i < 4; i++)
+    key("down");
+  key("spc");
+  wait_text("filename chooser.");
+  wait_text("Okay");
+  key("spc");
+  wait_text("Text Widgets Menu");
+  snapshot("tour-text-widgets");
+  constexpr std::string_view f4_prompt = "Press <F4> for the file chooser.";
+  const auto before = visible(wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find("Link Type Menu") != std::string::npos ||
+           text.find(f4_prompt) != std::string::npos;
+  }, "The Tour did not advance past the widget menu", 270));
+  if (before.find("Link Type Menu") == std::string::npos) {
+    if (tag() == "Text")
+      key("up");
+    Check(tag() == "Link", "The text widget menu did not select Link");
+    key("spc");
+  }
+  wait_text("Link Type Menu");
+  snapshot("tour-link-types");
+  wait_text(f4_prompt);
+  constexpr uint64_t menu = 0x756E654D, form = 0x6D726F46, file_man = 0x6E614D656C6946;
+  if (desc() == menu) {
+    // A scripted Space can arrive while the link menu is still opening.
+    if (tag() == "To anchor in file")
+      key("up");
+    Check(tag() == "To file", "The link type menu did not select To file");
+    key("spc");
+  }
+  wait([&](const Cells &) { return desc() == form; }, "The file link form did not take focus");
+  if (tag().starts_with("Tag Text"))
+    key("down");
+  Check(tag().starts_with("File "), "The file link form did not select the filename field");
+  key("f4");
+  wait([&](const Cells &cells) {
+    return desc() == file_man && visible(cells).find("Pick file and press <ESC>") != std::string::npos;
+  }, "The F4 picker did not take focus");
+  const auto walk = [&](std::string_view name, const char *direction) {
+    uint64_t previous = 0;
+    unsigned repeats = 0;
+    for (unsigned i = 0; i < 24; i++) {
+      const auto text = tag();
+      std::string_view label = text;
+      if (label.starts_with("+] ") || label.starts_with("-] "))
+        label.remove_prefix(3);
+      if (label.starts_with(name))
+        return true;
+      const auto current = entry();
+      repeats = current == previous ? repeats + 1 : 0;
+      if (repeats == 3)
+        break;
+      previous = current;
+      key(direction);
+    }
+    return false;
+  };
+  const auto select = [&](std::string_view name) {
+    if (!walk(name, "down"))
+      throw std::runtime_error("The F4 picker stopped at " + tag() + " while looking for " + std::string(name));
+  };
+  const auto expand = [&] {
+    if (read(entry() + offsetof(CDocEntryBase, de_flags)) & DOCEF_CHECKED_COLLAPSED)
+      key("spc");
+  };
+  if (!walk("T:/", "up"))
+    select("T:/");
+  expand();
+  select("Misc");
+  expand();
+  select("Tour");
+  expand();
+  select("Tour.IN");
+  wait_text("Tour.IN");
+  snapshot("tour-link-picker");
+  key("esc");
+  std::string file;
+  const std::regex filename(R"(File +:(T:/Misc/Tour/Tour[A-C0-9]*\.IN(\.Z)?))");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    std::smatch match;
+    if (desc() != form || text.find("Pick file and press <ESC>") != std::string::npos ||
+        !std::regex_search(text, match, filename))
+      return false;
+    file = match[1].str();
+    return true;
+  }, "The picker did not return a Tour source file to the link form");
+  wait_text("exit the form.");
+  key("esc");
+  wait_text("to abort.");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find("File          :") == std::string::npos &&
+           text.find(file) != std::string::npos;
+  }, "The accepted form did not insert the file link into the editor");
+  snapshot("tour-file-link");
+  key("shift-esc");
+  wait_text("to pick directories.");
+  wait_text("Okay");
+  key("spc");
+  wait_text(chapter);
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find("TempleOS Tours") == std::string::npos &&
+           (text.find("T:/Home>") != std::string::npos ||
+            text.find("T:/Misc/Tour>") != std::string::npos);
+  }, "The fifth tour chapter did not return to a terminal");
+  enter_setup(R"("Tour returned\n";)");
+  wait_text("Tour returned ");
+  std::cout << "Completed the fifth tour chapter and inserted its chosen file link\n";
 }
 
 inline void CCharacterGraphicsTest::RunDocRunKey()

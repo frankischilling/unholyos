@@ -162,7 +162,6 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
       }
       switch (res) {
       case LK_ADDR: {
-        constexpr int64_t DFT_ADDR_LINK_BIN_SIZE = 64;
         int64_t count = DFT_ADDR_LINK_BIN_SIZE;
         if (auto *ptr = StrLastOccCpp(filename2,
                                       reinterpret_cast<const uint8_t *>(","))) {

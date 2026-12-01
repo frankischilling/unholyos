@@ -554,7 +554,7 @@ static bool CmpFillHash(CHashTable *table)
       {"ACD_DEF_FILENAME_Z", "\"/Adam/AutoComplete/ACDefs.DATA.Z\""},
       {"PROGRESS_BARS_NUM", "4"}, {"PROGRESS_DESC_LEN", "48"},
       {"LK_DOC", "12"}, {"LK_DOC_ANCHOR", "13"}, {"LK_DOC_FIND", "14"},
-      {"LK_DOC_LINE", "15"},
+      {"LK_DOC_LINE", "15"}, {"LK_PLACE_ANCHOR", "16"},
       {"DOCF_FORM", "0x200"}, {"DOCF_SIZE_MIN", "0x400"},
       {"DOCF_PLAIN_TEXT", "1"}, {"DOCF_PLAIN_TEXT_TABS", "2"},
       {"DOCF_DBL_DOLLARS", "32"}, {"DOCF_COLOR_NAMES", "0x40"},
