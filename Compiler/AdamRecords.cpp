@@ -7,6 +7,7 @@
 #include "../Adam/Gr/GrExt.hpp"
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "../Adam/Menu.hpp"
+#include "../Adam/Opt/Utils/FileBMP.hpp"
 #include "../Adam/Snd/MakeSnd.hpp"
 #include "CompilerA.hpp"
 #include "CompilerB.hpp"
@@ -407,6 +408,67 @@ static bool CmpPaletteData(CHashTable *table)
                          COLORS_NUM) &&
          CmpKernelGlobal(table, "gr_rainbow_10", FindType("U8", table),
                          gr_rainbow_10, 10);
+}
+
+static bool CmpBMPRecords(CHashTable *table)
+{
+  auto *bgr = CmpKernelClass(table, "CBGR24", sizeof(CBGR24));
+  auto *bmp = CmpKernelClass(table, "CFileBMP", sizeof(CFileBMP));
+  if (!bgr || !bmp)
+    return false;
+  bgr->fwd_class = FindType("U32i", table);
+  auto *u8 = FindType("U8", table), *u16 = FindType("U16", table),
+       *u32 = FindType("U32", table), *u0 = FindType("U0", table);
+  auto *heap = CurrentTask()->data_heap;
+  const struct
+  {
+    const char *name;
+    CHashClass *record, *type;
+    size_t offset;
+  } fields[]{
+      {"b", bgr, u8, offsetof(CBGR24, b)},
+      {"g", bgr, u8, offsetof(CBGR24, g)},
+      {"r", bgr, u8, offsetof(CBGR24, r)},
+      {"pad", bgr, u8, offsetof(CBGR24, pad)},
+      {"type", bmp, u16, offsetof(CFileBMP, type)},
+      {"file_size", bmp, u32, offsetof(CFileBMP, file_size)},
+      {"reserved", bmp, u32, offsetof(CFileBMP, reserved)},
+      {"data_offset", bmp, u32, offsetof(CFileBMP, data_offset)},
+      {"header_size", bmp, u32, offsetof(CFileBMP, header_size)},
+      {"width", bmp, u32, offsetof(CFileBMP, width)},
+      {"height", bmp, u32, offsetof(CFileBMP, height)},
+      {"planes", bmp, u16, offsetof(CFileBMP, planes)},
+      {"bit_cnt", bmp, u16, offsetof(CFileBMP, bit_cnt)},
+      {"compression", bmp, u32, offsetof(CFileBMP, compression)},
+      {"image_size", bmp, u32, offsetof(CFileBMP, image_size)},
+      {"x_pixs_per_meter", bmp, u32, offsetof(CFileBMP, x_pixs_per_meter)},
+      {"y_pixs_per_meter", bmp, u32, offsetof(CFileBMP, y_pixs_per_meter)},
+      {"colors_used", bmp, u32, offsetof(CFileBMP, colors_used)},
+      {"important_colors", bmp, u32, offsetof(CFileBMP, important_colors)},
+      {"end", bmp, u0, offsetof(CFileBMP, palette)},
+  };
+  for (const auto &field : fields) {
+    auto *name = StrNew(field.name, heap);
+    if (!name || !MemberAdd(*field.record, name, *field.type, field.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  auto *name = StrNew("palette", heap);
+  auto *palette =
+      name ? MemberAdd(*bmp, name, *bgr, offsetof(CFileBMP, palette)) : nullptr;
+  if (!palette) {
+    Free(name);
+    return false;
+  }
+  auto *dim = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+  if (!dim)
+    return false;
+  dim->cnt = BMP_COLORS_NUM;
+  dim->total_cnt = 1;
+  palette->dim = {dim, 1, BMP_COLORS_NUM};
+  palette->size = sizeof(CFileBMP::palette);
+  return true;
 }
 
 static bool CmpSpriteData(CHashTable *table)
@@ -1434,6 +1496,7 @@ bool CmpAdamRecords(CHashTable *table, CHashClass *task)
   return CmpACData(table, task) &&
          CmpTextData(table) &&
          CmpMouseData(table) && CmpPaletteData(table) && CmpDCData(table) &&
+         CmpBMPRecords(table) &&
          CmpSpriteData(table) && CmpScrnCastData(table) && CmpMusicData(table) &&
          CmpSndWaveCtrlData(table) && CmpSoundEffectFrameData(table) && CmpGodData(table) &&
          CmpMakeSongSettings(table) &&

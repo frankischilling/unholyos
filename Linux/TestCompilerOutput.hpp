@@ -492,6 +492,10 @@ constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",
      "Cluster entry ", "Cluster entry FFF\n", {}, true}};
 
+constexpr CTextProbe file_bmp_probe{
+    "bmp", "/FileBMPProbe.HC", "", "BMP bytes ", "DONE",
+    "BMP bytes 6CB671F2 BA18A194 B90246C7\nBMP checks 3FFF DONE\n", {}, true};
+
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",
      "FAT32 cluster entry ", "FAT32 cluster entry 7FF\n", {}, true}};

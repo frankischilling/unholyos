@@ -38,6 +38,27 @@ Clang may emit a System V `memcpy` call for aggregate copies. Its assembly
 entry returns the original destination; the HolyC `_MEMCPY` entry retains
 the reference calling convention and return value.
 
+## Windows bitmap files
+
+`make test-file-bmp` boots `build/file-bmp-test.iso` and runs the HolyC
+bitmap probe. It checks the packed header, the indexed and truecolor
+encoders, RLE row termination and raw fallback, `.BMP.Z` file I/O, palette
+mapping, padded 24-bit reads, DolDoc sprite insertion, screen capture
+dimensions, and GR frame conversion with source deletion on a RAM drive.
+
+On QEMU 8.2.2, both guests use `pc`, `qemu64`, one vCPU, and 512 MiB.
+The reference run loads the unchanged `FileBMP.HC` from the pinned
+checkout, then runs the same probe.
+Both guests report `BMP checks 3FFF DONE` and the encoder hashes
+`6CB671F2`, `BA18A194`, and `B90246C7` for raw 4-bit, RLE4, and
+32-bit output, respectively.
+
+```sh
+build/Linux/TestBoot --file-bmp-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO /path/to/TempleOS/Adam/Opt/Utils/FileBMP.HC \
+  /tmp/file-bmp-reference
+```
+
 ## HolyC terminal
 
 Startup opens two DolDoc terminals side by side and focuses the left

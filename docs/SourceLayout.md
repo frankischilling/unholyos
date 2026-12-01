@@ -3460,6 +3460,23 @@ the low dword of each base slot and uses 2 MiB pages. The
 three public report names use the HolyC calling convention through
 `Kernel/KUtils.asm`.
 
+## Windows bitmap files
+
+`Adam/Opt/Utils/FileBMP.cpp` follows Terry A. Davis's
+`Adam/Opt/Utils/FileBMP.HC`. The NASM entry points expose the three
+encoders and the file, sprite, capture, and movie conversion functions
+with the HolyC calling convention. `CFileBMP` has a 54-byte header and
+16 four-byte palette entries. `Kernel/KernelA.hpp` includes the palette
+records from `Kernel/KernelA.HH` through `Kernel/KernelAGraphics.hpp`.
+
+`BMP24To` writes 32-bit BGR pixels, as in the reference. `BMP4To` packs
+two pixels per byte and writes rows back to front without alignment
+padding. `BMPRead` follows the reference's padded row stride and limited
+RLE4 run format. It checks the header and pixel bounds before using the
+image. An unpadded file with too few bytes for the expected stride is
+rejected. `GR2BMPLst` uses the same frame timestamps and applies the
+reference's optional deletion flag to source frames.
+
 ## Remaining structural work
 
 `Kernel/KMain.cpp` contains `SysGlblsInit`, `TimersInit`, and `KMainCpp`, in the relative definition order of their reference counterparts. `StartOS.cpp` calls `BootProbe` after the window manager starts and before user startup. The standard and startup-test ISOs use the same kernel, so both retain that verification call. Earlier reports now cover the kernel state before compiler loading and the loaded compiler image; the opcode-resource probe runs before the module entry. These reports remain in `Linux/BootProbe.cpp`. [Source structure verification](SourceStructureVerification.md) records the earlier layout review; the compiler load cutover requires its own runtime evidence in [Boot.md](Boot.md).
