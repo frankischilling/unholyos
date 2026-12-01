@@ -5634,10 +5634,19 @@ anonymous parameters, comma-separated suppression, and the
 `OPTf_WARN_UNUSED_VAR` setting. The function returns 42 and `Cmp`
 reports zero counted warnings.
 
+`ParserWarningProbe.HC` checks duplicate local types, operator precedence,
+and suppression of parenthesis warnings in macro expansions and postfix
+casts. It compares the function and lexer source links. `Cmp` reports six
+warnings and no errors. `ExeFile` emits the same warnings and the compiled
+functions produce 42.
+
 ```sh
 make -j4 test-compiler-warning
+make -j4 test-compiler-parser-warning
 build/Linux/TestBoot --compiler-warning-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/compiler-warning-reference
+build/Linux/TestBoot --compiler-parser-warning-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/compiler-parser-warning-reference
 ```
 
 ## Install registration

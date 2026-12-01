@@ -2,7 +2,7 @@
 #include "CompilerA.hpp"
 
 CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
-                      int64_t offset, CCmpCtrl *cc)
+                      int64_t offset, CCmpCtrl *cc, bool first_local)
 {
   auto *s = reinterpret_cast<const uint8_t *>(name);
   if (cc && MemberFind(name, &owner) &&
@@ -25,7 +25,22 @@ CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
     return nullptr;
   member->str = name;
   member->member_class = &cls;
-  member->member_class_base = &cls - cls.ptr_stars_cnt;
+  if (first_local) {
+    member->member_class_base = &cls - cls.ptr_stars_cnt;
+    auto base = reinterpret_cast<uintptr_t>(member->member_class_base);
+    auto **slot = &owner.member_class_base_root;
+    while (*slot) {
+      auto prior = reinterpret_cast<uintptr_t>((*slot)->member_class_base);
+      if (base == prior)
+        break;
+      slot =
+          base < prior ? &(*slot)->left_class_base : &(*slot)->right_class_base;
+    }
+    if (!*slot)
+      *slot = member;
+    else if (cc && (cc->opts & OPTF_WARN_DUP_TYPES))
+      LexWarn(*cc, "Duplicate type at ");
+  }
   member->size = cls.size;
   member->dim.cnt = member->dim.total_cnt = 1;
   member->offset = offset;

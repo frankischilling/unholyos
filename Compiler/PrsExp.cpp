@@ -3,6 +3,8 @@
 
 enum CPrecedence : uint8_t
 {
+  PREC_TERM = 0x04,
+  PREC_UNARY_PRE = 0x0C,
   PREC_EXP = 0x10,
   PREC_MUL = 0x14,
   PREC_AND = 0x18,
@@ -15,13 +17,41 @@ enum CPrecedence : uint8_t
   PREC_XOR_XOR = 0x34,
   PREC_OR_OR = 0x38,
   PREC_ASSIGN = 0x3C,
+  PREC_MAX = 0x40,
 };
+
+constexpr unsigned ASSOCF_LEFT = 1, ASSOCF_RIGHT = 2, ASSOC_MASK = 3;
 
 struct CBinaryOp
 {
   CICode code;
   uint8_t precedence;
   bool right_assoc;
+};
+
+static unsigned PrsBinaryPrec(CBinaryOp op)
+{
+  if (op.right_assoc)
+    return op.precedence | ASSOCF_RIGHT;
+  switch (op.code) {
+  case IC_SHL: case IC_SHR: case IC_DIV: case IC_MOD: case IC_SUB:
+    return op.precedence | ASSOCF_LEFT;
+  default:
+    return op.precedence;
+  }
+}
+
+struct CPrsPrec
+{
+  // Right-hand parses at this level share the last lexed operator.
+  unsigned max = PREC_TERM, left = PREC_MAX;
+  bool warn_after_op = false;
+};
+
+struct CPrsParen
+{
+  unsigned prec = 0;
+  bool prefix = false, postfix = false;
 };
 
 constexpr int64_t CH_BACKTICK = 0x60;
@@ -553,11 +583,12 @@ private:
                 false, true, NO_IC, node.cls});
   }
 
-  uint32_t Term(unsigned depth)
+  uint32_t Term(unsigned depth, CPrsPrec &expr, CPrsParen &paren)
   {
-    auto value = UnaryTerm(depth);
+    auto value = UnaryTerm(depth, expr, paren);
     while (value != NO_IC && (cc.token == '[' || cc.token == '(' ||
                               cc.token == '.' || cc.token == TK_DEREFERENCE)) {
+      paren.postfix = true;
       if (cc.token == '[')
         value = Index(value, depth);
       else if (cc.token == '(') {
@@ -570,6 +601,7 @@ private:
     }
     if (value != NO_IC &&
         (cc.token == TK_PLUS_PLUS || cc.token == TK_MINUS_MINUS)) {
+      paren.postfix = true;
       auto token = cc.token;
       Lex(cc);
       return IncDec(value, token == TK_PLUS_PLUS, false);
@@ -577,16 +609,18 @@ private:
     return value;
   }
 
-  uint32_t UnaryTerm(unsigned depth)
+  uint32_t UnaryTerm(unsigned depth, CPrsPrec &expr, CPrsParen &paren)
   {
     if (depth >= PRS_STK_MAX)
       return NO_IC;
     int64_t token = cc.token;
     if (token == TK_PLUS_PLUS || token == TK_MINUS_MINUS) {
+      paren.prefix = true;
       Lex(cc);
-      return IncDec(Term(depth + 1), token == TK_PLUS_PLUS, true);
+      return IncDec(Term(depth + 1, expr, paren), token == TK_PLUS_PLUS, true);
     }
     if (token == '&' || token == '*') {
+      paren.prefix = true;
       Lex(cc);
       if (token == '&' && cc.token == TK_IDENT && !cc.local_var_entry &&
           cc.hash_entry && (cc.hash_entry->type & HTT_FUN)) {
@@ -601,7 +635,7 @@ private:
                       nullptr, callee});
         }
       }
-      auto value = Term(depth + 1);
+      auto value = Term(depth + 1, expr, paren);
       if (token == '*')
         return Deref(value, true);
       // Array expressions already carry the address of their first element.
@@ -619,23 +653,32 @@ private:
     }
     if (token == '(') {
       Lex(cc);
-      uint32_t value = Expression(PREC_ASSIGN + 1, depth + 1);
+      bool macro = cc.lex_include_stk->flags & LFSF_DEFINE;
+      CPrsPrec inner;
+      uint32_t value = Expression(PREC_ASSIGN + 1, depth + 1, inner);
       if (value == NO_IC)
         return NO_IC;
       if (cc.token != ')')
         return Error("Missing ')' at ");
+      if (!macro)
+        paren.prec = inner.max;
       coc.code[value].grouped = true;
       Lex(cc);
       return value;
     }
     if (token == '+' || token == '-' || token == '!' || token == '~') {
+      paren.prefix = true;
       Lex(cc);
-      uint32_t value = Term(depth + 1);
+      uint32_t value = Term(depth + 1, expr, paren);
       if (value == NO_IC || token == '+')
         return value;
       // Unary minus binds after power and before shifts.
-      if (token == '-' && cc.token == CH_BACKTICK)
-        value = Binary(value, BinaryOp(CH_BACKTICK), depth + 1);
+      if (token == '-' && cc.token == CH_BACKTICK) {
+        auto op = BinaryOp(CH_BACKTICK);
+        PrsParen(expr, paren, op);
+        paren.prec = 0;
+        value = Binary(value, op, depth + 1, expr);
+      }
       if (value == NO_IC)
         return NO_IC;
       auto type = coc.code[value].type;
@@ -736,15 +779,48 @@ private:
     return Error("Missing expression at ");
   }
 
-  uint32_t Binary(uint32_t left, CBinaryOp op, unsigned depth)
+  void PrsParen(CPrsPrec &expr, const CPrsParen &paren, CBinaryOp right)
+  {
+    if (paren.prefix && expr.max < PREC_UNARY_PRE)
+      expr.max = PREC_UNARY_PRE;
+    if (!paren.prec || paren.postfix)
+      return;
+    if (paren.prefix) {
+      if (paren.prec <= PREC_UNARY_PRE)
+        ParenWarning(cc);
+      return;
+    }
+    if (paren.prec <= PREC_UNARY_PRE + ASSOC_MASK) {
+      ParenWarning(cc);
+      return;
+    }
+    const auto inner = paren.prec & ~ASSOC_MASK;
+    const auto left = expr.left & ~ASSOC_MASK;
+    const auto right_prec = PrsBinaryPrec(right) & ~ASSOC_MASK;
+    if (right.precedence)
+      expr.warn_after_op = inner < left + (paren.prec & ASSOCF_RIGHT) &&
+                           inner < right_prec + !(paren.prec & ASSOCF_RIGHT);
+    else if (inner <=
+             left - (paren.prec & ASSOCF_LEFT) - (expr.left & ASSOCF_LEFT))
+      ParenWarning(cc);
+  }
+
+  uint32_t Binary(uint32_t left, CBinaryOp op, unsigned depth, CPrsPrec &expr)
   {
     Lex(cc);
+    if (expr.warn_after_op) {
+      ParenWarning(cc);
+      expr.warn_after_op = false;
+    }
+    expr.left = PrsBinaryPrec(op);
+    if (expr.left > expr.max)
+      expr.max = expr.left;
     const bool assignment = op.code == IC_ASSIGN || ICIsCompoundAssign(op.code);
     auto *left_cls = coc.code[left].cls;
     if (assignment && (!IsLValue(left) ||
                        (left_cls && ClassRawType(*left_cls) == RT_AGGREGATE)))
       return Error("Invalid lval at ");
-    uint32_t right = Expression(op.precedence, depth + 1);
+    uint32_t right = Expression(op.precedence, depth + 1, expr);
     if (right == NO_IC)
       return NO_IC;
     if (!TypeSize(coc.code[left].type) || !TypeSize(coc.code[right].type))
@@ -797,13 +873,22 @@ private:
 
   uint32_t Expression(unsigned max_prec, unsigned depth)
   {
-    auto left = Term(depth);
+    CPrsPrec expr;
+    return Expression(max_prec, depth, expr);
+  }
+
+  uint32_t Expression(unsigned max_prec, unsigned depth, CPrsPrec &expr)
+  {
+    CPrsParen paren;
+    auto left = Term(depth, expr, paren);
+    if (left != NO_IC)
+      PrsParen(expr, paren, BinaryOp(cc.token));
     while (left != NO_IC) {
       auto op = BinaryOp(cc.token);
       if (!op.precedence || op.precedence > max_prec ||
           (op.precedence == max_prec && !op.right_assoc))
         break;
-      left = Binary(left, op, depth);
+      left = Binary(left, op, depth, expr);
     }
     if (cc.token == '(' || cc.token == '[' || cc.token == '.' ||
         cc.token == TK_DEREFERENCE || cc.token == TK_PLUS_PLUS ||
