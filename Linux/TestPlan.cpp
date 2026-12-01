@@ -13,7 +13,9 @@ static unsigned Weight(std::string_view target)
 {
   // Approximate seconds for the slowest targets in the hosted QEMU suite.
   constexpr std::pair<std::string_view,unsigned> weights[]{
+      {"test-boot", 170},
       {"test-boot-startup-512", 150},
+      {"test-terminal-file-menu", 130},
       {"test-stock-once", 115},
       {"test-boot-demos", 100},
       {"test-boot-database-persistent", 80},
@@ -25,6 +27,7 @@ static unsigned Weight(std::string_view target)
       {"test-dictionary-recovery", 55},
       {"test-dictionary-install", 50},
       {"test-boot-graphics", 45},
+      {"test-debugger", 45},
       {"test-user-terminal", 40},
   };
   for (const auto &[name,seconds]:weights)
