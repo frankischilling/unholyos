@@ -691,7 +691,7 @@ static void WinCalcIdles()
   ++t->calc_idle_cnt;
 }
 
-static uint64_t WinMgrSleep(uint64_t ideal)
+static void WinMgrSleep()
 {
   constexpr auto one = std::bit_cast<uint64_t>(1.0);
   constexpr auto hundredth = std::bit_cast<uint64_t>(0.01);
@@ -739,11 +739,15 @@ static uint64_t WinMgrSleep(uint64_t ideal)
   if (__atomic_fetch_and(&sys_semas[SEMA_JUST_PUMP_MSGS].flags, ~uint64_t{1},
                          __ATOMIC_RELAXED) &
       1)
-    return ideal;
-  // WINMGR_PERIOD is 1001/30000 seconds. Keep 1/30-jiffy units here.
-  auto now = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED) * 30 + 1001 / 8;
-  if (ideal < now)
-    ideal += ((now - ideal + 1000) / 1001) * 1001;
+    return;
+  constexpr auto period=std::bit_cast<uint64_t>(1001.0/30000);
+  constexpr auto lead=std::bit_cast<uint64_t>(1001.0/30000/8);
+  const auto next=F64AddBits(tSCpp(),lead);
+  while (F64CompareBits(winmgr.ideal_refresh_tS,next)<0)
+    winmgr.ideal_refresh_tS=F64AddBits(winmgr.ideal_refresh_tS,period);
+  const auto delay=F64SubBits(winmgr.ideal_refresh_tS,tSCpp());
+  const auto timeout=__atomic_load_n(&cnts.jiffies,__ATOMIC_RELAXED)+
+      F64ToI64(F64MulBits(delay,F64FromI64(JIFFY_FREQ)),0x0C00);
   auto &refresh = sys_semas[SEMA_REFRESH_IN_PROGRESS].flags;
   __atomic_fetch_or(&refresh, 1, __ATOMIC_RELAXED);
   GrUpdateScrn();
@@ -768,16 +772,14 @@ static uint64_t WinMgrSleep(uint64_t ideal)
   }
   __atomic_fetch_add(WinMgrUpdates(), 1, __ATOMIC_RELAXED);
   KbdInputService(true);
-  SleepUntilCpp(ideal / 30);
-  return ideal;
+  SleepUntilCpp(timeout);
 }
 
 extern "C" [[noreturn]] void WinMgrTask(int64_t)
 {
   scrncast.dc2_alias = DCAliasCpp(gr.dc2, CurrentTask());
-  auto ideal = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED) * 30;
   for (;;)
-    ideal = WinMgrSleep(ideal);
+    WinMgrSleep();
 }
 
 bool WinMgrInit()

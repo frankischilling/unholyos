@@ -207,6 +207,25 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     return;
   }
   if (desktop == CDesktopTest::UserTerminal) {
+    cmd(R"(Free(GetStr("First cursor line\nSecond cursor line\n"));)");
+    wait_text("Second cursor line ");
+    key("up");
+    key("up");
+    type("x");
+    // TempleOS can land on the first text line or on the earlier timing line.
+    const std::regex earlier_line(R"(xFirst cursor line|[0-9]+\.[0-9]{6}xs)");
+    wait([&](const Cells &cells) {
+      return std::regex_search(visible(cells),earlier_line);
+    }, "Up Arrow did not move the cursor into the earlier terminal output");
+    key("end");
+    key("ret");
+    std::cout<<"Up Arrow moved through earlier terminal lines\n";
+
+    enter_setup("F64 w0=winmgr.ideal_refresh_tS;");
+    enter_setup(R"("WM deadline %d\n",winmgr.ideal_refresh_tS>w0&&w0>0;)");
+    wait_text("WM deadline 1");
+    std::cout<<"Window manager advanced its elapsed-time refresh deadline\n";
+
     enter_setup("CTask *ut;");
     enter_setup(R"("UTADDR %X %X %X\n",&sys_focus_task,&ut,Fs;)");
     const auto addr = addresses("UTADDR ");

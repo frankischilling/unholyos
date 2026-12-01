@@ -192,6 +192,94 @@ void EdCursorRight(CDoc &doc, int64_t sc)
   }
 }
 
+void EdLineUp(CDoc &doc,int64_t sc)
+{
+  CDocLock lock(doc);
+  if (sc!=INT64_MIN)
+    sc=uint32_t(sc);
+  auto *head=&doc.head,*entry=doc.cur_entry;
+  if (entry->Type()==DOCT_HEX_ED) {
+    const auto &hex=*reinterpret_cast<CDocEntry *>(entry);
+    doc.cur_col-=hex.hex_ed_width*3;
+    if (doc.cur_col>=0)
+      return;
+    doc.cur_col=0;
+  }
+
+  const int64_t x=doc.x,y=doc.y;
+  if (IsEditableText(*entry)) {
+    const int64_t col=doc.cur_col;
+    if (entry->min_col<col && col+1<entry->max_col) {
+      auto *suffix=EdSplitTag(doc,*entry,col);
+      if (!suffix)
+        return;
+      suffix->x+=col;
+    } else if (col==entry->min_col && entry->last!=head)
+      entry=entry->last;
+  } else if (entry->last!=head)
+    entry=entry->last;
+  EdSelect(*entry,sc);
+  doc.cur_entry=entry;
+  DocFormBwd(doc);
+  entry=doc.cur_entry;
+
+  constexpr auto skipped=DOCEF_SKIP|DOCEF_FILTER_SKIP;
+  while (entry->last!=head && (entry->y>=y || entry->de_flags&skipped)) {
+    entry=entry->last;
+    EdSelect(*entry,sc);
+  }
+  doc.y=entry->y;
+  while (entry!=head &&
+         ((entry->y>=doc.y && entry->x>=x) || entry->de_flags&skipped)) {
+    EdSelect(*entry,sc);
+    entry=entry->last;
+  }
+  if (entry==head || entry->y<doc.y)
+    entry=entry->next;
+  else if (!IsEditableText(*entry))
+    EdSelect(*entry,sc);
+  else if (entry->next->x==x) {
+    entry=entry->next;
+    if (doc.flags&DOCF_FORM)
+      while (entry!=head && entry->next->x==x && !DocFormEntry(*entry))
+        entry=entry->next;
+  }
+
+  int64_t col=entry->min_col;
+  if (entry->de_flags&DOCEF_TAG) {
+    const int64_t max_col=int64_t(entry->max_col)-!IsEditableText(*entry);
+    col=x-entry->x;
+    if (col>max_col)
+      col=max_col;
+    if (col<entry->min_col)
+      col=entry->min_col;
+  } else if (entry->Type()==DOCT_HEX_ED) {
+    const auto &hex=*reinterpret_cast<CDocEntry *>(entry);
+    if (hex.len>0 && hex.hex_ed_width>0) {
+      const auto width=hex.hex_ed_width*3;
+      col=(hex.len-1)*3/width*width;
+    }
+  }
+  if (IsEditableText(*entry) && entry->x<x && col+1<entry->max_col) {
+    if (auto *suffix=EdSplitTag(doc,*entry,col)) {
+      EdSelect(*suffix,sc);
+      suffix->x+=col;
+      entry=suffix;
+      col=entry->min_col;
+    }
+  }
+  doc.cur_entry=entry;
+  doc.cur_col=col;
+  DocFormFwd(doc);
+  doc.x=doc.cur_entry->x+doc.cur_col;
+}
+
+extern "C" void EdLineUpCpp(CDoc *doc,int64_t sc)
+{
+  if (doc && doc->doc_signature==DOC_SIGNATURE_VAL)
+    EdLineUp(*doc,sc);
+}
+
 void EdLineDown(CDoc &doc, int64_t sc)
 {
   CDocLock lock(doc);

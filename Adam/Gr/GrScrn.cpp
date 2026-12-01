@@ -129,8 +129,7 @@ static void GrUpdateTextBG(const CTextView &view, bool blink)
                 (row * FONT_HEIGHT + view.dst_y + gr.pan_text_y) * stride +
                 view.dst_x + gr.pan_text_x;
     for (int64_t col = 0; col < view.cols; col++, dst += FONT_WIDTH) {
-      const uint64_t bg =
-          0x0101010101010101ULL * (TextAttr(src[col], blink) >> 4);
+      const auto bg=gr.to_8_colors[TextAttr(src[col],blink)>>4];
       for (int64_t y = 0; y < FONT_HEIGHT; y++)
         __builtin_memcpy(dst + y * stride, &bg, sizeof(bg));
     }
@@ -170,12 +169,8 @@ static void GrUpdateTextFG(const CTextView &view, bool blink)
         if (offset < 0 || offset >= end)
           continue;
       }
-      auto color = TextAttr(ch, blink) & 15;
-      auto *dst = gr.dc2->body + offset;
-      for (int64_t y = 0; y < FONT_HEIGHT; y++, bits >>= 8, dst += stride)
-        for (int64_t x = 0; x < FONT_WIDTH; x++)
-          if ((bits >> x) & 1)
-            dst[x] = color;
+      GrRopEquU8NoClipping(bits,gr.dc2->body+offset,stride,
+                          gr.to_8_colors[TextAttr(ch,blink)&15]);
     }
   }
 }

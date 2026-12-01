@@ -142,7 +142,7 @@ GLOBAL DocNewHC,DocRstHC,DocDelHC,DocLoadHC,DocSizeHC,DocSaveHC,DocWriteHC
 GLOBAL DocReadHC,DocTypeHC,TypeHC,Doc2TXTHC,ToTXTHC,ToDolDocHC
 GLOBAL KeyMapHC,TipOfDayHC
 GLOBAL DocCutHC,DocCopyHC,DocTreeFindHC,DocTreeFFindHC,DocTreeMakeHC
-GLOBAL DocInsDocHC,ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC,EdLineDownHC
+GLOBAL DocInsDocHC,ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC,EdLineUpHC,EdLineDownHC
 GLOBAL SysMacroStripKeyHC,SysMacro2StrHC,PlaySysMacroHC,EdInsCapturedMacroHC
 GLOBAL PopUpMacroMenuHC,MacroTaskHC,EdMacroUtilHC
 GLOBAL DocTreeWriteHC,DocTreeAppendHC,DocTreeFWriteHC,DocTreeFAppendHC
@@ -500,7 +500,7 @@ EXTERN DocNewCpp,DocRstCpp,DocDelCpp,DocLoadCpp,DocSizeCpp,DocSaveCpp,DocWriteCp
 EXTERN DocReadCpp,DocTypeCpp,TypeCpp,Doc2TXTCpp,ToTXTCpp,ToDolDocCpp
 EXTERN KeyMapCpp,TipOfDayCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
-EXTERN DocInsDocCpp,ClipDelCpp,ClipCopyCpp,ClipCutCpp,ClipPasteCpp,EdLineDownCpp
+EXTERN DocInsDocCpp,ClipDelCpp,ClipCopyCpp,ClipCutCpp,ClipPasteCpp,EdLineUpCpp,EdLineDownCpp
 EXTERN SysMacroStripKeyCpp,SysMacro2StrCpp,PlaySysMacroCpp,EdInsCapturedMacroCpp
 EXTERN PopUpMacroMenuCpp,MacroTaskCpp,EdMacroUtilCpp
 EXTERN DocTreeWriteCpp,DocTreeAppendCpp,DocTreeFWriteCpp,DocTreeFAppendCpp
@@ -1292,6 +1292,7 @@ HOLYC_CPP ClipDelHC,ClipDelCpp,0
 HOLYC_CPP ClipCopyHC,ClipCopyCpp,1
 HOLYC_CPP ClipCutHC,ClipCutCpp,1
 HOLYC_CPP ClipPasteHC,ClipPasteCpp,1
+HOLYC_CPP EdLineUpHC,EdLineUpCpp,2
 HOLYC_CPP EdLineDownHC,EdLineDownCpp,2
 HOLYC_CPP SysMacroStripKeyHC,SysMacroStripKeyCpp,3
 HOLYC_CPP SysMacro2StrHC,SysMacro2StrCpp,1
