@@ -44,8 +44,9 @@ int main(int argc, char **argv)
     return TestHDInstall(argv[2],argv[3],argv[4],argv[5],argv[6],fs::absolute(argv[7]));
   if (argc==6 && mode=="--master-boot-install")
     return TestMHDInstall(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
-  if ((argc==4 || argc==5) && (mode=="--mount" || mode=="--mount-reference"))
-    return TestMount(argc,argv,mode.ends_with("-reference"));
+  if ((argc==4 || argc==5) && (mode=="--mount" || mode=="--mount-reference" ||
+                             mode=="--mount-whole" || mode=="--mount-partition"))
+    return TestMount(argc,argv,mode);
   if ((argc==4 || argc==5) && (mode=="--ata-report" || mode=="--ata-report-reference"))
     return TestATAReport(argc,argv,mode.ends_with("-reference"));
   if ((argc==4 || argc==5) && (mode=="--dsk-prt" || mode=="--dsk-prt-reference"))

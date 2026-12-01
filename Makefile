@@ -423,10 +423,11 @@ all: $(ISO)
 ci-prepare: $(BOOT_TEST) $(ISO) $(STARTUP_TEST_ISO) $(TEST_PLAN)
 
 STARTUP_BOOT_TESTS := test-boot-startup-512 test-boot-startup-3072 test-boot-startup-4608
+DEMO_BOOT_TESTS := test-demo-tic-tac-toe test-demo-screen-capture test-demo-spline test-demo-blot
 
 # Start the longest boot and desktop tests before the smaller probes.
 test: $(STARTUP_BOOT_TESTS) test-boot test-boot-database test-boot-database-persistent \
-	test-boot-demos test-boot-graphics test-boot-music test-compiler-failures \
+	$(DEMO_BOOT_TESTS) test-boot-graphics test-boot-music test-compiler-failures \
 	test-boot-storage test-boot-tools test-break
 
 $(LOADER): Adam/Opt/Boot/BootDVD.asm Kernel/KernelA.inc
@@ -939,11 +940,13 @@ test-ata-report: $(BOOT_TEST) $(ATA_REPORT_ISO)
 
 test: test-ata-report
 
-.PHONY: test-mount
-test-mount: $(BOOT_TEST) $(ISO)
-	$(BOOT_TEST) --mount "$(QEMU)" $(ISO)
+.PHONY: test-mount test-mount-whole test-mount-partition
+test-mount: test-mount-whole test-mount-partition
 
-test: test-mount
+test-mount-whole test-mount-partition: $(BOOT_TEST) $(ISO)
+	$(BOOT_TEST) --$(@:test-%=%) "$(QEMU)" $(ISO)
+
+test: test-mount-whole test-mount-partition
 
 $(FAT_STREAM_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FAT_STREAM_PROBE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FAT_STREAM_PROBE)
@@ -1715,11 +1718,11 @@ test-boot-graphics: $(CHARACTER_GRAPHICS_TEST_ISO) $(BOOT_TEST)
 test-boot-music: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --music "$(QEMU)" $<
 
-test-boot-demos: $(ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --tic-tac-toe "$(QEMU)" $<
-	$(BOOT_TEST) --screen-capture "$(QEMU)" $<
-	$(BOOT_TEST) --spline "$(QEMU)" $<
-	$(BOOT_TEST) --blot "$(QEMU)" $<
+.PHONY: $(DEMO_BOOT_TESTS)
+test-boot-demos: $(DEMO_BOOT_TESTS)
+
+$(DEMO_BOOT_TESTS): test-demo-%: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --$* "$(QEMU)" $<
 
 test-break: $(BREAK_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --break "$(QEMU)" $<
