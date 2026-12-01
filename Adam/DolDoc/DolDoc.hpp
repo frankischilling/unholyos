@@ -186,6 +186,8 @@ extern "C" int64_t PopUpMenuCpp(CDoc *doc, int64_t dof_flags);
 extern "C" bool PopUpOkCpp(const char *header, const char *footer);
 extern "C" bool PopUpCancelOkCpp(const char *header, const char *footer);
 extern "C" int64_t AdamFileCpp(const char *filename, uint8_t warn_ext);
+extern "C" int64_t PopUpFileCpp(const char *filename, uint8_t warn_ext,
+                                CTask *parent, CTask **popup);
 extern "C" uint64_t ViewCpp();
 extern "C" uint64_t PopUpFormCpp(uint8_t *d, const char *class_name,
                                  int64_t dof_flags, const char *header,

@@ -199,6 +199,7 @@ GLOBAL DocCursorHC,DocHighlightHC,DocHighlightCursorHC,DocScrollHC
 GLOBAL Struct2DateHC,Date2StructHC,YearStartDateHC,DayOfWeekHC
 GLOBAL FirstDayOfMonHC,LastDayOfMonHC,FirstDayOfYearHC,LastDayOfYearHC
 GLOBAL DocTermNewHC,DocGetKeyHC,DocScanLineHC,GetStrHC,GetSHC,UserCmdLineHC
+GLOBAL UserTaskContHC
 GLOBAL ExeCmdLineHC
 GLOBAL TextCharHC,TextLenStrHC,TextLenAttrStrHC,TextLenAttrHC,TextPrintHC
 GLOBAL TextRectHC,TextBorderHC,WinZBufUpdateHC
@@ -558,6 +559,7 @@ EXTERN DocCursorCpp,DocHighlightCpp,DocHighlightCursorCpp,DocScrollCpp
 EXTERN Struct2DateCpp,Date2StructCpp,YearStartDateCpp,DayOfWeekCpp
 EXTERN FirstDayOfMonCpp,LastDayOfMonCpp,FirstDayOfYearCpp,LastDayOfYearCpp
 EXTERN DocTermNewCpp,DocGetKeyCpp,DocScanLineCpp,GetStrCpp,GetSCpp,UserCmdLineCpp
+EXTERN _Z12UserTaskContv
 EXTERN ExeCmdLineCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
@@ -611,6 +613,7 @@ HOLYC_CPP MsgHC,MsgCpp,4
 HOLYC_CPP JobsHndlrHC,JobsHndlrCpp,2
 HOLYC_CPP SrvTaskContHC,SrvTaskContCpp,0
 HOLYC_CPP SrvCmdLineHC,SrvCmdLineCpp,1
+HOLYC_CPP UserTaskContHC,_Z12UserTaskContv,0
 HOLYC_CPP UserCmdLineHC,UserCmdLineCpp,1
 HOLYC_CPP ExeCmdLineHC,ExeCmdLineCpp,1
 HOLYC_CPP ScanMsgHC,ScanMsgCpp,4

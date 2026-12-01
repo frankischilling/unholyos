@@ -5,6 +5,8 @@
 #include "../God/GodSong.hpp"
 
 extern "C" int64_t DocMenuCpp(CDoc *doc, int64_t dof_flags);
+extern "C" char *DirFileCpp(const char *dirname, const char *name,
+                            const char *extension);
 
 extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
 {
@@ -68,6 +70,32 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     }
     if (unlock)
       DocLock(*doc);
+    return;
+  }
+  if (!ch && uint8_t(sc) == SC_F5 && !(sc & (SCF_CTRL | SCF_ALT | SCF_KEY_UP))) {
+    char *name;
+    if (auto *link = DocEntryLinkCpp(doc, doc->cur_entry)) {
+      name = DocLinkFileCpp(link, nullptr);
+      Free(link);
+    } else {
+      DocWriteCpp(doc, false);
+      name = StrNew(doc->filename.name, CurrentTask()->data_heap);
+    }
+    if (auto *run = DirFileCpp(name, "Run", "HC.Z")) {
+      if (FileFindCpp(run, nullptr, 0)) {
+        Free(name);
+        name = run;
+      } else {
+        Free(run);
+      }
+    }
+    if (name) {
+      if (sc & SCF_SHIFT)
+        AdamFileCpp(name, true);
+      else
+        PopUpFileCpp(name, true, nullptr, nullptr);
+      Free(name);
+    }
     return;
   }
   if (!ch && uint8_t(sc) == SC_F6 &&

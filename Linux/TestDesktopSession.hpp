@@ -9,6 +9,7 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
     const bool startup_prompt = desktop == CDesktopTest::SpriteCode ||
                                 desktop == CDesktopTest::PersonalMenu ||
                                 desktop == CDesktopTest::DocPlainToggle ||
+                                desktop == CDesktopTest::DocRunKey ||
                                 desktop == CDesktopTest::TourBasics;
     std::this_thread::sleep_for(
         startup_prompt || desktop == CDesktopTest::HostDisc ||
@@ -240,6 +241,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     return;
   }
   cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  if (desktop == CDesktopTest::DocRunKey) {
+    RunDocRunKey();
+    return;
+  }
   if (desktop == CDesktopTest::RebootCall) {
     enter_setup("Reboot;");
     return;
@@ -1291,4 +1296,59 @@ inline void CCharacterGraphicsTest::RunTourBasics()
            text.find("T:/Home>") != std::string::npos;
   }, "The second tour chapter did not return to the home prompt");
   std::cout << "Completed the second tour chapter and returned to the prompt\n";
+}
+
+inline void CCharacterGraphicsTest::RunDocRunKey()
+{
+  if (reference)
+    upload(fs::absolute("Linux/Fixtures/DocRunKeyProbe.HC"), true);
+  else
+    cmd(R"(ExeFile2("::/DocRunKeyProbe.HC");0;)");
+  wait_text("DR setup 1");
+  cmd(R"("DRMS %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse = addresses("DRMS ", {16, 1, 1});
+  const auto close_popup = [&](std::string_view marker, std::string_view source) {
+    key("ctrl-alt-x");
+    const auto editor = visible(wait([&](const Cells &cells) {
+      const auto text = visible(cells);
+      return text.find(marker) == std::string::npos &&
+             text.find(source) != std::string::npos;
+    }, "The run popup did not return to the editor"));
+    click_cell(editor.find(source), mouse);
+  };
+  const auto close_editor = [&](std::string_view source) {
+    key("shift-esc");
+    wait([&](const Cells &cells) {
+      const auto text = visible(cells);
+      return text.find(source) == std::string::npos &&
+             text.find("T:/Home>") != std::string::npos;
+    }, "The editor did not return to its terminal");
+  };
+  cmd(R"(Ed("B:/DocRun/Saved.HC");)");
+  wait_text(R"(DR file ran\n)");
+  key("ctrl-up");
+  type(R"("DR saved change\n";)");
+  key("ret");
+  wait_text(R"(DR saved change\n)");
+  key("f5");
+  wait_text("DR saved change ");
+  wait_text("DR file ran ");
+  cmd(R"("DR interactive %d\n",6*7;)");
+  wait_text("DR interactive 42");
+  snapshot("doc-run-file");
+  close_popup("DR file ran ", R"(DR file ran\n)");
+  close_editor(R"(DR file ran\n)");
+
+  cmd(R"(Ed("B:/DocRun/Project/Entry.HC");)");
+  wait_text(R"(DR doc only\n)");
+  key("f5");
+  wait_text("DR project ran ");
+  snapshot("doc-run-project");
+  close_popup("DR project ran ", R"(DR doc only\n)");
+  key("shift-f5");
+  close_editor(R"(DR doc only\n)");
+  cmd(R"("DR owner %d\n",DRAdamValue;)");
+  wait_text("DR owner 57");
+  snapshot("doc-run-adam");
+  std::cout << "F5 ran the document and sibling Run.HC.Z in servants and Shift-F5 included in Adam\n";
 }
