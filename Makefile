@@ -146,6 +146,7 @@ FILE_DIFF_PROBE := Linux/Fixtures/FileDiffProbe.HC
 FILE_DIFF_TEST_ISO := $(BUILD)/file-diff-test.iso
 DOC_CALLBACKS_PROBE := Linux/Fixtures/DocCallbacksProbe.HC Linux/Fixtures/DocCallbacksBuild.HC
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
+TASK_OUTPUT_PROBE := Linux/Fixtures/TaskOutputProbe.HC
 CLUSTER_ENTRY_PROBE := Linux/Fixtures/ClusterEntryProbe.HC
 CLUSTER_ENTRY_TEST_ISO := $(BUILD)/cluster-entry-test.iso
 FAT_CLUSTER_PROBE := Linux/Fixtures/Fat32ClusterProbe.HC
@@ -752,8 +753,8 @@ $(FILE_BMP_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FILE_BMP_
 $(FILE_DIFF_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FILE_DIFF_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FILE_DIFF_PROBE)
 
-$(DOC_CALLBACKS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_CALLBACKS_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_CALLBACKS_PROBE))
+$(DOC_CALLBACKS_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_CALLBACKS_PROBE) $(TASK_OUTPUT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_CALLBACKS_PROBE) $(TASK_OUTPUT_PROBE))
 
 $(CLUSTER_ENTRY_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CLUSTER_ENTRY_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CLUSTER_ENTRY_PROBE)
@@ -1182,6 +1183,12 @@ test-doc-callbacks: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-callbacks-aot "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 
 test: test-doc-callbacks
+
+.PHONY: test-task-output
+test-task-output: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --task-output "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
+
+test: test-task-output
 
 .PHONY: test-cluster-entry
 test-cluster-entry: $(CLUSTER_ENTRY_TEST_ISO) $(FAT_CLUSTER_TEST_ISO) $(FAT_WRITE_DISK) $(BOOT_TEST)

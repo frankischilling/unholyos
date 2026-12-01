@@ -3546,9 +3546,21 @@ the prior callback on exit, as in `Kernel/KDbg.HC`.
 The slots contain HolyC stack-call addresses. The compiler's aliases
 retain the pointer signatures and zero defaults from `Kernel/KernelC.HH`.
 The Adam input adapter keeps the existing raw fallback when a task is
-in raw mode or has no valid output document. Other kernel dependencies
-on DolDoc remain, including cross-task output and terminal error
-recovery.
+in raw mode or has no valid output document.
+
+`Kernel/Job.cpp` follows `Kernel/Job.HC::AdamLog` and `AdamErr`. Both
+format their output in the caller and dispatch it through Adam's own
+output chain. Calls from outside Adam use the job queue once the Adam
+server starts, and single-user mode suppresses those calls. The native
+boot path sends early cross-task diagnostics to serial while Adam is
+still starting.
+
+`Kernel/KTask.cpp::UserTaskCont` uses the task's own output document and
+the `DocUnlock` import from `Kernel/KExts.HC` during exception recovery.
+`Adam/DolDoc/MakeDoc.cpp` binds the HolyC entries when DolDoc starts.
+The native compiler loop also calls `DocBottom` through this binding to
+preserve its cursor recovery. The providers still live in the linked
+bootstrap image.
 
 `Linux/MakeBIN.cpp` supplies a C++20 host producer for the native TOSB
 module format. It converts explicitly bound ELF64 objects and retains

@@ -52,6 +52,16 @@ build/Linux/TestBoot --doc-callbacks-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/doc-callbacks-reference
 ```
 
+`make test-task-output` boots the same test ISO and checks `AdamLog`
+and `AdamErr` from a user task and from Adam. A HolyC keyboard output
+hook verifies the formatted text and the executing task. The test
+also checks suppression in single-user mode.
+
+```sh
+build/Linux/TestBoot --task-output-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/task-output-reference
+```
+
 ## File comparison and merge
 
 `make test-file-diff` builds `build/file-diff-test.iso` and drives the

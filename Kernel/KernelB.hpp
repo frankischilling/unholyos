@@ -174,6 +174,7 @@ extern "C" int64_t FlushMsgsCpp(CTask *task);
 extern "C" [[noreturn]] void SrvTaskContCpp();
 extern "C" void InputFilterTaskHC();
 extern "C" uint64_t SingleUserCpp(uint8_t val);
+extern "C" uint64_t IsSingleUserCpp();
 extern "C" [[noreturn]] void Exit();
 extern "C" [[noreturn]] void RebootCpp();
 void UserTaskCont();
@@ -334,7 +335,6 @@ bool LoadDocDefines();
 bool MakeDoc();
 extern "C" void PutS(const char *text);
 extern "C" void StrCpyCpp(char *dst, const char *src);
-void PutTaskS(CTask &task, const char *text);
 // Both functions take ownership of their input.
 void In(char *text);
 void InStr(char *src);

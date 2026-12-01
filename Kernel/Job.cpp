@@ -428,19 +428,40 @@ extern "C" int64_t AdamCpp(const char *fmt, int64_t argc, const uint64_t *argv)
   return res;
 }
 
+static void AdamPutS(const char *text)
+{
+  if (!text)
+    return;
+  auto *task = CurrentTask();
+  if (task == adam_task) {
+    PutS(text);
+    return;
+  }
+  if (IsSingleUserCpp())
+    return;
+  if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER)) {
+    SerialPutS(text);
+    return;
+  }
+  const uint64_t arg = reinterpret_cast<uintptr_t>(text);
+  AdamCpp("\"%%s\",%d;", 1, &arg);
+}
+
+extern "C" void AdamLogCpp(const char *fmt, int64_t argc, const uint64_t *argv)
+{
+  auto *text = StrPrintJoin(nullptr, fmt, argc, argv);
+  AdamPutS(text);
+  Free(text);
+}
+
 extern "C" void AdamErrCpp(const char *fmt, int64_t argc, const uint64_t *argv)
 {
-  auto *task = CurrentTask();
-  if (task != adam_task &&
-      (__atomic_load_n(&sys_semas[SEMA_SINGLE_USER].flags, __ATOMIC_RELAXED) &
-       1))
-    return;
   auto *text = StrPrintJoin(nullptr, fmt, argc, argv);
   uint64_t arg = reinterpret_cast<uintptr_t>(text);
   auto *message = MStrPrintCpp("$LTRED$$BK,1$ERROR:$FG$$BK,0$ %s", 1, &arg);
-  Free(text);
-  PutTaskS(*adam_task, message);
+  AdamPutS(message);
   Free(message);
+  Free(text);
 }
 
 static bool TaskInputText(CTask *task, char *text, int64_t flags)

@@ -273,6 +273,15 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     const auto custom = new_terminal(alias);
     wait_text("UTHOOK ");
     check_input(custom);
+    enter_setup(R"(if (DocLock(DocPut)) throw('TLock',TRUE);)");
+    wait_text("Except:TLock");
+    wait([&](const Cells &) {
+      const auto doc = ReadPhysical<1>(vm, custom + offsetof(CTask, put_doc))[0];
+      return in_memory(doc, sizeof(CDoc)) &&
+             ReadPhysical<1>(vm, doc + offsetof(CDoc, owning_task))[0] != custom;
+    }, "The exception left the terminal document locked");
+    enter_setup(R"("Terminal recovered\n";)");
+    wait_text("Terminal recovered ");
     snapshot("user-terminal");
     std::cout << "User opened terminals with initial text, keyboard shortcuts, and the startup hook\n";
     return;

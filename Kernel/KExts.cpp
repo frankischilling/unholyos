@@ -17,3 +17,17 @@ bool CompilerImportsPublish(const CCompilerImports &imports)
                    __ATOMIC_RELEASE);
   return true;
 }
+
+CDocImports doc_imports;
+
+bool DocImportsBind(CHashTable *table)
+{
+  auto *unlock = reinterpret_cast<const CHashExport *>(
+      HashFind("DocUnlock", table, HTT_EXPORT_SYS_SYM));
+  auto *bottom = reinterpret_cast<const CHashExport *>(
+      HashFind("DocBottom", table, HTT_EXPORT_SYS_SYM));
+  if (!unlock || !unlock->val || !bottom || !bottom->val)
+    return false;
+  doc_imports = {unlock->val, bottom->val};
+  return true;
+}
