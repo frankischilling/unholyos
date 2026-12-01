@@ -415,13 +415,15 @@ static void WinDocMouse(bool left, CWinDocMouse &button)
         entry->de_flags &= ~DOCEF_SOLID_BORDER;
       if (!(doc->flags & DOCF_DONT_SHOW) && WinTaskAt(x, y) == task &&
           WinInside(*task, x, y) && doc->cur_entry == entry) {
-        auto actions = left ? DOCEF_LEFT_EXP | DOCEF_LEFT_CB | DOCEF_LEFT_MACRO
-                            : DOCEF_RIGHT_EXP | DOCEF_RIGHT_CB | DOCEF_RIGHT_MACRO;
+        auto actions = left ? DOCEF_TREE | DOCEF_LST | DOCEF_LINK |
+                                  DOCEF_CHECK_COLLAPSABLE | DOCEF_LEFT_CB |
+                                  DOCEF_LEFT_MACRO | DOCEF_LEFT_EXP
+                            : DOCEF_LINK | DOCEF_RIGHT_CB | DOCEF_RIGHT_MACRO |
+                                  DOCEF_RIGHT_EXP;
         if (left ? ms.left_dbl : ms.right_dbl)
           TaskMsgCpp(task, nullptr, MSG_KEY_DOWN, left ? CH_ESC : CH_SHIFT_ESC,
                      0, 0);
-        else if (entry->de_flags & (actions | DOCEF_LINK |
-                    DOCEF_LST | DOCEF_CHECK_COLLAPSABLE))
+        else if (entry->de_flags & actions)
           TaskMsgCpp(task, nullptr, MSG_KEY_DOWN, left ? ' ' : '\n', 0, 0);
       }
       break;
