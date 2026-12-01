@@ -1501,29 +1501,34 @@ inline void CCharacterGraphicsTest::OpenDocWidget(unsigned row)
   key("spc");
 }
 
-inline void CCharacterGraphicsTest::SaveDocWidget(const char *name, std::string_view markup)
+inline void CCharacterGraphicsTest::SaveDocWidget(const char *name, std::string_view markup,
+                                                  unsigned cursor_count)
 {
   key("shift-esc");
   wait([&](const Cells &cells) {
     const auto text = visible(cells);
     return text.find("Line:") == std::string::npos && text.find("T:/Home>") != std::string::npos;
   }, "The editor did not return to the terminal");
-  enter_setup("wd->flags|=DOCF_NO_CURSOR;");
+  if (!cursor_count)
+    enter_setup("wd->flags|=DOCF_NO_CURSOR;");
   const auto saved = save_diagnostic(name, true, "wd");
-  if (saved.find(markup) == std::string::npos)
+  const bool matches = cursor_count ? saved == std::string(markup) + std::string(cursor_count, CH_CURSOR)
+                                    : saved.find(markup) != std::string::npos;
+  if (!matches)
     throw std::runtime_error("Saved widget differs in " + std::string(name));
   enter_setup("DocDel(wd);");
 }
 
 inline void CCharacterGraphicsTest::CompleteDocWidget(const char *name, std::string_view field,
-                                                     std::string_view markup)
+                                                     std::string_view markup,
+                                                     unsigned cursor_count)
 {
   key("esc");
   wait([&](const Cells &cells) {
     const auto text = visible(cells);
     return text.find(field) == std::string::npos && text.find("Line:") != std::string::npos;
   }, "The widget form did not return to the editor");
-  SaveDocWidget(name, markup);
+  SaveDocWidget(name, markup, cursor_count);
 }
 
 inline void CCharacterGraphicsTest::RunDocWidgetContent()
@@ -1606,7 +1611,7 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
   key("down");
   type("6*7;");
   wait_text("Left Click Macro          :6*7;");
-  CompleteDocWidget("widget-macro.dd", macro_tag, R"($MA,"MacroMark",LM="6*7;"$)");
+  CompleteDocWidget("widget-macro.dd", macro_tag, R"($MA,"MacroMark",LM="6*7;"$)", 1);
 
   OpenDocWidget(10);
   wait_text(macro_tag);
@@ -1614,7 +1619,7 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
   key("down");
   key("down");
   type("42");
-  CompleteDocWidget("widget-menu-value.dd", macro_tag, R"($MU,"ValueMark",LE=42$)");
+  CompleteDocWidget("widget-menu-value.dd", macro_tag, R"($MU,"ValueMark",LE=42$)", 1);
 
   OpenDocWidget(7);
   wait_text(tag);
@@ -1623,31 +1628,31 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
     key("down");
   type("42");
   wait_text("Left Click Expression:42");
-  CompleteDocWidget("widget-button.dd", tag, R"($BT,"ButtonMark",LE=42$)");
+  CompleteDocWidget("widget-button.dd", tag, R"($BT,"ButtonMark",LE=42$)", 1);
 
   OpenDocWidget(8);
   wait_text(tag);
   type("CheckMark");
-  CompleteDocWidget("widget-check.dd", tag, R"($$CB,\"CheckMark\"$$)");
+  CompleteDocWidget("widget-check.dd", tag, R"($$CB,\"CheckMark\"$$)", 2);
 
   OpenDocWidget(9);
   wait_text("Dft Sel    :");
   key("down");
   type("ST_COLORS");
   wait_text("Define Str    :ST_COLORS");
-  CompleteDocWidget("widget-list.dd", "Dft Sel    :", R"($$LS,D=\"ST_COLORS\"$$)");
+  CompleteDocWidget("widget-list.dd", "Dft Sel    :", R"($$LS,D=\"ST_COLORS\"$$)", 2);
 
   OpenDocWidget(11);
   wait_text("String");
   key("spc");
   wait_text("Format Str:");
   type("Value:%d");
-  CompleteDocWidget("widget-data.dd", "Format Str:", R"($$DA,RT=I8,A=\"Value:%d\"$$)");
+  CompleteDocWidget("widget-data.dd", "Format Str:", R"($$DA,RT=I8,A=\"Value:%d\"$$)", 2);
 
   OpenDocWidget(12);
   wait_text("Count:128");
   wait_text("Columns:4");
-  CompleteDocWidget("widget-hex.dd", "Count:", "$$HX,128,4$$");
+  CompleteDocWidget("widget-hex.dd", "Count:", "$$HX,128,4$$", 2);
   std::cout << "Saved macro, menu value, button, check box, list, data, and hex widgets\n";
 }
 

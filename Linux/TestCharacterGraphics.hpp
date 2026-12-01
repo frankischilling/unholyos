@@ -710,8 +710,9 @@ struct CCharacterGraphicsTest
   void RunTourLinks();
   void StartDocWidgetTest();
   void OpenDocWidget(unsigned row);
-  void SaveDocWidget(const char *name, std::string_view markup);
-  void CompleteDocWidget(const char *name, std::string_view field, std::string_view markup);
+  void SaveDocWidget(const char *name, std::string_view markup, unsigned cursor_count = 0);
+  void CompleteDocWidget(const char *name, std::string_view field, std::string_view markup,
+                         unsigned cursor_count = 0);
   void RunDocWidgetContent();
   void RunDocWidgetControls();
   void RunSpriteResourceActions();

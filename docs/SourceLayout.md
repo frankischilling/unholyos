@@ -3575,10 +3575,12 @@ insert quoted source for use in HolyC. The data type chooser uses
 alias handling as the reference `DocPopUp.HC`. The original help is
 Terry A. Davis's `Doc/Widget.DD`.
 
-With cursor saving enabled, TempleOS `DocFile.HC::DocSave` writes
-two trailing `CH_CURSOR` bytes after the quoted Check Box, List, Data,
-and Hex Edit examples. `DocFile.cpp::SaveDoc` writes one. The widget
-comparison uses `DOCF_NO_CURSOR` on both guests.
+The quoted Check Box, List, Data, and Hex Edit forms leave the caret
+at the end of the inserted text. `DocRecalc.cpp::DocRecalc` follows
+`DocRecalc.HC` by inserting a cursor entry after that text. Processing
+the entry moves the caret to the document head and adds a second cursor
+entry there. `DocFile.cpp::DocSave` writes both `CH_CURSOR` bytes and
+removes the temporary entries.
 
 `Ctrl+R` uses `DocWidgetWiz.HC::EdInsBin` for sprite pointers,
 duplicates, and sizes. Local entries resolve the existing binary number

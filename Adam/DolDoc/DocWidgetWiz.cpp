@@ -428,6 +428,22 @@ static void EdInsCursorMovement(CDoc *doc)
   Free(e);
 }
 
+static void EdInsQuoted(CDoc *doc,const char *fmt,int64_t argc,const uint64_t *argv)
+{
+  const bool unlock=DocLock(*doc);
+  auto *anchor=doc->cur_entry;
+  auto *before=anchor->last;
+  DocPrintCpp(doc,fmt,argc,argv);
+  auto *last=doc->cur_entry->last;
+  // The reference types quoted widget markup and leaves the caret after it.
+  if (last!=anchor && last!=before && last->Type()==DOCT_TEXT) {
+    doc->cur_entry=last;
+    doc->cur_col=last->max_col;
+  }
+  if (unlock)
+    DocUnlock(*doc);
+}
+
 static void EdInsData(CDoc *doc)
 {
   constexpr int64_t DOCE_LEN_DFT=64,RT_F32=12,RT_UF32=13;
@@ -460,16 +476,16 @@ static void EdInsData(CDoc *doc)
       const uint64_t payload=reinterpret_cast<uintptr_t>(text);
       if (e->remalloc) {
         const uint64_t args[]{head,payload};
-        DocPrintCpp(doc,"$$DA%s%s$$",2,args);
+        EdInsQuoted(doc,"$$DA%s%s$$",2,args);
       } else {
         const uint64_t rt=reinterpret_cast<uintptr_t>(name?",RT=":"");
         const uint64_t raw=reinterpret_cast<uintptr_t>(name?name:"");
         if (e->len==DOCE_LEN_DFT) {
           const uint64_t args[]{head,rt,raw,payload};
-          DocPrintCpp(doc,"$$DA%s%s%s%s$$",4,args);
+          EdInsQuoted(doc,"$$DA%s%s%s%s$$",4,args);
         } else {
           const uint64_t args[]{head,uint64_t(e->len),rt,raw,payload};
-          DocPrintCpp(doc,"$$DA%s,LEN=%d%s%s%s$$",5,args);
+          EdInsQuoted(doc,"$$DA%s,LEN=%d%s%s%s$$",5,args);
         }
       }
     }
@@ -491,7 +507,7 @@ static void EdInsCheckBox(CDoc *doc)
       const uint64_t args[]{reinterpret_cast<uintptr_t>(e->refresh?"+RD":""),
         reinterpret_cast<uintptr_t>(name?",RT=":""),reinterpret_cast<uintptr_t>(name?name:""),
         reinterpret_cast<uintptr_t>(tag)};
-      DocPrintCpp(doc,"$$CB%s%s%s%s$$",4,args);
+      EdInsQuoted(doc,"$$CB%s%s%s%s$$",4,args);
     }
     Free(tag);
   }
@@ -513,7 +529,7 @@ static void EdInsLst(CDoc *doc)
       const uint64_t args[]{reinterpret_cast<uintptr_t>(e->refresh?"+RD":""),
         reinterpret_cast<uintptr_t>(name?",RT=":""),reinterpret_cast<uintptr_t>(name?name:""),
         reinterpret_cast<uintptr_t>(tag?tag:""),reinterpret_cast<uintptr_t>(list)};
-      DocPrintCpp(doc,"$$LS%s%s%s%s%s$$",5,args);
+      EdInsQuoted(doc,"$$LS%s%s%s%s%s$$",5,args);
     }
     Free(tag);
     Free(list);
@@ -532,7 +548,7 @@ static void EdInsHexEd(CDoc *doc)
   if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdHexEd",0,nullptr,ctrl_L_footer)) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(e->zero?"":"-Z"),
       reinterpret_cast<uintptr_t>(e->refresh?"+RD":""),uint64_t(e->cnt),uint64_t(e->cols)};
-    DocPrintCpp(doc,"$$HX%s%s,%d,%d$$",4,args);
+    EdInsQuoted(doc,"$$HX%s%s,%d,%d$$",4,args);
   }
   Free(e);
 }

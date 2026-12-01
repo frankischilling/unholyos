@@ -5686,9 +5686,9 @@ QEMU 8.2.2, `pc`, `qemu64`, one CPU, 512 MiB, and CD boot.
 Bttn, Check Box, List, Data, and Hex Edit forms. It exercises a click
 macro, two click expressions, a list using `ST_COLORS`, an `I8` data
 format, and the default hex dimensions. The last four forms insert
-quoted DolDoc source. The harness sets `DOCF_NO_CURSOR` before
-`DocSave` to compare the widget text independently of the editor's
-saved cursor position.
+quoted DolDoc source. The saved files include one trailing cursor byte
+for each of the first three forms and two for each quoted form.
+All seven saves matched the pinned TempleOS DVD byte for byte on GCC and Clang.
 
 ```sh
 make -j8 test-doc-widget-controls
