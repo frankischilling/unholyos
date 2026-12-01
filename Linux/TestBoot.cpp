@@ -32,10 +32,13 @@
 #include "TestInputDevices.hpp"
 #include "TestBootCases.hpp"
 #include "TestDocToTXT.hpp"
+#include "TestFileDiff.hpp"
 
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if ((argc==4 || argc==5) && (mode=="--file-diff" || mode=="--file-diff-reference"))
+    return TestFileDiff(argc,argv,mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-to-txt" || mode == "--doc-to-txt-reference"))
     return TestDocToTXT(argc, argv, mode.ends_with("-reference"));
@@ -1859,6 +1862,7 @@ int main(int argc, char **argv)
               << " --uasm-aot qemu image.iso [capture-dir]\n"
               << " --storage-services[-reference] qemu image.iso [capture-dir]\n"
               << " --file-bmp qemu image.iso [capture-dir]\n"
+              << " --file-diff[-reference] qemu image.iso [capture-dir]\n"
               << " --file-bmp-reference qemu templeos.iso FileBMP.HC capture-dir\n"
               << " --cluster-entry[-reference] qemu image.iso [capture-dir]\n"
               << " --disk-cache[-reference] qemu image.iso [capture-dir]\n"

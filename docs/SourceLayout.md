@@ -3460,6 +3460,23 @@ the low dword of each base slot and uses 2 MiB pages. The
 three public report names use the HolyC calling convention through
 `Kernel/KUtils.asm`.
 
+## File comparison and merge
+
+`Adam/Opt/Utils/Diff.cpp` and `Merge.cpp` follow Terry A. Davis's
+`Adam/Opt/Utils/Diff.HC` and `Merge.HC`. The Diff menu offers both
+versions for each change, a choice for the rest of the file, and two
+ways to abort. The comparison sorts DolDoc text entries and matches the
+longest contiguous run within each interval. The port keeps removed
+entries alive until the comparison finishes because later intervals
+still traverse the original sorted index.
+
+`Merge` matches names within the two directory trees and reports
+missing files and timestamps more than two seconds apart. With `+d`
+it offers Diff for matching text files. `NewFiles` uses the kernel
+compile date when its date argument is omitted. `ZipRep` uses the
+native compression header to report the compressed size as a percentage
+of the expanded size.
+
 ## Windows bitmap files
 
 `Adam/Opt/Utils/FileBMP.cpp` follows Terry A. Davis's

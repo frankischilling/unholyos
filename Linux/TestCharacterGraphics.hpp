@@ -214,7 +214,7 @@ enum class CDesktopTest {
   MenuDiagnostic, CompilerDiagnostic, CompilerCmpDiagnostic, CompilerWarning,
   CompilerForwardWarning, CompilerHeaderWarning,
   ExternImportOption, ExternImportOptionJIT,
-  AOTDataHeap, AOTDataHeapInvalid, NativeSourceMap
+  AOTDataHeap, AOTDataHeapInvalid, NativeSourceMap, FileDiff
 };
 
 static void CheckAOTDataHeapImage(const Bytes &bin)
@@ -687,6 +687,7 @@ struct CCharacterGraphicsTest
   void RunRevFile();
   void RunDocMacro();
   void RunDocFind();
+  void RunFileDiff();
   void RunDocUndo();
   void RunDocBorderLabels();
   void RunDocBorderTitle();

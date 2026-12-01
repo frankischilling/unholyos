@@ -344,6 +344,7 @@ void ODECallDerivativeHC(),ODEOneStepHC(),ODERK4OneStepHC(),ODERK5OneStepHC();
 void FindHC(),FileOccHC();
 void CursorRemHC(),CollapseHC(),DocOptHC();
 void SortHC(),WordsHC(),LongLinesHC(),SUHC(),S2THC();
+void DiffHC(),ZipRepHC(),MergeHC(),NewFilesHC();
 void BMP4ToHC(),BMPRLE4ToHC(),BMP24ToHC(),BMPWriteHC(),BMPReadHC();
 void DocBMPHC(),BMPScrnCaptureHC(),GR2BMPLstHC();
 void NoiseHC(), SweepHC();
@@ -1358,6 +1359,10 @@ bool LoadKernel(CTask &task)
       {"LongLines", reinterpret_cast<uintptr_t>(LongLinesHC)},
       {"SU", reinterpret_cast<uintptr_t>(SUHC)},
       {"S2T", reinterpret_cast<uintptr_t>(S2THC)},
+      {"Diff", reinterpret_cast<uintptr_t>(DiffHC)},
+      {"ZipRep", reinterpret_cast<uintptr_t>(ZipRepHC)},
+      {"Merge", reinterpret_cast<uintptr_t>(MergeHC)},
+      {"NewFiles", reinterpret_cast<uintptr_t>(NewFilesHC)},
       {"BMP4To", reinterpret_cast<uintptr_t>(BMP4ToHC)},
       {"BMPRLE4To", reinterpret_cast<uintptr_t>(BMPRLE4ToHC)},
       {"BMP24To", reinterpret_cast<uintptr_t>(BMP24ToHC)},

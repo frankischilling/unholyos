@@ -1041,6 +1041,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     RunDocFind();
     return;
   }
+  if (desktop == CDesktopTest::FileDiff) {
+    RunFileDiff();
+    return;
+  }
   if (desktop == CDesktopTest::DocMacro) {
     RunDocMacro();
     return;
