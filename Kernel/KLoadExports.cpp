@@ -25,6 +25,13 @@ extern uint8_t SYS_RAM_REBOOT[], SYS_RAM_REBOOT_END[];
 void SysSymImportsResolveCpp(const char *name, int64_t flags);
 void ACDictGenHC();
 char *DirFileCpp(const char *dirname, const char *name, const char *extension);
+char *FileNameAbsCpp(const char *name, uint64_t flags);
+CJob *TaskExeCpp(CTask *srv, CTask *master, const char *src, int64_t flags);
+uint64_t JobResScanCpp(CJob *job, int64_t *res);
+int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
+int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask, CTask *task);
+int64_t GetI64Cpp(const char *msg, int64_t dft, int64_t lo, int64_t hi);
+void RegOneTimePopUpCpp(int64_t flag_num, const char *msg);
 CDocEntryBase *DocPutLineCpp(CDoc *doc, CDocEntryBase *entry);
 void AdamErrCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 void FixSetCpp(const char *filename, int64_t line);
@@ -68,6 +75,10 @@ void ClampHC(), MinHC(), MaxHC(), FloorU64HC(), RoundI64HC(), FloorI64HC(), Ceil
 void LinkedLstDelHC(), LinkedLstCopyHC(), LinkedLstCntHC(), LinkedLstSizeHC();
 void QueDelHC(), QueCopyHC(), QueCntHC(), QueSizeHC();
 void QueVectU8NewHC(), QueVectU8PutHC(), QueVectU8GetHC(), QueVectU8DelHC();
+CQueVectU8 *QueVectU8NewCpp(int64_t min_idx);
+void QueVectU8PutCpp(CQueVectU8 *v, int64_t idx, uint8_t ch);
+int64_t QueVectU8GetCpp(CQueVectU8 *v, int64_t idx);
+void QueVectU8DelCpp(CQueVectU8 *v);
 void FifoU8NewHC(), FifoU8DelHC(), FifoU8InsHC(), FifoU8RemHC();
 void FifoU8PeekHC(), FifoU8FlushHC(), FifoU8CntHC();
 void FifoI64NewHC(), FifoI64DelHC(), FifoI64InsHC(), FifoI64RemHC();
@@ -266,7 +277,6 @@ void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC()
 void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineUpHC(), EdLineDownHC();
 void EdCurU8HC(), EdCursorLeftHC(), EdCursorRightHC(), EdFindNextHC(), EdSelAllHC();
 void EdFindPairedHC(), EdGoToFunHC(), EdSelFunHC(), EdReplaceHC();
-void EdRenumAsmHC();
 void SysMacroStripKeyHC(), SysMacro2StrHC(), PlaySysMacroHC(), EdInsCapturedMacroHC(),
     PopUpMacroMenuHC(), MacroTaskHC(), EdMacroUtilHC();
 void DocTreeWriteHC(), DocTreeAppendHC(), DocTreeFWriteHC(), DocTreeFAppendHC();
@@ -1484,76 +1494,122 @@ bool LoadKernel(CTask &task)
       {"char_bmp_safe_dollar",
        reinterpret_cast<uintptr_t>(char_bmp_safe_dollar)},
       {"char_bmp_non_eol", reinterpret_cast<uintptr_t>(char_bmp_non_eol)},
-      // System V entries used by host-built C++ modules.
-      {"__unholyos_sysv.AdamErrCpp", reinterpret_cast<uintptr_t>(AdamErrCpp)},
-      {"__unholyos_sysv.CAlloc", reinterpret_cast<uintptr_t>(CAlloc)},
-      {"__unholyos_sysv.CmpCall", reinterpret_cast<uintptr_t>(CmpCall)},
-      {"__unholyos_sysv.DefineLstLoadCpp",
+  };
+  // System V entries used by host-built C++ modules.
+  static const CKernelExport native_exports[] asm("kernel_native_exports"){
+      {"AdamErrCpp", reinterpret_cast<uintptr_t>(AdamErrCpp)},
+      {"CAlloc", reinterpret_cast<uintptr_t>(CAlloc)},
+      {"CmpCall", reinterpret_cast<uintptr_t>(CmpCall)},
+      {"DefineLstLoadCpp",
        reinterpret_cast<uintptr_t>(DefineLstLoadCpp)},
-      {"__unholyos_sysv.DirCurCpp", reinterpret_cast<uintptr_t>(DirCurCpp)},
-      {"__unholyos_sysv.DirFileCpp", reinterpret_cast<uintptr_t>(DirFileCpp)},
-      {"__unholyos_sysv.Doc2PlainTextCpp",
+      {"DirCurCpp", reinterpret_cast<uintptr_t>(DirCurCpp)},
+      {"DirFileCpp", reinterpret_cast<uintptr_t>(DirFileCpp)},
+      {"Doc2PlainTextCpp",
        reinterpret_cast<uintptr_t>(Doc2PlainTextCpp)},
-      {"__unholyos_sysv.DocDelCpp", reinterpret_cast<uintptr_t>(DocDelCpp)},
-      {"__unholyos_sysv.DocLoadCpp", reinterpret_cast<uintptr_t>(DocLoadCpp)},
-      {"__unholyos_sysv.DocNewCpp", reinterpret_cast<uintptr_t>(DocNewCpp)},
-      {"__unholyos_sysv.DocPutLineCpp",
+      {"DocDelCpp", reinterpret_cast<uintptr_t>(DocDelCpp)},
+      {"DocLoadCpp", reinterpret_cast<uintptr_t>(DocLoadCpp)},
+      {"DocNewCpp", reinterpret_cast<uintptr_t>(DocNewCpp)},
+      {"DocPrintCpp", reinterpret_cast<uintptr_t>(DocPrintCpp)},
+      {"DocPutLineCpp",
        reinterpret_cast<uintptr_t>(DocPutLineCpp)},
-      {"__unholyos_sysv.DocPutS", reinterpret_cast<uintptr_t>(DocPutS)},
-      {"__unholyos_sysv.DocSaveCpp", reinterpret_cast<uintptr_t>(DocSaveCpp)},
-      {"__unholyos_sysv.ExeCmdLine", reinterpret_cast<uintptr_t>(ExeCmdLine)},
-      {"__unholyos_sysv.ExtChgCpp", reinterpret_cast<uintptr_t>(ExtChgCpp)},
-      {"__unholyos_sysv.ExtDftCpp", reinterpret_cast<uintptr_t>(ExtDftCpp)},
-      {"__unholyos_sysv.F64PowerBits",
+      {"DocPutS", reinterpret_cast<uintptr_t>(DocPutS)},
+      {"DocSaveCpp", reinterpret_cast<uintptr_t>(DocSaveCpp)},
+      {"ExeCmdLine", reinterpret_cast<uintptr_t>(ExeCmdLine)},
+      {"ExtChgCpp", reinterpret_cast<uintptr_t>(ExtChgCpp)},
+      {"ExtDftCpp", reinterpret_cast<uintptr_t>(ExtDftCpp)},
+      {"F64PowerBits",
        reinterpret_cast<uintptr_t>(F64PowerBits)},
-      {"__unholyos_sysv.FileNameAbs", reinterpret_cast<uintptr_t>(FileNameAbs)},
-      {"__unholyos_sysv.FileReadCpp", reinterpret_cast<uintptr_t>(FileReadCpp)},
-      {"__unholyos_sysv.FileWriteCpp",
+      {"FileNameAbs", reinterpret_cast<uintptr_t>(FileNameAbs)},
+      {"FileReadCpp", reinterpret_cast<uintptr_t>(FileReadCpp)},
+      {"FileWriteCpp",
        reinterpret_cast<uintptr_t>(FileWriteCpp)},
-      {"__unholyos_sysv.FixSetCpp", reinterpret_cast<uintptr_t>(FixSetCpp)},
-      {"__unholyos_sysv.Free", reinterpret_cast<uintptr_t>(Free)},
-      {"__unholyos_sysv.GetStrCpp", reinterpret_cast<uintptr_t>(GetStrCpp)},
-      {"__unholyos_sysv.HashAdd", reinterpret_cast<uintptr_t>(HashAdd)},
-      {"__unholyos_sysv.HashDel", reinterpret_cast<uintptr_t>(HashDel)},
-      {"__unholyos_sysv.HashFind", reinterpret_cast<uintptr_t>(HashFind)},
-      {"__unholyos_sysv.QSortNative", reinterpret_cast<uintptr_t>(QSortNative)},
-      {"__unholyos_sysv.HashRemove", reinterpret_cast<uintptr_t>(HashRemove)},
-      {"__unholyos_sysv.HashSingleTableFind",
+      {"FixSetCpp", reinterpret_cast<uintptr_t>(FixSetCpp)},
+      {"Free", reinterpret_cast<uintptr_t>(Free)},
+      {"GetStrCpp", reinterpret_cast<uintptr_t>(GetStrCpp)},
+      {"QueVectU8NewCpp", reinterpret_cast<uintptr_t>(QueVectU8NewCpp)},
+      {"QueVectU8PutCpp", reinterpret_cast<uintptr_t>(QueVectU8PutCpp)},
+      {"DocCenterCpp", reinterpret_cast<uintptr_t>(DocCenterCpp)},
+      {"DocGoToLineCpp", reinterpret_cast<uintptr_t>(DocGoToLineCpp)},
+      {"DocWriteCpp", reinterpret_cast<uintptr_t>(DocWriteCpp)},
+      {"EdCurU8Cpp", reinterpret_cast<uintptr_t>(EdCurU8Cpp)},
+      {"EdGoToFunCpp", reinterpret_cast<uintptr_t>(EdGoToFunCpp)},
+      {"EdReplaceCpp", reinterpret_cast<uintptr_t>(EdReplaceCpp)},
+      {"EdSelAllCpp", reinterpret_cast<uintptr_t>(EdSelAllCpp)},
+      {"EdSelFunCpp", reinterpret_cast<uintptr_t>(EdSelFunCpp)},
+      {"FileFindCpp", reinterpret_cast<uintptr_t>(FileFindCpp)},
+      {"FileNameAbsCpp", reinterpret_cast<uintptr_t>(FileNameAbsCpp)},
+      {"GetI64Cpp", reinterpret_cast<uintptr_t>(GetI64Cpp)},
+      {"GetMsgCpp", reinterpret_cast<uintptr_t>(GetMsgCpp)},
+      {"JobResScanCpp", reinterpret_cast<uintptr_t>(JobResScanCpp)},
+      {"PopUpCpp", reinterpret_cast<uintptr_t>(PopUpCpp)},
+      {"PopUpMenuCpp", reinterpret_cast<uintptr_t>(PopUpMenuCpp)},
+      {"PopUpOkCpp", reinterpret_cast<uintptr_t>(PopUpOkCpp)},
+      {"QueVectU8DelCpp", reinterpret_cast<uintptr_t>(QueVectU8DelCpp)},
+      {"QueVectU8GetCpp", reinterpret_cast<uintptr_t>(QueVectU8GetCpp)},
+      {"RegOneTimePopUpCpp", reinterpret_cast<uintptr_t>(RegOneTimePopUpCpp)},
+      {"SleepCpp", reinterpret_cast<uintptr_t>(SleepCpp)},
+      {"SndCpp", reinterpret_cast<uintptr_t>(SndCpp)},
+      {"SpawnCpp", reinterpret_cast<uintptr_t>(SpawnCpp)},
+      {"SrvCmdLineHC", reinterpret_cast<uintptr_t>(SrvCmdLineHC)},
+      {"StrNCmpCpp", reinterpret_cast<uintptr_t>(StrNCmpCpp)},
+      {"TaskExeCpp", reinterpret_cast<uintptr_t>(TaskExeCpp)},
+      {"WinHorzCpp", reinterpret_cast<uintptr_t>(WinHorzCpp)},
+      {"WinVertCpp", reinterpret_cast<uintptr_t>(WinVertCpp)},
+      {"ToFileLine", reinterpret_cast<uintptr_t>(ToFileLine)},
+      {"DocEntryDel", reinterpret_cast<uintptr_t>(DocEntryDel)},
+      {"MemTaskHeap", reinterpret_cast<uintptr_t>(MemTaskHeap)},
+      {"EdCursorRight", reinterpret_cast<uintptr_t>(EdCursorRight)},
+      {"DocCaptureUndo", reinterpret_cast<uintptr_t>(DocCaptureUndo)},
+      {"DocEntryInsert", reinterpret_cast<uintptr_t>(DocEntryInsert)},
+      {"DocUndoCntSet", reinterpret_cast<uintptr_t>(DocUndoCntSet)},
+      {"DocRst", reinterpret_cast<uintptr_t>(DocRst)},
+      {"DocEntryNewBase", reinterpret_cast<uintptr_t>(DocEntryNewBase)},
+      {"DocPut", reinterpret_cast<uintptr_t>(DocPut)},
+      {"DocLock", reinterpret_cast<uintptr_t>(DocLock)},
+      {"KillTask", reinterpret_cast<uintptr_t>(KillTask)},
+      {"DocRecalc", reinterpret_cast<uintptr_t>(DocRecalc)},
+      {"DocUnlock", reinterpret_cast<uintptr_t>(DocUnlock)},
+      {"HashAdd", reinterpret_cast<uintptr_t>(HashAdd)},
+      {"HashDel", reinterpret_cast<uintptr_t>(HashDel)},
+      {"HashFind", reinterpret_cast<uintptr_t>(HashFind)},
+      {"QSortNative", reinterpret_cast<uintptr_t>(QSortNative)},
+      {"HashRemove", reinterpret_cast<uintptr_t>(HashRemove)},
+      {"HashSingleTableFind",
        reinterpret_cast<uintptr_t>(HashSingleTableFind)},
-      {"__unholyos_sysv.HashSrcFileSetCpp",
+      {"HashSrcFileSetCpp",
        reinterpret_cast<uintptr_t>(HashSrcFileSetCpp)},
-      {"__unholyos_sysv.HashTableDelCpp",
+      {"HashTableDelCpp",
        reinterpret_cast<uintptr_t>(HashTableDelCpp)},
-      {"__unholyos_sysv.HashTableNew",
+      {"HashTableNew",
        reinterpret_cast<uintptr_t>(HashTableNew)},
-      {"__unholyos_sysv.I64MulF64Bits",
+      {"I64MulF64Bits",
        reinterpret_cast<uintptr_t>(I64MulF64Bits)},
-      {"__unholyos_sysv.IsRawCpp", reinterpret_cast<uintptr_t>(IsRawCpp)},
-      {"__unholyos_sysv.IsDbgModeCpp", reinterpret_cast<uintptr_t>(IsDbgModeCpp)},
-      {"__unholyos_sysv.DefineSubCpp", reinterpret_cast<uintptr_t>(DefineSubCpp)},
-      {"__unholyos_sysv.SrcEdLink", reinterpret_cast<uintptr_t>(SrcEdLink)},
-      {"__unholyos_sysv.LinkedLstDelCpp",
+      {"IsRawCpp", reinterpret_cast<uintptr_t>(IsRawCpp)},
+      {"IsDbgModeCpp", reinterpret_cast<uintptr_t>(IsDbgModeCpp)},
+      {"DefineSubCpp", reinterpret_cast<uintptr_t>(DefineSubCpp)},
+      {"SrcEdLink", reinterpret_cast<uintptr_t>(SrcEdLink)},
+      {"LinkedLstDelCpp",
        reinterpret_cast<uintptr_t>(LinkedLstDelCpp)},
-      {"__unholyos_sysv.LstMatchCpp", reinterpret_cast<uintptr_t>(LstMatchCpp)},
-      {"__unholyos_sysv.MAlloc", reinterpret_cast<uintptr_t>(MAlloc)},
-      {"__unholyos_sysv.MSize", reinterpret_cast<uintptr_t>(MSize)},
-      {"__unholyos_sysv.MStrPrintCpp",
+      {"LstMatchCpp", reinterpret_cast<uintptr_t>(LstMatchCpp)},
+      {"MAlloc", reinterpret_cast<uintptr_t>(MAlloc)},
+      {"MSize", reinterpret_cast<uintptr_t>(MSize)},
+      {"MStrPrintCpp",
        reinterpret_cast<uintptr_t>(MStrPrintCpp)},
-      {"__unholyos_sysv.Pow10I64Cpp", reinterpret_cast<uintptr_t>(Pow10I64Cpp)},
-      {"__unholyos_sysv.PrintCpp", reinterpret_cast<uintptr_t>(PrintCpp)},
-      {"__unholyos_sysv.PrintErrCpp", reinterpret_cast<uintptr_t>(PrintErrCpp)},
-      {"__unholyos_sysv.PrintWarnCpp",
+      {"Pow10I64Cpp", reinterpret_cast<uintptr_t>(Pow10I64Cpp)},
+      {"PrintCpp", reinterpret_cast<uintptr_t>(PrintCpp)},
+      {"PrintErrCpp", reinterpret_cast<uintptr_t>(PrintErrCpp)},
+      {"PrintWarnCpp",
        reinterpret_cast<uintptr_t>(PrintWarnCpp)},
-      {"__unholyos_sysv.PutFileLinkCpp", reinterpret_cast<uintptr_t>(PutFileLinkCpp)},
-      {"__unholyos_sysv.PutS", reinterpret_cast<uintptr_t>(PutS)},
-      {"__unholyos_sysv.RaiseHolyC", reinterpret_cast<uintptr_t>(RaiseHolyC)},
-      {"__unholyos_sysv.RethrowHolyC",
+      {"PutFileLinkCpp", reinterpret_cast<uintptr_t>(PutFileLinkCpp)},
+      {"PutS", reinterpret_cast<uintptr_t>(PutS)},
+      {"RaiseHolyC", reinterpret_cast<uintptr_t>(RaiseHolyC)},
+      {"RethrowHolyC",
        reinterpret_cast<uintptr_t>(RethrowHolyC)},
-      {"__unholyos_sysv.StrCmpCpp", reinterpret_cast<uintptr_t>(StrCmpCpp)},
-      {"__unholyos_sysv.StrNew", reinterpret_cast<uintptr_t>(StrNew)},
-      {"__unholyos_sysv.StrPrintJoin",
+      {"StrCmpCpp", reinterpret_cast<uintptr_t>(StrCmpCpp)},
+      {"StrNew", reinterpret_cast<uintptr_t>(StrNew)},
+      {"StrPrintJoin",
        reinterpret_cast<uintptr_t>(StrPrintJoin)},
-      {"__unholyos_sysv.SysSymImportsResolveCpp",
+      {"SysSymImportsResolveCpp",
        reinterpret_cast<uintptr_t>(SysSymImportsResolveCpp)},
   };
   constexpr char name[] = "/Kernel/Kernel";
@@ -1570,16 +1626,32 @@ bool LoadKernel(CTask &task)
   CHash *pending = &kernel->hash;
   auto **tail = &kernel->hash.next;
   bool ok = kernel->hash.str;
-  for (size_t i = 0; ok && i < sizeof(exports) / sizeof(exports[0]); i++) {
+  constexpr char native_prefix[] = "__unholyos_sysv.";
+  constexpr size_t ordinary_count = sizeof(exports) / sizeof(exports[0]);
+  constexpr size_t native_count = sizeof(native_exports) / sizeof(native_exports[0]);
+  for (size_t i = 0; ok && i < ordinary_count + native_count; i++) {
+    const bool native = i >= ordinary_count;
+    const auto &entry = native ? native_exports[i - ordinary_count] : exports[i];
     auto *symbol = reinterpret_cast<CHashExport *>(
         CAlloc(sizeof(CHashExport), task.data_heap));
     if (!symbol) {
       ok = false;
       break;
     }
-    symbol->sym.hash.str = StrNew(exports[i].name, task.data_heap);
+    if (native) {
+      const auto len = StrLen(entry.name) + 1;
+      constexpr auto prefix_len = sizeof(native_prefix) - 1;
+      auto *full = reinterpret_cast<char *>(MAlloc(prefix_len + len, task.data_heap));
+      if (full) {
+        MemCpy(full, native_prefix, prefix_len);
+        MemCpy(full + prefix_len, entry.name, len);
+        symbol->sym.hash.str = full;
+      }
+    } else {
+      symbol->sym.hash.str = StrNew(entry.name, task.data_heap);
+    }
     symbol->sym.hash.type = HTT_EXPORT_SYS_SYM | HTF_IMM;
-    symbol->val = exports[i].value;
+    symbol->val = entry.value;
     *tail = &symbol->sym.hash;
     tail = &symbol->sym.hash.next;
     ok = symbol->sym.hash.str;

@@ -22,6 +22,145 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
   Check(ReadText(capture) == expected, "ASM labels or their neighboring routines differ");
   cmd("Free(renum_body);0;");
   std::cout << "DolDoc renumbered local ASM labels and left neighboring routines intact\n";
+
+  if (reference) {
+    cmd("DocClear(,1);");
+    upload("Linux/Fixtures/DocCodeToolsProbe.HC");
+  } else
+    enter_setup(R"(ExeFile("::/DocCodeToolsProbe.HC");)");
+  auto save = [&](const char *marker, const char *file) {
+    cmd(std::string("CodeToolsSave(\"") + marker + "\");0;");
+    const auto code = addresses(std::string(marker) + ' ', {1, 8, 8});
+    const auto bytes = ReadPhysical<1>(vm, code[1])[0];
+    Check(bytes && bytes < 8192 && in_memory(code[0], bytes),
+          "Invalid saved Code Tools document");
+    const auto path = dir / file;
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(code[0]) + R"(,"size":)" + std::to_string(bytes) +
+               R"(,"filename":")" + path.string() + R"("}})");
+    return ReadText(path);
+  };
+  const auto original = save("CTB", "code-before.HC");
+  cmd("EdCodeTools2(code_doc,0,0);0;");
+  const auto indented = save("CTD", "code-reindent.HC");
+  constexpr std::string_view formatted =
+      "#define LIMIT 9\nI64 CodeToolDemo(I64 x)\n{\n"
+      "  I64 n=0;\n  if (x)\n    n=1+\n\t  2;\n  else\n    n='}';\n"
+      "  for (n=0;n<LIMIT;n++) {\n    if (n==x)\n      break;\n  }\n"
+      "  return n;\n}\nI64 OtherRoutine()\n{\n     return 42;\n}\n";
+  Check(indented == formatted, "The reindent result differs from stock TempleOS");
+  cmd(R"("CTM %X %X %X\n", &ms.pos.x, &ms.lb, &ms.rb;0;)");
+  const auto mouse = addresses("CTM ", {16, 1, 1});
+  const auto choose = [&](std::string_view choice) {
+    const auto screen = visible(wait_text(choice));
+    click_cell(screen.find(choice), mouse);
+  };
+  const auto open_tools = [&] {
+    key("ctrl-shift-l");
+    wait_text("Compile Check");
+    wait_text("Renum Asm Local @@ Labels");
+    wait_text("Insert Template Code: Ctrl Slider");
+  };
+  cmd("CodeToolsNew;DocEd(code_doc);0;");
+  wait_text("CodeToolDemo");
+  for (int line = 1; line < 11; line++)
+    key("down");
+  wait_text("Line:0011");
+  open_tools();
+  snapshot("code-tools-menu");
+  choose("Reindent HolyC Fun");
+  wait_text("      break;");
+  key("shift-esc");
+  wait_text(prompt);
+  Check(save("CTE", "code-menu-reindent.HC") == indented,
+        "The Code Tools menu produced different indentation");
+
+  cmd("DocEd(code_doc);0;");
+  wait_text("CodeToolDemo");
+  key("alt-backspace");
+  wait_text("   I64 n=0;");
+  key("shift-esc");
+  wait_text(prompt);
+  Check(save("CTU", "code-undo.HC") == original,
+        "Undo did not restore the original function");
+
+  cmd("DocEd(code_doc);0;");
+  wait_text("CodeToolDemo");
+  open_tools();
+  choose("Insert ASCII/Scan Code Hex Codes");
+  wait_text("Press A Key");
+  key("q");
+  wait_text("'q',0x");
+  key("shift-esc");
+  wait_text(prompt);
+  Check(save("CTK", "code-key.HC").find("'q',0x10") != std::string::npos,
+        "The printable key and scan code were not inserted");
+
+  vm.ResetDeadline(120s);
+  cmd("CodeToolsRenumNew;DocEd(code_doc);0;");
+  wait_text("JMP @@loop");
+  for (int line = 1; line < 4; line++)
+    key("down");
+  wait_text("Line:0004");
+  open_tools();
+  choose("Renum Asm Local @@ Labels");
+  wait_text("JMP @@05");
+  key("shift-esc");
+  wait_text(prompt);
+  Check(save("CTR", "code-menu-renumber.HC") ==
+            "asm {\nAgain::\n@@05:\n  JMP @@05\n}\n",
+        "The Code Tools menu produced different local labels");
+
+  if (!reference) {
+    cmd("CBlkDev *ctbd=BlkDevNextFreeSlot('B',BDT_RAM);0;");
+    cmd("ctbd->max_blk=4095;BlkDevAdd(ctbd,,0,1);0;");
+  }
+  cmd("CodeToolsCheck;");
+  wait_text("CTC 1 0");
+  cmd("CodeToolsCheckNew(1);DocEd(code_doc);0;");
+  wait_text("return CodeCheckMissing;");
+  open_tools();
+  choose("Compile Check");
+  wait_text("Has Errors");
+  choose("OKAY");
+  wait_text("Line:0003");
+  key("shift-esc");
+  wait_text(prompt);
+
+  cmd("CodeToolsSliderNew;DocEd(code_doc);0;");
+  wait_text("// Slider source");
+  key("down");
+  open_tools();
+  choose("Insert Template Code: Ctrl Slider");
+  wait_text("Glbl Struct Name");
+  key("ret");
+  wait_text("Range");
+  key("ret");
+  wait_text("Spacing");
+  key("ret");
+  wait_text("Border");
+  key("ret");
+  wait_text("Slider #1 Name");
+  type("speed");
+  key("ret");
+  wait_text("Slider #2 Name");
+  key("ret");
+  wait_text("The code is no longer managed.");
+  choose("OKAY");
+  key("shift-esc");
+  wait_text(prompt);
+  const auto slider = save("CTS", "code-slider.HC");
+  Check(slider.find("class CSliderState") != std::string::npos &&
+            slider.find("  I64 speed;") != std::string::npos &&
+            slider.find("CCtrl *SliderNew()") != std::string::npos,
+        "The slider wizard did not insert its HolyC source");
+  cmd("ExePutS2(code_body);0;");
+  cmd("CCtrl *ctslider=SliderNew;CSliderState *ctstate=ctslider->state;0;");
+  cmd("(*ctslider->left_click)(ctslider,0,ctslider->top+34,1);0;");
+  cmd(R"("CTG %d %d\n",sizeof(CSliderState),ctstate->speed;0;)");
+  wait_text("CTG 8 15");
+  cmd("SliderDel(ctslider);Free(code_body);DocDel(code_doc);0;");
+  std::cout << "DolDoc Code Tools menu, reindent, undo, key capture, compile check and slider passed\n";
 }
 
 inline void CCharacterGraphicsTest::RunDocFind()

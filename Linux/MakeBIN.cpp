@@ -824,32 +824,44 @@ static Bytes MakeKernelMap(const fs::path &input, const char *addr2line)
 {
   const auto elf = ReadElf(input, ET_EXEC);
   const auto &start = elf.symbols[FindSymbol(elf, "SYS_KERNEL", "Kernel entry")].header;
-  const auto &exports = elf.symbols[FindSymbol(elf, "kernel_exports", "Kernel export table")].header;
-  if (exports.st_shndx >= elf.sections.size() || !exports.st_size ||
-      exports.st_size % 16 || ELF64_ST_TYPE(exports.st_info) != STT_OBJECT)
-    Fail("Invalid kernel export table");
-  const auto &table = elf.sections[exports.st_shndx].header;
-  if (table.sh_type != SHT_PROGBITS || !(table.sh_flags & SHF_ALLOC))
-    Fail("Kernel export table is not file-backed");
-  const auto base = table.sh_offset + (exports.st_value - table.sh_addr);
   std::vector<std::vector<CSourceMapExport>> map(elf.sections.size());
-  for (uint64_t i = 0; i < exports.st_size; i += 16) {
-    const auto value = ReadLE(elf.bytes, base + i + 8, 8);
-    const auto section = LinkedSection(elf, value, true);
-    if (!section || value < start.st_value)
-      continue;
-    const auto ptr = ReadLE(elf.bytes, base + i, 8);
-    const auto names = LinkedSection(elf, ptr, false);
-    if (!names)
-      Fail("Invalid kernel export name address");
-    const auto &strings = elf.sections[names].header;
-    auto name = ReadString(elf.bytes, strings, ptr - strings.sh_addr,
-                           "Kernel export name");
-    const auto offset = value - elf.sections[section].header.sh_addr;
-    map[section].push_back({std::move(name), offset,
-                            SourceMapLimit(elf, section, offset),
-                            value - start.st_value});
-  }
+  const auto collect = [&](std::string_view symbol, std::string_view prefix) {
+    const auto &exports =
+        elf.symbols[FindSymbol(elf, symbol, "Kernel export table")].header;
+    if (exports.st_shndx >= elf.sections.size() || !exports.st_size ||
+        exports.st_size % 16 || ELF64_ST_TYPE(exports.st_info) != STT_OBJECT)
+      Fail("Invalid kernel export table");
+    const auto &table = elf.sections[exports.st_shndx].header;
+    if (table.sh_type != SHT_PROGBITS || !(table.sh_flags & SHF_ALLOC))
+      Fail("Kernel export table is not file-backed");
+    CheckRange(exports.st_value - table.sh_addr, exports.st_size, table.sh_size,
+               "Kernel export table");
+    const auto base = table.sh_offset + (exports.st_value - table.sh_addr);
+    for (uint64_t i = 0; i < exports.st_size; i += 16) {
+      const auto value = ReadLE(elf.bytes, base + i + 8, 8);
+      const auto section = LinkedSection(elf, value, true);
+      if (!section || value < start.st_value)
+        continue;
+      const auto ptr = ReadLE(elf.bytes, base + i, 8);
+      const auto names = LinkedSection(elf, ptr, false);
+      if (!names)
+        Fail("Invalid kernel export name address");
+      const auto &strings = elf.sections[names].header;
+      auto name = ReadString(elf.bytes, strings, ptr - strings.sh_addr,
+                             "Kernel export name");
+      name.insert(0, prefix);
+      const auto offset = value - elf.sections[section].header.sh_addr;
+      map[section].push_back({std::move(name), offset,
+                              SourceMapLimit(elf, section, offset),
+                              value - start.st_value});
+    }
+  };
+  collect("kernel_exports", {});
+  constexpr std::string_view native_table = "kernel_native_exports";
+  if (std::any_of(elf.symbols.begin(), elf.symbols.end(), [&](const auto &entry) {
+        return entry.name == native_table;
+      }))
+    collect(native_table, NATIVE_PREFIX);
   return MakeMap(elf, input, addr2line, map);
 }
 

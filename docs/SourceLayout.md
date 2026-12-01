@@ -3363,14 +3363,27 @@ editor and HolyC checks in a 512 MiB PC VM with one `qemu64` CPU. Run
 to drive the same checks on TempleOS. `DocExports.inc` supplies the
 editor entries in `Kernel/KLoad.cpp` in their existing order.
 
-`Adam/DolDoc/DocCodeTools.cpp::EdRenumAsm` follows Terry A. Davis's
-`Adam/DolDoc/DocCodeTools.HC`. It uses the editor's function selection,
-collects local label definitions in order, and uses temporary names to
-assign `@@05`, `@@10`, and later names without cascading replacements.
-`make test-doc-find` checks the saved document, including forward references,
-case-sensitive labels, and routines on both sides of the selection. Use
-`--doc-renum-asm-reference` with the stock DVD to run the same probe.
-The Code Tools popup and its other commands remain pending.
+`Ctrl+Shift+L` opens the Code Tools menu from Terry A. Davis's
+`Adam/DolDoc/DocCodeTools.HC`. The reindent command runs two HolyC lexer
+cursors over the current function, preserves the reference's tab and
+space rules, and takes an undo snapshot before editing. Assembler
+renumbering uses temporary names to assign `@@05`, `@@10`, and later
+labels without cascading replacements. Compile Check saves the document
+and uses a servant task for the project, load script, or source file.
+The key capture inserts a HolyC character and scan-code literal.
+`Adam/Ctrls/CtrlsSlider.cpp` supplies the reference's prompts and inserts
+HolyC slider code.
+
+The host bootstrap packages Code Tools and the slider wizard in the
+loaded compiler module. `DocCodeTools.asm` supplies the HolyC call
+adapters, and the keyboard hook calls the same module through the
+native import table. The kernel builds native export names with their
+shared namespace prefix during registration. The boot image still
+reserves the stock DVD loader address.
+
+`make test-doc-find` checks the saved renumbering and reindentation
+results and drives the Code Tools popup. Use `--doc-renum-asm-reference`
+with the stock DVD to run the same probe.
 
 `DocTerm.cpp` opens file links through the reference left-click
 callback. The terminal's right-click callback runs the file menu from

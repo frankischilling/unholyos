@@ -788,7 +788,7 @@ int64_t LexRaw(CCmpCtrl &cc)
   return LexToken(cc, true);
 }
 
-static int64_t PrsKeyWord(const CCmpCtrl &cc)
+int64_t PrsKeyWord(const CCmpCtrl &cc)
 {
   if (cc.token != TK_IDENT || !cc.hash_entry ||
       !(cc.hash_entry->type & HTT_KEYWORD))
