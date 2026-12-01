@@ -1535,13 +1535,23 @@ inline void CCharacterGraphicsTest::RunDocWidgetContent()
 {
   StartDocWidgetTest();
   constexpr std::string_view tag = "Tag Text      :";
+  enter_setup(R"("WMS %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse = addresses("WMS ", {16, 1, 1});
   OpenDocWidget(1);
   wait_text(tag);
   type("TextMark");
   key("down");
   key("down");
-  key("spc");
-  wait_text("[X] Center X");
+  constexpr std::string_view unchecked = "[ ] Center X";
+  constexpr std::string_view checked = "[X] Center X";
+  const auto center = visible(wait_text(unchecked)).find(unchecked);
+  click_pixel((center % 81) * 8 + 4, (center / 81) * 8 + 4, mouse, true);
+  const auto after_right = visible(wait_text("Center X"));
+  const auto clear = after_right.find(unchecked);
+  Check(clear != std::string::npos,
+        "Right click toggled the Center X checkbox");
+  click_cell(clear, mouse);
+  wait_text(checked);
   for (unsigned i = 0; i < 4; i++)
     key("down");
   key("spc");
