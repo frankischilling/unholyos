@@ -5632,8 +5632,10 @@ uses Make Directory to create `Made`. It copies `Choice.HC` into `Made`
 using Shift+Down, Ctrl+C, and Shift+Insert. Right-click opens the menu
 for renaming the original to `ChoicX.HC`. The test cancels a drive
 format, cancels the first deletion, and confirms the second.
-It checks the refreshed directory tree and the scratch disk after
-the File Manager returns to `B:/Pick`.
+It drags a file and a directory into `Made`, verifies that the screen
+callback is restored after each drop, and checks both source and
+destination paths on the scratch disk. File Manager returns to the
+`B:/Pick` prompt after each operation.
 
 ```sh
 make -j8 test-file-manager

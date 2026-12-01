@@ -2,6 +2,7 @@
 
 inline void CCharacterGraphicsTest::RunFileManager()
 {
+  vm.ResetDeadline(210s);
   if (reference)
     upload(fs::absolute("Linux/Fixtures/FileMgrProbe.HC"), true);
   else
@@ -49,6 +50,8 @@ inline void CCharacterGraphicsTest::RunFileManager()
   const auto docs = addresses("FMDC ");
   const auto read_ptr = [&](uint64_t address) { return ReadPhysical<1>(vm, address)[0]; };
   const auto has_tag = [&](uint64_t entry, std::string_view name) {
+    if (!in_memory(entry, sizeof(CDocEntryBase)))
+      return false;
     const auto tag = read_ptr(entry + offsetof(CDocEntryBase, tag));
     if (!in_memory(tag, 16))
       return false;
@@ -61,7 +64,8 @@ inline void CCharacterGraphicsTest::RunFileManager()
     return text.ends_with(name);
   };
   const auto current = [&] {
-    return read_ptr(read_ptr(docs[0]) + offsetof(CDoc, cur_entry));
+    const auto doc = read_ptr(docs[0]);
+    return in_memory(doc, sizeof(CDoc)) ? read_ptr(doc + offsetof(CDoc, cur_entry)) : 0;
   };
   const auto selected = [&](std::string_view name) { return has_tag(current(), name); };
   const auto open_manager = [&] {
@@ -187,6 +191,49 @@ inline void CCharacterGraphicsTest::RunFileManager()
   enter_setup(R"("FM deleted %d\n",FileFind("ChoicX.HC")==NULL;)");
   wait_text("FM deleted 1");
   snapshot("file-manager-after-delete");
+
+  enter_setup(R"("FMHOOK %X %X %X\n",&gr.fp_final_scrn_update,Fs,Fs;)");
+  const auto hook = addresses("FMHOOK ");
+  const auto old_hook = read_ptr(hook[0]);
+  const auto drag = [&](std::string_view from, std::string_view to) {
+    key("down");
+    key("down");
+    wait([&](const Cells &) { return selected(from); }, "The drag source is not selected");
+    const auto locate = [&](std::string_view label) {
+      const auto index = visible(wait_text(label)).find(label);
+      move_pointer((index % 81) * 8 + 4, (index / 81) * 8 + 4, mouse);
+    };
+    locate(from);
+    pointer_button(true, mouse);
+    wait([&](const Cells &) { return read_ptr(hook[0]) != old_hook && selected(from); },
+         "The dragged entry did not install its drawing callback");
+    locate(to);
+    snapshot("file-manager-drag");
+    pointer_button(false, mouse);
+    wait([&](const Cells &cells) {
+      return read_ptr(hook[0]) == old_hook && selected(to) &&
+             visible(cells).find("File Manager") != std::string::npos;
+    }, "The drop did not restore the drawing callback");
+  };
+  enter_setup(R"(FileWrite("Move.HC",";",1);)");
+  wait_text("B:/Pick>FileWrite");
+  open_manager();
+  drag("Move.HC", "Made");
+  close_manager();
+  enter_setup(R"("FM moved file %d\n",FileFind("B:/Pick/Made/Move.HC")==NULL;)");
+  wait_text("FM moved file 0");
+  enter_setup(R"("FM original file %d\n",FileFind("B:/Pick/Move.HC")==NULL;)");
+  wait_text("FM original file 1");
+
+  enter_setup(R"(DirMk("B:/Pick/Pack");FileWrite("Pack/Leaf.HC",";",1);)");
+  wait_text("Make Directory:B:/Pick/Pack");
+  open_manager();
+  drag("Pack", "Made");
+  close_manager();
+  enter_setup(R"("FM moved tree %d\n",FileFind("B:/Pick/Made/Pack/Leaf.HC")==NULL;)");
+  wait_text("FM moved tree 0");
+  enter_setup(R"("FM original tree %d\n",IsDir("B:/Pick/Pack");)");
+  wait_text("FM original tree 0");
   std::cout << "File Manager opened its menu, created a directory, pasted and renamed a file, "
-               "canceled a format, and confirmed a deletion\n";
+               "canceled a format, confirmed a deletion, and dragged a file and directory\n";
 }
