@@ -424,7 +424,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
       "GrEllipse3", "GrRegPoly3", "PopUpColor", "PopUpColorDither",
       "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPrint3",
-      "GrTextBox3", "GrTextDiamond3", "GrPeek"};
+      "GrTextBox3", "GrTextDiamond3", "GrPeek", "Sprite3", "SpriteExtents",
+      "GrBlot", "GrPlot", "GrPlot3", "GrFloodFill", "DCCopy", "Color2Str",
+      "GRWrite", "DocForm", "GrPrint"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {

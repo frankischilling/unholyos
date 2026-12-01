@@ -1,7 +1,8 @@
-#include "SpriteEd.hpp"
+#include "SpriteBitMap.hpp"
 #include "GrGlbls.hpp"
 #include "../DolDoc/DolDoc.hpp"
 #include "../Menu.hpp"
+#include "../../Compiler/CompilerA.hpp"
 
 #include <bit>
 
@@ -9,26 +10,15 @@ extern "C" char *EdSpriteCpp(int64_t bin_num);
 extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
                              CTask *task);
 extern "C" void RegOneTimePopUpCpp(int64_t flag_num, const char *msg);
-extern "C" decltype(GrLine3Cpp) SpriteGrLine3;
-extern "C" decltype(GrArrow3Cpp) SpriteGrArrow3;
 extern "C" decltype(GrRect3Cpp) SpriteGrRect3;
-extern "C" decltype(GrCircle3Cpp) SpriteGrCircle3;
 extern "C" decltype(GrEllipse3Cpp) SpriteGrEllipse3;
 extern "C" decltype(GrRegPoly3Cpp) SpriteGrRegPoly3;
-extern "C" int64_t SpritePopUpColor(const char *header,
-                                    uint8_t allow_transparent,
-                                    uint8_t allow_dft);
-extern "C" int64_t SpritePopUpColorDither(const char *header);
-extern "C" decltype(DCScrnCaptureCpp) SpriteDCScrnCapture;
-extern "C" decltype(DCExtCpp) SpriteDCExt;
 extern "C" decltype(GrScaleZoomCpp) SpriteGrScaleZoom;
-extern "C" int64_t SpriteDCColorChg(CDC *dc, int64_t src_color, int64_t dst_color);
-extern "C" decltype(GrPeekCpp) SpriteGrPeek;
-extern "C" char *PopUpGetStrCpp(const char *header);
 extern "C" int64_t SpriteGrPrint3(CDC *dc, int64_t x, int64_t y, int64_t z,
                                   const char *fmt, const char *st);
-extern "C" decltype(GrTextBox3Cpp) SpriteGrTextBox3;
-extern "C" decltype(GrTextDiamond3Cpp) SpriteGrTextDiamond3;
+extern "C" decltype(Sprite3Cpp) Sprite3Draw;
+extern "C" void SpriteExtentsDraw(const uint8_t *elems, int64_t *x1,
+                                  int64_t *x2, int64_t *y1, int64_t *y2);
 
 constexpr int64_t SPT_MENU = -2, SPT_INS_SCRN_BITMAP = -3,
                   SPT_INS_TRANSPARENT_SCRN_BITMAP = -4, SPT_ED_MENU = -5,
@@ -120,7 +110,7 @@ struct CSpriteXY
   int64_t x, y;
 };
 
-static int64_t SMPopUpRange(int64_t lo, int64_t hi, const char *header)
+int64_t SpritePopUpRange(int64_t lo, int64_t hi, const char *header)
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
@@ -134,6 +124,37 @@ static int64_t SMPopUpRange(int64_t lo, int64_t hi, const char *header)
   const auto result = PopUpMenuCpp(doc, 0);
   DocDelCpp(doc);
   return result;
+}
+
+static bool PopUpExtents(CSpriteBitMapExtents &a)
+{
+  auto *doc = DocNewCpp(nullptr, nullptr);
+  if (!doc)
+    return false;
+  constexpr const char *fields[]{
+      "  $DA,A=\"x1:%%d\"$\n", "  $DA,A=\"x2:%%d\"$\n", "  $DA,A=\"y1:%%d\"$\n",
+      "  $DA,A=\"y2:%%d\"$\n\n"};
+  int64_t *positions[]{&a.x1, &a.x2, &a.y1, &a.y2};
+  for (unsigned i = 0; i < 4; ++i) {
+    auto *entry =
+        reinterpret_cast<CDocEntry *>(DocPrintCpp(doc, fields[i], 0, nullptr));
+    if (entry) {
+      entry->raw_type = RT_I64;
+      entry->base.de_flags |= DOCEF_DEREF_DATA;
+      entry->data = reinterpret_cast<uint8_t *>(positions[i]);
+      SpriteEditorImports()->DocDataFmt(doc, entry, DOCM_CANCEL);
+    }
+  }
+  DocPrintCpp(doc,
+              " $BT,\"Use These Extents\",LE=TRUE$"
+              "$CM,3,0$$BT,\"Drag-Out New Extents\",LE=FALSE$\n\n",
+              0, nullptr);
+  int64_t res;
+  do
+    res = PopUpMenuCpp(doc, 0);
+  while (res != 0 && res != 1);
+  DocDelCpp(doc);
+  return res != 0;
 }
 
 static void SpriteScrnInit(CDC *dc)
@@ -480,6 +501,97 @@ static CSprite *SMTextFamily(int64_t eletype, CDocEntry *doc_ce, CDC *dc,
   return res;
 }
 
+static CSprite *SMBitMapElem(CDC *img, const CSpriteBitMapExtents &a,
+                             CSpriteXY org)
+{
+  const auto size = size_t(img->width_internal) * img->height;
+  auto *elem = SpriteElemAlloc(sizeof(CSpritePtWHU8s) + size);
+  if (elem) {
+    elem->pwhu.pwh = {
+        {SPT_BITMAP, int32_t(a.x1 - org.x), int32_t(a.y1 - org.y)},
+        img->width,
+        img->height};
+    MemCpy(reinterpret_cast<uint8_t *>(&elem->pwhu) + sizeof(elem->pwhu),
+           img->body, size);
+  }
+  return elem;
+}
+
+static int64_t SMBitMap(CDoc *doc, CDocEntry *doc_ce, CSprite *head, CDC *dc,
+                        CSpriteXY doc_org, CSpriteXY org,
+                        CSpriteBitMapExtents a, int64_t &cur_elem_num,
+                        uint32_t bkcolor)
+{
+  const auto &grf = *SpriteEditorImports();
+  const auto w = uint64_t(a.x2) - a.x1 + 1, h = uint64_t(a.y2) - a.y1 + 1;
+  if (a.x1 > a.x2 || a.y1 > a.y2 || !w || !h || w > INT32_MAX - 7 ||
+      h > INT32_MAX || a.x2 == INT64_MAX || a.y2 == INT64_MAX)
+    return SPE_CONT;
+  auto *img = grf.DCNew(w, h, CurrentTask(), false);
+  if (!img)
+    return SPE_CONT;
+  ++a.x2;
+  ++a.y2;
+  img->color = std::bit_cast<CColorROPU32>(bkcolor);
+  grf.GrRect(img, 0, 0, w, h);
+  auto *selected = SpriteSetSettings(nullptr, head, cur_elem_num);
+  const bool replace =
+      selected != head && (selected->type & SPG_TYPE_MASK) == SPT_BITMAP;
+  const auto x = org.x - a.x1, y = org.y - a.y1;
+  auto *elems = replace ? &selected->type : doc_ce->bin_data->data;
+  SpriteSetSettings(img, head, replace ? cur_elem_num : 0, x, y);
+  const auto draw_org = replace ? org : doc_org;
+  Sprite3Draw(img, draw_org.x - a.x1, draw_org.y - a.y1, 0, elems, replace);
+
+  auto *elem = SMBitMapElem(img, a, org);
+  if (!elem) {
+    grf.DCDel(img);
+    return SPE_CONT;
+  }
+  const auto res = SpriteBitMapEd(doc_ce, dc, a, img, bkcolor);
+  if (res != SPE_ABORT) {
+    if (auto *edited = SMBitMapElem(img, a, draw_org)) {
+      Free(elem);
+      elem = edited;
+    }
+  }
+  if (replace) {
+    QueIns(*elem, *selected->last);
+    QueRem(*selected);
+    Free(selected);
+  } else {
+    SpriteQueClear(head);
+    QueIns(*elem, *head);
+    cur_elem_num = 1;
+  }
+  grf.DCDel(img);
+  SpriteEdUpdateCpp(doc, doc_ce, head);
+  return res;
+}
+
+static CSpriteBitMapExtents SMDragBitMap(CDC *dc, CSpriteXY pt)
+{
+  CSpriteBitMapExtents a;
+  const auto old_width = dc->thick;
+  dc->thick = 1;
+  const auto extents = [&](CSpriteXY end) {
+    a = {end.x < pt.x ? end.x : pt.x, end.y < pt.y ? end.y : pt.y,
+         end.x > pt.x ? end.x : pt.x, end.y > pt.y ? end.y : pt.y};
+  };
+  const auto end = SMDrag(
+      dc, pt,
+      [&](CSpriteXY end) {
+        extents(end);
+        dc->color = std::bit_cast<CColorROPU32>(
+            ROPF_DITHER | (uint32_t(WHITE) << 16) | BLACK);
+        SpriteEditorImports()->GrBorder(dc, a.x1, a.y1, a.x2, a.y2, 1, 0);
+      },
+      false);
+  extents(end);
+  dc->thick = old_width;
+  return a;
+}
+
 static void SMTaskTitleSet(CTask *task, int64_t eletype)
 {
   task->title_src = TTS_CONST;
@@ -637,7 +749,7 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
     }
     case SPT_THICK: {
       doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
-      const auto selected = SMPopUpRange(1, 16, "Thick\n");
+      const auto selected = SpritePopUpRange(1, 16, "Thick\n");
       if (selected >= 1) {
         elem = SpriteElemAlloc(sizeof(CSpriteT));
         if (elem) {
@@ -673,7 +785,7 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
     case SPT_POLYGON:
       if (!sides) {
         doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
-        sides = SMPopUpRange(3, 16, "Num of Sides\n");
+        sides = SpritePopUpRange(3, 16, "Num of Sides\n");
         if (sides < 3) {
           sides = 0;
           eletype = SPT_MENU;
@@ -686,6 +798,31 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
       elem = SMTextFamily(eletype, doc_ce, dc, {xx, yy}, color);
       eletype = SPT_MENU;
       break;
+    case SPT_BITMAP: {
+      doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+      bm_bkcolor = SpritePopUpColor("Background Color\n\n", true, false);
+      if (bm_bkcolor < 0) {
+        eletype = SPT_MENU;
+        break;
+      }
+      CSpriteBitMapExtents a;
+      SpriteExtentsDraw(bin->data, &a.x1, &a.x2, &a.y1, &a.y2);
+      if (a.x1 > a.x2 || a.y1 > a.y2)
+        a = {};
+      if (PopUpExtents(a)) {
+        doc_ce->base.de_flags = old_de_flags;
+        a.x1 = uint64_t(a.x1) + xx;
+        a.x2 = uint64_t(a.x2) + xx;
+        a.y1 = uint64_t(a.y1) + yy;
+        a.y2 = uint64_t(a.y2) + yy;
+        res = SMBitMap(doc, doc_ce, head, dc, {xx, yy}, org, a, cur_elem_num,
+                       bm_bkcolor);
+        if (res == SPE_EXIT)
+          goto ei_done;
+        eletype = SPT_MENU;
+      }
+      break;
+    }
     case SPT_PT:
     case SPT_LINE:
     case SPT_ARROW:
@@ -747,6 +884,13 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
         case SPT_CIRCLE:
           elem = SMCircle(dc, org, pt, color);
           break;
+        case SPT_BITMAP:
+          res = SMBitMap(doc, doc_ce, head, dc, {xx, yy}, org,
+                         SMDragBitMap(dc, pt), cur_elem_num, bm_bkcolor);
+          if (res == SPE_EXIT)
+            goto ei_done;
+          eletype = SPT_MENU;
+          break;
         case SPT_INS_SCRN_BITMAP:
         case SPT_INS_TRANSPARENT_SCRN_BITMAP:
           elem = SMScrnBitMap(eletype, dc, dc2, pt, bm_bkcolor);
@@ -784,6 +928,7 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
     if (eletype == SPT_MENU)
       sides = 0;
   }
+ei_done:
   kernel.DCFill(nullptr, TRANSPARENT);
   kernel.SettingsPop(task, 0);
   doc_ce->base.de_flags = old_de_flags;

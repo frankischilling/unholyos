@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TestSpriteDrawing.hpp"
+#include "TestSpriteBitMap.hpp"
 
 #include <tuple>
 

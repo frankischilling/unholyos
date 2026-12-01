@@ -1541,7 +1541,32 @@ module contains the popup routines from `DocPopUp.HC` in
 `DIAMOND_SLOPE_MAX`. It is one representable step above the C++ value
 of `2.75`, which affects the rounded outline at the slope limit.
 
-Bitmap editing and mesh creation and editing still need translation.
+`SpriteMain.HC::SMBitMap` uses the proposed extents or a drag rectangle
+to convert the sprite to a bitmap. If the sidebar points to a bitmap, it
+renders and replaces that element alone. The editor stores the position,
+dimensions, and eight-byte-aligned pixel rows in the original packed format.
+Aborting from the bitmap menu discards the bitmap edits and keeps the
+conversion. Aborting from the Sprite Main Menu restores the attachment
+from before the editing session.
+
+`Adam/Gr/SpriteBitMap.cpp` translates the bitmap menu, drawing tools,
+clipboard, undo snapshot, color replacement, trimming, outline and etch
+passes, and GR export from `SpriteBitMap.HC`. It runs in the compiler module
+and calls the resident graphics routines through HolyC adapters. The DVD
+includes Terry A. Davis's unchanged `Doc/SpriteBitMap.DD` as the menu help.
+
+`make test-sprite-bitmap` drives the editor from a DolDoc sprite. GCC and
+Clang builds and the pinned TempleOS DVD wrote the same 162-byte sprite
+after dragging extents, undoing a point, drawing a rectangle, pasting a
+transparent clip, and trimming. The three runs also wrote the same 59-byte
+sprite after selecting an existing bitmap, accepting the proposed extents,
+and aborting a point edit. The replacement kept the following point element
+and its coordinates. The probes used QEMU 8.2.2 with `-machine pc -cpu qemu64
+-smp 1 -m 512 -boot d`, booting `build/sprite-code-test.iso` or the TempleOS
+DVD through `Linux/TestBoot`. Use `--sprite-bitmap-reference` with the TempleOS
+DVD to repeat the reference run.
+
+Mesh creation and editing still need translation.
 
 ## Directory listing
 

@@ -715,6 +715,7 @@ struct CCharacterGraphicsTest
   void RunTerminalFileMenu();
   void RunPrograms();
   void RunSpriteDrawing();
+  void RunSpriteBitMap();
   void RunGames();
 };
 
