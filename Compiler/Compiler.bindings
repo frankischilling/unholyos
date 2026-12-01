@@ -247,11 +247,19 @@ import holyc SettingsPushHC SettingsPush
 import holyc SettingsPopHC SettingsPop
 import holyc MenuFilePushHC MenuFilePush
 import holyc WinZBufUpdateHC WinZBufUpdate
+import holyc RefreshHC Refresh
 import holyc EdHC Ed
 import holyc PlainHC Plain
 import holyc AdamFileHC AdamFile
 import holyc PopUpFileHC PopUpFile
 import holyc CdHC Cd
+import holyc SilentHC Silent
+import holyc MoveHC Move
+import holyc CopyTreeHC CopyTree
+import holyc DelTreeHC DelTree
+import holyc DelHC Del
+import holyc DirMkHC DirMk
+import holyc PopUpCancelOkHC PopUpCancelOk
 
 import data SYS_CODE_BP SYS_CODE_BP
 import data SYS_DATA_BP SYS_DATA_BP

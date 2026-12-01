@@ -5619,13 +5619,17 @@ build/Linux/TestBoot --doc-run-key-reference qemu-system-x86_64 \
 The harness uses `build/doc-run-key-test.iso` or the pinned DVD with
 QEMU 8.2.2, a PC machine, one `qemu64` CPU, 512 MiB, and CD boot.
 
-## File and directory pickers
+## File Manager and pickers
 
 `make test-file-manager` creates a scratch RedSea RAM disk and opens
 the pickers from the DolDoc command line. F4 inserts the selected
 filename. Shift+F4 inserts the directory. Shift+Escape cancels the
 picker and preserves the input already typed at the prompt. GCC,
-Clang, and the pinned TempleOS guest passed all three checks.
+Clang, and the pinned TempleOS guest passed the picker checks.
+The same test opens File Manager, creates `Made`, renames `Choice.HC`
+to `ChoicX.HC`, cancels the first deletion, and confirms the second.
+It checks the refreshed directory tree and the scratch disk after
+the File Manager returns to `B:/Pick`.
 
 ```sh
 make -j8 test-file-manager
