@@ -235,6 +235,7 @@ GLOBAL KbdMsHndlrHC,KbdMsgsQueHC
 GLOBAL KeyDescSetHC,KeyDevAddHC,KeyDevRemHC
 GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
 GLOBAL CtrlAltNHC,CtrlAltTHC,CtrlAltVHC,CtrlAltXHC,CtrlAltZHC
+GLOBAL Scrn2ClipHC,CtrlAltSHC
 GLOBAL CtrlAltAHC,ExtendedASCIIHC
 GLOBAL CtrlAltGHC,WinGridHC
 GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
@@ -313,6 +314,7 @@ EXTERN KbdMsHndlr,KbdMsgsQue
 EXTERN KeyDescSetCpp,KeyDevAddCpp,KeyDevRemCpp
 EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
 EXTERN CtrlAltNCpp,CtrlAltTCpp,CtrlAltVCpp,CtrlAltXCpp,CtrlAltZCpp
+EXTERN Scrn2ClipCpp,CtrlAltSCpp
 EXTERN CtrlAltACpp,ExtendedASCIICpp
 EXTERN CtrlAltGCpp,WinGridCpp
 EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
@@ -800,6 +802,8 @@ HOLYC_CPP CtrlAltTHC,CtrlAltTCpp,1
 HOLYC_CPP CtrlAltVHC,CtrlAltVCpp,1
 HOLYC_CPP CtrlAltXHC,CtrlAltXCpp,1
 HOLYC_CPP CtrlAltZHC,CtrlAltZCpp,1
+HOLYC_CPP Scrn2ClipHC,Scrn2ClipCpp,1
+HOLYC_CPP CtrlAltSHC,CtrlAltSCpp,1
 HOLYC_CPP CtrlAltAHC,CtrlAltACpp,1
 HOLYC_CPP ExtendedASCIIHC,ExtendedASCIICpp,1
 HOLYC_CPP CtrlAltGHC,CtrlAltGCpp,1

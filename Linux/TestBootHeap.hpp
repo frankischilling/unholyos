@@ -1464,6 +1464,10 @@ static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
       break;
     case 'M': desc = "Cmd /Toggle Mute"; break;
     case 'N': desc = "Cmd /Next Focus Task"; break;
+    case 'S':
+      if (compiler_initialized)
+        desc = "Cmd /Scrn Shot to Clip";
+      break;
     case 'T': desc = "Cmd /Terminal Window"; break;
     case 'V': desc = "Cmd /VGA Flush"; break;
     case 'X': desc = "Cmd /Kill Focused Task"; break;
