@@ -18,42 +18,12 @@ env:
   COMPILER: ${{ inputs.compiler }}
 
 jobs:
-  prepare:
-    runs-on: ubuntu-24.04
-    outputs:
-      shards: ${{ steps.plan.outputs.shards }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/install-tools
-        with:
-          packages: ${{ inputs.packages }}
-      - name: Build shared images and tools
-        run: make -j4 --output-sync=target ci-prepare CXX="$COMPILER" HOSTCXX="$COMPILER"
-      - name: Plan test shards
-        id: plan
-        run: |
-          make -qp test CXX="$COMPILER" HOSTCXX="$COMPILER" > "$RUNNER_TEMP/make-db" || test "$?" -eq 1
-          shards=$(build/Linux/TestPlan < "$RUNNER_TEMP/make-db")
-          printf 'shards=%s\n' "$shards" >> "$GITHUB_OUTPUT"
-      - name: Pack shared build
-        run: tar -I 'gzip -1' -cf "$RUNNER_TEMP/qemu-build.tar.gz" build
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: qemu-build
-          path: ${{ runner.temp }}/qemu-build.tar.gz
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: error
-
   test:
     name: Shard ${{ matrix.shard }}
-    needs: prepare
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        include: ${{ fromJSON(needs.prepare.outputs.shards) }}
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -61,18 +31,14 @@ jobs:
       - uses: ./.github/actions/install-tools
         with:
           packages: ${{ inputs.packages }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: qemu-build
-          path: ${{ runner.temp }}
-      - name: Restore shared build
-        run: |
-          # The fresh checkout is newer than the build made from the same commit.
-          git ls-files -z | xargs -0 -r touch -h -d @1 --
-          tar -xf "$RUNNER_TEMP/qemu-build.tar.gz"
       - name: Run assigned tests
         env:
-          TARGETS: ${{ matrix.targets }}
+          SHARD: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ strategy.job-total }}
         run: |
-          read -ra targets <<< "$TARGETS"
-          make -j4 --output-sync=target CXX="$COMPILER" HOSTCXX="$COMPILER" "${targets[@]}"
+          make build/Linux/TestPlan HOSTCXX="$COMPILER"
+          make -qp test CXX="$COMPILER" HOSTCXX="$COMPILER" > "$RUNNER_TEMP/make-db" || test "$?" -eq 1
+          targets=$(build/Linux/TestPlan "$SHARD" "$SHARD_COUNT" < "$RUNNER_TEMP/make-db")
+          echo "Shard $SHARD of $SHARD_COUNT will run: $targets"
+          read -ra tests <<< "$targets"
+          make -j4 --output-sync=target CXX="$COMPILER" HOSTCXX="$COMPILER" "${tests[@]}"

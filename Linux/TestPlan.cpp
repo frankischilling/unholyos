@@ -1,5 +1,5 @@
 #include <algorithm>
-#include <array>
+#include <charconv>
 #include <iostream>
 #include <set>
 #include <sstream>
@@ -41,8 +41,24 @@ static unsigned Weight(std::string_view target)
   return 22;
 }
 
-int main() try
+static unsigned PositiveNumber(std::string_view value)
 {
+  unsigned number=0;
+  auto [end,error]=std::from_chars(value.data(),value.data()+value.size(),number);
+  if (error!=std::errc{} || end!=value.data()+value.size() || !number)
+    throw std::runtime_error("Invalid shard number: "+std::string(value));
+  return number;
+}
+
+int main(int argc,char **argv) try
+{
+  if (argc!=3)
+    throw std::runtime_error("Usage: TestPlan <shard number> <shard count>");
+  const unsigned shard_number=PositiveNumber(argv[1]);
+  const unsigned shard_count=PositiveNumber(argv[2]);
+  if (shard_number>shard_count)
+    throw std::runtime_error("Shard number exceeds shard count");
+
   std::vector<std::string> tests;
   std::set<std::string> seen;
   for (std::string line;std::getline(std::cin,line);) {
@@ -61,6 +77,9 @@ int main() try
   if (tests.empty())
     throw std::runtime_error("GNU Make database did not list any tests");
 
+  if (shard_count>tests.size())
+    throw std::runtime_error("Shard count exceeds the number of tests");
+
   std::stable_sort(tests.begin(),tests.end(),[](const auto &a,const auto &b) {
     return Weight(a)>Weight(b);
   });
@@ -69,8 +88,7 @@ int main() try
     unsigned seconds=0;
     std::string targets;
   };
-  // Two compiler workflows can fill a 20-runner pool.
-  std::array<Shard,10> shards;
+  std::vector<Shard> shards(shard_count);
   for (const auto &target:tests) {
     auto &shard=*std::ranges::min_element(shards,{},&Shard::seconds);
     if (!shard.targets.empty())
@@ -79,14 +97,7 @@ int main() try
     shard.seconds+=Weight(target);
   }
 
-  std::cout<<'[';
-  for (size_t i=0;i<shards.size() && !shards[i].targets.empty();i++) {
-    if (i)
-      std::cout<<',';
-    std::cout<<"{\"shard\":"<<i+1<<",\"targets\":\""
-             <<shards[i].targets<<"\"}";
-  }
-  std::cout<<"]\n";
+  std::cout<<shards[shard_number-1].targets<<'\n';
 } catch (const std::exception &error) {
   std::cerr<<error.what()<<'\n';
   return 1;
