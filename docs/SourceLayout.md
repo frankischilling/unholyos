@@ -3564,9 +3564,15 @@ button layout from `FileMgr.HC`. `FMRightClick` posts the same key
 messages as the reference. The media actions reuse `DskChg`, `MountFile`,
 `Unmount`, `Fmt`, and `RedSeaISO`. `FMFmtDrv` retains the confirmation
 before formatting the selected drive.
+Dragging a file or directory shows its tag beside the mouse pointer
+through `FMFinalScrnUpdateCpp`. The file manager uses the cursor calculation
+from `WinMgr.HC::WinCursorPosSet` for both mouse messages. In the drop path
+from `FileMgr.HC::FileMgr`, `FMDrop` requires a source with a parent, rejects
+moves into descendants, and removes a source directory only after `CopyTree`
+reports a complete copy of its listed contents.
 The distribution includes Terry A. Davis's original `Doc/FileMgr.DD`
-and `Doc/FileMgrPullDown.DD`. Drag and drop and the `DVDImageWrite`
-backend for Burn ISO remain to be ported.
+and `Doc/FileMgrPullDown.DD`. The Burn ISO action still needs the
+`DVDImageWrite` backend.
 
 `Ctrl+L` opens `DocWidgetWiz.cpp::PopUpWidgetType`. The link choice
 uses `PopUpLinkType`, `GetLink`, and `EdInsLink` from `DocWidgetWiz.HC`.

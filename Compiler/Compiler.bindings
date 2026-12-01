@@ -270,6 +270,9 @@ import holyc Let2BlkDevHC Let2BlkDev
 import holyc UnmountHC Unmount
 import holyc FmtHC Fmt
 import holyc RedSeaISOHC RedSeaISO
+import holyc GrPutCharHC GrPutChar
+import holyc WinToTopHC WinToTop
+import holyc FlushMsgsHC FlushMsgs
 import holyc DelTreeHC DelTree
 import holyc DelHC Del
 import holyc DirMkHC DirMk

@@ -1,5 +1,7 @@
 #include "FileMgr.hpp"
 #include "../DolDoc/DocPutKey.hpp"
+#include "../Gr/GrGlbls.hpp"
+#include "../Menu.hpp"
 
 extern "C" CDirEntry *FMFilesFind(const char *mask, uint64_t flags);
 extern "C" void FMDirTreeDel(CDirEntry *head);
@@ -35,6 +37,10 @@ extern "C" CBlkDev *FMLet2BlkDev(uint8_t drv_let, uint8_t except);
 extern "C" void FMUnmountDrive(uint8_t drv_let);
 extern "C" void FMFmt(uint8_t drv_let, uint8_t quick, uint8_t confirm, int64_t type);
 extern "C" int64_t FMRedSeaISO(const char *name, const char *dir, const char *stage2);
+extern "C" int64_t FMGrPutChar(CDC *dc, int64_t x, int64_t y, int64_t ch);
+extern "C" int64_t FMWinToTop(CTask *task, uint8_t update_z_buf);
+extern "C" int64_t FMFlushMsgs(CTask *task);
+extern "C" void FMFinalScrnUpdateHC();
 extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
                               CTask *task);
 
@@ -454,6 +460,110 @@ static bool FMFileAction(CDirEntry *entry, uint8_t type, int64_t ch)
   return false;
 }
 
+static CTask *fm_ms_task;
+static char fm_ms_str[128];
+static uintptr_t fp_old_final_scrn_update;
+
+extern "C" void FMFinalScrnUpdateCpp(CDC *dc)
+{
+  if (fm_ms_task && sys_focus_task == fm_ms_task) {
+    dc->color = {{LTRED, 0}, {}};
+    const auto x = ms.pos.x, y = ms.pos.y;
+    for (size_t i = 0; fm_ms_str[i]; i++)
+      FMGrPutChar(dc, x + i * FONT_WIDTH, y, uint8_t(fm_ms_str[i]));
+  }
+  if (auto old = fp_old_final_scrn_update)
+    CallHolyC1Checked(old, reinterpret_cast<uintptr_t>(dc));
+}
+
+static void FMDragStart(CTask *task, const CDocEntryBase &entry)
+{
+  if (fm_ms_task || !entry.tag)
+    return;
+  auto count = StrLen(entry.tag);
+  if (count >= sizeof(fm_ms_str))
+    count = sizeof(fm_ms_str) - 1;
+  MemCpy(fm_ms_str, entry.tag, count);
+  fm_ms_str[count] = 0;
+  fp_old_final_scrn_update = gr.fp_final_scrn_update;
+  fm_ms_task = task;
+  gr.fp_final_scrn_update = reinterpret_cast<uintptr_t>(FMFinalScrnUpdateHC);
+}
+
+static void FMDragStop(CTask *task)
+{
+  if (fm_ms_task == task) {
+    if (gr.fp_final_scrn_update == reinterpret_cast<uintptr_t>(FMFinalScrnUpdateHC))
+      gr.fp_final_scrn_update = fp_old_final_scrn_update;
+    fm_ms_task = nullptr;
+  }
+}
+
+static CDocEntryBase *FMMouseEntry(CDoc &doc, CTask &task, int64_t x, int64_t y)
+{
+  const auto px = x + task.pix_left + task.scroll_x;
+  const auto py = y + task.pix_top + task.scroll_y;
+  if (px < task.pix_left || px > task.pix_right || py < task.pix_top ||
+      py > task.pix_bottom || (doc.flags & DOCF_DONT_SHOW))
+    return nullptr;
+  const bool unlock = DocLock(doc);
+  const auto col = doc.line_start_col, row = doc.top_line_num;
+  DocRecalc(doc, RECALCF_HAS_CURSOR);
+  doc.x = x / FONT_WIDTH + col;
+  doc.y = y / FONT_HEIGHT + row;
+  const auto okay = DocRecalc(doc, RECALCt_FIND_CURSOR);
+  task.scroll_x = task.scroll_y = task.scroll_z = 0;
+  if (unlock)
+    DocUnlock(doc);
+  FMWinToTop(&task, true);
+  return okay ? doc.cur_entry : nullptr;
+}
+
+static int64_t FMTreeCount(CDirEntry *entry)
+{
+  int64_t count = 0;
+  for (; entry; entry = entry->next)
+    count += 1 + FMTreeCount(entry->sub);
+  return count;
+}
+
+static bool FMDrop(CDocEntryBase &source, CDocEntryBase &target)
+{
+  auto *src = FMEntry(source);
+  auto *dst = FMEntry(target);
+  if (!src || !dst)
+    return false;
+  if (&source == &target) {
+    if (source.Type() == DOCT_MENU_VAL)
+      FMEd(src->full_name, 0);
+    return false;
+  }
+  if (target.Type() == DOCT_MENU_VAL)
+    dst = dst->parent;
+  if (!dst || !src->parent || dst == src->parent)
+    return false;
+  for (auto *dir = dst; dir; dir = dir->parent)
+    if (dir == src)
+      return false;
+  if (source.Type() == DOCT_MENU_VAL) {
+    FMSilent(true);
+    FMMove(src->full_name, dst->full_name);
+    FMSilent(false);
+  } else {
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(dst->full_name),
+                          reinterpret_cast<uintptr_t>(src->name)};
+    auto *name = MStrPrintCpp(*dst->name ? "%s/%s" : "%s%s", 2, args);
+    if (!name)
+      return false;
+    FMSilent(true);
+    if (FMCopyTree(src->full_name, name, true) == 1 + FMTreeCount(src->sub))
+      FMDelTree(src->full_name, nullptr);
+    FMSilent(false);
+    Free(name);
+  }
+  return true;
+}
+
 extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
 {
   auto *task = CurrentTask();
@@ -481,16 +591,30 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
     DocCenterCpp(doc, RECALCt_NORMAL);
     task->put_doc = task->display_doc = doc;
     FMWinZBufUpdate();
+    CDocEntryBase *drag_source = nullptr;
     for (;;) {
       int64_t arg1, arg2;
       const auto msg = GetMsgCpp(&arg1, &arg2,
-          (1ll << MSG_KEY_DOWN) | (1ll << MSG_MS_L_UP) | (1ll << MSG_MS_R_UP), task);
-      if (task != sys_focus_task)
+          (1ll << MSG_KEY_DOWN) | (1ll << MSG_MS_L_DOWN) | (1ll << MSG_MS_L_UP) |
+          (1ll << MSG_MS_R_UP), task);
+      if (task != sys_focus_task) {
+        FMDragStop(task);
+        drag_source = nullptr;
         continue;
+      }
+      if (msg == MSG_MS_L_DOWN) {
+        drag_source = FMMouseEntry(*doc, *task, arg1, arg2);
+        if (drag_source)
+          FMDragStart(task, *drag_source);
+        continue;
+      }
       const bool unlock = DocLock(*doc);
       auto *cur = doc->cur_entry;
       const auto type = cur->Type();
       auto *entry = FMEntry(*cur);
+      auto *source = drag_source;
+      drag_source = nullptr;
+      FMDragStop(task);
       if (msg == MSG_KEY_DOWN && (arg1 == CH_ESC || arg1 == CH_SHIFT_ESC)) {
         if (arg1 == CH_ESC && entry) {
           if (mode == FM_PICK_FILE && type == DOCT_MENU_VAL)
@@ -508,6 +632,18 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
       }
       if (unlock)
         DocUnlock(*doc);
+      if (msg == MSG_MS_L_UP) {
+        if (source) {
+          if (auto *target = FMMouseEntry(*doc, *task, arg1, arg2)) {
+            const bool changed = source != target;
+            if (FMDrop(*source, *target))
+              FMRebuildDoc(doc, head, mode);
+            if (changed)
+              FMFlushMsgs(task);
+          }
+        }
+        continue;
+      }
       if (msg == MSG_MS_R_UP || (msg == MSG_KEY_DOWN && arg1 == '\n' && !(arg2 & SCF_ALT))) {
         FMRightClick();
         continue;
@@ -520,8 +656,7 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
         arg1 = CH_CTRLV;
       if (msg == MSG_KEY_DOWN && !(arg2 & SCF_ALT) && FMFileAction(entry, type, arg1)) {
         FMRebuildDoc(doc, head, mode);
-      } else if (entry && type == DOCT_MENU_VAL &&
-          (msg == MSG_MS_L_UP || arg1 == ' ')) {
+      } else if (entry && type == DOCT_MENU_VAL && arg1 == ' ') {
         FMEd(entry->full_name, 0);
       } else if (entry && type == DOCT_MENU_VAL && arg1 == CH_SHIFT_SPACE) {
         FMPlain(entry->full_name, 0);
