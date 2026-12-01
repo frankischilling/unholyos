@@ -25,9 +25,10 @@ struct CCompilerImports
   decltype(&::LexExceptReport) LexExceptReport;
   const CCmpGlbls *cmp;
   void (*EdCodeToolsCpp)(CDoc *doc);
+  void (*DocSpriteResourceCpp)(CDoc *doc);
 };
 
-static_assert(sizeof(CCompilerImports) == 152);
+static_assert(sizeof(CCompilerImports) == 160);
 static_assert(offsetof(CCompilerImports, AsmHashLoad) == 0);
 static_assert(offsetof(CCompilerImports, LexStmt2Bin) == 8);
 static_assert(offsetof(CCompilerImports, ExePutS) == 16);
@@ -47,6 +48,7 @@ static_assert(offsetof(CCompilerImports, ExeFile) == 120);
 static_assert(offsetof(CCompilerImports, LexExceptReport) == 128);
 static_assert(offsetof(CCompilerImports, cmp) == 136);
 static_assert(offsetof(CCompilerImports, EdCodeToolsCpp) == 144);
+static_assert(offsetof(CCompilerImports, DocSpriteResourceCpp) == 152);
 static_assert(sizeof(CExeResult) == 24 && offsetof(CExeResult, value) == 0 &&
               offsetof(CExeResult, exception) == 8 &&
               offsetof(CExeResult, okay) == 16 &&

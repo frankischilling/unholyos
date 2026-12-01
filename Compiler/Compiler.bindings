@@ -55,6 +55,8 @@ export Sprite2SpriteQueHC Sprite2SpriteQue
 export SpriteQue2SpriteHC SpriteQue2Sprite
 export SpriteEdUpdateHC SpriteEdUpdate
 export SpriteEdTextHC SpriteEdText
+export SpriteSideBarTaskHC SpriteSideBarTask
+export DocSpriteResourceCpp __unholyos_sysv.DocSpriteResourceCpp
 
 import native AdamErrCpp __unholyos_sysv.AdamErrCpp
 import native DefineLstLoadCpp __unholyos_sysv.DefineLstLoadCpp
@@ -100,6 +102,7 @@ import native F64ToI64 __unholyos_sysv.F64ToI64
 import native Str2ColorU32Cpp __unholyos_sysv.Str2ColorU32Cpp
 import native PopUpPrintCpp __unholyos_sysv.PopUpPrintCpp
 import native Sprite2CodeCpp __unholyos_sysv.Sprite2CodeCpp
+import native SpriteEditorImports __unholyos_sysv.SpriteEditorImports
 import native _Z14SpriteElemSizePKhm __unholyos_sysv.SpriteElemSize
 import native StrPrintJoin __unholyos_sysv.StrPrintJoin
 import native SysSymImportsResolveCpp __unholyos_sysv.SysSymImportsResolveCpp
