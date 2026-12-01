@@ -25,6 +25,7 @@ static unsigned Weight(std::string_view target)
       {"test-boot-storage", 70},
       {"test-dictionary-generator", 65},
       {"test-sprite-bitmap", 60},
+      {"test-sprite-mesh-editor", 60},
       {"test-doc-find", 60},
       {"test-boot-database", 55},
       {"test-dictionary-recovery", 55},

@@ -1503,45 +1503,6 @@ DefineLstLoadHC:
 	HC_FRAME_CALL DefineLstLoadCpp
 	RET	16
 
-%macro CALL_HOLYC_CALLBACK 2
-%1:
-	PUSH	RBP
-	MOV	RBP,RSP
-	PUSH	RBX
-	PUSH	R12
-	PUSH	R13
-	PUSH	R14
-	PUSH	R15
-%if %2 = 2 || %2 = 4
-	SUB	RSP,8
-%endif
-%if %2 >= 5
-	PUSH	R9
-%endif
-%if %2 >= 4
-	PUSH	R8
-%endif
-%if %2 >= 3
-	PUSH	RCX
-%endif
-%if %2 >= 2
-	PUSH	RDX
-%endif
-	PUSH	RSI
-	CALL	RDI
-	CLD
-%if %2 = 2 || %2 = 4
-	ADD	RSP,8
-%endif
-	POP	R15
-	POP	R14
-	POP	R13
-	POP	R12
-	POP	RBX
-	POP	RBP
-	RET
-%endmacro
-
 CALL_HOLYC_CALLBACK CallHolyC1,1
 CALL_HOLYC_CALLBACK CallHolyC2,2
 CALL_HOLYC_CALLBACK CallHolyC3,3

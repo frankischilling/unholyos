@@ -2,6 +2,7 @@
 
 #include "TestSpriteDrawing.hpp"
 #include "TestSpriteBitMap.hpp"
+#include "TestSpriteMesh.hpp"
 
 #include <tuple>
 

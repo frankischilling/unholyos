@@ -302,27 +302,31 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
 static bool IsSpriteDrawingMode(std::string_view mode)
 {
   return mode == "--sprite-drawing" || mode == "--sprite-drawing-reference" ||
-         mode == "--sprite-bitmap" || mode == "--sprite-bitmap-reference";
+         mode == "--sprite-bitmap" || mode == "--sprite-bitmap-reference" ||
+         mode == "--sprite-mesh-editor" || mode == "--sprite-mesh-editor-reference";
 }
 
 static int TestSpriteDrawing(int argc, char **argv, bool reference)
 {
-  if (argc != 4 && argc != 5)
+  const auto mode = std::string_view(argv[1]);
+  const bool mesh = mode.starts_with("--sprite-mesh-editor");
+  if (argc != 4 && argc != 5 &&
+      !(mesh && argc == 6 && std::string_view(argv[5]) == "2"))
     return 1;
   char path[] = "/tmp/unholyos-sprite-drawing-XXXXXX";
   if (argc == 4 && !mkdtemp(path))
     return 1;
-  const auto dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
+  const auto dir = argc >= 5 ? fs::absolute(argv[4]) : fs::path(path);
   try {
     fs::create_directories(dir);
-    const bool bitmap = std::string_view(argv[1]).starts_with("--sprite-bitmap");
+    const bool bitmap = mode.starts_with("--sprite-bitmap");
+    const auto *fixture = mesh ? "SpriteMeshEditorProbe.HC" :
+                          bitmap ? "SpriteBitMapProbe.HC" : "SpriteMenuProbe.HC";
     if (!reference)
-      VerifyHostModuleMedia(argv[3],
-                            bitmap ? "Linux/Fixtures/SpriteBitMapProbe.HC"
-                                   : "Linux/Fixtures/SpriteMenuProbe.HC",
-                            bitmap ? "SpriteBitMapProbe.HC" : "SpriteMenuProbe.HC");
+      VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures/") + fixture,
+                            fixture);
     CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
-                reference);
+                reference, false, {}, argc == 6 ? argv[5] : "1");
     vm.Connect();
     const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
     CCharacterGraphicsTest test{.vm = vm,
@@ -344,7 +348,9 @@ static int TestSpriteDrawing(int argc, char **argv, bool reference)
                                 .stock = CStockStartup::None,
                                 .desktop = CDesktopTest::SpriteCode};
     test.WaitDesktop("T:/Home>");
-    if (bitmap)
+    if (mesh)
+      test.RunSpriteMesh(argc == 6);
+    else if (bitmap)
       test.RunSpriteBitMap();
     else
       test.RunSpriteDrawing();

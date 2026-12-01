@@ -716,6 +716,7 @@ struct CCharacterGraphicsTest
   void RunPrograms();
   void RunSpriteDrawing();
   void RunSpriteBitMap();
+  void RunSpriteMesh(bool multicore);
   void RunGames();
 };
 

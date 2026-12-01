@@ -1,41 +1,6 @@
 BITS 64
+%include "Kernel/KernelA.inc"
 SECTION .text
-
-; Pass the drawing calls through the existing HolyC exports. Each callee
-; returns with its fixed arguments removed from the stack.
-%macro SPRITE_DRAW_IMPORT 3
-GLOBAL %1
-EXTERN %2
-%1:
-%if %3>6
-		LEA	R11,[RSP+8]
-%assign %%arg %3-7
-%rep %3-6
-		PUSH	QWORD [R11+%%arg*8]
-%assign %%arg %%arg-1
-%endrep
-%endif
-%if %3>=6
-		PUSH	R9
-%endif
-%if %3>=5
-		PUSH	R8
-%endif
-%if %3>=4
-		PUSH	RCX
-%endif
-%if %3>=3
-		PUSH	RDX
-%endif
-%if %3>=2
-		PUSH	RSI
-%endif
-%if %3>=1
-		PUSH	RDI
-%endif
-		CALL	%2
-		RET
-%endmacro
 
 SPRITE_DRAW_IMPORT SpriteDCRst,DCRstHC,1
 SPRITE_DRAW_IMPORT SpriteDCSymmetry3Set,DCSymmetry3SetHC,10
