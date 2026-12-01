@@ -299,6 +299,12 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
                "through the main menu\n";
 }
 
+static bool IsSpriteDrawingMode(std::string_view mode)
+{
+  return mode == "--sprite-drawing" || mode == "--sprite-drawing-reference" ||
+         mode == "--sprite-bitmap" || mode == "--sprite-bitmap-reference";
+}
+
 static int TestSpriteDrawing(int argc, char **argv, bool reference)
 {
   if (argc != 4 && argc != 5)
@@ -309,9 +315,12 @@ static int TestSpriteDrawing(int argc, char **argv, bool reference)
   const auto dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
   try {
     fs::create_directories(dir);
+    const bool bitmap = std::string_view(argv[1]).starts_with("--sprite-bitmap");
     if (!reference)
-      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteMenuProbe.HC",
-                            "SpriteMenuProbe.HC");
+      VerifyHostModuleMedia(argv[3],
+                            bitmap ? "Linux/Fixtures/SpriteBitMapProbe.HC"
+                                   : "Linux/Fixtures/SpriteMenuProbe.HC",
+                            bitmap ? "SpriteBitMapProbe.HC" : "SpriteMenuProbe.HC");
     CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
                 reference);
     vm.Connect();
@@ -335,7 +344,10 @@ static int TestSpriteDrawing(int argc, char **argv, bool reference)
                                 .stock = CStockStartup::None,
                                 .desktop = CDesktopTest::SpriteCode};
     test.WaitDesktop("T:/Home>");
-    test.RunSpriteDrawing();
+    if (bitmap)
+      test.RunSpriteBitMap();
+    else
+      test.RunSpriteDrawing();
     vm.Quit();
     if (argc == 4)
       fs::remove_all(dir);

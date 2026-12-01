@@ -33,6 +33,7 @@ CInternalType internal_types_table[INTERNAL_TYPES_NUM] = {
 // TempleOS Compiler/CInit.HC, CmpLoadDefines (Terry A. Davis).
 bool CmpLoadDefines()
 {
+  extern bool GrInit4();
   // Native boot definitions use a null caller frame, recording AD:0x0.
   if (!DefineLstLoadCpp("ST_RAW_TYPES",
                         " \0 \0I0\0U0\0I8\0U8\0I16\0U16\0I32\0U32\0I64\0U64\0"
@@ -100,5 +101,6 @@ bool CmpLoadDefines()
   if (!DefineLstLoadCpp("ST_SEG_REGS", "ES\0CS\0SS\0DS\0FS\0GS\0", nullptr))
     return false;
   return DefineLstLoadCpp("ST_FSTK_REGS",
-                          "ST0\0ST1\0ST2\0ST3\0ST4\0ST5\0ST6\0ST7\0", nullptr);
+                          "ST0\0ST1\0ST2\0ST3\0ST4\0ST5\0ST6\0ST7\0", nullptr) &&
+         GrInit4();
 }

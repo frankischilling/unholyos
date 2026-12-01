@@ -189,6 +189,17 @@ import holyc GrPrint3HC GrPrint3
 import holyc GrTextBox3HC GrTextBox3
 import holyc GrTextDiamond3HC GrTextDiamond3
 import holyc GrPeekHC GrPeek
+import holyc Sprite3HC Sprite3
+import holyc SpriteExtentsHC SpriteExtents
+import holyc GrBlotHC GrBlot
+import holyc GrPlotHC GrPlot
+import holyc GrPlot3HC GrPlot3
+import holyc GrFloodFillHC GrFloodFill
+import holyc DCCopyHC DCCopy
+import holyc Color2StrHC Color2Str
+import holyc GRWriteHC GRWrite
+import holyc DocFormHC DocForm
+import holyc GrPrintHC GrPrint
 
 import data SYS_CODE_BP SYS_CODE_BP
 import data SYS_DATA_BP SYS_DATA_BP

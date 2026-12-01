@@ -269,6 +269,8 @@ Doc/SpriteEdText.DD -text
 Doc/SpriteEd.DD -text
 Doc/SpriteMain.DD -text
 Doc/SpriteSideBar.DD -text
+Doc/SpriteBitMap.DD -text whitespace=cr-at-eol
 Doc/Resource.DD -text
 Linux/Fixtures/SpriteMenuProbe.HC text eol=lf
+Linux/Fixtures/SpriteBitMapProbe.HC text eol=lf
 Linux/Fixtures/HelpIdxProbe.HC text eol=lf
