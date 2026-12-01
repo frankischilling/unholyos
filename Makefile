@@ -34,7 +34,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/DolDoc/DocNew.cpp Adam/DolDoc/DocDblBuf.cpp Adam/DolDoc/DocHighlight.cpp Adam/DolDoc/DocRecalc.cpp Adam/DolDoc/DocRecalcLib.cpp \
 	Adam/DolDoc/DocPlain.cpp Adam/DolDoc/DocBin.cpp Adam/DolDoc/DocPutS.cpp Adam/DolDoc/DocFile.cpp Adam/DolDoc/DocClipBoard.cpp Adam/DolDoc/DocTree.cpp \
 	Adam/DolDoc/DocChar.cpp Adam/DolDoc/DocPutKey.cpp Adam/DolDoc/DocRun.cpp Adam/DolDoc/DocMacro.cpp Adam/DolDoc/DocInit.cpp Adam/DolDoc/MakeDoc.cpp \
-	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocGr.cpp Adam/DolDoc/DocTerm.cpp HomeSys.cpp \
+	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocGr.cpp Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocTerm.cpp HomeSys.cpp \
 	Adam/ABlkDev/ADskA.cpp Adam/ABlkDev/ADskB.cpp Adam/ABlkDev/Mount.cpp Adam/ABlkDev/DskChk.cpp Adam/ABlkDev/DskPrt.cpp \
 	Adam/Opt/Utils/LineRep.cpp Adam/Opt/Utils/LinkChk.cpp Adam/Opt/Utils/ToDolDoc.cpp Adam/Opt/Utils/Find.cpp Adam/Opt/Utils/DocUtils.cpp Adam/Opt/Utils/StrUtils.cpp Adam/Opt/Utils/ToTXT.cpp Adam/Opt/Utils/FileBMP.cpp Adam/Opt/Utils/Diff.cpp Adam/Opt/Utils/Merge.cpp \
 	Adam/Opt/Boot/DskISORedSea.cpp Adam/Opt/Boot/BootHDIns.cpp Adam/Opt/Boot/BootMHDIns.cpp Adam/MakeAdam.cpp StartOS.cpp MakeHome.cpp
@@ -249,6 +249,7 @@ RAW_REPORT_TEST_ISO := $(BUILD)/raw-report-test.iso
 DOC_TREE_AOT_PROBE := Linux/Fixtures/DocTreeAOTProbe.HC
 DOC_TREE_TEST_ISO := $(BUILD)/doc-tree-test.iso
 DOC_FIND_PROBE := Linux/Fixtures/DocFindProbe.HC
+DOC_RENUM_ASM_PROBE := Linux/Fixtures/DocRenumAsmProbe.HC
 DOC_FIND_TEST_ISO := $(BUILD)/doc-find-test.iso
 DOC_UNDO_PROBE := Linux/Fixtures/DocUndoProbe.HC
 DOC_UNDO_TEST_ISO := $(BUILD)/doc-undo-test.iso
@@ -863,8 +864,8 @@ $(ENDIAN_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ENDIAN
 $(DOC_TREE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_TREE_PROBE) $(DOC_TREE_AOT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_TREE_PROBE) --file $(DOC_TREE_AOT_PROBE)
 
-$(DOC_FIND_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_FIND_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_FIND_PROBE)
+$(DOC_FIND_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_FIND_PROBE) $(DOC_RENUM_ASM_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_FIND_PROBE) --file $(DOC_RENUM_ASM_PROBE)
 
 $(DOC_UNDO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_UNDO_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_UNDO_PROBE)
@@ -1692,6 +1693,7 @@ test: test-doc-macro
 .PHONY: test-doc-find
 test-doc-find: $(DOC_FIND_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-find "$(QEMU)" $(DOC_FIND_TEST_ISO)
+	$(BOOT_TEST) --doc-renum-asm "$(QEMU)" $(DOC_FIND_TEST_ISO)
 
 test: test-doc-find
 

@@ -335,6 +335,7 @@ int main(int argc, char **argv)
        mode == "--doc-highlight" || mode == "--doc-highlight-reference" ||
        mode == "--doc-macro" || mode == "--doc-macro-reference" ||
        mode == "--doc-find" || mode == "--doc-find-reference" ||
+       mode == "--doc-renum-asm" || mode == "--doc-renum-asm-reference" ||
        mode == "--doc-undo" || mode == "--doc-undo-reference" ||
        mode == "--doc-border-labels" || mode == "--doc-border-labels-reference" ||
        mode == "--doc-border-title" || mode == "--doc-border-title-reference" ||
@@ -372,6 +373,7 @@ int main(int argc, char **argv)
     const bool doc_highlight = mode.starts_with("--doc-highlight");
     const bool doc_macro = mode.starts_with("--doc-macro");
     const bool doc_find = mode.starts_with("--doc-find");
+    const bool doc_renum_asm = mode.starts_with("--doc-renum-asm");
     const bool doc_undo = mode.starts_with("--doc-undo");
     const bool doc_border_labels = mode.starts_with("--doc-border-labels");
     const bool doc_border_title = mode.starts_with("--doc-border-title");
@@ -388,6 +390,9 @@ int main(int argc, char **argv)
       if (!reference && doc_find) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocFindProbe.HC",
                               "DocFindProbe.HC");
+      } else if (!reference && doc_renum_asm) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocRenumAsmProbe.HC",
+                              "DocRenumAsmProbe.HC");
       } else if (!reference && doc_undo) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocUndoProbe.HC",
                               "DocUndoProbe.HC");
@@ -470,7 +475,7 @@ int main(int argc, char **argv)
       } else if (!reference && !debugger && !unhandled && !task_shortcuts &&
                  !user_terminal && !keyboard_shortcuts && !keyboard_callbacks &&
                  !extended_ascii && !mouse_grid && !screencast && !host_disc &&
-                 !doc_highlight && !doc_macro && !doc_find && !doc_border_labels &&
+                 !doc_highlight && !doc_macro && !doc_find && !doc_renum_asm && !doc_border_labels &&
                  !doc_border_title && !terminal_file_menu) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeProbe.HC",
                               "DocTreeProbe.HC");
@@ -518,7 +523,7 @@ int main(int argc, char **argv)
       else if (native_source_map || debugger || unhandled || task_shortcuts ||
                user_terminal || keyboard_shortcuts || keyboard_callbacks ||
                extended_ascii || mouse_grid || screencast || host_disc || doc_graphics ||
-               doc_highlight || doc_macro || doc_find || doc_undo ||
+               doc_highlight || doc_macro || doc_find || doc_renum_asm || doc_undo ||
                doc_border_labels || doc_border_title || terminal_file_menu)
         probes = {};
       else if (mode == "--dictionary-reference")
@@ -539,6 +544,7 @@ int main(int argc, char **argv)
                              doc_highlight ? CDesktopTest::DocHighlight :
                              doc_macro ? CDesktopTest::DocMacro :
                              doc_find ? CDesktopTest::DocFind :
+                             doc_renum_asm ? CDesktopTest::DocRenumAsm :
                              doc_undo ? CDesktopTest::DocUndo :
                              doc_border_labels ? CDesktopTest::DocBorderLabels :
                              doc_border_title ? CDesktopTest::DocBorderTitle :
@@ -1914,6 +1920,7 @@ int main(int argc, char **argv)
               << " --doc-clipboard[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-macro[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-find[-reference] qemu image.iso [capture-dir]\n"
+              << " --doc-renum-asm[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-undo[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-border-labels[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]

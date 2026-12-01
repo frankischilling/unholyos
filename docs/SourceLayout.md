@@ -3362,6 +3362,16 @@ editor and HolyC checks in a 512 MiB PC VM with one `qemu64` CPU. Run
 `build/Linux/TestBoot --doc-find-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO`
 to drive the same checks on TempleOS. `DocExports.inc` supplies the
 editor entries in `Kernel/KLoad.cpp` in their existing order.
+
+`Adam/DolDoc/DocCodeTools.cpp::EdRenumAsm` follows Terry A. Davis's
+`Adam/DolDoc/DocCodeTools.HC`. It uses the editor's function selection,
+collects local label definitions in order, and uses temporary names to
+assign `@@05`, `@@10`, and later names without cascading replacements.
+`make test-doc-find` checks the saved document, including forward references,
+case-sensitive labels, and routines on both sides of the selection. Use
+`--doc-renum-asm-reference` with the stock DVD to run the same probe.
+The Code Tools popup and its other commands remain pending.
+
 `DocTerm.cpp` opens file links through the reference left-click
 callback. The terminal's right-click callback runs the file menu from
 `DocTerm.HC`. It resolves file links through `DocLinkFile`, edits

@@ -1,5 +1,29 @@
 #pragma once
 
+inline void CCharacterGraphicsTest::RunDocRenumAsm()
+{
+  if (reference)
+    upload("Linux/Fixtures/DocRenumAsmProbe.HC");
+  else
+    enter_setup(R"(ExeFile("::/DocRenumAsmProbe.HC");)");
+  const auto fields = addresses("REN ", {1, 8, 8});
+  const uint64_t size = ReadPhysical<1>(vm, fields[1])[0];
+  Check(size && size < 1024 && in_memory(fields[0], size),
+        "Invalid saved assembler document");
+  const auto capture = dir / "asm-renumbered.HC";
+  vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+             std::to_string(fields[0]) + R"(,"size":)" + std::to_string(size) +
+             R"(,"filename":")" + capture.string() + R"("}})");
+  const std::string expected =
+      "asm {\nBefore::\n@@alpha:\n  JMP @@alpha\nTarget::\n"
+      "  JMP @@10\n@@05:\n  JMP @@15\n@@10:\n"
+      "  JMP @@05\n@@15 :\n  JMP @@alphaX\nAfter::\n"
+      "@@alpha:\n  JMP @@alpha\n}\n";
+  Check(ReadText(capture) == expected, "ASM labels or their neighboring routines differ");
+  cmd("Free(renum_body);0;");
+  std::cout << "DolDoc renumbered local ASM labels and left neighboring routines intact\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocFind()
 {
   cmd("WinMax;0;");

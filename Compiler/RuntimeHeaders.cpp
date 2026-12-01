@@ -880,6 +880,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"EdReplace", I64, FF_RET1,
        {{"doc", DocPtr}, {"find", U8Ptr}, {"replace", U8Ptr}, {"sel", Bool, true, 1},
         {"match_case", Bool, true, 1}, {"whole_labels", Bool, true}}},
+      {"EdRenumAsm", U0, FF_RET1, {{"doc", DocPtr}}},
       {"SysMacroStripKey", U0, FF_RET1,
        {{"macro_head", JobPtr}, {"arg1", I64}, {"arg2", I64}}},
       {"SysMacro2Str", U8Ptr, FF_RET1, {{"macro_head", JobPtr}}},
