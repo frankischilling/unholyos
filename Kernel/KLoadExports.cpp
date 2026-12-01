@@ -1496,7 +1496,7 @@ bool LoadKernel(CTask &task)
       {"char_bmp_non_eol", reinterpret_cast<uintptr_t>(char_bmp_non_eol)},
   };
   // System V entries used by host-built C++ modules.
-  static const CKernelExport native_exports[]{
+  static const CKernelExport native_exports[] asm("kernel_native_exports"){
       {"AdamErrCpp", reinterpret_cast<uintptr_t>(AdamErrCpp)},
       {"CAlloc", reinterpret_cast<uintptr_t>(CAlloc)},
       {"CmpCall", reinterpret_cast<uintptr_t>(CmpCall)},
