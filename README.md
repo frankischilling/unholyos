@@ -1,4 +1,4 @@
-# UnholyOS
+# UnholyOS AKA BlasphemyOS
 
 UnholyOS is a freestanding C++20 and x86 assembly rewrite of TempleOS. The goal is to reproduce its architecture, desktop, file formats, and runtime behavior, including the ability to compile and run unmodified HolyC programs in the guest.
 
