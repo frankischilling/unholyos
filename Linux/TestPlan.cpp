@@ -15,6 +15,7 @@ static unsigned Weight(std::string_view target)
   constexpr std::pair<std::string_view,unsigned> weights[]{
       {"test-boot-startup-512", 150},
       {"test-terminal-file-menu", 130},
+      {"test-boot-case-512", 120},
       {"test-stock-once", 115},
       {"test-mount-whole", 105},
       {"test-demo-tic-tac-toe", 90},
