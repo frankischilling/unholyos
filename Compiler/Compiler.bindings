@@ -51,6 +51,10 @@ export CtrlSliderGetHC CtrlSliderGet
 export TemplateCtrlSliderHC TemplateCtrlSlider
 export EdCodeToolsCpp __unholyos_sysv.EdCodeToolsCpp
 export Code2SpriteHC Code2Sprite
+export Sprite2SpriteQueHC Sprite2SpriteQue
+export SpriteQue2SpriteHC SpriteQue2Sprite
+export SpriteEdUpdateHC SpriteEdUpdate
+export SpriteEdTextHC SpriteEdText
 
 import native AdamErrCpp __unholyos_sysv.AdamErrCpp
 import native DefineLstLoadCpp __unholyos_sysv.DefineLstLoadCpp
@@ -94,6 +98,9 @@ import native F64FromI64 __unholyos_sysv.F64FromI64
 import native F64MulBits __unholyos_sysv.F64MulBits
 import native F64ToI64 __unholyos_sysv.F64ToI64
 import native Str2ColorU32Cpp __unholyos_sysv.Str2ColorU32Cpp
+import native PopUpPrintCpp __unholyos_sysv.PopUpPrintCpp
+import native Sprite2CodeCpp __unholyos_sysv.Sprite2CodeCpp
+import native _Z14SpriteElemSizePKhm __unholyos_sysv.SpriteElemSize
 import native StrPrintJoin __unholyos_sysv.StrPrintJoin
 import native SysSymImportsResolveCpp __unholyos_sysv.SysSymImportsResolveCpp
 import native _Z10ExeCmdLineR8CCmpCtrlRm __unholyos_sysv.ExeCmdLine
