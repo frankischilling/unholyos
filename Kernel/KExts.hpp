@@ -68,7 +68,7 @@ bool CompilerImportsPublish(const CCompilerImports &imports);
 // HolyC stack-call imports supplied by Adam's DolDoc implementation.
 struct CDocImports
 {
-  uintptr_t DocUnlock, DocBottom;
+  uintptr_t DocUnlock, DocBottom, DocGetStr2;
 };
 
 extern CDocImports doc_imports;

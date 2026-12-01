@@ -4,6 +4,7 @@
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" const char *PopUpDefine(const char *name);
+extern "C" uint64_t PopUpChangeDir(const char *name, uint8_t make_dirs);
 
 static char *PopUpPick(const char *dir, int64_t mode)
 {
@@ -26,6 +27,17 @@ extern "C" char *PopUpPickFileCpp(const char *dir)
 extern "C" char *PopUpPickDirCpp(const char *dir)
 {
   return PopUpPick(dir, FM_PICK_DIR);
+}
+
+extern "C" bool PopUpCdCpp()
+{
+  bool res = false;
+  auto *st = PopUpPickDirCpp(nullptr);
+  if (st) {
+    res = PopUpChangeDir(st, false);
+    Free(st);
+  }
+  return res;
 }
 
 extern "C" char *DocPickNameCpp(bool directory)

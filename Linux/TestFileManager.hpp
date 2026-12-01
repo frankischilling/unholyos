@@ -276,7 +276,27 @@ inline void CCharacterGraphicsTest::RunFileManager()
   close_manager();
   enter_setup(R"("FM unmounted %d\n",Let2Drv('M',FALSE)==NULL;)");
   wait_text("FM unmounted 1");
+
+  vm.ResetDeadline(80s);
+  enter_setup("DocClear(,1);Dir;0;");
+  choose_menu("Directory of B:/Pick");
+  wait_text("Pick directory and press <ESC>");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find("Pick directory and press <ESC>") == std::string::npos &&
+           text.find("B:/Pick>") != std::string::npos;
+  }, "The canceled Directory picker did not close");
+  enter_setup("U8 *fm_cwd=DirCur;");
+  enter_setup(R"("FM canceled cwd %s\n",fm_cwd;Free(fm_cwd);)");
+  wait_text("FM canceled cwd B:/Pick");
+  choose_menu("Directory of B:/Pick");
+  wait_text("Pick directory and press <ESC>");
+  key("down");
+  key("esc");
+  wait_text("Directory of B:/Pick/Made");
+  wait_text("B:/Pick/Made>");
   std::cout << "File Manager opened its menu, created a directory, pasted and renamed a file, "
                "canceled a format, confirmed a deletion, dragged a file and directory, "
-               "and built, mounted, and unmounted a RedSea image\n";
+               "built, mounted, and unmounted a RedSea image, and changed directories\n";
 }

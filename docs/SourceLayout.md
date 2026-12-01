@@ -1302,9 +1302,11 @@ editor remain pending.
 
 `Adam/DolDoc/DocTerm.cpp` creates the put, display, and border documents
 from `DocTermNew` in `Adam/DolDoc/DocTerm.HC`.
-`DocGet.cpp` follows `DocScanLine` and `DocGetStr2` to read input from the
-edited document. `Kernel/SerialDev/Message.cpp` dispatches `GetStr` and
-`GetS` through DolDoc or the raw keyboard path.
+`DocGet.cpp` follows `DocScanLine` to read text from the edited document.
+`DocGetStr.cpp` follows `DocGetStr2` in `Adam/DolDoc/DocGet.HC`. On Escape,
+it copies the selected entry, moves to the end of the document, and runs
+the copied entry's action. `Kernel/SerialDev/Message.cpp` dispatches
+`GetStr` and `GetS` through DolDoc or the raw keyboard path.
 `Kernel/KTask.cpp` starts `UserCmdLine` and runs the native compiler using
 the line stream from `Compiler/CMisc.cpp` and `Compiler/Lex.cpp`.
 `CmdLinePmt` adds the trailing semicolon used by the reference's lexer
@@ -1608,7 +1610,10 @@ valid prefix when a component fails. `DskDirContext.cpp` ports
 record to save the task's drive, directory, and mask. `FilesFind`,
 `FileFind`, and `IsDir` use those contexts to resolve RedSea DVD,
 RAM, and mounted read-only FAT32 paths and restore the caller's working
-directory. `PopUpCd` and full drive error reporting remain pending.
+directory. The Directory link in `Dir` opens the File Manager picker
+through `PopUpCd`, following `Adam/DolDoc/DocPopUp.HC`. The native
+implementation lives with the picker functions in
+`Adam/DolDoc/DocPopUpGet.cpp`. Full drive error reporting remains pending.
 
 ## FAT32 reads and writes
 
@@ -3913,8 +3918,9 @@ globals' reference ownership.
 
 Kernel line input now uses the `fp_getstr2` slot from
 `Kernel/SerialDev/Message.HC`. Kernel startup installs
-`SysGetStr2`, and `Adam/DolDoc/MakeDoc.cpp`
-installs `DocGetStr2` and `DocPut` after the DolDoc keyboard device.
+`SysGetStr2`. `Adam/DolDoc/MakeDoc.cpp` binds `DocGetStr2` from the loaded
+compiler module and installs it and `DocPut` after the DolDoc keyboard
+device. The split keeps the kernel below the relocated DVD loader.
 `Kernel/StrB.cpp::GetOutOfDollarCpp` calls `fp_doc_put` for document
 output. The debugger temporarily installs `SysGetStr2` and restores
 the prior callback on exit, as in `Kernel/KDbg.HC`.
