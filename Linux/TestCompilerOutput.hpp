@@ -662,6 +662,8 @@ static int TestCompilerDiagnostics(int argc, char **argv, std::string_view mode)
     diagnostic = CDesktopTest::AOTHeapStaticInit;
   else if (mode.starts_with("--array-cast"))
     diagnostic = CDesktopTest::ArrayCast;
+  else if (mode.starts_with("--mixed-chain"))
+    diagnostic = CDesktopTest::MixedChain;
   else if (mode.starts_with("--compiler-warning"))
     diagnostic = CDesktopTest::CompilerWarning;
   else if (mode.starts_with("--compiler-parser-warning"))
@@ -683,6 +685,9 @@ static int TestCompilerDiagnostics(int argc, char **argv, std::string_view mode)
     if (diagnostic == CDesktopTest::ArrayCast && !reference)
       VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ArrayCastProbe.HC",
                             "ArrayCastProbe.HC");
+    if (diagnostic == CDesktopTest::MixedChain && !reference)
+      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/MixedChainProbe.HC",
+                            "MixedChainProbe.HC");
     if (diagnostic == CDesktopTest::CompilerWarning && !reference)
       for (const auto *source : {"CompilerWarningProbe.HC", "ForwardTypeWarningProbe.HC",
                                  "HeaderWarningProbe.HC", "LocalWarningProbe.HC"})
