@@ -67,6 +67,8 @@ export EdInsWidgetWizCpp __unholyos_sysv.EdInsWidgetWizCpp
 export FileMgrHC FileMgr
 export PopUpPickFileHC PopUpPickFile
 export PopUpPickDirHC PopUpPickDir
+export FileNameFormHC FileNameForm
+export PopUpFileNameHC PopUpFileName
 export PopUpCdHC PopUpCd
 export PopUpPickLstHC PopUpPickLst
 export PopUpPickDefineSubHC PopUpPickDefineSub

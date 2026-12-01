@@ -5651,6 +5651,18 @@ build/Linux/TestBoot --file-manager-reference qemu-system-x86_64 \
 The harness boots `build/unholyos-test.iso` or the pinned DVD with
 QEMU 8.2.2, a PC machine, one `qemu64` CPU, 512 MiB, and CD boot.
 
+## DolDoc filename forms
+
+`test-file-manager` edits and accepts a default filename in
+`FileNameForm` and in `PopUpFileName`. The terminal reads and frees both
+returned strings, then cancels a popup opened with a blank default.
+
+```sh
+make -j8 test-file-manager
+build/Linux/TestBoot --file-manager-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/filename-form-reference
+```
+
 ## Fifth Tour chapter
 
 `test-tour-links` runs Terry A. Davis's original `Misc/Tour/Tour5.IN`.

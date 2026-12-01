@@ -299,4 +299,32 @@ inline void CCharacterGraphicsTest::RunFileManager()
   std::cout << "File Manager opened its menu, created a directory, pasted and renamed a file, "
                "canceled a format, confirmed a deletion, dragged a file and directory, "
                "built, mounted, and unmounted a RedSea image, and changed directories\n";
+
+  vm.ResetDeadline(80s);
+  const auto edit_default_name = [&](char digit) {
+    std::string label = "FileName:B:/Form0.TXT";
+    const auto digit_at = label.find('0');
+    const auto form = visible(wait_text(label));
+    click_cell(form.find(label) + digit_at, mouse);
+    key(std::string(1, digit));
+    label[digit_at] = digit;
+    wait_text(label);
+    key("esc");
+  };
+  enter_setup(R"(U8 *typed=FileNameForm("B:/Form0.TXT");)");
+  edit_default_name('1');
+  enter_setup(R"("FN current %s\n",typed;Free(typed);)");
+  wait_text("FN current B:/Form1.TXT");
+
+  enter_setup(R"(typed=PopUpFileName("B:/Form0.TXT");)");
+  edit_default_name('2');
+  enter_setup(R"("FN popup %s\n",typed;Free(typed);)");
+  wait_text("FN popup B:/Form2.TXT");
+
+  enter_setup("DocClear(,1);typed=PopUpFileName;");
+  wait_text("FileName:");
+  key("shift-esc");
+  enter_setup(R"("FN canceled %d\n",typed==NULL;)");
+  wait_text("FN canceled 1");
+  std::cout << "Filename forms returned both edited names and handled cancel\n";
 }
