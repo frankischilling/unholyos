@@ -3547,6 +3547,16 @@ uses `AdamFileCpp` to include the file in Adam.
 calls `LastFun` with the caller's HolyC argument vector, and returns
 the function result.
 
+F4 and Shift+F4 in `DocPutKey.cpp` insert the file or directory
+returned by the picker. The picker functions from `DocPopUp.HC`
+live with the other module-loaded popups in `DocPopUpGet.cpp`.
+`Adam/ABlkDev/FileMgr.cpp` builds the drive and directory tree,
+opens the current directory, and follows the reference Escape and
+Shift+Escape selection rules. The distribution includes Terry A.
+Davis's original `Doc/FileMgr.DD` and `Doc/FileMgrPullDown.DD`.
+Normal-mode file mutations, the right-click menu, drag and drop,
+and media actions remain to be ported.
+
 `Ctrl+Shift+L` opens the Code Tools menu from Terry A. Davis's
 `Adam/DolDoc/DocCodeTools.HC`. The reindent command runs two HolyC lexer
 cursors over the current function, preserves the reference's tab and

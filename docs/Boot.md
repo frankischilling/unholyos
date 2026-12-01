@@ -5619,6 +5619,24 @@ build/Linux/TestBoot --doc-run-key-reference qemu-system-x86_64 \
 The harness uses `build/doc-run-key-test.iso` or the pinned DVD with
 QEMU 8.2.2, a PC machine, one `qemu64` CPU, 512 MiB, and CD boot.
 
+## File and directory pickers
+
+`make test-file-manager` creates a scratch RedSea RAM disk and opens
+the pickers from the DolDoc command line. F4 inserts the selected
+filename. Shift+F4 inserts the directory. Shift+Escape cancels the
+picker and preserves the input already typed at the prompt. GCC,
+Clang, and the pinned TempleOS guest passed all three checks.
+
+```sh
+make -j8 test-file-manager
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-file-manager
+build/Linux/TestBoot --file-manager-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/file-manager-reference
+```
+
+The harness boots `build/unholyos-test.iso` or the pinned DVD with
+QEMU 8.2.2, a PC machine, one `qemu64` CPU, 512 MiB, and CD boot.
+
 ## Extern conversion during ahead-of-time compilation
 
 `ExternImportOption.PRJ` enables `OPTf_EXTERNS_TO_IMPORTS` around both

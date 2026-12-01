@@ -62,6 +62,10 @@ export SpriteSideBarTaskHC SpriteSideBarTask
 export DocSpriteResourceCpp __unholyos_sysv.DocSpriteResourceCpp
 export DocKeyDescriptionCpp __unholyos_sysv.DocKeyDescriptionCpp
 export DocPlainToggleCpp __unholyos_sysv.DocPlainToggleCpp
+export DocPickNameCpp __unholyos_sysv.DocPickNameCpp
+export FileMgrHC FileMgr
+export PopUpPickFileHC PopUpPickFile
+export PopUpPickDirHC PopUpPickDir
 export PopUpGetStr2HC PopUpGetStr2
 export PopUpGetStrHC PopUpGetStr
 
@@ -235,6 +239,19 @@ import holyc PopUpColorLightingHC PopUpColorLighting
 import holyc NoiseHC Noise
 import holyc BeepHC Beep
 import holyc Freq2OnaHC Freq2Ona
+import holyc FilesFindHC FilesFind
+import holyc DirTreeDelHC DirTreeDel
+import holyc DocTopHC DocTop
+import holyc DocPutKeyHC DocPutKey
+import holyc SettingsPushHC SettingsPush
+import holyc SettingsPopHC SettingsPop
+import holyc MenuFilePushHC MenuFilePush
+import holyc WinZBufUpdateHC WinZBufUpdate
+import holyc EdHC Ed
+import holyc PlainHC Plain
+import holyc AdamFileHC AdamFile
+import holyc PopUpFileHC PopUpFile
+import holyc CdHC Cd
 
 import data SYS_CODE_BP SYS_CODE_BP
 import data SYS_DATA_BP SYS_DATA_BP
