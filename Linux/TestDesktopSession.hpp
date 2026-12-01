@@ -10,6 +10,7 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
                                 desktop == CDesktopTest::PersonalMenu ||
                                 desktop == CDesktopTest::DocPlainToggle ||
                                 desktop == CDesktopTest::DocRunKey ||
+                                desktop == CDesktopTest::FileManager ||
                                 desktop == CDesktopTest::TourBasics;
     std::this_thread::sleep_for(
         startup_prompt || desktop == CDesktopTest::HostDisc ||
@@ -26,10 +27,11 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
       std::this_thread::sleep_for(80ms);
       vm.Hmp("mouse_button 0");
     }
+    const auto prompt_wait = desktop == CDesktopTest::FileManager ? 5s : 2s;
     key("n");
-    std::this_thread::sleep_for(2s);
+    std::this_thread::sleep_for(prompt_wait);
     key("n");
-    std::this_thread::sleep_for(2s);
+    std::this_thread::sleep_for(prompt_wait);
     cmd("I64 cgtext=gr.text_base;");
     cmd("I64 cgi;for(cgi=0;cgi<8;cgi++)OutU8(0xE9,cgtext.u8[cgi]);");
     for (unsigned i = 0; i < 100; i++) {
@@ -243,6 +245,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
   cmd("WinMax;AutoComplete(0);DocClear(,1);");
   if (desktop == CDesktopTest::DocRunKey) {
     RunDocRunKey();
+    return;
+  }
+  if (desktop == CDesktopTest::FileManager) {
+    RunFileManager();
     return;
   }
   if (desktop == CDesktopTest::RebootCall) {
@@ -1354,4 +1360,48 @@ inline void CCharacterGraphicsTest::RunDocRunKey()
   cmd(R"("DR result %d\n",PopUpRunFile("B:/DocRun/Args",0,11,9);)");
   wait_text("DR result 42");
   snapshot("doc-run-arguments");
+}
+
+inline void CCharacterGraphicsTest::RunFileManager()
+{
+  if (reference)
+    upload(fs::absolute("Linux/Fixtures/FileMgrProbe.HC"), true);
+  else
+    enter_setup(R"(ExeFile2("::/Linux/Fixtures/FileMgrProbe.HC");0;)");
+  wait_text("File picker ready");
+  enter_setup(R"(Cd("B:/Pick");)");
+  wait_text("B:/Pick>");
+
+  type("\"");
+  key("f4");
+  wait_text("Pick file and press <ESC>");
+  wait_text("Choice.HC");
+  snapshot("picker-file");
+  key("down");
+  key("esc");
+  wait_text("\"B:/Pick/Choice.HC");
+  cmd("\\n\";");
+  wait_text("B:/Pick/Choice.HC ");
+
+  type("\"");
+  key("shift-f4");
+  wait_text("Pick directory and press <ESC>");
+  snapshot("picker-directory");
+  key("esc");
+  wait_text("B:/Pick>\"B:/Pick");
+  cmd("\\n\";");
+  wait_text("B:/Pick ");
+
+  type("\"Cancel");
+  key("f4");
+  wait_text("Pick file and press <ESC>");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find("Pick file and press <ESC>") == std::string::npos &&
+           text.find("B:/Pick>\"Cancel") != std::string::npos;
+  }, "Cancelling the picker did not restore the terminal input");
+  cmd("OK\\n\";");
+  wait_text("CancelOK ");
+  std::cout << "F4 inserted a filename, Shift-F4 inserted a directory, and cancel kept the input\n";
 }

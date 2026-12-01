@@ -72,6 +72,17 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       DocLock(*doc);
     return;
   }
+  if (!ch && uint8_t(sc) == SC_F4 && !(sc & (SCF_CTRL | SCF_ALT | SCF_KEY_UP))) {
+    const bool unlock = DocUnlock(*doc);
+    auto *name = DocPickNameCpp(sc & SCF_SHIFT);
+    if (unlock)
+      DocLock(*doc);
+    if (name) {
+      DocPrintPartialData(*doc, name);
+      Free(name);
+    }
+    return;
+  }
   if (!ch && uint8_t(sc) == SC_F5 && !(sc & (SCF_CTRL | SCF_ALT | SCF_KEY_UP))) {
     char *name;
     if (auto *link = DocEntryLinkCpp(doc, doc->cur_entry)) {

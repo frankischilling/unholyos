@@ -20,3 +20,4 @@ inline bool DocACDigit(int64_t ch, int64_t sc)
 
 extern "C" void DocKeyDescriptionCpp(int64_t ch, int64_t sc);
 extern "C" void DocPlainToggleCpp(CDoc *doc, bool entry);
+extern "C" char *DocPickNameCpp(bool directory);

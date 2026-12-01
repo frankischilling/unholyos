@@ -150,6 +150,9 @@ int main(int argc, char **argv)
   if (mode == "--personal-menu" || mode == "--personal-menu-reference")
     return TestStockDesktop(argc, argv, mode.ends_with("-reference"),
                             CDesktopTest::PersonalMenu);
+  if (mode == "--file-manager" || mode == "--file-manager-reference")
+    return TestStockDesktop(argc, argv, mode.ends_with("-reference"),
+                            CDesktopTest::FileManager);
   if ((argc == 4 || argc == 5) &&
       (mode == "--reboot" || mode == "--reboot-reference")) {
     const bool reference = mode.ends_with("-reference");
@@ -1870,6 +1873,7 @@ int main(int argc, char **argv)
               << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
               << " --stock-once qemu image.iso [capture-dir]\n"
               << " --tour-basics[-reference] qemu image.iso [capture-dir]\n"
+              << " --file-manager[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-order[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-listing[-reference] qemu image.iso [capture-dir]\n"

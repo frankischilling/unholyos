@@ -1,7 +1,36 @@
 #include "DolDoc.hpp"
+#include "../ABlkDev/FileMgr.hpp"
 
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+
+static char *PopUpPick(const char *dir, int64_t mode)
+{
+  auto *cwd = dir ? nullptr : DirCurCpp(nullptr, nullptr);
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(dir ? dir : cwd), uint64_t(mode)};
+  auto *src = MStrPrintCpp("Cd(\"%Q\");FileMgr(%d,Fs->parent_task);", 2, args);
+  Free(cwd);
+  if (!src)
+    return nullptr;
+  auto *name = reinterpret_cast<char *>(PopUpCpp(src, CurrentTask(), nullptr));
+  Free(src);
+  return name;
+}
+
+extern "C" char *PopUpPickFileCpp(const char *dir)
+{
+  return PopUpPick(dir, FM_PICK_FILE);
+}
+
+extern "C" char *PopUpPickDirCpp(const char *dir)
+{
+  return PopUpPick(dir, FM_PICK_DIR);
+}
+
+extern "C" char *DocPickNameCpp(bool directory)
+{
+  return directory ? PopUpPickDirCpp(nullptr) : PopUpPickFileCpp(nullptr);
+}
 
 extern "C" char *PopUpGetStr2Cpp(const char *header, CTask *mem_task)
 {

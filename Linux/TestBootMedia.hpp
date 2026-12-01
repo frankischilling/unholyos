@@ -433,7 +433,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "GrFillTri0", "DCDepthBufAlloc", "D3I32Norm", "GrCircle", "MenuPush",
       "MenuPop", "MenuEntryFind", "ViewAnglesNew", "ViewAnglesDel", "WinBorder",
       "PopUp2", "PopUpColorLighting", "Noise", "Beep", "Freq2Ona",
-      "JobResGet"};
+      "JobResGet", "FilesFind", "DirTreeDel", "DocTop", "DocPutKey",
+      "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Ed",
+      "Plain", "AdamFile", "PopUpFile", "Cd"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
@@ -490,7 +492,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          std::string(compiler_code_tools_name),
                                          std::string(compiler_sprite_resource_name),
                                          "__unholyos_sysv.DocKeyDescriptionCpp",
-                                         "__unholyos_sysv.DocPlainToggleCpp"};
+                                         "__unholyos_sysv.DocPlainToggleCpp",
+                                         "__unholyos_sysv.DocPickNameCpp",
+                                         "FileMgr", "PopUpPickFile", "PopUpPickDir"};
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));
   for (auto name : compiler_public_names)
