@@ -1465,8 +1465,8 @@ inline void CCharacterGraphicsTest::RunFileManager()
   }, "Cancelling the deletion did not keep the file");
   key("delete");
   wait_text("Delete: B:/Pick/ChoicX.HC");
-  const auto yes = visible(wait_text("OKAY"));
-  click_cell(yes.find("OKAY"), mouse);
+  wait_text("OKAY");
+  key("spc");
   wait([&](const Cells &cells) {
     const auto text = visible(cells);
     return text.find("File Manager") != std::string::npos &&
