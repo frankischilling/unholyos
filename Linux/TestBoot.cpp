@@ -34,6 +34,24 @@
 #include "TestDocToTXT.hpp"
 #include "TestFileDiff.hpp"
 
+static constexpr const char *boot_cases[]{"512", "3072", "4608", "no-hpet", "secondary-slave", "q35"};
+
+static void RunBootCase(const char *qemu, const char *iso, const char *kernel,
+                        std::string_view name)
+{
+  if (name == "q35")
+    TestBoot(qemu, iso, kernel, "q35", "512", 0x29C08086, true, false, false,
+             CBootPhase::CompilerUnavailable);
+  else if (name == "no-hpet")
+    TestBoot(qemu, iso, kernel, "pc,hpet=off", "512", 0x12378086, false);
+  else if (name == "secondary-slave")
+    TestBoot(qemu, iso, kernel, "pc", "512", 0x12378086, true, true);
+  else {
+    Check(name == "512" || name == "3072" || name == "4608", "Unknown boot case");
+    TestBoot(qemu, iso, kernel, "pc", name.data(), 0x12378086, true);
+  }
+}
+
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
@@ -1781,11 +1799,14 @@ int main(int argc, char **argv)
       (mode == "--digits" || mode == "--user-task" ||
        mode == "--home-startup" || mode == "--home-startup-root"))
     return TestUserTask(argc, argv, mode);
-  if (argc != 4 && argc != 5) {
+  const bool single_boot = argc == 6 && mode == "--boot-case";
+  if (argc != 4 && argc != 5 && !single_boot) {
     std::cerr << "Usage: " << argv[0]
               << " qemu image.iso kernel [startup-test.iso]\n"
               << "       " << argv[0]
               << " --boot-startup qemu startup-test.iso kernel memory-MiB\n"
+              << "       " << argv[0]
+              << " --boot-case qemu image.iso kernel {512|3072|4608|no-hpet|secondary-slave|q35}\n"
               << "       " << argv[0]
               << " --q35-no-compiler qemu image.iso kernel\n"
               << "       " << argv[0]
@@ -1976,18 +1997,12 @@ int main(int argc, char **argv)
     return 2;
   }
   try {
-    if (argc == 5 && std::string_view(argv[1]) == "--q35-no-compiler") {
-      TestBoot(argv[2], argv[3], argv[4], "q35", "512", 0x29C08086, true, false,
-               false, CBootPhase::CompilerUnavailable);
+    if (single_boot || (argc == 5 && mode == "--q35-no-compiler")) {
+      RunBootCase(argv[2], argv[3], argv[4], single_boot ? argv[5] : "q35");
       return 0;
     }
-    for (const char *memory : {"512", "3072", "4608"})
-      TestBoot(argv[1], argv[2], argv[3], "pc", memory, 0x12378086, true);
-    TestBoot(argv[1], argv[2], argv[3], "pc,hpet=off", "512", 0x12378086,
-             false);
-    TestBoot(argv[1], argv[2], argv[3], "pc", "512", 0x12378086, true, true);
-    TestBoot(argv[1], argv[2], argv[3], "q35", "512", 0x29C08086, true, false,
-             false, CBootPhase::CompilerUnavailable);
+    for (const char *name : boot_cases)
+      RunBootCase(argv[1], argv[2], argv[3], name);
     if (argc == 5)
       for (const char *memory : {"512", "3072", "4608"})
         TestBoot(argv[1], argv[4], argv[3], "pc", memory, 0x12378086, true,
