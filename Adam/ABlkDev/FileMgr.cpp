@@ -28,6 +28,13 @@ extern "C" int64_t FMDelTree(const char *name, const char *flags);
 extern "C" uint64_t FMDel(const char *name, uint8_t mask, uint8_t dir, uint8_t print);
 extern "C" uint64_t FMDirMk(const char *name, int64_t entry_cnt);
 extern "C" uint64_t FMPopUpCancelOk(const char *header, const char *footer);
+extern "C" void FMMsg(int64_t code, int64_t ch, int64_t sc, int64_t flags);
+extern "C" void FMDskChg(uint8_t drv_let);
+extern "C" uint8_t FMMountFile(const char *name);
+extern "C" CBlkDev *FMLet2BlkDev(uint8_t drv_let, uint8_t except);
+extern "C" void FMUnmountDrive(uint8_t drv_let);
+extern "C" void FMFmt(uint8_t drv_let, uint8_t quick, uint8_t confirm, int64_t type);
+extern "C" int64_t FMRedSeaISO(const char *name, const char *dir, const char *stage2);
 extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
                               CTask *task);
 
@@ -301,6 +308,58 @@ static void FMDelete(CDirEntry &entry, uint8_t type)
   FMSilent(false);
 }
 
+static constexpr int64_t CH_CTRLY = 0x19;
+
+static uint8_t FMRootLet(CDirEntry &entry)
+{
+  auto *root = &entry;
+  while (root->parent)
+    root = root->parent;
+  return *root->full_name;
+}
+
+static void FMChgDsk(CDirEntry &entry, uint8_t)
+{
+  FMSilent(true);
+  FMDskChg(FMRootLet(entry));
+  FMSilent(false);
+}
+
+static void FMMountISO(CDirEntry &entry, uint8_t type)
+{
+  if (type == DOCT_MENU_VAL)
+    FMMountFile(entry.full_name);
+}
+
+static void FMUnmount(CDirEntry &entry, uint8_t)
+{
+  const auto drv_let = FMRootLet(entry);
+  if (FMLet2BlkDev(drv_let, true) != FMLet2BlkDev(':', true))
+    FMUnmountDrive(drv_let);
+}
+
+static void FMFmtDrv(CDirEntry &entry, uint8_t)
+{
+  const uint64_t drv_let = FMRootLet(entry);
+  auto *header = MStrPrintCpp("Format Drive '%c'?\nAre You Sure?\n", 1, &drv_let);
+  if (header && FMPopUpCancelOk(header, nullptr)) {
+    FMSilent(true);
+    FMFmt(drv_let, true, false, FSt_FAT32);
+    FMSilent(false);
+  }
+  Free(header);
+}
+
+static void FMMakeISO(CDirEntry &entry, uint8_t type)
+{
+  auto *dir = type == DOCT_MENU_VAL ? entry.parent : &entry;
+  if (dir && *dir->full_name) {
+    FMSilent(true);
+    FMRedSeaISO(nullptr, dir->full_name, nullptr);
+    FMSilent(false);
+  }
+}
+
 static void FMCopy(CDirEntry &entry, uint8_t type)
 {
   auto *dst = type == DOCT_MENU_VAL ? entry.parent : &entry;
@@ -330,6 +389,69 @@ static void FMCopy(CDirEntry &entry, uint8_t type)
   }
   if (unlock)
     DocUnlock(*clip);
+}
+
+static int64_t PopUpFMRight(const char *header = nullptr, const char *footer = nullptr)
+{
+  auto *doc = DocNewCpp(nullptr, nullptr);
+  if (!doc)
+    return DOCM_CANCEL;
+  if (header) {
+    const uint64_t arg = reinterpret_cast<uintptr_t>(header);
+    DocPrintCpp(doc, "%s", 1, &arg);
+  }
+  DocPrintCpp(doc,
+      "$CM+LX,1,1 $$BT,\"INCLUDE                 \",LE=0$"
+      "$CM+LX,29,0$$BT,\"ADAM INCLUDE            \",LE=1$"
+      "$CM+LX,1,3 $$BT,\"DELETE                  \",LE=2$"
+      "$CM+LX,29,0$$BT,\"RENAME                  \",LE=3$"
+      "$CM+LX,1,3 $$BT,\"MAKE DIRECTORY          \",LE=4$"
+      "$CM+LX,29,0$$BT,\"PLAIN-TEXT EDIT         \",LE=5$"
+      "$CM+LX,1,3 $$BT,\"PASTE CLIP FILES        \",LE=6$"
+      "$CM+LX,29,0$$BT,\"CHANGE DISK(MOUNT IT)   \",LE=7$"
+      "$CM+LX,1,3 $$BT,\"FORMAT                  \",LE=8$"
+      "$CM+LX,1,3 $$BT,\"MOUNT ISO.C FILE        \",LE=9$"
+      "$CM+LX,29,0$$BT,\"UNMOUNT                 \",LE=10$"
+      "$CM+LX,1,3 $$BT,\"MAKE ISO.C (CD/DVD) FILE\",LE=11$"
+      "$CM+LX,29,0$$BT,\"BURN ISO (CD/DVD) FILE  \",LE=12$"
+      "$CM+LX,1,3 $$BT,\"HELP                    \",LE=13$"
+      "$CM+LX,29,0$$BT,\"CANCEL                  \",LE=-1$\n", 0, nullptr);
+  if (footer) {
+    const uint64_t arg = reinterpret_cast<uintptr_t>(footer);
+    DocPrintCpp(doc, "%s", 1, &arg);
+  }
+  const auto res = PopUpMenuCpp(doc, 0);
+  DocDelCpp(doc);
+  return res;
+}
+
+static void FMRightClick()
+{
+  constexpr struct { int64_t ch, sc; } keys[]{
+      {0, 0x3F0000003F}, {0, 0x23F0000023F}, {CH_CTRLY, 0}, {'r', 0},
+      {'d', 0}, {CH_SHIFT_SPACE, 0}, {0, SC_INS | SCF_SHIFT}, {'c', 0},
+      {'f', 0}, {'i', 0}, {'u', 0}, {'m', 0}, {'B', 0}, {CH_CTRLM, 0x43200000432},
+  };
+  const auto index = PopUpFMRight();
+  if (index >= 0 && uint64_t(index) < sizeof(keys) / sizeof(*keys))
+    FMMsg(MSG_KEY_DOWN, keys[index].ch, keys[index].sc, 0);
+}
+
+static bool FMFileAction(CDirEntry *entry, uint8_t type, int64_t ch)
+{
+  using Action = void (*)(CDirEntry &, uint8_t);
+  constexpr struct { int64_t ch; Action fn; } actions[]{
+      {CH_CTRLV, FMCopy}, {'r', FMRename}, {'d', FMMkDir}, {CH_CTRLY, FMDelete},
+      {'c', FMChgDsk}, {'i', FMMountISO}, {'u', FMUnmount},
+      {'m', FMMakeISO}, {'f', FMFmtDrv},
+  };
+  for (const auto &action : actions)
+    if (action.ch == ch) {
+      if (entry)
+        action.fn(*entry, type);
+      return true;
+    }
+  return false;
 }
 
 extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
@@ -362,7 +484,7 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
     for (;;) {
       int64_t arg1, arg2;
       const auto msg = GetMsgCpp(&arg1, &arg2,
-          (1ll << MSG_KEY_DOWN) | (1ll << MSG_MS_L_UP), task);
+          (1ll << MSG_KEY_DOWN) | (1ll << MSG_MS_L_UP) | (1ll << MSG_MS_R_UP), task);
       if (task != sys_focus_task)
         continue;
       const bool unlock = DocLock(*doc);
@@ -386,25 +508,17 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
       }
       if (unlock)
         DocUnlock(*doc);
-      constexpr int64_t CH_CTRLY = 0x19;
+      if (msg == MSG_MS_R_UP || (msg == MSG_KEY_DOWN && arg1 == '\n' && !(arg2 & SCF_ALT))) {
+        FMRightClick();
+        continue;
+      }
       if (msg == MSG_KEY_DOWN && uint8_t(arg2) == SC_DELETE &&
           !(arg2 & (SCF_SHIFT | SCF_CTRL)))
         arg1 = CH_CTRLY;
       if (msg == MSG_KEY_DOWN && (arg2 & 0x7F) == SC_INS &&
           (arg2 & (SCF_SHIFT | SCF_CTRL)) == SCF_SHIFT)
         arg1 = CH_CTRLV;
-      if (msg == MSG_KEY_DOWN && !(arg2 & SCF_ALT) &&
-          (arg1 == 'r' || arg1 == 'd' || arg1 == CH_CTRLY || arg1 == CH_CTRLV)) {
-        if (entry) {
-          if (arg1 == 'r')
-            FMRename(*entry, type);
-          else if (arg1 == 'd')
-            FMMkDir(*entry, type);
-          else if (arg1 == CH_CTRLY)
-            FMDelete(*entry, type);
-          else
-            FMCopy(*entry, type);
-        }
+      if (msg == MSG_KEY_DOWN && !(arg2 & SCF_ALT) && FMFileAction(entry, type, arg1)) {
         FMRebuildDoc(doc, head, mode);
       } else if (entry && type == DOCT_MENU_VAL &&
           (msg == MSG_MS_L_UP || arg1 == ' ')) {
