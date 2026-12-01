@@ -308,7 +308,7 @@ void DocCursorHC(), DocHighlightHC(), DocHighlightCursorHC(), DocScrollHC();
 void Struct2DateHC(), Date2StructHC(), YearStartDateHC(), DayOfWeekHC();
 void FirstDayOfMonHC(), LastDayOfMonHC(), FirstDayOfYearHC(), LastDayOfYearHC();
 void DocBorderNewHC(), DocTermNewHC(), DocGetKeyHC(), DocScanLineHC(), GetStrHC(), GetSHC(),
-     UserCmdLineHC(), UserHC(), ExeCmdLineHC();
+     UserTaskContHC(), UserCmdLineHC(), UserHC(), ExeCmdLineHC();
 void WinHorzHC(), WinVertHC(), TextCharHC(), TextLenStrHC(), TextLenAttrHC(),
     TextLenAttrStrHC(), TextPrintHC(), TextRectHC(), TextBorderHC(), WinZBufUpdateHC();
 void WinRefocusHC(), WinToTopHC(), WinFocusHC(), WinTileHorzHC(), WinTileVertHC(), WinMaxHC();
@@ -330,7 +330,8 @@ void MenuFilePushHC();
 void MenuPopHC();
 void Char2KeyNameHC(), ScanCode2KeyNameHC(), PopUp1HC(), PopUpOkHC();
 void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(),
-     PlainHC(), DocLinkChkHC(), DocLinkFileHC(), AdamFileHC(),
+     PlainHC(), DocLinkChkHC(), DocLinkFileHC(), AdamFileHC(), PopUpFileHC(),
+     PopUpRunFileHC(),
      EdLinkCvtHC(), DocGoToLineHC(), DocFindHC(), DocAnchorFindHC(), DocCenterHC(),
      DocCollapseHC();
 void WinBorderHC(), SettingsPushHC(), SettingsPopHC();
@@ -963,6 +964,7 @@ bool LoadKernel(CTask &task)
       {"SrvCmdLine", reinterpret_cast<uintptr_t>(SrvCmdLineHC)},
       {"PopUp", reinterpret_cast<uintptr_t>(PopUpHC)},
       {"PopUpPrint", reinterpret_cast<uintptr_t>(PopUpPrintHC)},
+      {"UserTaskCont", reinterpret_cast<uintptr_t>(UserTaskContHC)},
       {"UserCmdLine", reinterpret_cast<uintptr_t>(UserCmdLineHC)},
       {"ExeCmdLine", reinterpret_cast<uintptr_t>(ExeCmdLineHC)},
       {"User", reinterpret_cast<uintptr_t>(UserHC)},

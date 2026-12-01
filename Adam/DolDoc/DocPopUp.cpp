@@ -1,6 +1,7 @@
 #include "DolDoc.hpp"
 
 extern "C" int64_t AdamCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 
 extern "C" int64_t PopUp1Cpp(const char *b1, int64_t n1, const char *header,
                              const char *footer)
@@ -71,6 +72,51 @@ extern "C" int64_t AdamFileCpp(const char *filename, uint8_t warn_ext)
                         nullptr))) {
     const uint64_t arg = reinterpret_cast<uintptr_t>(name2);
     res = AdamCpp("#include \"%s\";", 1, &arg);
+  }
+  Free(name2);
+  Free(name);
+  return res;
+}
+
+extern "C" int64_t PopUpFileCpp(const char *filename, uint8_t warn_ext,
+                                CTask *parent, CTask **popup)
+{
+  auto *name = FileNameAbs(filename, *CurrentTask());
+  auto *name2 = name ? ExtDftCpp(name, "HC.Z") : nullptr;
+  int64_t res = 0;
+  if (name2 &&
+      (!warn_ext || FilesFindMatch(name2, FILEMASK_JIT) ||
+       PopUpCancelOkCpp("$RED$$BK,1$WARNING:$FG$$BK,0$ Not .HC File\n\n",
+                        nullptr))) {
+    const uint64_t arg = reinterpret_cast<uintptr_t>(name2);
+    auto *src = MStrPrintCpp(
+        "\"$$WW+H,1$$\";In(\"ExeFile2(\\\"%s\\\",CCF_CMD_LINE);\\n\");"
+        "UserTaskCont;", 1, &arg);
+    if (src) {
+      res = PopUpCpp(src, parent, popup);
+      Free(src);
+    }
+  }
+  Free(name2);
+  Free(name);
+  return res;
+}
+
+extern "C" int64_t PopUpRunFileCpp(const char *filename, int64_t ccf_flags,
+                                   int64_t argc, const uint64_t *argv)
+{
+  auto *name = FileNameAbs(filename, *CurrentTask());
+  auto *name2 = name ? ExtDftCpp(name, "HC.Z") : nullptr;
+  int64_t res = 0;
+  if (name2) {
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(name2), uint64_t(ccf_flags),
+                          uint64_t(argc), reinterpret_cast<uintptr_t>(argv)};
+    auto *src = MStrPrintCpp(
+        "\"$$WW+H,1$$\";ExeFile2(\"%s\",0x%X);LastFun(0x%X,0x%X);", 4, args);
+    if (src) {
+      res = PopUpCpp(src, CurrentTask(), nullptr);
+      Free(src);
+    }
   }
   Free(name2);
   Free(name);

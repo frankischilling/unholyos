@@ -3,6 +3,8 @@
       {"Plain", reinterpret_cast<uintptr_t>(PlainHC)},
       {"PopUpEd", reinterpret_cast<uintptr_t>(PopUpEdHC)},
       {"AdamFile", reinterpret_cast<uintptr_t>(AdamFileHC)},
+      {"PopUpFile", reinterpret_cast<uintptr_t>(PopUpFileHC)},
+      {"PopUpRunFile", reinterpret_cast<uintptr_t>(PopUpRunFileHC)},
       {"DocEntryLink", reinterpret_cast<uintptr_t>(DocEntryLinkHC)},
       {"EdLinkCvt", reinterpret_cast<uintptr_t>(EdLinkCvtHC)},
       {"DocLinkChk", reinterpret_cast<uintptr_t>(DocLinkChkHC)},

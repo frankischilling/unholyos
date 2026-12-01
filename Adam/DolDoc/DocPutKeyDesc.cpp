@@ -60,6 +60,10 @@ extern "C" void DocKeyDescriptionCpp(int64_t ch, int64_t sc)
       if (!ctrl)
         desc = shift ? "Edit/Find Last" : "Edit/Find Next";
       break;
+    case SC_F5:
+      if (!ctrl)
+        desc = shift ? "Cmd /Adam Include" : "Cmd /Run (Execute)";
+      break;
     case SC_F6:
       if (!ctrl)
         desc = shift ? "Cmd /God Doodle" : "Cmd /God Song";

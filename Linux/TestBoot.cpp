@@ -33,6 +33,7 @@
 #include "TestBootCases.hpp"
 #include "TestDocToTXT.hpp"
 #include "TestDocPlainToggle.hpp"
+#include "TestDocRunKey.hpp"
 #include "TestFileDiff.hpp"
 #include "TestStockOnce.hpp"
 
@@ -71,6 +72,9 @@ int main(int argc, char **argv)
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-plain-toggle" || mode == "--doc-plain-toggle-reference"))
     return TestDocPlainToggle(argc, argv, mode.ends_with("-reference"));
+  if ((argc == 4 || argc == 5) &&
+      (mode == "--doc-run-key" || mode == "--doc-run-key-reference"))
+    return TestDocRunKey(argc, argv, mode.ends_with("-reference"));
   if (argc==5 && mode=="--hard-drive")
     return TestHDBoot(argv[2],argv[3],fs::absolute(argv[4]));
   if (argc==8 && mode=="--partition-boot-install")
@@ -1916,6 +1920,7 @@ int main(int argc, char **argv)
               << " --music-precision[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-to-txt[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-plain-toggle[-reference] qemu image.iso [capture-dir]\n"
+              << " --doc-run-key[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-song[-reference] qemu image.iso [capture-dir]\n"
               << " --waveform[-reference] qemu image.iso [capture-dir]\n"
               << " --snd-wave qemu image.iso [capture-dir]\n"
