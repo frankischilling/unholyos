@@ -145,6 +145,17 @@ constexpr std::string_view snd_wave_output =
 constexpr CTextProbe snd_wave_probe{
     "snd-wave", "/SndWaveProbe.HC", "/SndWaveProbe.BIN.Z",
     "PCM 16 ", "PCM done F", snd_wave_output, {}, true};
+constexpr CTextProbe snd_file_probe{
+    "snd-file", "/SndFileProbe.HC", "/SndFileProbe.BIN.Z",
+    "SND empty ", "SND done",
+    "SND empty 0 1\n"
+    "SND 1001 2026 A6A8B3F49D08DC18 1\n"
+    "SND 1001 2026 B5AEE44F0877DF20 1\n"
+    "SND 1001 2026 BE1C4587B90B7385 1\n"
+    "SND 1001 2026 506216E5111C8C6B 1\n"
+    "SND 1001 2026 8D46A5645C486D63 1\n"
+    "SND 1001 2026 9C07B99A7CF88031 1\n"
+    "SND done\n", {}, false, "B:/SndFileProbe.HC"};
 constexpr CTextProbe training_input_probes[]{
     {"training-input", "/InputTrainingProbe.HC", "",
      "Training result ", "Training result FF", "Training result FF\n", {}, true}};

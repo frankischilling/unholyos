@@ -217,6 +217,7 @@ GLOBAL SndTaskEndCBHC,tMHC,BeatHC,MusicSetOctaveHC,MusicSetMeterHC,MusicSetNoteL
 GLOBAL SawHC,FullSawHC,CawHC,FullCawHC,TriHC,FullTriHC
 GLOBAL Note2OnaHC,Ona2NoteHC,Ona2OctaveHC,PlayHC,MusicSettingsRstHC
 GLOBAL SndWaveCtrlNewHC,SndWaveCtrlDelHC,SndWaveAddBufHC
+GLOBAL SndFileCreateHC
 GLOBAL CurSongTaskHC
 GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
 GLOBAL SpawnHC,TaskValidateHC,SuspendHC,IsSuspendedHC,TaskQueInsHC,TaskQueRemHC
@@ -573,6 +574,7 @@ EXTERN SoundEffectEndTaskCBCpp,SoundEffectTaskCpp,NoiseCpp,SweepCpp
 EXTERN SndTaskEndCBCpp,tMCpp,BeatCpp,MusicSetOctaveCpp,MusicSetMeterCpp,MusicSetNoteLenCpp
 EXTERN Note2OnaCpp,Ona2NoteCpp,Ona2OctaveCpp,PlayCpp,MusicSettingsRstCpp
 EXTERN SndWaveCtrlNewCpp,SndWaveCtrlDelCpp,SndWaveAddBufCpp
+EXTERN SndFileCreateCpp
 EXTERN CurSongTaskCpp
 
 SECTION .text
@@ -1429,6 +1431,7 @@ HOLYC_CPP Ona2OctaveHC,Ona2OctaveCpp,1
 HOLYC_CPP SndWaveCtrlNewHC,SndWaveCtrlNewCpp,4
 HOLYC_CPP SndWaveCtrlDelHC,SndWaveCtrlDelCpp,1
 HOLYC_CPP SndWaveAddBufHC,SndWaveAddBufCpp,8
+HOLYC_CPP SndFileCreateHC,SndFileCreateCpp,7
 HOLYC_CPP PlayHC,PlayCpp,2
 HOLYC_CPP MusicSettingsRstHC,MusicSettingsRstCpp,0
 HOLYC_CPP CurSongTaskHC,CurSongTaskCpp,0
