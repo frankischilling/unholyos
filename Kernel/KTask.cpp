@@ -322,6 +322,29 @@ extern "C" uint64_t TaskValidateCpp(CTask *task)
          __atomic_load_n(&task->task_signature, __ATOMIC_ACQUIRE) == TASK_SIGNATURE_VAL;
 }
 
+extern "C" int64_t BirthWaitCpp(CTask **_task,int64_t task_num)
+{
+  for (;;) {
+    auto *task=__atomic_load_n(_task,__ATOMIC_ACQUIRE);
+    if (TaskValidateCpp(task) && task->task_num!=task_num)
+      return task->task_num;
+    _YIELD();
+  }
+}
+
+extern "C" void DeathWaitCpp(CTask **_task,uint8_t send_exit)
+{
+  if (send_exit) {
+    auto *task=__atomic_load_n(_task,__ATOMIC_ACQUIRE);
+    if (TaskValidateCpp(task)) {
+      TaskWaitCpp(task,true);
+      XTalk(__atomic_load_n(_task,__ATOMIC_ACQUIRE),"Exit;\n",0,nullptr);
+    }
+  }
+  while (TaskValidateCpp(__atomic_load_n(_task,__ATOMIC_ACQUIRE)))
+    _YIELD();
+}
+
 extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf)
 {
   if (!task)

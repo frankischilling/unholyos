@@ -1,0 +1,57 @@
+#pragma once
+
+extern uint64_t sys_font_std[256];
+
+// The stock DVD asks both questions before the test can read gr.text_base.
+static bool ReferenceScreenHas(const fs::path &screen,std::string_view text)
+{
+  std::ifstream file(screen,std::ios::binary);
+  std::string magic;
+  int width,height,depth;
+  if (!(file >> magic >> width >> height >> depth) || magic!="P6" ||
+      width!=640 || height!=480 || depth!=255 || file.get()!='\n')
+    return false;
+  Bytes rgb(width*height*3);
+  Check(bool(file.read(reinterpret_cast<char *>(rgb.data()),rgb.size())),
+        "Incomplete reference screen capture");
+  for (int y=0;y<height;y+=8) {
+    std::array<uint64_t,80> row{};
+    for (int x=0;x<width;x++) {
+      for (int dy=0;dy<8;dy++) {
+        auto offset=((y+dy)*width+x)*3;
+        if (rgb[offset]!=255 || rgb[offset+1]!=255 || rgb[offset+2]!=255)
+          row[x/8]|=uint64_t{1}<<(dy*8+(x&7));
+      }
+    }
+    if (std::search(row.begin(),row.end(),text.begin(),text.end(),
+                    [](uint64_t glyph,unsigned char ch) { return glyph==sys_font_std[ch]; })!=row.end())
+      return true;
+  }
+  return false;
+}
+
+static void AnswerReferenceDVD(CMonitor &vm,const fs::path &dir)
+{
+  const auto screen=dir/"reference-startup.ppm";
+  auto wait_text=[&](std::string_view text) {
+    const auto deadline=Clock::now()+60s;
+    do {
+      vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
+                 screen.string()+R"("}})");
+      if (ReferenceScreenHas(screen,text))
+        return;
+      std::this_thread::sleep_for(200ms);
+    } while (Clock::now()<deadline);
+    throw std::runtime_error("Missing TempleOS DVD prompt: "+std::string(text));
+  };
+  wait_text("Install onto hard drive (y or n)?");
+  vm.Hmp("mouse_move -220 0");
+  std::this_thread::sleep_for(150ms);
+  vm.Hmp("mouse_button 1");
+  std::this_thread::sleep_for(80ms);
+  vm.Hmp("mouse_button 0");
+  vm.Hmp("sendkey n 150");
+  wait_text("Take Tour(y or n)?");
+  vm.Hmp("sendkey n 150");
+  wait_text("Take Tour(y or n)? NO");
+}

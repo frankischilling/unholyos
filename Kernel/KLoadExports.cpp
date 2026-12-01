@@ -203,6 +203,7 @@ void HashValHC(), HashDelHC(), HashTableDelHC(), HashSrcFileSetHC();
 void HashPublicHC();
 void HashTablePurgeHC(), KillHC();
 void SpawnHC(), TaskValidateHC(), SuspendHC(), IsSuspendedHC();
+void BirthWaitHC(), DeathWaitHC();
 void TaskQueInsHC(), TaskQueRemHC(), SingleUserHC(), IsSingleUserHC(), RebootHC();
 void TaskKillDyingHC();
 void ProgressBarsRstHC();
@@ -922,6 +923,8 @@ bool LoadKernel(CTask &task)
       {"Spawn", reinterpret_cast<uintptr_t>(SpawnHC)},
       {"Exit", reinterpret_cast<uintptr_t>(ExitHC)},
       {"TaskValidate", reinterpret_cast<uintptr_t>(TaskValidateHC)},
+      {"BirthWait", reinterpret_cast<uintptr_t>(BirthWaitHC)},
+      {"DeathWait", reinterpret_cast<uintptr_t>(DeathWaitHC)},
       {"Kill", reinterpret_cast<uintptr_t>(KillHC)},
       {"Suspend", reinterpret_cast<uintptr_t>(SuspendHC)},
       {"IsSuspended", reinterpret_cast<uintptr_t>(IsSuspendedHC)},

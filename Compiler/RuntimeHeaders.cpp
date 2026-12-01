@@ -1560,6 +1560,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"Exit", U0, FF_RET1, {}},
       {"Help", U0, FF_RET1, {}},
       {"TaskValidate", Bool, FF_RET1, {{"task", TaskPtr}}},
+      {"BirthWait", I64, FF_RET1, {{"_task", TaskPtrPtr}, {"task_num", I64, true, UINT64_MAX}}},
+      {"DeathWait", U0, FF_RET1, {{"_task", TaskPtrPtr}, {"send_exit", Bool, true}}},
       {"Kill", Bool, FF_RET1,
        {{"task", TaskPtr}, {"wait", Bool, true, 1}, {"just_break", Bool, true}}},
       {"Suspend", Bool, FF_RET1,

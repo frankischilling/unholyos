@@ -1,55 +1,61 @@
 #pragma once
 
+#include "TestReferenceBoot.hpp"
+
 inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
 {
   vm.ResetDeadline(150s);
   if (reference) {
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
-    const bool startup_prompt = desktop == CDesktopTest::SpriteCode ||
-                                desktop == CDesktopTest::PersonalMenu ||
-                                desktop == CDesktopTest::DocPlainToggle ||
-                                desktop == CDesktopTest::DocRunKey ||
-                                desktop == CDesktopTest::FileManager ||
-                                desktop == CDesktopTest::TourBasics ||
-                                desktop == CDesktopTest::TourLinks ||
-                                desktop == CDesktopTest::DocWidgetContent ||
-                                desktop == CDesktopTest::DocWidgetControls ||
-                                desktop == CDesktopTest::SpriteResourceActions;
-    std::this_thread::sleep_for(
-        startup_prompt || desktop == CDesktopTest::HostDisc ||
-                desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
-                desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
-                desktop == CDesktopTest::DocMacro || desktop == CDesktopTest::DocFind ||
-                desktop == CDesktopTest::DocUndo || desktop == CDesktopTest::DocRenumAsm
-            ? 25s : 12s);
-    if (startup_prompt) {
-      // The install prompt can open behind the other terminal.
-      vm.Hmp("mouse_move -220 0");
-      std::this_thread::sleep_for(150ms);
-      vm.Hmp("mouse_button 1");
-      std::this_thread::sleep_for(80ms);
-      vm.Hmp("mouse_button 0");
-    }
-    const auto prompt_wait = desktop == CDesktopTest::FileManager ||
-                                     desktop == CDesktopTest::TourLinks ||
-                                     desktop == CDesktopTest::DocWidgetContent ||
-                                     desktop == CDesktopTest::DocWidgetControls ||
-                                     desktop == CDesktopTest::SpriteResourceActions ? 5s : 2s;
-    if (desktop == CDesktopTest::DocWidgetControls) {
-      key("ctrl-alt-t");
-      std::this_thread::sleep_for(prompt_wait);
-    } else if (desktop == CDesktopTest::DocWidgetContent) {
-      // Once.HC checks the DVD for the tour before asking the second question.
-      vm.Hmp("sendkey n 200");
-      std::this_thread::sleep_for(12s);
-      vm.Hmp("sendkey n 200");
-      std::this_thread::sleep_for(prompt_wait);
+    if (desktop == CDesktopTest::None && !reference_dictionary && initial_prompt == "T:/Home>") {
+      AnswerReferenceDVD(vm, dir);
     } else {
-      key("n");
-      std::this_thread::sleep_for(prompt_wait);
-      key("n");
-      std::this_thread::sleep_for(prompt_wait);
+      const bool startup_prompt = desktop == CDesktopTest::SpriteCode ||
+                                  desktop == CDesktopTest::PersonalMenu ||
+                                  desktop == CDesktopTest::DocPlainToggle ||
+                                  desktop == CDesktopTest::DocRunKey ||
+                                  desktop == CDesktopTest::FileManager ||
+                                  desktop == CDesktopTest::TourBasics ||
+                                  desktop == CDesktopTest::TourLinks ||
+                                  desktop == CDesktopTest::DocWidgetContent ||
+                                  desktop == CDesktopTest::DocWidgetControls ||
+                                  desktop == CDesktopTest::SpriteResourceActions;
+      std::this_thread::sleep_for(
+          startup_prompt || desktop == CDesktopTest::HostDisc ||
+                  desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
+                  desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
+                  desktop == CDesktopTest::DocMacro || desktop == CDesktopTest::DocFind ||
+                  desktop == CDesktopTest::DocUndo || desktop == CDesktopTest::DocRenumAsm
+              ? 25s : 12s);
+      if (startup_prompt) {
+        // The install prompt can open behind the other terminal.
+        vm.Hmp("mouse_move -220 0");
+        std::this_thread::sleep_for(150ms);
+        vm.Hmp("mouse_button 1");
+        std::this_thread::sleep_for(80ms);
+        vm.Hmp("mouse_button 0");
+      }
+      const auto prompt_wait = desktop == CDesktopTest::FileManager ||
+                                       desktop == CDesktopTest::TourLinks ||
+                                       desktop == CDesktopTest::DocWidgetContent ||
+                                       desktop == CDesktopTest::DocWidgetControls ||
+                                       desktop == CDesktopTest::SpriteResourceActions ? 5s : 2s;
+      if (desktop == CDesktopTest::DocWidgetControls) {
+        key("ctrl-alt-t");
+        std::this_thread::sleep_for(prompt_wait);
+      } else if (desktop == CDesktopTest::DocWidgetContent) {
+        // Once.HC checks the DVD for the tour before asking the second question.
+        vm.Hmp("sendkey n 200");
+        std::this_thread::sleep_for(12s);
+        vm.Hmp("sendkey n 200");
+        std::this_thread::sleep_for(prompt_wait);
+      } else {
+        key("n");
+        std::this_thread::sleep_for(prompt_wait);
+        key("n");
+        std::this_thread::sleep_for(prompt_wait);
+      }
     }
     cmd("I64 cgtext=gr.text_base;");
     cmd("I64 cgi;for(cgi=0;cgi<8;cgi++)OutU8(0xE9,cgtext.u8[cgi]);");
