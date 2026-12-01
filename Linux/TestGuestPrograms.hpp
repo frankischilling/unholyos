@@ -942,6 +942,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
         mouse = addresses("GIM ", {16, 1, 1});
       }
       const bool snd_wave = std::string_view(probe.name) == "snd-wave";
+      if (reference && std::string_view(probe.name) == "snd-file") {
+        cmd(R"hc(ExeFile2("B:/SndFileRef.HC");"SND ref ready\n";0;)hc");
+        wait_text_at_column("SND ref ready", 1);
+      }
       if (reference && snd_wave) {
         cmd(R"(ExeFile2("B:/SndWaveRef.HC");0;)");
         cmd(R"(DocClear(,1);ExeFile2("B:/SndWaveProbe.HC");0;)");

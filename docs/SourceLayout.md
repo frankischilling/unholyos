@@ -30,7 +30,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 
 Use `Kernel`, including its capital K, in the filesystem, include paths, and build definitions. An existing Windows checkout can retain an older lowercase directory name even when Git tracks the correct case. Check actual directory names when preparing a Linux build.
 
-`Linux/` holds C++ host support and verification programs. `Linux/BootProbe.cpp` runs inside the guest and contains the boot reports and fixture checks consumed by the host's `TestBoot.cpp`. Module loading and import checks live in `Linux/BootModuleProbe.cpp`. Kernel configuration checks live in `Linux/BootKernelCfgProbe.cpp`. The three files share declarations in `Linux/BootProbe.hpp` and build with the freestanding guest flags through `GUEST_TEST_SRC`. `Linux/Fixtures/` holds HolyC source and binary inputs. `Kernel/SerialDev/Serial.cpp` and `SerialBoot.asm` provide serial diagnostics without a matching reference file. `Adam/DolDoc/DolDoc.hpp` and `Kernel/Compress.hpp` are additional C++ declarations. These additions support the translation and its tests; they do not represent completed TempleOS subsystems.
+`Linux/` holds C++ host support and verification programs. `Linux/BootProbe.cpp` runs inside the guest and contains the boot reports and fixture checks consumed by the host's `TestBoot.cpp`. Module loading and import checks live in `Linux/BootModuleProbe.cpp`. Kernel configuration checks live in `Linux/BootKernelCfgProbe.cpp`. Speaker and recording checks live in `Linux/BootSoundProbe.cpp`. These files share declarations in `Linux/BootProbe.hpp` and build with the freestanding guest flags through `GUEST_TEST_SRC`. `Linux/Fixtures/` holds HolyC source and binary inputs. `Kernel/SerialDev/Serial.cpp` and `SerialBoot.asm` provide serial diagnostics without a matching reference file. `Adam/DolDoc/DolDoc.hpp` and `Kernel/Compress.hpp` are additional C++ declarations. These additions support the translation and its tests; they do not represent completed TempleOS subsystems.
 
 `Compiler/Compiler.bindings` is an explicit ELF-to-guest symbol manifest
 for the host build. The Makefile builds the compiler's 17 C++ and four
@@ -2411,8 +2411,32 @@ triangle half-cycle subtraction uses x87 pi to match the observed phase bits.
 
 The reference leaves the sample unassigned for `WF_NULL` and unknown
 waveform numbers. The translation adds zero in those cases. Its allocator
-returns null on allocation failure. The recording-to-file routines in
-`Adam/Snd/SndFile.HC` remain to be ported.
+returns null on allocation failure.
+
+`Adam/Snd/SndFile.cpp::SndFileCreateCpp` follows Terry A. Davis's
+`Adam/Snd/SndFile.HC::SndFileCreate`. It drains the recording queue and
+writes numbered `.SND` files with a 24-byte header, big-endian 16-bit
+mono samples at 8 kHz, and the terminating zero sample. It uses the
+reference order for shifting the first event, mixing notes, averaging,
+applying reverb, and removing the DC component.
+The pinned compiler feeds the converted integer bits back into the
+floating-point averaging accumulator in the chained assignment. The
+writer preserves this behavior. Reverb subtracts the fractional delay
+before converting the sample index to an integer.
+
+The archived writer refers to `snd.record_head` and each event's `time`.
+The DVD's recording API exposes these through `scrncast.snd_head` and
+`tS`. The native writer takes the queue under the sound semaphore and
+restores it if allocation fails. It returns zero for a recording shorter
+than one sample and limits rendering to the declared sample count when a
+positive shift extends the first interval.
+
+`make test-snd-wave` also runs `SndFileProbe.HC` in source and loaded
+form. The probe checks empty recordings, queue drainage, file names,
+sizes, and complete-file hashes for plain, dry sine, averaged, echoed,
+combined, and shifted recordings. The reference harness maps the three
+queue identifiers in `SndFileRef.HC` and includes the pinned `SndFile.HC`
+and `SndMath.HC` from byte-verified RAM files.
 
 `make test-snd-wave` compares HolyC source and guest-compiled module output
 with the pinned TempleOS results. The probe mixes square, sine, triangle,

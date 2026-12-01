@@ -22,5 +22,20 @@ static_assert(sizeof(CSndWaveCtrl)==72 &&
 
 enum : int64_t
 {
-  WF_NULL,WF_SQUARE,WF_SINE,WF_TRI,WF_SAWTOOTH,WF_NOISE,WF_WAVEFORMS_NUM
+  WF_NULL,
+  WF_SQUARE,
+  WF_SINE,
+  WF_TRI,
+  WF_SAWTOOTH,
+  WF_NOISE,
+  WF_WAVEFORMS_NUM
 };
+
+extern "C" CSndWaveCtrl *SndWaveCtrlNewCpp(int64_t sample_rate,
+                                           int64_t sample_bits,
+                                           int64_t channels, CTask *mem_task);
+extern "C" void SndWaveCtrlDelCpp(CSndWaveCtrl *swc);
+extern "C" void SndWaveAddBufCpp(CSndWaveCtrl *swc, uint8_t *buf,
+                                 int64_t num_samples, uint64_t freq,
+                                 int64_t waveform, uint64_t amp, uint64_t left,
+                                 uint64_t right);
