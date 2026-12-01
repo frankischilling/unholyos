@@ -1615,6 +1615,11 @@ through `PopUpCd`, following `Adam/DolDoc/DocPopUp.HC`. The native
 implementation lives with the picker functions in
 `Adam/DolDoc/DocPopUpGet.cpp`. Full drive error reporting remains pending.
 
+`FileNameForm` and `PopUpFileName` in `Adam/DolDoc/DocPopUpGet.cpp`
+follow `Adam/DolDoc/DocPopUp.HC`. They use the `CEdFileName` form and
+allocate the returned string in the caller's heap when run as a popup.
+`FileNameForm` caps an overlong default at the capacity of `CEdFileName.name`.
+
 ## FAT32 reads and writes
 
 `Kernel/BlkDev/FileSysFAT.cpp` follows `FileSysFAT.HC` for `FAT32Init`,

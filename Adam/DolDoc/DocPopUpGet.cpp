@@ -5,6 +5,9 @@ extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" const char *PopUpDefine(const char *name);
 extern "C" uint64_t PopUpChangeDir(const char *name, uint8_t make_dirs);
+extern "C" uint64_t PopUpDocForm(uint8_t *data, const char *class_name,
+                                 int64_t dof_flags, const char *header,
+                                 const char *footer);
 
 static char *PopUpPick(const char *dir, int64_t mode)
 {
@@ -27,6 +30,36 @@ extern "C" char *PopUpPickFileCpp(const char *dir)
 extern "C" char *PopUpPickDirCpp(const char *dir)
 {
   return PopUpPick(dir, FM_PICK_DIR);
+}
+
+extern "C" char *FileNameFormCpp(const char *dft, int64_t dof_flags,
+                                 CTask *mem_task)
+{
+  CEdFileName fn;
+  MemSet(&fn, 0, sizeof(fn));
+  if (dft) {
+    auto len = StrLen(dft);
+    if (len >= sizeof(fn.name))
+      len = sizeof(fn.name) - 1;
+    MemCpy(fn.name, dft, len);
+  }
+  if (PopUpDocForm(reinterpret_cast<uint8_t *>(&fn), "CEdFileName", dof_flags,
+                   nullptr, nullptr))
+    return StrNew(fn.name, MemTaskHeap(mem_task));
+  return nullptr;
+}
+
+extern "C" char *PopUpFileNameCpp(const char *dft, int64_t dof_flags)
+{
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(dft),
+                        uint64_t(dof_flags) | DOF_SIZE_MIN};
+  auto *src =
+      MStrPrintCpp("FileNameForm(\"%Q\",0x%X,Fs->parent_task);", 2, args);
+  if (!src)
+    return nullptr;
+  auto *res = reinterpret_cast<char *>(PopUpCpp(src, CurrentTask(), nullptr));
+  Free(src);
+  return res;
 }
 
 extern "C" bool PopUpCdCpp()
