@@ -343,6 +343,7 @@ void ODERstInactiveHC(),ODEsUpdateHC();
 void ODECallDerivativeHC(),ODEOneStepHC(),ODERK4OneStepHC(),ODERK5OneStepHC();
 void FindHC(),FileOccHC();
 void CursorRemHC(),CollapseHC(),DocOptHC();
+void SortHC(),WordsHC(),LongLinesHC(),SUHC(),S2THC();
 void NoiseHC(), SweepHC();
 void PlayHC(), MusicSettingsRstHC();
 }
@@ -1350,6 +1351,11 @@ bool LoadKernel(CTask &task)
       {"CursorRem", reinterpret_cast<uintptr_t>(CursorRemHC)},
       {"Collapse", reinterpret_cast<uintptr_t>(CollapseHC)},
       {"DocOpt", reinterpret_cast<uintptr_t>(DocOptHC)},
+      {"Sort", reinterpret_cast<uintptr_t>(SortHC)},
+      {"Words", reinterpret_cast<uintptr_t>(WordsHC)},
+      {"LongLines", reinterpret_cast<uintptr_t>(LongLinesHC)},
+      {"SU", reinterpret_cast<uintptr_t>(SUHC)},
+      {"S2T", reinterpret_cast<uintptr_t>(S2THC)},
       {"DocCut", reinterpret_cast<uintptr_t>(DocCutHC)},
       {"DocCopy", reinterpret_cast<uintptr_t>(DocCopyHC)},
       {"DocInsDoc", reinterpret_cast<uintptr_t>(DocInsDocHC)},

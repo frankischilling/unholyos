@@ -481,7 +481,12 @@ constexpr CTextProbe storage_services_probes[]{
     {"file-find", "/FindProbe.HC", "", "File find checks ", "File find checks ",
      "File find checks 7F\n", file_find_exceptions, true},
     {"doc-utils", "/DocUtilsProbe.HC", "", "Doc utilities ", "Doc utilities ",
-     "Doc utilities 7F\n", {}, true}};
+     "Doc utilities 7F\n", {}, true},
+    {"str-utils", "/StrUtilsProbe.HC", "", "String utilities ", "String utilities ",
+     "String utilities 7F\n", {}, true},
+    {"scale-indent-allocation", "/ScaleIndentAllocationProbe.HC", "",
+     "ScaleIndent allocation ", "ScaleIndent allocation ",
+     "ScaleIndent allocation 1\n", {}, true, nullptr, true}};
 
 constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",

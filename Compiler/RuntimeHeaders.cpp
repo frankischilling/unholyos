@@ -169,7 +169,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("F64", table) + 1,
   };
   auto *task = CurrentTask();
-  enum CDefaultKind : uint8_t { Numeric, String, LastClass };
+  enum CDefaultKind : uint8_t { Numeric, String, LastClass, Symbol };
   struct [[gnu::packed]] CHeaderArg
   {
     const char *name = nullptr;
@@ -191,6 +191,9 @@ bool CmpRuntimeHeaders(CHashTable *table)
           dft_str(str) {}
     constexpr CHeaderArg(const char *name, uint8_t type, CDefaultKind kind)
         : name(name), type(type), has_default(true), kind(kind), dft_val(0) {}
+    constexpr CHeaderArg(const char *name, uint8_t type, CDefaultKind kind,
+                         const char *symbol)
+        : name(name), type(type), has_default(true), kind(kind), dft_str(symbol) {}
   };
   static_assert(sizeof(CHeaderArg) == 19);
   static constexpr struct
@@ -824,6 +827,19 @@ bool CmpRuntimeHeaders(CHashTable *table)
         {"fu_flags", U8Ptr, true}}},
       {"DocOpt", I64, FF_RET1,
        {{"files_find_mask", U8Ptr, true, 0, "*"}, {"fu_flags", U8Ptr, true}}},
+      {"Sort", I64, FF_RET1,
+       {{"_in_name", U8Ptr}, {"_out_name", U8Ptr, true},
+        {"entry_lines", I64, true, 1}, {"unique", Bool, true}}},
+      {"Words", I64, FF_RET1,
+       {{"files_find_mask", U8Ptr, true, 0, "*"},
+        {"char_bmp", U32Ptr, Symbol, "char_bmp_alpha"}, {"fu_flags", U8Ptr, true}}},
+      {"LongLines", I64, FF_RET1,
+       {{"files_find_mask", U8Ptr, true, 0, "*"}, {"cols", I64, true, 80},
+        {"fu_flags", U8Ptr, true}}},
+      {"SU", U0, FF_RET1,
+       {{"files_find_mask", U8Ptr}, {"suf_flags", I64}, {"fu_flags", U8Ptr, true},
+        {"indent_scale_factor", F64, true}}},
+      {"S2T", U0, FF_RET1, {{"files_find_mask", U8Ptr}, {"fu_flags", U8Ptr, true}}},
       {"ToTXT", U0, FF_RET1,
        {{"_in_name", U8Ptr}, {"_out_name", U8Ptr, true}, {"width", I64, true, 70}}},
       {"DocWrite", Bool, FF_RET1, {{"doc", DocPtr}, {"prompt", Bool, true}}},
@@ -1650,6 +1666,13 @@ bool CmpRuntimeHeaders(CHashTable *table)
         member->flags |= MLF_DFT_AVAILABLE;
         if (arg.kind == Numeric)
           member->dft_val = arg.dft_val;
+      }
+      if (arg.kind == Symbol) {
+        member->dft_val = CmpSysExport(arg.dft_str);
+        if (!member->dft_val) {
+          HashDel(&fun->cls.sym.hash);
+          return false;
+        }
       }
       if (arg.kind == LastClass)
         member->flags |= MLF_LASTCLASS;

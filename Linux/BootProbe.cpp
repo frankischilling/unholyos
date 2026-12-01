@@ -1650,6 +1650,8 @@ void BootProbe()
     BootFileProgramReport(*adam_task->cur_dv, "/ODEProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/FindProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/DocUtilsProbe.HC");
+    BootFileProgramReport(*adam_task->cur_dv, "/StrUtilsProbe.HC");
+    BootFileProgramReport(*adam_task->cur_dv, "/ScaleIndentAllocationProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/ClusterEntryProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/DiskCacheProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/StorageLifecycleProbe.HC");

@@ -7,6 +7,7 @@ struct CTextProbe
   std::span<const std::string_view> exceptions{};
   bool allow_prefix=false;
   const char *reference_file=nullptr;
+  bool native_only=false;
 };
 
 constexpr std::string_view str_scan_exceptions[]{
