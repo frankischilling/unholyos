@@ -3529,6 +3529,15 @@ records the guest checks.
 `DocPutKeyDesc.cpp` keeps the key descriptions from `DocPutKey.HC` in
 the compiler module to fit the resident kernel below the DVD loader.
 
+`DocPutKey.cpp` routes Ctrl+T and Ctrl+Shift+T to `DocPlainFlags.cpp`.
+The document toggle saves and reloads DolDoc with the plain-text flag
+flipped, and preserves the undo queue. The single-entry toggle follows
+`DocPlain.HC::DocEntryToggle` and joins neighboring text across soft
+line breaks before parsing the command under the cursor. It removes
+the empty text entry when restoring a command that filled the entry.
+TempleOS removes it during the full pass through `DocRecalc.HC::DocRecalc`.
+Both shortcuts leave forms alone.
+
 `Ctrl+Shift+L` opens the Code Tools menu from Terry A. Davis's
 `Adam/DolDoc/DocCodeTools.HC`. The reindent command runs two HolyC lexer
 cursors over the current function, preserves the reference's tab and

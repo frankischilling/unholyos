@@ -61,6 +61,7 @@ export SpriteSelUnselShiftPtsHC SpriteSelUnselShiftPts
 export SpriteSideBarTaskHC SpriteSideBarTask
 export DocSpriteResourceCpp __unholyos_sysv.DocSpriteResourceCpp
 export DocKeyDescriptionCpp __unholyos_sysv.DocKeyDescriptionCpp
+export DocPlainToggleCpp __unholyos_sysv.DocPlainToggleCpp
 export PopUpGetStr2HC PopUpGetStr2
 export PopUpGetStrHC PopUpGetStr
 

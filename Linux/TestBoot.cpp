@@ -32,6 +32,7 @@
 #include "TestInputDevices.hpp"
 #include "TestBootCases.hpp"
 #include "TestDocToTXT.hpp"
+#include "TestDocPlainToggle.hpp"
 #include "TestFileDiff.hpp"
 #include "TestStockOnce.hpp"
 
@@ -67,6 +68,9 @@ int main(int argc, char **argv)
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-to-txt" || mode == "--doc-to-txt-reference"))
     return TestDocToTXT(argc, argv, mode.ends_with("-reference"));
+  if ((argc == 4 || argc == 5) &&
+      (mode == "--doc-plain-toggle" || mode == "--doc-plain-toggle-reference"))
+    return TestDocPlainToggle(argc, argv, mode.ends_with("-reference"));
   if (argc==5 && mode=="--hard-drive")
     return TestHDBoot(argv[2],argv[3],fs::absolute(argv[4]));
   if (argc==8 && mode=="--partition-boot-install")
@@ -135,8 +139,13 @@ int main(int argc, char **argv)
   }
   if ((argc == 4 || argc == 5) && mode == "--stock-once")
     return TestStockOnce(argc, argv);
+  if ((argc == 4 || argc == 5) &&
+      (mode == "--tour-basics" || mode == "--tour-basics-reference"))
+    return TestStockDesktop(argc, argv, mode.ends_with("-reference"),
+                            CDesktopTest::TourBasics);
   if (mode == "--personal-menu" || mode == "--personal-menu-reference")
-    return TestPersonalMenu(argc, argv, mode.ends_with("-reference"));
+    return TestStockDesktop(argc, argv, mode.ends_with("-reference"),
+                            CDesktopTest::PersonalMenu);
   if ((argc == 4 || argc == 5) &&
       (mode == "--reboot" || mode == "--reboot-reference")) {
     const bool reference = mode.ends_with("-reference");
@@ -1856,6 +1865,7 @@ int main(int argc, char **argv)
               << " --mixed-chain[-reference] qemu image.iso [capture-dir]\n"
               << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
               << " --stock-once qemu image.iso [capture-dir]\n"
+              << " --tour-basics[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-order[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-listing[-reference] qemu image.iso [capture-dir]\n"
@@ -1905,6 +1915,7 @@ int main(int argc, char **argv)
               << "       " << argv[0]
               << " --music-precision[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-to-txt[-reference] qemu image.iso [capture-dir]\n"
+              << " --doc-plain-toggle[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-song[-reference] qemu image.iso [capture-dir]\n"
               << " --waveform[-reference] qemu image.iso [capture-dir]\n"
               << " --snd-wave qemu image.iso [capture-dir]\n"

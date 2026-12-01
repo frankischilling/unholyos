@@ -5567,6 +5567,37 @@ PC machine, one `qemu64` CPU, 512 MiB, and CD boot. The standard
 distribution also includes both original files from the reference CD
 at the root.
 
+## DolDoc plain-text shortcuts
+
+`DocPlainToggleProbe.HC` drives the Ctrl+T and Ctrl+Shift+T actions
+through `DocPutKey`. It checks the visible source of a color command,
+the saved bytes after a full-document round trip, conversion of a
+single link to text and back, and the form guard. GCC, Clang, and the
+pinned TempleOS guest each reported `Plain Toggle 1F`.
+
+```sh
+make -j8 test-doc-plain-toggle
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-doc-plain-toggle
+build/Linux/TestBoot --doc-plain-toggle-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/doc-plain-toggle-reference
+```
+
+The harness uses `build/doc-plain-toggle-test.iso` or the pinned DVD
+with QEMU 8.2.2, a PC machine, one `qemu64` CPU, 512 MiB, and CD boot.
+
+`make test-tour-basics` drives Terry A. Davis's unchanged second
+tour chapter on `build/stock-once-test.iso`. It opens Personal Menu,
+follows the chapter's keyboard sequence, checks the raw DolDoc link
+markup after Ctrl+T, and returns from the tour to the home prompt.
+The same chapter passed under GCC, Clang, and the pinned DVD with
+the same QEMU settings.
+
+```sh
+make -j8 test-tour-basics
+build/Linux/TestBoot --tour-basics-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/tour-basics-reference
+```
+
 ## Extern conversion during ahead-of-time compilation
 
 `ExternImportOption.PRJ` enables `OPTf_EXTERNS_TO_IMPORTS` around both

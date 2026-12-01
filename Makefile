@@ -346,6 +346,8 @@ SND_FILE_PROBE := Linux/Fixtures/SndFileProbe.HC
 SND_WAVE_TEST_ISO := $(BUILD)/snd-wave-test.iso
 DOC_TO_TXT_PROBE := Linux/Fixtures/DocToTXTProbe.HC
 DOC_TO_TXT_TEST_ISO := $(BUILD)/doc-to-txt-test.iso
+DOC_PLAIN_TOGGLE_PROBE := Linux/Fixtures/DocPlainToggleProbe.HC
+DOC_PLAIN_TOGGLE_TEST_ISO := $(BUILD)/doc-plain-toggle-test.iso
 
 DOC_SONG_PROBE := Linux/Fixtures/DocSongProbe.HC
 DOC_SONG_TEST_ISO := $(BUILD)/doc-song-test.iso
@@ -591,7 +593,7 @@ $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp Linux/TestStockOnce.hpp \
+BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp Linux/TestStockOnce.hpp Linux/TestDocPlainToggle.hpp \
 	Linux/TestBootHeap.hpp Linux/TestBootDocs.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDocToTXT.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp Linux/TestSpriteDrawing.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
@@ -1041,6 +1043,9 @@ $(FRAME_PTR_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(FRAME_PTR_PROBE) $
 
 $(DOC_TO_TXT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_TO_TXT_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_TO_TXT_PROBE)
+
+$(DOC_PLAIN_TOGGLE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_PLAIN_TOGGLE_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_PLAIN_TOGGLE_PROBE)
 
 $(DOC_SONG_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_SONG_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_SONG_PROBE)
@@ -1499,6 +1504,12 @@ test: test-once
 test-stock-once: $(STOCK_ONCE_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --stock-once "$(QEMU)" $(STOCK_ONCE_TEST_ISO)
 
+.PHONY: test-tour-basics
+test-tour-basics: $(STOCK_ONCE_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --tour-basics "$(QEMU)" $(STOCK_ONCE_TEST_ISO)
+
+test: test-tour-basics
+
 .PHONY: test-personal-menu
 test-personal-menu: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --personal-menu "$(QEMU)" $(TEST_ISO)
@@ -1661,6 +1672,12 @@ test-doc-to-txt: $(DOC_TO_TXT_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-to-txt "$(QEMU)" $(DOC_TO_TXT_TEST_ISO)
 
 test: test-doc-to-txt
+
+.PHONY: test-doc-plain-toggle
+test-doc-plain-toggle: $(DOC_PLAIN_TOGGLE_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doc-plain-toggle "$(QEMU)" $(DOC_PLAIN_TOGGLE_TEST_ISO)
+
+test: test-doc-plain-toggle
 
 .PHONY: test-doc-song
 test-doc-song: $(DOC_SONG_TEST_ISO) $(BOOT_TEST)

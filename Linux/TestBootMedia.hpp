@@ -489,7 +489,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          std::string(compiler_glbls_name),
                                          std::string(compiler_code_tools_name),
                                          std::string(compiler_sprite_resource_name),
-                                         "__unholyos_sysv.DocKeyDescriptionCpp"};
+                                         "__unholyos_sysv.DocKeyDescriptionCpp",
+                                         "__unholyos_sysv.DocPlainToggleCpp"};
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));
   for (auto name : compiler_public_names)

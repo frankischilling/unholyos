@@ -35,6 +35,7 @@ COMPILER_IMPORT _Z15LexExceptReportRK8CCmpCtrlPKc,128
 COMPILER_IMPORT EdCodeToolsCpp,144
 COMPILER_IMPORT DocSpriteResourceCpp,152
 COMPILER_IMPORT DocKeyDescriptionCpp,160
+COMPILER_IMPORT DocPlainToggleCpp,168
 
 CompilerImportMissing:
 		MOV	RDI,0x7478456665646E55 ; UndefExt

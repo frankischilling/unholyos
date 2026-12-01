@@ -142,6 +142,10 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       ClipPasteCpp(doc);
       return;
     }
+    if (ctrl && ch == CH_CTRLT) {
+      DocPlainToggleCpp(doc, shift);
+      return;
+    }
     if (!ch && key == SC_F3 && !ctrl) {
       doc->find_replace->scan_fwd = !shift;
       EdFindNextCpp(doc);

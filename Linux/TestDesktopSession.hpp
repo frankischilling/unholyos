@@ -7,7 +7,9 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
     const bool startup_prompt = desktop == CDesktopTest::SpriteCode ||
-                                desktop == CDesktopTest::PersonalMenu;
+                                desktop == CDesktopTest::PersonalMenu ||
+                                desktop == CDesktopTest::DocPlainToggle ||
+                                desktop == CDesktopTest::TourBasics;
     std::this_thread::sleep_for(
         startup_prompt || desktop == CDesktopTest::HostDisc ||
                 desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
@@ -55,6 +57,10 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
 inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
 {
   WaitDesktop(initial_prompt);
+  if (desktop == CDesktopTest::TourBasics) {
+    RunTourBasics();
+    return;
+  }
   if (stock != CStockStartup::None) {
     const auto prompt = visible(wait_text("Install onto hard drive (y or n)?"));
     Check(prompt.find("the live CD without installing.") != std::string::npos,
@@ -1235,4 +1241,54 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     cmd(R"(blkdev.home_dir=AStrNew("A:/Home");)");
   }
   RunPrograms();
+}
+
+inline void CCharacterGraphicsTest::RunTourBasics()
+{
+  if (reference) {
+    cmd(R"(Cd("::/Misc/Tour");InFile("Tour");)");
+  } else {
+    wait_text("Install onto hard drive (y or n)?");
+    key("n");
+    wait_text("Take Tour(y or n)?");
+    key("y");
+  }
+  wait_text("Part  2: The basics");
+  key("down");
+  key("spc");
+  wait_text("remember the semicolon.");
+  cmd("Dir;");
+  wait_text("PersonalMenu.");
+  key("ctrl-m");
+  wait_text("Copy this file to your /Home");
+  snapshot("tour-personal-menu");
+  wait_text("Okay");
+  key("spc");
+  wait_text("nine times.");
+  for (unsigned i = 0; i < 9; i++)
+    key("down");
+  wait_text("Keyboard commands are:");
+  wait_text("Okay");
+  key("spc");
+  wait_text("Press <SPACE>.");
+  key("spc");
+  wait_text("The macro changed");
+  wait_text("Okay");
+  key("spc");
+  wait_text("to toggle to plain text");
+  key("ctrl-t");
+  wait_text("toggle back");
+  wait_text("$LK");
+  snapshot("tour-plain-text");
+  key("ctrl-t");
+  wait_text("Part  2: The basics");
+  snapshot("tour-basics-complete");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find("TempleOS Tours") == std::string::npos &&
+           text.find("Directory of T:/Home") != std::string::npos &&
+           text.find("T:/Home>") != std::string::npos;
+  }, "The second tour chapter did not return to the home prompt");
+  std::cout << "Completed the second tour chapter and returned to the prompt\n";
 }

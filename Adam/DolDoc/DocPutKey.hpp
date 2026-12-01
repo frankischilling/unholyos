@@ -4,7 +4,7 @@
 
 inline constexpr int64_t CH_CTRLC = 3, CH_CTRLF = 6, CH_CTRLG = 7,
                          CH_CTRLL = 12, CH_CTRLM = 13, CH_CTRLR = 18,
-                         CH_CTRLV = 22, CH_CTRLX = 24;
+                         CH_CTRLT = 20, CH_CTRLV = 22, CH_CTRLX = 24;
 
 inline bool DocACKey(int64_t ch, int64_t sc)
 {
@@ -19,3 +19,4 @@ inline bool DocACDigit(int64_t ch, int64_t sc)
 }
 
 extern "C" void DocKeyDescriptionCpp(int64_t ch, int64_t sc);
+extern "C" void DocPlainToggleCpp(CDoc *doc, bool entry);
