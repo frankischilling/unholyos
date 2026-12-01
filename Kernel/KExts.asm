@@ -37,6 +37,7 @@ COMPILER_IMPORT DocSpriteResourceCpp,152
 COMPILER_IMPORT DocKeyDescriptionCpp,160
 COMPILER_IMPORT DocPlainToggleCpp,168
 COMPILER_IMPORT DocPickNameCpp,176
+COMPILER_IMPORT EdInsWidgetWizCpp,184
 
 CompilerImportMissing:
 		MOV	RDI,0x7478456665646E55 ; UndefExt

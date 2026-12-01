@@ -147,9 +147,12 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       return;
     }
   }
-  if (ch == CH_CTRLL && (sc & SCF_SHIFT) && !(sc & SCF_KEY_UP)) {
+  if (ch == CH_CTRLL && !(sc & SCF_KEY_UP)) {
     const bool unlock = DocUnlock(*doc);
-    EdCodeToolsCpp(doc);
+    if (sc & SCF_SHIFT)
+      EdCodeToolsCpp(doc);
+    else
+      EdInsWidgetWizCpp(doc);
     if (unlock)
       DocLock(*doc);
     return;

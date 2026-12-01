@@ -3559,6 +3559,13 @@ The distribution includes Terry A. Davis's original `Doc/FileMgr.DD`
 and `Doc/FileMgrPullDown.DD`. The right-click menu, clipboard actions,
 drag and drop, and media actions remain to be ported.
 
+`Ctrl+L` opens `DocWidgetWiz.cpp::PopUpWidgetType`. The link choice
+uses `PopUpLinkType`, `GetLink`, and `EdInsLink` from `DocWidgetWiz.HC`.
+The link forms share a byte layout and keep separate HolyC class names
+and field metadata. The wizard also inserts syntax highlighting markers.
+The remaining text-widget forms still need to be ported. The original
+help is Terry A. Davis's `Doc/Widget.DD`.
+
 `Ctrl+Shift+L` opens the Code Tools menu from Terry A. Davis's
 `Adam/DolDoc/DocCodeTools.HC`. The reindent command runs two HolyC lexer
 cursors over the current function, preserves the reference's tab and

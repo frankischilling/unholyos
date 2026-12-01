@@ -144,6 +144,7 @@ extern "C" void EdRenumAsmCpp(CDoc *doc);
 extern "C" void DocSpriteResourceCpp(CDoc *doc);
 extern "C" void EdCodeTools2Cpp(CDoc *doc, int64_t tool_action, bool beep);
 extern "C" void EdCodeToolsCpp(CDoc *doc);
+extern "C" void EdInsWidgetWizCpp(CDoc *doc);
 extern "C" void TemplateCtrlSliderCpp(CDoc *doc);
 int64_t EdFindReplace(CDoc &doc);
 void EdGoToLine(CDoc &doc);
@@ -175,7 +176,9 @@ enum : int64_t
   LK_FILE, LK_FILE_ANCHOR, LK_FILE_FIND, LK_FILE_LINE, LK_MAN_PAGE,
   LK_PLAIN, LK_PLAIN_FIND, LK_PLAIN_LINE, LK_BIBLE_FIND, LK_DEF,
   LK_HELP_INDEX, LK_ADDR, LK_DOC, LK_DOC_ANCHOR, LK_DOC_FIND, LK_DOC_LINE,
+  LK_PLACE_ANCHOR,
 };
+constexpr int64_t DFT_ADDR_LINK_BIN_SIZE = 64;
 extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **filename,
                                char **needle, int64_t *num, int64_t flags);
 extern "C" char *DocLinkFileCpp(const char *link_st, CTask *mem_task);

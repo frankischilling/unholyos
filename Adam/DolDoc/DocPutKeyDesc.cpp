@@ -32,8 +32,8 @@ extern "C" void DocKeyDescriptionCpp(int64_t ch, int64_t sc)
     desc = "Edit/Find & Replace";
   else if (!shift && ch == CH_CTRLG)
     desc = "Edit/GoTo Line Num";
-  else if (shift && ch == CH_CTRLL)
-    desc = "Cmd /Code Tools";
+  else if (ch == CH_CTRLL)
+    desc = shift ? "Cmd /Code Tools" : "Cmd /Insert Text Widgets Wizard";
   else if (ctrl && ch == CH_CTRLM)
     desc = shift ? "Cmd /Personal Notes" : "Cmd /Personal Menu";
   else if (ctrl && (ch == '[' || ch == ']'))

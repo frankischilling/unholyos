@@ -70,3 +70,18 @@ static int TestStockDesktop(int argc, char **argv, bool reference, CDesktopTest 
     return 1;
   }
 }
+
+static CDesktopTest StockDesktopMode(std::string_view mode)
+{
+  if (mode.ends_with("-reference"))
+    mode.remove_suffix(sizeof("-reference") - 1);
+  if (mode == "--tour-basics")
+    return CDesktopTest::TourBasics;
+  if (mode == "--tour-links")
+    return CDesktopTest::TourLinks;
+  if (mode == "--personal-menu")
+    return CDesktopTest::PersonalMenu;
+  if (mode == "--file-manager")
+    return CDesktopTest::FileManager;
+  return CDesktopTest::None;
+}
