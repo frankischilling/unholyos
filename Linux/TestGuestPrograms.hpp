@@ -432,10 +432,111 @@ inline void CCharacterGraphicsTest::RunPrograms()
                  {1,4,8,0,0,0,0,4,0,0,0,7,3,0,0,0,5,0,0,0,
                   7,250,255,255,255,8,0,0,0,8,20,0,0,0,21,0,0,0,
                   8,30,0,0,0,31,0,0,0,8,6,0,0,0,10,0,0,0,0});
-    cmd("Free(sprite_menu_body);");
+    cmd("Free(sprite_menu_body);sprite_menu_body=NULL;");
     Check(origin_queue.find("SPORIGIN ABI 1") != std::string::npos,
           ("Sprite queue origin update differed\n" + origin_queue).c_str());
     std::cout << "Moved the sprite origin and the selected elements, then inserted a sub-origin and clipboard sprites\n";
+
+    vm.ResetDeadline(180s);
+    cmd("SpritePointOverlayProbe;");
+    wait_text("SPCTRLABI 1");
+    const auto surface = addresses("SPCTRLPX ", {1, 4, 4});
+    const auto overlay_width = ReadPhysical<1>(vm, surface[1], 'w')[0],
+               overlay_height = ReadPhysical<1>(vm, surface[2], 'w')[0];
+    Check(overlay_width == 640 && overlay_height == 480 &&
+              in_memory(surface[0], overlay_width * overlay_height),
+          "Invalid sprite control-point overlay");
+    cmd("SpriteMenuProbe(5);");
+    wait_text("Sprite resource probe");
+    key("ctrl-r");
+    wait_text("Sprite SideBar");
+    choose("+] Sprite Edit Menu");
+    wait_text("Select/Unselect All");
+    const auto gx = int64_t(ReadPhysical<1>(vm, anchor[0])[0]),
+               gy = int64_t(ReadPhysical<1>(vm, anchor[1])[0]);
+    const auto begin_points = [&](std::string_view item, std::string_view title) {
+      choose(item);
+      wait_text("You can switch between points");
+      choose("OKAY");
+      wait_for_action(title);
+    };
+    const auto gesture = [&](int64_t x1, int64_t y1, int64_t x2, int64_t y2) {
+      move_pointer(gx + x1, gy + y1, mouse);
+      pointer_button(true, mouse);
+      move_pointer(gx + x2, gy + y2, mouse);
+      pointer_button(false, mouse);
+    };
+    const auto end_points = [&](const char *key_name = "esc") {
+      key(key_name);
+      wait_text("Select/Unselect All");
+    };
+    const auto shift_element = [&](int64_t dx, int64_t dy) {
+      choose("Shift Selected Elems");
+      wait_for_action("Shift Selected");
+      gesture(160, 108, 160 + dx, 108 + dy);
+      wait_text("Select/Unselect All");
+    };
+
+    begin_points("Shift Points", "Shift Points");
+    gesture(48, 24, 56, 28);
+    end_points("shift-esc");
+
+    begin_points("Select Elems", "Select");
+    const auto handle_x = gx + 46, handle_y = gy + 23;
+    Check(handle_x >= 0 && uint64_t(handle_x + 3) < overlay_width &&
+              handle_y >= 0 && uint64_t(handle_y) < overlay_height,
+          "Sprite control-point handle is outside the overlay");
+    const auto handle = surface[0] + handle_y * overlay_width + handle_x;
+    const auto wait_for_handle = [&](uint64_t color) {
+      const std::array<uint64_t, 4> expected{color, WHITE, WHITE, color};
+      wait([&](const Cells &) { return ReadPhysical<4>(vm, handle, 'b') == expected; },
+           "Sprite control-point handle colors did not match");
+    };
+    wait_for_handle(BLACK);
+    click_pixel(gx + 50, gy + 26, mouse);
+    wait_for_handle(RED);
+    end_points();
+    shift_element(6, 8);
+
+    begin_points("Unsel Elems", "Unselect");
+    click_pixel(gx + 54, gy + 32, mouse);
+    end_points();
+    begin_points("Select Elems with Rects", "Select Rects");
+    gesture(80, 30, 100, 50);
+    gesture(123, 84, 110, 65);
+    end_points();
+    begin_points("Unsel Elems with Rects", "Unselect Rects");
+    gesture(85, 35, 95, 45);
+    end_points();
+    shift_element(4, -6);
+
+    choose("Select/Unselect All");
+    wait_text("Select/Unselect All");
+    begin_points("Shift Points", "Shift Points");
+    gesture(54, 32, 58, 38);
+    end_points();
+
+    begin_points("Shift Points with Rects", "Shift Rects");
+    gesture(136, 74, 140, 78);
+    key("r");
+    gesture(86, 36, 94, 44);
+    gesture(160, 108, 166, 112);
+    key("p");
+    gesture(22, 32, 24, 34);
+    click_pixel(gx + 160, gy + 108, mouse, true);
+    wait_text("Select/Unselect All");
+    choose("Exit  Sprite");
+    wait([&](const Cells &cells) {
+      return visible(cells).find("Sprite SideBar") == std::string::npos;
+    }, "The sprite edit menu did not return after editing control points");
+    key("esc");
+    wait_text("SPMENU5 1 54");
+    capture_edit("SPMENUB5 ", "sprite-menu-points.bin",
+                 {1,4,10,24,0,0,0,34,0,0,0,58,0,0,0,38,0,0,0,
+                  8,96,0,0,0,44,0,0,0,15,120,0,0,0,66,0,0,0,24,0,0,0,
+                  14,0,0,0,0,0,0,0,0,0,0,0,0});
+    cmd("Free(sprite_menu_body);");
+    std::cout << "Selected and moved sprite control points, combined rectangles, and canceled a drag\n";
     return;
   }
   if (desktop == CDesktopTest::GrabMouse) {

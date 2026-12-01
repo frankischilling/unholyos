@@ -1476,8 +1476,21 @@ SubOrigin actions. Set Origin keeps the tag width and preceding shift
 elements in the anchor calculation. Insert Clip Sprite's copies each sprite
 in clipboard order before the sidebar's current insertion point. The queue
 probe exercises signed 32-bit coordinate wrapping, both mesh formats, and
-selection preservation. The drawing modes, graphical point selection and adjustment,
-transforms, and specialized resource forms still need translation.
+selection preservation.
+
+The point and rectangle commands follow `SpriteEd.HC::SpriteSelUnselShiftPts`.
+They draw blinking handles over the document and update the packed points
+while dragging. The width and height handle adjusts ellipse and polygon
+dimensions separately from the center point. The editor displays a working
+attachment during the gesture. It replaces the queue on accept and restores
+the previous attachment on Shift+Esc or allocation failure. The control-point
+record keeps the reference layout. Its `g` field points directly at the
+packed type byte so the C++ port can avoid building a pointer before the
+attachment. The resident editor service table uses 32-bit addresses to fit
+below the DVD loader.
+
+The drawing modes, transforms, and specialized resource forms still need
+translation.
 
 ## Directory listing
 

@@ -56,11 +56,20 @@ U0 SpriteOriginQueueProbe()
   "SPORIGIN ABI %d\n",okay;
 }
 
+U0 SpritePointOverlayProbe()
+{
+  CDC *dc=gr.dc;
+  I64 elem_num=7;
+  U8 end=SPT_END;
+  "SPCTRLABI %d\n",SpriteSelUnselShiftPts(&end,0,0,&elem_num,2) && !elem_num;
+  "SPCTRLPX %X %X %X\n",dc->body,&dc->width_internal,&dc->height;
+}
+
 U0 SpriteMenuProbe(I64 run_num)
 {
-  U8 initial[30],clip[10];
+  U8 initial[30],clip[10],*body=initial;
   I32 pt[2];
-  CDoc *doc=DocNew;
+  CDoc *doc=DocNew,*shape;
   CDocEntry *entry;
   I64 count=0;
 
@@ -96,15 +105,24 @@ U0 SpriteMenuProbe(I64 run_num)
       MemCpy(clip+1,pt,sizeof(pt));
       DocSprite(sys_clip_doc,clip);
     }
-    entry=DocSprite(doc,initial,"$$SP,\"<Probe>\",BI=%d$$");
+    if (run_num==5) {
+      shape=DocNew;
+      DocPrint(shape,"Color{RED}; Line{(16,24),(48,24)}; Pt{(90,40)}; "
+                     "Ellipse{(116,72):(18,10),0};");
+      body=Code2Sprite(shape);
+      DocDel(shape);
+    }
+    entry=DocSprite(doc,body,"$$SP,\"<Probe>\",BI=%d$$");
+    if (run_num==5)
+      Free(body);
     doc->cur_entry=entry;
     doc->cur_col=0;
-    if (run_num==4) {
+    if (run_num>=4) {
       DocRecalc(doc);
       sprite_menu_x=Fs->pix_left+Fs->scroll_x+
-        (entry->x+entry->max_col-doc->line_start_col)*FONT_WIDTH+3;
+        (entry->x+entry->max_col-doc->line_start_col)*FONT_WIDTH+(run_num==4)*3;
       sprite_menu_y=Fs->pix_top+Fs->scroll_y+
-        (entry->y-doc->top_line_num)*FONT_HEIGHT+5;
+        (entry->y-doc->top_line_num)*FONT_HEIGHT+(run_num==4)*5;
     }
   }
   DocEd(doc,DOF_DONT_HOME);

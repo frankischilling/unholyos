@@ -165,7 +165,8 @@ constexpr std::string_view compiler_public_names[]{
     "MemberFind", "U", "Ui", "Un", "Option", "GetOption", "EdRenumAsm",
     "EdCodeTools2", "EdPopUpChSC", "EdCodeTools", "CtrlSliderGet",
     "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
-    "SpriteEdUpdate", "SpriteSetOrigin", "SpriteEdText", "SpriteSideBarTask"};
+    "SpriteEdUpdate", "SpriteSetOrigin", "SpriteEdText", "SpriteSelUnselShiftPts",
+    "SpriteSideBarTask"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
 constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";

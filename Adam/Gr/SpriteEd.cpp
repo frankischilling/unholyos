@@ -314,6 +314,390 @@ static int64_t PopUpSpriteEd(CSprite **_head, int64_t *_cur_elem_num)
   return res;
 }
 
+constexpr int32_t SPEDT_SIMPLE_PT = 0, SPEDT_WIDTH_HEIGHT = 1, SPEDF_SEL = 1;
+
+struct CEdSprite
+{
+  CEdSprite *next, *last;
+  uint8_t *g;
+  int32_t type, num, flags, xx, yy, zz;
+  int32_t *x, *y, *z, *w, *h;
+};
+
+static_assert(sizeof(CEdSprite) == 88 && offsetof(CEdSprite, g) == 16 &&
+              offsetof(CEdSprite, type) == 24 && offsetof(CEdSprite, x) == 48 &&
+              offsetof(CEdSprite, h) == 80);
+
+static CEdSprite *EdSpriteNew(int32_t type, uint8_t *g)
+{
+  auto *res = reinterpret_cast<CEdSprite *>(
+      CAlloc(sizeof(CEdSprite), CurrentTask()->data_heap));
+  if (res) {
+    res->g = g;
+    if (*g & SPF_SEL)
+      res->flags = SPEDF_SEL;
+    res->type = type;
+  }
+  return res;
+}
+
+static int32_t SpriteCtrlPtRead(const int32_t *coord)
+{
+  int32_t v;
+  MemCpy(&v, coord, sizeof(v));
+  return v;
+}
+
+static bool SpritePtQueNew(uint8_t *elems, size_t size, int64_t x, int64_t y,
+                           CEdSprite *head)
+{
+  head->next = head->last = head;
+  int64_t num = 0;
+  for (; size; ++num) {
+    const auto extent = SpriteElemSize(elems, size);
+    if (!extent)
+      return false;
+    const auto type = *elems & SPG_TYPE_MASK;
+    if (type == SPT_END)
+      return true;
+
+    const auto coord = [&](size_t offset) {
+      return reinterpret_cast<int32_t *>(elems + offset);
+    };
+    const auto append = [&](size_t at, bool xyz = false, bool wh = false) {
+      auto *pt = EdSpriteNew(wh ? SPEDT_WIDTH_HEIGHT : SPEDT_SIMPLE_PT, elems);
+      if (!pt)
+        return false;
+      pt->num = num;
+      pt->xx = x;
+      pt->yy = y;
+      pt->x = coord(at);
+      pt->y = coord(at + sizeof(int32_t));
+      if (xyz)
+        pt->z = coord(at + 2 * sizeof(int32_t));
+      if (wh) {
+        pt->w = coord(offsetof(CSpritePtWH, width));
+        pt->h = coord(offsetof(CSpritePtWH, height));
+      }
+      QueIns(*pt, *head->last);
+      return true;
+    };
+    constexpr auto x1 = offsetof(CSpritePt, x1);
+    switch (type) {
+      case SPT_ELLIPSE:
+      case SPT_POLYGON:
+        if (!append(x1, false, true))
+          return false;
+        if (!append(x1))
+          return false;
+        break;
+      case SPT_RECT:
+      case SPT_ROTATED_RECT:
+      case SPT_LINE:
+      case SPT_ARROW:
+      case SPT_PLANAR_SYMMETRY:
+        if (!append(offsetof(CSpritePtPt, x2)))
+          return false;
+        [[fallthrough]];
+      case SPT_TEXT:
+      case SPT_TEXT_BOX:
+      case SPT_TEXT_DIAMOND:
+      case SPT_PT:
+      case SPT_BITMAP:
+      case SPT_FLOOD_FILL:
+      case SPT_FLOOD_FILL_NOT:
+      case SPT_CIRCLE:
+        if (!append(x1))
+          return false;
+        break;
+      case SPT_SHIFT:
+        x += SpriteCtrlPtRead(coord(x1));
+        y += SpriteCtrlPtRead(coord(offsetof(CSpritePt, y1)));
+        break;
+      case SPT_POLYLINE:
+      case SPT_BSPLINE2:
+      case SPT_BSPLINE3:
+      case SPT_BSPLINE2_CLOSED:
+      case SPT_BSPLINE3_CLOSED: {
+        const auto n = SpriteCtrlPtRead(coord(offsetof(CSpriteNumU8s, num)));
+        const bool xyz = type != SPT_POLYLINE;
+        const size_t stride = xyz ? sizeof(CD3I32) : 2 * sizeof(int32_t);
+        for (int32_t i = 0; i < n; ++i)
+          if (!append(sizeof(CSpriteNumU8s) + i * stride, xyz))
+            return false;
+        break;
+      }
+      case SPT_POLYPT:
+        if (!append(offsetof(CSpriteNumPtU8s, x)))
+          return false;
+        break;
+      case SPT_SHIFTABLE_MESH:
+        if (!append(offsetof(CSpritePtMeshU8s, x), true))
+          return false;
+        break;
+    }
+    elems += extent;
+    size -= extent;
+  }
+  return false;
+}
+
+static CD3I64 SpriteCtrlPtPos(const CEdSprite &pt)
+{
+  CD3I64 pos{int64_t(SpriteCtrlPtRead(pt.x)) + pt.xx,
+             int64_t(SpriteCtrlPtRead(pt.y)) + pt.yy, 0};
+  if (pt.type == SPEDT_WIDTH_HEIGHT) {
+    pos.x += SpriteCtrlPtRead(pt.w);
+    pos.y += SpriteCtrlPtRead(pt.h);
+  }
+  return pos;
+}
+
+static void SpriteCtrlPtSel(CEdSprite &pt, bool sel)
+{
+  pt.flags = (pt.flags & ~SPEDF_SEL) | (sel ? SPEDF_SEL : 0);
+  *pt.g = (*pt.g & ~SPF_SEL) | (sel ? SPF_SEL : 0);
+}
+
+static void SpriteCtrlPtsDraw(CDC *dc, CEdSprite *head)
+{
+  const auto &kernel = *SpriteEditorImports();
+  kernel.Refresh(1, false);
+  kernel.DCFill(dc, TRANSPARENT);
+  if (!kernel.Blink(std::bit_cast<uint64_t>(20.0)))
+    return;
+  for (auto *pt = head->next; pt != head; pt = pt->next) {
+    const auto pos = SpriteCtrlPtPos(*pt);
+    dc->color = std::bit_cast<CColorROPU32>(uint32_t(pt->flags & SPEDF_SEL ? RED : BLACK));
+    kernel.GrRect(dc, pos.x - 2, pos.y - 2, 4, 4);
+    dc->color = std::bit_cast<CColorROPU32>(uint32_t(WHITE));
+    kernel.GrRect(dc, pos.x - 1, pos.y - 1, 2, 2);
+  }
+}
+
+static void SpriteCtrlPtsMove(CEdSprite *head, int64_t dx, int64_t dy)
+{
+  const auto move = [](int32_t *coord, int64_t delta) {
+    if (coord) {
+      const auto v = SpriteCoordAdd(SpriteCtrlPtRead(coord), delta);
+      MemCpy(coord, &v, sizeof(v));
+    }
+  };
+  for (auto *pt = head->next; pt != head; pt = pt->next)
+    if (pt->flags & SPEDF_SEL) {
+      if (pt->type == SPEDT_SIMPLE_PT) {
+        move(pt->x, dx);
+        move(pt->y, dy);
+      } else {
+        move(pt->w, dx);
+        move(pt->h, dy);
+      }
+    }
+}
+
+static CEdSprite *SpriteCtrlPtNearest(CEdSprite *head, int64_t x, int64_t y)
+{
+  auto *best = head->next;
+  int64_t best_dd = INT64_MAX;
+  for (auto *pt = head->next; pt != head; pt = pt->next) {
+    const auto pos = SpriteCtrlPtPos(*pt);
+    const auto dx = uint64_t(pos.x) - x, dy = uint64_t(pos.y) - y;
+    const auto dd = int64_t(dx * dx + dy * dy);
+    if (dd < best_dd) {
+      best_dd = dd;
+      best = pt;
+    }
+  }
+  return best;
+}
+
+static constexpr uint64_t sprite_ctrl_drag = (1ull << MSG_MS_MOVE) | (1ull << MSG_MS_L_UP);
+
+static void SpriteCtrlPtsRect(CDC *dc, CEdSprite *head, int64_t xx, int64_t yy,
+                              bool select)
+{
+  const auto &kernel = *SpriteEditorImports();
+  int64_t xx2 = xx, yy2 = yy, x, y;
+  for (;;) {
+    SpriteCtrlPtsDraw(dc, head);
+    dc->color = std::bit_cast<CColorROPU32>(ROPF_DITHER | (uint32_t(WHITE) << 16) | RED);
+    kernel.GrBorder(dc, xx, yy, xx2, yy2, 1, 0);
+    const auto msg = kernel.ScanMsg(&x, &y, sprite_ctrl_drag, nullptr);
+    if (msg == MSG_MS_L_UP)
+      break;
+    if (msg == MSG_MS_MOVE) {
+      xx2 = x;
+      yy2 = y;
+    }
+  }
+  if (xx2 < xx) {
+    const auto swap = xx2;
+    xx2 = xx;
+    xx = swap;
+  }
+  if (yy2 < yy) {
+    const auto swap = yy2;
+    yy2 = yy;
+    yy = swap;
+  }
+  for (auto *pt = head->next; pt != head; pt = pt->next) {
+    const auto pos = SpriteCtrlPtPos(*pt);
+    if (xx <= pos.x && pos.x <= xx2 && yy <= pos.y && pos.y <= yy2)
+      SpriteCtrlPtSel(*pt, select);
+  }
+}
+
+static bool SpriteCtrlPtsKey(int64_t ch, int64_t &mode, bool &res)
+{
+  switch (uint8_t(ch)) {
+    case CH_SHIFT_ESC:
+      res = false;
+      [[fallthrough]];
+    case CH_ESC:
+      GetMsgCpp(nullptr, nullptr, 1ull << MSG_KEY_UP, nullptr);
+      return true;
+    case 'p':
+    case 'P':
+      mode &= ~1ll;
+      break;
+    case 'r':
+    case 'R':
+      mode |= 1;
+      break;
+  }
+  return false;
+}
+
+static bool SpriteSelUnselShiftPts(uint8_t *elems, size_t size, int64_t x,
+                                  int64_t y, int64_t *_cur_elem_num, int64_t mode)
+{
+  if (!elems || mode < SPED_SEL || mode > SPED_SHIFT_RECTS)
+    return false;
+  const auto &kernel = *SpriteEditorImports();
+  auto *dc = kernel.DCAlias(nullptr, nullptr);
+  if (!dc)
+    return false;
+  CEdSprite head;
+  bool res = SpritePtQueNew(elems, size, x, y, &head);
+  int64_t cur_elem_num = 0;
+  if (res && head.next != &head) {
+    constexpr uint64_t select_msg =
+        (1ull << MSG_KEY_DOWN) | (1ull << MSG_MS_R_UP) | (1ull << MSG_MS_L_DOWN);
+    for (;;) {
+      int64_t arg1, arg2;
+      SpriteCtrlPtsDraw(dc, &head);
+      const auto msg = kernel.ScanMsg(&arg1, &arg2, select_msg, nullptr);
+      if (msg == MSG_MS_R_UP)
+        break;
+      if (msg == MSG_KEY_DOWN && SpriteCtrlPtsKey(arg1, mode, res))
+        break;
+      if (msg != MSG_MS_L_DOWN)
+        continue;
+
+      int64_t xx = arg1, yy = arg2;
+      if (mode & 1) {
+        SpriteCtrlPtsRect(dc, &head, xx, yy, mode != SPED_UNSEL_RECTS);
+        if (mode != SPED_SHIFT_RECTS)
+          continue;
+        int64_t next;
+        do {
+          SpriteCtrlPtsDraw(dc, &head);
+          next = kernel.ScanMsg(&arg1, &arg2,
+                                (1ull << MSG_KEY_DOWN) | (1ull << MSG_MS_L_DOWN),
+                                nullptr);
+        } while (!next);
+        if (next == MSG_KEY_DOWN) {
+          if (SpriteCtrlPtsKey(arg1, mode, res))
+            break;
+          continue;
+        }
+        xx = arg1;
+        yy = arg2;
+      } else {
+        auto *pt = SpriteCtrlPtNearest(&head, xx, yy);
+        cur_elem_num = pt->num;
+        SpriteCtrlPtSel(*pt, mode != SPED_UNSEL);
+        if (mode != SPED_SHIFT_PTS)
+          continue;
+      }
+
+      int64_t next;
+      do {
+        SpriteCtrlPtsDraw(dc, &head);
+        next = kernel.ScanMsg(&arg1, &arg2, sprite_ctrl_drag, nullptr);
+        if (next) {
+          SpriteCtrlPtsMove(&head, arg1 - xx, arg2 - yy);
+          xx = arg1;
+          yy = arg2;
+        }
+      } while (next != MSG_MS_L_UP);
+      for (auto *pt = head.next; pt != &head; pt = pt->next)
+        SpriteCtrlPtSel(*pt, false);
+    }
+  }
+  for (auto *pt = head.next; pt != &head;) {
+    auto *next = pt->next;
+    Free(pt);
+    pt = next;
+  }
+  kernel.DCFill(dc, TRANSPARENT);
+  kernel.DCDel(dc);
+  if (_cur_elem_num && res)
+    *_cur_elem_num = cur_elem_num;
+  return res;
+}
+
+extern "C" bool SpriteSelUnselShiftPtsCpp(uint8_t *elems, int64_t x, int64_t y,
+                                          int64_t *_cur_elem_num, int64_t mode)
+{
+  return SpriteSelUnselShiftPts(elems, INT64_MAX, x, y, _cur_elem_num, mode);
+}
+
+static void SpriteEdCtrlPts(CDoc *doc, CDocEntry *doc_ce, int64_t x, int64_t y,
+                             CSprite **_head, int64_t *_cur_elem_num,
+                             int64_t mode, uint64_t old_de_flags)
+{
+  constexpr int64_t ARf_CSPRITE_PTS_RECTANGLES = 5;
+  RegOneTimePopUpCpp(ARf_CSPRITE_PTS_RECTANGLES,
+                    "You can switch between points\n"
+                    "and rectangles with '$GREEN$p$FG$' and '$GREEN$r$FG$'.\n"
+                    "Press '$GREEN$r$FG$' after one rectangle\n"
+                    "to OR another rectangle.\n");
+  doc_ce->base.de_flags = old_de_flags;
+
+  const bool unlock = DocLock(*doc);
+  auto *bin = doc_ce->bin_data;
+  const auto size = bin ? bin->size : 0;
+  auto *old_data = bin ? bin->data : nullptr;
+  auto *data = old_data && size ? MAlloc(size, MemTaskHeap(doc->mem_task)) : nullptr;
+  if (data) {
+    MemCpy(data, old_data, size);
+    bin->data = data;
+  }
+  if (unlock)
+    DocUnlock(*doc);
+  if (!data)
+    return;
+
+  int64_t cur_elem_num = *_cur_elem_num;
+  CSprite *head = nullptr;
+  if (SpriteSelUnselShiftPts(data, size, x, y, &cur_elem_num, mode))
+    head = Sprite2SpriteQue(data, size);
+
+  const bool unlock_done = DocLock(*doc);
+  if (head) {
+    SpriteQueDel(*_head);
+    *_head = head;
+    *_cur_elem_num = cur_elem_num;
+    Free(old_data);
+  } else {
+    bin->data = old_data;
+    Free(data);
+  }
+  if (unlock_done)
+    DocUnlock(*doc);
+}
+
 static void SpriteEdInsertClip(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
                                int64_t *_cur_elem_num)
 {
@@ -407,6 +791,14 @@ extern "C" int64_t SpriteEdCpp(CDoc *doc, CDocEntry *doc_ce, int64_t x, int64_t 
         } while (msg_code != MSG_MS_L_UP);
         if (!SpriteQueSelCnt(*_head, false))
           SpriteQueSelAll(*_head, false);
+        break;
+      case SPED_SEL:
+      case SPED_SEL_RECTS:
+      case SPED_UNSEL:
+      case SPED_UNSEL_RECTS:
+      case SPED_SHIFT_PTS:
+      case SPED_SHIFT_RECTS:
+        SpriteEdCtrlPts(doc, doc_ce, x, y, _head, _cur_elem_num, i, old_de_flags);
         break;
       case SPED_SHIFT_SUB_ORIGIN: {
         doc_ce->base.de_flags = old_de_flags;
