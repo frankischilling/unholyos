@@ -436,7 +436,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "JobResGet", "FilesFind", "DirTreeDel", "DocTop", "DocPutKey",
       "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Move", "CopyTree",
-      "DelTree", "Del", "DirMk", "PopUpCancelOk"};
+      "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
@@ -496,7 +496,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "__unholyos_sysv.DocPlainToggleCpp",
                                          "__unholyos_sysv.DocPickNameCpp",
                                          "__unholyos_sysv.EdInsWidgetWizCpp",
-                                         "FileMgr", "PopUpPickFile", "PopUpPickDir"};
+                                         "FileMgr", "PopUpPickFile", "PopUpPickDir",
+                                         "PopUpPickLst", "PopUpPickDefineSub"};
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));
   for (auto name : compiler_public_names)

@@ -447,7 +447,15 @@ static bool CmpDocWidgetWizData(CHashTable *table)
   auto *page=CmpKernelClass(table,"CEdPageSetting1",sizeof(CEdPageSetting1));
   auto *page_win=CmpKernelClass(table,"CEdPageSetting2",sizeof(CEdPageSetting1));
   auto *cursor=CmpKernelClass(table,"CEdCursorMovement",sizeof(CEdCursorMovement));
-  if (!text || !song || !html_code || !tree || !page || !page_win || !cursor)
+  auto *macro=CmpKernelClass(table,"CEdMacroMenu",sizeof(CEdMacroMenu));
+  auto *button=CmpKernelClass(table,"CEdBttn",sizeof(CEdBttn));
+  auto *check=CmpKernelClass(table,"CEdCheckBox",sizeof(CEdCheckBox));
+  auto *list=CmpKernelClass(table,"CEdLst",sizeof(CEdLst));
+  auto *hex=CmpKernelClass(table,"CEdHexEd",sizeof(CEdHexEd));
+  auto *number=CmpKernelClass(table,"CEdDataNum",sizeof(CEdDataNum));
+  auto *string=CmpKernelClass(table,"CEdDataStr",sizeof(CEdDataNum));
+  if (!text || !song || !html_code || !tree || !page || !page_win || !cursor ||
+      !macro || !button || !check || !list || !hex || !number || !string)
     return false;
   const CDocWidgetMember text_fields[]{
     {"tag",u8,offsetof(CEdText,tag),512,tag},
@@ -500,13 +508,87 @@ static bool CmpDocWidgetWizData(CHashTable *table)
     {"page_rel",boolean,offsetof(CEdCursorMovement,page_rel),0,"$CB,\"Page Rel Y\"$\n"},
     {"quote",boolean,offsetof(CEdCursorMovement,quote),0,"$CB,\"Quote\"$\n"},
   };
+  const CDocWidgetMember macro_fields[]{
+    {"tag",u8,offsetof(CEdMacroMenu,tag),512,"$DA-P,A=\"Tag Text                  :%s\"$\n"},
+    {"left_macro",u8,offsetof(CEdMacroMenu,left_macro),512,"$DA-P,A=\"Left Click Macro          :%s\"$\n"},
+    {"left_exp",u8,offsetof(CEdMacroMenu,left_exp),512,"$DA-P,A=\"Left Click Expression     :%s\"$\n"},
+    {"popup",boolean,offsetof(CEdMacroMenu,popup),0,popup},
+    {"left_is_in_str",boolean,offsetof(CEdMacroMenu,left_is_in_str),0,"$CB,\"Left is InStr\"$\n"},
+    {"left_x",boolean,offsetof(CEdMacroMenu,left_x),0,"$CB,\"Left X \"$\n"},
+    {"center_x",boolean,offsetof(CEdMacroMenu,center_x),0,"$CB,\"Center X \"$\n"},
+    {"right_x",boolean,offsetof(CEdMacroMenu,right_x),0,"$CB,\"Right X \"$\n"},
+    {"margin_rel",boolean,offsetof(CEdMacroMenu,margin_rel),0,"$CB,\"Margin Rel X\"$\n"},
+    {"blink",boolean,offsetof(CEdMacroMenu,blink),0,"$CB,\"Blink\"$\n"},
+    {"invert",boolean,offsetof(CEdMacroMenu,invert),0,"$CB,\"Invert\"$\n"},
+    {"underline",boolean,offsetof(CEdMacroMenu,underline),0,"$CB,\"Underline\"$\n"},
+    {"escape",boolean,offsetof(CEdMacroMenu,escape),0,"$CB,\"Escape\"$\n"},
+    {"scroll_x",u8,offsetof(CEdMacroMenu,scroll_x),512,"$DA-P,A=\"Scroll X Length Expression:%s\"$\n"},
+    {"shift_x",u8,offsetof(CEdMacroMenu,shift_x),512,"$DA-P,A=\"X Offset Expression       :%s\"$\n"},
+    {"shift_y",u8,offsetof(CEdMacroMenu,shift_y),512,"$DA-P,A=\"Y Offset Expression       :%s\"$\n"},
+  };
+  const CDocWidgetMember button_fields[]{
+    {"tag",u8,offsetof(CEdBttn,tag),512,tag},
+    {"popup",boolean,offsetof(CEdBttn,popup),0,popup},
+    {"left_x",boolean,offsetof(CEdBttn,left_x),0,"$CB,\"Left X \"$\n"},
+    {"center_x",boolean,offsetof(CEdBttn,center_x),0,"$CB,\"Center X \"$\n"},
+    {"right_x",boolean,offsetof(CEdBttn,right_x),0,"$CB,\"Right X \"$\n"},
+    {"margin_rel",boolean,offsetof(CEdBttn,margin_rel),0,"$CB,\"Margin Rel X\"$\n"},
+    {"escape",boolean,offsetof(CEdBttn,escape),0,"$CB,\"Escape\"$\n"},
+    {"left_macro",u8,offsetof(CEdBttn,left_macro),512,"$DA-P,A=\"Left Click Macro:%s\"$\n"},
+    {"left_is_in_str",boolean,offsetof(CEdBttn,left_is_in_str),0,"$CB,\"Left is InStr\"$\n"},
+    {"left_exp",u8,offsetof(CEdBttn,left_exp),512,"$DA-P,A=\"Left Click Expression:%s\"$\n"},
+    {"quote",boolean,offsetof(CEdBttn,quote),0,quote},
+  };
+  constexpr char refresh[]="$CB,\"Refresh Data\"$\n";
+  constexpr char int_size[]="$LS,D=\"ST_INT_SIZE_TYPES\"$\n";
+  const CDocWidgetMember check_fields[]{
+    {"tag",u8,offsetof(CEdCheckBox,tag),512,tag},
+    {"refresh",boolean,offsetof(CEdCheckBox,refresh),0,refresh},
+    {"type",i64,offsetof(CEdCheckBox,type),0,int_size},
+  };
+  const CDocWidgetMember list_fields[]{
+    {"tag",u8,offsetof(CEdLst,tag),512,"$DA-P,A=\"Dft Sel    :%s\"$\n"},
+    {"define_str",u8,offsetof(CEdLst,define_str),512,"$DA-P,A=\"Define Str    :%s\"$\n"},
+    {"refresh",boolean,offsetof(CEdLst,refresh),0,refresh},
+    {"type",i64,offsetof(CEdLst,type),0,int_size},
+  };
+  const CDocWidgetMember hex_fields[]{
+    {"cnt",i64,offsetof(CEdHexEd,cnt),0,"$DA,A=\"Count:%d\"$\n"},
+    {"cols",i64,offsetof(CEdHexEd,cols),0,"$DA,A=\"Columns:%d\"$\n"},
+    {"zero",boolean,offsetof(CEdHexEd,zero),0,"$CB,\"Zero Based\"$\n"},
+    {"refresh",boolean,offsetof(CEdHexEd,refresh),0,refresh},
+  };
+  constexpr char update[]="$CB,\"Update Data\"$\n";
+  const CDocWidgetMember number_fields[]{
+    {"fmt_str",u8,offsetof(CEdDataNum,fmt_str),512,"$DA-P,A=\"Format Str:%s\"$\n"},
+    {"len",i64,offsetof(CEdDataNum,len),0,nullptr},
+    {"term",boolean,offsetof(CEdDataNum,term),0,"$CB,\"Form Field Terminator\"$\n"},
+    {"remalloc",boolean,offsetof(CEdDataNum,remalloc),0,nullptr},
+    {"refresh",boolean,offsetof(CEdDataNum,refresh),0,refresh},
+    {"update",boolean,offsetof(CEdDataNum,update),0,update},
+  };
+  const CDocWidgetMember string_fields[]{
+    number_fields[0],
+    {"len",i64,offsetof(CEdDataNum,len),0,"$DA,A=\"Length:%d\"$\n"},
+    {"term",boolean,offsetof(CEdDataNum,term),0,"$CB,\"Zero Terminator\"$\n"},
+    {"remalloc",boolean,offsetof(CEdDataNum,remalloc),0,"$CB,\"Remalloc for Unlimited Length\"$\n"},
+    number_fields[4],
+    number_fields[5],
+  };
   return CmpDocWidgetMembers(*text,text_fields) &&
          CmpDocWidgetMembers(*song,song_fields) &&
          CmpDocWidgetMembers(*html_code,html_fields) &&
          CmpDocWidgetMembers(*tree,tree_fields) &&
          CmpDocWidgetMembers(*page,page_fields) &&
          CmpDocWidgetMembers(*page_win,page_win_fields) &&
-         CmpDocWidgetMembers(*cursor,cursor_fields);
+         CmpDocWidgetMembers(*cursor,cursor_fields) &&
+         CmpDocWidgetMembers(*macro,macro_fields) &&
+         CmpDocWidgetMembers(*button,button_fields) &&
+         CmpDocWidgetMembers(*check,check_fields) &&
+         CmpDocWidgetMembers(*list,list_fields) &&
+         CmpDocWidgetMembers(*hex,hex_fields) &&
+         CmpDocWidgetMembers(*number,number_fields) &&
+         CmpDocWidgetMembers(*string,string_fields);
 }
 
 static bool CmpDocData(CHashTable *table, CHashClass &task)

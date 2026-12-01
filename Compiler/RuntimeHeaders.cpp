@@ -1043,6 +1043,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"PopUpGetStr", U8Ptr, FF_RET1, {{"header", U8Ptr, true}}},
       {"PopUpPickFile", U8Ptr, FF_RET1, {{"dir", U8Ptr, true}}},
       {"PopUpPickDir", U8Ptr, FF_RET1, {{"dir", U8Ptr, true}}},
+      {"PopUpPickLst", I64, FF_RET1, {{"lst", U8Ptr}}},
+      {"PopUpPickDefineSub", U8Ptr, FF_RET1, {{"dname", U8Ptr}}},
       {"FileMgr", U8Ptr, FF_RET1, {{"mode", I64, true}, {"mem_task", TaskPtr, true}}},
       {"AdamFile", I64, FF_RET1, {{"filename", U8Ptr}, {"warn_ext", Bool, true, 1}}},
       {"PopUpFile", I64, FF_RET1,

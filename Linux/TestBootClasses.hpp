@@ -1,0 +1,329 @@
+#pragma once
+
+static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
+                                   uint64_t code_heap, uint64_t data_heap,
+                                   const CTestHeap &code, const CTestHeap &data,
+                                   uint64_t inherited_table)
+{
+  auto contains = [](const BlockRanges &ranges, uint64_t address,
+                     uint64_t bytes) {
+    return std::any_of(ranges.begin(), ranges.end(), [&](const auto &range) {
+      return address >= range.first && address <= range.second &&
+             bytes <= range.second - address;
+    });
+  };
+  auto allocation = [&](uint64_t address, uint64_t bytes, uint64_t owner,
+                        const BlockRanges &ranges) {
+    const auto size = CompilerAllocationSize(bytes);
+    Check(address >= 16 && contains(ranges, address - 16, size) &&
+              ReadPhysical<2>(vm, address - 16) ==
+                  std::array<uint64_t, 2>{owner, size},
+          "Startup class metadata has the wrong allocation or owner");
+  };
+  auto table_header = [&](uint64_t address) {
+    allocation(address, 32, data_heap, data.ranges);
+    const auto header = ReadPhysical<4>(vm, address);
+    Check(header[1] == 1023 && !header[2], "Invalid startup class hash table");
+    allocation(header[3], 1024 * 8, data_heap, data.ranges);
+    return header;
+  };
+  const auto classes = table_header(class_table);
+  Check(classes[0] == inherited_table,
+        "Startup class table inherited the wrong symbols");
+  constexpr std::string_view views[]{"U16", "I16", "U32", "I32", "U64", "I64"};
+  constexpr std::string_view records[]{"Complex",
+                                       "COrder2D3",
+                                       "CMass",
+                                       "CSpring",
+                                       "CMathODE",
+                                       "CCntsGlbls",
+                                       "CHash",
+                                       "CHashGeneric",
+                                       "CDbgInfo",
+                                       "CHashSrcSym",
+                                       "CHashDefineStr",
+                                       "CHashTable",
+                                       "CArrayDim",
+                                       "CMemberLstMeta",
+                                       "CMemberLst",
+                                       "CHashClass",
+                                       "CHashFun",
+                                       "CMemE820",
+                                       "CJob",
+                                       "CJobCtrl",
+                                       "CDoc",
+                                       "CDocEntryBase",
+                                       "CDocEntry",
+                                       "CDocBin",
+                                       "CDocUndo",
+                                       "CEdFileName",
+                                       "CEdFileLink", "CEdFileAnchorLink", "CEdFileFindLink",
+                                       "CEdFileLineLink", "CEdManPageLink", "CEdAddrLink",
+                                       "CEdPlaceAnchor", "CEdBibleLink", "CEdDefLink",
+                                       "CEdText", "CEdTree", "CEdSong", "CEdHtmlCode",
+                                       "CEdPageSetting1", "CEdPageSetting2", "CEdCursorMovement",
+                                       "CEdMacroMenu", "CEdBttn", "CEdCheckBox", "CEdLst", "CEdHexEd",
+                                       "CEdDataNum", "CEdDataStr",
+                                       "CEdFindText",
+                                       "CEdLineGoTo",
+                                       "CInsReg",
+                                       "CProgress",
+                                       "CQue",
+                                       "CFifoU8",
+                                       "CFifoI64",
+                                       "CDate",
+                                       "CDateStruct",
+                                       "CBinFile",
+                                       "CDirEntry",
+                                       "CDirContext",
+                                       "CDrv",
+                                       "CFreeLst",
+                                       "CBlkDev",
+                                       "CFile",
+                                       "CBlkDevGlbls",
+                                       "CCacheBlk",
+                                       "CMBRPrt",
+                                       "CMasterBoot",
+                                       "CATARep",
+                                       "CExcept",
+                                       "CMemUnused",
+                                       "CMemUsed",
+                                       "CMemBlk",
+                                       "CBlkPool",
+                                       "CHeapCtrl",
+                                       "CTaskStk",
+                                       "CFunSegCache",
+                                       "CMPCrash",
+                                       "CDbgGlbls",
+                                       "CBpt",
+                                       "CSema",
+                                       "CKbdStateGlbls",
+                                       "CKeyDevEntry",
+                                       "CKeyDevGlbls",
+                                       "CHashAC",
+                                       "CAutoCompleteGlbls",
+                                       "CAutoCompleteDictGlbls",
+                                       "CTextGlbls",
+                                       "CD3I64",
+                                       "CD3",
+                                       "CMsStateGlbls",
+                                       "CMsHardStateGlbls",
+                                       "CGridGlbls",
+                                       "CBGR24",
+                                       "CBGR48",
+                                       "CFileBMP",
+                                       "CColorROPU16",
+                                       "CColorROPU32",
+                                       "CD3I32",
+                                       "CGrSym",
+                                       "CDC",
+                                       "CGrGlbls",
+                                       "CWinMgrTimingGlbls",
+                                       "CWinMgrGlbls",
+                                       "CMeshTri",
+                                       "CSpriteBase",
+                                       "CSpriteColor",
+                                       "CSpriteDitherColor",
+                                       "CSpriteT",
+                                       "CSpritePt",
+                                       "CSpritePtRad",
+                                       "CSpritePtPt",
+                                       "CSpritePtPtAng",
+                                       "CSpritePtWH",
+                                       "CSpritePtWHU8s",
+                                       "CSpritePtWHAng",
+                                       "CSpritePtWHAngSides",
+                                       "CSpriteNumU8s",
+                                       "CSpriteNumPtU8s",
+                                       "CSpritePtStr",
+                                       "CSpriteMeshU8s",
+                                       "CSpritePtMeshU8s",
+                                       "CSprite",
+                                       "CAUData",
+                                       "CSndData",
+                                       "CScrnCastGlbls",
+                                       "CMusicGlbls",
+                                       "CSndWaveCtrl",
+                                       "CSoundEffectFrame",
+                                       "CGodGlbls",
+                                       "CMakeSongSettings",
+                                       "CTaskSettings",
+                                       "CMenuEntry",
+                                       "CMenu",
+                                       "CCtrl",
+                                       "CWinScroll",
+                                       "CViewAngles",
+                                       "CTransformForm",
+                                       "CCtrlBttnState",
+                                       "CTemplateCSSlider",
+                                       "CTemplateCS",
+                                       "CArcCompress",
+                                       "CArcEntry",
+                                       "CArcCtrl",
+                                       "CCPU",
+                                       "CTaskDying",
+                                       "CTSS",
+                                       "CCmpGlbls",
+                                       "CTask"};
+  constexpr size_t class_count = std::size(compiler_internal_types) +
+                                 std::size(views) + std::size(records);
+  static_assert(class_count == 173);
+  std::map<std::string, uint32_t> expected;
+  for (const auto &type : compiler_internal_types)
+    expected.emplace(type.name, 0x20);
+  for (auto name : views)
+    expected.emplace(name, 0x10);
+  for (auto name : records)
+    expected.emplace(name, 0x01000010);
+  std::set<uint64_t> seen;
+  uint64_t used = 0;
+  for (uint64_t bucket = 0; bucket < 1024; bucket += 64) {
+    const auto entries = ReadPhysical<64>(vm, classes[3] + bucket * 8);
+    for (size_t i = 0; i < entries.size(); ++i)
+      for (auto address = entries[i]; address;) {
+        Check(seen.size() < 1024 && seen.insert(address).second &&
+                  (contains(code.ranges, address, 24) ||
+                   contains(data.ranges, address, 24)),
+              "Invalid or repeated startup class hash entry");
+        const auto entry = ReadPhysical<3>(vm, address);
+        const auto type = uint32_t(entry[2]);
+        if ((type & 0x1FFFF) == 0x10 || (type & 0x1FFFF) == 0x20) {
+          allocation(address, 5 * 128, code_heap, code.ranges);
+          Check(entry[1] >= 16 && contains(data.ranges, entry[1] - 16, 16),
+                "Startup class name is outside its data heap");
+          const auto name_header = ReadPhysical<2>(vm, entry[1] - 16);
+          Check(name_header[0] == data_heap && name_header[1] >= 24 &&
+                    name_header[1] <= 64 && !(name_header[1] & 7) &&
+                    contains(data.ranges, entry[1] - 16, name_header[1]),
+                "Invalid startup class name allocation");
+          std::string name;
+          bool ended = false;
+          for (uint64_t offset = 0; offset < name_header[1] - 16 && !ended;
+               offset += 8) {
+            auto word = ReadPhysical<1>(vm, entry[1] + offset)[0];
+            for (unsigned byte = 0; byte < 8; ++byte, word >>= 8) {
+              if (!(word & 255)) {
+                ended = true;
+                break;
+              }
+              name.push_back(char(word));
+            }
+          }
+          const auto found = expected.find(name);
+          Check(ended && found != expected.end() && found->second == type &&
+                    CompilerAllocationSize(name.size() + 1) == name_header[1],
+                ("Unexpected, duplicated or mistyped startup class " + name).c_str());
+          uint64_t hash = 0;
+          for (unsigned char ch : name)
+            hash = std::rotl(hash, 1) + ch;
+          hash += (hash >> 16) + ((hash >> 15) & 1);
+          Check((hash & 1023) == bucket + i,
+                "Startup class is in the wrong hash bucket");
+          const auto block = ReadPhysical<80>(vm, address);
+          if (name == "COrder2D3")
+            Check(block[8] == 48, "Startup ODE state has the wrong size");
+          if (name == "CMass")
+            Check(block[8] == 104, "Startup ODE mass has the wrong size");
+          if (name == "CSpring")
+            Check(block[8] == 80, "Startup ODE spring has the wrong size");
+          if (name == "CMathODE")
+            Check(block[8] == 368, "Startup ODE record has the wrong size");
+          if (name == "CProgress")
+            Check(block[8] == 80, "Startup CProgress record has the wrong size");
+          if (name == "CHashAC" || name == "CAutoCompleteGlbls")
+            Check(block[8] == (name == "CHashAC" ? 32 : 232),
+                  "Startup AutoComplete record has the wrong size");
+          if (name == "CCmpGlbls")
+            Check(block[8] == 536, "Startup CCmpGlbls record has the wrong size");
+          if (name == "CCtrlBttnState")
+            Check(block[8] == 40, "Startup button state has the wrong size");
+          if (name == "CTemplateCSSlider" || name == "CTemplateCS")
+            Check(block[8] == (name == "CTemplateCSSlider" ? 32 : 56),
+                  "Startup slider template record has the wrong size");
+          if (name == "CTransformForm")
+            Check(block[8] == 72, "Startup transform form has the wrong size");
+          if (name == "CArcCompress")
+            Check(block[8] == 17, "Startup archive header has the wrong size");
+          if (name == "CFileBMP" || name == "CBGR24")
+            Check(block[8] == (name == "CFileBMP" ? 118 : 4),
+                  "Startup bitmap record has the wrong size");
+          if (name == "CArcEntry")
+            Check(block[8] == 16, "Startup archive entry has the wrong size");
+          if (name == "CArcCtrl")
+            Check(block[8] == 98456, "Startup archive control has the wrong size");
+          if (name == "CMBRPrt")
+            Check(block[8] == 16, "Startup partition entry has the wrong size");
+          if (name == "CMasterBoot")
+            Check(block[8] == 512, "Startup MBR record has the wrong size");
+          if (name == "CATARep")
+            Check(block[8] == 56, "Startup ATA report record has the wrong size");
+          if (name == "CMemE820")
+            Check(block[8] == 20, "Startup E820 record has the wrong size");
+          if (name == "CDocEntryBase")
+            Check(block[8] == 88, "Startup CDocEntryBase record has the wrong size");
+          if (name == "CEdFindText")
+            Check(block[8] == 304, "Startup find form has the wrong size");
+          if (name == "CEdLineGoTo")
+            Check(block[8] == 8, "Startup line form has the wrong size");
+          if (name == "CDocUndo")
+            Check(block[8] == 48, "Startup undo record has the wrong size");
+          if (name == "CDbgInfo")
+            Check(block[8] == 12, "Startup CDbgInfo record has the wrong size");
+          if (name == "CTaskStk")
+            Check(block[8] == sizeof(CTaskStk),
+                  "Startup CTaskStk record has the wrong size");
+          if (name == "CFunSegCache")
+            Check(block[8] == sizeof(CFunSegCache),
+                  "Startup CFunSegCache record has the wrong size");
+          if (name == "CMPCrash")
+            Check(block[8] == sizeof(CMPCrash),
+                  "Startup CMPCrash record has the wrong size");
+          if (name == "CDbgGlbls")
+            Check(block[8] == sizeof(CDbgGlbls),
+                  "Startup CDbgGlbls record has the wrong size");
+          if (name == "CBpt")
+            Check(block[8] == sizeof(CBpt), "Startup CBpt record has the wrong size");
+          if (name == "CSema")
+            Check(block[8] == sizeof(CSema), "Startup CSema record has the wrong size");
+          if (name == "CSoundEffectFrame")
+            Check(block[8] == 14,
+                  "Startup CSoundEffectFrame record has the wrong size");
+          if (name == "CSndWaveCtrl")
+            Check(block[8] == 72,
+                  "Startup CSndWaveCtrl record has the wrong size");
+          if (name == "CGodGlbls")
+            Check(block[8] == 65, "Startup CGodGlbls record has the wrong size");
+          if (name == "CMakeSongSettings")
+            Check(block[8] == 26, "Startup song settings record has the wrong size");
+          if (name == "CMeshTri")
+            Check(block[8] == 16, "Startup mesh triangle has the wrong size");
+          if (name == "CSpriteBase")
+            Check(block[8] == 1, "Startup sprite base has the wrong size");
+          if (name == "CSpritePt" || name == "CSpritePtStr")
+            Check(block[8] == 9, "Startup sprite point has the wrong size");
+          if (name == "CSpriteMeshU8s")
+            Check(block[8] == 9, "Startup mesh header has the wrong size");
+          if (name == "CSpritePtMeshU8s")
+            Check(block[8] == 21, "Startup shiftable mesh header has the wrong size");
+          Check(((block[10] >> 32) & 255) == 0,
+                "Startup class base has pointer stars");
+          for (uint64_t stars = 1; stars <= 4; ++stars) {
+            std::array<uint64_t, 16> companion{};
+            companion[2] = 0x10;
+            companion[8] = 8;
+            companion[10] = (stars << 32) | (10ULL << 40);
+            Check(std::equal(companion.begin(), companion.end(),
+                             block.begin() + stars * 16),
+                  "Startup class pointer companion differs");
+          }
+          expected.erase(found);
+          used += CompilerAllocationSize(5 * 128);
+        }
+        address = entry[0];
+      }
+  }
+  Check(expected.empty() && used == class_count * 656,
+        "Adam class usage differs from its owned class records");
+  std::cout << "Verified Adam startup class records " << class_count
+            << ", code heap bytes " << used << '\n';
+}

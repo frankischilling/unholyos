@@ -3567,10 +3567,18 @@ and field metadata. The wizard also inserts syntax highlighting markers.
 form fields to write their DolDoc commands. `EdInsTree` inserts the
 branch, indentation, and placeholder together before recalculating.
 `EdInsColor`, `EdInsPageSetting`, and `EdInsCursorMovement` use the
-reference palette, page settings, and coordinate expressions. The
-macro, button, check box, list, menu value, data, and hex editor
-forms still need to be ported. The original help is Terry A. Davis's
-`Doc/Widget.DD`.
+reference palette, page settings, and coordinate expressions.
+`EdInsMacroMenu` and `EdInsBttn` preserve the click macro and expression
+fields. `EdInsCheckBox`, `EdInsLst`, `EdInsData`, and `EdInsHexEd`
+insert quoted source for use in HolyC. The data type chooser uses
+`DocPopUpGet.cpp::PopUpPickDefineSubCpp`, which uses the same list
+alias handling as the reference `DocPopUp.HC`. The original help is
+Terry A. Davis's `Doc/Widget.DD`.
+
+With cursor saving enabled, TempleOS `DocFile.HC::DocSave` writes
+two trailing `CH_CURSOR` bytes after the quoted Check Box, List, Data,
+and Hex Edit examples. `DocFile.cpp::SaveDoc` writes one. The widget
+comparison uses `DOCF_NO_CURSOR` on both guests.
 
 `Ctrl+Shift+L` opens the Code Tools menu from Terry A. Davis's
 `Adam/DolDoc/DocCodeTools.HC`. The reindent command runs two HolyC lexer

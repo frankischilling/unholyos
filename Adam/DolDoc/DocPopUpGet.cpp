@@ -3,6 +3,7 @@
 
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" const char *PopUpDefine(const char *name);
 
 static char *PopUpPick(const char *dir, int64_t mode)
 {
@@ -30,6 +31,33 @@ extern "C" char *PopUpPickDirCpp(const char *dir)
 extern "C" char *DocPickNameCpp(bool directory)
 {
   return directory ? PopUpPickDirCpp(nullptr) : PopUpPickFileCpp(nullptr);
+}
+
+extern "C" int64_t PopUpPickLstCpp(const char *list)
+{
+  auto *doc=list?DocNewCpp(nullptr,nullptr):nullptr;
+  if (!doc)
+    return DOCM_CANCEL;
+  DocPrintCpp(doc,"$LTBLUE$",0,nullptr);
+  int64_t index=0;
+  while (*list) {
+    if (*list=='@') {
+      index--;
+      list++;
+    }
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(list),uint64_t(index++)};
+    DocPrintCpp(doc,"$MU,\"%s\",LE=%d$\n",2,args);
+    list+=StrLen(list)+1;
+  }
+  DocPrintCpp(doc,"\n$MU,\"CANCEL\",LE=DOCM_CANCEL$\n",0,nullptr);
+  const auto result=PopUpMenuCpp(doc,0);
+  DocDelCpp(doc);
+  return result;
+}
+
+extern "C" int64_t PopUpPickDefineSubCpp(const char *name)
+{
+  return PopUpPickLstCpp(PopUpDefine(name));
 }
 
 extern "C" char *PopUpGetStr2Cpp(const char *header, CTask *mem_task)

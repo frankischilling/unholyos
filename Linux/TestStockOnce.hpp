@@ -81,6 +81,8 @@ static CDesktopTest StockDesktopMode(std::string_view mode)
     return CDesktopTest::TourLinks;
   if (mode == "--doc-widget-content")
     return CDesktopTest::DocWidgetContent;
+  if (mode == "--doc-widget-controls")
+    return CDesktopTest::DocWidgetControls;
   if (mode == "--personal-menu")
     return CDesktopTest::PersonalMenu;
   if (mode == "--file-manager")

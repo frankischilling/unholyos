@@ -186,6 +186,7 @@ bool DocNativeSource(const char *filename);
 bool DocFileEd(int64_t type, const char *filename, const char *needle,
                int64_t *num, int64_t flags);
 extern "C" int64_t PopUpMenuCpp(CDoc *doc, int64_t dof_flags);
+extern "C" int64_t PopUpPickDefineSubCpp(const char *name);
 extern "C" bool PopUpOkCpp(const char *header, const char *footer);
 extern "C" bool PopUpCancelOkCpp(const char *header, const char *footer);
 extern "C" int64_t AdamFileCpp(const char *filename, uint8_t warn_ext);

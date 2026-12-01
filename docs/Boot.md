@@ -5680,6 +5680,26 @@ build/Linux/TestBoot --doc-widget-content-reference qemu-system-x86_64 \
 The harness boots `build/unholyos-test.iso` or the pinned DVD with
 QEMU 8.2.2, `pc`, `qemu64`, one CPU, 512 MiB, and CD boot.
 
+## DolDoc control widgets
+
+`test-doc-widget-controls` saves the output of the Macro, Menu Val,
+Bttn, Check Box, List, Data, and Hex Edit forms. It exercises a click
+macro, two click expressions, a list using `ST_COLORS`, an `I8` data
+format, and the default hex dimensions. The last four forms insert
+quoted DolDoc source. The harness sets `DOCF_NO_CURSOR` before
+`DocSave` to compare the widget text independently of the editor's
+saved cursor position.
+
+```sh
+make -j8 test-doc-widget-controls
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-doc-widget-controls
+build/Linux/TestBoot --doc-widget-controls-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/doc-widget-controls-reference
+```
+
+The harness boots `build/unholyos-test.iso` or the pinned DVD with
+QEMU 8.2.2, `pc`, `qemu64`, one CPU, 512 MiB, and CD boot.
+
 ## Extern conversion during ahead-of-time compilation
 
 `ExternImportOption.PRJ` enables `OPTf_EXTERNS_TO_IMPORTS` around both

@@ -1868,6 +1868,7 @@ int main(int argc, char **argv)
               << " --file-manager[-reference] qemu image.iso [capture-dir]\n"
               << " --tour-links[-reference] qemu image.iso [capture-dir]\n"
               << " --doc-widget-content[-reference] qemu image.iso [capture-dir]\n"
+              << " --doc-widget-controls[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-order[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-listing[-reference] qemu image.iso [capture-dir]\n"
