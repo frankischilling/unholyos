@@ -226,7 +226,7 @@ enum class CDesktopTest {
   CompilerForwardWarning, CompilerHeaderWarning, CompilerLocalWarning,
   CompilerParserWarning,
   ExternImportOption, ExternImportOptionJIT,
-  AOTDataHeap, AOTDataHeapInvalid, AOTHeapStaticInit, ArrayCast,
+  AOTDataHeap, AOTDataHeapInvalid, AOTHeapStaticInit, ArrayCast, MixedChain,
   NativeSourceMap, FileDiff
 };
 

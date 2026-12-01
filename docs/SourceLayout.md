@@ -359,6 +359,12 @@ dimension-based indexing and writes through the view. `ArrayCastProbe.HC`
 checks both address forms in source execution and in code compiled by
 `Cmp` and loaded by `Load` on UnholyOS and the pinned TempleOS DVD.
 
+`Compiler/AsmInit.cpp::CmpFillHash` supplies the signed and unsigned
+integer limits from `Kernel/KernelA.HH` as defines for both source
+execution and `Cmp`. The minimum signed values retain the reference's
+parenthesized negative expressions. The probe includes `KernelA.HH` when
+the compile environment needs those definitions, as in stock `Cmp`.
+
 The reference registers these primitives once in `AsmHashLoad` and
 stores their addresses in `cmp.internal_types`. The native compiler
 still initializes separate child hash tables on first use. The table
@@ -2438,6 +2444,11 @@ combined, and shifted recordings. The reference harness maps the three
 queue identifiers in `SndFileRef.HC` and includes the pinned `SndFile.HC`
 and `SndMath.HC` from byte-verified RAM files.
 
+The pinned `SndFile.HC` also ran in UnholyOS as source and as a loaded
+module. The test wrapper maps the queue identifiers and renames the
+entry point so the probe calls the archived writer. Both modes produced
+the six reference file hashes.
+
 `make test-snd-wave` compares HolyC source and guest-compiled module output
 with the pinned TempleOS results. The probe mixes square, sine, triangle,
 sawtooth, and seeded noise into 16-bit mono, 24-bit stereo, and 32-bit
@@ -2836,7 +2847,7 @@ index, scale and signed displacement. It folds the indexed expression
 tree without removing or duplicating evaluation of its dynamic operands.
 `BackLib.cpp` selects ModR/M, SIB, REX and displacement fields, including
 the special RBP, R13, RSP and R12 cases. Typed loads sign- or zero-extend
-narrow integers, and stores write only the destination width. Floating
+narrow integers, and ordinary stores write the destination width. Floating
 loads and stores retain the raw binary64 representation.
 
 `BackC.cpp` consumes these annotations for direct frame loads, stores,
@@ -2850,6 +2861,18 @@ For a class pointer directly updated inside an arrow expression,
 The prefix and postfix forms of both increment and decrement were checked
 for packed three-byte and 136-byte classes. Standalone updates and direct
 scalar and pointer-pointer dereferences retain their full stride.
+
+`OptPass4.cpp` also follows `Compiler/OptPass4.HC::OptPass4` when an
+assignment to a foldable address supplies the right operand of another
+assignment. The pinned compiler forwards that slot and applies any
+remaining integer or floating-point result conversion there.
+`BackC.cpp` writes the inner assignment first, then applies the
+conversion to the same slot, following `Compiler/OptPass789A.HC`.
+This can read and overwrite eight bytes at a narrow memory destination.
+The probe gives that destination eight bytes of backing storage and
+checks all of them. It also covers promoted narrow registers, folded
+fields and array elements, compound operations, direct globals and
+statics, plain indirect stores, and floating-point arithmetic.
 
 `OptPass5.cpp` selects sign-extended immediate, promoted register and simple
 64-bit frame-memory operands for integer addition, subtraction,

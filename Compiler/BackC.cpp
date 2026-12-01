@@ -25,6 +25,31 @@ static bool FrameAddress(const COptAddress &addr)
   return addr.valid && addr.base==NO_IC && addr.index==NO_IC;
 }
 
+static void EmitAssignResult(CCodeOut &out, const CIntermediateCode &node,
+                             const CIntermediateCode &target, bool frame)
+{
+  auto store = [&](CRawType type) {
+    if (target.local_reg)
+      out.LocalStore(target.local_reg);
+    else if (frame)
+      out.Memory(CMemOp::Store, type, 5, 16, 0, target.address.disp);
+    else
+      out.Store(type);
+  };
+  store(target.type);
+  if (node.type != target.type) {
+    // The result conversion reads and writes a full word in the reused slot.
+    if (!target.local_reg && TypeSize(target.type) < 8) {
+      if (frame)
+        out.Memory(CMemOp::Load, RT_I64, 5, 16, 0, target.address.disp);
+      else
+        out.Bytes(0x48, 0x8B, 0x02); // MOV RAX,[RDX]
+    }
+    out.Convert(target.type, node.type);
+    store(RT_I64);
+  }
+}
+
 static void StackScratch(CCodeOut &out,bool load,unsigned slot)
 {
   const bool short_disp=slot<16;
@@ -297,7 +322,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       else
         ICCompoundAssign(out,node,code[node.right],target.type,true,
                          stack_slots,target.local_reg);
-      out.LocalStore(target.local_reg);
+      EmitAssignResult(out,node,target,false);
       return true;
     }
     bool frame=FrameAddress(target.address);
@@ -326,12 +351,9 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
                            mode==IC_GLBL_ADDR || mode==IC_RBP,
                        stack_slots+!frame,0,frame?&target.address:nullptr);
     }
-    if (frame)
-      out.Memory(CMemOp::Store,target.type,5,16,0,target.address.disp);
-    else {
+    if (!frame)
       out.Bytes(0x5A); // POP RDX
-      out.Store(target.type);
-    }
+    EmitAssignResult(out,node,target,frame);
     return true;
   }
   if (op == IC_STR_CONST) {

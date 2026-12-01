@@ -671,6 +671,60 @@ inline void CCharacterGraphicsTest::RunPrograms()
     std::cout << "Cmp and Load matched extern conversion and local forward declarations\n";
     return;
   }
+  if (desktop == CDesktopTest::MixedChain) {
+    if (reference) {
+      cmd(R"(Cd("B:/");)");
+      wait_text("B:/>");
+      const auto source = fs::absolute("Linux/Fixtures/MixedChainProbe.HC");
+      upload(source, false, false);
+      cmd(R"(FileWrite("Chain.HC",cgprobe,)" + std::to_string(fs::file_size(source)) + ");");
+    } else
+      cmd(R"(Copy("::/MixedChainProbe.HC","Chain.HC");)");
+    cmd(R"(ExeFile2("Chain.HC");)");
+    constexpr uint64_t minus18 = 0xFFFFFFFFFFFFFFEE;
+    constexpr uint64_t minus19 = 0xFFFFFFFFFFFFFFED;
+    constexpr uint64_t three75 = 0x400E000000000002;
+    constexpr uint64_t negative19 = 0xC033000000000000;
+    // Each pair is the result followed by the bits in the inner destination.
+    constexpr uint64_t expected[]{
+        minus18, minus18, minus18, minus18,
+        3, three75, 3, three75, 3, three75, 3, 3, 3, 3,
+        minus18, minus18, 3, 3, negative19, negative19,
+        0x40EFFFA000000000, 0x40EFFFA000000000, 3, 3,
+        3, three75, minus18, minus18, 3, 3, minus18, minus18,
+        0x40EFFFA000000000, 0x40EFFFA000000000,
+        0xC031800000000000, minus19, 3, 3,
+        0xC032000000000000, minus19, minus18, minus18, 1, three75,
+    };
+    const auto size = std::to_string(sizeof(expected));
+    cmd("U64i *mc=CAlloc(" + size + R"(); "MC %X %X %X\n",mc,&mc,&mc;)");
+    const auto addr = addresses("MC ", {sizeof(expected), 8, 8}).front();
+    auto capture = [&](const char *filename) {
+      const auto file = dir / filename;
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(addr) + R"(,"size":)" + size +
+                 R"(,"filename":")" + file.string() + R"("}})");
+      auto bytes = FileRead(file);
+      Check(bytes.size() == sizeof(expected), "Incomplete chained assignment results");
+      for (size_t i = 0; i < std::size(expected); ++i)
+        if (ReadLE(bytes, i * 8, 8) != expected[i])
+          throw std::runtime_error(std::string(filename) +
+                                   " differs from TempleOS at word " + std::to_string(i));
+    };
+    cmd(R"("MJ %X\n",_MixedChainProbe(mc);)");
+    wait_text("MJ 2C");
+    capture("mixed-chain-source.bin");
+    cmd(R"("MB %X\n",Cmp("Chain.HC",,"Chain.BIN");)");
+    wait_text("MB 0");
+    cmd(R"hc(if(Load("Chain.BIN"))"ML %X\n",1;)hc");
+    wait_text("ML 1");
+    cmd("_extern _MixedChainProbe I64 MixedLoaded(U64 *out);");
+    cmd(R"("MA %X\n",MixedLoaded(mc);)");
+    wait_text("MA 2C");
+    capture("mixed-chain-module.bin");
+    std::cout << "Mixed chained assignments matched in source and loaded code\n";
+    return;
+  }
   if (desktop == CDesktopTest::ArrayCast) {
     if (reference) {
       cmd(R"(Cd("B:/");)");

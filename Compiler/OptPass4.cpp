@@ -80,6 +80,31 @@ static bool OptAddress(const CIntermediateCode *code,uint32_t root,
   return true;
 }
 
+static bool OptAssignAddress(const CIntermediateCode *code,
+                             const CIntermediateCode &target)
+{
+  if (target.local_reg)
+    return true;
+  const auto &addr = target.address;
+  if (!addr.valid)
+    return false;
+  // The reference's absolute-address path does not forward the result slot.
+  if (addr.base == NO_IC)
+    return true;
+  auto op = code[addr.base].code;
+  return op != IC_GLBL_ADDR && op != IC_DATA_ADDR && op != IC_IMM_I64;
+}
+
+static CRawType OptAssignType(CICode op, CRawType left, CRawType right)
+{
+  if (op == IC_ASSIGN)
+    return left == RT_F64 ? RT_F64 : RT_I64;
+  if (op == IC_SHL_EQU || op == IC_SHR_EQU ||
+      (IC_AND_EQU <= op && op <= IC_XOR_EQU))
+    return RT_I64;
+  return right;
+}
+
 void OptPass4(CIntermediateCode *code,uint32_t count)
 {
   bool safe=true;
@@ -98,5 +123,20 @@ void OptPass4(CIntermediateCode *code,uint32_t count)
     if (node.code==IC_DEREF && !node.local_reg && node.left<i &&
         TypeSize(node.type))
       OptAddress(code,node.left,node.address);
+  }
+  for (uint32_t i = 1; i < count; i++) {
+    const auto &use = code[i];
+    if (use.right != i - 1 || use.left >= i - 1 || use.locked)
+      continue;
+    auto &rhs = code[use.right];
+    if ((rhs.code != IC_ASSIGN && !ICIsCompoundAssign(rhs.code)) ||
+        rhs.left >= use.right || rhs.locked)
+      continue;
+    auto type = OptAssignType(use.code, code[use.left].type, rhs.type);
+    // OptPass4.HC forwards the assignment destination to the following
+    // RHS consumer. OptPass789A.HC writes the result conversion to that slot.
+    if ((type == RT_F64) != (rhs.type == RT_F64) &&
+        OptAssignAddress(code, code[rhs.left]))
+      rhs.type = type;
   }
 }
