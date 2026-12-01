@@ -11,7 +11,11 @@ The C++20 host tools build the RedSea image and check it against the kernel buil
 
 `make test` also builds `build/unholyos-startup-test.iso` with the original `StartOS.HC.Z`, compiler fixtures, and eleven TOSB module fixtures. The guest asks for `/StartOS.HC` through `FileRead` and reports the length and checksum of the expanded bytes. At 512 MiB, 3 GiB, and 4.5 GiB, the test scans the lexer fixtures, compiles and runs scalar HolyC expressions and functions, compiles and runs the original `Demo/Print.HC` from source, and runs the compiled modules from the RedSea DVD. `build/unholyos.iso` is the standard boot image.
 
-The GCC and Clang CI jobs each run `make -j4 --output-sync=target test`.
+The GCC and Clang workflows each build the shared images and test driver
+once, then run ten parallel shards. `Linux/TestPlan.cpp` reads the
+prerequisites of `make test` from GNU Make's database, so new tests join
+CI when they join the local suite. Each compiler's final check requires
+all its shards to succeed.
 The three startup memory sizes run as separate Make targets so a long boot
 can overlap other tests. To rerun the 512 MiB startup and guest-built ISO
 checks on their own, use `make test-boot-startup-512`.
