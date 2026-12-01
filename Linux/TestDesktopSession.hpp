@@ -7,7 +7,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
     const bool startup_prompt = desktop == CDesktopTest::SpriteCode ||
-                                desktop == CDesktopTest::PersonalMenu;
+                                desktop == CDesktopTest::PersonalMenu ||
+                                desktop == CDesktopTest::DocPlainToggle;
     std::this_thread::sleep_for(
         startup_prompt || desktop == CDesktopTest::HostDisc ||
                 desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||

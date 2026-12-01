@@ -40,6 +40,8 @@ extern "C" void DocKeyDescriptionCpp(int64_t ch, int64_t sc)
     desc = shift ? "Edit/GoTo matching brace" : "Edit/GoTo matching bracket";
   else if (!shift && ch == CH_CTRLR)
     desc = "Cmd /Sprite Graphic Resource";
+  else if (ctrl && ch == CH_CTRLT)
+    desc = shift ? "Edit/Single Entry Toggle Plain Text" : "Edit/Toggle Plain Text Display";
   else if (!shift && ch == CH_CTRLV)
     desc = "Edit/Paste Clip";
   else if (!shift && ch == CH_CTRLX)
