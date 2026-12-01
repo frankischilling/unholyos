@@ -1498,11 +1498,13 @@ inline void CCharacterGraphicsTest::RunPrograms()
         file_editor();
       auto accept_timer = [&](const char *capture_name) {
         wait_text("a random num from a timer.");
-        const auto screen = visible(wait_text("Latch:"));
-        const auto button = screen.rfind("OKAY");
-        Check(button != screen.find("OKAY"), "Missing timer OKAY button");
+        const auto screen = visible(wait([&](const Cells &cells) {
+          const auto text = visible(cells);
+          return text.find("Latch:") != std::string::npos &&
+                 text.find("OKAY") != text.rfind("OKAY");
+        }, "Timer dialog did not show its latch and OKAY button"));
         snapshot(capture_name);
-        click_cell(button, mouse);
+        click_cell(screen.rfind("OKAY"), mouse);
       };
       if (god_input)
         accept_timer("god-input-timer");
