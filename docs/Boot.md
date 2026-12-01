@@ -4024,7 +4024,7 @@ Existing string, allocation, square-root, and definition-list functions
 also run. Full `CmpFillTables`, intermediate-code tables, and complete
 compiler parity remain outside this evidence.
 
-Native `BootVariadicReport` uses the existing `FileWriteProbe.BIN` RAM
+Native `BootSourceModuleReport` uses the existing `FileWriteProbe.BIN` RAM
 drive setup, executes the common source, calls `Cmp`, then loads and
 executes its output. The driver requires one source and one module
 completion with `checks 1`, their full traces, and the expected startup
@@ -4265,7 +4265,7 @@ Both loaded modules produced the same trace with `phase 1`. The source
 phase checks the current functions against their JIT `CHashFun` records.
 The module phase requires their raw export addresses inside the loaded
 module payload and distinct from the retained JIT addresses, establishing
-execution of the generated module. `BootVariadicReport` runs the source,
+execution of the generated module. `BootSourceModuleReport` runs the source,
 calls `Cmp`, and loads its output after the existing `FileWriteProbe.BIN`
 RAM-drive setup. The host requires the full source and module traces, one
 completion with `checks 1`

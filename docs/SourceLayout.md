@@ -3931,6 +3931,8 @@ still requires all its imports before publishing dispatch targets.
 Shared source/module probe execution
 in `Linux/BootProbe.cpp` avoids duplicating the same compile-and-load
 code within this limited boot image.
+The boot test builds each HolyC `Cmp` command from its input and output
+paths. The test kernel stores the format once for all source/module pairs.
 
 Separating Adam also requires changing the compiler's eager typed
 metadata registration. Seven current data imports belong to Adam in

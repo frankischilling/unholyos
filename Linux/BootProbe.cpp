@@ -632,13 +632,6 @@ static void BootGridReport(const CDrv &dv)
   SerialPutS("UnholyOS: Grid restored the cursor and mouse grid\r\n");
 }
 
-static void BootFunctionPtrReport(const CDrv &dvd, CTask &task)
-{
-  BootVariadicReport(
-      dvd, task, "/FunctionPtrProbe.HC", "/FunctionPtrProbe.BIN.Z",
-      "Cmp(\"::/FunctionPtrProbe.HC\",,\"B:/FunctionPtrProbe.BIN.Z\");");
-}
-
 static void BootTryReport(const CDrv &dvd, CTask &task)
 {
   if (!BootFileProgramReport(dvd, "/TryProbe.HC").okay)
@@ -1731,26 +1724,18 @@ void BootProbe()
                     "UnholyOS: compiler runtime probe ");
     BootProbeReport(*adam_task->cur_dv, *adam_task, "/FileWriteProbe.BIN",
                     "FileWriteProbeResult", "UnholyOS: write probe ");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/D3VectorProbe.HC",
-                       "/D3VectorProbe.BIN.Z",
-                       "Cmp(\"::/D3VectorProbe.HC\",,\"B:/D3VectorProbe.BIN.Z\");");
-    BootVariadicReport(
-        *adam_task->cur_dv, *adam_task, "/InternalTypesProbe.HC",
-        "/InternalTypesProbe.BIN.Z",
-        "Cmp(\"::/InternalTypesProbe.HC\",,\"B:/InternalTypesProbe.BIN.Z\");");
-    BootVariadicReport(
-        *adam_task->cur_dv, *adam_task, "/FunctionRecordsProbe.HC",
-        "/FunctionRecordsProbe.BIN.Z",
-        "Cmp(\"::/FunctionRecordsProbe.HC\",,\"B:/FunctionRecordsProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/ParameterSeparatorProbe.HC",
-                       "/ParameterSeparatorProbe.BIN.Z",
-                       "Cmp(\"::/ParameterSeparatorProbe.HC\",,\"B:/ParameterSeparatorProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/VarInitStringProbe.HC",
-                       "/VarInitStringProbe.BIN.Z",
-                       "Cmp(\"::/VarInitStringProbe.HC\",,\"B:/VarInitStringProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/VarInitRuntimeProbe.HC",
-                       "/VarInitRuntimeProbe.BIN.Z",
-                       "Cmp(\"::/VarInitRuntimeProbe.HC\",,\"B:/VarInitRuntimeProbe.BIN.Z\");");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/D3VectorProbe.HC",
+                           "/D3VectorProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/InternalTypesProbe.HC",
+                           "/InternalTypesProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/FunctionRecordsProbe.HC",
+                           "/FunctionRecordsProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/ParameterSeparatorProbe.HC",
+                           "/ParameterSeparatorProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/VarInitStringProbe.HC",
+                           "/VarInitStringProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/VarInitRuntimeProbe.HC",
+                           "/VarInitRuntimeProbe.BIN.Z");
     if (HashFind("VarInitStringCheck", adam_task->hash_table, HTT_EXPORT_SYS_SYM) &&
         HashFind("var_init_rows", adam_task->hash_table, HTT_EXPORT_SYS_SYM))
       SerialPutS("UnholyOS: AOT default exports\r\n");
@@ -1761,18 +1746,15 @@ void BootProbe()
                          "::/LateImportConsumer.BIN",
                          "B:/LateImportConsumer.BIN",
                          "UnholyOS: LoadPass2 input bytes verified\r\n");
-    BootVariadicReport(
-        *adam_task->cur_dv, *adam_task, "/AssertWarningProbe.HC",
-        "/AssertWarningProbe.BIN.Z",
-        "Cmp(\"::/AssertWarningProbe.HC\",,\"B:/AssertWarningProbe.BIN.Z\");");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/AssertWarningProbe.HC",
+                           "/AssertWarningProbe.BIN.Z");
     BootFileProgramReport(*adam_task->cur_dv, "/MemberMetaProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/MemSetProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/ClassMeta.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/ClassReportProbe.HC");
     BootClassRecordsReport(*adam_task->cur_dv);
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/LastClassProbe.HC",
-                       "/LastClassProbe.BIN.Z",
-                       "Cmp(\"::/LastClassProbe.HC\",,\"B:/LastClassProbe.BIN.Z\");");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/LastClassProbe.HC",
+                           "/LastClassProbe.BIN.Z");
     BootCmpReport(*adam_task->cur_dv, *adam_task);
     BootImportReport(*adam_task->cur_dv, *adam_task);
     BootAsmReport(*adam_task->cur_dv, *adam_task);
@@ -1790,13 +1772,12 @@ void BootProbe()
     BootRasterReport(*adam_task->cur_dv);
     BootFileProgramReport(*adam_task->cur_dv, "/CursorProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/CursorExcept.HC");
-    BootFunctionPtrReport(*adam_task->cur_dv, *adam_task);
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/VariadicProbe.HC",
-                       "/VariadicProbe.BIN.Z",
-                       "Cmp(\"::/VariadicProbe.HC\",,\"B:/VariadicProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/VariadicPtrProbe.HC",
-                       "/VariadicPtrProbe.BIN.Z",
-                       "Cmp(\"::/VariadicPtrProbe.HC\",,\"B:/VariadicPtrProbe.BIN.Z\");");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/FunctionPtrProbe.HC",
+                           "/FunctionPtrProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/VariadicProbe.HC",
+                           "/VariadicProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/VariadicPtrProbe.HC",
+                           "/VariadicPtrProbe.BIN.Z");
     BootGridReport(*adam_task->cur_dv);
     BootFileProgramReport(*adam_task->cur_dv, "/DocFrame.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/DocButton.HC");
@@ -1804,68 +1785,42 @@ void BootProbe()
     BootFileProgramReport(*adam_task->cur_dv, "/DirContextProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/FileStreamProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/FileCopyProbe.HC");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/Doc/QueueProbe.HC",
-                       "/QueueProbe.BIN.Z",
-                       "Cmp(\"::/Doc/QueueProbe.HC\",,\"B:/QueueProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/MathHelpersProbe.HC",
-                       "/MathHelpersProbe.BIN.Z",
-                       "Cmp(\"::/MathHelpersProbe.HC\",,\"B:/MathHelpersProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/MusicPrecision.HC",
-                       "/MusicPrecision.BIN.Z",
-                       "Cmp(\"::/MusicPrecision.HC\",,\"B:/MusicPrecision.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/WaveformProbe.HC",
-                       "/WaveformProbe.BIN.Z",
-                       "Cmp(\"::/WaveformProbe.HC\",,\"B:/WaveformProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/SndWaveProbe.HC",
-                       "/SndWaveProbe.BIN.Z",
-                       "Cmp(\"::/SndWaveProbe.HC\",,\"B:/SndWaveProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/SndFileProbe.HC",
-                       "/SndFileProbe.BIN.Z",
-                       "Cmp(\"::/SndFileProbe.HC\",,\"B:/SndFileProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/SoundEffectsProbe.HC",
-                       "/SoundEffectsProbe.BIN.Z",
-                       "Cmp(\"::/SoundEffectsProbe.HC\",,\"B:/SoundEffectsProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/FramePtrProbe.HC",
-                       "/FramePtrProbe.BIN.Z",
-                       "Cmp(\"::/FramePtrProbe.HC\",,\"B:/FramePtrProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/ProcessorIntrinsicProbe.HC",
-                       "/ProcessorIntrinsicProbe.BIN.Z",
-                       "Cmp(\"::/ProcessorIntrinsicProbe.HC\",,\"B:/ProcessorIntrinsicProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/ScalarDerefProbe.HC",
-                       "/ScalarDerefProbe.BIN.Z",
-                       "Cmp(\"::/ScalarDerefProbe.HC\",,\"B:/ScalarDerefProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task, "/AggregateScalarProbe.HC",
-                       "/AggregateScalarProbe.BIN.Z",
-                       "Cmp(\"::/AggregateScalarProbe.HC\",,\"B:/AggregateScalarProbe.BIN.Z\");");
-    BootVariadicReport(
-        *adam_task->cur_dv, *adam_task, "/StrScanProbe.HC",
-        "/StrScanProbe.BIN.Z",
-        "Cmp(\"::/StrScanProbe.HC\",,\"B:/StrScanProbe.BIN.Z\");");
-    BootVariadicReport(
-        *adam_task->cur_dv, *adam_task, "/DocScanProbe.HC",
-        "/DocScanProbe.BIN.Z",
-        "Cmp(\"::/DocScanProbe.HC\",,\"B:/DocScanProbe.BIN.Z\");");
-    BootVariadicReport(*adam_task->cur_dv, *adam_task,
-                       "/StringUtilitiesProbe.HC",
-                       "/StringUtilitiesProbe.BIN.Z",
-                       "Cmp(\"::/StringUtilitiesProbe.HC\",,\"B:/"
-                       "StringUtilitiesProbe.BIN.Z\");");
-    BootVariadicReport(
-        *adam_task->cur_dv, *adam_task, "/StrPrintFlagsProbe.HC",
-        "/StrPrintFlagsProbe.BIN.Z",
-        "Cmp(\"::/StrPrintFlagsProbe.HC\",,\"B:/StrPrintFlagsProbe.BIN.Z\");");
-    BootVariadicReport(
-        *adam_task->cur_dv, *adam_task, "/FloatScanProbe.HC",
-        "/FloatScanProbe.BIN.Z",
-        "Cmp(\"::/FloatScanProbe.HC\",,\"B:/FloatScanProbe.BIN.Z\");");
-    BootVariadicReport(
-        *adam_task->cur_dv, *adam_task, "/DateScanProbe.HC",
-        "/DateScanProbe.BIN.Z",
-        "Cmp(\"::/DateScanProbe.HC\",,\"B:/DateScanProbe.BIN.Z\");");
-    BootVariadicReport(
-        *adam_task->cur_dv, *adam_task, "/StringCompareProbe.HC",
-        "/StringCompareProbe.BIN.Z",
-        "Cmp(\"::/StringCompareProbe.HC\",,\"B:/StringCompareProbe.BIN.Z\");");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/Doc/QueueProbe.HC",
+                           "/QueueProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/MathHelpersProbe.HC",
+                           "/MathHelpersProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/MusicPrecision.HC",
+                           "/MusicPrecision.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/WaveformProbe.HC",
+                           "/WaveformProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/SndWaveProbe.HC",
+                           "/SndWaveProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/SndFileProbe.HC",
+                           "/SndFileProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/SoundEffectsProbe.HC",
+                           "/SoundEffectsProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/FramePtrProbe.HC",
+                           "/FramePtrProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/ProcessorIntrinsicProbe.HC",
+                           "/ProcessorIntrinsicProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/ScalarDerefProbe.HC",
+                           "/ScalarDerefProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/AggregateScalarProbe.HC",
+                           "/AggregateScalarProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/StrScanProbe.HC",
+                           "/StrScanProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/DocScanProbe.HC",
+                           "/DocScanProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/StringUtilitiesProbe.HC",
+                           "/StringUtilitiesProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/StrPrintFlagsProbe.HC",
+                           "/StrPrintFlagsProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/FloatScanProbe.HC",
+                           "/FloatScanProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/DateScanProbe.HC",
+                           "/DateScanProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/StringCompareProbe.HC",
+                           "/StringCompareProbe.BIN.Z");
     if (BootFileProgramReport(*adam_task->cur_dv, "/FifoProbe.HC").okay) {
       auto *fun = reinterpret_cast<CHashFun *>(
           HashFind("FifoProbe", adam_task->hash_table, HTT_FUN));
