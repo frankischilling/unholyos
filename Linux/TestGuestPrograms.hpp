@@ -1,5 +1,7 @@
 #pragma once
 
+#include <tuple>
+
 inline void CCharacterGraphicsTest::RunPrograms()
 {
   if (music_demo) {
@@ -214,6 +216,30 @@ inline void CCharacterGraphicsTest::RunPrograms()
     CheckSpriteFrames(FileRead(file), 4096, expected);
     cmd("Free(sprite_code_report);");
     std::cout << "Ran the original SpriteText.HC demo\n";
+    if (reference)
+      upload("Linux/Fixtures/SpriteParseProbe.HC", true);
+    else
+      cmd(R"hc(DocClear(,1);ExeFile2("::/SpriteParseProbe.HC");0;)hc");
+    const auto data = addresses("PARSEBUF ", {1, 1, 8});
+    const auto parsed = visible(wait_text("SPPARSE "));
+    const uint64_t first = std::stoull(parsed.substr(parsed.find("SPPARSE ") + 11));
+    const auto second = ReadPhysical<1>(vm, data[2])[0];
+    for (const auto &[ptr, size, name, expected_hash] :
+         {std::tuple{data[0], first, "sprite-parsed.bin", 0x06CF0A91u},
+          std::tuple{data[1], second, "sprite-reparsed.bin", 0x195AF1ECu}}) {
+      Check(size == 629 && in_memory(ptr, size),
+            "Invalid parsed sprite extent");
+      const auto capture = dir / name;
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(ptr) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + capture.string() + R"("}})");
+      CheckSpriteFrames(FileRead(capture), size, std::span(&expected_hash, 1));
+    }
+    Check(parsed.find("SPPARSE 3F ") != std::string::npos,
+          ("Sprite parse or recovery differed\n" + parsed).c_str());
+    cmd("Free(sprite_parse_body);");
+    cmd("Free(sprite_parse_again);");
+    std::cout << "Parsed sprite code, round-tripped it, and recovered from an error\n";
     return;
   }
   if (desktop == CDesktopTest::GrabMouse) {

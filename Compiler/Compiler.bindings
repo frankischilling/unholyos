@@ -50,6 +50,7 @@ export EdCodeToolsHC EdCodeTools
 export CtrlSliderGetHC CtrlSliderGet
 export TemplateCtrlSliderHC TemplateCtrlSlider
 export EdCodeToolsCpp __unholyos_sysv.EdCodeToolsCpp
+export Code2SpriteHC Code2Sprite
 
 import native AdamErrCpp __unholyos_sysv.AdamErrCpp
 import native DefineLstLoadCpp __unholyos_sysv.DefineLstLoadCpp
@@ -88,6 +89,11 @@ import native PutFileLinkCpp __unholyos_sysv.PutFileLinkCpp
 import native PutS __unholyos_sysv.PutS
 import native RaiseHolyC __unholyos_sysv.RaiseHolyC
 import native StrCmpCpp __unholyos_sysv.StrCmpCpp
+import native CallHolyC1Checked __unholyos_sysv.CallHolyC1Checked
+import native F64FromI64 __unholyos_sysv.F64FromI64
+import native F64MulBits __unholyos_sysv.F64MulBits
+import native F64ToI64 __unholyos_sysv.F64ToI64
+import native Str2ColorU32Cpp __unholyos_sysv.Str2ColorU32Cpp
 import native StrPrintJoin __unholyos_sysv.StrPrintJoin
 import native SysSymImportsResolveCpp __unholyos_sysv.SysSymImportsResolveCpp
 import native _Z10ExeCmdLineR8CCmpCtrlRm __unholyos_sysv.ExeCmdLine

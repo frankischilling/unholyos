@@ -1254,6 +1254,26 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
     throw std::runtime_error(message.str());
   }
   uint64_t used = (19 + 17) * 512 - 48;
+  const auto sprite_hash = ReadPhysical<1>(vm, graphics + 80)[0];
+  used += VerifyCompilerAllocation(vm, sprite_hash, owner, sizeof(CHashTable));
+  const auto sprite_table = ReadPhysical<4>(vm, sprite_hash);
+  Check(!sprite_table[0] && sprite_table[1] == 511, "Invalid sprite code hash table");
+  used += VerifyCompilerAllocation(vm, sprite_table[3], owner, 512 * sizeof(uint64_t));
+  uint32_t sprite_types = 0;
+  for (auto bucket : ReadPhysical<512>(vm, sprite_table[3])) {
+    for (auto entry = bucket; entry;) {
+      used += VerifyCompilerAllocation(vm, entry, owner, sizeof(CHashGeneric));
+      const auto code = ReadPhysical<6>(vm, entry);
+      Check(uint32_t(code[2]) == 1 && code[3] < 30 &&
+                !(sprite_types & (uint32_t{1} << code[3])),
+            "Invalid sprite code hash entry");
+      sprite_types |= uint32_t{1} << code[3];
+      used += VerifyCompilerAllocation(vm, code[1], owner,
+                                       ReadGuestName(vm, code[1]).size() + 1);
+      entry = code[0];
+    }
+  }
+  Check(sprite_types == (uint32_t{1} << 30) - 1, "Missing sprite code hash entries");
   for (size_t i=0;i<2;i++)
     used+=VerifyCompilerAllocation(vm,contexts[i],owner,256*sizeof(uint64_t));
   Check(contexts[0]!=contexts[1] &&

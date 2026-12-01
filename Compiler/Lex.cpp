@@ -1,5 +1,6 @@
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "CompilerA.hpp"
+#include "Lex.hpp"
 
 extern "C" uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
 
@@ -416,75 +417,6 @@ static int64_t LexCharConst(CCmpCtrl &cc)
   cc.cur_i64 = static_cast<int64_t>(value);
   return LexEnd(cc, TK_CHAR_CONST);
 }
-
-class CLexBuffer
-{
-public:
-  CLexBuffer() = default;
-  CLexBuffer(const CLexBuffer &) = delete;
-  CLexBuffer &operator=(const CLexBuffer &) = delete;
-
-  ~CLexBuffer()
-  {
-    Free(data);
-  }
-
-  bool Append(const char *bytes, size_t count)
-  {
-    if (!count)
-      return true;
-    if (count > SIZE_MAX - size)
-      return false;
-    if (size + count > capacity) {
-      size_t next = capacity ? capacity : STR_LEN;
-      while (next < size + count) {
-        if (next > SIZE_MAX / 2)
-          return false;
-        next *= 2;
-      }
-      auto *larger =
-          reinterpret_cast<char *>(MAlloc(next, CurrentTask()->data_heap));
-      if (!larger)
-        return false;
-      MemCpy(larger, data, size);
-      Free(data);
-      data = larger;
-      capacity = next;
-    }
-    MemCpy(data + size, bytes, count);
-    size += count;
-    return true;
-  }
-
-  bool Put(char ch)
-  {
-    return Append(&ch, 1);
-  }
-
-  size_t Size() const
-  {
-    return size;
-  }
-
-  char *TakeString()
-  {
-    if (size != capacity) {
-      auto *result =
-          reinterpret_cast<char *>(MAlloc(size, CurrentTask()->data_heap));
-      if (result)
-        MemCpy(result, data, size);
-      return result;
-    }
-    auto *result = data;
-    data = nullptr;
-    size = capacity = 0;
-    return result;
-  }
-
-private:
-  char *data = nullptr;
-  size_t size = 0, capacity = 0;
-};
 
 static int64_t LexString(CCmpCtrl &cc)
 {

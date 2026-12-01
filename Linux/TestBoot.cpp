@@ -275,6 +275,9 @@ int main(int argc, char **argv)
       if (!reference && sprite_code)
         VerifyHostModuleMedia(argv[3], "Demo/Graphics/SpriteText.HC",
                               "SpriteText.HC", "Demo/Graphics");
+      if (!reference && sprite_code)
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteParseProbe.HC",
+                              "SpriteParseProbe.HC");
       if (!reference && geometry)
         VerifyHostModuleMedia(argv[3], "Demo/Graphics/Extents.HC", "Extents.HC",
                               "Demo/Graphics");

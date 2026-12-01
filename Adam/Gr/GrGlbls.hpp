@@ -3,6 +3,7 @@
 #include "../../Kernel/KernelA.hpp"
 
 constexpr unsigned GR_PEN_BRUSHES_NUM = 64, GR_SCRN_ZOOM_MAX = 8;
+constexpr uint32_t SPHT_ELEM_CODE = 1;
 
 struct [[gnu::packed]] CGrGlbls
 {

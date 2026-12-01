@@ -1436,8 +1436,17 @@ attachment. Scrolling tags and the sprite editor remain pending.
 `Gr.HH`, including the 16-byte queue prefix and the overlaid element
 records. `SpriteNew.cpp` exposes the queued-element size and summary.
 `SpriteCode.cpp` writes the text form used by the sprite editor.
-`Sprite2Code` validates the packed stream before it writes. The
-`Code2Sprite` parser remains pending.
+`Sprite2Code` validates the packed stream before it writes.
+`SpriteCodeParse.cpp` translates `Code2Sprite` and `Code2SpriteElem` from
+`SpriteCode.HC`. `GrInitB.cpp` builds the private 512-bucket name table from
+the reference list. The parser uses the HolyC expression compiler for
+coordinates and reads bitmap and polypoint payloads through the DolDoc lexer.
+After a syntax error, it reports the location, returns null, and clears
+the optional size.
+It rejects an underfilled bitmap before packing it. The reference packer
+copies the full extent declared in the header even when the source supplies
+fewer pixels. The host bootstrap puts the parser in the loaded compiler
+module to fit below the DVD loader. The sprite editor itself remains pending.
 
 ## Directory listing
 
