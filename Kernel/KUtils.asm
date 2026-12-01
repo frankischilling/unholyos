@@ -223,6 +223,7 @@ GLOBAL CurSongTaskHC
 GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
 GLOBAL SpawnHC,TaskValidateHC,SuspendHC,IsSuspendedHC,TaskQueInsHC,TaskQueRemHC
 GLOBAL KillHC,TaskKillDyingHC
+GLOBAL BirthWaitHC,DeathWaitHC
 GLOBAL SingleUserHC,IsSingleUserHC,RebootHC
 GLOBAL ProgressBarsRstHC
 GLOBAL JobDelHC,TaskRstAwaitingMsgHC,TaskExeHC,TaskTextHC
@@ -301,6 +302,7 @@ GLOBAL ScanCharHC,ScanKeyHC,GetKeyHC,GetCharHC
 EXTERN CPUStructInitCpp,TaskInitCpp
 EXTERN SpawnCpp,TaskValidateCpp,SuspendCpp,IsSuspendedCpp,TaskQueInsCpp,TaskQueRemCpp
 EXTERN KillCpp,TaskKillDying
+EXTERN BirthWaitCpp,DeathWaitCpp
 EXTERN SingleUserCpp,IsSingleUserCpp,RebootCpp
 EXTERN ProgressBarsRstCpp
 EXTERN JobDelCpp,TaskRstAwaitingMsgCpp,TaskExeCpp,TaskTextCpp
@@ -587,6 +589,8 @@ BITS 64
 HOLYC_CPP CPUStructInit,CPUStructInitCpp,3
 HOLYC_CPP TaskInit,TaskInitCpp,2
 HOLYC_CPP TaskValidateHC,TaskValidateCpp,1
+HOLYC_CPP BirthWaitHC,BirthWaitCpp,2
+HOLYC_CPP DeathWaitHC,DeathWaitCpp,2
 HOLYC_CPP KillHC,KillCpp,3
 HOLYC_CPP SuspendHC,SuspendCpp,2
 HOLYC_CPP IsSuspendedHC,IsSuspendedCpp,1

@@ -276,9 +276,8 @@ extern "C" uint64_t AutoCompleteCpp(uint8_t val)
         WinToTopCpp(ac.task, true);
     }
   } else if (running) {
-    KillTask(task, false);
-    while (ac.task == task && TaskValidateCpp(task))
-      _YIELD();
+    KillTask(task);
+    DeathWaitCpp(&ac.task);
   }
   return old_val;
 }

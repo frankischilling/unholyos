@@ -1303,6 +1303,7 @@ int main(int argc, char **argv)
        mode == "--doc-callbacks" || mode == "--doc-callbacks-reference" ||
        mode == "--doc-callbacks-aot" ||
        mode == "--task-output" || mode == "--task-output-reference" ||
+       mode == "--task-wait" || mode == "--task-wait-reference" ||
        std::string_view(argv[1]) == "--cluster-entry" ||
        std::string_view(argv[1]) == "--cluster-entry-reference" ||
        std::string_view(argv[1]) == "--disk-cache" ||
@@ -1419,7 +1420,8 @@ int main(int argc, char **argv)
                               file_backed_redsea_probe || nested_redsea_probe || optical_image_probe || optimizer_probe || register_allocation_probe || address_fold_probe || backend_probe || divide_fault || uasm_probe || adam_math_probe || adam_mem_probe || adam_task_probe;
     std::span<const CTextProbe> text_probes;
     const bool doc_callbacks=mode.starts_with("--doc-callbacks");
-    const bool task_output=mode.starts_with("--task-output");
+    const CTextProbe *task_probe=mode.starts_with("--task-output") ? &task_output_probe :
+                                 mode.starts_with("--task-wait") ? &task_wait_probe : nullptr;
     if (math)
       text_probes = math_probes;
     else if (music_precision)
@@ -1507,8 +1509,8 @@ int main(int argc, char **argv)
     else if (doc_callbacks)
       text_probes = std::span(mode.starts_with("--doc-callbacks-aot")
                                  ? &doc_callbacks_aot_probe : &doc_callbacks_probe,1);
-    else if (task_output)
-      text_probes=std::span(&task_output_probe,1);
+    else if (task_probe)
+      text_probes=std::span(task_probe,1);
     else if (cluster_entry_probe)
       text_probes = cluster_entry_probes;
     else if (disk_cache_probe)
@@ -1548,9 +1550,9 @@ int main(int argc, char **argv)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocCallbacksBuild.HC",
                               "DocCallbacksBuild.HC");
       }
-      if (task_output && !reference)
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/TaskOutputProbe.HC",
-                              "TaskOutputProbe.HC");
+      if (task_probe && !reference)
+        VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures")+task_probe->source,
+                              task_probe->source+1);
       if (character && !reference)
         VerifyHostModuleMedia(argv[3],"Linux/Fixtures/CharPanObserver.HC",
                               "CharPanObserver.HC");
@@ -1642,7 +1644,7 @@ int main(int argc, char **argv)
       vm.Connect();
       if (!text_probes.empty() && !reference && !bit_field_probe &&
           !function_records_layout_probe && !memory_dump_probe && !doc_song &&
-          !doc_callbacks && !task_output) {
+          !doc_callbacks && !task_probe) {
         auto output = assert_warning
                           ? vm.WaitSerial(dir / "serial.log",
                                           "UnholyOS: finished "
