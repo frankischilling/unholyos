@@ -263,7 +263,7 @@ void DocNewHC(), DocRstHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC(),
 void DocReadHC(), DocTypeHC(), TypeHC(), Doc2TXTHC(), ToTXTHC(), ToDolDocHC();
 void KeyMapHC(),TipOfDayHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
-void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineDownHC();
+void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineUpHC(), EdLineDownHC();
 void EdCurU8HC(), EdCursorLeftHC(), EdCursorRightHC(), EdFindNextHC(), EdSelAllHC();
 void EdFindPairedHC(), EdGoToFunHC(), EdSelFunHC(), EdReplaceHC();
 void SysMacroStripKeyHC(), SysMacro2StrHC(), PlaySysMacroHC(), EdInsCapturedMacroHC(),
@@ -1357,6 +1357,7 @@ bool LoadKernel(CTask &task)
       {"ClipCopy", reinterpret_cast<uintptr_t>(ClipCopyHC)},
       {"ClipCut", reinterpret_cast<uintptr_t>(ClipCutHC)},
       {"ClipPaste", reinterpret_cast<uintptr_t>(ClipPasteHC)},
+      {"EdLineUp", reinterpret_cast<uintptr_t>(EdLineUpHC)},
       {"EdLineDown", reinterpret_cast<uintptr_t>(EdLineDownHC)},
       {"SysMacroStripKey", reinterpret_cast<uintptr_t>(SysMacroStripKeyHC)},
       {"SysMacro2Str", reinterpret_cast<uintptr_t>(SysMacro2StrHC)},

@@ -16,8 +16,16 @@ static void GrFreePenBrushes()
   }
 }
 
-static bool GrSetUpTables()
+static bool GrSetUpTables(int64_t *to_8_bits,int64_t *to_8_colors)
 {
+  for (unsigned i=0;i<256;i++) {
+    uint64_t mask=0;
+    for (unsigned bit=0;bit<8;bit++)
+      if (i&(1U<<bit))
+        mask|=0xFFULL<<(8*bit);
+    to_8_bits[i]=mask;
+    to_8_colors[i]=0x0101010101010101ULL*i;
+  }
   for (int64_t i = 0; i < GR_PEN_BRUSHES_NUM; i++) {
     auto *pen = gr.pen_brushes[i] = DCNewCpp(i, i, nullptr, false);
     auto *collision = gr.collision_pen_brushes[i] =
@@ -124,6 +132,8 @@ bool GrInit2()
   PaletteSetStdCpp();
   GrPaletteIndicesSet();
 
+  auto *to_8_bits=reinterpret_cast<int64_t *>(MAllocCpp(256*sizeof(int64_t),nullptr));
+  auto *to_8_colors=reinterpret_cast<int64_t *>(MAllocCpp(256*sizeof(int64_t),nullptr));
   auto *text_base = reinterpret_cast<uint32_t *>(
       CAllocCpp(TEXT_COLS * TEXT_ROWS * sizeof(uint32_t), nullptr));
   auto *vga_text_cache = reinterpret_cast<uint16_t *>(
@@ -133,22 +143,27 @@ bool GrInit2()
   auto *win_uncovered_bitmap =
       reinterpret_cast<uint16_t *>(CAllocCpp(0x10000 / 8, nullptr));
   CDC *dc[6]{};
-  bool okay = text_base && vga_text_cache && win_z_buf && win_uncovered_bitmap;
+  bool okay = to_8_bits && to_8_colors && text_base && vga_text_cache &&
+              win_z_buf && win_uncovered_bitmap;
   for (auto &surface : dc) {
     if (!okay)
       break;
     surface = DCNewCpp(GR_WIDTH, GR_HEIGHT, nullptr, false);
     okay = surface != nullptr;
   }
-  if (!okay || !GrSetUpTables()) {
+  if (!okay || !GrSetUpTables(to_8_bits,to_8_colors)) {
     for (auto *surface : dc)
       DCDelCpp(surface);
     Free(win_uncovered_bitmap);
     Free(win_z_buf);
     Free(vga_text_cache);
     Free(text_base);
+    Free(to_8_colors);
+    Free(to_8_bits);
     return false;
   }
+  gr.to_8_bits=to_8_bits;
+  gr.to_8_colors=to_8_colors;
   gr.text_base = text_base;
   gr.vga_text_cache = vga_text_cache;
   gr.win_z_buf = win_z_buf;

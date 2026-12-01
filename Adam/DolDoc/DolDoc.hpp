@@ -122,6 +122,7 @@ char *DocGetStr2(int64_t flags);
 extern "C" int64_t EdCurU8Cpp(CDoc *doc);
 void EdCursorLeft(CDoc &doc, int64_t sc);
 void EdCursorRight(CDoc &doc, int64_t sc);
+void EdLineUp(CDoc &doc,int64_t sc);
 void EdLineDown(CDoc &doc, int64_t sc);
 void EdCharDel(CDoc &doc);
 bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc);

@@ -90,7 +90,16 @@ static void DocKeyDescription(int64_t ch, int64_t sc)
     case SC_CURSOR_DOWN:
       desc = shift ? "Edit/Cursor Down, Sel" : "Edit/Cursor Down";
       break;
-    case SC_HOME: desc = "Edit/GoTo Top of Doc"; break;
+    case SC_CURSOR_UP:
+      if (!ctrl) {
+        desc=shift ? "Edit/Cursor Up, Sel" : "Edit/Cursor Up";
+        break;
+      }
+      [[fallthrough]];
+    case SC_HOME:
+      if (!ctrl || uint8_t(sc)==SC_CURSOR_UP)
+        desc=shift ? "Edit/GoTo Top of Doc, Sel" : "Edit/GoTo Top of Doc";
+      break;
     case SC_END: desc = "Edit/GoTo Doc End"; break;
     case SC_DELETE:
       if (!ctrl)
@@ -238,9 +247,23 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     case SC_CURSOR_LEFT:  EdCursorLeft(*doc, sc); break;
     case SC_CURSOR_RIGHT: EdCursorRight(*doc, sc); break;
     case SC_CURSOR_DOWN:  EdLineDown(*doc, sc); break;
+    case SC_CURSOR_UP:
+      if (!ctrl) {
+        EdLineUp(*doc,sc);
+        break;
+      }
+      [[fallthrough]];
     case SC_HOME:
-      doc->cur_entry = doc->head.next;
-      doc->cur_col = doc->cur_entry->min_col;
+      if (!ctrl || key==SC_CURSOR_UP) {
+        auto *head=&doc->head,*entry=doc->cur_entry;
+        if (entry==head)
+          entry=head->last;
+        for (;entry!=head;entry=entry->last)
+          entry->type=(entry->type&~ATTRF_SEL)|(shift ? ATTRF_SEL : 0);
+        doc->cur_entry=head->next;
+        doc->cur_col=doc->cur_entry->min_col;
+        DocFormFwd(*doc);
+      }
       break;
     case SC_END: DocBottomCpp(doc); break;
     case SC_DELETE:
