@@ -180,6 +180,9 @@ import holyc GrRegPoly3HC GrRegPoly3
 import holyc PopUpColorHC PopUpColor
 import holyc PopUpColorDitherHC PopUpColorDither
 import holyc DCScrnCaptureHC DCScrnCapture
+import holyc DCExtHC DCExt
+import holyc DCColorChgHC DCColorChg
+import holyc GrScaleZoomHC GrScaleZoom
 import holyc GrPeekHC GrPeek
 
 import data SYS_CODE_BP SYS_CODE_BP

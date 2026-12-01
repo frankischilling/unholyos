@@ -1,4 +1,5 @@
 #include "SpriteEd.hpp"
+#include "GrGlbls.hpp"
 #include "../DolDoc/DolDoc.hpp"
 #include "../Menu.hpp"
 
@@ -19,6 +20,9 @@ extern "C" int64_t SpritePopUpColor(const char *header,
                                     uint8_t allow_dft);
 extern "C" int64_t SpritePopUpColorDither(const char *header);
 extern "C" decltype(DCScrnCaptureCpp) SpriteDCScrnCapture;
+extern "C" decltype(DCExtCpp) SpriteDCExt;
+extern "C" decltype(GrScaleZoomCpp) SpriteGrScaleZoom;
+extern "C" int64_t SpriteDCColorChg(CDC *dc, int64_t src_color, int64_t dst_color);
 extern "C" decltype(GrPeekCpp) SpriteGrPeek;
 
 constexpr int64_t SPT_MENU = -2, SPT_INS_SCRN_BITMAP = -3,
@@ -210,6 +214,61 @@ static CSprite *SMLineFamily(int64_t type, CDC *dc, CSpriteXY org, CSpriteXY p1,
   return res;
 }
 
+static CSprite *SMScrnBitMap(int64_t eletype, CDC *dc, CDC *dc2, CSpriteXY p1,
+                             int64_t bm_bkcolor)
+{
+  const auto &kernel = *SpriteEditorImports();
+  auto *task = CurrentTask();
+  const auto old_width = dc2->thick;
+  dc2->thick = 1;
+  dc2->color = std::bit_cast<CColorROPU32>(ROPF_DITHER |
+                                           (uint32_t(WHITE) << 16) | BLACK);
+  int64_t x1, y1, x2, y2;
+  const auto extents = [&](CSpriteXY pt) {
+    const int64_t x = int64_t(task->pix_left) + task->scroll_x,
+                  y = int64_t(task->pix_top) + task->scroll_y;
+    x1 = x + (pt.x < p1.x ? pt.x : p1.x);
+    y1 = y + (pt.y < p1.y ? pt.y : p1.y);
+    x2 = x + (pt.x > p1.x ? pt.x : p1.x);
+    y2 = y + (pt.y > p1.y ? pt.y : p1.y);
+  };
+  const auto p2 = SMDrag(
+      dc, p1,
+      [&](CSpriteXY pt) {
+        extents(pt);
+        kernel.GrBorder(dc2, x1, y1, x2, y2, 1, 0);
+      },
+      false);
+
+  SpriteScrnInit(dc);
+  const auto zoom = F64FromI64(gr.scrn_zoom);
+  SpriteGrScaleZoom(kernel.F64Div(std::bit_cast<uint64_t>(1.0), zoom));
+  kernel.Refresh(2, true);
+  extents(p2);
+  auto *screen = SpriteDCScrnCapture(true, nullptr);
+  auto *img = screen ? SpriteDCExt(screen, x1, y1, x2, y2, nullptr) : nullptr;
+  if (img && eletype == SPT_INS_TRANSPARENT_SCRN_BITMAP)
+    SpriteDCColorChg(img, bm_bkcolor, TRANSPARENT);
+  SpriteGrScaleZoom(zoom);
+
+  CSprite *res = nullptr;
+  if (img) {
+    const auto size = size_t(img->width_internal) * img->height;
+    res = SpriteElemAlloc(sizeof(CSpritePtWHU8s) + size);
+    if (res) {
+      res->pwhu.pwh = {{SPT_BITMAP, 0, 0}, img->width, img->height};
+      MemCpy(reinterpret_cast<uint8_t *>(&res->pwhu) + sizeof(res->pwhu),
+             img->body, size);
+    }
+  }
+  kernel.DCDel(img);
+  kernel.DCDel(screen);
+  dc2->thick = old_width;
+  task->win_inhibit =
+      WIG_TASK_DFT - WIF_SELF_FOCUS - WIF_SELF_BORDER - WIF_SELF_GRAB_SCROLL;
+  return res;
+}
+
 static CSprite *SMCircle(CDC *dc, CSpriteXY org, CSpriteXY pt, uint32_t color)
 {
   int64_t radius = 0;
@@ -380,8 +439,14 @@ static void SMTaskTitleSet(CTask *task, int64_t eletype)
 {
   task->title_src = TTS_CONST;
   task->border_src = BDS_CONST;
-  if (eletype >= 0) {
-    const char *title = DefineSubCpp(eletype, "ST_SPRITE_ELEM_TYPES");
+  const char *title = nullptr;
+  if (eletype == SPT_INS_SCRN_BITMAP)
+    title = "Insert Scrn BitMap";
+  else if (eletype == SPT_INS_TRANSPARENT_SCRN_BITMAP)
+    title = "Insert Transparent Scrn BitMap";
+  else if (eletype >= 0)
+    title = DefineSubCpp(eletype, "ST_SPRITE_ELEM_TYPES");
+  if (title) {
     const auto len = StrLen(title);
     const auto size =
         len < sizeof(task->task_title) ? len : sizeof(task->task_title) - 1;
@@ -427,13 +492,18 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
     return SPE_ABORT;
   }
   auto *dc = kernel.DCAlias(nullptr, task);
-  if (!dc) {
+  auto *dc2 =
+      sys_winmgr_task ? kernel.DCAlias(nullptr, sys_winmgr_task) : nullptr;
+  if (!dc || !dc2) {
+    kernel.DCDel(dc2);
+    kernel.DCDel(dc);
     kernel.SettingsPop(task, 0);
     SpriteQueDel(head);
     return SPE_ABORT;
   }
   kernel.AutoComplete(false);
   kernel.Refresh(2, true);
+  dc2->flags |= DCF_ON_TOP;
   int64_t cur_elem_num = 0;
   for (auto *elem = head->next; elem != head; elem = elem->next)
     ++cur_elem_num;
@@ -443,6 +513,7 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
   const int64_t yy = (doc_ce->base.y - doc->top_line_num) * FONT_HEIGHT;
 
   int64_t eletype = SPT_MENU, sides = 0, res = SPE_EXIT;
+  int64_t bm_bkcolor = TRANSPARENT;
   for (;;) {
     CSpriteXY org;
     uint32_t color;
@@ -532,6 +603,21 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
       eletype = SPT_MENU;
       break;
     }
+    case SPT_INS_SCRN_BITMAP:
+    case SPT_INS_TRANSPARENT_SCRN_BITMAP:
+      doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+      if (eletype == SPT_INS_TRANSPARENT_SCRN_BITMAP)
+        bm_bkcolor =
+            SpritePopUpColor("Color to Become Transparent\n\n", true, false);
+      if (eletype == SPT_INS_TRANSPARENT_SCRN_BITMAP && bm_bkcolor < 0) {
+        eletype = SPT_MENU;
+        break;
+      }
+      PopUpOkCpp("Drag-out a rect for the extents of the\nbitmap.\n", nullptr);
+      task->win_inhibit = (WIG_TASK_DFT | WIF_FOCUS_TASK_MS_L |
+                           WIF_FOCUS_TASK_MS_R | WIF_FOCUS_TASK_BORDER) -
+                          WIF_SELF_FOCUS - WIF_SELF_GRAB_SCROLL;
+      break;
     case SPT_TRANSFORM_ON:
     case SPT_TRANSFORM_OFF:
       elem = SpriteElemAlloc(sizeof(CSpriteBase));
@@ -610,6 +696,11 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
         case SPT_CIRCLE:
           elem = SMCircle(dc, org, pt, color);
           break;
+        case SPT_INS_SCRN_BITMAP:
+        case SPT_INS_TRANSPARENT_SCRN_BITMAP:
+          elem = SMScrnBitMap(eletype, dc, dc2, pt, bm_bkcolor);
+          eletype = SPT_MENU;
+          break;
         case SPT_ELLIPSE:
         case SPT_POLYGON:
           elem = SMEllipse(eletype, dc, org, pt, sides, color);
@@ -645,6 +736,7 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
   kernel.DCFill(nullptr, TRANSPARENT);
   kernel.SettingsPop(task, 0);
   doc_ce->base.de_flags = old_de_flags;
+  kernel.DCDel(dc2);
   kernel.DCDel(dc);
   SpriteQueDel(head);
   return res;

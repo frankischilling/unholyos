@@ -540,12 +540,13 @@ struct CCharacterGraphicsTest
     return result;
   }
 
-  void move_pointer(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse) {
+  void move_pointer(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,
+                    int64_t tolerance = 1) {
     bool reached = false;
     for (unsigned i = 0; i < 90; i++) {
       const auto coords = ReadPhysical<2>(vm, mouse[0]);
       auto dx = x - int64_t(coords[0]), dy = y - int64_t(coords[1]);
-      if (std::abs(dx) <= 1 && std::abs(dy) <= 1) {
+      if (std::abs(dx) <= tolerance && std::abs(dy) <= tolerance) {
         reached = true;
         break;
       }
