@@ -837,6 +837,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
       if (reference && probe.native_only)
         continue;
       vm.ResetDeadline(150s);
+      if (reference && std::string_view(probe.name) == "bmp")
+        cmd(R"(ExeFile2("B:/FileBMP.HC");0;)");
       cmd("DocClear(,1);");
       const bool god_input = std::string_view(probe.name) == "god-input";
       const bool god_song = std::string_view(probe.name) == "god-song";

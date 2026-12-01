@@ -7,6 +7,7 @@ ADDR2LINE := addr2line
 HOSTCXX := g++
 QEMU := qemu-system-x86_64
 HOSTCXXFLAGS := -std=c++20 -O2 -Wall -Wextra -Werror
+KERNEL_A_HEADERS := Kernel/KernelA.hpp Kernel/KernelAGraphics.hpp
 
 CXXFLAGS := -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie \
 	-fno-exceptions -fno-rtti -fno-stack-protector -fno-asynchronous-unwind-tables \
@@ -16,7 +17,7 @@ ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KU
 	Kernel/KMathA.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
 	Kernel/Mem/PageTables.asm Kernel/SerialDev/SerialBoot.asm Adam/Opt/Boot/DskISORedSea.asm \
 	Adam/Opt/Boot/BootHDIns.asm Adam/Opt/Boot/BootMHDIns.asm Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm \
-	Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/Opt/Utils/LinkChk.asm Adam/Opt/Utils/Find.asm Adam/Opt/Utils/DocUtils.asm Adam/Opt/Utils/StrUtils.asm Adam/AMathODE.asm
+	Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/Opt/Utils/LinkChk.asm Adam/Opt/Utils/Find.asm Adam/Opt/Utils/DocUtils.asm Adam/Opt/Utils/StrUtils.asm Adam/Opt/Utils/FileBMP.asm Adam/AMathODE.asm
 CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp Kernel/KDbg.cpp Kernel/MultiProc.cpp Kernel/Display.cpp Kernel/FontStd.cpp Kernel/FontCyrillic.cpp Kernel/SerialDev/Serial.cpp \
 	Kernel/KTask.cpp Kernel/Sched.cpp Kernel/KHashA.cpp Kernel/KHashB.cpp Kernel/KLoad.cpp Kernel/KLoadExports.cpp Kernel/KMathB.cpp Kernel/StrA.cpp \
 	Kernel/KDataTypes.cpp Kernel/KDate.cpp Kernel/KExcept.cpp Kernel/KExts.cpp Kernel/QSort.cpp \
@@ -35,7 +36,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/DolDoc/DocChar.cpp Adam/DolDoc/DocPutKey.cpp Adam/DolDoc/DocRun.cpp Adam/DolDoc/DocMacro.cpp Adam/DolDoc/DocInit.cpp Adam/DolDoc/MakeDoc.cpp \
 	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocGr.cpp Adam/DolDoc/DocTerm.cpp HomeSys.cpp \
 	Adam/ABlkDev/ADskA.cpp Adam/ABlkDev/ADskB.cpp Adam/ABlkDev/Mount.cpp Adam/ABlkDev/DskChk.cpp Adam/ABlkDev/DskPrt.cpp \
-	Adam/Opt/Utils/LineRep.cpp Adam/Opt/Utils/LinkChk.cpp Adam/Opt/Utils/ToDolDoc.cpp Adam/Opt/Utils/Find.cpp Adam/Opt/Utils/DocUtils.cpp Adam/Opt/Utils/StrUtils.cpp Adam/Opt/Utils/ToTXT.cpp \
+	Adam/Opt/Utils/LineRep.cpp Adam/Opt/Utils/LinkChk.cpp Adam/Opt/Utils/ToDolDoc.cpp Adam/Opt/Utils/Find.cpp Adam/Opt/Utils/DocUtils.cpp Adam/Opt/Utils/StrUtils.cpp Adam/Opt/Utils/ToTXT.cpp Adam/Opt/Utils/FileBMP.cpp \
 	Adam/Opt/Boot/DskISORedSea.cpp Adam/Opt/Boot/BootHDIns.cpp Adam/Opt/Boot/BootMHDIns.cpp Adam/MakeAdam.cpp StartOS.cpp MakeHome.cpp
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
@@ -139,6 +140,8 @@ LIST_UTILITIES_PROBE := Linux/Fixtures/ListUtilitiesProbe.HC
 LIST_UTILITIES_TEST_ISO := $(BUILD)/list-utilities-test.iso
 STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/,DriveServicesProbe.HC PathNamesProbe.HC DirectoryServicesProbe.HC FileUtilitiesProbe.HC FileReportsProbe.HC ArchiveStreamProbe.HC LinkChkProbe.HC EdLiteProbe.HC ToDolDocProbe.HC ODEProbe.HC FindProbe.HC DocUtilsProbe.HC StrUtilsProbe.HC ScaleIndentAllocationProbe.HC)
 STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
+FILE_BMP_PROBE := Linux/Fixtures/FileBMPProbe.HC
+FILE_BMP_TEST_ISO := $(BUILD)/file-bmp-test.iso
 CLUSTER_ENTRY_PROBE := Linux/Fixtures/ClusterEntryProbe.HC
 CLUSTER_ENTRY_TEST_ISO := $(BUILD)/cluster-entry-test.iso
 FAT_CLUSTER_PROBE := Linux/Fixtures/Fat32ClusterProbe.HC
@@ -538,7 +541,7 @@ $(KERNEL): $(BUILD)/Kernel/Kernel.elf
 	$(OBJCOPY) -O binary $< $@
 
 $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cpp \
-	Adam/Opt/Boot/DskISORedSea.hpp Linux/BootMedia.hpp Kernel/Compress.hpp Kernel/KernelA.hpp Kernel/KernelB.hpp
+	Adam/Opt/Boot/DskISORedSea.hpp Linux/BootMedia.hpp Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -547,9 +550,9 @@ BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/Tes
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDocToTXT.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestGuestPrograms.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
-BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp
+BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp Linux/TestATAWrite.hpp
 
-$(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Adam/God/GodBible.hpp Linux/BootMedia.hpp Kernel/KernelA.hpp
+$(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Adam/God/GodBible.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
@@ -558,7 +561,7 @@ $(TEST_PLAN): Linux/TestPlan.cpp
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
 $(COMPRESS_TEST): Linux/TestCompress.cpp Linux/BootMedia.hpp Kernel/Compress.cpp \
-	Kernel/Compress.hpp Kernel/KernelA.hpp Kernel/KernelB.hpp
+	Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ Linux/TestCompress.cpp Kernel/Compress.cpp
 
@@ -566,7 +569,7 @@ $(STR_COMPARE_TEST): Linux/TestStrCompare.cpp $(BUILD)/Kernel/StrA.asm.o
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -fno-pie -no-pie -mno-red-zone -o $@ $^
 
-$(OPT_PASS_TEST): Linux/Fixtures/OptPass012Probe.cpp Compiler/OptPass012.cpp Compiler/CompilerA.hpp Kernel/KernelA.hpp
+$(OPT_PASS_TEST): Linux/Fixtures/OptPass012Probe.cpp Compiler/OptPass012.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -576,7 +579,7 @@ test-opt-pass012: $(OPT_PASS_TEST)
 
 test: test-opt-pass012
 
-$(OPT_PASS3_TEST): Linux/Fixtures/OptPass3Probe.cpp Compiler/OptPass3.cpp Compiler/CompilerA.hpp Kernel/KernelA.hpp
+$(OPT_PASS3_TEST): Linux/Fixtures/OptPass3Probe.cpp Compiler/OptPass3.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -586,7 +589,7 @@ test-opt-pass3: $(OPT_PASS3_TEST)
 
 test: test-opt-pass3
 
-$(OPERAND_LOWERING_TEST): Linux/Fixtures/OperandLoweringProbe.cpp Compiler/BackLib.cpp Compiler/OptPass5.cpp Compiler/OptPass4.cpp Compiler/CompilerA.hpp Kernel/KernelA.hpp
+$(OPERAND_LOWERING_TEST): Linux/Fixtures/OperandLoweringProbe.cpp Compiler/BackLib.cpp Compiler/OptPass5.cpp Compiler/OptPass4.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -596,7 +599,7 @@ test-operand-lowering: $(OPERAND_LOWERING_TEST)
 
 test: test-operand-lowering
 
-$(OPT_PASS6_TEST): Linux/Fixtures/OptPass6Probe.cpp Compiler/OptPass6.cpp Compiler/OptPass3.cpp Compiler/CompilerA.hpp Kernel/KernelA.hpp
+$(OPT_PASS6_TEST): Linux/Fixtures/OptPass6Probe.cpp Compiler/OptPass6.cpp Compiler/OptPass3.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -606,7 +609,7 @@ test-opt-pass6: $(OPT_PASS6_TEST)
 
 test: test-opt-pass6
 
-$(BRANCH_LAYOUT_TEST): Linux/Fixtures/BranchLayoutProbe.cpp Compiler/OptPass789A.cpp Compiler/CompilerA.hpp Kernel/KernelA.hpp
+$(BRANCH_LAYOUT_TEST): Linux/Fixtures/BranchLayoutProbe.cpp Compiler/OptPass789A.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -624,11 +627,11 @@ $(KERNEL_MAP) $(HDD_KERNEL_MAP):
 $(COMPILER_MAP): $(COMPILER_OBJECT) $(COMPILER_BINDINGS) $(BIN_TOOL)
 	$(BIN_TOOL) --compiler-map $< $(COMPILER_BINDINGS) $@ $(ADDR2LINE)
 
-$(BIN_TOOL): Linux/MakeBIN.cpp Linux/BootMedia.hpp Linux/SourceMap.hpp Kernel/KernelA.hpp
+$(BIN_TOOL): Linux/MakeBIN.cpp Linux/BootMedia.hpp Linux/SourceMap.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
-$(MAKE_BIN_TEST): Linux/TestMakeBIN.cpp Linux/BootMedia.hpp Kernel/KernelA.hpp
+$(MAKE_BIN_TEST): Linux/TestMakeBIN.cpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
@@ -664,7 +667,7 @@ $(LATE_IMPORT_PROVIDER): $(LATE_IMPORT_PROVIDER_OBJECT) Linux/Fixtures/LateImpor
 $(LOAD_API_CONSUMER): $(LOAD_API_CONSUMER_OBJECT) Linux/Fixtures/LoadApiConsumer.bindings $(BIN_TOOL)
 	$(BIN_TOOL) $(LOAD_API_CONSUMER_OBJECT) Linux/Fixtures/LoadApiConsumer.bindings $@
 
-$(FAT_TOOL): Linux/MakeFAT32.cpp Linux/MakeFAT32Boot.hpp Kernel/Compress.cpp Kernel/Compress.hpp Kernel/KernelA.hpp Kernel/KernelB.hpp Kernel/BlkDev/DskAddDev.hpp
+$(FAT_TOOL): Linux/MakeFAT32.cpp Linux/MakeFAT32Boot.hpp Kernel/Compress.cpp Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp Kernel/BlkDev/DskAddDev.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -738,6 +741,9 @@ $(LIST_UTILITIES_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(LIS
 
 $(STORAGE_SERVICES_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STORAGE_SERVICES_PROBES) $(ODE_TEMPLATE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(STORAGE_SERVICES_PROBES)) --file-at $(ODE_TEMPLATE) $(ODE_TEMPLATE)
+
+$(FILE_BMP_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FILE_BMP_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FILE_BMP_PROBE)
 
 $(CLUSTER_ENTRY_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CLUSTER_ENTRY_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CLUSTER_ENTRY_PROBE)
@@ -1147,6 +1153,12 @@ test-storage-services: $(STORAGE_SERVICES_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --storage-services "$(QEMU)" $(STORAGE_SERVICES_TEST_ISO)
 
 test: test-list-utilities test-storage-services
+
+.PHONY: test-file-bmp
+test-file-bmp: $(FILE_BMP_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --file-bmp "$(QEMU)" $(FILE_BMP_TEST_ISO)
+
+test: test-file-bmp
 
 .PHONY: test-cluster-entry
 test-cluster-entry: $(CLUSTER_ENTRY_TEST_ISO) $(FAT_CLUSTER_TEST_ISO) $(FAT_WRITE_DISK) $(BOOT_TEST)

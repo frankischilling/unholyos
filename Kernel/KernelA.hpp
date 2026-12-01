@@ -455,24 +455,7 @@ struct CSema
 
 static_assert(sizeof(CSema) == 128 && SEMA_SINGLE_USER == 10);
 
-enum : uint8_t
-{
-  BLACK,BLUE,GREEN,CYAN,RED,PURPLE,BROWN,LTGRAY,
-  DKGRAY,LTBLUE,LTGREEN,LTCYAN,LTRED,LTPURPLE,YELLOW,WHITE,
-  COLORS_NUM,
-};
-
-struct CBGR48
-{
-  uint16_t b,g,r,pad;
-
-  constexpr CBGR48(uint64_t value = 0)
-    : b(value), g(value>>16), r(value>>32), pad(value>>48) {}
-};
-
-static_assert(sizeof(CBGR48) == 8 && offsetof(CBGR48, b) == 0 &&
-              offsetof(CBGR48, g) == 2 && offsetof(CBGR48, r) == 4 &&
-              offsetof(CBGR48, pad) == 6);
+#include "KernelAGraphics.hpp"
 
 constexpr uint8_t TRANSPARENT = 0xFF, COLOR_INVALID = 16, COLOR_MONO = 0xFF;
 constexpr uint8_t ROPB_EQU = 0, ROPB_XOR = 1, ROPB_COLLISION = 2, ROPB_MONO = 3,

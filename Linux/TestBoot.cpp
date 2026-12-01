@@ -20,6 +20,7 @@
 #include "TestATAPartitions.hpp"
 #include "TestRedSeaFormat.hpp"
 #include "TestATAWhole.hpp"
+#include "TestATAWrite.hpp"
 #include "TestATAReport.hpp"
 #include "TestDskPrt.hpp"
 #include "TestMount.hpp"
@@ -1184,6 +1185,24 @@ int main(int argc, char **argv)
       return 1;
     }
   }
+  if (argc == 6 && mode == "--file-bmp-reference") {
+    const auto dir=fs::absolute(argv[5]);
+    try {
+      fs::create_directories(dir);
+      const CModuleFile source[]{
+          {fs::absolute(argv[4]),"FileBMP.HC","file-bmp-reference-source"}};
+      CMonitor vm(argv[2],argv[3],dir,"pc","512",false,{},false,true);
+      vm.Connect();
+      DriveCharacterGraphics(vm,dir,"",true,false,false,false,false,
+                             false,false,false,false,
+                             std::span(&file_bmp_probe,1),source);
+      vm.Quit();
+      return 0;
+    } catch (const std::exception &error) {
+      std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
+      return 1;
+    }
+  }
   if (argc == 6 && mode == "--snd-wave-reference") {
     const auto dir = fs::absolute(argv[5]);
     try {
@@ -1288,6 +1307,7 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--uasm-aot" ||
        std::string_view(argv[1]) == "--storage-services" ||
        std::string_view(argv[1]) == "--storage-services-reference" ||
+       std::string_view(argv[1]) == "--file-bmp" ||
        std::string_view(argv[1]) == "--cluster-entry" ||
        std::string_view(argv[1]) == "--cluster-entry-reference" ||
        std::string_view(argv[1]) == "--disk-cache" ||
@@ -1399,7 +1419,7 @@ int main(int argc, char **argv)
     const bool source_probe = compiler_defines_probe || string_defines_probe ||
                               system_defines_probe || color_conversions_probe ||
                               format_missing_args_probe || class_records_probe ||
-                              list_utilities_probe || storage_services_probe ||
+                              list_utilities_probe || storage_services_probe || mode=="--file-bmp" ||
                               cluster_entry_probe || disk_cache_probe || storage_lifecycle_probe ||
                               file_backed_redsea_probe || nested_redsea_probe || optical_image_probe || optimizer_probe || register_allocation_probe || address_fold_probe || backend_probe || divide_fault || uasm_probe || adam_math_probe || adam_mem_probe || adam_task_probe;
     std::span<const CTextProbe> text_probes;
@@ -1483,6 +1503,8 @@ int main(int argc, char **argv)
                           std::span<const CTextProbe>(uasm_probes);
     else if (storage_services_probe)
       text_probes = storage_services_probes;
+    else if (mode == "--file-bmp")
+      text_probes = std::span<const CTextProbe>(&file_bmp_probe,1);
     else if (cluster_entry_probe)
       text_probes = cluster_entry_probes;
     else if (disk_cache_probe)
@@ -1681,58 +1703,8 @@ int main(int argc, char **argv)
     }
   }
   if (argc==5 && (mode=="--ata-write" || mode=="--ata-retry-read" ||
-                  mode=="--ata-retry-write")) {
-    char path[]="/tmp/unholyos-ata-XXXXXX";
-    if (!mkdtemp(path)) return 1;
-    fs::path dir=path,disk=dir/"owned.img";
-    try {
-      auto original=FileRead(argv[4]);
-      constexpr size_t size=68699136,bytes=130*512,start=size-131*512;
-      Check(original.size()==size,"Wrong ATA fixture geometry");
-      Check(std::all_of(original.begin()+start-512,original.end(),
-                       [](uint8_t b){return b==0;}),"ATA fixture scratch area is not empty");
-      fs::copy_file(argv[4],disk);
-      fs::path fault;
-      if (mode != "--ata-write") {
-        fault = dir / "ata-error.conf";
-        WriteQemuDiskFault(fault, mode == "--ata-retry-read" ? "read_aio" : "write_aio",
-                           start / 512 + 70, true);
-      }
-      auto expected=original;
-      for (size_t i=0;i<bytes;i++) expected[start+i]=i*37+(i>>8)+90;
-      for (unsigned pass=0;pass<2;pass++) {
-        auto run=dir/(pass?"reboot":"write");
-        fs::create_directory(run);
-        CMonitor vm(argv[2],argv[3],run,"pc","512",false,disk,true,false,false,
-                    pass ? fs::path{} : fault);
-        vm.Connect();
-        auto output=vm.Boot(run/"serial.log");
-        CheckProgramOutput(output,"/AtaWriteProbe.HC",
-            pass?"ATA persisted pattern\nATA write probe 3F\n":
-                 "ATA wrote pattern\nATA write probe 3F\n",'1');
-        CheckProgramOutput(output,"/AtaWriteRejectProbe.HC","ATA reject probe 1F\n",'1');
-        CheckProgramOutput(output,"/AtaRecoveryProbe.HC","ATA recovery probe 7\n",'1');
-        Check(output.find("UnholyOS: ATA partial sectors 0x0000000000000001\r\n")!=std::string::npos,
-              "ATA partial sector write or restore failed");
-        CheckProgramOutput(output,"/Fat32RejectProbe.HC",
-                           "Make Directory:C:/NEW\nFAT32 reject probe 1F\n",'1');
-        vm.Quit();
-        Check(FileRead(disk)==expected,"ATA disk bytes differed from expected image");
-      }
-      Check(FileRead(argv[4])==original,"Original ATA fixture was modified");
-      if (fault.empty())
-        std::cout << "Verified ATA writes, protection, exact disk bytes and cold reboot\n";
-      else
-        std::cout << "Recovered an ATA " << (mode == "--ata-retry-read" ? "read" : "write")
-                  << " error and verified the disk after a cold boot\n";
-      fs::remove_all(dir);
-      return 0;
-    } catch (const std::exception &error) {
-      std::cerr<<ReadText(dir/"write/serial.log")<<ReadText(dir/"reboot/serial.log")
-               <<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
-      return 1;
-    }
-  }
+                  mode=="--ata-retry-write"))
+    return TestATAWrite(argv,mode);
   if (argc==6 && std::string_view(argv[1])=="--fat32") {
     char path[]="/tmp/unholyos-fat32-XXXXXX";
     if (!mkdtemp(path)) return 1;
@@ -1886,6 +1858,8 @@ int main(int argc, char **argv)
               << " --uasm-funrep[-reference] qemu image.iso [capture-dir]\n"
               << " --uasm-aot qemu image.iso [capture-dir]\n"
               << " --storage-services[-reference] qemu image.iso [capture-dir]\n"
+              << " --file-bmp qemu image.iso [capture-dir]\n"
+              << " --file-bmp-reference qemu templeos.iso FileBMP.HC capture-dir\n"
               << " --cluster-entry[-reference] qemu image.iso [capture-dir]\n"
               << " --disk-cache[-reference] qemu image.iso [capture-dir]\n"
               << " --storage-lifecycle[-reference] qemu image.iso [capture-dir]\n"

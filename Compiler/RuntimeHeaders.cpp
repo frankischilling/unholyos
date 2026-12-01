@@ -5,6 +5,7 @@
 #include "CompilerA.hpp"
 #include "CompilerB.hpp"
 #include "RuntimeHeaders.hpp"
+#include <bit>
 
 bool CmpMemberFormat(CMemberLst &member, const char *format, CHeapCtrl *heap)
 {
@@ -98,6 +99,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     SpringPtr,
     SpringPtrPtr,
     F64Ptr,
+    BMPPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -167,6 +169,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CMass", table) + 1, FindType("CMass", table) + 2,
       FindType("CSpring", table) + 1, FindType("CSpring", table) + 2,
       FindType("F64", table) + 1,
+      FindType("CFileBMP", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass, Symbol };
@@ -1554,6 +1557,23 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"GR2MV", I64, FF_RET1,
        {{"print_fmt", U8Ptr, true, 0, "VID%03d.MV"}, {"files_find_mask", U8Ptr},
         {"fu_flags", U8Ptr, true}}},
+      {"BMP4To", BMPPtr, FF_RET1, {{"dc", DCPtr}}},
+      {"BMPRLE4To", BMPPtr, FF_RET1, {{"dc", DCPtr}}},
+      {"BMP24To", BMPPtr, FF_RET1, {{"dc", DCPtr}}},
+      {"BMPWrite", I64, FF_RET1,
+       {{"filename", U8Ptr}, {"dc", DCPtr}, {"bits", I64, true, 4}}},
+      {"BMPRead", DCPtr, FF_RET1,
+       {{"filename", U8Ptr}, {"dither_probability", Bool, true},
+        {"use_ms_paint_palette", Bool, true}}},
+      {"DocBMP", U0, FF_RET1,
+       {{"doc", DocPtr, true}, {"filename", U8Ptr}, {"dither_probability", Bool, true},
+        {"use_ms_paint_palette", Bool, true}}},
+      {"BMPScrnCapture", I64, FF_RET1,
+       {{"filename", U8Ptr}, {"bits", I64, true, 4}, {"include_zoom", Bool, true, 1}}},
+      {"GR2BMPLst", I64, FF_RET1,
+       {{"files_find_mask", U8Ptr}, {"fu_flags", U8Ptr, true},
+        {"out_print_fmt", U8Ptr, true, 0, "~:/Tmp/VID%05d.BMP.Z"},
+        {"fps", F64, true, std::bit_cast<uint64_t>(30000.0/1001)}}},
       {"SndShift", U0, FF_RET1, {{"head", SndPtr}, {"dt", F64, true}}},
       {"AUWrite", I64, FF_RET1,
        {{"filename", U8Ptr}, {"head", SndPtr}, {"t0_now", DatePtr}, {"t0_tS", F64}}},

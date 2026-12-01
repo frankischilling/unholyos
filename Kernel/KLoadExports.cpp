@@ -344,6 +344,8 @@ void ODECallDerivativeHC(),ODEOneStepHC(),ODERK4OneStepHC(),ODERK5OneStepHC();
 void FindHC(),FileOccHC();
 void CursorRemHC(),CollapseHC(),DocOptHC();
 void SortHC(),WordsHC(),LongLinesHC(),SUHC(),S2THC();
+void BMP4ToHC(),BMPRLE4ToHC(),BMP24ToHC(),BMPWriteHC(),BMPReadHC();
+void DocBMPHC(),BMPScrnCaptureHC(),GR2BMPLstHC();
 void NoiseHC(), SweepHC();
 void PlayHC(), MusicSettingsRstHC();
 }
@@ -1356,6 +1358,14 @@ bool LoadKernel(CTask &task)
       {"LongLines", reinterpret_cast<uintptr_t>(LongLinesHC)},
       {"SU", reinterpret_cast<uintptr_t>(SUHC)},
       {"S2T", reinterpret_cast<uintptr_t>(S2THC)},
+      {"BMP4To", reinterpret_cast<uintptr_t>(BMP4ToHC)},
+      {"BMPRLE4To", reinterpret_cast<uintptr_t>(BMPRLE4ToHC)},
+      {"BMP24To", reinterpret_cast<uintptr_t>(BMP24ToHC)},
+      {"BMPWrite", reinterpret_cast<uintptr_t>(BMPWriteHC)},
+      {"BMPRead", reinterpret_cast<uintptr_t>(BMPReadHC)},
+      {"DocBMP", reinterpret_cast<uintptr_t>(DocBMPHC)},
+      {"BMPScrnCapture", reinterpret_cast<uintptr_t>(BMPScrnCaptureHC)},
+      {"GR2BMPLst", reinterpret_cast<uintptr_t>(GR2BMPLstHC)},
       {"DocCut", reinterpret_cast<uintptr_t>(DocCutHC)},
       {"DocCopy", reinterpret_cast<uintptr_t>(DocCopyHC)},
       {"DocInsDoc", reinterpret_cast<uintptr_t>(DocInsDocHC)},
