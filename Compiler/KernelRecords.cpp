@@ -15,7 +15,7 @@ CHashClass *FindType(const char *name, CHashTable *table)
 }
 
 bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
-                     void *addr, size_t count, CHashFun *fun_ptr)
+                     void *addr, size_t count, CHashFun *fun_ptr,const char *import_name)
 {
   auto *heap = CurrentTask()->data_heap;
   auto *var =
@@ -24,7 +24,7 @@ bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
     return false;
   var->sym.hash.type = HTT_GLBL_VAR | HTF_PUBLIC;
   var->sym.hash.str = StrNew(name, heap);
-  var->sym.import_name = StrNew(name, heap);
+  var->sym.import_name = StrNew(import_name ? import_name : name, heap);
   if (!var->sym.hash.str || !var->sym.import_name) {
     HashDel(&var->sym.hash);
     return false;
@@ -93,7 +93,21 @@ static bool CmpRuntimeData(CHashTable *table)
   }
 
   auto *u8_ptr = FindType("U8", table) + 1;
-  return CmpKernelGlobal(table, "cnts", cls, &cnts) &&
+  auto *u32=FindType("U32",table);
+  static constexpr struct { const char *name,*symbol; } pci_globals[]{
+      {"c32_eax","C32_EAX"}, {"c32_ebx","C32_EBX"}, {"c32_ecx","C32_ECX"},
+      {"c32_edi","C32_EDI"}, {"c32_edx","C32_EDX"}, {"c32_eflags","C32_EFLAGS"},
+      {"c32_esi","C32_ESI"}, {"sys_PCIBIOS_service_dir","SYS_PCIBIOS_SERVICE_DIR"},
+      {"sys_pci_services","SYS_PCI_SERVICES"}};
+  for (const auto &entry:pci_globals) {
+    auto *addr=reinterpret_cast<void *>(CmpSysExport(entry.symbol));
+    if (!addr || !CmpKernelGlobal(table,entry.name,u32,addr,0,nullptr,entry.symbol))
+      return false;
+  }
+  return CmpKernelGlobal(table,"sys_pci_busses",FindType("U16",table),
+                         reinterpret_cast<void *>(CmpSysExport("SYS_PCI_BUSES")),
+                         0,nullptr,"SYS_PCI_BUSES") &&
+         CmpKernelGlobal(table, "cnts", cls, &cnts) &&
          CmpKernelGlobal(table, "rev_bits_table", u8_ptr,
                          reinterpret_cast<void *>(CmpSysExport("rev_bits_table"))) &&
          CmpKernelGlobal(table, "set_bits_table", u8_ptr,

@@ -214,7 +214,7 @@ ADAM_TASK_TEST_ISO := $(BUILD)/adam-task-test.iso
 ADAM_TASK_AOT_TEST_ISO := $(BUILD)/adam-task-aot-test.iso
 ADAM_STARTUP_PROBES := Linux/Fixtures/AdamStartupProbe.HC Linux/Fixtures/AdamTaskStartProbe.HC
 DEV_INFO_TEST_ISO := $(BUILD)/dev-info-test.iso
-DEV_INFO_PROBE := Linux/Fixtures/DevInfoProbe.HC
+DEV_INFO_PROBES := $(addprefix Linux/Fixtures/,DevInfoProbe.HC PCIBIOSProbe.HC PCIBIOSBuild.HC)
 CPU_REP_TEST_ISO := $(BUILD)/cpu-rep-test.iso
 CPU_REP_PROBE := Linux/Fixtures/CPURepProbe.HC
 ADAM_STARTUP_TEST_ISO := $(BUILD)/adam-startup-test.iso
@@ -942,8 +942,8 @@ $(INS_REG_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(INS_R
 $(STARTUP_EXEC_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STARTUP_EXEC_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(STARTUP_EXEC_PROBE)
 
-$(DEV_INFO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(PCI_DEV_FILE) $(DEV_INFO_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --dir Home --file $(DEV_INFO_PROBE)
+$(DEV_INFO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(PCI_DEV_FILE) $(DEV_INFO_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --dir Home $(addprefix --file ,$(DEV_INFO_PROBES))
 
 $(CPU_REP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CPU_REP_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CPU_REP_PROBE)
@@ -1662,7 +1662,11 @@ test: test-startup-exec
 test-dev-info: $(DEV_INFO_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --dev-info "$(QEMU)" $(DEV_INFO_TEST_ISO)
 
-test: test-dev-info
+.PHONY: test-pci-bios
+test-pci-bios: $(DEV_INFO_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --pci-bios "$(QEMU)" $(DEV_INFO_TEST_ISO)
+
+test: test-dev-info test-pci-bios
 
 .PHONY: test-cpu-rep
 test-cpu-rep: $(CPU_REP_TEST_ISO) $(BOOT_TEST)

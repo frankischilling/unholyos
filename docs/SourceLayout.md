@@ -684,6 +684,17 @@ the keyboard description flag before releasing the message allocation.
 Cross-core dispatch through `JobQue` and the popup and terminal
 wrappers remain pending.
 
+## PCI BIOS
+
+`Kernel/PCIBIOS.cpp` implements the seven configuration-space routines
+from `Kernel/PCIBIOS.HC`. They save the caller's interrupt state and
+yield while another task owns `SEMA_FAR_CALL32`. The register block and
+the 32-bit BIOS transition remain in `Kernel/PCIBIOS.asm`. The HolyC
+entries there pop four arguments for reads, five for writes and two for
+class lookup. The read adapters widen the unsigned return value to RAX.
+The compiler binds the register variables from `Kernel/KernelC.HH` to
+their assembly labels, including in compiled modules.
+
 ## PS/2 keyboard
 
 `Kernel/SerialDev/Keyboard.cpp` follows `Kernel/SerialDev/Keyboard.HC`

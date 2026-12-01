@@ -525,6 +525,7 @@ static bool CmpFillHash(CHashTable *table)
       {"DVlf_LOCKED", "0"}, {"BDlf_LOCKED", "0"},
       {"DSK_CACHE_HASH_SIZE", "0x2000"}, {"SEMA_FLUSH_VGA_IMAGE", "9"},
       {"SEMA_DSK_CACHE", "11"}, {"SEMA_RECORD_MACRO", "1"},
+      {"SEMA_FAR_CALL32", "12"},
       {"BDF_INIT_IN_PROGRESS", "128"},
       {"DOF_SIZE_MIN", "1"}, {"DOF_INTERCEPT_TASK_END", "2"},
       {"OS_OTHER", "0"}, {"OS_NATIVE", "1"}, {"OS_LINUX", "2"}, {"OS_WINDOWS", "3"},

@@ -573,11 +573,14 @@ int main(int argc, char **argv)
       (mode == "--adam-startup" || mode == "--adam-startup-reference" ||
        mode == "--endian" || mode == "--endian-reference" ||
        mode == "--dev-info" || mode == "--dev-info-reference" ||
+       mode == "--pci-bios" || mode == "--pci-bios-reference" ||
        mode == "--cpu-rep" || mode == "--cpu-rep-reference")) {
     const bool reference = mode.ends_with("-reference");
     std::span<const CTextProbe> probes = adam_startup_probes;
     if (mode.starts_with("--dev-info"))
       probes = dev_info_probes;
+    else if (mode.starts_with("--pci-bios"))
+      probes = pci_bios_probes;
     else if (mode.starts_with("--cpu-rep"))
       probes = cpu_rep_probes;
     else if (mode.starts_with("--endian"))
@@ -1822,7 +1825,7 @@ int main(int argc, char **argv)
               << " --adam-mem-aot qemu image.iso [capture-dir]\n"
               << " --adam-mem-large[-reference|-aot] qemu image.iso [capture-dir]\n"
               << " --adam-task[-reference|-aot] qemu image.iso [capture-dir]\n"
-              << " --dev-info[-reference] qemu image.iso [capture-dir]\n"
+              << " --dev-info[-reference] | --pci-bios[-reference] qemu image.iso [capture-dir]\n"
               << " --cpu-rep[-reference] qemu image.iso [capture-dir]\n"
               << " --endian[-reference] qemu image.iso [capture-dir]\n"
               << " --registry[-reference] qemu image.iso [capture-dir]\n"

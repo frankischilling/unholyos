@@ -5909,6 +5909,20 @@ bytes unchanged.
 
 ## Adam device reports
 
+`make test-pci-bios` exercises the HolyC PCI calls from source and
+after `Cmp` and `Load`. The probe finds the VGA device by class, changes
+its interrupt-line byte with all three write widths, and restores the
+original configuration. It checks the byte, word and dword reads,
+the missing BIOS service, and a read while another task holds the BIOS
+semaphore. GCC 13.3 and Clang 18.1 each printed `PCI BIOS 3FF DONE`
+twice. The stock TempleOS V5.03 DVD printed the same result from the
+same source with one `qemu64` CPU, 512 MiB and QEMU 8.2.2.
+
+```sh
+build/Linux/TestBoot --pci-bios-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/pci-bios-reference
+```
+
 `DevInfoProbe.HC` calls `PCIRep`, `MemBIOSRep` and `MemPageRep` from
 the HolyC terminal and examines the saved DolDoc output. It checks the
 Intel host bridge and IDE controller names and class codes, DolDoc color

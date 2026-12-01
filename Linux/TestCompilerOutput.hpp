@@ -364,6 +364,12 @@ constexpr CTextProbe dev_info_probes[]{
     {"dev-info", "/DevInfoProbe.HC", "", "Device reports ", "Device reports ",
      "Device reports 3FF\n", {}, true}};
 
+constexpr CTextProbe pci_bios_probes[]{
+    {"pci-bios","/PCIBIOSProbe.HC","","PCI BIOS ","DONE",
+     "PCI BIOS 3FF DONE\n",{},true},
+    {"pci-bios-aot","/PCIBIOSBuild.HC","","PCI compile ","DONE",
+     "PCI compile 0\nPCI BIOS 3FF DONE\n",{},true,nullptr,true}};
+
 constexpr CTextProbe cpu_rep_probes[]{
     {"cpu-rep", "/CPURepProbe.HC", "", "CPU reports ", "CPU reports ",
      "CPU reports FF\n", {}, true}};
