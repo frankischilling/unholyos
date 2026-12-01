@@ -5,7 +5,7 @@
 #include "../God/GodSong.hpp"
 
 static constexpr int64_t CH_CTRLC = 3, CH_CTRLF = 6, CH_CTRLG = 7,
-                         CH_CTRLV = 22, CH_CTRLX = 24;
+                         CH_CTRLL = 12, CH_CTRLV = 22, CH_CTRLX = 24;
 
 static bool DocACKey(int64_t ch, int64_t sc)
 {
@@ -51,6 +51,8 @@ static void DocKeyDescription(int64_t ch, int64_t sc)
     desc = "Edit/Find & Replace";
   else if (!shift && ch == CH_CTRLG)
     desc = "Edit/GoTo Line Num";
+  else if (shift && ch == CH_CTRLL)
+    desc = "Cmd /Code Tools";
   else if (ctrl && (ch == '[' || ch == ']'))
     desc = shift ? "Edit/GoTo matching brace" : "Edit/GoTo matching bracket";
   else if (!shift && ch == CH_CTRLV)
@@ -209,6 +211,13 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       EdGoToLine(*doc);
       return;
     }
+  }
+  if (ch == CH_CTRLL && (sc & SCF_SHIFT) && !(sc & SCF_KEY_UP)) {
+    const bool unlock = DocUnlock(*doc);
+    EdCodeToolsCpp(doc);
+    if (unlock)
+      DocLock(*doc);
+    return;
   }
   CDocLock lock(*doc);
   if (sc & (SCF_ALT | SCF_KEY_DESC))

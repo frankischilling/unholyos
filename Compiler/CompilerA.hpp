@@ -143,6 +143,7 @@ void UnusedExternWarning(CCmpCtrl &cc, const CHashClass &cls);
 void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun);
 int64_t LexRaw(CCmpCtrl &cc);
 int64_t Lex(CCmpCtrl &cc);
+int64_t PrsKeyWord(const CCmpCtrl &cc);
 char *LexExtStr(CCmpCtrl &cc, size_t &size);
 bool LexIncludeStr(CCmpCtrl &cc, char *name, char *src, int64_t flags);
 enum : uint16_t

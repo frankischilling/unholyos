@@ -393,6 +393,8 @@ int main(int argc, char **argv)
       } else if (!reference && doc_renum_asm) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocRenumAsmProbe.HC",
                               "DocRenumAsmProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocCodeToolsProbe.HC",
+                              "DocCodeToolsProbe.HC");
       } else if (!reference && doc_undo) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocUndoProbe.HC",
                               "DocUndoProbe.HC");

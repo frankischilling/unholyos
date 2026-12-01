@@ -507,6 +507,8 @@ static bool CmpFillHash(CHashTable *table)
       {"DOCF_HIDE_CURSOR", "0x800"},
       {"DOCF_NO_SCROLL_BARS", "0x2000"}, {"DOCF_ALLOW_UNDO", "0x4000"},
       {"DOCF_AUTO_SAVE", "4"}, {"DOCF_UNDO_DIRTY", "0x1000000000"},
+      {"EF_REINDENT", "0"}, {"EF_CMP_CHK", "1"}, {"EF_RENUM_ASM", "2"},
+      {"EF_CTRL_SLIDER", "3"}, {"EF_CH_SC", "4"},
       {"TSF_SAME_SONG", "1"},
       {"CDATE_FREQ", "49710"},
       {"STR_LEN", "144"}, {"CDIR_FILENAME_LEN", "38"}, {"CDIR_SIZE", "64"},

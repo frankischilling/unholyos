@@ -65,6 +65,7 @@ void DocUndoCntSet(CDoc &doc);
 bool DocCaptureUndo(CDoc &doc, bool force = false);
 void DocUndoRestore(CDoc &doc);
 void DocRst(CDoc &doc, bool is_old);
+void DocFlagsToggle(CDoc &doc, uint64_t tog_flags);
 extern "C" void DocDelCpp(CDoc *doc);
 extern "C" void DocLoadCpp(CDoc *doc, const uint8_t *src, int64_t size);
 extern "C" CDoc *DocReadCpp(const char *name, int64_t flags);
@@ -134,11 +135,15 @@ extern "C" bool DocGoToLineCpp(CDoc *doc, int64_t line_num);
 extern "C" void EdFindNextCpp(CDoc *doc);
 extern "C" bool EdFindPairedCpp(CDoc *doc, uint8_t plus, uint8_t minus,
                                bool fwd, bool abort_on_dbl_colon);
+extern "C" bool EdGoToFunCpp(CDoc *doc, bool fwd, bool abort_on_dbl_colon);
 extern "C" void EdSelAllCpp(CDoc *doc, bool sel);
 extern "C" void EdSelFunCpp(CDoc *doc, bool abort_on_dbl_colon);
 extern "C" int64_t EdReplaceCpp(CDoc *doc, const char *find, const char *replace,
                                 bool sel, bool match_case, bool whole_labels);
 extern "C" void EdRenumAsmCpp(CDoc *doc);
+extern "C" void EdCodeTools2Cpp(CDoc *doc, int64_t tool_action, bool beep);
+extern "C" void EdCodeToolsCpp(CDoc *doc);
+extern "C" void TemplateCtrlSliderCpp(CDoc *doc);
 int64_t EdFindReplace(CDoc &doc);
 void EdGoToLine(CDoc &doc);
 extern "C" bool DocFindCpp(CDoc *doc, int64_t start_line_num, const char *needle,

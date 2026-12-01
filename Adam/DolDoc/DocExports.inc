@@ -18,7 +18,6 @@
       {"EdGoToFun", reinterpret_cast<uintptr_t>(EdGoToFunHC)},
       {"EdSelFun", reinterpret_cast<uintptr_t>(EdSelFunHC)},
       {"EdReplace", reinterpret_cast<uintptr_t>(EdReplaceHC)},
-      {"EdRenumAsm", reinterpret_cast<uintptr_t>(EdRenumAsmHC)},
       {"DocAnchorFind", reinterpret_cast<uintptr_t>(DocAnchorFindHC)},
       {"DocFormFwd", reinterpret_cast<uintptr_t>(DocFormFwdHC)},
       {"DocFormBwd", reinterpret_cast<uintptr_t>(DocFormBwdHC)},

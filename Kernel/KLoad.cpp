@@ -408,6 +408,7 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
   COMPILER_BIND(LexExpression2Bin);
   COMPILER_BIND(ExeFile);
   COMPILER_BIND(LexExceptReport);
+  COMPILER_BIND(EdCodeToolsCpp);
 #undef COMPILER_BIND
 
   auto cmp_addr = CompilerExport(module, "cmp", sizeof(CCmpGlbls), payload);

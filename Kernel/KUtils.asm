@@ -29,7 +29,6 @@ GLOBAL EdHC,PopUpEdHC,EdLeftClickLinkHC,DocEntryLinkHC,EdLinkCvtHC
 GLOBAL DocFindHC,DocGoToLineHC,DocAnchorFindHC,DocCenterHC,DocCollapseHC
 GLOBAL EdCurU8HC,EdCursorLeftHC,EdCursorRightHC,EdFindNextHC,EdSelAllHC
 GLOBAL EdFindPairedHC,EdGoToFunHC,EdSelFunHC,EdReplaceHC
-GLOBAL EdRenumAsmHC
 GLOBAL GetI64HC,GetF64HC,GetDateHC
 GLOBAL _HASH_ADD,_HASH_ADD_AFTER,_HASH_FIND,_HASH_SINGLE_TABLE_FIND
 GLOBAL _HASH_STR,_HASH_BUCKET_FIND
@@ -481,7 +480,6 @@ EXTERN EdCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkCpp,EdLinkCvtCpp
 EXTERN DocFindCpp,DocGoToLineCpp,DocAnchorFindCpp,DocCenterCpp,DocCollapseCpp
 EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp,EdFindNextCpp,EdSelAllCpp
 EXTERN EdFindPairedCpp,EdGoToFunCpp,EdSelFunCpp,EdReplaceCpp
-EXTERN EdRenumAsmCpp
 EXTERN GetI64Cpp,GetF64Cpp,GetDateCpp
 EXTERN FileWriteCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadCpp,BlkWriteCpp
 EXTERN FmtCpp
@@ -1089,7 +1087,6 @@ HOLYC_CPP EdFindPairedHC,EdFindPairedCpp,5,1
 HOLYC_CPP EdGoToFunHC,EdGoToFunCpp,3,1
 HOLYC_CPP EdSelFunHC,EdSelFunCpp,2
 HOLYC_CPP EdReplaceHC,EdReplaceCpp,6
-HOLYC_CPP EdRenumAsmHC,EdRenumAsmCpp,1
 HOLYC_CPP DocAnchorFindHC,DocAnchorFindCpp,2,1
 HOLYC_CPP DocFormFwdHC,DocFormFwdCpp,2
 HOLYC_CPP DocFormBwdHC,DocFormBwdCpp,2

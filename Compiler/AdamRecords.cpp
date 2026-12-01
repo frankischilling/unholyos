@@ -1,6 +1,7 @@
 #include "../Kernel/KernelB.hpp"
 #include "../Adam/DolDoc/DocGr.hpp"
 #include "../Adam/Ctrls/CtrlsBttn.hpp"
+#include "../Adam/Ctrls/CtrlsSlider.hpp"
 #include "../Adam/God/GodBible.hpp"
 #include "../Adam/God/GodSong.hpp"
 #include "../Adam/Gr/Gr.hpp"
@@ -1232,7 +1233,9 @@ static bool CmpCtrlData(CHashTable *table, CHashClass *task)
   auto *scroll = CmpKernelClass(table, "CWinScroll", sizeof(CWinScroll));
   auto *view = CmpKernelClass(table, "CViewAngles", sizeof(CViewAngles));
   auto *bttn = CmpKernelClass(table, "CCtrlBttnState", sizeof(CCtrlBttnState));
-  if (!ctrl || !scroll || !view || !bttn)
+  auto *slider = CmpKernelClass(table, "CTemplateCSSlider", sizeof(CTemplateCSSlider));
+  auto *tmpl = CmpKernelClass(table, "CTemplateCS", sizeof(CTemplateCS));
+  if (!ctrl || !scroll || !view || !bttn || !slider || !tmpl)
     return false;
   auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
@@ -1286,6 +1289,17 @@ static bool CmpCtrlData(CHashTable *table, CHashClass *task)
       {"flags", bttn, i64, offsetof(CCtrlBttnState, flags)},
       {"state_texts", bttn, u8 + 1, offsetof(CCtrlBttnState, state_texts)},
       {"state_colors", bttn, color_rop + 1, offsetof(CCtrlBttnState, state_colors)},
+      {"next", slider, slider + 1, offsetof(CTemplateCSSlider, next)},
+      {"last", slider, slider + 1, offsetof(CTemplateCSSlider, last)},
+      {"name", slider, u8 + 1, offsetof(CTemplateCSSlider, name)},
+      {"num", slider, i64, offsetof(CTemplateCSSlider, num)},
+      {"next_slider", tmpl, slider + 1, offsetof(CTemplateCS, next_slider)},
+      {"last_slider", tmpl, slider + 1, offsetof(CTemplateCS, last_slider)},
+      {"num_sliders", tmpl, i64, offsetof(CTemplateCS, num_sliders)},
+      {"range", tmpl, i64, offsetof(CTemplateCS, range)},
+      {"spacing", tmpl, i64, offsetof(CTemplateCS, spacing)},
+      {"border", tmpl, i64, offsetof(CTemplateCS, border)},
+      {"glbl_name", tmpl, u8 + 1, offsetof(CTemplateCS, glbl_name)},
       {"next_ctrl", task, ctrl + 1, offsetof(CTask, next_ctrl)},
       {"last_ctrl", task, ctrl + 1, offsetof(CTask, last_ctrl)},
       {"horz_scroll", task, scroll, offsetof(CTask, horz_scroll)},

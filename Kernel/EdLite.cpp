@@ -297,7 +297,7 @@ extern "C" bool EdLiteCpp(const char *filename, int64_t num, int64_t edf_dof_fla
   return res;
 }
 
-static char *ToFileLine(const char *fl_file_line, int64_t &line)
+char *ToFileLine(const char *fl_file_line, int64_t &line)
 {
   auto *filename = fl_file_line ? StrNew(fl_file_line, CurrentTask()->data_heap) : nullptr;
   if (filename) {
