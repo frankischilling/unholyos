@@ -192,6 +192,36 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
   draw_drag(94, 48, 100, 51, 0);
   draw_menu();
 
+  const auto text_prompt = [&](std::string_view tool) {
+    choose_main(tool);
+    wait_text("Enter text and press <ESC>.");
+  };
+  text_prompt("Text");
+  key("esc");
+  draw_menu();
+  const auto place_text = [&](std::string_view tool, int64_t x, int64_t y) {
+    key("esc");
+    wait_for_action(tool);
+    move_pointer(draw_x + x, draw_y + y, mouse, 0);
+    pointer_button(true, mouse);
+    snapshot(tool == "Text"       ? "text-preview"
+             : tool == "Text Box" ? "text-box-preview"
+                                  : "text-diamond-preview");
+    pointer_button(false, mouse);
+    draw_menu();
+  };
+  text_prompt("Text");
+  type("a%b");
+  place_text("Text", 182, 125);
+  text_prompt("Text Box");
+  type("box");
+  key("ret");
+  type("two");
+  place_text("Text Box", 236, 142);
+  text_prompt("Text Diamond");
+  type("diamond");
+  place_text("Text Diamond", 310, 162);
+
   choose_main("Exit  Sprite");
   wait(
       [&](const Cells &cells) {
@@ -212,7 +242,8 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
              std::to_string(drawing_size) + R"(,"filename":")" +
              drawn_path.string() + R"("}})");
   auto bytes = FileRead(drawn_path);
-  Check(bytes.size() == bitmap_offset + 2 * bitmap_size + 1,
+  constexpr size_t text_offset = bitmap_offset + 2 * bitmap_size;
+  Check(bytes.size() == text_offset + (9 + 4) + (9 + 8) + (9 + 8) + 1,
         "Invalid drawn sprite extent");
   auto shapes = Bytes(bytes.begin(), bytes.begin() + bitmap_offset);
   shapes.push_back(0);
@@ -231,10 +262,25 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
   };
   check_bitmap(bitmap_offset, 10);
   check_bitmap(bitmap_offset + bitmap_size, 0xFF);
-  Check(bytes.back() == 0, "Captured sprite stream has no terminator");
+  size_t off = text_offset;
+  const auto check_text = [&](uint8_t type, int64_t x, int64_t y,
+                              std::string_view str) {
+    Check(bytes.at(off) == type &&
+              ReadLE(bytes, off + 1, 4) == uint64_t(x + 4) &&
+              ReadLE(bytes, off + 5, 4) == uint64_t(y + 3) &&
+              HasBytes(bytes, off + 9, str) &&
+              bytes.at(off + 9 + str.size()) == 0,
+          "Placed sprite text differs in type, location, or contents");
+    off += 9 + str.size() + 1;
+  };
+  check_text(27, 182, 125, "a%b");
+  check_text(28, 236, 142, "box\ntwo");
+  check_text(29, 310, 162, "diamond");
+  Check(off + 1 == bytes.size() && bytes.back() == 0,
+        "Drawn sprite stream has no terminator");
   cmd("Free(sprite_menu_body);");
-  std::cout << "Drew sprite shapes and added opaque and transparent screen "
-               "captures through the main menu\n";
+  std::cout << "Drew sprite shapes, added screen captures, and placed text "
+               "through the main menu\n";
 }
 
 static int TestSpriteDrawing(int argc, char **argv, bool reference)

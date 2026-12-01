@@ -1530,8 +1530,14 @@ builds and TempleOS saved the same 373-byte sprite stream under QEMU 8.2.2
 with PC, `qemu64`, one vCPU, and 512 MiB. The test checks the saved bitmap
 extents, pixels, and padding.
 
-Text placement, bitmap editing, and mesh creation and editing still need
-translation.
+`SpriteMain.HC::SMTextFamily` uses a multiline DolDoc prompt for plain
+text, boxes, and diamonds. It previews text as the pointer moves and inserts
+an element on release, relative to the document sprite's origin. An
+empty prompt returns to the menu without adding an element. The compiler
+module contains the popup routines from `DocPopUp.HC` in
+`Adam/DolDoc/DocPopUpGet.cpp`.
+
+Bitmap editing and mesh creation and editing still need translation.
 
 ## Directory listing
 
