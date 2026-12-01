@@ -2,7 +2,7 @@
 
 inline void CCharacterGraphicsTest::RunSpriteDrawing()
 {
-  cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  cmd("WinMax;AutoComplete(0);DocClear(,1);gr.fp_draw_ms=NULL;");
   if (reference)
     upload("Linux/Fixtures/SpriteMenuProbe.HC", true);
   else
@@ -52,7 +52,7 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
               ReadPhysical<1>(vm, owner + offsetof(CTask, popup_task))[0])
             return false;
           const auto name =
-              ReadPhysical<3>(vm, owner + offsetof(CTask, task_title));
+              ReadPhysical<4>(vm, owner + offsetof(CTask, task_title));
           const std::string_view raw(
               reinterpret_cast<const char *>(name.data()), sizeof(name));
           return raw.starts_with(title) && raw[title.size()] == '\0';
@@ -70,10 +70,11 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
   const auto at = [&](int64_t x, int64_t y, bool right = false) {
     click_pixel(draw_x + x, draw_y + y, mouse, right);
   };
-  const auto draw_drag = [&](int64_t x1, int64_t y1, int64_t x2, int64_t y2) {
-    move_pointer(draw_x + x1, draw_y + y1, mouse);
+  const auto draw_drag = [&](int64_t x1, int64_t y1, int64_t x2, int64_t y2,
+                             int64_t tolerance = 1) {
+    move_pointer(draw_x + x1, draw_y + y1, mouse, tolerance);
     pointer_button(true, mouse);
-    move_pointer(draw_x + x2, draw_y + y2, mouse);
+    move_pointer(draw_x + x2, draw_y + y2, mouse, tolerance);
     pointer_button(false, mouse);
   };
   const auto draw_menu = [&] { wait_text("Sprite Main Menu"); };
@@ -174,6 +175,23 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
   wait_for_action("Planar Symmetry");
   finish_draw();
 
+  const auto capture_prompt = [&] {
+    wait_text("Drag-out a rect for the extents of the");
+    choose("OKAY");
+  };
+  choose_main("Insert Scrn-Captured BitMap");
+  capture_prompt();
+  wait_for_action("Insert Scrn BitMap");
+  draw_drag(100, 51, 94, 48, 0);
+  draw_menu();
+  choose_main("Insert Transparent Scrn-Captured BitMap");
+  wait_text("Color to Become Transparent");
+  choose("LTGREEN");
+  capture_prompt();
+  wait_for_action("Insert Transparent Scrn BitMap");
+  draw_drag(94, 48, 100, 51, 0);
+  draw_menu();
+
   choose_main("Exit  Sprite");
   wait(
       [&](const Cells &cells) {
@@ -183,18 +201,40 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
   key("esc");
   const auto drawing = addresses("SPMENUB7 ", {1, 8, 1});
   const auto drawing_size = ReadPhysical<1>(vm, drawing[1])[0];
-  Check(drawing_size == 275 && in_memory(drawing[0], drawing_size),
-        "Invalid drawn sprite extent");
+  constexpr size_t bitmap_offset = 274, bitmap_header = 17, stride = 8,
+                   width = 7, height = 4,
+                   bitmap_size = bitmap_header + height * stride;
+  Check(drawing_size && drawing_size < 1024 && in_memory(drawing[0], drawing_size),
+        "Invalid drawn sprite buffer");
   const auto drawn_path = dir / "sprite-menu-drawing.bin";
   vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
              std::to_string(drawing[0]) + R"(,"size":)" +
              std::to_string(drawing_size) + R"(,"filename":")" +
              drawn_path.string() + R"("}})");
+  auto bytes = FileRead(drawn_path);
+  Check(bytes.size() == bitmap_offset + 2 * bitmap_size + 1,
+        "Invalid drawn sprite extent");
+  auto shapes = Bytes(bytes.begin(), bytes.begin() + bitmap_offset);
+  shapes.push_back(0);
   constexpr uint32_t expected[]{0xEB2FA072};
-  CheckSpriteFrames(FileRead(drawn_path), drawing_size, expected);
+  CheckSpriteFrames(shapes, shapes.size(), expected);
+  const auto check_bitmap = [&](size_t off, uint8_t color) {
+    Check(bytes[off] == 23 && !ReadLE(bytes, off + 1, 8) &&
+              ReadLE(bytes, off + 9, 4) == width &&
+              ReadLE(bytes, off + 13, 4) == height,
+          "Captured sprite has incorrect type, origin, or extents");
+    for (size_t y = 0; y < height; ++y)
+      for (size_t x = 0; x < stride; ++x)
+        Check(bytes[off + bitmap_header + y * stride + x] ==
+                  (x < width ? color : 0xFF),
+              "Captured sprite pixels or row padding differ");
+  };
+  check_bitmap(bitmap_offset, 10);
+  check_bitmap(bitmap_offset + bitmap_size, 0xFF);
+  Check(bytes.back() == 0, "Captured sprite stream has no terminator");
   cmd("Free(sprite_menu_body);");
-  std::cout << "Drew sprite shapes and changed their settings through the "
-               "main menu\n";
+  std::cout << "Drew sprite shapes and added opaque and transparent screen "
+               "captures through the main menu\n";
 }
 
 static int TestSpriteDrawing(int argc, char **argv, bool reference)

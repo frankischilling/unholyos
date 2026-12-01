@@ -459,16 +459,21 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         (entry->type & 0xFFFFFF00u) | format |
         ((uint32_t(settings.shifted_x) & 31) << 16) |
         ((uint32_t(settings.shifted_y) & 31) << 21);
-    entry->max_col = type == DOCT_TEXT || type == DOCT_DATA ? len
-                     : entry->tag      ? entry->min_col + 1
-                                       : 0;
+    const bool sprite = type == DOCT_SPRITE;
+    if (sprite)
+      entry->max_col = entry->de_flags & (DOCEF_TREE | DOCEF_LST) ? 1
+                       : entry->de_flags & DOCEF_TAG              ? len
+                                                                  : 0;
+    else
+      entry->max_col = type == DOCT_TEXT || type == DOCT_DATA ? len
+                       : entry->tag ? entry->min_col + 1
+                                    : 0;
     const bool newline = type == DOCT_NEW_LINE || type == DOCT_SOFT_NEW_LINE;
     auto tab_width = ((x + 8) & ~7) - x;
     const bool draw_entry = screen && !(entry->de_flags & DOCEF_DONT_DRAW);
     const bool find_entry =
         find_cursor && !(entry->de_flags & DOCEF_NO_CLICK_ON) &&
         (!(doc.flags & DOCF_FORM) || DocFormEntry(*entry));
-    const bool sprite = type == DOCT_SPRITE;
     const bool border = task && (entry->de_flags & DOCEF_BORDER_PLOT) &&
                         !(task->display_flags & DISPLAYF_NO_BORDER);
     const auto col = x - x0, row = y - y0;

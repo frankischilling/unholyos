@@ -48,6 +48,9 @@ SPRITE_DRAW_IMPORT SpriteGrRegPoly3,GrRegPoly3HC,11
 SPRITE_DRAW_IMPORT SpritePopUpColor,PopUpColorHC,3
 SPRITE_DRAW_IMPORT SpritePopUpColorDither,PopUpColorDitherHC,1
 SPRITE_DRAW_IMPORT SpriteDCScrnCapture,DCScrnCaptureHC,2
+SPRITE_DRAW_IMPORT SpriteDCExt,DCExtHC,6
+SPRITE_DRAW_IMPORT SpriteDCColorChg,DCColorChgHC,3
+SPRITE_DRAW_IMPORT SpriteGrScaleZoom,GrScaleZoomHC,1
 SPRITE_DRAW_IMPORT SpriteGrPeek,GrPeekHC,3
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -1508,6 +1508,9 @@ transform.
 The Sprite Main Menu drawing actions follow `SpriteMain.HC::SpriteMainEd`
 and its drawing helpers. The editor replays preceding color, thickness,
 shift, and planar symmetry elements at the sidebar's insertion point.
+For sprite entries, `DocRecalc.HC::DocRecalc` records the tag's column
+count in `max_col`. The editor uses that width to place its origin at
+the end of the tag.
 Point and flood fill add one element on a click. Lines, arrows, rectangles,
 and circles finish on release. Ellipse and polygon collect extents before
 rotation. Freehand paths use the same direction encoder as `SpriteTransform`,
@@ -1518,8 +1521,17 @@ the saved attachment against TempleOS after changing color and thickness,
 drawing around a sub-origin, and enabling and clearing symmetry. Run it
 with `make test-sprite-drawing`.
 
-Text placement, bitmap editing and capture, and mesh creation and editing
-still need translation.
+`SpriteMain.HC::SMScrnBitMap` previews the inclusive drag rectangle above
+other windows. It drops the screen zoom to 1 for the capture and restores
+the previous zoom afterward. Both menu actions insert a bitmap at origin
+`(0,0)`, with rows padded to a multiple of eight bytes. The transparent
+action replaces the chosen color with `TRANSPARENT`. The GCC and Clang
+builds and TempleOS saved the same 373-byte sprite stream under QEMU 8.2.2
+with PC, `qemu64`, one vCPU, and 512 MiB. The test checks the saved bitmap
+extents, pixels, and padding.
+
+Text placement, bitmap editing, and mesh creation and editing still need
+translation.
 
 ## Directory listing
 
