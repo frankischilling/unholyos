@@ -624,6 +624,12 @@ struct CSwitchTable
   uint32_t range, dft;
 };
 
+struct CCodeArrayDim
+{
+  CCodeArrayDim *next;
+  CArrayDim dim;
+};
+
 struct CCodeCtrl
 {
   CCodeCtrl() = default;
@@ -637,6 +643,7 @@ struct CCodeCtrl
   uint32_t LabelNew();
   CCodeLabel *GoToLabelFind(const char *name, bool create = false);
   bool GoToLabelsDefined() const;
+  CArrayDim *ArrayDimNew();
   uint32_t LValue(uint32_t address, CHashClass &cls,
                   const CArrayDim *dim = nullptr,
                   const CHashFun *fun_ptr = nullptr);
@@ -655,6 +662,7 @@ struct CCodeCtrl
 
 private:
   CCodeLabel *labels = nullptr;
+  CCodeArrayDim *array_dims = nullptr;
   uint32_t used = 0, capacity = 0;
 };
 
