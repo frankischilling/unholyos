@@ -5930,6 +5930,18 @@ commands, the `Unknown` fallback, repeated PCI output, the 32-bit device window,
 E801 and E820 memory ranges, and all three page counts. The standard
 DVD ships the pinned `Misc/PCIDevices.DD` at its compressed path.
 
+`test-dev-info` boots a second VM to compile the original
+`Adam/DevInfo.HC` from the DVD. `DevInfoSource.HC` checks that all three
+report functions acquired new addresses before it runs the same ten output
+checks. To repeat that compilation on the stock TempleOS DVD, run
+`build/Linux/TestBoot --dev-info-source-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO build/dev-info-source-reference`.
+Both guests printed the following lines on the 512 MiB PC.
+
+```text
+Compiled reports 1
+Device reports 3FF
+```
+
 ```sh
 make -j2 test-dev-info
 make -j2 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-dev-info

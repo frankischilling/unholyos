@@ -5,17 +5,19 @@ CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
                       int64_t offset, CCmpCtrl *cc, bool first_local)
 {
   auto *s = reinterpret_cast<const uint8_t *>(name);
-  if (cc && MemberFind(name, &owner) &&
-      StrCmpCpp(s, reinterpret_cast<const uint8_t *>("pad")) &&
-      StrCmpCpp(s, reinterpret_cast<const uint8_t *>("reserved")) &&
-      StrCmpCpp(s, reinterpret_cast<const uint8_t *>("_anon_"))) {
+  auto repeatable = [&] {
+    return !StrCmpCpp(s, reinterpret_cast<const uint8_t *>("pad")) ||
+           !StrCmpCpp(s, reinterpret_cast<const uint8_t *>("reserved")) ||
+           !StrCmpCpp(s, reinterpret_cast<const uint8_t *>("_anon_"));
+  };
+  if (cc && MemberFind(name, &owner) && !repeatable()) {
     cc->parse_error = "Duplicate member at ";
     return nullptr;
   }
   auto **link = &owner.member_lst_and_root;
   while (*link) {
     auto cmp = StrCmpCpp(reinterpret_cast<const uint8_t *>((*link)->str), s);
-    if (!cmp && !cc)
+    if (!cmp && !cc && !repeatable())
       return nullptr;
     link = cmp <= 0 ? &(*link)->left : &(*link)->right;
   }

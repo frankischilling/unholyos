@@ -1400,6 +1400,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
       if (reference && snd_wave) {
         cmd(R"(ExeFile2("B:/SndWaveRef.HC");0;)");
         cmd(R"(DocClear(,1);ExeFile2("B:/SndWaveProbe.HC");0;)");
+      } else if (reference && std::string_view(probe.name) == "dev-info-source") {
+        upload(fs::absolute(std::string("Linux/Fixtures") + probe.source), false, false);
+        cmd(R"(DocClear(,1);Cd("B:/");ExePutS(cgprobe);Cd("T:/Home");Free(cgprobe);)");
       } else if (reference && probe.reference_file)
         cmd(std::string("DocClear(,1);ExeFile2(\"") + probe.reference_file + "\");0;");
       else if (debugger_probe) {

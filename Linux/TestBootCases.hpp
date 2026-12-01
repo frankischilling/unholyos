@@ -996,3 +996,21 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
   std::cout << "Kernel configuration " << profile << ", " << memory
             << " MiB: passed\n" << output;
 }
+
+static constexpr const char *boot_cases[]{"512", "3072", "4608", "no-hpet", "secondary-slave", "q35"};
+
+static void RunBootCase(const char *qemu, const char *iso, const char *kernel,
+                        std::string_view name)
+{
+  if (name == "q35")
+    TestBoot(qemu, iso, kernel, "q35", "512", 0x29C08086, true, false, false,
+             CBootPhase::CompilerUnavailable);
+  else if (name == "no-hpet")
+    TestBoot(qemu, iso, kernel, "pc,hpet=off", "512", 0x12378086, false);
+  else if (name == "secondary-slave")
+    TestBoot(qemu, iso, kernel, "pc", "512", 0x12378086, true, true);
+  else {
+    Check(name == "512" || name == "3072" || name == "4608", "Unknown boot case");
+    TestBoot(qemu, iso, kernel, "pc", name.data(), 0x12378086, true);
+  }
+}

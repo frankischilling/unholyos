@@ -489,6 +489,7 @@ bool LoadKernel(CTask &task)
       {"registry_version", reinterpret_cast<uintptr_t>(&registry_version)},
       {"ins_reg", reinterpret_cast<uintptr_t>(&ins_reg)},
       {"blkdev", reinterpret_cast<uintptr_t>(&blkdev)},
+      {"dev", reinterpret_cast<uintptr_t>(&dev)},
       {"SYS_CODE_BP", reinterpret_cast<uintptr_t>(&SYS_CODE_BP)},
       {"SYS_DATA_BP", reinterpret_cast<uintptr_t>(&SYS_DATA_BP)},
       {"sys_code_bp", reinterpret_cast<uintptr_t>(&SYS_CODE_BP)},

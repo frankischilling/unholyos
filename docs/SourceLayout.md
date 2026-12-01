@@ -3833,6 +3833,16 @@ The compiler publishes the typed `adam_task` pointer as declared in
 in Terry A. Davis's `Adam/DevInfo.HC`. The database conversion
 utility is commented out in the reference.
 
+The distribution also carries Terry A. Davis's original `Adam/DevInfo.HC`
+from TempleOS commit `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
+Its SHA-256 is `56c7584e6f74e4a3f419bd07222db4c31872696d20b83d153b4053bd1eb6820b`.
+Including it in a terminal compiles the two lookup functions and the three
+public reports. The compiler describes `CPCIDev`, `CMemRange` and
+`CDevGlbls` at their kernel offsets. Both padding fields in `CPCIDev`
+retain the HolyC name `pad`. The six-byte field is `reserved` in C++.
+The HolyC globals `dev`, `mem_heap_base`, `mem_heap_limit`,
+`mem_mapped_space` and `mem_page_size` refer to the running kernel's data.
+
 PCI enumeration uses the BIOS bus count and the byte and word calls
 from `Kernel/PCIBIOS.HC`. The report reads the pinned
 `Misc/PCIDevices.DD` as plain DolDoc, with tab entries preserved.

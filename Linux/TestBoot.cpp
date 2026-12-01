@@ -38,24 +38,6 @@
 #include "TestFileDiff.hpp"
 #include "TestStockOnce.hpp"
 
-static constexpr const char *boot_cases[]{"512", "3072", "4608", "no-hpet", "secondary-slave", "q35"};
-
-static void RunBootCase(const char *qemu, const char *iso, const char *kernel,
-                        std::string_view name)
-{
-  if (name == "q35")
-    TestBoot(qemu, iso, kernel, "q35", "512", 0x29C08086, true, false, false,
-             CBootPhase::CompilerUnavailable);
-  else if (name == "no-hpet")
-    TestBoot(qemu, iso, kernel, "pc,hpet=off", "512", 0x12378086, false);
-  else if (name == "secondary-slave")
-    TestBoot(qemu, iso, kernel, "pc", "512", 0x12378086, true, true);
-  else {
-    Check(name == "512" || name == "3072" || name == "4608", "Unknown boot case");
-    TestBoot(qemu, iso, kernel, "pc", name.data(), 0x12378086, true);
-  }
-}
-
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
@@ -573,11 +555,15 @@ int main(int argc, char **argv)
       (mode == "--adam-startup" || mode == "--adam-startup-reference" ||
        mode == "--endian" || mode == "--endian-reference" ||
        mode == "--dev-info" || mode == "--dev-info-reference" ||
+       mode == "--dev-info-source" || mode == "--dev-info-source-reference" ||
        mode == "--pci-bios" || mode == "--pci-bios-reference" ||
        mode == "--cpu-rep" || mode == "--cpu-rep-reference")) {
     const bool reference = mode.ends_with("-reference");
     std::span<const CTextProbe> probes = adam_startup_probes;
-    if (mode.starts_with("--dev-info"))
+    const bool source_report = mode.starts_with("--dev-info-source");
+    if (source_report)
+      probes = dev_info_source_probes;
+    else if (mode.starts_with("--dev-info"))
       probes = dev_info_probes;
     else if (mode.starts_with("--pci-bios"))
       probes = pci_bios_probes;
@@ -591,15 +577,23 @@ int main(int argc, char **argv)
     const fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
     try {
       fs::create_directories(dir);
+      if (mode == "--dev-info-source") {
+        VerifyHostModuleMedia(argv[3], "Adam/DevInfo.HC", "DevInfo.HC", "Adam");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DevInfoProbe.HC", "DevInfoProbe.HC");
+      }
       if (!reference)
         for (const auto &probe : probes)
           VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,
                                 probe.source + 1);
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
       vm.Connect();
+      const CModuleFile report_file{"Linux/Fixtures/DevInfoProbe.HC", "DevInfoProbe.HC",
+                                    "dev-info-probe"};
       DriveCharacterGraphics(vm, dir, reference ? "" : vm.Boot(dir / "serial.log"),
                              reference, false, false, false, false, false,
-                             false, false, false, probes);
+                             false, false, false, probes,
+                             reference && source_report ? std::span(&report_file, 1) :
+                                                          std::span<const CModuleFile>{});
       vm.Quit();
       if (argc == 4)
         fs::remove_all(dir);
@@ -1825,7 +1819,7 @@ int main(int argc, char **argv)
               << " --adam-mem-aot qemu image.iso [capture-dir]\n"
               << " --adam-mem-large[-reference|-aot] qemu image.iso [capture-dir]\n"
               << " --adam-task[-reference|-aot] qemu image.iso [capture-dir]\n"
-              << " --dev-info[-reference] | --pci-bios[-reference] qemu image.iso [capture-dir]\n"
+              << " --dev-info[-source][-reference] | --pci-bios[-reference] qemu image.iso [capture-dir]\n"
               << " --cpu-rep[-reference] qemu image.iso [capture-dir]\n"
               << " --endian[-reference] qemu image.iso [capture-dir]\n"
               << " --registry[-reference] qemu image.iso [capture-dir]\n"
