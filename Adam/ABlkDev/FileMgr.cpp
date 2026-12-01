@@ -1,5 +1,5 @@
 #include "FileMgr.hpp"
-#include "../DolDoc/DolDoc.hpp"
+#include "../DolDoc/DocPutKey.hpp"
 
 extern "C" CDirEntry *FMFilesFind(const char *mask, uint64_t flags);
 extern "C" void FMDirTreeDel(CDirEntry *head);
@@ -22,6 +22,7 @@ extern "C" uint64_t FMDocForm(uint8_t *data, const char *class_name,
                                  const char *footer);
 extern "C" uint64_t FMSilent(uint8_t val);
 extern "C" uint64_t FMMove(const char *src, const char *dst);
+extern "C" uint64_t FMCopyFile(const char *src, const char *dst);
 extern "C" int64_t FMCopyTree(const char *src, const char *dst, uint8_t no_mask);
 extern "C" int64_t FMDelTree(const char *name, const char *flags);
 extern "C" uint64_t FMDel(const char *name, uint8_t mask, uint8_t dir, uint8_t print);
@@ -200,6 +201,8 @@ static CDoc *FMRebuildDoc(CDirEntry *&head, int64_t mode, CDoc *parent_doc)
   return doc;
 }
 
+constexpr int64_t DEF2_PROCESSED = 1;
+
 static void FMRebuildDoc(CDoc *&doc, CDirEntry *&head, int64_t mode)
 {
   const bool unlock = DocLock(*doc);
@@ -298,6 +301,37 @@ static void FMDelete(CDirEntry &entry, uint8_t type)
   FMSilent(false);
 }
 
+static void FMCopy(CDirEntry &entry, uint8_t type)
+{
+  auto *dst = type == DOCT_MENU_VAL ? entry.parent : &entry;
+  auto *clip = sys_clip_doc;
+  if (!dst || !clip)
+    return;
+  const bool unlock = DocLock(*clip);
+  for (auto *item = clip->head.next; item != &clip->head; item = item->next) {
+    auto *src = FMEntry(*item);
+    if (!src)
+      continue;
+    src->user_data2 |= DEF2_PROCESSED;
+    if (src->parent && (src->parent->user_data2 & DEF2_PROCESSED))
+      continue;
+    FMSilent(true);
+    if (item->Type() == DOCT_MENU_VAL) {
+      FMCopyFile(src->full_name, dst->full_name);
+    } else {
+      const uint64_t args[]{reinterpret_cast<uintptr_t>(dst->full_name),
+                            reinterpret_cast<uintptr_t>(src->name)};
+      auto *name = MStrPrintCpp(*dst->name ? "%s/%s" : "%s%s", 2, args);
+      if (name)
+        FMCopyTree(src->full_name, name, true);
+      Free(name);
+    }
+    FMSilent(false);
+  }
+  if (unlock)
+    DocUnlock(*clip);
+}
+
 extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
 {
   auto *task = CurrentTask();
@@ -356,15 +390,20 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
       if (msg == MSG_KEY_DOWN && uint8_t(arg2) == SC_DELETE &&
           !(arg2 & (SCF_SHIFT | SCF_CTRL)))
         arg1 = CH_CTRLY;
+      if (msg == MSG_KEY_DOWN && (arg2 & 0x7F) == SC_INS &&
+          (arg2 & (SCF_SHIFT | SCF_CTRL)) == SCF_SHIFT)
+        arg1 = CH_CTRLV;
       if (msg == MSG_KEY_DOWN && !(arg2 & SCF_ALT) &&
-          (arg1 == 'r' || arg1 == 'd' || arg1 == CH_CTRLY)) {
+          (arg1 == 'r' || arg1 == 'd' || arg1 == CH_CTRLY || arg1 == CH_CTRLV)) {
         if (entry) {
           if (arg1 == 'r')
             FMRename(*entry, type);
           else if (arg1 == 'd')
             FMMkDir(*entry, type);
-          else
+          else if (arg1 == CH_CTRLY)
             FMDelete(*entry, type);
+          else
+            FMCopy(*entry, type);
         }
         FMRebuildDoc(doc, head, mode);
       } else if (entry && type == DOCT_MENU_VAL &&

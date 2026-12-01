@@ -262,6 +262,7 @@ import holyc CdHC Cd
 import holyc SilentHC Silent
 import holyc MoveHC Move
 import holyc CopyTreeHC CopyTree
+import holyc CopyHC Copy
 import holyc DelTreeHC DelTree
 import holyc DelHC Del
 import holyc DirMkHC DirMk

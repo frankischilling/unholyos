@@ -3555,9 +3555,13 @@ opens the current directory, and follows the reference Escape and
 Shift+Escape selection rules. `FMRename`, `FMMkDir`, and `FMDelete`
 reuse the filename and confirmation forms. `FMRebuildDoc` keeps the
 open branches and restores the selection when its path still exists.
+`FileMgr.HC::FMCopy` pastes the selected files and directory trees at the
+current directory or beside the current file. It skips an entry when its
+parent tree is already included. Shift+arrow passes through the usual
+DolDoc selection code. Ctrl+V and Shift+Insert paste and rebuild the tree.
 The distribution includes Terry A. Davis's original `Doc/FileMgr.DD`
-and `Doc/FileMgrPullDown.DD`. The right-click menu, clipboard actions,
-drag and drop, and media actions remain to be ported.
+and `Doc/FileMgrPullDown.DD`. The right-click menu, drag and drop, and
+media actions remain to be ported.
 
 `Ctrl+L` opens `DocWidgetWiz.cpp::PopUpWidgetType`. The link choice
 uses `PopUpLinkType`, `GetLink`, and `EdInsLink` from `DocWidgetWiz.HC`.
