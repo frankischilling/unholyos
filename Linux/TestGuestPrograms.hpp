@@ -363,8 +363,79 @@ inline void CCharacterGraphicsTest::RunPrograms()
     wait_text("SPMENU3 1 10");
     capture_edit("SPMENUB3 ", "sprite-menu-inserted.bin",
                  {8,8,0,0,0,13,0,0,0,0});
-    cmd("Free(sprite_menu_body);");
+    cmd("Free(sprite_menu_body);sprite_menu_body=NULL;");
     std::cout << "Used Ctrl+R to edit, abort and insert sprite resources\n";
+
+    cmd("SpriteOriginQueueProbe;");
+    const auto origin_queue = visible(wait_text("SPORIGIN ABI "));
+    std::ofstream(dir / "sprite-origin-queue.txt") << origin_queue;
+    cmd(R"("SPANCHOR %X %X %X\n",&sprite_menu_x,&sprite_menu_y,&sys_focus_task;)");
+    const auto anchor = addresses("SPANCHOR ", {8, 8, 8});
+    const auto owner = ReadPhysical<1>(vm, anchor[2])[0];
+    Check(in_memory(owner, sizeof(CTask)), "Missing sprite editor task");
+    cmd("SpriteMenuProbe(4);");
+    wait_text("Sprite resource probe");
+    key("ctrl-r");
+    wait_text("Sprite SideBar");
+    choose("+] Sprite Edit Menu");
+    wait_text("Select/Unselect All");
+    const auto x = int64_t(ReadPhysical<1>(vm, anchor[0])[0]),
+               y = int64_t(ReadPhysical<1>(vm, anchor[1])[0]);
+    const auto wait_for_action = [&](std::string_view title) {
+      const auto failure = "The sprite edit action did not take the pointer: " +
+                           std::string(title);
+      wait([&](const Cells &cells) {
+        const auto screen = visible(cells);
+        if (screen.find("Select/Unselect All") != std::string::npos ||
+            ReadPhysical<1>(vm, anchor[2])[0] != owner ||
+            ReadPhysical<1>(vm, owner + offsetof(CTask, popup_task))[0])
+          return false;
+        const auto name = ReadPhysical<3>(vm, owner + offsetof(CTask, task_title));
+        const std::string_view raw(reinterpret_cast<const char *>(name.data()),
+                                   sizeof(name));
+        return raw.starts_with(title) && raw[title.size()] == '\0';
+      }, failure.c_str());
+    };
+    choose("Set Origin");
+    wait_for_action("Set Origin");
+    click_pixel(x + 12, y + 8, mouse);
+    wait_text("(-8,-2)");
+    wait_text("(-2,4)");
+    const auto drag = [&](int64_t dx, int64_t dy) {
+      move_pointer(x + 80, y + 64, mouse);
+      pointer_button(true, mouse);
+      move_pointer(x + 80 + dx, y + 64 + dy, mouse);
+      pointer_button(false, mouse);
+    };
+    choose("Shift Selected Elems");
+    wait_for_action("Shift Selected");
+    drag(8, 6);
+    wait_text("(0,4)");
+    wait_text("(6,10)");
+    choose("(6,10)");
+    choose("Insert Shift SubOrigin");
+    wait_for_action("Insert Shift SubOrigin");
+    drag(-6, 8);
+    wait_text("(-6,8)");
+    choose("Insert Clip Sprite's");
+    wait_text("You will probably want to shift around");
+    choose("OKAY");
+    wait_text("(20,21)");
+    wait_text("(30,31)");
+    choose("Exit  Sprite");
+    wait([&](const Cells &cells) {
+      return visible(cells).find("Sprite SideBar") == std::string::npos;
+    }, "The sprite edit menu did not close after the origin operations");
+    key("esc");
+    wait_text("SPMENU4 1 57");
+    capture_edit("SPMENUB4 ", "sprite-menu-origin.bin",
+                 {1,4,8,0,0,0,0,4,0,0,0,7,3,0,0,0,5,0,0,0,
+                  7,250,255,255,255,8,0,0,0,8,20,0,0,0,21,0,0,0,
+                  8,30,0,0,0,31,0,0,0,8,6,0,0,0,10,0,0,0,0});
+    cmd("Free(sprite_menu_body);");
+    Check(origin_queue.find("SPORIGIN ABI 1") != std::string::npos,
+          ("Sprite queue origin update differed\n" + origin_queue).c_str());
+    std::cout << "Moved the sprite origin and the selected elements, then inserted a sub-origin and clipboard sprites\n";
     return;
   }
   if (desktop == CDesktopTest::GrabMouse) {

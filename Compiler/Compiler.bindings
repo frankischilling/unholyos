@@ -54,6 +54,7 @@ export Code2SpriteHC Code2Sprite
 export Sprite2SpriteQueHC Sprite2SpriteQue
 export SpriteQue2SpriteHC SpriteQue2Sprite
 export SpriteEdUpdateHC SpriteEdUpdate
+export SpriteSetOriginHC SpriteSetOrigin
 export SpriteEdTextHC SpriteEdText
 export SpriteSideBarTaskHC SpriteSideBarTask
 export DocSpriteResourceCpp __unholyos_sysv.DocSpriteResourceCpp
@@ -199,6 +200,7 @@ import data music music
 import data scrncast scrncast
 import data sys_cur_submenu_entry sys_cur_submenu_entry
 import data sys_focus_task sys_focus_task
+import data sys_clip_doc sys_clip_doc
 import data sys_task_being_scrn_updated sys_task_being_scrn_updated
 import data sys_var_init_flag SYS_VAR_INIT_FLAG
 import data sys_var_init_val SYS_VAR_INIT_VAL

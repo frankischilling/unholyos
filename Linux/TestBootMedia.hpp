@@ -165,7 +165,7 @@ constexpr std::string_view compiler_public_names[]{
     "MemberFind", "U", "Ui", "Un", "Option", "GetOption", "EdRenumAsm",
     "EdCodeTools2", "EdPopUpChSC", "EdCodeTools", "CtrlSliderGet",
     "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
-    "SpriteEdUpdate", "SpriteEdText", "SpriteSideBarTask"};
+    "SpriteEdUpdate", "SpriteSetOrigin", "SpriteEdText", "SpriteSideBarTask"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
 constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";
@@ -432,7 +432,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 106 && data_imports == 39 &&
+  Check(native_imports == 106 && data_imports == 40 &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
             import_names.contains("god") &&
@@ -459,6 +459,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.Sprite2CodeCpp") &&
             import_names.contains("__unholyos_sysv.SpriteElemSize") &&
             import_names.contains("__unholyos_sysv.SpriteEditorImports") &&
+            import_names.contains("sys_clip_doc") &&
             import_names.contains("dbg") && import_names.contains("sys_semas") &&
             import_names.contains("char_bmp_white_space") &&
             import_names.contains("char_bmp_displayable") &&
