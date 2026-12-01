@@ -34,6 +34,7 @@ static bool SysGlblsInit()
   if (!ext)
     return false;
   MemSet(ext, 0, EXT_EXTS_NUM * sizeof(*ext));
+  fp_getstr2 = reinterpret_cast<uintptr_t>(SysGetStr2HC);
 
   constexpr int limit = 308, bias = limit + 1;
   pow10_I64 = reinterpret_cast<uint64_t *>(

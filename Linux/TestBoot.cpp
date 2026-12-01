@@ -1311,6 +1311,8 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--storage-services" ||
        std::string_view(argv[1]) == "--storage-services-reference" ||
        std::string_view(argv[1]) == "--file-bmp" ||
+       mode == "--doc-callbacks" || mode == "--doc-callbacks-reference" ||
+       mode == "--doc-callbacks-aot" ||
        std::string_view(argv[1]) == "--cluster-entry" ||
        std::string_view(argv[1]) == "--cluster-entry-reference" ||
        std::string_view(argv[1]) == "--disk-cache" ||
@@ -1426,6 +1428,7 @@ int main(int argc, char **argv)
                               cluster_entry_probe || disk_cache_probe || storage_lifecycle_probe ||
                               file_backed_redsea_probe || nested_redsea_probe || optical_image_probe || optimizer_probe || register_allocation_probe || address_fold_probe || backend_probe || divide_fault || uasm_probe || adam_math_probe || adam_mem_probe || adam_task_probe;
     std::span<const CTextProbe> text_probes;
+    const bool doc_callbacks=mode.starts_with("--doc-callbacks");
     if (math)
       text_probes = math_probes;
     else if (music_precision)
@@ -1508,6 +1511,9 @@ int main(int argc, char **argv)
       text_probes = storage_services_probes;
     else if (mode == "--file-bmp")
       text_probes = std::span<const CTextProbe>(&file_bmp_probe,1);
+    else if (doc_callbacks)
+      text_probes = std::span(mode.starts_with("--doc-callbacks-aot")
+                                 ? &doc_callbacks_aot_probe : &doc_callbacks_probe,1);
     else if (cluster_entry_probe)
       text_probes = cluster_entry_probes;
     else if (disk_cache_probe)
@@ -1541,6 +1547,12 @@ int main(int argc, char **argv)
     fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
     try {
       fs::create_directories(dir);
+      if (doc_callbacks && !reference) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocCallbacksProbe.HC",
+                              "DocCallbacksProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocCallbacksBuild.HC",
+                              "DocCallbacksBuild.HC");
+      }
       if (character && !reference)
         VerifyHostModuleMedia(argv[3],"Linux/Fixtures/CharPanObserver.HC",
                               "CharPanObserver.HC");
@@ -1624,7 +1636,8 @@ int main(int argc, char **argv)
                   reference);
       vm.Connect();
       if (!text_probes.empty() && !reference && !bit_field_probe &&
-          !function_records_layout_probe && !memory_dump_probe && !doc_song) {
+          !function_records_layout_probe && !memory_dump_probe && !doc_song &&
+          !doc_callbacks) {
         auto output = assert_warning
                           ? vm.WaitSerial(dir / "serial.log",
                                           "UnholyOS: finished "
@@ -1862,6 +1875,8 @@ int main(int argc, char **argv)
               << " --uasm-aot qemu image.iso [capture-dir]\n"
               << " --storage-services[-reference] qemu image.iso [capture-dir]\n"
               << " --file-bmp qemu image.iso [capture-dir]\n"
+              << " --doc-callbacks[-reference] qemu image.iso [capture-dir]\n"
+              << " --doc-callbacks-aot qemu image.iso [capture-dir]\n"
               << " --file-diff[-reference] qemu image.iso [capture-dir]\n"
               << " --file-bmp-reference qemu templeos.iso FileBMP.HC capture-dir\n"
               << " --cluster-entry[-reference] qemu image.iso [capture-dir]\n"

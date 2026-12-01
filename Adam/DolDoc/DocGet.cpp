@@ -100,11 +100,11 @@ extern "C" char *DocScanLineCpp(CDoc *doc, CDocEntryBase *entry,
   return reinterpret_cast<char *>(res);
 }
 
-char *DocGetStr2(int64_t flags)
+extern "C" char *DocGetStr2Cpp(int64_t flags)
 {
   auto *doc = DocPut();
-  if (!doc)
-    return nullptr;
+  if (IsRawCpp() || !doc)
+    return SysGetStr2Cpp(flags);
   DocPutS(*doc, "$PT$", 4);
   int64_t ch, sc;
   do {

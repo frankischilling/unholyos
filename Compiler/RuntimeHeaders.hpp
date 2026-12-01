@@ -4,7 +4,7 @@
 
 CHashClass *FindType(const char *name, CHashTable *table);
 bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
-                     void *addr, size_t count = 0);
+                     void *addr, size_t count = 0, CHashFun *fun_ptr = nullptr);
 CHashClass *CmpKernelClass(CHashTable *table, const char *name, size_t size);
 bool CmpKernelCallback(CHashTable *table, CHashClass &record,
                        const char *member, size_t offset,

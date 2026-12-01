@@ -38,6 +38,20 @@ Clang may emit a System V `memcpy` call for aggregate copies. Its assembly
 entry returns the original destination; the HolyC `_MEMCPY` entry retains
 the reference calling convention and return value.
 
+## DolDoc callbacks
+
+`make test-doc-callbacks` runs the probe from source and from a TOSB
+module on UnholyOS. It checks the installed slots, calls with omitted
+arguments, replacing and restoring both callbacks, the `GetStr`
+default, and leaving dollar mode in both document and raw output.
+The source run uses the same HolyC fixture on the pinned TempleOS DVD
+with PC, `qemu64`, one vCPU, and 512 MiB on QEMU 8.2.2.
+
+```sh
+build/Linux/TestBoot --doc-callbacks-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/doc-callbacks-reference
+```
+
 ## File comparison and merge
 
 `make test-file-diff` builds `build/file-diff-test.iso` and drives the

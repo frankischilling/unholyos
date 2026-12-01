@@ -166,7 +166,7 @@ GLOBAL InGetStrHC,InPrintHC,InGetKeyHC,InGetCharHC,InUntilKeyHC,InUntilCharHC,In
 GLOBAL InSetMsPlotHC,InSetMsHC
 GLOBAL DocCompileHC
 GLOBAL DocPrintHC,Doc2PlainTextHC,DocBinsValidateHC,DocPutLineHC,DocPutKeyHC
-GLOBAL DocPutHC,DocDisplayHC,DocBorderHC,DocRecalcHC,WinHorzHC,WinVertHC
+GLOBAL DocDisplayHC,DocBorderHC,DocRecalcHC,WinHorzHC,WinVertHC
 GLOBAL WinRefocusHC,WinToTopHC,WinFocusHC,WinTileHorzHC,WinTileVertHC,WinMaxHC
 GLOBAL WinScrollNullHC,WinScrollRestoreHC
 GLOBAL CtrlFindUniqueHC
@@ -522,7 +522,7 @@ EXTERN InGetStrCpp,InPrintCpp,InGetKeyCpp,InGetCharCpp,InUntilKeyCpp,InUntilChar
 EXTERN InSetMsPlotCpp,InSetMsCpp
 EXTERN DocCompileCpp
 EXTERN DocPrintCpp,Doc2PlainTextCpp,DocBinsValidateCpp,DocPutLineCpp,DocPutKeyCpp
-EXTERN DocPutCpp,DocDisplayCpp,DocBorderCpp,DocRecalcCpp,WinHorzCpp,WinVertCpp
+EXTERN DocDisplayCpp,DocBorderCpp,DocRecalcCpp,WinHorzCpp,WinVertCpp
 EXTERN WinRefocusCpp,WinToTopCpp,WinFocusCpp,WinTileHorzCpp,WinTileVertCpp,WinMaxCpp
 EXTERN WinScrollNullCpp,WinScrollRestoreCpp
 EXTERN CtrlFindUniqueCpp
@@ -1241,7 +1241,6 @@ TextPrintHC:
 	RET
 HOLYC_CPP TextRectHC,TextRectCpp,5
 HOLYC_CPP TextBorderHC,TextBorderCpp,7
-HOLYC_CPP DocPutHC,DocPutCpp,1
 HOLYC_CPP DocDisplayHC,DocDisplayCpp,1
 HOLYC_CPP DocBorderHC,DocBorderCpp,1
 HOLYC_CPP DocRecalcHC,DocRecalcCpp,2
