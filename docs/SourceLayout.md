@@ -1147,8 +1147,10 @@ attribute stays stable between refreshes.
 
 `GrScaleZoom` updates the mouse scale and offset on all three axes.
 `CtrlAltZ` in `Adam/Gr/GrEnd.cpp` doubles the scale, or halves it with
-Shift. The keyboard decoder dispatches this shortcut while the rest of
-the reference callback table is pending.
+Shift. `CtrlAltS` and `Scrn2Clip` follow `Adam/Gr/GrEnd.HC`. The
+shortcut spawns a task that captures the zoomed screen and replaces the
+DolDoc clipboard with one bitmap sprite. `make test-doc-clipboard` drives
+the PS/2 chord and checks the zoomed color strip and the pasted sprite.
 
 `Adam/WinMgr.cpp` implements Ctrl grab scrolling from `WinMgrTask` in
 `Adam/WinMgr.HC`. It captures the eligible window at the pointer,

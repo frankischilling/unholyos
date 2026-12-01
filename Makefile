@@ -590,7 +590,7 @@ BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/Tes
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
 BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp Linux/TestATAWrite.hpp Linux/TestFileDiff.hpp
 
-$(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Adam/God/GodBible.hpp Adam/Gr/GrGlbls.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+$(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Adam/God/GodBible.hpp Adam/Gr/Gr.hpp Adam/Gr/GrGlbls.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
@@ -1095,11 +1095,12 @@ DISTRO_ARGS := $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC
 $(ISO): $(KERNEL) $(NATIVE_MAP_FILES)
 $(ISO): private BOOT_KERNEL := $(KERNEL)
 $(ISO): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
-$(TEST_ISO): $(TEST_KERNEL) $(TEST_NATIVE_MAP_FILES)
+$(TEST_ISO): $(TEST_KERNEL) $(TEST_NATIVE_MAP_FILES) Linux/Fixtures/ScreenProbe.HC
 $(TEST_ISO): private BOOT_KERNEL := $(TEST_KERNEL)
 $(TEST_ISO): private BOOT_MAP_ARGS := $(TEST_NATIVE_MAP_ARGS)
+$(TEST_ISO): private BOOT_FIXTURE_ARGS := --file-at Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/ScreenProbe.HC
 $(ISO) $(TEST_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA)
-	$(ISO_TOOL) $(LOADER) $(BOOT_KERNEL) $@ $(DISTRO_ARGS) $(BOOT_MAP_ARGS) --dir Tmp/ScrnShots
+	$(ISO_TOOL) $(LOADER) $(BOOT_KERNEL) $@ $(DISTRO_ARGS) $(BOOT_MAP_ARGS) $(BOOT_FIXTURE_ARGS) --dir Tmp/ScrnShots
 
 HDD_PROBE := Linux/Fixtures/HDBootProbe.HC
 $(HDD_TEST_IMAGE): HDD_EXTRA_ARGS := --file-at HDBootProbe.HC $(HDD_PROBE)

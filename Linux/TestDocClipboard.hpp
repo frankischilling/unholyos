@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../Adam/Gr/Gr.hpp"
+
 inline void CCharacterGraphicsTest::RunDocClipboard()
 {
   cmd("WinMax;ClipDel;0;");
@@ -23,6 +25,68 @@ inline void CCharacterGraphicsTest::RunDocClipboard()
   cmd(R"hc(DocRst(cb,1);if(cb->head.next==cb)"CLR %X\n",1;0;)hc");
   wait_text("CLR 1");
   std::cout << "Clipboard shortcuts selected, copied, cut and pasted text\n";
+
+  cmd(R"("SCB %X %X %X\n",&sys_clip_doc->head,&cb->head,&cb;)");
+  const auto heads = addresses("SCB ");
+  const auto sprite_bin = [&](uint64_t head) -> uint64_t {
+    const auto entry = ReadPhysical<1>(vm, head)[0];
+    if (entry == head || !in_memory(entry, sizeof(CDocEntry)) ||
+        ReadPhysical<1>(vm, entry)[0] != head ||
+        uint8_t(ReadPhysical<1>(vm, entry + offsetof(CDocEntryBase, type))[0]) !=
+            DOCT_SPRITE)
+      return 0;
+    return ReadPhysical<1>(vm, entry + offsetof(CDocEntry, bin_data))[0];
+  };
+  const auto read_sprite = [&](uint64_t bin, const char *filename) {
+    Check(in_memory(bin, sizeof(CDocBin)), "Missing clipboard sprite attachment");
+    const auto size = uint32_t(ReadPhysical<1>(vm, bin + offsetof(CDocBin, size))[0]);
+    const auto data = ReadPhysical<1>(vm, bin + offsetof(CDocBin, data))[0];
+    constexpr size_t extent = sizeof(CSpritePtWH) + 640 * 480 + sizeof(CSpriteBase);
+    Check(size == extent && in_memory(data, size), "Invalid screenshot sprite extent");
+    const auto path = dir / filename;
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(data) + R"(,"size":)" + std::to_string(size) +
+               R"(,"filename":")" + path.string() + R"("}})");
+    return FileRead(path);
+  };
+
+  if (reference)
+    upload("Linux/Fixtures/ScreenProbe.HC");
+  else
+    enter_setup(R"(ExeFile("::/Linux/Fixtures/ScreenProbe.HC");)");
+  wait_text("screen normal");
+  key("n");
+  wait_text("screen delta");
+  key("d");
+  wait_text("screen zoom");
+  key("ctrl-alt-s");
+  uint64_t bin = 0;
+  wait([&](const Cells &) { return (bin = sprite_bin(heads[0])); },
+       "Ctrl+Alt+S did not replace the clipboard with a sprite");
+  const auto image = read_sprite(bin, "clipboard-screenshot.bin");
+  Check(image.front() == SPT_BITMAP && ReadLE(image, sizeof(CSpriteBase), 8) == 0 &&
+            ReadLE(image, offsetof(CSpritePtWH, width), 4) == 640 &&
+            ReadLE(image, offsetof(CSpritePtWH, height), 4) == 480 &&
+            image.back() == SPT_END,
+        "The screenshot sprite header differs from TempleOS");
+  const auto pixel = [&](size_t x, size_t y) {
+    return image[sizeof(CSpritePtWH) + y * 640 + x];
+  };
+  for (unsigned color = 0; color < 16; ++color)
+    for (size_t x = 2 + color * 22; x < 2 + (color + 1) * 22; ++x)
+      Check(pixel(x, 2) == color && pixel(x, 3) == color,
+            "The clipboard sprite lost the zoomed color strip");
+  Check(pixel(112, 18) == 13 && pixel(113, 19) == 13 && pixel(112, 20) == 5,
+        "The clipboard sprite lost the changed zoomed row");
+  key("z");
+  wait_text("screen restored");
+  cmd("ClipPaste(cb);0;");
+  uint64_t pasted = 0;
+  wait([&](const Cells &) { return (pasted = sprite_bin(heads[1])); },
+       "Pasting the clipboard did not attach the screenshot sprite");
+  Check(read_sprite(pasted, "clipboard-screenshot-pasted.bin") == image,
+        "Pasting the screenshot changed the sprite bytes");
+  std::cout << "Ctrl+Alt+S captured the zoomed screen and pasted its sprite\n";
 }
 
 inline void CCharacterGraphicsTest::RunRevFile()
