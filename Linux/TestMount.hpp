@@ -1,7 +1,8 @@
 #pragma once
 
-static int TestMount(int argc, char **argv, bool reference)
+static int TestMount(int argc, char **argv, std::string_view mode)
 {
+  const bool reference=mode=="--mount-reference";
   char path[] = "/tmp/unholyos-mount-XXXXXX";
   if (argc == 4 && !mkdtemp(path))
     return 1;
@@ -12,6 +13,9 @@ static int TestMount(int argc, char **argv, bool reference)
             "Mount capture directory already exists");
     constexpr size_t blk = 512, blocks = 2 * 63 * 255;
     for (bool from_dsk_prt : {false, true}) {
+      if ((from_dsk_prt && mode=="--mount-whole") ||
+          (!from_dsk_prt && mode=="--mount-partition"))
+        continue;
       const auto run = dir / (from_dsk_prt ? "dsk-prt" : "mount");
       fs::create_directory(run);
       const auto disk = run / "owned.img";
