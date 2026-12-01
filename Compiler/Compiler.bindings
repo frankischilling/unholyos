@@ -55,6 +55,7 @@ export Sprite2SpriteQueHC Sprite2SpriteQue
 export SpriteQue2SpriteHC SpriteQue2Sprite
 export SpriteEdUpdateHC SpriteEdUpdate
 export SpriteSetOriginHC SpriteSetOrigin
+export SpriteTransformHC SpriteTransform
 export SpriteEdTextHC SpriteEdText
 export SpriteSelUnselShiftPtsHC SpriteSelUnselShiftPts
 export SpriteSideBarTaskHC SpriteSideBarTask

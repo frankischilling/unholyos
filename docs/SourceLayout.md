@@ -1489,8 +1489,23 @@ packed type byte so the C++ port can avoid building a pointer before the
 attachment. The resident editor service table uses 32-bit addresses to fit
 below the DVD loader.
 
-The drawing modes, transforms, and specialized resource forms still need
-translation.
+The HolyC `SpriteTransform` export and the Transform Selected Elems command
+follow `SpriteEd.HC::SpriteTransform` and `SpriteTransformQue`. The public
+call keeps the input bytes intact and marks the returned elements selected.
+The menu applies the matrix to the current selection or to every element
+when the selection is empty. The queue rewrite keeps the reference shape
+conversions, 32.32 coordinate transforms, bitmap resampling, and compressed
+point paths. The editor commits the transformed attachment only after it can
+pack the entire result. The bitmap helper frees the temporary packed image
+after copying it.
+
+The sprite-code test compares the complete packed output for two matrices
+against the pinned TempleOS DVD. The matrices exercise rotation, scaling,
+reflection, shear, and translation. The editor test checks the saved bytes
+after a selected transform, a canceled transform, and an all-element
+transform.
+
+The drawing modes and specialized resource forms still need translation.
 
 ## Directory listing
 

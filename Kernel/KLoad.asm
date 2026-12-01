@@ -13,6 +13,9 @@ EXTERN SettingsPushCpp,SettingsPopCpp,AutoCompleteCpp,RefreshCpp,DocDataFmtCpp
 EXTERN DocSpriteCpp,DocBinsValidateCpp,MAllocIdentCpp,SpriteElem2SummaryCpp
 EXTERN DocClearCpp,DocHighlightCursorCpp,TaskValidateCpp,ViewCpp,DocPutCpp
 EXTERN DCAliasCpp,DCDelCpp,DCFillCpp,GrRectCpp,GrBorderCpp,BlinkCpp,ScanMsgCpp
+EXTERN PopUpTransformCpp,Mat4x4MulXYZCpp,Mat4x4NormSqr65536Cpp,DCNewCpp
+EXTERN DCMat4x4SetCpp,GrBlot3Cpp,DC2SpriteCpp,F64SqrtBits,F64SinBits,F64CosBits
+EXTERN F64ArgBits,F64AddBits,F64DivBits,Line
 
 SpriteEditorImports:
 		LEA	RAX,[REL SpriteEditorServiceTable]
@@ -24,5 +27,8 @@ SpriteEditorServiceTable:
 		DD	DocSpriteCpp,DocBinsValidateCpp,MAllocIdentCpp,SpriteElem2SummaryCpp
 		DD	DocClearCpp,DocHighlightCursorCpp,TaskValidateCpp,ViewCpp,DocPutCpp
 		DD	DCAliasCpp,DCDelCpp,DCFillCpp,GrRectCpp,GrBorderCpp,BlinkCpp,ScanMsgCpp
+		DD	PopUpTransformCpp,Mat4x4MulXYZCpp,Mat4x4NormSqr65536Cpp,DCNewCpp
+		DD	DCMat4x4SetCpp,GrBlot3Cpp,DC2SpriteCpp,F64SqrtBits,F64SinBits,F64CosBits
+		DD	F64ArgBits,F64AddBits,F64DivBits,Line
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

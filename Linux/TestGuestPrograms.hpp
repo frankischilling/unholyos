@@ -237,7 +237,6 @@ inline void CCharacterGraphicsTest::RunPrograms()
     }
     Check(parsed.find("SPPARSE 3F ") != std::string::npos,
           ("Sprite parse or recovery differed\n" + parsed).c_str());
-    cmd("Free(sprite_parse_body);");
     cmd("Free(sprite_parse_again);");
     std::cout << "Parsed sprite code, round-tripped it, and recovered from an error\n";
     vm.ResetDeadline(150s);
@@ -294,6 +293,30 @@ inline void CCharacterGraphicsTest::RunPrograms()
       upload("Linux/Fixtures/SpriteMenuProbe.HC", true);
     else
       cmd(R"hc(DocClear(,1);ExeFile2("::/SpriteMenuProbe.HC");0;)hc");
+    // Packed results from the TempleOS DVD under the same VM settings.
+    constexpr size_t transform_sizes[]{729, 684};
+    constexpr uint32_t transform_hashes[]{0x7BE4F338, 0x0854B894};
+    for (size_t i = 0; i < std::size(transform_sizes); ++i) {
+      const auto index = std::to_string(i + 1);
+      cmd(("SpriteTransformProbe(sprite_parse_body," + index + ");").c_str());
+      const auto fields = addresses("SPTRANS" + index + " ", {1, 8, 1});
+      const auto size = ReadPhysical<1>(vm, fields[1])[0];
+      Check(size == transform_sizes[i] && in_memory(fields[0], size),
+            "Invalid transformed sprite extent");
+      const auto capture = dir / ("sprite-transform-" + index + ".bin");
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(fields[0]) + R"(,"size":)" + std::to_string(size) +
+                 R"(,"filename":")" + capture.string() + R"("}})");
+      CheckSpriteFrames(FileRead(capture), size, std::span(transform_hashes + i, 1));
+      const auto original = dir / "sprite-transform-input.bin";
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(fields[2]) + R"(,"size":)" + std::to_string(first) +
+                 R"(,"filename":")" + original.string() + R"("}})");
+      Check(FileRead(original) == FileRead(dir / "sprite-parsed.bin"),
+            "SpriteTransform changed its input");
+    }
+    cmd("Free(sprite_transform_body);Free(sprite_parse_body);");
+    std::cout << "Transformed the packed sprite through HolyC\n";
     cmd(R"("SPMOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
     const auto mouse = addresses("SPMOUSE ", {16, 1, 1});
     const auto choose = [&](std::string_view label) {
@@ -535,8 +558,52 @@ inline void CCharacterGraphicsTest::RunPrograms()
                  {1,4,10,24,0,0,0,34,0,0,0,58,0,0,0,38,0,0,0,
                   8,96,0,0,0,44,0,0,0,15,120,0,0,0,66,0,0,0,24,0,0,0,
                   14,0,0,0,0,0,0,0,0,0,0,0,0});
-    cmd("Free(sprite_menu_body);");
     std::cout << "Selected and moved sprite control points, combined rectangles, and canceled a drag\n";
+
+    vm.ResetDeadline(120s);
+    cmd("SpriteMenuProbe(6);");
+    wait_text("Sprite resource probe");
+    key("ctrl-r");
+    wait_text("Sprite SideBar");
+    choose("+] Sprite Edit Menu");
+    wait_text("Select/Unselect All");
+    const auto tx = int64_t(ReadPhysical<1>(vm, anchor[0])[0]),
+               ty = int64_t(ReadPhysical<1>(vm, anchor[1])[0]);
+    begin_points("Select Elems", "Select");
+    click_pixel(tx + 48, ty + 24, mouse);
+    end_points();
+    const auto transform_offsets = [&](const char *x, const char *y) {
+      choose("Transform Selected Elems");
+      wait_text("Z Offset:");
+      key("home");
+      for (int i = 0; i < 6; ++i)
+        key("tab");
+      type(x);
+      key("tab");
+      type(y);
+    };
+    transform_offsets("    5.000000", "   -7.000000");
+    key("esc");
+    wait_text("Select/Unselect All");
+    transform_offsets("    5.000000", "   -7.000000");
+    key("shift-esc");
+    wait_text("Select/Unselect All");
+    choose("Select/Unselect All");
+    wait_text("Select/Unselect All");
+    transform_offsets("    3.000000", "    2.000000");
+    key("esc");
+    wait_text("Select/Unselect All");
+    choose("Exit  Sprite");
+    wait([&](const Cells &cells) {
+      return visible(cells).find("Sprite SideBar") == std::string::npos;
+    }, "The sprite editor stayed open after transforming the selection");
+    key("esc");
+    wait_text("SPMENU6 1 29");
+    capture_edit("SPMENUB6 ", "sprite-menu-transformed.bin",
+                 {1,4,10,24,0,0,0,19,0,0,0,56,0,0,0,19,0,0,0,
+                  8,93,0,0,0,42,0,0,0,0});
+    cmd("Free(sprite_menu_body);");
+    std::cout << "Transformed the selection, canceled an edit, and transformed all elements\n";
     return;
   }
   if (desktop == CDesktopTest::GrabMouse) {

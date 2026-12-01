@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Gr.hpp"
+#include "GrExt.hpp"
 
 constexpr int64_t SPE_ABORT = -1, SPE_EXIT = 0, SPE_CONT = 1;
 constexpr int64_t SPED_SEL_UNSEL_ALL = 0, SPED_SEL = 2, SPED_SEL_RECTS = 3,
@@ -59,9 +60,21 @@ struct CSpriteEditorImports
                       int64_t, int64_t> GrBorder;
   CSpriteEditorImport<uint64_t, uint64_t> Blink;
   CSpriteEditorImport<int64_t, int64_t *, int64_t *, uint64_t, CTask *> ScanMsg;
+  CSpriteEditorImport<bool, int64_t *> PopUpTransform;
+  CSpriteEditorImport<void, const int64_t *, int64_t *, int64_t *, int64_t *> Mat4x4MulXYZ;
+  CSpriteEditorImport<int64_t, const int64_t *> Mat4x4NormSqr65536;
+  CSpriteEditorImport<CDC *, int64_t, int64_t, CTask *, uint8_t> DCNew;
+  CSpriteEditorImport<void, CDC *, int64_t *> DCMat4x4Set;
+  CSpriteEditorImport<int64_t, CDC *, int64_t, int64_t, int64_t, CDC *> GrBlot3;
+  CSpriteEditorImport<uint8_t *, CDC *> DC2Sprite;
+  CSpriteEditorImport<uint64_t, uint64_t> F64Sqrt, F64Sin, F64Cos;
+  CSpriteEditorImport<uint64_t, uint64_t, uint64_t> F64Arg, F64Add, F64Div;
+  CSpriteEditorImport<bool, CDC *, int64_t, int64_t, int64_t, int64_t, int64_t,
+                      int64_t, GrLinePlotFn, int64_t, int64_t> Line;
 };
 
-static_assert(sizeof(CSpriteEditorImports) == 21 * sizeof(uint32_t) &&
+static_assert(sizeof(CSpriteEditorImports) == 35 * sizeof(uint32_t) &&
               offsetof(CSpriteEditorImports, DCAlias) == 14 * sizeof(uint32_t) &&
-              offsetof(CSpriteEditorImports, ScanMsg) == 20 * sizeof(uint32_t));
+              offsetof(CSpriteEditorImports, ScanMsg) == 20 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, Line) == 34 * sizeof(uint32_t));
 extern "C" const CSpriteEditorImports *SpriteEditorImports();
