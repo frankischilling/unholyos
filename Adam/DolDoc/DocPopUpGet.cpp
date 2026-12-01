@@ -8,6 +8,51 @@ extern "C" uint64_t PopUpChangeDir(const char *name, uint8_t make_dirs);
 extern "C" uint64_t PopUpDocForm(uint8_t *data, const char *class_name,
                                  int64_t dof_flags, const char *header,
                                  const char *footer);
+extern "C" void SrvCmdLineHC();
+extern "C" CJob *TaskExeCpp(CTask *srv, CTask *master, const char *src,
+                            int64_t flags);
+
+static CTask *PopUpViewTask()
+{
+  return SpawnCpp(reinterpret_cast<uintptr_t>(SrvCmdLineHC), nullptr, "View",
+                  -1, CurrentTask(), 0, JOBF_ADD_TO_QUE);
+}
+
+static CTask *PopUpViewRun(CTask *task, char *src)
+{
+  const bool queued = task && src &&
+                      TaskExeCpp(task, nullptr, src,
+                                 JOBF_EXIT_ON_COMPLETE | JOBF_FREE_ON_COMPLETE);
+  Free(src);
+  if (task && !queued)
+    KillTask(task, false);
+  return queued ? task : nullptr;
+}
+
+extern "C" CTask *PopUpViewDocCpp(CDoc *doc, int64_t dof_flags)
+{
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(doc), uint64_t(dof_flags)};
+  auto *src = MStrPrintCpp("DocEd(0x%X,0x%X);", 2, args);
+  return src ? PopUpViewRun(PopUpViewTask(), src) : nullptr;
+}
+
+extern "C" CTask *PopUpViewPrintCpp(const char *fmt, int64_t argc,
+                                    const uint64_t *argv)
+{
+  auto *task = PopUpViewTask();
+  if (!task)
+    return nullptr;
+  auto *buf = StrPrintJoin(nullptr, fmt, argc, argv);
+  auto *doc = buf ? DocNewCpp(nullptr, task) : nullptr;
+  char *src = nullptr;
+  if (doc) {
+    DocPrintCpp(doc, buf, 0, nullptr);
+    const uint64_t arg = reinterpret_cast<uintptr_t>(doc);
+    src = MStrPrintCpp("DocEd(0x%X);", 1, &arg);
+  }
+  Free(buf);
+  return PopUpViewRun(task, src);
+}
 
 static char *PopUpPick(const char *dir, int64_t mode)
 {
