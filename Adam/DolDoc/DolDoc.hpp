@@ -134,6 +134,11 @@ extern "C" bool DocGoToLineCpp(CDoc *doc, int64_t line_num);
 extern "C" void EdFindNextCpp(CDoc *doc);
 extern "C" bool EdFindPairedCpp(CDoc *doc, uint8_t plus, uint8_t minus,
                                bool fwd, bool abort_on_dbl_colon);
+extern "C" void EdSelAllCpp(CDoc *doc, bool sel);
+extern "C" void EdSelFunCpp(CDoc *doc, bool abort_on_dbl_colon);
+extern "C" int64_t EdReplaceCpp(CDoc *doc, const char *find, const char *replace,
+                                bool sel, bool match_case, bool whole_labels);
+extern "C" void EdRenumAsmCpp(CDoc *doc);
 int64_t EdFindReplace(CDoc &doc);
 void EdGoToLine(CDoc &doc);
 extern "C" bool DocFindCpp(CDoc *doc, int64_t start_line_num, const char *needle,
