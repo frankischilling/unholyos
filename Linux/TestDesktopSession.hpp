@@ -207,12 +207,12 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     const auto home = visible(wait([&](const Cells &cells) {
       const auto text = visible(cells);
       return text.find(menu_text) == std::string::npos &&
-             text.find("T:/Home>") != std::string::npos;
+             text.find("T:/Home>") != std::string::npos &&
+             text.find(" MENU") != std::string::npos;
     }, "Personal Menu did not return to the caller"));
     Check(home.find("Bin Not Found") == std::string::npos,
           "The Personal Menu is missing embedded sprite data");
     const auto menu = home.find(" MENU");
-    Check(menu != std::string::npos, "The title bar lacks the MENU action");
     click_cell(menu + 1, mouse);
     const auto menu_screen = visible(wait_text("Cd;Dir;"));
     snapshot("personal-menu-title");

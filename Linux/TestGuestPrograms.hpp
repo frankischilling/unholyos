@@ -977,13 +977,15 @@ inline void CCharacterGraphicsTest::RunPrograms()
     auto right = ReadPhysical<1>(vm, previous + offsetof(CTask, last_task))[0];
     Check(in_memory(right, sizeof(CTask)) && right != manager && right != previous,
           "Could not find the right terminal to expose the wallpaper");
-    enter_setup("WinVert(2,20,Fs->last_task);");
-    wait_prompt();
-    enter_setup("WinVert(2,20);");
-    wait_prompt();
-    for (auto task : {previous, right})
-      Check(ReadPhysical<1>(vm, task + offsetof(CTask, win_bottom))[0] == 20,
-            "Terminal still covers the wallpaper");
+    auto resize = [&](std::string_view command, uint64_t task) {
+      enter_setup(command);
+      wait([&](const Cells &) {
+        return ReadPhysical<1>(vm, task + offsetof(CTask, win_bottom))[0] == 20 &&
+               prompt_ready(previous);
+      }, "Terminal still covers the wallpaper");
+    };
+    resize("WinVert(2,20,Fs->last_task);", right);
+    resize("WinVert(2,20);", previous);
     wait([&](const Cells &cells) {
       auto screen = visible(cells);
       auto top = std::string_view(screen).substr(0, 80);
