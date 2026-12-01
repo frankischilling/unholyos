@@ -3514,7 +3514,18 @@ reference's optional deletion flag to source frames.
 
 ## Remaining structural work
 
-`Kernel/KMain.cpp` contains `SysGlblsInit`, `TimersInit`, and `KMainCpp`, in the relative definition order of their reference counterparts. `StartOS.cpp` calls `BootProbe` after the window manager starts and before user startup. The standard and startup-test ISOs use the same kernel, so both retain that verification call. Earlier reports now cover the kernel state before compiler loading and the loaded compiler image; the opcode-resource probe runs before the module entry. These reports remain in `Linux/BootProbe.cpp`. [Source structure verification](SourceStructureVerification.md) records the earlier layout review; the compiler load cutover requires its own runtime evidence in [Boot.md](Boot.md).
+`Kernel/KMain.cpp` contains `SysGlblsInit`, `TimersInit`, and `KMainCpp`
+in the relative definition order of their reference counterparts. The
+distribution DVD and hard-drive kernels build `KMain.cpp` and
+`StartOS.cpp` without guest fixture hooks, following the startup paths in
+`Kernel/KMain.HC` and `StartOS.HC`. The test kernels enable those hooks and
+link `Linux/BootProbe.cpp` and its companion files. The reports cover
+kernel state before compiler loading, the loaded compiler and its opcode
+resource, and fixture execution after the window manager starts.
+[The TempleOS boot guide](https://tinkeros.github.io/WbTempleOS/LiveHelp/Boot.html)
+describes the BIOS size limit and the handoff from the kernel to Adam.
+[Source structure verification](SourceStructureVerification.md) records
+the earlier layout review. [Boot.md](Boot.md) describes the current tests.
 
 After `SysGrInit`, `Kernel/KMain.cpp` sets Adam's name, title and right
 edge and updates its window geometry, following `Kernel/KMain.HC::KMain`.

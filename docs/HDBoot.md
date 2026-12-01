@@ -13,6 +13,9 @@ qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -boot c \
 The drive contains a FAT32 partition at sector 2048. The desktop opens at
 `D:/Home>`. With QEMU's `snapshot=on`, guest disk writes go to a temporary
 overlay. The image has 68,699,136 logical bytes and is sparse on the host.
+`make test-distro-boot` exercises this image at the HolyC prompt and
+saves its boot menu, serial log, and terminal capture in
+`build/distro-hd-boot/`.
 The installer DVD identity defaults to port `0x170`, control port zero,
 unit zero. `HDD_BOOT_LETTER` controls the compiled drive letter and menu.
 Use `HDD_KCFG_NASMFLAGS` for the compiled ATA ports, unit, or partition.
@@ -68,6 +71,7 @@ IDE END
 the BIOS menu entry, runs `HDBootProbe.HC` through `ExeFile` in the
 desktop, and writes and reads back a file on FAT32. It saves the BIOS
 menu, terminal capture, and serial log in `build/hard-drive-test/`.
+This image links the guest test probes and packages the HolyC fixture.
 
 ## Guest master boot installation
 

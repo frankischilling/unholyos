@@ -1,5 +1,7 @@
-#include "../Linux/BootProbe.hpp"
 #include "KernelB.hpp"
+#ifdef UNHOLYOS_BOOT_TESTS
+#include "../Linux/BootProbe.hpp"
+#endif
 
 extern "C" [[noreturn]] void SysHlt();
 bool StartOS();
@@ -203,7 +205,9 @@ extern "C" void KMainCpp()
     KbdMsService();
   else
     SerialPutS("UnholyOS: Could not initialize the PS/2 mouse\r\n");
+#ifdef UNHOLYOS_BOOT_TESTS
   BootPreCompilerProbe();
+#endif
   BootPutS("Loading Compiler");
   auto *compiler = adam_task->cur_dv
                        ? Load(*adam_task->cur_dv, "/Compiler/Compiler.BIN",
@@ -214,14 +218,18 @@ extern "C" void KMainCpp()
     SerialPutS("UnholyOS: Could not load compiler module\r\n");
     return;
   }
+#ifdef UNHOLYOS_BOOT_TESTS
   BootCompilerImageReport(*compiler);
+#endif
   const int64_t *compiler_status = nullptr;
   if (!LoadCompilerImports(*compiler, compiler_status)) {
     BootPutS("Could not bind compiler imports");
     SerialPutS("UnholyOS: Could not bind compiler imports\r\n");
     return;
   }
+#ifdef UNHOLYOS_BOOT_TESTS
   BootOpcodeResourceReport(*adam_task->cur_dv);
+#endif
   if (!LoadPass2(*compiler) || *compiler_status != 1) {
     BootPutS("Could not initialize compiler module");
     SerialPutS("UnholyOS: Could not initialize compiler module\r\n");
@@ -229,7 +237,9 @@ extern "C" void KMainCpp()
   }
   SYS_RUN_LEVEL |= RLF_COMPILER;
   if (!(SYS_RUN_LEVEL & RLF_VGA)) {
+#ifdef UNHOLYOS_BOOT_TESTS
     BootKernelCfgReport();
+#endif
     BootPutS("Text mode: kernel ready; graphical Adam startup disabled");
     SerialPutS("UnholyOS: text mode kernel ready; graphical Adam startup disabled\r\n");
     for (;;)

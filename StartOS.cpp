@@ -3,7 +3,9 @@
 #include "Adam/God/GodSong.hpp"
 #include "HomeSys.hpp"
 #include "Kernel/KernelB.hpp"
+#ifdef UNHOLYOS_BOOT_TESTS
 #include "Linux/BootProbe.hpp"
+#endif
 
 bool StartOS()
 {
@@ -43,7 +45,9 @@ bool StartOS()
     SerialPutS("UnholyOS: Could not register song rhythm list\r\n");
     return false;
   }
+#ifdef UNHOLYOS_BOOT_TESTS
   BootKernelCfgReport();
+#endif
   if (!GrInit1()) {
     SerialPutS("UnholyOS: Could not load sprite definitions\r\n");
     return false;
@@ -70,7 +74,9 @@ bool StartOS()
     return false;
   }
   MusicSettingsRstCpp();
+#ifdef UNHOLYOS_BOOT_TESTS
   BootProbe();
+#endif
 
   adam_task->win_inhibit=WIG_TASK_DFT-WIF_SELF_BORDER-WIF_SELF_GRAB_SCROLL-
       WIF_SELF_CTRLS;

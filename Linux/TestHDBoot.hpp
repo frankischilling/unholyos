@@ -16,6 +16,25 @@ static std::string HDBootMenu(CMonitor &vm,const fs::path &dir)
   return text;
 }
 
+static void ChooseHDBoot(CMonitor &vm, const fs::path &dir)
+{
+  std::string menu;
+  for (unsigned attempt=0;attempt<300;attempt++) {
+    menu=HDBootMenu(vm,dir);
+    if (menu.find("Selection:")!=std::string::npos) break;
+    std::this_thread::sleep_for(50ms);
+  }
+  std::ofstream(dir/"bios-menu.txt")<<menu;
+  Check(menu.find("TempleOS Boot Loader")!=std::string::npos &&
+        menu.find("0. Old Boot Record")!=std::string::npos &&
+        menu.find("1. Drive D")!=std::string::npos &&
+        menu.find("Selection:")!=std::string::npos,"Missing hard-drive boot menu");
+  vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
+             (dir/"bios-menu.ppm").string()+R"("}})");
+  vm.Hmp("sendkey 1 35");
+  vm.ResetDeadline(120s);
+}
+
 static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir,
                       unsigned fs_type=FSt_FAT32)
 {
@@ -24,22 +43,7 @@ static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir,
     const auto serial=dir/"serial.log";
     CMonitor vm(qemu,{},dir,"pc","512",false,disk);
     vm.Connect();
-    std::string menu;
-    for (unsigned attempt=0;attempt<300;attempt++) {
-      menu=HDBootMenu(vm,dir);
-      if (menu.find("Selection:")!=std::string::npos) break;
-      std::this_thread::sleep_for(50ms);
-    }
-    std::ofstream(dir/"bios-menu.txt")<<menu;
-    Check(menu.find("TempleOS Boot Loader")!=std::string::npos &&
-          menu.find("0. Old Boot Record")!=std::string::npos &&
-          menu.find("1. Drive D")!=std::string::npos &&
-          menu.find("Selection:")!=std::string::npos,"Missing hard-drive boot menu");
-    vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
-               (dir/"bios-menu.ppm").string()+R"("}})");
-    vm.Hmp("sendkey 1 35");
-    vm.ResetDeadline(120s);
-
+    ChooseHDBoot(vm, dir);
     const auto boot=vm.Boot(serial);
     Check(boot.find("hard-drive boot block 0x0000000000000000, source 0x0000000000000003, shift 0x0000000000000000")!=
           std::string::npos,"Incorrect hard-drive BIOS handoff");

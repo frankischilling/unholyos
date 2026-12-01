@@ -1,6 +1,6 @@
 #pragma once
 
-inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
+inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
 {
   vm.ResetDeadline(150s);
   if (reference) {
@@ -48,6 +48,11 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
   if (!reference_dictionary)
     prompt = initial_prompt;
   wait_text(initial_prompt);
+}
+
+inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
+{
+  WaitDesktop(initial_prompt);
   if (stock != CStockStartup::None) {
     const auto prompt = visible(wait_text("Install onto hard drive (y or n)?"));
     Check(prompt.find("the live CD without installing.") != std::string::npos,
@@ -566,7 +571,7 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
       else
         cmd(line);
     };
-    debugger_setup("U8 dr;");
+    debugger_setup("U8 dr=0;");
     debugger_setup(R"("DBGADDR %X %X %X\n",text.raw_scrn_image,text.font,&Fs->fault_num;)");
     const auto state = addresses("DBGADDR ", {raw_size, font_size, 8});
     auto fault_address = state[2];
@@ -673,7 +678,7 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
       return;
     }
     if (unhandled) {
-      enter_setup("CTask *dt;");
+      enter_setup("CTask *dt=NULL;");
       enter_setup(R"(Bool ExRaw(Bool r){return IsRaw==r&&IsDbgMode==0;})");
       enter_setup(R"(U0 Ex2(){Bool r=IsRaw;throw('Uncaught',1);dr=2*ExRaw(r);})");
       enter_setup(R"(U0 Ex(U8*d){dt=Fs;if(d) Yield;Ex2;})");
@@ -693,7 +698,8 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
         const auto screen = visible(capture());
         snapshot("exception-task-timeout");
         save_memory(state[0], raw_size, "exception-task-raw.bin");
-        throw std::runtime_error("The exception task did not start\n" +
+        throw std::runtime_error("The exception task did not start. Task pointer was " +
+                                 std::to_string(child) + "\n" +
                                  vm.Hmp("info registers") + "\n" + screen);
       }
       fault_address = child + fault_offset;
