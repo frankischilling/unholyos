@@ -1307,6 +1307,11 @@ from `DocTermNew` in `Adam/DolDoc/DocTerm.HC`.
 it copies the selected entry, moves to the end of the document, and runs
 the copied entry's action. `Kernel/SerialDev/Message.cpp` dispatches
 `GetStr` and `GetS` through DolDoc or the raw keyboard path.
+`PopUpViewDoc` and `PopUpViewPrint` in `Adam/DolDoc/DocPopUpGet.cpp` follow
+`Adam/DolDoc/DocPopUp.HC`. A child task runs `DocEd` and exits when the
+view closes. The document stays with its caller for `PopUpViewDoc`.
+`PopUpViewPrint` allocates its formatted document in the child task. The
+C++ functions return `NULL` when they cannot start the viewer job.
 `Kernel/KTask.cpp` starts `UserCmdLine` and runs the native compiler using
 the line stream from `Compiler/CMisc.cpp` and `Compiler/Lex.cpp`.
 `CmdLinePmt` adds the trailing semicolon used by the reference's lexer

@@ -2,6 +2,8 @@
 
 BITS 64
 SECTION .text
+GLOBAL PopUpViewDocHC,PopUpViewPrintHC
+EXTERN PopUpViewDocCpp,PopUpViewPrintCpp
 GLOBAL PopUpGetStr2HC,PopUpGetStrHC
 EXTERN PopUpGetStr2Cpp,PopUpGetStrCpp
 GLOBAL PopUpPickFileHC,PopUpPickDirHC
@@ -13,6 +15,8 @@ EXTERN PopUpCdCpp
 GLOBAL PopUpPickLstHC,PopUpPickDefineSubHC
 EXTERN PopUpPickLstCpp,PopUpPickDefineSubCpp
 
+HOLYC_CPP PopUpViewDocHC,PopUpViewDocCpp,2
+HOLYC_PRINT PopUpViewPrintHC,PopUpViewPrintCpp,1
 HOLYC_CPP PopUpPickFileHC,PopUpPickFileCpp,1
 HOLYC_CPP PopUpPickDirHC,PopUpPickDirCpp,1
 HOLYC_CPP FileNameFormHC,FileNameFormCpp,3

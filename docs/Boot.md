@@ -5703,6 +5703,11 @@ build/Linux/TestBoot --doc-widget-content-reference qemu-system-x86_64 \
 The harness boots `build/unholyos-test.iso` or the pinned DVD with
 QEMU 8.2.2, `pc`, `qemu64`, one CPU, 512 MiB, and CD boot.
 
+The same case opens a caller-owned document with `PopUpViewDoc` and
+formatted text with `PopUpViewPrint`. Both calls return a child task that
+ends when its viewer closes. The original document can still be saved
+after its viewer closes.
+
 ## DolDoc control widgets
 
 `test-doc-widget-controls` saves the output of the Macro, Menu Val,

@@ -65,6 +65,8 @@ export DocPlainToggleCpp __unholyos_sysv.DocPlainToggleCpp
 export DocPickNameCpp __unholyos_sysv.DocPickNameCpp
 export EdInsWidgetWizCpp __unholyos_sysv.EdInsWidgetWizCpp
 export FileMgrHC FileMgr
+export PopUpViewDocHC PopUpViewDoc
+export PopUpViewPrintHC PopUpViewPrint
 export PopUpPickFileHC PopUpPickFile
 export PopUpPickDirHC PopUpPickDir
 export FileNameFormHC FileNameForm

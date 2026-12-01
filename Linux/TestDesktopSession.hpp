@@ -36,10 +36,18 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
                                      desktop == CDesktopTest::DocWidgetContent ||
                                      desktop == CDesktopTest::DocWidgetControls ||
                                      desktop == CDesktopTest::SpriteResourceActions ? 5s : 2s;
-    key("n");
-    std::this_thread::sleep_for(prompt_wait);
-    key("n");
-    std::this_thread::sleep_for(prompt_wait);
+    if (desktop == CDesktopTest::DocWidgetContent) {
+      // Once.HC checks the DVD for the tour before asking the second question.
+      vm.Hmp("sendkey n 200");
+      std::this_thread::sleep_for(12s);
+      vm.Hmp("sendkey n 200");
+      std::this_thread::sleep_for(prompt_wait);
+    } else {
+      key("n");
+      std::this_thread::sleep_for(prompt_wait);
+      key("n");
+      std::this_thread::sleep_for(prompt_wait);
+    }
     cmd("I64 cgtext=gr.text_base;");
     cmd("I64 cgi;for(cgi=0;cgi<8;cgi++)OutU8(0xE9,cgtext.u8[cgi]);");
     for (unsigned i = 0; i < 100; i++) {
@@ -1608,6 +1616,41 @@ inline void CCharacterGraphicsTest::RunDocWidgetContent()
   wait_text("[X] Left   X");
   CompleteDocWidget("widget-cursor.dd", "X Expression (LE):", "$CM-RE+LX,LE=3$");
   std::cout << "Saved content, color, page, and cursor widgets from their forms\n";
+
+  vm.ResetDeadline(80s);
+  enter_setup("CDoc *vd=DocNew;CTask *vt;");
+  enter_setup(R"(DocPrint(vd,"Doc viewer %d\n",41);)");
+  enter_setup(R"("VPTR %X %X %X\n",&vt,vd,Fs;)");
+  const auto view = addresses("VPTR ");
+  const auto close_view = [&](std::string_view label) {
+    const auto screen = visible(wait_text(label));
+    const auto task = ReadPhysical<1>(vm, view[0])[0];
+    Check(in_memory(task, sizeof(CTask)) &&
+              ReadPhysical<1>(vm, task + offsetof(CTask, parent_task))[0] ==
+                  view[2],
+          "The popup viewer did not return its child task");
+    click_cell(screen.find(label), mouse);
+    key("shift-esc");
+    wait(
+        [&](const Cells &cells) {
+          return visible(cells).find(label) == std::string::npos &&
+                 ReadPhysical<1>(vm, task + offsetof(CTask, task_signature),
+                                 'w')[0] != TASK_SIGNATURE_VAL;
+        },
+        "The popup viewer task survived Escape");
+  };
+
+  enter_setup("vt=PopUpViewDoc(vd,DOF_SIZE_MIN);");
+  close_view("Doc viewer 41");
+  const auto saved = save_diagnostic("popup-view-document.dd", true, "vd");
+  Check(saved.find("Doc viewer 41") != std::string::npos,
+        "The caller's document was lost when the viewer closed");
+  enter_setup("DocDel(vd);");
+
+  enter_setup(R"(vt=PopUpViewPrint("Print viewer %d\n",42);)");
+  close_view("Print viewer 42");
+  std::cout
+      << "Both viewers ran in child tasks and the caller kept its document\n";
 }
 
 inline void CCharacterGraphicsTest::RunDocWidgetControls()
