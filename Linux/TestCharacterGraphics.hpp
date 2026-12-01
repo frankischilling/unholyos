@@ -213,7 +213,8 @@ struct CModuleFile
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
   None, Progress, HostDisc, DocGraphics, DocHighlight, DocClipboard, RevFile, DocMacro,
-  DocFind, DocRenumAsm, DocUndo, DocPlainToggle, DocRunKey, TourBasics, TourLinks, FileManager,
+  DocFind, DocRenumAsm, DocUndo, DocPlainToggle, DocRunKey, TourBasics, TourLinks,
+  DocWidgetContent, FileManager,
   DocBorderLabels,
   DocBorderTitle, TerminalFileMenu,
   Debugger, UnhandledException,
@@ -630,8 +631,9 @@ struct CCharacterGraphicsTest
     }, "The terminal did not return after its Compiler exception");
   }
 
-  std::string save_diagnostic(const char *filename, bool clear = false) {
-    cmd("dout=DocSave(DocPut,&dsz);");
+  std::string save_diagnostic(const char *filename, bool clear = false,
+                              const char *doc = "DocPut") {
+    cmd(std::string("dout=DocSave(") + doc + ",&dsz);");
     if (clear)
       cmd("DocClear(,1);");
     cmd(R"("DGP %X %X %X\n",dout,&dsz,&dout;)");
@@ -705,6 +707,7 @@ struct CCharacterGraphicsTest
   void RunDesktop(std::string_view initial_prompt="T:/Home>");
   void RunTourBasics();
   void RunTourLinks();
+  void RunDocWidgetContent();
   void RunDocRunKey();
   void RunFileManager();
   void RunDocGraphics();

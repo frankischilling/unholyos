@@ -5659,6 +5659,24 @@ build/Linux/TestBoot --tour-links-reference qemu-system-x86_64 \
 The harness boots `build/stock-once-test.iso` or the pinned DVD with
 QEMU 8.2.2, `pc`, `qemu64`, one CPU, 512 MiB, and CD boot.
 
+## DolDoc content widgets
+
+`test-doc-widget-content` opens the Ctrl+L menu in a scratch document.
+It fills the Text, Tree Branch, HTML, and Song forms and saves each
+result with `DocSave`. The checks cover center alignment and invert,
+the collapsed branch with its default two-column indent, the HTML
+payload, and the song tag and notes.
+
+```sh
+make -j8 test-doc-widget-content
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-doc-widget-content
+build/Linux/TestBoot --doc-widget-content-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/doc-widget-content-reference
+```
+
+The harness boots `build/unholyos-test.iso` or the pinned DVD with
+QEMU 8.2.2, `pc`, `qemu64`, one CPU, 512 MiB, and CD boot.
+
 ## Extern conversion during ahead-of-time compilation
 
 `ExternImportOption.PRJ` enables `OPTf_EXTERNS_TO_IMPORTS` around both

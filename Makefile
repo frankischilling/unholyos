@@ -1523,6 +1523,12 @@ test-tour-links: $(STOCK_ONCE_TEST_ISO) $(BOOT_TEST)
 
 test: test-tour-links
 
+.PHONY: test-doc-widget-content
+test-doc-widget-content: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doc-widget-content "$(QEMU)" $(TEST_ISO)
+
+test: test-doc-widget-content
+
 .PHONY: test-personal-menu
 test-personal-menu: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --personal-menu "$(QEMU)" $(TEST_ISO)

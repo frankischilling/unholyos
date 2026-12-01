@@ -187,17 +187,127 @@ static int64_t PopUpWidgetType()
   return res;
 }
 
+static void EdInsText(CDoc *doc)
+{
+  auto *e=reinterpret_cast<CEdText *>(CAlloc(sizeof(CEdText),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdText",0,nullptr,ctrl_L_footer)) {
+    const struct { uint8_t enabled; const char *option; } options[]{
+      {e->left_x,"+LX"}, {e->center_x,"+CX"}, {e->right_x,"+RX"},
+      {e->margin_rel,"+MRX"}, {e->blink,"+BK"}, {e->invert,"+IV"},
+      {e->underline,"+UL"},
+      {e->tree,"+TR"}, {e->collapsed,"+C"},
+    };
+    char flags[32],*end=flags;
+    for (const auto &opt : options)
+      if (opt.enabled) {
+        const auto size=StrLen(opt.option);
+        MemCpy(end,opt.option,size);
+        end+=size;
+      }
+    *end=0;
+    const uint64_t tag=reinterpret_cast<uintptr_t>(e->tag);
+    const uint64_t define=reinterpret_cast<uintptr_t>(e->define_str);
+    const uint64_t html=reinterpret_cast<uintptr_t>(e->html_link);
+    auto *tag_text=MStrPrintCpp("%q",1,&tag);
+    auto *define_text=*e->define_str?MStrPrintCpp("%q",1,&define):nullptr;
+    auto *html_text=*e->html_link?MStrPrintCpp("%q",1,&html):nullptr;
+    if (tag_text && (!*e->define_str || define_text) && (!*e->html_link || html_text)) {
+      const uint64_t args[]{reinterpret_cast<uintptr_t>(flags),
+        reinterpret_cast<uintptr_t>(tag_text),
+        reinterpret_cast<uintptr_t>(*e->shift_x?",SX=":""),reinterpret_cast<uintptr_t>(e->shift_x),
+        reinterpret_cast<uintptr_t>(*e->shift_y?",SY=":""),reinterpret_cast<uintptr_t>(e->shift_y),
+        reinterpret_cast<uintptr_t>(*e->scroll_x?",SCX=":""),reinterpret_cast<uintptr_t>(e->scroll_x),
+        reinterpret_cast<uintptr_t>(define_text?",D=\"":""),
+        reinterpret_cast<uintptr_t>(define_text?define_text:""),
+        reinterpret_cast<uintptr_t>(define_text?"\"":""),
+        reinterpret_cast<uintptr_t>(html_text?",HTML=\"":""),
+        reinterpret_cast<uintptr_t>(html_text?html_text:""),
+        reinterpret_cast<uintptr_t>(html_text?"\"":"")};
+      DocPrintCpp(doc,"$TX%s,\"%$Q\"%s%s%s%s%s%s%s%$Q%s%s%$Q%s$",14,args);
+    }
+    Free(tag_text);
+    Free(define_text);
+    Free(html_text);
+  }
+  Free(e);
+}
+
+static void EdInsSong(CDoc *doc)
+{
+  auto *e=reinterpret_cast<CEdSong *>(CAlloc(sizeof(CEdSong),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdSong",0,nullptr,ctrl_L_footer)) {
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(e->tag),reinterpret_cast<uintptr_t>(e->song)};
+    DocPrintCpp(doc,"$SO,\"%$Q\",A=\"%s\"$",2,args);
+  }
+  Free(e);
+}
+
+static void EdInsHtml(CDoc *doc)
+{
+  auto *e=reinterpret_cast<CEdHtmlCode *>(CAlloc(sizeof(CEdHtmlCode),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdHtmlCode",0,nullptr,ctrl_L_footer)) {
+    const uint64_t arg=reinterpret_cast<uintptr_t>(e->tag);
+    DocPrintCpp(doc,"$HC,\"%$Q\"$",1,&arg);
+  }
+  Free(e);
+}
+
+static void EdInsTree(CDoc *doc)
+{
+  auto *e=reinterpret_cast<CEdTree *>(CAlloc(sizeof(CEdTree),CurrentTask()->data_heap));
+  if (!e)
+    return;
+  e->collapsed=true;
+  e->indent=2;
+  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdTree",0,nullptr,ctrl_L_footer)) {
+    const uint64_t tag=reinterpret_cast<uintptr_t>(e->tag);
+    auto *text=MStrPrintCpp("%q",1,&tag);
+    if (text) {
+      const uint64_t args[]{reinterpret_cast<uintptr_t>(e->collapsed?"":"-C"),
+        reinterpret_cast<uintptr_t>(text),uint64_t(e->indent),0-uint64_t(e->indent)};
+      const bool unlock=DocLock(*doc);
+      const auto flags=doc->flags;
+      doc->flags|=DOCF_NO_CURSOR;
+      DocPrintCpp(doc,"$TR%s,\"%$Q\"$\n$ID,%d$*\n$ID,%d$",4,args);
+      DocRecalc(*doc);
+      doc->flags=flags;
+      if (unlock)
+        DocUnlock(*doc);
+    }
+    Free(text);
+  }
+  Free(e);
+}
+
 extern "C" void EdInsWidgetWizCpp(CDoc *doc)
 {
   switch (PopUpWidgetType()) {
     case DOCT_LINK:
       EdInsLink(doc);
       break;
+    case DOCT_TEXT:
+      EdInsText(doc);
+      break;
+    case DOCT_TREE:
+      EdInsTree(doc);
+      break;
+    case DOCT_SONG:
+      EdInsSong(doc);
+      break;
     case WIZ_HIGHLIGHT_ON:
       DocPrintCpp(doc,"$HL,1$",0,nullptr);
       break;
     case WIZ_HIGHLIGHT_OFF:
       DocPrintCpp(doc,"$HL,0$",0,nullptr);
+      break;
+    case DOCT_HTML_CODE:
+      EdInsHtml(doc);
       break;
   }
 }
