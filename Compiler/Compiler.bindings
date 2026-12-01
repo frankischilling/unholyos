@@ -60,6 +60,8 @@ export SpriteEdTextHC SpriteEdText
 export SpriteSelUnselShiftPtsHC SpriteSelUnselShiftPts
 export SpriteSideBarTaskHC SpriteSideBarTask
 export DocSpriteResourceCpp __unholyos_sysv.DocSpriteResourceCpp
+export PopUpGetStr2HC PopUpGetStr2
+export PopUpGetStrHC PopUpGetStr
 
 import native AdamErrCpp __unholyos_sysv.AdamErrCpp
 import native DefineLstLoadCpp __unholyos_sysv.DefineLstLoadCpp
@@ -183,6 +185,9 @@ import holyc DCScrnCaptureHC DCScrnCapture
 import holyc DCExtHC DCExt
 import holyc DCColorChgHC DCColorChg
 import holyc GrScaleZoomHC GrScaleZoom
+import holyc GrPrint3HC GrPrint3
+import holyc GrTextBox3HC GrTextBox3
+import holyc GrTextDiamond3HC GrTextDiamond3
 import holyc GrPeekHC GrPeek
 
 import data SYS_CODE_BP SYS_CODE_BP

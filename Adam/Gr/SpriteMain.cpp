@@ -24,6 +24,11 @@ extern "C" decltype(DCExtCpp) SpriteDCExt;
 extern "C" decltype(GrScaleZoomCpp) SpriteGrScaleZoom;
 extern "C" int64_t SpriteDCColorChg(CDC *dc, int64_t src_color, int64_t dst_color);
 extern "C" decltype(GrPeekCpp) SpriteGrPeek;
+extern "C" char *PopUpGetStrCpp(const char *header);
+extern "C" int64_t SpriteGrPrint3(CDC *dc, int64_t x, int64_t y, int64_t z,
+                                  const char *fmt, const char *st);
+extern "C" decltype(GrTextBox3Cpp) SpriteGrTextBox3;
+extern "C" decltype(GrTextDiamond3Cpp) SpriteGrTextDiamond3;
 
 constexpr int64_t SPT_MENU = -2, SPT_INS_SCRN_BITMAP = -3,
                   SPT_INS_TRANSPARENT_SCRN_BITMAP = -4, SPT_ED_MENU = -5,
@@ -435,6 +440,46 @@ static CSprite *SMPolyPoint(CDC *dc, CSpriteXY org, CSpriteXY pt,
   return SpritePolyPtEncode(&head2, start.x - org.x, start.y - org.y);
 }
 
+static CSprite *SMTextFamily(int64_t eletype, CDocEntry *doc_ce, CDC *dc,
+                             CSpriteXY org, uint32_t color)
+{
+  const auto old_de_flags = doc_ce->base.de_flags;
+  doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+  auto *st = PopUpGetStrCpp("Enter text and press <ESC>.\n");
+  doc_ce->base.de_flags = old_de_flags;
+
+  CSprite *res = nullptr;
+  if (st && *st) {
+    const auto end = SMDrag(
+        dc, {0, 0},
+        [&](CSpriteXY pt) {
+          dc->color =
+              std::bit_cast<CColorROPU32>(color & COLORROP_NO_ROP0_MASK);
+          switch (eletype) {
+          case SPT_TEXT:
+            SpriteGrPrint3(dc, pt.x, pt.y, 0, "%s", st);
+            break;
+          case SPT_TEXT_BOX:
+            SpriteGrTextBox3(dc, pt.x, pt.y, 0, st, 2);
+            break;
+          case SPT_TEXT_DIAMOND:
+            SpriteGrTextDiamond3(dc, pt.x, pt.y, 0, st, 2);
+            break;
+          }
+        },
+        false);
+    const auto size = StrLen(st) + 1;
+    res = SpriteElemAlloc(sizeof(CSpritePtStr) + size);
+    if (res) {
+      res->p = {uint8_t(eletype), int32_t(end.x - org.x),
+                int32_t(end.y - org.y)};
+      MemCpy(reinterpret_cast<uint8_t *>(&res->ps) + sizeof(res->ps), st, size);
+    }
+  }
+  Free(st);
+  return res;
+}
+
 static void SMTaskTitleSet(CTask *task, int64_t eletype)
 {
   task->title_src = TTS_CONST;
@@ -634,6 +679,12 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
           eletype = SPT_MENU;
         }
       }
+      break;
+    case SPT_TEXT:
+    case SPT_TEXT_BOX:
+    case SPT_TEXT_DIAMOND:
+      elem = SMTextFamily(eletype, doc_ce, dc, {xx, yy}, color);
+      eletype = SPT_MENU;
       break;
     case SPT_PT:
     case SPT_LINE:

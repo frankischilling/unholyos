@@ -51,6 +51,23 @@ SPRITE_DRAW_IMPORT SpriteDCScrnCapture,DCScrnCaptureHC,2
 SPRITE_DRAW_IMPORT SpriteDCExt,DCExtHC,6
 SPRITE_DRAW_IMPORT SpriteDCColorChg,DCColorChgHC,3
 SPRITE_DRAW_IMPORT SpriteGrScaleZoom,GrScaleZoomHC,1
+SPRITE_DRAW_IMPORT SpriteGrTextBox3,GrTextBox3HC,6
+SPRITE_DRAW_IMPORT SpriteGrTextDiamond3,GrTextDiamond3HC,6
 SPRITE_DRAW_IMPORT SpriteGrPeek,GrPeekHC,3
+
+GLOBAL SpriteGrPrint3
+EXTERN GrPrint3HC
+SpriteGrPrint3:
+		; The variadic HolyC entry leaves all seven slots for its caller.
+		PUSH	R9
+		PUSH	1
+		PUSH	R8
+		PUSH	RCX
+		PUSH	RDX
+		PUSH	RSI
+		PUSH	RDI
+		CALL	GrPrint3HC
+		ADD	RSP,7*8
+		RET
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

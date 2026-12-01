@@ -166,7 +166,7 @@ extern "C" bool GrTextDiamond3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
                                   const char *_s, int64_t border)
 {
   constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
-  constexpr uint64_t DIAMOND_SLOPE_MAX = 0x4006000000000000; // 2.75
+  constexpr uint64_t DIAMOND_SLOPE_MAX = 0x4006000000000001; // HolyC literal 2.75
   if (!_s)
     return false;
   if (!dc)

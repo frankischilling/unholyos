@@ -1039,6 +1039,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"PopUpOk", Bool, FF_RET1, {{"header", U8Ptr, true}, {"footer", U8Ptr, true}}},
       {"PopUpCancelOk", Bool, FF_RET1,
        {{"header", U8Ptr, true}, {"footer", U8Ptr, true}}},
+      {"PopUpGetStr2", U8Ptr, FF_RET1, {{"header", U8Ptr}, {"mem_task", TaskPtr}}},
+      {"PopUpGetStr", U8Ptr, FF_RET1, {{"header", U8Ptr, true}}},
       {"AdamFile", I64, FF_RET1, {{"filename", U8Ptr}, {"warn_ext", Bool, true, 1}}},
       {"PopUpForm", Bool, FF_RET1,
        {{"_d", U8Ptr}, {"class_name", U8Ptr, LastClass},

@@ -166,7 +166,7 @@ constexpr std::string_view compiler_public_names[]{
     "EdCodeTools2", "EdPopUpChSC", "EdCodeTools", "CtrlSliderGet",
     "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
     "SpriteEdUpdate", "SpriteSetOrigin", "SpriteEdText", "SpriteSelUnselShiftPts",
-    "SpriteSideBarTask", "SpriteTransform"};
+    "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
 constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";
@@ -423,7 +423,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view drawing_imports[]{
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
       "GrEllipse3", "GrRegPoly3", "PopUpColor", "PopUpColorDither",
-      "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPeek"};
+      "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPrint3",
+      "GrTextBox3", "GrTextDiamond3", "GrPeek"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
