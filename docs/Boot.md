@@ -2298,6 +2298,26 @@ a zeroed guest buffer and read it back; the SHA-256 of both copies was
 `ExePutS` ran that buffer, and a separate `KeyDevAdd` hook captured the
 output through QEMU's debug console. The reference heap check emitted 1.
 
+## Digital Logic
+
+The distribution DVD includes Terry A. Davis's original `Apps/Logic/Run.HC`,
+`Load.HC` and `Logic.HC`. The first two match the pinned Git blobs. The
+distribution copy of `Logic.HC` has one additional byte, `0x05` at offset
+17292, in its DolDoc binary records. The pinned Git copy loses the record
+boundary there and reports missing gate images. The packaged file comes
+from the stock DVD and has SHA-256
+`57006674862cef221ea00c72fdcb7e32d0d57584974132466cd27f1dc98a507a`.
+
+Run `make -j8 test-digital-logic` to boot `build/unholyos.iso` and launch
+the original `Run.HC` from the terminal. The test enters lowercase `not`,
+sets the table size to `0x10` and requests output 5 for input A = 0xA.
+It checks the resulting circuit pixels against the stock DVD and reads the
+output, pass counter and selected gate count after the application exits.
+Both guests returned `Logic result 5 2 1` under QEMU 8.2.2 with one qemu64
+CPU and 512 MiB. The reference command is
+`build/Linux/TestBoot --digital-logic-reference qemu-system-x86_64
+/path/to/TOS_Distro.ISO build/digital-logic-reference`.
+
 ## TimeClock and queue operations
 
 The original `Apps/TimeClock/Load.HC`, `Install.HC`, and `TimeClk.HC`
