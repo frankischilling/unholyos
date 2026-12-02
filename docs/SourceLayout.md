@@ -4,6 +4,13 @@ The reference is [TempleOS commit c26482bb6ad3f80106d28504ec5db3c6a360732c](http
 
 Keep the reference in a separate checkout outside the UnholyOS source tree. Verify its revision with the Git Human Workflow helper before comparing it, and leave its files unchanged. Reference source paths in this document are relative to that checkout.
 
+Compare imported HolyC and DolDoc files by Git blob ID. A Windows checkout
+can add carriage returns even when its working tree is clean. The opcode
+dictionary, Adam startup sources, TimeClock and the imported text demos
+retain the pinned line endings. The graphics demos `Extents.HC` and
+`SpriteText.HC` and the Personal Menu use the stock DVD files to preserve
+their embedded records.
+
 ## File mapping
 
 Preserve the spelling and case of the reference directories and basenames. Use `.cpp` for C++ implementations, `.hpp` for declarations, and `.asm` for extracted assembly. A mixed HolyC source file can map to both a C++ file and an assembly file when it contains both kinds of implementation.

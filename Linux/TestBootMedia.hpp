@@ -394,7 +394,7 @@ static void VerifyOpcodeResource(const Bytes &disc, uint64_t root,
     source[0] = ';';
     source[1] = 0;
   }
-  Check(ReadLE(disc, file, 2) == 0x800 && source.size() == 28105 &&
+  Check(ReadLE(disc, file, 2) == 0x800 && source.size() == 26808 &&
             size == source.size() && start < disc.size() / blk &&
             size <= disc.size() - start * blk,
         "Invalid Compiler/OpCodes.DD extent");
