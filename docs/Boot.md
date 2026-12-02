@@ -4024,7 +4024,7 @@ Existing string, allocation, square-root, and definition-list functions
 also run. Full `CmpFillTables`, intermediate-code tables, and complete
 compiler parity remain outside this evidence.
 
-Native `BootVariadicReport` uses the existing `FileWriteProbe.BIN` RAM
+Native `BootSourceModuleReport` uses the existing `FileWriteProbe.BIN` RAM
 drive setup, executes the common source, calls `Cmp`, then loads and
 executes its output. The driver requires one source and one module
 completion with `checks 1`, their full traces, and the expected startup
@@ -4265,7 +4265,7 @@ Both loaded modules produced the same trace with `phase 1`. The source
 phase checks the current functions against their JIT `CHashFun` records.
 The module phase requires their raw export addresses inside the loaded
 module payload and distinct from the retained JIT addresses, establishing
-execution of the generated module. `BootVariadicReport` runs the source,
+execution of the generated module. `BootSourceModuleReport` runs the source,
 calls `Cmp`, and loads its output after the existing `FileWriteProbe.BIN`
 RAM-drive setup. The host requires the full source and module traces, one
 completion with `checks 1`
@@ -5909,12 +5909,39 @@ bytes unchanged.
 
 ## Adam device reports
 
+`make test-pci-bios` exercises the HolyC PCI calls from source and
+after `Cmp` and `Load`. The probe finds the VGA device by class, changes
+its interrupt-line byte with all three write widths, and restores the
+original configuration. It checks the byte, word and dword reads,
+the missing BIOS service, and a read while another task holds the BIOS
+semaphore. GCC 13.3 and Clang 18.1 each printed `PCI BIOS 3FF DONE`
+twice. The stock TempleOS V5.03 DVD printed the same result from the
+same source with one `qemu64` CPU, 512 MiB and QEMU 8.2.2.
+
+```sh
+build/Linux/TestBoot --pci-bios-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/pci-bios-reference
+```
+
 `DevInfoProbe.HC` calls `PCIRep`, `MemBIOSRep` and `MemPageRep` from
 the HolyC terminal and examines the saved DolDoc output. It checks the
 Intel host bridge and IDE controller names and class codes, DolDoc color
 commands, the `Unknown` fallback, repeated PCI output, the 32-bit device window, the
 E801 and E820 memory ranges, and all three page counts. The standard
 DVD ships the pinned `Misc/PCIDevices.DD` at its compressed path.
+
+`test-dev-info` boots a second VM to compile the original
+`Adam/DevInfo.HC` from the DVD. `DevInfoSource.HC` checks that all three
+report functions acquired new addresses before it runs the same ten output
+checks. On the stock DVD, the driver copies the pinned 5,457-byte source
+to the RAM drive and checks every byte after reading it back. Run
+`build/Linux/TestBoot --dev-info-source-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO build/dev-info-source-reference`.
+Both guests printed the following lines on the 512 MiB PC.
+
+```text
+Compiled reports 1
+Device reports 3FF
+```
 
 ```sh
 make -j2 test-dev-info

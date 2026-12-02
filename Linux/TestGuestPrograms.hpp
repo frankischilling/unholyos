@@ -1320,6 +1320,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
     Check(reference && !text_probes.empty(),
           "A module transfer needs a reference text probe");
     vm.ResetDeadline(300s);
+    if (std::string_view(text_probes.front().name) == "dev-info-source")
+      cmd(R"(DirMk("B:/Adam");)");
     cmd("CBlkDev *hmdrive=Let2BlkDev('B',FALSE);");
     cmd("I64 hmcluster=0,hmsize=0;U8 *hmfile,*hmpath;Bool hmready;");
     for (const auto &module : module_files) {
@@ -1400,6 +1402,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
       if (reference && snd_wave) {
         cmd(R"(ExeFile2("B:/SndWaveRef.HC");0;)");
         cmd(R"(DocClear(,1);ExeFile2("B:/SndWaveProbe.HC");0;)");
+      } else if (reference && std::string_view(probe.name) == "dev-info-source") {
+        upload(fs::absolute(std::string("Linux/Fixtures") + probe.source), false, false);
+        cmd(R"(DocClear(,1);Cd("B:/");ExePutS(cgprobe);Cd("T:/Home");Free(cgprobe);)");
       } else if (reference && probe.reference_file)
         cmd(std::string("DocClear(,1);ExeFile2(\"") + probe.reference_file + "\");0;");
       else if (debugger_probe) {

@@ -107,6 +107,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     PutSFn,
     CtrlAltFn,
     SortCmpFn,
+    VoidFn,
   };
   CHashClass *types[]{
       FindType("U0", table),     FindType("U64", table),
@@ -738,6 +739,17 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"GridInit", U0, FF_RET1, {}},
       {"CPURep", U0, FF_RET1, {{"full", Bool, true}}},
       {"PCIRep", U0, FF_RET1, {}},
+      {"FarCall32", Bool, FF_RET1, {{"fp_addr", VoidFn}}, "_FAR_CALL32"},
+      {"PCIClassFind", I64, FF_RET1, {{"class_code", I64}, {"n", I64}}},
+      {"PCIReadU8", U8, FF_RET1, {{"bus", I64}, {"dev", I64}, {"fun", I64}, {"rg", I64}}},
+      {"PCIReadU16", U16, FF_RET1, {{"bus", I64}, {"dev", I64}, {"fun", I64}, {"rg", I64}}},
+      {"PCIReadU32", U32, FF_RET1, {{"bus", I64}, {"dev", I64}, {"fun", I64}, {"rg", I64}}},
+      {"PCIWriteU8", U0, FF_RET1,
+       {{"bus", I64}, {"dev", I64}, {"fun", I64}, {"rg", I64}, {"val", I64}}},
+      {"PCIWriteU16", U0, FF_RET1,
+       {{"bus", I64}, {"dev", I64}, {"fun", I64}, {"rg", I64}, {"val", I64}}},
+      {"PCIWriteU32", U0, FF_RET1,
+       {{"bus", I64}, {"dev", I64}, {"fun", I64}, {"rg", I64}, {"val", I64}}},
       {"MemBIOSRep", U0, FF_RET1, {}},
       {"MemPageRep", U0, FF_RET1, {}},
       {"MsSet", U0, FF_RET1,
@@ -1748,6 +1760,9 @@ bool CmpRuntimeHeaders(CHashTable *table)
           signature[0] = types[I64];
           result = types[I64];
           count = 2;
+        } else if (arg.type == VoidFn) {
+          result = types[U0];
+          count = 0;
         }
         if (!CmpKernelCallback(table, fun->cls, arg.name, 16 + 8 * fun->arg_cnt,
                                *result, count, names, signature)) {

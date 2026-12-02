@@ -37,15 +37,20 @@ void BootGuestFileReport(const CDrv &ram, const char *path)
   SerialPutS("\r\n");
 }
 
-void BootVariadicReport(const CDrv &dvd, CTask &task, const char *source,
-                        const char *path, const char *compile)
+void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source,
+                            const char *path)
 {
   if (!BootFileProgramReport(dvd, source).okay)
     return;
   auto *ram = MountedDrive('B');
   if (!ram)
     return;
+  const uint64_t paths[]{reinterpret_cast<uintptr_t>(source), reinterpret_cast<uintptr_t>(path)};
+  auto *compile = StrPrintJoin(nullptr, "Cmp(\"::%s\",,\"B:%s\");", 2, paths);
+  if (!compile)
+    return;
   auto compiled = ExePutS(compile, nullptr, 0);
+  Free(compile);
   if (!compiled.okay || compiled.value)
     return;
   SerialPutS("UnholyOS: executing ");

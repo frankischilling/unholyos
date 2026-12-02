@@ -50,6 +50,8 @@ void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                  const uintptr_t *frame);
 void _BEQU(), _LBEQU(), _CALL(), _CLAMP_I64();
 void _CALL_IND(), _CALLEXTNUM(), _CALLEXTSTR(), _FAR_CALL32();
+void PCIReadU8HC(),PCIReadU16HC(),PCIReadU32HC();
+void PCIWriteU8HC(),PCIWriteU16HC(),PCIWriteU32HC(),PCIClassFindHC();
 void _REP_IN_U32(), _REP_IN_U16(), _REP_IN_U8();
 void _REP_OUT_U32(), _REP_OUT_U16(), _REP_OUT_U8(), _CLAMP_U64();
 void _CPUID(), _SET_MSR(), SysHlt();
@@ -487,6 +489,7 @@ bool LoadKernel(CTask &task)
       {"registry_version", reinterpret_cast<uintptr_t>(&registry_version)},
       {"ins_reg", reinterpret_cast<uintptr_t>(&ins_reg)},
       {"blkdev", reinterpret_cast<uintptr_t>(&blkdev)},
+      {"dev", reinterpret_cast<uintptr_t>(&dev)},
       {"SYS_CODE_BP", reinterpret_cast<uintptr_t>(&SYS_CODE_BP)},
       {"SYS_DATA_BP", reinterpret_cast<uintptr_t>(&SYS_DATA_BP)},
       {"sys_code_bp", reinterpret_cast<uintptr_t>(&SYS_CODE_BP)},
@@ -512,6 +515,14 @@ bool LoadKernel(CTask &task)
       {"SYS_EXTERN_TABLE", reinterpret_cast<uintptr_t>(&ext)},
       {"_CALLEXTNUM", reinterpret_cast<uintptr_t>(_CALLEXTNUM)},
       {"_FAR_CALL32", reinterpret_cast<uintptr_t>(_FAR_CALL32)},
+      {"FarCall32", reinterpret_cast<uintptr_t>(_FAR_CALL32)},
+      {"PCIReadU8", reinterpret_cast<uintptr_t>(PCIReadU8HC)},
+      {"PCIReadU16", reinterpret_cast<uintptr_t>(PCIReadU16HC)},
+      {"PCIReadU32", reinterpret_cast<uintptr_t>(PCIReadU32HC)},
+      {"PCIWriteU8", reinterpret_cast<uintptr_t>(PCIWriteU8HC)},
+      {"PCIWriteU16", reinterpret_cast<uintptr_t>(PCIWriteU16HC)},
+      {"PCIWriteU32", reinterpret_cast<uintptr_t>(PCIWriteU32HC)},
+      {"PCIClassFind", reinterpret_cast<uintptr_t>(PCIClassFindHC)},
       {"C32_EAX", reinterpret_cast<uintptr_t>(&C32_EAX)},
       {"C32_EBX", reinterpret_cast<uintptr_t>(&C32_EBX)},
       {"C32_ECX", reinterpret_cast<uintptr_t>(&C32_ECX)},

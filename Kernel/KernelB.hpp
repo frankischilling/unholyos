@@ -561,10 +561,13 @@ extern "C" uint64_t SilentCpp(uint8_t val);
 extern "C" uint64_t IsSilentCpp();
 extern "C" uint32_t C32_EAX, C32_EBX, C32_ECX, C32_EDX, C32_ESI, C32_EDI,
     C32_EFLAGS;
-uint8_t PCIReadU8(uint8_t bus, uint8_t device, uint8_t function, uint8_t reg);
-uint16_t PCIReadU16(uint8_t bus, uint8_t device, uint8_t function, uint8_t reg);
-uint32_t PCIReadU32(uint8_t bus, uint8_t device, uint8_t function, uint8_t reg);
-int32_t PCIClassFind(uint32_t class_code, uint16_t index);
+extern "C" uint8_t PCIReadU8(int64_t bus,int64_t dev,int64_t fun,int64_t rg);
+extern "C" uint16_t PCIReadU16(int64_t bus,int64_t dev,int64_t fun,int64_t rg);
+extern "C" uint32_t PCIReadU32(int64_t bus,int64_t dev,int64_t fun,int64_t rg);
+extern "C" void PCIWriteU8(int64_t bus,int64_t dev,int64_t fun,int64_t rg,int64_t val);
+extern "C" void PCIWriteU16(int64_t bus,int64_t dev,int64_t fun,int64_t rg,int64_t val);
+extern "C" void PCIWriteU32(int64_t bus,int64_t dev,int64_t fun,int64_t rg,int64_t val);
+extern "C" int64_t PCIClassFind(int64_t class_code,int64_t n);
 
 uint32_t ATAProbe(const CBlkDev &bd);
 bool ATAReadCapacity(CBlkDev &bd);

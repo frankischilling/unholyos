@@ -15,7 +15,7 @@ CHashClass *FindType(const char *name, CHashTable *table)
 }
 
 bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
-                     void *addr, size_t count, CHashFun *fun_ptr)
+                     void *addr, size_t count, CHashFun *fun_ptr,const char *import_name)
 {
   auto *heap = CurrentTask()->data_heap;
   auto *var =
@@ -24,7 +24,7 @@ bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
     return false;
   var->sym.hash.type = HTT_GLBL_VAR | HTF_PUBLIC;
   var->sym.hash.str = StrNew(name, heap);
-  var->sym.import_name = StrNew(name, heap);
+  var->sym.import_name = StrNew(import_name ? import_name : name, heap);
   if (!var->sym.hash.str || !var->sym.import_name) {
     HashDel(&var->sym.hash);
     return false;
@@ -93,7 +93,21 @@ static bool CmpRuntimeData(CHashTable *table)
   }
 
   auto *u8_ptr = FindType("U8", table) + 1;
-  return CmpKernelGlobal(table, "cnts", cls, &cnts) &&
+  auto *u32=FindType("U32",table);
+  static constexpr struct { const char *name,*symbol; } pci_globals[]{
+      {"c32_eax","C32_EAX"}, {"c32_ebx","C32_EBX"}, {"c32_ecx","C32_ECX"},
+      {"c32_edi","C32_EDI"}, {"c32_edx","C32_EDX"}, {"c32_eflags","C32_EFLAGS"},
+      {"c32_esi","C32_ESI"}, {"sys_PCIBIOS_service_dir","SYS_PCIBIOS_SERVICE_DIR"},
+      {"sys_pci_services","SYS_PCI_SERVICES"}};
+  for (const auto &entry:pci_globals) {
+    auto *addr=reinterpret_cast<void *>(CmpSysExport(entry.symbol));
+    if (!addr || !CmpKernelGlobal(table,entry.name,u32,addr,0,nullptr,entry.symbol))
+      return false;
+  }
+  return CmpKernelGlobal(table,"sys_pci_busses",FindType("U16",table),
+                         reinterpret_cast<void *>(CmpSysExport("SYS_PCI_BUSES")),
+                         0,nullptr,"SYS_PCI_BUSES") &&
+         CmpKernelGlobal(table, "cnts", cls, &cnts) &&
          CmpKernelGlobal(table, "rev_bits_table", u8_ptr,
                          reinterpret_cast<void *>(CmpSysExport("rev_bits_table"))) &&
          CmpKernelGlobal(table, "set_bits_table", u8_ptr,
@@ -134,8 +148,11 @@ static bool CmpMemberData(CHashTable *table)
   auto *cls = CmpKernelClass(table, "CHashClass", sizeof(CHashClass));
   auto *fun = CmpKernelClass(table, "CHashFun", sizeof(CHashFun));
   auto *e820 = CmpKernelClass(table, "CMemE820", sizeof(CMemE820));
+  auto *pci = CmpKernelClass(table, "CPCIDev", sizeof(CPCIDev));
+  auto *range = CmpKernelClass(table, "CMemRange", sizeof(CMemRange));
+  auto *dev = CmpKernelClass(table, "CDevGlbls", sizeof(CDevGlbls));
   if (!hash || !generic || !dbg_info || !sym || !define || !ht || !dim ||
-      !meta || !member || !cls || !fun || !e820)
+      !meta || !member || !cls || !fun || !e820 || !pci || !range || !dev)
     return false;
   generic->base_class = hash;
   sym->base_class = hash;
@@ -159,6 +176,31 @@ static bool CmpMemberData(CHashTable *table)
       {"len", e820, i64, offsetof(CMemE820, len)},
       {"type", e820, u8, offsetof(CMemE820, type)},
       {"pad", e820, u8, offsetof(CMemE820, pad), 3},
+      {"next", pci, pci + 1, offsetof(CPCIDev, next)},
+      {"last", pci, pci + 1, offsetof(CPCIDev, last)},
+      {"vendor", pci, u16, offsetof(CPCIDev, vendor)},
+      {"dev_id", pci, u16, offsetof(CPCIDev, dev_id)},
+      {"bus", pci, u8, offsetof(CPCIDev, bus)},
+      {"dev", pci, u8, offsetof(CPCIDev, dev)},
+      {"fun", pci, u8, offsetof(CPCIDev, fun)},
+      {"pad", pci, u8, offsetof(CPCIDev, pad)},
+      {"sub_code", pci, u8, offsetof(CPCIDev, sub_code)},
+      {"base_code", pci, u8, offsetof(CPCIDev, base_code)},
+      {"pad", pci, u8, offsetof(CPCIDev, reserved), 6},
+      {"vendor_str", pci, ptr, offsetof(CPCIDev, vendor_str)},
+      {"dev_id_str", pci, ptr, offsetof(CPCIDev, dev_id_str)},
+      {"next", range, range + 1, offsetof(CMemRange, next)},
+      {"last", range, range + 1, offsetof(CMemRange, last)},
+      {"type", range, u32, offsetof(CMemRange, type)},
+      {"flags", range, u32, offsetof(CMemRange, flags)},
+      {"base", range, ptr, offsetof(CMemRange, base)},
+      {"size", range, i64, offsetof(CMemRange, size)},
+      {"idt", dev, i64 + 1, offsetof(CDevGlbls, idt)},
+      {"mem64_ptr", dev, ptr, offsetof(CDevGlbls, mem64_ptr)},
+      {"uncached_alias", dev, ptr, offsetof(CDevGlbls, uncached_alias)},
+      {"mp_apic_ids", dev, u8, offsetof(CDevGlbls, mp_apic_ids), MP_PROCESSORS_NUM},
+      {"mem32_head", dev, range, offsetof(CDevGlbls, mem32_head)},
+      {"pci_head", dev, pci, offsetof(CDevGlbls, pci_head)},
       {"next", hash, hash + 1, offsetof(CHash, next)},
       {"str", hash, ptr, offsetof(CHash, str)},
       {"type", hash, u32, offsetof(CHash, type)},
@@ -244,6 +286,17 @@ static bool CmpMemberData(CHashTable *table)
       m->dim.total_cnt = field.count;
       m->size = field.count * field.type->size;
     }
+  }
+  const struct { const char *name, *symbol; CHashClass *type; } globals[]{
+      {"mem_heap_base", "MEM_HEAP_BASE", ptr},
+      {"mem_heap_limit", "MEM_HEAP_LIMIT", ptr},
+      {"mem_mapped_space", "MEM_MAPPED_SPACE", ptr},
+      {"mem_page_size", "MEM_PAGE_SIZE", FindType("U64", table)},
+      {"dev", "dev", dev}};
+  for (const auto &g : globals) {
+    auto *addr = reinterpret_cast<void *>(CmpSysExport(g.symbol));
+    if (!addr || !CmpKernelGlobal(table, g.name, g.type, addr, 0, nullptr, g.symbol))
+      return false;
   }
   return true;
 }

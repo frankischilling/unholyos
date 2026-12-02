@@ -161,7 +161,7 @@
 	POP	RBP
 %endmacro
 
-; The optional fourth argument widens a SysV U8 or Bool return for HolyC.
+; Widen unsigned SysV results for HolyC. 1 selects the byte form.
 %macro HOLYC_CPP 3-4 0
 %1:
 	HC_FRAME_ENTER
@@ -184,7 +184,11 @@
 	MOV	R9,[RBP+56]
 %endif
 	HC_FRAME_CALL %2,%3
-%if %4
+%if %4=16
+	MOVZX	EAX,AX
+%elif %4=32
+	MOV	EAX,EAX
+%elif %4
 	MOVZX	EAX,AL
 %endif
 	RET	%3*8

@@ -684,6 +684,17 @@ the keyboard description flag before releasing the message allocation.
 Cross-core dispatch through `JobQue` and the popup and terminal
 wrappers remain pending.
 
+## PCI BIOS
+
+`Kernel/PCIBIOS.cpp` implements the seven configuration-space routines
+from `Kernel/PCIBIOS.HC`. They save the caller's interrupt state and
+yield while another task owns `SEMA_FAR_CALL32`. The register block and
+the 32-bit BIOS transition remain in `Kernel/PCIBIOS.asm`. The HolyC
+entries there pop four arguments for reads, five for writes and two for
+class lookup. The read adapters widen the unsigned return value to RAX.
+The compiler binds the register variables from `Kernel/KernelC.HH` to
+their assembly labels, including in compiled modules.
+
 ## PS/2 keyboard
 
 `Kernel/SerialDev/Keyboard.cpp` follows `Kernel/SerialDev/Keyboard.HC`
@@ -3822,6 +3833,16 @@ The compiler publishes the typed `adam_task` pointer as declared in
 in Terry A. Davis's `Adam/DevInfo.HC`. The database conversion
 utility is commented out in the reference.
 
+The distribution also carries Terry A. Davis's original `Adam/DevInfo.HC`
+from TempleOS commit `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
+Its 5,457 bytes have SHA-256 `362aff99e1e7513bf7113e7cb482a9e0d7e334762a680babdd54e92e47d39052`.
+Including it in a terminal compiles the two lookup functions and the three
+public reports. The compiler describes `CPCIDev`, `CMemRange` and
+`CDevGlbls` at their kernel offsets. Both padding fields in `CPCIDev`
+retain the HolyC name `pad`. The six-byte field is `reserved` in C++.
+The HolyC globals `dev`, `mem_heap_base`, `mem_heap_limit`,
+`mem_mapped_space` and `mem_page_size` refer to the running kernel's data.
+
 PCI enumeration uses the BIOS bus count and the byte and word calls
 from `Kernel/PCIBIOS.HC`. The report reads the pinned
 `Misc/PCIDevices.DD` as plain DolDoc, with tab entries preserved.
@@ -3920,6 +3941,8 @@ still requires all its imports before publishing dispatch targets.
 Shared source/module probe execution
 in `Linux/BootProbe.cpp` avoids duplicating the same compile-and-load
 code within this limited boot image.
+The boot test builds each HolyC `Cmp` command from its input and output
+paths. The test kernel stores the format once for all source/module pairs.
 
 Separating Adam also requires changing the compiler's eager typed
 metadata registration. Seven current data imports belong to Adam in
