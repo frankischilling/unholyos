@@ -1336,6 +1336,13 @@ in the cooperative bootstrap.
 rendering. A late PIT interrupt can delay a wakeup, while subsequent
 frames still use the elapsed-time schedule.
 
+Page Up and Page Down follow `Adam/DolDoc/DocPutKey.HC`. Each command
+moves by the window height minus one row and passes Shift through to
+`EdLineUp` or `EdLineDown` for selection. In a hex editor entry, the
+cursor column and `CDocEntry.hex_ed_width` determine the row. End and
+Ctrl+Down select or deselect the entries through the end of the document
+and call `DocFormBwd` to position the cursor in forms.
+
 `Adam/DolDoc/DocChar.cpp::EdLineUp` follows the backward entry scan in
 `Adam/DolDoc/DocChar.HC` and exposes the same HolyC call.
 `DocPutKey` uses it for Up and Shift+Up. Ctrl+Up follows the reference

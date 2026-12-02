@@ -8,6 +8,38 @@ extern "C" int64_t DocMenuCpp(CDoc *doc, int64_t dof_flags);
 extern "C" char *DirFileCpp(const char *dirname, const char *name,
                             const char *extension);
 
+static int64_t EdPageRow(const CDoc &doc)
+{
+  auto *entry=doc.cur_entry;
+  if (entry->Type()==DOCT_HEX_ED) {
+    auto width=reinterpret_cast<const CDocEntry *>(entry)->hex_ed_width;
+    if (width>0)
+      return entry->y+doc.cur_col/3/width;
+  }
+  return entry->y;
+}
+
+static void EdPage(CDoc &doc,int64_t sc,bool down)
+{
+  if (!doc.win_task)
+    return;
+  auto *head=&doc.head;
+  const auto rows=doc.win_task->win_height-1;
+  const auto target=EdPageRow(doc)+(down ? rows : -rows);
+  while (down ? doc.cur_entry!=head && EdPageRow(doc)<target :
+         doc.cur_entry->last!=head && EdPageRow(doc)>target &&
+         doc.cur_entry->y!=head->next->y) {
+    auto *entry=doc.cur_entry;
+    const auto col=doc.cur_col;
+    if (down)
+      EdLineDown(doc,sc);
+    else
+      EdLineUp(doc,sc);
+    if (entry==doc.cur_entry && (entry->Type()!=DOCT_HEX_ED || col==doc.cur_col))
+      break;
+  }
+}
+
 extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
 {
   if (!doc)
@@ -206,7 +238,24 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     switch (sc & 0x7F) {
     case SC_CURSOR_LEFT:  EdCursorLeft(*doc, sc); break;
     case SC_CURSOR_RIGHT: EdCursorRight(*doc, sc); break;
-    case SC_CURSOR_DOWN:  EdLineDown(*doc, sc); break;
+    case SC_CURSOR_DOWN:
+      if (!ctrl) {
+        EdLineDown(*doc,sc);
+        break;
+      }
+      [[fallthrough]];
+    case SC_END:
+      if (!ctrl || key==SC_CURSOR_DOWN) {
+        auto *head=&doc->head;
+        while (doc->cur_entry!=head) {
+          auto *entry=doc->cur_entry;
+          entry->type=(entry->type&~ATTRF_SEL)|(shift ? ATTRF_SEL : 0);
+          doc->cur_entry=entry->next;
+        }
+        doc->cur_col=doc->cur_entry->min_col;
+        DocFormBwd(*doc);
+      }
+      break;
     case SC_CURSOR_UP:
       if (!ctrl) {
         EdLineUp(*doc,sc);
@@ -225,7 +274,11 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
         DocFormFwd(*doc);
       }
       break;
-    case SC_END: DocBottomCpp(doc); break;
+    case SC_PAGE_DOWN:
+    case SC_PAGE_UP:
+      if (!ctrl)
+        EdPage(*doc,sc,key==SC_PAGE_DOWN);
+      break;
     case SC_DELETE:
       if (!ctrl && !shift)
         EdCharDel(*doc);
