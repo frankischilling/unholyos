@@ -92,7 +92,7 @@ inline void CCharacterGraphicsTest::RunDocClipboard()
 inline void CCharacterGraphicsTest::RunRevFile()
 {
   cmd("WinMax;0;");
-  cmd("I64 rn;U8 *rp;0;");
+  cmd("I64 rn=0;U8 *rp=NULL;0;");
   cmd(R"("RVP %X %X %X\n",&rp,&rn,&rn;0;)");
   const auto result = addresses("RVP ");
   cmd("CBlkDev *rbd=BlkDevNextFreeSlot('B',BDT_RAM);");
