@@ -30,7 +30,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   const auto classes = table_header(class_table);
   Check(classes[0] == inherited_table,
         "Startup class table inherited the wrong symbols");
-  constexpr std::string_view views[]{"U16", "I16", "U32", "I32", "U64", "I64"};
+  constexpr std::string_view nonpublic[]{"U16", "I16", "U32", "I32", "U64", "I64",
+                                        "CAOTHeapGlblRef", "CAOTHeapGlbl"};
   constexpr std::string_view records[]{"Complex",
                                        "COrder2D3",
                                        "CMass",
@@ -49,6 +50,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CMemberLst",
                                        "CHashClass",
                                        "CHashFun",
+                                       "CHashGlblVar",
                                        "CMemE820",
                                        "CPCIDev",
                                        "CMemRange",
@@ -171,12 +173,12 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CCmpGlbls",
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
-                                 std::size(views) + std::size(records);
-  static_assert(class_count == 180);
+                                 std::size(nonpublic) + std::size(records);
+  static_assert(class_count == 183);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
-  for (auto name : views)
+  for (auto name : nonpublic)
     expected.emplace(name, 0x10);
   for (auto name : records)
     expected.emplace(name, 0x01000010);

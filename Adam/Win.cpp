@@ -12,6 +12,7 @@ alignas(8) CWinMgrGlbls winmgr{0, 0, 0, std::bit_cast<uint64_t>(30000.0 / 1001),
 
 extern "C" uint64_t RegWriteCpp(const char *path, const char *fmt, int64_t argc,
                                 const uint64_t *argv);
+extern "C" void WinToTopHC(),WinFocusHC();
 
 void ProgressBarsRegTf(const char *path)
 {
@@ -187,6 +188,8 @@ bool WinInit()
       CAlloc(sizeof(CWinMgrTimingGlbls), CurrentTask()->data_heap));
   if (!winmgr.t)
     return false;
+  ext[EXT_WIN_TO_TOP]=reinterpret_cast<CExt>(WinToTopHC);
+  ext[EXT_WIN_FOCUS]=reinterpret_cast<CExt>(WinFocusHC);
   winmgr.t->last_calc_idle_time = tSCpp();
   CtrlAltCBSetCpp('G', reinterpret_cast<uintptr_t>(CtrlAltGHC),
                   "Cmd /Grid On", "Cmd /Grid Off", false);

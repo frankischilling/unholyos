@@ -1737,7 +1737,7 @@ void BootProbe()
     for (const char *source : {"/Doc/QueueProbe.HC", "/MathHelpersProbe.HC", "/MusicPrecision.HC",
                                "/WaveformProbe.HC", "/SndWaveProbe.HC", "/SndFileProbe.HC",
                                "/SoundEffectsProbe.HC", "/HashLookupProbe.HC", "/FramePtrProbe.HC",
-                               "/ProcessorIntrinsicProbe.HC", "/ProcessorServices.HC", "/RepOutByte.HC",
+                               "/ProcessorIntrinsicProbe.HC", "/ProcessorServices.HC", "/RepOutByte.HC", "/PublicCallProbe.HC",
                                "/ScalarDerefProbe.HC", "/AggregateScalarProbe.HC", "/StrScanProbe.HC",
                                "/DocScanProbe.HC", "/StringUtilitiesProbe.HC", "/StrPrintFlagsProbe.HC",
                                "/FloatScanProbe.HC", "/DateScanProbe.HC", "/StringCompareProbe.HC"})

@@ -235,6 +235,20 @@ call reads the table that `Kernel/KMain.cpp` allocates and publishes as
 stack frame. The callee removes the copy and the original caller removes
 the variadic frame.
 
+`Compiler/RuntimeHeaders.cpp` installs the public `Call`, `CallExtStr`,
+`CallInd`, and `CallExtNum` declarations from `Kernel/KernelB.HH`. A
+compiled module imports their assembly names. The `ext` global has type
+`I64 (**)(...)` and imports `SYS_EXTERN_TABLE`. The compiler uses the
+same `PrsDotDotDot` member builder for these signatures, the other native
+variadic declarations, and declarations parsed from HolyC source. It
+places `argc` after the fixed arguments and `argv` in the next stack slot.
+
+`Adam/Win.cpp` installs the HolyC entries for `WinToTop` and `WinFocus`
+in slots zero and one, following `Adam/Win.HC`. The scheduler and `G2`
+read those slots before calling through the C++ to HolyC stack adapter.
+The separate `Fault2` path for a task with an attached debugger still
+enters `BootFault` in the rewrite.
+
 `Kernel/PCIBIOS.asm` publishes `_FAR_CALL32` and the seven `C32_*` register
 cells from `Kernel/PCIBIOS.HC`. The HolyC entry preserves the caller's
 registers and uses the same mode switch as the C++ BIOS32 calls. The C++

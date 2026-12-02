@@ -104,6 +104,14 @@ static bool CmpRuntimeData(CHashTable *table)
     if (!addr || !CmpKernelGlobal(table,entry.name,u32,addr,0,nullptr,entry.symbol))
       return false;
   }
+  CPrsDeclarator decl;
+  decl.fun_ptr=PrsFunPtrNew(*i64,2,0);
+  auto *ext_addr=reinterpret_cast<void *>(CmpSysExport("SYS_EXTERN_TABLE"));
+  if (!ext_addr || !decl.fun_ptr || !PrsDotDotDot(table,*FunPtrBase(decl.fun_ptr)) ||
+      !CmpKernelGlobal(table,"ext",FindType("U0",table)+2,ext_addr,0,
+                       decl.fun_ptr,"SYS_EXTERN_TABLE"))
+    return false;
+  decl.TakeFun();
   return CmpKernelGlobal(table,"sys_pci_busses",FindType("U16",table),
                          reinterpret_cast<void *>(CmpSysExport("SYS_PCI_BUSES")),
                          0,nullptr,"SYS_PCI_BUSES") &&
@@ -121,12 +129,14 @@ static bool CmpRuntimeData(CHashTable *table)
                          reinterpret_cast<void *>(CmpSysExport("sys_run_level")));
 }
 
-CHashClass *CmpKernelClass(CHashTable *table, const char *name, size_t size)
+CHashClass *CmpKernelClass(CHashTable *table, const char *name, size_t size,
+                          bool is_public)
 {
   auto *cls = PrsClassNew();
   if (!cls)
     return nullptr;
-  cls->sym.hash.type |= HTF_PUBLIC;
+  if (is_public)
+    cls->sym.hash.type |= HTF_PUBLIC;
   cls->sym.hash.str = StrNew(name, CurrentTask()->data_heap);
   if (!cls->sym.hash.str) {
     HashDel(&cls->sym.hash);
@@ -151,18 +161,23 @@ static bool CmpMemberData(CHashTable *table)
   auto *member = CmpKernelClass(table, "CMemberLst", sizeof(CMemberLst));
   auto *cls = CmpKernelClass(table, "CHashClass", sizeof(CHashClass));
   auto *fun = CmpKernelClass(table, "CHashFun", sizeof(CHashFun));
+  auto *glbl=CmpKernelClass(table,"CHashGlblVar",sizeof(CHashGlblVar));
+  auto *heap_ref=CmpKernelClass(table,"CAOTHeapGlblRef",sizeof(CAOTHeapGlblRef),false);
+  auto *heap_glbl=CmpKernelClass(table,"CAOTHeapGlbl",sizeof(CAOTHeapGlbl),false);
   auto *e820 = CmpKernelClass(table, "CMemE820", sizeof(CMemE820));
   auto *pci = CmpKernelClass(table, "CPCIDev", sizeof(CPCIDev));
   auto *range = CmpKernelClass(table, "CMemRange", sizeof(CMemRange));
   auto *dev = CmpKernelClass(table, "CDevGlbls", sizeof(CDevGlbls));
   if (!regs || !hash || !generic || !dbg_info || !sym || !define || !ht || !dim ||
-      !meta || !member || !cls || !fun || !e820 || !pci || !range || !dev)
+      !meta || !member || !cls || !fun || !glbl || !heap_ref || !heap_glbl ||
+      !e820 || !pci || !range || !dev)
     return false;
   generic->base_class = hash;
   sym->base_class = hash;
   define->base_class = sym;
   cls->base_class = sym;
   fun->base_class = cls;
+  glbl->base_class=sym;
   auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
   auto *u8 = FindType("U8", table);
@@ -276,6 +291,20 @@ static bool CmpMemberData(CHashTable *table)
       {"clobbered_reg_mask", fun, u32, offsetof(CHashFun, clobbered_reg_mask)},
       {"exe_addr", fun, ptr, offsetof(CHashFun, exe_addr)},
       {"ext_lst", fun, ptr, offsetof(CHashFun, ext_lst)},
+      {"size",glbl,i64,offsetof(CHashGlblVar,size)},
+      {"flags",glbl,i64,offsetof(CHashGlblVar,flags)},
+      {"var_class",glbl,cls+1,offsetof(CHashGlblVar,var_class)},
+      {"fun_ptr",glbl,fun+1,offsetof(CHashGlblVar,fun_ptr)},
+      {"dim",glbl,dim,offsetof(CHashGlblVar,dim)},
+      {"data_addr",glbl,ptr,offsetof(CHashGlblVar,data_addr)},
+      {"data_addr_rip",glbl,i64,offsetof(CHashGlblVar,data_addr_rip)},
+      {"heap_glbl",glbl,heap_glbl+1,offsetof(CHashGlblVar,heap_glbl)},
+      {"next",heap_ref,heap_ref+1,offsetof(CAOTHeapGlblRef,next)},
+      {"rip",heap_ref,i64,offsetof(CAOTHeapGlblRef,rip)},
+      {"next",heap_glbl,heap_glbl+1,offsetof(CAOTHeapGlbl,next)},
+      {"str",heap_glbl,ptr,offsetof(CAOTHeapGlbl,str)},
+      {"size",heap_glbl,i64,offsetof(CAOTHeapGlbl,size)},
+      {"references",heap_glbl,heap_ref+1,offsetof(CAOTHeapGlbl,references)},
   };
   for (const auto &field : members) {
     auto *name = StrNew(field.name, heap);
@@ -386,15 +415,17 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
                        const char *member, size_t offset,
                        CHashClass &result, unsigned argc,
                        const char *const *names,
-                       CHashClass *const *types)
+                       CHashClass *const *types,bool variadic)
 {
   auto *heap = CurrentTask()->data_heap;
   CPrsDeclarator decl;
   decl.name = StrNew(member, heap);
-  decl.fun_ptr = PrsFunPtrNew(result, 1, FF_RET1);
+  decl.fun_ptr = PrsFunPtrNew(result, 1, variadic ? 0 : FF_RET1);
   if (!decl.name || !decl.fun_ptr)
     return false;
-  if (!CmpCallbackArgs(*FunPtrBase(decl.fun_ptr), argc, names, types))
+  auto &signature=*FunPtrBase(decl.fun_ptr);
+  if (!CmpCallbackArgs(signature,argc,names,types) ||
+      (variadic && !PrsDotDotDot(table,signature)))
     return false;
   auto *storage = FindType("U0", table) + 1;
   auto *entry = MemberAdd(record, decl.name, *storage, offset);

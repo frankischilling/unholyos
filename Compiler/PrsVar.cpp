@@ -116,12 +116,10 @@ bool PrsType(CCmpCtrl &cc, CHashClass &base, CPrsDeclarator &decl,
   return true;
 }
 
-static bool PrsDotDotDot(CCmpCtrl &cc, CHashFun &fun, int8_t reg)
+bool PrsDotDotDot(CHashTable *table, CHashFun &fun, int8_t reg, CCmpCtrl *cc)
 {
-  if (Lex(cc) != ')')
-    return false;
   auto *i64 = reinterpret_cast<CHashClass *>(
-      HashFind("I64i", cc.htc.hash_table_lst, HTT_INTERNAL_TYPE));
+      HashFind("I64i", table, HTT_INTERNAL_TYPE));
   if (!i64)
     return false;
   fun.cls.flags |= FF_DOT_DOT_DOT;
@@ -129,7 +127,7 @@ static bool PrsDotDotDot(CCmpCtrl &cc, CHashFun &fun, int8_t reg)
   auto *heap = CurrentTask()->data_heap;
   auto offset = 16 + 8 * fun.arg_cnt;
   auto *name = StrNew("argc", heap);
-  auto *member = name ? MemberAdd(fun.cls, name, *i64, offset, &cc) : nullptr;
+  auto *member = name ? MemberAdd(fun.cls, name, *i64, offset, cc) : nullptr;
   if (!member) {
     Free(name);
     return false;
@@ -139,7 +137,7 @@ static bool PrsDotDotDot(CCmpCtrl &cc, CHashFun &fun, int8_t reg)
   --fun.cls.member_cnt; // Only explicitly declared arguments are counted.
 
   name = StrNew("argv", heap);
-  member = name ? MemberAdd(fun.cls, name, *i64, offset + 8, &cc) : nullptr;
+  member = name ? MemberAdd(fun.cls, name, *i64, offset + 8, cc) : nullptr;
   if (!member) {
     Free(name);
     return false;
@@ -174,7 +172,7 @@ bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth)
     if (!PrsReg(cc, decl.reg))
       return false;
     if (cc.token == TK_ELLIPSIS)
-      return PrsDotDotDot(cc, fun, decl.reg);
+      return Lex(cc)==')' && PrsDotDotDot(cc.htc.hash_table_lst,fun,decl.reg,&cc);
     auto *base = PrsClass(cc);
     if (!base)
       return false;

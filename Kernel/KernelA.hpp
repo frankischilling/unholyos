@@ -29,6 +29,8 @@ static_assert(sizeof(CRAXRBCRCXRDX)==32 && offsetof(CRAXRBCRCXRDX,rax)==0 &&
               offsetof(CRAXRBCRCXRDX,rdx)==24);
 
 constexpr unsigned MP_PROCESSORS_NUM = 128;
+constexpr unsigned EXT_WIN_TO_TOP=0,EXT_WIN_FOCUS=1,EXT_HEAPLOG_MALLOC=2,
+                   EXT_HEAPLOG_FREE=3,EXT_DBG_RESUME=4,EXT_EXTS_NUM=5;
 
 struct [[gnu::packed]] CTSS
 {

@@ -231,12 +231,16 @@ constexpr CTextProbe hash_lookup_probes[]{
      "Hash lookup FF DONE\n"}};
 
 constexpr CTextProbe processor_services_probes[]{
+    {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
+     "Public calls ", "DONE", "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "/ProcessorServices.BIN.Z",
      "Processor services ", "DONE", "Processor services 1FFF\nByte output entry F3 6E DONE\n"},
     {"rep-out-byte", "/RepOutByte.HC", "/RepOutByte.BIN.Z",
      "RepOutU8 ", "DONE", "RepOutU8 51 82 DONE\n"}};
 
 constexpr CTextProbe processor_services_reference_probes[]{
+    {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
+     "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "", "Processor services ", "DONE",
      "Processor services 1FFF\nByte output entry 00 5E DONE\n"}};
 

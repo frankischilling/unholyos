@@ -110,6 +110,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     CtrlAltFn,
     SortCmpFn,
     VoidFn,
+    VariadicI64Fn,
   };
   CHashClass *types[]{
       FindType("U0", table),     FindType("U64", table),
@@ -1708,7 +1709,10 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"IsMute", Bool, FF_RET1, {}},
       {"Silent", Bool, FF_RET1, {{"val", Bool, true, true}}},
       {"IsSilent", Bool, FF_RET1, {}},
-      {"Call", I64, FF_RET1, {{"addr", U64}}},
+      {"Call", I64, FF_RET1, {{"machine_code", U8Ptr}}, "_CALL"},
+      {"CallExtStr", I64, FF_DOT_DOT_DOT, {{"name", U8Ptr}}, "_CALLEXTSTR"},
+      {"CallInd", I64, FF_DOT_DOT_DOT, {{"fp_addr", VariadicI64Fn}}, "_CALL_IND"},
+      {"CallExtNum", I64, FF_DOT_DOT_DOT, {{"num", I64}}, "_CALLEXTNUM"},
       {"StreamPrint", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
       {"StreamDir", U0, FF_RET1, {}},
       {"Option", Bool, FF_RET1, {{"num", I64}, {"val", Bool}}},
@@ -1796,9 +1800,12 @@ bool CmpRuntimeHeaders(CHashTable *table)
         } else if (arg.type == VoidFn) {
           result = types[U0];
           count = 0;
+        } else if (arg.type == VariadicI64Fn) {
+          result = types[I64];
+          count = 0;
         }
         if (!CmpKernelCallback(table, fun->cls, arg.name, 16 + 8 * fun->arg_cnt,
-                               *result, count, names, signature)) {
+                               *result, count, names, signature,arg.type==VariadicI64Fn)) {
           HashDel(&fun->cls.sym.hash);
           return false;
         }
@@ -1840,6 +1847,10 @@ bool CmpRuntimeHeaders(CHashTable *table)
       ++fun->arg_cnt;
     }
     fun->cls.flags = FF__EXTERN | header.flags;
+    if ((header.flags & FF_DOT_DOT_DOT) && !PrsDotDotDot(table,*fun)) {
+      HashDel(&fun->cls.sym.hash);
+      return false;
+    }
     fun->return_class = types[header.result];
     fun->exe_addr = reinterpret_cast<uint8_t *>(
         header.flags & FF_INTERNAL ? uintptr_t{header.internal_op}

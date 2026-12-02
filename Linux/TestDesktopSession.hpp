@@ -7,7 +7,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
   vm.ResetDeadline(150s);
   const bool stock_terminal = reference && !reference_dictionary && initial_prompt == "T:/Home>" &&
       (desktop == CDesktopTest::None || desktop == CDesktopTest::TopStatements ||
-       desktop == CDesktopTest::MultiProc || desktop == CDesktopTest::DocUndo);
+       desktop == CDesktopTest::MultiProc || desktop == CDesktopTest::DocUndo ||
+       desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile);
   if (reference) {
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
