@@ -599,7 +599,7 @@ $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp Linux/TestStockOnce.hpp Linux/TestDocPlainToggle.hpp Linux/TestDocRunKey.hpp \
+BOOT_TEST_HEADERS := Linux/TestWindowDrag.hpp Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp Linux/TestStockOnce.hpp Linux/TestDocPlainToggle.hpp Linux/TestDocRunKey.hpp \
 	Linux/TestBootHeap.hpp Linux/TestBootClasses.hpp Linux/TestBootDocs.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDocToTXT.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestFileManager.hpp Linux/TestGuestPrograms.hpp Linux/TestSpriteDrawing.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
@@ -906,8 +906,8 @@ $(GOD_DOODLE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GO
 $(SOURCE_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SOURCE_MAP_PROBE) $(EXPR_MAP_PROBE) $(FUN_SEG_CACHE_PROBE) $(STACK_PROBE) $(NATIVE_SOURCE_MAP_PROBE) $(TEST_NATIVE_MAP_FILES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(SOURCE_MAP_PROBE) --file $(EXPR_MAP_PROBE) --file $(FUN_SEG_CACHE_PROBE) --file $(STACK_PROBE) --file $(NATIVE_SOURCE_MAP_PROBE) $(TEST_NATIVE_MAP_ARGS)
 
-$(RAW_VGA_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_VGA_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_VGA_PROBE)
+$(RAW_VGA_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_VGA_PROBE) Linux/Fixtures/VGAPlanes.HC $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_VGA_PROBE) --file Linux/Fixtures/VGAPlanes.HC
 
 $(RAW_REPORT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_REPORT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_REPORT_PROBE)

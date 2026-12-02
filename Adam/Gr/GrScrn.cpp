@@ -178,10 +178,24 @@ static void GrUpdateTextFG(const CTextView &view, bool blink)
 static void DCBlotColor8(CDC *dc, const CDC *img)
 {
   size_t len = img->width_internal * img->height;
-  for (size_t i = 0; i < len; i++) {
-    auto color = img->body[i];
-    if (color != TRANSPARENT)
-      dc->body[i] = color;
+  const uint8_t *src = img->body;
+  uint8_t *dst = dc->body;
+  while (len >= 8) {
+    uint64_t pixels;
+    __builtin_memcpy(&pixels, src, sizeof(pixels));
+    if (pixels != UINT64_MAX)
+      for (unsigned i = 0; i < 8; i++)
+        if (src[i] != TRANSPARENT)
+          dst[i] = src[i];
+    src += 8;
+    dst += 8;
+    len -= 8;
+  }
+  while (len--) {
+    if (*src != TRANSPARENT)
+      *dst = *src;
+    src++;
+    dst++;
   }
 }
 
@@ -209,6 +223,62 @@ static void GrUpdateTextModeText(bool blink)
   }
 }
 
+// A VGA map mask can send one word to several color planes at the same address.
+static void GrUpdateVGAPlanes(const uint8_t *src, uint8_t *cache,
+                              size_t plane_bytes)
+{
+  constexpr unsigned band_words = 320; // 32 scanlines, 2.5 KiB of stack links.
+  auto *vga =
+      reinterpret_cast<volatile uint64_t *>(dev.uncached_alias + 0xA0000);
+  for (size_t base = 0; base < plane_bytes;
+       base += band_words * sizeof(uint64_t)) {
+    const size_t left = (plane_bytes - base) / sizeof(uint64_t);
+    const unsigned words = left < band_words ? left : band_words;
+    uint16_t heads[16]{}, links[4][band_words];
+    for (unsigned i = 0; i < words; i++) {
+      uint64_t pixels[4];
+      unsigned dirty = 0;
+      for (unsigned p = 0; p < 4; p++) {
+        size_t pos = p * plane_bytes + base + i * sizeof(uint64_t);
+        uint64_t old;
+        __builtin_memcpy(&pixels[p], src + pos, sizeof(old));
+        __builtin_memcpy(&old, cache + pos, sizeof(old));
+        if (pixels[p] != old) {
+          __builtin_memcpy(cache + pos, &pixels[p], sizeof(old));
+          dirty |= 1U << p;
+        }
+      }
+      while (dirty) {
+        unsigned p = __builtin_ctz(dirty), mask = 1U << p;
+        for (unsigned q = p + 1; q < 4; q++)
+          if ((dirty & (1U << q)) && pixels[q] == pixels[p])
+            mask |= 1U << q;
+        dirty &= ~mask;
+        // Each list uses its lowest plane's links. Zero marks the end.
+        links[p][i] = heads[mask];
+        heads[mask] = i + 1;
+      }
+    }
+    for (unsigned mask = 1; mask < 16; mask++) {
+      if (!heads[mask])
+        continue;
+      OutU8(0x3C4, 2);
+      OutU8(0x3C5, mask);
+      unsigned p = __builtin_ctz(mask);
+      for (unsigned n = heads[mask]; n; n = links[p][n - 1]) {
+        size_t pos = base + (n - 1) * sizeof(uint64_t);
+        auto *word = cache + p * plane_bytes + pos;
+        uint64_t reversed = 0;
+        for (unsigned b = 0; b < sizeof(reversed); b++)
+          reversed |= uint64_t(rev_bits_table[word[b]]) << (b * 8);
+        vga[pos / sizeof(reversed)] = reversed;
+      }
+    }
+  }
+  OutU8(0x3C4, 2);
+  OutU8(0x3C5, 8);
+}
+
 static void GrUpdateVGAGraphics()
 {
   const uint8_t *src = gr.dc1->body;
@@ -217,24 +287,27 @@ static void GrUpdateVGAGraphics()
     src = gr.zoomed_dc->body;
   }
   auto *cache = gr.scrn_image->body;
-  bool flush = GrTakeVGAFlush();
-  if (flush) {
-    OutU8(0x3CE, 1);
-    OutU8(0x3CF, 0);
-    OutU8(0x3CE, 3);
-    OutU8(0x3CF, 0);
-    OutU8(0x3CE, 8);
-    OutU8(0x3CF, 0xFF);
-  }
-  auto update = flush ? GrUpdateLine64FlushCache : GrUpdateLine64;
   auto words = gr.zoomed_dc->width_internal >> 6;
+  if (!GrTakeVGAFlush()) {
+    size_t plane_bytes = 0;
+    if (words > 0 && gr.zoomed_dc->height > 0)
+      plane_bytes = size_t(words) * sizeof(uint64_t) * gr.zoomed_dc->height;
+    GrUpdateVGAPlanes(src, cache, plane_bytes);
+    return;
+  }
+  OutU8(0x3CE, 1);
+  OutU8(0x3CF, 0);
+  OutU8(0x3CE, 3);
+  OutU8(0x3CF, 0);
+  OutU8(0x3CE, 8);
+  OutU8(0x3CF, 0xFF);
   for (unsigned plane = 1; plane < 0x10; plane <<= 1) {
     OutU8(0x3C4, 2);
     OutU8(0x3C5, plane);
     auto *vga =
         reinterpret_cast<volatile uint8_t *>(dev.uncached_alias + 0xA0000);
     for (int64_t row = 0; row < gr.zoomed_dc->height; row++)
-      update(&vga, &src, words, &cache);
+      GrUpdateLine64FlushCache(&vga, &src, words, &cache);
   }
 }
 
