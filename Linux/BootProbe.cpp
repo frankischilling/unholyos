@@ -6,6 +6,13 @@
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Compiler/CompilerA.hpp"
 
+// Keep one copy of the prefix in the kernel test image.
+[[gnu::noinline]] static void BootSerialReport(const char *message)
+{
+  SerialPutS("UnholyOS: ");
+  SerialPutS(message);
+}
+
 static uint64_t BootFileHash(uint64_t hash, const uint8_t *buf, size_t bytes)
 {
   for (size_t i = 0; i < bytes; i++)
@@ -18,7 +25,7 @@ static void BootDVDReport(const CDrv &dv)
   CRedSeaDirEntry boot, kernel;
   if (!RedSeaFileFind(dv, dv.root_clus, "0000Boot", true, boot) ||
       !RedSeaFileFind(dv, boot.clus, "0000Kernel.BIN.C", false, kernel)) {
-    SerialPutS("UnholyOS: Kernel file not found on boot DVD\r\n");
+    BootSerialReport("Kernel file not found on boot DVD\r\n");
     return;
   }
 
@@ -28,14 +35,14 @@ static void BootDVDReport(const CDrv &dv)
     uint64_t left = kernel.size - pos;
     size_t bytes = left < sizeof(buf) ? left : sizeof(buf);
     if (!RedSeaFileRead(dv, kernel, pos, buf, bytes)) {
-      SerialPutS("UnholyOS: Could not read the kernel file from boot DVD\r\n");
+      BootSerialReport("Could not read the kernel file from boot DVD\r\n");
       return;
     }
     hash = BootFileHash(hash, buf, bytes);
     pos += bytes;
   }
 
-  SerialPutS("UnholyOS: RedSea drive ");
+  BootSerialReport("RedSea drive ");
   SerialPutHex(reinterpret_cast<uintptr_t>(&dv));
   SerialPutS(", port ");
   SerialPutHex(dv.bd->base0);
@@ -61,7 +68,7 @@ void BootCompilerImageReport(const CLoadedModule &module)
   auto *image = reinterpret_cast<const uint8_t *>(entry->user_data0);
   CBinFile header;
   MemCpy(&header, image, sizeof(header));
-  SerialPutS("UnholyOS: compiler module ");
+  BootSerialReport("compiler module ");
   SerialPutHex(reinterpret_cast<uintptr_t>(&module));
   SerialPutS(", image ");
   SerialPutHex(entry->user_data0);
@@ -137,7 +144,7 @@ void BootOpcodeResourceReport(const CDrv &dvd)
   task.cur_dv = drive;
   task.cur_dir = dir;
   Free(bd.RAM_dsk);
-  SerialPutS("UnholyOS: opcode resource checks ");
+  BootSerialReport("opcode resource checks ");
   SerialPutHex(uint64_t(missing) | (uint64_t(loaded) << 1) |
                (uint64_t(cached) << 2));
   SerialPutS("\r\n");
@@ -149,7 +156,7 @@ static void BootStartupReport(const CDrv &dv)
   auto *src = FileRead(dv, "/StartOS.HC", size, adam_task->data_heap);
   if (!src)
     return;
-  SerialPutS("UnholyOS: StartOS.HC size ");
+  BootSerialReport("StartOS.HC size ");
   SerialPutHex(size);
   SerialPutS(", hash ");
   SerialPutHex(BootFileHash(14695981039346656037ULL, src, size));
@@ -212,7 +219,7 @@ static void BootLexReport(const CDrv &dv)
     return;
   constexpr char flags_source[] = "@A .7 '..' #\\\n// Comment\r\nP\x1F"
                                   "Q\x05" "9 \x80" "_\n/* Unterminated";
-  SerialPutS("UnholyOS: source lexer ");
+  BootSerialReport("source lexer ");
   SerialPutHex(BootLexHash(reinterpret_cast<const char *>(src), 0));
   SerialPutS(", lexer flags ");
   SerialPutHex(BootLexHash(flags_source,
@@ -238,7 +245,7 @@ static void BootDirectiveReport(const CDrv &dv)
   auto *guide = FileNameAbs("LexGuide.DD.Z", *adam_task);
   uint64_t nested_arg = reinterpret_cast<uintptr_t>(nested);
   auto *link = nested ? MStrPrintCpp("FL:%s,1", 1, &nested_arg) : nullptr;
-  SerialPutS("UnholyOS: source directives");
+  BootSerialReport("source directives");
   const auto used = heap->used_u8s;
   constexpr int64_t modes[]{0, CCF_AOT_COMPILE};
   bool symbols = name && guide && link;
@@ -324,7 +331,7 @@ static void BootDocLexReport(const CDrv &dv)
     SYS_RUN_LEVEL = run_level;
     HashTableDelCpp(table);
   }
-  SerialPutS("UnholyOS: DolDoc source ");
+  BootSerialReport("DolDoc source ");
   SerialPutHex(doc_hash);
   SerialPutS(", text ");
   SerialPutHex(text_hash);
@@ -398,7 +405,7 @@ static void BootExpressionReport(const CDrv &dv)
       HashRemove(&var.sym.hash, table);
     HashTableDelCpp(table);
   }
-  SerialPutS("UnholyOS: native expressions ");
+  BootSerialReport("native expressions ");
   SerialPutHex(count);
   SerialPutS(", hash ");
   SerialPutHex(hash);
@@ -511,7 +518,7 @@ static void BootFunctionReport(const CDrv &dv)
     adam_task->new_answer = new_answer;
     BootCompilerTableDel(table);
   }
-  SerialPutS("UnholyOS: native functions ");
+  BootSerialReport("native functions ");
   SerialPutHex(count);
   SerialPutS(", hash ");
   SerialPutHex(hash);
@@ -534,7 +541,7 @@ static void BootPrintReport(const CDrv &dv, const char *path)
   const auto code_used = adam_task->code_heap->used_u8s;
   auto *old_fun = adam_task->last_fun;
   bool compiled = false;
-  SerialPutS("UnholyOS: executing ");
+  BootSerialReport("executing ");
   SerialPutS(path);
   SerialPutS("\r\n");
   if (auto *table = CmpAsmHashNew()) {
@@ -561,7 +568,7 @@ static void BootPrintReport(const CDrv &dv, const char *path)
     adam_task->last_fun = old_fun;
     BootCompilerTableDel(table);
   }
-  SerialPutS("UnholyOS: finished ");
+  BootSerialReport("finished ");
   SerialPutS(path);
   SerialPutS(", checks ");
   SerialPutHex(compiled | ((heap->used_u8s == data_used &&
@@ -609,7 +616,7 @@ static void BootRasterReport(const CDrv &dv)
   BootFileProgramReport(dv, "/DocRefreshProbe.HC");
   BootFileProgramReport(dv, "/ViewAnglesProbe.HC");
   BootFileProgramReport(dv, "/MenuProbe.HC");
-  SerialPutS("UnholyOS: raster context ");
+  BootSerialReport("raster context ");
   SerialPutHex(reinterpret_cast<uintptr_t>(gr.dc->body));
   SerialPutS("\r\n");
   BootFileProgramReport(dv, "/Lines.HC");
@@ -626,7 +633,7 @@ static void BootGridReport(const CDrv &dv)
   for (size_t i = 0; i < sizeof(grid); ++i)
     if (before[i] != after[i])
       return;
-  SerialPutS("UnholyOS: Grid restored the cursor and mouse grid\r\n");
+  BootSerialReport("Grid restored the cursor and mouse grid\r\n");
 }
 
 static void BootTryReport(const CDrv &dvd, CTask &task)
@@ -635,7 +642,7 @@ static void BootTryReport(const CDrv &dvd, CTask &task)
     return;
   auto invalid = ExePutS("try { 1; }", nullptr, 0);
   if (!invalid.okay && !invalid.exception)
-    SerialPutS("UnholyOS: try rejected missing catch\r\n");
+    BootSerialReport("try rejected missing catch\r\n");
   auto *ram = MountedDrive('B');
   if (!ram)
     return;
@@ -644,11 +651,11 @@ static void BootTryReport(const CDrv &dvd, CTask &task)
   if (!compiled.okay || compiled.value)
     return;
   constexpr const char *path = "/TryProbe.BIN.Z";
-  SerialPutS("UnholyOS: executing /TryProbe.BIN.Z\r\n");
+  BootSerialReport("executing /TryProbe.BIN.Z\r\n");
   auto *mod = Load(*ram, path, task, LDF_JUST_LOAD);
   if (!mod || !LoadPass2(*mod))
     return;
-  SerialPutS("UnholyOS: finished /TryProbe.BIN.Z, checks "
+  BootSerialReport("finished /TryProbe.BIN.Z, checks "
              "0x0000000000000001\r\n");
   BootGuestFileReport(*ram, path);
 }
@@ -728,7 +735,7 @@ static void BootStreamReport(const CDrv &dv)
   auto run = BootFileProgramReport(dv, "/StreamProbe.HC");
   if (!run.okay)
     return;
-  SerialPutS("UnholyOS: source file result ");
+  BootSerialReport("source file result ");
   SerialPutHex(run.value);
   SerialPutS("\r\n");
   auto format = ExePutS(
@@ -750,7 +757,7 @@ static void BootStreamReport(const CDrv &dv)
                adam_task->next_except == except_head &&
                adam_task->data_heap->used_u8s == data_used &&
                adam_task->code_heap->used_u8s == code_used;
-  SerialPutS("UnholyOS: stream checks ");
+  BootSerialReport("stream checks ");
   SerialPutHex((run.okay && format.okay && run.value == 164) |
                ((!invalid.okay && !invalid.exception) << 1) |
                ((!thrown.okay && thrown.exception == STR_PRINT_ERROR &&
@@ -787,7 +794,7 @@ static void BootMemoryReport(const CDrv &dv)
                   !HashFind("ProbeBad", table, HTT_FUN);
   bool clean = adam_task->data_heap->used_u8s == data_used &&
                adam_task->code_heap->used_u8s == code_used;
-  SerialPutS("UnholyOS: memory type checks ");
+  BootSerialReport("memory type checks ");
   SerialPutHex((fill.okay && fill.value == 2 * 0xA5A5) |
                ((call_type && byte_type) << 1) | (rejected << 2) | (clean << 3));
   SerialPutS("\r\n");
@@ -828,7 +835,7 @@ static void BootAggregateReport(const CDrv &dv)
   auto retry = ExePutS("class AggPartial {U16 ready;}; sizeof(AggPartial);",
                         nullptr, 0);
   bool reused = HashFind("AggPartial", table, HTT_CLASS) == pending;
-  SerialPutS("UnholyOS: aggregate checks ");
+  BootSerialReport("aggregate checks ");
   SerialPutHex((init.okay && init.value == 0xA507A5) | (pending_ok << 1) |
                ((!omitted.okay && !stat.okay && clean) << 2) |
                ((retry.okay && retry.value == 2 && reused) << 3));
@@ -909,7 +916,7 @@ static void BootClassRecordsReport(const CDrv &dv)
     if (adam_task->code_heap->used_u8s == code_before)
       checks |= 128;
   }
-  SerialPutS("UnholyOS: class record recovery checks ");
+  BootSerialReport("class record recovery checks ");
   SerialPutHex(checks);
   SerialPutS("\r\n");
 }
@@ -924,7 +931,7 @@ static void BootCompoundReport(const CDrv &dv)
   auto clean = adam_task->data_heap->used_u8s == data_used &&
                adam_task->code_heap->used_u8s == code_used;
   auto *symbol = HashFind("CompoundBad", adam_task->hash_table, HTT_FUN);
-  SerialPutS("UnholyOS: compound checks ");
+  BootSerialReport("compound checks ");
   SerialPutHex(!invalid.okay && !symbol && clean);
   SerialPutS("\r\n");
 }
@@ -960,16 +967,16 @@ static void BootCmpReport(const CDrv &dvd, CTask &task)
   size_t size;
   auto *map = FileRead(*ram, "/CmpOutput.MAP.Z", size, task.data_heap);
   if (map) {
-    SerialPutS("UnholyOS: AOT source map\r\n");
+    BootSerialReport("AOT source map\r\n");
     SerialPutS(reinterpret_cast<const char *>(map));
     Free(map);
   }
   BootProbeReport(*ram, task, "/CmpOutput.BIN.Z", "CmpProbeResult",
                   "UnholyOS: AOT result ");
-  SerialPutS("UnholyOS: executing /CmpPrint.BIN.Z\r\n");
+  BootSerialReport("executing /CmpPrint.BIN.Z\r\n");
   auto *print = Load(*ram, "/CmpPrint.BIN.Z", task, LDF_JUST_LOAD);
   if (print && LoadPass2(*print))
-    SerialPutS("UnholyOS: finished /CmpPrint.BIN.Z, checks 0x0000000000000001\r\n");
+    BootSerialReport("finished /CmpPrint.BIN.Z, checks 0x0000000000000001\r\n");
   BootGuestFileReport(*ram, "/CmpOutput.BIN.Z");
 }
 
@@ -995,7 +1002,7 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   MemCpy(&date, SYS_COMPILE_TIME, sizeof(date));
   if (entry && date == *reinterpret_cast<const uint64_t *>(
                            reinterpret_cast<const CHashExport *>(entry)->val))
-    SerialPutS("UnholyOS: AOT system alias matched\r\n");
+    BootSerialReport("AOT system alias matched\r\n");
   auto declarations = ExePutS("extern I64 NativeLateFn(I64 value);"
                               "extern I64 NativeLateData;", nullptr, 0);
   if (!declarations.okay)
@@ -1015,7 +1022,7 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   auto illegal = ExePutS("import I64 BadNativeImport;", nullptr, 0);
   if (!missing.okay && missing.exception == 0x7478456665646E55 &&
       !illegal.okay && !HashFind("BadNativeImport", task.hash_table, HTG_TYPE_MASK))
-    SerialPutS("UnholyOS: extern and import rejection matched\r\n");
+    BootSerialReport("extern and import rejection matched\r\n");
   BootGuestFileReport(*ram, "/ImportCaller.BIN.Z");
   BootGuestFileReport(*ram, "/ImportProvider.BIN.Z");
 }
@@ -1040,7 +1047,7 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
   if (!goto_missing.okay && !goto_duplicate.okay &&
       !HashFind("GotoMissing", task.hash_table, HTT_FUN) &&
       !HashFind("GotoDuplicate", task.hash_table, HTT_FUN))
-    SerialPutS("UnholyOS: goto rejected missing and duplicate labels\r\n");
+    BootSerialReport("goto rejected missing and duplicate labels\r\n");
   auto rejected = ExePutS("asm { _ASM_REJECTED:: LOOP @@0 }", nullptr, 0);
   auto inline_rejected = ExePutS(
       "U0 InlineAsmRejected() { asm { _INLINE_ASM_REJECTED:: LOOP @@0 } }",
@@ -1049,18 +1056,18 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
       !HashFind("_ASM_REJECTED", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("_INLINE_ASM_REJECTED", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("InlineAsmRejected", task.hash_table, HTT_FUN))
-    SerialPutS("UnholyOS: asm rejected unresolved local\r\n");
+    BootSerialReport("asm rejected unresolved local\r\n");
   const char *paths[]{"/AsmProbe.BIN.Z", "/DivByHand.BIN.Z",
                       "/InlineAsmProbe.BIN.Z", "/GotoProbe.BIN.Z",
                       "/OpcodeProbe.BIN.Z"};
   for (const char *path : paths) {
-    SerialPutS("UnholyOS: executing ");
+    BootSerialReport("executing ");
     SerialPutS(path);
     SerialPutS("\r\n");
     auto *module = Load(*ram, path, task, LDF_JUST_LOAD);
     if (!module || !LoadPass2(*module))
       return;
-    SerialPutS("UnholyOS: finished ");
+    BootSerialReport("finished ");
     SerialPutS(path);
     SerialPutS(", checks 0x0000000000000001\r\n");
     BootGuestFileReport(*ram, path);
@@ -1086,7 +1093,7 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
   };
   if (c && !(c->val & 15) && matches(a, mode16, sizeof(mode16)) &&
       matches(b, mode32, sizeof(mode32)))
-    SerialPutS("UnholyOS: asm opcode modes and alignment matched\r\n");
+    BootSerialReport("asm opcode modes and alignment matched\r\n");
   constexpr uint8_t table16[]{0x66, 0x90, 0x9C, 0x99, 0x67, 0x8B, 0x03, 0xC3};
   constexpr uint8_t table32[]{0x66, 0x90, 0x66, 0x9C, 0x66,
                               0x99, 0x66, 0x8B, 0x03, 0xC3};
@@ -1101,7 +1108,7 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
   if (matches(r16, table16, sizeof(table16)) &&
       matches(r32, table32, sizeof(table32)) &&
       matches(seg, table_seg, sizeof(table_seg)))
-    SerialPutS("UnholyOS: opcode table mode bytes matched\r\n");
+    BootSerialReport("opcode table mode bytes matched\r\n");
 }
 
 static bool BootAsmBranchCheck(const CTask &task)
@@ -1143,7 +1150,7 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
   if (!ram || !BootFileProgramReport(dvd, "/AsmBranchProbe.HC").okay ||
       !BootAsmBranchCheck(task))
     return;
-  SerialPutS("UnholyOS: JIT branch values and bytes matched\r\n");
+  BootSerialReport("JIT branch values and bytes matched\r\n");
 
   auto forward = ExePutS("asm { _BRANCH_FAR_FORWARD:: JMP @@end "
                          "DU8 128 DUP (0); @@end: RET }",
@@ -1154,12 +1161,12 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
   if (!forward.okay && !backward.okay &&
       !HashFind("_BRANCH_FAR_FORWARD", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("_BRANCH_FAR_BACKWARD", task.hash_table, HTT_EXPORT_SYS_SYM))
-    SerialPutS("UnholyOS: short branches rejected out-of-range targets\r\n");
+    BootSerialReport("short branches rejected out-of-range targets\r\n");
 
   constexpr const char *path = "/AsmBranchProbe.BIN.Z";
   auto *mod = Load(*ram, path, task, LDF_JUST_LOAD);
   if (mod && LoadPass2(*mod) && BootAsmBranchCheck(task)) {
-    SerialPutS("UnholyOS: AOT branch values and bytes matched\r\n");
+    BootSerialReport("AOT branch values and bytes matched\r\n");
     BootGuestFileReport(*ram, path);
   }
 
@@ -1182,7 +1189,7 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
   uint64_t value;
   if (target.okay && LoadPass2(*mod) && CallHolyC0Checked(code, &value) &&
       value == 46) {
-    SerialPutS("UnholyOS: short and near branch imports matched\r\n");
+    BootSerialReport("short and near branch imports matched\r\n");
     BootGuestFileReport(*ram, imports);
   }
 }
@@ -1197,9 +1204,9 @@ static void BootSchedulerReport(const CDrv &dvd)
   if (!ram || !ExePutS(
       "Cmp(\"::/SchedulerProbe.HC\",,\"B:/SchedulerProbe.BIN.Z\");", nullptr, 0).okay)
     return;
-  SerialPutS("UnholyOS: executing /SchedulerProbe.BIN.Z\r\n");
+  BootSerialReport("executing /SchedulerProbe.BIN.Z\r\n");
   bool okay = Load(*ram, path, *adam_task) != nullptr;
-  SerialPutS("UnholyOS: finished /SchedulerProbe.BIN.Z, checks ");
+  BootSerialReport("finished /SchedulerProbe.BIN.Z, checks ");
   SerialPutHex(okay);
   SerialPutS("\r\n");
   if (!okay)
@@ -1212,7 +1219,7 @@ static void BootSchedulerReport(const CDrv &dvd)
       adam_task->last_task == sys_winmgr_task &&
       sys_winmgr_task->next_task == adam_task &&
       sys_winmgr_task->last_task == adam_task)
-    SerialPutS("UnholyOS: dead tasks reaped\r\n");
+    BootSerialReport("dead tasks reaped\r\n");
   BootGuestFileReport(*ram, path);
 }
 
@@ -1225,9 +1232,9 @@ static void BootJobReport(const CDrv &dvd)
   if (!ram || !ExePutS("Cmp(\"::/JobProbe.HC\",,\"B:/JobProbe.BIN.Z\");",
                        nullptr, 0).okay)
     return;
-  SerialPutS("UnholyOS: executing /JobProbe.BIN.Z\r\n");
+  BootSerialReport("executing /JobProbe.BIN.Z\r\n");
   bool okay = Load(*ram, path, *adam_task) != nullptr;
-  SerialPutS("UnholyOS: finished /JobProbe.BIN.Z, checks ");
+  BootSerialReport("finished /JobProbe.BIN.Z, checks ");
   SerialPutHex(okay);
   SerialPutS("\r\n");
   if (okay)
@@ -1255,7 +1262,7 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
   auto *src = FileRead(dvd, path, size, task.data_heap);
   if (!src)
     return;
-  SerialPutS("UnholyOS: executing /AsmListingProbe.HC\r\n");
+  BootSerialReport("executing /AsmListingProbe.HC\r\n");
   auto raw = ExePutS(reinterpret_cast<const char *>(src), path, 0);
   Free(src);
   if (!raw.okay)
@@ -1266,7 +1273,7 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
   if (!called.okay || called.value != 42)
     return;
 
-  SerialPutS("UnholyOS: executing listing Cmp\r\n");
+  BootSerialReport("executing listing Cmp\r\n");
   auto run_level = SYS_RUN_LEVEL;
   SYS_RUN_LEVEL |= RLF_DOC;
   auto built =
@@ -1275,13 +1282,13 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
   SYS_RUN_LEVEL = run_level;
   if (!built.okay || built.value)
     return;
-  SerialPutS("UnholyOS: finished listing Cmp\r\n");
+  BootSerialReport("finished listing Cmp\r\n");
   auto *module = Load(*ram, "/AsmListingProbe.BIN.Z", task, LDF_JUST_LOAD);
   if (!module || !LoadPass2(*module))
     return;
   called = ExePutS("Call(_ASM_LIST_VALUES);", nullptr, 0);
   if (called.okay && called.value == 42) {
-    SerialPutS("UnholyOS: listed module returned 42\r\n");
+    BootSerialReport("listed module returned 42\r\n");
     BootGuestFileReport(*ram, "/AsmListingProbe.BIN.Z");
   }
 }
@@ -1309,7 +1316,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
   auto *empty = symbol("_FIXED_ASM_MISSING");
   if (missing.okay && !malformed.okay && !symbol("_FIXED_ASM_BAD_FILE") &&
       empty && *reinterpret_cast<const uint8_t *>(empty->val) == 0xC3)
-    SerialPutS("UnholyOS: BINFILE checked missing file and terminator\r\n");
+    BootSerialReport("BINFILE checked missing file and terminator\r\n");
 
   auto *jit = symbol("_FIXED_ASM_BYTES");
   if (!jit)
@@ -1325,7 +1332,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
   if (!rejected.okay && !misplaced.okay && !duplicate.okay && !in_fun.okay &&
       !symbol("_FIXED_ASM_REJECTED") &&
       *reinterpret_cast<const uint8_t *>(jit->val) == payload[0])
-    SerialPutS("UnholyOS: invalid ORG left the destination intact\r\n");
+    BootSerialReport("invalid ORG left the destination intact\r\n");
 
   auto *dest = CAlloc(4096, task.code_heap);
   if (!dest)
@@ -1352,10 +1359,10 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
     if (RedSeaFileWrite(*ram, "/FixedBad.BIN", file, file_size, 0, 0) &&
         !Load(*ram, "/FixedBad.BIN", task, LDF_JUST_LOAD) &&
         !symbol("_FIXED_IMAGE") && !*reinterpret_cast<uint64_t *>(dest))
-      SerialPutS("UnholyOS: rejected malformed fixed image before copying\r\n");
+      BootSerialReport("rejected malformed fixed image before copying\r\n");
   }
   Free(file);
-  SerialPutS("UnholyOS: executing /FixedImage.BIN\r\n");
+  BootSerialReport("executing /FixedImage.BIN\r\n");
   auto *mod = Load(*ram, "/FixedImage.BIN", task, LDF_JUST_LOAD);
   auto *entry = symbol("_FIXED_IMAGE");
   auto *ptr = symbol("_FIXED_PTR");
@@ -1392,10 +1399,10 @@ static void BootSwitchReport(const CDrv &dvd, CTask &task)
       "U0 DuplicateCase() { switch(2) { case 1...3: break; case 2: break; } }",
       nullptr, 0);
   if (!dup.okay && !HashFind("DuplicateCase", task.hash_table, HTT_FUN))
-    SerialPutS("UnholyOS: switch rejected duplicate case\r\n");
+    BootSerialReport("switch rejected duplicate case\r\n");
 
   constexpr const char *path = "/SwitchProbe.BIN.Z";
-  SerialPutS("UnholyOS: executing /SwitchProbe.BIN.Z\r\n");
+  BootSerialReport("executing /SwitchProbe.BIN.Z\r\n");
   auto *module = Load(*ram, path, task, LDF_JUST_LOAD);
   if (!module || !LoadPass2(*module))
     return;
@@ -1428,7 +1435,7 @@ static void BootATAByteReport(CDrv &dv)
     okay=okay && restored;
   }
   bd.flags=flags;
-  SerialPutS("UnholyOS: ATA partial sectors ");
+  BootSerialReport("ATA partial sectors ");
   SerialPutHex(okay);
   SerialPutS("\r\n");
 }
@@ -1443,7 +1450,7 @@ template <typename T> static bool BootFifoCheck(const CFifo<T> *f, size_t size)
 
 void BootPreCompilerProbe()
 {
-  SerialPutS("UnholyOS: PS/2 heap FIFOs ");
+  BootSerialReport("PS/2 heap FIFOs ");
   SerialPutHex(BootFifoCheck(kbd.fifo, 8) &&
                BootFifoCheck(kbd.fifo2, 0x1000) &&
                BootFifoCheck(kbd.scan_code_fifo, 0x1000) &&
@@ -1513,7 +1520,7 @@ void BootPreCompilerProbe()
   if (adam_task->cur_dv && (SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_DVD)
     BootDVDReport(*adam_task->cur_dv);
   else if ((SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_DVD)
-    SerialPutS("UnholyOS: Could not mount the boot DVD\r\n");
+    BootSerialReport("Could not mount the boot DVD\r\n");
 }
 
 extern "C" void BootProbePutKeyHC(),BootProbePutSHC();
@@ -1535,7 +1542,7 @@ extern "C" bool BootProbePutKeyCpp(int64_t ch,int64_t)
 
 void BootProbe()
 {
-  SerialPutS("UnholyOS: text base ");
+  BootSerialReport("text base ");
   SerialPutHex(reinterpret_cast<uintptr_t>(gr.text_base));
   SerialPutS(", compiler run level ");
   SerialPutHex(SYS_RUN_LEVEL);
@@ -1682,7 +1689,7 @@ void BootProbe()
           !HashSingleTableFind("HashTargetVar", adam_task->hash_table,
                                HTT_IMPORT_SYS_SYM) &&
           LoadPass2(*hash_caller))
-        SerialPutS("UnholyOS: typed imports resolved\r\n");
+        BootSerialReport("typed imports resolved\r\n");
     }
     BootProbeReport(*adam_task->cur_dv, *adam_task, "/DocProbe.BIN",
                     "DocProbeResult", "UnholyOS: document probe ");
@@ -1696,7 +1703,7 @@ void BootProbe()
       BootSourceModuleReport(*adam_task->cur_dv, *adam_task, source);
     if (HashFind("VarInitStringCheck", adam_task->hash_table, HTT_EXPORT_SYS_SYM) &&
         HashFind("var_init_rows", adam_task->hash_table, HTT_EXPORT_SYS_SYM))
-      SerialPutS("UnholyOS: AOT default exports\r\n");
+      BootSerialReport("AOT default exports\r\n");
     BootStagedLoadReport(*adam_task->cur_dv, "/LoadApiProbe.HC",
                          "::/LoadApiConsumer.BIN", "B:/LoadApiConsumer.BIN",
                          "UnholyOS: Load API input bytes verified\r\n");
@@ -1751,7 +1758,7 @@ void BootProbe()
       bool okay = fun && CallHolyC0Checked(
           reinterpret_cast<const uint8_t *>(fun->exe_addr), &result) &&
           result == 0x1FF && heap->used_u8s == used;
-      SerialPutS("UnholyOS: FIFO heap cleanup ");
+      BootSerialReport("FIFO heap cleanup ");
       SerialPutHex(okay);
       SerialPutS("\r\n");
     }
@@ -1767,7 +1774,7 @@ void BootProbe()
     if (BootFileProgramReport(*adam_task->cur_dv, "/DocCallback.HC").okay) {
       auto thrown = ExePutS("DocCBThrowTest;", nullptr, 0);
       auto cleanup = ExePutS("DocCBThrowCheck;", nullptr, 0);
-      SerialPutS("UnholyOS: document callback propagation ");
+      BootSerialReport("document callback propagation ");
       SerialPutHex(!thrown.okay && thrown.exception == 0x4243636F44 &&
                    cleanup.okay && cleanup.value == 1);
       SerialPutS("\r\n");
@@ -1779,7 +1786,7 @@ void BootProbe()
     if (BootFileProgramReport(*adam_task->cur_dv,"/FontTextProbe.HC").okay) {
       auto glyph=text.font[255];
       BootFileProgramReport(*adam_task->cur_dv,"/Demo/ExtChars.HC");
-      SerialPutS("UnholyOS: extended character glyph ");
+      BootSerialReport("extended character glyph ");
       SerialPutHex(text.font[255]);
       SerialPutS("\r\n");
       text.font[255]=glyph;
