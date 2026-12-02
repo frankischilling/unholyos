@@ -246,8 +246,9 @@ places `argc` after the fixed arguments and `argv` in the next stack slot.
 `Adam/Win.cpp` installs the HolyC entries for `WinToTop` and `WinFocus`
 in slots zero and one, following `Adam/Win.HC`. The scheduler and `G2`
 read those slots before calling through the C++ to HolyC stack adapter.
-The separate `Fault2` path for a task with an attached debugger still
-enters `BootFault` in the rewrite.
+When a task has an attached debugger, `Fault2` calls `ext[EXT_DBG_RESUME]`
+with the fault number and error code. The handler sees the saved task
+context and can change the instruction pointer before it resumes.
 
 `Kernel/PCIBIOS.asm` publishes `_FAR_CALL32` and the seven `C32_*` register
 cells from `Kernel/PCIBIOS.HC`. The HolyC entry preserves the caller's
@@ -2382,8 +2383,10 @@ the task is single-stepping. `G` checks the saved instruction pointer,
 `S` sets its trap flag, and `G2` clears the breakpoints before resuming.
 The register definitions from `KernelA.HH` expand to the saved task
 fields, so commands can read and write registers in the interrupted
-context. Early boot faults, secondary cores, and tasks with an
-external debugger still use the boot fault report.
+context. Early boot faults and secondary cores still use the boot fault
+report. `DebugExtensionProbe.HC` installs a HolyC resume handler, hits a
+breakpoint, checks the saved instruction pointer and callback arguments,
+and advances the pointer so execution returns to the caller.
 
 `Kernel/StrB.cpp` passes `Help` to the debugger's command list or opens
 the help index as in `Kernel/StrB.HC`. `DocTop` in

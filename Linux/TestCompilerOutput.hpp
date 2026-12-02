@@ -236,13 +236,17 @@ constexpr CTextProbe processor_services_probes[]{
     {"processor-services", "/ProcessorServices.HC", "/ProcessorServices.BIN.Z",
      "Processor services ", "DONE", "Processor services 1FFF\nByte output entry F3 6E DONE\n"},
     {"rep-out-byte", "/RepOutByte.HC", "/RepOutByte.BIN.Z",
-     "RepOutU8 ", "DONE", "RepOutU8 51 82 DONE\n"}};
+     "RepOutU8 ", "DONE", "RepOutU8 51 82 DONE\n"},
+    {"debug-extension", "/DebugExtensionProbe.HC", "/DebugExtensionProbe.BIN.Z",
+     "Debug extension ", "DONE", "Debug extension 1F DONE\n"}};
 
 constexpr CTextProbe processor_services_reference_probes[]{
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
      "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "", "Processor services ", "DONE",
-     "Processor services 1FFF\nByte output entry 00 5E DONE\n"}};
+     "Processor services 1FFF\nByte output entry 00 5E DONE\n"},
+    {"debug-extension", "/DebugExtensionProbe.HC", "",
+     "Debug extension ", "DONE", "Debug extension 1F DONE\n"}};
 
 constexpr CTextProbe frame_ptr_probes[]{
     {"frame-ptr", "/FramePtrProbe.HC", "/FramePtrProbe.BIN.Z",
