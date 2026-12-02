@@ -8,9 +8,9 @@ bool StartOS();
 
 static bool SysGlblsInit()
 {
-  uint32_t eax = 1, ebx, ecx = 0, edx;
-  asm volatile("cpuid" : "+a"(eax), "=b"(ebx), "+c"(ecx), "=d"(edx));
-  sys_cache_line_width = ((ebx >> 8) & 255) * 8;
+  CRAXRBCRCXRDX ee;
+  CPUId(1,&ee);
+  sys_cache_line_width=((ee.rbx>>8)&255)*8;
   sys_focus_task = adam_task;
   DbgModeCpp(true);
   QueInit(sys_macro_head.next, sys_macro_head.last);

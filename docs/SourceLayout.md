@@ -245,6 +245,16 @@ reference callers' lock around the register cells and the far call.
 widths from `Kernel/KUtils.HC`. Each entry takes a buffer, count, and
 port, advances the buffer by the instruction width, and removes the
 three stack slots.
+
+The HolyC processor declarations in `Kernel/KernelB.HH` use the underscore
+exports in `Kernel/KUtils.HC`. The bootstrap headers bind those names to
+their native entries, including the exchange and repeated port I/O routines.
+`CPUId` writes four consecutive I64 fields in `CRAXRBCRCXRDX`. The C++
+callers in `SysGlblsInit` and `Core0StartMP` use a System V adapter that
+preserves RBX and selects subleaf zero. The HolyC stack entry passes ECX
+to the instruction as it was on entry. Both the C++ halt symbol and the
+HolyC export point to the halt loop in `Kernel/KUtils.asm`.
+
 `Kernel/Sched.asm` loads the active task from FS at `_TASK_CONTEXT_RESTORE`
 before entering the same restore path that the scheduler uses.
 

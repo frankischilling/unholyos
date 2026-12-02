@@ -230,6 +230,12 @@ constexpr CTextProbe hash_lookup_probes[]{
     {"hash-lookup", "/HashLookupProbe.HC", "/HashLookupProbe.BIN.Z", "Hash lookup ", "DONE",
      "Hash lookup FF DONE\n"}};
 
+constexpr CTextProbe processor_services_probes[]{
+    {"processor-services", "/ProcessorServices.HC", "/ProcessorServices.BIN.Z",
+     "Processor services ", "DONE", "Processor services FFF DONE\n"},
+    {"rep-out-byte", "/RepOutByte.HC", "/RepOutByte.BIN.Z",
+     "RepOutU8 ", "DONE", "RepOutU8 51 82 DONE\n"}};
+
 constexpr CTextProbe frame_ptr_probes[]{
     {"frame-ptr", "/FramePtrProbe.HC", "/FramePtrProbe.BIN.Z",
      "Frame pointers ", "Frame pointers 3FF", "Frame pointers 3FF\n"},

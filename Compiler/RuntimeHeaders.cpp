@@ -103,6 +103,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     SpringPtrPtr,
     F64Ptr,
     BMPPtr,
+    CpuIdRegsPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -175,6 +176,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CSpring", table) + 1, FindType("CSpring", table) + 2,
       FindType("F64", table) + 1,
       FindType("CFileBMP", table) + 1,
+      FindType("CRAXRBCRCXRDX", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass, Symbol };
@@ -644,6 +646,17 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"SetRBP", U0, FF_INTERNAL, {{"d", U8Ptr}}, nullptr, IC_SET_RBP},
       {"SetRFlags", U0, FF_INTERNAL, {{"d", I64}}, nullptr, IC_SET_RFLAGS},
       {"SetRSP", U0, FF_INTERNAL, {{"d", U8Ptr}}, nullptr, IC_SET_RSP},
+      {"CPUId", U0, FF_RET1, {{"rax", U32}, {"res", CpuIdRegsPtr}}, "_CPUID"},
+      {"LXchgI64", I64, FF_RET1, {{"dst", I64Ptr}, {"d", I64}}, "_LXCHG_I64"},
+      {"LXchgU16", U16, FF_RET1, {{"dst", U16Ptr}, {"d", U16}}, "_LXCHG_U16"},
+      {"LXchgU32", U32, FF_RET1, {{"dst", U32Ptr}, {"d", U32}}, "_LXCHG_U32"},
+      {"LXchgU8", U8, FF_RET1, {{"dst", U8Ptr}, {"d", U8}}, "_LXCHG_U8"},
+      {"SetMSR", U0, FF_RET1, {{"model_specific_reg", I64}, {"val", I64}}, "_SET_MSR"},
+      {"SysHlt", U0, FF_RET1, {}, "_SYS_HLT"},
+      {"XchgI64", I64, FF_RET1, {{"dst", I64Ptr}, {"d", I64}}, "_XCHG_I64"},
+      {"XchgU16", U16, FF_RET1, {{"dst", U16Ptr}, {"d", U16}}, "_XCHG_U16"},
+      {"XchgU32", U32, FF_RET1, {{"dst", U32Ptr}, {"d", U32}}, "_XCHG_U32"},
+      {"XchgU8", U8, FF_RET1, {{"dst", U8Ptr}, {"d", U8}}, "_XCHG_U8"},
       {"CLFlush", U0, FF_INTERNAL, {{"a", U8Ptr}}, nullptr, IC_CLFLUSH},
       {"InvlPg", U0, FF_INTERNAL, {{"a", U8Ptr}}, nullptr, IC_INVLPG},
       {"GetTSC", I64, FF_INTERNAL, {}, nullptr, IC_RDTSC},
@@ -668,6 +681,12 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"OutU8", U0, FF_INTERNAL, {{"port", I64}, {"val", I64}}, nullptr, IC_OUT_U8},
       {"OutU16", U0, FF_INTERNAL, {{"port", I64}, {"val", I64}}, nullptr, IC_OUT_U16},
       {"OutU32", U0, FF_INTERNAL, {{"port", I64}, {"val", I64}}, nullptr, IC_OUT_U32},
+      {"RepInU16", U0, FF_RET1, {{"buf", U8Ptr}, {"cnt", I64}, {"port", I64}}, "_REP_IN_U16"},
+      {"RepInU32", U0, FF_RET1, {{"buf", U8Ptr}, {"cnt", I64}, {"port", I64}}, "_REP_IN_U32"},
+      {"RepInU8", U0, FF_RET1, {{"buf", U8Ptr}, {"cnt", I64}, {"port", I64}}, "_REP_IN_U8"},
+      {"RepOutU16", U0, FF_RET1, {{"buf", U8Ptr}, {"cnt", I64}, {"port", I64}}, "_REP_OUT_U16"},
+      {"RepOutU32", U0, FF_RET1, {{"buf", U8Ptr}, {"cnt", I64}, {"port", I64}}, "_REP_OUT_U32"},
+      {"RepOutU8", U0, FF_RET1, {{"buf", U8Ptr}, {"cnt", I64}, {"port", I64}}, "_REP_OUT_U8"},
       {"ATan", F64, FF_INTERNAL, {{"d", F64}}, nullptr, IC_ATAN},
       {"Abs", F64, FF_INTERNAL, {{"d", F64}}, nullptr, IC_ABS},
       {"AbsI64", I64, FF_INTERNAL, {{"i", I64}}, nullptr, IC_ABS_I64},
@@ -1156,6 +1175,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"dc", DCPtr}, {"x", I64}, {"y", I64}, {"closed", Bool}}},
       {"PaletteSetStd", U0, FF_RET1, {}},
       {"ClampI64", I64, FF_RET1, {{"i", I64}, {"lo", I64}, {"hi", I64}}, "_CLAMP_I64"},
+      {"ClampU64", U64, FF_RET1, {{"num", U64}, {"lo", U64}, {"hi", U64}}, "_CLAMP_U64"},
       {"Clamp", F64, FF_RET1, {{"d", F64}, {"lo", F64}, {"hi", F64}}},
       {"Min", F64, FF_RET1, {{"n1", F64}, {"n2", F64}}},
       {"Max", F64, FF_RET1, {{"n1", F64}, {"n2", F64}}},
@@ -1726,6 +1746,9 @@ bool CmpRuntimeHeaders(CHashTable *table)
   for (const auto &header : headers) {
     auto *symbol = reinterpret_cast<CHashExport *>(
         HashFind(header.name, task->hash_table, HTT_EXPORT_SYS_SYM));
+    if (!symbol && header.import_name)
+      symbol=reinterpret_cast<CHashExport *>(
+          HashFind(header.import_name,task->hash_table,HTT_EXPORT_SYS_SYM));
     if (!symbol && !(header.flags & FF_INTERNAL))
       continue;
     auto *fun = PrsFunNew();

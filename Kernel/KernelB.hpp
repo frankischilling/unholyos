@@ -193,6 +193,7 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
                           CTask *parent, int64_t stk_size, uint64_t flags);
 bool Core0TaskInit();
 void Core0StartMP();
+extern "C" void CPUId(uint32_t rax,CRAXRBCRCXRDX *res);
 void MPInt(uint8_t num, unsigned cpu_num);
 extern "C" int64_t JobResGetCpp(CJob *rqst);
 extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
