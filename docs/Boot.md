@@ -1242,8 +1242,8 @@ QEMU 9.2.0 with PC, `qemu64`, and 512 MiB.
 
 Both boot discs include Terry A. Davis's unchanged
 [Demo/Games/Digits.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/Games/Digits.HC)
-(1,933 bytes, SHA-256
-`d6b6901052ca2bdb6aa92d2c9cd49250bfbf7bb426775dd8c9848c616fd5ba45`).
+(1,853 bytes, SHA-256
+`5b70efe66853685bce9a8b108781b96e53b5ed520ce386be8da473649f4ddcd9`).
 Run `ExeFile("::/Demo/Games/Digits.HC");` in the HolyC terminal.
 Press a key to start, memorize the colored digits, and enter them after
 the next prompt. A wrong answer reveals the pattern and score. Escape
@@ -1281,9 +1281,9 @@ same input sequence.
 Both boot discs include the unchanged originals by Terry A. Davis:
 
 - [Demo/Games/CharDemo.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/Games/CharDemo.HC),
-  SHA-256 `f9aa176f08dcd25f259b17f54638e703029878950fd54973c945d46cf4de217b`.
+  SHA-256 `dc3a215308c8f20680529a946503369139383274d94891e7cbe23dcd681e6c84`.
 - [Demo/Games/Maze.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/Games/Maze.HC),
-  SHA-256 `b6701b8e161069668b19585eb071a43cad21bc05c659599dd2186b42c5a6a6c4`.
+  SHA-256 `ad1bd837425bc882faa617b405b410b00f041e606c32008aa7e55d738d6aa555`.
 
 `MemSetProbe.HC` exercises typed fills of 8-, 16-, 32- and 64-bit
 elements. It checks the end-pointer return value, zero counts, guard
@@ -1361,7 +1361,7 @@ argument beyond the six System V registers on an aligned stack.
 
 Both boot discs include Terry A. Davis's unchanged
 [Demo/Games/TicTacToe.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/Games/TicTacToe.HC),
-SHA-256 `2a9e2b00fc87e572d81bbfda190646b75f22b95b331610047e122cb5f1b5034b`.
+SHA-256 `b2a63ed99cc4a2dfb886a014f66baf55e4420bb334cadc85de2221679342df2d`.
 The driver uses real mouse movement and button events. It reads the
 compiled board through its guest hash entry, waits for the guest's
 refresh count, and checks that invalid clicks leave the board unchanged.
@@ -1573,9 +1573,9 @@ Both focused guests use QEMU 8.2.2, PC, `qemu64` and 512 MiB. The regular
 startup and guest-built ISO tests check the same three output lines.
 
 The original [Demo/Graphics/Blot.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/Graphics/Blot.HC)
-by Terry A. Davis is included without changes. The imported checkout
-contains 735 bytes (SHA-256
-`5a98a574fdb3341816fbc55877f125abfa30229e7e06f68c162bc6de6fc0e35e`).
+by Terry A. Davis is included without changes. The source file
+contains 694 bytes (SHA-256
+`c168f733da82b1f8f0aee9c83237a56acf4e1a2771f1e20c47321bb300c424a7`).
 The interactive test runs the animated brush and bitmap composition,
 waits for the key prompt, records the graphics layer, and presses Space.
 The two guests' complete drawing buffers match byte for byte (SHA-256
@@ -1601,10 +1601,8 @@ and depth fingerprints.
 
 Both native discs include Terry A. Davis's unchanged
 [Demo/Graphics/BSpline.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/Graphics/BSpline.HC),
-SHA-256 `6bf2b7033228a506ab300fb5d2e2c4840e7dde7618711a6310e7ecbbdb8f95b1`
-for the byte-identical 733-byte Windows checkout. The pinned Git blob
-has LF line endings (698 bytes); the Windows checkout uses CRLF.
-The `-text` attribute preserves the imported checkout bytes.
+SHA-256 `27f82b6c82dc66e7d5d75c8828690bb0541a5c41ba8c9655bf45979134a15e83`
+for the 698-byte pinned Git blob.
 The interactive driver uses five left-button releases at window-relative
 pixels (130,130), (360,100), (400,290), (200,320) and (110,230), followed
 by a right-button release at (300,380). The original program marks the
@@ -1671,7 +1669,7 @@ runs the demo on the standard and guest-built discs.
 
 Both discs include Terry A. Davis's unchanged
 [`Demo/ExtChars.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/ExtChars.HC)
-(SHA-256 `c32514d7e3bf31fedf2bae25a10b49f4e3a365c46e5fa9b0256e5f58e07bb663`).
+(SHA-256 `25d8a0b382277e73814ed28845631b78b28dc6cdc036e7f5d07d47438b364012`).
 It modifies glyph 255 and uses extended characters in both a string and
 a HolyC identifier. Ctrl+Alt+F swaps the standard and Cyrillic fonts.
 
@@ -1923,9 +1921,9 @@ lookup, array dimensions, adjacent format strings, duplicate metadata,
 zero versus missing values, floating-point bits, and a callable metadata
 address. Both guests reported `Member metadata 7F`.
 
-The original 2,169-byte [ClassMeta.HC by Terry A. Davis](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/ClassMeta.HC)
+The original 2,089-byte [ClassMeta.HC by Terry A. Davis](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/ClassMeta.HC)
 is stored unchanged at `Demo/ClassMeta.HC`. Its SHA-256 is
-`940a019dce1872cc8053ca34b718714e8dcde762482c066b44e6d13593c46e3e`.
+`be318d9ee4d65bf850946b7caf26f4a7461fc965a36e3debb583db7b503948e2`.
 Both guests produced these six lines:
 
 ```text
@@ -1983,9 +1981,9 @@ at `0x9300b`, below the relocated DVD loader limit of `0x96600`.
 
 ## Class reports
 
-The original 627-byte [LastClass.HC by Terry A. Davis](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/LastClass.HC)
+The original 594-byte [LastClass.HC by Terry A. Davis](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/LastClass.HC)
 is stored unchanged at `Demo/LastClass.HC`, SHA-256
-`15bc1334d6cb2bde4703551c1ec821577e08fd3e1c09eff6640fd123f3f3a1d0`.
+`d951d46ff7e302f8d31aaae20ad6ead4f7fdacd5bee2171de2700e1b6ec38b1c`.
 
 `ClassReportProbe.HC` checks inherited and nested reports, static scalar
 formatting, bound scalar entries, refresh and write-back, keyboard editing,
@@ -2009,9 +2007,9 @@ The original demos by Terry A. Davis are copied without changes from the
 pinned TempleOS checkout:
 
 - [Demo/Dsk/DataBase.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/Dsk/DataBase.HC), SHA-256
-  `06f38c093a9a3bae9ef5f8a2b00ab8919e251b2eab35034f8bb80c877854985f`.
+  `1376f33b605dc2933eae1c75bfe5a358cc8048c50116a19677b4d5149203d2fa`.
 - [Demo/DolDoc/Form.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/DolDoc/Form.HC), SHA-256
-  `d12fba94ec869f2becd9580f166e8fce1aa55068320450d93dddd6fec45fecbf`.
+  `8b070762a26b102c76781dc401bd5ded5fec1db9bf438c46db23822f59b7cf1f`.
 
 The interactive regression mounts a temporary 2,048-block RedSea RAM drive
 as `B:`, sets the home directory to `B:/`, and runs the original database
@@ -2305,9 +2303,9 @@ output through QEMU's debug console. The reference heap check emitted 1.
 The original `Apps/TimeClock/Load.HC`, `Install.HC`, and `TimeClk.HC`
 are shipped at their original paths without edits. Their SHA-256 hashes
 match the pinned source: respectively
-`277bbe03345250dcdf1cfc377bbadbad8da437d1b2991596b86acc0bfa137ca8`,
-`302dfcb63c56d2431564876bc8021fd9229809e5024f14d2ef6a82bfb9a5a868`, and
-`ee45adaa0429b22b7484948d081265561e7551acf7eed7cad46f172c185f61dd`.
+`c075ba921d2fa92f2ebfe4171362d32e3629d73480140af5236d00b020510606`,
+`93a6eaa93c12c52ce8bb378725092355c36c77770029acedfb6f1d05570ea5ec`, and
+`ea0574db2d51cc57b3b5197cb0d3fdf3c4179a65bd142838b2381c5e6764e599`.
 
 `QueueProbe.HC` returned `FF` in both guests and in the native guest's
 compiled `.BIN.Z`. It checks the 16-byte queue layout, forward and reverse
@@ -2359,10 +2357,8 @@ buffer whose bytes were checked against the fixture, using a RAM disk
 for the AU file and the debug port to retrieve the output and file.
 
 Terry A. Davis's `Demo/Snd/OhGreat.HC` is copied byte for byte from the
-clean pinned Windows checkout (SHA-256
-`914e1648a99f587716a2ba896b7a99865538118769716b2e1f0b9fe96a0fc198`).
-Git's checkout converts LF to CRLF; removing only those inserted CR bytes
-recovers the pinned Git blob `19771968474ab35d0d91c2e64872631bdebf7388`.
+pinned Git blob `19771968474ab35d0d91c2e64872631bdebf7388` (SHA-256
+`b6b703f97d48ceffe8d4e3e235472bc173cf8b1468ad6e4d7a6ac71d3e88ed56`).
 The reference distribution's expanded `OhGreat.HC.Z` is 1,086 bytes
 (SHA-256 `b73ecbac7b7d25588ddb7cda10816b58da029cd73abc9e1a9d198471aa19bd77`);
 it differs from the pinned LF source only at 62 lyric spaces, encoded as
@@ -2526,7 +2522,7 @@ build/Linux/TestBoot --progress-reference qemu-system-x86_64 \
 
 `Demo/Graphics/ScrnCapture.HC` is the original Terry A. Davis source from
 the pinned TempleOS tree. Its SHA-256 is
-`9d80656342da13734305dd82cc22d24c7f9f05829f5b2cebb87ef5a738f473dd`.
+`3c2ecf75bdbbbaa151f6928814ba0e30bfa502e37903d3ae2a8a5f31a0350eab`.
 The demo is included in the boot and startup-test ISOs.
 
 `CaptureProbe.HC` draws a 32-by-8 pattern containing all 16 indexed
@@ -2815,9 +2811,9 @@ other invalid pointers or strings extending beyond accessible memory.
 ## Opcode dictionary on disk
 
 Every Makefile ISO target now includes Terry A. Davis's unchanged
-`Compiler/OpCodes.DD` at that path. The 28,105-byte source matches the
+`Compiler/OpCodes.DD` at that path. The 26,808-byte source matches the
 pinned reference with SHA-256
-`215b2113288f58d67b7da34cb3ade9bd744fac8dff79bfce70197a7ee879220f`.
+`b814c439af73b080e7584dd32734241724d95f072b6ca7c805759fbd870f635d`.
 `AsmHashLoad` reads `::/Compiler/OpCodes.DD` through the native file
 reader and frees the input after parsing. The former `INCBIN` object
 and `CompilerOpCodes` symbol are removed.
@@ -4994,8 +4990,8 @@ with `pc`, `qemu64`, one vCPU, and 512 MiB.
 ## Original Adam math source
 
 `Adam/AMath.HC` is preserved byte-for-byte from the pinned reference
-(2593 bytes, SHA-256
-`1dee3be762957b408b784061410349f6e9197d49744fa1ed0e0ac3b4ca7784c3`).
+(2458 bytes, SHA-256
+`3023888ca30f37c76548ffb67593a5a3d3ccbcb272205b9029081aa75adb88d9`).
 The test media place it at its original path. `AdamMathProbe.HC`
 includes it and exercises coordinate conversion, optional outputs,
 angle wrapping, inverse trigonometry, hyperbolic functions, complex
@@ -5021,8 +5017,8 @@ floating-point input.
 
 ## Original Adam memory inspection
 
-`Adam/AMem.HC` retains the original 4216 bytes, SHA-256
-`d5300ea10cf53f5d8f4a382828e8beb9c7ab5e4cb05e49134b8f38b496bd2b1a`.
+`Adam/AMem.HC` retains the original 4037 bytes, SHA-256
+`b1f64f5775feab9138eba3cafaa5bb959dd4f40497e50357d7cd04be3614e0e8`.
 The host verifies these bytes in both test ISOs. The shared
 `AdamMemProbe.HC` (2406 bytes, SHA-256
 `6f925070f7488d6ec713d98830c964e9a017b26e45f9a63bea73953baa3d8eb1`)
@@ -5050,8 +5046,8 @@ heap integrity checking, or SMP allocator parity.
 
 ## Original Adam task reporting
 
-`Adam/TaskRep.HC` retains its original 814 bytes (SHA-256
-`1a3ab2132d3ec547604ee743e7c505c97057998be1470a5e43ac61add77ddfa8`).
+`Adam/TaskRep.HC` retains its original 784 bytes (SHA-256
+`ef515dba6bb49ee63ff3d44a8e5f1fc6c2092f586edd9ca738414f04195fe978`).
 The probe includes the unchanged memory and task-report sources.
 It spawns a parent and child, saves the report from a real DolDoc,
 checks CPU ownership, task ordering, the child address in its Kill
