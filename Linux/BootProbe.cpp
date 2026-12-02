@@ -593,11 +593,7 @@ static void BootTimeClockReport(const CDrv &dvd)
 
 static void BootRasterReport(const CDrv &dv)
 {
-  // RasterProbe writes a synthetic depth entry even with one visible window.
-  const auto highest=gr.highest_uncovered;
-  gr.highest_uncovered=0;
   const auto raster=BootFileProgramReport(dv, "/RasterProbe.HC");
-  gr.highest_uncovered=highest;
   if (!raster.okay)
     return;
   if (auto *ram = MountedDrive('B'))

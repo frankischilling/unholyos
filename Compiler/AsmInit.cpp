@@ -554,6 +554,7 @@ static bool CmpFillHash(CHashTable *table)
       {"EXT_HEAPLOG_MALLOC", "2"}, {"EXT_HEAPLOG_FREE", "3"},
       {"EXT_DBG_RESUME", "4"}, {"EXT_EXTS_NUM", "5"},
       {"SEMA_FAR_CALL32", "12"}, {"SEMA_DEV_MEM", "13"},
+      {"SEMA_UPDATE_WIN_Z_BUF", "15"},
       {"SYS_FIXED_AREA", "0x100000"}, {"SYS_16MEG_AREA_LIMIT", "0x1000000"},
       {"BDF_INIT_IN_PROGRESS", "128"},
       {"DOF_SIZE_MIN", "1"}, {"DOF_INTERCEPT_TASK_END", "2"},

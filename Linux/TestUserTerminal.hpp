@@ -755,11 +755,12 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
       << "PullDownMenu.HC selected commands by mouse and keyboard and exited\n";
 
   vm.ResetDeadline(30s);
-  const auto tree_window = ReadPhysical<4>(vm, left + win_left);
-  const auto tree_draw = ReadPhysical<1>(vm, left + 0x1C0)[0];
   type_cmd("DocClear(,1);");
   type_cmd("MsSet(320,240);ms.show=FALSE;");
-  type_cmd("Seed(12345);");
+  type_cmd("Seed(12345);0xCA11;");
+  wait_text("ans=0x0000CA11");
+  const auto tree_window = ReadPhysical<4>(vm, left + win_left);
+  const auto tree_draw = ReadPhysical<1>(vm, left + offsetof(CTask,draw_it))[0];
   type_cmd(R"(ExeFile("::/Demo/Graphics/CommonAncestor.HC");)");
   wait_text("PRESS A KEY", false, 1, 60, std::string_view::npos, 500);
   Bytes tree(640 * 480), panned(tree.size());
@@ -828,11 +829,8 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   key("q");
   wait_text("T:/Home>");
   for (unsigned i = 0; i < 60; i++) {
-    if (!shape_pixels(tree)) {
-      std::cout << "CommonAncestor.HC panned, reset the tree, and returned to "
-                   "the prompt\n";
+    if (!shape_pixels(tree))
       break;
-    }
     std::this_thread::sleep_for(26ms);
   }
   Check(!shape_pixels(tree), "CommonAncestor.HC left the tree on VGA");
@@ -840,10 +838,17 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   // A blank frame or a previously printed prompt alone is not completion.
   type_cmd("54321;");
   wait_text("ans=0x0000D431=54321");
-  Check(ReadPhysical<4>(vm, left + win_left) == tree_window,
-        "CommonAncestor.HC did not restore the terminal geometry");
-  Check(ReadPhysical<1>(vm, left + 0x1C0)[0] == tree_draw,
+  const auto restored_window = ReadPhysical<4>(vm, left + win_left);
+  if (restored_window != tree_window) {
+    std::ostringstream message;
+    message << "CommonAncestor.HC window bounds (expected, restored)";
+    for (size_t i=0;i<tree_window.size();i++)
+      message << " (" << int64_t(tree_window[i]) << ',' << int64_t(restored_window[i]) << ')';
+    throw std::runtime_error(message.str());
+  }
+  Check(ReadPhysical<1>(vm, left + offsetof(CTask,draw_it))[0] == tree_draw,
         "CommonAncestor.HC did not restore the drawing callback");
+  std::cout << "CommonAncestor.HC panned, reset the tree, and returned to the prompt\n";
 
   vm.ResetDeadline(40s);
   const auto shading_window = ReadPhysical<4>(vm, left + win_left);

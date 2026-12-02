@@ -910,6 +910,10 @@ partial words at either edge. Collision counting reads individual pixels
 and ignores window depth, as in `Adam/Gr/GrBitMap.HC`.
 The unclipped plot tests depth. Clipped 2D drawing bypasses that depth
 test. Probability dithering uses the task RNG from `Kernel/KMathB.cpp`.
+For screen points, `GrPlot` and `GrPeek` recognize the task immediately
+before the window manager as the top window, even if
+`gr.highest_uncovered` is zero. A covered point in a lower window still
+reads as -1. `WindowCoverageProbe.HC` exercises both cases.
 The HolyC adapters extend narrow RNG returns through RAX. `Line` shares
 the same walker with the typed HolyC callback adapter.
 
@@ -1346,8 +1350,24 @@ output path, eight-column wrapping, and restoration of the window width.
 `Adam/Gr/GrInitB.cpp` follows `WinZBufFill` and `WinZBufUpdate` to
 assign depth in task queue order and track which windows remain visible.
 The bootstrap keeps its depth buffer empty until the first window update.
-The map clears cells before walking the queue, so a removed window
-leaves no stale depth even when the desktop does not fill the screen.
+Each visible window fills its own rows of the depth buffer. Cells outside
+every visible window retain their previous depth, as in
+`Adam/Gr/GrInitB.HC:WinZBufUpdate`. The usual full-screen window manager
+covers those cells on the next update. HolyC can inspect and modify
+`gr.highest_uncovered` and `gr.win_uncovered_bitmap`. The C++ clear is
+bounded by the bitmap's 8,192 bytes when the highest depth reaches 65,535.
+The scan reads four 16-bit depths at once. If the next four repeat the same
+pattern, their visibility bits are already set. `WindowCoverageProbe.HC`
+checks the resulting bitmap for repeated groups, four distinct depths,
+and depths 0, 65,534 and 65,535. It also checks which bytes are cleared
+and how the top and covered windows clip pixels.
+
+The distribution includes Terry A. Davis's original
+`Demo/Graphics/WinZBuf.HC` (blob `f2a2ba1203c2586e7b9db697d13199d3cbba929c`).
+It draws one pixel per character cell using the low four bits of its depth.
+The QEMU test compares all 4,800 pixels with the live depth buffer, drags
+the title bar, checks the new map, and exits to the terminal.
+
 `Adam/Gr/GrScrn.cpp` starts the visible-window pass with the window
 manager, as in `Adam/Gr/GrScrn.HC::GrUpdateTasks`. After clearing that
 window, it calls `gr.fp_wall_paper` with the window manager's task.

@@ -538,9 +538,7 @@ static void CheckTry(const std::string &boot)
     throw std::runtime_error("HolyC try parsed without a catch");
 }
 
-static void DriveScreen(CMonitor &vm, const fs::path &serial)
-{
-  constexpr std::array<std::array<uint8_t, 3>, 16> colors{{
+static constexpr std::array<std::array<uint8_t, 3>, 16> vga_colors{{
       {0, 0, 0},
       {0, 0, 168},
       {0, 168, 0},
@@ -557,7 +555,10 @@ static void DriveScreen(CMonitor &vm, const fs::path &serial)
       {255, 87, 255},
       {255, 255, 87},
       {255, 255, 255},
-  }};
+}};
+
+static void DriveScreen(CMonitor &vm, const fs::path &serial)
+{
   auto capture = [&](const char *phase) {
     vm.WaitSerial(serial, std::string("screen ") + phase + "\n");
     auto path =
@@ -567,7 +568,7 @@ static void DriveScreen(CMonitor &vm, const fs::path &serial)
     return ReadVGA(path);
   };
   auto pixel = [&](const Bytes &image, size_t x, size_t y, unsigned color) {
-    return std::equal(colors[color].begin(), colors[color].end(),
+    return std::equal(vga_colors[color].begin(), vga_colors[color].end(),
                       image.begin() + (y * 640 + x) * 3);
   };
   auto key = [&](char ch) {
@@ -577,7 +578,7 @@ static void DriveScreen(CMonitor &vm, const fs::path &serial)
   };
 
   auto normal = capture("normal");
-  for (unsigned i = 0; i < colors.size(); ++i)
+  for (unsigned i = 0; i < vga_colors.size(); ++i)
     for (size_t x = 321 + i * 11; x < 321 + (i + 1) * 11; ++x)
       Check(pixel(normal, x, 241, i) && pixel(normal, x, 258, i),
             "The VGA color strip differs from TempleOS");
@@ -599,7 +600,7 @@ static void DriveScreen(CMonitor &vm, const fs::path &serial)
 
   key('d');
   auto zoom = capture("zoom");
-  for (unsigned i = 0; i < colors.size(); ++i)
+  for (unsigned i = 0; i < vga_colors.size(); ++i)
     for (size_t x = 2 + i * 22; x < 2 + (i + 1) * 22; ++x)
       Check(pixel(zoom, x, 2, i) && pixel(zoom, x, 3, i),
             "The VGA zoom did not duplicate both axes");
@@ -848,7 +849,7 @@ constexpr std::string_view raster_output =
     "raster opaque 4 4 0\n"
     "raster clip 1 0 0 12 9 -2 -1 14 10\n"
     "raster line 1 11 255 11 255\n"
-    "raster window -1 5 -1\n"
+    "raster window 4 5 -1\n"
     "raster blank 1 2 1\n"
     "raster file 136\n";
 
