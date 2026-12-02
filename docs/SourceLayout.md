@@ -244,10 +244,25 @@ reference callers' lock around the register cells and the far call.
 `Kernel/KUtils.asm` supplies the three input widths and three output
 widths from `Kernel/KUtils.HC`. Each entry takes a buffer, count, and
 port, advances the buffer by the instruction width, and removes the
-three stack slots. The hash exports from `Kernel/KHashA.HC` share the
-existing string hash and return the address of the selected bucket.
+three stack slots.
 `Kernel/Sched.asm` loads the active task from FS at `_TASK_CONTEXT_RESTORE`
 before entering the same restore path that the scheduler uses.
+
+The six register-call entries and seven HolyC stack-call entries from
+`Kernel/KHashA.HC` live in `Kernel/KHashA.asm`. Single-table searches
+return the address of the matching link in RDX. On a miss they leave
+the remaining instance count in RCX for the next table. Assembly callers
+test ZF after a search. The C++ adapters preserve the System V RBX
+register, and the C++ `HashFind` entry accepts a null table during startup.
+The bootstrap headers expose `HashAddAfter`, `HashBucketFind` and
+`HashStr` with their `Kernel/KernelC.HH` signatures.
+
+`make -j8 test-hash-lookup` runs the HolyC source and its compiled module
+from `build/frame-ptr-test.iso`. The same source printed
+`Hash lookup FF DONE` on the stock DVD and on the GCC and Clang builds.
+Both guests used QEMU 8.2.2 with a PC, one qemu64 CPU and 512 MiB.
+To repeat the stock run, use `build/Linux/TestBoot --hash-lookup-reference
+qemu-system-x86_64 /path/to/TOS_Distro.ISO build/hash-lookup-reference`.
 
 The pinned `Compiler/OpCodes.DD:920` has a trailing comma after
 `OPCODE REP_OUTSB`. In the pinned `0000Boot/0000Kernel.BIN.C`,

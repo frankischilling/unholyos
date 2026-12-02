@@ -226,6 +226,10 @@ constexpr CTextProbe function_records_layout_probes[]{
      "FR layout 840", "FR layout DONE",
      "FR layout 840 856 1 F\nFR layout 840 856 1 F\nFR layout DONE\n", {}, true}};
 
+constexpr CTextProbe hash_lookup_probes[]{
+    {"hash-lookup", "/HashLookupProbe.HC", "/HashLookupProbe.BIN.Z", "Hash lookup ", "DONE",
+     "Hash lookup FF DONE\n"}};
+
 constexpr CTextProbe frame_ptr_probes[]{
     {"frame-ptr", "/FramePtrProbe.HC", "/FramePtrProbe.BIN.Z",
      "Frame pointers ", "Frame pointers 3FF", "Frame pointers 3FF\n"},

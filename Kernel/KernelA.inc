@@ -87,6 +87,13 @@
 %define CTask_CATCH_EXCEPT	0x378
 %define CTask_HASH_TABLE	0x3D0
 %define CTask_LAST_FUN		0x410
+%define CHash_NEXT              0
+%define CHash_STR               8
+%define CHash_USE_CNT           20
+%define CHashTable_NEXT         0
+%define CHashTable_MASK         8
+%define CHashTable_BODY         24
+%define HTG_FLAGS_MASK          0xFF000000
 %define CHash_TYPE		16
 %define CHashExport_VAL		64
 %define CHashFun_EXE_ADDR	152

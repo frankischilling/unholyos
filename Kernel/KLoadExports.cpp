@@ -70,6 +70,8 @@ void _STRMATCH(), Spaces2TabsHC(), StrUtilHC(), StrFirstOccHC(), StrFirstRemHC()
 void StrLastOccHC(), StrLastRemHC(), StrFindHC(), Tabs2SpacesHC(), ScaleIndentHC();
 void MStrUtilHC();
 void _HASH_ADD(), _HASH_ADD_AFTER(), _HASH_FIND(), _HASH_SINGLE_TABLE_FIND();
+void SYS_HASH_STR(), SYS_HASH_SINGLE_TABLE_FIND1(), SYS_HASH_SINGLE_TABLE_FIND();
+void SYS_HASH_FIND1(), SYS_HASH_FIND(), SYS_HASH_BUCKET_FIND();
 void _HASH_STR(), _HASH_BUCKET_FIND();
 void HashTableNewHC(), HashTypeNumHC(), CeilU64HC(), Pow10I64HC();
 void HashGenericAddHC(), FramePtrHC(), FramePtrAddHC(), FramePtrSetHC(), FramePtrDelHC();
@@ -615,6 +617,12 @@ bool LoadKernel(CTask &task)
       {"Tabs2Spaces", reinterpret_cast<uintptr_t>(Tabs2SpacesHC)},
       {"ScaleIndent", reinterpret_cast<uintptr_t>(ScaleIndentHC)},
       {"MStrUtil", reinterpret_cast<uintptr_t>(MStrUtilHC)},
+      {"SYS_HASH_STR", reinterpret_cast<uintptr_t>(SYS_HASH_STR)},
+      {"SYS_HASH_SINGLE_TABLE_FIND1", reinterpret_cast<uintptr_t>(SYS_HASH_SINGLE_TABLE_FIND1)},
+      {"SYS_HASH_SINGLE_TABLE_FIND", reinterpret_cast<uintptr_t>(SYS_HASH_SINGLE_TABLE_FIND)},
+      {"SYS_HASH_FIND1", reinterpret_cast<uintptr_t>(SYS_HASH_FIND1)},
+      {"SYS_HASH_FIND", reinterpret_cast<uintptr_t>(SYS_HASH_FIND)},
+      {"SYS_HASH_BUCKET_FIND", reinterpret_cast<uintptr_t>(SYS_HASH_BUCKET_FIND)},
       {"_HASH_ADD", reinterpret_cast<uintptr_t>(_HASH_ADD)},
       {"_HASH_ADD_AFTER", reinterpret_cast<uintptr_t>(_HASH_ADD_AFTER)},
       {"_HASH_FIND", reinterpret_cast<uintptr_t>(_HASH_FIND)},
@@ -629,6 +637,9 @@ bool LoadKernel(CTask &task)
       {"HashDel", reinterpret_cast<uintptr_t>(HashDelHC)},
       {"HashTableDel", reinterpret_cast<uintptr_t>(HashTableDelHC)},
       {"HashTablePurge", reinterpret_cast<uintptr_t>(HashTablePurgeHC)},
+      {"HashStr", reinterpret_cast<uintptr_t>(_HASH_STR)},
+      {"HashBucketFind", reinterpret_cast<uintptr_t>(_HASH_BUCKET_FIND)},
+      {"HashAddAfter", reinterpret_cast<uintptr_t>(_HASH_ADD_AFTER)},
       {"HashAdd", reinterpret_cast<uintptr_t>(_HASH_ADD)},
       {"HashSingleTableFind", reinterpret_cast<uintptr_t>(_HASH_SINGLE_TABLE_FIND)},
       {"HashSrcFileSet", reinterpret_cast<uintptr_t>(HashSrcFileSetHC)},
@@ -1589,6 +1600,9 @@ bool LoadKernel(CTask &task)
       {"KillTask", reinterpret_cast<uintptr_t>(KillTask)},
       {"DocRecalc", reinterpret_cast<uintptr_t>(DocRecalc)},
       {"DocUnlock", reinterpret_cast<uintptr_t>(DocUnlock)},
+      {"HashStr", reinterpret_cast<uintptr_t>(_HASH_STR)},
+      {"HashBucketFind", reinterpret_cast<uintptr_t>(_HASH_BUCKET_FIND)},
+      {"HashAddAfter", reinterpret_cast<uintptr_t>(_HASH_ADD_AFTER)},
       {"HashAdd", reinterpret_cast<uintptr_t>(HashAdd)},
       {"HashDel", reinterpret_cast<uintptr_t>(HashDel)},
       {"HashFind", reinterpret_cast<uintptr_t>(HashFind)},

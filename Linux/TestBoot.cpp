@@ -1301,6 +1301,7 @@ int main(int argc, char **argv)
        mode == "--doc-callbacks" || mode == "--doc-callbacks-reference" ||
        mode == "--doc-callbacks-aot" ||
        mode == "--task-output" || mode == "--task-output-reference" ||
+       mode == "--hash-lookup" || mode == "--hash-lookup-reference" ||
        mode == "--task-wait" || mode == "--task-wait-reference" ||
        std::string_view(argv[1]) == "--cluster-entry" ||
        std::string_view(argv[1]) == "--cluster-entry-reference" ||
@@ -1462,6 +1463,8 @@ int main(int argc, char **argv)
       text_probes = function_records_layout_probes;
     else if (list_utilities_probe)
       text_probes = list_utilities_probes;
+    else if (mode.starts_with("--hash-lookup"))
+      text_probes = hash_lookup_probes;
     else if (frame_ptr)
       text_probes = frame_ptr_probes;
     else if (optimizer_probe)
@@ -1942,6 +1945,7 @@ int main(int argc, char **argv)
               << "       " << argv[0]
               << " --terminal-file-menu[-reference] qemu image.iso [capture-dir]\n"
               << " --sound-effects[-reference] qemu image.iso [capture-dir]\n"
+              << " --hash-lookup[-reference] qemu image.iso [capture-dir]\n"
               << " --frame-ptr[-reference] qemu image.iso [capture-dir]\n"
               << "       " << argv[0]
               << " --tic-tac-toe[-reference] qemu image.iso [capture-dir]\n"
