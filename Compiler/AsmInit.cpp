@@ -445,6 +445,7 @@ static bool CmpFillHash(CHashTable *table)
       {"SE_NOISE", "0"}, {"SE_SWEEP", "1"},
       {"WF_NULL", "0"}, {"WF_SQUARE", "1"}, {"WF_SINE", "2"}, {"WF_TRI", "3"},
       {"WF_SAWTOOTH", "4"}, {"WF_NOISE", "5"}, {"WF_WAVEFORMS_NUM", "6"},
+      {"LMF_IGNORE_CASE", "1"}, {"LMF_EXACT", "2"},
       {"MLMF_IS_STR", "1"},
       {"SUF_REM_CTRL_CHARS", "0x001"}, {"SUF_REM_LEADING", "0x002"},
       {"SUF_REM_TRAILING", "0x004"}, {"SUF_REM_SPACES", "0x008"},

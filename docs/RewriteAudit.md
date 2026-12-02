@@ -11,7 +11,7 @@ in UnholyOS. It includes include-only and project-organization files.
 | `Kernel` | 76 | 69 | 7 |
 | `Compiler` | 33 | 33 | 0 |
 | `Adam` | 132 | 98 | 34 |
-| `Apps` | 71 | 3 | 68 |
+| `Apps` | 71 | 6 | 65 |
 | `Demo` | 203 | 32 | 171 |
 
 A corresponding path can contain a partial translation. Counts do not

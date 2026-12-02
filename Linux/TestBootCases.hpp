@@ -2,8 +2,48 @@
 
 #include "../Adam/Gr/GrGlbls.hpp"
 
+static void VerifyDigitalLogic(CCharacterGraphicsTest &test)
+{
+  test.cmd(R"(ExeFile("T:/Apps/Logic/Run.HC");)");
+  test.wait_text("0 Gate:");
+  test.cmd("not");
+  test.wait_text("1 Gate:");
+  test.key("ret");
+  test.wait_text("Table size in hex");
+  test.cmd("0x10");
+  test.wait_text("Input A:");
+  test.cmd("0xA");
+  test.wait_text("Input B:");
+  test.key("ret");
+  test.wait_text("Output A:");
+  test.cmd("5");
+  test.wait_text("Output B:");
+  test.key("ret");
+  const auto screen = test.dir / "logic-not.ppm";
+  // FNV-1a of the stock DVD's NOT gate, wire and labels in 24-bit RGB.
+  bool matched = false;
+  for (unsigned frame = 0; frame < 100 && !matched; frame++) {
+    test.vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
+                    screen.string() + R"("}})");
+    const auto rgb = ReadVGA(screen);
+    uint64_t hash = 14695981039346656037ULL;
+    for (unsigned y = 19; y < 49; y++)
+      for (unsigned i = (640*y+40)*3; i < (640*y+155)*3; i++)
+        hash = (hash ^ rgb[i]) * 1099511628211ULL;
+    matched = hash == 0x28F880A33E11F3D1ULL;
+    if (!matched)
+      std::this_thread::sleep_for(30ms);
+  }
+  Check(matched, "Digital Logic's NOT circuit differs from the stock DVD");
+  test.key("spc");
+  test.wait_text("T:/Apps/Logic>");
+  test.cmd(R"("Logic result %d %d %d\n",output_found,passes,num_sel_gates;)");
+  test.wait_text("Logic result 5 2 1");
+  std::cout << "Digital Logic solved the NOT truth table and returned to the prompt\n";
+}
+
 static int TestDistroBoot(const char *qemu, const fs::path &media,
-                          const fs::path &dir, bool hard_drive, bool reference)
+                          const fs::path &dir, bool hard_drive, bool reference, bool digital_logic)
 {
   try {
     fs::create_directories(dir);
@@ -33,6 +73,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
             "Invalid distribution graphics text layer");
       test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
+    }
+    if (digital_logic) {
+      VerifyDigitalLogic(test);
+      vm.Quit();
+      return 0;
     }
     test.cmd(R"("Distro boot %d\n",6*7;)");
     test.wait_text("Distro boot 42");

@@ -32,6 +32,7 @@
 #include "TestGuestFiles.hpp"
 #include "TestInputDevices.hpp"
 #include "TestBootCases.hpp"
+#include "TestBootUsage.hpp"
 #include "TestDocToTXT.hpp"
 #include "TestDocPlainToggle.hpp"
 #include "TestDocRunKey.hpp"
@@ -43,10 +44,12 @@ int main(int argc, char **argv)
   std::string_view mode = argc > 1 ? argv[1] : "";
   if (IsSpriteDrawingMode(mode))
     return TestSpriteDrawing(argc, argv, mode.ends_with("-reference"));
-  if (argc == 5 && (mode == "--distro-boot" || mode == "--distro-hd-boot" ||
+  if (argc == 5 && (mode == "--digital-logic" || mode == "--digital-logic-reference" ||
+                    mode == "--distro-boot" || mode == "--distro-hd-boot" ||
                    mode == "--distro-boot-reference"))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),
-                           mode == "--distro-hd-boot", mode.ends_with("-reference"));
+                           mode == "--distro-hd-boot", mode.ends_with("-reference"),
+                           mode.starts_with("--digital-logic"));
   if ((argc==4 || argc==5) && (mode=="--file-diff" || mode=="--file-diff-reference"))
     return TestFileDiff(argc,argv,mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&
@@ -1776,208 +1779,7 @@ int main(int argc, char **argv)
     return TestUserTask(argc, argv, mode);
   const bool single_boot = argc == 6 && mode == "--boot-case";
   if (argc != 4 && argc != 5 && !single_boot) {
-    std::cerr << "Usage: " << argv[0]
-              << " qemu image.iso kernel [startup-test.iso]\n"
-              << "       " << argv[0]
-              << " --boot-startup qemu startup-test.iso kernel memory-MiB\n"
-              << "       " << argv[0]
-              << " --boot-case qemu image.iso kernel {512|3072|4608|no-hpet|secondary-slave|q35}\n"
-              << "       " << argv[0]
-              << " --q35-no-compiler qemu image.iso kernel\n"
-              << "       " << argv[0]
-              << " --compiler-failures qemu image.iso kernel\n"
-              << "       " << argv[0]
-              << " --compiler-defines[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --string-defines[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --system-defines[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --color-conversions[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --format-missing-args[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --internal-types[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --class-records[-reference] qemu image.iso [capture-dir]\n"
-              << " --memory-dump[-reference] qemu image.iso [capture-dir]\n"
-              << " --bit-field[-reference] qemu image.iso [capture-dir]\n"
-              << " --function-records[-reference] qemu image.iso [capture-dir]\n"
-              << " --var-init-runtime-reference qemu image.iso [capture-dir]\n"
-              << " --function-records-layout[-reference] qemu image.iso [capture-dir]\n"
-              << " --list-utilities[-reference] qemu image.iso [capture-dir]\n"
-              << " --optimizer[-reference] qemu image.iso [capture-dir]\n"
-              << " --optimizer-aot qemu image.iso [capture-dir]\n"
-              << " --register-allocation[-reference] qemu image.iso [capture-dir]\n"
-              << " --register-allocation-aot qemu image.iso [capture-dir]\n"
-              << " --address-fold[-reference] qemu image.iso [capture-dir]\n"
-              << " --address-fold-aot qemu image.iso [capture-dir]\n"
-              << " --backend[-reference] qemu image.iso [capture-dir]\n"
-              << " --backend-aot qemu image.iso [capture-dir]\n"
-              << " --divide-fault[-aot][-reference] qemu image.iso [capture-dir]\n"
-              << " --adam-math qemu image.iso [capture-dir]\n"
-              << " --adam-math-reference qemu image.iso [capture-dir]\n"
-              << " --adam-math-aot qemu image.iso [capture-dir]\n"
-              << " --adam-mem qemu image.iso [capture-dir]\n"
-              << " --adam-mem-reference qemu image.iso [capture-dir]\n"
-              << " --adam-mem-aot qemu image.iso [capture-dir]\n"
-              << " --adam-mem-large[-reference|-aot] qemu image.iso [capture-dir]\n"
-              << " --adam-task[-reference|-aot] qemu image.iso [capture-dir]\n"
-              << " --dev-info[-source][-reference] | --pci-bios[-reference] qemu image.iso [capture-dir]\n"
-              << " --cpu-rep[-reference] qemu image.iso [capture-dir]\n"
-              << " --endian[-reference] qemu image.iso [capture-dir]\n"
-              << " --registry[-reference] qemu image.iso [capture-dir]\n"
-              << " --once[-reference] qemu image.iso [capture-dir]\n"
-              << " --popup-menus[-reference] qemu image.iso [capture-dir]\n"
-              << " --ins-reg[-reference] qemu image.iso [capture-dir]\n"
-              << " --startup-exec[-reference] qemu image.iso [capture-dir]\n"
-              << " --training-input-reference qemu image.iso [capture-dir]\n"
-              << " --file-editor-reference qemu image.iso [capture-dir]\n"
-              << " --key-map[-reference] qemu image.iso [capture-dir]\n"
-              << " --god-input[-reference] qemu image.iso [capture-dir]\n"
-              << " --god-vocabulary[-reference] qemu image.iso [capture-dir]\n"
-              << " --god-song[-reference] qemu image.iso [capture-dir]\n"
-              << " --god-bible[-reference] qemu image.iso [capture-dir]\n"
-              << " --god-doodle[-reference] qemu image.iso [capture-dir]\n"
-              << " --help-idx[-reference] qemu image.iso [capture-dir]\n"
-              << " --source-map[-reference] qemu image.iso [capture-dir]\n"
-              << " --native-source-map[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --raw-vga[-reference] qemu image.iso [capture-dir]\n"
-              << " --debugger[-reference] qemu image.iso [capture-dir]\n"
-              << " --unhandled-exception[-reference] qemu image.iso [capture-dir]\n"
-              << " --task-shortcuts[-reference] qemu image.iso [capture-dir]\n"
-              << " --keyboard-shortcuts[-reference] qemu image.iso [capture-dir]\n"
-              << " --keyboard-callbacks[-reference] qemu image.iso [capture-dir]\n"
-              << " --extended-ascii[-reference] qemu image.iso [capture-dir]\n"
-              << " --mouse-grid[-reference] qemu image.iso [capture-dir]\n"
-              << " --user-terminal[-reference] qemu image.iso [capture-dir]\n"
-              << " --reboot[-reference] qemu image.iso [capture-dir]\n"
-              << " --raw-reports[-reference] qemu image.iso [capture-dir]\n"
-              << " --dictionary-reference qemu image.iso [capture-dir]\n"
-              << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"
-              << " --dictionary-retry|--dictionary-write-failure qemu image.iso disk.img [capture-dir]\n"
-              << " --ata-write|--ata-retry-read|--ata-retry-write qemu image.iso disk.img\n"
-              << " --dictionary-generator[-reference|-holyc][-check] qemu image.iso disk.img [capture-dir]\n"
-              << " --menu-diagnostic[-reference] qemu image.iso [capture-dir]\n"
-              << " --compiler-diagnostic[-reference] qemu image.iso [capture-dir]\n"
-              << " --extern-import-option[-reference] qemu image.iso [capture-dir]\n"
-              << " --aot-data-heap[-reference] qemu image.iso [capture-dir]\n"
-              << " --aot-heap-static-init[-reference] qemu image.iso [capture-dir]\n"
-              << " --array-cast[-reference] qemu image.iso [capture-dir]\n"
-              << " --mixed-chain[-reference] qemu image.iso [capture-dir]\n"
-              << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
-              << " --stock-once qemu image.iso [capture-dir]\n"
-              << " --tour-basics[-reference] qemu image.iso [capture-dir]\n"
-              << " --file-manager[-reference] qemu image.iso [capture-dir]\n"
-              << " --tour-links[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-widget-content[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-widget-controls[-reference] qemu image.iso [capture-dir]\n"
-              << " --sprite-resource-actions[-reference] qemu image.iso [capture-dir]\n"
-              << " --uasm[-reference] qemu image.iso [capture-dir]\n"
-              << " --uasm-order[-reference] qemu image.iso [capture-dir]\n"
-              << " --uasm-listing[-reference] qemu image.iso [capture-dir]\n"
-              << " --uasm-operand[-reference] qemu image.iso [capture-dir]\n"
-              << " --uasm-funrep[-reference] qemu image.iso [capture-dir]\n"
-              << " --uasm-aot qemu image.iso [capture-dir]\n"
-              << " --storage-services[-reference] qemu image.iso [capture-dir]\n"
-              << " --file-bmp qemu image.iso [capture-dir]\n"
-              << " --doc-callbacks[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-callbacks-aot qemu image.iso [capture-dir]\n"
-              << " --file-diff[-reference] qemu image.iso [capture-dir]\n"
-              << " --file-bmp-reference qemu templeos.iso FileBMP.HC capture-dir\n"
-              << " --cluster-entry[-reference] qemu image.iso [capture-dir]\n"
-              << " --disk-cache[-reference] qemu image.iso [capture-dir]\n"
-              << " --storage-lifecycle[-reference] qemu image.iso [capture-dir]\n"
-              << " --file-backed-redsea[-reference] qemu image.iso [capture-dir]\n"
-              << " --nested-redsea[-reference] qemu image.iso [capture-dir]\n"
-              << " --optical-image qemu image.iso [capture-dir]\n"
-              << " --fat32-image[-reference] qemu image.iso disk.img [capture-dir]\n"
-              << " --fat32-cluster[-reference] qemu image.iso disk.img [capture-dir]\n"
-              << " --ata-partitions[-reference] qemu image.iso disk.img [capture-dir]\n"
-              << " --ata-whole-device[-reference] qemu image.iso [capture-dir]\n"
-              << " --dsk-prt[-reference] qemu image.iso [capture-dir]\n"
-              << " --mount[-reference] qemu image.iso [capture-dir]\n"
-              << " --ata-report[-reference] qemu image.iso [capture-dir]\n"
-              << " --disk-check[-reference] qemu image.iso disk.img [capture-dir]\n"
-              << " --fat-sector-cache[-reference] qemu image.iso disk.img [capture-dir]\n"
-              << "       " << argv[0]
-              << " --host-module[-reference] qemu image.iso module.BIN [capture-dir]\n"
-              << "       " << argv[0]
-              << " --native-import qemu image.iso module.BIN [capture-dir]\n"
-              << "       " << argv[0]
-              << " --native-import-reference qemu image.iso module.BIN bridge.BIN [capture-dir]\n"
-              << "       " << argv[0]
-              << " --late-import[-reference] qemu image.iso consumer.BIN provider.BIN [capture-dir]\n"
-              << "       " << argv[0]
-              << " --load-api[-reference] qemu image.iso consumer.BIN provider.BIN [capture-dir]\n"
-              << "       " << argv[0]
-              << " --load-pass2[-reference] qemu image.iso consumer.BIN provider.BIN [capture-dir]\n"
-              << "       " << argv[0]
-              << " --digits qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --user-task qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --character-graphics[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0] << " --music[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --music-precision[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-to-txt[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-plain-toggle[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-run-key[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-song[-reference] qemu image.iso [capture-dir]\n"
-              << " --waveform[-reference] qemu image.iso [capture-dir]\n"
-              << " --snd-wave qemu image.iso [capture-dir]\n"
-              << " --snd-file qemu image.iso [capture-dir]\n"
-              << " --snd-wave-reference qemu image.iso SndMath.HC capture-dir\n"
-              << " --snd-file-reference qemu image.iso source-snd-dir capture-dir\n"
-              << " --host-disc[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-graphics[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-highlight[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-clipboard[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-macro[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-find[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-renum-asm[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-undo[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-border-labels[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --doc-border-title[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --terminal-file-menu[-reference] qemu image.iso [capture-dir]\n"
-              << " --sound-effects[-reference] qemu image.iso [capture-dir]\n"
-              << " --hash-lookup[-reference] qemu image.iso [capture-dir]\n"
-              << " --frame-ptr[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --tic-tac-toe[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --break[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --screen-capture[-reference] qemu image.iso [capture-dir]\n"
-              << " --screencast-video[-reference] qemu image.iso [capture-dir]\n"
-              << " --sprite-mesh[-reference] qemu image.iso [capture-dir]\n"
-              << " --sprite-curves[-reference] qemu image.iso [capture-dir]\n"
-              << " --sprite-text[-reference] qemu image.iso [capture-dir]\n"
-              << " --sprite-geometry[-reference] qemu image.iso [capture-dir]\n"
-              << " --sprite-interpolation[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-sprite-hit[-reference] qemu image.iso [capture-dir]\n"
-              << " --doc-sprite-mesh[-reference] qemu image.iso [capture-dir]\n"
-              << " --grab-mouse[-reference] qemu image.iso [capture-dir]\n"
-              << " --sprite-code[-reference] qemu image.iso [capture-dir]\n"
-              << " --multiproc[-reference] qemu image.iso cpus [capture-dir]\n"
-              << "       " << argv[0]
-              << " --spline[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --flood-fill-reference qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --math-helpers[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --strings[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --assert-warning[-reference] qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --sprite-flood-reference qemu image.iso [capture-dir]\n"
-              << "       " << argv[0]
-              << " --blot[-reference] qemu image.iso [capture-dir]\n";
+    PrintBootUsage(argv[0]);
     return 2;
   }
   try {
