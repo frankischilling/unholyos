@@ -140,6 +140,7 @@ Linux/Fixtures/GotoProbe.HC text eol=lf
 Linux/Fixtures/NullCase.HC -text whitespace=cr-at-eol
 Linux/Fixtures/SubSwitch.HC -text whitespace=cr-at-eol
 Linux/Fixtures/SwitchProbe.HC text eol=lf
+Linux/Fixtures/TopStmt.HC text eol=lf
 Linux/Fixtures/SwitchBuild.HC text eol=lf
 Compiler/OpCodes.DD -text whitespace=cr-at-eol,-blank-at-eol
 Linux/Fixtures/OpcodeProbe.HC text eol=lf

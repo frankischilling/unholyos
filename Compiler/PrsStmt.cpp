@@ -1295,7 +1295,8 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
   bool print = cc.token == TK_STR || cc.token == TK_CHAR_CONST;
   if (cc.token == '{' || print ||
       keyword == KW_IF || keyword == KW_FOR || keyword == KW_WHILE ||
-      keyword == KW_DO || keyword == KW_TRY) {
+      keyword == KW_DO || keyword == KW_TRY || keyword == KW_SWITCH ||
+      keyword == KW_LOCK) {
     CCodeCtrl coc;
     CPrsStmt ps(cc, coc);
     if (!ps.Statement(0, NO_IC))
