@@ -905,6 +905,7 @@ int main(int argc, char **argv)
        mode == "--aot-data-heap" || mode == "--aot-data-heap-reference" ||
        mode == "--aot-heap-static-init" || mode == "--aot-heap-static-init-reference" ||
        mode == "--array-cast" || mode == "--array-cast-reference" ||
+       mode == "--top-statements" || mode == "--top-statements-reference" ||
        mode == "--mixed-chain" || mode == "--mixed-chain-reference" ||
        mode == "--compiler-warning" || mode == "--compiler-warning-reference" ||
        mode == "--compiler-parser-warning" || mode == "--compiler-parser-warning-reference"))

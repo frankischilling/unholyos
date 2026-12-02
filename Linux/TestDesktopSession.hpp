@@ -8,7 +8,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
   if (reference) {
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
-    if (desktop == CDesktopTest::None && !reference_dictionary && initial_prompt == "T:/Home>") {
+    if ((desktop == CDesktopTest::None || desktop == CDesktopTest::TopStatements) &&
+        !reference_dictionary && initial_prompt == "T:/Home>") {
       AnswerReferenceDVD(vm, dir);
     } else {
       const bool startup_prompt = desktop == CDesktopTest::SpriteCode ||
@@ -865,7 +866,8 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
                       desktop == CDesktopTest::AOTDataHeapInvalid ||
                       desktop == CDesktopTest::AOTHeapStaticInit ||
                       desktop == CDesktopTest::ArrayCast ||
-                      desktop == CDesktopTest::MixedChain))) {
+                      desktop == CDesktopTest::MixedChain ||
+                      desktop == CDesktopTest::TopStatements))) {
     cmd("CBlkDev *db=BlkDevNextFreeSlot('A',BDT_RAM);");
     cmd("db->max_blk=131071;");
     cmd(R"("DB %X\n",BlkDevAdd(db,I64_MIN,FALSE,TRUE);)");

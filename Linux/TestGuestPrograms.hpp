@@ -1068,6 +1068,29 @@ inline void CCharacterGraphicsTest::RunPrograms()
     std::cout << "Cmp and Load matched extern conversion and local forward declarations\n";
     return;
   }
+  if (desktop == CDesktopTest::TopStatements) {
+    if (reference) {
+      cmd(R"(Cd("B:/");)");
+      wait_text("B:/>");
+      const fs::path source = "Linux/Fixtures/TopStmt.HC";
+      upload(source, false, false);
+      cmd(R"(FileWrite("TopStmt.HC",cgprobe,)" + std::to_string(fs::file_size(source)) + ");");
+    } else
+      cmd(R"(Copy("::/TopStmt.HC","TopStmt.HC");)");
+    cmd(R"(ExeFile2("TopStmt.HC");)");
+    cmd(R"("Top JIT %d\n",_TopStmtResult;)");
+    wait_text("Top JIT 42");
+    cmd("ts_total=-99;");
+    cmd(R"("Top build %d\n",Cmp("TopStmt.HC",,"TopStmt.BIN");)");
+    wait_text("Top build 0");
+    cmd(R"hc(if(Load("TopStmt.BIN"))"Top load %d\n",1;)hc");
+    wait_text("Top load 1");
+    cmd("_extern _TopStmtResult I64 LoadedTopStmt();");
+    cmd(R"("Top AOT %d\n",LoadedTopStmt;)");
+    wait_text("Top AOT 42");
+    snapshot("top-statements");
+    return;
+  }
   if (desktop == CDesktopTest::MixedChain) {
     if (reference) {
       cmd(R"(Cd("B:/");)");

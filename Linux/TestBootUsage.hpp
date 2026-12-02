@@ -91,6 +91,7 @@ static void PrintBootUsage(const char *program)
             << " --aot-data-heap[-reference] qemu image.iso [capture-dir]\n"
             << " --aot-heap-static-init[-reference] qemu image.iso [capture-dir]\n"
             << " --array-cast[-reference] qemu image.iso [capture-dir]\n"
+            << " --top-statements[-reference] qemu image.iso [capture-dir]\n"
             << " --mixed-chain[-reference] qemu image.iso [capture-dir]\n"
             << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
             << " --stock-once qemu image.iso [capture-dir]\n"
