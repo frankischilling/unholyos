@@ -1738,6 +1738,7 @@ void BootProbe()
                                "/WaveformProbe.HC", "/SndWaveProbe.HC", "/SndFileProbe.HC",
                                "/SoundEffectsProbe.HC", "/HashLookupProbe.HC", "/FramePtrProbe.HC",
                                "/ProcessorIntrinsicProbe.HC", "/ProcessorServices.HC", "/RepOutByte.HC", "/PublicCallProbe.HC",
+                               "/DebugExtensionProbe.HC",
                                "/ScalarDerefProbe.HC", "/AggregateScalarProbe.HC", "/StrScanProbe.HC",
                                "/DocScanProbe.HC", "/StringUtilitiesProbe.HC", "/StrPrintFlagsProbe.HC",
                                "/FloatScanProbe.HC", "/DateScanProbe.HC", "/StringCompareProbe.HC"})

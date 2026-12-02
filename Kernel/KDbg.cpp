@@ -709,7 +709,7 @@ static void Fault3(CTask *task)
 
 extern "C" void Fault2(CTask *task)
 {
-  if (!(SYS_RUN_LEVEL & RLF_COMPILER) || CurrentCPU()->num || task->dbg_task)
+  if (!(SYS_RUN_LEVEL & RLF_COMPILER) || CurrentCPU()->num)
     BootFault(task);
   const auto old_flags = text.raw_flags;
   const bool old_single = SingleUserCpp(true);
@@ -718,30 +718,36 @@ extern "C" void Fault2(CTask *task)
   sys_focus_task = nullptr;
   if (task->fault_num == I_BPT)
     --task->rip;
-  const bool old_raw = RawCpp(true);
-  const bool old_silent = SilentCpp(false);
-  text.raw_flags |= RWF_SHOW_DOLLAR | RWF_SCROLL;
+  if (task->dbg_task) {
+    if (auto target=ext[EXT_DBG_RESUME])
+      CallHolyC2(reinterpret_cast<uintptr_t>(target),task->fault_num,
+                 task->fault_err_code);
+  } else {
+    const bool old_raw = RawCpp(true);
+    const bool old_silent = SilentCpp(false);
+    text.raw_flags |= RWF_SHOW_DOLLAR | RWF_SCROLL;
 
-  const uint64_t title = reinterpret_cast<uintptr_t>(task->task_title);
-  PrintCpp("Task \"%s\"\n", 1, &title);
-  const uint64_t fault = task->fault_num;
-  const uint64_t args[]{fault, fault,
-      reinterpret_cast<uintptr_t>("ST_INT_NAMES"), uint64_t(task->fault_err_code)};
-  PrintCpp("Fault:0x%02X %Z\t\tErr Code:%08X\n", 4, args);
-  const bool old_dbg = DbgModeCpp(true);
-  const uint64_t context[]{uint64_t(task->rip), uint64_t(task->rip), uint64_t(task->rsp)};
-  PrintCpp("RIP:%08X:%p  RSP:%08X\n", 3, context);
-  if (task->fault_num == I_PAGE_FAULT) {
-    uintptr_t addr;
-    asm volatile("movq %%cr2,%0" : "=r"(addr));
-    const uint64_t fault_addr[]{addr, addr};
-    PrintCpp("Fault Addr:%08X:%p\n", 2, fault_addr);
+    const uint64_t title = reinterpret_cast<uintptr_t>(task->task_title);
+    PrintCpp("Task \"%s\"\n", 1, &title);
+    const uint64_t fault = task->fault_num;
+    const uint64_t args[]{fault, fault,
+        reinterpret_cast<uintptr_t>("ST_INT_NAMES"), uint64_t(task->fault_err_code)};
+    PrintCpp("Fault:0x%02X %Z\t\tErr Code:%08X\n", 4, args);
+    const bool old_dbg = DbgModeCpp(true);
+    const uint64_t context[]{uint64_t(task->rip), uint64_t(task->rip), uint64_t(task->rsp)};
+    PrintCpp("RIP:%08X:%p  RSP:%08X\n", 3, context);
+    if (task->fault_num == I_PAGE_FAULT) {
+      uintptr_t addr;
+      asm volatile("movq %%cr2,%0" : "=r"(addr));
+      const uint64_t fault_addr[]{addr, addr};
+      PrintCpp("Fault Addr:%08X:%p\n", 2, fault_addr);
+    }
+    Fault3(task);
+    DbgModeCpp(old_dbg);
+    SilentCpp(old_silent);
+    RawCpp(old_raw);
+    text.raw_flags = old_flags;
   }
-  Fault3(task);
-  DbgModeCpp(old_dbg);
-  SilentCpp(old_silent);
-  RawCpp(old_raw);
-  text.raw_flags = old_flags;
   SingleUserCpp(old_single);
   if (__atomic_fetch_and(&task->task_flags, ~TASKF_KILL_AFTER_DBG,
                          __ATOMIC_RELAXED) & TASKF_KILL_AFTER_DBG)
