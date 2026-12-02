@@ -85,7 +85,14 @@ extern "C" void DocKeyDescriptionCpp(int64_t ch, int64_t sc)
              shift ? "Edit/Cursor Right, Sel" : "Edit/Cursor Right";
       break;
     case SC_CURSOR_DOWN:
-      desc = shift ? "Edit/Cursor Down, Sel" : "Edit/Cursor Down";
+      if (!ctrl) {
+        desc=shift ? "Edit/Cursor Down, Sel" : "Edit/Cursor Down";
+        break;
+      }
+      [[fallthrough]];
+    case SC_END:
+      if (!ctrl || uint8_t(sc)==SC_CURSOR_DOWN)
+        desc=shift ? "Edit/GoTo Doc End, Sel" : "Edit/GoTo Doc End";
       break;
     case SC_CURSOR_UP:
       if (!ctrl) {
@@ -97,7 +104,14 @@ extern "C" void DocKeyDescriptionCpp(int64_t ch, int64_t sc)
       if (!ctrl || uint8_t(sc)==SC_CURSOR_UP)
         desc=shift ? "Edit/GoTo Top of Doc, Sel" : "Edit/GoTo Top of Doc";
       break;
-    case SC_END: desc = "Edit/GoTo Doc End"; break;
+    case SC_PAGE_DOWN:
+      if (!ctrl)
+        desc=shift ? "Edit/Page Down, Sel" : "Edit/Page Down";
+      break;
+    case SC_PAGE_UP:
+      if (!ctrl)
+        desc=shift ? "Edit/Page Up, Sel" : "Edit/Page Up";
+      break;
     case SC_DELETE:
       if (!ctrl)
         desc = shift ? "Edit/Cut To Clip" : "Char  /Delete";

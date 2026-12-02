@@ -683,7 +683,8 @@ static bool CmpDocWidgetWizData(CHashTable *table)
 static bool CmpDocData(CHashTable *table, CHashClass &task)
 {
   static_assert(offsetof(CDocEntry,define_str)==128 &&
-                offsetof(CDocEntry,my_fmt_data)==160);
+                offsetof(CDocEntry,my_fmt_data)==160 &&
+                offsetof(CDocEntry,hex_ed_width)==168);
   static_assert(offsetof(CDoc,parent_doc)==616 && offsetof(CDoc,desc)==624);
   auto *doc = CmpKernelClass(table, "CDoc", sizeof(CDoc));
   auto *base = CmpKernelClass(table, "CDocEntryBase", sizeof(CDocEntryBase));
@@ -741,6 +742,10 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"tag", base, u8ptr, offsetof(CDocEntryBase, tag)},
       {"type_u8", base, u8, offsetof(CDocEntryBase, type)},
       {"type", base, u32, offsetof(CDocEntryBase, type)},
+      {"x", base, i32, offsetof(CDocEntryBase, x)},
+      {"y", base, i32, offsetof(CDocEntryBase, y)},
+      {"min_col", base, u32, offsetof(CDocEntryBase, min_col)},
+      {"max_col", base, u32, offsetof(CDocEntryBase, max_col)},
       {"de_flags", entry, u64,
        offsetof(CDocEntry, base) + offsetof(CDocEntryBase, de_flags)},
       {"tag", entry, u8ptr,
@@ -760,6 +765,7 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"raw_type", entry, FindType("U8", table), offsetof(CDocEntry, raw_type)},
       {"len", entry, i32, offsetof(CDocEntry, len)},
       {"data", entry, u8ptr, offsetof(CDocEntry, data)},
+      {"hex_ed_width", entry, i64, offsetof(CDocEntry, hex_ed_width)},
       {"left_exp", entry, i64, offsetof(CDocEntry, left_exp)},
       {"attr", entry, i64, offsetof(CDocEntry, attr)},
       {"right_exp", entry, i64, offsetof(CDocEntry, right_exp)},

@@ -7,7 +7,7 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
   vm.ResetDeadline(150s);
   const bool stock_terminal = reference && !reference_dictionary && initial_prompt == "T:/Home>" &&
       (desktop == CDesktopTest::None || desktop == CDesktopTest::TopStatements ||
-       desktop == CDesktopTest::MultiProc);
+       desktop == CDesktopTest::MultiProc || desktop == CDesktopTest::DocUndo);
   if (reference) {
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
@@ -29,7 +29,7 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
                   desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
                   desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
                   desktop == CDesktopTest::DocMacro || desktop == CDesktopTest::DocFind ||
-                  desktop == CDesktopTest::DocUndo || desktop == CDesktopTest::DocRenumAsm
+                  desktop == CDesktopTest::DocRenumAsm
               ? 25s : 12s);
       if (startup_prompt) {
         // The install prompt can open behind the other terminal.
