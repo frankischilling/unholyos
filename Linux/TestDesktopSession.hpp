@@ -8,7 +8,9 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
   if (reference) {
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
-    if (desktop == CDesktopTest::None && !reference_dictionary && initial_prompt == "T:/Home>") {
+    const bool use_dvd_prompt=desktop==CDesktopTest::None ||
+        desktop==CDesktopTest::DocClipboard || desktop==CDesktopTest::RevFile;
+    if (use_dvd_prompt && !reference_dictionary && initial_prompt=="T:/Home>") {
       AnswerReferenceDVD(vm, dir);
     } else {
       const bool startup_prompt = desktop == CDesktopTest::SpriteCode ||
