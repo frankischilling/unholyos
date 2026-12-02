@@ -979,6 +979,7 @@ struct CHashOpcode
 
 static_assert(sizeof(CHashReg) == 26 && offsetof(CHashReg, reg_num) == 24);
 static_assert(sizeof(CInst) == 16 && offsetof(CInst, flags) == 6 &&
+              offsetof(CInst, opcode) == offsetof(CInst, opcode_cnt) + 1 &&
               sizeof(CHashOpcode) == 48 && offsetof(CHashOpcode, ins) == 32);
 
 struct CHashClass;

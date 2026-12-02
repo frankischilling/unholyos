@@ -232,9 +232,13 @@ constexpr CTextProbe hash_lookup_probes[]{
 
 constexpr CTextProbe processor_services_probes[]{
     {"processor-services", "/ProcessorServices.HC", "/ProcessorServices.BIN.Z",
-     "Processor services ", "DONE", "Processor services FFF DONE\n"},
+     "Processor services ", "DONE", "Processor services 1FFF\nByte output entry F3 6E DONE\n"},
     {"rep-out-byte", "/RepOutByte.HC", "/RepOutByte.BIN.Z",
      "RepOutU8 ", "DONE", "RepOutU8 51 82 DONE\n"}};
+
+constexpr CTextProbe processor_services_reference_probes[]{
+    {"processor-services", "/ProcessorServices.HC", "", "Processor services ", "DONE",
+     "Processor services 1FFF\nByte output entry 00 5E DONE\n"}};
 
 constexpr CTextProbe frame_ptr_probes[]{
     {"frame-ptr", "/FramePtrProbe.HC", "/FramePtrProbe.BIN.Z",

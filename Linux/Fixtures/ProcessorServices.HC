@@ -1,5 +1,14 @@
 // Public processor services from Terry A. Davis's Kernel/KernelB.HH.
 asm {
+_PROCESSOR_TEST_PORT_BYTES::
+  REP_OUTSB
+  RET
+  REP_INSB
+  RET
+  REP_OUTSW
+  RET
+  REP_OUTSD
+  RET
 _PROCESSOR_TEST_MSR::
   MOV ECX,0x174
   RDMSR
@@ -7,6 +16,7 @@ _PROCESSOR_TEST_MSR::
   OR RAX,RDX
   RET
 }
+_extern _PROCESSOR_TEST_PORT_BYTES U0 ProbePortBytes();
 _extern _PROCESSOR_TEST_MSR I64 ProbeSysEnterCS();
 
 I64 ProcessorRepIO()
@@ -50,6 +60,7 @@ I64 ProcessorServices()
   CRAXRBCRCXRDX ee[3];
   I64 checks=0,flags,old,val;
   U64 word=0xFEDCBA98765432F1;
+  U8 *p=&ProbePortBytes;
 
   MemSet(ee,0xA5,sizeof(ee));
   CPUId(0,&ee[1]);
@@ -88,7 +99,20 @@ I64 ProcessorServices()
   if (ClampU64(-1,1,1<<63)==1<<63 && ClampU64(0,1,1<<63)==1 &&
       ClampU64(15,1,20)==15 && ClampU64(3,17,11)==11)
     checks|=2048;
+  if (p[0](U16)==0xC300 && p[2](U32)==0xC36C48F3 &&
+      p[6](U32)==0xC36FF366 && p[10](U16)==0x6FF3 && p[12]==0xC3)
+    checks|=4096;
   return checks|ProcessorRepIO;
 }
 
-"Processor services %X DONE\n",ProcessorServices;
+U0 ProcessorServicesReport()
+{
+  U8 *p=&RepOutU8;
+  I64 i;
+  // The port operation follows MOV RCX,[RBP+24] in Kernel/KUtils.HC.
+  for (i=0;i<24;i++)
+    if (p[i](U32)==0x184D8B48) break;
+  "Processor services %X\n",ProcessorServices;
+  if (i<24) "Byte output entry %02X %02X DONE\n",p[i+4],p[i+5];
+}
+ProcessorServicesReport;

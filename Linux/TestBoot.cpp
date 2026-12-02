@@ -1469,11 +1469,10 @@ int main(int argc, char **argv)
       text_probes = list_utilities_probes;
     else if (mode.starts_with("--hash-lookup"))
       text_probes = hash_lookup_probes;
-    else if (mode.starts_with("--processor-services")) {
+    else if (mode == "--processor-services-reference")
+      text_probes = processor_services_reference_probes;
+    else if (mode == "--processor-services")
       text_probes = processor_services_probes;
-      if (mode.ends_with("-reference"))
-        text_probes = text_probes.first(1); // The stock RepOutU8 faults.
-    }
     else if (frame_ptr)
       text_probes = frame_ptr_probes;
     else if (optimizer_probe)

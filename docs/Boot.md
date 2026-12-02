@@ -1056,8 +1056,16 @@ test writes one, two, and zero bytes to the serial scratch register.
 The stock comparison runs the shared probe, including byte input and
 16- and 32-bit transfers in both directions. On QEMU 8.2.2 with the PC
 machine, one CPU and 512 MiB, the stock DVD and both the GCC and Clang
-builds printed `Processor services FFF DONE`. Both UnholyOS builds
-also printed `RepOutU8 51 82 DONE` from source and the loaded module.
+builds printed `Processor services 1FFF`. The same probe reads the two
+bytes after the count load in each live entry. The stock DVD has
+`00 5E` there and UnholyOS has `F3 6E`. Both UnholyOS builds also
+printed `RepOutU8 51 82 DONE` from source and the loaded module.
+
+In the HolyC assembler the leading comma in the `REP_OUTSB` definition
+creates an empty instruction form. Both guests select that form and emit
+`00 C3` for `REP_OUTSB` followed by `RET`. They emit `F3 48 6C C3`
+for `REP_INSB` followed by `RET`. The probe reads the assembled bytes
+for both operations and the word and doubleword output forms.
 
 The probe checks the address of `SysHlt` so the same guest can finish the
 test. In separate single-CPU VMs, invoking `SysHlt;` at the desktop
