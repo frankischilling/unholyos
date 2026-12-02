@@ -1799,6 +1799,8 @@ void BootProbe()
                            "/SndFileProbe.BIN.Z");
     BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/SoundEffectsProbe.HC",
                            "/SoundEffectsProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/HashLookupProbe.HC",
+                           "/HashLookupProbe.BIN.Z");
     BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/FramePtrProbe.HC",
                            "/FramePtrProbe.BIN.Z");
     BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/ProcessorIntrinsicProbe.HC",

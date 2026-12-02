@@ -30,9 +30,8 @@ GLOBAL DocFindHC,DocGoToLineHC,DocAnchorFindHC,DocCenterHC,DocCollapseHC
 GLOBAL EdCurU8HC,EdCursorLeftHC,EdCursorRightHC,EdFindNextHC,EdSelAllHC
 GLOBAL EdFindPairedHC,EdGoToFunHC,EdSelFunHC,EdReplaceHC
 GLOBAL GetI64HC,GetF64HC,GetDateHC
-GLOBAL _HASH_ADD,_HASH_ADD_AFTER,_HASH_FIND,_HASH_SINGLE_TABLE_FIND
-GLOBAL _HASH_STR,_HASH_BUCKET_FIND
-GLOBAL _HASH_REM_DEL,HashValHC,HashDelHC,HashTableDelHC,HashSrcFileSetHC,SysSymImportsResolveHC
+EXTERN SYS_HASH_FIND
+GLOBAL HashValHC,HashDelHC,HashTableDelHC,HashSrcFileSetHC,SysSymImportsResolveHC
 GLOBAL HashPublicHC
 GLOBAL HashTablePurgeHC
 GLOBAL HashTableNewHC,HashTypeNumHC,CeilU64HC,Pow10I64HC
@@ -381,10 +380,8 @@ EXTERN AMAllocCpp,AMAllocIdentCpp,MAllocAlignedCpp,CAllocAlignedCpp
 EXTERN StrNewCpp,AStrNewCpp,StrCpyCpp,StrCmpCpp,StrIMatchCpp,StrOccCpp
 EXTERN Spaces2TabsCpp,StrUtilCpp,StrFirstOccCpp,StrFirstRemCpp,StrLastOccCpp,StrLastRemCpp
 EXTERN StrFindCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilCpp
-EXTERN HashAddCpp,HashAddAfterCpp,HashFindCpp,HashSingleTableFindCpp
-EXTERN HashStrCpp,HashBucketFindCpp
 EXTERN ext
-EXTERN HashRemDelCpp,HashValCpp,HashDelCpp,HashTableDelCpp,HashSrcFileSetCpp,SysSymImportsResolveCpp
+EXTERN HashValCpp,HashDelCpp,HashTableDelCpp,HashSrcFileSetCpp,SysSymImportsResolveCpp
 EXTERN HashPublicCpp
 EXTERN HashGenericAddCpp,FramePtrCpp,FramePtrAddCpp,FramePtrSetCpp,FramePtrDelCpp
 EXTERN HashLstAddCpp,HashDefineLstAddCpp
@@ -874,13 +871,6 @@ HOLYC_CPP StrFindHC,StrFindCpp,3
 HOLYC_CPP Tabs2SpacesHC,Tabs2SpacesCpp,1
 HOLYC_CPP ScaleIndentHC,ScaleIndentCpp,2
 HOLYC_CPP MStrUtilHC,MStrUtilCpp,3
-HOLYC_CPP _HASH_ADD,HashAddCpp,2
-HOLYC_CPP _HASH_ADD_AFTER,HashAddAfterCpp,3
-HOLYC_CPP _HASH_FIND,HashFindCpp,4
-HOLYC_CPP _HASH_STR,HashStrCpp,1
-HOLYC_CPP _HASH_BUCKET_FIND,HashBucketFindCpp,2
-HOLYC_CPP _HASH_SINGLE_TABLE_FIND,HashSingleTableFindCpp,4
-HOLYC_CPP _HASH_REM_DEL,HashRemDelCpp,3
 HOLYC_CPP HashValHC,HashValCpp,1
 HOLYC_CPP HashDelHC,HashDelCpp,1
 HOLYC_CPP HashTableDelHC,HashTableDelCpp,1
@@ -1698,13 +1688,12 @@ _CALLEXTSTR:
 	MOV	RBP,RSP
 	PUSH	RSI
 	PUSH	RDI
-	PUSH	1
-	PUSH	HTT_FUN|HTT_EXPORT_SYS_SYM
-	PUSH	QWORD [FS:CTask_HASH_TABLE]
-	PUSH	QWORD [RBP+16]
-	CALL	_HASH_FIND
+	MOV	RSI,[RBP+16]
+	MOV	RCX,1
+	MOV	RDI,[FS:CTask_HASH_TABLE]
+	MOV	RBX,HTT_FUN|HTT_EXPORT_SYS_SYM
+	CALL	SYS_HASH_FIND
 	MOV	RDX,RAX
-	TEST	RAX,RAX
 	JZ	CallExtArgs
 	TEST	DWORD [RAX+CHash_TYPE],HTT_FUN
 	JZ	.export
