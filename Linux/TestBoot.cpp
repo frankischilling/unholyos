@@ -38,10 +38,13 @@
 #include "TestDocRunKey.hpp"
 #include "TestFileDiff.hpp"
 #include "TestStockOnce.hpp"
+#include "TestWindowDrag.hpp"
 
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if (argc==5 && (mode=="--window-drag" || mode=="--window-drag-reference"))
+    return TestWindowDrag(argv[2],argv[3],fs::absolute(argv[4]),mode.ends_with("-reference"));
   if (IsSpriteDrawingMode(mode))
     return TestSpriteDrawing(argc, argv, mode.ends_with("-reference"));
   if (argc == 5 && (mode == "--digital-logic" || mode == "--digital-logic-reference" ||
@@ -410,6 +413,7 @@ int main(int argc, char **argv)
       } else if (!reference && raw_vga) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/RawVGAProbe.HC",
                               "RawVGAProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/VGAPlanes.HC", "VGAPlanes.HC");
       } else if (!reference && raw_reports) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/RawReportProbe.HC",
                               "RawReportProbe.HC");

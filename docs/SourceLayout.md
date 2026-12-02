@@ -1190,9 +1190,20 @@ in `Kernel/KernelA.HH` to the native compiler.
 
 `DCBlotColor4` in `Adam/Gr/GrAsm.asm` caches eight indexed pixels at a
 time and packs their low four bits into VGA planes. The screen update
-can zoom those planes before copying them to VGA. `GrUpdateLine64`
-reverses bits for VGA scan order and writes changed words. The
-flush path also rewrites unchanged words.
+can zoom those planes before copying them to VGA. In
+`Adam/Gr/GrScrn.HC::GrUpdateVGAGraphics`, TempleOS writes changed words
+one plane at a time. The native screen update groups planes that need the
+same 64-pixel pattern at the same address. One VGA map-mask write selects
+the planes for each group. Each aperture write uses the stock bit-reversal
+table, and the final map mask selects plane 3. A forced flush still sends
+every word of each plane through `GrUpdateLine64FlushCache`.
+
+`make test-raw-vga` checks the aperture and the image cache for all 15
+nonempty map masks, mixed plane data, and a forced repaint. To measure
+window movement, run `build/Linux/TestBoot --window-drag qemu-system-x86_64 build/unholyos.iso build/window-drag`.
+Use `--window-drag-reference` with the stock DVD for the same keyboard
+and mouse input. The test reports completed window updates per second,
+sampled guest FPS, and the distance the window moved in text columns.
 
 `WinMgrTask` schedules refreshes at the reference 1001/30000-second
 period using rational jiffy deadlines. It has its own task and stack.
