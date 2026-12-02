@@ -152,6 +152,7 @@ VAR_INIT_STRING_PROBE := Linux/Fixtures/VarInitStringProbe.HC
 VAR_INIT_RUNTIME_PROBE := Linux/Fixtures/VarInitRuntimeProbe.HC
 ARRAY_CAST_PROBE := Linux/Fixtures/ArrayCastProbe.HC
 MIXED_CHAIN_PROBE := Linux/Fixtures/MixedChainProbe.HC
+TOP_STMT_PROBE := Linux/Fixtures/TopStmt.HC
 FUNCTION_RECORDS_TEST_ISO := $(BUILD)/function-records-test.iso
 LIST_UTILITIES_PROBE := Linux/Fixtures/ListUtilitiesProbe.HC
 LIST_UTILITIES_TEST_ISO := $(BUILD)/list-utilities-test.iso
@@ -359,7 +360,7 @@ SOUND_EFFECTS_TEST_ISO := $(BUILD)/sound-effects-test.iso
 SCREEN_CAST_VIDEO_PROBE := Linux/Fixtures/ScreenCastVideoProbe.HC
 SCREEN_CAST_VIDEO_TEST_ISO := $(BUILD)/screencast-video-test.iso
 MULTIPROC_PROBE := Linux/Fixtures/MultiProcProbe.HC
-MULTIPROC_DEMO := Demo/MultiCore/Lock.HC
+MULTIPROC_DEMO := Demo/MultiCore/Lock.HC Demo/MultiCore/Interrupts.HC
 ODE_TEMPLATE := Demo/Templates/ODE1.HC
 MULTIPROC_TEST_ISO := $(BUILD)/multiproc-test.iso
 SPRITE_MESH_PROBE := Linux/Fixtures/SpriteMeshProbe.HC
@@ -434,7 +435,7 @@ GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC Demo/Graphics/Doo
 	Demo/Graphics/Symmetry.HC Demo/Graphics/CommonAncestor.HC Demo/Graphics/Shading.HC Demo/Graphics/ScrnCapture.HC Demo/Graphics/BSpline.HC \
 	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
 DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
-GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC
+GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC Demo/Games/MassSpring.HC
 APP_FILES := Apps/Logic/Load.HC Apps/Logic/Logic.HC Apps/Logic/Run.HC \
 	Apps/TimeClock/Load.HC Apps/TimeClock/Install.HC Apps/TimeClock/TimeClk.HC
 CLASS_META_DEMO := Demo/ClassMeta.HC Demo/LastClass.HC
@@ -599,12 +600,12 @@ $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-BOOT_TEST_HEADERS := Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp Linux/TestStockOnce.hpp Linux/TestDocPlainToggle.hpp Linux/TestDocRunKey.hpp \
+BOOT_TEST_HEADERS := Linux/TestWindowDrag.hpp Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp Linux/TestStockOnce.hpp Linux/TestDocPlainToggle.hpp Linux/TestDocRunKey.hpp \
 	Linux/TestBootHeap.hpp Linux/TestBootClasses.hpp Linux/TestBootDocs.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
-	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestDocToTXT.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestFileManager.hpp Linux/TestGuestPrograms.hpp Linux/TestSpriteDrawing.hpp \
+	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestTextProgram.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestFileManager.hpp Linux/TestGuestPrograms.hpp Linux/TestSpriteDrawing.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestBootUsage.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
-BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp Linux/TestATAWrite.hpp Linux/TestFileDiff.hpp
+BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp Linux/TestATAWrite.hpp Linux/TestFileDiff.hpp Linux/TestRainDrops.hpp Linux/TestMassSpring.hpp Adam/AMathODE.hpp
 
 $(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Linux/TestReferenceBoot.hpp Kernel/FontStd.cpp Adam/God/GodBible.hpp Adam/Gr/Gr.hpp Adam/Gr/GrGlbls.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
@@ -791,11 +792,11 @@ $(CLASS_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $
 
 $(FUNCTION_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) \
 		$(FUNCTION_RECORDS_PROBE) $(FUNCTION_RECORD_LAYOUT_PROBE) $(PARAMETER_SEPARATOR_PROBE) \
-		$(VAR_INIT_STRING_PROBE) $(VAR_INIT_RUNTIME_PROBE) $(FILE_WRITE_PROBE) $(ARRAY_CAST_PROBE) $(MIXED_CHAIN_PROBE)
+		$(VAR_INIT_STRING_PROBE) $(VAR_INIT_RUNTIME_PROBE) $(FILE_WRITE_PROBE) $(ARRAY_CAST_PROBE) $(MIXED_CHAIN_PROBE) $(TOP_STMT_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
 		--file $(FUNCTION_RECORDS_PROBE) --file $(FUNCTION_RECORD_LAYOUT_PROBE) --file $(PARAMETER_SEPARATOR_PROBE) \
 		--file $(VAR_INIT_STRING_PROBE) --file $(VAR_INIT_RUNTIME_PROBE) --file $(FILE_WRITE_PROBE) \
-		--file $(ARRAY_CAST_PROBE) --file $(MIXED_CHAIN_PROBE)
+		--file $(ARRAY_CAST_PROBE) --file $(MIXED_CHAIN_PROBE) --file $(TOP_STMT_PROBE)
 
 $(LIST_UTILITIES_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(LIST_UTILITIES_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(LIST_UTILITIES_PROBE)
@@ -888,8 +889,8 @@ $(DOC_TREE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_
 $(DOC_FIND_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_FIND_PROBE) $(DOC_RENUM_ASM_PROBE) $(DOC_CODE_TOOLS_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_FIND_PROBE) --file $(DOC_RENUM_ASM_PROBE) --file $(DOC_CODE_TOOLS_PROBE)
 
-$(DOC_UNDO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_UNDO_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_UNDO_PROBE)
+$(DOC_UNDO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_UNDO_PROBE) Linux/Fixtures/DocPage.HC $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_UNDO_PROBE) --file Linux/Fixtures/DocPage.HC
 
 $(KEY_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(KEY_MAP_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(KEY_MAP_PROBE)
@@ -906,8 +907,8 @@ $(GOD_DOODLE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GO
 $(SOURCE_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SOURCE_MAP_PROBE) $(EXPR_MAP_PROBE) $(FUN_SEG_CACHE_PROBE) $(STACK_PROBE) $(NATIVE_SOURCE_MAP_PROBE) $(TEST_NATIVE_MAP_FILES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(SOURCE_MAP_PROBE) --file $(EXPR_MAP_PROBE) --file $(FUN_SEG_CACHE_PROBE) --file $(STACK_PROBE) --file $(NATIVE_SOURCE_MAP_PROBE) $(TEST_NATIVE_MAP_ARGS)
 
-$(RAW_VGA_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_VGA_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_VGA_PROBE)
+$(RAW_VGA_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_VGA_PROBE) Linux/Fixtures/VGAPlanes.HC $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_VGA_PROBE) --file Linux/Fixtures/VGAPlanes.HC
 
 $(RAW_REPORT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_REPORT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_REPORT_PROBE)
@@ -1067,8 +1068,8 @@ $(SOUND_EFFECTS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(SOUND_EFFECTS_
 $(SCREEN_CAST_VIDEO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SCREEN_CAST_VIDEO_PROBE) Linux/Fixtures/WallPaperProbe.HC
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SCREEN_CAST_VIDEO_PROBE) --file Linux/Fixtures/WallPaperProbe.HC
 
-$(MULTIPROC_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(MULTIPROC_PROBE) Linux/Fixtures/WinTimingProbe.HC Linux/Fixtures/ODEProbe.HC $(ODE_TEMPLATE) $(MULTIPROC_DEMO)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(MULTIPROC_PROBE) --file Linux/Fixtures/WinTimingProbe.HC --file-at Linux/Fixtures/ODEProbe.HC Linux/Fixtures/ODEProbe.HC --file-at $(ODE_TEMPLATE) $(ODE_TEMPLATE) --file-at $(MULTIPROC_DEMO) $(MULTIPROC_DEMO)
+$(MULTIPROC_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(MULTIPROC_PROBE) Linux/Fixtures/IrqFrame.HC Linux/Fixtures/WinTimingProbe.HC Linux/Fixtures/ODEProbe.HC $(ODE_TEMPLATE) $(MULTIPROC_DEMO)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(MULTIPROC_PROBE) --file Linux/Fixtures/IrqFrame.HC --file Linux/Fixtures/WinTimingProbe.HC --file-at Linux/Fixtures/ODEProbe.HC Linux/Fixtures/ODEProbe.HC --file-at $(ODE_TEMPLATE) $(ODE_TEMPLATE) $(foreach demo,$(MULTIPROC_DEMO),--file-at $(demo) $(demo))
 
 $(SPRITE_MESH_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_MESH_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_MESH_PROBE)
@@ -1168,8 +1169,8 @@ test-master-boot-install: $(MHD_TEST_ISO) $(HDD_TEST_IMAGE) $(BOOT_TEST)
 
 test: test-hard-drive-boot test-partition-boot-install test-master-boot-install
 
-$(CHARACTER_GRAPHICS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(GAME_DEMOS) $(CHARACTER_GRAPHICS_PROBE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CHARACTER_GRAPHICS_PROBE) \
+$(CHARACTER_GRAPHICS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(GAME_DEMOS) $(CHARACTER_GRAPHICS_PROBE) Linux/Fixtures/RectProbe.HC Linux/Fixtures/BlotWordProbe.HC
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CHARACTER_GRAPHICS_PROBE) --file Linux/Fixtures/RectProbe.HC --file Linux/Fixtures/BlotWordProbe.HC \
 		$(foreach demo,$(GAME_DEMOS),--file-at $(demo) $(demo))
 
 TEST_MODULES := $(MODULE_PROBE) $(MODULE_CALLER) $(RUNTIME_PROBE) $(FILE_READ_PROBE) \
@@ -1236,7 +1237,11 @@ test-function-records: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --array-cast "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
 	$(BOOT_TEST) --mixed-chain "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
 
-test: test-function-records
+.PHONY: test-top-statements
+test-top-statements: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --top-statements "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
+
+test: test-function-records test-top-statements
 
 .PHONY: test-list-utilities
 test-list-utilities: $(LIST_UTILITIES_TEST_ISO) $(BOOT_TEST)
@@ -1912,7 +1917,11 @@ run: $(ISO)
 test-digital-logic: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --digital-logic "$(QEMU)" $(ISO) $(BUILD)/digital-logic
 
-test: test-digital-logic
+.PHONY: test-raindrops test-mass-spring
+test-raindrops test-mass-spring: test-%: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*
+
+test: test-digital-logic test-raindrops test-mass-spring
 
 .PHONY: test-distro-boot
 test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
@@ -1959,6 +1968,8 @@ test-boot-storage: $(BOOT_TEST) $(FAT_TEST_ISO) $(FAT_DISK) $(FAT_INVALID_DISK) 
 
 test-boot-graphics: $(CHARACTER_GRAPHICS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --character-graphics "$(QEMU)" $<
+	$(BOOT_TEST) --rect "$(QEMU)" $<
+	$(BOOT_TEST) --opaque-blot "$(QEMU)" $<
 
 test-boot-music: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --music "$(QEMU)" $<

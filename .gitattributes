@@ -62,6 +62,8 @@ Demo/Games/Digits.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Games/Maze.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Games/CharDemo.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Games/TicTacToe.HC -text whitespace=cr-at-eol,-blank-at-eol
+Demo/Games/RainDrops.HC -text whitespace=-blank-at-eol,-blank-at-eof
+Demo/Games/MassSpring.HC -text
 Demo/Snd/OhGreat.HC -text whitespace=cr-at-eol,-blank-at-eol
 Linux/Fixtures/MemSetProbe.HC text eol=lf
 Demo/ExtChars.HC -text whitespace=cr-at-eol,-blank-at-eol
@@ -140,8 +142,10 @@ Linux/Fixtures/GotoProbe.HC text eol=lf
 Linux/Fixtures/NullCase.HC -text whitespace=cr-at-eol
 Linux/Fixtures/SubSwitch.HC -text whitespace=cr-at-eol
 Linux/Fixtures/SwitchProbe.HC text eol=lf
+Linux/Fixtures/TopStmt.HC text eol=lf
 Linux/Fixtures/SwitchBuild.HC text eol=lf
 Compiler/OpCodes.DD -text whitespace=cr-at-eol,-blank-at-eol
+Linux/Fixtures/IrqFrame.HC text eol=lf
 Linux/Fixtures/OpcodeProbe.HC text eol=lf
 Linux/Fixtures/FixedAsm.HC text eol=lf
 Linux/Fixtures/FixedImage.HC text eol=lf
@@ -198,6 +202,7 @@ Linux/Fixtures/ScreenProbe.HC text eol=lf
 Linux/Fixtures/CaptureProbe.HC text eol=lf
 Demo/Graphics/ScrnCapture.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/MultiCore/Lock.HC -text whitespace=cr-at-eol,-blank-at-eol
+Demo/MultiCore/Interrupts.HC -text whitespace=cr-at-eol
 Demo/Templates/ODE1.HC -text whitespace=-blank-at-eol,-blank-at-eof
 Doc/ODE.DD -text
 Doc/FileUtils.DD -text whitespace=-blank-at-eol,-blank-at-eof

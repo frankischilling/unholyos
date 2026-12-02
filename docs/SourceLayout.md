@@ -652,8 +652,20 @@ smaller entries when the destinations fit.
 `Kernel/Sched.asm` follows `_YIELD` and `RESTORE_SETH_TASK_IF_READY` in
 `Kernel/Sched.HC`. `Kernel/Sched.cpp` maintains the runnable and child
 queues. `IRQ_TIMER` in `Kernel/KInts.asm` rechecks the queue when a tick
-interrupts the idle task. An interrupt on a running task restores that
-same task.
+wakes the idle task at `SYS_IDLE_PT`. A tick inside a trap handler on the
+idle stack resumes the handler. Terry A. Davis's `Kernel/KInts.HC` tests
+only the task pointer here. With the C++ sound routine, that test could
+discard a handler after `Snd` took the sound semaphore. A second handler
+then left the speaker on. The saved instruction pointer distinguishes the
+idle halt from an interrupted handler.
+
+`interrupt` and `haserrcode` follow the function flags in `Compiler/PrsStmt.HC`.
+The generated epilogue uses `IRETQ` and drops the CPU error word when present,
+as in `Compiler/OptPass789A.HC`. The handler saves the SysV caller-saved
+registers used by native calls, alongside HolyC's RBX and any registers
+allocated to locals. `IntEntryGet` and `IntEntrySet` follow `Kernel/KInts.HC`.
+`MPInt` follows `Kernel/MultiProc.HC`. The multicore test runs Terry A. Davis's
+unchanged `Demo/MultiCore/Interrupts.HC` and reads the note after each handler.
 
 `Spawn` and the task exit path in `Kernel/KTask.cpp` follow
 `Kernel/KTask.HC`. A new task starts with its HolyC data argument above
@@ -882,13 +894,35 @@ blits, and filled rectangles. `GrAsm.asm` reads the text-cell window
 depth buffer. The bootstrap gives Adam the full screen and initializes
 the depth buffer to zero until the window manager owns it.
 
-The blit and rectangle loops work on bytes in the padded bitmap. Opaque
-blits read a word's source pixels before writing the corresponding
+Opaque blits read a word's source pixels before writing the corresponding
 destination pixels, including when the two contexts share storage.
+The EQU, MONO and XOR paths in `GrBlot` use the clipping masks in
+`gr.to_8_bits`. The MONO path applies `gr.to_8_colors` to each word.
+`Adam/Gr/GrBitMap.HC:GrBlot` combines adjacent machine words even at
+the edge of the source allocation. The C++ edge load supplies zero for
+bytes beyond the bitmap. The default masks discard those bytes. A caller
+that changes the masks can observe this difference.
+`BlotWordProbe.HC` checks clipped offsets, edge masks, window coverage
+and overlapping source and destination pixels in the guest.
+`GrRect` uses the eight-pixel color and mask tables from
+`Adam/Gr/GrGlbls.HC`. It checks window depth once per cell and masks
+partial words at either edge. Collision counting reads individual pixels
+and ignores window depth, as in `Adam/Gr/GrBitMap.HC`.
 The unclipped plot tests depth. Clipped 2D drawing bypasses that depth
 test. Probability dithering uses the task RNG from `Kernel/KMathB.cpp`.
 The HolyC adapters extend narrow RNG returns through RAX. `Line` shares
 the same walker with the typed HolyC callback adapter.
+
+`make test-boot-graphics` runs `RectProbe.HC` at the guest prompt.
+The probe checks the pixels and return count across word boundaries,
+padding, alternating window depths, a custom color table entry, and
+the task's RNG state after a probability-dithered fill. Run the same
+file on the stock DVD with
+`build/Linux/TestBoot --rect-reference qemu-system-x86_64 TOS_Distro.ISO build/rect-stock`.
+With QEMU 8.2.2, PC, one qemu64 CPU and 512 MiB, both guests printed
+`Rectangle errors 0`. In one run of 32 offscreen 638-by-478 dithered XOR
+fills, the old pixel loop took 928,369 µs. The word loop took 15,234 µs
+and TempleOS took 16,222 µs. The probe times the drawing calls in the guest.
 
 ## Processor intrinsics
 
@@ -1172,6 +1206,13 @@ previous visibility state. The compiler also exposes the task's
 window width and height used by the original `CharDemo.HC` and
 `Maze.HC`. These demos run their own HolyC code and draw callbacks;
 the host driver supplies keyboard and mouse input, not game logic.
+The distribution includes Terry A. Davis's original `Demo/Games/RainDrops.HC`
+from the pinned TempleOS tree (blob `10ba418ea351faa1c09370de433d3fdf54a4bff1`).
+Its draw callback tests the two gates through the `U32 down_bitmap[8]`
+field in `CKbdStateGlbls` and copies the frame with an opaque `GrBlot`.
+`make test-raindrops` holds and releases each gate key, restarts the game,
+samples moving drops and checks the HolyC prompt after exit. The same
+driver accepts the stock DVD with `--raindrops-reference`.
 The bootstrap puts its first status line in
 `gr.text_base`. `GrUpdateScrn` calls `gr.fp_final_scrn_update` on an
 on-top alias of the composite. `WinFinalUpdate` invokes `DrawMs` before
@@ -1191,10 +1232,25 @@ coordinates by the old speed divided by the new speed.
 in `Kernel/KernelA.HH` to the native compiler.
 
 `DCBlotColor4` in `Adam/Gr/GrAsm.asm` caches eight indexed pixels at a
-time and packs their low four bits into VGA planes. The screen update
-can zoom those planes before copying them to VGA. `GrUpdateLine64`
-reverses bits for VGA scan order and writes changed words. The
-flush path also rewrites unchanged words.
+time and packs their low four bits into VGA planes. For each plane the
+native routine masks one bit per pixel byte and uses a multiplication
+to gather the bits in source order. The two scanline entry points share
+one loop so the kernel and its test configurations fit below the DVD
+loader at `0x96600`. The screen update
+can zoom those planes before copying them to VGA. In
+`Adam/Gr/GrScrn.HC::GrUpdateVGAGraphics`, TempleOS writes changed words
+one plane at a time. The native screen update groups planes that need the
+same 64-pixel pattern at the same address. One VGA map-mask write selects
+the planes for each group. Each aperture write uses the stock bit-reversal
+table, and the final map mask selects plane 3. A forced flush still sends
+every word of each plane through `GrUpdateLine64FlushCache`.
+
+`make test-raw-vga` checks the aperture and the image cache for all 15
+nonempty map masks, mixed plane data, and a forced repaint. To measure
+window movement, run `build/Linux/TestBoot --window-drag qemu-system-x86_64 build/unholyos.iso build/window-drag`.
+Use `--window-drag-reference` with the stock DVD for the same keyboard
+and mouse input. The test reports completed window updates per second,
+sampled guest FPS, and the distance the window moved in text columns.
 
 `WinMgrTask` schedules refreshes at the reference 1001/30000-second
 period using rational jiffy deadlines. It has its own task and stack.
@@ -1337,6 +1393,13 @@ in the cooperative bootstrap.
 `1001/30000` seconds and converts the remaining delay to jiffies before
 rendering. A late PIT interrupt can delay a wakeup, while subsequent
 frames still use the elapsed-time schedule.
+
+Page Up and Page Down follow `Adam/DolDoc/DocPutKey.HC`. Each command
+moves by the window height minus one row and passes Shift through to
+`EdLineUp` or `EdLineDown` for selection. In a hex editor entry, the
+cursor column and `CDocEntry.hex_ed_width` determine the row. End and
+Ctrl+Down select or deselect the entries through the end of the document
+and call `DocFormBwd` to position the cursor in forms.
 
 `Adam/DolDoc/DocChar.cpp::EdLineUp` follows the backward entry scan in
 `Adam/DolDoc/DocChar.HC` and exposes the same HolyC call.
@@ -3217,6 +3280,15 @@ and manages the worker tasks around its integration loop.
 
 The DVD image includes Terry A. Davis's original
 `Demo/Templates/ODE1.HC` and `Doc/ODE.DD` from the pinned tree.
+It also includes his unmodified `Demo/Games/MassSpring.HC`
+(blob `b0f31be728c007807330e42f388c53424e67be6b`).
+With `make test-mass-spring`, the guest receives two left clicks and a
+right-button drag. The test checks the spring's endpoints and rest
+length, reads the masses moving together and finds the red spring in
+the VGA image. Enter rebuilds empty queues and Escape restores the
+original draw callback. The same inputs run on the stock DVD with
+`build/Linux/TestBoot --mass-spring-reference qemu-system-x86_64 TOS_Distro.ISO build/mass-spring-stock`.
+
 The kernel C++ build uses `-Oz` to preserve the DVD loader's
 `0x96600` memory boundary. The separate compiler module keeps its
 existing optimization settings. In `Kernel/BlkDev/DskCFile.cpp`,

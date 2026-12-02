@@ -625,16 +625,28 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
   return true;
 }
 
+// HolyC handlers can call native adapters. Save the SysV caller-saved registers
+// as well as RBX, which the HolyC calling convention allows callees to change.
+static constexpr uint8_t irq_regs[]{0,1,2,3,6,7,8,9,10,11};
+
 static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
                          CRawType type, const CHashFun *fun)
 {
   unsigned stack_slots = 0;
+  const bool interrupt = fun && (fun->cls.flags & FF_INTERRUPT);
   if (fun) {
     out.Bytes(0x55, 0x48, 0x89, 0xE5); // PUSH RBP / MOV RBP,RSP
     auto frame_size = static_cast<int32_t>(((-fun->cls.size+15)&~15)+out.LocalShadowSize());
     if (frame_size)
       out.StackAdjust(-frame_size);
-    stack_slots = 1+out.LocalsEnter();
+    if (interrupt)
+      for (auto reg : irq_regs) {
+        if (reg >= 8)
+          out.Bytes(0x41);
+        out.Bytes(0x50+(reg&7)); // PUSH reg
+        ++stack_slots;
+      }
+    stack_slots += 1+out.LocalsEnter();
   }
   if (root == NO_IC) {
     if (!EmitBody(out, coc, type, stack_slots))
@@ -647,9 +659,20 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
   }
   if (fun) {
     out.LocalsLeave();
+    if (interrupt)
+      for (unsigned i=sizeof(irq_regs); i; --i) {
+        auto reg=irq_regs[i-1];
+        if (reg >= 8)
+          out.Bytes(0x41);
+        out.Bytes(0x58+(reg&7)); // POP reg
+      }
     out.Bytes(0xC9); // LEAVE
   }
-  if (fun && fun->arg_cnt && FunPopsArgs(*fun)) {
+  if (interrupt) {
+    if (fun->cls.flags & FF_HASERRCODE)
+      out.StackAdjust(8);
+    out.Bytes(0x48,0xCF); // IRETQ
+  } else if (fun && fun->arg_cnt && FunPopsArgs(*fun)) {
     out.Bytes(0xC2); // RET imm16
     out.Immediate(8 * fun->arg_cnt, 2);
   } else

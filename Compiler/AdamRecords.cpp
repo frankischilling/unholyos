@@ -684,6 +684,8 @@ static bool CmpDCData(CHashTable *table)
       {"body", dc, u8 + 1, offsetof(CDC, body)},
       {"depth_buf", dc, i32 + 1, offsetof(CDC, depth_buf)},
       {"db_z", dc, i64, offsetof(CDC, db_z)},
+      {"to_8_bits", glbl, i64 + 1, offsetof(CGrGlbls, to_8_bits)},
+      {"to_8_colors", glbl, i64 + 1, offsetof(CGrGlbls, to_8_colors)},
       {"scrn_image", glbl, dc + 1, offsetof(CGrGlbls, scrn_image)},
       {"dc", glbl, dc + 1, offsetof(CGrGlbls, dc)},
       {"dc1", glbl, dc + 1, offsetof(CGrGlbls, dc1)},

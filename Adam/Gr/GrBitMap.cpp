@@ -136,6 +136,98 @@ static bool GrClipArea(CDC *dc, int64_t x, int64_t y, int64_t w, int64_t h,
   return true;
 }
 
+struct CGrWordSpan
+{
+  int64_t leading, whole, trailing;
+  uint64_t first_keep, last_keep;
+};
+
+static CGrWordSpan GrWordSpan(int64_t left, int64_t right)
+{
+  const auto width = right - left;
+  auto leading = (-left) & 7, trailing = right & 7;
+  uint64_t first = gr.to_8_bits[0xFF >> leading];
+  const uint64_t last = gr.to_8_bits[(0xFF << trailing) & 0xFF];
+  if (leading + trailing > width) {
+    first |= last;
+    leading = width;
+    trailing = 0;
+  }
+  return {leading, (width - leading - trailing) / 8, trailing, first, last};
+}
+
+static void GrWriteEdge(uint8_t *dst, uint64_t ink, uint64_t keep,
+                        bool xor_pixels)
+{
+  uint64_t old;
+  __builtin_memcpy(&old, dst, 8);
+  const auto value =
+      xor_pixels ? old ^ (ink & ~keep) : (old & keep) | (ink & ~keep);
+  __builtin_memcpy(dst, &value, 8);
+}
+
+static uint64_t GrBlotEdge(const CDC &img, int64_t offset)
+{
+  const int64_t size = int64_t(img.width_internal) * img.height;
+  uint64_t sample = 0;
+  if (offset >= 0 && offset + 8 <= size)
+    __builtin_memcpy(&sample, img.body + offset, 8);
+  else
+    for (int i = 0; i < 8; i++)
+      if (offset + i >= 0 && offset + i < size)
+        sample |= uint64_t(img.body[offset + i]) << (8 * i);
+  return sample;
+}
+
+static void GrBlotOpaque(CDC &dc, const CGrClip &c, const CDC &img)
+{
+  const int64_t left = c.x + c.w1;
+  const auto span = GrWordSpan(left, c.x + c.w2);
+  const auto color = dc.color.c0;
+  const auto mask =
+      color.rop == ROPB_MONO ? gr.to_8_colors[color.color] : ~uint64_t(0);
+  const bool xor_pixels = color.rop == ROPB_XOR;
+  const auto *win_task =
+      (dc.flags & (DCF_SCRN_BITMAP | DCF_ON_TOP)) == DCF_SCRN_BITMAP
+          ? dc.win_task
+          : nullptr;
+  for (int64_t j = c.h1; j < c.h2; j++) {
+    const auto row = c.y + j;
+    auto cell = (row >> 3) * TEXT_COLS + (left >> 3);
+    auto *dst = dc.body + row * dc.width_internal + (left & ~int64_t(7));
+    auto offset = j * img.width_internal + c.w1 - (left & 7);
+    auto visible = [&](int64_t index) {
+      return !win_task || index >= TEXT_ROWS * TEXT_COLS ||
+             win_task->win_z_num >= gr.win_z_buf[index];
+    };
+    if (span.leading) {
+      if (visible(cell))
+        GrWriteEdge(dst, GrBlotEdge(img, offset) & mask, span.first_keep,
+                    xor_pixels);
+      dst += 8;
+      offset += 8;
+      cell++;
+    }
+    for (int64_t i = 0; i < span.whole; i++, offset += 8, dst += 8, cell++) {
+      if (!visible(cell))
+        continue;
+      // Snapshot each word before the next store for overlapping contexts.
+      uint64_t ink;
+      __builtin_memcpy(&ink, img.body + offset, 8);
+      ink &= mask;
+      if (xor_pixels) {
+        uint64_t old;
+        __builtin_memcpy(&old, dst, 8);
+        ink ^= old;
+      }
+      __builtin_memcpy(dst, &ink, 8);
+    }
+    if (span.trailing && visible(cell))
+      GrWriteEdge(dst, GrBlotEdge(img, offset) & mask, span.last_keep,
+                  xor_pixels);
+  }
+}
+
 extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img)
 {
   if (!dc)
@@ -151,52 +243,35 @@ extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img)
   dc->depth_buf = nullptr;
   dc->color.c1.rop &= ~ROPBF_DITHER;
   const auto color = dc->color.c0;
-  const bool opaque = img->flags & DCF_NO_TRANSPARENTS;
-  for (int64_t j = c.h1; j < c.h2; j++) {
-    const auto *src = img->body + j * img->width_internal + c.w1;
-    auto *dst = dc->body + (j + c.y) * dc->width_internal + c.x + c.w1;
-    const int64_t row = j + c.y;
-    for (int64_t i = c.w1; i < c.w2;) {
-      const int64_t col = i + c.x;
-      if (color.rop == ROPB_COLLISION) {
-        if (*dst != TRANSPARENT && *dst != dc->bkcolor.c0.color &&
-            *src != TRANSPARENT)
-          dc->collision_cnt++;
-      } else if (opaque) {
-        // The fast path reads a destination-aligned word before writing it.
-        // Keep that sampling order when two contexts share the same body.
-        auto count = 8 - (col & 7);
-        if (count > c.w2 - i)
-          count = c.w2 - i;
-        if (GrPixelVisible(dc, col, row, false)) {
-          uint8_t pixels[8];
-          MemCpy(pixels, src, count);
-          for (int64_t k = 0; k < count; k++) {
-            if (color.rop == ROPB_EQU)
-              dst[k] = pixels[k];
-            else if (color.rop == ROPB_XOR)
-              dst[k] ^= pixels[k];
-            else if (color.rop == ROPB_MONO)
-              dst[k] = pixels[k] & color.color;
+  if ((img->flags & DCF_NO_TRANSPARENTS) &&
+      (color.rop == ROPB_EQU || color.rop == ROPB_MONO ||
+       color.rop == ROPB_XOR)) {
+    GrBlotOpaque(*dc, c, *img);
+  } else {
+    for (int64_t j = c.h1; j < c.h2; j++) {
+      const auto *src = img->body + j * img->width_internal + c.w1;
+      auto *dst = dc->body + (j + c.y) * dc->width_internal + c.x + c.w1;
+      const int64_t row = j + c.y;
+      for (int64_t i = c.w1; i < c.w2;) {
+        const int64_t col = i + c.x;
+        if (color.rop == ROPB_COLLISION) {
+          if (*dst != TRANSPARENT && *dst != dc->bkcolor.c0.color &&
+              *src != TRANSPARENT)
+            dc->collision_cnt++;
+        } else if (GrPixelVisible(dc, col, row, false)) {
+          if (color.rop == ROPB_MONO) {
+            if (*src)
+              GrPlot0Cpp(dc, col, row);
+          } else if ((color.rop == ROPB_EQU || color.rop == ROPB_XOR) &&
+                     *src != TRANSPARENT) {
+            dc->color.c0.color = *src;
+            GrPlot0Cpp(dc, col, row);
           }
         }
-        src += count;
-        dst += count;
-        i += count;
-        continue;
-      } else if (GrPixelVisible(dc, col, row, false)) {
-        if (color.rop == ROPB_MONO) {
-          if (*src)
-            GrPlot0Cpp(dc, col, row);
-        } else if ((color.rop == ROPB_EQU || color.rop == ROPB_XOR) &&
-                   *src != TRANSPARENT) {
-          dc->color.c0.color = *src;
-          GrPlot0Cpp(dc, col, row);
-        }
+        src++;
+        dst++;
+        i++;
       }
-      src++;
-      dst++;
-      i++;
     }
   }
   dc->depth_buf = db;
@@ -436,6 +511,35 @@ extern "C" int64_t GrVPrintCpp(CDC *dc, int64_t x, int64_t y, const char *fmt,
   return res;
 }
 
+template <bool Xor> static inline void GrRectWord(uint8_t *dst, uint64_t ink)
+{
+  if constexpr (Xor) {
+    uint64_t old;
+    __builtin_memcpy(&old, dst, 8);
+    ink ^= old;
+  }
+  __builtin_memcpy(dst, &ink, 8);
+}
+
+template <bool Xor>
+static int64_t GrRectWords(uint8_t *dst, int64_t count, uint64_t ink,
+                           int64_t cell, const CTask *win_task)
+{
+  int64_t i = 0, hidden = 0;
+  if (win_task) {
+    const int64_t end = TEXT_ROWS * TEXT_COLS - cell;
+    for (; i < count && i < end; i++, dst += 8) {
+      if (win_task->win_z_num >= gr.win_z_buf[cell + i])
+        GrRectWord<Xor>(dst, ink);
+      else
+        hidden++;
+    }
+  }
+  for (; i < count; i++, dst += 8)
+    GrRectWord<Xor>(dst, ink);
+  return (count - hidden) * 8;
+}
+
 extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
                              int64_t h)
 {
@@ -463,26 +567,56 @@ extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
       color.c0.rop != ROPB_MONO)
     return 0;
 
+  const int64_t left = c.x + c.w1;
+  const auto [leading, whole, trailing, leading_mask, trailing_mask] =
+      GrWordSpan(left, c.x + c.w2);
+  const bool check_depth =
+      (dc->flags & (DCF_SCRN_BITMAP | DCF_ON_TOP)) == DCF_SCRN_BITMAP;
+  const auto *win_task = check_depth ? dc->win_task : nullptr;
+  const bool xor_pixels = color.c0.rop == ROPB_XOR;
   const bool probability = color.c1.rop & ROPBF_PROBABILITY_DITHER;
   const bool dither = !probability && (color.c1.rop & ROPBF_DITHER);
-  bool alternate = probability && RandU16Cpp() < dc->dither_probability_u16;
+  uint64_t row_colors[2];
+  row_colors[0] = row_colors[1] = gr.to_8_colors[color.c0.color];
+  if (dither) {
+    const uint64_t first = row_colors[0];
+    const uint64_t other = gr.to_8_colors[color.c1.color];
+    row_colors[0] = (gr.to_8_bits[0x55] & first) | (gr.to_8_bits[0xAA] & other);
+    row_colors[1] = (gr.to_8_bits[0x55] & other) | (gr.to_8_bits[0xAA] & first);
+  }
+  auto random_ink = [&]() {
+    return gr.to_8_colors[RandU16Cpp() < dc->dither_probability_u16
+                              ? color.c1.color
+                              : color.c0.color];
+  };
+  uint64_t ink = probability ? random_ink() : row_colors[0];
   for (int64_t j = c.h1; j < c.h2; j++) {
     const auto row = j + c.y;
-    auto *dst = dc->body + row * dc->width_internal + c.x + c.w1;
-    for (int64_t i = c.w1; i < c.w2; i++, dst++) {
-      const auto col = i + c.x;
-      if (!GrPixelVisible(dc, col, row, false))
-        continue;
-      auto ink = (dither ? ((col ^ row) & 1) != 0 : alternate) ? color.c1.color
-                                                               : color.c0.color;
-      if (color.c0.rop == ROPB_XOR)
-        *dst ^= ink;
-      else
-        *dst = ink;
-      res++;
+    if (dither)
+      ink = row_colors[row & 1];
+    auto *dst = dc->body + row * dc->width_internal + (left & ~7LL);
+    auto cell = (row >> 3) * TEXT_COLS + (left >> 3);
+    constexpr int64_t cells = TEXT_ROWS * TEXT_COLS;
+    if (leading) {
+      if (!win_task || cell >= cells ||
+          win_task->win_z_num >= gr.win_z_buf[cell]) {
+        GrWriteEdge(dst, ink, leading_mask, xor_pixels);
+        res += leading;
+      }
+      dst += 8;
+      cell++;
+    }
+    res += xor_pixels ? GrRectWords<true>(dst, whole, ink, cell, win_task)
+                      : GrRectWords<false>(dst, whole, ink, cell, win_task);
+    cell += whole;
+    if (trailing && (!win_task || cell >= cells ||
+                     win_task->win_z_num >= gr.win_z_buf[cell])) {
+      GrWriteEdge(dst + whole * 8, ink, trailing_mask, xor_pixels);
+      res += trailing;
     }
     // The reference consumes a random value even after the last row.
-    alternate = probability && RandU16Cpp() < dc->dither_probability_u16;
+    if (probability)
+      ink = random_ink();
   }
   return res;
 }

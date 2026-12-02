@@ -196,7 +196,9 @@ constexpr CTextProbe source_map_probes[]{
      "Stack report checks ", "Stack report checks 7F\n", {}, true}};
 constexpr CTextProbe raw_vga_probes[]{
     {"raw-vga", "/RawVGAProbe.HC", "", "Raw VGA checks ",
-     "Raw VGA checks ", "Raw VGA checks FF\n", {}, true}};
+     "Raw VGA checks ", "Raw VGA checks FF\n", {}, true},
+    {"vga-planes", "/VGAPlanes.HC", "", "VGA planes ", "VGA planes ",
+     "VGA planes F\n", {}, true}};
 constexpr CTextProbe raw_report_probes[]{
     {"raw-report", "/RawReportProbe.HC", "", "Raw report checks ",
      "Raw report checks ", "Raw report checks 3F\n", {}, true}};
@@ -229,7 +231,7 @@ enum class CDesktopTest {
   CompilerForwardWarning, CompilerHeaderWarning, CompilerLocalWarning,
   CompilerParserWarning,
   ExternImportOption, ExternImportOptionJIT,
-  AOTDataHeap, AOTDataHeapInvalid, AOTHeapStaticInit, ArrayCast, MixedChain,
+  AOTDataHeap, AOTDataHeapInvalid, AOTHeapStaticInit, ArrayCast, MixedChain, TopStatements,
   NativeSourceMap, FileDiff, PersonalMenu
 };
 

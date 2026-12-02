@@ -5,9 +5,15 @@ EXTERN gr,rev_bits_table
 SECTION .text
 BITS 64
 
-%macro GR_UPDATE_LINE64 2
-%1:
+GrUpdateLine64:
+	XOR	EAX,EAX
+	JMP	GrUpdateLineCommon
+GrUpdateLine64FlushCache:
+	MOV	EAX,1
+GrUpdateLineCommon:
+	PUSH	RBP
 	PUSH	RBX
+	MOV	EBP,EAX
 	TEST	RDX,RDX
 	JZ	.done
 	MOV	R11,RDI
@@ -21,11 +27,11 @@ BITS 64
 
 .next:
 	LODSQ
-%if !%2
+	TEST	EBP,EBP
+	JNZ	.write
 	CMP	QWORD [RDI],RAX
 	JE	.advance
-%endif
-	MOV	QWORD [RDI],RAX
+.write:	MOV	QWORD [RDI],RAX
 %rep 8
 	XLATB
 	ROR	RAX,8
@@ -42,30 +48,25 @@ BITS 64
 	MOV	QWORD [R10],RSI
 .done:
 	POP	RBX
+	POP	RBP
 	RET
-%endmacro
 
-GR_UPDATE_LINE64 GrUpdateLine64,0
-GR_UPDATE_LINE64 GrUpdateLine64FlushCache,1
-
-%macro GR_PACK_PLANE 2
-	XOR	EDX,EDX
-%assign __pixel 7
-%rep 7
-	BT	RAX,__pixel*8+%1
-	ADC	RDX,0
-	SHL	RDX,1
-%assign __pixel __pixel-1
-%endrep
-	BT	RAX,%1
-	ADC	RDX,0
-	MOV	BYTE [%2],DL
+; Gather the low bit of each pixel byte into bits 0 through 7 of one plane.
+%macro GR_PACK_PLANE 1
+	MOV	RDX,RAX
+	AND	RDX,R11
+	IMUL	RDX,RBP
+	SHR	RDX,56
+	MOV	BYTE [%1],DL
 %endmacro
 
 DCBlotColor4:
 	TEST	RCX,RCX
 	JZ	.done
 	PUSH	RBX
+	PUSH	RBP
+	MOV	R11,0x0101010101010101
+	MOV	RBP,0x0102040810204080
 	MOV	RBX,RDX
 	LEA	R8,[RDI+RCX]
 	LEA	R9,[R8+RCX]
@@ -76,10 +77,13 @@ DCBlotColor4:
 	CMP	RAX,RDX
 	JE	.advance
 	MOV	QWORD [RBX],RAX
-	GR_PACK_PLANE 0,RDI
-	GR_PACK_PLANE 1,R8
-	GR_PACK_PLANE 2,R9
-	GR_PACK_PLANE 3,R10
+	GR_PACK_PLANE RDI
+	SHR	RAX,1
+	GR_PACK_PLANE R8
+	SHR	RAX,1
+	GR_PACK_PLANE R9
+	SHR	RAX,1
+	GR_PACK_PLANE R10
 .advance:
 	ADD	RBX,8
 	INC	RDI
@@ -88,6 +92,7 @@ DCBlotColor4:
 	INC	R10
 	DEC	RCX
 	JNZ	.next
+	POP	RBP
 	POP	RBX
 .done:
 	RET

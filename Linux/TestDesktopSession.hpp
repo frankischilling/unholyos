@@ -5,12 +5,14 @@
 inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
 {
   vm.ResetDeadline(150s);
+  const bool stock_terminal = reference && !reference_dictionary && initial_prompt == "T:/Home>" &&
+      (desktop == CDesktopTest::None || desktop == CDesktopTest::TopStatements ||
+       desktop == CDesktopTest::MultiProc || desktop == CDesktopTest::DocUndo ||
+       desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile);
   if (reference) {
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
-    const bool use_dvd_prompt=desktop==CDesktopTest::None ||
-        desktop==CDesktopTest::DocClipboard || desktop==CDesktopTest::RevFile;
-    if (use_dvd_prompt && !reference_dictionary && initial_prompt=="T:/Home>") {
+    if (stock_terminal) {
       AnswerReferenceDVD(vm, dir);
     } else {
       const bool startup_prompt = desktop == CDesktopTest::SpriteCode ||
@@ -28,7 +30,7 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
                   desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
                   desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
                   desktop == CDesktopTest::DocMacro || desktop == CDesktopTest::DocFind ||
-                  desktop == CDesktopTest::DocUndo || desktop == CDesktopTest::DocRenumAsm
+                  desktop == CDesktopTest::DocRenumAsm
               ? 25s : 12s);
       if (startup_prompt) {
         // The install prompt can open behind the other terminal.
@@ -82,8 +84,7 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
   if (!reference_dictionary)
     prompt = initial_prompt;
   wait_text(initial_prompt);
-  if (reference && desktop == CDesktopTest::None && !reference_dictionary &&
-      initial_prompt == "T:/Home>") {
+  if (stock_terminal) {
     // HomeSys calls ACInit after sending Once to the first terminal.
     cmd("while(!Bt(&sys_run_level,RLf_AUTO_COMPLETE))Yield;TaskWait(adam_task);"
         "WinToTop;\"Stock terminal %s\\n\",\"ready\";");
@@ -867,7 +868,8 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
                       desktop == CDesktopTest::AOTDataHeapInvalid ||
                       desktop == CDesktopTest::AOTHeapStaticInit ||
                       desktop == CDesktopTest::ArrayCast ||
-                      desktop == CDesktopTest::MixedChain))) {
+                      desktop == CDesktopTest::MixedChain ||
+                      desktop == CDesktopTest::TopStatements))) {
     cmd("CBlkDev *db=BlkDevNextFreeSlot('A',BDT_RAM);");
     cmd("db->max_blk=131071;");
     cmd(R"("DB %X\n",BlkDevAdd(db,I64_MIN,FALSE,TRUE);)");

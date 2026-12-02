@@ -33,28 +33,64 @@
 #include "TestInputDevices.hpp"
 #include "TestBootCases.hpp"
 #include "TestBootUsage.hpp"
-#include "TestDocToTXT.hpp"
+#include "TestTextProgram.hpp"
 #include "TestDocPlainToggle.hpp"
 #include "TestDocRunKey.hpp"
 #include "TestFileDiff.hpp"
 #include "TestStockOnce.hpp"
+#include "TestWindowDrag.hpp"
 
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if (argc==5 && (mode=="--window-drag" || mode=="--window-drag-reference"))
+    return TestWindowDrag(argv[2],argv[3],fs::absolute(argv[4]),mode.ends_with("-reference"));
   if (IsSpriteDrawingMode(mode))
     return TestSpriteDrawing(argc, argv, mode.ends_with("-reference"));
-  if (argc == 5 && (mode == "--digital-logic" || mode == "--digital-logic-reference" ||
-                    mode == "--distro-boot" || mode == "--distro-hd-boot" ||
-                   mode == "--distro-boot-reference"))
+  if (argc == 5 &&
+      (mode == "--digital-logic" || mode == "--digital-logic-reference" ||
+       mode == "--raindrops" || mode == "--raindrops-reference" ||
+       mode == "--mass-spring" || mode == "--mass-spring-reference" ||
+       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
+       mode == "--distro-boot-reference"))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),
-                           mode == "--distro-hd-boot", mode.ends_with("-reference"),
-                           mode.starts_with("--digital-logic"));
+                          mode == "--distro-hd-boot",
+                          mode.ends_with("-reference"), mode);
   if ((argc==4 || argc==5) && (mode=="--file-diff" || mode=="--file-diff-reference"))
     return TestFileDiff(argc,argv,mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-to-txt" || mode == "--doc-to-txt-reference"))
-    return TestDocToTXT(argc, argv, mode.ends_with("-reference"));
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           {"doc-to-txt",
+                            "/DocToTXTProbe.HC",
+                            "",
+                            "DTX ",
+                            "DTX done",
+                            "DTX done FF\n",
+                            {},
+                            true});
+  if ((argc == 4 || argc == 5) &&
+      (mode == "--opaque-blot" || mode == "--opaque-blot-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           {"blot",
+                            "/BlotWordProbe.HC",
+                            "",
+                            "Opaque blot errors",
+                            "Opaque blot errors",
+                            "Opaque blot errors 0\n",
+                            {},
+                            true});
+  if ((argc == 4 || argc == 5) &&
+      (mode == "--rect" || mode == "--rect-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           {"rect",
+                            "/RectProbe.HC",
+                            "",
+                            "Rectangle errors",
+                            "Rectangle errors",
+                            "Rectangle errors 0\n",
+                            {},
+                            true});
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-plain-toggle" || mode == "--doc-plain-toggle-reference"))
     return TestDocPlainToggle(argc, argv, mode.ends_with("-reference"));
@@ -190,8 +226,8 @@ int main(int argc, char **argv)
       if (!reference) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/MultiProcProbe.HC",
                               "MultiProcProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Demo/MultiCore/Lock.HC", "Lock.HC",
-                              "Demo/MultiCore");
+        for (const char *demo : {"Lock.HC", "Interrupts.HC"})
+          VerifyHostModuleMedia(argv[3], fs::path("Demo/MultiCore") / demo, demo, "Demo/MultiCore");
       }
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
                   reference, false, {}, count.c_str());
@@ -410,6 +446,7 @@ int main(int argc, char **argv)
       } else if (!reference && raw_vga) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/RawVGAProbe.HC",
                               "RawVGAProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/VGAPlanes.HC", "VGAPlanes.HC");
       } else if (!reference && raw_reports) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/RawReportProbe.HC",
                               "RawReportProbe.HC");
@@ -905,6 +942,7 @@ int main(int argc, char **argv)
        mode == "--aot-data-heap" || mode == "--aot-data-heap-reference" ||
        mode == "--aot-heap-static-init" || mode == "--aot-heap-static-init-reference" ||
        mode == "--array-cast" || mode == "--array-cast-reference" ||
+       mode == "--top-statements" || mode == "--top-statements-reference" ||
        mode == "--mixed-chain" || mode == "--mixed-chain-reference" ||
        mode == "--compiler-warning" || mode == "--compiler-warning-reference" ||
        mode == "--compiler-parser-warning" || mode == "--compiler-parser-warning-reference"))

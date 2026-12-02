@@ -29,5 +29,10 @@ inline void CCharacterGraphicsTest::RunDocUndo()
     enter_setup(R"(ExeFile("::/DocUndoProbe.HC");)");
     wait_text("Doc undo 1F");
   }
-  std::cout << "Alt-Backspace restored the document cursor and undo count\n";
+  if (reference)
+    upload("Linux/Fixtures/DocPage.HC",true);
+  else
+    enter_setup(R"(ExeFile("::/DocPage.HC");)");
+  wait_text("Doc page 7FF");
+  std::cout << "Document paging, selection and undo passed\n";
 }

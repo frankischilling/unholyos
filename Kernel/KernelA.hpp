@@ -1054,7 +1054,8 @@ struct CHashGlblVar
 
 constexpr uint16_t CF_EXTERN = 1, CF_INTERNAL_TYPE = 1 << 1,
                    FF_INTERNAL = 1 << 12;
-constexpr uint16_t FF_ARGPOP = 1 << 10, FF_NOARGPOP = 1 << 11,
+constexpr uint16_t FF_INTERRUPT = 1 << 8, FF_HASERRCODE = 1 << 9,
+                   FF_ARGPOP = 1 << 10, FF_NOARGPOP = 1 << 11,
                    FF__EXTERN = 1 << 13, FF_DOT_DOT_DOT = 1 << 14,
                    FF_RET1 = 1 << 15;
 constexpr uint16_t MLF_DFT_AVAILABLE = 1, MLF_LASTCLASS = 2,
@@ -1584,6 +1585,7 @@ static_assert(sizeof(CFifoU8) == 32 && sizeof(CFifoI64) == 32 &&
 static_assert(sizeof(CKbdStateGlbls) == 130 &&
               offsetof(CKbdStateGlbls, fifo) == 40 &&
               offsetof(CKbdStateGlbls, down_bitmap) == 64 &&
+              offsetof(CKbdStateGlbls, down_bitmap2) == 96 &&
               offsetof(CKbdStateGlbls, irqs_working) == 129);
 
 constexpr uint64_t RWF_IN_DOLLAR = 1, RWF_LAST_DOLLAR = 2,
