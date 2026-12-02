@@ -119,9 +119,18 @@ extern "C" void WinZBufUpdateCpp()
   if (bytes>0)
     MemSet(gr.win_uncovered_bitmap,0,bytes<8192 ? bytes : 8192);
   gr.highest_uncovered = z - 1;
-  for (size_t i = 0; i < TEXT_ROWS * TEXT_COLS; i++) {
-    auto depth = gr.win_z_buf[i];
-    gr.win_uncovered_bitmap[depth >> 4] |= 1 << (depth & 15);
+  static_assert(TEXT_ROWS*TEXT_COLS%4==0);
+  uint64_t previous=0;
+  for (size_t i=0;i<TEXT_ROWS*TEXT_COLS;i+=4) {
+    uint64_t depths;
+    __builtin_memcpy(&depths,gr.win_z_buf+i,sizeof(depths));
+    // Adjacent groups of four cells often belong to the same window.
+    if (i && depths==previous) continue;
+    previous=depths;
+    for (unsigned j=0;j<4;j++,depths>>=16) {
+      const uint16_t depth=depths;
+      gr.win_uncovered_bitmap[depth>>4]|=1U<<(depth&15);
+    }
   }
   SetRFlags(flags);
 }

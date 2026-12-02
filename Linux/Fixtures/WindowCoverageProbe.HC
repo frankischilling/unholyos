@@ -58,6 +58,18 @@ U0 WindowCoverageProbe()
   if (gr.highest_uncovered || z[0]!=5 || z[TEXT_ROWS*TEXT_COLS-1]!=5 ||
       map(U8 *)[0]!=0x20 || map(U8 *)[1] || map(U8 *)[2] ||
       map(U8 *)[3]!=0xFF) errors++;
+  MemSet(map,0,8192);
+  MemSetU16(z,0xFFFF,TEXT_ROWS*TEXT_COLS);
+  MemSetU16(z,0,8);
+  for (i=8;i<16;i+=4) {
+    z[i]=3; z[i+1]=16; z[i+2]=17; z[i+3]=33;
+  }
+  z[TEXT_ROWS*TEXT_COLS-1]=0xFFFE;
+  WinZBufUpdate;
+  if (map[0]!=9 || map[1]!=3 || map[2]!=2 || map[4095]!=0xC000)
+    errors++;
+  for (i=3;i<4095;i++)
+    if (map[i]) errors++;
   for (i=0;i<n;i++) tasks[i]->display_flags=display[i];
   if (pending) Bts(&sys_semas[SEMA_UPDATE_WIN_Z_BUF],0);
   gr.highest_uncovered=old_highest;

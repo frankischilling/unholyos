@@ -1342,9 +1342,11 @@ every visible window retain their previous depth, as in
 covers those cells on the next update. HolyC can inspect and modify
 `gr.highest_uncovered` and `gr.win_uncovered_bitmap`. The C++ clear is
 bounded by the bitmap's 8,192 bytes when the highest depth reaches 65,535.
-`Linux/Fixtures/WindowCoverageProbe.HC` checks which rows and bitmap bytes
-survive an update with all windows hidden. It also checks clipping for the
-top window and a covered window.
+The scan reads four 16-bit depths at once. If the next four repeat the same
+pattern, their visibility bits are already set. `WindowCoverageProbe.HC`
+checks the resulting bitmap for repeated groups, four distinct depths,
+and depths 0, 65,534 and 65,535. It also checks which bytes are cleared
+and how the top and covered windows clip pixels.
 
 The distribution includes Terry A. Davis's original
 `Demo/Graphics/WinZBuf.HC` (blob `f2a2ba1203c2586e7b9db697d13199d3cbba929c`).
