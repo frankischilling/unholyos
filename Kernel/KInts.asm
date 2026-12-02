@@ -1,7 +1,8 @@
 GLOBAL IntNop,IntWake,IntSpurious,IRQ_TIMER,INT_FAULT,IntDivZero,IntMPCrash
 EXTERN dev,IntCore0TimerHndlr,Fault2,TASK_CONTEXT_SAVE,TASK_CONTEXT_RESTORE
-EXTERN RESTORE_SETH_TASK_IF_READY,IRQKbdCpp,IRQMsHardCpp,ThrowHC
-GLOBAL IRQKbd,IRQMsHard
+EXTERN SYS_IDLE_PT,RESTORE_SETH_TASK_IF_READY,IRQKbdCpp,IRQMsHardCpp,ThrowHC
+GLOBAL IRQKbd,IRQMsHard,IntEntryGetHC,IntEntrySetHC
+EXTERN IntEntryGet,IntEntrySet
 
 %include "Kernel/KernelA.inc"
 
@@ -10,6 +11,9 @@ GLOBAL IRQKbd,IRQMsHard
 
 SECTION .text
 BITS 64
+
+HOLYC_CPP IntEntryGetHC,IntEntryGet,1
+HOLYC_CPP IntEntrySetHC,IntEntrySet,4
 
 IntNop:
 	PUSH	RAX
@@ -58,7 +62,12 @@ IRQ_TIMER:
 	MOV	DWORD [RAX+RDX],0
 .restore:
 	CMP	RSI,[GS:CCPU_IDLE_TASK]
+	JNE	.resume
+	; A trap handler can acknowledge its IRQ and take a timer on the idle stack.
+	LEA	RAX,[REL SYS_IDLE_PT]
+	CMP	[RSI+CTask_RIP],RAX
 	JE	RESTORE_SETH_TASK_IF_READY
+.resume:
 	JMP	TASK_CONTEXT_RESTORE
 
 %macro IRQ_PS2 2

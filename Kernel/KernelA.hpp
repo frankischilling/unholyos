@@ -1052,7 +1052,8 @@ struct CHashGlblVar
 
 constexpr uint16_t CF_EXTERN = 1, CF_INTERNAL_TYPE = 1 << 1,
                    FF_INTERNAL = 1 << 12;
-constexpr uint16_t FF_ARGPOP = 1 << 10, FF_NOARGPOP = 1 << 11,
+constexpr uint16_t FF_INTERRUPT = 1 << 8, FF_HASERRCODE = 1 << 9,
+                   FF_ARGPOP = 1 << 10, FF_NOARGPOP = 1 << 11,
                    FF__EXTERN = 1 << 13, FF_DOT_DOT_DOT = 1 << 14,
                    FF_RET1 = 1 << 15;
 constexpr uint16_t MLF_DFT_AVAILABLE = 1, MLF_LASTCLASS = 2,

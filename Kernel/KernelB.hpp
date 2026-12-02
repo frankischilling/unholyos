@@ -131,8 +131,9 @@ extern "C" uint64_t F64SinBits(uint64_t value);
 extern "C" uint64_t F64CosBits(uint64_t value);
 extern "C" uint64_t F64ArgBits(uint64_t x, uint64_t y);
 extern "C" int64_t F64CompareBits(uint64_t n1, uint64_t n2);
-void IntEntrySet(unsigned irq, void (*handler)(), uint16_t type = 0xE,
-                 uint16_t dpl = 0);
+extern "C" uint8_t *IntEntryGet(int64_t irq);
+extern "C" uint8_t *IntEntrySet(int64_t irq, void (*handler)(), int64_t type = 0xE,
+                                int64_t dpl = 0);
 uint64_t GetTSC();
 extern CKbdStateGlbls kbd;
 extern CTextGlbls text;
@@ -194,7 +195,7 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
 bool Core0TaskInit();
 void Core0StartMP();
 extern "C" void CPUId(uint32_t rax,CRAXRBCRCXRDX *res);
-void MPInt(uint8_t num, unsigned cpu_num);
+extern "C" void MPInt(uint8_t num, int64_t cpu_num);
 extern "C" int64_t JobResGetCpp(CJob *rqst);
 extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
                            int64_t flags, int64_t job_code, const char *aux_str,

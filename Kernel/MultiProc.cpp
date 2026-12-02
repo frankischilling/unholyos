@@ -34,14 +34,19 @@ static bool MPIntReady()
   return false;
 }
 
-void MPInt(uint8_t num, unsigned cpu_num)
+extern "C" void MPInt(uint8_t num, int64_t cpu_num)
 {
+  if (cpu_num < 0 || cpu_num >= __atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE)) {
+    if (SYS_RUN_LEVEL & RLF_MP)
+      RaiseHolyC(0x65726F43746C754DULL); // MultCore
+    return;
+  }
   auto rflags = GetRFlags();
   asm volatile("cli" : : : "memory");
-  if (MPIntReady()) {
-    LAPIC(LAPIC_ICR_HIGH) = uint32_t(dev.mp_apic_ids[cpu_num]) << 24;
-    LAPIC(LAPIC_ICR_LOW) = 0x4000 | num;
-  }
+  while (LAPIC(LAPIC_ICR_LOW) & 0x1000)
+    asm volatile("pause");
+  LAPIC(LAPIC_ICR_HIGH) = uint32_t(dev.mp_apic_ids[cpu_num]) << 24;
+  LAPIC(LAPIC_ICR_LOW) = 0x4000 | num;
   SetRFlags(rflags);
 }
 

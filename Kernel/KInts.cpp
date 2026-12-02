@@ -5,20 +5,29 @@ constexpr uint16_t IDTET_IRQ = 0xE, GDT_CS64_SELECTOR = 0x40;
 
 extern "C" void IntNop();
 
-void IntEntrySet(unsigned irq, void (*handler)(), uint16_t type,
-                 uint16_t dpl)
+extern "C" uint8_t *IntEntryGet(int64_t irq)
+{
+  const auto &entry = dev.idt[irq];
+  return reinterpret_cast<uint8_t *>(uintptr_t(entry.offset_hi)<<32 |
+                                     uintptr_t(entry.offset_mid)<<16 | entry.offset_lo);
+}
+
+extern "C" uint8_t *IntEntrySet(int64_t irq, void (*handler)(), int64_t type,
+                                int64_t dpl)
 {
   uintptr_t addr = reinterpret_cast<uintptr_t>(handler);
   uint64_t flags;
   asm volatile("pushfq; popq %0; cli" : "=r"(flags) : : "memory");
+  auto *res = IntEntryGet(irq);
   auto &entry = dev.idt[irq];
   entry.offset_lo = addr;
   entry.selector = GDT_CS64_SELECTOR;
-  entry.attributes = 0x8000 | (type << 8) | (dpl << 13);
+  entry.attributes = 0x8000 + (uint64_t(type) << 8) + (uint64_t(dpl) << 13);
   entry.offset_mid = addr >> 16;
   entry.offset_hi = addr >> 32;
   entry.reserved = 0;
   asm volatile("pushq %0; popfq" : : "r"(flags) : "cc", "memory");
+  return res;
 }
 
 bool IntInit1()
@@ -28,7 +37,7 @@ bool IntInit1()
   constexpr uint16_t bytes = IDT_ENTRIES * sizeof(CIdtEntry);
   if (!cpu) {
     dev.idt =
-        reinterpret_cast<CIdtEntry *>(MAlloc(bytes, adam_task->data_heap));
+        reinterpret_cast<CIdtEntry *>(CAlloc(bytes, adam_task->data_heap));
     if (!dev.idt)
       return false;
     for (unsigned i = 0; i < IDT_ENTRIES; i++)
