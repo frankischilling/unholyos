@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Adam/Gr/GrGlbls.hpp"
+#include "TestRainDrops.hpp"
 
 static void VerifyDigitalLogic(CCharacterGraphicsTest &test)
 {
@@ -43,9 +44,13 @@ static void VerifyDigitalLogic(CCharacterGraphicsTest &test)
 }
 
 static int TestDistroBoot(const char *qemu, const fs::path &media,
-                          const fs::path &dir, bool hard_drive, bool reference, bool digital_logic)
+                          const fs::path &dir, bool hard_drive, bool reference,
+                          std::string_view mode)
 {
   try {
+    if (mode == "--raindrops")
+      VerifyHostModuleMedia(media, "Demo/Games/RainDrops.HC", "RainDrops.HC",
+                            "Demo/Games");
     fs::create_directories(dir);
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
                 hard_drive ? media : fs::path{}, false, reference);
@@ -74,8 +79,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
             "Invalid distribution graphics text layer");
       test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
     }
-    if (digital_logic) {
-      VerifyDigitalLogic(test);
+    if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops")) {
+      if (mode.starts_with("--raindrops"))
+        VerifyRainDrops(test);
+      else
+        VerifyDigitalLogic(test);
       vm.Quit();
       return 0;
     }

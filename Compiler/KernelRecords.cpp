@@ -420,16 +420,16 @@ static bool CmpDocCallback(CHashTable *table, const char *name,
   return true;
 }
 
-struct CDocWidgetMember
+struct CKernelMember
 {
   const char *name;
   CHashClass *type;
-  size_t offset,count;
-  const char *format;
+  size_t offset,count=0;
+  const char *format=nullptr;
 };
 
 template <size_t N>
-static bool CmpDocWidgetMembers(CHashClass &cls,const CDocWidgetMember (&fields)[N])
+static bool CmpKernelMembers(CHashClass &cls,const CKernelMember (&fields)[N])
 {
   auto *heap=CurrentTask()->data_heap;
   for (const auto &field : fields) {
@@ -487,7 +487,7 @@ static bool CmpDocWidgetWizData(CHashTable *table)
     auto *cls=CmpKernelClass(table,form.name,sizeof(CEdFileLink));
     if (!cls)
       return false;
-    const CDocWidgetMember fields[]{
+    const CKernelMember fields[]{
       {"tag",u8,offsetof(CEdFileLink,tag),512,tag},
       {"file",u8,offsetof(CEdFileLink,file),512,form.file},
       {"book",i64,offsetof(CEdFileLink,book),0,form.book},
@@ -498,7 +498,7 @@ static bool CmpDocWidgetWizData(CHashTable *table)
       {"quote",boolean,offsetof(CEdFileLink,quote),0,quote},
       {"hide",boolean,offsetof(CEdFileLink,hide),0,form.hide},
     };
-    if (!CmpDocWidgetMembers(*cls,fields))
+    if (!CmpKernelMembers(*cls,fields))
       return false;
   }
   auto *text=CmpKernelClass(table,"CEdText",sizeof(CEdText));
@@ -522,7 +522,7 @@ static bool CmpDocWidgetWizData(CHashTable *table)
       !macro || !button || !check || !list || !hex || !number || !string ||
       !bin || !macro_sprite || !menu_sprite)
     return false;
-  const CDocWidgetMember text_fields[]{
+  const CKernelMember text_fields[]{
     {"tag",u8,offsetof(CEdText,tag),512,tag},
     {"left_x",boolean,offsetof(CEdText,left_x),0,"$CB,\"Left X\"$\n"},
     {"center_x",boolean,offsetof(CEdText,center_x),0,"$CB,\"Center X\"$\n"},
@@ -539,28 +539,28 @@ static bool CmpDocWidgetWizData(CHashTable *table)
     {"define_str",u8,offsetof(CEdText,define_str),512,"$DA-P,A=\"Define Str                :%s\"$\n"},
     {"html_link",u8,offsetof(CEdText,html_link),512,"$DA-P,A=\"Html Link                 :%s\"$\n"},
   };
-  const CDocWidgetMember song_fields[]{
+  const CKernelMember song_fields[]{
     {"tag",u8,offsetof(CEdSong,tag),512,tag},
     {"song",u8,offsetof(CEdSong,song),512,"$DA-P,A=\"Song          :%s\"$\n"},
   };
-  const CDocWidgetMember html_fields[]{
+  const CKernelMember html_fields[]{
     {"tag",u8,offsetof(CEdHtmlCode,tag),512,"$DA-P,A=\"Html Code:%s\"$\n"},
   };
-  const CDocWidgetMember tree_fields[]{
+  const CKernelMember tree_fields[]{
     {"tag",u8,offsetof(CEdTree,tag),512,tag},
     {"indent",i64,offsetof(CEdTree,indent),0,"$DA,A=\"Indention:%d\"$\n"},
     {"collapsed",boolean,offsetof(CEdTree,collapsed),0,"$CB,\"Collapsed\"$\n"},
   };
   constexpr char setting[]="$DA-P,A=\"Setting Val:%s\"$\n";
-  const CDocWidgetMember page_fields[]{
+  const CKernelMember page_fields[]{
     {"val",u8,offsetof(CEdPageSetting1,val),512,setting},
     {"winrel",boolean,offsetof(CEdPageSetting1,winrel),0,nullptr},
   };
-  const CDocWidgetMember page_win_fields[]{
+  const CKernelMember page_win_fields[]{
     page_fields[0],
     {"winrel",boolean,offsetof(CEdPageSetting1,winrel),0,"$CB,\"Win Relative\"$\n"},
   };
-  const CDocWidgetMember cursor_fields[]{
+  const CKernelMember cursor_fields[]{
     {"left_exp",u8,offsetof(CEdCursorMovement,left_exp),512,"$DA-P,A=\"X Expression (LE):%s\"$\n"},
     {"right_exp",u8,offsetof(CEdCursorMovement,right_exp),512,"$DA-P,A=\"Y Expression (RE):%s\"$\n"},
     {"left_x",boolean,offsetof(CEdCursorMovement,left_x),0,"$CB,\"Left   X \"$\n"},
@@ -573,7 +573,7 @@ static bool CmpDocWidgetWizData(CHashTable *table)
     {"page_rel",boolean,offsetof(CEdCursorMovement,page_rel),0,"$CB,\"Page Rel Y\"$\n"},
     {"quote",boolean,offsetof(CEdCursorMovement,quote),0,"$CB,\"Quote\"$\n"},
   };
-  const CDocWidgetMember macro_fields[]{
+  const CKernelMember macro_fields[]{
     {"tag",u8,offsetof(CEdMacroMenu,tag),512,"$DA-P,A=\"Tag Text                  :%s\"$\n"},
     {"left_macro",u8,offsetof(CEdMacroMenu,left_macro),512,"$DA-P,A=\"Left Click Macro          :%s\"$\n"},
     {"left_exp",u8,offsetof(CEdMacroMenu,left_exp),512,"$DA-P,A=\"Left Click Expression     :%s\"$\n"},
@@ -591,7 +591,7 @@ static bool CmpDocWidgetWizData(CHashTable *table)
     {"shift_x",u8,offsetof(CEdMacroMenu,shift_x),512,"$DA-P,A=\"X Offset Expression       :%s\"$\n"},
     {"shift_y",u8,offsetof(CEdMacroMenu,shift_y),512,"$DA-P,A=\"Y Offset Expression       :%s\"$\n"},
   };
-  const CDocWidgetMember button_fields[]{
+  const CKernelMember button_fields[]{
     {"tag",u8,offsetof(CEdBttn,tag),512,tag},
     {"popup",boolean,offsetof(CEdBttn,popup),0,popup},
     {"left_x",boolean,offsetof(CEdBttn,left_x),0,"$CB,\"Left X \"$\n"},
@@ -606,25 +606,25 @@ static bool CmpDocWidgetWizData(CHashTable *table)
   };
   constexpr char refresh[]="$CB,\"Refresh Data\"$\n";
   constexpr char int_size[]="$LS,D=\"ST_INT_SIZE_TYPES\"$\n";
-  const CDocWidgetMember check_fields[]{
+  const CKernelMember check_fields[]{
     {"tag",u8,offsetof(CEdCheckBox,tag),512,tag},
     {"refresh",boolean,offsetof(CEdCheckBox,refresh),0,refresh},
     {"type",i64,offsetof(CEdCheckBox,type),0,int_size},
   };
-  const CDocWidgetMember list_fields[]{
+  const CKernelMember list_fields[]{
     {"tag",u8,offsetof(CEdLst,tag),512,"$DA-P,A=\"Dft Sel    :%s\"$\n"},
     {"define_str",u8,offsetof(CEdLst,define_str),512,"$DA-P,A=\"Define Str    :%s\"$\n"},
     {"refresh",boolean,offsetof(CEdLst,refresh),0,refresh},
     {"type",i64,offsetof(CEdLst,type),0,int_size},
   };
-  const CDocWidgetMember hex_fields[]{
+  const CKernelMember hex_fields[]{
     {"cnt",i64,offsetof(CEdHexEd,cnt),0,"$DA,A=\"Count:%d\"$\n"},
     {"cols",i64,offsetof(CEdHexEd,cols),0,"$DA,A=\"Columns:%d\"$\n"},
     {"zero",boolean,offsetof(CEdHexEd,zero),0,"$CB,\"Zero Based\"$\n"},
     {"refresh",boolean,offsetof(CEdHexEd,refresh),0,refresh},
   };
   constexpr char update[]="$CB,\"Update Data\"$\n";
-  const CDocWidgetMember number_fields[]{
+  const CKernelMember number_fields[]{
     {"fmt_str",u8,offsetof(CEdDataNum,fmt_str),512,"$DA-P,A=\"Format Str:%s\"$\n"},
     {"len",i64,offsetof(CEdDataNum,len),0,nullptr},
     {"term",boolean,offsetof(CEdDataNum,term),0,"$CB,\"Form Field Terminator\"$\n"},
@@ -632,7 +632,7 @@ static bool CmpDocWidgetWizData(CHashTable *table)
     {"refresh",boolean,offsetof(CEdDataNum,refresh),0,refresh},
     {"update",boolean,offsetof(CEdDataNum,update),0,update},
   };
-  const CDocWidgetMember string_fields[]{
+  const CKernelMember string_fields[]{
     number_fields[0],
     {"len",i64,offsetof(CEdDataNum,len),0,"$DA,A=\"Length:%d\"$\n"},
     {"term",boolean,offsetof(CEdDataNum,term),0,"$CB,\"Zero Terminator\"$\n"},
@@ -640,44 +640,44 @@ static bool CmpDocWidgetWizData(CHashTable *table)
     number_fields[4],
     number_fields[5],
   };
-  const CDocWidgetMember bin_fields[]{
+  const CKernelMember bin_fields[]{
     {"tag",u8,offsetof(CEdBin,tag),512,tag},
     {"bin_num",i64,offsetof(CEdBin,bin_num),0,"$DA,A=\"Bin Num:%d\"$\n"},
     {"bin_ptr_link_file",u8,offsetof(CEdBin,bin_ptr_link_file),512,"$DA-P,A=\"File:%s\"$\n"},
     {"bin_ptr_link_bin_num",i64,offsetof(CEdBin,bin_ptr_link_bin_num),0,"$DA,A=\"File Bin Num:%d\"$\n"},
     {"bin_ptr_link_tag",u8,offsetof(CEdBin,bin_ptr_link_tag),512,"$DA-P,A=\"File Bin Tag:%s\"$\n"},
   };
-  const CDocWidgetMember macro_sprite_fields[]{
+  const CKernelMember macro_sprite_fields[]{
     {"tag",u8,offsetof(CEdMacroSprite,tag),512,"$DA-P,A=\"Tag Text       :%s\"$\n"},
     {"exp",u8,offsetof(CEdMacroSprite,exp),512,"$DA-P,A=\"Macro          :%s\"$\n"},
     {"escape",boolean,offsetof(CEdMacroSprite,escape),0,"$CB,\"Escape\"$\n"},
     {"popup",boolean,offsetof(CEdMacroSprite,popup),0,popup},
     {"is_in_str",boolean,offsetof(CEdMacroSprite,is_in_str),0,"$CB,\"InStr\"$\n"},
   };
-  const CDocWidgetMember menu_sprite_fields[]{
+  const CKernelMember menu_sprite_fields[]{
     macro_sprite_fields[0],
     {"exp",u8,offsetof(CEdMacroSprite,exp),512,"$DA-P,A=\"Expression     :%s\"$\n"},
     macro_sprite_fields[2],
     {"popup",boolean,offsetof(CEdMacroSprite,popup),0,nullptr},
     {"is_in_str",boolean,offsetof(CEdMacroSprite,is_in_str),0,nullptr},
   };
-  return CmpDocWidgetMembers(*text,text_fields) &&
-         CmpDocWidgetMembers(*song,song_fields) &&
-         CmpDocWidgetMembers(*html_code,html_fields) &&
-         CmpDocWidgetMembers(*tree,tree_fields) &&
-         CmpDocWidgetMembers(*page,page_fields) &&
-         CmpDocWidgetMembers(*page_win,page_win_fields) &&
-         CmpDocWidgetMembers(*cursor,cursor_fields) &&
-         CmpDocWidgetMembers(*macro,macro_fields) &&
-         CmpDocWidgetMembers(*button,button_fields) &&
-         CmpDocWidgetMembers(*check,check_fields) &&
-         CmpDocWidgetMembers(*list,list_fields) &&
-         CmpDocWidgetMembers(*hex,hex_fields) &&
-         CmpDocWidgetMembers(*number,number_fields) &&
-         CmpDocWidgetMembers(*string,string_fields) &&
-         CmpDocWidgetMembers(*bin,bin_fields) &&
-         CmpDocWidgetMembers(*macro_sprite,macro_sprite_fields) &&
-         CmpDocWidgetMembers(*menu_sprite,menu_sprite_fields);
+  return CmpKernelMembers(*text,text_fields) &&
+         CmpKernelMembers(*song,song_fields) &&
+         CmpKernelMembers(*html_code,html_fields) &&
+         CmpKernelMembers(*tree,tree_fields) &&
+         CmpKernelMembers(*page,page_fields) &&
+         CmpKernelMembers(*page_win,page_win_fields) &&
+         CmpKernelMembers(*cursor,cursor_fields) &&
+         CmpKernelMembers(*macro,macro_fields) &&
+         CmpKernelMembers(*button,button_fields) &&
+         CmpKernelMembers(*check,check_fields) &&
+         CmpKernelMembers(*list,list_fields) &&
+         CmpKernelMembers(*hex,hex_fields) &&
+         CmpKernelMembers(*number,number_fields) &&
+         CmpKernelMembers(*string,string_fields) &&
+         CmpKernelMembers(*bin,bin_fields) &&
+         CmpKernelMembers(*macro_sprite,macro_sprite_fields) &&
+         CmpKernelMembers(*menu_sprite,menu_sprite_fields);
 }
 
 static bool CmpDocData(CHashTable *table, CHashClass &task)
@@ -1595,33 +1595,28 @@ static bool CmpKbdData(CHashTable *table)
   auto *cls = CmpKernelClass(table, "CKbdStateGlbls", sizeof(CKbdStateGlbls));
   if (!cls)
     return false;
-  auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
+  auto *u32 = FindType("U32", table);
   auto *boolean = FindType("Bool", table);
-  const struct {
-    const char *name;
-    CHashClass *type;
-    size_t offset;
-  } members[]{
+  const CKernelMember members[]{
       {"scan_code", i64, offsetof(CKbdStateGlbls, scan_code)},
-      {"last_down_scan_code", i64, offsetof(CKbdStateGlbls, last_down_scan_code)},
+      {"last_down_scan_code", i64,
+       offsetof(CKbdStateGlbls, last_down_scan_code)},
       {"cnt", i64, offsetof(CKbdStateGlbls, cnt)},
       {"timestamp", i64, offsetof(CKbdStateGlbls, timestamp)},
       {"new_key_timestamp", i64, offsetof(CKbdStateGlbls, new_key_timestamp)},
       {"fifo", FindType("CFifoU8", table) + 1, offsetof(CKbdStateGlbls, fifo)},
-      {"fifo2", FindType("CFifoU8", table) + 1, offsetof(CKbdStateGlbls, fifo2)},
-      {"scan_code_fifo", FindType("CFifoI64", table) + 1, offsetof(CKbdStateGlbls, scan_code_fifo)},
+      {"fifo2", FindType("CFifoU8", table) + 1,
+       offsetof(CKbdStateGlbls, fifo2)},
+      {"scan_code_fifo", FindType("CFifoI64", table) + 1,
+       offsetof(CKbdStateGlbls, scan_code_fifo)},
+      {"down_bitmap", u32, offsetof(CKbdStateGlbls, down_bitmap), 8},
+      {"down_bitmap2", u32, offsetof(CKbdStateGlbls, down_bitmap2), 8},
       {"rst", boolean, offsetof(CKbdStateGlbls, rst)},
       {"irqs_working", boolean, offsetof(CKbdStateGlbls, irqs_working)},
   };
-  for (const auto &member : members) {
-    auto *name = StrNew(member.name, heap);
-    if (!name || !MemberAdd(*cls, name, *member.type, member.offset)) {
-      Free(name);
-      return false;
-    }
-  }
-  return CmpKernelGlobal(table, "kbd", cls, &kbd);
+  return CmpKernelMembers(*cls, members) &&
+         CmpKernelGlobal(table, "kbd", cls, &kbd);
 }
 
 static bool CmpSemaData(CHashTable *table)
