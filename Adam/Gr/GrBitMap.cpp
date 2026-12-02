@@ -228,6 +228,56 @@ static void GrBlotOpaque(CDC &dc, const CGrClip &c, const CDC &img)
   }
 }
 
+static bool GrBlotSeparateBodies(const CDC &dc, const CDC &img)
+{
+  const auto dst=reinterpret_cast<uintptr_t>(dc.body);
+  const auto src=reinterpret_cast<uintptr_t>(img.body);
+  return dst<src ? src-dst>=uint64_t(dc.width_internal)*dc.height
+                 : dst-src>=uint64_t(img.width_internal)*img.height;
+}
+
+static void GrBlotTransparent(CDC &dc, const CGrClip &c, const CDC &img)
+{
+  constexpr uint64_t low=0x7F7F7F7F7F7F7F7F, high=~low;
+  const bool mono=dc.color.c0.rop==ROPB_MONO;
+  const bool xor_pixels=dc.color.c0.rop==ROPB_XOR;
+  const bool clip_window=(dc.flags&(DCF_SCRN_BITMAP|DCF_ON_TOP))==DCF_SCRN_BITMAP;
+  const uint8_t color=dc.color.c0.color;
+  const uint64_t color8=uint64_t(color)*0x0101010101010101;
+  const auto left=c.x+c.w1, right=c.x+c.w2;
+  for (int64_t j=c.h1;j<c.h2;j++) {
+    const auto row=c.y+j;
+    const auto *src=img.body+j*img.width_internal+c.w1;
+    auto *dst=dc.body+row*dc.width_internal+left;
+    for (auto x=left;x<right;) {
+      auto n=8-(x&7);
+      if (right-x<n) n=right-x;
+      if (!clip_window || GrPixelVisible(&dc,x,row,false)) {
+        if (n==8) {
+          uint64_t ink;
+          __builtin_memcpy(&ink,src,8);
+          const uint64_t active=mono ? ink : ~ink;
+          // Test each byte for nonzero without a carry between bytes.
+          const uint64_t bits=(((active&low)+low)|active)&high;
+          const uint64_t paint=(bits>>7)*255;
+          if (paint)
+            GrWriteEdge(dst,mono ? color8 : ink,~paint,xor_pixels);
+        } else {
+          for (int64_t i=0;i<n;i++) {
+            if (mono ? src[i]!=0 : src[i]!=TRANSPARENT) {
+              if (xor_pixels) dst[i]^=src[i];
+              else dst[i]=mono ? color : src[i];
+            }
+          }
+        }
+      }
+      src+=n;
+      dst+=n;
+      x+=n;
+    }
+  }
+}
+
 extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img)
 {
   if (!dc)
@@ -247,6 +297,11 @@ extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img)
       (color.rop == ROPB_EQU || color.rop == ROPB_MONO ||
        color.rop == ROPB_XOR)) {
     GrBlotOpaque(*dc, c, *img);
+  } else if ((color.rop==ROPB_EQU || color.rop==ROPB_MONO || color.rop==ROPB_XOR) &&
+             !(dc->flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) &&
+             !(dc->color.c1.rop&ROPBF_PROBABILITY_DITHER) &&
+             GrBlotSeparateBodies(*dc,*img)) {
+    GrBlotTransparent(*dc,c,*img);
   } else {
     for (int64_t j = c.h1; j < c.h2; j++) {
       const auto *src = img->body + j * img->width_internal + c.w1;

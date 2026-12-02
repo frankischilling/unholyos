@@ -1,3 +1,82 @@
+I64 TransparentBlotProbe()
+{
+  CDC *img=DCNew(32,3),*dc=DCNew(29,4),*covered=DCNew(29,10);
+  CTask *task=CAlloc(sizeof(CTask));
+  I64 op,w,x,col,i,y,expected,sample,errors=0;
+  I64 saved_z[4];
+  U8 copy[32];
+  for (i=0;i<96;i++) {
+    sample=(i*17)&255;
+    if (i%11==0) sample=TRANSPARENT;
+    if (i%13==0) sample=0;
+    img->body[i]=sample;
+  }
+  for (op=0;op<3;op++) {
+    dc->color=ROP_EQU;
+    if (op==1) dc->color=ROP_XOR;
+    if (op==2) dc->color=ROP_MONO|BLUE;
+    for (w=1;w<=31;w++) {
+      img->width=w;
+      for (x=-9;x<=9;x++) {
+        DCFill(dc,0x53);
+        GrBlot(dc,x,1,img);
+        for (y=0;y<4;y++)
+          for (col=0;col<32;col++) {
+            expected=0x53;
+            i=col-x;
+            if (y && col<dc->width && 0<=i<w) {
+              sample=img->body[(y-1)*32+i];
+              if (op==2) {
+                if (sample) expected=BLUE;
+              } else if (sample!=TRANSPARENT) {
+                if (op==1) expected^=sample;
+                else expected=sample;
+              }
+            }
+            if (dc->body[y*32+col]!=expected) errors++;
+          }
+      }
+    }
+  }
+  dc->color=ROP_EQU;
+  for (x=-9;x<=9;x++) {
+    for (i=0;i<32;i++) copy[i]=dc->body[i]=img->body[i];
+    for (i=MaxI64(0,x);i<MinI64(dc->width,dc->width+x);i++)
+      if (copy[i-x]!=TRANSPARENT) copy[i]=copy[i-x];
+    GrBlot(dc,x,0,dc);
+    for (i=0;i<32;i++) if (dc->body[i]!=copy[i]) errors++;
+  }
+  img->width=32;
+  covered->win_task=task;
+  task->pix_right=28;
+  task->pix_bottom=9;
+  task->win_z_num=1;
+  covered->flags|=DCF_SCRN_BITMAP;
+  covered->flags&=~DCF_ON_TOP;
+  covered->color=ROP_EQU;
+  DCFill(covered,0x53);
+  for (i=0;i<4;i++) {
+    saved_z[i]=gr.win_z_buf[i];
+    gr.win_z_buf[i]=1+(i&1);
+  }
+  GrBlot(covered,-3,2,img);
+  for (i=0;i<4;i++) gr.win_z_buf[i]=saved_z[i];
+  for (y=2;y<5;y++)
+    for (col=0;col<32;col++) {
+      expected=0x53;
+      if (col<29 && !((col/8)&1)) {
+        sample=img->body[(y-2)*32+col+3];
+        if (sample!=TRANSPARENT) expected=sample;
+      }
+      if (covered->body[y*32+col]!=expected) errors++;
+    }
+  DCDel(covered);
+  DCDel(dc);
+  DCDel(img);
+  Free(task);
+  return errors;
+}
+
 U0 BlotWordProbe()
 {
   CDC *img=DCNew(32,3),*dc=DCNew(29,4);
@@ -97,6 +176,7 @@ U0 BlotWordProbe()
   img->width=32;
   DCDel(img);
   DCDel(dc);
+  "Transparent blot errors %d\n",TransparentBlotProbe;
   "Opaque blot errors %d\n",errors;
 }
 BlotWordProbe;
