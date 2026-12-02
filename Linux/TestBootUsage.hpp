@@ -151,6 +151,7 @@ static void PrintBootUsage(const char *program)
             << "       " << program
             << " --music-precision[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-to-txt[-reference] qemu image.iso [capture-dir]\n"
+            << " --rect[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-plain-toggle[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-run-key[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-song[-reference] qemu image.iso [capture-dir]\n"

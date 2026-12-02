@@ -880,13 +880,27 @@ blits, and filled rectangles. `GrAsm.asm` reads the text-cell window
 depth buffer. The bootstrap gives Adam the full screen and initializes
 the depth buffer to zero until the window manager owns it.
 
-The blit and rectangle loops work on bytes in the padded bitmap. Opaque
-blits read a word's source pixels before writing the corresponding
+Opaque blits read a word's source pixels before writing the corresponding
 destination pixels, including when the two contexts share storage.
+`GrRect` uses the eight-pixel color and mask tables from
+`Adam/Gr/GrGlbls.HC`. It checks window depth once per cell and masks
+partial words at either edge. Collision counting reads individual pixels
+and ignores window depth, as in `Adam/Gr/GrBitMap.HC`.
 The unclipped plot tests depth. Clipped 2D drawing bypasses that depth
 test. Probability dithering uses the task RNG from `Kernel/KMathB.cpp`.
 The HolyC adapters extend narrow RNG returns through RAX. `Line` shares
 the same walker with the typed HolyC callback adapter.
+
+`make test-boot-graphics` runs `RectProbe.HC` at the guest prompt.
+The probe checks the pixels and return count across word boundaries,
+padding, alternating window depths, a custom color table entry, and
+the task's RNG state after a probability-dithered fill. Run the same
+file on the stock DVD with
+`build/Linux/TestBoot --rect-reference qemu-system-x86_64 TOS_Distro.ISO build/rect-stock`.
+With QEMU 8.2.2, PC, one qemu64 CPU and 512 MiB, both guests printed
+`Rectangle errors 0`. In one run of 32 offscreen 638-by-478 dithered XOR
+fills, the old pixel loop took 928,369 µs. The word loop took 15,234 µs
+and TempleOS took 16,222 µs. The probe times the drawing calls in the guest.
 
 ## Processor intrinsics
 
