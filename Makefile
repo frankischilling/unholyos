@@ -432,7 +432,7 @@ CMP_PROBES := $(addprefix Linux/Fixtures/,CmpProbeRunner.HC CmpProbe.PRJ CmpProb
 	ScreenProbe.HC FontTextProbe.HC PromptProbe.HC DateOffsetProbe.HC CursorProbe.HC CursorExcept.HC Grid.HC FunctionPtrProbe.HC VariadicProbe.HC VariadicPtrProbe.HC DocFrame.HC DocButton.HC DocCallback.HC TryProbe.HC Exceptions.HC DirectoryProbe.HC DirContextProbe.HC FileStreamProbe.HC FileCopyProbe.HC FileOperationsProbe.HC DocBinLinkProbe.HC SpriteProbe.HC MemberMetaProbe.HC LastClassProbe.HC)
 GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC Demo/Graphics/Doodle.HC \
 	Demo/Graphics/Symmetry.HC Demo/Graphics/CommonAncestor.HC Demo/Graphics/Shading.HC Demo/Graphics/ScrnCapture.HC Demo/Graphics/BSpline.HC \
-	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
+	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC Demo/Graphics/WinZBuf.HC $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
 DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
 GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC Demo/Games/MassSpring.HC
 APP_FILES := Apps/Logic/Load.HC Apps/Logic/Logic.HC Apps/Logic/Run.HC \
@@ -599,7 +599,7 @@ $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-BOOT_TEST_HEADERS := Linux/TestWindowDrag.hpp Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp Linux/TestStockOnce.hpp Linux/TestDocPlainToggle.hpp Linux/TestDocRunKey.hpp \
+BOOT_TEST_HEADERS := Linux/TestWindowDrag.hpp Linux/TestWinZBuf.hpp Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp Linux/TestStockOnce.hpp Linux/TestDocPlainToggle.hpp Linux/TestDocRunKey.hpp \
 	Linux/TestBootHeap.hpp Linux/TestBootClasses.hpp Linux/TestBootDocs.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestTextProgram.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestFileManager.hpp Linux/TestGuestPrograms.hpp Linux/TestSpriteDrawing.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
@@ -1168,8 +1168,9 @@ test-master-boot-install: $(MHD_TEST_ISO) $(HDD_TEST_IMAGE) $(BOOT_TEST)
 
 test: test-hard-drive-boot test-partition-boot-install test-master-boot-install
 
-$(CHARACTER_GRAPHICS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(GAME_DEMOS) $(CHARACTER_GRAPHICS_PROBE) Linux/Fixtures/RectProbe.HC Linux/Fixtures/BlotWordProbe.HC
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CHARACTER_GRAPHICS_PROBE) --file Linux/Fixtures/RectProbe.HC --file Linux/Fixtures/BlotWordProbe.HC \
+WORD_GRAPHICS_PROBES := Linux/Fixtures/RectProbe.HC Linux/Fixtures/BlotWordProbe.HC Linux/Fixtures/WindowCoverageProbe.HC
+$(CHARACTER_GRAPHICS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(GAME_DEMOS) $(CHARACTER_GRAPHICS_PROBE) $(WORD_GRAPHICS_PROBES)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CHARACTER_GRAPHICS_PROBE) $(foreach probe,$(WORD_GRAPHICS_PROBES),--file $(probe)) \
 		$(foreach demo,$(GAME_DEMOS),--file-at $(demo) $(demo))
 
 TEST_MODULES := $(MODULE_PROBE) $(MODULE_CALLER) $(RUNTIME_PROBE) $(FILE_READ_PROBE) \
@@ -1916,11 +1917,11 @@ run: $(ISO)
 test-digital-logic: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --digital-logic "$(QEMU)" $(ISO) $(BUILD)/digital-logic
 
-.PHONY: test-raindrops test-mass-spring
-test-raindrops test-mass-spring: test-%: $(ISO) $(BOOT_TEST)
+.PHONY: test-raindrops test-mass-spring test-window-zbuf
+test-raindrops test-mass-spring test-window-zbuf: test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*
 
-test: test-digital-logic test-raindrops test-mass-spring
+test: test-digital-logic test-raindrops test-mass-spring test-window-zbuf
 
 .PHONY: test-distro-boot
 test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
@@ -1969,6 +1970,7 @@ test-boot-graphics: $(CHARACTER_GRAPHICS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --character-graphics "$(QEMU)" $<
 	$(BOOT_TEST) --rect "$(QEMU)" $<
 	$(BOOT_TEST) --opaque-blot "$(QEMU)" $<
+	$(BOOT_TEST) --window-coverage "$(QEMU)" $<
 
 test-boot-music: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --music "$(QEMU)" $<

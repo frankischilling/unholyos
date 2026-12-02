@@ -92,8 +92,7 @@ static void WinZBufFill(CTask *task)
   auto l = clamp(uint64_t(task->win_left) - border, 0, TEXT_COLS - 1);
   auto r = clamp(uint64_t(task->win_right) + border, l, TEXT_COLS - 1);
   for (int64_t y = t; y <= b; y++)
-    for (int64_t x = l; x <= r; x++)
-      gr.win_z_buf[y * TEXT_COLS + x] = task->win_z_num;
+    MemSetU16(gr.win_z_buf+y*TEXT_COLS+l,task->win_z_num,r-l+1);
 }
 
 extern "C" void WinZBufUpdateCpp()
@@ -105,7 +104,6 @@ extern "C" void WinZBufUpdateCpp()
   __atomic_fetch_and(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, ~uint64_t{1},
                      __ATOMIC_RELAXED);
   uint32_t z = 1;
-  MemSet(gr.win_z_buf, 0, TEXT_COLS * TEXT_ROWS * sizeof(uint16_t));
   auto *task = sys_winmgr_task;
   do {
     if (!TaskValidateCpp(task))
@@ -117,12 +115,22 @@ extern "C" void WinZBufUpdateCpp()
     task = task->next_task;
   } while (task != sys_winmgr_task && z < 0x10000);
 
-  MemSet(gr.win_uncovered_bitmap, 0,
-         (gr.highest_uncovered / 16 + 1) * sizeof(uint16_t));
+  const int64_t bytes=(int64_t(uint64_t(gr.highest_uncovered)+7)>>3)+1;
+  if (bytes>0)
+    MemSet(gr.win_uncovered_bitmap,0,bytes<8192 ? bytes : 8192);
   gr.highest_uncovered = z - 1;
-  for (size_t i = 0; i < TEXT_ROWS * TEXT_COLS; i++) {
-    auto depth = gr.win_z_buf[i];
-    gr.win_uncovered_bitmap[depth >> 4] |= 1 << (depth & 15);
+  static_assert(TEXT_ROWS*TEXT_COLS%4==0);
+  uint64_t previous=0;
+  for (size_t i=0;i<TEXT_ROWS*TEXT_COLS;i+=4) {
+    uint64_t depths;
+    __builtin_memcpy(&depths,gr.win_z_buf+i,sizeof(depths));
+    // Adjacent groups of four cells often belong to the same window.
+    if (i && depths==previous) continue;
+    previous=depths;
+    for (unsigned j=0;j<4;j++,depths>>=16) {
+      const uint16_t depth=depths;
+      gr.win_uncovered_bitmap[depth>>4]|=1U<<(depth&15);
+    }
   }
   SetRFlags(flags);
 }

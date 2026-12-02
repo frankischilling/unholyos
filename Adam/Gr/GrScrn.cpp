@@ -391,8 +391,7 @@ static void GrUpdateTasks()
       break;
     auto z = task->win_z_num;
     if ((task->display_flags & DISPLAYF_SHOW) &&
-        (!gr.highest_uncovered ||
-         (gr.win_uncovered_bitmap[z >> 4] & (1 << (z & 15)))))
+        (gr.win_uncovered_bitmap[z >> 4] & (1 << (z & 15))))
       GrUpdateTaskWin(task);
     if (!TaskValidateCpp(task))
       break;
