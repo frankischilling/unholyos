@@ -1189,7 +1189,11 @@ coordinates by the old speed divided by the new speed.
 in `Kernel/KernelA.HH` to the native compiler.
 
 `DCBlotColor4` in `Adam/Gr/GrAsm.asm` caches eight indexed pixels at a
-time and packs their low four bits into VGA planes. The screen update
+time and packs their low four bits into VGA planes. For each plane the
+native routine masks one bit per pixel byte and uses a multiplication
+to gather the bits in source order. The two scanline entry points share
+one loop so the kernel and its test configurations fit below the DVD
+loader at `0x96600`. The screen update
 can zoom those planes before copying them to VGA. In
 `Adam/Gr/GrScrn.HC::GrUpdateVGAGraphics`, TempleOS writes changed words
 one plane at a time. The native screen update groups planes that need the
