@@ -1320,6 +1320,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
     Check(reference && !text_probes.empty(),
           "A module transfer needs a reference text probe");
     vm.ResetDeadline(300s);
+    if (std::string_view(text_probes.front().name) == "dev-info-source")
+      cmd(R"(DirMk("B:/Adam");)");
     cmd("CBlkDev *hmdrive=Let2BlkDev('B',FALSE);");
     cmd("I64 hmcluster=0,hmsize=0;U8 *hmfile,*hmpath;Bool hmready;");
     for (const auto &module : module_files) {

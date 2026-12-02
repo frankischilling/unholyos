@@ -587,12 +587,13 @@ int main(int argc, char **argv)
                                 probe.source + 1);
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
       vm.Connect();
-      const CModuleFile report_file{"Linux/Fixtures/DevInfoProbe.HC", "DevInfoProbe.HC",
-                                    "dev-info-probe"};
+      const CModuleFile report_files[]{
+          {"Adam/DevInfo.HC", "Adam/DevInfo.HC", "dev-info-source"},
+          {"Linux/Fixtures/DevInfoProbe.HC", "DevInfoProbe.HC", "dev-info-probe"}};
       DriveCharacterGraphics(vm, dir, reference ? "" : vm.Boot(dir / "serial.log"),
                              reference, false, false, false, false, false,
                              false, false, false, probes,
-                             reference && source_report ? std::span(&report_file, 1) :
+                             reference && source_report ? std::span(report_files) :
                                                           std::span<const CModuleFile>{});
       vm.Quit();
       if (argc == 4)

@@ -349,6 +349,7 @@ struct CCharacterGraphicsTest
         case '\\': key("backslash"); break;
         case '|': key("shift-backslash"); break;
         case '%': key("shift-5"); break;
+        case '!': key("shift-1"); break;
         case '<': key("shift-comma"); break;
         case '>': key("shift-dot"); break;
         case '[': key("bracket_left"); break;

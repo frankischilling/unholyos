@@ -5933,7 +5933,8 @@ DVD ships the pinned `Misc/PCIDevices.DD` at its compressed path.
 `test-dev-info` boots a second VM to compile the original
 `Adam/DevInfo.HC` from the DVD. `DevInfoSource.HC` checks that all three
 report functions acquired new addresses before it runs the same ten output
-checks. To repeat that compilation on the stock TempleOS DVD, run
+checks. On the stock DVD, the driver copies the pinned 5,457-byte source
+to the RAM drive and checks every byte after reading it back. Run
 `build/Linux/TestBoot --dev-info-source-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO build/dev-info-source-reference`.
 Both guests printed the following lines on the 512 MiB PC.
 

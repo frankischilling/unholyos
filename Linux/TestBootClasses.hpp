@@ -49,6 +49,9 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CHashClass",
                                        "CHashFun",
                                        "CMemE820",
+                                       "CPCIDev",
+                                       "CMemRange",
+                                       "CDevGlbls",
                                        "CJob",
                                        "CJobCtrl",
                                        "CDoc",
@@ -168,7 +171,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(views) + std::size(records);
-  static_assert(class_count == 176);
+  static_assert(class_count == 179);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -286,6 +289,12 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == sizeof(CBpt), "Startup CBpt record has the wrong size");
           if (name == "CSema")
             Check(block[8] == sizeof(CSema), "Startup CSema record has the wrong size");
+          if (name == "CPCIDev")
+            Check(block[8] == sizeof(CPCIDev), "Startup CPCIDev record has the wrong size");
+          if (name == "CMemRange")
+            Check(block[8] == sizeof(CMemRange), "Startup CMemRange record has the wrong size");
+          if (name == "CDevGlbls")
+            Check(block[8] == sizeof(CDevGlbls), "Startup CDevGlbls record has the wrong size");
           if (name == "CSoundEffectFrame")
             Check(block[8] == 14,
                   "Startup CSoundEffectFrame record has the wrong size");

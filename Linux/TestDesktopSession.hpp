@@ -80,6 +80,15 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
   if (!reference_dictionary)
     prompt = initial_prompt;
   wait_text(initial_prompt);
+  if (reference && desktop == CDesktopTest::None && !reference_dictionary &&
+      initial_prompt == "T:/Home>") {
+    // HomeSys calls ACInit after sending Once to the first terminal.
+    cmd("while(!Bt(&sys_run_level,RLf_AUTO_COMPLETE))Yield;TaskWait(adam_task);"
+        "WinToTop;\"Stock terminal %s\\n\",\"ready\";");
+    wait([&](const Cells &cells) {
+      return visible(cells).find("Stock terminal ready") != std::string::npos;
+    }, "The stock terminal did not regain focus after ACInit", 1800);
+  }
 }
 
 inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)

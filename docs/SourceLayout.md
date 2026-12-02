@@ -3835,7 +3835,7 @@ utility is commented out in the reference.
 
 The distribution also carries Terry A. Davis's original `Adam/DevInfo.HC`
 from TempleOS commit `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
-Its SHA-256 is `56c7584e6f74e4a3f419bd07222db4c31872696d20b83d153b4053bd1eb6820b`.
+Its 5,457 bytes have SHA-256 `362aff99e1e7513bf7113e7cb482a9e0d7e334762a680babdd54e92e47d39052`.
 Including it in a terminal compiles the two lookup functions and the three
 public reports. The compiler describes `CPCIDev`, `CMemRange` and
 `CDevGlbls` at their kernel offsets. Both padding fields in `CPCIDev`
