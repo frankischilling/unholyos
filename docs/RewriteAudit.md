@@ -3,16 +3,16 @@
 Source reference: TempleOS `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
 This inventory is a path comparison, not an implementation percentage. It
 counts tracked `.HC` and `.HH` files in the reference, then checks for the
-same path or the same basename with a `.cpp`, `.hpp` or `.asm` extension
+same path or the same basename with a `.cpp`, `.hpp`, `.asm` or `.mk` extension
 in UnholyOS. It includes include-only and project-organization files.
 
 | Directory | Reference files | Corresponding paths | Missing paths |
 | --- | ---: | ---: | ---: |
-| `Kernel` | 76 | 69 | 7 |
+| `Kernel` | 76 | 72 | 4 |
 | `Compiler` | 33 | 33 | 0 |
 | `Adam` | 132 | 111 | 21 |
-| `Apps` | 71 | 6 | 65 |
-| `Demo` | 203 | 35 | 168 |
+| `Apps` | 71 | 11 | 60 |
+| `Demo` | 203 | 36 | 167 |
 
 A corresponding path can contain a partial translation. Counts do not
 establish that a file builds or that an original program runs. Asset,
@@ -49,10 +49,14 @@ part of the full rewrite.
   boot profiles in [KernelConfiguration.md](KernelConfiguration.md) cover
   default and alternate values, separate data heaps, and text-mode gating.
   The original interactive configuration, complete drive discovery, and text
-  desktop remain outstanding. `Kernel/BlkDev/MakeBlkDev.HC`,
-  `Kernel/Mem/MakeMem.HC`, `Kernel/SerialDev/MakeSerialDev.HC`,
-  `Kernel/KEnd.HC` and `Kernel/KernelC.HH` still need their project and
-  declaration responsibilities integrated without duplicating existing code.
+  desktop remain outstanding. The host build mirrors the three kernel
+  source groups in `Kernel/BlkDev/MakeBlkDev.mk`,
+  `Kernel/Mem/MakeMem.mk` and `Kernel/SerialDev/MakeSerialDev.mk`.
+  These lists preserve the existing UnholyOS object order.
+  The pinned `Kernel/Kernel.PRJ` includes `KMain.HC`. The alternate
+  `KEnd.HC` also defines `KMain` and sits outside that project.
+  `Kernel/KernelC.HH` still needs its declaration responsibilities
+  integrated.
 - Review existing scheduler, interrupt, device, memory and exception
   routines against the reference. Single-CPU boot and selected device
   tests do not establish SMP, driver or scheduling parity.
