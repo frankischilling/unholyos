@@ -882,6 +882,14 @@ the depth buffer to zero until the window manager owns it.
 
 Opaque blits read a word's source pixels before writing the corresponding
 destination pixels, including when the two contexts share storage.
+The EQU, MONO and XOR paths in `GrBlot` use the clipping masks in
+`gr.to_8_bits`. The MONO path applies `gr.to_8_colors` to each word.
+`Adam/Gr/GrBitMap.HC:GrBlot` combines adjacent machine words even at
+the edge of the source allocation. The C++ edge load supplies zero for
+bytes beyond the bitmap. The default masks discard those bytes. A caller
+that changes the masks can observe this difference.
+`BlotWordProbe.HC` checks clipped offsets, edge masks, window coverage
+and overlapping source and destination pixels in the guest.
 `GrRect` uses the eight-pixel color and mask tables from
 `Adam/Gr/GrGlbls.HC`. It checks window depth once per cell and masks
 partial words at either edge. Collision counting reads individual pixels
@@ -1184,6 +1192,13 @@ previous visibility state. The compiler also exposes the task's
 window width and height used by the original `CharDemo.HC` and
 `Maze.HC`. These demos run their own HolyC code and draw callbacks;
 the host driver supplies keyboard and mouse input, not game logic.
+The distribution includes Terry A. Davis's original `Demo/Games/RainDrops.HC`
+from the pinned TempleOS tree (blob `10ba418ea351faa1c09370de433d3fdf54a4bff1`).
+Its draw callback tests the two gates through the `U32 down_bitmap[8]`
+field in `CKbdStateGlbls` and copies the frame with an opaque `GrBlot`.
+`make test-raindrops` holds and releases each gate key, restarts the game,
+samples moving drops and checks the HolyC prompt after exit. The same
+driver accepts the stock DVD with `--raindrops-reference`.
 The bootstrap puts its first status line in
 `gr.text_base`. `GrUpdateScrn` calls `gr.fp_final_scrn_update` on an
 on-top alias of the composite. `WinFinalUpdate` invokes `DrawMs` before

@@ -47,12 +47,14 @@ int main(int argc, char **argv)
     return TestWindowDrag(argv[2],argv[3],fs::absolute(argv[4]),mode.ends_with("-reference"));
   if (IsSpriteDrawingMode(mode))
     return TestSpriteDrawing(argc, argv, mode.ends_with("-reference"));
-  if (argc == 5 && (mode == "--digital-logic" || mode == "--digital-logic-reference" ||
-                    mode == "--distro-boot" || mode == "--distro-hd-boot" ||
-                   mode == "--distro-boot-reference"))
+  if (argc == 5 &&
+      (mode == "--digital-logic" || mode == "--digital-logic-reference" ||
+       mode == "--raindrops" || mode == "--raindrops-reference" ||
+       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
+       mode == "--distro-boot-reference"))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),
-                           mode == "--distro-hd-boot", mode.ends_with("-reference"),
-                           mode.starts_with("--digital-logic"));
+                          mode == "--distro-hd-boot",
+                          mode.ends_with("-reference"), mode);
   if ((argc==4 || argc==5) && (mode=="--file-diff" || mode=="--file-diff-reference"))
     return TestFileDiff(argc,argv,mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&
@@ -64,6 +66,17 @@ int main(int argc, char **argv)
                             "DTX ",
                             "DTX done",
                             "DTX done FF\n",
+                            {},
+                            true});
+  if ((argc == 4 || argc == 5) &&
+      (mode == "--opaque-blot" || mode == "--opaque-blot-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           {"blot",
+                            "/BlotWordProbe.HC",
+                            "",
+                            "Opaque blot errors",
+                            "Opaque blot errors",
+                            "Opaque blot errors 0\n",
                             {},
                             true});
   if ((argc == 4 || argc == 5) &&

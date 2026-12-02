@@ -1583,6 +1583,7 @@ static_assert(sizeof(CFifoU8) == 32 && sizeof(CFifoI64) == 32 &&
 static_assert(sizeof(CKbdStateGlbls) == 130 &&
               offsetof(CKbdStateGlbls, fifo) == 40 &&
               offsetof(CKbdStateGlbls, down_bitmap) == 64 &&
+              offsetof(CKbdStateGlbls, down_bitmap2) == 96 &&
               offsetof(CKbdStateGlbls, irqs_working) == 129);
 
 constexpr uint64_t RWF_IN_DOLLAR = 1, RWF_LAST_DOLLAR = 2,
