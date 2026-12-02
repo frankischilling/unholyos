@@ -78,9 +78,9 @@ int main(int argc, char **argv)
                            {"blot",
                             "/BlotWordProbe.HC",
                             "",
+                            "Transparent blot errors",
                             "Opaque blot errors",
-                            "Opaque blot errors",
-                            "Opaque blot errors 0\n",
+                            "Transparent blot errors 0\nOpaque blot errors 0\n",
                             {},
                             true});
   if ((argc == 4 || argc == 5) &&

@@ -904,6 +904,17 @@ bytes beyond the bitmap. The default masks discard those bytes. A caller
 that changes the masks can observe this difference.
 `BlotWordProbe.HC` checks clipped offsets, edge masks, window coverage
 and overlapping source and destination pixels in the guest.
+
+`GrBlot` also handles transparent EQU, MONO and XOR eight pixels at a
+time when the device contexts have separate bodies and the plot has no
+per-pixel side effects. A transparent EQU or XOR byte leaves the
+destination alone. A MONO byte selects the foreground color when it is
+nonzero. The renderer checks window depth once per character cell, as in
+`Adam/Gr/GrBitMap.HC::GrBlot`. Overlapping buffers, nearest-point
+tracking, extent recording and probability dithering use the original
+pixel order. The probe covers clipping, overlapping writes, transparent
+colors and covered cells in both guests.
+
 `GrRect` uses the eight-pixel color and mask tables from
 `Adam/Gr/GrGlbls.HC`. It checks window depth once per cell and masks
 partial words at either edge. Collision counting reads individual pixels
