@@ -120,7 +120,7 @@ constexpr int64_t OPTF_WARN_UNUSED_VAR = 1 << 0x10,
                   OPTF_WARN_DUP_TYPES = 1 << 0x12,
                   OPTF_WARN_HEADER_MISMATCH = 1 << 0x13;
 constexpr int64_t OPTf_EXTERNS_TO_IMPORTS = 0x20, OPTf_NO_REG_VAR = 0x22;
-constexpr int64_t OPTf_GLBLS_ON_DATA_HEAP = 0x23;
+constexpr int64_t OPTf_GLBLS_ON_DATA_HEAP = 0x23, OPTf_NO_BUILTIN_CONST = 0x24;
 extern "C" uint64_t GetOptionCpp(int64_t num);
 char *CmdLinePmt();
 

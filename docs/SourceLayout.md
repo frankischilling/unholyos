@@ -3164,6 +3164,21 @@ the special RBP, R13, RSP and R12 cases. Typed loads sign- or zero-extend
 narrow integers, and ordinary stores write the destination width. Floating
 loads and stores retain the raw binary64 representation.
 
+`Compiler/BackLib.cpp::ICBuiltInFloatConst` selects the same x87 constant
+instructions as `Compiler/BackLib.HC`. `OPTf_NO_BUILTIN_CONST` keeps π and
+the logarithm constants at binary64. The expression emitter follows
+`CmpNoteFloatOp` and `ICFCvt` in `Compiler/BackFA.HC` for adjacent x87
+arithmetic, sine, cosine and square root in the paths it lowers. It
+uses `FISTTP` for an integer result and writes binary64 values at stores
+and call boundaries. It spills a live result when evaluating another
+operand may call guest code.
+
+The disc includes Terry A. Davis's original `Apps/GrModels` files. The
+QEMU test uses the original menus and default dimensions to generate
+the ball and the human model. The TempleOS disc produced a 59-vertex,
+128-triangle ball and a 112-vertex, 168-triangle human model. Both
+serialized meshes are checked byte for byte via their reference hashes.
+
 `BackC.cpp` consumes these annotations for direct frame loads, stores,
 compound assignments and increments. For a dynamic destination it captures
 the address before evaluating the right operand, then reads the current

@@ -1,5 +1,15 @@
 #include "CompilerB.hpp"
 
+uint8_t FltArithGroup(CICode op,bool reverse)
+{
+  switch (op) {
+    case IC_ADD: return 0;
+    case IC_MUL: return 1;
+    case IC_SUB: return reverse ? 5 : 4;
+    default:     return reverse ? 7 : 6; // FDIVR or FDIV
+  }
+}
+
 void FltBinary(CCodeOut &out, const CIntermediateCode &node,
                       CRawType left, CRawType right, unsigned stack_slots)
 {
@@ -76,8 +86,7 @@ void FltBinary(CCodeOut &out, const CIntermediateCode &node,
     return;
   } else {
     out.FloatMem(0xDD, 0, 1);
-    uint8_t math = op == IC_ADD ? 0 : op == IC_MUL ? 1 : op == IC_SUB ? 4 : 6;
-    out.FloatMem(0xDC, math, 0);
+    out.FloatMem(0xDC,FltArithGroup(op,false),0);
   }
   out.FloatMem(0xDD, 3, 1);
   out.Bytes(0x59, 0x58); // POP RCX / POP RAX
