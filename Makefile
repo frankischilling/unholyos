@@ -434,7 +434,7 @@ GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC Demo/Graphics/Doo
 	Demo/Graphics/Symmetry.HC Demo/Graphics/CommonAncestor.HC Demo/Graphics/Shading.HC Demo/Graphics/ScrnCapture.HC Demo/Graphics/BSpline.HC \
 	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
 DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
-GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC
+GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC Demo/Games/MassSpring.HC
 APP_FILES := Apps/Logic/Load.HC Apps/Logic/Logic.HC Apps/Logic/Run.HC \
 	Apps/TimeClock/Load.HC Apps/TimeClock/Install.HC Apps/TimeClock/TimeClk.HC
 CLASS_META_DEMO := Demo/ClassMeta.HC Demo/LastClass.HC
@@ -604,7 +604,7 @@ BOOT_TEST_HEADERS := Linux/TestWindowDrag.hpp Linux/TestBootMedia.hpp Linux/Test
 	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestTextProgram.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestFileManager.hpp Linux/TestGuestPrograms.hpp Linux/TestSpriteDrawing.hpp \
 	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestBootUsage.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
-BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp Linux/TestATAWrite.hpp Linux/TestFileDiff.hpp Linux/TestRainDrops.hpp
+BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp Linux/TestATAWrite.hpp Linux/TestFileDiff.hpp Linux/TestRainDrops.hpp Linux/TestMassSpring.hpp Adam/AMathODE.hpp
 
 $(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Linux/TestReferenceBoot.hpp Kernel/FontStd.cpp Adam/God/GodBible.hpp Adam/Gr/Gr.hpp Adam/Gr/GrGlbls.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
@@ -1916,11 +1916,11 @@ run: $(ISO)
 test-digital-logic: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --digital-logic "$(QEMU)" $(ISO) $(BUILD)/digital-logic
 
-.PHONY: test-raindrops
-test-raindrops: $(ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --raindrops "$(QEMU)" $(ISO) $(BUILD)/raindrops
+.PHONY: test-raindrops test-mass-spring
+test-raindrops test-mass-spring: test-%: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*
 
-test: test-digital-logic test-raindrops
+test: test-digital-logic test-raindrops test-mass-spring
 
 .PHONY: test-distro-boot
 test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)

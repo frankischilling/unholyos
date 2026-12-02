@@ -63,6 +63,7 @@ Demo/Games/Maze.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Games/CharDemo.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Games/TicTacToe.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Games/RainDrops.HC -text whitespace=-blank-at-eol,-blank-at-eof
+Demo/Games/MassSpring.HC -text
 Demo/Snd/OhGreat.HC -text whitespace=cr-at-eol,-blank-at-eol
 Linux/Fixtures/MemSetProbe.HC text eol=lf
 Demo/ExtChars.HC -text whitespace=cr-at-eol,-blank-at-eol

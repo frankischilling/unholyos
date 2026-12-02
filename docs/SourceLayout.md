@@ -3266,6 +3266,15 @@ and manages the worker tasks around its integration loop.
 
 The DVD image includes Terry A. Davis's original
 `Demo/Templates/ODE1.HC` and `Doc/ODE.DD` from the pinned tree.
+It also includes his unmodified `Demo/Games/MassSpring.HC`
+(blob `b0f31be728c007807330e42f388c53424e67be6b`).
+With `make test-mass-spring`, the guest receives two left clicks and a
+right-button drag. The test checks the spring's endpoints and rest
+length, reads the masses moving together and finds the red spring in
+the VGA image. Enter rebuilds empty queues and Escape restores the
+original draw callback. The same inputs run on the stock DVD with
+`build/Linux/TestBoot --mass-spring-reference qemu-system-x86_64 TOS_Distro.ISO build/mass-spring-stock`.
+
 The kernel C++ build uses `-Oz` to preserve the DVD loader's
 `0x96600` memory boundary. The separate compiler module keeps its
 existing optimization settings. In `Kernel/BlkDev/DskCFile.cpp`,
