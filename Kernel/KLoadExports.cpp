@@ -49,6 +49,7 @@ void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                  const uintptr_t *frame);
 void _BEQU(), _LBEQU(), _CALL(), _CLAMP_I64();
+void IntEntryGetHC(), IntEntrySetHC(), MPIntHC();
 void _CALL_IND(), _CALLEXTNUM(), _CALLEXTSTR(), _FAR_CALL32();
 void PCIReadU8HC(),PCIReadU16HC(),PCIReadU32HC();
 void PCIWriteU8HC(),PCIWriteU16HC(),PCIWriteU32HC(),PCIClassFindHC();
@@ -516,6 +517,9 @@ bool LoadKernel(CTask &task)
       {"_CALL_IND", reinterpret_cast<uintptr_t>(_CALL_IND)},
       {"SYS_EXTERN_TABLE", reinterpret_cast<uintptr_t>(&ext)},
       {"_CALLEXTNUM", reinterpret_cast<uintptr_t>(_CALLEXTNUM)},
+      {"MPInt", reinterpret_cast<uintptr_t>(MPIntHC)},
+      {"IntEntryGet", reinterpret_cast<uintptr_t>(IntEntryGetHC)},
+      {"IntEntrySet", reinterpret_cast<uintptr_t>(IntEntrySetHC)},
       {"_FAR_CALL32", reinterpret_cast<uintptr_t>(_FAR_CALL32)},
       {"FarCall32", reinterpret_cast<uintptr_t>(_FAR_CALL32)},
       {"PCIReadU8", reinterpret_cast<uintptr_t>(PCIReadU8HC)},

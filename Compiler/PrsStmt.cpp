@@ -1204,8 +1204,12 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
     auto keyword = Keyword(cc);
     if (keyword == KW_PUBLIC)
       visibility = HTF_PUBLIC;
+    else if (keyword == KW_INTERRUPT)
+      flags |= FF_INTERRUPT | FF_NOARGPOP;
+    else if (keyword == KW_HASERRCODE)
+      flags |= FF_HASERRCODE;
     else if (keyword == KW_ARGPOP || keyword == KW_NOARGPOP)
-      flags = keyword == KW_ARGPOP ? FF_ARGPOP : FF_NOARGPOP;
+      flags |= keyword == KW_ARGPOP ? FF_ARGPOP : FF_NOARGPOP;
     else
       break;
     Lex(cc);

@@ -638,8 +638,20 @@ smaller entries when the destinations fit.
 `Kernel/Sched.asm` follows `_YIELD` and `RESTORE_SETH_TASK_IF_READY` in
 `Kernel/Sched.HC`. `Kernel/Sched.cpp` maintains the runnable and child
 queues. `IRQ_TIMER` in `Kernel/KInts.asm` rechecks the queue when a tick
-interrupts the idle task. An interrupt on a running task restores that
-same task.
+wakes the idle task at `SYS_IDLE_PT`. A tick inside a trap handler on the
+idle stack resumes the handler. Terry A. Davis's `Kernel/KInts.HC` tests
+only the task pointer here. With the C++ sound routine, that test could
+discard a handler after `Snd` took the sound semaphore. A second handler
+then left the speaker on. The saved instruction pointer distinguishes the
+idle halt from an interrupted handler.
+
+`interrupt` and `haserrcode` follow the function flags in `Compiler/PrsStmt.HC`.
+The generated epilogue uses `IRETQ` and drops the CPU error word when present,
+as in `Compiler/OptPass789A.HC`. The handler saves the SysV caller-saved
+registers used by native calls, alongside HolyC's RBX and any registers
+allocated to locals. `IntEntryGet` and `IntEntrySet` follow `Kernel/KInts.HC`.
+`MPInt` follows `Kernel/MultiProc.HC`. The multicore test runs Terry A. Davis's
+unchanged `Demo/MultiCore/Interrupts.HC` and reads the note after each handler.
 
 `Spawn` and the task exit path in `Kernel/KTask.cpp` follow
 `Kernel/KTask.HC`. A new task starts with its HolyC data argument above

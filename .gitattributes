@@ -143,6 +143,7 @@ Linux/Fixtures/SwitchProbe.HC text eol=lf
 Linux/Fixtures/TopStmt.HC text eol=lf
 Linux/Fixtures/SwitchBuild.HC text eol=lf
 Compiler/OpCodes.DD -text whitespace=cr-at-eol,-blank-at-eol
+Linux/Fixtures/IrqFrame.HC text eol=lf
 Linux/Fixtures/OpcodeProbe.HC text eol=lf
 Linux/Fixtures/FixedAsm.HC text eol=lf
 Linux/Fixtures/FixedImage.HC text eol=lf
@@ -199,6 +200,7 @@ Linux/Fixtures/ScreenProbe.HC text eol=lf
 Linux/Fixtures/CaptureProbe.HC text eol=lf
 Demo/Graphics/ScrnCapture.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/MultiCore/Lock.HC -text whitespace=cr-at-eol,-blank-at-eol
+Demo/MultiCore/Interrupts.HC -text whitespace=cr-at-eol
 Demo/Templates/ODE1.HC -text whitespace=-blank-at-eol,-blank-at-eof
 Doc/ODE.DD -text
 Doc/FileUtils.DD -text whitespace=-blank-at-eol,-blank-at-eof

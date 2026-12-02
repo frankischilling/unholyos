@@ -80,4 +80,9 @@ BITS 32
 	HLT
 	JMP	.halt32
 
+BITS 64
+GLOBAL MPIntHC
+EXTERN MPInt
+HOLYC_CPP MPIntHC,MPInt,2
+
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

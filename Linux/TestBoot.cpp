@@ -190,8 +190,8 @@ int main(int argc, char **argv)
       if (!reference) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/MultiProcProbe.HC",
                               "MultiProcProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Demo/MultiCore/Lock.HC", "Lock.HC",
-                              "Demo/MultiCore");
+        for (const char *demo : {"Lock.HC", "Interrupts.HC"})
+          VerifyHostModuleMedia(argv[3], fs::path("Demo/MultiCore") / demo, demo, "Demo/MultiCore");
       }
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
                   reference, false, {}, count.c_str());

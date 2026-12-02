@@ -865,6 +865,11 @@ inline void CCharacterGraphicsTest::RunPrograms()
     Check(ode_screen.find("ODE checks 1FFF")!=std::string::npos,
           ("ODE probe failed\n"+ode_screen).c_str());
     std::cout << "ODE checks 1FFF\n";
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/IrqFrame.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/IrqFrame.HC");0;)hc");
+    wait_text("IRQ frame 37 1 1 1");
     if (count > 1) {
       cmd(R"hc(ExeFile2("::/Demo/MultiCore/Lock.HC");0;)hc");
       const std::string locked = "Correct Cnt:2000000 Actual Cnt:2000000";
@@ -878,6 +883,14 @@ inline void CCharacterGraphicsTest::RunPrograms()
                screen.find(locked, first + 1) != std::string::npos;
       }, "The original Lock.HC demo did not finish both tests", 4000);
       std::cout << "Original Lock.HC counted 0x2000000 locked increments\n";
+      cmd(R"hc(ExeFile2("::/Demo/MultiCore/Interrupts.HC");0;)hc");
+      cmd("I64 irq_on=IntEntryGet(I_USER)==&IntBeepOn;");
+      cmd(R"("IRQ entries %d %d\n",irq_on,IntEntryGet(I_USER+1)==&IntBeepOff;)");
+      wait_text("IRQ entries 1 1");
+      cmd(R"(MPInt(I_USER);Sleep(100);"IRQ sound %d\n",scrncast.ona;)");
+      wait_text("IRQ sound 34");
+      cmd(R"(MPInt(I_USER+1);Sleep(100);"IRQ quiet %d\n",scrncast.ona;)");
+      wait_text("IRQ quiet 0");
     }
     std::cout << "Verified Seth tasks, job results and timers with "
               << count << " configured CPUs\n";
