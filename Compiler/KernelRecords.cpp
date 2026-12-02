@@ -107,6 +107,9 @@ static bool CmpRuntimeData(CHashTable *table)
   return CmpKernelGlobal(table,"sys_pci_busses",FindType("U16",table),
                          reinterpret_cast<void *>(CmpSysExport("SYS_PCI_BUSES")),
                          0,nullptr,"SYS_PCI_BUSES") &&
+         CmpKernelGlobal(table,"sys_cache_line_width",i64,
+                         reinterpret_cast<void *>(CmpSysExport("SYS_CACHE_LINE_WIDTH")),
+                         0,nullptr,"SYS_CACHE_LINE_WIDTH") &&
          CmpKernelGlobal(table, "cnts", cls, &cnts) &&
          CmpKernelGlobal(table, "rev_bits_table", u8_ptr,
                          reinterpret_cast<void *>(CmpSysExport("rev_bits_table"))) &&
@@ -136,6 +139,7 @@ CHashClass *CmpKernelClass(CHashTable *table, const char *name, size_t size)
 
 static bool CmpMemberData(CHashTable *table)
 {
+  auto *regs=CmpKernelClass(table,"CRAXRBCRCXRDX",sizeof(CRAXRBCRCXRDX));
   auto *hash = CmpKernelClass(table, "CHash", sizeof(CHash));
   auto *generic = CmpKernelClass(table, "CHashGeneric", sizeof(CHashGeneric));
   auto *dbg_info = CmpKernelClass(table, "CDbgInfo", sizeof(CDbgInfo));
@@ -151,7 +155,7 @@ static bool CmpMemberData(CHashTable *table)
   auto *pci = CmpKernelClass(table, "CPCIDev", sizeof(CPCIDev));
   auto *range = CmpKernelClass(table, "CMemRange", sizeof(CMemRange));
   auto *dev = CmpKernelClass(table, "CDevGlbls", sizeof(CDevGlbls));
-  if (!hash || !generic || !dbg_info || !sym || !define || !ht || !dim ||
+  if (!regs || !hash || !generic || !dbg_info || !sym || !define || !ht || !dim ||
       !meta || !member || !cls || !fun || !e820 || !pci || !range || !dev)
     return false;
   generic->base_class = hash;
@@ -172,6 +176,10 @@ static bool CmpMemberData(CHashTable *table)
     CHashClass *record, *type;
     size_t offset, count = 0;
   } members[]{
+      {"rax", regs, i64, offsetof(CRAXRBCRCXRDX,rax)},
+      {"rbx", regs, i64, offsetof(CRAXRBCRCXRDX,rbx)},
+      {"rcx", regs, i64, offsetof(CRAXRBCRCXRDX,rcx)},
+      {"rdx", regs, i64, offsetof(CRAXRBCRCXRDX,rdx)},
       {"base", e820, ptr, offsetof(CMemE820, base)},
       {"len", e820, i64, offsetof(CMemE820, len)},
       {"type", e820, u8, offsetof(CMemE820, type)},

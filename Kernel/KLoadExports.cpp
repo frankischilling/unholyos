@@ -54,7 +54,7 @@ void PCIReadU8HC(),PCIReadU16HC(),PCIReadU32HC();
 void PCIWriteU8HC(),PCIWriteU16HC(),PCIWriteU32HC(),PCIClassFindHC();
 void _REP_IN_U32(), _REP_IN_U16(), _REP_IN_U8();
 void _REP_OUT_U32(), _REP_OUT_U16(), _REP_OUT_U8(), _CLAMP_U64();
-void _CPUID(), _SET_MSR(), SysHlt();
+void _CPUID(), _SET_MSR(), _SYS_HLT();
 void _XCHG_I64(), _XCHG_U32(), _XCHG_U16(), _XCHG_U8();
 void _LXCHG_I64(), _LXCHG_U32(), _LXCHG_U16(), _LXCHG_U8();
 void _BIT_FIELD_EXT_U32(), _BIT_FIELD_OR_U32();
@@ -544,7 +544,7 @@ bool LoadKernel(CTask &task)
       {"_CLAMP_U64", reinterpret_cast<uintptr_t>(_CLAMP_U64)},
       {"_CPUID", reinterpret_cast<uintptr_t>(_CPUID)},
       {"_SET_MSR", reinterpret_cast<uintptr_t>(_SET_MSR)},
-      {"_SYS_HLT", reinterpret_cast<uintptr_t>(SysHlt)},
+      {"_SYS_HLT", reinterpret_cast<uintptr_t>(_SYS_HLT)},
       {"_XCHG_I64", reinterpret_cast<uintptr_t>(_XCHG_I64)},
       {"_XCHG_U32", reinterpret_cast<uintptr_t>(_XCHG_U32)},
       {"_XCHG_U16", reinterpret_cast<uintptr_t>(_XCHG_U16)},

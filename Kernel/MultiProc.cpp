@@ -145,10 +145,11 @@ extern "C" [[noreturn]] void CoreAPSethInitCpp()
 
 void Core0StartMP()
 {
-  uint32_t eax = 1, ebx, ecx = 0, edx;
-  asm volatile("cpuid" : "+a"(eax), "=b"(ebx), "+c"(ecx), "=d"(edx));
-  if (!(edx & (1 << 9)))
+  CRAXRBCRCXRDX ee;
+  CPUId(1,&ee);
+  if (!(ee.rdx & (1 << 9)))
     return;
+  uint32_t eax,edx;
   asm volatile("rdmsr" : "=a"(eax), "=d"(edx) : "c"(0x1B));
   if (edx || (eax & ~0x100U) != 0xFEE00800)
     return;

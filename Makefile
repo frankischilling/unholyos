@@ -387,6 +387,7 @@ SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
 HASH_LOOKUP_PROBE := Linux/Fixtures/HashLookupProbe.HC
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 PROCESSOR_INTRINSIC_PROBE := Linux/Fixtures/ProcessorIntrinsicProbe.HC
+PROCESSOR_SERVICES_PROBES := Linux/Fixtures/ProcessorServices.HC Linux/Fixtures/RepOutByte.HC
 SCALAR_DEREF_PROBE := Linux/Fixtures/ScalarDerefProbe.HC
 AGGREGATE_SCALAR_PROBE := Linux/Fixtures/AggregateScalarProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
@@ -1042,9 +1043,10 @@ $(BREAK_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(BREAK_P
 $(MATH_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MATH_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(MATH_PROBE) --file $(FILE_WRITE_PROBE)
 
-$(FRAME_PTR_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(HASH_LOOKUP_PROBE) $(FRAME_PTR_PROBE) $(PROCESSOR_INTRINSIC_PROBE) $(SCALAR_DEREF_PROBE) $(AGGREGATE_SCALAR_PROBE) $(FILE_WRITE_PROBE)
+$(FRAME_PTR_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(HASH_LOOKUP_PROBE) $(FRAME_PTR_PROBE) $(PROCESSOR_INTRINSIC_PROBE) $(PROCESSOR_SERVICES_PROBES) $(SCALAR_DEREF_PROBE) $(AGGREGATE_SCALAR_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(HASH_LOOKUP_PROBE) --file $(FRAME_PTR_PROBE) \
-		--file $(PROCESSOR_INTRINSIC_PROBE) --file $(SCALAR_DEREF_PROBE) --file $(AGGREGATE_SCALAR_PROBE) --file $(FILE_WRITE_PROBE)
+		--file $(PROCESSOR_INTRINSIC_PROBE) $(foreach probe,$(PROCESSOR_SERVICES_PROBES),--file $(probe)) \
+		--file $(SCALAR_DEREF_PROBE) --file $(AGGREGATE_SCALAR_PROBE) --file $(FILE_WRITE_PROBE)
 
 $(DOC_TO_TXT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_TO_TXT_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_TO_TXT_PROBE)
@@ -1719,7 +1721,11 @@ test-frame-ptr: $(FRAME_PTR_TEST_ISO) $(BOOT_TEST)
 test-hash-lookup: $(FRAME_PTR_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --hash-lookup "$(QEMU)" $(FRAME_PTR_TEST_ISO)
 
-test: test-frame-ptr test-hash-lookup
+.PHONY: test-processor-services
+test-processor-services: $(FRAME_PTR_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --processor-services "$(QEMU)" $(FRAME_PTR_TEST_ISO)
+
+test: test-frame-ptr test-hash-lookup test-processor-services
 
 .PHONY: test-doc-to-txt
 test-doc-to-txt: $(DOC_TO_TXT_TEST_ISO) $(BOOT_TEST)

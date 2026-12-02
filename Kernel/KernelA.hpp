@@ -19,6 +19,15 @@ constexpr uint32_t RLF_ONCE_USER = 1 << 20;
 struct CTask;
 struct CTaskDying;
 
+struct CRAXRBCRCXRDX
+{
+  int64_t rax,rbx,rcx,rdx;
+};
+
+static_assert(sizeof(CRAXRBCRCXRDX)==32 && offsetof(CRAXRBCRCXRDX,rax)==0 &&
+              offsetof(CRAXRBCRCXRDX,rbx)==8 && offsetof(CRAXRBCRCXRDX,rcx)==16 &&
+              offsetof(CRAXRBCRCXRDX,rdx)==24);
+
 constexpr unsigned MP_PROCESSORS_NUM = 128;
 
 struct [[gnu::packed]] CTSS
@@ -970,6 +979,7 @@ struct CHashOpcode
 
 static_assert(sizeof(CHashReg) == 26 && offsetof(CHashReg, reg_num) == 24);
 static_assert(sizeof(CInst) == 16 && offsetof(CInst, flags) == 6 &&
+              offsetof(CInst, opcode) == offsetof(CInst, opcode_cnt) + 1 &&
               sizeof(CHashOpcode) == 48 && offsetof(CHashOpcode, ins) == 32);
 
 struct CHashClass;

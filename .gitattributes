@@ -285,5 +285,7 @@ Linux/Fixtures/SpriteBitMapProbe.HC text eol=lf
 Linux/Fixtures/SpriteMeshEditorProbe.HC text eol=lf
 Linux/Fixtures/HelpIdxProbe.HC text eol=lf
 Linux/Fixtures/HashLookupProbe.HC text eol=lf
+Linux/Fixtures/ProcessorServices.HC text eol=lf
+Linux/Fixtures/RepOutByte.HC text eol=lf
 Linux/Fixtures/PCIBIOSProbe.HC text eol=lf
 Linux/Fixtures/PCIBIOSBuild.HC text eol=lf

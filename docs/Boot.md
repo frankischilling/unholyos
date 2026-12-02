@@ -1036,6 +1036,48 @@ build/gcc/Linux/TestBoot --frame-ptr-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/frame-ptr-reference
 ```
 
+## Processor services
+
+`make test-processor-services` boots `frame-ptr-test.iso`, executes
+`ProcessorServices.HC`, compiles it in the guest, and loads the compiled
+module. The probe reads CPUID leaves 0 and 1 on QEMU's `qemu64` CPU and
+compares the cache line width with the value recorded during kernel startup.
+It checks exchange return values and the surrounding bytes at all four
+operand widths. It also changes and restores IA32_SYSENTER_CS, exercises
+unsigned clamping, and uses repeated port I/O on the PC's serial scratch
+register, VGA extension index, and PCI configuration address.
+
+The TempleOS 5.03 DVD has one exception. In its `_REP_OUT_U8` routine,
+the byte after the count load is `00`, followed by the register pops and
+return. Calling `RepOutU8` with a two-byte buffer raised a general
+protection fault. UnholyOS assembles the `REP OUTSB` specified by
+Terry A. Davis's `Kernel/KUtils.HC`. Its separate `RepOutByte.HC`
+test writes one, two, and zero bytes to the serial scratch register.
+The stock comparison runs the shared probe, including byte input and
+16- and 32-bit transfers in both directions. On QEMU 8.2.2 with the PC
+machine, one CPU and 512 MiB, the stock DVD and both the GCC and Clang
+builds printed `Processor services 1FFF`. The same probe reads the two
+bytes after the count load in each live entry. The stock DVD has
+`00 5E` there and UnholyOS has `F3 6E`. Both UnholyOS builds also
+printed `RepOutU8 51 82 DONE` from source and the loaded module.
+
+In the HolyC assembler the leading comma in the `REP_OUTSB` definition
+creates an empty instruction form. Both guests select that form and emit
+`00 C3` for `REP_OUTSB` followed by `RET`. They emit `F3 48 6C C3`
+for `REP_INSB` followed by `RET`. The probe reads the assembled bytes
+for both operations and the word and doubleword output forms.
+
+The probe checks the address of `SysHlt` so the same guest can finish the
+test. In separate single-CPU VMs, invoking `SysHlt;` at the desktop
+halted both systems with interrupts disabled. QEMU showed the same four
+bytes at the halt loop in each guest, `FA F4 EB FD`.
+
+```sh
+make -j8 test-processor-services
+build/Linux/TestBoot --processor-services-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/processor-services-reference
+```
+
 ## Task jobs and messages
 
 `make -j4 test BUILD=build/jobs` runs `JobProbe.HC` from
