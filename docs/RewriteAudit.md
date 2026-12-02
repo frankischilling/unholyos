@@ -12,7 +12,7 @@ in UnholyOS. It includes include-only and project-organization files.
 | `Compiler` | 33 | 33 | 0 |
 | `Adam` | 132 | 111 | 21 |
 | `Apps` | 71 | 6 | 65 |
-| `Demo` | 203 | 34 | 169 |
+| `Demo` | 203 | 35 | 168 |
 
 A corresponding path can contain a partial translation. Counts do not
 establish that a file builds or that an original program runs. Asset,

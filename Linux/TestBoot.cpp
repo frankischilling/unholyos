@@ -50,6 +50,7 @@ int main(int argc, char **argv)
   if (argc == 5 &&
       (mode == "--digital-logic" || mode == "--digital-logic-reference" ||
        mode == "--raindrops" || mode == "--raindrops-reference" ||
+       mode == "--mass-spring" || mode == "--mass-spring-reference" ||
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
        mode == "--distro-boot-reference"))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),

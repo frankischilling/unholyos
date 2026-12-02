@@ -2,6 +2,7 @@
 
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "TestRainDrops.hpp"
+#include "TestMassSpring.hpp"
 
 static void VerifyDigitalLogic(CCharacterGraphicsTest &test)
 {
@@ -51,6 +52,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--raindrops")
       VerifyHostModuleMedia(media, "Demo/Games/RainDrops.HC", "RainDrops.HC",
                             "Demo/Games");
+    if (mode == "--mass-spring")
+      VerifyHostModuleMedia(media, "Demo/Games/MassSpring.HC", "MassSpring.HC",
+                            "Demo/Games");
     fs::create_directories(dir);
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
                 hard_drive ? media : fs::path{}, false, reference);
@@ -79,11 +83,14 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
             "Invalid distribution graphics text layer");
       test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
     }
-    if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops")) {
-      if (mode.starts_with("--raindrops"))
+    if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops") ||
+        mode.starts_with("--mass-spring")) {
+      if (mode.starts_with("--digital-logic"))
+        VerifyDigitalLogic(test);
+      else if (mode.starts_with("--raindrops"))
         VerifyRainDrops(test);
       else
-        VerifyDigitalLogic(test);
+        VerifyMassSpring(test);
       vm.Quit();
       return 0;
     }
