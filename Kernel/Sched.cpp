@@ -10,7 +10,8 @@ static void TaskFocusNext()
   do {
     if (!(task->win_inhibit & WIF_SELF_FOCUS)) {
       sys_focus_task = task;
-      WinToTopCpp(task, true);
+      if (auto target=ext[EXT_WIN_TO_TOP])
+        CallHolyC2(reinterpret_cast<uintptr_t>(target),reinterpret_cast<uintptr_t>(task),true);
       return;
     }
     task = task->next_task;

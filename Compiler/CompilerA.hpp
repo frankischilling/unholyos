@@ -275,6 +275,10 @@ static_assert(sizeof(CHashFun) == 168 && offsetof(CHashFun, cls) == 0 &&
               offsetof(CHashFun, exe_addr) == 152 &&
               offsetof(CHashFun, ext_lst) == 160);
 CHashFun *PrsFunNew();
+static_assert(offsetof(CHashGlblVar,size)==offsetof(CHashClass,size) &&
+              offsetof(CHashGlblVar,flags)==72 && offsetof(CHashGlblVar,var_class)==80 &&
+              offsetof(CHashGlblVar,fun_ptr)==88 && offsetof(CHashGlblVar,dim)==96 &&
+              offsetof(CHashGlblVar,data_addr_rip)==offsetof(CHashGlblVar,heap_glbl));
 constexpr int8_t REG_REGS_NUM = 16;
 constexpr int8_t REG_UNDEF = INT8_MIN, REG_NONE = 32, REG_ALLOC = 33;
 bool PrsReg(CCmpCtrl &cc, int8_t &reg);
@@ -304,6 +308,8 @@ CHashFun *PrsFunPtrNew(CHashClass &result, unsigned stars, uint16_t flags);
 bool PrsType(CCmpCtrl &cc, CHashClass &base, CPrsDeclarator &decl,
              uint16_t flags = 0, bool local = false, unsigned depth = 0);
 bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth = 0);
+bool PrsDotDotDot(CHashTable *table,CHashFun &fun,int8_t reg=REG_UNDEF,
+                  CCmpCtrl *cc=nullptr);
 bool PrsSizeOf(CCmpCtrl &cc, bool offset, uint64_t &result);
 bool PrsOffsetOf(CCmpCtrl &cc, uint64_t &result);
 bool PrsArrayDims(CCmpCtrl &cc, CArrayDim &dim, size_t item_size);

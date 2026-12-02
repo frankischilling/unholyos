@@ -31,11 +31,9 @@ static bool SysGlblsInit()
     set_bits_table[i] = count;
   }
 
-  constexpr unsigned EXT_EXTS_NUM = 5;
-  ext = reinterpret_cast<CExt *>(MAlloc(EXT_EXTS_NUM * sizeof(*ext), hc));
+  ext = reinterpret_cast<CExt *>(CAlloc(EXT_EXTS_NUM * sizeof(*ext), hc));
   if (!ext)
     return false;
-  MemSet(ext, 0, EXT_EXTS_NUM * sizeof(*ext));
   fp_getstr2 = reinterpret_cast<uintptr_t>(SysGetStr2HC);
 
   constexpr int limit = 308, bias = limit + 1;

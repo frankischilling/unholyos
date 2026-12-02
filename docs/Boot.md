@@ -1078,6 +1078,16 @@ build/Linux/TestBoot --processor-services-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/processor-services-reference
 ```
 
+The same test boots `PublicCallProbe.HC` and loads its compiled module.
+The probe calls through a name, an address and a numbered slot. It saves
+and restores the debugger slot while it tests fixed and variadic callees.
+It reads the `argc` and `argv` records for `CallInd`, its callback
+argument and the `ext` table. It also checks the two window entries,
+the class sizes and the overlapping fields of `CHashGlblVar`. The stock
+DVD printed `Public calls 3FF` and `Call record visibility 1 0 0 DONE`.
+The three values are the public bits for `CHashGlblVar`, `CAOTHeapGlbl`
+and `CAOTHeapGlblRef`, in that order.
+
 ## Task jobs and messages
 
 `make -j4 test BUILD=build/jobs` runs `JobProbe.HC` from

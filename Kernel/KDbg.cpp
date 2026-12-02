@@ -602,8 +602,8 @@ extern "C" void G2Cpp(uintptr_t ip, CTask *task)
   if (!task)
     task = CurrentTask();
   B2Cpp(task, true);
-  if (SYS_RUN_LEVEL & RLF_DOC)
-    WinFocusCpp(dbg.focus_task);
+  if (auto target=ext[EXT_WIN_FOCUS])
+    CallHolyC1(reinterpret_cast<uintptr_t>(target),reinterpret_cast<uintptr_t>(dbg.focus_task));
   VGAFlush();
   GCpp(ip, task);
 }

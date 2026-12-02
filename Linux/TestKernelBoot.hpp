@@ -172,6 +172,14 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
                                       const CBootMedia &media, CBootPhase phase)
 {
   auto symbols = ReadBootSymbols(vm);
+  const auto ext_addr=ReadPhysical<1>(vm,symbols.exports.at("SYS_EXTERN_TABLE"))[0];
+  std::array<uint64_t,5> expected_ext{};
+  if (phase==CBootPhase::Desktop) {
+    expected_ext[0]=symbols.exports.at("WinToTop");
+    expected_ext[1]=symbols.exports.at("WinFocus");
+  }
+  Check(ext_addr && ReadPhysical<5>(vm,ext_addr)==expected_ext,
+        "Wrong system extension table for the boot phase");
   const auto define_native =
       symbols.exports.find("__unholyos_sysv.DefineLstLoadCpp");
   const auto define_public = symbols.exports.find("DefineLstLoad");
@@ -481,8 +489,7 @@ static void VerifyKernelGlobals(CMonitor &vm, const std::string &output)
   Check(ReadPhysical<2>(vm, macro) == std::array<uint64_t, 2>{macro, macro} &&
             ReadPhysical<2>(vm, pci) == std::array<uint64_t, 2>{pci, pci},
         "Invalid macro or PCI queue");
-  Check(ReadPhysical<5>(vm, ext) == std::array<uint64_t, 5>{},
-        "Kernel extension slots were not cleared");
+  Check(ext!=0,"Missing system extension table");
 
   auto rev = ReadPhysical<32>(vm, reverse);
   auto counts = ReadPhysical<32>(vm, set);

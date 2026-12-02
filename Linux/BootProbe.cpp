@@ -1807,6 +1807,8 @@ void BootProbe()
                            "/ProcessorIntrinsicProbe.BIN.Z");
     BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/ProcessorServices.HC",
                            "/ProcessorServices.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/PublicCallProbe.HC",
+                           "/PublicCallProbe.BIN.Z");
     BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/RepOutByte.HC",
                            "/RepOutByte.BIN.Z");
     BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/ScalarDerefProbe.HC",
