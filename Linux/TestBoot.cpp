@@ -43,8 +43,10 @@
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
-  if (argc==5 && (mode=="--window-drag" || mode=="--window-drag-reference"))
-    return TestWindowDrag(argv[2],argv[3],fs::absolute(argv[4]),mode.ends_with("-reference"));
+  if (argc==5 && (mode=="--window-drag" || mode=="--window-drag-reference" ||
+                  mode=="--window-zbuf" || mode=="--window-zbuf-reference"))
+    return TestWindowDrag(argv[2],argv[3],fs::absolute(argv[4]),mode.ends_with("-reference"),
+                          mode.starts_with("--window-zbuf"));
   if (IsSpriteDrawingMode(mode))
     return TestSpriteDrawing(argc, argv, mode.ends_with("-reference"));
   if (argc == 5 &&
@@ -80,6 +82,12 @@ int main(int argc, char **argv)
                             "Opaque blot errors 0\n",
                             {},
                             true});
+  if ((argc == 4 || argc == 5) &&
+      (mode == "--window-coverage" || mode == "--window-coverage-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           {"coverage", "/WindowCoverageProbe.HC", "",
+                            "Window coverage errors", "Window coverage errors",
+                            "Window coverage errors 0\n", {}, true});
   if ((argc == 4 || argc == 5) &&
       (mode == "--rect" || mode == "--rect-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),

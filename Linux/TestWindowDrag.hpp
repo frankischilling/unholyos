@@ -1,11 +1,14 @@
 #pragma once
 
 #include <bit>
+#include "TestWinZBuf.hpp"
 
 static int TestWindowDrag(const char *qemu, const fs::path &iso,
-                          const fs::path &dir, bool reference)
+                          const fs::path &dir, bool reference, bool depth_demo)
 {
   try {
+    if (depth_demo && !reference)
+      VerifyHostModuleMedia(iso,"Demo/Graphics/WinZBuf.HC","WinZBuf.HC","Demo/Graphics");
     fs::create_directories(dir);
     CMonitor vm(qemu, iso, dir, "pc", "512", false, {}, false, reference);
     vm.Connect();
@@ -42,6 +45,11 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     t.cmd("WinMax;AutoComplete(0);");
     t.cmd(R"("MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
     const auto mouse = t.addresses("MOUSE ", {16, 1, 1});
+    if (depth_demo) {
+      VerifyWinZBuf(t,mouse);
+      vm.Quit();
+      return 0;
+    }
     t.cmd(R"("FRAME %X %X %X\n",&winmgr.updates,&winmgr.fps,&Fs->win_left;)");
     const auto fields = t.addresses("FRAME ");
     t.cmd("WinHorz(1,38);WinVert(2,58);WinToTop;0;");

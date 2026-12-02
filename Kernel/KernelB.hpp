@@ -9,6 +9,11 @@ inline void MemSet(void *dst, uint8_t value, size_t count)
   asm volatile("rep stosb" : "+D"(dst), "+c"(count) : "a"(value) : "memory");
 }
 
+inline void MemSetU16(uint16_t *dst, uint16_t value, size_t count)
+{
+  asm volatile("rep stosw" : "+D"(dst), "+c"(count) : "a"(value) : "memory");
+}
+
 inline void MemCpy(void *dst, const void *src, size_t count)
 {
   asm volatile("rep movsb" : "+D"(dst), "+S"(src), "+c"(count) : : "memory");
