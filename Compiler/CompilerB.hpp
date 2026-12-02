@@ -416,6 +416,8 @@ private:
 
 uint8_t CmpCondition(CICode op,bool uns);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
+uint8_t FltArithGroup(CICode op,bool reverse);
+uint16_t ICBuiltInFloatConst(uint64_t bits,bool no_builtin_const);
 void FltBinary(CCodeOut &out,const CIntermediateCode &node,
                CRawType left,CRawType right,unsigned stack_slots);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,

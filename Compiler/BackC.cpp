@@ -25,6 +25,85 @@ static bool FrameAddress(const COptAddress &addr)
   return addr.valid && addr.base==NO_IC && addr.index==NO_IC;
 }
 
+static bool FloatOp(const CIntermediateCode &node)
+{
+  if (node.type!=RT_F64) return false;
+  switch (node.code) {
+    case IC_ADD: case IC_SUB: case IC_MUL: case IC_DIV:
+    case IC_SIN: case IC_COS: case IC_SQRT:
+      return true;
+    default:
+      return false;
+  }
+}
+
+// BackFA.HC links adjacent x87 operations. A store to an F64 variable or
+// the argument stack rounds the result, while FISTTP consumes ST0 directly.
+static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
+                      unsigned depth,unsigned slots)
+{
+  if (depth>=512) return false;
+  const auto &node=code[index];
+  if (node.code==IC_IMM_F64) {
+    if (auto op=ICBuiltInFloatConst(node.data,GetOptionCpp(OPTf_NO_BUILTIN_CONST))) {
+      out.Bytes(op&255,op>>8);
+      return true;
+    }
+  }
+  if (!FloatOp(node)) {
+    if (!Emit(out,code,index,depth,slots)) return false;
+    out.Bytes(0x50); // PUSH RAX
+    if (node.type==RT_F64) out.FloatMem(0xDD,0,0); // FLD
+    else out.FloatMem(0xDF,5,0); // FILD
+    out.Bytes(0x58);
+    return true;
+  }
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto op=node.code;
+  if (op==IC_SIN || op==IC_COS || op==IC_SQRT) {
+    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
+    out.Bytes(0xD9,op==IC_SIN ? 0xFE : op==IC_COS ? 0xFF : 0xFA);
+    return true;
+  }
+  const auto &left=code[node.left],&right=code[node.right];
+  const bool simple=right.code==IC_IMM_F64 || right.code==IC_IMM_I64 ||
+      (right.code==IC_DEREF && (right.local_reg || FrameAddress(right.address)));
+  if (simple) {
+    if (!EmitFloat(out,code,node.left,depth+1,slots) ||
+        !EmitFloat(out,code,node.right,depth+1,slots)) return false;
+    // FADDP, FMULP, FSUBP or FDIVP ST1,ST0.
+    out.Bytes(0xDE,0xC1+8*FltArithGroup(op,true));
+  } else {
+    // The right operand may call a function or change the left lvalue.
+    if (!Emit(out,code,node.left,depth+1,slots)) return false;
+    out.Bytes(0x50);
+    if (!EmitFloat(out,code,node.right,depth+1,slots+1)) return false;
+    if (left.type==RT_F64) {
+      out.FloatMem(0xDC,FltArithGroup(op,true),0);
+    } else {
+      out.FloatMem(0xDF,5,0);
+      out.Bytes(0xDE,0xC1+8*FltArithGroup(op,false));
+    }
+    out.Bytes(0x58);
+  }
+  return true;
+}
+
+static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
+                      unsigned depth,unsigned slots,CRawType type)
+{
+  if (FloatOp(code[index]) && !IsVoid(type)) {
+    if (!EmitFloat(out,code,index,depth,slots)) return false;
+    out.Bytes(0x50);
+    out.FloatMem(0xDD,type==RT_F64 ? 3 : 1,0); // FSTP or FISTTP
+    out.Bytes(0x58);
+  } else {
+    if (!Emit(out,code,index,depth,slots)) return false;
+    out.Convert(code[index].type,type);
+  }
+  return true;
+}
+
 static void EmitAssignResult(CCodeOut &out, const CIntermediateCode &node,
                              const CIntermediateCode &target, bool frame)
 {
@@ -124,6 +203,10 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   const auto &node = code[index];
   CCodeOut::CSourceLine line(out,node.line_num);
   auto op = node.code;
+  if (FloatOp(node))
+    return EmitValue(out,code,index,depth,stack_slots,RT_F64);
+  if (op==IC_TO_I64)
+    return EmitValue(out,code,node.left,depth+1,stack_slots,RT_I64);
   if (op == IC_GET_RFLAGS) {
     out.Bytes(0x9C, 0x58); // PUSHFQ; POP RAX
     return true;
@@ -270,10 +353,9 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     // Arguments are evaluated and pushed from right to left.
     for (uint32_t pushed = 0; pushed < slots; ++pushed) {
       const auto &push = code[arg];
-      if (!Emit(out, code, push.left, depth + 1,
-                stack_slots + pad + indirect_call + pushed))
+      if (!EmitValue(out, code, push.left, depth + 1,
+                     stack_slots + pad + indirect_call + pushed,push.type))
         return false;
-      out.Convert(code[push.left].type, push.type);
       out.Bytes(0x50); // PUSH RAX
       arg = push.right;
     }
@@ -308,18 +390,16 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
           !EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots))
         return false;
       out.Bytes(0x50); // Save the lvalue across RHS evaluation.
-      if (!Emit(out,code,node.right,depth+1,stack_slots+1))
+      if (!EmitValue(out,code,node.right,depth+1,stack_slots+1,target.type))
         return false;
-      out.Convert(code[node.right].type, target.type);
       out.Bytes(0x5A); // POP RDX
       return ICLockedUpdate(out,op,target.type,false);
     }
     if (target.local_reg) {
-      if (!Emit(out,code,node.right,depth+1,stack_slots))
+      if (!EmitValue(out,code,node.right,depth+1,stack_slots,
+                     op==IC_ASSIGN ? target.type : code[node.right].type))
         return false;
-      if (op==IC_ASSIGN)
-        out.Convert(code[node.right].type,target.type);
-      else
+      if (op!=IC_ASSIGN)
         ICCompoundAssign(out,node,code[node.right],target.type,true,
                          stack_slots,target.local_reg);
       EmitAssignResult(out,node,target,false);
@@ -339,10 +419,10 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
         out.Bytes(0x50); // PUSH RAX
       }
     }
-    if (!Emit(out, code, node.right, depth + 1, stack_slots + !frame))
+    if (!EmitValue(out,code,node.right,depth+1,stack_slots+!frame,
+                   op==IC_ASSIGN ? target.type : code[node.right].type))
       return false;
     if (op == IC_ASSIGN) {
-      out.Convert(code[node.right].type, target.type);
       out.Extend(target.type, 0xC0);
     } else {
       auto mode=code[target.left].code;
@@ -479,8 +559,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.Extend(node.type, 0xC0);
     return true;
   }
-  if (op == IC_TO_I64 || op == IC_TO_F64) {
-    out.Convert(left, op == IC_TO_I64 ? RT_I64 : RT_F64);
+  if (op == IC_TO_F64) {
+    out.Convert(left, RT_F64);
     return true;
   }
   if (op == IC_NOT) {
@@ -598,9 +678,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
       break;
     case IC_SWITCH:
     case IC_NOBOUND_SWITCH:
-      if (!Emit(out, code, node.left, 0, stack_slots))
+      if (!EmitValue(out,code,node.left,0,stack_slots,RT_I64))
         return false;
-      out.Convert(code[node.left].type, RT_I64);
       out.Switch(*reinterpret_cast<const CSwitchTable *>(node.data), code,
                  node.code == IC_NOBOUND_SWITCH);
       break;
@@ -612,11 +691,10 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
       out.LabelBranch(node,node.code,code[node.right].data);
       break;
     default:
-      if (node.left != NO_IC && !Emit(out, code, node.left, 0, stack_slots))
+      if (node.left!=NO_IC && !EmitValue(out,code,node.left,0,stack_slots,
+          node.code==IC_RETURN_VAL ? type : code[node.left].type))
         return false;
       if (node.code == IC_RETURN_VAL) {
-        if (node.left != NO_IC)
-          out.Convert(code[node.left].type, type);
         out.LabelBranch(node,IC_JMP,code[node.right].data);
       }
       break;
@@ -653,9 +731,8 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
       return false;
   } else {
     out.stack_base=stack_slots;
-    if (!Emit(out, coc.code, root, 0, stack_slots))
+    if (!EmitValue(out,coc.code,root,0,stack_slots,type))
       return false;
-    out.Convert(coc.code[root].type, type);
   }
   if (fun) {
     out.LocalsLeave();

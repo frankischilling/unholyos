@@ -3,6 +3,7 @@
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "TestRainDrops.hpp"
 #include "TestMassSpring.hpp"
+#include "TestGrModels.hpp"
 
 static void VerifyDigitalLogic(CCharacterGraphicsTest &test)
 {
@@ -55,6 +56,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--mass-spring")
       VerifyHostModuleMedia(media, "Demo/Games/MassSpring.HC", "MassSpring.HC",
                             "Demo/Games");
+    if (mode=="--gr-models")
+      for (auto name:{"Run.HC","Load.HC","ManGen.HC","BallGen.HC","Models.HC"})
+        VerifyHostModuleMedia(media,fs::path("Apps/GrModels")/name,name,"Apps/GrModels");
     fs::create_directories(dir);
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
                 hard_drive ? media : fs::path{}, false, reference);
@@ -84,11 +88,13 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
     }
     if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops") ||
-        mode.starts_with("--mass-spring")) {
+        mode.starts_with("--mass-spring") || mode.starts_with("--gr-models")) {
       if (mode.starts_with("--digital-logic"))
         VerifyDigitalLogic(test);
       else if (mode.starts_with("--raindrops"))
         VerifyRainDrops(test);
+      else if (mode.starts_with("--gr-models"))
+        VerifyGrModels(test);
       else
         VerifyMassSpring(test);
       vm.Quit();

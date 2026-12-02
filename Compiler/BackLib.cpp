@@ -1,5 +1,20 @@
 #include "CompilerA.hpp"
 
+uint16_t ICBuiltInFloatConst(uint64_t bits,bool no_builtin_const)
+{
+  if (!(bits<<1)) return 0xEED9; // FLDZ
+  if (bits==0x3FF0000000000000) return 0xE8D9; // FLD1
+  if (no_builtin_const) return 0;
+  switch (bits) {
+    case 0x400A934F0979A371: return 0xE9D9; // FLDL2T
+    case 0x3FF71547652B82FE: return 0xEAD9; // FLDL2E
+    case 0x400921FB54442D18: return 0xEBD9; // FLDPI
+    case 0x3FD34413509F79FF: return 0xECD9; // FLDLG2
+    case 0x3FE62E42FEFA39EF: return 0xEDD9; // FLDLN2
+    default: return 0;
+  }
+}
+
 // The reference splits ModR/M selection from the SIB/displacement tail.
 // Here the indexed-IR back end emits fixed-size instruction byte records.
 struct CModr

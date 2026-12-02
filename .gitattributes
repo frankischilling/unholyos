@@ -71,6 +71,7 @@ Demo/ExtChars.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Prompt.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Progress.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Apps/Logic/*.HC -text
+Apps/GrModels/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Apps/Logic/Logic.HC binary
 Apps/TimeClock/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Linux/Fixtures/PromptProbe.HC text eol=lf
