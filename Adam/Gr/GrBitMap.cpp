@@ -436,6 +436,45 @@ extern "C" int64_t GrVPrintCpp(CDC *dc, int64_t x, int64_t y, const char *fmt,
   return res;
 }
 
+static void GrRectEdge(uint8_t *dst, uint64_t ink, uint64_t keep,
+                       bool xor_pixels)
+{
+  uint64_t old;
+  __builtin_memcpy(&old, dst, sizeof(old));
+  const auto value =
+      xor_pixels ? old ^ (ink & ~keep) : (old & keep) | (ink & ~keep);
+  __builtin_memcpy(dst, &value, sizeof(value));
+}
+
+template <bool Xor> static inline void GrRectWord(uint8_t *dst, uint64_t ink)
+{
+  if constexpr (Xor) {
+    uint64_t old;
+    __builtin_memcpy(&old, dst, 8);
+    ink ^= old;
+  }
+  __builtin_memcpy(dst, &ink, 8);
+}
+
+template <bool Xor>
+static int64_t GrRectWords(uint8_t *dst, int64_t count, uint64_t ink,
+                           int64_t cell, const CTask *win_task)
+{
+  int64_t i = 0, hidden = 0;
+  if (win_task) {
+    const int64_t end = TEXT_ROWS * TEXT_COLS - cell;
+    for (; i < count && i < end; i++, dst += 8) {
+      if (win_task->win_z_num >= gr.win_z_buf[cell + i])
+        GrRectWord<Xor>(dst, ink);
+      else
+        hidden++;
+    }
+  }
+  for (; i < count; i++, dst += 8)
+    GrRectWord<Xor>(dst, ink);
+  return (count - hidden) * 8;
+}
+
 extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
                              int64_t h)
 {
@@ -463,26 +502,63 @@ extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
       color.c0.rop != ROPB_MONO)
     return 0;
 
+  const int64_t left = c.x + c.w1, right = c.x + c.w2, width = c.w2 - c.w1;
+  int64_t leading = (-left) & 7, trailing = right & 7;
+  uint64_t leading_mask = gr.to_8_bits[0xFF >> leading];
+  const uint64_t trailing_mask = gr.to_8_bits[(0xFF << trailing) & 0xFF];
+  if (leading + trailing > width) {
+    leading_mask |= trailing_mask;
+    leading = width;
+    trailing = 0;
+  }
+  const int64_t whole = (width - leading - trailing) / 8;
+  const bool check_depth =
+      (dc->flags & (DCF_SCRN_BITMAP | DCF_ON_TOP)) == DCF_SCRN_BITMAP;
+  const auto *win_task = check_depth ? dc->win_task : nullptr;
+  const bool xor_pixels = color.c0.rop == ROPB_XOR;
   const bool probability = color.c1.rop & ROPBF_PROBABILITY_DITHER;
   const bool dither = !probability && (color.c1.rop & ROPBF_DITHER);
-  bool alternate = probability && RandU16Cpp() < dc->dither_probability_u16;
+  uint64_t row_colors[2];
+  row_colors[0] = row_colors[1] = gr.to_8_colors[color.c0.color];
+  if (dither) {
+    const uint64_t first = row_colors[0];
+    const uint64_t other = gr.to_8_colors[color.c1.color];
+    row_colors[0] = (gr.to_8_bits[0x55] & first) | (gr.to_8_bits[0xAA] & other);
+    row_colors[1] = (gr.to_8_bits[0x55] & other) | (gr.to_8_bits[0xAA] & first);
+  }
+  auto random_ink = [&]() {
+    return gr.to_8_colors[RandU16Cpp() < dc->dither_probability_u16
+                              ? color.c1.color
+                              : color.c0.color];
+  };
+  uint64_t ink = probability ? random_ink() : row_colors[0];
   for (int64_t j = c.h1; j < c.h2; j++) {
     const auto row = j + c.y;
-    auto *dst = dc->body + row * dc->width_internal + c.x + c.w1;
-    for (int64_t i = c.w1; i < c.w2; i++, dst++) {
-      const auto col = i + c.x;
-      if (!GrPixelVisible(dc, col, row, false))
-        continue;
-      auto ink = (dither ? ((col ^ row) & 1) != 0 : alternate) ? color.c1.color
-                                                               : color.c0.color;
-      if (color.c0.rop == ROPB_XOR)
-        *dst ^= ink;
-      else
-        *dst = ink;
-      res++;
+    if (dither)
+      ink = row_colors[row & 1];
+    auto *dst = dc->body + row * dc->width_internal + (left & ~7LL);
+    auto cell = (row >> 3) * TEXT_COLS + (left >> 3);
+    constexpr int64_t cells = TEXT_ROWS * TEXT_COLS;
+    if (leading) {
+      if (!win_task || cell >= cells ||
+          win_task->win_z_num >= gr.win_z_buf[cell]) {
+        GrRectEdge(dst, ink, leading_mask, xor_pixels);
+        res += leading;
+      }
+      dst += 8;
+      cell++;
+    }
+    res += xor_pixels ? GrRectWords<true>(dst, whole, ink, cell, win_task)
+                      : GrRectWords<false>(dst, whole, ink, cell, win_task);
+    cell += whole;
+    if (trailing && (!win_task || cell >= cells ||
+                     win_task->win_z_num >= gr.win_z_buf[cell])) {
+      GrRectEdge(dst + whole * 8, ink, trailing_mask, xor_pixels);
+      res += trailing;
     }
     // The reference consumes a random value even after the last row.
-    alternate = probability && RandU16Cpp() < dc->dither_probability_u16;
+    if (probability)
+      ink = random_ink();
   }
   return res;
 }

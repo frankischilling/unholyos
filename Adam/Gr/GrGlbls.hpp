@@ -30,6 +30,7 @@ struct [[gnu::packed]] CGrGlbls
 };
 
 static_assert(sizeof(CGrGlbls) == 10507 && offsetof(CGrGlbls, to_8_bits) == 0 &&
+              offsetof(CGrGlbls, to_8_colors) == 8 &&
               offsetof(CGrGlbls, dc) == 24 &&
               offsetof(CGrGlbls, text_base) == 64 &&
               offsetof(CGrGlbls, win_z_buf) == 72 &&

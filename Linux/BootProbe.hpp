@@ -22,5 +22,4 @@ void BootNativeImportReport(const CDrv &dv, CTask &task);
 void BootSoundReport(const CDrv &dvd, CTask &task);
 CExeResult BootFileProgramReport(const CDrv &dv, const char *path);
 void BootGuestFileReport(const CDrv &dv, const char *path);
-void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source,
-                            const char *path);
+void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source);

@@ -37,14 +37,24 @@ void BootGuestFileReport(const CDrv &ram, const char *path)
   SerialPutS("\r\n");
 }
 
-void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source,
-                            const char *path)
+void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source)
 {
   if (!BootFileProgramReport(dvd, source).okay)
     return;
   auto *ram = MountedDrive('B');
   if (!ram)
     return;
+  const char *file=source;
+  for (auto *p=source;*p;p++)
+    if (*p=='/')
+      file=p;
+  const auto *dot=FileExtDot(file);
+  char path[CDIR_FILENAME_LEN+1];
+  constexpr char suffix[]=".BIN.Z";
+  if (!dot || size_t(dot-file)+sizeof(suffix)>sizeof(path))
+    return;
+  MemCpy(path,file,dot-file);
+  MemCpy(path+(dot-file),suffix,sizeof(suffix));
   const uint64_t paths[]{reinterpret_cast<uintptr_t>(source), reinterpret_cast<uintptr_t>(path)};
   auto *compile = StrPrintJoin(nullptr, "Cmp(\"::%s\",,\"B:%s\");", 2, paths);
   if (!compile)

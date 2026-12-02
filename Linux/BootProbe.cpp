@@ -1,3 +1,4 @@
+#include <initializer_list>
 #include "BootProbe.hpp"
 #include "../Kernel/KernelB.hpp"
 #include "../Kernel/KExts.hpp"
@@ -1559,34 +1560,18 @@ void BootProbe()
     auto *trace=KeyDevAddCpp(reinterpret_cast<uintptr_t>(BootProbePutKeyHC),
                             reinterpret_cast<uintptr_t>(BootProbePutSHC),
                             0x50000000,false);
-    BootFileProgramReport(*adam_task->cur_dv, "/DriveServicesProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/PathNamesProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/DirectoryServicesProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/FileUtilitiesProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/FileReportsProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/ArchiveStreamProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/LinkChkProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/EdLiteProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/ToDolDocProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/ODEProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/FindProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/DocUtilsProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/StrUtilsProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/FileBMPProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/ScaleIndentAllocationProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/ClusterEntryProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/DiskCacheProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/StorageLifecycleProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/StorageLifecycleNativeProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/FileBackedRedSeaProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/FileBackedRedSeaWriteProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/FileBackedRedSeaNativeProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/NestedRedSeaProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/RedSeaFreeListProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/RedSeaISOImageProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/NestedRedSeaNativeProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/OpticalImageProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/ListUtilitiesProbe.HC");
+    for (const char *source : {"/DriveServicesProbe.HC", "/PathNamesProbe.HC", "/DirectoryServicesProbe.HC",
+                               "/FileUtilitiesProbe.HC", "/FileReportsProbe.HC", "/ArchiveStreamProbe.HC",
+                               "/LinkChkProbe.HC", "/EdLiteProbe.HC", "/ToDolDocProbe.HC", "/ODEProbe.HC",
+                               "/FindProbe.HC", "/DocUtilsProbe.HC", "/StrUtilsProbe.HC", "/FileBMPProbe.HC",
+                               "/ScaleIndentAllocationProbe.HC", "/ClusterEntryProbe.HC", "/DiskCacheProbe.HC",
+                               "/StorageLifecycleProbe.HC", "/StorageLifecycleNativeProbe.HC",
+                               "/FileBackedRedSeaProbe.HC", "/FileBackedRedSeaWriteProbe.HC",
+                               "/FileBackedRedSeaNativeProbe.HC", "/NestedRedSeaProbe.HC",
+                               "/RedSeaFreeListProbe.HC", "/RedSeaISOImageProbe.HC",
+                               "/NestedRedSeaNativeProbe.HC", "/OpticalImageProbe.HC",
+                               "/ListUtilitiesProbe.HC"})
+      BootFileProgramReport(*adam_task->cur_dv, source);
     CRedSeaDirEntry optimizer_entry;
     size_t optimizer_prefix;
     if (RedSeaFileLookup(*adam_task->cur_dv, "/OptimizerAOTProbe.HC", false,
@@ -1638,20 +1623,14 @@ void BootProbe()
                          false,false,optimizer_entry,optimizer_prefix))
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmAOTProbe.HC");
     else {
-      BootFileProgramReport(*adam_task->cur_dv,"/UAsmProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/AsmDataListProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/AsmMemberOffsetProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/UAsmNativeProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/UAsmOrderProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/UAsmListingProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/UAsmOperandProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/FunRepProbe.HC");
+      for (const char *source : {"/UAsmProbe.HC", "/AsmDataListProbe.HC", "/AsmMemberOffsetProbe.HC",
+                                 "/UAsmNativeProbe.HC", "/UAsmOrderProbe.HC", "/UAsmListingProbe.HC",
+                                 "/UAsmOperandProbe.HC", "/FunRepProbe.HC"})
+        BootFileProgramReport(*adam_task->cur_dv, source);
     }
-    BootFileProgramReport(*adam_task->cur_dv, "/ColorConversionsProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/FormatMissingArgsProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/SystemDefinesProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/CompilerDefinesProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/StringDefinesProbe.HC");
+    for (const char *source : {"/ColorConversionsProbe.HC", "/FormatMissingArgsProbe.HC",
+                               "/SystemDefinesProbe.HC", "/CompilerDefinesProbe.HC", "/StringDefinesProbe.HC"})
+      BootFileProgramReport(*adam_task->cur_dv, source);
     BootLateImportReport(*adam_task->cur_dv, *adam_task);
     BootHostModuleReport(*adam_task->cur_dv, *adam_task);
     BootNativeImportReport(*adam_task->cur_dv, *adam_task);
@@ -1663,24 +1642,16 @@ void BootProbe()
       BootFileProgramReport(*adam_task->cur_dv,"/Fat32ReadProbe.HC");
       if (BootFileProgramReport(*adam_task->cur_dv,"/AtaWriteProbe.HC").okay)
         BootATAByteReport(*MountedDrive('C'));
-      BootFileProgramReport(*adam_task->cur_dv,"/AtaWriteRejectProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/AtaRecoveryProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/Fat32WriteProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/Fat32FormatProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/RedSeaFormatProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/Fat32StreamProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/Fat32TreeProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/Fat32ClusterProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/DskChkProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/FatSectorCacheProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/FatSectorCacheNativeProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/Fat32ImageProbe.HC");
+      for (const char *source : {"/AtaWriteRejectProbe.HC", "/AtaRecoveryProbe.HC", "/Fat32WriteProbe.HC",
+                                 "/Fat32FormatProbe.HC", "/RedSeaFormatProbe.HC", "/Fat32StreamProbe.HC",
+                                 "/Fat32TreeProbe.HC", "/Fat32ClusterProbe.HC", "/DskChkProbe.HC",
+                                 "/FatSectorCacheProbe.HC", "/FatSectorCacheNativeProbe.HC",
+                                 "/Fat32ImageProbe.HC"})
+        BootFileProgramReport(*adam_task->cur_dv, source);
     }
-    BootFileProgramReport(*adam_task->cur_dv,"/Fat32RejectProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/ArcProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/SplineProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/FloodFillProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/SpriteFloodProbe.HC");
+    for (const char *source : {"/Fat32RejectProbe.HC", "/ArcProbe.HC", "/SplineProbe.HC", "/FloodFillProbe.HC",
+                               "/SpriteFloodProbe.HC"})
+      BootFileProgramReport(*adam_task->cur_dv, source);
     BootStartupReport(*adam_task->cur_dv);
     BootLexReport(*adam_task->cur_dv);
     BootDirectiveReport(*adam_task->cur_dv);
@@ -1724,18 +1695,9 @@ void BootProbe()
                     "UnholyOS: compiler runtime probe ");
     BootProbeReport(*adam_task->cur_dv, *adam_task, "/FileWriteProbe.BIN",
                     "FileWriteProbeResult", "UnholyOS: write probe ");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/D3VectorProbe.HC",
-                           "/D3VectorProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/InternalTypesProbe.HC",
-                           "/InternalTypesProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/FunctionRecordsProbe.HC",
-                           "/FunctionRecordsProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/ParameterSeparatorProbe.HC",
-                           "/ParameterSeparatorProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/VarInitStringProbe.HC",
-                           "/VarInitStringProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/VarInitRuntimeProbe.HC",
-                           "/VarInitRuntimeProbe.BIN.Z");
+    for (const char *source : {"/D3VectorProbe.HC", "/InternalTypesProbe.HC", "/FunctionRecordsProbe.HC",
+                               "/ParameterSeparatorProbe.HC", "/VarInitStringProbe.HC", "/VarInitRuntimeProbe.HC"})
+      BootSourceModuleReport(*adam_task->cur_dv, *adam_task, source);
     if (HashFind("VarInitStringCheck", adam_task->hash_table, HTT_EXPORT_SYS_SYM) &&
         HashFind("var_init_rows", adam_task->hash_table, HTT_EXPORT_SYS_SYM))
       SerialPutS("UnholyOS: AOT default exports\r\n");
@@ -1746,15 +1708,13 @@ void BootProbe()
                          "::/LateImportConsumer.BIN",
                          "B:/LateImportConsumer.BIN",
                          "UnholyOS: LoadPass2 input bytes verified\r\n");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/AssertWarningProbe.HC",
-                           "/AssertWarningProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/AssertWarningProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/MemberMetaProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/MemSetProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/ClassMeta.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/ClassReportProbe.HC");
     BootClassRecordsReport(*adam_task->cur_dv);
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/LastClassProbe.HC",
-                           "/LastClassProbe.BIN.Z");
+    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/LastClassProbe.HC");
     BootCmpReport(*adam_task->cur_dv, *adam_task);
     BootImportReport(*adam_task->cur_dv, *adam_task);
     BootAsmReport(*adam_task->cur_dv, *adam_task);
@@ -1772,61 +1732,20 @@ void BootProbe()
     BootRasterReport(*adam_task->cur_dv);
     BootFileProgramReport(*adam_task->cur_dv, "/CursorProbe.HC");
     BootFileProgramReport(*adam_task->cur_dv, "/CursorExcept.HC");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/FunctionPtrProbe.HC",
-                           "/FunctionPtrProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/VariadicProbe.HC",
-                           "/VariadicProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/VariadicPtrProbe.HC",
-                           "/VariadicPtrProbe.BIN.Z");
+    for (const char *source : {"/FunctionPtrProbe.HC", "/VariadicProbe.HC", "/VariadicPtrProbe.HC"})
+      BootSourceModuleReport(*adam_task->cur_dv, *adam_task, source);
     BootGridReport(*adam_task->cur_dv);
-    BootFileProgramReport(*adam_task->cur_dv, "/DocFrame.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/DocButton.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/DirectoryProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/DirContextProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/FileStreamProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/FileCopyProbe.HC");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/Doc/QueueProbe.HC",
-                           "/QueueProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/MathHelpersProbe.HC",
-                           "/MathHelpersProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/MusicPrecision.HC",
-                           "/MusicPrecision.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/WaveformProbe.HC",
-                           "/WaveformProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/SndWaveProbe.HC",
-                           "/SndWaveProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/SndFileProbe.HC",
-                           "/SndFileProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/SoundEffectsProbe.HC",
-                           "/SoundEffectsProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/HashLookupProbe.HC",
-                           "/HashLookupProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/FramePtrProbe.HC",
-                           "/FramePtrProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/ProcessorIntrinsicProbe.HC",
-                           "/ProcessorIntrinsicProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/ProcessorServices.HC",
-                           "/ProcessorServices.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/RepOutByte.HC",
-                           "/RepOutByte.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/ScalarDerefProbe.HC",
-                           "/ScalarDerefProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/AggregateScalarProbe.HC",
-                           "/AggregateScalarProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/StrScanProbe.HC",
-                           "/StrScanProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/DocScanProbe.HC",
-                           "/DocScanProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/StringUtilitiesProbe.HC",
-                           "/StringUtilitiesProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/StrPrintFlagsProbe.HC",
-                           "/StrPrintFlagsProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/FloatScanProbe.HC",
-                           "/FloatScanProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/DateScanProbe.HC",
-                           "/DateScanProbe.BIN.Z");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/StringCompareProbe.HC",
-                           "/StringCompareProbe.BIN.Z");
+    for (const char *source : {"/DocFrame.HC", "/DocButton.HC", "/DirectoryProbe.HC", "/DirContextProbe.HC",
+                               "/FileStreamProbe.HC", "/FileCopyProbe.HC"})
+      BootFileProgramReport(*adam_task->cur_dv, source);
+    for (const char *source : {"/Doc/QueueProbe.HC", "/MathHelpersProbe.HC", "/MusicPrecision.HC",
+                               "/WaveformProbe.HC", "/SndWaveProbe.HC", "/SndFileProbe.HC",
+                               "/SoundEffectsProbe.HC", "/HashLookupProbe.HC", "/FramePtrProbe.HC",
+                               "/ProcessorIntrinsicProbe.HC", "/ProcessorServices.HC", "/RepOutByte.HC",
+                               "/ScalarDerefProbe.HC", "/AggregateScalarProbe.HC", "/StrScanProbe.HC",
+                               "/DocScanProbe.HC", "/StringUtilitiesProbe.HC", "/StrPrintFlagsProbe.HC",
+                               "/FloatScanProbe.HC", "/DateScanProbe.HC", "/StringCompareProbe.HC"})
+      BootSourceModuleReport(*adam_task->cur_dv, *adam_task, source);
     if (BootFileProgramReport(*adam_task->cur_dv, "/FifoProbe.HC").okay) {
       auto *fun = reinterpret_cast<CHashFun *>(
           HashFind("FifoProbe", adam_task->hash_table, HTT_FUN));

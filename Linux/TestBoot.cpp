@@ -33,7 +33,7 @@
 #include "TestInputDevices.hpp"
 #include "TestBootCases.hpp"
 #include "TestBootUsage.hpp"
-#include "TestDocToTXT.hpp"
+#include "TestTextProgram.hpp"
 #include "TestDocPlainToggle.hpp"
 #include "TestDocRunKey.hpp"
 #include "TestFileDiff.hpp"
@@ -57,7 +57,26 @@ int main(int argc, char **argv)
     return TestFileDiff(argc,argv,mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-to-txt" || mode == "--doc-to-txt-reference"))
-    return TestDocToTXT(argc, argv, mode.ends_with("-reference"));
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           {"doc-to-txt",
+                            "/DocToTXTProbe.HC",
+                            "",
+                            "DTX ",
+                            "DTX done",
+                            "DTX done FF\n",
+                            {},
+                            true});
+  if ((argc == 4 || argc == 5) &&
+      (mode == "--rect" || mode == "--rect-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           {"rect",
+                            "/RectProbe.HC",
+                            "",
+                            "Rectangle errors",
+                            "Rectangle errors",
+                            "Rectangle errors 0\n",
+                            {},
+                            true});
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-plain-toggle" || mode == "--doc-plain-toggle-reference"))
     return TestDocPlainToggle(argc, argv, mode.ends_with("-reference"));
