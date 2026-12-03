@@ -475,13 +475,21 @@ extern "C" bool BSpline3Cpp(uintptr_t aux, const CD3I32 *ctrl, int64_t cnt,
 extern "C" int64_t *Mat4x4MulMat4x4EquCpp(int64_t *dst, const int64_t *m1,
                                           const int64_t *m2)
 {
+  constexpr int64_t exact_limit = 1LL<<53;
   const auto scale = F64FromI64(GR_SCALE);
   for (size_t i = 0; i < 4; i++)
     for (size_t j = 0; j < 4; j++) {
       uint64_t sum = 0;
-      for (size_t k = 0; k < 4; k++)
-        sum = F64AddBits(sum, F64MulBits(F64FromI64(m1[k + 4 * j]),
-                                         F64FromI64(m2[i + 4 * k])));
+      for (size_t k = 0; k < 4; k++) {
+        auto lhs = m1[k+4*j], rhs = m2[i+4*k];
+        if (!lhs || !rhs) {
+          // Preserve the binary64 conversion for coefficients that can round.
+          auto coefficient = lhs ? lhs : rhs;
+          if (-exact_limit<=coefficient && coefficient<=exact_limit)
+            continue;
+        }
+        sum = F64AddBits(sum,F64MulBits(F64FromI64(lhs),F64FromI64(rhs)));
+      }
       dst[i + 4 * j] = F64ToI64(F64DivBits(sum, scale), 0x0C00);
     }
   return dst;

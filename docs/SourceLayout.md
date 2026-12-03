@@ -970,7 +970,10 @@ step in place uses INC or DEC, preserving the carry flag.
 `Adam/Gr/GrMath.cpp` follows `Mat4x4MulMat4x4Equ`, the three
 `Mat4x4Rot` routines, the scale and translation routines, and
 `DCSymmetrySet` in `GrMath.HC`. Rotations multiply in the reference
-order and store 32.32 matrix elements. `Kernel/KMathA.asm` uses the
+order and store 32.32 matrix elements. Matrix multiplication skips zero
+products when the other coefficient converts exactly to binary64.
+Nonzero products and any potentially inexact conversions follow the
+same order as the reference. `Kernel/KMathA.asm` uses the
 x87 sine and cosine instructions from the HolyC templates. The
 compiler registers both names for the reference binary64 value of pi.
 `Compiler/PrsExp.cpp` and `Compiler/BackC.cpp` translate the math intrinsics
@@ -1408,6 +1411,12 @@ The DVD includes Terry A. Davis's `Demo/Graphics/Grid.HC` (blob
 (blob `003bea3ddc909b567b4efb6d1c6aa58f0b48b411`) at their Demo Index
 paths. The distribution tests check Grid's cursor and snap spacing
 and Lines' drawing, cleanup, and return to the prompt.
+
+The distribution includes Terry A. Davis's `Demo/Graphics/Transform.HC`
+(blob `aa1f4070762cc1723ea836f24d06654493605a5b`), including its embedded
+tree sprite. The test seeds the demo, compares the initial and tilted
+tree positions with the pinned guest, and checks that Escape restores
+the control list and draw callback. It checks one and four vCPUs.
 
 The DVD includes Terry A. Davis's raw VGA lectures at their original paths.
 
