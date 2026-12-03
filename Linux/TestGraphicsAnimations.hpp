@@ -149,6 +149,50 @@ static void VerifyCharAnimation(CCharacterGraphicsTest &test)
   std::cout << "CharAnimation cycled its four glyphs and restored the font on task exit\n";
 }
 
+static void VerifyLowPassFilter(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  EnterGraphicsDemo(test);
+  test.enter_setup(R"("FT %X %X %X\n",&winmgr.updates,Fs,Fs;)");
+  const auto updates=test.addresses("FT ")[0];
+  test.enter_setup(test.reference ? R"(Seed(1);ExeFile("LowPassFilter.HC.Z");)" :
+                                    R"(Seed(1);ExeFile("LowPassFilter.HC");)");
+  constexpr std::string_view prompt="PRESS A KEY";
+  constexpr std::array colors{BLUE,CYAN,BLACK,RED,GREEN};
+  constexpr std::array<uint64_t,5> masks{
+      0xBB5AA80304E068C4ULL,0x430D65A1086D8D15ULL,0xAC0D4AE24FF02D3FULL,
+      0x7AFDB33F6CAEFC55ULL,0x48DFE6C7C7800F6DULL};
+  for (size_t stage=0;stage<colors.size();++stage) {
+    test.wait([&](const auto &cells) {
+      const auto screen=test.visible(cells);
+      size_t hits=0;
+      for (size_t at=screen.find(prompt);at!=std::string::npos;
+           at=screen.find(prompt,at+prompt.size()))
+        ++hits;
+      return hits>stage;
+    },"LowPassFilter did not reach its next key prompt");
+    const auto frame=ReadPhysical<1>(vm,updates)[0];
+    test.wait([&](const auto &) {return ReadPhysical<1>(vm,updates)[0]>=frame+2;},
+              "LowPassFilter did not redraw its plot");
+    const auto filename="low-pass-stage-"+std::to_string(stage+1);
+    const auto rgb=CaptureDemoVGA(test,filename.c_str());
+    const auto &ink=vga_colors[colors[stage]];
+    uint64_t mask=14695981039346656037ULL;
+    for (size_t y=48;y<440;++y)
+      for (size_t x=32;x<608;++x) {
+        const bool pixel=std::equal(ink.begin(),ink.end(),rgb.begin()+3*(y*640+x));
+        mask=(mask^pixel)*1099511628211ULL;
+      }
+    Check(mask==masks[stage],"LowPassFilter plot differs from stock TempleOS");
+    test.key("spc");
+  }
+  test.wait_text("T:/Demo/Graphics>");
+  test.enter_setup(R"(F64 lp=LowPass1(.75,-1.25,2.25,.5);)");
+  test.enter_setup(R"("LowPass1 bits %016X\n",lp(I64);)");
+  test.wait_text("LowPass1 bits BFC3E7D532C5CBC5");
+  std::cout << "LowPassFilter matched all five plots and the stock LowPass1 result\n";
+}
+
 static void VerifySpriteRaw(CCharacterGraphicsTest &test)
 {
   EnterGraphicsDemo(test);

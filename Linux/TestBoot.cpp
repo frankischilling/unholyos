@@ -71,6 +71,7 @@ int main(int argc, char **argv)
        mode == "--pick-3d" || mode == "--pick-3d-reference" ||
        mode == "--light-table" || mode == "--light-table-reference" ||
        mode == "--sprite-raw" || mode == "--sprite-raw-reference" ||
+       mode == "--low-pass-filter" || mode == "--low-pass-filter-reference" ||
        mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
        mode == "--distro-boot-reference"))

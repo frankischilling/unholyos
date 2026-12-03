@@ -1,7 +1,7 @@
 #include "AMathODE.hpp"
 #include "../Kernel/KernelB.hpp"
 
-extern "C" uint64_t F64ExpBits(uint64_t),F64PowerBits(uint64_t,uint64_t);
+extern "C" uint64_t F64PowerBits(uint64_t,uint64_t);
 extern "C" uint64_t ClampCpp(uint64_t,uint64_t,uint64_t);
 extern "C" uint64_t KillCpp(CTask *,uint8_t,uint8_t);
 extern "C" void ODEMPTaskHC(),ODEMPDeriveHC(),ODEAdvanceHC();
@@ -21,12 +21,6 @@ static F64 Pow(F64 a,F64 b) { return F64::FromBits(F64PowerBits(a.bits,b.bits));
 static F64 Clamp(F64 a,F64 b,F64 c) { return F64::FromBits(ClampCpp(a.bits,b.bits,c.bits)); }
 static F64 Sqr(F64 a) { return a*a; }
 static F64 TS() { return F64::FromBits(tSCpp()); }
-
-extern "C" uint64_t LowPass1Cpp(uint64_t a,uint64_t y0,uint64_t y,uint64_t dt)
-{
-  const auto d=F64::FromBits(F64ExpBits(F64MulBits(a^(uint64_t{1}<<63),dt)));
-  return (F64::FromBits(y0)*d+F64::FromBits(y)*(1.0-d)).bits;
-}
 
 static void ODERstPtrs(CMathODE &ode)
 {
