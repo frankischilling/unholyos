@@ -97,6 +97,10 @@ extern "C" void GrRopEquU8NoClipping(uint64_t bits,uint8_t *dst,int64_t stride,
                                     uint64_t color);
 extern "C" void GrUpdateTextBGRow(uint8_t *dst,const uint32_t *src,int64_t cols,
                                   int64_t stride,const int64_t *colors,bool blink);
+extern "C" uint8_t *GrZoomPlane(uint8_t *dst, const uint8_t *src,
+                               const uint8_t *table, int64_t stride,
+                               int64_t cols, int64_t rows,
+                               int64_t zoom, int64_t tail);
 extern "C" void GrUpdateLine64(volatile uint8_t **vga, const uint8_t **src,
                                size_t words, uint8_t **cache);
 extern "C" void GrUpdateLine64FlushCache(volatile uint8_t **vga,

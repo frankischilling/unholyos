@@ -1,6 +1,7 @@
 GLOBAL GrUpdateLine64,GrUpdateLine64FlushCache,DCBlotColor4,IsPixCovered0Cpp
 GLOBAL GrRopEquU8NoClipping,GrUpdateTextBGRow
 GLOBAL GrBlot3Outside
+GLOBAL GrZoomPlane
 EXTERN gr,rev_bits_table
 
 SECTION .text
@@ -233,6 +234,87 @@ GrRopEquU8NoClipping:
 	ADD	RSI,RDX
 	DEC	R11D
 	JNZ	.row
+	RET
+
+; Expand a VGA plane using the stock table's 256-byte slices.
+GrZoomPlane:
+	PUSH	RBX
+	PUSH	RBP
+	PUSH	R12
+	MOV	RBX,RCX
+	MOV	EBP,[RSP+32]
+	MOV	R12,R8
+	IMUL	R12,RBP
+	NEG	R12
+	ADD	R12,RBX
+	SHL	EBP,8
+	TEST	R9,R9
+	JLE	.tail
+.row:
+	MOV	R10,RDI
+	LEA	R11,[RSI+R8]
+	TEST	R8,R8
+	JLE	.pad
+	CMP	EBP,256
+	JE	.unit
+.expand:
+	MOVZX	ECX,BYTE [RSI]
+	INC	RSI
+.pair:
+	MOV	AL,[RDX+RCX]
+	MOV	AH,[RDX+RCX+256]
+	MOV	WORD [RDI],AX
+	ADD	RDI,2
+	ADD	ECX,512
+	CMP	ECX,EBP
+	JB	.more
+.pixel:
+	CMP	RSI,R11
+	JB	.expand
+	JMP	.pad
+.more:
+	LEA	EAX,[ECX+256]
+	CMP	EAX,EBP
+	JB	.pair
+	MOV	AL,[RDX+RCX]
+	STOSB
+	JMP	.pixel
+.unit:
+	LODSB
+	MOVZX	ECX,AL
+	MOV	AL,[RDX+RCX]
+	STOSB
+	CMP	RSI,R11
+	JB	.unit
+.pad:
+	MOV	RCX,R12
+	XOR	EAX,EAX
+	REP STOSB
+	; Copy forward so every scanline supplies the next one.
+	MOV	RSI,R10
+	MOV	ECX,[RSP+32]
+	DEC	ECX
+	IMUL	RCX,RBX
+	TEST	BL,7
+	JNZ	.copy_bytes
+	SHR	RCX,3
+	REP MOVSQ
+	JMP	.next
+.copy_bytes:
+	REP MOVSB
+.next:
+	LEA	RSI,[R11+RBX]
+	SUB	RSI,R8
+	DEC	R9
+	JNZ	.row
+.tail:
+	MOV	RCX,[RSP+40]
+	XOR	EAX,EAX
+	REP STOSB
+	MOV	RAX,RDI
+	POP	R12
+	POP	RBP
+	POP	RBX
 	RET
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
