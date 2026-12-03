@@ -347,14 +347,14 @@ static bool WinGrabScroll()
 {
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
-  bool active = winmgr.grab_scroll && TaskValidateCpp(grab_task) &&
-                grab_task->task_num == grab_task_num;
+  bool active = (kbd.scan_code & SCF_CTRL) && winmgr.grab_scroll &&
+                TaskValidateCpp(grab_task) && grab_task->task_num == grab_task_num;
   if (active) {
-    if (winmgr.grab_scroll_closed) {
+    if (ms.lb && winmgr.grab_scroll_closed) {
       grab_task->scroll_x = (uint64_t(ms.pos.x) - grab_origin.x) & ~7ULL;
       grab_task->scroll_y = (uint64_t(ms.pos.y) - grab_origin.y) & ~7ULL;
       grab_task->scroll_z = uint64_t(ms.pos.z) - grab_origin.z;
-    } else if (ms.rb)
+    } else if (!ms.lb && ms.rb)
       grab_task->scroll_x = grab_task->scroll_y = grab_task->scroll_z = 0;
   }
   SetRFlags(flags);
