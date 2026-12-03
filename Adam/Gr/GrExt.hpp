@@ -113,6 +113,8 @@ extern "C" bool GrLine3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
 extern "C" bool GrEllipse3Cpp(CDC *dc, int64_t cx, int64_t cy, int64_t cz,
                               int64_t xr, int64_t yr, uint64_t rotation,
                               int64_t step, uint64_t start, uint64_t length);
+extern "C" bool GrCircleCpp(CDC *dc, int64_t cx, int64_t cy, int64_t radius,
+                            int64_t step, uint64_t start, uint64_t length);
 extern "C" bool GrCircle3Cpp(CDC *dc, int64_t cx, int64_t cy, int64_t cz,
                              int64_t radius, int64_t step, uint64_t start,
                              uint64_t length);

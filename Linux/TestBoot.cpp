@@ -64,6 +64,9 @@ int main(int argc, char **argv)
        mode == "--lines-demo" || mode == "--lines-demo-reference" ||
        mode == "--shadow-demo" || mode == "--shadow-demo-reference" ||
        mode == "--char-animation" || mode == "--char-animation-reference" ||
+       mode == "--sprite-plot-3d" || mode == "--sprite-plot-3d-reference" ||
+       mode == "--speedline-demo" || mode == "--speedline-demo-reference" ||
+       mode == "--wait-cursor" || mode == "--wait-cursor-reference" ||
        mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
        mode == "--distro-boot-reference"))
