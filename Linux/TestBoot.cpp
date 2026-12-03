@@ -58,6 +58,7 @@ int main(int argc, char **argv)
        mode == "--palette-demo" || mode == "--palette-demo-reference" ||
        mode == "--grid-demo" || mode == "--grid-demo-reference" ||
        mode == "--lines-demo" || mode == "--lines-demo-reference" ||
+       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
        mode == "--distro-boot-reference"))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),

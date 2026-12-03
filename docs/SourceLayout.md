@@ -1396,6 +1396,20 @@ The DVD includes Terry A. Davis's `Demo/Graphics/Grid.HC` (blob
 paths. The distribution tests check Grid's cursor and snap spacing
 and Lines' drawing, cleanup, and return to the prompt.
 
+The DVD includes Terry A. Davis's raw VGA lectures at their original paths.
+
+- `Demo/Lectures/GraphicsCPULoad.HC` (blob `80f22b30b0d25b9ae28452914894d2203db60648`)
+- `Demo/Lectures/MiniGrLib.HC` (blob `8b008001c4edbd42cba6320526cb60de03fc8001`)
+- `Demo/Lectures/ScrnMemory.HC` (blob `137fcc0e9fe0285b105983ecf7ac0c2590f4e0ec`)
+
+`make test-raw-graphics-demos` runs all three files from the DVD. It checks
+the 32 transfer and load reports from GraphicsCPULoad and compares the
+full MiniGrLib and ScrnMemory frames with the stock DVD captures.
+The HolyC compiler publishes the VGA memory, I/O port, and map-mask
+definitions from `Kernel/KernelA.HH` through `Compiler/AsmInit.cpp`.
+GraphicsCPULoad measures direct VGA writes through `text.vga_alias`.
+The window manager has a separate refresh path.
+
 `Adam/Gr/GrScrn.cpp` starts the visible-window pass with the window
 manager, as in `Adam/Gr/GrScrn.HC::GrUpdateTasks`. After clearing that
 window, it calls `gr.fp_wall_paper` with the window manager's task.

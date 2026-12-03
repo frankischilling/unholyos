@@ -4,6 +4,7 @@
 #include "TestRainDrops.hpp"
 #include "TestMassSpring.hpp"
 #include "TestGrModels.hpp"
+#include "TestRawGraphicsDemos.hpp"
 
 static void VerifyGridDemo(CCharacterGraphicsTest &test)
 {
@@ -208,6 +209,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--lines-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Lines.HC","Lines.HC",
                             "Demo/Graphics");
+    if (mode=="--raw-graphics-demos")
+      for (auto name:{"GraphicsCPULoad.HC","MiniGrLib.HC","ScrnMemory.HC"})
+        VerifyHostModuleMedia(media,fs::path("Demo/Lectures")/name,name,
+                              "Demo/Lectures");
     if (mode == "--mass-spring")
       VerifyHostModuleMedia(media, "Demo/Games/MassSpring.HC", "MassSpring.HC",
                             "Demo/Games");
@@ -245,7 +250,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops") ||
         mode.starts_with("--mass-spring") || mode.starts_with("--gr-models") ||
         mode.starts_with("--pan-text") || mode.starts_with("--palette-demo") ||
-        mode.starts_with("--grid-demo") || mode.starts_with("--lines-demo")) {
+        mode.starts_with("--grid-demo") || mode.starts_with("--lines-demo") ||
+        mode.starts_with("--raw-graphics-demos")) {
       vm.ResetDeadline(90s);
       if (mode.starts_with("--digital-logic"))
         VerifyDigitalLogic(test);
@@ -261,6 +267,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyGridDemo(test);
       else if (mode.starts_with("--lines-demo"))
         VerifyLinesDemo(test);
+      else if (mode.starts_with("--raw-graphics-demos"))
+        VerifyRawGraphicsDemos(test);
       else
         VerifyMassSpring(test);
       vm.Quit();
