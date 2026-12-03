@@ -478,7 +478,8 @@ The common lifecycle comparison and native retry checks are recorded in
 [Boot.md](Boot.md#compiler-class-records).
 
 `Compiler/PrsVar.cpp::PrsType` follows the class and union continuation in
-`Compiler/PrsVar.HC`. After resolving pointer stars, it can parse another
+`Compiler/PrsVar.HC`. After resolving pointer stars in a global
+declaration, it can parse another
 class body and link its record to the preceding type through
 `fwd_class`. The new class keeps its own member layout and size.
 `Compiler/PrsStmt.cpp::PrsTopLevel` leaves the next statement for the

@@ -71,9 +71,10 @@ CHashFun *PrsFunPtrNew(CHashClass &result, unsigned stars, uint16_t flags)
 }
 
 bool PrsType(CCmpCtrl &cc, CHashClass *&base, CPrsDeclarator &decl,
-             uint16_t flags, bool local, unsigned depth,
+             uint16_t flags, CPrsDeclScope scope, unsigned depth,
              uint32_t visibility, bool forward)
 {
+  const bool local = scope == CPrsDeclScope::Local;
   if (local && !PrsReg(cc, decl.reg))
     return false;
   if (!base || depth == 127)
@@ -86,6 +87,8 @@ bool PrsType(CCmpCtrl &cc, CHashClass *&base, CPrsDeclarator &decl,
     auto keyword = PrsKeyWord(cc);
     if (keyword != KW_CLASS && keyword != KW_UNION)
       break;
+    if (scope != CPrsDeclScope::Global)
+      return false;
     cls = PrsClassDef(cc, keyword == KW_UNION, forward, visibility, cls);
     if (!cls)
       return false;
@@ -191,7 +194,7 @@ bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth)
     if (!base)
       return false;
     Lex(cc);
-    if (!PrsType(cc, base, decl, 0, true, depth) ||
+    if (!PrsType(cc, base, decl, 0, CPrsDeclScope::Local, depth) ||
         !TypeSize(ClassRawType(*decl.cls)) || fun.arg_cnt >= UINT16_MAX / 8)
       return false;
     bool anonymous = !decl.name;

@@ -307,8 +307,10 @@ inline CHashFun *FunPtrBase(CHashFun *fun)
 CHashFun *PrsFunPtrNew(CHashClass &result, unsigned stars, uint16_t flags);
 CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
                         uint32_t visibility, CHashClass *fwd = nullptr);
+enum class CPrsDeclScope { Member, Local, Global };
 bool PrsType(CCmpCtrl &cc, CHashClass *&base, CPrsDeclarator &decl,
-             uint16_t flags = 0, bool local = false, unsigned depth = 0,
+             uint16_t flags = 0, CPrsDeclScope scope = CPrsDeclScope::Member,
+             unsigned depth = 0,
              uint32_t visibility = 0, bool forward = false);
 bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth = 0);
 bool PrsDotDotDot(CHashTable *table,CHashFun &fun,int8_t reg=REG_UNDEF,

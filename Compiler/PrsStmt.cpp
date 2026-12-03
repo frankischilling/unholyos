@@ -427,7 +427,7 @@ private:
       CPrsDeclarator decl;
       decl.reg = reg;
       reg = REG_UNDEF;
-      if (!PrsType(cc, base, decl, 0, true) || !decl.name ||
+      if (!PrsType(cc, base, decl, 0, CPrsDeclScope::Local) || !decl.name ||
           !ClassComplete(*decl.cls))
         return false;
       auto *cls = decl.cls;
@@ -1274,7 +1274,7 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
     for (bool first = true;; first = false) {
       auto *previous = base;
       CPrsDeclarator parsed;
-      if (!PrsType(cc, base, parsed, flags, false, 0, visibility,
+      if (!PrsType(cc, base, parsed, flags, CPrsDeclScope::Global, 0, visibility,
                    first && forward))
         return false;
       if (!parsed.name) {
