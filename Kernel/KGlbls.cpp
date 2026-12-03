@@ -28,6 +28,6 @@ uint8_t *rev_bits_table, *set_bits_table;
 uint64_t *pow10_I64;
 CExt *ext;
 extern "C" {
-uintptr_t fp_getstr2, fp_doc_put, fp_update_ctrls;
+uintptr_t fp_getstr2, fp_doc_put, fp_update_ctrls, fp_set_std_palette;
 uint64_t MEM_HEAP_LIMIT;
 }

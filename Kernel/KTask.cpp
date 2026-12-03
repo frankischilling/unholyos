@@ -561,8 +561,14 @@ extern "C" CTask *TaskEnd()
                       __ATOMIC_RELAXED);
 
   if (sys_focus_task == task) {
-    SingleUserCpp(false);
+    if (!CurrentCPU()->num)
+      SingleUserCpp(false);
     sys_focus_task = nullptr;
+    const auto set_palette=fp_set_std_palette;
+    if (set_palette==reinterpret_cast<uintptr_t>(PaletteSetStdHC))
+      PaletteSetStdCpp();
+    else if (set_palette)
+      CallHolyC0(reinterpret_cast<const uint8_t *>(set_palette));
   }
   {
     CMemLock lock(reinterpret_cast<uint64_t &>(task->srv_ctrl.flags));

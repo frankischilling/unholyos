@@ -485,6 +485,7 @@ bool LoadKernel(CTask &task)
       {"fp_getstr2", reinterpret_cast<uintptr_t>(&fp_getstr2)},
       {"fp_doc_put", reinterpret_cast<uintptr_t>(&fp_doc_put)},
       {"fp_update_ctrls", reinterpret_cast<uintptr_t>(&fp_update_ctrls)},
+      {"fp_set_std_palette", reinterpret_cast<uintptr_t>(&fp_set_std_palette)},
       {"sys_macro_head", reinterpret_cast<uintptr_t>(&sys_macro_head)},
       {"sys_macro_task", reinterpret_cast<uintptr_t>(&sys_macro_task)},
       {"captured_macro_name", reinterpret_cast<uintptr_t>(captured_macro_name)},

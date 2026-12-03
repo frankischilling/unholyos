@@ -436,14 +436,14 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
 }
 
 static bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
-                                     CHashClass &result,const char *arg,
-                                     CHashClass *type)
+                                     CHashClass &result,const char *arg=nullptr,
+                                     CHashClass *type=nullptr)
 {
   auto *addr = reinterpret_cast<void *>(CmpSysExport(name));
   CPrsDeclarator decl;
   decl.fun_ptr = PrsFunPtrNew(result, 1, FF_RET1);
   if (!addr || !decl.fun_ptr ||
-      !CmpCallbackArgs(*FunPtrBase(decl.fun_ptr), 1, &arg, &type, true) ||
+      (arg && !CmpCallbackArgs(*FunPtrBase(decl.fun_ptr),1,&arg,&type,true)) ||
       !CmpKernelGlobal(table, name, FindType("U0", table) + 1, addr, 0,
                        decl.fun_ptr))
     return false;
@@ -1557,6 +1557,7 @@ static bool CmpTaskData(CHashTable *table, CHashClass *cls)
                          &sys_task_being_scrn_updated) &&
          CmpKernelFunctionPointer(table,"fp_update_ctrls",*FindType("U0",table),
                                   "task",cls+1) &&
+         CmpKernelFunctionPointer(table,"fp_set_std_palette",*FindType("U0",table)) &&
          CmpJobData(table, cls);
 }
 

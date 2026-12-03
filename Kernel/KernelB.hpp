@@ -163,7 +163,7 @@ extern "C" char *ScanCode2KeyNameCpp(int64_t sc);
 extern "C" int64_t GetKeyCpp(int64_t *sc, uint8_t echo, uint8_t raw_cursor);
 extern "C" char *GetStrCpp(const char *msg, const char *dft, int64_t flags);
 extern "C" int64_t GetSCpp(char *buf, int64_t size, uint8_t allow_ext);
-extern "C" uintptr_t fp_getstr2, fp_doc_put, fp_update_ctrls;
+extern "C" uintptr_t fp_getstr2, fp_doc_put, fp_update_ctrls, fp_set_std_palette;
 extern "C" void SysGetStr2HC();
 extern "C" char *SysGetStr2Cpp(int64_t flags);
 void JobCtrlInit(CJobCtrl *ctrl);
@@ -325,7 +325,7 @@ extern "C" uint8_t *ACAllocCpp(size_t size);
 extern "C" uint8_t *MAllocIdentCpp(const void *src, void *mem_task);
 extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
                                  uint64_t count, uint64_t date, uint64_t attr);
-extern "C" void PaletteSetStdCpp();
+extern "C" void PaletteSetStdCpp(), PaletteSetStdHC();
 extern "C" CHashDefineStr *DefineLoadCpp(const char *name, const char *text,
                                          const uintptr_t *frame);
 extern "C" const char *DefineCpp(const char *name);
