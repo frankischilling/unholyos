@@ -56,29 +56,33 @@ static void GrZoomInScrn()
   GrFixZoomScale();
   auto zoom = gr.scrn_zoom;
   auto stride = gr.zoomed_dc->width_internal >> 3;
+  auto src_stride = gr.dc1->width_internal >> 3;
   auto cols = (gr.zoomed_dc->width >> 3) / zoom;
   auto rows = gr.zoomed_dc->height / zoom;
-  auto *src = gr.dc1->body + (gr.sx >> 3) + gr.sy * stride;
+  auto pad = stride - cols * zoom;
+  auto tail = (gr.zoomed_dc->height % zoom) * stride;
+  auto *src = gr.dc1->body + (gr.sx >> 3) + gr.sy * src_stride;
   auto *dst = gr.zoomed_dc->body;
   const auto *table = gr.scrn_zoom_tables[zoom];
   for (unsigned plane = 0; plane < 4; plane++) {
     for (int64_t row = 0; row < rows; row++) {
-      for (int64_t repeat = 0; repeat < zoom; repeat++) {
-        for (int64_t col = 0; col < cols; col++) {
-          auto pixel = src[col];
-          for (int64_t i = 0; i < zoom; i++)
-            *dst++ = table[pixel + i * 256];
-        }
-        auto pad = stride - cols * zoom;
-        MemSet(dst, 0, pad);
-        dst += pad;
+      auto *line = dst;
+      for (int64_t col = 0; col < cols; col++) {
+        auto pixel = src[col];
+        for (int64_t i = 0; i < zoom; i++)
+          *dst++ = table[pixel + i * 256];
+      }
+      MemSet(dst, 0, pad);
+      dst += pad;
+      for (int64_t repeat = 1; repeat < zoom; repeat++) {
+        MemCpy(dst, line, stride);
+        dst += stride;
       }
       src += stride;
     }
-    auto pad = (gr.zoomed_dc->height % zoom) * stride;
-    MemSet(dst, 0, pad);
-    dst += pad;
-    src += (gr.zoomed_dc->height - rows) * stride;
+    MemSet(dst, 0, tail);
+    dst += tail;
+    src += (gr.zoomed_dc->height - rows) * src_stride;
   }
 }
 
