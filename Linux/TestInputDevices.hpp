@@ -852,7 +852,8 @@ constexpr std::string_view raster_output =
     "raster line 1 11 255 11 255\n"
     "raster window 4 5 -1\n"
     "raster blank 1 2 1\n"
-    "raster file 136\n";
+    "raster file 136\n"
+    "raster fat line 5754A19703EAB2E6 BF 347\n";
 
 constexpr std::string_view dc_output =
     "dc layout 408 32 384 392 10507 10480\n"

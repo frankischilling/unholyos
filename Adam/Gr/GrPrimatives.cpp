@@ -436,6 +436,20 @@ extern "C" bool Gr3BSplineCpp(CDC *dc, const CD3I32 *ctrl, int64_t cnt, bool clo
   return BSpline3(dc ? dc : gr.dc, ctrl, cnt, GrLinePlot, closed);
 }
 
+static bool GrFatLineRectRange(const CDC &dc,int64_t first,int64_t last,
+                               bool horizontal)
+{
+  // The fixed-point walk wraps at 32 bits. A single rectangle cannot wrap.
+  if (first!=int32_t(first) || last!=int32_t(last))
+    return false;
+  if (!(dc.flags&DCF_SCRN_BITMAP))
+    return true;
+  const auto &task=*dc.win_task;
+  const auto scroll=horizontal ? task.scroll_x : task.scroll_y;
+  const auto origin=horizontal ? task.pix_left : task.pix_top;
+  return scroll==int32_t(scroll) && origin==int32_t(origin);
+}
+
 static int64_t GrLineFat3(CDC *dc, const CD3I64 &p1, const CD3I64 &p2,
                           int64_t width, int64_t start)
 {
@@ -489,6 +503,25 @@ static int64_t GrLineFat3(CDC *dc, const CD3I64 &p1, const CD3I64 &p2,
   const int64_t lo = span >> 1, hi = int64_t(uint64_t(span) - 1) >> 1;
   const bool forward = (vertical ? dx : dy) >= 0;
   res += cap(forward);
+  if (!z_axis && !(vertical ? ady : adx) && start>=0 && span>0 &&
+      dc->body && !dc->depth_buf &&
+      !(dc->flags&(DCF_DONT_DRAW|DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) &&
+      !(dc->color.c1.rop&ROPBF_PROBABILITY_DITHER) &&
+      GrFatLineRectRange(*dc,vertical ? p1.x : p1.y,
+                        vertical ? p2.x : p2.y,vertical)) {
+    // Adjacent rows or columns cover the same rectangle. Keep both caps.
+    const auto count=d-start+1;
+    const uint64_t tail=d-start;
+    const int64_t ix=int32_t(x>>32),iy=int32_t(y>>32);
+    x+=tail*dx;
+    y+=tail*dy;
+    z+=tail*dz;
+    if (vertical)
+      res+=GrRectCpp(dc,forward ? ix : int32_t(x>>32),iy-lo,count,span);
+    else
+      res+=GrRectCpp(dc,ix-lo,forward ? iy : int32_t(y>>32),span,count);
+    return res+cap(!forward);
+  }
   for (int64_t i = start; i <= d; i++) {
     const int64_t ix = int32_t(x >> 32), iy = int32_t(y >> 32),
                   iz = int32_t(z >> 32);

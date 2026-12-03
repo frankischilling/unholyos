@@ -1083,7 +1083,10 @@ runs out of memory.
 precomputed bitmaps and spans. Larger circles compute the edges
 before converting them to integer coordinates. Thick lines use 32.32
 stepping in three axes and draw their body and caps with the
-depth-buffered spans. A custom brush or nonunit step uses the point
+depth-buffered spans. Thick horizontal and vertical lines without a depth
+buffer can fill the body as one rectangle and draw the original caps, with
+the span walk retained for extent tracking, nearest-point searches, and
+probability dithering. A custom brush or nonunit step uses the point
 callback, including the original endpoint rules.
 
 `DCThickScale` in `GrMath.cpp` applies the matrix norm in
