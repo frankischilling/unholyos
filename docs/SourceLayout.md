@@ -1339,6 +1339,15 @@ coordinates by the old speed divided by the new speed.
 `Compiler/AdamRecords.cpp` supplies the field formats from `CGridGlbls`
 in `Kernel/KernelA.HH` to the native compiler.
 
+`GrUpdateTextFG` follows `Adam/Gr/GrScrn.HC` when adding pan offsets
+to the TextBase glyph displacement. A carry out of the packed field can
+place a glyph 32 rows of pixels lower. The native row renderer draws
+the foreground with the existing font and pixel-mask tables. It skips
+trailing empty scanlines when the zero mask leaves the background
+unchanged. `make test-text-foreground` checks the carry, signed offsets,
+clipping, underline, selection, inverse video, and blink against the
+stock screen coordinates.
+
 `Adam/Gr/GrScrn.cpp::DCBlotColor8` draws the graphics canvas over the
 text layer, as in `Adam/Gr/GrScrn.HC`. It blends eight bytes at a time
 and keeps the underlying pixel at each `TRANSPARENT` byte.

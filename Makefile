@@ -1895,7 +1895,7 @@ test-digital-logic: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --digital-logic "$(QEMU)" $(ISO) $(BUILD)/digital-logic
 
 DISTRO_APP_TESTS := test-raindrops test-mass-spring test-window-zbuf test-gr-models test-pan-text test-palette-demo test-grid-demo test-lines-demo test-raw-graphics-demos test-shadow-demo test-char-animation
-DISTRO_APP_TESTS += test-sprite-plot-3d test-sprite-raw test-speedline-demo test-wait-cursor test-font-editor test-zoom-planes
+DISTRO_APP_TESTS += test-sprite-plot-3d test-sprite-raw test-speedline-demo test-wait-cursor test-font-editor test-zoom-planes test-text-foreground
 DISTRO_APP_TESTS += test-pick-demo test-pick-3d test-light-table test-low-pass-filter test-bounce test-scroll-bars test-rotate-tank
 .PHONY: $(DISTRO_APP_TESTS)
 $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)

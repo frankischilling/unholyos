@@ -134,42 +134,18 @@ static void GrUpdateTextBG(const CTextView &view, bool blink)
   }
 }
 
-static int64_t GrTextDelta(int64_t bits)
-{
-  auto x = bits & 31;
-  auto y = (bits >> 5) & 31;
-  if (x & 16)
-    x -= 32;
-  if (y & 16)
-    y -= 32;
-  return y * gr.dc2->width_internal + x;
-}
-
 static void GrUpdateTextFG(const CTextView &view, bool blink)
 {
+  static_assert(offsetof(CTextGlbls,font)==40 && ATTRF_UNDERLINE==(1U<<31));
   auto stride = gr.dc2->width_internal;
-  auto end = stride * gr.dc2->height - 7 * stride - 8;
+  auto *body = gr.dc2->body;
+  auto *end = body + stride * gr.dc2->height - 7 * stride - 8;
+  auto pan = (gr.pan_text_x + 32 * gr.pan_text_y) * 0x10000;
   for (int64_t row = 0; row < view.rows; row++) {
     const auto *src =
         gr.text_base + (view.src_y + row) * TEXT_COLS + view.src_x;
-    for (int64_t col = 0; col < view.cols; col++) {
-      auto ch = src[col];
-      auto bits=text.font[static_cast<uint8_t>(ch)];
-      if (ch & ATTRF_UNDERLINE)
-        bits |= 0xFF00000000000000ULL;
-      if (!bits)
-        continue;
-      auto offset = (row * FONT_HEIGHT + view.dst_y) * stride +
-                    col * FONT_WIDTH + view.dst_x;
-      auto shift = ((ch >> 16) & 0x3FF) + gr.pan_text_x + 32 * gr.pan_text_y;
-      if (shift) {
-        offset += GrTextDelta(shift);
-        if (offset < 0 || offset >= end)
-          continue;
-      }
-      GrRopEquU8NoClipping(bits,gr.dc2->body+offset,stride,
-                          gr.to_8_colors[TextAttr(ch,blink)&15]);
-    }
+    auto *dst = body + (row * FONT_HEIGHT + view.dst_y) * stride + view.dst_x;
+    GrUpdateTextFGRow(dst, src, view.cols, stride, pan, blink, body, end);
   }
 }
 

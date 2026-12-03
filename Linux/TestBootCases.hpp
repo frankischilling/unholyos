@@ -12,6 +12,7 @@
 #include "TestLightTable.hpp"
 #include "TestScrollBars.hpp"
 #include "TestZoomPlanes.hpp"
+#include "TestTextForeground.hpp"
 
 static void VerifyGridDemo(CCharacterGraphicsTest &test)
 {
@@ -293,6 +294,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops") ||
         mode.starts_with("--mass-spring") || mode.starts_with("--gr-models") ||
         mode.starts_with("--pan-text") || mode.starts_with("--palette-demo") ||
+        mode.starts_with("--text-foreground") ||
         mode.starts_with("--zoom-planes") ||
         mode.starts_with("--grid-demo") || mode.starts_with("--lines-demo") ||
         mode.starts_with("--transform-demo") ||
@@ -314,6 +316,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyGrModels(test);
       else if (mode.starts_with("--pan-text"))
         VerifyPanText(test);
+      else if (mode.starts_with("--text-foreground"))
+        VerifyTextForeground(test);
       else if (mode.starts_with("--zoom-planes"))
         VerifyZoomPlanes(test);
       else if (mode.starts_with("--palette-demo"))
