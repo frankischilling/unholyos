@@ -747,8 +747,11 @@ the keyboard description flag before releasing the message allocation.
 `Kernel/Job.cpp::TaskExeCpp` follows `Kernel/Job.HC::TaskExe` for
 posting source to a servant and resuming the master on completion. The
 native queue suspends the master before releasing the servant's lock so
-a completion on another CPU can always wake it. The multicore probe
-checks the synchronous return values from each secondary Seth task.
+a completion on another CPU can always wake it. With `JOBf_WAKE_MASTER`
+and a null master, `Suspend(NULL)` suspends the caller. The job still
+has a null master, so another task must resume the caller. The multicore
+probe checks both this case and synchronous returns from each secondary
+Seth task.
 
 ## PCI BIOS
 

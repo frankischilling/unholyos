@@ -4,6 +4,7 @@ U8 mp_lock_byte;
 I16 mp_lock_word;
 I32 mp_lock_value;
 I64 mp_lock_mask,mp_lock_n;
+I64 mp_probe_null_master;
 
 I64 MPProbeCall(I64 num)
 {
@@ -42,6 +43,37 @@ Bool MPProbeWakeMaster()
 	return FALSE;
     }
   return TRUE;
+}
+
+U0 MPProbeNullMasterTask(CTask *srv)
+{
+  mp_probe_null_master=1;
+  if (TaskExe(srv,NULL,"0;",1<<JOBf_WAKE_MASTER|1<<JOBf_FREE_ON_COMPLETE))
+    mp_probe_null_master=2;
+}
+
+Bool MPProbeNullMaster()
+{
+  mp_probe_null_master=0;
+  CTask *task=Spawn(&MPProbeNullMasterTask,Gs->seth_task,"Null master probe",
+	  Gs->num,Fs);
+  if (!task)
+    return FALSE;
+  I64 deadline=cnts.jiffies+2000;
+  while (TaskValidate(task) && !IsSuspended(task) && cnts.jiffies<deadline)
+    Yield;
+  Bool suspended=IsSuspended(task) && mp_probe_null_master==1;
+  if (suspended) {
+    Suspend(task,FALSE);
+    deadline=cnts.jiffies+2000;
+    while (TaskValidate(task) && cnts.jiffies<deadline)
+      Yield;
+  }
+  if (TaskValidate(task)) {
+    Kill(task);
+    return FALSE;
+  }
+  return suspended && mp_probe_null_master==2;
 }
 
 Bool MPProbeLockedUpdate()
@@ -134,6 +166,8 @@ U0 MultiProcProbe()
     bits|=128;
   if (MPProbeWakeMaster())
     bits|=256;
+  if (MPProbeNullMaster())
+    bits|=512;
   "MP probe %d %X\n",mp_cnt,bits;
 }
 

@@ -55,7 +55,7 @@ static CJob *JobNew(int64_t code, CTask *master, int64_t flags)
   return job;
 }
 
-bool JobPost(CJob *job, CTask *task, CTask *master_to_suspend)
+bool JobPost(CJob *job, CTask *task, bool suspend_master)
 {
   auto &ctrl = task->srv_ctrl;
   unsigned target;
@@ -67,8 +67,8 @@ bool JobPost(CJob *job, CTask *task, CTask *master_to_suspend)
     job->ctrl = &ctrl;
     target = task->gs->num;
     // The servant cannot remove the job until its master can be woken.
-    if (master_to_suspend)
-      SuspendCpp(master_to_suspend, true);
+    if (suspend_master)
+      SuspendCpp(job->master_task, true);
     QueIns(*job, *ctrl.last_waiting);
     previous = __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
     TaskRstAwaitingMsgCpp(task);
@@ -86,7 +86,7 @@ extern "C" CJob *TaskExeCpp(CTask *srv, CTask *master, const char *data, int64_t
   if (!job)
     return nullptr;
   job->aux_str = reinterpret_cast<uint8_t *>(StrNew(data, adam_task->data_heap));
-  auto *wake_master = flags & JOBF_WAKE_MASTER ? master : nullptr;
+  bool wake_master = flags & JOBF_WAKE_MASTER;
   if (!job->aux_str || !JobPost(job, srv, wake_master)) {
     JobDelCpp(job);
     return nullptr;
