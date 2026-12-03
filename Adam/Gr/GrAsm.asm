@@ -206,17 +206,23 @@ GrUpdateTextBGRow:
 ; Apply the foreground color to the set pixels of each glyph row.
 GrRopEquU8NoClipping:
 	MOV	R8,[REL gr]		; CGrGlbls.to_8_bits
-%rep 8
+	MOV	R11D,8
+.row:
 	MOVZX	EAX,DIL
+	MOV	RAX,[R8+RAX*8]
+	TEST	RAX,RAX
+	JZ	.advance
 	MOV	R9,[RSI]
 	MOV	R10,R9
 	XOR	R10,RCX
-	AND	R10,[R8+RAX*8]
+	AND	R10,RAX
 	XOR	R9,R10
 	MOV	[RSI],R9
+.advance:
 	SHR	RDI,8
 	ADD	RSI,RDX
-%endrep
+	DEC	R11D
+	JNZ	.row
 	RET
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

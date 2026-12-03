@@ -892,9 +892,10 @@ Boolean return to preserve the reference's full-register TRUE and FALSE.
 `GrInit2` allocates the six screen contexts. The persistent `gr.dc`
 starts transparent with `DCF_SCRN_BITMAP | DCF_ON_TOP`. The context
 holds HolyC ABI addresses for the transform and lighting callbacks.
-HolyC can call the two functions by name and assign the typed
-`CDC.transform` callback. Typed access to `CDC.lighting` remains
-pending.
+HolyC can call the two functions by name and assign the typed callbacks
+through `CDC.transform` and `CDC.lighting`. The lighting callback
+returns the packed `CColorROPU32` value. `Shadow.HC` exercises it through
+`GrMesh` using the demo's own lighting function.
 
 ## 2D raster drawing
 
@@ -1426,6 +1427,21 @@ tree sprite. The test seeds the demo, compares the initial and tilted
 tree positions with the pinned guest, and checks that Escape restores
 the control list and draw callback. It checks one and four vCPUs.
 
+The DVD includes Terry A. Davis's `Demo/Graphics/Shadow.HC` and
+`Demo/Graphics/CharAnimation.HC` at their Demo Index paths. Shadow uses
+the bytes decompressed from `Shadow.HC.Z` on the stock TempleOS 5.03 DVD
+(blob `18944ef938c4ed98de8a4007b44129edf4e90adf`). The pinned Git blob
+(`aef853f9959396486907a2ce73e8e8ebebfbc333`) is missing five bytes
+inside the embedded mesh. CharAnimation matches the stock DVD and
+the pinned Git blob (`fb4a73a20c84d3fcd308bf7cc1634c5a07276614`).
+
+`make test-shadow-demo` checks the lit mesh, the moving shadow, and the
+restored draw callback on Escape. `make test-char-animation` checks all
+four animated space glyphs, draws one through the VGA text layer, and
+checks that ending the Animate task restores the original font. The
+`--shadow-demo-reference` and `--char-animation-reference` modes run
+the same checks on the stock DVD.
+
 The DVD includes Terry A. Davis's raw VGA lectures at their original paths.
 
 - `Demo/Lectures/GraphicsCPULoad.HC` (blob `80f22b30b0d25b9ae28452914894d2203db60648`)
@@ -1467,7 +1483,9 @@ foreground window leaves the desktop uncovered.
 `GrSetUpTables`. `GrUpdateTextFG` in `Adam/Gr/GrScrn.cpp` passes visible
 glyphs to `Adam/Gr/GrAsm.asm::GrRopEquU8NoClipping`. It blends eight
 pixels at a time as in `Adam/Gr/GrAsm.HC`, retaining the background under
-unset bits and the existing panning and clipping rules.
+unset bits and the existing panning and clipping rules. The NASM loop
+reads each row's live mask and skips the framebuffer store when that
+mask is zero.
 
 `Adam/DolDoc/DocDblBuf.cpp` provides the task's put, display, and border
 document accessors. `DocRecalcLib.cpp` draws the display and border

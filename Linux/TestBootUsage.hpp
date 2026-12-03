@@ -95,6 +95,8 @@ static void PrintBootUsage(const char *program)
             << " --window-drag[-reference] qemu image.iso capture-dir\n"
             << " --window-zbuf[-reference] qemu image.iso capture-dir\n"
             << " --transform-demo[-reference] qemu image.iso capture-dir cpu-count\n"
+            << " --shadow-demo[-reference] qemu image.iso capture-dir [cpu-count]\n"
+            << " --char-animation[-reference] qemu image.iso capture-dir\n"
             << " --mixed-chain[-reference] qemu image.iso [capture-dir]\n"
             << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
             << " --stock-once qemu image.iso [capture-dir]\n"

@@ -6,6 +6,7 @@
 #include "TestGrModels.hpp"
 #include "TestRawGraphicsDemos.hpp"
 #include "TestTransformDemo.hpp"
+#include "TestGraphicsAnimations.hpp"
 
 static void VerifyGridDemo(CCharacterGraphicsTest &test)
 {
@@ -213,6 +214,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--transform-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Transform.HC","Transform.HC",
                             "Demo/Graphics");
+    if (mode == "--shadow-demo")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Shadow.HC","Shadow.HC",
+                            "Demo/Graphics");
+    if (mode == "--char-animation")
+      VerifyHostModuleMedia(media,"Demo/Graphics/CharAnimation.HC","CharAnimation.HC",
+                            "Demo/Graphics");
     if (mode=="--raw-graphics-demos")
       for (auto name:{"GraphicsCPULoad.HC","MiniGrLib.HC","ScrnMemory.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Lectures")/name,name,
@@ -256,6 +263,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--pan-text") || mode.starts_with("--palette-demo") ||
         mode.starts_with("--grid-demo") || mode.starts_with("--lines-demo") ||
         mode.starts_with("--transform-demo") ||
+        mode.starts_with("--shadow-demo") || mode.starts_with("--char-animation") ||
         mode.starts_with("--raw-graphics-demos")) {
       vm.ResetDeadline(90s);
       if (mode.starts_with("--digital-logic"))
@@ -274,6 +282,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyLinesDemo(test);
       else if (mode.starts_with("--transform-demo"))
         VerifyTransformDemo(test);
+      else if (mode.starts_with("--shadow-demo"))
+        VerifyShadowDemo(test);
+      else if (mode.starts_with("--char-animation"))
+        VerifyCharAnimation(test);
       else if (mode.starts_with("--raw-graphics-demos"))
         VerifyRawGraphicsDemos(test);
       else
