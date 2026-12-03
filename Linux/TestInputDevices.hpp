@@ -834,7 +834,8 @@ constexpr std::string_view blot3_output =
     "b3 depth EFC05ABCF35F18E6 4 2 12 6\n"
     "b3 mirror 1 13 4 3 220BF8395DA653D5\n"
     "b3 callback 3158DDC09ADC78D5 3 1 12 3 6\n"
-    "b3 sprite 8003AC30B2AF186D 123 0 6\n";
+    "b3 sprite 8003AC30B2AF186D 123 0 6\n"
+    "b3 offscreen 1 1 77 12 6 1\n";
 
 constexpr std::string_view raster_output =
     "raster rect 20 0 0 4 3 4 255\n"

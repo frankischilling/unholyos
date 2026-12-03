@@ -18,6 +18,27 @@ U0 Blot3Transform(CDC *dc,I64 *x,I64 *y,I64 *z)
   blot3_calls++;
 }
 
+U0 Blot3Offscreen(CDC *dc,CDC *img)
+{
+  I32 *depth=dc->depth_buf;
+  I64 plain,depth_ret,plain_z;
+  DCRst(dc);
+  DCFill(dc,WHITE);
+  U64 before=Blot3Hash(dc);
+  dc->transform=&Blot3Transform;
+  dc->flags|=DCF_TRANSFORMATION;
+  dc->x=512;
+  dc->depth_buf=NULL;
+  dc->db_z=77;
+  blot3_calls=0;
+  plain=GrBlot3(dc,0,0,9,img);
+  plain_z=dc->db_z;
+  dc->depth_buf=depth;
+  depth_ret=GrBlot3(dc,0,0,9,img);
+  "b3 offscreen %d %d %d %d %d %d\n",plain,depth_ret,plain_z,dc->db_z,
+      blot3_calls,Blot3Hash(dc)==before;
+}
+
 U0 Blot3Probe()
 {
   CDC *dc=DCNew(32,20),*img=DCNew(4,3);
@@ -102,6 +123,7 @@ U0 Blot3Probe()
   Sprite3(dc,1,5,12,stream);
   "b3 sprite %016X %d %d %d\n",Blot3Hash(dc),dc->sym.sx,
       dc->flags&(DCF_SYMMETRY|DCF_TRANSFORMATION),blot3_calls;
+  Blot3Offscreen(dc,img);
   DCDel(dc);
   DCDel(img);
 }
