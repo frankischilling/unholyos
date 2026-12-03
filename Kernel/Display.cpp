@@ -137,12 +137,14 @@ extern "C" bool WinInside(int64_t x, int64_t y, CTask *task, int64_t border)
          y <= int64_t(uint64_t(task->pix_bottom) + border);
 }
 
-static uint32_t boot_text[TEXT_COLS];
+static uint8_t boot_text[TEXT_COLS];
 
 extern "C" void BootTextLayer(CTask *)
 {
-  MemCpy(gr.text_base, boot_text, sizeof(boot_text));
-  MemSet(gr.text_base + TEXT_COLS, 0, (TEXT_ROWS - 1) * sizeof(boot_text));
+  unsigned col=0;
+  for (;col<TEXT_COLS && boot_text[col];col++)
+    gr.text_base[col]=(WHITE<<8)|boot_text[col];
+  MemSet(gr.text_base+col,0,(TEXT_ROWS*TEXT_COLS-col)*sizeof(*gr.text_base));
 }
 
 void BootPutS(const char *text)
@@ -150,9 +152,9 @@ void BootPutS(const char *text)
   if (gr.text_base) {
     unsigned col = 0;
     for (; col < TEXT_COLS && text[col]; col++)
-      boot_text[col] = (WHITE << 8) | static_cast<uint8_t>(text[col]);
-    for (; col < TEXT_COLS; col++)
-      boot_text[col] = 0;
+      boot_text[col] = static_cast<uint8_t>(text[col]);
+    if (col<TEXT_COLS)
+      boot_text[col]=0;
     BootTextLayer(nullptr);
     VGAFlush();
     GrUpdateScrn();
