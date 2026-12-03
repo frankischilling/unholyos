@@ -1012,7 +1012,9 @@ assigned by guest programs.
 `GrHLine` and `GrVLine` in `GrBitMap.cpp` follow the depth-buffered
 spans in `GrBitMap.HC`. They interpolate 32.32 depth from the original
 endpoints, apply window scroll and clipping, and keep the reference
-dither sample order even for rejected pixels. `GrFillTri0` in
+dither sample order even for rejected pixels. Solid copy and mono spans
+in offscreen or on-top contexts check depth and write the source color
+directly. `GrFillTri0` in
 `GrPrimatives.cpp` preserves the scan direction and inclusive edges
 from `GrPrimatives.HC`, including the shared row in opposing sweeps.
 `GrFillPoly3` and `GrRect3` in `GrComposites.cpp` follow the triangle
@@ -1082,8 +1084,9 @@ arguments of `RegPoly` and the typed plot callback.
 device-context wrappers from `GrPrimatives.HC`. `GrLinePlot` sets the
 depth and calls `GrPlot1` before returning TRUE. `GrRegPoly` temporarily
 bypasses the depth buffer; the flat Bezier and spline wrappers retain
-it. The 3D wrappers transform and reflect the control points before
-plotting, and restore the context flags. `GrRegPoly3` shares the
+it. The four 3D Bezier and spline wrappers share the control-point
+transform and reflection code. They plot the reflected curve first
+and restore the context flags. `GrRegPoly3` shares the
 ellipse-axis projection. `BSpline2` and `BSpline3` release their scratch
 allocation on callback refusal in UnholyOS; the reference returns
 before `Free(c)` on that path. Allocation failure and extreme control
@@ -1297,7 +1300,10 @@ sampled guest FPS, and the distance the window moved in text columns.
 period using rational jiffy deadlines. It has its own task and stack.
 The manager owns the persistent screen context's window geometry.
 `DrawStdMs` calls `GrArrow3` with the reference cursor angle and pen
-width. In VGA text mode the bootstrap inverts the cursor cell while encoding the frame so the stored text
+width. `DrawWaitMs` follows `Adam/Gr/GrComposites.HC`. It draws the thick
+light-red outline and the red overlay, then restores the pen and color.
+`make test-wait-cursor` calls it directly and through `gr.fp_draw_ms`.
+In VGA text mode the bootstrap inverts the cursor cell while encoding the frame so the stored text
 attribute stays stable between refreshes.
 
 `GrScaleZoom` updates the mouse scale and offset on all three axes.
@@ -1441,6 +1447,18 @@ four animated space glyphs, draws one through the VGA text layer, and
 checks that ending the Animate task restores the original font. The
 `--shadow-demo-reference` and `--char-animation-reference` modes run
 the same checks on the stock DVD.
+
+The DVD includes Terry A. Davis's `Demo/Graphics/SpritePlot3D.HC` and
+`Demo/Graphics/Speedline.HC` at their Demo Index paths. SpritePlot3D
+comes from the stock TempleOS 5.03 DVD (blob
+`a7a3372cb79e77c7aeb592c2a98530baffeeea31`). The pinned Git blob
+(`147d3eccf435c20c1ca31c36b3bf2c8287252742`) is missing three bytes
+inside the embedded sprite. Speedline matches both sources (blob
+`3e3d8d6d3d854b30a185b3ea277ee8e7e84fae6f`). The distribution tests
+check the rotating sprite and compare both original and tilted
+400-by-400 rasters with the stock DVD using a fixed dither seed.
+Speedline's test checks the stroke from a PS/2 drag. Both tests verify
+restored window state on Escape.
 
 The DVD includes Terry A. Davis's raw VGA lectures at their original paths.
 

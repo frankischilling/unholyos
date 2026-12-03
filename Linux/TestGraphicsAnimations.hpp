@@ -148,3 +148,130 @@ static void VerifyCharAnimation(CCharacterGraphicsTest &test)
   },"The restored VGA space glyph is not blank");
   std::cout << "CharAnimation cycled its four glyphs and restored the font on task exit\n";
 }
+
+static void VerifySpritePlot3D(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  EnterGraphicsDemo(test);
+  test.enter_setup(R"("PLOT %X %X %X\n",&Fs->draw_it,&winmgr.updates,Fs;)");
+  const auto draw=test.addresses("PLOT ")[0];
+  const auto original=ReadPhysical<1>(vm,draw)[0];
+  test.enter_setup(test.reference ? R"(ExeFile("SpritePlot3D.HC.Z");)" :
+                                    R"(ExeFile("SpritePlot3D.HC");)");
+  test.wait([&](const auto &) {return ReadPhysical<1>(vm,draw)[0]!=original;},
+            "SpritePlot3D did not install its draw callback");
+
+  auto footprint = [](const Bytes &rgb) {
+    uint64_t hash=14695981039346656037ULL;
+    for (size_t y=96;y<328;y++)
+      for (size_t x=80;x<330;x++)
+        for (size_t c=0;c<3;c++)
+          hash=(hash^rgb[(y*640+x)*3+c])*1099511628211ULL;
+    return hash;
+  };
+  const auto first=footprint(CaptureDemoVGA(test,"sprite3d-first"));
+  test.wait([&](const auto &) {
+    return footprint(CaptureDemoVGA(test,"sprite3d-moving"))!=first;
+  },"SpritePlot3D did not animate the sprite");
+  test.key("esc");
+  test.wait([&](const auto &) {return ReadPhysical<1>(vm,draw)[0]==original;},
+            "SpritePlot3D did not restore its draw callback");
+
+  test.enter_setup(R"(CDC *sd=DCNew(400,400);Mat4x4IdentEqu(glbl_r);)");
+  test.enter_setup("Seed(0x76543210);DrawIt(Fs,sd);");
+  test.enter_setup(R"("MESH %X %X %X\n",sd->body,sd,Fs;)");
+  const auto body=test.addresses("MESH ",{400*400,sizeof(CDC),1})[0];
+  constexpr std::array<uint64_t,2> stock{0x99cd5011fe4cdd64,0x113ca94fce84fc3d};
+  for (size_t frame=0;frame<stock.size();frame++) {
+    if (frame) {
+      test.enter_setup("DCFill(sd);Mat4x4RotX(glbl_r,0.7853981633974483);");
+      test.enter_setup("Seed(0x76543210);DrawIt(Fs,sd);");
+      test.enter_setup(R"("Tilted sprite %d\n",42;)");
+      test.wait_text("Tilted sprite 42");
+    }
+    const auto path=test.dir/("sprite3d-"+std::to_string(frame)+".bin");
+    const auto pixels=CaptureCompilerMemory(vm,path,body,400*400);
+    uint64_t hash=14695981039346656037ULL;
+    for (auto pixel:pixels)
+      hash=(hash^pixel)*1099511628211ULL;
+    Check(hash==stock[frame],"SpritePlot3D raster differs from the stock frame");
+  }
+  test.enter_setup("DCDel(sd);");
+  std::cout << "SpritePlot3D animated, matched two stock frames and restored its callback\n";
+}
+
+static void VerifySpeedlineDemo(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  EnterGraphicsDemo(test);
+  test.enter_setup(R"("POINTER %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse=test.addresses("POINTER ",{16,1,1});
+  test.enter_setup(R"("LINE %X %X %X\n",&Fs->win_inhibit,Fs,&winmgr.updates;)");
+  const auto inhibit=test.addresses("LINE ",{4,1,8})[0];
+  const auto previous=uint32_t(ReadPhysical<1>(vm,inhibit)[0]);
+  test.enter_setup(test.reference ? R"(ExeFile("Speedline.HC.Z");)" :
+                                    R"(ExeFile("Speedline.HC");)");
+  test.wait([&](const auto &) {
+    return uint32_t(ReadPhysical<1>(vm,inhibit)[0])!=previous;
+  },"Speedline did not enter drawing mode");
+  test.move_pointer(140,200,mouse);
+  const auto before=CaptureDemoVGA(test,"speedline-before");
+  test.pointer_button(true,mouse);
+  test.move_pointer(310,220,mouse);
+  test.pointer_button(false,mouse);
+  test.wait([&](const auto &) {
+    const auto after=CaptureDemoVGA(test,"speedline-drag");
+    for (size_t x=150;x<300;x++) {
+      bool ink=false;
+      for (size_t y=194;y<226;y++) {
+        const size_t p=(y*640+x)*3;
+        ink|=!(after[p]|after[p+1]|after[p+2]) &&
+             (before[p]|before[p+1]|before[p+2]);
+      }
+      if (!ink)
+        return false;
+    }
+    return true;
+  },"Speedline did not draw a continuous black stroke",100);
+  test.key("esc");
+  test.wait([&](const auto &) {
+    return uint32_t(ReadPhysical<1>(vm,inhibit)[0])==previous;
+  },"Speedline did not restore the window settings");
+  test.enter_setup(R"("Speedline result %d\n",6*7;)");
+  test.wait_text("Speedline result 42");
+  std::cout << "Speedline drew a continuous stroke and returned to the prompt\n";
+}
+
+static void VerifyWaitCursor(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  EnterGraphicsDemo(test);
+  test.enter_setup(R"("POINTER %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse=test.addresses("POINTER ",{16,1,1});
+  test.move_pointer(410,255,mouse);
+  test.enter_setup("CDC *wd=DCNew(32,24);wd->thick=5;wd->color=ROP_XOR|LTGREEN;");
+  test.enter_setup("DrawWaitMs(wd,16,12);");
+  test.enter_setup(R"("CUR %X %X %X\n",&wd->thick,&wd->color,wd->body;)");
+  const auto [thick,color,pixels]=test.addresses("CUR ",{4,4,32*24});
+  Check(uint32_t(ReadPhysical<1>(vm,thick)[0])==5 &&
+        uint32_t(ReadPhysical<1>(vm,color)[0])==(ROPB_XOR<<8|LTGREEN),
+        "DrawWaitMs changed the pen width or color");
+  const auto cursor=CaptureCompilerMemory(vm,test.dir/"wait-cursor-canvas.bin",
+                                          pixels,32*24);
+  Check(std::ranges::count(cursor,RED)==52 && std::ranges::count(cursor,LTRED)==140,
+        "DrawWaitMs canvas differs from the stock cursor colors");
+  test.enter_setup("DCDel(wd);gr.fp_draw_ms=&DrawWaitMs;ms.show=TRUE;");
+  test.wait([&](const auto &) {
+    const auto rgb=CaptureDemoVGA(test,"wait-cursor");
+    size_t red=0, light_red=0;
+    for (size_t y=246;y<265;y++)
+      for (size_t x=401;x<420;x++) {
+        auto pixel=rgb.begin()+(y*640+x)*3;
+        red+=std::equal(vga_colors[RED].begin(),vga_colors[RED].end(),pixel);
+        light_red+=std::equal(vga_colors[LTRED].begin(),vga_colors[LTRED].end(),pixel);
+      }
+    return red>=15 && light_red>=15;
+  },"The window manager did not render the wait cursor",100);
+  test.enter_setup("gr.fp_draw_ms=&DrawStdMs;");
+  std::cout << "DrawWaitMs rendered as a HolyC window-manager callback\n";
+}

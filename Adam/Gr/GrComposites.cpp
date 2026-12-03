@@ -311,6 +311,24 @@ extern "C" void DrawStdMsCpp(CDC *dc, int64_t x, int64_t y)
   GrArrow3Cpp(dc, uint64_t(x) + 8, uint64_t(y) + 8, 0, x, y, 0);
 }
 
+extern "C" void DrawWaitMsCpp(CDC *dc, int64_t x, int64_t y)
+{
+  constexpr uint64_t tau = 0x401921FB54442D18;
+  auto old_thick = dc->thick;
+  auto old_color = dc->color;
+  dc->thick = 3;
+  dc->color = {{LTRED, ROPB_EQU}, {}};
+  GrCircle3Cpp(dc, x, y, 0, 7, 1, 0, tau);
+  GrLine3Cpp(dc, uint64_t(x) - 6, uint64_t(y) + 6, 0,
+             uint64_t(x) + 6, uint64_t(y) - 6, 0, 1, 0);
+  dc->color = {{RED, ROPB_EQU}, {}};
+  GrCircleCpp(dc, x, y, 7, 1, 0, tau);
+  GrLineCpp(dc, uint64_t(x) - 6, uint64_t(y) + 6,
+            uint64_t(x) + 6, uint64_t(y) - 6, 1, 0);
+  dc->thick = old_thick;
+  dc->color = old_color;
+}
+
 extern "C" bool GRScrnCaptureReadCpp(const char *filename,CDC *dc,
                                      int64_t x,int64_t y)
 {

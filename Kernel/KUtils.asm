@@ -248,6 +248,7 @@ GLOBAL CallHolyC1,CallHolyC3,CallHolyC4,CallHolyC5
 GLOBAL RawPrintHC,RawDHC,RawDmHC,TaskRegAddrHC,RawDrHC,DrHC
 GLOBAL BptFindHC,BptSHC,BptRHC,BHC,B2HC,GHC,G2HC,SHC,PanicHC,DbgHC,ExitHC,HelpHC,DocTopHC
 GLOBAL GrScaleZoomHC,DrawStdMsHC,DrawGrabMsHC,WinFinalUpdateHC
+GLOBAL DrawWaitMsHC
 GLOBAL BootTextLayerHC
 GLOBAL SignI64HC,RandI16HC,RandU16HC,RandI32HC
 GLOBAL RandU32HC,RandI64HC,RandU64HC,RandHC
@@ -325,6 +326,7 @@ EXTERN GridInitCpp,MsSetCpp
 EXTERN GrPaletteColorSetCpp,GrPaletteColorGetCpp
 EXTERN GrPaletteGetCpp,GrPaletteSetCpp,PaletteSetStdCpp,WinMgrTask
 EXTERN GrScaleZoomCpp,DrawStdMsCpp,DrawGrabMsCpp,WinFinalUpdateCpp
+EXTERN DrawWaitMsCpp
 EXTERN BootTextLayer
 EXTERN SignI64Cpp,RandI16Cpp,RandU16Cpp,RandI32Cpp
 EXTERN RandU32Cpp,RandI64Cpp,RandU64Cpp,RandCpp
@@ -637,6 +639,7 @@ HOLYC_CPP PaletteSetStdHC,PaletteSetStdCpp,0
 HOLYC_CPP WinMgrTaskEntry,WinMgrTask,1
 HOLYC_CPP GrScaleZoomHC,GrScaleZoomCpp,1
 HOLYC_CPP DrawStdMsHC,DrawStdMsCpp,3
+HOLYC_CPP DrawWaitMsHC,DrawWaitMsCpp,3
 HOLYC_CPP DrawGrabMsHC,DrawGrabMsCpp,4
 HOLYC_CPP WinFinalUpdateHC,WinFinalUpdateCpp,1
 HOLYC_CPP BootTextLayerHC,BootTextLayer,1

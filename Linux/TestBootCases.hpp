@@ -220,6 +220,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--char-animation")
       VerifyHostModuleMedia(media,"Demo/Graphics/CharAnimation.HC","CharAnimation.HC",
                             "Demo/Graphics");
+    if (mode == "--sprite-plot-3d")
+      VerifyHostModuleMedia(media,"Demo/Graphics/SpritePlot3D.HC","SpritePlot3D.HC",
+                            "Demo/Graphics");
+    if (mode == "--speedline-demo")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Speedline.HC","Speedline.HC",
+                            "Demo/Graphics");
     if (mode=="--raw-graphics-demos")
       for (auto name:{"GraphicsCPULoad.HC","MiniGrLib.HC","ScrnMemory.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Lectures")/name,name,
@@ -264,6 +270,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--grid-demo") || mode.starts_with("--lines-demo") ||
         mode.starts_with("--transform-demo") ||
         mode.starts_with("--shadow-demo") || mode.starts_with("--char-animation") ||
+        mode.starts_with("--sprite-plot-3d") || mode.starts_with("--speedline-demo") ||
+        mode.starts_with("--wait-cursor") ||
         mode.starts_with("--raw-graphics-demos")) {
       vm.ResetDeadline(90s);
       if (mode.starts_with("--digital-logic"))
@@ -286,6 +294,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyShadowDemo(test);
       else if (mode.starts_with("--char-animation"))
         VerifyCharAnimation(test);
+      else if (mode.starts_with("--sprite-plot-3d"))
+        VerifySpritePlot3D(test);
+      else if (mode.starts_with("--speedline-demo"))
+        VerifySpeedlineDemo(test);
+      else if (mode.starts_with("--wait-cursor"))
+        VerifyWaitCursor(test);
       else if (mode.starts_with("--raw-graphics-demos"))
         VerifyRawGraphicsDemos(test);
       else

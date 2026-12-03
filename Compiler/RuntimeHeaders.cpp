@@ -1176,6 +1176,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"DocPrint", DocEntryPtr, FF_DOT_DOT_DOT,
        {{"doc", DocPtr, true}, {"fmt", U8Ptr}}},
       {"DrawStdMs", U0, FF_RET1, {{"dc", DCPtr}, {"x", I64}, {"y", I64}}},
+      {"DrawWaitMs", U0, FF_RET1, {{"dc", DCPtr}, {"x", I64}, {"y", I64}}},
       {"DrawGrabMs", U0, FF_RET1,
        {{"dc", DCPtr}, {"x", I64}, {"y", I64}, {"closed", Bool}}},
       {"PaletteSetStd", U0, FF_RET1, {}},

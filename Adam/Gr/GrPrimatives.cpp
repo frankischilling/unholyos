@@ -662,8 +662,11 @@ extern "C" bool GrCircle3Cpp(CDC *dc, int64_t cx, int64_t cy, int64_t cz,
   return Circle(dc, cx, cy, cz, radius, GrPlot3Cpp, step, start, length);
 }
 
-template<class Draw>
-static bool GrCurve3(CDC *dc, const CD3I32 *ctrl, int64_t cnt, Draw draw)
+using GrCurveDraw = bool (*)(CDC *, const CD3I32 *, int64_t, bool);
+
+// Keep one transform and reflection pass for all four curve entry points.
+[[gnu::noinline]] static bool GrCurve3(CDC *dc, const CD3I32 *ctrl, int64_t cnt,
+                                      bool closed, GrCurveDraw draw)
 {
   if (!dc)
     dc = gr.dc;
@@ -697,10 +700,10 @@ static bool GrCurve3(CDC *dc, const CD3I32 *ctrl, int64_t cnt, Draw draw)
       reflected[i] = {int32_t(p.x), int32_t(p.y), int32_t(p.z)};
     }
     dc->flags &= ~DCF_SYMMETRY;
-    res = draw(dc, reflected);
+    res = draw(dc, reflected, cnt, closed);
   }
   if (!(flags & DCF_SYMMETRY) || !(flags & DCF_JUST_MIRROR))
-    res |= draw(dc, ctrl);
+    res |= draw(dc, ctrl, cnt, closed);
   dc->flags = flags;
   Free(reflected);
   Free(transformed);
@@ -709,14 +712,14 @@ static bool GrCurve3(CDC *dc, const CD3I32 *ctrl, int64_t cnt, Draw draw)
 
 extern "C" bool Gr2Bezier3Cpp(CDC *dc, const CD3I32 *ctrl)
 {
-  return GrCurve3(dc, ctrl, 3, [](CDC *d, const CD3I32 *p) {
+  return GrCurve3(dc, ctrl, 3, false, [](CDC *d, const CD3I32 *p, int64_t, bool) {
     return Bezier2(d, p, GrPlot3Cpp);
   });
 }
 
 extern "C" bool Gr3Bezier3Cpp(CDC *dc, const CD3I32 *ctrl)
 {
-  return GrCurve3(dc, ctrl, 4, [](CDC *d, const CD3I32 *p) {
+  return GrCurve3(dc, ctrl, 4, false, [](CDC *d, const CD3I32 *p, int64_t, bool) {
     return Bezier3(d, p, GrPlot3Cpp);
   });
 }
@@ -724,16 +727,18 @@ extern "C" bool Gr3Bezier3Cpp(CDC *dc, const CD3I32 *ctrl)
 extern "C" int64_t Gr2BSpline3Cpp(CDC *dc, const CD3I32 *ctrl, int64_t cnt,
                                   bool closed)
 {
-  return GrCurve3(dc, ctrl, cnt, [=](CDC *d, const CD3I32 *p) {
-    return BSpline2(d, p, cnt, GrPlot3Cpp, closed);
+  return GrCurve3(dc, ctrl, cnt, closed,
+                  [](CDC *d, const CD3I32 *p, int64_t count, bool loop) {
+    return BSpline2(d, p, count, GrPlot3Cpp, loop);
   });
 }
 
 extern "C" bool Gr3BSpline3Cpp(CDC *dc, const CD3I32 *ctrl, int64_t cnt,
                                bool closed)
 {
-  return GrCurve3(dc, ctrl, cnt, [=](CDC *d, const CD3I32 *p) {
-    return BSpline3(d, p, cnt, GrPlot3Cpp, closed);
+  return GrCurve3(dc, ctrl, cnt, closed,
+                  [](CDC *d, const CD3I32 *p, int64_t count, bool loop) {
+    return BSpline3(d, p, count, GrPlot3Cpp, loop);
   });
 }
 

@@ -848,6 +848,23 @@ static int64_t GrSpan(CDC &dc, int64_t first, int64_t last, int64_t across,
   const auto color = dc.color;
   const bool probability = color.c1.rop & ROPBF_PROBABILITY_DITHER;
   const bool dither = color.c1.rop & ROPBF_DITHER;
+  int64_t d = vertical ? first * dc.width_internal + across
+                       : across * dc.width_internal + first;
+  int64_t stride = vertical ? dc.width_internal : 1;
+  int64_t res = 0;
+  if (!probability && !dither &&
+      (color.c0.rop == ROPB_EQU || color.c0.rop == ROPB_MONO) &&
+      (!screen || (dc.flags & DCF_ON_TOP))) {
+    for (int64_t along = first; along <= last; along++, d += stride, z += dz) {
+      int32_t depth = z >> 32;
+      if (depth >= 0 && depth <= dc.depth_buf[d]) {
+        dc.depth_buf[d] = depth;
+        dc.body[d] = color.c0.color;
+        res++;
+      }
+    }
+    return res;
+  }
   bool alternate = probability ? RandU16Cpp() < dc.dither_probability_u16
                                : dither && ((first ^ across) & 1);
   auto visible = [&](int64_t along) {
@@ -857,10 +874,6 @@ static int64_t GrSpan(CDC &dc, int64_t first, int64_t last, int64_t across,
                              vertical ? along : across);
   };
   bool char_clear = visible(first);
-  int64_t d = vertical ? first * dc.width_internal + across
-                       : across * dc.width_internal + first;
-  int64_t stride = vertical ? dc.width_internal : 1;
-  int64_t res = 0;
   for (int64_t along = first; along <= last; along++, d += stride, z += dz) {
     if (along != first && !(along & 7))
       char_clear = visible(along);
