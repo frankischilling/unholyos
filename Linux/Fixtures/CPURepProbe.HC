@@ -50,6 +50,14 @@ U0 CPURepProbe()
   Raw(old_raw);
   job=TaskExe(adam_task,Fs,"17*23;",0);
   if (job && JobResGet(job)==391) checks|=128;
+  I64 initial=cnts.time_stamp_freq_initial,prev_freq=cnts.time_stamp_freq;
+  cnts.time_stamp_freq=1;
+  Sleep(125);
+  if (initial>0 && cnts.time_stamp_calibrated && cnts.time_stamp_freq>1 &&
+      cnts.time_stamp_freq_initial==initial)
+    checks|=256;
+  if (cnts.time_stamp_freq==1)
+    cnts.time_stamp_freq=prev_freq;
   "CPU reports %X\n",checks;
 }
 

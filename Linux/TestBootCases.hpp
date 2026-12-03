@@ -490,7 +490,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     VerifyUncachedAlias(vm, output);
     VerifyKernelGlobals(vm, output);
     VerifyInterrupts(vm, output, registers, startup, desktop);
-    VerifyClock(vm, output, host_bridge, hpet_enabled);
+    VerifyClock(vm, output, host_bridge, hpet_enabled,
+                desktop || phase==CBootPhase::AdamSourceFailed);
     VerifyBootDrive(vm, output, media, host_bridge == 0x12378086,
                     secondary_slave);
 

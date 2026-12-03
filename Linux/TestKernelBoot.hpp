@@ -626,7 +626,8 @@ static void VerifyInterrupts(CMonitor &vm, const std::string &output,
 }
 
 static void VerifyClock(CMonitor &vm, const std::string &output,
-                        uint32_t host_bridge, bool hpet_enabled)
+                        uint32_t host_bridge, bool hpet_enabled,
+                        bool compiler_ready)
 {
   const std::regex report(
       R"(counters (0x[0-9a-f]+), timer read 0x[0-9a-f]+, )"
@@ -652,10 +653,14 @@ static void VerifyClock(CMonitor &vm, const std::string &output,
         "Invalid SeaBIOS service directory header");
 
   auto values = ReadPhysical<6>(vm, counters + 16);
-  Check(values[0] == 2676302000 && values[1] == 2676302 &&
-            values[2] == 2676302000 &&
-            !ReadPhysical<1>(vm, counters + 64, 'b')[0],
-        "The first TimeCal changed the default TSC frequency");
+  const bool calibrated = ReadPhysical<1>(vm, counters + 64, 'b')[0];
+  if (compiler_ready)
+    Check(calibrated && values[0]>0 && values[1]==values[0]/1000 && values[2]>0,
+          "The kernel did not complete TSC calibration before Adam startup");
+  else
+    Check(!calibrated && values[0]==2676302000 && values[1]==2676302 &&
+              values[2]==2676302000,
+          "The first TimeCal changed the default TSC frequency");
   if (hpet_enabled) {
     uint64_t period = ReadPhysical<1>(vm, 0xFED00000)[0] >> 32;
     uint64_t config = ReadPhysical<1>(vm, 0xFED00010)[0];

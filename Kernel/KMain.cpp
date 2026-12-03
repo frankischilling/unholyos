@@ -234,6 +234,7 @@ extern "C" void KMainCpp()
     return;
   }
   SYS_RUN_LEVEL |= RLF_COMPILER;
+  cnts.time_stamp_freq_initial = TimeCal();
   if (!(SYS_RUN_LEVEL & RLF_VGA)) {
 #ifdef UNHOLYOS_BOOT_TESTS
     BootKernelCfgReport();
