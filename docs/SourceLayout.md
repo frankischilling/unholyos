@@ -675,8 +675,11 @@ returns the task's pages after the dying queue delay. The bootstrap
 scheduler checks that queue from `Yield` on each core. The HolyC
 `TaskKillDying` entry uses the same per-CPU queue and restores the caller's
 interrupt state after reaping. The original `Adam/WinMgr.HC` calls it in
-server mode. The window manager also calls `TimeCal` on refresh. That
-entry uses the same PIT or HPET calibration state as `Kernel/KMisc.cpp`.
+server mode. `Kernel/KMain.cpp` takes the first `TimeCal` sample when
+interrupts start, then records `cnts.time_stamp_freq_initial` after
+loading the compiler, following `Kernel/KMain.HC`. The window manager
+resamples before each refresh using the PIT or HPET calibration in
+`Kernel/KMisc.cpp`, following `Adam/WinMgr.HC::WinMgrSleep`.
 
 `Kernel/MultiProc.asm` follows `COREAP_16BIT_INIT` and `AP_32BIT_INIT`
 in `Kernel/MultiProc.HC`. Core 0 copies the real-mode entry to

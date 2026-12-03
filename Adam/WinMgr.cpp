@@ -695,6 +695,7 @@ static void WinCalcIdles()
 
 static void WinMgrSleep()
 {
+  TimeCal();
   constexpr auto one = std::bit_cast<uint64_t>(1.0);
   constexpr auto hundredth = std::bit_cast<uint64_t>(0.01);
   constexpr uint64_t sign = uint64_t{1} << 63;

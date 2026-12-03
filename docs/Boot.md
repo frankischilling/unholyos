@@ -6041,8 +6041,9 @@ The probe also compares `CPURep;` and `CPURep(FALSE);` to the live CPU
 count and clock frequency. It runs `CPURep(TRUE);`, checks the two-second
 sample, and compares the single CPU's rates with the total and average.
 It checks the cycles per swap and nanoseconds per swap fields for positive
-values. The GCC, Clang, and pinned TempleOS runs all reported
-`CPU reports FF`.
+values. The probe also sets a sentinel TSC frequency and waits for the
+window manager to resample it while preserving the initial boot frequency.
+The GCC, Clang, and pinned TempleOS runs all reported `CPU reports 1FF`.
 
 ```sh
 make -j2 test-cpu-rep
