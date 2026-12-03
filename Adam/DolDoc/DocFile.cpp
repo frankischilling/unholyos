@@ -206,7 +206,9 @@ extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
 
 extern "C" uint64_t DocWriteCpp(CDoc *doc, uint8_t prompt)
 {
-  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL || prompt ||
+  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
+    return 0;
+  if ((prompt && !DocFileNameForm(doc->filename)) ||
       (doc->filename.name[0] == 'A' && doc->filename.name[2] == ':'))
     return 0;
   size_t size = 0;

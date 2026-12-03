@@ -202,8 +202,7 @@ extern "C" int64_t TermRightClickLinkCpp(CDoc *doc, CDocEntryBase *doc_e)
       CEdFileName fn{};
       if (StrLen(st) < sizeof(fn.name)) {
         StrCpyCpp(fn.name, st);
-        if (DocFormCpp(reinterpret_cast<uint8_t *>(&fn), "CEdFileName", 0,
-                       nullptr, nullptr)) {
+        if (DocFileNameForm(fn)) {
           res = action == RIGHT_COPY ? CopyCpp(st, fn.name)
                                      : MoveCpp(st, fn.name);
           break;

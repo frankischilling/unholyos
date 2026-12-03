@@ -444,6 +444,12 @@ bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc)
   return true;
 }
 
+uint64_t DocFileNameForm(CEdFileName &filename)
+{
+  return DocFormCpp(reinterpret_cast<uint8_t *>(&filename), "CEdFileName",
+                    0, nullptr, nullptr);
+}
+
 extern "C" uint64_t DocFormCpp(uint8_t *d, const char *class_name,
                                 int64_t dof_flags, const char *header,
                                 const char *footer)
