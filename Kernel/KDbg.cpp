@@ -590,8 +590,9 @@ extern "C" void GCpp(uintptr_t ip, CTask *task)
   task->rflags &= ~RFLAG_TRAP;
   SuspendCpp(task, false);
   if (task != CurrentTask())
-    Exit();
-  if (IsDbgModeCpp() && task->next_cc != reinterpret_cast<CCmpCtrl *>(&task->next_cc)) {
+    ExitCpp();
+  else if (IsDbgModeCpp() &&
+           task->next_cc != reinterpret_cast<CCmpCtrl *>(&task->next_cc)) {
     PutS("Exit Dbg\n");
     task->last_cc->flags &= ~CCF_PMT;
   }
@@ -619,8 +620,9 @@ extern "C" void SCpp(uintptr_t ip, CTask *task)
   task->rflags |= RFLAG_TRAP;
   SuspendCpp(task, false);
   if (task != CurrentTask())
-    Exit();
-  if (IsDbgModeCpp() && task->next_cc != reinterpret_cast<CCmpCtrl *>(&task->next_cc))
+    ExitCpp();
+  else if (IsDbgModeCpp() &&
+           task->next_cc != reinterpret_cast<CCmpCtrl *>(&task->next_cc))
     task->last_cc->flags &= ~CCF_PMT;
 }
 
@@ -750,8 +752,9 @@ extern "C" void Fault2(CTask *task)
   }
   SingleUserCpp(old_single);
   if (__atomic_fetch_and(&task->task_flags, ~TASKF_KILL_AFTER_DBG,
-                         __ATOMIC_RELAXED) & TASKF_KILL_AFTER_DBG)
-    Exit();
+                         __ATOMIC_RELAXED) &
+      TASKF_KILL_AFTER_DBG)
+    ExitCpp();
 }
 
 extern "C" void PanicCpp(const char *msg, int64_t msg_num, uint8_t panic)

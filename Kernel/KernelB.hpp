@@ -184,6 +184,7 @@ extern "C" void InputFilterTaskHC();
 extern "C" uint64_t SingleUserCpp(uint8_t val);
 extern "C" uint64_t IsSingleUserCpp();
 extern "C" [[noreturn]] void Exit();
+extern "C" void ExitCpp();
 extern "C" [[noreturn]] void RebootCpp();
 void UserTaskCont();
 extern "C" CTask *UserCpp(const char *fmt, int64_t argc, const uint64_t *argv);

@@ -13,6 +13,7 @@
 #include "TestDocFind.hpp"
 #include "TestDocUndo.hpp"
 #include "TestDesktopSession.hpp"
+#include "TestDebuggerSession.hpp"
 #include "TestFileManager.hpp"
 #include "TestGuestPrograms.hpp"
 #include "TestGraphicsDemos.hpp"

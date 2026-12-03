@@ -1,0 +1,255 @@
+#pragma once
+
+inline void CCharacterGraphicsTest::RunDebuggerSession()
+{
+  const bool unhandled = desktop == CDesktopTest::UnhandledException;
+  const bool keyboard_shortcuts = desktop == CDesktopTest::KeyboardShortcuts;
+  constexpr size_t cols = 80, rows = 60, font_size = 256 * 8;
+  constexpr size_t raw_size = cols * rows * 8;
+  auto debugger_setup = [&](std::string_view line) {
+    if (unhandled || keyboard_shortcuts)
+      enter_setup(line);
+    else
+      cmd(line);
+  };
+  debugger_setup("U8 dr=0;");
+  debugger_setup(R"("DBGADDR %X %X %X\n",text.raw_scrn_image,text.font,&Fs->fault_num;)");
+  const auto state = addresses("DBGADDR ", {raw_size, font_size, 8});
+  auto fault_address = state[2];
+  debugger_setup(R"("DBGSTATE %X %X %X\n",&text.raw_col,&Fs->rip,&dr;)");
+  const auto saved = addresses("DBGSTATE ", {8, 8, 1});
+  auto save_memory = [&](uint64_t addr, size_t size, const char *name) {
+    auto dest = dir / name;
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+               std::to_string(addr) + R"(,"size":)" + std::to_string(size) +
+               R"(,"filename":")" + dest.string() + R"("}})");
+    auto bytes = FileRead(dest);
+    Check(bytes.size() == size, "Incomplete raw debugger capture");
+    return bytes;
+  };
+  auto font = save_memory(state[1], font_size, "debugger-font.bin");
+  // RawPutChar reverses the bits of each font row before writing VRAM.
+  for (auto &row : font) {
+    auto bits = ((row & 0x55) << 1) | ((row & 0xAA) >> 1);
+    bits = ((bits & 0x33) << 2) | ((bits & 0xCC) >> 2);
+    row = uint8_t((bits << 4) | (bits >> 4));
+  }
+  auto match_text = [&](const Bytes &screen, std::string_view wanted,
+                        size_t x, size_t y) {
+    for (size_t i = 0; i < wanted.size(); ++i)
+      for (size_t j = 0; j < 8; ++j)
+        if (screen[(y * 8 + j) * cols + x + i] !=
+            font[uint8_t(wanted[i]) * 8 + j])
+          return false;
+    return true;
+  };
+  auto has_text = [&](const Bytes &screen, std::string_view wanted) {
+    for (size_t y = 0; y < rows; ++y)
+      for (size_t x = 0; x + wanted.size() <= cols; ++x)
+        if (match_text(screen, wanted, x, y))
+          return true;
+    return false;
+  };
+  auto wait_raw = [&](std::string_view text, int64_t fault) {
+    for (unsigned attempt = 0; attempt < 260; ++attempt) {
+      if (ReadPhysical<1>(vm, fault_address)[0] == uint64_t(fault)) {
+        const auto cursor = ReadPhysical<1>(vm, saved[0])[0];
+        const auto col = cursor % cols;
+        if (col == prompt.size() || col == prompt.size() + 1) {
+          const auto raw = save_memory(state[0], raw_size, "debugger-raw.bin");
+          if (match_text(raw, prompt, 0, cursor / cols % rows) &&
+              has_text(raw, text))
+            return;
+        }
+      }
+      std::this_thread::sleep_for(35ms);
+    }
+    snapshot("debugger-timeout");
+    throw std::runtime_error("Missing debugger output: " + std::string(text));
+  };
+  auto wait_state = [&](uint8_t value, const char *error) {
+    for (unsigned attempt = 0; attempt < 180; ++attempt) {
+      if (ReadPhysical<1>(vm, saved[2], 'b')[0] == value)
+        return;
+      std::this_thread::sleep_for(30ms);
+    }
+    snapshot("debugger-state-timeout");
+    throw std::runtime_error(error);
+  };
+  if (keyboard_shortcuts) {
+    enter_setup("I64 kc=0;");
+    enter_setup("U0 KQ(I64 s){kc=kc+1+(s==0);}");
+    enter_setup(R"(CtrlAltCBSet('Q',&KQ,"Cmd /Q","Cmd /SQ",1);)");
+    key("ctrl-alt-q");
+    enter_setup(R"("IRQ chord %d\n",kc;)");
+    wait_text("IRQ chord 1 ");
+    key("ctrl-alt-shift-q");
+    enter_setup(R"("Shift chord %d\n",kc;)");
+    wait_text("Shift chord 3 ");
+
+    enter_setup("Mute(0);");
+    key("ctrl-alt-m");
+    enter_setup(R"("Muted %d\n",IsMute;)");
+    wait_text("Muted 1 ");
+    key("ctrl-alt-m");
+    enter_setup(R"("Unmuted %d\n",IsMute;)");
+    wait_text("Unmuted 0 ");
+
+    enter_setup("U8 *kv=&sys_semas[SEMA_FLUSH_VGA_IMAGE].val;");
+    enter_setup("U0 KCV(){LBtr(kv,0);dr=1;while(Bt(kv,0)==0){}dr=2;}");
+    enter_setup("KCV;");
+    wait_state(1, "The VGA test did not enter its busy loop");
+    key("ctrl-alt-v");
+    wait_state(2, "Ctrl-Alt-V did not request a VGA flush from the IRQ");
+
+    enter_setup("U0 KCD(){dr=3;while(dr==3){}dr=5;}");
+    enter_setup(R"("KBDFUN %X %X %X\n",&KCD,&Fs->rip,&dr;)");
+    const auto code = addresses("KBDFUN ");
+    enter_setup("KCD;");
+    wait_state(3, "The debugger test did not enter its busy loop");
+    key("ctrl-alt-d");
+    wait_raw("Fault:0x03", 3);
+    const auto rip = ReadPhysical<1>(vm, saved[1])[0];
+    Check(rip >= code[0] && rip - code[0] < 256,
+          "The debugger did not stop inside the interrupted HolyC function");
+    snapshot("keyboard-debugger");
+    cmd("dr=4;G2;");
+    wait_state(5, "The interrupted HolyC function did not resume");
+    std::cout << "Ctrl-Alt-M toggled mute, V requested a VGA flush, and D interrupted HolyC\n";
+    return;
+  }
+  if (unhandled) {
+    enter_setup("CTask *dt=NULL;");
+    enter_setup(R"(Bool ExRaw(Bool r){return IsRaw==r&&IsDbgMode==0;})");
+    enter_setup(R"(U0 Ex2(){Bool r=IsRaw;throw('Uncaught',1);dr=2*ExRaw(r);})");
+    enter_setup(R"(U0 Ex(U8*d){dt=Fs;if(d) Yield;Ex2;})");
+    enter_setup(R"("DBGTASK %X %X %X\n",Fs,&dt,&Fs->fault_num;)");
+    const auto task = addresses("DBGTASK ");
+    const auto fault_offset = task[2] - task[0];
+    Check(fault_offset < 4096, "Invalid offset to the task fault number");
+    auto spawn_fault = [&] {
+      enter_setup("dt=NULL;");
+      wait([&](const Cells &) { return !ReadPhysical<1>(vm, task[1])[0]; },
+           "Could not clear the debugger task address");
+      enter_setup("Spawn(&Ex);");
+      uint64_t child = 0;
+      for (unsigned attempt = 0; attempt < 180; ++attempt) {
+        child = ReadPhysical<1>(vm, task[1])[0];
+        if (child)
+          break;
+        std::this_thread::sleep_for(30ms);
+      }
+      if (!in_memory(child, fault_offset + 8)) {
+        const auto screen = visible(capture());
+        snapshot("exception-task-timeout");
+        save_memory(state[0], raw_size, "exception-task-raw.bin");
+        throw std::runtime_error(
+            "The exception task did not start. Task pointer was " +
+            std::to_string(child) + "\n" + vm.Hmp("info registers") + "\n" +
+            screen);
+      }
+      fault_address = child + fault_offset;
+      wait_raw("Except:Uncaught:", 0x32);
+      wait_raw("!!! Unhandled Exception !!!", 0x32);
+      return child;
+    };
+    spawn_fault();
+    snapshot("exception-debugger");
+    cmd("G;");
+    wait_state(2, "The HolyC task did not continue after throw");
+    snapshot("exception-resumed");
+    std::cout
+        << "Unhandled HolyC exception entered the debugger and resumed\n";
+
+    enter_setup("dr=0;");
+    enter_setup(R"("DBGEXIT %X %X %X\n",sys_semas,&text.raw_flags,&dr;)");
+    const auto flags = addresses("DBGEXIT ");
+    const auto raw_flags = ReadPhysical<1>(vm, flags[1])[0];
+    auto sema = [&](size_t bit) {
+      return ReadPhysical<1>(vm, flags[0] + bit * sizeof(CSema))[0] & 1;
+    };
+    auto end_debugger = [&](uint64_t child, std::string_view action) {
+      const auto signature = child + offsetof(CTask, task_signature);
+      Check(ReadPhysical<1>(vm, signature, 'w')[0] == TASK_SIGNATURE_VAL,
+            "The faulting task was already invalid");
+      cmd(action);
+      for (unsigned attempt = 0; attempt < 180; ++attempt) {
+        if (ReadPhysical<1>(vm, signature, 'w')[0] != TASK_SIGNATURE_VAL)
+          break;
+        std::this_thread::sleep_for(30ms);
+      }
+      const auto debug_mode = sema(SEMA_DBG_MODE);
+      const auto single_user = sema(SEMA_SINGLE_USER);
+      const bool raw_restored = ReadPhysical<1>(vm, flags[1])[0] == raw_flags;
+      std::cout << action << " debugger exit state " << debug_mode << ' '
+                << single_user << ' ' << raw_restored << '\n';
+      Check(ReadPhysical<1>(vm, signature, 'w')[0] != TASK_SIGNATURE_VAL,
+            "The debugger did not end the faulting task");
+      Check(!debug_mode && !single_user && raw_restored,
+            "The debugger did not restore the machine state on exit");
+      Check(!ReadPhysical<1>(vm, flags[2], 'b')[0],
+            "The debugger returned to the faulting task after exit");
+    };
+    end_debugger(spawn_fault(), "G(,adam_task);");
+    const auto nested = spawn_fault();
+    cmd(R"(Dbg("Nested exit");)");
+    wait_raw("!!! Nested exit !!!", 0x32);
+    end_debugger(nested, "Exit;");
+
+    enter_setup("CTask *nt;");
+    enter_setup("U0 DebugNext(){dr=17;}");
+    enter_setup("U0 MakeNext(){nt=Spawn(&DebugNext);Suspend(nt);}");
+    enter_setup("MakeNext;");
+    enter_setup(R"("NEXTDBG %X %X %X\n",nt,&nt->fault_num,&dr;)");
+    const auto next = addresses("NEXTDBG ");
+    const auto abandoned = spawn_fault();
+    cmd("S(," + std::to_string(next[0]) + "(CTask *));");
+    fault_address = next[1];
+    wait_raw("Fault:0x01", 1);
+    cmd("G2;");
+    wait_state(17, "The stepped task did not resume");
+    const auto signature = abandoned + offsetof(CTask, task_signature);
+    Check(ReadPhysical<1>(vm, signature, 'w')[0] != TASK_SIGNATURE_VAL,
+          "S did not end the faulting task");
+    Check(!sema(SEMA_DBG_MODE) && !sema(SEMA_SINGLE_USER) &&
+              ReadPhysical<1>(vm, flags[1])[0] == raw_flags,
+          "S did not restore the machine state on transfer");
+    std::cout << "Cross-task S stepped and resumed the target\n";
+    return;
+  }
+  cmd(R"(U0 DbgProbe() {Silent;Dbg("Debugger context",7);)"
+      R"(dr=IsSilent && IsDbgMode==0 && IsRaw==0;Silent(0);})");
+  cmd("DbgProbe;");
+  wait_raw("TempleOS Debugger", 0x32);
+  wait_raw("!!! Debugger context0000000000000007 !!!", 0x32);
+  snapshot("debugger-entry");
+  cmd("Help;");
+  wait_raw("//Resume execution.", 0x32);
+  snapshot("debugger-help");
+  cmd("G;");
+  wait_state(1, "Debugger did not restore the console state");
+
+  cmd("U0 DbgProbeLeaf() {dr=dr+2;}");
+  cmd("B(&DbgProbeLeaf);DbgProbeLeaf;dr=dr+4*(B2==0);");
+  wait_raw("Fault:0x03", 3);
+  const auto break_rip = ReadPhysical<1>(vm, saved[1])[0];
+  Check(in_memory(break_rip, 15), "Invalid saved breakpoint address");
+  snapshot("debugger-breakpoint");
+  cmd(R"(_RAX=0x12345678;"DBGREG %d\n",_RAX==0x12345678 && _RIP==&DbgProbeLeaf;)");
+  wait_raw("DBGREG 1", 3);
+  cmd("G;");
+  wait_raw("Do one of the following, first:", 3);
+  cmd("S;");
+  wait_raw("Fault:0x01", 1);
+  const auto step_rip = ReadPhysical<1>(vm, saved[1])[0];
+  Check(step_rip > break_rip && step_rip - break_rip <= 15,
+        "Single step did not advance the saved instruction pointer");
+
+  std::this_thread::sleep_for(650ms);
+  wait_raw("Fault:0x01", 1);
+  snapshot("debugger-step");
+  cmd("G2;");
+  wait_state(7, "Debugger did not resume the function and clear its breakpoints");
+  snapshot("debugger-resumed");
+  std::cout << "Debugger entry, breakpoint, single-step and resume passed\n";
+}
