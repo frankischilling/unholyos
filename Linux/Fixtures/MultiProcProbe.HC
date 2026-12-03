@@ -30,6 +30,20 @@ U0 MPProbeForeignParent(I64 num)
     mp_probe_child[num]=3;
 }
 
+Bool MPProbeWakeMaster()
+{
+  I64 cpu,i,result;
+  CJob *job;
+  for (cpu=1;cpu<mp_cnt;cpu++)
+    for (i=0;i<32;i++) {
+      job=TaskExe(cpu_structs[cpu].seth_task,Fs,
+		  "Gs->num+0x5B00;",1<<JOBf_WAKE_MASTER);
+      if (!job || !JobResScan(job,&result) || result!=0x5B00+cpu)
+	return FALSE;
+    }
+  return TRUE;
+}
+
 Bool MPProbeLockedUpdate()
 {
   I64 old,before;
@@ -118,6 +132,8 @@ U0 MultiProcProbe()
     Yield;
   if (child && !TaskValidate(child) && mp_probe_child[i]==3)
     bits|=128;
+  if (MPProbeWakeMaster())
+    bits|=256;
   "MP probe %d %X\n",mp_cnt,bits;
 }
 

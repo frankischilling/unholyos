@@ -744,8 +744,11 @@ text job at the head of its queue. It leaves that job for its owning task
 to run. The reference can keep retrying that entry. The port also reads
 the keyboard description flag before releasing the message allocation.
 
-Cross-core dispatch through `JobQue` and the popup and terminal
-wrappers remain pending.
+`Kernel/Job.cpp::TaskExeCpp` follows `Kernel/Job.HC::TaskExe` for
+posting source to a servant and resuming the master on completion. The
+native queue suspends the master before releasing the servant's lock so
+a completion on another CPU can always wake it. The multicore probe
+checks the synchronous return values from each secondary Seth task.
 
 ## PCI BIOS
 
