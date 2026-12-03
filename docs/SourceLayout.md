@@ -1250,6 +1250,10 @@ coordinates by the old speed divided by the new speed.
 `Compiler/AdamRecords.cpp` supplies the field formats from `CGridGlbls`
 in `Kernel/KernelA.HH` to the native compiler.
 
+`Adam/Gr/GrScrn.cpp::DCBlotColor8` draws the graphics canvas over the
+text layer, as in `Adam/Gr/GrScrn.HC`. It blends eight bytes at a time
+and keeps the underlying pixel at each `TRANSPARENT` byte.
+
 `DCBlotColor4` in `Adam/Gr/GrAsm.asm` caches eight indexed pixels at a
 time and packs their low four bits into VGA planes. For each plane the
 native routine masks one bit per pixel byte and uses a multiplication

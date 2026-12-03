@@ -204,19 +204,23 @@ static void DCBlotColor8(CDC *dc, const CDC *img)
   size_t len = img->width_internal * img->height;
   const uint8_t *src = img->body;
   uint8_t *dst = dc->body;
+  constexpr uint64_t high=0x8080808080808080ULL;
   // The desktop graphics layer is usually transparent across whole spans.
   while (len>=32) {
     if ((GrLoadPixels(src)&GrLoadPixels(src+8)&GrLoadPixels(src+16)&
          GrLoadPixels(src+24))!=UINT64_MAX) {
       for (unsigned i=0;i<32;i+=8) {
-        const auto pixels=GrLoadPixels(src+i);
-        // Palette indices have clear high bits. Transparent is 0xFF.
-        if (!(pixels&0x8080808080808080ULL))
-          __builtin_memcpy(dst+i,&pixels,sizeof(pixels));
-        else if (pixels!=UINT64_MAX)
-          for (unsigned j=0;j<8;j++)
-            if (src[i+j]!=TRANSPARENT)
-              dst[i+j]=src[i+j];
+        auto pixels=GrLoadPixels(src+i);
+        if (pixels==UINT64_MAX)
+          continue;
+        if (pixels&high) {
+          // A zero byte in the complement marks a transparent pixel.
+          const auto inverse=~pixels;
+          const auto nonzero=((inverse&~high)+~high)|inverse;
+          const auto mask=((~nonzero&high)>>7)*255;
+          pixels&=GrLoadPixels(dst+i)|~mask;
+        }
+        __builtin_memcpy(dst+i,&pixels,sizeof(pixels));
       }
     }
     src+=32;
