@@ -181,6 +181,7 @@ static void PrintBootUsage(const char *program)
             << " --raindrops[-reference] qemu image.iso capture-dir\n"
             << " --mass-spring[-reference] qemu image.iso capture-dir\n"
             << " --gr-models[-reference] qemu image.iso capture-dir\n"
+            << " --pan-text[-reference] qemu image.iso capture-dir\n"
             << " --hash-lookup[-reference] qemu image.iso [capture-dir]\n"
             << " --processor-services[-reference] qemu image.iso [capture-dir]\n"
             << " --frame-ptr[-reference] qemu image.iso [capture-dir]\n"
