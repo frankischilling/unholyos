@@ -1084,8 +1084,9 @@ arguments of `RegPoly` and the typed plot callback.
 device-context wrappers from `GrPrimatives.HC`. `GrLinePlot` sets the
 depth and calls `GrPlot1` before returning TRUE. `GrRegPoly` temporarily
 bypasses the depth buffer; the flat Bezier and spline wrappers retain
-it. The 3D wrappers transform and reflect the control points before
-plotting, and restore the context flags. `GrRegPoly3` shares the
+it. The four 3D Bezier and spline wrappers share the control-point
+transform and reflection code. They plot the reflected curve first
+and restore the context flags. `GrRegPoly3` shares the
 ellipse-axis projection. `BSpline2` and `BSpline3` release their scratch
 allocation on callback refusal in UnholyOS; the reference returns
 before `Free(c)` on that path. Allocation failure and extreme control
