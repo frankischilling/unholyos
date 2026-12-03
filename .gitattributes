@@ -27,6 +27,7 @@ Doc/AboutTempleOS.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Welcome.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/DemoIndex.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/PanText.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Graphics/Palette.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/CmdLineOverview.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Credits.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Misc/Tour/*.IN -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

@@ -1,5 +1,5 @@
 GLOBAL GrUpdateLine64,GrUpdateLine64FlushCache,DCBlotColor4,IsPixCovered0Cpp
-GLOBAL GrRopEquU8NoClipping
+GLOBAL GrRopEquU8NoClipping,GrUpdateTextBGRow
 EXTERN gr,rev_bits_table
 
 SECTION .text
@@ -112,6 +112,42 @@ IsPixCovered0Cpp:
 	JAE	.done
 	INC	EAX
 .done:
+	RET
+
+; TempleOS GrUpdateTextBG writes eight scanlines for each text cell.
+GrUpdateTextBGRow:
+.cell:
+	LODSD
+	MOV	R10D,EAX
+	SHR	R10D,8
+	TEST	EAX,0x70000000
+	JZ	.color
+	BT	EAX,30
+	JNC	.invert
+	NOT	R10B
+.invert:
+	BT	EAX,29
+	JNC	.blink
+	ROR	R10B,4
+.blink:
+	BT	EAX,28
+	JNC	.color
+	TEST	R9B,R9B
+	JZ	.color
+	ROR	R10B,4
+.color:
+	SHR	R10B,4
+	MOVZX	R10D,R10B
+	MOV	R10,[R8+R10*8]
+	MOV	R11,RDI
+%rep 7
+	MOV	[R11],R10
+	ADD	R11,RCX
+%endrep
+	MOV	[R11],R10
+	ADD	RDI,8
+	DEC	RDX
+	JNZ	.cell
 	RET
 
 ; Apply the foreground color to the set pixels of each glyph row.
