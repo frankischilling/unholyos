@@ -43,6 +43,9 @@
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if (argc==6 && (mode=="--transform-demo" || mode=="--transform-demo-reference"))
+    return TestDistroBoot(argv[2],argv[3],fs::absolute(argv[4]),false,
+                          mode.ends_with("-reference"),mode,argv[5]);
   if (argc==5 && (mode=="--window-drag" || mode=="--window-drag-reference" ||
                   mode=="--window-zbuf" || mode=="--window-zbuf-reference"))
     return TestWindowDrag(argv[2],argv[3],fs::absolute(argv[4]),mode.ends_with("-reference"),

@@ -5,6 +5,7 @@
 #include "TestMassSpring.hpp"
 #include "TestGrModels.hpp"
 #include "TestRawGraphicsDemos.hpp"
+#include "TestTransformDemo.hpp"
 
 static void VerifyGridDemo(CCharacterGraphicsTest &test)
 {
@@ -191,7 +192,7 @@ static void VerifyDigitalLogic(CCharacterGraphicsTest &test)
 
 static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const fs::path &dir, bool hard_drive, bool reference,
-                          std::string_view mode)
+                          std::string_view mode, const char *cpus="1")
 {
   try {
     if (mode == "--raindrops")
@@ -209,6 +210,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--lines-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Lines.HC","Lines.HC",
                             "Demo/Graphics");
+    if (mode == "--transform-demo")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Transform.HC","Transform.HC",
+                            "Demo/Graphics");
     if (mode=="--raw-graphics-demos")
       for (auto name:{"GraphicsCPULoad.HC","MiniGrLib.HC","ScrnMemory.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Lectures")/name,name,
@@ -221,7 +225,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyHostModuleMedia(media,fs::path("Apps/GrModels")/name,name,"Apps/GrModels");
     fs::create_directories(dir);
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
-                hard_drive ? media : fs::path{}, false, reference);
+                hard_drive ? media : fs::path{}, false, reference, false, {}, cpus);
     vm.Connect();
     if (hard_drive)
       ChooseHDBoot(vm, dir);
@@ -251,6 +255,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--mass-spring") || mode.starts_with("--gr-models") ||
         mode.starts_with("--pan-text") || mode.starts_with("--palette-demo") ||
         mode.starts_with("--grid-demo") || mode.starts_with("--lines-demo") ||
+        mode.starts_with("--transform-demo") ||
         mode.starts_with("--raw-graphics-demos")) {
       vm.ResetDeadline(90s);
       if (mode.starts_with("--digital-logic"))
@@ -267,6 +272,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyGridDemo(test);
       else if (mode.starts_with("--lines-demo"))
         VerifyLinesDemo(test);
+      else if (mode.starts_with("--transform-demo"))
+        VerifyTransformDemo(test);
       else if (mode.starts_with("--raw-graphics-demos"))
         VerifyRawGraphicsDemos(test);
       else
