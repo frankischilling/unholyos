@@ -1,7 +1,48 @@
+I64 palette_probe_focus,palette_probe_resets;
+
+U0 PaletteProbeExitTask()
+{
+  Fs->win_inhibit&=~WIF_SELF_FOCUS;
+  WinFocus(Fs);
+  palette_probe_focus=(palette_probe_focus<<1)+(sys_focus_task==Fs);
+  GrPaletteColorSet(RED,0);
+}
+
+U0 PaletteProbeReset()
+{
+  palette_probe_resets++;
+  PaletteSetStd;
+}
+
+U0 PaletteProbeFocus()
+{
+  CBGR48 saved[COLORS_NUM],standard,custom,disabled;
+  U0 (*old_hook)()=fp_set_std_palette;
+  CTask *focus=sys_focus_task;
+  palette_probe_focus=0;
+  palette_probe_resets=0;
+  GrPaletteGet(saved);
+  PaletteSetStd;
+  DeathWait(Spawn(&PaletteProbeExitTask));
+  standard=GrPaletteColorGet(RED);
+  fp_set_std_palette=&PaletteProbeReset;
+  DeathWait(Spawn(&PaletteProbeExitTask));
+  custom=GrPaletteColorGet(RED);
+  fp_set_std_palette=NULL;
+  DeathWait(Spawn(&PaletteProbeExitTask));
+  disabled=GrPaletteColorGet(RED);
+  fp_set_std_palette=old_hook;
+  GrPaletteSet(saved);
+  if (TaskValidate(focus)) WinFocus(focus);
+  "palette focus exit %d %X %X %X %d\n",palette_probe_focus,
+    standard,custom,disabled,palette_probe_resets;
+}
+
 U0 PaletteProbe()
 {
   CBGR48 saved[COLORS_NUM],colors[COLORS_NUM],value;
   I64 i,gray=0;
+  PaletteProbeFocus;
   GrPaletteGet(saved);
   "palette tables %d %X %X %d %Z %Z\n",sizeof(CBGR48),
     gr_palette_std[BROWN],gr_palette_gray[LTGRAY],gr_rainbow_10[3],
