@@ -226,6 +226,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--sprite-plot-3d")
       VerifyHostModuleMedia(media,"Demo/Graphics/SpritePlot3D.HC","SpritePlot3D.HC",
                             "Demo/Graphics");
+    if (mode == "--rotate-tank")
+      VerifyHostModuleMedia(media,"Demo/Graphics/RotateTank.HC","RotateTank.HC",
+                            "Demo/Graphics");
     if (mode == "--speedline-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Speedline.HC","Speedline.HC",
                             "Demo/Graphics");
@@ -289,7 +292,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--grid-demo") || mode.starts_with("--lines-demo") ||
         mode.starts_with("--transform-demo") ||
         mode.starts_with("--shadow-demo") || mode.starts_with("--char-animation") ||
-        mode.starts_with("--sprite-plot-3d") || mode.starts_with("--speedline-demo") ||
+        mode.starts_with("--sprite-plot-3d") || mode.starts_with("--rotate-tank") ||
+        mode.starts_with("--speedline-demo") ||
         mode.starts_with("--wait-cursor") || mode.starts_with("--pick-demo") ||
         mode.starts_with("--pick-3d") || mode.starts_with("--light-table") ||
         mode.starts_with("--sprite-raw") || mode.starts_with("--low-pass-filter") ||
@@ -318,6 +322,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyCharAnimation(test);
       else if (mode.starts_with("--sprite-plot-3d"))
         VerifySpritePlot3D(test);
+      else if (mode.starts_with("--rotate-tank"))
+        VerifyRotateTank(test);
       else if (mode.starts_with("--speedline-demo"))
         VerifySpeedlineDemo(test);
       else if (mode.starts_with("--wait-cursor"))
