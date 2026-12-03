@@ -236,6 +236,26 @@ extern "C" [[noreturn]] void SrvCmdLineCpp(int64_t)
 static int64_t sys_num_spawned_tasks;
 uint64_t task_tree_flags;
 
+struct CTaskEnding
+{
+  CTaskEnding *next, *last;
+  CTask *task;
+};
+
+static CTaskEnding task_ending{&task_ending, &task_ending, nullptr};
+
+// Called with task_tree_flags locked.
+bool TaskCanParent(CTask *task)
+{
+  if (!TaskValidateCpp(task))
+    return false;
+  for (auto *entry = task_ending.next; entry != &task_ending;
+       entry = entry->next)
+    if (entry->task == task)
+      return false;
+  return true;
+}
+
 static CFPU *TaskFPUInit(CHeapCtrl *hc, const CFPU *initial)
 {
   auto *fpu = reinterpret_cast<CFPU *>(MAllocAligned(sizeof(CFPU), 16, hc));
@@ -345,15 +365,26 @@ extern "C" void DeathWaitCpp(CTask **_task,uint8_t send_exit)
     _YIELD();
 }
 
+static void TaskLock(CTask *task)
+{
+  while (
+      __atomic_fetch_or(&task->task_flags, TASKF_TASK_LOCK, __ATOMIC_ACQUIRE) &
+      TASKF_TASK_LOCK)
+    asm volatile("pause");
+}
+
+static void TaskUnlock(CTask *task)
+{
+  __atomic_fetch_and(&task->task_flags, ~TASKF_TASK_LOCK, __ATOMIC_RELEASE);
+}
+
 extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf)
 {
   if (!task)
     task = CurrentTask();
   auto flags = GetRFlags();
   asm volatile("cli" ::: "memory");
-  while (__atomic_fetch_or(&task->task_flags, TASKF_TASK_LOCK, __ATOMIC_ACQUIRE) &
-         TASKF_TASK_LOCK)
-    asm volatile("pause");
+  TaskLock(task);
   WinDerivedValsUpdate(task);
   const auto update=fp_update_ctrls;
   if (update==reinterpret_cast<uintptr_t>(CtrlsUpdateHC))
@@ -362,7 +393,7 @@ extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf)
     CallHolyC1(update,reinterpret_cast<uintptr_t>(task));
   if (update_z_buf && (task->display_flags & DISPLAYF_SHOW))
     __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1, __ATOMIC_RELAXED);
-  __atomic_fetch_and(&task->task_flags, ~TASKF_TASK_LOCK, __ATOMIC_RELEASE);
+  TaskUnlock(task);
   SetRFlags(flags);
 }
 
@@ -493,20 +524,25 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
   MemCpy(task->task_title, task->task_name, len);
   task->title_src = TTS_TASK_NAME;
 
+  bool attached;
   if (flags & JOBF_ADD_TO_QUE) {
     uint64_t rflags;
     asm volatile("pushfq; popq %0; cli" : "=r"(rflags) : : "memory");
-    bool inserted = TaskQueInsChild(task);
-    if (inserted)
+    attached = TaskQueInsChild(task);
+    if (attached)
       TaskQueInsCpp(task, nullptr);
     asm volatile("pushq %0; popfq" : : "r"(rflags) : "cc", "memory");
-    if (!inserted) {
-      TaskDel(task);
-      return nullptr;
-    }
   } else {
-    task->gs = parent->gs;
-    task->hash_table->next = parent->hash_table;
+    CMemLock lock(task_tree_flags);
+    attached = TaskCanParent(parent);
+    if (attached) {
+      task->gs = parent->gs;
+      task->hash_table->next = parent->hash_table;
+    }
+  }
+  if (!attached) {
+    TaskDel(task);
+    return nullptr;
   }
   return task;
 }
@@ -514,10 +550,9 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
 extern "C" CTask *TaskEnd()
 {
   auto *task = CurrentTask();
-  auto *next = task->next_task;
   if (task == sys_task_being_scrn_updated) {
     __atomic_fetch_or(&task->task_flags, TASKF_KILL_TASK, __ATOMIC_RELAXED);
-    return next;
+    return task->next_task;
   }
   if (task->task_end_cb) {
     task->wake_jiffy = 0;
@@ -541,17 +576,16 @@ extern "C" CTask *TaskEnd()
   auto *child_head = reinterpret_cast<CTask *>(
       reinterpret_cast<uintptr_t>(&task->next_child_task) -
       offsetof(CTask, next_sibling_task));
+  CTaskEnding ending{nullptr, nullptr, task};
   {
     CMemLock lock(task_tree_flags);
     if (task->next_child_task != child_head) {
       for (auto *child = task->next_child_task; child != child_head;
            child = child->next_sibling_task)
         __atomic_fetch_or(&child->task_flags, TASKF_KILL_TASK, __ATOMIC_RELAXED);
-      return next;
+      return task->next_task;
     }
-    __atomic_store_n(&task->task_signature, 0, __ATOMIC_RELEASE);
-    task->last_sibling_task->next_sibling_task = task->next_sibling_task;
-    task->next_sibling_task->last_sibling_task = task->last_sibling_task;
+    QueIns(ending, *task_ending.last);
   }
 
   if (__atomic_fetch_and(&task->display_flags, ~DISPLAYF_SHOW,
@@ -560,27 +594,41 @@ extern "C" CTask *TaskEnd()
     __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1,
                       __ATOMIC_RELAXED);
 
+  CTask *next;
+  TaskLock(task);
   {
-    CMemLock lock(reinterpret_cast<uint64_t &>(task->srv_ctrl.flags));
+    CMemLock jobs_lock(reinterpret_cast<uint64_t &>(task->srv_ctrl.flags));
     JobQueDel(reinterpret_cast<CJob *>(&task->srv_ctrl.next_waiting));
     JobQueDel(reinterpret_cast<CJob *>(&task->srv_ctrl.next_done));
-  }
-  if (IsRawCpp())
-    VGAFlush();
+    if (IsRawCpp())
+      VGAFlush();
 
-  if (sys_focus_task == task) {
-    if (!CurrentCPU()->num)
-      SingleUserCpp(false);
-    sys_focus_task = nullptr;
-    const auto set_palette=fp_set_std_palette;
-    if (set_palette==reinterpret_cast<uintptr_t>(PaletteSetStdHC))
-      PaletteSetStdCpp();
-    else if (set_palette)
-      CallHolyC0(reinterpret_cast<const uint8_t *>(set_palette));
+    if (sys_focus_task == task) {
+      if (!CurrentCPU()->num)
+        SingleUserCpp(false);
+      sys_focus_task = nullptr;
+      const auto set_palette = fp_set_std_palette;
+      if (set_palette == reinterpret_cast<uintptr_t>(PaletteSetStdHC))
+        PaletteSetStdCpp();
+      else if (set_palette)
+        CallHolyC0(reinterpret_cast<const uint8_t *>(set_palette));
+    }
+
+    {
+      CMemLock lock(task_tree_flags);
+      __atomic_store_n(&task->task_signature, 0, __ATOMIC_RELEASE);
+      task->last_input_filter_task->next_input_filter_task =
+          task->next_input_filter_task;
+      task->next_input_filter_task->last_input_filter_task =
+          task->last_input_filter_task;
+      task->last_sibling_task->next_sibling_task = task->next_sibling_task;
+      task->next_sibling_task->last_sibling_task = task->last_sibling_task;
+      QueRem(ending);
+    }
+    next = task->next_task;
+    TaskQueRemCpp(task);
   }
-  task->last_input_filter_task->next_input_filter_task = task->next_input_filter_task;
-  task->next_input_filter_task->last_input_filter_task = task->last_input_filter_task;
-  TaskQueRemCpp(task);
+  TaskUnlock(task);
 
   task->wake_jiffy = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED) + DYING_JIFFIES;
   auto *cpu = CurrentCPU();

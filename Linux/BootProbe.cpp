@@ -13,6 +13,12 @@
   SerialPutS(message);
 }
 
+[[gnu::noinline]] void BootHexField(const char *label, uint64_t value)
+{
+  SerialPutS(label);
+  SerialPutHex(value);
+}
+
 static uint64_t BootFileHash(uint64_t hash, const uint8_t *buf, size_t bytes)
 {
   for (size_t i = 0; i < bytes; i++)
@@ -44,18 +50,12 @@ static void BootDVDReport(const CDrv &dv)
 
   BootSerialReport("RedSea drive ");
   SerialPutHex(reinterpret_cast<uintptr_t>(&dv));
-  SerialPutS(", port ");
-  SerialPutHex(dv.bd->base0);
-  SerialPutS(", unit ");
-  SerialPutHex(dv.bd->unit);
-  SerialPutS(", root ");
-  SerialPutHex(dv.root_clus);
-  SerialPutS(", kernel cluster ");
-  SerialPutHex(kernel.clus);
-  SerialPutS(", size ");
-  SerialPutHex(kernel.size);
-  SerialPutS(", hash ");
-  SerialPutHex(hash);
+  BootHexField(", port ", dv.bd->base0);
+  BootHexField(", unit ", dv.bd->unit);
+  BootHexField(", root ", dv.root_clus);
+  BootHexField(", kernel cluster ", kernel.clus);
+  BootHexField(", size ", kernel.size);
+  BootHexField(", hash ", hash);
   SerialPutS("\r\n");
 }
 
@@ -70,14 +70,11 @@ void BootCompilerImageReport(const CLoadedModule &module)
   MemCpy(&header, image, sizeof(header));
   BootSerialReport("compiler module ");
   SerialPutHex(reinterpret_cast<uintptr_t>(&module));
-  SerialPutS(", image ");
-  SerialPutHex(entry->user_data0);
-  SerialPutS(", size ");
-  SerialPutHex(header.file_size);
-  SerialPutS(", patch table ");
-  SerialPutHex(header.patch_table_offset);
-  SerialPutS(", loaded hash ");
-  SerialPutHex(BootFileHash(14695981039346656037ULL, image, header.file_size));
+  BootHexField(", image ", entry->user_data0);
+  BootHexField(", size ", header.file_size);
+  BootHexField(", patch table ", header.patch_table_offset);
+  BootHexField(", loaded hash ",
+               BootFileHash(14695981039346656037ULL, image, header.file_size));
   SerialPutS("\r\n");
 }
 
@@ -158,8 +155,7 @@ static void BootStartupReport(const CDrv &dv)
     return;
   BootSerialReport("StartOS.HC size ");
   SerialPutHex(size);
-  SerialPutS(", hash ");
-  SerialPutHex(BootFileHash(14695981039346656037ULL, src, size));
+  BootHexField(", hash ", BootFileHash(14695981039346656037ULL, src, size));
   SerialPutS("\r\n");
   Free(src);
 }
@@ -289,13 +285,10 @@ static void BootDirectiveReport(const CDrv &dv)
       HashTableDelCpp(keywords);
     }
     symbols = symbols && value;
-    SerialPutS(" ");
-    SerialPutHex(value);
+    BootHexField(" ", value);
   }
-  SerialPutS(", heap ");
-  SerialPutHex(heap->used_u8s == used);
-  SerialPutS(", symbols ");
-  SerialPutHex(symbols);
+  BootHexField(", heap ", heap->used_u8s == used);
+  BootHexField(", symbols ", symbols);
   SerialPutS("\r\n");
   Free(link);
   Free(guide);
@@ -333,12 +326,9 @@ static void BootDocLexReport(const CDrv &dv)
   }
   BootSerialReport("DolDoc source ");
   SerialPutHex(doc_hash);
-  SerialPutS(", text ");
-  SerialPutHex(text_hash);
-  SerialPutS(", sprite ");
-  SerialPutHex(sprite_hash);
-  SerialPutS(", heap ");
-  SerialPutHex(used == adam_task->data_heap->used_u8s);
+  BootHexField(", text ", text_hash);
+  BootHexField(", sprite ", sprite_hash);
+  BootHexField(", heap ", used == adam_task->data_heap->used_u8s);
   SerialPutS("\r\n");
 }
 
@@ -407,13 +397,11 @@ static void BootExpressionReport(const CDrv &dv)
   }
   BootSerialReport("native expressions ");
   SerialPutHex(count);
-  SerialPutS(", hash ");
-  SerialPutHex(hash);
+  BootHexField(", hash ", hash);
   SerialPutS(", heap ");
   SerialPutHex(heap->used_u8s == data_used &&
                adam_task->code_heap->used_u8s == code_used);
-  SerialPutS(", rejected ");
-  SerialPutHex(rejected);
+  BootHexField(", rejected ", rejected);
   SerialPutS("\r\n");
   Free(src);
 }
@@ -520,8 +508,7 @@ static void BootFunctionReport(const CDrv &dv)
   }
   BootSerialReport("native functions ");
   SerialPutHex(count);
-  SerialPutS(", hash ");
-  SerialPutHex(hash);
+  BootHexField(", hash ", hash);
   SerialPutS(", checks ");
   SerialPutHex(command | (abi << 1) | (rejected << 2) |
                ((heap->used_u8s == data_used &&
@@ -1462,62 +1449,40 @@ void BootPreCompilerProbe()
   SerialPutS((SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_HARDDRV?
              "UnholyOS: hard-drive boot block ":"UnholyOS: DVD LBA ");
   SerialPutHex(SYS_BOOT_BLK);
-  SerialPutS(", source ");
-  SerialPutHex(SYS_BOOT_SRC & 0xFFFF);
-  SerialPutS(", shift ");
-  SerialPutHex(SYS_BOOT_SRC >> 16);
-  SerialPutS(", E820 entries ");
-  SerialPutHex(SYS_E820_COUNT);
-  SerialPutS(", physical space ");
-  SerialPutHex(MEM_PHYSICAL_SPACE);
-  SerialPutS(", mapped space ");
-  SerialPutHex(MEM_MAPPED_SPACE);
-  SerialPutS(", PML4 ");
-  SerialPutHex(MEM_PML4);
-  SerialPutS(", heap base ");
-  SerialPutHex(MEM_HEAP_BASE);
-  SerialPutS(", run level ");
-  SerialPutHex(SYS_RUN_LEVEL);
-  SerialPutS(", heap limit ");
-  SerialPutHex(MEM_HEAP_LIMIT);
-  SerialPutS(", data pool ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(SYS_DATA_BP));
-  SerialPutS(", uncached alias ");
-  SerialPutHex(dev.uncached_alias);
-  SerialPutS(", device ranges ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(&dev.mem32_head));
-  SerialPutS(", cache line ");
-  SerialPutHex(sys_cache_line_width);
-  SerialPutS(", focus ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(sys_focus_task));
-  SerialPutS(", macro queue ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(&sys_macro_head));
-  SerialPutS(", reverse bits ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(rev_bits_table));
-  SerialPutS(", set bits ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(set_bits_table));
-  SerialPutS(", ext slots ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(ext));
-  SerialPutS(", pow10 ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(pow10_I64));
-  SerialPutS(", IDT ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(dev.idt));
-  SerialPutS(", counters ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(&cnts));
+  BootHexField(", source ", SYS_BOOT_SRC & 0xFFFF);
+  BootHexField(", shift ", SYS_BOOT_SRC >> 16);
+  BootHexField(", E820 entries ", SYS_E820_COUNT);
+  BootHexField(", physical space ", MEM_PHYSICAL_SPACE);
+  BootHexField(", mapped space ", MEM_MAPPED_SPACE);
+  BootHexField(", PML4 ", MEM_PML4);
+  BootHexField(", heap base ", MEM_HEAP_BASE);
+  BootHexField(", run level ", SYS_RUN_LEVEL);
+  BootHexField(", heap limit ", MEM_HEAP_LIMIT);
+  BootHexField(", data pool ", reinterpret_cast<uintptr_t>(SYS_DATA_BP));
+  BootHexField(", uncached alias ", dev.uncached_alias);
+  BootHexField(", device ranges ",
+               reinterpret_cast<uintptr_t>(&dev.mem32_head));
+  BootHexField(", cache line ", sys_cache_line_width);
+  BootHexField(", focus ", reinterpret_cast<uintptr_t>(sys_focus_task));
+  BootHexField(", macro queue ", reinterpret_cast<uintptr_t>(&sys_macro_head));
+  BootHexField(", reverse bits ", reinterpret_cast<uintptr_t>(rev_bits_table));
+  BootHexField(", set bits ", reinterpret_cast<uintptr_t>(set_bits_table));
+  BootHexField(", ext slots ", reinterpret_cast<uintptr_t>(ext));
+  BootHexField(", pow10 ", reinterpret_cast<uintptr_t>(pow10_I64));
+  BootHexField(", IDT ", reinterpret_cast<uintptr_t>(dev.idt));
+  BootHexField(", counters ", reinterpret_cast<uintptr_t>(&cnts));
   SerialPutS(", timer read ");
   SerialPutHex(SysTimerRead());
-  SerialPutS(", PCI directory ");
-  SerialPutHex(SYS_PCIBIOS_SERVICE_DIR);
-  SerialPutS(", PCI service ");
-  SerialPutHex(SYS_PCI_SERVICES);
+  BootHexField(", PCI directory ", SYS_PCIBIOS_SERVICE_DIR);
+  BootHexField(", PCI service ", SYS_PCI_SERVICES);
   SerialPutS(", PCI host ");
   SerialPutHex(PCIReadU32(0, 0, 0, 0));
   SerialPutS(", HPET read ");
   SerialPutHex(cnts.HPET_freq ? HPET() : 0);
-  SerialPutS(", raw screen ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(text.raw_scrn_image));
-  SerialPutS(", compiler imports ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(&compiler_imports));
+  BootHexField(", raw screen ",
+               reinterpret_cast<uintptr_t>(text.raw_scrn_image));
+  BootHexField(", compiler imports ",
+               reinterpret_cast<uintptr_t>(&compiler_imports));
   SerialPutS("\r\n");
   if (adam_task->cur_dv && (SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_DVD)
     BootDVDReport(*adam_task->cur_dv);
@@ -1546,8 +1511,7 @@ void BootProbe()
 {
   BootSerialReport("text base ");
   SerialPutHex(reinterpret_cast<uintptr_t>(gr.text_base));
-  SerialPutS(", compiler run level ");
-  SerialPutHex(SYS_RUN_LEVEL);
+  BootHexField(", compiler run level ", SYS_RUN_LEVEL);
   SerialPutS("\r\n");
   if (adam_task->cur_dv) {
     // Keep raw fixture traces out of Adam's terminal.

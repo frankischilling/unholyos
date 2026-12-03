@@ -1,4 +1,5 @@
-I64 palette_probe_focus,palette_probe_resets,palette_probe_flush;
+I64 palette_probe_focus,palette_probe_resets,palette_probe_flush,
+    palette_probe_valid,palette_probe_locks,palette_probe_linked;
 
 U0 PaletteProbeExitTask()
 {
@@ -11,6 +12,10 @@ U0 PaletteProbeExitTask()
 U0 PaletteProbeReset()
 {
   palette_probe_resets++;
+  palette_probe_valid=TaskValidate(Fs);
+  palette_probe_locks=Bt(&Fs->task_flags,TASKf_TASK_LOCK)+
+    2*Bt(&Fs->srv_ctrl.flags,JOBCf_LOCKED);
+  palette_probe_linked=Fs->next_sibling_task->last_sibling_task==Fs;
   PaletteSetStd;
 }
 
@@ -57,6 +62,8 @@ U0 PaletteProbeFocus()
   if (TaskValidate(focus)) WinFocus(focus);
   "palette focus exit %d %X %X %X %d\n",palette_probe_focus,
     standard,custom,disabled,palette_probe_resets;
+  "palette exit teardown %d %d %d\n",palette_probe_valid,palette_probe_locks,
+    palette_probe_linked;
   "palette exit flush %d %d\n",normal_exit,palette_probe_flush;
 }
 

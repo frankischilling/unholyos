@@ -192,6 +192,7 @@ void DbgHelp();
 extern "C" void TaskQueInsCpp(CTask *task, CTask *pred);
 extern "C" void TaskQueRemCpp(CTask *task);
 extern uint64_t task_tree_flags;
+bool TaskCanParent(CTask *task);
 bool TaskQueInsChild(CTask *task);
 void TaskDel(CTask *task);
 extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
