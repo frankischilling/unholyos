@@ -73,6 +73,7 @@ int main(int argc, char **argv)
        mode == "--sprite-raw" || mode == "--sprite-raw-reference" ||
        mode == "--low-pass-filter" || mode == "--low-pass-filter-reference" ||
        mode == "--bounce" || mode == "--bounce-reference" ||
+       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
        mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
        mode == "--distro-boot-reference"))

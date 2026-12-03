@@ -169,6 +169,7 @@ GLOBAL DocDisplayHC,DocBorderHC,DocRecalcHC,WinHorzHC,WinVertHC
 GLOBAL WinRefocusHC,WinToTopHC,WinFocusHC,WinTileHorzHC,WinTileVertHC,WinMaxHC
 GLOBAL WinScrollNullHC,WinScrollRestoreHC
 GLOBAL CtrlFindUniqueHC
+GLOBAL CtrlsUpdateHC
 GLOBAL CtrlInsideHC
 GLOBAL WinScrollsInitHC,ViewAnglesNewHC,ViewAnglesDelHC
 GLOBAL DrawViewAnglesCtrlHC,UpdateDerivedViewAnglesCtrlHC,LeftClickViewAnglesHC
@@ -531,6 +532,7 @@ EXTERN DocDisplayCpp,DocBorderCpp,DocRecalcCpp,WinHorzCpp,WinVertCpp
 EXTERN WinRefocusCpp,WinToTopCpp,WinFocusCpp,WinTileHorzCpp,WinTileVertCpp,WinMaxCpp
 EXTERN WinScrollNullCpp,WinScrollRestoreCpp
 EXTERN CtrlFindUniqueCpp
+EXTERN CtrlsUpdate
 EXTERN CtrlInsideCpp
 EXTERN WinScrollsInitCpp,ViewAnglesNewCpp,ViewAnglesDelCpp
 EXTERN DrawViewAnglesCtrlCpp,UpdateDerivedViewAnglesCtrlCpp,LeftClickViewAnglesCpp
@@ -1187,6 +1189,7 @@ HOLYC_CPP WinMaxHC,WinMaxCpp,1
 HOLYC_CPP WinScrollNullHC,WinScrollNullCpp,2
 HOLYC_CPP WinScrollRestoreHC,WinScrollRestoreCpp,2
 HOLYC_CPP CtrlFindUniqueHC,CtrlFindUniqueCpp,2
+HOLYC_CPP CtrlsUpdateHC,CtrlsUpdate,1
 HOLYC_CPP CtrlInsideHC,CtrlInsideCpp,3
 HOLYC_CPP WinScrollsInitHC,WinScrollsInitCpp,1
 HOLYC_CPP WinDerivedScrollValsUpdateHC,WinDerivedScrollValsUpdateCpp,1

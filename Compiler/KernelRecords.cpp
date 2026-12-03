@@ -435,9 +435,9 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
   return true;
 }
 
-static bool CmpDocCallback(CHashTable *table, const char *name,
-                           CHashClass &result, const char *arg,
-                           CHashClass *type)
+static bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
+                                     CHashClass &result,const char *arg,
+                                     CHashClass *type)
 {
   auto *addr = reinterpret_cast<void *>(CmpSysExport(name));
   CPrsDeclarator decl;
@@ -890,8 +890,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
                          reinterpret_cast<void *>(CmpSysExport("sys_registry_doc"))) &&
          CmpKernelGlobal(table, "sys_clip_doc", doc + 1,
                          reinterpret_cast<void *>(CmpSysExport("sys_clip_doc"))) &&
-         CmpDocCallback(table, "fp_getstr2", *u8ptr, "flags", i64) &&
-         CmpDocCallback(table, "fp_doc_put", doc[1], "task", &task + 1) &&
+         CmpKernelFunctionPointer(table,"fp_getstr2",*u8ptr,"flags",i64) &&
+         CmpKernelFunctionPointer(table,"fp_doc_put",doc[1],"task",&task+1) &&
          CmpKernelGlobal(table, "sys_msg_flags", i64,
                          reinterpret_cast<void *>(CmpSysExport("sys_msg_flags")), 1) &&
          CmpKernelGlobal(table, "registry_version", f64,
@@ -1555,6 +1555,8 @@ static bool CmpTaskData(CHashTable *table, CHashClass *cls)
          CmpKernelGlobal(table, "sys_focus_task", cls + 1, &sys_focus_task) &&
          CmpKernelGlobal(table, "sys_task_being_scrn_updated", cls + 1,
                          &sys_task_being_scrn_updated) &&
+         CmpKernelFunctionPointer(table,"fp_update_ctrls",*FindType("U0",table),
+                                  "task",cls+1) &&
          CmpJobData(table, cls);
 }
 

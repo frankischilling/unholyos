@@ -19,7 +19,7 @@ extern "C" CCtrl *CtrlFindUniqueCpp(CTask *task, int64_t type)
   return nullptr;
 }
 
-void CtrlsUpdate(CTask *task)
+extern "C" void CtrlsUpdate(CTask *task)
 {
   auto *head = CtrlHead(task);
   for (auto *c = task->next_ctrl; c != head; c = c->next) {
@@ -35,6 +35,11 @@ void CtrlsUpdate(CTask *task)
     c->scrn_top = y + c->top;
     c->scrn_bottom = y + c->bottom;
   }
+}
+
+void CtrlsInit()
+{
+  fp_update_ctrls=reinterpret_cast<uintptr_t>(CtrlsUpdateHC);
 }
 
 static bool CtrlInsideRect(const CCtrl *c, int64_t x, int64_t y)
