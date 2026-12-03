@@ -477,6 +477,16 @@ remains unfinished.
 The common lifecycle comparison and native retry checks are recorded in
 [Boot.md](Boot.md#compiler-class-records).
 
+`Compiler/PrsVar.cpp::PrsType` follows the class and union continuation in
+`Compiler/PrsVar.HC`. After resolving pointer stars, it can parse another
+class body and link its record to the preceding type through
+`fwd_class`. The new class keeps its own member layout and size.
+`Compiler/PrsStmt.cpp::PrsTopLevel` leaves the next statement for the
+parser when a completed class body has no following declarator.
+`make test-class-records` checks adjacent classes, a statement after a
+class body, fields and forward links, and both source execution and a
+compiled module.
+
 ## Compiler function records
 
 `Compiler/PrsLib.cpp::PrsFunNew` follows `Compiler/PrsLib.HC`: five adjacent
@@ -1459,6 +1469,17 @@ check the rotating sprite and compare both original and tilted
 400-by-400 rasters with the stock DVD using a fixed dither seed.
 Speedline's test checks the stroke from a PS/2 drag. Both tests verify
 restored window state on Escape.
+
+The DVD includes Terry A. Davis's `Demo/Graphics/Pick.HC` and
+`Demo/Graphics/Pick3D.HC`. The stock TempleOS 5.03 DVD copies have blobs
+`be2abcc094b0c22cefbbbccbfb2d27d2de19543a` and
+`8fd2cf6c5901da6c93245095c0724f17224ac789`. The pinned Git copies are
+missing seven and eight bytes inside their embedded sprites, respectively.
+Pick3D uses adjacent class declarations in the original source.
+`make test-pick-demo` checks the selected sprite, squared distance and
+dragged position. `make test-pick-3d` moves a seeded point with the PS/2
+pointer, restarts the scene and checks that Escape removes the frame
+pointer and restores the draw callback.
 
 The DVD includes Terry A. Davis's raw VGA lectures at their original paths.
 

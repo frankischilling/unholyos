@@ -434,6 +434,7 @@ GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC Demo/Graphics/Doo
 	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC Demo/Graphics/WinZBuf.HC Demo/Graphics/PanText.HC Demo/Graphics/Palette.HC Demo/Graphics/Grid.HC Demo/Graphics/Lines.HC Demo/Graphics/Transform.HC $(addprefix Demo/Lectures/,GraphicsCPULoad.HC MiniGrLib.HC ScrnMemory.HC) $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
 GRAPHICS_DEMOS += Demo/Graphics/Shadow.HC Demo/Graphics/CharAnimation.HC
 GRAPHICS_DEMOS += Demo/Graphics/SpritePlot3D.HC Demo/Graphics/Speedline.HC
+GRAPHICS_DEMOS += Demo/Graphics/Pick.HC Demo/Graphics/Pick3D.HC
 DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
 GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC Demo/Games/MassSpring.HC
 APP_FILES := $(addprefix Apps/Logic/,Load.HC Logic.HC Run.HC) $(addprefix Apps/TimeClock/,Load.HC Install.HC TimeClk.HC) \
@@ -607,7 +608,7 @@ BOOT_TEST_HEADERS := Linux/TestWindowDrag.hpp Linux/TestWinZBuf.hpp Linux/TestBo
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestBootUsage.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
 BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp Linux/TestATAWrite.hpp Linux/TestFileDiff.hpp Linux/TestRainDrops.hpp Linux/TestMassSpring.hpp Linux/TestGrModels.hpp Linux/TestRawGraphicsDemos.hpp Adam/AMathODE.hpp
 BOOT_TEST_HEADERS += Linux/TestTransformDemo.hpp
-BOOT_TEST_HEADERS += Linux/TestGraphicsAnimations.hpp
+BOOT_TEST_HEADERS += Linux/TestGraphicsAnimations.hpp Linux/TestPickingDemos.hpp
 
 $(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Linux/TestReferenceBoot.hpp Kernel/FontStd.cpp Adam/God/GodBible.hpp Adam/Gr/Gr.hpp Adam/Gr/GrGlbls.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
@@ -788,7 +789,8 @@ $(INTERNAL_TYPES_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) 
 
 CLASS_RECORDS_PROBES := $(CLASS_RECORDS_PROBE) Linux/Fixtures/ClassOffsetProbe.HC Linux/Fixtures/ZeroSizeMemberProbe.HC \
 	Linux/Fixtures/ClassLocationProbe.HC Linux/Fixtures/WallPaperStatsProbe.HC \
-	Linux/Fixtures/HeapHelpersProbe.HC Linux/Fixtures/ButtonControlsProbe.HC
+	Linux/Fixtures/HeapHelpersProbe.HC Linux/Fixtures/ButtonControlsProbe.HC \
+	Linux/Fixtures/ClassDeclProbe.HC Linux/Fixtures/ClassDeclModuleProbe.HC
 $(CLASS_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CLASS_RECORDS_PROBES)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(CLASS_RECORDS_PROBES))
 
@@ -1222,29 +1224,7 @@ test-format-missing-args: $(FORMAT_MISSING_ARGS_TEST_ISO) $(BOOT_TEST)
 test-internal-types: $(INTERNAL_TYPES_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --internal-types "$(QEMU)" $(INTERNAL_TYPES_TEST_ISO)
 
-test-class-records: $(CLASS_RECORDS_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --class-records "$(QEMU)" $(CLASS_RECORDS_TEST_ISO)
-
-.PHONY: test-bit-field
-$(BIT_FIELD_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(BIT_FIELD_PROBE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(BIT_FIELD_PROBE)
-
-test-bit-field: $(BIT_FIELD_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --bit-field "$(QEMU)" $(BIT_FIELD_TEST_ISO)
-
-test: test-bit-field
-
-test-function-records: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --function-records "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-	$(BOOT_TEST) --function-records-layout "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-	$(BOOT_TEST) --array-cast "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-	$(BOOT_TEST) --mixed-chain "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-
-.PHONY: test-top-statements
-test-top-statements: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --top-statements "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-
-test: test-function-records test-top-statements
+include Compiler/MakeTests.mk
 
 .PHONY: test-list-utilities
 test-list-utilities: $(LIST_UTILITIES_TEST_ISO) $(BOOT_TEST)
@@ -1922,6 +1902,7 @@ test-digital-logic: $(ISO) $(BOOT_TEST)
 
 DISTRO_APP_TESTS := test-raindrops test-mass-spring test-window-zbuf test-gr-models test-pan-text test-palette-demo test-grid-demo test-lines-demo test-raw-graphics-demos test-shadow-demo test-char-animation
 DISTRO_APP_TESTS += test-sprite-plot-3d test-speedline-demo test-wait-cursor
+DISTRO_APP_TESTS += test-pick-demo test-pick-3d
 .PHONY: $(DISTRO_APP_TESTS)
 $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*
