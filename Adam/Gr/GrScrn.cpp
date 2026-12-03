@@ -128,13 +128,24 @@ static void GrUpdateTextBG(const CTextView &view, bool blink)
 {
   auto stride = gr.dc2->width_internal;
   auto *body = gr.dc2->body;
-  if (view.cols != TEXT_COLS || view.rows != TEXT_ROWS)
-    MemSet(body, 0, stride * gr.dc2->height);
+  const auto left = view.dst_x + gr.pan_text_x;
+  const auto top = view.dst_y + gr.pan_text_y;
+  if (view.cols != TEXT_COLS || view.rows != TEXT_ROWS) {
+    const auto right = left + view.cols * FONT_WIDTH;
+    const auto bottom = top + view.rows * FONT_HEIGHT;
+    MemSet(body,0,top*stride);
+    if (left || right<stride) {
+      auto *line=body+top*stride;
+      for (auto y=top;y<bottom;y++,line+=stride) {
+        MemSet(line,0,left);
+        MemSet(line+right,0,stride-right);
+      }
+    }
+    MemSet(body+bottom*stride,0,(gr.dc2->height-bottom)*stride);
+  }
   for (int64_t row = 0; row < view.rows; row++) {
     auto *src = gr.text_base + (view.src_y + row) * TEXT_COLS + view.src_x;
-    auto *dst = body +
-                (row * FONT_HEIGHT + view.dst_y + gr.pan_text_y) * stride +
-                view.dst_x + gr.pan_text_x;
+    auto *dst = body + (row*FONT_HEIGHT+top)*stride + left;
     for (int64_t col = 0; col < view.cols; col++, dst += FONT_WIDTH) {
       const auto bg=gr.to_8_colors[TextAttr(src[col],blink)>>4];
       for (int64_t y = 0; y < FONT_HEIGHT; y++)
