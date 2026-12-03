@@ -356,6 +356,7 @@ WAVEFORM_TEST_ISO := $(BUILD)/waveform-test.iso
 SOUND_EFFECTS_PROBE := Linux/Fixtures/SoundEffectsProbe.HC
 SOUND_EFFECTS_TEST_ISO := $(BUILD)/sound-effects-test.iso
 SCREEN_CAST_VIDEO_PROBE := Linux/Fixtures/ScreenCastVideoProbe.HC
+SCREEN_CAST_CLOCK_PROBE := Linux/Fixtures/ScreenCastClockProbe.HC
 SCREEN_CAST_VIDEO_TEST_ISO := $(BUILD)/screencast-video-test.iso
 MULTIPROC_PROBE := Linux/Fixtures/MultiProcProbe.HC
 MULTIPROC_DEMO := Demo/MultiCore/Lock.HC Demo/MultiCore/Interrupts.HC
@@ -1061,8 +1062,8 @@ $(DOC_SONG_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMP
 $(SOUND_EFFECTS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(SOUND_EFFECTS_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SOUND_EFFECTS_PROBE) --file $(FILE_WRITE_PROBE)
 
-$(SCREEN_CAST_VIDEO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SCREEN_CAST_VIDEO_PROBE) Linux/Fixtures/WallPaperProbe.HC
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SCREEN_CAST_VIDEO_PROBE) --file Linux/Fixtures/WallPaperProbe.HC
+$(SCREEN_CAST_VIDEO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SCREEN_CAST_VIDEO_PROBE) $(SCREEN_CAST_CLOCK_PROBE) Linux/Fixtures/WallPaperProbe.HC
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SCREEN_CAST_VIDEO_PROBE) --file $(SCREEN_CAST_CLOCK_PROBE) --file Linux/Fixtures/WallPaperProbe.HC
 
 $(MULTIPROC_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(MULTIPROC_PROBE) Linux/Fixtures/IrqFrame.HC Linux/Fixtures/WinTimingProbe.HC Linux/Fixtures/ODEProbe.HC $(ODE_TEMPLATE) $(MULTIPROC_DEMO)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(MULTIPROC_PROBE) --file Linux/Fixtures/IrqFrame.HC --file Linux/Fixtures/WinTimingProbe.HC --file-at Linux/Fixtures/ODEProbe.HC Linux/Fixtures/ODEProbe.HC --file-at $(ODE_TEMPLATE) $(ODE_TEMPLATE) $(foreach demo,$(MULTIPROC_DEMO),--file-at $(demo) $(demo))

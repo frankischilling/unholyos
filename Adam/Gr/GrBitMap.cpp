@@ -1,6 +1,7 @@
 #include "../../Kernel/KernelB.hpp"
 #include "GrExt.hpp"
 #include "GrGlbls.hpp"
+#include <bit>
 
 void GrNearest(CDC *dc, int64_t x, int64_t y)
 {
@@ -372,12 +373,34 @@ extern "C" CDC *DCExtCpp(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2,
   return res;
 }
 
-static bool GrDiffRow(const uint8_t *base,const uint8_t *update,int64_t width)
+static uint64_t GrDiffWord(const uint8_t *base,const uint8_t *update)
 {
-  for (int64_t i=0;i<width;i++)
+  // The logical row can start unaligned when the bitmap has padding.
+  uint64_t old_pixels,new_pixels;
+  __builtin_memcpy(&old_pixels,base,8);
+  __builtin_memcpy(&new_pixels,update,8);
+  return old_pixels^new_pixels;
+}
+
+static int64_t GrDiffFirst(const uint8_t *base,const uint8_t *update,int64_t width)
+{
+  int64_t i=0;
+  for (;i+8<=width;i+=8)
+    if (auto diff=GrDiffWord(base+i,update+i))
+      return i+std::countr_zero(diff)/8;
+  for (;i<width;i++)
     if (base[i]!=update[i])
-      return true;
-  return false;
+      break;
+  return i;
+}
+
+static int64_t GrDiffRows(const uint8_t *base,const uint8_t *update,
+                          int64_t width,int64_t height,int64_t step)
+{
+  int64_t row=0;
+  while (row<height && GrDiffFirst(base+row*step,update+row*step,width)==width)
+    row++;
+  return row;
 }
 
 extern "C" CDC *DCDiffCpp(CDC *base,CDC *update)
@@ -387,41 +410,31 @@ extern "C" CDC *DCDiffCpp(CDC *base,CDC *update)
       base->width_internal!=update->width_internal ||
       update->width<=0 || update->height<=0)
     return nullptr;
-  int64_t x1=0,y1=0,x2=update->width-1,y2=update->height-1;
-  const uint8_t *ptr_base=base->body,*ptr_update=update->body;
+  const int64_t width=update->width,stride=update->width_internal,
+                height=update->height;
   // The reference's vertical scans advance by the logical width, not stride.
-  while (y1<=y2) {
-    if (GrDiffRow(ptr_base,ptr_update,update->width))
-      break;
-    ptr_base+=update->width;
-    ptr_update+=update->width;
-    y1++;
-  }
-  if (y1>y2)
+  const auto y1=GrDiffRows(base->body,update->body,width,height,width);
+  if (y1==height)
     return nullptr;
-  ptr_base=base->body+static_cast<int64_t>(base->width_internal)*base->height;
-  ptr_update=update->body+static_cast<int64_t>(update->width_internal)*update->height;
-  while (y1<y2) {
-    ptr_base-=update->width;
-    ptr_update-=update->width;
-    if (GrDiffRow(ptr_base,ptr_update,update->width))
-      break;
-    y2--;
+  const auto bottom=stride*height-width;
+  const auto y2=height-1-GrDiffRows(base->body+bottom,update->body+bottom,width,
+                                   height-1-y1,-width);
+  // GrPeek0 in the reference uses the physical stride for the X bounds.
+  int64_t x1=width-1,x2=0;
+  for (int64_t y=y1;y<=y2;y++) {
+    const auto *row_base=base->body+y*stride;
+    const auto *row_update=update->body+y*stride;
+    x1=GrDiffFirst(row_base,row_update,x1);
+    const auto start=x2+1,len=width-start;
+    if (GrDiffFirst(row_base+start,row_update+start,len)<len)
+      for (auto x=width-1;x>x2;x--)
+        if (row_base[x]!=row_update[x]) {
+          x2=x;
+          break;
+        }
   }
-  while (x1<x2) {
-    for (int64_t i=y1;i<=y2;i++)
-      if (GrPeek0Cpp(base,x1,i)!=GrPeek0Cpp(update,x1,i))
-        goto df_x2;
-    x1++;
-  }
-df_x2:
-  while (x1<x2) {
-    for (int64_t i=y1;i<=y2;i++)
-      if (GrPeek0Cpp(base,x2,i)!=GrPeek0Cpp(update,x2,i))
-        goto df_done;
-    x2--;
-  }
-df_done:
+  if (x2<x1)
+    x2=x1; // A difference found only in padding selects the last column.
   CDC *res=DCExtCpp(update,x1,y1,x2,y2,nullptr);
   if (res) {
     res->x0=x1;

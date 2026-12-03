@@ -886,8 +886,9 @@ one signed note byte. Music notation playback is described below.
 
 `Adam/WinMgr.cpp` follows `WinMgrSleep` and `WinMgrTask` in
 `Adam/WinMgr.HC` for video recording. It keeps an alias of the unzoomed
-composite and uses the capture start time to date the first full GR
-frame and each changed rectangle. The native snapshot owns its pixels.
+composite and samples `tS` after drawing. The elapsed time since recording
+started dates the first full GR frame and each changed rectangle.
+The native snapshot owns its pixels.
 A failed GR write leaves the previous frame available so the next saved
 frame can still be reconstructed.
 
@@ -933,7 +934,11 @@ LZW codec. `GRRead` also checks that the serialized data fits in the file.
 `DCExt` and `DCDiff` in `GrBitMap.cpp` follow the reference's inclusive
 rectangle, clipping, and difference bounds. The vertical difference
 scan advances by the logical width even when the bitmap is padded, as
-in `GrBitMap.HC`. `DC2Sprite` in `SpriteNew.cpp` writes the packed
+in `GrBitMap.HC`. It compares eight pixels at a time. The horizontal
+scan visits rows in memory order and checks pixels outside the bounds
+found so far. It uses the physical stride and retains the reference's
+last-column result when only padding triggered the vertical scan.
+`DC2Sprite` in `SpriteNew.cpp` writes the packed
 bitmap element and terminator, and `DocGR` in `GrDC.cpp` inserts that
 sprite into a document. Invalid geometry and failed allocations return
 without dereferencing a missing buffer.
