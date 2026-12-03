@@ -11,6 +11,11 @@ retain the pinned line endings. The graphics demos `Extents.HC` and
 `SpriteText.HC` and the Personal Menu use the stock DVD files to preserve
 their embedded records.
 
+The distribution includes Terry A. Davis's original `Demo/Graphics/SpriteRaw.HC`
+from the pinned source. It matches the stock DVD's 808-byte uncompressed file.
+`make test-sprite-raw` runs it from the ISO and checks the raster produced by
+`Sprite` for the packed stack record, including the lines and flood fill.
+
 ## File mapping
 
 Preserve the spelling and case of the reference directories and basenames. Use `.cpp` for C++ implementations, `.hpp` for declarations, and `.asm` for extracted assembly. A mixed HolyC source file can map to both a C++ file and an assembly file when it contains both kinds of implementation.

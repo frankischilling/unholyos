@@ -70,6 +70,7 @@ int main(int argc, char **argv)
        mode == "--pick-demo" || mode == "--pick-demo-reference" ||
        mode == "--pick-3d" || mode == "--pick-3d-reference" ||
        mode == "--light-table" || mode == "--light-table-reference" ||
+       mode == "--sprite-raw" || mode == "--sprite-raw-reference" ||
        mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
        mode == "--distro-boot-reference"))

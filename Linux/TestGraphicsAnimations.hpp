@@ -149,6 +149,32 @@ static void VerifyCharAnimation(CCharacterGraphicsTest &test)
   std::cout << "CharAnimation cycled its four glyphs and restored the font on task exit\n";
 }
 
+static void VerifySpriteRaw(CCharacterGraphicsTest &test)
+{
+  EnterGraphicsDemo(test);
+  test.cmd("DocClear(,1);0;");
+  test.wait_text("T:/Demo/Graphics>");
+  test.enter_setup(test.reference ? R"(ExeFile("SpriteRaw.HC.Z");)" :
+                                    R"(ExeFile("SpriteRaw.HC");)");
+
+  test.wait([&](const auto &) {
+    const auto rgb=CaptureDemoVGA(test,"sprite-raw");
+    uint64_t mask=14695981039346656037ULL;
+    // The 101-by-101 crop covers the triangle below the command line.
+    for (size_t y=32;y<=132;y++)
+      for (size_t x=8;x<=108;x++) {
+        const auto &green=vga_colors[GREEN];
+        const bool pixel=std::equal(green.begin(),green.end(),
+                                    rgb.begin()+(y*640+x)*3);
+        mask=(mask^pixel)*1099511628211ULL;
+      }
+    return mask==0x1CE23C5602732DF0ULL;
+  },"SpriteRaw did not render the reference triangle");
+  test.enter_setup(R"("SpriteRaw result %d\n",6*7;)");
+  test.wait_text("SpriteRaw result 42");
+  std::cout << "SpriteRaw matched the stock 3,925-pixel triangle and returned to the prompt\n";
+}
+
 static void VerifySpritePlot3D(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;

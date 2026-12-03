@@ -234,6 +234,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Graphics/Pick3D.HC","Pick3D.HC","Demo/Graphics");
     if (mode == "--light-table")
       VerifyHostModuleMedia(media,"Demo/Graphics/LightTable.HC","LightTable.HC","Demo/Graphics");
+    if (mode == "--sprite-raw")
+      VerifyHostModuleMedia(media,"Demo/Graphics/SpriteRaw.HC","SpriteRaw.HC",
+                            "Demo/Graphics");
     if (mode=="--raw-graphics-demos")
       for (auto name:{"GraphicsCPULoad.HC","MiniGrLib.HC","ScrnMemory.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Lectures")/name,name,
@@ -281,7 +284,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--sprite-plot-3d") || mode.starts_with("--speedline-demo") ||
         mode.starts_with("--wait-cursor") || mode.starts_with("--pick-demo") ||
         mode.starts_with("--pick-3d") || mode.starts_with("--light-table") ||
-        mode.starts_with("--raw-graphics-demos")) {
+        mode.starts_with("--sprite-raw") || mode.starts_with("--raw-graphics-demos")) {
       vm.ResetDeadline(90s);
       if (mode.starts_with("--digital-logic"))
         VerifyDigitalLogic(test);
@@ -315,6 +318,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyPick3D(test);
       else if (mode.starts_with("--light-table"))
         VerifyLightTable(test);
+      else if (mode.starts_with("--sprite-raw"))
+        VerifySpriteRaw(test);
       else if (mode.starts_with("--raw-graphics-demos"))
         VerifyRawGraphicsDemos(test);
       else
