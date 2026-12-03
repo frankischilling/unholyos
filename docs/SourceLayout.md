@@ -911,8 +911,12 @@ green, red, and padding words and crosses the HolyC call boundary in one
 calls it when loading the Adam graphics stack and installs `fp_set_std_palette`.
 `Kernel/KTask.HC::TaskEnd` calls that hook when the focused task exits.
 UnholyOS exposes the same slot and restores the palette after it clears focus.
+`TaskEnd` requests a full VGA cache refresh for a task that exits in raw mode,
+before dispatching the palette hook.
 Native teardown invalidates the task signature while unlinking its sibling
-queue. TempleOS restores the palette before invalidating the signature.
+queue and releases the job queue lock before calling the palette hook.
+TempleOS restores the palette before invalidating the signature and releases
+the lock after unlinking.
 
 ## Graphics device contexts
 

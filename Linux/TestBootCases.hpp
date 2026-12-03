@@ -653,6 +653,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
       CheckFontText(output);
       CheckProgramOutput(output, "/PaletteProbe.HC",
                          "palette focus exit 7 AAAA00000000 AAAA00000000 0 1\n"
+                         "palette exit flush 0 1\n"
                          "palette tables 8 AAAA55550000 777777777777 12 BROWN LTRED\n"
                          "palette start 0 AAAA55550000 FFFFFFFFFFFF\n"
                          "palette gray 16 75D675D675D6\n"

@@ -1,4 +1,4 @@
-I64 palette_probe_focus,palette_probe_resets;
+I64 palette_probe_focus,palette_probe_resets,palette_probe_flush;
 
 U0 PaletteProbeExitTask()
 {
@@ -14,9 +14,24 @@ U0 PaletteProbeReset()
   PaletteSetStd;
 }
 
+U0 PaletteProbeFlushTask(U8 *raw)
+{
+  Fs->win_inhibit&=~WIF_SELF_FOCUS;
+  WinFocus(Fs);
+  Raw(raw!=NULL);
+  // Observe the next flush request from task exit.
+  LBtr(&sys_semas[SEMA_FLUSH_VGA_IMAGE],0);
+}
+
+U0 PaletteProbeFlush()
+{
+  palette_probe_flush=Bt(&sys_semas[SEMA_FLUSH_VGA_IMAGE],0);
+}
+
 U0 PaletteProbeFocus()
 {
   CBGR48 saved[COLORS_NUM],standard,custom,disabled;
+  I64 normal_exit;
   U0 (*old_hook)()=fp_set_std_palette;
   CTask *focus=sys_focus_task;
   palette_probe_focus=0;
@@ -31,11 +46,18 @@ U0 PaletteProbeFocus()
   fp_set_std_palette=NULL;
   DeathWait(Spawn(&PaletteProbeExitTask));
   disabled=GrPaletteColorGet(RED);
+  fp_set_std_palette=&PaletteProbeFlush;
+  palette_probe_flush=-1;
+  DeathWait(Spawn(&PaletteProbeFlushTask));
+  normal_exit=palette_probe_flush;
+  palette_probe_flush=-1;
+  DeathWait(Spawn(&PaletteProbeFlushTask,1));
   fp_set_std_palette=old_hook;
   GrPaletteSet(saved);
   if (TaskValidate(focus)) WinFocus(focus);
   "palette focus exit %d %X %X %X %d\n",palette_probe_focus,
     standard,custom,disabled,palette_probe_resets;
+  "palette exit flush %d %d\n",normal_exit,palette_probe_flush;
 }
 
 U0 PaletteProbe()

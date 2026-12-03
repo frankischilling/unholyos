@@ -560,6 +560,14 @@ extern "C" CTask *TaskEnd()
     __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1,
                       __ATOMIC_RELAXED);
 
+  {
+    CMemLock lock(reinterpret_cast<uint64_t &>(task->srv_ctrl.flags));
+    JobQueDel(reinterpret_cast<CJob *>(&task->srv_ctrl.next_waiting));
+    JobQueDel(reinterpret_cast<CJob *>(&task->srv_ctrl.next_done));
+  }
+  if (IsRawCpp())
+    VGAFlush();
+
   if (sys_focus_task == task) {
     if (!CurrentCPU()->num)
       SingleUserCpp(false);
@@ -569,11 +577,6 @@ extern "C" CTask *TaskEnd()
       PaletteSetStdCpp();
     else if (set_palette)
       CallHolyC0(reinterpret_cast<const uint8_t *>(set_palette));
-  }
-  {
-    CMemLock lock(reinterpret_cast<uint64_t &>(task->srv_ctrl.flags));
-    JobQueDel(reinterpret_cast<CJob *>(&task->srv_ctrl.next_waiting));
-    JobQueDel(reinterpret_cast<CJob *>(&task->srv_ctrl.next_done));
   }
   task->last_input_filter_task->next_input_filter_task = task->next_input_filter_task;
   task->next_input_filter_task->last_input_filter_task = task->last_input_filter_task;
