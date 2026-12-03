@@ -768,6 +768,20 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
 
   constexpr uint64_t scroll_x = 0x100, scroll_y = 0x108, scroll_z = 0x110;
   const auto mouse = guest_state("ms", left);
+  const auto refresh_flags = guest_state("sys_semas", left) +
+                             SEMA_REFRESH_IN_PROGRESS * sizeof(CSema);
+  auto sample_outside_refresh = [&](const auto &read) {
+    for (unsigned i = 0; i < 80; ++i) {
+      vm.Command(R"({"execute":"stop"})");
+      const bool refreshing = ReadPhysical<1>(vm, refresh_flags)[0] & 1;
+      const auto sample = read();
+      vm.Command(R"({"execute":"cont"})");
+      if (!refreshing)
+        return sample;
+      std::this_thread::sleep_for(10ms);
+    }
+    throw std::runtime_error("Could not sample the window outside a refresh");
+  };
   constexpr uint64_t mouse_lb = 160;
   auto wait_button = [&](bool down) {
     for (unsigned i = 0; i < 100; ++i) {
@@ -806,7 +820,10 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_mem(mouse, before_move[0] + 10, "Released mouse did not move horizontally");
   wait_mem(mouse + 8, before_move[1] + 8, "Released mouse did not move vertically");
   Check(wait_tree(48, 32), "The released mouse moved the tree");
-  Check(ReadPhysical<2>(vm, left + scroll_x) == std::array<uint64_t, 2>{48, 32},
+  // DrawCtrls temporarily clears the pan while painting the controls.
+  const auto released_pan = sample_outside_refresh(
+      [&] { return ReadPhysical<2>(vm, left + scroll_x); });
+  Check(released_pan == std::array<uint64_t, 2>{48, 32},
         "The pan changed after releasing the left button");
 
   MouseButton(vm, "left", true);
@@ -971,8 +988,6 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   auto vert = ReadPhysical<1>(vm, horz)[0];
   const auto doc = ReadPhysical<1>(vm, left + put_doc)[0];
   const auto refresh_count = guest_state("winmgr", left);
-  // KernelA.hpp: CSema is 128 bytes; SEMA_REFRESH_IN_PROGRESS is 8.
-  const auto refresh_flags = guest_state("sys_semas", left) + 8 * 128;
   const auto vert_state = ReadPhysical<1>(vm, vert + 0x68)[0];
   auto wait_scroll = [&](auto ready, const char *error) {
     for (unsigned i = 0; i < 80; ++i) {
@@ -1014,27 +1029,14 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   };
   auto check_scroll_window = [&](const char *error) {
     // DrawCtrls temporarily expands the task bounds to draw on its border.
-    // A released thumb and a completed refresh counter do not prevent the
-    // next refresh from being in progress at the instant of a memory read.
-    // Pause the guest and accept the first snapshot outside GrUpdateScrn;
-    // do not wait for the expected geometry (a real resize must fail).
-    for (unsigned i = 0; i < 80; ++i) {
-      vm.Command(R"({"execute":"stop"})");
-      const bool refreshing = ReadPhysical<1>(vm, refresh_flags)[0] & 1;
-      const auto geometry = ReadPhysical<4>(vm, left + win_left);
-      vm.Command(R"({"execute":"cont"})");
-      if (!refreshing) {
-        if (geometry != scroll_window) {
-          std::ostringstream detail;
-          detail << error << "; expected 4,27,5,18, got " << geometry[0]
-                 << ',' << geometry[1] << ',' << geometry[2] << ',' << geometry[3];
-          throw std::runtime_error(detail.str());
-        }
-        return;
-      }
-      std::this_thread::sleep_for(10ms);
+    const auto geometry = sample_outside_refresh(
+        [&] { return ReadPhysical<4>(vm, left + win_left); });
+    if (geometry != scroll_window) {
+      std::ostringstream detail;
+      detail << error << "; expected 4,27,5,18, got " << geometry[0]
+             << ',' << geometry[1] << ',' << geometry[2] << ',' << geometry[3];
+      throw std::runtime_error(detail.str());
     }
-    throw std::runtime_error("Could not sample scrollbar geometry outside a refresh");
   };
   check_scroll_window("The scrollbar window did not start at the requested size");
   wait_view(top_line, 48, "The scrollbar document did not start at its end");
