@@ -107,4 +107,33 @@ U0 RasterProbe()
   "raster file %d\n",GRWrite("B:/RasterProbe",dc);
   DCDel(blank); DCDel(img); DCDel(dc);
 }
+
+U0 RasterFatLineProbe()
+{
+  CDC *dc=DCNew(93,67);
+  I64 i,ret=0;
+  U64 mask=0xCBF29CE484222325;
+  dc->thick=4;
+  DCFill(dc,BLACK);
+  dc->color=GREEN;
+  ret|=GrLine3(dc,-23,8,0,74,8,0);
+  ret|=GrLine3(dc,40,93,0,40,-10,0,1,2)<<1;
+  dc->color=ROP_XOR|RED;
+  ret|=GrLine3(dc,124,43,0,-11,43,0)<<2;
+  ret|=GrLine3(dc,15,-13,0,15,91,0)<<3;
+  dc->color=ROPF_DITHER|(YELLOW<<16)|BLUE;
+  dc->thick=7;
+  ret|=GrLine3(dc,2,1,0,77,1,0)<<4;
+  ret|=GrLine3(dc,91,77,0,91,11,0)<<5;
+  ret|=GrLine3(dc,10,-41,0,50,-41,0)<<6;
+  dc->color=ROP_COLLISION;
+  dc->bkcolor=BLACK;
+  ret|=GrLine3(dc,0,8,0,92,8,0)<<7;
+  for (i=0;i<dc->width_internal*dc->height;i++)
+    mask=(mask^dc->body[i])*1099511628211;
+  "raster fat line %016X %X %d\n",mask,ret,dc->collision_cnt;
+  DCDel(dc);
+}
+
 RasterProbe;
+RasterFatLineProbe;
