@@ -9,12 +9,12 @@ U0 DocUndoProbe()
   DocTop(doc);
   DocRecalc(doc);
   EdCursorRight(doc);
-  doc->undo_head.time_stamp=-cnts.time_stamp_freq*16;
+  doc->undo_head.time_stamp=I64_MIN;
   DocPutKey(doc,'x',0x2D);
   if (doc->undo_cnt==1)
     checks|=1;
 
-  doc->undo_head.last->time_stamp=-cnts.time_stamp_freq*16;
+  doc->undo_head.last->time_stamp=I64_MIN;
   DocPutKey(doc,'y',0x15);
   if (doc->undo_cnt==2)
     checks|=2;

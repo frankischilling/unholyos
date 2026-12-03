@@ -270,10 +270,11 @@ bool DocCaptureUndo(CDoc &doc, bool force)
   CDocLock lock(doc);
   if (!(doc.flags & DOCF_ALLOW_UNDO))
     return false;
-  const uint64_t time_stamp = GetTSC();
+  const auto time_stamp = int64_t(GetTSC());
   const auto interval = uint64_t(cnts.time_stamp_freq) << 4;
+  // TempleOS compares signed I64 timestamps after adding the interval.
   if (!force && (!(doc.flags & DOCF_UNDO_DIRTY) ||
-                 time_stamp <= uint64_t(doc.undo_head.last->time_stamp) + interval))
+                 time_stamp <= int64_t(uint64_t(doc.undo_head.last->time_stamp) + interval)))
     return false;
 
   auto *undo = reinterpret_cast<CDocUndo *>(CAlloc(sizeof(CDocUndo), MemTaskHeap(doc.mem_task)));
