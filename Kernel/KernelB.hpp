@@ -163,7 +163,7 @@ extern "C" char *ScanCode2KeyNameCpp(int64_t sc);
 extern "C" int64_t GetKeyCpp(int64_t *sc, uint8_t echo, uint8_t raw_cursor);
 extern "C" char *GetStrCpp(const char *msg, const char *dft, int64_t flags);
 extern "C" int64_t GetSCpp(char *buf, int64_t size, uint8_t allow_ext);
-extern "C" uintptr_t fp_getstr2, fp_doc_put;
+extern "C" uintptr_t fp_getstr2, fp_doc_put, fp_update_ctrls;
 extern "C" void SysGetStr2HC();
 extern "C" char *SysGetStr2Cpp(int64_t flags);
 void JobCtrlInit(CJobCtrl *ctrl);

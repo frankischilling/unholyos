@@ -1,3 +1,4 @@
+#include "Adam/Ctrls/CtrlsA.hpp"
 #include "Adam/DolDoc/DolDoc.hpp"
 #include "Adam/God/GodBible.hpp"
 #include "Adam/God/GodSong.hpp"
@@ -24,6 +25,7 @@ bool StartOS()
     SerialPutS("UnholyOS: Could not load Adam sources\r\n");
     return false;
   }
+  CtrlsInit();
   if (!ClipBoardInit()) {
     SerialPutS("UnholyOS: Could not create the clipboard document\r\n");
     return false;

@@ -419,11 +419,13 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     constexpr std::string_view coordinates = "Show Coordinates";
     auto open_grid = [&] {
       key("ctrl-alt-g");
-      const auto menu = visible(wait_text(coordinates));
-      Check(menu.find("Snap Grid") != std::string::npos &&
-                menu.find("X Spacing:11.500") != std::string::npos &&
-                menu.find("Z Speed") != std::string::npos,
-            "The mouse grid form is missing fields");
+      wait([&](const Cells &cells) {
+        const auto menu = visible(cells);
+        return menu.find(coordinates) != std::string::npos &&
+               menu.find("Snap Grid") != std::string::npos &&
+               menu.find("X Spacing:11.500") != std::string::npos &&
+               menu.find("Z Speed") != std::string::npos;
+      }, "The mouse grid form is missing fields");
     };
     auto check_box = [&](std::string_view label) {
       key("spc");

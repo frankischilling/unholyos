@@ -355,7 +355,11 @@ extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf)
          TASKF_TASK_LOCK)
     asm volatile("pause");
   WinDerivedValsUpdate(task);
-  CtrlsUpdate(task);
+  const auto update=fp_update_ctrls;
+  if (update==reinterpret_cast<uintptr_t>(CtrlsUpdateHC))
+    CtrlsUpdate(task);
+  else if (update)
+    CallHolyC1(update,reinterpret_cast<uintptr_t>(task));
   if (update_z_buf && (task->display_flags & DISPLAYF_SHOW))
     __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1, __ATOMIC_RELAXED);
   __atomic_fetch_and(&task->task_flags, ~TASKF_TASK_LOCK, __ATOMIC_RELEASE);

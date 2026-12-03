@@ -106,6 +106,7 @@ static void PrintBootUsage(const char *program)
             << " --sprite-raw[-reference] qemu image.iso capture-dir\n"
             << " --low-pass-filter[-reference] qemu image.iso capture-dir\n"
             << " --bounce[-reference] qemu image.iso capture-dir\n"
+            << " --scroll-bars[-reference] qemu image.iso capture-dir\n"
             << " --mixed-chain[-reference] qemu image.iso [capture-dir]\n"
             << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
             << " --stock-once qemu image.iso [capture-dir]\n"

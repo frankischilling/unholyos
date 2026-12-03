@@ -781,7 +781,8 @@ constexpr std::string_view scroll_controls_output =
     "ctrl box 1 1 0\n"
     "ctrl shape 0 1\n"
     "ctrl callback 8\n"
-    "ctrl hidden 0\n";
+    "ctrl hidden 0\n"
+    "ctrl update 1 1 1\n";
 
 constexpr std::string_view doc_refresh_output =
     "refresh partial 0 1 0\n"

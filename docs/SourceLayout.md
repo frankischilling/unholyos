@@ -30,6 +30,13 @@ the 782-byte file read from the stock DVD.
 control to the shell, and all 16 velocity pairs match stock TempleOS for the
 same seed.
 
+The distribution preserves Terry A. Davis's original `Demo/Graphics/ScrollBars.HC`,
+including its embedded tree bitmap. `make test-scroll-bars` drags both thumbs
+and compares the map origins and tree and border rasters with stock TempleOS.
+`Kernel/KTask.HC::TaskDerivedValsUpdate` uses the `fp_update_ctrls` hook installed
+by `Adam/Ctrls/CtrlsA.HC`. UnholyOS exposes the same HolyC callback slot and
+calls the native routine directly when the slot points to its default adapter.
+
 ## File mapping
 
 Preserve the spelling and case of the reference directories and basenames. Use `.cpp` for C++ implementations, `.hpp` for declarations, and `.asm` for extracted assembly. A mixed HolyC source file can map to both a C++ file and an assembly file when it contains both kinds of implementation.
