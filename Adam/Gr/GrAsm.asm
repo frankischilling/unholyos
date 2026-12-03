@@ -104,13 +104,15 @@ GrUpdateLineCommon:
 	POP	RBP
 	RET
 
-; Gather the low bit of each pixel byte into bits 0 through 7 of one plane.
-%macro GR_PACK_PLANE 1
+; Swap paired groups of bits across the diagonal of an eight-row matrix.
+%macro GR_TRANSPOSE_BITS 2
 	MOV	RDX,RAX
-	AND	RDX,R11
-	IMUL	RDX,RBP
-	SHR	RDX,56
-	MOV	BYTE [%1],DL
+	SHR	RDX,%1
+	XOR	RDX,RAX
+	AND	RDX,%2
+	XOR	RAX,RDX
+	SHL	RDX,%1
+	XOR	RAX,RDX
 %endmacro
 
 DCBlotColor4:
@@ -118,29 +120,37 @@ DCBlotColor4:
 	JZ	.done
 	PUSH	RBX
 	PUSH	RBP
-	MOV	R11,0x0101010101010101
-	MOV	RBP,0x0102040810204080
-	MOV	RBX,RDX
-	LEA	R8,[RDI+RCX]
-	LEA	R9,[R8+RCX]
-	LEA	R10,[R9+RCX]
+	MOV	R11,0x00AA00AA00AA00AA
+	MOV	RBP,0x0000CCCC0000CCCC
+	MOV	R8,RDX
+	MOV	R9,RDI
+	LEA	R10,[RDI+RCX*2]
+	ADD	RDI,RCX
+	LEA	RBX,[R10+RCX]
 .next:
 	LODSQ
-	MOV	RDX,[RBX]
-	CMP	RAX,RDX
+	CMP	RAX,[R8]
 	JE	.advance
-	MOV	QWORD [RBX],RAX
-	GR_PACK_PLANE RDI
-	SHR	RAX,1
-	GR_PACK_PLANE R8
-	SHR	RAX,1
-	GR_PACK_PLANE R9
-	SHR	RAX,1
-	GR_PACK_PLANE R10
+	MOV	QWORD [R8],RAX
+
+	GR_TRANSPOSE_BITS 7,R11
+	GR_TRANSPOSE_BITS 14,RBP
+	; Only the low four rows are used after the last swap.
+	MOV	RDX,RAX
+	SHR	RDX,28
+	XOR	EDX,EAX
+	AND	EDX,0xF0F0F0F0
+	XOR	EAX,EDX
+
+	MOV	BYTE [R9],AL
+	MOV	BYTE [RDI],AH
+	SHR	EAX,16
+	MOV	BYTE [R10],AL
+	MOV	BYTE [RBX],AH
 .advance:
-	ADD	RBX,8
+	ADD	R8,8
 	INC	RDI
-	INC	R8
+	INC	RBX
 	INC	R9
 	INC	R10
 	DEC	RCX

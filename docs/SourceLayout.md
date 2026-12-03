@@ -1344,12 +1344,14 @@ text layer, as in `Adam/Gr/GrScrn.HC`. It blends eight bytes at a time
 and keeps the underlying pixel at each `TRANSPARENT` byte.
 
 `DCBlotColor4` in `Adam/Gr/GrAsm.asm` caches eight indexed pixels at a
-time and packs their low four bits into VGA planes. For each plane the
-native routine masks one bit per pixel byte and uses a multiplication
-to gather the bits in source order. The two scanline entry points share
-one loop so the kernel and its test configurations fit below the DVD
-loader at `0x96600`. The screen update
-can zoom those planes before copying them to VGA. In
+time and packs their low four bits into VGA planes, following
+`Adam/Gr/GrAsm.HC::_DC_BLOT_COLOR4`. A cache hit skips the plane writes.
+On a miss, the native routine treats the eight pixel bytes as rows of a
+bit matrix. It transposes the matrix in registers, then writes the low
+four bytes in plane order. The two scanline entry
+points share one loop so the kernel and its test configurations fit below
+the DVD loader at `0x96600`. The screen update can zoom those planes
+before copying them to VGA. In
 `Adam/Gr/GrScrn.HC::GrUpdateVGAGraphics`, TempleOS writes changed words
 one plane at a time. The native screen update groups planes that need the
 same 64-pixel pattern at the same address. One VGA map-mask write selects
