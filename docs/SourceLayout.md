@@ -1422,8 +1422,9 @@ manager, as in `Adam/Gr/GrScrn.HC::GrUpdateTasks`. After clearing that
 window, it calls `gr.fp_wall_paper` with the window manager's task.
 Other windows draw over the result in task order. The next graphics
 refresh expands the text layer. The bootstrap installs its kernel
-banner in this slot. `Adam/WallPaper.cpp::WallPaperInit` replaces the
-banner after registry initialization, following `StartOS.HC`. The
+banner in this slot. `Kernel/Display.cpp::BootTextLayer` expands the
+saved message bytes into text cells. `Adam/WallPaper.cpp::WallPaperInit`
+replaces the banner after registry initialization, following `StartOS.HC`. The
 wallpaper draws the date, frame rate, free memory, CPU load and key name
 on the top row. It draws block pool, disk, progress and task statistics at
 the bottom, along with the original sprite for the terminal button.
