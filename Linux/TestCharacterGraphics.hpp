@@ -331,45 +331,52 @@ struct CCharacterGraphicsTest
     return addr && size <= memory_limit && addr <= memory_limit - size;
   }
 
-  void key(std::string name) {
-    vm.Hmp("sendkey " + name + " 35");
-    std::this_thread::sleep_for(65ms);
+  void key(std::string name, std::chrono::milliseconds hold = 35ms,
+           std::chrono::milliseconds interval = 65ms)
+  {
+    vm.Hmp("sendkey " + name + " " + std::to_string(hold.count()));
+    std::this_thread::sleep_for(interval);
   }
 
-  void type(std::string_view text) {
+  void type(std::string_view text, bool command = false)
+  {
+    const bool quick = command && !reference;
+    const auto hold = quick ? 4ms : 35ms;
+    const auto interval = quick ? 12ms : 65ms;
+    auto tap = [&](std::string name) { key(std::move(name), hold, interval); };
     for (char ch : text) {
       if (ch >= 'A' && ch <= 'Z')
-        key("shift-" + std::string(1, char(ch + 'a' - 'A')));
+        tap("shift-" + std::string(1, char(ch + 'a' - 'A')));
       else {
         switch (ch) {
-        case '(': key("shift-9"); break;
-        case ')': key("shift-0"); break;
-        case ':': key("shift-semicolon"); break;
-        case ';': key("semicolon"); break;
-        case '"': key("shift-apostrophe"); break;
-        case '\'': key("apostrophe"); break;
-        case '\\': key("backslash"); break;
-        case '|': key("shift-backslash"); break;
-        case '%': key("shift-5"); break;
-        case '!': key("shift-1"); break;
-        case '<': key("shift-comma"); break;
-        case '>': key("shift-dot"); break;
-        case '[': key("bracket_left"); break;
-        case ']': key("bracket_right"); break;
-        case '{': key("shift-bracket_left"); break;
-        case '}': key("shift-bracket_right"); break;
-        case '/': key("slash"); break;
-        case '.': key("dot"); break;
-        case ',': key("comma"); break;
-        case '=': key("equal"); break;
-        case '+': key("shift-equal"); break;
-        case '*': key("shift-8"); break;
-        case '&': key("shift-7"); break;
-        case ' ': key("spc"); break;
-        case '-': key("minus"); break;
-        case '_': key("shift-minus"); break;
-        case '~': key("shift-grave_accent"); break;
-        default: key(std::string(1, ch)); break;
+        case '(': tap("shift-9"); break;
+        case ')': tap("shift-0"); break;
+        case ':': tap("shift-semicolon"); break;
+        case ';': tap("semicolon"); break;
+        case '"': tap("shift-apostrophe"); break;
+        case '\'': tap("apostrophe"); break;
+        case '\\': tap("backslash"); break;
+        case '|': tap("shift-backslash"); break;
+        case '%': tap("shift-5"); break;
+        case '!': tap("shift-1"); break;
+        case '<': tap("shift-comma"); break;
+        case '>': tap("shift-dot"); break;
+        case '[': tap("bracket_left"); break;
+        case ']': tap("bracket_right"); break;
+        case '{': tap("shift-bracket_left"); break;
+        case '}': tap("shift-bracket_right"); break;
+        case '/': tap("slash"); break;
+        case '.': tap("dot"); break;
+        case ',': tap("comma"); break;
+        case '=': tap("equal"); break;
+        case '+': tap("shift-equal"); break;
+        case '*': tap("shift-8"); break;
+        case '&': tap("shift-7"); break;
+        case ' ': tap("spc"); break;
+        case '-': tap("minus"); break;
+        case '_': tap("shift-minus"); break;
+        case '~': tap("shift-grave_accent"); break;
+        default: tap(std::string(1, ch)); break;
         }
       }
     }
@@ -377,7 +384,7 @@ struct CCharacterGraphicsTest
 
   void cmd(std::string_view text)
   {
-    type(text);
+    type(text, true);
     key("ret");
   }
 
@@ -434,7 +441,7 @@ struct CCharacterGraphicsTest
   }
 
   void enter_setup(std::string_view line) {
-    type(line);
+    type(line, true);
     wait_text(line);
     key("ret");
   }

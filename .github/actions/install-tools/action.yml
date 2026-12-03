@@ -15,14 +15,18 @@ runs:
       id: cache
       with:
         path: ${{ runner.temp }}/qemu-debs/*.deb
-        key: qemu-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ inputs.packages }}-${{ hashFiles('.github/actions/install-tools/action.yml') }}
+        key: qemu-debs-v2-${{ runner.arch }}-${{ inputs.packages }}-${{ steps.image.outputs.version }}-${{ hashFiles('.github/actions/install-tools/action.yml') }}
+        restore-keys: |
+          qemu-debs-v2-${{ runner.arch }}-${{ inputs.packages }}-${{ steps.image.outputs.version }}-
+          qemu-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ inputs.packages }}-
+          qemu-debs-v2-${{ runner.arch }}-${{ inputs.packages }}-
     - shell: bash
       env:
         CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
         EXTRA_PACKAGES: ${{ inputs.packages }}
       run: |
         read -ra extra <<< "$EXTRA_PACKAGES"
-        packages=(nasm qemu-system-x86 "${extra[@]}")
+        packages=(ccache nasm qemu-system-x86 "${extra[@]}")
         archives="$RUNNER_TEMP/qemu-debs"
         if [[ "$CACHE_HIT" == true ]]; then
           # Runner variants can need a few extra libraries for the same image version.
