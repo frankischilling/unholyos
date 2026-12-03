@@ -908,6 +908,18 @@ inline void CCharacterGraphicsTest::RunPrograms()
     cmd(R"(Cd("B:/");)");
     wait_text("B:/>");
     if (reference)
+      upload(fs::absolute("Linux/Fixtures/ScreenCastClockProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/ScreenCastClockProbe.HC");0;)hc");
+    constexpr std::string_view diff_timing="Bitmap diff timing ";
+    const auto timings=visible(wait_text(diff_timing));
+    const auto row=timings.find(diff_timing);
+    Check(timings.compare(row+diff_timing.size(),2,"1 ")==0,
+          ("Incorrect bitmap diff\n"+timings).c_str());
+    std::cout << timings.substr(row,timings.find('\n',row)-row) << '\n';
+    wait_text_at_column("SC clock 1 ",1,
+                        "Screen capture timestamp preceded the drawing callback");
+    if (reference)
       upload(fs::absolute("Linux/Fixtures/ScreenCastVideoProbe.HC"), true);
     else
       cmd(R"hc(ExeFile2("::/ScreenCastVideoProbe.HC");0;)hc");

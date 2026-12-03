@@ -2652,6 +2652,13 @@ files when requested. A larger fixture fills the first movie file with
 26 frames. The next file starts with a reconstructed 640-by-480 frame
 that includes the incoming delta.
 
+`ScreenCastClockProbe.HC` delays the final draw hook and checks that the
+first saved frame is dated at or after that draw. It also times 300
+comparisons of identical 640-by-480 frames and 100 comparisons of frames
+that differ at two distant pixels. The probe checks the resulting
+rectangle and the pinned behavior for a difference in row padding.
+The reported timings are in microseconds.
+
 The native runs also block the recording path, then repair it and
 check that the first successful write is a full frame. Export to the
 read-only DVD keeps the original GR file. Both guests use a private

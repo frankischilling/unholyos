@@ -461,6 +461,8 @@ int main(int argc, char **argv)
                               "WallPaperProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ScreenCastVideoProbe.HC",
                               "ScreenCastVideoProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ScreenCastClockProbe.HC",
+                              "ScreenCastClockProbe.HC");
       } else if (!reference && popup) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/PopupProbe.HC",
                               "PopupProbe.HC");
