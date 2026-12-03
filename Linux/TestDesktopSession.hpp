@@ -798,30 +798,74 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
       const auto task = addresses("DBGTASK ");
       const auto fault_offset = task[2] - task[0];
       Check(fault_offset < 4096, "Invalid offset to the task fault number");
-      enter_setup("Spawn(&Ex);");
-      uint64_t child = 0;
-      for (unsigned attempt = 0; attempt < 180; ++attempt) {
-        child = ReadPhysical<1>(vm, task[1])[0];
-        if (child)
-          break;
-        std::this_thread::sleep_for(30ms);
-      }
-      if (!in_memory(child, fault_offset + 8)) {
-        const auto screen = visible(capture());
-        snapshot("exception-task-timeout");
-        save_memory(state[0], raw_size, "exception-task-raw.bin");
-        throw std::runtime_error("The exception task did not start. Task pointer was " +
-                                 std::to_string(child) + "\n" +
-                                 vm.Hmp("info registers") + "\n" + screen);
-      }
-      fault_address = child + fault_offset;
-      wait_raw("Except:Uncaught:", 0x32);
-      wait_raw("!!! Unhandled Exception !!!", 0x32);
+      auto spawn_fault = [&] {
+        enter_setup("dt=NULL;");
+        wait([&](const Cells &) { return !ReadPhysical<1>(vm, task[1])[0]; },
+             "Could not clear the debugger task address");
+        enter_setup("Spawn(&Ex);");
+        uint64_t child = 0;
+        for (unsigned attempt = 0; attempt < 180; ++attempt) {
+          child = ReadPhysical<1>(vm, task[1])[0];
+          if (child)
+            break;
+          std::this_thread::sleep_for(30ms);
+        }
+        if (!in_memory(child, fault_offset + 8)) {
+          const auto screen = visible(capture());
+          snapshot("exception-task-timeout");
+          save_memory(state[0], raw_size, "exception-task-raw.bin");
+          throw std::runtime_error(
+              "The exception task did not start. Task pointer was " +
+              std::to_string(child) + "\n" + vm.Hmp("info registers") + "\n" +
+              screen);
+        }
+        fault_address = child + fault_offset;
+        wait_raw("Except:Uncaught:", 0x32);
+        wait_raw("!!! Unhandled Exception !!!", 0x32);
+        return child;
+      };
+      spawn_fault();
       snapshot("exception-debugger");
       cmd("G;");
       wait_state(2, "The HolyC task did not continue after throw");
       snapshot("exception-resumed");
-      std::cout << "Unhandled HolyC exception entered the debugger and resumed\n";
+      std::cout
+          << "Unhandled HolyC exception entered the debugger and resumed\n";
+
+      enter_setup("dr=0;");
+      enter_setup(R"("DBGEXIT %X %X %X\n",sys_semas,&text.raw_flags,&dr;)");
+      const auto flags = addresses("DBGEXIT ");
+      const auto raw_flags = ReadPhysical<1>(vm, flags[1])[0];
+      auto sema = [&](size_t bit) {
+        return ReadPhysical<1>(vm, flags[0] + bit * sizeof(CSema))[0] & 1;
+      };
+      auto end_debugger = [&](uint64_t child, std::string_view action) {
+        const auto signature = child + offsetof(CTask, task_signature);
+        Check(ReadPhysical<1>(vm, signature, 'w')[0] == TASK_SIGNATURE_VAL,
+              "The faulting task was already invalid");
+        cmd(action);
+        for (unsigned attempt = 0; attempt < 180; ++attempt) {
+          if (ReadPhysical<1>(vm, signature, 'w')[0] != TASK_SIGNATURE_VAL)
+            break;
+          std::this_thread::sleep_for(30ms);
+        }
+        const auto debug_mode = sema(SEMA_DBG_MODE);
+        const auto single_user = sema(SEMA_SINGLE_USER);
+        const bool raw_restored = ReadPhysical<1>(vm, flags[1])[0] == raw_flags;
+        std::cout << action << " debugger exit state " << debug_mode << ' '
+                  << single_user << ' ' << raw_restored << '\n';
+        Check(ReadPhysical<1>(vm, signature, 'w')[0] != TASK_SIGNATURE_VAL,
+              "The debugger did not end the faulting task");
+        Check(!debug_mode && !single_user && raw_restored,
+              "The debugger did not restore the machine state on exit");
+        Check(!ReadPhysical<1>(vm, flags[2], 'b')[0],
+              "The debugger returned to the faulting task after exit");
+      };
+      end_debugger(spawn_fault(), "G(,adam_task);");
+      const auto nested = spawn_fault();
+      cmd(R"(Dbg("Nested exit");)");
+      wait_raw("!!! Nested exit !!!", 0x32);
+      end_debugger(nested, "Exit;");
       return;
     }
     cmd(R"(U0 DbgProbe() {Silent;Dbg("Debugger context",7);)"

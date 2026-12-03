@@ -2574,6 +2574,10 @@ from Message.HC so blinking preserves the prompt.
 `TASK_CONTEXT_RESTORE` installs the selected task's breakpoints unless
 the task is single-stepping. `G` checks the saved instruction pointer,
 `S` sets its trap flag, and `G2` clears the breakpoints before resuming.
+When `G` or `S` selects another task, it uses the debugger-aware `Exit`
+path from `Kernel/KTask.HC`. `Fault2` restores the raw display and mode
+flags on the way out. A nested debugger processes the pending task exit
+again after restoring the outer debugger's mode.
 The register definitions from `KernelA.HH` expand to the saved task
 fields, so commands can read and write registers in the interrupted
 context. Early boot faults and secondary cores still use the boot fault
