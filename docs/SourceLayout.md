@@ -716,7 +716,9 @@ unchanged `Demo/MultiCore/Interrupts.HC` and reads the note after each handler.
 
 `Spawn` and the task exit path in `Kernel/KTask.cpp` follow
 `Kernel/KTask.HC`. A new task starts with its HolyC data argument above
-its return address to `Exit`. `HeapCtrlDel` in `Kernel/Mem/HeapCtrl.cpp`
+its return address to `Exit`. Outside the debugger, `Kernel/Sched.asm::Exit`
+clears single-user mode only on the boot CPU, as in `Kernel/KTask.HC::Exit`.
+`HeapCtrlDel` in `Kernel/Mem/HeapCtrl.cpp`
 returns the task's pages after the dying queue delay. The bootstrap
 scheduler checks that queue from `Yield` on each core. The HolyC
 `TaskKillDying` entry uses the same per-CPU queue and restores the caller's

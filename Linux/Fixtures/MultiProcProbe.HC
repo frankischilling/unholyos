@@ -5,6 +5,8 @@ I16 mp_lock_word;
 I32 mp_lock_value;
 I64 mp_lock_mask,mp_lock_n;
 I64 mp_probe_null_master;
+I64 mp_probe_exit_cpu;
+Bool mp_probe_exit_go;
 
 I64 MPProbeCall(I64 num)
 {
@@ -74,6 +76,43 @@ Bool MPProbeNullMaster()
     return FALSE;
   }
   return suspended && mp_probe_null_master==2;
+}
+
+U0 MPProbeSingleUserTask(I64 secondary)
+{
+  if (!secondary) {
+    SingleUser(ON);
+    return;
+  }
+  mp_probe_exit_cpu=Gs->num;
+  while (!mp_probe_exit_go) {}
+}
+
+Bool MPProbeSingleUserExit()
+{
+  Bool old=SingleUser(OFF),primary=FALSE,secondary=TRUE;
+  CTask *task=Spawn(&MPProbeSingleUserTask,, "Single-user boot CPU",0);
+  if (task) {
+    DeathWait(task);
+    primary=!IsSingleUser;
+    SingleUser(OFF);
+  }
+  if (mp_cnt>1) {
+    mp_probe_exit_cpu=-1;
+    mp_probe_exit_go=FALSE;
+    task=Spawn(&MPProbeSingleUserTask,1,"Single-user AP",1);
+    I64 deadline=cnts.jiffies+2000;
+    while (TaskValidate(task) && mp_probe_exit_cpu<0 && cnts.jiffies<deadline)
+      Yield;
+    Bool started=mp_probe_exit_cpu==1 && TaskValidate(task);
+    SingleUser(started);
+    mp_probe_exit_go=TRUE;
+    deadline=cnts.jiffies+2000;
+    while (TaskValidate(task) && cnts.jiffies<deadline) {}
+    secondary=started && !TaskValidate(task) && IsSingleUser;
+  }
+  SingleUser(old);
+  return primary && secondary;
 }
 
 Bool MPProbeLockedUpdate()
@@ -168,6 +207,8 @@ U0 MultiProcProbe()
     bits|=256;
   if (MPProbeNullMaster())
     bits|=512;
+  if (MPProbeSingleUserExit())
+    bits|=1024;
   "MP probe %d %X\n",mp_cnt,bits;
 }
 
