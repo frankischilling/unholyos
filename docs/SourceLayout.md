@@ -3876,8 +3876,9 @@ extents and the screen edges, including when a displayed document changes.
 boot drive as in `Kernel/KTask.HC::TaskInit`.
 `DocLink.cpp` also evaluates the HolyC expression in an `AD:` link and
 passes the address and byte count to `SrcEdLink`.
-`DocFile.cpp` captures undo snapshots with the original cursor marker and
-TSC interval. Alt-Backspace restores from the document's undo queue, and
+`DocFile.cpp::DocCaptureUndo` compares signed TSC timestamps, following
+`Adam/DolDoc/DocFile.HC`, and captures the original cursor marker in each
+snapshot. Alt-Backspace restores from the document's undo queue, and
 the file editor shows its count in the border. Restore keeps the break-lock
 bit from the current `DocLock` acquisition. Raw-mode editing, the
 terminal's editor pull-down menu, and the F5 link shortcut remain pending.

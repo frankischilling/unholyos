@@ -5,7 +5,7 @@ inline void CCharacterGraphicsTest::RunDocUndo()
   cmd("WinMax;0;");
   cmd("CDoc *du=DocNew;du->flags=DOCF_ALLOW_UNDO;0;");
   cmd(R"(DocPrint(du,"abcd");0;)");
-  cmd("du->undo_head.time_stamp=-cnts.time_stamp_freq*16;0;");
+  cmd("du->undo_head.time_stamp=I64_MIN;0;");
   cmd("DocEd(du);0;");
   wait_text("abcd   ");
   wait_text("Undo:000");
