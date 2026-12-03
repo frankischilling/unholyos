@@ -69,12 +69,14 @@ int main(int argc, char **argv)
        mode == "--wait-cursor" || mode == "--wait-cursor-reference" ||
        mode == "--pick-demo" || mode == "--pick-demo-reference" ||
        mode == "--pick-3d" || mode == "--pick-3d-reference" ||
+       mode == "--light-table" || mode == "--light-table-reference" ||
        mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
        mode == "--distro-boot-reference"))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),
                           mode == "--distro-hd-boot",
-                          mode.ends_with("-reference"), mode);
+                          mode.ends_with("-reference"),mode,
+                          mode.starts_with("--light-table") ? "2" : "1");
   if ((argc==4 || argc==5) && (mode=="--file-diff" || mode=="--file-diff-reference"))
     return TestFileDiff(argc,argv,mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&

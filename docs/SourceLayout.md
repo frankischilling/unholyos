@@ -1482,6 +1482,14 @@ dragged position. `make test-pick-3d` moves a seeded point with the PS/2
 pointer, restarts the scene and checks that Escape removes the frame
 pointer and restores the draw callback.
 
+The DVD includes Terry A. Davis's `Demo/Graphics/LightTable.HC` at its
+Demo Index path. The stock TempleOS 5.03 DVD copy is blob
+`42d4e25abb87639495bb946ba4aa1792d51534fd`. The pinned Git blob
+`d64606c486773832e5c58480a24f06486c15c903` omits one byte and changes
+another in the embedded sprite data. `make test-light-table` accepts the
+default 16 MiB shadow bitmap size, starts a 256-photon burst, waits for
+the window manager to draw, and checks restart and Escape on two guest CPUs.
+
 The DVD includes Terry A. Davis's raw VGA lectures at their original paths.
 
 - `Demo/Lectures/GraphicsCPULoad.HC` (blob `80f22b30b0d25b9ae28452914894d2203db60648`)
