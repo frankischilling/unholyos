@@ -13,6 +13,52 @@ static Bytes CaptureDemoVGA(CCharacterGraphicsTest &test,const char *name)
   return ReadVGA(test.dir/(std::string(name)+".ppm"));
 }
 
+static void VerifyBounce(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  EnterGraphicsDemo(test);
+  test.enter_setup(R"("BU %X %X %X\n",&winmgr.updates,Fs,Fs;)");
+  const auto updates=test.addresses("BU ")[0];
+  test.enter_setup(test.reference ? R"(Seed(1);ExeFile("Bounce.HC.Z");)" :
+                                    R"(Seed(1);ExeFile("Bounce.HC");)");
+  const auto wait_frames=[&] {
+    const auto first=ReadPhysical<1>(vm,updates)[0];
+    test.wait([&](const auto &) {return ReadPhysical<1>(vm,updates)[0]>=first+12;},
+              "Bounce stopped updating its window");
+  };
+  wait_frames();
+  const auto initial=CaptureDemoVGA(test,"bounce-first");
+  wait_frames();
+  const auto later=CaptureDemoVGA(test,"bounce-later");
+  unsigned changed=0;
+  for (size_t y=48;y<440;++y) {
+    const auto begin=3*(y*640+32),end=3*(y*640+608);
+    for (size_t i=begin;i<end;i+=3)
+      if (!std::equal(initial.begin()+i,initial.begin()+i+3,later.begin()+i))
+        ++changed;
+  }
+  Check(changed>=16,"Bounce did not change the graphics canvas");
+  test.key("esc");
+  test.wait_text("T:/Demo/Graphics>");
+  test.enter_setup(R"(Seed(1);Init;"VEL %X %X %X\n",dx,dy,Fs;)");
+  const auto velocity=test.addresses("VEL ",{128,128,1});
+  const auto vx=ReadPhysical<16>(vm,velocity[0]);
+  const auto vy=ReadPhysical<16>(vm,velocity[1]);
+  constexpr int64_t stock[16][2]{
+      {-754830138,-2010452057}, {2087739042,503022570},
+      {2137164224,210273844}, {2144335216,116243255},
+      {505783592,2087071865}, {1733463933,-1267591734},
+      {-1020388853,1889574714}, {1612454161,1418336204},
+      {669462261,2040467175}, {-968754025,-1916559848},
+      {55266150,2146772383}, {-144675154,-2142604749},
+      {-2147469021,-7925539}, {1843136660,1102058648},
+      {1801172627,-1169385813}, {-1266699646,1734115918}};
+  for (size_t i=0;i<16;++i)
+    Check(int64_t(vx[i])==stock[i][0] && int64_t(vy[i])==stock[i][1],
+          "Bounce velocity differs from stock TempleOS");
+  std::cout << "Bounce animated, handled Esc and matched all 16 stock velocity pairs\n";
+}
+
 static void VerifyShadowDemo(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;

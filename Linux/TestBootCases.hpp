@@ -240,6 +240,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--low-pass-filter")
       VerifyHostModuleMedia(media,"Demo/Graphics/LowPassFilter.HC",
                             "LowPassFilter.HC","Demo/Graphics");
+    if (mode == "--bounce")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Bounce.HC","Bounce.HC","Demo/Graphics");
     if (mode=="--raw-graphics-demos")
       for (auto name:{"GraphicsCPULoad.HC","MiniGrLib.HC","ScrnMemory.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Lectures")/name,name,
@@ -288,7 +290,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--wait-cursor") || mode.starts_with("--pick-demo") ||
         mode.starts_with("--pick-3d") || mode.starts_with("--light-table") ||
         mode.starts_with("--sprite-raw") || mode.starts_with("--low-pass-filter") ||
-        mode.starts_with("--raw-graphics-demos")) {
+        mode.starts_with("--bounce") || mode.starts_with("--raw-graphics-demos")) {
       vm.ResetDeadline(90s);
       if (mode.starts_with("--digital-logic"))
         VerifyDigitalLogic(test);
@@ -326,6 +328,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifySpriteRaw(test);
       else if (mode.starts_with("--low-pass-filter"))
         VerifyLowPassFilter(test);
+      else if (mode.starts_with("--bounce"))
+        VerifyBounce(test);
       else if (mode.starts_with("--raw-graphics-demos"))
         VerifyRawGraphicsDemos(test);
       else
