@@ -5,6 +5,67 @@
 #include "TestMassSpring.hpp"
 #include "TestGrModels.hpp"
 
+static void VerifyGridDemo(CCharacterGraphicsTest &test)
+{
+  auto &vm = test.vm;
+  test.cmd("WinMax;AutoComplete(0);MsSet(160,160);");
+  test.enter_setup(R"(Cd("T:/Demo/Graphics");)");
+  test.wait_text("T:/Demo/Graphics>");
+  test.enter_setup(R"("GRID %X %X %X\n",&gr.fp_draw_ms,&ms_grid.snap,&ms_grid.x;)");
+  const auto [draw,snap,spacing] = test.addresses("GRID ",{8,1,16});
+  const auto previous_draw = ReadPhysical<1>(vm,draw);
+  const auto previous_snap = ReadPhysical<1>(vm,snap,'b');
+  const auto previous_spacing = ReadPhysical<2>(vm,spacing);
+  constexpr auto five = std::bit_cast<uint64_t>(5.0);
+  test.enter_setup(test.reference ? R"(ExeFile("Grid.HC.Z");)" :
+                                    R"(ExeFile("Grid.HC");)");
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(vm,draw)!=previous_draw &&
+           ReadPhysical<1>(vm,snap,'b')[0] &&
+           ReadPhysical<2>(vm,spacing)==std::array<uint64_t,2>{five,five};
+  },"Grid did not install its five-pixel snap grid",300);
+  MouseButton(vm,"left",true);
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(vm,draw)==previous_draw &&
+           ReadPhysical<1>(vm,snap,'b')==previous_snap &&
+           ReadPhysical<2>(vm,spacing)==previous_spacing;
+  },"Grid did not restore the prior cursor and spacing",300);
+  MouseButton(vm,"left",false);
+  std::cout << "Grid installed its five-pixel snap grid and restored the cursor\n";
+}
+
+static void VerifyLinesDemo(CCharacterGraphicsTest &test)
+{
+  auto &vm = test.vm;
+  test.cmd("WinMax;AutoComplete(0);");
+  test.enter_setup(R"(Cd("T:/Demo/Graphics");)");
+  test.wait_text("T:/Demo/Graphics>");
+  test.enter_setup(R"("LINE %X %X %X\n",gr.dc->body,Fs,Fs;)");
+  const auto canvas = test.addresses("LINE ",{640*480,8,8})[0];
+  const auto file = test.dir / "lines-canvas.bin";
+  auto layer = [&] {
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)"+
+               std::to_string(canvas)+R"(,"size":307200,"filename":")"+
+               file.string()+R"("}})");
+    return FileRead(file);
+  };
+  const auto empty = layer();
+  Check(empty.size()==640*480 &&
+            std::all_of(empty.begin(),empty.end(),[](uint8_t pixel) {
+              return pixel==255;
+            }),"Expected a transparent graphics layer");
+  test.enter_setup(test.reference ? R"(ExeFile("Lines.HC.Z");)" :
+                                    R"(ExeFile("Lines.HC");)");
+  test.wait([&](const auto &) {return layer()!=empty;},
+            "Lines did not draw into the graphics layer",300);
+  test.key("x");
+  test.wait([&](const auto &) {return layer()==empty;},
+            "Lines did not clear the graphics layer",300);
+  test.enter_setup(R"("Lines result %d\n",6*7;)");
+  test.wait_text("Lines result 42");
+  std::cout << "Lines drew, cleared, and returned to the HolyC prompt\n";
+}
+
 static void VerifyPaletteDemo(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
@@ -141,6 +202,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--palette-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Palette.HC","Palette.HC",
                             "Demo/Graphics");
+    if (mode == "--grid-demo")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Grid.HC","Grid.HC",
+                            "Demo/Graphics");
+    if (mode == "--lines-demo")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Lines.HC","Lines.HC",
+                            "Demo/Graphics");
     if (mode == "--mass-spring")
       VerifyHostModuleMedia(media, "Demo/Games/MassSpring.HC", "MassSpring.HC",
                             "Demo/Games");
@@ -177,7 +244,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops") ||
         mode.starts_with("--mass-spring") || mode.starts_with("--gr-models") ||
-        mode.starts_with("--pan-text") || mode.starts_with("--palette-demo")) {
+        mode.starts_with("--pan-text") || mode.starts_with("--palette-demo") ||
+        mode.starts_with("--grid-demo") || mode.starts_with("--lines-demo")) {
+      vm.ResetDeadline(90s);
       if (mode.starts_with("--digital-logic"))
         VerifyDigitalLogic(test);
       else if (mode.starts_with("--raindrops"))
@@ -188,6 +257,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyPanText(test);
       else if (mode.starts_with("--palette-demo"))
         VerifyPaletteDemo(test);
+      else if (mode.starts_with("--grid-demo"))
+        VerifyGridDemo(test);
+      else if (mode.starts_with("--lines-demo"))
+        VerifyLinesDemo(test);
       else
         VerifyMassSpring(test);
       vm.Quit();
