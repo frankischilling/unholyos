@@ -1380,6 +1380,11 @@ It draws one pixel per character cell using the low four bits of its depth.
 The QEMU test compares all 4,800 pixels with the live depth buffer, drags
 the title bar, checks the new map, and exits to the terminal.
 
+`Demo/Graphics/PanText.HC` is Terry A. Davis's original HolyC demo
+(blob `c6b4bd40d9744c6f3288026476305f01aa9e8768`). The existing Demo Index
+link opens it from the distribution. `make test-pan-text` runs the file
+from the DVD and checks both pan axes and the restored text origin.
+
 `Adam/Gr/GrScrn.cpp` starts the visible-window pass with the window
 manager, as in `Adam/Gr/GrScrn.HC::GrUpdateTasks`. After clearing that
 window, it calls `gr.fp_wall_paper` with the window manager's task.

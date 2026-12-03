@@ -5,6 +5,42 @@
 #include "TestMassSpring.hpp"
 #include "TestGrModels.hpp"
 
+static void VerifyPanText(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(90s);
+  test.cmd("WinMax;AutoComplete(0);");
+  test.cmd(R"("PANADDR %X %X %X\n",&gr.pan_text_x,&gr.pan_text_y,&winmgr.updates;)");
+  const auto [x,y,updates] = test.addresses("PANADDR ");
+  Check(y==x+8,"Text pan fields are not consecutive");
+  const auto before = ReadPhysical<1>(test.vm,updates)[0];
+  test.type(R"PAN(ExeFile("::/Demo/Graphics/PanText.HC");"Pan result %d\n",6*7;)PAN");
+  test.vm.Hmp("sendkey ret 35");
+
+  // Poll across the animation without requiring a sample at every Sleep.
+  unsigned directions = 0;
+  const auto deadline = Clock::now()+8s;
+  while (Clock::now()<deadline) {
+    const auto offsets = ReadPhysical<2>(test.vm,x);
+    const int64_t dx = offsets[0], dy = offsets[1];
+    Check(dx>=-7 && dx<=7 && dy>=-7 && dy<=7 && !(dx && dy),
+          "PanText left the reference offset range");
+    if (dx>0) directions |= 1;
+    if (dx<0) directions |= 2;
+    if (dy>0) directions |= 4;
+    if (dy<0) directions |= 8;
+    if (directions==15 && !dx && !dy)
+      break;
+    std::this_thread::sleep_for(3ms);
+  }
+  Check(directions==15,"PanText did not pan in all four directions");
+  test.wait_text("Pan result 42");
+  Check(ReadPhysical<2>(test.vm,x)==std::array<uint64_t,2>{0,0},
+        "PanText did not restore the text origin");
+  Check(ReadPhysical<1>(test.vm,updates)[0]>before,
+        "The window manager did not refresh during PanText");
+  std::cout << "PanText panned both axes and restored the text origin\n";
+}
+
 static void VerifyDigitalLogic(CCharacterGraphicsTest &test)
 {
   test.cmd(R"(ExeFile("T:/Apps/Logic/Run.HC");)");
@@ -53,6 +89,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--raindrops")
       VerifyHostModuleMedia(media, "Demo/Games/RainDrops.HC", "RainDrops.HC",
                             "Demo/Games");
+    if (mode == "--pan-text")
+      VerifyHostModuleMedia(media,"Demo/Graphics/PanText.HC","PanText.HC",
+                            "Demo/Graphics");
     if (mode == "--mass-spring")
       VerifyHostModuleMedia(media, "Demo/Games/MassSpring.HC", "MassSpring.HC",
                             "Demo/Games");
@@ -88,13 +127,16 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
     }
     if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops") ||
-        mode.starts_with("--mass-spring") || mode.starts_with("--gr-models")) {
+        mode.starts_with("--mass-spring") || mode.starts_with("--gr-models") ||
+        mode.starts_with("--pan-text")) {
       if (mode.starts_with("--digital-logic"))
         VerifyDigitalLogic(test);
       else if (mode.starts_with("--raindrops"))
         VerifyRainDrops(test);
       else if (mode.starts_with("--gr-models"))
         VerifyGrModels(test);
+      else if (mode.starts_with("--pan-text"))
+        VerifyPanText(test);
       else
         VerifyMassSpring(test);
       vm.Quit();
