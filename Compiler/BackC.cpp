@@ -193,6 +193,25 @@ static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
   return !out.failed;
 }
 
+static bool EmitBitOp(CCodeOut &out, const CIntermediateCode *code,
+                      const CIntermediateCode &node, unsigned depth,
+                      unsigned stack_slots, bool used)
+{
+  const auto &bit = code[node.right];
+  bool immediate = bit.code == IC_IMM_I64 && int64_t(bit.data) < 64;
+  if (!immediate) {
+    if (!Emit(out, code, node.right, depth + 1, stack_slots))
+      return false;
+    out.Bytes(0x50);
+  }
+  if (!Emit(out, code, node.left, depth + 1, stack_slots + !immediate))
+    return false;
+  if (!immediate)
+    out.Bytes(0x59); // POP RCX
+  ICBitOps(out, node.code, immediate, bit.data, used);
+  return true;
+}
+
 static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
                  unsigned depth, unsigned stack_slots)
 {
@@ -261,18 +280,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     ICPort(out,op,immediate,port.data);
     return true;
   }
-  if (op>=IC_BT && op<=IC_LBTC) {
-    const auto &bit=code[node.right];
-    bool immediate=bit.code==IC_IMM_I64 && int64_t(bit.data)<64;
-    if (!immediate) {
-      if (!Emit(out,code,node.right,depth+1,stack_slots)) return false;
-      out.Bytes(0x50);
-    }
-    if (!Emit(out,code,node.left,depth+1,stack_slots+!immediate)) return false;
-    if (!immediate) out.Bytes(0x59); // POP RCX
-    ICBitOps(out,op,immediate,bit.data);
-    return true;
-  }
+  if (op>=IC_BT && op<=IC_LBTC)
+    return EmitBitOp(out,code,node,depth,stack_slots,true);
   if ((op>=IC_SWAP_U8 && op<=IC_SWAP_I64) || op==IC_MOD_U64) {
     if (!Emit(out,code,node.right,depth+1,stack_slots)) return false;
     out.Bytes(0x50);
@@ -635,7 +644,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
 }
 
 static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
-                     unsigned stack_slots)
+                     unsigned stack_slots, bool function_body)
 {
   auto *code = coc.code;
   for (auto i = coc.first; i != NO_IC; i = code[i].next) {
@@ -690,9 +699,20 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
       out.Test();
       out.LabelBranch(node,node.code,code[node.right].data);
       break;
+    case IC_END_EXP:
+      if (function_body && node.left != NO_IC &&
+          code[node.left].code >= IC_BT && code[node.left].code <= IC_LBTC) {
+        const auto &bit_op = code[node.left];
+        CCodeOut::CSourceLine expression(out, bit_op.line_num);
+        if (!EmitBitOp(out, code, bit_op, 0, stack_slots, false))
+          return false;
+        break;
+      }
+      [[fallthrough]];
     default:
-      if (node.left!=NO_IC && !EmitValue(out,code,node.left,0,stack_slots,
-          node.code==IC_RETURN_VAL ? type : code[node.left].type))
+      if (node.left != NO_IC &&
+          !EmitValue(out, code, node.left, 0, stack_slots,
+                     node.code == IC_RETURN_VAL ? type : code[node.left].type))
         return false;
       if (node.code == IC_RETURN_VAL) {
         out.LabelBranch(node,IC_JMP,code[node.right].data);
@@ -727,7 +747,7 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
     stack_slots += 1+out.LocalsEnter();
   }
   if (root == NO_IC) {
-    if (!EmitBody(out, coc, type, stack_slots))
+    if (!EmitBody(out, coc, type, stack_slots, fun != nullptr))
       return false;
   } else {
     out.stack_base=stack_slots;

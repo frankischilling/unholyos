@@ -608,7 +608,7 @@ BOOT_TEST_HEADERS := Linux/TestWindowDrag.hpp Linux/TestWinZBuf.hpp Linux/TestBo
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestBootUsage.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
 BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp Linux/TestATAWrite.hpp Linux/TestFileDiff.hpp Linux/TestRainDrops.hpp Linux/TestMassSpring.hpp Linux/TestGrModels.hpp Linux/TestRawGraphicsDemos.hpp Adam/AMathODE.hpp
 BOOT_TEST_HEADERS += Linux/TestTransformDemo.hpp
-BOOT_TEST_HEADERS += Linux/TestGraphicsAnimations.hpp Linux/TestPickingDemos.hpp
+BOOT_TEST_HEADERS += Linux/TestGraphicsAnimations.hpp Linux/TestPickingDemos.hpp Linux/TestLightTable.hpp
 
 $(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Linux/TestReferenceBoot.hpp Kernel/FontStd.cpp Adam/God/GodBible.hpp Adam/Gr/Gr.hpp Adam/Gr/GrGlbls.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)

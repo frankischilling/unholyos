@@ -1498,6 +1498,12 @@ Demo Index path. The stock TempleOS 5.03 DVD copy is blob
 another in the embedded sprite data. `make test-light-table` accepts the
 default 16 MiB shadow bitmap size, starts a 256-photon burst, waits for
 the window manager to draw, and checks restart and Escape on two guest CPUs.
+It also checks a 4,771-bit mirror line in the original demo's shadow bitmap.
+`Compiler/BackB.cpp::ICBitOps` follows `Compiler/BackB.HC::ICBitOps` by
+skipping carry materialization when a function discards the bit result.
+LightTable passes its `U0` plot callback to `Line`, which uses the low
+byte of the callback result to decide whether to continue. Materializing
+the previous bit caused the line to stop at the first newly set bit.
 
 The DVD includes Terry A. Davis's raw VGA lectures at their original paths.
 
