@@ -148,8 +148,15 @@ static void GrUpdateTextBG(const CTextView &view, bool blink)
     auto *dst = body + (row*FONT_HEIGHT+top)*stride + left;
     for (int64_t col = 0; col < view.cols; col++, dst += FONT_WIDTH) {
       const auto bg=gr.to_8_colors[TextAttr(src[col],blink)>>4];
-      for (int64_t y = 0; y < FONT_HEIGHT; y++)
-        __builtin_memcpy(dst + y * stride, &bg, sizeof(bg));
+      static_assert(FONT_HEIGHT==8);
+      __builtin_memcpy(dst,&bg,sizeof(bg));
+      __builtin_memcpy(dst+stride,&bg,sizeof(bg));
+      __builtin_memcpy(dst+2*stride,&bg,sizeof(bg));
+      __builtin_memcpy(dst+3*stride,&bg,sizeof(bg));
+      __builtin_memcpy(dst+4*stride,&bg,sizeof(bg));
+      __builtin_memcpy(dst+5*stride,&bg,sizeof(bg));
+      __builtin_memcpy(dst+6*stride,&bg,sizeof(bg));
+      __builtin_memcpy(dst+7*stride,&bg,sizeof(bg));
     }
   }
 }
