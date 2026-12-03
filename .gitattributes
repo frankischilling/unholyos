@@ -37,6 +37,7 @@ Demo/Graphics/Pick.HC -text
 Demo/Graphics/Pick3D.HC -text
 Demo/Graphics/LightTable.HC -text
 Demo/Graphics/LowPassFilter.HC -text
+Demo/Graphics/Bounce.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/CharAnimation.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Lectures/GraphicsCPULoad.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Lectures/MiniGrLib.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

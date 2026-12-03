@@ -23,6 +23,13 @@ input. The UnholyOS assembly rounds the first product to binary64 and keeps
 the second product on the x87 stack until the addition, as the stock compiler
 does.
 
+Terry A. Davis's original `Demo/Graphics/Bounce.HC` animates 16 points using
+fixed-point coordinates. The packaged file matches the pinned Git blob and
+the 782-byte file read from the stock DVD.
+`make test-bounce` checks that the animation changes the canvas, Esc returns
+control to the shell, and all 16 velocity pairs match stock TempleOS for the
+same seed.
+
 ## File mapping
 
 Preserve the spelling and case of the reference directories and basenames. Use `.cpp` for C++ implementations, `.hpp` for declarations, and `.asm` for extracted assembly. A mixed HolyC source file can map to both a C++ file and an assembly file when it contains both kinds of implementation.
