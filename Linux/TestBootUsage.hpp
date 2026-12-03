@@ -103,6 +103,7 @@ static void PrintBootUsage(const char *program)
             << " --pick-demo[-reference] qemu image.iso capture-dir\n"
             << " --pick-3d[-reference] qemu image.iso capture-dir\n"
             << " --light-table[-reference] qemu image.iso capture-dir\n"
+            << " --sprite-raw[-reference] qemu image.iso capture-dir\n"
             << " --mixed-chain[-reference] qemu image.iso [capture-dir]\n"
             << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
             << " --stock-once qemu image.iso [capture-dir]\n"
