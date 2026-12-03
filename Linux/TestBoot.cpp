@@ -1769,7 +1769,9 @@ int main(int argc, char **argv)
       } else if (class_records_probe && reference) {
         const CModuleFile source[]{
             {fs::absolute("Linux/Fixtures/ClassDeclProbe.HC"),
-             "ClassDeclProbe.HC", "class-declaration-source"}};
+             "ClassDeclProbe.HC", "class-declaration-source"},
+            {fs::absolute("Linux/Fixtures/ClassScalarWidthsProbe.HC"),
+             "ClassScalarWidthsProbe.HC", "class-scalar-source"}};
         DriveCharacterGraphics(vm, dir, "", true, false, false, false, false,
                                false, false, false, false, text_probes, source,
                                0xC0000000ULL);
