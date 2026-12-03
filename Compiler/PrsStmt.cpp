@@ -4,14 +4,6 @@
 extern "C" void PrintWarnCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                              const uintptr_t *frame);
 
-static int64_t Keyword(const CCmpCtrl &cc)
-{
-  if (cc.token != TK_IDENT || !cc.hash_entry ||
-      !(cc.hash_entry->type & HTT_KEYWORD))
-    return -1;
-  return reinterpret_cast<const CHashGeneric *>(cc.hash_entry)->user_data0;
-}
-
 static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
                          unsigned depth)
 {
@@ -40,7 +32,7 @@ static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
       Lex(cc);
       continue;
     }
-    if (Keyword(cc) == KW_UNION) {
+    if (PrsKeyWord(cc) == KW_UNION) {
       Lex(cc);
       if (!PrsClassBody(cc, owner, true, depth + 1))
         return false;
@@ -54,7 +46,7 @@ static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
     do {
       Lex(cc);
       CPrsDeclarator decl;
-      if (!PrsType(cc, *base, decl) || !decl.name)
+      if (!PrsType(cc, base, decl) || !decl.name)
         return false;
       auto *cls = decl.cls;
       if ((cls->flags & CF_EXTERN) || cls->size < 0 ||
@@ -84,16 +76,21 @@ static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
   return true;
 }
 
-static CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
-                               uint32_t visibility, CHashClass *scalar)
+CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
+                        uint32_t visibility, CHashClass *fwd)
 {
   auto *table = cc.htc.glbl_hash_table;
-  if (!table || Lex(cc) != TK_IDENT ||
-      (scalar && (scalar->ptr_stars_cnt || !TypeSize(ClassRawType(*scalar)))))
+  if (!table || Lex(cc) != TK_IDENT)
     return nullptr;
   auto *cls = reinterpret_cast<CHashClass *>(
       HashSingleTableFind(cc.cur_str, table, HTT_CLASS));
   bool reuse = cls && (cls->flags & CF_EXTERN);
+  if (reuse && !fwd)
+    fwd = cls->fwd_class;
+  if (reuse)
+    for (auto *link = fwd; link; link = link->fwd_class)
+      if (link == cls)
+        return nullptr;
   if (reuse && !forward && cls->sym.hash.use_cnt < 3)
     UnusedExternWarning(cc, *cls);
   if (!reuse) {
@@ -106,13 +103,15 @@ static CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
     HashAdd(&cls->sym.hash, table);
   }
   Lex(cc);
-  if (forward && cc.token == ';')
+  if (forward && cc.token == ';') {
+    cls->fwd_class = fwd;
     return cls;
+  }
   bool okay = !forward;
   if (okay && cc.token == ':') {
     Lex(cc);
     auto *base = PrsClass(cc);
-    okay = base && !scalar && ClassComplete(*base) &&
+    okay = base && ClassComplete(*base) &&
            (base->sym.hash.type & HTT_CLASS);
     if (okay) {
       cls->base_class = base;
@@ -125,8 +124,9 @@ static CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
   cc.flags |= CCF_CLASS_DOL_OFFSET;
   okay = okay && PrsClassBody(cc, *cls, overlay, 0);
   cls->size += cls->neg_offset;
+  auto raw_size = fwd ? TypeSize(ClassRawType(*fwd)) : 0;
   okay = okay && cls->size > 0 && cls->size <= INT32_MAX &&
-         (!scalar || cls->size == scalar->size);
+         (!raw_size || uint64_t(cls->size) == raw_size);
   cc.flags = (cc.flags & ~CCF_CLASS_DOL_OFFSET) | old_flag;
   cc.class_dol_offset = old_offset;
   if (!okay) {
@@ -140,8 +140,7 @@ static CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
     }
     return nullptr;
   }
-  if (scalar)
-    cls->fwd_class = scalar;
+  cls->fwd_class = fwd;
   cls->flags &= ~CF_EXTERN;
   cls->sym.hash.type |= visibility;
   HashSrcFileSetCpp(&cc, &cls->sym, 0);
@@ -207,9 +206,13 @@ public:
     if (cc.token == '{')
       return Block(depth, brk) && Consume('}');
     if (auto *cls = PrsClass(cc))
-      return cc.htc.fun && PrsLocal(*cc.htc.fun, *cls);
-    auto keyword = Keyword(cc);
+      return cc.htc.fun && PrsLocal(*cc.htc.fun, cls);
+    auto keyword = PrsKeyWord(cc);
     switch (keyword) {
+    case KW_CLASS:
+    case KW_UNION:
+      return cc.htc.fun &&
+             PrsClassDef(cc, keyword == KW_UNION, false, 0) && Consume(';');
     case KW_LOCK: {
       Lex(cc);
       ++coc.lock_cnt;
@@ -222,7 +225,7 @@ public:
     case KW_STATIC:
       Lex(cc);
       if (auto *cls = PrsClass(cc))
-        return cc.htc.fun && PrsLocal(*cc.htc.fun, *cls, true);
+        return cc.htc.fun && PrsLocal(*cc.htc.fun, cls, true);
       return false;
     case KW_REG:
     case KW_NOREG: {
@@ -230,7 +233,7 @@ public:
       if (!cc.htc.fun || !PrsReg(cc, reg))
         return false;
       if (auto *cls = PrsClass(cc))
-        return PrsLocal(*cc.htc.fun, *cls, false, reg);
+        return PrsLocal(*cc.htc.fun, cls, false, reg);
       return false;
     }
     case KW_TRY:
@@ -366,7 +369,7 @@ private:
     coc.Append(IC_END_EXP, setup);
 
     ++try_cnt;
-    if (!Statement(depth + 1, NO_IC) || Keyword(cc) != KW_CATCH)
+    if (!Statement(depth + 1, NO_IC) || PrsKeyWord(cc) != KW_CATCH)
       return false;
     coc.Append(lb_untry);
     if (!PrsUntry(1))
@@ -415,7 +418,7 @@ private:
     return Consume(':');
   }
 
-  bool PrsLocal(CHashFun &fun, CHashClass &base, bool is_static = false,
+  bool PrsLocal(CHashFun &fun, CHashClass *base, bool is_static = false,
                 int8_t reg = REG_UNDEF)
   {
     bool first = true;
@@ -424,7 +427,7 @@ private:
       CPrsDeclarator decl;
       decl.reg = reg;
       reg = REG_UNDEF;
-      if (!PrsType(cc, base, decl, 0, true) || !decl.name ||
+      if (!PrsType(cc, base, decl, 0, CPrsDeclScope::Local) || !decl.name ||
           !ClassComplete(*decl.cls))
         return false;
       auto *cls = decl.cls;
@@ -490,7 +493,7 @@ private:
     if (!Consume('(') || !Condition(')', IC_BR_ZERO, otherwise) ||
         !Statement(depth + 1, brk))
       return false;
-    if (Keyword(cc) != KW_ELSE) {
+    if (PrsKeyWord(cc) != KW_ELSE) {
       coc.Append(otherwise);
       return true;
     }
@@ -509,7 +512,7 @@ private:
     auto start = coc.LabelNew(), done = coc.LabelNew();
     if (keyword == KW_DO) {
       coc.Append(start);
-      if (!Statement(depth + 1, done) || Keyword(cc) != KW_WHILE)
+      if (!Statement(depth + 1, done) || PrsKeyWord(cc) != KW_WHILE)
         return false;
       Lex(cc);
       if (!Consume('(') || !Condition(')', IC_BR_NOT_ZERO, start) ||
@@ -630,7 +633,7 @@ private:
     if (depth >= 127 || Lex(cc) != ':' || !Consume(':'))
       return false;
     CSubSwitch sub{parent, NO_IC, coc.LabelNew()};
-    auto keyword = Keyword(cc);
+    auto keyword = PrsKeyWord(cc);
     if (keyword != KW_CASE && keyword != KW_DFT && keyword != KW_START &&
         keyword != KW_END) {
       auto fallthrough = coc.LabelNew();
@@ -645,7 +648,7 @@ private:
       do {
         if (!Statement(depth + 1, NO_IC))
           return false;
-        keyword = Keyword(cc);
+        keyword = PrsKeyWord(cc);
       } while (keyword != KW_CASE && keyword != KW_DFT && keyword != KW_START &&
                keyword != KW_END);
       if (coc.failed)
@@ -666,7 +669,7 @@ private:
   {
     auto brk = sub ? sub->brk : sw.brk;
     while (!coc.failed && cc.token > TK_EOF) {
-      auto keyword = Keyword(cc);
+      auto keyword = PrsKeyWord(cc);
       if (keyword == KW_END || cc.token == '}') {
         if (keyword == KW_END) {
           if (!sub || Lex(cc) != ':' || !Consume(':'))
@@ -1201,7 +1204,7 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
   uint32_t visibility = 0;
   uint16_t flags = 0;
   while (true) {
-    auto keyword = Keyword(cc);
+    auto keyword = PrsKeyWord(cc);
     if (keyword == KW_PUBLIC)
       visibility = HTF_PUBLIC;
     else if (keyword == KW_INTERRUPT)
@@ -1215,7 +1218,7 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
     Lex(cc);
   }
   CPrsDecl decl;
-  auto keyword = Keyword(cc);
+  auto keyword = PrsKeyWord(cc);
   if (keyword == KW_ASM)
     return !visibility && !flags && PrsAsmBlk(cc, aot);
   if (keyword == KW__INTERN) {
@@ -1243,19 +1246,23 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
   auto *base = PrsClass(cc);
   if (base)
     Lex(cc);
-  const bool forward = decl.mode == KW_EXTERN && !base;
+  const bool forward = decl.mode == KW_EXTERN;
   if (cc.opts & (1ULL << OPTf_EXTERNS_TO_IMPORTS)) {
     if (decl.mode == KW__EXTERN)
       decl.mode = KW__IMPORT;
     else if (decl.mode == KW_EXTERN && base)
       decl.mode = KW_IMPORT;
   }
-  keyword = Keyword(cc);
-  if ((decl.mode < 0 || forward) && (keyword == KW_CLASS || keyword == KW_UNION)) {
-    base = PrsClassDef(cc, keyword == KW_UNION, forward, visibility, base);
+  keyword = PrsKeyWord(cc);
+  const bool class_decl = !base && (decl.mode < 0 || forward) &&
+                          (keyword == KW_CLASS || keyword == KW_UNION);
+  if (class_decl) {
+    base = PrsClassDef(cc, keyword == KW_UNION, forward, visibility);
     if (!base)
       return false;
-    if (cc.token == ';') {
+    if (forward) {
+      if (cc.token != ';')
+        return false;
       Lex(cc);
       return true;
     }
@@ -1265,9 +1272,20 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
     if (!cc.htc.glbl_hash_table)
       return false;
     for (bool first = true;; first = false) {
+      auto *previous = base;
       CPrsDeclarator parsed;
-      if (!PrsType(cc, *base, parsed, flags) || !parsed.name)
+      if (!PrsType(cc, base, parsed, flags, CPrsDeclScope::Global, 0, visibility,
+                   first && forward))
         return false;
+      if (!parsed.name) {
+        if (!first || (!class_decl && base == previous))
+          return false;
+        if (cc.token == ';')
+          Lex(cc);
+        return true;
+      }
+      if (base != previous)
+        decl.mode = -1;
       if (decl.Import() && !aot) {
         cc.parse_error = "import not needed at ";
         return false;

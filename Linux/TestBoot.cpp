@@ -67,6 +67,8 @@ int main(int argc, char **argv)
        mode == "--sprite-plot-3d" || mode == "--sprite-plot-3d-reference" ||
        mode == "--speedline-demo" || mode == "--speedline-demo-reference" ||
        mode == "--wait-cursor" || mode == "--wait-cursor-reference" ||
+       mode == "--pick-demo" || mode == "--pick-demo-reference" ||
+       mode == "--pick-3d" || mode == "--pick-3d-reference" ||
        mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
        mode == "--distro-boot-reference"))
@@ -1762,6 +1764,13 @@ int main(int argc, char **argv)
         DriveCharacterGraphics(vm, dir, "", true, false, false, false, false,
                                false, false, false, false,
                                internal_types_reference_probes, source);
+      } else if (class_records_probe && reference) {
+        const CModuleFile source[]{
+            {fs::absolute("Linux/Fixtures/ClassDeclProbe.HC"),
+             "ClassDeclProbe.HC", "class-declaration-source"}};
+        DriveCharacterGraphics(vm, dir, "", true, false, false, false, false,
+                               false, false, false, false, text_probes, source,
+                               0xC0000000ULL);
       } else if (divide_fault_aot && reference) {
         const CModuleFile source[]{
             {fs::absolute("Linux/Fixtures/DivFaultProbe.HC"),

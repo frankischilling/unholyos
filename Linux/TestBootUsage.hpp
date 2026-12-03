@@ -100,6 +100,8 @@ static void PrintBootUsage(const char *program)
             << " --sprite-plot-3d[-reference] qemu image.iso capture-dir\n"
             << " --speedline-demo[-reference] qemu image.iso capture-dir\n"
             << " --wait-cursor[-reference] qemu image.iso capture-dir\n"
+            << " --pick-demo[-reference] qemu image.iso capture-dir\n"
+            << " --pick-3d[-reference] qemu image.iso capture-dir\n"
             << " --mixed-chain[-reference] qemu image.iso [capture-dir]\n"
             << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
             << " --stock-once qemu image.iso [capture-dir]\n"
