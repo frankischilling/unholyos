@@ -603,18 +603,7 @@ $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-BOOT_TEST_HEADERS := Linux/TestWindowDrag.hpp Linux/TestWinZBuf.hpp Linux/TestBootMedia.hpp Linux/TestQemuMonitor.hpp Linux/TestKernelBoot.hpp Linux/TestSpriteBitMap.hpp Linux/TestSpriteMesh.hpp Linux/TestStockOnce.hpp Linux/TestDocPlainToggle.hpp Linux/TestDocRunKey.hpp \
-	Linux/TestBootHeap.hpp Linux/TestBootClasses.hpp Linux/TestBootDocs.hpp Linux/TestVgaGames.hpp Linux/TestStrings.hpp Linux/TestFileBackedRedSea.hpp \
-	Linux/TestCharacterGraphics.hpp Linux/TestDocGraphics.hpp Linux/TestDocClipboard.hpp Linux/TestDocMacro.hpp Linux/TestDocFind.hpp Linux/TestTextProgram.hpp Linux/TestDocUndo.hpp Linux/TestDesktopSession.hpp Linux/TestDebuggerSession.hpp Linux/TestFileManager.hpp Linux/TestGuestPrograms.hpp Linux/TestSpriteDrawing.hpp \
-	Linux/TestGraphicsDemos.hpp Linux/TestCompilerOutput.hpp Linux/TestUserTerminal.hpp \
-	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestBootUsage.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
-BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp Linux/TestATAWrite.hpp Linux/TestFileDiff.hpp Linux/TestRainDrops.hpp Linux/TestMassSpring.hpp Linux/TestGrModels.hpp Linux/TestRawGraphicsDemos.hpp Adam/AMathODE.hpp
-BOOT_TEST_HEADERS += Linux/TestTransformDemo.hpp
-BOOT_TEST_HEADERS += Linux/TestGraphicsAnimations.hpp Linux/TestPickingDemos.hpp Linux/TestLightTable.hpp Linux/TestScrollBars.hpp
-
-$(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Linux/TestReferenceBoot.hpp Kernel/FontStd.cpp Adam/God/GodBible.hpp Adam/Gr/Gr.hpp Adam/Gr/GrGlbls.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $< Kernel/FontStd.cpp
+include Linux/MakeTestBoot.mk
 
 $(TEST_PLAN): Linux/TestPlan.cpp
 	mkdir -p $(@D)
