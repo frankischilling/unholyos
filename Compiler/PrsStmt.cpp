@@ -124,9 +124,7 @@ CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
   cc.flags |= CCF_CLASS_DOL_OFFSET;
   okay = okay && PrsClassBody(cc, *cls, overlay, 0);
   cls->size += cls->neg_offset;
-  auto raw_size = fwd ? TypeSize(ClassRawType(*fwd)) : 0;
-  okay = okay && cls->size > 0 && cls->size <= INT32_MAX &&
-         (!raw_size || uint64_t(cls->size) == raw_size);
+  okay = okay && cls->size > 0 && cls->size <= INT32_MAX;
   cc.flags = (cc.flags & ~CCF_CLASS_DOL_OFFSET) | old_flag;
   cc.class_dol_offset = old_offset;
   if (!okay) {

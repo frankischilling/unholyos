@@ -1,5 +1,12 @@
 #include "CompilerA.hpp"
 
+CHashClass *OptClassFwd(CHashClass *type)
+{
+  while (type->fwd_class)
+    type = type->fwd_class;
+  return type;
+}
+
 bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
                unsigned depth)
 {

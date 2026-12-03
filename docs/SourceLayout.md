@@ -488,6 +488,15 @@ parser when a completed class body has no following declarator.
 class body, fields and forward links, and both source execution and a
 compiled module.
 
+Scalar classes may have a different size from the type reached through
+`fwd_class`. The declared class still supplies the member offsets,
+`sizeof`, and array indexing stride. `Compiler/PrsVar.cpp::PrsVarInit2`
+follows `Compiler/OptLib.HC::OptClassFwd` and advances the initializer
+through the forwarded type's packed layout, as in `Compiler/PrsVar.HC`.
+UnholyOS reserves enough temporary storage for that layout and writes the
+declared size to the module. The class-record fixture checks wider and
+narrower scalar classes in source execution and in a loaded module.
+
 ## Compiler function records
 
 `Compiler/PrsLib.cpp::PrsFunNew` follows `Compiler/PrsLib.HC`: five adjacent

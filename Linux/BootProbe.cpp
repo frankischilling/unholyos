@@ -849,7 +849,8 @@ static void BootClassRecordsReport(const CDrv &dv)
   const char *probes[]{"/ClassOffsetProbe.HC", "/ZeroSizeMemberProbe.HC",
                        "/ClassLocationProbe.HC", "/WallPaperStatsProbe.HC",
                        "/HeapHelpersProbe.HC", "/ButtonControlsProbe.HC",
-                       "/ClassDeclProbe.HC", "/ClassDeclModuleProbe.HC"};
+                       "/ClassDeclProbe.HC", "/ClassDeclModuleProbe.HC",
+                       "/ClassScalarWidthsProbe.HC", "/ClassScalarModuleProbe.HC"};
   for (auto *path : probes) BootFileProgramReport(dv, path);
   constexpr auto *name = "CClassRecordsNativeRetry";
   auto *table = adam_task->hash_table;

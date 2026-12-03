@@ -365,7 +365,7 @@ static bool PrsScalarInitExpr(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst,
   if (!coc.has_misc_data)
     Free(machine);
   if (okay)
-    MemCpy(dst, &value, cls.size);
+    MemCpy(dst, &value, TypeSize(type));
   return okay;
 }
 
@@ -400,12 +400,38 @@ static bool PrsScalarInit(CCmpCtrl &cc, CHashClass &cls, uint8_t *dst,
   return okay;
 }
 
-static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
-                        uint8_t *dst, const uint8_t *base, const void *symbol,
+static bool PrsInitSize(CHashClass &cls, uint64_t count, uint64_t &size,
                         unsigned depth)
 {
   if (depth == 127)
     return false;
+  auto &type = *OptClassFwd(&cls);
+  uint64_t width = type.size;
+  if (ClassRawType(type) == RT_AGGREGATE) {
+    width = 0;
+    for (auto *member = type.member_lst_and_root; member;
+         member = member->next) {
+      uint64_t bytes;
+      if (!PrsInitSize(*member->member_class, member->dim.total_cnt, bytes,
+                       depth + 1) ||
+          bytes > INT64_MAX - width)
+        return false;
+      width += bytes;
+    }
+  }
+  if (width && count > INT64_MAX / width)
+    return false;
+  size = width * count;
+  return true;
+}
+
+static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &decl, const CArrayDim *axis,
+                        uint8_t *&dst, const uint8_t *base, const void *symbol,
+                        unsigned depth)
+{
+  if (depth == 127)
+    return false;
+  auto &cls = *OptClassFwd(&decl);
   if (axis) {
     auto type = ClassRawType(cls);
     if (cc.token == TK_STR && !axis->next && (type == RT_U8 || type == RT_I8)) {
@@ -416,17 +442,16 @@ static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
       auto width = static_cast<size_t>(axis->cnt);
       MemCpy(dst, text, size < width ? size : width);
       Free(text);
+      dst += width;
       return true;
     }
     bool braces = cc.token == '{';
     if (braces)
       Lex(cc);
-    auto stride = axis->total_cnt * cls.size;
     for (int64_t i = 0; i < axis->cnt; ++i) {
       if (i && cc.token == ',')
         Lex(cc);
-      if (!PrsVarInit2(cc, cls, axis->next, dst + i * stride, base, symbol,
-                       depth + 1))
+      if (!PrsVarInit2(cc, cls, axis->next, dst, base, symbol, depth + 1))
         return false;
     }
     if (braces) {
@@ -438,19 +463,19 @@ static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &cls, const CArrayDim *axis,
     }
     return true;
   }
-  if (ClassRawType(cls) != RT_AGGREGATE)
-    return PrsScalarInit(cc, cls, dst, base, symbol);
+  if (ClassRawType(cls) != RT_AGGREGATE) {
+    if (!PrsScalarInit(cc, cls, dst, base, symbol))
+      return false;
+    dst += cls.size;
+    return true;
+  }
   if (cc.token != '{')
     return false;
   Lex(cc);
-  // Initializers walk the class's own member list from the start of the object.
-  int64_t offset = 0;
   for (auto *member = cls.member_lst_and_root; member; member = member->next) {
-    if (member->size > cls.size - offset ||
-        !PrsVarInit2(cc, *member->member_class, member->dim.next, dst + offset,
-                     base, symbol, depth + 1))
+    if (!PrsVarInit2(cc, *member->member_class, member->dim.next, dst, base,
+                     symbol, depth + 1))
       return false;
-    offset += member->size;
     if (cc.token == ',')
       Lex(cc);
   }
@@ -464,13 +489,21 @@ bool PrsVarInit(CCmpCtrl &cc, CHashClass &cls, CArrayDim &dim, uint8_t *&data,
                 CHeapCtrl *heap, const void *symbol)
 {
   auto size = cls.size * dim.total_cnt;
-  data = MAlloc(size, heap);
+  uint64_t init_size = 0;
+  if (cc.token == '=' && !PrsInitSize(cls, dim.total_cnt, init_size, 0))
+    return false;
+  // The initializer follows the forwarded type even when its width differs.
+  const auto alloc_size = init_size > uint64_t(size) ? init_size : size;
+  data = MAlloc(alloc_size, heap);
   if (!data)
     return false;
-  if (sys_var_init_flag)
+  if (init_size && symbol && (cc.flags & CCF_AOT_COMPILE))
+    MemSet(data, 0, alloc_size);
+  else if (sys_var_init_flag)
     MemSet(data, sys_var_init_val, size);
   if (cc.token != '=')
     return true;
   Lex(cc);
-  return PrsVarInit2(cc, cls, dim.next, data, data, symbol ? symbol : data, 0);
+  auto *dst = data;
+  return PrsVarInit2(cc, cls, dim.next, dst, data, symbol ? symbol : data, 0);
 }
