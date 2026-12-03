@@ -433,7 +433,7 @@ CMP_PROBES := $(addprefix Linux/Fixtures/,CmpProbeRunner.HC CmpProbe.PRJ CmpProb
 GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC Demo/Graphics/Doodle.HC \
 	Demo/Graphics/Symmetry.HC Demo/Graphics/CommonAncestor.HC Demo/Graphics/Shading.HC Demo/Graphics/ScrnCapture.HC Demo/Graphics/BSpline.HC \
 	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC Demo/Graphics/WinZBuf.HC Demo/Graphics/PanText.HC Demo/Graphics/Palette.HC Demo/Graphics/Grid.HC Demo/Graphics/Lines.HC Demo/Graphics/Transform.HC $(addprefix Demo/Lectures/,GraphicsCPULoad.HC MiniGrLib.HC ScrnMemory.HC) $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
-GRAPHICS_DEMOS += Demo/Graphics/Shadow.HC Demo/Graphics/CharAnimation.HC
+GRAPHICS_DEMOS += Demo/Graphics/Shadow.HC Demo/Graphics/CharAnimation.HC Demo/Graphics/FontEd.HC
 GRAPHICS_DEMOS += Demo/Graphics/SpritePlot3D.HC Demo/Graphics/Speedline.HC
 GRAPHICS_DEMOS += Demo/Graphics/SpriteRaw.HC
 GRAPHICS_DEMOS += Demo/Graphics/LowPassFilter.HC Demo/Graphics/Bounce.HC Demo/Graphics/ScrollBars.HC
@@ -1895,7 +1895,7 @@ test-digital-logic: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --digital-logic "$(QEMU)" $(ISO) $(BUILD)/digital-logic
 
 DISTRO_APP_TESTS := test-raindrops test-mass-spring test-window-zbuf test-gr-models test-pan-text test-palette-demo test-grid-demo test-lines-demo test-raw-graphics-demos test-shadow-demo test-char-animation
-DISTRO_APP_TESTS += test-sprite-plot-3d test-sprite-raw test-speedline-demo test-wait-cursor
+DISTRO_APP_TESTS += test-sprite-plot-3d test-sprite-raw test-speedline-demo test-wait-cursor test-font-editor
 DISTRO_APP_TESTS += test-pick-demo test-pick-3d test-light-table test-low-pass-filter test-bounce test-scroll-bars test-rotate-tank
 .PHONY: $(DISTRO_APP_TESTS)
 $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)

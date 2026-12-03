@@ -1518,6 +1518,19 @@ checks that ending the Animate task restores the original font. The
 `--shadow-demo-reference` and `--char-animation-reference` modes run
 the same checks on the stock DVD.
 
+The DVD includes Terry A. Davis's `Demo/Graphics/FontEd.HC` at its Demo
+Index path. Its 3,351 bytes match the pinned Git blob
+(`f5b071901873c86614db2cf8c8f9a187bc3f3ba8`).
+`Adam/DolDoc/DocFile.cpp::DocWriteCpp` opens the `CEdFileName` form when
+prompted and returns without writing on cancellation, following
+`Adam/DolDoc/DocFile.HC::DocWrite`. The native filename form also
+serves the copy and move commands in `Adam/DolDoc/DocTerm.cpp`.
+
+`make test-font-editor` opens the unmodified program, paints and erases
+a glyph through VGA, and checks the output of Save As on a guest RAM
+disk. The `--font-editor-reference` mode runs the same checks on the
+stock DVD.
+
 The DVD includes Terry A. Davis's `Demo/Graphics/SpritePlot3D.HC` and
 `Demo/Graphics/Speedline.HC` at their Demo Index paths. SpritePlot3D
 comes from the stock TempleOS 5.03 DVD (blob

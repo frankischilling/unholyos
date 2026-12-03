@@ -199,6 +199,7 @@ extern "C" uint64_t PopUpFormCpp(uint8_t *d, const char *class_name,
 extern "C" uint64_t DocFormCpp(uint8_t *d, const char *class_name,
                                 int64_t dof_flags, const char *header,
                                 const char *footer);
+uint64_t DocFileNameForm(CEdFileName &filename);
 extern "C" void DocFormFwdCpp(CDoc *doc, uint64_t giveup);
 extern "C" void DocFormBwdCpp(CDoc *doc, uint64_t giveup);
 extern "C" void DocDataFmtCpp(CDoc *doc, CDocEntry *entry, int64_t d);
