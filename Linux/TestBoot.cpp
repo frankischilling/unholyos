@@ -65,6 +65,7 @@ int main(int argc, char **argv)
        mode == "--palette-demo" || mode == "--palette-demo-reference" ||
        mode == "--grid-demo" || mode == "--grid-demo-reference" ||
        mode == "--lines-demo" || mode == "--lines-demo-reference" ||
+       mode == "--net-of-dots" || mode == "--net-of-dots-reference" ||
        mode == "--shadow-demo" || mode == "--shadow-demo-reference" ||
        mode == "--char-animation" || mode == "--char-animation-reference" ||
        mode == "--font-editor" || mode == "--font-editor-reference" ||

@@ -75,6 +75,70 @@ static void VerifyLinesDemo(CCharacterGraphicsTest &test)
   std::cout << "Lines drew, cleared, and returned to the HolyC prompt\n";
 }
 
+static void VerifyNetOfDots(CCharacterGraphicsTest &test)
+{
+  EnterGraphicsDemo(test);
+  test.enter_setup(R"("DOT %X %X %X\n",gr.dc->body,gr.dc2->body,&winmgr.updates;)");
+  constexpr size_t screen_bytes=640*480;
+  const auto [canvas,composed,updates]=test.addresses("DOT ",{screen_bytes,screen_bytes,8});
+  auto pixels=[&](uint64_t addr,size_t size,std::string_view name) {
+    auto path=test.dir/(std::string(name)+".bin");
+    test.vm.Command(R"({"execute":"pmemsave","arguments":{"val":)"+
+                    std::to_string(addr)+R"(,"size":)"+std::to_string(size)+
+                    R"(,"filename":")"+path.string()+R"("}})");
+    auto bytes=FileRead(path);
+    Check(bytes.size()==size,"Incomplete canvas capture");
+    return bytes;
+  };
+  const auto empty=pixels(canvas,screen_bytes,"net-of-dots-empty");
+  Check(std::all_of(empty.begin(),empty.end(),[](auto p) {return p==0xFF;}),
+        "Expected a transparent graphics canvas");
+  test.enter_setup(test.reference ? R"(ExeFile("NetOfDots.HC.Z");)" :
+                                    R"(ExeFile("NetOfDots.HC");)");
+  test.wait_text("PRESS A KEY");
+  const auto drawing=pixels(canvas,screen_bytes,"net-of-dots-canvas");
+  uint64_t hash=14695981039346656037ULL;
+  for (auto pixel:drawing)
+    hash=(hash^pixel)*1099511628211ULL;
+  Check(hash==0xFF9D751C4FF51C65ULL,
+        "NetOfDots canvas differs from the pinned TempleOS DVD");
+  test.wait([&](const auto &) {
+    const auto rgb=CaptureDemoVGA(test,"net-of-dots");
+    const auto &red=vga_colors[4];
+    for (size_t i=0;i<drawing.size();i++)
+      if (drawing[i]==4 && !std::equal(red.begin(),red.end(),rgb.begin()+3*i))
+        return false;
+    return true;
+  },"Not all NetOfDots pixels reached VGA",70);
+  test.key("x");
+  test.wait([&](const auto &) {
+    return pixels(canvas,screen_bytes,"net-of-dots-cleared")==empty;
+  },"NetOfDots did not clear the canvas",70);
+  test.wait_text("T:/Demo/Graphics>");
+
+  // Check a transparent span, an opaque palette span, and mixed byte values.
+  constexpr size_t offset=640*340, length=384;
+  const auto background=pixels(composed+offset,length,"canvas-background");
+  test.enter_setup("U8 *dotp=gr.dc->body+640*340;I64 doti;");
+  test.enter_setup("for(doti=32;doti<64;doti++) dotp[doti]=doti&15;");
+  test.enter_setup("for(doti=0;doti<256;doti++) dotp[64+doti]=doti;");
+  test.enter_setup("for(doti=320;doti<384;doti+=3) dotp[doti]=0x80+doti%64;");
+  auto wanted=background;
+  for (size_t i=32;i<64;i++)
+    wanted[i]=i&15;
+  for (size_t i=0;i<255;i++)
+    wanted[64+i]=i;
+  for (size_t i=320;i<384;i+=3)
+    wanted[i]=0x80+i%64;
+  const auto first=ReadPhysical<1>(test.vm,updates)[0];
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(test.vm,updates)[0]>first+2 &&
+        pixels(composed+offset,length,"canvas-composed")==wanted;
+  },"Canvas did not preserve the exact indexed pixels",100);
+  std::cout << "NetOfDots drew through VGA, cleared and returned to the prompt\n"
+               "Canvas preserved transparent, opaque and mixed indexed pixels\n";
+}
+
 static void VerifyPaletteDemo(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
@@ -217,6 +281,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--lines-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Lines.HC","Lines.HC",
                             "Demo/Graphics");
+    if (mode == "--net-of-dots")
+      VerifyHostModuleMedia(media,"Demo/Graphics/NetOfDots.HC","NetOfDots.HC",
+                            "Demo/Graphics");
     if (mode == "--transform-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Transform.HC","Transform.HC",
                             "Demo/Graphics");
@@ -297,6 +364,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--text-foreground") ||
         mode.starts_with("--zoom-planes") ||
         mode.starts_with("--grid-demo") || mode.starts_with("--lines-demo") ||
+        mode.starts_with("--net-of-dots") ||
         mode.starts_with("--transform-demo") ||
         mode.starts_with("--shadow-demo") || mode.starts_with("--char-animation") ||
         mode.starts_with("--font-editor") ||
@@ -326,6 +394,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyGridDemo(test);
       else if (mode.starts_with("--lines-demo"))
         VerifyLinesDemo(test);
+      else if (mode.starts_with("--net-of-dots"))
+        VerifyNetOfDots(test);
       else if (mode.starts_with("--transform-demo"))
         VerifyTransformDemo(test);
       else if (mode.starts_with("--shadow-demo"))

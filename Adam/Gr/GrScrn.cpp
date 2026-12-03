@@ -161,23 +161,26 @@ static void DCBlotColor8(CDC *dc, const CDC *img)
   size_t len = img->width_internal * img->height;
   const uint8_t *src = img->body;
   uint8_t *dst = dc->body;
-  constexpr uint64_t high=0x8080808080808080ULL;
-  // The desktop graphics layer is usually transparent across whole spans.
+  constexpr uint64_t high=0x8080808080808080ULL,one=0x0101010101010101ULL;
+  // Skip transparent spans and copy ordinary opaque palette colors together.
   while (len>=32) {
-    if ((GrLoadPixels(src)&GrLoadPixels(src+8)&GrLoadPixels(src+16)&
-         GrLoadPixels(src+24))!=UINT64_MAX) {
-      for (unsigned i=0;i<32;i+=8) {
-        auto pixels=GrLoadPixels(src+i);
-        if (pixels==UINT64_MAX)
-          continue;
-        if (pixels&high) {
-          // A zero byte in the complement marks a transparent pixel.
-          const auto inverse=~pixels;
-          const auto nonzero=((inverse&~high)+~high)|inverse;
-          const auto mask=((~nonzero&high)>>7)*255;
-          pixels&=GrLoadPixels(dst+i)|~mask;
+    const auto a=GrLoadPixels(src),b=GrLoadPixels(src+8);
+    const auto c=GrLoadPixels(src+16),d=GrLoadPixels(src+24);
+    if ((a&b&c&d)!=UINT64_MAX) {
+      if (!((a|b|c|d)&high)) {
+        __builtin_memcpy(dst,&a,8);
+        __builtin_memcpy(dst+8,&b,8);
+        __builtin_memcpy(dst+16,&c,8);
+        __builtin_memcpy(dst+24,&d,8);
+      } else {
+        for (unsigned i=0;i<32;i+=8) {
+          auto pixels=GrLoadPixels(src+i);
+          // Adding one to each low seven-bit lane carries only at 0x7F.
+          const auto carry=((pixels&~high)+one)&pixels&high;
+          const auto mask=(carry>>7)*255;
+          pixels^=(GrLoadPixels(dst+i)^pixels)&mask;
+          __builtin_memcpy(dst+i,&pixels,8);
         }
-        __builtin_memcpy(dst+i,&pixels,sizeof(pixels));
       }
     }
     src+=32;

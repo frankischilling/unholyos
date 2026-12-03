@@ -30,6 +30,7 @@ Demo/Graphics/PanText.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Palette.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Grid.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Lines.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Graphics/NetOfDots.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Graphics/Shadow.HC -text
 Demo/Graphics/SpritePlot3D.HC -text
 Demo/Graphics/Speedline.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
