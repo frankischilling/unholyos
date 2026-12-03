@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdint.h>
+
 struct CDrv;
 struct CLoadedModule;
 struct CHashImport;
@@ -12,6 +14,7 @@ void BootCompilerImageReport(const CLoadedModule &module);
 void BootOpcodeResourceReport(const CDrv &dvd);
 void BootKernelCfgReport();
 void BootProbe();
+void BootHexField(const char *label, uint64_t value);
 
 CHashImport *BootPendingImport(CTask &task, const char *module_name,
                               const char *name);

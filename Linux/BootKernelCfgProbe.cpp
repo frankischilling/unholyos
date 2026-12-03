@@ -91,34 +91,34 @@ void BootKernelCfgReport()
   SerialPutS("UnholyOS: kernel cfg checks ");
   SerialPutHex(boot | (home_ok<<1) | (cache<<2) | (heap<<3) |
                (low<<4) | (high<<5) | (data<<6) | (vars<<7));
-  SerialPutS(", VGA "); SerialPutHex(bool(SYS_RUN_LEVEL&RLF_VGA));
-  SerialPutS(", rows "); SerialPutHex(text.rows);
-  SerialPutS(", mem flag/value "); SerialPutHex(sys_mem_init_flag);
-  SerialPutS("/"); SerialPutHex(sys_mem_init_val);
-  SerialPutS(", heap flag/value "); SerialPutHex(sys_heap_init_flag);
-  SerialPutS("/"); SerialPutHex(sys_heap_init_val);
-  SerialPutS(", var flag/value "); SerialPutHex(sys_var_init_flag);
-  SerialPutS("/"); SerialPutHex(sys_var_init_val);
-  SerialPutS(", var bytes "); SerialPutHex(var.value);
-  SerialPutS(", boot "); SerialPutHex(blkdev.boot_drv_let);
-  SerialPutS(", HD "); SerialPutHex(blkdev.first_hd_drv_let);
-  SerialPutS(", mounted HD "); SerialPutHex(bool(MountedDrive(kcfg_first_hd_drv_let)));
+  BootHexField(", VGA ", bool(SYS_RUN_LEVEL & RLF_VGA));
+  BootHexField(", rows ", text.rows);
+  BootHexField(", mem flag/value ", sys_mem_init_flag);
+  BootHexField("/", sys_mem_init_val);
+  BootHexField(", heap flag/value ", sys_heap_init_flag);
+  BootHexField("/", sys_heap_init_val);
+  BootHexField(", var flag/value ", sys_var_init_flag);
+  BootHexField("/", sys_var_init_val);
+  BootHexField(", var bytes ", var.value);
+  BootHexField(", boot ", blkdev.boot_drv_let);
+  BootHexField(", HD ", blkdev.first_hd_drv_let);
+  BootHexField(", mounted HD ", bool(MountedDrive(kcfg_first_hd_drv_let)));
   SerialPutS(", home "); SerialPutS(blkdev.home_dir);
-  SerialPutS(", cache request "); SerialPutHex(cache_request);
-  SerialPutS(", cache bytes "); SerialPutHex(blkdev.cache_size);
+  BootHexField(", cache request ", cache_request);
+  BootHexField(", cache bytes ", blkdev.cache_size);
   SerialPutS("\r\n");
-  SerialPutS("UnholyOS: IDE auto count "); SerialPutHex(blkdev.mount_ide_auto_cnt);
-  SerialPutS(", first DVD "); SerialPutHex(blkdev.first_dvd_drv_let);
-  SerialPutS(", boot command port "); SerialPutHex(dvd->bd->base0);
-  SerialPutS(", boot control port "); SerialPutHex(dvd->bd->base1);
-  SerialPutS(", boot unit "); SerialPutHex(dvd->bd->unit);
-  SerialPutS(", shared control port ");
-  SerialPutHex(dvd->bd->lock_fwding?dvd->bd->lock_fwding->base1:0);
+  BootHexField("UnholyOS: IDE auto count ", blkdev.mount_ide_auto_cnt);
+  BootHexField(", first DVD ", blkdev.first_dvd_drv_let);
+  BootHexField(", boot command port ", dvd->bd->base0);
+  BootHexField(", boot control port ", dvd->bd->base1);
+  BootHexField(", boot unit ", dvd->bd->unit);
+  BootHexField(", shared control port ",
+               dvd->bd->lock_fwding ? dvd->bd->lock_fwding->base1 : 0);
   SerialPutS("\r\n");
   if (auto *next=MountedDrive(blkdev.boot_drv_let+1)) {
-    SerialPutS("UnholyOS: next DVD command port "); SerialPutHex(next->bd->base0);
-    SerialPutS(", control port "); SerialPutHex(next->bd->base1);
-    SerialPutS(", unit "); SerialPutHex(next->bd->unit);
+    BootHexField("UnholyOS: next DVD command port ", next->bd->base0);
+    BootHexField(", control port ", next->bd->base1);
+    BootHexField(", unit ", next->bd->unit);
     SerialPutS("\r\n");
   }
 }

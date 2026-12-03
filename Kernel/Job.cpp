@@ -318,13 +318,18 @@ static int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
   SetRFlags(old_flags);
 
   auto *master = job->master_task;
+  const auto result = flags & JOBF_EXIT_ON_COMPLETE ? JOB_EXIT : JOB_CONT;
   if (master && !TaskValidateCpp(master)) {
     JobDelCpp(job);
-    return flags & JOBF_EXIT_ON_COMPLETE ? JOB_EXIT : JOB_CONT;
+    return result;
   }
   if (!(flags & JOBF_FREE_ON_COMPLETE)) {
     auto &done = master ? master->srv_ctrl : ctrl;
     CMemLock lock(reinterpret_cast<uint64_t &>(done.flags));
+    if (master && !TaskValidateCpp(master)) {
+      JobDelCpp(job);
+      return result;
+    }
     QueIns(*job, *done.last_done);
     __atomic_fetch_or(&job->flags, JOBF_DONE, __ATOMIC_RELEASE);
   }
@@ -336,7 +341,7 @@ static int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
   }
   if (flags & JOBF_FREE_ON_COMPLETE)
     JobDelCpp(job);
-  return flags & JOBF_EXIT_ON_COMPLETE ? JOB_EXIT : JOB_CONT;
+  return result;
 }
 
 extern "C" int64_t JobsHndlrCpp(uint64_t run_flags, CTask *task)

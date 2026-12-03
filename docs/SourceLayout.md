@@ -913,10 +913,11 @@ calls it when loading the Adam graphics stack and installs `fp_set_std_palette`.
 UnholyOS exposes the same slot and restores the palette after it clears focus.
 `TaskEnd` requests a full VGA cache refresh for a task that exits in raw mode,
 before dispatching the palette hook.
-Native teardown invalidates the task signature while unlinking its sibling
-queue and releases the job queue lock before calling the palette hook.
-TempleOS restores the palette before invalidating the signature and releases
-the lock after unlinking.
+The palette hook runs while the task is valid and linked, with the task and
+job queue locks held. `TaskEnd` invalidates the signature and unlinks the task
+before releasing those locks. Native teardown also prevents new children from
+attaching once it has checked the child queue. It tracks exiting parents under
+the task tree lock and releases that lock before calling the palette hook.
 
 ## Graphics device contexts
 

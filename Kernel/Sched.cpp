@@ -73,7 +73,7 @@ bool TaskQueInsChild(CTask *task)
 {
   CMemLock lock(task_tree_flags);
   auto *parent = task->parent_task;
-  if (!TaskValidateCpp(parent))
+  if (!TaskCanParent(parent))
     return false;
   task->gs = parent->gs;
   task->hash_table->next = parent->hash_table;
