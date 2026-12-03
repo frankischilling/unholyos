@@ -55,6 +55,7 @@ int main(int argc, char **argv)
        mode == "--mass-spring" || mode == "--mass-spring-reference" ||
        mode == "--gr-models" || mode == "--gr-models-reference" ||
        mode == "--pan-text" || mode == "--pan-text-reference" ||
+       mode == "--palette-demo" || mode == "--palette-demo-reference" ||
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
        mode == "--distro-boot-reference"))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),

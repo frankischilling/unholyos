@@ -5,6 +5,47 @@
 #include "TestMassSpring.hpp"
 #include "TestGrModels.hpp"
 
+static void VerifyPaletteDemo(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(90s);
+  test.cmd("WinMax;AutoComplete(0);ms.show=FALSE;");
+  test.cmd("CBGR48 pal_before[16],pal_after[16];GrPaletteGet(pal_before);");
+  test.cmd(R"(ExeFile("::/Demo/Graphics/Palette.HC");)");
+
+  auto capture = [&](const char *phase, auto match) {
+    const auto path = test.dir / (std::string(phase)+".ppm");
+    const auto deadline = Clock::now()+8s;
+    do {
+      test.vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
+                      path.string()+R"("}})");
+      if (match(ReadVGA(path)))
+        return;
+      std::this_thread::sleep_for(50ms);
+    } while (Clock::now()<deadline);
+    throw std::runtime_error(std::string("Palette demo did not show ")+phase);
+  };
+  capture("gray",[](const Bytes &rgb) {
+    std::set<uint8_t> shades;
+    for (size_t i=0;i<rgb.size();i+=3) {
+      if (rgb[i]!=rgb[i+1] || rgb[i]!=rgb[i+2])
+        return false;
+      shades.insert(rgb[i]);
+    }
+    return shades.size()==16;
+  });
+  test.key("spc");
+  capture("yellow",[](const Bytes &rgb) {
+    for (size_t i=0;i<rgb.size();i+=3)
+      if (rgb[i]==255 && rgb[i+1]==255 && !rgb[i+2])
+        return true;
+    return false;
+  });
+  test.key("spc");
+  test.cmd(R"(GrPaletteGet(pal_after);"Palette restored %d\n",!MemCmp(pal_before,pal_after,128);)");
+  test.wait_text("Palette restored 1");
+  std::cout << "Palette showed 16 grays, changed white to yellow and restored all 16 colors\n";
+}
+
 static void VerifyPanText(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
@@ -92,6 +133,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--pan-text")
       VerifyHostModuleMedia(media,"Demo/Graphics/PanText.HC","PanText.HC",
                             "Demo/Graphics");
+    if (mode == "--palette-demo")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Palette.HC","Palette.HC",
+                            "Demo/Graphics");
     if (mode == "--mass-spring")
       VerifyHostModuleMedia(media, "Demo/Games/MassSpring.HC", "MassSpring.HC",
                             "Demo/Games");
@@ -128,7 +172,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops") ||
         mode.starts_with("--mass-spring") || mode.starts_with("--gr-models") ||
-        mode.starts_with("--pan-text")) {
+        mode.starts_with("--pan-text") || mode.starts_with("--palette-demo")) {
       if (mode.starts_with("--digital-logic"))
         VerifyDigitalLogic(test);
       else if (mode.starts_with("--raindrops"))
@@ -137,6 +181,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyGrModels(test);
       else if (mode.starts_with("--pan-text"))
         VerifyPanText(test);
+      else if (mode.starts_with("--palette-demo"))
+        VerifyPaletteDemo(test);
       else
         VerifyMassSpring(test);
       vm.Quit();

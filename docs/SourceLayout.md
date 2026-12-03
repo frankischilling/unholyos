@@ -1385,6 +1385,11 @@ the title bar, checks the new map, and exits to the terminal.
 link opens it from the distribution. `make test-pan-text` runs the file
 from the DVD and checks both pan axes and the restored text origin.
 
+The distribution also includes Terry A. Davis's `Demo/Graphics/Palette.HC`
+(blob `a337ad2be3be7a078db47289b2e82ec3408f21e3`) at its Demo Index path.
+`make test-palette-demo` checks the grayscale and yellow VGA stages and
+the palette restored by `SettingsPop`.
+
 `Adam/Gr/GrScrn.cpp` starts the visible-window pass with the window
 manager, as in `Adam/Gr/GrScrn.HC::GrUpdateTasks`. After clearing that
 window, it calls `gr.fp_wall_paper` with the window manager's task.
