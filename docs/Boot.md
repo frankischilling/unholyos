@@ -1329,6 +1329,36 @@ ISO suite. The reference run used the pinned distribution disc and
 none`; QEMU's monitor captured the corresponding text layer after the
 same input sequence.
 
+## RotateTank
+
+The Demo Index opens Terry A. Davis's original `Demo/Graphics/RotateTank.HC`.
+The pinned checkout has the same 884 bytes of source text as the TempleOS
+5.03 DVD. Its binary record declares a 1,970-byte mesh but supplies 1,941
+bytes. The distribution includes the complete 2,871-byte DVD file.
+Its SHA-256 is
+`1584c91ae756f1759d58ec7765f51791480eb747cd1d7ae22ecfc40c6c53d6a6`.
+
+`make test-rotate-tank` verifies the source read back from the guest,
+opens the demo from the DVD, samples changes to its VGA mesh, and
+checks that Escape returns to the HolyC terminal. The driver separately
+draws the embedded mesh at two fixed poses and captures all color and
+depth pixels. It also times 256 depth resets of a 637-by-480 bitmap with
+a physical stride of 640 pixels and checks every depth word.
+
+Under QEMU 8.2.2 with a PC machine, one `qemu64` vCPU, and 512 MiB,
+the GCC reset probe took 319 ms with paired stores and 457 ms with the
+scalar loop. The timed interval covers the depth clears. In the live
+animation probe, both guests showed a moving mesh and reached about 30
+window-manager updates per second in the matched runs.
+The two seeded poses matched the stock guest byte for byte in both
+color and depth with GCC and Clang builds.
+
+```sh
+make -j4 test-rotate-tank
+build/Linux/TestBoot --rotate-tank-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/rotate-tank-reference
+```
+
 ## Character graphics and Maze
 
 Both boot discs include the unchanged originals by Terry A. Davis:

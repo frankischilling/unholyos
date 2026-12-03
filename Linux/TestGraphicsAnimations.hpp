@@ -316,6 +316,136 @@ static void VerifySpritePlot3D(CCharacterGraphicsTest &test)
   std::cout << "SpritePlot3D animated, matched two stock frames and restored its callback\n";
 }
 
+static void VerifyRotateTank(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  EnterGraphicsDemo(test);
+  const auto source=FileRead("Demo/Graphics/RotateTank.HC");
+  const std::string name=test.reference ? "RotateTank.HC.Z" : "RotateTank.HC";
+  test.enter_setup("I64 tank_len;");
+  test.enter_setup("U8 *tank_src=FileRead(\""+name+"\",&tank_len);");
+  test.enter_setup(R"("TANK %X %X %X\n",tank_src,&tank_len,&winmgr.updates;)");
+  const auto [file,len,updates]=test.addresses("TANK ",{1,8,8});
+  const auto size=ReadPhysical<1>(vm,len)[0];
+  Check(size>0 && size<=64*1024 && test.in_memory(file,size),
+        "Invalid RotateTank source in guest memory");
+  Check(CaptureCompilerMemory(vm,test.dir/"rotate-tank-source.bin",file,size)==source,
+        "Guest RotateTank source differs from the pinned file");
+  test.enter_setup("Free(tank_src);");
+  test.enter_setup("ExeFile(\""+name+"\");");
+
+  auto sample=[&](const char *label) {
+    const auto rgb=CaptureDemoVGA(test,label);
+    uint64_t hash=14695981039346656037ULL;
+    unsigned colored=0;
+    for (size_t y=154;y<334;y++)
+      for (size_t x=234;x<414;x++) {
+        const auto i=(y*640+x)*3;
+        auto r=rgb[i],g=rgb[i+1],b=rgb[i+2];
+        colored+=r!=g || g!=b;
+        hash=(hash^r)*1099511628211ULL;
+        hash=(hash^g)*1099511628211ULL;
+        hash=(hash^b)*1099511628211ULL;
+      }
+    return std::pair{hash,colored};
+  };
+  uint64_t first=0;
+  test.wait([&](const auto &cells) {
+    const auto output=test.visible(cells);
+    if (output.find("Compiler Parse Error")!=std::string::npos ||
+        output.find("Except:Compiler")!=std::string::npos)
+      throw std::runtime_error("RotateTank failed to compile\n"+output);
+    const auto [hash,colored]=sample("rotate-tank-first");
+    first=hash;
+    return colored>100;
+  },"RotateTank did not draw its mesh");
+  const auto frames=ReadPhysical<1>(vm,updates)[0];
+  const auto start=Clock::now();
+  unsigned changed=0;
+  for (unsigned i=1;i<=8;i++) {
+    std::this_thread::sleep_until(start+i*250ms);
+    const auto [hash,colored]=sample("rotate-tank-moving");
+    if (colored>100 && hash!=first) {
+      changed++;
+      first=hash;
+    }
+  }
+  const auto elapsed=std::chrono::duration<double>(Clock::now()-start).count();
+  const auto count=ReadPhysical<1>(vm,updates)[0]-frames;
+  Check(changed>=3,"RotateTank did not show a moving mesh across the samples");
+  std::cout << "RotateTank showed " << changed
+            << " changed mesh samples, " << count/elapsed
+            << " window updates/s\n";
+
+  test.key("esc");
+  test.wait_text("T:/Demo/Graphics>");
+  test.cmd("WinMax;");
+  test.enter_setup(R"("Tank result %d\n",6*7;)");
+  test.wait_text("Tank result 42");
+
+  vm.ResetDeadline(180s);
+  test.enter_setup("CDoc *tank_doc=DocRead(\""+name+"\");");
+  test.enter_setup("CDocBin *tank_bin=tank_doc->bin_head.next;");
+  test.enter_setup("CDC *tank_dc=DCNew(200,200);DCDepthBufAlloc(tank_dc);");
+  test.enter_setup("tank_dc->flags|=DCF_TRANSFORMATION;");
+  test.enter_setup("tank_dc->x=100;tank_dc->y=100;");
+  test.enter_setup("tank_dc->z=GR_Z_ALL;");
+  constexpr size_t pixels=200*200,depth_bytes=pixels*sizeof(int32_t);
+  constexpr std::array<uint64_t,2> color_hash{0x6d02bd401a9d31f5,0xede5655b2f903dc9};
+  constexpr std::array<uint64_t,2> depth_hash{0x7487ff9ff8b33f45,0x9e90947ef4f0f3ee};
+  auto hash=[](const Bytes &data) {
+    uint64_t result=14695981039346656037ULL;
+    for (auto byte:data)
+      result=(result^byte)*1099511628211ULL;
+    return result;
+  };
+  for (size_t frame=0;frame<color_hash.size();frame++) {
+    test.enter_setup("DCFill(tank_dc,TRANSPARENT);DCDepthBufRst(tank_dc);");
+    test.enter_setup("Mat4x4IdentEqu(tank_dc->r);");
+    if (frame) {
+      test.enter_setup("Mat4x4RotX(tank_dc->r,0.25);");
+      test.enter_setup("Mat4x4RotY(tank_dc->r,1.0);");
+      test.enter_setup("Mat4x4RotZ(tank_dc->r,-0.5);");
+    }
+    test.enter_setup("Mat4x4Scale(tank_dc->r,0.75);");
+    test.enter_setup("DCMat4x4Set(tank_dc,tank_dc->r);");
+    test.enter_setup("Seed(0x76543210);Sprite3(tank_dc,0,0,0,tank_bin->data);");
+    const auto tag="TANKFRAME"+std::to_string(frame)+" ";
+    test.cmd("\""+tag+"%X %X %X\\n\",tank_dc->body,tank_dc->depth_buf,tank_bin->data;");
+    const auto addr=test.addresses(tag,{pixels,depth_bytes,1});
+    const auto raster=CaptureCompilerMemory(vm,test.dir/("tank-color-"+std::to_string(frame)+".bin"),
+                                             addr[0],pixels);
+    const auto z=CaptureCompilerMemory(vm,test.dir/("tank-depth-"+std::to_string(frame)+".bin"),
+                                        addr[1],depth_bytes);
+    Check(hash(raster)==color_hash[frame],"RotateTank color differs from the seeded DVD pose");
+    Check(hash(z)==depth_hash[frame],"RotateTank depth differs from the seeded DVD pose");
+  }
+  std::cout << "RotateTank matched both seeded DVD poses in color and depth\n";
+  test.enter_setup("DCDel(tank_dc);DocDel(tank_doc);");
+
+  test.enter_setup("CDC *dz=DCNew(637,480);DCDepthBufAlloc(dz);");
+  test.enter_setup("dz->depth_buf[0]=dz->depth_buf[639]=dz->depth_buf[307199]=0;");
+  test.enter_setup("I64 tank_us;");
+  test.cmd("U0 TankDepthTime() {I64 i;F64 start=tS;"
+           "for(i=0;i<256;i++)DCDepthBufRst(dz);"
+           "tank_us=ToI64(1000000*(tS-start));}");
+  test.enter_setup(R"(TankDepthTime;"TANKZ %X %X %X\n",dz->depth_buf,&tank_us,dz;)");
+  constexpr size_t reset_bytes=640*480*sizeof(int32_t);
+  const auto reset=test.addresses("TANKZ ",{reset_bytes,8,sizeof(CDC)});
+  const auto z=CaptureCompilerMemory(vm,test.dir/"tank-reset.bin",reset[0],reset_bytes);
+  for (size_t i=0;i<z.size();i+=4)
+    Check(ReadLE(z,i,4)==0x7FFFFFFF,"Depth reset missed a pixel or padding");
+  std::cout << "Reset 256 padded depth buffers in "
+            << ReadPhysical<1>(vm,reset[1])[0] << " us\n";
+  test.enter_setup("dz->height=1;dz->width_internal=637;");
+  test.enter_setup("dz->depth_buf[636]=0;dz->depth_buf[637]=17;");
+  test.enter_setup(R"(DCDepthBufRst(dz);"Tank odd %d\n",42;)");
+  test.wait_text_at_column("Tank odd 42 ",1);
+  const auto tail=ReadPhysical<2>(vm,reset[0]+636*4,'w');
+  Check(tail[0]==0x7FFFFFFF && tail[1]==17,"Depth reset crossed an odd-sized row");
+  test.enter_setup("DCDel(dz);");
+}
+
 static void VerifySpeedlineDemo(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;

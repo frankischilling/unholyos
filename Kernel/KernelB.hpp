@@ -14,6 +14,14 @@ inline void MemSetU16(uint16_t *dst, uint16_t value, size_t count)
   asm volatile("rep stosw" : "+D"(dst), "+c"(count) : "a"(value) : "memory");
 }
 
+inline void MemSetU32(uint32_t *dst, uint32_t value, size_t count)
+{
+  const uint64_t pair = uint64_t(value) << 32 | value;
+  // SHR leaves the odd-word flag in carry, which STOS preserves.
+  asm volatile("cld; shrq $1,%1; rep stosq; jnc 1f; stosl; 1:"
+               : "+D"(dst), "+c"(count) : "a"(pair) : "cc", "memory");
+}
+
 inline void MemCpy(void *dst, const void *src, size_t count)
 {
   asm volatile("rep movsb" : "+D"(dst), "+S"(src), "+c"(count) : : "memory");

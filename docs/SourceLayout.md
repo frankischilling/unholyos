@@ -7,9 +7,9 @@ Keep the reference in a separate checkout outside the UnholyOS source tree. Veri
 Compare imported HolyC and DolDoc files by Git blob ID. A Windows checkout
 can add carriage returns even when its working tree is clean. The opcode
 dictionary, Adam startup sources, TimeClock and the imported text demos
-retain the pinned line endings. The graphics demos `Extents.HC` and
-`SpriteText.HC` and the Personal Menu use the stock DVD files to preserve
-their embedded records.
+retain the pinned line endings. The graphics demos `Extents.HC`,
+`SpriteText.HC`, and `RotateTank.HC` use the original DVD files to preserve
+their embedded records. The Personal Menu also uses the DVD copy.
 
 The distribution includes Terry A. Davis's original `Demo/Graphics/SpriteRaw.HC`
 from the pinned source. It matches the stock DVD's 808-byte uncompressed file.
@@ -930,6 +930,9 @@ serialization. `GrMath.cpp` supplies the matrix copy used by `DCCopy`.
 `CDC` retains its 32-byte on-disk header and the optional palette that
 precedes the pixel body. `DCSave` and `DCLoad` use the kernel's TempleOS
 LZW codec. `GRRead` also checks that the serialized data fits in the file.
+`DCDepthBufRst` follows `Adam/Gr/GrDC.HC` and clears the full physical stride,
+including padding, to `I32_MAX`. Its C++ version of `MemSetU32` stores two
+depth words at a time with `REP STOSQ` and writes a final word for an odd count.
 
 `DCExt` and `DCDiff` in `GrBitMap.cpp` follow the reference's inclusive
 rectangle, clipping, and difference bounds. The vertical difference

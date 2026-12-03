@@ -245,8 +245,8 @@ extern "C" int64_t DCSizeCpp(CDC *dc)
 extern "C" int32_t *DCDepthBufRstCpp(CDC *dc)
 {
   if (dc->depth_buf)
-    for (size_t i = 0, size = DCBodySize(dc); i < size; i++)
-      dc->depth_buf[i] = INT32_MAX;
+    MemSetU32(reinterpret_cast<uint32_t *>(dc->depth_buf), INT32_MAX,
+              DCBodySize(dc));
   return dc->depth_buf;
 }
 
