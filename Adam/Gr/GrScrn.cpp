@@ -191,11 +191,16 @@ static void DCBlotColor8(CDC *dc, const CDC *img)
   while (len>=32) {
     if ((GrLoadPixels(src)&GrLoadPixels(src+8)&GrLoadPixels(src+16)&
          GrLoadPixels(src+24))!=UINT64_MAX) {
-      for (unsigned i=0;i<32;i+=8)
-        if (GrLoadPixels(src+i)!=UINT64_MAX)
+      for (unsigned i=0;i<32;i+=8) {
+        const auto pixels=GrLoadPixels(src+i);
+        // Palette indices have clear high bits. Transparent is 0xFF.
+        if (!(pixels&0x8080808080808080ULL))
+          __builtin_memcpy(dst+i,&pixels,sizeof(pixels));
+        else if (pixels!=UINT64_MAX)
           for (unsigned j=0;j<8;j++)
             if (src[i+j]!=TRANSPARENT)
               dst[i+j]=src[i+j];
+      }
     }
     src+=32;
     dst+=32;
