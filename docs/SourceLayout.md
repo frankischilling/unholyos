@@ -1378,7 +1378,14 @@ attribute stays stable between refreshes.
 
 `GrScaleZoom` updates the mouse scale and offset on all three axes.
 `CtrlAltZ` in `Adam/Gr/GrEnd.cpp` doubles the scale, or halves it with
-Shift. `CtrlAltS` and `Scrn2Clip` follow `Adam/Gr/GrEnd.HC`. The
+Shift. `GrZoomInScrn` follows the plane layout and padding in
+`Adam/Gr/GrScrn.HC`. The assembly loop writes pairs of adjacent slices
+from the selected zoom table, then duplicates the scanline. The HolyC
+compiler exposes `GR_SCRN_ZOOM_MAX` and `gr.scrn_zoom_tables` with the
+stock array dimension and 256-byte slice layout. `make test-zoom-planes`
+checks the tables and every VGA pixel at 2× through 8×.
+
+`CtrlAltS` and `Scrn2Clip` follow `Adam/Gr/GrEnd.HC`. The
 shortcut spawns a task that captures the zoomed screen and replaces the
 DolDoc clipboard with one bitmap sprite. `make test-doc-clipboard` drives
 the PS/2 chord and checks the zoomed color strip and the pasted sprite.

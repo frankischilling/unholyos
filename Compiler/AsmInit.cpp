@@ -466,6 +466,7 @@ static bool CmpFillHash(CHashTable *table)
       {"COLORS_NUM","16"},
       {"BMP_COLORS_NUM","16"},
       {"TRANSPARENT","0xFF"}, {"COLOR_INVALID","16"}, {"COLOR_MONO","0xFF"},
+      {"GR_SCRN_ZOOM_MAX","8"},
       {"\xE3", "(0x400921FB54442D18(F64))"},
       {"GR_WIDTH","640"}, {"GR_HEIGHT","480"}, {"GR_SCALE","(1<<32)"},
       {"GR_Z_ALL","0x3FFFFFFF"},

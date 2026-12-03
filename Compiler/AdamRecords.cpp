@@ -712,6 +712,8 @@ static bool CmpDCData(CHashTable *table)
        GR_PEN_BRUSHES_NUM, GR_PEN_BRUSHES_NUM},
       {"circle_hi", glbl, FindType("I8", table), offsetof(CGrGlbls, circle_hi),
        GR_PEN_BRUSHES_NUM, GR_PEN_BRUSHES_NUM},
+      {"scrn_zoom_tables", glbl, u8 + 1, offsetof(CGrGlbls, scrn_zoom_tables),
+       GR_SCRN_ZOOM_MAX + 1},
       {"scrn_zoom", glbl, i64, offsetof(CGrGlbls, scrn_zoom)},
       {"sx", glbl, i64, offsetof(CGrGlbls, sx)},
       {"sy", glbl, i64, offsetof(CGrGlbls, sy)},

@@ -60,6 +60,7 @@ int main(int argc, char **argv)
        mode == "--mass-spring" || mode == "--mass-spring-reference" ||
        mode == "--gr-models" || mode == "--gr-models-reference" ||
        mode == "--pan-text" || mode == "--pan-text-reference" ||
+       mode == "--zoom-planes" || mode == "--zoom-planes-reference" ||
        mode == "--palette-demo" || mode == "--palette-demo-reference" ||
        mode == "--grid-demo" || mode == "--grid-demo-reference" ||
        mode == "--lines-demo" || mode == "--lines-demo-reference" ||
