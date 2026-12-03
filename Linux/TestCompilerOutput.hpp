@@ -163,10 +163,9 @@ constexpr CTextProbe class_records_probes[]{
      "Class declaration widths 8 1 2\nClass declaration values 17 1234 42\n",
      {}, false, "B:/ClassDeclProbe.HC"},
     {"class-declaration-module", "/ClassDeclModuleProbe.HC", "",
-     "Class declaration compile ", "Class declaration load ",
-     "Class declaration compile 0\n"
-     "Class declaration widths 8 1 2\nClass declaration values 17 1234 42\n"
-     "Class declaration load 1 link 1\n", {}, true},
+     "Class declaration compile ", "Class declaration module ",
+     "Class declaration compile 0\nClass declaration module 17123442 link 1\n",
+     {}, true},
     {"wallpaper-stats", "/WallPaperStatsProbe.HC", "", "Wallpaper stats ",
      "Wallpaper stats done", "Wallpaper stats 1F\nWallpaper stats done\n"},
     {"heap-helpers", "/HeapHelpersProbe.HC", "", "Heap helpers ",
