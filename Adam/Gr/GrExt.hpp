@@ -93,10 +93,11 @@ extern "C" bool GrArrow3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
 extern "C" uint64_t ClipLineCpp(int64_t *_x1, int64_t *_y1, int64_t *_x2,
                                 int64_t *_y2, int64_t left, int64_t top,
                                 int64_t right, int64_t bottom);
-extern "C" void GrRopEquU8NoClipping(uint64_t bits,uint8_t *dst,int64_t stride,
-                                    uint64_t color);
 extern "C" void GrUpdateTextBGRow(uint8_t *dst,const uint32_t *src,int64_t cols,
                                   int64_t stride,const int64_t *colors,bool blink);
+extern "C" void GrUpdateTextFGRow(uint8_t *dst, const uint32_t *src, int64_t cols,
+                                  int64_t stride, int64_t pan, bool blink,
+                                  const uint8_t *body, const uint8_t *end);
 extern "C" uint8_t *GrZoomPlane(uint8_t *dst, const uint8_t *src,
                                const uint8_t *table, int64_t stride,
                                int64_t cols, int64_t rows,

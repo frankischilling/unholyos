@@ -1,8 +1,8 @@
 GLOBAL GrUpdateLine64,GrUpdateLine64FlushCache,DCBlotColor4,IsPixCovered0Cpp
-GLOBAL GrRopEquU8NoClipping,GrUpdateTextBGRow
+GLOBAL GrUpdateTextBGRow,GrUpdateTextFGRow
 GLOBAL GrBlot3Outside
 GLOBAL GrZoomPlane
-EXTERN gr,rev_bits_table
+EXTERN gr,text,rev_bits_table
 
 SECTION .text
 BITS 64
@@ -214,26 +214,106 @@ GrUpdateTextBGRow:
 	JNZ	.cell
 	RET
 
-; Apply the foreground color to the set pixels of each glyph row.
-GrRopEquU8NoClipping:
-	MOV	R8,[REL gr]		; CGrGlbls.to_8_bits
-	MOV	R11D,8
-.row:
-	MOVZX	EAX,DIL
-	MOV	RAX,[R8+RAX*8]
-	TEST	RAX,RAX
+; Draw a TextBase row, carrying the pan into the signed glyph offsets.
+GrUpdateTextFGRow:
+	PUSH	RBX
+	PUSH	RBP
+	PUSH	R12
+	PUSH	R13
+	PUSH	R14
+	PUSH	R15
+	PUSH	R9
+	MOV	R12,[REL text+40]	; CTextGlbls.font
+	MOV	R13,[REL gr]		; CGrGlbls.to_8_bits
+	MOV	R14,[REL gr+8]		; CGrGlbls.to_8_colors
+.cell:
+	MOV	EAX,[RSI]
+	ADD	RSI,4
+	MOVZX	R10D,AL
+	MOV	R10,[R12+R10*8]
+	TEST	EAX,EAX
+	JNS	.font
+	MOV	RBX,0xFF00000000000000
+	OR	R10,RBX
+.font:
+	TEST	R10,R10
 	JZ	.advance
-	MOV	R9,[RSI]
-	MOV	R10,R9
-	XOR	R10,RCX
-	AND	R10,RAX
-	XOR	R9,R10
-	MOV	[RSI],R9
+	MOV	R11,RDI
+	MOV	EBX,EAX
+	AND	EBX,0x03FF0000
+	ADD	RBX,R8
+	JZ	.attr
+	SAR	RBX,16
+	MOV	R15D,EBX
+	SHL	R15D,27
+	SAR	R15D,27
+	MOVSXD	R15,R15D
+	; TempleOS keeps a positive carry into the vertical offset.
+	SAR	RBX,5
+	TEST	BL,16
+	JZ	.offset
+	OR	RBX,-32
+.offset:
+	IMUL	RBX,RCX
+	ADD	RBX,R15
+	ADD	R11,RBX
+	CMP	R11,[RSP+64]
+	JB	.advance
+	CMP	R11,[RSP+72]
+	JAE	.advance
+.attr:
+	TEST	EAX,0x70000000
+	JZ	.color
+	BT	EAX,30
+	JNC	.invert
+	NOT	AH
+.invert:
+	BT	EAX,29
+	JNC	.blink
+	ROR	AH,4
+.blink:
+	BT	EAX,28
+	JNC	.color
+	CMP	BYTE [RSP],0
+	JE	.color
+	ROR	AH,4
+.color:
+	MOVZX	EBX,AH
+	AND	EBX,15
+	MOV	R15,[R14+RBX*8]
+	MOV	EBP,8
+	CMP	QWORD [R13],0
+	JNE	.scanline
+	BSR	RBP,R10
+	SHR	EBP,3
+	INC	EBP
+.scanline:
+	MOVZX	EAX,R10B
+	MOV	RAX,[R13+RAX*8]
+	TEST	RAX,RAX
+	JZ	.next
+	MOV	R9,[R11]
+	MOV	RBX,R9
+	XOR	RBX,R15
+	AND	RBX,RAX
+	XOR	R9,RBX
+	MOV	[R11],R9
+.next:
+	SHR	R10,8
+	ADD	R11,RCX
+	DEC	EBP
+	JNZ	.scanline
 .advance:
-	SHR	RDI,8
-	ADD	RSI,RDX
-	DEC	R11D
-	JNZ	.row
+	ADD	RDI,8
+	DEC	RDX
+	JNZ	.cell
+	POP	R9
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	RBP
+	POP	RBX
 	RET
 
 ; Expand a VGA plane using the stock table's 256-byte slices.
