@@ -1,9 +1,62 @@
 GLOBAL GrUpdateLine64,GrUpdateLine64FlushCache,DCBlotColor4,IsPixCovered0Cpp
 GLOBAL GrRopEquU8NoClipping,GrUpdateTextBGRow
+GLOBAL GrBlot3Outside
 EXTERN gr,rev_bits_table
 
 SECTION .text
 BITS 64
+
+; A radius of |axis 1| + |axis 2| bounds the whole 32.32 sampling grid.
+; Keep the sample walk for depth blits, which write db_z even off screen.
+%define CDC_WIDTH	16
+%define CDC_HEIGHT	24
+%define CDC_FLAGS_HIGH	29
+%define CDC_WIN_TASK	368
+%define CDC_DEPTH_BUF	392
+%define CDC_SCRN_HIGH	0x40
+%define CTASK_PIX_LEFT	0xD0
+%define CTASK_PIX_TOP	0xE8
+%define CTASK_SCROLL_X	0x100
+%define CTASK_SCROLL_Y	0x108
+
+GrBlot3Outside:
+	XOR	EAX,EAX
+	CMP	RCX,0xFFFF
+	JA	.done
+	CMP	QWORD [RDI+CDC_DEPTH_BUF],0
+	JNE	.done
+	TEST	BYTE [RSI+CDC_FLAGS_HIGH],CDC_SCRN_HIGH
+	JNZ	.done
+	MOVSXD	R8,DWORD [RDX]
+	MOVSXD	R9,DWORD [RDX+8]
+	; Leave room for both projected axes without a signed 32.32 wrap.
+	LEA	ESI,[R8+0x40000000]
+	LEA	EDX,[R9+0x40000000]
+	OR	ESI,EDX
+	JS	.done
+	TEST	BYTE [RDI+CDC_FLAGS_HIGH],CDC_SCRN_HIGH
+	JZ	.bounds
+	MOV	RDX,[RDI+CDC_WIN_TASK]
+	ADD	R8,[RDX+CTASK_PIX_LEFT]
+	ADD	R8,[RDX+CTASK_SCROLL_X]
+	ADD	R9,[RDX+CTASK_PIX_TOP]
+	ADD	R9,[RDX+CTASK_SCROLL_Y]
+.bounds:
+	ADD	R8,RCX
+	ADD	R9,RCX
+	MOVSXD	RDX,DWORD [RDI+CDC_WIDTH]
+	LEA	RDX,[RDX+RCX*2]
+	CMP	R8,RDX
+	JAE	.outside
+	MOVSXD	RDX,DWORD [RDI+CDC_HEIGHT]
+	LEA	RDX,[RDX+RCX*2]
+	CMP	R9,RDX
+	SETAE	AL
+.done:
+	RET
+.outside:
+	INC	EAX
+	RET
 
 GrUpdateLine64:
 	XOR	EAX,EAX

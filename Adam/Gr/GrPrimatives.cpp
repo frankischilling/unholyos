@@ -749,6 +749,16 @@ static int64_t GrBlot3Distance(const CD3I64 &delta)
   return d <= INT64_MAX / 2 ? int64_t(d) : 0;
 }
 
+static_assert(offsetof(CDC,width)==16 && offsetof(CDC,height)==24 &&
+              offsetof(CDC,flags)==28 && offsetof(CDC,win_task)==368 &&
+              offsetof(CDC,depth_buf)==392 && DCF_SCRN_BITMAP==0x4000);
+static_assert(offsetof(CTask,pix_left)==0xD0 && offsetof(CTask,pix_top)==0xE8 &&
+              offsetof(CTask,scroll_x)==0x100 && offsetof(CTask,scroll_y)==0x108);
+static_assert(offsetof(CD3I64,x)==0 && offsetof(CD3I64,y)==8);
+
+extern "C" bool GrBlot3Outside(const CDC *dc,const CDC *img,
+                                const CD3I64 *p,int64_t radius);
+
 static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
                         const CD3I64 &p3, CColorROPU32 old_color)
 {
@@ -759,6 +769,9 @@ static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
   auto d1 = GrBlot3Distance(dp1), d2 = GrBlot3Distance(dp2);
   if (!d1 || !d2)
     return false;
+  dc.brush = nullptr;
+  if (GrBlot3Outside(&dc,&img,&p1,d1+d2))
+    return true;
   // TempleOS doubles both sampling axes when either projected length changes.
   if (d1 != img.width || d2 != img.height) {
     d1 *= 2;
@@ -768,7 +781,6 @@ static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
   dp1 = {fixed(dp1.x) / d1, fixed(dp1.y) / d1, fixed(dp1.z) / d1};
   dp2 = {fixed(dp2.x) / d2, fixed(dp2.y) / d2, fixed(dp2.z) / d2};
   auto dw = fixed(img.width) / d1, dh = fixed(img.height) / d2;
-  dc.brush = nullptr;
   // The previous destination pixel carries across columns.
   bool first = true;
   int64_t last_x = 0, last_y = 0;

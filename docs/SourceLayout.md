@@ -973,7 +973,10 @@ step in place uses INC or DEC, preserving the carry flag.
 order and store 32.32 matrix elements. Matrix multiplication skips zero
 products when the other coefficient converts exactly to binary64.
 Nonzero products and any potentially inexact conversions follow the
-same order as the reference. `Kernel/KMathA.asm` uses the
+same order as the reference. The dot product in `Adam/Gr/GrMath.asm`
+stores each conversion, product, and running sum as binary64 and uses
+the kernel's truncating integer conversion for the result.
+`Kernel/KMathA.asm` uses the
 x87 sine and cosine instructions from the HolyC templates. The
 compiler registers both names for the reference binary64 value of pi.
 `Compiler/PrsExp.cpp` and `Compiler/BackC.cpp` translate the math intrinsics
@@ -995,6 +998,11 @@ its callbacks calls `Refresh` while painting.
 transformation and 32.32 sampling in `GrPrimatives.HC`. It walks pixels
 in column order, skips consecutive duplicate destination coordinates,
 and uses the device context's depth buffer through `GrPlot1`.
+The sampling loop can return early when both projected axes fit the
+conservative bounds and the whole bitmap lies outside the destination.
+Depth blits continue sampling so they still update `db_z` off screen.
+The fixture checks the transform callbacks, return values, and `db_z`
+on the same input with and without depth.
 `DCSymmetry3Set` and `DCReflect` follow `Adam/Gr/GrMath.HC`. The former
 passes ten fixed arguments through the HolyC adapter. Transform
 callbacks run through the HolyC stack convention, including callbacks
