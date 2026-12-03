@@ -175,21 +175,31 @@ static void GrUpdateTextFG(const CTextView &view, bool blink)
   }
 }
 
+static inline uint64_t GrLoadPixels(const uint8_t *src)
+{
+  uint64_t pixels;
+  __builtin_memcpy(&pixels,src,sizeof(pixels));
+  return pixels;
+}
+
 static void DCBlotColor8(CDC *dc, const CDC *img)
 {
   size_t len = img->width_internal * img->height;
   const uint8_t *src = img->body;
   uint8_t *dst = dc->body;
-  while (len >= 8) {
-    uint64_t pixels;
-    __builtin_memcpy(&pixels, src, sizeof(pixels));
-    if (pixels != UINT64_MAX)
-      for (unsigned i = 0; i < 8; i++)
-        if (src[i] != TRANSPARENT)
-          dst[i] = src[i];
-    src += 8;
-    dst += 8;
-    len -= 8;
+  // The desktop graphics layer is usually transparent across whole spans.
+  while (len>=32) {
+    if ((GrLoadPixels(src)&GrLoadPixels(src+8)&GrLoadPixels(src+16)&
+         GrLoadPixels(src+24))!=UINT64_MAX) {
+      for (unsigned i=0;i<32;i+=8)
+        if (GrLoadPixels(src+i)!=UINT64_MAX)
+          for (unsigned j=0;j<8;j++)
+            if (src[i+j]!=TRANSPARENT)
+              dst[i+j]=src[i+j];
+    }
+    src+=32;
+    dst+=32;
+    len-=32;
   }
   while (len--) {
     if (*src != TRANSPARENT)
@@ -236,15 +246,22 @@ static void GrUpdateVGAPlanes(const uint8_t *src, uint8_t *cache,
     const unsigned words = left < band_words ? left : band_words;
     uint16_t heads[16]{}, links[4][band_words];
     for (unsigned i = 0; i < words; i++) {
+      const size_t pos = base + i * sizeof(uint64_t);
+      const size_t p1 = pos + plane_bytes;
+      const size_t p2 = p1 + plane_bytes;
+      const size_t p3 = p2 + plane_bytes;
+      if (!((GrLoadPixels(src+pos)^GrLoadPixels(cache+pos))|
+            (GrLoadPixels(src+p1)^GrLoadPixels(cache+p1))|
+            (GrLoadPixels(src+p2)^GrLoadPixels(cache+p2))|
+            (GrLoadPixels(src+p3)^GrLoadPixels(cache+p3))))
+        continue;
       uint64_t pixels[4];
       unsigned dirty = 0;
       for (unsigned p = 0; p < 4; p++) {
-        size_t pos = p * plane_bytes + base + i * sizeof(uint64_t);
-        uint64_t old;
-        __builtin_memcpy(&pixels[p], src + pos, sizeof(old));
-        __builtin_memcpy(&old, cache + pos, sizeof(old));
-        if (pixels[p] != old) {
-          __builtin_memcpy(cache + pos, &pixels[p], sizeof(old));
+        const size_t offset=pos+p*plane_bytes;
+        pixels[p]=GrLoadPixels(src+offset);
+        if (pixels[p]!=GrLoadPixels(cache+offset)) {
+          __builtin_memcpy(cache+offset,&pixels[p],sizeof(uint64_t));
           dirty |= 1U << p;
         }
       }
