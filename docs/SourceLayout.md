@@ -1390,6 +1390,12 @@ The distribution also includes Terry A. Davis's `Demo/Graphics/Palette.HC`
 `make test-palette-demo` checks the grayscale and yellow VGA stages and
 the palette restored by `SettingsPop`.
 
+The DVD includes Terry A. Davis's `Demo/Graphics/Grid.HC` (blob
+`b9e7197e39d41d4abda346aa7710c5c5e09720b2`) and `Demo/Graphics/Lines.HC`
+(blob `003bea3ddc909b567b4efb6d1c6aa58f0b48b411`) at their Demo Index
+paths. The distribution tests check Grid's cursor and snap spacing
+and Lines' drawing, cleanup, and return to the prompt.
+
 `Adam/Gr/GrScrn.cpp` starts the visible-window pass with the window
 manager, as in `Adam/Gr/GrScrn.HC::GrUpdateTasks`. After clearing that
 window, it calls `gr.fp_wall_paper` with the window manager's task.

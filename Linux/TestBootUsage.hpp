@@ -183,6 +183,8 @@ static void PrintBootUsage(const char *program)
             << " --gr-models[-reference] qemu image.iso capture-dir\n"
             << " --pan-text[-reference] qemu image.iso capture-dir\n"
             << " --palette-demo[-reference] qemu image.iso capture-dir\n"
+            << " --grid-demo[-reference] qemu image.iso capture-dir\n"
+            << " --lines-demo[-reference] qemu image.iso capture-dir\n"
             << " --hash-lookup[-reference] qemu image.iso [capture-dir]\n"
             << " --processor-services[-reference] qemu image.iso [capture-dir]\n"
             << " --frame-ptr[-reference] qemu image.iso [capture-dir]\n"
