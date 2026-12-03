@@ -9,8 +9,12 @@ static void VerifyPaletteDemo(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
   test.cmd("WinMax;AutoComplete(0);ms.show=FALSE;");
-  test.cmd("CBGR48 pal_before[16],pal_after[16];GrPaletteGet(pal_before);");
-  test.cmd(R"(ExeFile("::/Demo/Graphics/Palette.HC");)");
+  test.enter_setup("CBGR48 pda[16],pdb[16];");
+  test.enter_setup("GrPaletteGet(pda);");
+  test.enter_setup(R"(Cd("T:/Demo/Graphics");)");
+  test.wait_text("T:/Demo/Graphics>");
+  test.enter_setup(test.reference ? R"(ExeFile("Palette.HC.Z");)"
+                                  : R"(ExeFile("Palette.HC");)");
 
   auto capture = [&](const char *phase, auto match) {
     const auto path = test.dir / (std::string(phase)+".ppm");
@@ -41,7 +45,8 @@ static void VerifyPaletteDemo(CCharacterGraphicsTest &test)
     return false;
   });
   test.key("spc");
-  test.cmd(R"(GrPaletteGet(pal_after);"Palette restored %d\n",!MemCmp(pal_before,pal_after,128);)");
+  test.enter_setup("GrPaletteGet(pdb);");
+  test.enter_setup(R"("Palette restored %d\n",!MemCmp(pda,pdb,128);)");
   test.wait_text("Palette restored 1");
   std::cout << "Palette showed 16 grays, changed white to yellow and restored all 16 colors\n";
 }
