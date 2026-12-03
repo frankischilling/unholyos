@@ -432,6 +432,7 @@ CMP_PROBES := $(addprefix Linux/Fixtures/,CmpProbeRunner.HC CmpProbe.PRJ CmpProb
 GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC Demo/Graphics/Doodle.HC \
 	Demo/Graphics/Symmetry.HC Demo/Graphics/CommonAncestor.HC Demo/Graphics/Shading.HC Demo/Graphics/ScrnCapture.HC Demo/Graphics/BSpline.HC \
 	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC Demo/Graphics/WinZBuf.HC Demo/Graphics/PanText.HC Demo/Graphics/Palette.HC Demo/Graphics/Grid.HC Demo/Graphics/Lines.HC Demo/Graphics/Transform.HC $(addprefix Demo/Lectures/,GraphicsCPULoad.HC MiniGrLib.HC ScrnMemory.HC) $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
+GRAPHICS_DEMOS += Demo/Graphics/Shadow.HC Demo/Graphics/CharAnimation.HC
 DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
 GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC Demo/Games/MassSpring.HC
 APP_FILES := $(addprefix Apps/Logic/,Load.HC Logic.HC Run.HC) $(addprefix Apps/TimeClock/,Load.HC Install.HC TimeClk.HC) \
@@ -605,6 +606,7 @@ BOOT_TEST_HEADERS := Linux/TestWindowDrag.hpp Linux/TestWinZBuf.hpp Linux/TestBo
 	Linux/TestGuestFiles.hpp Linux/TestInputDevices.hpp Linux/TestBootCases.hpp Linux/TestBootUsage.hpp Linux/TestATAPartitions.hpp Linux/TestATAWhole.hpp Linux/TestDskPrt.hpp Linux/TestATAReport.hpp Linux/TestMount.hpp
 BOOT_TEST_HEADERS += Linux/TestHDBoot.hpp Linux/TestHDInstall.hpp Linux/TestMHDInstall.hpp Linux/TestRedSeaFormat.hpp Linux/TestATAWrite.hpp Linux/TestFileDiff.hpp Linux/TestRainDrops.hpp Linux/TestMassSpring.hpp Linux/TestGrModels.hpp Linux/TestRawGraphicsDemos.hpp Adam/AMathODE.hpp
 BOOT_TEST_HEADERS += Linux/TestTransformDemo.hpp
+BOOT_TEST_HEADERS += Linux/TestGraphicsAnimations.hpp
 
 $(BOOT_TEST): Linux/TestBoot.cpp $(BOOT_TEST_HEADERS) Linux/TestReferenceBoot.hpp Kernel/FontStd.cpp Adam/God/GodBible.hpp Adam/Gr/Gr.hpp Adam/Gr/GrGlbls.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
@@ -1917,7 +1919,7 @@ run: $(ISO)
 test-digital-logic: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --digital-logic "$(QEMU)" $(ISO) $(BUILD)/digital-logic
 
-DISTRO_APP_TESTS := test-raindrops test-mass-spring test-window-zbuf test-gr-models test-pan-text test-palette-demo test-grid-demo test-lines-demo test-raw-graphics-demos
+DISTRO_APP_TESTS := test-raindrops test-mass-spring test-window-zbuf test-gr-models test-pan-text test-palette-demo test-grid-demo test-lines-demo test-raw-graphics-demos test-shadow-demo test-char-animation
 .PHONY: $(DISTRO_APP_TESTS)
 $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*
