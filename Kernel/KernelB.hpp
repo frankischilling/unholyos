@@ -167,7 +167,7 @@ extern "C" uintptr_t fp_getstr2, fp_doc_put;
 extern "C" void SysGetStr2HC();
 extern "C" char *SysGetStr2Cpp(int64_t flags);
 void JobCtrlInit(CJobCtrl *ctrl);
-bool JobPost(CJob *job, CTask *task);
+bool JobPost(CJob *job, CTask *task, CTask *master_to_suspend = nullptr);
 bool TaskJobIdle(CTask *task);
 void JobQueDel(CJob *head);
 extern "C" void JobDelCpp(CJob *job);
