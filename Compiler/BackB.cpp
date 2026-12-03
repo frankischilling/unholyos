@@ -55,18 +55,25 @@ void ICMinMax(CCodeOut &out,CICode op)
 
 // RAX holds the bit-field address; RCX holds a variable bit index.
 // The reference uses a 32-bit memory operand for immediate indices below 32.
-void ICBitOps(CCodeOut &out,CICode op,bool immediate,int64_t bit)
+void ICBitOps(CCodeOut &out, CICode op, bool immediate, int64_t bit, bool used)
 {
-  bool locked=op>=IC_LBTS && op<=IC_LBTC;
-  unsigned kind=locked?op-IC_LBTS+1:op-IC_BT;
-  out.Bytes(0x48,0x89,0xC2,0x31,0xC0); // MOV RDX,RAX / XOR EAX,EAX
-  if (locked) out.Bytes(0xF0);
-  if (!immediate || bit>=32) out.Bytes(0x48);
+  bool locked = op >= IC_LBTS && op <= IC_LBTC;
+  unsigned kind = locked ? op - IC_LBTS + 1 : op - IC_BT;
+  unsigned base = 0; // RAX
+  if (used) {
+    out.Bytes(0x48, 0x89, 0xC2, 0x31, 0xC0); // MOV RDX,RAX / XOR EAX,EAX
+    base = 2;
+  }
+  if (locked)
+    out.Bytes(0xF0);
+  if (!immediate || bit >= 32)
+    out.Bytes(0x48);
   if (immediate)
-    out.Bytes(0x0F,0xBA,0x22+(kind<<3),bit); // BT/BTS/BTR/BTC [RDX],imm8
+    out.Bytes(0x0F, 0xBA, 0x20 + (kind << 3) + base, bit);
   else
-    out.Bytes(0x0F,0xA3+(kind<<3),0x0A); // BT/BTS/BTR/BTC [RDX],RCX
-  out.Bytes(0x0F,0x92,0xC0); // SETC AL (return the previous bit)
+    out.Bytes(0x0F, 0xA3 + (kind << 3), 0x08 + base);
+  if (used)
+    out.Bytes(0x0F, 0x92, 0xC0); // SETC AL (return the previous bit)
 }
 
 // The pointer is evaluated after the divisor. A failed DIV must not store
