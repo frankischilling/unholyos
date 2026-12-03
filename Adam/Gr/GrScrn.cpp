@@ -75,7 +75,10 @@ static void GrZoomInScrn()
       MemSet(dst, 0, pad);
       dst += pad;
       for (int64_t repeat = 1; repeat < zoom; repeat++) {
-        MemCpy(dst, line, stride);
+        if (stride==GR_WIDTH/8)
+          __builtin_memcpy(dst,line,GR_WIDTH/8);
+        else
+          MemCpy(dst,line,stride);
         dst += stride;
       }
       src += stride;
