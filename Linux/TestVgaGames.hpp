@@ -93,8 +93,9 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
     wait_input([&] { return ReadPhysical<1>(vm, mouse + offset, 'b')[0] == down; },
                "Symmetry.HC did not receive the mouse button transition");
     const auto previous = ReadPhysical<1>(vm, refresh_count)[0];
-    wait_input([&] { return ReadPhysical<1>(vm, refresh_count)[0] != previous; },
-               "Symmetry.HC did not refresh after the mouse button transition");
+    // The first completion may belong to a refresh that began before the click.
+    wait_input([&] { return ReadPhysical<1>(vm, refresh_count)[0] - previous >= 2; },
+               "Symmetry.HC did not finish the next window manager input cycle");
   };
   enum class Stage
   {

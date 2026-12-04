@@ -767,18 +767,6 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
       << "PullDownMenu.HC selected commands by mouse and keyboard and exited\n";
 
   vm.ResetDeadline(30s);
-  type_cmd("DocClear(,1);");
-  type_cmd("MsSet(320,240);ms.show=FALSE;");
-  type_cmd("Seed(12345);0xCA11;");
-  wait_text("ans=0x0000CA11");
-  const auto tree_window = ReadPhysical<4>(vm, left + win_left);
-  const auto tree_draw = ReadPhysical<1>(vm, left + offsetof(CTask,draw_it))[0];
-  type_cmd(R"(ExeFile("::/Demo/Graphics/CommonAncestor.HC");)");
-  wait_text("PRESS A KEY", false, 1, 60, std::string_view::npos, 500);
-  Bytes tree(640 * 480), panned(tree.size());
-  Check(shape_pixels(tree) > 800, "CommonAncestor.HC did not draw the tree");
-
-  constexpr uint64_t scroll_x = 0x100, scroll_y = 0x108, scroll_z = 0x110;
   const auto refresh_flags = guest_state("sys_semas", left) +
                              SEMA_REFRESH_IN_PROGRESS * sizeof(CSema);
   auto sample_outside_refresh = [&](const auto &read, const char *name) {
@@ -799,6 +787,20 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
                              " outside a refresh after " + std::to_string(completed) +
                              " completed window updates");
   };
+  // DrawCtrls temporarily expands the window to paint its border controls.
+  auto window_bounds = [&] { return ReadPhysical<4>(vm, left + win_left); };
+  type_cmd("DocClear(,1);");
+  type_cmd("MsSet(320,240);ms.show=FALSE;");
+  type_cmd("Seed(12345);0xCA11;");
+  wait_text("ans=0x0000CA11");
+  const auto tree_window = sample_outside_refresh(window_bounds, "the tree's starting window");
+  const auto tree_draw = ReadPhysical<1>(vm, left + offsetof(CTask,draw_it))[0];
+  type_cmd(R"(ExeFile("::/Demo/Graphics/CommonAncestor.HC");)");
+  wait_text("PRESS A KEY", false, 1, 60, std::string_view::npos, 500);
+  Bytes tree(640 * 480), panned(tree.size());
+  Check(shape_pixels(tree) > 800, "CommonAncestor.HC did not draw the tree");
+
+  constexpr uint64_t scroll_x = 0x100, scroll_y = 0x108, scroll_z = 0x110;
   constexpr uint64_t mouse_lb = 160;
   auto wait_button = [&](bool down) {
     for (unsigned i = 0; i < 100; ++i) {
@@ -872,7 +874,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   // A blank frame or a previously printed prompt alone is not completion.
   type_cmd("54321;");
   wait_text("ans=0x0000D431=54321");
-  const auto restored_window = ReadPhysical<4>(vm, left + win_left);
+  const auto restored_window = sample_outside_refresh(window_bounds, "the tree's restored window");
   if (restored_window != tree_window) {
     std::ostringstream message;
     message << "CommonAncestor.HC window bounds (expected, restored)";
@@ -885,7 +887,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   std::cout << "CommonAncestor.HC panned, reset the tree, and returned to the prompt\n";
 
   vm.ResetDeadline(40s);
-  const auto shading_window = ReadPhysical<4>(vm, left + win_left);
+  const auto shading_window = sample_outside_refresh(window_bounds, "the sphere's starting window");
   type_cmd("DocClear(,1);");
   int64_t view_x = 320, view_y = 240;
   set_pointer(view_x, view_y);
@@ -947,7 +949,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_text("T:/Home>");
   type_cmd("54322;");
   wait_text("ans=0x0000D432=54322");
-  Check(ReadPhysical<4>(vm, left + win_left) == shading_window,
+  Check(sample_outside_refresh(window_bounds, "the sphere's restored window") == shading_window,
         "Shading.HC did not restore the terminal geometry");
   std::cout << "Shading.HC drew the sphere and accepted a view-angle drag\n";
 
