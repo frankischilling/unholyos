@@ -1349,8 +1349,19 @@ clipping, underline, selection, inverse video, and blink against the
 stock screen coordinates.
 
 `Adam/Gr/GrScrn.cpp::DCBlotColor8` draws the graphics canvas over the
-text layer, as in `Adam/Gr/GrScrn.HC`. It blends eight bytes at a time
-and keeps the underlying pixel at each `TRANSPARENT` byte.
+text layer, as in `Adam/Gr/GrScrn.HC`. It skips fully transparent
+32-byte spans and copies spans of ordinary palette indices as four
+words. In mixed spans, the blend preserves the underlying pixel at each
+`TRANSPARENT` byte and copies every other byte unchanged.
+
+The distribution includes Terry A. Davis's unmodified
+`Demo/Graphics/NetOfDots.HC` from the pinned reference (blob
+`0a8e028fdd55882c6eccb1fbdf3f37e4c22cadff`). The original Demo Index
+opens this example of drawing into the persistent graphics canvas.
+`make test-net-of-dots` checks the complete canvas against the stock
+DVD capture, verifies the red pixels on VGA, and checks that a keypress
+clears the canvas. It also checks the composited bytes for all 256
+possible pixel values.
 
 `DCBlotColor4` in `Adam/Gr/GrAsm.asm` caches eight indexed pixels at a
 time and packs their low four bits into VGA planes, following
