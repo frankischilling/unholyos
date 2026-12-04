@@ -5825,6 +5825,12 @@ dimensions, and the `CDocSettings` offsets. The probe reports
 an open editor, checks that the suffix lands six rows below the
 prefix, and verifies the saved page break after Escape.
 
+`DocWindowKeyProbe.HC` checks the Ctrl+B and Ctrl+D descriptions,
+the Shift variants, and the border and dimensions of the document's
+window. It reports `Window Keys 1F` when all checks pass. QEMU also
+toggles the editor border twice, opens File Manager with Ctrl+D,
+and saves an edit after Escape restores the editor.
+
 ```sh
 make -j8 test-doc-plain-toggle
 make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-doc-plain-toggle

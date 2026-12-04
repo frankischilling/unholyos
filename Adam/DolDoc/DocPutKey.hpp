@@ -2,7 +2,8 @@
 
 #include "DolDoc.hpp"
 
-inline constexpr int64_t CH_CTRLA = 1, CH_CTRLC = 3, CH_CTRLF = 6, CH_CTRLG = 7,
+inline constexpr int64_t CH_CTRLA = 1, CH_CTRLB = 2, CH_CTRLC = 3, CH_CTRLD = 4,
+                         CH_CTRLF = 6, CH_CTRLG = 7,
                          CH_CTRLI = 9, CH_CTRLK = 11, CH_CTRLL = 12,
                          CH_CTRLM = 13, CH_CTRLO = 15, CH_CTRLP = 16, CH_CTRLR = 18,
                          CH_CTRLS = 19, CH_CTRLT = 20, CH_CTRLU = 21,

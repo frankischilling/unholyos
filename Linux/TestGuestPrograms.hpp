@@ -1821,6 +1821,43 @@ inline void CCharacterGraphicsTest::RunPrograms()
         key("esc");
         wait_text("Page edit 1");
       }
+      if (std::string_view(probe.name) == "doc-window-keys" && output == probe.expected) {
+        cmd("DocWindowKeyAddrs;");
+        const auto [flags, put, display] = addresses("WINKEYPTR ", {4, 8, 8});
+        const auto border_hidden = [&] {
+          return bool(ReadPhysical<1>(vm, flags, 'w')[0] & DISPLAYF_NO_BORDER);
+        };
+        cmd("DocWindowKeyOpen;");
+        wait_text("Window key document");
+        const auto editor = ReadPhysical<1>(vm, display)[0];
+        Check(editor && ReadPhysical<1>(vm, put)[0] == editor,
+              "Editor did not own the current document");
+        const auto hidden = border_hidden();
+        key("ctrl-b");
+        wait([&](const Cells &) { return border_hidden() != hidden; },
+             "Ctrl+B did not toggle the editor border");
+        snapshot("editor-border-toggled");
+        key("ctrl-b");
+        wait([&](const Cells &) { return border_hidden() == hidden; },
+             "Second Ctrl+B did not restore the editor border");
+        key("ctrl-d");
+        wait_text("File Manager");
+        const auto manager = ReadPhysical<1>(vm, display)[0];
+        Check(manager && manager != editor && ReadPhysical<1>(vm, put)[0] == manager,
+              "Ctrl+D did not switch the editor to the file manager");
+        snapshot("editor-file-manager");
+        key("esc");
+        wait([&](const Cells &cells) {
+          return visible(cells).find("Window key document") != std::string::npos &&
+                 ReadPhysical<1>(vm, display)[0] == editor &&
+                 ReadPhysical<1>(vm, put)[0] == editor;
+        }, "Escape did not restore the editor document");
+        key("end");
+        key("z");
+        wait_text("Window key documentz");
+        key("esc");
+        wait_text("Window edit 1");
+      }
     }
     if (!failures.empty())
       throw std::runtime_error(failures);
