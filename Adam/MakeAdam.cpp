@@ -306,6 +306,24 @@ bool MakeAdam()
     return fail(sprite_mesh);
   if (!GrInitStart(table))
     return fail(graphics_init);
+  constexpr const char *graphics_end="/Adam/Gr/GrEnd.HC";
+  auto *keys=reinterpret_cast<CKeyDevGlbls *>(CmpSysExport("keydev"));
+  if (!keys || !keys->fp_ctrl_alt_cbs)
+    return fail(graphics_end);
+  auto &zoom_cb=keys->fp_ctrl_alt_cbs['Z'-'A'];
+  auto &clip_cb=keys->fp_ctrl_alt_cbs['S'-'A'];
+  const auto old_zoom_cb=zoom_cb,old_clip_cb=clip_cb;
+  auto shortcut=[&](const char *name,uintptr_t entry) {
+    auto *fun=reinterpret_cast<const CHashFun *>(HashSingleTableFind(name,table,HTT_FUN));
+    return fun && entry && reinterpret_cast<uintptr_t>(fun->exe_addr)==entry;
+  };
+  if (!AdamSourceLoad(graphics_end,&retained_code) ||
+      !shortcut("CtrlAltZ",zoom_cb) || !shortcut("CtrlAltS",clip_cb)) {
+    // The descriptions and IRQ modes of the two registrations match GrEnd.cpp.
+    zoom_cb=old_zoom_cb;
+    clip_cb=old_clip_cb;
+    return fail(graphics_end);
+  }
   MeshClipBind(vertices,triangles);
   gr_point_offsets={
       reinterpret_cast<const int64_t *>(AdamGraphicsGlobal(table,"gr_x_offsets")->data_addr),
