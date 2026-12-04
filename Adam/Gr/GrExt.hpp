@@ -64,8 +64,8 @@ extern "C" uint64_t DCSymmetry3SetCpp(CDC *dc, int64_t x1, int64_t y1,
                                       int64_t z3);
 extern "C" int64_t GrPeek0Cpp(CDC *dc, int64_t x, int64_t y);
 extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img);
-uint8_t *GrBitMap4ToBitMap8(uint8_t *dst,const uint8_t *src,int64_t src_size,
-                            int64_t bkcolor);
+extern "C" uint8_t *GrBitMap4ToBitMap8(uint8_t *dst,const uint8_t *src,int64_t src_size,
+                                       int64_t bkcolor);
 extern "C" CDC *DCScrnCaptureCpp(uint8_t include_zoom,CTask *task);
 extern "C" CDC *DCCopyCpp(CDC *dc, CTask *task);
 extern "C" CDC *DCDiffCpp(CDC *base, CDC *update);

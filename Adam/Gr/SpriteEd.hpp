@@ -11,10 +11,10 @@ constexpr int64_t SPED_SEL_UNSEL_ALL = 0, SPED_SEL = 2, SPED_SEL_RECTS = 3,
                   SPED_SHIFT_SUB_ORIGIN = 11, SPED_TEXT_ED = 12,
                   SPED_INS_CLIP = 13, SPED_MAIN_MENU = 14, SPED_EXIT = 15;
 
-CSprite *SpriteSetSettings(CDC *dc, CSprite *head, int64_t elem_num,
-                           int64_t x = 0, int64_t y = 0,
-                           uint32_t *_color = nullptr, int64_t *_xx = nullptr,
-                           int64_t *_yy = nullptr);
+extern "C" CSprite *SpriteSetSettings(CDC *dc, CSprite *head, int64_t elem_num,
+                                      int64_t x = 0, int64_t y = 0,
+                                      uint32_t *_color = nullptr, int64_t *_thick = nullptr,
+                                      int64_t *_xx = nullptr, int64_t *_yy = nullptr);
 void SpriteQueClear(CSprite *head);
 void SpriteQueDel(CSprite *head);
 CSprite *SpriteElemAlloc(size_t size);

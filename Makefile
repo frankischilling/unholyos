@@ -19,7 +19,7 @@ ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KU
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
 	$(KERNEL_MEM_ASM) $(KERNEL_SERIAL_ASM) Adam/Opt/Boot/DskISORedSea.asm \
 	Adam/Opt/Boot/BootHDIns.asm Adam/Opt/Boot/BootMHDIns.asm Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm HomeSys.asm \
-	Adam/Gr/GrMath.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm Adam/Opt/Utils/LinkChk.asm Adam/Opt/Utils/Find.asm Adam/Opt/Utils/DocUtils.asm Adam/Opt/Utils/StrUtils.asm Adam/Opt/Utils/FileBMP.asm Adam/Opt/Utils/Diff.asm Adam/Opt/Utils/Merge.asm Adam/AMathODE.asm
+	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm Adam/Opt/Utils/LinkChk.asm Adam/Opt/Utils/Find.asm Adam/Opt/Utils/DocUtils.asm Adam/Opt/Utils/StrUtils.asm Adam/Opt/Utils/FileBMP.asm Adam/Opt/Utils/Diff.asm Adam/Opt/Utils/Merge.asm Adam/AMathODE.asm
 CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp Kernel/KDbg.cpp Kernel/MultiProc.cpp Kernel/Display.cpp Kernel/FontStd.cpp Kernel/FontCyrillic.cpp Kernel/SerialDev/Serial.cpp \
 	Kernel/KTask.cpp Kernel/Sched.cpp Kernel/KHashA.cpp Kernel/KHashB.cpp Kernel/KLoad.cpp Kernel/KLoadExports.cpp Kernel/KMathB.cpp Kernel/StrA.cpp \
 	Kernel/KDataTypes.cpp Kernel/KDate.cpp Kernel/KExcept.cpp Kernel/KExts.cpp Kernel/QSort.cpp \
@@ -28,7 +28,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Kernel/PCIBIOS.cpp $(KERNEL_MEM_SRC) $(KERNEL_BLKDEV_SRC) Kernel/Compress.cpp \
 	Adam/ADefine.cpp Adam/AMouse.cpp Adam/ADbg.cpp Adam/ARegistry.cpp Adam/InsReg.cpp Adam/Host.cpp Adam/Training.cpp Adam/InFile.cpp Adam/ASnd.cpp Adam/Snd/SndMath.cpp Adam/Snd/SndFile.cpp Adam/God/GodExt.cpp Adam/God/GodBible.cpp Adam/God/HolySpirit.cpp Adam/God/GodSong.cpp Adam/God/GodDoodle.cpp Adam/AHash.cpp Adam/TaskSettings.cpp Adam/CPURep.cpp Adam/DevInfo.cpp Adam/AutoComplete/ACTask.cpp Adam/AutoComplete/ACInit.cpp Adam/AutoComplete/ACFill.cpp Adam/Ctrls/CtrlsA.cpp Adam/Ctrls/CtrlsBttn.cpp Adam/Menu.cpp Adam/Win.cpp Adam/WinMgr.cpp Adam/WallPaper.cpp Adam/Gr/GrGlbls.cpp Adam/Gr/GrPalette.cpp Adam/Gr/GrDC.cpp Adam/Gr/GrInitB.cpp Adam/Gr/GrMath.cpp \
 	Adam/AMathODE.cpp Adam/AutoComplete/ACDictGen.cpp Adam/Gr/GrBitMap.cpp Adam/Gr/GrPrimatives.cpp Adam/Gr/GrComposites.cpp Adam/Gr/GrScrn.cpp Adam/Gr/GrEnd.cpp Adam/Gr/GrTextBase.cpp \
-	Adam/Gr/GrInitA.cpp Adam/Gr/SpriteNew.cpp Adam/Gr/GrSpritePlot.cpp Adam/Gr/SpriteCode.cpp Adam/Gr/ScrnCast.cpp \
+	Adam/Gr/SpriteNew.cpp Adam/Gr/GrSpritePlot.cpp Adam/Gr/SpriteCode.cpp Adam/Gr/ScrnCast.cpp \
 	Adam/DolDoc/DocNew.cpp Adam/DolDoc/DocDblBuf.cpp Adam/DolDoc/DocHighlight.cpp Adam/DolDoc/DocRecalc.cpp Adam/DolDoc/DocRecalcLib.cpp \
 	Adam/DolDoc/DocPlain.cpp Adam/DolDoc/DocBin.cpp Adam/DolDoc/DocPutS.cpp Adam/DolDoc/DocFile.cpp Adam/DolDoc/DocClipBoard.cpp Adam/DolDoc/DocTree.cpp \
 	Adam/DolDoc/DocChar.cpp Adam/DolDoc/DocPutKey.cpp Adam/DolDoc/DocRun.cpp Adam/DolDoc/DocMacro.cpp Adam/DolDoc/DocInit.cpp Adam/DolDoc/MakeDoc.cpp \
@@ -44,7 +44,7 @@ COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compi
 	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp Compiler/ODERecords.cpp \
 	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
 	Adam/Gr/SpriteMain.cpp Adam/Gr/SpriteBitMap.cpp Adam/Gr/SpriteMesh.cpp Adam/Gr/SpriteSideBar.cpp Adam/ABlkDev/FileMgr.cpp Adam/DolDoc/DocGetStr.cpp Adam/DolDoc/DocPopUpGet.cpp Adam/DolDoc/DocWidgetWiz.cpp Adam/MakeAdam.cpp
-COMPILER_CXX_SRC += Adam/DolDoc/DocHex.cpp Adam/DolDoc/DocPutSExtras.cpp Adam/Opt/Utils/FindWiz.cpp
+COMPILER_CXX_SRC += Adam/DolDoc/DocHex.cpp Adam/DolDoc/DocPutSExtras.cpp Adam/Opt/Utils/FindWiz.cpp Adam/Gr/GrInitA.cpp
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o)
 CXX_OBJ := $(CXX_SRC:%.cpp=$(BUILD)/%.o)
 TEST_STARTUP_OBJ := $(BUILD)/Linux/KernelTest/Kernel/KMain.o $(BUILD)/Linux/KernelTest/StartOS.o
@@ -214,6 +214,7 @@ ADAM_TASK_AOT_PROBE := Linux/Fixtures/AdamTaskAOTProbe.HC
 ADAM_TASK_TEST_ISO := $(BUILD)/adam-task-test.iso
 ADAM_TASK_AOT_TEST_ISO := $(BUILD)/adam-task-aot-test.iso
 ADAM_STARTUP_PROBES := Linux/Fixtures/AdamStartupProbe.HC Linux/Fixtures/AdamTaskStartProbe.HC Linux/Fixtures/AdamWindowProbe.HC Linux/Fixtures/AdamAutoCompleteProbe.HC Linux/Fixtures/AdamDocHexProbe.HC Linux/Fixtures/AdamEdSpriteProbe.HC Linux/Fixtures/AdamTrainingProbe.HC Linux/Fixtures/AdamODEStartupProbe.HC
+ADAM_STARTUP_PROBES += Linux/Fixtures/AdamGraphicsStartupProbe.HC
 DEV_INFO_TEST_ISO := $(BUILD)/dev-info-test.iso
 DEV_INFO_PROBES := $(addprefix Linux/Fixtures/,DevInfoProbe.HC DevInfoSource.HC PCIBIOSProbe.HC PCIBIOSBuild.HC)
 CPU_REP_TEST_ISO := $(BUILD)/cpu-rep-test.iso
@@ -401,7 +402,7 @@ STARTUP_FIXTURE := Linux/Fixtures/StartOS.HC.Z
 STARTUP_DOC := Doc/Start.DD
 PCI_DEV_FILE := Misc/PCIDevices.DD
 COMPILER_RESOURCE := Compiler/OpCodes.DD
-ADAM_STARTUP_SOURCES := Adam/AExts.HC Adam/AMath.HC Adam/Training.HC Adam/AMem.HC Adam/TaskRep.HC Adam/AMathODE.HC
+ADAM_STARTUP_SOURCES := Adam/AExts.HC Adam/AMath.HC Adam/Training.HC Adam/AMem.HC Adam/TaskRep.HC Adam/AMathODE.HC Adam/Gr/GrInitA.HC Adam/Gr/Gr.HH Adam/Gr/GrExt.HC
 COMPILER_ISO_ARGS := --file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) \
 	--file-at Compiler/Compiler.BIN $(COMPILER_MODULE) \
 	$(foreach source,$(ADAM_STARTUP_SOURCES),--file-at $(source) $(source)) \

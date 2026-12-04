@@ -757,7 +757,7 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
     CSpriteXY org;
     uint32_t color;
     auto *insert_pt = SpriteSetSettings(dc, head, cur_elem_num, xx, yy, &color,
-                                        &org.x, &org.y);
+                                        nullptr, &org.x, &org.y);
     org.x += xx;
     org.y += yy;
     kernel.DCFill(nullptr, TRANSPARENT);
@@ -775,7 +775,7 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
       if (doc_ce->base.tag)
         xx += StrLen(doc_ce->base.tag) * FONT_WIDTH;
       insert_pt = SpriteSetSettings(dc, head, cur_elem_num, xx, yy, &color,
-                                    &org.x, &org.y);
+                                    nullptr, &org.x, &org.y);
       org.x += xx;
       org.y += yy;
       SpriteEdUpdateCpp(doc, doc_ce, head);

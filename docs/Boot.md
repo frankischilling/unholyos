@@ -5184,11 +5184,12 @@ graphical activation of the interactive Kill links.
 ## Adam startup source ownership
 
 The standard DVD contains Terry A. Davis's original `AExts.HC`,
-`AMath.HC`, `Training.HC`, `AMem.HC`, `TaskRep.HC` and `AMathODE.HC`.
-The native boot bridge compiles
-them in reference order before desktop initialization. Host boot
+`AMath.HC`, `Training.HC`, `AMem.HC`, `TaskRep.HC` and `AMathODE.HC`,
+followed by `Gr/GrInitA.HC`, `Gr/Gr.HH` and `Gr/GrExt.HC` from the
+start of `Gr/MakeGr.HC`. The native boot bridge compiles these files
+in reference order before desktop initialization. Host boot
 inspection checks the compiler classes, accounts for the live metadata
-and machine-code allocations, and verifies the source links for all 62
+and machine-code allocations, and verifies the source links for all 63
 original function definitions. It also checks that the forward
 declarations are present in the shared Adam namespace and that the
 `winmgr` declaration aliases the same global as the native header.
@@ -5203,6 +5204,11 @@ stock startup test selects a tip from the unchanged `Tips.DD`.
 `ode_alloced_factor`. The compiler failure test changes that variable to
 an integer on a temporary DVD and checks that the late type mismatch
 discards the source namespace and all of its allocations.
+
+`AdamGraphicsStartupProbe.HC` checks the source links of `GrInit1` and
+`CSprite`, the packed layout, and the two 30-entry sprite lists. The
+probe also calls `GrBitMap4ToBitMap8`, `SpriteQue2Sprite` and the full
+nine-argument `SpriteSetSettings` signature through the inherited declarations.
 
 `AdamStartupProbe.HC` runs in a normal terminal without including those
 files again. It checks inherited source functions, task heap accounting,

@@ -10,12 +10,12 @@ extern "C" void RegOneTimePopUpCpp(int64_t flag_num, const char *msg);
 extern "C" void SpriteDCRst(CDC *dc);
 extern "C" decltype(DCSymmetry3SetCpp) SpriteDCSymmetry3Set;
 
-CSprite *SpriteSetSettings(CDC *dc, CSprite *head, int64_t elem_num, int64_t x,
-                           int64_t y, uint32_t *_color, int64_t *_xx,
-                           int64_t *_yy)
+extern "C" CSprite *SpriteSetSettings(CDC *dc, CSprite *head, int64_t elem_num,
+                                      int64_t x, int64_t y, uint32_t *_color,
+                                      int64_t *_thick, int64_t *_xx, int64_t *_yy)
 {
   auto *res = head->next;
-  int64_t xx = 0, yy = 0;
+  int64_t thick = 1, xx = 0, yy = 0;
   uint32_t color = BLACK;
   if (dc)
     SpriteDCRst(dc);
@@ -33,8 +33,9 @@ CSprite *SpriteSetSettings(CDC *dc, CSprite *head, int64_t elem_num, int64_t x,
         dc->color = std::bit_cast<CColorROPU32>(color);
       break;
     case SPT_THICK:
+      thick = res->t.thick;
       if (dc)
-        dc->thick = res->t.thick;
+        dc->thick = thick;
       break;
     case SPT_SHIFT:
       xx += res->p.x1;
@@ -54,6 +55,8 @@ CSprite *SpriteSetSettings(CDC *dc, CSprite *head, int64_t elem_num, int64_t x,
   }
   if (_color)
     *_color = color;
+  if (_thick)
+    *_thick = thick;
   if (_xx)
     *_xx = xx;
   if (_yy)

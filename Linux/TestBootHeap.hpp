@@ -477,6 +477,11 @@ public:
     for (std::sregex_iterator it(ode.begin(), ode.end(), define), end;
          it != end; ++it)
       ode_defines.emplace((*it)[1].str(), (*it)[2].str());
+    const auto sprites = ReadText("Adam/Gr/Gr.HH");
+    const std::regex sprite_define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+(\w+))");
+    for (std::sregex_iterator it(sprites.begin(), sprites.end(), sprite_define), end;
+         it != end; ++it)
+      sprite_defines.emplace((*it)[1].str(), (*it)[2].str());
     VerifyTable(table, classes, false);
     VerifyTable(classes, kernel, true);
     const auto aexts = ReadText("Adam/AExts.HC");
@@ -512,10 +517,18 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 62, "Missing original Adam startup functions");
+    Check(sources.size() == 63, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
-              startup_defines.size() == 10 + ode_defines.size(),
+              startup_defines.size() == 10 + ode_defines.size() + sprite_defines.size(),
           "Missing Adam startup data or defines");
+    Check(sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
+              sprite_list_callers.size() == 2 &&
+              std::all_of(sprite_list_callers.begin(), sprite_list_callers.end(),
+                          [&](auto pc) { return Contains(sprite_init, pc, 1); }),
+          "Missing original sprite classes, defines or list source links");
+    for (const auto &name : graphics_declarations)
+      Check(graphics_bound.contains(name) || adam_runtime.contains(name),
+            "A declaration from Adam/Gr/GrExt.HC is unbound");
     Check(home_functions.size() == 2 && home_functions == home_exports,
           "Adam startup hooks did not bind to their native exports");
     std::cout << "Verified Adam source functions " << sources.size()
@@ -538,6 +551,12 @@ private:
   const CTestHeap *heaps[2];
   std::array<uint64_t, 2> used{};
   std::map<std::string, std::string> ode_defines;
+  std::map<std::string, std::string> sprite_defines;
+  std::set<std::string> sprite_classes, graphics_bound;
+  const std::set<std::string> graphics_declarations{
+      "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
+  std::set<uint64_t> sprite_list_callers;
+  std::pair<uint64_t, uint64_t> sprite_init{};
   bool ode_factor = false, ode_help = false;
   std::map<uint64_t, uint64_t> allocations;
   std::map<uint64_t, Bytes> snapshots;
@@ -747,12 +766,13 @@ private:
         {"ODEMPTask", "AMathODE"}, {"ODEMPWake", "AMathODE"}, {"ODEMPSleep", "AMathODE"},
         {"ODECallMPDerivative", "AMathODE"}, {"ODECallDerivative", "AMathODE"},
         {"ODEOneStep", "AMathODE"}, {"ODERK4OneStep", "AMathODE"},
-        {"ODECashKarp", "AMathODE"}, {"ODERK5OneStep", "AMathODE"}, {"ODEsUpdate", "AMathODE"}};
+        {"ODECashKarp", "AMathODE"}, {"ODERK5OneStep", "AMathODE"}, {"ODEsUpdate", "AMathODE"},
+        {"GrInit1", "Gr/GrInitA"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
     const auto link = ReadGuestName(vm, fun[3]);
-    bool is_public = name != "TaskRepTask" &&
+    bool is_public = name != "TaskRepTask" && name != "GrInit1" &&
         (it->second != "Training" || name == "KeyMap" || name == "TipOfDay");
     if (it->second == "AMathODE")
       is_public = name == "ODENew" || name == "ODEPause" || name == "ODEDel" ||
@@ -780,6 +800,8 @@ private:
     const uint64_t first = address(0), end = address(lines);
     Check(first == fun[19] && end > first && end - first <= code_size,
           "Adam source line table has the wrong code extent");
+    if (name == "GrInit1")
+      sprite_init = {first, end};
     for (uint64_t i = 0; i < lines; i++) {
       const auto addr = address(i);
       Check(!addr || (addr >= first && addr < end),
@@ -797,9 +819,13 @@ private:
     const auto list = std::find_if(std::begin(adam_startup_lists), std::end(adam_startup_lists),
                                    [&](const auto &item) { return item.name == name; });
     if (list != std::end(adam_startup_lists)) {
+      const auto link = ReadGuestName(vm, def[3]);
+      const bool sprite = name.starts_with("ST_SPRITE_ELEM_");
       Check(uint32_t(def[2]) == 4 && def[10] == list->count && !def[4] &&
-                ReadGuestName(vm, def[3]) == "AD:0x0",
+                (sprite ? link.starts_with("AD:0x") : link == "AD:0x0"),
             ("Invalid Adam startup list " + name).c_str());
+      if (sprite)
+        sprite_list_callers.insert(std::stoull(link.substr(5), nullptr, 16));
       Allocation(def[8], 1, list->data.size());
       Allocation(def[9], 1, list->count * sizeof(uint64_t));
       const auto literal = Read<1>(def[9])[0];
@@ -824,6 +850,14 @@ private:
                 link.find("/Adam/AMathODE.HC,") != std::string::npos &&
                 value == it->second,
             ("Invalid ODE coefficient " + name).c_str());
+      return;
+    }
+    if (auto it = sprite_defines.find(name); it != sprite_defines.end()) {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
+                !def[9] && idx == "Sprites/Binary" && link.starts_with("FL:") &&
+                link.find("/Adam/Gr/Gr.HH,") != std::string::npos &&
+                value.substr(0, value.find_first_of(" \t")) == it->second,
+            ("Invalid sprite define " + name).c_str());
       return;
     }
     if (name == "ST_BIBLE_LINES") {
@@ -854,7 +888,6 @@ private:
           const auto entry = Read<3>(address);
           const auto type = uint32_t(entry[2]) & 0x1FFFF;
           if (type == 0x10 || type == 0x20) {
-            Check(classes, "Adam source table unexpectedly owns a class");
             Allocation(address, 0, 5 * 128);
             const auto cls = Read<16>(address);
             String(cls[1]);
@@ -862,6 +895,14 @@ private:
             String(cls[4]);
             String(cls[6]);
             Check(!cls[5] && !cls[7], "Unexpected Adam class relocation metadata");
+            if (!classes) {
+              const auto name = ReadGuestName(vm, cls[1]);
+              const auto link = ReadGuestName(vm, cls[3]);
+              Check(sprite_classes.insert(name).second && link.starts_with("FL:") &&
+                        link.find("/Adam/Gr/Gr.HH,") != std::string::npos &&
+                        bool(cls[2] & HTF_PUBLIC) == name.starts_with("CSprite"),
+                    ("Invalid original sprite class " + name).c_str());
+            }
             Members(cls[11], 0);
           } else if (type == 0x40) {
             Check(!classes, "Typed function in the wrong Adam table");
@@ -883,7 +924,13 @@ private:
                     "Invalid typed HomeSys startup hook");
             } else if (fun[3]) {
               const auto link = ReadGuestName(vm, fun[3]);
-              if (link.find("/Adam/AExts.HC,") == std::string::npos)
+              if (link.find("/Adam/Gr/GrExt.HC,") != std::string::npos) {
+                Check(link.starts_with("FL:") && !fun[5] && fun[19] &&
+                          !(fun[2] & HTF_UNRESOLVED) &&
+                          (uint16_t(fun[10] >> 48) & FF__EXTERN) &&
+                          graphics_declarations.contains(name) && graphics_bound.insert(name).second,
+                      ("Invalid graphics binding " + name).c_str());
+              } else if (link.find("/Adam/AExts.HC,") == std::string::npos)
                 SourceFunction(name, fun);
               else {
                 const auto flags = uint16_t(fun[10] >> 48);

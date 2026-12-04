@@ -260,6 +260,7 @@ void SpriteInterpolateHC();
 void SpriteElemSizeHC(),SpriteElem2SummaryHC(),Sprite2CodeHC();
 void DC2SpriteHC(),DCExtHC(),DCDiffHC(),DocGRHC();
 void GrBlot3HC(),DCSymmetry3SetHC(),DCReflectHC();
+void GrBitMap4ToBitMap8HC();
 void GrHLineHC(),GrVLineHC(),GrFillTri0HC(),GrFillPoly3HC(),GrRect3HC();
 void Gr3MeshHC();
 void GrBorderHC(),GrArrow3HC(),GrPutCharHC(),GrPrintHC(),PressAKeyHC();
@@ -1092,6 +1093,7 @@ bool LoadKernel(CTask &task)
       {"SpriteElem2Summary", reinterpret_cast<uintptr_t>(SpriteElem2SummaryHC)},
       {"Sprite2Code", reinterpret_cast<uintptr_t>(Sprite2CodeHC)},
       {"GrBlot3", reinterpret_cast<uintptr_t>(GrBlot3HC)},
+      {"GrBitMap4ToBitMap8", reinterpret_cast<uintptr_t>(GrBitMap4ToBitMap8HC)},
       {"GrHLine", reinterpret_cast<uintptr_t>(GrHLineHC)},
       {"GrVLine", reinterpret_cast<uintptr_t>(GrVLineHC)},
       {"GrFillTri0", reinterpret_cast<uintptr_t>(GrFillTri0HC)},

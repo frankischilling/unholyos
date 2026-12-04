@@ -19,7 +19,8 @@ static void AdamSourceDel(CHashTable *table, CHashTable *kernel)
                member = member->next)
             if (member->flags & MLF_STATIC)
               Free(member->static_data);
-        }
+        } else if (entry->type & HTT_DEFINE_STR)
+          Free(reinterpret_cast<CHashDefineStr *>(entry)->sub_idx);
     HashTableDelCpp(table);
     table = next;
   }
@@ -60,8 +61,10 @@ bool MakeAdam()
   };
 
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
+  constexpr const char *sprite_source = "/Adam/Gr/GrInitA.HC";
   const char *files[]{"/Adam/AExts.HC", "/Adam/AMath.HC", "/Adam/Training.HC",
-                      "/Adam/AMem.HC", "/Adam/TaskRep.HC", ode_source};
+                      "/Adam/AMem.HC", "/Adam/TaskRep.HC", ode_source,
+                      sprite_source, "/Adam/Gr/Gr.HH", "/Adam/Gr/GrExt.HC"};
   for (const char *file : files) {
     SerialPutS("UnholyOS: loading Adam source ");
     SerialPutS(file);
@@ -84,6 +87,8 @@ bool MakeAdam()
     if (!result.okay || result.exception)
       return fail(file);
   }
+  if (!GrInitListsReady(table))
+    return fail(sprite_source);
 
   auto *factor = reinterpret_cast<CHashGlblVar *>(
       HashSingleTableFind("ode_alloced_factor", table, HTT_GLBL_VAR));

@@ -50,10 +50,6 @@ bool StartOS()
 #ifdef UNHOLYOS_BOOT_TESTS
   BootKernelCfgReport();
 #endif
-  if (!GrInit1()) {
-    SerialPutS("UnholyOS: Could not load sprite definitions\r\n");
-    return false;
-  }
   if (!GrInit2()) {
     SerialPutS("UnholyOS: Could not allocate graphics device contexts\r\n");
     return false;
