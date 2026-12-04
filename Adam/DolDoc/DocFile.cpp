@@ -105,9 +105,10 @@ static bool PlainEntry(const CDocEntryBase &entry)
          !(entry.type & DOCG_BL_IV_UL);
 }
 
-static void SaveDoc(CDocOut &out, const CDoc &doc)
+static size_t SaveDoc(CDocOut &out, const CDoc &doc)
 {
   const auto &head = doc.head;
+  size_t page_break_extra=0;
   bool escape_dollars =
       !(doc.flags & DOCG_PLAIN) || (doc.flags & DOCF_DBL_DOLLARS);
   for (auto *entry = head.next; entry != &head; entry = entry->next) {
@@ -138,11 +139,15 @@ static void SaveDoc(CDocOut &out, const CDoc &doc)
         break;
       }
       [[fallthrough]];
-    default:
+    default: {
+      const auto start=out.len;
       out.Put('$');
       Doc2PlainText(out, doc, *entry);
       out.Put('$');
+      if (entry->Type()==DOCT_PAGE_BREAK)
+        page_break_extra+=out.len-start-1;
       break;
+    }
     }
   }
   out.Put(char{0});
@@ -152,6 +157,8 @@ static void SaveDoc(CDocOut &out, const CDoc &doc)
       out.Put(bin->data, bin->size);
     }
   }
+  // TempleOS DocSave counts each page break as one byte.
+  return out.len-page_break_extra-(doc.bin_head.next==&doc.bin_head);
 }
 
 uint8_t *DocSave(CDoc &doc, size_t *size)
@@ -168,9 +175,9 @@ uint8_t *DocSave(CDoc &doc, size_t *size)
   auto *data = MAlloc(measure.len, CurrentTask()->data_heap);
   if (data) {
     CDocOut out(data);
-    SaveDoc(out, doc);
+    const auto reported=SaveDoc(out, doc);
     if (size)
-      *size = out.len - (doc.bin_head.next == &doc.bin_head);
+      *size=reported;
   }
   if (recalc_flags)
     for (auto *entry = doc.head.next; entry != &doc.head;) {

@@ -467,7 +467,9 @@ bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc)
   }
   if ((doc.flags & DOCF_IN_DOLLAR) ||
       (ch == '$' && !(doc.flags & DOCG_PLAIN))) {
-    if (ch < ' ' || !ChkDollarBufSize(doc))
+    if (ch < 0 || ch > UINT8_MAX ||
+        !(char_bmp_printable[ch/32] & (1U << (ch%32))) ||
+        !ChkDollarBufSize(doc))
       return true;
     doc.flags |= DOCF_IN_DOLLAR;
     doc.dollar_buf[doc.dollar_buf_ptr++] = ch;
@@ -490,8 +492,26 @@ bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc)
     DocLock(doc);
     return true;
   }
-  if (entry->Type()==DOCT_HEX_ED && !(sc&(SCF_ALT|SCF_CTRL|SCF_KEY_DESC))) {
+  if (entry->Type()==DOCT_HEX_ED && !(sc&(SCF_ALT|SCF_KEY_DESC)) &&
+      (!(sc&SCF_CTRL) || ch=='\n')) {
     EdHexInsCpp(&doc,ch);
+    return true;
+  }
+  if (ch=='\n') {
+    if (doc.flags&DOCF_OVERSTRIKE) {
+      const auto y=entry->y;
+      while (entry->next!=&doc.head && entry->y==y)
+        entry=entry->next;
+      doc.cur_entry=entry;
+      doc.cur_col=entry->min_col;
+    } else {
+      const auto type=(sc&(SCF_CTRL|SCF_SHIFT))==SCF_CTRL
+          ? DOCT_PAGE_BREAK : DOCT_NEW_LINE;
+      auto *newline=DocEntryNewBase(doc,type|(doc.settings_head.dft_text_attr<<8));
+      if (newline && !DocInsEntry(doc,*newline))
+        Free(newline);
+    }
+    DocRemSoftNewLines(doc,doc.cur_entry);
     return true;
   }
   return false;

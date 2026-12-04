@@ -4346,6 +4346,21 @@ Ctrl+Shift+O collapses them through `DocRecalcLib.cpp::DocCollapseCpp`.
 Tree layout follows `DOCEF_TREE`, including text entries marked as
 tree branches.
 
+Ctrl+Enter inserts a page-break entry through `DocChar.cpp::EdCharIns`,
+following `Adam/DolDoc/DocChar.HC`. Ctrl+Shift+Enter inserts a newline.
+Overstrike mode advances by a displayed row, and the hex editor and
+an unfinished DolDoc command keep their own input handling.
+`DocRecalc.cpp` applies the page length, header and footer rows, and
+cursor offsets in `Adam/DolDoc/DocRecalc.HC`. Page length and right
+margin support the window-relative flag. The guest compiler exposes
+`CDocSettings` and entry page coordinates at their original offsets.
+The C++ layout rejects page lengths outside the 16-bit positive range
+and skips header and footer adjustment when they leave no content rows.
+`DocFile.cpp::DocSave` follows the byte count in `Adam/DolDoc/DocFile.HC`,
+which counts a page break as one byte and emits its full markup.
+UnholyOS allocates for the full output. Length-based callers such as
+`DocWrite` still use the shorter count.
+
 `Adam/AHash.cpp` follows `Who`, `HashDepthRep`, `DocHelpIdx`, and
 `PopUpHelpIndex` from `Adam/AHash.HC`. Help reports use topics and help
 files from the active symbol tables. They place the help file before the
