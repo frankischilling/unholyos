@@ -314,8 +314,6 @@ static void FMDelete(CDirEntry &entry, uint8_t type)
   FMSilent(false);
 }
 
-static constexpr int64_t CH_CTRLY = 0x19;
-
 static uint8_t FMRootLet(CDirEntry &entry)
 {
   auto *root = &entry;

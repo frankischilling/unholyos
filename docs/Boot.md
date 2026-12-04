@@ -5810,6 +5810,13 @@ point. It checks the key descriptions, the distinction between
 Ctrl+I and Tab, and the bytes saved from both formatted and plain-text
 documents. The probe reports `Format Keys FF` when all checks pass.
 
+`DocLineTreeKeyProbe.HC` checks deleting a hard line and a wrapped
+row, keeping filtered entries, and collapsing and expanding nested
+and tagged-text trees. It reports `Line Tree Keys 7F` when all seven
+checks pass. The separate `test-doc-find` replay also sends Ctrl+Y
+while the line filter is active and checks that hidden lines return
+after clearing the filter.
+
 ```sh
 make -j8 test-doc-plain-toggle
 make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-doc-plain-toggle

@@ -138,6 +138,7 @@ void EdCursorRight(CDoc &doc, int64_t sc);
 void EdLineUp(CDoc &doc,int64_t sc);
 void EdLineDown(CDoc &doc, int64_t sc);
 void EdCharDel(CDoc &doc);
+void EdLineDel(CDoc &doc);
 bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc);
 extern "C" int64_t DocEntryRunCpp(CDoc *doc, CDocEntryBase *entry, uint8_t exited,
                                    int64_t *has_action);

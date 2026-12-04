@@ -1550,30 +1550,26 @@ void BootProbe()
     else
       BootFileProgramReport(*adam_task->cur_dv, "/OptimizerProbe.HC");
     if (RedSeaFileLookup(*adam_task->cur_dv, "/RegisterAllocationAOTProbe.HC",
-                         false, false, optimizer_entry, optimizer_prefix)) {
-      BootFileProgramReport(*adam_task->cur_dv, "/RegisterAllocationAOTProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv, "/NarrowRegisterAOTProbe.HC");
-    } else {
-      BootFileProgramReport(*adam_task->cur_dv, "/RegisterAllocationProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv, "/NarrowRegisterProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv, "/RegisterAllocationNativeProbe.HC");
-    }
+                         false, false, optimizer_entry, optimizer_prefix))
+      BootFileProgramsReport(*adam_task->cur_dv,
+          "/RegisterAllocationAOTProbe.HC\0/NarrowRegisterAOTProbe.HC\0");
+    else
+      BootFileProgramsReport(*adam_task->cur_dv,
+          "/RegisterAllocationProbe.HC\0/NarrowRegisterProbe.HC\0"
+          "/RegisterAllocationNativeProbe.HC\0");
     if (RedSeaFileLookup(*adam_task->cur_dv, "/AddressFoldAOTProbe.HC",
                          false, false, optimizer_entry, optimizer_prefix))
       BootFileProgramReport(*adam_task->cur_dv, "/AddressFoldAOTProbe.HC");
-    else {
-      BootFileProgramReport(*adam_task->cur_dv, "/AddressFoldProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv, "/AddressFoldNativeProbe.HC");
-    }
+    else
+      BootFileProgramsReport(*adam_task->cur_dv,
+          "/AddressFoldProbe.HC\0/AddressFoldNativeProbe.HC\0");
     if (RedSeaFileLookup(*adam_task->cur_dv,"/BackendAOTProbe.HC",
-                         false,false,optimizer_entry,optimizer_prefix)) {
-      BootFileProgramReport(*adam_task->cur_dv,"/BackendAOTProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/DivFaultAOTProbe.HC");
-    } else {
-      BootFileProgramReport(*adam_task->cur_dv,"/BackendProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/BackendNativeProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/DivFaultProbe.HC");
-    }
+                         false,false,optimizer_entry,optimizer_prefix))
+      BootFileProgramsReport(*adam_task->cur_dv,
+          "/BackendAOTProbe.HC\0/DivFaultAOTProbe.HC\0");
+    else
+      BootFileProgramsReport(*adam_task->cur_dv,
+          "/BackendProbe.HC\0/BackendNativeProbe.HC\0/DivFaultProbe.HC\0");
     if (RedSeaFileLookup(*adam_task->cur_dv,"/AdamMathAOTProbe.HC",
                          false,false,optimizer_entry,optimizer_prefix))
       BootFileProgramReport(*adam_task->cur_dv,"/AdamMathAOTProbe.HC");
@@ -1603,9 +1599,8 @@ void BootProbe()
     BootLateImportReport(*adam_task->cur_dv, *adam_task);
     BootHostModuleReport(*adam_task->cur_dv, *adam_task);
     BootNativeImportReport(*adam_task->cur_dv, *adam_task);
-    BootFileProgramReport(*adam_task->cur_dv,"/AtaWholeProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv,"/DskPrtProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv,"/ATAReportProbe.HC");
+    BootFileProgramsReport(*adam_task->cur_dv,
+        "/AtaWholeProbe.HC\0/DskPrtProbe.HC\0/ATAReportProbe.HC\0");
     if (MountedDrive('C')) {
       BootFileProgramReport(*adam_task->cur_dv,"/AtaPartitionsProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/Fat32ReadProbe.HC");

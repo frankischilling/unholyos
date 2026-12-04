@@ -10,7 +10,9 @@ static int TestDocPlainToggle(int argc, char **argv, bool reference)
       {"doc-plain-toggle", "/DocPlainToggleProbe.HC", "", "Plain Toggle ",
        "Plain Toggle", "Plain Toggle 1F\n", {}, true},
       {"doc-format-keys", "/DocFormatKeyProbe.HC", "", "Format Keys ",
-       "Format Keys", "Format Keys FF\n", {}, true}};
+       "Format Keys", "Format Keys FF\n", {}, true},
+      {"doc-line-tree-keys", "/DocLineTreeKeyProbe.HC", "", "Line Tree Keys ",
+       "Line Tree Keys", "Line Tree Keys 7F\n", {}, true}};
   try {
     fs::create_directories(dir);
     if (!reference)
