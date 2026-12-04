@@ -362,7 +362,7 @@ constexpr CTextProbe endian_probes[]{
 
 constexpr CTextProbe adam_startup_probes[]{
     {"adam-startup","/AdamStartupProbe.HC","","Adam startup ","Adam startup ",
-     "Adam startup 1FF\n",{},true},
+     "Adam startup 3FF\n",{},true},
     {"adam-task-startup","/AdamTaskStartProbe.HC","","Adam task startup ",
      "Adam task startup ","Adam task startup 7F\n",{},true}};
 

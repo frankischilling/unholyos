@@ -51,6 +51,7 @@ Doc/Credits.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Misc/Tour/*.IN -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Misc/PCIDevices.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/AMath.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Adam/AExts.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/AMem.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/DevInfo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/TaskRep.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

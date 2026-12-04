@@ -47,6 +47,10 @@ export EdRenumAsmHC EdRenumAsm
 export EdCodeTools2HC EdCodeTools2
 export EdPopUpChSCHC EdPopUpChSC
 export EdCodeToolsHC EdCodeTools
+export DocEntryDelHC DocEntryDel
+export DocEntryCopyHC DocEntryCopy
+export DocInsEntryHC DocInsEntry
+export MakeAdam __unholyos_sysv.MakeAdam
 export CtrlSliderGetHC CtrlSliderGet
 export TemplateCtrlSliderHC TemplateCtrlSlider
 export EdCodeToolsCpp __unholyos_sysv.EdCodeToolsCpp
@@ -187,6 +191,9 @@ import native WinVertCpp __unholyos_sysv.WinVertCpp
 import native _Z10ToFileLinePKcRl __unholyos_sysv.ToFileLine
 import native _Z11DocEntryDelR4CDocR13CDocEntryBase __unholyos_sysv.DocEntryDel
 import native _Z12DocEntryCopyR4CDocRK13CDocEntryBase __unholyos_sysv.DocEntryCopy
+import native _Z11DocInsEntryR4CDocR13CDocEntryBase __unholyos_sysv.DocInsEntry
+import native _Z10SerialPutSPKc __unholyos_sysv.SerialPutS
+import native _Z12SerialPutHexm __unholyos_sysv.SerialPutHex
 import native SysGetStr2Cpp __unholyos_sysv.SysGetStr2Cpp
 import native _Z11MemTaskHeapPv __unholyos_sysv.MemTaskHeap
 import native _Z13EdCursorRightR4CDocl __unholyos_sysv.EdCursorRight

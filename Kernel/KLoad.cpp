@@ -414,6 +414,7 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
   COMPILER_BIND(DocPlainToggleCpp);
   COMPILER_BIND(DocPickNameCpp);
   COMPILER_BIND(EdInsWidgetWizCpp);
+  COMPILER_BIND(MakeAdam);
 #undef COMPILER_BIND
 
   auto cmp_addr = CompilerExport(module, "cmp", sizeof(CCmpGlbls), payload);

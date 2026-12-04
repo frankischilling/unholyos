@@ -1,5 +1,7 @@
 #include "DolDoc.hpp"
 
+static_assert(offsetof(CDocEntry,base)==0);
+
 extern "C" void EdLeftClickLinkHC();
 
 bool DocCanLock(const CDoc &doc)

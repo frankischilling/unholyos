@@ -30,9 +30,10 @@ struct CCompilerImports
   void (*DocPlainToggleCpp)(CDoc *doc, bool entry);
   char *(*DocPickNameCpp)(bool directory);
   void (*EdInsWidgetWizCpp)(CDoc *doc);
+  decltype(&::MakeAdam) MakeAdam;
 };
 
-static_assert(sizeof(CCompilerImports) == 192);
+static_assert(sizeof(CCompilerImports) == 200);
 static_assert(offsetof(CCompilerImports, AsmHashLoad) == 0);
 static_assert(offsetof(CCompilerImports, LexStmt2Bin) == 8);
 static_assert(offsetof(CCompilerImports, ExePutS) == 16);
@@ -57,6 +58,7 @@ static_assert(offsetof(CCompilerImports, DocKeyDescriptionCpp) == 160);
 static_assert(offsetof(CCompilerImports, DocPlainToggleCpp) == 168);
 static_assert(offsetof(CCompilerImports, DocPickNameCpp) == 176);
 static_assert(offsetof(CCompilerImports, EdInsWidgetWizCpp) == 184);
+static_assert(offsetof(CCompilerImports, MakeAdam) == 192);
 static_assert(sizeof(CExeResult) == 24 && offsetof(CExeResult, value) == 0 &&
               offsetof(CExeResult, exception) == 8 &&
               offsetof(CExeResult, okay) == 16 &&

@@ -474,6 +474,36 @@ public:
   {
     VerifyTable(table, classes, false);
     VerifyTable(classes, kernel, true);
+    const auto aexts = ReadText("Adam/AExts.HC");
+    const std::regex declaration(R"((?:^|\n)extern[ \t]+\w+[ \t*]+(\w+)\()");
+    std::set<std::string> declared;
+    for (std::sregex_iterator it(aexts.begin(), aexts.end(), declaration), end;
+         it != end; ++it)
+      declared.insert((*it)[1].str());
+    auto available = adam_declarations;
+    for (const auto &name : adam_runtime)
+      if (declared.contains(name))
+        available.insert(name);
+    if (declared.empty() || declared != available || !adam_winmgr ||
+        adam_winmgr != native_winmgr) {
+      std::ostringstream error;
+      error << "Adam/AExts.HC declarations " << available.size()
+            << " of " << declared.size();
+      for (const auto &name : declared)
+        if (!available.contains(name))
+          error << " missing " << name;
+      for (const auto &name : available)
+        if (!declared.contains(name))
+          error << " unexpected " << name;
+      if (!adam_winmgr || adam_winmgr != native_winmgr)
+        error << " mismatched winmgr alias";
+      throw std::runtime_error(error.str());
+    }
+    for (const auto *name : {"DocEntryDel", "DocEntryCopy", "DocInsEntry"})
+      Check(adam_bound.contains(name), "A DolDoc entry declaration is unbound");
+    std::cout << "Verified Adam forward declarations " << declared.size()
+              << ", native definitions reused " << available.size() - adam_declarations.size()
+              << ", new bindings " << adam_bound.size() << '\n';
     Check(sources.size() == 25, "Missing original Adam startup functions");
     Check(startup_defines.size() == 10, "Missing Adam startup defines");
     Check(home_functions.size() == 2 && home_functions == home_exports,
@@ -500,6 +530,8 @@ private:
   std::map<uint64_t, uint64_t> allocations;
   std::map<uint64_t, Bytes> snapshots;
   std::set<std::string> sources;
+  std::set<std::string> adam_declarations, adam_bound, adam_runtime;
+  uint64_t adam_winmgr = 0, native_winmgr = 0;
   std::set<std::string> startup_defines;
   std::map<std::string, uint64_t> home_functions, home_exports;
 
@@ -805,11 +837,26 @@ private:
                         Read<1>(fun[16] + offsetof(CHashClass, size))[0] == 0 &&
                         home_functions.emplace(name, fun[19]).second,
                     "Invalid typed HomeSys startup hook");
-            } else if (fun[3])
-              SourceFunction(name, fun);
-            else
+            } else if (fun[3]) {
+              const auto link = ReadGuestName(vm, fun[3]);
+              if (link.find("/Adam/AExts.HC,") == std::string::npos)
+                SourceFunction(name, fun);
+              else {
+                const auto flags = uint16_t(fun[10] >> 48);
+                const bool unresolved = fun[2] & HTF_UNRESOLVED;
+                Check(link.starts_with("FL:") && !fun[5] && fun[19] &&
+                          (flags & (CF_EXTERN | FF__EXTERN)) ==
+                              (unresolved ? CF_EXTERN : FF__EXTERN) &&
+                          adam_declarations.insert(name).second,
+                      "Invalid declaration from Adam/AExts.HC");
+                if (!unresolved)
+                  adam_bound.insert(name);
+              }
+            } else {
               Check((uint16_t(fun[10] >> 48) & 0x2000) && fun[19] && !fun[5],
                     "Adam runtime header is unbound or has a source map");
+              adam_runtime.insert(name);
+            }
           } else if (type == 8) {
             Check(!classes, "Typed global in the wrong Adam table");
             Allocation(address, 1, 136);
@@ -820,6 +867,16 @@ private:
             String(var[6]);
             Check(!var[5] && !var[7] && (var[9] & 16),
                   "Adam runtime global is not a native alias");
+            if (ReadGuestName(vm, var[1]) == "winmgr") {
+              if (var[3]) {
+                const auto link = ReadGuestName(vm, var[3]);
+                Check(!adam_winmgr && link.starts_with("FL:") &&
+                          link.find("/Adam/AExts.HC,") != std::string::npos && var[8],
+                      "Invalid winmgr declaration from Adam/AExts.HC");
+                adam_winmgr = var[8];
+              } else
+                native_winmgr = var[8];
+            }
             Dimensions(var[12]);
             if (var[11])
               Callback(var[11], 0);

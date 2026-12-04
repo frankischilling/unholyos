@@ -5183,20 +5183,22 @@ graphical activation of the interactive Kill links.
 
 ## Adam startup source ownership
 
-The standard DVD now contains the original `AMath.HC`, `AMem.HC` and
-`TaskRep.HC` files. The native boot bridge compiles them before desktop
-initialization. Host boot inspection walks the Adam-owned namespace and
-its parent tables, checks the 88 compiler class records, identifies all
-25 original function definitions and source links, and accounts for the
-live metadata and machine-code allocations independently of the guest's
-reported totals. Child task tables must inherit the shared namespace.
+The standard DVD contains Terry A. Davis's original `AExts.HC`,
+`AMath.HC`, `AMem.HC` and `TaskRep.HC`. The native boot bridge compiles
+them in reference order before desktop initialization. Host boot
+inspection checks the compiler classes, accounts for the live metadata
+and machine-code allocations, and verifies the source links for all 25
+original function definitions. It also checks that the forward
+declarations are present in the shared Adam namespace and that the
+`winmgr` declaration aliases the same global as the native header.
 
 `AdamStartupProbe.HC` runs in a normal terminal without including those
 files again. It checks inherited source functions, task heap accounting,
 compiler option state and the no-register option, same-table symbol
 purging, protected task rejection and execution of the Kill command
-from the original report. The GCC build and pinned reference both
-reported `Adam startup FF`.
+from the original report. It also copies, inserts and deletes a document
+entry through the original declarations. GCC, Clang and the pinned
+reference reported `Adam startup 3FF`.
 
 ```sh
 make test-adam-startup
@@ -5204,8 +5206,8 @@ build/Linux/TestBoot --adam-startup-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/adam-startup-reference
 ```
 
-The GCC compiler failure matrix also tests a missing and a malformed
-`TaskRep.HC` after compiling the earlier two sources. Both variants retain
+The compiler failure matrix also tests a missing and a malformed
+`TaskRep.HC` after compiling the earlier three sources. Both variants retain
 the compiler run level, discard the private startup namespace and leave
 no additional live code or data allocations. Neither reaches Adam
 graphics or terminal initialization. The original complete `StartOS.HC`

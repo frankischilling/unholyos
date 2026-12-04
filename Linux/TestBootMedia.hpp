@@ -166,10 +166,12 @@ constexpr std::string_view compiler_public_names[]{
     "EdCodeTools2", "EdPopUpChSC", "EdCodeTools", "CtrlSliderGet",
     "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
     "SpriteEdUpdate", "SpriteSetOrigin", "SpriteEdText", "SpriteSelUnselShiftPts",
-    "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr"};
+    "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
+    "DocEntryDel", "DocEntryCopy", "DocInsEntry"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
 constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";
+constexpr std::string_view compiler_adam_startup_name = "__unholyos_sysv.MakeAdam";
 constexpr std::string_view compiler_status_name =
     "__unholyos_compiler.CInitStatus";
 constexpr std::string_view compiler_types_name = "internal_types_table";
@@ -456,7 +458,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 114 && data_imports == 42 &&
+  Check(native_imports == 117 && data_imports == 42 &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
@@ -474,6 +476,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.SrcEdLink") &&
             import_names.contains("__unholyos_sysv.DocCaptureUndo") &&
             import_names.contains("__unholyos_sysv.DocEntryCopy") &&
+            import_names.contains("__unholyos_sysv.DocInsEntry") &&
+            import_names.contains("__unholyos_sysv.SerialPutS") &&
+            import_names.contains("__unholyos_sysv.SerialPutHex") &&
             import_names.contains("__unholyos_sysv.SysGetStr2Cpp") &&
             import_names.contains("__unholyos_sysv.EdReplaceCpp") &&
             import_names.contains("__unholyos_sysv.GetMsgCpp") &&
@@ -501,6 +506,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          std::string(compiler_glbls_name),
                                          std::string(compiler_code_tools_name),
                                          std::string(compiler_sprite_resource_name),
+                                         std::string(compiler_adam_startup_name),
                                          "__unholyos_sysv.DocKeyDescriptionCpp",
                                          "__unholyos_sysv.DocPlainToggleCpp",
                                          "__unholyos_sysv.DocPickNameCpp",
