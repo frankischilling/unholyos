@@ -34,8 +34,10 @@ static_assert(sizeof(CGrGlbls) == 10507 && offsetof(CGrGlbls, to_8_bits) == 0 &&
               offsetof(CGrGlbls, dc) == 24 &&
               offsetof(CGrGlbls, text_base) == 64 &&
               offsetof(CGrGlbls, win_z_buf) == 72 &&
+              offsetof(CGrGlbls, sprite_hash) == 80 &&
               offsetof(CGrGlbls, win_uncovered_bitmap) == 88 &&
               offsetof(CGrGlbls, highest_uncovered) == 96 &&
+              offsetof(CGrGlbls, vga_text_cache) == 104 &&
               offsetof(CGrGlbls, fp_final_scrn_update) == 128 &&
               offsetof(CGrGlbls, fp_wall_paper) == 136 &&
               offsetof(CGrGlbls, fp_draw_ms) == 144 &&

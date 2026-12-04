@@ -378,7 +378,9 @@ constexpr CTextProbe adam_startup_probes[]{
     {"adam-ode","/AdamODEStartupProbe.HC","","Adam ODE "," DONE",
      "Adam ODE 1 1 1 DONE\n",{},true},
     {"adam-graphics","/AdamGraphicsStartupProbe.HC","","Adam graphics "," DONE",
-     "Adam graphics 1 1 1 1 DONE\n",{},true}};
+     "Adam graphics 1 1 1 1 1 DONE\n",{},true},
+    {"adam-graphics-aot","/AdamGraphicsAOTProbe.HC","","Adam graphics module "," DONE",
+     "Adam graphics module 1 DONE\n",{},true,nullptr,true}};
 
 constexpr CTextProbe doc_tree_probes[]{
     {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",

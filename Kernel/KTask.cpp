@@ -36,6 +36,17 @@ bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
       return false;
     }
     if (machine) {
+      const bool keep = cc.flags & CCF_HAS_MISC_DATA;
+      if (keep && cc.retained_code) {
+        auto *record = reinterpret_cast<CExeCode *>(
+            MAlloc(sizeof(CExeCode), CurrentTask()->data_heap));
+        if (!record) {
+          Free(machine);
+          return false;
+        }
+        *record = {*cc.retained_code, machine};
+        *cc.retained_code = record;
+      }
       bool okay = true;
       if (!(cc.flags & CCF_JUST_LOAD)) {
         const auto start = cc.flags & CCF_CMD_LINE ? GetTSC() : 0;
@@ -52,7 +63,7 @@ bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
           task->new_answer = true;
         }
       }
-      if (!(cc.flags & CCF_HAS_MISC_DATA))
+      if (!keep)
         Free(machine);
       if (!okay)
         return false;

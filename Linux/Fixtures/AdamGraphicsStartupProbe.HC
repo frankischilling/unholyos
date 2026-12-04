@@ -1,3 +1,4 @@
+#ifjit
 Bool AdamSpriteTypes()
 {
   CHashClass *cls=HashFind("CSprite",Fs->hash_table,HTT_CLASS);
@@ -59,5 +60,27 @@ Bool AdamSpriteSettings()
   return res;
 }
 
-"Adam graphics %d %d %d %d DONE\n",AdamSpriteTypes,AdamSpriteLists,
-                                 AdamSpriteBitMap,AdamSpriteSettings;
+Bool AdamGraphicsGlobals()
+{
+  CHashClass *cls=HashFind("CGrGlbls",Fs->hash_table,HTT_CLASS);
+  CHashGlblVar *sym=HashFind("gr",Fs->hash_table,HTT_GLBL_VAR);
+  return cls && cls->src_link && StrMatch("/Adam/Gr/GrGlbls.HC",cls->src_link) &&
+      sym && sym->src_link && StrMatch("/Adam/Gr/GrGlbls.HC",sym->src_link) &&
+      sizeof(CGrGlbls)==10507 && offset(CGrGlbls.sprite_hash)==80 &&
+      offset(CGrGlbls.vga_text_cache)==104 && offset(CGrGlbls.circle_hi)==6312 &&
+      GR_WIDTH==640 && GR_HEIGHT==480 && TEXT_ROWS==text.rows && TEXT_COLS==text.cols &&
+      SPHT_ELEM_CODE==1 && GR_PEN_BRUSHES_NUM==64 && GR_SCRN_ZOOM_MAX==8 &&
+      gr.text_base && gr.dc && gr.dc2 && gr.sprite_hash && gr.vga_text_cache;
+}
+
+"Adam graphics %d %d %d %d %d DONE\n",AdamSpriteTypes,AdamSpriteLists,
+                                    AdamSpriteBitMap,AdamSpriteSettings,
+                                    AdamGraphicsGlobals;
+#else
+public U32 *AdamGraphicsTextBase()
+{
+  if (offset(CGrGlbls.text_base)==64 && TEXT_ROWS==text.rows)
+    return gr.text_base;
+  return NULL;
+}
+#endif

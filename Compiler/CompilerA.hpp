@@ -800,6 +800,9 @@ struct CExeResult
 
 CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
                    const CLexHashTableContext *htc = nullptr);
+CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
+                           const CLexHashTableContext *htc, CExeCode **retained_code);
+bool AdamGraphicsAOTHeaders(CHashTable *table);
 CExeResult ExeFile(const char *name, int64_t flags = 0);
 CExeResult ExeDoc(CDoc &doc, int64_t flags = 0);
 uint64_t DocResult(CExeResult result);

@@ -1,6 +1,12 @@
 #include "../Kernel/KernelB.hpp"
 #include "../Compiler/CompilerA.hpp"
+#include "../Compiler/CompilerB.hpp"
+#include "../Compiler/RuntimeHeaders.hpp"
 #include "AMathODE.hpp"
+#include "Gr/GrGlbls.hpp"
+
+CExeCode *adam_source_code;
+static CHashTable *adam_source_table;
 
 // These tables are private until all startup declarations succeed. Release
 // generated functions before their metadata; borrowed native entry points
@@ -26,6 +32,61 @@ static void AdamSourceDel(CHashTable *table, CHashTable *kernel)
   }
 }
 
+static bool AdamGrDimensions(CHashTable *table)
+{
+  char text[16];
+  const uint64_t width = GR_WIDTH, height = GR_HEIGHT;
+  return CmpDefine(table, "GR_WIDTH", StrPrintJoin(text, "%d", 1, &width)) &&
+         CmpDefine(table, "GR_HEIGHT", StrPrintJoin(text, "%d", 1, &height));
+}
+
+// Give the original HolyC declaration the same address as the VGA renderer.
+// The raw kernel export also supplies relocations for AOT modules.
+static bool AdamGrBind(CHashTable *table, CHeapCtrl *heap)
+{
+  auto *cls = reinterpret_cast<CHashClass *>(
+      HashSingleTableFind("CGrGlbls", table, HTT_CLASS));
+  auto *var = reinterpret_cast<CHashGlblVar *>(
+      HashSingleTableFind("gr", table, HTT_GLBL_VAR));
+  auto *addr = reinterpret_cast<uint8_t *>(CmpSysExport("gr"));
+  if (!cls || !var || !addr || var->var_class != cls || !var->data_addr ||
+      var->size != int64_t(sizeof(CGrGlbls)) || var->flags || var->sym.import_name)
+    return false;
+  var->sym.import_name = StrNew("gr", heap);
+  if (!var->sym.import_name)
+    return false;
+  Free(var->data_addr);
+  var->data_addr = addr;
+  var->flags = GVF_ALIAS | GVF_IMPORT;
+  return true;
+}
+
+bool AdamGraphicsAOTHeaders(CHashTable *table)
+{
+  if (!adam_source_table)
+    return true;
+  auto *var = reinterpret_cast<CHashGlblVar *>(
+      HashSingleTableFind("gr", adam_source_table, HTT_GLBL_VAR));
+  if (!var || !var->var_class || !var->data_addr)
+    return false;
+  auto *cls = CmpKernelClass(table, "CGrGlbls", var->size);
+  if (!cls)
+    return false;
+  // The temporary compiler table owns the alias. Adam owns its fields.
+  cls->base_class = var->var_class;
+  if (!CmpKernelGlobal(table, "gr", cls, var->data_addr))
+    return false;
+  const char *names[]{"GR_WIDTH", "GR_HEIGHT", "TEXT_ROWS", "TEXT_COLS",
+                      "SPHT_ELEM_CODE", "GR_PEN_BRUSHES_NUM", "GR_SCRN_ZOOM_MAX"};
+  for (const char *name : names) {
+    auto *define = reinterpret_cast<const CHashDefineStr *>(
+        HashSingleTableFind(name, adam_source_table, HTT_DEFINE_STR));
+    if (!define || !CmpDefine(table, name, define->data))
+      return false;
+  }
+  return true;
+}
+
 // The original MakeAdam.HC also loads graphics, DolDoc and the remaining
 // Adam subsystems. Compile the implemented original sources in
 // their reference order before starting the native desktop providers.
@@ -43,12 +104,19 @@ bool MakeAdam()
     return false;
   table->next = kernel;
   task->hash_table = table;
+  CExeCode *retained_code = nullptr;
 
   auto fail = [&](const char *file) {
     // No child may inherit partially initialized compiler symbols.
     task->hash_table = kernel;
     task->last_fun = old_fun;
     AdamSourceDel(table, kernel);
+    while (retained_code) {
+      auto *record = retained_code;
+      retained_code = record->next;
+      Free(record->machine);
+      Free(record);
+    }
     SerialPutS("UnholyOS: Adam source failed ");
     SerialPutS(file);
     SerialPutS("\r\n");
@@ -62,9 +130,13 @@ bool MakeAdam()
 
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
   constexpr const char *sprite_source = "/Adam/Gr/GrInitA.HC";
+  constexpr const char *graphics_globals = "/Adam/Gr/GrGlbls.HC";
   const char *files[]{"/Adam/AExts.HC", "/Adam/AMath.HC", "/Adam/Training.HC",
                       "/Adam/AMem.HC", "/Adam/TaskRep.HC", ode_source,
-                      sprite_source, "/Adam/Gr/Gr.HH", "/Adam/Gr/GrExt.HC"};
+                      sprite_source, "/Adam/Gr/Gr.HH", "/Adam/Gr/GrExt.HC",
+                      graphics_globals};
+  if (!AdamGrDimensions(table))
+    return fail(graphics_globals);
   for (const char *file : files) {
     SerialPutS("UnholyOS: loading Adam source ");
     SerialPutS(file);
@@ -80,11 +152,13 @@ bool MakeAdam()
           "#exe {Option(OPTf_WARN_PAREN,ON);Option(OPTf_WARN_DUP_TYPES,ON);}\n"
           "#include \"%s\";", 1, &name);
       if (program) {
-        result = ExePutS(program, file, 0);
+        result = ExePutSRetained(program, file, 0, nullptr, &retained_code);
         Free(program);
       }
     }
     if (!result.okay || result.exception)
+      return fail(file);
+    if (file == graphics_globals && !AdamGrBind(table, data_heap))
       return fail(file);
   }
   if (!GrInitListsReady(table))
@@ -100,12 +174,16 @@ bool MakeAdam()
 
   // The idle task was created before the compiler was loaded.
   CurrentCPU()->idle_task->hash_table->next = table;
+  adam_source_table = table;
+  adam_source_code = retained_code;
   SerialPutS("UnholyOS: Adam source ready, table ");
   SerialPutHex(reinterpret_cast<uintptr_t>(table));
   SerialPutS(", code bytes ");
   SerialPutHex(code_heap->used_u8s - code_used);
   SerialPutS(", data bytes ");
   SerialPutHex(data_heap == code_heap ? 0 : data_heap->used_u8s - data_used);
+  SerialPutS(", retained code ");
+  SerialPutHex(reinterpret_cast<uintptr_t>(adam_source_code));
   SerialPutS("\r\n");
   return true;
 }

@@ -6,7 +6,6 @@
 #include "../Adam/God/GodSong.hpp"
 #include "../Adam/Gr/Gr.hpp"
 #include "../Adam/Gr/GrExt.hpp"
-#include "../Adam/Gr/GrGlbls.hpp"
 #include "../Adam/Menu.hpp"
 #include "../Adam/Opt/Utils/FileBMP.hpp"
 #include "../Adam/Snd/MakeSnd.hpp"
@@ -608,8 +607,7 @@ static bool CmpDCData(CHashTable *table)
   auto *p = CmpKernelClass(table, "CD3I32", sizeof(CD3I32));
   auto *sym = CmpKernelClass(table, "CGrSym", sizeof(CGrSym));
   auto *dc = CmpKernelClass(table, "CDC", sizeof(CDC));
-  auto *glbl = CmpKernelClass(table, "CGrGlbls", sizeof(CGrGlbls));
-  if (!color16 || !color32 || !p || !sym || !dc || !glbl)
+  if (!color16 || !color32 || !p || !sym || !dc)
     return false;
   color16->fwd_class = FindType("U16i", table);
   color32->fwd_class = FindType("U32i", table);
@@ -628,7 +626,7 @@ static bool CmpDCData(CHashTable *table)
     const char *name;
     CHashClass *record, *type;
     size_t offset;
-    size_t count = 0, inner_count = 0;
+    size_t count = 0;
   } members[]{
       {"color", color16, u8, offsetof(CColorROPU16, color)},
       {"rop", color16, u8, offsetof(CColorROPU16, rop)},
@@ -684,43 +682,6 @@ static bool CmpDCData(CHashTable *table)
       {"body", dc, u8 + 1, offsetof(CDC, body)},
       {"depth_buf", dc, i32 + 1, offsetof(CDC, depth_buf)},
       {"db_z", dc, i64, offsetof(CDC, db_z)},
-      {"to_8_bits", glbl, i64 + 1, offsetof(CGrGlbls, to_8_bits)},
-      {"to_8_colors", glbl, i64 + 1, offsetof(CGrGlbls, to_8_colors)},
-      {"scrn_image", glbl, dc + 1, offsetof(CGrGlbls, scrn_image)},
-      {"dc", glbl, dc + 1, offsetof(CGrGlbls, dc)},
-      {"dc1", glbl, dc + 1, offsetof(CGrGlbls, dc1)},
-      {"dc2", glbl, dc + 1, offsetof(CGrGlbls, dc2)},
-      {"dc_cache", glbl, dc + 1, offsetof(CGrGlbls, dc_cache)},
-      {"zoomed_dc", glbl, dc + 1, offsetof(CGrGlbls, zoomed_dc)},
-      {"text_base", glbl, u32 + 1, offsetof(CGrGlbls, text_base)},
-      {"win_z_buf", glbl, FindType("U16",table) + 1, offsetof(CGrGlbls, win_z_buf)},
-      {"win_uncovered_bitmap", glbl, FindType("U16",table) + 1,
-       offsetof(CGrGlbls, win_uncovered_bitmap)},
-      {"highest_uncovered", glbl, i64, offsetof(CGrGlbls, highest_uncovered)},
-      {"pan_text_x", glbl, i64, offsetof(CGrGlbls, pan_text_x)},
-      {"pan_text_y", glbl, i64, offsetof(CGrGlbls, pan_text_y)},
-      {"empty_sprite", glbl, u8 + 1, offsetof(CGrGlbls, empty_sprite)},
-      {"pen_brushes", glbl, dc + 1, offsetof(CGrGlbls, pen_brushes),
-       GR_PEN_BRUSHES_NUM},
-      {"collision_pen_brushes", glbl, dc + 1,
-       offsetof(CGrGlbls, collision_pen_brushes), GR_PEN_BRUSHES_NUM},
-      {"even_pen_brushes", glbl, dc + 1, offsetof(CGrGlbls, even_pen_brushes),
-       GR_PEN_BRUSHES_NUM},
-      {"odd_pen_brushes", glbl, dc + 1, offsetof(CGrGlbls, odd_pen_brushes),
-       GR_PEN_BRUSHES_NUM},
-      {"circle_lo", glbl, FindType("I8", table), offsetof(CGrGlbls, circle_lo),
-       GR_PEN_BRUSHES_NUM, GR_PEN_BRUSHES_NUM},
-      {"circle_hi", glbl, FindType("I8", table), offsetof(CGrGlbls, circle_hi),
-       GR_PEN_BRUSHES_NUM, GR_PEN_BRUSHES_NUM},
-      {"scrn_zoom_tables", glbl, u8 + 1, offsetof(CGrGlbls, scrn_zoom_tables),
-       GR_SCRN_ZOOM_MAX + 1},
-      {"scrn_zoom", glbl, i64, offsetof(CGrGlbls, scrn_zoom)},
-      {"sx", glbl, i64, offsetof(CGrGlbls, sx)},
-      {"sy", glbl, i64, offsetof(CGrGlbls, sy)},
-      {"continuous_scroll", glbl, boolean,
-       offsetof(CGrGlbls, continuous_scroll)},
-      {"hide_row", glbl, boolean, offsetof(CGrGlbls, hide_row)},
-      {"hide_col", glbl, boolean, offsetof(CGrGlbls, hide_col)},
   };
   for (const auto &member : members) {
     auto *name = StrNew(member.name, heap);
@@ -739,44 +700,10 @@ static bool CmpDCData(CHashTable *table)
       axis->cnt = member.count;
       axis->total_cnt = 1;
       entry->dim.next = axis;
-      if (member.inner_count) {
-        auto *inner =
-            reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
-        if (!inner)
-          return false;
-        inner->cnt = member.inner_count;
-        inner->total_cnt = 1;
-        axis->next = inner;
-        axis->total_cnt = member.inner_count;
-      }
-      entry->dim.total_cnt = member.count * axis->total_cnt;
+      entry->dim.total_cnt = member.count;
       entry->size = member.type->size * entry->dim.total_cnt;
     }
   }
-  constexpr struct
-  {
-    const char *name;
-    size_t offset;
-    unsigned argc;
-  } callbacks[]{
-      {"fp_final_scrn_update", offsetof(CGrGlbls, fp_final_scrn_update), 1},
-      {"fp_draw_ms", offsetof(CGrGlbls, fp_draw_ms), 3},
-      {"fp_draw_grab_ms", offsetof(CGrGlbls, fp_draw_grab_ms), 4},
-  };
-  const char *args[]{"dc", "x", "y", "closed"};
-  CHashClass *types[]{dc + 1, i64, i64, boolean};
-  for (const auto &callback : callbacks)
-    if (!CmpKernelCallback(table, *glbl, callback.name, callback.offset, *u0,
-                           callback.argc, args, types))
-      return false;
-
-  const char *wall_args[]{"task"};
-  CHashClass *wall_types[]{task};
-  if (!CmpKernelCallback(table, *glbl, "fp_wall_paper",
-                         offsetof(CGrGlbls, fp_wall_paper), *u0, 1,
-                         wall_args, wall_types))
-    return false;
-
   const char *transform_args[]{"dc", "_x", "_y", "_z"};
   CHashClass *transform_types[]{dc + 1, i64 + 1, i64 + 1, i64 + 1};
   if (!CmpKernelCallback(table, *dc, "transform", offsetof(CDC, transform),
@@ -852,8 +779,7 @@ static bool CmpDCData(CHashTable *table)
       return false;
     }
   }
-  return CmpKernelGlobal(table, "gr", glbl, &gr) &&
-         CmpKernelGlobal(table, "winmgr", wm, &winmgr);
+  return CmpKernelGlobal(table, "winmgr", wm, &winmgr);
 }
 
 static bool CmpScrnCastData(CHashTable *table)
