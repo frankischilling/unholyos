@@ -514,7 +514,7 @@ extern "C" void ODERK5OneStepCpp(CMathODE *o)
   MemCpy(ode.state_internal,ode.tmp6,ode.n_internal*sizeof(F64));
 }
 
-F64 ode_alloced_factor=0.75;
+F64 *ode_alloced_factor_ptr;
 
 extern "C" void ODEAdvanceCpp(CMathODE *ode,F64 t_desired,F64 timeout_time)
 {
@@ -568,8 +568,9 @@ extern "C" void ODEsUpdateCpp(CTask *task)
   uint64_t last_bits;
   MemCpy(&last_bits,&task->last_ode_time,sizeof(last_bits));
   const auto frame=1.0/F64::FromBits(winmgr.fps);
+  const auto factor=*ode_alloced_factor_ptr;
   const auto timeout_time=start_time+(F64::FromBits(last_bits)/frame+0.1)/
-      (F64::FromBits(winmgr.last_ode_time)/frame+0.1)*ode_alloced_factor*frame;
+      (F64::FromBits(winmgr.last_ode_time)/frame+0.1)*factor*frame;
   for (auto *ode=task->next_ode;ode!=head;) {
     const auto t_initial=ode->t;
     auto d=TS();

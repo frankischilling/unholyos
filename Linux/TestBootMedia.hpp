@@ -460,7 +460,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 125 && data_imports == 42 &&
+  Check(native_imports == 125 && data_imports == 43 &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
@@ -507,6 +507,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.SpriteElemSize") &&
             import_names.contains("__unholyos_sysv.SpriteEditorImports") &&
             import_names.contains("sys_clip_doc") &&
+            import_names.contains("ode_alloced_factor_ptr") &&
             import_names.contains("dbg") && import_names.contains("sys_semas") &&
             import_names.contains("char_bmp_white_space") &&
             import_names.contains("char_bmp_displayable") &&

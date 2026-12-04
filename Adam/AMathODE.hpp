@@ -76,4 +76,4 @@ static_assert(sizeof(CMathODE)==368 && offsetof(CMathODE,next_mass)==40 &&
 
 extern "C" uint64_t LowPass1Cpp(uint64_t a,uint64_t y0,uint64_t y,uint64_t dt);
 extern "C" void ODEsUpdateCpp(CTask *task);
-extern COdeF64 ode_alloced_factor;
+extern COdeF64 *ode_alloced_factor_ptr;

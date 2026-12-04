@@ -688,6 +688,7 @@ static bool CmpFillHash(CHashTable *table)
       {"ODEF_STARTED", "4"}, {"ODEF_BUSY", "8"},
       {"ODEf_HAS_MASSES", "0"}, {"ODEf_PAUSED", "1"},
       {"ODEf_STARTED", "2"}, {"ODEf_BUSY", "3"},
+      {"I_WAKE", "0x31"},
       {"WIF_SELF_KEY_DESC", "0x1000"},
       {"WIF_FOCUS_TASK_MENU", "0x20000"},
       {"WIF_FOCUS_TASK_CTRLS", "0x40000"},

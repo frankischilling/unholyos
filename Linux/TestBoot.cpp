@@ -664,6 +664,7 @@ int main(int argc, char **argv)
       if (mode == "--adam-startup") {
         VerifyHostModuleMedia(argv[3],"Adam/AExts.HC","AExts.HC","Adam");
         VerifyHostModuleMedia(argv[3],"Adam/Training.HC","Training.HC","Adam");
+        VerifyHostModuleMedia(argv[3],"Adam/AMathODE.HC","AMathODE.HC","Adam");
         VerifyHostModuleMedia(argv[3],"Doc/Tips.DD","Tips.DD","Doc");
       }
       fs::create_directories(dir);

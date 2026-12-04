@@ -596,7 +596,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                      bool hpet_enabled, bool secondary_slave = false,
                      bool startup = false,
                      CBootPhase phase = CBootPhase::Desktop,
-                     bool modified_media = false)
+                     bool modified_media = false,
+                     std::string_view failed_adam_source = {})
 {
   const bool desktop = phase == CBootPhase::Desktop;
   auto media = VerifyMedia(iso, kernel,
@@ -639,7 +640,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
             "Compiler stopped at the wrong startup phase");
     if (phase == CBootPhase::AdamSourceFailed)
       Check(output.find("UnholyOS: Adam source ready") == std::string::npos &&
-                output.find("UnholyOS: Adam source failed /Adam/TaskRep.HC\r\n") != std::string::npos &&
+                output.find("UnholyOS: Adam source failed /Adam/" +
+                            std::string(failed_adam_source) + "\r\n") != std::string::npos &&
                 output.find("UnholyOS: Adam source rollback, code bytes 0x0000000000000000, data bytes 0x0000000000000000\r\n") != std::string::npos,
             "Failed Adam startup did not discard its private source namespace");
     uint64_t heap = VerifyHandoff(vm, output, media, registers, desktop);
@@ -1200,6 +1202,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
   {
     const char *name;
     CBootPhase phase;
+    std::string_view adam_source{};
   };
   constexpr CCase cases[]{
       {"missing-module", CBootPhase::CompilerUnavailable},
@@ -1209,8 +1212,9 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"unresolved-import", CBootPhase::CompilerUnresolvedImport},
       {"missing-opcodes", CBootPhase::OpcodeUnavailable},
       {"malformed-opcodes", CBootPhase::OpcodeInvalid},
-      {"missing-adam-source", CBootPhase::AdamSourceFailed},
-      {"malformed-adam-source", CBootPhase::AdamSourceFailed}};
+      {"missing-adam-source", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
+      {"malformed-adam-source", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
+      {"invalid-ode-factor", CBootPhase::AdamSourceFailed, "AMathODE.HC"}};
   char path[] = "/tmp/unholyos-compiler-failures-XXXXXX";
   Check(mkdtemp(path), "Cannot create compiler failure-test directory");
   const fs::path dir = path;
@@ -1223,6 +1227,14 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
           std::fill(image.begin() + taskrep_entry + 2,
                     image.begin() + taskrep_entry + 40, 0);
           std::copy(name.begin(), name.end(), image.begin() + taskrep_entry + 2);
+        } else if (test.adam_source == "AMathODE.HC") {
+          const auto entry = FindRedSeaEntry(original, adam_dir, "AMathODE.HC");
+          const auto begin = image.begin() + ReadLE(original, entry + 40, 8) * 512;
+          const auto end = begin + ReadLE(original, entry + 48, 8);
+          constexpr std::string_view definition = "F64 ode_alloced_factor";
+          const auto type = std::search(begin, end, definition.begin(), definition.end());
+          Check(type != end, "Missing source definition of the ODE time budget");
+          *type = 'I';
         } else {
           // Preserve the extent and the earlier successful source files.
           constexpr std::string_view malformed = "U0 AdamBad( {";
@@ -1252,7 +1264,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       Check(bool(file), "Could not write private compiler failure image");
       std::cout << "Compiler failure case: " << test.name << '\n';
       TestBoot(qemu, variant, kernel, "pc", "512", 0x12378086, true, false,
-                false, test.phase, true);
+                false, test.phase, true, test.adam_source);
     }
   } catch (...) {
     std::error_code ignored;
