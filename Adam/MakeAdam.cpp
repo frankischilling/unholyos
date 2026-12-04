@@ -134,7 +134,7 @@ bool MakeAdam()
   const char *files[]{"/Adam/AExts.HC", "/Adam/AMath.HC", "/Adam/Training.HC",
                       "/Adam/AMem.HC", "/Adam/TaskRep.HC", ode_source,
                       sprite_source, "/Adam/Gr/Gr.HH", "/Adam/Gr/GrExt.HC",
-                      graphics_globals};
+                      graphics_globals, "/Adam/Gr/GrTextBase.HC"};
   if (!AdamGrDimensions(table))
     return fail(graphics_globals);
   for (const char *file : files) {

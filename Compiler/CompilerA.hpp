@@ -317,6 +317,8 @@ bool PrsDotDotDot(CHashTable *table,CHashFun &fun,int8_t reg=REG_UNDEF,
                   CCmpCtrl *cc=nullptr);
 bool PrsSizeOf(CCmpCtrl &cc, bool offset, uint64_t &result);
 bool PrsOffsetOf(CCmpCtrl &cc, uint64_t &result);
+bool PrsMemberPath(CCmpCtrl &cc, CHashClass *&cls, uint64_t &offset,
+                   uint64_t &count);
 bool PrsArrayDims(CCmpCtrl &cc, CArrayDim &dim, size_t item_size);
 bool PrsVarInit(CCmpCtrl &cc, CHashClass &cls, CArrayDim &dim, uint8_t *&data,
                 CHeapCtrl *heap, const void *symbol = nullptr);
@@ -678,7 +680,15 @@ private:
   uint32_t used = 0, capacity = 0;
 };
 
-struct CAOTBinBlk;
+struct CAOTBinBlk
+{
+  CAOTBinBlk *next;
+  const void *symbol;
+  const char *name;
+  size_t rip, size;
+  bool main;
+};
+
 struct CAOTImportExport;
 
 struct CAOT
@@ -708,6 +718,7 @@ struct CAsmSymbol
   char *name;
   CHashExport *entry;
   CCodeLabel *label;
+  const CHashGlblVar *var;
   size_t offset;
   unsigned scope;
   bool exported, imported;
@@ -732,6 +743,7 @@ struct CAsmUnresolvedRef
 size_t AsmOrigin(const CAsm &as);
 const CHashExport *AsmExternal(const CCmpCtrl &cc, const CAOT *aot,
                                const char *name);
+bool AsmGlobalAddress(const CHashGlblVar &var, const CAOT *aot, uint64_t &address);
 bool AsmResolve(CCmpCtrl &cc, CAOT *aot, CCodeCtrl *coc, size_t origin,
                 const CAsmUnresolvedRef &fix, uint8_t *dest, uintptr_t base);
 bool AsmUnresolvedAdd(CCmpCtrl &cc, CHeapCtrl *hc, CAsmUnresolvedRef *&fixups,

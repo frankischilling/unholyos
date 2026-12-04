@@ -56,7 +56,9 @@ extern "C" void TextRectCpp(int64_t l, int64_t r, int64_t t, int64_t b,
     t = 0;
   if (b >= TEXT_ROWS)
     b = TEXT_ROWS - 1;
+  if (l > r || t > b)
+    return;
+  const auto w = r - l + 1;
   for (int64_t y = t; y <= b; y++)
-    for (int64_t x = l; x <= r; x++)
-      gr.text_base[y * TEXT_COLS + x] = d;
+    MemSetU32(gr.text_base + y * TEXT_COLS + l, d, w);
 }

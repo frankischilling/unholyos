@@ -128,8 +128,8 @@ static CBinaryOp BinaryOp(int64_t token)
 
 constexpr unsigned PRS_STK_MAX = 127;
 
-static bool PrsMemberPath(CCmpCtrl &cc, CHashClass *&cls, uint64_t &offset,
-                          uint64_t &count)
+bool PrsMemberPath(CCmpCtrl &cc, CHashClass *&cls, uint64_t &offset,
+                   uint64_t &count)
 {
   while (cc.token == '.') {
     if (Lex(cc) != TK_IDENT)

@@ -380,7 +380,9 @@ constexpr CTextProbe adam_startup_probes[]{
     {"adam-graphics","/AdamGraphicsStartupProbe.HC","","Adam graphics "," DONE",
      "Adam graphics 1 1 1 1 1 DONE\n",{},true},
     {"adam-graphics-aot","/AdamGraphicsAOTProbe.HC","","Adam graphics module "," DONE",
-     "Adam graphics module 1 DONE\n",{},true,nullptr,true}};
+     "Adam graphics module 1 DONE\n",{},true,nullptr,true},
+    {"adam-text-base","/AdamTextBaseProbe.HC","","Adam text base "," DONE",
+     "Adam text base 7F DONE\n",{},true}};
 
 constexpr CTextProbe doc_tree_probes[]{
     {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",
@@ -519,13 +521,13 @@ constexpr CTextProbe uasm_probes[]{
     {"asm-data-list","/AsmDataListProbe.HC","","Asm data list ","DONE",
      "Asm data list 3F DONE\n",{},true},
     {"asm-member-offset","/AsmMemberOffsetProbe.HC","","Asm member offsets ","DONE",
-     "Asm member offsets 3F DONE\n",{},true},
+     "Asm member offsets 7F DONE\n",{},true},
     uasm_order_probe,uasm_listing_probe,uasm_operand_probe,uasm_funrep_probe};
 constexpr CTextProbe uasm_aot_probes[]{
     {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","Asm members AOT load ",
      "UAsm AOT compile 0\nUAsm probe FFF\nUAsm AOT load 1\n"
      "Asm data AOT compile 0\nAsm data list 3F DONE\nAsm data AOT load 1\n"
-     "Asm members AOT compile 0\nAsm member offsets 3F DONE\nAsm members AOT load 1\n",{},true}};
+     "Asm members AOT compile 0\nAsm member offsets 7F DONE\nAsm members AOT load 1\n",{},true}};
 
 constexpr std::string_view link_check_exceptions[]{"BadLink"};
 constexpr std::string_view file_find_exceptions[]{"FUF"};
