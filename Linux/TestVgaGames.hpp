@@ -63,6 +63,13 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
     return uint32_t(rgb[pos]) << 16 | uint32_t(rgb[pos + 1]) << 8 |
            rgb[pos + 2];
   };
+  auto wait_mark = [&](int x, int y, bool axis) {
+    wait_frame([&](const Bytes &rgb) {
+      const auto color=pixel(rgb,x,y);
+      return axis ? (color&0xFFFF)==0xFFFF && color<0x800000 : color==0;
+    }, axis ? "Symmetry.HC did not mark the axis start" :
+              "Symmetry.HC did not mark the stroke start");
+  };
   auto wait_input = [&](auto ready, const char *error) {
     for (unsigned i = 0; i < 80; ++i) {
       if (ready())
@@ -93,8 +100,9 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
     wait_input([&] { return ReadPhysical<1>(vm, mouse + offset, 'b')[0] == down; },
                "Symmetry.HC did not receive the mouse button transition");
     const auto previous = ReadPhysical<1>(vm, refresh_count)[0];
-    wait_input([&] { return ReadPhysical<1>(vm, refresh_count)[0] != previous; },
-               "Symmetry.HC did not refresh after the mouse button transition");
+    // The first completion may belong to a refresh that began before the click.
+    wait_input([&] { return ReadPhysical<1>(vm, refresh_count)[0] - previous >= 2; },
+               "Symmetry.HC did not finish the next window manager input cycle");
   };
   enum class Stage
   {
@@ -131,12 +139,14 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
 
   wait_position(mouse_x, mouse_y);
   button("left", true);
+  wait_mark(mouse_x,mouse_y,false);
   move(180, 224);
   wait_frame([&](const Bytes &rgb) { return strokes(rgb, Stage::DefaultAxis); },
              "Symmetry.HC did not mirror the stroke across the default axis");
   button("left", false);
 
   button("right", true);
+  wait_mark(mouse_x,mouse_y,true);
   move(284, 224);
   wait_frame([&](const Bytes &rgb) { return strokes(rgb, Stage::NewAxis); },
              "Symmetry.HC did not show its red axis");
@@ -146,6 +156,7 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
 
   move(284, 168);
   button("left", true);
+  wait_mark(mouse_x,mouse_y,false);
   move(356, 168);
   wait_frame(
       [&](const Bytes &rgb) { return strokes(rgb, Stage::HorizontalPair); },
@@ -153,9 +164,11 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
   button("left", false);
 
   button("right", true);
+  wait_mark(mouse_x,mouse_y,true);
   button("right", false);
   move(406, 208);
   button("left", true);
+  wait_mark(mouse_x,mouse_y,false);
   move(406, 252);
   wait_frame(
       [&](const Bytes &rgb) { return strokes(rgb, Stage::SingleStroke); },

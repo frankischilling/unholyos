@@ -1007,7 +1007,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
           "Missing retained Adam code list");
     source_used = graph.Verify(adam_table, classes, kernel_table, graphics,
                                std::stoull(retained[1].str(), nullptr, 16),
-                               compiler.gr_blot_export, maps);
+                               compiler.gr_blot_export, compiler.dc_diff_export, maps);
   } else
     Check(adam_table == kernel_table, "Compiler failure published Adam sources");
   const uint64_t code_bytes = ram_end - heap + limit - code_base;

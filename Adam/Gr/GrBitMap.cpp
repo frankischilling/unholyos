@@ -342,14 +342,17 @@ extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img)
   return 1;
 }
 
-extern "C" void GrBlotHC();
-static uintptr_t gr_blot_source;
+extern "C" void GrBlotHC(),DCDiffHC();
+static uintptr_t gr_blot_source,dc_diff_source;
 
-void GrBindBlotSource(CHashFun &blot)
+void GrBindBitmapSource(CHashFun &blot,CHashFun &diff)
 {
   __atomic_store_n(&gr_blot_source,reinterpret_cast<uintptr_t>(blot.exe_addr),
                    __ATOMIC_RELEASE);
+  __atomic_store_n(&dc_diff_source,reinterpret_cast<uintptr_t>(diff.exe_addr),
+                   __ATOMIC_RELEASE);
   blot.exe_addr=reinterpret_cast<uint8_t *>(GrBlotHC);
+  diff.exe_addr=reinterpret_cast<uint8_t *>(DCDiffHC);
 }
 
 extern "C" int64_t GrBlotGuestCpp(CDC *dc,int64_t x,int64_t y,CDC *img)
@@ -472,6 +475,20 @@ extern "C" CDC *DCDiffCpp(CDC *base,CDC *update)
     res->y0=y1;
   }
   return res;
+}
+
+extern "C" CDC *DCDiffGuestCpp(CDC *base,CDC *update)
+{
+  const auto source=__atomic_load_n(&dc_diff_source,__ATOMIC_ACQUIRE);
+  if (!source ||
+      (base && update && base->body && update->body &&
+       update->width>0 && update->height>0 && base->height==update->height &&
+       base->width==update->width && base->width_internal==update->width &&
+       update->width_internal==update->width &&
+       !(update->flags&(DCF_SCRN_BITMAP|DCF_NO_TRANSPARENTS))))
+    return DCDiffCpp(base,update);
+  return reinterpret_cast<CDC *>(CallHolyC2(source,reinterpret_cast<uintptr_t>(base),
+                                           reinterpret_cast<uintptr_t>(update)));
 }
 
 extern "C" int64_t GrPutCharCpp(CDC *dc, int64_t x, int64_t y, uint8_t ch)

@@ -16,9 +16,11 @@ public:
   std::array<uint64_t, 2> Verify(uint64_t table, uint64_t classes,
                                  uint64_t kernel, uint64_t graphics,
                                  uint64_t retained, uint64_t gr_blot_entry,
+                                 uint64_t dc_diff_entry,
                                  std::span<const CNativeSourceMap> maps)
   {
     gr_blot_export = gr_blot_entry;
+    dc_diff_export = dc_diff_entry;
     const auto ode = ReadText("Adam/AMathODE.HC");
     const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
     for (std::sregex_iterator it(ode.begin(), ode.end(), define), end;
@@ -165,7 +167,7 @@ private:
   std::set<std::string> sources;
   std::set<std::string> adam_declarations, adam_bound, adam_runtime;
   uint64_t adam_winmgr = 0, native_winmgr = 0;
-  uint64_t gr_blot_export = 0;
+  uint64_t gr_blot_export = 0, dc_diff_export = 0;
   std::set<std::string> startup_defines;
   std::map<std::string, uint64_t> home_functions, home_exports;
 
@@ -457,7 +459,11 @@ private:
       return uint32_t(pair >> ((index % 2) * 32));
     };
     const uint64_t first = address(0), end = address(lines);
-    const auto entry = name == "GrBlot" ? gr_blot_export : first;
+    auto entry = first;
+    if (name == "GrBlot")
+      entry = gr_blot_export;
+    if (name == "DCDiff")
+      entry = dc_diff_export;
     const auto code_size = Allocation(first, 0);
     Check(entry && entry == fun[19] && end > first && end - first <= code_size,
           "Adam source line table has the wrong code extent");
