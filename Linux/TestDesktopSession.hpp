@@ -1723,6 +1723,11 @@ inline void CCharacterGraphicsTest::RunDocRunKey()
   else
     cmd(R"(ExeFile2("::/DocRunKeyProbe.HC");0;)");
   wait_text("DR setup 1");
+  if (reference)
+    upload(fs::absolute("Linux/Fixtures/DocSaveKeyProbe.HC"), true);
+  else
+    cmd(R"(ExeFile2("::/DocSaveKeyProbe.HC");0;)");
+  wait_text("DR link setup 1");
   cmd(R"("DRMS %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse = addresses("DRMS ", {16, 1, 1});
   const auto close_popup = [&](std::string_view marker, std::string_view source) {
@@ -1772,4 +1777,50 @@ inline void CCharacterGraphicsTest::RunDocRunKey()
   cmd(R"("DR result %d\n",PopUpRunFile("B:/DocRun/Args",0,11,9);)");
   wait_text("DR result 42");
   snapshot("doc-run-arguments");
+
+  cmd(R"(Ed("B:/DocRun/Links.DD");)");
+  constexpr std::string_view link = "DR linked entry";
+  constexpr std::string_view old_name = "FileName:B:/DocRun/Links.DD";
+  const auto edit_name = [&](std::string_view name) {
+    key("ctrl-a");
+    const auto form = visible(wait_text(old_name));
+    click_cell(form.find(old_name) + std::string_view("FileName:").size(), mouse);
+    type(name);
+    wait_text(std::string("FileName:") + std::string(name));
+  };
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find(link) != std::string::npos &&
+           text.find("Line:0001") != std::string::npos;
+  }, "The link document did not open in the editor");
+  edit_name("B:/DocRun/Cancel.DD");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find(link) != std::string::npos &&
+           text.find("FileName:") == std::string::npos;
+  }, "Cancel did not return to the original editor");
+
+  edit_name("B:/DocRun/Moved/Links.DD");
+  key("esc");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find(link) != std::string::npos &&
+           text.find("FileName:") == std::string::npos;
+  }, "Save As did not return to the editor");
+  constexpr std::string_view saved_edit = "DR saved with Ctrl-S";
+  key("ctrl-down");
+  type(saved_edit);
+  wait_text(saved_edit);
+  key("ctrl-s");
+  key("ctrl-up");
+  key("f5");
+  wait_text("DR relative link ran ");
+  snapshot("doc-run-saved-link");
+  close_popup("DR relative link ran ", saved_edit);
+  close_editor(saved_edit);
+
+  cmd("DocSaveKeyReport;");
+  wait_text("DR saved 1 original 1 canceled 1 cwd T:/Home");
+  std::cout << "Save As kept canceled edits out of the filesystem, retargeted a relative F5 link, and Ctrl-S saved the new file\n";
 }

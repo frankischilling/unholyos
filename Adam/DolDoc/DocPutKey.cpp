@@ -205,6 +205,16 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
   const bool ctrl = sc & SCF_CTRL, shift = sc & SCF_SHIFT;
   const auto key = sc & 0x7F;
   if (!(sc & SCF_KEY_UP)) {
+    if (!shift && ch == CH_CTRLA) {
+      if (DocWriteCpp(doc, true)) {
+        if (auto *name = FileNameAbs(doc->filename.name, *CurrentTask())) {
+          DirContextDelCpp(doc->filename.dirc, true);
+          doc->filename.dirc = DirContextNewCpp(name, false, false, false);
+          Free(name);
+        }
+      }
+      return;
+    }
     if ((!shift && ch == CH_CTRLC) || (!ch && key == SC_INS && ctrl && !shift)) {
       ClipCopyCpp(doc);
       return;
@@ -215,6 +225,13 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     }
     if ((!shift && ch == CH_CTRLV) || (!ch && key == SC_INS && shift && !ctrl)) {
       ClipPasteCpp(doc);
+      return;
+    }
+    if (ch == CH_CTRLS) {
+      if (shift)
+        doc->flags ^= DOCF_AUTO_SAVE;
+      else
+        DocWriteCpp(doc, false);
       return;
     }
     if (ctrl && ch == CH_CTRLT) {

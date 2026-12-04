@@ -31,6 +31,8 @@ extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc)
     desc = shift ? "Cmd /Src Code of Sym" : "Edit/Autocomplete Sym";
   else if (DocACDigit(ch, sc))
     desc = shift ? "Cmd /Word Definition" : "Edit/Autocomplete Word";
+  else if (!shift && ch == CH_CTRLA)
+    desc = "Edit/Save As";
   else if (!shift && ch == CH_CTRLC)
     desc = "Edit/Copy to Clip";
   else if (ch == CH_CTRLF)
@@ -45,6 +47,8 @@ extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc)
     desc = shift ? "Edit/GoTo matching brace" : "Edit/GoTo matching bracket";
   else if (!shift && ch == CH_CTRLR)
     desc = "Cmd /Sprite Graphic Resource";
+  else if (ch == CH_CTRLS)
+    desc = shift ? "Edit/Toggle AutoSave" : "Edit/Save";
   else if (ctrl && ch == CH_CTRLT)
     desc = shift ? "Edit/Single Entry Toggle Plain Text" : "Edit/Toggle Plain Text Display";
   else if (!shift && ch == CH_CTRLV)

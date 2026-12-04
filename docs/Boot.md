@@ -5829,7 +5829,7 @@ build/Linux/TestBoot --tour-basics-reference qemu-system-x86_64 \
 
 ## Run from the DolDoc editor
 
-`make test-doc-run-key` drives the editor with the same HolyC fixture
+`make test-doc-run-key` drives the editor with the same HolyC fixtures
 under GCC, Clang, and pinned TempleOS. F5 saves a typed edit and runs
 the new source in a servant. The servant accepts another HolyC command
 and returns `42`. For a document with a sibling `Run.HC.Z`, F5 runs
@@ -5837,6 +5837,11 @@ the sibling in the servant and Shift+F5 includes it in Adam. The
 harness checks the value left in Adam by the included program.
 It also calls `PopUpRunFile` with 11 and 9. All three guests return
 `42` from the loaded function.
+
+The same test cancels Ctrl+A Save As, then saves the document to a new
+directory. F5 runs a relative file link from that directory. The test
+verifies that Ctrl+S wrote a subsequent edit to the copy, that the
+original lacks the edit, and that exiting restores the terminal directory.
 
 ```sh
 make -j8 test-doc-run-key
