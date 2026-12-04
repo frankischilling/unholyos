@@ -714,10 +714,17 @@ static char *EdSpriteLink(bool *pop_up,char **html_link)
   return res;
 }
 
-static char *EdSpriteFormat(const char *flags,const char *tag,const char *html_link)
+static char *EdSpriteFormat(const char *flags,const char *tag,const char *html_link,
+                            int64_t bin_num,bool defer_num)
 {
   const uint64_t args[]{reinterpret_cast<uintptr_t>(flags),reinterpret_cast<uintptr_t>(tag),
-                       reinterpret_cast<uintptr_t>(html_link)};
+                       reinterpret_cast<uintptr_t>(html_link),uint64_t(bin_num)};
+  if (!defer_num) {
+    if (html_link)
+      return MStrPrintCpp("$SP%s,%s,HTML=\"%$Q\",BI=%d$",4,args);
+    const uint64_t plain[]{args[0],args[1],args[3]};
+    return MStrPrintCpp("$SP%s,%s,BI=%d$",3,plain);
+  }
   auto *prefix=html_link?MStrPrintCpp("$SP%s,%s,HTML=\"%$Q\"",3,args):
                          MStrPrintCpp("$SP%s,%s",2,args);
   if (!prefix)
@@ -741,14 +748,16 @@ static char *EdSpriteFormat(const char *flags,const char *tag,const char *html_l
   return fmt;
 }
 
-extern "C" char *EdSpriteCpp(int64_t bin_num)
+static char *EdSprite(int64_t bin_num,bool defer_num)
 {
   enum { EST_SPRITE,EST_SPRITE_PTR,EST_DUP_SPRITE,EST_SPRITE_SIZE,
          EST_SPRITE_MACRO,EST_SPRITE_MENU,EST_SPRITE_LINK };
   const auto type=PopUpSpriteType();
-  const uint64_t arg=bin_num;
-  if (type==EST_SPRITE)
-    return MStrPrintCpp("$SP,\"<%d>\",BI=%%d$",1,&arg);
+  if (type==EST_SPRITE) {
+    const uint64_t args[]{uint64_t(bin_num),uint64_t(bin_num)};
+    return defer_num?MStrPrintCpp("$SP,\"<%d>\",BI=%%d$",1,args):
+                     MStrPrintCpp("$SP,\"<%d>\",BI=%d$",2,args);
+  }
   if (type==EST_SPRITE_PTR || type==EST_DUP_SPRITE || type==EST_SPRITE_SIZE) {
     const auto command=type==EST_SPRITE_PTR?DOCT_INS_BIN:
                        type==EST_SPRITE_SIZE?DOCT_INS_BIN_SIZE:DOCT_SPRITE;
@@ -785,8 +794,18 @@ extern "C" char *EdSpriteCpp(int64_t bin_num)
     }
     Free(e);
   }
-  auto *res=tag?EdSpriteFormat(flags,tag,html_link):nullptr;
+  auto *res=tag?EdSpriteFormat(flags,tag,html_link,bin_num,defer_num):nullptr;
   Free(tag);
   Free(html_link);
   return res;
+}
+
+extern "C" char *EdSpriteCpp(int64_t bin_num)
+{
+  return EdSprite(bin_num,true);
+}
+
+extern "C" char *EdSpriteFixedCpp(int64_t bin_num)
+{
+  return EdSprite(bin_num,false);
 }

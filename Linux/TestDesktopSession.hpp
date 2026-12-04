@@ -30,7 +30,7 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt)
                   desktop == CDesktopTest::DocGraphics || desktop == CDesktopTest::DocHighlight ||
                   desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
                   desktop == CDesktopTest::DocMacro || desktop == CDesktopTest::DocFind ||
-                  desktop == CDesktopTest::DocRenumAsm
+                  desktop == CDesktopTest::FindWizard || desktop == CDesktopTest::DocRenumAsm
               ? 25s : 12s);
       if (startup_prompt) {
         // The install prompt can open behind the other terminal.
@@ -994,6 +994,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
   }
   if (desktop == CDesktopTest::DocFind) {
     RunDocFind();
+    return;
+  }
+  if (desktop == CDesktopTest::FindWizard) {
+    RunFindWizard();
     return;
   }
   if (desktop == CDesktopTest::DocRenumAsm) {

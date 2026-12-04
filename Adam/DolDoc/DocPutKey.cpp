@@ -56,8 +56,9 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       doc->flags |= DOCF_UNDO_DIRTY;
     DocCaptureUndo(*doc);
   }
-  if (sc & SCF_KEY_DESC) {
-    DocKeyDescriptionCpp(ch, sc);
+  if ((sc&SCF_KEY_DESC) || (ch==CH_CTRLF &&
+      (sc&(SCF_CTRL|SCF_ALT|SCF_SHIFT|SCF_KEY_UP))==(SCF_CTRL|SCF_SHIFT))) {
+    DocKeyCommandCpp(ch,sc);
     return;
   }
   if (sc & SCF_ALT) {

@@ -370,7 +370,9 @@ constexpr CTextProbe adam_startup_probes[]{
     {"adam-autocomplete","/AdamAutoCompleteProbe.HC","","Adam autocomplete "," DONE",
      "Adam autocomplete 3F DONE\n",{},true},
     {"adam-doc-hex","/AdamDocHexProbe.HC","","Adam hex "," DONE",
-     "Adam hex 3F 3 3 DONE\n",{},true}};
+     "Adam hex 3F 3 3 DONE\n",{},true},
+    {"adam-ed-sprite","/AdamEdSpriteProbe.HC","","Adam sprite "," DONE",
+     "Adam sprite 3 DONE\n",{},true}};
 
 constexpr CTextProbe doc_tree_probes[]{
     {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",

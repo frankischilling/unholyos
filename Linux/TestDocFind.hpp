@@ -163,6 +163,49 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
   std::cout << "DolDoc Code Tools menu, reindent, undo, key capture, compile check and slider passed\n";
 }
 
+inline void CCharacterGraphicsTest::RunFindWizard()
+{
+  cmd("WinMax;AutoComplete(0);0;");
+  cmd(R"(Cd("::/Adam");CEdFindText *fw=DocPut->find_replace;0;)");
+  cmd(R"(StrCpy(fw->find_text,"WinCursorPosSet");fw->match_case=TRUE;fw->whole_labels=TRUE;0;)");
+  key("ctrl-shift-f");
+  wait_text("FILE MASK");
+  wait_text("WinCursorPosSet");
+  snapshot("file-search-wizard");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    const auto screen=visible(cells);
+    return screen.find("FILE MASK")==std::string::npos &&
+           screen.find("Pick directory and press")==std::string::npos;
+  },"Cancelling the file search left a dialog open");
+
+  cmd("FindWiz;0;");
+  wait_text("FILE MASK");
+  key("esc");
+  wait([&](const Cells &cells) {
+    const auto screen=visible(cells);
+    return screen.find("Pick directory and press <ESC>")!=std::string::npos ||
+           (screen.find("] ABlkDev")!=std::string::npos &&
+            screen.find("AExts.HC")!=std::string::npos);
+  },"The file search did not open the directory picker");
+  key("esc");
+  wait([&](const Cells &cells) {
+    const auto screen=visible(cells);
+    return screen.find("T:/Adam/AExts.HC")!=std::string::npos &&
+           screen.find("extern CDoc *WinCursorPosSet(")!=std::string::npos;
+  },"The file search did not show the matching Adam source");
+  snapshot("file-search-results");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    return visible(cells).find("AExts.HC")==std::string::npos;
+  },"Closing the file search results did not return to the terminal");
+  cmd(R"(Cd("::/Home");WinMax;0;)");
+  cmd(R"("FW DONE %d\n",fw!=NULL;0;)");
+  wait_text("FW DONE 1");
+  wait_text(prompt);
+  std::cout << "The file search wizard opened from the keyboard and found Adam source\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocFind()
 {
   cmd("WinMax;0;");

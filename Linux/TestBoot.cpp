@@ -395,6 +395,7 @@ int main(int argc, char **argv)
        mode == "--doc-highlight" || mode == "--doc-highlight-reference" ||
        mode == "--doc-macro" || mode == "--doc-macro-reference" ||
        mode == "--doc-find" || mode == "--doc-find-reference" ||
+       mode == "--find-wizard" || mode == "--find-wizard-reference" ||
        mode == "--doc-renum-asm" || mode == "--doc-renum-asm-reference" ||
        mode == "--doc-undo" || mode == "--doc-undo-reference" ||
        mode == "--doc-border-labels" || mode == "--doc-border-labels-reference" ||
@@ -433,6 +434,7 @@ int main(int argc, char **argv)
     const bool doc_highlight = mode.starts_with("--doc-highlight");
     const bool doc_macro = mode.starts_with("--doc-macro");
     const bool doc_find = mode.starts_with("--doc-find");
+    const bool find_wizard = mode.starts_with("--find-wizard");
     const bool doc_renum_asm = mode.starts_with("--doc-renum-asm");
     const bool doc_undo = mode.starts_with("--doc-undo");
     const bool doc_border_labels = mode.starts_with("--doc-border-labels");
@@ -450,6 +452,8 @@ int main(int argc, char **argv)
       if (!reference && doc_find) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocFindProbe.HC",
                               "DocFindProbe.HC");
+      } else if (!reference && find_wizard) {
+        VerifyHostModuleMedia(argv[3], "Adam/AExts.HC", "AExts.HC", "Adam");
       } else if (!reference && doc_renum_asm) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocRenumAsmProbe.HC",
                               "DocRenumAsmProbe.HC");
@@ -609,6 +613,7 @@ int main(int argc, char **argv)
                              doc_highlight ? CDesktopTest::DocHighlight :
                              doc_macro ? CDesktopTest::DocMacro :
                              doc_find ? CDesktopTest::DocFind :
+                             find_wizard ? CDesktopTest::FindWizard :
                              doc_renum_asm ? CDesktopTest::DocRenumAsm :
                              doc_undo ? CDesktopTest::DocUndo :
                              doc_border_labels ? CDesktopTest::DocBorderLabels :

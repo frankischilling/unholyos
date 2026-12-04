@@ -1,7 +1,12 @@
 #include "DocPutKey.hpp"
+#include "../Opt/Utils/Find.hpp"
 
-extern "C" void DocKeyDescriptionCpp(int64_t ch, int64_t sc)
+extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc)
 {
+  if (!(sc&SCF_KEY_DESC)) {
+    FindWizCpp();
+    return;
+  }
   const char *desc = nullptr;
   const bool ctrl = sc & SCF_CTRL, shift = sc & SCF_SHIFT;
   if (sc & SCF_ALT) {
@@ -28,8 +33,8 @@ extern "C" void DocKeyDescriptionCpp(int64_t ch, int64_t sc)
     desc = shift ? "Cmd /Word Definition" : "Edit/Autocomplete Word";
   else if (!shift && ch == CH_CTRLC)
     desc = "Edit/Copy to Clip";
-  else if (!shift && ch == CH_CTRLF)
-    desc = "Edit/Find & Replace";
+  else if (ch == CH_CTRLF)
+    desc = shift ? "Cmd /Search Files" : "Edit/Find & Replace";
   else if (!shift && ch == CH_CTRLG)
     desc = "Edit/GoTo Line Num";
   else if (ch == CH_CTRLL)

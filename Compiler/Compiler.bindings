@@ -80,10 +80,12 @@ export SpriteEdTextHC SpriteEdText
 export SpriteSelUnselShiftPtsHC SpriteSelUnselShiftPts
 export SpriteSideBarTaskHC SpriteSideBarTask
 export DocSpriteResourceCpp __unholyos_sysv.DocSpriteResourceCpp
-export DocKeyDescriptionCpp __unholyos_sysv.DocKeyDescriptionCpp
+export DocKeyCommandCpp __unholyos_sysv.DocKeyCommandCpp
 export DocPlainToggleCpp __unholyos_sysv.DocPlainToggleCpp
 export DocPickNameCpp __unholyos_sysv.DocPickNameCpp
 export EdInsWidgetWizCpp __unholyos_sysv.EdInsWidgetWizCpp
+export EdSpriteHC EdSprite
+export FindWizHC FindWiz
 export FileMgrHC FileMgr
 export PopUpViewDocHC PopUpViewDoc
 export PopUpViewPrintHC PopUpViewPrint
