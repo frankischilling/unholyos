@@ -2501,7 +2501,9 @@ build/Linux/TestBoot --psalmody-reference qemu-system-x86_64 \
 The native and TempleOS 5.03 runs use QEMU 8.2.2 with `pc`, one
 `qemu64` CPU, 512 MiB, and CD boot. The harness captures the empty and
 edited staff and writes the decompressed score to `psalmody-song.hc`.
-The replay covers installation, startup, mouse editing, and saving.
+After the edit, VGA rows 104 through 223 match the stock controls and
+help text pixel for pixel. The replay covers installation, startup,
+mouse editing, and saving.
 
 ## Music notation and playback
 

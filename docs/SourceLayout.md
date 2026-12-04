@@ -2673,6 +2673,11 @@ The original HolyC uses them for jukebox task titles, graphics
 coordinates, popup registration, and recognition of floating-point
 tokens in song tempo and staccato settings.
 
+`DocPutKey.HC::DocPutKey` sends newlines from `PutChars` directly to
+`EdCharIns`. `DocPutKey.cpp` keeps the cursor at the insertion point for
+that output, including when `DOCF_FORM` is set. `PsmMenu` relies on this
+to insert blank rows after its piano sprite.
+
 ## HolyC exception statements
 
 `Compiler/PrsStmt.cpp` follows `PrsTryBlk` in `Compiler/PrsStmt.HC`.
