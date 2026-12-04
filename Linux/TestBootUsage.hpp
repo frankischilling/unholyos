@@ -94,6 +94,7 @@ static void PrintBootUsage(const char *program)
             << " --array-cast[-reference] qemu image.iso [capture-dir]\n"
             << " --top-statements[-reference] qemu image.iso [capture-dir]\n"
             << " --window-drag[-reference] qemu image.iso capture-dir\n"
+            << " --window-grab[-reference] qemu image.iso capture-dir\n"
             << " --window-zbuf[-reference] qemu image.iso capture-dir\n"
             << " --transform-demo[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --shadow-demo[-reference] qemu image.iso capture-dir [cpu-count]\n"
