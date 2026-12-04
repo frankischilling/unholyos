@@ -1,6 +1,51 @@
 // Exercise the original task and heap inspection implementation.
 #include "/Adam/AMem.HC"
 
+Bool AdamMemOutProbe()
+{
+  I64 result=0,flags=GetRFlags,before=TaskMemUsed;
+  I64 adam_before=TaskMemUsed(adam_task);
+  I64 size=MaxI64(Fs->data_heap->bp->alloced_u8s,
+                  adam_task->data_heap->bp->alloced_u8s)+1;
+  U8 *ptr;
+  try {
+    ptr=MAlloc(size);
+    Free(ptr);
+  } catch {
+    if (Fs->except_ch=='OutMem') result|=1;
+    Fs->catch_except=TRUE;
+  }
+  try {
+    ptr=CAlloc(size);
+    Free(ptr);
+  } catch {
+    if (Fs->except_ch=='OutMem') result|=2;
+    Fs->catch_except=TRUE;
+  }
+  try {
+    ptr=AMAlloc(size);
+    Free(ptr);
+  } catch {
+    if (Fs->except_ch=='OutMem') result|=4;
+    Fs->catch_except=TRUE;
+  }
+  try {
+    ptr=ACAlloc(size);
+    Free(ptr);
+  } catch {
+    if (Fs->except_ch=='OutMem') result|=8;
+    Fs->catch_except=TRUE;
+  }
+  ptr=CAlloc(16);
+  if (!ptr || ptr(I64 *)[0] || ptr(I64 *)[1])
+    result=0;
+  Free(ptr);
+  return result==15 && !((GetRFlags^flags)&0x200) &&
+      !Bt(&Fs->data_heap->locked_flags,HClf_LOCKED) &&
+      !Bt(&adam_task->data_heap->locked_flags,HClf_LOCKED) &&
+      TaskMemUsed==before && TaskMemUsed(adam_task)==adam_before;
+}
+
 U0 AdamMemProbe()
 {
   I64 res=0,before,alloced,flags;
@@ -58,6 +103,7 @@ U0 AdamMemProbe()
     res|=1024;
   Free(small); Free(large);
   if (TaskMemUsed==before && HeapWalk) res|=2048;
+  if (AdamMemOutProbe) res|=4096;
   "Adam memory %X\n",res;
 }
 

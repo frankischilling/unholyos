@@ -4298,6 +4298,12 @@ unregistered. These calls stand in for the `MakeAdam.HC` include and the
 
 ## Original Adam memory inspection
 
+`MAlloc`, `CAlloc`, `AMAlloc`, and `ACAlloc` raise `'OutMem'` from
+their HolyC entry points when the backing heap cannot satisfy a
+request. The native allocator releases its locks before the bridge
+raises the exception. C++ callers can still check the native return
+value to unwind a partial allocation.
+
 `Kernel/Mem/MAllocFree.cpp` exposes `AMAlloc`, `AMAllocIdent`,
 `MAllocIdent`, `MAllocAligned` and `CAllocAligned` under their HolyC
 signatures. The Adam wrappers use Adam's data heap. Both aligned calls

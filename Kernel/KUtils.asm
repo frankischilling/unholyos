@@ -378,8 +378,9 @@ EXTERN Mat4x4MulMat4x4EquCpp,Mat4x4MulMat4x4NewCpp,Mat4x4RotXCpp,Mat4x4RotYCpp
 EXTERN Mat4x4RotZCpp,Mat4x4ScaleCpp,Mat4x4TranslationEquCpp,Mat4x4TranslationAddCpp
 EXTERN DCSymmetrySetCpp,RefreshCpp
 EXTERN ScanCharCpp,ScanKeyCpp,GetKeyCpp,GetCharCpp
-EXTERN MAllocCpp,FreeCpp,MSizeCpp,MSize2Cpp,MHeapCtrlCpp,CAllocCpp,MAllocIdentCpp
-EXTERN AMAllocCpp,AMAllocIdentCpp,MAllocAlignedCpp,CAllocAlignedCpp
+EXTERN MAllocOrThrowCpp,CAllocOrThrowCpp,AMAllocOrThrowCpp,ACAllocOrThrowCpp
+EXTERN FreeCpp,MSizeCpp,MSize2Cpp,MHeapCtrlCpp,MAllocIdentCpp
+EXTERN AMAllocIdentCpp,MAllocAlignedCpp,CAllocAlignedCpp
 EXTERN StrNewCpp,AStrNewCpp,StrCpyCpp,StrCmpCpp,StrIMatchCpp,StrOccCpp
 EXTERN Spaces2TabsCpp,StrUtilCpp,StrFirstOccCpp,StrFirstRemCpp,StrLastOccCpp,StrLastRemCpp
 EXTERN StrFindCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilCpp
@@ -572,7 +573,7 @@ EXTERN tSCpp,TimeCal,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndC
 EXTERN EndianU16Cpp,EndianU32Cpp,EndianI64Cpp
 EXTERN BlinkCpp
 EXTERN WallPaper,DrawTermBttn,LeftClickTermBttn
-EXTERN ACAllocCpp,TaskDerivedValsUpdateCpp,WinDerivedValsUpdate
+EXTERN TaskDerivedValsUpdateCpp,WinDerivedValsUpdate
 EXTERN WinInside
 EXTERN ScrnCastCpp,SndRstCpp,BeepCpp,MuteCpp,IsMuteCpp,SilentCpp,IsSilentCpp
 EXTERN GR2MVCpp,SndShiftCpp,AUWriteCpp
@@ -849,13 +850,13 @@ SpawnHC:
 	POP	RSI
 	POP	RBP
 	RET	56
-HOLYC_CPP _MALLOC,MAllocCpp,2
+HOLYC_CPP _MALLOC,MAllocOrThrowCpp,2
 HOLYC_CPP _FREE,FreeCpp,1
 HOLYC_CPP _MSIZE,MSizeCpp,1
 HOLYC_CPP _MSIZE2,MSize2Cpp,1
 HOLYC_CPP _MHEAP_CTRL,MHeapCtrlCpp,1
-HOLYC_CPP CAllocHC,CAllocCpp,2
-HOLYC_CPP AMAllocHC,AMAllocCpp,1
+HOLYC_CPP CAllocHC,CAllocOrThrowCpp,2
+HOLYC_CPP AMAllocHC,AMAllocOrThrowCpp,1
 HOLYC_CPP AMAllocIdentHC,AMAllocIdentCpp,1
 HOLYC_CPP MAllocAlignedHC,MAllocAlignedCpp,4
 HOLYC_CPP CAllocAlignedHC,CAllocAlignedCpp,4
@@ -1404,7 +1405,7 @@ HOLYC_CPP BlinkHC,BlinkCpp,1
 HOLYC_CPP WallPaperHC,WallPaper,1
 HOLYC_CPP DrawTermBttnHC,DrawTermBttn,2
 HOLYC_CPP LeftClickTermBttnHC,LeftClickTermBttn,4
-HOLYC_CPP ACAllocHC,ACAllocCpp,1
+HOLYC_CPP ACAllocHC,ACAllocOrThrowCpp,1
 HOLYC_CPP TaskDerivedValsUpdateHC,TaskDerivedValsUpdateCpp,2
 HOLYC_CPP WinDerivedValsUpdateHC,WinDerivedValsUpdate,1
 HOLYC_CPP WinInsideHC,WinInside,4,1
