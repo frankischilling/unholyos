@@ -69,7 +69,7 @@ static CMemUsed *MAllocSmall(size_t size, CHeapCtrl *hc)
                                       unused->size);
 }
 
-uint8_t *MAlloc(size_t size, CHeapCtrl *hc)
+static uint8_t *MAllocSize(size_t size, CHeapCtrl *hc, bool align_end)
 {
   if (!hc || hc->hc_signature != HEAP_CTRL_SIGNATURE_VAL ||
       size > SIZE_MAX - sizeof(CMemUsed) - sizeof(CMemBlk) - MEM_PAG_SIZE - 7)
@@ -80,8 +80,9 @@ uint8_t *MAlloc(size_t size, CHeapCtrl *hc)
   {
     CMemLock lock(hc->locked_flags);
     if (size >= MEM_HEAP_HASH_SIZE) {
-      auto *blk = MemPagTaskAlloc(
-          (size + sizeof(CMemBlk) + MEM_PAG_SIZE - 1) >> MEM_PAG_BITS, hc);
+      const auto pags = (size + sizeof(CMemBlk) + MEM_PAG_SIZE - 1) >>
+                        MEM_PAG_BITS;
+      auto *blk = MemPagTaskAlloc(pags, hc, align_end);
       if (!blk)
         return nullptr;
       used = reinterpret_cast<CMemUsed *>(blk + 1);
@@ -98,6 +99,16 @@ uint8_t *MAlloc(size_t size, CHeapCtrl *hc)
   if (sys_heap_init_flag&1)
     MemSet(res,sys_heap_init_val,size-sizeof(CMemUsed));
   return res;
+}
+
+uint8_t *MAlloc(size_t size, CHeapCtrl *hc)
+{
+  return MAllocSize(size, hc, false);
+}
+
+uint8_t *MAllocStack(size_t size, CHeapCtrl *hc)
+{
+  return MAllocSize(size, hc, true);
 }
 
 uint8_t *CAlloc(size_t size, CHeapCtrl *hc)

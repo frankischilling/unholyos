@@ -4267,6 +4267,15 @@ from `Kernel/KUtils.asm`. `TaskCaller` uses the return address at the
 saved stack pointer in that case. `StkRep` keeps the 32-row layout and
 pads with zero if a snapshot reaches the end of its stack allocation.
 
+`Kernel/KTask.cpp::TaskStkNew` follows `Kernel/KTask.HC::TaskStkNew`
+for the stack record and usable size. After the full heaps are initialized,
+the allocator prefers to end page-backed stacks on a 4 KiB boundary when
+code and data share a heap.
+This keeps active stack writes off the following page of generated HolyC
+and avoids QEMU TCG's code write checks there. The allocator returns
+trailing 512-byte units to the free-page hash and uses the regular
+placement if memory is too fragmented for an aligned block.
+
 `Compiler/PrsLib.cpp` records the lexer line on intermediate code, as
 `ICAdd` does in `Compiler/PrsLib.HC`. `Compiler/BackC.cpp` and
 `Compiler/CompilerB.hpp` record the first emitted address for each line

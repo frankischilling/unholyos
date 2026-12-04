@@ -271,11 +271,16 @@ static CFPU *TaskFPUInit(CHeapCtrl *hc, const CFPU *initial)
   return fpu;
 }
 
-static CTaskStk *TaskStkNew(size_t size, CHeapCtrl *hc)
+static CTaskStk *TaskStkNew(size_t size, CTask *task)
 {
   if (size > SIZE_MAX - sizeof(CTaskStk))
     return nullptr;
-  auto *ptr = MAlloc(size + sizeof(CTaskStk), hc);
+  // Keep active stack writes off the following code page after bootstrap.
+  const bool align_end =
+      (SYS_RUN_LEVEL & RLF_FULL_HEAPS) && task->code_heap == task->data_heap;
+  auto *ptr = align_end
+                  ? MAllocStack(size + sizeof(CTaskStk), task->data_heap)
+                  : MAlloc(size + sizeof(CTaskStk), task->data_heap);
   if (!ptr)
     return nullptr;
   auto *stk = reinterpret_cast<CTaskStk *>(ptr);
@@ -316,7 +321,7 @@ extern "C" CTask *TaskInitCpp(CTask *task, size_t stk_size)
     return nullptr;
   if (!(task->hash_table = HashTableNew(1024, data)))
     return nullptr;
-  if (!(task->stk = TaskStkNew(stk_size ? stk_size : MEM_DFT_STK, data)))
+  if (!(task->stk = TaskStkNew(stk_size ? stk_size : MEM_DFT_STK, task)))
     return nullptr;
   task->rsp = reinterpret_cast<uintptr_t>(task->stk + 1) + task->stk->stk_size;
 
