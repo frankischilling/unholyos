@@ -154,7 +154,8 @@ extern "C" bool GrInitStart(CHashTable *table)
     return false;
   }
   GrPaletteBind(table);
-  gr.fp_draw_ms=reinterpret_cast<uintptr_t>(DrawStdMsHC);
+  if (!gr.fp_draw_ms)
+    gr.fp_draw_ms=reinterpret_cast<uintptr_t>(DrawStdMsHC);
   gr.fp_final_scrn_update=reinterpret_cast<uintptr_t>(WinFinalUpdateHC);
   gr.fp_wall_paper=reinterpret_cast<uintptr_t>(BootTextLayerHC);
   GrBindBitmapSource(*blot,*diff);

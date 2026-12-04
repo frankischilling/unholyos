@@ -35,6 +35,10 @@ public:
     VerifyTable(classes, kernel, true);
     Check(gr_data == graphics && gr_class && gr_class == gr_type,
           "The original gr declaration does not use the native graphics record");
+    Check(draw_std_ms &&
+              ReadPhysical<1>(vm, graphics + offsetof(CGrGlbls, fp_draw_ms))[0] ==
+                  draw_std_ms,
+          "The cursor did not bind to the original DrawStdMs");
     unsigned retained_statements = 0;
     for (const auto &image : asm_sources) {
       Check(image.exports.size() == image.aliases.size() &&
@@ -97,11 +101,11 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 194, "Missing original Adam startup functions");
+    Check(sources.size() == 206, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help &&
-              startup_defines.size() == 26 + ode_defines.size() + sprite_defines.size(),
+              startup_defines.size() == 27 + ode_defines.size() + sprite_defines.size(),
           "Missing Adam startup data or defines");
     Check(flood_ray_class && sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
               sprite_list_callers.size() == 2 &&
@@ -154,6 +158,7 @@ private:
       {"/Adam/Gr/GrAsm.HC,", "Graphics/Misc", graphics_aliases}};
   bool text_help = false, transform_help = false, gr_files_help = false;
   bool flood_ray_class = false;
+  uint64_t draw_std_ms = 0;
   std::set<std::string> sprite_classes, graphics_bound;
   const std::set<std::string> graphics_declarations{
       "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
@@ -442,7 +447,14 @@ private:
         {"GrRegPoly3", "Gr/GrPrimatives"}, {"GrFloodFill3", "Gr/GrPrimatives"},
         {"GrBlot3", "Gr/GrPrimatives"}, {"Gr2Bezier3", "Gr/GrPrimatives"},
         {"Gr3Bezier3", "Gr/GrPrimatives"}, {"Gr2BSpline3", "Gr/GrPrimatives"},
-        {"Gr3BSpline3", "Gr/GrPrimatives"}, {"GrFillTri0", "Gr/GrPrimatives"}};
+        {"Gr3BSpline3", "Gr/GrPrimatives"}, {"GrFillTri0", "Gr/GrPrimatives"},
+        {"GrFillPoly3", "Gr/GrComposites"}, {"GrRectB", "Gr/GrComposites"},
+        {"GrRect3", "Gr/GrComposites"}, {"GrBorder", "Gr/GrComposites"},
+        {"GrArrow3", "Gr/GrComposites"}, {"GrTextBox3", "Gr/GrComposites"},
+        {"GrTextDiamond3", "Gr/GrComposites"}, {"Gr3Mesh", "Gr/GrComposites"},
+        {"DrawStdMs", "Gr/GrComposites"}, {"DrawWaitMs", "Gr/GrComposites"},
+        {"GRScrnCaptureRead", "Gr/GrComposites"},
+        {"GRScrnCaptureWrite", "Gr/GrComposites"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
@@ -492,6 +504,8 @@ private:
           "Adam source line table has the wrong code extent");
     if (name == "GrInit1")
       sprite_init = {first, end};
+    if (name == "DrawStdMs")
+      draw_std_ms = entry;
     for (uint64_t i = 0; i < lines; i++) {
       const auto addr = address(i);
       Check(!addr || (addr >= first && addr < end),
@@ -558,6 +572,14 @@ private:
                 (name == "GR_SCALE" ? value == "(1<<32)" : value.find("GR_WIDTH*GR_HEIGHT") !=
                                                                std::string::npos),
             ("Invalid original device context define " + name).c_str());
+      return;
+    }
+    if (name == "DIAMOND_SLOPE_MAX") {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && value == "2.75" &&
+                def[10] == UINT64_MAX && !def[9] &&
+                idx == "Graphics/Char;Char/Graphics" &&
+                link.find("/Adam/Gr/GrComposites.HC,") != std::string::npos,
+            "Invalid original diamond slope define");
       return;
     }
     if (auto it = dimensions.find(name); it != dimensions.end()) {

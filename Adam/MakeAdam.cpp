@@ -248,6 +248,9 @@ bool MakeAdam()
   constexpr const char *graphics_primitives="/Adam/Gr/GrPrimatives.HC";
   if (!AdamSourceLoad(graphics_primitives,&retained_code))
     return fail(graphics_primitives);
+  constexpr const char *graphics_composites="/Adam/Gr/GrComposites.HC";
+  if (!AdamSourceLoad(graphics_composites,&retained_code))
+    return fail(graphics_composites);
   if (!GrInitStart(table))
     return fail(graphics_init);
   gr_point_offsets={
