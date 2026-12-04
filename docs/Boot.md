@@ -2481,6 +2481,28 @@ The replay uses QEMU 8.2.2, a PC machine, one `qemu64` CPU,
 512 MiB, and CD boot. The output includes the decompressed ledger
 record and screenshots of the form and reopened ledger.
 
+## Psalmody
+
+`make test-psalmody` installs Terry A. Davis's original Psalmody from the
+distribution DVD into a RedSea RAM home directory. The test drags a note
+from the palette onto the staff, saves with Ctrl+A, then reads the
+decompressed `~/Psalmody/Tmp.HC.Z`. The test checks the full 228-byte
+HolyC payload, including `Play("4stG");` and the final DolDoc cursor
+byte. The saved score has SHA-256
+`37cb1b3af6b67292a120e43f330ec7c3c081001da754e02e74a8e43bcc294492`.
+
+```sh
+make -j8 test-psalmody
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-psalmody
+build/Linux/TestBoot --psalmody-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/psalmody-reference
+```
+
+The native and TempleOS 5.03 runs use QEMU 8.2.2 with `pc`, one
+`qemu64` CPU, 512 MiB, and CD boot. The harness captures the empty and
+edited staff and writes the decompressed score to `psalmody-song.hc`.
+The replay covers installation, startup, mouse editing, and saving.
+
 ## Music notation and playback
 
 `MusicProbe.HC` (SHA-256

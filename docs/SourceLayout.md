@@ -2656,6 +2656,23 @@ exposes `CDocEntryBase.user_data` on the base and derived records.
 in `DocChar.HC` for Ctrl+arrow movement. The cursor moves by the
 displayed row and then applies form navigation when it changes entries.
 
+Terry A. Davis's `Apps/Psalmody` files retain the pinned Git blobs at
+their original paths. The DVD packages eight compressed files directly
+from the stock TempleOS 5.03 DVD (ISO SHA-256
+`3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b`).
+The DVD's `PsalmodyDraw.HC.Z` contains the complete inline sprite table
+used by `psm_duration_imgs`. Its expanded file is 11,932 bytes, 12 bytes
+longer than the pinned Git blob. `JukeBox.HC.Z`, `Psalmody.HC.Z`,
+`PsalmodyFile.HC.Z`, `PsalmodyMain.HC.Z`, and the three `Examples/*.HC.Z`
+files preserve the DVD's `0x1F` shift spaces. The other six assets expand
+to the same bytes on both DVDs.
+
+`Compiler/AsmInit.cpp` exposes `TTS_LOCKED_CONST`, `GR_WIDTH`,
+`ARf_PSALMODY_JUKEBOX`, and `TK_F64` from `Kernel/KernelA.HH`.
+The original HolyC uses them for jukebox task titles, graphics
+coordinates, popup registration, and recognition of floating-point
+tokens in song tempo and staccato settings.
+
 ## HolyC exception statements
 
 `Compiler/PrsStmt.cpp` follows `PrsTryBlk` in `Compiler/PrsStmt.HC`.
