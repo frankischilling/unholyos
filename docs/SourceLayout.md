@@ -4327,6 +4327,15 @@ new filename before replacing its directory context. F5 uses that
 context to resolve relative file links. Raw-mode editing and the
 terminal's editor pull-down menu remain pending.
 
+The formatting shortcuts in `Adam/DolDoc/DocPutKey.HC` go through
+`DocPutKey.cpp` and the existing DolDoc parser. Ctrl+I inserts
+indentation, while the Tab scan code keeps its own behavior. Ctrl+K,
+Ctrl+U, Ctrl+W, and Ctrl+Z insert blink, underline, word-wrap, and
+invert commands. Ctrl+P uses the original superscript and subscript
+flag bits. Either variant clears an active script mode before it can
+enter another one. Key descriptions use the mode of the supplied
+document.
+
 `Adam/AHash.cpp` follows `Who`, `HashDepthRep`, `DocHelpIdx`, and
 `PopUpHelpIndex` from `Adam/AHash.HC`. Help reports use topics and help
 files from the active symbol tables. They place the help file before the

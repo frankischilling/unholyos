@@ -3,8 +3,10 @@
 #include "DolDoc.hpp"
 
 inline constexpr int64_t CH_CTRLA = 1, CH_CTRLC = 3, CH_CTRLF = 6, CH_CTRLG = 7,
-                         CH_CTRLL = 12, CH_CTRLM = 13, CH_CTRLR = 18,
-                         CH_CTRLS = 19, CH_CTRLT = 20, CH_CTRLV = 22, CH_CTRLX = 24;
+                         CH_CTRLI = 9, CH_CTRLK = 11, CH_CTRLL = 12,
+                         CH_CTRLM = 13, CH_CTRLP = 16, CH_CTRLR = 18,
+                         CH_CTRLS = 19, CH_CTRLT = 20, CH_CTRLU = 21,
+                         CH_CTRLV = 22, CH_CTRLW = 23, CH_CTRLX = 24, CH_CTRLZ = 26;
 
 inline bool DocACKey(int64_t ch, int64_t sc)
 {
