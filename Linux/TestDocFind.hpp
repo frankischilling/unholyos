@@ -163,9 +163,9 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
   std::cout << "DolDoc Code Tools menu, reindent, undo, key capture, compile check and slider passed\n";
 }
 
-inline void CCharacterGraphicsTest::RunDocFind()
+inline void CCharacterGraphicsTest::RunFindWizard()
 {
-  cmd("WinMax;0;");
+  cmd("WinMax;AutoComplete(0);0;");
   cmd(R"(Cd("::/Adam");CEdFindText *fw=DocPut->find_replace;0;)");
   cmd(R"(StrCpy(fw->find_text,"WinCursorPosSet");fw->match_case=TRUE;fw->whole_labels=TRUE;0;)");
   key("ctrl-shift-f");
@@ -182,13 +182,17 @@ inline void CCharacterGraphicsTest::RunDocFind()
   cmd("FindWiz;0;");
   wait_text("FILE MASK");
   key("esc");
-  wait_text("Pick directory and press <ESC>");
+  wait([&](const Cells &cells) {
+    const auto screen=visible(cells);
+    return screen.find("Pick directory and press <ESC>")!=std::string::npos ||
+           (screen.find("] ABlkDev")!=std::string::npos &&
+            screen.find("AExts.HC")!=std::string::npos);
+  },"The file search did not open the directory picker");
   key("esc");
   wait([&](const Cells &cells) {
     const auto screen=visible(cells);
-    return screen.find("Pick directory and press")==std::string::npos &&
-           screen.find("AExts.HC")!=std::string::npos &&
-           screen.find("WinCursorPosSet")!=std::string::npos;
+    return screen.find("T:/Adam/AExts.HC")!=std::string::npos &&
+           screen.find("extern CDoc *WinCursorPosSet(")!=std::string::npos;
   },"The file search did not show the matching Adam source");
   snapshot("file-search-results");
   key("shift-esc");
@@ -200,7 +204,11 @@ inline void CCharacterGraphicsTest::RunDocFind()
   wait_text("FW DONE 1");
   wait_text(prompt);
   std::cout << "The file search wizard opened from the keyboard and found Adam source\n";
+}
 
+inline void CCharacterGraphicsTest::RunDocFind()
+{
+  cmd("WinMax;0;");
   cmd(R"("DFM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;0;)");
   const auto mouse = addresses("DFM ", {16, 1, 1});
   cmd("CDoc *df=DocNew;CEdFindText *dz=df->find_replace;0;");

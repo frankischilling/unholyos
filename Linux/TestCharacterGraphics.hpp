@@ -215,7 +215,7 @@ struct CModuleFile
 enum class CStockStartup { None, Decline, Tour };
 enum class CDesktopTest {
   None, Progress, HostDisc, DocGraphics, DocHighlight, DocClipboard, RevFile, DocMacro,
-  DocFind, DocRenumAsm, DocUndo, DocPlainToggle, DocRunKey, TourBasics, TourLinks,
+  DocFind, FindWizard, DocRenumAsm, DocUndo, DocPlainToggle, DocRunKey, TourBasics, TourLinks,
   DocWidgetContent, DocWidgetControls, SpriteResourceActions, FileManager,
   DocBorderLabels,
   DocBorderTitle, TerminalFileMenu,
@@ -735,6 +735,7 @@ struct CCharacterGraphicsTest
   void RunRevFile();
   void RunDocMacro();
   void RunDocFind();
+  void RunFindWizard();
   void RunDocRenumAsm();
   void RunFileDiff();
   void RunDocUndo();

@@ -1781,6 +1781,7 @@ test: test-doc-macro
 .PHONY: test-doc-find
 test-doc-find: $(DOC_FIND_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-find "$(QEMU)" $(DOC_FIND_TEST_ISO)
+	$(BOOT_TEST) --find-wizard "$(QEMU)" $(DOC_FIND_TEST_ISO)
 	$(BOOT_TEST) --doc-renum-asm "$(QEMU)" $(DOC_FIND_TEST_ISO)
 
 test: test-doc-find

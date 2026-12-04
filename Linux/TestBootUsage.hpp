@@ -184,6 +184,7 @@ static void PrintBootUsage(const char *program)
             << " --doc-clipboard[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-macro[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-find[-reference] qemu image.iso [capture-dir]\n"
+            << " --find-wizard[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-renum-asm[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-undo[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-border-labels[-reference] qemu image.iso [capture-dir]\n"

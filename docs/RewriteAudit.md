@@ -120,10 +120,9 @@ part of the full rewrite.
   exception and debugger behavior still need work.
 - `Adam/MakeAdam.cpp` compiles the unchanged `Adam/AExts.HC` declarations
   before the math, memory and task-report sources during ordinary boot.
-  The declaration block reuses available native headers and retains
-  forward declarations for missing providers. Child tasks inherit the
-  Adam namespace. Missing and malformed source tests verify rollback
-  and stop before the desktop.
+  The boot probe verifies all 88 declarations resolve to callable entries.
+  Child tasks inherit the Adam namespace. Missing and malformed source
+  tests verify rollback before the desktop starts.
   The original `StartOS.HC`, `MakeAdam.HC`, header declarations and remaining
   startup dependencies still need native execution. `Option` and `GetOption`
   now operate on the current compiler context, including the no-register

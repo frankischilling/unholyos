@@ -3634,7 +3634,9 @@ The DVD includes the original `Doc/FileUtils.DD` from the pinned tree.
 opens its `CFind` form using the current document's search settings, then
 opens the file manager's directory picker. Accepting the directory starts
 `Find` in a separate terminal with the chosen mask and options. The rewrite
-quotes the chosen directory in the generated HolyC command.
+quotes the chosen directory in the generated HolyC command. `make test-doc-find`
+drives the wizard from the keyboard and checks its output. To exercise the same
+flow on TempleOS, use `build/Linux/TestBoot --find-wizard-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO`.
 
 ## DolDoc file utilities
 
