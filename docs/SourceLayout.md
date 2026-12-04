@@ -1027,7 +1027,10 @@ the native word loop for ordinary transparent EQU blits between separate
 device contexts. Other calls through that entry run the compiled
 `Adam/Gr/GrBitMap.HC::GrBlot`, including overlapping and opaque blits,
 extent recording, nearest-point tracking and probability dithering.
-The original line table describes the compiled HolyC body.
+The `DCDiff` entry uses the native word scan for matching, tightly packed
+off-screen bitmaps with ordinary raster flags. Padded and screen bitmaps
+use the compiled `Adam/Gr/GrBitMap.HC::DCDiff`, including its scan across
+row padding. The original line tables describe the compiled HolyC bodies.
 
 Opaque blits read a word's source pixels before writing the corresponding
 destination pixels, including when the two contexts share storage.

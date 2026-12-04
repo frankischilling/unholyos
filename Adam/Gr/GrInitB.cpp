@@ -127,9 +127,12 @@ static bool GrInitContexts(CHashTable *table)
 
 extern "C" bool GrInitStart(CHashTable *table)
 {
-  auto *blot=reinterpret_cast<CHashFun *>(
-      HashSingleTableFind("GrBlot",table,HTT_FUN));
-  if (!blot || !blot->exe_addr || !blot->cls.sym.dbg_info)
+  auto source=[&](const char *name) -> CHashFun * {
+    auto *fun=reinterpret_cast<CHashFun *>(HashSingleTableFind(name,table,HTT_FUN));
+    return fun && fun->exe_addr && fun->cls.sym.dbg_info ? fun : nullptr;
+  };
+  auto *blot=source("GrBlot"),*diff=source("DCDiff");
+  if (!blot || !diff)
     return false;
   const auto old_palette=fp_set_std_palette;
   if (!GrInitContexts(table)) {
@@ -141,6 +144,6 @@ extern "C" bool GrInitStart(CHashTable *table)
   gr.fp_draw_ms=reinterpret_cast<uintptr_t>(DrawStdMsHC);
   gr.fp_final_scrn_update=reinterpret_cast<uintptr_t>(WinFinalUpdateHC);
   gr.fp_wall_paper=reinterpret_cast<uintptr_t>(BootTextLayerHC);
-  GrBindBlotSource(*blot);
+  GrBindBitmapSource(*blot,*diff);
   return true;
 }
