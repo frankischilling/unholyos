@@ -86,6 +86,7 @@ int main(int argc, char **argv)
        mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
        mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
+       mode == "--atapi-retry-read" || mode == "--atapi-retry-read-reference" ||
        mode == "--distro-boot-reference"))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),
                           mode == "--distro-hd-boot",

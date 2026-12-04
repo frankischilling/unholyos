@@ -142,17 +142,22 @@ uint32_t ATAProbe(const CBlkDev &bd)
              : BDT_NULL;
 }
 
-bool ATAReadCapacity(CBlkDev &bd)
+static bool ATAIdentify(const CBlkDev &bd, uint16_t (&id)[256])
 {
-  CATAChannelLock lock(bd);
   ATASel(bd);
   uint64_t deadline=ATADeadline(1000);
   if (ATAWait(bd,deadline,0)<=0)
     return false;
   ATACmd(bd,ATA_ID_DEV);
+  return ATAGetRes(bd,deadline,reinterpret_cast<uint8_t *>(id),sizeof(id),
+                   sizeof(id));
+}
+
+bool ATAReadCapacity(CBlkDev &bd)
+{
+  CATAChannelLock lock(bd);
   uint16_t id[256];
-  if (!ATAGetRes(bd,deadline,reinterpret_cast<uint8_t *>(id),sizeof(id),sizeof(id)) ||
-      !(id[49] & (1<<9)))
+  if (!ATAIdentify(bd,id) || !(id[49] & (1<<9)))
     return false;
   uint32_t sectors=uint32_t(id[60]) | uint32_t(id[61])<<16;
   if (!sectors)
@@ -168,13 +173,7 @@ bool ATAIdentifyRecord(CBlkDev &bd)
   uint16_t id[256];
   {
     CATAChannelLock lock(bd);
-    ATASel(bd);
-    auto deadline=ATADeadline(1000);
-    if (ATAWait(bd,deadline,0)<=0)
-      return false;
-    ATACmd(bd,ATA_ID_DEV);
-    if (!ATAGetRes(bd,deadline,reinterpret_cast<uint8_t *>(id),
-                   sizeof(id),sizeof(id)))
+    if (!ATAIdentify(bd,id))
       return false;
   }
   auto *record=reinterpret_cast<uint16_t *>(
@@ -187,17 +186,18 @@ bool ATAIdentifyRecord(CBlkDev &bd)
   return true;
 }
 
-static bool ATAPIOReady(const CBlkDev &bd, uint64_t deadline)
+static bool ATAPIOReady(const CBlkDev &bd, uint64_t deadline,
+                        uint8_t ready = ATAS_DRDY)
 {
   const auto status = ATAWait(bd, deadline, 0);
-  return status > 0 && (status & (ATAS_DRDY | ATAS_DRQ | ATAS_DF)) == ATAS_DRDY;
+  return status >= 0 && (status & (ATAS_DRQ | ATAS_DF | ready)) == ready;
 }
 
-static bool ATARecoverPIO(const CBlkDev &bd)
+static bool ATARecoverPIO(const CBlkDev &bd, uint8_t ready = ATAS_DRDY)
 {
-  // An idle drive accepts a new command after ERR. A data phase that
-  // still owns the port must end before we touch the task file again.
-  if (ATAPIOReady(bd, ATADeadline(1000)))
+  // An idle drive accepts a new command after ERR. Reset if the failed
+  // transfer still owns the channel or the device cannot accept commands.
+  if (ATAPIOReady(bd, ATADeadline(1000), ready))
     return true;
   if (!bd.base1)
     return false;
@@ -207,7 +207,7 @@ static bool ATARecoverPIO(const CBlkDev &bd)
   OutU8(ctrl, ATA_CTRL);
   BusyCpp(2000);
   ATASel(bd);
-  return ATAPIOReady(bd, ATADeadline(5000));
+  return ATAPIOReady(bd, ATADeadline(5000), ready);
 }
 
 static bool ATABlkSel(const CBlkDev &bd,uint32_t lba,uint8_t cnt,uint64_t deadline)
@@ -424,12 +424,9 @@ bool ATAPIReadCapacity(CBlkDev &bd)
   return true;
 }
 
-bool ATAPIReadBlks2(const CBlkDev &bd, uint8_t *buf, uint32_t lba,
-                    uint32_t count)
+static bool ATAPIReadBlksOnce(const CBlkDev &bd, uint8_t *buf, uint32_t lba,
+                              uint32_t count)
 {
-  CATAChannelLock lock(bd);
-  if (!count || uint64_t{lba} + count - 1 > UINT32_MAX)
-    return false;
   uint64_t deadline = ATADeadline(7000 + uint64_t{count} * 4);
   if (!ATAPIWaitReady(bd, deadline))
     return false;
@@ -440,12 +437,27 @@ bool ATAPIReadBlks2(const CBlkDev &bd, uint8_t *buf, uint32_t lba,
   const uint16_t pkt[6]{0xA800,          uint16_t(lba >> 16),
                         uint16_t(lba),   uint16_t(count >> 16),
                         uint16_t(count), 0};
-  if (!ATAPIWritePktWord(bd, deadline, pkt) ||
-      !ATAGetRes(bd, deadline, buf, size_t{count} * bd.blk_size))
+  return ATAPIWritePktWord(bd, deadline, pkt) &&
+         ATAGetRes(bd, deadline, buf, size_t{count} * bd.blk_size);
+}
+
+bool ATAPIReadBlks2(const CBlkDev &bd, uint8_t *buf, uint32_t lba,
+                    uint32_t count)
+{
+  if (!count || uint64_t{lba} + count - 1 > UINT32_MAX)
     return false;
-  __atomic_add_fetch(&blkdev.read_cnt, uint64_t{count} * bd.blk_size / BLK_SIZE,
-                     __ATOMIC_RELAXED);
-  return true;
+  CATAChannelLock lock(bd);
+  for (unsigned retry = 0; retry <= ATA_PIO_RETRIES; ++retry) {
+    if (ATAPIReadBlksOnce(bd, buf, lba, count)) {
+      __atomic_add_fetch(&blkdev.read_cnt, uint64_t{count} * bd.blk_size / BLK_SIZE,
+                         __ATOMIC_RELAXED);
+      return true;
+    }
+    // Packet devices can accept a command with the ready bit clear.
+    if (!ATARecoverPIO(bd, 0))
+      break;
+  }
+  return false;
 }
 
 bool ATAPIReadBytes(const CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes)

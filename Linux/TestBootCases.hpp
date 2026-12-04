@@ -263,6 +263,50 @@ static void VerifyDigitalLogic(CCharacterGraphicsTest &test)
   std::cout << "Digital Logic solved the NOT truth table and returned to the prompt\n";
 }
 
+static uint64_t DictionaryExtent(const Bytes &disc, const char *name)
+{
+  auto root = ReadLE(disc, 88 * BLK_SIZE + 24, 8);
+  for (const auto *directory : {"Adam", "AutoComplete"})
+    root = ReadLE(disc, FindRedSeaEntry(disc, root, directory) + 40, 8);
+  const auto entry = FindRedSeaEntry(disc, root, name);
+  Check(ReadLE(disc, entry + 48, 8) > 4096 * BLK_SIZE + 2 * DVD_BLK_SIZE,
+        "Dictionary is too small for the DVD error probe");
+  return ReadLE(disc, entry + 40, 8);
+}
+
+static void VerifyAtapiRetry(CCharacterGraphicsTest &test, const Bytes &disc,
+                              const char *name, uint64_t first,
+                              uint64_t fault_block)
+{
+  constexpr auto blocks = DVD_BLK_SIZE / BLK_SIZE;
+  test.cmd("WinMax;AutoComplete(0);");
+  test.cmd(std::string(R"(CFile *dvd_file=FOpen("::/Adam/AutoComplete/)") +
+           name + R"(","r");)");
+  test.cmd("U8 *dvd_data=CAlloc(" + std::to_string(DVD_BLK_SIZE) + ");");
+  test.cmd("I64 dvd_ok=dvd_file && FBlkRead(dvd_file,dvd_data," +
+           std::to_string(fault_block - first) + "," + std::to_string(blocks) + ");");
+  test.cmd(R"("DVDREAD %X %X %X\n",dvd_data,&dvd_ok,dvd_file;)");
+  const auto fields = test.addresses("DVDREAD ", {DVD_BLK_SIZE, 8, sizeof(CFile)});
+  const auto stats = test.vm.Command(R"({"execute":"query-blockstats"})");
+  Check(std::regex_search(stats, std::regex(
+            R"("failed_rd_operations"\s*:\s*[1-9][0-9]*)")),
+        "QEMU did not report the injected optical read error");
+  Check(ReadPhysical<1>(test.vm, fields[1])[0] == 1,
+        "ATAPI did not recover the interrupted DVD read");
+  const auto capture = test.dir / "dvd-read.bin";
+  test.vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                  std::to_string(fields[0]) + R"(,"size":)" +
+                  std::to_string(DVD_BLK_SIZE) + R"(,"filename":")" +
+                  capture.string() + R"("}})");
+  const auto actual = FileRead(capture);
+  Check(actual.size() == DVD_BLK_SIZE &&
+            fault_block + blocks <= disc.size() / BLK_SIZE &&
+            std::equal(actual.begin(), actual.end(), disc.begin() + fault_block * BLK_SIZE),
+        "ATAPI retry returned different DVD bytes");
+  test.cmd("FClose(dvd_file);Free(dvd_data);");
+  std::cout << "Recovered an ATAPI read error and verified the DVD sector\n";
+}
+
 static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const fs::path &dir, bool hard_drive, bool reference,
                           std::string_view mode, const char *cpus="1")
@@ -336,8 +380,20 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       for (auto name:{"Run.HC","Load.HC","ManGen.HC","BallGen.HC","Models.HC"})
         VerifyHostModuleMedia(media,fs::path("Apps/GrModels")/name,name,"Apps/GrModels");
     fs::create_directories(dir);
+    fs::path optical_fault;
+    Bytes disc;
+    uint64_t first = 0, fault_block = 0;
+    const auto *dictionary = reference ? "ACDefs.DATA.Z" : "ACDefs.DATA";
+    if (mode.starts_with("--atapi-retry-read")) {
+      optical_fault = dir / "optical-error.conf";
+      disc = FileRead(media);
+      first = DictionaryExtent(disc, dictionary);
+      fault_block = (first + 4096 + 3) & ~uint64_t(3);
+      WriteQemuDiskFault(optical_fault, "read_aio", fault_block, true);
+    }
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
-                hard_drive ? media : fs::path{}, false, reference, false, {}, cpus);
+                hard_drive ? media : fs::path{}, false, reference, false, {},
+                cpus, optical_fault);
     vm.Connect();
     if (hard_drive)
       ChooseHDBoot(vm, dir);
@@ -362,6 +418,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
             "Invalid distribution graphics text layer");
       test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
+    }
+    if (!optical_fault.empty()) {
+      VerifyAtapiRetry(test, disc, dictionary, first, fault_block);
+      vm.Quit();
+      return 0;
     }
     if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops") ||
         mode.starts_with("--mass-spring") || mode.starts_with("--gr-models") ||

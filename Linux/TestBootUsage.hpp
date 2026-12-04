@@ -85,6 +85,7 @@ static void PrintBootUsage(const char *program)
             << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --dictionary-retry|--dictionary-write-failure qemu image.iso disk.img [capture-dir]\n"
             << " --ata-write|--ata-retry-read|--ata-retry-write qemu image.iso disk.img\n"
+            << " --atapi-retry-read[-reference] qemu image.iso capture-dir\n"
             << " --dictionary-generator[-reference|-holyc][-check] qemu image.iso disk.img [capture-dir]\n"
             << " --menu-diagnostic[-reference] qemu image.iso [capture-dir]\n"
             << " --compiler-diagnostic[-reference] qemu image.iso [capture-dir]\n"
