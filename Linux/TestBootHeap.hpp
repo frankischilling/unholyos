@@ -502,7 +502,7 @@ public:
     for (const auto *name : {"DocEntryDel", "DocEntryCopy", "DocInsEntry",
                              "DocUpdateTaskDocs", "DrawCtrls", "WinCursorPosSet",
                              "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
-                             "DocBinDel", "DocDump", "DocD"})
+                             "DocBinDel", "DocDump", "DocD", "EdSprite", "FindWiz"})
       Check(adam_bound.contains(name), "An Adam native declaration is unbound");
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()

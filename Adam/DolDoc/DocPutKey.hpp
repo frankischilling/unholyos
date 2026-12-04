@@ -18,6 +18,6 @@ inline bool DocACDigit(int64_t ch, int64_t sc)
   return '0' <= ch && ch <= '9' && (sc & (SCF_CTRL | SCF_ALT)) == SCF_CTRL;
 }
 
-extern "C" void DocKeyDescriptionCpp(int64_t ch, int64_t sc);
+extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc);
 extern "C" void DocPlainToggleCpp(CDoc *doc, bool entry);
 extern "C" char *DocPickNameCpp(bool directory);

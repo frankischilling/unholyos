@@ -31,7 +31,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   Check(classes[0] == inherited_table,
         "Startup class table inherited the wrong symbols");
   constexpr std::string_view nonpublic[]{"U16", "I16", "U32", "I32", "U64", "I64",
-                                        "CAOTHeapGlblRef", "CAOTHeapGlbl"};
+                                        "CAOTHeapGlblRef", "CAOTHeapGlbl", "CFind"};
   constexpr std::string_view records[]{"Complex",
                                        "COrder2D3",
                                        "CMass",
@@ -174,7 +174,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 183);
+  static_assert(class_count == 184);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -272,6 +272,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 88, "Startup CDocEntryBase record has the wrong size");
           if (name == "CEdFindText")
             Check(block[8] == 304, "Startup find form has the wrong size");
+          if (name == "CFind")
+            Check(block[8] == 436, "Startup file search form has the wrong size");
           if (name == "CEdLineGoTo")
             Check(block[8] == 8, "Startup line form has the wrong size");
           if (name == "CDocUndo")

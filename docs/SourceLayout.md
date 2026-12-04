@@ -18,7 +18,8 @@ native bindings where available. `Adam/DolDoc/DocNew.asm` adapts
 `DocEntryDel`, `DocEntryCopy` and `DocInsEntry` to the HolyC stack ABI.
 The loaded compiler module exports the adapters and calls the native
 DolDoc routines. The compiler supplies their signatures from the
-unchanged declaration file. `EdSprite` and `FindWiz` remain unbound.
+unchanged declaration file. Every function declaration in `Adam/AExts.HC`
+now resolves in the guest startup table.
 The `winmgr` declaration uses the existing native record, and the DolDoc
 declarations use `RECALCt_NORMAL` from `Kernel/KernelA.HH`.
 
@@ -1889,7 +1890,10 @@ The media builder stores the help document as `Doc/SpriteEdText.DD.Z`.
 It allocates the replacement before releasing the existing attachment.
 `DocPutKey.cpp` handles Ctrl+R on formatted, non-form documents. The editor
 uses `DocWidgetWiz.HC::PopUpSpriteType` for a new resource and
-`SpriteMain.HC::EdSpriteEd` for an existing attachment. `SpriteMain.cpp`,
+`SpriteMain.HC::EdSpriteEd` for an existing attachment. HolyC `EdSprite`
+returns the completed DolDoc command with the supplied resource number.
+The native insertion path assigns the number when it attaches the resource.
+`SpriteMain.cpp`,
 `SpriteEd.cpp`, and `SpriteSideBar.cpp` translate the paired menus and
 element list. The edit menu applies text changes to the working sprite.
 Exit commits the attachment with selection cleared. Abort restores the
@@ -3626,8 +3630,11 @@ the caller's silent mode after a caught exception. An empty needle returns
 zero before traversal so it cannot advance past the end of a text entry.
 
 The DVD includes the original `Doc/FileUtils.DD` from the pinned tree.
-The editor command `FindWiz` depends on `PopUpPickDir` and the original
-file manager. The wizard and its keyboard shortcut remain pending.
+`Adam/Opt/Utils/FindWiz.cpp` translates `Find.HC::FindWiz`. Ctrl+Shift+F
+opens its `CFind` form using the current document's search settings, then
+opens the file manager's directory picker. Accepting the directory starts
+`Find` in a separate terminal with the chosen mask and options. The rewrite
+quotes the chosen directory in the generated HolyC command.
 
 ## DolDoc file utilities
 

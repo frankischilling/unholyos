@@ -3,6 +3,7 @@
 #include "../Kernel/KernelB.hpp"
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Adam/DolDoc/DocWidgetWiz.hpp"
+#include "../Adam/Opt/Utils/Find.hpp"
 #include "CompilerA.hpp"
 #include "CompilerB.hpp"
 #include "RuntimeHeaders.hpp"
@@ -711,6 +712,22 @@ static bool CmpDocWidgetWizData(CHashTable *table)
          CmpKernelMembers(*menu_sprite,menu_sprite_fields);
 }
 
+static bool CmpFindWizData(CHashTable *table)
+{
+  auto *cls=CmpKernelClass(table,"CFind",sizeof(CFind),false);
+  auto *u8=FindType("U8",table),*boolean=FindType("Bool",table);
+  const CKernelMember fields[]{
+    {"find_text",u8,offsetof(CFind,find_text),STR_LEN,"$DA-P,A=\"FIND        :%s\"$\n"},
+    {"replace_text",u8,offsetof(CFind,replace_text),STR_LEN,"$DA-P,A=\"REPLACE     :%s\"$\n"},
+    {"replace",boolean,offsetof(CFind,replace),0,"$CB,\"REPLACE\"$\n"},
+    {"match_case",boolean,offsetof(CFind,match_case),0,"$CB,\"MATCH CASE\"$\n"},
+    {"whole_labels",boolean,offsetof(CFind,whole_labels),0,"$CB,\"WHOLE LABELS\"$\n"},
+    {"filemask",u8,offsetof(CFind,filemask),STR_LEN,"$DA-P,A=\"FILE MASK   :%s\"$\n"},
+    {"recurse",boolean,offsetof(CFind,recurse),0,"$CB,\"RECURSE\"$\n"},
+  };
+  return cls && CmpKernelMembers(*cls,fields);
+}
+
 static bool CmpDocData(CHashTable *table, CHashClass &task)
 {
   static_assert(offsetof(CDocEntry,define_str)==128 &&
@@ -868,7 +885,7 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
   const char *key_args[]{"doc", "data", "ch", "sc"};
   CHashClass *key_types[]{doc + 1, u8ptr, i64, i64};
   auto *f64 = FindType("F64", table);
-  return CmpDocWidgetWizData(table) &&
+  return CmpDocWidgetWizData(table) && CmpFindWizData(table) &&
          CmpKernelCallback(table, *entry, "left_cb",
                            offsetof(CDocEntry, left_cb), *i64, 2, args,
                            types) &&

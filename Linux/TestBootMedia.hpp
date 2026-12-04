@@ -169,7 +169,7 @@ constexpr std::string_view compiler_public_names[]{
     "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
     "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
-    "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm"};
+    "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm", "EdSprite", "FindWiz"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
 constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";
@@ -518,7 +518,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          std::string(compiler_code_tools_name),
                                          std::string(compiler_sprite_resource_name),
                                          std::string(compiler_adam_startup_name),
-                                         "__unholyos_sysv.DocKeyDescriptionCpp",
+                                         "__unholyos_sysv.DocKeyCommandCpp",
                                          "__unholyos_sysv.DocPlainToggleCpp",
                                          "__unholyos_sysv.DocPickNameCpp",
                                          "__unholyos_sysv.EdInsWidgetWizCpp",

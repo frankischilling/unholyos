@@ -5218,6 +5218,11 @@ placement, hex and character edits to the backing buffer, binary-resource
 reference counts, and the output from `DocDump` and `DocPutLine`. The expected
 result is `Adam hex 3F 3 3 DONE`.
 
+`AdamEdSpriteProbe.HC` selects Make Sprite and Abort in the resource menu
+through the original `EdSprite` declaration. It checks the complete DolDoc
+command and the null result on cancellation. The expected result is
+`Adam sprite 3 DONE`.
+
 The optional window benchmark puts a 32 KiB `DocD` buffer in a terminal,
 waits for its last row to be visible, and measures the window update counter
 during a title-bar drag. Both modes use the same one-CPU, 512 MiB QEMU guest.

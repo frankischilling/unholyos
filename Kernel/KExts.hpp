@@ -28,7 +28,7 @@ struct CCompilerImports
   const CCmpGlbls *cmp;
   void (*EdCodeToolsCpp)(CDoc *doc);
   void (*DocSpriteResourceCpp)(CDoc *doc);
-  void (*DocKeyDescriptionCpp)(int64_t ch, int64_t sc);
+  void (*DocKeyCommandCpp)(int64_t ch, int64_t sc);
   void (*DocPlainToggleCpp)(CDoc *doc, bool entry);
   char *(*DocPickNameCpp)(bool directory);
   void (*EdInsWidgetWizCpp)(CDoc *doc);
@@ -60,7 +60,7 @@ static_assert(offsetof(CCompilerImports, LexExceptReport) == 128);
 static_assert(offsetof(CCompilerImports, cmp) == 136);
 static_assert(offsetof(CCompilerImports, EdCodeToolsCpp) == 144);
 static_assert(offsetof(CCompilerImports, DocSpriteResourceCpp) == 152);
-static_assert(offsetof(CCompilerImports, DocKeyDescriptionCpp) == 160);
+static_assert(offsetof(CCompilerImports, DocKeyCommandCpp) == 160);
 static_assert(offsetof(CCompilerImports, DocPlainToggleCpp) == 168);
 static_assert(offsetof(CCompilerImports, DocPickNameCpp) == 176);
 static_assert(offsetof(CCompilerImports, EdInsWidgetWizCpp) == 184);

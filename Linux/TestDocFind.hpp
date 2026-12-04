@@ -166,6 +166,41 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
 inline void CCharacterGraphicsTest::RunDocFind()
 {
   cmd("WinMax;0;");
+  cmd(R"(Cd("::/Adam");CEdFindText *fw=DocPut->find_replace;0;)");
+  cmd(R"(StrCpy(fw->find_text,"WinCursorPosSet");fw->match_case=TRUE;fw->whole_labels=TRUE;0;)");
+  key("ctrl-shift-f");
+  wait_text("FILE MASK");
+  wait_text("WinCursorPosSet");
+  snapshot("file-search-wizard");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    const auto screen=visible(cells);
+    return screen.find("FILE MASK")==std::string::npos &&
+           screen.find("Pick directory and press")==std::string::npos;
+  },"Cancelling the file search left a dialog open");
+
+  cmd("FindWiz;0;");
+  wait_text("FILE MASK");
+  key("esc");
+  wait_text("Pick directory and press <ESC>");
+  key("esc");
+  wait([&](const Cells &cells) {
+    const auto screen=visible(cells);
+    return screen.find("Pick directory and press")==std::string::npos &&
+           screen.find("AExts.HC")!=std::string::npos &&
+           screen.find("WinCursorPosSet")!=std::string::npos;
+  },"The file search did not show the matching Adam source");
+  snapshot("file-search-results");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    return visible(cells).find("AExts.HC")==std::string::npos;
+  },"Closing the file search results did not return to the terminal");
+  cmd(R"(Cd("::/Home");WinMax;0;)");
+  cmd(R"("FW DONE %d\n",fw!=NULL;0;)");
+  wait_text("FW DONE 1");
+  wait_text(prompt);
+  std::cout << "The file search wizard opened from the keyboard and found Adam source\n";
+
   cmd(R"("DFM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;0;)");
   const auto mouse = addresses("DFM ", {16, 1, 1});
   cmd("CDoc *df=DocNew;CEdFindText *dz=df->find_replace;0;");
