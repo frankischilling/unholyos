@@ -382,7 +382,9 @@ constexpr CTextProbe adam_startup_probes[]{
     {"adam-graphics-aot","/AdamGraphicsAOTProbe.HC","","Adam graphics module "," DONE",
      "Adam graphics module 1 DONE\n",{},true,nullptr,true},
     {"adam-text-base","/AdamTextBaseProbe.HC","","Adam text base "," DONE",
-     "Adam text base 7F DONE\n",{},true}};
+     "Adam text base 7F DONE\n",{},true},
+    {"adam-gr-asm","/AdamGrAsmProbe.HC","","Adam graphics assembly "," DONE",
+     "Adam graphics assembly 3F DONE\n",{},true}};
 
 constexpr CTextProbe doc_tree_probes[]{
     {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",

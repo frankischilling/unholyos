@@ -5186,7 +5186,7 @@ graphical activation of the interactive Kill links.
 The standard DVD contains Terry A. Davis's original `AExts.HC`,
 `AMath.HC`, `Training.HC`, `AMem.HC`, `TaskRep.HC` and `AMathODE.HC`,
 followed by `Gr/GrInitA.HC`, `Gr/Gr.HH`, `Gr/GrExt.HC`,
-`Gr/GrGlbls.HC` and `Gr/GrTextBase.HC` from the start of
+`Gr/GrGlbls.HC`, `Gr/GrTextBase.HC` and `Gr/GrAsm.HC` from the start of
 `Gr/MakeGr.HC`. The native boot bridge compiles these files
 in reference order before desktop initialization. Host boot
 inspection checks the compiler classes, accounts for the live metadata
@@ -5222,6 +5222,14 @@ It covers character and string clipping, packed cells, the stop on
 occupied cells, variadic output, border glyphs, and rectangle clipping.
 The DVD includes the original `Doc/TextBase.DD` as `TextBase.DD.Z`.
 The boot heap check also accounts for the assembled text image.
+
+`AdamGrAsmProbe.HC` calls the five routines assembled from `Gr/GrAsm.HC`
+in an ordinary terminal on both systems. It checks bit reversal and
+pointer advancement for VGA scanlines, cache hits and forced writes,
+four-plane packing, unsigned window coverage, and underlined glyphs
+with a padded stride. The boot heap check pairs each typed function
+with its original assembler label and verifies that all five addresses
+belong to the retained image.
 
 `AdamStartupProbe.HC` runs in a normal terminal without including those
 files again. It checks inherited source functions, task heap accounting,

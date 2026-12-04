@@ -489,26 +489,32 @@ public:
     Check(gr_data == graphics && gr_class && gr_class == gr_type,
           "The original gr declaration does not use the native graphics record");
     unsigned retained_statements = 0;
-    bool text_image = false;
-    Check(text_exports.size() == std::size(text_aliases), "Missing text assembler labels");
-    for (const auto &[name, label] : text_aliases)
-      Check(text_functions.contains(name) && text_functions.at(name) == text_exports.at(label),
-            "A HolyC text function did not bind to its assembler label");
+    for (const auto &image : asm_sources) {
+      Check(image.exports.size() == image.aliases.size() &&
+                image.functions.size() == image.aliases.size(),
+            "Missing Adam assembler labels or typed functions");
+      for (const auto &[name, label] : image.aliases)
+        Check(image.functions.at(name) == image.exports.at(label),
+              "An Adam function did not bind to its assembler label");
+    }
     while (retained) {
       Allocation(retained, 1, sizeof(CExeCode));
       const auto code = Read<2>(retained);
       const auto size = Allocation(code[1], 0);
-      if (code[1] == text_exports.at("_TEXT_CHAR")) {
-        text_image = true;
-        for (const auto &[name, address] : text_exports)
-          Check(Contains({code[1], code[1] + size}, address, 1),
-                "A text label points outside the retained assembler block");
-      }
+      for (auto &image : asm_sources)
+        if (code[1] == image.exports.at(image.aliases.front().second)) {
+          image.retained = true;
+          for (const auto &[name, address] : image.exports)
+            Check(Contains({code[1], code[1] + size}, address, 1),
+                  "An Adam label points outside its retained assembler block");
+        }
       retained = code[0];
       ++retained_statements;
     }
-    Check(retained_statements == 7 && text_image && text_help,
-          "Missing retained text block or help registration");
+    Check(retained_statements == 8 && text_help &&
+              std::all_of(std::begin(asm_sources), std::end(asm_sources),
+                          [](const auto &image) { return image.retained; }),
+          "Missing retained Adam assembler blocks or text help registration");
     const auto aexts = ReadText("Adam/AExts.HC");
     const std::regex declaration(R"((?:^|\n)extern[ \t]+\w+[ \t*]+(\w+)\()");
     std::set<std::string> declared;
@@ -578,10 +584,23 @@ private:
   std::map<std::string, std::string> ode_defines;
   std::map<std::string, std::string> sprite_defines;
   uint64_t gr_class = 0, gr_type = 0, gr_data = 0;
-  static constexpr std::pair<const char *, const char *> text_aliases[]{
+  using AsmAlias = std::pair<const char *, const char *>;
+  static constexpr AsmAlias text_aliases[]{
       {"TextChar", "_TEXT_CHAR"}, {"TextLenStr", "_TEXT_LEN_STR"},
       {"TextLenAttrStr", "_TEXT_LEN_ATTR_STR"}, {"TextLenAttr", "_TEXT_LEN_ATTR"}};
-  std::map<std::string, uint64_t> text_functions, text_exports;
+  static constexpr AsmAlias graphics_aliases[]{
+      {"GrUpdateLine64", "_GR_UPDATE_LINE64"},
+      {"GrUpdateLine64FlushCache", "_GR_UPDATE_LINE64_FLUSH_CACHE"},
+      {"DCBlotColor4", "_DC_BLOT_COLOR4"}, {"IsPixCovered0", "_IS_PIX_COVERED0"},
+      {"GrRopEquU8NoClipping", "_GR_ROP_EQU_U8_NO_CLIPPING"}};
+  struct CAdamAsmSource {
+    std::string_view path, help;
+    std::span<const AsmAlias> aliases;
+    std::map<std::string, uint64_t> functions{}, exports{};
+    bool retained = false;
+  } asm_sources[2]{
+      {"/Adam/Gr/GrTextBase.HC,", "TextBase Layer;Char/TextBase Layer", text_aliases},
+      {"/Adam/Gr/GrAsm.HC,", "Graphics/Misc", graphics_aliases}};
   bool text_help = false;
   std::set<std::string> sprite_classes, graphics_bound;
   const std::set<std::string> graphics_declarations{
@@ -600,6 +619,14 @@ private:
   static bool HomeStartUpName(const std::string &name)
   {
     return name == "UserStartUp" || name == "SrvStartUp";
+  }
+
+  CAdamAsmSource *AsmSource(std::string_view link)
+  {
+    for (auto &image : asm_sources)
+      if (link.find(image.path) != std::string_view::npos)
+        return &image;
+    return nullptr;
   }
 
   static bool Contains(const std::pair<uint64_t, uint64_t> &range,
@@ -989,11 +1016,14 @@ private:
                           (uint16_t(fun[10] >> 48) & FF__EXTERN) &&
                           graphics_declarations.contains(name) && graphics_bound.insert(name).second,
                       ("Invalid graphics binding " + name).c_str());
-              } else if (link.find("/Adam/Gr/GrTextBase.HC,") != std::string::npos &&
-                         (uint16_t(fun[10] >> 48) & FF__EXTERN)) {
-                Check((fun[2] & HTF_PUBLIC) && !(fun[2] & HTF_UNRESOLVED) &&
-                          !fun[5] && fun[19] && text_functions.emplace(name, fun[19]).second,
-                      "Invalid assembler function from GrTextBase.HC");
+              } else if (auto *image = AsmSource(link);
+                         image && (uint16_t(fun[10] >> 48) & FF__EXTERN)) {
+                const bool exported = image->aliases.data() == text_aliases ||
+                                      name == "IsPixCovered0";
+                Check(link.starts_with("FL:") && bool(fun[2] & HTF_PUBLIC) == exported &&
+                          !(fun[2] & HTF_UNRESOLVED) && !fun[5] && fun[19] &&
+                          image->functions.emplace(name, fun[19]).second,
+                      ("Invalid Adam assembler function " + name).c_str());
               } else if (link.find("/Adam/AExts.HC,") == std::string::npos)
                 SourceFunction(name, fun);
               else {
@@ -1090,15 +1120,15 @@ private:
             String(entry[1]);
             const auto name = ReadGuestName(vm, entry[1]);
             const auto symbol = Read<9>(address);
-            if (name.starts_with("_TEXT_")) {
+            const auto link = symbol[3] ? ReadGuestName(vm, symbol[3]) : std::string{};
+            if (auto *image = AsmSource(link)) {
               String(symbol[3]);
               String(symbol[4]);
               Check(uint32_t(symbol[2]) == (HTT_EXPORT_SYS_SYM | HTF_PUBLIC | HTF_IMM) &&
-                        ReadGuestName(vm, symbol[3]).find("/Adam/Gr/GrTextBase.HC,") != std::string::npos &&
-                        ReadGuestName(vm, symbol[4]) == "TextBase Layer;Char/TextBase Layer" &&
+                        link.starts_with("FL:") && ReadGuestName(vm, symbol[4]) == image->help &&
                         !symbol[5] && !symbol[6] && !symbol[7] &&
-                        text_exports.emplace(name, symbol[8]).second,
-                    "Invalid text assembler label");
+                        image->exports.emplace(name, symbol[8]).second,
+                    ("Invalid Adam assembler label " + name).c_str());
             } else
               Check(HomeStartUpName(name) && uint32_t(symbol[2]) ==
                       (HTT_EXPORT_SYS_SYM | HTF_IMM) &&
