@@ -372,7 +372,9 @@ constexpr CTextProbe adam_startup_probes[]{
     {"adam-doc-hex","/AdamDocHexProbe.HC","","Adam hex "," DONE",
      "Adam hex 3F 3 3 DONE\n",{},true},
     {"adam-ed-sprite","/AdamEdSpriteProbe.HC","","Adam sprite "," DONE",
-     "Adam sprite 3 DONE\n",{},true}};
+     "Adam sprite 3 DONE\n",{},true},
+    {"adam-training","/AdamTrainingProbe.HC","","Adam training "," DONE",
+     "Adam training 1 1 1 DONE\n",{},true}};
 
 constexpr CTextProbe doc_tree_probes[]{
     {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",

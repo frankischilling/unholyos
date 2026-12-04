@@ -661,8 +661,11 @@ int main(int argc, char **argv)
       return 1;
     const fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
     try {
-      if (mode == "--adam-startup")
+      if (mode == "--adam-startup") {
         VerifyHostModuleMedia(argv[3],"Adam/AExts.HC","AExts.HC","Adam");
+        VerifyHostModuleMedia(argv[3],"Adam/Training.HC","Training.HC","Adam");
+        VerifyHostModuleMedia(argv[3],"Doc/Tips.DD","Tips.DD","Doc");
+      }
       fs::create_directories(dir);
       if (mode == "--dev-info-source") {
         VerifyHostModuleMedia(argv[3], "Adam/DevInfo.HC", "DevInfo.HC", "Adam");

@@ -416,19 +416,19 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
                        const char *member, size_t offset,
                        CHashClass &result, unsigned argc,
                        const char *const *names,
-                       CHashClass *const *types,bool variadic)
+                       CHashClass *const *types,bool variadic,unsigned stars)
 {
   auto *heap = CurrentTask()->data_heap;
   CPrsDeclarator decl;
   decl.name = StrNew(member, heap);
-  decl.fun_ptr = PrsFunPtrNew(result, 1, variadic ? 0 : FF_RET1);
+  decl.fun_ptr = PrsFunPtrNew(result, stars, variadic ? 0 : FF_RET1);
   if (!decl.name || !decl.fun_ptr)
     return false;
   auto &signature=*FunPtrBase(decl.fun_ptr);
   if (!CmpCallbackArgs(signature,argc,names,types) ||
       (variadic && !PrsDotDotDot(table,signature)))
     return false;
-  auto *storage = FindType("U0", table) + 1;
+  auto *storage = FindType("U0", table) + stars;
   auto *entry = MemberAdd(record, decl.name, *storage, offset);
   if (!entry)
     return false;
@@ -1700,55 +1700,42 @@ static bool CmpSemaData(CHashTable *table)
 
 static bool CmpKeyDevData(CHashTable *table)
 {
+  static_assert(offsetof(CKeyDevGlbls, fp_ctrl_alt_cbs) == 48);
   auto *entry = CmpKernelClass(table, "CKeyDevEntry", sizeof(CKeyDevEntry));
   auto *glbls = CmpKernelClass(table, "CKeyDevGlbls", sizeof(CKeyDevGlbls));
   if (!entry || !glbls)
     return false;
   auto *i64 = FindType("I64", table), *u8 = FindType("U8", table);
   auto *boolean = FindType("Bool", table);
-  auto *heap = CurrentTask()->data_heap;
-  const struct {
-    const char *name;
-    CHashClass *record, *type;
-    size_t offset;
-  } members[]{
-      {"next", entry, entry + 1, offsetof(CKeyDevEntry, next)},
-      {"last", entry, entry + 1, offsetof(CKeyDevEntry, last)},
-      {"priority", entry, i64, offsetof(CKeyDevEntry, priority)},
-      {"flags", entry, i64, offsetof(CKeyDevEntry, flags)},
-      {"put_key_head", glbls, entry, offsetof(CKeyDevGlbls, put_key_head)},
-      {"ctrl_alt_in_irq_flags", glbls, i64, offsetof(CKeyDevGlbls, ctrl_alt_in_irq_flags)},
-      {"ctrl_alt_ret_addr", glbls, i64 + 2, offsetof(CKeyDevGlbls, ctrl_alt_ret_addr)},
-      {"ctrl_alt_no_shift_descs", glbls, u8 + 2, offsetof(CKeyDevGlbls, ctrl_alt_no_shift_descs)},
-      {"ctrl_alt_shift_descs", glbls, u8 + 2, offsetof(CKeyDevGlbls, ctrl_alt_shift_descs)},
-      {"hndlr", glbls, u8 + 1, offsetof(CKeyDevGlbls, hndlr)},
+  const CKernelMember entry_fields[]{
+    {"next",entry+1,offsetof(CKeyDevEntry,next)},
+    {"last",entry+1,offsetof(CKeyDevEntry,last)},
+    {"priority",i64,offsetof(CKeyDevEntry,priority)},
+    {"flags",i64,offsetof(CKeyDevEntry,flags)},
   };
-  for (const auto &member : members) {
-    auto *name = StrNew(member.name, heap);
-    if (!name || !MemberAdd(*member.record, name, *member.type, member.offset)) {
-      Free(name);
-      return false;
-    }
-  }
-  auto *name = StrNew("desc", heap);
-  auto *desc = name ? MemberAdd(*glbls, name, *u8, offsetof(CKeyDevGlbls, desc)) : nullptr;
-  if (!desc) {
-    Free(name);
-    return false;
-  }
-  auto *dim = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
-  if (!dim)
-    return false;
-  dim->cnt = sizeof(CKeyDevGlbls::desc);
-  dim->total_cnt = 1;
-  desc->dim.next = dim;
-  desc->dim.total_cnt = desc->size = dim->cnt;
-  const char *kn[]{"ch", "sc"}, *sn[]{"st"};
-  CHashClass *kt[]{i64, i64}, *st[]{u8 + 1};
-  return CmpKernelCallback(table, *entry, "put_key", offsetof(CKeyDevEntry, put_key),
+  const CKernelMember head[]{
+    {"put_key_head",entry,offsetof(CKeyDevGlbls,put_key_head)},
+  };
+  const CKernelMember state_fields[]{
+    {"ctrl_alt_in_irq_flags",i64,offsetof(CKeyDevGlbls,ctrl_alt_in_irq_flags)},
+    {"ctrl_alt_ret_addr",i64+2,offsetof(CKeyDevGlbls,ctrl_alt_ret_addr)},
+    {"ctrl_alt_no_shift_descs",u8+2,offsetof(CKeyDevGlbls,ctrl_alt_no_shift_descs)},
+    {"ctrl_alt_shift_descs",u8+2,offsetof(CKeyDevGlbls,ctrl_alt_shift_descs)},
+    {"desc",u8,offsetof(CKeyDevGlbls,desc),sizeof(CKeyDevGlbls::desc)},
+    {"hndlr",u8+1,offsetof(CKeyDevGlbls,hndlr)},
+  };
+  const char *kn[]{"ch", "sc"}, *sn[]{"st"}, *cn[]{"sc"};
+  CHashClass *kt[]{i64, i64}, *st[]{u8 + 1}, *ct[]{i64};
+  return CmpKernelMembers(*entry,entry_fields) &&
+         CmpKernelCallback(table, *entry, "put_key", offsetof(CKeyDevEntry, put_key),
                            *boolean, 2, kn, kt) &&
          CmpKernelCallback(table, *entry, "put_s", offsetof(CKeyDevEntry, put_s),
                            *boolean, 1, sn, st) &&
+         CmpKernelMembers(*glbls,head) &&
+         CmpKernelCallback(table, *glbls, "fp_ctrl_alt_cbs",
+                           offsetof(CKeyDevGlbls, fp_ctrl_alt_cbs),
+                           *FindType("U0", table), 1, cn, ct, false, 2) &&
+         CmpKernelMembers(*glbls,state_fields) &&
          CmpKernelGlobal(table, "keydev", glbls,
                          reinterpret_cast<void *>(CmpSysExport("keydev")));
 }

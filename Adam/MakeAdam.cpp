@@ -24,8 +24,8 @@ static void AdamSourceDel(CHashTable *table, CHashTable *kernel)
   }
 }
 
-// The original MakeAdam.HC also loads Training, graphics, DolDoc and the
-// remaining Adam subsystems. Compile the implemented original sources in
+// The original MakeAdam.HC also loads graphics, DolDoc and the remaining
+// Adam subsystems. Compile the implemented original sources in
 // their reference order before starting the native desktop providers.
 bool MakeAdam()
 {
@@ -42,8 +42,8 @@ bool MakeAdam()
   table->next = kernel;
   task->hash_table = table;
 
-  const char *files[]{"/Adam/AExts.HC", "/Adam/AMath.HC", "/Adam/AMem.HC",
-                      "/Adam/TaskRep.HC"};
+  const char *files[]{"/Adam/AExts.HC", "/Adam/AMath.HC", "/Adam/Training.HC",
+                      "/Adam/AMem.HC", "/Adam/TaskRep.HC"};
   for (const char *file : files) {
     SerialPutS("UnholyOS: loading Adam source ");
     SerialPutS(file);

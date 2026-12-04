@@ -507,7 +507,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 25, "Missing original Adam startup functions");
+    Check(sources.size() == 34, "Missing original Adam startup functions");
     Check(startup_defines.size() == 10, "Missing Adam startup defines");
     Check(home_functions.size() == 2 && home_functions == home_exports,
           "Adam startup hooks did not bind to their native exports");
@@ -717,7 +717,12 @@ private:
         {"Sinh", "AMath"}, {"Cosh", "AMath"}, {"CAdd", "AMath"},
         {"CSub", "AMath"}, {"CMul", "AMath"}, {"CDiv", "AMath"},
         {"CScale", "AMath"}, {"CCopy", "AMath"}, {"CEqu", "AMath"},
-        {"CPoly", "AMath"}, {"TaskMemAlloced", "AMem"},
+        {"CPoly", "AMath"},
+        {"KeyMapKeyMStrPrint", "Training"}, {"KeyMapKeyPrint", "Training"},
+        {"KeyMapCtrlAltFamily", "Training"}, {"KMComparePrepare", "Training"},
+        {"KMCompare", "Training"}, {"KeyMapFamily2", "Training"},
+        {"KeyMapFamily", "Training"}, {"KeyMap", "Training"},
+        {"TipOfDay", "Training"}, {"TaskMemAlloced", "AMem"},
         {"TaskMemUsed", "AMem"}, {"HeapRep", "AMem"},
         {"IsInHeapCtrl", "AMem"}, {"HeapCtrlWalk", "AMem"},
         {"IsInHeap", "AMem"}, {"HeapWalk", "AMem"},
@@ -726,11 +731,13 @@ private:
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
     const auto link = ReadGuestName(vm, fun[3]);
+    const bool is_public = name != "TaskRepTask" &&
+        (it->second != "Training" || name == "KeyMap" || name == "TipOfDay");
     Check(link.starts_with("FL:") &&
               link.find("/Adam/" + std::string(it->second) + ".HC,") !=
                   std::string::npos &&
               !(uint16_t(fun[10] >> 48) & 0x3001) &&
-              bool(fun[2] & 0x01000000) == (name != "TaskRepTask"),
+              bool(fun[2] & 0x01000000) == is_public,
           "Adam function did not retain its original source and definition");
     const auto code_size = Allocation(fun[19], 0);
     const auto map = fun[5];

@@ -3682,8 +3682,9 @@ graphical Kill links and the complete original Adam startup remain pending.
 
 ## Adam source namespace
 
-`Adam/MakeAdam.cpp` compiles the three unchanged original source files
-before graphics contexts and user tasks are created. It owns their JIT
+`Adam/MakeAdam.cpp` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
+`AMem.HC` and `TaskRep.HC` in reference order before graphics contexts and
+user tasks are created. It owns their JIT
 functions and typed symbols in Adam's heaps. The shared compiler class
 table is chained above the kernel export table, preserving the raw
 exports needed by module relocations. The idle task and new child tasks
@@ -3815,8 +3816,9 @@ exports TempleOS's locked bit assignment as `_LBEQU` and returns
 the previous bit.
 
 `Kernel/KLoad.cpp` exports `SYS_BOOT_SRC` for the typed `U32 sys_boot_src`
-alias used by `Once.HC`. `Adam/Training.cpp` follows `TipOfDay` in
-`Adam/Training.HC`. It uses the same random draw and selects the same
+alias used by `Once.HC`. Ordinary HolyC sessions call the `TipOfDay`
+defined by the original `Adam/Training.HC`. The native translation in
+`Adam/Training.cpp` uses the same random draw and selects the same
 star-delimited DolDoc section. Counting the sections first avoids the
 reference's unbounded traversal for a file with no tips. The copy skips
 error entries and preserves the remaining DolDoc entries and links.
@@ -3830,9 +3832,12 @@ priority again after a callback so a removed entry is never used after
 the callback returns. The input-filter and raw hooks are registered at
 kernel startup. DolDoc joins the chain from `Adam/DolDoc/MakeDoc.cpp`.
 
-`Adam/Training.cpp` builds `KeyMap` by querying the live hooks with
-`SCF_KEY_DESC`, sorting the results, and linking to guest callback
-source when it is available. `DocGet` temporarily enables description
+`Adam/Training.HC` and its translation in `Adam/Training.cpp` build
+`KeyMap` by querying the live hooks with `SCF_KEY_DESC`, sorting the
+results, and linking to guest callback source when it is available.
+`Compiler/KernelRecords.cpp` exposes the live `CKeyDevGlbls.fp_ctrl_alt_cbs`
+table as `U0 (**)(I64 sc)`, matching `Kernel/KernelA.HH`.
+`DocGet` temporarily enables description
 messages while the editor waits for ordinary keys. `DocPutKey`
 describes the editor actions currently implemented and leaves the
 document untouched during those requests.
