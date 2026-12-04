@@ -217,6 +217,7 @@ ADAM_STARTUP_PROBES := Linux/Fixtures/AdamStartupProbe.HC Linux/Fixtures/AdamTas
 ADAM_STARTUP_PROBES += Linux/Fixtures/AdamGraphicsStartupProbe.HC Linux/Fixtures/AdamGraphicsAOTProbe.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/AdamTextBaseProbe.HC Linux/Fixtures/AdamGrAsmProbe.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/AdamPaletteProbe.HC Linux/Fixtures/AdamPaletteAOTProbe.HC
+ADAM_STARTUP_PROBES += Linux/Fixtures/AdamDCProbe.HC Linux/Fixtures/AdamDCAOTProbe.HC
 DEV_INFO_TEST_ISO := $(BUILD)/dev-info-test.iso
 DEV_INFO_PROBES := $(addprefix Linux/Fixtures/,DevInfoProbe.HC DevInfoSource.HC PCIBIOSProbe.HC PCIBIOSBuild.HC)
 CPU_REP_TEST_ISO := $(BUILD)/cpu-rep-test.iso
@@ -405,8 +406,8 @@ STARTUP_DOC := Doc/Start.DD
 PCI_DEV_FILE := Misc/PCIDevices.DD
 COMPILER_RESOURCE := Compiler/OpCodes.DD
 ADAM_STARTUP_SOURCES := Adam/AExts.HC Adam/AMath.HC Adam/Training.HC Adam/AMem.HC Adam/TaskRep.HC Adam/AMathODE.HC Adam/Gr/GrInitA.HC Adam/Gr/Gr.HH Adam/Gr/GrExt.HC Adam/Gr/GrGlbls.HC
-ADAM_STARTUP_SOURCES += Adam/Gr/GrTextBase.HC Adam/Gr/GrAsm.HC Adam/Gr/GrPalette.HC
-ADAM_STARTUP_DOCS := Doc/TextBase.DD
+ADAM_STARTUP_SOURCES += Adam/Gr/GrTextBase.HC Adam/Gr/GrAsm.HC Adam/Gr/GrPalette.HC Adam/Gr/GrDC.HC
+ADAM_STARTUP_DOCS := Doc/TextBase.DD Doc/GRFiles.DD Doc/Transform.DD
 COMPILER_ISO_ARGS := --file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) \
 	--file-at Compiler/Compiler.BIN $(COMPILER_MODULE) \
 	$(foreach source,$(ADAM_STARTUP_SOURCES),--file-at $(source) $(source)) \

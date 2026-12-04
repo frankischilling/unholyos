@@ -388,7 +388,11 @@ constexpr CTextProbe adam_startup_probes[]{
     {"adam-palette","/AdamPaletteProbe.HC","","Adam palette "," DONE",
      "Adam palette 3F DONE\n",{},true},
     {"adam-palette-aot","/AdamPaletteAOTProbe.HC","","Adam palette module "," DONE",
-     "Adam palette module 1 DONE\n",{},true,nullptr,true}};
+     "Adam palette module 1 DONE\n",{},true,nullptr,true},
+    {"adam-dc","/AdamDCProbe.HC","","Adam device context "," DONE",
+     "Adam device context 3F DONE\n",{},true},
+    {"adam-dc-aot","/AdamDCAOTProbe.HC","","Adam device context module "," DONE",
+     "Adam device context module 1 DONE\n",{},true,nullptr,true}};
 
 constexpr CTextProbe doc_tree_probes[]{
     {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",
