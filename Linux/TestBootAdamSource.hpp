@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../Adam/Gr/Gr.hpp"
+
 // Count the persistent compiler graph from actual allocation headers rather
 // than using the guest's reported startup delta as the expected total.
 class CAdamSourceAllocations
@@ -102,10 +104,10 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 209, "Missing original Adam startup functions");
+    Check(sources.size() == 216, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
-              transform_help && gr_files_help &&
+              transform_help && gr_files_help && sprite_help && sprite_arrays.size() == 2 &&
               startup_defines.size() == 28 + ode_defines.size() + sprite_defines.size(),
           "Missing Adam startup data or defines");
     Check(flood_ray_class && sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
@@ -158,6 +160,7 @@ private:
       {"/Adam/Gr/GrTextBase.HC,", "TextBase Layer;Char/TextBase Layer", text_aliases},
       {"/Adam/Gr/GrAsm.HC,", "Graphics/Misc", graphics_aliases}};
   bool text_help = false, transform_help = false, gr_files_help = false;
+  bool sprite_help = false;
   bool flood_ray_class = false;
   uint64_t draw_std_ms = 0;
   std::set<std::string> sprite_classes, graphics_bound;
@@ -165,7 +168,7 @@ private:
       "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
   std::set<uint64_t> sprite_list_callers;
   std::pair<uint64_t, uint64_t> sprite_init{};
-  std::set<std::string> palette_arrays,math_arrays;
+  std::set<std::string> palette_arrays,math_arrays,sprite_arrays;
   uint64_t rainbow_caller = 0;
   bool rainbow_init = false;
   bool ode_factor = false, ode_help = false;
@@ -457,7 +460,11 @@ private:
         {"GRScrnCaptureRead", "Gr/GrComposites"},
         {"GRScrnCaptureWrite", "Gr/GrComposites"},
         {"GR2MV", "Gr/ScrnCast"}, {"SndShift", "Gr/ScrnCast"},
-        {"AUWrite", "Gr/ScrnCast"}};
+        {"AUWrite", "Gr/ScrnCast"},
+        {"SpriteElemQuedBaseSize", "Gr/SpriteNew"}, {"SpriteElemSize", "Gr/SpriteNew"},
+        {"SpriteSize", "Gr/SpriteNew"}, {"SpriteTypeMask", "Gr/SpriteNew"},
+        {"SpriteSelAll", "Gr/SpriteNew"}, {"DC2Sprite", "Gr/SpriteNew"},
+        {"SpriteElem2Summary", "Gr/SpriteNew"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
@@ -479,6 +486,8 @@ private:
       is_public = name != "DCClipLine" && name != "GrPlot1" &&
           name != "GrFloodFillRay" && name != "GrFillSemiCircle" &&
           !name.starts_with("GrLinePlot") && name != "GrLineFat3";
+    if (it->second == "Gr/SpriteNew")
+      is_public = name == "SpriteSize" || name == "DC2Sprite" || name == "SpriteElem2Summary";
     Check(link.starts_with("FL:") &&
               link.find("/Adam/" + std::string(it->second) + ".HC,") !=
                   std::string::npos &&
@@ -662,6 +671,39 @@ private:
     flood_ray_class = true;
   }
 
+  void SpriteArray(const std::string &name, const std::array<uint64_t, 17> &var,
+                   uint64_t data)
+  {
+    constexpr char points[]{0,1,2,3,0,4,5,6,7};
+    constexpr std::array<uint64_t, SPT_TYPES_NUM> sizes{
+        sizeof(CSpriteBase), sizeof(CSpriteColor), sizeof(CSpriteDitherColor),
+        sizeof(CSpriteT), sizeof(CSpritePtPt), sizeof(CSpriteBase), sizeof(CSpriteBase),
+        sizeof(CSpritePt), sizeof(CSpritePt), sizeof(CSpriteNumPtU8s), sizeof(CSpritePtPt),
+        sizeof(CSpriteNumU8s), sizeof(CSpritePtPt), sizeof(CSpritePtPtAng),
+        sizeof(CSpritePtRad), sizeof(CSpritePtWHAng), sizeof(CSpritePtWHAngSides),
+        sizeof(CSpriteNumU8s), sizeof(CSpriteNumU8s), sizeof(CSpriteNumU8s),
+        sizeof(CSpriteNumU8s), sizeof(CSpritePt), sizeof(CSpritePt), sizeof(CSpritePtWHU8s),
+        sizeof(CSpriteMeshU8s), sizeof(CSpritePtMeshU8s), sizeof(CSpritePtPt),
+        sizeof(CSpritePtStr), sizeof(CSpritePtStr), sizeof(CSpritePtStr)};
+    const bool point_map = name == "polypt_map";
+    const auto count = point_map ? sizeof(points) : sizes.size();
+    const auto size = point_map ? sizeof(points) : sizeof(sizes);
+    const auto link = ReadGuestName(vm, var[3]);
+    const auto type = var[offsetof(CHashGlblVar, var_class) / 8];
+    Check(sprite_arrays.insert(name).second && link.starts_with("FL:") &&
+              link.find("/Adam/Gr/SpriteNew.HC,") != std::string::npos &&
+              uint32_t(var[2]) == HTT_GLBL_VAR && var[4] &&
+              ReadGuestName(vm, var[4]) == "Graphics/Sprite;Sprites" &&
+              var[8] == size && var[9] == GVF_ARRAY &&
+              !var[6] && var[12] && Read<3>(var[12])[1] == count && type &&
+              ReadGuestName(vm, Read<2>(type)[1]) == (point_map ? "U8" : "I64"),
+          ("Invalid original sprite array " + name).c_str());
+    Allocation(data, 1, size);
+    Check(point_map ? GuestBytesEqual(vm, data, {points, sizeof(points)}) :
+                      Read<sizes.size()>(data) == sizes,
+          ("Invalid contents of original sprite array " + name).c_str());
+  }
+
   void VerifyTable(uint64_t table, uint64_t parent, bool classes)
   {
     Allocation(table, 1, 32);
@@ -795,6 +837,8 @@ private:
                         var[12] && Read<3>(var[12])[1]==count && math_arrays.insert(name).second,
                     "Invalid original graphics offsets");
               Allocation(data,1,var[8]);
+            } else if (var[3] && (name == "polypt_map" || name == "sprite_elem_base_sizes")) {
+              SpriteArray(name, var, data);
             } else if (name == "ode_alloced_factor") {
               const auto link = ReadGuestName(vm, var[3]);
               Check(!ode_factor && var[8] == sizeof(double) && !var[9] &&
@@ -847,6 +891,7 @@ private:
                 {"/Doc/Transform.DD.Z", "/Adam/Gr/GrDC.HC,",
                  "Graphics/Math/3D Transformation", &transform_help},
                 {"/Doc/GRFiles.DD.Z", "/Adam/Gr/GrDC.HC,", "Graphics/GR Files", &gr_files_help},
+                {"/Doc/Sprite.DD.Z", "/Adam/Gr/SpriteNew.HC,", "Graphics/Sprite;Sprites", &sprite_help},
             };
             const auto *doc=std::find_if(std::begin(docs),std::end(docs),[&](const auto &item) {
               return name.ends_with(item.name);

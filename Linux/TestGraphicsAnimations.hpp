@@ -262,7 +262,20 @@ static void VerifySpriteRaw(CCharacterGraphicsTest &test)
   },"SpriteRaw did not render the reference triangle");
   test.enter_setup(R"("SpriteRaw result %d\n",6*7;)");
   test.wait_text("SpriteRaw result 42");
-  std::cout << "SpriteRaw matched the stock 3,925-pixel triangle and returned to the prompt\n";
+
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup("CDC *sdc=DCNew(9,2);U8 *sbm=DC2Sprite(sdc);");
+  test.enter_setup(R"("Bitmap sprite size %d\n",SpriteSize(sbm);)");
+  test.wait_text("Bitmap sprite size 50");
+  test.enter_setup("Free(sbm);DCDel(sdc);");
+
+  test.enter_setup(test.reference ? R"(ExeFile("SpritePlot.HC.Z");)" :
+                                    R"(ExeFile("SpritePlot.HC");)");
+  test.wait_text("Image size:167");
+  test.key("spc");
+  test.wait_text("T:/Demo/Graphics>");
+  std::cout << "SpriteRaw matched the stock 3,925-pixel triangle, DC2Sprite preserved row padding, "
+               "and SpritePlot returned after drawing its 167-byte attachment\n";
 }
 
 static void VerifySpritePlot3D(CCharacterGraphicsTest &test)

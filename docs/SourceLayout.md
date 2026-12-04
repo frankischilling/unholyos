@@ -1843,7 +1843,16 @@ the attachment's exact byte length in the generated image and gives
 HolyC a `U8 *` to the bytes. `Adam/Gr/Gr.hpp` maps the packed element
 records from `Gr.HH`. `SpriteNew.cpp` follows `SpriteElemSize` and
 `SpriteSize` in `SpriteNew.HC`. It bounds reads when the caller supplies
-the attachment length. `GrSpritePlot.cpp` follows `DocSprite` and
+the attachment length. Adam also compiles Terry A. Davis's unmodified
+`Adam/Gr/SpriteNew.HC` at startup in `MakeGr.HC` order. This publishes
+the original sprite size, selection, conversion and summary functions,
+and registers `Doc/Sprite.DD`. `Kernel/KernelA.hpp` and
+`Compiler/AdamRecords.cpp` expose the two signed 32-bit fields of
+`Kernel/KernelA.HH`'s `CD2I32` for polyline element lengths. The ISO
+ships the original `Demo/Graphics/SpritePlot.HC` and makes
+`Adam/Gr/GrSpritePlot.HC` available through the Sprite help link.
+The C++ renderer and editor still use their length-checked readers.
+`GrSpritePlot.cpp` follows `DocSprite` and
 `Sprite` from `GrSpritePlot.HC` and gives the document its own copy of
 the sprite data. `Sprite3` draws points, packed point paths, lines,
 and polylines with the active pen width. `DocRecalc.cpp` draws sprite

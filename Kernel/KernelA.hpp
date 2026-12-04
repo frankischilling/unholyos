@@ -491,6 +491,12 @@ struct CD3I32
   int32_t x, y, z;
 };
 
+struct CD2I32
+{
+  int32_t x, y;
+};
+static_assert(sizeof(CD2I32) == 8 && offsetof(CD2I32, y) == 4);
+
 constexpr int64_t GR_WIDTH = 640, GR_HEIGHT = 480;
 
 constexpr int64_t PROGRESS_BARS_NUM = 4, PROGRESS_DESC_LEN = 64 - 8 - 8;

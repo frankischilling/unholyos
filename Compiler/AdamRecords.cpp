@@ -600,9 +600,10 @@ static bool CmpDCData(CHashTable *table)
   auto *color16 = CmpKernelClass(table, "CColorROPU16", sizeof(CColorROPU16));
   auto *color32 = CmpKernelClass(table, "CColorROPU32", sizeof(CColorROPU32));
   auto *p = CmpKernelClass(table, "CD3I32", sizeof(CD3I32));
+  auto *p2 = CmpKernelClass(table, "CD2I32", sizeof(CD2I32));
   auto *sym = CmpKernelClass(table, "CGrSym", sizeof(CGrSym));
   auto *dc = CmpKernelClass(table, "CDC", sizeof(CDC));
-  if (!color16 || !color32 || !p || !sym || !dc)
+  if (!color16 || !color32 || !p || !p2 || !sym || !dc)
     return false;
   color16->fwd_class = FindType("U16i", table);
   color32->fwd_class = FindType("U32i", table);
@@ -630,6 +631,8 @@ static bool CmpDCData(CHashTable *table)
       {"x", p, i32, offsetof(CD3I32, x)},
       {"y", p, i32, offsetof(CD3I32, y)},
       {"z", p, i32, offsetof(CD3I32, z)},
+      {"x", p2, i32, offsetof(CD2I32, x)},
+      {"y", p2, i32, offsetof(CD2I32, y)},
       {"sx", sym, i32, offsetof(CGrSym, sx)},
       {"sy", sym, i32, offsetof(CGrSym, sy)},
       {"sz", sym, i32, offsetof(CGrSym, sz)},

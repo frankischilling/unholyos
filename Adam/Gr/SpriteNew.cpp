@@ -67,7 +67,7 @@ size_t SpriteElemSize(const uint8_t *elem, size_t available)
     if (count < 0)
       return 0;
     extra = type == SPT_POLYPT     ? (count * 3 + 7) / 8
-            : type == SPT_POLYLINE ? count * 8
+            : type == SPT_POLYLINE ? count * sizeof(CD2I32)
                                    : count * sizeof(CD3I32);
     break;
   }
