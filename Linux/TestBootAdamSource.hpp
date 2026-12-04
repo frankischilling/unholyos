@@ -94,10 +94,10 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 72, "Missing original Adam startup functions");
+    Check(sources.size() == 98, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
-              palette_arrays.size() == 3 &&
-              startup_defines.size() == 18 + ode_defines.size() + sprite_defines.size(),
+              palette_arrays.size() == 3 && transform_help && gr_files_help &&
+              startup_defines.size() == 20 + ode_defines.size() + sprite_defines.size(),
           "Missing Adam startup data or defines");
     Check(sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
               sprite_list_callers.size() == 2 &&
@@ -148,7 +148,7 @@ private:
   } asm_sources[2]{
       {"/Adam/Gr/GrTextBase.HC,", "TextBase Layer;Char/TextBase Layer", text_aliases},
       {"/Adam/Gr/GrAsm.HC,", "Graphics/Misc", graphics_aliases}};
-  bool text_help = false;
+  bool text_help = false, transform_help = false, gr_files_help = false;
   std::set<std::string> sprite_classes, graphics_bound;
   const std::set<std::string> graphics_declarations{
       "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
@@ -379,7 +379,17 @@ private:
         {"TextBorder", "Gr/GrTextBase"}, {"TextRect", "Gr/GrTextBase"},
         {"GrPaletteIndicesSet", "Gr/GrPalette"}, {"GrPaletteColorSet", "Gr/GrPalette"},
         {"GrPaletteColorGet", "Gr/GrPalette"}, {"GrPaletteGet", "Gr/GrPalette"},
-        {"GrPaletteSet", "Gr/GrPalette"}, {"PaletteSetStd", "Gr/GrPalette"}};
+        {"GrPaletteSet", "Gr/GrPalette"}, {"PaletteSetStd", "Gr/GrPalette"},
+        {"Mat4x4MulXYZ", "Gr/GrDC"}, {"DCTransform", "Gr/GrDC"},
+        {"Mat4x4IdentEqu", "Gr/GrDC"}, {"Mat4x4IdentNew", "Gr/GrDC"},
+        {"Mat4x4NormSqr65536", "Gr/GrDC"}, {"DCMat4x4Set", "Gr/GrDC"},
+        {"DCLighting", "Gr/GrDC"}, {"DCFill", "Gr/GrDC"}, {"DCClear", "Gr/GrDC"},
+        {"DCRst", "Gr/GrDC"}, {"DCExtentsInit", "Gr/GrDC"}, {"DCAlias", "Gr/GrDC"},
+        {"DCNew", "Gr/GrDC"}, {"DCDel", "Gr/GrDC"}, {"DCSize", "Gr/GrDC"},
+        {"DCDepthBufRst", "Gr/GrDC"}, {"DCDepthBufAlloc", "Gr/GrDC"},
+        {"DCCopy", "Gr/GrDC"}, {"DCMono", "Gr/GrDC"}, {"DCColorChg", "Gr/GrDC"},
+        {"DCSave", "Gr/GrDC"}, {"DCLoad", "Gr/GrDC"}, {"GRWrite", "Gr/GrDC"},
+        {"GRRead", "Gr/GrDC"}, {"DocGR", "Gr/GrDC"}, {"DCScrnCapture", "Gr/GrDC"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
@@ -465,6 +475,14 @@ private:
         {"TEXT_ROWS", std::to_string(TEXT_ROWS)}, {"TEXT_COLS", std::to_string(TEXT_COLS)}};
     static const std::map<std::string, std::string_view> gr_defines{
         {"SPHT_ELEM_CODE", "1"}, {"GR_PEN_BRUSHES_NUM", "64"}, {"GR_SCRN_ZOOM_MAX", "8"}};
+    if (name == "GR_SCALE" || name == "GR_FILE_MAX") {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX && !def[9] &&
+                link.starts_with("FL:") && link.find("/Adam/Gr/GrDC.HC,") != std::string::npos &&
+                (name == "GR_SCALE" ? value == "(1<<32)" : value.find("GR_WIDTH*GR_HEIGHT") !=
+                                                               std::string::npos),
+            ("Invalid original device context define " + name).c_str());
+      return;
+    }
     if (auto it = dimensions.find(name); it != dimensions.end()) {
       Check(uint32_t(def[2]) == (HTT_DEFINE_STR | HTF_PUBLIC) && value == it->second &&
                 def[10] == UINT64_MAX && !def[9] &&
@@ -672,17 +690,26 @@ private:
             String(help[3]);
             String(help[4]);
             const auto name = ReadGuestName(vm, help[1]);
-            const bool ode = name.ends_with("/Doc/ODE.DD.Z");
-            auto &registered = ode ? ode_help : text_help;
-            Check(!registered && uint32_t(help[2]) == (HTT_HELP_FILE | HTF_PUBLIC) &&
-                      (ode || name.ends_with("/Doc/TextBase.DD.Z")) &&
-                      ReadGuestName(vm, help[3]).find(ode ? "/Adam/AMathODE.HC," :
-                          "/Adam/Gr/GrTextBase.HC,") != std::string::npos &&
-                      ReadGuestName(vm, help[4]) == (ode ? "Math/ODE" :
-                          "TextBase Layer;Char/TextBase Layer") &&
-                      !help[5] && !help[6] && !help[7],
-                  "Invalid Adam source help registration");
-            registered = true;
+            const struct {
+              std::string_view name, source, index;
+              bool *registered;
+            } docs[]{
+                {"/Doc/ODE.DD.Z", "/Adam/AMathODE.HC,", "Math/ODE", &ode_help},
+                {"/Doc/TextBase.DD.Z", "/Adam/Gr/GrTextBase.HC,",
+                 "TextBase Layer;Char/TextBase Layer", &text_help},
+                {"/Doc/Transform.DD.Z", "/Adam/Gr/GrDC.HC,",
+                 "Graphics/Math/3D Transformation", &transform_help},
+                {"/Doc/GRFiles.DD.Z", "/Adam/Gr/GrDC.HC,", "Graphics/GR Files", &gr_files_help},
+            };
+            const auto *doc=std::find_if(std::begin(docs),std::end(docs),[&](const auto &item) {
+              return name.ends_with(item.name);
+            });
+            Check(doc != std::end(docs) && !*doc->registered &&
+                      uint32_t(help[2]) == (HTT_HELP_FILE | HTF_PUBLIC) &&
+                      ReadGuestName(vm, help[3]).find(doc->source) != std::string::npos &&
+                      ReadGuestName(vm, help[4]) == doc->index && !help[5] && !help[6] && !help[7],
+                  ("Invalid Adam help registration " + name).c_str());
+            *doc->registered=true;
           } else if (!classes && type == HTT_EXPORT_SYS_SYM) {
             Allocation(address, 1, sizeof(CHashExport));
             String(entry[1]);

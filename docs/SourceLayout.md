@@ -964,13 +964,24 @@ the task tree lock and releases that lock before calling the palette hook.
 
 `Adam/Gr/GrDC.cpp` carries the reference `CDC` allocation and ownership
 rules, fixed-point transforms, depth buffers, lighting, and GR
-serialization. `GrMath.cpp` supplies the matrix copy used by `DCCopy`.
+serialization. The original `GrDC.HC` supplies those entry points to
+HolyC callers. Adam loads it after the palette, together with the
+original `Transform.DD` and `GRFiles.DD` help. Native renderer calls
+use the C++ implementations. `GrMath.cpp` supplies the matrix copy used
+by native `DCCopy`.
 `CDC` retains its 32-byte on-disk header and the optional palette that
 precedes the pixel body. `DCSave` and `DCLoad` use the kernel's TempleOS
-LZW codec. `GRRead` also checks that the serialized data fits in the file.
-`DCDepthBufRst` follows `Adam/Gr/GrDC.HC` and clears the full physical stride,
-including padding, to `I32_MAX`. Its C++ version of `MemSetU32` stores two
-depth words at a time with `REP STOSQ` and writes a final word for an odd count.
+LZW codec. The native `GRRead` checks that the serialized data fits the file.
+`DCAlias` copies the depth pointer along with the pixel pointer. `DCDel`
+keeps the aliased pixel body and releases the depth pointer when present.
+`DCDepthBufRst` clears the full physical stride, including padding, to
+`I32_MAX`. The C++ helper uses paired stores. The HolyC `_MEMSET_U32` in
+`Kernel/KUtils.asm` issues ordered 32-bit stores in 16-word blocks and
+uses `REP STOSD` for the remainder. It preserves the advanced-pointer
+result, other flags, and callee stack cleanup of `Kernel/KUtils.HC`.
+The block loop advances `RDI` and `RCX` at the end of each block. A fault
+within a block resumes at the individual store, with those registers
+still showing the block's starting address and remaining full-block words.
 
 `DCExt` and `DCDiff` in `GrBitMap.cpp` follow the reference's inclusive
 rectangle, clipping, and difference bounds. The vertical difference
@@ -3692,7 +3703,7 @@ graphical Kill links and the complete original Adam startup remain pending.
 
 `Adam/MakeAdam.cpp` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
 `AMem.HC` and `TaskRep.HC`, then the original `AMathODE.HC` and the first
-seven includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
+eight includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
 are created. It owns their JIT
 functions and typed symbols in Adam's heaps. The shared compiler class
 table is chained above the kernel export table, preserving the raw
@@ -3732,9 +3743,11 @@ four-plane packing, window coverage, and foreground glyph routines during
 Adam startup. The five `_extern` declarations bind to labels in its retained
 machine code. Guest calls use the original HolyC stack conventions. The
 native renderer uses `Gr/GrAsm.asm` and `Gr/GrScrn.cpp` for its optimized
-packing and batched VGA writes. `Gr/GrPalette.HC` follows it and publishes
-the source-owned arrays and DAC routines. The next include in `MakeGr.HC`
-is `Gr/GrDC.HC`.
+packing and batched VGA writes. `Gr/GrPalette.HC` publishes the source-owned
+arrays and DAC routines. `Gr/GrDC.HC` follows it and supplies device
+contexts, transforms, and GR file routines. The AOT compiler can use
+the original `GR_FILE_MAX` definition. The next include in `MakeGr.HC`
+is `Gr/GrInitB.HC`.
 
 `Compiler/CMisc.cpp` implements `Option` and `GetOption` on the active
 compiler context. `OPTf_NO_REG_VAR` disables automatic local-register

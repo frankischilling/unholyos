@@ -1587,7 +1587,41 @@ _MEMCPY:
 
 MEMSET _MEMSET,STOSB
 MEMSET _MEMSET_U16,STOSW
-MEMSET _MEMSET_U32,STOSD
+
+%define MEMSET_U32_WORDS 16
+_MEMSET_U32:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RDI
+	CLD
+	MOV	RDI,[RBP+16]
+	MOV	RAX,[RBP+24]
+	MOV	RCX,[RBP+32]
+	PUSHFQ
+	AND	RCX,-MEMSET_U32_WORDS
+	JZ	.tail
+.block:
+	; Keep 32-bit stores in address order, including on device mappings.
+%assign memset_u32_index 0
+%rep MEMSET_U32_WORDS
+	MOV	DWORD [RDI+memset_u32_index*4],EAX
+%assign memset_u32_index memset_u32_index+1
+%endrep
+%undef memset_u32_index
+	ADD	RDI,MEMSET_U32_WORDS*4
+	SUB	RCX,MEMSET_U32_WORDS
+	JNZ	.block
+.tail:
+	MOV	RCX,[RBP+32]
+	AND	ECX,MEMSET_U32_WORDS-1
+	POPFQ
+	REP STOSD
+	MOV	RAX,RDI
+	POP	RDI
+	POP	RBP
+	RET	24
+%undef MEMSET_U32_WORDS
+
 MEMSET _MEMSET_I64,STOSQ
 
 _MEMCMP:

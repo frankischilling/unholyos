@@ -104,7 +104,8 @@ bool AdamGraphicsAOTHeaders(CHashTable *table)
   if (!CmpKernelGlobal(table, "gr", cls, var->data_addr))
     return false;
   const char *names[]{"GR_WIDTH", "GR_HEIGHT", "TEXT_ROWS", "TEXT_COLS",
-                      "SPHT_ELEM_CODE", "GR_PEN_BRUSHES_NUM", "GR_SCRN_ZOOM_MAX"};
+                      "SPHT_ELEM_CODE", "GR_PEN_BRUSHES_NUM", "GR_SCRN_ZOOM_MAX",
+                      "GR_FILE_MAX"};
   for (const char *name : names) {
     auto *define = reinterpret_cast<const CHashDefineStr *>(
         HashSingleTableFind(name, adam_source_table, HTT_DEFINE_STR));
@@ -163,7 +164,7 @@ bool MakeAdam()
                       "/Adam/AMem.HC", "/Adam/TaskRep.HC", ode_source,
                       sprite_source, "/Adam/Gr/Gr.HH", "/Adam/Gr/GrExt.HC",
                       graphics_globals, "/Adam/Gr/GrTextBase.HC", "/Adam/Gr/GrAsm.HC",
-                      palette_source};
+                      palette_source, "/Adam/Gr/GrDC.HC"};
   if (!AdamGrDimensions(table))
     return fail(graphics_globals);
   for (const char *file : files) {
