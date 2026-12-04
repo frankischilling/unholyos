@@ -322,9 +322,13 @@ static int TestSpriteDrawing(int argc, char **argv, bool reference)
     const bool bitmap = mode.starts_with("--sprite-bitmap");
     const auto *fixture = mesh ? "SpriteMeshEditorProbe.HC" :
                           bitmap ? "SpriteBitMapProbe.HC" : "SpriteMenuProbe.HC";
-    if (!reference)
+    if (!reference) {
       VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures/") + fixture,
                             fixture);
+      if (bitmap)
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteBitMapOpsProbe.HC",
+                              "SpriteBitMapOpsProbe.HC");
+    }
     CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
                 reference, false, {}, argc == 6 ? argv[5] : "1");
     vm.Connect();

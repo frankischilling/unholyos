@@ -53,18 +53,6 @@ constexpr uint32_t bm_border_color =
     ROPF_DITHER | (uint32_t(WHITE) << 16) | BLACK;
 constexpr int64_t bm_draw = 2;
 
-bool GrInit4()
-{
-  return DefineLstLoadCpp(
-      "ST_SPRITE_BITMAP_MENU",
-      "Exit\0Main Menu\0Color\0Dither Color\0Width\0Point\0Line\0Arrow\0"
-      "Rect\0Circle\0Text\0Text Box\0Text Diamond\0Flood Fill\0"
-      "Flood Fill Not Color\0PolyLine\0PolyPoint\0Copy\0Delete\0Paste\0"
-      "Paste Transparent\0Find and Replace\0Trim to Extents\0Add Outline\0"
-      "Etch\0Undo\0Save GR\0",
-      nullptr);
-}
-
 static int64_t PopUpSpriteBitMap(uint32_t color, int64_t width)
 {
   auto *doc = DocNewCpp(nullptr, nullptr);

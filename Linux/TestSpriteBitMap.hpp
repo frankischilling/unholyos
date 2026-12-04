@@ -3,10 +3,13 @@
 inline void CCharacterGraphicsTest::RunSpriteBitMap()
 {
   cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  if (reference)
+  if (reference) {
     upload("Linux/Fixtures/SpriteBitMapProbe.HC", true);
-  else
+    upload("Linux/Fixtures/SpriteBitMapOpsProbe.HC", true);
+  } else {
     cmd(R"hc(ExeFile2("::/SpriteBitMapProbe.HC");0;)hc");
+    cmd(R"hc(ExeFile2("::/SpriteBitMapOpsProbe.HC");0;)hc");
+  }
   cmd(R"hc("BMPTR %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)hc");
   const auto mouse = addresses("BMPTR ", {16, 1, 1});
   cmd(R"hc("BMXY %X %X %X\n",&bm_x,&bm_y,&sys_focus_task;)hc");
@@ -164,4 +167,17 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
         "Aborting bitmap edits did not restore the converted pixels");
   cmd("Free(bm_body);bm_body=NULL;");
   std::cout << "Replaced a selected bitmap and discarded its edits\n";
+
+  vm.ResetDeadline(160s);
+  cmd("DocClear(,1);SpriteBitMapOpsProbe;");
+  wait_text("Bitmap operations 7");
+  std::cout << "The original bitmap editor outlined, trimmed, and etched its image\n";
+
+  cmd("SpriteBitMapDirectProbe;");
+  wait_text("Sprite BitMap Menu");
+  choose("Trim to Extents");
+  wait_text("Sprite BitMap Menu");
+  choose("+] Sprite Main Menu");
+  wait_text("Bitmap direct 1");
+  std::cout << "The direct bitmap menu trimmed its image and restored the entry flags\n";
 }

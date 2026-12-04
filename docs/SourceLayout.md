@@ -2058,6 +2058,9 @@ clipboard, undo snapshot, color replacement, trimming, outline and etch
 passes, and GR export from `SpriteBitMap.HC`. It runs in the compiler module
 and calls the resident graphics routines through HolyC adapters. The DVD
 includes Terry A. Davis's unchanged `Doc/SpriteBitMap.DD` as the menu help.
+Adam compiles his original `Adam/Gr/SpriteBitMap.HC` after `SpriteMesh.HC`
+in `MakeGr.HC` order. The source's `GrInit4` supplies `ST_SPRITE_BITMAP_MENU`
+for both editors. The `SPE_*` results come from `MakeGr.HC`.
 
 `make test-sprite-bitmap` drives the editor from a DolDoc sprite. GCC and
 Clang builds and the pinned TempleOS DVD wrote the same 162-byte sprite
@@ -2065,7 +2068,12 @@ after dragging extents, undoing a point, drawing a rectangle, pasting a
 transparent clip, and trimming. The three runs also wrote the same 59-byte
 sprite after selecting an existing bitmap, accepting the proposed extents,
 and aborting a point edit. The replacement kept the following point element
-and its coordinates. The probes used QEMU 8.2.2 with `-machine pc -cpu qemu64
+and its coordinates. A HolyC probe also calls the original outline,
+trim, and etch functions and checks the resulting pixels and bounds.
+It opens the original bitmap menu directly, selects Trim to Extents,
+and verifies the resulting pixel, bounds, and restored DolDoc entry flags
+after returning to the Sprite Main Menu.
+The probes used QEMU 8.2.2 with `-machine pc -cpu qemu64
 -smp 1 -m 512 -boot d`, booting `build/sprite-code-test.iso` or the TempleOS
 DVD through `Linux/TestBoot`. Use `--sprite-bitmap-reference` with the TempleOS
 DVD to repeat the reference run.

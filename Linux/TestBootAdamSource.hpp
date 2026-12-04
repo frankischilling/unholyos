@@ -42,6 +42,10 @@ public:
     for (std::sregex_iterator it(mesh.begin(), mesh.end(), mesh_function), end;
          it != end; ++it)
       mesh_functions.insert((*it)[1].str());
+    const auto bitmap = ReadText("Adam/Gr/SpriteBitMap.HC");
+    for (std::sregex_iterator it(bitmap.begin(), bitmap.end(), sprite_define), end;
+         it != end; ++it)
+      bitmap_defines.emplace((*it)[1].str(), (*it)[2].str());
     VerifyTable(table, classes, false);
     VerifyTable(classes, kernel, true);
     Check(gr_data == graphics && gr_class && gr_class == gr_type,
@@ -112,15 +116,16 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(mesh_functions.size() == 44 && sources.size() == 227 + mesh_functions.size(),
+    Check(mesh_functions.size() == 44 && sources.size() == 234 + mesh_functions.size(),
           "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help && sprite_help && sprite_arrays.size() == 2 &&
               mesh_classes.size() == 3 && mesh_clipboards.size() == 2 &&
-              mesh_defines.size() == 9 &&
-              startup_defines.size() == 28 + ode_defines.size() + sprite_defines.size() +
-                                        mesh_defines.size(),
+              mesh_defines.size() == 9 && bitmap_defines.size() == 27 &&
+              bitmap_menu_caller && Contains(bitmap_init, bitmap_menu_caller, 1) &&
+              startup_defines.size() == 32 + ode_defines.size() + sprite_defines.size() +
+                                        mesh_defines.size() + bitmap_defines.size(),
           "Missing Adam startup data or defines");
     Check(flood_ray_class && sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
               sprite_list_callers.size() == 2 &&
@@ -154,6 +159,7 @@ private:
   std::map<std::string, std::string> ode_defines;
   std::map<std::string, std::string> sprite_defines;
   std::map<std::string, std::string> mesh_defines;
+  std::map<std::string, std::string> bitmap_defines;
   std::set<std::string> mesh_functions, mesh_classes, mesh_clipboards;
   uint64_t gr_class = 0, gr_type = 0, gr_data = 0;
   using AsmAlias = std::pair<const char *, const char *>;
@@ -182,6 +188,8 @@ private:
       "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
   std::set<uint64_t> sprite_list_callers;
   std::pair<uint64_t, uint64_t> sprite_init{};
+  std::pair<uint64_t, uint64_t> bitmap_init{};
+  uint64_t bitmap_menu_caller = 0;
   std::set<std::string> palette_arrays,math_arrays,sprite_arrays;
   uint64_t rainbow_caller = 0;
   bool rainbow_init = false;
@@ -484,14 +492,19 @@ private:
         {"Sprite3YB", "Gr/GrSpritePlot"}, {"Sprite3ZB", "Gr/GrSpritePlot"},
         {"SpriteExtents", "Gr/GrSpritePlot"}, {"Sprite2DC", "Gr/GrSpritePlot"},
         {"SpriteInterpolate", "Gr/GrSpritePlot"}, {"DocSprite", "Gr/GrSpritePlot"},
-        {"Sprite", "Gr/GrSpritePlot"}};
+        {"Sprite", "Gr/GrSpritePlot"},
+        {"GrInit4", "Gr/SpriteBitMap"}, {"PopUpSpriteBitMap", "Gr/SpriteBitMap"},
+        {"GrBitMapEdPrepPersistentDC", "Gr/SpriteBitMap"},
+        {"GrBitMapEdTrimToExtents", "Gr/SpriteBitMap"},
+        {"GrBitMapEdAddOutline", "Gr/SpriteBitMap"}, {"GrBitMapEdEtch", "Gr/SpriteBitMap"},
+        {"SpriteBitMapEd", "Gr/SpriteBitMap"}};
     const auto it = expected.find(name);
     const bool mesh = mesh_functions.contains(name);
     Check((mesh || it != expected.end()) && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
     const auto source = mesh ? std::string_view("Gr/SpriteMesh") : it->second;
     const auto link = ReadGuestName(vm, fun[3]);
-    bool is_public = !mesh && name != "TaskRepTask" && name != "GrInit1" &&
+    bool is_public = !mesh && source != "Gr/SpriteBitMap" && name != "TaskRepTask" && name != "GrInit1" &&
         name != "GrPaletteIndicesSet" &&
         (source != "Gr/GrInitB" || name == "WinZBufUpdate") &&
         (source != "Gr/GrScrn" || name == "GrScaleZoom") &&
@@ -548,6 +561,8 @@ private:
           "Adam source line table has the wrong code extent");
     if (name == "GrInit1")
       sprite_init = {first, end};
+    if (name == "GrInit4")
+      bitmap_init = {first, end};
     if (name == "DrawStdMs")
       draw_std_ms = entry;
     for (uint64_t i = 0; i < lines; i++) {
@@ -570,13 +585,16 @@ private:
       const auto link = ReadGuestName(vm, def[3]);
       const bool sprite = name.starts_with("ST_SPRITE_ELEM_");
       const bool rainbow = name == "ST_RAINBOW_10";
+      const bool bitmap = name == "ST_SPRITE_BITMAP_MENU";
       Check(uint32_t(def[2]) == 4 && def[10] == list->count && !def[4] &&
-                (sprite || rainbow ? link.starts_with("AD:0x") : link == "AD:0x0"),
+                (sprite || rainbow || bitmap ? link.starts_with("AD:0x") : link == "AD:0x0"),
             ("Invalid Adam startup list " + name).c_str());
       if (sprite)
         sprite_list_callers.insert(std::stoull(link.substr(5), nullptr, 16));
       if (rainbow)
         rainbow_caller = std::stoull(link.substr(5), nullptr, 16);
+      if (bitmap)
+        bitmap_menu_caller = std::stoull(link.substr(5), nullptr, 16);
       Allocation(def[8], 1, list->data.size());
       Allocation(def[9], 1, list->count * sizeof(uint64_t));
       const auto literal = Read<1>(def[9])[0];
@@ -593,8 +611,16 @@ private:
 
     String(def[8]);
     const auto idx = def[4] ? ReadGuestName(vm, def[4]) : std::string{};
-    const auto link = ReadGuestName(vm, def[3]);
+    const auto link = def[3] ? ReadGuestName(vm, def[3]) : std::string{};
     const auto value = ReadGuestName(vm, def[8]);
+    static const std::map<std::string, std::string_view> editor_results{
+        {"SPE_ABORT", "(-1)"}, {"SPE_EXIT", "0"}, {"SPE_CONT", "1"}};
+    if (auto it = editor_results.find(name); it != editor_results.end()) {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX && !def[9] &&
+                !def[3] && !def[4] && value == it->second,
+            "Invalid sprite editor result define");
+      return;
+    }
     static const std::map<std::string, std::string> dimensions{
         {"GR_WIDTH", std::to_string(GR_WIDTH)}, {"GR_HEIGHT", std::to_string(GR_HEIGHT)},
         {"TEXT_ROWS", std::to_string(TEXT_ROWS)}, {"TEXT_COLS", std::to_string(TEXT_COLS)}};
@@ -671,6 +697,14 @@ private:
                 link.find("/Adam/Gr/SpriteMesh.HC,") != std::string::npos &&
                 value == it->second,
             ("Invalid mesh editor define " + name).c_str());
+      return;
+    }
+    if (auto it = bitmap_defines.find(name); it != bitmap_defines.end()) {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX && !def[9] &&
+                idx == "Graphics/Sprite;Sprites" && link.starts_with("FL:") &&
+                link.find("/Adam/Gr/SpriteBitMap.HC,") != std::string::npos &&
+                value == it->second,
+            ("Invalid bitmap editor define " + name).c_str());
       return;
     }
     if (name == "ST_BIBLE_LINES") {

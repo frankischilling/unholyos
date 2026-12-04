@@ -390,6 +390,7 @@ SPRITE_CODE_DEMO := Demo/Graphics/SpriteText.HC
 SPRITE_CODE_PROBE := Linux/Fixtures/SpriteCodeProbe.HC
 SPRITE_PARSE_PROBE := Linux/Fixtures/SpriteParseProbe.HC
 SPRITE_EDIT_PROBE := Linux/Fixtures/SpriteTextEditProbe.HC Linux/Fixtures/SpriteMenuProbe.HC Linux/Fixtures/SpriteBitMapProbe.HC Linux/Fixtures/SpriteMeshEditorProbe.HC
+SPRITE_EDIT_PROBE += Linux/Fixtures/SpriteBitMapOpsProbe.HC
 SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
 HASH_LOOKUP_PROBE := Linux/Fixtures/HashLookupProbe.HC
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
@@ -409,7 +410,7 @@ COMPILER_RESOURCE := Compiler/OpCodes.DD
 ADAM_STARTUP_SOURCES := Adam/AExts.HC Adam/AMath.HC Adam/Training.HC Adam/AMem.HC Adam/TaskRep.HC Adam/AMathODE.HC Adam/Gr/GrInitA.HC Adam/Gr/Gr.HH Adam/Gr/GrExt.HC Adam/Gr/GrGlbls.HC
 ADAM_STARTUP_SOURCES += Adam/Gr/GrTextBase.HC Adam/Gr/GrAsm.HC Adam/Gr/GrPalette.HC Adam/Gr/GrDC.HC Adam/Gr/GrInitB.HC Adam/Gr/GrMath.HC Adam/Gr/GrScrn.HC Adam/Gr/GrBitMap.HC
 ADAM_STARTUP_SOURCES += Adam/Gr/GrPrimatives.HC Adam/Gr/GrComposites.HC Adam/Gr/ScrnCast.HC Adam/Gr/SpriteNew.HC
-ADAM_STARTUP_SOURCES += Adam/Gr/GrSpritePlot.HC Adam/Gr/SpriteMesh.HC
+ADAM_STARTUP_SOURCES += Adam/Gr/GrSpritePlot.HC Adam/Gr/SpriteMesh.HC Adam/Gr/SpriteBitMap.HC
 ADAM_STARTUP_DOCS := Doc/TextBase.DD Doc/GRFiles.DD Doc/Transform.DD Doc/Sprite.DD
 COMPILER_ISO_ARGS := --file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) \
 	--file-at Compiler/Compiler.BIN $(COMPILER_MODULE) \
