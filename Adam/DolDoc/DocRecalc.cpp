@@ -221,6 +221,36 @@ static void DocScreenCursor(const CDoc &doc, const CTask &task)
   }
 }
 
+static bool DocAdjustPage(const CDocSettings &settings,int32_t &y,
+                          int32_t &page_line)
+{
+  const int32_t len=settings.page_len;
+  if (!len) {
+    page_line=0;
+    return false;
+  }
+  if (page_line<0)
+    page_line=len+page_line%len;
+  else if (page_line>=len) {
+    page_line-=len;
+    if (page_line>=len)
+      page_line%=len;
+  }
+  if (settings.header+settings.footer>=len)
+    return false;
+  if (page_line<settings.header) {
+    y+=settings.header-page_line;
+    page_line=settings.header;
+    return true;
+  }
+  if (page_line>=len-settings.footer) {
+    y+=settings.footer+settings.header;
+    page_line=settings.header;
+    return true;
+  }
+  return false;
+}
+
 static void DocRecalcXY(CDoc &doc, const CTask &task, uint64_t flags,
                         int64_t len, int64_t margin_right,
                         const CDocSettings &settings, int32_t &x, int32_t &y,
@@ -255,9 +285,9 @@ static void DocRecalcXY(CDoc &doc, const CTask &task, uint64_t flags,
   else if (flags & DOCEF_CENTER_Y)
     y = (height >> 1) + y0;
 
-  if (y != old_y && settings.page_len) {
-    auto line = (int64_t(page_line) + y - old_y) % settings.page_len;
-    page_line = line < 0 ? line + settings.page_len : line;
+  if (y!=old_y) {
+    page_line=int32_t(uint32_t(page_line)+uint32_t(y)-uint32_t(old_y));
+    DocAdjustPage(settings,y,page_line);
   }
 }
 
@@ -390,6 +420,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   CDocSettings settings;
   MemCpy(&settings, &doc.settings_head, sizeof(settings));
   int32_t x = 0, y = 0, page_line = 0;
+  const auto adjust_page=[&] {
+    const auto left=settings.left_margin+settings.indent;
+    if (DocAdjustPage(settings,y,page_line) || x<left)
+      x=left;
+  };
   int64_t cursor_y=INT64_MIN;
   int64_t num_entries = 0;
   bool more = false;
@@ -656,8 +691,8 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         entry->settings.state = settings.state = DOCSS_NORMAL;
       x = settings.left_margin + settings.indent;
       y++;
-      if (++page_line >= settings.page_len)
-        page_line = 0;
+      page_line++;
+      adjust_page();
     } else if (type == DOCT_HEX_ED) {
       const auto hex=DocRecalcHexCpp(&doc,full,x,y,attr,draw_entry,find_entry);
       if (find_entry && hex.rows && hex.distance<=best_d) {
@@ -671,6 +706,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       x = settings.left_margin + settings.indent;
       y += settings.page_len - page_line;
       page_line = 0;
+      adjust_page();
     } else if (type == DOCT_TAB) {
       x = (x + 8) & ~7;
     } else if (type == DOCT_PMT) {
@@ -682,19 +718,31 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     } else if (type == DOCT_CLEAR &&
                !(entry->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP))) {
       clear_entry = entry;
-    } else if (type == DOCT_PAGE_LEN && full->attr > 0 &&
-               full->attr <= UINT16_MAX) {
-      settings.page_len = full->attr;
+    } else if (type == DOCT_PAGE_LEN) {
+      const auto height=entry->de_flags&DOCEF_WIN_REL && task ? task->win_height : 0;
+      if (full->attr>-height && full->attr<=UINT16_MAX-height)
+        settings.page_len=full->attr+height;
+      adjust_page();
     } else if (type == DOCT_LEFT_MARGIN) {
       settings.left_margin = full->attr;
       x = settings.left_margin + settings.indent;
+      adjust_page();
     } else if (type == DOCT_RIGHT_MARGIN) {
-      right_margin = full->attr;
+      right_margin=entry->de_flags&DOCEF_WIN_REL && task
+          ? int64_t(uint64_t(task->win_width-1)-uint64_t(full->attr)) : full->attr;
       settings.right_margin = right_margin;
+      adjust_page();
+    } else if (type == DOCT_HEADER) {
+      settings.header=full->attr;
+      adjust_page();
+    } else if (type == DOCT_FOOTER) {
+      settings.footer=full->attr;
+      adjust_page();
     } else if (type == DOCT_INDENT) {
       settings.indent =
           full->attr + ((entry->de_flags & DOCEF_LEFT_X) ? 0 : settings.indent);
       x = settings.left_margin + settings.indent;
+      adjust_page();
     } else if (type >= DOCT_FOREGROUND && type <= DOCT_DFT_BACKGROUND) {
       DocSetColor(settings, full->attr, type);
     } else if (type == DOCT_WORD_WRAP) {
@@ -713,8 +761,21 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       format = full->attr ? format | mask : format & ~mask;
     } else if (type == DOCT_CURSOR_MOVEMENT) {
       doc.flags |= DOCF_BWD_MOVEMENT;
-      x += full->attr;
-      y += full->right_exp;
+      x=int32_t(uint32_t(x)+uint32_t(full->attr));
+      if (entry->de_flags&DOCEF_PAGE_REL_Y) {
+        auto line=page_line;
+        if (entry->de_flags&DOCEF_TOP_Y)
+          line=0;
+        else if (entry->de_flags&DOCEF_BOTTOM_Y)
+          line=settings.page_len-1;
+        else if (entry->de_flags&DOCEF_CENTER_Y)
+          line=settings.page_len>>1;
+        y+=line-page_line;
+        page_line=line;
+      }
+      y=int32_t(uint32_t(y)+uint32_t(full->right_exp));
+      page_line=int32_t(uint32_t(page_line)+uint32_t(full->right_exp));
+      adjust_page();
     } else if (type == DOCT_SONG) {
       if (screen && sys_focus_task == task &&
           !(entry->de_flags & DOCEF_DONT_DRAW) && full->aux_str &&
@@ -827,6 +888,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       doc.old_cur_col = doc.cur_col;
     }
   }
+  doc.page_line_num=page_line;
   if (screen && has_cursor) {
     doc.flags = (doc.flags & ~DOCF_MORE) | (more ? DOCF_MORE : 0);
     DocScreenCursor(doc, *task);

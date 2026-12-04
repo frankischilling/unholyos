@@ -33,6 +33,15 @@ static void BootFileProgramsReport(const CDrv &dv,const char *paths)
     BootFileProgramReport(dv,source);
 }
 
+static void BootAOTProgramsReport(const CDrv &dv,const char *aot,
+                                  const char *source)
+{
+  CRedSeaDirEntry entry;
+  size_t prefix;
+  BootFileProgramsReport(dv,RedSeaFileLookup(dv,aot,false,false,entry,prefix)
+      ? aot : source);
+}
+
 static void BootSourceModulesReport(CTask &task,const char *paths)
 {
   for (const char *source=paths;*source;source+=StrLen(source)+1)
@@ -1045,10 +1054,9 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
       !HashFind("_INLINE_ASM_REJECTED", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("InlineAsmRejected", task.hash_table, HTT_FUN))
     BootSerialReport("asm rejected unresolved local\r\n");
-  const char *paths[]{"/AsmProbe.BIN.Z", "/DivByHand.BIN.Z",
-                      "/InlineAsmProbe.BIN.Z", "/GotoProbe.BIN.Z",
-                      "/OpcodeProbe.BIN.Z"};
-  for (const char *path : paths) {
+  for (const char *path="/AsmProbe.BIN.Z\0/DivByHand.BIN.Z\0"
+                        "/InlineAsmProbe.BIN.Z\0/GotoProbe.BIN.Z\0/OpcodeProbe.BIN.Z\0";
+       *path;path+=StrLen(path)+1) {
     BootSerialReport("executing ");
     SerialPutS(path);
     SerialPutS("\r\n");
@@ -1542,57 +1550,27 @@ void BootProbe()
         "/RedSeaFreeListProbe.HC\0/RedSeaISOImageProbe.HC\0"
         "/NestedRedSeaNativeProbe.HC\0/OpticalImageProbe.HC\0"
         "/ListUtilitiesProbe.HC\0/FunctionPtrCastRejectProbe.HC\0");
-    CRedSeaDirEntry optimizer_entry;
-    size_t optimizer_prefix;
-    if (RedSeaFileLookup(*adam_task->cur_dv, "/OptimizerAOTProbe.HC", false,
-                         false, optimizer_entry, optimizer_prefix))
-      BootFileProgramReport(*adam_task->cur_dv, "/OptimizerAOTProbe.HC");
-    else
-      BootFileProgramReport(*adam_task->cur_dv, "/OptimizerProbe.HC");
-    if (RedSeaFileLookup(*adam_task->cur_dv, "/RegisterAllocationAOTProbe.HC",
-                         false, false, optimizer_entry, optimizer_prefix))
-      BootFileProgramsReport(*adam_task->cur_dv,
-          "/RegisterAllocationAOTProbe.HC\0/NarrowRegisterAOTProbe.HC\0");
-    else
-      BootFileProgramsReport(*adam_task->cur_dv,
-          "/RegisterAllocationProbe.HC\0/NarrowRegisterProbe.HC\0"
-          "/RegisterAllocationNativeProbe.HC\0");
-    if (RedSeaFileLookup(*adam_task->cur_dv, "/AddressFoldAOTProbe.HC",
-                         false, false, optimizer_entry, optimizer_prefix))
-      BootFileProgramReport(*adam_task->cur_dv, "/AddressFoldAOTProbe.HC");
-    else
-      BootFileProgramsReport(*adam_task->cur_dv,
-          "/AddressFoldProbe.HC\0/AddressFoldNativeProbe.HC\0");
-    if (RedSeaFileLookup(*adam_task->cur_dv,"/BackendAOTProbe.HC",
-                         false,false,optimizer_entry,optimizer_prefix))
-      BootFileProgramsReport(*adam_task->cur_dv,
-          "/BackendAOTProbe.HC\0/DivFaultAOTProbe.HC\0");
-    else
-      BootFileProgramsReport(*adam_task->cur_dv,
-          "/BackendProbe.HC\0/BackendNativeProbe.HC\0/DivFaultProbe.HC\0");
-    if (RedSeaFileLookup(*adam_task->cur_dv,"/AdamMathAOTProbe.HC",
-                         false,false,optimizer_entry,optimizer_prefix))
-      BootFileProgramReport(*adam_task->cur_dv,"/AdamMathAOTProbe.HC");
-    else
-      BootFileProgramReport(*adam_task->cur_dv,"/AdamMathProbe.HC");
-    if (RedSeaFileLookup(*adam_task->cur_dv,"/AdamMemAOTProbe.HC",
-                         false,false,optimizer_entry,optimizer_prefix))
-      BootFileProgramReport(*adam_task->cur_dv,"/AdamMemAOTProbe.HC");
-    else
-      BootFileProgramReport(*adam_task->cur_dv,"/AdamMemProbe.HC");
-    if (RedSeaFileLookup(*adam_task->cur_dv,"/AdamTaskAOTProbe.HC",
-                         false,false,optimizer_entry,optimizer_prefix))
-      BootFileProgramReport(*adam_task->cur_dv,"/AdamTaskAOTProbe.HC");
-    else
-      BootFileProgramReport(*adam_task->cur_dv,"/AdamTaskProbe.HC");
-    if (RedSeaFileLookup(*adam_task->cur_dv,"/UAsmAOTProbe.HC",
-                         false,false,optimizer_entry,optimizer_prefix))
-      BootFileProgramReport(*adam_task->cur_dv,"/UAsmAOTProbe.HC");
-    else
-      BootFileProgramsReport(*adam_task->cur_dv,
-          "/UAsmProbe.HC\0/AsmDataListProbe.HC\0/AsmMemberOffsetProbe.HC\0"
-          "/UAsmNativeProbe.HC\0/UAsmOrderProbe.HC\0/UAsmListingProbe.HC\0"
-          "/UAsmOperandProbe.HC\0/FunRepProbe.HC\0");
+    BootAOTProgramsReport(*adam_task->cur_dv,
+        "/OptimizerAOTProbe.HC\0","/OptimizerProbe.HC\0");
+    BootAOTProgramsReport(*adam_task->cur_dv,
+        "/RegisterAllocationAOTProbe.HC\0/NarrowRegisterAOTProbe.HC\0",
+        "/RegisterAllocationProbe.HC\0/NarrowRegisterProbe.HC\0"
+        "/RegisterAllocationNativeProbe.HC\0");
+    BootAOTProgramsReport(*adam_task->cur_dv,
+        "/AddressFoldAOTProbe.HC\0","/AddressFoldProbe.HC\0/AddressFoldNativeProbe.HC\0");
+    BootAOTProgramsReport(*adam_task->cur_dv,
+        "/BackendAOTProbe.HC\0/DivFaultAOTProbe.HC\0",
+        "/BackendProbe.HC\0/BackendNativeProbe.HC\0/DivFaultProbe.HC\0");
+    BootAOTProgramsReport(*adam_task->cur_dv,
+        "/AdamMathAOTProbe.HC\0","/AdamMathProbe.HC\0");
+    BootAOTProgramsReport(*adam_task->cur_dv,
+        "/AdamMemAOTProbe.HC\0","/AdamMemProbe.HC\0");
+    BootAOTProgramsReport(*adam_task->cur_dv,
+        "/AdamTaskAOTProbe.HC\0","/AdamTaskProbe.HC\0");
+    BootAOTProgramsReport(*adam_task->cur_dv,"/UAsmAOTProbe.HC\0",
+        "/UAsmProbe.HC\0/AsmDataListProbe.HC\0/AsmMemberOffsetProbe.HC\0"
+        "/UAsmNativeProbe.HC\0/UAsmOrderProbe.HC\0/UAsmListingProbe.HC\0"
+        "/UAsmOperandProbe.HC\0/FunRepProbe.HC\0");
     BootFileProgramsReport(*adam_task->cur_dv,
         "/ColorConversionsProbe.HC\0/FormatMissingArgsProbe.HC\0"
         "/SystemDefinesProbe.HC\0/CompilerDefinesProbe.HC\0/StringDefinesProbe.HC\0");
@@ -1692,11 +1670,9 @@ void BootProbe()
     if (BootFileProgramReport(*adam_task->cur_dv, "/DCProbe.HC").okay)
       if (auto *ram = MountedDrive('B'))
         BootGuestFileReport(*ram, "/DCProbe.GR.Z");
-    BootFileProgramReport(*adam_task->cur_dv, "/BitmapDiffProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/CaptureProbe.HC");
+    BootFileProgramsReport(*adam_task->cur_dv,"/BitmapDiffProbe.HC\0/CaptureProbe.HC\0");
     BootRasterReport(*adam_task->cur_dv);
-    BootFileProgramReport(*adam_task->cur_dv, "/CursorProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/CursorExcept.HC");
+    BootFileProgramsReport(*adam_task->cur_dv,"/CursorProbe.HC\0/CursorExcept.HC\0");
     BootSourceModulesReport(*adam_task,
         "/FunctionPtrProbe.HC\0/VariadicProbe.HC\0/VariadicPtrProbe.HC\0");
     BootGridReport(*adam_task->cur_dv);
@@ -1730,8 +1706,7 @@ void BootProbe()
     {
       auto run_level = SYS_RUN_LEVEL;
       SYS_RUN_LEVEL |= RLF_DOC;
-      BootFileProgramReport(*adam_task->cur_dv, "/DocBinLinkProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv, "/SpriteProbe.HC");
+      BootFileProgramsReport(*adam_task->cur_dv,"/DocBinLinkProbe.HC\0/SpriteProbe.HC\0");
       SYS_RUN_LEVEL = run_level;
     }
     if (BootFileProgramReport(*adam_task->cur_dv, "/DocCallback.HC").okay) {
@@ -1743,9 +1718,8 @@ void BootProbe()
       SerialPutS("\r\n");
     }
     BootTryReport(*adam_task->cur_dv, *adam_task);
-    BootFileProgramReport(*adam_task->cur_dv, "/Exceptions.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/ScreenProbe.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/PaletteProbe.HC");
+    BootFileProgramsReport(*adam_task->cur_dv,
+        "/Exceptions.HC\0/ScreenProbe.HC\0/PaletteProbe.HC\0");
     if (BootFileProgramReport(*adam_task->cur_dv,"/FontTextProbe.HC").okay) {
       auto glyph=text.font[255];
       BootFileProgramReport(*adam_task->cur_dv,"/Demo/ExtChars.HC");

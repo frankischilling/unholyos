@@ -5817,6 +5817,14 @@ checks pass. The separate `test-doc-find` replay also sends Ctrl+Y
 while the line filter is active and checks that hidden lines return
 after clearing the filter.
 
+`DocPaginationProbe.HC` checks page breaks, the Shift variant of
+Return, overstrike, hex input, and incomplete commands. It checks
+the saved markup, the header and footer rows, window-relative
+dimensions, and the `CDocSettings` offsets. The probe reports
+`Page Keys 3FF` when all checks pass. QEMU also sends Ctrl+Enter to
+an open editor, checks that the suffix lands six rows below the
+prefix, and verifies the saved page break after Escape.
+
 ```sh
 make -j8 test-doc-plain-toggle
 make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-doc-plain-toggle

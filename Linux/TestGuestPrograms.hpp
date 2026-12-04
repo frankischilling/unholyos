@@ -1806,6 +1806,21 @@ inline void CCharacterGraphicsTest::RunPrograms()
         std::cout << "Dictionary keyboard actions passed\n";
         pane_links();
       }
+      if (std::string_view(probe.name) == "doc-pagination" && output == probe.expected) {
+        cmd("DocPageKeyOpen;");
+        wait_text("PageStartPageEnd");
+        key("ctrl-ret");
+        wait([&](const Cells &cells) {
+          const auto text = visible(cells);
+          const auto start = text.find("PageStart");
+          const auto end = text.find("PageEnd");
+          return start != std::string::npos && end != std::string::npos &&
+                 end / 81 == start / 81 + 6;
+        }, "Ctrl+Enter did not move the suffix to the next page");
+        snapshot("page-break");
+        key("esc");
+        wait_text("Page edit 1");
+      }
     }
     if (!failures.empty())
       throw std::runtime_error(failures);

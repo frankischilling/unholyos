@@ -1184,6 +1184,7 @@ constexpr uint64_t DOCEF_TAG = 1, DOCEF_LEN = 2, DOCEF_AUX_STR = 4,
                    DOCEF_CENTER_Y = 1ull << 24, DOCEF_BOTTOM_Y = 1ull << 25,
                    DOCEF_HIGHLIGHT = 1ull << 26, DOCEF_WORD_WRAP = 1ull << 27,
                    DOCEF_TAG_CB = 1ull << 32, DOCEF_PAGE_REL_Y = 1ull << 33,
+                   DOCEF_WIN_REL = 1ull << 35,
                    DOCEF_MARGIN_REL_X = 1ull << 34, DOCEF_LINK = 1ull << 36,
                    DOCEF_ESC = 1ull << 37, DOCEF_QUIT = 1ull << 38,
                    DOCEF_FROM_START = 1ull << 39, DOCEF_HAS_BORDER = 1ull << 40,
@@ -1332,6 +1333,9 @@ struct CDoc
 };
 
 static_assert(sizeof(CDocSettings) == 24 && sizeof(CEdFindText) == 304);
+static_assert(offsetof(CDocSettings, page_len) == 10 &&
+              offsetof(CDocSettings, header) == 12 &&
+              offsetof(CDocSettings, footer) == 14);
 static_assert(offsetof(CEdFindText, pmt) == 294 &&
               offsetof(CEdFindText, filter_lines) == 296);
 static_assert(sizeof(CEdFileName) == 264 && offsetof(CEdFileName, name) == 8);

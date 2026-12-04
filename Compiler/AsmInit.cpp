@@ -630,6 +630,7 @@ static bool CmpFillHash(CHashTable *table)
       {"CCF_DONT_FREE_BUF", "8"}, {"CCf_USE_LAST_U16", "33"},
       {"TK_IDENT", "0x100"}, {"TK_STR", "0x101"},
       {"DOCT_TEXT", "0"}, {"DOCT_NEW_LINE", "1"}, {"DOCT_TAB", "3"},
+      {"DOCT_PAGE_BREAK", "4"},
       {"DOCT_ERROR", "42"},
       {"DOCF_OVERSTRIKE", "0x100000000"},
       {"RS_ATTR_DIR", "0x10"}, {"RS_ATTR_DELETED", "0x100"},

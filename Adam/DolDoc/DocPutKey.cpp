@@ -320,7 +320,8 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       return;
     }
   }
-  if ((doc->flags & DOCF_FORM) && DocFormKey(*doc, ch, sc))
+  if ((doc->flags & DOCF_FORM) && !(ctrl && ch=='\n') &&
+      DocFormKey(*doc, ch, sc))
     return;
   if (!ch) {
     switch (sc & 0x7F) {

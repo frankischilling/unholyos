@@ -738,13 +738,17 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
   auto *doc = CmpKernelClass(table, "CDoc", sizeof(CDoc));
   auto *base = CmpKernelClass(table, "CDocEntryBase", sizeof(CDocEntryBase));
   auto *entry = CmpKernelClass(table, "CDocEntry", sizeof(CDocEntry));
+  auto *settings = CmpKernelClass(table, "CDocSettings", sizeof(CDocSettings));
   auto *bin = CmpKernelClass(table, "CDocBin", sizeof(CDocBin));
   auto *filename = CmpKernelClass(table, "CEdFileName", sizeof(CEdFileName));
   auto *find = CmpKernelClass(table, "CEdFindText", sizeof(CEdFindText));
   auto *gtl = CmpKernelClass(table, "CEdLineGoTo", sizeof(CEdLineGoTo));
   auto *undo = CmpKernelClass(table, "CDocUndo", sizeof(CDocUndo));
-  if (!doc || !base || !entry || !bin || !filename || !find || !gtl || !undo)
+  if (!doc || !base || !entry || !settings || !bin || !filename || !find || !gtl || !undo)
     return false;
+  auto *i8 = FindType("I8", table);
+  auto *i16 = FindType("I16", table);
+  auto *u16 = FindType("U16", table);
   auto *i32 = FindType("I32", table);
   auto *i64 = FindType("I64", table);
   auto *u64 = FindType("U64", table);
@@ -771,6 +775,7 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"mem_task", doc, &task + 1, offsetof(CDoc, mem_task)},
       {"owning_task", doc, &task + 1, offsetof(CDoc, owning_task)},
       {"undo_cnt", doc, i32, offsetof(CDoc, undo_cnt)},
+      {"page_line_num", doc, i32, offsetof(CDoc, page_line_num)},
       {"x", doc, i32, offsetof(CDoc, x)},
       {"y", doc, i32, offsetof(CDoc, y)},
       {"best_d", doc, i64, offsetof(CDoc, best_d)},
@@ -786,15 +791,18 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"desc", doc, u64, offsetof(CDoc, desc)},
       {"bin_head", doc, bin, offsetof(CDoc, bin_head)},
       {"undo_head", doc, undo, offsetof(CDoc, undo_head)},
+      {"settings_head", doc, settings, offsetof(CDoc, settings_head)},
       {"next", base, base + 1, offsetof(CDocEntryBase, next)},
       {"last", base, base + 1, offsetof(CDocEntryBase, last)},
       {"tag", base, u8ptr, offsetof(CDocEntryBase, tag)},
       {"type_u8", base, u8, offsetof(CDocEntryBase, type)},
       {"type", base, u32, offsetof(CDocEntryBase, type)},
+      {"page_line_num", base, i32, offsetof(CDocEntryBase, page_line_num)},
       {"x", base, i32, offsetof(CDocEntryBase, x)},
       {"y", base, i32, offsetof(CDocEntryBase, y)},
       {"min_col", base, u32, offsetof(CDocEntryBase, min_col)},
       {"max_col", base, u32, offsetof(CDocEntryBase, max_col)},
+      {"settings", base, settings, offsetof(CDocEntryBase, settings)},
       {"de_flags", entry, u64,
        offsetof(CDocEntry, base) + offsetof(CDocEntryBase, de_flags)},
       {"tag", entry, u8ptr,
@@ -804,10 +812,13 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"next", entry, entry + 1, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, next)},
       {"type_u8", entry, u8, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, type)},
       {"type", entry, u32, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, type)},
+      {"page_line_num", entry, i32,
+       offsetof(CDocEntry, base) + offsetof(CDocEntryBase, page_line_num)},
       {"x", entry, i32, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, x)},
       {"y", entry, i32, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, y)},
       {"min_col", entry, FindType("U32", table), offsetof(CDocEntry, base) + offsetof(CDocEntryBase, min_col)},
       {"max_col", entry, FindType("U32", table), offsetof(CDocEntry, base) + offsetof(CDocEntryBase, max_col)},
+      {"settings", entry, settings, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, settings)},
       {"aux_str", entry, u8ptr, offsetof(CDocEntry, aux_str)},
       {"define_str", entry, u8ptr, offsetof(CDocEntry, define_str)},
       {"my_fmt_data", entry, u8ptr, offsetof(CDocEntry, my_fmt_data)},
@@ -821,6 +832,21 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"bin_ptr_link", entry, u8ptr, offsetof(CDocEntry, bin_ptr_link)},
       {"bin_num", entry, i32, offsetof(CDocEntry, bin_num)},
       {"bin_data", entry, bin + 1, offsetof(CDocEntry, bin_data)},
+      {"final_u32_attr", settings, u32, offsetof(CDocSettings, final_u32_attr)},
+      {"left_margin", settings, i16, offsetof(CDocSettings, left_margin)},
+      {"right_margin", settings, i16, offsetof(CDocSettings, right_margin)},
+      {"indent", settings, i16, offsetof(CDocSettings, indent)},
+      {"page_len", settings, u16, offsetof(CDocSettings, page_len)},
+      {"header", settings, u16, offsetof(CDocSettings, header)},
+      {"footer", settings, u16, offsetof(CDocSettings, footer)},
+      {"shifted_x", settings, i8, offsetof(CDocSettings, shifted_x)},
+      {"shifted_y", settings, i8, offsetof(CDocSettings, shifted_y)},
+      {"state", settings, u8, offsetof(CDocSettings, state)},
+      {"comment_depth", settings, u8, offsetof(CDocSettings, comment_depth)},
+      {"paren_depth", settings, u8, offsetof(CDocSettings, paren_depth)},
+      {"brace_depth", settings, u8, offsetof(CDocSettings, brace_depth)},
+      {"cur_text_attr", settings, u8, offsetof(CDocSettings, cur_text_attr)},
+      {"dft_text_attr", settings, u8, offsetof(CDocSettings, dft_text_attr)},
       {"next", bin, bin + 1, offsetof(CDocBin, next)},
       {"last", bin, bin + 1, offsetof(CDocBin, last)},
       {"tmp_use_cnt", bin, i32, offsetof(CDocBin, tmp_use_cnt)},

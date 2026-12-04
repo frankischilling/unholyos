@@ -27,6 +27,8 @@ extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc)
   }
   if (ch == CH_BACKSPACE && !shift)
     desc = "Char  /Back Space";
+  else if (ch == '\n')
+    desc = shift ? "Char  /Return" : "Char  /Page Break";
   else if (DocACKey(ch, sc))
     desc = shift ? "Cmd /Src Code of Sym" : "Edit/Autocomplete Sym";
   else if (DocACDigit(ch, sc))
