@@ -603,8 +603,8 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   std::this_thread::sleep_for(150ms);
   keys({"7", "shift-8", "9", "semicolon", "ret"});
   wait_text("ans=0x0000003F=63");
-  type_cmd("Type(\"::/Doc/Start.DD\");");
-  wait_text(start_body, false, 2);
+  type_cmd("DocClear(,1);Type(\"::/Doc/Start.DD\");");
+  wait_text(start_body);
   wait_text("ans=0x00000001=1");
   type_cmd("DocClear(,1);Dir;");
   wait_text("ans=0x00000002=2");
