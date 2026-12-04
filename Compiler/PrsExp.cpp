@@ -1,5 +1,6 @@
 #include "../Kernel/KernelB.hpp"
 #include "CompilerA.hpp"
+#include "RuntimeHeaders.hpp"
 
 enum CPrecedence : uint8_t
 {
@@ -651,12 +652,21 @@ private:
       // Array expressions already carry the address of their first element.
       if (value != NO_IC && coc.code[value].dim)
         return value;
-      if (!IsLValue(value))
+      if (value == NO_IC)
         return NO_IC;
       const auto node = coc.code[value];
-      if (!node.cls || node.cls->ptr_stars_cnt == PTR_STARS_NUM)
+      const bool lvalue=IsLValue(value);
+      auto *cls=node.cls;
+      if (!lvalue) {
+        if (node.code!=IC_IMM_I64)
+          return NO_IC;
+        // HolyC preserves an integer literal's bits when taking its address.
+        if (!cls)
+          cls=FindType(node.type==RT_U64 ? "U64" : "I64",cc.htc.hash_table_lst);
+      }
+      if (!cls || cls->ptr_stars_cnt == PTR_STARS_NUM)
         return NO_IC;
-      auto address = TypeCast(node.left, *(node.cls + 1));
+      auto address = TypeCast(lvalue ? node.left : value, *(cls + 1));
       if (address != NO_IC)
         coc.code[address].fun_ptr = node.fun_ptr;
       return address;
