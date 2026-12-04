@@ -61,6 +61,33 @@ static bool AdamGrBind(CHashTable *table, CHeapCtrl *heap)
   return true;
 }
 
+static bool AdamPaletteGlobals(CHashTable *source, CHashTable *aot)
+{
+  static constexpr struct {
+    const char *name, *type;
+    int64_t count;
+  } arrays[]{
+      {"gr_rainbow_10", "U8", 10},
+      {"gr_palette_std", "CBGR48", COLORS_NUM},
+      {"gr_palette_gray", "CBGR48", COLORS_NUM},
+  };
+  for (const auto &array : arrays) {
+    auto *cls=FindType(array.type,source);
+    auto *var=reinterpret_cast<const CHashGlblVar *>(
+        HashSingleTableFind(array.name,source,HTT_GLBL_VAR));
+    if (!cls || !var || !var->data_addr || var->var_class!=cls || var->flags!=GVF_ARRAY ||
+        var->size!=cls->size*array.count || !var->dim.next ||
+        var->dim.next->cnt!=array.count || var->dim.next->next)
+      return false;
+    if (aot) {
+      auto *aot_cls=FindType(array.type,aot);
+      if (!aot_cls || !CmpKernelGlobal(aot,array.name,aot_cls,var->data_addr,array.count))
+        return false;
+    }
+  }
+  return true;
+}
+
 bool AdamGraphicsAOTHeaders(CHashTable *table)
 {
   if (!adam_source_table)
@@ -84,7 +111,7 @@ bool AdamGraphicsAOTHeaders(CHashTable *table)
     if (!define || !CmpDefine(table, name, define->data))
       return false;
   }
-  return true;
+  return AdamPaletteGlobals(adam_source_table, table);
 }
 
 // The original MakeAdam.HC also loads graphics, DolDoc and the remaining
@@ -131,10 +158,12 @@ bool MakeAdam()
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
   constexpr const char *sprite_source = "/Adam/Gr/GrInitA.HC";
   constexpr const char *graphics_globals = "/Adam/Gr/GrGlbls.HC";
+  constexpr const char *palette_source = "/Adam/Gr/GrPalette.HC";
   const char *files[]{"/Adam/AExts.HC", "/Adam/AMath.HC", "/Adam/Training.HC",
                       "/Adam/AMem.HC", "/Adam/TaskRep.HC", ode_source,
                       sprite_source, "/Adam/Gr/Gr.HH", "/Adam/Gr/GrExt.HC",
-                      graphics_globals, "/Adam/Gr/GrTextBase.HC", "/Adam/Gr/GrAsm.HC"};
+                      graphics_globals, "/Adam/Gr/GrTextBase.HC", "/Adam/Gr/GrAsm.HC",
+                      palette_source};
   if (!AdamGrDimensions(table))
     return fail(graphics_globals);
   for (const char *file : files) {
@@ -163,6 +192,11 @@ bool MakeAdam()
   }
   if (!GrInitListsReady(table))
     return fail(sprite_source);
+  auto *rainbow=reinterpret_cast<const CHashDefineStr *>(
+      HashSingleTableFind("ST_RAINBOW_10",table,HTT_DEFINE_STR));
+  if (!rainbow || rainbow->cnt!=10 || !rainbow->data || !rainbow->sub_idx ||
+      !AdamPaletteGlobals(table,nullptr))
+    return fail(palette_source);
 
   auto *factor = reinterpret_cast<CHashGlblVar *>(
       HashSingleTableFind("ode_alloced_factor", table, HTT_GLBL_VAR));

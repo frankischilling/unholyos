@@ -59,6 +59,7 @@ Adam/Gr/GrExt.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/GrGlbls.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/GrTextBase.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/GrAsm.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Adam/Gr/GrPalette.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/TextBase.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/AExts.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/AMem.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

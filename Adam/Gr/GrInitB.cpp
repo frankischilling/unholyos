@@ -169,9 +169,8 @@ static CHashTable *GrSpriteHashNew()
 bool GrInit2()
 {
   gr.scrn_zoom = 1;
-  PaletteSetStdCpp();
-  fp_set_std_palette=reinterpret_cast<uintptr_t>(PaletteSetStdHC);
-  GrPaletteIndicesSet();
+  if (!GrPaletteInit())
+    return false;
 
   auto *to_8_bits=reinterpret_cast<int64_t *>(MAllocCpp(256*sizeof(int64_t),nullptr));
   auto *to_8_colors=reinterpret_cast<int64_t *>(MAllocCpp(256*sizeof(int64_t),nullptr));

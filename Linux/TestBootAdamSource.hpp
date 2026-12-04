@@ -1,0 +1,717 @@
+#pragma once
+
+// Count the persistent compiler graph from actual allocation headers rather
+// than using the guest's reported startup delta as the expected total.
+class CAdamSourceAllocations
+{
+public:
+  CAdamSourceAllocations(CMonitor &vm, const fs::path &dir,
+                         uint64_t code_owner, uint64_t data_owner,
+                         const CTestHeap &code, const CTestHeap &data)
+      : vm(vm), dir(dir), owners{code_owner, data_owner},
+        heaps{&code, &data}
+  {
+  }
+
+  std::array<uint64_t, 2> Verify(uint64_t table, uint64_t classes,
+                                 uint64_t kernel, uint64_t graphics,
+                                 uint64_t retained,
+                                 std::span<const CNativeSourceMap> maps)
+  {
+    const auto ode = ReadText("Adam/AMathODE.HC");
+    const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
+    for (std::sregex_iterator it(ode.begin(), ode.end(), define), end;
+         it != end; ++it)
+      ode_defines.emplace((*it)[1].str(), (*it)[2].str());
+    const auto sprites = ReadText("Adam/Gr/Gr.HH");
+    const std::regex sprite_define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+(\w+))");
+    for (std::sregex_iterator it(sprites.begin(), sprites.end(), sprite_define), end;
+         it != end; ++it)
+      sprite_defines.emplace((*it)[1].str(), (*it)[2].str());
+    VerifyTable(table, classes, false);
+    VerifyTable(classes, kernel, true);
+    Check(gr_data == graphics && gr_class && gr_class == gr_type,
+          "The original gr declaration does not use the native graphics record");
+    unsigned retained_statements = 0;
+    for (const auto &image : asm_sources) {
+      Check(image.exports.size() == image.aliases.size() &&
+                image.functions.size() == image.aliases.size(),
+            "Missing Adam assembler labels or typed functions");
+      for (const auto &[name, label] : image.aliases)
+        Check(image.functions.at(name) == image.exports.at(label),
+              "An Adam function did not bind to its assembler label");
+    }
+    while (retained) {
+      Allocation(retained, 1, sizeof(CExeCode));
+      const auto code = Read<2>(retained);
+      const auto size = Allocation(code[1], 0);
+      if (Contains({code[1], code[1] + size}, rainbow_caller, 1))
+        rainbow_init = true;
+      for (auto &image : asm_sources)
+        if (code[1] == image.exports.at(image.aliases.front().second)) {
+          image.retained = true;
+          for (const auto &[name, address] : image.exports)
+            Check(Contains({code[1], code[1] + size}, address, 1),
+                  "An Adam label points outside its retained assembler block");
+        }
+      retained = code[0];
+      ++retained_statements;
+    }
+    Check(retained_statements == 9 && text_help && rainbow_init &&
+              std::all_of(std::begin(asm_sources), std::end(asm_sources),
+                          [](const auto &image) { return image.retained; }),
+          "Missing retained Adam assembler blocks or text help registration");
+    const auto aexts = ReadText("Adam/AExts.HC");
+    const std::regex declaration(R"((?:^|\n)extern[ \t]+\w+[ \t*]+(\w+)\()");
+    std::set<std::string> declared;
+    for (std::sregex_iterator it(aexts.begin(), aexts.end(), declaration), end;
+         it != end; ++it)
+      declared.insert((*it)[1].str());
+    auto available = adam_declarations;
+    for (const auto &name : adam_runtime)
+      if (declared.contains(name))
+        available.insert(name);
+    if (declared.empty() || declared != available || !adam_winmgr ||
+        adam_winmgr != native_winmgr) {
+      std::ostringstream error;
+      error << "Adam/AExts.HC declarations " << available.size()
+            << " of " << declared.size();
+      for (const auto &name : declared)
+        if (!available.contains(name))
+          error << " missing " << name;
+      for (const auto &name : available)
+        if (!declared.contains(name))
+          error << " unexpected " << name;
+      if (!adam_winmgr || adam_winmgr != native_winmgr)
+        error << " mismatched winmgr alias";
+      throw std::runtime_error(error.str());
+    }
+    for (const auto *name : {"DocEntryDel", "DocEntryCopy", "DocInsEntry",
+                             "DocUpdateTaskDocs", "DrawCtrls", "WinCursorPosSet",
+                             "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
+                             "DocBinDel", "DocDump", "DocD", "EdSprite", "FindWiz"})
+      Check(adam_bound.contains(name), "An Adam native declaration is unbound");
+    std::cout << "Verified Adam forward declarations " << declared.size()
+              << ", native definitions reused " << available.size() - adam_declarations.size()
+              << ", new bindings " << adam_bound.size() << '\n';
+    Check(sources.size() == 72, "Missing original Adam startup functions");
+    Check(ode_factor && ode_help && !ode_defines.empty() &&
+              palette_arrays.size() == 3 &&
+              startup_defines.size() == 18 + ode_defines.size() + sprite_defines.size(),
+          "Missing Adam startup data or defines");
+    Check(sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
+              sprite_list_callers.size() == 2 &&
+              std::all_of(sprite_list_callers.begin(), sprite_list_callers.end(),
+                          [&](auto pc) { return Contains(sprite_init, pc, 1); }),
+          "Missing original sprite classes, defines or list source links");
+    for (const auto &name : graphics_declarations)
+      Check(graphics_bound.contains(name) || adam_runtime.contains(name),
+            "A declaration from Adam/Gr/GrExt.HC is unbound");
+    Check(home_functions.size() == 2 && home_functions == home_exports,
+          "Adam startup hooks did not bind to their native exports");
+    std::cout << "Verified Adam source functions " << sources.size()
+              << ", owned code allocations " << used[0]
+              << ", owned data allocations " << used[1] << '\n';
+    if (!maps.empty()) {
+      const auto before = used[1];
+      for (const auto &map : maps)
+        NativeMap(map);
+      std::cout << "Verified native source maps " << maps.size()
+                << ", heap bytes " << used[1] - before << '\n';
+    }
+    return used;
+  }
+
+private:
+  CMonitor &vm;
+  const fs::path &dir;
+  uint64_t owners[2];
+  const CTestHeap *heaps[2];
+  std::array<uint64_t, 2> used{};
+  std::map<std::string, std::string> ode_defines;
+  std::map<std::string, std::string> sprite_defines;
+  uint64_t gr_class = 0, gr_type = 0, gr_data = 0;
+  using AsmAlias = std::pair<const char *, const char *>;
+  static constexpr AsmAlias text_aliases[]{
+      {"TextChar", "_TEXT_CHAR"}, {"TextLenStr", "_TEXT_LEN_STR"},
+      {"TextLenAttrStr", "_TEXT_LEN_ATTR_STR"}, {"TextLenAttr", "_TEXT_LEN_ATTR"}};
+  static constexpr AsmAlias graphics_aliases[]{
+      {"GrUpdateLine64", "_GR_UPDATE_LINE64"},
+      {"GrUpdateLine64FlushCache", "_GR_UPDATE_LINE64_FLUSH_CACHE"},
+      {"DCBlotColor4", "_DC_BLOT_COLOR4"}, {"IsPixCovered0", "_IS_PIX_COVERED0"},
+      {"GrRopEquU8NoClipping", "_GR_ROP_EQU_U8_NO_CLIPPING"}};
+  struct CAdamAsmSource {
+    std::string_view path, help;
+    std::span<const AsmAlias> aliases;
+    std::map<std::string, uint64_t> functions{}, exports{};
+    bool retained = false;
+  } asm_sources[2]{
+      {"/Adam/Gr/GrTextBase.HC,", "TextBase Layer;Char/TextBase Layer", text_aliases},
+      {"/Adam/Gr/GrAsm.HC,", "Graphics/Misc", graphics_aliases}};
+  bool text_help = false;
+  std::set<std::string> sprite_classes, graphics_bound;
+  const std::set<std::string> graphics_declarations{
+      "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
+  std::set<uint64_t> sprite_list_callers;
+  std::pair<uint64_t, uint64_t> sprite_init{};
+  std::set<std::string> palette_arrays;
+  uint64_t rainbow_caller = 0;
+  bool rainbow_init = false;
+  bool ode_factor = false, ode_help = false;
+  std::map<uint64_t, uint64_t> allocations;
+  std::map<uint64_t, Bytes> snapshots;
+  std::set<std::string> sources;
+  std::set<std::string> adam_declarations, adam_bound, adam_runtime;
+  uint64_t adam_winmgr = 0, native_winmgr = 0;
+  std::set<std::string> startup_defines;
+  std::map<std::string, uint64_t> home_functions, home_exports;
+
+  static bool HomeStartUpName(const std::string &name)
+  {
+    return name == "UserStartUp" || name == "SrvStartUp";
+  }
+
+  CAdamAsmSource *AsmSource(std::string_view link)
+  {
+    for (auto &image : asm_sources)
+      if (link.find(image.path) != std::string_view::npos)
+        return &image;
+    return nullptr;
+  }
+
+  static bool Contains(const std::pair<uint64_t, uint64_t> &range,
+                       uint64_t address, uint64_t size)
+  {
+    return address >= range.first && address <= range.second &&
+           size <= range.second - address;
+  }
+
+  template <size_t N> std::array<uint64_t, N> Read(uint64_t address)
+  {
+    for (auto *heap : heaps)
+      for (auto range : heap->ranges)
+        if (Contains(range, address, N * 8)) {
+          if (range.second - range.first >= 16 * 1024 * 1024)
+            return ReadPhysical<N>(vm, address);
+          auto it = snapshots.find(range.first);
+          if (it == snapshots.end())
+            it = snapshots.emplace(range.first, CaptureCompilerMemory(
+                vm, dir / "adam-heap-block.bin", range.first,
+                range.second - range.first)).first;
+          std::array<uint64_t, N> words{};
+          for (size_t i = 0; i < N; ++i)
+            words[i] = ReadLE(it->second, address - range.first + i * 8, 8);
+          return words;
+        }
+    throw std::runtime_error("Adam metadata points outside its heaps");
+  }
+
+  uint64_t Allocation(uint64_t address, unsigned kind, uint64_t requested = 0)
+  {
+    Check(address >= 16 && !(address & 7), "Invalid Adam allocation address");
+    const auto head = address - 16;
+    const auto header = Read<2>(head);
+    const auto size = header[1];
+    if (!(header[0] == owners[kind] && size >= 16 && !(size & 7) &&
+          size < 16 * 1024 * 1024 &&
+          (!requested || size == CompilerAllocationSize(requested)) &&
+          std::any_of(heaps[kind]->ranges.begin(), heaps[kind]->ranges.end(),
+                      [&](auto range) { return Contains(range, head, size); }))) {
+      std::ostringstream message;
+      message << "Adam allocation 0x" << std::hex << address << " owner 0x"
+              << header[0] << " expected 0x" << owners[kind] << std::dec
+              << ", size " << size << ", requested " << requested;
+      throw std::runtime_error(message.str());
+    }
+    auto next = allocations.lower_bound(head);
+    Check((next == allocations.end() || size <= next->first - head) &&
+              (next == allocations.begin() ||
+               std::prev(next)->second <= head),
+          "Repeated or overlapping Adam startup allocation");
+    allocations.emplace_hint(next, head, head + size);
+    used[kind] += size;
+    return size - 16;
+  }
+
+  void String(uint64_t address)
+  {
+    if (!address)
+      return;
+    const auto size = Allocation(address, 1);
+    bool ended = false;
+    for (uint64_t i = 0; i < size && !ended; i += 8) {
+      auto word = Read<1>(address + i)[0];
+      for (unsigned b = 0; b < 8; ++b, word >>= 8)
+        if (!(word & 255)) {
+          ended = true;
+          break;
+        }
+    }
+    Check(ended, "Unterminated Adam startup string");
+  }
+
+  void NativeMap(const CNativeSourceMap &map)
+  {
+    String(map.link);
+    constexpr uint64_t fl = uint64_t('F') | (uint64_t('L') << 8) |
+                            (uint64_t(':') << 16);
+    Check((Read<1>(map.link)[0] & 0xFFFFFF) == fl,
+          "Invalid native source link");
+    const auto bounds = Read<2>(map.lines);
+    const CDbgInfo info{uint32_t(bounds[0]), uint32_t(bounds[0] >> 32),
+                        {uint32_t(bounds[1])}};
+    const auto size = info.Size();
+    Check(info.min_line && size && info.body[0] == map.start,
+          "Native source map does not start at the exported address");
+    Allocation(map.lines, 1, size);
+
+    const auto sentinel = map.lines + size - sizeof(uint32_t);
+    const auto end = uint32_t(Read<1>(sentinel & ~uint64_t{7})[0] >>
+                              ((sentinel & 4) * 8));
+    Check(map.start < end && end <= map.limit,
+          "Native source map runs outside its module");
+    for (uint64_t address = map.lines + offsetof(CDbgInfo, body);
+         address < sentinel; address += sizeof(uint64_t)) {
+      const auto pair = Read<1>(address)[0];
+      const uint32_t first = pair, second = pair >> 32;
+      Check((!first || (map.start <= first && first < end)) &&
+                (address + sizeof(uint32_t) == sentinel || !second ||
+                 (map.start <= second && second < end)),
+            "Native source line address runs outside its function");
+    }
+  }
+
+  void Dimensions(uint64_t address)
+  {
+    while (address) {
+      Allocation(address, 1, 24);
+      address = Read<3>(address)[0];
+    }
+  }
+
+  void Members(uint64_t address, unsigned depth)
+  {
+    Check(depth < 16, "Recursive Adam callback metadata");
+    while (address) {
+      Allocation(address, 1, 144);
+      const auto member = Read<18>(address);
+      String(member[5]);
+      Dimensions(member[12]);
+      const auto flags = uint16_t(member[9] >> 32);
+      if (flags & 4)
+        String(member[16]);
+      if (flags & 8)
+        Callback(member[17], depth + 1);
+      if (flags & 64)
+        Allocation(member[15], 1);
+      for (auto meta = member[8]; meta;) {
+        Allocation(meta, 1, 32);
+        const auto record = Read<4>(meta);
+        String(record[1]);
+        if (record[2] & 1)
+          String(record[3]);
+        meta = record[0];
+      }
+      address = member[0];
+    }
+  }
+
+  void Callback(uint64_t pointer, unsigned depth)
+  {
+    Check(pointer >= 168, "Missing Adam callback metadata");
+    const auto stars = uint8_t(Read<1>(pointer + 80)[0] >> 32);
+    Check(stars && stars <= 4 && pointer >= stars * 168,
+          "Invalid Adam callback pointer companion");
+    const auto base = pointer - stars * 168;
+    FunctionRecord(base);
+    const auto fun = Read<21>(base);
+    Check((fun[2] & 0x1FFFF) == 0x40 && !fun[19],
+          "Invalid Adam callback signature");
+    Members(fun[11], depth);
+  }
+
+  void FunctionRecord(uint64_t address)
+  {
+    Allocation(address, 0, 5 * 168);
+    for (uint64_t stars = 1; stars <= 4; ++stars) {
+      const auto pointer = Read<21>(address + stars * 168);
+      Check(pointer[2] == 0x40 && pointer[8] == 8 &&
+                pointer[10] == ((10ULL << 40) | (stars << 32)),
+            "Invalid Adam function pointer companion");
+      for (size_t i = 0; i < pointer.size(); ++i)
+        if (i != 2 && i != 8 && i != 10)
+          Check(!pointer[i], "Unexpected Adam function companion storage");
+    }
+  }
+
+  void SourceFunction(const std::string &name,
+                      const std::array<uint64_t, 21> &fun)
+  {
+    static const std::map<std::string, std::string_view> expected{
+        {"R2P", "AMath"}, {"P2R", "AMath"}, {"Wrap", "AMath"},
+        {"DistSqrI64", "AMath"}, {"ASin", "AMath"}, {"ACos", "AMath"},
+        {"Sinh", "AMath"}, {"Cosh", "AMath"}, {"CAdd", "AMath"},
+        {"CSub", "AMath"}, {"CMul", "AMath"}, {"CDiv", "AMath"},
+        {"CScale", "AMath"}, {"CCopy", "AMath"}, {"CEqu", "AMath"},
+        {"CPoly", "AMath"},
+        {"KeyMapKeyMStrPrint", "Training"}, {"KeyMapKeyPrint", "Training"},
+        {"KeyMapCtrlAltFamily", "Training"}, {"KMComparePrepare", "Training"},
+        {"KMCompare", "Training"}, {"KeyMapFamily2", "Training"},
+        {"KeyMapFamily", "Training"}, {"KeyMap", "Training"},
+        {"TipOfDay", "Training"}, {"TaskMemAlloced", "AMem"},
+        {"TaskMemUsed", "AMem"}, {"HeapRep", "AMem"},
+        {"IsInHeapCtrl", "AMem"}, {"HeapCtrlWalk", "AMem"},
+        {"IsInHeap", "AMem"}, {"HeapWalk", "AMem"},
+        {"TaskRepTask", "TaskRep"}, {"TaskRep", "TaskRep"},
+        {"LowPass1", "AMathODE"}, {"ODERstPtrs", "AMathODE"},
+        {"ODENew", "AMathODE"}, {"ODEPause", "AMathODE"}, {"ODEDel", "AMathODE"},
+        {"ODESize", "AMathODE"}, {"ODESetMassesPtrs", "AMathODE"},
+        {"ODEState2Internal", "AMathODE"}, {"ODEInternal2State", "AMathODE"},
+        {"ODERenum", "AMathODE"}, {"MassFind", "AMathODE"}, {"SpringFind", "AMathODE"},
+        {"MassOrSpringFind", "AMathODE"}, {"MassFindNum", "AMathODE"},
+        {"ODERstInactive", "AMathODE"}, {"ODECalcSprings", "AMathODE"},
+        {"ODECalcDrag", "AMathODE"}, {"ODEApplyAccelerationLimit", "AMathODE"},
+        {"ODEMPTask", "AMathODE"}, {"ODEMPWake", "AMathODE"}, {"ODEMPSleep", "AMathODE"},
+        {"ODECallMPDerivative", "AMathODE"}, {"ODECallDerivative", "AMathODE"},
+        {"ODEOneStep", "AMathODE"}, {"ODERK4OneStep", "AMathODE"},
+        {"ODECashKarp", "AMathODE"}, {"ODERK5OneStep", "AMathODE"}, {"ODEsUpdate", "AMathODE"},
+        {"GrInit1", "Gr/GrInitA"}, {"TextPrint", "Gr/GrTextBase"},
+        {"TextBorder", "Gr/GrTextBase"}, {"TextRect", "Gr/GrTextBase"},
+        {"GrPaletteIndicesSet", "Gr/GrPalette"}, {"GrPaletteColorSet", "Gr/GrPalette"},
+        {"GrPaletteColorGet", "Gr/GrPalette"}, {"GrPaletteGet", "Gr/GrPalette"},
+        {"GrPaletteSet", "Gr/GrPalette"}, {"PaletteSetStd", "Gr/GrPalette"}};
+    auto it = expected.find(name);
+    Check(it != expected.end() && sources.insert(name).second,
+          "Unexpected or duplicate original Adam function");
+    const auto link = ReadGuestName(vm, fun[3]);
+    bool is_public = name != "TaskRepTask" && name != "GrInit1" &&
+        name != "GrPaletteIndicesSet" &&
+        (it->second != "Training" || name == "KeyMap" || name == "TipOfDay");
+    if (it->second == "AMathODE")
+      is_public = name == "ODENew" || name == "ODEPause" || name == "ODEDel" ||
+          name == "ODESize" || name == "ODERenum" || name == "MassFind" ||
+          name == "SpringFind" || name == "MassOrSpringFind" ||
+          name == "MassFindNum" || name == "ODERstInactive";
+    Check(link.starts_with("FL:") &&
+              link.find("/Adam/" + std::string(it->second) + ".HC,") !=
+                  std::string::npos &&
+              !(uint16_t(fun[10] >> 48) & 0x3001) &&
+              bool(fun[2] & 0x01000000) == is_public,
+          "Adam function did not retain its original source and definition");
+    const auto code_size = Allocation(fun[19], 0);
+    const auto map = fun[5];
+    Check(map, "Adam function has no source line table");
+    const auto range = Read<1>(map)[0];
+    const uint64_t min = uint32_t(range), max = range >> 32;
+    Check(min && max >= min, "Invalid Adam source line range");
+    const auto lines = max - min + 1;
+    Allocation(map, 1, 8 + (lines + 1) * 4);
+    auto address = [&](uint64_t index) {
+      const auto pair = Read<1>(map + 8 + (index / 2) * 8)[0];
+      return uint32_t(pair >> ((index % 2) * 32));
+    };
+    const uint64_t first = address(0), end = address(lines);
+    Check(first == fun[19] && end > first && end - first <= code_size,
+          "Adam source line table has the wrong code extent");
+    if (name == "GrInit1")
+      sprite_init = {first, end};
+    for (uint64_t i = 0; i < lines; i++) {
+      const auto addr = address(i);
+      Check(!addr || (addr >= first && addr < end),
+            "Adam source line points outside its function");
+    }
+  }
+
+  void StartupDefine(const std::array<uint64_t, 11> &def)
+  {
+    String(def[3]);
+    String(def[4]);
+    const auto name = ReadGuestName(vm, def[1]);
+    Check(startup_defines.insert(name).second,
+          ("Duplicate startup define " + name).c_str());
+    const auto list = std::find_if(std::begin(adam_startup_lists), std::end(adam_startup_lists),
+                                   [&](const auto &item) { return item.name == name; });
+    if (list != std::end(adam_startup_lists)) {
+      const auto link = ReadGuestName(vm, def[3]);
+      const bool sprite = name.starts_with("ST_SPRITE_ELEM_");
+      const bool rainbow = name == "ST_RAINBOW_10";
+      Check(uint32_t(def[2]) == 4 && def[10] == list->count && !def[4] &&
+                (sprite || rainbow ? link.starts_with("AD:0x") : link == "AD:0x0"),
+            ("Invalid Adam startup list " + name).c_str());
+      if (sprite)
+        sprite_list_callers.insert(std::stoull(link.substr(5), nullptr, 16));
+      if (rainbow)
+        rainbow_caller = std::stoull(link.substr(5), nullptr, 16);
+      Allocation(def[8], 1, list->data.size());
+      Allocation(def[9], 1, list->count * sizeof(uint64_t));
+      const auto literal = Read<1>(def[9])[0];
+      Check(GuestBytesEqual(vm, def[8], list->data) &&
+                GuestBytesEqual(vm, literal, list->data),
+            "Adam startup list bytes differ");
+      for (size_t i = 0, offset = 0; i < list->count; ++i) {
+        Check(Read<1>(def[9] + i * sizeof(uint64_t))[0] == literal + offset,
+              "Adam startup list offset differs");
+        offset = list->data.find('\0', offset) + 1;
+      }
+      return;
+    }
+
+    String(def[8]);
+    const auto idx = def[4] ? ReadGuestName(vm, def[4]) : std::string{};
+    const auto link = ReadGuestName(vm, def[3]);
+    const auto value = ReadGuestName(vm, def[8]);
+    static const std::map<std::string, std::string> dimensions{
+        {"GR_WIDTH", std::to_string(GR_WIDTH)}, {"GR_HEIGHT", std::to_string(GR_HEIGHT)},
+        {"TEXT_ROWS", std::to_string(TEXT_ROWS)}, {"TEXT_COLS", std::to_string(TEXT_COLS)}};
+    static const std::map<std::string, std::string_view> gr_defines{
+        {"SPHT_ELEM_CODE", "1"}, {"GR_PEN_BRUSHES_NUM", "64"}, {"GR_SCRN_ZOOM_MAX", "8"}};
+    if (auto it = dimensions.find(name); it != dimensions.end()) {
+      Check(uint32_t(def[2]) == (HTT_DEFINE_STR | HTF_PUBLIC) && value == it->second &&
+                def[10] == UINT64_MAX && !def[9] &&
+                link.find("/Adam/Gr/GrGlbls.HC,") != std::string::npos &&
+                idx == (name.starts_with("TEXT_") ? "Char;TextBase Layer/Char" : "Graphics"),
+            ("Invalid published graphics dimension " + name).c_str());
+      return;
+    }
+    if (auto it = gr_defines.find(name); it != gr_defines.end()) {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && value == it->second &&
+                def[10] == UINT64_MAX && !def[9] && idx == "Graphics" &&
+                link.find("/Adam/Gr/GrGlbls.HC,") != std::string::npos,
+            ("Invalid original graphics define " + name).c_str());
+      return;
+    }
+    if (auto it = ode_defines.find(name); it != ode_defines.end()) {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
+                !def[9] && idx == "Math/ODE" && link.starts_with("FL:") &&
+                link.find("/Adam/AMathODE.HC,") != std::string::npos &&
+                value == it->second,
+            ("Invalid ODE coefficient " + name).c_str());
+      return;
+    }
+    if (auto it = sprite_defines.find(name); it != sprite_defines.end()) {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
+                !def[9] && idx == "Sprites/Binary" && link.starts_with("FL:") &&
+                link.find("/Adam/Gr/Gr.HH,") != std::string::npos &&
+                value.substr(0, value.find_first_of(" \t")) == it->second,
+            ("Invalid sprite define " + name).c_str());
+      return;
+    }
+    if (name == "ST_BIBLE_LINES") {
+      Check(uint32_t(def[2]) == 4 && def[10] == UINT64_MAX && !def[9] &&
+                !def[4] && link.starts_with("AD:0x") && value == "100110",
+            "Invalid Bible line count");
+      return;
+    }
+    Check((name == "INS_REG_PERSONAL_INITIALS" || name == "INS_REG_MACHINE_NUM") &&
+              uint32_t(def[2]) == 0x01000004 && def[10] == UINT64_MAX && !def[9] &&
+              idx == "Registry/Install Registration" &&
+              link.starts_with("FL:~/Tmp.DD.Z,") &&
+              value == (name == "INS_REG_MACHINE_NUM" ? "0" : "\"\""),
+          ("Invalid startup registration define " + name).c_str());
+  }
+
+  void VerifyTable(uint64_t table, uint64_t parent, bool classes)
+  {
+    Allocation(table, 1, 32);
+    const auto header = Read<4>(table);
+    Check(header[0] == parent && header[1] == 1023 && !header[2],
+          "Adam startup namespace inherited the wrong table");
+    Allocation(header[3], 1, 1024 * 8);
+    for (size_t i = 0; i < 1024; i += 64) {
+      const auto buckets = Read<64>(header[3] + i * 8);
+      for (auto address : buckets)
+        while (address) {
+          const auto entry = Read<3>(address);
+          const auto type = uint32_t(entry[2]) & 0x1FFFF;
+          if (type == 0x10 || type == 0x20) {
+            Allocation(address, 0, 5 * 128);
+            const auto cls = Read<16>(address);
+            String(cls[1]);
+            String(cls[3]);
+            String(cls[4]);
+            String(cls[6]);
+            Check(!cls[5] && !cls[7], "Unexpected Adam class relocation metadata");
+            if (!classes) {
+              const auto name = ReadGuestName(vm, cls[1]);
+              const auto link = ReadGuestName(vm, cls[3]);
+              if (name == "CGrGlbls") {
+                Check(!gr_class && cls[8] == sizeof(CGrGlbls) &&
+                          uint32_t(cls[2]) == (HTT_CLASS | HTF_PUBLIC) &&
+                          link.find("/Adam/Gr/GrGlbls.HC,") != std::string::npos,
+                      "Invalid original CGrGlbls declaration");
+                gr_class = address;
+              } else
+                Check(sprite_classes.insert(name).second && link.starts_with("FL:") &&
+                        link.find("/Adam/Gr/Gr.HH,") != std::string::npos &&
+                        bool(cls[2] & HTF_PUBLIC) == name.starts_with("CSprite"),
+                    ("Invalid original sprite class " + name).c_str());
+            }
+            Members(cls[11], 0);
+          } else if (type == 0x40) {
+            Check(!classes, "Typed function in the wrong Adam table");
+            FunctionRecord(address);
+            const auto fun = Read<21>(address);
+            String(fun[1]);
+            String(fun[3]);
+            String(fun[4]);
+            String(fun[6]);
+            Check(!fun[7] && !fun[20],
+                  "Unexpected Adam function relocation metadata");
+            Members(fun[11], 0);
+            const auto name = ReadGuestName(vm, fun[1]);
+            if (HomeStartUpName(name)) {
+              Check((uint16_t(fun[10] >> 48) & FF__EXTERN) &&
+                        !fun[5] && !fun[11] && !fun[17] && fun[16] &&
+                        Read<1>(fun[16] + offsetof(CHashClass, size))[0] == 0 &&
+                        home_functions.emplace(name, fun[19]).second,
+                    "Invalid typed HomeSys startup hook");
+            } else if (fun[3]) {
+              const auto link = ReadGuestName(vm, fun[3]);
+              if (link.find("/Adam/Gr/GrExt.HC,") != std::string::npos) {
+                Check(link.starts_with("FL:") && !fun[5] && fun[19] &&
+                          !(fun[2] & HTF_UNRESOLVED) &&
+                          (uint16_t(fun[10] >> 48) & FF__EXTERN) &&
+                          graphics_declarations.contains(name) && graphics_bound.insert(name).second,
+                      ("Invalid graphics binding " + name).c_str());
+              } else if (auto *image = AsmSource(link);
+                         image && (uint16_t(fun[10] >> 48) & FF__EXTERN)) {
+                const bool exported = image->aliases.data() == text_aliases ||
+                                      name == "IsPixCovered0";
+                Check(link.starts_with("FL:") && bool(fun[2] & HTF_PUBLIC) == exported &&
+                          !(fun[2] & HTF_UNRESOLVED) && !fun[5] && fun[19] &&
+                          image->functions.emplace(name, fun[19]).second,
+                      ("Invalid Adam assembler function " + name).c_str());
+              } else if (link.find("/Adam/AExts.HC,") == std::string::npos)
+                SourceFunction(name, fun);
+              else {
+                const auto flags = uint16_t(fun[10] >> 48);
+                const bool unresolved = fun[2] & HTF_UNRESOLVED;
+                Check(link.starts_with("FL:") && !fun[5] && fun[19] &&
+                          (flags & (CF_EXTERN | FF__EXTERN)) ==
+                              (unresolved ? CF_EXTERN : FF__EXTERN) &&
+                          adam_declarations.insert(name).second,
+                      "Invalid declaration from Adam/AExts.HC");
+                if (!unresolved)
+                  adam_bound.insert(name);
+              }
+            } else {
+              Check((uint16_t(fun[10] >> 48) & 0x2000) && fun[19] && !fun[5],
+                    "Adam runtime header is unbound or has a source map");
+              adam_runtime.insert(name);
+            }
+          } else if (type == 8) {
+            Check(!classes, "Typed global in the wrong Adam table");
+            Allocation(address, 1, 136);
+            const auto var = Read<17>(address);
+            String(var[1]);
+            String(var[3]);
+            String(var[4]);
+            String(var[6]);
+            Check(!var[5] && !var[7], "Unexpected Adam global relocation metadata");
+            const auto name = ReadGuestName(vm, var[1]);
+            const auto data = var[offsetof(CHashGlblVar, data_addr) / 8];
+            if (name == "gr") {
+              Check(!gr_data && var[8] == sizeof(CGrGlbls) &&
+                        var[9] == (GVF_ALIAS | GVF_IMPORT) &&
+                        ReadGuestName(vm, var[6]) == "gr" &&
+                        ReadGuestName(vm, var[3]).find("/Adam/Gr/GrGlbls.HC,") !=
+                            std::string::npos,
+                    "Invalid graphics storage alias");
+              gr_data = data;
+              gr_type = var[offsetof(CHashGlblVar, var_class) / 8];
+            } else if (name == "gr_palette_std" || name == "gr_palette_gray" ||
+                       name == "gr_rainbow_10") {
+              const auto link = ReadGuestName(vm, var[3]);
+              const auto count = name == "gr_rainbow_10" ? 10 : COLORS_NUM;
+              const auto size = name == "gr_rainbow_10" ? 10 : COLORS_NUM * sizeof(CBGR48);
+              Check(link.starts_with("FL:") && link.find("/Adam/Gr/GrPalette.HC,") !=
+                          std::string::npos && uint32_t(var[2]) == (HTT_GLBL_VAR | HTF_PUBLIC) &&
+                        var[8] == size && var[9] == GVF_ARRAY && !var[6] && var[12] &&
+                        Read<3>(var[12])[1] == uint64_t(count) && palette_arrays.insert(name).second,
+                    "Invalid original palette global");
+              Allocation(data, 1, size);
+            } else if (name == "ode_alloced_factor") {
+              const auto link = ReadGuestName(vm, var[3]);
+              Check(!ode_factor && var[8] == sizeof(double) && !var[9] &&
+                        link.starts_with("FL:") &&
+                        link.find("/Adam/AMathODE.HC,") != std::string::npos,
+                    "ODE time budget is not owned by the original source");
+              Allocation(data, 1, sizeof(double));
+              ode_factor = true;
+            } else
+              Check(var[9] & GVF_ALIAS, "Adam runtime global is not a native alias");
+            if (name == "winmgr") {
+              if (var[3]) {
+                const auto link = ReadGuestName(vm, var[3]);
+                Check(!adam_winmgr && link.starts_with("FL:") &&
+                          link.find("/Adam/AExts.HC,") != std::string::npos && data,
+                      "Invalid winmgr declaration from Adam/AExts.HC");
+                adam_winmgr = data;
+              } else
+                native_winmgr = data;
+            }
+            Dimensions(var[12]);
+            if (var[11])
+              Callback(var[11], 0);
+          } else if (type == 4) {
+            Allocation(address, 1, 88);
+            const auto def = Read<11>(address);
+            String(def[1]);
+            Check(!def[5] && !def[6] && !def[7],
+                  "Unexpected Adam define relocation metadata");
+            if (classes) {
+              String(def[8]);
+              Check(!def[3] && !def[4] && !def[9] && def[10] == UINT64_MAX,
+                    "Unexpected compiler namespace definition");
+            } else
+              StartupDefine(def);
+          } else if (!classes && type == HTT_HELP_FILE) {
+            Allocation(address, 1, sizeof(CHashSrcSym));
+            const auto help = Read<8>(address);
+            String(help[1]);
+            String(help[3]);
+            String(help[4]);
+            const auto name = ReadGuestName(vm, help[1]);
+            const bool ode = name.ends_with("/Doc/ODE.DD.Z");
+            auto &registered = ode ? ode_help : text_help;
+            Check(!registered && uint32_t(help[2]) == (HTT_HELP_FILE | HTF_PUBLIC) &&
+                      (ode || name.ends_with("/Doc/TextBase.DD.Z")) &&
+                      ReadGuestName(vm, help[3]).find(ode ? "/Adam/AMathODE.HC," :
+                          "/Adam/Gr/GrTextBase.HC,") != std::string::npos &&
+                      ReadGuestName(vm, help[4]) == (ode ? "Math/ODE" :
+                          "TextBase Layer;Char/TextBase Layer") &&
+                      !help[5] && !help[6] && !help[7],
+                  "Invalid Adam source help registration");
+            registered = true;
+          } else if (!classes && type == HTT_EXPORT_SYS_SYM) {
+            Allocation(address, 1, sizeof(CHashExport));
+            String(entry[1]);
+            const auto name = ReadGuestName(vm, entry[1]);
+            const auto symbol = Read<9>(address);
+            const auto link = symbol[3] ? ReadGuestName(vm, symbol[3]) : std::string{};
+            if (auto *image = AsmSource(link)) {
+              String(symbol[3]);
+              String(symbol[4]);
+              Check(uint32_t(symbol[2]) == (HTT_EXPORT_SYS_SYM | HTF_PUBLIC | HTF_IMM) &&
+                        link.starts_with("FL:") && ReadGuestName(vm, symbol[4]) == image->help &&
+                        !symbol[5] && !symbol[6] && !symbol[7] &&
+                        image->exports.emplace(name, symbol[8]).second,
+                    ("Invalid Adam assembler label " + name).c_str());
+            } else
+              Check(HomeStartUpName(name) && uint32_t(symbol[2]) ==
+                      (HTT_EXPORT_SYS_SYM | HTF_IMM) &&
+                      symbol[8] && symbol[8] < 0x96600 &&
+                      home_exports.emplace(name, symbol[8]).second,
+                  "Invalid native HomeSys startup export");
+          } else {
+            if (!classes || (type != 1 && type != 0x200))
+              throw std::runtime_error("Unexpected Adam namespace entry " +
+                                       ReadGuestName(vm, entry[1]));
+            Allocation(address, 1, type == 1 ? 72 : 48);
+            String(entry[1]);
+          }
+          address = entry[0];
+        }
+    }
+  }
+};

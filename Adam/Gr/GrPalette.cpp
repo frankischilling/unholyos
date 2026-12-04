@@ -1,15 +1,6 @@
 #include "../../Kernel/KernelB.hpp"
 
-uint8_t gr_rainbow_10[10]{BLACK, BROWN, RED,    LTRED,  YELLOW,
-                          GREEN, BLUE,  PURPLE, LTGRAY, WHITE};
-
-bool GrPaletteInit()
-{
-  return DefineLstLoadCpp(
-      "ST_RAINBOW_10",
-      "BLACK\0BROWN\0RED\0LTRED\0YELLOW\0GREEN\0BLUE\0PURPLE\0LTGRAY\0WHITE\0",
-      nullptr);
-}
+CBGR48 *gr_palette_std;
 
 static uint64_t GrPaletteLock()
 {
@@ -27,7 +18,7 @@ static void GrPaletteUnlock(uint64_t flags)
   SetRFlags(flags);
 }
 
-void GrPaletteIndicesSet()
+static void GrPaletteIndicesSet()
 {
   if (!(SYS_RUN_LEVEL & RLF_VGA))
     return;
@@ -71,18 +62,6 @@ CBGR48 GrPaletteColorGet(int64_t color_num)
   return res;
 }
 
-CBGR48 gr_palette_std[COLORS_NUM]{
-0x000000000000,0x00000000AAAA,0x0000AAAA0000,0x0000AAAAAAAA,
-0xAAAA00000000,0xAAAA0000AAAA,0xAAAA55550000,0xAAAAAAAAAAAA,
-0x555555555555,0x55555555FFFF,0x5555FFFF5555,0x5555FFFFFFFF,
-0xFFFF55555555,0xFFFF5555FFFF,0xFFFFFFFF5555,0xFFFFFFFFFFFF};
-
-CBGR48 gr_palette_gray[COLORS_NUM]{
-0x000000000000,0x111111111111,0x222222222222,0x333333333333,
-0x444444444444,0x555555555555,0x666666666666,0x777777777777,
-0x888888888888,0x999999999999,0xAAAAAAAAAAAA,0xBBBBBBBBBBBB,
-0xCCCCCCCCCCCC,0xDDDDDDDDDDDD,0xEEEEEEEEEEEE,0xFFFFFFFFFFFF};
-
 extern "C" void GrPaletteGetCpp(CBGR48 *bgr48)
 {
   for (unsigned i = 0; i < COLORS_NUM; i++)
@@ -97,7 +76,24 @@ extern "C" void GrPaletteSetCpp(const CBGR48 *bgr48)
 
 extern "C" void PaletteSetStdCpp()
 {
-  GrPaletteSetCpp(gr_palette_std);
+  if (gr_palette_std)
+    GrPaletteSetCpp(gr_palette_std);
+}
+
+bool GrPaletteInit()
+{
+  auto *table=CurrentTask()->hash_table;
+  auto *standard=reinterpret_cast<const CHashGlblVar *>(
+      HashSingleTableFind("gr_palette_std",table,HTT_GLBL_VAR));
+  auto *reset=reinterpret_cast<const CHashFun *>(
+      HashSingleTableFind("PaletteSetStd",table,HTT_FUN));
+  if (!standard || !standard->data_addr || !reset || !reset->exe_addr)
+    return false;
+  gr_palette_std=reinterpret_cast<CBGR48 *>(standard->data_addr);
+  PaletteSetStdCpp();
+  fp_set_std_palette=reinterpret_cast<uintptr_t>(reset->exe_addr);
+  GrPaletteIndicesSet();
+  return true;
 }
 
 extern "C" uint64_t GrPaletteColorGetCpp(int64_t color_num)

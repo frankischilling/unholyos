@@ -5186,11 +5186,11 @@ graphical activation of the interactive Kill links.
 The standard DVD contains Terry A. Davis's original `AExts.HC`,
 `AMath.HC`, `Training.HC`, `AMem.HC`, `TaskRep.HC` and `AMathODE.HC`,
 followed by `Gr/GrInitA.HC`, `Gr/Gr.HH`, `Gr/GrExt.HC`,
-`Gr/GrGlbls.HC`, `Gr/GrTextBase.HC` and `Gr/GrAsm.HC` from the start of
+`Gr/GrGlbls.HC`, `Gr/GrTextBase.HC`, `Gr/GrAsm.HC` and `Gr/GrPalette.HC` from the start of
 `Gr/MakeGr.HC`. The native boot bridge compiles these files
 in reference order before desktop initialization. Host boot
 inspection checks the compiler classes, accounts for the live metadata
-and machine-code allocations, and verifies the source links for all 66
+and machine-code allocations, and verifies the source links for all 72
 original function definitions. It also checks that the forward
 declarations are present in the shared Adam namespace and that the
 `winmgr` declaration aliases the same global as the native header.
@@ -5230,6 +5230,13 @@ four-plane packing, unsigned window coverage, and underlined glyphs
 with a padded stride. The boot heap check pairs each typed function
 with its original assembler label and verifies that all five addresses
 belong to the retained image.
+
+`AdamPaletteProbe.HC` checks that the original palette routines and arrays
+are inherited by the terminal. It changes one standard color, checks that
+device contexts read it during allocation, save, and load, then verifies the
+DAC write and restores the saved palette. It also checks the default task-exit
+hook and rainbow list. `AdamPaletteAOTProbe.HC` compiles and loads a module
+that verifies the addresses of all three shared arrays.
 
 `AdamStartupProbe.HC` runs in a normal terminal without including those
 files again. It checks inherited source functions, task heap accounting,
