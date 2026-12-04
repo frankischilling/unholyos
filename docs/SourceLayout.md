@@ -1453,6 +1453,7 @@ possible pixel values.
 `DCBlotColor4` in `Adam/Gr/GrAsm.asm` caches eight indexed pixels at a
 time and packs their low four bits into VGA planes, following
 `Adam/Gr/GrAsm.HC::_DC_BLOT_COLOR4`. A cache hit skips the plane writes.
+The scan uses one index for the source word, cache word, and four plane bytes.
 On a miss, the native routine treats the eight pixel bytes as rows of a
 bit matrix. It transposes the matrix in registers, then writes the low
 four bytes in plane order. The two scanline entry
