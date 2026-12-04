@@ -196,7 +196,7 @@ struct CNativeSourceMap
 };
 
 static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
-                                    uint64_t owner, uint64_t &graphics,
+                                    uint64_t owner, uint64_t &graphics, uint64_t &music,
                                     uint64_t &winmgr_slot, uint64_t &disk,
                                     uint64_t &key_device, uint64_t &god,
                                     const CCompilerState &compiler, bool desktop,
@@ -373,6 +373,8 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
         }
         if (type == 0x08000001 && str == "gr")
           graphics = ReadPhysical<1>(vm, addr + 64)[0];
+        if (type == 0x08000001 && str == "music")
+          music = ReadPhysical<1>(vm, addr + 64)[0];
         if (type == 0x08000001 && str == "sys_winmgr_task")
           winmgr_slot = ReadPhysical<1>(vm, addr + 64)[0];
         if (type == 0x08000001 && str == "keydev")
@@ -389,7 +391,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
     }
   }
   Check(kernel && hash_del && hash_src && put_str && graphics && winmgr_slot &&
-            disk && key_device && god,
+            disk && key_device && god && music,
         "Missing boot symbols");
   Check(std::all_of(system_seen.begin(), system_seen.end(),
                     [](bool seen) { return seen; }) &&
@@ -889,7 +891,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                         const std::string &output, uint64_t range_bytes,
                         uint64_t symbol_used, uint64_t key_device_used,
                         const std::vector<CTestE820> &e820, uint64_t idle,
-                        uint64_t graphics, uint64_t disk, uint64_t winmgr, uint64_t left,
+                        uint64_t graphics, uint64_t music, uint64_t disk, uint64_t winmgr, uint64_t left,
                         uint64_t right, uint64_t god, bool desktop,
                         const CCompilerState &compiler,
                         std::span<const CNativeSourceMap> maps)
@@ -1009,10 +1011,8 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
     std::smatch retained;
     Check(std::regex_search(output, retained, std::regex(R"(retained code (0x[0-9a-f]+))")),
           "Missing retained Adam code list");
-    source_used = graph.Verify(adam_table, classes, kernel_table, graphics,
-                               std::stoull(retained[1].str(), nullptr, 16),
-                               compiler.gr_blot_export, compiler.dc_diff_export,
-                               compiler.gr2mv_export, maps);
+    source_used = graph.Verify(adam_table, classes, kernel_table, graphics, music,
+                               std::stoull(retained[1].str(), nullptr, 16),compiler,maps);
   } else
     Check(adam_table == kernel_table, "Compiler failure published Adam sources");
   const uint64_t code_bytes = ram_end - heap + limit - code_base;
@@ -1156,10 +1156,10 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   const auto e820 = ReadE820(vm);
   uint64_t range_bytes = VerifyDeviceRanges(vm, output, e820);
   uint64_t owner = ReadPhysical<1>(vm, adam + 0x28)[0];
-  uint64_t graphics = 0, winmgr_slot = 0, disk = 0, key_device = 0, god = 0;
+  uint64_t graphics = 0, music = 0, winmgr_slot = 0, disk = 0, key_device = 0, god = 0;
   std::vector<CNativeSourceMap> maps;
   uint64_t symbol_used =
-      VerifyKernelSymbols(vm, top + 0x28, owner, graphics, winmgr_slot,
+      VerifyKernelSymbols(vm, top + 0x28, owner, graphics, music, winmgr_slot,
                           disk, key_device, god, compiler, desktop,
                           desktop ? media.native_maps : std::array<bool, 2>{},
                           maps);
@@ -1228,7 +1228,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
             ReadPhysical<1>(vm, idle + 0x1A8)[0] == boot_cpu,
         "Invalid idle task record");
   VerifyPools(vm, dir, heap, ram_end, output, range_bytes, symbol_used,
-              key_device_used, e820, idle, graphics, disk, winmgr, left, right,
+              key_device_used, e820, idle, graphics, music, disk, winmgr, left, right,
               god, desktop, compiler, maps);
 
   constexpr uint64_t task_alloced = 0x44800;

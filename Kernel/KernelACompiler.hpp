@@ -67,6 +67,13 @@ struct CExeCode
 
 static_assert(sizeof(CExeCode) == 16 && offsetof(CExeCode, machine) == 8);
 
+struct CExeGlblAlias
+{
+  const char *name;
+  uint8_t *data;
+  int64_t size;
+};
+
 // The prefix through opts is shared with HolyC code. Reserve the remainder of
 // KernelA.HH's CCmpCtrl before storing native compiler state.
 constexpr size_t HOLYC_CMP_CTRL_SIZE = 472;
@@ -100,6 +107,7 @@ struct CCmpCtrl
   unsigned parse_error_count, warning_cnt;
   bool expression_error;
   CExeCode **retained_code;
+  const CExeGlblAlias *glbl_alias;
 };
 
 static_assert(sizeof(CLexFile) == 80 && offsetof(CLexFile, full_name) == 40);

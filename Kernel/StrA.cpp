@@ -159,7 +159,7 @@ extern "C" int64_t LstMatchCpp(const uint8_t *needle, const uint8_t *list,
   return result;
 }
 
-const char *LstSub(int64_t index, const char *list)
+extern "C" const char *LstSub(int64_t index, const char *list)
 {
   if (!list)
     return nullptr;

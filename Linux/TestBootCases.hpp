@@ -1221,7 +1221,8 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"malformed-adam-source", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
       {"invalid-ode-factor", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
       {"failed-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
-      {"malformed-graphics-math", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"}};
+      {"malformed-graphics-math", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
+      {"malformed-sound-source", CBootPhase::AdamSourceFailed, "ASnd.HC"}};
   char path[] = "/tmp/unholyos-compiler-failures-XXXXXX";
   Check(mkdtemp(path), "Cannot create compiler failure-test directory");
   const fs::path dir = path;
@@ -1259,6 +1260,16 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
                 "No room after the graphics initializer in its disk extent");
           std::copy(failure.begin(), failure.end(), pos);
           WriteLE(image, entry + 48, new_size, 8);
+        } else if (test.adam_source == "ASnd.HC") {
+          const auto entry=FindRedSeaEntry(original,adam_dir,"ASnd.HC");
+          const auto begin=image.begin()+ReadLE(original,entry+40,8)*512;
+          const auto end=begin+ReadLE(original,entry+48,8);
+          constexpr std::string_view last_function="public CTask *Sweep(";
+          constexpr std::string_view malformed="U0 AdamBad( {";
+          const auto pos=std::search(begin,end,last_function.begin(),last_function.end());
+          Check(pos!=end,"Missing final sound function");
+          std::copy(malformed.begin(),malformed.end(),pos);
+          pos[malformed.size()]=0;
         } else {
           // Preserve the extent and the earlier successful source files.
           constexpr std::string_view malformed = "U0 AdamBad( {";

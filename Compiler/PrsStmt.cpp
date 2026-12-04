@@ -1130,6 +1130,21 @@ static bool PrsGlobal(CCmpCtrl &cc, CPrsDeclarator &parsed, uint32_t visibility,
     var->flags |= GVF_DATA_HEAP;
   if (var->dim.next)
     var->flags |= GVF_ARRAY;
+  if (const auto *alias = cc.glbl_alias;
+      alias && !aot && decl.mode < 0 &&
+      !StrCmpCpp(reinterpret_cast<const uint8_t *>(name),
+                 reinterpret_cast<const uint8_t *>(alias->name))) {
+    if (!alias->data || var->flags || var->size != alias->size ||
+        !(var->sym.import_name = StrNew(name, heap))) {
+      cc.parse_error = "Invalid bootstrap global alias ";
+      HashDel(&var->sym.hash);
+      return false;
+    }
+    // Bind before compiling any function that can embed the global address.
+    Free(var->data_addr);
+    var->data_addr = alias->data;
+    var->flags = GVF_ALIAS | GVF_IMPORT;
+  }
   HashSrcFileSetCpp(&cc, &var->sym, 0);
   auto *table = cc.htc.glbl_hash_table;
   if (aot && (var->flags & GVF_ALIAS)) {

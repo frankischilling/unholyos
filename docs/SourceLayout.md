@@ -3059,21 +3059,25 @@ the reference's two `U8 *` fixed arguments, variadic caller cleanup, and
 `Adam/ASnd.cpp` follows the note conversion, timing, notation parsing,
 and playback routines in `Adam/ASnd.HC`. `Adam/ASnd.hpp` retains the
 packed `CMusicGlbls` layout, including its seven-entry note map.
-The native compiler exposes those fields and the typed runtime
-functions. Playback uses the existing speaker and scheduler routines.
+Adam compiles Terry A. Davis's original `ASnd.HC` after `GrEnd.HC`.
+The bootstrap compiler binds its `music` declaration to the native
+record before generating any function that uses it. The guest compiler,
+native speaker and desktop, and AOT imports use this one record. Startup
+resets it after the window manager starts. `Play` uses the existing
+speaker and scheduler routines and calls `Kernel/StrA.HC::LstSub` through
+a HolyC adapter for lyrics.
+
 `MusicSetNoteLen` retains the pinned HolyC literal's binary64 value for
 `0.25`, `0x3FD0000000000001`. C++ parses the same decimal spelling as
 `0x3FD0000000000000`, so the translated sixteenth-note case uses the
 observed bits explicitly. Triplet and dotted modifiers operate on that
 value. The default tempo, staccato factor, and other note lengths use
 matching C++ constants.
-The single-CPU implementation protects beat updates with interrupts
-disabled. `Play` also checks the lower bound of the note index before
-accessing `music.note_map`; the reference only checks the upper bound.
-Characters below `A` outside the notation modifiers therefore become
-rests instead of reading outside that array. SMP synchronization
-remains pending. Terry A. Davis's original song stays in
-`Demo/Snd/OhGreat.HC`.
+The native and guest-compiled beat routines protect the same clock
+fields with interrupts disabled and the `SEMA_TMBEAT` semaphore.
+The C++ `Play` entry checks both bounds of the note index and treats
+characters below `A` outside the notation modifiers as rests.
+Terry A. Davis's original song stays in `Demo/Snd/OhGreat.HC`.
 
 `DocRecalc` in `Adam/DolDoc/DocRecalc.cpp` follows the `DOCT_SONG`
 case in `Adam/DolDoc/DocRecalc.HC`. A full screen refresh clears
@@ -3108,6 +3112,11 @@ their previous values. The confirmation case refreshes the mounted DVD.
 four compare the sign of the input's raw binary64 word, as the pinned
 compiler does for `t>=0.0`. All six test the period word as an
 integer, so positive and negative zero follow different paths.
+The compiler now follows `Compiler/OptLib.HC::OptFixupBinaryOp1` for a
+loaded `F64` compared to positive zero with `<` or `>=`. It generates a
+signed comparison of the loaded bits outside the reference's
+comparison-chain and logical-AND exceptions. The waveform probe checks
+the resulting signed-zero and NaN cases against stock TempleOS.
 
 `F64RemBits` in `Kernel/KMathA.asm` uses the modulo loop from
 `Compiler/Templates.HC` and stores the remainder as binary64.
@@ -3222,7 +3231,8 @@ pinned `Misc/Bible.TXT` as `Misc/Bible.TXT.Z`.
 
 ## Speaker sound effects
 
-`Noise` and `Sweep` follow `Adam/ASnd.HC`. Both start a child
+`Noise` and `Sweep` compile from `Adam/ASnd.HC` and use the checked
+C++ entry points for task creation. Both start a child
 task named `Noise`, keep their input in the packed 14-byte
 `CSoundEffectFrame`, and install the reference task-end callback
 after adding the frame. Playback makes the reference `Sleep(t)`

@@ -1149,6 +1149,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"DefinePrint", U0, FF_DOT_DOT_DOT, {{"dname", U8Ptr}, {"src", U8Ptr}}},
       {"DefineCnt", I64, FF_RET1, {{"dname", U8Ptr}}},
       {"DefineSub", U8Ptr, FF_RET1, {{"sub", I64}, {"name", U8Ptr}}},
+      {"LstSub", U8Ptr, FF_RET1, {{"sub", I64}, {"lst", U8Ptr}}},
       {"DefineLstLoad", DefinePtr, FF_RET1, {{"dname", U8Ptr}, {"lst", U8Ptr}}},
       {"DefineMatch", I64, FF_RET1,
        {{"needle", U8Ptr}, {"haystack_lst_dname", U8Ptr}, {"flags", I64, true}}},

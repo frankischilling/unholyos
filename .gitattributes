@@ -78,6 +78,7 @@ Adam/Gr/SpriteSideBar.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/SpriteEd.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/SpriteMain.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/GrEnd.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Adam/ASnd.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/GRFiles.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Transform.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/TextBase.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
