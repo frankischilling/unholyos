@@ -287,6 +287,9 @@ bool MakeAdam()
   constexpr const char *sprite_code="/Adam/Gr/SpriteCode.HC";
   if (!AdamSourceLoad(sprite_code,&retained_code))
     return fail(sprite_code);
+  constexpr const char *sprite_sidebar="/Adam/Gr/SpriteSideBar.HC";
+  if (!AdamSourceLoad(sprite_sidebar,&retained_code))
+    return fail(sprite_sidebar);
   auto *vertices=AdamMeshClipboard<CMeshEdVertex>(table,"sys_clip_vertex_head","CMeshEdVertex");
   auto *triangles=AdamMeshClipboard<CMeshEdTri>(table,"sys_clip_tri_head","CMeshEdTri");
   if (!vertices || !triangles)

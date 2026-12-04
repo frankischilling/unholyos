@@ -180,6 +180,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
     std::cout << "Original ScrnCapture.HC saved, replayed and cleared a GR image\n";
   }
   if (desktop == CDesktopTest::SpriteCode) {
+    cmd("I64 sb_mask=128;");
+    cmd(R"("Sidebar bit %d %d\n",&7,Bt(&sb_mask,&7);)");
+    wait_text("Sidebar bit 7 1");
+    std::cout << "An address-of literal preserved the sprite sidebar selection bit\n";
     if (reference) {
       cmd("I64 spt_n;");
       cmd(R"(U8 *spt_p=FileRead("::/Demo/Graphics/SpriteText.HC",&spt_n);)");

@@ -116,7 +116,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(mesh_functions.size() == 44 && sources.size() == 238 + mesh_functions.size(),
+    Check(mesh_functions.size() == 44 && sources.size() == 242 + mesh_functions.size(),
           "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
@@ -499,7 +499,9 @@ private:
         {"GrBitMapEdAddOutline", "Gr/SpriteBitMap"}, {"GrBitMapEdEtch", "Gr/SpriteBitMap"},
         {"SpriteBitMapEd", "Gr/SpriteBitMap"},
         {"SpriteElem2Code", "Gr/SpriteCode"}, {"Sprite2Code", "Gr/SpriteCode"},
-        {"Code2SpriteElem", "Gr/SpriteCode"}, {"Code2Sprite", "Gr/SpriteCode"}};
+        {"Code2SpriteElem", "Gr/SpriteCode"}, {"Code2Sprite", "Gr/SpriteCode"},
+        {"SpriteSideBar2SpriteQue", "Gr/SpriteSideBar"}, {"SpriteSideBarPickNew", "Gr/SpriteSideBar"},
+        {"SpriteSideBarTask2", "Gr/SpriteSideBar"}, {"SpriteSideBarTask", "Gr/SpriteSideBar"}};
     const auto it = expected.find(name);
     const bool mesh = mesh_functions.contains(name);
     Check((mesh || it != expected.end()) && sources.insert(name).second,
@@ -529,6 +531,11 @@ private:
       is_public = name == "Sprite2Code" || name == "Code2Sprite";
       Check(fun[4] && ReadGuestName(vm, fun[4]) == "Graphics/Sprite;Sprites",
             "Invalid sprite text help index");
+    }
+    if (source == "Gr/SpriteSideBar") {
+      is_public=false;
+      Check(fun[4] && ReadGuestName(vm, fun[4]) == "Graphics/Sprite;Sprites",
+            "Invalid sprite sidebar help index");
     }
     if (source == "Gr/GrSpritePlot") {
       const auto index = name == "DocSprite" || name == "Sprite" ?

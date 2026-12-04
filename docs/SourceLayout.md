@@ -1970,6 +1970,10 @@ The native insertion path assigns the number when it attaches the resource.
 `SpriteMain.cpp`,
 `SpriteEd.cpp`, and `SpriteSideBar.cpp` translate the paired menus and
 element list. The edit menu applies text changes to the working sprite.
+Adam compiles Terry A. Davis's original `SpriteSideBar.HC` after
+`SpriteCode.HC`. Its element list uses `&SPf_SEL` as a bit index.
+`Compiler/PrsExp.cpp` follows the reference's unary `&` on an integer
+literal by preserving the literal's bits and giving the result a pointer type.
 Exit commits the attachment with selection cleared. Abort restores the
 original attachment or removes a newly inserted entry. The sidebar keeps
 the owning editor task's heap for its rebuilt queues, so the queue survives
