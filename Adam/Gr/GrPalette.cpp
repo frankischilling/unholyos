@@ -18,22 +18,6 @@ static void GrPaletteUnlock(uint64_t flags)
   SetRFlags(flags);
 }
 
-static void GrPaletteIndicesSet()
-{
-  if (!(SYS_RUN_LEVEL & RLF_VGA))
-    return;
-  auto flags = GrPaletteLock();
-  InU8(VGAP_INPUT_STAT);
-  for (unsigned i = 0; i < COLORS_NUM; i++) {
-    OutU8(VGAP_ATTR_INDEX, i);
-    OutU8(VGAP_ATTR_DATA_WRITE, i);
-  }
-  OutU8(VGAP_ATTR_INDEX, 0x20);
-  OutU8(VGAP_ATTR_DATA_WRITE, 0);
-  InU8(VGAP_INPUT_STAT);
-  GrPaletteUnlock(flags);
-}
-
 void GrPaletteColorSet(int64_t color_num, CBGR48 bgr48)
 {
   if (!(SYS_RUN_LEVEL & RLF_VGA))
@@ -80,20 +64,11 @@ extern "C" void PaletteSetStdCpp()
     GrPaletteSetCpp(gr_palette_std);
 }
 
-bool GrPaletteInit()
+void GrPaletteBind(CHashTable *table)
 {
-  auto *table=CurrentTask()->hash_table;
   auto *standard=reinterpret_cast<const CHashGlblVar *>(
       HashSingleTableFind("gr_palette_std",table,HTT_GLBL_VAR));
-  auto *reset=reinterpret_cast<const CHashFun *>(
-      HashSingleTableFind("PaletteSetStd",table,HTT_FUN));
-  if (!standard || !standard->data_addr || !reset || !reset->exe_addr)
-    return false;
   gr_palette_std=reinterpret_cast<CBGR48 *>(standard->data_addr);
-  PaletteSetStdCpp();
-  fp_set_std_palette=reinterpret_cast<uintptr_t>(reset->exe_addr);
-  GrPaletteIndicesSet();
-  return true;
 }
 
 extern "C" uint64_t GrPaletteColorGetCpp(int64_t color_num)

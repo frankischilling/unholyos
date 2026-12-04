@@ -46,10 +46,6 @@ bool StartOS()
 #ifdef UNHOLYOS_BOOT_TESTS
   BootKernelCfgReport();
 #endif
-  if (!GrInit2()) {
-    SerialPutS("UnholyOS: Could not allocate graphics device contexts\r\n");
-    return false;
-  }
   BootPutS("UnholyOS kernel entered in 64-bit mode");
   if (!WinInit()) {
     SerialPutS("UnholyOS: Could not initialize window services\r\n");
