@@ -6,11 +6,11 @@ static void VerifyPsalmody(CCharacterGraphicsTest &test)
   test.cmd("WinMax;AutoComplete(0);");
   test.cmd("CBlkDev *psbd=BlkDevNextFreeSlot('B',BDT_RAM);");
   test.cmd(R"(psbd->max_blk=4095;BlkDevAdd(psbd,,0,1);HomeSet("B:/");)");
+  test.cmd(R"("PM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse=test.addresses("PM ",{16,1,1});
+  test.cmd(R"("PW %X %X %X\n",&Fs->pix_left,&Fs->pix_top,Fs;)");
+  const auto window=test.addresses("PW ");
   test.cmd(R"(ExeFile("T:/Apps/Psalmody/Install.HC.Z");)");
-  test.cmd(R"("PSMMOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
-  const auto mouse=test.addresses("PSMMOUSE ",{16,1,1});
-  test.cmd(R"("PSMWIN %X %X %X\n",&Fs->pix_left,&Fs->pix_top,Fs;)");
-  const auto window=test.addresses("PSMWIN ");
   test.cmd(R"(ExeFile("T:/Apps/Psalmody/Run.HC.Z");)");
   test.wait_text("Deletes Last Note");
   test.snapshot("psalmody-empty");
