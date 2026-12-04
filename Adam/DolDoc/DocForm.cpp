@@ -372,21 +372,17 @@ bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc)
       DocFormBwd(doc);
       return true;
     case SC_CURSOR_LEFT:
-      if (sc & SCF_SHIFT)
+      if (sc & (SCF_SHIFT | SCF_CTRL))
         return false;
-      if (sc & SCF_CTRL)
-        doc.cur_col = entry->min_col;
-      else if (doc.cur_col > int64_t(entry->min_col))
+      if (doc.cur_col > int64_t(entry->min_col))
         doc.cur_col--;
       else
         move(false);
       return true;
     case SC_CURSOR_RIGHT:
-      if (sc & SCF_SHIFT)
+      if (sc & (SCF_SHIFT | SCF_CTRL))
         return false;
-      if (sc & SCF_CTRL)
-        doc.cur_col = entry->max_col > entry->min_col ? entry->max_col - 1 : entry->min_col;
-      else if (doc.cur_col + 1 < int64_t(entry->max_col))
+      if (doc.cur_col + 1 < int64_t(entry->max_col))
         doc.cur_col++;
       else
         move(true);

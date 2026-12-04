@@ -68,8 +68,19 @@ static void EdSelect(CDocEntryBase &entry, int64_t sc)
 void EdCursorLeft(CDoc &doc, int64_t sc)
 {
   auto *entry = doc.cur_entry;
-  if (!(sc & SCF_CTRL) &&
-      ((sc & SCF_SHIFT) || ((entry->type | entry->last->type) & ATTRF_SEL))) {
+  if (sc&SCF_CTRL) {
+    const auto y=entry->y;
+    while (entry->last!=&doc.head &&
+           (entry->last->y==y || entry->de_flags&(DOCEF_SKIP|DOCEF_FILTER_SKIP)))
+      entry=entry->last;
+    const bool moved=entry!=doc.cur_entry;
+    doc.cur_entry=entry;
+    doc.cur_col=entry->min_col;
+    if (moved)
+      DocFormBwd(doc);
+    return;
+  }
+  if ((sc & SCF_SHIFT) || ((entry->type | entry->last->type) & ATTRF_SEL)) {
     auto col = doc.cur_col;
     if (col > int64_t(entry->min_col)) {
       if (IsEditableText(*entry) && col < int64_t(entry->max_col) &&
@@ -103,14 +114,13 @@ void EdCursorLeft(CDoc &doc, int64_t sc)
     DocFormBwd(doc);
     return;
   }
-  if (doc.cur_col > int64_t(entry->min_col) && !(sc & SCF_CTRL)) {
+  if (doc.cur_col > int64_t(entry->min_col)) {
     --doc.cur_col;
     return;
   }
   do {
     auto *prev = entry->last;
-    if (prev == &doc.head || prev->Type() == DOCT_PMT ||
-        ((sc & SCF_CTRL) && prev->Type() == DOCT_NEW_LINE))
+    if (prev == &doc.head || prev->Type() == DOCT_PMT)
       return;
     entry = prev;
     if (!(entry->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP)) &&
@@ -119,11 +129,9 @@ void EdCursorLeft(CDoc &doc, int64_t sc)
          (entry->de_flags & DOCEF_TAG))) {
       doc.cur_entry = entry;
       doc.cur_col = entry->min_col;
-      if (!(sc & SCF_CTRL)) {
-        if (entry->max_col > entry->min_col)
-          doc.cur_col = entry->max_col - 1;
-        return;
-      }
+      if (entry->max_col > entry->min_col)
+        doc.cur_col = entry->max_col - 1;
+      return;
     }
   } while (entry != &doc.head);
 }
@@ -131,8 +139,24 @@ void EdCursorLeft(CDoc &doc, int64_t sc)
 void EdCursorRight(CDoc &doc, int64_t sc)
 {
   auto *entry = doc.cur_entry;
-  if (entry != &doc.head && !(sc & SCF_CTRL) &&
-      ((sc & SCF_SHIFT) || (entry->type & ATTRF_SEL))) {
+  if (sc&SCF_CTRL) {
+    const auto y=entry->y;
+    while (entry!=&doc.head) {
+      auto *next=entry->next;
+      if (!(entry->de_flags&(DOCEF_SKIP|DOCEF_FILTER_SKIP)) &&
+          (next==&doc.head || next->y!=y || next->Type()==DOCT_SOFT_NEW_LINE ||
+           (next->Type()==DOCT_NEW_LINE && doc.flags&DOCF_FORM)))
+        break;
+      entry=next;
+    }
+    const bool moved=entry!=doc.cur_entry;
+    doc.cur_entry=entry;
+    doc.cur_col=entry->max_col>entry->min_col ? entry->max_col-1 : entry->min_col;
+    if (moved)
+      DocFormFwd(doc);
+    return;
+  }
+  if (entry != &doc.head && ((sc & SCF_SHIFT) || (entry->type & ATTRF_SEL))) {
     auto col = doc.cur_col;
     if (col < int64_t(entry->max_col)) {
       if (IsEditableText(*entry) && col > int64_t(entry->min_col)) {
@@ -175,7 +199,7 @@ void EdCursorRight(CDoc &doc, int64_t sc)
     DocFormFwd(doc);
     return;
   }
-  if (!(sc & SCF_CTRL) && doc.cur_col + 1 < int64_t(entry->max_col)) {
+  if (doc.cur_col + 1 < int64_t(entry->max_col)) {
     ++doc.cur_col;
     return;
   }
@@ -184,9 +208,8 @@ void EdCursorRight(CDoc &doc, int64_t sc)
     if (entry->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP))
       continue;
     if (entry == &doc.head || entry->Type() == DOCT_NEW_LINE ||
-        (!(sc & SCF_CTRL) && ((entry->de_flags & DOCEF_TAG) ||
-                              entry->Type() == DOCT_TAB ||
-                              entry->Type() == DOCT_HEX_ED))) {
+        (entry->de_flags & DOCEF_TAG) || entry->Type() == DOCT_TAB ||
+        entry->Type() == DOCT_HEX_ED) {
       doc.cur_entry = entry;
       doc.cur_col = entry->min_col;
       return;

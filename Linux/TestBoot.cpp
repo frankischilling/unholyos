@@ -60,6 +60,7 @@ int main(int argc, char **argv)
        mode == "--raindrops" || mode == "--raindrops-reference" ||
        mode == "--mass-spring" || mode == "--mass-spring-reference" ||
        mode == "--gr-models" || mode == "--gr-models-reference" ||
+       mode == "--budget" || mode == "--budget-reference" ||
        mode == "--pan-text" || mode == "--pan-text-reference" ||
        mode == "--text-foreground" || mode == "--text-foreground-reference" ||
        mode == "--zoom-planes" || mode == "--zoom-planes-reference" ||

@@ -1128,8 +1128,9 @@ DISTRO_ARGS := $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC
 		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(MULTIPROC_DEMO) $(ODE_TEMPLATE) $(DISK_DEMOS),--file-at $(asset) $(asset)) \
 		--file-at Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/Rev.HC \
 		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD
-DISTRO_MEDIA += Adam/DevInfo.HC
-DISTRO_ARGS += --file-at Adam/DevInfo.HC Adam/DevInfo.HC
+BUDGET_FILES := $(wildcard Apps/Budget/*.HC) Apps/Budget/Accts.DD
+DISTRO_MEDIA += Adam/DevInfo.HC $(BUDGET_FILES)
+DISTRO_ARGS += --file-at Adam/DevInfo.HC Adam/DevInfo.HC $(foreach asset,$(BUDGET_FILES),--compress-at $(asset).Z $(asset))
 
 $(ISO): $(KERNEL) $(NATIVE_MAP_FILES)
 $(ISO): private BOOT_KERNEL := $(KERNEL)
@@ -1909,7 +1910,7 @@ test-digital-logic: $(ISO) $(BOOT_TEST)
 DISTRO_APP_TESTS := test-raindrops test-mass-spring test-window-zbuf test-gr-models test-pan-text test-palette-demo test-grid-demo test-lines-demo test-raw-graphics-demos test-shadow-demo test-char-animation
 DISTRO_APP_TESTS += test-sprite-plot-3d test-sprite-raw test-speedline-demo test-wait-cursor test-font-editor test-zoom-planes test-text-foreground
 DISTRO_APP_TESTS += test-pick-demo test-pick-3d test-light-table test-low-pass-filter test-bounce test-scroll-bars test-rotate-tank
-DISTRO_APP_TESTS += test-net-of-dots
+DISTRO_APP_TESTS += test-net-of-dots test-budget
 .PHONY: $(DISTRO_APP_TESTS)
 $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*

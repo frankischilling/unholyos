@@ -2646,6 +2646,16 @@ until the cache subsystem is implemented. The original `Apps/TimeClock`
 sources use the native queue, date, prompt, and file APIs directly.
 The probes set a temporary RAM home directory and restore it afterward.
 
+The distribution includes Terry A. Davis's unchanged `Apps/Budget`
+sources and account list from the pinned revision. The DVD stores
+them at the original compressed paths. `Compiler/KernelRecords.cpp`
+exposes `CDocEntryBase.user_data` on the base and derived records.
+`BgtStrs.HC::StrFileRead` uses the field for string indexes, and
+`BgtMain.HC::BgtRegen` uses it to associate rows with ledger entries.
+`Adam/DolDoc/DocChar.cpp` follows `EdCursorLeft` and `EdCursorRight`
+in `DocChar.HC` for Ctrl+arrow movement. The cursor moves by the
+displayed row and then applies form navigation when it changes entries.
+
 ## HolyC exception statements
 
 `Compiler/PrsStmt.cpp` follows `PrsTryBlk` in `Compiler/PrsStmt.HC`.
