@@ -103,17 +103,18 @@ Song;
   },"The jukebox did not preview the saved note");
   test.snapshot("psalmody-preview");
   test.key("shift-esc");
+  // The jukebox closes before the editor finishes reading the score.
   test.wait([&](const auto &cells) {
     const auto screen=test.visible(cells);
-    return screen.find("Deletes Last Note")!=std::string::npos &&
-           screen.find("to delete a song.")==std::string::npos &&
+    if (screen.find("Deletes Last Note")==std::string::npos ||
+        screen.find("to delete a song.")!=std::string::npos)
+      return false;
+    const auto settings=ReadPhysical<2>(test.vm,tempo);
+    return settings[0]==std::bit_cast<uint64_t>(2.480-0.0005) &&
+           settings[1]==std::bit_cast<uint64_t>(0.902-0.0005) &&
            !ReadPhysical<1>(test.vm,ona,'b')[0];
-  },"Psalmody did not return from the jukebox");
+  },"Psalmody did not restore the saved tempo and staccato settings");
   test.snapshot("psalmody-reopened");
-  const auto settings=ReadPhysical<2>(test.vm,tempo);
-  Check(settings[0]==std::bit_cast<uint64_t>(2.480-0.0005) &&
-            settings[1]==std::bit_cast<uint64_t>(0.902-0.0005),
-        "Psalmody did not restore the saved tempo and staccato settings");
 
   test.key("ret");
   test.wait_text("Set Word");
