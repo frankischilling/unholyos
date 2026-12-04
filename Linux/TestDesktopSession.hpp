@@ -1772,4 +1772,63 @@ inline void CCharacterGraphicsTest::RunDocRunKey()
   cmd(R"("DR result %d\n",PopUpRunFile("B:/DocRun/Args",0,11,9);)");
   wait_text("DR result 42");
   snapshot("doc-run-arguments");
+
+  cmd(R"(DirMk("B:/DocRun/Moved");)");
+  cmd(R"(U8 *dr_src="\"DR relative link ran\\n\";\n";)");
+  cmd(R"(FileWrite("B:/DocRun/Moved/Entry.HC",dr_src,StrLen(dr_src));)");
+  cmd(R"(U8 *dr_link="\x24LK,\"DR linked entry\",A=\"FI:Entry.HC\"\x24\n";)");
+  cmd(R"(FileWrite("B:/DocRun/Links.DD",dr_link,StrLen(dr_link));)");
+  cmd(R"(Ed("B:/DocRun/Links.DD");)");
+  constexpr std::string_view link = "DR linked entry";
+  constexpr std::string_view old_name = "FileName:B:/DocRun/Links.DD";
+  const auto edit_name = [&](std::string_view name) {
+    key("ctrl-a");
+    const auto form = visible(wait_text(old_name));
+    click_cell(form.find(old_name) + std::string_view("FileName:").size(), mouse);
+    type(name);
+    wait_text(std::string("FileName:") + std::string(name));
+  };
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find(link) != std::string::npos &&
+           text.find("Line:0001") != std::string::npos;
+  }, "The link document did not open in the editor");
+  edit_name("B:/DocRun/Cancel.DD");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find(link) != std::string::npos &&
+           text.find("FileName:") == std::string::npos;
+  }, "Cancel did not return to the original editor");
+
+  edit_name("B:/DocRun/Moved/Links.DD");
+  key("esc");
+  wait([&](const Cells &cells) {
+    const auto text = visible(cells);
+    return text.find(link) != std::string::npos &&
+           text.find("FileName:") == std::string::npos;
+  }, "Save As did not return to the editor");
+  constexpr std::string_view saved_edit = "DR saved with Ctrl-S";
+  key("ctrl-down");
+  type(saved_edit);
+  wait_text(saved_edit);
+  key("ctrl-s");
+  key("ctrl-up");
+  key("f5");
+  wait_text("DR relative link ran ");
+  snapshot("doc-run-saved-link");
+  close_popup("DR relative link ran ", saved_edit);
+  close_editor(saved_edit);
+
+  cmd(R"(U8 *dr_data=FileRead("B:/DocRun/Moved/Links.DD");)");
+  cmd(R"("DR saved %d\n",StrMatch("DR saved with Ctrl-S",dr_data)!=NULL;Free(dr_data);)");
+  wait_text("DR saved 1");
+  cmd(R"(dr_data=FileRead("B:/DocRun/Links.DD");)");
+  cmd(R"("DR original %d\n",!StrMatch("DR saved with Ctrl-S",dr_data);Free(dr_data);)");
+  wait_text("DR original 1");
+  cmd(R"("DR canceled %d\n",!FileFind("B:/DocRun/Cancel.DD");)");
+  wait_text("DR canceled 1");
+  cmd(R"(U8 *dr_dir=DirCur;"DR returned %s\n",dr_dir;Free(dr_dir);)");
+  wait_text("DR returned T:/Home");
+  std::cout << "Save As kept canceled edits out of the filesystem, retargeted a relative F5 link, and Ctrl-S saved the new file\n";
 }

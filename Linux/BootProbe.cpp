@@ -1602,15 +1602,14 @@ void BootProbe()
     if (RedSeaFileLookup(*adam_task->cur_dv,"/UAsmAOTProbe.HC",
                          false,false,optimizer_entry,optimizer_prefix))
       BootFileProgramReport(*adam_task->cur_dv,"/UAsmAOTProbe.HC");
-    else {
-      for (const char *source : {"/UAsmProbe.HC", "/AsmDataListProbe.HC", "/AsmMemberOffsetProbe.HC",
-                                 "/UAsmNativeProbe.HC", "/UAsmOrderProbe.HC", "/UAsmListingProbe.HC",
-                                 "/UAsmOperandProbe.HC", "/FunRepProbe.HC"})
-        BootFileProgramReport(*adam_task->cur_dv, source);
-    }
-    for (const char *source : {"/ColorConversionsProbe.HC", "/FormatMissingArgsProbe.HC",
-                               "/SystemDefinesProbe.HC", "/CompilerDefinesProbe.HC", "/StringDefinesProbe.HC"})
-      BootFileProgramReport(*adam_task->cur_dv, source);
+    else
+      BootFileProgramsReport(*adam_task->cur_dv,
+          "/UAsmProbe.HC\0/AsmDataListProbe.HC\0/AsmMemberOffsetProbe.HC\0"
+          "/UAsmNativeProbe.HC\0/UAsmOrderProbe.HC\0/UAsmListingProbe.HC\0"
+          "/UAsmOperandProbe.HC\0/FunRepProbe.HC\0");
+    BootFileProgramsReport(*adam_task->cur_dv,
+        "/ColorConversionsProbe.HC\0/FormatMissingArgsProbe.HC\0"
+        "/SystemDefinesProbe.HC\0/CompilerDefinesProbe.HC\0/StringDefinesProbe.HC\0");
     BootLateImportReport(*adam_task->cur_dv, *adam_task);
     BootHostModuleReport(*adam_task->cur_dv, *adam_task);
     BootNativeImportReport(*adam_task->cur_dv, *adam_task);

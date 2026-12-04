@@ -5838,6 +5838,11 @@ harness checks the value left in Adam by the included program.
 It also calls `PopUpRunFile` with 11 and 9. All three guests return
 `42` from the loaded function.
 
+The same test cancels Ctrl+A Save As, then saves the document to a new
+directory. F5 runs a relative file link from that directory. The test
+verifies that Ctrl+S wrote a subsequent edit to the copy, that the
+original lacks the edit, and that exiting restores the terminal directory.
+
 ```sh
 make -j8 test-doc-run-key
 make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-doc-run-key

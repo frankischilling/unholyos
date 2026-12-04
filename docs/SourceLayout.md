@@ -4320,8 +4320,12 @@ passes the address and byte count to `SrcEdLink`.
 `Adam/DolDoc/DocFile.HC`, and captures the original cursor marker in each
 snapshot. Alt-Backspace restores from the document's undo queue, and
 the file editor shows its count in the border. Restore keeps the break-lock
-bit from the current `DocLock` acquisition. Raw-mode editing, the
-terminal's editor pull-down menu, and the F5 link shortcut remain pending.
+bit from the current `DocLock` acquisition. `DocPutKey.cpp` follows
+`Adam/DolDoc/DocPutKey.HC` for Ctrl+A Save As, Ctrl+S Save, and
+Ctrl+Shift+S Toggle AutoSave. After Save As, the editor resolves the
+new filename before replacing its directory context. F5 uses that
+context to resolve relative file links. Raw-mode editing and the
+terminal's editor pull-down menu remain pending.
 
 `Adam/AHash.cpp` follows `Who`, `HashDepthRep`, `DocHelpIdx`, and
 `PopUpHelpIndex` from `Adam/AHash.HC`. Help reports use topics and help
