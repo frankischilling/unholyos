@@ -543,6 +543,7 @@ static bool CmpFillHash(CHashTable *table)
       {"ROP_MONO","0x300"}, {"ROPF_HALF_RANGE_COLOR","0x1000"},
       {"ROPF_TWO_SIDED","0x2000"}, {"ROPF_DITHER","0x40000000"},
       {"ROPF_PROBABILITY_DITHER","0x80000000"},
+      {"COLORROP_NO_ROP0_MASK","0xFFFF00FF"},
       {"CH_CTRLA", "0x01"}, {"CH_CTRLB", "0x02"}, {"CH_CTRLC", "0x03"},
       {"CH_CTRLD", "0x04"}, {"CH_CTRLE", "0x05"}, {"CH_CTRLF", "0x06"},
       {"CH_CTRLG", "0x07"}, {"CH_CTRLH", "0x08"}, {"CH_CTRLI", "0x09"},

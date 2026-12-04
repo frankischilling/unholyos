@@ -65,6 +65,7 @@ Adam/Gr/GrInitB.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/GrMath.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/GrScrn.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/GrBitMap.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Adam/Gr/GrPrimatives.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/GRFiles.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Transform.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/TextBase.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

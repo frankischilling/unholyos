@@ -97,13 +97,13 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 158, "Missing original Adam startup functions");
+    Check(sources.size() == 194, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help &&
               startup_defines.size() == 26 + ode_defines.size() + sprite_defines.size(),
           "Missing Adam startup data or defines");
-    Check(sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
+    Check(flood_ray_class && sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
               sprite_list_callers.size() == 2 &&
               std::all_of(sprite_list_callers.begin(), sprite_list_callers.end(),
                           [&](auto pc) { return Contains(sprite_init, pc, 1); }),
@@ -153,6 +153,7 @@ private:
       {"/Adam/Gr/GrTextBase.HC,", "TextBase Layer;Char/TextBase Layer", text_aliases},
       {"/Adam/Gr/GrAsm.HC,", "Graphics/Misc", graphics_aliases}};
   bool text_help = false, transform_help = false, gr_files_help = false;
+  bool flood_ray_class = false;
   std::set<std::string> sprite_classes, graphics_bound;
   const std::set<std::string> graphics_declarations{
       "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
@@ -423,7 +424,25 @@ private:
         {"GrPrint", "Gr/GrBitMap"}, {"GrVPrint", "Gr/GrBitMap"},
         {"GrRect", "Gr/GrBitMap"}, {"GrRayLenMinus", "Gr/GrBitMap"},
         {"GrRayLen", "Gr/GrBitMap"}, {"GrHLine", "Gr/GrBitMap"},
-        {"GrVLine", "Gr/GrBitMap"}};
+        {"GrVLine", "Gr/GrBitMap"},
+        {"GrClamp", "Gr/GrPrimatives"}, {"DCClipLine", "Gr/GrPrimatives"},
+        {"GrPlot", "Gr/GrPrimatives"}, {"GrPlot1", "Gr/GrPrimatives"},
+        {"GrPeek", "Gr/GrPrimatives"}, {"GrFloodFillRay", "Gr/GrPrimatives"},
+        {"GrFloodFill", "Gr/GrPrimatives"}, {"GrFillSemiCircle", "Gr/GrPrimatives"},
+        {"GrFillCircle", "Gr/GrPrimatives"}, {"GrPlot3B", "Gr/GrPrimatives"},
+        {"GrPlot3", "Gr/GrPrimatives"}, {"GrLinePlot0", "Gr/GrPrimatives"},
+        {"GrLinePlot", "Gr/GrPrimatives"}, {"GrLine", "Gr/GrPrimatives"},
+        {"GrCircle", "Gr/GrPrimatives"}, {"GrEllipse", "Gr/GrPrimatives"},
+        {"GrRegPoly", "Gr/GrPrimatives"}, {"Gr2Bezier", "Gr/GrPrimatives"},
+        {"Gr3Bezier", "Gr/GrPrimatives"}, {"Gr2BSpline", "Gr/GrPrimatives"},
+        {"Gr3BSpline", "Gr/GrPrimatives"}, {"GrLineFat3", "Gr/GrPrimatives"},
+        {"GrLine3", "Gr/GrPrimatives"}, {"GrPutChar3", "Gr/GrPrimatives"},
+        {"GrPrint3", "Gr/GrPrimatives"}, {"GrVPrint3", "Gr/GrPrimatives"},
+        {"GrEllipse3", "Gr/GrPrimatives"}, {"GrCircle3", "Gr/GrPrimatives"},
+        {"GrRegPoly3", "Gr/GrPrimatives"}, {"GrFloodFill3", "Gr/GrPrimatives"},
+        {"GrBlot3", "Gr/GrPrimatives"}, {"Gr2Bezier3", "Gr/GrPrimatives"},
+        {"Gr3Bezier3", "Gr/GrPrimatives"}, {"Gr2BSpline3", "Gr/GrPrimatives"},
+        {"Gr3BSpline3", "Gr/GrPrimatives"}, {"GrFillTri0", "Gr/GrPrimatives"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
@@ -441,6 +460,10 @@ private:
     if (it->second == "Gr/GrBitMap")
       is_public = !name.starts_with("GrBitMap") && !name.starts_with("GrRayLen") &&
           name != "GrPutS" && name != "GrVPutS";
+    if (it->second == "Gr/GrPrimatives")
+      is_public = name != "DCClipLine" && name != "GrPlot1" &&
+          name != "GrFloodFillRay" && name != "GrFillSemiCircle" &&
+          !name.starts_with("GrLinePlot") && name != "GrLineFat3";
     Check(link.starts_with("FL:") &&
               link.find("/Adam/" + std::string(it->second) + ".HC,") !=
                   std::string::npos &&
@@ -582,6 +605,28 @@ private:
           ("Invalid startup registration define " + name).c_str());
   }
 
+  void FloodRayClass(const std::array<uint64_t, 16> &cls, std::string_view link)
+  {
+    constexpr std::string_view names[]{"state", "x", "y", "j", "x1", "ray_len", "ray_len2"};
+    Check(!flood_ray_class && cls[8] == std::size(names) * sizeof(int64_t) &&
+              uint32_t(cls[2]) == HTT_CLASS && uint32_t(cls[10]) == std::size(names) &&
+              link.starts_with("FL:") &&
+              link.find("/Adam/Gr/GrPrimatives.HC,") != std::string_view::npos,
+          "Invalid original flood fill ray declaration");
+    auto field = cls[11];
+    for (size_t i = 0; i < std::size(names); i++) {
+      Check(field, "Missing flood fill ray field");
+      const auto member = Read<18>(field);
+      Check(member[10] == i * sizeof(int64_t) && member[11] == sizeof(int64_t) &&
+                ReadGuestName(vm, member[5]) == names[i] &&
+                ReadGuestName(vm, Read<2>(member[6])[1]) == "I64",
+            "Invalid flood fill ray field layout");
+      field = member[0];
+    }
+    Check(!field, "Unexpected flood fill ray fields");
+    flood_ray_class = true;
+  }
+
   void VerifyTable(uint64_t table, uint64_t parent, bool classes)
   {
     Allocation(table, 1, 32);
@@ -612,7 +657,9 @@ private:
                           link.find("/Adam/Gr/GrGlbls.HC,") != std::string::npos,
                       "Invalid original CGrGlbls declaration");
                 gr_class = address;
-              } else
+              } else if (name == "CFFRay")
+                FloodRayClass(cls, link);
+              else
                 Check(sprite_classes.insert(name).second && link.starts_with("FL:") &&
                         link.find("/Adam/Gr/Gr.HH,") != std::string::npos &&
                         bool(cls[2] & HTF_PUBLIC) == name.starts_with("CSprite"),

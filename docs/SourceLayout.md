@@ -1226,7 +1226,11 @@ return types through the HolyC ABI. The compiler accepts all twelve
 arguments of `RegPoly` and the typed plot callback.
 
 `Adam/Gr/GrPrimatives.cpp` implements the corresponding 2D and 3D
-device-context wrappers from `GrPrimatives.HC`. `GrLinePlot` sets the
+device-context wrappers from `GrPrimatives.HC`. Adam compiles Terry A.
+Davis's unchanged `GrPrimatives.HC` after `GrBitMap.HC`, in the order
+set by `Adam/Gr/MakeGr.HC`. The source supplies HolyC function entries,
+debug information, and the `CFFRay` record for the flood-fill walker.
+`GrLinePlot` sets the
 depth and calls `GrPlot1` before returning TRUE. `GrRegPoly` temporarily
 bypasses the depth buffer; the flat Bezier and spline wrappers retain
 it. The four 3D Bezier and spline wrappers share the control-point
