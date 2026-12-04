@@ -49,10 +49,10 @@ int main(int argc, char **argv)
     return TestDistroBoot(argv[2],argv[3],fs::absolute(argv[4]),false,
                           mode.ends_with("-reference"),mode,argv[5]);
   if (argc==5 && (mode=="--window-drag" || mode=="--window-drag-reference" ||
+                  mode=="--window-grab" || mode=="--window-grab-reference" ||
                   mode=="--window-zbuf" || mode=="--window-zbuf-reference" ||
                   mode=="--window-hex" || mode=="--window-hex-reference"))
-    return TestWindowDrag(argv[2],argv[3],fs::absolute(argv[4]),mode.ends_with("-reference"),
-                          mode.starts_with("--window-zbuf"),mode.starts_with("--window-hex"));
+    return TestWindowDrag(argv[2],argv[3],fs::absolute(argv[4]),mode);
   if (IsSpriteDrawingMode(mode))
     return TestSpriteDrawing(argc, argv, mode.ends_with("-reference"));
   if (argc == 5 &&

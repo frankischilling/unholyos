@@ -315,12 +315,16 @@ static CD3I64 grab_origin;
 bool WinGrabScrollInput()
 {
   bool ctrl = kbd.scan_code & SCF_CTRL;
-  if (grab_task && (!ctrl || !TaskValidateCpp(grab_task) ||
+  auto *pane = ac.task;
+  // The pane stops the outer grab loop. A held left drag keeps its window.
+  bool inside_pane = ctrl && (!winmgr.grab_scroll_closed || !ms.lb) && pane &&
+                     ::WinInside(ms.pos.x, ms.pos.y, pane, FONT_WIDTH);
+  if (grab_task && (!ctrl || inside_pane || !TaskValidateCpp(grab_task) ||
                     grab_task->task_num != grab_task_num)) {
     grab_task = nullptr;
     winmgr.grab_scroll = winmgr.grab_scroll_closed = false;
   }
-  if (!ctrl || win_ctrl.ctrl || win_border.task || !sys_winmgr_task)
+  if (!ctrl || inside_pane || win_ctrl.ctrl || win_border.task || !sys_winmgr_task)
     return false;
   if (!grab_task) {
     auto *task = WinTaskAt(ms.pos.x, ms.pos.y);

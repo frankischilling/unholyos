@@ -2,12 +2,14 @@
 
 #include <bit>
 #include "TestWinZBuf.hpp"
+#include "TestWindowGrab.hpp"
 
 static int TestWindowDrag(const char *qemu, const fs::path &iso,
-                          const fs::path &dir, bool reference, bool depth_demo,
-                          bool hex_dump)
+                          const fs::path &dir, std::string_view mode)
 {
   try {
+    const bool reference = mode.ends_with("-reference");
+    const bool depth_demo = mode.starts_with("--window-zbuf");
     if (depth_demo && !reference)
       VerifyHostModuleMedia(iso,"Demo/Graphics/WinZBuf.HC","WinZBuf.HC","Demo/Graphics");
     fs::create_directories(dir);
@@ -43,9 +45,16 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
       t.wait_text("T:/Home>");
     }
     vm.ResetDeadline(150s);
-    t.cmd("WinMax;AutoComplete(0);");
+    const bool grab_scroll = mode.starts_with("--window-grab");
+    if (!grab_scroll)
+      t.cmd("WinMax;AutoComplete(0);");
     t.cmd(R"("MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
     const auto mouse = t.addresses("MOUSE ", {16, 1, 1});
+    if (grab_scroll) {
+      VerifyWindowGrab(t, mouse);
+      vm.Quit();
+      return 0;
+    }
     if (depth_demo) {
       VerifyWinZBuf(t,mouse);
       vm.Quit();
@@ -59,7 +68,7 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
           return ReadPhysical<1>(vm, fields[2])[0] == 1;
         },
         "Terminal did not move into position");
-    if (hex_dump) {
+    if (mode.starts_with("--window-hex")) {
       t.cmd("U8 *hex_drag_data=CAlloc(0x8000);DocD(hex_drag_data,0x8000);0;");
       t.wait_text("00007FF0 00");
     }

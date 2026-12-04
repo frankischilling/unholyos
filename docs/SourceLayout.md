@@ -1515,7 +1515,12 @@ all three offsets on Ctrl-right. The PS/2 input pump captures the grab
 before queuing task messages. The window manager applies the offsets
 before drawing the next frame. `WinScrollNull` and `WinScrollRestore`
 in `Adam/Win.cpp` expose the reference HolyC ABI and keep the border
-document in place during a pan. The autocomplete pane exception remains pending.
+document in place during a pan. The visible AutoComplete pane, including its
+border, ends an open grab and blocks a new one. A left drag already in progress
+keeps its original window until release, following the inner loop in
+`Adam/WinMgr.HC::WinMgrTask`. `make test-window-grab` drives these transitions
+on the distribution DVD. The same runner accepts `--window-grab-reference`
+with the stock TempleOS DVD.
 
 `Adam/Menu.cpp` follows the menu records, parser, allocation, and drawing
 code in `Adam/Menu.HC`. Menu arguments use the HolyC lexer and expression
