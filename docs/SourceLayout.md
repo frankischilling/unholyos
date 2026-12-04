@@ -1244,6 +1244,10 @@ pending.
 
 ## Arrows and raster text
 
+Adam compiles Terry A. Davis's unchanged `GrComposites.HC` immediately
+after `GrPrimatives.HC`, following `Adam/Gr/MakeGr.HC`. Its top-level
+assignment installs the original HolyC `DrawStdMs` cursor callback.
+
 `GrBorder` and `GrArrow3` in `Adam/Gr/GrComposites.cpp` follow
 `GrComposites.HC`. Each arrow uses the native line walker for the shaft
 and its two wings. The arrow reflects the endpoints before calculating
