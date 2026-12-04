@@ -50,6 +50,15 @@ export EdCodeToolsHC EdCodeTools
 export DocEntryDelHC DocEntryDel
 export DocEntryCopyHC DocEntryCopy
 export DocInsEntryHC DocInsEntry
+export DocBinDelHC DocBinDel
+export DocDumpHC DocDump
+export DocDump __unholyos_sysv.DocDump
+export DocPutLineHC DocPutLine
+export DocDHC DocD
+export DocDmHC DocDm
+export DocRecalcHexCpp __unholyos_sysv.DocRecalcHexCpp
+export DocHexXYCpp __unholyos_sysv.DocHexXYCpp
+export EdHexInsCpp __unholyos_sysv.EdHexInsCpp
 export DocUpdateTaskDocsHC DocUpdateTaskDocs
 export DrawCtrlsHC DrawCtrls
 export WinCursorPosSetHC WinCursorPosSet
@@ -106,7 +115,6 @@ import native _Z13DocBinFindNumR4CDocj __unholyos_sysv.DocBinFindNum
 import native DocLoadCpp __unholyos_sysv.DocLoadCpp
 import native DocNewCpp __unholyos_sysv.DocNewCpp
 import native DocPrintCpp __unholyos_sysv.DocPrintCpp
-import native DocPutLineCpp __unholyos_sysv.DocPutLineCpp
 import native DocSaveCpp __unholyos_sysv.DocSaveCpp
 import native ExtChgCpp __unholyos_sysv.ExtChgCpp
 import native ExtDftCpp __unholyos_sysv.ExtDftCpp
@@ -199,6 +207,8 @@ import native _Z10ToFileLinePKcRl __unholyos_sysv.ToFileLine
 import native _Z11DocEntryDelR4CDocR13CDocEntryBase __unholyos_sysv.DocEntryDel
 import native _Z12DocEntryCopyR4CDocRK13CDocEntryBase __unholyos_sysv.DocEntryCopy
 import native _Z11DocInsEntryR4CDocR13CDocEntryBase __unholyos_sysv.DocInsEntry
+import native DocBinDel __unholyos_sysv.DocBinDel
+import native TextCharCpp __unholyos_sysv.TextCharCpp
 import native DocUpdateTaskDocs __unholyos_sysv.DocUpdateTaskDocs
 import native DrawCtrlsCpp __unholyos_sysv.DrawCtrlsCpp
 import native WinCursorPosSetCpp __unholyos_sysv.WinCursorPosSetCpp
@@ -300,6 +310,7 @@ import holyc PopUpFileHC PopUpFile
 import holyc CdHC Cd
 import holyc DocGetKeyHC DocGetKey
 import holyc DocScanLineHC DocScanLine
+import holyc BusyHC Busy
 import holyc DocBottomHC DocBottom
 import holyc DocEntryRunHC DocEntryRun
 import holyc ExitHC Exit

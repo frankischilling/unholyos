@@ -115,7 +115,8 @@ void EdCursorLeft(CDoc &doc, int64_t sc)
     entry = prev;
     if (!(entry->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP)) &&
         (entry->Type() == DOCT_TEXT || entry->Type() == DOCT_NEW_LINE ||
-         entry->Type() == DOCT_TAB || (entry->de_flags & DOCEF_TAG))) {
+         entry->Type() == DOCT_TAB || entry->Type() == DOCT_HEX_ED ||
+         (entry->de_flags & DOCEF_TAG))) {
       doc.cur_entry = entry;
       doc.cur_col = entry->min_col;
       if (!(sc & SCF_CTRL)) {
@@ -184,7 +185,8 @@ void EdCursorRight(CDoc &doc, int64_t sc)
       continue;
     if (entry == &doc.head || entry->Type() == DOCT_NEW_LINE ||
         (!(sc & SCF_CTRL) && ((entry->de_flags & DOCEF_TAG) ||
-                              entry->Type() == DOCT_TAB))) {
+                              entry->Type() == DOCT_TAB ||
+                              entry->Type() == DOCT_HEX_ED))) {
       doc.cur_entry = entry;
       doc.cur_col = entry->min_col;
       return;
@@ -476,18 +478,21 @@ bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc)
     }
     return true;
   }
-  if ((ch != ' ' && ch != '\n') ||
-      (sc & (SCF_ALT | SCF_CTRL | SCF_SHIFT | SCF_KEY_DESC)))
-    return false;
   auto *entry = doc.cur_entry;
   constexpr auto actions = DOCEF_LEFT_EXP | DOCEF_RIGHT_EXP | DOCEF_LEFT_CB |
                            DOCEF_RIGHT_CB | DOCEF_LEFT_MACRO | DOCEF_RIGHT_MACRO |
                            DOCEF_LEFT_IN_STR | DOCEF_RIGHT_IN_STR | DOCEF_LINK |
                            DOCEF_CHECK_COLLAPSABLE;
-  if (entry == &doc.head || !(entry->de_flags & actions))
-    return false;
-  doc.cmd_U8 = ch;
-  DocEntryRunCpp(&doc, entry, false, nullptr);
-  DocLock(doc);
-  return true;
+  if ((ch==' ' || ch=='\n') && !(sc&(SCF_ALT|SCF_CTRL|SCF_SHIFT|SCF_KEY_DESC)) &&
+      entry!=&doc.head && (entry->de_flags&actions)) {
+    doc.cmd_U8=ch;
+    DocEntryRunCpp(&doc,entry,false,nullptr);
+    DocLock(doc);
+    return true;
+  }
+  if (entry->Type()==DOCT_HEX_ED && !(sc&(SCF_ALT|SCF_CTRL|SCF_KEY_DESC))) {
+    EdHexInsCpp(&doc,ch);
+    return true;
+  }
+  return false;
 }

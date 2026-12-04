@@ -4,7 +4,8 @@
 #include "TestWinZBuf.hpp"
 
 static int TestWindowDrag(const char *qemu, const fs::path &iso,
-                          const fs::path &dir, bool reference, bool depth_demo)
+                          const fs::path &dir, bool reference, bool depth_demo,
+                          bool hex_dump)
 {
   try {
     if (depth_demo && !reference)
@@ -58,6 +59,10 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
           return ReadPhysical<1>(vm, fields[2])[0] == 1;
         },
         "Terminal did not move into position");
+    if (hex_dump) {
+      t.cmd("U8 *hex_drag_data=CAlloc(0x8000);DocD(hex_drag_data,0x8000);0;");
+      t.wait_text("00007FF0 00");
+    }
     t.move_pointer(164, 12, mouse, 2);
     auto sample = [&](const char *label, bool move, unsigned steps) {
       std::vector<double> fps;

@@ -205,7 +205,7 @@ static void ClassRepDoc(void *d, const char *class_name, int64_t max_depth,
   RepPrint(*doc, "\n");
   DocRecalc(*doc);
   if (raw) {
-    DocDump(*doc, 100000);
+    DocDump(doc, 100000);
     DocDelCpp(doc);
   }
 }

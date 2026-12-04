@@ -1,5 +1,8 @@
 #include "DolDoc.hpp"
 
+extern "C" void RawPrintCpp(int64_t ms,const char *fmt,int64_t argc,
+                            const uint64_t *argv);
+
 void DocBinFree(CDocBin &bin)
 {
   bin.last->next = bin.next;
@@ -9,10 +12,13 @@ void DocBinFree(CDocBin &bin)
   Free(&bin);
 }
 
-void DocBinDel(CDoc &, CDocBin *bin)
+extern "C" void DocBinDel(CDoc *doc, CDocBin *bin)
 {
-  if (bin && bin->use_cnt && !--bin->use_cnt)
-    DocBinFree(*bin);
+  if (doc && bin && bin->use_cnt) {
+    if (!--bin->use_cnt)
+      DocBinFree(*bin);
+  } else
+    RawPrintCpp(3000,"DocBinDel",0,nullptr);
 }
 
 CDocBin *DocBinFindNum(CDoc &doc, uint32_t num)

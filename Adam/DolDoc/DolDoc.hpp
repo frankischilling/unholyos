@@ -83,6 +83,19 @@ CDocEntryBase *DocEntryNewBase(CDoc &doc, uint32_t type, uint64_t flags = 0);
 CDocEntryBase *DocEntryCopy(CDoc &doc, const CDocEntryBase &entry);
 void DocEntryDel(CDoc &doc, CDocEntryBase &entry);
 void DocEntryError(CDocEntry &entry);
+
+struct CDocHexResult
+{
+  uint64_t distance;
+  uint32_t col, rows;
+};
+static_assert(sizeof(CDocHexResult)==16 && offsetof(CDocHexResult,col)==8);
+
+extern "C" CDocHexResult DocRecalcHexCpp(CDoc *doc, CDocEntry *entry,
+                                        int32_t x, int32_t y, uint32_t attr,
+                                        bool draw, bool find);
+extern "C" void DocHexXYCpp(CDoc *doc);
+extern "C" void EdHexInsCpp(CDoc *doc, uint8_t ch);
 bool DocInsEntry(CDoc &doc, CDocEntryBase &entry);
 void DocEntryInsert(CDocEntryBase &entry, CDocEntryBase &before);
 void DocRemSoftNewLines(CDoc &doc, CDocEntryBase *start = nullptr);
@@ -156,7 +169,7 @@ bool DocDelToNum(CDoc &doc, int64_t count);
 void DocBorderLstDraw(const CDoc &doc);
 CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
                        const CDocReadContext *context = nullptr);
-void DocDump(CDoc &doc, int64_t us_delay);
+extern "C" void DocDump(CDoc *doc, int64_t us_delay);
 extern "C" CDocEntryBase *DocPrintCpp(CDoc *doc, const char *fmt, int64_t argc,
                                       const uint64_t *argv);
 void DocPrintPartialData(CDoc &doc, const char *text);
@@ -210,7 +223,7 @@ CDocEntry *PrsDollarCmd(CDoc &doc, const char *text, const char *end,
 CDocBin *DocBinCopy(CDoc &doc, const CDocBin &source, const char *tag);
 bool DocBinPtrRst(CDoc &doc, CDocEntry &entry, const CDocReadContext *context);
 void DocBinsValidate(CDoc &doc);
-void DocBinDel(CDoc &doc, CDocBin *bin);
+extern "C" void DocBinDel(CDoc *doc, CDocBin *bin);
 void DocBinFree(CDocBin &bin);
 CDocBin *DocBinFindNum(CDoc &doc, uint32_t num);
 

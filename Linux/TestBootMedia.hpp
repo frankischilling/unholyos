@@ -168,7 +168,8 @@ constexpr std::string_view compiler_public_names[]{
     "SpriteEdUpdate", "SpriteSetOrigin", "SpriteEdText", "SpriteSelUnselShiftPts",
     "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
-    "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan"};
+    "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
+    "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
 constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";
@@ -442,7 +443,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
       "Msg", "DskChg", "MountFile", "Let2BlkDev", "Unmount", "Fmt", "RedSeaISO",
       "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
-      "DocBottom", "DocEntryRun", "Exit", "Ln", "Exp"};
+      "Busy", "DocBottom", "DocEntryRun", "Exit", "Ln", "Exp"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
@@ -459,7 +460,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 124 && data_imports == 42 &&
+  Check(native_imports == 125 && data_imports == 42 &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
@@ -478,6 +479,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.DocCaptureUndo") &&
             import_names.contains("__unholyos_sysv.DocEntryCopy") &&
             import_names.contains("__unholyos_sysv.DocInsEntry") &&
+            import_names.contains("__unholyos_sysv.DocBinDel") &&
+            import_names.contains("__unholyos_sysv.TextCharCpp") &&
             import_names.contains("__unholyos_sysv.DocUpdateTaskDocs") &&
             import_names.contains("__unholyos_sysv.DrawCtrlsCpp") &&
             import_names.contains("__unholyos_sysv.WinCursorPosSetCpp") &&
@@ -519,6 +522,10 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "__unholyos_sysv.DocPlainToggleCpp",
                                          "__unholyos_sysv.DocPickNameCpp",
                                          "__unholyos_sysv.EdInsWidgetWizCpp",
+                                         "__unholyos_sysv.DocRecalcHexCpp",
+                                         "__unholyos_sysv.DocHexXYCpp",
+                                         "__unholyos_sysv.EdHexInsCpp",
+                                         "__unholyos_sysv.DocDump",
                                          "FileMgr", "PopUpViewDoc", "PopUpViewPrint",
                                          "PopUpPickFile", "PopUpPickDir",
                                          "FileNameForm", "PopUpFileName", "PopUpCd",

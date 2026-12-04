@@ -338,7 +338,7 @@ extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
   CDocLock lock(*doc);
   bool inserted = DocInsDoc(*doc, *source);
   if (inserted && IsRawCpp())
-    DocDump(*source, 100000);
+    DocDump(source, 100000);
   DocDelCpp(source);
   if (inserted) {
     for (int64_t i = 0; i < trailing_new_lines; i++)

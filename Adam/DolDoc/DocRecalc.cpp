@@ -483,7 +483,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         len = 0;
       }
     }
-    const auto *full = reinterpret_cast<const CDocEntry *>(entry);
+    auto *full = reinterpret_cast<CDocEntry *>(entry);
     ++num_entries;
     constexpr auto layout_flags = DOCEF_WORD_WRAP | DOCEF_HIGHLIGHT;
     entry->de_flags = (entry->de_flags & ~layout_flags) | (doc.flags & layout_flags);
@@ -667,6 +667,14 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       y++;
       if (++page_line >= settings.page_len)
         page_line = 0;
+    } else if (type == DOCT_HEX_ED) {
+      const auto hex=DocRecalcHexCpp(&doc,full,x,y,attr,draw_entry,find_entry);
+      if (find_entry && hex.rows && hex.distance<=best_d) {
+        best_entry=entry;
+        best_col=hex.col;
+        best_d=hex.distance;
+      }
+      y+=hex.rows;
     } else if (type == DOCT_PAGE_BREAK) {
       doc.flags |= DOCF_BWD_MOVEMENT;
       x = settings.left_margin + settings.indent;
@@ -789,8 +797,12 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       doc.cur_col = best_col;
       doc.best_d = best_d < 8 ? 0 : best_d;
     }
-    doc.x = doc.cur_entry->x + doc.cur_col;
-    doc.y = doc.cur_entry->y;
+    if (doc.cur_entry->Type()==DOCT_HEX_ED)
+      DocHexXYCpp(&doc);
+    else {
+      doc.x=doc.cur_entry->x+doc.cur_col;
+      doc.y=doc.cur_entry->y;
+    }
     doc.line = int64_t(doc.y) + 1;
     doc.col = int64_t(doc.x) + 1;
     if (has_cursor && task)

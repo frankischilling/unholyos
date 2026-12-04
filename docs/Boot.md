@@ -5213,6 +5213,21 @@ index and prefix bounds, the dictionary popup heading, and the source
 editor opened for `TaskRep`. The expected result is
 `Adam autocomplete 3F DONE`.
 
+`AdamDocHexProbe.HC` checks `DocD` and `DocDm` geometry and text cells, caret
+placement, hex and character edits to the backing buffer, binary-resource
+reference counts, and the output from `DocDump` and `DocPutLine`. The expected
+result is `Adam hex 3F 3 3 DONE`.
+
+The optional window benchmark puts a 32 KiB `DocD` buffer in a terminal,
+waits for its last row to be visible, and measures the window update counter
+during a title-bar drag. Both modes use the same one-CPU, 512 MiB QEMU guest.
+
+```sh
+build/Linux/TestBoot --window-hex qemu-system-x86_64 build/unholyos.iso build/window-hex
+build/Linux/TestBoot --window-hex-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/window-hex-reference
+```
+
 ```sh
 make test-adam-startup
 build/Linux/TestBoot --adam-startup-reference qemu-system-x86_64 \
