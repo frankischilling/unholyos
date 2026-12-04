@@ -94,7 +94,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 141, "Missing original Adam startup functions");
+    Check(sources.size() == 158, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help &&
@@ -106,7 +106,7 @@ public:
                           [&](auto pc) { return Contains(sprite_init, pc, 1); }),
           "Missing original sprite classes, defines or list source links");
     for (const auto &name : graphics_declarations)
-      Check(graphics_bound.contains(name) || adam_runtime.contains(name),
+      Check(graphics_bound.contains(name) || adam_runtime.contains(name) || sources.contains(name),
             "A declaration from Adam/Gr/GrExt.HC is unbound");
     Check(home_functions.size() == 2 && home_functions == home_exports,
           "Adam startup hooks did not bind to their native exports");
@@ -410,7 +410,16 @@ private:
         {"GrScaleZoom", "Gr/GrScrn"}, {"GrZoomInScrn", "Gr/GrScrn"},
         {"GrUpdateTextBG", "Gr/GrScrn"}, {"GrUpdateTextFG", "Gr/GrScrn"},
         {"DCBlotColor8", "Gr/GrScrn"}, {"GrUpdateTextModeText", "Gr/GrScrn"},
-        {"GrUpdateVGAGraphics", "Gr/GrScrn"}, {"GrUpdateScrn", "Gr/GrScrn"}};
+        {"GrUpdateVGAGraphics", "Gr/GrScrn"}, {"GrUpdateScrn", "Gr/GrScrn"},
+        {"GrPlot0", "Gr/GrBitMap"}, {"GrPeek0", "Gr/GrBitMap"},
+        {"GrBlot", "Gr/GrBitMap"}, {"GrBitMap4ToBitMap8", "Gr/GrBitMap"},
+        {"GrBitMap1ToBitMap8", "Gr/GrBitMap"}, {"DCExt", "Gr/GrBitMap"},
+        {"DCDiff", "Gr/GrBitMap"}, {"GrPutChar", "Gr/GrBitMap"},
+        {"GrPutS", "Gr/GrBitMap"}, {"GrVPutS", "Gr/GrBitMap"},
+        {"GrPrint", "Gr/GrBitMap"}, {"GrVPrint", "Gr/GrBitMap"},
+        {"GrRect", "Gr/GrBitMap"}, {"GrRayLenMinus", "Gr/GrBitMap"},
+        {"GrRayLen", "Gr/GrBitMap"}, {"GrHLine", "Gr/GrBitMap"},
+        {"GrVLine", "Gr/GrBitMap"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
@@ -425,6 +434,9 @@ private:
           name == "ODESize" || name == "ODERenum" || name == "MassFind" ||
           name == "SpringFind" || name == "MassOrSpringFind" ||
           name == "MassFindNum" || name == "ODERstInactive";
+    if (it->second == "Gr/GrBitMap")
+      is_public = !name.starts_with("GrBitMap") && !name.starts_with("GrRayLen") &&
+          name != "GrPutS" && name != "GrVPutS";
     Check(link.starts_with("FL:") &&
               link.find("/Adam/" + std::string(it->second) + ".HC,") !=
                   std::string::npos &&

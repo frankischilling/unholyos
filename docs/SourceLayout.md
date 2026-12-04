@@ -1019,6 +1019,11 @@ blits, and filled rectangles. `GrAsm.asm` reads the text-cell window
 depth buffer. The bootstrap gives Adam the full screen and initializes
 the depth buffer to zero until the window manager owns it.
 
+Adam loads Terry A. Davis's `Adam/Gr/GrBitMap.HC` after `GrScrn.HC`.
+HolyC calls the loaded bitmap routines. The native compositor and C++
+drawing callers continue to use the implementations linked into the
+kernel and compiler module.
+
 Opaque blits read a word's source pixels before writing the corresponding
 destination pixels, including when the two contexts share storage.
 The EQU, MONO and XOR paths in `GrBlot` use the clipping masks in
@@ -1029,6 +1034,12 @@ bytes beyond the bitmap. The default masks discard those bytes. A caller
 that changes the masks can observe this difference.
 `BlotWordProbe.HC` checks clipped offsets, edge masks, window coverage
 and overlapping source and destination pixels in the guest.
+`StoreOrderProbe.HC` checks the pointer updates used by the word blitter.
+Following `Compiler/BackB.HC::ICAssignPostIncDec`, a store through a
+postfix pointer evaluates the value, stores it, and then advances the
+pointer. The compiler also reads a simple destination pointer after
+evaluating the value, so a postfix update on that side can change where
+the value is stored.
 
 `GrBlot` also handles transparent EQU, MONO and XOR eight pixels at a
 time when the device contexts have separate bodies and the plot has no

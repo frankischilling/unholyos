@@ -1182,8 +1182,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
              "Compiler startup stopped before Adam graphics and terminal tasks.\n";
   } catch (...) {
     std::cerr << ReadText(serial) << ReadText(dir / "qemu.log");
-    std::error_code ignored;
-    fs::remove_all(dir, ignored);
+    std::cerr << "Evidence: " << dir << '\n';
     throw;
   }
   fs::remove_all(dir);

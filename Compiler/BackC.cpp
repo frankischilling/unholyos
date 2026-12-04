@@ -417,6 +417,61 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     bool frame=FrameAddress(target.address);
     if (!frame) {
       const auto &address=code[target.left];
+      if (op==IC_ASSIGN && !target.address.valid && !address.locked &&
+          (address.code==IC_PP_ || address.code==IC_MM_)) {
+        const auto &pointer=code[address.left];
+        const bool inc=address.code==IC_PP_;
+        if (!EmitValue(out,code,node.right,depth+1,stack_slots,target.type))
+          return false;
+        out.Bytes(0x50); // Save the RHS while locating the pointer.
+        if (pointer.local_reg) {
+          out.LocalLoad(pointer.local_reg,pointer.type);
+        } else {
+          if (!EmitAddress(out,code,pointer,CMemOp::Lea,depth+1,stack_slots+1))
+            return false;
+          out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
+          out.Load(pointer.type);
+        }
+        out.Bytes(0x48,0x89,0xC2,0x58); // MOV RDX,RAX and POP RAX
+        out.Extend(target.type,0xC0);
+        EmitAssignResult(out,node,target,false);
+        // ICAssignPostIncDec in BackB.HC updates the pointer after the store.
+        if (!pointer.local_reg && address.data==1 && TypeSize(pointer.type)==8) {
+          out.Bytes(0x48,0xFF,inc?0x01:0x09); // INC or DEC QWORD [RCX]
+        } else {
+          out.Bytes(0x50,0x48,0x89,0xD0); // PUSH RAX and MOV RAX,RDX
+          out.AddSub(inc,address.data);
+          if (pointer.local_reg) {
+            out.LocalStore(pointer.local_reg);
+          } else {
+            out.Bytes(0x48,0x89,0xCA); // MOV RDX,RCX
+            out.Store(pointer.type);
+          }
+          out.Bytes(0x58); // POP RAX
+        }
+        return true;
+      }
+      const bool local_pointer=address.code==IC_DEREF &&
+          (address.local_reg || FrameAddress(address.address));
+      const auto &mem=target.address;
+      if (op==IC_ASSIGN && local_pointer &&
+          (!mem.valid || (mem.base==target.left && mem.index==NO_IC))) {
+        if (!EmitValue(out,code,node.right,depth+1,stack_slots,target.type))
+          return false;
+        // Read the destination pointer after evaluating the value.
+        if (address.local_reg && TypeSize(address.type)==8 &&
+            (!mem.valid || !mem.disp)) {
+          out.Bytes(0x4C,0x89,0xC2+((address.local_reg&7)<<3)); // MOV RDX,R12..R15
+        } else {
+          out.Bytes(0x50); // PUSH RAX
+          if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots+1))
+            return false;
+          out.Bytes(0x48,0x89,0xC2,0x58); // MOV RDX,RAX and POP RAX
+        }
+        out.Extend(target.type,0xC0);
+        EmitAssignResult(out,node,target,false);
+        return true;
+      }
       if (!target.address.valid && address.code==IC_RBP) {
         // Preserve the incoming accumulator and the stack slot for the address.
         out.Bytes(0x48,0x8D,0x95); // LEA RDX,[RBP+disp32]
