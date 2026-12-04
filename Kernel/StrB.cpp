@@ -150,14 +150,13 @@ extern "C" void HelpCpp()
 extern "C" int64_t LstMatchCpp(const uint8_t *needle, const uint8_t *list,
                                uint64_t flags);
 
-extern "C" void ScanFlagsCpp(uint8_t *dst, const uint8_t *list,
-                              const char *src)
+bool TryScanFlags(uint8_t *dst,const uint8_t *list,const char *src)
 {
-  if (!src || !dst || !list)
-    return;
+  if (!src || !*src || !dst || !list)
+    return true;
   auto *buf = MAlloc(StrLen(src) + 1, CurrentTask()->data_heap);
   if (!buf)
-    return;
+    return true;
   while (*src) {
     while (*src && *src != '+' && *src != '-')
       src++;
@@ -174,7 +173,7 @@ extern "C" void ScanFlagsCpp(uint8_t *dst, const uint8_t *list,
     auto i = LstMatchCpp(buf, list, 0);
     if (i < 0) {
       Free(buf);
-      RaiseHolyC(0x67616C466E616353ULL); // ScanFlag
+      return false;
     }
     auto bit = uint8_t{1} << (i & 7);
     if (set)
@@ -183,6 +182,13 @@ extern "C" void ScanFlagsCpp(uint8_t *dst, const uint8_t *list,
       dst[i >> 3] &= ~bit;
   }
   Free(buf);
+  return true;
+}
+
+extern "C" void ScanFlagsCpp(uint8_t *dst,const uint8_t *list,const char *src)
+{
+  if (!TryScanFlags(dst,list,src))
+    RaiseHolyC(SCAN_FLAG_EXCEPTION);
 }
 
 extern "C" char *StrPrintFlagsCpp(char *dst, const char *list, uint64_t flags)

@@ -159,7 +159,7 @@ void RedSeaISOHC(),RedSeaISO9660HC();
 void FileWriteHC(), BlkDevNextFreeSlotHC(), BlkDevAddHC(), Let2DrvHC();
 void FSizeHC(), FOpenHC(), FCloseHC(), FBlkReadHC(), FBlkWriteHC();
 void FileAttrHC(), CopySingleHC();
-void DelHC(),CopyHC(),MoveHC(),CopyTreeHC(),DelTreeHC(),DirMkHC(),ScanFlagsHC();
+void DelHC(),CopyHC(),MoveHC(),CopyTreeHC(),DelTreeHC(),TouchHC(),DirMkHC(),ScanFlagsHC();
 void DskChkHC(),DskPrtHC(),DrvViewHC(),DskViewHC(),DrvUnusedHC();
 void ATARepHC(),ATARepFindHC(),ATAIDDrvsHC(),ATAMountHC(),MountIDEAutoHC();
 void DirTreeSerializeHC(), DirTreeUnserializeHC(), SizeHC(), FileCntHC(),
@@ -869,6 +869,7 @@ bool LoadKernel(CTask &task)
       {"Unzip", reinterpret_cast<uintptr_t>(UnzipHC)},
       {"CopyTree", reinterpret_cast<uintptr_t>(CopyTreeHC)},
       {"DelTree", reinterpret_cast<uintptr_t>(DelTreeHC)},
+      {"Touch", reinterpret_cast<uintptr_t>(TouchHC)},
       {"DirMk", reinterpret_cast<uintptr_t>(DirMkHC)},
       {"DskChk", reinterpret_cast<uintptr_t>(DskChkHC)},
       {"DskPrt", reinterpret_cast<uintptr_t>(DskPrtHC)},

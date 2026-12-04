@@ -122,7 +122,7 @@ GLOBAL FileWriteHC,BlkDevNextFreeSlotHC,BlkDevAddHC,Let2DrvHC,BlkReadHC,BlkWrite
 GLOBAL FSizeHC,FOpenHC,FCloseHC,FBlkReadHC,FBlkWriteHC
 GLOBAL FmtHC
 GLOBAL FileAttrHC,CopySingleHC
-GLOBAL DelHC,CopyHC,MoveHC,CopyTreeHC,DelTreeHC,DirMkHC,ScanFlagsHC
+GLOBAL DelHC,CopyHC,MoveHC,CopyTreeHC,DelTreeHC,TouchHC,DirMkHC,ScanFlagsHC
 GLOBAL DskChkHC,DskPrtHC,DrvViewHC,DskViewHC,DrvUnusedHC
 GLOBAL ATARepHC,ATARepFindHC,ATAIDDrvsHC,ATAMountHC,MountIDEAutoHC
 GLOBAL DirTreeSerializeHC,DirTreeUnserializeHC,SizeHC,FileCntHC,FFHC,ZipHC,UnzipHC
@@ -491,7 +491,7 @@ EXTERN FileWriteCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadCpp,Blk
 EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenCpp,FCloseCpp,FBlkReadCpp,FBlkWriteCpp
 EXTERN FileAttrCpp,CopySingleCpp
-EXTERN DelCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,DirMkCpp,ScanFlagsCpp
+EXTERN DelCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,TouchCpp,DirMkCpp,ScanFlagsCpp
 EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
 EXTERN ATARepCpp,ATARepFindCpp,ATAIDDrvsCpp,ATAMountCpp,MountIDEAutoCpp
 EXTERN DirTreeSerializeCpp,DirTreeUnserializeCpp,SizeCpp,FileCntCpp,FFCpp,ZipCpp,UnzipCpp
@@ -1130,6 +1130,7 @@ HOLYC_CPP ZipHC,ZipCpp,2
 HOLYC_CPP UnzipHC,UnzipCpp,2
 HOLYC_CPP CopyTreeHC,CopyTreeCpp,3
 HOLYC_CPP DelTreeHC,DelTreeCpp,2
+HOLYC_CPP TouchHC,TouchCpp,4
 HOLYC_CPP DirMkHC,DirMkCpp,2
 HOLYC_CPP DskChkHC,DskChkCpp,3
 HOLYC_PRINT DskPrtHC,DskPrtCpp,1
