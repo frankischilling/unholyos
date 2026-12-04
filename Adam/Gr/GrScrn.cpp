@@ -418,8 +418,8 @@ static void GrUpdateTasks()
     MemCpy(&idle,&CurrentCPU()->idle_factor,sizeof(idle));
     constexpr COdeF64 tenth=0.1,low=0.2,high=0.8,one=1.0;
     const auto target=ClampCpp(F64SubBits(idle,tenth.bits),low.bits,high.bits);
-    ode_alloced_factor.bits=LowPass1Cpp(tenth.bits,ode_alloced_factor.bits,target,
-                                        F64DivBits(one.bits,winmgr.fps));
+    auto &factor=*ode_alloced_factor_ptr;
+    factor.bits=LowPass1Cpp(tenth.bits,factor.bits,target,F64DivBits(one.bits,winmgr.fps));
   }
 }
 

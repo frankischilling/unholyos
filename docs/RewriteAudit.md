@@ -119,7 +119,7 @@ part of the full rewrite.
   service explicitly assigned jobs. CPU restart and cross-core
   exception and debugger behavior still need work.
 - `Adam/MakeAdam.cpp` compiles the unchanged `Adam/AExts.HC` declarations
-  before the math, training, memory and task-report sources during ordinary boot.
+  before the math, training, memory, task-report and ODE sources during ordinary boot.
   The boot probe verifies all 88 declarations resolve to callable entries.
   Child tasks inherit the Adam namespace. Missing and malformed source
   tests verify rollback before the desktop starts.

@@ -1240,7 +1240,7 @@ bool LoadKernel(CTask &task)
       {"ODERK4OneStep", reinterpret_cast<uintptr_t>(ODERK4OneStepHC)},
       {"ODERK5OneStep", reinterpret_cast<uintptr_t>(ODERK5OneStepHC)},
       {"ODEsUpdate", reinterpret_cast<uintptr_t>(ODEsUpdateHC)},
-      {"ode_alloced_factor", reinterpret_cast<uintptr_t>(&ode_alloced_factor)},
+      {"ode_alloced_factor_ptr", reinterpret_cast<uintptr_t>(&ode_alloced_factor_ptr)},
       {"Freq2Ona", reinterpret_cast<uintptr_t>(Freq2OnaHC)},
       {"Snd", reinterpret_cast<uintptr_t>(SndHC)},
       {"ScrnCast", reinterpret_cast<uintptr_t>(ScrnCastHC)},

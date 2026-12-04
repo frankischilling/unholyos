@@ -81,8 +81,6 @@ bool CmpODERecords(CHashTable *table,CHashClass *task)
   CHashClass *types[]{ode+1,f64,f64+1,f64+1};
   const char *mp_args[]{"o","t","cpu_num","state","DstateDt"};
   CHashClass *mp_types[]{ode+1,f64,i64,f64+1,f64+1};
-  auto *factor=reinterpret_cast<void *>(CmpSysExport("ode_alloced_factor"));
   return CmpKernelCallback(table,*ode,"derive",offsetof(CMathODE,derive),*u0,4,args,types) &&
-         CmpKernelCallback(table,*ode,"mp_derive",offsetof(CMathODE,mp_derive),*u0,5,mp_args,mp_types) &&
-         factor && CmpKernelGlobal(table,"ode_alloced_factor",f64,factor);
+         CmpKernelCallback(table,*ode,"mp_derive",offsetof(CMathODE,mp_derive),*u0,5,mp_args,mp_types);
 }

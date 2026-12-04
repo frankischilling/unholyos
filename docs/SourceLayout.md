@@ -3588,6 +3588,12 @@ fields and callback signatures, including the original `CSpring.const`
 name. `Adam/AMathODE.asm` adapts the public calls and the worker entry
 to the HolyC stack ABI.
 
+Adam compiles the unchanged `Adam/AMathODE.HC` before starting graphics.
+The original functions and Cash–Karp coefficients are inherited by HolyC
+tasks. The source owns `ode_alloced_factor`. `Adam/MakeAdam.cpp` passes its
+address to the native `ODEsUpdateCpp` and `GrUpdateTasks`, so the solver and
+the window manager use the same budget that HolyC reads and updates.
+
 The native arithmetic helpers round each operator result to binary64.
 Expressions that stay in x87 registers in the reference can retain
 extra precision between operations. The solver handles callback
@@ -3683,15 +3689,15 @@ graphical Kill links and the complete original Adam startup remain pending.
 ## Adam source namespace
 
 `Adam/MakeAdam.cpp` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
-`AMem.HC` and `TaskRep.HC` in reference order before graphics contexts and
-user tasks are created. It owns their JIT
+`AMem.HC`, `TaskRep.HC` and `AMathODE.HC` in reference order before graphics
+contexts and user tasks are created. It owns their JIT
 functions and typed symbols in Adam's heaps. The shared compiler class
 table is chained above the kernel export table, preserving the raw
 exports needed by module relocations. The idle task and new child tasks
 inherit the published namespace. If an include is absent or compilation
 fails, the private tables and generated code are released and the
-startup gate prevents publication of the desktop. This is a limited
-native bridge, not execution of the original startup project.
+startup gate prevents publication of the desktop. This native bridge runs
+the first six includes in the original startup project.
 
 `Compiler/CMisc.cpp` implements `Option` and `GetOption` on the active
 compiler context. `OPTf_NO_REG_VAR` disables automatic local-register

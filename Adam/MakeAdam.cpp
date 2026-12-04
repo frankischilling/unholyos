@@ -1,5 +1,6 @@
 #include "../Kernel/KernelB.hpp"
 #include "../Compiler/CompilerA.hpp"
+#include "AMathODE.hpp"
 
 // These tables are private until all startup declarations succeed. Release
 // generated functions before their metadata; borrowed native entry points
@@ -42,8 +43,25 @@ bool MakeAdam()
   table->next = kernel;
   task->hash_table = table;
 
+  auto fail = [&](const char *file) {
+    // No child may inherit partially initialized compiler symbols.
+    task->hash_table = kernel;
+    task->last_fun = old_fun;
+    AdamSourceDel(table, kernel);
+    SerialPutS("UnholyOS: Adam source failed ");
+    SerialPutS(file);
+    SerialPutS("\r\n");
+    SerialPutS("UnholyOS: Adam source rollback, code bytes ");
+    SerialPutHex(code_heap->used_u8s - code_used);
+    SerialPutS(", data bytes ");
+    SerialPutHex(data_heap == code_heap ? 0 : data_heap->used_u8s - data_used);
+    SerialPutS("\r\n");
+    return false;
+  };
+
+  constexpr const char *ode_source = "/Adam/AMathODE.HC";
   const char *files[]{"/Adam/AExts.HC", "/Adam/AMath.HC", "/Adam/Training.HC",
-                      "/Adam/AMem.HC", "/Adam/TaskRep.HC"};
+                      "/Adam/AMem.HC", "/Adam/TaskRep.HC", ode_source};
   for (const char *file : files) {
     SerialPutS("UnholyOS: loading Adam source ");
     SerialPutS(file);
@@ -63,22 +81,17 @@ bool MakeAdam()
         Free(program);
       }
     }
-    if (!result.okay || result.exception) {
-      // No child may inherit partially initialized compiler symbols.
-      task->hash_table = kernel;
-      task->last_fun = old_fun;
-      AdamSourceDel(table, kernel);
-      SerialPutS("UnholyOS: Adam source failed ");
-      SerialPutS(file);
-      SerialPutS("\r\n");
-      SerialPutS("UnholyOS: Adam source rollback, code bytes ");
-      SerialPutHex(code_heap->used_u8s - code_used);
-      SerialPutS(", data bytes ");
-      SerialPutHex(data_heap == code_heap ? 0 : data_heap->used_u8s - data_used);
-      SerialPutS("\r\n");
-      return false;
-    }
+    if (!result.okay || result.exception)
+      return fail(file);
   }
+
+  auto *factor = reinterpret_cast<CHashGlblVar *>(
+      HashSingleTableFind("ode_alloced_factor", table, HTT_GLBL_VAR));
+  if (!factor || !factor->data_addr || factor->size != int64_t(sizeof(COdeF64)) ||
+      ClassRawType(*factor->var_class) != RT_F64)
+    return fail(ode_source);
+  // The native window manager smooths the budget in Adam's HolyC storage.
+  ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);
 
   // The idle task was created before the compiler was loaded.
   CurrentCPU()->idle_task->hash_table->next = table;

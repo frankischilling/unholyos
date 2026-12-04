@@ -472,6 +472,11 @@ public:
                                  uint64_t kernel,
                                  std::span<const CNativeSourceMap> maps)
   {
+    const auto ode = ReadText("Adam/AMathODE.HC");
+    const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
+    for (std::sregex_iterator it(ode.begin(), ode.end(), define), end;
+         it != end; ++it)
+      ode_defines.emplace((*it)[1].str(), (*it)[2].str());
     VerifyTable(table, classes, false);
     VerifyTable(classes, kernel, true);
     const auto aexts = ReadText("Adam/AExts.HC");
@@ -507,8 +512,10 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 34, "Missing original Adam startup functions");
-    Check(startup_defines.size() == 10, "Missing Adam startup defines");
+    Check(sources.size() == 62, "Missing original Adam startup functions");
+    Check(ode_factor && ode_help && !ode_defines.empty() &&
+              startup_defines.size() == 10 + ode_defines.size(),
+          "Missing Adam startup data or defines");
     Check(home_functions.size() == 2 && home_functions == home_exports,
           "Adam startup hooks did not bind to their native exports");
     std::cout << "Verified Adam source functions " << sources.size()
@@ -530,6 +537,8 @@ private:
   uint64_t owners[2];
   const CTestHeap *heaps[2];
   std::array<uint64_t, 2> used{};
+  std::map<std::string, std::string> ode_defines;
+  bool ode_factor = false, ode_help = false;
   std::map<uint64_t, uint64_t> allocations;
   std::map<uint64_t, Bytes> snapshots;
   std::set<std::string> sources;
@@ -726,13 +735,30 @@ private:
         {"TaskMemUsed", "AMem"}, {"HeapRep", "AMem"},
         {"IsInHeapCtrl", "AMem"}, {"HeapCtrlWalk", "AMem"},
         {"IsInHeap", "AMem"}, {"HeapWalk", "AMem"},
-        {"TaskRepTask", "TaskRep"}, {"TaskRep", "TaskRep"}};
+        {"TaskRepTask", "TaskRep"}, {"TaskRep", "TaskRep"},
+        {"LowPass1", "AMathODE"}, {"ODERstPtrs", "AMathODE"},
+        {"ODENew", "AMathODE"}, {"ODEPause", "AMathODE"}, {"ODEDel", "AMathODE"},
+        {"ODESize", "AMathODE"}, {"ODESetMassesPtrs", "AMathODE"},
+        {"ODEState2Internal", "AMathODE"}, {"ODEInternal2State", "AMathODE"},
+        {"ODERenum", "AMathODE"}, {"MassFind", "AMathODE"}, {"SpringFind", "AMathODE"},
+        {"MassOrSpringFind", "AMathODE"}, {"MassFindNum", "AMathODE"},
+        {"ODERstInactive", "AMathODE"}, {"ODECalcSprings", "AMathODE"},
+        {"ODECalcDrag", "AMathODE"}, {"ODEApplyAccelerationLimit", "AMathODE"},
+        {"ODEMPTask", "AMathODE"}, {"ODEMPWake", "AMathODE"}, {"ODEMPSleep", "AMathODE"},
+        {"ODECallMPDerivative", "AMathODE"}, {"ODECallDerivative", "AMathODE"},
+        {"ODEOneStep", "AMathODE"}, {"ODERK4OneStep", "AMathODE"},
+        {"ODECashKarp", "AMathODE"}, {"ODERK5OneStep", "AMathODE"}, {"ODEsUpdate", "AMathODE"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
     const auto link = ReadGuestName(vm, fun[3]);
-    const bool is_public = name != "TaskRepTask" &&
+    bool is_public = name != "TaskRepTask" &&
         (it->second != "Training" || name == "KeyMap" || name == "TipOfDay");
+    if (it->second == "AMathODE")
+      is_public = name == "ODENew" || name == "ODEPause" || name == "ODEDel" ||
+          name == "ODESize" || name == "ODERenum" || name == "MassFind" ||
+          name == "SpringFind" || name == "MassOrSpringFind" ||
+          name == "MassFindNum" || name == "ODERstInactive";
     Check(link.starts_with("FL:") &&
               link.find("/Adam/" + std::string(it->second) + ".HC,") !=
                   std::string::npos &&
@@ -792,6 +818,14 @@ private:
     const auto idx = def[4] ? ReadGuestName(vm, def[4]) : std::string{};
     const auto link = ReadGuestName(vm, def[3]);
     const auto value = ReadGuestName(vm, def[8]);
+    if (auto it = ode_defines.find(name); it != ode_defines.end()) {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
+                !def[9] && idx == "Math/ODE" && link.starts_with("FL:") &&
+                link.find("/Adam/AMathODE.HC,") != std::string::npos &&
+                value == it->second,
+            ("Invalid ODE coefficient " + name).c_str());
+      return;
+    }
     if (name == "ST_BIBLE_LINES") {
       Check(uint32_t(def[2]) == 4 && def[10] == UINT64_MAX && !def[9] &&
                 !def[4] && link.starts_with("AD:0x") && value == "100110",
@@ -875,17 +909,28 @@ private:
             String(var[3]);
             String(var[4]);
             String(var[6]);
-            Check(!var[5] && !var[7] && (var[9] & 16),
-                  "Adam runtime global is not a native alias");
-            if (ReadGuestName(vm, var[1]) == "winmgr") {
+            Check(!var[5] && !var[7], "Unexpected Adam global relocation metadata");
+            const auto name = ReadGuestName(vm, var[1]);
+            const auto data = var[offsetof(CHashGlblVar, data_addr) / 8];
+            if (name == "ode_alloced_factor") {
+              const auto link = ReadGuestName(vm, var[3]);
+              Check(!ode_factor && var[8] == sizeof(double) && !var[9] &&
+                        link.starts_with("FL:") &&
+                        link.find("/Adam/AMathODE.HC,") != std::string::npos,
+                    "ODE time budget is not owned by the original source");
+              Allocation(data, 1, sizeof(double));
+              ode_factor = true;
+            } else
+              Check(var[9] & GVF_ALIAS, "Adam runtime global is not a native alias");
+            if (name == "winmgr") {
               if (var[3]) {
                 const auto link = ReadGuestName(vm, var[3]);
                 Check(!adam_winmgr && link.starts_with("FL:") &&
-                          link.find("/Adam/AExts.HC,") != std::string::npos && var[8],
+                          link.find("/Adam/AExts.HC,") != std::string::npos && data,
                       "Invalid winmgr declaration from Adam/AExts.HC");
-                adam_winmgr = var[8];
+                adam_winmgr = data;
               } else
-                native_winmgr = var[8];
+                native_winmgr = data;
             }
             Dimensions(var[12]);
             if (var[11])
@@ -902,6 +947,19 @@ private:
                     "Unexpected compiler namespace definition");
             } else
               StartupDefine(def);
+          } else if (!classes && type == HTT_HELP_FILE) {
+            Allocation(address, 1, sizeof(CHashSrcSym));
+            const auto help = Read<8>(address);
+            String(help[1]);
+            String(help[3]);
+            String(help[4]);
+            Check(!ode_help && uint32_t(help[2]) == (HTT_HELP_FILE | HTF_PUBLIC) &&
+                      ReadGuestName(vm, help[1]).ends_with("/Doc/ODE.DD.Z") &&
+                      ReadGuestName(vm, help[3]).find("/Adam/AMathODE.HC,") !=
+                          std::string::npos && ReadGuestName(vm, help[4]) == "Math/ODE" &&
+                      !help[5] && !help[6] && !help[7],
+                  "Invalid ODE help registration");
+            ode_help = true;
           } else if (!classes && type == HTT_EXPORT_SYS_SYM) {
             Allocation(address, 1, sizeof(CHashExport));
             String(entry[1]);
@@ -913,8 +971,9 @@ private:
                       home_exports.emplace(name, symbol[8]).second,
                   "Invalid native HomeSys startup export");
           } else {
-            Check(classes && (type == 1 || type == 0x200),
-                  "Unexpected Adam namespace entry type");
+            if (!classes || (type != 1 && type != 0x200))
+              throw std::runtime_error("Unexpected Adam namespace entry " +
+                                       ReadGuestName(vm, entry[1]));
             Allocation(address, 1, type == 1 ? 72 : 48);
             String(entry[1]);
           }

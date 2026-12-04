@@ -5184,10 +5184,11 @@ graphical activation of the interactive Kill links.
 ## Adam startup source ownership
 
 The standard DVD contains Terry A. Davis's original `AExts.HC`,
-`AMath.HC`, `Training.HC`, `AMem.HC` and `TaskRep.HC`. The native boot bridge compiles
+`AMath.HC`, `Training.HC`, `AMem.HC`, `TaskRep.HC` and `AMathODE.HC`.
+The native boot bridge compiles
 them in reference order before desktop initialization. Host boot
 inspection checks the compiler classes, accounts for the live metadata
-and machine-code allocations, and verifies the source links for all 34
+and machine-code allocations, and verifies the source links for all 62
 original function definitions. It also checks that the forward
 declarations are present in the shared Adam namespace and that the
 `winmgr` declaration aliases the same global as the native header.
@@ -5196,6 +5197,12 @@ declarations are present in the shared Adam namespace and that the
 code from the original `Adam/Training.HC` in an ordinary terminal. The key map
 test exercises a guest-defined key description and Ctrl+Alt callback, and the
 stock startup test selects a tip from the unchanged `Tips.DD`.
+
+`AdamODEStartupProbe.HC` checks that `ODENew` and `ODEsUpdate` resolve to
+`AMathODE.HC` and that the window manager updates the original source's
+`ode_alloced_factor`. The compiler failure test changes that variable to
+an integer on a temporary DVD and checks that the late type mismatch
+discards the source namespace and all of its allocations.
 
 `AdamStartupProbe.HC` runs in a normal terminal without including those
 files again. It checks inherited source functions, task heap accounting,
