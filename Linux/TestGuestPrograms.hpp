@@ -1057,19 +1057,26 @@ inline void CCharacterGraphicsTest::RunPrograms()
     std::cout << "Boot source maps resolved kernel and compiler addresses and opened source\n";
     return;
   }
-  if (extern_import) {
-    const bool jit = desktop == CDesktopTest::ExternImportOptionJIT;
-    const auto *name = jit ? "ExternImportOptionInvalid.HC" : "ExternImportOption.PRJ";
-    const std::string source = jit ? "ETO.HC" : "ETO.PRJ";
+  auto stage_source = [&](const std::string &name, const std::string &dest) {
     if (reference) {
       cmd(R"(Cd("B:/");)");
       wait_text("B:/>");
-      const auto project = fs::absolute(fs::path("Linux/Fixtures") / name);
-      upload(project, false, false);
-      cmd("FileWrite(\"" + source + "\",cgprobe," +
-          std::to_string(fs::file_size(project)) + ");");
+      const auto source = fs::absolute(fs::path("Linux/Fixtures") / name);
+      upload(source, false, false);
+      cmd("\"Source copied %d\\n\",!!FileWrite(\"" + dest + "\",cgprobe," +
+          std::to_string(fs::file_size(source)) + ");");
     } else
-      cmd(std::string("Copy(\"::/") + name + "\",\"" + source + "\");");
+      cmd("\"Source copied %d\\n\",Copy(\"::/" + name + "\",\"" + dest + "\");");
+    wait_text("Source copied 1");
+  };
+  auto execute_source = [&](const std::string &source) {
+    cmd("ExeFile2(\"" + source + "\");\"Source ready %d\\n\",1;");
+    wait_text("Source ready 1");
+  };
+  if (extern_import) {
+    const bool jit = desktop == CDesktopTest::ExternImportOptionJIT;
+    stage_source(jit ? "ExternImportOptionInvalid.HC" : "ExternImportOption.PRJ",
+                 jit ? "ETO.HC" : "ETO.PRJ");
     if (jit) {
       cmd(R"(ExeFile2("ETO.HC");)");
       wait_compiler_exception(reference ? "B:/>" : "A:/>");
@@ -1094,18 +1101,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
     return;
   }
   if (desktop == CDesktopTest::TopStatements) {
-    if (reference) {
-      cmd(R"(Cd("B:/");)");
-      wait_text("B:/>");
-      const fs::path source = "Linux/Fixtures/TopStmt.HC";
-      upload(source, false, false);
-      cmd(R"("Top copy %d\n",!!FileWrite("TopStmt.HC",cgprobe,)" +
-          std::to_string(fs::file_size(source)) + ");");
-    } else
-      cmd(R"("Top copy %d\n",Copy("::/TopStmt.HC","TopStmt.HC");)");
-    wait_text("Top copy 1");
-    cmd(R"(ExeFile2("TopStmt.HC");"Top ready %d\n",1;)");
-    wait_text("Top ready 1");
+    stage_source("TopStmt.HC", "TopStmt.HC");
+    execute_source("TopStmt.HC");
     cmd(R"("Top JIT %d\n",_TopStmtResult;)");
     wait_text("Top JIT 42");
     cmd("ts_total=-99;");
@@ -1120,15 +1117,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
     return;
   }
   if (desktop == CDesktopTest::MixedChain) {
-    if (reference) {
-      cmd(R"(Cd("B:/");)");
-      wait_text("B:/>");
-      const auto source = fs::absolute("Linux/Fixtures/MixedChainProbe.HC");
-      upload(source, false, false);
-      cmd(R"(FileWrite("Chain.HC",cgprobe,)" + std::to_string(fs::file_size(source)) + ");");
-    } else
-      cmd(R"(Copy("::/MixedChainProbe.HC","Chain.HC");)");
-    cmd(R"(ExeFile2("Chain.HC");)");
+    stage_source("MixedChainProbe.HC", "Chain.HC");
+    execute_source("Chain.HC");
     constexpr uint64_t minus18 = 0xFFFFFFFFFFFFFFEE;
     constexpr uint64_t minus19 = 0xFFFFFFFFFFFFFFED;
     constexpr uint64_t three75 = 0x400E000000000002;
@@ -1174,15 +1164,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
     return;
   }
   if (desktop == CDesktopTest::ArrayCast) {
-    if (reference) {
-      cmd(R"(Cd("B:/");)");
-      wait_text("B:/>");
-      const auto source = fs::absolute("Linux/Fixtures/ArrayCastProbe.HC");
-      upload(source, false, false);
-      cmd(R"(FileWrite("Cast.HC",cgprobe,)" + std::to_string(fs::file_size(source)) + ");");
-    } else
-      cmd(R"(Copy("::/ArrayCastProbe.HC","Cast.HC");)");
-    cmd(R"(ExeFile2("Cast.HC");)");
+    stage_source("ArrayCastProbe.HC", "Cast.HC");
+    execute_source("Cast.HC");
     cmd(R"("CJ %X\n",_ArrayCastProbe;)");
     wait_text("CJ 1F");
     cmd(R"("CC %X\n",Cmp("Cast.HC",,"Cast.BIN");)");
@@ -1196,14 +1179,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
     return;
   }
   if (desktop == CDesktopTest::AOTHeapStaticInit) {
-    if (reference) {
-      cmd(R"(Cd("B:/");)");
-      wait_text("B:/>");
-      const auto project = fs::absolute("Linux/Fixtures/HeapStaticInit.PRJ");
-      upload(project, false, false);
-      cmd(R"(FileWrite("HS.PRJ",cgprobe,)" + std::to_string(fs::file_size(project)) + ");");
-    } else
-      cmd(R"(Copy("::/HeapStaticInit.PRJ","HS.PRJ");)");
+    stage_source("HeapStaticInit.PRJ", "HS.PRJ");
     cmd(R"(I64 hs0=GetTSC; "HC %X\n",Cmp("HS.PRJ",,"HS.BIN"); I64 hs1=GetTSC;)");
     wait_text("HC 0");
     cmd(R"hc(I64 hs2=GetTSC; if(Load("HS.BIN"))"HL %X\n",1; I64 hs3=GetTSC;)hc");
@@ -1219,15 +1195,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
   }
   if (desktop == CDesktopTest::AOTDataHeap || desktop == CDesktopTest::AOTDataHeapInvalid) {
     const bool invalid = desktop == CDesktopTest::AOTDataHeapInvalid;
-    const auto *name = invalid ? "HeapGlobalsInvalid.PRJ" : "HeapGlobals.PRJ";
-    if (reference) {
-      cmd(R"(Cd("B:/");)");
-      wait_text("B:/>");
-      const auto project = fs::absolute(fs::path("Linux/Fixtures") / name);
-      upload(project, false, false);
-      cmd(R"(FileWrite("Heap.PRJ",cgprobe,)" + std::to_string(fs::file_size(project)) + ");");
-    } else
-      cmd(std::string(R"(Copy("::/)") + name + R"(","Heap.PRJ");)");
+    stage_source(invalid ? "HeapGlobalsInvalid.PRJ" : "HeapGlobals.PRJ", "Heap.PRJ");
     cmd(R"("HC %X\n",Cmp("Heap.PRJ",,"Heap.BIN");)");
     wait_text(invalid ? "HC 1" : "HC 0");
     if (invalid) {
