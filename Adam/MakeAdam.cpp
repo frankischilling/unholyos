@@ -4,6 +4,7 @@
 #include "../Compiler/RuntimeHeaders.hpp"
 #include "AMathODE.hpp"
 #include "Gr/GrGlbls.hpp"
+#include "Gr/SpriteMesh.hpp"
 
 CExeCode *adam_source_code;
 static CHashTable *adam_source_table;
@@ -82,6 +83,18 @@ static const CHashGlblVar *AdamGraphicsGlobal(CHashTable *table,const char *name
 {
   return reinterpret_cast<const CHashGlblVar *>(
       HashSingleTableFind(name,table,HTT_GLBL_VAR));
+}
+
+template<class T>
+static T *AdamMeshClipboard(CHashTable *table,const char *name,const char *type)
+{
+  auto *var=AdamGraphicsGlobal(table,name);
+  auto *cls=FindType(type,table);
+  if (!var || !cls || var->var_class!=cls || var->size!=int64_t(sizeof(T)) || var->flags ||
+      var->dim.next)
+    return nullptr;
+  auto *head=reinterpret_cast<T *>(var->data_addr);
+  return head && head->next==head && head->last==head ? head : nullptr;
 }
 
 template<size_t Count>
@@ -260,8 +273,16 @@ bool MakeAdam()
   constexpr const char *sprite_plot="/Adam/Gr/GrSpritePlot.HC";
   if (!AdamSourceLoad(sprite_plot,&retained_code))
     return fail(sprite_plot);
+  constexpr const char *sprite_mesh="/Adam/Gr/SpriteMesh.HC";
+  if (!AdamSourceLoad(sprite_mesh,&retained_code))
+    return fail(sprite_mesh);
+  auto *vertices=AdamMeshClipboard<CMeshEdVertex>(table,"sys_clip_vertex_head","CMeshEdVertex");
+  auto *triangles=AdamMeshClipboard<CMeshEdTri>(table,"sys_clip_tri_head","CMeshEdTri");
+  if (!vertices || !triangles)
+    return fail(sprite_mesh);
   if (!GrInitStart(table))
     return fail(graphics_init);
+  MeshClipBind(vertices,triangles);
   gr_point_offsets={
       reinterpret_cast<const int64_t *>(AdamGraphicsGlobal(table,"gr_x_offsets")->data_addr),
       reinterpret_cast<const int64_t *>(AdamGraphicsGlobal(table,"gr_y_offsets")->data_addr)};

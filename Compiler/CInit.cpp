@@ -34,8 +34,6 @@ CInternalType internal_types_table[INTERNAL_TYPES_NUM] = {
 bool CmpLoadDefines()
 {
   extern bool GrInit4();
-  extern void MeshClipInit();
-  MeshClipInit();
   // Native boot definitions use a null caller frame, recording AD:0x0.
   if (!DefineLstLoadCpp("ST_RAW_TYPES",
                         " \0 \0I0\0U0\0I8\0U8\0I16\0U16\0I32\0U32\0I64\0U64\0"

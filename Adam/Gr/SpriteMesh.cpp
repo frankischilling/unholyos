@@ -607,14 +607,14 @@ void MeshCursorW(CMeshFrame &e, CTask *task, int64_t *_x, int64_t *_y,
   *_z = e.ms_z - e.ms_z % e.cur_snap;
 }
 
-static CMeshEdVertex sys_clip_vertex_head;
-static CMeshEdTri sys_clip_tri_head;
+static CMeshEdVertex *sys_clip_vertex_head;
+static CMeshEdTri *sys_clip_tri_head;
 static uint8_t sys_clip_busy;
 
-void MeshClipInit()
+void MeshClipBind(CMeshEdVertex *vertices, CMeshEdTri *triangles)
 {
-  QueInit(sys_clip_vertex_head.next, sys_clip_vertex_head.last);
-  QueInit(sys_clip_tri_head.next, sys_clip_tri_head.last);
+  sys_clip_vertex_head=vertices;
+  sys_clip_tri_head=triangles;
 }
 
 template <typename T> static void MeshClipQueDel(T &head)
@@ -680,8 +680,8 @@ bool MeshClipCopy(CMeshFrame &e)
     tmpt->flags =
         (tmpt->flags & ~(TF_COPIED | TF_SEL)) | (copied ? TF_COPIED : 0);
   }
-  MeshClipQueReplace(sys_clip_tri_head, tri_head);
-  MeshClipQueReplace(sys_clip_vertex_head, vertex_head);
+  MeshClipQueReplace(*sys_clip_tri_head, tri_head);
+  MeshClipQueReplace(*sys_clip_vertex_head, vertex_head);
   return true;
 mc_failed:
   MeshClipQueDel(tri_head);
@@ -731,13 +731,13 @@ void MeshClipPaste(CMeshFrame &e)
   CMeshLock lock(sys_clip_busy, true);
   auto *last_v = e.vertex_head.last;
   auto *last_t = e.tri_head.last;
-  for (auto *tmpv = sys_clip_vertex_head.next; tmpv != &sys_clip_vertex_head;
+  for (auto *tmpv = sys_clip_vertex_head->next; tmpv != sys_clip_vertex_head;
        tmpv = tmpv->next) {
     tmpv->copy = MeshVertexNew(e, tmpv->p.x, tmpv->p.y, tmpv->p.z);
     if (!tmpv->copy)
       goto mp_failed;
   }
-  for (auto *tmpt = sys_clip_tri_head.next; tmpt != &sys_clip_tri_head;
+  for (auto *tmpt = sys_clip_tri_head->next; tmpt != sys_clip_tri_head;
        tmpt = tmpt->next) {
     auto *v1 = tmpt->t[0]->copy, *v2 = tmpt->t[1]->copy, *v3 = tmpt->t[2]->copy;
     if (!MeshTriNew(e, std::bit_cast<CColorROPU32>(tmpt->mt.color), v1, v2, v3))
