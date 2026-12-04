@@ -196,19 +196,22 @@ public:
       }
       return Publish(image);
     }
+    // Named labels keep the image alive after this assembler is destroyed.
+    bool keep = false;
+    for (auto *s = symbols; s; s = s->next)
+      keep |= s->block && !s->scope;
+    const bool owned = size && keep && cc.retained_code;
     auto *image = size ? MAlloc(size, CurrentTask()->code_heap) : buf;
-    if ((size && !image) || !Emit(image, 0) || !Publish(image)) {
+    if ((size && !image) || !Emit(image, 0) ||
+        (owned && !ExeCodeRetain(cc.retained_code, image, hc))) {
       if (size)
         Free(image);
       return false;
     }
-    // The task's labels retain the assembled code.
-    bool keep = false;
-    for (auto *s = symbols; s; s = s->next)
-      keep |= s->block && !s->scope;
-    if (size && !keep)
+    const bool okay = Publish(image);
+    if (size && (!keep || (!owned && !okay)))
       Free(image);
-    return true;
+    return okay;
   }
 
 private:
@@ -217,11 +220,11 @@ private:
     return cc.token == t && Lex(cc) != TK_ERROR;
   }
 
-  CAsmSymbol *Symbol(const char *name)
+  CAsmSymbol *Symbol(const char *name, const CHashGlblVar *var = nullptr)
   {
     unsigned group = name[0] == '@' && name[1] == '@' ? scope : 0;
     for (auto *s = root->symbols; s; s = s->next)
-      if (s->scope == group && Same(s->name, name))
+      if (s->scope == group && s->var == var && Same(s->name, name))
         return s;
     auto *s = reinterpret_cast<CAsmSymbol *>(CAlloc(sizeof(CAsmSymbol), hc));
     if (!s)
@@ -232,6 +235,7 @@ private:
       return nullptr;
     }
     s->scope = group;
+    s->var = var;
     s->next = root->symbols;
     root->symbols = s;
     return s;
@@ -344,13 +348,25 @@ private:
     } else if (cc.token == '&') {
       if (Lex(cc) != TK_IDENT)
         return false;
+      CHashClass *cls = nullptr;
       if (auto *member = cc.local_var_entry) {
         if (member->flags & MLF_STATIC)
           return false;
         n.addend = member->offset;
-      } else if (!(n.plus = Symbol(cc.cur_str)))
-        return false;
+        cls = member->member_class;
+      } else {
+        auto *var = cc.hash_entry && (cc.hash_entry->type & HTT_GLBL_VAR)
+                        ? reinterpret_cast<CHashGlblVar *>(cc.hash_entry)
+                        : nullptr;
+        if (!(n.plus = Symbol(cc.cur_str, var)))
+          return false;
+        if (var)
+          cls = var->var_class;
+      }
       Lex(cc);
+      uint64_t count = 1;
+      if (cc.token == '.' && (!cls || !PrsMemberPath(cc, cls, n.addend, count)))
+        return false;
     } else if (cc.token == '(') {
       Lex(cc);
       if (!Expression(n, 1, depth + 1) || !Eat(')'))
@@ -565,6 +581,13 @@ private:
         return true;
       if (symbol->block) {
         value += sign * (symbol->block->origin + symbol->offset);
+        return true;
+      }
+      if (auto *var = symbol->var) {
+        uint64_t address;
+        if (!AsmGlobalAddress(*var, aot, address))
+          return false;
+        value += sign * address;
         return true;
       }
       auto *external =

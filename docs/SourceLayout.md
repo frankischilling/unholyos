@@ -3690,7 +3690,7 @@ graphical Kill links and the complete original Adam startup remain pending.
 
 `Adam/MakeAdam.cpp` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
 `AMem.HC` and `TaskRep.HC`, then the original `AMathODE.HC` and the first
-four includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
+five includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
 are created. It owns their JIT
 functions and typed symbols in Adam's heaps. The shared compiler class
 table is chained above the kernel export table, preserving the raw
@@ -3715,7 +3715,17 @@ a temporary alias that borrows the original class members and links
 `gr` through the kernel export.
 The native bootstrap owns the compiled top-level statements that keep
 string literals, and releases them along with the private tables if
-startup fails. The later graphics includes start at `Gr/GrTextBase.HC`.
+startup fails.
+
+The original `Gr/GrTextBase.HC` assembles the four `_TEXT_*` labels
+against the live `gr.text_base` member and supplies `TextPrint`,
+`TextBorder`, and `TextRect` in HolyC. The compiler resolves typed
+global member addresses in JIT assembly and for data in an AOT module.
+External AOT relocations still use the original patch format, which
+has no field for an imported member offset. The native renderer keeps
+its direct C++ and NASM entry points. Its rectangle fill uses the same
+row-wise `MemSetU32` operation as the original routine. The later
+graphics includes start at `Gr/GrAsm.HC`.
 
 `Compiler/CMisc.cpp` implements `Option` and `GetOption` on the active
 compiler context. `OPTf_NO_REG_VAR` disables automatic local-register

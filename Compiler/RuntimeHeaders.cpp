@@ -220,6 +220,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"Print", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
       {"MStrPrint", U8Ptr, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
       {"StrPrint", U8Ptr, FF_DOT_DOT_DOT, {{"dst", U8Ptr}, {"fmt", U8Ptr}}},
+      {"StrPrintJoin", U8Ptr, FF_RET1,
+       {{"dst", U8Ptr}, {"fmt", U8Ptr}, {"argc", I64}, {"argv", I64Ptr}}},
       {"CatPrint", U8Ptr, FF_DOT_DOT_DOT, {{"dst", U8Ptr}, {"fmt", U8Ptr}}},
       {"CAlloc", U8Ptr, FF_RET1, {{"size", I64}, {"mem_task", TaskPtr, true}}},
       {"ACAlloc", U8Ptr, FF_RET1, {{"size", I64}}},

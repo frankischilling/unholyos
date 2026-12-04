@@ -15,6 +15,22 @@ const CHashExport *AsmExternal(const CCmpCtrl &cc,const CAOT *aot,
              : nullptr;
 }
 
+bool AsmGlobalAddress(const CHashGlblVar &var,const CAOT *aot,uint64_t &address)
+{
+  if (var.sym.hash.type & HTF_UNRESOLVED)
+    return false;
+  if (!aot && var.data_addr)
+    address=reinterpret_cast<uintptr_t>(var.data_addr);
+  else if (aot && (var.flags & (GVF_ALIAS | GVF_IMPORT))==GVF_ALIAS &&
+           var.data_addr)
+    address=reinterpret_cast<const CHashExport *>(var.data_addr)->val;
+  else if (auto *block=aot ? AOTBinBlkFind(*aot,&var) : nullptr)
+    address=block->rip;
+  else
+    return false;
+  return true;
+}
+
 bool AsmResolve(CCmpCtrl &cc,CAOT *aot,CCodeCtrl *coc,size_t origin,
                 const CAsmUnresolvedRef &fix,uint8_t *dest,uintptr_t base)
 {
@@ -27,6 +43,17 @@ bool AsmResolve(CCmpCtrl &cc,CAOT *aot,CCodeCtrl *coc,size_t origin,
     if (symbol->block) {
       value+=sign*(AsmOrigin(*symbol->block)+symbol->offset);
       bases+=sign;
+      return true;
+    }
+    if (auto *var=symbol->var) {
+      uint64_t address;
+      if (!AsmGlobalAddress(*var,aot,address))
+        return false;
+      value+=sign*address;
+      if (aot)
+        bases+=sign;
+      else
+        c_address=!c_address;
       return true;
     }
     if (coc && !symbol->imported) {
@@ -47,13 +74,17 @@ bool AsmResolve(CCmpCtrl &cc,CAOT *aot,CCodeCtrl *coc,size_t origin,
       c_address=!c_address;
     return true;
   };
-  if (aot && fix.num.plus && fix.num.plus->imported) {
+  const auto *plus=fix.num.plus;
+  const auto *import=plus && plus->var && (plus->var->flags & (GVF_IMPORT | GVF_ALIAS))
+      ? plus->var->sym.import_name
+      : plus && plus->imported ? plus->name : nullptr;
+  if (aot && import) {
     if (fix.num.minus || value || (!fix.relative && fix.width!=8))
       return false;
     constexpr uint8_t rel_types[]{IET_REL_I8,IET_REL_I16,IET_REL_I32};
     auto type=fix.relative ? rel_types[__builtin_ctz(fix.width)]
                            : uint8_t{IET_IMM_I64};
-    return AOTRelAdd(*aot,origin+fix.offset,nullptr,fix.num.plus->name,type);
+    return AOTRelAdd(*aot,origin+fix.offset,nullptr,import,type);
   }
   if (!add(fix.num.plus,1) || !add(fix.num.minus,-1))
     return false;

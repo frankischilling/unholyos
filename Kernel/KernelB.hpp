@@ -485,6 +485,16 @@ private:
 
 CMemBlk *MemPagTaskAlloc(size_t pags, CHeapCtrl *hc);
 uint8_t *MAlloc(size_t size, CHeapCtrl *hc);
+inline bool ExeCodeRetain(CExeCode **list, uint8_t *machine, CHeapCtrl *heap)
+{
+  auto *record = reinterpret_cast<CExeCode *>(MAlloc(sizeof(CExeCode), heap));
+  if (!record)
+    return false;
+  *record = {*list, machine};
+  *list = record;
+  return true;
+}
+
 CHeapCtrl *MemTaskHeap(void *mem_task);
 size_t MSize(const void *ptr);
 size_t MSize2(const void *ptr);

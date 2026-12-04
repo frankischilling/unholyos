@@ -489,14 +489,26 @@ public:
     Check(gr_data == graphics && gr_class && gr_class == gr_type,
           "The original gr declaration does not use the native graphics record");
     unsigned retained_statements = 0;
+    bool text_image = false;
+    Check(text_exports.size() == std::size(text_aliases), "Missing text assembler labels");
+    for (const auto &[name, label] : text_aliases)
+      Check(text_functions.contains(name) && text_functions.at(name) == text_exports.at(label),
+            "A HolyC text function did not bind to its assembler label");
     while (retained) {
       Allocation(retained, 1, sizeof(CExeCode));
       const auto code = Read<2>(retained);
-      Allocation(code[1], 0);
+      const auto size = Allocation(code[1], 0);
+      if (code[1] == text_exports.at("_TEXT_CHAR")) {
+        text_image = true;
+        for (const auto &[name, address] : text_exports)
+          Check(Contains({code[1], code[1] + size}, address, 1),
+                "A text label points outside the retained assembler block");
+      }
       retained = code[0];
       ++retained_statements;
     }
-    Check(retained_statements == 6, "Unexpected retained graphics startup statements");
+    Check(retained_statements == 7 && text_image && text_help,
+          "Missing retained text block or help registration");
     const auto aexts = ReadText("Adam/AExts.HC");
     const std::regex declaration(R"((?:^|\n)extern[ \t]+\w+[ \t*]+(\w+)\()");
     std::set<std::string> declared;
@@ -530,7 +542,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 63, "Missing original Adam startup functions");
+    Check(sources.size() == 66, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               startup_defines.size() == 17 + ode_defines.size() + sprite_defines.size(),
           "Missing Adam startup data or defines");
@@ -566,6 +578,11 @@ private:
   std::map<std::string, std::string> ode_defines;
   std::map<std::string, std::string> sprite_defines;
   uint64_t gr_class = 0, gr_type = 0, gr_data = 0;
+  static constexpr std::pair<const char *, const char *> text_aliases[]{
+      {"TextChar", "_TEXT_CHAR"}, {"TextLenStr", "_TEXT_LEN_STR"},
+      {"TextLenAttrStr", "_TEXT_LEN_ATTR_STR"}, {"TextLenAttr", "_TEXT_LEN_ATTR"}};
+  std::map<std::string, uint64_t> text_functions, text_exports;
+  bool text_help = false;
   std::set<std::string> sprite_classes, graphics_bound;
   const std::set<std::string> graphics_declarations{
       "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
@@ -781,7 +798,8 @@ private:
         {"ODECallMPDerivative", "AMathODE"}, {"ODECallDerivative", "AMathODE"},
         {"ODEOneStep", "AMathODE"}, {"ODERK4OneStep", "AMathODE"},
         {"ODECashKarp", "AMathODE"}, {"ODERK5OneStep", "AMathODE"}, {"ODEsUpdate", "AMathODE"},
-        {"GrInit1", "Gr/GrInitA"}};
+        {"GrInit1", "Gr/GrInitA"}, {"TextPrint", "Gr/GrTextBase"},
+        {"TextBorder", "Gr/GrTextBase"}, {"TextRect", "Gr/GrTextBase"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
@@ -971,6 +989,11 @@ private:
                           (uint16_t(fun[10] >> 48) & FF__EXTERN) &&
                           graphics_declarations.contains(name) && graphics_bound.insert(name).second,
                       ("Invalid graphics binding " + name).c_str());
+              } else if (link.find("/Adam/Gr/GrTextBase.HC,") != std::string::npos &&
+                         (uint16_t(fun[10] >> 48) & FF__EXTERN)) {
+                Check((fun[2] & HTF_PUBLIC) && !(fun[2] & HTF_UNRESOLVED) &&
+                          !fun[5] && fun[19] && text_functions.emplace(name, fun[19]).second,
+                      "Invalid assembler function from GrTextBase.HC");
               } else if (link.find("/Adam/AExts.HC,") == std::string::npos)
                 SourceFunction(name, fun);
               else {
@@ -1050,19 +1073,34 @@ private:
             String(help[1]);
             String(help[3]);
             String(help[4]);
-            Check(!ode_help && uint32_t(help[2]) == (HTT_HELP_FILE | HTF_PUBLIC) &&
-                      ReadGuestName(vm, help[1]).ends_with("/Doc/ODE.DD.Z") &&
-                      ReadGuestName(vm, help[3]).find("/Adam/AMathODE.HC,") !=
-                          std::string::npos && ReadGuestName(vm, help[4]) == "Math/ODE" &&
+            const auto name = ReadGuestName(vm, help[1]);
+            const bool ode = name.ends_with("/Doc/ODE.DD.Z");
+            auto &registered = ode ? ode_help : text_help;
+            Check(!registered && uint32_t(help[2]) == (HTT_HELP_FILE | HTF_PUBLIC) &&
+                      (ode || name.ends_with("/Doc/TextBase.DD.Z")) &&
+                      ReadGuestName(vm, help[3]).find(ode ? "/Adam/AMathODE.HC," :
+                          "/Adam/Gr/GrTextBase.HC,") != std::string::npos &&
+                      ReadGuestName(vm, help[4]) == (ode ? "Math/ODE" :
+                          "TextBase Layer;Char/TextBase Layer") &&
                       !help[5] && !help[6] && !help[7],
-                  "Invalid ODE help registration");
-            ode_help = true;
+                  "Invalid Adam source help registration");
+            registered = true;
           } else if (!classes && type == HTT_EXPORT_SYS_SYM) {
             Allocation(address, 1, sizeof(CHashExport));
             String(entry[1]);
             const auto name = ReadGuestName(vm, entry[1]);
             const auto symbol = Read<9>(address);
-            Check(HomeStartUpName(name) && uint32_t(symbol[2]) ==
+            if (name.starts_with("_TEXT_")) {
+              String(symbol[3]);
+              String(symbol[4]);
+              Check(uint32_t(symbol[2]) == (HTT_EXPORT_SYS_SYM | HTF_PUBLIC | HTF_IMM) &&
+                        ReadGuestName(vm, symbol[3]).find("/Adam/Gr/GrTextBase.HC,") != std::string::npos &&
+                        ReadGuestName(vm, symbol[4]) == "TextBase Layer;Char/TextBase Layer" &&
+                        !symbol[5] && !symbol[6] && !symbol[7] &&
+                        text_exports.emplace(name, symbol[8]).second,
+                    "Invalid text assembler label");
+            } else
+              Check(HomeStartUpName(name) && uint32_t(symbol[2]) ==
                       (HTT_EXPORT_SYS_SYM | HTF_IMM) &&
                       symbol[8] && symbol[8] < 0x96600 &&
                       home_exports.emplace(name, symbol[8]).second,

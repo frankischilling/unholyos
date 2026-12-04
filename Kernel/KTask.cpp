@@ -37,15 +37,10 @@ bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
     }
     if (machine) {
       const bool keep = cc.flags & CCF_HAS_MISC_DATA;
-      if (keep && cc.retained_code) {
-        auto *record = reinterpret_cast<CExeCode *>(
-            MAlloc(sizeof(CExeCode), CurrentTask()->data_heap));
-        if (!record) {
-          Free(machine);
-          return false;
-        }
-        *record = {*cc.retained_code, machine};
-        *cc.retained_code = record;
+      if (keep && cc.retained_code &&
+          !ExeCodeRetain(cc.retained_code, machine, CurrentTask()->data_heap)) {
+        Free(machine);
+        return false;
       }
       bool okay = true;
       if (!(cc.flags & CCF_JUST_LOAD)) {

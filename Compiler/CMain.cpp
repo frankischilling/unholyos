@@ -10,15 +10,6 @@ extern "C" int64_t LastFunCpp(int64_t argc, const uint64_t *argv);
 extern "C" uint64_t FileWriteCpp(const char *name, const uint8_t *data,
                                  uint64_t size, uint64_t date, uint64_t attr);
 
-struct CAOTBinBlk
-{
-  CAOTBinBlk *next;
-  const void *symbol;
-  const char *name;
-  size_t rip, size;
-  bool main;
-};
-
 struct CAOTImportExport
 {
   CAOTImportExport *next;
