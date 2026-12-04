@@ -403,7 +403,9 @@ constexpr CTextProbe adam_startup_probes[]{
     {"adam-gr-init","/AdamGrInitProbe.HC","","Adam graphics init "," DONE",
      "Adam graphics init 3F DONE\n",{},true},
     gr_math_default_probes[0],
-    gr_math_default_probes[1]};
+    gr_math_default_probes[1],
+    {"gr-screen-aot","/GrScreenAOTProbe.HC","","GrScreen module "," DONE",
+     "GrScreen module 1 DONE\n",{},true,nullptr,true}};
 
 constexpr CTextProbe doc_tree_probes[]{
     {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",

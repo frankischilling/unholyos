@@ -170,6 +170,11 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
       key("x");
       wait_text("Press the <F1> key");
       key("spc");
+      wait([&](const Cells &cells) {
+        const auto screen = visible(cells);
+        return screen.find("Press the <F1> key") == std::string::npos &&
+               screen.find("for the main help index.") != std::string::npos;
+      }, "The F1 training dialog did not close");
       key("f1");
       wait_text("Keyboard Ctrls");
       wait_text("to abort and exit.");

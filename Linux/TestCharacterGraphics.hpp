@@ -423,9 +423,10 @@ struct CCharacterGraphicsTest
   }
 
   Cells wait_text(std::string_view wanted) {
+    const auto message = "Missing character graphics terminal output " + std::string(wanted);
     return wait([&](const Cells &cells) {
       return visible(cells).find(wanted) != std::string::npos;
-    }, "Missing character graphics terminal output");
+    }, message.c_str());
   }
 
   Cells wait_text_at_column(std::string_view wanted, size_t column,

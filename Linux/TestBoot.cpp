@@ -679,6 +679,7 @@ int main(int argc, char **argv)
         VerifyHostModuleMedia(argv[3],"Adam/Gr/GrDC.HC","GrDC.HC","Adam/Gr");
         VerifyHostModuleMedia(argv[3],"Adam/Gr/GrInitB.HC","GrInitB.HC","Adam/Gr");
         VerifyHostModuleMedia(argv[3],"Adam/Gr/GrMath.HC","GrMath.HC","Adam/Gr");
+        VerifyHostModuleMedia(argv[3],"Adam/Gr/GrScrn.HC","GrScrn.HC","Adam/Gr");
         VerifyHostModuleMedia(argv[3],"Doc/Tips.DD","Tips.DD","Doc");
       }
       fs::create_directories(dir);

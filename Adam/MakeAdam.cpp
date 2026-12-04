@@ -232,6 +232,9 @@ bool MakeAdam()
   if (!AdamSourceLoad(graphics_math,&retained_code) ||
       !AdamGraphicsArrays(table,nullptr,adam_math_arrays))
     return fail(graphics_math);
+  constexpr const char *graphics_screen="/Adam/Gr/GrScrn.HC";
+  if (!AdamSourceLoad(graphics_screen,&retained_code))
+    return fail(graphics_screen);
   if (!GrInitStart(table))
     return fail(graphics_init);
   gr_point_offsets={
