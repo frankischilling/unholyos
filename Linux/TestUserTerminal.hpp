@@ -315,11 +315,12 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
                        size_t count = 1, size_t row = 60,
                        size_t column = std::string_view::npos,
                        unsigned attempts = 60) {
+    Bytes data;
     for (unsigned attempt = 0; attempt < attempts; ++attempt) {
       vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
                  std::to_string(addr) + R"(,"size":19200,"filename":")" +
                  path.string() + R"("}})");
-      auto data = FileRead(path);
+      data = FileRead(path);
       Check(data.size() == 80 * 60 * 4, "Incomplete terminal text layer");
       size_t seen = 0;
       for (size_t y = 0; y < 60; ++y) {
@@ -336,8 +337,16 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
       }
       std::this_thread::sleep_for(20ms);
     }
+    std::string pane;
+    for (size_t y = 0; y < 60 && !data.empty(); ++y) {
+      for (size_t x = right_pane ? 40 : 0; x < (right_pane ? 80 : 40); ++x) {
+        const auto ch = data[(y * 80 + x) * 4];
+        pane += ch >= 32 && ch < 127 ? char(ch) : ' ';
+      }
+      pane += '\n';
+    }
     throw std::runtime_error(std::string(right_pane ? "Right" : "Left") +
-                             " terminal missing " + std::string(wanted));
+                             " terminal missing " + std::string(wanted) + "\n" + pane);
   };
   auto key = [&](const char *name) {
     vm.Hmp("sendkey " + std::string(name) + " 25");
@@ -597,9 +606,9 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   type_cmd("Type(\"::/Doc/Start.DD\");");
   wait_text(start_body, false, 2);
   wait_text("ans=0x00000001=1");
-  type_cmd("Dir;");
-  wait_text("Directory of T:/Home", false, 2);
+  type_cmd("DocClear(,1);Dir;");
   wait_text("ans=0x00000002=2");
+  wait_text("Directory of T:/Home");
   type_cmd("Dir(\"::/Doc/St?rt.DD*\",1);");
   wait_text("Directory of T:/Doc");
   wait_text("__DATE__ __TIME__ SIZE");
