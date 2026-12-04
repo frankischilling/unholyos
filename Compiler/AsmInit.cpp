@@ -629,7 +629,7 @@ static bool CmpFillHash(CHashTable *table)
       {"DOCF_BWD_MOVEMENT", "0x40000"},
       {"DOCF_HAS_SONG", "0x10000"}, {"DOCT_SONG", "40"},
       {"DOCF_DO_FULL_REFRESH", "0x200000"}, {"TASKf_IDLE", "3"}, {"TASKf_HAS_SONG", "7"},
-      {"RECALCt_FIND_CURSOR", "1"},
+      {"RECALCt_NORMAL", "0"}, {"RECALCt_FIND_CURSOR", "1"},
       {"DOCEF_FROM_START", "0x8000000000"},
       {"DOCEF_NO_CLICK_ON", "0x400000000000000"},
       {"DOCEF_DONT_DRAW", "0x800000000000000"},

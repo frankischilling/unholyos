@@ -118,10 +118,12 @@ part of the full rewrite.
   service jobs. Application processors start their own Seth tasks and
   service explicitly assigned jobs. CPU restart and cross-core
   exception and debugger behavior still need work.
-- `Adam/MakeAdam.cpp` compiles the unchanged math, memory and task-report
-  sources during ordinary boot. Child tasks inherit the resulting Adam
-  namespace instead of rebuilding compiler types independently. Missing
-  and malformed source tests verify rollback and stop before the desktop.
+- `Adam/MakeAdam.cpp` compiles the unchanged `Adam/AExts.HC` declarations
+  before the math, memory and task-report sources during ordinary boot.
+  The declaration block reuses available native headers and retains
+  forward declarations for missing providers. Child tasks inherit the
+  Adam namespace. Missing and malformed source tests verify rollback
+  and stop before the desktop.
   The original `StartOS.HC`, `MakeAdam.HC`, header declarations and remaining
   startup dependencies still need native execution. `Option` and `GetOption`
   now operate on the current compiler context, including the no-register

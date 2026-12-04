@@ -42,7 +42,8 @@ bool MakeAdam()
   table->next = kernel;
   task->hash_table = table;
 
-  const char *files[]{"/Adam/AMath.HC", "/Adam/AMem.HC", "/Adam/TaskRep.HC"};
+  const char *files[]{"/Adam/AExts.HC", "/Adam/AMath.HC", "/Adam/AMem.HC",
+                      "/Adam/TaskRep.HC"};
   for (const char *file : files) {
     SerialPutS("UnholyOS: loading Adam source ");
     SerialPutS(file);

@@ -6,6 +6,7 @@
 #assert offset(CAutoCompleteGlbls.fillin_hits)==56
 #assert offset(CAutoCompleteGlbls.fillin_matches)==144
 #assert AC_FILLINS_NUM==10 && CH_CTRLS==0x13 && CH_SHIFT_SPACE==0x1F
+#assert RECALCt_NORMAL==0
 
 I64 adam_startup_options=0;
 if (!Option(OPTf_NO_REG_VAR,ON) && GetOption(OPTf_NO_REG_VAR))
@@ -31,6 +32,27 @@ CHash *AdamStartupHash(CHashTable *table,U8 *name,I64 type)
   entry->type=type;
   HashAdd(entry,table);
   return entry;
+}
+
+Bool AdamStartupDocEntry()
+{
+  CDoc *src=DocNew,*dst=DocNew;
+  CDocEntry *entry,*copy;
+  Bool okay=FALSE;
+  DocPrint(src,"Adam entry");
+  entry=src->head.next;
+  copy=DocEntryCopy(dst,entry);
+  if (copy) {
+    okay=copy!=entry && copy->tag!=entry->tag &&
+         !StrCmp(copy->tag,"Adam entry") && copy->next==copy && copy->last==copy;
+    DocInsEntry(dst,copy);
+    okay=okay && dst->head.next==copy && dst->head.last==copy;
+    DocEntryDel(dst,copy);
+    okay=okay && dst->head.next==&dst->head && !StrCmp(entry->tag,"Adam entry");
+  }
+  DocDel(dst);
+  DocDel(src);
+  return okay;
 }
 
 U0 AdamStartupProbe()
@@ -105,6 +127,7 @@ U0 AdamStartupProbe()
       matches.fillin_matches[AC_FILLINS_NUM]->type==HTT_WORD &&
       matches.fillin_matches[AC_FILLINS_NUM]->num==-2 &&
       matches.fillin_matches[AC_FILLINS_NUM]->hits==0xFEDCBA98) res|=256;
+  if (AdamStartupDocEntry()) res|=512;
   "Adam startup %X\n",res;
 }
 

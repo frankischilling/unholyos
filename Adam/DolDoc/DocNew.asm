@@ -1,0 +1,15 @@
+%include "Kernel/KernelA.inc"
+
+GLOBAL DocEntryDelHC,DocEntryCopyHC,DocInsEntryHC
+EXTERN _Z11DocEntryDelR4CDocR13CDocEntryBase
+EXTERN _Z12DocEntryCopyR4CDocRK13CDocEntryBase
+EXTERN _Z11DocInsEntryR4CDocR13CDocEntryBase
+
+SECTION .text
+BITS 64
+
+HOLYC_CPP DocEntryDelHC,_Z11DocEntryDelR4CDocR13CDocEntryBase,2
+HOLYC_CPP DocEntryCopyHC,_Z12DocEntryCopyR4CDocRK13CDocEntryBase,2
+HOLYC_CPP DocInsEntryHC,_Z11DocInsEntryR4CDocR13CDocEntryBase,2
+
+SECTION .note.GNU-stack noalloc noexec nowrite progbits

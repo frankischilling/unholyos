@@ -11,6 +11,15 @@ retain the pinned line endings. The graphics demos `Extents.HC`,
 `SpriteText.HC`, and `RotateTank.HC` use the original DVD files to preserve
 their embedded records. The Personal Menu also uses the DVD copy.
 
+`Adam/MakeAdam.cpp` compiles Terry A. Davis's original `Adam/AExts.HC`
+first, following `Adam/MakeAdam.HC`. The compiler keeps existing typed
+native bindings where available. `Adam/DolDoc/DocNew.asm` adapts
+`DocEntryDel`, `DocEntryCopy` and `DocInsEntry` to the HolyC stack ABI.
+The compiler supplies their signatures from the unchanged declaration
+file. Twelve function declarations remain unbound. The `winmgr`
+declaration uses the existing native record, and the DolDoc declarations use
+`RECALCt_NORMAL` from `Kernel/KernelA.HH`.
+
 The distribution includes Terry A. Davis's original `Demo/Graphics/SpriteRaw.HC`
 from the pinned source. It matches the stock DVD's 808-byte uncompressed file.
 `make test-sprite-raw` runs it from the ISO and checks the raster produced by
