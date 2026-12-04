@@ -245,6 +245,9 @@ bool MakeAdam()
   constexpr const char *graphics_bitmap="/Adam/Gr/GrBitMap.HC";
   if (!AdamSourceLoad(graphics_bitmap,&retained_code))
     return fail(graphics_bitmap);
+  constexpr const char *graphics_primitives="/Adam/Gr/GrPrimatives.HC";
+  if (!AdamSourceLoad(graphics_primitives,&retained_code))
+    return fail(graphics_primitives);
   if (!GrInitStart(table))
     return fail(graphics_init);
   gr_point_offsets={

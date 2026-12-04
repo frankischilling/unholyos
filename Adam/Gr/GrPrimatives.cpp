@@ -112,6 +112,7 @@ struct CFFRay
 {
   int64_t state, x, y, j, x1, ray_len, ray_len2;
 };
+static_assert(sizeof(CFFRay)==56 && offsetof(CFFRay,ray_len2)==48);
 
 static int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z, int32_t *db)
 {
