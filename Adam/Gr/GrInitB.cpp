@@ -69,8 +69,9 @@ static void GrSpriteHashDel(CHashTable *table)
   HashTableDelCpp(table);
 }
 
-static void GrInitDel()
+extern "C" void GrInitAbort(uintptr_t palette)
 {
+  fp_set_std_palette=palette;
   for (unsigned i=0;i<GR_PEN_BRUSHES_NUM;i++) {
     DCDelCpp(gr.pen_brushes[i]);
     DCDelCpp(gr.collision_pen_brushes[i]);
@@ -120,9 +121,17 @@ static bool GrInitContexts(CHashTable *table)
         return false;
       types|=uint64_t{1}<<code->user_data0;
     }
-  if (types!=(uint64_t{1}<<SPT_TYPES_NUM)-1)
+  return types==(uint64_t{1}<<SPT_TYPES_NUM)-1;
+}
+
+extern "C" bool GrInitPrepare(CHashTable *table,uintptr_t *old_palette)
+{
+  *old_palette=fp_set_std_palette;
+  if (!GrInitContexts(table)) {
+    GrInitAbort(*old_palette);
     return false;
-  return GrInitCall("GrSetUpTables",table);
+  }
+  return true;
 }
 
 extern "C" bool GrInitStart(CHashTable *table)
@@ -134,10 +143,14 @@ extern "C" bool GrInitStart(CHashTable *table)
   auto *blot=source("GrBlot"),*diff=source("DCDiff");
   if (!blot || !diff)
     return false;
-  const auto old_palette=fp_set_std_palette;
-  if (!GrInitContexts(table)) {
-    fp_set_std_palette=old_palette;
-    GrInitDel();
+  // Older compiler modules call this entry directly.
+  const bool prepare=!gr.dc2;
+  uintptr_t old_palette=0;
+  if (prepare && !GrInitPrepare(table,&old_palette))
+    return false;
+  if (!GrInitCall("GrSetUpTables",table)) {
+    if (prepare)
+      GrInitAbort(old_palette);
     return false;
   }
   GrPaletteBind(table);

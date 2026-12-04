@@ -3782,8 +3782,11 @@ contexts, transforms, and GR file routines. The AOT compiler can use
 the original `GR_FILE_MAX` definition. Adam includes the original
 `Gr/GrInitB.HC` next. It compiles the whole file before calling
 `GrInit2` to initialize the standard palette and allocate the six
-screen contexts and sprite hash. The
-loaded `WinZBufUpdate` serves HolyC callers. The native window manager
+screen contexts and sprite hash. As in `Adam/Gr/MakeGr.HC`, this runs
+before the math, screen, and bitmap source files. Adam builds the brush
+tables later and discards the initialized graphics state if any
+intervening source fails to load. The loaded `WinZBufUpdate` serves
+HolyC callers. The native window manager
 uses the batched coverage update in `Gr/GrInitB.cpp`.
 
 `Compiler/CMisc.cpp` implements `Option` and `GetOption` on the active

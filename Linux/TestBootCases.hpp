@@ -1220,7 +1220,8 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"missing-adam-source", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
       {"malformed-adam-source", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
       {"invalid-ode-factor", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
-      {"failed-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"}};
+      {"failed-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
+      {"malformed-graphics-math", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"}};
   char path[] = "/tmp/unholyos-compiler-failures-XXXXXX";
   Check(mkdtemp(path), "Cannot create compiler failure-test directory");
   const fs::path dir = path;
@@ -1261,8 +1262,15 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
         } else {
           // Preserve the extent and the earlier successful source files.
           constexpr std::string_view malformed = "U0 AdamBad( {";
-          std::copy(malformed.begin(), malformed.end(), image.begin() + taskrep_start);
-          image[taskrep_start + malformed.size()] = 0;
+          auto start = taskrep_start;
+          if (test.adam_source == "Gr/GrMath.HC") {
+            const auto gr = FindRedSeaEntry(original, adam_dir, "Gr");
+            const auto entry = FindRedSeaEntry(original, ReadLE(original, gr + 40, 8),
+                                               "GrMath.HC");
+            start = ReadLE(original, entry + 40, 8) * 512;
+          }
+          std::copy(malformed.begin(), malformed.end(), image.begin() + start);
+          image[start + malformed.size()] = 0;
         }
       } else if (test.phase == CBootPhase::CompilerUnavailable ||
           test.phase == CBootPhase::OpcodeUnavailable) {
