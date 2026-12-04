@@ -140,6 +140,11 @@ CCodeCtrl::~CCodeCtrl()
     LinkedLstDelCpp(shape->dim.next);
     Free(shape);
   }
+  while (cast_funs) {
+    auto *fun = cast_funs;
+    cast_funs = fun->next;
+    HashDel(fun);
+  }
   Free(code);
 }
 
@@ -244,6 +249,17 @@ CArrayDim *CCodeCtrl::ArrayDimNew()
   shape->next = array_dims;
   array_dims = shape;
   return &shape->dim;
+}
+
+CHashFun *CCodeCtrl::TakeCastFun(CPrsDeclarator &decl)
+{
+  auto *cast = decl.TakeFun();
+  if (auto *fun = FunPtrBase(cast)) {
+    auto &entry = fun->cls.sym.hash;
+    entry.next = cast_funs;
+    cast_funs = &entry;
+  }
+  return cast;
 }
 
 uint32_t CCodeCtrl::LValue(uint32_t address, CHashClass &cls,

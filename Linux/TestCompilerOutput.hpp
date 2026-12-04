@@ -201,6 +201,12 @@ const std::string function_records_module_output =
     "FR image F phase 1\nFR DONE\n";
 constexpr std::string_view var_init_runtime_output =
     "Runtime initializers 3F DONE\n";
+constexpr std::string_view function_ptr_cast_output =
+    "Function pointer casts 7F DONE\n";
+constexpr std::string_view direct_cast_exceptions[]{"Compiler"};
+constexpr CTextProbe direct_cast_reject_probe{
+    "direct-cast-reject", "/FunctionPtrCastRejectProbe.HC", "", "Direct cast rejected ",
+    "DONE", "Direct cast rejected 1 DONE\n", direct_cast_exceptions, true};
 const CTextProbe function_records_probes[]{
     {"function-records", "/FunctionRecordsProbe.HC", "", "FR heaps ", "FR DONE",
      function_records_source_output},
@@ -217,7 +223,12 @@ const CTextProbe function_records_probes[]{
     {"runtime-initializers", "/VarInitRuntimeProbe.HC", "",
      "Runtime initializers ", "DONE", var_init_runtime_output, {}, true},
     {"runtime-initializers-aot", "/VarInitRuntimeProbe.BIN.Z", "",
-     "Runtime initializers ", "DONE", var_init_runtime_output, {}, true}};
+     "Runtime initializers ", "DONE", var_init_runtime_output, {}, true},
+    {"function-pointer-casts", "/FunctionPtrCastProbe.HC", "", "Function pointer casts ",
+     "DONE", function_ptr_cast_output},
+    {"function-pointer-casts-aot", "/FunctionPtrCastProbe.BIN.Z", "",
+     "Function pointer casts ", "DONE", function_ptr_cast_output},
+    direct_cast_reject_probe};
 const std::string function_records_aot_output =
     function_records_module_output +
     "FR AOT compile 0\nFR AOT load 1\nFR AOT DONE\n";

@@ -29,6 +29,7 @@ static void PrintBootUsage(const char *program)
             << " --memory-dump[-reference] qemu image.iso [capture-dir]\n"
             << " --bit-field[-reference] qemu image.iso [capture-dir]\n"
             << " --function-records[-reference] qemu image.iso [capture-dir]\n"
+            << " --function-pointer-casts-reference qemu image.iso [capture-dir]\n"
             << " --var-init-runtime-reference qemu image.iso [capture-dir]\n"
             << " --function-records-layout[-reference] qemu image.iso [capture-dir]\n"
             << " --list-utilities[-reference] qemu image.iso [capture-dir]\n"

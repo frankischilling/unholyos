@@ -1367,6 +1367,7 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--bit-field-reference" ||
        std::string_view(argv[1]) == "--function-records" ||
        std::string_view(argv[1]) == "--function-records-reference" ||
+       mode == "--function-pointer-casts-reference" ||
        std::string_view(argv[1]) == "--var-init-runtime-reference" ||
        std::string_view(argv[1]) == "--function-records-layout" ||
        std::string_view(argv[1]) == "--function-records-layout-reference" ||
@@ -1578,6 +1579,8 @@ int main(int argc, char **argv)
       text_probes = bit_field_probes;
     else if (function_records_probe)
       text_probes = function_records_probes;
+    else if (mode == "--function-pointer-casts-reference")
+      text_probes = std::span(&direct_cast_reject_probe,1);
     else if (function_records_layout_probe)
       text_probes = function_records_layout_probes;
     else if (list_utilities_probe)
@@ -1694,6 +1697,10 @@ int main(int argc, char **argv)
                               "AggregateScalarProbe.HC");
       }
       if (function_records_probe && !reference) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/FunctionPtrCastRejectProbe.HC",
+                              "FunctionPtrCastRejectProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/FunctionPtrCastProbe.HC",
+                              "FunctionPtrCastProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ParameterSeparatorProbe.HC",
                               "ParameterSeparatorProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/VarInitRuntimeProbe.HC",

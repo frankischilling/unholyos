@@ -269,6 +269,10 @@ private:
   uint32_t PrsFunCall(const CHashFun &callee, unsigned depth,
                       CCallSyntax syntax = CS_NORMAL, uint32_t target = NO_IC)
   {
+    // PrsUnaryModifier passes a cast's pointer record to PrsFunCall.
+    // That record has no argument list. A declared pointer uses the base.
+    if (syntax == CS_INDIRECT && callee.cls.ptr_stars_cnt && Lex(cc) != ')')
+      return Error("Missing ')' at ");
     if (callee.cls.flags & FF_INTERNAL) {
       if (syntax != CS_NORMAL || !callee.return_class || callee.arg_cnt > 2)
         return NO_IC;
@@ -466,14 +470,15 @@ private:
     return index;
   }
 
-  uint32_t TypeCast(uint32_t value, CHashClass &cls)
+  uint32_t TypeCast(uint32_t value, CHashClass &cls,
+                    const CHashFun *fun_ptr = nullptr)
   {
     auto type = ClassRawType(cls);
     if (value == NO_IC || (!TypeSize(type) && !IsVoid(type)) ||
         (!TypeSize(coc.code[value].type) && !IsVoid(coc.code[value].type)))
       return NO_IC;
     return Add({0, value, NO_IC, IC_HOLYC_TYPECAST, type, false, false,
-                coc.code[value].runtime, NO_IC, &cls});
+                coc.code[value].runtime, NO_IC, &cls, nullptr, fun_ptr});
   }
 
   const CHashFun *Callable(uint32_t value) const
@@ -552,7 +557,7 @@ private:
                       FunPtrBase(member->fun_ptr));
   }
 
-  uint32_t Cast(uint32_t value)
+  uint32_t Cast(uint32_t value, unsigned depth)
   {
     Lex(cc);
     auto *cls = PrsClass(cc);
@@ -560,7 +565,17 @@ private:
       return NO_IC;
     Lex(cc);
     cls = PrsStars(cc, cls);
-    if (!cls || (!cls->size && !IsVoid(ClassRawType(*cls))))
+    if (!cls)
+      return NO_IC;
+    const CHashFun *fun_ptr = nullptr;
+    if (cc.token == '(') {
+      CPrsDeclarator decl;
+      if (!PrsType(cc, cls, decl, 0, CPrsDeclScope::Cast, depth))
+        return NO_IC;
+      cls = decl.cls;
+      fun_ptr = coc.TakeCastFun(decl);
+    }
+    if (!cls->size && !IsVoid(ClassRawType(*cls)))
       return NO_IC;
     CArrayDim *dim = nullptr;
     if (cc.token == '[') {
@@ -573,10 +588,11 @@ private:
     Lex(cc);
     const bool lvalue = IsLValue(value) && !coc.code[value].grouped;
     if (dim)
-      return coc.LValue(lvalue ? coc.code[value].left : value, *cls, dim->next);
+      return coc.LValue(lvalue ? coc.code[value].left : value, *cls, dim->next,
+                        fun_ptr);
     if (lvalue && !IsVoid(ClassRawType(*cls)))
-      return coc.LValue(coc.code[value].left, *cls);
-    return TypeCast(value, *cls);
+      return coc.LValue(coc.code[value].left, *cls, nullptr, fun_ptr);
+    return TypeCast(value, *cls, fun_ptr);
   }
 
   uint32_t IncDec(uint32_t value, bool inc, bool prefix)
@@ -606,7 +622,7 @@ private:
         if (auto *signature = Callable(value))
           value = PrsFunCall(*signature, depth, CS_INDIRECT, value);
         else
-          value = Cast(value);
+          value = Cast(value, depth);
       } else
         value = Member(value);
     }

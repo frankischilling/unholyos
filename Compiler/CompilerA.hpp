@@ -313,7 +313,7 @@ inline CHashFun *FunPtrBase(CHashFun *fun)
 CHashFun *PrsFunPtrNew(CHashClass &result, unsigned stars, uint16_t flags);
 CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
                         uint32_t visibility, CHashClass *fwd = nullptr);
-enum class CPrsDeclScope { Member, Local, Global };
+enum class CPrsDeclScope { Member, Local, Global, Cast };
 bool PrsType(CCmpCtrl &cc, CHashClass *&base, CPrsDeclarator &decl,
              uint16_t flags = 0, CPrsDeclScope scope = CPrsDeclScope::Member,
              unsigned depth = 0,
@@ -665,6 +665,7 @@ struct CCodeCtrl
   CCodeLabel *GoToLabelFind(const char *name, bool create = false);
   bool GoToLabelsDefined() const;
   CArrayDim *ArrayDimNew();
+  CHashFun *TakeCastFun(CPrsDeclarator &decl);
   uint32_t LValue(uint32_t address, CHashClass &cls,
                   const CArrayDim *dim = nullptr,
                   const CHashFun *fun_ptr = nullptr);
@@ -684,6 +685,7 @@ struct CCodeCtrl
 private:
   CCodeLabel *labels = nullptr;
   CCodeArrayDim *array_dims = nullptr;
+  CHash *cast_funs = nullptr;
   uint32_t used = 0, capacity = 0;
 };
 

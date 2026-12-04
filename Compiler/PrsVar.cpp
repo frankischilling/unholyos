@@ -106,7 +106,7 @@ bool PrsType(CCmpCtrl &cc, CHashClass *&base, CPrsDeclarator &decl,
     if (!stars)
       return false;
   }
-  if (cc.token == TK_IDENT) {
+  if (scope != CPrsDeclScope::Cast && cc.token == TK_IDENT) {
     decl.name = cc.cur_str;
     cc.cur_str = nullptr;
     Lex(cc);
