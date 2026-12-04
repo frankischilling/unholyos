@@ -39,7 +39,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm Adam/ABlkDev/FileMgr.asm Adam/AutoComplete/ACFill.asm Adam/Ctrls/CtrlsA.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocRecalcLib.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm Adam/WinMgr.asm
-COMPILER_ASM_SRC += Adam/DolDoc/DocBin.asm Adam/DolDoc/DocPutS.asm Adam/Opt/Utils/FindWiz.asm
+COMPILER_ASM_SRC += Compiler/Lex.asm Compiler/PrsExp.asm Adam/DolDoc/DocBin.asm Adam/DolDoc/DocPutS.asm Adam/Opt/Utils/FindWiz.asm
 COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compiler/AsmResolve.cpp Compiler/AsmLib.cpp Compiler/CHash.cpp Compiler/CExcept.cpp Compiler/CMisc.cpp Compiler/Lex.cpp Compiler/LexLib.cpp Compiler/AsmInit.cpp Compiler/KernelRecords.cpp Compiler/AdamRecords.cpp Compiler/RuntimeHeaders.cpp Compiler/PrsLib.cpp \
 	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp Compiler/ODERecords.cpp \
 	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
@@ -407,11 +407,7 @@ STARTUP_FIXTURE := Linux/Fixtures/StartOS.HC.Z
 STARTUP_DOC := Doc/Start.DD
 PCI_DEV_FILE := Misc/PCIDevices.DD
 COMPILER_RESOURCE := Compiler/OpCodes.DD
-ADAM_STARTUP_SOURCES := Adam/AExts.HC Adam/AMath.HC Adam/Training.HC Adam/AMem.HC Adam/TaskRep.HC Adam/AMathODE.HC Adam/Gr/GrInitA.HC Adam/Gr/Gr.HH Adam/Gr/GrExt.HC Adam/Gr/GrGlbls.HC
-ADAM_STARTUP_SOURCES += Adam/Gr/GrTextBase.HC Adam/Gr/GrAsm.HC Adam/Gr/GrPalette.HC Adam/Gr/GrDC.HC Adam/Gr/GrInitB.HC Adam/Gr/GrMath.HC Adam/Gr/GrScrn.HC Adam/Gr/GrBitMap.HC
-ADAM_STARTUP_SOURCES += Adam/Gr/GrPrimatives.HC Adam/Gr/GrComposites.HC Adam/Gr/ScrnCast.HC Adam/Gr/SpriteNew.HC
-ADAM_STARTUP_SOURCES += Adam/Gr/GrSpritePlot.HC Adam/Gr/SpriteMesh.HC Adam/Gr/SpriteBitMap.HC
-ADAM_STARTUP_DOCS := Doc/TextBase.DD Doc/GRFiles.DD Doc/Transform.DD Doc/Sprite.DD
+include Adam/MakeAdam.mk
 COMPILER_ISO_ARGS := --file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) \
 	--file-at Compiler/Compiler.BIN $(COMPILER_MODULE) \
 	$(foreach source,$(ADAM_STARTUP_SOURCES),--file-at $(source) $(source)) \
@@ -479,7 +475,7 @@ EXTERN_IMPORT_PROBES := Linux/Fixtures/ExternImportOption.PRJ Linux/Fixtures/Ext
 EXTERN_IMPORT_TEST_ISO := $(BUILD)/extern-import-test.iso
 
 # Bootable DVD images use the same Adam source initialization.
-$(ISO) $(foreach target,$(filter %_ISO,$(.VARIABLES)),$($(target))): $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB)
+$(ISO) $(foreach target,$(filter %_ISO,$(.VARIABLES)),$($(target))): $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk
 
 .PHONY: all run test test-host-modules test-native-imports test-late-imports test-load-api test-load-pass2 test-compiler-defines test-string-defines test-system-defines test-color-conversions test-format-missing-args test-internal-types test-class-records
 .PHONY: test-function-records
@@ -544,7 +540,7 @@ test-kernel-cfg: $(BUILD)/Linux/TestKernelCfg
 
 test: test-kernel-cfg
 
-KCFG_BOOT_MEDIA := $(LOADER) $(ISO_TOOL) $(STARTUP_DOC) Linux/Fixtures/KernelCfgProbe.HC $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB)
+KCFG_BOOT_MEDIA := $(LOADER) $(ISO_TOOL) $(STARTUP_DOC) Linux/Fixtures/KernelCfgProbe.HC $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk
 $(BUILD)/kernel-cfg-test.iso: $(TEST_KERNEL) $(KCFG_BOOT_MEDIA)
 $(BUILD)/kernel-cfg-ide-test.iso: $(BUILD)/Kernel/KernelCfgTest.BIN.C $(KCFG_BOOT_MEDIA)
 $(BUILD)/kernel-cfg-explicit-ide-test.iso: $(BUILD)/Kernel/KernelCfgExplicitTest.BIN.C $(KCFG_BOOT_MEDIA)

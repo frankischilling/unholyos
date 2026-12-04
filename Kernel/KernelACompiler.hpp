@@ -67,7 +67,9 @@ struct CExeCode
 
 static_assert(sizeof(CExeCode) == 16 && offsetof(CExeCode, machine) == 8);
 
-// The prefix through opts is shared with HolyC code.
+// The prefix through opts is shared with HolyC code. Reserve the remainder of
+// KernelA.HH's CCmpCtrl before storing native compiler state.
+constexpr size_t HOLYC_CMP_CTRL_SIZE = 472;
 struct CCmpCtrl
 {
   CCmpCtrl *next, *last;
@@ -91,6 +93,7 @@ struct CCmpCtrl
   CStreamBlk *next_stream_blk, *last_stream_blk;
   CAOT *aot;
   int64_t pass, opts;
+  uint8_t holy_c_tail[144];
   int64_t jit_exception;
   char *pmt_buf;
   const char *parse_error;
@@ -102,4 +105,6 @@ struct CCmpCtrl
 static_assert(sizeof(CLexFile) == 80 && offsetof(CLexFile, full_name) == 40);
 static_assert(offsetof(CCmpCtrl, cur_help_idx) == 88 &&
               offsetof(CCmpCtrl, lex_include_stk) == 264 &&
-              offsetof(CCmpCtrl, opts) == 320);
+              offsetof(CCmpCtrl, opts) == 320 &&
+              offsetof(CCmpCtrl, holy_c_tail) == 328 &&
+              offsetof(CCmpCtrl, jit_exception) == HOLYC_CMP_CTRL_SIZE);

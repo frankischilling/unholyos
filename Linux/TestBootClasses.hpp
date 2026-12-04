@@ -31,7 +31,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   Check(classes[0] == inherited_table,
         "Startup class table inherited the wrong symbols");
   constexpr std::string_view nonpublic[]{"U16", "I16", "U32", "I32", "U64", "I64",
-                                        "CAOTHeapGlblRef", "CAOTHeapGlbl", "CFind"};
+                                        "CAOTHeapGlblRef", "CAOTHeapGlbl", "CFind",
+                                        "CLexFile", "CLexHashTableContext"};
   constexpr std::string_view records[]{"Complex",
                                        "COrder2D3",
                                        "CMass",
@@ -123,6 +124,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CColorROPU32",
                                        "CD3I32",
                                        "CD2I32",
+                                       "CQueD3I32",
+                                       "CQueVectU8",
                                        "CGrSym",
                                        "CDC",
                                        "CWinMgrTimingGlbls",
@@ -171,10 +174,11 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTaskDying",
                                        "CTSS",
                                        "CCmpGlbls",
+                                       "CCmpCtrl",
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 184);
+  static_assert(class_count == 189);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -229,6 +233,13 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           const auto block = ReadPhysical<80>(vm, address);
           if (name == "CD2I32")
             Check(block[8] == sizeof(CD2I32), "Startup CD2I32 record has the wrong size");
+          if (name == "CQueD3I32")
+            Check(block[8] == 28, "Startup point queue has the wrong size");
+          if (name == "CQueVectU8")
+            Check(block[8] == 552, "Startup byte vector has the wrong size");
+          if (name == "CCmpCtrl" || name == "CLexFile" || name == "CLexHashTableContext")
+            Check(block[8] == (name == "CCmpCtrl" ? 472 : name == "CLexFile" ? 80 : 72),
+                  "Startup lexer record has the wrong size");
           if (name == "CRAXRBCRCXRDX")
             Check(block[8] == 32, "Startup CPUID record has the wrong size");
           if (name == "COrder2D3")

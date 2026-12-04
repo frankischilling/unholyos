@@ -20,6 +20,46 @@ bool CmpGlblsInit(CHashTable *table)
   return CmpKernelGlobal(table, "cmp", record, &cmp);
 }
 
+bool CmpLexData(CHashTable *table)
+{
+  auto *cc=CmpKernelClass(table,"CCmpCtrl",HOLYC_CMP_CTRL_SIZE);
+  auto *file=CmpKernelClass(table,"CLexFile",sizeof(CLexFile),false);
+  auto *htc=CmpKernelClass(table,"CLexHashTableContext",sizeof(CLexHashTableContext),false);
+  if (!cc || !file || !htc)
+    return false;
+  auto *i64=FindType("I64",table);
+  auto *u8=FindType("U8",table);
+  auto *hash=FindType("CHashTable",table)+1;
+  auto *heap=CurrentTask()->data_heap;
+  const struct
+  {
+    const char *name;
+    CHashClass *record,*type;
+    size_t offset;
+  } members[]{
+    {"hash_table_lst",htc,hash,offsetof(CLexHashTableContext,hash_table_lst)},
+    {"define_hash_table",htc,hash,offsetof(CLexHashTableContext,define_hash_table)},
+    {"local_hash_table",htc,hash,offsetof(CLexHashTableContext,local_hash_table)},
+    {"glbl_hash_table",htc,hash,offsetof(CLexHashTableContext,glbl_hash_table)},
+    {"token",cc,i64,offsetof(CCmpCtrl,token)},
+    {"flags",cc,i64,offsetof(CCmpCtrl,flags)},
+    {"cur_i64",cc,i64,offsetof(CCmpCtrl,cur_i64)},
+    {"cur_f64",cc,FindType("F64",table),offsetof(CCmpCtrl,cur_f64)},
+    {"cur_str",cc,u8+1,offsetof(CCmpCtrl,cur_str)},
+    {"cur_str_len",cc,i64,offsetof(CCmpCtrl,cur_str_len)},
+    {"htc",cc,htc,offsetof(CCmpCtrl,htc)},
+    {"lex_include_stk",cc,file+1,offsetof(CCmpCtrl,lex_include_stk)},
+  };
+  for (const auto &member : members) {
+    auto *name=StrNew(member.name,heap);
+    if (!name || !MemberAdd(*member.record,name,*member.type,member.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  return true;
+}
+
 // TempleOS Compiler/CInit.HC, internal_types_table (Terry A. Davis).
 CInternalType internal_types_table[INTERNAL_TYPES_NUM] = {
     {RT_I0, 0, "I0i"},   {RT_I0, 0, "I0"},    {RT_U0, 0, "U0i"},

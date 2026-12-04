@@ -1677,6 +1677,7 @@ bool LoadKernel(CTask &task)
       {"SpriteEditorImports", reinterpret_cast<uintptr_t>(SpriteEditorImports)},
       {"SpriteElemSize", reinterpret_cast<uintptr_t>(SpriteElemSize)},
       {"StrNew", reinterpret_cast<uintptr_t>(StrNew)},
+      {"StrOccCpp", reinterpret_cast<uintptr_t>(StrOccCpp)},
       {"StrPrintJoin",
        reinterpret_cast<uintptr_t>(StrPrintJoin)},
       {"SysSymImportsResolveCpp",

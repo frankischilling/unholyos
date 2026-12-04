@@ -284,6 +284,9 @@ bool MakeAdam()
       HashSingleTableFind("ST_SPRITE_BITMAP_MENU",table,HTT_DEFINE_STR));
   if (!bitmap_menu || bitmap_menu->cnt!=27 || !bitmap_menu->data || !bitmap_menu->sub_idx)
     return fail(sprite_bitmap);
+  constexpr const char *sprite_code="/Adam/Gr/SpriteCode.HC";
+  if (!AdamSourceLoad(sprite_code,&retained_code))
+    return fail(sprite_code);
   auto *vertices=AdamMeshClipboard<CMeshEdVertex>(table,"sys_clip_vertex_head","CMeshEdVertex");
   auto *triangles=AdamMeshClipboard<CMeshEdTri>(table,"sys_clip_tri_head","CMeshEdTri");
   if (!vertices || !triangles)

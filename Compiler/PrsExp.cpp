@@ -982,3 +982,30 @@ bool LexExpression(CCmpCtrl &cc, uint64_t &result)
   Free(machine_code);
   return okay;
 }
+
+static uint64_t LexExpressionValue(CCmpCtrl &cc, CRawType &type)
+{
+  auto *code=LexExpression2Bin(cc, type);
+  if (!code)
+    return 0;
+  uint64_t value;
+  bool okay=CmpCall(cc, code, value);
+  Free(code);
+  if (!okay)
+    RaiseHolyC(cc.jit_exception);
+  return value;
+}
+
+extern "C" int64_t LexExpressionI64Cpp(CCmpCtrl &cc)
+{
+  CRawType type=RT_I64;
+  auto value=LexExpressionValue(cc, type);
+  return type==RT_F64 ? F64ToI64(value, 0x0C00) : value;
+}
+
+extern "C" uint64_t LexExpressionF64Cpp(CCmpCtrl &cc)
+{
+  CRawType type=RT_I64;
+  auto value=LexExpressionValue(cc, type);
+  return type==RT_F64 ? value : F64FromI64(value);
+}

@@ -1,5 +1,55 @@
 #include "../Kernel/KernelB.hpp"
 #include "CompilerA.hpp"
+#include "Lex.hpp"
+
+static int64_t LexExtStrNext(CCmpCtrl &cc, bool lex_next)
+{
+  if (lex_next || LexGetChar(cc)=='\\')
+    return Lex(cc);
+  cc.flags|=CCF_USE_LAST_U16;
+  return TK_EOF;
+}
+
+char *LexExtStr(CCmpCtrl &cc, size_t &size, bool lex_next)
+{
+  auto *first = const_cast<char *>(cc.cur_str);
+  size = cc.cur_str_len;
+  cc.cur_str = nullptr;
+  auto token=LexExtStrNext(cc,lex_next);
+  if (token == TK_ERROR) {
+    Free(first);
+    return nullptr;
+  }
+  if (token != TK_STR)
+    return first;
+
+  CLexBuffer text;
+  bool copied = text.Append(first, size - 1);
+  Free(first);
+  if (!copied)
+    return nullptr;
+  while (token == TK_STR) {
+    if (!text.Append(cc.cur_str, cc.cur_str_len - 1))
+      return nullptr;
+    Free(const_cast<char *>(cc.cur_str));
+    cc.cur_str = nullptr;
+    if ((token=LexExtStrNext(cc,lex_next)) == TK_ERROR)
+      return nullptr;
+  }
+  if (!text.Put(0))
+    return nullptr;
+  size = text.Size();
+  return text.TakeString();
+}
+
+extern "C" char *LexExtStrCpp(CCmpCtrl &cc, int64_t *len, uint8_t lex_next)
+{
+  size_t size;
+  auto *text=LexExtStr(cc,size,lex_next);
+  if (len)
+    *len=text ? size : 0;
+  return text;
+}
 
 extern "C" uint64_t MemberMetaDataCpp(const char *name, CMemberLst *member)
 {

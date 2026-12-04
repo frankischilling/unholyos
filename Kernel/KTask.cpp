@@ -72,7 +72,7 @@ bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
 // KernelA.HH's CCmpCtrl shares the prefix through opts with the bootstrap compiler.
 struct [[gnu::may_alias]] CCmpCtrlHolyC
 {
-  uint8_t prefix[offsetof(CCmpCtrl, jit_exception)];
+  uint8_t prefix[offsetof(CCmpCtrl, holy_c_tail)];
   int64_t pass_trace, saved_pass_trace, error_cnt, warning_cnt;
   int64_t cur_ic_float_op_num, last_ic_float_op_num;
   void *last_float_op_ic;
@@ -82,7 +82,7 @@ struct [[gnu::may_alias]] CCmpCtrlHolyC
   int64_t aot_depth, pmt_line;
 };
 
-static_assert(sizeof(CCmpCtrlHolyC) == 472 &&
+static_assert(sizeof(CCmpCtrlHolyC) == HOLYC_CMP_CTRL_SIZE &&
               offsetof(CCmpCtrlHolyC, error_cnt) == 344 &&
               offsetof(CCmpCtrlHolyC, pmt_line) == 464);
 
