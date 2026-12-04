@@ -388,7 +388,7 @@ constexpr CTextProbe adam_startup_probes[]{
     {"adam-autocomplete","/AdamAutoCompleteProbe.HC","","Adam autocomplete "," DONE",
      "Adam autocomplete 3F DONE\n",{},true},
     {"adam-doc-hex","/AdamDocHexProbe.HC","","Adam hex "," DONE",
-     "Adam hex 3F 3 3 DONE\n",{},true},
+     "Adam hex 7F 3 3 3 DONE\n",{},true},
     {"adam-ed-sprite","/AdamEdSpriteProbe.HC","","Adam sprite "," DONE",
      "Adam sprite 3 DONE\n",{},true},
     {"adam-training","/AdamTrainingProbe.HC","","Adam training "," DONE",

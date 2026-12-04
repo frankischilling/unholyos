@@ -40,11 +40,15 @@ zero and symbol choices start at one, as in `Adam/AutoComplete/ACFill.HC`.
 `Adam/DolDoc/DocBin.asm` and `Adam/DolDoc/DocPutS.asm` supply the stack adapters
 for `DocBinDel`, `DocDump`, `DocD`, `DocDm` and `DocPutLine`. The binary delete
 operation releases the resource when the last user drops it. `DocHex.cpp`
-implements the hex paths from `DocRecalc.HC` and `DocChar.HC`. It paints the
-visible part of each displayed row and computes the nearest cursor position
-from the closest full row and the last row. Edits outside the backing range
-are ignored. `DocHex.cpp` and `DocPutSExtras.cpp` run in the loaded compiler
-module to keep the kernel below the relocated DVD loader.
+implements the hex paths from `DocRecalc.HC` and `DocChar.HC`. It clips each
+row once using the window and screen bounds from
+`Adam/Gr/GrTextBase.HC::_TEXT_CHAR`. Spaces between hex pairs leave the
+underlying cells intact. The cursor search checks the closest full row and
+the last row. `DocChar.HC::EdCharIns` subtracts ASCII `0` from the key as a
+signed value, so typing `/` over a low nibble writes `0xFF` and advances the
+cursor. Edits outside the backing range are ignored. `DocHex.cpp` and
+`DocPutSExtras.cpp` run in the loaded compiler module to keep the kernel below
+the relocated DVD loader.
 
 The distribution includes Terry A. Davis's original `Demo/Graphics/SpriteRaw.HC`
 from the pinned source. It matches the stock DVD's 808-byte uncompressed file.

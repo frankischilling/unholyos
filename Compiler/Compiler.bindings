@@ -227,7 +227,6 @@ import native _Z11DocEntryDelR4CDocR13CDocEntryBase __unholyos_sysv.DocEntryDel
 import native _Z12DocEntryCopyR4CDocRK13CDocEntryBase __unholyos_sysv.DocEntryCopy
 import native _Z11DocInsEntryR4CDocR13CDocEntryBase __unholyos_sysv.DocInsEntry
 import native DocBinDel __unholyos_sysv.DocBinDel
-import native TextCharCpp __unholyos_sysv.TextCharCpp
 import native DocUpdateTaskDocs __unholyos_sysv.DocUpdateTaskDocs
 import native DrawCtrlsCpp __unholyos_sysv.DrawCtrlsCpp
 import native WinCursorPosSetCpp __unholyos_sysv.WinCursorPosSetCpp

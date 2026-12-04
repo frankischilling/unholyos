@@ -681,6 +681,7 @@ static bool CmpFillHash(CHashTable *table)
       {"DOCT_DATA", "30"}, {"DOCT_CHECK_BOX", "31"}, {"DOCT_LST", "32"}, {"DOCT_HEX_ED", "35"},
       {"DOCT_TREE", "36"}, {"DOCT_SPRITE", "37"},
       {"DOCEF_TAG", "1"}, {"DOCEF_AUX_STR", "4"}, {"DOCEF_DEFINE", "8"},
+      {"DOCEF_BORDER_PLOT", "0x40000000000"}, {"DOCEf_BORDER_PLOT", "42"},
       {"DOCEF_CHECKED_COLLAPSED", "(1<<43)"},
       {"DOCEF_REFRESH_DATA", "(1<<45)"}, {"DOCEF_UPDATE_DATA", "(1<<46)"},
       {"DOCEF_DEREF_DATA", "(1<<47)"}, {"DOCEF_HAS_TERMINATOR", "(1<<49)"},
