@@ -8,9 +8,12 @@ static int TestDocRunKey(int argc, char **argv, bool reference)
   const fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
   try {
     fs::create_directories(dir);
-    if (!reference)
+    if (!reference) {
       VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocRunKeyProbe.HC",
                             "DocRunKeyProbe.HC");
+      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocSaveKeyProbe.HC",
+                            "DocSaveKeyProbe.HC");
+    }
     CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
     vm.Connect();
     DriveCharacterGraphics(

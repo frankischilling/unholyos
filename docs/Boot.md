@@ -5829,7 +5829,7 @@ build/Linux/TestBoot --tour-basics-reference qemu-system-x86_64 \
 
 ## Run from the DolDoc editor
 
-`make test-doc-run-key` drives the editor with the same HolyC fixture
+`make test-doc-run-key` drives the editor with the same HolyC fixtures
 under GCC, Clang, and pinned TempleOS. F5 saves a typed edit and runs
 the new source in a servant. The servant accepts another HolyC command
 and returns `42`. For a document with a sibling `Run.HC.Z`, F5 runs

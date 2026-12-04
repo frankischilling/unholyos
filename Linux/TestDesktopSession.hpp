@@ -1723,6 +1723,11 @@ inline void CCharacterGraphicsTest::RunDocRunKey()
   else
     cmd(R"(ExeFile2("::/DocRunKeyProbe.HC");0;)");
   wait_text("DR setup 1");
+  if (reference)
+    upload(fs::absolute("Linux/Fixtures/DocSaveKeyProbe.HC"), true);
+  else
+    cmd(R"(ExeFile2("::/DocSaveKeyProbe.HC");0;)");
+  wait_text("DR link setup 1");
   cmd(R"("DRMS %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse = addresses("DRMS ", {16, 1, 1});
   const auto close_popup = [&](std::string_view marker, std::string_view source) {
@@ -1773,11 +1778,6 @@ inline void CCharacterGraphicsTest::RunDocRunKey()
   wait_text("DR result 42");
   snapshot("doc-run-arguments");
 
-  cmd(R"(DirMk("B:/DocRun/Moved");)");
-  cmd(R"(U8 *dr_src="\"DR relative link ran\\n\";\n";)");
-  cmd(R"(FileWrite("B:/DocRun/Moved/Entry.HC",dr_src,StrLen(dr_src));)");
-  cmd(R"(U8 *dr_link="\x24LK,\"DR linked entry\",A=\"FI:Entry.HC\"\x24\n";)");
-  cmd(R"(FileWrite("B:/DocRun/Links.DD",dr_link,StrLen(dr_link));)");
   cmd(R"(Ed("B:/DocRun/Links.DD");)");
   constexpr std::string_view link = "DR linked entry";
   constexpr std::string_view old_name = "FileName:B:/DocRun/Links.DD";
@@ -1820,15 +1820,7 @@ inline void CCharacterGraphicsTest::RunDocRunKey()
   close_popup("DR relative link ran ", saved_edit);
   close_editor(saved_edit);
 
-  cmd(R"(U8 *dr_data=FileRead("B:/DocRun/Moved/Links.DD");)");
-  cmd(R"("DR saved %d\n",StrMatch("DR saved with Ctrl-S",dr_data)!=NULL;Free(dr_data);)");
-  wait_text("DR saved 1");
-  cmd(R"(dr_data=FileRead("B:/DocRun/Links.DD");)");
-  cmd(R"("DR original %d\n",!StrMatch("DR saved with Ctrl-S",dr_data);Free(dr_data);)");
-  wait_text("DR original 1");
-  cmd(R"("DR canceled %d\n",!FileFind("B:/DocRun/Cancel.DD");)");
-  wait_text("DR canceled 1");
-  cmd(R"(U8 *dr_dir=DirCur;"DR returned %s\n",dr_dir;Free(dr_dir);)");
-  wait_text("DR returned T:/Home");
+  cmd("DocSaveKeyReport;");
+  wait_text("DR saved 1 original 1 canceled 1 cwd T:/Home");
   std::cout << "Save As kept canceled edits out of the filesystem, retargeted a relative F5 link, and Ctrl-S saved the new file\n";
 }
