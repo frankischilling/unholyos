@@ -290,6 +290,13 @@ bool MakeAdam()
   constexpr const char *sprite_sidebar="/Adam/Gr/SpriteSideBar.HC";
   if (!AdamSourceLoad(sprite_sidebar,&retained_code))
     return fail(sprite_sidebar);
+  constexpr const char *sprite_edit="/Adam/Gr/SpriteEd.HC";
+  if (!AdamSourceLoad(sprite_edit,&retained_code))
+    return fail(sprite_edit);
+  auto *edit_menu=reinterpret_cast<const CHashDefineStr *>(
+      HashSingleTableFind("ST_SPRITE_ED_MENU",table,HTT_DEFINE_STR));
+  if (!edit_menu || edit_menu->cnt!=15 || !edit_menu->data || !edit_menu->sub_idx)
+    return fail(sprite_edit);
   auto *vertices=AdamMeshClipboard<CMeshEdVertex>(table,"sys_clip_vertex_head","CMeshEdVertex");
   auto *triangles=AdamMeshClipboard<CMeshEdTri>(table,"sys_clip_tri_head","CMeshEdTri");
   if (!vertices || !triangles)

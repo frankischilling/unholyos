@@ -3,4 +3,5 @@ ADAM_STARTUP_SOURCES += Adam/Gr/GrTextBase.HC Adam/Gr/GrAsm.HC Adam/Gr/GrPalette
 ADAM_STARTUP_SOURCES += Adam/Gr/GrPrimatives.HC Adam/Gr/GrComposites.HC Adam/Gr/ScrnCast.HC Adam/Gr/SpriteNew.HC
 ADAM_STARTUP_SOURCES += Adam/Gr/GrSpritePlot.HC Adam/Gr/SpriteMesh.HC Adam/Gr/SpriteBitMap.HC Adam/Gr/SpriteCode.HC
 ADAM_STARTUP_SOURCES += Adam/Gr/SpriteSideBar.HC
+ADAM_STARTUP_SOURCES += Adam/Gr/SpriteEd.HC
 ADAM_STARTUP_DOCS := Doc/TextBase.DD Doc/GRFiles.DD Doc/Transform.DD Doc/Sprite.DD
