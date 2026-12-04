@@ -295,6 +295,25 @@ static bool CmpIntMembers(CHashTable *table, CHashClass &cls)
   return true;
 }
 
+bool CmpDefine(CHashTable *table, const char *name, const char *value)
+{
+  auto *heap = CurrentTask()->data_heap;
+  auto *entry = reinterpret_cast<CHashDefineStr *>(
+      CAlloc(sizeof(CHashDefineStr), heap));
+  if (!entry)
+    return false;
+  entry->sym.hash.str = StrNew(name, heap);
+  entry->sym.hash.type = HTT_DEFINE_STR;
+  entry->data = StrNew(value, heap);
+  entry->cnt = -1;
+  if (!entry->sym.hash.str || !entry->data) {
+    HashDel(&entry->sym.hash);
+    return false;
+  }
+  HashAdd(&entry->sym.hash, table);
+  return true;
+}
+
 static bool CmpFillHash(CHashTable *table)
 {
   if (!AsmHashLoad())
@@ -466,9 +485,8 @@ static bool CmpFillHash(CHashTable *table)
       {"COLORS_NUM","16"},
       {"BMP_COLORS_NUM","16"},
       {"TRANSPARENT","0xFF"}, {"COLOR_INVALID","16"}, {"COLOR_MONO","0xFF"},
-      {"GR_SCRN_ZOOM_MAX","8"},
       {"\xE3", "(0x400921FB54442D18(F64))"},
-      {"GR_WIDTH","640"}, {"GR_HEIGHT","480"}, {"GR_SCALE","(1<<32)"},
+      {"GR_SCALE","(1<<32)"},
       {"GR_Z_ALL","0x3FFFFFFF"},
       {"VGAM_GRAPHICS","0xA0000"}, {"VGAM_TEXT","0xB8000"},
       {"VGAP_ATTR_INDEX","0x03C0"}, {"VGAP_ATTR_DATA_WRITE","0x03C0"},
@@ -479,7 +497,6 @@ static bool CmpFillHash(CHashTable *table)
       {"VGAP_CRTC_INDEX","0x03D4"}, {"VGAP_CRTC_DATA","0x03D5"},
       {"VGAP_INPUT_STAT","0x03DA"}, {"VGAR_MAP_MASK","0x02"},
       {"SPG_TYPE_MASK","0x7F"}, {"SPF_SEL","0x80"}, {"SPf_SEL","7"},
-      {"GR_PEN_BRUSHES_NUM","64"},
       {"SPT_END","0"}, {"SPT_COLOR","1"}, {"SPT_DITHER_COLOR","2"},
       {"SPT_THICK","3"}, {"SPT_PLANAR_SYMMETRY","4"}, {"SPT_TRANSFORM_ON","5"},
       {"SPT_TRANSFORM_OFF","6"}, {"SPT_SHIFT","7"}, {"SPT_PT","8"},
@@ -492,7 +509,7 @@ static bool CmpFillHash(CHashTable *table)
       {"SPT_BITMAP","23"}, {"SPT_MESH","24"}, {"SPT_SHIFTABLE_MESH","25"},
       {"SPT_ARROW","26"}, {"SPT_TEXT","27"}, {"SPT_TEXT_BOX","28"},
       {"SPT_TEXT_DIAMOND","29"},
-      {"TEXT_COLS","80"}, {"TEXT_ROWS","60"}, {"JIFFY_FREQ","1000"}, {"TASKf_NONTIMER_RAND","14"},
+      {"JIFFY_FREQ","1000"}, {"TASKf_NONTIMER_RAND","14"},
       {"RLf_VGA","1"}, {"RWF_IN_DOLLAR","1"}, {"RWF_LAST_DOLLAR","2"},
       {"RWF_SHOW_DOLLAR","4"}, {"RWF_SCROLL","8"},
       {"TASKf_TASK_LOCK","0"}, {"TASKf_INPUT_FILTER_TASK","5"}, {"TASKf_DISABLE_BPTS","8"},
@@ -784,21 +801,9 @@ static bool CmpFillHash(CHashTable *table)
       {"PUSH_C_REGS","PUSH RAX PUSH RCX PUSH RDX PUSH RBX PUSH R8 PUSH R9"},
       {"POP_C_REGS","POP R9 POP R8 POP RBX POP RDX POP RCX POP RAX"},
   };
-  for (const auto &v : defines) {
-    auto *entry = reinterpret_cast<CHashDefineStr *>(
-        CAlloc(sizeof(CHashDefineStr),heap));
-    if (!entry)
+  for (const auto &v : defines)
+    if (!CmpDefine(table, v.name, v.data))
       return false;
-    entry->sym.hash.str = StrNew(v.name,heap);
-    entry->sym.hash.type = HTT_DEFINE_STR;
-    entry->data = StrNew(v.data,heap);
-    entry->cnt = -1;
-    if (!entry->sym.hash.str || !entry->data) {
-      HashDel(&entry->sym.hash);
-      return false;
-    }
-    HashAdd(&entry->sym.hash,table);
-  }
   auto *task = CmpKernelClass(table, "CTask", sizeof(CTask));
   return task && CmpKernelRecords(table, task) && CmpAdamRecords(table, task) &&
          CmpGlblsInit(table) && CmpRuntimeHeaders(table);

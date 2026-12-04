@@ -214,7 +214,7 @@ ADAM_TASK_AOT_PROBE := Linux/Fixtures/AdamTaskAOTProbe.HC
 ADAM_TASK_TEST_ISO := $(BUILD)/adam-task-test.iso
 ADAM_TASK_AOT_TEST_ISO := $(BUILD)/adam-task-aot-test.iso
 ADAM_STARTUP_PROBES := Linux/Fixtures/AdamStartupProbe.HC Linux/Fixtures/AdamTaskStartProbe.HC Linux/Fixtures/AdamWindowProbe.HC Linux/Fixtures/AdamAutoCompleteProbe.HC Linux/Fixtures/AdamDocHexProbe.HC Linux/Fixtures/AdamEdSpriteProbe.HC Linux/Fixtures/AdamTrainingProbe.HC Linux/Fixtures/AdamODEStartupProbe.HC
-ADAM_STARTUP_PROBES += Linux/Fixtures/AdamGraphicsStartupProbe.HC
+ADAM_STARTUP_PROBES += Linux/Fixtures/AdamGraphicsStartupProbe.HC Linux/Fixtures/AdamGraphicsAOTProbe.HC
 DEV_INFO_TEST_ISO := $(BUILD)/dev-info-test.iso
 DEV_INFO_PROBES := $(addprefix Linux/Fixtures/,DevInfoProbe.HC DevInfoSource.HC PCIBIOSProbe.HC PCIBIOSBuild.HC)
 CPU_REP_TEST_ISO := $(BUILD)/cpu-rep-test.iso
@@ -402,7 +402,7 @@ STARTUP_FIXTURE := Linux/Fixtures/StartOS.HC.Z
 STARTUP_DOC := Doc/Start.DD
 PCI_DEV_FILE := Misc/PCIDevices.DD
 COMPILER_RESOURCE := Compiler/OpCodes.DD
-ADAM_STARTUP_SOURCES := Adam/AExts.HC Adam/AMath.HC Adam/Training.HC Adam/AMem.HC Adam/TaskRep.HC Adam/AMathODE.HC Adam/Gr/GrInitA.HC Adam/Gr/Gr.HH Adam/Gr/GrExt.HC
+ADAM_STARTUP_SOURCES := Adam/AExts.HC Adam/AMath.HC Adam/Training.HC Adam/AMem.HC Adam/TaskRep.HC Adam/AMathODE.HC Adam/Gr/GrInitA.HC Adam/Gr/Gr.HH Adam/Gr/GrExt.HC Adam/Gr/GrGlbls.HC
 COMPILER_ISO_ARGS := --file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) \
 	--file-at Compiler/Compiler.BIN $(COMPILER_MODULE) \
 	$(foreach source,$(ADAM_STARTUP_SOURCES),--file-at $(source) $(source)) \

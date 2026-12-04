@@ -2,6 +2,7 @@
 
 #include "../Kernel/KernelB.hpp"
 
+bool CmpDefine(CHashTable *table, const char *name, const char *value);
 CHashClass *FindType(const char *name, CHashTable *table);
 bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
                      void *addr, size_t count = 0, CHashFun *fun_ptr = nullptr,

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../Adam/Gr/GrGlbls.hpp"
 #include <bit>
 
 constexpr uint64_t late_used = 0x2828, fault_used = 0x7E8;
@@ -469,7 +470,8 @@ public:
   }
 
   std::array<uint64_t, 2> Verify(uint64_t table, uint64_t classes,
-                                 uint64_t kernel,
+                                 uint64_t kernel, uint64_t graphics,
+                                 uint64_t retained,
                                  std::span<const CNativeSourceMap> maps)
   {
     const auto ode = ReadText("Adam/AMathODE.HC");
@@ -484,6 +486,17 @@ public:
       sprite_defines.emplace((*it)[1].str(), (*it)[2].str());
     VerifyTable(table, classes, false);
     VerifyTable(classes, kernel, true);
+    Check(gr_data == graphics && gr_class && gr_class == gr_type,
+          "The original gr declaration does not use the native graphics record");
+    unsigned retained_statements = 0;
+    while (retained) {
+      Allocation(retained, 1, sizeof(CExeCode));
+      const auto code = Read<2>(retained);
+      Allocation(code[1], 0);
+      retained = code[0];
+      ++retained_statements;
+    }
+    Check(retained_statements == 6, "Unexpected retained graphics startup statements");
     const auto aexts = ReadText("Adam/AExts.HC");
     const std::regex declaration(R"((?:^|\n)extern[ \t]+\w+[ \t*]+(\w+)\()");
     std::set<std::string> declared;
@@ -519,7 +532,7 @@ public:
               << ", new bindings " << adam_bound.size() << '\n';
     Check(sources.size() == 63, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
-              startup_defines.size() == 10 + ode_defines.size() + sprite_defines.size(),
+              startup_defines.size() == 17 + ode_defines.size() + sprite_defines.size(),
           "Missing Adam startup data or defines");
     Check(sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
               sprite_list_callers.size() == 2 &&
@@ -552,6 +565,7 @@ private:
   std::array<uint64_t, 2> used{};
   std::map<std::string, std::string> ode_defines;
   std::map<std::string, std::string> sprite_defines;
+  uint64_t gr_class = 0, gr_type = 0, gr_data = 0;
   std::set<std::string> sprite_classes, graphics_bound;
   const std::set<std::string> graphics_declarations{
       "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
@@ -844,6 +858,26 @@ private:
     const auto idx = def[4] ? ReadGuestName(vm, def[4]) : std::string{};
     const auto link = ReadGuestName(vm, def[3]);
     const auto value = ReadGuestName(vm, def[8]);
+    static const std::map<std::string, std::string> dimensions{
+        {"GR_WIDTH", std::to_string(GR_WIDTH)}, {"GR_HEIGHT", std::to_string(GR_HEIGHT)},
+        {"TEXT_ROWS", std::to_string(TEXT_ROWS)}, {"TEXT_COLS", std::to_string(TEXT_COLS)}};
+    static const std::map<std::string, std::string_view> gr_defines{
+        {"SPHT_ELEM_CODE", "1"}, {"GR_PEN_BRUSHES_NUM", "64"}, {"GR_SCRN_ZOOM_MAX", "8"}};
+    if (auto it = dimensions.find(name); it != dimensions.end()) {
+      Check(uint32_t(def[2]) == (HTT_DEFINE_STR | HTF_PUBLIC) && value == it->second &&
+                def[10] == UINT64_MAX && !def[9] &&
+                link.find("/Adam/Gr/GrGlbls.HC,") != std::string::npos &&
+                idx == (name.starts_with("TEXT_") ? "Char;TextBase Layer/Char" : "Graphics"),
+            ("Invalid published graphics dimension " + name).c_str());
+      return;
+    }
+    if (auto it = gr_defines.find(name); it != gr_defines.end()) {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && value == it->second &&
+                def[10] == UINT64_MAX && !def[9] && idx == "Graphics" &&
+                link.find("/Adam/Gr/GrGlbls.HC,") != std::string::npos,
+            ("Invalid original graphics define " + name).c_str());
+      return;
+    }
     if (auto it = ode_defines.find(name); it != ode_defines.end()) {
       Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
                 !def[9] && idx == "Math/ODE" && link.starts_with("FL:") &&
@@ -898,7 +932,14 @@ private:
             if (!classes) {
               const auto name = ReadGuestName(vm, cls[1]);
               const auto link = ReadGuestName(vm, cls[3]);
-              Check(sprite_classes.insert(name).second && link.starts_with("FL:") &&
+              if (name == "CGrGlbls") {
+                Check(!gr_class && cls[8] == sizeof(CGrGlbls) &&
+                          uint32_t(cls[2]) == (HTT_CLASS | HTF_PUBLIC) &&
+                          link.find("/Adam/Gr/GrGlbls.HC,") != std::string::npos,
+                      "Invalid original CGrGlbls declaration");
+                gr_class = address;
+              } else
+                Check(sprite_classes.insert(name).second && link.starts_with("FL:") &&
                         link.find("/Adam/Gr/Gr.HH,") != std::string::npos &&
                         bool(cls[2] & HTF_PUBLIC) == name.starts_with("CSprite"),
                     ("Invalid original sprite class " + name).c_str());
@@ -959,7 +1000,16 @@ private:
             Check(!var[5] && !var[7], "Unexpected Adam global relocation metadata");
             const auto name = ReadGuestName(vm, var[1]);
             const auto data = var[offsetof(CHashGlblVar, data_addr) / 8];
-            if (name == "ode_alloced_factor") {
+            if (name == "gr") {
+              Check(!gr_data && var[8] == sizeof(CGrGlbls) &&
+                        var[9] == (GVF_ALIAS | GVF_IMPORT) &&
+                        ReadGuestName(vm, var[6]) == "gr" &&
+                        ReadGuestName(vm, var[3]).find("/Adam/Gr/GrGlbls.HC,") !=
+                            std::string::npos,
+                    "Invalid graphics storage alias");
+              gr_data = data;
+              gr_type = var[offsetof(CHashGlblVar, var_class) / 8];
+            } else if (name == "ode_alloced_factor") {
               const auto link = ReadGuestName(vm, var[3]);
               Check(!ode_factor && var[8] == sizeof(double) && !var[9] &&
                         link.starts_with("FL:") &&
@@ -1574,7 +1624,11 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                            pool ? data : code, kernel_table);
     CAdamSourceAllocations graph(vm, dir, adam_hc, expected_data_hc,
                                  code, pool ? data : code);
-    source_used = graph.Verify(adam_table, classes, kernel_table, maps);
+    std::smatch retained;
+    Check(std::regex_search(output, retained, std::regex(R"(retained code (0x[0-9a-f]+))")),
+          "Missing retained Adam code list");
+    source_used = graph.Verify(adam_table, classes, kernel_table, graphics,
+                               std::stoull(retained[1].str(), nullptr, 16), maps);
   } else
     Check(adam_table == kernel_table, "Compiler failure published Adam sources");
   const uint64_t code_bytes = ram_end - heap + limit - code_base;

@@ -5185,7 +5185,8 @@ graphical activation of the interactive Kill links.
 
 The standard DVD contains Terry A. Davis's original `AExts.HC`,
 `AMath.HC`, `Training.HC`, `AMem.HC`, `TaskRep.HC` and `AMathODE.HC`,
-followed by `Gr/GrInitA.HC`, `Gr/Gr.HH` and `Gr/GrExt.HC` from the
+followed by `Gr/GrInitA.HC`, `Gr/Gr.HH`, `Gr/GrExt.HC` and
+`Gr/GrGlbls.HC` from the
 start of `Gr/MakeGr.HC`. The native boot bridge compiles these files
 in reference order before desktop initialization. Host boot
 inspection checks the compiler classes, accounts for the live metadata
@@ -5209,6 +5210,11 @@ discards the source namespace and all of its allocations.
 `CSprite`, the packed layout, and the two 30-entry sprite lists. The
 probe also calls `GrBitMap4ToBitMap8`, `SpriteQue2Sprite` and the full
 nine-argument `SpriteSetSettings` signature through the inherited declarations.
+It also checks the original `CGrGlbls` layout and the published display constants.
+`AdamGraphicsAOTProbe.HC` checks that UnholyOS can compile and load a
+module that reads the live graphics text buffer.
+The host heap check accounts for the top-level graphics statements and
+confirms that the guest's `gr` declaration and the renderer use the same address.
 
 `AdamStartupProbe.HC` runs in a normal terminal without including those
 files again. It checks inherited source functions, task heap accounting,

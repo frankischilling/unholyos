@@ -291,6 +291,10 @@ extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
   auto *out = out_name ? ExtDftCpp(out_name, "BIN.Z")
                        : path ? ExtChgCpp(path, "BIN.Z") : nullptr;
   auto *table = path && out ? CmpAsmHashNew() : nullptr;
+  if (table && !AdamGraphicsAOTHeaders(table)) {
+    HashTableDelCpp(table);
+    table = nullptr;
+  }
   const uint64_t arg = reinterpret_cast<uintptr_t>(path);
   auto *source = table ? MStrPrintCpp("#include \"%s\"", 1, &arg) : nullptr;
   CAOT aot;
@@ -323,6 +327,12 @@ extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
 CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
                    const CLexHashTableContext *htc)
 {
+  return ExePutSRetained(src, filename, flags, htc, nullptr);
+}
+
+CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
+                           const CLexHashTableContext *htc, CExeCode **retained_code)
+{
   auto *task = CurrentTask();
   if (!CmpAsmHashLoad(task->hash_table))
     return {};
@@ -333,6 +343,7 @@ CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
   CCmpCtrl cc;
   CLexFile file;
   LexSourceInit(cc, file, src, flags, path, task->hash_table);
+  cc.retained_code = retained_code;
   if (task->last_cc != head) {
     cc.opts = task->last_cc->opts;
     if (htc) {

@@ -3690,7 +3690,7 @@ graphical Kill links and the complete original Adam startup remain pending.
 
 `Adam/MakeAdam.cpp` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
 `AMem.HC` and `TaskRep.HC`, then the original `AMathODE.HC` and the first
-three includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
+four includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
 are created. It owns their JIT
 functions and typed symbols in Adam's heaps. The shared compiler class
 table is chained above the kernel export table, preserving the raw
@@ -3704,8 +3704,18 @@ The original `Gr/GrInitA.HC::GrInit1` registers both sprite lists.
 guest namespace. `Gr/GrExt.HC` binds five forward declarations to native
 implementations. `Gr/GrBitMap.asm` adapts the four arguments to
 `GrBitMap4ToBitMap8`, and `Gr/SpriteEd.asm` adapts the nine arguments to
-`SpriteSetSettings`, including the `_thick` output. `Gr/GrGlbls.HC` and
-the later graphics includes still need to run as original source.
+`SpriteSetSettings`, including the `_thick` output. `Gr/GrGlbls.HC`
+declares `CGrGlbls` and publishes the graphics and text dimensions.
+The bootstrap supplies the kernel's `GR_WIDTH` and `GR_HEIGHT` before
+the source runs. The original file derives `TEXT_ROWS` and `TEXT_COLS`
+from the live text state. Adam binds the source declaration of `gr` to
+`Gr/GrGlbls.cpp::gr` before later includes can use it. This preserves
+direct native loads and the VGA assembly offsets. The AOT compiler builds
+a temporary alias that borrows the original class members and links
+`gr` through the kernel export.
+The native bootstrap owns the compiled top-level statements that keep
+string literals, and releases them along with the private tables if
+startup fails. The later graphics includes start at `Gr/GrTextBase.HC`.
 
 `Compiler/CMisc.cpp` implements `Option` and `GetOption` on the active
 compiler context. `OPTf_NO_REG_VAR` disables automatic local-register
