@@ -136,6 +136,7 @@ Apps/GrModels/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Apps/Logic/Logic.HC binary
 Apps/TimeClock/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Apps/Budget/* -text whitespace=-blank-at-eol,-blank-at-eof
+Apps/Psalmody/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Linux/Fixtures/PromptProbe.HC text eol=lf
 Linux/Fixtures/FileOperationsProbe.HC text eol=lf
 Linux/Fixtures/Fat32ReadProbe.HC text eol=lf

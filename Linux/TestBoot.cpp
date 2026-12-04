@@ -61,6 +61,7 @@ int main(int argc, char **argv)
        mode == "--mass-spring" || mode == "--mass-spring-reference" ||
        mode == "--gr-models" || mode == "--gr-models-reference" ||
        mode == "--budget" || mode == "--budget-reference" ||
+       mode == "--psalmody" || mode == "--psalmody-reference" ||
        mode == "--pan-text" || mode == "--pan-text-reference" ||
        mode == "--text-foreground" || mode == "--text-foreground-reference" ||
        mode == "--zoom-planes" || mode == "--zoom-planes-reference" ||

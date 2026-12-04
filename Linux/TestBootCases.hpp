@@ -5,6 +5,7 @@
 #include "TestMassSpring.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
+#include "TestPsalmody.hpp"
 #include "TestRawGraphicsDemos.hpp"
 #include "TestTransformDemo.hpp"
 #include "TestGraphicsAnimations.hpp"
@@ -364,7 +365,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops") ||
         mode.starts_with("--mass-spring") || mode.starts_with("--gr-models") ||
-        mode.starts_with("--budget") ||
+        mode.starts_with("--budget") || mode.starts_with("--psalmody") ||
         mode.starts_with("--pan-text") || mode.starts_with("--palette-demo") ||
         mode.starts_with("--text-foreground") ||
         mode.starts_with("--zoom-planes") ||
@@ -390,6 +391,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyGrModels(test);
       else if (mode.starts_with("--budget"))
         VerifyBudget(test);
+      else if (mode.starts_with("--psalmody"))
+        VerifyPsalmody(test);
       else if (mode.starts_with("--pan-text"))
         VerifyPanText(test);
       else if (mode.starts_with("--text-foreground"))
