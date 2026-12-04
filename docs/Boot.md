@@ -2502,8 +2502,16 @@ The native and TempleOS 5.03 runs use QEMU 8.2.2 with `pc`, one
 `qemu64` CPU, 512 MiB, and CD boot. The harness captures the empty and
 edited staff and writes the decompressed score to `psalmody-song.hc`.
 After the edit, VGA rows 104 through 223 match the stock controls and
-help text pixel for pixel. The replay covers installation, startup,
-mouse editing, and saving.
+help text pixel for pixel.
+
+The replay then starts a fresh editor session and opens the saved song
+with Ctrl+O. Space previews it in a separate jukebox task, and Shift+Esc
+loads it into the editor. The test checks the loaded tempo and staccato,
+uses Set Word to add `test note`, and plays the reopened note in the
+editor. `psalmody-notes.bin` records G4 (TempleOS note 58) and the
+following silence. `psalmody-lyric.hc` is the resaved 244-byte HolyC
+score, with the reference shift-space byte in the lyric. Its SHA-256 is
+`67760b32fce40d9cd85b76cda28ee3f0067455cb628d67b9a3c1df67f323a695`.
 
 ## Music notation and playback
 
