@@ -102,13 +102,7 @@ constexpr CDefineList compiler_defines[]{
      "MM\0MM32\0MM64\0XMM\0XMM32\0XMM64\0XMM128\0XMM0\0",
      56},
     {"ST_SEG_REGS", "ES\0CS\0SS\0DS\0FS\0GS\0", 6},
-    {"ST_FSTK_REGS", "ST0\0ST1\0ST2\0ST3\0ST4\0ST5\0ST6\0ST7\0", 8},
-    {"ST_SPRITE_BITMAP_MENU",
-     "Exit\0Main Menu\0Color\0Dither Color\0Width\0Point\0Line\0Arrow\0"
-     "Rect\0Circle\0Text\0Text Box\0Text Diamond\0Flood Fill\0"
-     "Flood Fill Not Color\0PolyLine\0PolyPoint\0Copy\0Delete\0Paste\0"
-     "Paste Transparent\0Find and Replace\0Trim to Extents\0Add Outline\0"
-     "Etch\0Undo\0Save GR\0", 27}};
+    {"ST_FSTK_REGS", "ST0\0ST1\0ST2\0ST3\0ST4\0ST5\0ST6\0ST7\0", 8}};
 
 constexpr CDefineList adam_defines[]{
     {"DD_OS_NAME_VERSION", "UnholyOS\0", 1},
@@ -125,6 +119,12 @@ constexpr CDefineList adam_defines[]{
      "FI\0FA\0FF\0FL\0MN\0PI\0PF\0PL\0BF\0DN\0HI\0AD\0AI\0AA\0AF\0AL\0", 16}};
 
 constexpr CDefineList adam_startup_lists[]{
+    {"ST_SPRITE_BITMAP_MENU",
+     "Exit\0Main Menu\0Color\0Dither Color\0Width\0Point\0Line\0Arrow\0"
+     "Rect\0Circle\0Text\0Text Box\0Text Diamond\0Flood Fill\0"
+     "Flood Fill Not Color\0PolyLine\0PolyPoint\0Copy\0Delete\0Paste\0"
+     "Paste Transparent\0Find and Replace\0Trim to Extents\0Add Outline\0"
+     "Etch\0Undo\0Save GR\0", 27},
     {"ST_RAINBOW_10",
      "BLACK\0BROWN\0RED\0LTRED\0YELLOW\0GREEN\0BLUE\0PURPLE\0LTGRAY\0WHITE\0",
      10},
@@ -169,7 +169,7 @@ static_assert(std::size(system_defines) == 10 &&
               DefineListTotals(system_defines) ==
                   std::array<uint64_t, 3>{170, 980, 4296});
 static_assert(DefineListTotals(compiler_defines) ==
-              std::array<uint64_t, 3>{234, 1193, 6024});
+              std::array<uint64_t, 3>{207, 946, 5360});
 static_assert(std::size(adam_defines) == 4 &&
               DefineListTotals(adam_defines) ==
                   std::array<uint64_t, 3>{122, 375, 2152});
@@ -394,7 +394,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
   Check(
       std::all_of(compiler_seen.begin(), compiler_seen.end(),
                   [&](bool seen) { return seen == compiler.init_started; }) &&
-          compiler_define_used == (compiler.init_started ? 6024u : 0u),
+          compiler_define_used == (compiler.init_started ? DefineListTotals(compiler_defines)[2] : 0u),
       "Compiler definitions or their allocation total differ by startup phase");
   Check(std::all_of(adam_seen.begin(), adam_seen.end(),
                     [&](bool seen) { return seen == compiler.initialized; }) &&

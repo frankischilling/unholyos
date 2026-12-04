@@ -268,7 +268,8 @@ bool MakeAdam()
   if (!AdamSourceLoad(screencast,&retained_code))
     return fail(screencast);
   constexpr const char *sprite_records="/Adam/Gr/SpriteNew.HC";
-  if (!AdamSourceLoad(sprite_records,&retained_code))
+  if (!CmpDefine(table,"SPE_ABORT","(-1)") || !CmpDefine(table,"SPE_EXIT","0") ||
+      !CmpDefine(table,"SPE_CONT","1") || !AdamSourceLoad(sprite_records,&retained_code))
     return fail(sprite_records);
   constexpr const char *sprite_plot="/Adam/Gr/GrSpritePlot.HC";
   if (!AdamSourceLoad(sprite_plot,&retained_code))
@@ -276,6 +277,13 @@ bool MakeAdam()
   constexpr const char *sprite_mesh="/Adam/Gr/SpriteMesh.HC";
   if (!AdamSourceLoad(sprite_mesh,&retained_code))
     return fail(sprite_mesh);
+  constexpr const char *sprite_bitmap="/Adam/Gr/SpriteBitMap.HC";
+  if (!AdamSourceLoad(sprite_bitmap,&retained_code))
+    return fail(sprite_bitmap);
+  auto *bitmap_menu=reinterpret_cast<const CHashDefineStr *>(
+      HashSingleTableFind("ST_SPRITE_BITMAP_MENU",table,HTT_DEFINE_STR));
+  if (!bitmap_menu || bitmap_menu->cnt!=27 || !bitmap_menu->data || !bitmap_menu->sub_idx)
+    return fail(sprite_bitmap);
   auto *vertices=AdamMeshClipboard<CMeshEdVertex>(table,"sys_clip_vertex_head","CMeshEdVertex");
   auto *triangles=AdamMeshClipboard<CMeshEdTri>(table,"sys_clip_tri_head","CMeshEdTri");
   if (!vertices || !triangles)
