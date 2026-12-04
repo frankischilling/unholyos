@@ -4336,6 +4336,16 @@ flag bits. Either variant clears an active script mode before it can
 enter another one. Key descriptions use the mode of the supplied
 document.
 
+Ctrl+Y calls `DocChar.cpp::EdLineDel`, following
+`Adam/DolDoc/DocChar.HC`. It walks the current displayed row by its
+layout coordinate and preserves entries marked by the line filter.
+`DocRecalc.cpp` records the position of skipped entries during a
+full recalculation, following the skipped-entry loop in
+`Adam/DolDoc/DocRecalc.HC`. Ctrl+O expands all tree widgets and
+Ctrl+Shift+O collapses them through `DocRecalcLib.cpp::DocCollapseCpp`.
+Tree layout follows `DOCEF_TREE`, including text entries marked as
+tree branches.
+
 `Adam/AHash.cpp` follows `Who`, `HashDepthRep`, `DocHelpIdx`, and
 `PopUpHelpIndex` from `Adam/AHash.HC`. Help reports use topics and help
 files from the active symbol tables. They place the help file before the

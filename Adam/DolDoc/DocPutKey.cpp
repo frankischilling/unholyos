@@ -289,6 +289,10 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       ClipPasteCpp(doc);
       return;
     }
+    if (ch == CH_CTRLO) {
+      DocCollapseCpp(shift, doc);
+      return;
+    }
     if (ch == CH_CTRLS) {
       if (shift)
         doc->flags ^= DOCF_AUTO_SAVE;
@@ -298,6 +302,10 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     }
     if (ctrl && ch == CH_CTRLT) {
       DocPlainToggleCpp(doc, shift);
+      return;
+    }
+    if (!shift && ch == CH_CTRLY) {
+      EdLineDel(*doc);
       return;
     }
     if (!ch && key == SC_F3 && !ctrl) {

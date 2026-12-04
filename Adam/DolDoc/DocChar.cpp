@@ -496,3 +496,21 @@ bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc)
   }
   return false;
 }
+
+void EdLineDel(CDoc &doc)
+{
+  auto *entry=doc.cur_entry;
+  auto *head=&doc.head;
+  const auto y=doc.y;
+  while (entry!=head && entry->y==y)
+    entry=entry->next;
+  doc.cur_entry=entry;
+  doc.cur_col=entry->min_col;
+  entry=entry->last;
+  while (entry!=head && entry->y==y) {
+    auto *last=entry->last;
+    if (!(entry->de_flags&DOCEF_FILTER_SKIP))
+      DocEntryDel(doc,*entry);
+    entry=last;
+  }
+}

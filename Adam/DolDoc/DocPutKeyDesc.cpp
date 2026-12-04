@@ -43,6 +43,8 @@ extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc)
     desc = shift ? "Cmd /Code Tools" : "Cmd /Insert Text Widgets Wizard";
   else if (ctrl && ch == CH_CTRLM)
     desc = shift ? "Cmd /Personal Notes" : "Cmd /Personal Menu";
+  else if (ch == CH_CTRLO)
+    desc = shift ? "Edit/Collapse" : "Edit/Uncolapse";
   else if (ctrl && (ch == '[' || ch == ']'))
     desc = shift ? "Edit/GoTo matching brace" : "Edit/GoTo matching bracket";
   else if (!shift && ch == CH_CTRLR)
@@ -55,6 +57,8 @@ extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc)
     desc = "Edit/Paste Clip";
   else if (!shift && ch == CH_CTRLX)
     desc = "Edit/Cut To Clip";
+  else if (!shift && ch == CH_CTRLY)
+    desc = "Edit/Delete Line";
   else if (!ch)
     switch (uint8_t(sc)) {
     case SC_F1:

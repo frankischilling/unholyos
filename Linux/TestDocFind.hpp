@@ -285,10 +285,18 @@ inline void CCharacterGraphicsTest::RunDocFind()
            screen.find("a blue one") == std::string::npos &&
            screen.find("plain tail") == std::string::npos;
   }, "The line filter left an unrelated line visible");
+  key("ctrl-up");
+  wait_line(0, 0);
+  key("ctrl-y");
+  wait([&](const Cells &cells) {
+    return visible(cells).find("c red three") == std::string::npos;
+  }, "Ctrl+Y left the visible filtered line in the editor");
   key("esc");
   wait_text("a blue one");
   wait_text("plain tail");
   Check(ReadPhysical<1>(vm, pos[2])[0] == 0, "Escape left the line filter active");
+  Check(visible(capture()).find("c red three") == std::string::npos,
+        "The deleted line returned after clearing the filter");
   key("esc");
   wait_text(prompt);
 

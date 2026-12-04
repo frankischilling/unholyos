@@ -411,11 +411,20 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     doc.flags &= ~DOCF_HIGHLIGHT;
   if (full_refresh)
     doc.min_x = doc.max_x = doc.min_y = doc.max_y = 0;
+  constexpr auto layout_flags = DOCEF_WORD_WRAP | DOCEF_HIGHLIGHT;
   for (auto *entry = head.next; entry != &head;) {
     if (entry->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP)) {
       if (doc.cur_entry == entry) {
         doc.cur_entry = entry->next;
         doc.cur_col = doc.cur_entry->min_col;
+      }
+      if (full_refresh) {
+        entry->x = x;
+        entry->y = y;
+        entry->page_line_num = page_line;
+        MemCpy(&entry->settings, &settings, sizeof(settings));
+        entry->type = (entry->type & ~0xFF00u) | (uint32_t(settings.cur_text_attr) << 8);
+        entry->de_flags = (entry->de_flags & ~layout_flags) | (doc.flags & layout_flags);
       }
       entry = entry->next;
       continue;
@@ -444,28 +453,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       DocDataFmt(doc, *reinterpret_cast<CDocEntry *>(entry));
     if (type == DOCT_CHECK_BOX && entry->tag && StrLen(entry->tag) >= 3)
       entry->tag[1] = entry->de_flags & DOCEF_CHECKED_COLLAPSED ? 'X' : ' ';
-    if (type == DOCT_TREE && entry->tag && StrLen(entry->tag) >= 2) {
-      entry->tag[0] = entry->de_flags & DOCEF_CHECKED_COLLAPSED ? '+' : '-';
-      auto *child = entry->next;
-      while (child != &head && child->Type() != DOCT_INDENT &&
-             !(child->de_flags & DOCEF_TREE))
-        child = child->next;
-      if (child != &head && child->Type() == DOCT_INDENT) {
-        int64_t level = settings.indent;
-        do {
-          if (entry->de_flags & DOCEF_CHECKED_COLLAPSED)
-            child->de_flags |= DOCEF_SKIP;
-          else
-            child->de_flags &= ~DOCEF_SKIP;
-          if (child->Type() == DOCT_INDENT) {
-            auto &indent = *reinterpret_cast<CDocEntry *>(child);
-            level = child->de_flags & DOCEF_LEFT_X ? indent.attr : level + indent.attr;
-          }
-          child = child->next;
-        } while (child != &head && level > settings.indent);
-      }
-    }
     const int64_t tag_len = entry->tag ? StrLen(entry->tag) : 0;
+    if ((entry->de_flags & DOCEF_TREE) && tag_len >= 2) {
+      entry->tag[0] = entry->de_flags & DOCEF_CHECKED_COLLAPSED ? '+' : '-';
+      entry->tag[1] = ']';
+    }
     const bool scrolling_x = entry->de_flags & DOCEF_SCROLLING_X;
     int64_t len = scrolling_x
                       ? reinterpret_cast<const CDocEntry *>(entry)->scroll_len
@@ -485,7 +477,6 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     }
     auto *full = reinterpret_cast<CDocEntry *>(entry);
     ++num_entries;
-    constexpr auto layout_flags = DOCEF_WORD_WRAP | DOCEF_HIGHLIGHT;
     entry->de_flags = (entry->de_flags & ~layout_flags) | (doc.flags & layout_flags);
     if (full_refresh) {
       entry->x = x;
@@ -744,6 +735,26 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       settings.shifted_y = full->attr;
     } else {
       x += len;
+    }
+    if (entry->de_flags & DOCEF_TREE) {
+      auto *child = entry->next;
+      while (child != &head && child->Type() != DOCT_INDENT &&
+             !(child->de_flags & DOCEF_TREE))
+        child = child->next;
+      if (child != &head && child->Type() == DOCT_INDENT) {
+        int64_t level = settings.indent;
+        do {
+          if (entry->de_flags & DOCEF_CHECKED_COLLAPSED)
+            child->de_flags |= DOCEF_SKIP;
+          else
+            child->de_flags &= ~DOCEF_SKIP;
+          if (child->Type() == DOCT_INDENT) {
+            auto &indent = *reinterpret_cast<CDocEntry *>(child);
+            level = child->de_flags & DOCEF_LEFT_X ? indent.attr : level + indent.attr;
+          }
+          child = child->next;
+        } while (child != &head && level > settings.indent);
+      }
     }
     if (full_refresh) {
       if (x > doc.max_x)
