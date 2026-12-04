@@ -10,18 +10,12 @@ inline void CCharacterGraphicsTest::RunSpriteMesh(bool multicore)
   else
     cmd(R"hc(ExeFile2("::/SpriteMeshEditorProbe.HC");0;)hc");
   if (reference) {
-    for (const auto *type : {"CMeshEdVertex", "CMeshEdTri", "CMeshFrame"}) {
+    constexpr std::pair<const char *, uint64_t> layouts[]{
+        {"CMeshEdVertex", 68}, {"CMeshEdTri", 64}, {"CMeshFrame", 312}};
+    for (const auto &[type, size] : layouts) {
       cmd(std::string(R"("Mesh size %d\n",sizeof()") + type + ");");
-      const std::regex pattern("Mesh size ([0-9]+)");
-      std::string evidence;
-      std::smatch match;
-      wait(
-          [&](const Cells &cells) {
-            evidence = visible(cells);
-            return std::regex_search(evidence, match, pattern);
-          },
-          "Could not measure the reference mesh record");
-      std::cout << type << ' ' << match[1].str() << '\n';
+      wait_text("Mesh size " + std::to_string(size));
+      std::cout << type << ' ' << size << '\n';
       cmd("DocClear(,1);");
     }
   }

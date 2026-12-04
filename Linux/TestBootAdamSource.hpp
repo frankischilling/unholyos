@@ -331,8 +331,8 @@ private:
         String(member[16]);
       if (flags & 8)
         Callback(member[17], depth + 1);
-      if (flags & 64)
-        Allocation(member[15], 1);
+      if (flags & MLF_STATIC)
+        Allocation(member[15], 0, member[11]);
       for (auto meta = member[8]; meta;) {
         Allocation(meta, 1, 32);
         const auto record = Read<4>(meta);
