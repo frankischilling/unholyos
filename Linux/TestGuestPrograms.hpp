@@ -631,6 +631,19 @@ inline void CCharacterGraphicsTest::RunPrograms()
     wait_text("Sprite edit direct 1 2 1");
     std::cout << "The original edit menu selected both elements and restored the document flags\n";
 
+    vm.ResetDeadline(120s);
+    cmd("DocClear(,1);");
+    if (reference)
+      upload("Linux/Fixtures/SpriteMainDirectProbe.HC",true);
+    else
+      cmd(R"(ExeFile2("::/SpriteMainDirectProbe.HC");0;)");
+    cmd("SpriteMainDirectProbe;");
+    wait_text("Right-Click to get back to this menu.");
+    choose("Transform On  (for use with 3D icons)");
+    choose("Exit  Sprite");
+    wait_text("Sprite main direct 0 1");
+    std::cout << "The original main menu saved a transform element and restored the document flags\n";
+
     return;
   }
   if (desktop == CDesktopTest::GrabMouse) {

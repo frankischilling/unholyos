@@ -545,6 +545,8 @@ static bool CmpFillHash(CHashTable *table)
       {"ROPF_TWO_SIDED","0x2000"}, {"ROPF_DITHER","0x40000000"},
       {"ROPF_PROBABILITY_DITHER","0x80000000"},
       {"ARf_CSPRITE_INS_CLIP","1"}, {"ARf_MESH_ED","4"}, {"ARf_CSPRITE_PTS_RECTANGLES","5"},
+      {"ARf_FLOODFILL","0"}, {"ARf_PLANAR_SYMMETRY","2"},
+      {"ST_WARN_ST","\"$$RED$$$$BK,1$$WARNING:$$FG$$$$BK,0$$ \""},
       {"COLORROP_BITS","16"}, {"COLORROP_COLORS_MASK","0x00FF00FF"},
       {"COLORROP_NO_ROP0_MASK","0xFFFF00FF"},
       {"CH_CTRLA", "0x01"}, {"CH_CTRLB", "0x02"}, {"CH_CTRLC", "0x03"},

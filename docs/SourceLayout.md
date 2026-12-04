@@ -1978,6 +1978,12 @@ Adam then compiles the original `SpriteEd.HC`. Its `GrInit3` creates
 `ST_SPRITE_ED_MENU`, and its sprite transforms and menu functions are
 available to HolyC callers. The boot test checks the source links, menu text,
 and the 88-byte `CEdSprite` record.
+Adam next compiles the original `SpriteMain.HC`. It uses the existing
+`AExts.HC` declarations for `EdSprite` and `DocBinsValidate`. The boot test
+checks the source functions and the five private menu constants. The
+direct menu test saves Transform On after a color and a point, then checks
+the packed attachment and the restored DolDoc flags. Ctrl+R still enters the
+C++ editor through `DocPutKey.cpp`.
 Both command evaluators in `Kernel/KTask.cpp` follow
 `Kernel/KTask.HC::ExeCmdLine` for the task title. The sidebar shows the
 running `SpriteSideBarTask` command in its title bar. The evaluator
