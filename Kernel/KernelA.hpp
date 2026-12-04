@@ -454,6 +454,7 @@ enum : size_t
   SEMA_UPDATE_WIN_Z_BUF = 15,
   SEMA_MUTE = 17,
   SEMA_JUST_PUMP_MSGS = 18,
+  SEMA_TMBEAT = 19,
   SEMA_FIX = 20,
   SEMA_SEMAS_NUM = 21,
 };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../Adam/ASnd.hpp"
 #include "../Adam/Gr/SpriteMesh.hpp"
 
 // Count the persistent compiler graph from actual allocation headers rather
@@ -16,14 +17,13 @@ public:
   }
 
   std::array<uint64_t, 2> Verify(uint64_t table, uint64_t classes,
-                                 uint64_t kernel, uint64_t graphics,
-                                 uint64_t retained, uint64_t gr_blot_entry,
-                                 uint64_t dc_diff_entry, uint64_t gr2mv_entry,
+                                 uint64_t kernel, uint64_t graphics, uint64_t music,
+                                 uint64_t retained, const CCompilerState &compiler,
                                  std::span<const CNativeSourceMap> maps)
   {
-    gr_blot_export = gr_blot_entry;
-    dc_diff_export = dc_diff_entry;
-    gr2mv_export = gr2mv_entry;
+    native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
+                    {"GR2MV",compiler.gr2mv_export},{"Noise",compiler.noise_export},
+                    {"Sweep",compiler.sweep_export}};
     const auto ode = ReadText("Adam/AMathODE.HC");
     const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
     for (std::sregex_iterator it(ode.begin(), ode.end(), define), end;
@@ -59,6 +59,8 @@ public:
     VerifyTable(classes, kernel, true);
     Check(gr_data == graphics && gr_class && gr_class == gr_type,
           "The original gr declaration does not use the native graphics record");
+    Check(music_data==music && music_class && music_class==music_type && sound_class,
+          "The original sound declarations do not match the native sound records");
     Check(draw_std_ms &&
               ReadPhysical<1>(vm, graphics + offsetof(CGrGlbls, fp_draw_ms))[0] ==
                   draw_std_ms,
@@ -125,7 +127,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(mesh_functions.size() == 44 && sources.size() == 289 + mesh_functions.size(),
+    Check(mesh_functions.size() == 44 && sources.size() == 311 + mesh_functions.size(),
           "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
@@ -136,7 +138,7 @@ public:
               edit_class && edit_defines.size() == 18 &&
               edit_menu_caller && Contains(edit_init, edit_menu_caller, 1) &&
               main_defines.size() == 5 &&
-              startup_defines.size() == 33 + ode_defines.size() + sprite_defines.size() +
+              startup_defines.size() == 35 + ode_defines.size() + sprite_defines.size() +
                                         mesh_defines.size() + bitmap_defines.size() +
                                         edit_defines.size() + main_defines.size(),
           "Missing Adam startup data or defines");
@@ -175,6 +177,8 @@ private:
   std::map<std::string, std::string> bitmap_defines, edit_defines, main_defines;
   std::set<std::string> mesh_functions, mesh_classes, mesh_clipboards;
   uint64_t gr_class = 0, gr_type = 0, gr_data = 0;
+  uint64_t music_class=0,music_type=0,music_data=0;
+  bool sound_class=false;
   using AsmAlias = std::pair<const char *, const char *>;
   static constexpr AsmAlias text_aliases[]{
       {"TextChar", "_TEXT_CHAR"}, {"TextLenStr", "_TEXT_LEN_STR"},
@@ -214,7 +218,7 @@ private:
   std::set<std::string> sources;
   std::set<std::string> adam_declarations, adam_bound, adam_runtime;
   uint64_t adam_winmgr = 0, native_winmgr = 0;
-  uint64_t gr_blot_export = 0, dc_diff_export = 0, gr2mv_export = 0;
+  std::map<std::string,uint64_t> native_entries;
   std::set<std::string> startup_defines;
   std::map<std::string, uint64_t> home_functions, home_exports;
 
@@ -540,7 +544,15 @@ private:
         {"SMShiftableMesh", "Gr/SpriteMain"}, {"SMTaskTitleSet", "Gr/SpriteMain"},
         {"SpriteMainEd", "Gr/SpriteMain"}, {"EdSpriteIns", "Gr/SpriteMain"},
         {"EdSpriteEd", "Gr/SpriteMain"}, {"CtrlAltZ", "Gr/GrEnd"},
-        {"Scrn2Clip", "Gr/GrEnd"}, {"CtrlAltS", "Gr/GrEnd"}};
+        {"Scrn2Clip", "Gr/GrEnd"}, {"CtrlAltS", "Gr/GrEnd"},
+        {"SndTaskEndCB", "ASnd"}, {"Saw", "ASnd"}, {"FullSaw", "ASnd"},
+        {"Caw", "ASnd"}, {"FullCaw", "ASnd"}, {"Tri", "ASnd"}, {"FullTri", "ASnd"},
+        {"tM", "ASnd"}, {"Beat", "ASnd"}, {"MusicSetOctave", "ASnd"},
+        {"MusicSetMeter", "ASnd"}, {"MusicSetNoteLen", "ASnd"}, {"Note2Ona", "ASnd"},
+        {"Ona2Note", "ASnd"}, {"Ona2Octave", "ASnd"}, {"Play", "ASnd"},
+        {"MusicSettingsRst", "ASnd"}, {"CurSongTask", "ASnd"},
+        {"SoundEffectEndTaskCB", "ASnd"}, {"SoundEffectTask", "ASnd"},
+        {"Noise", "ASnd"}, {"Sweep", "ASnd"}};
     const auto it = expected.find(name);
     const bool mesh = mesh_functions.contains(name);
     Check((mesh || it != expected.end()) && sources.insert(name).second,
@@ -591,6 +603,16 @@ private:
     if (source == "Gr/GrEnd")
       Check(fun[4] && ReadGuestName(vm, fun[4])=="Graphics/Scrn",
             "Invalid graphics shortcut help index");
+    if (source == "ASnd") {
+      is_public=!name.starts_with("MusicSet") && name!="CurSongTask" &&
+                !name.starts_with("SoundEffect");
+      const auto help=name=="tM" || name=="Beat" ? "Snd/Music;Time/Seconds" :
+                      name.ends_with("Saw") || name.ends_with("Caw") || name.ends_with("Tri") ?
+                          "Snd/Math;Math" :
+                      name=="SndTaskEndCB" || name=="Noise" || name=="Sweep" ||
+                          name.starts_with("SoundEffect") ? "Snd" : "Snd/Music";
+      Check(fun[4] && ReadGuestName(vm, fun[4])==help, "Invalid original sound help index");
+    }
     if (source == "Gr/GrSpritePlot") {
       const auto index = name == "DocSprite" || name == "Sprite" ?
           "Graphics/Sprite;DolDoc/Output;StdOut/DolDoc" : "Graphics/Sprite;Sprites";
@@ -618,12 +640,8 @@ private:
     };
     const uint64_t first = address(0), end = address(lines);
     auto entry = first;
-    if (name == "GrBlot")
-      entry = gr_blot_export;
-    if (name == "DCDiff")
-      entry = dc_diff_export;
-    if (name == "GR2MV")
-      entry = gr2mv_export;
+    if (auto native=native_entries.find(name); native!=native_entries.end())
+      entry=native->second;
     const auto code_size = Allocation(first, 0);
     Check(entry && entry == fun[19] && end > first && end - first <= code_size,
           "Adam source line table has the wrong code extent");
@@ -686,6 +704,14 @@ private:
     const auto idx = def[4] ? ReadGuestName(vm, def[4]) : std::string{};
     const auto link = def[3] ? ReadGuestName(vm, def[3]) : std::string{};
     const auto value = ReadGuestName(vm, def[8]);
+    if (name=="SE_NOISE" || name=="SE_SWEEP") {
+      Check(uint32_t(def[2])==HTT_DEFINE_STR && def[10]==UINT64_MAX && !def[9] &&
+                idx=="Snd" && link.starts_with("FL:") &&
+                link.find("/Adam/ASnd.HC,")!=std::string::npos &&
+                value==(name=="SE_NOISE" ? "0" : "1"),
+            "Invalid original sound effect define");
+      return;
+    }
     static const std::map<std::string, std::string_view> editor_results{
         {"SPE_ABORT", "(-1)"}, {"SPE_EXIT", "0"}, {"SPE_CONT", "1"}};
     if (auto it = editor_results.find(name); it != editor_results.end()) {
@@ -893,6 +919,18 @@ private:
                           link.find("/Adam/Gr/GrGlbls.HC,") != std::string::npos,
                       "Invalid original CGrGlbls declaration");
                 gr_class = address;
+              } else if (name=="CMusicGlbls" || name=="CSoundEffectFrame") {
+                const bool music=name=="CMusicGlbls";
+                Check((music ? !music_class : !sound_class) &&
+                          cls[8]==(music ? sizeof(CMusicGlbls) : sizeof(CSoundEffectFrame)) &&
+                          uint32_t(cls[2])==(HTT_CLASS | (music ? HTF_PUBLIC : 0)) &&
+                          link.starts_with("FL:") && link.find("/Adam/ASnd.HC,")!=std::string::npos &&
+                          cls[4] && ReadGuestName(vm,cls[4])==(music ? "Snd/Music" : "Snd"),
+                      "Invalid original sound class");
+                if (music)
+                  music_class=address;
+                else
+                  sound_class=true;
               } else if (name == "CFFRay")
                 FloodRayClass(cls, link);
               else if (name == "CEdSprite") {
@@ -992,6 +1030,14 @@ private:
                     "Invalid graphics storage alias");
               gr_data = data;
               gr_type = var[offsetof(CHashGlblVar, var_class) / 8];
+            } else if (name=="music" && var[3]) {
+              const auto link=ReadGuestName(vm,var[3]);
+              Check(!music_data && data && var[8]==sizeof(CMusicGlbls) &&
+                        var[9]==(GVF_ALIAS|GVF_IMPORT) && ReadGuestName(vm,var[6])=="music" &&
+                        link.starts_with("FL:") && link.find("/Adam/ASnd.HC,")!=std::string::npos,
+                    "Invalid music storage alias");
+              music_data=data;
+              music_type=var[offsetof(CHashGlblVar,var_class)/8];
             } else if (name == "gr_palette_std" || name == "gr_palette_gray" ||
                        name == "gr_rainbow_10") {
               const auto link = ReadGuestName(vm, var[3]);

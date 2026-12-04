@@ -13,7 +13,7 @@ GLOBAL _BIT_FIELD_OR_U32,_BIT_FIELD_EXT_U32
 GLOBAL memcpy,memset
 GLOBAL _MALLOC,_FREE,_MSIZE,_MSIZE2,_MHEAP_CTRL,CAllocHC,MAllocIdentHC
 GLOBAL AMAllocHC,AMAllocIdentHC,MAllocAlignedHC,CAllocAlignedHC
-GLOBAL StrNewHC,AStrNewHC,_STRCPY,_STRCMP,_STRIMATCH,StrOccHC
+GLOBAL StrNewHC,AStrNewHC,_STRCPY,_STRCMP,_STRIMATCH,StrOccHC,LstSubHC
 GLOBAL Spaces2TabsHC,StrUtilHC,StrFirstOccHC,StrFirstRemHC,StrLastOccHC,StrLastRemHC
 GLOBAL StrFindHC,Tabs2SpacesHC,ScaleIndentHC,MStrUtilHC
 GLOBAL Str2I64HC,Str2DateHC,StrScanHC
@@ -381,7 +381,7 @@ EXTERN ScanCharCpp,ScanKeyCpp,GetKeyCpp,GetCharCpp
 EXTERN MAllocOrThrowCpp,CAllocOrThrowCpp,AMAllocOrThrowCpp,ACAllocOrThrowCpp
 EXTERN FreeCpp,MSizeCpp,MSize2Cpp,MHeapCtrlCpp,MAllocIdentCpp
 EXTERN AMAllocIdentCpp,MAllocAlignedCpp,CAllocAlignedCpp
-EXTERN StrNewCpp,AStrNewCpp,StrCpyCpp,StrCmpCpp,StrIMatchCpp,StrOccCpp
+EXTERN StrNewCpp,AStrNewCpp,StrCpyCpp,StrCmpCpp,StrIMatchCpp,StrOccCpp,LstSub
 EXTERN Spaces2TabsCpp,StrUtilCpp,StrFirstOccCpp,StrFirstRemCpp,StrLastOccCpp,StrLastRemCpp
 EXTERN StrFindCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilCpp
 EXTERN ext
@@ -865,6 +865,7 @@ HOLYC_CPP _STRCPY,StrCpyCpp,2
 HOLYC_CPP _STRCMP,StrCmpCpp,2
 HOLYC_CPP _STRIMATCH,StrIMatchCpp,2
 HOLYC_CPP StrOccHC,StrOccCpp,2
+HOLYC_CPP LstSubHC,LstSub,2
 HOLYC_CPP Spaces2TabsHC,Spaces2TabsCpp,2
 HOLYC_CPP StrUtilHC,StrUtilCpp,2
 HOLYC_CPP StrFirstOccHC,StrFirstOccCpp,2

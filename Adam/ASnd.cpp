@@ -126,14 +126,12 @@ extern "C" uint64_t tMCpp()
 
 extern "C" uint64_t BeatCpp()
 {
-  uint64_t flags;
-  asm volatile("pushfq; popq %0; cli" : "=r"(flags) : : "memory");
+  CMemLock lock(sys_semas[SEMA_TMBEAT].flags);
   auto cur_tM = tMCpp(), res = music.last_Beat;
-  if (music.tempo & ~(uint64_t{1} << 63))
+  if (music.tempo)
     res = F64AddBits(res, F64MulBits(Sub(cur_tM, music.last_tM), music.tempo));
   music.last_tM = cur_tM;
   music.last_Beat = res;
-  asm volatile("pushq %0; popfq" : : "r"(flags) : "cc", "memory");
   return res;
 }
 
@@ -270,11 +268,9 @@ extern "C" void MusicSettingsRstCpp()
   music.note_len = F64(1.0);
   music.meter_top = music.meter_bottom = 4;
   SndRstCpp();
-  uint64_t flags;
-  asm volatile("pushfq; popq %0; cli" : "=r"(flags) : : "memory");
+  CMemLock lock(sys_semas[SEMA_TMBEAT].flags);
   music.last_tM = tMCpp();
   music.last_Beat = 0;
-  asm volatile("pushq %0; popfq" : : "r"(flags) : "cc", "memory");
 }
 
 extern "C" [[noreturn]] void CurSongTaskCpp()

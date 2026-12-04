@@ -9,6 +9,11 @@ static bool OptImmediate(const CIntermediateCode &node)
   return node.code==IC_IMM_I64 || node.code==IC_IMM_F64;
 }
 
+static bool OptF64ZeroCmp(const CIntermediateCode &value,const CIntermediateCode &zero)
+{
+  return value.code==IC_DEREF && value.type==RT_F64 && OptImmediate(zero) && !zero.data;
+}
+
 static void OptSetImmediate(CIntermediateCode &node,uint64_t bits)
 {
   // Keep the parser's type, class, grouping and runtime provenance. In
@@ -377,8 +382,14 @@ void OptPass012(CIntermediateCode *code,uint32_t count)
         auto *right=node.right<i?&code[node.right]:nullptr;
         if (OptFold(node,left,right,bits))
           OptSetImmediate(node,bits);
-        else if (right)
+        else if (right) {
+          // OptFixupBinaryOp1 compares the signed bits of a loaded F64
+          // for < and >= against positive zero outside a comparison chain.
+          if ((node.code==IC_LESS || node.code==IC_GREATER_EQU) &&
+              i+1<count && code[i+1].code!=IC_AND_AND)
+            node.cmp_f64_zero=OptF64ZeroCmp(left,*right) || OptF64ZeroCmp(*right,left);
           OptStrength(node,code);
+        }
         break;
       }
       default: break;

@@ -632,6 +632,15 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   if (op==IC_DEREF && node.address.valid)
     return EmitAddress(out,code,node,CMemOp::Load,depth+1,stack_slots);
+  if (node.cmp_f64_zero) {
+    const bool reversed=code[node.left].code!=IC_DEREF;
+    if (!Emit(out,code,reversed?node.right:node.left,depth+1,stack_slots))
+      return false;
+    const auto comparison=reversed?(op==IC_LESS?IC_GREATER:IC_LESS_EQU):op;
+    out.Test();
+    out.SetBool(CmpCondition(comparison,false));
+    return true;
+  }
   if (!Emit(out, code, node.left, depth + 1, stack_slots))
     return false;
   auto left = code[node.left].type;

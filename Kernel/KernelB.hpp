@@ -251,7 +251,7 @@ constexpr uint64_t UNDEF_DEFINE_ERROR = 0x6665446665646E55; // UndefDef
 const char *DefineText(const char *name, bool &defined);
 const char *DefineSub(int64_t index, const char *name, bool &defined);
 [[noreturn]] void UndefinedDefine(const char *name);
-const char *LstSub(int64_t index, const char *list);
+extern "C" const char *LstSub(int64_t index, const char *list);
 extern "C" char *StrPrintJoin(char *dst, const char *fmt, int64_t argc,
                               const uint64_t *argv);
 extern "C" char *CatPrintCpp(char *dst, const char *fmt, int64_t argc,

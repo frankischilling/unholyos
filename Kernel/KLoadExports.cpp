@@ -66,7 +66,7 @@ void CAllocHC(), MAllocIdentHC(), StrNewHC(), AStrNewHC();
 void AMAllocHC(), AMAllocIdentHC(), MAllocAlignedHC(), CAllocAlignedHC();
 void ACAllocHC(), TaskDerivedValsUpdateHC(), WinDerivedValsUpdateHC();
 void WinInsideHC();
-void _STRCMP(), _STRCPY(), _STRIMATCH(), StrOccHC();
+void _STRCMP(), _STRCPY(), _STRIMATCH(), StrOccHC(), LstSubHC();
 void TO_UPPER(), _STRICMP(), _STRNCMP(), _STRNICMP();
 void _STRMATCH(), Spaces2TabsHC(), StrUtilHC(), StrFirstOccHC(), StrFirstRemHC();
 void StrLastOccHC(), StrLastRemHC(), StrFindHC(), Tabs2SpacesHC(), ScaleIndentHC();
@@ -613,6 +613,7 @@ bool LoadKernel(CTask &task)
       {"_STRIMATCH", reinterpret_cast<uintptr_t>(_STRIMATCH)},
       {"StrIMatch", reinterpret_cast<uintptr_t>(_STRIMATCH)},
       {"StrOcc", reinterpret_cast<uintptr_t>(StrOccHC)},
+      {"LstSub", reinterpret_cast<uintptr_t>(LstSubHC)},
       {"_STRMATCH", reinterpret_cast<uintptr_t>(_STRMATCH)},
       {"StrMatch", reinterpret_cast<uintptr_t>(_STRMATCH)},
       {"Spaces2Tabs", reinterpret_cast<uintptr_t>(Spaces2TabsHC)},

@@ -465,6 +465,7 @@ static bool CmpFillHash(CHashTable *table)
       {"HTG_SRC_SYM", "(HTT_DEFINE_STR|HTT_GLBL_VAR|HTT_FUN|HTT_CLASS|HTT_EXPORT_SYS_SYM|HTT_HELP_FILE)"},
       {"HTG_ALL", "-1"},
       {"SE_NOISE", "0"}, {"SE_SWEEP", "1"},
+      {"SEMA_TMBEAT", "19"},
       {"WF_NULL", "0"}, {"WF_SQUARE", "1"}, {"WF_SINE", "2"}, {"WF_TRI", "3"},
       {"WF_SAWTOOTH", "4"}, {"WF_NOISE", "5"}, {"WF_WAVEFORMS_NUM", "6"},
       {"LMF_IGNORE_CASE", "1"}, {"LMF_EXACT", "2"},

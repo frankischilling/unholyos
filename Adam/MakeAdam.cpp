@@ -3,6 +3,7 @@
 #include "../Compiler/CompilerB.hpp"
 #include "../Compiler/RuntimeHeaders.hpp"
 #include "AMathODE.hpp"
+#include "ASnd.hpp"
 #include "Gr/GrGlbls.hpp"
 #include "Gr/SpriteMesh.hpp"
 
@@ -79,7 +80,7 @@ static constexpr CAdamGraphicsArray adam_math_arrays[]{
     {"gr_x_offsets2","I64",4}, {"gr_y_offsets2","I64",4},
 };
 
-static const CHashGlblVar *AdamGraphicsGlobal(CHashTable *table,const char *name)
+static const CHashGlblVar *AdamSourceGlobal(CHashTable *table,const char *name)
 {
   return reinterpret_cast<const CHashGlblVar *>(
       HashSingleTableFind(name,table,HTT_GLBL_VAR));
@@ -88,7 +89,7 @@ static const CHashGlblVar *AdamGraphicsGlobal(CHashTable *table,const char *name
 template<class T>
 static T *AdamMeshClipboard(CHashTable *table,const char *name,const char *type)
 {
-  auto *var=AdamGraphicsGlobal(table,name);
+  auto *var=AdamSourceGlobal(table,name);
   auto *cls=FindType(type,table);
   if (!var || !cls || var->var_class!=cls || var->size!=int64_t(sizeof(T)) || var->flags ||
       var->dim.next)
@@ -103,7 +104,7 @@ static bool AdamGraphicsArrays(CHashTable *source,CHashTable *aot,
 {
   for (const auto &array : arrays) {
     auto *cls=FindType(array.type,source);
-    auto *var=AdamGraphicsGlobal(source,array.name);
+    auto *var=AdamSourceGlobal(source,array.name);
     if (!cls || !var || !var->data_addr || var->var_class!=cls || var->flags!=GVF_ARRAY ||
         var->size!=cls->size*array.count || !var->dim.next ||
         var->dim.next->cnt!=array.count || var->dim.next->next)
@@ -145,7 +146,8 @@ bool AdamGraphicsAOTHeaders(CHashTable *table)
          AdamGraphicsArrays(adam_source_table,table,adam_math_arrays);
 }
 
-static bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags=0)
+static bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags=0,
+                           const CExeGlblAlias *glbl_alias=nullptr)
 {
   SerialPutS("UnholyOS: loading Adam source ");
   SerialPutS(file);
@@ -161,7 +163,7 @@ static bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t fla
       "#include \"%s\";",1,&name);
   if (!program)
     return false;
-  const auto result=ExePutSRetained(program,file,flags,nullptr,retained_code);
+  const auto result=ExePutSRetained(program,file,flags,nullptr,retained_code,glbl_alias);
   Free(program);
   return result.okay && !result.exception;
 }
@@ -304,8 +306,6 @@ bool MakeAdam()
   auto *triangles=AdamMeshClipboard<CMeshEdTri>(table,"sys_clip_tri_head","CMeshEdTri");
   if (!vertices || !triangles)
     return fail(sprite_mesh);
-  if (!GrInitStart(table))
-    return fail(graphics_init);
   constexpr const char *graphics_end="/Adam/Gr/GrEnd.HC";
   auto *keys=reinterpret_cast<CKeyDevGlbls *>(CmpSysExport("keydev"));
   if (!keys || !keys->fp_ctrl_alt_cbs)
@@ -317,17 +317,48 @@ bool MakeAdam()
     auto *fun=reinterpret_cast<const CHashFun *>(HashSingleTableFind(name,table,HTT_FUN));
     return fun && entry && reinterpret_cast<uintptr_t>(fun->exe_addr)==entry;
   };
+  const char *failed=nullptr;
   if (!AdamSourceLoad(graphics_end,&retained_code) ||
-      !shortcut("CtrlAltZ",zoom_cb) || !shortcut("CtrlAltS",clip_cb)) {
+      !shortcut("CtrlAltZ",zoom_cb) || !shortcut("CtrlAltS",clip_cb))
+    failed=graphics_end;
+  constexpr const char *sound="/Adam/ASnd.HC";
+  struct {
+    const char *name;
+    CHashFun *source;
+    uint8_t *native;
+  } effects[]{{"Noise",nullptr,nullptr},{"Sweep",nullptr,nullptr}};
+  if (!failed) {
+    auto *music_data=reinterpret_cast<uint8_t *>(CmpSysExport("music"));
+    const CExeGlblAlias sound_music{"music",music_data,sizeof(CMusicGlbls)};
+    if (!music_data || !AdamSourceLoad(sound,&retained_code,CCF_JUST_LOAD,&sound_music))
+      failed=sound;
+    else if (const auto *var=AdamSourceGlobal(table,"music");
+             !var || var->data_addr!=music_data || var->flags!=(GVF_ALIAS|GVF_IMPORT))
+      failed=sound;
+    for (auto &effect:effects) {
+      effect.source=reinterpret_cast<CHashFun *>(HashSingleTableFind(effect.name,table,HTT_FUN));
+      effect.native=reinterpret_cast<uint8_t *>(CmpSysExport(effect.name));
+      if (!effect.source || !effect.source->exe_addr || !effect.native)
+        failed=sound;
+    }
+  }
+  // The graphics bindings replace source entry points with native adapters.
+  // Install them after the last source file that can fail to load.
+  if (!failed && !GrInitStart(table))
+    failed=graphics_init;
+  if (failed) {
     // The descriptions and IRQ modes of the two registrations match GrEnd.cpp.
     zoom_cb=old_zoom_cb;
     clip_cb=old_clip_cb;
-    return fail(graphics_end);
+    return fail(failed);
   }
+  // The native spawners release the frame and restore mute if Spawn fails.
+  for (auto &effect:effects)
+    effect.source->exe_addr=effect.native;
   MeshClipBind(vertices,triangles);
   gr_point_offsets={
-      reinterpret_cast<const int64_t *>(AdamGraphicsGlobal(table,"gr_x_offsets")->data_addr),
-      reinterpret_cast<const int64_t *>(AdamGraphicsGlobal(table,"gr_y_offsets")->data_addr)};
+      reinterpret_cast<const int64_t *>(AdamSourceGlobal(table,"gr_x_offsets")->data_addr),
+      reinterpret_cast<const int64_t *>(AdamSourceGlobal(table,"gr_y_offsets")->data_addr)};
   // The native window manager smooths the budget in Adam's HolyC storage.
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);
 

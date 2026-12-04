@@ -591,6 +591,7 @@ struct CIntermediateCode
   const CHashFun *fun_ptr = nullptr;
   uint32_t call_target = NO_IC;
   bool cmp_link = false;
+  bool cmp_f64_zero = false;
   uint8_t local_reg = 0; // Promoted IC_DEREF operand; zero uses memory.
   COptAddress address{};
   COptRhs rhs{};
@@ -819,7 +820,8 @@ struct CExeResult
 CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
                    const CLexHashTableContext *htc = nullptr);
 CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
-                           const CLexHashTableContext *htc, CExeCode **retained_code);
+                           const CLexHashTableContext *htc, CExeCode **retained_code,
+                           const CExeGlblAlias *glbl_alias = nullptr);
 bool AdamGraphicsAOTHeaders(CHashTable *table);
 CExeResult ExeFile(const char *name, int64_t flags = 0);
 CExeResult ExeDoc(CDoc &doc, int64_t flags = 0);
