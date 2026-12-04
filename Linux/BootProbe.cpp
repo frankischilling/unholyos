@@ -1551,7 +1551,7 @@ void BootProbe()
         "/FileBackedRedSeaNativeProbe.HC\0/NestedRedSeaProbe.HC\0"
         "/RedSeaFreeListProbe.HC\0/RedSeaISOImageProbe.HC\0"
         "/NestedRedSeaNativeProbe.HC\0/OpticalImageProbe.HC\0"
-        "/ListUtilitiesProbe.HC\0");
+        "/ListUtilitiesProbe.HC\0/FunctionPtrCastRejectProbe.HC\0");
     CRedSeaDirEntry optimizer_entry;
     size_t optimizer_prefix;
     if (RedSeaFileLookup(*adam_task->cur_dv, "/OptimizerAOTProbe.HC", false,
@@ -1677,8 +1677,11 @@ void BootProbe()
                     "UnholyOS: compiler runtime probe ");
     BootProbeReport(*adam_task->cur_dv, *adam_task, "/FileWriteProbe.BIN",
                     "FileWriteProbeResult", "UnholyOS: write probe ");
-    for (const char *source : {"/D3VectorProbe.HC", "/InternalTypesProbe.HC", "/FunctionRecordsProbe.HC",
-                               "/ParameterSeparatorProbe.HC", "/VarInitStringProbe.HC", "/VarInitRuntimeProbe.HC"})
+    for (const char *source="/D3VectorProbe.HC\0/InternalTypesProbe.HC\0"
+                            "/FunctionRecordsProbe.HC\0/FunctionPtrCastProbe.HC\0"
+                            "/ParameterSeparatorProbe.HC\0/VarInitStringProbe.HC\0"
+                            "/VarInitRuntimeProbe.HC\0";
+         *source;source+=StrLen(source)+1)
       BootSourceModuleReport(*adam_task->cur_dv, *adam_task, source);
     if (HashFind("VarInitStringCheck", adam_task->hash_table, HTT_EXPORT_SYS_SYM) &&
         HashFind("var_init_rows", adam_task->hash_table, HTT_EXPORT_SYS_SYM))

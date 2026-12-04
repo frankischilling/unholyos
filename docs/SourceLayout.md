@@ -2467,7 +2467,18 @@ The probe covers fixed signatures, pointer-to-pointer and array access,
 floating-point arguments and results, and caller-pop and callee-pop
 calls. It also rebinds a pointer while evaluating an argument.
 Pointer arithmetic loses the callable signature, as in the pinned
-compiler. Function-pointer casts and relocatable initializers are still pending.
+compiler. Relocatable initializers are still pending.
+
+`Compiler/PrsExp.cpp` follows `PrsUnaryModifier` in `Compiler/PrsExp.HC` for
+postfix function-pointer casts. The cast parses an unnamed signature through
+`PrsType` and keeps it alive until code emission finishes. A call through
+a declared pointer uses the declaration for argument conversion, default
+arguments, and stack cleanup. Calling a cast expression directly with arguments
+reports a missing closing parenthesis as in the pinned compiler.
+The pinned `PrsUnaryModifier` puts the offset signature record in the
+compiler's miscellaneous list. `COCDel` hands that record to `HashDel`.
+The native compiler releases the base record. Stock execution stalled
+on the cast-and-bind probe.
 
 `PrsDotDotDot` in `Compiler/PrsVar.cpp` follows the corresponding HolyC
 routine for native variadic functions and pointer signatures. The hidden
