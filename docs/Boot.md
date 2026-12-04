@@ -404,6 +404,12 @@ private writable copy of the raw IDE image attached at index 0.
 make -j4 BUILD=build/ata-check test-ata-recovery
 ```
 
+`test-atapi-retry-read` injects one read error into an optical data sector and
+compares the returned bytes with the DVD image. `Kernel/BlkDev/DskATA.cpp`
+retries the packet from the same sector and buffer, following
+`DskATA.HC::ATAPIReadBlks`. Each retry has a deadline. If a failed transfer
+leaves the channel occupied, the driver resets it before issuing another packet.
+
 ## FAT32 file and directory mutations
 
 The separate `writable` image from `Linux/MakeFAT32.cpp` has valid chains,

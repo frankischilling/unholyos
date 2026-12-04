@@ -1901,6 +1901,11 @@ test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
 
 test: test-distro-boot
 
+.PHONY: test-atapi-retry-read
+test-atapi-retry-read: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --atapi-retry-read "$(QEMU)" $(ISO) $(BUILD)/atapi-retry-read
+test: test-atapi-retry-read
+
 .PHONY: test-ata-recovery
 test-ata-recovery: $(ATA_TEST_ISO) $(FAT_DISK) $(BOOT_TEST)
 	$(BOOT_TEST) --ata-retry-read "$(QEMU)" $(ATA_TEST_ISO) $(FAT_DISK)

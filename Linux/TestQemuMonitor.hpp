@@ -20,17 +20,25 @@ public:
            const char *machine, const char *memory, bool secondary_slave,
            const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
            bool allow_reboot=false, const fs::path &disk_fault={},
-           const char *cpus="1")
+           const char *cpus="1", const fs::path &optical_fault={})
       : deadline(Clock::now() + 30s)
   {
     std::string image = iso.empty() ? std::string{} : fs::absolute(iso).string();
+    std::string optical = optical_fault.empty()
+                              ? image
+                              : "blkdebug:" + fs::absolute(optical_fault).string() + ':' + image;
     std::string drive = "file=";
-    for (char ch : image) {
+    for (char ch : optical) {
       drive += ch;
       if (ch == ',')
         drive += ch;
     }
-    drive += ",if=ide,index=3,media=cdrom";
+    drive += secondary_slave ? ",if=ide,index=3,media=cdrom"
+                             : ",if=ide,index=2,media=cdrom";
+    if (!optical_fault.empty())
+      drive += ",format=raw,rerror=report";
+    const auto *optical_option = optical_fault.empty() ? "-cdrom" : "-drive";
+    const auto *optical_value = optical_fault.empty() ? image.c_str() : drive.c_str();
     std::string ata="file=";
     if (!disk.empty()) {
       auto image_path = fs::absolute(disk).string();
@@ -71,7 +79,7 @@ public:
       }
       if (debugcon && !disk.empty()) {
         execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
-               "-boot", "d", "-cdrom", image.c_str(), "-drive", ata.c_str(),
+               "-boot", "d", optical_option, optical_value, "-drive", ata.c_str(),
                "-display", "none", "-monitor", "none", "-serial", serial.c_str(),
                "-qmp", "stdio", "-debugcon", debug.c_str(), "-gdb",
                "tcp:127.0.0.1:45362", no_reboot,
@@ -80,21 +88,21 @@ public:
       }
       if (debugcon)
         execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
-               "-boot", "d", "-cdrom", image.c_str(), "-display", "none",
+               "-boot", "d", optical_option, optical_value, "-display", "none",
                "-monitor", "none", "-serial", serial.c_str(), "-qmp",
                "stdio", "-debugcon", debug.c_str(), "-gdb",
                "tcp:127.0.0.1:45362", no_reboot,
                static_cast<char *>(nullptr));
       if (!disk.empty()) {
         execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
-               "-boot","d","-cdrom",image.c_str(),"-drive",ata.c_str(),
+               "-boot","d",optical_option,optical_value,"-drive",ata.c_str(),
                "-display","none","-monitor","none","-serial",serial.c_str(),
                "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
         _exit(127);
       }
       execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
-             "-boot", "d", secondary_slave ? "-drive" : "-cdrom",
-             secondary_slave ? drive.c_str() : image.c_str(), "-display",
+             "-boot", "d", secondary_slave ? "-drive" : optical_option,
+             secondary_slave ? drive.c_str() : optical_value, "-display",
              "none", "-monitor", "none", "-serial", serial.c_str(), "-qmp",
              "stdio", no_reboot, static_cast<char *>(nullptr));
       _exit(127);
