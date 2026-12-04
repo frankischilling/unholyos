@@ -45,7 +45,8 @@ static void KeyboardKey(CMonitor &vm, const char *name, bool down)
       name + R"("},"down":)" + (down ? "true" : "false") + R"(}}]}})");
 }
 
-static void DriveSymmetry(CMonitor &vm, const fs::path &screen)
+static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
+                          uint64_t mouse, uint64_t refresh_count)
 {
   auto wait_frame = [&](auto ready, const char *error) {
     for (unsigned i = 0; i < 100; i++) {
@@ -62,9 +63,38 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen)
     return uint32_t(rgb[pos]) << 16 | uint32_t(rgb[pos + 1]) << 8 |
            rgb[pos + 2];
   };
+  auto wait_input = [&](auto ready, const char *error) {
+    for (unsigned i = 0; i < 80; ++i) {
+      if (ready())
+        return;
+      std::this_thread::sleep_for(15ms);
+    }
+    const auto pos = ReadPhysical<2>(vm, mouse + offsetof(CMsStateGlbls, pos));
+    throw std::runtime_error(std::string(error) + " at mouse " +
+                             std::to_string(pos[0]) + "," + std::to_string(pos[1]));
+  };
+  auto wait_position = [&](uint64_t x, uint64_t y) {
+    wait_input([&] {
+      return ReadPhysical<2>(vm, mouse + offsetof(CMsStateGlbls, pos)) ==
+             std::array<uint64_t, 2>{x, y};
+    }, "Symmetry.HC did not receive the expected pointer position");
+  };
+  int mouse_x = 180, mouse_y = 152;
+  auto move = [&](int x, int y) {
+    MouseMove(vm, (x - mouse_x) * 2, (y - mouse_y) * 2);
+    wait_position(x, y);
+    mouse_x = x;
+    mouse_y = y;
+  };
   auto button = [&](const char *name, bool down) {
+    const auto offset = std::string_view(name) == "right" ? offsetof(CMsStateGlbls, rb)
+                                                         : offsetof(CMsStateGlbls, lb);
     MouseButton(vm, name, down);
-    std::this_thread::sleep_for(125ms);
+    wait_input([&] { return ReadPhysical<1>(vm, mouse + offset, 'b')[0] == down; },
+               "Symmetry.HC did not receive the mouse button transition");
+    const auto previous = ReadPhysical<1>(vm, refresh_count)[0];
+    wait_input([&] { return ReadPhysical<1>(vm, refresh_count)[0] != previous; },
+               "Symmetry.HC did not refresh after the mouse button transition");
   };
   enum class Stage
   {
@@ -99,24 +129,24 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen)
     return true;
   };
 
+  wait_position(mouse_x, mouse_y);
   button("left", true);
-  MouseMove(vm, 0, 144);
+  move(180, 224);
   wait_frame([&](const Bytes &rgb) { return strokes(rgb, Stage::DefaultAxis); },
              "Symmetry.HC did not mirror the stroke across the default axis");
   button("left", false);
 
   button("right", true);
-  MouseMove(vm, 208, 0);
+  move(284, 224);
   wait_frame([&](const Bytes &rgb) { return strokes(rgb, Stage::NewAxis); },
              "Symmetry.HC did not show its red axis");
   button("right", false);
   wait_frame([&](const Bytes &rgb) { return strokes(rgb, Stage::NewAxis); },
              "Symmetry.HC did not retain its red axis");
 
-  MouseMove(vm, 0, -112);
-  std::this_thread::sleep_for(125ms);
+  move(284, 168);
   button("left", true);
-  MouseMove(vm, 144, 0);
+  move(356, 168);
   wait_frame(
       [&](const Bytes &rgb) { return strokes(rgb, Stage::HorizontalPair); },
       "Symmetry.HC did not mirror the stroke across the new axis");
@@ -124,10 +154,9 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen)
 
   button("right", true);
   button("right", false);
-  MouseMove(vm, 100, 80);
-  std::this_thread::sleep_for(125ms);
+  move(406, 208);
   button("left", true);
-  MouseMove(vm, 0, 88);
+  move(406, 252);
   wait_frame(
       [&](const Bytes &rgb) { return strokes(rgb, Stage::SingleStroke); },
       "Symmetry.HC did not disable symmetry after a stationary click");

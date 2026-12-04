@@ -103,6 +103,12 @@ int main(int argc, char **argv)
                             {},
                             true});
   if ((argc == 4 || argc == 5) &&
+      (mode == "--store-order" || mode == "--store-order-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           {"store-order", "/StoreOrderProbe.HC", "",
+                            "Store order ", "Store order ", "Store order 11 22 22 11\n",
+                            {}, true});
+  if ((argc == 4 || argc == 5) &&
       (mode == "--opaque-blot" || mode == "--opaque-blot-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
                            {"blot",
@@ -680,6 +686,7 @@ int main(int argc, char **argv)
         VerifyHostModuleMedia(argv[3],"Adam/Gr/GrInitB.HC","GrInitB.HC","Adam/Gr");
         VerifyHostModuleMedia(argv[3],"Adam/Gr/GrMath.HC","GrMath.HC","Adam/Gr");
         VerifyHostModuleMedia(argv[3],"Adam/Gr/GrScrn.HC","GrScrn.HC","Adam/Gr");
+        VerifyHostModuleMedia(argv[3],"Adam/Gr/GrBitMap.HC","GrBitMap.HC","Adam/Gr");
         VerifyHostModuleMedia(argv[3],"Doc/Tips.DD","Tips.DD","Doc");
       }
       fs::create_directories(dir);

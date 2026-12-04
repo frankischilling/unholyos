@@ -267,15 +267,13 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
       R"(DocPrint(,"\x24\x46G,15\x24U0 hp() {\nif ((1)) 'x'; // U0\n/* outer\n)"
       R"(/* inner */ still\n*/ U0\n\"first\nsecond\"; U0\n\x24HL,0\x24U0 plain)"
       R"(\x24HL,1\x24 U0\n}\n");DocPut->line_start_col=0;0;)");
-  wait(
+  const auto screen = wait(
       [&](const Cells &cells) {
         const auto text = visible(cells);
         return text.find("second\"; U0") != std::string::npos &&
                text.find("U0 plain U0") != std::string::npos;
       },
       "The syntax highlight document did not draw", 200);
-  std::this_thread::sleep_for(150ms);
-  const auto screen = capture();
   const auto text = visible(screen);
   auto color = [&](std::string_view line, size_t col, uint32_t expected) {
     const size_t at = text.rfind(line);

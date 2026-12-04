@@ -1054,6 +1054,15 @@ inline void CCharacterGraphicsTest::RunPrograms()
       return screen.find(source) == std::string::npos &&
              screen.find(prompt) != std::string::npos;
     }, "Source editor did not return to the prompt");
+    if (!reference) {
+      cmd(R"(CHashFun *bf=HashFind("GrBlot",Fs->hash_table,HTT_FUN);0;)");
+      cmd(R"(I64 bp=bf->dbg_info(U32 *)[2];0;)");
+      cmd(R"(U8 *bn=SrcFileName(bp,64);0;)");
+      cmd(R"(Bool bok=bn && !StrCmp(bn+2,"/Adam/Gr/GrBitMap.HC");0;)");
+      cmd(R"("Bitmap source map %d\n",bok && SrcLineNum(bp,64)>0;0;)");
+      wait_text_at_column("Bitmap source map 1", 1);
+      cmd("Free(bn);0;");
+    }
     std::cout << "Boot source maps resolved kernel and compiler addresses and opened source\n";
     return;
   }

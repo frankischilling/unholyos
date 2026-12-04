@@ -693,13 +693,16 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
 
   vm.ResetDeadline(27s);
   constexpr uint64_t win_inhibit = 0xC;
+  const auto mouse = guest_state("ms", left);
+  const auto refresh_count = guest_state("winmgr", left) +
+                             offsetof(CWinMgrGlbls, updates);
   const auto old_inhibit = ReadPhysical<1>(vm, left + win_inhibit, 'w');
   type_cmd("DocClear(,1);");
   type_cmd("MsSet(180,152);ms.show=FALSE;");
   type_cmd(R"(ExeFile("::/Demo/Graphics/Symmetry.HC");)");
   wait_mem(left + win_left, 0, "Symmetry.HC did not remove its border");
   wait_mem(left + win_left + 8, 79, "Symmetry.HC did not maximize the window");
-  DriveSymmetry(vm, screen);
+  DriveSymmetry(vm, screen, mouse, refresh_count);
   wait_text("T:/Home>");
   wait_mem(left + win_left, 1, "Symmetry.HC did not restore the window");
   Check(ReadPhysical<1>(vm, left + win_inhibit, 'w') == old_inhibit,
@@ -776,25 +779,25 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   Check(shape_pixels(tree) > 800, "CommonAncestor.HC did not draw the tree");
 
   constexpr uint64_t scroll_x = 0x100, scroll_y = 0x108, scroll_z = 0x110;
-  const auto mouse = guest_state("ms", left);
   const auto refresh_flags = guest_state("sys_semas", left) +
                              SEMA_REFRESH_IN_PROGRESS * sizeof(CSema);
-  auto sample_outside_refresh = [&](const auto &read) {
+  auto sample_outside_refresh = [&](const auto &read, const char *name) {
+    const auto previous = ReadPhysical<1>(vm, refresh_count)[0];
     for (unsigned i = 0; i < 80; ++i) {
-      // Leave the vCPU running until an idle interval appears. Recheck the
-      // semaphore after stopping before reading values DrawCtrls may change.
+      // Vary the pause interval so retries cover different phases of refresh.
+      vm.Command(R"({"execute":"stop"})");
       if (!(ReadPhysical<1>(vm, refresh_flags)[0] & 1)) {
-        vm.Command(R"({"execute":"stop"})");
-        if (!(ReadPhysical<1>(vm, refresh_flags)[0] & 1)) {
-          const auto sample = read();
-          vm.Command(R"({"execute":"cont"})");
-          return sample;
-        }
+        const auto sample = read();
         vm.Command(R"({"execute":"cont"})");
+        return sample;
       }
-      std::this_thread::sleep_for(10ms);
+      vm.Command(R"({"execute":"cont"})");
+      std::this_thread::sleep_for(std::chrono::milliseconds(6 + (i * 7) % 25));
     }
-    throw std::runtime_error("Could not sample the window outside a refresh");
+    const auto completed = ReadPhysical<1>(vm, refresh_count)[0] - previous;
+    throw std::runtime_error(std::string("Could not sample ") + name +
+                             " outside a refresh after " + std::to_string(completed) +
+                             " completed window updates");
   };
   constexpr uint64_t mouse_lb = 160;
   auto wait_button = [&](bool down) {
@@ -836,7 +839,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   Check(wait_tree(48, 32), "The released mouse moved the tree");
   // DrawCtrls temporarily clears the pan while painting the controls.
   const auto released_pan = sample_outside_refresh(
-      [&] { return ReadPhysical<2>(vm, left + scroll_x); });
+      [&] { return ReadPhysical<2>(vm, left + scroll_x); }, "the released pan");
   Check(released_pan == std::array<uint64_t, 2>{48, 32},
         "The pan changed after releasing the left button");
 
@@ -1001,7 +1004,6 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   auto horz = ReadPhysical<1>(vm, left + next_ctrl)[0];
   auto vert = ReadPhysical<1>(vm, horz)[0];
   const auto doc = ReadPhysical<1>(vm, left + put_doc)[0];
-  const auto refresh_count = guest_state("winmgr", left);
   const auto vert_state = ReadPhysical<1>(vm, vert + 0x68)[0];
   auto wait_scroll = [&](auto ready, const char *error) {
     for (unsigned i = 0; i < 80; ++i) {
@@ -1044,7 +1046,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   auto check_scroll_window = [&](const char *error) {
     // DrawCtrls temporarily expands the task bounds to draw on its border.
     const auto geometry = sample_outside_refresh(
-        [&] { return ReadPhysical<4>(vm, left + win_left); });
+        [&] { return ReadPhysical<4>(vm, left + win_left); }, "the scrollbar window");
     if (geometry != scroll_window) {
       std::ostringstream detail;
       detail << error << "; expected 4,27,5,18, got " << geometry[0]

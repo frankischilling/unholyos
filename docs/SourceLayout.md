@@ -1019,6 +1019,16 @@ blits, and filled rectangles. `GrAsm.asm` reads the text-cell window
 depth buffer. The bootstrap gives Adam the full screen and initializes
 the depth buffer to zero until the window manager owns it.
 
+Adam loads Terry A. Davis's `Adam/Gr/GrBitMap.HC` after `GrScrn.HC`.
+HolyC calls the loaded bitmap routines. The native compositor and C++
+drawing callers use the implementations linked into the kernel and
+compiler module. The HolyC `GrBlot` entry in `Adam/Gr/GrBitMap.asm` uses
+the native word loop for ordinary transparent EQU blits between separate
+device contexts. Other calls through that entry run the compiled
+`Adam/Gr/GrBitMap.HC::GrBlot`, including overlapping and opaque blits,
+extent recording, nearest-point tracking and probability dithering.
+The original line table describes the compiled HolyC body.
+
 Opaque blits read a word's source pixels before writing the corresponding
 destination pixels, including when the two contexts share storage.
 The EQU, MONO and XOR paths in `GrBlot` use the clipping masks in
@@ -1029,12 +1039,19 @@ bytes beyond the bitmap. The default masks discard those bytes. A caller
 that changes the masks can observe this difference.
 `BlotWordProbe.HC` checks clipped offsets, edge masks, window coverage
 and overlapping source and destination pixels in the guest.
+`StoreOrderProbe.HC` checks the pointer updates used by the word blitter.
+Following `Compiler/BackB.HC::ICAssignPostIncDec`, a store through a
+postfix pointer evaluates the value, stores it, and then advances the
+pointer. A simple indirect store reads its destination pointer after any
+value expression that may update it. Pure expressions keep the existing
+address and value instruction sequence.
 
 `GrBlot` also handles transparent EQU, MONO and XOR eight pixels at a
 time when the device contexts have separate bodies and the plot has no
 per-pixel side effects. A transparent EQU or XOR byte leaves the
 destination alone. A MONO byte selects the foreground color when it is
-nonzero. The renderer checks window depth once per character cell, as in
+nonzero. The renderer checks window depth once per character cell and
+keeps the window's depth for the duration of the blit, as in
 `Adam/Gr/GrBitMap.HC::GrBlot`. Overlapping buffers, nearest-point
 tracking, extent recording and probability dithering use the original
 pixel order. The probe covers clipping, overlapping writes, transparent

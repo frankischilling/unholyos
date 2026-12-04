@@ -407,7 +407,7 @@ STARTUP_DOC := Doc/Start.DD
 PCI_DEV_FILE := Misc/PCIDevices.DD
 COMPILER_RESOURCE := Compiler/OpCodes.DD
 ADAM_STARTUP_SOURCES := Adam/AExts.HC Adam/AMath.HC Adam/Training.HC Adam/AMem.HC Adam/TaskRep.HC Adam/AMathODE.HC Adam/Gr/GrInitA.HC Adam/Gr/Gr.HH Adam/Gr/GrExt.HC Adam/Gr/GrGlbls.HC
-ADAM_STARTUP_SOURCES += Adam/Gr/GrTextBase.HC Adam/Gr/GrAsm.HC Adam/Gr/GrPalette.HC Adam/Gr/GrDC.HC Adam/Gr/GrInitB.HC Adam/Gr/GrMath.HC Adam/Gr/GrScrn.HC
+ADAM_STARTUP_SOURCES += Adam/Gr/GrTextBase.HC Adam/Gr/GrAsm.HC Adam/Gr/GrPalette.HC Adam/Gr/GrDC.HC Adam/Gr/GrInitB.HC Adam/Gr/GrMath.HC Adam/Gr/GrScrn.HC Adam/Gr/GrBitMap.HC
 ADAM_STARTUP_DOCS := Doc/TextBase.DD Doc/GRFiles.DD Doc/Transform.DD
 COMPILER_ISO_ARGS := --file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) \
 	--file-at Compiler/Compiler.BIN $(COMPILER_MODULE) \
@@ -1177,7 +1177,7 @@ test-master-boot-install: $(MHD_TEST_ISO) $(HDD_TEST_IMAGE) $(BOOT_TEST)
 
 test: test-hard-drive-boot test-partition-boot-install test-master-boot-install
 
-WORD_GRAPHICS_PROBES := Linux/Fixtures/RectProbe.HC Linux/Fixtures/BlotWordProbe.HC Linux/Fixtures/WindowCoverageProbe.HC
+WORD_GRAPHICS_PROBES := Linux/Fixtures/RectProbe.HC Linux/Fixtures/BlotWordProbe.HC Linux/Fixtures/StoreOrderProbe.HC Linux/Fixtures/WindowCoverageProbe.HC
 $(CHARACTER_GRAPHICS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(GAME_DEMOS) $(CHARACTER_GRAPHICS_PROBE) $(WORD_GRAPHICS_PROBES)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CHARACTER_GRAPHICS_PROBE) $(foreach probe,$(WORD_GRAPHICS_PROBES),--file $(probe)) \
 		$(foreach demo,$(GAME_DEMOS),--file-at $(demo) $(demo))
@@ -1968,6 +1968,7 @@ test-boot-graphics: $(CHARACTER_GRAPHICS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --character-graphics "$(QEMU)" $<
 	$(BOOT_TEST) --rect "$(QEMU)" $<
 	$(BOOT_TEST) --opaque-blot "$(QEMU)" $<
+	$(BOOT_TEST) --store-order "$(QEMU)" $<
 	$(BOOT_TEST) --window-coverage "$(QEMU)" $<
 
 test-boot-music: $(TEST_ISO) $(BOOT_TEST)

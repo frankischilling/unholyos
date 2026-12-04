@@ -127,6 +127,10 @@ static bool GrInitContexts(CHashTable *table)
 
 extern "C" bool GrInitStart(CHashTable *table)
 {
+  auto *blot=reinterpret_cast<CHashFun *>(
+      HashSingleTableFind("GrBlot",table,HTT_FUN));
+  if (!blot || !blot->exe_addr || !blot->cls.sym.dbg_info)
+    return false;
   const auto old_palette=fp_set_std_palette;
   if (!GrInitContexts(table)) {
     fp_set_std_palette=old_palette;
@@ -137,5 +141,6 @@ extern "C" bool GrInitStart(CHashTable *table)
   gr.fp_draw_ms=reinterpret_cast<uintptr_t>(DrawStdMsHC);
   gr.fp_final_scrn_update=reinterpret_cast<uintptr_t>(WinFinalUpdateHC);
   gr.fp_wall_paper=reinterpret_cast<uintptr_t>(BootTextLayerHC);
+  GrBindBlotSource(*blot);
   return true;
 }

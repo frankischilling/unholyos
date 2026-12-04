@@ -15,9 +15,10 @@ public:
 
   std::array<uint64_t, 2> Verify(uint64_t table, uint64_t classes,
                                  uint64_t kernel, uint64_t graphics,
-                                 uint64_t retained,
+                                 uint64_t retained, uint64_t gr_blot_entry,
                                  std::span<const CNativeSourceMap> maps)
   {
+    gr_blot_export = gr_blot_entry;
     const auto ode = ReadText("Adam/AMathODE.HC");
     const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
     for (std::sregex_iterator it(ode.begin(), ode.end(), define), end;
@@ -94,7 +95,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 141, "Missing original Adam startup functions");
+    Check(sources.size() == 158, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help &&
@@ -106,7 +107,7 @@ public:
                           [&](auto pc) { return Contains(sprite_init, pc, 1); }),
           "Missing original sprite classes, defines or list source links");
     for (const auto &name : graphics_declarations)
-      Check(graphics_bound.contains(name) || adam_runtime.contains(name),
+      Check(graphics_bound.contains(name) || adam_runtime.contains(name) || sources.contains(name),
             "A declaration from Adam/Gr/GrExt.HC is unbound");
     Check(home_functions.size() == 2 && home_functions == home_exports,
           "Adam startup hooks did not bind to their native exports");
@@ -164,6 +165,7 @@ private:
   std::set<std::string> sources;
   std::set<std::string> adam_declarations, adam_bound, adam_runtime;
   uint64_t adam_winmgr = 0, native_winmgr = 0;
+  uint64_t gr_blot_export = 0;
   std::set<std::string> startup_defines;
   std::map<std::string, uint64_t> home_functions, home_exports;
 
@@ -410,7 +412,16 @@ private:
         {"GrScaleZoom", "Gr/GrScrn"}, {"GrZoomInScrn", "Gr/GrScrn"},
         {"GrUpdateTextBG", "Gr/GrScrn"}, {"GrUpdateTextFG", "Gr/GrScrn"},
         {"DCBlotColor8", "Gr/GrScrn"}, {"GrUpdateTextModeText", "Gr/GrScrn"},
-        {"GrUpdateVGAGraphics", "Gr/GrScrn"}, {"GrUpdateScrn", "Gr/GrScrn"}};
+        {"GrUpdateVGAGraphics", "Gr/GrScrn"}, {"GrUpdateScrn", "Gr/GrScrn"},
+        {"GrPlot0", "Gr/GrBitMap"}, {"GrPeek0", "Gr/GrBitMap"},
+        {"GrBlot", "Gr/GrBitMap"}, {"GrBitMap4ToBitMap8", "Gr/GrBitMap"},
+        {"GrBitMap1ToBitMap8", "Gr/GrBitMap"}, {"DCExt", "Gr/GrBitMap"},
+        {"DCDiff", "Gr/GrBitMap"}, {"GrPutChar", "Gr/GrBitMap"},
+        {"GrPutS", "Gr/GrBitMap"}, {"GrVPutS", "Gr/GrBitMap"},
+        {"GrPrint", "Gr/GrBitMap"}, {"GrVPrint", "Gr/GrBitMap"},
+        {"GrRect", "Gr/GrBitMap"}, {"GrRayLenMinus", "Gr/GrBitMap"},
+        {"GrRayLen", "Gr/GrBitMap"}, {"GrHLine", "Gr/GrBitMap"},
+        {"GrVLine", "Gr/GrBitMap"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
@@ -425,13 +436,15 @@ private:
           name == "ODESize" || name == "ODERenum" || name == "MassFind" ||
           name == "SpringFind" || name == "MassOrSpringFind" ||
           name == "MassFindNum" || name == "ODERstInactive";
+    if (it->second == "Gr/GrBitMap")
+      is_public = !name.starts_with("GrBitMap") && !name.starts_with("GrRayLen") &&
+          name != "GrPutS" && name != "GrVPutS";
     Check(link.starts_with("FL:") &&
               link.find("/Adam/" + std::string(it->second) + ".HC,") !=
                   std::string::npos &&
               !(uint16_t(fun[10] >> 48) & 0x3001) &&
               bool(fun[2] & 0x01000000) == is_public,
           "Adam function did not retain its original source and definition");
-    const auto code_size = Allocation(fun[19], 0);
     const auto map = fun[5];
     Check(map, "Adam function has no source line table");
     const auto range = Read<1>(map)[0];
@@ -444,7 +457,9 @@ private:
       return uint32_t(pair >> ((index % 2) * 32));
     };
     const uint64_t first = address(0), end = address(lines);
-    Check(first == fun[19] && end > first && end - first <= code_size,
+    const auto entry = name == "GrBlot" ? gr_blot_export : first;
+    const auto code_size = Allocation(first, 0);
+    Check(entry && entry == fun[19] && end > first && end - first <= code_size,
           "Adam source line table has the wrong code extent");
     if (name == "GrInit1")
       sprite_init = {first, end};
