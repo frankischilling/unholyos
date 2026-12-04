@@ -16,11 +16,12 @@ public:
   std::array<uint64_t, 2> Verify(uint64_t table, uint64_t classes,
                                  uint64_t kernel, uint64_t graphics,
                                  uint64_t retained, uint64_t gr_blot_entry,
-                                 uint64_t dc_diff_entry,
+                                 uint64_t dc_diff_entry, uint64_t gr2mv_entry,
                                  std::span<const CNativeSourceMap> maps)
   {
     gr_blot_export = gr_blot_entry;
     dc_diff_export = dc_diff_entry;
+    gr2mv_export = gr2mv_entry;
     const auto ode = ReadText("Adam/AMathODE.HC");
     const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
     for (std::sregex_iterator it(ode.begin(), ode.end(), define), end;
@@ -101,11 +102,11 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 206, "Missing original Adam startup functions");
+    Check(sources.size() == 209, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help &&
-              startup_defines.size() == 27 + ode_defines.size() + sprite_defines.size(),
+              startup_defines.size() == 28 + ode_defines.size() + sprite_defines.size(),
           "Missing Adam startup data or defines");
     Check(flood_ray_class && sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
               sprite_list_callers.size() == 2 &&
@@ -173,7 +174,7 @@ private:
   std::set<std::string> sources;
   std::set<std::string> adam_declarations, adam_bound, adam_runtime;
   uint64_t adam_winmgr = 0, native_winmgr = 0;
-  uint64_t gr_blot_export = 0, dc_diff_export = 0;
+  uint64_t gr_blot_export = 0, dc_diff_export = 0, gr2mv_export = 0;
   std::set<std::string> startup_defines;
   std::map<std::string, uint64_t> home_functions, home_exports;
 
@@ -454,7 +455,9 @@ private:
         {"GrTextDiamond3", "Gr/GrComposites"}, {"Gr3Mesh", "Gr/GrComposites"},
         {"DrawStdMs", "Gr/GrComposites"}, {"DrawWaitMs", "Gr/GrComposites"},
         {"GRScrnCaptureRead", "Gr/GrComposites"},
-        {"GRScrnCaptureWrite", "Gr/GrComposites"}};
+        {"GRScrnCaptureWrite", "Gr/GrComposites"},
+        {"GR2MV", "Gr/ScrnCast"}, {"SndShift", "Gr/ScrnCast"},
+        {"AUWrite", "Gr/ScrnCast"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
@@ -499,6 +502,8 @@ private:
       entry = gr_blot_export;
     if (name == "DCDiff")
       entry = dc_diff_export;
+    if (name == "GR2MV")
+      entry = gr2mv_export;
     const auto code_size = Allocation(first, 0);
     Check(entry && entry == fun[19] && end > first && end - first <= code_size,
           "Adam source line table has the wrong code extent");
@@ -580,6 +585,14 @@ private:
                 idx == "Graphics/Char;Char/Graphics" &&
                 link.find("/Adam/Gr/GrComposites.HC,") != std::string::npos,
             "Invalid original diamond slope define");
+      return;
+    }
+    if (name == "MV_FILE_MAX") {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && value == "0x007FF000" &&
+                def[10] == UINT64_MAX && !def[9] &&
+                idx == "ScrnCast;Graphics/Device Contexts;Graphics/GR Files" &&
+                link.find("/Adam/Gr/ScrnCast.HC,") != std::string::npos,
+            "Invalid original movie file size define");
       return;
     }
     if (auto it = dimensions.find(name); it != dimensions.end()) {

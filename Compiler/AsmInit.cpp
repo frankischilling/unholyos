@@ -633,7 +633,8 @@ static bool CmpFillHash(CHashTable *table)
       {"FFB_NEXT_BLK", "0x7FFFFFFFFFFFFFFF"}, {"FF_WRITE", "1"},
       {"FF_NEW_FILE", "2"}, {"FF_BUF_DIRTY", "4"}, {"FF_NEEDS_WRITE", "8"},
       {"FF_CONTIGUOUS", "16"}, {"FF_USE_OLD_DATETIME", "32"},
-      {"FUF_RECURSE", "1"}, {"FUF_DIFF", "2"}, {"FUF_PUBLIC", "0x40"}, {"FUF_MAP", "0x80"},
+      {"FUF_RECURSE", "1"}, {"FUF_DIFF", "2"}, {"FUF_DEL", "2"},
+      {"FUF_PUBLIC", "0x40"}, {"FUF_MAP", "0x80"},
       {"DF_MODIFIED", "1"}, {"DF_DONT_MODIFIED", "2"},
       {"DF_REMAINDER_ALL_FILE1", "4"}, {"DF_REMAINDER_ALL_FILE2", "8"},
       {"DF_ABORT_FILE", "0x10"}, {"DF_ABORT_ALL_FILES", "0x20"},
@@ -646,6 +647,9 @@ static bool CmpFillHash(CHashTable *table)
       {"FUF_JUST_JIT", "0x10000"}, {"FUF_JUST_GR", "0x20000"},
       {"FUF_Z_OR_NOT_Z", "0x40000"}, {"FUF_CLUS_ORDER", "0x80000"},
       {"FUF_SCAN_PARENTS", "0x100000"}, {"FUF_FLATTEN_TREE", "0x200000"},
+      {"FUG_FILES_FIND", "(FUF_RECURSE|FUF_SINGLE|FUF_CLUS_ORDER|"
+          "FUF_JUST_DIRS|FUF_JUST_FILES|FUF_JUST_TXT|FUF_JUST_DD|"
+          "FUF_JUST_SRC|FUF_JUST_AOT|FUF_JUST_JIT|FUF_JUST_GR|FUF_FLATTEN_TREE)"},
       {"DOCF_DONT_HIGHLIGHT_CURSOR", "0x1000"},
       {"DOCF_DONT_SHOW", "0x8000"},
       {"DOCF_BWD_MOVEMENT", "0x40000"},

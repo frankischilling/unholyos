@@ -3,6 +3,8 @@
 #include "GrExt.hpp"
 #include "GrGlbls.hpp"
 
+extern "C" void GR2MVHC();
+
 extern "C" void DrawStdMsHC(), WinFinalUpdateHC(), BootTextLayerHC();
 
 static void WinZBufFill(CTask *task)
@@ -159,5 +161,8 @@ extern "C" bool GrInitStart(CHashTable *table)
   gr.fp_final_scrn_update=reinterpret_cast<uintptr_t>(WinFinalUpdateHC);
   gr.fp_wall_paper=reinterpret_cast<uintptr_t>(BootTextLayerHC);
   GrBindBitmapSource(*blot,*diff);
+  // Keep the converter that checks each output write before deleting frames.
+  if (auto *movie=source("GR2MV"))
+    movie->exe_addr=reinterpret_cast<uint8_t *>(GR2MVHC);
   return true;
 }

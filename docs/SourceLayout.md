@@ -927,7 +927,9 @@ The native snapshot owns its pixels.
 A failed GR write leaves the previous frame available so the next saved
 frame can still be reconstructed.
 
-`GR2MV` follows the active implementation in `Adam/Gr/ScrnCast.HC`.
+Adam compiles Terry A. Davis's original `ScrnCast.HC` after
+`GrComposites.HC`, following `Adam/Gr/MakeGr.HC`. The `GR2MV`
+entry uses the native converter.
 The reference also has a duplicate in `Adam/Gr/GrMV.HC` that
 `MakeGr.HC` does not include. The movie files contain consecutive
 compressed GR records. The split threshold reserves the reference's
