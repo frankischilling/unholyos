@@ -335,8 +335,8 @@ extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img)
   return 1;
 }
 
-uint8_t *GrBitMap4ToBitMap8(uint8_t *dst,const uint8_t *src,int64_t src_size,
-                            int64_t bkcolor)
+extern "C" uint8_t *GrBitMap4ToBitMap8(uint8_t *dst,const uint8_t *src,int64_t src_size,
+                                       int64_t bkcolor)
 {
   int64_t i=src_size*2,i1=i>>3;
   for (int64_t k=0;k<i;k++) {

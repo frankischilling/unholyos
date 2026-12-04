@@ -3689,15 +3689,23 @@ graphical Kill links and the complete original Adam startup remain pending.
 ## Adam source namespace
 
 `Adam/MakeAdam.cpp` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
-`AMem.HC`, `TaskRep.HC` and `AMathODE.HC` in reference order before graphics
-contexts and user tasks are created. It owns their JIT
+`AMem.HC` and `TaskRep.HC`, then the original `AMathODE.HC` and the first
+three includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
+are created. It owns their JIT
 functions and typed symbols in Adam's heaps. The shared compiler class
 table is chained above the kernel export table, preserving the raw
 exports needed by module relocations. The idle task and new child tasks
 inherit the published namespace. If an include is absent or compilation
 fails, the private tables and generated code are released and the
-startup gate prevents publication of the desktop. This native bridge runs
-the first six includes in the original startup project.
+startup gate prevents publication of the desktop.
+
+The original `Gr/GrInitA.HC::GrInit1` registers both sprite lists.
+`Gr/Gr.HH` supplies the packed classes, constants and help indexes in the
+guest namespace. `Gr/GrExt.HC` binds five forward declarations to native
+implementations. `Gr/GrBitMap.asm` adapts the four arguments to
+`GrBitMap4ToBitMap8`, and `Gr/SpriteEd.asm` adapts the nine arguments to
+`SpriteSetSettings`, including the `_thick` output. `Gr/GrGlbls.HC` and
+the later graphics includes still need to run as original source.
 
 `Compiler/CMisc.cpp` implements `Option` and `GetOption` on the active
 compiler context. `OPTf_NO_REG_VAR` disables automatic local-register

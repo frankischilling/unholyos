@@ -165,7 +165,7 @@ constexpr std::string_view compiler_public_names[]{
     "MemberFind", "U", "Ui", "Un", "Option", "GetOption", "EdRenumAsm",
     "EdCodeTools2", "EdPopUpChSC", "EdCodeTools", "CtrlSliderGet",
     "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
-    "SpriteEdUpdate", "SpriteSetOrigin", "SpriteEdText", "SpriteSelUnselShiftPts",
+    "SpriteEdUpdate", "SpriteSetOrigin", "SpriteSetSettings", "SpriteEdText", "SpriteSelUnselShiftPts",
     "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
     "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",

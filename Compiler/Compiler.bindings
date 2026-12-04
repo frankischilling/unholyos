@@ -73,6 +73,7 @@ export EdCodeToolsCpp __unholyos_sysv.EdCodeToolsCpp
 export Code2SpriteHC Code2Sprite
 export Sprite2SpriteQueHC Sprite2SpriteQue
 export SpriteQue2SpriteHC SpriteQue2Sprite
+export SpriteSetSettingsHC SpriteSetSettings
 export SpriteEdUpdateHC SpriteEdUpdate
 export SpriteSetOriginHC SpriteSetOrigin
 export SpriteTransformHC SpriteTransform
