@@ -72,6 +72,7 @@ int main(int argc, char **argv)
        mode == "--font-editor" || mode == "--font-editor-reference" ||
        mode == "--sprite-plot-3d" || mode == "--sprite-plot-3d-reference" ||
        mode == "--rotate-tank" || mode == "--rotate-tank-reference" ||
+       mode == "--common-ancestor" || mode == "--common-ancestor-reference" ||
        mode == "--speedline-demo" || mode == "--speedline-demo-reference" ||
        mode == "--wait-cursor" || mode == "--wait-cursor-reference" ||
        mode == "--pick-demo" || mode == "--pick-demo-reference" ||
@@ -638,6 +639,7 @@ int main(int argc, char **argv)
   }
   if ((argc == 4 || argc == 5) &&
       (mode == "--adam-startup" || mode == "--adam-startup-reference" ||
+       mode == "--gr-math-defaults" || mode == "--gr-math-defaults-reference" ||
        mode == "--endian" || mode == "--endian-reference" ||
        mode == "--dev-info" || mode == "--dev-info-reference" ||
        mode == "--dev-info-source" || mode == "--dev-info-source-reference" ||
@@ -648,6 +650,8 @@ int main(int argc, char **argv)
     const bool source_report = mode.starts_with("--dev-info-source");
     if (source_report)
       probes = dev_info_source_probes;
+    else if (mode.starts_with("--gr-math-defaults"))
+      probes = gr_math_default_probes;
     else if (mode.starts_with("--dev-info"))
       probes = dev_info_probes;
     else if (mode.starts_with("--pci-bios"))
@@ -674,6 +678,7 @@ int main(int argc, char **argv)
         VerifyHostModuleMedia(argv[3],"Adam/Gr/GrPalette.HC","GrPalette.HC","Adam/Gr");
         VerifyHostModuleMedia(argv[3],"Adam/Gr/GrDC.HC","GrDC.HC","Adam/Gr");
         VerifyHostModuleMedia(argv[3],"Adam/Gr/GrInitB.HC","GrInitB.HC","Adam/Gr");
+        VerifyHostModuleMedia(argv[3],"Adam/Gr/GrMath.HC","GrMath.HC","Adam/Gr");
         VerifyHostModuleMedia(argv[3],"Doc/Tips.DD","Tips.DD","Doc");
       }
       fs::create_directories(dir);

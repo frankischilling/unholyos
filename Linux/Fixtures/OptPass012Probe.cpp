@@ -230,6 +230,28 @@ void ControlProbe()
   Check(p.code[never].code==IC_END_EXP && p.code[never].right==NO_IC &&
         p.code[never].left==one,"never taken branch");
 }
+
+void FloatMultiplyPrecisionProbe()
+{
+  uint16_t saved;
+  asm volatile("fnstcw %0" : "=m"(saved));
+  for (uint16_t precision : {0,0x200,0x300}) {
+    CProbe p;
+    auto pi=p.Float(3.14159265358979323846),two=p.Float(2.0);
+    auto product=p.Add(IC_MUL,RT_F64,pi,two);
+    auto large=p.Float(0x1p1023),small=p.Float(0x1p-1022);
+    auto overflow=p.Add(IC_MUL,RT_F64,large,two);
+    auto underflow=p.Add(IC_MUL,RT_F64,small,p.Float(0.25));
+    const uint16_t word=(saved&~0xF00)|precision|0x20;
+    asm volatile("fldcw %0" : : "m"(word));
+    p.Run();
+    asm volatile("fnclex; fldcw %0" : : "m"(saved));
+    const uint64_t expected=precision?0x401921FB54442D18:0x401921FB60000000;
+    p.Value(product,expected,"constant floating product uses compile-time precision");
+    Check(p.code[overflow].code==IC_MUL && p.code[underflow].code==IC_MUL,
+          "floating products outside the normal range stay executable");
+  }
+}
 }
 
 int main()
@@ -237,6 +259,7 @@ int main()
   try {
     IntegerProbe();
     FloatProbe();
+    FloatMultiplyPrecisionProbe();
     ControlProbe();
     std::cout<<"OptPass012: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {

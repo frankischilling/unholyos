@@ -316,6 +316,49 @@ static void VerifySpritePlot3D(CCharacterGraphicsTest &test)
   std::cout << "SpritePlot3D animated, matched two stock frames and restored its callback\n";
 }
 
+static void VerifyCommonAncestor(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  test.cmd("WinMax;AutoComplete(0);");
+  test.enter_setup("MsSet(320,240);ms.show=FALSE;Seed(12345);");
+  test.enter_setup("I64*tree_busy=&sys_semas["+
+                   std::to_string(SEMA_REFRESH_IN_PROGRESS)+"];");
+  test.enter_setup(R"("TREEADDR %X %X %X\n",&winmgr.updates,tree_busy,&Fs->scroll_x;)");
+  const auto [updates,busy,scroll]=test.addresses("TREEADDR ");
+  test.cmd(R"(ExeFile("::/Demo/Graphics/CommonAncestor.HC");)");
+  test.wait_text("PRESS A KEY");
+
+  const auto before=CaptureDemoVGA(test,"tree-before-pan");
+  const auto origin=ReadPhysical<2>(vm,scroll);
+  KeyboardKey(vm,"ctrl",true);
+  std::this_thread::sleep_for(125ms);
+  MouseButton(vm,"left",true);
+  std::this_thread::sleep_for(125ms);
+  MouseMove(vm,98,70);
+  std::this_thread::sleep_for(350ms);
+  MouseButton(vm,"left",false);
+  KeyboardKey(vm,"ctrl",false);
+  const auto after=CaptureDemoVGA(test,"tree-after-pan");
+  Check(before!=after && origin!=ReadPhysical<2>(vm,scroll),
+        "CommonAncestor did not respond to window pan");
+
+  const auto first=ReadPhysical<1>(vm,updates)[0];
+  const auto start=Clock::now();
+  unsigned samples=0,refreshing=0;
+  while (Clock::now()<start+1500ms) {
+    refreshing+=ReadPhysical<1>(vm,busy)[0]&1;
+    std::this_thread::sleep_for(std::chrono::milliseconds(7+samples%13));
+    samples++;
+  }
+  const auto elapsed=std::chrono::duration<double>(Clock::now()-start).count();
+  const auto frames=ReadPhysical<1>(vm,updates)[0]-first;
+  Check(frames,"CommonAncestor stalled the window manager");
+  std::cout << "CommonAncestor " << frames/elapsed << " window updates/s, "
+            << refreshing << '/' << samples << " samples during refresh\n";
+  test.key("q");
+  test.wait_text("T:/Home>");
+}
+
 static void VerifyRotateTank(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;

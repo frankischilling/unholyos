@@ -1,5 +1,7 @@
 #include "CompilerA.hpp"
 
+extern "C" uint64_t F64MulBits(uint64_t a,uint64_t b);
+
 // The parser already establishes the typed expression links (pass zero in
 // the reference). Passes one and two simplify the indexed operand trees.
 static bool OptImmediate(const CIntermediateCode &node)
@@ -67,9 +69,7 @@ static bool OptIntBinary(CICode op,uint64_t a,uint64_t b,bool uns,
   return true;
 }
 
-// Exact binary64 operations only. Leaving rounded, exceptional and denormal
-// operations to the back end preserves the guest x87 environment, including
-// exceptions, control word and the precision of intermediate computations.
+// Leave exceptional and denormal operations to the back end.
 struct COptF64
 {
   uint64_t sig;
@@ -97,9 +97,8 @@ static bool OptF64Pack(unsigned __int128 sig,int exp,bool neg,uint64_t &bits,
     bits=neg?F64_SIGN:0;
     return true;
   }
-  // Arithmetic is folded only if the result is exact even with the x87
-  // precision control set to single precision. FILD/FSTP conversion uses
-  // the full binary64 destination precision regardless of that control.
+  // FILD/FSTP conversion uses the full binary64 destination precision.
+  // Arithmetic callers can require an exact result at single precision.
   while (sig>(uint64_t{1}<<precision)-1) {
     if (sig&1)
       return false;
@@ -115,6 +114,24 @@ static bool OptF64Pack(unsigned __int128 sig,int exp,bool neg,uint64_t &bits,
   if (exp< -1022 || exp>1023)
     return false;
   bits=(neg?F64_SIGN:0) | (uint64_t(exp+1023)<<52) | (n&F64_FRAC);
+  return true;
+}
+
+static bool OptF64Mul(uint64_t a,uint64_t b,const COptF64 &x,const COptF64 &y,
+                      uint64_t &res)
+{
+  auto sig=static_cast<unsigned __int128>(x.sig)*y.sig;
+  const int exp=x.exp+y.exp;
+  if (OptF64Pack(sig,exp,x.neg!=y.neg,res,24))
+    return true;
+  // OptPass012.HC evaluates literal products at compile time. Stay within
+  // the normal binary64 range and use the compiler task's x87 control word.
+  const int exponent=exp+2*52;
+  uint16_t control;
+  asm volatile("fnstcw %0" : "=m"(control));
+  if (exponent< -1022 || exponent>1021 || !(control&0x20))
+    return false;
+  res=F64MulBits(a,b);
   return true;
 }
 
@@ -176,8 +193,7 @@ static bool OptF64Binary(const CIntermediateCode &node,uint64_t a,uint64_t b,
     return true;
   }
   if (op==IC_MUL)
-    return OptF64Pack(static_cast<unsigned __int128>(x.sig)*y.sig,
-                      x.exp+y.exp,x.neg!=y.neg,res,24);
+    return OptF64Mul(a,b,x,y,res);
   if (op==IC_DIV) {
     if (!y.sig) return false;
     while (!(y.sig&1)) {

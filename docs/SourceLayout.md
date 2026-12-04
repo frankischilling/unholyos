@@ -1082,6 +1082,12 @@ step in place uses INC or DEC, preserving the carry flag.
 
 ## Graphics transforms and refresh
 
+Adam loads the original `Adam/Gr/GrMath.HC` after `GrInitB.HC`. HolyC
+programs can call its geometry, matrix and curve routines. The AOT
+compiler uses the same four point-offset arrays as the live source
+namespace. The native sprite decoder, transform editor and bitmap
+outline code also read the live eight-direction arrays.
+
 `Adam/Gr/GrMath.cpp` follows `Mat4x4MulMat4x4Equ`, the three
 `Mat4x4Rot` routines, the scale and translation routines, and
 `DCSymmetrySet` in `GrMath.HC`. Rotations multiply in the reference
@@ -3411,11 +3417,13 @@ The emitter handles `IC_ADD_CONST`, `IC_SUB_CONST`, `IC_SHL_CONST`, and
 Integer operations preserve the existing 64-bit intermediate semantics;
 constant division faults remain executable. Immediate multiplication and
 unsigned division by powers of two use shifts. Constant branches retain
-evaluation order and comparison-chain links. Binary64 folding is limited to
-supported comparisons, bitwise operations, conversions, and arithmetic that
-does not depend on rounding precision; other operations still use the existing
-x87 emitter. Dynamic signed division strength reduction still needs
-reference validation.
+evaluation order and comparison-chain links. As in
+`Compiler/OptPass012.HC::IC_MUL`, the compiler evaluates literal binary64
+products using its x87 control word. Products outside the supported
+normal range and those that could raise an unmasked precision exception
+remain executable. The other arithmetic folds require an exact result
+at single precision. Dynamic signed division strength reduction still
+needs reference validation.
 
 ## Frame operand allocation
 

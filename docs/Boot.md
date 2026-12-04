@@ -1739,6 +1739,20 @@ also checks the right-button reset and that the tree clears on exit.
 `WinScrollProbe.HC` checks all three saved, cleared, and restored
 offsets through the native HolyC calls.
 
+For a focused window-panning run, use the distribution ISO and the
+pinned stock ISO with the same VM settings.
+
+```sh
+build/Linux/TestBoot --common-ancestor qemu-system-x86_64 \
+  build/unholyos.iso build/tree-native
+build/Linux/TestBoot --common-ancestor-reference qemu-system-x86_64 \
+  <reference.iso> build/tree-reference
+```
+
+This run checks that the window pans and the drawing changes. It reports
+guest window-manager updates per second and counts how often it sampled
+the refresh semaphore while the manager was drawing.
+
 `ArrowProbe.HC` produced seven matching traces on pinned TempleOS
 and UnholyOS with QEMU 9.2.0, PC, `qemu64`, and 512 MiB. It checks
 arrow and glyph pixels, depth, transforms, reflection, the packed
