@@ -483,8 +483,9 @@ private:
   uint64_t &flags, rflags;
 };
 
-CMemBlk *MemPagTaskAlloc(size_t pags, CHeapCtrl *hc);
+CMemBlk *MemPagTaskAlloc(size_t pags, CHeapCtrl *hc, bool align_end = false);
 uint8_t *MAlloc(size_t size, CHeapCtrl *hc);
+uint8_t *MAllocStack(size_t size, CHeapCtrl *hc);
 inline bool ExeCodeRetain(CExeCode **list, uint8_t *machine, CHeapCtrl *heap)
 {
   auto *record = reinterpret_cast<CExeCode *>(MAlloc(sizeof(CExeCode), heap));

@@ -1,62 +1,88 @@
 #include "../KernelB.hpp"
 
-static CMemBlk *MemPagPop(CMemBlk *&head)
+constexpr uintptr_t PAGE_4K_MASK = 0xFFF;
+static_assert((PAGE_4K_MASK >> MEM_PAG_BITS) < MEM_FREE_PAG_HASH_SIZE);
+
+static uintptr_t MemPagEnd(const CMemBlk *blk)
 {
-  CMemBlk *blk = head;
-  if (blk)
-    head = blk->next;
-  return blk;
+  return reinterpret_cast<uintptr_t>(blk) +
+         (uintptr_t{blk->pags} << MEM_PAG_BITS);
 }
 
-static CMemBlk *MemPagTake(CBlkPool *bp, size_t pags)
+static CMemBlk *MemPagPop(CMemBlk *&head, uintptr_t end_mask)
+{
+  auto **link = &head;
+  while (auto *blk = *link) {
+    if (!(MemPagEnd(blk) & end_mask)) {
+      *link = blk->next;
+      return blk;
+    }
+    link = &blk->next;
+  }
+  return nullptr;
+}
+
+static CMemBlk *MemPagTake(CBlkPool *bp, size_t pags, uintptr_t end_mask)
 {
   unsigned i = 9;
   if (pags < MEM_FREE_PAG_HASH_SIZE) {
-    if (auto *blk = MemPagPop(bp->free_pag_hash[pags]))
+    if (auto *blk = MemPagPop(bp->free_pag_hash[pags], end_mask))
       return blk;
   } else {
     i = 64 - __builtin_clzll(pags - MEM_EXTRA_HASH2_PAGS);
     pags = (uint64_t{1} << i) + MEM_EXTRA_HASH2_PAGS;
-    if (auto *blk = MemPagPop(bp->free_pag_hash2[i]))
+    if (auto *blk = MemPagPop(bp->free_pag_hash2[i], end_mask))
       return blk;
   }
 
   auto **link = &bp->mem_free_lst;
   while (auto *blk = *link) {
-    if (blk->pags == pags)
-      return MemPagPop(*link);
-    if (blk->pags > pags) {
-      blk->pags -= pags;
+    const auto end = MemPagEnd(blk);
+    const auto tail = (end & end_mask) >> MEM_PAG_BITS;
+    if (blk->pags >= pags + tail) {
+      if (blk->pags == pags + tail)
+        *link = blk->next;
+      else
+        blk->pags -= pags + tail;
       auto *res =
-          reinterpret_cast<CMemBlk *>(reinterpret_cast<uintptr_t>(blk) +
-                                      (uint64_t{blk->pags} << MEM_PAG_BITS));
+          reinterpret_cast<CMemBlk *>(end - ((pags + tail) << MEM_PAG_BITS));
       res->pags = pags;
+      if (tail) {
+        auto *rest = reinterpret_cast<CMemBlk *>(MemPagEnd(res));
+        rest->pags = tail;
+        rest->mb_signature = MBS_UNUSED_SIGNATURE_VAL;
+        rest->next = bp->free_pag_hash[tail];
+        bp->free_pag_hash[tail] = rest;
+      }
       return res;
     }
     link = &blk->next;
   }
 
-  // Larger cached blocks are returned whole when the main list has no fit.
-  while (++i < 64 - MEM_PAG_BITS)
-    if (auto *blk = MemPagPop(bp->free_pag_hash2[i]))
-      return blk;
+  // Try the normal placement before taking a larger block for a stack.
+  if (!end_mask)
+    while (++i < 64 - MEM_PAG_BITS)
+      if (auto *blk = MemPagPop(bp->free_pag_hash2[i], 0))
+        return blk;
   return nullptr;
 }
 
-static CMemBlk *MemPagAlloc(size_t pags, CBlkPool *bp)
+static CMemBlk *MemPagAlloc(size_t pags, CBlkPool *bp, bool align_end)
 {
   if (!pags || pags > UINT32_MAX - MEM_EXTRA_HASH2_PAGS)
     return nullptr;
   CMemLock lock(bp->locked_flags);
-  auto *blk = MemPagTake(bp, pags);
+  auto *blk = MemPagTake(bp, pags, align_end ? PAGE_4K_MASK : 0);
+  if (!blk && align_end)
+    blk = MemPagTake(bp, pags, 0);
   if (blk)
     bp->used_u8s += uint64_t{blk->pags} << MEM_PAG_BITS;
   return blk;
 }
 
-CMemBlk *MemPagTaskAlloc(size_t pags, CHeapCtrl *hc)
+CMemBlk *MemPagTaskAlloc(size_t pags, CHeapCtrl *hc, bool align_end)
 {
-  auto *blk = MemPagAlloc(pags, hc->bp);
+  auto *blk = MemPagAlloc(pags, hc->bp, align_end);
   if (!blk)
     return nullptr;
 
