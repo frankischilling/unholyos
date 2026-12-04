@@ -157,11 +157,13 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
       std::cout << "File editor 1FF\n";
     } else {
       key("y");
-      const auto menu = visible(wait_text("Part 12: Test Suite"));
-      Check(menu.find("TempleOS Tours") != std::string::npos &&
-                menu.find("Part  1: The help system") != std::string::npos &&
-                menu.find("Done") != std::string::npos,
-            "The original tour menu is incomplete");
+      wait([&](const Cells &cells) {
+        const auto menu = visible(cells);
+        return menu.find("TempleOS Tours") != std::string::npos &&
+            menu.find("Part  1: The help system") != std::string::npos &&
+            menu.find("Part 12: Test Suite") != std::string::npos &&
+            menu.find("Done") != std::string::npos;
+      }, "The original tour menu is incomplete");
       snapshot("tour-menu");
       key("spc");
       wait_text("for the main help index.");
