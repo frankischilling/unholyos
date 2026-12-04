@@ -187,11 +187,6 @@ extern "C" uint8_t *MAllocCpp(size_t size, void *mem_task)
   return MAlloc(size, MemTaskHeap(mem_task));
 }
 
-extern "C" uint8_t *AMAllocCpp(size_t size)
-{
-  return MAllocCpp(size, adam_task);
-}
-
 extern "C" uint8_t *CAllocCpp(size_t size, void *mem_task)
 {
   return CAlloc(size, MemTaskHeap(mem_task));
@@ -200,6 +195,33 @@ extern "C" uint8_t *CAllocCpp(size_t size, void *mem_task)
 extern "C" uint8_t *ACAllocCpp(size_t size)
 {
   return CAllocCpp(size, adam_task);
+}
+
+static uint8_t *AllocOrThrow(uint8_t *ptr)
+{
+  if (!ptr)
+    RaiseHolyC(0x6D654D74754FULL); // 'OutMem'
+  return ptr;
+}
+
+extern "C" uint8_t *MAllocOrThrowCpp(size_t size,void *mem_task)
+{
+  return AllocOrThrow(MAllocCpp(size,mem_task));
+}
+
+extern "C" uint8_t *AMAllocOrThrowCpp(size_t size)
+{
+  return MAllocOrThrowCpp(size,adam_task);
+}
+
+extern "C" uint8_t *CAllocOrThrowCpp(size_t size,void *mem_task)
+{
+  return AllocOrThrow(CAllocCpp(size,mem_task));
+}
+
+extern "C" uint8_t *ACAllocOrThrowCpp(size_t size)
+{
+  return CAllocOrThrowCpp(size,adam_task);
 }
 
 extern "C" void FreeCpp(void *ptr)

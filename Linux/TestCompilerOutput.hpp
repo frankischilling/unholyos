@@ -343,12 +343,13 @@ constexpr CTextProbe adam_math_aot_probes[]{
     {"adam-math-aot","/AdamMathAOTProbe.HC","","Adam math AOT compile ","Adam math AOT load ",
      "Adam math AOT compile 0\nAdam math 1FFF\nAdam math AOT load 1\n",{},true}};
 
+constexpr std::string_view adam_mem_exceptions[]{"OutMem", "OutMem", "OutMem", "OutMem"};
 constexpr CTextProbe adam_mem_probes[]{
     {"adam-mem","/AdamMemProbe.HC","","Adam memory ","Adam memory ",
-     "Adam memory FFF\n",{},true}};
+     "Adam memory 1FFF\n",adam_mem_exceptions,true}};
 constexpr CTextProbe adam_mem_aot_probes[]{
     {"adam-mem-aot","/AdamMemAOTProbe.HC","","Adam memory AOT compile ","Adam memory AOT load ",
-     "Adam memory AOT compile 0\nTask can't HeapRep on self.\nTask can't HeapRep on self.\nAdam memory FFF\nAdam memory AOT load 1\n",{},true}};
+     "Adam memory AOT compile 0\nTask can't HeapRep on self.\nTask can't HeapRep on self.\nAdam memory 1FFF\nAdam memory AOT load 1\n",adam_mem_exceptions,true}};
 
 constexpr CTextProbe adam_task_probes[]{
     {"adam-task","/AdamTaskProbe.HC","","Adam tasks ","Adam tasks ",
