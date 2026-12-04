@@ -220,7 +220,8 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
               !symbols.exports.contains(std::string(compiler_status_name)) &&
               !symbols.exports.contains(std::string(compiler_types_name)) &&
               !symbols.exports.contains(std::string(compiler_code_tools_name)) &&
-              !symbols.exports.contains(std::string(compiler_sprite_resource_name)),
+              !symbols.exports.contains(std::string(compiler_sprite_resource_name)) &&
+              !symbols.exports.contains(std::string(compiler_adam_startup_name)),
           "Rejected compiler module published executable state");
     for (auto name : compiler_native_names)
       Check(!symbols.exports.contains("__unholyos_sysv." + std::string(name)),
@@ -347,13 +348,18 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
     const auto code_tools = symbols.exports.find(std::string(compiler_code_tools_name));
     const auto sprite_resource =
         symbols.exports.find(std::string(compiler_sprite_resource_name));
+    const auto make_adam =
+        symbols.exports.find(std::string(compiler_adam_startup_name));
+    const auto adam_startup = ReadPhysical<1>(vm, bindings + 192)[0];
     Check(globals != symbols.exports.end() && tail[0] == globals->second &&
               tail[0] >= base && tail[0] < image + patch &&
               code_tools != symbols.exports.end() && tail[1] == code_tools->second &&
               tail[1] >= base && tail[1] < image + patch &&
               sprite_resource != symbols.exports.end() &&
               tail[2] == sprite_resource->second &&
-              tail[2] >= base && tail[2] < image + patch,
+              tail[2] >= base && tail[2] < image + patch &&
+              make_adam != symbols.exports.end() && adam_startup == make_adam->second &&
+              adam_startup >= base && adam_startup < image + patch,
           "The compiler globals or Adam reverse imports differ");
   }
   if (!unresolved.empty()) {
