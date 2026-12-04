@@ -71,11 +71,13 @@ bool DrawCtrls(CTask *task)
   auto expand = [task](uint64_t border) {
     auto flags = GetRFlags();
     asm volatile("cli" : : : "memory");
+    TaskLock(task);
     task->win_left -= border;
     task->win_right += border;
     task->win_top -= border;
     task->win_bottom += border;
     WinDerivedValsUpdate(task);
+    TaskUnlock(task);
     SetRFlags(flags);
   };
   bool drawn = true;
@@ -97,6 +99,12 @@ bool DrawCtrls(CTask *task)
   }
   DCDelCpp(dc);
   return drawn;
+}
+
+extern "C" void DrawCtrlsCpp(CTask *task)
+{
+  if (TaskValidateCpp(task) && !DrawCtrls(task))
+    RethrowHolyC();
 }
 
 constexpr int64_t WIN_SCROLL_SIZE = 8, WIN_SCROLL_BORDER_BONUS = 4;

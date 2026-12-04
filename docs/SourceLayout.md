@@ -18,9 +18,18 @@ native bindings where available. `Adam/DolDoc/DocNew.asm` adapts
 `DocEntryDel`, `DocEntryCopy` and `DocInsEntry` to the HolyC stack ABI.
 The loaded compiler module exports the adapters and calls the native
 DolDoc routines. The compiler supplies their signatures from the
-unchanged declaration file. Twelve function declarations remain unbound.
+unchanged declaration file. Nine function declarations remain unbound.
 The `winmgr` declaration uses the existing native record, and the DolDoc
 declarations use `RECALCt_NORMAL` from `Kernel/KernelA.HH`.
+
+The compiler module also supplies HolyC stack adapters for `WinCursorPosSet`,
+`DocUpdateTaskDocs`, and `DrawCtrls` in `Adam/WinMgr.asm`,
+`Adam/DolDoc/DocRecalcLib.asm`, and `Adam/Ctrls/CtrlsA.asm`. The cursor routine
+uses the document's previous viewport offsets and the task scroll to place
+the cursor. Its lookup-only mode leaves both in place. If a border control's
+draw callback throws, the rewrite restores the window geometry and releases
+its drawing alias before forwarding the exception. In
+`Adam/Ctrls/CtrlsA.HC::DrawCtrls`, the callback runs before that cleanup.
 
 The distribution includes Terry A. Davis's original `Demo/Graphics/SpriteRaw.HC`
 from the pinned source. It matches the stock DVD's 808-byte uncompressed file.

@@ -50,6 +50,9 @@ export EdCodeToolsHC EdCodeTools
 export DocEntryDelHC DocEntryDel
 export DocEntryCopyHC DocEntryCopy
 export DocInsEntryHC DocInsEntry
+export DocUpdateTaskDocsHC DocUpdateTaskDocs
+export DrawCtrlsHC DrawCtrls
+export WinCursorPosSetHC WinCursorPosSet
 export MakeAdam __unholyos_sysv.MakeAdam
 export CtrlSliderGetHC CtrlSliderGet
 export TemplateCtrlSliderHC TemplateCtrlSlider
@@ -192,6 +195,9 @@ import native _Z10ToFileLinePKcRl __unholyos_sysv.ToFileLine
 import native _Z11DocEntryDelR4CDocR13CDocEntryBase __unholyos_sysv.DocEntryDel
 import native _Z12DocEntryCopyR4CDocRK13CDocEntryBase __unholyos_sysv.DocEntryCopy
 import native _Z11DocInsEntryR4CDocR13CDocEntryBase __unholyos_sysv.DocInsEntry
+import native DocUpdateTaskDocs __unholyos_sysv.DocUpdateTaskDocs
+import native DrawCtrlsCpp __unholyos_sysv.DrawCtrlsCpp
+import native WinCursorPosSetCpp __unholyos_sysv.WinCursorPosSetCpp
 import native _Z10SerialPutSPKc __unholyos_sysv.SerialPutS
 import native _Z12SerialPutHexm __unholyos_sysv.SerialPutHex
 import native SysGetStr2Cpp __unholyos_sysv.SysGetStr2Cpp
