@@ -18,3 +18,4 @@ bool CmpMemberFormat(CMemberLst &member, const char *format, CHeapCtrl *heap);
 bool CmpKernelRecords(CHashTable *table, CHashClass *task);
 bool CmpAdamRecords(CHashTable *table, CHashClass *task);
 bool CmpRuntimeHeaders(CHashTable *table);
+bool CmpLexData(CHashTable *table);

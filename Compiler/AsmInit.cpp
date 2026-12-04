@@ -621,6 +621,8 @@ static bool CmpFillHash(CHashTable *table)
       {"DOCf_FORM", "9"}, {"DOCF_FORM", "0x200"}, {"DOCF_SIZE_MIN", "0x400"},
       {"DOCF_PLAIN_TEXT", "1"}, {"DOCF_PLAIN_TEXT_TABS", "2"},
       {"DOCF_DBL_DOLLARS", "32"}, {"DOCF_COLOR_NAMES", "0x40"},
+      {"CCF_DONT_FREE_BUF", "8"}, {"CCf_USE_LAST_U16", "33"},
+      {"TK_IDENT", "0x100"}, {"TK_STR", "0x101"},
       {"DOCT_TEXT", "0"}, {"DOCT_NEW_LINE", "1"}, {"DOCT_TAB", "3"},
       {"DOCT_ERROR", "42"},
       {"DOCF_OVERSTRIKE", "0x100000000"},
@@ -816,7 +818,7 @@ static bool CmpFillHash(CHashTable *table)
       return false;
   auto *task = CmpKernelClass(table, "CTask", sizeof(CTask));
   return task && CmpKernelRecords(table, task) && CmpAdamRecords(table, task) &&
-         CmpGlblsInit(table) && CmpRuntimeHeaders(table);
+         CmpGlblsInit(table) && CmpLexData(table) && CmpRuntimeHeaders(table);
 }
 
 CHashTable *CmpAsmHashNew()

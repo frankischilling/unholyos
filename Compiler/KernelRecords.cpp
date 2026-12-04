@@ -921,7 +921,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
 static bool CmpQueData(CHashTable *table)
 {
   auto *que=CmpKernelClass(table,"CQue",sizeof(CQue));
-  if (!que)
+  auto *vec=CmpKernelClass(table,"CQueVectU8",sizeof(CQueVectU8));
+  if (!que || !vec)
     return false;
   auto *heap=CurrentTask()->data_heap;
   const char *fields[]{"next","last"};

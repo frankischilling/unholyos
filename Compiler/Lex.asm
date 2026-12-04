@@ -1,0 +1,15 @@
+%include "Kernel/KernelA.inc"
+
+BITS 64
+SECTION .text
+GLOBAL CmpCtrlNewHC,CmpCtrlDelHC,LexHC,LexGetCharHC,LexFirstRemHC,LexAttachDocHC
+EXTERN CmpCtrlNewCpp,CmpCtrlDelCpp,_Z3LexR8CCmpCtrl,_Z10LexGetCharR8CCmpCtrl,LexFirstRemCpp,LexAttachDocCpp
+
+HOLYC_CPP CmpCtrlNewHC,CmpCtrlNewCpp,3
+HOLYC_CPP CmpCtrlDelHC,CmpCtrlDelCpp,1
+HOLYC_CPP LexGetCharHC,_Z10LexGetCharR8CCmpCtrl,1
+HOLYC_CPP LexFirstRemHC,LexFirstRemCpp,3
+HOLYC_CPP LexAttachDocHC,LexAttachDocCpp,6
+HOLYC_CPP LexHC,_Z3LexR8CCmpCtrl,1
+
+SECTION .note.GNU-stack noalloc noexec nowrite progbits

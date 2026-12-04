@@ -116,7 +116,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(mesh_functions.size() == 44 && sources.size() == 234 + mesh_functions.size(),
+    Check(mesh_functions.size() == 44 && sources.size() == 238 + mesh_functions.size(),
           "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
@@ -497,7 +497,9 @@ private:
         {"GrBitMapEdPrepPersistentDC", "Gr/SpriteBitMap"},
         {"GrBitMapEdTrimToExtents", "Gr/SpriteBitMap"},
         {"GrBitMapEdAddOutline", "Gr/SpriteBitMap"}, {"GrBitMapEdEtch", "Gr/SpriteBitMap"},
-        {"SpriteBitMapEd", "Gr/SpriteBitMap"}};
+        {"SpriteBitMapEd", "Gr/SpriteBitMap"},
+        {"SpriteElem2Code", "Gr/SpriteCode"}, {"Sprite2Code", "Gr/SpriteCode"},
+        {"Code2SpriteElem", "Gr/SpriteCode"}, {"Code2Sprite", "Gr/SpriteCode"}};
     const auto it = expected.find(name);
     const bool mesh = mesh_functions.contains(name);
     Check((mesh || it != expected.end()) && sources.insert(name).second,
@@ -523,6 +525,11 @@ private:
           !name.starts_with("GrLinePlot") && name != "GrLineFat3";
     if (source == "Gr/SpriteNew")
       is_public = name == "SpriteSize" || name == "DC2Sprite" || name == "SpriteElem2Summary";
+    if (source == "Gr/SpriteCode") {
+      is_public = name == "Sprite2Code" || name == "Code2Sprite";
+      Check(fun[4] && ReadGuestName(vm, fun[4]) == "Graphics/Sprite;Sprites",
+            "Invalid sprite text help index");
+    }
     if (source == "Gr/GrSpritePlot") {
       const auto index = name == "DocSprite" || name == "Sprite" ?
           "Graphics/Sprite;DolDoc/Output;StdOut/DolDoc" : "Graphics/Sprite;Sprites";

@@ -1942,9 +1942,15 @@ records. `SpriteNew.cpp` exposes the queued-element size and summary.
 `SpriteCode.HC`. `GrInitB.cpp` builds the private 512-bucket name table from
 the reference list. The parser uses the HolyC expression compiler for
 coordinates and reads bitmap and polypoint payloads through the DolDoc lexer.
-After a syntax error, it reports the location, returns null, and clears
-the optional size.
-It rejects an underfilled bitmap before packing it. The reference packer
+Adam compiles Terry A. Davis's original `SpriteCode.HC` after
+`SpriteBitMap.HC`. Its `Sprite2Code` and `Code2Sprite` are available to
+HolyC callers. The compiler module supplies the lexer and expression entry
+points in `Compiler/Lex.HC`, `LexLib.HC`, `PrsExp.HC`, `CMisc.HC`, and
+`CExcept.HC` through HolyC stack adapters. The bootstrap compiler keeps its
+private state after the reference-sized `CCmpCtrl` record.
+The C++ editor's parser reports the location, returns null, and clears the
+optional size after a syntax error. It rejects an underfilled bitmap before
+packing it. The reference packer
 copies the full extent declared in the header even when the source supplies
 fewer pixels. The host bootstrap puts the parser in the loaded compiler
 module to fit below the DVD loader.

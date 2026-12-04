@@ -86,7 +86,14 @@ bool LexAttachDoc(CCmpCtrl &cc, CDoc &doc, CLexFile *root, CDocEntryBase *entry,
       return false;
     }
   } else {
-    file->full_name = doc.filename.name;
+    if (file->next) {
+      auto *name=StrNew(doc.filename.name,CurrentTask()->data_heap);
+      if (!name)
+        return false;
+      Free(const_cast<char *>(file->full_name));
+      file->full_name=name;
+    } else
+      file->full_name=doc.filename.name;
     cc.flags &= ~CCF_USE_LAST_U16;
   }
   file->doc = &doc;
@@ -136,6 +143,82 @@ void LexSourceDel(CCmpCtrl &cc)
   cc.cur_str_len = 0;
   cc.cur_buf_ptr = nullptr;
   cc.lex_include_stk = nullptr;
+}
+
+struct CCmpCtrlOwned
+{
+  CCmpCtrl cc;
+  CLexFile root;
+  char *filename;
+  const char *buf;
+};
+
+static_assert(offsetof(CCmpCtrlOwned,cc)==0);
+
+extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf, int64_t flags,
+                                    const char *filename)
+{
+  auto *task=CurrentTask();
+  auto *state=reinterpret_cast<CCmpCtrlOwned *>(
+      MAlloc(sizeof(CCmpCtrlOwned), task->data_heap));
+  if (!state)
+    RaiseHolyC(OUT_MEM);
+  state->filename=filename ? FileNameAbs(filename,*task) :
+                             StrNew(blkdev.tmp_filename,task->data_heap);
+  if (!state->filename) {
+    Free(state);
+    RaiseHolyC(OUT_MEM);
+  }
+  state->buf=buf;
+  LexSourceInit(state->cc,state->root,flags&CCF_PMT ? nullptr : buf,flags,
+                state->filename,task->hash_table);
+  QueInit(state->cc.next,state->cc.last);
+  return &state->cc;
+}
+
+extern "C" void CmpCtrlDelCpp(CCmpCtrl *cc)
+{
+  if (!cc)
+    return;
+  auto *state=reinterpret_cast<CCmpCtrlOwned *>(cc);
+  LexSourceDel(*cc);
+  if (!(cc->flags&CCF_DONT_FREE_BUF)) {
+    if (state->root.doc)
+      DocDelCpp(state->root.doc);
+    Free(const_cast<char *>(state->buf));
+  }
+  Free(state->filename);
+  Free(state);
+}
+
+static CDoc *LexDocRead(const char *filename, uint64_t flags)
+{
+  auto *doc=DocNewCpp(filename,nullptr);
+  if (doc) {
+    size_t size=0;
+    auto *src=FileReadCpp(filename,&size,nullptr);
+    doc->flags|=flags;
+    DocLoadCpp(doc,src,size);
+    Free(src);
+  }
+  return doc;
+}
+
+extern "C" void LexAttachDocCpp(CCmpCtrl &cc, CLexFile *file, CDoc *doc,
+                                  const char *filename, CDocEntryBase *entry,
+                                  int64_t col)
+{
+  bool owns_doc=!doc;
+  if (!doc && filename)
+    doc=LexDocRead(filename,DOCF_DBL_DOLLARS);
+  if (!doc)
+    LexExceptCpp(cc,"Cannot read source document at ");
+  const auto offset=col<0 ? 0 : col>UINT32_MAX ? UINT32_MAX : uint32_t(col);
+  if (!LexAttachDoc(cc,*doc,file,entry,offset)) {
+    if (owns_doc)
+      DocDelCpp(doc);
+    RaiseHolyC(OUT_MEM);
+  }
 }
 
 static bool LexDollar(CCmpCtrl &cc, CLexFile &file, CDocEntryBase &entry)
@@ -273,6 +356,27 @@ int64_t LexGetChar(CCmpCtrl &cc)
     }
     return cc.last_U16 = ch;
   }
+}
+
+static char *LexFirstRem(CCmpCtrl &cc, const uint8_t *marker, int64_t *len)
+{
+  CLexBuffer text;
+  int64_t ch;
+  while ((ch=LexGetChar(cc)) && !StrOccCpp(marker,ch))
+    if (!text.Put(ch))
+      return nullptr;
+  if (ch)
+    cc.flags|=CCF_USE_LAST_U16;
+  if (len)
+    *len=text.Size();
+  return text.Put(0) ? text.TakeString() : nullptr;
+}
+
+extern "C" char *LexFirstRemCpp(CCmpCtrl &cc, const uint8_t *marker, int64_t *len)
+{
+  if (auto *result=LexFirstRem(cc,marker,len))
+    return result;
+  RaiseHolyC(OUT_MEM);
 }
 
 static int64_t LexEnd(CCmpCtrl &cc, int64_t token)
@@ -450,37 +554,6 @@ static int64_t LexString(CCmpCtrl &cc)
   cc.cur_str_len = size;
   cc.cur_str = str;
   return LexEnd(cc, TK_STR);
-}
-
-char *LexExtStr(CCmpCtrl &cc, size_t &size)
-{
-  auto *first = const_cast<char *>(cc.cur_str);
-  size = cc.cur_str_len;
-  cc.cur_str = nullptr;
-  if (Lex(cc) == TK_ERROR) {
-    Free(first);
-    return nullptr;
-  }
-  if (cc.token != TK_STR)
-    return first;
-
-  CLexBuffer text;
-  bool copied = text.Append(first, size - 1);
-  Free(first);
-  if (!copied)
-    return nullptr;
-  while (cc.token == TK_STR) {
-    if (!text.Append(cc.cur_str, cc.cur_str_len - 1))
-      return nullptr;
-    Free(const_cast<char *>(cc.cur_str));
-    cc.cur_str = nullptr;
-    if (Lex(cc) == TK_ERROR)
-      return nullptr;
-  }
-  if (!text.Put(0))
-    return nullptr;
-  size = text.Size();
-  return text.TakeString();
 }
 
 static bool LexBit(const uint32_t *map, int64_t ch)
@@ -882,14 +955,7 @@ static bool LexIncludeFile(CCmpCtrl &cc, char *name)
     auto *src = name ? FileReadCpp(name, nullptr, nullptr) : nullptr;
     return LexIncludeStr(cc, name, reinterpret_cast<char *>(src), 0);
   }
-  auto *doc = name ? DocNewCpp(name, nullptr) : nullptr;
-  if (doc) {
-    size_t size;
-    auto *src = FileReadCpp(name, &size, nullptr);
-    doc->flags |= DOCF_DBL_DOLLARS;
-    DocLoadCpp(doc, src, size);
-    Free(src);
-  }
+  auto *doc = name ? LexDocRead(name,DOCF_DBL_DOLLARS) : nullptr;
   Free(name);
   if (!doc)
     return false;

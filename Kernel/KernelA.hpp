@@ -491,6 +491,14 @@ struct CD3I32
   int32_t x, y, z;
 };
 
+struct [[gnu::packed]] CQueD3I32
+{
+  CQueD3I32 *next,*last;
+  CD3I32 p;
+};
+
+static_assert(sizeof(CQueD3I32)==28 && offsetof(CQueD3I32,p)==16);
+
 struct CD2I32
 {
   int32_t x, y;

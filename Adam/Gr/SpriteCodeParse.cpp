@@ -40,18 +40,7 @@ static void SpriteCodePut(CLexBuffer &buffer, uint8_t ch)
 
 static uint64_t SpriteCodeExpression(CCmpCtrl &cc, bool floating)
 {
-  CRawType type;
-  auto *code = LexExpression2Bin(cc, type);
-  if (!code)
-    return 0;
-  uint64_t value;
-  bool okay = CmpCall(cc, code, value);
-  Free(code);
-  if (!okay)
-    RaiseHolyC(cc.jit_exception);
-  if (floating)
-    return type == RT_F64 ? value : F64FromI64(value);
-  return type == RT_F64 ? F64ToI64(value, 0x0C00) : value;
+  return floating ? LexExpressionF64Cpp(cc) : uint64_t(LexExpressionI64Cpp(cc));
 }
 
 static int32_t SpriteCodeI32(CCmpCtrl &cc)
@@ -68,19 +57,14 @@ static void SpriteCodeAngle(CCmpCtrl &cc, uint8_t *angle)
 
 static CD3I32 SpriteCodePoint(CCmpCtrl &cc, bool depth = false)
 {
-  SpriteCodeNeed(cc, '(', "Expecting '(' at ");
-  Lex(cc);
-  CD3I32 point{SpriteCodeI32(cc),0,0};
-  SpriteCodeNeed(cc, ',', "Expecting ',' at ");
-  Lex(cc);
-  point.y = SpriteCodeI32(cc);
+  CD3I32 point;
   if (depth) {
-    SpriteCodeNeed(cc, ',', "Expecting ',' at ");
-    Lex(cc);
-    point.z = SpriteCodeI32(cc);
+    LexD3I32Cpp(cc,&point);
+  } else {
+    CD2I32 p;
+    LexD2I32Cpp(cc,&p);
+    point={p.x,p.y,0};
   }
-  SpriteCodeNeed(cc, ')', "Expecting ')' at ");
-  Lex(cc);
   return point;
 }
 

@@ -8,6 +8,35 @@ extern "C" char *DirCurCpp(const CTask *task, void *mem_task);
 extern "C" char *DirFileCpp(const char *dirname, const char *name,
                             const char *extension);
 
+static void LexPointToken(CCmpCtrl &cc, int64_t token, const char *message)
+{
+  if (cc.token!=token)
+    LexExceptCpp(cc, message);
+  Lex(cc);
+}
+
+extern "C" CD2I32 *LexD2I32Cpp(CCmpCtrl &cc, CD2I32 *point)
+{
+  LexPointToken(cc, '(', "Expecting '(' at ");
+  point->x=LexExpressionI64Cpp(cc);
+  LexPointToken(cc, ',', "Expecting ',' at ");
+  point->y=LexExpressionI64Cpp(cc);
+  LexPointToken(cc, ')', "Expecting ')' at ");
+  return point;
+}
+
+extern "C" CD3I32 *LexD3I32Cpp(CCmpCtrl &cc, CD3I32 *point)
+{
+  LexPointToken(cc, '(', "Expecting '(' at ");
+  point->x=LexExpressionI64Cpp(cc);
+  LexPointToken(cc, ',', "Expecting ',' at ");
+  point->y=LexExpressionI64Cpp(cc);
+  LexPointToken(cc, ',', "Expecting ',' at ");
+  point->z=LexExpressionI64Cpp(cc);
+  LexPointToken(cc, ')', "Expecting ')' at ");
+  return point;
+}
+
 extern "C" uint64_t GetOptionCpp(int64_t num)
 {
   auto *task = CurrentTask();

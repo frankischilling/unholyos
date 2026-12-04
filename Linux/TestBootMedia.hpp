@@ -163,6 +163,9 @@ constexpr std::string_view compiler_public_names[]{
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
     "StreamPrint", "StreamDir", "MemberMetaData", "MemberMetaFind",
     "MemberFind", "U", "Ui", "Un", "Option", "GetOption", "EdRenumAsm",
+    "CmpCtrlNew", "CmpCtrlDel", "Lex", "LexGetChar", "LexFirstRem", "LexAttachDoc",
+    "LexExcept", "LexExpressionI64", "LexExpressionF64", "LexExtStr",
+    "LexD2I32", "LexD3I32",
     "EdCodeTools2", "EdPopUpChSC", "EdCodeTools", "CtrlSliderGet",
     "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
     "SpriteEdUpdate", "SpriteSetOrigin", "SpriteSetSettings", "SpriteEdText", "SpriteSelUnselShiftPts",
@@ -460,7 +463,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 128 && data_imports == 41 &&
+  Check(native_imports == 129 && data_imports == 41 &&
             import_names.contains("gr_point_offsets") &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
@@ -505,6 +508,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.F64AddBits") &&
             import_names.contains("__unholyos_sysv.F64CompareBits") &&
             import_names.contains("__unholyos_sysv.F64ToI64") &&
+            import_names.contains("__unholyos_sysv.StrOccCpp") &&
             import_names.contains("__unholyos_sysv.Str2ColorU32Cpp") &&
             import_names.contains("__unholyos_sysv.PopUpPrintCpp") &&
             import_names.contains("__unholyos_sysv.Sprite2CodeCpp") &&

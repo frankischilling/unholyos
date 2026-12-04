@@ -131,6 +131,12 @@ void LexExceptReport(const CCmpCtrl &cc, const char *message)
   LexPutPos(cc);
 }
 
+extern "C" [[noreturn]] void LexExceptCpp(CCmpCtrl &cc, const char *message)
+{
+  LexExceptReport(cc, message);
+  RaiseHolyC(COMPILER_ERROR);
+}
+
 extern "C" [[noreturn]] void UndefinedExternCpp(uint64_t caller)
 {
   PrintErrCpp("Undefined Extern\nat %P\n", 1, &caller, nullptr);

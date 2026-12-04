@@ -102,7 +102,8 @@ enum CKeyword : int64_t
   KW_NOARGPOP,
 };
 
-constexpr int64_t CCF_CMD_LINE = 0x001, CCF_PMT = 0x002, CCF_NO_DEFINES = 0x010,
+constexpr int64_t CCF_CMD_LINE = 0x001, CCF_PMT = 0x002, CCF_DONT_FREE_BUF = 0x008,
+                  CCF_NO_DEFINES = 0x010,
                   CCF_IN_IF = 0x020, CCF_JUST_LOAD = 0x040,
                   CCF_KEEP_NEW_LINES = 0x080, CCF_KEEP_DOT = 0x100,
                   CCF_KEEP_SIGN_NUM = 0x200, CCF_KEEP_AT_SIGN = 0x400,
@@ -144,7 +145,12 @@ void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun
 int64_t LexRaw(CCmpCtrl &cc);
 int64_t Lex(CCmpCtrl &cc);
 int64_t PrsKeyWord(const CCmpCtrl &cc);
-char *LexExtStr(CCmpCtrl &cc, size_t &size);
+char *LexExtStr(CCmpCtrl &cc, size_t &size, bool lex_next = true);
+extern "C" [[noreturn]] void LexExceptCpp(CCmpCtrl &cc, const char *message);
+extern "C" int64_t LexExpressionI64Cpp(CCmpCtrl &cc);
+extern "C" uint64_t LexExpressionF64Cpp(CCmpCtrl &cc);
+extern "C" CD2I32 *LexD2I32Cpp(CCmpCtrl &cc, CD2I32 *point);
+extern "C" CD3I32 *LexD3I32Cpp(CCmpCtrl &cc, CD3I32 *point);
 bool LexIncludeStr(CCmpCtrl &cc, char *name, char *src, int64_t flags);
 enum : uint16_t
 {

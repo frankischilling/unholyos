@@ -25,6 +25,18 @@ export MemberFindHC MemberFind
 export UHC U
 export UiHC Ui
 export UnHC Un
+export CmpCtrlNewHC CmpCtrlNew
+export CmpCtrlDelHC CmpCtrlDel
+export LexGetCharHC LexGetChar
+export LexFirstRemHC LexFirstRem
+export LexAttachDocHC LexAttachDoc
+export LexHC Lex
+export LexExceptHC LexExcept
+export LexExtStrHC LexExtStr
+export LexD2I32HC LexD2I32
+export LexD3I32HC LexD3I32
+export LexExpressionI64HC LexExpressionI64
+export LexExpressionF64HC LexExpressionF64
 
 export _Z11AsmHashLoadv __unholyos_sysv.AsmHashLoad
 export _Z11LexStmt2BinR8CCmpCtrlRPhR8CRawType __unholyos_sysv.LexStmt2Bin
@@ -157,6 +169,7 @@ import native F64DivBits __unholyos_sysv.F64DivBits
 import native F64AddBits __unholyos_sysv.F64AddBits
 import native F64CompareBits __unholyos_sysv.F64CompareBits
 import native F64ToI64 __unholyos_sysv.F64ToI64
+import native StrOccCpp __unholyos_sysv.StrOccCpp
 import native Str2ColorU32Cpp __unholyos_sysv.Str2ColorU32Cpp
 import native PopUpPrintCpp __unholyos_sysv.PopUpPrintCpp
 import native Sprite2CodeCpp __unholyos_sysv.Sprite2CodeCpp
