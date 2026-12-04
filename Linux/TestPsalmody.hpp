@@ -21,8 +21,16 @@ static void VerifyPsalmody(CCharacterGraphicsTest &test)
   test.pointer_button(true,mouse);
   test.move_pointer(left+96,top+61,mouse,1);
   test.pointer_button(false,mouse);
-  test.wait_text("Deletes Last Note");
-  test.snapshot("psalmody-edited");
+  test.wait([&](const auto &) {
+    test.snapshot("psalmody-edited");
+    const auto pixels=ReadVGA(test.dir/"psalmody-edited.ppm");
+    // Stock DVD control area, below the pointer and staff cursor.
+    constexpr size_t row_bytes=640*3, first_row=104, last_row=224;
+    uint64_t hash=14695981039346656037ULL;
+    for (size_t i=first_row*row_bytes;i<last_row*row_bytes;i++)
+      hash=(hash^pixels[i])*1099511628211ULL;
+    return hash==0xEDEC2A2DBF410427ULL;
+  },"Psalmody controls differ from the stock DVD",60);
   test.key("ctrl-a");
   test.wait_text("FileName:");
   test.key("esc");
