@@ -19,7 +19,7 @@ ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KU
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
 	$(KERNEL_MEM_ASM) $(KERNEL_SERIAL_ASM) Adam/Opt/Boot/DskISORedSea.asm \
 	Adam/Opt/Boot/BootHDIns.asm Adam/Opt/Boot/BootMHDIns.asm Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm HomeSys.asm \
-	Adam/Gr/GrMath.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm Adam/Opt/Utils/LinkChk.asm Adam/Opt/Utils/Find.asm Adam/Opt/Utils/DocUtils.asm Adam/Opt/Utils/StrUtils.asm Adam/Opt/Utils/FileBMP.asm Adam/Opt/Utils/Diff.asm Adam/Opt/Utils/Merge.asm Adam/AMathODE.asm
+	Adam/Gr/GrMath.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm Adam/Opt/Utils/LinkChk.asm Adam/Opt/Utils/Find.asm Adam/Opt/Utils/DocUtils.asm Adam/Opt/Utils/StrUtils.asm Adam/Opt/Utils/FileBMP.asm Adam/Opt/Utils/Diff.asm Adam/Opt/Utils/Merge.asm Adam/AMathODE.asm
 CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp Kernel/KDbg.cpp Kernel/MultiProc.cpp Kernel/Display.cpp Kernel/FontStd.cpp Kernel/FontCyrillic.cpp Kernel/SerialDev/Serial.cpp \
 	Kernel/KTask.cpp Kernel/Sched.cpp Kernel/KHashA.cpp Kernel/KHashB.cpp Kernel/KLoad.cpp Kernel/KLoadExports.cpp Kernel/KMathB.cpp Kernel/StrA.cpp \
 	Kernel/KDataTypes.cpp Kernel/KDate.cpp Kernel/KExcept.cpp Kernel/KExts.cpp Kernel/QSort.cpp \
@@ -35,14 +35,14 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocGr.cpp Adam/DolDoc/DocTerm.cpp HomeSys.cpp \
 	Adam/ABlkDev/ADskA.cpp Adam/ABlkDev/ADskB.cpp Adam/ABlkDev/Mount.cpp Adam/ABlkDev/DskChk.cpp Adam/ABlkDev/DskPrt.cpp \
 	Adam/Opt/Utils/LineRep.cpp Adam/Opt/Utils/LinkChk.cpp Adam/Opt/Utils/ToDolDoc.cpp Adam/Opt/Utils/Find.cpp Adam/Opt/Utils/DocUtils.cpp Adam/Opt/Utils/StrUtils.cpp Adam/Opt/Utils/ToTXT.cpp Adam/Opt/Utils/FileBMP.cpp Adam/Opt/Utils/Diff.cpp Adam/Opt/Utils/Merge.cpp \
-	Adam/Opt/Boot/DskISORedSea.cpp Adam/Opt/Boot/BootHDIns.cpp Adam/Opt/Boot/BootMHDIns.cpp Adam/MakeAdam.cpp StartOS.cpp MakeHome.cpp
+	Adam/Opt/Boot/DskISORedSea.cpp Adam/Opt/Boot/BootHDIns.cpp Adam/Opt/Boot/BootMHDIns.cpp StartOS.cpp MakeHome.cpp
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
-COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm Adam/ABlkDev/FileMgr.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm
+COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm Adam/ABlkDev/FileMgr.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm
 COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compiler/AsmResolve.cpp Compiler/AsmLib.cpp Compiler/CHash.cpp Compiler/CExcept.cpp Compiler/CMisc.cpp Compiler/Lex.cpp Compiler/LexLib.cpp Compiler/AsmInit.cpp Compiler/KernelRecords.cpp Compiler/AdamRecords.cpp Compiler/RuntimeHeaders.cpp Compiler/PrsLib.cpp \
 	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp Compiler/ODERecords.cpp \
 	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
-	Adam/Gr/SpriteMain.cpp Adam/Gr/SpriteBitMap.cpp Adam/Gr/SpriteMesh.cpp Adam/Gr/SpriteSideBar.cpp Adam/ABlkDev/FileMgr.cpp Adam/DolDoc/DocGetStr.cpp Adam/DolDoc/DocPopUpGet.cpp Adam/DolDoc/DocWidgetWiz.cpp
+	Adam/Gr/SpriteMain.cpp Adam/Gr/SpriteBitMap.cpp Adam/Gr/SpriteMesh.cpp Adam/Gr/SpriteSideBar.cpp Adam/ABlkDev/FileMgr.cpp Adam/DolDoc/DocGetStr.cpp Adam/DolDoc/DocPopUpGet.cpp Adam/DolDoc/DocWidgetWiz.cpp Adam/MakeAdam.cpp
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o)
 CXX_OBJ := $(CXX_SRC:%.cpp=$(BUILD)/%.o)
 TEST_STARTUP_OBJ := $(BUILD)/Linux/KernelTest/Kernel/KMain.o $(BUILD)/Linux/KernelTest/StartOS.o

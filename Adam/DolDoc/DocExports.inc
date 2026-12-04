@@ -1,6 +1,3 @@
-      {"DocEntryDel", reinterpret_cast<uintptr_t>(DocEntryDelHC)},
-      {"DocEntryCopy", reinterpret_cast<uintptr_t>(DocEntryCopyHC)},
-      {"DocInsEntry", reinterpret_cast<uintptr_t>(DocInsEntryHC)},
       {"DocEd", reinterpret_cast<uintptr_t>(DocEdHC)},
       {"Ed", reinterpret_cast<uintptr_t>(EdHC)},
       {"Plain", reinterpret_cast<uintptr_t>(PlainHC)},

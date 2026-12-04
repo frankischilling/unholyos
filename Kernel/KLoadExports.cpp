@@ -308,7 +308,6 @@ void InGetStrHC(), InPrintHC(), InGetKeyHC(), InGetCharHC(), InUntilKeyHC(),
 void DocMenuHC(), PopUpMenuHC(), PopUpFormHC(), PopUpHC(), PopUpPrintHC(),
     SrvCmdLineHC(), OneTimePopUpHC(), RegOneTimePopUpHC();
 void DocPrintHC(), Doc2PlainTextHC(), DocBinsValidateHC(), DocPutLineHC();
-void DocEntryDelHC(), DocEntryCopyHC(), DocInsEntryHC();
 void DocPutHC(), DocDisplayHC(), DocBorderHC(), DocRecalcHC(), DocPutKeyHC();
 void DocLockHC(), DocUnlockHC(), DocEntryRunHC(), DocBottomHC(), DocClearHC(), NowHC();
 void DocCursorHC(), DocHighlightHC(), DocHighlightCursorHC(), DocScrollHC();
@@ -1595,6 +1594,9 @@ bool LoadKernel(CTask &task)
       {"ToFileLine", reinterpret_cast<uintptr_t>(ToFileLine)},
       {"DocEntryCopy", reinterpret_cast<uintptr_t>(DocEntryCopy)},
       {"DocEntryDel", reinterpret_cast<uintptr_t>(DocEntryDel)},
+      {"DocInsEntry", reinterpret_cast<uintptr_t>(DocInsEntry)},
+      {"SerialPutS", reinterpret_cast<uintptr_t>(SerialPutS)},
+      {"SerialPutHex", reinterpret_cast<uintptr_t>(SerialPutHex)},
       {"SysGetStr2Cpp", reinterpret_cast<uintptr_t>(SysGetStr2Cpp)},
       {"MemTaskHeap", reinterpret_cast<uintptr_t>(MemTaskHeap)},
       {"EdCursorRight", reinterpret_cast<uintptr_t>(EdCursorRight)},
