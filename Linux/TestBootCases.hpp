@@ -1214,7 +1214,8 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"malformed-opcodes", CBootPhase::OpcodeInvalid},
       {"missing-adam-source", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
       {"malformed-adam-source", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
-      {"invalid-ode-factor", CBootPhase::AdamSourceFailed, "AMathODE.HC"}};
+      {"invalid-ode-factor", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
+      {"failed-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"}};
   char path[] = "/tmp/unholyos-compiler-failures-XXXXXX";
   Check(mkdtemp(path), "Cannot create compiler failure-test directory");
   const fs::path dir = path;
@@ -1235,6 +1236,23 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
           const auto type = std::search(begin, end, definition.begin(), definition.end());
           Check(type != end, "Missing source definition of the ODE time budget");
           *type = 'I';
+        } else if (test.adam_source == "Gr/GrInitB.HC") {
+          const auto gr = FindRedSeaEntry(original, adam_dir, "Gr");
+          const auto gr_dir = ReadLE(original, gr + 40, 8);
+          const auto entry = FindRedSeaEntry(original, gr_dir, "GrInitB.HC");
+          const auto start = ReadLE(original, entry + 40, 8) * 512;
+          const auto size = ReadLE(original, entry + 48, 8);
+          constexpr std::string_view tail = "}\n\nGrInit2;";
+          constexpr std::string_view failure = "  throw('AdamGr');\n}\n\nGrInit2;\n";
+          const auto begin = image.begin() + start;
+          const auto end = begin + size;
+          const auto pos = std::search(begin, end, tail.begin(), tail.end());
+          const auto new_size = pos - begin + failure.size();
+          Check(pos != end, "Missing end of the graphics initializer");
+          Check(new_size <= CeilDiv(size, 512) * 512,
+                "No room after the graphics initializer in its disk extent");
+          std::copy(failure.begin(), failure.end(), pos);
+          WriteLE(image, entry + 48, new_size, 8);
         } else {
           // Preserve the extent and the earlier successful source files.
           constexpr std::string_view malformed = "U0 AdamBad( {";

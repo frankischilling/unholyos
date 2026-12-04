@@ -94,7 +94,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 98, "Missing original Adam startup functions");
+    Check(sources.size() == 102, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && transform_help && gr_files_help &&
               startup_defines.size() == 20 + ode_defines.size() + sprite_defines.size(),
@@ -389,13 +389,16 @@ private:
         {"DCDepthBufRst", "Gr/GrDC"}, {"DCDepthBufAlloc", "Gr/GrDC"},
         {"DCCopy", "Gr/GrDC"}, {"DCMono", "Gr/GrDC"}, {"DCColorChg", "Gr/GrDC"},
         {"DCSave", "Gr/GrDC"}, {"DCLoad", "Gr/GrDC"}, {"GRWrite", "Gr/GrDC"},
-        {"GRRead", "Gr/GrDC"}, {"DocGR", "Gr/GrDC"}, {"DCScrnCapture", "Gr/GrDC"}};
+        {"GRRead", "Gr/GrDC"}, {"DocGR", "Gr/GrDC"}, {"DCScrnCapture", "Gr/GrDC"},
+        {"GrSetUpTables", "Gr/GrInitB"}, {"WinZBufFill", "Gr/GrInitB"},
+        {"WinZBufUpdate", "Gr/GrInitB"}, {"GrInit2", "Gr/GrInitB"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
     const auto link = ReadGuestName(vm, fun[3]);
     bool is_public = name != "TaskRepTask" && name != "GrInit1" &&
         name != "GrPaletteIndicesSet" &&
+        (it->second != "Gr/GrInitB" || name == "WinZBufUpdate") &&
         (it->second != "Training" || name == "KeyMap" || name == "TipOfDay");
     if (it->second == "AMathODE")
       is_public = name == "ODENew" || name == "ODEPause" || name == "ODEDel" ||

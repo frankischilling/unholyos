@@ -1147,11 +1147,13 @@ stack allocation limit rather than writing outside it.
 
 ## Round pens and 3D lines
 
-`GrSetUpTables` in `Adam/Gr/GrInitB.cpp` builds the circle spans and
-the solid, collision, even, and odd pen bitmaps in `GrInitB.HC`.
-The original array dimensions are visible to HolyC code through
-`gr`. The bootstrap releases the allocated pens if graphics setup
-runs out of memory.
+The original `Adam/Gr/GrInitB.HC::GrSetUpTables` builds the glyph masks,
+color and zoom tables, circle spans, and four sets of pen bitmaps.
+UnholyOS calls it once from Adam before publishing the startup namespace.
+TempleOS calls it later from `Adam/WinMgr.HC::WinMgrTask`. UnholyOS keeps
+the setup synchronous so the native display task starts with complete
+tables. Adam releases the tables and graphics contexts reachable from
+`gr` if the source raises a startup exception.
 
 `GrFillCircle`, `GrPlot3B`, `GrPlot3`, and `GrLine3` in
 `GrPrimatives.cpp` follow `GrPrimatives.HC`. Small pens use the
@@ -3746,8 +3748,12 @@ native renderer uses `Gr/GrAsm.asm` and `Gr/GrScrn.cpp` for its optimized
 packing and batched VGA writes. `Gr/GrPalette.HC` publishes the source-owned
 arrays and DAC routines. `Gr/GrDC.HC` follows it and supplies device
 contexts, transforms, and GR file routines. The AOT compiler can use
-the original `GR_FILE_MAX` definition. The next include in `MakeGr.HC`
-is `Gr/GrInitB.HC`.
+the original `GR_FILE_MAX` definition. Adam includes the original
+`Gr/GrInitB.HC` next. It compiles the whole file before calling
+`GrInit2` to initialize the standard palette and allocate the six
+screen contexts and sprite hash. The
+loaded `WinZBufUpdate` serves HolyC callers. The native window manager
+uses the batched coverage update in `Gr/GrInitB.cpp`.
 
 `Compiler/CMisc.cpp` implements `Option` and `GetOption` on the active
 compiler context. `OPTf_NO_REG_VAR` disables automatic local-register

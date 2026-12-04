@@ -115,6 +115,27 @@ bool AdamGraphicsAOTHeaders(CHashTable *table)
   return AdamPaletteGlobals(adam_source_table, table);
 }
 
+static bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags=0)
+{
+  SerialPutS("UnholyOS: loading Adam source ");
+  SerialPutS(file);
+  SerialPutS("\r\n");
+  // A missing include is normally treated as empty by the HolyC lexer.
+  auto *source=FileReadCpp(file,nullptr,nullptr);
+  if (!source)
+    return false;
+  Free(source);
+  const uint64_t name=reinterpret_cast<uintptr_t>(file);
+  auto *program=MStrPrintCpp(
+      "#exe {Option(OPTf_WARN_PAREN,ON);Option(OPTf_WARN_DUP_TYPES,ON);}\n"
+      "#include \"%s\";",1,&name);
+  if (!program)
+    return false;
+  const auto result=ExePutSRetained(program,file,flags,nullptr,retained_code);
+  Free(program);
+  return result.okay && !result.exception;
+}
+
 // The original MakeAdam.HC also loads graphics, DolDoc and the remaining
 // Adam subsystems. Compile the implemented original sources in
 // their reference order before starting the native desktop providers.
@@ -168,25 +189,7 @@ bool MakeAdam()
   if (!AdamGrDimensions(table))
     return fail(graphics_globals);
   for (const char *file : files) {
-    SerialPutS("UnholyOS: loading Adam source ");
-    SerialPutS(file);
-    SerialPutS("\r\n");
-    // Required startup files must exist even though an ordinary HolyC
-    // include of a missing file is treated as empty by the reference lexer.
-    auto *source = FileReadCpp(file, nullptr, nullptr);
-    CExeResult result{};
-    if (source) {
-      Free(source);
-      const uint64_t name = reinterpret_cast<uintptr_t>(file);
-      auto *program = MStrPrintCpp(
-          "#exe {Option(OPTf_WARN_PAREN,ON);Option(OPTf_WARN_DUP_TYPES,ON);}\n"
-          "#include \"%s\";", 1, &name);
-      if (program) {
-        result = ExePutSRetained(program, file, 0, nullptr, &retained_code);
-        Free(program);
-      }
-    }
-    if (!result.okay || result.exception)
+    if (!AdamSourceLoad(file,&retained_code))
       return fail(file);
     if (file == graphics_globals && !AdamGrBind(table, data_heap))
       return fail(file);
@@ -204,6 +207,11 @@ bool MakeAdam()
   if (!factor || !factor->data_addr || factor->size != int64_t(sizeof(COdeF64)) ||
       ClassRawType(*factor->var_class) != RT_F64)
     return fail(ode_source);
+  // Compile the entire file before its GrInit2 entry changes the shared gr.
+  constexpr const char *graphics_init="/Adam/Gr/GrInitB.HC";
+  if (!AdamSourceLoad(graphics_init,&retained_code,CCF_JUST_LOAD) ||
+      !GrInitStart(table))
+    return fail(graphics_init);
   // The native window manager smooths the budget in Adam's HolyC storage.
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);
 

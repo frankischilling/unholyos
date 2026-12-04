@@ -1661,6 +1661,7 @@ bool LoadKernel(CTask &task)
        reinterpret_cast<uintptr_t>(RethrowHolyC)},
       {"StrCmpCpp", reinterpret_cast<uintptr_t>(StrCmpCpp)},
       {"CallHolyC1Checked", reinterpret_cast<uintptr_t>(CallHolyC1Checked)},
+      {"GrInitStart", reinterpret_cast<uintptr_t>(GrInitStart)},
       {"F64FromI64", reinterpret_cast<uintptr_t>(F64FromI64)},
       {"F64MulBits", reinterpret_cast<uintptr_t>(F64MulBits)},
       {"F64DivBits", reinterpret_cast<uintptr_t>(F64DivBits)},
