@@ -1507,6 +1507,13 @@ extern "C" bool BootProbePutKeyCpp(int64_t ch,int64_t)
   return BootProbePutSCpp(str);
 }
 
+// A packed path list keeps test fixtures within the DVD loader's memory limit.
+static void BootFileProgramsReport(const CDrv &dv,const char *paths)
+{
+  for (const char *source=paths;*source;source+=StrLen(source)+1)
+    BootFileProgramReport(dv,source);
+}
+
 void BootProbe()
 {
   BootSerialReport("text base ");
@@ -1529,18 +1536,22 @@ void BootProbe()
     auto *trace=KeyDevAddCpp(reinterpret_cast<uintptr_t>(BootProbePutKeyHC),
                             reinterpret_cast<uintptr_t>(BootProbePutSHC),
                             0x50000000,false);
-    for (const char *source : {"/DriveServicesProbe.HC", "/PathNamesProbe.HC", "/DirectoryServicesProbe.HC",
-                               "/FileUtilitiesProbe.HC", "/FileReportsProbe.HC", "/ArchiveStreamProbe.HC",
-                               "/LinkChkProbe.HC", "/EdLiteProbe.HC", "/ToDolDocProbe.HC", "/ODEProbe.HC",
-                               "/FindProbe.HC", "/DocUtilsProbe.HC", "/StrUtilsProbe.HC", "/FileBMPProbe.HC",
-                               "/ScaleIndentAllocationProbe.HC", "/ClusterEntryProbe.HC", "/DiskCacheProbe.HC",
-                               "/StorageLifecycleProbe.HC", "/StorageLifecycleNativeProbe.HC",
-                               "/FileBackedRedSeaProbe.HC", "/FileBackedRedSeaWriteProbe.HC",
-                               "/FileBackedRedSeaNativeProbe.HC", "/NestedRedSeaProbe.HC",
-                               "/RedSeaFreeListProbe.HC", "/RedSeaISOImageProbe.HC",
-                               "/NestedRedSeaNativeProbe.HC", "/OpticalImageProbe.HC",
-                               "/ListUtilitiesProbe.HC"})
-      BootFileProgramReport(*adam_task->cur_dv, source);
+    BootFileProgramsReport(*adam_task->cur_dv,
+        "/DriveServicesProbe.HC\0/PathNamesProbe.HC\0"
+        "/DirectoryServicesProbe.HC\0/FileUtilitiesProbe.HC\0"
+        "/FileReportsProbe.HC\0/ArchiveStreamProbe.HC\0"
+        "/LinkChkProbe.HC\0/EdLiteProbe.HC\0"
+        "/ToDolDocProbe.HC\0/ODEProbe.HC\0"
+        "/FindProbe.HC\0/DocUtilsProbe.HC\0"
+        "/StrUtilsProbe.HC\0/TouchProbe.HC\0"
+        "/FileBMPProbe.HC\0/ScaleIndentAllocationProbe.HC\0"
+        "/ClusterEntryProbe.HC\0/DiskCacheProbe.HC\0"
+        "/StorageLifecycleProbe.HC\0/StorageLifecycleNativeProbe.HC\0"
+        "/FileBackedRedSeaProbe.HC\0/FileBackedRedSeaWriteProbe.HC\0"
+        "/FileBackedRedSeaNativeProbe.HC\0/NestedRedSeaProbe.HC\0"
+        "/RedSeaFreeListProbe.HC\0/RedSeaISOImageProbe.HC\0"
+        "/NestedRedSeaNativeProbe.HC\0/OpticalImageProbe.HC\0"
+        "/ListUtilitiesProbe.HC\0");
     CRedSeaDirEntry optimizer_entry;
     size_t optimizer_prefix;
     if (RedSeaFileLookup(*adam_task->cur_dv, "/OptimizerAOTProbe.HC", false,
@@ -1611,12 +1622,14 @@ void BootProbe()
       BootFileProgramReport(*adam_task->cur_dv,"/Fat32ReadProbe.HC");
       if (BootFileProgramReport(*adam_task->cur_dv,"/AtaWriteProbe.HC").okay)
         BootATAByteReport(*MountedDrive('C'));
-      for (const char *source : {"/AtaWriteRejectProbe.HC", "/AtaRecoveryProbe.HC", "/Fat32WriteProbe.HC",
-                                 "/Fat32FormatProbe.HC", "/RedSeaFormatProbe.HC", "/Fat32StreamProbe.HC",
-                                 "/Fat32TreeProbe.HC", "/Fat32ClusterProbe.HC", "/DskChkProbe.HC",
-                                 "/FatSectorCacheProbe.HC", "/FatSectorCacheNativeProbe.HC",
-                                 "/Fat32ImageProbe.HC"})
-        BootFileProgramReport(*adam_task->cur_dv, source);
+      BootFileProgramsReport(*adam_task->cur_dv,
+          "/AtaWriteRejectProbe.HC\0/AtaRecoveryProbe.HC\0"
+          "/Fat32WriteProbe.HC\0/Fat32FormatProbe.HC\0"
+          "/RedSeaFormatProbe.HC\0/Fat32StreamProbe.HC\0"
+          "/Fat32TreeProbe.HC\0/Fat32ClusterProbe.HC\0"
+          "/Fat32TouchProbe.HC\0/DskChkProbe.HC\0"
+          "/FatSectorCacheProbe.HC\0/FatSectorCacheNativeProbe.HC\0"
+          "/Fat32ImageProbe.HC\0");
     }
     for (const char *source : {"/Fat32RejectProbe.HC", "/ArcProbe.HC", "/SplineProbe.HC", "/FloodFillProbe.HC",
                                "/SpriteFloodProbe.HC"})

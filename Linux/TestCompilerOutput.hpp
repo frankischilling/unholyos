@@ -554,6 +554,7 @@ constexpr CTextProbe uasm_aot_probes[]{
 
 constexpr std::string_view link_check_exceptions[]{"BadLink"};
 constexpr std::string_view file_find_exceptions[]{"FUF"};
+constexpr std::string_view touch_exceptions[]{"ScanFlag"};
 constexpr CTextProbe storage_services_probes[]{
     {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
      "Drive services ", "Drive services 7FF\n", {}, true},
@@ -584,6 +585,8 @@ constexpr CTextProbe storage_services_probes[]{
      "Doc utilities 7F\n", {}, true},
     {"str-utils", "/StrUtilsProbe.HC", "", "String utilities ", "String utilities ",
      "String utilities 7F\n", {}, true},
+    {"touch", "/TouchProbe.HC", "", "B:/TouchProbe/A.TXT", "DONE",
+     "B:/TouchProbe/A.TXT                              +R+H+C\nTouch checks FF DONE\n", touch_exceptions, true},
     {"scale-indent-allocation", "/ScaleIndentAllocationProbe.HC", "",
      "ScaleIndent allocation ", "ScaleIndent allocation ",
      "ScaleIndent allocation 1\n", {}, true, nullptr, true}};
@@ -614,7 +617,9 @@ constexpr CTextProbe task_wait_probe{
 
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",
-     "FAT32 cluster entry ", "FAT32 cluster entry 7FF\n", {}, true}};
+     "FAT32 cluster entry ", "FAT32 cluster entry 7FF\n", {}, true},
+    {"fat32-touch", "/Fat32TouchProbe.HC", "", "C:/SUB/Touch Mixed Name.TXT", "DONE",
+     "C:/SUB/Touch Mixed Name.TXT                      +R+H\nFAT32 Touch checks F DONE\n", {}, true}};
 
 constexpr CTextProbe disk_check_probe{
     "disk-check", "/DskChkProbe.HC", "", "Disk checks ", "Disk checks ",

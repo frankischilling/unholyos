@@ -2362,7 +2362,7 @@ directory with `del_dir` set is not a recursive deletion; use `DelTree`
 to reclaim the descendant extents as well.
 
 `Adam/ABlkDev/ADskA.cpp` follows `ADskA.HC` for `Copy`, `Move`, `CopyTree`,
-and `DelTree`. It traverses the actual `FilesFind` lists, preserves their
+`DelTree`, and `Touch`. It traverses the actual `FilesFind` lists, preserves their
 ordering, and builds target paths from the directory context. `CopyTree2`
 counts one for each visited directory, including the destination root, as
 the reference does despite its files-only API comment. A same-drive
@@ -2374,6 +2374,11 @@ coverage. The FAT32 probe checks masked copy, move, nested trees, deletion,
 fragmented stream growth, and reclamation across cold boots. Error paths,
 resident-cache deletion behavior, and restoring a deleted current
 directory are not yet fully matched to TempleOS.
+
+`Touch` lists the attributes of matching files by default. In edit mode it
+applies the requested file flags and writes either the supplied timestamp or
+`Now`. It uses `DirNew` with `free_old_chain` set to `FALSE` to retain the
+existing file data on RedSea and FAT32.
 
 `Adam/ABlkDev/ADskB.cpp` follows `ADskB.HC` for the public directory
 tree and file utility operations. Serialization writes a marker and

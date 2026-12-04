@@ -1,4 +1,9 @@
-#include "../../Kernel/KernelB.hpp"
+#include "ADskB.hpp"
+
+extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
+extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
+                            const uintptr_t *frame);
+extern "C" char *StrPrintFlagsCpp(char *dst,const char *list,uint64_t flags);
 
 extern "C" uint64_t CopyCpp(const char *src,const char *dst)
 {
@@ -155,4 +160,58 @@ extern "C" int64_t DelTreeCpp(const char *mask,const char *fu_flags)
   res+=DelCpp(mask,true,true,true);
   res+=DelCpp(mask,false,true,true);
   return res;
+}
+
+static bool TouchFile(const char *filename,const char *attr,const char *attr_list,
+                      uint64_t cdt,bool query)
+{
+  CDirEntry de;
+  bool found=false,okay=true;
+  if (auto *dv=Let2DrvCpp(*filename,false)) {
+    // Hold the drive through lookup and write to preserve the current extent.
+    CDiskLock lock(*dv);
+    found=FileFindCpp(filename,&de,FUF_JUST_FILES);
+    if (found && !query) {
+      uint64_t flags=de.attr;
+      okay=TryScanFlags(reinterpret_cast<uint8_t *>(&flags),
+                        reinterpret_cast<const uint8_t *>(attr_list),attr);
+      if (okay) {
+        constexpr uint8_t slash[]{'/',0};
+        auto *dir=de.full_name+2;
+        StrLastRemCpp(dir,slash,nullptr);
+        de.attr=uint16_t(flags);
+        de.datetime=DateFromBits(cdt==uint64_t(INT64_MIN) ? Now() : cdt);
+        DirNewCpp(dv,*dir ? dir : "/",&de,false);
+      }
+    }
+  }
+  const uint64_t name=reinterpret_cast<uintptr_t>(filename);
+  if (!found)
+    PrintErrCpp("File not found: \"%s\".\n",1,&name,nullptr);
+  else {
+    Free(de.full_name);
+    if (query) {
+      char buf[STR_LEN];
+      const uint64_t args[]{name,
+          reinterpret_cast<uintptr_t>(StrPrintFlagsCpp(buf,attr_list,de.attr))};
+      PrintCpp("%-48ts %s\n",2,args);
+    }
+  }
+  return okay;
+}
+
+extern "C" void TouchCpp(const char *files_find_mask,const char *attr,
+                          const char *fu_flags,uint64_t cdt)
+{
+  const auto fuf_flags=FileUtilityFlags("+f+F",fu_flags);
+  const auto *attr_list=DefineCpp("ST_FILE_ATTRS");
+  const bool query=attr && !StrCmpCpp(reinterpret_cast<const uint8_t *>(attr),
+                                     reinterpret_cast<const uint8_t *>("+?"));
+  auto *tmpde1=FilesFindCpp(files_find_mask,fuf_flags);
+  bool okay=true;
+  for (auto *tmpde=tmpde1;tmpde && okay;tmpde=tmpde->next)
+    okay=TouchFile(tmpde->full_name,attr,attr_list,cdt,query);
+  DirTreeDelCpp(tmpde1);
+  if (!okay)
+    RaiseHolyC(SCAN_FLAG_EXCEPTION);
 }
