@@ -5207,6 +5207,12 @@ outside the window or on hidden documents, title and border updates, and
 control drawing and exception propagation. The expected result is
 `Adam windows 1F F F DONE`.
 
+`AdamAutoCompleteProbe.HC` calls the four autocomplete actions through the
+Adam declarations. It checks the suffixes sent through the input filter,
+index and prefix bounds, the dictionary popup heading, and the source
+editor opened for `TaskRep`. The expected result is
+`Adam autocomplete 3F DONE`.
+
 ```sh
 make test-adam-startup
 build/Linux/TestBoot --adam-startup-reference qemu-system-x86_64 \

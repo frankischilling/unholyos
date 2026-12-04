@@ -500,8 +500,9 @@ public:
       throw std::runtime_error(error.str());
     }
     for (const auto *name : {"DocEntryDel", "DocEntryCopy", "DocInsEntry",
-                            "DocUpdateTaskDocs", "DrawCtrls", "WinCursorPosSet"})
-      Check(adam_bound.contains(name), "An Adam document or window declaration is unbound");
+                             "DocUpdateTaskDocs", "DrawCtrls", "WinCursorPosSet",
+                             "ACDFillin", "ACDDef", "ACFillIn", "ACMan"})
+      Check(adam_bound.contains(name), "An Adam native declaration is unbound");
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';

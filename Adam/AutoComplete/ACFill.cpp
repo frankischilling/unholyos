@@ -137,7 +137,7 @@ extern "C" void ACDDefsPutCpp(CDoc *doc, const char *word, int64_t num)
   Free(defs);
 }
 
-void ACDFillin(int64_t n)
+extern "C" void ACDFillin(int64_t n)
 {
   if (n < 0 || n >= acd.num_fillins)
     return;
@@ -162,13 +162,13 @@ extern "C" void ACDPopUpDefCpp(const char *word, int64_t num, CTask *parent)
   }
 }
 
-void ACDDef(int64_t n, CTask *parent)
+extern "C" void ACDDef(int64_t n, CTask *parent)
 {
   if (0 <= n && n < acd.num_fillins)
     ACDPopUpDefCpp(reinterpret_cast<char *>(acd.fillins[n]), -1, parent);
 }
 
-void ACFillIn(int64_t n)
+extern "C" void ACFillIn(int64_t n)
 {
   if (n <= 0 || n > ac.num_fillins)
     return;
@@ -179,7 +179,7 @@ void ACFillIn(int64_t n)
   }
 }
 
-void ACMan(int64_t n, CTask *parent)
+extern "C" void ACMan(int64_t n, CTask *parent)
 {
   if (n <= 0 || n > ac.num_fillins)
     return;

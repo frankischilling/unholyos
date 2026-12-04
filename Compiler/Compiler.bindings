@@ -53,6 +53,10 @@ export DocInsEntryHC DocInsEntry
 export DocUpdateTaskDocsHC DocUpdateTaskDocs
 export DrawCtrlsHC DrawCtrls
 export WinCursorPosSetHC WinCursorPosSet
+export ACDFillinHC ACDFillin
+export ACDDefHC ACDDef
+export ACFillInHC ACFillIn
+export ACManHC ACMan
 export MakeAdam __unholyos_sysv.MakeAdam
 export CtrlSliderGetHC CtrlSliderGet
 export TemplateCtrlSliderHC TemplateCtrlSlider
@@ -198,6 +202,10 @@ import native _Z11DocInsEntryR4CDocR13CDocEntryBase __unholyos_sysv.DocInsEntry
 import native DocUpdateTaskDocs __unholyos_sysv.DocUpdateTaskDocs
 import native DrawCtrlsCpp __unholyos_sysv.DrawCtrlsCpp
 import native WinCursorPosSetCpp __unholyos_sysv.WinCursorPosSetCpp
+import native ACDFillin __unholyos_sysv.ACDFillin
+import native ACDDef __unholyos_sysv.ACDDef
+import native ACFillIn __unholyos_sysv.ACFillIn
+import native ACMan __unholyos_sysv.ACMan
 import native _Z10SerialPutSPKc __unholyos_sysv.SerialPutS
 import native _Z12SerialPutHexm __unholyos_sysv.SerialPutHex
 import native SysGetStr2Cpp __unholyos_sysv.SysGetStr2Cpp

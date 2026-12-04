@@ -1,3 +1,4 @@
+#include "../Adam/AutoComplete/AutoComplete.hpp"
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Adam/God/GodExt.hpp"
 #include "../Adam/Gr/Gr.hpp"
@@ -1600,6 +1601,10 @@ bool LoadKernel(CTask &task)
       {"DocUpdateTaskDocs", reinterpret_cast<uintptr_t>(DocUpdateTaskDocs)},
       {"DrawCtrlsCpp", reinterpret_cast<uintptr_t>(DrawCtrlsCpp)},
       {"WinCursorPosSetCpp", reinterpret_cast<uintptr_t>(WinCursorPosSetCpp)},
+      {"ACDFillin", reinterpret_cast<uintptr_t>(ACDFillin)},
+      {"ACDDef", reinterpret_cast<uintptr_t>(ACDDef)},
+      {"ACFillIn", reinterpret_cast<uintptr_t>(ACFillIn)},
+      {"ACMan", reinterpret_cast<uintptr_t>(ACMan)},
       {"SerialPutS", reinterpret_cast<uintptr_t>(SerialPutS)},
       {"SerialPutHex", reinterpret_cast<uintptr_t>(SerialPutHex)},
       {"SysGetStr2Cpp", reinterpret_cast<uintptr_t>(SysGetStr2Cpp)},
