@@ -384,7 +384,11 @@ constexpr CTextProbe adam_startup_probes[]{
     {"adam-text-base","/AdamTextBaseProbe.HC","","Adam text base "," DONE",
      "Adam text base 7F DONE\n",{},true},
     {"adam-gr-asm","/AdamGrAsmProbe.HC","","Adam graphics assembly "," DONE",
-     "Adam graphics assembly 3F DONE\n",{},true}};
+     "Adam graphics assembly 3F DONE\n",{},true},
+    {"adam-palette","/AdamPaletteProbe.HC","","Adam palette "," DONE",
+     "Adam palette 3F DONE\n",{},true},
+    {"adam-palette-aot","/AdamPaletteAOTProbe.HC","","Adam palette module "," DONE",
+     "Adam palette module 1 DONE\n",{},true,nullptr,true}};
 
 constexpr CTextProbe doc_tree_probes[]{
     {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",

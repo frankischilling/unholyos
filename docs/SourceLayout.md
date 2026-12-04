@@ -939,14 +939,17 @@ successfully. The reference deletes the inputs while building the batch.
 ## VGA palette
 
 `Adam/Gr/GrPalette.cpp` follows `GrPalette.HC` for attribute-controller
-identity mapping and the 16-color standard and grayscale palettes.
-Color writes use the upper six bits of each component. Reads expand those
-bits back to the reference 16-bit range. `CBGR48` preserves the blue,
-green, red, and padding words and crosses the HolyC call boundary in one
-64-bit argument slot or return register.
+identity mapping and DAC reads and writes. Color writes use the upper six
+bits of each component. Reads expand those bits to the reference 16-bit
+range. `CBGR48` preserves the blue, green, red, and padding words and
+crosses the HolyC call boundary in one 64-bit argument slot or return register.
 
-`GrInit2` runs the palette setup during the bootstrap. The reference
-calls it when loading the Adam graphics stack and installs `fp_set_std_palette`.
+The original `GrPalette.HC` owns the standard, grayscale, and rainbow
+arrays and defines `ST_RAINBOW_10` during Adam startup. `GrInit2` uses the
+source-owned standard palette and installs the original `PaletteSetStd`
+entry in `fp_set_std_palette`. Native device contexts copy and compare the
+same standard palette array when they reset, save, and load. AOT modules
+resolve the three arrays by name through Adam's namespace at load time.
 `Kernel/KTask.HC::TaskEnd` calls that hook when the focused task exits.
 UnholyOS exposes the same slot and restores the palette after it clears focus.
 `TaskEnd` requests a full VGA cache refresh for a task that exits in raw mode,
@@ -2872,10 +2875,9 @@ reference's APIC and CPU-array initialization in `Core0Init`.
 
 The system lists therefore precede compiler loading, while
 `Compiler/CInit.cpp::CmpLoadDefines` supplies its fourteen lists when the
-module entry starts. Adam's `ST_RAINBOW_10` and `DD_OS_NAME_VERSION`
-definitions remain in their reference subsystems and initialize later.
-`GrPaletteInit` retains its existing position after successful compiler
-initialization.
+module entry starts. Adam registers `DD_OS_NAME_VERSION` in the native
+document setup and runs the original `ST_RAINBOW_10` definition with the
+palette source.
 
 The ten system lists use 50 native allocations totaling 4,296 bytes with
 the existing null-frame `AD:0x0` source links. That convention differs
@@ -3690,7 +3692,7 @@ graphical Kill links and the complete original Adam startup remain pending.
 
 `Adam/MakeAdam.cpp` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
 `AMem.HC` and `TaskRep.HC`, then the original `AMathODE.HC` and the first
-six includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
+seven includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
 are created. It owns their JIT
 functions and typed symbols in Adam's heaps. The shared compiler class
 table is chained above the kernel export table, preserving the raw
@@ -3730,8 +3732,9 @@ four-plane packing, window coverage, and foreground glyph routines during
 Adam startup. The five `_extern` declarations bind to labels in its retained
 machine code. Guest calls use the original HolyC stack conventions. The
 native renderer uses `Gr/GrAsm.asm` and `Gr/GrScrn.cpp` for its optimized
-packing and batched VGA writes. The next include in `MakeGr.HC` is
-`Gr/GrPalette.HC`.
+packing and batched VGA writes. `Gr/GrPalette.HC` follows it and publishes
+the source-owned arrays and DAC routines. The next include in `MakeGr.HC`
+is `Gr/GrDC.HC`.
 
 `Compiler/CMisc.cpp` implements `Option` and `GetOption` on the active
 compiler context. `OPTf_NO_REG_VAR` disables automatic local-register

@@ -358,9 +358,6 @@ import data cnts cnts
 import data drv_text_attr drv_text_attr
 import data god god
 import data gr gr
-import data gr_palette_gray gr_palette_gray
-import data gr_palette_std gr_palette_std
-import data gr_rainbow_10 gr_rainbow_10
 import data kbd kbd
 import data local_time_offset local_time_offset
 import data mp_cnt mp_cnt

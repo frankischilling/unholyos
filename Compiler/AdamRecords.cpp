@@ -377,7 +377,7 @@ static bool CmpMouseData(CHashTable *table)
          CmpKernelGlobal(table, "ms_grid", grid, &ms_grid);
 }
 
-static bool CmpPaletteData(CHashTable *table)
+static bool CmpPaletteClass(CHashTable *table)
 {
   auto *cls = CmpKernelClass(table, "CBGR48", sizeof(CBGR48));
   if (!cls)
@@ -402,12 +402,7 @@ static bool CmpPaletteData(CHashTable *table)
       return false;
     }
   }
-  return CmpKernelGlobal(table, "gr_palette_std", cls, gr_palette_std,
-                         COLORS_NUM) &&
-         CmpKernelGlobal(table, "gr_palette_gray", cls, gr_palette_gray,
-                         COLORS_NUM) &&
-         CmpKernelGlobal(table, "gr_rainbow_10", FindType("U8", table),
-                         gr_rainbow_10, 10);
+  return true;
 }
 
 static bool CmpBMPRecords(CHashTable *table)
@@ -1442,7 +1437,7 @@ bool CmpAdamRecords(CHashTable *table, CHashClass *task)
 {
   return CmpACData(table, task) &&
          CmpTextData(table) &&
-         CmpMouseData(table) && CmpPaletteData(table) && CmpDCData(table) &&
+         CmpMouseData(table) && CmpPaletteClass(table) && CmpDCData(table) &&
          CmpBMPRecords(table) &&
          CmpSpriteData(table) && CmpScrnCastData(table) && CmpMusicData(table) &&
          CmpSndWaveCtrlData(table) && CmpSoundEffectFrameData(table) && CmpGodData(table) &&

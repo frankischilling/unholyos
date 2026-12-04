@@ -10,10 +10,6 @@
 
 bool StartOS()
 {
-  if (!GrPaletteInit()) {
-    SerialPutS("UnholyOS: Could not register color names\r\n");
-    return false;
-  }
   if (!MakeDoc()) {
     SerialPutS("UnholyOS: Could not register document definitions\r\n");
     return false;
