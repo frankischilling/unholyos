@@ -1,5 +1,5 @@
 #include "DolDoc.hpp"
-#include "../Gr/GrExt.hpp"
+#include "../Gr/GrGlbls.hpp"
 
 constexpr int HEX_ADDRESS_COLS=9;
 static constexpr char hex_digits[]="0123456789ABCDEF";
@@ -53,32 +53,44 @@ static void DocHexDrawRow(CTask *task,const CDocEntry &entry,int64_t x,int64_t y
                           int64_t start,int64_t width,int64_t count,uint32_t attr,
                           bool border)
 {
-  const int64_t left=-int64_t(border)-x-(task->scroll_x>>3);
-  const int64_t right=task->win_width-1+border-x-(task->scroll_x>>3);
-  if (right<0 || left>=HEX_ADDRESS_COLS+width*3+count)
+  // Clip once using the same window, border and screen bounds as TextChar.
+  x+=task->win_left+(task->scroll_x>>3);
+  y+=task->win_top+(task->scroll_y>>3);
+  if (y<task->win_top-border || y>task->win_bottom+border ||
+      y<0 || y>=TEXT_ROWS)
     return;
-  const auto buf=HexAddress(entry);
-  const int64_t readable=HexExternal(entry)?entry.len:sizeof(entry.data);
+  const auto left=HexClamp(task->win_left-border,0,TEXT_COLS)-x;
+  const auto right=HexClamp(task->win_right+border,-1,TEXT_COLS-1)-x;
+  const auto ascii_x=HEX_ADDRESS_COLS+width*3;
+  if (left>right || right<0 || left>=ascii_x+count)
+    return;
+  auto *row=gr.text_base+y*TEXT_COLS;
+  const bool external=HexExternal(entry);
+  const int64_t readable=external?entry.len:sizeof(entry.data);
+  const auto *buf=external?static_cast<const uint8_t *>(entry.data):
+                           reinterpret_cast<const uint8_t *>(&entry.data);
   auto read=[&](int64_t i) {
-    uint8_t ch=0;
-    if (i<readable)
-      MemCpy(&ch,reinterpret_cast<const void *>(buf+i),1);
-    return ch;
+    return i<readable?buf[i]:0;
   };
   auto put=[&](int64_t col,uint8_t ch) {
-    TextCharCpp(task,border,x+col,y,attr|ch);
+    row[x+col]=attr|ch;
   };
-  const uint32_t address=(entry.base.de_flags&DOCEF_ZERO_BASED)?start:buf+start;
+  const uint32_t address=(entry.base.de_flags&DOCEF_ZERO_BASED)?
+      start:reinterpret_cast<uintptr_t>(buf)+start;
   for (int64_t col=HexClamp(left,0,HEX_ADDRESS_COLS);col<HEX_ADDRESS_COLS && col<=right;col++)
     put(col,col==HEX_ADDRESS_COLS-1?' ':hex_digits[(address>>((7-col)*4))&15]);
-  const auto first_hex=HexClamp((left-HEX_ADDRESS_COLS)/3,0,count);
-  const auto end_hex=HexClamp((right-HEX_ADDRESS_COLS)/3+1,0,count);
-  for (auto i=first_hex;i<end_hex;i++) {
-    const auto ch=read(start+i);
-    put(HEX_ADDRESS_COLS+i*3,hex_digits[ch>>4]);
-    put(HEX_ADDRESS_COLS+i*3+1,hex_digits[ch&15]);
+  if (right>=HEX_ADDRESS_COLS) {
+    const auto first=HexClamp((left-HEX_ADDRESS_COLS)/3,0,count);
+    const auto end=HexClamp((right-HEX_ADDRESS_COLS)/3+1,0,count);
+    for (auto i=first;i<end;i++) {
+      const auto ch=read(start+i);
+      const auto col=HEX_ADDRESS_COLS+i*3;
+      if (col>=left)
+        put(col,hex_digits[ch>>4]);
+      if (col+1>=left && col+1<=right)
+        put(col+1,hex_digits[ch&15]);
+    }
   }
-  const auto ascii_x=HEX_ADDRESS_COLS+width*3;
   const auto first_ascii=HexClamp(left-ascii_x,0,count);
   const auto end_ascii=HexClamp(right-ascii_x+1,0,count);
   for (auto i=first_ascii;i<end_ascii;i++) {
