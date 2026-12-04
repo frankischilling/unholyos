@@ -361,6 +361,12 @@ constexpr CTextProbe adam_task_aot_probes[]{
 constexpr CTextProbe endian_probes[]{
     {"endian", "/EndianProbe.HC", "", "Endian ", " DONE", "Endian F DONE\n", {}, true}};
 
+constexpr CTextProbe gr_math_default_probes[]{
+    {"gr-math-defaults","/GrMathDefaultProbe.HC","","GrMath defaults "," DONE",
+     "GrMath defaults 80 401921FB60000000 401921FB54442D18 DONE\n",{},true},
+    {"gr-math-aot","/GrMathAOTProbe.HC","","GrMath module "," DONE",
+     "GrMath module 1 DONE\n",{},true,nullptr,true}};
+
 constexpr CTextProbe adam_startup_probes[]{
     {"adam-startup","/AdamStartupProbe.HC","","Adam startup ","Adam startup ",
      "Adam startup 3FF\n",{},true},
@@ -395,7 +401,9 @@ constexpr CTextProbe adam_startup_probes[]{
     {"adam-dc-aot","/AdamDCAOTProbe.HC","","Adam device context module "," DONE",
      "Adam device context module 1 DONE\n",{},true,nullptr,true},
     {"adam-gr-init","/AdamGrInitProbe.HC","","Adam graphics init "," DONE",
-     "Adam graphics init 3F DONE\n",{},true}};
+     "Adam graphics init 3F DONE\n",{},true},
+    gr_math_default_probes[0],
+    gr_math_default_probes[1]};
 
 constexpr CTextProbe doc_tree_probes[]{
     {"doc-tree","/DocTreeProbe.HC","","Tree disk ","Doc tree ",

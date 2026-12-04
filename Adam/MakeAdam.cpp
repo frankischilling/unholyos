@@ -61,20 +61,36 @@ static bool AdamGrBind(CHashTable *table, CHeapCtrl *heap)
   return true;
 }
 
-static bool AdamPaletteGlobals(CHashTable *source, CHashTable *aot)
+struct CAdamGraphicsArray
 {
-  static constexpr struct {
-    const char *name, *type;
-    int64_t count;
-  } arrays[]{
-      {"gr_rainbow_10", "U8", 10},
-      {"gr_palette_std", "CBGR48", COLORS_NUM},
-      {"gr_palette_gray", "CBGR48", COLORS_NUM},
-  };
+  const char *name,*type;
+  int64_t count;
+};
+
+static constexpr CAdamGraphicsArray adam_palette_arrays[]{
+    {"gr_rainbow_10","U8",10},
+    {"gr_palette_std","CBGR48",COLORS_NUM},
+    {"gr_palette_gray","CBGR48",COLORS_NUM},
+};
+
+static constexpr CAdamGraphicsArray adam_math_arrays[]{
+    {"gr_x_offsets","I64",8}, {"gr_y_offsets","I64",8},
+    {"gr_x_offsets2","I64",4}, {"gr_y_offsets2","I64",4},
+};
+
+static const CHashGlblVar *AdamGraphicsGlobal(CHashTable *table,const char *name)
+{
+  return reinterpret_cast<const CHashGlblVar *>(
+      HashSingleTableFind(name,table,HTT_GLBL_VAR));
+}
+
+template<size_t Count>
+static bool AdamGraphicsArrays(CHashTable *source,CHashTable *aot,
+                              const CAdamGraphicsArray (&arrays)[Count])
+{
   for (const auto &array : arrays) {
     auto *cls=FindType(array.type,source);
-    auto *var=reinterpret_cast<const CHashGlblVar *>(
-        HashSingleTableFind(array.name,source,HTT_GLBL_VAR));
+    auto *var=AdamGraphicsGlobal(source,array.name);
     if (!cls || !var || !var->data_addr || var->var_class!=cls || var->flags!=GVF_ARRAY ||
         var->size!=cls->size*array.count || !var->dim.next ||
         var->dim.next->cnt!=array.count || var->dim.next->next)
@@ -112,7 +128,8 @@ bool AdamGraphicsAOTHeaders(CHashTable *table)
     if (!define || !CmpDefine(table, name, define->data))
       return false;
   }
-  return AdamPaletteGlobals(adam_source_table, table);
+  return AdamGraphicsArrays(adam_source_table,table,adam_palette_arrays) &&
+         AdamGraphicsArrays(adam_source_table,table,adam_math_arrays);
 }
 
 static bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags=0)
@@ -199,7 +216,7 @@ bool MakeAdam()
   auto *rainbow=reinterpret_cast<const CHashDefineStr *>(
       HashSingleTableFind("ST_RAINBOW_10",table,HTT_DEFINE_STR));
   if (!rainbow || rainbow->cnt!=10 || !rainbow->data || !rainbow->sub_idx ||
-      !AdamPaletteGlobals(table,nullptr))
+      !AdamGraphicsArrays(table,nullptr,adam_palette_arrays))
     return fail(palette_source);
 
   auto *factor = reinterpret_cast<CHashGlblVar *>(
@@ -209,9 +226,17 @@ bool MakeAdam()
     return fail(ode_source);
   // Compile the entire file before its GrInit2 entry changes the shared gr.
   constexpr const char *graphics_init="/Adam/Gr/GrInitB.HC";
-  if (!AdamSourceLoad(graphics_init,&retained_code,CCF_JUST_LOAD) ||
-      !GrInitStart(table))
+  if (!AdamSourceLoad(graphics_init,&retained_code,CCF_JUST_LOAD))
     return fail(graphics_init);
+  constexpr const char *graphics_math="/Adam/Gr/GrMath.HC";
+  if (!AdamSourceLoad(graphics_math,&retained_code) ||
+      !AdamGraphicsArrays(table,nullptr,adam_math_arrays))
+    return fail(graphics_math);
+  if (!GrInitStart(table))
+    return fail(graphics_init);
+  gr_point_offsets={
+      reinterpret_cast<const int64_t *>(AdamGraphicsGlobal(table,"gr_x_offsets")->data_addr),
+      reinterpret_cast<const int64_t *>(AdamGraphicsGlobal(table,"gr_y_offsets")->data_addr)};
   // The native window manager smooths the budget in Adam's HolyC storage.
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);
 

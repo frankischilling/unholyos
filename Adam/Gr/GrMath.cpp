@@ -2,6 +2,8 @@
 #include "GrExt.hpp"
 #include "GrGlbls.hpp"
 
+CGrPointOffsets gr_point_offsets;
+
 template<class Plot>
 static bool LineWalk(int64_t x1, int64_t y1, int64_t z1, int64_t x2, int64_t y2,
                      int64_t z2, Plot plot, int64_t step, int64_t start)

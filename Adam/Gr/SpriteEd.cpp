@@ -1,4 +1,5 @@
 #include "SpriteEd.hpp"
+#include "GrGlbls.hpp"
 #include "../DolDoc/DolDoc.hpp"
 #include "../../Kernel/KernelB.hpp"
 
@@ -465,8 +466,6 @@ bool SpritePolyPtPlot(CDC *aux, int64_t x, int64_t y, int64_t)
 
 static CSprite *SpriteTransformPolyPt(const int64_t *r, CSprite *tmpg)
 {
-  constexpr int8_t gr_x_offsets[]{-1, 0, 1, -1, 1, -1, 0, 1},
-      gr_y_offsets[]{-1, -1, -1, 0, 0, 1, 1, 1};
   const auto &kernel = *SpriteEditorImports();
   CSprite head2;
   head2.next = head2.last = &head2;
@@ -483,8 +482,8 @@ static CSprite *SpriteTransformPolyPt(const int64_t *r, CSprite *tmpg)
     if (shift > 5)
       bits |= unsigned(ptr[(i >> 3) + 1]) << (8 - shift);
     const auto j = bits & 7;
-    x1 += gr_x_offsets[j];
-    y1 += gr_y_offsets[j];
+    x1 += gr_point_offsets.x[j];
+    y1 += gr_point_offsets.y[j];
     const auto p = SpriteTransformXYZ(r, x1, y1);
     if (!kernel.Line(&aux, uint64_t(last.x) - start.x,
                      uint64_t(last.y) - start.y, 0, uint64_t(p.x) - start.x,

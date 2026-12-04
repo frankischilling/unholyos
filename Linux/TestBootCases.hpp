@@ -301,6 +301,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--rotate-tank")
       VerifyHostModuleMedia(media,"Demo/Graphics/RotateTank.HC","RotateTank.HC",
                             "Demo/Graphics");
+    if (mode == "--common-ancestor")
+      VerifyHostModuleMedia(media,"Demo/Graphics/CommonAncestor.HC","CommonAncestor.HC",
+                            "Demo/Graphics");
     if (mode == "--speedline-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Speedline.HC","Speedline.HC",
                             "Demo/Graphics");
@@ -369,6 +372,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--shadow-demo") || mode.starts_with("--char-animation") ||
         mode.starts_with("--font-editor") ||
         mode.starts_with("--sprite-plot-3d") || mode.starts_with("--rotate-tank") ||
+        mode.starts_with("--common-ancestor") ||
         mode.starts_with("--speedline-demo") ||
         mode.starts_with("--wait-cursor") || mode.starts_with("--pick-demo") ||
         mode.starts_with("--pick-3d") || mode.starts_with("--light-table") ||
@@ -408,6 +412,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifySpritePlot3D(test);
       else if (mode.starts_with("--rotate-tank"))
         VerifyRotateTank(test);
+      else if (mode.starts_with("--common-ancestor"))
+        VerifyCommonAncestor(test);
       else if (mode.starts_with("--speedline-demo"))
         VerifySpeedlineDemo(test);
       else if (mode.starts_with("--wait-cursor"))

@@ -772,12 +772,17 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
                              SEMA_REFRESH_IN_PROGRESS * sizeof(CSema);
   auto sample_outside_refresh = [&](const auto &read) {
     for (unsigned i = 0; i < 80; ++i) {
-      vm.Command(R"({"execute":"stop"})");
-      const bool refreshing = ReadPhysical<1>(vm, refresh_flags)[0] & 1;
-      const auto sample = read();
-      vm.Command(R"({"execute":"cont"})");
-      if (!refreshing)
-        return sample;
+      // Leave the vCPU running until an idle interval appears. Recheck the
+      // semaphore after stopping before reading values DrawCtrls may change.
+      if (!(ReadPhysical<1>(vm, refresh_flags)[0] & 1)) {
+        vm.Command(R"({"execute":"stop"})");
+        if (!(ReadPhysical<1>(vm, refresh_flags)[0] & 1)) {
+          const auto sample = read();
+          vm.Command(R"({"execute":"cont"})");
+          return sample;
+        }
+        vm.Command(R"({"execute":"cont"})");
+      }
       std::this_thread::sleep_for(10ms);
     }
     throw std::runtime_error("Could not sample the window outside a refresh");

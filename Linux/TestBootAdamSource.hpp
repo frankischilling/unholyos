@@ -94,10 +94,11 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 102, "Missing original Adam startup functions");
+    Check(sources.size() == 129, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
-              palette_arrays.size() == 3 && transform_help && gr_files_help &&
-              startup_defines.size() == 20 + ode_defines.size() + sprite_defines.size(),
+              palette_arrays.size() == 3 && math_arrays.size() == 4 &&
+              transform_help && gr_files_help &&
+              startup_defines.size() == 26 + ode_defines.size() + sprite_defines.size(),
           "Missing Adam startup data or defines");
     Check(sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
               sprite_list_callers.size() == 2 &&
@@ -154,7 +155,7 @@ private:
       "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
   std::set<uint64_t> sprite_list_callers;
   std::pair<uint64_t, uint64_t> sprite_init{};
-  std::set<std::string> palette_arrays;
+  std::set<std::string> palette_arrays,math_arrays;
   uint64_t rainbow_caller = 0;
   bool rainbow_init = false;
   bool ode_factor = false, ode_help = false;
@@ -391,7 +392,19 @@ private:
         {"DCSave", "Gr/GrDC"}, {"DCLoad", "Gr/GrDC"}, {"GRWrite", "Gr/GrDC"},
         {"GRRead", "Gr/GrDC"}, {"DocGR", "Gr/GrDC"}, {"DCScrnCapture", "Gr/GrDC"},
         {"GrSetUpTables", "Gr/GrInitB"}, {"WinZBufFill", "Gr/GrInitB"},
-        {"WinZBufUpdate", "Gr/GrInitB"}, {"GrInit2", "Gr/GrInitB"}};
+        {"WinZBufUpdate", "Gr/GrInitB"}, {"GrInit2", "Gr/GrInitB"},
+        {"Line", "Gr/GrMath"}, {"Mat4x4MulMat4x4Equ", "Gr/GrMath"},
+        {"Mat4x4MulMat4x4New", "Gr/GrMath"}, {"Mat4x4Equ", "Gr/GrMath"},
+        {"Mat4x4New", "Gr/GrMath"}, {"Mat4x4RotX", "Gr/GrMath"},
+        {"Mat4x4RotY", "Gr/GrMath"}, {"Mat4x4RotZ", "Gr/GrMath"},
+        {"Mat4x4Scale", "Gr/GrMath"}, {"DCThickScale", "Gr/GrMath"},
+        {"Mat4x4TranslationEqu", "Gr/GrMath"}, {"Mat4x4TranslationAdd", "Gr/GrMath"},
+        {"DCSymmetrySet", "Gr/GrMath"}, {"DCSymmetry3Set", "Gr/GrMath"},
+        {"DCReflect", "Gr/GrMath"}, {"Circle", "Gr/GrMath"}, {"Ellipse", "Gr/GrMath"},
+        {"RegPoly", "Gr/GrMath"}, {"D3I32Dist", "Gr/GrMath"}, {"D3I32DistSqr", "Gr/GrMath"},
+        {"D3I32Norm", "Gr/GrMath"}, {"D3I32NormSqr", "Gr/GrMath"},
+        {"Bezier2", "Gr/GrMath"}, {"Bezier3", "Gr/GrMath"}, {"BSpline2", "Gr/GrMath"},
+        {"BSpline3", "Gr/GrMath"}, {"ClipLine", "Gr/GrMath"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
@@ -478,6 +491,16 @@ private:
         {"TEXT_ROWS", std::to_string(TEXT_ROWS)}, {"TEXT_COLS", std::to_string(TEXT_COLS)}};
     static const std::map<std::string, std::string_view> gr_defines{
         {"SPHT_ELEM_CODE", "1"}, {"GR_PEN_BRUSHES_NUM", "64"}, {"GR_SCRN_ZOOM_MAX", "8"}};
+    static const std::map<std::string, std::string_view> math_defines{
+        {"GR_SCALE1_BITS", "24"}, {"GR_SCALE2_BITS", "8"}, {"CC_LEFT", "1"},
+        {"CC_RIGHT", "2"}, {"CC_TOP", "4"}, {"CC_BOTTOM", "8"}};
+    if (auto it=math_defines.find(name); it!=math_defines.end()) {
+      Check(uint32_t(def[2])==HTT_DEFINE_STR && value==it->second &&
+                def[10]==UINT64_MAX && !def[9] &&
+                link.find("/Adam/Gr/GrMath.HC,")!=std::string::npos,
+            ("Invalid original graphics math define " + name).c_str());
+      return;
+    }
     if (name == "GR_SCALE" || name == "GR_FILE_MAX") {
       Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX && !def[9] &&
                 link.starts_with("FL:") && link.find("/Adam/Gr/GrDC.HC,") != std::string::npos &&
@@ -651,6 +674,17 @@ private:
                         Read<3>(var[12])[1] == uint64_t(count) && palette_arrays.insert(name).second,
                     "Invalid original palette global");
               Allocation(data, 1, size);
+            } else if (name == "gr_x_offsets" || name == "gr_y_offsets" ||
+                       name == "gr_x_offsets2" || name == "gr_y_offsets2") {
+              const auto link=ReadGuestName(vm,var[3]);
+              const uint64_t count=name.ends_with('2')?4:8;
+              Check(link.starts_with("FL:") &&
+                        link.find("/Adam/Gr/GrMath.HC,")!=std::string::npos &&
+                        uint32_t(var[2])==(HTT_GLBL_VAR|HTF_PUBLIC) &&
+                        var[8]==count*sizeof(uint64_t) && var[9]==GVF_ARRAY && !var[6] &&
+                        var[12] && Read<3>(var[12])[1]==count && math_arrays.insert(name).second,
+                    "Invalid original graphics offsets");
+              Allocation(data,1,var[8]);
             } else if (name == "ode_alloced_factor") {
               const auto link = ReadGuestName(vm, var[3]);
               Check(!ode_factor && var[8] == sizeof(double) && !var[9] &&

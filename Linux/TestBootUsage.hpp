@@ -198,6 +198,7 @@ static void PrintBootUsage(const char *program)
             << " --mass-spring[-reference] qemu image.iso capture-dir\n"
             << " --gr-models[-reference] qemu image.iso capture-dir\n"
             << " --pan-text[-reference] qemu image.iso capture-dir\n"
+            << " --common-ancestor[-reference] qemu image.iso capture-dir\n"
             << " --text-foreground[-reference] qemu image.iso capture-dir\n"
             << " --zoom-planes[-reference] qemu image.iso capture-dir\n"
             << " --palette-demo[-reference] qemu image.iso capture-dir\n"

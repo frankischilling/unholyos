@@ -1,4 +1,5 @@
 #include "SpriteBitMap.hpp"
+#include "GrGlbls.hpp"
 #include "../DolDoc/DolDoc.hpp"
 #include "../Menu.hpp"
 
@@ -186,8 +187,6 @@ tr_done:
 static void GrBitMapEdOutline(CDC *img, int64_t width, uint32_t color,
                               uint32_t bkcolor, bool etch)
 {
-  constexpr int8_t xs[]{-1, 0, 1, -1, 1, -1, 0, 1};
-  constexpr int8_t ys[]{-1, -1, -1, 0, 0, 1, 1, 1};
   const auto old_color = img->color;
   img->color = std::bit_cast<CColorROPU32>(etch ? bkcolor : color);
   while (width-- > 0) {
@@ -199,7 +198,7 @@ static void GrBitMapEdOutline(CDC *img, int64_t width, uint32_t color,
       for (int64_t x = 0; x < img->width; ++x)
         if ((SpriteGrPeek(src, x, y) == bkcolor) != etch)
           for (unsigned i = 0; i < 8; ++i) {
-            const auto c = SpriteGrPeek(src, x + xs[i], y + ys[i]);
+            const auto c=SpriteGrPeek(src,x+gr_point_offsets.x[i],y+gr_point_offsets.y[i]);
             if ((c >= 0 && c != bkcolor) != etch) {
               SpriteGrPlot(img, x, y);
               break;

@@ -6,8 +6,6 @@
 static void SpritePolyPt(CDC &dc, uint64_t x, uint64_t y, uint64_t z,
                          const CSpriteNumPtU8s &elem, const uint8_t *points)
 {
-  constexpr int8_t gr_x_offsets[]{-1, 0, 1, -1, 1, -1, 0, 1},
-      gr_y_offsets[]{-1, -1, -1, 0, 0, 1, 1, 1};
   x += elem.x;
   y += elem.y;
   GrPlot3Cpp(&dc, x, y, z);
@@ -16,8 +14,8 @@ static void SpritePolyPt(CDC &dc, uint64_t x, uint64_t y, uint64_t z,
     if (i % 8 > 5)
       bits |= uint16_t(points[i / 8 + 1]) << 8;
     auto j = (bits >> (i % 8)) & 7;
-    x += gr_x_offsets[j];
-    y += gr_y_offsets[j];
+    x += gr_point_offsets.x[j];
+    y += gr_point_offsets.y[j];
     GrPlot3Cpp(&dc, x, y, z);
   }
 }
