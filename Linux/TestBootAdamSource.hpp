@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Adam/Gr/Gr.hpp"
+#include "../Adam/Gr/SpriteMesh.hpp"
 
 // Count the persistent compiler graph from actual allocation headers rather
 // than using the guest's reported startup delta as the expected total.
@@ -34,6 +34,14 @@ public:
     for (std::sregex_iterator it(sprites.begin(), sprites.end(), sprite_define), end;
          it != end; ++it)
       sprite_defines.emplace((*it)[1].str(), (*it)[2].str());
+    const auto mesh = ReadText("Adam/Gr/SpriteMesh.HC");
+    for (std::sregex_iterator it(mesh.begin(), mesh.end(), sprite_define), end;
+         it != end; ++it)
+      mesh_defines.emplace((*it)[1].str(), (*it)[2].str());
+    const std::regex mesh_function(R"((?:^|\n)\w+[ \t*]+(\w+)\()");
+    for (std::sregex_iterator it(mesh.begin(), mesh.end(), mesh_function), end;
+         it != end; ++it)
+      mesh_functions.insert((*it)[1].str());
     VerifyTable(table, classes, false);
     VerifyTable(classes, kernel, true);
     Check(gr_data == graphics && gr_class && gr_class == gr_type,
@@ -104,11 +112,15 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 227, "Missing original Adam startup functions");
+    Check(mesh_functions.size() == 44 && sources.size() == 227 + mesh_functions.size(),
+          "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help && sprite_help && sprite_arrays.size() == 2 &&
-              startup_defines.size() == 28 + ode_defines.size() + sprite_defines.size(),
+              mesh_classes.size() == 3 && mesh_clipboards.size() == 2 &&
+              mesh_defines.size() == 9 &&
+              startup_defines.size() == 28 + ode_defines.size() + sprite_defines.size() +
+                                        mesh_defines.size(),
           "Missing Adam startup data or defines");
     Check(flood_ray_class && sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
               sprite_list_callers.size() == 2 &&
@@ -141,6 +153,8 @@ private:
   std::array<uint64_t, 2> used{};
   std::map<std::string, std::string> ode_defines;
   std::map<std::string, std::string> sprite_defines;
+  std::map<std::string, std::string> mesh_defines;
+  std::set<std::string> mesh_functions, mesh_classes, mesh_clipboards;
   uint64_t gr_class = 0, gr_type = 0, gr_data = 0;
   using AsmAlias = std::pair<const char *, const char *>;
   static constexpr AsmAlias text_aliases[]{
@@ -471,36 +485,41 @@ private:
         {"SpriteExtents", "Gr/GrSpritePlot"}, {"Sprite2DC", "Gr/GrSpritePlot"},
         {"SpriteInterpolate", "Gr/GrSpritePlot"}, {"DocSprite", "Gr/GrSpritePlot"},
         {"Sprite", "Gr/GrSpritePlot"}};
-    auto it = expected.find(name);
-    Check(it != expected.end() && sources.insert(name).second,
+    const auto it = expected.find(name);
+    const bool mesh = mesh_functions.contains(name);
+    Check((mesh || it != expected.end()) && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
+    const auto source = mesh ? std::string_view("Gr/SpriteMesh") : it->second;
     const auto link = ReadGuestName(vm, fun[3]);
-    bool is_public = name != "TaskRepTask" && name != "GrInit1" &&
+    bool is_public = !mesh && name != "TaskRepTask" && name != "GrInit1" &&
         name != "GrPaletteIndicesSet" &&
-        (it->second != "Gr/GrInitB" || name == "WinZBufUpdate") &&
-        (it->second != "Gr/GrScrn" || name == "GrScaleZoom") &&
-        (it->second != "Training" || name == "KeyMap" || name == "TipOfDay");
-    if (it->second == "AMathODE")
+        (source != "Gr/GrInitB" || name == "WinZBufUpdate") &&
+        (source != "Gr/GrScrn" || name == "GrScaleZoom") &&
+        (source != "Training" || name == "KeyMap" || name == "TipOfDay");
+    if (source == "AMathODE")
       is_public = name == "ODENew" || name == "ODEPause" || name == "ODEDel" ||
           name == "ODESize" || name == "ODERenum" || name == "MassFind" ||
           name == "SpringFind" || name == "MassOrSpringFind" ||
           name == "MassFindNum" || name == "ODERstInactive";
-    if (it->second == "Gr/GrBitMap")
+    if (source == "Gr/GrBitMap")
       is_public = !name.starts_with("GrBitMap") && !name.starts_with("GrRayLen") &&
           name != "GrPutS" && name != "GrVPutS";
-    if (it->second == "Gr/GrPrimatives")
+    if (source == "Gr/GrPrimatives")
       is_public = name != "DCClipLine" && name != "GrPlot1" &&
           name != "GrFloodFillRay" && name != "GrFillSemiCircle" &&
           !name.starts_with("GrLinePlot") && name != "GrLineFat3";
-    if (it->second == "Gr/SpriteNew")
+    if (source == "Gr/SpriteNew")
       is_public = name == "SpriteSize" || name == "DC2Sprite" || name == "SpriteElem2Summary";
-    if (it->second == "Gr/GrSpritePlot") {
+    if (source == "Gr/GrSpritePlot") {
       const auto index = name == "DocSprite" || name == "Sprite" ?
           "Graphics/Sprite;DolDoc/Output;StdOut/DolDoc" : "Graphics/Sprite;Sprites";
       Check(fun[4] && ReadGuestName(vm, fun[4]) == index, "Invalid sprite renderer help index");
     }
+    if (mesh)
+      Check(fun[4] && ReadGuestName(vm, fun[4]) == "Graphics/Mesh",
+            "Invalid mesh editor help index");
     Check(link.starts_with("FL:") &&
-              link.find("/Adam/" + std::string(it->second) + ".HC,") !=
+              link.find("/Adam/" + std::string(source) + ".HC,") !=
                   std::string::npos &&
               !(uint16_t(fun[10] >> 48) & 0x3001) &&
               bool(fun[2] & 0x01000000) == is_public,
@@ -646,6 +665,14 @@ private:
             ("Invalid sprite define " + name).c_str());
       return;
     }
+    if (auto it = mesh_defines.find(name); it != mesh_defines.end()) {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
+                !def[9] && idx == "Graphics/Mesh" && link.starts_with("FL:") &&
+                link.find("/Adam/Gr/SpriteMesh.HC,") != std::string::npos &&
+                value == it->second,
+            ("Invalid mesh editor define " + name).c_str());
+      return;
+    }
     if (name == "ST_BIBLE_LINES") {
       Check(uint32_t(def[2]) == 4 && def[10] == UINT64_MAX && !def[9] &&
                 !def[4] && link.starts_with("AD:0x") && value == "100110",
@@ -747,7 +774,17 @@ private:
                 gr_class = address;
               } else if (name == "CFFRay")
                 FloodRayClass(cls, link);
-              else
+              else if (link.find("/Adam/Gr/SpriteMesh.HC,") != std::string::npos) {
+                static const std::map<std::string, uint64_t> sizes{
+                    {"CMeshEdVertex", sizeof(CMeshEdVertex)},
+                    {"CMeshEdTri", sizeof(CMeshEdTri)}, {"CMeshFrame", sizeof(CMeshFrame)}};
+                const auto mesh = sizes.find(name);
+                Check(mesh != sizes.end() && cls[8] == mesh->second &&
+                          uint32_t(cls[2]) == HTT_CLASS && link.starts_with("FL:") &&
+                          cls[4] && ReadGuestName(vm, cls[4]) == "Graphics/Mesh" &&
+                          mesh_classes.insert(name).second,
+                      ("Invalid mesh editor class " + name).c_str());
+              } else
                 Check(sprite_classes.insert(name).second && link.starts_with("FL:") &&
                         link.find("/Adam/Gr/Gr.HH,") != std::string::npos &&
                         bool(cls[2] & HTF_PUBLIC) == name.starts_with("CSprite"),
@@ -850,6 +887,18 @@ private:
               Allocation(data,1,var[8]);
             } else if (var[3] && (name == "polypt_map" || name == "sprite_elem_base_sizes")) {
               SpriteArray(name, var, data);
+            } else if (name == "sys_clip_vertex_head" || name == "sys_clip_tri_head") {
+              const auto size = name == "sys_clip_vertex_head" ?
+                                sizeof(CMeshEdVertex) : sizeof(CMeshEdTri);
+              const auto link = ReadGuestName(vm, var[3]);
+              Check(uint32_t(var[2]) == HTT_GLBL_VAR && var[8] == size && !var[9] &&
+                        link.starts_with("FL:") &&
+                        link.find("/Adam/Gr/SpriteMesh.HC,") != std::string::npos &&
+                        mesh_clipboards.insert(name).second,
+                    "Invalid original mesh clipboard declaration");
+              Allocation(data, 1, size);
+              Check(Read<2>(data) == std::array<uint64_t, 2>{data,data},
+                    "Original mesh clipboard was not initialized");
             } else if (name == "ode_alloced_factor") {
               const auto link = ReadGuestName(vm, var[3]);
               Check(!ode_factor && var[8] == sizeof(double) && !var[9] &&

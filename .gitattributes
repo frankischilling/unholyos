@@ -71,6 +71,7 @@ Adam/Gr/GrComposites.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/ScrnCast.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/SpriteNew.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Gr/GrSpritePlot.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Adam/Gr/SpriteMesh.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/GRFiles.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Transform.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/TextBase.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

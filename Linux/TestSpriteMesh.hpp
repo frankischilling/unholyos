@@ -27,8 +27,9 @@ inline void CCharacterGraphicsTest::RunSpriteMesh(bool multicore)
   }
   cmd(R"hc("MMP %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)hc");
   const auto mouse = addresses("MMP ", {16, 1, 1});
-  cmd(R"hc("MFT %X %X %X\n",&sys_focus_task,&sys_focus_task,&sys_focus_task;)hc");
-  const auto focus = addresses("MFT ")[0];
+  cmd(R"hc("MFT %X %X %X\n",&sys_focus_task,&winmgr.updates,Fs;)hc");
+  const auto control = addresses("MFT ");
+  const auto focus = control[0], updates = control[1];
   const auto owner = ReadPhysical<1>(vm, focus)[0];
   Check(in_memory(owner, sizeof(CTask)), "Missing sprite mesh task");
   const auto choose = [&](std::string_view label) {
@@ -155,4 +156,38 @@ inline void CCharacterGraphicsTest::RunSpriteMesh(bool multicore)
           "Creating a mesh produced different coordinates or triangles");
   cmd("Free(mesh_out);mesh_out=NULL;");
   std::cout << "Created a shiftable mesh and duplicated its triangle\n";
+
+  vm.ResetDeadline(160s);
+  const auto draw = owner + offsetof(CTask, draw_it);
+  const auto old_draw = ReadPhysical<1>(vm, draw)[0];
+  cmd("DocClear(,1);I32 mseed[15]={3,1,5,10,0,15,10,0,5,20,0,4,0,1,2};");
+  cmd("I64 msz=0;I32 *mout=SpriteMeshEd(mseed,&msz,TRUE);");
+  wait_text("Jump cursor Z");
+  choose("OKAY");
+  wait_for_editor();
+  key("1");
+  key("5");
+  key("shift-r");
+  key("ctrl-v");
+  const auto before = ReadPhysical<1>(vm, updates)[0];
+  const auto started = Clock::now();
+  std::this_thread::sleep_for(std::chrono::seconds(2));
+  const auto updates_drawn = ReadPhysical<1>(vm, updates)[0] - before;
+  const std::chrono::duration<double> duration = Clock::now() - started;
+  std::cout << "Mesh editor " << updates_drawn / duration.count() << " window updates/s\n";
+  key("esc");
+  wait([&](const Cells &) { return ReadPhysical<1>(vm, draw)[0] == old_draw; },
+       "The original mesh editor did not restore its draw callback");
+  cmd(R"("MR %X %X %X\n",mout,&msz,mout;)");
+  const auto direct = addresses("MR ", {112, 8, 112});
+  Check(ReadPhysical<1>(vm, direct[1])[0] == 112,
+        "The original mesh editor lost the clipboard triangle");
+  constexpr int32_t direct_fields[]{
+      6, 2, 10, -5, 0, 10, -15, 0, 20, -5, 0, -40, -20, 0, 40, -20, 0, 0, 35, 0,
+      4, 0, 2, 1, 4, 3, 4, 5};
+  const auto words = ReadPhysical<std::size(direct_fields)>(vm, direct[0], 'w');
+  for (size_t i = 0; i < std::size(direct_fields); ++i)
+    Check(words[i] == uint32_t(direct_fields[i]), "The direct editor changed the saved mesh");
+  cmd("Free(mout);");
+  std::cout << "The direct mesh editor transformed its triangle and pasted the menu clipboard\n";
 }

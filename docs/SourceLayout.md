@@ -2079,6 +2079,11 @@ vertex, triangle, and frame records occupy 68, 64, and 312 bytes.
 
 `Adam/Gr/SpriteMesh.cpp` translates the mesh viewport, viewing angles,
 selection, placement, clipboard, and transforms from `SpriteMesh.HC`.
+Adam compiles Terry A. Davis's original `Adam/Gr/SpriteMesh.HC` after
+`GrSpritePlot.HC`, as in `MakeGr.HC`. The compiler publishes
+`Kernel/KernelA.HH`'s `ARf_MESH_ED` for the editor tutorial. The HolyC
+`MeshClipInit` initializes `sys_clip_vertex_head` and `sys_clip_tri_head`
+at startup. The C++ editor uses those same queues for copy and paste.
 The compiler module invokes the graphics callbacks through HolyC adapters.
 It holds the frame while queued rendering jobs use it and releases it
 while the editor waits for popup or mouse input.
@@ -2086,7 +2091,10 @@ while the editor waits for popup or mouse input.
 `make test-sprite-mesh-editor` checks an existing mesh after swapping and
 inverting axes and reversing its triangle. The probe also places vertices
 in a shiftable mesh, forms a triangle, and duplicates it through the
-clipboard. QEMU 8.2.2 used PC, `qemu64`, and 512 MiB. GCC matched the
+clipboard. A direct HolyC call to `SpriteMeshEd` transforms its own
+triangle and pastes the menu clipboard into the same mesh. The test
+checks the resulting 112-byte mesh and that the direct editor restores
+the draw callback. QEMU 8.2.2 used PC, `qemu64`, and 512 MiB. GCC matched the
 pinned TempleOS DVD with one vCPU, and Clang matched it with two. Both
 comparisons produced identical 71-byte and 135-byte sprite streams.
 The probe checks the guest's processor count. Run `build/Linux/TestBoot --sprite-mesh-editor-reference

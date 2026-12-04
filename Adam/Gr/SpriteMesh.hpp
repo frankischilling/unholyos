@@ -95,7 +95,7 @@ void MeshScaleZoom(CMeshFrame &e, uint64_t scale);
 int64_t *MeshSetW2S(CMeshFrame &e, CTask *task);
 void MeshCursorW(CMeshFrame &e, CTask *task, int64_t *x, int64_t *y,
                  int64_t *z);
-void MeshClipInit();
+void MeshClipBind(CMeshEdVertex *vertices, CMeshEdTri *triangles);
 bool MeshClipCopy(CMeshFrame &e);
 void MeshClipCut(CMeshFrame &e);
 void MeshClipDel(CMeshFrame &e);
