@@ -3690,7 +3690,7 @@ graphical Kill links and the complete original Adam startup remain pending.
 
 `Adam/MakeAdam.cpp` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
 `AMem.HC` and `TaskRep.HC`, then the original `AMathODE.HC` and the first
-five includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
+six includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
 are created. It owns their JIT
 functions and typed symbols in Adam's heaps. The shared compiler class
 table is chained above the kernel export table, preserving the raw
@@ -3722,10 +3722,16 @@ against the live `gr.text_base` member and supplies `TextPrint`,
 `TextBorder`, and `TextRect` in HolyC. The compiler resolves typed
 global member addresses in JIT assembly and for data in an AOT module.
 External AOT relocations still use the original patch format, which
-has no field for an imported member offset. The native renderer keeps
-its direct C++ and NASM entry points. Its rectangle fill uses the same
-row-wise `MemSetU32` operation as the original routine. The later
-graphics includes start at `Gr/GrAsm.HC`.
+has no field for an imported member offset. The native rectangle fill
+uses the same row-wise `MemSetU32` operation as the original routine.
+
+The original `Gr/GrAsm.HC` assembles the scanline copy and flush,
+four-plane packing, window coverage, and foreground glyph routines during
+Adam startup. The five `_extern` declarations bind to labels in its retained
+machine code. Guest calls use the original HolyC stack conventions. The
+native renderer uses `Gr/GrAsm.asm` and `Gr/GrScrn.cpp` for its optimized
+packing and batched VGA writes. The next include in `MakeGr.HC` is
+`Gr/GrPalette.HC`.
 
 `Compiler/CMisc.cpp` implements `Option` and `GetOption` on the active
 compiler context. `OPTf_NO_REG_VAR` disables automatic local-register

@@ -123,10 +123,10 @@ part of the full rewrite.
   The boot probe verifies all 88 declarations resolve to callable entries.
   Child tasks inherit the Adam namespace. Missing and malformed source
   tests verify rollback before the desktop starts.
-  The first five includes of `Adam/Gr/MakeGr.HC` supply the original
+  The first six includes of `Adam/Gr/MakeGr.HC` supply the original
   sprite lists and packed classes, bind the five graphics declarations,
   publish the graphics state and display dimensions, and compile the
-  original text-base routines.
+  original text-base and graphics assembly routines.
   Later graphics files still run through the partial native providers.
   The original `StartOS.HC`, `MakeAdam.HC`, header declarations and remaining
   startup dependencies still need native execution. `Option` and `GetOption`
