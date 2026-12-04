@@ -1,0 +1,34 @@
+DISTRO_MEDIA := $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) $(SPRITE_ED_HELP) $(PERSONAL_DOCS) \
+	$(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(AC_WORDS) $(AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE) $(MULTIPROC_DEMO) $(ODE_TEMPLATE) $(DISK_DEMOS) Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/DemoPoemBwd.DD
+DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) $(DISTRO_STANDBY_ARGS) $(AC_DICT_ARGS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) $(SPRITE_ED_HELP_ARGS) $(PERSONAL_DOC_ARGS) --dir Home \
+		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(MULTIPROC_DEMO) $(ODE_TEMPLATE) $(DISK_DEMOS),--file-at $(asset) $(asset)) \
+		--file-at Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/Rev.HC \
+		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD
+DISTRO_MEDIA += Adam/DevInfo.HC
+DISTRO_ARGS += --file-at Adam/DevInfo.HC Adam/DevInfo.HC
+include Apps/MakeApps.mk
+
+# Diagnostic media keep the two startup terminals for the task and heap probes.
+$(ISO) $(HDD_IMAGE): $(AC_STANDBY)
+$(ISO) $(HDD_IMAGE): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
+
+$(ISO): $(KERNEL) $(NATIVE_MAP_FILES)
+$(ISO): private BOOT_KERNEL := $(KERNEL)
+$(ISO): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
+$(TEST_ISO): $(TEST_KERNEL) $(TEST_NATIVE_MAP_FILES) Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/FileMgrProbe.HC
+$(TEST_ISO): private BOOT_KERNEL := $(TEST_KERNEL)
+$(TEST_ISO): private BOOT_MAP_ARGS := $(TEST_NATIVE_MAP_ARGS)
+$(TEST_ISO): private BOOT_FIXTURE_ARGS := --file-at Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/ScreenProbe.HC \
+	--file-at Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/FileMgrProbe.HC
+$(ISO) $(TEST_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk
+	$(ISO_TOOL) $(LOADER) $(BOOT_KERNEL) $@ $(DISTRO_ARGS) $(BOOT_MAP_ARGS) $(BOOT_FIXTURE_ARGS) --dir Tmp/ScrnShots
+
+HDD_PROBE := Linux/Fixtures/HDBootProbe.HC
+$(HDD_TEST_IMAGE): HDD_EXTRA_ARGS := --file-at HDBootProbe.HC $(HDD_PROBE)
+$(HDD_TEST_IMAGE): $(HDD_TEST_KERNEL) $(HDD_PROBE)
+$(HDD_TEST_IMAGE): private BOOT_KERNEL := $(HDD_TEST_KERNEL)
+$(HDD_IMAGE): HDD_EXTRA_ARGS = $(subst $(KERNEL_MAP),$(HDD_KERNEL_MAP),$(NATIVE_MAP_ARGS))
+$(HDD_IMAGE): $(HDD_KERNEL) $(HDD_KERNEL_MAP) $(filter-out $(KERNEL_MAP),$(NATIVE_MAP_FILES))
+$(HDD_IMAGE): private BOOT_KERNEL := $(HDD_KERNEL)
+$(HDD_IMAGE) $(HDD_TEST_IMAGE): $(FAT_TOOL) $(HDD_LOADERS) $(DISTRO_MEDIA) Linux/MakeDistro.mk
+	$(FAT_TOOL) $@ boot $(HDD_BOOT_LETTER) $(HDD_LOADERS) $(BOOT_KERNEL) $(DISTRO_ARGS) $(HDD_EXTRA_ARGS)

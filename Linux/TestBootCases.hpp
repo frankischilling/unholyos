@@ -446,6 +446,16 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    test.wait_text("AutoComplete is in StandBy");
+    test.snapshot("startup-autocomplete");
+    test.cmd(R"("ACBOOT %X %X %X\n",&ac.task,&ac.num_words,&acd.num_words;)");
+    const auto fields = test.addresses("ACBOOT ");
+    const auto pane = ReadPhysical<1>(vm, fields[0])[0];
+    Check(test.in_memory(pane, sizeof(CTask)) &&
+              ReadPhysical<1>(vm, fields[1])[0] > 0 &&
+              ReadPhysical<1>(vm, fields[2])[0] == 95293,
+          "AutoComplete startup did not index source and dictionary words");
+    test.cmd("AutoComplete(0);");
     test.cmd(R"("Distro boot %d\n",6*7;)");
     test.wait_text("Distro boot 42");
     test.cmd(R"("Startup Tmp %d %d %d\n",DrvIsWritable>0,IsDir("/Tmp"),IsDir("/Tmp/ScrnShots");)");
@@ -462,7 +472,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     vm.Quit();
     std::cout << (reference ? "TempleOS" : "UnholyOS") << " distribution "
               << (hard_drive ? "hard drive" : "DVD")
-              << " boot reached the HolyC prompt and returned 42\n";
+              << " boot opened AutoComplete and reached the HolyC prompt (42)\n";
     return 0;
   } catch (const std::exception &error) {
     std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';

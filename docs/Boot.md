@@ -5696,7 +5696,13 @@ qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -boot d \
   -cdrom build/stock-once-test.iso -serial stdio
 ```
 
-Run `ACInit;` at the prompt on the regular boot image to start the pane.
+The regular DVD and hard-drive images start AutoComplete after opening the
+terminals. `HomeSys.cpp::StartUpTasks` follows `HomeSys.HC` by indexing the
+boot drive while Adam's output is silent. A boot image can supply its own
+`Once.HC` independently of AutoComplete. Small test media without the standby
+document skip pane startup. `make test-distro-boot` checks that the pane appears
+and that both source and dictionary words are loaded.
+
 `ACInit(mask)` indexes words from the matching text files. The stock test
 uses a compressed file with repeated words and checks that the pane sorts
 matching words by frequency. Ctrl-F1 inserts the selected suffix into the
