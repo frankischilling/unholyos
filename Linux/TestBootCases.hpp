@@ -314,8 +314,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--light-table")
       VerifyHostModuleMedia(media,"Demo/Graphics/LightTable.HC","LightTable.HC","Demo/Graphics");
     if (mode == "--sprite-raw")
-      VerifyHostModuleMedia(media,"Demo/Graphics/SpriteRaw.HC","SpriteRaw.HC",
-                            "Demo/Graphics");
+      for (const auto *name : {"SpriteRaw.HC", "SpritePlot.HC"})
+        VerifyHostModuleMedia(media,fs::path("Demo/Graphics")/name,name,"Demo/Graphics");
     if (mode == "--low-pass-filter")
       VerifyHostModuleMedia(media,"Demo/Graphics/LowPassFilter.HC",
                             "LowPassFilter.HC","Demo/Graphics");

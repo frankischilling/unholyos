@@ -734,6 +734,7 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
                 offsetof(CDocEntry,my_fmt_data)==160 &&
                 offsetof(CDocEntry,hex_ed_width)==168);
   static_assert(offsetof(CDoc,parent_doc)==616 && offsetof(CDoc,desc)==624);
+  static_assert(offsetof(CDoc,cur_bin_num)==276);
   auto *doc = CmpKernelClass(table, "CDoc", sizeof(CDoc));
   auto *base = CmpKernelClass(table, "CDocEntryBase", sizeof(CDocEntryBase));
   auto *entry = CmpKernelClass(table, "CDocEntry", sizeof(CDocEntry));
@@ -778,8 +779,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"max_entries", doc, i64, offsetof(CDoc, max_entries)},
       {"find_replace", doc, find + 1, offsetof(CDoc, find_replace)},
       {"filename", doc, filename, offsetof(CDoc, filename)},
-      {"doc_signature", doc, FindType("U32", table),
-       offsetof(CDoc, doc_signature)},
+      {"doc_signature", doc, u32, offsetof(CDoc, doc_signature)},
+      {"cur_bin_num", doc, u32, offsetof(CDoc, cur_bin_num)},
       {"user_put_data", doc, u8ptr, offsetof(CDoc, user_put_data)},
       {"parent_doc", doc, doc + 1, offsetof(CDoc, parent_doc)},
       {"desc", doc, u64, offsetof(CDoc, desc)},

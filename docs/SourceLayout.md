@@ -8,8 +8,8 @@ Compare imported HolyC and DolDoc files by Git blob ID. A Windows checkout
 can add carriage returns even when its working tree is clean. The opcode
 dictionary, Adam startup sources, TimeClock and the imported text demos
 retain the pinned line endings. The graphics demos `Extents.HC`,
-`SpriteText.HC`, and `RotateTank.HC` use the original DVD files to preserve
-their embedded records. The Personal Menu also uses the DVD copy.
+`SpriteText.HC`, `SpritePlot.HC`, and `RotateTank.HC` use the original DVD
+files to preserve their embedded records. The Personal Menu also uses the DVD copy.
 
 `Adam/MakeAdam.cpp` compiles Terry A. Davis's original `Adam/AExts.HC`
 first, following `Adam/MakeAdam.HC`. Startup calls it through the loaded
@@ -1848,13 +1848,17 @@ the attachment length. Adam also compiles Terry A. Davis's unmodified
 the original sprite size, selection, conversion and summary functions,
 and registers `Doc/Sprite.DD`. `Kernel/KernelA.hpp` and
 `Compiler/AdamRecords.cpp` expose the two signed 32-bit fields of
-`Kernel/KernelA.HH`'s `CD2I32` for polyline element lengths. The ISO
-ships the original `Demo/Graphics/SpritePlot.HC` and makes
-`Adam/Gr/GrSpritePlot.HC` available through the Sprite help link.
-The C++ renderer and editor still use their length-checked readers.
-`GrSpritePlot.cpp` follows `DocSprite` and
-`Sprite` from `GrSpritePlot.HC` and gives the document its own copy of
-the sprite data. `Sprite3` draws points, packed point paths, lines,
+`Kernel/KernelA.HH`'s `CD2I32` for polyline element lengths. Adam then
+compiles Terry A. Davis's unmodified `Adam/Gr/GrSpritePlot.HC`, including
+the plot, extent, interpolation and DolDoc entry points. The compiler
+publishes `Kernel/KernelA.HH`'s `COLORROP_COLORS_MASK` and the `U32`
+`CDoc.cur_bin_num` field for that source. The Git snapshot of
+`Demo/Graphics/SpritePlot.HC` omits `0x05` from the `SPT_THICK` record.
+The distribution uses the DVD version with pen width 5. The lexer probe
+keeps the pinned Git bytes in `Linux/Fixtures/SpritePlot.HC`.
+`GrSpritePlot.cpp` uses length-checked readers for native callers. Its
+`DocSprite` and `Sprite` give the document its own copy of the sprite
+data. `Sprite3` draws points, packed point paths, lines,
 and polylines with the active pen width. `DocRecalc.cpp` draws sprite
 entries through a task alias of `gr.dc2` during screen refresh.
 Bitmap and rectangle elements pass through `GrBlot3` and `GrRect3`.

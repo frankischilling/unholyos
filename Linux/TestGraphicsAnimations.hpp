@@ -272,10 +272,20 @@ static void VerifySpriteRaw(CCharacterGraphicsTest &test)
   test.enter_setup(test.reference ? R"(ExeFile("SpritePlot.HC.Z");)" :
                                     R"(ExeFile("SpritePlot.HC");)");
   test.wait_text("Image size:167");
+  test.wait([&](const auto &) {
+    const auto rgb=CaptureDemoVGA(test,"sprite-plot-final");
+    uint64_t hash=14695981039346656037ULL;
+    // The crop contains the final sprite below the terminal output.
+    for (size_t y=180;y<336;y++)
+      for (size_t x=66;x<212;x++)
+        for (size_t c=0;c<3;c++)
+          hash=(hash^rgb[(y*640+x)*3+c])*1099511628211ULL;
+    return hash==0x3075C87F5D54D9F4ULL;
+  },"SpritePlot raster differs from the final DVD frame");
   test.key("spc");
   test.wait_text("T:/Demo/Graphics>");
   std::cout << "SpriteRaw matched the stock 3,925-pixel triangle, DC2Sprite preserved row padding, "
-               "and SpritePlot returned after drawing its 167-byte attachment\n";
+               "and SpritePlot matched the final DVD frame and returned to the prompt\n";
 }
 
 static void VerifySpritePlot3D(CCharacterGraphicsTest &test)
@@ -283,7 +293,8 @@ static void VerifySpritePlot3D(CCharacterGraphicsTest &test)
   auto &vm=test.vm;
   EnterGraphicsDemo(test);
   test.enter_setup(R"("PLOT %X %X %X\n",&Fs->draw_it,&winmgr.updates,Fs;)");
-  const auto draw=test.addresses("PLOT ")[0];
+  const auto addresses=test.addresses("PLOT ");
+  const auto draw=addresses[0],updates=addresses[1];
   const auto original=ReadPhysical<1>(vm,draw)[0];
   test.enter_setup(test.reference ? R"(ExeFile("SpritePlot3D.HC.Z");)" :
                                     R"(ExeFile("SpritePlot3D.HC");)");
@@ -302,6 +313,12 @@ static void VerifySpritePlot3D(CCharacterGraphicsTest &test)
   test.wait([&](const auto &) {
     return footprint(CaptureDemoVGA(test,"sprite3d-moving"))!=first;
   },"SpritePlot3D did not animate the sprite");
+  const auto before_sample=ReadPhysical<1>(vm,updates)[0];
+  const auto started=Clock::now();
+  std::this_thread::sleep_for(std::chrono::seconds(2));
+  const auto sampled=ReadPhysical<1>(vm,updates)[0]-before_sample;
+  const std::chrono::duration<double> duration=Clock::now()-started;
+  std::cout << "SpritePlot3D " << sampled/duration.count() << " window updates/s\n";
   test.key("esc");
   test.wait([&](const auto &) {return ReadPhysical<1>(vm,draw)[0]==original;},
             "SpritePlot3D did not restore its draw callback");
