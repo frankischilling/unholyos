@@ -321,6 +321,8 @@ void WinRefocusHC(), WinToTopHC(), WinFocusHC(), WinTileHorzHC(), WinTileVertHC(
 void WinGridHC();
 void WinScrollNullHC(), WinScrollRestoreHC();
 void CtrlFindUniqueHC(), CtrlInsideHC(), WinScrollsInitHC();
+void DrawCtrlsCpp(CTask *task);
+CDoc *WinCursorPosSetCpp(CTask *task,int64_t msx,int64_t msy,bool set_cursor);
 void CtrlBttnNewHC(), CtrlBttnDelHC();
 void ViewAnglesNewHC(), ViewAnglesDelHC(), D3I32NormHC(), AutoCompleteHC(),
      ACInitHC();
@@ -1595,6 +1597,9 @@ bool LoadKernel(CTask &task)
       {"DocEntryCopy", reinterpret_cast<uintptr_t>(DocEntryCopy)},
       {"DocEntryDel", reinterpret_cast<uintptr_t>(DocEntryDel)},
       {"DocInsEntry", reinterpret_cast<uintptr_t>(DocInsEntry)},
+      {"DocUpdateTaskDocs", reinterpret_cast<uintptr_t>(DocUpdateTaskDocs)},
+      {"DrawCtrlsCpp", reinterpret_cast<uintptr_t>(DrawCtrlsCpp)},
+      {"WinCursorPosSetCpp", reinterpret_cast<uintptr_t>(WinCursorPosSetCpp)},
       {"SerialPutS", reinterpret_cast<uintptr_t>(SerialPutS)},
       {"SerialPutHex", reinterpret_cast<uintptr_t>(SerialPutHex)},
       {"SysGetStr2Cpp", reinterpret_cast<uintptr_t>(SysGetStr2Cpp)},

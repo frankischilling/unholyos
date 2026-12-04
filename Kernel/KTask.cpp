@@ -365,7 +365,7 @@ extern "C" void DeathWaitCpp(CTask **_task,uint8_t send_exit)
     _YIELD();
 }
 
-static void TaskLock(CTask *task)
+void TaskLock(CTask *task)
 {
   while (
       __atomic_fetch_or(&task->task_flags, TASKF_TASK_LOCK, __ATOMIC_ACQUIRE) &
@@ -373,7 +373,7 @@ static void TaskLock(CTask *task)
     asm volatile("pause");
 }
 
-static void TaskUnlock(CTask *task)
+void TaskUnlock(CTask *task)
 {
   __atomic_fetch_and(&task->task_flags, ~TASKF_TASK_LOCK, __ATOMIC_RELEASE);
 }

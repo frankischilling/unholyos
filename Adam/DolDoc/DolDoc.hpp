@@ -109,7 +109,7 @@ extern "C" uint64_t DocTreeExeCpp(CDoc *doc, const char *path);
 bool DocRecalc(CDoc &doc, uint64_t recalc_flags = RECALCt_NORMAL);
 uint32_t *DocHighlight(CDocEntryBase &doc_e, char *src, size_t len,
                        uint32_t attr);
-void DocUpdateTaskDocs(CTask *task);
+extern "C" void DocUpdateTaskDocs(CTask *task);
 extern char captured_macro_name[STR_LEN];
 extern int64_t sys_macro_repeat_n;
 extern "C" void SysMacroStripKeyCpp(CJob *macro_head, int64_t arg1, int64_t arg2);

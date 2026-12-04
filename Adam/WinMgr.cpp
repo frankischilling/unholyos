@@ -361,19 +361,30 @@ static bool WinGrabScroll()
   return active;
 }
 
-static CDoc *WinCursorPosSet(CTask &task, int64_t x, int64_t y)
+extern "C" CDoc *WinCursorPosSetCpp(CTask *task,int64_t msx,int64_t msy,
+                                   bool set_cursor)
 {
-  auto *doc = DocDisplayCpp(&task);
-  if (!doc || (doc->flags & DOCF_DONT_SHOW) || !DocCanLock(*doc) ||
-      !WinInside(task, x, y))
+  if (!task)
+    task=CurrentTask();
+  if (!::WinInside(msx,msy,task,0))
     return nullptr;
-  CDocLock lock(*doc);
-  doc->x = (x - task.pix_left - task.scroll_x) / 8 + doc->line_start_col;
-  doc->y = (y - task.pix_top - task.scroll_y) / 8 + doc->top_line_num;
-  if (!DocRecalc(*doc, RECALCt_FIND_CURSOR))
-    return nullptr;
-  task.scroll_x = task.scroll_y = task.scroll_z = 0;
-  WinToTopCpp(&task, true);
+  auto *doc=DocDisplayCpp(task);
+  if (doc && (doc->flags&DOCF_DONT_SHOW))
+    doc=nullptr;
+  else if (doc && set_cursor) {
+    CDocLock lock(*doc);
+    if (doc->doc_signature!=DOC_SIGNATURE_VAL)
+      doc=nullptr;
+    else {
+      const auto x0=doc->line_start_col,y0=doc->top_line_num;
+      DocRecalc(*doc,RECALCF_HAS_CURSOR);
+      doc->x=int64_t(uint64_t(msx)-task->pix_left-task->scroll_x)/FONT_WIDTH+x0;
+      doc->y=int64_t(uint64_t(msy)-task->pix_top-task->scroll_y)/FONT_HEIGHT+y0;
+      DocRecalc(*doc,RECALCt_FIND_CURSOR);
+      task->scroll_x=task->scroll_y=task->scroll_z=0;
+    }
+  }
+  WinToTopCpp(task,true);
   return doc;
 }
 
@@ -439,7 +450,11 @@ static void WinDocMouse(bool left, CWinDocMouse &button)
       (TaskValidateCpp(sys_focus_task) &&
        (sys_focus_task->win_inhibit & focus_inhibit)))
     return;
-  auto *doc = WinCursorPosSet(*task, x, y);
+  if (auto *doc=DocDisplayCpp(task); doc && !DocCanLock(*doc)) {
+    retry_press=true;
+    return;
+  }
+  auto *doc=WinCursorPosSetCpp(task,x,y,true);
   if (!doc) {
     retry_press = true;
     return;

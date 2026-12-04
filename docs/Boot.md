@@ -5200,6 +5200,13 @@ from the original report. It also copies, inserts and deletes a document
 entry through the original declarations. GCC, Clang and the pinned
 reference reported `Adam startup 3FF`.
 
+`AdamWindowProbe.HC` calls `WinCursorPosSet`, `DocUpdateTaskDocs` and
+`DrawCtrls` through the inherited Adam declarations. It uses a separate
+task to check cursor placement with scroll and viewport offsets, lookups
+outside the window or on hidden documents, title and border updates, and
+control drawing and exception propagation. The expected result is
+`Adam windows 1F F F DONE`.
+
 ```sh
 make test-adam-startup
 build/Linux/TestBoot --adam-startup-reference qemu-system-x86_64 \

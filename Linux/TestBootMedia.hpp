@@ -167,7 +167,8 @@ constexpr std::string_view compiler_public_names[]{
     "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
     "SpriteEdUpdate", "SpriteSetOrigin", "SpriteEdText", "SpriteSelUnselShiftPts",
     "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
-    "DocEntryDel", "DocEntryCopy", "DocInsEntry"};
+    "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
+    "DrawCtrls", "WinCursorPosSet"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
 constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";
@@ -458,7 +459,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 117 && data_imports == 42 &&
+  Check(native_imports == 120 && data_imports == 42 &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
@@ -477,6 +478,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.DocCaptureUndo") &&
             import_names.contains("__unholyos_sysv.DocEntryCopy") &&
             import_names.contains("__unholyos_sysv.DocInsEntry") &&
+            import_names.contains("__unholyos_sysv.DocUpdateTaskDocs") &&
+            import_names.contains("__unholyos_sysv.DrawCtrlsCpp") &&
+            import_names.contains("__unholyos_sysv.WinCursorPosSetCpp") &&
             import_names.contains("__unholyos_sysv.SerialPutS") &&
             import_names.contains("__unholyos_sysv.SerialPutHex") &&
             import_names.contains("__unholyos_sysv.SysGetStr2Cpp") &&

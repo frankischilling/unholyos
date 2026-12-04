@@ -175,14 +175,13 @@ extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds)
   DocRecalc(*doc);
 }
 
-void DocUpdateTaskDocs(CTask *task)
+extern "C" void DocUpdateTaskDocs(CTask *task)
 {
   if (task->border_src == BDS_CUR_DRV && task->cur_dv)
     task->border_attr = DrvTextAttrGetCpp(Drv2LetCpp(task->cur_dv));
-  if (task->title_src == TTS_TASK_NAME) {
-    MemSet(task->task_title, 0, sizeof(task->task_title));
-    MemCpy(task->task_title, task->task_name, sizeof(task->task_name));
-  }
+  if (task->title_src == TTS_TASK_NAME)
+    StrCpyCpp(reinterpret_cast<char *>(task->task_title),
+              reinterpret_cast<const char *>(task->task_name));
   if (auto *doc = DocDisplayCpp(task); doc && !(doc->flags & DOCF_DONT_SHOW)) {
     if (task->border_src == BDS_ED_FILENAME_DRV)
       task->border_attr = DrvTextAttrGetCpp(doc->filename.name[0]);

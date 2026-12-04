@@ -499,8 +499,9 @@ public:
         error << " mismatched winmgr alias";
       throw std::runtime_error(error.str());
     }
-    for (const auto *name : {"DocEntryDel", "DocEntryCopy", "DocInsEntry"})
-      Check(adam_bound.contains(name), "A DolDoc entry declaration is unbound");
+    for (const auto *name : {"DocEntryDel", "DocEntryCopy", "DocInsEntry",
+                            "DocUpdateTaskDocs", "DrawCtrls", "WinCursorPosSet"})
+      Check(adam_bound.contains(name), "An Adam document or window declaration is unbound");
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';

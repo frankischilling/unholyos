@@ -653,6 +653,8 @@ static bool CmpFillHash(CHashTable *table)
       {"RECALCF_HAS_CURSOR", "0x100"},
       {"DISPLAYf_SHOW", "0"},
       {"DISPLAYf_WIN_ON_TOP", "4"}, {"BDS_CONST", "0"},
+      {"BDS_CUR_DRV", "1"}, {"BDS_ED_FILENAME_DRV", "2"},
+      {"TTS_CONST", "0"}, {"TTS_TASK_NAME", "2"}, {"TTS_ED_FILENAME", "3"},
       {"DISPLAYf_NO_BORDER", "3"},
       {"WIF_SELF_FOCUS", "0x1"},
       {"WIF_SELF_CTRLS", "0x4"},
