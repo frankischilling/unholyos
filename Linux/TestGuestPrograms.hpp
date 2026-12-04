@@ -1099,10 +1099,13 @@ inline void CCharacterGraphicsTest::RunPrograms()
       wait_text("B:/>");
       const fs::path source = "Linux/Fixtures/TopStmt.HC";
       upload(source, false, false);
-      cmd(R"(FileWrite("TopStmt.HC",cgprobe,)" + std::to_string(fs::file_size(source)) + ");");
+      cmd(R"("Top copy %d\n",!!FileWrite("TopStmt.HC",cgprobe,)" +
+          std::to_string(fs::file_size(source)) + ");");
     } else
-      cmd(R"(Copy("::/TopStmt.HC","TopStmt.HC");)");
-    cmd(R"(ExeFile2("TopStmt.HC");)");
+      cmd(R"("Top copy %d\n",Copy("::/TopStmt.HC","TopStmt.HC");)");
+    wait_text("Top copy 1");
+    cmd(R"(ExeFile2("TopStmt.HC");"Top ready %d\n",1;)");
+    wait_text("Top ready 1");
     cmd(R"("Top JIT %d\n",_TopStmtResult;)");
     wait_text("Top JIT 42");
     cmd("ts_total=-99;");
