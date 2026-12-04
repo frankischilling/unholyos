@@ -188,7 +188,7 @@ void DocEntryDel(CDoc &doc, CDocEntryBase &entry)
   entry.next->last = entry.last;
   DocEntryPayload(entry, true);
   if (entry.de_flags & DOCEF_HAS_BIN)
-    DocBinDel(doc, reinterpret_cast<CDocEntry *>(&entry)->bin_data);
+    DocBinDel(&doc, reinterpret_cast<CDocEntry *>(&entry)->bin_data);
   Free(&entry);
 }
 

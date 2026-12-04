@@ -2,6 +2,7 @@
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Adam/God/GodExt.hpp"
 #include "../Adam/Gr/Gr.hpp"
+#include "../Adam/Gr/GrExt.hpp"
 #include "../Adam/Gr/SpriteEd.hpp"
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "../Adam/Menu.hpp"
@@ -34,7 +35,6 @@ int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask, CTask *task);
 int64_t GetI64Cpp(const char *msg, int64_t dft, int64_t lo, int64_t hi);
 void RegOneTimePopUpCpp(int64_t flag_num, const char *msg);
-CDocEntryBase *DocPutLineCpp(CDoc *doc, CDocEntryBase *entry);
 void AdamErrCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 void FixSetCpp(const char *filename, int64_t line);
 char *ExtChgCpp(const char *name, const char *ext);
@@ -308,7 +308,7 @@ void InGetStrHC(), InPrintHC(), InGetKeyHC(), InGetCharHC(), InUntilKeyHC(),
      InUntilCharHC(), InViewHC(), InSetMsHC();
 void DocMenuHC(), PopUpMenuHC(), PopUpFormHC(), PopUpHC(), PopUpPrintHC(),
     SrvCmdLineHC(), OneTimePopUpHC(), RegOneTimePopUpHC();
-void DocPrintHC(), Doc2PlainTextHC(), DocBinsValidateHC(), DocPutLineHC();
+void DocPrintHC(), Doc2PlainTextHC(), DocBinsValidateHC();
 void DocPutHC(), DocDisplayHC(), DocBorderHC(), DocRecalcHC(), DocPutKeyHC();
 void DocLockHC(), DocUnlockHC(), DocEntryRunHC(), DocBottomHC(), DocClearHC(), NowHC();
 void DocCursorHC(), DocHighlightHC(), DocHighlightCursorHC(), DocScrollHC();
@@ -1503,7 +1503,6 @@ bool LoadKernel(CTask &task)
       {"DocPrint", reinterpret_cast<uintptr_t>(DocPrintHC)},
       {"Doc2PlainText", reinterpret_cast<uintptr_t>(Doc2PlainTextHC)},
       {"DocBinsValidate", reinterpret_cast<uintptr_t>(DocBinsValidateHC)},
-      {"DocPutLine", reinterpret_cast<uintptr_t>(DocPutLineHC)},
       {"char_bmp_alpha", reinterpret_cast<uintptr_t>(char_bmp_alpha)},
       {"char_bmp_alpha_numeric",
        reinterpret_cast<uintptr_t>(char_bmp_alpha_numeric)},
@@ -1549,8 +1548,6 @@ bool LoadKernel(CTask &task)
       {"DocLoadCpp", reinterpret_cast<uintptr_t>(DocLoadCpp)},
       {"DocNewCpp", reinterpret_cast<uintptr_t>(DocNewCpp)},
       {"DocPrintCpp", reinterpret_cast<uintptr_t>(DocPrintCpp)},
-      {"DocPutLineCpp",
-       reinterpret_cast<uintptr_t>(DocPutLineCpp)},
       {"DocPutS", reinterpret_cast<uintptr_t>(DocPutS)},
       {"DocSaveCpp", reinterpret_cast<uintptr_t>(DocSaveCpp)},
       {"ExeCmdLine", reinterpret_cast<uintptr_t>(ExeCmdLine)},
@@ -1598,6 +1595,8 @@ bool LoadKernel(CTask &task)
       {"DocEntryCopy", reinterpret_cast<uintptr_t>(DocEntryCopy)},
       {"DocEntryDel", reinterpret_cast<uintptr_t>(DocEntryDel)},
       {"DocInsEntry", reinterpret_cast<uintptr_t>(DocInsEntry)},
+      {"DocBinDel", reinterpret_cast<uintptr_t>(DocBinDel)},
+      {"TextCharCpp", reinterpret_cast<uintptr_t>(TextCharCpp)},
       {"DocUpdateTaskDocs", reinterpret_cast<uintptr_t>(DocUpdateTaskDocs)},
       {"DrawCtrlsCpp", reinterpret_cast<uintptr_t>(DrawCtrlsCpp)},
       {"WinCursorPosSetCpp", reinterpret_cast<uintptr_t>(WinCursorPosSetCpp)},

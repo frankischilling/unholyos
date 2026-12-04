@@ -3,6 +3,8 @@
 #include "../Compiler/CompilerA.hpp"
 #include "KernelB.hpp"
 
+struct CDocHexResult;
+
 // Native C++ entries for the compiler imports in Kernel/Kernel.PRJ.
 struct CCompilerImports
 {
@@ -31,9 +33,13 @@ struct CCompilerImports
   char *(*DocPickNameCpp)(bool directory);
   void (*EdInsWidgetWizCpp)(CDoc *doc);
   decltype(&::MakeAdam) MakeAdam;
+  CDocHexResult (*DocRecalcHexCpp)(CDoc *,CDocEntry *,int32_t,int32_t,uint32_t,bool,bool);
+  void (*DocHexXYCpp)(CDoc *);
+  void (*EdHexInsCpp)(CDoc *,uint8_t);
+  void (*DocDump)(CDoc *,int64_t);
 };
 
-static_assert(sizeof(CCompilerImports) == 200);
+static_assert(sizeof(CCompilerImports) == 232);
 static_assert(offsetof(CCompilerImports, AsmHashLoad) == 0);
 static_assert(offsetof(CCompilerImports, LexStmt2Bin) == 8);
 static_assert(offsetof(CCompilerImports, ExePutS) == 16);
@@ -59,6 +65,10 @@ static_assert(offsetof(CCompilerImports, DocPlainToggleCpp) == 168);
 static_assert(offsetof(CCompilerImports, DocPickNameCpp) == 176);
 static_assert(offsetof(CCompilerImports, EdInsWidgetWizCpp) == 184);
 static_assert(offsetof(CCompilerImports, MakeAdam) == 192);
+static_assert(offsetof(CCompilerImports, DocRecalcHexCpp) == 200);
+static_assert(offsetof(CCompilerImports, DocHexXYCpp) == 208);
+static_assert(offsetof(CCompilerImports, EdHexInsCpp) == 216);
+static_assert(offsetof(CCompilerImports, DocDump) == 224);
 static_assert(sizeof(CExeResult) == 24 && offsetof(CExeResult, value) == 0 &&
               offsetof(CExeResult, exception) == 8 &&
               offsetof(CExeResult, okay) == 16 &&

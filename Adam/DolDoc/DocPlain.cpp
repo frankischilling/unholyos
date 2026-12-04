@@ -58,7 +58,7 @@ static uint64_t DefaultFlags(unsigned type)
   case DOCT_LST:
     return DOCEF_TAG | deref | DOCEF_LST | DOCEF_DFT_RAW_TYPE;
   case DOCT_HEX_ED:
-    return deref | (1ull << 50);
+    return deref | DOCEF_ZERO_BASED;
   case DOCT_TREE:
     return DOCEF_TAG | DOCEF_TREE | collapsible | (1ull << 43);
   default:

@@ -18,7 +18,7 @@ native bindings where available. `Adam/DolDoc/DocNew.asm` adapts
 `DocEntryDel`, `DocEntryCopy` and `DocInsEntry` to the HolyC stack ABI.
 The loaded compiler module exports the adapters and calls the native
 DolDoc routines. The compiler supplies their signatures from the
-unchanged declaration file. Five function declarations remain unbound.
+unchanged declaration file. `EdSprite` and `FindWiz` remain unbound.
 The `winmgr` declaration uses the existing native record, and the DolDoc
 declarations use `RECALCt_NORMAL` from `Kernel/KernelA.HH`.
 
@@ -35,6 +35,15 @@ its drawing alias before forwarding the exception. In
 `ACMan` to the native routines in `Adam/AutoComplete/ACFill.cpp`. The original
 declarations supply the optional popup parent. Dictionary choices start at
 zero and symbol choices start at one, as in `Adam/AutoComplete/ACFill.HC`.
+
+`Adam/DolDoc/DocBin.asm` and `Adam/DolDoc/DocPutS.asm` supply the stack adapters
+for `DocBinDel`, `DocDump`, `DocD`, `DocDm` and `DocPutLine`. The binary delete
+operation releases the resource when the last user drops it. `DocHex.cpp`
+implements the hex paths from `DocRecalc.HC` and `DocChar.HC`. It paints the
+visible part of each displayed row and computes the nearest cursor position
+from the closest full row and the last row. Edits outside the backing range
+are ignored. `DocHex.cpp` and `DocPutSExtras.cpp` run in the loaded compiler
+module to keep the kernel below the relocated DVD loader.
 
 The distribution includes Terry A. Davis's original `Demo/Graphics/SpriteRaw.HC`
 from the pinned source. It matches the stock DVD's 808-byte uncompressed file.

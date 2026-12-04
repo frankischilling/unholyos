@@ -164,7 +164,7 @@ GLOBAL XTalkWaitHC,InStrHC,InFileHC,InHC,XTalkStrHC,XTalkStrWaitHC
 GLOBAL InGetStrHC,InPrintHC,InGetKeyHC,InGetCharHC,InUntilKeyHC,InUntilCharHC,InViewHC
 GLOBAL InSetMsPlotHC,InSetMsHC
 GLOBAL DocCompileHC
-GLOBAL DocPrintHC,Doc2PlainTextHC,DocBinsValidateHC,DocPutLineHC,DocPutKeyHC
+GLOBAL DocPrintHC,Doc2PlainTextHC,DocBinsValidateHC,DocPutKeyHC
 GLOBAL DocDisplayHC,DocBorderHC,DocRecalcHC,WinHorzHC,WinVertHC
 GLOBAL WinRefocusHC,WinToTopHC,WinFocusHC,WinTileHorzHC,WinTileVertHC,WinMaxHC
 GLOBAL WinScrollNullHC,WinScrollRestoreHC
@@ -527,7 +527,7 @@ EXTERN XTalkWaitCpp,InStrCpp,InFileCpp,InCpp,XTalkStrCpp,XTalkStrWaitCpp
 EXTERN InGetStrCpp,InPrintCpp,InGetKeyCpp,InGetCharCpp,InUntilKeyCpp,InUntilCharCpp,InViewCpp
 EXTERN InSetMsPlotCpp,InSetMsCpp
 EXTERN DocCompileCpp
-EXTERN DocPrintCpp,Doc2PlainTextCpp,DocBinsValidateCpp,DocPutLineCpp,DocPutKeyCpp
+EXTERN DocPrintCpp,Doc2PlainTextCpp,DocBinsValidateCpp,DocPutKeyCpp
 EXTERN DocDisplayCpp,DocBorderCpp,DocRecalcCpp,WinHorzCpp,WinVertCpp
 EXTERN WinRefocusCpp,WinToTopCpp,WinFocusCpp,WinTileHorzCpp,WinTileVertCpp,WinMaxCpp
 EXTERN WinScrollNullCpp,WinScrollRestoreCpp
@@ -1384,7 +1384,6 @@ HOLYC_CPP KeyMapHC,KeyMapCpp,1
 HOLYC_CPP TipOfDayHC,TipOfDayCpp,1
 HOLYC_CPP Doc2PlainTextHC,Doc2PlainTextCpp,2
 HOLYC_CPP DocBinsValidateHC,DocBinsValidateCpp,1
-HOLYC_CPP DocPutLineHC,DocPutLineCpp,2
 HOLYC_PRINT DocPrintHC,DocPrintCpp,2
 HOLYC_CPP RawHC,RawCpp,1
 HOLYC_CPP RawPutCharHC,RawPutChar,1
