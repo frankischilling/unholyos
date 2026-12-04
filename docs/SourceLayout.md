@@ -2349,6 +2349,13 @@ the explicitly writable device policy. Concurrent open-stream coherence,
 general truncation, transactional recovery, and full error-path parity
 remain pending.
 
+FAT32 chain validation follows each link in order and checks for cycles with
+a moving checkpoint. `DskDrv.cpp::DrvFATLoad` reads through the drive cache,
+as `DskDrv.HC::DrvFATBlkSet` does through `BlkRead`. Zero-filling a file
+groups consecutive, sector-aligned clusters into writes of up to 128 blocks.
+Partial sectors use read-modify-write. A fragmented chain starts a new write
+at each gap.
+
 `Kernel/BlkDev/DskCopy.cpp` follows `CopySingleZ` and `CopySingle` in
 `DskCopy.HC`. Equal filename attributes select the raw block-stream path
 with a 128-block buffer. Attribute changes select `FileRead` and `FileWrite`

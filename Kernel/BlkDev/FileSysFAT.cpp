@@ -202,24 +202,34 @@ bool FAT32Fmt(CDrv &dv, bool quick)
   return FAT32Init(dv) && DrvFATCacheInit(dv);
 }
 
-static bool FAT32ChainLength(const CDrv &dv,uint64_t c,uint64_t &count)
+static bool FAT32ChainLength(const CDrv &dv,uint64_t c,uint64_t &count,
+                             uint32_t *tail=nullptr)
 {
   count=0;
-  if (!FAT32ValidClus(dv,c))
+  const auto limit=FAT32ClusLimit(dv);
+  if (c<2 || c>=limit)
     return false;
-  uint32_t slow=c,fast=c;
-  while (FAT32ValidClus(dv,slow) && count<FAT32ClusLimit(dv)) {
+  uint32_t checkpoint=c;
+  uint64_t span=1,steps=0;
+  // Check for cycles without alternating between two FAT sectors.
+  while (count<limit-2) {
     count++;
-    if (!FAT32Next(dv,slow,slow))
+    uint32_t next;
+    if (!FAT32Next(dv,c,next))
       return false;
-    if (slow>=FAT32_EOC)
+    if (next>=FAT32_EOC) {
+      if (tail)
+        *tail=c;
       return true;
-    if (fast<FAT32_EOC && !FAT32Next(dv,fast,fast))
+    }
+    if (next==checkpoint)
       return false;
-    if (fast<FAT32_EOC && !FAT32Next(dv,fast,fast))
-      return false;
-    if (fast==slow)
-      return false;
+    if (++steps==span) {
+      checkpoint=next;
+      span*=2;
+      steps=0;
+    }
+    c=next;
   }
   return false;
 }
@@ -231,15 +241,7 @@ static bool FAT32ChainTail(const CDrv &dv,uint64_t c,uint32_t &tail,
   count=0;
   if (!c || (c>=FAT32_EOC && c<=0x0FFFFFFF))
     return true;
-  if (!FAT32ChainLength(dv,c,count))
-    return false;
-  uint32_t next=c;
-  for (uint64_t i=0;i<count;i++) {
-    tail=next;
-    if (!FAT32Next(dv,tail,next))
-      return false;
-  }
-  return true;
+  return FAT32ChainLength(dv,c,count,&tail);
 }
 
 static bool FAT32Writable(const CDrv &dv)
@@ -535,24 +537,33 @@ static bool FAT32WriteChain(CDrv &dv,uint32_t c,uint64_t pos,const uint8_t *buf,
   uint8_t zero[BLK_SIZE]{};
   size_t written=0;
   while (bytes) {
+    size_t limit=bytes;
+    if (!buf) {
+      const auto offset=pos%BLK_SIZE;
+      if (offset && limit>BLK_SIZE-offset)
+        limit=BLK_SIZE-offset;
+      if (!offset && limit>=BLK_SIZE)
+        limit-=limit%BLK_SIZE;
+    }
     size_t n=clus_size-pos;
-    if (n>bytes)
-      n=bytes;
+    if (n>limit)
+      n=limit;
     uint32_t last=c;
-    if (buf) {
-      while (n<bytes && n+clus_size<=128*BLK_SIZE) {
-        uint32_t next;
-        if (!FAT32Next(dv,last,next))
-          return false;
-        if (next!=last+1)
-          break;
-        last=next;
-        size_t more=bytes-n;
-        n+=more<clus_size?more:clus_size;
-      }
-    } else if (n>sizeof(zero))
-      n=sizeof(zero);
-    if (!BlkDevWriteBytes(*dv.bd,buf?buf:zero,FAT32ClusPos(dv,c)+pos,n))
+    while (n<limit && n+clus_size<=128*BLK_SIZE) {
+      uint32_t next;
+      if (!FAT32Next(dv,last,next))
+        return false;
+      if (next!=last+1)
+        break;
+      last=next;
+      size_t more=limit-n;
+      n+=more<clus_size?more:clus_size;
+    }
+    auto dest=FAT32ClusPos(dv,c)+pos;
+    bool okay=!buf && n>sizeof(zero) ?
+        BlkWriteZero(dv,dest/BLK_SIZE,n/BLK_SIZE) :
+        BlkDevWriteBytes(*dv.bd,buf?buf:zero,dest,n);
+    if (!okay)
       return false;
     if (buf)
       buf+=n;

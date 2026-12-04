@@ -219,7 +219,7 @@ static bool DrvFATLoad(CDrv &dv,int64_t index,uint8_t copy)
   uint64_t blk;
   if (!DrvFATSector(dv,index,copy,blk) || !dv.cur_fat_blk) return false;
   uint32_t sector[BLK_SIZE/4];
-  if (!BlkDevReadBytes(*dv.bd,reinterpret_cast<uint8_t *>(sector),blk*BLK_SIZE,BLK_SIZE))
+  if (!DrvReadBytes(dv,reinterpret_cast<uint8_t *>(sector),blk*BLK_SIZE,BLK_SIZE))
     return false;
   MemCpy(dv.cur_fat_blk,sector,BLK_SIZE);
   dv.cur_fat_blk_num=index;
