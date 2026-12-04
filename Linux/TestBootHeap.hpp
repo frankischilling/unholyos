@@ -119,6 +119,10 @@ constexpr CDefineList adam_defines[]{
      "FI\0FA\0FF\0FL\0MN\0PI\0PF\0PL\0BF\0DN\0HI\0AD\0AI\0AA\0AF\0AL\0", 16}};
 
 constexpr CDefineList adam_startup_lists[]{
+    {"ST_SPRITE_ED_MENU",
+     "Select/Unselect All\0 \0Select\0Select Rects\0Unselect\0Unselect Rects\0"
+     "Shift Points\0Shift Rects\0Shift Selected\0Transform Selected\0Set Origin\0"
+     "Insert Shift SubOrigin\0Edit as Text\0Insert Clip\0Main Menu\0", 15},
     {"ST_SPRITE_BITMAP_MENU",
      "Exit\0Main Menu\0Color\0Dither Color\0Width\0Point\0Line\0Arrow\0"
      "Rect\0Circle\0Text\0Text Box\0Text Diamond\0Flood Fill\0"

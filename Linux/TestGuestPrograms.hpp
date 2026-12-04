@@ -613,6 +613,24 @@ inline void CCharacterGraphicsTest::RunPrograms()
     cmd("Free(sprite_menu_body);sprite_menu_body=NULL;");
     std::cout << "Transformed the selection, canceled an edit, and transformed all elements\n";
 
+    vm.ResetDeadline(120s);
+    cmd("DocClear(,1);");
+    if (reference)
+      upload("Linux/Fixtures/SpriteEdDirectProbe.HC",true);
+    else
+      cmd(R"(ExeFile2("::/SpriteEdDirectProbe.HC");0;)");
+    cmd("SpriteEdDirectProbe;");
+    wait([&](const Cells &cells) {
+      const auto text=visible(cells);
+      const auto sidebar=text.find("Sprite SideBar");
+      return sidebar!=std::string::npos && sidebar>=81 &&
+             text.substr((sidebar/81-1)*81,80).find("SideBar")!=std::string::npos;
+    },"The sidebar title does not display the running command");
+    choose("Select/Unselect All");
+    choose("+] Sprite Main Menu");
+    wait_text("Sprite edit direct 1 2 1");
+    std::cout << "The original edit menu selected both elements and restored the document flags\n";
+
     return;
   }
   if (desktop == CDesktopTest::GrabMouse) {

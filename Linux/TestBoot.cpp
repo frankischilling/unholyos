@@ -341,6 +341,8 @@ int main(int argc, char **argv)
                               "SpriteTextEditProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteMenuProbe.HC",
                               "SpriteMenuProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteEdDirectProbe.HC",
+                              "SpriteEdDirectProbe.HC");
       }
       if (!reference && geometry)
         VerifyHostModuleMedia(argv[3], "Demo/Graphics/Extents.HC", "Extents.HC",

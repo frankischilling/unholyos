@@ -46,6 +46,10 @@ public:
     for (std::sregex_iterator it(bitmap.begin(), bitmap.end(), sprite_define), end;
          it != end; ++it)
       bitmap_defines.emplace((*it)[1].str(), (*it)[2].str());
+    const auto edit = ReadText("Adam/Gr/SpriteEd.HC");
+    for (std::sregex_iterator it(edit.begin(), edit.end(), sprite_define), end;
+         it != end; ++it)
+      edit_defines.emplace((*it)[1].str(), (*it)[2].str());
     VerifyTable(table, classes, false);
     VerifyTable(classes, kernel, true);
     Check(gr_data == graphics && gr_class && gr_class == gr_type,
@@ -116,7 +120,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(mesh_functions.size() == 44 && sources.size() == 242 + mesh_functions.size(),
+    Check(mesh_functions.size() == 44 && sources.size() == 265 + mesh_functions.size(),
           "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
@@ -124,8 +128,10 @@ public:
               mesh_classes.size() == 3 && mesh_clipboards.size() == 2 &&
               mesh_defines.size() == 9 && bitmap_defines.size() == 27 &&
               bitmap_menu_caller && Contains(bitmap_init, bitmap_menu_caller, 1) &&
-              startup_defines.size() == 32 + ode_defines.size() + sprite_defines.size() +
-                                        mesh_defines.size() + bitmap_defines.size(),
+              edit_class && edit_defines.size() == 18 &&
+              edit_menu_caller && Contains(edit_init, edit_menu_caller, 1) &&
+              startup_defines.size() == 33 + ode_defines.size() + sprite_defines.size() +
+                                        mesh_defines.size() + bitmap_defines.size() + edit_defines.size(),
           "Missing Adam startup data or defines");
     Check(flood_ray_class && sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
               sprite_list_callers.size() == 2 &&
@@ -159,7 +165,7 @@ private:
   std::map<std::string, std::string> ode_defines;
   std::map<std::string, std::string> sprite_defines;
   std::map<std::string, std::string> mesh_defines;
-  std::map<std::string, std::string> bitmap_defines;
+  std::map<std::string, std::string> bitmap_defines, edit_defines;
   std::set<std::string> mesh_functions, mesh_classes, mesh_clipboards;
   uint64_t gr_class = 0, gr_type = 0, gr_data = 0;
   using AsmAlias = std::pair<const char *, const char *>;
@@ -182,6 +188,7 @@ private:
   bool text_help = false, transform_help = false, gr_files_help = false;
   bool sprite_help = false;
   bool flood_ray_class = false;
+  bool edit_class = false;
   uint64_t draw_std_ms = 0;
   std::set<std::string> sprite_classes, graphics_bound;
   const std::set<std::string> graphics_declarations{
@@ -189,7 +196,8 @@ private:
   std::set<uint64_t> sprite_list_callers;
   std::pair<uint64_t, uint64_t> sprite_init{};
   std::pair<uint64_t, uint64_t> bitmap_init{};
-  uint64_t bitmap_menu_caller = 0;
+  std::pair<uint64_t, uint64_t> edit_init{};
+  uint64_t bitmap_menu_caller = 0, edit_menu_caller = 0;
   std::set<std::string> palette_arrays,math_arrays,sprite_arrays;
   uint64_t rainbow_caller = 0;
   bool rainbow_init = false;
@@ -501,7 +509,19 @@ private:
         {"SpriteElem2Code", "Gr/SpriteCode"}, {"Sprite2Code", "Gr/SpriteCode"},
         {"Code2SpriteElem", "Gr/SpriteCode"}, {"Code2Sprite", "Gr/SpriteCode"},
         {"SpriteSideBar2SpriteQue", "Gr/SpriteSideBar"}, {"SpriteSideBarPickNew", "Gr/SpriteSideBar"},
-        {"SpriteSideBarTask2", "Gr/SpriteSideBar"}, {"SpriteSideBarTask", "Gr/SpriteSideBar"}};
+        {"SpriteSideBarTask2", "Gr/SpriteSideBar"}, {"SpriteSideBarTask", "Gr/SpriteSideBar"},
+        {"SpriteSetSettings", "Gr/SpriteEd"}, {"SpritePolyPtPlot", "Gr/SpriteEd"},
+        {"Sprite2SpriteQue", "Gr/SpriteEd"}, {"SpriteQue2Sprite", "Gr/SpriteEd"},
+        {"SpriteEdUpdate", "Gr/SpriteEd"}, {"SpriteSetOrigin", "Gr/SpriteEd"},
+        {"SpriteTransformCircle", "Gr/SpriteEd"}, {"SpriteTransformEllipse", "Gr/SpriteEd"},
+        {"SpriteTransformRect", "Gr/SpriteEd"}, {"SpriteTransformBitMap", "Gr/SpriteEd"},
+        {"SpriteTransformQue", "Gr/SpriteEd"}, {"SpriteQueSelCnt", "Gr/SpriteEd"},
+        {"SpriteQueSelAll", "Gr/SpriteEd"}, {"SpriteEdText", "Gr/SpriteEd"},
+        {"GrInit3", "Gr/SpriteEd"}, {"PopUpSpriteEd", "Gr/SpriteEd"},
+        {"EdSpriteNew", "Gr/SpriteEd"}, {"SpritePtQueNew", "Gr/SpriteEd"},
+        {"SpriteCtrlPtsDraw", "Gr/SpriteEd"}, {"SpriteCtrlPtsMove", "Gr/SpriteEd"},
+        {"SpriteSelUnselShiftPts", "Gr/SpriteEd"}, {"SpriteEd", "Gr/SpriteEd"},
+        {"SpriteTransform", "Gr/SpriteEd"}};
     const auto it = expected.find(name);
     const bool mesh = mesh_functions.contains(name);
     Check((mesh || it != expected.end()) && sources.insert(name).second,
@@ -536,6 +556,12 @@ private:
       is_public=false;
       Check(fun[4] && ReadGuestName(vm, fun[4]) == "Graphics/Sprite;Sprites",
             "Invalid sprite sidebar help index");
+    }
+    if (source == "Gr/SpriteEd") {
+      is_public=name=="SpriteTransform";
+      const auto help=is_public ? "Graphics/Sprite;Sprites;Graphics/Math/3D Transformation" :
+                                  "Graphics/Sprite;Sprites";
+      Check(fun[4] && ReadGuestName(vm, fun[4]) == help, "Invalid sprite editor help index");
     }
     if (source == "Gr/GrSpritePlot") {
       const auto index = name == "DocSprite" || name == "Sprite" ?
@@ -577,6 +603,8 @@ private:
       sprite_init = {first, end};
     if (name == "GrInit4")
       bitmap_init = {first, end};
+    if (name == "GrInit3")
+      edit_init = {first, end};
     if (name == "DrawStdMs")
       draw_std_ms = entry;
     for (uint64_t i = 0; i < lines; i++) {
@@ -600,8 +628,9 @@ private:
       const bool sprite = name.starts_with("ST_SPRITE_ELEM_");
       const bool rainbow = name == "ST_RAINBOW_10";
       const bool bitmap = name == "ST_SPRITE_BITMAP_MENU";
+      const bool editor = name == "ST_SPRITE_ED_MENU";
       Check(uint32_t(def[2]) == 4 && def[10] == list->count && !def[4] &&
-                (sprite || rainbow || bitmap ? link.starts_with("AD:0x") : link == "AD:0x0"),
+                (sprite || rainbow || bitmap || editor ? link.starts_with("AD:0x") : link == "AD:0x0"),
             ("Invalid Adam startup list " + name).c_str());
       if (sprite)
         sprite_list_callers.insert(std::stoull(link.substr(5), nullptr, 16));
@@ -609,6 +638,8 @@ private:
         rainbow_caller = std::stoull(link.substr(5), nullptr, 16);
       if (bitmap)
         bitmap_menu_caller = std::stoull(link.substr(5), nullptr, 16);
+      if (editor)
+        edit_menu_caller = std::stoull(link.substr(5), nullptr, 16);
       Allocation(def[8], 1, list->data.size());
       Allocation(def[9], 1, list->count * sizeof(uint64_t));
       const auto literal = Read<1>(def[9])[0];
@@ -721,6 +752,13 @@ private:
             ("Invalid bitmap editor define " + name).c_str());
       return;
     }
+    if (auto it = edit_defines.find(name); it != edit_defines.end()) {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX && !def[9] &&
+                idx == "Graphics/Sprite;Sprites" && link.starts_with("FL:") &&
+                link.find("/Adam/Gr/SpriteEd.HC,") != std::string::npos && value == it->second,
+            ("Invalid sprite editor define " + name).c_str());
+      return;
+    }
     if (name == "ST_BIBLE_LINES") {
       Check(uint32_t(def[2]) == 4 && def[10] == UINT64_MAX && !def[9] &&
                 !def[4] && link.starts_with("AD:0x") && value == "100110",
@@ -822,6 +860,14 @@ private:
                 gr_class = address;
               } else if (name == "CFFRay")
                 FloodRayClass(cls, link);
+              else if (name == "CEdSprite") {
+                Check(!edit_class && cls[8] == 88 && uint32_t(cls[2]) == HTT_CLASS &&
+                          link.starts_with("FL:") &&
+                          link.find("/Adam/Gr/SpriteEd.HC,") != std::string::npos &&
+                          cls[4] && ReadGuestName(vm, cls[4]) == "Graphics/Sprite;Sprites",
+                      "Invalid original sprite control point class");
+                edit_class=true;
+              }
               else if (link.find("/Adam/Gr/SpriteMesh.HC,") != std::string::npos) {
                 static const std::map<std::string, uint64_t> sizes{
                     {"CMeshEdVertex", sizeof(CMeshEdVertex)},

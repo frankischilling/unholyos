@@ -22,11 +22,45 @@ bool CmpCall(CCmpCtrl &cc, const uint8_t *machine, uint64_t &result)
   return false;
 }
 
+static void ExeCmdLineTitle(CTask &task, const CLexFile *file);
+
+class CExeCmdLineTitle
+{
+public:
+  explicit CExeCmdLineTitle(CTask &task) : task(task), title_src(task.title_src)
+  {
+    MemCpy(title,task.task_title,sizeof(title));
+    if (title_src!=TTS_LOCKED_CONST)
+      task.title_src=TTS_CUR_LEX;
+  }
+
+  ~CExeCmdLineTitle()
+  {
+    if (task.title_src!=TTS_LOCKED_CONST) {
+      task.title_src=title_src;
+      MemCpy(task.task_title,title,sizeof(title));
+    }
+  }
+
+  void Update(const CLexFile *file)
+  {
+    if (task.title_src==TTS_CUR_LEX)
+      ExeCmdLineTitle(task,file);
+  }
+
+private:
+  static constexpr uint8_t TTS_LOCKED_CONST=1,TTS_CUR_LEX=4;
+  CTask &task;
+  uint8_t title_src,title[sizeof(CTask::task_title)];
+};
+
 bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
 {
+  CExeCmdLineTitle title(*CurrentTask());
   result = 0;
   while (cc.token != TK_EOF &&
          (cc.token != '}' || !(cc.flags & CCF_EXE_BLK))) {
+    title.Update(cc.lex_include_stk);
     uint8_t *machine;
     CRawType type;
     if (!LexStmt2Bin(cc, machine, type))
@@ -123,18 +157,12 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
     RaiseHolyC(COMPILER_ERROR);
   const auto lex_stmt = lex->val;
   auto &ctrl = *reinterpret_cast<CCmpCtrlHolyC *>(cc);
-  constexpr uint8_t TTS_LOCKED_CONST = 1, TTS_CUR_LEX = 4;
   constexpr uint64_t CMPF_PRS_SEMICOLON = 8;
-  const auto title_src = task.title_src;
-  uint8_t title[sizeof(task.task_title)];
-  MemCpy(title, task.task_title, sizeof(title));
-  if (title_src != TTS_LOCKED_CONST)
-    task.title_src = TTS_CUR_LEX;
+  CExeCmdLineTitle title(task);
   uint64_t result = 0;
   while (cc->token != TK_EOF &&
          (cc->token != '}' || !(cc->flags & CCF_EXE_BLK))) {
-    if (task.title_src == TTS_CUR_LEX)
-      ExeCmdLineTitle(task, cc->lex_include_stk);
+    title.Update(cc->lex_include_stk);
     cc->flags &= ~CCF_HAS_MISC_DATA;
     int64_t type = RT_I64;
     auto address = CallHolyC3(lex_stmt, reinterpret_cast<uintptr_t>(cc),
@@ -157,10 +185,6 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
     }
     if (!(cc->flags & CCF_HAS_MISC_DATA))
       Free(machine);
-  }
-  if (task.title_src != TTS_LOCKED_CONST) {
-    task.title_src = title_src;
-    MemCpy(task.task_title, title, sizeof(title));
   }
   return cc->flags & CCF_JUST_LOAD ? !ctrl.error_cnt : result;
 }
