@@ -88,7 +88,7 @@ public:
       retained = code[0];
       ++retained_statements;
     }
-    Check(retained_statements == 9 && text_help && rainbow_init &&
+    Check(retained_statements == 11 && text_help && rainbow_init &&
               std::all_of(std::begin(asm_sources), std::end(asm_sources),
                           [](const auto &image) { return image.retained; }),
           "Missing retained Adam assembler blocks or text help registration");
@@ -125,7 +125,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(mesh_functions.size() == 44 && sources.size() == 286 + mesh_functions.size(),
+    Check(mesh_functions.size() == 44 && sources.size() == 289 + mesh_functions.size(),
           "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
@@ -539,14 +539,16 @@ private:
         {"SMBitMap", "Gr/SpriteMain"}, {"SMMesh", "Gr/SpriteMain"},
         {"SMShiftableMesh", "Gr/SpriteMain"}, {"SMTaskTitleSet", "Gr/SpriteMain"},
         {"SpriteMainEd", "Gr/SpriteMain"}, {"EdSpriteIns", "Gr/SpriteMain"},
-        {"EdSpriteEd", "Gr/SpriteMain"}};
+        {"EdSpriteEd", "Gr/SpriteMain"}, {"CtrlAltZ", "Gr/GrEnd"},
+        {"Scrn2Clip", "Gr/GrEnd"}, {"CtrlAltS", "Gr/GrEnd"}};
     const auto it = expected.find(name);
     const bool mesh = mesh_functions.contains(name);
     Check((mesh || it != expected.end()) && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
     const auto source = mesh ? std::string_view("Gr/SpriteMesh") : it->second;
     const auto link = ReadGuestName(vm, fun[3]);
-    bool is_public = !mesh && source != "Gr/SpriteBitMap" && name != "TaskRepTask" && name != "GrInit1" &&
+    bool is_public = !mesh && source != "Gr/SpriteBitMap" && source != "Gr/GrEnd" &&
+        name != "TaskRepTask" && name != "GrInit1" &&
         name != "GrPaletteIndicesSet" &&
         (source != "Gr/GrInitB" || name == "WinZBufUpdate") &&
         (source != "Gr/GrScrn" || name == "GrScaleZoom") &&
@@ -586,6 +588,9 @@ private:
       Check(fun[4] && ReadGuestName(vm, fun[4])=="Graphics/Sprite;Sprites",
             "Invalid sprite main menu help index");
     }
+    if (source == "Gr/GrEnd")
+      Check(fun[4] && ReadGuestName(vm, fun[4])=="Graphics/Scrn",
+            "Invalid graphics shortcut help index");
     if (source == "Gr/GrSpritePlot") {
       const auto index = name == "DocSprite" || name == "Sprite" ?
           "Graphics/Sprite;DolDoc/Output;StdOut/DolDoc" : "Graphics/Sprite;Sprites";
