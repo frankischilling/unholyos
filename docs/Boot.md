@@ -5796,13 +5796,19 @@ PC machine, one `qemu64` CPU, 512 MiB, and CD boot. The standard
 distribution also includes both original files from the reference CD
 at the root.
 
-## DolDoc plain-text shortcuts
+## DolDoc text and formatting shortcuts
 
 `DocPlainToggleProbe.HC` drives the Ctrl+T and Ctrl+Shift+T actions
 through `DocPutKey`. It checks the visible source of a color command,
 the saved bytes after a full-document round trip, conversion of a
 single link to text and back, and the form guard. GCC, Clang, and the
 pinned TempleOS guest each reported `Plain Toggle 1F`.
+
+`DocFormatKeyProbe.HC` checks indentation, blink, underline, word
+wrap, inversion, and both script modes through the same key entry
+point. It checks the key descriptions, the distinction between
+Ctrl+I and Tab, and the bytes saved from both formatted and plain-text
+documents. The probe reports `Format Keys FF` when all checks pass.
 
 ```sh
 make -j8 test-doc-plain-toggle

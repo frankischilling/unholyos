@@ -40,6 +40,65 @@ static void EdPage(CDoc &doc,int64_t sc,bool down)
   }
 }
 
+static bool DocFormatKey(CDoc &doc,int64_t ch,int64_t sc)
+{
+  const bool shift=sc&SCF_SHIFT;
+  constexpr auto script_modes=DOCF_SUPERSCRIPT_MODE|DOCF_SUBSCRIPT_MODE;
+  uint64_t script=doc.flags&script_modes;
+  const char *command,*desc;
+  switch (ch) {
+  case CH_CTRLI:
+    if (!(sc&SCF_CTRL))
+      return false;
+    if (uint8_t(sc)==SC_TAB)
+      return true;
+    command=shift ? "$ID,-2$" : "$ID,2$";
+    desc=shift ? "Dol /Unindent 2" : "Dol /Indent 2";
+    break;
+  case CH_CTRLK:
+    command=shift ? "$BK,0$" : "$BK,1$";
+    desc=shift ? "Dol /Blinking Text Off" : "Dol /Blinking Text On";
+    break;
+  case CH_CTRLP:
+    if (script) {
+      command="$SY,0$";
+      desc="Dol /Toggle Super or Sub script";
+      script=0;
+    } else if (shift) {
+      command="$SY,3$";
+      desc="Dol /Toggle Subscript";
+      script=DOCF_SUBSCRIPT_MODE;
+    } else {
+      command="$SY,-3$";
+      desc="Dol /Toggle Superscript";
+      script=DOCF_SUPERSCRIPT_MODE;
+    }
+    break;
+  case CH_CTRLU:
+    command=shift ? "$UL,0$" : "$UL,1$";
+    desc=shift ? "Dol /Underline Off" : "Dol /Underline On";
+    break;
+  case CH_CTRLW:
+    command=shift ? "$WW,0$" : "$WW,1$";
+    desc=shift ? "Dol /Word Wrap Off" : "Dol /Word Wrap On";
+    break;
+  case CH_CTRLZ:
+    command=shift ? "$IV,0$" : "$IV,1$";
+    desc=shift ? "Dol /Inverted Text Off" : "Dol /Inverted Text On";
+    break;
+  default:
+    return false;
+  }
+  if (sc&SCF_KEY_DESC)
+    SetKeyDescription(desc);
+  else {
+    DocPutS(doc,command,StrLen(command));
+    if (ch==CH_CTRLP)
+      doc.flags=(doc.flags&~script_modes)|script;
+  }
+  return true;
+}
+
 extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
 {
   if (!doc)
@@ -55,6 +114,9 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     if (!DocCleanScanCode(uint8_t(sc)))
       doc->flags |= DOCF_UNDO_DIRTY;
     DocCaptureUndo(*doc);
+    if (CH_CTRLI<=ch && ch<=CH_CTRLZ && !(sc&(SCF_ALT|SCF_KEY_UP)) &&
+        DocFormatKey(*doc,ch,sc))
+      return;
   }
   if ((sc&SCF_KEY_DESC) || (ch==CH_CTRLF &&
       (sc&(SCF_CTRL|SCF_ALT|SCF_SHIFT|SCF_KEY_UP))==(SCF_CTRL|SCF_SHIFT))) {
