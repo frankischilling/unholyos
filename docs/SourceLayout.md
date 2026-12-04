@@ -1453,9 +1453,12 @@ light-red outline and the red overlay, then restores the pen and color.
 In VGA text mode the bootstrap inverts the cursor cell while encoding the frame so the stored text
 attribute stays stable between refreshes.
 
-`GrScaleZoom` updates the mouse scale and offset on all three axes.
-`CtrlAltZ` in `Adam/Gr/GrEnd.cpp` doubles the scale, or halves it with
-Shift. `GrZoomInScrn` follows the plane layout and padding in
+Adam loads Terry A. Davis's original `Adam/Gr/GrScrn.HC` after
+`GrMath.HC`. HolyC callers use its `GrScaleZoom` to update the mouse
+scale and offset on all three axes. `CtrlAltZ` in `Adam/Gr/GrEnd.cpp`
+uses the native equivalent to double the scale, or halve it with Shift.
+The window manager uses the native screen update in `GrScrn.cpp`.
+`GrZoomInScrn` follows the plane layout and padding in
 `Adam/Gr/GrScrn.HC`. The assembly loop writes pairs of adjacent slices
 from the selected zoom table, then duplicates the scanline. The HolyC
 compiler exposes `GR_SCRN_ZOOM_MAX` and `gr.scrn_zoom_tables` with the

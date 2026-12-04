@@ -94,7 +94,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 129, "Missing original Adam startup functions");
+    Check(sources.size() == 141, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help &&
@@ -404,7 +404,13 @@ private:
         {"RegPoly", "Gr/GrMath"}, {"D3I32Dist", "Gr/GrMath"}, {"D3I32DistSqr", "Gr/GrMath"},
         {"D3I32Norm", "Gr/GrMath"}, {"D3I32NormSqr", "Gr/GrMath"},
         {"Bezier2", "Gr/GrMath"}, {"Bezier3", "Gr/GrMath"}, {"BSpline2", "Gr/GrMath"},
-        {"BSpline3", "Gr/GrMath"}, {"ClipLine", "Gr/GrMath"}};
+        {"BSpline3", "Gr/GrMath"}, {"ClipLine", "Gr/GrMath"},
+        {"GrUpdateTaskODEs", "Gr/GrScrn"}, {"GrUpdateTaskWin", "Gr/GrScrn"},
+        {"GrUpdateTasks", "Gr/GrScrn"}, {"GrFixZoomScale", "Gr/GrScrn"},
+        {"GrScaleZoom", "Gr/GrScrn"}, {"GrZoomInScrn", "Gr/GrScrn"},
+        {"GrUpdateTextBG", "Gr/GrScrn"}, {"GrUpdateTextFG", "Gr/GrScrn"},
+        {"DCBlotColor8", "Gr/GrScrn"}, {"GrUpdateTextModeText", "Gr/GrScrn"},
+        {"GrUpdateVGAGraphics", "Gr/GrScrn"}, {"GrUpdateScrn", "Gr/GrScrn"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
@@ -412,6 +418,7 @@ private:
     bool is_public = name != "TaskRepTask" && name != "GrInit1" &&
         name != "GrPaletteIndicesSet" &&
         (it->second != "Gr/GrInitB" || name == "WinZBufUpdate") &&
+        (it->second != "Gr/GrScrn" || name == "GrScaleZoom") &&
         (it->second != "Training" || name == "KeyMap" || name == "TipOfDay");
     if (it->second == "AMathODE")
       is_public = name == "ODENew" || name == "ODEPause" || name == "ODEDel" ||
