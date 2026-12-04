@@ -167,7 +167,8 @@ inline void CCharacterGraphicsTest::RunFindWizard()
 {
   cmd("WinMax;AutoComplete(0);0;");
   cmd(R"(Cd("::/Adam");CEdFindText *fw=DocPut->find_replace;0;)");
-  cmd(R"(StrCpy(fw->find_text,"WinCursorPosSet");fw->match_case=TRUE;fw->whole_labels=TRUE;0;)");
+  cmd(R"(StrCpy(fw->find_text,"WinCursorPosSet");0;)");
+  cmd("fw->match_case=TRUE;fw->whole_labels=TRUE;0;");
   key("ctrl-shift-f");
   wait_text("FILE MASK");
   wait_text("WinCursorPosSet");
