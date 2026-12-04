@@ -257,6 +257,9 @@ bool MakeAdam()
   constexpr const char *sprite_records="/Adam/Gr/SpriteNew.HC";
   if (!AdamSourceLoad(sprite_records,&retained_code))
     return fail(sprite_records);
+  constexpr const char *sprite_plot="/Adam/Gr/GrSpritePlot.HC";
+  if (!AdamSourceLoad(sprite_plot,&retained_code))
+    return fail(sprite_plot);
   if (!GrInitStart(table))
     return fail(graphics_init);
   gr_point_offsets={

@@ -104,7 +104,7 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(sources.size() == 216, "Missing original Adam startup functions");
+    Check(sources.size() == 227, "Missing original Adam startup functions");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help && sprite_help && sprite_arrays.size() == 2 &&
@@ -464,7 +464,13 @@ private:
         {"SpriteElemQuedBaseSize", "Gr/SpriteNew"}, {"SpriteElemSize", "Gr/SpriteNew"},
         {"SpriteSize", "Gr/SpriteNew"}, {"SpriteTypeMask", "Gr/SpriteNew"},
         {"SpriteSelAll", "Gr/SpriteNew"}, {"DC2Sprite", "Gr/SpriteNew"},
-        {"SpriteElem2Summary", "Gr/SpriteNew"}};
+        {"SpriteElem2Summary", "Gr/SpriteNew"},
+        {"Sprite3", "Gr/GrSpritePlot"}, {"Sprite3B", "Gr/GrSpritePlot"},
+        {"Sprite3Mat4x4B", "Gr/GrSpritePlot"}, {"Sprite3XB", "Gr/GrSpritePlot"},
+        {"Sprite3YB", "Gr/GrSpritePlot"}, {"Sprite3ZB", "Gr/GrSpritePlot"},
+        {"SpriteExtents", "Gr/GrSpritePlot"}, {"Sprite2DC", "Gr/GrSpritePlot"},
+        {"SpriteInterpolate", "Gr/GrSpritePlot"}, {"DocSprite", "Gr/GrSpritePlot"},
+        {"Sprite", "Gr/GrSpritePlot"}};
     auto it = expected.find(name);
     Check(it != expected.end() && sources.insert(name).second,
           "Unexpected or duplicate original Adam function");
@@ -488,6 +494,11 @@ private:
           !name.starts_with("GrLinePlot") && name != "GrLineFat3";
     if (it->second == "Gr/SpriteNew")
       is_public = name == "SpriteSize" || name == "DC2Sprite" || name == "SpriteElem2Summary";
+    if (it->second == "Gr/GrSpritePlot") {
+      const auto index = name == "DocSprite" || name == "Sprite" ?
+          "Graphics/Sprite;DolDoc/Output;StdOut/DolDoc" : "Graphics/Sprite;Sprites";
+      Check(fun[4] && ReadGuestName(vm, fun[4]) == index, "Invalid sprite renderer help index");
+    }
     Check(link.starts_with("FL:") &&
               link.find("/Adam/" + std::string(it->second) + ".HC,") !=
                   std::string::npos &&
