@@ -4346,6 +4346,12 @@ Ctrl+Shift+O collapses them through `DocRecalcLib.cpp::DocCollapseCpp`.
 Tree layout follows `DOCEF_TREE`, including text entries marked as
 tree branches.
 
+Ctrl+B toggles the document window's border through `Adam/Win.cpp`.
+Ctrl+D releases the document lock and calls the file manager through
+the existing `DocKeyCommandCpp` module import. It reacquires the lock
+when `Adam/ABlkDev/FileMgr.cpp` returns.
+Both keys and their descriptions follow `Adam/DolDoc/DocPutKey.HC`.
+
 Ctrl+Enter inserts a page-break entry through `DocChar.cpp::EdCharIns`,
 following `Adam/DolDoc/DocChar.HC`. Ctrl+Shift+Enter inserts a newline.
 Overstrike mode advances by a displayed row, and the hex editor and

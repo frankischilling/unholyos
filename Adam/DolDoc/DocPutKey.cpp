@@ -277,8 +277,20 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       }
       return;
     }
+    if (!shift && ch==CH_CTRLB) {
+      if (auto *task=doc->win_task)
+        WinBorderCpp(!!(task->display_flags&DISPLAYF_NO_BORDER),task);
+      return;
+    }
     if ((!shift && ch == CH_CTRLC) || (!ch && key == SC_INS && ctrl && !shift)) {
       ClipCopyCpp(doc);
+      return;
+    }
+    if (!shift && ch==CH_CTRLD) {
+      const bool unlocked=DocUnlock(*doc);
+      DocKeyCommandCpp(ch,sc);
+      if (unlocked)
+        DocLock(*doc);
       return;
     }
     if ((!shift && ch == CH_CTRLX) || (!ch && key == SC_DELETE && shift && !ctrl)) {

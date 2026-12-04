@@ -1,10 +1,14 @@
 #include "DocPutKey.hpp"
+#include "../ABlkDev/FileMgr.hpp"
 #include "../Opt/Utils/Find.hpp"
 
 extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc)
 {
   if (!(sc&SCF_KEY_DESC)) {
-    FindWizCpp();
+    if (ch==CH_CTRLD)
+      FileMgrCpp(FM_NORMAL,nullptr);
+    else if (ch==CH_CTRLF)
+      FindWizCpp();
     return;
   }
   const char *desc = nullptr;
@@ -35,8 +39,12 @@ extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc)
     desc = shift ? "Cmd /Word Definition" : "Edit/Autocomplete Word";
   else if (!shift && ch == CH_CTRLA)
     desc = "Edit/Save As";
+  else if (!shift && ch == CH_CTRLB)
+    desc = "Cmd /Toggle Border";
   else if (!shift && ch == CH_CTRLC)
     desc = "Edit/Copy to Clip";
+  else if (!shift && ch == CH_CTRLD)
+    desc = "Cmd /File Manager";
   else if (ch == CH_CTRLF)
     desc = shift ? "Cmd /Search Files" : "Edit/Find & Replace";
   else if (!shift && ch == CH_CTRLG)

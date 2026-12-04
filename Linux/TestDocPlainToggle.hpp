@@ -14,7 +14,9 @@ static int TestDocPlainToggle(int argc, char **argv, bool reference)
       {"doc-line-tree-keys", "/DocLineTreeKeyProbe.HC", "", "Line Tree Keys ",
        "Line Tree Keys", "Line Tree Keys 7F\n", {}, true},
       {"doc-pagination", "/DocPaginationProbe.HC", "", "Page Keys ",
-       "Page Keys", "Page Keys 3FF\n", {}, true}};
+       "Page Keys", "Page Keys 3FF\n", {}, true},
+      {"doc-window-keys", "/DocWindowKeyProbe.HC", "", "Window Keys ",
+       "Window Keys", "Window Keys 1F\n", {}, true}};
   try {
     fs::create_directories(dir);
     if (!reference)
