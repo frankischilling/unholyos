@@ -557,20 +557,21 @@ struct CCharacterGraphicsTest
 
   void move_pointer(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,
                     int64_t tolerance = 1) {
-    bool reached = false;
     for (unsigned i = 0; i < 90; i++) {
       const auto coords = ReadPhysical<2>(vm, mouse[0]);
       auto dx = x - int64_t(coords[0]), dy = y - int64_t(coords[1]);
       if (std::abs(dx) <= tolerance && std::abs(dy) <= tolerance) {
-        reached = true;
-        break;
+        std::this_thread::sleep_for(100ms);
+        return;
       }
       MouseMove(vm, std::clamp(dx, int64_t(-40), int64_t(40)) * 2,
                 std::clamp(dy, int64_t(-40), int64_t(40)) * 2);
       std::this_thread::sleep_for(55ms);
     }
-    Check(reached, "Mouse did not reach the DolDoc entry");
-    std::this_thread::sleep_for(100ms);
+    const auto coords = ReadPhysical<2>(vm, mouse[0]);
+    throw std::runtime_error("Mouse did not reach " + std::to_string(x) + "," +
+                             std::to_string(y) + " from " + std::to_string(int64_t(coords[0])) +
+                             "," + std::to_string(int64_t(coords[1])));
   }
 
   void pointer_button(bool down, const std::array<uint64_t, 3> &mouse,

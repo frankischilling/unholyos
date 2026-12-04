@@ -1021,8 +1021,13 @@ the depth buffer to zero until the window manager owns it.
 
 Adam loads Terry A. Davis's `Adam/Gr/GrBitMap.HC` after `GrScrn.HC`.
 HolyC calls the loaded bitmap routines. The native compositor and C++
-drawing callers continue to use the implementations linked into the
-kernel and compiler module.
+drawing callers use the implementations linked into the kernel and
+compiler module. The HolyC `GrBlot` entry in `Adam/Gr/GrBitMap.asm` uses
+the native word loop for ordinary transparent EQU blits between separate
+device contexts. Other calls through that entry run the compiled
+`Adam/Gr/GrBitMap.HC::GrBlot`, including overlapping and opaque blits,
+extent recording, nearest-point tracking and probability dithering.
+The original line table describes the compiled HolyC body.
 
 Opaque blits read a word's source pixels before writing the corresponding
 destination pixels, including when the two contexts share storage.
@@ -1037,15 +1042,16 @@ and overlapping source and destination pixels in the guest.
 `StoreOrderProbe.HC` checks the pointer updates used by the word blitter.
 Following `Compiler/BackB.HC::ICAssignPostIncDec`, a store through a
 postfix pointer evaluates the value, stores it, and then advances the
-pointer. The compiler also reads a simple destination pointer after
-evaluating the value, so a postfix update on that side can change where
-the value is stored.
+pointer. A simple indirect store reads its destination pointer after any
+value expression that may update it. Pure expressions keep the existing
+address and value instruction sequence.
 
 `GrBlot` also handles transparent EQU, MONO and XOR eight pixels at a
 time when the device contexts have separate bodies and the plot has no
 per-pixel side effects. A transparent EQU or XOR byte leaves the
 destination alone. A MONO byte selects the foreground color when it is
-nonzero. The renderer checks window depth once per character cell, as in
+nonzero. The renderer checks window depth once per character cell and
+keeps the window's depth for the duration of the blit, as in
 `Adam/Gr/GrBitMap.HC::GrBlot`. Overlapping buffers, nearest-point
 tracking, extent recording and probability dithering use the original
 pixel order. The probe covers clipping, overlapping writes, transparent

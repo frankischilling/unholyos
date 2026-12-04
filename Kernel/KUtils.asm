@@ -254,7 +254,7 @@ GLOBAL BootTextLayerHC
 GLOBAL SignI64HC,RandI16HC,RandU16HC,RandI32HC
 GLOBAL RandU32HC,RandI64HC,RandU64HC,RandHC
 GLOBAL SeedHC,IsPixCovered0HC,GrPlot0HC,GrPeek0HC
-GLOBAL GrBlotHC,GrRectHC,GrRectBHC,GrClampHC
+GLOBAL GrRectHC,GrRectBHC,GrClampHC
 GLOBAL GrPlotHC,GrPeekHC,GrLineHC,ClipLineHC
 GLOBAL GrFloodFillHC,GrFloodFill3HC
 GLOBAL GrFillCircleHC,GrPlot3BHC,GrPlot3HC,GrLine3HC,DCThickScaleHC
@@ -332,7 +332,7 @@ EXTERN BootTextLayer
 EXTERN SignI64Cpp,RandI16Cpp,RandU16Cpp,RandI32Cpp
 EXTERN RandU32Cpp,RandI64Cpp,RandU64Cpp,RandCpp
 EXTERN SeedCpp,IsPixCovered0Cpp,GrPlot0Cpp,GrPeek0Cpp
-EXTERN GrBlotCpp,GrRectCpp,GrRectBCpp,GrClampCpp
+EXTERN GrRectCpp,GrRectBCpp,GrClampCpp
 EXTERN GrPlotCpp,GrPeekCpp,GrLineCpp,ClipLineCpp
 EXTERN GrFloodFillCpp,GrFloodFill3Cpp
 EXTERN GrFillCircleCpp,GrPlot3BCpp,GrPlot3Cpp,GrLine3Cpp,DCThickScaleCpp
@@ -658,7 +658,6 @@ HOLYC_CPP SeedHC,SeedCpp,2
 HOLYC_CPP IsPixCovered0HC,IsPixCovered0Cpp,3
 HOLYC_CPP GrPlot0HC,GrPlot0Cpp,3
 HOLYC_CPP GrPeek0HC,GrPeek0Cpp,3
-HOLYC_CPP GrBlotHC,GrBlotCpp,4
 HOLYC_CPP GrRectHC,GrRectCpp,5
 HOLYC_CPP GrRectBHC,GrRectBCpp,5
 HOLYC_CPP GrClampHC,GrClampCpp,7

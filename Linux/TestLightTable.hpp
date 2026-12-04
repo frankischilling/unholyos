@@ -47,6 +47,13 @@ static void VerifyLightTable(CCharacterGraphicsTest &test)
   const auto frame=ReadPhysical<1>(vm,updates)[0];
   test.wait([&](const auto &) {return ReadPhysical<1>(vm,updates)[0]>=frame+2;},
             "LightTable's window did not update after the burst");
+  const auto before_sample=ReadPhysical<1>(vm,updates)[0];
+  const auto started=std::chrono::steady_clock::now();
+  std::this_thread::sleep_for(std::chrono::seconds(2));
+  const auto sampled=ReadPhysical<1>(vm,updates)[0]-before_sample;
+  const std::chrono::duration<double> duration=std::chrono::steady_clock::now()-started;
+  std::cout << "LightTable seeded burst " << sampled/duration.count()
+            << " window updates/s\n";
   const auto rgb=CaptureDemoVGA(test,"light-table-burst");
   const auto &ray=vga_colors[LTRED];
   size_t visible=0;
@@ -57,10 +64,17 @@ static void VerifyLightTable(CCharacterGraphicsTest &test)
   test.wait([&](const auto &) {return ReadPhysical<1>(vm,photons)[0]==0;},
             "LightTable did not clear its photon queue on restart");
 
-  test.move_pointer(150,280,mouse);
-  test.pointer_button(true,mouse);
-  test.move_pointer(470,280,mouse);
-  test.pointer_button(false,mouse);
+  const auto before_drag=ReadPhysical<1>(vm,updates)[0];
+  try {
+    test.move_pointer(150,280,mouse);
+    test.pointer_button(true,mouse);
+    test.move_pointer(470,280,mouse);
+    test.pointer_button(false,mouse);
+  } catch (const std::exception &error) {
+    const auto completed=ReadPhysical<1>(vm,updates)[0]-before_drag;
+    throw std::runtime_error(std::string(error.what()) + " after " +
+                             std::to_string(completed) + " LightTable updates");
+  }
   // The stock 16 MiB setting draws 4,771 consecutive bits in row 4054.
   constexpr uint64_t first=38673341,last=38678111;
   const auto bitmap=ReadPhysical<1>(vm,mirror)[0];

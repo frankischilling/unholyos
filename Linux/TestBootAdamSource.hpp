@@ -15,9 +15,10 @@ public:
 
   std::array<uint64_t, 2> Verify(uint64_t table, uint64_t classes,
                                  uint64_t kernel, uint64_t graphics,
-                                 uint64_t retained,
+                                 uint64_t retained, uint64_t gr_blot_entry,
                                  std::span<const CNativeSourceMap> maps)
   {
+    gr_blot_export = gr_blot_entry;
     const auto ode = ReadText("Adam/AMathODE.HC");
     const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
     for (std::sregex_iterator it(ode.begin(), ode.end(), define), end;
@@ -164,6 +165,7 @@ private:
   std::set<std::string> sources;
   std::set<std::string> adam_declarations, adam_bound, adam_runtime;
   uint64_t adam_winmgr = 0, native_winmgr = 0;
+  uint64_t gr_blot_export = 0;
   std::set<std::string> startup_defines;
   std::map<std::string, uint64_t> home_functions, home_exports;
 
@@ -443,7 +445,6 @@ private:
               !(uint16_t(fun[10] >> 48) & 0x3001) &&
               bool(fun[2] & 0x01000000) == is_public,
           "Adam function did not retain its original source and definition");
-    const auto code_size = Allocation(fun[19], 0);
     const auto map = fun[5];
     Check(map, "Adam function has no source line table");
     const auto range = Read<1>(map)[0];
@@ -456,7 +457,9 @@ private:
       return uint32_t(pair >> ((index % 2) * 32));
     };
     const uint64_t first = address(0), end = address(lines);
-    Check(first == fun[19] && end > first && end - first <= code_size,
+    const auto entry = name == "GrBlot" ? gr_blot_export : first;
+    const auto code_size = Allocation(first, 0);
+    Check(entry && entry == fun[19] && end > first && end - first <= code_size,
           "Adam source line table has the wrong code extent");
     if (name == "GrInit1")
       sprite_init = {first, end};

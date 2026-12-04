@@ -9,6 +9,17 @@ static bool HasLower(const char *name)
   return false;
 }
 
+static bool FunSourceRange(const CHashFun &fun,uintptr_t &first,uintptr_t &end)
+{
+  const auto *info=static_cast<const CDbgInfo *>(fun.cls.sym.dbg_info);
+  if (!info || info->max_line<info->min_line)
+    return false;
+  const auto *body=reinterpret_cast<const uint32_t *>(info)+2;
+  first=body[0];
+  end=body[uint64_t(info->max_line)-info->min_line+1];
+  return first && first<end;
+}
+
 static void HashFunSegFind(const CHashTable &table, uintptr_t addr,
                            uint64_t &offset, const CHash *&symbol)
 {
@@ -21,6 +32,10 @@ static void HashFunSegFind(const CHashTable &table, uintptr_t addr,
         if (fun->cls.flags & (CF_EXTERN | FF_INTERNAL))
           continue;
         addr0 = reinterpret_cast<uintptr_t>(fun->exe_addr);
+        uintptr_t first,end;
+        // A native entry may dispatch to a separately compiled HolyC body.
+        if (FunSourceRange(*fun,first,end) && first<=addr && addr<end)
+          addr0=first;
       } else if (entry->type & HTT_EXPORT_SYS_SYM)
         addr0 = reinterpret_cast<const CHashExport *>(entry)->val;
       else
@@ -77,18 +92,19 @@ static void FunSegCacheAdd(const CHash *sym,uintptr_t addr)
   if (!dbg.fun_seg_cache || !sym || !(sym->type&HTT_FUN))
     return;
   const auto &fun=*reinterpret_cast<const CHashFun *>(sym);
-  const auto *info=static_cast<const CDbgInfo *>(fun.cls.sym.dbg_info);
-  if (!info || info->max_line<info->min_line)
+  uintptr_t first,end;
+  if (!FunSourceRange(fun,first,end))
+    return;
+  if (first!=reinterpret_cast<uintptr_t>(fun.exe_addr) &&
+      (addr<first || addr>=end))
     return;
 
-  const auto *body=reinterpret_cast<const uint32_t *>(info)+2;
   auto *index=reinterpret_cast<int64_t *>(
       reinterpret_cast<uint8_t *>(&dbg)+offsetof(CDbgGlbls,fun_seg_cache_index));
   auto i=__atomic_fetch_add(index,1,__ATOMIC_SEQ_CST);
   auto &entry=dbg.fun_seg_cache[i&(FUN_SEG_CACHE_SIZE-1)];
-  entry.base=addr<body[0]?addr:body[0];
-  const auto limit=body[uint64_t(info->max_line)-info->min_line+1];
-  entry.limit=addr>=limit?addr+1:limit;
+  entry.base=addr<first?addr:first;
+  entry.limit=addr>=end?addr+1:end;
   size_t len=StrLen(sym->str);
   if (len>=sizeof(entry.str))
     len=sizeof(entry.str)-1;

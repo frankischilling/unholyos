@@ -242,18 +242,24 @@ static void GrBlotTransparent(CDC &dc, const CGrClip &c, const CDC &img)
   constexpr uint64_t low=0x7F7F7F7F7F7F7F7F, high=~low;
   const bool mono=dc.color.c0.rop==ROPB_MONO;
   const bool xor_pixels=dc.color.c0.rop==ROPB_XOR;
-  const bool clip_window=(dc.flags&(DCF_SCRN_BITMAP|DCF_ON_TOP))==DCF_SCRN_BITMAP;
+  const auto *win_task=
+      (dc.flags&(DCF_SCRN_BITMAP|DCF_ON_TOP))==DCF_SCRN_BITMAP
+          ? dc.win_task : nullptr;
+  const auto win_z=win_task ? win_task->win_z_num : 0;
+  const auto *win_z_buf=gr.win_z_buf;
   const uint8_t color=dc.color.c0.color;
   const uint64_t color8=uint64_t(color)*0x0101010101010101;
   const auto left=c.x+c.w1, right=c.x+c.w2;
   for (int64_t j=c.h1;j<c.h2;j++) {
     const auto row=c.y+j;
+    auto cell=(row>>3)*TEXT_COLS+(left>>3);
     const auto *src=img.body+j*img.width_internal+c.w1;
     auto *dst=dc.body+row*dc.width_internal+left;
     for (auto x=left;x<right;) {
       auto n=8-(x&7);
       if (right-x<n) n=right-x;
-      if (!clip_window || GrPixelVisible(&dc,x,row,false)) {
+      if (!win_task || uint64_t(cell)>=TEXT_ROWS*TEXT_COLS ||
+          win_z>=win_z_buf[cell]) {
         if (n==8) {
           uint64_t ink;
           __builtin_memcpy(&ink,src,8);
@@ -275,6 +281,7 @@ static void GrBlotTransparent(CDC &dc, const CGrClip &c, const CDC &img)
       src+=n;
       dst+=n;
       x+=n;
+      cell++;
     }
   }
 }
@@ -333,6 +340,30 @@ extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img)
   dc->depth_buf = db;
   dc->color = old_color;
   return 1;
+}
+
+extern "C" void GrBlotHC();
+static uintptr_t gr_blot_source;
+
+void GrBindBlotSource(CHashFun &blot)
+{
+  __atomic_store_n(&gr_blot_source,reinterpret_cast<uintptr_t>(blot.exe_addr),
+                   __ATOMIC_RELEASE);
+  blot.exe_addr=reinterpret_cast<uint8_t *>(GrBlotHC);
+}
+
+extern "C" int64_t GrBlotGuestCpp(CDC *dc,int64_t x,int64_t y,CDC *img)
+{
+  const auto source=__atomic_load_n(&gr_blot_source,__ATOMIC_ACQUIRE);
+  if (!source ||
+      (dc && img && dc->body && img->body &&
+       dc->color.c0.rop==ROPB_EQU && !(img->flags&DCF_NO_TRANSPARENTS) &&
+       !(dc->flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) &&
+       !(dc->color.c1.rop&ROPBF_PROBABILITY_DITHER) &&
+       GrBlotSeparateBodies(*dc,*img)))
+    return GrBlotCpp(dc,x,y,img);
+  return CallHolyC4(source,reinterpret_cast<uintptr_t>(dc),x,y,
+                    reinterpret_cast<uintptr_t>(img));
 }
 
 extern "C" uint8_t *GrBitMap4ToBitMap8(uint8_t *dst,const uint8_t *src,int64_t src_size,
