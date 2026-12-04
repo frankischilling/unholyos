@@ -171,8 +171,12 @@ bool MakeAdam()
   table->next = kernel;
   task->hash_table = table;
   CExeCode *retained_code = nullptr;
+  uintptr_t old_palette=0;
+  bool graphics_prepared=false;
 
   auto fail = [&](const char *file) {
+    if (graphics_prepared)
+      GrInitAbort(old_palette);
     // No child may inherit partially initialized compiler symbols.
     task->hash_table = kernel;
     task->last_fun = old_fun;
@@ -228,6 +232,9 @@ bool MakeAdam()
   constexpr const char *graphics_init="/Adam/Gr/GrInitB.HC";
   if (!AdamSourceLoad(graphics_init,&retained_code,CCF_JUST_LOAD))
     return fail(graphics_init);
+  if (!GrInitPrepare(table,&old_palette))
+    return fail(graphics_init);
+  graphics_prepared=true;
   constexpr const char *graphics_math="/Adam/Gr/GrMath.HC";
   if (!AdamSourceLoad(graphics_math,&retained_code) ||
       !AdamGraphicsArrays(table,nullptr,adam_math_arrays))

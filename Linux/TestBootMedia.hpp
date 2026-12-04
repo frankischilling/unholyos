@@ -460,7 +460,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 126 && data_imports == 41 &&
+  Check(native_imports == 128 && data_imports == 41 &&
             import_names.contains("gr_point_offsets") &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
@@ -497,6 +497,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.TaskExeCpp") &&
             import_names.contains("__unholyos_sysv.CallHolyC1Checked") &&
             import_names.contains("__unholyos_sysv.GrInitStart") &&
+            import_names.contains("__unholyos_sysv.GrInitPrepare") &&
+            import_names.contains("__unholyos_sysv.GrInitAbort") &&
             import_names.contains("__unholyos_sysv.F64FromI64") &&
             import_names.contains("__unholyos_sysv.F64MulBits") &&
             import_names.contains("__unholyos_sysv.F64DivBits") &&

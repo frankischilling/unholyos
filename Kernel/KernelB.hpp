@@ -288,6 +288,8 @@ extern "C" void VGAFlush();
 extern CBGR48 *gr_palette_std;
 void GrPaletteBind(CHashTable *table);
 bool GrInitListsReady(CHashTable *table);
+extern "C" bool GrInitPrepare(CHashTable *table,uintptr_t *old_palette);
+extern "C" void GrInitAbort(uintptr_t palette);
 extern "C" bool GrInitStart(CHashTable *table);
 void AMouseInit();
 void GrUpdateScrn();

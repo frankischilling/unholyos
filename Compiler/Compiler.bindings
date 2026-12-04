@@ -149,6 +149,8 @@ import native RaiseHolyC __unholyos_sysv.RaiseHolyC
 import native StrCmpCpp __unholyos_sysv.StrCmpCpp
 import native CallHolyC1Checked __unholyos_sysv.CallHolyC1Checked
 import native GrInitStart __unholyos_sysv.GrInitStart
+import native GrInitPrepare __unholyos_sysv.GrInitPrepare
+import native GrInitAbort __unholyos_sysv.GrInitAbort
 import native F64FromI64 __unholyos_sysv.F64FromI64
 import native F64MulBits __unholyos_sysv.F64MulBits
 import native F64DivBits __unholyos_sysv.F64DivBits
