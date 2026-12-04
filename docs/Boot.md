@@ -2460,6 +2460,27 @@ trace, and before/after keyboard screenshots were captured in
 `build/time-clock/`. Persistent hard-disk writes and the complete
 reference file-error diagnostics remain pending.
 
+## Budget
+
+`make test-budget` starts Terry A. Davis's original `Run.HC.Z`
+from the standard DVD with a fresh RedSea RAM home. QEMU enters a
+dated transfer from BANK to CASH through the original forms. It
+uses Ctrl+Left, Ctrl+Right, and Tab in the amount form, saves with
+Escape, and reopens the ledger. GCC, Clang, and pinned TempleOS
+produced the same 48-byte record from `Bgt.DATA.Z` and showed the
+saved description after reopening.
+
+```sh
+make -j8 test-budget
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-budget
+build/Linux/TestBoot --budget-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/budget-reference
+```
+
+The replay uses QEMU 8.2.2, a PC machine, one `qemu64` CPU,
+512 MiB, and CD boot. The output includes the decompressed ledger
+record and screenshots of the form and reopened ledger.
+
 ## Music notation and playback
 
 `MusicProbe.HC` (SHA-256

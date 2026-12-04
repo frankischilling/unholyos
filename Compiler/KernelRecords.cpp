@@ -730,6 +730,7 @@ static bool CmpFindWizData(CHashTable *table)
 
 static bool CmpDocData(CHashTable *table, CHashClass &task)
 {
+  static_assert(offsetof(CDocEntryBase,user_data)==80);
   static_assert(offsetof(CDocEntry,define_str)==128 &&
                 offsetof(CDocEntry,my_fmt_data)==160 &&
                 offsetof(CDocEntry,hex_ed_width)==168);
@@ -803,6 +804,7 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"min_col", base, u32, offsetof(CDocEntryBase, min_col)},
       {"max_col", base, u32, offsetof(CDocEntryBase, max_col)},
       {"settings", base, settings, offsetof(CDocEntryBase, settings)},
+      {"user_data", base, i64, offsetof(CDocEntryBase, user_data)},
       {"de_flags", entry, u64,
        offsetof(CDocEntry, base) + offsetof(CDocEntryBase, de_flags)},
       {"tag", entry, u8ptr,
@@ -819,6 +821,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"min_col", entry, FindType("U32", table), offsetof(CDocEntry, base) + offsetof(CDocEntryBase, min_col)},
       {"max_col", entry, FindType("U32", table), offsetof(CDocEntry, base) + offsetof(CDocEntryBase, max_col)},
       {"settings", entry, settings, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, settings)},
+      {"user_data", entry, i64,
+       offsetof(CDocEntry, base) + offsetof(CDocEntryBase, user_data)},
       {"aux_str", entry, u8ptr, offsetof(CDocEntry, aux_str)},
       {"define_str", entry, u8ptr, offsetof(CDocEntry, define_str)},
       {"my_fmt_data", entry, u8ptr, offsetof(CDocEntry, my_fmt_data)},

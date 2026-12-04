@@ -33,13 +33,22 @@ static void BootFileProgramsReport(const CDrv &dv,const char *paths)
     BootFileProgramReport(dv,source);
 }
 
-static void BootAOTProgramsReport(const CDrv &dv,const char *aot,
-                                  const char *source)
+static void BootAOTProgramsReport(const CDrv &dv,const char *paths)
 {
-  CRedSeaDirEntry entry;
-  size_t prefix;
-  BootFileProgramsReport(dv,RedSeaFileLookup(dv,aot,false,false,entry,prefix)
-      ? aot : source);
+  // Each pair has a compiled list followed by its source list.
+  while (*paths) {
+    const char *aot=paths;
+    while (*paths)
+      paths+=StrLen(paths)+1;
+    const char *source=++paths;
+    while (*paths)
+      paths+=StrLen(paths)+1;
+    paths++;
+    CRedSeaDirEntry entry;
+    size_t prefix;
+    BootFileProgramsReport(dv,RedSeaFileLookup(dv,aot,false,false,entry,prefix)
+        ? aot : source);
+  }
 }
 
 static void BootSourceModulesReport(CTask &task,const char *paths)
@@ -1551,26 +1560,20 @@ void BootProbe()
         "/NestedRedSeaNativeProbe.HC\0/OpticalImageProbe.HC\0"
         "/ListUtilitiesProbe.HC\0/FunctionPtrCastRejectProbe.HC\0");
     BootAOTProgramsReport(*adam_task->cur_dv,
-        "/OptimizerAOTProbe.HC\0","/OptimizerProbe.HC\0");
-    BootAOTProgramsReport(*adam_task->cur_dv,
-        "/RegisterAllocationAOTProbe.HC\0/NarrowRegisterAOTProbe.HC\0",
+        "/OptimizerAOTProbe.HC\0\0/OptimizerProbe.HC\0\0"
+        "/RegisterAllocationAOTProbe.HC\0/NarrowRegisterAOTProbe.HC\0\0"
         "/RegisterAllocationProbe.HC\0/NarrowRegisterProbe.HC\0"
-        "/RegisterAllocationNativeProbe.HC\0");
-    BootAOTProgramsReport(*adam_task->cur_dv,
-        "/AddressFoldAOTProbe.HC\0","/AddressFoldProbe.HC\0/AddressFoldNativeProbe.HC\0");
-    BootAOTProgramsReport(*adam_task->cur_dv,
-        "/BackendAOTProbe.HC\0/DivFaultAOTProbe.HC\0",
-        "/BackendProbe.HC\0/BackendNativeProbe.HC\0/DivFaultProbe.HC\0");
-    BootAOTProgramsReport(*adam_task->cur_dv,
-        "/AdamMathAOTProbe.HC\0","/AdamMathProbe.HC\0");
-    BootAOTProgramsReport(*adam_task->cur_dv,
-        "/AdamMemAOTProbe.HC\0","/AdamMemProbe.HC\0");
-    BootAOTProgramsReport(*adam_task->cur_dv,
-        "/AdamTaskAOTProbe.HC\0","/AdamTaskProbe.HC\0");
-    BootAOTProgramsReport(*adam_task->cur_dv,"/UAsmAOTProbe.HC\0",
+        "/RegisterAllocationNativeProbe.HC\0\0"
+        "/AddressFoldAOTProbe.HC\0\0/AddressFoldProbe.HC\0/AddressFoldNativeProbe.HC\0\0"
+        "/BackendAOTProbe.HC\0/DivFaultAOTProbe.HC\0\0"
+        "/BackendProbe.HC\0/BackendNativeProbe.HC\0/DivFaultProbe.HC\0\0"
+        "/AdamMathAOTProbe.HC\0\0/AdamMathProbe.HC\0\0"
+        "/AdamMemAOTProbe.HC\0\0/AdamMemProbe.HC\0\0"
+        "/AdamTaskAOTProbe.HC\0\0/AdamTaskProbe.HC\0\0"
+        "/UAsmAOTProbe.HC\0\0"
         "/UAsmProbe.HC\0/AsmDataListProbe.HC\0/AsmMemberOffsetProbe.HC\0"
         "/UAsmNativeProbe.HC\0/UAsmOrderProbe.HC\0/UAsmListingProbe.HC\0"
-        "/UAsmOperandProbe.HC\0/FunRepProbe.HC\0");
+        "/UAsmOperandProbe.HC\0/FunRepProbe.HC\0\0");
     BootFileProgramsReport(*adam_task->cur_dv,
         "/ColorConversionsProbe.HC\0/FormatMissingArgsProbe.HC\0"
         "/SystemDefinesProbe.HC\0/CompilerDefinesProbe.HC\0/StringDefinesProbe.HC\0");
