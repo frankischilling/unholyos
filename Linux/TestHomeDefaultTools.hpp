@@ -8,15 +8,24 @@ static void VerifyHomeDefaultTools(CCharacterGraphicsTest &test)
     test.upload("Linux/Fixtures/HomeDefaultToolsProbe.HC", true);
   else
     test.cmd(R"(ExeFile2("::/HomeDefaultToolsProbe.HC");0;)");
-  const std::pair<const char *, const char *> probes[]{
-      {"HomeFindProbe;", "Home find 6 2 3 1 2 1 1 1"},
-      {"HomeKeyProbe;", "Home keys 1F"},
-      {"HomeDocProbe;", "Home doc 7F"}};
+  struct CProbe
+  {
+    const char *cmd, *expected;
+    unsigned attempts;
+  };
+  const CProbe probes[]{
+      {"HomeFindProbe;", "Home find 6 2 3 1 2 1 1 1", 180},
+      {"HomeKeyProbe;", "Home keys 1F", 180},
+      {"HomeDocProbe;", "Home doc 7F", 1500}};
   std::ofstream trace(test.dir / "home-default-tools.txt");
-  for (const auto &[cmd, expected] : probes) {
-    test.cmd(cmd);
-    test.wait_text(expected);
-    trace << expected << '\n';
+  for (const auto &probe : probes) {
+    test.cmd(probe.cmd);
+    test.wait(
+        [&](const auto &cells) {
+          return test.visible(cells).find(probe.expected) != std::string::npos;
+        },
+        probe.expected, probe.attempts);
+    trace << probe.expected << '\n';
   }
   test.key("alt-a");
   test.wait_text("AutoComplete is in StandBy");

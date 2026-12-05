@@ -125,10 +125,10 @@ U0 HomeDocProbe()
   DocDel(doc);
   doc=DocNew(BIBLE_FILENAME);
   Fs->put_doc=doc;
-  doc->cur_entry->y=Str2I64(DefineSub(0,"ST_BIBLE_BOOK_LINES"))-1;
+  doc->cur_entry->y=299;
   PutKey('l',SCF_ALT);
   clip=DocSave(sys_clip_doc,&size);
-  if (StrFind("BF:Genesis",clip))
+  if (StrFind("BF:Genesis,1:1",clip))
     bits|=64;
   Free(clip);
   Fs->put_doc=old_doc;
