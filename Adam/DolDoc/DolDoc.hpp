@@ -81,6 +81,7 @@ extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
 extern "C" uint64_t TypeCpp(const char *name, int64_t trailing_new_lines);
 extern "C" char *Doc2PlainTextCpp(CDoc *doc, CDocEntryBase *entry);
 CDocEntryBase *DocEntryNewBase(CDoc &doc, uint32_t type, uint64_t flags = 0);
+CDocEntryBase *DocEntryNewTag(CDoc &doc,const CDocEntryBase &entry,const char *tag);
 CDocEntryBase *DocEntryCopy(CDoc &doc, const CDocEntryBase &entry);
 void DocEntryDel(CDoc &doc, CDocEntryBase &entry);
 void DocEntryError(CDocEntry &entry);

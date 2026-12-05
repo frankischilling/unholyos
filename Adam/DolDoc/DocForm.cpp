@@ -334,7 +334,8 @@ static bool FormDataKey(CDoc &doc, CDocEntry &entry, int64_t ch, int64_t sc)
 bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc)
 {
   const auto key=sc&0x7F;
-  if (!ch && (key==SC_CURSOR_UP || key==SC_CURSOR_DOWN))
+  if (!ch && (key==SC_CURSOR_UP || key==SC_CURSOR_DOWN ||
+              key==SC_CURSOR_LEFT || key==SC_CURSOR_RIGHT))
     return false;
   auto *entry = doc.cur_entry;
   if (!DocFormEntry(*entry) || entry == &doc.head) {
@@ -370,22 +371,6 @@ bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc)
       doc.cur_entry = doc.head.last;
       doc.cur_col = doc.cur_entry->min_col;
       DocFormBwd(doc);
-      return true;
-    case SC_CURSOR_LEFT:
-      if (sc & (SCF_SHIFT | SCF_CTRL))
-        return false;
-      if (doc.cur_col > int64_t(entry->min_col))
-        doc.cur_col--;
-      else
-        move(false);
-      return true;
-    case SC_CURSOR_RIGHT:
-      if (sc & (SCF_SHIFT | SCF_CTRL))
-        return false;
-      if (doc.cur_col + 1 < int64_t(entry->max_col))
-        doc.cur_col++;
-      else
-        move(true);
       return true;
     case SC_INS: doc.flags ^= DOCF_OVERSTRIKE; return true;
     }

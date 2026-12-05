@@ -86,6 +86,35 @@ CDocEntryBase *DocEntryNewBase(CDoc &doc, uint32_t type, uint64_t flags)
   return entry;
 }
 
+CDocEntryBase *DocEntryNewTag(CDoc &doc,const CDocEntryBase &entry,const char *tag)
+{
+  // Action and resource flags can refer to fields beyond the base record.
+  constexpr uint64_t extended=DOCEF_LEFT_EXP|DOCEF_RIGHT_EXP|DOCEF_LEFT_CB|
+      DOCEF_RIGHT_CB|DOCEF_LEFT_MACRO|DOCEF_RIGHT_MACRO|DOCEF_AUX_STR|
+      DOCEF_DEFINE|DOCEF_HTML_LINK|DOCEF_BIN_PTR_LINK|DOCEF_HAS_BIN|
+      DOCEF_REMALLOC_DATA|DOCEF_TAG_CB|DOCEF_SCROLLING_X;
+  const size_t size=entry.de_flags&extended ? sizeof(CDocEntry) : sizeof(CDocEntryBase);
+  auto *heap=MemTaskHeap(doc.mem_task);
+  auto *res=reinterpret_cast<CDocEntryBase *>(CAlloc(size,heap));
+  if (!res)
+    return nullptr;
+  const auto len=StrLen(tag);
+  res->tag=reinterpret_cast<char *>(MAlloc(len+1,heap));
+  if (!res->tag) {
+    Free(res);
+    return nullptr;
+  }
+  MemCpy(res->tag,tag,len+1);
+  res->type=entry.type;
+  res->de_flags=entry.de_flags;
+  res->x=entry.x;
+  res->y=entry.y;
+  res->page_line_num=entry.page_line_num;
+  res->settings=entry.settings;
+  res->max_col=len;
+  return res;
+}
+
 static size_t DocEntryPayload(CDocEntryBase &base, bool discard)
 {
   const auto *entry = reinterpret_cast<CDocEntry *>(&base);
@@ -246,19 +275,9 @@ bool DocInsEntry(CDoc &doc, CDocEntryBase &entry)
     } else if (column && position->tag &&
                !(position->de_flags & (DOCEF_TAG_CB | DOCEF_DEFINE | DOCEF_AUX_STR |
                                        DOCEF_HTML_LINK | DOCEF_BIN_PTR_LINK))) {
-      auto *suffix = DocEntryNewBase(doc, position->type, position->de_flags);
+      auto *suffix = DocEntryNewTag(doc,*position,position->tag+column);
       if (!suffix)
         return false;
-      suffix->tag = StrNew(position->tag + column, MemTaskHeap(doc.mem_task));
-      if (!suffix->tag) {
-        Free(suffix);
-        return false;
-      }
-      suffix->max_col = position->max_col - column;
-      suffix->x = position->x;
-      suffix->y = position->y;
-      suffix->page_line_num = position->page_line_num;
-      MemCpy(&suffix->settings, &position->settings, sizeof(suffix->settings));
       position->tag[column] = 0;
       position->max_col = column;
       DocEntryInsert(*suffix, *position->next);
