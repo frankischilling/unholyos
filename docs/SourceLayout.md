@@ -2903,6 +2903,12 @@ selection traversal in forms. Enter on an editable data field runs
 `EdCharIns`, which inserts a newline in insert mode and moves past the
 current displayed row in overstrike mode.
 
+`Adam/DolDoc/DocForm.HC::DocDataFmt` supplies zero for
+`RT_I0` and `RT_U0` fields. `DocDataScan` still applies the data tag's
+terminator and length rules for these types. The field value occupies zero
+bytes and scanning skips the write. A null address on a dereferenced field
+causes both operations to return.
+
 Terry A. Davis's `Apps/Psalmody` files retain the pinned Git blobs at
 their original paths. The DVD packages eight compressed files directly
 from the stock TempleOS 5.03 DVD (ISO SHA-256
