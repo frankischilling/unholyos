@@ -65,18 +65,49 @@ public:
   CProgress &progress=sys_progresses[0];
 };
 
+bool DVDImageReadBytes(CBlkDev &bd,uint8_t *buf,uint64_t pos,size_t bytes)
+{
+  auto *target=BlkDevLockTarget(&bd);
+  if (!target)
+    return false;
+  bool unlock=BlkDevLockOwner(target);
+  bool okay=ATAPIReadBytes(bd,buf,pos,bytes);
+  if (unlock)
+    BlkDevUnlockOwner(target,false);
+  return okay;
+}
+
+uint64_t DVDImageReadSize(CDrv &dv)
+{
+  auto &bd=*dv.bd;
+  if (BlkDevInitCpp(&bd))
+    return dv.size>0?dv.size:0;
+  // Some original discs count more RedSea blocks than follow the ISO
+  // prefix. Their raw copy still fits because it starts at physical LBA 0.
+  if (dv.drv_offset<=0 || dv.drv_offset!=bd.drv_offset)
+    return 0;
+  CRedSeaBoot boot;
+  if (!DVDImageReadBytes(bd,reinterpret_cast<uint8_t *>(&boot),
+                         uint64_t(dv.drv_offset)*BLK_SIZE,sizeof(boot)) ||
+      boot.signature!=MBR_PT_REDSEA || boot.signature2!=0xAA55)
+    return 0;
+  return boot.sects;
+}
+
 }
 
 extern "C" void DVDImageReadCpp(uint8_t dvd_drv_let,const char *out_name)
 {
   auto *dv=Let2DrvCpp(dvd_drv_let,true);
   auto *bd=dv->bd;
-  if (!bd || bd->type!=BDT_ATAPI || !BlkDevInitCpp(bd) ||
-      bd->blk_size!=DVD_BLK_SIZE || dv->size<=0)
+  if (!bd || bd->type!=BDT_ATAPI)
     RaiseHolyC(BLK_DEV_EXCEPTION);
   constexpr int64_t spc=DVD_BLK_SIZE/BLK_SIZE;
+  uint64_t size=DVDImageReadSize(*dv),capacity=uint64_t(bd->max_blk)+1;
+  if (!size || size>capacity || bd->blk_size!=DVD_BLK_SIZE)
+    RaiseHolyC(BLK_DEV_EXCEPTION);
   // The reference rounds the logical drive size and starts at physical LBA 0.
-  int64_t cnt=(dv->size+spc-1)/spc*spc, max_blks=bd->max_reads;
+  int64_t cnt=(size+spc-1)/spc*spc, max_blks=bd->max_reads;
   if (max_blks>COPY_BUF_BLKS)
     max_blks=COPY_BUF_BLKS;
   max_blks-=max_blks%spc;
@@ -93,15 +124,7 @@ extern "C" void DVDImageReadCpp(uint8_t dvd_drv_let,const char *out_name)
     int64_t n=cnt-blk;
     if (n>max_blks)
       n=max_blks;
-    auto *target=BlkDevLockTarget(bd);
-    bool okay=false;
-    if (target) {
-      bool unlock=BlkDevLockOwner(target);
-      okay=ATAPIReadBytes(*bd,buf,blk*BLK_SIZE,n*BLK_SIZE);
-      if (unlock)
-        BlkDevUnlockOwner(target,false);
-    }
-    if (!okay)
+    if (!DVDImageReadBytes(*bd,buf,blk*BLK_SIZE,n*BLK_SIZE))
       error=BLK_DEV_EXCEPTION;
     else if (!FBlkWriteCpp(f,buf,blk,n))
       error=FILE_EXCEPTION;

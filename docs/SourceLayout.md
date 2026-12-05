@@ -3574,7 +3574,9 @@ Complete removable-media failure/retry behavior remains unverified.
 Davis's `Kernel/BlkDev/DskCDDVD.HC`. The boot-time `ISOInit` stays resident in
 `DskCDDVD.cpp`. `DVDImageRead` starts at physical LBA 0 and rounds the logical
 drive size to an optical sector. This preserves the reference's shorter
-copy length on RedSea boot discs. `DVDImageWrite` uses two buffers and a
+copy length on RedSea boot discs. It can copy a stock disc whose RedSea
+extent exceeds the remaining space after the prefix, provided that the
+rounded copy fits in the physical disc. `DVDImageWrite` uses two buffers and a
 producer task. It checks the source controller, writes from LBA 0, and
 closes the tracks and disc with the reference's CD and DVD packet sequences.
 `Adam/ABlkDev/FileMgr.cpp::FMBurnISO` calls this writer.
