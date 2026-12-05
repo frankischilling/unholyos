@@ -192,12 +192,13 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   for (auto name : records)
     expected.emplace(name, 0x01000010);
   std::set<uint64_t> seen;
+  const auto entry_limit=(code.used+data.used)/CompilerAllocationSize(24);
   uint64_t used = 0;
   for (uint64_t bucket = 0; bucket < 1024; bucket += 64) {
     const auto entries = ReadPhysical<64>(vm, classes[3] + bucket * 8);
     for (size_t i = 0; i < entries.size(); ++i)
       for (auto address = entries[i]; address;) {
-        Check(seen.size() < 1024 && seen.insert(address).second &&
+        Check(seen.size() < entry_limit && seen.insert(address).second &&
                   (contains(code.ranges, address, 24) ||
                    contains(data.ranges, address, 24)),
               "Invalid or repeated startup class hash entry");

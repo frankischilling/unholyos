@@ -1621,6 +1621,9 @@ static_assert(sizeof(CAutoCompleteDictGlbls) == 114 &&
               offsetof(CAutoCompleteDictGlbls, fillins) == 32 &&
               offsetof(CAutoCompleteDictGlbls, has_words) == 112);
 
+constexpr double WINMGR_FPS = 30000.0 / 1001;
+constexpr double WINMGR_PERIOD = 1001 / 30000.0;
+
 struct CWinMgrTimingGlbls
 {
   int64_t last_total_jiffies;

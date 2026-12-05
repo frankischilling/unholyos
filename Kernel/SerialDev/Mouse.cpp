@@ -33,7 +33,7 @@ extern "C" void GridInitCpp()
   ms_grid.show = ms_grid.snap = ms_grid.coord = false;
 }
 
-void MsUpdate(int64_t x, int64_t y, int64_t z, bool l, bool r)
+extern "C" void MsUpdate(int64_t x, int64_t y, int64_t z, bool l, bool r)
 {
   ms.presnap.x = ScalePos(x, ms.scale.x) + ms.offset.x;
   ms.presnap.y = ScalePos(y, ms.scale.y) + ms.offset.y;
@@ -54,7 +54,15 @@ void MsUpdate(int64_t x, int64_t y, int64_t z, bool l, bool r)
   else if (ms.pos.y >= GR_HEIGHT)
     ms.pos.y = GR_HEIGHT - 1;
   ms.pos_text.x = ms.pos.x / FONT_WIDTH;
+  if (ms.pos_text.x >= text.cols) {
+    ms.pos_text.x = text.cols - 1;
+    ms.pos.x = text.cols * FONT_WIDTH - 1;
+  }
   ms.pos_text.y = ms.pos.y / FONT_HEIGHT;
+  if (ms.pos_text.y >= text.rows) {
+    ms.pos_text.y = text.rows - 1;
+    ms.pos.y = text.rows * FONT_HEIGHT - 1;
+  }
   ms.lb = l;
   ms.rb = r;
   kbd.scan_code = (kbd.scan_code & ~int64_t(SCF_MS_L_DOWN | SCF_MS_R_DOWN)) |

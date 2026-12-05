@@ -914,6 +914,10 @@ auxiliary port commands, packet assembly, wheel negotiation, position
 scaling, and grid snapping. The shared controller read path routes each
 byte using the auxiliary bit. `IRQMsHard` acknowledges the cascaded PIC
 interrupt and buffers bytes. A failed reset leaves IRQ12 masked.
+The HolyC `MsUpdate` entry clamps the scaled pointer against both the pixel
+and text extents. `CMsHardStateGlbls.bttns` exposes the original five
+button slots to HolyC callers, and `ms_last` exposes the previous mouse
+state used by `Adam/WinMgr.HC::WinQueIPMsgs`.
 
 `WinMsInput` in `Adam/Win.cpp` transfers decoded positions to `ms`
 as the bootstrap scheduler drains input. `WinQueIPMsgs` in
@@ -1289,8 +1293,13 @@ reads a nonzero character without echo, as in `StrB.HC`.
 
 `Adam/Win.cpp` allocates the timing record declared in
 `Kernel/KernelA.HH::CWinMgrTimingGlbls` and initializes its timestamps as
-in `Adam/Win.HC`. The guest compiler exposes both 128-entry counter arrays
-and the `winmgr.t` pointer to HolyC. `Adam/WinMgr.HC::WinCalcIdles` runs
+in `Adam/Win.HC`. Native and HolyC code use the reference's
+`WINMGR_FPS` and `WINMGR_PERIOD` values. The guest compiler exposes both
+128-entry counter arrays and the `winmgr.t` pointer to HolyC.
+`Adam/MakeAdam.HC` can load the original `Win.HC` and `WinMgr.HC`.
+The next unresolved dependency in that startup is `OptClassFwd` in
+`Adam/ADbg.HC`.
+`Adam/WinMgr.HC::WinCalcIdles` runs
 from `WinMgrSleep`. After more than a quarter second it snapshots the idle
 ticks for each CPU and the total ticks on CPU 0. It clamps each CPU's idle
 fraction to the range 0.01 through 0.99. The boot check verifies the
@@ -4747,7 +4756,8 @@ the compiler objects now form the separate TOSB module.
 `Kernel/Kernel.ld` keeps the kernel file below the reference DVD loader
 at `0x96600`. The kernel clears its BSS after `BootDVD.HC` transfers
 control to `CORE0_16BIT_INIT`, so the BSS can use the former loader
-area. The linker bounds the BSS below the temporary boot stack at
+area. The host linker discards unreferenced function and data sections.
+The linker bounds the BSS below the temporary boot stack at
 `0x96E00` through `0x96FFF`. Separating Adam remains structural work.
 The reference initializes the compiler with late DolDoc imports from
 `Compiler/CExts.HC` unresolved. Generic native `LoadPass2` now runs entries

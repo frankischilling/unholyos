@@ -7,7 +7,7 @@
 
 #include <bit>
 
-alignas(8) CWinMgrGlbls winmgr{0, 0, 0, std::bit_cast<uint64_t>(30000.0 / 1001),
+alignas(8) CWinMgrGlbls winmgr{0, 0, 0, std::bit_cast<uint64_t>(WINMGR_FPS),
                    0, 0, nullptr, false, false, false};
 
 extern "C" uint64_t RegWriteCpp(const char *path, const char *fmt, int64_t argc,
