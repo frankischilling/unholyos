@@ -737,7 +737,7 @@ bool BlkDevReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos,
                      size_t bytes);
 bool BlkDevWriteBytes(CBlkDev &bd, const uint8_t *buf, uint64_t pos,
                       size_t bytes,const CDrv *fat_origin=nullptr,
-                      bool count_writes=true);
+                      bool raw_ata=false);
 uint64_t Now();
 bool ISOInit(CDrv &dv);
 bool RedSeaInit(CDrv &dv);

@@ -78,7 +78,7 @@ static void BlkDevCacheWriteThrough(CBlkDev &bd,const uint8_t *buf,uint64_t pos,
 
 static bool BlkDevWriteBytesInternal(CBlkDev &bd,const uint8_t *buf,uint64_t pos,
                                     size_t bytes,const CDrv *fat_origin,
-                                    const CFile *image_origin,bool count_writes)
+                                    const CFile *image_origin,bool raw_ata)
 {
   bool image=bd.type==BDT_ISO_FILE_READ || bd.type==BDT_ISO_FILE_WRITE;
   if ((bytes && !buf) || (image && !BlkDevLockTarget(&bd)))
@@ -103,8 +103,9 @@ static bool BlkDevWriteBytesInternal(CBlkDev &bd,const uint8_t *buf,uint64_t pos
     return res;
   }
   if (bd.type==BDT_ATA) {
-    bool res=ATAWriteBytes(bd,buf,pos,bytes,count_writes);
-    BlkDevCacheWriteThrough(bd,buf,pos,bytes,res);
+    bool res=ATAWriteBytes(bd,buf,pos,bytes,!raw_ata);
+    if (!raw_ata || !res)
+      BlkDevCacheWriteThrough(bd,buf,pos,bytes,res);
     DrvFATWriteThrough(&bd,buf,pos,bytes,res,fat_origin);
     return res;
   }
@@ -121,9 +122,9 @@ static bool BlkDevWriteBytesInternal(CBlkDev &bd,const uint8_t *buf,uint64_t pos
 }
 
 bool BlkDevWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
-                     const CDrv *fat_origin,bool count_writes)
+                     const CDrv *fat_origin,bool raw_ata)
 {
-  return BlkDevWriteBytesInternal(bd,buf,pos,bytes,fat_origin,nullptr,count_writes);
+  return BlkDevWriteBytesInternal(bd,buf,pos,bytes,fat_origin,nullptr,raw_ata);
 }
 
 bool FImageWriteBytes(CFile *f,const uint8_t *buf,uint64_t pos,size_t bytes)
@@ -135,7 +136,7 @@ bool FImageWriteBytes(CFile *f,const uint8_t *buf,uint64_t pos,size_t bytes)
       (bytes && !buf) || !FImageByteRange(*f,pos,bytes,physical))
     return false;
   if (!bytes) return true;
-  if (!BlkDevWriteBytesInternal(*f->dv->bd,buf,physical,bytes,nullptr,f,true))
+  if (!BlkDevWriteBytesInternal(*f->dv->bd,buf,physical,bytes,nullptr,f,false))
     return false;
   f->fblk_num=(pos+bytes+BLK_SIZE-1)/BLK_SIZE;
   return true;

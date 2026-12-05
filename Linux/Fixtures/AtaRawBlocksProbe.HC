@@ -24,14 +24,17 @@ U0 AtaRawBlocksProbe()
     restore=TRUE;
     ATAWriteBlks(bd,pattern,blk,2);
     if (blkdev.write_cnt==writes) res|=4;
-    if (BlkRead(dv,buf,blk,2) && !MemCmp(buf,pattern,bytes)) res|=8;
+    if (BlkRead(dv,buf,blk,2) && !MemCmp(buf,saved,bytes)) res|=8;
     MemSet(buf,0,bytes);
     ATAReadBlks(bd,buf,blk,2);
     if (!MemCmp(buf,pattern,bytes)) res|=16;
+    DskCacheInvalidate(dv);
+    if (BlkRead(dv,buf,blk,2) && !MemCmp(buf,pattern,bytes)) res|=128;
   } catch
     Fs->catch_except=TRUE;
   if (restore) {
     ATAWriteBlks(bd,saved,blk,2);
+    DskCacheInvalidate(dv);
     if (BlkRead(dv,buf,blk,2) && !MemCmp(buf,saved,bytes)) res|=32;
   }
   try {

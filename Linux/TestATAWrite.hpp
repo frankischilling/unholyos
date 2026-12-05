@@ -3,7 +3,7 @@
 constexpr std::string_view raw_ata_exceptions[]{"BlkDev"};
 constexpr CTextProbe raw_ata_probe{
     "raw-ata", "/AtaRawBlocksProbe.HC", "", "ATA raw blocks ", "ATA raw blocks ",
-    "ATA raw blocks 7F\n", raw_ata_exceptions};
+    "ATA raw blocks FF\n", raw_ata_exceptions};
 
 static int TestATAWrite(char **argv,std::string_view mode)
 {
