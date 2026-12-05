@@ -1322,8 +1322,12 @@ and alias data. Before counting JIT code from a debug record, it checks
 that the record's line table fits its allocation.
 `Kernel/QSort.HC::QSort` uses a HolyC callback with two byte-pointer
 arguments. The compiler publishes that signature for the kernel's
-existing sort routine. The next missing HolyC declaration in the
-original startup is `HashEntrySize` in `Adam/AHash.HC`.
+existing sort routine. `Compiler/CHashSize.cpp` shares
+`Compiler/CHash.HC::HashEntrySize` between Adam's native hash report and
+the original HolyC report. This code links into the kernel so it can
+read the relocated kernel header for the kernel module size.
+The original startup now reaches `Adam/ADefine.HC::LoadDocDefines`,
+where it needs `mem_boot_base`.
 `DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
 attributes that retain the raw result bits, including floating-point
 values.

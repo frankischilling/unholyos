@@ -855,7 +855,7 @@ int main(int argc, char **argv)
         if (native_import)
           for (auto name : {"CallABIProbe.HC", "PortHashABIProbe.HC", "D3VectorProbe.HC",
                             "KernelFieldProbe.HC", "BitTableProbe.HC", "HashListProbe.HC",
-                            "HashSizeProbe.HC", "MemoryLabelProbe.HC", "APEntryProbe.HC"})
+                            "HashSizeProbe.HC", "HashLogicalProbe.HC", "MemoryLabelProbe.HC", "APEntryProbe.HC"})
             VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / name, name);
         if (has_provider)
           VerifyHostModuleMedia(argv[3], argv[5], "LateImportProvider.BIN");
@@ -902,6 +902,8 @@ int main(int argc, char **argv)
                 "HolyC hash list ABI checks failed");
           Check(serial.find("Hash size 1F DONE\nHash sort 1 DONE\n") != std::string::npos,
                 "HolyC hash table size or sort checks failed");
+          Check(serial.find("Hash logical F DONE\n") != std::string::npos,
+                "HolyC hash entry size checks failed");
           Check(serial.find("Memory label ABI 1F DONE\n") != std::string::npos,
                 "HolyC memory label ABI checks failed");
           Check(serial.find("AP entry ABI 3 DONE\n") != std::string::npos,

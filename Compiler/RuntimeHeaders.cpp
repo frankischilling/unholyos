@@ -108,6 +108,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     LexFilePtr,
     D2I32Ptr,
     QueVectU8Ptr,
+    HashSrcSymPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -187,6 +188,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CLexFile", table) + 1,
       FindType("CD2I32", table) + 1,
       FindType("CQueVectU8", table) + 1,
+      FindType("CHashSrcSym", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass, Symbol };
@@ -495,6 +497,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"size", I64}, {"mem_task", TaskPtr, true}}},
       {"HashTableDel", U0, FF_RET1, {{"table", HashTablePtr}}},
       {"HashTableSize2", I64, FF_RET1, {{"table", HashTablePtr}}},
+      {"HashEntrySize", I64, FF_RET1, {{"tmph", HashSrcSymPtr}}},
       {"HashTablePurge", I64, FF_RET1, {{"table", HashTablePtr}}},
       {"HashAdd", U0, FF_RET1, {{"entry", HashPtr}, {"table", HashTablePtr}}, "_HASH_ADD"},
       {"HashSingleTableFind", HashPtr, FF_RET1,

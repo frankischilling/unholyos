@@ -952,6 +952,7 @@ extern "C" CHashGeneric *FramePtrAddCpp(const char *name,int64_t val,CTask *task
 void HashDel(CHash *entry);
 CHashTable *HashTableNew(size_t size, CHeapCtrl *hc);
 extern "C" void HashTableDelCpp(CHashTable *table);
+extern "C" int64_t HashEntrySizeCpp(const CHash &entry);
 extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc, CHashSrcSym *sym,
                                    int64_t line_offset);
 void ClassMemberLstDel(CHashClass *cls);
