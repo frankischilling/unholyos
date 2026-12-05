@@ -19,7 +19,7 @@ ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KU
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
 	$(KERNEL_MEM_ASM) $(KERNEL_SERIAL_ASM) Adam/Opt/Boot/DskISORedSea.asm \
 	Adam/Opt/Boot/BootHDIns.asm Adam/Opt/Boot/BootMHDIns.asm Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm \
-	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm Adam/Opt/Utils/LinkChk.asm Adam/Opt/Utils/Find.asm Adam/Opt/Utils/DocUtils.asm Adam/Opt/Utils/StrUtils.asm Adam/Opt/Utils/FileBMP.asm Adam/Opt/Utils/Diff.asm Adam/Opt/Utils/Merge.asm Adam/AMathODE.asm
+	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocRecalc.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm Adam/Opt/Utils/LinkChk.asm Adam/Opt/Utils/Find.asm Adam/Opt/Utils/DocUtils.asm Adam/Opt/Utils/StrUtils.asm Adam/Opt/Utils/FileBMP.asm Adam/Opt/Utils/Diff.asm Adam/Opt/Utils/Merge.asm Adam/AMathODE.asm
 CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp Kernel/KDbg.cpp Kernel/MultiProc.cpp Kernel/Display.cpp Kernel/FontStd.cpp Kernel/FontCyrillic.cpp Kernel/SerialDev/Serial.cpp \
 	Kernel/KTask.cpp Kernel/Sched.cpp Kernel/KHashA.cpp Kernel/KHashB.cpp Kernel/KLoad.cpp Kernel/KLoadExports.cpp Kernel/KMathB.cpp Kernel/StrA.cpp \
 	Kernel/KDataTypes.cpp Kernel/KDate.cpp Kernel/KExcept.cpp Kernel/KExts.cpp Kernel/QSort.cpp \
@@ -165,7 +165,7 @@ FILE_BMP_PROBE := Linux/Fixtures/FileBMPProbe.HC
 FILE_BMP_TEST_ISO := $(BUILD)/file-bmp-test.iso
 FILE_DIFF_PROBE := Linux/Fixtures/FileDiffProbe.HC
 FILE_DIFF_TEST_ISO := $(BUILD)/file-diff-test.iso
-DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallbacksBuild.HC DocDblBufProbe.HC DocFormCursorProbe.HC DocLayoutProbe.HC DocFileLinesProbe.HC DocCodeLexProbe.HC)
+DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallbacksBuild.HC DocDblBufProbe.HC DocFormCursorProbe.HC DocLayoutProbe.HC DocFileLinesProbe.HC DocCodeLexProbe.HC DocTagLengthProbe.HC)
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocCompilerQueueProbe.HC Linux/Fixtures/DocDefinesProbe.HC
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
 TASK_PROBES := Linux/Fixtures/TaskOutputProbe.HC Linux/Fixtures/TaskWaitProbe.HC

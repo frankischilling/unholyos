@@ -11,6 +11,15 @@ extern "C" void DCRstCpp(CDC *dc);
 static constexpr uint64_t DOCF_WORD_WRAP = DOCEF_WORD_WRAP;
 static constexpr uint64_t DOCF_HIGHLIGHT = DOCEF_HIGHLIGHT;
 
+static size_t DocReadTagLen(const char *tag)
+{
+  size_t len;
+  // The leaf scanner preserves the other registers used by the layout loop.
+  asm("call DocTagLen" : "=a"(len), "+D"(tag) : : "rcx", "rdx", "r8", "r9",
+      "cc", "memory");
+  return len;
+}
+
 static bool SameText(const CDocEntryBase &a, const CDocEntryBase &b)
 {
   return a.Type() == DOCT_TEXT && b.Type() == DOCT_TEXT && a.tag && b.tag &&
@@ -488,7 +497,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       DocDataFmt(doc, *reinterpret_cast<CDocEntry *>(entry));
     if (type == DOCT_CHECK_BOX && entry->tag && StrLen(entry->tag) >= 3)
       entry->tag[1] = entry->de_flags & DOCEF_CHECKED_COLLAPSED ? 'X' : ' ';
-    const int64_t tag_len = entry->tag ? StrLen(entry->tag) : 0;
+    const int64_t tag_len = entry->tag ? DocReadTagLen(entry->tag) : 0;
     if ((entry->de_flags & DOCEF_TREE) && tag_len >= 2) {
       entry->tag[0] = entry->de_flags & DOCEF_CHECKED_COLLAPSED ? '+' : '-';
       entry->tag[1] = ']';
