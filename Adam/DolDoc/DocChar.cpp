@@ -413,42 +413,29 @@ extern "C" void EdLineDownCpp(CDoc *doc, int64_t sc)
 
 void EdCharDel(CDoc &doc)
 {
-  auto *entry = doc.cur_entry;
-  if (entry == &doc.head || entry->Type() == DOCT_PMT ||
-      (entry->de_flags & DOCEF_FILTER_SKIP))
+  auto *entry=doc.cur_entry;
+  if (entry==&doc.head)
     return;
-  if (entry->Type() == DOCT_DATA && entry->tag &&
-      (entry->de_flags & DOCEF_UPDATE_DATA)) {
-    size_t len = StrLen(entry->tag);
-    if (doc.cur_col >= int64_t(entry->min_col) &&
-        size_t(doc.cur_col) < len) {
-      for (size_t i = doc.cur_col; i < len; i++)
-        entry->tag[i] = entry->tag[i + 1];
-      entry->max_col = len - 1;
-      DocDataScan(doc, *reinterpret_cast<CDocEntry *>(entry));
-    }
-    return;
-  }
-  if (entry->Type() == DOCT_TEXT && entry->tag &&
-      !(entry->de_flags & ~DOCG_PLAIN_ENTRY)) {
-    size_t len = StrLen(entry->tag);
-    if (doc.cur_col >= 0 && size_t(doc.cur_col) < len) {
-      for (size_t i = doc.cur_col; i < len; ++i)
-        entry->tag[i] = entry->tag[i + 1];
-      entry->max_col = --len;
-      if (len) {
-        if (size_t(doc.cur_col) >= len) {
-          doc.cur_entry = entry->next;
-          doc.cur_col = doc.cur_entry->min_col;
-        }
-        return;
-      }
-    } else if (len)
+  const bool data=entry->Type()==DOCT_DATA;
+  const int64_t max_col=entry->max_col;
+  if (max_col && (IsEditableText(*entry) || data)) {
+    const auto col=doc.cur_col;
+    if (data && (entry->de_flags&DOCEF_HAS_TERMINATOR) &&
+        col==max_col-1)
       return;
+    if (entry->tag && 0<=col && col<max_col && entry->tag[col])
+      StrCpyCpp(entry->tag+col,entry->tag+col+1);
+    if (col>=max_col-1) {
+      doc.cur_entry=entry->next;
+      doc.cur_col=doc.cur_entry->min_col;
+    }
+  } else {
+    doc.cur_entry=entry->next;
+    doc.cur_col=doc.cur_entry->min_col;
+    if (!(entry->de_flags&DOCEF_FILTER_SKIP))
+      DocEntryDel(doc,*entry);
   }
-  doc.cur_entry = entry->next;
-  doc.cur_col = doc.cur_entry->min_col;
-  DocEntryDel(doc, *entry);
+  DocRemSoftNewLines(doc,doc.cur_entry);
 }
 
 static bool ChkDollarBufSize(CDoc &doc)

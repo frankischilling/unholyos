@@ -2882,6 +2882,14 @@ tokens in song tempo and staccato settings.
 that output, including when `DOCF_FORM` is set. `PsmMenu` relies on this
 to insert blank rows after its piano sprite.
 
+`DocPutKey.HC::DocPutKey` handles Backspace separately from Left. At an
+entry boundary it skips a soft newline and stops at the terminal prompt.
+`DocChar.HC::EdCharDel` edits the tag of an editable text or data entry,
+keeps a form terminator, and clears soft newlines from the cursor through
+the current hard line. Deletion changes the displayed form text without
+scanning its bound value. The deletion probe checks the entry links,
+cursor columns, soft wraps, and form data in both guests.
+
 ## HolyC exception statements
 
 `Compiler/PrsStmt.cpp` follows `PrsTryBlk` in `Compiler/PrsStmt.HC`.

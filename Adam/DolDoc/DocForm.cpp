@@ -292,22 +292,11 @@ static bool FormDataKey(CDoc &doc, CDocEntry &entry, int64_t ch, int64_t sc)
   if (!base.tag || entry.len < 0)
     return true;
   size_t len = StrLen(base.tag);
-  auto col = size_t(doc.cur_col);
+  const auto col = size_t(doc.cur_col);
   if (col < base.min_col || col > len)
     return true;
   bool term = base.de_flags & DOCEF_HAS_TERMINATOR;
-  if (ch == CH_BACKSPACE || (!ch && (sc & 0x7F) == SC_DELETE)) {
-    if (ch == CH_BACKSPACE) {
-      if (col == base.min_col)
-        return true;
-      doc.cur_col = --col;
-    }
-    if (col < len - (term && len != 0)) {
-      for (size_t i = col; i < len; i++)
-        base.tag[i] = base.tag[i + 1];
-      base.max_col = len - 1;
-    }
-  } else if (' ' <= ch && ch <= 255 && !(sc & (SCF_ALT | SCF_CTRL))) {
+  if (' ' <= ch && ch <= 255 && !(sc & (SCF_ALT | SCF_CTRL))) {
     size_t limit = size_t(entry.len) + base.min_col;
     bool insert = !(doc.flags & DOCF_OVERSTRIKE);
     if (col >= limit && (base.de_flags & DOCEF_REMALLOC_DATA))

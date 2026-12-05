@@ -266,6 +266,31 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     return;
   const bool ctrl = sc & SCF_CTRL, shift = sc & SCF_SHIFT;
   const auto key = sc & 0x7F;
+  if (!ch && uint8_t(sc)==SC_DELETE && !ctrl && !shift) {
+    EdCharDel(*doc);
+    return;
+  }
+  if (ch==CH_BACKSPACE) {
+    if (shift)
+      return;
+    DocCaptureUndo(*doc);
+    auto *entry=doc->cur_entry;
+    if (doc->cur_col<=int64_t(entry->min_col)) {
+      entry=entry->last;
+      if (entry!=&doc->head && entry->Type()==DOCT_SOFT_NEW_LINE)
+        entry=entry->last;
+      if (entry==&doc->head || entry->Type()==DOCT_PMT) {
+        doc->cur_entry=entry->next;
+        doc->cur_col=doc->cur_entry->min_col;
+        return;
+      }
+      doc->cur_entry=entry;
+      doc->cur_col=entry->max_col-(entry->max_col>entry->min_col);
+    } else
+      doc->cur_col--;
+    EdCharDel(*doc);
+    return;
+  }
   if (!(sc & SCF_KEY_UP)) {
     if (!shift && ch == CH_CTRLA) {
       if (DocWriteCpp(doc, true)) {
@@ -380,26 +405,11 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       if (!ctrl)
         EdPage(*doc,sc,key==SC_PAGE_DOWN);
       break;
-    case SC_DELETE:
-      if (!ctrl && !shift)
-        EdCharDel(*doc);
-      break;
     case SC_INS:
       if (!ctrl && !shift)
         doc->flags ^= DOCF_OVERSTRIKE;
       break;
     }
-    return;
-  }
-  if (ch == CH_BACKSPACE) {
-    if (sc & SCF_SHIFT)
-      return;
-    DocCaptureUndo(*doc);
-    auto *entry = doc->cur_entry;
-    auto col = doc->cur_col;
-    EdCursorLeft(*doc, sc & ~SCF_CTRL);
-    if (entry != doc->cur_entry || col != doc->cur_col)
-      EdCharDel(*doc);
     return;
   }
   if (ch == CH_ESC || ch == CH_SHIFT_ESC) {
