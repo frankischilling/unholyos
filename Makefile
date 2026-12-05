@@ -301,7 +301,8 @@ STARTUP_EXEC_PROBE := Linux/Fixtures/StartupExecProbe.HC
 STARTUP_EXEC_TEST_ISO := $(BUILD)/startup-exec-test.iso
 ASM_DATA_LIST_PROBE := Linux/Fixtures/AsmDataListProbe.HC
 ASM_MEMBER_OFFSET_PROBE := Linux/Fixtures/AsmMemberOffsetProbe.HC
-UASM_PROBES := $(addprefix Linux/Fixtures/,UAsmProbe.HC UAsmNativeProbe.HC UAsmOrderProbe.HC UAsmListingProbe.HC UAsmOperandProbe.HC FunRepProbe.HC) $(ASM_DATA_LIST_PROBE) $(ASM_MEMBER_OFFSET_PROBE)
+ASM_DIRECTIVE_PROBE := Linux/Fixtures/AsmDirectiveProbe.HC
+UASM_PROBES := $(addprefix Linux/Fixtures/,UAsmProbe.HC UAsmNativeProbe.HC UAsmOrderProbe.HC UAsmListingProbe.HC UAsmOperandProbe.HC FunRepProbe.HC) $(ASM_DATA_LIST_PROBE) $(ASM_MEMBER_OFFSET_PROBE) $(ASM_DIRECTIVE_PROBE)
 UASM_TEST_ISO := $(BUILD)/uasm-test.iso
 UASM_AOT_PROBE := Linux/Fixtures/UAsmAOTProbe.HC
 UASM_AOT_TEST_ISO := $(BUILD)/uasm-aot-test.iso
@@ -966,7 +967,7 @@ $(UASM_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(UASM_PRO
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(UASM_PROBES))
 
 $(UASM_AOT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(UASM_PROBES) $(UASM_AOT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file Linux/Fixtures/UAsmProbe.HC --file $(ASM_DATA_LIST_PROBE) --file $(ASM_MEMBER_OFFSET_PROBE) --file $(UASM_AOT_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file Linux/Fixtures/UAsmProbe.HC --file $(ASM_DATA_LIST_PROBE) --file $(ASM_MEMBER_OFFSET_PROBE) --file $(ASM_DIRECTIVE_PROBE) --file $(UASM_AOT_PROBE)
 
 $(NESTED_REDSEA_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(NESTED_REDSEA_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(NESTED_REDSEA_PROBES))
@@ -1651,6 +1652,7 @@ test: test-cpu-rep
 test-uasm: $(UASM_TEST_ISO) $(UASM_AOT_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --uasm "$(QEMU)" $(UASM_TEST_ISO)
 	$(BOOT_TEST) --uasm-aot "$(QEMU)" $(UASM_AOT_TEST_ISO)
+	$(BOOT_TEST) --asm-directives "$(QEMU)" $(UASM_TEST_ISO)
 
 test: test-uasm
 
