@@ -627,9 +627,11 @@ constexpr CTextProbe file_bmp_probe{
     "bmp", "/FileBMPProbe.HC", "", "BMP bytes ", "DONE",
     "BMP bytes 6CB671F2 BA18A194 B90246C7\nBMP checks 3FFF DONE\n", {}, true};
 
-constexpr CTextProbe doc_callbacks_probe{
-    "doc-callbacks", "/DocCallbacksProbe.HC", "", "Document callbacks ", "DONE",
-    "Document callbacks 1FF DONE\n", {}, true};
+constexpr CTextProbe doc_callbacks_probes[]{
+    {"doc-callbacks", "/DocCallbacksProbe.HC", "", "Document callbacks ", "DONE",
+     "Document callbacks 1FF DONE\n", {}, true},
+    {"doc-form-cursor", "/DocFormCursorProbe.HC", "", "Form cursor ", "DONE",
+     "Form cursor 3FF DONE\n", {}, true}};
 
 constexpr CTextProbe doc_callbacks_aot_probe{
     "doc-callbacks-aot", "/DocCallbacksBuild.HC", "", "Callback compile ",

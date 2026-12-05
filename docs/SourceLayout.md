@@ -1298,8 +1298,9 @@ in `Adam/Win.HC`. Native and HolyC code use the reference's
 128-entry counter arrays and the `winmgr.t` pointer to HolyC.
 `Adam/MakeAdam.HC` can load the original `Win.HC`, `WinMgr.HC`, and
 `ADbg.HC`. It loads the original DolDoc binary-entry, document
-construction, form, double-buffer, and plain-text routines. Startup
-reaches `Adam/DolDoc/DocInit.HC`, where it needs the `SC_ALT` scan code.
+construction, form, double-buffer, plain-text, and initialization routines.
+Startup reaches `Adam/DolDoc/DocHighlight.HC`, where it needs
+`DOC_COLOR_EXPORT_SYS_SYM`.
 `DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
 attributes that retain the raw result bits, including floating-point
 values.
@@ -2657,6 +2658,9 @@ construction, navigation, bound data formatting and scanning, list fields,
 checkboxes, and reallocated string fields. `DocEd.cpp` handles modal editing
 and restores the caller's document and window state. `DocPlain`, `DocPutKey`,
 and `DocRecalc` connect the entries to parsing, input, and rendering.
+Form navigation uses the entry type's default tag flag, hex fields, and links
+to find valid cursor positions. It honors `DOCEF_SKIP_IN_FORM` and retains
+the original cursor-column reset when it reaches the document head.
 The original `Demo/Dsk/DataBase.HC` and `Demo/DolDoc/Form.HC` run unchanged.
 `DocDataScan` uses the shared `Kernel/StrScan.cpp` scanner for bound
 fields. The full editor status bar, menu, undo, and task-end handling

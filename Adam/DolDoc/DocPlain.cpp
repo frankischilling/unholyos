@@ -29,7 +29,7 @@ constexpr uint64_t DOCG_TRANSIENT = DOCG_BL_IV_UL | (1ull << 30) |
                                     DOCEF_FILTER_SKIP;
 constexpr uint32_t DOCET_UNDERLINE = 1u << 31;
 
-static uint64_t DefaultFlags(unsigned type)
+static constexpr uint64_t DefaultFlags(unsigned type)
 {
   constexpr uint64_t deref = 1ull << 47, term = 1ull << 49,
                      collapsible = 1ull << 44;
@@ -65,6 +65,15 @@ static uint64_t DefaultFlags(unsigned type)
     return 0;
   }
 }
+
+static_assert(DOCT_TYPES_NUM<=64);
+constinit const uint64_t doc_form_type_flags=[] {
+  uint64_t flags=1ull<<DOCT_HEX_ED;
+  for (unsigned type=DOCT_TEXT+1;type<DOCT_TYPES_NUM;type++)
+    if (DefaultFlags(type)&DOCEF_TAG)
+      flags|=1ull<<type;
+  return flags;
+}();
 
 static uint32_t DefaultTypeFlags(unsigned type)
 {
