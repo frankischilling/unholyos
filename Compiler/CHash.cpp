@@ -5,6 +5,60 @@ extern "C" uint8_t *DocSaveCpp(CDoc *doc, size_t *size);
 extern "C" uint64_t FileWriteCpp(const char *name, const uint8_t *data,
                                  uint64_t size, uint64_t date, uint64_t attr);
 
+// TempleOS Compiler/CHash.HC, memory accounting by Terry A. Davis.
+int64_t HashEntrySize2(const CHash &entry)
+{
+  int64_t res=MSize2(&entry);
+  if (!(entry.type&HTT_DICT_WORD))
+    res+=MSize2(entry.str);
+  if (entry.type&HTG_SRC_SYM) {
+    const auto &sym=reinterpret_cast<const CHashSrcSym &>(entry);
+    res+=MSize2(sym.src_link)+MSize2(sym.idx)+MSize2(sym.import_name);
+    res+=LinkedLstSizeCpp(sym.ie_lst);
+    if (entry.type&(HTT_FUN|HTT_EXPORT_SYS_SYM))
+      res+=MSize2(sym.dbg_info);
+    if (entry.type&HTT_CLASS)
+      res+=MemberLstSize(reinterpret_cast<const CHashClass &>(entry));
+    else if (entry.type&HTT_FUN) {
+      res+=MemberLstSize(reinterpret_cast<const CHashFun &>(entry).cls);
+      auto *dbg=static_cast<const CDbgInfo *>(sym.dbg_info);
+      const auto alloc_size=MSize2(dbg);
+      if (alloc_size>=sizeof(CMemUsed)+offsetof(CDbgInfo,body)) {
+        const auto bytes=dbg->Size();
+        if (bytes && bytes<=alloc_size-sizeof(CMemUsed))
+          res+=int64_t(dbg->body[dbg->max_line+1-dbg->min_line])-dbg->body[0];
+      }
+    } else if (entry.type&HTT_DEFINE_STR)
+      res+=MSize2(reinterpret_cast<const CHashDefineStr &>(entry).data);
+    else if (entry.type&HTT_GLBL_VAR) {
+      const auto &var=reinterpret_cast<const CHashGlblVar &>(entry);
+      res+=LinkedLstSizeCpp(var.dim.next);
+      if (!(var.flags&GVF_ALIAS))
+        res+=MSize2(var.data_addr);
+      if (var.fun_ptr) {
+        const auto *fun=var.fun_ptr-var.fun_ptr->cls.ptr_stars_cnt;
+        res+=HashEntrySize2(fun->cls.sym.hash);
+      }
+    }
+  } else if ((entry.type&HTT_FILE) || ((entry.type&HTT_MODULE) &&
+      StrCmpCpp(reinterpret_cast<const uint8_t *>(entry.str),
+                reinterpret_cast<const uint8_t *>("/Kernel/Kernel"))))
+    res+=MSize2(reinterpret_cast<const void *>(
+        reinterpret_cast<const CHashGeneric &>(entry).user_data0));
+  return res;
+}
+
+extern "C" int64_t HashTableSize2Cpp(const CHashTable *table)
+{
+  if (!table)
+    return 0;
+  int64_t res=0;
+  for (int64_t i=0;i<=table->mask;i++)
+    for (auto *entry=table->body[i];entry;entry=entry->next)
+      res+=HashEntrySize2(*entry);
+  return res+MSize2(table->body)+MSize2(table);
+}
+
 bool MapFileWrite(const CHashTable &table, const char *name, uint8_t drv_let)
 {
   auto *path = ExtDftCpp(name, "MAP.Z");

@@ -1313,8 +1313,17 @@ are bound. With the original compiler, it calls the HolyC `LexStmt2Bin`.
 HolyC sees the original `RLF_FULL_HEAPS` value of `0x50`. The native
 kernel tests the full-heap bit, `RLf_FULL_HEAPS` at index 7.
 The original Adam startup now gets through `DolDoc/MakeDoc.HC` and
-sets the DolDoc bit. Its next missing declaration is
-`ARf_MANAGE_SLIDER` in `Adam/Ctrls/CtrlsSlider.HC`.
+sets the DolDoc bit. Startup also gets through the controls, training
+input, registry, and AutoComplete sources before reaching `Adam/AHash.HC`.
+`Compiler/CHash.cpp::HashTableSize2` follows Terry A. Davis's allocation
+accounting in `Compiler/CHash.HC`. It counts the table and its buckets,
+source-symbol records, and owned data. It skips shared dictionary strings
+and alias data. Before counting JIT code from a debug record, it checks
+that the record's line table fits its allocation.
+`Kernel/QSort.HC::QSort` uses a HolyC callback with two byte-pointer
+arguments. The compiler publishes that signature for the kernel's
+existing sort routine. The next missing HolyC declaration in the
+original startup is `HashEntrySize` in `Adam/AHash.HC`.
 `DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
 attributes that retain the raw result bits, including floating-point
 values.

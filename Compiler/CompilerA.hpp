@@ -578,6 +578,8 @@ static_assert(sizeof(CCmpGlbls) == 536 &&
               offsetof(CCmpGlbls, compiled_lines) == 528);
 extern "C" CCmpGlbls cmp;
 bool CmpGlblsInit(CHashTable *table);
+int64_t HashEntrySize2(const CHash &entry);
+int64_t MemberLstSize(const CHashClass &cls);
 
 struct CIntermediateCode
 {

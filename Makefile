@@ -39,7 +39,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm Adam/ABlkDev/FileMgr.asm Adam/AutoComplete/ACFill.asm Adam/Ctrls/CtrlsA.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocRecalcLib.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm Adam/WinMgr.asm
-COMPILER_ASM_SRC += Compiler/Lex.asm Compiler/OptLib.asm Compiler/PrsExp.asm Adam/DolDoc/DocBin.asm Adam/DolDoc/DocFile.asm Adam/DolDoc/DocPutS.asm Adam/DolDoc/DocDblBufOps.asm Adam/Opt/Utils/FindWiz.asm Kernel/BlkDev/DskCDDVDImage.asm
+COMPILER_ASM_SRC += Compiler/CHash.asm Compiler/Lex.asm Compiler/OptLib.asm Compiler/PrsExp.asm Adam/DolDoc/DocBin.asm Adam/DolDoc/DocFile.asm Adam/DolDoc/DocPutS.asm Adam/DolDoc/DocDblBufOps.asm Adam/Opt/Utils/FindWiz.asm Kernel/BlkDev/DskCDDVDImage.asm
 COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compiler/AsmResolve.cpp Compiler/AsmLib.cpp Compiler/CHash.cpp Compiler/CExcept.cpp Compiler/CMisc.cpp Compiler/Lex.cpp Compiler/LexLib.cpp Compiler/AsmInit.cpp Compiler/KernelRecords.cpp Compiler/AdamRecords.cpp Compiler/RuntimeHeaders.cpp Compiler/PrsLib.cpp \
 	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp Compiler/ODERecords.cpp \
 	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
@@ -117,7 +117,7 @@ PORT_HASH_ABI_PROBE := Linux/Fixtures/PortHashABIProbe.HC
 D3_VECTOR_PROBE := Linux/Fixtures/D3VectorProbe.HC
 KERNEL_FIELD_PROBE := Linux/Fixtures/KernelFieldProbe.HC
 BIT_TABLE_PROBE := Linux/Fixtures/BitTableProbe.HC
-HASH_LIST_PROBE := Linux/Fixtures/HashListProbe.HC
+HASH_LIST_PROBES := Linux/Fixtures/HashListProbe.HC Linux/Fixtures/HashSizeProbe.HC
 MEMORY_LABEL_PROBE := Linux/Fixtures/MemoryLabelProbe.HC
 AP_ENTRY_PROBE := Linux/Fixtures/APEntryProbe.HC
 LATE_IMPORT_CONSUMER_OBJECT := $(BUILD)/Linux/Fixtures/LateImportConsumer.asm.o
@@ -771,8 +771,8 @@ $(HOST_MODULE_TEST_ISO) $(NATIVE_IMPORT_TEST_ISO) $(LATE_IMPORT_TEST_ISO) $(LOAD
 $(HOST_MODULE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(HOST_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(HOST_MODULE)
 
-$(NATIVE_IMPORT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(NATIVE_IMPORT) $(CALL_ABI_PROBE) $(PORT_HASH_ABI_PROBE) $(D3_VECTOR_PROBE) $(KERNEL_FIELD_PROBE) $(BIT_TABLE_PROBE) $(HASH_LIST_PROBE) $(MEMORY_LABEL_PROBE) $(AP_ENTRY_PROBE) $(FILE_WRITE_PROBE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(NATIVE_IMPORT) --file $(CALL_ABI_PROBE) --file $(PORT_HASH_ABI_PROBE) --file $(D3_VECTOR_PROBE) --file $(KERNEL_FIELD_PROBE) --file $(BIT_TABLE_PROBE) --file $(HASH_LIST_PROBE) --file $(MEMORY_LABEL_PROBE) --file $(AP_ENTRY_PROBE) --file $(FILE_WRITE_PROBE)
+$(NATIVE_IMPORT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(NATIVE_IMPORT) $(CALL_ABI_PROBE) $(PORT_HASH_ABI_PROBE) $(D3_VECTOR_PROBE) $(KERNEL_FIELD_PROBE) $(BIT_TABLE_PROBE) $(HASH_LIST_PROBES) $(MEMORY_LABEL_PROBE) $(AP_ENTRY_PROBE) $(FILE_WRITE_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(NATIVE_IMPORT) --file $(CALL_ABI_PROBE) --file $(PORT_HASH_ABI_PROBE) --file $(D3_VECTOR_PROBE) --file $(KERNEL_FIELD_PROBE) --file $(BIT_TABLE_PROBE) $(foreach probe,$(HASH_LIST_PROBES),--file $(probe)) --file $(MEMORY_LABEL_PROBE) --file $(AP_ENTRY_PROBE) --file $(FILE_WRITE_PROBE)
 
 $(LATE_IMPORT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(LATE_IMPORT_CONSUMER) $(LATE_IMPORT_PROVIDER)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(LATE_IMPORT_CONSUMER) --file $(LATE_IMPORT_PROVIDER)

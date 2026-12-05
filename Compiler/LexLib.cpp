@@ -136,6 +136,28 @@ static void MemberLstDel(CMemberLst *member)
   }
 }
 
+int64_t MemberLstSize(const CHashClass &cls)
+{
+  int64_t res=0;
+  for (auto *member=cls.member_lst_and_root;member;member=member->next) {
+    res+=MSize2(member->str)+LinkedLstSizeCpp(member->dim.next);
+    if (member->flags&MLF_STR_DFT_AVAILABLE)
+      res+=MSize2(reinterpret_cast<const void *>(member->dft_val));
+    if (member->flags&MLF_FUN) {
+      const auto *fun=member->fun_ptr-member->fun_ptr->cls.ptr_stars_cnt;
+      res+=HashEntrySize2(fun->cls.sym.hash);
+    }
+    for (auto *meta=member->meta;meta;meta=meta->next) {
+      res+=MSize2(meta->str);
+      if (meta->flags&MLMF_IS_STR)
+        res+=MSize2(reinterpret_cast<const void *>(meta->user_data));
+      res+=MSize2(meta);
+    }
+    res+=MSize2(member);
+  }
+  return res;
+}
+
 void ClassMemberLstDel(CHashClass *cls)
 {
   MemberLstDel(cls->member_lst_and_root);

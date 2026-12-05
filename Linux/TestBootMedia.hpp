@@ -159,7 +159,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
                                                    "ExeFile",
                                                    "LexExceptReport"};
 constexpr std::string_view compiler_public_names[]{
-    "Cmp", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
+    "Cmp", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
     "MemberFind", "OptClassFwd", "U", "Ui", "Un", "Option", "GetOption", "EdRenumAsm",
@@ -465,7 +465,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 134 && data_imports == 42 &&
+  Check(native_imports == 136 && data_imports == 42 &&
             import_names.contains("gr_point_offsets") &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
@@ -482,6 +482,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.DefineSubCpp") &&
             import_names.contains("__unholyos_sysv.DocBinFindNum") &&
             import_names.contains("__unholyos_sysv.MSize") &&
+            import_names.contains("__unholyos_sysv.MSize2") &&
+            import_names.contains("__unholyos_sysv.LinkedLstSizeCpp") &&
             import_names.contains("__unholyos_sysv.PutFileLinkCpp") &&
             import_names.contains("__unholyos_sysv.QSortNative") &&
             import_names.contains("__unholyos_sysv.SrcEdLink") &&

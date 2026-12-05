@@ -4,6 +4,7 @@ export internal_types_table internal_types_table
 export cmp cmp
 
 export CmpHC Cmp
+export HashTableSize2HC HashTableSize2
 export ExePutSHC ExePutS
 export ExePrintHC ExePrint
 export ExeFileHC ExeFile
@@ -164,6 +165,7 @@ import native IsDbgModeCpp __unholyos_sysv.IsDbgModeCpp
 import native DefineSubCpp __unholyos_sysv.DefineSubCpp
 import native SrcEdLink __unholyos_sysv.SrcEdLink
 import native LinkedLstDelCpp __unholyos_sysv.LinkedLstDelCpp
+import native LinkedLstSizeCpp __unholyos_sysv.LinkedLstSizeCpp
 import native LstMatchCpp __unholyos_sysv.LstMatchCpp
 import native MStrPrintCpp __unholyos_sysv.MStrPrintCpp
 import native Char2KeyNameCpp __unholyos_sysv.Char2KeyNameCpp
@@ -202,6 +204,7 @@ import native _Z12RethrowHolyCv __unholyos_sysv.RethrowHolyC
 import native _Z19HashSingleTableFindPKcP10CHashTablejm __unholyos_sysv.HashSingleTableFind
 import native _Z4FreePv __unholyos_sysv.Free
 import native _Z5MSizePKv __unholyos_sysv.MSize
+import native _Z6MSize2PKv __unholyos_sysv.MSize2
 import native _Z6CAllocmP9CHeapCtrl __unholyos_sysv.CAlloc
 import native _Z6MAllocmP9CHeapCtrl __unholyos_sysv.MAlloc
 import native _Z6StrNewPKcP9CHeapCtrl __unholyos_sysv.StrNew
