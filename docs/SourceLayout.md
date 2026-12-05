@@ -1387,6 +1387,17 @@ focused window under the pointer. During a capture the local
 thumb rectangle moves while the screen hit bounds stay cached
 until the control is released.
 
+Document presses move the cursor in the window under the pointer. A release
+raises the window under the pointer and uses its current document entry,
+following `Adam/WinMgr.HC::WinMgrTask`. After the mouse queue resolves the
+release, a single click can send Space or Enter to that entry and a double
+click sends Escape or Shift-Escape. A normal left release clears the
+selected entry's solid outline. When a task replaces its display document
+during this wait, UnholyOS drops the single-click action to avoid accessing
+the old document after it may have been freed. The graphics test replays releases
+with both buttons across two documents and checks their focus, cursor, key
+events, and outlines.
+
 `Adam/Ctrls/CtrlsA.cpp` follows the reference `CCtrl` queue, its
 coordinate updates, and the horizontal and vertical scrollbar
 callbacks. The HolyC compiler sees both `CCtrl` and `CWinScroll`
