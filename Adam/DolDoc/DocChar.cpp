@@ -403,6 +403,58 @@ static bool ChkDollarBufSize(CDoc &doc)
   return true;
 }
 
+static bool EdTextIns(CDoc &doc,char ch)
+{
+  auto *entry=doc.cur_entry;
+  const bool overstrike=doc.flags&DOCF_OVERSTRIKE;
+  if (overstrike) {
+    while (IsEditableText(*entry) && int64_t(doc.cur_col)>=entry->max_col) {
+      entry=entry->next;
+      doc.cur_entry=entry;
+      doc.cur_col=entry->min_col;
+    }
+    if (entry->Type()==DOCT_DATA)
+      return false;
+  }
+  if (IsEditableText(*entry)) {
+    const auto col=doc.cur_col;
+    if (col<0)
+      return true;
+    if (overstrike) {
+      if (entry->tag[col]) {
+        entry->tag[col]=ch;
+        doc.cur_col++;
+        return true;
+      }
+    } else {
+      const auto len=StrLen(entry->tag);
+      if (size_t(col)>len || entry->max_col==UINT32_MAX)
+        return true;
+      const auto size=(len>entry->max_col ? len : entry->max_col)+2;
+      auto *tag=reinterpret_cast<char *>(MAlloc(size,MemTaskHeap(doc.mem_task)));
+      if (!tag)
+        return true;
+      MemCpy(tag,entry->tag,col);
+      tag[col]=ch;
+      MemCpy(tag+col+1,entry->tag+col,len-col+1);
+      Free(entry->tag);
+      entry->tag=tag;
+      entry->max_col++;
+      doc.cur_col++;
+      return true;
+    }
+  }
+  const char tag[]{ch,0};
+  if (auto *inserted=DocEntryNewTag(doc,*entry,tag)) {
+    inserted->type=DOCT_TEXT | doc.settings_head.dft_text_attr<<8;
+    inserted->de_flags=DOCEF_TAG;
+    if (!overstrike)
+      inserted->x=int32_t(uint32_t(entry->x)+1);
+    DocEntryInsert(*inserted,*entry);
+  }
+  return true;
+}
+
 bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc)
 {
   if (!(doc.flags & DOCF_IN_DOLLAR) && doc.cur_entry != &doc.head &&
@@ -472,7 +524,12 @@ bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc)
     DocRemSoftNewLines(doc,doc.cur_entry);
     return true;
   }
-  return false;
+  if (ch<0 || ch>UINT8_MAX ||
+      !(char_bmp_displayable[ch/32] & (1U << (ch%32))) ||
+      !EdTextIns(doc,char(ch)))
+    return false;
+  DocRemSoftNewLines(doc,doc.cur_entry);
+  return true;
 }
 
 void EdLineDel(CDoc &doc)
