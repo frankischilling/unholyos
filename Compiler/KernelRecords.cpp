@@ -1179,7 +1179,13 @@ static bool CmpDirData(CHashTable *table)
   auto *prt = CmpKernelClass(table, "CMBRPrt", sizeof(CMBRPrt));
   auto *mbr = CmpKernelClass(table, "CMasterBoot", sizeof(CMasterBoot));
   auto *ata_rep = CmpKernelClass(table, "CATARep", sizeof(CATARep));
-  if (!cache || !free_lst || !arc || !prt || !mbr || !ata_rep) return false;
+  auto *pal16 = CmpKernelClass(table, "CPalindromeU16", sizeof(CPalindromeU16));
+  auto *pal32 = CmpKernelClass(table, "CPalindromeU32", sizeof(CPalindromeU32));
+  auto *iso_entry = CmpKernelClass(table, "CISODirEntry", sizeof(CISODirEntry));
+  auto *iso_desc = CmpKernelClass(table, "CISOPriDesc", sizeof(CISOPriDesc));
+  if (!cache || !free_lst || !arc || !prt || !mbr || !ata_rep ||
+      !pal16 || !pal32 || !iso_entry || !iso_desc)
+    return false;
   if (!entry || !context || !drive || !bd || !file || !glbls)
     return false;
   auto *heap = CurrentTask()->data_heap;
@@ -1193,6 +1199,30 @@ static bool CmpDirData(CHashTable *table)
     size_t offset;
       size_t count = 0;
   } members[]{
+      {"little", pal16, u16, offsetof(CPalindromeU16, little)},
+      {"big", pal16, u16, offsetof(CPalindromeU16, big)},
+      {"little", pal32, u32, offsetof(CPalindromeU32, little)},
+      {"big", pal32, u32, offsetof(CPalindromeU32, big)},
+      {"pad", iso_entry, u8, offsetof(CISODirEntry, pad0), sizeof(CISODirEntry::pad0)},
+      {"loc", iso_entry, pal32, offsetof(CISODirEntry, loc)},
+      {"pad", iso_entry, u8, offsetof(CISODirEntry, pad1), sizeof(CISODirEntry::pad1)},
+      {"type", iso_desc, u8, offsetof(CISOPriDesc, type)},
+      {"id", iso_desc, u8, offsetof(CISOPriDesc, id), sizeof(CISOPriDesc::id)},
+      {"version", iso_desc, u8, offsetof(CISOPriDesc, version)},
+      {"pad", iso_desc, u8, offsetof(CISOPriDesc, pad0), sizeof(CISOPriDesc::pad0)},
+      {"vol_space_size", iso_desc, pal32, offsetof(CISOPriDesc, vol_space_size)},
+      {"pad", iso_desc, u8, offsetof(CISOPriDesc, pad1), sizeof(CISOPriDesc::pad1)},
+      {"vol_set_size", iso_desc, pal16, offsetof(CISOPriDesc, vol_set_size)},
+      {"vol_seq_num", iso_desc, pal16, offsetof(CISOPriDesc, vol_seq_num)},
+      {"log_block_size", iso_desc, pal16, offsetof(CISOPriDesc, log_block_size)},
+      {"pad", iso_desc, u8, offsetof(CISOPriDesc, pad2), sizeof(CISOPriDesc::pad2)},
+      {"root_dir_record", iso_desc, iso_entry, offsetof(CISOPriDesc, root_dir_record)},
+      {"pad", iso_desc, u8, offsetof(CISOPriDesc, pad3), sizeof(CISOPriDesc::pad3)},
+      {"publisher_id", iso_desc, u8, offsetof(CISOPriDesc, publisher_id),
+       sizeof(CISOPriDesc::publisher_id)},
+      {"pad", iso_desc, u8, offsetof(CISOPriDesc, pad4), sizeof(CISOPriDesc::pad4)},
+      {"file_structure_version", iso_desc, u8, offsetof(CISOPriDesc, file_structure_version)},
+      {"pad", iso_desc, u8, offsetof(CISOPriDesc, pad5), sizeof(CISOPriDesc::pad5)},
       {"active", prt, u8, offsetof(CMBRPrt, active)},
       {"start_head", prt, u8, offsetof(CMBRPrt, start_head)},
       {"start_cyl", prt, u16, offsetof(CMBRPrt, start_cyl)},

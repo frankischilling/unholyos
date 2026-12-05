@@ -123,6 +123,14 @@ The reference uses two-space blocks, opening function and class braces on the ne
 
 The ISO writer maps to `Adam/Opt/Boot/DskISORedSea.HC`. Its reference symbols include `FillU16Palindrome`, `FillU32Palindrome`, `CElTorito`, `RedSeaISO9660Stage1`, and `RedSeaISO9660`; the shared descriptor records come from `Kernel/KernelA.HH`. The host tool in `Linux/MakeISO.cpp` and the guest use the same descriptor and loader patch functions.
 
+The distribution also carries Terry A. Davis's unchanged `BootDVDIns.HC`,
+`BootDVD.HC`, and `DskISORedSea.HC` from the pinned reference at their
+original paths. `make test-dvd-installer-source` loads the installer and
+its includes through the guest compiler and checks the DVD loader labels,
+boot constants, and ISO record layout exposed to HolyC.
+The test boots `build/unholyos-test.iso` with QEMU using `-machine pc
+-cpu qemu64 -smp 1 -m 512 -boot d` and expects `DVD installer 0F DONE`.
+
 The `PRS1B_CLASS` case in `Compiler/PrsVar.HC` assigns consecutive member offsets without inserting alignment padding. As a result, `CISODirEntry` occupies 34 bytes and `CISOPriDesc` occupies 2,044 bytes. Its `root_dir_record` starts at byte 152, `publisher_id` at byte 314, and `file_structure_version` at byte 877. C++ representations need packed fields and assertions for these sizes and offsets.
 
 `RedSeaISO9660` passes the address of the entire `root_dir_record` to `FillU32Palindrome`, so the root-cluster palindrome starts at byte 152. The writer and its media checks must use that location. The reference allocates and writes a full 2,048-byte sector with `CAlloc(DVD_BLK_SIZE)`, leaving four zero bytes after the descriptor. These details follow from source review; boot and compatibility evidence belongs in [Boot.md](Boot.md).

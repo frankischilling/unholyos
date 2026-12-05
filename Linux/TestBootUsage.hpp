@@ -18,6 +18,7 @@ static void PrintBootUsage(const char *program)
             << " --string-defines[-reference] qemu image.iso [capture-dir]\n"
             << "       " << program
             << " --system-defines[-reference] qemu image.iso [capture-dir]\n"
+            << " --dvd-installer-source qemu image.iso [capture-dir]\n"
             << "       " << program
             << " --color-conversions[-reference] qemu image.iso [capture-dir]\n"
             << "       " << program
