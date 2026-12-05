@@ -470,6 +470,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"HashFind", HashPtr, FF_RET1,
        {{"needle_str", U8Ptr}, {"haystack_table", HashTablePtr}, {"mask", I64},
         {"instance", I64, true, 1}}, "_HASH_FIND"},
+      {"HashTypeNum", I64, FF_RET1, {{"tmph", HashPtr}}},
       {"HashVal", I64, FF_RET1, {{"tmph", HashPtr}}},
       {"HashRemDel", Bool, FF_RET1,
        {{"tmph", HashPtr}, {"table", HashTablePtr}, {"instance", I64, true, 1}},

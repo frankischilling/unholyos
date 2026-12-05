@@ -810,11 +810,11 @@ $(CLASS_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $
 
 $(FUNCTION_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) \
 		$(FUNCTION_RECORDS_PROBE) $(FUNCTION_RECORD_LAYOUT_PROBE) $(PARAMETER_SEPARATOR_PROBE) \
-		$(VAR_INIT_STRING_PROBE) $(VAR_INIT_RUNTIME_PROBE) $(FILE_WRITE_PROBE) $(ARRAY_CAST_PROBE) $(MIXED_CHAIN_PROBE) $(TOP_STMT_PROBE) Linux/Fixtures/FunctionPtrCastProbe.HC Linux/Fixtures/FunctionPtrCastRejectProbe.HC Linux/Fixtures/LexExpressionProbe.HC
+		$(VAR_INIT_STRING_PROBE) $(VAR_INIT_RUNTIME_PROBE) $(FILE_WRITE_PROBE) $(ARRAY_CAST_PROBE) $(MIXED_CHAIN_PROBE) $(TOP_STMT_PROBE) Linux/Fixtures/FunctionPtrCastProbe.HC Linux/Fixtures/FunctionPtrCastRejectProbe.HC Linux/Fixtures/LexExpressionProbe.HC Linux/Fixtures/FixedArrayInitProbe.HC
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
 		--file $(FUNCTION_RECORDS_PROBE) --file $(FUNCTION_RECORD_LAYOUT_PROBE) --file $(PARAMETER_SEPARATOR_PROBE) \
 		--file $(VAR_INIT_STRING_PROBE) --file $(VAR_INIT_RUNTIME_PROBE) --file $(FILE_WRITE_PROBE) \
-		--file $(ARRAY_CAST_PROBE) --file $(MIXED_CHAIN_PROBE) --file $(TOP_STMT_PROBE) --file Linux/Fixtures/FunctionPtrCastProbe.HC --file Linux/Fixtures/FunctionPtrCastRejectProbe.HC --file Linux/Fixtures/LexExpressionProbe.HC
+		--file $(ARRAY_CAST_PROBE) --file $(MIXED_CHAIN_PROBE) --file $(TOP_STMT_PROBE) --file Linux/Fixtures/FunctionPtrCastProbe.HC --file Linux/Fixtures/FunctionPtrCastRejectProbe.HC --file Linux/Fixtures/LexExpressionProbe.HC --file Linux/Fixtures/FixedArrayInitProbe.HC
 
 $(LIST_UTILITIES_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(LIST_UTILITIES_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(LIST_UTILITIES_PROBE)

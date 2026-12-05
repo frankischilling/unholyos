@@ -182,7 +182,9 @@ allocates storage and patches each reference. Unreferenced declarations
 produce no record.
 
 `Compiler/PrsVar.cpp::PrsVarInit` follows `Compiler/PrsVar.HC` for scalar
-initializers of global and static storage. Source execution evaluates the
+initializers of global and static storage. Fixed-size arrays read the
+declared number of elements and accept each initializer brace independently.
+Source execution evaluates the
 expression as the declaration is compiled. With `OPTf_GLBLS_ON_DATA_HEAP`
 enabled, `Cmp` evaluates static initializers in the compiling task and
 writes the results into the module. With the option disabled, a runtime
@@ -1298,9 +1300,9 @@ in `Adam/Win.HC`. Native and HolyC code use the reference's
 128-entry counter arrays and the `winmgr.t` pointer to HolyC.
 `Adam/MakeAdam.HC` can load the original `Win.HC`, `WinMgr.HC`, and
 `ADbg.HC`. It loads the original DolDoc binary-entry, document
-construction, form, double-buffer, plain-text, and initialization routines.
-Startup reaches `Adam/DolDoc/DocHighlight.HC`, where it needs
-`DOC_COLOR_EXPORT_SYS_SYM`.
+construction, form, double-buffer, plain-text, initialization, and
+highlighting routines. Startup reaches `Adam/DolDoc/DocRecalcLib.HC`,
+where it needs `DOCEF_HOLD`.
 `DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
 attributes that retain the raw result bits, including floating-point
 values.
