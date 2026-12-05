@@ -924,12 +924,17 @@ and text extents. `CMsHardStateGlbls.bttns` exposes the original five
 button slots to HolyC callers, and `ms_last` exposes the previous mouse
 state used by `Adam/WinMgr.HC::WinQueIPMsgs`.
 
-`WinMsInput` in `Adam/Win.cpp` transfers decoded positions to `ms`
-as the bootstrap scheduler drains input. `WinQueIPMsgs` in
-`Adam/WinMgr.cpp` delivers motion and button messages relative to the
-focused task. Wheel changes are available through `ms.pos.z`.
-`WinMsUpdate` runs on the frame loop to decay mouse speed and recenter
-zoom. Control hit-testing remains pending.
+`Adam/WinMgr.cpp::WinMgrSleep` queues keyboard and mouse messages
+for the focused task, transfers the decoded mouse state through
+`WinMsUpdate`, and calls `KbdMsHndlr(FALSE,TRUE)` after drawing, in
+the order used by `Adam/WinMgr.HC::WinMgrSleep`. The snapshot and click
+deadlines advance on the window manager pass. The bootstrap scheduler
+continues to send the initial pointer and keyboard messages before the
+window manager starts. The debugger polls the controller directly.
+Wheel changes are available through `ms.pos.z`.
+`WinInputCycleProbe.HC` checks that a message scan before a refresh
+leaves input pending, that a refresh sends a key and the latest mouse
+position in order, and that a wheel-only update reaches `ms_last`.
 
 `Adam/WinMgr.cpp::WinQueIPMsgs` takes the saved click position before
 processing either button, as in `Adam/WinMgr.HC::WinQueIPMsgs`.

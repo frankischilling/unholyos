@@ -104,6 +104,8 @@ extern "C" void MsgCpp(int64_t msg_code, int64_t arg1, int64_t arg2, int64_t fla
 extern "C" CJob *TaskMsgCpp(CTask *srv, CTask *master, int64_t code,
                            int64_t arg1, int64_t arg2, int64_t flags);
 extern "C" void KbdMsService();
+extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms);
+extern "C" int64_t KbdMsgsQue();
 void KbdInputService(bool dispatch_callbacks);
 extern "C" int64_t KbdMsEvtTimeCpp();
 void KbdPoll();
@@ -117,10 +119,8 @@ void MsHardStageByte(uint8_t raw_byte);
 bool MsHardDrvrInstall();
 void MsInit();
 void MsHardHndlr();
-void WinMsInput();
+bool WinMsInput();
 void WinMsUpdate();
-bool WinGrabScrollInput();
-bool WinMenuInput();
 bool WinMsCursorVisible();
 extern CAutoCompleteGlbls ac;
 extern CAutoCompleteDictGlbls acd;

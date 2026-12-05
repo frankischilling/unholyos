@@ -480,15 +480,10 @@ extern "C" void KbdMsService()
     return;
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
-  if (!sys_winmgr_task)
-    KbdInputService(false);
+  KbdInputService(false);
   MsHardHndlr();
   WinMsInput();
-  // Capture menu and grab gestures before queuing application input.
-  if (WinMenuInput() || WinGrabScrollInput())
-    kbd.scan_code_fifo->out_ptr = kbd.scan_code_fifo->in_ptr;
-  else
-    KbdMsgsQue();
+  KbdMsgsQue();
   WinQueIPMsgs(true);
   SetRFlags(flags);
 }
@@ -497,10 +492,7 @@ void KbdPoll()
 {
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
-  if (ready || ms_hard.installed)
-    while (InU8(KBD_CTRL) & 1)
-      Ps2PktRead();
-  KbdInputService(true);
-  KbdMsService();
+  KbdMsHndlr(true,false);
+  KbdMsgsQue();
   SetRFlags(flags);
 }

@@ -4,7 +4,7 @@ GLOBAL TASK_CONTEXT_SAVE,TASK_CONTEXT_RESTORE,RESTORE_SETH_TASK_IF_READY
 GLOBAL _TASK_CONTEXT_RESTORE
 GLOBAL _YIELD,_TASK_END_NOW,Exit,SYS_IDLE_PT
 EXTERN SET_FS_BASE,_RET,TaskEnd,TaskKillDying,SysHlt,cnts,sys_semas,KbdMsService
-EXTERN sys_ctrl_alt_flags,HandleSysFKeyEvent,RebootCpp
+EXTERN sys_ctrl_alt_flags,HandleSysFKeyEvent,RebootCpp,sys_winmgr_task
 
 SECTION .text
 BITS 64
@@ -147,6 +147,8 @@ _YIELD:
 	CLD
 	CMP	QWORD [GS:CCPU_NUM],0
 	JNE	.dying
+	CMP	QWORD [REL sys_winmgr_task],0
+	JNE	.dying
 	CALL	KbdMsService
 .dying:
 	CALL	TaskKillDying
@@ -190,6 +192,8 @@ SYS_IDLE_PT:
 RESTORE_SETH_TASK_IF_READY:
 	CLD
 	CMP	QWORD [GS:CCPU_NUM],0
+	JNE	.seth
+	CMP	QWORD [REL sys_winmgr_task],0
 	JNE	.seth
 	MOV	RBX,RSP
 	AND	RSP,-16
