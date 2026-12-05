@@ -716,6 +716,8 @@ static bool CmpFillHash(CHashTable *table)
       {"FILEMASK_DD", "FILEMASK_SRC \";*.DD*\""},
       {"FILEMASK_TXT", "FILEMASK_DD \";*.TXT*\""},
       {"FILEMASK_GR", "\"*.GR*\""},
+      {"ST_ERR_ST", "\"$$LTRED$$$$BK,1$$ERROR:$$FG$$$$BK,0$$ \""},
+      {"ST_WARN_ST", "\"$$RED$$$$BK,1$$WARNING:$$FG$$$$BK,0$$ \""},
       {"FUF_Z_OR_NOT_Z", "0x40000"}, {"FUF_CLUS_ORDER", "0x80000"},
       {"FUF_SCAN_PARENTS", "0x100000"}, {"FUF_FLATTEN_TREE", "0x200000"},
       {"FUG_FILES_FIND", "(FUF_RECURSE|FUF_SINGLE|FUF_CLUS_ORDER|"

@@ -128,6 +128,7 @@
 %define CCPU_SETH_TASK		0x38
 %define CCPU_IDLE_TASK		0x40
 %define CCPU_SWAP_CNT		0x50
+%define CCPU_PROFILER_TIMER_IRQ	0x58
 %define CCPU_SIZE		0x100
 
 %define CTask_WIN_LEFT 0x48

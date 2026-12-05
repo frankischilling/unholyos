@@ -91,6 +91,7 @@ struct CCPU
 static_assert(sizeof(CCPU) == 0x100 && offsetof(CCPU, num) == 8);
 static_assert(offsetof(CCPU, seth_task) == 0x38 &&
               offsetof(CCPU, idle_task) == 0x40 &&
+              offsetof(CCPU, profiler_timer_irq) == 0x58 &&
               offsetof(CCPU, start_stk) == 0x80);
 static_assert(__builtin_offsetof(CCPU, next_dying) == 0x60);
 
