@@ -513,8 +513,8 @@ bool LoadKernel(CTask &task)
       {"dbg", reinterpret_cast<uintptr_t>(&dbg)},
       {"SYS_IDLE_PT", reinterpret_cast<uintptr_t>(SYS_IDLE_PT)},
       {"_RET", reinterpret_cast<uintptr_t>(_RET)},
-      {"SYS_SEMAS", reinterpret_cast<uintptr_t>(sys_semas)},
-      {"sys_semas", reinterpret_cast<uintptr_t>(sys_semas)},
+      {"SYS_SEMAS", reinterpret_cast<uintptr_t>(&sys_semas)},
+      {"sys_semas", reinterpret_cast<uintptr_t>(&sys_semas)},
       {"_BEQU", reinterpret_cast<uintptr_t>(_BEQU)},
       {"_BIT_FIELD_EXT_U32", reinterpret_cast<uintptr_t>(_BIT_FIELD_EXT_U32)},
       {"_BIT_FIELD_OR_U32", reinterpret_cast<uintptr_t>(_BIT_FIELD_OR_U32)},
@@ -1776,7 +1776,9 @@ bool LoadKernel(CTask &task)
       symbol->sym.hash.str = StrNew(entry.name, task.data_heap);
     }
     symbol->sym.hash.type = HTT_EXPORT_SYS_SYM | HTF_IMM;
-    symbol->val = entry.value;
+    // Both semaphore names export the allocated records directly.
+    symbol->val = entry.value == reinterpret_cast<uintptr_t>(&sys_semas)
+                      ? reinterpret_cast<uintptr_t>(sys_semas) : entry.value;
     *tail = &symbol->sym.hash;
     tail = &symbol->sym.hash.next;
     ok = symbol->sym.hash.str;

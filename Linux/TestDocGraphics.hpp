@@ -550,6 +550,84 @@ inline void CCharacterGraphicsTest::RunKeyboardMenuPointer()
   std::cout << "The keyboard menu exposed and restored the guest mouse position\n";
 }
 
+inline void CCharacterGraphicsTest::RunKeyboardMenuFocus()
+{
+  vm.ResetDeadline(80s);
+  if (reference)
+    upload("Linux/Fixtures/MenuFocusProbe.HC", true);
+  else
+    cmd(R"(ExeFile2("::/MenuFocusProbe.HC");0;)");
+  cmd("FocusProbeAddresses;");
+  const auto mouse=addresses("MFA ", {16, 8, 8});
+  const auto fields=addresses("MFB ", {16, 40, 1});
+  const auto closed=fields[1]+4*sizeof(uint64_t);
+  const auto focus=[&] { return ReadPhysical<1>(vm, mouse[2])[0]; };
+  const auto terminal=focus();
+  const auto show=[&] { return ReadPhysical<1>(vm, fields[2], 'b')[0]&1; };
+  const auto frames=[&](uint64_t count) {
+    const auto target=ReadPhysical<1>(vm, mouse[1])[0]+count;
+    wait([&](const Cells &) { return ReadPhysical<1>(vm, mouse[1])[0]>=target; },
+         "The keyboard menu stopped updating");
+  };
+  const auto arrow=[&](const char *name) {
+    KeyboardKey(vm, name, true);
+    frames(4);
+    KeyboardKey(vm, name, false);
+    frames(4);
+  };
+  const auto run=[&](int close_origin) {
+    const auto position=[&](const char *step,uint64_t x,uint64_t y) {
+      const auto actual=ReadPhysical<2>(vm, mouse[0]);
+      if (actual!=std::array<uint64_t,2>{x,y})
+        throw std::runtime_error(
+            "Menu focus probe "+std::to_string(close_origin)+" "+step+" expected ("+
+            std::to_string(x)+", "+std::to_string(y)+"), got ("+
+            std::to_string(actual[0])+", "+std::to_string(actual[1])+")");
+    };
+    cmd("FocusProbeStart("+std::to_string(close_origin)+");0;");
+    std::array<uint64_t,2> tasks{};
+    wait([&](const Cells &) {
+      tasks=ReadPhysical<2>(vm, fields[0]);
+      return tasks[0] && tasks[1] && focus()==tasks[0];
+    }, "The menu focus windows did not open");
+    move_pointer(200, 160, mouse, 0);
+    KeyboardKey(vm, "meta_l", true);
+    frames(4);
+    position("opened",0,0);
+    arrow("right");
+    position("first heading",32,0);
+    arrow("down");
+    wait([&](const Cells &) {
+      return focus()==tasks[1] && (!close_origin ||
+                                  ReadPhysical<1>(vm, closed)[0]);
+    }, "The second window did not take focus during keyboard menu navigation");
+    frames(4);
+    Check(show(), "Changing focus closed the keyboard menu");
+    position("focus changed",32,8);
+    arrow("right");
+    const uint64_t x=close_origin ? 32 : 64;
+    position("next heading",x,0);
+    arrow("down");
+    position("entry selected",x,8);
+    KeyboardKey(vm, "meta_l", false);
+    wait([&](const Cells &) {
+      return ReadPhysical<4>(vm, fields[1])==std::array<uint64_t,4>{0,21,0,201};
+    }, "The keyboard menu did not send both arguments to the new focus");
+    frames(4);
+    position("released",200,160);
+    Check(!show(), "Releasing the Windows key did not close the keyboard menu");
+    key("q");
+    wait([&](const Cells &) { return focus()==terminal; },
+         "The menu focus windows did not return focus to the terminal");
+  };
+  run(0);
+  if (!reference) {
+    run(1);
+    run(2);
+  }
+  std::cout << "The keyboard menu retained its position and sent the focused command\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocGraphics()
 {
   cmd("WinMax;I64 dgr=-999,dgmat[16];0;");
@@ -718,6 +796,7 @@ inline void CCharacterGraphicsTest::RunDocGraphics()
   std::cout
       << "Doodle.HC selected red, drew a stroke and restored its settings\n";
   RunKeyboardMenuPointer();
+  RunKeyboardMenuFocus();
   RunDocPendingRelease();
   RunControlCaptureOrigin();
   RunDocMouseRelease();

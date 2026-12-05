@@ -15,7 +15,20 @@ CTask *MenuTask()
 }
 
 CMenuEntry *sys_cur_submenu_entry;
-static CMenu *drawn_menu;
+static CMenu *drawn_menu,*key_menu;
+// Keep menu storage alive while drawing, moving across headings or copying a command.
+static uint64_t menu_flags;
+
+void MenuForgetTask(CTask *task)
+{
+  CMemLock lock(menu_flags);
+  if (key_menu && key_menu->task==task)
+    key_menu=nullptr;
+  if (drawn_menu && drawn_menu->task==task) {
+    drawn_menu=nullptr;
+    MenuSelect(nullptr);
+  }
+}
 
 extern "C" CMenuEntry *MenuSubEntryFindCpp(CMenuEntry *haystack_first,
                                            const char *needle_entry_name)
@@ -204,9 +217,14 @@ extern "C" void MenuDelCpp(CMenu *m)
 {
   if (!m)
     return;
-  if (drawn_menu == m) {
-    drawn_menu = nullptr;
-    sys_cur_submenu_entry = nullptr;
+  {
+    CMemLock lock(menu_flags);
+    if (key_menu==m)
+      key_menu=nullptr;
+    if (drawn_menu==m) {
+      drawn_menu=nullptr;
+      MenuSelect(nullptr);
+    }
   }
   for (auto *entry = m->sub; entry;) {
     auto *next = entry->next;
@@ -216,7 +234,7 @@ extern "C" void MenuDelCpp(CMenu *m)
   Free(m);
 }
 
-int64_t MenuEntryWidth(const CMenuEntry *entry)
+static int64_t MenuEntryWidth(const CMenuEntry *entry)
 {
   auto width = StrLen(entry->name);
   for (auto *sub = entry->sub; sub; sub = sub->next) {
@@ -225,6 +243,34 @@ int64_t MenuEntryWidth(const CMenuEntry *entry)
       width = length;
   }
   return width + 1;
+}
+
+bool MenuKeyStart()
+{
+  CMemLock lock(menu_flags);
+  auto *focus=sys_focus_task;
+  if (!TaskValidateCpp(focus) || (focus->win_inhibit & WIF_FOCUS_TASK_MENU))
+    return false;
+  auto *task=MenuTask();
+  key_menu=task ? task->cur_menu : nullptr;
+  return key_menu!=nullptr;
+}
+
+int64_t MenuKeyMove(int64_t x,uint8_t key)
+{
+  if (!x && key==SC_CURSOR_LEFT)
+    return x;
+  CMemLock lock(menu_flags);
+  int64_t left=0;
+  for (auto *entry=key_menu ? key_menu->sub : nullptr;entry;entry=entry->next) {
+    const auto right=left+FONT_WIDTH*MenuEntryWidth(entry);
+    if (key==SC_CURSOR_LEFT && right==x)
+      return left;
+    if (key==SC_CURSOR_RIGHT && left==x)
+      return entry->next ? right : x;
+    left=right;
+  }
+  return x;
 }
 
 extern "C" CMenu *MenuPushCpp(const char *st)
@@ -267,9 +313,10 @@ static void MenuPrint(CDC *dc, int64_t x, int64_t y, const char *s)
 
 void DrawMenu(CDC *dc)
 {
+  CMemLock lock(menu_flags);
   auto *task = MenuTask();
   drawn_menu = task ? task->cur_menu : nullptr;
-  sys_cur_submenu_entry = nullptr;
+  MenuSelect(nullptr);
   auto *m = drawn_menu;
   if (!m)
     return;
@@ -298,7 +345,7 @@ void DrawMenu(CDC *dc)
         color(selected ? attr >> 4 : attr & 15);
         MenuPrint(dc, x0, y0, sub->name);
         if (selected) {
-          sys_cur_submenu_entry = sub;
+          MenuSelect(sub);
           if (sub->msg_code == MSG_KEY_DOWN || sub->msg_code == -MSG_KEY_DOWN) {
             if (!sub->arg2)
               sub->arg2 = Char2ScanCodeCpp(sub->arg1, 0);
@@ -319,9 +366,19 @@ void DrawMenu(CDC *dc)
   }
 }
 
-void MenuSend(CTask *focus, CMenu *menu)
+void MenuSend(CTask *focus,CMenu *menu)
 {
-  auto *entry = sys_cur_submenu_entry;
-  if (entry && drawn_menu == menu)
-    TaskMsgCpp(focus, nullptr, entry->msg_code, entry->arg1, entry->arg2, 0);
+  int64_t msg_code,arg1,arg2;
+  {
+    CMemLock lock(menu_flags);
+    if (!menu)
+      key_menu=nullptr;
+    auto *entry=MenuSelection();
+    if (!entry || (menu && drawn_menu!=menu))
+      return;
+    msg_code=entry->msg_code;
+    arg1=entry->arg1;
+    arg2=entry->arg2;
+  }
+  TaskMsgCpp(focus,nullptr,msg_code,arg1,arg2,0);
 }

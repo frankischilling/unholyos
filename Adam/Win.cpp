@@ -527,7 +527,7 @@ extern "C" void WinFinalUpdateCpp(CDC *dc)
   if (winmgr.show_menu)
     DrawMenu(dc);
   else
-    sys_cur_submenu_entry = nullptr;
+    MenuSelect(nullptr);
   DrawMs(dc);
 }
 

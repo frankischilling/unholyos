@@ -5,8 +5,20 @@
 constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
 
 CTask *MenuTask();
-int64_t MenuEntryWidth(const CMenuEntry *entry);
+void MenuForgetTask(CTask *task);
+bool MenuKeyStart();
+int64_t MenuKeyMove(int64_t x,uint8_t key);
 void DrawMenu(CDC *dc);
-void MenuSend(CTask *focus, CMenu *menu);
+void MenuSend(CTask *focus,CMenu *menu=nullptr);
 
 extern CMenuEntry *sys_cur_submenu_entry;
+
+inline void MenuSelect(CMenuEntry *entry)
+{
+  __atomic_store_n(&sys_cur_submenu_entry,entry,__ATOMIC_RELAXED);
+}
+
+inline CMenuEntry *MenuSelection()
+{
+  return __atomic_load_n(&sys_cur_submenu_entry,__ATOMIC_RELAXED);
+}
