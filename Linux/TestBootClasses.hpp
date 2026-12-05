@@ -179,12 +179,14 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CCPU",
                                        "CTaskDying",
                                        "CTSS",
+                                       "CGDTEntry",
+                                       "CGDT",
                                        "CCmpGlbls",
                                        "CCmpCtrl",
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 196);
+  static_assert(class_count == 198);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -238,6 +240,9 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           Check((hash & 1023) == bucket + i,
                 "Startup class is in the wrong hash bucket");
           const auto block = ReadPhysical<80>(vm, address);
+          if (name == "CGDTEntry" || name == "CGDT")
+            Check(block[8] == (name == "CGDTEntry" ? sizeof(CGDTEntry) : sizeof(CGDT)),
+                  "Startup GDT record has the wrong size");
           if (name == "CFPU" || name == "CSysFixedArea")
             Check(block[8] == (name == "CFPU" ? sizeof(CFPU) : sizeof(CSysFixedArea)),
                   "Startup fixed-area record has the wrong size");
