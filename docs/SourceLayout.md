@@ -19,7 +19,8 @@ native bindings where available. `Adam/DolDoc/DocNew.asm` adapts
 The loaded compiler module exports the adapters and calls the native
 DolDoc routines. `DocNew.cpp::DocInsEntry` holds the document lock,
 removes soft line breaks up to the next hard break, and advances the
-cursor when its soft break is removed. The compiler reads the signatures
+cursor when its soft break is removed. Inserting before the document
+sentinel skips the empty scan. The compiler reads the signatures
 from the unchanged declaration file. Every function declaration in `Adam/AExts.HC`
 now resolves in the guest startup table.
 The `winmgr` declaration uses the existing native record, and the DolDoc
@@ -1401,6 +1402,9 @@ button therefore leaves its state storage in place.
 original 15-column scrolling field beside the task address. The bottom
 border uses the editing-status callbacks from `Adam/DolDoc/DocEd.HC`.
 The editor uses a 16-column title and the original line and column fields.
+`DocEd` lets `Refresh(2, TRUE)` request full refreshes for entry into the
+editor. Subsequent frames follow the document refresh cadence, as in
+`Adam/DolDoc/DocEd.HC` and `Adam/WinMgr.HC::Refresh`.
 `DocTerm.asm` and `DocEd.asm` adapt those entry points to the HolyC ABI.
 `DocRecalc.cpp` uses the reference `SCX` width for layout and advances
 the displayed glyphs and pixel shift at eight characters per second.
@@ -3414,7 +3418,9 @@ both phrases twice in a DolDoc song entry.
 `Adam/God/GodDoodle.cpp` follows Terry A. Davis's `GodDoodle.HC`.
 It keeps the separate drawing FIFO, the original order of bit reads
 for shapes, palette colors, and the neighborhood filter's preference
-for the lower color index on a tie. `GodDoodleSprite` returns a native
+for the lower color index on a tie. `GodDoodleSmooth` updates the histogram
+as it moves across the snapshot, subtracting the departing column and
+adding the arriving one. `GodDoodleSprite` returns a native
 bitmap sprite, and `GodDoodle` inserts it into the current DolDoc.
 Shift-F6 runs it with the document unlocked so the desktop can draw
 the canvas. The drawing callback and exception handler use HolyC
@@ -3427,7 +3433,9 @@ scan on continuation lines. `BookLines` and `BibleVerse` copy text and
 line breaks into a DolDoc. `BibleDoc` builds book and chapter trees,
 and Ctrl-Alt-B opens them through the in-memory DolDoc editor.
 Shift-F7 seeds the FIFO from the input timestamp and calls
-`GodBiblePassage` in `HolySpirit.cpp`. The standard DVD packages the
+`GodBiblePassage` in `HolySpirit.cpp`. Heading lookup and line copying
+share one decoded document. The separate `BibleLine2Verse` and `BookLines`
+entry points still read the file when called. The standard DVD packages the
 pinned `Misc/Bible.TXT` as `Misc/Bible.TXT.Z`.
 
 ## Speaker sound effects
@@ -4384,7 +4392,8 @@ editor.
 
 `Adam/DolDoc/DocPutKey.cpp` dispatches F1 and Shift-F1 to `Ed` using
 the same Help Index and About TempleOS paths as `DocPutKey.HC`.
-`Ed` and `PopUpEd` live in `DocEd.cpp`. `DocLink.cpp` resolves
+`Ed` and `PopUpEd` live in `DocEd.cpp`. Its initial full refresh is
+temporary, following `DocEd.HC`. `DocLink.cpp` resolves
 file, plain-text, Bible verse, in-memory, and symbol-source links. It
 restores the caller's working directory when the editor returns. `DocFind.cpp`
 supplies the one-based line, tag search, and named-anchor operations. The
@@ -4562,7 +4571,8 @@ Ctrl+Y calls `DocChar.cpp::EdLineDel`, following
 layout coordinate and preserves entries marked by the line filter.
 `DocRecalc.cpp` records the position of skipped entries during a
 full recalculation, following the skipped-entry loop in
-`Adam/DolDoc/DocRecalc.HC`. Ctrl+O expands all tree widgets and
+`Adam/DolDoc/DocRecalc.HC`. The layout loop copies the 24-byte
+`CDocSettings` record in three quadwords. Ctrl+O expands all tree widgets and
 Ctrl+Shift+O collapses them through `DocRecalcLib.cpp::DocCollapseCpp`.
 Tree layout follows `DOCEF_TREE`, including text entries marked as
 tree branches.

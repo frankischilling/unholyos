@@ -144,6 +144,7 @@ constexpr char ST_BIBLE_BOOK_LINES[] = "297\0"
 
 bool BibleInit();
 extern "C" char *BibleLine2VerseCpp(int64_t line, int64_t separate_ch);
+void BiblePrintPassage(int64_t start, int64_t lines);
 extern "C" void BookLinesCpp(CDoc *doc_out, int64_t start, int64_t lines,
                              const char *book_filename);
 extern "C" void BibleVerseCpp(CDoc *doc_out, const char *verse, int64_t lines);
