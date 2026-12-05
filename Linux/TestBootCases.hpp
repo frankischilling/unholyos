@@ -691,7 +691,8 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     rebuilt.ResetDeadline(60s);
     VerifyHandoff(rebuilt, boot, media, registers, true);
     VerifyBootDrive(rebuilt, boot, media, true, false);
-    VerifyCompiler(rebuilt, reboot, boot, media, CBootPhase::Desktop);
+    VerifyCompiler(rebuilt, reboot, boot, media, CBootPhase::Desktop,
+                   ReadBootSymbols(rebuilt));
     rebuilt.Command(R"({"execute":"cont"})");
     DriveUserTask(rebuilt, reboot, boot, true);
     rebuilt.Command(R"({"execute":"quit"})");
@@ -755,9 +756,11 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                 output.find("UnholyOS: Adam source rollback, code bytes 0x0000000000000000, data bytes 0x0000000000000000\r\n") != std::string::npos,
             "Failed Adam startup did not discard its private source namespace");
     uint64_t heap = VerifyHandoff(vm, output, media, registers, desktop);
-    const auto compiler = VerifyCompiler(vm, dir, output, media, phase);
+    const auto symbols = ReadBootSymbols(vm);
+    const auto compiler = VerifyCompiler(vm, dir, output, media, phase, symbols);
     if (!startup)
-      VerifyFixedArea(vm, media, dir, heap, registers, output, desktop, compiler);
+      VerifyFixedArea(vm, media, dir, heap, registers, output, desktop, compiler,
+                      symbols.exports.at("sys_semas"));
     VerifyUncachedAlias(vm, output);
     VerifyKernelGlobals(vm, output);
     VerifyInterrupts(vm, output, registers, startup, desktop);

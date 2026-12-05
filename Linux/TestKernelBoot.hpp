@@ -173,9 +173,9 @@ struct CCompilerState
 
 static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
                                       const std::string &output,
-                                      const CBootMedia &media, CBootPhase phase)
+                                      const CBootMedia &media, CBootPhase phase,
+                                      const CBootSymbols &symbols)
 {
-  auto symbols = ReadBootSymbols(vm);
   const auto semas=symbols.exports.at("sys_semas");
   Check(semas>=(1ULL<<20) && semas<(1ULL<<31) && semas%sizeof(CSema)==0 &&
             symbols.exports.at("SYS_SEMAS")==semas,
@@ -196,8 +196,8 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
       kernel != symbols.modules.end() &&
           define_native != symbols.exports.end() &&
           define_public != symbols.exports.end() &&
-          symbols.export_counts["__unholyos_sysv.DefineLstLoadCpp"] == 1 &&
-          symbols.export_counts["DefineLstLoad"] == 1 &&
+          symbols.export_counts.at("__unholyos_sysv.DefineLstLoadCpp") == 1 &&
+          symbols.export_counts.at("DefineLstLoad") == 1 &&
           define_native->second != define_public->second &&
           define_native->second >= kernel->second + 32 &&
           define_native->second < kernel->second + media.kernel_size &&
@@ -253,7 +253,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   Check(image > 0x100000 && image < 0x80000000 && size == media.compiler.size() &&
             size <= 0x80000000 - image && patch == ReadLE(media.compiler, 16, 8) &&
             !(base & (alignment - 1)) && module_entry->second == image &&
-            symbols.module_counts["/Compiler/Compiler"] == 1,
+            symbols.module_counts.at("/Compiler/Compiler") == 1,
         "Loaded compiler range, alignment, or module hash entry differs");
   auto prepared = media.compiler;
   std::string import_name, unresolved;
@@ -263,7 +263,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
       const auto value = record.type == 16 ? base + record.value : record.value;
       const auto found = symbols.exports.find(record.name);
       Check(found != symbols.exports.end() && found->second == value &&
-                symbols.export_counts[record.name] == 1,
+                symbols.export_counts.at(record.name) == 1,
             "Compiler export did not relocate into the loaded module");
     } else if (record.type == 8 || record.type == 11) {
       if (!record.name.empty())
@@ -303,7 +303,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
         "Compiler initialization changed its header or patch table");
   const auto types = symbols.exports.find(std::string(compiler_types_name));
   Check(types != symbols.exports.end() &&
-            symbols.export_counts[std::string(compiler_types_name)] == 1 &&
+            symbols.export_counts.at(std::string(compiler_types_name)) == 1 &&
             types->second == image + types_offset &&
             std::equal(compiler_internal_type_bytes.begin(),
                        compiler_internal_type_bytes.end(),

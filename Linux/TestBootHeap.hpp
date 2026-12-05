@@ -891,6 +891,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                         uint64_t heap, uint64_t ram_end,
                         const std::string &output, uint64_t range_bytes,
                         uint64_t symbol_used, uint64_t key_device_used,
+                        uint64_t sema_used,
                         const std::vector<CTestE820> &e820, uint64_t idle,
                         uint64_t graphics, uint64_t music, uint64_t disk, uint64_t winmgr, uint64_t left,
                         uint64_t right, uint64_t god, bool desktop,
@@ -1050,7 +1051,8 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   // Default registration executes four statements with inline string data.
   // The compiler retains the StrCpy, two HashPublic, and Print allocations.
   const uint64_t registry_code_used = desktop ? 64 + 88 + 88 + 96 : 0;
-  uint64_t code_used = 0x42840 + fault_used + compiler.code_used + source_used[0] +
+  uint64_t code_used = 0x42840 + sema_used + fault_used +
+                       compiler.code_used + source_used[0] +
                        registry_code_used + (pool ? 0x5E8 : boot_used) -
                        directory_data_used;
   uint64_t data_used = boot_used, data_alloced = 0;
@@ -1146,7 +1148,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
                             const fs::path &dir, uint64_t heap,
                             const std::string &registers,
                             const std::string &output, bool desktop,
-                            const CCompilerState &compiler)
+                            const CCompilerState &compiler, uint64_t semas)
 {
   constexpr uint64_t fixed = 0x100000, boot_cpu = fixed + 0x200,
                      adam = fixed + 0x300;
@@ -1157,6 +1159,11 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   const auto e820 = ReadE820(vm);
   uint64_t range_bytes = VerifyDeviceRanges(vm, output, e820);
   uint64_t owner = ReadPhysical<1>(vm, adam + 0x28)[0];
+  const auto code_owner=ReadPhysical<1>(vm,adam+offsetof(CTask,code_heap))[0];
+  constexpr auto sema_bytes=SEMA_SEMAS_NUM*sizeof(CSema);
+  constexpr auto alignment_bytes=sizeof(CSema)-1+sizeof(uint64_t);
+  const auto sema_used=VerifyCompilerAllocation(
+      vm,semas,code_owner,sema_bytes+alignment_bytes,true);
   uint64_t graphics = 0, music = 0, winmgr_slot = 0, disk = 0, key_device = 0, god = 0;
   std::vector<CNativeSourceMap> maps;
   uint64_t symbol_used =
@@ -1229,7 +1236,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
             ReadPhysical<1>(vm, idle + 0x1A8)[0] == boot_cpu,
         "Invalid idle task record");
   VerifyPools(vm, dir, heap, ram_end, output, range_bytes, symbol_used,
-              key_device_used, e820, idle, graphics, music, disk, winmgr, left, right,
+              key_device_used, sema_used, e820, idle, graphics, music, disk, winmgr, left, right,
               god, desktop, compiler, maps);
 
   constexpr uint64_t task_alloced = 0x44800;
