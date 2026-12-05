@@ -286,56 +286,14 @@ extern "C" void DocDataScanCpp(CDoc *doc, CDocEntry *entry)
     DocDataScan(*doc, *entry);
 }
 
-static bool FormDataKey(CDoc &doc, CDocEntry &entry, int64_t ch, int64_t sc)
-{
-  auto &base = entry.base;
-  if (!base.tag || entry.len < 0)
-    return true;
-  size_t len = StrLen(base.tag);
-  const auto col = size_t(doc.cur_col);
-  if (col < base.min_col || col > len)
-    return true;
-  bool term = base.de_flags & DOCEF_HAS_TERMINATOR;
-  if (' ' <= ch && ch <= 255 && !(sc & (SCF_ALT | SCF_CTRL))) {
-    size_t limit = size_t(entry.len) + base.min_col;
-    bool insert = !(doc.flags & DOCF_OVERSTRIKE);
-    if (col >= limit && (base.de_flags & DOCEF_REMALLOC_DATA))
-      insert = true;
-    if (insert || (term && col == len - 1)) {
-      if (!term && !insert)
-        return true;
-      if (len >= limit + term) {
-        if (!(base.de_flags & DOCEF_REMALLOC_DATA))
-          return true;
-        auto *tag = reinterpret_cast<char *>(MAlloc(len + 10, MemTaskHeap(doc.mem_task)));
-        if (!tag)
-          return true;
-        MemCpy(tag, base.tag, len + 1);
-        Free(base.tag);
-        base.tag = tag;
-        entry.len = MSize(tag) - base.min_col - 2;
-      }
-      if (len + 2 > MSize(base.tag))
-        return true;
-      for (size_t i = len + 1; i > col; i--)
-        base.tag[i] = base.tag[i - 1];
-      base.max_col = ++len;
-    } else if (col >= len || col >= limit)
-      return true;
-    base.tag[col] = ch;
-    doc.cur_col++;
-  } else
-    return false;
-  if (base.de_flags & DOCEF_UPDATE_DATA)
-    DocDataScan(doc, entry);
-  return true;
-}
-
 bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc)
 {
   const auto key=sc&0x7F;
   if (ch=='\t' || (!ch && (key==SC_CURSOR_UP || key==SC_CURSOR_DOWN ||
                           key==SC_CURSOR_LEFT || key==SC_CURSOR_RIGHT)))
+    return false;
+  if ((doc.flags&DOCF_IN_DOLLAR) && 0<ch && ch<=UINT8_MAX &&
+      !(sc&(SCF_ALT|SCF_CTRL)) && (char_bmp_printable[ch/32]&(1U<<(ch%32))))
     return false;
   auto *entry = doc.cur_entry;
   if (!DocFormEntry(*entry) || entry == &doc.head) {
@@ -375,9 +333,10 @@ bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc)
     case SC_INS: doc.flags ^= DOCF_OVERSTRIKE; return true;
     }
   }
-  auto &full = *reinterpret_cast<CDocEntry *>(entry);
   if (entry->Type() == DOCT_DATA)
-    return FormDataKey(doc, full, ch, sc), true;
+    return ch<' ' || ch>UINT8_MAX || (sc&(SCF_ALT|SCF_CTRL)) ||
+        !(char_bmp_displayable[ch/32]&(1U<<(ch%32)));
+  auto &full = *reinterpret_cast<CDocEntry *>(entry);
   if (ch == ' ' || ch == '\n') {
     if (entry->Type() == DOCT_CHECK_BOX) {
       entry->de_flags ^= DOCEF_CHECKED_COLLAPSED;

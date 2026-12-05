@@ -403,7 +403,78 @@ static bool ChkDollarBufSize(CDoc &doc)
   return true;
 }
 
-static bool EdTextIns(CDoc &doc,char ch)
+static void EdDataIns(CDoc &doc,CDocEntry &entry,char ch)
+{
+  auto &base=entry.base;
+  if (!base.tag || doc.cur_col<0 || entry.len<0)
+    return;
+  const auto col=size_t(doc.cur_col);
+  auto capacity=MSize(base.tag);
+  if (col>=capacity)
+    return;
+  const bool term=base.de_flags&DOCEF_HAS_TERMINATOR;
+  const bool remalloc=base.de_flags&DOCEF_REMALLOC_DATA;
+  const auto limit=size_t(entry.len)+base.min_col;
+  if (doc.flags&DOCF_OVERSTRIKE) {
+    if (!term) {
+      if (base.tag[col]) {
+        base.tag[col]=ch;
+        doc.cur_col++;
+      }
+      return;
+    }
+    if (base.tag[col] && col<limit) {
+      if (col+1>=capacity || (!base.tag[col+1] && col+2>=capacity))
+        return;
+      base.tag[col]=ch;
+      doc.cur_col++;
+      if (!base.tag[col+1]) {
+        base.tag[col+1]='_';
+        base.tag[col+2]=0;
+      }
+      return;
+    }
+    if (!remalloc)
+      return;
+  }
+  const auto max=size_t(base.max_col);
+  if (max>=capacity || max==UINT32_MAX)
+    return;
+  if (max>=limit+term) {
+    if (!remalloc)
+      return;
+    auto *heap=MemTaskHeap(doc.mem_task);
+    auto *tag=reinterpret_cast<char *>(MAlloc(max+8,heap));
+    if (!tag)
+      return;
+    const auto new_capacity=MSize(tag);
+    if (new_capacity<=size_t(base.min_col)+2 || col>=new_capacity) {
+      Free(tag);
+      return;
+    }
+    const auto len=new_capacity-base.min_col-2;
+    auto *data=MAlloc(len+2,heap);
+    if (!data) {
+      Free(tag);
+      return;
+    }
+    MemCpy(tag,base.tag,max+1);
+    Free(base.tag);
+    Free(entry.data);
+    base.tag=tag;
+    entry.data=data;
+    entry.len=len;
+    capacity=new_capacity;
+  }
+  if (max+1>=capacity)
+    return;
+  for (size_t i=++base.max_col;i>col;i--)
+    base.tag[i]=base.tag[i-1];
+  base.tag[col]=ch;
+  doc.cur_col++;
+}
+
+static void EdTextIns(CDoc &doc,char ch)
 {
   auto *entry=doc.cur_entry;
   const bool overstrike=doc.flags&DOCF_OVERSTRIKE;
@@ -413,27 +484,29 @@ static bool EdTextIns(CDoc &doc,char ch)
       doc.cur_entry=entry;
       doc.cur_col=entry->min_col;
     }
-    if (entry->Type()==DOCT_DATA)
-      return false;
+  }
+  if (entry->Type()==DOCT_DATA) {
+    EdDataIns(doc,*reinterpret_cast<CDocEntry *>(entry),ch);
+    return;
   }
   if (IsEditableText(*entry)) {
     const auto col=doc.cur_col;
     if (col<0)
-      return true;
+      return;
     if (overstrike) {
       if (entry->tag[col]) {
         entry->tag[col]=ch;
         doc.cur_col++;
-        return true;
+        return;
       }
     } else {
       const auto len=StrLen(entry->tag);
       if (size_t(col)>len || entry->max_col==UINT32_MAX)
-        return true;
+        return;
       const auto size=(len>entry->max_col ? len : entry->max_col)+2;
       auto *tag=reinterpret_cast<char *>(MAlloc(size,MemTaskHeap(doc.mem_task)));
       if (!tag)
-        return true;
+        return;
       MemCpy(tag,entry->tag,col);
       tag[col]=ch;
       MemCpy(tag+col+1,entry->tag+col,len-col+1);
@@ -441,7 +514,7 @@ static bool EdTextIns(CDoc &doc,char ch)
       entry->tag=tag;
       entry->max_col++;
       doc.cur_col++;
-      return true;
+      return;
     }
   }
   const char tag[]{ch,0};
@@ -452,7 +525,15 @@ static bool EdTextIns(CDoc &doc,char ch)
       inserted->x=int32_t(uint32_t(entry->x)+1);
     DocEntryInsert(*inserted,*entry);
   }
-  return true;
+}
+
+static void EdCharInsDone(CDoc &doc)
+{
+  DocRemSoftNewLines(doc,doc.cur_entry);
+  auto *entry=doc.cur_entry;
+  if ((entry->de_flags&DOCEF_UPDATE_DATA) &&
+      (entry->Type()==DOCT_DATA || entry->Type()==DOCT_CHECK_BOX))
+    DocDataScan(doc,*reinterpret_cast<CDocEntry *>(entry));
 }
 
 bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc)
@@ -476,28 +557,10 @@ bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc)
         doc.dollar_buf_ptr=0;
       }
     }
-    DocRemSoftNewLines(doc,doc.cur_entry);
+    EdCharInsDone(doc);
     return true;
   }
 ic_cont:
-  if (doc.cur_entry != &doc.head &&
-      doc.cur_entry->Type() == DOCT_DATA && ch >= ' ' &&
-      !(sc & (SCF_ALT | SCF_CTRL | SCF_KEY_DESC))) {
-    auto &entry = *reinterpret_cast<CDocEntry *>(doc.cur_entry);
-    auto &base = entry.base;
-    if (base.tag && (base.de_flags & DOCEF_UPDATE_DATA)) {
-      size_t len = StrLen(base.tag);
-      if (doc.cur_col >= int64_t(base.min_col) && size_t(doc.cur_col) <= len &&
-          len < size_t(entry.len) + base.min_col && len + 2 <= MSize(base.tag)) {
-        for (size_t i = len + 1; i > size_t(doc.cur_col); i--)
-          base.tag[i] = base.tag[i - 1];
-        base.tag[doc.cur_col++] = ch;
-        base.max_col = len + 1;
-        DocDataScan(doc, entry);
-      }
-    }
-    return true;
-  }
   auto *entry = doc.cur_entry;
   constexpr auto actions = DOCEF_LEFT_EXP | DOCEF_RIGHT_EXP | DOCEF_LEFT_CB |
                            DOCEF_RIGHT_CB | DOCEF_LEFT_MACRO | DOCEF_RIGHT_MACRO |
@@ -508,11 +571,13 @@ ic_cont:
     doc.cmd_U8=ch;
     DocEntryRunCpp(&doc,entry,false,nullptr);
     DocLock(doc);
+    EdCharInsDone(doc);
     return true;
   }
   if (entry->Type()==DOCT_HEX_ED && !(sc&(SCF_ALT|SCF_KEY_DESC)) &&
       (!(sc&SCF_CTRL) || ch=='\n')) {
     EdHexInsCpp(&doc,ch);
+    EdCharInsDone(doc);
     return true;
   }
   if (ch=='\n' || ch=='\t') {
@@ -537,14 +602,13 @@ ic_cont:
       if (inserted && !DocInsEntry(doc,*inserted))
         Free(inserted);
     }
-    DocRemSoftNewLines(doc,doc.cur_entry);
+    EdCharInsDone(doc);
     return true;
   }
-  if (ch<0 || ch>UINT8_MAX ||
-      !(char_bmp_displayable[ch/32] & (1U << (ch%32))) ||
-      !EdTextIns(doc,char(ch)))
+  if (ch<0 || ch>UINT8_MAX || !(char_bmp_displayable[ch/32] & (1U << (ch%32))))
     return false;
-  DocRemSoftNewLines(doc,doc.cur_entry);
+  EdTextIns(doc,char(ch));
+  EdCharInsDone(doc);
   return true;
 }
 
