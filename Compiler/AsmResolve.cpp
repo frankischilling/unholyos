@@ -96,7 +96,8 @@ bool AsmResolve(CCmpCtrl &cc,CAOT *aot,CCodeCtrl *coc,size_t origin,
   if (!aot)
     value+=bases*base;
   else if (bases) {
-    if (bases!=1 || fix.relative || fix.width<4 ||
+    // TOSB records the offset for both word and dword assembly fields.
+    if (bases!=1 || fix.relative || fix.width<2 ||
         !AOTRelAdd(*aot,origin+fix.offset,nullptr,nullptr,IET_ABS_ADDR))
       return false;
   }

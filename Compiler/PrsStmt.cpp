@@ -1187,8 +1187,8 @@ bool PrsStreamBlk(CCmpCtrl &cc)
   cc.htc.local_var_lst = cc.htc.fun = nullptr;
   cc.htc.hash_table_lst = cc.htc.define_hash_table = cc.htc.local_hash_table =
       cc.htc.glbl_hash_table = table;
-  constexpr auto mode =
-      CCF_ASM_EXPRESSIONS | CCF_AOT_COMPILE | CCF_EXE_BLK | CCF_HAS_MISC_DATA;
+  constexpr auto mode = CCF_ASM_EXPRESSIONS | CCF_AOT_COMPILE | CCF_EXE_BLK |
+                        CCF_HAS_MISC_DATA | CCF_KEEP_NEW_LINES;
   cc.flags = (cc.flags & ~mode) | CCF_EXE_BLK;
   Lex(cc); // Skip '{'.
   uint64_t ignored;

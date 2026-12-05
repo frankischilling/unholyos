@@ -5141,7 +5141,24 @@ An installer probe staged Terry A. Davis's original `Compiler` and
 calls from `Adam/Opt/Boot/BootHDIns.HC::MakeAll`. The first call wrote
 the compiler binary and map with zero errors and warnings. The
 second got past the first three layout assertions in `Kernel/KStart16.HC`.
-The next diagnostic points to line 67, near `SHR BX,4`.
+An isolated probe traced the following diagnostic to the symbolic immediate
+in `SUB BX,GET_RIP`.
+
+## 16-bit installer assembly
+
+`Asm16AbsoluteProbe.HC` assembles a 16-bit call and a subtraction from its
+return address, emits a symbolic word, and appends a byte from a multiline
+`#exe` block. The test checks all 17 emitted bytes, the two `IET_ABS_ADDR`
+offsets, and the payload returned by `Load` with `LDF_NO_ABSS`, the mode
+used by the kernel bootstrap. `Compiler/Asm.HC::AsmStoreNum` records
+`AAT_ADD_U16` for this operand width. `Compiler/CMain.HC::Cmp` serializes
+those records as offsets in the TOSB patch table.
+
+GCC and Clang run the test through `make test-uasm` and
+`uasm-aot-test.iso`. The VM settings match the directive test above.
+The original installer project now parses through the VGA `#exe` block
+and reaches the closing brace of `KStart16.HC`. Its final assembly
+fixups still need work before it can write the kernel image.
 
 ## Disassembly listings
 
