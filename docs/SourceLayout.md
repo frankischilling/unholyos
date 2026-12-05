@@ -2882,6 +2882,14 @@ advance through `DocFormFwd`. Overstrike also advances when the cursor
 starts on non-field text. Hex entries process character input before
 the Tab branch, as in `DocChar.HC`.
 
+Data fields use the same `EdCharIns` path inside and outside forms. The
+data entry keeps its recorded width on overstrike when an underscore
+terminator moves to the right. Insertion updates the width, and growth of
+a `DOCEF_REMALLOC_DATA` field allocates both its tag and backing data using
+the `DocChar.HC` sizes. The C++ path acquires both allocations before
+releasing the old buffers. `DOCEF_UPDATE_DATA` controls scanning the edited
+tag back into the field value.
+
 Terry A. Davis's `Apps/Psalmody` files retain the pinned Git blobs at
 their original paths. The DVD packages eight compressed files directly
 from the stock TempleOS 5.03 DVD (ISO SHA-256
