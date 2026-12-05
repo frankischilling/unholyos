@@ -17,8 +17,10 @@ compiler module, leaving room below the relocated DVD loader. The compiler keeps
 native bindings where available. `Adam/DolDoc/DocNew.asm` adapts
 `DocEntryDel`, `DocEntryCopy` and `DocInsEntry` to the HolyC stack ABI.
 The loaded compiler module exports the adapters and calls the native
-DolDoc routines. The compiler supplies their signatures from the
-unchanged declaration file. Every function declaration in `Adam/AExts.HC`
+DolDoc routines. `DocNew.cpp::DocInsEntry` holds the document lock,
+removes soft line breaks up to the next hard break, and advances the
+cursor when its soft break is removed. The compiler reads the signatures
+from the unchanged declaration file. Every function declaration in `Adam/AExts.HC`
 now resolves in the guest startup table.
 The `winmgr` declaration uses the existing native record, and the DolDoc
 declarations use `RECALCt_NORMAL` from `Kernel/KernelA.HH`.
@@ -3903,8 +3905,8 @@ ABI. `Kernel/KLoad.cpp` exports the assembly labels and public aliases;
 `Compiler/RuntimeHeaders.cpp` registers their typed headers.
 `Compiler/KernelRecords.cpp` registers the two-member `Complex` class. The class occupies 16 bytes with binary64 members at
 offsets 0 and 8. The native compiler processes the original math file in
-the JIT and AOT test media and in the ordinary Adam startup namespace;
-the full original startup sequence remains pending. The tested scope
+the JIT and AOT test media, in the native Adam startup namespace, and
+during the original startup from DVD and hard drive. The tested scope
 and reference comparison are in [Boot.md](Boot.md).
 
 ## Ordinary differential equations

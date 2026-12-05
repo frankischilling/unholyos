@@ -37,7 +37,7 @@ CHash *AdamStartupHash(CHashTable *table,U8 *name,I64 type)
 Bool AdamStartupDocEntry()
 {
   CDoc *src=DocNew,*dst=DocNew;
-  CDocEntry *entry,*copy;
+  CDocEntry *entry,*copy,*newline,*soft;
   Bool okay=FALSE;
   DocPrint(src,"Adam entry");
   entry=src->head.next;
@@ -49,6 +49,27 @@ Bool AdamStartupDocEntry()
     okay=okay && dst->head.next==copy && dst->head.last==copy;
     DocEntryDel(dst,copy);
     okay=okay && dst->head.next==&dst->head && !StrCmp(entry->tag,"Adam entry");
+  }
+
+  DocPrint(dst,"left\nright\n");
+  entry=dst->head.next;
+  newline=entry->next;
+  soft=DocEntryCopy(dst,newline);
+  copy=DocEntryCopy(dst,entry);
+  if (soft && copy) {
+    soft->type=DOCT_SOFT_NEW_LINE;
+    QueIns(soft,entry);
+    dst->cur_entry=soft;
+    dst->cur_col=0;
+    DocInsEntry(dst,copy);
+    okay=okay && dst->cur_entry==newline && dst->cur_col==newline->min_col &&
+         copy->next==newline && newline->last==copy;
+  } else {
+    if (soft)
+      DocEntryDel(dst,soft);
+    if (copy)
+      DocEntryDel(dst,copy);
+    okay=FALSE;
   }
   DocDel(dst);
   DocDel(src);

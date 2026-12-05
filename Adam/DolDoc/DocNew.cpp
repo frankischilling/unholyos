@@ -220,40 +220,42 @@ void DocRemSoftNewLines(CDoc &doc, CDocEntryBase *start)
 
 bool DocInsEntry(CDoc &doc, CDocEntryBase &entry)
 {
+  CDocLock lock(doc);
   auto *position = doc.cur_entry;
   entry.x = position->x;
   entry.y = position->y;
   entry.page_line_num = position->page_line_num;
   MemCpy(&entry.settings, &position->settings, sizeof(entry.settings));
-  if (position->Type() == DOCT_TEXT && doc.cur_col > 0 && position->tag &&
-      !(position->de_flags & (DOCEF_DEFINE | DOCEF_AUX_STR | DOCEF_HTML_LINK |
-                              DOCEF_BIN_PTR_LINK | (1ull << 32))) &&
-      uint32_t(doc.cur_col) < position->max_col) {
-    auto *suffix = DocEntryNewBase(doc, position->type, position->de_flags);
-    if (!suffix)
-      return false;
-    suffix->tag =
-        StrNew(position->tag + doc.cur_col, MemTaskHeap(doc.mem_task));
-    if (!suffix->tag) {
-      Free(suffix);
-      return false;
+  if (position->Type() == DOCT_TEXT && doc.cur_col >= 0) {
+    const auto column = uint32_t(doc.cur_col);
+    if (column >= position->max_col) {
+      position = position->next;
+    } else if (column && position->tag &&
+               !(position->de_flags & (DOCEF_TAG_CB | DOCEF_DEFINE | DOCEF_AUX_STR |
+                                       DOCEF_HTML_LINK | DOCEF_BIN_PTR_LINK))) {
+      auto *suffix = DocEntryNewBase(doc, position->type, position->de_flags);
+      if (!suffix)
+        return false;
+      suffix->tag = StrNew(position->tag + column, MemTaskHeap(doc.mem_task));
+      if (!suffix->tag) {
+        Free(suffix);
+        return false;
+      }
+      suffix->max_col = position->max_col - column;
+      suffix->x = position->x;
+      suffix->y = position->y;
+      suffix->page_line_num = position->page_line_num;
+      MemCpy(&suffix->settings, &position->settings, sizeof(suffix->settings));
+      position->tag[column] = 0;
+      position->max_col = column;
+      DocEntryInsert(*suffix, *position->next);
+      position = suffix;
     }
-    suffix->max_col = position->max_col - doc.cur_col;
-    suffix->x = position->x;
-    suffix->y = position->y;
-    suffix->page_line_num = position->page_line_num;
-    MemCpy(&suffix->settings, &position->settings, sizeof(suffix->settings));
-    position->tag[doc.cur_col] = 0;
-    position->max_col = doc.cur_col;
-    DocEntryInsert(*suffix, *position->next);
-    position = suffix;
-  } else if (position->Type() == DOCT_TEXT && doc.cur_col >= 0 &&
-             uint32_t(doc.cur_col) >= position->max_col) {
-    position = position->next;
   }
   DocEntryInsert(entry, *position);
   doc.cur_entry = position;
   doc.cur_col = position->min_col;
+  DocRemSoftNewLines(doc,position);
   return true;
 }
 
