@@ -34,6 +34,46 @@ cleanup:
   return okay;
 }
 
+I64 DVDImageTransferProbe()
+{
+  CBlkDev *ram=BlkDevNextFreeSlot('B',BDT_RAM);
+  CDrv *dv=Let2Drv(':');
+  CFile *image=NULL;
+  U8 *buf=CAlloc(DVD_BLK_SIZE);
+  I64 size=dv->size,writes=blkdev.write_cnt,res=0;
+  ram->max_blk=1023;
+  if (BlkDevAdd(ram,,FALSE,TRUE)!=1 || !buf)
+    goto cleanup;
+  DVDImageWrite(':',"B:/Missing");
+  if (!FileWrite("B:/Input.ISO",buf,DVD_BLK_SIZE))
+    goto cleanup;
+  writes=blkdev.write_cnt;
+  try
+    DVDImageWrite(':',"B:/Input",MT_CD);
+  catch {
+    if (Fs->except_ch=='BlkDev' && blkdev.write_cnt==writes)
+      res|=32;
+    Fs->catch_except=TRUE;
+  }
+  // Limit the copy to the system area and primary volume descriptor.
+  dv->size=17*DVD_BLK_SIZE/BLK_SIZE;
+  try {
+    DVDImageRead(':',"B:/DiscCopy");
+    image=FOpen("B:/DiscCopy.ISO","r");
+    if (FSize(image)==17*DVD_BLK_SIZE &&
+        FBlkRead(image,buf,16*DVD_BLK_SIZE/BLK_SIZE,DVD_BLK_SIZE/BLK_SIZE) &&
+        !MemCmp(buf+1,"CD001",5))
+      res|=64;
+  } catch
+    Fs->catch_except=TRUE;
+cleanup:
+  dv->size=size;
+  FClose(image);
+  if (ram->bd_signature==BD_SIGNATURE_VAL) BlkDevDel(ram);
+  Free(buf);
+  return res;
+}
+
 U0 DVDInstallerProbe()
 {
   U8 *dir=DirCur;
@@ -62,6 +102,7 @@ U0 DVDInstallerProbe()
       BOOT_RAM_LIMIT==0x97000 && BOOT_STK_SIZE==BLK_SIZE)
     res|=8;
   if (loaded && DVDInstallerImage()) res|=16;
+  res|=DVDImageTransferProbe;
   "DVD installer %02X DONE\n",res;
 }
 DVDInstallerProbe;

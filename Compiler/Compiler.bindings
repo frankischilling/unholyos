@@ -101,6 +101,8 @@ export EdInsWidgetWizCpp __unholyos_sysv.EdInsWidgetWizCpp
 export EdSpriteHC EdSprite
 export FindWizHC FindWiz
 export FileMgrHC FileMgr
+export DVDImageReadHC DVDImageRead
+export DVDImageWriteHC DVDImageWrite
 export PopUpViewDocHC PopUpViewDoc
 export PopUpViewPrintHC PopUpViewPrint
 export PopUpPickFileHC PopUpPickFile
@@ -122,6 +124,12 @@ export PopUpRangeF64LogHC PopUpRangeF64Log
 export DocGetStr2HC DocGetStr2
 
 import native AdamErrCpp __unholyos_sysv.AdamErrCpp
+import native ATAPIDiscPacketCpp __unholyos_sysv.ATAPIDiscPacketCpp
+import native _Z14ATAPIReadBytesRK7CBlkDevPhmm __unholyos_sysv.ATAPIReadBytes
+import native _Z16BlkDevLockTargetP7CBlkDev __unholyos_sysv.BlkDevLockTarget
+import native _Z15BlkDevLockOwnerP7CBlkDev __unholyos_sysv.BlkDevLockOwner
+import native _Z17BlkDevUnlockOwnerP7CBlkDevb __unholyos_sysv.BlkDevUnlockOwner
+import native _Z17BlkDevMediaPinnedRK7CBlkDev __unholyos_sysv.BlkDevMediaPinned
 import native DefineLstLoadCpp __unholyos_sysv.DefineLstLoadCpp
 import native DirCurCpp __unholyos_sysv.DirCurCpp
 import native DirFileCpp __unholyos_sysv.DirFileCpp
@@ -345,6 +353,13 @@ import holyc MsgHC Msg
 import holyc DskChgHC DskChg
 import holyc MountFileHC MountFile
 import holyc Let2BlkDevHC Let2BlkDev
+import holyc Let2DrvHC Let2Drv
+import holyc FOpenHC FOpen
+import holyc FCloseHC FClose
+import holyc FBlkReadHC FBlkRead
+import holyc FBlkWriteHC FBlkWrite
+import holyc FileAttrHC FileAttr
+import holyc BlkDevInitHC BlkDevInit
 import holyc UnmountHC Unmount
 import holyc FmtHC Fmt
 import holyc RedSeaISOHC RedSeaISO
@@ -361,6 +376,7 @@ import data SYS_DATA_BP SYS_DATA_BP
 import data SYS_RUN_LEVEL SYS_RUN_LEVEL
 import data adam_task adam_task
 import data blkdev blkdev
+import data SYS_PROGRESSES sys_progresses
 import data blkdev_text_attr blkdev_text_attr
 import data char_bmp_alpha char_bmp_alpha
 import data char_bmp_alpha_numeric char_bmp_alpha_numeric

@@ -1,0 +1,87 @@
+#include "../Kernel/BlkDev/DskCDDVDImage.hpp"
+#include <array>
+#include <cassert>
+#include <cstddef>
+
+using CPacket=std::array<uint16_t,6>;
+
+struct CTestPackets
+{
+  std::array<CPacket,16> seen{};
+  size_t count=0,fail_at=0;
+  int failure=0;
+  uint16_t profile=0x0008;
+  uint8_t *write_buf=nullptr;
+  int64_t write_bytes=0;
+
+  int Send(const uint16_t (&cmd)[6],void *buf,int64_t bytes,uint64_t time)
+  {
+    assert(count<seen.size() && time>0);
+    for (size_t i=0;i<6;i++)
+      seen[count][i]=cmd[i];
+    if (++count==fail_at)
+      return failure;
+    if (cmd[0]==0x4600) {
+      assert(bytes==-8 && buf);
+      auto *result=static_cast<uint8_t *>(buf);
+      result[6]=profile>>8;
+      result[7]=profile;
+    } else if (cmd[0]==0xAA00) {
+      assert(bytes==write_bytes && buf==write_buf);
+    } else {
+      assert(!buf && !bytes);
+    }
+    return 0;
+  }
+};
+
+int main()
+{
+  CTestPackets test;
+  auto send=[&](const uint16_t (&cmd)[6],void *buf,int64_t bytes,uint64_t time) {
+    return test.Send(cmd,buf,bytes,time);
+  };
+  assert(!ATAPIWritableProfile(send));
+  assert((test.seen[0]==CPacket{0x4600,0,0,0,0x0800,0}));
+  test={};
+  test.profile=0x001B; // DVD+R
+  assert(ATAPIWritableProfile(send));
+  test={.fail_at=1,.failure=1};
+  assert(ATAPIWritableProfile(send)); // Pre-MMC-2 drive may reject the query.
+  test={.fail_at=1,.failure=-1};
+  assert(!ATAPIWritableProfile(send));
+
+  uint8_t buf[2048];
+  test={.fail_at=2,.failure=1,.write_buf=buf,.write_bytes=sizeof(buf)};
+  assert(ATAPIWriteBlks(send,buf,0x01020304,1,sizeof(buf)));
+  assert(test.count==4);
+  assert((test.seen[0]==CPacket{0x2B00,0x0102,0x0304,0,0,0}));
+  assert((test.seen[1]==CPacket{0x0400,0x0102,0x0304,0,1,0}));
+  assert(test.seen[2]==test.seen[0]);
+  assert((test.seen[3]==CPacket{0xAA00,0x0102,0x0304,0,1,0}));
+  test={.fail_at=4,.failure=1};
+  assert(!ATAPIWriteBlks(send,buf,0,1,sizeof(buf)) && test.count==4);
+  test={.fail_at=1,.failure=-1};
+  assert(!ATAPIWriteBlks(send,buf,0,1,sizeof(buf)) && test.count==1);
+
+  const CPacket closing[]{
+    {0x3500,0,0,0,0,0},
+    {0x5B00,0x0100,0,0,0,0},
+    {0x5B00,0x0100,1,0,0,0},
+    {0x3500,0,0,0,0,0},
+    {0x5B00,0x0200,0,0,0,0},
+    {0x3500,0,0,0,0,0},
+    {0x5B00,0x0300,0,0,0,0},
+    {0x3500,0,0,0,0,0},
+  };
+  for (const auto media : {MT_CD,MT_DVD}) {
+    test={};
+    unsigned tracks=0;
+    assert(ATAPICloseDisc(send,media,[&] {tracks++;}));
+    assert(tracks==2 && test.count==(media==MT_DVD?8:6));
+    for (size_t i=0;i<test.count;i++)
+      assert(test.seen[i]==closing[i]);
+  }
+  test={.fail_at=3,.failure=1};
+  assert(!ATAPICloseDisc(send,MT_DVD,[] {}) && test.count==3);
+}

@@ -35,6 +35,16 @@ test-dvd-installer-source: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --dvd-installer-source "$(QEMU)" $(TEST_ISO) $(BUILD)/dvd-installer-source
 test: test-dvd-installer-source
 
+DISC_PACKET_TEST := $(BUILD)/Linux/TestDiscPackets
+$(DISC_PACKET_TEST): Linux/TestDiscPackets.cpp Kernel/BlkDev/DskCDDVDImage.hpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+.PHONY: test-disc-packets
+test-disc-packets: $(DISC_PACKET_TEST)
+	$(DISC_PACKET_TEST)
+test: test-disc-packets
+
 DSK_PRT_SOURCE_ISO := $(BUILD)/dsk-prt-source-test.iso
 DSK_PRT_SOURCE_PROBE := Linux/Fixtures/DskPrtSourceProbe.HC
 $(DSK_PRT_SOURCE_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DSK_PRT_HC) $(DSK_PRT_PROBE) $(DSK_PRT_SOURCE_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)

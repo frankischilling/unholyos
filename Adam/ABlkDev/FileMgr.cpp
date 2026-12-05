@@ -1,4 +1,5 @@
 #include "FileMgr.hpp"
+#include "../../Kernel/BlkDev/DskCDDVDImage.hpp"
 #include "../DolDoc/DocPutKey.hpp"
 #include "../Gr/GrGlbls.hpp"
 #include "../Menu.hpp"
@@ -364,6 +365,15 @@ static void FMMakeISO(CDirEntry &entry, uint8_t type)
   }
 }
 
+static void FMBurnISO(CDirEntry &entry, uint8_t)
+{
+  FMSilent(true);
+  auto error = DVDImageWrite(FMRootLet(entry), nullptr, MT_DVD);
+  FMSilent(false);
+  if (error)
+    RaiseHolyC(error);
+}
+
 static void FMCopy(CDirEntry &entry, uint8_t type)
 {
   auto *dst = type == DOCT_MENU_VAL ? entry.parent : &entry;
@@ -447,7 +457,7 @@ static bool FMFileAction(CDirEntry *entry, uint8_t type, int64_t ch)
   constexpr struct { int64_t ch; Action fn; } actions[]{
       {CH_CTRLV, FMCopy}, {'r', FMRename}, {'d', FMMkDir}, {CH_CTRLY, FMDelete},
       {'c', FMChgDsk}, {'i', FMMountISO}, {'u', FMUnmount},
-      {'m', FMMakeISO}, {'f', FMFmtDrv},
+      {'m', FMMakeISO}, {'B', FMBurnISO}, {'f', FMFmtDrv},
   };
   for (const auto &action : actions)
     if (action.ch == ch) {

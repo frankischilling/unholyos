@@ -445,6 +445,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Move", "CopyTree",
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
       "Msg", "DskChg", "MountFile", "Let2BlkDev", "Unmount", "Fmt", "RedSeaISO",
+      "Let2Drv", "FOpen", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
       "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
@@ -463,12 +464,15 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 128 && data_imports == 41 &&
+  Check(native_imports == 134 && data_imports == 42 &&
             import_names.contains("gr_point_offsets") &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
             import_names.contains("god") &&
+            import_names.contains("sys_progresses") &&
+            import_names.contains("__unholyos_sysv.ATAPIDiscPacketCpp") &&
+            import_names.contains("__unholyos_sysv.ATAPIReadBytes") &&
             import_names.contains("__unholyos_sysv.AdamErrCpp") &&
             import_names.contains("__unholyos_sysv.DefineLstLoadCpp") &&
             import_names.contains("__unholyos_sysv.FixSetCpp") &&
@@ -538,6 +542,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "__unholyos_sysv.DocHexXYCpp",
                                          "__unholyos_sysv.EdHexInsCpp",
                                          "__unholyos_sysv.DocDump",
+                                         "DVDImageRead", "DVDImageWrite",
                                          "FileMgr", "PopUpViewDoc", "PopUpViewPrint",
                                          "PopUpPickFile", "PopUpPickDir",
                                          "FileNameForm", "PopUpFileName", "PopUpCd",

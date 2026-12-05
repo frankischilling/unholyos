@@ -8,6 +8,7 @@ bool ISOInit(CDrv &dv)
   constexpr char publisher[] = "TempleOS RedSea";
   uint64_t disc_sectors = (uint64_t(dv.bd->max_blk) + 1) / sectors_per_dvd;
   uint64_t drv_offset = 19 * sectors_per_dvd;
+  dv.bd->drv_offset=dv.drv_offset=0;
   uint8_t descriptor[DVD_BLK_SIZE];
   for (uint64_t lba = 16; lba < disc_sectors; lba++) {
     if (!ATAPIReadBlks2(*dv.bd, descriptor, lba, 1))
