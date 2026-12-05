@@ -2661,6 +2661,8 @@ and `DocRecalc` connect the entries to parsing, input, and rendering.
 Form navigation uses the entry type's default tag flag, hex fields, and links
 to find valid cursor positions. It honors `DOCEF_SKIP_IN_FORM` and retains
 the original cursor-column reset when it reaches the document head.
+Up and Down use the editor's line movement, including its handling of
+collapsed tree entries in the file picker.
 The original `Demo/Dsk/DataBase.HC` and `Demo/DolDoc/Form.HC` run unchanged.
 `DocDataScan` uses the shared `Kernel/StrScan.cpp` scanner for bound
 fields. The full editor status bar, menu, undo, and task-end handling
