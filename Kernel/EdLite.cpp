@@ -308,8 +308,17 @@ char *ToFileLine(const char *fl_file_line, int64_t &line)
       st = comma + 1;
     }
     line = Str2I64Cpp(st, 10, nullptr);
+    if (st == filename)
+      *filename = 0;
   }
   return filename;
+}
+
+extern "C" void ToFileLineCpp(const char *fl_file_line, char **filename,
+                              int64_t *line)
+{
+  *line = 0;
+  *filename = ToFileLine(fl_file_line ? fl_file_line : "", *line);
 }
 
 bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags)

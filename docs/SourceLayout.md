@@ -1302,8 +1302,8 @@ in `Adam/Win.HC`. Native and HolyC code use the reference's
 `ADbg.HC`. It loads the original DolDoc binary-entry, document
 construction, form, double-buffer, plain-text, initialization,
 highlighting, recalculation, file, clipboard, and input routines.
-Startup reaches `Adam/DolDoc/DocCodeTools.HC`, where it needs
-`PrsKeyWord`.
+The original `DocCodeTools.HC` loads. Startup next reaches
+`Adam/DolDoc/DocTree.HC`, where it needs `CTask.last_cc`.
 `DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
 attributes that retain the raw result bits, including floating-point
 values.
@@ -4440,6 +4440,17 @@ and uses a servant task for the project, load script, or source file.
 The key capture inserts a HolyC character and scan-code literal.
 `Adam/Ctrls/CtrlsSlider.cpp` supplies the reference's prompts and inserts
 HolyC slider code.
+
+The source version of Code Tools reads `CCmpCtrl.hash_entry`, the records
+on its `CLexFile` stack, and the `CQueVectU8` used for per-line indent
+depths. These records use the field order from `Kernel/KernelA.HH`.
+`Compiler/PrsLib.HC::PrsKeyWord` is available to HolyC and uses the same
+token lookup as the native parser. When the editor reattaches a document
+to an existing lexer file, it frees the old filename first. The
+attachment copies the new name, which the lexer frees when it closes.
+Compile Check uses `Kernel/EdLite.HC::ToFileLine` to split the error link
+at the last comma. Without a comma, the filename is empty and the text
+after the prefix supplies the line number.
 
 The host bootstrap packages Code Tools and the slider wizard in the
 loaded compiler module. `DocCodeTools.asm` supplies the HolyC call

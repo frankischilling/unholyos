@@ -74,34 +74,17 @@ bool LexIncludeStr(CCmpCtrl &cc, char *name, char *src, int64_t flags)
   return true;
 }
 
-bool LexAttachDoc(CCmpCtrl &cc, CDoc &doc, CLexFile *root, CDocEntryBase *entry,
-                  uint32_t col)
+static void LexDocSource(CCmpCtrl &cc,CLexFile &file,CDoc &doc,
+                         CDocEntryBase *entry,uint32_t col)
 {
-  auto *file = root;
-  if (!file) {
-    auto *name = StrNew(doc.filename.name, CurrentTask()->data_heap);
-    file = LexFilePush(cc, name);
-    if (!file) {
-      Free(name);
-      return false;
-    }
-  } else {
-    if (file->next) {
-      auto *name=StrNew(doc.filename.name,CurrentTask()->data_heap);
-      if (!name)
-        return false;
-      Free(const_cast<char *>(file->full_name));
-      file->full_name=name;
-    } else
-      file->full_name=doc.filename.name;
-    cc.flags &= ~CCF_USE_LAST_U16;
-  }
-  file->doc = &doc;
-  file->buf = nullptr;
-  file->last_U16 = 0;
-  file->flags = 0;
-  file->buf_ptr = file->line_start = lex_zeros;
-  file->line_num = 1;
+  cc.flags &= ~CCF_USE_LAST_U16;
+  file.doc = &doc;
+  file.buf = nullptr;
+  file.last_U16 = 0;
+  file.flags = 0;
+  file.buf_ptr = file.line_start = lex_zeros;
+  file.line_num = 1;
+  size_t offset=0;
   if (!entry)
     entry = doc.head.next;
   while (entry != &doc.head && entry->Type() != DOCT_TEXT &&
@@ -111,20 +94,44 @@ bool LexAttachDoc(CCmpCtrl &cc, CDoc &doc, CLexFile *root, CDocEntryBase *entry,
     col = entry->min_col;
   }
   if (entry != &doc.head) {
-    file->flags = LFSF_DOC;
-    file->line_num = int64_t{entry->y} + 1;
-    file->line_start = reinterpret_cast<const char *>(entry);
-    file->cur_entry = entry->last;
+    file.flags = LFSF_DOC;
+    file.line_num = int64_t{entry->y} + 1;
+    file.line_start = reinterpret_cast<const char *>(entry);
+    file.cur_entry = entry->last;
     if (entry->Type() == DOCT_TEXT && entry->tag) {
-      file->cur_entry = entry;
-      size_t offset = col < entry->min_col ? entry->min_col : col;
+      file.cur_entry = entry;
+      offset = col < entry->min_col ? entry->min_col : col;
       if (offset > entry->max_col)
         offset = entry->max_col;
-      size_t bytes = StrLen(entry->tag);
-      file->buf_ptr = entry->tag + (offset < bytes ? offset : bytes);
+      const auto bytes=StrLen(entry->tag);
+      if (offset>bytes)
+        offset=bytes;
+      file.buf_ptr=entry->tag;
     }
   }
-  cc.cur_buf_ptr = file->buf_ptr;
+  cc.cur_buf_ptr = file.buf_ptr+offset;
+}
+
+bool LexAttachDoc(CCmpCtrl &cc, CDoc &doc, CLexFile *root, CDocEntryBase *entry,
+                  uint32_t col)
+{
+  auto *file=root;
+  if (!file) {
+    auto *name=StrNew(doc.filename.name,CurrentTask()->data_heap);
+    file=LexFilePush(cc,name);
+    if (!file) {
+      Free(name);
+      return false;
+    }
+  } else if (file->next) {
+    auto *name=StrNew(doc.filename.name,CurrentTask()->data_heap);
+    if (!name)
+      return false;
+    Free(const_cast<char *>(file->full_name));
+    file->full_name=name;
+  } else
+    file->full_name=doc.filename.name;
+  LexDocSource(cc,*file,doc,entry,col);
   return true;
 }
 
@@ -149,7 +156,6 @@ struct CCmpCtrlOwned
 {
   CCmpCtrl cc;
   CLexFile root;
-  char *filename;
   const char *buf;
 };
 
@@ -163,15 +169,15 @@ extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf, int64_t flags,
       MAlloc(sizeof(CCmpCtrlOwned), task->data_heap));
   if (!state)
     RaiseHolyC(OUT_MEM);
-  state->filename=filename ? FileNameAbs(filename,*task) :
-                             StrNew(blkdev.tmp_filename,task->data_heap);
-  if (!state->filename) {
+  auto *name=filename ? FileNameAbs(filename,*task) :
+                        StrNew(blkdev.tmp_filename,task->data_heap);
+  if (!name) {
     Free(state);
     RaiseHolyC(OUT_MEM);
   }
   state->buf=buf;
   LexSourceInit(state->cc,state->root,flags&CCF_PMT ? nullptr : buf,flags,
-                state->filename,task->hash_table);
+                name,task->hash_table);
   QueInit(state->cc.next,state->cc.last);
   return &state->cc;
 }
@@ -187,7 +193,7 @@ extern "C" void CmpCtrlDelCpp(CCmpCtrl *cc)
       DocDelCpp(state->root.doc);
     Free(const_cast<char *>(state->buf));
   }
-  Free(state->filename);
+  Free(const_cast<char *>(state->root.full_name));
   Free(state);
 }
 
@@ -214,11 +220,19 @@ extern "C" void LexAttachDocCpp(CCmpCtrl &cc, CLexFile *file, CDoc *doc,
   if (!doc)
     LexExceptCpp(cc,"Cannot read source document at ");
   const auto offset=col<0 ? 0 : col>UINT32_MAX ? UINT32_MAX : uint32_t(col);
-  if (!LexAttachDoc(cc,*doc,file,entry,offset)) {
-    if (owns_doc)
-      DocDelCpp(doc);
-    RaiseHolyC(OUT_MEM);
+  if (file) {
+    if (auto *name=StrNew(doc->filename.name,CurrentTask()->data_heap)) {
+      // The caller can free the old name before attaching the document.
+      file->full_name=name;
+      LexDocSource(cc,*file,*doc,entry,offset);
+      return;
+    }
+  } else if (LexAttachDoc(cc,*doc,nullptr,entry,offset)) {
+    return;
   }
+  if (owns_doc)
+    DocDelCpp(doc);
+  RaiseHolyC(OUT_MEM);
 }
 
 static bool LexDollar(CCmpCtrl &cc, CLexFile &file, CDocEntryBase &entry)

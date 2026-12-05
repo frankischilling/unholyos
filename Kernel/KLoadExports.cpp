@@ -300,7 +300,7 @@ void BibleDocHC(), BibleViewHC();
 void GodDoodleSpriteHC(), GodDoodleHC();
 void WhoHC(), HashDepthRepHC(), DocHelpIdxHC(), PopUpHelpIndexHC(), MapFileLoadHC();
 void FunSegFindHC(), SrcLineNumHC(), SrcFileNameHC(), SrcEdLinkHC();
-void EHC(), ManHC(), EdLiteHC(), FixHC();
+void EHC(), ManHC(), EdLiteHC(), ToFileLineHC(), FixHC();
 void RegDftHC(), RegExeHC(), RegWriteHC(), RegCntHC(), RegAppendHC(), AdamHC();
 void InsRegHC(), InsReregHC(), InsUnregHC();
 void AOnceFlushHC(), OnceFlushHC(), AOnceHC(), OnceHC(), AOnceDrvHC(),
@@ -1302,6 +1302,7 @@ bool LoadKernel(CTask &task)
       {"E", reinterpret_cast<uintptr_t>(EHC)},
       {"Man", reinterpret_cast<uintptr_t>(ManHC)},
       {"EdLite", reinterpret_cast<uintptr_t>(EdLiteHC)},
+      {"ToFileLine", reinterpret_cast<uintptr_t>(ToFileLineHC)},
       {"FixSet", reinterpret_cast<uintptr_t>(FixSetHC)},
       {"Fix", reinterpret_cast<uintptr_t>(FixHC)},
       {"AdamErr", reinterpret_cast<uintptr_t>(AdamErrHC)},

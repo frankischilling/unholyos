@@ -984,17 +984,21 @@ static bool CmpQueData(CHashTable *table)
   auto *vec=CmpKernelClass(table,"CQueVectU8",sizeof(CQueVectU8));
   if (!que || !vec)
     return false;
-  auto *heap=CurrentTask()->data_heap;
-  const char *fields[]{"next","last"};
-  for (const char *field : fields) {
-    auto *name=StrNew(field,heap);
-    size_t offset=*field=='n' ? offsetof(CQue,next) : offsetof(CQue,last);
-    if (!name || !MemberAdd(*que,name,*(que+1),offset)) {
-      Free(name);
-      return false;
-    }
-  }
-  return true;
+  auto *i64=FindType("I64",table);
+  auto *u8=FindType("U8",table);
+  const CKernelMember que_fields[]{
+    {"next",que+1,offsetof(CQue,next)},
+    {"last",que+1,offsetof(CQue,last)},
+  };
+  const CKernelMember vec_fields[]{
+    {"next",vec+1,offsetof(CQueVectU8,next)},
+    {"last",vec+1,offsetof(CQueVectU8,last)},
+    {"total_cnt",i64,offsetof(CQueVectU8,total_cnt)},
+    {"node_cnt",i64,offsetof(CQueVectU8,node_cnt)},
+    {"min_idx",i64,offsetof(CQueVectU8,min_idx)},
+    {"body",u8,offsetof(CQueVectU8,body),QUE_VECT_U8_CNT},
+  };
+  return CmpKernelMembers(*que,que_fields) && CmpKernelMembers(*vec,vec_fields);
 }
 
 static bool CmpComplexData(CHashTable *table)
