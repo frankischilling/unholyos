@@ -309,6 +309,30 @@ static void VerifyAtapiRetry(CCharacterGraphicsTest &test, const Bytes &disc,
 
 #include "TestHomeDefaultTools.hpp"
 
+static void VerifyRing3Demo(CCharacterGraphicsTest &test)
+{
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.enter_setup("I64 ring3_tr=Gs->tss->tr_ring3;");
+  test.enter_setup("U8 *ring3_entry=(&sys_gdt)(U8 *)+ring3_tr+4;");
+  test.enter_setup("TSSBusy(ring3_tr,ON);I64 ring3_busy=Bt(ring3_entry,9);");
+  test.enter_setup(R"(TSSBusy(ring3_tr);"TSS bit %d %d\n",ring3_busy,Bt(ring3_entry,9);)");
+  test.wait_text("TSS bit 1 0");
+  test.enter_setup("I64 r3n=progress1;U8 *r3gp=IntEntryGet(13);");
+  test.enter_setup(test.reference ?
+      R"(ExeFile("::/Demo/Lectures/Ring3.HC.Z");)" :
+      R"(ExeFile("::/Demo/Lectures/Ring3.HC");)");
+  test.wait_text("Progress1 After :");
+  test.enter_setup(
+      R"("Ring3 run %d %d\n",progress1-r3n,IntEntryGet(13)==r3gp;)");
+  test.wait_text("Ring3 run 2 1");
+  test.enter_setup("Ring3Demo;");
+  test.enter_setup(
+      R"("Ring3 repeat %d %d\n",progress1-r3n,IntEntryGet(13)==r3gp;)");
+  const auto cells=test.wait_text("Ring3 repeat 4 1");
+  std::ofstream(test.dir/"ring3-demo.txt") << test.visible(cells);
+  std::cout << "Ring3.HC completed two round trips and restored the GP handler\n";
+}
+
 static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const fs::path &dir, bool hard_drive, bool reference,
                           std::string_view mode, const char *cpus="1")
@@ -344,6 +368,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--char-animation")
       VerifyHostModuleMedia(media,"Demo/Graphics/CharAnimation.HC","CharAnimation.HC",
                             "Demo/Graphics");
+    if (mode == "--ring3-demo")
+      VerifyHostModuleMedia(media,"Demo/Lectures/Ring3.HC","Ring3.HC","Demo/Lectures");
     if (mode == "--font-editor")
       VerifyHostModuleMedia(media,"Demo/Graphics/FontEd.HC","FontEd.HC","Demo/Graphics");
     if (mode == "--sprite-plot-3d")
@@ -423,6 +449,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
             "Invalid distribution graphics text layer");
       test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
+    }
+    if (mode.starts_with("--ring3-demo")) {
+      vm.ResetDeadline(90s);
+      VerifyRing3Demo(test);
+      vm.Quit();
+      return 0;
     }
     if (mode.starts_with("--home-default-tools")) {
       VerifyHomeDefaultTools(test);

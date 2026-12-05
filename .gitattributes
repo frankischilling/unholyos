@@ -278,6 +278,7 @@ Linux/Fixtures/CaptureProbe.HC text eol=lf
 Demo/Graphics/ScrnCapture.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/MultiCore/Lock.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/MultiCore/Interrupts.HC -text whitespace=cr-at-eol
+Demo/Lectures/Ring3.HC -text whitespace=cr-at-eol
 Demo/Templates/ODE1.HC -text whitespace=-blank-at-eol,-blank-at-eof
 Doc/ODE.DD -text
 Doc/FileUtils.DD -text whitespace=-blank-at-eol,-blank-at-eof

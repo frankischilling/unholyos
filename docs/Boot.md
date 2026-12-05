@@ -965,6 +965,27 @@ explicit CPU count. The driver compares the guest CPU count with the
 requested count. The GCC build also passed the probe and the original
 demo with eight vCPUs. Physical machines remain unverified.
 
+## Ring 3 lecture
+
+The distribution includes Terry A. Davis's unmodified
+`Demo/Lectures/Ring3.HC` from the pinned TempleOS tree. Its SHA-256 is
+`a88bf5152d3023e9a40fb78dc033f2999a257fd725f374d7d699f95e2ff35fe5`.
+
+The test sets the ring-3 task-state descriptor's busy bit and clears it
+with the default `TSSBusy` argument. It then runs the lecture twice. Each
+call increments `progress1` twice, once in ring 3 and once in the
+general-protection handler. The test checks that the original interrupt
+vector is restored after both calls.
+
+```sh
+make -j4 test-ring3-demo
+make -j4 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-ring3-demo
+build/Linux/TestBoot --ring3-demo-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/ring3-reference
+```
+
+The test uses QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
+
 ## Ordinary differential equations
 
 `ODEProbe.HC` checks the HolyC record sizes and fields, defaults,
