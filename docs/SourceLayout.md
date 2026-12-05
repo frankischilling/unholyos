@@ -928,8 +928,9 @@ state used by `Adam/WinMgr.HC::WinQueIPMsgs`.
 for the focused task, transfers the decoded mouse state through
 `WinMsUpdate`, and calls `KbdMsHndlr(FALSE,TRUE)` after drawing, in
 the order used by `Adam/WinMgr.HC::WinMgrSleep`. The snapshot and click
-deadlines advance on the window manager pass. The scheduler pumps
-input during bootstrap, and the debugger polls the controller directly.
+deadlines advance on the window manager pass. The bootstrap scheduler
+continues to send the initial pointer and keyboard messages before the
+window manager starts. The debugger polls the controller directly.
 Wheel changes are available through `ms.pos.z`.
 `WinInputCycleProbe.HC` checks that a message scan before a refresh
 leaves input pending, that a refresh sends a key and the latest mouse

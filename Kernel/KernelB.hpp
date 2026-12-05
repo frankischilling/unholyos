@@ -126,6 +126,7 @@ extern CAutoCompleteGlbls ac;
 extern CAutoCompleteDictGlbls acd;
 extern "C" uint64_t AutoCompleteCpp(uint8_t val);
 alignas(8) extern CWinMgrGlbls winmgr;
+int64_t WinQueIPMsgs(bool que);
 extern "C" void GridInitCpp();
 extern "C" void MsSetCpp(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r);
 extern "C" void MsUpdate(int64_t x, int64_t y, int64_t z, bool l, bool r);

@@ -131,7 +131,7 @@ static CCtrl *WinCtrlAt(CTask *task, int64_t x, int64_t y)
   return nullptr;
 }
 
-static int64_t WinQueIPMsgs(bool que)
+int64_t WinQueIPMsgs(bool que)
 {
   static CD3I64 single_ms;
   auto *task = sys_focus_task;

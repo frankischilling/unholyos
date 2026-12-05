@@ -484,6 +484,7 @@ extern "C" void KbdMsService()
   MsHardHndlr();
   WinMsInput();
   KbdMsgsQue();
+  WinQueIPMsgs(true);
   SetRFlags(flags);
 }
 
