@@ -167,36 +167,50 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
   auto *text = StrPrintJoin(nullptr, entry.aux_str, 2, args);
   if (!text)
     return;
-  size_t len = StrLen(text);
-  if (base.de_flags & DOCEF_REMALLOC_DATA) {
-    if (!entry.data)
-      entry.data = CAlloc(2, MemTaskHeap(doc.mem_task));
-    if (entry.len < 0 || size_t(entry.len) + base.min_col < len)
-      entry.len = len >= base.min_col ? len - base.min_col + 8 : 8;
-  }
-  if (base.de_flags & DOCEF_HAS_TERMINATOR)
-    len++;
-  auto capacity = len + 1;
-  if (entry.len >= 0 && size_t(entry.len) + base.min_col + 2 > capacity)
-    capacity = size_t(entry.len) + base.min_col + 2;
-  if (!base.tag || MSize(base.tag) < capacity) {
-    auto *tag = reinterpret_cast<char *>(MAlloc(capacity, MemTaskHeap(doc.mem_task)));
-    if (!tag) {
+  auto *heap=MemTaskHeap(doc.mem_task);
+  auto *data=entry.data;
+  auto field_len=int64_t(entry.len);
+  const auto len=StrLen(text);
+  const bool term=base.de_flags&DOCEF_HAS_TERMINATOR;
+  const bool remalloc=base.de_flags&DOCEF_REMALLOC_DATA;
+  if (remalloc && !data) {
+    data=CAlloc(2,heap);
+    if (!data) {
       Free(text);
       return;
     }
+    field_len=int64_t(MSize(data))-2;
+  }
+  const bool grow=remalloc && field_len+base.min_col<=int64_t(len);
+  auto capacity=len+1+term;
+  if (grow)
+    capacity=len+8;
+  else if (!remalloc && field_len>=0 && size_t(field_len)+base.min_col+2>capacity)
+    capacity=size_t(field_len)+base.min_col+2;
+  if (grow || !base.tag || MSize(base.tag)<capacity) {
+    auto *tag=reinterpret_cast<char *>(MAlloc(capacity,heap));
+    if (!tag) {
+      if (data!=entry.data)
+        Free(data);
+      Free(text);
+      return;
+    }
+    if (grow)
+      field_len=int64_t(MSize(tag))-base.min_col-2;
     Free(base.tag);
-    base.tag = tag;
+    base.tag=tag;
   }
-  MemCpy(base.tag, text, StrLen(text) + 1);
+  entry.data=data;
+  entry.len=field_len;
+  MemCpy(base.tag,text,len+1);
   Free(text);
-  if (base.de_flags & DOCEF_HAS_TERMINATOR) {
-    base.tag[len - 1] = '_';
-    base.tag[len] = 0;
+  if (term) {
+    base.tag[len]='_';
+    base.tag[len+1]=0;
   }
-  base.max_col = len;
-  if (doc.cur_entry == &base && doc.cur_col > int64_t(len))
-    doc.cur_col = len;
+  base.max_col=len+term;
+  if (doc.cur_entry==&base && int64_t(doc.cur_col)>base.max_col)
+    doc.cur_col=base.max_col;
 }
 
 bool DocDataScan(CDoc &doc, CDocEntry &entry)
@@ -288,51 +302,21 @@ extern "C" void DocDataScanCpp(CDoc *doc, CDocEntry *entry)
 
 bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc)
 {
-  const auto key=sc&0x7F;
-  if (ch=='\t' || (!ch && (key==SC_CURSOR_UP || key==SC_CURSOR_DOWN ||
-                          key==SC_CURSOR_LEFT || key==SC_CURSOR_RIGHT)))
+  auto *entry=doc.cur_entry;
+  if (!ch || ch=='\t' ||
+      (ch=='\n' && (entry->Type()==DOCT_DATA || !DocFormEntry(*entry))))
     return false;
   if ((doc.flags&DOCF_IN_DOLLAR) && 0<ch && ch<=UINT8_MAX &&
       !(sc&(SCF_ALT|SCF_CTRL)) && (char_bmp_printable[ch/32]&(1U<<(ch%32))))
     return false;
-  auto *entry = doc.cur_entry;
-  if (!DocFormEntry(*entry) || entry == &doc.head) {
+  if (!DocFormEntry(*entry) || entry==&doc.head) {
     DocFormFwd(doc);
-    entry = doc.cur_entry;
+    entry=doc.cur_entry;
   }
-  auto move = [&](bool fwd) {
-    doc.cur_entry = fwd ? entry->next : entry->last;
-    if (doc.cur_entry == &doc.head)
-      doc.cur_entry = entry;
-    doc.cur_col = doc.cur_entry->min_col;
-    if (fwd)
-      DocFormFwd(doc);
-    else
-      DocFormBwd(doc);
-  };
   if (entry == &doc.head)
     return true;
   if (ch == CH_ESC || ch == CH_SHIFT_ESC)
     return true;
-  if (ch == '\n' && entry->Type() == DOCT_DATA) {
-    move(!(sc & SCF_SHIFT));
-    return true;
-  }
-  if (!ch) {
-    switch (key) {
-    case SC_HOME:
-      doc.cur_entry = doc.head.next;
-      doc.cur_col = doc.cur_entry->min_col;
-      DocFormFwd(doc);
-      return true;
-    case SC_END:
-      doc.cur_entry = doc.head.last;
-      doc.cur_col = doc.cur_entry->min_col;
-      DocFormBwd(doc);
-      return true;
-    case SC_INS: doc.flags ^= DOCF_OVERSTRIKE; return true;
-    }
-  }
   if (entry->Type() == DOCT_DATA)
     return ch<' ' || ch>UINT8_MAX || (sc&(SCF_ALT|SCF_CTRL)) ||
         !(char_bmp_displayable[ch/32]&(1U<<(ch%32)));
