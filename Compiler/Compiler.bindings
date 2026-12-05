@@ -140,6 +140,9 @@ import native _Z15BlkDevLockOwnerP7CBlkDev __unholyos_sysv.BlkDevLockOwner
 import native _Z17BlkDevUnlockOwnerP7CBlkDevb __unholyos_sysv.BlkDevUnlockOwner
 import native _Z17BlkDevMediaPinnedRK7CBlkDev __unholyos_sysv.BlkDevMediaPinned
 import native DefineLstLoadCpp __unholyos_sysv.DefineLstLoadCpp
+import native DefineLoadCpp __unholyos_sysv.DefineLoadCpp
+import native Str2DateCpp __unholyos_sysv.Str2DateCpp
+import native _Z3Nowv __unholyos_sysv.Now
 import native DirCurCpp __unholyos_sysv.DirCurCpp
 import native DirFileCpp __unholyos_sysv.DirFileCpp
 import native Doc2PlainTextCpp __unholyos_sysv.Doc2PlainTextCpp
@@ -403,6 +406,14 @@ import data char_bmp_white_space char_bmp_white_space
 import data dbg dbg
 import data sys_semas sys_semas
 import data cnts cnts
+import data dev dev
+import data COREAP_16BIT_INIT COREAP_16BIT_INIT
+import data COREAP_16BIT_INIT_END COREAP_16BIT_INIT_END
+import data MEM_BOOT_BASE MEM_BOOT_BASE
+import data MEM_HEAP_BASE MEM_HEAP_BASE
+import data MEM_HEAP_LIMIT MEM_HEAP_LIMIT
+import data MEM_PHYSICAL_SPACE MEM_PHYSICAL_SPACE
+import data MEM_MAPPED_SPACE MEM_MAPPED_SPACE
 import data drv_text_attr drv_text_attr
 import data god god
 import data gr gr

@@ -1292,7 +1292,9 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
   auto *cpu = CmpKernelClass(table, "CCPU", sizeof(CCPU));
   auto *dying = CmpKernelClass(table, "CTaskDying", sizeof(CTaskDying));
   auto *tss = CmpKernelClass(table, "CTSS", sizeof(CTSS));
-  if (!cpu || !dying || !tss)
+  auto *fpu = CmpKernelClass(table, "CFPU", sizeof(CFPU), false);
+  auto *fixed = CmpKernelClass(table, "CSysFixedArea", sizeof(CSysFixedArea));
+  if (!cpu || !dying || !tss || !fpu || !fixed)
     return false;
   auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
@@ -1307,6 +1309,12 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
     CHashClass *cls, *type;
     size_t offset, count = 0;
   } fields[]{
+      {"body", fpu, u8, offsetof(CFPU, body), sizeof(CFPU::body)},
+      {"init_fpu_mmx", fixed, fpu, offsetof(CSysFixedArea, init_fpu_mmx)},
+      {"boot_cpu", fixed, cpu, offsetof(CSysFixedArea, boot_cpu)},
+      {"adam", fixed, &task, offsetof(CSysFixedArea, adam)},
+      {"sys_code_bp", fixed, FindType("CBlkPool", table), offsetof(CSysFixedArea, sys_code_bp)},
+      {"adam_hc", fixed, FindType("CHeapCtrl", table), offsetof(CSysFixedArea, adam_hc)},
       {"res1", tss, u32, offsetof(CTSS, res1)},
       {"rsp0", tss, i64, offsetof(CTSS, rsp0)},
       {"rsp1", tss, i64, offsetof(CTSS, rsp1)},

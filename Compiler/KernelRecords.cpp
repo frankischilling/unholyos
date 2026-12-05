@@ -124,6 +124,9 @@ static bool CmpRuntimeData(CHashTable *table)
                          reinterpret_cast<void *>(CmpSysExport("rev_bits_table"))) &&
          CmpKernelGlobal(table, "set_bits_table", u8_ptr,
                          reinterpret_cast<void *>(CmpSysExport("set_bits_table"))) &&
+         CmpKernelGlobal(table, "mem_boot_base", FindType("U32", table),
+                         reinterpret_cast<void *>(CmpSysExport("MEM_BOOT_BASE")),
+                         0, nullptr, "MEM_BOOT_BASE") &&
          CmpKernelGlobal(table, "sys_boot_src", FindType("U32", table),
                          reinterpret_cast<void *>(CmpSysExport("SYS_BOOT_SRC"))) &&
          CmpKernelGlobal(table, "sys_run_level", FindType("U32", table),
@@ -329,6 +332,7 @@ static bool CmpMemberData(CHashTable *table)
       {"mem_heap_base", "MEM_HEAP_BASE", ptr},
       {"mem_heap_limit", "MEM_HEAP_LIMIT", ptr},
       {"mem_mapped_space", "MEM_MAPPED_SPACE", ptr},
+      {"mem_physical_space", "MEM_PHYSICAL_SPACE", ptr},
       {"mem_page_size", "MEM_PAGE_SIZE", FindType("U64", table)},
       {"dev", "dev", dev}};
   for (const auto &g : globals) {

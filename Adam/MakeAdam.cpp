@@ -342,6 +342,8 @@ bool MakeAdam()
         failed=sound;
     }
   }
+  if (!failed && !LoadDocDefines())
+    failed="/Adam/ADefine.cpp";
   // The graphics bindings replace source entry points with native adapters.
   // Install them after the last source file that can fail to load.
   if (!failed && !GrInitStart(table))
