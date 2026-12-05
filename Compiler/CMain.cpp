@@ -45,7 +45,7 @@ bool AOTStore(CAOT &aot, const void *symbol, const char *name,
     aot.first = block;
   aot.last = block;
   aot.size += step;
-  return true;
+  return !aot.asm_unresolved || AOTAsmBind(aot, *block);
 }
 
 bool AOTLabel(CAOT &aot, const void *symbol, const char *name, size_t rip)
@@ -124,7 +124,9 @@ static bool CmpJoin(CCmpCtrl &cc, CAOT &aot)
     CRawType type;
     okay = LexStmt2Bin(cc, machine, type) && !cc.jit_exception;
   }
-  if (!okay && cc.parse_error_count)
+  if (okay)
+    okay = AOTGlblsResolve(cc, aot);
+  else if (cc.parse_error_count)
     LexPutPos(cc);
   aot.warning_cnt = cc.warning_cnt;
   QueRem(cc);
@@ -133,6 +135,7 @@ static bool CmpJoin(CCmpCtrl &cc, CAOT &aot)
 
 static void AOTDel(CAOT &aot, CHashTable *table)
 {
+  AOTAsmRefsDel(aot);
   while (aot.first) {
     auto *block = aot.first;
     aot.first = block->next;

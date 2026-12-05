@@ -31,87 +31,195 @@ bool AsmGlobalAddress(const CHashGlblVar &var,const CAOT *aot,uint64_t &address)
   return true;
 }
 
+struct CAsmValue
+{
+  uint64_t num;
+  int bases;
+  bool c_address;
+
+  void Add(uint64_t address,int sign,bool relocatable)
+  {
+    num+=sign*address;
+    if (relocatable)
+      bases+=sign;
+    else
+      c_address=!c_address;
+  }
+};
+
+struct CAsmAOTRef
+{
+  CAsmAOTRef *next;
+  uint8_t *dest;
+  CAsmValue value;
+  const char *plus,*minus;
+  size_t rip,line_num;
+  unsigned width;
+  bool relative;
+};
+
+static bool AsmAddGlobal(const CCmpCtrl &cc,const CAOT *aot,CAsmValue &value,
+                         const char *name,int sign)
+{
+  if (auto *symbol=AsmExternal(cc,aot,name)) {
+    value.Add(symbol->val,sign,aot && !(symbol->sym.hash.type & HTF_IMM));
+    return true;
+  }
+  if (aot) {
+    auto *entry=HashFind(name,cc.htc.hash_table_lst,HTT_FUN);
+    if (auto *block=entry ? AOTBinBlkFind(*aot,entry) : nullptr) {
+      value.Add(block->rip,sign,true);
+      return true;
+    }
+  }
+  return false;
+}
+
+static bool AsmWriteValue(CAOT *aot,CAsmValue value,size_t rip,unsigned width,
+                          bool relative,uint8_t *dest,uintptr_t base,
+                          size_t line_num,const char *label)
+{
+  if (relative) {
+    value.num-=rip+width;
+    // Only an absolute target needs the image base subtracted.
+    value.bases=value.c_address ? -1 : 0;
+  }
+  if (!aot)
+    value.num+=value.bases*base;
+  else if (value.bases) {
+    // TOSB records the offset for both word and dword assembly fields.
+    if (value.bases!=1 || relative || width<2 ||
+        !AOTRelAdd(*aot,rip,nullptr,nullptr,IET_ABS_ADDR))
+      return false;
+  }
+  if (relative) {
+    unsigned shift=64-8*width;
+    if (uint64_t(int64_t(value.num<<shift)>>shift)!=value.num) {
+      const uint64_t args[]{line_num,reinterpret_cast<uintptr_t>(label)};
+      PrintErrCpp("Branch out of range at line:%04d %s\n",2,args,nullptr);
+      return false;
+    }
+  }
+  MemCpy(dest,&value.num,width);
+  return true;
+}
+
+static bool AOTAsmRefAdd(CAOT &aot,const CAsmUnresolvedRef &fix,size_t rip,
+                         CAsmValue value,const char *plus,const char *minus)
+{
+  const size_t plus_len=plus ? StrLen(plus)+1 : 0;
+  const size_t minus_len=minus ? StrLen(minus)+1 : 0;
+  auto *ref=reinterpret_cast<CAsmAOTRef *>(
+      MAlloc(sizeof(CAsmAOTRef)+plus_len+minus_len,CurrentTask()->data_heap));
+  if (!ref)
+    return false;
+  auto *names=reinterpret_cast<char *>(ref+1);
+  if (plus)
+    MemCpy(names,plus,plus_len);
+  if (minus)
+    MemCpy(names+plus_len,minus,minus_len);
+  *ref={aot.asm_unresolved,nullptr,value,plus ? names : nullptr,
+        minus ? names+plus_len : nullptr,rip,fix.line_num,fix.width,fix.relative};
+  aot.asm_unresolved=ref;
+  return true;
+}
+
 bool AsmResolve(CCmpCtrl &cc,CAOT *aot,CCodeCtrl *coc,size_t origin,
                 const CAsmUnresolvedRef &fix,uint8_t *dest,uintptr_t base)
 {
-  uint64_t value=fix.num.addend;
-  int bases=0;
-  bool c_address=fix.num.c_address;
-  auto add=[&](const CAsmSymbol *symbol,int sign) {
+  CAsmValue value{fix.num.addend,0,fix.num.c_address};
+  const char *plus_ref=nullptr,*minus_ref=nullptr;
+  auto add=[&](const CAsmSymbol *symbol,int sign,const char *&ref) {
     if (!symbol)
       return true;
     if (symbol->block) {
-      value+=sign*(AsmOrigin(*symbol->block)+symbol->offset);
-      bases+=sign;
+      value.Add(AsmOrigin(*symbol->block)+symbol->offset,sign,true);
       return true;
     }
     if (auto *var=symbol->var) {
       uint64_t address;
       if (!AsmGlobalAddress(*var,aot,address))
         return false;
-      value+=sign*address;
-      if (aot)
-        bases+=sign;
-      else
-        c_address=!c_address;
+      value.Add(address,sign,aot!=nullptr);
       return true;
     }
     if (coc && !symbol->imported) {
       if (auto *label=coc->GoToLabelFind(symbol->name)) {
         size_t offset=coc->code[label->ic].data;
-        value+=sign*(offset+(aot ? aot->size : 0));
-        bases+=sign;
+        value.Add(offset+(aot ? aot->size : 0),sign,true);
         return true;
       }
     }
-    auto *external=symbol->scope ? nullptr : AsmExternal(cc,aot,symbol->name);
-    if (!external)
+    if (!symbol->scope && AsmAddGlobal(cc,aot,value,symbol->name,sign))
+      return true;
+    if (!aot || symbol->scope || symbol->imported)
       return false;
-    value+=sign*external->val;
-    if (aot && !(external->sym.hash.type & HTF_IMM))
-      bases+=sign;
-    else
-      c_address=!c_address;
+    ref=symbol->name;
     return true;
   };
   const auto *plus=fix.num.plus;
   const auto *import=plus && plus->var && (plus->var->flags & (GVF_IMPORT | GVF_ALIAS))
       ? plus->var->sym.import_name
       : plus && plus->imported ? plus->name : nullptr;
+  const size_t rip=origin+fix.offset;
   if (aot && import) {
-    if (fix.num.minus || value || (!fix.relative && fix.width!=8))
+    if (fix.num.minus || value.num || (!fix.relative && fix.width!=8))
       return false;
     constexpr uint8_t rel_types[]{IET_REL_I8,IET_REL_I16,IET_REL_I32};
     auto type=fix.relative ? rel_types[__builtin_ctz(fix.width)]
                            : uint8_t{IET_IMM_I64};
-    return AOTRelAdd(*aot,origin+fix.offset,nullptr,import,type);
+    return AOTRelAdd(*aot,rip,nullptr,import,type);
   }
-  if (!add(fix.num.plus,1) || !add(fix.num.minus,-1))
+  if (!add(plus,1,plus_ref) || !add(fix.num.minus,-1,minus_ref))
     return false;
-  if (fix.relative) {
-    value-=origin+fix.offset+fix.width;
-    // Only an absolute target needs the image base subtracted.
-    bases=c_address ? -1 : 0;
-  }
-  if (!aot)
-    value+=bases*base;
-  else if (bases) {
-    // TOSB records the offset for both word and dword assembly fields.
-    if (bases!=1 || fix.relative || fix.width<2 ||
-        !AOTRelAdd(*aot,origin+fix.offset,nullptr,nullptr,IET_ABS_ADDR))
+  if (plus_ref || minus_ref)
+    return AOTAsmRefAdd(*aot,fix,rip,value,plus_ref,minus_ref);
+  return AsmWriteValue(aot,value,rip,fix.width,fix.relative,dest+fix.offset,
+                       base,fix.line_num,plus ? plus->name : "");
+}
+
+bool AOTAsmBind(CAOT &aot,CAOTBinBlk &block)
+{
+  // The emitter records sites in the payload that AOTStore is copying.
+  auto *body=reinterpret_cast<uint8_t *>(&block+1);
+  for (auto *ref=aot.asm_unresolved; ref && !ref->dest; ref=ref->next) {
+    const size_t offset=ref->rip-block.rip;
+    if (offset>block.size || ref->width>block.size-offset)
       return false;
+    ref->dest=body+offset;
   }
-  if (fix.relative) {
-    unsigned shift=64-8*fix.width;
-    if (uint64_t(int64_t(value<<shift)>>shift)!=value) {
-      auto *label=fix.num.plus ? fix.num.plus->name : "";
-      const uint64_t args[]{fix.line_num,reinterpret_cast<uintptr_t>(label)};
-      PrintErrCpp("Branch out of range at line:%04d %s\n",2,args,nullptr);
+  return true;
+}
+
+bool AOTGlblsResolve(CCmpCtrl &cc,CAOT &aot)
+{
+  for (auto *ref=aot.asm_unresolved; ref; ref=ref->next) {
+    if (!ref->dest)
+      return false;
+    auto value=ref->value;
+    const char *name=nullptr;
+    if (ref->plus && !AsmAddGlobal(cc,&aot,value,ref->plus,1))
+      name=ref->plus;
+    else if (ref->minus && !AsmAddGlobal(cc,&aot,value,ref->minus,-1))
+      name=ref->minus;
+    if (name) {
+      const uint64_t args[]{ref->line_num,reinterpret_cast<uintptr_t>(name)};
+      PrintErrCpp("Undefined sym at line:%04d %s\n",2,args,nullptr);
       return false;
     }
+    if (!AsmWriteValue(&aot,value,ref->rip,ref->width,ref->relative,ref->dest,
+                       0,ref->line_num,ref->plus ? ref->plus : ref->minus))
+      return false;
   }
-  MemCpy(dest+fix.offset,&value,fix.width);
   return true;
+}
+
+void AOTAsmRefsDel(CAOT &aot)
+{
+  while (auto *ref=aot.asm_unresolved) {
+    aot.asm_unresolved=ref->next;
+    Free(ref);
+  }
 }
 
 bool AsmUnresolvedAdd(CCmpCtrl &cc,CHeapCtrl *hc,CAsmUnresolvedRef *&fixups,
