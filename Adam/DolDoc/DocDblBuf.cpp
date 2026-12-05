@@ -2,7 +2,8 @@
 
 static CDoc *DocValidate(CDoc *doc)
 {
-  return doc && doc->doc_signature == DOC_SIGNATURE_VAL ? doc : nullptr;
+  return doc && __atomic_load_n(&doc->doc_signature,__ATOMIC_ACQUIRE)==
+                DOC_SIGNATURE_VAL ? doc : nullptr;
 }
 
 extern "C" CDoc *DocPutCpp(CTask *task)

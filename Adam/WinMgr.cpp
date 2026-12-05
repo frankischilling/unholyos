@@ -410,6 +410,27 @@ static struct
   bool left;
 } win_doc_release;
 
+// Serialize the saved document with DocDel and task heap teardown.
+static uint64_t win_doc_release_flags;
+
+void WinDocReleaseForget(CDoc *doc,CTask *mem_task)
+{
+  CMemLock lock(win_doc_release_flags);
+  auto *saved=win_doc_release.doc;
+  if (saved && (saved==doc || (mem_task && saved->mem_task==mem_task)))
+    win_doc_release.doc=nullptr;
+}
+
+static void WinDocReleaseStart(CTask *task,bool left)
+{
+  CMemLock lock(win_doc_release_flags);
+  auto *doc=DocDisplayCpp(task);
+  if (doc && !(doc->flags&DOCF_DONT_SHOW) &&
+      (!doc->mem_task || __atomic_load_n(&doc->mem_task->task_signature,
+                                        __ATOMIC_ACQUIRE)==TASK_SIGNATURE_VAL))
+    win_doc_release={task,doc,task->task_num,MSG_NULL,left};
+}
+
 static void WinDocMouse(bool left, CWinDocMouse &button)
 {
   const bool down = left ? ms.lb : ms.rb;
@@ -428,8 +449,8 @@ static void WinDocMouse(bool left, CWinDocMouse &button)
     return;
 
   if (!down) {
-    if (auto *doc = WinCursorPosSetCpp(task,x,y,false))
-      win_doc_release = {task,doc,task->task_num,MSG_NULL,left};
+    WinDocReleaseStart(task,left);
+    WinToTopCpp(task,true);
     return;
   }
 
@@ -450,38 +471,49 @@ static void WinDocMouse(bool left, CWinDocMouse &button)
     entry->de_flags |= DOCEF_SOLID_BORDER;
 }
 
+static bool WinDocReleaseKey(bool single,bool left,int64_t &key)
+{
+  CMemLock lock(win_doc_release_flags);
+  auto *doc=win_doc_release.doc;
+  if (single && doc &&
+      __atomic_load_n(&doc->doc_signature,__ATOMIC_ACQUIRE)==DOC_SIGNATURE_VAL) {
+    if (!DocTryLock(*doc))
+      return false;
+    auto *entry=doc->cur_entry;
+    if (entry!=&doc->head) {
+      if (left && (entry->de_flags&DOCEF_HAS_BORDER))
+        entry->de_flags&=~DOCEF_SOLID_BORDER;
+      const auto actions=left ? DOCEF_TREE | DOCEF_LST | DOCEF_LINK |
+          DOCEF_CHECK_COLLAPSABLE | DOCEF_LEFT_CB | DOCEF_LEFT_MACRO |
+          DOCEF_LEFT_EXP : DOCEF_LINK | DOCEF_RIGHT_CB | DOCEF_RIGHT_MACRO |
+          DOCEF_RIGHT_EXP;
+      if (entry->de_flags&actions)
+        key=left ? ' ' : '\n';
+    }
+    DocUnlock(*doc);
+  }
+  win_doc_release.doc=nullptr;
+  return true;
+}
+
 static void WinDocMouseRelease(int64_t msg_code)
 {
   auto &[task,doc,task_num,message,left] = win_doc_release;
-  if (!TaskValidateCpp(task) || task->task_num != task_num) {
-    win_doc_release = {};
-    return;
-  }
-  if (!message) {
+  const bool valid=TaskValidateCpp(task) && task->task_num==task_num;
+  if (valid && !message) {
     if (left ? ms.lb || ms.left_dbl_time : ms.rb || ms.right_dbl_time)
       return;
     message = msg_code;
   }
-  if (message == (left ? MSG_MS_L_D_UP : MSG_MS_R_D_UP))
-    TaskMsgCpp(task, nullptr, MSG_KEY_DOWN, left ? CH_ESC : CH_SHIFT_ESC, 0, 0);
-  else if (message == (left ? MSG_MS_L_UP : MSG_MS_R_UP) &&
-           DocDisplayCpp(task) == doc) {
-    if (!DocCanLock(*doc))
-      return;
-    CDocLock lock(*doc);
-    auto *entry = doc->cur_entry;
-    if (entry != &doc->head) {
-      if (left && (entry->de_flags & DOCEF_HAS_BORDER))
-        entry->de_flags &= ~DOCEF_SOLID_BORDER;
-      const auto actions = left ? DOCEF_TREE | DOCEF_LST | DOCEF_LINK |
-          DOCEF_CHECK_COLLAPSABLE | DOCEF_LEFT_CB | DOCEF_LEFT_MACRO |
-          DOCEF_LEFT_EXP : DOCEF_LINK | DOCEF_RIGHT_CB | DOCEF_RIGHT_MACRO |
-          DOCEF_RIGHT_EXP;
-      if (entry->de_flags & actions)
-        TaskMsgCpp(task, nullptr, MSG_KEY_DOWN, left ? ' ' : '\n', 0, 0);
-    }
-  }
-  win_doc_release = {};
+  int64_t key=0;
+  if (!WinDocReleaseKey(valid && message==(left ? MSG_MS_L_UP : MSG_MS_R_UP),
+                        left,key))
+    return;
+  if (valid && message==(left ? MSG_MS_L_D_UP : MSG_MS_R_D_UP))
+    key=left ? CH_ESC : CH_SHIFT_ESC;
+  if (key)
+    TaskMsgCpp(task,nullptr,MSG_KEY_DOWN,key,0,0);
+  task=nullptr;
 }
 
 static void WinCtrlClick(CTask *task, CCtrl *c, bool left, bool down)

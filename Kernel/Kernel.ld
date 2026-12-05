@@ -26,7 +26,7 @@ SECTIONS
 
   .bss (NOLOAD) : ALIGN(16) {
     __bss_start = .;
-    *(.bss .bss.*)
+    *(SORT_BY_ALIGNMENT(.bss*))
     *(COMMON)
     __bss_end = .;
   } :data

@@ -499,6 +499,7 @@ void TaskDel(CTask *task)
 {
   if (!task)
     return;
+  WinDocReleaseForget(nullptr,task);
   auto *code = task->code_heap;
   auto *data = task->data_heap;
   HeapCtrlDel(code);

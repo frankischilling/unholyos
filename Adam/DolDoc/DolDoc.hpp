@@ -46,6 +46,7 @@ bool DocInit();
 bool DocCleanScanCode(uint8_t sc);
 bool DocCanLock(const CDoc &doc);
 bool DocLock(CDoc &doc);
+bool DocTryLock(CDoc &doc);
 bool DocUnlock(CDoc &doc);
 CDoc *DocPut();
 extern "C" CDoc *DocPutCpp(CTask *task);
