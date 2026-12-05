@@ -164,7 +164,7 @@ constexpr std::string_view compiler_public_names[]{
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
     "MemberFind", "OptClassFwd", "U", "Ui", "Un", "Option", "GetOption", "EdRenumAsm",
     "CmpCtrlNew", "CmpCtrlDel", "Lex", "LexGetChar", "LexFirstRem", "LexAttachDoc",
-    "LexExcept", "LexExpressionI64", "LexExpressionF64", "LexExtStr",
+    "LexExcept", "LexExpression", "LexExpressionI64", "LexExpressionF64", "LexExtStr",
     "LexD2I32", "LexD3I32",
     "EdCodeTools2", "EdPopUpChSC", "EdCodeTools", "CtrlSliderGet",
     "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",

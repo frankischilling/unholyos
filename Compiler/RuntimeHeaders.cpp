@@ -1761,6 +1761,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"cc", CmpCtrlPtr}, {"tmpf", LexFilePtr, true}, {"doc", DocPtr, true},
         {"abs_filename", U8Ptr, true}, {"doc_e", DocEntryPtr, true}, {"col", I64, true}}},
       {"LexExcept", U0, FF_RET1, {{"cc", CmpCtrlPtr}, {"str", U8Ptr, true}}},
+      {"LexExpression", I64, FF_RET1, {{"cc", CmpCtrlPtr}}},
       {"LexExpressionI64", I64, FF_RET1, {{"cc", CmpCtrlPtr}}},
       {"LexExpressionF64", F64, FF_RET1, {{"cc", CmpCtrlPtr}}},
       {"LexExtStr", U8Ptr, FF_RET1,

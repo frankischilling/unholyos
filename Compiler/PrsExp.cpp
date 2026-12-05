@@ -1036,6 +1036,12 @@ static uint64_t LexExpressionValue(CCmpCtrl &cc, CRawType &type)
   return value;
 }
 
+extern "C" uint64_t LexExpressionCpp(CCmpCtrl &cc)
+{
+  CRawType type=RT_I64;
+  return LexExpressionValue(cc,type);
+}
+
 extern "C" int64_t LexExpressionI64Cpp(CCmpCtrl &cc)
 {
   CRawType type=RT_I64;
