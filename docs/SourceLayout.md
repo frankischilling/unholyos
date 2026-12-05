@@ -2866,6 +2866,13 @@ formatting, and position fields as in `DocNew.HC`. When flags refer to fields
 in `CDocEntry`, the C++ copy reserves that record's storage and leaves the
 payload zeroed.
 
+`Adam/DolDoc/DocChar.cpp::EdCharIns` follows `Adam/DolDoc/DocChar.HC`
+for printable keys in editable text. Insertion keeps the current entry
+and moves the cursor past the new byte. Overstrike replaces the byte in
+place and advances to the next entry if the cursor has reached the end
+of the tag. Inserting before a noneditable entry copies its layout and
+places the new text at the reference X coordinate.
+
 Terry A. Davis's `Apps/Psalmody` files retain the pinned Git blobs at
 their original paths. The DVD packages eight compressed files directly
 from the stock TempleOS 5.03 DVD (ISO SHA-256
