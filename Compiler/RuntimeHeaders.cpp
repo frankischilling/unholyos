@@ -1760,6 +1760,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"CmpCtrlNew", CmpCtrlPtr, FF_RET1,
        {{"buf", U8Ptr, true}, {"flags", I64, true}, {"filename", U8Ptr, true}}},
       {"CmpCtrlDel", U0, FF_RET1, {{"cc", CmpCtrlPtr}}},
+      {"ExeCmdLine", I64, FF_RET1, {{"cc", CmpCtrlPtr}}},
       {"Lex", I64, FF_RET1, {{"cc", CmpCtrlPtr}}},
       {"PrsKeyWord", I64, FF_RET1, {{"cc", CmpCtrlPtr}}},
       {"LexGetChar", I64, FF_RET1, {{"cc", CmpCtrlPtr}}},

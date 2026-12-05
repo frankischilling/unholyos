@@ -529,8 +529,21 @@ static bool CmpFillHash(CHashTable *table)
       {"SPT_ARROW","26"}, {"SPT_TEXT","27"}, {"SPT_TEXT_BOX","28"},
       {"SPT_TEXT_DIAMOND","29"},
       {"JIFFY_FREQ","1000"}, {"TASKf_NONTIMER_RAND","14"},
-      {"RLf_VGA","1"}, {"RWF_IN_DOLLAR","1"}, {"RWF_LAST_DOLLAR","2"},
-      {"RLf_WINMGR","14"}, {"RLf_ADAM_SERVER","18"},
+      {"RLf_16BIT","0"}, {"RLf_VGA","1"}, {"RLf_32BIT","2"}, {"RLf_PATCHED","3"},
+      {"RLf_16MEG_SYS_CODE_BP","4"}, {"RLf_64BIT","5"}, {"RLf_16MEG_ADAM_HEAP_CTRL","6"},
+      {"RLf_FULL_HEAPS","7"}, {"RLf_RAW","8"}, {"RLf_INTERRUPTS","9"}, {"RLf_BLKDEV","10"},
+      {"RLf_MP","11"}, {"RLf_COMPILER","12"}, {"RLf_DOC","13"}, {"RLf_WINMGR","14"},
+      {"RLf_REGISTRY","15"}, {"RLf_HOME","16"}, {"RLf_AUTO_COMPLETE","17"},
+      {"RLf_ADAM_SERVER","18"}, {"RLf_ONCE_ADAM","19"}, {"RLf_ONCE_USER","20"},
+      {"RLF_16BIT","0x000001"}, {"RLF_VGA","0x000002"}, {"RLF_32BIT","0x000004"},
+      {"RLF_PATCHED","0x000008"}, {"RLF_16MEG_SYS_CODE_BP","0x000010"},
+      {"RLF_64BIT","0x000020"}, {"RLF_16MEG_ADAM_HEAP_CTRL","0x000040"},
+      {"RLF_FULL_HEAPS","0x000050"}, {"RLF_RAW","0x000100"}, {"RLF_INTERRUPTS","0x000200"},
+      {"RLF_BLKDEV","0x000400"}, {"RLF_MP","0x000800"}, {"RLF_COMPILER","0x001000"},
+      {"RLF_DOC","0x002000"}, {"RLF_WINMGR","0x004000"}, {"RLF_REGISTRY","0x008000"},
+      {"RLF_HOME","0x010000"}, {"RLF_AUTO_COMPLETE","0x020000"},
+      {"RLF_ADAM_SERVER","0x040000"}, {"RLF_ONCE_ADAM","0x080000"}, {"RLF_ONCE_USER","0x100000"},
+      {"RWF_IN_DOLLAR","1"}, {"RWF_LAST_DOLLAR","2"},
       {"RWF_SHOW_DOLLAR","4"}, {"RWF_SCROLL","8"},
       {"TASKf_TASK_LOCK","0"}, {"TASKf_INPUT_FILTER_TASK","5"}, {"TASKf_DISABLE_BPTS","8"},
       {"TASKf_AWAITING_MSG","9"}, {"TASKf_KILL_AFTER_DBG","13"},
@@ -826,8 +839,6 @@ static bool CmpFillHash(CHashTable *table)
       {"VIEWANGLES_SPACING", "22"}, {"VIEWANGLES_RANGE", "48"},
       {"VIEWANGLES_BORDER", "2"}, {"VIEWANGLES_SNAP", "2"},
       {"BTTN_BORDER", "2"}, {"BTF_DONT_FREE", "1"},
-      {"RLf_ONCE_ADAM", "19"},
-      {"RLf_ONCE_USER", "20"},
       {"CTRLF_SHOW", "1"},
       {"CTRLF_BORDER", "2"},
       {"CTRLF_CAPTURE_LEFT_MS", "4"},
@@ -950,7 +961,7 @@ static bool CmpFillHash(CHashTable *table)
       return false;
   auto *task = CmpKernelClass(table, "CTask", sizeof(CTask));
   return task && CmpKernelRecords(table, task) && CmpAdamRecords(table, task) &&
-         CmpGlblsInit(table) && CmpLexData(table) && CmpRuntimeHeaders(table);
+         CmpGlblsInit(table) && CmpLexData(table, task) && CmpRuntimeHeaders(table);
 }
 
 CHashTable *CmpAsmHashNew()

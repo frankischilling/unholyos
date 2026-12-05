@@ -637,7 +637,9 @@ constexpr CTextProbe doc_callbacks_probes[]{
     {"doc-file-lines", "/DocFileLinesProbe.HC", "", "Doc file lines ", "DONE",
      "Doc file lines 7F DONE\n", {}, true},
     {"doc-code-lex", "/DocCodeLexProbe.HC", "", "Doc code lex ", "DONE",
-     "Doc code lex 3FF DONE\n", {}, true}};
+     "Doc code lex 3FF DONE\n", {}, true},
+    {"doc-compiler-queue", "/DocCompilerQueueProbe.HC", "", "Doc compiler queue ",
+     "DONE", "Doc compiler queue 1FF DONE\n", {}, true}};
 
 constexpr CTextProbe lex_expression_probe{
     "lex-expression", "/LexExpressionProbe.HC", "", "Lex expression ",

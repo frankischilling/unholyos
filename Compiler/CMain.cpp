@@ -438,6 +438,17 @@ static int64_t ExeAnswer2(const CExeResult &result)
   return static_cast<int64_t>(result.value);
 }
 
+extern "C" int64_t ExeCmdLineNativeCpp(CCmpCtrl &cc)
+{
+  uint64_t result;
+  if (ExeCmdLine(cc, result))
+    return cc.flags & CCF_JUST_LOAD ? !cc.parse_error_count :
+                                     static_cast<int64_t>(result);
+  if (cc.jit_exception)
+    RethrowHolyC();
+  RaiseHolyC(COMPILER_ERROR);
+}
+
 extern "C" int64_t ExePutS2Cpp(const char *src, const char *filename,
                                 int64_t flags)
 {

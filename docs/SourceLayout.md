@@ -1302,8 +1302,20 @@ in `Adam/Win.HC`. Native and HolyC code use the reference's
 `ADbg.HC`. It loads the original DolDoc binary-entry, document
 construction, form, double-buffer, plain-text, initialization,
 highlighting, recalculation, file, clipboard, and input routines.
-The original `DocCodeTools.HC` loads. Startup next reaches
-`Adam/DolDoc/DocTree.HC`, where it needs `CTask.last_cc`.
+The original `DocCodeTools.HC` loads. `Adam/DolDoc/DocTree.HC::ExeDoc`
+uses the compiler queue fields from `Kernel/KernelA.HH`.
+`Compiler/CInit.cpp` publishes the task's queue links and the compiler's
+links and options. The native compiler module supplies the HolyC entry
+for `Kernel/KTask.HC::ExeCmdLine` and uses the same statement loop as the
+native terminal. The reference compiler binary uses the kernel's adapter
+for the original `LexStmt2Bin`.
+`Compiler/AsmInit.cpp` also exposes the run-level indices and masks from
+`Kernel/KernelA.HH` so the original `Adam/MakeAdam.HC` can set `RLf_DOC`.
+HolyC sees the original `RLF_FULL_HEAPS` value of `0x50`. The native
+kernel tests the full-heap bit, `RLf_FULL_HEAPS` at index 7.
+The original Adam startup now gets through `DolDoc/MakeDoc.HC` and
+sets the DolDoc bit. Its next missing declaration is
+`ARf_MANAGE_SLIDER` in `Adam/Ctrls/CtrlsSlider.HC`.
 `DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
 attributes that retain the raw result bits, including floating-point
 values.

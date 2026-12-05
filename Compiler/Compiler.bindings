@@ -31,6 +31,7 @@ export UiHC Ui
 export UnHC Un
 export CmpCtrlNewHC CmpCtrlNew
 export CmpCtrlDelHC CmpCtrlDel
+export ExeCmdLineNativeHC ExeCmdLine
 export LexGetCharHC LexGetChar
 export LexFirstRemHC LexFirstRem
 export LexAttachDocHC LexAttachDoc

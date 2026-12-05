@@ -1735,11 +1735,11 @@ int main(int argc, char **argv)
     fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
     try {
       fs::create_directories(dir);
-      if (doc_callbacks && !reference)
-        for (auto name : {"DocCallbacksProbe.HC", "DocCallbacksBuild.HC",
-                          "DocFormCursorProbe.HC", "DocLayoutProbe.HC",
-                          "DocFileLinesProbe.HC", "DocCodeLexProbe.HC"})
-          VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / name, name);
+      if (doc_callbacks && !reference) {
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocCallbacksBuild.HC", "DocCallbacksBuild.HC");
+        for (const auto &probe : doc_callbacks_probes)
+          VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source, probe.source + 1);
+      }
       if (task_probe && !reference)
         VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures")+task_probe->source,
                               task_probe->source+1);

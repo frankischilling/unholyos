@@ -20,7 +20,7 @@ bool CmpGlblsInit(CHashTable *table)
   return CmpKernelGlobal(table, "cmp", record, &cmp);
 }
 
-bool CmpLexData(CHashTable *table)
+bool CmpLexData(CHashTable *table, CHashClass *task)
 {
   auto *cc=CmpKernelClass(table,"CCmpCtrl",HOLYC_CMP_CTRL_SIZE);
   auto *file=CmpKernelClass(table,"CLexFile",sizeof(CLexFile),false);
@@ -57,6 +57,8 @@ bool CmpLexData(CHashTable *table)
     {"define_hash_table",htc,hash,offsetof(CLexHashTableContext,define_hash_table)},
     {"local_hash_table",htc,hash,offsetof(CLexHashTableContext,local_hash_table)},
     {"glbl_hash_table",htc,hash,offsetof(CLexHashTableContext,glbl_hash_table)},
+    {"next",cc,cc+1,offsetof(CCmpCtrl,next)},
+    {"last",cc,cc+1,offsetof(CCmpCtrl,last)},
     {"token",cc,i64,offsetof(CCmpCtrl,token)},
     {"flags",cc,i64,offsetof(CCmpCtrl,flags)},
     {"cur_i64",cc,i64,offsetof(CCmpCtrl,cur_i64)},
@@ -66,6 +68,9 @@ bool CmpLexData(CHashTable *table)
     {"htc",cc,htc,offsetof(CCmpCtrl,htc)},
     {"hash_entry",cc,generic,offsetof(CCmpCtrl,hash_entry)},
     {"lex_include_stk",cc,file+1,offsetof(CCmpCtrl,lex_include_stk)},
+    {"opts",cc,i64,offsetof(CCmpCtrl,opts)},
+    {"next_cc",task,cc+1,offsetof(CTask,next_cc)},
+    {"last_cc",task,cc+1,offsetof(CTask,last_cc)},
   };
   for (const auto &member : members) {
     auto *name=StrNew(member.name,heap);
