@@ -5156,9 +5156,28 @@ those records as offsets in the TOSB patch table.
 
 GCC and Clang run the test through `make test-uasm` and
 `uasm-aot-test.iso`. The VM settings match the directive test above.
-The original installer project now parses through the VGA `#exe` block
-and reaches the closing brace of `KStart16.HC`. Its final assembly
-fixups still need work before it can write the kernel image.
+The 16-bit operand and multiline `#exe` changes took the original
+installer project through the VGA configuration block in `KStart16.HC`.
+The next error occurred during the fixups at the closing brace.
+
+## Assembly references across blocks
+
+TempleOS gives top-level assembly labels module scope and resolves
+outstanding references in `Compiler/AsmResolve.HC::AOTGlblsResolve`
+after parsing the module. UnholyOS keeps the outstanding operands in the
+AOT context and patches the stored payload before writing the TOSB image.
+[TempleOS scoping and linkage](https://tinkeros.github.io/WbTempleOS/Doc/ScopingLinkage.html)
+
+`AsmForwardProbe.HC` checks the emitted far jump and relative branch
+from a 16-bit block to a later 32-bit label, the difference between two
+later labels, and the absolute relocation offset. It also loads the module
+and calls later HolyC functions from standalone and inline assembly.
+GCC and Clang run this fixture through `make test-uasm` in QEMU 8.2.2
+with `-machine pc -cpu qemu64 -smp 1 -m 512`.
+
+With the original sources on the installer probe's RAM disk,
+`Kernel.PRJ` now parses `KStart16.HC`, `KStart32.HC`, and `KStart64.HC`
+and reaches the floating-point immediates in `KMathA.HC::_SIGN`.
 
 ## Disassembly listings
 

@@ -699,12 +699,14 @@ struct CAOTBinBlk
 };
 
 struct CAOTImportExport;
+struct CAsmAOTRef;
 
 struct CAOT
 {
   CAOTBinBlk *first = nullptr, *last = nullptr;
   CAOTImportExport *first_ie = nullptr, *last_ie = nullptr;
   CAOTHeapGlbl *heap_glbls = nullptr;
+  CAsmAOTRef *asm_unresolved = nullptr;
   size_t size = 0, warning_cnt = 0, pending_abs_sites = 0;
   uint8_t max_align_bits = 3;
   uint64_t org = INVALID_PTR;
@@ -758,6 +760,9 @@ bool AsmResolve(CCmpCtrl &cc, CAOT *aot, CCodeCtrl *coc, size_t origin,
 bool AsmUnresolvedAdd(CCmpCtrl &cc, CHeapCtrl *hc, CAsmUnresolvedRef *&fixups,
                       const CAsmNum &n, size_t offset, unsigned width,
                       bool relative, unsigned tail);
+bool AOTAsmBind(CAOT &aot, CAOTBinBlk &block);
+bool AOTGlblsResolve(CCmpCtrl &cc, CAOT &aot);
+void AOTAsmRefsDel(CAOT &aot);
 
 void AsmLineLst(CCmpCtrl &cc, CAsmListing &listing, size_t rip);
 void AsmListCode(CAsmListing &listing, uint64_t value, unsigned width);
