@@ -1842,6 +1842,10 @@ an error entry. Saving preserves the `BP` reference and omits the
 external binary from the appended data. Graphics-file dispatch through
 `DocGR` and file-link navigation remain pending.
 
+`Adam/DolDoc/DocFile.HC::StreamDoc` maps to `DocFileStream.cpp` and the
+`DocFile.asm` adapter. They link into the compiler module to fit under
+the DVD loader's memory limit and use the existing DolDoc lock exports.
+
 `Adam/DolDoc/DocRecalc.cpp` follows `DocWordWrapDel`, `DocSplitTag`, and
 `DocWordWrapAdd` in `DocRecalc.HC` for ordinary editable text. `$WW,1$`
 enables word wrapping. Text splits at the preceding space when one is

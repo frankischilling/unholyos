@@ -161,7 +161,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
 constexpr std::string_view compiler_public_names[]{
     "Cmp", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
-    "StreamPrint", "StreamDir", "MemberMetaData", "MemberMetaFind",
+    "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
     "MemberFind", "U", "Ui", "Un", "Option", "GetOption", "EdRenumAsm",
     "CmpCtrlNew", "CmpCtrlDel", "Lex", "LexGetChar", "LexFirstRem", "LexAttachDoc",
     "LexExcept", "LexExpressionI64", "LexExpressionF64", "LexExtStr",
@@ -446,7 +446,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
       "Msg", "DskChg", "MountFile", "Let2BlkDev", "Unmount", "Fmt", "RedSeaISO",
       "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
-      "Busy", "DocBottom", "DocEntryRun", "Exit", "Ln", "Exp"};
+      "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
