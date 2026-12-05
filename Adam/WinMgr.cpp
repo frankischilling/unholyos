@@ -805,11 +805,35 @@ static void WinMgrSleep()
   SleepUntilCpp(timeout);
 }
 
+static void WinTaskDerivedValsUpdate()
+{
+  auto *mgr = sys_winmgr_task;
+  auto *task = mgr->last_task;
+  auto flags = GetRFlags();
+  for (;;) {
+    asm volatile("cli" : : : "memory");
+    if (!TaskValidateCpp(task)) {
+      SetRFlags(flags);
+      return;
+    }
+    TaskDerivedValsUpdateCpp(task, false);
+    bool done = task == mgr;
+    task = task->last_task;
+    SetRFlags(flags);
+    if (done)
+      return;
+  }
+}
+
 extern "C" [[noreturn]] void WinMgrTask(int64_t)
 {
   scrncast.dc2_alias = DCAliasCpp(gr.dc2, CurrentTask());
-  for (;;)
+  for (;;) {
     WinMgrSleep();
+    if (!win_border.task && !WinCtrlsCaptured() && !winmgr.grab_scroll &&
+        !win_menu.menu)
+      WinTaskDerivedValsUpdate();
+  }
 }
 
 bool WinMgrInit()
