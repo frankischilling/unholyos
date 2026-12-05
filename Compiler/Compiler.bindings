@@ -68,6 +68,9 @@ export DocBinDelHC DocBinDel
 export DocDumpHC DocDump
 export DocDump __unholyos_sysv.DocDump
 export DocPutLineHC DocPutLine
+export DocDblBufStartHC DocDblBufStart
+export DocDblBufEndHC DocDblBufEnd
+export DocDblBufSwapHC DocDblBufSwap
 export DocDHC DocD
 export DocDmHC DocDm
 export DocRecalcHexCpp __unholyos_sysv.DocRecalcHexCpp
@@ -325,6 +328,8 @@ import holyc Freq2OnaHC Freq2Ona
 import holyc FilesFindHC FilesFind
 import holyc DirTreeDelHC DirTreeDel
 import holyc DocTopHC DocTop
+import holyc DocPutHC DocPut
+import holyc DocDisplayHC DocDisplay
 import holyc DocPutKeyHC DocPutKey
 import holyc SettingsPushHC SettingsPush
 import holyc SettingsPopHC SettingsPop

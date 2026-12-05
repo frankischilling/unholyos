@@ -132,6 +132,7 @@ static void PrintBootUsage(const char *program)
             << " --file-bmp qemu image.iso [capture-dir]\n"
             << " --doc-callbacks[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-callbacks-aot qemu image.iso [capture-dir]\n"
+            << " --doc-dbl-buf[-reference] qemu image.iso [capture-dir]\n"
             << " --file-diff[-reference] qemu image.iso [capture-dir]\n"
             << " --file-bmp-reference qemu templeos.iso FileBMP.HC capture-dir\n"
             << " --cluster-entry[-reference] qemu image.iso [capture-dir]\n"
