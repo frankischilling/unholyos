@@ -1305,10 +1305,9 @@ highlighting, recalculation, file, clipboard, and input routines.
 The original `DocCodeTools.HC` loads. `Adam/DolDoc/DocTree.HC::ExeDoc`
 uses the compiler queue fields from `Kernel/KernelA.HH`.
 `Compiler/CInit.cpp` publishes the task's queue links and the compiler's
-links and options. The native compiler module supplies the HolyC entry
-for `Kernel/KTask.HC::ExeCmdLine` and uses the same statement loop as the
-native terminal. The reference compiler binary uses the kernel's adapter
-for the original `LexStmt2Bin`.
+links and options. The HolyC entry for `Kernel/KTask.HC::ExeCmdLine`
+uses the native terminal's statement loop when native compiler imports
+are bound. With the original compiler, it calls the HolyC `LexStmt2Bin`.
 `Compiler/AsmInit.cpp` also exposes the run-level indices and masks from
 `Kernel/KernelA.HH` so the original `Adam/MakeAdam.HC` can set `RLf_DOC`.
 HolyC sees the original `RLF_FULL_HEAPS` value of `0x50`. The native

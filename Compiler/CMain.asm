@@ -4,8 +4,6 @@ BITS 64
 SECTION .text
 GLOBAL CmpHC,ExePutSHC,ExeFileHC,StreamExePrintHC
 EXTERN CmpCpp,ExePutSCpp,ExeFileCpp,StreamExePrintCpp
-GLOBAL ExeCmdLineNativeHC
-EXTERN ExeCmdLineNativeCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
 EXTERN ExePrintCpp,RunFileCpp,ExePutS2Cpp,ExePrint2Cpp,ExeFile2Cpp,RunFile2Cpp
 GLOBAL CInitHC
@@ -14,7 +12,6 @@ GLOBAL UHC,UiHC,UnHC
 EXTERN UCpp,UiCpp,UnCpp
 
 HOLYC_CPP CmpHC,CmpCpp,4
-HOLYC_CPP ExeCmdLineNativeHC,ExeCmdLineNativeCpp,1
 HOLYC_CPP ExePutSHC,ExePutSCpp,4
 HOLYC_PRINT ExePrintHC,ExePrintCpp,1
 HOLYC_CPP ExeFileHC,ExeFileCpp,2
