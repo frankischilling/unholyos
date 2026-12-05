@@ -270,6 +270,10 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op==IC_GET_RAX) return true;
+  if (op == IC_RIP) {
+    out.RipAddress();
+    return !out.failed;
+  }
   if (op==IC_POP) {
     EmitUserStack(out,false,stack_slots-out.stack_base);
     return true;

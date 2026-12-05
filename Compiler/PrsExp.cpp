@@ -739,6 +739,12 @@ private:
       Lex(cc);
       return Int(offset);
     }
+    if (token == '$' && !(cc.flags & CCF_ASM_EXPRESSIONS)) {
+      auto *byte = FindType("U8", cc.htc.hash_table_lst);
+      Lex(cc);
+      return byte ? Add({0, NO_IC, NO_IC, IC_RIP, RT_I64, false, false, true,
+                         NO_IC, byte + 1}) : NO_IC;
+    }
     if (token == TK_I64 || token == TK_CHAR_CONST || token == TK_INS_BIN_SIZE) {
       auto bits = static_cast<uint64_t>(cc.cur_i64);
       auto type = cc.cur_i64 < 0 ? RT_U64 : RT_I64;
