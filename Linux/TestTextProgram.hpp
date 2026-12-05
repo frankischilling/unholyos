@@ -1,7 +1,8 @@
 #pragma once
 
 static int TestTextProgram(int argc, char **argv, bool reference,
-                           const CTextProbe &probe)
+                           std::span<const CTextProbe> probes,
+                           std::span<const CModuleFile> sources={})
 {
   char path[] = "/tmp/unholyos-text-program-XXXXXX";
   if (argc == 4 && !mkdtemp(path))
@@ -10,15 +11,15 @@ static int TestTextProgram(int argc, char **argv, bool reference,
   try {
     fs::create_directories(dir);
     if (!reference)
-      VerifyHostModuleMedia(argv[3],
-                            std::string("Linux/Fixtures") + probe.source,
-                            probe.source + 1);
+      for (const auto &probe:probes)
+        VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
+                              probe.source+1);
     CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
                 reference);
     vm.Connect();
     DriveCharacterGraphics(
         vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference, false,
-        false, false, false, false, false, false, false, {&probe, 1});
+        false, false, false, false, false, false, false, probes, sources);
     vm.Quit();
     if (argc == 4)
       fs::remove_all(dir);
@@ -27,4 +28,21 @@ static int TestTextProgram(int argc, char **argv, bool reference,
     std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
     return 1;
   }
+}
+
+static int TestTextProgram(int argc,char **argv,bool reference,const CTextProbe &probe)
+{
+  return TestTextProgram(argc,argv,reference,{&probe,1});
+}
+
+static int TestClassReturns(int argc,char **argv,bool reference)
+{
+  const CModuleFile sources[]{
+    {fs::absolute("Linux/Fixtures/ClassReturnProbe.HC"),
+     "ClassReturnProbe.HC","class-return-source"},
+    {fs::absolute("Linux/Fixtures/ClassReturnModuleProbe.HC"),
+     "ClassReturnModuleProbe.HC","class-return-module-source"}};
+  return TestTextProgram(argc,argv,reference,class_return_probes,
+                         reference ? std::span<const CModuleFile>(sources) :
+                                     std::span<const CModuleFile>{});
 }

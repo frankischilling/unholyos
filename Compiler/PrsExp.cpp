@@ -315,7 +315,7 @@ private:
         Lex(cc);
       }
       return Add({0, operands[0], operands[1], opcode,
-                  ClassRawType(*callee.return_class), false, false, true,
+                  ClassValueType(*callee.return_class), false, false, true,
                   NO_IC, callee.return_class});
     }
     bool variadic = callee.cls.flags & FF_DOT_DOT_DOT;
@@ -324,7 +324,6 @@ private:
          !(cc.aot && (cc.flags & CCF_AOT_COMPILE) &&
            (callee.cls.flags & CF_EXTERN))) ||
         !callee.return_class ||
-        ClassRawType(*callee.return_class) == RT_AGGREGATE ||
         callee.arg_cnt > UINT16_MAX / 8)
       return NO_IC;
     if (syntax == CS_NORMAL)
@@ -411,7 +410,7 @@ private:
     }
     auto op = target == NO_IC ? IC_CALL : IC_CALL_INDIRECT;
     return Add({reinterpret_cast<uintptr_t>(&callee), args, slots, op,
-                ClassRawType(*callee.return_class), false, false, true, NO_IC,
+                ClassValueType(*callee.return_class), false, false, true, NO_IC,
                 callee.return_class, nullptr, nullptr, target});
   }
 

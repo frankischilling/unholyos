@@ -806,7 +806,8 @@ CLASS_RECORDS_PROBES := $(CLASS_RECORDS_PROBE) Linux/Fixtures/ClassOffsetProbe.H
 	Linux/Fixtures/ClassLocationProbe.HC Linux/Fixtures/WallPaperStatsProbe.HC \
 	Linux/Fixtures/HeapHelpersProbe.HC Linux/Fixtures/ButtonControlsProbe.HC \
 	Linux/Fixtures/ClassDeclProbe.HC Linux/Fixtures/ClassDeclModuleProbe.HC \
-	Linux/Fixtures/ClassScalarWidthsProbe.HC Linux/Fixtures/ClassScalarModuleProbe.HC
+	Linux/Fixtures/ClassScalarWidthsProbe.HC Linux/Fixtures/ClassScalarModuleProbe.HC \
+	Linux/Fixtures/ClassReturnProbe.HC Linux/Fixtures/ClassReturnModuleProbe.HC
 $(CLASS_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CLASS_RECORDS_PROBES)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(CLASS_RECORDS_PROBES))
 

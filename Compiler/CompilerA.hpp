@@ -369,6 +369,12 @@ inline CRawType ClassRawType(const CHashClass &cls)
   return RT_AGGREGATE;
 }
 
+inline CRawType ClassValueType(const CHashClass &cls)
+{
+  const auto type=ClassRawType(cls);
+  return type==RT_AGGREGATE ? static_cast<CRawType>(cls.raw_type) : type;
+}
+
 inline bool ClassComplete(const CHashClass &cls)
 {
   return cls.size > 0 && !(cls.flags & CF_EXTERN);
