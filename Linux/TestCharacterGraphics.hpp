@@ -737,6 +737,7 @@ struct CCharacterGraphicsTest
   void RunDocRunKey();
   void RunFileManager();
   void RunDocGraphics();
+  void RunDocMouseRelease();
   void RunDocHighlight();
   void RunDocClipboard();
   void RunRevFile();

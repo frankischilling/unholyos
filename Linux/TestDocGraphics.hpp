@@ -311,6 +311,72 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
   std::cout << "HolyC keyword, comment and quote colors, highlight toggles and API matched\n";
 }
 
+inline void CCharacterGraphicsTest::RunDocMouseRelease()
+{
+  vm.ResetDeadline(100s);
+  cmd("AutoComplete(0);");
+  if (reference)
+    upload("Linux/Fixtures/DocMouseReleaseProbe.HC", true);
+  else
+    cmd(R"(ExeFile2("::/DocMouseReleaseProbe.HC");0;)");
+  cmd("ReleaseProbeAddresses;");
+  const auto mouse = addresses("MB ", {16, 1, 1});
+  const auto observed = addresses("OBS ", {32, 16, 8});
+  const auto entries = addresses("ENTRIES ", {16, 8, 8});
+  cmd("ReleaseProbeStart;0;");
+
+  std::array<uint64_t, 2> tasks{}, markers{};
+  wait([&](const Cells &) {
+    tasks = ReadPhysical<2>(vm, observed[1]);
+    markers = ReadPhysical<2>(vm, entries[0]);
+    for (size_t i = 0; i < tasks.size(); i++)
+      if (!in_memory(tasks[i], sizeof(CTask)) ||
+          !in_memory(markers[i], sizeof(CDocEntryBase)))
+        return false;
+    return true;
+  }, "The document release probe windows did not start");
+
+  const auto focus = [&] { return ReadPhysical<1>(vm, observed[2])[0]; };
+  const auto solid = [&](size_t i) {
+    return ReadPhysical<1>(vm, markers[i] +
+           offsetof(CDocEntryBase, de_flags))[0] & DOCEF_SOLID_BORDER;
+  };
+  const auto second_doc = ReadPhysical<1>(vm, tasks[1] +
+                          offsetof(CTask, display_doc))[0];
+  Check(in_memory(second_doc, sizeof(CDoc)), "Invalid release document");
+  const auto counts = [&] { return ReadPhysical<4>(vm, observed[0]); };
+  Check(counts() == std::array<uint64_t, 4>{},
+        "The document release probe did not clear its key counts");
+
+  for (bool right : {false, true}) {
+    move_pointer(44, 52, mouse, 0);
+    pointer_button(true, mouse, right);
+    wait([&](const Cells &) { return focus() == tasks[0] && solid(0); },
+         "The pressed document did not take focus and keep its outline");
+
+    // Release over the second row while the new window's cursor is on its action.
+    move_pointer(356, 60, mouse, 0);
+    pointer_button(false, mouse, right);
+    const std::array<uint64_t, 4> expected{0, 0, 1, uint64_t(right)};
+    wait([&](const Cells &) { return counts() == expected; },
+         right ? "Right release did not deliver Enter to the destination document"
+               : "Left release did not deliver Space to the destination document");
+    Check(focus() == tasks[1], "Release did not focus the destination document");
+    Check(ReadPhysical<1>(vm, second_doc + offsetof(CDoc, cur_entry))[0] ==
+              markers[1],
+          "Release moved the destination document cursor");
+    Check(solid(0), "Cross-window release cleared the pressed entry outline");
+  }
+
+  move_pointer(44, 52, mouse, 0);
+  pointer_button(true, mouse);
+  pointer_button(false, mouse);
+  wait([&](const Cells &) {
+    return counts() == std::array<uint64_t, 4>{1, 0, 1, 1} && !solid(0);
+  }, "Left release within one document did not activate and clear its outline");
+  std::cout << "Document mouse releases matched focus, keys, and outlines\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocGraphics()
 {
   cmd("WinMax;I64 dgr=-999,dgmat[16];0;");
@@ -478,4 +544,5 @@ inline void CCharacterGraphicsTest::RunDocGraphics()
   std::cout << "Palette, lighting, transform and dither dialogs matched\n";
   std::cout
       << "Doodle.HC selected red, drew a stroke and restored its settings\n";
+  RunDocMouseRelease();
 }
