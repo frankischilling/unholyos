@@ -236,7 +236,7 @@ static bool ATABlks(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt,bool write)
   const auto pos=uint64_t(blk)*BLK_SIZE;
   const auto bytes=size_t(cnt)*BLK_SIZE;
   if (write)
-    return BlkDevWriteBytes(*bd,buf,pos,bytes,nullptr,false);
+    return BlkDevWriteBytes(*bd,buf,pos,bytes,nullptr,true);
   return BlkDevReadBytes(*bd,buf,pos,bytes);
 }
 

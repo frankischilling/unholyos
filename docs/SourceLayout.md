@@ -2299,9 +2299,12 @@ on a disposable ATA image.
 `Kernel/BlkDev/DskATA.cpp` exposes the `U0` HolyC entry points
 `ATAReadBlks` and `ATAWriteBlks` used by the original partitioner. They
 address the registered device by absolute sector and share the native
-PIO, controller locking, and cache updates. The raw read counts
+PIO and controller locking. The raw read counts
 transferred sectors, and the raw write leaves `blkdev.write_cnt` to
-the higher-level writer, as in `DskATA.HC`. The adapters raise
+the higher-level writer, as in `DskATA.HC`. A successful raw write leaves
+existing `BlkRead` cache entries visible until the caller invalidates
+them. The native FAT metadata cache follows raw writes to keep the
+allocation state consistent. The adapters raise
 `'BlkDev'` on rejected transfers and preserve the native write policy.
 
 `Adam/ABlkDev/Mount.cpp` follows `Mount.HC::Mount2` and `Mount`.
@@ -2453,6 +2456,12 @@ Orphan repair clears each unreferenced FAT entry in both copies and
 keeps reserved and bad-cluster entries. This prevents an orphan link
 into a live file from freeing that file's chain, which can happen when
 `FAT32ChkDsk` in the reference calls `FAT32FreeClus`.
+
+The distribution also includes Terry A. Davis's unchanged `DskChk.HC`.
+`make test-disk-check-source` loads it in the guest and runs the existing
+disk-check probe on RedSea and FAT32. The probe checks detection and
+repair of unreferenced allocations, preservation of file data, and
+restoration of the current directory.
 
 `Adam/Opt/Utils/LineRep.cpp` follows `LineRep1`, `LineRep2`,
 `LineRep`, and `SizeRep` in Terry A. Davis's `LineRep.HC`.

@@ -149,6 +149,7 @@ static void PrintBootUsage(const char *program)
             << " --mount[-reference] qemu image.iso [capture-dir]\n"
             << " --ata-report[-reference] qemu image.iso [capture-dir]\n"
             << " --disk-check[-reference] qemu image.iso disk.img [capture-dir]\n"
+            << " --disk-check-source qemu image.iso disk.img [capture-dir]\n"
             << " --fat-sector-cache[-reference] qemu image.iso disk.img [capture-dir]\n"
             << "       " << program
             << " --host-module[-reference] qemu image.iso module.BIN [capture-dir]\n"

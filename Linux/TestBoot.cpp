@@ -1155,15 +1155,14 @@ int main(int argc, char **argv)
     }
   }
   if ((argc==5 || argc==6) &&
-      (std::string_view(argv[1])=="--fat32-cluster" ||
-       std::string_view(argv[1])=="--fat32-cluster-reference" ||
-       std::string_view(argv[1])=="--fat-sector-cache" ||
-       std::string_view(argv[1])=="--fat-sector-cache-reference" ||
-       std::string_view(argv[1])=="--disk-check" ||
-       std::string_view(argv[1])=="--disk-check-reference")) {
-    bool reference=std::string_view(argv[1]).ends_with("-reference");
-    bool sector_cache=std::string_view(argv[1]).starts_with("--fat-sector-cache");
-    bool disk_check=std::string_view(argv[1]).starts_with("--disk-check");
+      (mode=="--fat32-cluster" || mode=="--fat32-cluster-reference" ||
+       mode=="--fat-sector-cache" || mode=="--fat-sector-cache-reference" ||
+       mode=="--disk-check" || mode=="--disk-check-reference" ||
+       mode=="--disk-check-source")) {
+    bool reference=mode.ends_with("-reference");
+    bool sector_cache=mode.starts_with("--fat-sector-cache");
+    bool disk_check=mode.starts_with("--disk-check");
+    bool disk_check_source=mode=="--disk-check-source";
     std::span<const CTextProbe> probes=sector_cache
         ? std::span<const CTextProbe>(fat_sector_cache_probes)
         : disk_check ? std::span(&disk_check_probe,1)
@@ -1175,7 +1174,12 @@ int main(int argc, char **argv)
       fs::create_directories(dir);
       const auto original=sector_cache || disk_check
                               ? FileRead(argv[4]) : std::vector<uint8_t>{};
-      if (!reference)
+      if (disk_check_source) {
+        VerifyHostModuleMedia(argv[3], "Adam/ABlkDev/DskChk.HC", "DskChk.HC", "Adam/ABlkDev");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DskChkProbe.HC", "DskChkProbe.HC",
+                              "Linux/Fixtures");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DskChkSourceProbe.HC", "DskChkProbe.HC");
+      } else if (!reference)
         for (const auto &probe:probes)
           VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
                                 probe.source+1);

@@ -10,8 +10,9 @@ DVD_INSTALLER_HC := $(addprefix Adam/Opt/Boot/,BootDVD.HC BootDVDIns.HC DskISORe
 DISTRO_MEDIA += $(DVD_INSTALLER_HC)
 DISTRO_ARGS += $(foreach asset,$(DVD_INSTALLER_HC),--file-at $(asset) $(asset))
 DSK_PRT_HC := Adam/ABlkDev/DskPrt.HC
-DISTRO_MEDIA += $(DSK_PRT_HC)
-DISTRO_ARGS += --file-at $(DSK_PRT_HC) $(DSK_PRT_HC)
+DSK_CHK_HC := Adam/ABlkDev/DskChk.HC
+DISTRO_MEDIA += $(DSK_PRT_HC) $(DSK_CHK_HC)
+DISTRO_ARGS += --file-at $(DSK_PRT_HC) $(DSK_PRT_HC) --file-at $(DSK_CHK_HC) $(DSK_CHK_HC)
 include Apps/MakeApps.mk
 
 # Diagnostic media keep the two startup terminals for the task and heap probes.
@@ -45,6 +46,18 @@ $(DSK_PRT_SOURCE_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DSK
 test-dsk-prt-source: $(BOOT_TEST) $(DSK_PRT_SOURCE_ISO)
 	$(BOOT_TEST) --dsk-prt-source "$(QEMU)" $(DSK_PRT_SOURCE_ISO)
 test: test-dsk-prt-source
+
+DSK_CHK_SOURCE_ISO := $(BUILD)/disk-check-source-test.iso
+DSK_CHK_SOURCE_PROBE := Linux/Fixtures/DskChkSourceProbe.HC
+$(DSK_CHK_SOURCE_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DSK_CHK_HC) $(DISK_CHECK_PROBE) $(DSK_CHK_SOURCE_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
+		--file-at $(DSK_CHK_HC) $(DSK_CHK_HC) --file-at $(DISK_CHECK_PROBE) $(DISK_CHECK_PROBE) \
+		--file-at DskChkProbe.HC $(DSK_CHK_SOURCE_PROBE)
+
+.PHONY: test-disk-check-source
+test-disk-check-source: $(BOOT_TEST) $(DSK_CHK_SOURCE_ISO) $(FAT_WRITE_DISK)
+	$(BOOT_TEST) --disk-check-source "$(QEMU)" $(DSK_CHK_SOURCE_ISO) $(FAT_WRITE_DISK)
+test: test-disk-check-source
 
 HDD_PROBE := Linux/Fixtures/HDBootProbe.HC
 $(HDD_TEST_IMAGE): HDD_EXTRA_ARGS := --file-at HDBootProbe.HC $(HDD_PROBE)
