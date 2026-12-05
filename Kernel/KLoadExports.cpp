@@ -1,6 +1,7 @@
 #include "../Adam/AHash.hpp"
 #include "../Adam/AutoComplete/AutoComplete.hpp"
 #include "../Adam/DolDoc/DolDoc.hpp"
+#include "../Adam/God/GodBible.hpp"
 #include "../Adam/God/GodExt.hpp"
 #include "../Adam/Gr/Gr.hpp"
 #include "../Adam/Gr/GrExt.hpp"
@@ -9,6 +10,7 @@
 #include "../Adam/Menu.hpp"
 #include "../Adam/Opt/Boot/BootHDIns.hpp"
 #include "../Adam/Opt/Boot/BootMHDIns.hpp"
+#include "../Adam/Opt/Utils/Find.hpp"
 #include "../Compiler/CompilerA.hpp"
 #include "KExts.hpp"
 #include "KernelB.hpp"
@@ -27,6 +29,7 @@ extern uint64_t mp_cnt_initial, mp_cnt_lock;
 extern uint8_t COREAP_16BIT_INIT[], COREAP_16BIT_INIT_END[];
 extern uint8_t SYS_RAM_REBOOT[], SYS_RAM_REBOOT_END[];
 void SysSymImportsResolveCpp(const char *name, int64_t flags);
+uint64_t RandU32Cpp();
 void ACDictGenHC();
 char *DirFileCpp(const char *dirname, const char *name, const char *extension);
 char *FileNameAbsCpp(const char *name, uint64_t flags);
@@ -1706,19 +1709,29 @@ bool LoadKernel(CTask &task)
        reinterpret_cast<uintptr_t>(StrPrintJoin)},
       {"SysSymImportsResolveCpp",
        reinterpret_cast<uintptr_t>(SysSymImportsResolveCpp)},
+      {"AutoCompleteCpp", reinterpret_cast<uintptr_t>(AutoCompleteCpp)},
+      {"BibleLine2VerseCpp", reinterpret_cast<uintptr_t>(BibleLine2VerseCpp)},
       {"CdCpp", reinterpret_cast<uintptr_t>(CdCpp)},
+      {"ClipDelCpp", reinterpret_cast<uintptr_t>(ClipDelCpp)},
       {"DirCpp", reinterpret_cast<uintptr_t>(DirCpp)},
       {"DocTermNewCpp", reinterpret_cast<uintptr_t>(DocTermNewCpp)},
+      {"FindCpp", reinterpret_cast<uintptr_t>(FindCpp)},
       {"FsFileLookup", reinterpret_cast<uintptr_t>(FsFileLookup)},
       {"FsIsDir", reinterpret_cast<uintptr_t>(FsIsDir)},
       {"KbdTypeMaticCpp", reinterpret_cast<uintptr_t>(KbdTypeMaticCpp)},
+      {"KeyDevAddCpp", reinterpret_cast<uintptr_t>(KeyDevAddCpp)},
       {"MapFileLoad", reinterpret_cast<uintptr_t>(MapFileLoad)},
       {"PathDrive", reinterpret_cast<uintptr_t>(PathDrive)},
+      {"PutKeyCpp", reinterpret_cast<uintptr_t>(PutKeyCpp)},
+      {"RandU32Cpp", reinterpret_cast<uintptr_t>(RandU32Cpp)},
       {"SilentCpp", reinterpret_cast<uintptr_t>(SilentCpp)},
       {"TaskValidateCpp", reinterpret_cast<uintptr_t>(TaskValidateCpp)},
       {"TaskWaitCpp", reinterpret_cast<uintptr_t>(TaskWaitCpp)},
       {"TypeCpp", reinterpret_cast<uintptr_t>(TypeCpp)},
       {"UserCpp", reinterpret_cast<uintptr_t>(UserCpp)},
+      {"WinBorderCpp", reinterpret_cast<uintptr_t>(WinBorderCpp)},
+      {"WinMaxCpp", reinterpret_cast<uintptr_t>(WinMaxCpp)},
+      {"WinTileHorzCpp", reinterpret_cast<uintptr_t>(WinTileHorzCpp)},
       {"WinTileVertCpp", reinterpret_cast<uintptr_t>(WinTileVertCpp)},
       {"WinToTopCpp", reinterpret_cast<uintptr_t>(WinToTopCpp)},
       {"WinZBufUpdateCpp", reinterpret_cast<uintptr_t>(WinZBufUpdateCpp)},

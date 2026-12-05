@@ -158,7 +158,8 @@ public:
     for (const auto &name : graphics_declarations)
       Check(graphics_bound.contains(name) || adam_runtime.contains(name) || sources.contains(name),
             "A declaration from Adam/Gr/GrExt.HC is unbound");
-    Check(home_functions.size() == 2 && home_functions == home_exports,
+    Check(home_functions.size() == std::size(home_signatures) &&
+              home_functions == home_exports,
           "Adam startup hooks did not bind to their native exports");
     std::cout << "Verified Adam source functions " << sources.size()
               << ", owned code allocations " << used[0]
@@ -231,9 +232,22 @@ private:
   std::pair<uint64_t, uint64_t> compiler_payload{};
   std::map<std::string, uint64_t> home_functions, home_exports;
 
-  static bool HomeStartUpName(const std::string &name)
+  struct CHomeSignature
   {
-    return name == "UserStartUp" || name == "SrvStartUp";
+    std::string_view name;
+    uint32_t argc;
+    uint64_t return_size;
+    bool is_public;
+  };
+  static constexpr CHomeSignature home_signatures[]{
+      {"F",2,8,true},{"R",3,8,true},{"FD",2,8,true},{"RD",3,8,true},
+      {"TimeIns",0,0,false},{"MyPutKey",2,1,false},{"MyPutS",1,1,false},
+      {"UserStartUp",0,0,false},{"SrvStartUp",0,0,false}};
+
+  static const CHomeSignature *HomeSignature(std::string_view name)
+  {
+    const auto *signature=std::ranges::find(home_signatures,name,&CHomeSignature::name);
+    return signature==std::end(home_signatures) ? nullptr : signature;
   }
 
   CAdamAsmSource *AsmSource(std::string_view link)
@@ -986,12 +1000,14 @@ private:
                   "Unexpected Adam function relocation metadata");
             Members(fun[11], 0);
             const auto name = ReadGuestName(vm, fun[1]);
-            if (HomeStartUpName(name)) {
+            if (const auto *home=HomeSignature(name)) {
               Check((uint16_t(fun[10] >> 48) & FF__EXTERN) &&
-                        !fun[5] && !fun[11] && !fun[17] && fun[16] &&
-                        Read<1>(fun[16] + offsetof(CHashClass, size))[0] == 0 &&
+                        !fun[5] && bool(fun[11])==bool(home->argc) &&
+                        uint32_t(fun[17])==home->argc && fun[16] &&
+                        bool(fun[2]&HTF_PUBLIC)==home->is_public &&
+                        Read<1>(fun[16] + offsetof(CHashClass, size))[0]==home->return_size &&
                         home_functions.emplace(name, fun[19]).second,
-                    "Invalid typed HomeSys startup hook");
+                    ("Invalid Home function " + name).c_str());
             } else if (fun[3]) {
               const auto link = ReadGuestName(vm, fun[3]);
               if (link.find("/Adam/Gr/GrExt.HC,") != std::string::npos) {
@@ -1168,11 +1184,11 @@ private:
                         image->exports.emplace(name, symbol[8]).second,
                     ("Invalid Adam assembler label " + name).c_str());
             } else
-              Check(HomeStartUpName(name) && uint32_t(symbol[2]) ==
+              Check(HomeSignature(name) && uint32_t(symbol[2]) ==
                       (HTT_EXPORT_SYS_SYM | HTF_IMM) &&
                       Contains(compiler_payload,symbol[8],1) &&
                       home_exports.emplace(name, symbol[8]).second,
-                  "Invalid native HomeSys startup export");
+                  "Invalid native Home export");
           } else {
             if (!classes || (type != 1 && type != 0x200))
               throw std::runtime_error("Unexpected Adam namespace entry " +

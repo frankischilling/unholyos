@@ -1131,7 +1131,8 @@ static int TestUserTask(int argc, char **argv, std::string_view mode)
           mode == "--home-startup-root" ?
               "HomeSys T:/ 1 1 42 1 0\nHome hooks T:/ 123 42 /Adam/Opt\n" :
               "HomeSys T:/Home 1 1 42 1 0\nHome hooks T:/Home 123 42 /Adam/Opt\n";
-      if (output.find(expected) == std::string::npos) {
+      if (output.find(expected) == std::string::npos ||
+          output.find("Home native fallbacks 0 0\n") == std::string::npos) {
         std::this_thread::sleep_for(150ms);
         std::smatch match;
         if (std::regex_search(output, match, std::regex(R"(text base (0x[0-9a-f]+))"))) {

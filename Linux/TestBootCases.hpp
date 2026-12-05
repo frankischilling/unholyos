@@ -307,6 +307,8 @@ static void VerifyAtapiRetry(CCharacterGraphicsTest &test, const Bytes &disc,
   std::cout << "Recovered an ATAPI read error and verified the DVD sector\n";
 }
 
+#include "TestHomeDefaultTools.hpp"
+
 static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const fs::path &dir, bool hard_drive, bool reference,
                           std::string_view mode, const char *cpus="1")
@@ -315,6 +317,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--raindrops")
       VerifyHostModuleMedia(media, "Demo/Games/RainDrops.HC", "RainDrops.HC",
                             "Demo/Games");
+    if (mode == "--home-default-tools")
+      VerifyHostModuleMedia(media,"Linux/Fixtures/HomeDefaultToolsProbe.HC",
+                            "HomeDefaultToolsProbe.HC");
     if (mode == "--pan-text")
       VerifyHostModuleMedia(media,"Demo/Graphics/PanText.HC","PanText.HC",
                             "Demo/Graphics");
@@ -418,6 +423,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
             "Invalid distribution graphics text layer");
       test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
+    }
+    if (mode.starts_with("--home-default-tools")) {
+      VerifyHomeDefaultTools(test);
+      vm.Quit();
+      return 0;
     }
     if (!optical_fault.empty()) {
       VerifyAtapiRetry(test, disc, dictionary, first, fault_block);

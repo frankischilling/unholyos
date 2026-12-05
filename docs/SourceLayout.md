@@ -1894,6 +1894,13 @@ the Home directory and also checks the drive root for regular and
 compressed source. `HomeLocalize.cpp` supplies the default keyboard
 repeat rate, time offset and mouse scales. `HomeSys.cpp` publishes the
 native defaults in Adam's symbol table when there is no `HomeSys` source.
+The loaded compiler also supplies `HomeWrappers.cpp` and `HomeKeyPlugIns.cpp`
+when their respective source files are absent. The assembly adapters use
+the HolyC calling convention. The search wrappers retain the `/*` and `*`
+masks, argument defaults, and public declarations from `HomeWrappers.HC`.
+`HomeKeyPlugIns.HC::MyPutKey` is registered at `0x20000000`, ahead of the
+input filter and editor, and advertises its shortcuts to `KeyMap`. The native
+key description points to the assembly entry for `MyPutKey`.
 Adam normally ends startup in `/Adam`. A child's task-local definition
 can override the inherited hook. `TaskInit` takes the initial window bounds
 from `text.cols` and `text.rows` once graphics is initialized.

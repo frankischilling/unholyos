@@ -30,6 +30,8 @@ U0 HomeSysProbe(U8 *directory="T:/")
   "\nHomeSys %s %d %d %d %d %d\n",directory,hs_user_count,hs_srv_count,
         result,task && DocPut(task),hs_inherited;
   "Home hooks %s %d %d %s\n",hs_boot_directory,hs_boot_order,HSWrapper(40),hs_wrapper_cwd;
+  "Home native fallbacks %d %d\n",HashFind("F",Fs->hash_table,HTT_FUN)!=NULL,
+      keydev.put_key_head.next->priority==0x20000000;
   Raw(was_raw);
 }
 

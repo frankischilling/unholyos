@@ -17,20 +17,30 @@ DISTRO_ARGS += --file-at $(DSK_PRT_HC) "$(ADAM_STARTUP_ROOT)$(DSK_PRT_HC)" \
 include Apps/MakeApps.mk
 include Linux/MakeOriginalStartup.mk
 
-# Diagnostic media keep the two startup terminals for the task and heap probes.
-$(ISO) $(HDD_IMAGE): $(AC_STANDBY)
-$(ISO) $(HDD_IMAGE): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
+HOME_DEFAULT_TOOLS_ISO := $(BUILD)/home-default-tools.iso
+HOME_DEFAULT_TOOLS_PROBE := Linux/Fixtures/HomeDefaultToolsProbe.HC
+$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO): $(AC_STANDBY)
+$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
 
-$(ISO): $(KERNEL) $(NATIVE_MAP_FILES)
-$(ISO): private BOOT_KERNEL := $(KERNEL)
-$(ISO): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
+$(ISO) $(HOME_DEFAULT_TOOLS_ISO): $(KERNEL) $(NATIVE_MAP_FILES)
+$(ISO) $(HOME_DEFAULT_TOOLS_ISO): private BOOT_KERNEL := $(KERNEL)
+$(ISO) $(HOME_DEFAULT_TOOLS_ISO): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
+$(HOME_DEFAULT_TOOLS_ISO): $(HOME_DEFAULT_TOOLS_PROBE)
+$(HOME_DEFAULT_TOOLS_ISO): private BOOT_FIXTURE_ARGS := --file $(HOME_DEFAULT_TOOLS_PROBE)
+
+# Diagnostic media keep the two startup terminals for the task and heap probes.
 $(TEST_ISO): $(TEST_KERNEL) $(TEST_NATIVE_MAP_FILES) Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/DVDInstallerProbe.HC
 $(TEST_ISO): private BOOT_KERNEL := $(TEST_KERNEL)
 $(TEST_ISO): private BOOT_MAP_ARGS := $(TEST_NATIVE_MAP_ARGS)
 $(TEST_ISO): private BOOT_FIXTURE_ARGS := --file-at Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/ScreenProbe.HC \
 	--file-at Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/FileMgrProbe.HC --file Linux/Fixtures/DVDInstallerProbe.HC
-$(ISO) $(TEST_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk
+$(ISO) $(TEST_ISO) $(HOME_DEFAULT_TOOLS_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk
 	$(ISO_TOOL) $(LOADER) $(BOOT_KERNEL) $@ $(DISTRO_ARGS) $(BOOT_MAP_ARGS) $(BOOT_FIXTURE_ARGS) --dir Tmp/ScrnShots
+
+.PHONY: test-home-default-tools
+test-home-default-tools: $(HOME_DEFAULT_TOOLS_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --home-default-tools "$(QEMU)" $(HOME_DEFAULT_TOOLS_ISO) $(BUILD)/home-default-tools
+test: test-home-default-tools
 
 .PHONY: test-dvd-installer-source
 test-dvd-installer-source: $(TEST_ISO) $(BOOT_TEST)
