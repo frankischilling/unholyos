@@ -255,7 +255,8 @@ bool DocInsEntry(CDoc &doc, CDocEntryBase &entry)
   DocEntryInsert(entry, *position);
   doc.cur_entry = position;
   doc.cur_col = position->min_col;
-  DocRemSoftNewLines(doc,position);
+  if (position != &doc.head)
+    DocRemSoftNewLines(doc,position);
   return true;
 }
 

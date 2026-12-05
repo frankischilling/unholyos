@@ -2,6 +2,7 @@
 #include "../DolDoc/DolDoc.hpp"
 
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
+extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void CtrlAltBHC();
 
 bool BibleInit()
@@ -26,10 +27,19 @@ static bool BibleDigit(char ch)
   return '0' <= ch && ch <= '9';
 }
 
-extern "C" char *BibleLine2VerseCpp(int64_t line, int64_t separate_ch)
+static CDoc *BibleReadLine(int64_t line, const char *filename = BIBLE_FILENAME)
+{
+  auto *doc = DocReadCpp(filename, DOCF_PLAIN_TEXT | DOCF_NO_CURSOR);
+  if (doc)
+    DocGoToLineCpp(doc, line);
+  return doc;
+}
+
+static int64_t BibleBookAtLine(int64_t line, int64_t &last_start)
 {
   const auto cnt = DefineCntCpp("ST_BIBLE_BOOKS");
-  int64_t i = 0, start = 0, last_start = 0;
+  int64_t i = 0, start = 0;
+  last_start = 0;
   auto *ptr = DefineSubCpp(0, "ST_BIBLE_BOOK_LINES");
   while (i <= cnt && ptr && *ptr) {
     last_start = start;
@@ -39,13 +49,12 @@ extern "C" char *BibleLine2VerseCpp(int64_t line, int64_t separate_ch)
     i++;
     ptr += StrLen(ptr) + 1;
   }
-  if (--i < 0 || i >= cnt)
-    return nullptr;
+  return --i < cnt ? i : -1;
+}
 
-  auto *doc = DocReadCpp(BIBLE_FILENAME, DOCF_PLAIN_TEXT | DOCF_NO_CURSOR);
-  if (!doc)
-    return nullptr;
-  DocGoToLineCpp(doc, line);
+static char *BibleLine2Verse(CDoc *doc, int64_t i, int64_t last_start,
+                            int64_t separate_ch)
+{
   auto *entry = doc->cur_entry;
   while (entry != &doc->head &&
          (entry->Type() != DOCT_TEXT || !entry->tag || !*entry->tag))
@@ -86,6 +95,7 @@ extern "C" char *BibleLine2VerseCpp(int64_t line, int64_t separate_ch)
 
   char *res = nullptr;
   if (first) {
+    const char saved = *end;
     *end = 0;
     const uint64_t args[]{
         uint64_t(i), reinterpret_cast<uintptr_t>("ST_BIBLE_BOOKS"),
@@ -95,11 +105,25 @@ extern "C" char *BibleLine2VerseCpp(int64_t line, int64_t separate_ch)
       res = MStrPrintCpp("%Z%%20%s", 3, escaped);
     } else
       res = MStrPrintCpp("%Z%c%s", 4, args);
+    *end = saved;
   } else if (book_only) {
     const uint64_t args[]{uint64_t(i),
                           reinterpret_cast<uintptr_t>("ST_BIBLE_BOOKS")};
     res = MStrPrintCpp("%Z", 2, args);
   }
+  return res;
+}
+
+extern "C" char *BibleLine2VerseCpp(int64_t line, int64_t separate_ch)
+{
+  int64_t last_start;
+  const auto i = BibleBookAtLine(line, last_start);
+  if (i < 0)
+    return nullptr;
+  auto *doc = BibleReadLine(line);
+  if (!doc)
+    return nullptr;
+  auto *res = BibleLine2Verse(doc, i, last_start, separate_ch);
   DocDelCpp(doc);
   return res;
 }
@@ -118,15 +142,32 @@ static void BiblePutLines(CDoc *doc_out, CDoc *doc_in, int64_t lines)
   }
 }
 
+void BiblePrintPassage(int64_t start, int64_t lines)
+{
+  int64_t last_start;
+  const auto book = BibleBookAtLine(start, last_start);
+  auto *doc = book >= 0 ? BibleReadLine(start) : nullptr;
+  auto *verse = doc ? BibleLine2Verse(doc, book, last_start, ' ') : nullptr;
+  const uint64_t arg = reinterpret_cast<uintptr_t>(verse);
+  PrintCpp("%s\n\n", 1, &arg);
+  Free(verse);
+  auto *out = DocPut();
+  if (out && FileFindCpp(BIBLE_FILENAME, nullptr, 0)) {
+    if (!doc)
+      doc = BibleReadLine(start);
+    if (doc)
+      BiblePutLines(out, doc, lines);
+  }
+  DocDelCpp(doc);
+}
+
 extern "C" void BookLinesCpp(CDoc *doc_out, int64_t start, int64_t lines,
                              const char *book_filename)
 {
   if (!doc_out)
     doc_out = DocPut();
   if (doc_out && FileFindCpp(book_filename, nullptr, 0))
-    if (auto *doc_in =
-            DocReadCpp(book_filename, DOCF_PLAIN_TEXT | DOCF_NO_CURSOR)) {
-      DocGoToLineCpp(doc_in, start);
+    if (auto *doc_in = BibleReadLine(start, book_filename)) {
       BiblePutLines(doc_out, doc_in, lines);
       DocDelCpp(doc_in);
     }

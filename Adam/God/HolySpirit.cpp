@@ -188,10 +188,5 @@ extern "C" void GodBiblePassageCpp(int64_t num_lines)
   int64_t start;
   // A zero divisor faults in the reference compiler's signed remainder.
   asm volatile("cqto; idivq %2" : "+a"(value), "=&d"(start) : "r"(range) : "cc");
-  start++;
-  auto *verse = BibleLine2VerseCpp(start, ' ');
-  const uint64_t arg = reinterpret_cast<uintptr_t>(verse);
-  PrintCpp("%s\n\n", 1, &arg);
-  Free(verse);
-  BookLinesCpp(nullptr, start, num_lines, BIBLE_FILENAME);
+  BiblePrintPassage(start + 1, num_lines);
 }

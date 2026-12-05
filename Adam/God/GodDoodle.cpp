@@ -39,24 +39,34 @@ static void GodDoodleSmooth(int64_t num)
   if (!dc)
     return;
   const auto c_old = out->color;
-  for (int64_t y = 0; y < out->height; y++)
-    for (int64_t x = 0; x < out->width; x++) {
-      int64_t histogram[16]{};
-      for (int64_t y1 = y - num; y1 <= y + num; y1++)
-        for (int64_t x1 = x - num; x1 <= x + num; x1++) {
-          const auto c = GrPeekCpp(dc, x1, y1);
-          if (0 <= c && c <= 15)
-            histogram[c]++;
+  const auto width = int64_t(out->width), height = int64_t(out->height);
+  for (int64_t y = 0; y < height; y++) {
+    int histogram[16]{};
+    const auto top = y > num ? y - num : 0;
+    const auto bottom = y + num < height ? y + num : height - 1;
+    auto add_column = [&](int64_t col, int delta) {
+      if (0 <= col && col < width)
+        for (int64_t row = top; row <= bottom; row++) {
+          const auto c = dc->body[row * dc->width_internal + col];
+          if (c < 16)
+            histogram[c] += delta;
         }
-      int64_t best = BLACK, best_cnt = -1;
-      for (int64_t i = 0; i < 16; i++)
-        if (histogram[i] > best_cnt) {
+    };
+    // DCExt gives this pass its own source bitmap. Adjacent pixels share
+    // every column of the histogram except the two at the edges.
+    for (int64_t i = 0; i < num; i++)
+      add_column(i, 1);
+    for (int64_t x = 0; x < width; x++) {
+      add_column(x + num, 1);
+      uint8_t best = BLACK;
+      for (uint8_t i = 1; i < 16; i++)
+        if (histogram[i] > histogram[best])
           best = i;
-          best_cnt = histogram[i];
-        }
-      out->color = {{uint8_t(best), 0}, {}};
+      out->color = {{best, 0}, {}};
       GrPlotCpp(out, x, y);
+      add_column(x - num, -1);
     }
+  }
   out->color = c_old;
   DCDelCpp(dc);
 }

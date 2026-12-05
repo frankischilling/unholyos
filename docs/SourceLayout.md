@@ -1401,6 +1401,9 @@ button therefore leaves its state storage in place.
 original 15-column scrolling field beside the task address. The bottom
 border uses the editing-status callbacks from `Adam/DolDoc/DocEd.HC`.
 The editor uses a 16-column title and the original line and column fields.
+`DocEd` lets `Refresh(2, TRUE)` request full refreshes for entry into the
+editor. Subsequent frames follow the document refresh cadence, as in
+`Adam/DolDoc/DocEd.HC` and `Adam/WinMgr.HC::Refresh`.
 `DocTerm.asm` and `DocEd.asm` adapt those entry points to the HolyC ABI.
 `DocRecalc.cpp` uses the reference `SCX` width for layout and advances
 the displayed glyphs and pixel shift at eight characters per second.
@@ -3414,7 +3417,9 @@ both phrases twice in a DolDoc song entry.
 `Adam/God/GodDoodle.cpp` follows Terry A. Davis's `GodDoodle.HC`.
 It keeps the separate drawing FIFO, the original order of bit reads
 for shapes, palette colors, and the neighborhood filter's preference
-for the lower color index on a tie. `GodDoodleSprite` returns a native
+for the lower color index on a tie. `GodDoodleSmooth` updates the histogram
+as it moves across the snapshot, subtracting the departing column and
+adding the arriving one. `GodDoodleSprite` returns a native
 bitmap sprite, and `GodDoodle` inserts it into the current DolDoc.
 Shift-F6 runs it with the document unlocked so the desktop can draw
 the canvas. The drawing callback and exception handler use HolyC
@@ -3427,7 +3432,9 @@ scan on continuation lines. `BookLines` and `BibleVerse` copy text and
 line breaks into a DolDoc. `BibleDoc` builds book and chapter trees,
 and Ctrl-Alt-B opens them through the in-memory DolDoc editor.
 Shift-F7 seeds the FIFO from the input timestamp and calls
-`GodBiblePassage` in `HolySpirit.cpp`. The standard DVD packages the
+`GodBiblePassage` in `HolySpirit.cpp`. Heading lookup and line copying
+share one decoded document. The separate `BibleLine2Verse` and `BookLines`
+entry points still read the file when called. The standard DVD packages the
 pinned `Misc/Bible.TXT` as `Misc/Bible.TXT.Z`.
 
 ## Speaker sound effects

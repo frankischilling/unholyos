@@ -153,7 +153,6 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   if (dof_flags & DOF_SIZE_MIN)
     doc->flags |= DOCF_SIZE_MIN;
   DocRecalc(*doc);
-  doc->flags |= DOCF_DO_FULL_REFRESH;
   DocUnlock(*doc);
   WinZBufUpdateCpp();
   if (!(dof_flags & DOF_DONT_WINMGR_SYNC)) {
