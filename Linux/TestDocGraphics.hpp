@@ -377,6 +377,69 @@ inline void CCharacterGraphicsTest::RunDocMouseRelease()
   std::cout << "Document mouse releases matched focus, keys, and outlines\n";
 }
 
+inline void CCharacterGraphicsTest::RunDocPendingRelease()
+{
+  vm.ResetDeadline(100s);
+  cmd("AutoComplete(0);");
+  if (reference)
+    upload("Linux/Fixtures/DocPendingReleaseProbe.HC", true);
+  else
+    cmd(R"(ExeFile2("::/DocPendingReleaseProbe.HC");0;)");
+  cmd("SwapProbeAddresses;");
+  const auto mouse = addresses("PMS ", {16, 1, 1});
+  const auto observed = addresses("PSW ", {16, 8, 8});
+  const auto fields = addresses("PDE ");
+  cmd("SwapProbeStart;0;");
+
+  uint64_t task = 0;
+  wait([&](const Cells &) {
+    task = ReadPhysical<1>(vm, observed[2])[0];
+    return in_memory(task, sizeof(CTask));
+  }, "The pending release probe window did not start");
+  const auto entry = ReadPhysical<1>(vm, fields[0])[0];
+  Check(in_memory(entry, sizeof(CDocEntryBase)), "Invalid pending release document entry");
+  const auto stage = [&] { return ReadPhysical<1>(vm, observed[1])[0]; };
+  const auto counts = [&] { return ReadPhysical<2>(vm, observed[0]); };
+
+  for (const char *mode : {"l", "r", "d"}) {
+    const bool right = *mode == 'r', deleted = *mode == 'd';
+    auto expected = counts();
+    if (!deleted)
+      ++expected[right];
+    move_pointer(44, 52, mouse, 0);
+    key(mode);
+    wait([&](const Cells &) { return stage() == 1; },
+         "The pending release probe did not start watching the button");
+    pointer_button(true, mouse, right);
+    pointer_button(false, mouse, right);
+    wait([&](const Cells &) { return stage() >= 2; },
+         "The pending release probe did not replace the display document");
+    Check(stage() == 2, "The document changed after the click had resolved");
+    wait([&](const Cells &) {
+      return !ReadPhysical<1>(vm, fields[right ? 2 : 1])[0] && counts() == expected;
+    }, deleted ? "A deleted document received a pending click"
+               : "The pending click did not use the original document");
+
+    if (deleted) {
+      std::this_thread::sleep_for(150ms);
+      Check(counts() == expected, "The task queued an action for a deleted document");
+    } else {
+      Check(!(ReadPhysical<1>(vm, entry +
+             offsetof(CDocEntryBase, de_flags))[0] & DOCEF_SOLID_BORDER),
+            "Release left the original entry outlined after the document changed");
+      key("b");
+      wait([&](const Cells &) { return stage() == 0; },
+           "The pending release probe did not restore the original document");
+    }
+  }
+  key("q");
+  wait([&](const Cells &cells) {
+    return visible(cells).find("Plain replacement") == std::string::npos &&
+           visible(cells).find("T:/Demo/Graphics>") != std::string::npos;
+  }, "The pending release probe did not return to the terminal");
+  std::cout << "Pending clicks used the live original document and skipped a deleted one\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocGraphics()
 {
   cmd("WinMax;I64 dgr=-999,dgmat[16];0;");
@@ -544,5 +607,6 @@ inline void CCharacterGraphicsTest::RunDocGraphics()
   std::cout << "Palette, lighting, transform and dither dialogs matched\n";
   std::cout
       << "Doodle.HC selected red, drew a stroke and restored its settings\n";
+  RunDocPendingRelease();
   RunDocMouseRelease();
 }

@@ -315,6 +315,7 @@ extern "C" uint64_t sys_ctrl_alt_flags;
 extern "C" void BreakCpp();
 CTask *BreakFocusUser(CTask *next);
 bool WinMgrInit();
+void WinDocReleaseForget(CDoc *doc,CTask *mem_task);
 bool WallPaperInit();
 extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf);
 bool WinInit();

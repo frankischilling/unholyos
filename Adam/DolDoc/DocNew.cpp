@@ -10,13 +10,16 @@ bool DocCanLock(const CDoc &doc)
          __atomic_load_n(&doc.owning_task, __ATOMIC_ACQUIRE) == CurrentTask();
 }
 
-bool DocLock(CDoc &doc)
+static bool DocLock(CDoc &doc,bool wait)
 {
   auto *task = CurrentTask();
   if (__atomic_load_n(&doc.owning_task, __ATOMIC_ACQUIRE) == task)
     return false;
-  while (__atomic_fetch_or(&doc.locked_flags, 1, __ATOMIC_ACQUIRE) & 1)
+  while (__atomic_fetch_or(&doc.locked_flags, 1, __ATOMIC_ACQUIRE) & 1) {
+    if (!wait)
+      return false;
     _YIELD();
+  }
   constexpr uint32_t break_locked = 1 << 10;
   bool was_locked =
       __atomic_fetch_or(&task->task_flags, break_locked, __ATOMIC_RELAXED) &
@@ -27,6 +30,16 @@ bool DocLock(CDoc &doc)
     doc.flags |= DOCF_BREAK_UNLOCKED;
   __atomic_store_n(&doc.owning_task, task, __ATOMIC_RELEASE);
   return true;
+}
+
+bool DocLock(CDoc &doc)
+{
+  return DocLock(doc,true);
+}
+
+bool DocTryLock(CDoc &doc)
+{
+  return DocLock(doc,false);
 }
 
 bool DocUnlock(CDoc &doc)
@@ -347,7 +360,8 @@ extern "C" void DocDelCpp(CDoc *doc)
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return;
   DocLock(*doc);
-  doc->doc_signature = 0;
+  __atomic_store_n(&doc->doc_signature,0,__ATOMIC_RELEASE);
+  WinDocReleaseForget(doc,nullptr);
   DocRst(*doc, true);
   Free(doc->find_replace);
   Free(doc->dollar_buf);

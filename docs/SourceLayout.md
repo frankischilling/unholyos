@@ -290,8 +290,9 @@ check the table and target before tail-jumping. An unbound call raises
 `LoadCompilerImports` in `Kernel/KLoad.cpp` accepts only unique,
 module-owned relative exports within the payload. It validates the
 full aligned status word and its initial zero value, along with all
-16 targets, before `KExts.cpp` publishes a complete table once under
-`CMemLock`. An unresolved or already-started module is rejected.
+16 targets, before `KExts.cpp` allocates the table in Adam's heap and
+publishes it once under `CMemLock`. This keeps the table out of the
+low-memory kernel BSS. An unresolved or already-started module is rejected.
 The private `ExePutS` and `ExeFile` exports use the actual native
 bodies returning `CExeResult`, whose size is 24 bytes with fields at
 offsets 0, 8, and 16. The assembly dispatch preserves the hidden
@@ -1392,11 +1393,13 @@ raises the window under the pointer and uses its current document entry,
 following `Adam/WinMgr.HC::WinMgrTask`. After the mouse queue resolves the
 release, a single click can send Space or Enter to that entry and a double
 click sends Escape or Shift-Escape. A normal left release clears the
-selected entry's solid outline. When a task replaces its display document
-during this wait, UnholyOS drops the single-click action to avoid accessing
-the old document after it may have been freed. The graphics test replays releases
-with both buttons across two documents and checks their focus, cursor, key
-events, and outlines.
+selected entry's solid outline. A pending single click keeps the document
+that was visible at release when the task switches to another document.
+`Adam/DolDoc/DocNew.HC::DocDel` invalidates the document before freeing it.
+The native window manager also clears its saved pointer when the document
+or its owning heap is freed. The graphics test checks focus, cursor, key
+events, and outlines across two documents. It also replaces or deletes
+the original document while a click is pending.
 
 `Adam/Ctrls/CtrlsA.cpp` follows the reference `CCtrl` queue, its
 coordinate updates, and the horizontal and vertical scrollbar
@@ -4927,7 +4930,8 @@ and its HolyC entry adapters, form the separate TOSB module.
 `Kernel/Kernel.ld` keeps the kernel file below the reference DVD loader
 at `0x96600`. The kernel clears its BSS after `BootDVD.HC` transfers
 control to `CORE0_16BIT_INIT`, so the BSS can use the former loader
-area. The host linker discards unreferenced function and data sections.
+area. The host linker discards unreferenced function and data sections
+and groups BSS inputs by alignment to reduce padding.
 The linker bounds the BSS below the temporary boot stack at
 `0x96E00` through `0x96FFF`. Separating Adam remains structural work.
 The reference initializes the compiler with late DolDoc imports from
