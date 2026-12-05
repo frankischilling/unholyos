@@ -363,7 +363,8 @@ SND_FILE_PROBE := Linux/Fixtures/SndFileProbe.HC
 SND_WAVE_TEST_ISO := $(BUILD)/snd-wave-test.iso
 DOC_TO_TXT_PROBE := Linux/Fixtures/DocToTXTProbe.HC
 DOC_TO_TXT_TEST_ISO := $(BUILD)/doc-to-txt-test.iso
-DOC_PLAIN_TOGGLE_PROBES := $(addprefix Linux/Fixtures/,DocPlainToggleProbe.HC DocFormatKeyProbe.HC DocLineTreeKeyProbe.HC DocPaginationProbe.HC DocWindowKeyProbe.HC)
+DOC_PLAIN_TOGGLE_PROBES := $(addprefix Linux/Fixtures/,DocPlainToggleProbe.HC DocFormatKeyProbe.HC \
+	DocLineTreeKeyProbe.HC DocPaginationProbe.HC DocWindowKeyProbe.HC DocDeleteKeyProbe.HC)
 DOC_PLAIN_TOGGLE_TEST_ISO := $(BUILD)/doc-plain-toggle-test.iso
 DOC_RUN_KEY_PROBE := Linux/Fixtures/DocRunKeyProbe.HC
 DOC_SAVE_KEY_PROBE := Linux/Fixtures/DocSaveKeyProbe.HC
