@@ -2651,6 +2651,16 @@ compares the first eight bytes of the record as a signed integer.
 Direct assignment to an ordinary class still raises the invalid lvalue
 error.
 
+`PrsFun` and `PrsFunCall` keep the declared return class in the function
+record and use its raw type for code generation. `PrsType` keeps that
+class on function pointers as well. This follows `Compiler/PrsStmt.HC`,
+`Compiler/PrsExp.HC`, and `Compiler/OptPass789A.HC`. In
+`Adam/Opt/Utils/Merge.HC`, `MGFind` declares a bare `CDirEntry` return and
+passes the entry address back in `RAX`. Returning a class expression
+reads the same machine word as a class expression in other contexts.
+A direct call to an `I16i`-backed class function can still observe the
+full integer returned in `RAX`.
+
 `PrsMemberMeta` in `Compiler/PrsVar.cpp` follows the class-member branch
 of `PrsVarLst` in `Compiler/PrsVar.HC`. A declaration can attach named
 strings and evaluated expressions to each member, including `format`

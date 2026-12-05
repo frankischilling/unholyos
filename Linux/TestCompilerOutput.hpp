@@ -178,6 +178,13 @@ constexpr CTextProbe class_records_probes[]{
     {"button-controls", "/ButtonControlsProbe.HC", "", "Button controls ",
      "Button controls done", "Button controls FF\nButton controls done\n"}};
 
+constexpr CTextProbe class_return_probes[]{
+    {"class-returns", "/ClassReturnProbe.HC", "", "Class returns ", "DONE",
+     "Class returns 3F DONE\n", {}, true, "B:/ClassReturnProbe.HC"},
+    {"class-return-module", "/ClassReturnModuleProbe.HC", "", "Class return compile ", "DONE",
+     "Class return compile 0\nClass return module 3F DONE\n", {}, true,
+     "B:/ClassReturnModuleProbe.HC"}};
+
 constexpr CTextProbe memory_dump_probes[]{
     {"memory-dump", "/MemoryDumpProbe.HC", "", "Memory dump probe ",
      "Memory dump probe ", "Memory dump probe F\n", {}, true}};

@@ -945,8 +945,7 @@ static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
                    const CPrsDecl &decl)
 {
   auto *fun = PrsFunNew();
-  if (!fun || ClassRawType(type) == RT_AGGREGATE) {
-    Free(fun);
+  if (!fun) {
     Free(name);
     return false;
   }
@@ -1003,7 +1002,7 @@ static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
           uint64_t(cc.lex_include_stk->line_num) <= UINT32_MAX)
         coc.max_line = cc.lex_include_stk->line_num;
     }
-    machine = COCCompile(coc, NO_IC, ClassRawType(type), fun, aot, &size);
+    machine = COCCompile(coc, NO_IC, ClassValueType(type), fun, aot, &size);
   }
   cc.htc.local_var_lst = old_local;
   cc.htc.fun = old_fun;

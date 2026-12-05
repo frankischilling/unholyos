@@ -114,7 +114,7 @@ bool PrsType(CCmpCtrl &cc, CHashClass *&base, CPrsDeclarator &decl,
   decl.cls = cls;
   if (!stars)
     return true;
-  if (cc.token != ')' || Lex(cc) != '(' || ClassRawType(*cls) == RT_AGGREGATE)
+  if (cc.token != ')' || Lex(cc) != '(')
     return false;
 
   decl.fun_ptr = PrsFunPtrNew(*cls, stars, flags);
