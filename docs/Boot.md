@@ -944,10 +944,20 @@ The two- and four-CPU runs also execute Terry A. Davis's unmodified
 to be counted. The unlocked count varies with scheduling. The demo's
 SHA-256 is `02b3029b9a9b0084877f8d241364f0b9826eb9236dd81fa316d897acdb2e27b7`.
 
+`MultiProcIPIProbe.HC` checks fixed interrupt broadcasts from core 0
+and from a secondary core. It replaces the NMI handler temporarily to
+count NMI delivery, restores it, then checks that `MPHalt` drops the CPU
+count to one and stops secondary tasks that have interrupts disabled.
+The expected mask is `MP IPI checks 1F`. The reboot test runs the
+`Reboot` command and Ctrl-Alt-Delete with both one and four vCPUs, and
+checks that each reset returns to the terminal.
+
 ```sh
-make -j4 test-multiproc
+make -j4 test-multiproc test-reboot
 build/Linux/TestBoot --multiproc-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO 4 build/multiproc-reference
+build/Linux/TestBoot --reboot-smp-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/reboot-smp-reference
 ```
 
 Both guests use QEMU 8.2.2 with `pc`, `qemu64`, 512 MiB, and the

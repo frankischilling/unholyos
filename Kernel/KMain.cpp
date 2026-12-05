@@ -117,7 +117,10 @@ static void TimersInit()
 
 extern "C" [[noreturn]] void RebootCpp()
 {
-  asm volatile("cli; movw $0,0x472" : : : "memory");
+  asm volatile("cli" : : : "memory");
+  if (__atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE)>1)
+    MPHalt();
+  asm volatile("movw $0,0x472" : : : "memory");
   OutU8(0x70, 0x8F);
   OutU8(0x71, 0);
   OutU8(0x70, 0);

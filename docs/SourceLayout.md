@@ -772,8 +772,11 @@ The generated epilogue uses `IRETQ` and drops the CPU error word when present,
 as in `Compiler/OptPass789A.HC`. The handler saves the SysV caller-saved
 registers used by native calls, alongside HolyC's RBX and any registers
 allocated to locals. `IntEntryGet` and `IntEntrySet` follow `Kernel/KInts.HC`.
-`MPInt` follows `Kernel/MultiProc.HC`. The multicore test runs Terry A. Davis's
-unchanged `Demo/MultiCore/Interrupts.HC` and reads the note after each handler.
+`MPInt`, `MPIntAll`, `MPNMInt`, and `MPHalt` follow `Kernel/MultiProc.HC`.
+The multicore test runs Terry A. Davis's unchanged
+`Demo/MultiCore/Interrupts.HC` and reads the note after each handler.
+The broadcast probe counts delivery on every other core and checks that
+the sender keeps its interrupt-enable flag.
 
 `Spawn` and the task exit path in `Kernel/KTask.cpp` follow
 `Kernel/KTask.HC`. A new task starts with its HolyC data argument above
@@ -2991,8 +2994,9 @@ disables interrupts, clears the BIOS reset flag and the CMOS shutdown
 code, and requests a hardware reset through port `0x92`. Shift-Delete
 with Ctrl and Alt held follows the regular keyboard path. Ctrl-Alt-Delete
 sets the scheduler flag, which core 0 consumes before focus, kill, or
-break. The kernel currently starts only core 0. Halting other cores
-through the reference's `MPHalt` path still needs multiprocessor support.
+break. Both reboot paths call `MPHalt` before asserting the hardware reset
+when other cores are active. `MPHalt` sets `mp_cnt` to one and sends an NMI
+to the other cores, where the existing NMI handler enters `SysHlt`.
 `CtrlAltT` calls `User` for Ctrl-Alt-T and Ctrl-Alt-Escape once
 document startup is ready. Its wait can yield from the window manager.
 `Adam/Training.cpp` lists the Delete, Escape, and Tab aliases before

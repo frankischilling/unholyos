@@ -280,8 +280,10 @@ int main(int argc, char **argv)
   if (const auto desktop = StockDesktopMode(mode); desktop != CDesktopTest::None)
     return TestStockDesktop(argc, argv, mode.ends_with("-reference"), desktop);
   if ((argc == 4 || argc == 5) &&
-      (mode == "--reboot" || mode == "--reboot-reference")) {
+      (mode == "--reboot" || mode == "--reboot-reference" ||
+       mode == "--reboot-smp" || mode == "--reboot-smp-reference")) {
     const bool reference = mode.ends_with("-reference");
+    const char *cpus = mode.starts_with("--reboot-smp") ? "4" : "1";
     char path[] = "/tmp/unholyos-reboot-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
       return 1;
@@ -290,7 +292,8 @@ int main(int argc, char **argv)
       fs::create_directories(dir);
       std::ofstream resets(dir / "reset-events.jsonl");
       Check(resets.good(), "Cannot open the QEMU reset log");
-      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference, true);
+      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
+                  reference, true, {}, cpus);
       vm.Connect();
       const auto serial = dir / "serial.log";
       size_t offset = 0;
@@ -312,7 +315,8 @@ int main(int argc, char **argv)
       }
       vm.Quit();
       resets.close();
-      std::cout << "Reboot and Ctrl-Alt-Delete both reset the VM and returned to the prompt\n";
+      std::cout << "Reboot and Ctrl-Alt-Delete returned to the prompt with "
+                << cpus << " vCPU(s)\n";
       if (argc == 4)
         fs::remove_all(dir);
       return 0;
@@ -338,6 +342,8 @@ int main(int argc, char **argv)
       if (!reference) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/MultiProcProbe.HC",
                               "MultiProcProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/MultiProcIPIProbe.HC",
+                              "MultiProcIPIProbe.HC");
         for (const char *demo : {"Lock.HC", "Interrupts.HC"})
           VerifyHostModuleMedia(argv[3], fs::path("Demo/MultiCore") / demo, demo, "Demo/MultiCore");
       }

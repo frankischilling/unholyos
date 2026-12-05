@@ -212,6 +212,7 @@ bool Core0TaskInit();
 void Core0StartMP();
 extern "C" void CPUId(uint32_t rax,CRAXRBCRCXRDX *res);
 extern "C" void MPInt(uint8_t num, int64_t cpu_num);
+extern "C" void MPHalt();
 extern "C" int64_t JobResGetCpp(CJob *rqst);
 extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
                            int64_t flags, int64_t job_code, const char *aux_str,
