@@ -1297,9 +1297,10 @@ in `Adam/Win.HC`. Native and HolyC code use the reference's
 `WINMGR_FPS` and `WINMGR_PERIOD` values. The guest compiler exposes both
 128-entry counter arrays and the `winmgr.t` pointer to HolyC.
 `Adam/MakeAdam.HC` can load the original `Win.HC`, `WinMgr.HC`, and
-`ADbg.HC`. It also loads the original DolDoc binary-entry and document
-construction routines. The next unresolved dependency is
-`DOCEF_SKIP_IN_FORM` in `Adam/DolDoc/DocForm.HC`.
+`ADbg.HC`. It loads the original DolDoc binary-entry, document
+construction, form, and double-buffer routines. Startup reaches
+`Adam/DolDoc/DocPlain.HC`, which calls the raw-result `LexExpression`
+API from `Compiler/PrsExp.HC`.
 `Adam/WinMgr.HC::WinCalcIdles` runs
 from `WinMgrSleep`. After more than a quarter second it snapshots the idle
 ticks for each CPU and the total ticks on CPU 0. It clamps each CPU's idle
@@ -1770,7 +1771,13 @@ reads each row's live mask and skips the framebuffer store when that
 mask is zero.
 
 `Adam/DolDoc/DocDblBuf.cpp` provides the task's put, display, and border
-document accessors. `DocRecalcLib.cpp` draws the display and border
+document accessors. The rest of `DocDblBuf.HC` loads with the compiler
+module from `Adam/DolDoc/DocDblBufOps.cpp`. Start copies the document's
+settings and callbacks and leaves the new buffer hidden. Swap displays
+the pending document, clears the old display, and reuses its allocation
+for the next frame. End keeps the pending document and frees the former
+display. The recycled document keeps its own parent and window task.
+`DocRecalcLib.cpp` draws the display and border
 documents using `RECALCt_TO_SCRN` in `DocRecalc.cpp`. This path handles
 text cells, attributes, tab stops, scrolling offsets, and cursor placement.
 As in `DocRecalc.HC`, partial screen passes use cached entry coordinates to

@@ -189,6 +189,11 @@ int main(int argc, char **argv)
       (mode == "--doc-plain-toggle" || mode == "--doc-plain-toggle-reference"))
     return TestDocPlainToggle(argc, argv, mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&
+      (mode == "--doc-dbl-buf" || mode == "--doc-dbl-buf-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           {"doc-dbl-buf", "/DocDblBufProbe.HC", "", "Double buffer ",
+                            "DONE", "Double buffer 7F DONE\n", {}, true});
+  if ((argc == 4 || argc == 5) &&
       (mode == "--doc-run-key" || mode == "--doc-run-key-reference"))
     return TestDocRunKey(argc, argv, mode.ends_with("-reference"));
   if (argc==5 && mode=="--hard-drive")
