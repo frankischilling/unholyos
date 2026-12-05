@@ -226,6 +226,16 @@ static CBinFile *AOTBinMake(const CAOT &aot)
 
   auto *base = reinterpret_cast<uint8_t *>(bfh + 1);
   auto *patch = base + aot.size;
+  // KStart32 reads this record before the normal loader runs.
+  if (abs_count) {
+    patch = PatchRecord(patch, IET_ABS_ADDR, abs_count, nullptr);
+    for (auto *ie = aot.first_ie; ie; ie = ie->next)
+      if (ie->type == IET_ABS_ADDR) {
+        uint32_t offset = ie->rip;
+        MemCpy(patch, &offset, sizeof(offset));
+        patch += sizeof(offset);
+      }
+  }
   for (auto *glbl = aot.heap_glbls; glbl; glbl = glbl->next) {
     if (!glbl->references)
       continue;
@@ -248,15 +258,6 @@ static CBinFile *AOTBinMake(const CAOT &aot)
       patch = PatchRecord(patch, IET_REL32_EXPORT, b->rip, b->name);
     if (b->main)
       patch = PatchRecord(patch, IET_MAIN, b->rip, nullptr);
-  }
-  if (abs_count) {
-    patch = PatchRecord(patch, IET_ABS_ADDR, abs_count, nullptr);
-    for (auto *ie = aot.first_ie; ie; ie = ie->next)
-      if (ie->type == IET_ABS_ADDR) {
-        uint32_t offset = ie->rip;
-        MemCpy(patch, &offset, sizeof(offset));
-        patch += sizeof(offset);
-      }
   }
   for (auto *ie = aot.first_ie; ie; ie = ie->next) {
     if (ie->name) {

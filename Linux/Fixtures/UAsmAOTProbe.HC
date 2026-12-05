@@ -1,5 +1,4 @@
 // TOSB patch types from KernelA.HH.
-#define ASM16_REL32_EXPORT 16
 #define ASM16_ABS_ADDR 20
 
 U0 Asm16AbsoluteCheck(I64 errs)
@@ -12,7 +11,6 @@ U0 Asm16AbsoluteCheck(I64 errs)
       U8 *p=file(U8 *)+sizeof(CBinFile),*patch=file(U8 *)+file->patch_table_offset;
       if (p[0](U64)==0x0003EB815B0000E8 && p[8](U32)==0x0304EBC1 &&
           p[12](U32)==0xAA000F00 && p[16]==0x55) checks|=1;
-      if (patch[0]==ASM16_REL32_EXPORT) patch+=6+StrLen(patch+5);
       if (patch[0]==ASM16_ABS_ADDR && patch[1](U32)==2 && !patch[5] &&
           ((patch[6](U32)==6 && patch[10](U32)==11) ||
            (patch[6](U32)==11 && patch[10](U32)==6))) checks|=2;
@@ -35,7 +33,6 @@ U0 AsmForwardCheck(I64 errs)
       U8 *p=file(U8 *)+sizeof(CBinFile),*patch=file(U8 *)+file->patch_table_offset;
       if (p[0](U64)==0x00100000000DEA66 && p[8](U32)==0x020002E9 &&
           p[12](U16)==0x9000 && p[14]==0xF4) checks|=1;
-      while (patch[0]==ASM16_REL32_EXPORT) patch+=6+StrLen(patch+5);
       if (patch[0]==ASM16_ABS_ADDR && patch[1](U32)==1 && !patch[5] &&
           patch[6](U32)==2) checks|=2;
       loaded=Load("B:/AsmForwardProbe.BIN.Z",LDF_NO_ABSS|LDF_SILENT);
