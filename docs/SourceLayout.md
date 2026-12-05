@@ -4425,10 +4425,17 @@ the compiler module to fit the resident kernel below the DVD loader.
 The document toggle saves and reloads DolDoc with the plain-text flag
 flipped, and preserves the undo queue. The single-entry toggle follows
 `DocPlain.HC::DocEntryToggle` and joins neighboring text across soft
-line breaks before parsing the command under the cursor. It removes
-the empty text entry when restoring a command that filled the entry.
-TempleOS removes it during the full pass through `DocRecalc.HC::DocRecalc`.
+line breaks before parsing the command under the cursor. The full
+layout pass cleans up the empty text left by a restored command.
 Both shortcuts leave forms alone.
+
+`DocRecalc.cpp` follows `DocRecalc.HC::DocRecalc` by pruning ordinary
+text with zero display columns during a full layout pass. Held text,
+skipped text, and the reference's protected entry types and payloads
+survive. A caret or cursor-search result pointing to a removed entry
+moves to the next unskipped entry and uses its minimum column.
+`DocPruneProbe.HC` also checks that partial refresh leaves empty text
+in place and that an untagged entry contributes no columns.
 
 `Adam/DolDoc/DocRecalc.asm` scans tags in aligned eight-byte loads during
 layout. It returns the same first NUL offset as the byte scan used by

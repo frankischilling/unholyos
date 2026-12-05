@@ -362,6 +362,32 @@ static void DocRefreshTag(CDoc &doc, CDocEntryBase &entry)
   return cursor;
 }
 
+[[gnu::cold, gnu::noinline]]
+static void DocPruneEmptyText(CDoc &doc, CDocEntryBase &entry,
+                              CDocEntryBase *&best_entry, uint32_t &best_col)
+{
+  constexpr auto keep_empty = DOCEF_HOLD | DOCEF_TREE | DOCEF_LST |
+                              DOCEF_TAG_CB | DOCEF_DEFINE | DOCEF_AUX_STR |
+                              DOCEF_HTML_LINK | DOCEF_BIN_PTR_LINK;
+  if (entry.de_flags & keep_empty)
+    return;
+  if (doc.cur_entry == &entry || best_entry == &entry) {
+    auto *next = entry.next;
+    while (next != &doc.head &&
+           (next->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP)))
+      next = next->next;
+    if (doc.cur_entry == &entry) {
+      doc.cur_entry = next;
+      doc.cur_col = next->min_col;
+    }
+    if (best_entry == &entry) {
+      best_entry = next;
+      best_col = next->min_col;
+    }
+  }
+  DocEntryDel(doc, entry);
+}
+
 bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
 {
   if (doc.doc_signature != DOC_SIGNATURE_VAL)
@@ -456,8 +482,9 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   if (full_refresh)
     doc.min_x = doc.max_x = doc.min_y = doc.max_y = 0;
   constexpr auto layout_flags = DOCEF_WORD_WRAP | DOCEF_HIGHLIGHT;
+  constexpr auto skip_flags = DOCEF_SKIP | DOCEF_FILTER_SKIP;
   for (auto *entry = head.next; entry != &head;) {
-    if (entry->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP)) {
+    if (entry->de_flags & skip_flags) {
       if (doc.cur_entry == entry) {
         doc.cur_entry = entry->next;
         doc.cur_col = doc.cur_entry->min_col;
@@ -497,13 +524,14 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       DocDataFmt(doc, *reinterpret_cast<CDocEntry *>(entry));
     if (type == DOCT_CHECK_BOX && entry->tag && StrLen(entry->tag) >= 3)
       entry->tag[1] = entry->de_flags & DOCEF_CHECKED_COLLAPSED ? 'X' : ' ';
-    const int64_t tag_len = entry->tag ? DocReadTagLen(entry->tag) : 0;
+    const int64_t tag_len = entry->tag && (entry->de_flags & DOCEF_TAG)
+                                ? DocReadTagLen(entry->tag) : 0;
     if ((entry->de_flags & DOCEF_TREE) && tag_len >= 2) {
       entry->tag[0] = entry->de_flags & DOCEF_CHECKED_COLLAPSED ? '+' : '-';
       entry->tag[1] = ']';
     }
     const bool scrolling_x = entry->de_flags & DOCEF_SCROLLING_X;
-    int64_t len = scrolling_x
+    int64_t len = scrolling_x && (entry->de_flags & DOCEF_TAG)
                       ? reinterpret_cast<const CDocEntry *>(entry)->scroll_len
                       : tag_len;
     constexpr auto position = DOCEF_LEFT_X | DOCEF_CENTER_X | DOCEF_RIGHT_X |
@@ -844,6 +872,12 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         doc.max_y = y;
       if (y < doc.min_y)
         doc.min_y = y;
+      if (type == DOCT_TEXT && !len) {
+        auto *next = entry->next;
+        DocPruneEmptyText(doc, *entry, best_entry, best_col);
+        entry = next;
+        continue;
+      }
     } else if (entry->y > y_plot_bottom)
       break;
     entry = entry->next;

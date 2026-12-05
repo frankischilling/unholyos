@@ -137,24 +137,22 @@ extern "C" bool WinInside(int64_t x, int64_t y, CTask *task, int64_t border)
          y <= int64_t(uint64_t(task->pix_bottom) + border);
 }
 
-static uint8_t boot_text[TEXT_COLS];
+// BootPutS receives persistent strings for redraws during startup.
+static const char *boot_text="";
 
 extern "C" void BootTextLayer(CTask *)
 {
   unsigned col=0;
-  for (;col<TEXT_COLS && boot_text[col];col++)
-    gr.text_base[col]=(WHITE<<8)|boot_text[col];
+  const auto *text=boot_text;
+  for (;col<TEXT_COLS && text[col];col++)
+    gr.text_base[col]=(WHITE<<8)|uint8_t(text[col]);
   MemSet(gr.text_base+col,0,(TEXT_ROWS*TEXT_COLS-col)*sizeof(*gr.text_base));
 }
 
 void BootPutS(const char *text)
 {
   if (gr.text_base) {
-    unsigned col = 0;
-    for (; col < TEXT_COLS && text[col]; col++)
-      boot_text[col] = static_cast<uint8_t>(text[col]);
-    if (col<TEXT_COLS)
-      boot_text[col]=0;
+    boot_text=text;
     BootTextLayer(nullptr);
     VGAFlush();
     GrUpdateScrn();
