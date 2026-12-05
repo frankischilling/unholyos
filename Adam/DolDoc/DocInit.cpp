@@ -18,7 +18,8 @@ bool DocInit()
       "FI\0FA\0FF\0FL\0MN\0PI\0PF\0PL\0BF\0DN\0HI\0AD\0AI\0AA\0AF\0AL\0";
   if (!DefineLstLoadCpp("ST_DOC_CMDS", commands, nullptr) ||
       !DefineLstLoadCpp("ST_DOC_FLAGS", flags, nullptr) ||
-      !DefineLstLoadCpp("ST_LINK_TYPES", links, nullptr) || !LoadDocDefines())
+      !DefineLstLoadCpp("ST_LINK_TYPES", links, nullptr) ||
+      !DefineLstLoadCpp("DD_OS_NAME_VERSION", "UnholyOS\0", nullptr))
     return false;
   constexpr uint8_t scan_codes[]{
       SC_CURSOR_RIGHT, SC_CURSOR_LEFT, SC_CURSOR_UP, SC_CURSOR_DOWN,

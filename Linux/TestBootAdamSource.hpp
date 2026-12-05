@@ -3,6 +3,12 @@
 #include "../Adam/ASnd.hpp"
 #include "../Adam/Gr/SpriteMesh.hpp"
 
+constexpr std::string_view adam_doc_defines[]{
+    "DD_TEMPLEOS_AGE", "DD_TEMPLEOS_LOC", "DD_KERNEL", "DD_KERNEL_END",
+    "DD_MP_VECT", "DD_MP_VECT_END", "DD_SYS_FIXED_AREA_BASE", "DD_SYS_FIXED_AREA_END",
+    "DD_MEM_HEAP_BASE", "DD_MEM_HEAP_LIMIT", "DD_MEM_MIN_MEG", "DD_UNCACHED_ALIAS",
+    "DD_PHYSICAL_SPACE_END", "DD_MAPPED_SPACE_END", "DD_JIFFY_HZ"};
+
 // Count the persistent compiler graph from actual allocation headers rather
 // than using the guest's reported startup delta as the expected total.
 class CAdamSourceAllocations
@@ -21,6 +27,7 @@ public:
                                  uint64_t retained, const CCompilerState &compiler,
                                  std::span<const CNativeSourceMap> maps)
   {
+    compiler_payload={compiler.payload_begin,compiler.payload_end};
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
                     {"GR2MV",compiler.gr2mv_export},{"Noise",compiler.noise_export},
                     {"Sweep",compiler.sweep_export}};
@@ -138,7 +145,8 @@ public:
               edit_class && edit_defines.size() == 18 &&
               edit_menu_caller && Contains(edit_init, edit_menu_caller, 1) &&
               main_defines.size() == 5 &&
-              startup_defines.size() == 35 + ode_defines.size() + sprite_defines.size() +
+              startup_defines.size() == 35 + std::size(adam_doc_defines) +
+                                        ode_defines.size() + sprite_defines.size() +
                                         mesh_defines.size() + bitmap_defines.size() +
                                         edit_defines.size() + main_defines.size(),
           "Missing Adam startup data or defines");
@@ -220,6 +228,7 @@ private:
   uint64_t adam_winmgr = 0, native_winmgr = 0;
   std::map<std::string,uint64_t> native_entries;
   std::set<std::string> startup_defines;
+  std::pair<uint64_t, uint64_t> compiler_payload{};
   std::map<std::string, uint64_t> home_functions, home_exports;
 
   static bool HomeStartUpName(const std::string &name)
@@ -704,6 +713,13 @@ private:
     const auto idx = def[4] ? ReadGuestName(vm, def[4]) : std::string{};
     const auto link = def[3] ? ReadGuestName(vm, def[3]) : std::string{};
     const auto value = ReadGuestName(vm, def[8]);
+    if (std::ranges::find(adam_doc_defines, name) != std::end(adam_doc_defines)) {
+      Check(uint32_t(def[2])==HTT_DEFINE_STR && def[10]==UINT64_MAX && !def[9] &&
+                idx.empty() && !value.empty() && link.starts_with("AD:0x") &&
+                Contains(compiler_payload, std::stoull(link.substr(5), nullptr, 16), 1),
+            "Invalid native DolDoc definition");
+      return;
+    }
     if (name=="SE_NOISE" || name=="SE_SWEEP") {
       Check(uint32_t(def[2])==HTT_DEFINE_STR && def[10]==UINT64_MAX && !def[9] &&
                 idx=="Snd" && link.starts_with("FL:") &&

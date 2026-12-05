@@ -465,7 +465,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 136 && data_imports == 42 &&
+  Check(native_imports == 139 && data_imports == 50 &&
             import_names.contains("gr_point_offsets") &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
@@ -476,6 +476,11 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.ATAPIReadBytes") &&
             import_names.contains("__unholyos_sysv.AdamErrCpp") &&
             import_names.contains("__unholyos_sysv.DefineLstLoadCpp") &&
+            import_names.contains("__unholyos_sysv.DefineLoadCpp") &&
+            import_names.contains("__unholyos_sysv.Str2DateCpp") &&
+            import_names.contains("__unholyos_sysv.Now") &&
+            import_names.contains("MEM_BOOT_BASE") &&
+            import_names.contains("MEM_PHYSICAL_SPACE") &&
             import_names.contains("__unholyos_sysv.FixSetCpp") &&
             import_names.contains("__unholyos_sysv.IsRawCpp") &&
             import_names.contains("__unholyos_sysv.IsDbgModeCpp") &&

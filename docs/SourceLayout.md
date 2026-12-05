@@ -1326,8 +1326,14 @@ existing sort routine. `Compiler/CHashSize.cpp` shares
 `Compiler/CHash.HC::HashEntrySize` between Adam's native hash report and
 the original HolyC report. This code links into the kernel so it can
 read the relocated kernel header for the kernel module size.
-The original startup now reaches `Adam/ADefine.HC::LoadDocDefines`,
-where it needs `mem_boot_base`.
+The original `Adam/MakeAdam.HC` loads through `Adam/ADefine.HC`,
+`WallPaper.HC`, `AMouse.HC`, and `Host.HC` in the guest.
+`mem_boot_base` aliases the 32-bit loader record `MEM_BOOT_BASE`. The
+compiler also exposes the physical-space bound and the fixed-area record
+from `Kernel/KernelB.HH` and `Kernel/KernelA.HH`. `ADefine.cpp` runs
+in the loaded Adam module to keep its formatting code above the early
+boot stack. It publishes the date, kernel bounds, AP vector bounds,
+fixed-area bounds, and memory values through the native DolDoc hash.
 `DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
 attributes that retain the raw result bits, including floating-point
 values.
@@ -1886,8 +1892,9 @@ from `text.cols` and `text.rows` once graphics is initialized.
 The native user hook in `HomeSys.cpp` loads
 the original `::/Doc/Start.DD`. Boot waits until each user task reaches
 its prompt before raising the first and calling `WinTileVert`.
-`Adam/ADefine.cpp` supplies the `DD_OS_NAME_VERSION` title definition
-used by the document. `Adam/Win.cpp` follows `WinToTop`, `WinFocus`,
+`Adam/DolDoc/DocInit.cpp` supplies the native `DD_OS_NAME_VERSION` title
+`UnholyOS` used by the document. The original `ADefine.HC` publishes
+its own `TempleOS V5.03` title when run from source. `Adam/Win.cpp` follows `WinToTop`, `WinFocus`,
 `WinRefocus`, and the reference tiling functions. The window manager
 restores focus on a refresh after the focused task exits. The terminals
 use generic frames below the wallpaper status line. `UserStartUp` calls `Dir`

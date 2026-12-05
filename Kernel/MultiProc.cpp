@@ -1,6 +1,5 @@
 #include "KernelB.hpp"
 
-constexpr uintptr_t MP_VECT_ADDR = 0x97000;
 constexpr uint32_t LAPIC_APIC_ID = 0xFEE00020, LAPIC_LDR = 0xFEE000D0,
                    LAPIC_DFR = 0xFEE000E0, LAPIC_SVR = 0xFEE000F0,
                    LAPIC_ICR_LOW = 0xFEE00300, LAPIC_ICR_HIGH = 0xFEE00310,
