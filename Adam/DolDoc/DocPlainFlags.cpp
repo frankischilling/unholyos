@@ -61,8 +61,6 @@ static void DocEntryToggle(CDoc &doc)
             if (auto *inserted = DocPutS(doc, text, StrLen(text))) {
               doc.cur_entry = inserted;
               doc.cur_col = inserted->min_col;
-              if (!*tag)
-                DocEntryDel(doc, *entry);
             }
             Free(text);
           }
