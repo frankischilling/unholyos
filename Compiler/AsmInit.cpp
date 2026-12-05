@@ -637,7 +637,7 @@ static bool CmpFillHash(CHashTable *table)
       {"LK_DOC_LINE", "15"}, {"LK_PLACE_ANCHOR", "16"},
       {"DOCf_FORM", "9"}, {"DOCF_FORM", "0x200"}, {"DOCF_SIZE_MIN", "0x400"},
       {"DOCF_PLAIN_TEXT", "1"}, {"DOCF_PLAIN_TEXT_TABS", "2"},
-      {"DOCF_DBL_DOLLARS", "32"}, {"DOCF_COLOR_NAMES", "0x40"},
+      {"DOCF_DBL_DOLLARS", "32"}, {"DOCf_COLOR_NAMES", "6"}, {"DOCF_COLOR_NAMES", "0x40"},
       {"DOCF_CARRIAGE_RETURN", "0x10"}, {"DOCF_DONT_SWAP_OUT", "0x100000"},
       {"DOCF_WORD_WRAP", "0x8000000"},
       {"DOCG_DBL_BUF_FLAGS", "(DOCF_OVERSTRIKE|DOCF_PLAIN_TEXT|DOCF_PLAIN_TEXT_TABS|"

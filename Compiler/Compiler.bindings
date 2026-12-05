@@ -37,6 +37,7 @@ export LexExceptHC LexExcept
 export LexExtStrHC LexExtStr
 export LexD2I32HC LexD2I32
 export LexD3I32HC LexD3I32
+export LexExpressionHC LexExpression
 export LexExpressionI64HC LexExpressionI64
 export LexExpressionF64HC LexExpressionF64
 

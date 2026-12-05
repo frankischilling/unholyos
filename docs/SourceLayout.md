@@ -1298,9 +1298,11 @@ in `Adam/Win.HC`. Native and HolyC code use the reference's
 128-entry counter arrays and the `winmgr.t` pointer to HolyC.
 `Adam/MakeAdam.HC` can load the original `Win.HC`, `WinMgr.HC`, and
 `ADbg.HC`. It loads the original DolDoc binary-entry, document
-construction, form, and double-buffer routines. Startup reaches
-`Adam/DolDoc/DocPlain.HC`, which calls the raw-result `LexExpression`
-API from `Compiler/PrsExp.HC`.
+construction, form, double-buffer, and plain-text routines. Startup
+reaches `Adam/DolDoc/DocInit.HC`, where it needs the `SC_ALT` scan code.
+`DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
+attributes that retain the raw result bits, including floating-point
+values.
 `Adam/WinMgr.HC::WinCalcIdles` runs
 from `WinMgrSleep`. After more than a quarter second it snapshots the idle
 ticks for each CPU and the total ticks on CPU 0. It clamps each CPU's idle
