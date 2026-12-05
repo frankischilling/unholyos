@@ -338,6 +338,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"Fmt", U0, FF_RET1, {{"drv_let", U8}, {"quick", Bool, true, 1},
                      {"confirm", Bool, true, 1}, {"type", I64, true, FSt_FAT32}}},
       {"BlkWrite", Bool, FF_RET1, {{"dv", DrivePtr}, {"buf", U8Ptr}, {"blk", I64}, {"cnt", I64}}},
+      {"ATAReadBlks", U0, FF_RET1, {{"bd", BlkDevPtr}, {"buf", U8Ptr}, {"blk", I64}, {"cnt", I64}}},
+      {"ATAWriteBlks", U0, FF_RET1, {{"bd", BlkDevPtr}, {"buf", U8Ptr}, {"blk", I64}, {"cnt", I64}}},
       {"ClusNumNext", I64, FF_RET1, {{"dv", DrvPtr}, {"c", I64}, {"cnt", I64, true, 1}}},
       {"Clus2Blk", I64, FF_RET1, {{"dv", DrvPtr}, {"c", I64}}},
       {"ClusBlkRead", I64, FF_RET1, {{"dv", DrvPtr}, {"buf", U8Ptr}, {"c", I64}, {"blks", I64}}},

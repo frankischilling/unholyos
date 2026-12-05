@@ -604,7 +604,8 @@ uint32_t ATAProbe(const CBlkDev &bd);
 bool ATAReadCapacity(CBlkDev &bd);
 bool ATAIdentifyRecord(CBlkDev &bd);
 bool ATAReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes);
-bool ATAWriteBytes(CBlkDev &bd, const uint8_t *buf, uint64_t pos, size_t bytes);
+bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
+                   bool count_writes);
 bool ATAPIStartStop(const CBlkDev &bd, bool start);
 bool ATAPIPreventRemoval(const CBlkDev &bd, bool prevent);
 bool ATAPIReadCapacity(CBlkDev &bd);
@@ -735,7 +736,8 @@ extern "C" uint64_t MountFileCpp(const char *filename);
 bool BlkDevReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos,
                      size_t bytes);
 bool BlkDevWriteBytes(CBlkDev &bd, const uint8_t *buf, uint64_t pos,
-                      size_t bytes,const CDrv *fat_origin=nullptr);
+                      size_t bytes,const CDrv *fat_origin=nullptr,
+                      bool count_writes=true);
 uint64_t Now();
 bool ISOInit(CDrv &dv);
 bool RedSeaInit(CDrv &dv);

@@ -226,6 +226,26 @@ static bool ATABlkSel(const CBlkDev &bd,uint32_t lba,uint8_t cnt,uint64_t deadli
   return true;
 }
 
+static bool ATABlks(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt,bool write)
+{
+  if (!BlkDevRegistered(bd) || !BlkDevLockTarget(bd) ||
+      uint64_t(blk)>UINT64_MAX/BLK_SIZE || uint64_t(cnt)>SIZE_MAX/BLK_SIZE)
+    return false;
+  CDiskLock lock(*bd);
+  if (bd->type!=BDT_ATA || !BlkDevRegistered(bd)) return false;
+  const auto pos=uint64_t(blk)*BLK_SIZE;
+  const auto bytes=size_t(cnt)*BLK_SIZE;
+  if (write)
+    return BlkDevWriteBytes(*bd,buf,pos,bytes,nullptr,false);
+  return BlkDevReadBytes(*bd,buf,pos,bytes);
+}
+
+extern "C" void ATAReadBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt)
+{
+  if (!ATABlks(bd,buf,blk,cnt,false))
+    RaiseHolyC(0x7665446B6C42); // BlkDev
+}
+
 static bool ATAReadBlks(CBlkDev &bd,uint8_t *buf,uint32_t lba,uint8_t cnt)
 {
   for (unsigned retry = 0; retry <= ATA_PIO_RETRIES; ++retry) {
@@ -275,7 +295,8 @@ bool ATAReadBytes(CBlkDev &bd,uint8_t *buf,uint64_t pos,size_t bytes)
   return true;
 }
 
-static bool ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt)
+static bool ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt,
+                             bool count_writes)
 {
   if (!ATABlkSel(bd,lba,cnt,ATADeadline(1000)))
     return false;
@@ -294,14 +315,16 @@ static bool ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t
   int status=ATAWait(bd,ATADeadline(1000),0);
   if (status<=0 || (status&(ATAS_DRQ|ATAS_ERR|ATAS_DF)))
     return false;
-  __atomic_add_fetch(&blkdev.write_cnt,cnt,__ATOMIC_RELAXED);
+  if (count_writes)
+    __atomic_add_fetch(&blkdev.write_cnt,cnt,__ATOMIC_RELAXED);
   return true;
 }
 
-static bool ATAWriteBlks(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt)
+static bool ATAWriteBlks(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt,
+                         bool count_writes)
 {
   for (unsigned retry = 0; retry <= ATA_PIO_RETRIES; ++retry) {
-    if (ATAWriteBlksOnce(bd, buf, lba, cnt))
+    if (ATAWriteBlksOnce(bd,buf,lba,cnt,count_writes))
       return true;
     if (!ATARecoverPIO(bd))
       break;
@@ -309,7 +332,14 @@ static bool ATAWriteBlks(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt
   return false;
 }
 
-bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes)
+extern "C" void ATAWriteBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt)
+{
+  if (!ATABlks(bd,buf,blk,cnt,true))
+    RaiseHolyC(0x7665446B6C42); // BlkDev
+}
+
+bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
+                   bool count_writes)
 {
   if (bd.max_blk<0 || bd.max_blk>=0x10000000)
     return false;
@@ -326,7 +356,7 @@ bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes)
     size_t offset=pos%BLK_SIZE,take;
     if (!offset && bytes>=BLK_SIZE) {
       auto cnt=bytes/BLK_SIZE>128?128:bytes/BLK_SIZE;
-      if (!ATAWriteBlks(bd,buf,pos/BLK_SIZE,cnt))
+      if (!ATAWriteBlks(bd,buf,pos/BLK_SIZE,cnt,count_writes))
         return false;
       take=cnt*BLK_SIZE;
     } else {
@@ -336,7 +366,7 @@ bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes)
       if (take>bytes)
         take=bytes;
       MemCpy(sector+offset,buf,take);
-      if (!ATAWriteBlks(bd,sector,pos/BLK_SIZE,1))
+      if (!ATAWriteBlks(bd,sector,pos/BLK_SIZE,1,count_writes))
         return false;
     }
     pos+=take;

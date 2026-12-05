@@ -2291,6 +2291,19 @@ device's existing write policy. It rejects a plan with no primary slot,
 which would place the reference's first EBR over the MBR at sector zero.
 When the requested drive is absent, `DskPrt` calls `Mount(TRUE)`.
 
+The DVD also carries Terry A. Davis's original `Adam/ABlkDev/DskPrt.HC`.
+`make test-dsk-prt-source` compiles it in the guest and checks the primary
+and extended partition records, FAT32 boot records, and a cold remount
+on a disposable ATA image.
+
+`Kernel/BlkDev/DskATA.cpp` exposes the `U0` HolyC entry points
+`ATAReadBlks` and `ATAWriteBlks` used by the original partitioner. They
+address the registered device by absolute sector and share the native
+PIO, controller locking, and cache updates. The raw read counts
+transferred sectors, and the raw write leaves `blkdev.write_cnt` to
+the higher-level writer, as in `DskATA.HC`. The adapters raise
+`'BlkDev'` on rejected transfers and preserve the native write policy.
+
 `Adam/ABlkDev/Mount.cpp` follows `Mount.HC::Mount2` and `Mount`.
 It collects the selected drive settings and writes the HolyC calls
 to the supplied configuration document or executes a temporary

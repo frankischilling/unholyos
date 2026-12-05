@@ -145,6 +145,7 @@ static void PrintBootUsage(const char *program)
             << " --ata-partitions[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --ata-whole-device[-reference] qemu image.iso [capture-dir]\n"
             << " --dsk-prt[-reference] qemu image.iso [capture-dir]\n"
+            << " --dsk-prt-source qemu image.iso [capture-dir]\n"
             << " --mount[-reference] qemu image.iso [capture-dir]\n"
             << " --ata-report[-reference] qemu image.iso [capture-dir]\n"
             << " --disk-check[-reference] qemu image.iso disk.img [capture-dir]\n"

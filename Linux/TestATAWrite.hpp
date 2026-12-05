@@ -1,5 +1,10 @@
 #pragma once
 
+constexpr std::string_view raw_ata_exceptions[]{"BlkDev"};
+constexpr CTextProbe raw_ata_probe{
+    "raw-ata", "/AtaRawBlocksProbe.HC", "", "ATA raw blocks ", "ATA raw blocks ",
+    "ATA raw blocks 7F\n", raw_ata_exceptions};
+
 static int TestATAWrite(char **argv,std::string_view mode)
 {
   char path[]="/tmp/unholyos-ata-XXXXXX";
@@ -32,6 +37,8 @@ static int TestATAWrite(char **argv,std::string_view mode)
                "ATA wrote pattern\nATA write probe 3F\n",'1');
       CheckProgramOutput(output,"/AtaWriteRejectProbe.HC","ATA reject probe 1F\n",'1');
       CheckProgramOutput(output,"/AtaRecoveryProbe.HC","ATA recovery probe 7\n",'1');
+      Check(TextProbeOutput(output,raw_ata_probe,raw_ata_probe.source)==raw_ata_probe.expected,
+            "The raw ATA source probe did not verify its transfers and bounds");
       Check(output.find("UnholyOS: ATA partial sectors 0x0000000000000001\r\n")!=std::string::npos,
             "ATA partial sector write or restore failed");
       CheckProgramOutput(output,"/Fat32RejectProbe.HC",
