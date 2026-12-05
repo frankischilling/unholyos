@@ -532,28 +532,25 @@ extern "C" void WinFinalUpdateCpp(CDC *dc)
   DrawMs(dc);
 }
 
-static bool ms_input_updated;
-
-void WinMsInput()
+bool WinMsInput()
 {
   if (!ms_hard.installed)
-    return;
+    return false;
   ms.has_wheel = ms_hard.has_wheel;
-  if (ms_hard.evt) {
-    MsUpdate(ms_hard.pos.x, ms_hard.pos.y, ms_hard.pos.z, ms_hard.bttns[0],
-             ms_hard.bttns[1]);
-    ms_hard.evt = false;
-    ms.speed = ms_hard.speed;
-    ms.timestamp = ms_hard.timestamp;
-    ms_input_updated = true;
-  }
+  if (!ms_hard.evt)
+    return false;
+  MsUpdate(ms_hard.pos.x, ms_hard.pos.y, ms_hard.pos.z, ms_hard.bttns[0],
+           ms_hard.bttns[1]);
+  ms_hard.evt = false;
+  ms.speed = ms_hard.speed;
+  ms.timestamp = ms_hard.timestamp;
+  return true;
 }
 
 void WinMsUpdate()
 {
-  if (!ms_input_updated)
+  if (!WinMsInput())
     ms.speed = F64MulBits(ms.speed, std::bit_cast<uint64_t>(0.95));
-  ms_input_updated = false;
   if (gr.scrn_zoom != 1) {
     auto x = (uint64_t(ms.pos.x) - gr.sx) * gr.scrn_zoom;
     auto y = (uint64_t(ms.pos.y) - gr.sy) * gr.scrn_zoom;

@@ -131,22 +131,19 @@ static CCtrl *WinCtrlAt(CTask *task, int64_t x, int64_t y)
   return nullptr;
 }
 
-int64_t WinQueIPMsgs(bool que)
+static int64_t WinQueIPMsgs(bool que)
 {
   static CD3I64 single_ms;
   auto *task = sys_focus_task;
-  if (winmgr.grab_scroll || win_menu.menu || !TaskValidateCpp(task))
+  if (winmgr.grab_scroll || !TaskValidateCpp(task))
     return MSG_NULL;
   bool moved =
       old_ms.presnap.x != ms.presnap.x || old_ms.presnap.y != ms.presnap.y;
-  if (!moved && ms.lb == ms_last.lb && ms.rb == ms_last.rb &&
-      !ms.left_dbl_time && !ms.right_dbl_time)
-    return MSG_NULL;
-
   if (que && !(task->win_inhibit & WIF_FOCUS_TASK_CTRLS) &&
       WinCtrlAt(task, ms.pos.x, ms.pos.y))
     que = false;
 
+  auto time = tSCpp();
   const auto pix_left = uint64_t(task->pix_left) + task->scroll_x;
   const auto pix_top = uint64_t(task->pix_top) + task->scroll_y;
   const CWinMsgPos pos{int64_t(uint64_t(ms.pos.x) - pix_left),
@@ -155,7 +152,6 @@ int64_t WinQueIPMsgs(bool que)
                        int64_t(uint64_t(single_ms.y) - pix_top)};
   if (moved && que)
     TaskMsgCpp(task, nullptr, MSG_MS_MOVE, pos.x, pos.y, 0);
-  auto time = tSCpp();
   auto left = WinQueButton(task, que, true, time, pos, single_ms);
   auto right = WinQueButton(task, que, false, time, pos, single_ms);
   MemCpy(&ms_last, &ms, sizeof(ms));
@@ -235,7 +231,7 @@ static CMenu *WinMenuCurrent()
   return owner ? owner->cur_menu : nullptr;
 }
 
-bool WinMenuInput()
+static bool WinMenuInput()
 {
   if (win_menu.menu)
     return true;
@@ -320,7 +316,7 @@ static CTask *grab_task;
 static int64_t grab_task_num;
 static CD3I64 grab_origin;
 
-bool WinGrabScrollInput()
+static bool WinGrabScrollInput()
 {
   bool ctrl = kbd.scan_code & SCF_CTRL;
   auto *pane = ac.task;
@@ -737,11 +733,24 @@ static void WinMgrSleep()
   WinCalcIdles();
 
   static CWinDocMouse left, right;
-  WinRefocusCpp(sys_focus_task);
+  const bool flush_msgs = win_menu.menu ||
+      (winmgr.grab_scroll && (kbd.scan_code & SCF_CTRL) && (ms.lb || ms.rb));
+  if (flush_msgs)
+    FifoFlush(*kbd.scan_code_fifo);
+  else if (TaskValidateCpp(sys_focus_task)) {
+    KbdMsgsQue();
+    WinQueIPMsgs(true);
+  } else {
+    WinRefocusCpp(sys_focus_task);
+    if (!TaskValidateCpp(sys_focus_task))
+      FifoFlush(*kbd.scan_code_fifo);
+  }
   if (auto *task = sys_focus_task)
     __atomic_fetch_and(&task->task_flags, ~uint32_t{TASKF_HAS_SONG},
                        __ATOMIC_RELAXED);
   WinMsUpdate();
+  if (!WinMenuInput())
+    WinGrabScrollInput();
   left.retry_press &= ms.lb;
   right.retry_press &= ms.rb;
   bool was_down = left.was_down;
@@ -801,7 +810,8 @@ static void WinMgrSleep()
     music.cur_song_task = nullptr;
   }
   __atomic_fetch_add(WinMgrUpdates(), 1, __ATOMIC_RELAXED);
-  KbdInputService(true);
+  if (ms_hard.install_attempts)
+    KbdMsHndlr(false,true);
   SleepUntilCpp(timeout);
 }
 
