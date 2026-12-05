@@ -75,42 +75,8 @@ extern "C" void UserStartUpHC(), SrvStartUpHC();
 
 bool HomeSysInit()
 {
-  auto *task = CurrentTask();
-  const char *names[]{"UserStartUp", "SrvStartUp"};
-  void (*entries[])(){UserStartUpHC, SrvStartUpHC};
-  CHashExport *symbols[2]{};
-  for (unsigned i = 0; i < 2; ++i) {
-    auto *symbol = reinterpret_cast<CHashExport *>(
-        CAlloc(sizeof(CHashExport), task->data_heap));
-    symbols[i] = symbol;
-    if (symbol) {
-      symbol->sym.hash.type = HTT_EXPORT_SYS_SYM | HTF_IMM;
-      symbol->sym.hash.str = StrNew(names[i], task->data_heap);
-      symbol->val = reinterpret_cast<uintptr_t>(entries[i]);
-    }
-    if (!symbol || !symbol->sym.hash.str) {
-      for (auto *pending : symbols)
-        if (pending)
-          HashDel(&pending->sym.hash);
-      return false;
-    }
-  }
-  for (auto *symbol : symbols)
-    HashAdd(&symbol->sym.hash, task->hash_table);
-
-  const auto result = ExePutS("extern U0 UserStartUp();extern U0 SrvStartUp();",
-                             nullptr, CCF_JUST_LOAD);
-  if (result.okay)
-    return true;
-
-  for (auto *symbol : symbols) {
-    auto &hash = symbol->sym.hash;
-    if (auto *fun = HashSingleTableFind(hash.str, task->hash_table, HTT_FUN)) {
-      HashRemove(fun, task->hash_table);
-      HashDel(fun);
-    }
-    HashRemove(&hash, task->hash_table);
-    HashDel(&hash);
-  }
-  return false;
+  const CHomeExport exports[]{{"UserStartUp", UserStartUpHC},
+                              {"SrvStartUp", SrvStartUpHC}};
+  return HomeExports(exports, 2,
+                     "extern U0 UserStartUp();extern U0 SrvStartUp();");
 }

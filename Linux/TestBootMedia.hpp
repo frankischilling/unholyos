@@ -467,10 +467,11 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             "Compiler exports must be unique and relative");
     }
   constexpr std::string_view home_imports[]{
-      "ACInitCpp", "CdCpp", "DirCpp", "DocTermNewCpp", "FsFileLookup", "FsIsDir",
-      "KbdTypeMaticCpp", "MapFileLoad", "PathDrive", "SilentCpp", "TaskValidateCpp",
-      "TaskWaitCpp", "TypeCpp", "UserCpp", "WinTileVertCpp", "WinToTopCpp",
-      "WinZBufUpdateCpp", "XTalk"};
+      "ACInitCpp", "AutoCompleteCpp", "BibleLine2VerseCpp", "CdCpp", "ClipDelCpp",
+      "DirCpp", "DocTermNewCpp", "FindCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
+      "KeyDevAddCpp", "MapFileLoad", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
+      "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
+      "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk"};
   Check(native_imports == 139 + std::size(home_imports) && data_imports == 50 &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));

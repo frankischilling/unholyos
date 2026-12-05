@@ -92,6 +92,7 @@ int main(int argc, char **argv)
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
        mode == "--atapi-retry-read" || mode == "--atapi-retry-read-reference" ||
        mode == "--distro-boot-reference" ||
+       mode == "--home-default-tools" || mode == "--home-default-tools-reference" ||
        mode == "--original-startup" || mode == "--original-startup-reference" ||
        mode == "--original-startup-hd"))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),

@@ -803,15 +803,16 @@ static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
     }
   }
 
-  const size_t count = compiler_initialized ? 3 : 2;
-  constexpr uint64_t priorities[]{0x40000000, 0x60000000, 0x80000000};
+  const size_t first = desktop ? 0 : 1;
+  const size_t end = compiler_initialized ? 4 : 3;
+  constexpr uint64_t priorities[]{0x20000000, 0x40000000, 0x60000000, 0x80000000};
   uint64_t entry = fields[0], last = head;
-  for (size_t i = 0; i < count; ++i) {
+  for (size_t i = first; i < end; ++i) {
     Check(entry != head, "Missing key device entry");
     used += VerifyCompilerAllocation(vm, entry, owner, sizeof(CKeyDevEntry));
     auto record = ReadPhysical<6>(vm, entry);
     Check(record[1] == last && record[2] == priorities[i] &&
-              record[3] == (i == 2 ? KDF_HAS_DESCS : 0) &&
+              record[3] == (i == 0 || i == 3 ? KDF_HAS_DESCS : 0) &&
               record[4] && record[5],
           "Invalid key device entry");
     last = entry;

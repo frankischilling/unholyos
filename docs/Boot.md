@@ -1597,6 +1597,21 @@ hook calls, and the server's job result. The third supplies an entire
 `Home/MakeHome.HC` override and checks that it controls startup.
 All three check Adam's working directory after startup returns.
 
+`make test-home-default-tools` boots the distribution kernel and uses a RAM
+disk to check `F`, `R`, `FD` and `RD`, including the default replacement flags
+and the bytes written to each file. It checks the default keyboard device's
+priority and shortcut descriptions, then sends key events through `PutKey`
+to exercise DolDoc color, characters, indentation, timestamps and clipboard
+links. QEMU sends the Alt shortcuts that open and close AutoComplete and
+maximize or tile the terminals. The reference runner uploads the same probe
+into a running TempleOS guest.
+
+```sh
+make test-home-default-tools
+build/Linux/TestBoot --home-default-tools-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/home-default-tools-reference
+```
+
 ## Extended ASCII chooser
 
 The Ctrl-Alt-A probe checks all 256 positions in the character chooser,
