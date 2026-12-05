@@ -521,7 +521,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     uint32_t color = uint32_t(DocColor(*entry, settings.cur_text_attr)) << 8;
     entry->type = (entry->type & ~0xFF00u) | color;
     MemCpy(&entry->settings, &settings, sizeof(settings));
-    entry->settings.final_u32_attr =
+    auto attr =
         (entry->type & 0xFFFFFF00u) | format |
         ((uint32_t(settings.shifted_x) & 31) << 16) |
         ((uint32_t(settings.shifted_y) & 31) << 21);
@@ -536,13 +536,14 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     const bool border = task && (entry->de_flags & DOCEF_BORDER_PLOT) &&
                         !(task->display_flags & DISPLAYF_NO_BORDER);
     const auto col = x - x0, row = y - y0;
-    auto attr = entry->settings.final_u32_attr;
-    if (doc.cur_entry==entry) {
+    const bool at_cursor = doc.cur_entry == entry;
+    if (at_cursor && type != DOCT_TEXT && !(doc.flags & DOCF_DONT_HIGHLIGHT_CURSOR))
+      attr ^= 0xFF00;
+    entry->settings.final_u32_attr = attr;
+    if (at_cursor) {
       cursor_y=entry->y;
       if ((recalc_flags & RECALCF_ADD_CURSOR) && !added_cursor)
         added_cursor = DocAddCursor(doc, *entry, len);
-      if (type!=DOCT_TEXT && !(doc.flags&DOCF_DONT_HIGHLIGHT_CURSOR))
-        attr^=0xFF00;
     }
     uint32_t *hl = nullptr;
     if (type == DOCT_TEXT && len && !border && !scrolling_x &&
@@ -796,6 +797,9 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       settings.shifted_y = full->attr;
     } else {
       x += len;
+      if (type==DOCT_HTML_CODE && (recalc_flags&RECALCF_TO_HTML) &&
+          (entry->de_flags&DOCEF_TAG))
+        x-=tag_len;
     }
     if (entry->de_flags & DOCEF_TREE) {
       auto *child = entry->next;

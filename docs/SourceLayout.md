@@ -1300,9 +1300,9 @@ in `Adam/Win.HC`. Native and HolyC code use the reference's
 128-entry counter arrays and the `winmgr.t` pointer to HolyC.
 `Adam/MakeAdam.HC` can load the original `Win.HC`, `WinMgr.HC`, and
 `ADbg.HC`. It loads the original DolDoc binary-entry, document
-construction, form, double-buffer, plain-text, initialization, and
-highlighting routines. Startup reaches `Adam/DolDoc/DocRecalcLib.HC`,
-where it needs `DOCEF_HOLD`.
+construction, form, double-buffer, plain-text, initialization,
+highlighting, recalculation, file, and clipboard routines. Startup
+reaches `Adam/DolDoc/DocRun.HC`, where it needs `DOCEF_ESC`.
 `DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
 attributes that retain the raw result bits, including floating-point
 values.
@@ -4506,6 +4506,9 @@ an unfinished DolDoc command keep their own input handling.
 cursor offsets in `Adam/DolDoc/DocRecalc.HC`. Page length and right
 margin support the window-relative flag. The guest compiler exposes
 `CDocSettings` and entry page coordinates at their original offsets.
+`RECALCF_TO_HTML` removes raw HTML tags from the column advance. The
+final entry attribute records the cursor highlight on a selected non-text
+entry, as it does in `DocRecalc.HC::DocTmpAttr`.
 The C++ layout rejects page lengths outside the 16-bit positive range
 and skips header and footer adjustment when they leave no content rows.
 `DocFile.cpp::DocSave` follows the byte count in `Adam/DolDoc/DocFile.HC`,
