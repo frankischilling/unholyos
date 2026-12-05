@@ -1589,12 +1589,13 @@ build/Linux/TestBoot --user-terminal-reference qemu-system-x86_64 \
 
 Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 
-`make test-home-startup` boots two test discs. The first includes both
-`Home/HomeSys.HC` and a compressed root `HomeSys.HC.Z`. The second
-includes the root file alone. The same HolyC fixture reports the
-starting hook namespace, the selected script directory, both hook
-calls, and the servant's job result. The host also checks Adam's
-working directory after `MakeHome` returns.
+`make test-home-startup` boots three test discs. The first places
+`HomeLocalize`, `HomeWrappers`, `HomeKeyPlugIns`, and `HomeSys` in Home
+and at the drive root. The second supplies only the compressed root
+copies. Both check the selected directory, hook order, user and server
+hook calls, and the server's job result. The third supplies an entire
+`Home/MakeHome.HC` override and checks that it controls startup.
+All three check Adam's working directory after startup returns.
 
 ## Extended ASCII chooser
 

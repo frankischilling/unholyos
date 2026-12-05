@@ -223,7 +223,8 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
               !symbols.exports.contains(std::string(compiler_types_name)) &&
               !symbols.exports.contains(std::string(compiler_code_tools_name)) &&
               !symbols.exports.contains(std::string(compiler_sprite_resource_name)) &&
-              !symbols.exports.contains(std::string(compiler_adam_startup_name)),
+              !symbols.exports.contains(std::string(compiler_adam_startup_name)) &&
+              !symbols.exports.contains(std::string(compiler_home_startup_name)),
           "Rejected compiler module published executable state");
     for (auto name : compiler_native_names)
       Check(!symbols.exports.contains("__unholyos_sysv." + std::string(name)),
@@ -353,6 +354,9 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
     const auto make_adam =
         symbols.exports.find(std::string(compiler_adam_startup_name));
     const auto adam_startup = ReadPhysical<1>(vm, bindings + 192)[0];
+    const auto make_home =
+        symbols.exports.find(std::string(compiler_home_startup_name));
+    const auto home_startup = ReadPhysical<1>(vm, bindings + 232)[0];
     Check(globals != symbols.exports.end() && tail[0] == globals->second &&
               tail[0] >= base && tail[0] < image + patch &&
               code_tools != symbols.exports.end() && tail[1] == code_tools->second &&
@@ -361,8 +365,10 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
               tail[2] == sprite_resource->second &&
               tail[2] >= base && tail[2] < image + patch &&
               make_adam != symbols.exports.end() && adam_startup == make_adam->second &&
-              adam_startup >= base && adam_startup < image + patch,
-          "The compiler globals or Adam reverse imports differ");
+              adam_startup >= base && adam_startup < image + patch &&
+              make_home != symbols.exports.end() && home_startup == make_home->second &&
+              home_startup >= base && home_startup < image + patch,
+          "The compiler globals or startup reverse imports differ");
   }
   if (!unresolved.empty()) {
     const auto found = symbols.imports.find(unresolved);

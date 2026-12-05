@@ -4,4 +4,5 @@ struct CHashTable;
 
 bool HomeSysInit();
 bool StartUpTasks();
-bool MakeHome(CHashTable *kernel);
+void HomeLocalize();
+extern "C" bool MakeHome(CHashTable *kernel);
