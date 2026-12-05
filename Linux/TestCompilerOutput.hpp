@@ -629,11 +629,11 @@ constexpr CTextProbe file_bmp_probe{
 
 constexpr CTextProbe doc_callbacks_probe{
     "doc-callbacks", "/DocCallbacksProbe.HC", "", "Document callbacks ", "DONE",
-    "Document callbacks FF DONE\n", {}, true};
+    "Document callbacks 1FF DONE\n", {}, true};
 
 constexpr CTextProbe doc_callbacks_aot_probe{
     "doc-callbacks-aot", "/DocCallbacksBuild.HC", "", "Callback compile ",
-    "DONE", "Callback compile 0\n$\nDocument callbacks FF DONE\n", {}, true};
+    "DONE", "Callback compile 0\n$\nDocument callbacks 1FF DONE\n", {}, true};
 
 constexpr CTextProbe task_output_probe{
     "task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",

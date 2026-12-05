@@ -1262,11 +1262,13 @@ struct CDocEntry
   CDocEntryBase base;
   union {
     int64_t attr;
+    int64_t cursor_x_offset;
     int64_t left_exp;
     uintptr_t left_cb;
   };
   char *left_macro;
   union {
+    int64_t cursor_y_offset;
     int64_t right_exp;
     uintptr_t right_cb;
   };
@@ -1346,12 +1348,20 @@ static_assert(sizeof(CDocEntryBase) == 88 &&
               offsetof(CDocEntryBase, x) == 40 && offsetof(CDocEntryBase, y) == 44 &&
               offsetof(CDocEntryBase, settings) == 56 &&
               sizeof(CDocEntry) == 208 && offsetof(CDocEntry, left_exp) == 88 &&
-              offsetof(CDocEntry, right_exp) == 104 && offsetof(CDocEntry, bin_data) == 192);
+              offsetof(CDocEntry, left_macro) == 96 &&
+              offsetof(CDocEntry, right_exp) == 104 &&
+              offsetof(CDocEntry, right_macro) == 112 &&
+              offsetof(CDocEntry, html_link) == 152 &&
+              offsetof(CDocEntry, scroll_len) == 176 &&
+              offsetof(CDocEntry, bin_data) == 192);
 static_assert(sizeof(CDoc) == 768 && offsetof(CDoc, head) == 0 &&
               offsetof(CDoc, cur_entry) == 104 &&
+              offsetof(CDoc, dollar_buf_ptr) == 140 &&
+              offsetof(CDoc, dollar_buf) == 144 &&
               offsetof(CDoc, x) == 184 && offsetof(CDoc, y) == 188 &&
               offsetof(CDoc, best_d) == 224 &&
               offsetof(CDoc, filename) == 304 &&
+              offsetof(CDoc, user_put_s) == 608 &&
               offsetof(CDoc, bin_head) == 632);
 
 #include "KernelACompiler.hpp"
