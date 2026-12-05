@@ -3,21 +3,44 @@
 #include "Compiler/CompilerA.hpp"
 #include "Kernel/KernelB.hpp"
 
-bool MakeHome(CHashTable *kernel)
+static bool HomeInclude(const char *name,bool *found=nullptr)
 {
+  CDirEntry file;
+  const bool present=FileFindCpp(name,&file,
+      FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS);
+  if (found)
+    *found=present;
+  if (!present)
+    return true;
+  const auto result=ExeFile(file.full_name);
+  Free(file.full_name);
+  return result.okay;
+}
+
+extern "C" bool MakeHome(CHashTable *kernel)
+{
+  bool found;
+  if (!HomeInclude("~/MakeHome.HC.Z",&found))
+    return false;
+  if (found)
+    return true;
+  if (!HomeInclude("~/HomeLocalize.HC.Z",&found))
+    return false;
+  if (!found)
+    HomeLocalize();
+  if (!HomeInclude("~/HomeWrappers.HC.Z"))
+    return false;
+
   // Native exports live below the Adam source task's compiler headers.
   const char *maps[]{"::/Kernel/Kernel.MAP.Z", "::/Compiler/Compiler.MAP.Z"};
   for (const char *name : maps)
     if (FileFindCpp(name, nullptr, FUF_JUST_FILES))
       MapFileLoad(name, kernel);
-  CDirEntry home;
-  if (FileFindCpp("~/HomeSys.HC.Z", &home,
-                  FUF_JUST_FILES | FUF_Z_OR_NOT_Z | FUF_SCAN_PARENTS)) {
-    const auto result = ExeFile(home.full_name);
-    Free(home.full_name);
-    if (result.okay)
-      CdCpp("..", false);
-    return result.okay;
-  }
-  return HomeSysInit() && StartUpTasks();
+  if (!HomeInclude("~/HomeKeyPlugIns.HC.Z") ||
+      !HomeInclude("~/HomeSys.HC.Z",&found))
+    return false;
+  if (!found && (!HomeSysInit() || !StartUpTasks()))
+    return false;
+  CdCpp("..",false);
+  return true;
 }

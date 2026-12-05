@@ -5,7 +5,7 @@
 struct CTask;
 struct CDoc;
 
-inline constexpr char AC_STANDBY[] = "::/Doc/StandBy.DD.Z";
+constexpr char AC_STANDBY[] = "::/Doc/StandBy.DD.Z";
 inline constexpr char ACD_WORD_FILENAME[] = "/Adam/AutoComplete/ACWords.DATA.Z";
 inline constexpr char ACD_DEF_FILENAME[] = "/Adam/AutoComplete/ACDefs.DATA";
 inline constexpr char ACD_DEF_FILENAME_Z[] = "/Adam/AutoComplete/ACDefs.DATA.Z";

@@ -419,6 +419,7 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
   COMPILER_BIND(DocHexXYCpp);
   COMPILER_BIND(EdHexInsCpp);
   COMPILER_BIND(DocDump);
+  COMPILER_BIND(MakeHome);
 #undef COMPILER_BIND
 
   auto cmp_addr = CompilerExport(module, "cmp", sizeof(CCmpGlbls), payload);

@@ -1,3 +1,4 @@
+#include "../Adam/AHash.hpp"
 #include "../Adam/AutoComplete/AutoComplete.hpp"
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Adam/God/GodExt.hpp"
@@ -1544,6 +1545,7 @@ bool LoadKernel(CTask &task)
   };
   // System V entries used by host-built C++ modules.
   static const CKernelExport native_exports[] asm("kernel_native_exports"){
+      {"ACInitCpp", reinterpret_cast<uintptr_t>(ACInitCpp)},
       {"AdamErrCpp", reinterpret_cast<uintptr_t>(AdamErrCpp)},
       {"ATAPIDiscPacketCpp", reinterpret_cast<uintptr_t>(ATAPIDiscPacketCpp)},
       {"ATAPIReadBytes", reinterpret_cast<uintptr_t>(ATAPIReadBytes)},
@@ -1704,6 +1706,23 @@ bool LoadKernel(CTask &task)
        reinterpret_cast<uintptr_t>(StrPrintJoin)},
       {"SysSymImportsResolveCpp",
        reinterpret_cast<uintptr_t>(SysSymImportsResolveCpp)},
+      {"CdCpp", reinterpret_cast<uintptr_t>(CdCpp)},
+      {"DirCpp", reinterpret_cast<uintptr_t>(DirCpp)},
+      {"DocTermNewCpp", reinterpret_cast<uintptr_t>(DocTermNewCpp)},
+      {"FsFileLookup", reinterpret_cast<uintptr_t>(FsFileLookup)},
+      {"FsIsDir", reinterpret_cast<uintptr_t>(FsIsDir)},
+      {"KbdTypeMaticCpp", reinterpret_cast<uintptr_t>(KbdTypeMaticCpp)},
+      {"MapFileLoad", reinterpret_cast<uintptr_t>(MapFileLoad)},
+      {"PathDrive", reinterpret_cast<uintptr_t>(PathDrive)},
+      {"SilentCpp", reinterpret_cast<uintptr_t>(SilentCpp)},
+      {"TaskValidateCpp", reinterpret_cast<uintptr_t>(TaskValidateCpp)},
+      {"TaskWaitCpp", reinterpret_cast<uintptr_t>(TaskWaitCpp)},
+      {"TypeCpp", reinterpret_cast<uintptr_t>(TypeCpp)},
+      {"UserCpp", reinterpret_cast<uintptr_t>(UserCpp)},
+      {"WinTileVertCpp", reinterpret_cast<uintptr_t>(WinTileVertCpp)},
+      {"WinToTopCpp", reinterpret_cast<uintptr_t>(WinToTopCpp)},
+      {"WinZBufUpdateCpp", reinterpret_cast<uintptr_t>(WinZBufUpdateCpp)},
+      {"XTalk", reinterpret_cast<uintptr_t>(XTalk)},
   };
   constexpr char name[] = "/Kernel/Kernel";
   if (HashSingleTableFind(name, task.hash_table, HTT_MODULE))

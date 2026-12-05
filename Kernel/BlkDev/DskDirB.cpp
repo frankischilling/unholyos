@@ -104,6 +104,10 @@ extern "C" uint64_t CdCpp(const char *name, uint8_t make_dirs)
     part = end;
   }
   Free(input);
+  if (auto *path = StrNew(dir, task.data_heap)) {
+    Free(dir);
+    dir = path;
+  }
   Free(task.cur_dir);
   task.cur_dir = dir;
   task.cur_dv = dv;

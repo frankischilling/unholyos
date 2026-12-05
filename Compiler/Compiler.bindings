@@ -89,6 +89,7 @@ export ACDDefHC ACDDef
 export ACFillInHC ACFillIn
 export ACManHC ACMan
 export MakeAdam __unholyos_sysv.MakeAdam
+export MakeHome __unholyos_sysv.MakeHome
 export CtrlSliderGetHC CtrlSliderGet
 export TemplateCtrlSliderHC TemplateCtrlSlider
 export EdCodeToolsCpp __unholyos_sysv.EdCodeToolsCpp
@@ -132,6 +133,24 @@ export PopUpRangeF64ExpHC PopUpRangeF64Exp
 export PopUpRangeF64LogHC PopUpRangeF64Log
 export DocGetStr2HC DocGetStr2
 
+import native ACInitCpp __unholyos_sysv.ACInitCpp
+import native CdCpp __unholyos_sysv.CdCpp
+import native DirCpp __unholyos_sysv.DirCpp
+import native DocTermNewCpp __unholyos_sysv.DocTermNewCpp
+import native _Z12FsFileLookupRK4CDrvPKcbbR15CRedSeaDirEntryRm __unholyos_sysv.FsFileLookup
+import native _Z7FsIsDirRK4CDrvPKc __unholyos_sysv.FsIsDir
+import native KbdTypeMaticCpp __unholyos_sysv.KbdTypeMaticCpp
+import native _Z11MapFileLoadPKcP10CHashTable __unholyos_sysv.MapFileLoad
+import native _Z9PathDriveRK5CTaskc __unholyos_sysv.PathDrive
+import native SilentCpp __unholyos_sysv.SilentCpp
+import native TaskValidateCpp __unholyos_sysv.TaskValidateCpp
+import native TaskWaitCpp __unholyos_sysv.TaskWaitCpp
+import native TypeCpp __unholyos_sysv.TypeCpp
+import native UserCpp __unholyos_sysv.UserCpp
+import native WinTileVertCpp __unholyos_sysv.WinTileVertCpp
+import native WinToTopCpp __unholyos_sysv.WinToTopCpp
+import native WinZBufUpdateCpp __unholyos_sysv.WinZBufUpdateCpp
+import native _Z5XTalkP5CTaskPKclPKm __unholyos_sysv.XTalk
 import native AdamErrCpp __unholyos_sysv.AdamErrCpp
 import native ATAPIDiscPacketCpp __unholyos_sysv.ATAPIDiscPacketCpp
 import native _Z14ATAPIReadBytesRK7CBlkDevPhmm __unholyos_sysv.ATAPIReadBytes

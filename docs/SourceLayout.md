@@ -1885,10 +1885,16 @@ lookahead. Some of the reference's form actions remain pending.
 formats optional startup text before passing it to `XTalk`, as in
 `Kernel/KTask.HC`. `UserCmdLine` and `SrvCmdLine` call the named
 `UserStartUp` and `SrvStartUp` hooks through `_CALLEXTSTR` in the current
-task's hash chain. `MakeHome.cpp` executes `~/HomeSys` when present,
-with the root file as fallback, and then calls `Cd("..")` as in
-`MakeHome.HC`. When neither file exists, `HomeSys.cpp` publishes the native
-defaults in Adam's symbol table. A child's task-local definition can
+task's hash chain. The loaded compiler module runs `MakeHome.cpp`,
+which first looks for the complete `~/MakeHome` override. The native
+sequence runs `HomeLocalize`, `HomeWrappers`, loads both symbol maps,
+then runs `HomeKeyPlugIns` and `HomeSys`. Each source search prefers
+the Home directory and also checks the drive root for regular and
+compressed source. `HomeLocalize.cpp` supplies the default keyboard
+repeat rate, time offset and mouse scales. `HomeSys.cpp` publishes the
+native defaults in Adam's symbol table when there is no `HomeSys` source.
+Adam returns to the parent directory after the native sequence.
+A child's task-local definition can
 override the inherited hook. `TaskInit` takes the initial window bounds
 from `text.cols` and `text.rows` once graphics is initialized.
 The native user hook in `HomeSys.cpp` loads
@@ -4843,8 +4849,9 @@ kernel withdraws its `DocTop` export after the compiler module resolves
 its import. `Adam/DolDoc/DocRecalcLib.HC` then supplies the public HolyC
 definition. [Boot.md](Boot.md) records the build and boot checks.
 
-The host-linked image retains Adam and the boot probes in low memory;
-the compiler objects now form the separate TOSB module.
+The host-linked image retains parts of Adam and the boot probes in low
+memory. The compiler objects, including the native Home startup code
+and its HolyC entry adapters, form the separate TOSB module.
 `Kernel/Kernel.ld` keeps the kernel file below the reference DVD loader
 at `0x96600`. The kernel clears its BSS after `BootDVD.HC` transfers
 control to `CORE0_16BIT_INIT`, so the BSS can use the former loader

@@ -109,6 +109,7 @@ extern "C" int64_t KbdMsEvtTimeCpp();
 void KbdPoll();
 bool KbdMsInit();
 bool KbdInit();
+extern "C" void KbdTypeMaticCpp(uint8_t delay);
 bool KbdCmdSend(uint16_t port, uint8_t value);
 bool KbdCmdRead(uint8_t &value, bool auxiliary = false);
 void Ps2PktRead(uintptr_t **ret_addr = nullptr);

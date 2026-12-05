@@ -178,6 +178,7 @@ constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToo
 constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";
 constexpr std::string_view compiler_adam_startup_name = "__unholyos_sysv.MakeAdam";
+constexpr std::string_view compiler_home_startup_name = "__unholyos_sysv.MakeHome";
 constexpr std::string_view compiler_status_name =
     "__unholyos_compiler.CInitStatus";
 constexpr std::string_view compiler_types_name = "internal_types_table";
@@ -465,7 +466,15 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       Check(record.type == 16 && export_names.insert(record.name).second,
             "Compiler exports must be unique and relative");
     }
-  Check(native_imports == 139 && data_imports == 50 &&
+  constexpr std::string_view home_imports[]{
+      "ACInitCpp", "CdCpp", "DirCpp", "DocTermNewCpp", "FsFileLookup", "FsIsDir",
+      "KbdTypeMaticCpp", "MapFileLoad", "PathDrive", "SilentCpp", "TaskValidateCpp",
+      "TaskWaitCpp", "TypeCpp", "UserCpp", "WinTileVertCpp", "WinToTopCpp",
+      "WinZBufUpdateCpp", "XTalk"};
+  Check(native_imports == 139 + std::size(home_imports) && data_imports == 50 &&
+            std::ranges::all_of(home_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
             import_names.contains("gr_point_offsets") &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
@@ -542,6 +551,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          std::string(compiler_code_tools_name),
                                          std::string(compiler_sprite_resource_name),
                                          std::string(compiler_adam_startup_name),
+                                         std::string(compiler_home_startup_name),
                                          "__unholyos_sysv.DocKeyCommandCpp",
                                          "__unholyos_sysv.DocPlainToggleCpp",
                                          "__unholyos_sysv.DocPickNameCpp",

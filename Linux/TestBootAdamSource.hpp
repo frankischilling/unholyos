@@ -1170,7 +1170,7 @@ private:
             } else
               Check(HomeStartUpName(name) && uint32_t(symbol[2]) ==
                       (HTT_EXPORT_SYS_SYM | HTF_IMM) &&
-                      symbol[8] && symbol[8] < 0x96600 &&
+                      Contains(compiler_payload,symbol[8],1) &&
                       home_exports.emplace(name, symbol[8]).second,
                   "Invalid native HomeSys startup export");
           } else {

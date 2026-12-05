@@ -1971,7 +1971,8 @@ int main(int argc, char **argv)
   }
   if ((argc == 4 || argc == 5) &&
       (mode == "--digits" || mode == "--user-task" ||
-       mode == "--home-startup" || mode == "--home-startup-root"))
+       mode == "--home-startup" || mode == "--home-startup-root" ||
+       mode == "--home-startup-override"))
     return TestUserTask(argc, argv, mode);
   const bool single_boot = argc == 6 && mode == "--boot-case";
   if (argc != 4 && argc != 5 && !single_boot) {
