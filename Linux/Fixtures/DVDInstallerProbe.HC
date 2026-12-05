@@ -1,3 +1,39 @@
+Bool DVDInstallerImage()
+{
+  CBlkDev *bd=BlkDevNextFreeSlot('B',BDT_RAM);
+  CFile *image;
+  CDirEntry stage;
+  U8 source[STR_LEN],*buf=CAlloc(DVD_BLK_SIZE),reader;
+  I64 patch,stage_blk;
+  Bool okay=FALSE;
+  bd->max_blk=1023;
+  if (BlkDevAdd(bd,,FALSE,TRUE)!=1 || !buf || !DirMk("B:/DVDTree") ||
+      !FileWrite("B:/DVDTree/Stage.BIN.C",buf,777))
+    goto cleanup;
+  if (ExePrint("RedSeaISO(\"B:/Installer.ISO.C\",\"B:/DVDTree\","
+               "\"B:/DVDTree/Stage.BIN.C\");")<=0)
+    goto cleanup;
+  reader=MountFile("B:/Installer.ISO.C");
+  if (!reader) goto cleanup;
+  StrPrint(source,"%C:/Stage.BIN.C",reader);
+  stage_blk=-1;
+  if (FileFind(source,&stage,FUF_JUST_FILES)) {
+    stage_blk=stage.clus;
+    Free(stage.full_name);
+  }
+  Unmount(reader);
+  patch=ExePrint("BDVD_BLK_LO-BDVD_START;");
+  image=FOpen("B:/Installer.ISO.C","rc");
+  if (image && stage_blk>0 && patch>0 && patch+4<=DVD_BLK_SIZE &&
+      FBlkRead(image,buf,21*DVD_BLK_SIZE/BLK_SIZE,DVD_BLK_SIZE/BLK_SIZE))
+    okay=buf[0]==0xFC && *(buf+patch)(U32 *)==stage_blk/4;
+  FClose(image);
+cleanup:
+  if (bd->bd_signature==BD_SIGNATURE_VAL) BlkDevDel(bd);
+  Free(buf);
+  return okay;
+}
+
 U0 DVDInstallerProbe()
 {
   U8 *dir=DirCur;
@@ -25,6 +61,7 @@ U0 DVDInstallerProbe()
       ISOT_TERMINATOR==255 && BOOT_RAM_BASE==0x7C00 &&
       BOOT_RAM_LIMIT==0x97000 && BOOT_STK_SIZE==BLK_SIZE)
     res|=8;
+  if (loaded && DVDInstallerImage()) res|=16;
   "DVD installer %02X DONE\n",res;
 }
 DVDInstallerProbe;

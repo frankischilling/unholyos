@@ -116,7 +116,7 @@ int main(int argc, char **argv)
     }
     return TestTextProgram(argc, argv, false,
                            {"dvd-installer-source", "/DVDInstallerProbe.HC", "",
-                            "DVD installer ", "DONE", "DVD installer 0F DONE\n",
+                            "DVD installer ", "DONE", "DVD installer 1F DONE\n",
                             {}, true});
   }
   if ((argc == 4 || argc == 5) &&

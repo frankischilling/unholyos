@@ -385,6 +385,28 @@ bool FImageReadBytes(CFile *f,uint8_t *buf,uint64_t pos,size_t bytes)
   return true;
 }
 
+static constexpr int64_t FF_IMAGE_PREFIX=64;
+
+// The DVD installer writes the loader to the open ISO after filling RedSea.
+// Match the live file extent under its backing lock before issuing that I/O.
+static CBlkDev *FImagePrefixDevice(const CFile &f)
+{
+  if (!(f.flags&FF_CONTIGUOUS) || !f.de.full_name || !blkdev.blkdevs)
+    return nullptr;
+  for (size_t i=0;i<BLKDEVS_NUM;i++) {
+    auto &bd=blkdev.blkdevs[i];
+    if (bd.bd_signature!=BD_SIGNATURE_VAL || bd.type!=BDT_ISO_FILE_WRITE)
+      continue;
+    const auto *owner=bd.file_dsk;
+    if (owner && owner->dv==f.dv && owner->de.clus==f.de.clus &&
+        owner->de.size==f.de.size && owner->de.full_name &&
+        !StrICmpCpp(owner->de.full_name,f.de.full_name) &&
+        BlkDevImageCanWrite(&bd))
+      return &bd;
+  }
+  return nullptr;
+}
+
 extern "C" CFile *FOpenCpp(const char *filename, const char *flags, int64_t cnt)
 {
   if (!filename || !flags)
@@ -419,7 +441,17 @@ extern "C" CFile *FOpenCpp(const char *filename, const char *flags, int64_t cnt)
   }
 
   bool write = FFlag(flags, 'w');
-  if (write && (!WritableFS(*f->dv) || DrvHasImageDependents(*f->dv))) {
+  if (write && DrvHasImageDependents(*f->dv) && FFlag(flags,'+')) {
+    CDiskLock lock(*f->dv);
+    if (FileFindCpp(full_name,&f->de,FUF_JUST_FILES) && FImagePrefixDevice(*f)) {
+      f->flags|=FF_WRITE|FF_IMAGE_PREFIX;
+      f->max_blk=f->de.size/BLK_SIZE-1;
+      Free(full_name);
+      return f;
+    }
+  }
+  if (write && (!WritableFS(*f->dv) || DrvHasImageDependents(*f->dv) ||
+                f->de.full_name)) {
     Free(full_name);
     FDel(f);
     return nullptr;
@@ -490,6 +522,10 @@ extern "C" void FCloseCpp(CFile *f)
     return;
   if (FImageMounted(f))
     RaiseHolyC(0x656C6946); // File: the block device owns this handle.
+  if (f->flags&FF_IMAGE_PREFIX) {
+    FDel(f);
+    return;
+  }
   if (f->dv && (f->flags&(FF_WRITE|FF_BUF_DIRTY|FF_NEEDS_WRITE)) &&
       DrvHasImageDependents(*f->dv))
     RaiseHolyC(0x656C6946); // File: preserve the handle until unmount.
@@ -531,7 +567,12 @@ extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt
   if (cnt <= 0)
     return true;
   if (!buf) return false;
-  if (f->dv->fs_type==FSt_FAT32) {
+  if (f->flags&FF_IMAGE_PREFIX) {
+    CDiskLock lock(*f->dv);
+    auto *bd=FImagePrefixDevice(*f);
+    if (!bd || !BlkDevReadBytes(*bd,buf,uint64_t(blk)*BLK_SIZE,size_t(cnt)*BLK_SIZE))
+      return false;
+  } else if (f->dv->fs_type==FSt_FAT32) {
     if (f->de.size<0 || __int128(blk)+cnt>(__int128(f->de.size)+BLK_SIZE-1)/BLK_SIZE ||
         !FAT32StreamEnsure(*f,uint64_t(blk)+cnt,false)) return false;
     if (f->flags&FF_CONTIGUOUS) {
@@ -558,12 +599,18 @@ extern "C" uint64_t FBlkWriteCpp(CFile *f, const uint8_t *buf, int64_t blk,
                                  int64_t cnt)
 {
   if (!FBlkRange(f, blk, cnt) || !(f->flags & FF_WRITE) ||
-      DrvHasImageDependents(*f->dv))
+      (!(f->flags&FF_IMAGE_PREFIX) && DrvHasImageDependents(*f->dv)))
     return false;
   if (cnt <= 0)
     return true;
   if (!buf) return false;
-  if (f->dv->fs_type==FSt_FAT32) {
+  if (f->flags&FF_IMAGE_PREFIX) {
+    CDiskLock lock(*f->dv);
+    auto *bd=FImagePrefixDevice(*f);
+    if (!bd || blk>=bd->drv_offset || cnt>bd->drv_offset-blk ||
+        !BlkDevWriteBytes(*bd,buf,uint64_t(blk)*BLK_SIZE,size_t(cnt)*BLK_SIZE))
+      return false;
+  } else if (f->dv->fs_type==FSt_FAT32) {
     if (!WritableFS(*f->dv) || __int128(blk)+cnt>UINT32_MAX/BLK_SIZE)
       return false;
     if (f->flags&FF_CONTIGUOUS) {

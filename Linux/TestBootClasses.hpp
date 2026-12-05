@@ -94,6 +94,10 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CMBRPrt",
                                        "CMasterBoot",
                                        "CATARep",
+                                       "CPalindromeU16",
+                                       "CPalindromeU32",
+                                       "CISODirEntry",
+                                       "CISOPriDesc",
                                        "CExcept",
                                        "CMemUnused",
                                        "CMemUsed",
@@ -179,7 +183,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 190);
+  static_assert(class_count == 194);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -280,6 +284,14 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 512, "Startup MBR record has the wrong size");
           if (name == "CATARep")
             Check(block[8] == 56, "Startup ATA report record has the wrong size");
+          if (name == "CPalindromeU16")
+            Check(block[8] == 4, "Startup ISO16 record has the wrong size");
+          if (name == "CPalindromeU32")
+            Check(block[8] == 8, "Startup ISO32 record has the wrong size");
+          if (name == "CISODirEntry")
+            Check(block[8] == 34, "Startup ISO directory entry has the wrong size");
+          if (name == "CISOPriDesc")
+            Check(block[8] == 2044, "Startup ISO volume descriptor has the wrong size");
           if (name == "CMemE820")
             Check(block[8] == 20, "Startup E820 record has the wrong size");
           if (name == "CDocEntryBase")

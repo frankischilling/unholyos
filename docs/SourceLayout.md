@@ -127,9 +127,17 @@ The distribution also carries Terry A. Davis's unchanged `BootDVDIns.HC`,
 `BootDVD.HC`, and `DskISORedSea.HC` from the pinned reference at their
 original paths. `make test-dvd-installer-source` loads the installer and
 its includes through the guest compiler and checks the DVD loader labels,
-boot constants, and ISO record layout exposed to HolyC.
+boot constants, and ISO record layout exposed to HolyC. The installer
+writes a RedSea image, and the test checks its loader and the patched
+sector address of the stage-two file.
 The test boots `build/unholyos-test.iso` with QEMU using `-machine pc
--cpu qemu64 -smp 1 -m 512 -boot d` and expects `DVD installer 0F DONE`.
+-cpu qemu64 -smp 1 -m 512 -boot d` and expects `DVD installer 1F DONE`.
+
+`Kernel/BlkDev/DskCFile.cpp` allows `FOpen("wc+")` on the backing file
+of a writable mounted image. `RedSeaISO9660Stage1` uses that handle to
+patch the boot area before unmounting. Writes through the handle are
+limited to blocks before the mounted volume so its filesystem metadata
+continues to be managed by the mounted drive.
 
 The `PRS1B_CLASS` case in `Compiler/PrsVar.HC` assigns consecutive member offsets without inserting alignment padding. As a result, `CISODirEntry` occupies 34 bytes and `CISOPriDesc` occupies 2,044 bytes. Its `root_dir_record` starts at byte 152, `publisher_id` at byte 314, and `file_structure_version` at byte 877. C++ representations need packed fields and assertions for these sizes and offsets.
 
