@@ -86,12 +86,12 @@ static bool DataAddress(CDocEntry &entry, uint8_t *&ptr, size_t &size)
 {
   auto type = static_cast<CRawType>(entry.raw_type);
   size = TypeSize(type);
-  if (!size)
+  if (!size && type!=RT_I0 && type!=RT_U0)
     return false;
   if ((entry.base.de_flags & DOCEF_DEREF_DATA) &&
       !(entry.base.de_flags & DOCEF_REMALLOC_DATA)) {
     ptr = entry.data;
-    return ChkPtrRange(ptr, size);
+    return ptr && (!size || ChkPtrRange(ptr,size));
   }
   ptr = reinterpret_cast<uint8_t *>(&entry.data);
   return true;
@@ -128,7 +128,7 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
   if (d == DOCM_CANCEL) {
     if (!DataAddress(entry, ptr, size))
       return;
-    d = DataValue(ptr, entry.raw_type, size);
+    d = size ? DataValue(ptr, entry.raw_type, size) : 0;
   }
   if (base.de_flags & DOCEF_LST) {
     auto *list = DataList(doc, entry);
@@ -239,6 +239,8 @@ bool DocDataScan(CDoc &doc, CDocEntry &entry)
       return false;
     if (len > size_t(entry.len) + base.min_col)
       base.tag[size_t(entry.len) + base.min_col] = 0;
+    if (!size)
+      return true;
     if (entry.raw_type <= RT_U32) {
       uint64_t args[]{reinterpret_cast<uintptr_t>(&value),
                       reinterpret_cast<uintptr_t>(entry.my_fmt_data)};
@@ -284,7 +286,8 @@ bool DocDataScan(CDoc &doc, CDocEntry &entry)
     }
   } else
     value = bool(base.de_flags & DOCEF_CHECKED_COLLAPSED);
-  MemCpy(ptr, &value, size);
+  if (size)
+    MemCpy(ptr,&value,size);
   return true;
 }
 
