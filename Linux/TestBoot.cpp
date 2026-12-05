@@ -137,6 +137,12 @@ int main(int argc, char **argv)
                            {"aot-local-extern", "/AOTLocalExternBuild.HC", "",
                             "Local extern compile ", "DONE",
                             "Local extern compile 0 0\nLocal extern 3 DONE\n", {}, true});
+  if ((argc == 4 || argc == 5) && mode == "--aot-zero-globals")
+    return TestTextProgram(argc, argv, false,
+                           {"aot-zero-globals", "/AOTZeroGlobalBuild.HC", "",
+                            "AOT zero globals compile ", "AOT zero globals load ",
+                            "AOT zero globals compile 0\nAOT zero globals 7 DONE\n"
+                            "AOT zero globals load 1\n", {}, true});
   if ((argc == 4 || argc == 5) &&
       (mode == "--opaque-blot" || mode == "--opaque-blot-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),

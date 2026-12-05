@@ -475,7 +475,8 @@ COMPILER_WARNING_TEST_ISO := $(BUILD)/compiler-warning-test.iso
 MEMORY_DUMP_PROBE := Linux/Fixtures/MemoryDumpProbe.HC
 MEMORY_DUMP_TEST_ISO := $(BUILD)/memory-dump-test.iso
 AOT_DATA_HEAP_PROBES := Linux/Fixtures/HeapGlobals.PRJ Linux/Fixtures/HeapGlobalsInvalid.PRJ \
-	Linux/Fixtures/HeapStaticInit.PRJ
+	Linux/Fixtures/HeapStaticInit.PRJ Linux/Fixtures/AOTZeroGlobalBuild.HC \
+	Linux/Fixtures/AOTZeroGlobalProbe.HC
 AOT_DATA_HEAP_TEST_ISO := $(BUILD)/aot-data-heap-test.iso
 BIT_FIELD_PROBE := Linux/Fixtures/BitFieldProbe.HC
 BIT_FIELD_TEST_ISO := $(BUILD)/bit-field-test.iso
@@ -1604,6 +1605,7 @@ $(AOT_DATA_HEAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $
 test-aot-data-heap: $(AOT_DATA_HEAP_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --aot-data-heap "$(QEMU)" $(AOT_DATA_HEAP_TEST_ISO)
 	$(BOOT_TEST) --aot-heap-static-init "$(QEMU)" $(AOT_DATA_HEAP_TEST_ISO)
+	$(BOOT_TEST) --aot-zero-globals "$(QEMU)" $(AOT_DATA_HEAP_TEST_ISO)
 
 test: test-aot-data-heap
 
