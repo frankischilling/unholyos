@@ -807,7 +807,7 @@ private:
     if (type <= ARGT_REL32)
       return true;
     if (!Constant(arg.num))
-      return width >= 4;
+      return width >= (mode == 16 || arg.width == 2 ? 2U : 4U);
     unsigned shift = 64 - 8 * width;
     uint64_t value = arg.num.addend;
     return type <= ARGT_IMM64

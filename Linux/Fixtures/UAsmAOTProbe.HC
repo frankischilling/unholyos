@@ -1,8 +1,34 @@
+// TOSB patch types from KernelA.HH.
+#define ASM16_REL32_EXPORT 16
+#define ASM16_ABS_ADDR 20
+
+U0 Asm16AbsoluteCheck(I64 errs)
+{
+  I64 size,checks=0;
+  "Asm16 absolute AOT compile %d\n",errs;
+  if (!errs) {
+    CBinFile *file=FileRead("B:/Asm16AbsoluteProbe.BIN.Z",&size),*loaded;
+    if (file && size>=sizeof(CBinFile)+31) {
+      U8 *p=file(U8 *)+sizeof(CBinFile),*patch=file(U8 *)+file->patch_table_offset;
+      if (p[0](U64)==0x0003EB815B0000E8 && p[8](U32)==0x0304EBC1 &&
+          p[12](U32)==0xAA000F00 && p[16]==0x55) checks|=1;
+      if (patch[0]==ASM16_REL32_EXPORT) patch+=6+StrLen(patch+5);
+      if (patch[0]==ASM16_ABS_ADDR && patch[1](U32)==2 && !patch[5] &&
+          ((patch[6](U32)==6 && patch[10](U32)==11) ||
+           (patch[6](U32)==11 && patch[10](U32)==6))) checks|=2;
+      loaded=Load("B:/Asm16AbsoluteProbe.BIN.Z",LDF_NO_ABSS|LDF_SILENT);
+      if (loaded && !MemCmp(loaded(U8 *)+sizeof(CBinFile),p,17)) checks|=4;
+    }
+    Free(file);
+  }
+  "Asm16 absolute %X DONE\n",checks;
+}
+
 // Run on a fresh guest with the probe sources on the boot volume.
 U0 UAsmAOTRun()
 {
   CBlkDev *bd;
-  I64 uasm_errs,data_errs,member_errs,directive_errs;
+  I64 uasm_errs,data_errs,member_errs,directive_errs,word_errs;
   if (!Let2Drv('B',FALSE)) {
     bd=BlkDevNextFreeSlot('B',BDT_RAM);
     bd->max_blk=511;
@@ -12,6 +38,7 @@ U0 UAsmAOTRun()
   data_errs=Cmp("::/AsmDataListProbe.HC",,"B:/AsmDataListProbe.BIN.Z");
   member_errs=Cmp("::/AsmMemberOffsetProbe.HC",,"B:/AsmMemberOffsetProbe.BIN.Z");
   directive_errs=Cmp("::/AsmDirectiveProbe.HC",,"B:/AsmDirectiveProbe.BIN.Z");
+  word_errs=Cmp("::/Asm16AbsoluteProbe.HC",,"B:/Asm16AbsoluteProbe.BIN.Z");
   "UAsm AOT compile %d\n",uasm_errs;
   "UAsm AOT load %d\n",!!Load("B:/UAsmProbe.BIN.Z",LDF_SILENT);
   "Asm data AOT compile %d\n",data_errs;
@@ -20,6 +47,7 @@ U0 UAsmAOTRun()
   "Asm members AOT load %d\n",!!Load("B:/AsmMemberOffsetProbe.BIN.Z",LDF_SILENT);
   "Asm directives AOT compile %d\n",directive_errs;
   "Asm directives AOT load %d\n",!!Load("B:/AsmDirectiveProbe.BIN.Z",LDF_SILENT);
+  Asm16AbsoluteCheck(word_errs);
 }
 
 UAsmAOTRun;
