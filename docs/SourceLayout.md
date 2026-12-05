@@ -2873,6 +2873,15 @@ place and advances to the next entry if the cursor has reached the end
 of the tag. Inserting before a noneditable entry copies its layout and
 places the new text at the reference X coordinate.
 
+In `Adam/DolDoc/DocChar.HC::EdCharIns`, the second consecutive dollar
+enters a literal byte through the insert or overstrike path. A longer
+dollar command runs through the DolDoc parser when its closing dollar
+arrives. Tab inserts a `DOCT_TAB` entry in insert mode and is consumed
+in overstrike outside forms. On a form field, Tab and Shift+Tab both
+advance through `DocFormFwd`. Overstrike also advances when the cursor
+starts on non-field text. Hex entries process character input before
+the Tab branch, as in `DocChar.HC`.
+
 Terry A. Davis's `Apps/Psalmody` files retain the pinned Git blobs at
 their original paths. The DVD packages eight compressed files directly
 from the stock TempleOS 5.03 DVD (ISO SHA-256
