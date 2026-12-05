@@ -1386,7 +1386,11 @@ their HolyC hit-test callbacks before the border hit zones. It keeps a
 captured control until release and applies wheel changes to the
 focused window under the pointer. During a capture the local
 thumb rectangle moves while the screen hit bounds stay cached
-until the control is released.
+until the control is released. Captured control callbacks use the window
+origin saved at the press, with the border offset applied when applicable,
+as in `Adam/WinMgr.HC::WinMgrTask`. The graphics test moves a window
+during left and right captures, clears the border flag during the right
+capture, and checks the held and released coordinates.
 
 Document presses move the cursor in the window under the pointer. A release
 raises the window under the pointer and uses its current document entry,
