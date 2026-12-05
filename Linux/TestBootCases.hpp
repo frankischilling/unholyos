@@ -424,6 +424,18 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--original-startup")) {
+      Check(reference || boot.find("UnholyOS: Original StartOS.HC returned")!=std::string::npos,
+            "Original StartOS.HC did not return to the kernel");
+      test.wait_text("AutoComplete is in StandBy");
+      test.cmd(R"("Adam startup %d %d\n",40+2,Bt(&sys_run_level,RLf_HOME);)");
+      const auto screen=test.visible(test.wait_text("Adam startup 42 1"));
+      std::ofstream(dir/"original-startup.txt") << screen;
+      test.snapshot("original-startup");
+      vm.Quit();
+      std::cout << "Original Adam startup reached Home and evaluated 40+2 to 42\n";
+      return 0;
+    }
     if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops") ||
         mode.starts_with("--mass-spring") || mode.starts_with("--gr-models") ||
         mode.starts_with("--budget") || mode.starts_with("--psalmody") ||

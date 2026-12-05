@@ -5,15 +5,17 @@ DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC)
 		--file-at Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/Rev.HC \
 		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD
 DISTRO_MEDIA += Adam/DevInfo.HC
-DISTRO_ARGS += --file-at Adam/DevInfo.HC Adam/DevInfo.HC
+DISTRO_ARGS += --file-at Adam/DevInfo.HC "$(ADAM_STARTUP_ROOT)Adam/DevInfo.HC"
 DVD_INSTALLER_HC := $(addprefix Adam/Opt/Boot/,BootDVD.HC BootDVDIns.HC DskISORedSea.HC)
 DISTRO_MEDIA += $(DVD_INSTALLER_HC)
-DISTRO_ARGS += $(foreach asset,$(DVD_INSTALLER_HC),--file-at $(asset) $(asset))
+DISTRO_ARGS += $(foreach asset,$(DVD_INSTALLER_HC),--file-at $(asset) "$(ADAM_STARTUP_ROOT)$(asset)")
 DSK_PRT_HC := Adam/ABlkDev/DskPrt.HC
 DSK_CHK_HC := Adam/ABlkDev/DskChk.HC
 DISTRO_MEDIA += $(DSK_PRT_HC) $(DSK_CHK_HC)
-DISTRO_ARGS += --file-at $(DSK_PRT_HC) $(DSK_PRT_HC) --file-at $(DSK_CHK_HC) $(DSK_CHK_HC)
+DISTRO_ARGS += --file-at $(DSK_PRT_HC) "$(ADAM_STARTUP_ROOT)$(DSK_PRT_HC)" \
+	--file-at $(DSK_CHK_HC) "$(ADAM_STARTUP_ROOT)$(DSK_CHK_HC)"
 include Apps/MakeApps.mk
+include Linux/MakeOriginalStartup.mk
 
 # Diagnostic media keep the two startup terminals for the task and heap probes.
 $(ISO) $(HDD_IMAGE): $(AC_STANDBY)

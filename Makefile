@@ -419,9 +419,9 @@ STARTUP_DOC := Doc/Start.DD
 PCI_DEV_FILE := Misc/PCIDevices.DD
 COMPILER_RESOURCE := Compiler/OpCodes.DD
 include Adam/MakeAdam.mk
-COMPILER_ISO_ARGS := --file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) \
+COMPILER_ISO_ARGS = --file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) \
 	--file-at Compiler/Compiler.BIN $(COMPILER_MODULE) \
-	$(foreach source,$(ADAM_STARTUP_SOURCES),--file-at $(source) $(source)) \
+	$(foreach source,$(ADAM_STARTUP_SOURCES),--file-at $(source) "$(ADAM_STARTUP_ROOT)$(source)") \
 	$(foreach doc,$(ADAM_STARTUP_DOCS),--compress-at $(doc).Z $(doc)) \
 	--compress-at $(GOD_VOCAB).Z $(GOD_VOCAB)
 MODULE_PROBE := Linux/Fixtures/LoadProbe.BIN

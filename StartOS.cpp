@@ -1,3 +1,38 @@
+#ifdef UNHOLYOS_ORIGINAL_STARTUP
+#include "Adam/Gr/GrGlbls.hpp"
+#include "Compiler/CompilerA.hpp"
+#include "Kernel/KernelB.hpp"
+
+bool StartOS()
+{
+  auto *task=CurrentTask();
+  auto *table=HashTableNew(1024,task->data_heap);
+  if (!table)
+    return false;
+  table->next=task->hash_table;
+  task->hash_table=table;
+  DbgModeCpp(false);
+
+  // The compiler module has resolved its native DocTop import. Let the
+  // original DolDoc sources supply their own public definition.
+  if (auto *doc_top=HashSingleTableFind("DocTop",table->next,HTT_EXPORT_SYS_SYM)) {
+    HashRemove(doc_top,table->next);
+    HashDel(doc_top);
+  }
+
+  // GrGlbls.HC and the kernel's VGA routines share this record.
+  const CExeGlblAlias graphics{"gr",reinterpret_cast<uint8_t *>(&gr),sizeof(gr)};
+  const auto result=ExeFile("::/StartOS.HC",0,&graphics);
+  if (!result.okay) {
+    SerialPutS("UnholyOS: Original StartOS.HC failed ");
+    SerialPutHex(result.exception);
+    SerialPutS("\r\n");
+    return false;
+  }
+  SerialPutS("UnholyOS: Original StartOS.HC returned\r\n");
+  return true;
+}
+#else
 #include "Adam/Ctrls/CtrlsA.hpp"
 #include "Adam/DolDoc/DolDoc.hpp"
 #include "Adam/God/GodBible.hpp"
@@ -89,3 +124,4 @@ bool StartOS()
     SerialPutS("UnholyOS: Could not start the user task\r\n");
   return true;
 }
+#endif

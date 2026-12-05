@@ -842,7 +842,8 @@ CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
                            const CLexHashTableContext *htc, CExeCode **retained_code,
                            const CExeGlblAlias *glbl_alias = nullptr);
 bool AdamGraphicsAOTHeaders(CHashTable *table);
-CExeResult ExeFile(const char *name, int64_t flags = 0);
+CExeResult ExeFile(const char *name, int64_t flags = 0,
+                   const CExeGlblAlias *glbl_alias = nullptr);
 CExeResult ExeDoc(CDoc &doc, int64_t flags = 0);
 uint64_t DocResult(CExeResult result);
 CExeResult DocTreeExe(CDoc *doc, const char *path);
