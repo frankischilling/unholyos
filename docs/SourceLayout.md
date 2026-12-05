@@ -1371,6 +1371,10 @@ right, bottom, and right edges. The held drag keeps its task through
 successive refreshes, using `WinHorz` and `WinVert` for bounds and
 raising the task with `WinToTop` at the start. `WIF_SELF_BORDER`
 and `WIF_FOCUS_TASK_BORDER` gate the gestures and title actions.
+After a normal refresh, the window manager visits tasks from the top
+of the stack through its own task and calls `TaskDerivedValsUpdate` with
+the Z-buffer update disabled, following `Adam/WinMgr.HC::WinMgrTask`.
+This refreshes the window geometry and its control callbacks each pass.
 The control dispatch in `Adam/WinMgr.cpp` checks control rectangles or
 their HolyC hit-test callbacks before the border hit zones. It keeps a
 captured control until release and applies wheel changes to the

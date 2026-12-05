@@ -1686,7 +1686,8 @@ void BootProbe()
     BootSchedulerReport(*adam_task->cur_dv);
     BootJobReport(*adam_task->cur_dv);
     BootKeyboardReport(*adam_task->cur_dv);
-    BootFileProgramsReport(*adam_task->cur_dv, "MouseProbe\0MouseOverlapProbe\0");
+    BootFileProgramsReport(*adam_task->cur_dv,
+        "MouseProbe\0MouseOverlapProbe\0WinDerivedPassProbe\0");
     if (BootFileProgramReport(*adam_task->cur_dv, "/DCProbe.HC").okay)
       if (auto *ram = MountedDrive('B'))
         BootGuestFileReport(*ram, "/DCProbe.GR.Z");
