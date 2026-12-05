@@ -28,6 +28,9 @@ extern "C" bool MakeHome(CHashTable *kernel)
     return false;
   if (!found)
     HomeLocalize();
+  // The reference MakeBoot and MakeUtils both return to /Adam/Opt.
+  if (FileFindCpp("/Adam/Opt",nullptr,FUF_JUST_DIRS))
+    CdCpp("/Adam/Opt",false);
   if (!HomeInclude("~/HomeWrappers.HC.Z"))
     return false;
 

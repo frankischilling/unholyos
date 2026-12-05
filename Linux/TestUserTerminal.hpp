@@ -1129,8 +1129,8 @@ static int TestUserTask(int argc, char **argv, std::string_view mode)
       const std::string_view expected =
           mode == "--home-startup-override" ? "MakeHome override T:/Home 0\n" :
           mode == "--home-startup-root" ?
-              "HomeSys T:/ 1 1 42 1 0\nHome hooks T:/ 123 42\n" :
-              "HomeSys T:/Home 1 1 42 1 0\nHome hooks T:/Home 123 42\n";
+              "HomeSys T:/ 1 1 42 1 0\nHome hooks T:/ 123 42 /Adam/Opt\n" :
+              "HomeSys T:/Home 1 1 42 1 0\nHome hooks T:/Home 123 42 /Adam/Opt\n";
       if (output.find(expected) == std::string::npos) {
         std::this_thread::sleep_for(150ms);
         std::smatch match;

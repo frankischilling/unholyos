@@ -7,7 +7,7 @@ $(MAKE_HOME_OVERRIDE_TEST_ISO): $(MAKE_HOME_OVERRIDE_PROBE)
 $(MAKE_HOME_OVERRIDE_TEST_ISO): private HOME_EXTRA_ARGS := --file-at Home/MakeHome.HC $(MAKE_HOME_OVERRIDE_PROBE)
 
 $(HOME_SYS_TEST_ISO) $(HOME_SYS_ROOT_TEST_ISO) $(MAKE_HOME_OVERRIDE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(HOME_HOOK_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE) Linux/MakeHomeStartup.mk
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Adam/Opt --dir Home \
 		$(foreach hook,$(HOME_HOOKS),--compress-at $(hook).HC.Z Linux/Fixtures/$(hook)Probe.HC) $(HOME_EXTRA_ARGS)
 
 .PHONY: test-home-startup

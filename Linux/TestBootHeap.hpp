@@ -1268,13 +1268,12 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
 
   const auto cur_dir = ReadPhysical<1>(vm, adam + 0x70)[0];
   uint64_t fpu = ram_end - 0x210, hash = ram_end - 0x248;
-  const auto dir_mask=desktop ? 0xFFFFull : 0xFFFFFFFFFFFFull;
-  const auto dir_name=desktop ? '/' : 0x656D6F482Full;
+  const auto dir_name=desktop ? 0x6D6164412Full : 0x656D6F482Full;
   Check(cur_dir && (desktop || cur_dir == ram_end - 0x260) &&
-            (ReadPhysical<1>(vm, cur_dir)[0] & dir_mask) == dir_name,
+            (ReadPhysical<1>(vm, cur_dir)[0] & 0xFFFFFFFFFFFFull) == dir_name,
         "Invalid Adam working directory");
   const auto dir_owner = cur_dir == ram_end - 0x260 ? fixed + 0x1188 : owner;
-  VerifyCompilerAllocation(vm, cur_dir, dir_owner, desktop ? sizeof("/") : sizeof("/Home"));
+  VerifyCompilerAllocation(vm, cur_dir, dir_owner, sizeof("/Home"));
   Check(ReadPhysical<1>(vm, adam + 0x1B0)[0] == fpu &&
             ReadPhysical<1>(vm, fpu, 'h')[0] == 0x37F,
         "Invalid Adam FPU image");

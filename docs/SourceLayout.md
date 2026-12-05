@@ -1887,15 +1887,15 @@ formats optional startup text before passing it to `XTalk`, as in
 `UserStartUp` and `SrvStartUp` hooks through `_CALLEXTSTR` in the current
 task's hash chain. The loaded compiler module runs `MakeHome.cpp`,
 which first looks for the complete `~/MakeHome` override. The native
-sequence runs `HomeLocalize`, `HomeWrappers`, loads both symbol maps,
-then runs `HomeKeyPlugIns` and `HomeSys`. Each source search prefers
+sequence runs `HomeLocalize`, enters `/Adam/Opt` as the reference boot and
+utility includes do, runs `HomeWrappers`, loads both symbol maps, then
+runs `HomeKeyPlugIns` and `HomeSys`. Each source search prefers
 the Home directory and also checks the drive root for regular and
 compressed source. `HomeLocalize.cpp` supplies the default keyboard
 repeat rate, time offset and mouse scales. `HomeSys.cpp` publishes the
 native defaults in Adam's symbol table when there is no `HomeSys` source.
-Adam returns to the parent directory after the native sequence.
-A child's task-local definition can
-override the inherited hook. `TaskInit` takes the initial window bounds
+Adam normally ends startup in `/Adam`. A child's task-local definition
+can override the inherited hook. `TaskInit` takes the initial window bounds
 from `text.cols` and `text.rows` once graphics is initialized.
 The native user hook in `HomeSys.cpp` loads
 the original `::/Doc/Start.DD`. Boot waits until each user task reaches

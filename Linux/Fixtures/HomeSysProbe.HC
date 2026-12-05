@@ -29,7 +29,7 @@ U0 HomeSysProbe(U8 *directory="T:/")
   Bool was_raw=Raw(ON);
   "\nHomeSys %s %d %d %d %d %d\n",directory,hs_user_count,hs_srv_count,
         result,task && DocPut(task),hs_inherited;
-  "Home hooks %s %d %d\n",hs_boot_directory,hs_boot_order,HSWrapper(40);
+  "Home hooks %s %d %d %s\n",hs_boot_directory,hs_boot_order,HSWrapper(40),hs_wrapper_cwd;
   Raw(was_raw);
 }
 
