@@ -26,11 +26,23 @@ static uint64_t BootFileHash(uint64_t hash, const uint8_t *buf, size_t bytes)
   return hash;
 }
 
-// Keep fixture lists in the test kernel below the DVD loader's memory limit.
-static void BootFileProgramsReport(const CDrv &dv,const char *paths)
+// The test kernel stores fixture stems to fit below the DVD loader.
+[[gnu::noinline]] static size_t BootHolyCPath(char *path,const char *stem)
 {
-  for (const char *source=paths;*source;source+=StrLen(source)+1)
+  const auto len=StrLen(stem);
+  path[0]='/';
+  MemCpy(path+1,stem,len);
+  __builtin_memcpy(path+len+1,".HC",4);
+  return len+1;
+}
+
+static void BootFileProgramsReport(const CDrv &dv,const char *stems)
+{
+  char source[STR_LEN];
+  while (*stems) {
+    stems+=BootHolyCPath(source,stems);
     BootFileProgramReport(dv,source);
+  }
 }
 
 static void BootAOTProgramsReport(const CDrv &dv,const char *paths)
@@ -46,15 +58,20 @@ static void BootAOTProgramsReport(const CDrv &dv,const char *paths)
     paths++;
     CRedSeaDirEntry entry;
     size_t prefix;
-    BootFileProgramsReport(dv,RedSeaFileLookup(dv,aot,false,false,entry,prefix)
+    char path[STR_LEN];
+    BootHolyCPath(path,aot);
+    BootFileProgramsReport(dv,RedSeaFileLookup(dv,path,false,false,entry,prefix)
         ? aot : source);
   }
 }
 
-static void BootSourceModulesReport(CTask &task,const char *paths)
+static void BootSourceModulesReport(CTask &task,const char *stems)
 {
-  for (const char *source=paths;*source;source+=StrLen(source)+1)
+  char source[STR_LEN];
+  while (*stems) {
+    stems+=BootHolyCPath(source,stems);
     BootSourceModuleReport(*task.cur_dv,task,source);
+  }
 }
 
 static void BootDVDReport(const CDrv &dv)
@@ -624,9 +641,9 @@ static void BootRasterReport(const CDrv &dv)
   if (auto *ram = MountedDrive('B'))
     BootGuestFileReport(*ram, "/RasterProbe.GR.Z");
   BootFileProgramsReport(dv,
-      "/Blot3Probe.HC\0/DepthSpansProbe.HC\0/MatrixProbe.HC\0/PenProbe.HC\0"
-      "/ArrowProbe.HC\0/TaskSettingsProbe.HC\0/WinScrollProbe.HC\0"
-      "/ScrollControlsProbe.HC\0/DocRefreshProbe.HC\0/ViewAnglesProbe.HC\0/MenuProbe.HC\0");
+      "Blot3Probe\0DepthSpansProbe\0MatrixProbe\0PenProbe\0"
+      "ArrowProbe\0TaskSettingsProbe\0WinScrollProbe\0"
+      "ScrollControlsProbe\0DocRefreshProbe\0ViewAnglesProbe\0MenuProbe\0");
   BootSerialReport("raster context ");
   SerialPutHex(reinterpret_cast<uintptr_t>(gr.dc->body));
   SerialPutS("\r\n");
@@ -858,10 +875,10 @@ static void BootClassRecordsReport(const CDrv &dv)
   if (!BootFileProgramReport(dv, "/ClassRecordsProbe.HC").okay)
     return;
   BootFileProgramsReport(dv,
-      "/ClassOffsetProbe.HC\0/ZeroSizeMemberProbe.HC\0/ClassLocationProbe.HC\0"
-      "/WallPaperStatsProbe.HC\0/HeapHelpersProbe.HC\0/ButtonControlsProbe.HC\0"
-      "/ClassDeclProbe.HC\0/ClassDeclModuleProbe.HC\0"
-      "/ClassScalarWidthsProbe.HC\0/ClassScalarModuleProbe.HC\0");
+      "ClassOffsetProbe\0ZeroSizeMemberProbe\0ClassLocationProbe\0"
+      "WallPaperStatsProbe\0HeapHelpersProbe\0ButtonControlsProbe\0"
+      "ClassDeclProbe\0ClassDeclModuleProbe\0"
+      "ClassScalarWidthsProbe\0ClassScalarModuleProbe\0");
   constexpr auto *name = "CClassRecordsNativeRetry";
   auto *table = adam_task->hash_table;
   uint64_t checks = 0;
@@ -1045,8 +1062,8 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
   if (!ram || !BootFileProgramReport(dvd, "/AsmBuild.HC").okay)
     return;
   BootFileProgramsReport(dvd,
-      "/DivByHand.HC\0/AsmHelloWorld.HC\0/MulByHand.HC\0/PutDec.HC\0"
-      "/AsmAndC3.HC\0/BuzzFizz.HC\0/InlineAsmProbe.HC\0/GotoProbe.HC\0/OpcodeProbe.HC\0");
+      "DivByHand\0AsmHelloWorld\0MulByHand\0PutDec\0"
+      "AsmAndC3\0BuzzFizz\0InlineAsmProbe\0GotoProbe\0OpcodeProbe\0");
   auto goto_missing = ExePutS("U0 GotoMissing() { goto missing; }", nullptr, 0);
   auto goto_duplicate = ExePutS(
       "U0 GotoDuplicate() { duplicate: asm { duplicate: NOP } }", nullptr, 0);
@@ -1397,7 +1414,7 @@ static void BootSwitchReport(const CDrv &dvd, CTask &task)
   auto *ram = MountedDrive('B');
   if (!ram || !BootFileProgramReport(dvd, "/SwitchBuild.HC").okay)
     return;
-  BootFileProgramsReport(dvd,"/NullCase.HC\0/SubSwitch.HC\0/SwitchProbe.HC\0");
+  BootFileProgramsReport(dvd,"NullCase\0SubSwitch\0SwitchProbe\0");
   auto dup = ExePutS(
       "U0 DuplicateCase() { switch(2) { case 1...3: break; case 2: break; } }",
       nullptr, 0);
@@ -1544,61 +1561,61 @@ void BootProbe()
                             reinterpret_cast<uintptr_t>(BootProbePutSHC),
                             0x50000000,false);
     BootFileProgramsReport(*adam_task->cur_dv,
-        "/DriveServicesProbe.HC\0/PathNamesProbe.HC\0"
-        "/DirectoryServicesProbe.HC\0/FileUtilitiesProbe.HC\0"
-        "/FileReportsProbe.HC\0/ArchiveStreamProbe.HC\0"
-        "/LinkChkProbe.HC\0/EdLiteProbe.HC\0"
-        "/ToDolDocProbe.HC\0/ODEProbe.HC\0"
-        "/FindProbe.HC\0/DocUtilsProbe.HC\0"
-        "/StrUtilsProbe.HC\0/TouchProbe.HC\0"
-        "/FileBMPProbe.HC\0/ScaleIndentAllocationProbe.HC\0"
-        "/ClusterEntryProbe.HC\0/DiskCacheProbe.HC\0"
-        "/StorageLifecycleProbe.HC\0/StorageLifecycleNativeProbe.HC\0"
-        "/FileBackedRedSeaProbe.HC\0/FileBackedRedSeaWriteProbe.HC\0"
-        "/FileBackedRedSeaNativeProbe.HC\0/NestedRedSeaProbe.HC\0"
-        "/RedSeaFreeListProbe.HC\0/RedSeaISOImageProbe.HC\0"
-        "/NestedRedSeaNativeProbe.HC\0/OpticalImageProbe.HC\0"
-        "/ListUtilitiesProbe.HC\0/FunctionPtrCastRejectProbe.HC\0");
+        "DriveServicesProbe\0PathNamesProbe\0"
+        "DirectoryServicesProbe\0FileUtilitiesProbe\0"
+        "FileReportsProbe\0ArchiveStreamProbe\0"
+        "LinkChkProbe\0EdLiteProbe\0"
+        "ToDolDocProbe\0ODEProbe\0"
+        "FindProbe\0DocUtilsProbe\0"
+        "StrUtilsProbe\0TouchProbe\0"
+        "FileBMPProbe\0ScaleIndentAllocationProbe\0"
+        "ClusterEntryProbe\0DiskCacheProbe\0"
+        "StorageLifecycleProbe\0StorageLifecycleNativeProbe\0"
+        "FileBackedRedSeaProbe\0FileBackedRedSeaWriteProbe\0"
+        "FileBackedRedSeaNativeProbe\0NestedRedSeaProbe\0"
+        "RedSeaFreeListProbe\0RedSeaISOImageProbe\0"
+        "NestedRedSeaNativeProbe\0OpticalImageProbe\0"
+        "ListUtilitiesProbe\0FunctionPtrCastRejectProbe\0");
     BootAOTProgramsReport(*adam_task->cur_dv,
-        "/OptimizerAOTProbe.HC\0\0/OptimizerProbe.HC\0\0"
-        "/RegisterAllocationAOTProbe.HC\0/NarrowRegisterAOTProbe.HC\0\0"
-        "/RegisterAllocationProbe.HC\0/NarrowRegisterProbe.HC\0"
-        "/RegisterAllocationNativeProbe.HC\0\0"
-        "/AddressFoldAOTProbe.HC\0\0/AddressFoldProbe.HC\0/AddressFoldNativeProbe.HC\0\0"
-        "/BackendAOTProbe.HC\0/DivFaultAOTProbe.HC\0\0"
-        "/BackendProbe.HC\0/BackendNativeProbe.HC\0/DivFaultProbe.HC\0\0"
-        "/AdamMathAOTProbe.HC\0\0/AdamMathProbe.HC\0\0"
-        "/AdamMemAOTProbe.HC\0\0/AdamMemProbe.HC\0\0"
-        "/AdamTaskAOTProbe.HC\0\0/AdamTaskProbe.HC\0\0"
-        "/UAsmAOTProbe.HC\0\0"
-        "/UAsmProbe.HC\0/AsmDataListProbe.HC\0/AsmMemberOffsetProbe.HC\0"
-        "/UAsmNativeProbe.HC\0/UAsmOrderProbe.HC\0/UAsmListingProbe.HC\0"
-        "/UAsmOperandProbe.HC\0/FunRepProbe.HC\0\0");
+        "OptimizerAOTProbe\0\0OptimizerProbe\0\0"
+        "RegisterAllocationAOTProbe\0NarrowRegisterAOTProbe\0\0"
+        "RegisterAllocationProbe\0NarrowRegisterProbe\0"
+        "RegisterAllocationNativeProbe\0\0"
+        "AddressFoldAOTProbe\0\0AddressFoldProbe\0AddressFoldNativeProbe\0\0"
+        "BackendAOTProbe\0DivFaultAOTProbe\0\0"
+        "BackendProbe\0BackendNativeProbe\0DivFaultProbe\0\0"
+        "AdamMathAOTProbe\0\0AdamMathProbe\0\0"
+        "AdamMemAOTProbe\0\0AdamMemProbe\0\0"
+        "AdamTaskAOTProbe\0\0AdamTaskProbe\0\0"
+        "UAsmAOTProbe\0\0"
+        "UAsmProbe\0AsmDataListProbe\0AsmMemberOffsetProbe\0"
+        "UAsmNativeProbe\0UAsmOrderProbe\0UAsmListingProbe\0"
+        "UAsmOperandProbe\0FunRepProbe\0\0");
     BootFileProgramsReport(*adam_task->cur_dv,
-        "/ColorConversionsProbe.HC\0/FormatMissingArgsProbe.HC\0"
-        "/SystemDefinesProbe.HC\0/CompilerDefinesProbe.HC\0/StringDefinesProbe.HC\0");
+        "ColorConversionsProbe\0FormatMissingArgsProbe\0"
+        "SystemDefinesProbe\0CompilerDefinesProbe\0StringDefinesProbe\0");
     BootLateImportReport(*adam_task->cur_dv, *adam_task);
     BootHostModuleReport(*adam_task->cur_dv, *adam_task);
     BootNativeImportReport(*adam_task->cur_dv, *adam_task);
     BootFileProgramsReport(*adam_task->cur_dv,
-        "/AtaWholeProbe.HC\0/DskPrtProbe.HC\0/ATAReportProbe.HC\0");
+        "AtaWholeProbe\0DskPrtProbe\0ATAReportProbe\0");
     if (MountedDrive('C')) {
       BootFileProgramReport(*adam_task->cur_dv,"/AtaPartitionsProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/Fat32ReadProbe.HC");
       if (BootFileProgramReport(*adam_task->cur_dv,"/AtaWriteProbe.HC").okay)
         BootATAByteReport(*MountedDrive('C'));
       BootFileProgramsReport(*adam_task->cur_dv,
-          "/AtaWriteRejectProbe.HC\0/AtaRecoveryProbe.HC\0/AtaRawBlocksProbe.HC\0"
-          "/Fat32WriteProbe.HC\0/Fat32FormatProbe.HC\0"
-          "/RedSeaFormatProbe.HC\0/Fat32StreamProbe.HC\0"
-          "/Fat32TreeProbe.HC\0/Fat32ClusterProbe.HC\0"
-          "/Fat32TouchProbe.HC\0/DskChkProbe.HC\0"
-          "/FatSectorCacheProbe.HC\0/FatSectorCacheNativeProbe.HC\0"
-          "/Fat32ImageProbe.HC\0");
+          "AtaWriteRejectProbe\0AtaRecoveryProbe\0AtaRawBlocksProbe\0"
+          "Fat32WriteProbe\0Fat32FormatProbe\0"
+          "RedSeaFormatProbe\0Fat32StreamProbe\0"
+          "Fat32TreeProbe\0Fat32ClusterProbe\0"
+          "Fat32TouchProbe\0DskChkProbe\0"
+          "FatSectorCacheProbe\0FatSectorCacheNativeProbe\0"
+          "Fat32ImageProbe\0");
     }
     BootFileProgramsReport(*adam_task->cur_dv,
-        "/Fat32RejectProbe.HC\0/ArcProbe.HC\0/SplineProbe.HC\0"
-        "/FloodFillProbe.HC\0/SpriteFloodProbe.HC\0");
+        "Fat32RejectProbe\0ArcProbe\0SplineProbe\0"
+        "FloodFillProbe\0SpriteFloodProbe\0");
     BootStartupReport(*adam_task->cur_dv);
     BootLexReport(*adam_task->cur_dv);
     BootDirectiveReport(*adam_task->cur_dv);
@@ -1643,9 +1660,9 @@ void BootProbe()
     BootProbeReport(*adam_task->cur_dv, *adam_task, "/FileWriteProbe.BIN",
                     "FileWriteProbeResult", "UnholyOS: write probe ");
     BootSourceModulesReport(*adam_task,
-        "/D3VectorProbe.HC\0/InternalTypesProbe.HC\0"
-        "/FunctionRecordsProbe.HC\0/FunctionPtrCastProbe.HC\0"
-        "/ParameterSeparatorProbe.HC\0/VarInitStringProbe.HC\0/VarInitRuntimeProbe.HC\0");
+        "D3VectorProbe\0InternalTypesProbe\0"
+        "FunctionRecordsProbe\0FunctionPtrCastProbe\0"
+        "ParameterSeparatorProbe\0VarInitStringProbe\0VarInitRuntimeProbe\0");
     if (HashFind("VarInitStringCheck", adam_task->hash_table, HTT_EXPORT_SYS_SYM) &&
         HashFind("var_init_rows", adam_task->hash_table, HTT_EXPORT_SYS_SYM))
       BootSerialReport("AOT default exports\r\n");
@@ -1658,7 +1675,7 @@ void BootProbe()
                          "UnholyOS: LoadPass2 input bytes verified\r\n");
     BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/AssertWarningProbe.HC");
     BootFileProgramsReport(*adam_task->cur_dv,
-        "/MemberMetaProbe.HC\0/MemSetProbe.HC\0/ClassMeta.HC\0/ClassReportProbe.HC\0");
+        "MemberMetaProbe\0MemSetProbe\0ClassMeta\0ClassReportProbe\0");
     BootClassRecordsReport(*adam_task->cur_dv);
     BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/LastClassProbe.HC");
     BootCmpReport(*adam_task->cur_dv, *adam_task);
@@ -1673,25 +1690,25 @@ void BootProbe()
     if (BootFileProgramReport(*adam_task->cur_dv, "/DCProbe.HC").okay)
       if (auto *ram = MountedDrive('B'))
         BootGuestFileReport(*ram, "/DCProbe.GR.Z");
-    BootFileProgramsReport(*adam_task->cur_dv,"/BitmapDiffProbe.HC\0/CaptureProbe.HC\0");
+    BootFileProgramsReport(*adam_task->cur_dv,"BitmapDiffProbe\0CaptureProbe\0");
     BootRasterReport(*adam_task->cur_dv);
-    BootFileProgramsReport(*adam_task->cur_dv,"/CursorProbe.HC\0/CursorExcept.HC\0");
+    BootFileProgramsReport(*adam_task->cur_dv,"CursorProbe\0CursorExcept\0");
     BootSourceModulesReport(*adam_task,
-        "/FunctionPtrProbe.HC\0/VariadicProbe.HC\0/VariadicPtrProbe.HC\0");
+        "FunctionPtrProbe\0VariadicProbe\0VariadicPtrProbe\0");
     BootGridReport(*adam_task->cur_dv);
     BootFileProgramsReport(*adam_task->cur_dv,
-        "/DocFrame.HC\0/DocButton.HC\0/DirectoryProbe.HC\0/DirContextProbe.HC\0"
-        "/FileStreamProbe.HC\0/FileCopyProbe.HC\0");
+        "DocFrame\0DocButton\0DirectoryProbe\0DirContextProbe\0"
+        "FileStreamProbe\0FileCopyProbe\0");
     BootSourceModulesReport(*adam_task,
-        "/Doc/QueueProbe.HC\0/MathHelpersProbe.HC\0/MusicPrecision.HC\0"
-        "/WaveformProbe.HC\0/SndWaveProbe.HC\0/SndFileProbe.HC\0"
-        "/SoundEffectsProbe.HC\0/HashLookupProbe.HC\0/FramePtrProbe.HC\0"
-        "/ProcessorIntrinsicProbe.HC\0/ProcessorServices.HC\0/RepOutByte.HC\0"
-        "/PublicCallProbe.HC\0/DebugExtensionProbe.HC\0/TimerProfilerProbe.HC\0"
-        "/ScalarDerefProbe.HC\0"
-        "/AggregateScalarProbe.HC\0/StrScanProbe.HC\0/DocScanProbe.HC\0"
-        "/StringUtilitiesProbe.HC\0/StrPrintFlagsProbe.HC\0"
-        "/FloatScanProbe.HC\0/DateScanProbe.HC\0/StringCompareProbe.HC\0");
+        "Doc/QueueProbe\0MathHelpersProbe\0MusicPrecision\0"
+        "WaveformProbe\0SndWaveProbe\0SndFileProbe\0"
+        "SoundEffectsProbe\0HashLookupProbe\0FramePtrProbe\0"
+        "ProcessorIntrinsicProbe\0ProcessorServices\0RepOutByte\0"
+        "PublicCallProbe\0DebugExtensionProbe\0TimerProfilerProbe\0"
+        "ScalarDerefProbe\0"
+        "AggregateScalarProbe\0StrScanProbe\0DocScanProbe\0"
+        "StringUtilitiesProbe\0StrPrintFlagsProbe\0"
+        "FloatScanProbe\0DateScanProbe\0StringCompareProbe\0");
     if (BootFileProgramReport(*adam_task->cur_dv, "/FifoProbe.HC").okay) {
       auto *fun = reinterpret_cast<CHashFun *>(
           HashFind("FifoProbe", adam_task->hash_table, HTT_FUN));
@@ -1710,7 +1727,7 @@ void BootProbe()
     {
       auto run_level = SYS_RUN_LEVEL;
       SYS_RUN_LEVEL |= RLF_DOC;
-      BootFileProgramsReport(*adam_task->cur_dv,"/DocBinLinkProbe.HC\0/SpriteProbe.HC\0");
+      BootFileProgramsReport(*adam_task->cur_dv,"DocBinLinkProbe\0SpriteProbe\0");
       SYS_RUN_LEVEL = run_level;
     }
     if (BootFileProgramReport(*adam_task->cur_dv, "/DocCallback.HC").okay) {
@@ -1723,7 +1740,7 @@ void BootProbe()
     }
     BootTryReport(*adam_task->cur_dv, *adam_task);
     BootFileProgramsReport(*adam_task->cur_dv,
-        "/Exceptions.HC\0/ScreenProbe.HC\0/PaletteProbe.HC\0");
+        "Exceptions\0ScreenProbe\0PaletteProbe\0");
     if (BootFileProgramReport(*adam_task->cur_dv,"/FontTextProbe.HC").okay) {
       auto glyph=text.font[255];
       BootFileProgramReport(*adam_task->cur_dv,"/Demo/ExtChars.HC");

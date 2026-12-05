@@ -639,6 +639,8 @@ constexpr CTextProbe file_bmp_probe{
     "BMP bytes 6CB671F2 BA18A194 B90246C7\nBMP checks 3FFF DONE\n", {}, true};
 
 constexpr CTextProbe doc_callbacks_probes[]{
+    {"doc-wrap-runs", "/DocWrapRunsProbe.HC", "", "Doc wrap runs ", "DONE",
+     "Doc wrap runs F DONE\n", {}, true},
     {"doc-prune", "/DocPruneProbe.HC", "", "Doc prune ", "DONE",
      "Doc prune 7F DONE\n", {}, true},
     {"doc-callbacks", "/DocCallbacksProbe.HC", "", "Document callbacks ", "DONE",

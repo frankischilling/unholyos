@@ -20,45 +20,56 @@ static size_t DocReadTagLen(const char *tag)
   return len;
 }
 
-static bool SameText(const CDocEntryBase &a, const CDocEntryBase &b)
+static int64_t DocTagLength(const CDocEntryBase &entry)
 {
-  return a.Type() == DOCT_TEXT && b.Type() == DOCT_TEXT && a.tag && b.tag &&
-         (a.type & ~0xFF00u) == (b.type & ~0xFF00u) &&
-         !(a.de_flags & ~DOCG_PLAIN_ENTRY) && a.de_flags == b.de_flags;
+  return entry.tag && (entry.de_flags & DOCEF_TAG) ? DocReadTagLen(entry.tag) : 0;
 }
 
-static bool JoinText(CDoc &doc, CDocEntryBase &entry, CDocEntryBase &next)
-{
-  size_t first = StrLen(entry.tag), second = StrLen(next.tag);
-  auto *both = reinterpret_cast<char *>(
-      MAlloc(first + second + 1, MemTaskHeap(doc.mem_task)));
-  if (!both)
-    return false;
-  MemCpy(both, entry.tag, first);
-  MemCpy(both + first, next.tag, second + 1);
-  if (doc.cur_entry == &next) {
-    doc.cur_entry = &entry;
-    doc.cur_col += first;
-  }
-  Free(entry.tag);
-  entry.tag = both;
-  DocEntryDel(doc, next);
-  return true;
-}
-
-static void DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, bool same_win)
+[[gnu::noinline]]
+static int64_t DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, int64_t len,
+                              int64_t limit, bool same_win,
+                              CDocEntryBase *&best_entry, uint32_t &best_col)
 {
   while (entry.next != &doc.head) {
     auto *next = entry.next;
-    if (!same_win && next->Type() == DOCT_SOFT_NEW_LINE) {
+    auto *best_replacement = &entry;
+    const bool remove_wrap = !same_win && next->Type() == DOCT_SOFT_NEW_LINE;
+    if (remove_wrap) {
+      best_replacement = next->next;
       if (doc.cur_entry == next) {
-        doc.cur_entry = next->next;
+        doc.cur_entry = best_replacement;
         doc.cur_col = doc.cur_entry->min_col;
       }
-      DocEntryDel(doc, *next);
-    } else if (!SameText(entry, *next) || !JoinText(doc, entry, *next))
+    } else {
+      if (entry.Type() != DOCT_TEXT ||
+          (entry.de_flags & (DOCEG_DONT_EDIT | DOCEF_TAG)) != DOCEF_TAG ||
+          entry.de_flags != next->de_flags || entry.type != next->type ||
+          !entry.tag || !next->tag)
+        break;
+      const auto extra = DocReadTagLen(next->tag);
+      auto *both = reinterpret_cast<char *>(
+          MAlloc(len + extra + 1, MemTaskHeap(doc.mem_task)));
+      if (!both)
+        break;
+      MemCpy(both, entry.tag, len);
+      MemCpy(both + len, next->tag, extra + 1);
+      Free(entry.tag);
+      entry.tag = both;
+      if (doc.cur_entry == next) {
+        doc.cur_entry = &entry;
+        doc.cur_col += len;
+      }
+      len += extra;
+    }
+    if (best_entry == next) {
+      best_entry = best_replacement;
+      best_col = 0;
+    }
+    DocEntryDel(doc, *next);
+    if (!remove_wrap && len > limit)
       break;
   }
+  return len;
 }
 
 CDocEntryBase *DocSplitTag(CDoc &doc, CDocEntryBase &entry, int64_t col,
@@ -463,6 +474,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   int64_t cursor_y=INT64_MIN;
   int64_t num_entries = 0;
   bool more = false;
+  int64_t left_margin = 0;
   int64_t right_margin = task ? task->win_width - 1 : 0;
   const int64_t win_left = task ? task->win_left : 0;
   const int64_t win_right = task ? task->win_right : 0;
@@ -513,19 +525,25 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       entry = next;
       continue;
     }
-    if (full_refresh)
-      DocWordWrapDel(doc, *entry, same_win);
     auto type = entry->Type();
     if ((entry->de_flags & (DOCEF_TAG_CB | DOCEF_DEFINE)) &&
         !(entry->de_flags & (DOCEF_LST | DOCEF_SKIP | DOCEF_FILTER_SKIP)))
       DocRefreshTag(doc, *entry);
+    auto tag_len = DocTagLength(*entry);
+    if (full_refresh &&
+        ((type == DOCT_TEXT && entry->type == entry->next->type) ||
+         (!same_win && entry->next->Type() == DOCT_SOFT_NEW_LINE)))
+      tag_len = DocWordWrapDel(
+          doc, *entry, tag_len,
+          int64_t(2 * (uint64_t(right_margin) - left_margin + 1)), same_win,
+          best_entry, best_col);
     if ((type == DOCT_DATA || type == DOCT_CHECK_BOX || type == DOCT_LST) &&
-        (entry->de_flags & DOCEF_REFRESH_DATA))
+        (entry->de_flags & DOCEF_REFRESH_DATA)) {
       DocDataFmt(doc, *reinterpret_cast<CDocEntry *>(entry));
-    if (type == DOCT_CHECK_BOX && entry->tag && StrLen(entry->tag) >= 3)
+      tag_len = DocTagLength(*entry);
+    }
+    if (type == DOCT_CHECK_BOX && tag_len >= 3)
       entry->tag[1] = entry->de_flags & DOCEF_CHECKED_COLLAPSED ? 'X' : ' ';
-    const int64_t tag_len = entry->tag && (entry->de_flags & DOCEF_TAG)
-                                ? DocReadTagLen(entry->tag) : 0;
     if ((entry->de_flags & DOCEF_TREE) && tag_len >= 2) {
       entry->tag[0] = entry->de_flags & DOCEF_CHECKED_COLLAPSED ? '+' : '-';
       entry->tag[1] = ']';
@@ -767,7 +785,8 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         settings.page_len=full->attr+height;
       adjust_page();
     } else if (type == DOCT_LEFT_MARGIN) {
-      settings.left_margin = full->attr;
+      left_margin = full->attr;
+      settings.left_margin = left_margin;
       x = settings.left_margin + settings.indent;
       adjust_page();
     } else if (type == DOCT_RIGHT_MARGIN) {
