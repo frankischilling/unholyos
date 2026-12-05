@@ -70,6 +70,17 @@ public:
     Immediate(bits, 8);
   }
 
+  void RipAddress()
+  {
+    if (aot) {
+      const size_t rip = aot->size + size;
+      MoveRAX(rip);
+      if (buf && !AOTRelAdd(*aot, rip + 2, nullptr, nullptr, IET_ABS_ADDR))
+        failed = true;
+    } else
+      MoveRAX(buf ? reinterpret_cast<uintptr_t>(buf + size) : 0);
+  }
+
   void Instruction(const CCodeBytes &ins)
   {
     if (!ins.count)

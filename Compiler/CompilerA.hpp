@@ -484,6 +484,7 @@ enum CICode : uint8_t
   IC_SET_RBP,
   IC_GET_RSP,
   IC_SET_RSP,
+  IC_RIP = 0x75,
   IC_RDTSC = 0x76,
   IC_BT = 0x77,
   IC_BTS,

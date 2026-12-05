@@ -86,6 +86,11 @@ public:
       fixups = fix->next;
       Free(fix);
     }
+    while (rip) {
+      auto *site = rip;
+      rip = site->next;
+      Free(site);
+    }
     Free(buf);
   }
 
@@ -461,6 +466,19 @@ private:
       Lex(cc);
       if (!Expression(n, 1, depth + 1) || !Eat(')'))
         return false;
+    } else if (cc.token == '$') {
+      if (!rip || rip->offset != size) {
+        // Use the same relocation as a local label at this byte.
+        auto *site = reinterpret_cast<CAsmSymbol *>(CAlloc(sizeof(CAsmSymbol), hc));
+        if (!site)
+          return false;
+        site->block = this;
+        site->offset = size;
+        site->next = rip;
+        rip = site;
+      }
+      n.plus = rip;
+      Lex(cc);
     } else if (cc.token == TK_I64 || cc.token == TK_CHAR_CONST) {
       n.addend = cc.cur_i64;
       n.type = cc.cur_i64 < 0 ? RT_U64 : RT_I64;
@@ -1083,7 +1101,7 @@ private:
   size_t capacity = 0, size = 0;
   unsigned mode = 64, scope = 1;
   bool failed = false;
-  CAsmSymbol *symbols = nullptr;
+  CAsmSymbol *symbols = nullptr, *rip = nullptr;
   CAsmUnresolvedRef *fixups = nullptr;
 };
 
