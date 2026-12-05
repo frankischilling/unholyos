@@ -633,7 +633,9 @@ constexpr CTextProbe doc_callbacks_probes[]{
     {"doc-form-cursor", "/DocFormCursorProbe.HC", "", "Form cursor ", "DONE",
      "Form cursor 3FF DONE\n", {}, true},
     {"doc-layout", "/DocLayoutProbe.HC", "", "Doc layout ", "DONE",
-     "Doc layout 7F DONE\n", {}, true}};
+     "Doc layout 7F DONE\n", {}, true},
+    {"doc-file-lines", "/DocFileLinesProbe.HC", "", "Doc file lines ", "DONE",
+     "Doc file lines 7F DONE\n", {}, true}};
 
 constexpr CTextProbe lex_expression_probe{
     "lex-expression", "/LexExpressionProbe.HC", "", "Lex expression ",

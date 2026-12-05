@@ -331,14 +331,28 @@ void DocUndoRestore(CDoc &doc)
   doc.flags &= ~DOCF_UNDO_DIRTY;
 }
 
+extern "C" void DocGRCpp(CDoc *doc,const char *filename);
+
+static void DocTypeTrailingNewLines(CDoc &doc,int64_t count)
+{
+  for (int64_t i=0;i<count;i++)
+    DocPutS(doc,"\n",1);
+}
+
 extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
                                int64_t trailing_new_lines)
 {
   if (!doc)
     doc = DocPut();
-  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL ||
-      !FilesFindMatch(name, FILEMASK_TXT))
+  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return 0;
+  if (!FilesFindMatch(name,FILEMASK_TXT)) {
+    if (!FilesFindMatch(name,FILEMASK_GR))
+      return 0;
+    DocGRCpp(doc,name);
+    DocTypeTrailingNewLines(*doc,trailing_new_lines);
+    return 1;
+  }
   auto *source = DocReadCpp(name, 0);
   if (!source)
     return 0;
@@ -347,10 +361,8 @@ extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
   if (inserted && IsRawCpp())
     DocDump(source, 100000);
   DocDelCpp(source);
-  if (inserted) {
-    for (int64_t i = 0; i < trailing_new_lines; i++)
-      DocPutS(*doc, "\n", 1);
-  }
+  if (inserted)
+    DocTypeTrailingNewLines(*doc,trailing_new_lines);
   return inserted;
 }
 

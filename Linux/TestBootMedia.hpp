@@ -173,7 +173,7 @@ constexpr std::string_view compiler_public_names[]{
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
     "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
     "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm", "EdSprite", "FindWiz",
-    "DocDblBufStart", "DocDblBufEnd", "DocDblBufSwap"};
+    "DocDblBufStart", "DocDblBufEnd", "DocDblBufSwap", "DocLineRead", "DocLineWrite"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
 constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";
@@ -441,7 +441,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "GrFillTri0", "DCDepthBufAlloc", "D3I32Norm", "GrCircle", "MenuPush",
       "MenuPop", "MenuEntryFind", "ViewAnglesNew", "ViewAnglesDel", "WinBorder",
       "PopUp2", "PopUpColorLighting", "Noise", "Beep", "Freq2Ona",
-      "JobResGet", "FilesFind", "DirTreeDel", "DocTop", "DocPutKey", "DocPut", "DocDisplay",
+      "JobResGet", "FilesFind", "DirTreeDel", "DocTop", "DocRead", "DocPutKey", "DocPut", "DocDisplay",
       "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Move", "CopyTree",
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",

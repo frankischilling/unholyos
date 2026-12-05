@@ -1301,8 +1301,9 @@ in `Adam/Win.HC`. Native and HolyC code use the reference's
 `Adam/MakeAdam.HC` can load the original `Win.HC`, `WinMgr.HC`, and
 `ADbg.HC`. It loads the original DolDoc binary-entry, document
 construction, form, double-buffer, plain-text, initialization,
-highlighting, recalculation, file, and clipboard routines. Startup
-reaches `Adam/DolDoc/DocRun.HC`, where it needs `DOCEF_ESC`.
+highlighting, recalculation, file, clipboard, and input routines.
+Startup reaches `Adam/DolDoc/DocCodeTools.HC`, where it needs
+`PrsKeyWord`.
 `DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
 attributes that retain the raw result bits, including floating-point
 values.
@@ -1877,12 +1878,17 @@ document's directory while it parses the file and restores the caller's
 directory afterward. `DocPlain.cpp` and `DocBin.cpp` resolve
 `DOCEF_BIN_PTR_LINK` by attachment number or tag. A cyclic link produces
 an error entry. Saving preserves the `BP` reference and omits the
-external binary from the appended data. Graphics-file dispatch through
-`DocGR` and file-link navigation remain pending.
+external binary from the appended data. `DocType` dispatches graphics
+files through `DocGR` and appends the requested trailing newlines.
 
 `Adam/DolDoc/DocFile.HC::StreamDoc` maps to `DocFileStream.cpp` and the
 `DocFile.asm` adapter. They link into the compiler module to fit under
 the DVD loader's memory limit and use the existing DolDoc lock exports.
+`DocLineRead` and `DocLineWrite` link into the same module from
+`DocFileLines.cpp`. Both open the document in plain-text-with-tabs mode
+and use one-based line numbers. Reads copy text into the requested
+task's heap. Writes replace a text tag or insert text at the selected
+entry, then save the document and return `NULL`.
 
 `Adam/DolDoc/DocRecalc.cpp` follows `DocWordWrapDel`, `DocSplitTag`, and
 `DocWordWrapAdd` in `DocRecalc.HC` for ordinary editable text. `$WW,1$`

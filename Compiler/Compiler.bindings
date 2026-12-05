@@ -17,6 +17,8 @@ export LastFunHC LastFun
 export StreamExePrintHC StreamExePrint
 export StreamPrintHC StreamPrint
 export StreamDocHC StreamDoc
+export DocLineReadHC DocLineRead
+export DocLineWriteHC DocLineWrite
 export StreamDirHC StreamDir
 export OptionHC Option
 export GetOptionHC GetOption
@@ -329,6 +331,7 @@ import holyc Freq2OnaHC Freq2Ona
 import holyc FilesFindHC FilesFind
 import holyc DirTreeDelHC DirTreeDel
 import holyc DocTopHC DocTop
+import holyc DocReadHC DocRead
 import holyc DocPutHC DocPut
 import holyc DocDisplayHC DocDisplay
 import holyc DocPutKeyHC DocPutKey
