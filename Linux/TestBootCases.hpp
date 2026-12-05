@@ -429,8 +429,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
             "Original StartOS.HC did not return to the kernel");
       test.wait_text("AutoComplete is in StandBy");
       test.cmd(R"("Adam startup %d %d\n",40+2,Bt(&sys_run_level,RLf_HOME);)");
-      const auto screen=test.visible(test.wait_text("Adam startup 42 1"));
-      std::ofstream(dir/"original-startup.txt") << screen;
+      auto cells=test.wait_text("Adam startup 42 1");
+      if (hard_drive) {
+        test.cmd(R"("Adam Tmp %d\n",DrvIsWritable && IsDir("/Tmp");)");
+        cells=test.wait_text("Adam Tmp 1");
+      }
+      std::ofstream(dir/"original-startup.txt") << test.visible(cells);
       test.snapshot("original-startup");
       vm.Quit();
       std::cout << "Original Adam startup reached Home and evaluated 40+2 to 42\n";

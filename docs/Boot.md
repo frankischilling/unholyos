@@ -27,8 +27,8 @@ build/Linux/TestBoot --distro-boot-reference qemu-system-x86_64 \
 
 Set `TEMPLEOS_STARTUP_ROOT` to an unpacked source archive of Terry A. Davis's
 TempleOS at `c26482bb6ad3f80106d28504ec5db3c6a360732c`. Keep the source
-separate from UnholyOS. The DVD includes the original `StartOS.HC`, its
-headers, the Adam sources, and the Home startup files. The kernel loads
+separate from UnholyOS. Both boot images include the original `StartOS.HC`,
+its headers, the Adam sources, and the Home startup files. The kernel loads
 the UnholyOS compiler, then executes `StartOS.HC` in Adam's task. This
 follows the source handoff in `Kernel/KMain.HC`. [Pinned TempleOS source](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c) · [TempleOS boot guide](https://tinkeros.github.io/WbTempleOS/LiveHelp/Boot.html)
 
@@ -38,13 +38,15 @@ build/Linux/TestBoot --original-startup-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/original-startup-reference
 ```
 
-`make original-startup-iso` with the same source setting builds
-`build/unholyos-original-startup.iso` for interactive use. The boot test
-uses QEMU PC with a `qemu64` CPU, one vCPU and 512 MiB of RAM. It checks
-that Home and AutoComplete start and evaluates `40+2` at the active
-terminal on both DVDs. The UnholyOS run also checks that `StartOS.HC`
-returned to the kernel. The standard DVD and hard-drive images use the
-native startup sequence.
+`make original-startup-iso original-startup-hd` with the same source
+setting builds `build/unholyos-original-startup.iso` and
+`build/unholyos-original-startup-hd.img` for interactive use. The boot
+test uses QEMU PC with a `qemu64` CPU, one vCPU and 512 MiB of RAM. It
+checks that Home and AutoComplete start and evaluates `40+2` at the
+active terminal. The UnholyOS runs check that `StartOS.HC` returned
+to the kernel. The hard-drive test also checks that startup created
+`/Tmp`. The standard DVD and hard-drive images use the native startup
+sequence.
 
 ## Boot tests
 
@@ -3671,7 +3673,7 @@ The current `CInitCpp` calls `CmpLoadDefines` before `AsmHashLoad`; the
 reference's `CmpFillTables` and `cmp.ic_nop` setup remain incomplete.
 `AsmHashLoad` now initializes the disassembler's opcode views before
 publishing the dictionary. Native parts of Adam remain linked into the
-kernel. The original-startup DVD tests the guest's execution of
+kernel. The original-startup images test the guest's execution of
 `StartOS.HC` and `Adam/MakeAdam.HC` alongside these native services.
 The guest ISO builder copies existing files, including this compiler
 module. Rebuilding C++20, HolyC, and assembly components entirely in
@@ -5481,7 +5483,7 @@ The compiler failure matrix also tests a missing and a malformed
 the compiler run level, discard the private startup namespace and leave
 no additional live code or data allocations. These rollback cases stop
 before Adam initializes graphics or the terminal. The original-startup
-DVD exercises the separate successful path to the Home prompt.
+images exercise the separate successful path to the Home prompt.
 
 ## DolDoc tree services
 

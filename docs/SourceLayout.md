@@ -4833,7 +4833,7 @@ sets the window to rows 2 through 10, and starts the window manager. It
 sets the display and input flags before home startup. The hosted fixture
 reads the task and its screen geometry after both user terminals start.
 
-The original startup DVD executes `StartOS.HC`, which includes
+The original startup images execute `StartOS.HC`, which includes
 `Adam/MakeAdam.HC` and the Home startup sources. `StartOS.cpp` creates an
 Adam symbol table and binds the HolyC `gr` declaration in
 `Adam/Gr/GrGlbls.HC` to the kernel's graphics record. On this path, the

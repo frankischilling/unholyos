@@ -98,6 +98,7 @@ static void PrintBootUsage(const char *program)
             << " --array-cast[-reference] qemu image.iso [capture-dir]\n"
             << " --top-statements[-reference] qemu image.iso [capture-dir]\n"
             << " --original-startup[-reference] qemu image.iso capture-dir\n"
+            << " --original-startup-hd qemu image.img capture-dir\n"
             << " --window-drag[-reference] qemu image.iso capture-dir\n"
             << " --window-grab[-reference] qemu image.iso capture-dir\n"
             << " --window-zbuf[-reference] qemu image.iso capture-dir\n"
