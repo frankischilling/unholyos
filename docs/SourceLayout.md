@@ -4437,6 +4437,14 @@ moves to the next unskipped entry and uses its minimum column.
 `DocPruneProbe.HC` also checks that partial refresh leaves empty text
 in place and that an untagged entry contributes no columns.
 
+`DocRecalc.cpp::DocWordWrapDel` joins adjacent editable text only when
+both entries have the same type word and flags. It stops after the
+first join that takes a run beyond twice the active margin width,
+following `DocRecalc.HC::DocWordWrapDel`. It carries the resulting
+tag length into layout and keeps the caret offset when a join removes
+its entry. `DocWrapRunsProbe.HC` checks the color boundary, held text,
+caret position, and two margin widths.
+
 `Adam/DolDoc/DocRecalc.asm` scans tags in aligned eight-byte loads during
 layout. It returns the same first NUL offset as the byte scan used by
 `DocRecalc.HC::DocWordWrapDel`. Layout rereads each tag so direct HolyC
