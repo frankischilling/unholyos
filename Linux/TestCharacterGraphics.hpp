@@ -562,11 +562,16 @@ struct CCharacterGraphicsTest
       auto dx = x - int64_t(coords[0]), dy = y - int64_t(coords[1]);
       if (std::abs(dx) <= tolerance && std::abs(dy) <= tolerance) {
         std::this_thread::sleep_for(100ms);
-        return;
+        const auto settled = ReadPhysical<2>(vm, mouse[0]);
+        if (std::abs(x - int64_t(settled[0])) <= tolerance &&
+            std::abs(y - int64_t(settled[1])) <= tolerance)
+          return;
+        continue;
       }
       MouseMove(vm, std::clamp(dx, int64_t(-40), int64_t(40)) * 2,
                 std::clamp(dy, int64_t(-40), int64_t(40)) * 2);
-      std::this_thread::sleep_for(55ms);
+      // The packet and pointer update can land in successive refreshes.
+      std::this_thread::sleep_for(75ms);
     }
     const auto coords = ReadPhysical<2>(vm, mouse[0]);
     throw std::runtime_error("Mouse did not reach " + std::to_string(x) + "," +
