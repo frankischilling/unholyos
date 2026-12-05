@@ -4430,6 +4430,12 @@ the empty text entry when restoring a command that filled the entry.
 TempleOS removes it during the full pass through `DocRecalc.HC::DocRecalc`.
 Both shortcuts leave forms alone.
 
+`Adam/DolDoc/DocRecalc.asm` scans tags in aligned eight-byte loads during
+layout. It returns the same first NUL offset as the byte scan used by
+`DocRecalc.HC::DocWordWrapDel`. Layout rereads each tag so direct HolyC
+edits take effect on the next pass. `DocTagLengthProbe.HC` checks all eight
+starting alignments, lengths from 0 through 32, and high-bit characters.
+
 F5 and Shift+F5 follow `DocPutKey.HC`. They resolve the cursor's file
 link, or save the open document and use its filename. A sibling
 `Run.HC.Z` takes precedence. `DocPopUp.cpp::PopUpFileCpp` runs the file

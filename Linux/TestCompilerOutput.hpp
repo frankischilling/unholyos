@@ -641,6 +641,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "Form cursor 3FF DONE\n", {}, true},
     {"doc-layout", "/DocLayoutProbe.HC", "", "Doc layout ", "DONE",
      "Doc layout 7F DONE\n", {}, true},
+    {"doc-tag-length", "/DocTagLengthProbe.HC", "", "Doc tag length ", "DONE",
+     "Doc tag length 264 DONE\n", {}, true},
     {"doc-file-lines", "/DocFileLinesProbe.HC", "", "Doc file lines ", "DONE",
      "Doc file lines 7F DONE\n", {}, true},
     {"doc-code-lex", "/DocCodeLexProbe.HC", "", "Doc code lex ", "DONE",
