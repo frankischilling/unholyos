@@ -4744,6 +4744,14 @@ The debug heap layout and concurrent SMP behavior remain unimplemented.
 
 ## Adam CPU report and server loop
 
+`Kernel/KInts.asm::IRQ_TIMER` follows `Kernel/KInts.HC::IRQ_TIMER` by
+calling the current CPU's `profiler_timer_irq` after saving the
+interrupted task's context and before acknowledging the timer. The
+callback receives the interrupted `CTask *` through the HolyC stack
+convention. The handler preserves that task pointer across the call and
+disables interrupts before resuming the timer path. The callback slot is
+at byte `0x58` in `CCPU`, including when accessed from HolyC.
+
 `Adam/CPURep.cpp` follows `CCPURep`, `MPCPURep` and `CPURep` in
 Terry A. Davis's `Adam/CPURep.HC`. The short report reads the calibrated
 TSC frequency. The detailed report starts a worker for each initialized

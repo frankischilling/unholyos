@@ -47,6 +47,15 @@ IRQ_TIMER:
 	JNC	.tick
 	LOCK INC QWORD [GS:CCPU_IDLE_PT_HITS]
 .tick:
+	MOV	RAX,[GS:CCPU_PROFILER_TIMER_IRQ]
+	TEST	RAX,RAX
+	JZ	.timer
+	PUSH	RSI		; Keep the interrupted task across the HolyC call.
+	PUSH	RSI
+	CALL	RAX
+	CLI
+	POP	RSI
+.timer:
 	CMP	QWORD [GS:CCPU_NUM],0
 	JNE	.lapic_eoi
 	MOV	RBX,RSP

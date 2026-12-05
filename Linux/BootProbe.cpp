@@ -1687,7 +1687,8 @@ void BootProbe()
         "/WaveformProbe.HC\0/SndWaveProbe.HC\0/SndFileProbe.HC\0"
         "/SoundEffectsProbe.HC\0/HashLookupProbe.HC\0/FramePtrProbe.HC\0"
         "/ProcessorIntrinsicProbe.HC\0/ProcessorServices.HC\0/RepOutByte.HC\0"
-        "/PublicCallProbe.HC\0/DebugExtensionProbe.HC\0/ScalarDerefProbe.HC\0"
+        "/PublicCallProbe.HC\0/DebugExtensionProbe.HC\0/TimerProfilerProbe.HC\0"
+        "/ScalarDerefProbe.HC\0"
         "/AggregateScalarProbe.HC\0/StrScanProbe.HC\0/DocScanProbe.HC\0"
         "/StringUtilitiesProbe.HC\0/StrPrintFlagsProbe.HC\0"
         "/FloatScanProbe.HC\0/DateScanProbe.HC\0/StringCompareProbe.HC\0");
