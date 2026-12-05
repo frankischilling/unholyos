@@ -149,10 +149,20 @@ static void ExeCmdLineTitle(CTask &task, const CLexFile *file)
 
 extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
 {
+  if (!cc)
+    RaiseHolyC(COMPILER_ERROR);
+  if (__atomic_load_n(&compiler_imports, __ATOMIC_ACQUIRE)) {
+    uint64_t result;
+    if (ExeCmdLine(*cc, result))
+      return cc->flags & CCF_JUST_LOAD ? !cc->parse_error_count : result;
+    if (cc->jit_exception)
+      RethrowHolyC();
+    RaiseHolyC(COMPILER_ERROR);
+  }
   auto &task = *CurrentTask();
   const auto *lex = reinterpret_cast<const CHashExport *>(
       HashFind("LexStmt2Bin", task.hash_table, HTT_EXPORT_SYS_SYM));
-  if (!cc || !lex || !lex->val ||
+  if (!lex || !lex->val ||
       (lex->sym.hash.type & (HTF_IMPORT | HTF_UNRESOLVED)))
     RaiseHolyC(COMPILER_ERROR);
   const auto lex_stmt = lex->val;

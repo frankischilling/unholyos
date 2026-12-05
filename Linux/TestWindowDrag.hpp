@@ -62,7 +62,7 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     }
     t.cmd(R"("FRAME %X %X %X\n",&winmgr.updates,&winmgr.fps,&Fs->win_left;)");
     const auto fields = t.addresses("FRAME ");
-    t.cmd("WinHorz(1,38);WinVert(2,58);WinToTop;0;");
+    t.cmd("WinBorder(ON);WinHorz(1,38);WinVert(5,56);WinToTop;0;");
     t.wait(
         [&](const CCharacterGraphicsTest::Cells &) {
           return ReadPhysical<1>(vm, fields[2])[0] == 1;
@@ -72,7 +72,7 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
       t.cmd("U8 *hex_drag_data=CAlloc(0x8000);DocD(hex_drag_data,0x8000);0;");
       t.wait_text("00007FF0 00");
     }
-    t.move_pointer(164, 12, mouse, 2);
+    t.move_pointer(164, 36, mouse, 2);
     auto sample = [&](const char *label, bool move, unsigned steps) {
       std::vector<double> fps;
       int64_t left_min = INT64_MAX, left_max = INT64_MIN;
@@ -104,7 +104,7 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     };
     sample("Idle", false, 480);
     sample("Pointer", true, 480);
-    t.move_pointer(164, 12, mouse, 2);
+    t.move_pointer(164, 36, mouse, 2);
     t.pointer_button(true, mouse);
     const auto moved = sample("Drag", true, 960);
     t.pointer_button(false, mouse);
