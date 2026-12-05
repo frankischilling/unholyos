@@ -36,6 +36,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/ABlkDev/ADskA.cpp Adam/ABlkDev/ADskB.cpp Adam/ABlkDev/Mount.cpp Adam/ABlkDev/DskChk.cpp Adam/ABlkDev/DskPrt.cpp \
 	Adam/Opt/Utils/LineRep.cpp Adam/Opt/Utils/LinkChk.cpp Adam/Opt/Utils/ToDolDoc.cpp Adam/Opt/Utils/Find.cpp Adam/Opt/Utils/DocUtils.cpp Adam/Opt/Utils/StrUtils.cpp Adam/Opt/Utils/ToTXT.cpp Adam/Opt/Utils/FileBMP.cpp Adam/Opt/Utils/Diff.cpp Adam/Opt/Utils/Merge.cpp \
 	Adam/Opt/Boot/DskISORedSea.cpp Adam/Opt/Boot/BootHDIns.cpp Adam/Opt/Boot/BootMHDIns.cpp StartOS.cpp MakeHome.cpp
+CXX_SRC += Compiler/CHashSize.cpp
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm Adam/ABlkDev/FileMgr.asm Adam/AutoComplete/ACFill.asm Adam/Ctrls/CtrlsA.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocRecalcLib.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm Adam/WinMgr.asm
@@ -117,7 +118,7 @@ PORT_HASH_ABI_PROBE := Linux/Fixtures/PortHashABIProbe.HC
 D3_VECTOR_PROBE := Linux/Fixtures/D3VectorProbe.HC
 KERNEL_FIELD_PROBE := Linux/Fixtures/KernelFieldProbe.HC
 BIT_TABLE_PROBE := Linux/Fixtures/BitTableProbe.HC
-HASH_LIST_PROBES := Linux/Fixtures/HashListProbe.HC Linux/Fixtures/HashSizeProbe.HC
+HASH_LIST_PROBES := Linux/Fixtures/HashListProbe.HC Linux/Fixtures/HashSizeProbe.HC Linux/Fixtures/HashLogicalProbe.HC
 MEMORY_LABEL_PROBE := Linux/Fixtures/MemoryLabelProbe.HC
 AP_ENTRY_PROBE := Linux/Fixtures/APEntryProbe.HC
 LATE_IMPORT_CONSUMER_OBJECT := $(BUILD)/Linux/Fixtures/LateImportConsumer.asm.o

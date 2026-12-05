@@ -76,6 +76,7 @@ void SYS_HASH_STR(), SYS_HASH_SINGLE_TABLE_FIND1(), SYS_HASH_SINGLE_TABLE_FIND()
 void SYS_HASH_FIND1(), SYS_HASH_FIND(), SYS_HASH_BUCKET_FIND();
 void _HASH_STR(), _HASH_BUCKET_FIND();
 void HashTableNewHC(), HashTypeNumHC(), CeilU64HC(), Pow10I64HC();
+void HashEntrySizeHC();
 void HashGenericAddHC(), FramePtrHC(), FramePtrAddHC(), FramePtrSetHC(), FramePtrDelHC();
 void HashLstAddHC(), HashDefineLstAddHC();
 void ClampHC(), MinHC(), MaxHC(), FloorU64HC(), RoundI64HC(), FloorI64HC(), CeilI64HC();
@@ -644,6 +645,7 @@ bool LoadKernel(CTask &task)
        reinterpret_cast<uintptr_t>(_HASH_SINGLE_TABLE_FIND)},
       {"HashTableNew", reinterpret_cast<uintptr_t>(HashTableNewHC)},
       {"HashTypeNum", reinterpret_cast<uintptr_t>(HashTypeNumHC)},
+      {"HashEntrySize", reinterpret_cast<uintptr_t>(HashEntrySizeHC)},
       {"HashVal", reinterpret_cast<uintptr_t>(HashValHC)},
       {"HashDel", reinterpret_cast<uintptr_t>(HashDelHC)},
       {"HashTableDel", reinterpret_cast<uintptr_t>(HashTableDelHC)},
