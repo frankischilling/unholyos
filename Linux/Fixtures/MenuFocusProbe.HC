@@ -57,13 +57,21 @@ U0 FocusProbeSwitch(I64 close_origin)
   }
 }
 
+U0 FocusProbeMouseSwitch(I64)
+{
+  while (!winmgr.show_menu || !ms.lb || ms.pos.x!=40 || ms.pos.y!=8)
+    Sleep(5);
+  WinToTop(focus_windows[1]);
+}
+
 U0 FocusProbeAddresses()
 {
   "\n  MFA %X %X %X\n",&ms.pos.x,&winmgr.updates,&sys_focus_task;
   "  MFB %X %X %X\n",focus_windows,focus_results,&winmgr.show_menu;
+  "  MFC %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;
 }
 
-U0 FocusProbeStart(I64 close_origin)
+U0 FocusProbeStart(I64 close_origin,Bool pointer=FALSE)
 {
   MemSet(focus_results,0,sizeof(focus_results));
   MemSet(focus_windows,0,sizeof(focus_windows));
@@ -73,5 +81,8 @@ U0 FocusProbeStart(I64 close_origin)
   Spawn(&FocusProbeWindow,0,"MenuA",0,Fs);
   while (!focus_windows[0])
     Sleep(5);
-  Spawn(&FocusProbeSwitch,close_origin,"MenuSwitch",0,Fs);
+  if (pointer)
+    Spawn(&FocusProbeMouseSwitch,0,"MenuSwitch",0,Fs);
+  else
+    Spawn(&FocusProbeSwitch,close_origin,"MenuSwitch",0,Fs);
 }

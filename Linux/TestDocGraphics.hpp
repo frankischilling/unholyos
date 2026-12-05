@@ -628,6 +628,47 @@ inline void CCharacterGraphicsTest::RunKeyboardMenuFocus()
   std::cout << "The keyboard menu retained its position and sent the focused command\n";
 }
 
+inline void CCharacterGraphicsTest::RunMouseMenuFocus()
+{
+  vm.ResetDeadline(60s);
+  cmd("FocusProbeAddresses;");
+  const auto state=addresses("MFA ", {16, 8, 8});
+  const auto fields=addresses("MFB ", {16, 40, 1});
+  const auto mouse=addresses("MFC ", {16, 1, 1});
+  const auto focus=[&] { return ReadPhysical<1>(vm, state[2])[0]; };
+  const auto terminal=focus();
+  cmd("FocusProbeStart(0,TRUE);0;");
+  std::array<uint64_t,2> tasks{};
+  wait([&](const Cells &) {
+    tasks=ReadPhysical<2>(vm, fields[0]);
+    return tasks[0] && tasks[1] && focus()==tasks[0];
+  }, "The mouse menu focus windows did not open");
+  move_pointer(40, 3, mouse, 0);
+  pointer_button(true, mouse);
+  move_pointer(40, 8, mouse, 0);
+  wait([&](const Cells &) { return focus()==tasks[1]; },
+       "The second window did not take focus during mouse menu navigation");
+  const auto target=ReadPhysical<1>(vm, state[1])[0]+4;
+  wait([&](const Cells &) { return ReadPhysical<1>(vm, state[1])[0]>=target; },
+       "The mouse menu stopped updating");
+  Check(ReadPhysical<1>(vm, fields[2], 'b')[0],
+        "Changing focus closed the mouse menu during a held press");
+  vm.Command(
+      R"({"execute":"input-send-event","arguments":{"events":[)"
+      R"({"type":"rel","data":{"axis":"y","value":20}},)"
+      R"({"type":"btn","data":{"button":"left","down":false}}]}})");
+  wait([&](const Cells &) {
+    return !ReadPhysical<1>(vm, fields[2], 'b')[0] &&
+          ReadPhysical<4>(vm, fields[1])==std::array<uint64_t,4>{0,22,0,202};
+  }, "The mouse menu did not send the release position's command to the new focus");
+  Check(ReadPhysical<2>(vm, mouse[0])==std::array<uint64_t,2>{40,18},
+        "The mouse menu did not process movement in the release packet");
+  key("q");
+  wait([&](const Cells &) { return focus()==terminal; },
+       "The mouse menu focus windows did not return focus to the terminal");
+  std::cout << "The mouse menu stayed open and sent the focused command\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocGraphics()
 {
   cmd("WinMax;I64 dgr=-999,dgmat[16];0;");
@@ -797,6 +838,7 @@ inline void CCharacterGraphicsTest::RunDocGraphics()
       << "Doodle.HC selected red, drew a stroke and restored its settings\n";
   RunKeyboardMenuPointer();
   RunKeyboardMenuFocus();
+  RunMouseMenuFocus();
   RunDocPendingRelease();
   RunControlCaptureOrigin();
   RunDocMouseRelease();

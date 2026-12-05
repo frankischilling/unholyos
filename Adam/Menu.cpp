@@ -366,15 +366,14 @@ void DrawMenu(CDC *dc)
   }
 }
 
-void MenuSend(CTask *focus,CMenu *menu)
+void MenuSend(CTask *focus)
 {
   int64_t msg_code,arg1,arg2;
   {
     CMemLock lock(menu_flags);
-    if (!menu)
-      key_menu=nullptr;
+    key_menu=nullptr;
     auto *entry=MenuSelection();
-    if (!entry || (menu && drawn_menu!=menu))
+    if (!entry)
       return;
     msg_code=entry->msg_code;
     arg1=entry->arg1;

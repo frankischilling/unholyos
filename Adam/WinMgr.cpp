@@ -104,13 +104,7 @@ static int64_t WinQueButton(CTask *task, bool que, bool left, uint64_t time,
   return msg_code;
 }
 
-static struct
-{
-  CTask *focus;
-  CMenu *menu;
-} win_menu;
-
-static void WinMgrSleep(bool keyboard_menu=false);
+static void WinMgrSleep(bool menu_navigation=false);
 
 static CCtrl *WinCtrlAt(CTask *task, int64_t x, int64_t y)
 {
@@ -212,29 +206,10 @@ static bool WinMenuKey(uint8_t key)
   return kbd.down_bitmap[key / 32] & (1U << (key % 32));
 }
 
-static CMenu *WinMenuCurrent()
+static bool WinMenuAllowed()
 {
   auto *focus = sys_focus_task;
-  if (!TaskValidateCpp(focus) || (focus->win_inhibit & WIF_FOCUS_TASK_MENU))
-    return nullptr;
-  auto *owner = MenuTask();
-  return owner ? owner->cur_menu : nullptr;
-}
-
-static bool WinMenuInput()
-{
-  if (win_menu.menu)
-    return true;
-  if (winmgr.grab_scroll || win_ctrl.ctrl || win_border.task || !sys_winmgr_task)
-    return false;
-  if (!(ms.lb && !ms_last.lb && WinMenuBar()))
-    return false;
-  auto *menu = WinMenuCurrent();
-  if (!menu)
-    return false;
-  win_menu = {sys_focus_task,menu};
-  MenuSelect(nullptr);
-  return true;
+  return TaskValidateCpp(focus) && !(focus->win_inhibit & WIF_FOCUS_TASK_MENU);
 }
 
 static uint8_t WinMenuArrow()
@@ -249,8 +224,7 @@ static uint8_t WinMenuArrow()
 
 static bool WinKeyNavMenu()
 {
-  if (!WinMenuKey(SC_GUI) || win_menu.menu || winmgr.grab_scroll ||
-      win_ctrl.ctrl || win_border.task || !MenuKeyStart())
+  if (!WinMenuKey(SC_GUI) || !MenuKeyStart())
     return false;
 
   const auto old_x=ms.pos.x,old_y=ms.pos.y;
@@ -284,23 +258,19 @@ static bool WinKeyNavMenu()
   return true;
 }
 
-static void WinMenuUpdate()
+static bool WinMouseNavMenu()
 {
-  auto *menu = WinMenuCurrent();
-  if (win_menu.menu) {
-    bool valid = win_menu.menu == menu && win_menu.focus == sys_focus_task;
-    if (valid) {
-      if (ms.lb) {
-        winmgr.show_menu = true;
-        return;
-      }
-    }
-    if (valid)
-      MenuSend(win_menu.focus, menu);
-    win_menu = {};
-    MenuSelect(nullptr);
-  }
-  winmgr.show_menu = menu && WinMenuBar() && !winmgr.grab_scroll;
+  if (!ms.lb || ms_last.lb || !WinMenuBar() || !WinMenuAllowed())
+    return false;
+  winmgr.show_menu=true;
+  MenuSelect(nullptr);
+  while (ms.lb)
+    WinMgrSleep(true);
+  MenuSend(sys_focus_task);
+  winmgr.show_menu=false;
+  MenuSelect(nullptr);
+  ms_last.lb=old_ms.lb=false;
+  return true;
 }
 
 static CTask *grab_task;
@@ -751,10 +721,10 @@ static bool WinMgrInput(int64_t msg_code)
 {
   static CWinDocMouse left, right;
   if (!win_doc_release.task) {
-    if (WinKeyNavMenu())
+    if (!winmgr.grab_scroll && !WinCtrlsCaptured() && !win_border.task &&
+        (WinKeyNavMenu() || WinMouseNavMenu()))
       return false;
-    if (!WinMenuInput())
-      WinGrabScrollInput();
+    WinGrabScrollInput();
   }
   bool was_down = left.was_down;
   if (win_doc_release.task) {
@@ -770,8 +740,8 @@ static bool WinMgrInput(int64_t msg_code)
     left.was_down = ms.lb;
     right.was_down = ms.rb;
   } else {
-    WinMenuUpdate();
-    if (!WinGrabScroll() && !win_menu.menu && !winmgr.show_menu) {
+    winmgr.show_menu=WinMenuAllowed() && WinMenuBar() && !winmgr.grab_scroll;
+    if (!WinGrabScroll() && !winmgr.show_menu) {
       if (WinCtrlMouse(was_down, right.was_down)) {
         left.was_down = ms.lb;
         right.was_down = ms.rb;
@@ -788,7 +758,7 @@ static bool WinMgrInput(int64_t msg_code)
   return true;
 }
 
-static void WinMgrSleep(bool keyboard_menu)
+static void WinMgrSleep(bool menu_navigation)
 {
   TimeCal();
   constexpr auto one = std::bit_cast<uint64_t>(1.0);
@@ -805,7 +775,7 @@ static void WinMgrSleep(bool keyboard_menu)
   WinCalcIdles();
 
   int64_t msg_code = MSG_NULL;
-  const bool flush_msgs = keyboard_menu || win_menu.menu ||
+  const bool flush_msgs = menu_navigation ||
       (winmgr.grab_scroll && (kbd.scan_code & SCF_CTRL) && (ms.lb || ms.rb));
   if (flush_msgs)
     FifoFlush(*kbd.scan_code_fifo);
@@ -821,7 +791,7 @@ static void WinMgrSleep(bool keyboard_menu)
     __atomic_fetch_and(&task->task_flags, ~uint32_t{TASKF_HAS_SONG},
                        __ATOMIC_RELAXED);
   WinMsUpdate();
-  if (!keyboard_menu && !WinMgrInput(msg_code))
+  if (!menu_navigation && !WinMgrInput(msg_code))
     return;
   if (__atomic_fetch_and(&sys_semas[SEMA_JUST_PUMP_MSGS].flags, ~uint64_t{1},
                          __ATOMIC_RELAXED) &
@@ -887,7 +857,7 @@ extern "C" [[noreturn]] void WinMgrTask(int64_t)
   for (;;) {
     WinMgrSleep();
     if (!win_border.task && !WinCtrlsCaptured() && !winmgr.grab_scroll &&
-        !win_menu.menu && !win_doc_release.task)
+        !win_doc_release.task)
       WinTaskDerivedValsUpdate();
   }
 }

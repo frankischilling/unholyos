@@ -1420,6 +1420,11 @@ receives the highlighted command when the key is released. The native
 loop stops using the original headings if `MenuDel` or task heap teardown
 frees their storage. It can still select an entry from the current menu.
 
+The mouse menu follows the held left-button loop in
+`Adam/WinMgr.HC::WinMgrTask`. A focus change leaves it open. The last
+refresh draws the menu at the release coordinates, and the highlighted
+entry goes to the task that has focus at release.
+
 `Adam/Ctrls/CtrlsA.cpp` follows the reference `CCtrl` queue, its
 coordinate updates, and the horizontal and vertical scrollbar
 callbacks. The HolyC compiler sees both `CCtrl` and `CWinScroll`
