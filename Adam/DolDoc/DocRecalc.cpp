@@ -520,7 +520,12 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     }
     uint32_t color = uint32_t(DocColor(*entry, settings.cur_text_attr)) << 8;
     entry->type = (entry->type & ~0xFF00u) | color;
-    MemCpy(&entry->settings, &settings, sizeof(settings));
+    // Copy the same settings record in three quadwords on the layout hot path.
+    static_assert(sizeof(settings) == 3 * sizeof(uint64_t));
+    auto *dst = &entry->settings;
+    auto *src = &settings;
+    size_t qwords = sizeof(settings) / sizeof(uint64_t);
+    asm volatile("rep movsq" : "+D"(dst), "+S"(src), "+c"(qwords) : : "memory");
     auto attr =
         (entry->type & 0xFFFFFF00u) | format |
         ((uint32_t(settings.shifted_x) & 31) << 16) |

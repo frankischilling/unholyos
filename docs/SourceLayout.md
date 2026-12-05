@@ -19,7 +19,8 @@ native bindings where available. `Adam/DolDoc/DocNew.asm` adapts
 The loaded compiler module exports the adapters and calls the native
 DolDoc routines. `DocNew.cpp::DocInsEntry` holds the document lock,
 removes soft line breaks up to the next hard break, and advances the
-cursor when its soft break is removed. The compiler reads the signatures
+cursor when its soft break is removed. Inserting before the document
+sentinel skips the empty scan. The compiler reads the signatures
 from the unchanged declaration file. Every function declaration in `Adam/AExts.HC`
 now resolves in the guest startup table.
 The `winmgr` declaration uses the existing native record, and the DolDoc
@@ -4391,7 +4392,8 @@ editor.
 
 `Adam/DolDoc/DocPutKey.cpp` dispatches F1 and Shift-F1 to `Ed` using
 the same Help Index and About TempleOS paths as `DocPutKey.HC`.
-`Ed` and `PopUpEd` live in `DocEd.cpp`. `DocLink.cpp` resolves
+`Ed` and `PopUpEd` live in `DocEd.cpp`. Its initial full refresh is
+temporary, following `DocEd.HC`. `DocLink.cpp` resolves
 file, plain-text, Bible verse, in-memory, and symbol-source links. It
 restores the caller's working directory when the editor returns. `DocFind.cpp`
 supplies the one-based line, tag search, and named-anchor operations. The
@@ -4569,7 +4571,8 @@ Ctrl+Y calls `DocChar.cpp::EdLineDel`, following
 layout coordinate and preserves entries marked by the line filter.
 `DocRecalc.cpp` records the position of skipped entries during a
 full recalculation, following the skipped-entry loop in
-`Adam/DolDoc/DocRecalc.HC`. Ctrl+O expands all tree widgets and
+`Adam/DolDoc/DocRecalc.HC`. The layout loop copies the 24-byte
+`CDocSettings` record in three quadwords. Ctrl+O expands all tree widgets and
 Ctrl+Shift+O collapses them through `DocRecalcLib.cpp::DocCollapseCpp`.
 Tree layout follows `DOCEF_TREE`, including text entries marked as
 tree branches.
