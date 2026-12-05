@@ -441,6 +441,7 @@ void BootNativeImportReport(const CDrv &dv, CTask &task)
   BootFileProgramReport(dv, "/KernelFieldProbe.HC");
   BootFileProgramReport(dv, "/BitTableProbe.HC");
   BootFileProgramReport(dv, "/HashListProbe.HC");
+  BootFileProgramReport(dv, "/HashSizeProbe.HC");
   BootFileProgramReport(dv, "/MemoryLabelProbe.HC");
   BootFileProgramReport(dv, "/APEntryProbe.HC");
   auto address = [&](const char *name) {

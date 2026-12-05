@@ -852,24 +852,11 @@ int main(int argc, char **argv)
       fs::create_directories(dir);
       if (!reference) {
         VerifyHostModuleMedia(argv[3], argv[4], guest_name);
-        if (native_import) {
-          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/CallABIProbe.HC",
-                                "CallABIProbe.HC");
-          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/PortHashABIProbe.HC",
-                                "PortHashABIProbe.HC");
-          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/D3VectorProbe.HC",
-                                "D3VectorProbe.HC");
-          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/KernelFieldProbe.HC",
-                                "KernelFieldProbe.HC");
-          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/BitTableProbe.HC",
-                                "BitTableProbe.HC");
-          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/HashListProbe.HC",
-                                "HashListProbe.HC");
-          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/MemoryLabelProbe.HC",
-                                "MemoryLabelProbe.HC");
-          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/APEntryProbe.HC",
-                                "APEntryProbe.HC");
-        }
+        if (native_import)
+          for (auto name : {"CallABIProbe.HC", "PortHashABIProbe.HC", "D3VectorProbe.HC",
+                            "KernelFieldProbe.HC", "BitTableProbe.HC", "HashListProbe.HC",
+                            "HashSizeProbe.HC", "MemoryLabelProbe.HC", "APEntryProbe.HC"})
+            VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / name, name);
         if (has_provider)
           VerifyHostModuleMedia(argv[3], argv[5], "LateImportProvider.BIN");
         if (holyc_source)
@@ -913,6 +900,8 @@ int main(int argc, char **argv)
                 "HolyC bit table ABI checks failed");
           Check(serial.find("Hash list ABI 3F DONE\n") != std::string::npos,
                 "HolyC hash list ABI checks failed");
+          Check(serial.find("Hash size 1F DONE\nHash sort 1 DONE\n") != std::string::npos,
+                "HolyC hash table size or sort checks failed");
           Check(serial.find("Memory label ABI 1F DONE\n") != std::string::npos,
                 "HolyC memory label ABI checks failed");
           Check(serial.find("AP entry ABI 3 DONE\n") != std::string::npos,

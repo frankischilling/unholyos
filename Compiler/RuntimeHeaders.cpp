@@ -113,6 +113,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     PutSFn,
     CtrlAltFn,
     SortCmpFn,
+    SortPtrCmpFn,
     VoidFn,
     VariadicI64Fn,
   };
@@ -493,6 +494,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"HashTableNew", HashTablePtr, FF_RET1,
        {{"size", I64}, {"mem_task", TaskPtr, true}}},
       {"HashTableDel", U0, FF_RET1, {{"table", HashTablePtr}}},
+      {"HashTableSize2", I64, FF_RET1, {{"table", HashTablePtr}}},
       {"HashTablePurge", I64, FF_RET1, {{"table", HashTablePtr}}},
       {"HashAdd", U0, FF_RET1, {{"entry", HashPtr}, {"table", HashTablePtr}}, "_HASH_ADD"},
       {"HashSingleTableFind", HashPtr, FF_RET1,
@@ -546,6 +548,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"needle", U8Ptr}, {"haystack_lst", U8Ptr}, {"flags", I64, true}}},
       {"QSortI64", U0, FF_RET1,
        {{"base", I64Ptr}, {"num", I64}, {"fp_compare", SortCmpFn}}},
+      {"QSort", U0, FF_RET1,
+       {{"base", U8Ptr}, {"num", I64}, {"width", I64}, {"fp_compare", SortPtrCmpFn}}},
       {"QueInit", U0, FF_INTERNAL, {{"head", QuePtr}}, nullptr, IC_QUE_INIT},
       {"QueIns", U0, FF_INTERNAL, {{"entry", QuePtr}, {"pred", QuePtr}}, nullptr, IC_QUE_INS},
       {"QueInsRev", U0, FF_INTERNAL, {{"entry", QuePtr}, {"succ", QuePtr}}, nullptr, IC_QUE_INS_REV},
@@ -1854,10 +1858,10 @@ bool CmpRuntimeHeaders(CHashTable *table)
           signature[0] = types[I64];
           result = types[U0];
           count = 1;
-        } else if (arg.type == SortCmpFn) {
+        } else if (arg.type == SortCmpFn || arg.type == SortPtrCmpFn) {
           names[0] = "e1";
           names[1] = "e2";
-          signature[0] = types[I64];
+          signature[0] = signature[1] = types[arg.type == SortCmpFn ? I64 : U8Ptr];
           result = types[I64];
           count = 2;
         } else if (arg.type == VoidFn) {
