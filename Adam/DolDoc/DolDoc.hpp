@@ -176,6 +176,7 @@ extern "C" CDocEntryBase *DocPrintCpp(CDoc *doc, const char *fmt, int64_t argc,
 void DocPrintPartialData(CDoc &doc, const char *text);
 void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d = DOCM_CANCEL);
 bool DocDataScan(CDoc &doc, CDocEntry &entry);
+extern const uint64_t doc_form_type_flags;
 bool DocFormEntry(const CDocEntryBase &entry);
 void DocFormFwd(CDoc &doc, bool giveup = false);
 void DocFormBwd(CDoc &doc, bool giveup = false);

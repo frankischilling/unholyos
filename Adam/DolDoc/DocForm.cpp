@@ -3,44 +3,58 @@
 
 bool DocFormEntry(const CDocEntryBase &entry)
 {
-  return !(entry.de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP | DOCEF_SKIP_IN_FORM)) &&
-         ((entry.Type() != DOCT_TEXT && (entry.de_flags & DOCEF_TAG)) ||
-          entry.Type() == DOCT_HEX_ED || (entry.de_flags & DOCEF_LINK));
+  const auto type=entry.Type();
+  return !(entry.de_flags&DOCEF_SKIP_IN_FORM) &&
+      ((type<DOCT_TYPES_NUM && ((doc_form_type_flags>>type)&1)) ||
+       (entry.de_flags&DOCEF_LINK));
 }
 
 void DocFormFwd(CDoc &doc, bool giveup)
 {
-  if (!(doc.flags & DOCF_FORM))
-    return;
-  auto *entry = doc.cur_entry;
-  while (entry != &doc.head && !DocFormEntry(*entry))
-    entry = entry->next;
-  if (entry != doc.cur_entry || entry == &doc.head) {
-    doc.cur_entry = entry;
-    doc.cur_col = entry->min_col;
+  auto *entry=doc.cur_entry;
+  if (doc.flags&DOCF_FORM) {
+    while (entry!=&doc.head && !DocFormEntry(*entry))
+      entry=entry->next;
+    if (entry==&doc.head) {
+      doc.cur_col=0;
+      if (!giveup) {
+        doc.cur_entry=entry->last;
+        DocFormBwd(doc,true);
+      } else
+        doc.cur_entry=&doc.head;
+      return;
+    }
   }
-  if (entry == &doc.head && !giveup) {
-    doc.cur_entry = entry->last;
-    doc.cur_col = doc.cur_entry->min_col;
-    DocFormBwd(doc, true);
+  while (entry->Type()==DOCT_INDENT)
+    entry=entry->next;
+  if (entry!=doc.cur_entry) {
+    doc.cur_col=entry->min_col;
+    doc.cur_entry=entry;
   }
 }
 
 void DocFormBwd(CDoc &doc, bool giveup)
 {
-  if (!(doc.flags & DOCF_FORM))
-    return;
-  auto *entry = doc.cur_entry == &doc.head ? doc.head.last : doc.cur_entry;
-  while (entry != &doc.head && !DocFormEntry(*entry))
-    entry = entry->last;
-  if (entry != doc.cur_entry || entry == &doc.head) {
-    doc.cur_entry = entry;
-    doc.cur_col = entry->min_col;
+  auto *entry=doc.cur_entry;
+  if (doc.flags&DOCF_FORM) {
+    while (!DocFormEntry(*entry)) {
+      entry=entry->last;
+      if (entry==&doc.head) {
+        doc.cur_col=0;
+        if (!giveup) {
+          doc.cur_entry=entry->next;
+          DocFormFwd(doc,true);
+        } else
+          doc.cur_entry=&doc.head;
+        return;
+      }
+    }
   }
-  if (entry == &doc.head && !giveup) {
-    doc.cur_entry = entry->next;
-    doc.cur_col = doc.cur_entry->min_col;
-    DocFormFwd(doc, true);
+  while (entry->Type()==DOCT_INDENT)
+    entry=entry->next;
+  if (entry!=doc.cur_entry) {
+    doc.cur_col=entry->min_col;
+    doc.cur_entry=entry;
   }
 }
 
@@ -330,6 +344,9 @@ static bool FormDataKey(CDoc &doc, CDocEntry &entry, int64_t ch, int64_t sc)
 
 bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc)
 {
+  const auto key=sc&0x7F;
+  if (!ch && (key==SC_CURSOR_UP || key==SC_CURSOR_DOWN))
+    return false;
   auto *entry = doc.cur_entry;
   if (!DocFormEntry(*entry) || entry == &doc.head) {
     DocFormFwd(doc);
@@ -354,13 +371,7 @@ bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc)
     return true;
   }
   if (!ch) {
-    switch (sc & 0x7F) {
-    case SC_CURSOR_UP:
-    case SC_CURSOR_DOWN:
-      if (sc & SCF_SHIFT)
-        return false;
-      move((sc & 0x7F) == SC_CURSOR_DOWN);
-      return true;
+    switch (key) {
     case SC_HOME:
       doc.cur_entry = doc.head.next;
       doc.cur_col = doc.cur_entry->min_col;

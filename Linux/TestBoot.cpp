@@ -1698,8 +1698,8 @@ int main(int argc, char **argv)
     else if (mode == "--file-bmp")
       text_probes = std::span<const CTextProbe>(&file_bmp_probe,1);
     else if (doc_callbacks)
-      text_probes = std::span(mode.starts_with("--doc-callbacks-aot")
-                                 ? &doc_callbacks_aot_probe : &doc_callbacks_probe,1);
+      text_probes = mode.ends_with("-aot") ? std::span<const CTextProbe>(&doc_callbacks_aot_probe,1)
+                                         : std::span<const CTextProbe>(doc_callbacks_probes);
     else if (task_probe)
       text_probes=std::span(task_probe,1);
     else if (cluster_entry_probe)
@@ -1735,12 +1735,9 @@ int main(int argc, char **argv)
     fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
     try {
       fs::create_directories(dir);
-      if (doc_callbacks && !reference) {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocCallbacksProbe.HC",
-                              "DocCallbacksProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocCallbacksBuild.HC",
-                              "DocCallbacksBuild.HC");
-      }
+      if (doc_callbacks && !reference)
+        for (auto name : {"DocCallbacksProbe.HC", "DocCallbacksBuild.HC", "DocFormCursorProbe.HC"})
+          VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / name, name);
       if (task_probe && !reference)
         VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures")+task_probe->source,
                               task_probe->source+1);
