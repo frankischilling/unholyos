@@ -803,6 +803,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"bus", I64}, {"dev", I64}, {"fun", I64}, {"rg", I64}, {"val", I64}}},
       {"MemBIOSRep", U0, FF_RET1, {}},
       {"MemPageRep", U0, FF_RET1, {}},
+      {"MsUpdate", U0, FF_RET1,
+       {{"x", I64}, {"y", I64}, {"z", I64}, {"l", Bool}, {"r", Bool}}},
       {"MsSet", U0, FF_RET1,
        {{"x", I64, true, INT64_MAX}, {"y", I64, true, INT64_MAX},
         {"z", I64, true, INT64_MAX}, {"l", I64, true, INT64_MAX},

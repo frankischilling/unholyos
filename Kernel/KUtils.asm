@@ -243,7 +243,7 @@ GLOBAL CtrlAltAHC,ExtendedASCIIHC
 GLOBAL CtrlAltGHC,WinGridHC
 GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
 GLOBAL KDDocPutKeyHC,KDDocPutSHC
-GLOBAL GridInitHC,MsSetHC
+GLOBAL GridInitHC,MsUpdateHC,MsSetHC
 GLOBAL GrPaletteColorSetHC,GrPaletteColorGetHC
 GLOBAL GrPaletteGetHC,GrPaletteSetHC,PaletteSetStdHC,WinMgrTaskEntry
 GLOBAL CallHolyC1,CallHolyC3,CallHolyC4,CallHolyC5
@@ -324,7 +324,7 @@ EXTERN CtrlAltACpp,ExtendedASCIICpp
 EXTERN CtrlAltGCpp,WinGridCpp
 EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
 EXTERN KDDocPutKeyCpp,KDDocPutSCpp
-EXTERN GridInitCpp,MsSetCpp
+EXTERN GridInitCpp,MsUpdate,MsSetCpp
 EXTERN GrPaletteColorSetCpp,GrPaletteColorGetCpp
 EXTERN GrPaletteGetCpp,GrPaletteSetCpp,PaletteSetStdCpp,WinMgrTask
 EXTERN GrScaleZoomCpp,DrawStdMsCpp,DrawGrabMsCpp,WinFinalUpdateCpp
@@ -635,6 +635,7 @@ HOLYC_CPP KbdMsEvtTimeHC,KbdMsEvtTimeCpp,0
 HOLYC_CPP KbdMsHndlrHC,KbdMsHndlr,2
 HOLYC_CPP KbdMsgsQueHC,KbdMsgsQue,0
 HOLYC_CPP GridInitHC,GridInitCpp,0
+HOLYC_CPP MsUpdateHC,MsUpdate,5
 HOLYC_CPP MsSetHC,MsSetCpp,5
 HOLYC_CPP GrPaletteColorSetHC,GrPaletteColorSetCpp,2
 HOLYC_CPP GrPaletteColorGetHC,GrPaletteColorGetCpp,1

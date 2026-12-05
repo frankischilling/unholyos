@@ -560,7 +560,7 @@ $(BUILD)/kernel-cfg-test.iso $(BUILD)/kernel-cfg-ide-test.iso $(BUILD)/kernel-cf
 $(BUILD)/Kernel/KernelCfgTest.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Linux/KernelCfgTest.asm.o,$(TEST_ASM_OBJ))
 $(BUILD)/Kernel/KernelCfgExplicitTest.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Linux/KernelCfgExplicitTest.asm.o,$(TEST_ASM_OBJ))
 $(BUILD)/Kernel/KernelCfgTest.elf $(BUILD)/Kernel/KernelCfgExplicitTest.elf: $(TEST_CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS)
-	$(LD) -m elf_x86_64 --build-id=none -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
+	$(LD) -m elf_x86_64 --build-id=none --gc-sections -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
 
 $(BUILD)/Kernel/KernelCfgTest.BIN.C $(BUILD)/Kernel/KernelCfgExplicitTest.BIN.C: $(BUILD)/Kernel/%.BIN.C: $(BUILD)/Kernel/%.elf
 	$(OBJCOPY) -O binary $< $@
@@ -588,11 +588,11 @@ $(TEST_ASM_OBJ) $(COMPILER_ASM_OBJ): $(BUILD)/%.asm.o: %.asm Kernel/KernelA.inc 
 
 $(CXX_OBJ) $(TEST_PROBE_OBJ): $(BUILD)/%.o: %.cpp Makefile
 	mkdir -p $(@D)
-	$(CXX) $(CXXFLAGS:-Os=-Oz) -g1 -c -o $@ $<
+	$(CXX) $(CXXFLAGS:-Os=-Oz) -ffunction-sections -fdata-sections -g1 -c -o $@ $<
 
 $(TEST_STARTUP_OBJ): $(BUILD)/Linux/KernelTest/%.o: %.cpp Makefile
 	mkdir -p $(@D)
-	$(CXX) $(CXXFLAGS:-Os=-Oz) -g1 -DUNHOLYOS_BOOT_TESTS -c -o $@ $<
+	$(CXX) $(CXXFLAGS:-Os=-Oz) -ffunction-sections -fdata-sections -g1 -DUNHOLYOS_BOOT_TESTS -c -o $@ $<
 
 $(COMPILER_CXX_OBJ): $(BUILD)/%.o: %.cpp Makefile
 	mkdir -p $(@D)
@@ -609,7 +609,7 @@ $(BUILD)/Linux/KernelTest.elf: $(TEST_ASM_OBJ) $(TEST_CXX_OBJ)
 $(BUILD)/Kernel/Kernel.elf $(BUILD)/Kernel/KernelHD.elf \
 $(BUILD)/Linux/KernelTest.elf $(BUILD)/Linux/KernelHDTest.elf: Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS)
 	mkdir -p $(@D)
-	$(LD) -m elf_x86_64 --build-id=none -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
+	$(LD) -m elf_x86_64 --build-id=none --gc-sections -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
 
 $(KERNEL): $(BUILD)/Kernel/Kernel.elf
 $(TEST_KERNEL): $(BUILD)/Linux/KernelTest.elf

@@ -838,6 +838,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                          "palette yellow FFFFFFFF0000\n"
                          "palette restored FFFFFFFFFFFF AAAA\n", '1');
       CheckProgramOutput(output, "/MouseProbe.HC",
+                         "mouse update 639 199 -3 79 24 1 0 5\n"
                          "mouse ready 168 131 80 1 1 4\n"
                          "mouse msg 4 170 154 0 0\n"
                          "mouse msg 5 170 154 1 0\n"

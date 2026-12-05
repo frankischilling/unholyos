@@ -283,9 +283,10 @@ static bool CmpMouseData(CHashTable *table)
   auto *i_pt = CmpKernelClass(table, "CD3I64", sizeof(CD3I64));
   auto *f_pt = CmpKernelClass(table, "CD3", sizeof(CD3));
   auto *state = CmpKernelClass(table, "CMsStateGlbls", sizeof(CMsStateGlbls));
+  auto *last = reinterpret_cast<CMsStateGlbls *>(CmpSysExport("ms_last"));
   auto *hard = CmpKernelClass(table, "CMsHardStateGlbls", sizeof(CMsHardStateGlbls));
   auto *grid = CmpKernelClass(table, "CGridGlbls", sizeof(CGridGlbls));
-  if (!i_pt || !f_pt || !state || !hard || !grid)
+  if (!i_pt || !f_pt || !state || !last || !hard || !grid)
     return false;
   auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
@@ -331,6 +332,8 @@ static bool CmpMouseData(CHashTable *table)
       {"pkt_size", hard, i64, offsetof(CMsHardStateGlbls, pkt_size)},
       {"fifo", hard, FindType("CFifoU8", table) + 1, offsetof(CMsHardStateGlbls, fifo)},
       {"fifo2", hard, FindType("CFifoU8", table) + 1, offsetof(CMsHardStateGlbls, fifo2)},
+      {"bttns", hard, boolean, offsetof(CMsHardStateGlbls, bttns),
+       nullptr, sizeof(CMsHardStateGlbls::bttns)},
       {"has_wheel", hard, boolean, offsetof(CMsHardStateGlbls, has_wheel)},
       {"has_ext_bttns", hard, boolean, offsetof(CMsHardStateGlbls, has_ext_bttns)},
       {"evt", hard, boolean, offsetof(CMsHardStateGlbls, evt)},
@@ -373,6 +376,7 @@ static bool CmpMouseData(CHashTable *table)
       return false;
   }
   return CmpKernelGlobal(table, "ms", state, &ms) &&
+         CmpKernelGlobal(table, "ms_last", state, last) &&
          CmpKernelGlobal(table, "ms_hard", hard, &ms_hard) &&
          CmpKernelGlobal(table, "ms_grid", grid, &ms_grid);
 }

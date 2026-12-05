@@ -223,7 +223,7 @@ void InputFilterTaskHC();
 void Char2ScanCodeHC(),ScanCode2CharHC(),KbdTypeMaticHC(),PutKeyHC();
 void KbdMsEvtTimeHC(),KbdMsHndlrHC(),KbdMsgsQueHC();
 void KeyDescSetHC(),KeyDevAddHC(),KeyDevRemHC(),CtrlAltCBSetHC();
-void GridInitHC(),MsSetHC();
+void GridInitHC(),MsUpdateHC(),MsSetHC();
 void GrPaletteColorSetHC(),GrPaletteColorGetHC();
 void GrPaletteGetHC(),GrPaletteSetHC(),PaletteSetStdHC();
 void GrScaleZoomHC(),DrawStdMsHC(),DrawWaitMsHC(),DrawGrabMsHC();
@@ -405,6 +405,7 @@ bool LoadKernel(CTask &task)
       {"acd", reinterpret_cast<uintptr_t>(&acd)},
       {"text", reinterpret_cast<uintptr_t>(&text)},
       {"ms", reinterpret_cast<uintptr_t>(&ms)},
+      {"ms_last", reinterpret_cast<uintptr_t>(&ms_last)},
       {"ms_hard", reinterpret_cast<uintptr_t>(&ms_hard)},
       {"ms_grid", reinterpret_cast<uintptr_t>(&ms_grid)},
       {"gr", reinterpret_cast<uintptr_t>(&gr)},
@@ -1017,6 +1018,7 @@ bool LoadKernel(CTask &task)
       {"KbdMsHndlr", reinterpret_cast<uintptr_t>(KbdMsHndlrHC)},
       {"KbdMsgsQue", reinterpret_cast<uintptr_t>(KbdMsgsQueHC)},
       {"GridInit", reinterpret_cast<uintptr_t>(GridInitHC)},
+      {"MsUpdate", reinterpret_cast<uintptr_t>(MsUpdateHC)},
       {"MsSet", reinterpret_cast<uintptr_t>(MsSetHC)},
       {"GrPaletteColorSet", reinterpret_cast<uintptr_t>(GrPaletteColorSetHC)},
       {"GrPaletteColorGet", reinterpret_cast<uintptr_t>(GrPaletteColorGetHC)},

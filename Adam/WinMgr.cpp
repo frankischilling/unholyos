@@ -762,8 +762,8 @@ static void WinMgrSleep()
                          __ATOMIC_RELAXED) &
       1)
     return;
-  constexpr auto period=std::bit_cast<uint64_t>(1001.0/30000);
-  constexpr auto lead=std::bit_cast<uint64_t>(1001.0/30000/8);
+  constexpr auto period=std::bit_cast<uint64_t>(WINMGR_PERIOD);
+  constexpr auto lead=std::bit_cast<uint64_t>(WINMGR_PERIOD/8);
   const auto next=F64AddBits(tSCpp(),lead);
   while (F64CompareBits(winmgr.ideal_refresh_tS,next)<0)
     winmgr.ideal_refresh_tS=F64AddBits(winmgr.ideal_refresh_tS,period);

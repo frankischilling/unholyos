@@ -1,11 +1,17 @@
 U0 MouseProbe()
 {
-  I64 x,y,code,i,old=Fs->win_inhibit;
+  I64 x,y,code,i,old=Fs->win_inhibit,rows=text.rows;
   I64 mask=1<<MSG_MS_MOVE|1<<MSG_MS_L_DOWN|1<<MSG_MS_L_UP|
           1<<MSG_MS_R_DOWN|1<<MSG_MS_R_UP;
   Fs->win_inhibit=WIF_SELF_MS_L|WIF_SELF_MS_R|
                   WIF_FOCUS_TASK_MS_L_D|WIF_FOCUS_TASK_MS_R_D;
   GridInit;
+  text.rows=25;
+  MsUpdate(800,300,-3,TRUE,FALSE);
+  text.rows=rows;
+  "mouse update %d %d %d %d %d %d %d %d\n",ms.pos.x,ms.pos.y,ms.pos.z,
+      ms.pos_text.x,ms.pos_text.y,!!(kbd.scan_code&SCF_MS_L_DOWN),
+      !!(kbd.scan_code&SCF_MS_R_DOWN),sizeof(ms_hard.bttns);
   MsSet(160,160,0,FALSE,FALSE);
   Sleep(50);
   FlushMsgs;
