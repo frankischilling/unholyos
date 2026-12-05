@@ -304,7 +304,8 @@ ASM_MEMBER_OFFSET_PROBE := Linux/Fixtures/AsmMemberOffsetProbe.HC
 ASM_DIRECTIVE_PROBE := Linux/Fixtures/AsmDirectiveProbe.HC
 ASM16_ABSOLUTE_PROBE := Linux/Fixtures/Asm16AbsoluteProbe.HC
 ASM_FORWARD_PROBE := Linux/Fixtures/AsmForwardProbe.HC
-UASM_PROBES := $(addprefix Linux/Fixtures/,UAsmProbe.HC UAsmNativeProbe.HC UAsmOrderProbe.HC UAsmListingProbe.HC UAsmOperandProbe.HC FunRepProbe.HC) $(ASM_DATA_LIST_PROBE) $(ASM_MEMBER_OFFSET_PROBE) $(ASM_DIRECTIVE_PROBE)
+ASM_FLOAT_PROBE := Linux/Fixtures/AsmFloatProbe.HC
+UASM_PROBES := $(addprefix Linux/Fixtures/,UAsmProbe.HC UAsmNativeProbe.HC UAsmOrderProbe.HC UAsmListingProbe.HC UAsmOperandProbe.HC FunRepProbe.HC) $(ASM_DATA_LIST_PROBE) $(ASM_MEMBER_OFFSET_PROBE) $(ASM_DIRECTIVE_PROBE) $(ASM_FLOAT_PROBE)
 UASM_TEST_ISO := $(BUILD)/uasm-test.iso
 UASM_AOT_PROBE := Linux/Fixtures/UAsmAOTProbe.HC
 UASM_AOT_TEST_ISO := $(BUILD)/uasm-aot-test.iso
@@ -969,7 +970,7 @@ $(UASM_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(UASM_PRO
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(UASM_PROBES))
 
 $(UASM_AOT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(UASM_PROBES) $(UASM_AOT_PROBE) $(ASM16_ABSOLUTE_PROBE) $(ASM_FORWARD_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file Linux/Fixtures/UAsmProbe.HC --file $(ASM_DATA_LIST_PROBE) --file $(ASM_MEMBER_OFFSET_PROBE) --file $(ASM_DIRECTIVE_PROBE) --file $(ASM16_ABSOLUTE_PROBE) --file $(ASM_FORWARD_PROBE) --file $(UASM_AOT_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file Linux/Fixtures/UAsmProbe.HC --file $(ASM_DATA_LIST_PROBE) --file $(ASM_MEMBER_OFFSET_PROBE) --file $(ASM_DIRECTIVE_PROBE) --file $(ASM16_ABSOLUTE_PROBE) --file $(ASM_FORWARD_PROBE) --file $(ASM_FLOAT_PROBE) --file $(UASM_AOT_PROBE)
 
 $(NESTED_REDSEA_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(NESTED_REDSEA_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(NESTED_REDSEA_PROBES))
@@ -1655,6 +1656,7 @@ test-uasm: $(UASM_TEST_ISO) $(UASM_AOT_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --uasm "$(QEMU)" $(UASM_TEST_ISO)
 	$(BOOT_TEST) --uasm-aot "$(QEMU)" $(UASM_AOT_TEST_ISO)
 	$(BOOT_TEST) --asm-directives "$(QEMU)" $(UASM_TEST_ISO)
+	$(BOOT_TEST) --asm-float "$(QEMU)" $(UASM_TEST_ISO)
 
 test: test-uasm
 

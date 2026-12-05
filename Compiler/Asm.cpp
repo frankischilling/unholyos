@@ -239,6 +239,12 @@ public:
   }
 
 private:
+  void SkipNewLines()
+  {
+    while (cc.token == '\n')
+      Lex(cc);
+  }
+
   bool Eat(int64_t t)
   {
     return cc.token == t && Lex(cc) != TK_ERROR;
@@ -343,8 +349,47 @@ private:
     return true;
   }
 
-  static bool Apply(CAsmNum &n, const CAsmNum &rhs, int64_t op)
+  bool ApplyFloat(CAsmNum &n, const CAsmNum &rhs, int64_t op)
   {
+    if (!Constant(n) || !Constant(rhs) || n.c_address || rhs.c_address)
+      return false;
+    CICode code;
+    switch (op) {
+    case '+': code = IC_ADD; break;
+    case '-': code = IC_SUB; break;
+    case '*': code = IC_MUL; break;
+    case '/': code = IC_DIV; break;
+    case '%': code = IC_MOD; break;
+    case '&': code = IC_AND; break;
+    case '|': code = IC_OR; break;
+    case '^': code = IC_XOR; break;
+    case TK_SHL: code = IC_SHL; break;
+    case TK_SHR: code = IC_SHR; break;
+    default: return false;
+    }
+    CCodeCtrl coc;
+    const auto left = coc.Add({n.addend, NO_IC, NO_IC,
+        n.type == RT_F64 ? IC_IMM_F64 : IC_IMM_I64, n.type,
+        false, false, false});
+    const auto right = coc.Add({rhs.addend, NO_IC, NO_IC,
+        rhs.type == RT_F64 ? IC_IMM_F64 : IC_IMM_I64, rhs.type,
+        false, false, false});
+    const auto root = coc.Add({0, left, right, code, RT_F64, false, false, false});
+    auto *machine = root != NO_IC ? COCCompile(coc, root, RT_F64) : nullptr;
+    if (!machine)
+      return false;
+    bool okay = CmpCall(cc, machine, n.addend);
+    Free(machine);
+    n.type = RT_F64;
+    return okay;
+  }
+
+  bool Apply(CAsmNum &n, const CAsmNum &rhs, int64_t op)
+  {
+    if (n.type == RT_F64 || rhs.type == RT_F64)
+      return ApplyFloat(n, rhs, op);
+    if (rhs.type == RT_U64)
+      n.type = RT_U64;
     auto v = rhs.addend;
     n.c_address ^= rhs.c_address;
     if (op == '+' || op == '-') {
@@ -371,13 +416,21 @@ private:
   {
     if (depth == 64)
       return false;
-    if (cc.token == '+' || cc.token == '-') {
-      bool negate = cc.token == '-';
+    if (cc.token == '+' || cc.token == '-' || cc.token == '~') {
+      auto op = cc.token;
       Lex(cc);
+      SkipNewLines();
       if (!Expression(n, 7, depth + 1))
         return false;
-      if (negate) {
+      if (op == '~') {
+        if (!Constant(n) || n.c_address || n.type == RT_F64)
+          return false;
+        n.addend = ~n.addend;
+      } else if (op == '-' && n.type == RT_F64)
+        n.addend ^= uint64_t{1} << 63;
+      else if (op == '-') {
         n.addend = -n.addend;
+        n.type = RT_I64;
         auto *s = n.plus;
         n.plus = n.minus;
         n.minus = s;
@@ -410,6 +463,11 @@ private:
         return false;
     } else if (cc.token == TK_I64 || cc.token == TK_CHAR_CONST) {
       n.addend = cc.cur_i64;
+      n.type = cc.cur_i64 < 0 ? RT_U64 : RT_I64;
+      Lex(cc);
+    } else if (cc.token == TK_F64) {
+      n.addend = cc.cur_f64;
+      n.type = RT_F64;
       Lex(cc);
     } else if (cc.token == TK_IDENT) {
       if (cc.local_var_entry)
@@ -441,6 +499,7 @@ private:
     for (unsigned p; (p = Precedence(cc.token)) >= prec;) {
       auto op = cc.token;
       Lex(cc);
+      SkipNewLines();
       CAsmNum rhs;
       if (!Expression(rhs, p + 1, depth + 1) || !Apply(n, rhs, op))
         return false;
@@ -551,6 +610,7 @@ private:
 
   bool PrsAsmArg(CAsmArg &arg)
   {
+    SkipNewLines();
     if ((arg.width = AsmSize()))
       Lex(cc);
     CAsmArg reg;
