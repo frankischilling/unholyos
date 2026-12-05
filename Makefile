@@ -379,6 +379,7 @@ SCREEN_CAST_VIDEO_PROBE := Linux/Fixtures/ScreenCastVideoProbe.HC
 SCREEN_CAST_CLOCK_PROBE := Linux/Fixtures/ScreenCastClockProbe.HC
 SCREEN_CAST_VIDEO_TEST_ISO := $(BUILD)/screencast-video-test.iso
 MULTIPROC_PROBE := Linux/Fixtures/MultiProcProbe.HC
+MULTIPROC_IPI_PROBE := Linux/Fixtures/MultiProcIPIProbe.HC
 MULTIPROC_DEMO := Demo/MultiCore/Lock.HC Demo/MultiCore/Interrupts.HC
 ODE_TEMPLATE := Demo/Templates/ODE1.HC
 MULTIPROC_TEST_ISO := $(BUILD)/multiproc-test.iso
@@ -1090,8 +1091,8 @@ $(SOUND_EFFECTS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(SOUND_EFFECTS_
 $(SCREEN_CAST_VIDEO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SCREEN_CAST_VIDEO_PROBE) $(SCREEN_CAST_CLOCK_PROBE) Linux/Fixtures/WallPaperProbe.HC
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SCREEN_CAST_VIDEO_PROBE) --file $(SCREEN_CAST_CLOCK_PROBE) --file Linux/Fixtures/WallPaperProbe.HC
 
-$(MULTIPROC_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(MULTIPROC_PROBE) Linux/Fixtures/IrqFrame.HC Linux/Fixtures/WinTimingProbe.HC Linux/Fixtures/ODEProbe.HC $(ODE_TEMPLATE) $(MULTIPROC_DEMO)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(MULTIPROC_PROBE) --file Linux/Fixtures/IrqFrame.HC --file Linux/Fixtures/WinTimingProbe.HC --file-at Linux/Fixtures/ODEProbe.HC Linux/Fixtures/ODEProbe.HC --file-at $(ODE_TEMPLATE) $(ODE_TEMPLATE) $(foreach demo,$(MULTIPROC_DEMO),--file-at $(demo) $(demo))
+$(MULTIPROC_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(MULTIPROC_PROBE) $(MULTIPROC_IPI_PROBE) Linux/Fixtures/IrqFrame.HC Linux/Fixtures/WinTimingProbe.HC Linux/Fixtures/ODEProbe.HC $(ODE_TEMPLATE) $(MULTIPROC_DEMO)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(MULTIPROC_PROBE) --file $(MULTIPROC_IPI_PROBE) --file Linux/Fixtures/IrqFrame.HC --file Linux/Fixtures/WinTimingProbe.HC --file-at Linux/Fixtures/ODEProbe.HC Linux/Fixtures/ODEProbe.HC --file-at $(ODE_TEMPLATE) $(ODE_TEMPLATE) $(foreach demo,$(MULTIPROC_DEMO),--file-at $(demo) $(demo))
 
 $(SPRITE_MESH_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_MESH_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_MESH_PROBE)
@@ -1478,6 +1479,7 @@ test: test-user-terminal
 .PHONY: test-reboot
 test-reboot: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --reboot "$(QEMU)" $(TEST_ISO)
+	$(BOOT_TEST) --reboot-smp "$(QEMU)" $(TEST_ISO)
 
 test: test-reboot
 

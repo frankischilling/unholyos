@@ -49,6 +49,28 @@ extern "C" void MPInt(uint8_t num, int64_t cpu_num)
   SetRFlags(rflags);
 }
 
+extern "C" void MPIntAll(uint8_t num)
+{
+  auto rflags = GetRFlags();
+  asm volatile("cli" : : : "memory");
+  while (LAPIC(LAPIC_ICR_LOW) & 0x1000)
+    asm volatile("pause");
+  LAPIC(LAPIC_ICR_LOW) = 0xC4800 | num;
+  SetRFlags(rflags);
+}
+
+extern "C" void MPNMInt()
+{
+  LAPIC(LAPIC_ICR_LOW) = 0xC4400;
+}
+
+extern "C" void MPHalt()
+{
+  __atomic_store_n(&mp_cnt, 1, __ATOMIC_RELEASE);
+  MPNMInt();
+  BusyCpp(10000);
+}
+
 static void TSSDel(CTSS *tss)
 {
   Free(tss->st2);

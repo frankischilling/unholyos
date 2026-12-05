@@ -927,6 +927,14 @@ inline void CCharacterGraphicsTest::RunPrograms()
       cmd(R"(MPInt(I_USER+1);Sleep(100);"IRQ quiet %d\n",scrncast.ona;)");
       wait_text("IRQ quiet 0");
     }
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/MultiProcIPIProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/MultiProcIPIProbe.HC");0;)hc");
+    auto ipi = visible(wait_text("MP IPI checks "));
+    Check(ipi.find("MP IPI checks 1F") != std::string::npos,
+          ("Multicore interrupt probe failed\n" + ipi).c_str());
+    std::cout << "MP IPI checks 1F\n";
     std::cout << "Verified Seth tasks, job results and timers with "
               << count << " configured CPUs\n";
     return;
