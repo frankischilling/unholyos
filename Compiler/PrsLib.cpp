@@ -1,6 +1,11 @@
 #include "../Kernel/KernelB.hpp"
 #include "CompilerA.hpp"
 
+extern "C" int64_t PrsKeyWordCpp(const CCmpCtrl &cc)
+{
+  return PrsKeyWord(cc);
+}
+
 CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
                       int64_t offset, CCmpCtrl *cc, bool first_local)
 {

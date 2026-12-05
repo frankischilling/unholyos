@@ -867,6 +867,8 @@ struct CQueVectU8
 };
 
 static_assert(sizeof(CQue) == 16 && sizeof(CQueVectU8) == 552 &&
+              offsetof(CQueVectU8, total_cnt) == 16 &&
+              offsetof(CQueVectU8, min_idx) == 32 &&
               offsetof(CQueVectU8, body) == 40);
 
 struct CTaskStk

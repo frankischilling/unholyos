@@ -112,8 +112,12 @@ struct CCmpCtrl
   CAsm *asm_blk;
 };
 
-static_assert(sizeof(CLexFile) == 80 && offsetof(CLexFile, full_name) == 40);
+static_assert(sizeof(CLexFile) == 80 && offsetof(CLexFile, next) == 0 &&
+              offsetof(CLexFile, full_name) == 40 && offsetof(CLexFile, doc) == 56 &&
+              offsetof(CLexFile, cur_entry) == 64 && offsetof(CLexFile, last_U16) == 76 &&
+              offsetof(CLexFile, pad) == 77);
 static_assert(offsetof(CCmpCtrl, cur_help_idx) == 88 &&
+              offsetof(CCmpCtrl, hash_entry) == 216 &&
               offsetof(CCmpCtrl, lex_include_stk) == 264 &&
               offsetof(CCmpCtrl, opts) == 320 &&
               offsetof(CCmpCtrl, holy_c_tail) == 328 &&

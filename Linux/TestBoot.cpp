@@ -1737,7 +1737,8 @@ int main(int argc, char **argv)
       fs::create_directories(dir);
       if (doc_callbacks && !reference)
         for (auto name : {"DocCallbacksProbe.HC", "DocCallbacksBuild.HC",
-                          "DocFormCursorProbe.HC", "DocLayoutProbe.HC", "DocFileLinesProbe.HC"})
+                          "DocFormCursorProbe.HC", "DocLayoutProbe.HC",
+                          "DocFileLinesProbe.HC", "DocCodeLexProbe.HC"})
           VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / name, name);
       if (task_probe && !reference)
         VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures")+task_probe->source,

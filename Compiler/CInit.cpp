@@ -28,15 +28,31 @@ bool CmpLexData(CHashTable *table)
   if (!cc || !file || !htc)
     return false;
   auto *i64=FindType("I64",table);
+  auto *i32=FindType("I32",table);
   auto *u8=FindType("U8",table);
   auto *hash=FindType("CHashTable",table)+1;
+  auto *generic=FindType("CHashGeneric",table)+1;
+  auto *doc=FindType("CDoc",table)+1;
+  auto *entry=FindType("CDocEntry",table)+1;
   auto *heap=CurrentTask()->data_heap;
   const struct
   {
     const char *name;
     CHashClass *record,*type;
-    size_t offset;
+    size_t offset,count=0;
   } members[]{
+    {"next",file,file+1,offsetof(CLexFile,next)},
+    {"buf",file,u8+1,offsetof(CLexFile,buf)},
+    {"buf_ptr",file,u8+1,offsetof(CLexFile,buf_ptr)},
+    {"line_num",file,i64,offsetof(CLexFile,line_num)},
+    {"flags",file,i64,offsetof(CLexFile,flags)},
+    {"full_name",file,u8+1,offsetof(CLexFile,full_name)},
+    {"line_start",file,u8+1,offsetof(CLexFile,line_start)},
+    {"doc",file,doc,offsetof(CLexFile,doc)},
+    {"cur_entry",file,entry,offsetof(CLexFile,cur_entry)},
+    {"depth",file,i32,offsetof(CLexFile,depth)},
+    {"last_U16",file,u8,offsetof(CLexFile,last_U16)},
+    {"pad",file,u8,offsetof(CLexFile,pad),sizeof(CLexFile::pad)},
     {"hash_table_lst",htc,hash,offsetof(CLexHashTableContext,hash_table_lst)},
     {"define_hash_table",htc,hash,offsetof(CLexHashTableContext,define_hash_table)},
     {"local_hash_table",htc,hash,offsetof(CLexHashTableContext,local_hash_table)},
@@ -48,13 +64,25 @@ bool CmpLexData(CHashTable *table)
     {"cur_str",cc,u8+1,offsetof(CCmpCtrl,cur_str)},
     {"cur_str_len",cc,i64,offsetof(CCmpCtrl,cur_str_len)},
     {"htc",cc,htc,offsetof(CCmpCtrl,htc)},
+    {"hash_entry",cc,generic,offsetof(CCmpCtrl,hash_entry)},
     {"lex_include_stk",cc,file+1,offsetof(CCmpCtrl,lex_include_stk)},
   };
   for (const auto &member : members) {
     auto *name=StrNew(member.name,heap);
-    if (!name || !MemberAdd(*member.record,name,*member.type,member.offset)) {
+    auto *m=name ? MemberAdd(*member.record,name,*member.type,member.offset) : nullptr;
+    if (!m) {
       Free(name);
       return false;
+    }
+    if (member.count) {
+      auto *axis=reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim),heap));
+      if (!axis)
+        return false;
+      axis->cnt=member.count;
+      axis->total_cnt=1;
+      m->dim.next=axis;
+      m->dim.total_cnt=member.count;
+      m->size=member.count*member.type->size;
     }
   }
   return true;

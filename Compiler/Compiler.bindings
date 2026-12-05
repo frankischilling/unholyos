@@ -35,6 +35,7 @@ export LexGetCharHC LexGetChar
 export LexFirstRemHC LexFirstRem
 export LexAttachDocHC LexAttachDoc
 export LexHC Lex
+export PrsKeyWordHC PrsKeyWord
 export LexExceptHC LexExcept
 export LexExtStrHC LexExtStr
 export LexD2I32HC LexD2I32

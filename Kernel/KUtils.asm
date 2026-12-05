@@ -155,7 +155,7 @@ GLOBAL BibleDocHC,BibleViewHC,CtrlAltBHC
 GLOBAL GodDoodleSpriteHC,GodDoodleHC,GodDoodleDrawHC,GodDoodleRunHC
 GLOBAL WhoHC,HashDepthRepHC,DocHelpIdxHC,PopUpHelpIndexHC,MapFileLoadHC
 GLOBAL FunSegFindHC,SrcLineNumHC,SrcFileNameHC,SrcEdLinkHC
-GLOBAL EHC,ManHC,EdLiteHC,FixHC
+GLOBAL EHC,ManHC,EdLiteHC,ToFileLineHC,FixHC
 GLOBAL RegDftHC,RegExeHC,RegWriteHC,RegCntHC,RegAppendHC,AdamHC
 GLOBAL OneTimePopUpHC,RegOneTimePopUpHC,PopUpHC,PopUpPrintHC,SrvCmdLineHC
 GLOBAL InsRegHC,InsReregHC,InsUnregHC
@@ -570,7 +570,7 @@ EXTERN ExeCmdLineCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
 EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp,AdamLogCpp
-EXTERN ECpp,ManCpp,EdLiteCpp,FixCpp
+EXTERN ECpp,ManCpp,EdLiteCpp,ToFileLineCpp,FixCpp
 EXTERN tSCpp,TimeCal,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN EndianU16Cpp,EndianU32Cpp,EndianI64Cpp
 EXTERN BlinkCpp
@@ -1465,6 +1465,7 @@ HOLYC_CPP PutSrcLinkHC,PutSrcLinkCpp,3
 HOLYC_CPP EHC,ECpp,3,1
 HOLYC_CPP ManHC,ManCpp,2,1
 HOLYC_CPP EdLiteHC,EdLiteCpp,3,1
+HOLYC_CPP ToFileLineHC,ToFileLineCpp,3
 HOLYC_CPP FixSetHC,FixSetCpp,2
 HOLYC_CPP FixHC,FixCpp,1,1
 HOLYC_PRINT AdamHC,AdamCpp,1
