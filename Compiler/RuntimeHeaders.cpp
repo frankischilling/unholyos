@@ -1736,6 +1736,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"CallInd", I64, FF_DOT_DOT_DOT, {{"fp_addr", VariadicI64Fn}}, "_CALL_IND"},
       {"CallExtNum", I64, FF_DOT_DOT_DOT, {{"num", I64}}, "_CALLEXTNUM"},
       {"StreamPrint", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
+      {"StreamDoc", U0, FF_RET1, {{"doc", DocPtr}}},
       {"StreamDir", U0, FF_RET1, {}},
       {"Option", Bool, FF_RET1, {{"num", I64}, {"val", Bool}}},
       {"GetOption", Bool, FF_RET1, {{"num", I64}}},
