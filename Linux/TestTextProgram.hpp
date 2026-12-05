@@ -46,3 +46,20 @@ static int TestClassReturns(int argc,char **argv,bool reference)
                          reference ? std::span<const CModuleFile>(sources) :
                                      std::span<const CModuleFile>{});
 }
+
+static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
+{
+  constexpr CTextProbe probes[]{
+    {"inline-asm-registers","/InlineAsmRegisterProbe.HC","","Inline asm registers ","DONE",
+     "Inline asm registers 3 DONE\n",{},true,"B:/InlineAsmRegisterProbe.HC"},
+    {"inline-asm-register-module","/InlineAsmRegisterModuleProbe.HC","","Inline asm compile ","DONE",
+     "Inline asm compile 0\nInline asm module 3 DONE\n",{},true,"B:/InlineAsmRegisterModuleProbe.HC"}};
+  const CModuleFile sources[]{
+    {fs::absolute("Linux/Fixtures/InlineAsmRegisterProbe.HC"),
+     "InlineAsmRegisterProbe.HC","inline-asm-register-source"},
+    {fs::absolute("Linux/Fixtures/InlineAsmRegisterModuleProbe.HC"),
+     "InlineAsmRegisterModuleProbe.HC","inline-asm-register-module-source"}};
+  return TestTextProgram(argc,argv,reference,probes,
+                         reference ? std::span<const CModuleFile>(sources) :
+                                     std::span<const CModuleFile>{});
+}

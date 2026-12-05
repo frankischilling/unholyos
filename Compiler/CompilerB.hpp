@@ -108,9 +108,14 @@ public:
     }
   }
 
+  void LocalMove(uint8_t dst,uint8_t src)
+  {
+    Bytes(0x48|(src>=8?4:0)|(dst>=8?1:0),0x89,0xC0|((src&7)<<3)|(dst&7));
+  }
+
   void LocalLoad(uint8_t reg,CRawType type)
   {
-    Bytes(0x4C,0x89,0xC0+((reg&7)<<3)); // MOV RAX,R12..R15
+    LocalMove(0,reg);
     if (!(locals.narrow_args&(1U<<reg)))
       return;
     // Parameters have word-sized slots but reads still use their declared type.
@@ -127,13 +132,13 @@ public:
 
   void LocalStore(uint8_t reg)
   {
-    Bytes(0x49,0x89,0xC0+(reg&7)); // MOV R12..R15,RAX
+    LocalMove(reg,0);
   }
 
   void LocalFrame(bool load,const COptReg &reg)
   {
     bool short_disp=reg.home_offset>=-128 && reg.home_offset<=127;
-    Bytes(0x4C,load?0x8B:0x89,(short_disp?0x45:0x85)+((reg.reg&7)<<3));
+    Bytes(reg.reg>=8?0x4C:0x48,load?0x8B:0x89,(short_disp?0x45:0x85)+((reg.reg&7)<<3));
     Immediate(reg.home_offset,short_disp?1:4);
   }
 
@@ -154,8 +159,12 @@ public:
 
   unsigned LocalsEnter()
   {
-    for (unsigned i=0;i<locals.count;i++)
-      Bytes(0x41,0x50+(locals.regs[i].reg&7));
+    for (unsigned i=0;i<locals.count;i++) {
+      const auto reg=locals.regs[i].reg;
+      if (reg>=8)
+        Byte(0x41);
+      Byte(0x50+(reg&7));
+    }
     // Preserve the initial contents of frame slots, including arguments.
     for (unsigned i=0;i<locals.count;i++) {
       const auto &reg=locals.regs[i];
@@ -172,8 +181,12 @@ public:
   void LocalsLeave()
   {
     LocalsToFrame();
-    for (unsigned i=locals.count;i;i--)
-      Bytes(0x41,0x58+(locals.regs[i-1].reg&7));
+    for (unsigned i=locals.count;i;i--) {
+      const auto reg=locals.regs[i-1].reg;
+      if (reg>=8)
+        Byte(0x41);
+      Byte(0x58+(reg&7));
+    }
   }
 
   void StringAddress(size_t offset)

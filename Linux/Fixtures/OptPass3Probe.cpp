@@ -73,14 +73,14 @@ struct CProbe
     return i;
   }
 
-  void Run()
+  void Run(bool no_reg_var=false)
   {
-    OptPass3(code.data(),code.size(),fun,plan);
+    OptPass3(code.data(),code.size(),fun,plan,no_reg_var);
   }
 
   bool Promoted(const CMemberLst &m) const
   {
-    return m.reg>=12 && m.reg<=15 && (fun.used_reg_mask&(1U<<m.reg));
+    return m.reg>=0 && m.reg<16 && (fun.used_reg_mask&(1U<<m.reg));
   }
 };
 
@@ -285,7 +285,7 @@ void ContextProbe()
 
 void ControlProbe()
 {
-  for (auto op:{IC_ASM,IC_CALL_TRY,IC_CATCH_ENTRY,IC_SUB_CALL,
+  for (auto op:{IC_CALL_TRY,IC_CATCH_ENTRY,IC_SUB_CALL,
                IC_SUB_ENTRY,IC_RET,IC_GET_LABEL,IC_GET_RFLAGS}) {
     CProbe p;
     auto &m=p.Member(p.i64,-8,15);
@@ -302,6 +302,27 @@ void ControlProbe()
   p.Run();
   Check(!p.plan.count && !p.code[i].local_reg,"variadic fallback");
 }
+
+void NamedAssemblyProbe()
+{
+  CProbe p;
+  CHashClass bytes=p.ptr;
+  auto &ptr=p.Member(p.ptr,-8,6);
+  auto &escaped=p.Member(p.i64,-16,7);
+  auto &other=p.Member(p.i64,-24,REG_ALLOC);
+  auto typed=p.Access(ptr,&bytes);
+  auto escape=p.Access(escaped);
+  auto automatic=p.Access(other);
+  p.Add(IC_HOLYC_TYPECAST,RT_I64,p.Address(escaped));
+  p.Add(IC_ASM,RT_U0);
+  for (int8_t reg=10;reg<16;reg++)
+    p.Member(p.i64,-32-8*(reg-10),reg);
+  p.Run(true);
+  Check(p.plan.count==7 && p.fun.used_reg_mask==0xFC40,
+        "typed pointer and assembly-only named registers");
+  Check(p.code[typed].local_reg==6 && !p.code[escape].local_reg &&
+        !p.code[automatic].local_reg,"only the addressed named local falls back");
+}
 }
 
 int main()
@@ -313,6 +334,7 @@ int main()
     FrameExposureProbe();
     ContextProbe();
     ControlProbe();
+    NamedAssemblyProbe();
     std::cout<<"OptPass3: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n';

@@ -502,7 +502,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
         // Read the destination pointer after evaluating the value.
         if (address.local_reg && TypeSize(address.type)==8 &&
             (!mem.valid || !mem.disp)) {
-          out.Bytes(0x4C,0x89,0xC2+((address.local_reg&7)<<3)); // MOV RDX,R12..R15
+          out.LocalMove(2,address.local_reg); // MOV RDX,local
         } else {
           out.Bytes(0x50); // PUSH RAX
           if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots+1))

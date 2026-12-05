@@ -187,6 +187,7 @@ OPTIMIZER_TEST_ISO := $(BUILD)/optimizer-test.iso
 OPTIMIZER_AOT_TEST_ISO := $(BUILD)/optimizer-aot-test.iso
 REGISTER_ALLOCATION_COMMON := $(addprefix Linux/Fixtures/,RegisterAllocationProbe.HC NarrowRegisterProbe.HC)
 REGISTER_ALLOCATION_PROBES := $(REGISTER_ALLOCATION_COMMON) Linux/Fixtures/RegisterAllocationNativeProbe.HC
+REGISTER_ALLOCATION_PROBES += $(addprefix Linux/Fixtures/,InlineAsmRegisterProbe.HC InlineAsmRegisterModuleProbe.HC)
 REGISTER_ALLOCATION_TEST_ISO := $(BUILD)/register-allocation-test.iso
 REGISTER_ALLOCATION_AOT_PROBES := $(addprefix Linux/Fixtures/,RegisterAllocationAOTProbe.HC NarrowRegisterAOTProbe.HC)
 REGISTER_ALLOCATION_AOT_TEST_ISO := $(BUILD)/register-allocation-aot-test.iso
@@ -1303,6 +1304,7 @@ test: test-optimizer
 test-register-allocation: $(REGISTER_ALLOCATION_TEST_ISO) $(REGISTER_ALLOCATION_AOT_TEST_ISO) $(BOOT_TEST) test-opt-pass3
 	$(BOOT_TEST) --register-allocation "$(QEMU)" $(REGISTER_ALLOCATION_TEST_ISO)
 	$(BOOT_TEST) --register-allocation-aot "$(QEMU)" $(REGISTER_ALLOCATION_AOT_TEST_ISO)
+	$(BOOT_TEST) --inline-asm-registers "$(QEMU)" $(REGISTER_ALLOCATION_TEST_ISO)
 
 test: test-register-allocation
 

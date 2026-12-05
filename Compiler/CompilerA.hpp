@@ -634,7 +634,7 @@ struct COptReg
 
 struct COptRegPlan
 {
-  COptReg regs[4];
+  COptReg regs[8];
   unsigned count = 0,shadow_bytes = 0,narrow_args = 0;
 };
 
