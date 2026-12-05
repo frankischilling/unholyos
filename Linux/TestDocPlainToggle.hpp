@@ -18,7 +18,9 @@ static int TestDocPlainToggle(int argc, char **argv, bool reference)
       {"doc-window-keys", "/DocWindowKeyProbe.HC", "", "Window Keys ",
        "Window Keys", "Window Keys 1F\n", {}, true},
       {"doc-delete-keys", "/DocDeleteKeyProbe.HC", "", "Delete Keys ",
-       "Delete Keys", "Delete Keys 3FF DONE\n", {}, true}};
+       "Delete Keys", "Delete Keys 3FF DONE\n", {}, true},
+      {"doc-cursor-nodes", "/DocCursorNodeProbe.HC", "", "Cursor Nodes ",
+       "Cursor Nodes", "Cursor Nodes 7F DONE\n", {}, true}};
   try {
     fs::create_directories(dir);
     if (!reference)

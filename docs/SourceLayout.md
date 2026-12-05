@@ -2856,9 +2856,15 @@ them at the original compressed paths. `Compiler/KernelRecords.cpp`
 exposes `CDocEntryBase.user_data` on the base and derived records.
 `BgtStrs.HC::StrFileRead` uses the field for string indexes, and
 `BgtMain.HC::BgtRegen` uses it to associate rows with ledger entries.
-`Adam/DolDoc/DocChar.cpp` follows `EdCursorLeft` and `EdCursorRight`
-in `DocChar.HC` for Ctrl+arrow movement. The cursor moves by the
-displayed row and then applies form navigation when it changes entries.
+`Adam/DolDoc/DocChar.cpp` follows `Adam/DolDoc/DocChar.HC` for
+`EdCursorLeft` and `EdCursorRight`. Plain arrows split editable text into
+entries. Shift updates the selection on traversed entries, including soft
+wraps and indents. Ctrl moves to the edge of the displayed row. Form navigation
+runs when the cursor changes entries.
+`Adam/DolDoc/DocNew.cpp::DocEntryNewTag` copies the suffix tag, its length,
+formatting, and position fields as in `DocNew.HC`. When flags refer to fields
+in `CDocEntry`, the C++ copy reserves that record's storage and leaves the
+payload zeroed.
 
 Terry A. Davis's `Apps/Psalmody` files retain the pinned Git blobs at
 their original paths. The DVD packages eight compressed files directly

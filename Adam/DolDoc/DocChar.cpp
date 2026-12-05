@@ -24,19 +24,9 @@ static bool IsEditableText(const CDocEntryBase &entry)
 
 static CDocEntryBase *EdSplitTag(CDoc &doc, CDocEntryBase &entry, uint32_t col)
 {
-  auto *suffix = DocEntryNewBase(doc, entry.type, entry.de_flags);
+  auto *suffix = DocEntryNewTag(doc, entry, entry.tag + col);
   if (!suffix)
     return nullptr;
-  suffix->tag = StrNew(entry.tag + col, MemTaskHeap(doc.mem_task));
-  if (!suffix->tag) {
-    Free(suffix);
-    return nullptr;
-  }
-  suffix->x = entry.x;
-  suffix->y = entry.y;
-  suffix->page_line_num = entry.page_line_num;
-  suffix->settings = entry.settings;
-  suffix->max_col = entry.max_col - col;
   entry.tag[col] = 0;
   entry.max_col = col;
   DocEntryInsert(*suffix, *entry.next);
@@ -65,81 +55,61 @@ static void EdSelect(CDocEntryBase &entry, int64_t sc)
     entry.type = (entry.type & ~ATTRF_SEL) | (sc & SCF_SHIFT ? ATTRF_SEL : 0);
 }
 
-void EdCursorLeft(CDoc &doc, int64_t sc)
+void EdCursorLeft(CDoc &doc,int64_t sc)
 {
-  auto *entry = doc.cur_entry;
-  if (sc&SCF_CTRL) {
+  auto *entry=doc.cur_entry,*original=entry;
+  int64_t col=doc.cur_col;
+  if (sc!=INT64_MIN)
+    sc=uint32_t(sc);
+  if (sc>=0 && (sc&SCF_CTRL)) {
     const auto y=entry->y;
     while (entry->last!=&doc.head &&
            (entry->last->y==y || entry->de_flags&(DOCEF_SKIP|DOCEF_FILTER_SKIP)))
       entry=entry->last;
-    const bool moved=entry!=doc.cur_entry;
-    doc.cur_entry=entry;
-    doc.cur_col=entry->min_col;
-    if (moved)
-      DocFormBwd(doc);
-    return;
-  }
-  if ((sc & SCF_SHIFT) || ((entry->type | entry->last->type) & ATTRF_SEL)) {
-    auto col = doc.cur_col;
-    if (col > int64_t(entry->min_col)) {
-      if (IsEditableText(*entry) && col < int64_t(entry->max_col) &&
-          !EdSplitTag(doc, *entry, col))
+    col=entry->min_col;
+  } else {
+    if (col>entry->min_col) {
+      if (IsEditableText(*entry) && col<entry->max_col &&
+          !EdSplitTag(doc,*entry,col))
         return;
-      --col;
+      col--;
     } else {
-      while (entry->last != &doc.head &&
-             (entry->last->Type() == DOCT_SOFT_NEW_LINE ||
-              entry->last->Type() == DOCT_INDENT ||
-              (entry->last->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP)))) {
-        entry = entry->last;
-        EdSelect(*entry, sc);
+      col=entry->min_col;
+      while (entry->last!=&doc.head &&
+             (entry->last->Type()==DOCT_SOFT_NEW_LINE ||
+              entry->last->Type()==DOCT_INDENT ||
+              entry->last->de_flags&(DOCEF_SKIP|DOCEF_FILTER_SKIP))) {
+        entry=entry->last;
+        EdSelect(*entry,sc);
       }
-      if (entry->last == &doc.head || entry->last->Type() == DOCT_PMT)
-        return;
-      entry = entry->last;
-      col =
-          entry->max_col > entry->min_col ? entry->max_col - 1 : entry->min_col;
+      if (entry->last==&doc.head)
+        goto done;
+      entry=entry->last;
+      col=entry->max_col-(entry->max_col>entry->min_col);
     }
-    if (IsEditableText(*entry) && col > int64_t(entry->min_col)) {
-      auto *suffix = EdSplitTag(doc, *entry, col);
+    if (IsEditableText(*entry) && col>entry->min_col) {
+      auto *suffix=EdSplitTag(doc,*entry,col);
       if (!suffix)
         return;
-      entry = suffix;
-      col = entry->min_col;
+      entry=suffix;
+      col=entry->min_col;
     }
-    EdSelect(*entry, sc);
-    doc.cur_entry = entry;
-    doc.cur_col = col;
+    EdSelect(*entry,sc);
+  }
+done:
+  doc.cur_col=col;
+  doc.cur_entry=entry;
+  if (entry!=original)
     DocFormBwd(doc);
-    return;
-  }
-  if (doc.cur_col > int64_t(entry->min_col)) {
-    --doc.cur_col;
-    return;
-  }
-  do {
-    auto *prev = entry->last;
-    if (prev == &doc.head || prev->Type() == DOCT_PMT)
-      return;
-    entry = prev;
-    if (!(entry->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP)) &&
-        (entry->Type() == DOCT_TEXT || entry->Type() == DOCT_NEW_LINE ||
-         entry->Type() == DOCT_TAB || entry->Type() == DOCT_HEX_ED ||
-         (entry->de_flags & DOCEF_TAG))) {
-      doc.cur_entry = entry;
-      doc.cur_col = entry->min_col;
-      if (entry->max_col > entry->min_col)
-        doc.cur_col = entry->max_col - 1;
-      return;
-    }
-  } while (entry != &doc.head);
 }
 
-void EdCursorRight(CDoc &doc, int64_t sc)
+void EdCursorRight(CDoc &doc,int64_t sc)
 {
-  auto *entry = doc.cur_entry;
-  if (sc&SCF_CTRL) {
+  auto *entry=doc.cur_entry,*original=entry;
+  int64_t col=doc.cur_col;
+  if (sc!=INT64_MIN)
+    sc=uint32_t(sc);
+  if (sc>=0 && (sc&SCF_CTRL)) {
     const auto y=entry->y;
     while (entry!=&doc.head) {
       auto *next=entry->next;
@@ -149,72 +119,50 @@ void EdCursorRight(CDoc &doc, int64_t sc)
         break;
       entry=next;
     }
-    const bool moved=entry!=doc.cur_entry;
-    doc.cur_entry=entry;
-    doc.cur_col=entry->max_col>entry->min_col ? entry->max_col-1 : entry->min_col;
-    if (moved)
-      DocFormFwd(doc);
-    return;
-  }
-  if (entry != &doc.head && ((sc & SCF_SHIFT) || (entry->type & ATTRF_SEL))) {
-    auto col = doc.cur_col;
-    if (col < int64_t(entry->max_col)) {
-      if (IsEditableText(*entry) && col > int64_t(entry->min_col)) {
-        auto *suffix = EdSplitTag(doc, *entry, col);
-        if (!suffix)
-          return;
-        entry = suffix;
-        col = entry->min_col;
-      }
-      ++col;
-      auto *next = entry->next;
-      if (IsEditableText(*entry) && col < int64_t(entry->max_col)) {
-        next = EdSplitTag(doc, *entry, col);
-        if (!next)
-          return;
-      } else if (col < int64_t(entry->max_col)) {
-        next = entry;
-      }
-      EdSelect(*entry, sc);
-      if (next != entry)
-        col = next->min_col;
-      entry = next;
-    } else {
-      if (col <= int64_t(entry->min_col))
-        EdSelect(*entry, sc);
-      entry = entry->next;
-      while (entry != &doc.head &&
-             (entry->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP))) {
-        EdSelect(*entry, sc);
-        entry = entry->next;
-      }
-      if (entry->Type() == DOCT_SOFT_NEW_LINE) {
-        EdSelect(*entry, sc);
-        entry = entry->next;
-      }
-      col = entry->min_col;
+    col=entry->max_col-(entry->max_col>entry->min_col);
+  } else if (col<entry->max_col) {
+    if (IsEditableText(*entry) && col>entry->min_col) {
+      auto *suffix=EdSplitTag(doc,*entry,col);
+      if (!suffix)
+        return;
+      entry=suffix;
+      col=entry->min_col;
     }
-    doc.cur_entry = entry;
-    doc.cur_col = col;
+    col++;
+    const auto old_type=entry->type;
+    EdSelect(*entry,sc);
+    if (IsEditableText(*entry) && col<entry->max_col) {
+      auto *suffix=EdSplitTag(doc,*entry,col);
+      if (!suffix) {
+        entry->type=old_type;
+        return;
+      }
+      suffix->type=old_type;
+      suffix->de_flags|=DOCEF_TAG;
+      entry=suffix;
+      col=entry->min_col;
+    } else if (col>=entry->max_col) {
+      entry=entry->next;
+      col=entry->min_col;
+    }
+  } else if (entry!=&doc.head) {
+    if (col<=entry->min_col)
+      EdSelect(*entry,sc);
+    entry=entry->next;
+    while (entry!=&doc.head && (entry->de_flags&(DOCEF_SKIP|DOCEF_FILTER_SKIP))) {
+      EdSelect(*entry,sc);
+      entry=entry->next;
+    }
+    if (entry->Type()==DOCT_SOFT_NEW_LINE) {
+      EdSelect(*entry,sc);
+      entry=entry->next;
+    }
+    col=entry->min_col;
+  }
+  doc.cur_col=col;
+  doc.cur_entry=entry;
+  if (entry!=original)
     DocFormFwd(doc);
-    return;
-  }
-  if (doc.cur_col + 1 < int64_t(entry->max_col)) {
-    ++doc.cur_col;
-    return;
-  }
-  while (entry != &doc.head) {
-    entry = entry->next;
-    if (entry->de_flags & (DOCEF_SKIP | DOCEF_FILTER_SKIP))
-      continue;
-    if (entry == &doc.head || entry->Type() == DOCT_NEW_LINE ||
-        (entry->de_flags & DOCEF_TAG) || entry->Type() == DOCT_TAB ||
-        entry->Type() == DOCT_HEX_ED) {
-      doc.cur_entry = entry;
-      doc.cur_col = entry->min_col;
-      return;
-    }
-  }
 }
 
 void EdLineUp(CDoc &doc,int64_t sc)
