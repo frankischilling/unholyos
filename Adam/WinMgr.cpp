@@ -56,8 +56,13 @@ extern "C" void RefreshCpp(int64_t cnt, uint8_t force)
     __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
 }
 
+struct CWinMsgPos
+{
+  int64_t x, y, single_x, single_y;
+};
+
 static int64_t WinQueButton(CTask *task, bool que, bool left, uint64_t time,
-                            int64_t x, int64_t y, CD3I64 &single_ms)
+                            const CWinMsgPos &pos, CD3I64 &single_ms)
 {
   bool down = left ? ms.lb : ms.rb;
   bool was_down = left ? ms_last.lb : ms_last.rb;
@@ -74,13 +79,12 @@ static int64_t WinQueButton(CTask *task, bool que, bool left, uint64_t time,
   if (deadline) {
     if (time > deadline || (deadline >> 63)) {
       if (!sent) {
-        auto sx = single_ms.x - task->pix_left - task->scroll_x;
-        auto sy = single_ms.y - task->pix_top - task->scroll_y;
-        post(code + (dbl ? 2 : 0), dbl ? x : sx, dbl ? y : sy);
+        post(code + (dbl ? 2 : 0), dbl ? pos.x : pos.single_x,
+             dbl ? pos.y : pos.single_y);
         sent = true;
       }
       if (!down) {
-        post(code + (dbl ? 3 : 1), x, y);
+        post(code + (dbl ? 3 : 1), pos.x, pos.y);
         deadline = 0;
       }
     } else if (down && !was_down) {
@@ -90,7 +94,7 @@ static int64_t WinQueButton(CTask *task, bool que, bool left, uint64_t time,
   } else if (task->win_inhibit & (left ? WIF_FOCUS_TASK_MS_L_D :
                                         WIF_FOCUS_TASK_MS_R_D)) {
     if (down != was_down)
-      post(code + !down, x, y);
+      post(code + !down, pos.x, pos.y);
   } else if (down && !was_down) {
     dbl = sent = false;
     deadline = F64AddBits(time, ms.dbl_time);
@@ -143,13 +147,17 @@ int64_t WinQueIPMsgs(bool que)
       WinCtrlAt(task, ms.pos.x, ms.pos.y))
     que = false;
 
-  auto x = ms.pos.x - task->pix_left - task->scroll_x;
-  auto y = ms.pos.y - task->pix_top - task->scroll_y;
+  const auto pix_left = uint64_t(task->pix_left) + task->scroll_x;
+  const auto pix_top = uint64_t(task->pix_top) + task->scroll_y;
+  const CWinMsgPos pos{int64_t(uint64_t(ms.pos.x) - pix_left),
+                       int64_t(uint64_t(ms.pos.y) - pix_top),
+                       int64_t(uint64_t(single_ms.x) - pix_left),
+                       int64_t(uint64_t(single_ms.y) - pix_top)};
   if (moved && que)
-    TaskMsgCpp(task, nullptr, MSG_MS_MOVE, x, y, 0);
+    TaskMsgCpp(task, nullptr, MSG_MS_MOVE, pos.x, pos.y, 0);
   auto time = tSCpp();
-  auto left = WinQueButton(task, que, true, time, x, y, single_ms);
-  auto right = WinQueButton(task, que, false, time, x, y, single_ms);
+  auto left = WinQueButton(task, que, true, time, pos, single_ms);
+  auto right = WinQueButton(task, que, false, time, pos, single_ms);
   MemCpy(&ms_last, &ms, sizeof(ms));
   MemCpy(&old_ms, &ms, sizeof(ms));
   return right ? right : left ? left : moved ? MSG_MS_MOVE : MSG_NULL;

@@ -879,6 +879,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                          "mouse double ready\n"
                          "mouse double 7 160 160\n"
                          "mouse double 8 160 160\n", '1');
+      CheckProgramOutput(output, "/MouseOverlapProbe.HC", "Mouse overlap F DONE\n", '1');
       CheckProgramOutput(output, "/KeyboardProbe.HC",
                          "kbd map 21E 41E 33 0 130\n"
                          "kbd empty 0\n"
