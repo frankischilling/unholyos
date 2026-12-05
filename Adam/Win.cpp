@@ -499,7 +499,6 @@ static void DrawMs(CDC *dc)
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
   auto x = ms.pos.x, y = ms.pos.y;
-  WinMenuPointer(x, y);
   auto color = ms.lb ? LTPURPLE : ms.rb ? LTCYAN : BLACK;
   SetRFlags(flags);
   if (!WinMsCursorVisible() || !(SYS_RUN_LEVEL & RLF_VGA) || !gr.fp_draw_ms)

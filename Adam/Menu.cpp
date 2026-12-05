@@ -275,7 +275,6 @@ void DrawMenu(CDC *dc)
     return;
 
   auto x1 = ms.pos.x, y1 = ms.pos.y;
-  WinMenuPointer(x1, y1);
   auto color = [dc](uint8_t index) { dc->color = {{index, 0}, {0, 0}}; };
   color(m->attr >> 4);
   GrRectCpp(dc, 0, 0, GR_WIDTH, FONT_HEIGHT);

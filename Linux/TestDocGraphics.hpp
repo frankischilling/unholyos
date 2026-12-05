@@ -493,6 +493,63 @@ inline void CCharacterGraphicsTest::RunControlCaptureOrigin()
   std::cout << "Captured client and border controls retained their coordinate origins\n";
 }
 
+inline void CCharacterGraphicsTest::RunKeyboardMenuPointer()
+{
+  vm.ResetDeadline(80s);
+  cmd("I64 *km_u=&winmgr.updates;U32 *km_b=kbd.down_bitmap;0;");
+  cmd(R"("\n  KMP %X %X %X\n",&ms.pos.x,km_u,km_b;0;)");
+  const auto mouse = addresses("KMP ", {16, 8, 32});
+  cmd(R"(ExeFile("::/Demo/PullDownMenu.HC");0;)");
+  wait_text("pull-down menu will appear");
+  move_pointer(200, 160, mouse, 0);
+
+  const auto position = [&](uint64_t x, uint64_t y) {
+    wait([&](const Cells &) {
+      return ReadPhysical<2>(vm, mouse[0]) == std::array<uint64_t, 2>{x, y};
+    }, "The keyboard menu did not expose its expected pointer position");
+  };
+  const auto arrow = [&](const char *name) {
+    KeyboardKey(vm, name, true);
+    std::this_thread::sleep_for(125ms);
+    KeyboardKey(vm, name, false);
+  };
+
+  KeyboardKey(vm, "meta_l", true);
+  position(0, 0);
+  KeyboardKey(vm, "right", true);
+  const auto updates = ReadPhysical<1>(vm, mouse[1])[0];
+  const auto right_word = mouse[2] + SC_CURSOR_RIGHT / 32 * sizeof(uint32_t);
+  wait([&](const Cells &) {
+    return (ReadPhysical<1>(vm, right_word, 'w')[0] &
+            (1U << (SC_CURSOR_RIGHT % 32))) &&
+           ReadPhysical<1>(vm, mouse[1])[0] >= updates + 2;
+  }, "The keyboard menu did not wait for the held Right key");
+  MouseMove(vm, 40, 18);
+  position(220, 169);
+
+  KeyboardKey(vm, "right", false);
+  position(40, 0);
+  arrow("down");
+  position(40, 8);
+  arrow("down");
+  position(40, 16);
+  arrow("down");
+  position(40, 0);
+  arrow("right");
+  position(88, 0);
+  for (uint64_t y : {8, 16, 24}) {
+    arrow("down");
+    position(88, y);
+  }
+  KeyboardKey(vm, "meta_l", false);
+  position(200, 160);
+  wait_text("ption # 2");
+  key("esc");
+  cmd(R"("\n  Keyboard menu returned\n";0;)");
+  wait_text("Keyboard menu returned ");
+  std::cout << "The keyboard menu exposed and restored the guest mouse position\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocGraphics()
 {
   cmd("WinMax;I64 dgr=-999,dgmat[16];0;");
@@ -660,6 +717,7 @@ inline void CCharacterGraphicsTest::RunDocGraphics()
   std::cout << "Palette, lighting, transform and dither dialogs matched\n";
   std::cout
       << "Doodle.HC selected red, drew a stroke and restored its settings\n";
+  RunKeyboardMenuPointer();
   RunDocPendingRelease();
   RunControlCaptureOrigin();
   RunDocMouseRelease();

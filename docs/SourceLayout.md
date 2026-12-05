@@ -1405,6 +1405,14 @@ or its owning heap is freed. The graphics test checks focus, cursor, key
 events, and outlines across two documents. It also replaces or deletes
 the original document while a click is pending.
 
+Keyboard pull-down navigation follows `Adam/WinMgr.HC::WinKeyNavMenu`.
+It saves `ms.pos.x` and `ms.pos.y`, moves those coordinates through the
+menu, and restores them when navigation ends. The refresh continues
+processing hardware mouse packets while it waits for a key. A move
+beyond the selectable rows returns to the header. The graphics test
+replays these steps with the original `Demo/PullDownMenu.HC` and checks
+the coordinates and the delivered command.
+
 `Adam/Ctrls/CtrlsA.cpp` follows the reference `CCtrl` queue, its
 coordinate updates, and the horizontal and vertical scrollbar
 callbacks. The HolyC compiler sees both `CCtrl` and `CWinScroll`

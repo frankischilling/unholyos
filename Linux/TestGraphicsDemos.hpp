@@ -52,18 +52,7 @@ inline void CCharacterGraphicsTest::RunGames()
       }
       throw std::runtime_error("Spline window did not refresh");
     };
-    auto move = [&](int x, int y) {
-      for (unsigned i = 0; i < 50; i++) {
-        auto pos = ReadPhysical<2>(vm, mouse);
-        auto dx = x - int64_t(pos[0]), dy = y - int64_t(pos[1]);
-        if (!dx && !dy)
-          return;
-        MouseMove(vm, std::clamp(dx, int64_t(-40), int64_t(40)) * 2,
-                  std::clamp(dy, int64_t(-40), int64_t(40)) * 2);
-        std::this_thread::sleep_for(60ms);
-      }
-      throw std::runtime_error("Spline mouse did not reach target");
-    };
+    const std::array<uint64_t, 3> pointer{mouse, lb, rb};
     auto bitmap = [&](std::string name) {
       auto file = dir / (name + ".raw");
       vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
@@ -80,8 +69,11 @@ inline void CCharacterGraphicsTest::RunGames()
       return hash;
     };
     auto click = [&](const char *name, uint64_t addr, int x, int y) {
-      move(x0 + x, y0 + y);
+      move_pointer(x0 + x, y0 + y, pointer, 0);
       frames(4);
+      const std::array<uint64_t, 2> target{uint64_t(x0 + x), uint64_t(y0 + y)};
+      Check(ReadPhysical<2>(vm, mouse) == target,
+            "Spline mouse drifted before the click");
       for (bool down : {true, false}) {
         MouseButton(vm, name, down);
         unsigned tries = 0;
@@ -107,8 +99,9 @@ inline void CCharacterGraphicsTest::RunGames()
       Check(std::count(after.begin(), after.end(), uint8_t(2)) >
                 std::count(before.begin(), before.end(), uint8_t(2)),
             "BSpline did not mark a clicked control point");
-      Check(fingerprint(after) == point_hashes[i - 1],
-            "BSpline control points differ from the pinned guest");
+      if (fingerprint(after) != point_hashes[i - 1])
+        throw std::runtime_error("BSpline control point " + std::to_string(i) +
+                                 " differs from the pinned guest");
       before = std::move(after);
     }
     click("right", rb, 300, 380);
