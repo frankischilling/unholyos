@@ -479,7 +479,8 @@ AOT_DATA_HEAP_PROBES := Linux/Fixtures/HeapGlobals.PRJ Linux/Fixtures/HeapGlobal
 AOT_DATA_HEAP_TEST_ISO := $(BUILD)/aot-data-heap-test.iso
 BIT_FIELD_PROBE := Linux/Fixtures/BitFieldProbe.HC
 BIT_FIELD_TEST_ISO := $(BUILD)/bit-field-test.iso
-EXTERN_IMPORT_PROBES := Linux/Fixtures/ExternImportOption.PRJ Linux/Fixtures/ExternImportOptionInvalid.HC
+EXTERN_IMPORT_PROBES := $(addprefix Linux/Fixtures/,ExternImportOption.PRJ ExternImportOptionInvalid.HC \
+	AOTLocalExternBuild.HC AOTLocalExternProbe.HC AOTRuntimeExternProbe.HC)
 EXTERN_IMPORT_TEST_ISO := $(BUILD)/extern-import-test.iso
 
 # Bootable DVD images use the same Adam source initialization.
@@ -1592,6 +1593,7 @@ $(EXTERN_IMPORT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $
 
 test-extern-import-option: $(EXTERN_IMPORT_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --extern-import-option "$(QEMU)" $(EXTERN_IMPORT_TEST_ISO)
+	$(BOOT_TEST) --aot-local-extern "$(QEMU)" $(EXTERN_IMPORT_TEST_ISO)
 
 test: test-extern-import-option
 

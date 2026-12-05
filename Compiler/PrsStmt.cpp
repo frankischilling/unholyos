@@ -837,9 +837,23 @@ static bool PrsFunDecl(CCmpCtrl &cc, CHashFun &fun, const CPrsDecl &decl,
     sym.hash.type |= HTF_IMPORT;
   } else {
     auto *prior = HashSingleTableFind(sym.hash.str, table, HTT_FUN);
-    if (!decl.alias && prior && !(prior->type & (HTF_IMPORT | HTF_UNRESOLVED))) {
+    const auto *header = reinterpret_cast<const CHashFun *>(prior);
+    // A source extern can declare a function that this AOT project defines.
+    const bool runtime_header = aot && header && !header->cls.sym.src_link &&
+        (header->cls.flags & (FF__EXTERN | FF_INTERNAL)) == FF__EXTERN;
+    if (!decl.alias && prior && !runtime_header &&
+        !(prior->type & (HTF_IMPORT | HTF_UNRESOLVED))) {
       HashDel(&sym.hash);
       return true;
+    }
+    const char *fallback = aot && header &&
+        (runtime_header || (prior->type & HTF_UNRESOLVED))
+            ? header->cls.sym.import_name : nullptr;
+    if (!decl.alias && (runtime_header || fallback)) {
+      sym.import_name = StrNew(fallback ? fallback : sym.hash.str,
+                               CurrentTask()->data_heap);
+      if (!sym.import_name)
+        return false;
     }
     const char *name = decl.alias ? decl.alias : sym.hash.str;
     auto *external = aot && !decl.alias ? nullptr : PrsExternSym(name, table);
