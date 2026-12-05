@@ -440,6 +440,59 @@ inline void CCharacterGraphicsTest::RunDocPendingRelease()
   std::cout << "Pending clicks used the live original document and skipped a deleted one\n";
 }
 
+inline void CCharacterGraphicsTest::RunControlCaptureOrigin()
+{
+  vm.ResetDeadline(80s);
+  if (reference)
+    upload("Linux/Fixtures/ControlCaptureOriginProbe.HC", true);
+  else
+    cmd(R"(ExeFile2("::/ControlCaptureOriginProbe.HC");0;)");
+  cmd("CaptureAddresses;");
+  const auto mouse = addresses("CAPMS ", {16, 1, 1});
+  const auto fields = addresses("CAPST ", {128, 8, 8});
+  cmd("CaptureStart;0;");
+
+  uint64_t task = 0;
+  wait([&](const Cells &) {
+    task = ReadPhysical<1>(vm, fields[1])[0];
+    return in_memory(task, sizeof(CTask)) && ReadPhysical<1>(vm, fields[2])[0] == task;
+  }, "The control capture probe did not take focus");
+  for (bool right : {false, true}) {
+    const int64_t x = right ? 36 : 44, y = right ? 60 : 68;
+    const auto stats = [&] {
+      return ReadPhysical<8>(vm, fields[0] + right * 8 * sizeof(uint64_t));
+    };
+    move_pointer(x, y, mouse, 0);
+    pointer_button(true, mouse, right);
+    wait([&](const Cells &) {
+      return stats()[0] >= 2 &&
+             ReadPhysical<1>(vm, task + offsetof(CTask, pix_left))[0] == 104 &&
+             ReadPhysical<1>(vm, task + offsetof(CTask, pix_top))[0] == 80;
+    }, "The captured control did not move its window");
+    const auto first = stats();
+    Check(first[1] == 20 && first[2] == 20, "The initial control coordinates differ");
+
+    move_pointer(x + 5, y + 7, mouse, 0);
+    wait([&](const Cells &) {
+      const auto held = stats();
+      return held[3] == 25 && held[4] == 27;
+    }, "The held control callback changed its coordinate origin");
+    pointer_button(false, mouse, right);
+    const auto released = stats();
+    Check(released[5] == 1 && released[6] == 25 && released[7] == 27,
+          "The captured control release changed its coordinate origin");
+    wait([&](const Cells &) {
+      return ReadPhysical<1>(vm, task + offsetof(CTask, pix_left))[0] == 24 &&
+             ReadPhysical<1>(vm, task + offsetof(CTask, pix_top))[0] == 48;
+    }, "The control capture probe did not return to its starting position");
+  }
+  key("q");
+  wait([&](const Cells &) {
+    return ReadPhysical<1>(vm, fields[2])[0] != task;
+  }, "The control capture probe did not return focus to the terminal");
+  std::cout << "Captured client and border controls retained their coordinate origins\n";
+}
+
 inline void CCharacterGraphicsTest::RunDocGraphics()
 {
   cmd("WinMax;I64 dgr=-999,dgmat[16];0;");
@@ -608,5 +661,6 @@ inline void CCharacterGraphicsTest::RunDocGraphics()
   std::cout
       << "Doodle.HC selected red, drew a stroke and restored its settings\n";
   RunDocPendingRelease();
+  RunControlCaptureOrigin();
   RunDocMouseRelease();
 }

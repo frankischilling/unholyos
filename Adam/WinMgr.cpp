@@ -202,7 +202,7 @@ static struct
 {
   CTask *task;
   CCtrl *ctrl;
-  int64_t task_num;
+  int64_t task_num,origin_x,origin_y;
   bool left;
 } win_ctrl;
 
@@ -516,17 +516,14 @@ static void WinDocMouseRelease(int64_t msg_code)
   task=nullptr;
 }
 
-static void WinCtrlClick(CTask *task, CCtrl *c, bool left, bool down)
+static void WinCtrlClick(CCtrl *c,int64_t origin_x,int64_t origin_y,
+                         bool left,bool down)
 {
   auto function = left ? c->left_click : c->right_click;
   if (!function)
     return;
-  int64_t x = uint64_t(ms.pos.x) - task->pix_left;
-  int64_t y = uint64_t(ms.pos.y) - task->pix_top;
-  if (c->flags & CTRLF_BORDER) {
-    x += FONT_WIDTH;
-    y += FONT_HEIGHT;
-  }
+  int64_t x = uint64_t(ms.pos.x) - origin_x;
+  int64_t y = uint64_t(ms.pos.y) - origin_y;
   uint64_t result;
   CallHolyC4Checked(function, reinterpret_cast<uintptr_t>(c), x, y, down,
                     &result);
@@ -541,13 +538,13 @@ static bool WinCtrlMouse(bool old_lb, bool old_rb)
       for (auto *entry = task->next_ctrl; entry != head; entry = entry->next)
         if (entry == c) {
           bool down = win_ctrl.left ? ms.lb : ms.rb;
-          WinCtrlClick(task, c, win_ctrl.left, down);
-          if (!down)
-            win_ctrl = {};
-          return true;
+          WinCtrlClick(c,win_ctrl.origin_x,win_ctrl.origin_y,win_ctrl.left,down);
+          if (down)
+            return true;
+          break;
         }
     }
-    win_ctrl = {};
+    win_ctrl.ctrl = nullptr;
     return true;
   }
 
@@ -565,11 +562,16 @@ static bool WinCtrlMouse(bool old_lb, bool old_rb)
   bool left = ms.lb != old_lb;
   if (left || ms.rb != old_rb) {
     if (auto *c = WinCtrlAt(task, ms.pos.x, ms.pos.y)) {
+      int64_t x=task->pix_left,y=task->pix_top;
+      if (c->flags & CTRLF_BORDER) {
+        x=uint64_t(x)-FONT_WIDTH;
+        y=uint64_t(y)-FONT_HEIGHT;
+      }
       bool down = left ? ms.lb : ms.rb;
       if (down &&
           (c->flags & (left ? CTRLF_CAPTURE_LEFT_MS : CTRLF_CAPTURE_RIGHT_MS)))
-        win_ctrl = {task, c, task->task_num, left};
-      WinCtrlClick(task, c, left, down);
+        win_ctrl = {task,c,task->task_num,x,y,left};
+      WinCtrlClick(c,x,y,left,down);
       return true;
     }
   }
