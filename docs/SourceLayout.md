@@ -2890,6 +2890,19 @@ the `DocChar.HC` sizes. The C++ path acquires both allocations before
 releasing the old buffers. `DOCEF_UPDATE_DATA` controls scanning the edited
 tag back into the field value.
 
+`Adam/DolDoc/DocForm.cpp::DocDataFmt` follows the empty-buffer and tag
+growth rules in `Adam/DolDoc/DocForm.HC`. A new dynamic data buffer sets the
+field length to `MSize(data)-2`. When the formatted text reaches the
+available width, the tag allocates the text length plus eight bytes and
+sets the field length from the new allocation. The C++ path publishes
+the new data and tag after their allocations succeed.
+
+Form navigation uses the shared `DocPutKey` paths from
+`Adam/DolDoc/DocPutKey.HC`. Home, End, and the paging keys use the same
+selection traversal in forms. Enter on an editable data field runs
+`EdCharIns`, which inserts a newline in insert mode and moves past the
+current displayed row in overstrike mode.
+
 Terry A. Davis's `Apps/Psalmody` files retain the pinned Git blobs at
 their original paths. The DVD packages eight compressed files directly
 from the stock TempleOS 5.03 DVD (ISO SHA-256

@@ -26,7 +26,9 @@ static int TestDocPlainToggle(int argc, char **argv, bool reference)
       {"doc-special-text", "/DocSpecialTextProbe.HC", "", "Special Keys ",
        "Special Keys", "Special Keys FF DONE\n", {}, true},
       {"doc-data-keys", "/DocDataKeyProbe.HC", "", "Data Keys ",
-       "Data Keys", "Data Keys 7F DONE\n", {}, true}};
+       "Data Keys", "Data Keys 7F DONE\n", {}, true},
+      {"doc-form-parity", "/DocFormParityProbe.HC", "", "Form Parity ",
+       "Form Parity", "Form Parity 3FF DONE\n", {}, true}};
   try {
     fs::create_directories(dir);
     if (!reference)
