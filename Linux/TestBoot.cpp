@@ -122,6 +122,17 @@ int main(int argc, char **argv)
       (mode == "--rip-address" || mode == "--rip-address-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"), rip_address_probe);
   if ((argc == 4 || argc == 5) &&
+      (mode == "--stream-doc" || mode == "--stream-doc-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           {"stream-doc", "/StreamDocProbe.HC", "", "StreamDoc ", "DONE",
+                            "StreamDoc 42 1 DONE\n", {}, true});
+  if ((argc == 4 || argc == 5) && mode == "--stream-doc-aot")
+    return TestTextProgram(argc, argv, false,
+                           {"stream-doc-aot", "/StreamDocBuild.HC", "",
+                            "StreamDoc AOT compile ", "StreamDoc AOT load ",
+                            "StreamDoc AOT compile 0\nStreamDoc 42 1 DONE\n"
+                            "StreamDoc AOT load 1\n", {}, true});
+  if ((argc == 4 || argc == 5) &&
       (mode == "--opaque-blot" || mode == "--opaque-blot-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
                            {"blot",

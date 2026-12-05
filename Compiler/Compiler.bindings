@@ -16,6 +16,7 @@ export _LAST_FUN _LAST_FUN
 export LastFunHC LastFun
 export StreamExePrintHC StreamExePrint
 export StreamPrintHC StreamPrint
+export StreamDocHC StreamDoc
 export StreamDirHC StreamDir
 export OptionHC Option
 export GetOptionHC GetOption
@@ -330,6 +331,8 @@ import holyc DocGetKeyHC DocGetKey
 import holyc DocScanLineHC DocScanLine
 import holyc BusyHC Busy
 import holyc DocBottomHC DocBottom
+import holyc DocLockHC DocLock
+import holyc DocUnlockHC DocUnlock
 import holyc DocEntryRunHC DocEntryRun
 import holyc ExitHC Exit
 import holyc _LN Ln
