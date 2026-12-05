@@ -587,6 +587,7 @@ static bool CmpFillHash(CHashTable *table)
       {"ISOT_TERMINATOR", "255"},
       {"BDT_NULL", "0"}, {"BDT_RAM", "1"}, {"BDT_ATA", "2"},
       {"BDT_ISO_FILE_READ", "3"}, {"BDT_ISO_FILE_WRITE", "4"}, {"BDT_ATAPI", "5"},
+      {"MT_CD", "1"}, {"MT_DVD", "2"},
       {"BDT_TYPES_NUM", "6"}, {"DRVS_NUM", "26"}, {"BLKDEVS_NUM", "26"},
       {"BD_SIGNATURE_VAL", "0x56534442"}, {"DRV_SIGNATURE_VAL", "0x56535644"},
       {"SK_NAME", "0"}, {"SK_CLUS", "1"},

@@ -7,7 +7,7 @@ constexpr uint8_t ATAS_ERR = 1, ATAS_DRQ = 8, ATAS_DF = 0x20,
                   ATAS_DRDY = 0x40, ATAS_BSY = 0x80;
 constexpr uint16_t ATAR0_DATA = 0, ATAR0_FEAT = 1, ATAR0_LCYL = 4,
                    ATAR0_HCYL = 5, ATAR0_SEL = 6, ATAR0_STAT = 7, ATAR0_CMD = 7,
-                   ATAR1_CTRL = 2;
+                   ATAR0_REASON = 2, ATAR1_CTRL = 2;
 constexpr uint8_t ATA_CTRL = 0x08, ATA_SRST = 0x04;
 constexpr unsigned ATA_PIO_RETRIES = 3;
 
@@ -391,6 +391,57 @@ static bool ATAPIWritePktWord(const CBlkDev &bd, uint64_t deadline,
     OutU16(bd.base0 + ATAR0_DATA, __builtin_bswap16(word));
   }
   return true;
+}
+
+extern "C" int ATAPIDiscPacketCpp(const CBlkDev &bd,
+                                  const uint16_t (&packet)[6], void *buf,
+                                  int64_t bytes, uint64_t milliseconds)
+{
+  CATAChannelLock lock(bd);
+  auto deadline=ATADeadline(milliseconds);
+  auto recover=[&] {
+    ATARecoverPIO(bd,0);
+    return -1;
+  };
+  ATASel(bd);
+  int status=ATAWait(bd,deadline,0);
+  if (status<0 || (status&ATAS_DRQ))
+    return recover();
+  uint16_t limit=bytes>0 || packet[0]==0x0400 ? DVD_BLK_SIZE : -bytes;
+  OutU8(bd.base0+ATAR0_LCYL,limit);
+  OutU8(bd.base0+ATAR0_HCYL,limit>>8);
+  ATACmd(bd,ATA_PACKET);
+  if (!ATAWaitDRQ(bd,deadline) || (InU8(bd.base0+ATAR0_REASON)&3)!=1 ||
+      !ATAPIWritePktWord(bd,deadline,packet))
+    return recover();
+  if (bytes<0) {
+    if (ATAGetRes(bd,deadline,static_cast<uint8_t *>(buf),-bytes))
+      return 0;
+    status=ATAWait(bd,deadline,0);
+    return status>=0 && (status&ATAS_ERR)?1:recover();
+  }
+
+  auto *src=static_cast<const uint8_t *>(buf);
+  while ((status=ATAWait(bd,deadline,0))>=0) {
+    if (status&ATAS_ERR)
+      return 1;
+    if (status&ATAS_DF)
+      break;
+    if (!(status&ATAS_DRQ))
+      return bytes || (InU8(bd.base0+ATAR0_REASON)&3)!=3 ? -1 : 0;
+    uint16_t hi=InU8(bd.base0+ATAR0_HCYL);
+    unsigned n=(hi<<8)|InU8(bd.base0+ATAR0_LCYL);
+    if (!n || n>bytes || (n&1) || (InU8(bd.base0+ATAR0_REASON)&3))
+      break;
+    size_t words=n/2;
+    // ATAPI PIO specifies words. A word transfer also works on devices
+    // whose data register does not support 32-bit port accesses.
+    asm volatile("cld; rep outsw" : "+S"(src), "+c"(words)
+                 : "d"(bd.base0+ATAR0_DATA) : "memory");
+    bytes-=n;
+    __atomic_add_fetch(&blkdev.write_cnt,n/BLK_SIZE,__ATOMIC_RELAXED);
+  }
+  return recover();
 }
 
 static bool ATAPIStartStop(const CBlkDev &bd, uint64_t deadline, bool start)

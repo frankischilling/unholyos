@@ -1540,6 +1540,12 @@ bool LoadKernel(CTask &task)
   // System V entries used by host-built C++ modules.
   static const CKernelExport native_exports[] asm("kernel_native_exports"){
       {"AdamErrCpp", reinterpret_cast<uintptr_t>(AdamErrCpp)},
+      {"ATAPIDiscPacketCpp", reinterpret_cast<uintptr_t>(ATAPIDiscPacketCpp)},
+      {"ATAPIReadBytes", reinterpret_cast<uintptr_t>(ATAPIReadBytes)},
+      {"BlkDevLockTarget", reinterpret_cast<uintptr_t>(BlkDevLockTarget)},
+      {"BlkDevLockOwner", reinterpret_cast<uintptr_t>(BlkDevLockOwner)},
+      {"BlkDevUnlockOwner", reinterpret_cast<uintptr_t>(BlkDevUnlockOwner)},
+      {"BlkDevMediaPinned", reinterpret_cast<uintptr_t>(BlkDevMediaPinned)},
       {"CAlloc", reinterpret_cast<uintptr_t>(CAlloc)},
       {"CmpCall", reinterpret_cast<uintptr_t>(CmpCall)},
       {"DefineLstLoadCpp",

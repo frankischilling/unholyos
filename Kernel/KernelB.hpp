@@ -616,6 +616,9 @@ extern "C" int64_t MountIDEAutoCpp();
 bool BootDVDProbe(const CBlkDev &bd);
 bool ATAPIReadBytes(const CBlkDev &bd, uint8_t *buf, uint64_t pos,
                     size_t bytes);
+extern "C" int ATAPIDiscPacketCpp(const CBlkDev &bd,
+                                  const uint16_t (&packet)[6],void *buf,
+                                  int64_t bytes,uint64_t milliseconds);
 
 CDrv *BlkDevsInitAll();
 bool BlkDevGlblsInit();

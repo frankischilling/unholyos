@@ -3568,6 +3568,26 @@ cached state, refresh removable ATAPI metadata, and reset the current
 directory to the root on disk change. The read-only override is respected.
 Complete removable-media failure/retry behavior remains unverified.
 
+## Optical disc images
+
+`Kernel/BlkDev/DskCDDVDImage.cpp` contains the image operations from Terry A.
+Davis's `Kernel/BlkDev/DskCDDVD.HC`. The boot-time `ISOInit` stays resident in
+`DskCDDVD.cpp`. `DVDImageRead` starts at physical LBA 0 and rounds the logical
+drive size to an optical sector. This preserves the reference's shorter
+copy length on RedSea boot discs. `DVDImageWrite` uses two buffers and a
+producer task. It checks the source controller, writes from LBA 0, and
+closes the tracks and disc with the reference's CD and DVD packet sequences.
+`Adam/ABlkDev/FileMgr.cpp::FMBurnISO` calls this writer.
+
+`DskATA.cpp` uses bounded PIO waits and reports failed write or close
+commands. The reference's `ATAPIWriteBlks` waits indefinitely and
+`ATAPIClose` only waits for the busy bit to clear. The port checks GET
+CONFIGURATION before writing when the drive supports it and rejects media
+used by a mounted image. It uses 16-bit PIO words for the data phase.
+The QEMU CD-ROM tests cover reading and read-only rejection. The host tests
+check packet words, order, and early termination after an error. A
+physical burn and read-back remain unverified.
+
 ## File-backed RedSea devices
 
 `Adam/ABlkDev/Mount.cpp` translates `MountFile` and `Unmount`, including
