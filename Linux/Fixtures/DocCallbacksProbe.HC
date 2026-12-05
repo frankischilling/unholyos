@@ -67,7 +67,12 @@ U0 DocCallbacksProbe()
   fp_doc_put=old_doc_put;
   if (fp_getstr2==old_getstr && (*fp_doc_put)()==callback_doc)
     checks|=128;
-  if (checks!=0xFF)
+  if (DOCT_TYPES_NUM==43 && DOCEF_HAS_BIN==0x200 &&
+      offset(CDocEntry.cursor_x_offset)==offset(CDocEntry.left_exp) &&
+      offset(CDocEntry.html_link)==152 && offset(CDocEntry.scroll_len)==176 &&
+      offset(CDoc.dollar_buf_ptr)==140 && offset(CDoc.user_put_s)==608)
+    checks|=256;
+  if (checks!=0x1FF)
     "\nCallback calls %d %d, last flags %d\n",
         callback_get_calls,callback_doc_calls,callback_flags;
   "\nDocument callbacks %X DONE\n",checks;

@@ -1297,8 +1297,9 @@ in `Adam/Win.HC`. Native and HolyC code use the reference's
 `WINMGR_FPS` and `WINMGR_PERIOD` values. The guest compiler exposes both
 128-entry counter arrays and the `winmgr.t` pointer to HolyC.
 `Adam/MakeAdam.HC` can load the original `Win.HC`, `WinMgr.HC`, and
-`ADbg.HC`. Its next unresolved dependency is `DOCT_TYPES_NUM` in
-`Adam/DolDoc/MakeDoc.HC`.
+`ADbg.HC`. It also loads the original DolDoc binary-entry and document
+construction routines. The next unresolved dependency is
+`DOCEF_SKIP_IN_FORM` in `Adam/DolDoc/DocForm.HC`.
 `Adam/WinMgr.HC::WinCalcIdles` runs
 from `WinMgrSleep`. After more than a quarter second it snapshots the idle
 ticks for each CPU and the total ticks on CPU 0. It clamps each CPU's idle
@@ -4242,6 +4243,8 @@ case-insensitive duplicate handling, definition markers and little-endian
 It reports a failed output write before printing that file's size.
 The compiler exposes `CDoc.head`, `CDocEntryBase` queue fields, `LstMatch`
 with its default flags, and `QSortI64` with its HolyC callback signature.
+The DolDoc records expose the original cursor-offset aliases, link
+strings, scroll length, dollar buffer fields, and `user_put_s` callback.
 The unchanged script also runs in UnholyOS. See the paired small-fixture
 and full-corpus results in [Boot.md](Boot.md#generating-the-webster-dictionary).
 
