@@ -9,7 +9,7 @@ void MenuForgetTask(CTask *task);
 bool MenuKeyStart();
 int64_t MenuKeyMove(int64_t x,uint8_t key);
 void DrawMenu(CDC *dc);
-void MenuSend(CTask *focus,CMenu *menu=nullptr);
+void MenuSend(CTask *focus);
 
 extern CMenuEntry *sys_cur_submenu_entry;
 

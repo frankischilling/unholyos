@@ -742,6 +742,7 @@ struct CCharacterGraphicsTest
   void RunControlCaptureOrigin();
   void RunKeyboardMenuPointer();
   void RunKeyboardMenuFocus();
+  void RunMouseMenuFocus();
   void RunDocHighlight();
   void RunDocClipboard();
   void RunRevFile();
