@@ -91,9 +91,11 @@ int main(int argc, char **argv)
        mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
        mode == "--distro-boot" || mode == "--distro-hd-boot" ||
        mode == "--atapi-retry-read" || mode == "--atapi-retry-read-reference" ||
-       mode == "--distro-boot-reference"))
+       mode == "--distro-boot-reference" ||
+       mode == "--original-startup" || mode == "--original-startup-reference" ||
+       mode == "--original-startup-hd"))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),
-                          mode == "--distro-hd-boot",
+                          mode == "--distro-hd-boot" || mode == "--original-startup-hd",
                           mode.ends_with("-reference"),mode,
                           mode.starts_with("--light-table") ? "2" : "1");
   if ((argc==4 || argc==5) && (mode=="--file-diff" || mode=="--file-diff-reference"))

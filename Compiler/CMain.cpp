@@ -371,7 +371,7 @@ CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
   return {okay ? value : 0, cc.jit_exception, okay, cc.parse_error_count != 0};
 }
 
-CExeResult ExeFile(const char *name, int64_t flags)
+CExeResult ExeFile(const char *name, int64_t flags, const CExeGlblAlias *glbl_alias)
 {
   auto *path = ExtDftCpp(name, "HC.Z");
   if (!path)
@@ -381,7 +381,7 @@ CExeResult ExeFile(const char *name, int64_t flags)
   Free(path);
   if (!source)
     return {};
-  auto result = ExePutS(source, name, flags);
+  auto result = ExePutSRetained(source, name, flags, nullptr, nullptr, glbl_alias);
   Free(source);
   return result;
 }
