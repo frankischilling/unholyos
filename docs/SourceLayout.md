@@ -4700,8 +4700,10 @@ records the scope of the boot and startup tests.
 
 The host-linked image retains Adam and the boot probes in low memory;
 the compiler objects now form the separate TOSB module.
-`Kernel/Kernel.ld` keeps the kernel below the
-reference DVD loader at `0x96600`; the temporary boot stack occupies
+`Kernel/Kernel.ld` keeps the kernel file below the reference DVD loader
+at `0x96600`. The kernel clears its BSS after `BootDVD.HC` transfers
+control to `CORE0_16BIT_INIT`, so the BSS can use the former loader
+area. The linker bounds the BSS below the temporary boot stack at
 `0x96E00` through `0x96FFF`. Separating Adam remains structural work.
 The reference initializes the compiler with late DolDoc imports from
 `Compiler/CExts.HC` unresolved. Generic native `LoadPass2` now runs entries
