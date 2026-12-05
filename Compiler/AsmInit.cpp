@@ -426,6 +426,7 @@ static bool CmpFillHash(CHashTable *table)
       {"HClf_LOCKED", "0"},
       {"__DIR__", "#exe{StreamDir;}"},
       {"I8_MIN", "(-0x80)"}, {"I8_MAX", "0x7F"},
+      {"REG_NONE", "32"}, {"REG_REGS_NUM", "16"},
       {"U8_MIN", "0"}, {"U8_MAX", "0xFF"},
       {"I16_MIN", "(-0x8000)"}, {"I16_MAX", "0x7FFF"},
       {"U16_MIN", "0"}, {"U16_MAX", "0xFFFF"},

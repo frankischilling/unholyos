@@ -1,6 +1,6 @@
 #include "CompilerA.hpp"
 
-CHashClass *OptClassFwd(CHashClass *type)
+extern "C" CHashClass *OptClassFwd(CHashClass *type)
 {
   while (type->fwd_class)
     type = type->fwd_class;
