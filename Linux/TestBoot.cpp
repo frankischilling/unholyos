@@ -112,6 +112,10 @@ int main(int argc, char **argv)
                             "Store order ", "Store order ", "Store order 11 22 22 11\n",
                             {}, true});
   if ((argc == 4 || argc == 5) &&
+      (mode == "--asm-directives" || mode == "--asm-directives-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           asm_directive_probe);
+  if ((argc == 4 || argc == 5) &&
       (mode == "--opaque-blot" || mode == "--opaque-blot-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
                            {"blot",

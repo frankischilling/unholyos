@@ -547,6 +547,10 @@ constexpr CTextProbe uasm_funrep_probe{
     "uasm-funrep", "/FunRepProbe.HC", "", "Function report ", "Function report ",
     "Function report 1F\n", {}, true};
 
+constexpr CTextProbe asm_directive_probe{
+    "asm-directives", "/AsmDirectiveProbe.HC", "", "Asm directives ", "DONE",
+    "Asm directives 7 DONE\n", {}, true};
+
 constexpr CTextProbe uasm_probes[]{
     {"uasm","/UAsmProbe.HC","","UAsm probe ","UAsm probe ",
      "UAsm probe FFF\n",{},true},
@@ -558,10 +562,11 @@ constexpr CTextProbe uasm_probes[]{
      "Asm member offsets 7F DONE\n",{},true},
     uasm_order_probe,uasm_listing_probe,uasm_operand_probe,uasm_funrep_probe};
 constexpr CTextProbe uasm_aot_probes[]{
-    {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","Asm members AOT load ",
+    {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","Asm directives AOT load ",
      "UAsm AOT compile 0\nUAsm probe FFF\nUAsm AOT load 1\n"
      "Asm data AOT compile 0\nAsm data list 3F DONE\nAsm data AOT load 1\n"
-     "Asm members AOT compile 0\nAsm member offsets 7F DONE\nAsm members AOT load 1\n",{},true}};
+     "Asm members AOT compile 0\nAsm member offsets 7F DONE\nAsm members AOT load 1\n"
+     "Asm directives AOT compile 0\nAsm directives 7 DONE\nAsm directives AOT load 1\n",{},true}};
 
 constexpr std::string_view link_check_exceptions[]{"BadLink"};
 constexpr std::string_view file_find_exceptions[]{"FUF"};

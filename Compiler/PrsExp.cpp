@@ -726,6 +726,14 @@ private:
       return Add(
           {0, value, NO_IC, op, type, false, false, coc.code[value].runtime});
     }
+    if ((token == '$' || token == TK_IDENT) &&
+        (cc.flags & CCF_ASM_EXPRESSIONS)) {
+      uint64_t value;
+      if (AsmExpressionValue(cc, value)) {
+        Lex(cc);
+        return Int(value);
+      }
+    }
     if (token == '$' && (cc.flags & CCF_CLASS_DOL_OFFSET)) {
       auto offset = cc.class_dol_offset;
       Lex(cc);

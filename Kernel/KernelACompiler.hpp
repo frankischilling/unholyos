@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 struct CAOT;
+class CAsm;
 struct CDoc;
 struct CDocEntryBase;
 struct CHash;
@@ -108,6 +109,7 @@ struct CCmpCtrl
   bool expression_error;
   CExeCode **retained_code;
   const CExeGlblAlias *glbl_alias;
+  CAsm *asm_blk;
 };
 
 static_assert(sizeof(CLexFile) == 80 && offsetof(CLexFile, full_name) == 40);

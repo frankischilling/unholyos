@@ -132,6 +132,28 @@ public:
     return origin;
   }
 
+  bool ExpressionValue(uint64_t &value) const
+  {
+    if (cc.token == '$') {
+      value = origin + size;
+      return true;
+    }
+    if (cc.token != TK_IDENT || cc.local_var_entry)
+      return false;
+    auto *entry = cc.hash_entry;
+    if (entry && !(entry->type & HTT_EXPORT_SYS_SYM))
+      return false;
+    const auto *name = cc.cur_str;
+    if (auto *s = SymbolFind(name, SymbolScope(name)); s && s->block) {
+      value = s->block->origin + s->offset;
+      return true;
+    }
+    if (!entry || (entry->type & (HTF_IMPORT | HTF_UNRESOLVED)))
+      return false;
+    value = reinterpret_cast<const CHashExport *>(entry)->val;
+    return true;
+  }
+
   void LabelsLayout()
   {
     size_t base = aot ? aot->size : 0;
@@ -183,10 +205,12 @@ public:
 
   bool Finish()
   {
-    if (aot)
+    if (aot) {
+      // Top-level assembly advances by the emitted bytes. ALIGN adds padding.
       return Emit(buf, 0) &&
-             (!size || AOTStore(*aot, nullptr, nullptr, buf, size)) &&
+             (!size || AOTStore(*aot, nullptr, nullptr, buf, size, false, 1)) &&
              Publish(nullptr);
+    }
     if (org != INVALID_PTR) {
       auto *image = reinterpret_cast<uint8_t *>(org);
       if (size) {
@@ -220,12 +244,25 @@ private:
     return cc.token == t && Lex(cc) != TK_ERROR;
   }
 
-  CAsmSymbol *Symbol(const char *name, const CHashGlblVar *var = nullptr)
+  unsigned SymbolScope(const char *name) const
   {
-    unsigned group = name[0] == '@' && name[1] == '@' ? scope : 0;
+    return name[0] == '@' && name[1] == '@' ? scope : 0;
+  }
+
+  CAsmSymbol *SymbolFind(const char *name, unsigned group,
+                         const CHashGlblVar *var = nullptr) const
+  {
     for (auto *s = root->symbols; s; s = s->next)
       if (s->scope == group && s->var == var && Same(s->name, name))
         return s;
+    return nullptr;
+  }
+
+  CAsmSymbol *Symbol(const char *name, const CHashGlblVar *var = nullptr)
+  {
+    auto group = SymbolScope(name);
+    if (auto *s = SymbolFind(name, group, var))
+      return s;
     auto *s = reinterpret_cast<CAsmSymbol *>(CAlloc(sizeof(CAsmSymbol), hc));
     if (!s)
       return nullptr;
@@ -990,6 +1027,11 @@ private:
   CAsmUnresolvedRef *fixups = nullptr;
 };
 
+bool AsmExpressionValue(const CCmpCtrl &cc, uint64_t &value)
+{
+  return cc.asm_blk && cc.asm_blk->ExpressionValue(value);
+}
+
 bool PrsAsmBlk(CCmpCtrl &cc, CAOT *aot, CCodeCtrl *coc, bool bare)
 {
   if ((!bare && Lex(cc) != '{') || !cc.htc.glbl_hash_table)
@@ -1003,8 +1045,11 @@ bool PrsAsmBlk(CCmpCtrl &cc, CAOT *aot, CCodeCtrl *coc, bool bare)
     as = new (mem) CAsm(cc, aot, coc);
   }
   auto old_flags = cc.flags;
+  auto *old_asm = cc.asm_blk;
+  cc.asm_blk = as;
   cc.flags |= CCF_ASM_EXPRESSIONS | CCF_KEEP_NEW_LINES;
   bool okay = as->Parse(bare);
+  cc.asm_blk = old_asm;
   constexpr auto mask = CCF_ASM_EXPRESSIONS | CCF_KEEP_NEW_LINES;
   cc.flags = (cc.flags & ~mask) | (old_flags & mask);
   if (!coc)

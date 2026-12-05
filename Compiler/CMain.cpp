@@ -20,10 +20,10 @@ struct CAOTImportExport
 };
 
 bool AOTStore(CAOT &aot, const void *symbol, const char *name,
-              const uint8_t *body, size_t size, bool main)
+              const uint8_t *body, size_t size, bool main, size_t align)
 {
   // Keep even empty declarations at distinct payload addresses.
-  size_t step = ((size ? size : 1) + 7) & ~size_t{7};
+  size_t step = ((size ? size : 1) + align - 1) & ~(align - 1);
   if (size > INT32_MAX || step > INT32_MAX - aot.size)
     return false;
   auto *block = reinterpret_cast<CAOTBinBlk *>(
