@@ -10,7 +10,7 @@ CAutoCompleteDictGlbls acd;
 CBlkDevGlbls blkdev;
 CDate local_time_offset;
 alignas(int64_t) CDbgGlbls dbg;
-CSema sys_semas[SEMA_SEMAS_NUM];
+CSema *sys_semas;
 CScrnCastGlbls scrncast;
 CKbdStateGlbls kbd;
 CTextGlbls text;

@@ -531,7 +531,7 @@ extern CProgress sys_progresses[PROGRESS_BARS_NUM] asm("SYS_PROGRESSES");
 void ProgressBarsRegTf(const char *path);
 extern "C" void ProgressBarsRstCpp(const char *path);
 alignas(int64_t) extern CDbgGlbls dbg;
-extern CSema sys_semas[SEMA_SEMAS_NUM];
+extern CSema *sys_semas;
 extern CScrnCastGlbls scrncast;
 extern CJob sys_macro_head;
 extern CTask *sys_macro_task;

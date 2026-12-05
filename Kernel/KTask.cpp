@@ -1,4 +1,5 @@
 #include "../Adam/Ctrls/CtrlsA.hpp"
+#include "../Adam/Menu.hpp"
 #include "KExts.hpp"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
@@ -500,6 +501,7 @@ void TaskDel(CTask *task)
   if (!task)
     return;
   WinDocReleaseForget(nullptr,task);
+  MenuForgetTask(task);
   auto *code = task->code_heap;
   auto *data = task->data_heap;
   HeapCtrlDel(code);

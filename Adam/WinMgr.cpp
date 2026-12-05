@@ -233,7 +233,7 @@ static bool WinMenuInput()
   if (!menu)
     return false;
   win_menu = {sys_focus_task,menu};
-  sys_cur_submenu_entry = nullptr;
+  MenuSelect(nullptr);
   return true;
 }
 
@@ -250,45 +250,21 @@ static uint8_t WinMenuArrow()
 static bool WinKeyNavMenu()
 {
   if (!WinMenuKey(SC_GUI) || win_menu.menu || winmgr.grab_scroll ||
-      win_ctrl.ctrl || win_border.task)
+      win_ctrl.ctrl || win_border.task || !MenuKeyStart())
     return false;
-  auto *menu=WinMenuCurrent();
-  if (!menu)
-    return false;
-  auto *focus=sys_focus_task;
-  auto same_menu=[&] { return focus==sys_focus_task && menu==WinMenuCurrent(); };
 
   const auto old_x=ms.pos.x,old_y=ms.pos.y;
   int64_t x=0,y=0;
-  bool valid=true;
   winmgr.show_menu=true;
-  sys_cur_submenu_entry=nullptr;
+  MenuSelect(nullptr);
   ms.pos.x=ms.pos.y=0;
-  while (valid && WinMenuKey(SC_GUI)) {
+  while (WinMenuKey(SC_GUI)) {
     const auto key_cnt=kbd.cnt;
     const auto key=WinMenuArrow();
-    while (key && WinMenuKey(key) && kbd.cnt==key_cnt) {
+    while (key && WinMenuKey(key) && kbd.cnt==key_cnt)
       WinMgrSleep(true);
-      if (!(valid=same_menu()))
-        break;
-    }
-    if (!valid)
-      break;
     if (key==SC_CURSOR_LEFT || key==SC_CURSOR_RIGHT) {
-      int64_t left=0;
-      for (auto *entry=menu->sub;entry;entry=entry->next) {
-        const auto right=left+FONT_WIDTH*MenuEntryWidth(entry);
-        if (key==SC_CURSOR_LEFT && right==x) {
-          x=left;
-          break;
-        }
-        if (key==SC_CURSOR_RIGHT && left==x) {
-          if (entry->next)
-            x=right;
-          break;
-        }
-        left=right;
-      }
+      x=MenuKeyMove(x,key);
       y=0;
     } else if (key==SC_CURSOR_UP)
       y-=FONT_HEIGHT;
@@ -297,14 +273,12 @@ static bool WinKeyNavMenu()
     ms.pos.x=x=x<0 ? 0 : x>=GR_WIDTH ? GR_WIDTH-1 : x;
     ms.pos.y=y=y<0 ? 0 : y>=GR_HEIGHT ? GR_HEIGHT-1 : y;
     WinMgrSleep(true);
-    valid=same_menu();
-    if (!sys_cur_submenu_entry)
+    if (!MenuSelection())
       ms.pos.y=y=0;
   }
-  if (valid)
-    MenuSend(focus,menu);
+  MenuSend(sys_focus_task);
   winmgr.show_menu=false;
-  sys_cur_submenu_entry=nullptr;
+  MenuSelect(nullptr);
   ms.pos.x=old_x;
   ms.pos.y=old_y;
   return true;
@@ -324,7 +298,7 @@ static void WinMenuUpdate()
     if (valid)
       MenuSend(win_menu.focus, menu);
     win_menu = {};
-    sys_cur_submenu_entry = nullptr;
+    MenuSelect(nullptr);
   }
   winmgr.show_menu = menu && WinMenuBar() && !winmgr.grab_scroll;
 }

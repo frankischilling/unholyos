@@ -30,7 +30,7 @@ $(HOME_DEFAULT_TOOLS_ISO): private BOOT_FIXTURE_ARGS := --file $(HOME_DEFAULT_TO
 
 # Diagnostic media keep the two startup terminals for the task and heap probes.
 WIN_MOUSE_PROBES := $(addprefix Linux/Fixtures/,DocMouseReleaseProbe.HC \
-	DocPendingReleaseProbe.HC ControlCaptureOriginProbe.HC)
+	DocPendingReleaseProbe.HC ControlCaptureOriginProbe.HC MenuFocusProbe.HC)
 $(TEST_ISO): $(TEST_KERNEL) $(TEST_NATIVE_MAP_FILES) Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/DVDInstallerProbe.HC $(WIN_MOUSE_PROBES)
 $(TEST_ISO): private BOOT_KERNEL := $(TEST_KERNEL)
 $(TEST_ISO): private BOOT_MAP_ARGS := $(TEST_NATIVE_MAP_ARGS)

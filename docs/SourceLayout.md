@@ -1413,6 +1413,13 @@ beyond the selectable rows returns to the header. The graphics test
 replays these steps with the original `Demo/PullDownMenu.HC` and checks
 the coordinates and the delivered command.
 
+If focus changes while the Windows key is held, `WinKeyNavMenu` keeps its
+coordinates and uses the original menu's heading widths for Left and
+Right. `Adam/Menu.HC::DrawMenu` draws the menu of the current task, which
+receives the highlighted command when the key is released. The native
+loop stops using the original headings if `MenuDel` or task heap teardown
+frees their storage. It can still select an entry from the current menu.
+
 `Adam/Ctrls/CtrlsA.cpp` follows the reference `CCtrl` queue, its
 coordinate updates, and the horizontal and vertical scrollbar
 callbacks. The HolyC compiler sees both `CCtrl` and `CWinScroll`
@@ -4945,7 +4952,10 @@ control to `CORE0_16BIT_INIT`, so the BSS can use the former loader
 area. The host linker discards unreferenced function and data sections
 and groups BSS inputs by alignment to reduce padding.
 The linker bounds the BSS below the temporary boot stack at
-`0x96E00` through `0x96FFF`. Separating Adam remains structural work.
+`0x96E00` through `0x96FFF`. `Kernel/KStart32.HC::SYS_SEMAS` keeps its
+128-byte record stride and both guest symbol names. The native kernel
+allocates and clears the array in Adam's heap before starting interrupts
+or the scheduler. Separating Adam remains structural work.
 The reference initializes the compiler with late DolDoc imports from
 `Compiler/CExts.HC` unresolved. Generic native `LoadPass2` now runs entries
 with pending imports and on repeated calls; the compiler-specific binder

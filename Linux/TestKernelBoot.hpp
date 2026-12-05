@@ -176,6 +176,10 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
                                       const CBootMedia &media, CBootPhase phase)
 {
   auto symbols = ReadBootSymbols(vm);
+  const auto semas=symbols.exports.at("sys_semas");
+  Check(semas>=(1ULL<<20) && semas<(1ULL<<31) && semas%sizeof(CSema)==0 &&
+            symbols.exports.at("SYS_SEMAS")==semas,
+        "The semaphore aliases do not point to the aligned kernel heap array");
   const auto ext_addr=ReadPhysical<1>(vm,symbols.exports.at("SYS_EXTERN_TABLE"))[0];
   std::array<uint64_t,5> expected_ext{};
   if (phase==CBootPhase::Desktop) {
