@@ -7,8 +7,9 @@ constexpr CTextProbe dsk_prt_rollback{
     "dsk-prt-rollback", "/DskPrtProbe.HC",           "", "DskPrt rollback ",
     "DskPrt rollback ", "DskPrt rollback 0F DONE\n", {}, true};
 
-static int TestDskPrt(int argc, char **argv, bool reference)
+static int TestDskPrt(int argc,char **argv,std::string_view mode)
 {
+  bool reference=mode.ends_with("-reference"),source=mode.ends_with("-source");
   char path[] = "/tmp/unholyos-dsk-prt-XXXXXX";
   if (argc == 4 && !mkdtemp(path))
     return 1;
@@ -24,8 +25,14 @@ static int TestDskPrt(int argc, char **argv, bool reference)
     blank.close();
     Check(bool(blank), "Could not create the blank ATA image");
     if (!reference)
-      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DskPrtProbe.HC",
+      VerifyHostModuleMedia(argv[3], source ? "Linux/Fixtures/DskPrtSourceProbe.HC" :
+                            "Linux/Fixtures/DskPrtProbe.HC",
                             "DskPrtProbe.HC");
+    if (source) {
+      VerifyHostModuleMedia(argv[3], "Adam/ABlkDev/DskPrt.HC", "DskPrt.HC", "Adam/ABlkDev");
+      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DskPrtProbe.HC", "DskPrtProbe.HC",
+                            "Linux/Fixtures");
+    }
 
     auto boot = [&](const char *phase, const fs::path &image,
                     const CTextProbe &probe, const fs::path &fault = {}) {
@@ -42,7 +49,7 @@ static int TestDskPrt(int argc, char **argv, bool reference)
         CheckBootSourceProbe(vm.Boot(run / "serial.log"), probe, run);
       vm.Quit();
     };
-    if (!reference) {
+    if (!reference && !source) {
       const auto failure = dir / "failure.img";
       const auto fault = dir / "ebr-error.conf";
       fs::copy_file(disk, failure);

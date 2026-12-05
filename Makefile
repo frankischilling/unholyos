@@ -345,7 +345,7 @@ FAT_TREE_ISO := $(BUILD)/fat32-tree-test.iso
 FAT_TREE_PROBE := Linux/Fixtures/Fat32TreeProbe.HC
 ATA_TEST_ISO := $(BUILD)/ata-test.iso
 ATA_PROBES := Linux/Fixtures/AtaWriteProbe.HC Linux/Fixtures/AtaWriteRejectProbe.HC \
-	Linux/Fixtures/AtaRecoveryProbe.HC
+	Linux/Fixtures/AtaRecoveryProbe.HC Linux/Fixtures/AtaRawBlocksProbe.HC
 BREAK_TEST_ISO := $(BUILD)/break-test.iso
 BREAK_PROBE := Linux/Fixtures/BreakProbe.HC
 MATH_TEST_ISO := $(BUILD)/math-test.iso

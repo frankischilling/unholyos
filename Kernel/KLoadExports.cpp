@@ -170,6 +170,7 @@ void CompressBufHC(), ExpandBufHC();
 void _ARC_ENTRY_GET(), ArcCompressBufHC(), ArcFinishCompressionHC(),
     ArcExpandBufHC(), ArcCtrlNewHC(), ArcCtrlDelHC();
 void BlkReadHC(), BlkWriteHC();
+void ATAReadBlksHC(),ATAWriteBlksHC();
 void ClusNumNextHC();
 void Clus2BlkHC();
 void ClusBlkReadHC();
@@ -889,6 +890,8 @@ bool LoadKernel(CTask &task)
       {"Let2Drv", reinterpret_cast<uintptr_t>(Let2DrvHC)},
       {"BlkRead", reinterpret_cast<uintptr_t>(BlkReadHC)},
       {"BlkWrite", reinterpret_cast<uintptr_t>(BlkWriteHC)},
+      {"ATAReadBlks", reinterpret_cast<uintptr_t>(ATAReadBlksHC)},
+      {"ATAWriteBlks", reinterpret_cast<uintptr_t>(ATAWriteBlksHC)},
       {"ClusNumNext", reinterpret_cast<uintptr_t>(ClusNumNextHC)},
       {"Clus2Blk", reinterpret_cast<uintptr_t>(Clus2BlkHC)},
       {"ClusBlkRead", reinterpret_cast<uintptr_t>(ClusBlkReadHC)},
