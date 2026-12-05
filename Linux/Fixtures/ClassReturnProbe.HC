@@ -46,7 +46,7 @@ public I64i ClassReturnChecks()
   found=ClassReturnDirect(&entry);
   if (found==&entry && found->second==0x1122334455667788)
     checks|=1;
-  if (ClassReturnDirect(NULL)==0)
+  if (ClassReturnDirect(0)==0)
     checks|=2;
   if ((*call)(&entry)==&entry)
     checks|=4;
