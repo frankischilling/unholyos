@@ -56,7 +56,7 @@ U0 AsmForwardCheck(I64 errs)
 U0 UAsmAOTRun()
 {
   CBlkDev *bd;
-  I64 uasm_errs,data_errs,member_errs,directive_errs,word_errs,forward_errs;
+  I64 uasm_errs,data_errs,member_errs,directive_errs,word_errs,forward_errs,float_errs;
   if (!Let2Drv('B',FALSE)) {
     bd=BlkDevNextFreeSlot('B',BDT_RAM);
     bd->max_blk=511;
@@ -68,6 +68,7 @@ U0 UAsmAOTRun()
   directive_errs=Cmp("::/AsmDirectiveProbe.HC",,"B:/AsmDirectiveProbe.BIN.Z");
   word_errs=Cmp("::/Asm16AbsoluteProbe.HC",,"B:/Asm16AbsoluteProbe.BIN.Z");
   forward_errs=Cmp("::/AsmForwardProbe.HC",,"B:/AsmForwardProbe.BIN.Z");
+  float_errs=Cmp("::/AsmFloatProbe.HC",,"B:/AsmFloatProbe.BIN.Z");
   "UAsm AOT compile %d\n",uasm_errs;
   "UAsm AOT load %d\n",!!Load("B:/UAsmProbe.BIN.Z",LDF_SILENT);
   "Asm data AOT compile %d\n",data_errs;
@@ -78,6 +79,8 @@ U0 UAsmAOTRun()
   "Asm directives AOT load %d\n",!!Load("B:/AsmDirectiveProbe.BIN.Z",LDF_SILENT);
   Asm16AbsoluteCheck(word_errs);
   AsmForwardCheck(forward_errs);
+  "Asm float AOT compile %d\n",float_errs;
+  "Asm float AOT load %d\n",!!Load("B:/AsmFloatProbe.BIN.Z",LDF_SILENT);
 }
 
 UAsmAOTRun;

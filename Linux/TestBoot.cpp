@@ -116,6 +116,9 @@ int main(int argc, char **argv)
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
                            asm_directive_probe);
   if ((argc == 4 || argc == 5) &&
+      (mode == "--asm-float" || mode == "--asm-float-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"), asm_float_probe);
+  if ((argc == 4 || argc == 5) &&
       (mode == "--opaque-blot" || mode == "--opaque-blot-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
                            {"blot",

@@ -740,6 +740,7 @@ struct CAsmNum
   uint64_t addend = 0;
   CAsmSymbol *plus = nullptr, *minus = nullptr;
   bool c_address = false;
+  CRawType type = RT_I64;
 };
 
 struct CAsmUnresolvedRef

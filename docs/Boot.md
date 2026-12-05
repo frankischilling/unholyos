@@ -5179,6 +5179,24 @@ With the original sources on the installer probe's RAM disk,
 `Kernel.PRJ` now parses `KStart16.HC`, `KStart32.HC`, and `KStart64.HC`
 and reaches the floating-point immediates in `KMathA.HC::_SIGN`.
 
+## Numeric assembly operands
+
+`Compiler/Asm.HC::PrsAsmImm` evaluates operands as HolyC expressions.
+UnholyOS carries the binary64 representation through assembly expressions
+and uses the HolyC evaluator for floating-point operators. The assembler
+continues an operand after a comma or operator when the next token is on
+another line.
+
+`AsmFloatProbe.HC` checks the `MOV` immediates, a complemented `AND` mask,
+the bytes emitted by a multiline mask expression and floating-point data
+directives, and the guest's decimal rounding. Both JIT and AOT run under
+`make test-uasm` using the QEMU settings above.
+
+The original installer probe now gets through `KMathA.HC` and the
+multiline masks in `Sched.HC`. The next compiler error is at
+`Fs->rip=$$;` in `Kernel/KTask.HC`, where HolyC uses the current
+instruction address.
+
 ## Disassembly listings
 
 `UAsmListingProbe.HC` compiles a HolyC function from the RAM drive
