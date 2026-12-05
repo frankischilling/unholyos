@@ -105,6 +105,20 @@ int main(int argc, char **argv)
                             "DTX done FF\n",
                             {},
                             true});
+  if ((argc == 4 || argc == 5) && mode == "--dvd-installer-source") {
+    try {
+      for (auto name : {"BootDVD.HC", "BootDVDIns.HC", "DskISORedSea.HC"})
+        VerifyHostModuleMedia(argv[3], fs::path("Adam/Opt/Boot") / name,
+                              name, "Adam/Opt/Boot");
+    } catch (const std::exception &error) {
+      std::cerr << error.what() << '\n';
+      return 1;
+    }
+    return TestTextProgram(argc, argv, false,
+                           {"dvd-installer-source", "/DVDInstallerProbe.HC", "",
+                            "DVD installer ", "DONE", "DVD installer 1F DONE\n",
+                            {}, true});
+  }
   if ((argc == 4 || argc == 5) &&
       (mode == "--store-order" || mode == "--store-order-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),

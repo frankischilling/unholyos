@@ -226,6 +226,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
     uint8_t internal_op = 0;
   } headers[]{
       {"Print", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
+      {"PrintErr", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
+      {"PrintWarn", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
       {"MStrPrint", U8Ptr, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
       {"StrPrint", U8Ptr, FF_DOT_DOT_DOT, {{"dst", U8Ptr}, {"fmt", U8Ptr}}},
       {"StrPrintJoin", U8Ptr, FF_RET1,

@@ -37,4 +37,7 @@ SECTIONS
 ASSERT(SYS_KERNEL == 0x7C20, "Kernel boot header address differs from the DVD loader")
 ASSERT(SYS_COMPILE_TIME + 8 - ADDR(.boot16) <= 512, "DVD probe timestamp does not fit in the first kernel block")
 ASSERT(ADDR(.boot16) + SIZEOF(.boot16) <= 0x17C20, "Real-mode kernel exceeds its segment")
-ASSERT(__bss_end <= 0x96600, "Kernel overlaps the relocated DVD loader")
+ASSERT(ADDR(.boot16) + __kernel_file_size <= 0x96600,
+       "Kernel file overlaps the relocated DVD loader")
+/* CORE0_32BIT_INIT clears .bss after the loader jumps to the kernel. */
+ASSERT(__bss_end <= 0x96E00, "Kernel BSS overlaps the temporary boot stack")
