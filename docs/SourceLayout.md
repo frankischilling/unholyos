@@ -1296,9 +1296,9 @@ reads a nonzero character without echo, as in `StrB.HC`.
 in `Adam/Win.HC`. Native and HolyC code use the reference's
 `WINMGR_FPS` and `WINMGR_PERIOD` values. The guest compiler exposes both
 128-entry counter arrays and the `winmgr.t` pointer to HolyC.
-`Adam/MakeAdam.HC` can load the original `Win.HC` and `WinMgr.HC`.
-The next unresolved dependency in that startup is `OptClassFwd` in
-`Adam/ADbg.HC`.
+`Adam/MakeAdam.HC` can load the original `Win.HC`, `WinMgr.HC`, and
+`ADbg.HC`. Its next unresolved dependency is `DOCT_TYPES_NUM` in
+`Adam/DolDoc/MakeDoc.HC`.
 `Adam/WinMgr.HC::WinCalcIdles` runs
 from `WinMgrSleep`. After more than a quarter second it snapshots the idle
 ticks for each CPU and the total ticks on CPU 0. It clamps each CPU's idle
@@ -2854,6 +2854,11 @@ records to core 0, which requires the remaining multiprocessor
 startup and interrupt work.
 
 ## Interactive debugger
+
+`Compiler/OptLib.cpp::OptClassFwd` follows the class-forwarding chain
+used by the original `Adam/ADbg.HC` class and register reports. Its
+HolyC entry returns the final class record. The guest compiler also
+publishes the register-count and no-register constants used by those reports.
 
 `Kernel/EdLite.cpp` follows `EdLite.HC` for the debugger's raw text editor.
 It draws the line queue through `RawPutChar`, reads keys through `GetKey`,

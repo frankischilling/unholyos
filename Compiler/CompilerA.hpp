@@ -807,7 +807,7 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
               bool no_reg_var = false);
 bool OptContextTransfer(const CIntermediateCode &node);
 bool OptPass789A(CIntermediateCode *code,uint32_t count);
-CHashClass *OptClassFwd(CHashClass *type);
+extern "C" CHashClass *OptClassFwd(CHashClass *type);
 CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,
                     uint8_t index=16,uint8_t shift=0,int32_t disp=0);
 CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs);

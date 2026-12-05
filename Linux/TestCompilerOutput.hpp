@@ -545,7 +545,7 @@ constexpr CTextProbe uasm_operand_probe{
 
 constexpr CTextProbe uasm_funrep_probe{
     "uasm-funrep", "/FunRepProbe.HC", "", "Function report ", "Function report ",
-    "Function report 1F\n", {}, true};
+    "Function report 3F\n", {}, true};
 
 constexpr CTextProbe asm_directive_probe{
     "asm-directives", "/AsmDirectiveProbe.HC", "", "Asm directives ", "DONE",

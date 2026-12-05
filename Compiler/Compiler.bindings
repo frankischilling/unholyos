@@ -23,6 +23,7 @@ export GetOptionHC GetOption
 export MemberMetaDataHC MemberMetaData
 export MemberMetaFindHC MemberMetaFind
 export MemberFindHC MemberFind
+export OptClassFwdHC OptClassFwd
 export UHC U
 export UiHC Ui
 export UnHC Un

@@ -499,6 +499,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
         {"instance", I64, true, 1}}, "_HASH_SINGLE_TABLE_FIND"},
       {"MemberFind", MemberPtr, FF_RET1,
        {{"needle_str", U8Ptr}, {"haystack_class", HashClassPtr}}},
+      {"OptClassFwd", HashClassPtr, FF_RET1, {{"tmpc", HashClassPtr}}},
       {"U", U8Ptr, FF_RET1,
        {{"rip", U8Ptr}, {"cnt", I64, true, 20}, {"seg_size", I64, true, 64}}},
       {"Ui", U0, FF_RET1,

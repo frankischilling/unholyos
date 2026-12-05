@@ -14,11 +14,19 @@ U0 FunRepProbe()
   CTask *task=CAlloc(sizeof(CTask));
   CBlkDev *bd;
   CHashFun *fun=NULL;
+  CHashClass forward[3];
   CMemberLst *local=NULL,*ml;
   CDbgInfo *map;
   I64 checks=0;
   U8 buf[256],*rbp=buf+128,*save,expected[64];
   Bool raw=Raw(FALSE);
+
+  MemSet(forward,0,sizeof(forward));
+  forward[0].fwd_class=&forward[1];
+  forward[1].fwd_class=&forward[2];
+  if (OptClassFwd(&forward[0])==&forward[2] &&
+      OptClassFwd(&forward[2])==&forward[2])
+    checks|=32;
 
   if (!Let2Drv('B',FALSE) && (bd=BlkDevNextFreeSlot('B',BDT_RAM))) {
     bd->max_blk=511;
