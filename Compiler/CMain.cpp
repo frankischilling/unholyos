@@ -108,8 +108,15 @@ bool AOTHeapGlblRefAdd(CAOTHeapGlbl &glbl, int64_t rip)
 void AOTRelResolve(CAOT &aot, const void *before, const void *after)
 {
   for (auto *ie = aot.first_ie; ie; ie = ie->next)
-    if (!ie->name && ie->symbol == before)
+    if (ie->symbol == before) {
       ie->symbol = after;
+      if (ie->name && ie->type == IET_IMM_I64) {
+        // Bind a reference through a runtime header to the local definition.
+        Free(ie->name);
+        ie->name = nullptr;
+        ie->type = IET_ABS_ADDR;
+      }
+    }
 }
 
 static bool CmpJoin(CCmpCtrl &cc, CAOT &aot)
@@ -262,7 +269,7 @@ static CBinFile *AOTBinMake(const CAOT &aot)
   for (auto *ie = aot.first_ie; ie; ie = ie->next) {
     if (ie->name) {
       patch = PatchRecord(patch, ie->type, ie->rip, ie->name);
-    } else if (ie->type == IET_ABS_ADDR) {
+    } else if (ie->type == IET_ABS_ADDR && !ie->symbol) {
       continue;
     } else {
       auto *target = AOTBinBlkFind(aot, ie->symbol);
@@ -270,9 +277,14 @@ static CBinFile *AOTBinMake(const CAOT &aot)
         Free(bfh);
         return nullptr;
       }
-      // A RIP-relative displacement stays valid when Load moves the image.
-      uint32_t disp = target->rip - (ie->rip + sizeof(uint32_t));
-      MemCpy(base + ie->rip, &disp, sizeof(disp));
+      if (ie->type == IET_ABS_ADDR) {
+        uint64_t offset = target->rip;
+        MemCpy(base + ie->rip, &offset, sizeof(offset));
+      } else {
+        // A RIP-relative displacement stays valid when Load moves the image.
+        uint32_t disp = target->rip - (ie->rip + sizeof(uint32_t));
+        MemCpy(base + ie->rip, &disp, sizeof(disp));
+      }
     }
   }
   *patch = IET_END;

@@ -132,6 +132,11 @@ int main(int argc, char **argv)
                             "StreamDoc AOT compile ", "StreamDoc AOT load ",
                             "StreamDoc AOT compile 0\nStreamDoc 42 1 DONE\n"
                             "StreamDoc AOT load 1\n", {}, true});
+  if ((argc == 4 || argc == 5) && mode == "--aot-local-extern")
+    return TestTextProgram(argc, argv, false,
+                           {"aot-local-extern", "/AOTLocalExternBuild.HC", "",
+                            "Local extern compile ", "DONE",
+                            "Local extern compile 0 0\nLocal extern 3 DONE\n", {}, true});
   if ((argc == 4 || argc == 5) &&
       (mode == "--opaque-blot" || mode == "--opaque-blot-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
