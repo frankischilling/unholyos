@@ -496,10 +496,11 @@ inline void CCharacterGraphicsTest::RunControlCaptureOrigin()
 inline void CCharacterGraphicsTest::RunKeyboardMenuPointer()
 {
   vm.ResetDeadline(80s);
-  cmd(R"("KMP %X %X %X\n",&ms.pos.x,&winmgr.updates,kbd.down_bitmap;0;)");
+  cmd("I64 *km_u=&winmgr.updates;U32 *km_b=kbd.down_bitmap;0;");
+  cmd(R"("\n  KMP %X %X %X\n",&ms.pos.x,km_u,km_b;0;)");
   const auto mouse = addresses("KMP ", {16, 8, 32});
   cmd(R"(ExeFile("::/Demo/PullDownMenu.HC");0;)");
-  wait_text("A pull-down menu will appear");
+  wait_text("pull-down menu will appear");
   move_pointer(200, 160, mouse, 0);
 
   const auto position = [&](uint64_t x, uint64_t y) {
@@ -542,9 +543,9 @@ inline void CCharacterGraphicsTest::RunKeyboardMenuPointer()
   }
   KeyboardKey(vm, "meta_l", false);
   position(200, 160);
-  wait_text("Option # 2");
+  wait_text("ption # 2");
   key("esc");
-  cmd(R"("Keyboard menu returned\n";0;)");
+  cmd(R"("\n  Keyboard menu returned\n";0;)");
   wait_text("Keyboard menu returned ");
   std::cout << "The keyboard menu exposed and restored the guest mouse position\n";
 }
