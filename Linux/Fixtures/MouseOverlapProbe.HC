@@ -11,6 +11,8 @@ Bool MouseOverlapMsg(I64 code,I64 x,I64 y)
 U0 MouseOverlapProbe()
 {
   I64 checks=0,inhibit=Fs->win_inhibit;
+  I64 x=ms.pos.x,y=ms.pos.y,z=ms.pos.z;
+  Bool lb=ms.lb,rb=ms.rb;
   F64 dbl_time=ms.dbl_time;
   Fs->win_inhibit=WIF_SELF_MS_L|WIF_SELF_MS_R;
   ms.dbl_time=4.0;
@@ -45,6 +47,9 @@ U0 MouseOverlapProbe()
     checks|=8;
 
   ms.dbl_time=dbl_time;
+  MsSet(x,y,z,lb,rb);
+  Refresh(2);
+  FlushMsgs;
   Fs->win_inhibit=inhibit;
   "Mouse overlap %X DONE\n",checks;
 }
