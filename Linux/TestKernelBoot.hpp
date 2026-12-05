@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../Kernel/KExts.hpp"
+
 static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
                               const CBootMedia &media,
                               const std::string &registers, bool desktop)
@@ -389,6 +391,9 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   result.sweep_export = symbols.exports.at("Sweep");
   result.data_used = VerifyCompilerAllocation(vm, module, owner, 40) +
                      VerifyCompilerAllocation(vm, state[1], owner, records.size() * 64);
+  if (bindings)
+    result.data_used +=
+        VerifyCompilerAllocation(vm, bindings, owner, sizeof(CCompilerImports));
   const auto misalignment = (0 - uint64_t{32}) & (alignment - 1);
   result.code_used = VerifyCompilerAllocation(
       vm, image, 0x101188, size + alignment - 1 + 8 + misalignment, true);
