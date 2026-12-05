@@ -29,15 +29,20 @@ static bool OptFrameRef(const CIntermediateCode *code,uint32_t count,
   return true;
 }
 
-static bool OptFrameAccess(const CIntermediateCode &node,const CMemberLst &m)
+static bool OptFrameAccess(const CIntermediateCode &node,const CMemberLst &m,
+                           bool named=false)
 {
-  return node.code==IC_DEREF && m.member_class &&
-         node.cls==m.member_class && !node.dim &&
-         node.type==ClassRawType(*m.member_class);
+  if (node.code!=IC_DEREF || !m.member_class || node.dim ||
+      node.type!=ClassRawType(*m.member_class))
+    return false;
+  // A pointer retype can address the same register, as in GrUpdateTextBG.
+  return node.cls==m.member_class || (named && node.cls && node.cls->ptr_stars_cnt &&
+                                                    m.member_class->ptr_stars_cnt);
 }
 
 static bool OptDirectFrameAccess(const CHashFun &fun,
-                                 const CIntermediateCode &node,int64_t offset)
+                                 const CIntermediateCode &node,int64_t offset,
+                                 const CMemberLst *named)
 {
   auto width=TypeSize(node.type);
   if (!width)
@@ -45,21 +50,23 @@ static bool OptDirectFrameAccess(const CHashFun &fun,
   for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
     if (offset==m->offset && m->size>=int64_t(width) &&
         !(m->flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) && !m->dim.next &&
-        m->dim.total_cnt==1 && OptFrameAccess(node,*m))
+        m->dim.total_cnt==1 && OptFrameAccess(node,*m,m==named))
       return offset<0?offset>=fun.cls.size && offset<=-int64_t(width):
           offset>=16 && !(offset%8) && uint64_t(offset-16)/8<fun.arg_cnt;
   return false;
 }
 
 static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
-                            const CHashFun &fun)
+                            const CHashFun &fun,const CMemberLst *named=nullptr)
 {
-  // HolyC can form a pointer to one frame member and use it to access an
-  // adjacent slot. An escape of ANY frame address therefore invalidates
-  // the register allocation, even when that member is declared noreg.
-  // Externally fabricated frame addresses (e.g. from arbitrary assembly)
-  // are not tracked; arbitrary frame introspection is not guaranteed to
-  // observe register variables, in the reference either.
+  // Automatic allocation considers the whole frame because a stack pointer
+  // may reach adjacent slots. An explicitly named register has its own check.
+  auto frame_ref=[&](uint32_t index,int64_t &offset) {
+    if (!OptFrameRef(code,count,index,offset))
+      return false;
+    return !named || (offset>=named->offset &&
+                      uint64_t(offset)-uint64_t(named->offset)<uint64_t(named->size));
+  };
   for (uint32_t i=0;i<count;i++) {
     const auto &node=code[i];
     // A string node's left/right fields are byte count and data offset,
@@ -69,20 +76,19 @@ static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
     int64_t offset;
     if (node.locked && node.left < count &&
         code[node.left].code == IC_DEREF &&
-        OptFrameRef(code,count,code[node.left].left,offset))
+        frame_ref(code[node.left].left,offset))
       return true;
-    if (OptFrameRef(code,count,node.left,offset) &&
-        !OptDirectFrameAccess(fun,node,offset))
+    if (frame_ref(node.left,offset) && !OptDirectFrameAccess(fun,node,offset,named))
       return true;
     if (node.code!=IC_CALL && node.code!=IC_CALL_INDIRECT &&
         node.code!=IC_CALL_TRY && node.code!=IC_GET_LABEL &&
         node.code!=IC_JMP && node.code!=IC_SUB_CALL &&
         node.code!=IC_BR_ZERO && node.code!=IC_BR_NOT_ZERO &&
         node.code!=IC_RETURN_VAL && node.code!=IC_RET &&
-        OptFrameRef(code,count,node.right,offset))
+        frame_ref(node.right,offset))
       return true;
     if (node.code==IC_CALL_INDIRECT &&
-        OptFrameRef(code,count,node.call_target,offset))
+        frame_ref(node.call_target,offset))
       return true;
   }
   return false;
@@ -155,13 +161,16 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
               COptRegPlan &plan,bool no_reg_var)
 {
   plan.count=plan.shadow_bytes=plan.narrow_args=0;
-  constexpr uint32_t reg_mask=0xF000; // R12..R15, preserved by SysV.
+  constexpr uint32_t reg_mask=0xFCC0; // RSI, RDI and R10..R15 in KernelA.HH.
   fun.used_reg_mask&=~reg_mask;
-  bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT) && !no_reg_var;
+  bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT), has_asm=false;
   for (uint32_t i=0;i<count;i++) {
     code[i].local_reg=0;
     switch (code[i].code) {
-      case IC_ASM: case IC_CALL_TRY: case IC_CATCH_ENTRY:
+      case IC_ASM:
+        has_asm=true;
+        break;
+      case IC_CALL_TRY: case IC_CATCH_ENTRY:
       case IC_SUB_CALL: case IC_SUB_ENTRY: case IC_RET:
       case IC_GET_LABEL:
         safe=false;
@@ -173,16 +182,18 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     }
   }
 
-  if (safe && !OptFrameExposed(code,count,fun)) {
-    // Honor supported explicitly named registers before automatic choices.
+  if (safe) {
+    // Assembly can observe explicit register locals even without a HolyC read.
     for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
-      if (m->reg>=12 && m->reg<=15 && !OptRegUsed(plan,m,m->reg) &&
-          OptFrameMember(fun,*m) && OptMemberScore(code,count,*m))
+      if (m->reg>=0 && m->reg<16 && (reg_mask&(1U<<m->reg)) &&
+          !OptRegUsed(plan,m,m->reg) && OptFrameMember(fun,*m) &&
+          !OptFrameExposed(code,count,fun,m))
         OptRegAdd(plan,*m,m->reg);
+  }
 
+  if (safe && !has_asm && !no_reg_var && !OptFrameExposed(code,count,fun)) {
     // As in the reference, prefer R12/R13 for non-pointers, leaving the
-    // simpler-addressing R14/R15 for either kind of local. The other
-    // reference registers are not in the native SysV nonvolatile set.
+    // simpler-addressing R14/R15 for either kind of local.
     for (uint8_t reg=12;reg<=15;reg++) {
       if (OptRegUsed(plan,nullptr,reg))
         continue;
@@ -227,7 +238,7 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     fun.used_reg_mask|=uint32_t{1}<<reg.reg;
     for (uint32_t i=0;i<count;i++) {
       int64_t offset;
-      if (OptFrameAccess(code[i],*reg.m) &&
+      if (OptFrameAccess(code[i],*reg.m,!reg.automatic) &&
           OptFrameRef(code,count,code[i].left,offset) && offset==reg.offset)
         code[i].local_reg=reg.reg;
     }

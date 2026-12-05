@@ -3738,12 +3738,12 @@ needs reference validation.
 register hints on local and parameter declarations. The parser retains the
 hint in `CMemberLst.reg`. Static variables remain in memory.
 
-`OptPass3.cpp` scores direct accesses to integer and pointer frame
-members. It gives explicit R12 through R15 requests priority, then
-allocates hinted and frequently used members. R12 and R13 are preferred
-for nonpointer members. The selected registers appear in the member
-records and `CHashFun.used_reg_mask`; the dereference nodes carry the
-actual register operands for the emitter.
+`OptPass3.cpp` gives explicit RSI, RDI, and R10 through R15 requests
+priority, including parameters used only from inline assembly. It scores
+direct accesses for automatic allocation to R12 through R15. R12 and R13
+are preferred for nonpointer members. The selected registers appear in
+the member records and `CHashFun.used_reg_mask`, and the dereference
+nodes carry the register operands for the emitter.
 
 `BackC.cpp` keeps existing frame offsets and saves the assigned registers
 in the prologue. It emits direct register loads, assignments, compound
@@ -3761,16 +3761,18 @@ alignment calculation includes the extra stack slots.
 The allocation is conservative. Promoted parameters keep their
 declared-width reads and their eight-byte ABI slots. Floating-point
 values, aggregates, arrays, static storage, `noreg` members and unsupported named registers
-also stay in memory. A frame address that escapes a direct typed
-member access disables allocation for the entire function, since HolyC
-pointer arithmetic can reach neighboring frame slots. Functions with
-inline assembly, try/catch, known context transfers, subroutine control
-flow, label addresses, explicit flag reads or variadic arguments use
-the existing memory lowering. The pass does not
-yet reproduce the reference's full register pool, stack layout,
-operand-location tracking or clobber metadata. Arbitrary frame aliases
-fabricated through externally supplied addresses remain outside the
-verified behavior.
+also stay in memory. An escaped frame address disables automatic allocation
+for the function. A named register uses its own address check, and pointer
+retypes that keep the same raw type still access that register. This lets
+the HolyC and assembly in `Adam/Gr/GrScrn.HC::GrUpdateTextBG` share `dst`
+in RSI, `w1` in R12, and `c` in R13. `OPTf_NO_REG_VAR` and inline assembly
+disable automatic allocation while preserving explicit assignments.
+Try/catch, known context transfers, subroutine control flow, label addresses,
+explicit flag reads, and variadic functions keep the memory lowering.
+Automatic use of RSI, RDI, R10, and R11, reference stack layout, and full
+clobber metadata remain open. The verified paths use named registers and
+typed frame accesses. Arbitrary aliases fabricated from external stack
+addresses need separate verification.
 
 ## Address and right-operand lowering
 
