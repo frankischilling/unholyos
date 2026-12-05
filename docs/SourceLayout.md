@@ -931,6 +931,12 @@ focused task. Wheel changes are available through `ms.pos.z`.
 `WinMsUpdate` runs on the frame loop to decay mouse speed and recenter
 zoom. Control hit-testing remains pending.
 
+`Adam/WinMgr.cpp::WinQueIPMsgs` takes the saved click position before
+processing either button, as in `Adam/WinMgr.HC::WinQueIPMsgs`.
+`MouseOverlapProbe.HC` checks the delayed right press when a left press
+arrives in the same pass, then checks both releases and the delayed left
+press.
+
 ## PC speaker
 
 `Kernel/KMisc.cpp` follows `Kernel/KMisc.HC` for note conversion, PIT
