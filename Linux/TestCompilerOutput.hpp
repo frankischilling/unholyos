@@ -633,6 +633,14 @@ constexpr CTextProbe doc_callbacks_probes[]{
     {"doc-form-cursor", "/DocFormCursorProbe.HC", "", "Form cursor ", "DONE",
      "Form cursor 3FF DONE\n", {}, true}};
 
+constexpr CTextProbe lex_expression_probe{
+    "lex-expression", "/LexExpressionProbe.HC", "", "Lex expression ",
+    "DONE", "Lex expression 1F DONE\n", {}, true};
+
+constexpr CTextProbe fixed_array_init_probe{
+    "fixed-array-init", "/FixedArrayInitProbe.HC", "", "Fixed array init ",
+    "DONE", "Fixed array init 7F DONE\n", {}, true};
+
 constexpr CTextProbe doc_callbacks_aot_probe{
     "doc-callbacks-aot", "/DocCallbacksBuild.HC", "", "Callback compile ",
     "DONE", "Callback compile 0\n$\nDocument callbacks 1FF DONE\n", {}, true};

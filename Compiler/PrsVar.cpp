@@ -454,13 +454,12 @@ static bool PrsVarInit2(CCmpCtrl &cc, CHashClass &decl, const CArrayDim *axis,
       if (!PrsVarInit2(cc, cls, axis->next, dst, base, symbol, depth + 1))
         return false;
     }
-    if (braces) {
-      if (cc.token == ',')
-        Lex(cc);
-      if (cc.token != '}')
-        return false;
+    if (braces && cc.token == ',')
       Lex(cc);
-    }
+    // The dimension ends the initializer. HolyC consumes a closing brace
+    // when present, independently of the opening brace.
+    if (cc.token == '}')
+      Lex(cc);
     return true;
   }
   if (ClassRawType(cls) != RT_AGGREGATE) {

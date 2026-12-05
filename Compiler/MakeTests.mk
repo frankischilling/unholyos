@@ -16,6 +16,7 @@ test-function-records: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --array-cast "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
 	$(BOOT_TEST) --mixed-chain "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
 	$(BOOT_TEST) --lex-expression "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
+	$(BOOT_TEST) --fixed-array-init "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
 
 .PHONY: test-top-statements
 test-top-statements: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)

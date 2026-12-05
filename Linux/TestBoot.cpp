@@ -194,10 +194,10 @@ int main(int argc, char **argv)
                            {"doc-dbl-buf", "/DocDblBufProbe.HC", "", "Double buffer ",
                             "DONE", "Double buffer 7F DONE\n", {}, true});
   if ((argc == 4 || argc == 5) &&
-      (mode == "--lex-expression" || mode == "--lex-expression-reference"))
+      (mode == "--lex-expression" || mode == "--lex-expression-reference" ||
+       mode == "--fixed-array-init" || mode == "--fixed-array-init-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
-                           {"lex-expression", "/LexExpressionProbe.HC", "",
-                            "Lex expression ", "DONE", "Lex expression 1F DONE\n", {}, true});
+                           mode.starts_with("--lex-expression") ? lex_expression_probe : fixed_array_init_probe);
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-run-key" || mode == "--doc-run-key-reference"))
     return TestDocRunKey(argc, argv, mode.ends_with("-reference"));
