@@ -799,6 +799,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"MPIntAll", U0, FF_RET1, {{"num", U8}}},
       {"MPNMInt", U0, FF_RET1, {}},
       {"MPHalt", U0, FF_RET1, {}},
+      {"TSSBusy", U0, FF_RET1, {{"tr", I64}, {"val", Bool, true}}},
       {"IntEntryGet", U8Ptr, FF_RET1, {{"irq", I64}}},
       {"IntEntrySet", U8Ptr, FF_RET1,
        {{"irq", I64}, {"fp_new_hndlr", VoidFn}, {"type", I64, true, 0x0E}, {"dpl", I64, true}}},

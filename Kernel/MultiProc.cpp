@@ -7,8 +7,6 @@ constexpr uint32_t LAPIC_APIC_ID = 0xFEE00020, LAPIC_LDR = 0xFEE000D0,
 constexpr uint32_t LAPICF_APIC_ENABLED = 0x100;
 constexpr uint64_t RFLAGG_NORMAL = 0x202;
 constexpr size_t MEM_INTERRUPT_STK = MEM_DFT_STK;
-constexpr uint16_t GDT_TR = 0x80,
-                   GDT_TR_RING3 = GDT_TR + MP_PROCESSORS_NUM * 16;
 
 extern "C" {
 extern uint8_t COREAP_16BIT_INIT[], AP_GDT_PTR[], COREAP_16BIT_INIT_END[];
@@ -31,6 +29,15 @@ static bool MPIntReady()
     asm volatile("pause");
   }
   return false;
+}
+
+extern "C" void TSSBusy(int64_t tr,uint8_t val)
+{
+  auto *entry=reinterpret_cast<uint8_t *>(&SYS_GDT)+tr+4;
+  if (val)
+    asm volatile("lock btsl $9,(%0)" : : "r"(entry) : "cc","memory");
+  else
+    asm volatile("lock btrl $9,(%0)" : : "r"(entry) : "cc","memory");
 }
 
 extern "C" void MPInt(uint8_t num, int64_t cpu_num)
@@ -97,8 +104,8 @@ static CTSS *TSSNew(unsigned cpu_num, const CSysLimitBase &gdtr)
   tss->rsp0 = reinterpret_cast<uintptr_t>(tss->st0) + MSize(tss->st0);
   tss->rsp1 = reinterpret_cast<uintptr_t>(tss->st1) + MSize(tss->st1);
   tss->rsp2 = reinterpret_cast<uintptr_t>(tss->st2) + MSize(tss->st2);
-  tss->tr = GDT_TR + cpu_num * 16;
-  tss->tr_ring3 = GDT_TR_RING3 + cpu_num * 16;
+  tss->tr = offsetof(CGDT,tr) + cpu_num * sizeof(CGDTEntry);
+  tss->tr_ring3 = offsetof(CGDT,tr_ring3) + cpu_num * sizeof(CGDTEntry);
   auto address = reinterpret_cast<uintptr_t>(tss);
   auto write_descriptor = [&](uint16_t tr, uint64_t mask) {
     auto *entry = reinterpret_cast<uint64_t *>(gdtr.base + tr);

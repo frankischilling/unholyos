@@ -55,6 +55,7 @@ void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                  const uintptr_t *frame);
 void _BEQU(), _LBEQU(), _CALL(), _CLAMP_I64();
 void IntEntryGetHC(), IntEntrySetHC(), MPIntHC(), MPIntAllHC(), MPNMIntHC(), MPHaltHC();
+void TSSBusyHC();
 void _CALL_IND(), _CALLEXTNUM(), _CALLEXTSTR(), _FAR_CALL32();
 void PCIReadU8HC(),PCIReadU16HC(),PCIReadU32HC();
 void PCIWriteU8HC(),PCIWriteU16HC(),PCIWriteU32HC(),PCIClassFindHC();
@@ -441,7 +442,7 @@ bool LoadKernel(CTask &task)
       {"MEM_PML2", reinterpret_cast<uintptr_t>(&MEM_PML2)},
       {"MEM_PML3", reinterpret_cast<uintptr_t>(&MEM_PML3)},
       {"MEM_PML4", reinterpret_cast<uintptr_t>(&MEM_PML4)},
-      {"SYS_GDT", reinterpret_cast<uintptr_t>(SYS_GDT)},
+      {"SYS_GDT", reinterpret_cast<uintptr_t>(&SYS_GDT)},
       {"SYS_CACHE_LINE_WIDTH", reinterpret_cast<uintptr_t>(&sys_cache_line_width)},
       {"SYS_BOOT_BLK", reinterpret_cast<uintptr_t>(&SYS_BOOT_BLK)},
       {"SYS_BOOT_PATCH_TABLE_BASE",
@@ -532,6 +533,7 @@ bool LoadKernel(CTask &task)
       {"MPIntAll", reinterpret_cast<uintptr_t>(MPIntAllHC)},
       {"MPNMInt", reinterpret_cast<uintptr_t>(MPNMIntHC)},
       {"MPHalt", reinterpret_cast<uintptr_t>(MPHaltHC)},
+      {"TSSBusy", reinterpret_cast<uintptr_t>(TSSBusyHC)},
       {"IntEntryGet", reinterpret_cast<uintptr_t>(IntEntryGetHC)},
       {"IntEntrySet", reinterpret_cast<uintptr_t>(IntEntrySetHC)},
       {"_FAR_CALL32", reinterpret_cast<uintptr_t>(_FAR_CALL32)},

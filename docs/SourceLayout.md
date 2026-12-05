@@ -777,6 +777,11 @@ The multicore test runs Terry A. Davis's unchanged
 `Demo/MultiCore/Interrupts.HC` and reads the note after each handler.
 The broadcast probe counts delivery on every other core and checks that
 the sender keeps its interrupt-enable flag.
+`CGDTEntry` and `CGDT` in `Kernel/KernelA.hpp` expose the same descriptor
+offsets and array sizes as `Kernel/KernelA.HH`. HolyC's `sys_gdt` names the
+table in `Kernel/KStart16.asm`, and `TSSBusy` updates its descriptor the
+same way as `Kernel/MultiProc.HC`. The original `Demo/Lectures/Ring3.HC`
+uses those interfaces to enter ring 3 and return through the fault handler.
 
 `Spawn` and the task exit path in `Kernel/KTask.cpp` follow
 `Kernel/KTask.HC`. A new task starts with its HolyC data argument above

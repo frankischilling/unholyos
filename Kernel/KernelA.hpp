@@ -823,6 +823,23 @@ static_assert(sizeof(CRedSeaBoot) == BLK_SIZE &&
 static_assert(sizeof(CRedSeaDirEntry) == 64 &&
               offsetof(CRedSeaDirEntry, clus) == 40);
 
+struct CGDTEntry
+{
+  uint64_t lo,hi;
+};
+
+struct CGDT
+{
+  CGDTEntry null,boot_ds,boot_cs,cs32,cs64,cs64_ring3,ds,ds_ring3;
+  CGDTEntry tr[MP_PROCESSORS_NUM],tr_ring3[MP_PROCESSORS_NUM];
+};
+
+static_assert(sizeof(CGDTEntry)==16 && offsetof(CGDTEntry,hi)==8);
+static_assert(offsetof(CGDT,cs64)==0x40 && offsetof(CGDT,cs64_ring3)==0x50 &&
+              offsetof(CGDT,ds)==0x60 && offsetof(CGDT,ds_ring3)==0x70 &&
+              offsetof(CGDT,tr)==0x80 && offsetof(CGDT,tr_ring3)==0x880 &&
+              sizeof(CGDT)==0x1080);
+
 struct CIdtEntry
 {
   uint16_t offset_lo, selector, attributes, offset_mid;
@@ -1921,7 +1938,8 @@ static_assert(offsetof(CSysFixedArea, adam_hc) == 0x1188);
 static_assert(sizeof(CSysFixedArea) == 0x2000);
 
 extern "C" {
-extern const uint8_t SYS_KERNEL[], SYS_COMPILE_TIME[], SYS_GDT[];
+extern const uint8_t SYS_KERNEL[], SYS_COMPILE_TIME[];
+extern CGDT SYS_GDT;
 extern uint32_t SYS_BOOT_SRC, SYS_BOOT_BLK, SYS_BOOT_PATCH_TABLE_BASE,
     SYS_RUN_LEVEL, MEM_BOOT_BASE, SYS_PCIBIOS_SERVICE_DIR, SYS_PCI_SERVICES;
 extern uint32_t SYS_FONT_ADDRESS, SYS_E820_COUNT;
