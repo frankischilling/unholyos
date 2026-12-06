@@ -113,12 +113,16 @@ struct CCmpCtrl
 };
 
 static_assert(sizeof(CLexFile) == 80 && offsetof(CLexFile, next) == 0 &&
+              offsetof(CLexFile, buf) == 8 &&
               offsetof(CLexFile, full_name) == 40 && offsetof(CLexFile, doc) == 56 &&
               offsetof(CLexFile, cur_entry) == 64 && offsetof(CLexFile, last_U16) == 76 &&
               offsetof(CLexFile, pad) == 77);
 static_assert(offsetof(CCmpCtrl, cur_help_idx) == 88 &&
+              offsetof(CCmpCtrl, last_U16) == 96 &&
               offsetof(CCmpCtrl, hash_entry) == 216 &&
+              offsetof(CCmpCtrl, cur_buf_ptr) == 256 &&
               offsetof(CCmpCtrl, lex_include_stk) == 264 &&
+              offsetof(CCmpCtrl, lex_prs_stk) == 272 &&
               offsetof(CCmpCtrl, opts) == 320 &&
               offsetof(CCmpCtrl, holy_c_tail) == 328 &&
               offsetof(CCmpCtrl, jit_exception) == HOLYC_CMP_CTRL_SIZE);

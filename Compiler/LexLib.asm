@@ -2,11 +2,16 @@
 
 BITS 64
 SECTION .text
+GLOBAL LexPushHC,LexPopRestoreHC,LexPopNoRestoreHC
+EXTERN LexPushCpp,LexPopRestoreCpp,LexPopNoRestoreCpp
 GLOBAL MemberMetaDataHC,MemberMetaFindHC,MemberFindHC
 EXTERN MemberMetaDataCpp,MemberMetaFindCpp,MemberFindCpp
 GLOBAL LexExtStrHC
 EXTERN LexExtStrCpp
 
+HOLYC_CPP LexPushHC,LexPushCpp,1
+HOLYC_CPP LexPopRestoreHC,LexPopRestoreCpp,1
+HOLYC_CPP LexPopNoRestoreHC,LexPopNoRestoreCpp,1
 HOLYC_CPP LexExtStrHC,LexExtStrCpp,3
 HOLYC_CPP MemberMetaDataHC,MemberMetaDataCpp,2
 HOLYC_CPP MemberMetaFindHC,MemberMetaFindCpp,2

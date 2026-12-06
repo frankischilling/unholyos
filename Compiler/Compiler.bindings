@@ -46,6 +46,9 @@ export CmpCtrlDelHC CmpCtrlDel
 export LexGetCharHC LexGetChar
 export LexFirstRemHC LexFirstRem
 export LexAttachDocHC LexAttachDoc
+export LexPushHC LexPush
+export LexPopRestoreHC LexPopRestore
+export LexPopNoRestoreHC LexPopNoRestore
 export LexHC Lex
 export PrsKeyWordHC PrsKeyWord
 export LexExceptHC LexExcept

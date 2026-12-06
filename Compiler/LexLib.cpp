@@ -2,6 +2,51 @@
 #include "CompilerA.hpp"
 #include "Lex.hpp"
 
+void LexBackupLastChar(CCmpCtrl &cc)
+{
+  auto *tmpf=cc.lex_include_stk;
+  tmpf->buf_ptr=cc.cur_buf_ptr;
+  tmpf->last_U16=(cc.flags&CCF_USE_LAST_U16) ? cc.last_U16 : 0;
+  cc.flags&=~CCF_USE_LAST_U16;
+}
+
+extern "C" void LexPushCpp(CCmpCtrl &cc)
+{
+  LexBackupLastChar(cc);
+  if (cc.lex_include_stk->last_U16)
+    cc.flags|=CCF_USE_LAST_U16;
+  auto *tmpf=reinterpret_cast<CLexFile *>(
+      MAlloc(sizeof(CLexFile),CurrentTask()->data_heap));
+  if (!tmpf)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  MemCpy(tmpf,cc.lex_include_stk,sizeof(CLexFile));
+  tmpf->next=cc.lex_prs_stk;
+  cc.lex_prs_stk=tmpf;
+}
+
+extern "C" void LexPopRestoreCpp(CCmpCtrl &cc)
+{
+  auto *tmpf=cc.lex_prs_stk;
+  cc.cur_buf_ptr=tmpf->buf_ptr;
+  if ((cc.last_U16=tmpf->last_U16))
+    cc.flags|=CCF_USE_LAST_U16;
+  else
+    cc.flags&=~CCF_USE_LAST_U16;
+  // Keep the active file's link to its parent include.
+  constexpr auto offset=offsetof(CLexFile,buf);
+  MemCpy(reinterpret_cast<uint8_t *>(cc.lex_include_stk)+offset,
+         reinterpret_cast<const uint8_t *>(tmpf)+offset,sizeof(CLexFile)-offset);
+  cc.lex_prs_stk=tmpf->next;
+  Free(tmpf);
+}
+
+extern "C" void LexPopNoRestoreCpp(CCmpCtrl &cc)
+{
+  auto *tmpf=cc.lex_prs_stk;
+  cc.lex_prs_stk=tmpf->next;
+  Free(tmpf);
+}
+
 static int64_t LexExtStrNext(CCmpCtrl &cc, bool lex_next)
 {
   if (lex_next || LexGetChar(cc)=='\\')
