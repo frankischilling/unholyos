@@ -474,7 +474,7 @@ GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Dem
 APP_FILES := $(addprefix Apps/Logic/,Load.HC Logic.HC Run.HC) $(addprefix Apps/TimeClock/,Load.HC Install.HC TimeClk.HC) \
 	$(addprefix Apps/GrModels/,Run.HC Load.HC ManGen.HC BallGen.HC Models.HC)
 CLASS_META_DEMO := Demo/ClassMeta.HC Demo/LastClass.HC
-FORM_DEMOS := Demo/Dsk/DataBase.HC Demo/DolDoc/Form.HC $(POPUP_DEMO)
+FORM_DEMOS := Demo/Dsk/DataBase.HC Demo/DolDoc/Form.HC $(POPUP_DEMO) Demo/DolDoc/ClickCallBack.HC
 SOUND_DEMOS := Demo/Snd/OhGreat.HC
 DOC_BIN_DEMOS := Demo/Graphics/SpritePut.HC Demo/Graphics/SpritePutExt.HC
 DOC_BIN_LINK := Linux/Fixtures/DocBinLink.DD
