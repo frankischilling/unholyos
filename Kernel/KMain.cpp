@@ -131,6 +131,12 @@ extern "C" [[noreturn]] void RebootCpp()
   SysHlt();
 }
 
+[[gnu::noinline]] static void BootInitError(const char *subsystem)
+{
+  BootSerialReport("Could not initialize ");
+  SerialPutS(subsystem);
+}
+
 [[gnu::noinline]] static void BootCompilerError(const char *message)
 {
   BootPutS(message);
@@ -143,19 +149,19 @@ extern "C" void KMainCpp()
   OutU8(0x61, InU8(0x61) & ~3);
   asm volatile("movq %%fs:0,%0" : "=r"(adam_task));
   if (!BlkPoolsInit(adam_task)) {
-    BootSerialReport("Could not initialize memory pools\r\n");
+    BootInitError("memory pools\r\n");
     return;
   }
   if (!SysGlblsInit()) {
-    BootSerialReport("Could not initialize kernel globals\r\n");
+    BootInitError("kernel globals\r\n");
     return;
   }
   if (!KeyDevInit()) {
-    BootSerialReport("Could not initialize keyboard output devices\r\n");
+    BootInitError("keyboard output devices\r\n");
     return;
   }
   if (!Mem32DevInit(adam_task->data_heap)) {
-    BootSerialReport("Could not initialize device memory ranges\r\n");
+    BootInitError("device memory ranges\r\n");
     return;
   }
   UncachedAliasAlloc();
@@ -164,7 +170,7 @@ extern "C" void KMainCpp()
     return;
   }
   if (!SysGrInit()) {
-    BootSerialReport("Could not initialize text globals\r\n");
+    BootInitError("text globals\r\n");
     return;
   }
   constexpr char adam_name[]="Adam Task CPU00";
@@ -181,13 +187,13 @@ extern "C" void KMainCpp()
   }
   Core0Init();
   if (!IntInit1()) {
-    BootSerialReport("Could not initialize the interrupt table\r\n");
+    BootInitError("the interrupt table\r\n");
     return;
   }
   TimersInit();
   IntsInit();
   if (!IntInit2()) {
-    BootSerialReport("Could not initialize fault handlers\r\n");
+    BootInitError("fault handlers\r\n");
     return;
   }
   SYS_RUN_LEVEL |= RLF_INTERRUPTS;
@@ -209,7 +215,7 @@ extern "C" void KMainCpp()
     blkdev.ins_unit=bd->unit;
   }
   if (!Core0TaskInit()) {
-    BootSerialReport("Could not initialize the idle task\r\n");
+    BootInitError("the idle task\r\n");
     return;
   }
   if (!kcfg_no_mp) {
@@ -223,11 +229,11 @@ extern "C" void KMainCpp()
   }
   MsInit();
   if (!KbdInit())
-    BootSerialReport("Could not initialize the PS/2 keyboard\r\n");
+    BootInitError("the PS/2 keyboard\r\n");
   if (MsHardDrvrInstall())
     KbdMsService();
   else
-    BootSerialReport("Could not initialize the PS/2 mouse\r\n");
+    BootInitError("the PS/2 mouse\r\n");
 #ifdef UNHOLYOS_BOOT_TESTS
   BootPreCompilerProbe();
 #endif

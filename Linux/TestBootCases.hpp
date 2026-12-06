@@ -795,6 +795,25 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
   }
 }
 
+static void VerifyDVDSearch(std::string_view output,bool q35,bool slave)
+{
+  std::string expected;
+  if (!q35)
+    expected="Subcode:0x80 Bus:0x0 Dev:0x1 Fun:0x1\n";
+  expected+="Port: 01F0,0000 Unit: 00   Nope\n"
+            "Port: 01F0,0000 Unit: 01   Nope\n";
+  if (q35)
+    expected+="Port: 0170,0000 Unit: 00   Nope\n"
+              "Port: 0170,0000 Unit: 01   Nope\n";
+  else if (slave)
+    expected+="Port: 0170,0000 Unit: 00   ATAPI Started NoRead NoRead Nope\n"
+              "Port: 0170,0000 Unit: 01   ATAPI Started Found\n";
+  else
+    expected+="Port: 0170,0000 Unit: 00   ATAPI Started Found\n";
+  Check(output.find(expected)!=std::string_view::npos,
+        "DVD search messages differ from TempleOS");
+}
+
 static void TestBoot(const char *qemu, const fs::path &iso,
                      const fs::path &kernel, const char *machine,
                      const char *memory, uint32_t host_bridge,
@@ -867,6 +886,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     VerifyInterrupts(vm, output, registers, startup, desktop);
     VerifyClock(vm, output, host_bridge, hpet_enabled,
                 desktop || phase==CBootPhase::AdamSourceFailed);
+    VerifyDVDSearch(output,host_bridge==0x29C08086,secondary_slave);
     VerifyBootDrive(vm, output, media, host_bridge == 0x12378086,
                     secondary_slave);
 
