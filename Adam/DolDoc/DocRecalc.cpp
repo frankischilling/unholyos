@@ -408,7 +408,6 @@ struct CDocLayoutPrefix
 {
   CDocEntryBase *entry;
   int32_t x,y,page_line;
-  int64_t entries;
 };
 
 [[gnu::noinline]] static CDocLayoutPrefix DocRecalcOrdinary(
@@ -417,12 +416,13 @@ struct CDocLayoutPrefix
   auto *entry = doc.head.next;
   auto *cursor = doc.cur_entry;
   int32_t x = 0, y = 0, page_line = 0;
-  int64_t entries = 0;
   const int32_t left = settings.left_margin + settings.indent;
+  const int32_t page_len = settings.page_len;
+  const bool page_gaps = settings.header || settings.footer;
   const uint32_t color = uint32_t(settings.cur_text_attr) << 8;
   const uint32_t shift = ((uint32_t(settings.shifted_x) & 31) << 16) |
                         ((uint32_t(settings.shifted_y) & 31) << 21);
-  int32_t min_x=doc.min_x, min_y=doc.min_y, max_x=doc.max_x, max_y=doc.max_y;
+  int32_t min_x=doc.min_x, max_x=doc.max_x;
   while (entry != &doc.head && entry != cursor) {
     auto *next = entry->next;
     const bool line = entry->Type() == DOCT_NEW_LINE && !entry->de_flags;
@@ -434,14 +434,11 @@ struct CDocLayoutPrefix
     const auto len = text ? DocTagLength(*entry) : 0;
     if (text && !len)
       break;
-    ++entries;
     entry->x = x;
     entry->y = y;
     entry->page_line_num = page_line;
     if (x < min_x)
       min_x = x;
-    if (y < min_y)
-      min_y = y;
     entry->type = (entry->type & ~0xFF00u) | color;
     settings.final_u32_attr = (entry->type & 0xFFFFFF00u) | shift;
 #if defined(__GNUC__) && !defined(__clang__)
@@ -459,21 +456,25 @@ struct CDocLayoutPrefix
       x = left;
       y++;
       page_line++;
-      DocAdjustPage(settings,y,page_line);
+      if (page_gaps)
+        DocAdjustPage(settings,y,page_line);
+      else if (page_line >= page_len)
+        page_line = 0;
     } else
       x += len;
     entry->max_col = len;
     if (x > max_x)
       max_x = x;
-    if (y > max_y)
-      max_y = y;
     entry = next;
   }
   doc.min_x=min_x;
-  doc.min_y=min_y;
   doc.max_x=max_x;
-  doc.max_y=max_y;
-  return {entry,x,y,page_line,entries};
+  if (entry != doc.head.next) {
+    // The prefix starts at row zero and only advances.
+    doc.min_y=0;
+    doc.max_y=y;
+  }
+  return {entry,x,y,page_line};
 }
 
 bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
@@ -582,7 +583,6 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     x=prefix.x;
     y=prefix.y;
     page_line=prefix.page_line;
-    num_entries=prefix.entries;
   }
   for (; entry != &head;) {
     if (entry->de_flags & skip_flags) {
