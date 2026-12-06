@@ -1689,6 +1689,7 @@ bool LoadKernel(CTask &task)
       {"I64MulF64Bits",
        reinterpret_cast<uintptr_t>(I64MulF64Bits)},
       {"IsRawCpp", reinterpret_cast<uintptr_t>(IsRawCpp)},
+      {"RawDrCpp", reinterpret_cast<uintptr_t>(RawDrCpp)},
       {"IsDbgModeCpp", reinterpret_cast<uintptr_t>(IsDbgModeCpp)},
       {"DefineSubCpp", reinterpret_cast<uintptr_t>(DefineSubCpp)},
       {"SrcEdLink", reinterpret_cast<uintptr_t>(SrcEdLink)},

@@ -213,6 +213,7 @@ import native HashSrcFileSetCpp __unholyos_sysv.HashSrcFileSetCpp
 import native HashTableDelCpp __unholyos_sysv.HashTableDelCpp
 import native I64MulF64Bits __unholyos_sysv.I64MulF64Bits
 import native IsRawCpp __unholyos_sysv.IsRawCpp
+import native RawDrCpp __unholyos_sysv.RawDrCpp
 import native IsDbgModeCpp __unholyos_sysv.IsDbgModeCpp
 import native DefineSubCpp __unholyos_sysv.DefineSubCpp
 import native SrcEdLink __unholyos_sysv.SrcEdLink

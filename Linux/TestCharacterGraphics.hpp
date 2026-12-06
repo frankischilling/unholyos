@@ -201,7 +201,9 @@ constexpr CTextProbe raw_vga_probes[]{
      "VGA planes F\n", {}, true}};
 constexpr CTextProbe raw_report_probes[]{
     {"raw-report", "/RawReportProbe.HC", "", "Raw report checks ",
-     "Raw report checks ", "Raw report checks 3F\n", {}, true}};
+     "Raw report checks ", "Raw report checks 3F\n", {}, true},
+    {"prompt-input", "/PromptInputProbe.HC", "", "Prompt input ", "DONE",
+     "Prompt input 7F DONE\n", {}, true}};
 constexpr CTextProbe dictionary_probes[]{
     {"dictionary", "/DictionaryProbe.HC", "", "Dictionary probe ",
      "Dictionary probe 3F", "Dictionary probe 3F\n", {}, true}};
