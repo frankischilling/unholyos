@@ -19,16 +19,20 @@ static int TestKernelMP(const char *qemu,const fs::path &image,
         .text_probes={},.module_files={},.memory_limit=0x20000000,
         .startup_output={},.stock=CStockStartup::None,.desktop=CDesktopTest::None};
     test.WaitDesktop("T:/Home>");
-    test.cmd("WinMax;AutoComplete(0);");
-    test.cmd("_extern SYS_MP_CNT_LOCK I64 boot_mp_lock;");
-    test.cmd("I64 mp_caught=0;try{MPInt(I_WAKE,mp_cnt);}catch{"
-             "mp_caught=Fs->except_ch=='MultCore';Fs->catch_except=TRUE;}");
-    test.cmd(R"("MP boot %s %d %d %d %d %d %d\n","ready",mp_cnt,)"
-             "Bt(&sys_run_level,RLf_MP),Gs->num,!!Gs->tss,mp_caught,Bt(&boot_mp_lock,0);");
+    if (!reference)
+      test.cmd("_extern SYS_MP_CNT_LOCK I64 mp_cnt_lock;");
+    test.cmd("I64 mb_r=Bt(&sys_run_level,RLf_MP),mb_c=Gs->num,mb_t=!!Gs->tss;");
+    test.cmd("I64 mb_e=0;");
+    test.cmd("try{MPInt(I_WAKE,mp_cnt);}catch{"
+             "mb_e=Fs->except_ch=='MultCore';Fs->catch_except=TRUE;}");
+    test.cmd(R"("MP boot %s %d %d %d %d %d\n","ready",mp_cnt,mb_r,mb_c,mb_t,mb_e;)");
     const auto expected=std::string("MP boot ready ")+(no_mp || one_cpu?"1":"4")+
-                        (no_mp?" 0 0 1 0 0":" 1 0 1 1 1");
+                        (no_mp?" 0 0 1 0":" 1 0 1 1");
     test.wait_text(expected);
-    std::cout<<expected<<'\n';
+    test.cmd(R"("AP lock %s %d\n","ready",Bt(&mp_cnt_lock,0);)");
+    const char *lock=no_mp?"AP lock ready 0":"AP lock ready 1";
+    test.wait_text(lock);
+    std::cout<<expected<<'\n'<<lock<<'\n';
     vm.Quit();
     return 0;
   } catch (const std::exception &error) {
