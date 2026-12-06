@@ -5023,7 +5023,9 @@ of the unbucketed list followed by larger buckets.
 `Kernel/Mem/HeapCtrl.cpp` follows `HeapCtrlInit` and `HeapCtrlDel` in
 `Kernel/Mem/HeapCtrl.HC`. Initialization preserves unrelated fields in
 a supplied header. The HolyC entry uses a zeroed allocation when the
-header is omitted.
+header is omitted. A nil heap pool stays nil in the header. Task-owned
+page allocations and frees then use `sys_code_bp`, as when
+`Adam/Opt/Utils/HeapLog.HC` passes a nil `sys_data_bp`.
 
 ## Adam CPU report and server loop
 

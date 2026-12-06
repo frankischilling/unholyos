@@ -16,6 +16,7 @@ TimerProfilerProbe
 KernelMiscProbe
 MemPhysicalProbe
 PagePoolProbe
+DefaultHeapPoolProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

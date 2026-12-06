@@ -78,6 +78,8 @@ static CMemBlk *MemPagAlloc(size_t pags, CBlkPool *bp, bool align_end)
 {
   if (!pags || pags > UINT32_MAX - MEM_EXTRA_HASH2_PAGS)
     return nullptr;
+  if (!bp)
+    bp=SYS_CODE_BP;
   CMemLock lock(bp->locked_flags);
   auto *blk = MemPagTake(bp, pags, align_end ? PAGE_4K_MASK : 0);
   if (!blk && align_end)
@@ -89,7 +91,7 @@ static CMemBlk *MemPagAlloc(size_t pags, CBlkPool *bp, bool align_end)
 
 extern "C" CMemBlk *MemPagAllocCpp(int64_t pags,CBlkPool *bp)
 {
-  return MemPagAlloc(pags,bp?bp:SYS_CODE_BP,false);
+  return MemPagAlloc(pags,bp,false);
 }
 
 extern "C" void MemPagFree(CMemBlk *blk,CBlkPool *bp)
