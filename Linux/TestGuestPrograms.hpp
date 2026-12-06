@@ -624,8 +624,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const auto text=visible(cells);
       const auto sidebar=text.find("Sprite SideBar");
       return sidebar!=std::string::npos && sidebar>=81 &&
-             text.substr((sidebar/81-1)*81,80).find("SideBar")!=std::string::npos;
-    },"The sidebar title does not display the running command");
+             text.substr((sidebar/81-1)*81,80).find("SpriteSid")!=std::string::npos;
+    },"The sidebar title is missing the running command prefix");
     choose("Select/Unselect All");
     choose("+] Sprite Main Menu");
     wait_text("Sprite edit direct 1 2 1");
