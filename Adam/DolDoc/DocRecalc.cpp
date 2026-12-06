@@ -407,14 +407,16 @@ static void DocPruneEmptyText(CDoc &doc, CDocEntryBase &entry,
 struct CDocLayoutPrefix
 {
   CDocEntryBase *entry;
+  int64_t entries;
   int32_t x,y,page_line;
 };
 
 [[gnu::noinline]] static CDocLayoutPrefix DocRecalcOrdinary(
     CDoc &doc, CDocSettings &settings, bool same_win,
-    int64_t y_plot_top, int64_t y_plot_bottom)
+    int64_t y_plot_top, int64_t partial_bottom)
 {
-  const bool full_refresh = !y_plot_top;
+  const bool full_refresh = partial_bottom < 0;
+  int64_t entries=0;
   auto *entry = doc.head.next;
   auto *cursor = doc.cur_entry;
   int32_t x = 0, y = 0, page_line = 0;
@@ -425,8 +427,8 @@ struct CDocLayoutPrefix
   const uint32_t shift = ((uint32_t(settings.shifted_x) & 31) << 16) |
                         ((uint32_t(settings.shifted_y) & 31) << 21);
   while (entry != &doc.head && entry != cursor) {
-    // The general loop handles the first visible entry and the partial stopping entry.
-    if (!full_refresh && (y >= y_plot_top || entry->y > y_plot_bottom))
+    // Leave drawing and the partial stopping entry to the general loop.
+    if (y >= y_plot_top || (!full_refresh && entry->y > partial_bottom))
       break;
     auto *next = entry->next;
     const bool line = entry->Type() == DOCT_NEW_LINE && !entry->de_flags;
@@ -469,6 +471,7 @@ struct CDocLayoutPrefix
     } else
       x += len;
     if (full_refresh) {
+      ++entries;
       entry->max_col = len;
       if (x > doc.max_x)
         doc.max_x = x;
@@ -480,7 +483,7 @@ struct CDocLayoutPrefix
     doc.min_y=0;
     doc.max_y=y;
   }
-  return {entry,x,y,page_line};
+  return {entry,entries,x,y,page_line};
 }
 
 bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
@@ -583,18 +586,22 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   constexpr auto layout_flags = DOCEF_WORD_WRAP | DOCEF_HIGHLIGHT;
   constexpr auto skip_flags = DOCEF_SKIP | DOCEF_FILTER_SKIP;
   auto *entry = head.next;
-  const auto offscreen_top = full_refresh || y_plot_bottom < y_plot_top ? 0 : y_plot_top;
-  if (!(doc.flags & layout_flags) && (recalc_flags == RECALCt_NORMAL ||
-                                     offscreen_top > 0)) {
-    const auto prefix=DocRecalcOrdinary(doc,settings,same_win,offscreen_top,
-                                       y_plot_bottom);
+  const bool offscreen = screen && !find_cursor && y_plot_top > 0 &&
+                         y_plot_bottom >= y_plot_top;
+  if (!(doc.flags & layout_flags) && (recalc_flags == RECALCt_NORMAL || offscreen)) {
+    const auto prefix=DocRecalcOrdinary(doc,settings,same_win,
+                                       offscreen ? y_plot_top : INT64_MAX,
+                                       full_refresh ? -1 : y_plot_bottom);
     entry=prefix.entry;
+    num_entries=prefix.entries;
     x=prefix.x;
     y=prefix.y;
     page_line=prefix.page_line;
   }
   for (; entry != &head;) {
     if (entry->de_flags & skip_flags) {
+      if (!num_entries)
+        ++num_entries;
       if (doc.cur_entry == entry) {
         doc.cur_entry = entry->next;
         doc.cur_col = doc.cur_entry->min_col;
@@ -611,6 +618,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       continue;
     }
     if (entry->Type() == DOCT_CURSOR) {
+      ++num_entries;
       if (full_refresh) {
         if (x < doc.min_x)
           doc.min_x = x;
@@ -1037,9 +1045,6 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
                     (clear_entry->de_flags & DOCEF_HOLD) != 0);
       return DocRecalc(doc, recalc_flags);
     }
-    if (screen && num_entries - doc.max_entries > 1024 &&
-        DocDelToNum(doc, num_entries - doc.max_entries))
-      return DocRecalc(doc, recalc_flags);
     if (doc.min_x > doc.max_x)
       doc.min_x = doc.max_x = 0;
     if (doc.min_y > doc.max_y)
@@ -1111,6 +1116,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       range(task->vert_scroll, doc.min_y, doc.max_y - task->win_height + 1,
             doc.top_line_num);
     }
+  }
+  if (full_refresh) {
+    const auto excess = int64_t(uint64_t(num_entries) - uint64_t(doc.max_entries));
+    if (excess > 1024 && DocDelToNum(doc, excess))
+      return DocRecalc(doc, recalc_flags);
   }
   return true;
 }
