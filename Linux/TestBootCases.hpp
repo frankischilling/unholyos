@@ -22,6 +22,7 @@
 #include "TestSliderDemo.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
+#include "TestPoleZeros.hpp"
 
 static void VerifyGridDemo(CCharacterGraphicsTest &test)
 {
@@ -423,6 +424,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--cartesian")
       VerifyHostModuleMedia(media,"Demo/Graphics/Cartesian.HC","Cartesian.HC",
                             "Demo/Graphics");
+    if (mode == "--pole-zeros")
+      VerifyHostModuleMedia(media,"Demo/Graphics/PoleZeros.HC","PoleZeros.HC",
+                            "Demo/Graphics");
     if (mode == "--drive-reports")
       for (const auto *name:{"BlkDevRep.HC","UnusedSpaceRep.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Dsk")/name,name,"Demo/Dsk");
@@ -580,7 +584,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--wallpaper-fish") ||
         mode.starts_with("--wallpaper-ctrl") ||
         mode.starts_with("--slider-demo") ||
-        mode.starts_with("--cartesian") ||
+        mode.starts_with("--cartesian") || mode.starts_with("--pole-zeros") ||
         mode.starts_with("--drive-reports") ||
         mode.starts_with("--transform-demo") ||
         mode.starts_with("--shadow-demo") || mode.starts_with("--char-animation") ||
@@ -626,6 +630,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifySliderDemo(test);
       else if (mode.starts_with("--cartesian"))
         VerifyCartesian(test);
+      else if (mode.starts_with("--pole-zeros"))
+        VerifyPoleZeros(test);
       else if (mode.starts_with("--drive-reports"))
         VerifyDriveReports(test);
       else if (mode.starts_with("--transform-demo"))
