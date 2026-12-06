@@ -198,8 +198,18 @@ separate DVD copy with the `GetBaseUnit` probe immediate at image offset
 `Kernel/KMain.HC` calls `BlkDevsInitAll` before `KbdMsInit`.
 UnholyOS initializes the input queues and keyboard when the prompt
 opens so that input works during boot.
-The per-port diagnostic lines in `Kernel/BlkDev/DskATAId.HC::BootDVDProbeAll`
-and `BootDVDProbe` still need translation.
+
+`Kernel/BlkDev/DskATAId.HC::BootDVDProbeAll` prints the PCI device and
+probed ports. `BootDVDProbe` reports ATAPI startup and the result of each
+attempt until it finds the kernel's compile timestamp. The host bootstrap
+still stamps its kernels with a fixed date in `Kernel/KStart16.asm`.
+Different builds at the same sector and byte offset can match the same
+search.
+
+The PC master, PC slave and Q35 boot cases check the ordered probe lines
+observed on the unmodified TempleOS DVD in QEMU 8.2.2. A debugger run
+changed the running kernel's timestamp by one tick in each guest. Both
+read the boot sector twice, reported `Read Read Nope` and rejected it.
 
 ## Compatibility limits
 

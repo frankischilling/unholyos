@@ -5,27 +5,34 @@ extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor
 
 bool BootDVDProbe(const CBlkDev &bd)
 {
-  if (ATAProbe(bd) != BDT_ATAPI || !ATAPIStartStop(bd, true))
-    return false;
-
-  uint8_t sector[DVD_BLK_SIZE];
-  size_t offset = (SYS_BOOT_SRC >> 16) * BLK_SIZE;
-  if (offset >= DVD_BLK_SIZE)
-    return false;
-  uintptr_t image = reinterpret_cast<uintptr_t>(SYS_KERNEL) - BIN_HEADER_SIZE;
-  size_t date_offset = reinterpret_cast<uintptr_t>(SYS_COMPILE_TIME) - image;
-  uint64_t expected;
-  MemCpy(&expected, SYS_COMPILE_TIME, sizeof(expected));
-  for (unsigned retry = 0; retry < 2; retry++) {
-    if (!ATAPIReadBlks2(bd, sector, SYS_BOOT_BLK, 1))
-      continue;
-    uint32_t signature;
-    uint64_t compile_time;
-    MemCpy(&signature, sector + offset + 4, sizeof(signature));
-    MemCpy(&compile_time, sector + offset + date_offset, sizeof(compile_time));
-    if (signature == BIN_SIGNATURE_VAL && compile_time == expected)
-      return true;
+  const uint64_t ports[]={bd.base0,bd.base1,bd.unit};
+  PrintCpp("Port: %04X,%04X Unit: %02X  ",3,ports);
+  if (ATAProbe(bd)==BDT_ATAPI) {
+    PutS(" ATAPI");
+    if (ATAPIStartStop(bd,true)) {
+      PutS(" Started");
+      uint8_t sector[DVD_BLK_SIZE];
+      size_t offset=(SYS_BOOT_SRC>>16)*BLK_SIZE;
+      uintptr_t image=reinterpret_cast<uintptr_t>(SYS_KERNEL)-BIN_HEADER_SIZE;
+      size_t date_offset=reinterpret_cast<uintptr_t>(SYS_COMPILE_TIME)-image;
+      uint64_t expected;
+      __builtin_memcpy(&expected,SYS_COMPILE_TIME,sizeof(expected));
+      if (offset<DVD_BLK_SIZE)
+        for (unsigned retry=0;retry<2;retry++) {
+          if (ATAPIReadBlks2(bd,sector,SYS_BOOT_BLK,1)) {
+            uint64_t compile_time;
+            __builtin_memcpy(&compile_time,sector+offset+date_offset,sizeof(compile_time));
+            if (compile_time==expected) {
+              PutS(" Found\n");
+              return true;
+            }
+            PutS(" Read");
+          } else
+            PutS(" NoRead");
+        }
+    }
   }
+  PutS(" Nope\n");
   return false;
 }
 
@@ -47,6 +54,8 @@ bool BootDVDProbeAll(CBlkDev &bd)
       if (pci < 0)
         break;
       uint8_t bus = pci >> 16, device = pci >> 8, function = pci;
+      const uint64_t address[]={subclass,bus,device,function};
+      PrintCpp("Subcode:0x%X Bus:0x%X Dev:0x%X Fun:0x%X\n",4,address);
       constexpr uint8_t bars[]{0x10, 0x18};
       for (uint8_t reg : bars) {
         uint32_t cmd = PCIReadU32(bus, device, function, reg);
