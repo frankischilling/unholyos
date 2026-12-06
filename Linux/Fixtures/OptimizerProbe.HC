@@ -10,11 +10,30 @@ I64 OptimizerDivFour(I64 n) {return n/4;}
 I64 OptimizerDivTwo(I64 n) {return n/2;}
 I64 OptimizerDivHigh(I64 n) {return n/0x8000000000000000(I64);}
 U64 OptimizerDivUHigh(U64 n) {return n/0x8000000000000000;}
+U64 OptimizerRemEight(U64 n) {return n%8;}
+U64 OptimizerRemWord(U64 n) {return n%0x100000000;}
+U64 OptimizerRemHigh(U64 n) {return n%0x8000000000000000;}
+I64 OptimizerRemSigned(I64 n) {return n%8;}
+
+Bool OptimizerHasAnd(U8 *rip)
+{
+  I64 i;
+  U8 buf[256],*prev;
+  for (i=0;i<20;i++) {
+    prev=rip;
+    Ui(buf,&rip,64,,TRUE);
+    if (StrMatch("AND",buf))
+      return TRUE;
+    if (prev==rip || StrMatch("RET",buf))
+      break;
+  }
+  return FALSE;
+}
 
 U0 OptimizerProbe()
 {
   I64 res=0,n=-17,value,values[3];
-  I64 d4,d2,high,denominator=4;
+  I64 d4,d2,high,denominator=4,mask=0;
   U64 u=0x8000000000000000;
   I8 narrow=127;
   I64 *p=values;
@@ -54,6 +73,16 @@ U0 OptimizerProbe()
     res|=1024;
   else
     "Optimizer power division %d %d %d %d\n",d4,d2,high,optimizer_trace;
+  if (OptimizerHasAnd(&OptimizerRemEight)) mask|=1;
+  if (OptimizerHasAnd(&OptimizerRemWord)) mask|=2;
+  if (OptimizerHasAnd(&OptimizerRemHigh)) mask|=4;
+  if (mask==7 && OptimizerRemEight(u+7)==7 &&
+      OptimizerRemWord(0xFEDCBA9876543210)==0x76543210 &&
+      OptimizerRemHigh(0xFFFFFFFFFFFFFFFF)==0x7FFFFFFFFFFFFFFF &&
+      OptimizerRemSigned(n)==-1 && !OptimizerHasAnd(&OptimizerRemSigned))
+    res|=2048;
+  else
+    "Optimizer remainder masks %d\n",mask;
   "Optimizer probe %03X\n",res;
 }
 

@@ -206,6 +206,12 @@ void ControlProbe()
   auto signed_divide=p.Add(IC_DIV,RT_I64,dyn,eight,0,true);
   auto divide_one=p.Add(IC_DIV,RT_I64,dyn,one,0,true);
   auto divide_other=p.Add(IC_DIV,RT_I64,dyn,p.Int(3),0,true);
+  auto udyn=p.Add(IC_CALL,RT_U64,NO_IC,0,0,true);
+  auto remainder=p.Add(IC_MOD,RT_U64,udyn,eight,0,true);
+  auto remainder_wide=p.Add(IC_MOD,RT_U64,udyn,p.Int(uint64_t{1}<<63,RT_U64),0,true);
+  auto remainder_one=p.Add(IC_MOD,RT_U64,udyn,one,0,true);
+  auto remainder_signed=p.Add(IC_MOD,RT_I64,dyn,eight,0,true);
+  auto remainder_other=p.Add(IC_MOD,RT_U64,udyn,p.Int(3),0,true);
   auto effect=p.Add(IC_MUL,RT_I64,dyn,zero,0,true);
   auto eager=p.Add(IC_AND_AND,RT_I64,zero,dyn,0,true);
   auto c1=p.Add(IC_LESS,RT_I64,one,two);
@@ -228,6 +234,15 @@ void ControlProbe()
         p.code[divide_one].left==dyn && p.code[divide_one].right==NO_IC &&
         p.code[divide_other].code==IC_DIV,
         "division by one keeps the operand and other divisors keep division");
+  Check(p.code[remainder].code==IC_AND && p.code[remainder].left==udyn &&
+        p.code[remainder].right==NO_IC && p.code[remainder].data==7 &&
+        p.code[eight].data==8,"unsigned remainder keeps its own mask");
+  Check(p.code[remainder_wide].code==IC_AND &&
+        p.code[remainder_wide].data==INT64_MAX &&
+        p.code[remainder_one].code==IC_AND && p.code[remainder_one].data==0,
+        "unsigned remainder mask supports both ends of the range");
+  Check(p.code[remainder_signed].code==IC_MOD &&
+        p.code[remainder_other].code==IC_MOD,"other remainder instructions");
   Check(p.code[effect].code==IC_MUL && p.code[eager].code==IC_AND_AND &&
         p.code[dyn].code==IC_CALL && p.code[store].code==IC_ASSIGN,
         "effectful operands and stores retained");

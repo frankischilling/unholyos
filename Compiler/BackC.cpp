@@ -780,6 +780,19 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     out.AddSub(op==IC_ADD_CONST,node.data);
     return true;
   }
+  if (op == IC_AND && node.right == NO_IC) {
+    if (node.data<=INT32_MAX) {
+      out.Instruction(ICBinaryRhs(op,{COptRhsKind::Imm32,int32_t(node.data),0}));
+    } else {
+      bool wide=node.data>UINT32_MAX;
+      if (wide)
+        out.Bytes(0x48);
+      out.Bytes(0xB9); // MOV ECX,imm32 or MOV RCX,imm64
+      out.Immediate(node.data,wide?8:4);
+      out.Bytes(0x48,0x23,0xC1); // AND RAX,RCX
+    }
+    return true;
+  }
   if (op == IC_SHL_CONST || op == IC_SHR_CONST) {
     bool uns=IsUnsigned(left) || IsUnsigned(code[node.right].type);
     uint8_t modrm=op==IC_SHL_CONST?0xE0:uns?0xE8:0xF8;

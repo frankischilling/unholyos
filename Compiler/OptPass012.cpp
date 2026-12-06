@@ -342,6 +342,15 @@ static void OptStrength(CIntermediateCode &node,const CIntermediateCode *code)
         }
       }
       break;
+    case IC_MOD:
+      if (IsUnsigned(node.type) && n && !(n&(n-1))) {
+        node.code=IC_AND;
+        // The mask belongs to this operation. Other expressions can use
+        // the original literal.
+        node.right=NO_IC;
+        node.data=n-1;
+      }
+      break;
     default: break;
   }
 }
