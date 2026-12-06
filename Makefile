@@ -176,7 +176,6 @@ FAT_CLUSTER_PROBES := $(addprefix Linux/Fixtures/,Fat32ClusterProbe.HC Fat32Touc
 FAT_CLUSTER_TEST_ISO := $(BUILD)/fat32-cluster-test.iso
 DISK_CHECK_PROBE := Linux/Fixtures/DskChkProbe.HC
 DISK_CHECK_TEST_ISO := $(BUILD)/disk-check-test.iso
-DSK_CHK_SOURCE_ISO := $(BUILD)/disk-check-source-test.iso
 DISK_CACHE_PROBE := Linux/Fixtures/DiskCacheProbe.HC
 DISK_CACHE_TEST_ISO := $(BUILD)/disk-cache-test.iso
 FAT_SECTOR_CACHE_PROBE := $(addprefix Linux/Fixtures/,FatSectorCacheProbe.HC FatSectorCacheNativeProbe.HC)

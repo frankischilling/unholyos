@@ -1,3 +1,5 @@
+DSK_PRT_SOURCE_ISO := $(BUILD)/dsk-prt-source-test.iso
+DSK_CHK_SOURCE_ISO := $(BUILD)/disk-check-source-test.iso
 BOOT_TEST_MEDIA := $(foreach target,$(filter %_ISO,$(.VARIABLES)),$($(target)))
 BOOT_PROBE_LISTS := $(addprefix Linux/Fixtures/,ProbeFiles.LST ProbeModules.LST ProbeRaster.LST ProbeClasses.LST ProbeAOT.LST ProbeStorage.LST ProbeRecords.LST ProbeFunctions.LST ProbeAsm.LST ProbeGroups.LST)
 BOOT_PROBE_FILES := $(addprefix Linux/Fixtures/,StreamErrorSetup.HC AggregateFillProbe.HC)
