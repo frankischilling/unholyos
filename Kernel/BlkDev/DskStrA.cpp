@@ -64,7 +64,7 @@ bool FilesFindMatch(const char *name, const char *mask, uint64_t flags)
     if (mask == end)
       break;
     bool exclude = *mask == '!';
-    if (WildMatch(path_mask ? name : basename, mask + exclude, ';')) {
+    if (WildMatch(path_mask ? name : basename, mask + exclude, end)) {
       if (exclude)
         return false;
       found = true;

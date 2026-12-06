@@ -49,7 +49,7 @@ extern "C" char *StrLastOccCpp(char *src, const uint8_t *marker);
 extern "C" char *StrLastRemCpp(char *src, const uint8_t *marker, char *dst);
 extern "C" const char *StrFindCpp(const char *needle, const char *haystack,
                                   int64_t flags);
-bool WildMatch(const char *test_str,const char *wild_str,char delimiter);
+bool WildMatch(const char *test_str,const char *wild_str,const char *end);
 extern "C" char *Tabs2SpacesCpp(const char *src);
 extern "C" char *ScaleIndentCpp(const char *src, uint64_t indent_scale_factor);
 extern "C" char *MStrUtilCpp(const char *src, int64_t flags,
