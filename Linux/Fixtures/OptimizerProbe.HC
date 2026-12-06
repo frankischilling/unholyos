@@ -6,9 +6,15 @@ I64 OptimizerMark(I64 n)
   return n;
 }
 
+I64 OptimizerDivFour(I64 n) {return n/4;}
+I64 OptimizerDivTwo(I64 n) {return n/2;}
+I64 OptimizerDivHigh(I64 n) {return n/0x8000000000000000(I64);}
+U64 OptimizerDivUHigh(U64 n) {return n/0x8000000000000000;}
+
 U0 OptimizerProbe()
 {
   I64 res=0,n=-17,value,values[3];
+  I64 d4,d2,high,denominator=4;
   U64 u=0x8000000000000000;
   I8 narrow=127;
   I64 *p=values;
@@ -38,6 +44,16 @@ U0 OptimizerProbe()
   if (*(p+(1+1))==6 && p[2*0]==4 && narrow+2==129) res|=256;
   if (0 && (1/0)) res=0;
   if (1 || (1/0)) res|=512;
+  optimizer_trace=0;
+  d4=OptimizerDivFour(OptimizerMark(n));
+  d2=OptimizerDivTwo(n);
+  high=OptimizerDivHigh(n);
+  if (d4==-5 && d2==-9 && high==-1 && optimizer_trace==-17 &&
+      OptimizerDivFour(17)==4 && OptimizerDivFour(-16)==-4 &&
+      OptimizerDivUHigh(u)==1 && n/denominator==-4 && n%4==-1)
+    res|=1024;
+  else
+    "Optimizer power division %d %d %d %d\n",d4,d2,high,optimizer_trace;
   "Optimizer probe %03X\n",res;
 }
 

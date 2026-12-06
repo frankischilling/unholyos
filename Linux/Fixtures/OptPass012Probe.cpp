@@ -204,6 +204,8 @@ void ControlProbe()
   auto shift=p.Add(IC_SHR,RT_I64,dyn,two,0,true);
   auto divide=p.Add(IC_DIV,RT_U64,dyn,u,0,true);
   auto signed_divide=p.Add(IC_DIV,RT_I64,dyn,eight,0,true);
+  auto divide_one=p.Add(IC_DIV,RT_I64,dyn,one,0,true);
+  auto divide_other=p.Add(IC_DIV,RT_I64,dyn,p.Int(3),0,true);
   auto effect=p.Add(IC_MUL,RT_I64,dyn,zero,0,true);
   auto eager=p.Add(IC_AND_AND,RT_I64,zero,dyn,0,true);
   auto c1=p.Add(IC_LESS,RT_I64,one,two);
@@ -219,7 +221,13 @@ void ControlProbe()
   Check(p.code[shift].code==IC_SHR_CONST && p.code[shift].data==2,
         "constant shift");
   Check(p.code[divide].code==IC_SHR_CONST && p.code[divide].data==3 &&
-        p.code[signed_divide].code==IC_DIV,"only unsigned division strength reduction");
+        p.code[signed_divide].code==IC_SHR_CONST &&
+        p.code[signed_divide].data==3 && p.code[signed_divide].left==dyn,
+        "signed and unsigned division by powers of two");
+  Check(p.code[divide_one].code==IC_HOLYC_TYPECAST &&
+        p.code[divide_one].left==dyn && p.code[divide_one].right==NO_IC &&
+        p.code[divide_other].code==IC_DIV,
+        "division by one keeps the operand and other divisors keep division");
   Check(p.code[effect].code==IC_MUL && p.code[eager].code==IC_AND_AND &&
         p.code[dyn].code==IC_CALL && p.code[store].code==IC_ASSIGN,
         "effectful operands and stores retained");
