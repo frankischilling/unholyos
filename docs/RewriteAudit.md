@@ -110,9 +110,9 @@ part of the full rewrite.
 - Original `Adam/TaskRep.HC` traverses live CPU and task records with
   the native allocator's counters. The shared probe checks recursive
   task ordering, rendered report contents, interrupt restoration and
-  child cleanup. CPU enumeration currently covers the initialized boot
-  CPU. The original report's Kill command now executes through the
-  public task API. Graphical link activation remains pending.
+  child cleanup. The distribution test checks the processor headings
+  with one and four vCPUs and clicks the report's Kill macro to delete a
+  sleeping child.
 - `Adam/DevInfo.cpp` restores the three public device reports. The
   standard DVD includes the pinned PCI database, and the memory reports
   read the kernel's live boot and page-table records.
