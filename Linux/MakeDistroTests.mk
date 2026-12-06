@@ -26,3 +26,25 @@ test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --distro-hd-boot "$(QEMU)" $(HDD_IMAGE) $(BUILD)/distro-hd-boot
 
 test: test-distro-boot
+
+RAM_BOOT_TEST_ISO := $(BUILD)/ram-boot-test.iso
+RAM_BOOT_TEST_KERNEL := $(BUILD)/Linux/KernelRAMTest.BIN.C
+
+$(BUILD)/Linux/KernelRAMTest.elf: $(subst $(BUILD)/Kernel/KStart16.asm.o,$(BUILD)/Kernel/KStart16Text.asm.o,$(TEST_ASM_OBJ)) \
+		$(TEST_CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS) $(BIN_TOOL) Linux/MakeDistroTests.mk
+	$(LINK_KERNEL)
+
+$(RAM_BOOT_TEST_KERNEL): $(BUILD)/Linux/KernelRAMTest.elf
+	$(OBJCOPY) -O binary $< $@
+
+$(RAM_BOOT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(COMPILER_MODULE) $(COMPILER_RESOURCE) \
+		$(STARTUP_DOC) $(RAM_BOOT_TEST_KERNEL) Linux/MakeDistroTests.mk
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) \
+		--dir Home --file-at WarmKernel.BIN.C $(RAM_BOOT_TEST_KERNEL)
+
+.PHONY: test-boot-ram
+test-boot-ram: $(RAM_BOOT_TEST_ISO) $(HDD_TEST_IMAGE) $(BOOT_TEST)
+	$(BOOT_TEST) --boot-ram-dvd "$(QEMU)" $(RAM_BOOT_TEST_ISO) $(BUILD)/boot-ram-dvd
+	$(BOOT_TEST) --boot-ram-hd "$(QEMU)" $(HDD_TEST_IMAGE) $(BUILD)/boot-ram-hd
+
+test: test-boot-ram

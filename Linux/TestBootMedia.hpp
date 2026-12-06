@@ -164,6 +164,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
 constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCpp"};
 constexpr std::string_view compiler_public_names[]{
+    "_HI_CALL", "_HI_MEMCPY", "BootRAM",
     "Cmp", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",

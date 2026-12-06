@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 constexpr size_t STR_LEN = 144;
-constexpr uint32_t RLF_VGA = 1 << 1;
+constexpr uint32_t RLF_16BIT = 1 << 0, RLF_VGA = 1 << 1;
 constexpr uint32_t RLF_FULL_HEAPS = 1 << 7;
 constexpr uint32_t RLF_INTERRUPTS = 1 << 9;
 constexpr uint32_t RLF_MP = 1 << 11;
@@ -266,7 +266,7 @@ static_assert(sizeof(CBinFile) == BIN_HEADER_SIZE &&
               offsetof(CBinFile, org) == 8 &&
               offsetof(CBinFile, patch_table_offset) == 16 &&
               offsetof(CBinFile, file_size) == 24);
-constexpr unsigned BOOT_SRC_HARDDRV = 3, BOOT_SRC_DVD = 4;
+constexpr unsigned BOOT_SRC_RAM = 2, BOOT_SRC_HARDDRV = 3, BOOT_SRC_DVD = 4;
 constexpr uint32_t BDT_NULL = 0, BDT_RAM = 1, BDT_ATA = 2,
                    BDT_ISO_FILE_READ = 3, BDT_ISO_FILE_WRITE = 4, BDT_ATAPI = 5;
 constexpr uint16_t FSt_REDSEA = 1, FSt_FAT32 = 2, FSt_ISO9660 = 3,

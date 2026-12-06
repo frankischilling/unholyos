@@ -1680,6 +1680,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"GetMsg", I64, FF_RET1, {{"_arg1", I64Ptr, true}, {"_arg2", I64Ptr, true}, {"mask", I64, true, ~uint64_t{1}}, {"task", TaskPtr, true}}},
       {"Yield", U0, FF_RET1, {}, "_YIELD"},
       {"Reboot", U0, FF_RET1, {}},
+      {"BootRAM", U0, FF_RET1, {{"filename", U8Ptr, true}}},
       {"Spawn",
        TaskPtr,
        FF_RET1,

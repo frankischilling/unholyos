@@ -1,4 +1,5 @@
 #include "../KernelB.hpp"
+#include "../KStart16.hpp"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor);
@@ -12,17 +13,14 @@ bool BootDVDProbe(const CBlkDev &bd)
     if (ATAPIStartStop(bd,true)) {
       PutS(" Started");
       uint8_t sector[DVD_BLK_SIZE];
-      size_t offset=(SYS_BOOT_SRC>>16)*BLK_SIZE;
-      uintptr_t image=reinterpret_cast<uintptr_t>(SYS_KERNEL)-BIN_HEADER_SIZE;
-      size_t date_offset=reinterpret_cast<uintptr_t>(SYS_COMPILE_TIME)-image;
-      uint64_t expected;
-      __builtin_memcpy(&expected,SYS_COMPILE_TIME,sizeof(expected));
-      if (offset<DVD_BLK_SIZE)
+      unsigned shift=SYS_RAM_BOOT.dvd_src>>16;
+      if (shift<DVD_BLK_SIZE/BLK_SIZE)
         for (unsigned retry=0;retry<2;retry++) {
-          if (ATAPIReadBlks2(bd,sector,SYS_BOOT_BLK,1)) {
+          if (ATAPIReadBlks2(bd,sector,SYS_RAM_BOOT.dvd_blk,1)) {
             uint64_t compile_time;
-            __builtin_memcpy(&compile_time,sector+offset+date_offset,sizeof(compile_time));
-            if (compile_time==expected) {
+            __builtin_memcpy(&compile_time,sector+shift*BLK_SIZE+offsetof(CKernel,compile_time),
+                             sizeof(compile_time));
+            if (compile_time==SYS_RAM_BOOT.dvd_compile_time) {
               PutS(" Found\n");
               return true;
             }

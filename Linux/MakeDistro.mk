@@ -6,6 +6,8 @@ DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC)
 		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD
 DISTRO_MEDIA += Adam/DevInfo.HC
 DISTRO_ARGS += --file-at Adam/DevInfo.HC "$(ADAM_STARTUP_ROOT)Adam/DevInfo.HC"
+DISTRO_MEDIA += Demo/OnceDemo.HC
+DISTRO_ARGS += --file-at Demo/OnceDemo.HC Demo/OnceDemo.HC
 HEAP_LOG_HC := Adam/Opt/Utils/HeapLog.HC
 MEM_REP_HC := Adam/Opt/Utils/MemRep.HC
 DISTRO_MEDIA += $(HEAP_LOG_HC) $(MEM_REP_HC) Doc/HeapDbg.DD

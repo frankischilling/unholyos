@@ -132,3 +132,29 @@ cold-booted from it under the same QEMU configuration. Both guests
 reached `D:/Home>` and ran `HDBootProbe.HC`. The filesystem record
 reported `IDE VOLUME 1 800 20422` on RedSea. The BIOS handoff, ATA ports,
 and installer DVD identity matched the FAT32 runs above.
+
+## RAM boot
+
+`BootRAM` follows Terry A. Davis's `Adam/Opt/Boot/BootRAM.HC`. It
+defaults to `::/Kernel.BIN.C` on an installed drive. On the native DVD,
+pass `"::/0000Boot/0000Kernel.BIN.C"` explicitly. The command preserves
+the BIOS memory map, GDT and current display mode, halts secondary CPUs
+and copies the kernel into low memory from code running above 1 MiB.
+It enters 32-bit startup without a hardware reset.
+
+`make -j8 test-boot-ram` builds `build/ram-boot-test.iso` and
+`build/hard-drive-test.img`. The runner uses QEMU 8.2.2 with
+`-machine pc -cpu qemu64 -smp 1` or `-smp 4`, `-m 512 -no-reboot`,
+IDE media, and QMP and serial capture. The DVD returns to `T:/Home>`
+after both a reboot into the same image and a reboot into a kernel with
+a different 32-bit entry address. The ATA run starts unmodified
+`Demo/OnceDemo.HC` from the pinned TempleOS tree, accepts its reboot
+prompt, and runs the queued commands in the first terminal at `D:/Home>`.
+Both guests report RAM boot source 2, block 0, and the expected CPU count.
+
+Run the stock DVD comparison with
+`build/Linux/TestBoot --boot-ram-reference qemu-system-x86_64 TOS_Distro.ISO build/boot-ram-reference`.
+The stock guest reports the same boot source and block with one and
+four vCPUs. That comparison stops at the handoff. The native command
+requires a kernel built with the RAM boot record described in
+[Source layout](SourceLayout.md).

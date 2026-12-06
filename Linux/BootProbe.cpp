@@ -1467,9 +1467,8 @@ void BootPreCompilerProbe()
                BootFifoCheck(kbd.scan_code_fifo, 0x1000) &&
                BootFifoCheck(ms_hard.fifo, 8) &&
                BootFifoCheck(ms_hard.fifo2, 0x1000));
-  SerialPutS((SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_HARDDRV?
-             "UnholyOS: hard-drive boot block ":"UnholyOS: DVD LBA ");
-  SerialPutHex(SYS_BOOT_BLK);
+  BootHexReport((SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_HARDDRV?
+                "hard-drive boot block ":"DVD LBA ",SYS_BOOT_BLK);
   BootHexField(", source ", SYS_BOOT_SRC & 0xFFFF);
   BootHexField(", shift ", SYS_BOOT_SRC >> 16);
   BootHexField(", E820 entries ", SYS_E820_COUNT);
