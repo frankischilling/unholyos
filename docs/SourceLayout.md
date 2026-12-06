@@ -969,8 +969,14 @@ and `CScrnCastGlbls` records in `Kernel/KernelA.hpp` follow
 `Kernel/KernelA.HH`. `Kernel/KUtils.asm` adapts the exported HolyC
 stack calls to the C++ ABI.
 
-`SleepUntilCpp` sets the idle bit and wake jiffy before yielding to the
-scheduler. `Adam/Gr/ScrnCast.cpp` follows the `SndShift` and `AUWrite`
+`Kernel/KMisc.cpp::SleepUntilCpp` sets the idle bit and wake jiffy before
+yielding, then restores the original idle bit. In `Kernel/KMisc.HC::SleepUntil`,
+this also restores an idle bit cleared by a message posted during the wait.
+`TimerProfilerProbe.HC` exercises that case. It checks that
+`Kernel/KDbg.HC::TaskCaller` reads the return address from the saved stack
+when the saved instruction pointer is the scheduler's `_RET` trampoline.
+
+`Adam/Gr/ScrnCast.cpp` follows the `SndShift` and `AUWrite`
 functions in `Adam/Gr/ScrnCast.HC`. The compiler exposes the packed
 sound types and the live `scrncast` global. The AU writer includes the
 queue sentinel and stores timestamps as raw CDate values, followed by
