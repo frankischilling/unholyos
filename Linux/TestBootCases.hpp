@@ -333,6 +333,45 @@ static void VerifyRing3Demo(CCharacterGraphicsTest &test)
   std::cout << "Ring3.HC completed two round trips and restored the GP handler\n";
 }
 
+static bool IsDistroBootMode(std::string_view mode)
+{
+  return mode == "--digital-logic" || mode == "--digital-logic-reference" ||
+      mode == "--raindrops" || mode == "--raindrops-reference" ||
+      mode == "--mass-spring" || mode == "--mass-spring-reference" ||
+      mode == "--gr-models" || mode == "--gr-models-reference" ||
+      mode == "--budget" || mode == "--budget-reference" ||
+      mode == "--psalmody" || mode == "--psalmody-reference" ||
+      mode == "--pan-text" || mode == "--pan-text-reference" ||
+      mode == "--text-foreground" || mode == "--text-foreground-reference" ||
+      mode == "--zoom-planes" || mode == "--zoom-planes-reference" ||
+      mode == "--palette-demo" || mode == "--palette-demo-reference" ||
+      mode == "--grid-demo" || mode == "--grid-demo-reference" ||
+      mode == "--lines-demo" || mode == "--lines-demo-reference" ||
+      mode == "--net-of-dots" || mode == "--net-of-dots-reference" ||
+      mode == "--shadow-demo" || mode == "--shadow-demo-reference" ||
+      mode == "--char-animation" || mode == "--char-animation-reference" ||
+      mode == "--font-editor" || mode == "--font-editor-reference" ||
+      mode == "--sprite-plot-3d" || mode == "--sprite-plot-3d-reference" ||
+      mode == "--rotate-tank" || mode == "--rotate-tank-reference" ||
+      mode == "--common-ancestor" || mode == "--common-ancestor-reference" ||
+      mode == "--speedline-demo" || mode == "--speedline-demo-reference" ||
+      mode == "--wait-cursor" || mode == "--wait-cursor-reference" ||
+      mode == "--pick-demo" || mode == "--pick-demo-reference" ||
+      mode == "--pick-3d" || mode == "--pick-3d-reference" ||
+      mode == "--light-table" || mode == "--light-table-reference" ||
+      mode == "--sprite-raw" || mode == "--sprite-raw-reference" ||
+      mode == "--low-pass-filter" || mode == "--low-pass-filter-reference" ||
+      mode == "--bounce" || mode == "--bounce-reference" ||
+      mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
+      mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
+      mode == "--distro-boot" || mode == "--distro-hd-boot" ||
+      mode == "--atapi-retry-read" || mode == "--atapi-retry-read-reference" ||
+      mode == "--distro-boot-reference" || mode.starts_with("--ring3-demo") ||
+      mode == "--home-default-tools" || mode == "--home-default-tools-reference" ||
+      mode == "--original-startup" || mode == "--original-startup-reference" ||
+      mode == "--original-startup-hd";
+}
+
 static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const fs::path &dir, bool hard_drive, bool reference,
                           std::string_view mode, const char *cpus="1")
