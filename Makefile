@@ -172,7 +172,7 @@ DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
 TASK_PROBES := Linux/Fixtures/TaskOutputProbe.HC Linux/Fixtures/TaskWaitProbe.HC
 CLUSTER_ENTRY_PROBE := Linux/Fixtures/ClusterEntryProbe.HC
 CLUSTER_ENTRY_TEST_ISO := $(BUILD)/cluster-entry-test.iso
-FAT_CLUSTER_PROBES := $(addprefix Linux/Fixtures/,Fat32ClusterProbe.HC Fat32TouchProbe.HC)
+FAT_CLUSTER_PROBES := $(addprefix Linux/Fixtures/,Fat32ClusterProbe.HC Fat32TouchProbe.HC Fat32InfoProbe.HC)
 FAT_CLUSTER_TEST_ISO := $(BUILD)/fat32-cluster-test.iso
 DISK_CHECK_PROBE := Linux/Fixtures/DskChkProbe.HC
 DISK_CHECK_TEST_ISO := $(BUILD)/disk-check-test.iso
@@ -557,7 +557,7 @@ test-kernel-cfg: $(BUILD)/Linux/TestKernelCfg
 
 test: test-kernel-cfg
 
-KCFG_BOOT_MEDIA := $(LOADER) $(ISO_TOOL) $(STARTUP_DOC) Linux/Fixtures/KernelCfgProbe.HC $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk $(BOOT_PROBE_LISTS) Linux/MakeBootMedia.mk
+KCFG_BOOT_MEDIA := $(LOADER) $(ISO_TOOL) $(STARTUP_DOC) Linux/Fixtures/KernelCfgProbe.HC $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk $(BOOT_PROBE_LISTS) $(BOOT_PROBE_FILES) Linux/MakeBootMedia.mk
 $(BUILD)/kernel-cfg-test.iso: $(TEST_KERNEL) $(KCFG_BOOT_MEDIA)
 $(BUILD)/kernel-cfg-ide-test.iso: $(BUILD)/Kernel/KernelCfgTest.BIN.C $(KCFG_BOOT_MEDIA)
 $(BUILD)/kernel-cfg-explicit-ide-test.iso: $(BUILD)/Kernel/KernelCfgExplicitTest.BIN.C $(KCFG_BOOT_MEDIA)

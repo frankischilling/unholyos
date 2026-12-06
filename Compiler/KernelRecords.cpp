@@ -1210,6 +1210,7 @@ static bool CmpDirData(CHashTable *table)
   auto *entry = CmpKernelClass(table, "CDirEntry", sizeof(CDirEntry));
   auto *context = CmpKernelClass(table, "CDirContext", sizeof(CDirContext));
   auto *drive = CmpKernelClass(table, "CDrv", sizeof(CDrv));
+  auto *fis = CmpKernelClass(table,"CFAT32FileInfoSect",sizeof(CFAT32FileInfoSect),false);
   auto *bd = CmpKernelClass(table, "CBlkDev", sizeof(CBlkDev));
   auto *file = CmpKernelClass(table, "CFile", sizeof(CFile));
   auto *glbls = CmpKernelClass(table, "CBlkDevGlbls", sizeof(CBlkDevGlbls));
@@ -1226,7 +1227,7 @@ static bool CmpDirData(CHashTable *table)
   if (!cache || !free_lst || !arc || !prt || !mbr || !ata_rep ||
       !pal16 || !pal32 || !iso_entry || !iso_desc)
     return false;
-  if (!entry || !context || !drive || !bd || !file || !glbls)
+  if (!entry || !context || !drive || !fis || !bd || !file || !glbls)
     return false;
   auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
@@ -1320,11 +1321,19 @@ static bool CmpDirData(CHashTable *table)
       {"fat32_local_time_offset", drive, FindType("CDate", table), offsetof(CDrv, fat32_local_time_offset)},
       {"owning_task", drive, FindType("CTask", table) + 1, offsetof(CDrv, owning_task)},
       {"bd", drive, bd + 1, offsetof(CDrv, bd)},
+      {"fis", drive, fis+1, offsetof(CDrv,fis)},
       {"fat_blk_dirty", drive, i64, offsetof(CDrv, fat_blk_dirty)},
       {"cur_fat_blk_num", drive, i64, offsetof(CDrv, cur_fat_blk_num)},
       {"cur_fat_blk", drive, FindType("U32", table) + 1, offsetof(CDrv, cur_fat_blk)},
       {"next_free", drive, free_lst+1, offsetof(CDrv,next_free)},
       {"last_free", drive, free_lst+1, offsetof(CDrv,last_free)},
+      {"signature1", fis, u32, offsetof(CFAT32FileInfoSect,signature1)},
+      {"unknown", fis, u8, offsetof(CFAT32FileInfoSect,unknown), sizeof(CFAT32FileInfoSect::unknown)},
+      {"signature2", fis, u32, offsetof(CFAT32FileInfoSect,signature2)},
+      {"free_clus", fis, u32, offsetof(CFAT32FileInfoSect,free_clus)},
+      {"most_recently_alloced", fis, u32, offsetof(CFAT32FileInfoSect,most_recently_alloced)},
+      {"reserved", fis, u8, offsetof(CFAT32FileInfoSect,reserved), sizeof(CFAT32FileInfoSect::reserved)},
+      {"signature3", fis, u32, offsetof(CFAT32FileInfoSect,signature3)},
       {"next", free_lst, free_lst+1, offsetof(CFreeLst,next)},
       {"last", free_lst, free_lst+1, offsetof(CFreeLst,last)},
       {"start", free_lst, i64, offsetof(CFreeLst,start)},

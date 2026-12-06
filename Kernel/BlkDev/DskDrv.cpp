@@ -6,14 +6,26 @@ extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
 
 // Which physical FAT copy the clean buffer represents. The guest-visible
 // record retains the reference layout and its single dirty bit.
-static uint8_t fat_copy[DRVS_NUM];
+struct CFATCacheState
+{
+  uint8_t copy;
+  bool fis_stale;
+};
 
-static uint8_t *DrvFATCopy(const CDrv &dv)
+static CFATCacheState fat_cache[DRVS_NUM];
+
+static CFATCacheState *DrvFATState(const CDrv &dv)
 {
   if (blkdev.drvs)
     for (size_t i=0;i<DRVS_NUM;i++)
-      if (&dv==&blkdev.drvs[i]) return &fat_copy[i];
+      if (&dv==&blkdev.drvs[i]) return &fat_cache[i];
   return nullptr;
+}
+
+static uint8_t *DrvFATCopy(const CDrv &dv)
+{
+  auto *state=DrvFATState(dv);
+  return state?&state->copy:nullptr;
 }
 
 static bool DrvFATSector(const CDrv &dv,int64_t index,uint8_t copy,uint64_t &blk)
@@ -85,6 +97,33 @@ void DrvFATCacheDrop(CDrv &dv)
   Free(dv.cur_fat_blk);
   dv.cur_fat_blk=nullptr;
   DrvFATCacheReset(dv);
+  DrvFATInfoDrop(dv);
+}
+
+void DrvFATInfoDrop(CDrv &dv)
+{
+  Free(dv.fis);
+  dv.fis=nullptr;
+  dv.file_system_info_sect=0;
+  if (auto *state=DrvFATState(dv))
+    state->fis_stale=false;
+}
+
+bool DrvFATInfoRefresh(CDrv &dv)
+{
+  if (!dv.fis || dv.file_system_info_sect<=dv.drv_offset ||
+      dv.file_system_info_sect>=dv.fat1)
+    return false;
+  auto *state=DrvFATState(dv);
+  if (state && state->fis_stale) {
+    CFAT32FileInfoSect sector;
+    if (!BlkDevReadBytes(*dv.bd,reinterpret_cast<uint8_t *>(&sector),
+                         uint64_t(dv.file_system_info_sect)*BLK_SIZE,sizeof(sector)))
+      return false;
+    *dv.fis=sector;
+    state->fis_stale=false;
+  }
+  return true;
 }
 
 void DrvFATCacheResetDevice(CBlkDev *bd,bool controller)
@@ -93,8 +132,11 @@ void DrvFATCacheResetDevice(CBlkDev *bd,bool controller)
   for (size_t i=0;i<DRVS_NUM;i++) {
     auto &dv=blkdev.drvs[i];
     if (dv.dv_signature==DRV_SIGNATURE_VAL &&
-        (dv.bd==bd || (controller && BlkDevLockTarget(dv.bd)==bd)))
+        (dv.bd==bd || (controller && BlkDevLockTarget(dv.bd)==bd))) {
       DrvFATCacheReset(dv);
+      if (dv.fis)
+        fat_cache[i].fis_stale=true;
+    }
   }
 }
 
@@ -110,16 +152,34 @@ bool DrvFATCacheInit(CDrv &dv)
     if (!dv.cur_fat_blk) return false;
   }
   MemCpy(dv.cur_fat_blk,sector,BLK_SIZE);
+  DrvFATCacheResetSector(dv);
   dv.cur_fat_blk_num=0;
-  dv.fat_blk_dirty=0;
-  if (auto *copy=DrvFATCopy(dv)) *copy=0;
   return true;
+}
+
+void DrvFATCachePublish(CDrv &dv)
+{
+  if (auto *state=DrvFATState(dv))
+    *state={};
 }
 
 static bool DrvFATOverlap(uint64_t blk,uint64_t pos,size_t bytes)
 {
   uint64_t start=blk*BLK_SIZE;
   return bytes && (start>=pos?start-pos<bytes:pos-start<BLK_SIZE);
+}
+
+static void DrvFATOverlay(void *sector,uint64_t blk,const uint8_t *buf,
+                          uint64_t pos,size_t bytes)
+{
+  const uint64_t start=blk*BLK_SIZE;
+  const size_t src=start>pos?start-pos:0,dst=pos>start?pos-start:0;
+  size_t cnt=bytes-src;
+  if (cnt>BLK_SIZE-dst)
+    cnt=BLK_SIZE-dst;
+  auto *out=static_cast<uint8_t *>(sector)+dst;
+  if (out!=buf+src)
+    MemCpy(out,buf+src,cnt);
 }
 
 bool DrvFATWriteAllowedImage(CBlkDev *bd,uint64_t pos,size_t bytes,
@@ -160,6 +220,21 @@ void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
         !BlkDevSameBacking(*dv.bd,*bd))
       continue;
     bool own=&dv==origin,dirty=dv.fat_blk_dirty&1;
+    auto &state=fat_cache[i];
+    if (dv.fis && (dv.fs_type&FSG_TYPE_MASK)==FSt_FAT32 &&
+        dv.file_system_info_sect>dv.drv_offset && dv.file_system_info_sect<dv.fat1 &&
+        DrvFATOverlap(dv.file_system_info_sect,pos,bytes)) {
+      const auto blk=uint64_t(dv.file_system_info_sect);
+      const auto start=blk*BLK_SIZE;
+      if (!okay)
+        state.fis_stale=true;
+      else {
+        if (!own)
+          DrvFATOverlay(dv.fis,blk,buf,pos,bytes);
+        if (pos<=start && start-pos<=bytes && bytes-(start-pos)>=BLK_SIZE)
+          state.fis_stale=false;
+      }
+    }
     if ((!own || dirty) && (dv.fs_type&FSG_TYPE_MASK)==FSt_REDSEA) {
       uint64_t first,last;
       if (dv.data_area<dv.fat1 ||
@@ -175,7 +250,7 @@ void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
     if (!dv.cur_fat_blk || dv.cur_fat_blk_num<0 || dirty)
       continue;
     uint64_t blk;
-    if (!DrvFATSector(dv,dv.cur_fat_blk_num,fat_copy[i],blk)) {
+    if (!DrvFATSector(dv,dv.cur_fat_blk_num,state.copy,blk)) {
       // A native allocator owns its list until the bitmap update returns.
       if (own) DrvFATCacheResetSector(dv);
       else DrvFATCacheReset(dv);
@@ -187,11 +262,7 @@ void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
       else DrvFATCacheReset(dv);
       continue;
     }
-    uint64_t start=blk*BLK_SIZE;
-    size_t src=start>pos?start-pos:0,dst=pos>start?pos-start:0;
-    size_t cnt=bytes-src;
-    if (cnt>BLK_SIZE-dst) cnt=BLK_SIZE-dst;
-    MemCpy(reinterpret_cast<uint8_t *>(dv.cur_fat_blk)+dst,buf+src,cnt);
+    DrvFATOverlay(dv.cur_fat_blk,blk,buf,pos,bytes);
   }
 }
 
@@ -381,7 +452,6 @@ void DrvDelete(CDrv &dv)
       blkdev.let_to_drv[i]=&blkdev.drvs[i];
   DrvFreeListClear(dv);
   DrvFATCacheDrop(dv);
-  Free(dv.fis);
   MemSet(&dv,0,sizeof(dv));
 }
 

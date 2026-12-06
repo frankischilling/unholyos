@@ -758,7 +758,12 @@ struct [[gnu::packed]] CFAT32DirEntryLong
 
 static_assert(sizeof(CFAT32Boot)==512 && offsetof(CFAT32Boot,root_clus)==44 &&
               offsetof(CFAT32Boot,code)==90 && offsetof(CFAT32Boot,signature)==510);
-static_assert(sizeof(CFAT32FileInfoSect)==512 && sizeof(CFAT32DirEntry)==32 &&
+static_assert(sizeof(CFAT32FileInfoSect)==512 &&
+              offsetof(CFAT32FileInfoSect,signature2)==484 &&
+              offsetof(CFAT32FileInfoSect,free_clus)==488 &&
+              offsetof(CFAT32FileInfoSect,most_recently_alloced)==492 &&
+              offsetof(CFAT32FileInfoSect,signature3)==508);
+static_assert(sizeof(CFAT32DirEntry)==32 &&
               offsetof(CFAT32DirEntry,WrtTime)==22 &&
               sizeof(CFAT32DirEntryLong)==32);
 
@@ -819,7 +824,7 @@ static_assert(sizeof(CBlkDev) == 124 && offsetof(CBlkDev, base0) == 32 &&
               offsetof(CBlkDev, max_blk) == 60 &&
               offsetof(CBlkDev, RAM_dsk) == 76);
 static_assert(sizeof(CDrv) == 160 && offsetof(CDrv, root_clus) == 64 &&
-              offsetof(CDrv, bd) == 104);
+              offsetof(CDrv, bd) == 104 && offsetof(CDrv, fis) == 112);
 static_assert(sizeof(CFreeLst) == 32 && offsetof(CFreeLst, start) == 16 &&
               offsetof(CFreeLst, size) == 24);
 static_assert(sizeof(CRedSeaBoot) == BLK_SIZE &&

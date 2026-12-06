@@ -731,7 +731,9 @@ constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",
      "FAT32 cluster entry ", "FAT32 cluster entry 7FF\n", {}, true},
     {"fat32-touch", "/Fat32TouchProbe.HC", "", "C:/SUB/Touch Mixed Name.TXT", "DONE",
-     "C:/SUB/Touch Mixed Name.TXT                      +R+H\nFAT32 Touch checks F DONE\n", {}, true}};
+     "C:/SUB/Touch Mixed Name.TXT                      +R+H\nFAT32 Touch checks F DONE\n", {}, true},
+    {"fat32-info", "/Fat32InfoProbe.HC", "", "FAT32 FSInfo ", "DONE",
+     "FAT32 FSInfo 7 DONE\n"}};
 
 constexpr CTextProbe disk_check_probe{
     "disk-check", "/DskChkProbe.HC", "", "Disk checks ", "Disk checks ",
@@ -751,7 +753,7 @@ constexpr CTextProbe fat_sector_cache_probes[]{
     {"fat-sector-cache", "/FatSectorCacheProbe.HC", "", "FAT sector cache ",
      "FAT sector cache ", "FAT sector cache FF 3FF\n", {}, true},
     {"fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
-     "FAT sector native ", "FAT sector native ", "FAT sector native 3F\n", {}, true}};
+     "FAT sector native ", "FAT sector native ", "FAT sector native 7F\n", {}, true}};
 
 static void CheckBootProbeOrder(const std::string &serial,
                                 std::span<const char *const> paths)

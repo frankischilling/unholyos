@@ -169,10 +169,9 @@ bool ATAPartitionInit(CDrv &dv,uint16_t fs_type)
   if (fs_type==FSt_REDSEA) {
     if (!RedSeaInit(dv))
       return false;
-  } else if (fs_type==FSt_FAT32) {
-    if (!FAT32Init(dv))
-      return false;
-  } else
+  } else if (fs_type==FSt_FAT32)
+    return FAT32Init(dv);
+  else
     return true;
   return DrvFATCacheInit(dv);
 }

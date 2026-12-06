@@ -82,10 +82,16 @@ static bool FAT32SmallBoot(const CFAT32Boot &br)
          !StrNCmpCpp(reinterpret_cast<const char *>(br.fat_name),"FAT32   ",8);
 }
 
+static bool FAT32InfoValid(const CFAT32FileInfoSect &fis)
+{
+  return fis.signature1==0x41615252 && fis.signature2==0x61417272 &&
+         fis.signature3==0xAA550000;
+}
+
 bool FAT32Init(CDrv &dv)
 {
   CFAT32Boot br;
-  if (!dv.bd || dv.drv_offset<0 || dv.size<=0 ||
+  if (!adam_task || !dv.bd || dv.drv_offset<0 || dv.size<=0 ||
       uint64_t(dv.drv_offset)+dv.size>uint64_t(dv.bd->max_blk)+1 ||
       !BlkDevReadBytes(*dv.bd,reinterpret_cast<uint8_t *>(&br),
                        uint64_t(dv.drv_offset)*BLK_SIZE,sizeof(br)) ||
@@ -106,34 +112,53 @@ bool FAT32Init(CDrv &dv)
       (clusters+2)*4>uint64_t(br.sects_per_fat)*BLK_SIZE ||
       br.root_clus<2 || br.root_clus>=clusters+2)
     return false;
+  CDrv mounted=dv;
+  mounted.size=br.sects;
+  mounted.fat1=dv.drv_offset+br.reserved_sects;
+  mounted.fat2=mounted.fat1+(br.copies_of_fat==2?br.sects_per_fat:0);
+  mounted.data_area=dv.drv_offset+first-2*br.sects_per_clus;
+  mounted.spc=br.sects_per_clus;
+  mounted.root_clus=br.root_clus;
+  mounted.file_system_info_sect=0;
+  mounted.fs_type=FSt_FAT32;
+
+  CFAT32FileInfoSect info;
   if (br.file_system_info_sect!=0xFFFF) {
     if (!br.file_system_info_sect || br.file_system_info_sect>=br.reserved_sects)
       return false;
-    CFAT32FileInfoSect fis;
-    if (!BlkDevReadBytes(*dv.bd,reinterpret_cast<uint8_t *>(&fis),
-        (uint64_t(dv.drv_offset)+br.file_system_info_sect)*BLK_SIZE,sizeof(fis)) ||
-        fis.signature1!=0x41615252 || fis.signature2!=0x61417272 ||
-        fis.signature3!=0xAA550000)
+    mounted.file_system_info_sect=dv.drv_offset+br.file_system_info_sect;
+    if (!BlkDevReadBytes(*dv.bd,reinterpret_cast<uint8_t *>(&info),
+        uint64_t(mounted.file_system_info_sect)*BLK_SIZE,sizeof(info)) ||
+        !FAT32InfoValid(info))
       return false;
   }
-  dv.size=br.sects;
-  dv.fat1=dv.drv_offset+br.reserved_sects;
-  dv.fat2=dv.fat1+(br.copies_of_fat==2?br.sects_per_fat:0);
-  dv.data_area=dv.drv_offset+first-2*br.sects_per_clus;
-  dv.spc=br.sects_per_clus;
-  dv.root_clus=br.root_clus;
-  dv.file_system_info_sect=br.file_system_info_sect==0xFFFF?0:
-                           dv.drv_offset+br.file_system_info_sect;
-  // Validate the new geometry with a raw read, before publishing or loading
-  // the persistent sector. Reinitialization may be in progress here.
   uint32_t next;
   if (!BlkDevReadBytes(*dv.bd,reinterpret_cast<uint8_t *>(&next),
-                       uint64_t(dv.fat1)*BLK_SIZE+uint64_t(dv.root_clus)*4,4))
+                       uint64_t(mounted.fat1)*BLK_SIZE+uint64_t(mounted.root_clus)*4,4))
     return false;
   next&=0x0FFFFFFF;
-  if (next<FAT32_EOC && !FAT32ValidClus(dv,next))
+  if (next<FAT32_EOC && !FAT32ValidClus(mounted,next))
     return false;
-  dv.fs_type=FSt_FAT32;
+
+  if (!mounted.file_system_info_sect)
+    mounted.fis=nullptr;
+  else if (!mounted.fis) {
+    mounted.fis=reinterpret_cast<CFAT32FileInfoSect *>(
+        MAlloc(sizeof(info),adam_task->data_heap));
+    if (!mounted.fis)
+      return false;
+  }
+  if (!DrvFATCacheInit(mounted)) {
+    if (mounted.fis && mounted.fis!=dv.fis)
+      Free(mounted.fis);
+    return false;
+  }
+  if (mounted.fis)
+    *mounted.fis=info;
+  else if (dv.fis)
+    Free(dv.fis);
+  dv=mounted;
+  DrvFATCachePublish(dv);
   return true;
 }
 
@@ -188,6 +213,8 @@ bool FAT32Fmt(CDrv &dv, bool quick)
   fat[1]=fat[2]=0x0FFFFFFF;
   DrvResidentClear(dv);
   DrvFATCacheReset(dv);
+  if (dv.fis)
+    DrvFATInfoDrop(dv);
   dv.fs_type=FSt_UNKNOWN;
   dv.size=br.sects;
   if (!BlkWriteZero(dv,dv.drv_offset,quick?clear:br.sects) ||
@@ -199,7 +226,7 @@ bool FAT32Fmt(CDrv &dv, bool quick)
       !BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&br),start,sizeof(br)) ||
       !DrvTypeSet(dv,MBR_PT_FAT32a,true))
     return false;
-  return FAT32Init(dv) && DrvFATCacheInit(dv);
+  return FAT32Init(dv);
 }
 
 static bool FAT32ChainLength(const CDrv &dv,uint64_t c,uint64_t &count,
@@ -331,24 +358,22 @@ static uint64_t FAT32SetLinkBatch(CDrv &dv, const uint32_t *chain,
   return end;
 }
 
-static bool FAT32InfoRead(CDrv &dv,CFAT32FileInfoSect &fis)
+static bool FAT32InfoWrite(CDrv &dv,uint32_t recent)
 {
-  return dv.file_system_info_sect>dv.drv_offset &&
-         dv.file_system_info_sect<dv.fat1 &&
-         DrvReadBytes(dv,reinterpret_cast<uint8_t *>(&fis),
-                         uint64_t(dv.file_system_info_sect)*BLK_SIZE,sizeof(fis)) &&
-         fis.signature1==0x41615252 && fis.signature2==0x61417272 &&
-         fis.signature3==0xAA550000;
-}
-
-static bool FAT32InfoWrite(CDrv &dv,CFAT32FileInfoSect &fis,uint32_t recent)
-{
-  if (!dv.file_system_info_sect)
+  if (!dv.fis)
     return true;
+  auto fis=*dv.fis;
   fis.free_clus=UINT32_MAX;
   fis.most_recently_alloced=recent;
-  return BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&fis),
-                          uint64_t(dv.file_system_info_sect)*BLK_SIZE,sizeof(fis));
+  const auto pos=uint64_t(dv.file_system_info_sect)*BLK_SIZE;
+  if (!BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&fis),
+                        pos,sizeof(fis),&dv)) {
+    BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(dv.fis),pos,sizeof(fis));
+    return false;
+  }
+  dv.fis->free_clus=fis.free_clus;
+  dv.fis->most_recently_alloced=fis.most_recently_alloced;
+  return true;
 }
 
 // Scan once, then link the selected free clusters. This avoids publishing a
@@ -367,15 +392,15 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
   uint32_t old_tail=0;
   if (tail && (!FAT32Next(dv,tail,old_tail) || old_tail<FAT32_EOC))
     return 0;
-  CFAT32FileInfoSect fis{};
-  if (!contiguous && dv.file_system_info_sect && !FAT32InfoRead(dv,fis))
+  if (!contiguous && dv.file_system_info_sect &&
+      (!DrvFATInfoRefresh(dv) || !FAT32InfoValid(*dv.fis)))
     return 0;
   auto *chosen=reinterpret_cast<uint32_t *>(MAlloc(count*sizeof(uint32_t),CurrentTask()->data_heap));
   if (!chosen)
     return 0;
   uint32_t c=2,table[BLK_SIZE/4];
-  if (!contiguous && FAT32ValidClus(dv,fis.most_recently_alloced))
-    c=fis.most_recently_alloced+1;
+  if (!contiguous && dv.fis && FAT32ValidClus(dv,dv.fis->most_recently_alloced))
+    c=dv.fis->most_recently_alloced+1;
   uint64_t found=0,cached=UINT64_MAX;
   for (uint64_t i=0;i<limit-2 && found<count;i++,c++) {
     if (c>=limit) {
@@ -409,13 +434,8 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
     attached=FAT32SetLink(dv,tail,chosen[0]);
     okay=attached;
   }
-  if (okay && !contiguous) {
-    CFAT32FileInfoSect old_fis=fis;
-    okay=FAT32InfoWrite(dv,fis,chosen[count-1]);
-    if (!okay && dv.file_system_info_sect)
-      BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&old_fis),
-                        uint64_t(dv.file_system_info_sect)*BLK_SIZE,sizeof(old_fis));
-  }
+  if (okay && !contiguous && dv.file_system_info_sect)
+    okay=FAT32InfoWrite(dv,chosen[count-1]);
   uint32_t first=okay?chosen[0]:0;
   if (!okay && (!attached || FAT32SetLink(dv,tail,old_tail)))
     while (linked)
