@@ -4590,6 +4590,14 @@ color alongside the settings record. `DocTagSettingsProbe.HC`
 checks the inherited fields, callback writes, coordinates, and draw
 attributes.
 
+`DocRecalc.cpp` lays out ordinary text and hard newlines directly during
+normal passes. It reads each nonempty tag, publishes the same entry
+settings, and advances the same page and document bounds as
+`DocRecalc.HC::DocRecalc`. The general pass handles cursor entries,
+tag callbacks, formatting, and wrap joins. `DocOrdinaryLayoutProbe.HC`
+compares the two paths on paginated text, mixed commands, and direct
+tag edits.
+
 `Adam/DolDoc/DocRecalc.asm` scans tags in aligned eight-byte loads during
 layout. It returns the same first NUL offset as the byte scan used by
 `DocRecalc.HC::DocWordWrapDel`. Layout rereads each tag so direct HolyC

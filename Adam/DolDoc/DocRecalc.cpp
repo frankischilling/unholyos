@@ -504,6 +504,46 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   constexpr auto layout_flags = DOCEF_WORD_WRAP | DOCEF_HIGHLIGHT;
   constexpr auto skip_flags = DOCEF_SKIP | DOCEF_FILTER_SKIP;
   for (auto *entry = head.next; entry != &head;) {
+    if (recalc_flags == RECALCt_NORMAL && !(doc.flags & layout_flags) &&
+        entry != doc.cur_entry) {
+      auto *next = entry->next;
+      const bool line = entry->Type() == DOCT_NEW_LINE && !entry->de_flags;
+      const bool text = entry->Type() == DOCT_TEXT &&
+                        entry->de_flags == DOCEF_TAG && entry->tag &&
+                        entry->type != next->type;
+      if ((text || line) && (same_win || next->Type() != DOCT_SOFT_NEW_LINE)) {
+        const auto len = text ? DocTagLength(*entry) : 0;
+        if (line || len) {
+          ++num_entries;
+          entry->x = x;
+          entry->y = y;
+          entry->page_line_num = page_line;
+          if (x < doc.min_x)
+            doc.min_x = x;
+          if (y < doc.min_y)
+            doc.min_y = y;
+          entry->type = (entry->type & ~0xFF00u) | (uint32_t(cur_u8_attr) << 8);
+          settings.final_u32_attr = (entry->type & 0xFFFFFF00u) | format |
+              ((uint32_t(settings.shifted_x) & 31) << 16) |
+              ((uint32_t(settings.shifted_y) & 31) << 21);
+          entry->settings = settings;
+          if (line) {
+            x = settings.left_margin + settings.indent;
+            y++;
+            page_line++;
+            adjust_page();
+          } else
+            x += len;
+          entry->max_col = len;
+          if (x > doc.max_x)
+            doc.max_x = x;
+          if (y > doc.max_y)
+            doc.max_y = y;
+          entry = next;
+          continue;
+        }
+      }
+    }
     if (entry->de_flags & skip_flags) {
       if (doc.cur_entry == entry) {
         doc.cur_entry = entry->next;
