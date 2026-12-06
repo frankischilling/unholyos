@@ -135,3 +135,17 @@ U0 HomeDocProbe()
   DocDel(doc);
   "Home doc %X\n",bits;
 }
+
+U0 HomeMemoryProbe()
+{
+  CDoc *saved=Fs->put_doc,*doc=DocNew;
+  U8 *report;
+  Fs->put_doc=doc;
+  MemRep;
+  Fs->put_doc=saved;
+  report=DocSave(doc);
+  "Home memory report %d\n",!!StrMatch("Low Memory",report) &&
+      !!StrMatch("HeapCtrls",report) && !!StrMatch("FPU",report);
+  Free(report);
+  DocDel(doc);
+}

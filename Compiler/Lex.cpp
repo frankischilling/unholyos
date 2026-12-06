@@ -127,8 +127,7 @@ bool LexAttachDoc(CCmpCtrl &cc, CDoc &doc, CLexFile *root, CDocEntryBase *entry,
       return false;
     Free(const_cast<char *>(file->full_name));
     file->full_name=name;
-  } else
-    file->full_name=doc.filename.name;
+  }
   LexDocSource(cc,*file,doc,entry,col);
   return true;
 }
@@ -155,31 +154,48 @@ void LexSourceDel(CCmpCtrl &cc)
 struct CCmpCtrlOwned
 {
   CCmpCtrl cc;
-  CLexFile root;
+  CLexFile *root;
   const char *buf;
 };
 
 static_assert(offsetof(CCmpCtrlOwned,cc)==0);
 
-extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf, int64_t flags,
-                                    const char *filename)
+CCmpCtrl *CmpCtrlNew(const char *buf,int64_t flags,char *filename,
+                    CHashTable *table)
 {
   auto *task=CurrentTask();
+  auto *heap=task->data_heap;
   auto *state=reinterpret_cast<CCmpCtrlOwned *>(
-      MAlloc(sizeof(CCmpCtrlOwned), task->data_heap));
-  if (!state)
-    RaiseHolyC(OUT_MEM);
-  auto *name=filename ? FileNameAbs(filename,*task) :
-                        StrNew(blkdev.tmp_filename,task->data_heap);
-  if (!name) {
-    Free(state);
-    RaiseHolyC(OUT_MEM);
+      MAlloc(sizeof(CCmpCtrlOwned),heap));
+  if (!state) {
+    Free(filename);
+    return nullptr;
   }
+  auto *root=reinterpret_cast<CLexFile *>(MAlloc(sizeof(CLexFile),heap));
+  auto *name=filename ? filename : StrNew(blkdev.tmp_filename,heap);
+  if (!root || !name) {
+    Free(name);
+    Free(root);
+    Free(state);
+    return nullptr;
+  }
+  state->root=root;
   state->buf=buf;
-  LexSourceInit(state->cc,state->root,flags&CCF_PMT ? nullptr : buf,flags,
-                name,task->hash_table);
+  LexSourceInit(state->cc,*root,flags&CCF_PMT ? nullptr : buf,flags,
+                name,table ? table : task->hash_table);
   QueInit(state->cc.next,state->cc.last);
   return &state->cc;
+}
+
+extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename)
+{
+  auto *name=filename ? FileNameAbs(filename,*CurrentTask()) : nullptr;
+  if (filename && !name)
+    RaiseHolyC(OUT_MEM);
+  auto *cc=CmpCtrlNew(buf,flags,name);
+  if (!cc)
+    RaiseHolyC(OUT_MEM);
+  return cc;
 }
 
 extern "C" void CmpCtrlDelCpp(CCmpCtrl *cc)
@@ -189,12 +205,26 @@ extern "C" void CmpCtrlDelCpp(CCmpCtrl *cc)
   auto *state=reinterpret_cast<CCmpCtrlOwned *>(cc);
   LexSourceDel(*cc);
   if (!(cc->flags&CCF_DONT_FREE_BUF)) {
-    if (state->root.doc)
-      DocDelCpp(state->root.doc);
+    if (state->root->doc)
+      DocDelCpp(state->root->doc);
     Free(const_cast<char *>(state->buf));
   }
-  Free(const_cast<char *>(state->root.full_name));
+  Free(const_cast<char *>(state->root->full_name));
+  Free(state->root);
   Free(state);
+}
+
+extern "C" int64_t CmpCtrlSizeCpp(const CCmpCtrl *cc)
+{
+  if (!cc)
+    return 0;
+  size_t size=0;
+  for (auto *file=cc->lex_include_stk;file;file=file->next) {
+    if (file->next || !(cc->flags&CCF_DONT_FREE_BUF))
+      size+=file->flags&LFSF_DOC ? DocSizeCpp(file->doc) : MSize2(file->buf);
+    size+=MSize2(file->full_name)+MSize2(file);
+  }
+  return size+MSize2(cc->cur_str)+MSize2(cc);
 }
 
 static CDoc *LexDocRead(const char *filename, uint64_t flags)

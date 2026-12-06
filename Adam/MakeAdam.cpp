@@ -118,7 +118,45 @@ static bool AdamGraphicsArrays(CHashTable *source,CHashTable *aot,
   return true;
 }
 
-bool AdamGraphicsAOTHeaders(CHashTable *table)
+static bool AdamMemAOTHeaders(CHashTable *table)
+{
+  auto *heap=CurrentTask()->data_heap;
+  CHashClass *types[]{FindType("CTask",table)+1,FindType("Bool",table)};
+  const char *names[]{"TaskMemAlloced","TaskMemUsed"};
+  for (const auto *name : names) {
+    auto *source=reinterpret_cast<const CHashFun *>(
+        HashSingleTableFind(name,adam_source_table,HTT_FUN));
+    if (!source || !source->exe_addr || source->arg_cnt!=2 || !FunPopsArgs(*source))
+      return false;
+    auto *fun=PrsFunNew();
+    if (!fun)
+      return false;
+    auto &hash=fun->cls.sym.hash;
+    hash.type=HTT_FUN|HTF_PUBLIC;
+    hash.str=StrNew(name,heap);
+    const auto *arg=source->cls.member_lst_and_root;
+    for (auto *type : types) {
+      auto *str=arg && hash.str ? StrNew(arg->str,heap) : nullptr;
+      auto *member=str ? MemberAdd(fun->cls,str,*type,16+8*fun->arg_cnt) : nullptr;
+      if (!member) {
+        Free(str);
+        HashDel(&hash);
+        return false;
+      }
+      member->flags|=arg->flags&MLF_DFT_AVAILABLE;
+      member->dft_val=arg->dft_val;
+      arg=arg->next;
+      fun->arg_cnt++;
+    }
+    fun->cls.flags=FF__EXTERN|FF_RET1;
+    fun->return_class=FindType("I64",table);
+    fun->exe_addr=source->exe_addr;
+    HashAdd(&hash,table);
+  }
+  return true;
+}
+
+bool AdamAOTHeaders(CHashTable *table)
 {
   if (!adam_source_table)
     return true;
@@ -143,7 +181,8 @@ bool AdamGraphicsAOTHeaders(CHashTable *table)
       return false;
   }
   return AdamGraphicsArrays(adam_source_table,table,adam_palette_arrays) &&
-         AdamGraphicsArrays(adam_source_table,table,adam_math_arrays);
+         AdamGraphicsArrays(adam_source_table,table,adam_math_arrays) &&
+         AdamMemAOTHeaders(table);
 }
 
 static bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags=0,

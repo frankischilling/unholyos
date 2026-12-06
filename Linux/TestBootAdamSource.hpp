@@ -26,7 +26,7 @@ public:
                                  uint64_t kernel, uint64_t graphics, uint64_t music,
                                  uint64_t retained, const CCompilerState &compiler,
                                  std::span<const CNativeSourceMap> maps,
-                                 bool heap_log)
+                                 bool heap_log,bool mem_rep)
   {
     compiler_payload={compiler.payload_begin,compiler.payload_end};
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
@@ -135,9 +135,16 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
+    constexpr const char *mem_rep_functions[]{"TSSSize","PenBrushesSize",
+        "ScrnZoomTablesSize","TaskStkSize","TaskQueSize","BlkDevsSize","DrvsSize",
+        "MemRepTask","MemRep"};
     Check(mesh_functions.size() == 44 &&
-              sources.size() == 311 + mesh_functions.size() + (heap_log ? 5 : 0),
+              sources.size() == 311 + mesh_functions.size() + (heap_log ? 5 : 0) +
+                                (mem_rep ? std::size(mem_rep_functions) : 0),
           "Missing original Adam startup functions");
+    for (const auto *name : mem_rep_functions)
+      Check(sources.contains(name)==mem_rep,
+            "Memory report functions differ from the boot media");
     Check(heap_log_classes.size() == (heap_log ? 2u : 0u) &&
               heap_log_globals.size() == (heap_log ? 3u : 0u) &&
               heap_log_help == heap_log,
@@ -458,6 +465,11 @@ private:
         {"HeapLogMAlloc", "Opt/Utils/HeapLog"}, {"HeapLogFree", "Opt/Utils/HeapLog"},
         {"HeapLog", "Opt/Utils/HeapLog"}, {"HeapLogAddrRep", "Opt/Utils/HeapLog"},
         {"HeapLogSizeRep", "Opt/Utils/HeapLog"},
+        {"TSSSize", "Opt/Utils/MemRep"}, {"PenBrushesSize", "Opt/Utils/MemRep"},
+        {"ScrnZoomTablesSize", "Opt/Utils/MemRep"}, {"TaskStkSize", "Opt/Utils/MemRep"},
+        {"TaskQueSize", "Opt/Utils/MemRep"}, {"BlkDevsSize", "Opt/Utils/MemRep"},
+        {"DrvsSize", "Opt/Utils/MemRep"}, {"MemRepTask", "Opt/Utils/MemRep"},
+        {"MemRep", "Opt/Utils/MemRep"},
         {"TaskRepTask", "TaskRep"}, {"TaskRep", "TaskRep"},
         {"LowPass1", "AMathODE"}, {"ODERstPtrs", "AMathODE"},
         {"ODENew", "AMathODE"}, {"ODEPause", "AMathODE"}, {"ODEDel", "AMathODE"},
@@ -614,6 +626,11 @@ private:
       is_public = name != "HeapLogMAlloc" && name != "HeapLogFree";
       Check(fun[4] && ReadGuestName(vm, fun[4]) == "Debugging/Heap;Memory/Debugging",
             "Invalid heap logger help index");
+    }
+    if (source=="Opt/Utils/MemRep") {
+      is_public=name=="MemRep";
+      Check(fun[4] && ReadGuestName(vm,fun[4])=="Info;Memory/Info;Cmd Line (Typically)",
+            "Invalid memory report help index");
     }
     if (source == "Gr/GrBitMap")
       is_public = !name.starts_with("GrBitMap") && !name.starts_with("GrRayLen") &&

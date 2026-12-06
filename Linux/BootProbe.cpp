@@ -1055,8 +1055,7 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   if (entry && date == *reinterpret_cast<const uint64_t *>(
                            reinterpret_cast<const CHashExport *>(entry)->val))
     BootSerialReport("AOT system alias matched\r\n");
-  auto declarations = ExePutS("extern I64 NativeLateFn(I64 value);"
-                              "extern I64 NativeLateData;", nullptr, 0);
+  auto declarations = BootFileProgramReport(dvd,"/LateImportDecls.HC");
   if (!declarations.okay)
     return;
   auto *late = Load(*ram, "/ImportLate.BIN.Z", task, LDF_JUST_LOAD);
@@ -1191,13 +1190,9 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
     return;
   BootSerialReport("JIT branch values and bytes matched\r\n");
 
-  auto forward = ExePutS("asm { _BRANCH_FAR_FORWARD:: JMP @@end "
-                         "DU8 128 DUP (0); @@end: RET }",
-                         nullptr, 0);
-  auto backward = ExePutS("asm { _BRANCH_FAR_BACKWARD:: @@back: "
-                          "DU8 127 DUP (0); JMP @@back }",
-                          nullptr, 0);
-  if (!forward.okay && !backward.okay &&
+  auto forward = BootFileProgramReport(dvd,"/ShortJumpForward.HC");
+  auto backward = BootFileProgramReport(dvd,"/ShortJumpBackward.HC");
+  if (forward.parse_error && backward.parse_error &&
       !HashFind("_BRANCH_FAR_FORWARD", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("_BRANCH_FAR_BACKWARD", task.hash_table, HTT_EXPORT_SYS_SYM))
     BootSerialReport("short branches rejected out-of-range targets\r\n");
@@ -1340,14 +1335,10 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
     return reinterpret_cast<const CHashExport *>(
         HashFind(name, task.hash_table, HTT_EXPORT_SYS_SYM));
   };
-  auto missing = ExePutS("asm { _FIXED_ASM_MISSING::"
-                         " BINFILE \"B:/FixedMissing\"; RET }",
-                         nullptr, 0);
-  auto malformed = ExePutS("asm { _FIXED_ASM_BAD_FILE::"
-                           " BINFILE \"B:/FixedPayload\" }",
-                           nullptr, 0);
+  auto missing = BootFileProgramReport(dvd,"/BinFileMissing.HC");
+  auto malformed = BootFileProgramReport(dvd,"/BinFileMalformed.HC");
   auto *empty = symbol("_FIXED_ASM_MISSING");
-  if (missing.okay && !malformed.okay && !symbol("_FIXED_ASM_BAD_FILE") &&
+  if (missing.okay && malformed.parse_error && !symbol("_FIXED_ASM_BAD_FILE") &&
       empty && *reinterpret_cast<const uint8_t *>(empty->val) == 0xC3)
     BootSerialReport("BINFILE checked missing file and terminator\r\n");
 

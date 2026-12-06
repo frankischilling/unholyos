@@ -3,6 +3,7 @@ DSK_CHK_SOURCE_ISO := $(BUILD)/disk-check-source-test.iso
 BOOT_TEST_MEDIA := $(foreach target,$(filter %_ISO,$(.VARIABLES)),$($(target)))
 BOOT_PROBE_LISTS := $(addprefix Linux/Fixtures/,ProbeFiles.LST ProbeModules.LST ProbeRaster.LST ProbeClasses.LST ProbeAOT.LST ProbeStorage.LST ProbeRecords.LST ProbeFunctions.LST ProbeAsm.LST ProbeGroups.LST)
 BOOT_PROBE_FILES := $(addprefix Linux/Fixtures/,StreamErrorSetup.HC AggregateFillProbe.HC)
+BOOT_PROBE_FILES += $(addprefix Linux/Fixtures/,LateImportDecls.HC ShortJumpForward.HC ShortJumpBackward.HC BinFileMissing.HC BinFileMalformed.HC)
 BOOT_CFG_TEST_MEDIA := $(addprefix $(BUILD)/,kernel-cfg-test.iso kernel-cfg-ide-test.iso kernel-cfg-explicit-ide-test.iso)
 
 $(ISO) $(BOOT_TEST_MEDIA): $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk

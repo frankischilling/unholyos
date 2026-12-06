@@ -1394,6 +1394,7 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
       {"r13", &task, i64, offsetof(CTask, r13)},
       {"r14", &task, i64, offsetof(CTask, r14)},
       {"r15", &task, i64, offsetof(CTask, r15)},
+      {"fpu_mmx", &task, fpu + 1, offsetof(CTask, fpu_mmx)},
       {"task_name", &task, u8, offsetof(CTask, task_name), sizeof(CTask::task_name)},
       {"wallpaper_data", &task, u8, offsetof(CTask, wallpaper_data), sizeof(CTask::wallpaper_data)},
       {"pad", &task, u16, offsetof(CTask, pad)},

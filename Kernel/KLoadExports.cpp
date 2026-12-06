@@ -1600,6 +1600,7 @@ bool LoadKernel(CTask &task)
       {"DocPrintCpp", reinterpret_cast<uintptr_t>(DocPrintCpp)},
       {"DocPutS", reinterpret_cast<uintptr_t>(DocPutS)},
       {"DocSaveCpp", reinterpret_cast<uintptr_t>(DocSaveCpp)},
+      {"DocSizeCpp", reinterpret_cast<uintptr_t>(DocSizeCpp)},
       {"ExeCmdLine", reinterpret_cast<uintptr_t>(ExeCmdLine)},
       {"ExtChgCpp", reinterpret_cast<uintptr_t>(ExtChgCpp)},
       {"ExtDftCpp", reinterpret_cast<uintptr_t>(ExtDftCpp)},

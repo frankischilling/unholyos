@@ -150,21 +150,23 @@ static CMenu *MenuNew(const char *st, int64_t flags, CTask *task,
   m->flags = flags;
   m->attr = BLUE << 4 | YELLOW;
 
-  CCmpCtrl cc;
-  CLexFile file;
-  LexSourceInit(cc, file, st, 0, nullptr, fs->hash_table);
-  QueIns(cc, *fs->last_cc);
-  Lex(cc);
-  bool okay = MenuNewSub(cc, task, &m->sub, error);
-  if (okay && cc.token == TK_ERROR) {
+  auto *cc=CmpCtrlNew(st,CCF_DONT_FREE_BUF);
+  if (!cc) {
+    Free(m);
+    return nullptr;
+  }
+  QueIns(*cc, *fs->last_cc);
+  Lex(*cc);
+  bool okay = MenuNewSub(*cc, task, &m->sub, error);
+  if (okay && cc->token == TK_ERROR) {
     error = "Invalid menu source";
     okay = false;
   }
-  exception = cc.jit_exception;
+  exception = cc->jit_exception;
   if (!okay && !exception)
-    LexExceptReport(cc, error);
-  QueRem(cc);
-  LexSourceDel(cc);
+    LexExceptReport(*cc, error);
+  QueRem(*cc);
+  CmpCtrlDelCpp(cc);
   if (!okay) {
     MenuDelCpp(m);
     return nullptr;

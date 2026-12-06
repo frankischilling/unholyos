@@ -69,6 +69,7 @@ void DocUndoRestore(CDoc &doc);
 void DocRst(CDoc &doc, bool is_old);
 void DocFlagsToggle(CDoc &doc, uint64_t tog_flags);
 extern "C" void DocDelCpp(CDoc *doc);
+extern "C" size_t DocSizeCpp(CDoc *doc);
 extern "C" void DocLoadCpp(CDoc *doc, const uint8_t *src, int64_t size);
 extern "C" CDoc *DocReadCpp(const char *name, int64_t flags);
 CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
