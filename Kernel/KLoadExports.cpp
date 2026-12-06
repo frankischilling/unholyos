@@ -359,7 +359,7 @@ void DitherColor2HC(), PopUpColorDitherHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC(), AdamLogHC();
 void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
 void CPURepHC(), PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
-void tSHC(), TimeCalHC(), BlinkHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
+void SysTimerReadHC(), tSHC(), TimeCalHC(), BlinkHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
 void EndianU16HC(), EndianU32HC(), EndianI64HC();
 void SndHC(), ScrnCastHC(), SndRstHC(), BeepHC(), MuteHC(), IsMuteHC();
 void SilentHC(), IsSilentHC();
@@ -954,6 +954,7 @@ bool LoadKernel(CTask &task)
       {"PutHex", reinterpret_cast<uintptr_t>(PutHexHC)},
       {"PutChars", reinterpret_cast<uintptr_t>(PutCharsHC)},
       {"PutS", reinterpret_cast<uintptr_t>(PutSHC)},
+      {"SysTimerRead", reinterpret_cast<uintptr_t>(SysTimerReadHC)},
       {"tS", reinterpret_cast<uintptr_t>(tSHC)},
       {"TimeCal", reinterpret_cast<uintptr_t>(TimeCalHC)},
       {"EndianU16", reinterpret_cast<uintptr_t>(EndianU16HC)},

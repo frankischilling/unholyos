@@ -6,13 +6,6 @@
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Compiler/CompilerA.hpp"
 
-// Keep one copy of the prefix in the kernel test image.
-[[gnu::noinline]] static void BootSerialReport(const char *message)
-{
-  SerialPutS("UnholyOS: ");
-  SerialPutS(message);
-}
-
 [[gnu::noinline]] void BootHexField(const char *label, uint64_t value)
 {
   SerialPutS(label);

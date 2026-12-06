@@ -602,6 +602,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"PutChars", U0, FF_RET1, {{"ch", U64}}},
       {"PutS", U0, FF_RET1, {{"st", U8Ptr}}},
       {"tS", F64, FF_RET1, {}},
+      {"SysTimerRead", I64, FF_RET1, {}},
       {"TimeCal", I64, FF_RET1, {}},
       {"EndianI64", I64, FF_RET1, {{"d", I64}}},
       {"EndianU16", U16, FF_RET1, {{"d", U16}}},

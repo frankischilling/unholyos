@@ -65,26 +65,39 @@ extern "C" uint64_t IsDbgModeCpp()
   return __atomic_load_n(&sys_semas[SEMA_DBG_MODE].flags, __ATOMIC_RELAXED) & 1;
 }
 
+static uint64_t &SysTimerLock()
+{
+  auto &flags=sys_semas[SEMA_SYS_TIMER].flags;
+  if (__atomic_load_n(&mp_cnt,__ATOMIC_ACQUIRE)>1)
+    asm volatile("jmp 2f; 1: pause; 2: lock btsq $0,%0; jc 1b"
+                 : "+m"(flags) : : "cc","memory");
+  return flags;
+}
+
 extern "C" void IntCore0TimerHndlr()
 {
+  auto &sema=SysTimerLock();
   __atomic_add_fetch(&cnts.jiffies, uint64_t{1}, __ATOMIC_RELAXED);
   cnts.timer += SYS_TIMER0_PERIOD + 1;
+  __atomic_fetch_and(&sema,~uint64_t{1},__ATOMIC_RELEASE);
   auto count = __atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE);
   for (int64_t i = 1; i < count; ++i)
     MPInt(I_TIMER, i);
   OutU8(0x20, 0x20);
 }
 
-uint64_t SysTimerRead()
+extern "C" uint64_t SysTimerRead()
 {
   uint64_t flags;
   asm volatile("pushfq; popq %0; cli" : "=r"(flags) : : "memory");
+  auto &sema=SysTimerLock();
   OutU8(0x43, 0);
   uint16_t lo = InU8(0x40);
   int64_t count = lo | (uint16_t{InU8(0x40)} << 8);
   if (count == SYS_TIMER0_PERIOD && (InU8(0x20) & 1))
     count = -1;
   uint64_t result = cnts.timer + SYS_TIMER0_PERIOD - count;
+  __atomic_fetch_and(&sema,~uint64_t{1},__ATOMIC_RELEASE);
   asm volatile("pushq %0; popfq" : : "r"(flags) : "cc", "memory");
   return result;
 }

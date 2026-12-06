@@ -133,28 +133,28 @@ extern "C" void KMainCpp()
   OutU8(0x61, InU8(0x61) & ~3);
   asm volatile("movq %%fs:0,%0" : "=r"(adam_task));
   if (!BlkPoolsInit(adam_task)) {
-    SerialPutS("UnholyOS: Could not initialize memory pools\r\n");
+    BootSerialReport("Could not initialize memory pools\r\n");
     return;
   }
   if (!SysGlblsInit()) {
-    SerialPutS("UnholyOS: Could not initialize kernel globals\r\n");
+    BootSerialReport("Could not initialize kernel globals\r\n");
     return;
   }
   if (!KeyDevInit()) {
-    SerialPutS("UnholyOS: Could not initialize keyboard output devices\r\n");
+    BootSerialReport("Could not initialize keyboard output devices\r\n");
     return;
   }
   if (!Mem32DevInit(adam_task->data_heap)) {
-    SerialPutS("UnholyOS: Could not initialize device memory ranges\r\n");
+    BootSerialReport("Could not initialize device memory ranges\r\n");
     return;
   }
   UncachedAliasAlloc();
   if (!LoadKernel(*adam_task)) {
-    SerialPutS("UnholyOS: Could not register kernel symbols\r\n");
+    BootSerialReport("Could not register kernel symbols\r\n");
     return;
   }
   if (!SysGrInit()) {
-    SerialPutS("UnholyOS: Could not initialize text globals\r\n");
+    BootSerialReport("Could not initialize text globals\r\n");
     return;
   }
   constexpr char adam_name[]="Adam Task CPU00";
@@ -166,24 +166,24 @@ extern "C" void KMainCpp()
   TaskDerivedValsUpdateCpp(adam_task,true);
 
   if (!SysDefinesLoad()) {
-    SerialPutS("UnholyOS: Could not register system definitions\r\n");
+    BootSerialReport("Could not register system definitions\r\n");
     return;
   }
   if (!IntInit1()) {
-    SerialPutS("UnholyOS: Could not initialize the interrupt table\r\n");
+    BootSerialReport("Could not initialize the interrupt table\r\n");
     return;
   }
   TimersInit();
   IntsInit();
   if (!IntInit2()) {
-    SerialPutS("UnholyOS: Could not initialize fault handlers\r\n");
+    BootSerialReport("Could not initialize fault handlers\r\n");
     return;
   }
   SYS_RUN_LEVEL |= RLF_INTERRUPTS;
   asm volatile("sti" : : : "memory");
   TimeCal();
   if (!BlkDevGlblsInit()) {
-    SerialPutS("UnholyOS: Could not allocate drive tables\r\n");
+    BootSerialReport("Could not allocate drive tables\r\n");
     return;
   }
   adam_task->cur_dv = BlkDevsInitAll();
@@ -198,21 +198,21 @@ extern "C" void KMainCpp()
     blkdev.ins_unit=bd->unit;
   }
   if (!Core0TaskInit()) {
-    SerialPutS("UnholyOS: Could not initialize the idle task\r\n");
+    BootSerialReport("Could not initialize the idle task\r\n");
     return;
   }
   Core0StartMP();
   if (!KbdMsInit()) {
-    SerialPutS("UnholyOS: Could not allocate keyboard and mouse FIFOs\r\n");
+    BootSerialReport("Could not allocate keyboard and mouse FIFOs\r\n");
     return;
   }
   MsInit();
   if (!KbdInit())
-    SerialPutS("UnholyOS: Could not initialize the PS/2 keyboard\r\n");
+    BootSerialReport("Could not initialize the PS/2 keyboard\r\n");
   if (MsHardDrvrInstall())
     KbdMsService();
   else
-    SerialPutS("UnholyOS: Could not initialize the PS/2 mouse\r\n");
+    BootSerialReport("Could not initialize the PS/2 mouse\r\n");
 #ifdef UNHOLYOS_BOOT_TESTS
   BootPreCompilerProbe();
 #endif
@@ -223,7 +223,7 @@ extern "C" void KMainCpp()
                        : nullptr;
   if (!compiler) {
     BootPutS("Could not load compiler module");
-    SerialPutS("UnholyOS: Could not load compiler module\r\n");
+    BootSerialReport("Could not load compiler module\r\n");
     return;
   }
 #ifdef UNHOLYOS_BOOT_TESTS
@@ -232,7 +232,7 @@ extern "C" void KMainCpp()
   const int64_t *compiler_status = nullptr;
   if (!LoadCompilerImports(*compiler, compiler_status)) {
     BootPutS("Could not bind compiler imports");
-    SerialPutS("UnholyOS: Could not bind compiler imports\r\n");
+    BootSerialReport("Could not bind compiler imports\r\n");
     return;
   }
 #ifdef UNHOLYOS_BOOT_TESTS
@@ -240,7 +240,7 @@ extern "C" void KMainCpp()
 #endif
   if (!LoadPass2(*compiler) || *compiler_status != 1) {
     BootPutS("Could not initialize compiler module");
-    SerialPutS("UnholyOS: Could not initialize compiler module\r\n");
+    BootSerialReport("Could not initialize compiler module\r\n");
     return;
   }
   SYS_RUN_LEVEL |= RLF_COMPILER;
@@ -250,13 +250,13 @@ extern "C" void KMainCpp()
     BootKernelCfgReport();
 #endif
     BootPutS("Text mode: kernel ready; graphical Adam startup disabled");
-    SerialPutS("UnholyOS: text mode kernel ready; graphical Adam startup disabled\r\n");
+    BootSerialReport("text mode kernel ready; graphical Adam startup disabled\r\n");
     for (;;)
       asm volatile("cli; hlt" : : : "memory");
   }
   if (!StartOS())
     return;
   SYS_RUN_LEVEL |= RLF_ADAM_SERVER;
-  SerialPutS("UnholyOS: kernel entered in 64-bit mode\r\n");
+  BootSerialReport("kernel entered in 64-bit mode\r\n");
   SrvTaskContCpp();
 }

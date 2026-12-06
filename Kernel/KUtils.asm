@@ -208,7 +208,7 @@ GLOBAL TextRectHC,TextBorderHC,WinZBufUpdateHC
 GLOBAL RawHC,RawPutCharHC,VGAFlushHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC,PutSrcLinkHC,FixSetHC,AdamErrHC,AdamLogHC
 GLOBAL CPURepHC,MPCPURepEntry,PCIRepHC,MemBIOSRepHC,MemPageRepHC
 EXTERN CPURep,MPCPURep,PCIRep,MemBIOSRep,MemPageRep
-GLOBAL tSHC,TimeCalHC,BusyHC,SleepUntilHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
+GLOBAL SysTimerReadHC,tSHC,TimeCalHC,BusyHC,SleepUntilHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
 GLOBAL EndianU16HC,EndianU32HC,EndianI64HC
 GLOBAL BlinkHC
 GLOBAL WallPaperHC,DrawTermBttnHC,LeftClickTermBttnHC
@@ -573,7 +573,7 @@ EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
 EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp,AdamLogCpp
 EXTERN ECpp,ManCpp,EdLiteCpp,ToFileLineCpp,FixCpp
-EXTERN tSCpp,TimeCal,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
+EXTERN SysTimerRead,tSCpp,TimeCal,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN EndianU16Cpp,EndianU32Cpp,EndianI64Cpp
 EXTERN BlinkCpp
 EXTERN WallPaper,DrawTermBttn,LeftClickTermBttn
@@ -1403,6 +1403,7 @@ HOLYC_CPP MPCPURepEntry,MPCPURep,1
 HOLYC_CPP PCIRepHC,PCIRep,0
 HOLYC_CPP MemBIOSRepHC,MemBIOSRep,0
 HOLYC_CPP MemPageRepHC,MemPageRep,0
+HOLYC_CPP SysTimerReadHC,SysTimerRead,0
 HOLYC_CPP tSHC,tSCpp,0
 HOLYC_CPP TimeCalHC,TimeCal,0
 HOLYC_CPP EndianU16HC,EndianU16Cpp,1

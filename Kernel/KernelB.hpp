@@ -571,7 +571,7 @@ bool IntInit1();
 extern CCntsGlbls cnts;
 bool IntInit2();
 void IntsInit();
-uint64_t SysTimerRead();
+extern "C" uint64_t SysTimerRead();
 uint64_t HPET();
 extern "C" int64_t TimeCal();
 extern "C" int64_t EndianI64Cpp(int64_t d);

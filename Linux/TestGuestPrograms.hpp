@@ -936,6 +936,15 @@ inline void CCharacterGraphicsTest::RunPrograms()
           ("Multicore profiler probe failed\n" + profiler).c_str());
     std::cout << "MP profiler checks 7 DONE\n";
     if (reference)
+      upload(fs::absolute("Linux/Fixtures/PITTimerProbe.HC"),true);
+    else
+      cmd(R"hc(ExeFile2("::/PITTimerProbe.HC");0;)hc");
+    const auto pit_screen=visible(wait_text("PIT timer checks "));
+    const auto *pit_result=count>1 ? "PIT timer checks F DONE" : "PIT timer checks 3 DONE";
+    Check(pit_screen.find(pit_result)!=std::string::npos,
+          ("PIT timer probe failed\n"+pit_screen).c_str());
+    std::cout << pit_result << '\n';
+    if (reference)
       upload(fs::absolute("Linux/Fixtures/MultiProcIPIProbe.HC"), true);
     else
       cmd(R"hc(ExeFile2("::/MultiProcIPIProbe.HC");0;)hc");

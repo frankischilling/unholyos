@@ -822,6 +822,14 @@ advancing the global jiffy twice. The PS/2 service stays on Core 0.
 The startup path covers the reference's xAPIC mapping. Core restart,
 cross-core debugger entry, and x2APIC machines remain unverified.
 
+`Kernel/KMisc.cpp` follows `Kernel/KMisc.HC::SysTimerRead` and
+`IntCore0TimerHndlr`. On multiple CPUs, both use `SEMA_SYS_TIMER`
+to serialize the PIT latch, byte reads, and global timer update.
+The interrupt handler releases the semaphore before forwarding the
+tick. The HolyC `SysTimerRead` entry restores the caller's interrupt
+flag. `PITTimerProbe.HC` checks the flag and holds the semaphore
+from another CPU to exercise both paths.
+
 `Compiler/PrsExp.cpp` and `Compiler/BackC.cpp` emit an inline FS read for
 `Fs` and relocate a function address taken with `&`. The bootstrap
 headers expose the task fields used by the scheduler. Full function
