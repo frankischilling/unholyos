@@ -513,7 +513,9 @@ bool BlkPoolsInit(CTask *task);
 CHeapCtrl *HeapCtrlInit(CTask *task, CBlkPool *bp);
 void HeapCtrlDel(CHeapCtrl *hc);
 
-uint64_t *MemPageTable(uintptr_t addr);
+extern "C" uint64_t mem_page_size asm("MEM_PAGE_SIZE");
+extern "C" uint64_t *MemPageTable(uintptr_t addr);
+extern "C" int64_t Scale2Mem(int64_t min,int64_t max,int64_t limit);
 void UncachedAliasAlloc();
 
 void Free(void *ptr);

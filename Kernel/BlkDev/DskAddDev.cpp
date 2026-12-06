@@ -70,9 +70,7 @@ bool BlkDevGlblsInit()
   blkdev.first_dvd_drv_let = kcfg_first_dvd_drv_let;
   for (size_t i = 0; i < DRVS_NUM; i++)
     blkdev.let_to_drv[i] = drives + i;
-  auto *bp=SYS_DATA_BP?SYS_DATA_BP:SYS_CODE_BP;
-  DskCacheInitCpp(KCfgScale2Mem(bp->alloced_u8s,kcfg_cache_min,kcfg_cache_max,
-                              kcfg_cache_limit));
+  DskCacheInitCpp(Scale2Mem(kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit));
   return true;
 }
 

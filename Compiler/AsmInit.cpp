@@ -645,6 +645,7 @@ static bool CmpFillHash(CHashTable *table)
       {"EXT_HEAPLOG_MALLOC", "2"}, {"EXT_HEAPLOG_FREE", "3"},
       {"EXT_DBG_RESUME", "4"}, {"EXT_EXTS_NUM", "5"},
       {"SEMA_FAR_CALL32", "12"}, {"SEMA_DEV_MEM", "13"},
+      {"MRT_UNUSED", "0"}, {"MRT_RAM", "1"}, {"MRT_DEV", "2"},
       {"SEMA_VGA", "14"}, {"SEMA_UPDATE_WIN_Z_BUF", "15"},
       {"MPN_VECT", "0x97"}, {"MP_VECT_ADDR", "(MPN_VECT*0x1000)"},
       {"CDATE_YEAR_DAYS", "365.24225"}, {"MEM_MIN_MEG", "512"},

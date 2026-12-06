@@ -67,6 +67,37 @@ static void BootSourceModulesReport(CTask &task,const char *stems)
   }
 }
 
+static void BootProbeList(const CDrv &dv,const char *path,bool compile)
+{
+  auto &task=*adam_task;
+  size_t size;
+  auto *list=reinterpret_cast<char *>(FileRead(dv,path,size,task.data_heap));
+  if (!list)
+    return;
+  auto *end=list+size;
+  for (auto *p=list;p<end;p++)
+    if (*p=='\r' || *p=='\n')
+      *p=0;
+  char source[STR_LEN];
+  for (auto *p=list;p<end;) {
+    if (!*p) {
+      p++;
+      continue;
+    }
+    auto len=StrLen(p);
+    if (len>sizeof(source)-5) {
+      p+=len+1;
+      continue;
+    }
+    p+=BootHolyCPath(source,p);
+    if (compile)
+      BootSourceModuleReport(dv,task,source);
+    else
+      BootFileProgramReport(dv,source);
+  }
+  Free(list);
+}
+
 static void BootDVDReport(const CDrv &dv)
 {
   CRedSeaDirEntry boot, kernel;
@@ -627,10 +658,7 @@ static void BootRasterReport(const CDrv &dv)
     return;
   if (auto *ram = MountedDrive('B'))
     BootGuestFileReport(*ram, "/RasterProbe.GR.Z");
-  BootFileProgramsReport(dv,
-      "Blot3Probe\0DepthSpansProbe\0MatrixProbe\0PenProbe\0"
-      "ArrowProbe\0TaskSettingsProbe\0WinScrollProbe\0"
-      "ScrollControlsProbe\0DocRefreshProbe\0ViewAnglesProbe\0MenuProbe\0");
+  BootProbeList(dv,"/Linux/ProbeRaster.LST",false);
   BootSerialReport("raster context ");
   SerialPutHex(reinterpret_cast<uintptr_t>(gr.dc->body));
   SerialPutS("\r\n");
@@ -861,11 +889,7 @@ static void BootClassRecordsReport(const CDrv &dv)
 {
   if (!BootFileProgramReport(dv, "/ClassRecordsProbe.HC").okay)
     return;
-  BootFileProgramsReport(dv,
-      "ClassOffsetProbe\0ZeroSizeMemberProbe\0ClassLocationProbe\0"
-      "WallPaperStatsProbe\0HeapHelpersProbe\0ButtonControlsProbe\0"
-      "ClassDeclProbe\0ClassDeclModuleProbe\0"
-      "ClassScalarWidthsProbe\0ClassScalarModuleProbe\0");
+  BootProbeList(dv,"/Linux/ProbeClasses.LST",false);
   constexpr auto *name = "CClassRecordsNativeRetry";
   auto *table = adam_task->hash_table;
   uint64_t checks = 0;
@@ -1537,22 +1561,7 @@ void BootProbe()
     auto *trace=KeyDevAddCpp(reinterpret_cast<uintptr_t>(BootProbePutKeyHC),
                             reinterpret_cast<uintptr_t>(BootProbePutSHC),
                             0x50000000,false);
-    BootFileProgramsReport(*adam_task->cur_dv,
-        "DriveServicesProbe\0PathNamesProbe\0"
-        "DirectoryServicesProbe\0FileUtilitiesProbe\0"
-        "FileReportsProbe\0ArchiveStreamProbe\0"
-        "LinkChkProbe\0EdLiteProbe\0"
-        "ToDolDocProbe\0ODEProbe\0"
-        "FindProbe\0DocUtilsProbe\0"
-        "StrUtilsProbe\0TouchProbe\0"
-        "FileBMPProbe\0ScaleIndentAllocationProbe\0"
-        "ClusterEntryProbe\0DiskCacheProbe\0"
-        "StorageLifecycleProbe\0StorageLifecycleNativeProbe\0"
-        "FileBackedRedSeaProbe\0FileBackedRedSeaWriteProbe\0"
-        "FileBackedRedSeaNativeProbe\0NestedRedSeaProbe\0"
-        "RedSeaFreeListProbe\0RedSeaISOImageProbe\0"
-        "NestedRedSeaNativeProbe\0OpticalImageProbe\0"
-        "ListUtilitiesProbe\0FunctionPtrCastRejectProbe\0");
+    BootProbeList(*adam_task->cur_dv,"/Linux/ProbeFiles.LST",false);
     BootAOTProgramsReport(*adam_task->cur_dv,
         "OptimizerAOTProbe\0\0OptimizerProbe\0\0"
         "RegisterAllocationAOTProbe\0NarrowRegisterAOTProbe\0\0"
@@ -1677,16 +1686,7 @@ void BootProbe()
     BootFileProgramsReport(*adam_task->cur_dv,
         "DocFrame\0DocButton\0DirectoryProbe\0DirContextProbe\0"
         "FileStreamProbe\0FileCopyProbe\0");
-    BootSourceModulesReport(*adam_task,
-        "Doc/QueueProbe\0MathHelpersProbe\0MusicPrecision\0"
-        "WaveformProbe\0SndWaveProbe\0SndFileProbe\0"
-        "SoundEffectsProbe\0HashLookupProbe\0FramePtrProbe\0"
-        "ProcessorIntrinsicProbe\0ProcessorServices\0RepOutByte\0"
-        "PublicCallProbe\0DebugExtensionProbe\0TimerProfilerProbe\0KernelMiscProbe\0"
-        "ScalarDerefProbe\0"
-        "AggregateScalarProbe\0StrScanProbe\0DocScanProbe\0"
-        "StringUtilitiesProbe\0WildMatchProbe\0StrPrintFlagsProbe\0"
-        "FloatScanProbe\0DateScanProbe\0StringCompareProbe\0");
+    BootProbeList(*adam_task->cur_dv,"/Linux/ProbeModules.LST",true);
     if (BootFileProgramReport(*adam_task->cur_dv, "/FifoProbe.HC").okay) {
       auto *fun = reinterpret_cast<CHashFun *>(
           HashFind("FifoProbe", adam_task->hash_table, HTT_FUN));
