@@ -172,6 +172,7 @@ extern "C" void KMainCpp()
     BootSerialReport("Could not register system definitions\r\n");
     return;
   }
+  Core0Init();
   if (!IntInit1()) {
     BootSerialReport("Could not initialize the interrupt table\r\n");
     return;
@@ -204,7 +205,11 @@ extern "C" void KMainCpp()
     BootSerialReport("Could not initialize the idle task\r\n");
     return;
   }
-  Core0StartMP();
+  if (!kcfg_no_mp) {
+    BootPutS("MultiCore Start");
+    Core0StartMP();
+    SYS_RUN_LEVEL |= RLF_MP;
+  }
   if (!KbdMsInit()) {
     BootSerialReport("Could not allocate keyboard and mouse FIFOs\r\n");
     return;

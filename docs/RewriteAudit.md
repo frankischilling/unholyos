@@ -45,7 +45,7 @@ part of the full rewrite.
   its `MakeBlkDev.HC`; the active cluster implementation is `DskClus.HC`.
 - `Kernel/KCfg.inc` and `Kernel/KCfg.hpp` implement host-build configuration
   with actual memory, heap, and variable initialization; boot and home drive
-  selection; primary IDE discovery; and disk cache sizing. The five focused
+  selection; primary IDE discovery; disk cache sizing; and single-CPU startup. The five focused
   boot profiles in [KernelConfiguration.md](KernelConfiguration.md) cover
   default and alternate values, separate data heaps, and text-mode startup.
   The original interactive configuration and complete drive discovery

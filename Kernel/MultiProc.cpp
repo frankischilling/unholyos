@@ -176,7 +176,7 @@ extern "C" [[noreturn]] void CoreAPSethInitCpp()
   }
 }
 
-void Core0StartMP()
+void Core0Init()
 {
   CRAXRBCRCXRDX ee;
   CPUId(1,&ee);
@@ -187,18 +187,23 @@ void Core0StartMP()
   if (edx || (eax & ~0x100U) != 0xFEE00800)
     return;
 
+  CSysLimitBase gdtr;
+  asm volatile("sgdt %0" : "=m"(gdtr));
+  CurrentCPU()->tss = TSSNew(0, gdtr);
+  MPAPICInit();
+}
+
+void Core0StartMP()
+{
+  auto *bsp = CurrentCPU();
+  if (!bsp->tss)
+    return;
   auto *slots = reinterpret_cast<CCPU *>(
       CAlloc(sizeof(CCPU) * MP_PROCESSORS_NUM, adam_task->code_heap));
   if (!slots)
     return;
   CSysLimitBase gdtr;
   asm volatile("sgdt %0" : "=m"(gdtr));
-  auto *bsp = CurrentCPU();
-  bsp->tss = TSSNew(0, gdtr);
-  if (!bsp->tss) {
-    Free(slots);
-    return;
-  }
   auto *start = reinterpret_cast<uint8_t *>(MP_VECT_ADDR);
   MemCpy(start, COREAP_16BIT_INIT, COREAP_16BIT_INIT_END - COREAP_16BIT_INIT);
   MemCpy(start + (AP_GDT_PTR - COREAP_16BIT_INIT), &gdtr, sizeof(gdtr));
@@ -207,7 +212,6 @@ void Core0StartMP()
   __atomic_store_n(&mp_admission_closed, 0, __ATOMIC_RELEASE);
   __atomic_store_n(&mp_cnt_lock, 0, __ATOMIC_RELEASE);
 
-  MPAPICInit();
   LAPIC(LAPIC_LVT_ERR) = (LAPIC(LAPIC_LVT_ERR) & ~0xFFU) | (MP_VECT_ADDR >> 12);
   asm volatile("wbinvd" : : : "memory");
   if (MPIntReady()) {
@@ -280,10 +284,7 @@ void Core0StartMP()
     if (!(__atomic_load_n(&flags, __ATOMIC_ACQUIRE) & TASKF_AWAITING_MSG))
       break;
   }
-  if (started > 1) {
-    __atomic_store_n(&mp_cnt, started, __ATOMIC_RELEASE);
-    SYS_RUN_LEVEL |= RLF_MP;
-  }
+  __atomic_store_n(&mp_cnt, started, __ATOMIC_RELEASE);
 }
 
 extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
