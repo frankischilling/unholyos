@@ -178,6 +178,7 @@ extern "C" void DocDump(CDoc *doc, int64_t us_delay);
 extern "C" CDocEntryBase *DocPrintCpp(CDoc *doc, const char *fmt, int64_t argc,
                                       const uint64_t *argv);
 void DocPrintPartialData(CDoc &doc, const char *text);
+CHashDefineStr *DocDataList(const CDoc &doc,const CDocEntry &entry);
 void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d = DOCM_CANCEL);
 bool DocDataScan(CDoc &doc, CDocEntry &entry);
 extern const uint64_t doc_form_type_flags;

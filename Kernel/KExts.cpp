@@ -30,9 +30,11 @@ bool DocImportsBind(CHashTable *table)
       HashFind("DocBottom", table, HTT_EXPORT_SYS_SYM));
   auto *get_str = reinterpret_cast<const CHashExport *>(
       HashFind("DocGetStr2", table, HTT_EXPORT_SYS_SYM));
+  auto *pick_list = reinterpret_cast<const CHashExport *>(
+      HashFind("PopUpPickLst", table, HTT_EXPORT_SYS_SYM));
   if (!unlock || !unlock->val || !bottom || !bottom->val ||
-      !get_str || !get_str->val)
+      !get_str || !get_str->val || !pick_list || !pick_list->val)
     return false;
-  doc_imports = {unlock->val, bottom->val, get_str->val};
+  doc_imports = {unlock->val, bottom->val, get_str->val, pick_list->val};
   return true;
 }

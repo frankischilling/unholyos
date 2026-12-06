@@ -2958,8 +2958,7 @@ collapsed tree entries in the file picker.
 The original `Demo/Dsk/DataBase.HC` and `Demo/DolDoc/Form.HC` run unchanged.
 `DocDataScan` uses the shared `Kernel/StrScan.cpp` scanner for bound
 fields. The full editor status bar, menu, undo, and task-end handling
-remain incomplete. List selection uses a modal
-document in the current task rather than a separate popup task.
+remain incomplete. List selection opens the picker in a popup task.
 
 `Kernel/BlkDev/DskDirB.cpp` exposes `HomeSet`, and the compiler headers expose
 the existing RAM-drive creation and lookup APIs so the database can write
@@ -3073,6 +3072,15 @@ Form navigation uses the shared `DocPutKey` paths from
 selection traversal in forms. Enter on an editable data field runs
 `EdCharIns`, which inserts a newline in insert mode and moves past the
 current displayed row in overstrike mode.
+
+`Adam/DolDoc/DocRun.cpp::DocEntryRunCpp` uses the list action from
+`DocRun.HC` for both forms and standalone list widgets. It looks up the
+define list in the document window task's table and calls the bound HolyC
+entry for `DocPopUpGet.cpp::PopUpPickLstCpp`. Selecting an alias writes its
+canonical index and displays the canonical label. CANCEL leaves the field
+in place.
+`make test-doc-list` exercises a standalone widget and the unchanged
+`Demo/DolDoc/Form.HC`.
 
 `Adam/DolDoc/DocForm.HC::DocDataFmt` supplies zero for
 `RT_I0` and `RT_U0` fields. `DocDataScan` still applies the data tag's

@@ -565,7 +565,7 @@ ic_cont:
   constexpr auto actions = DOCEF_LEFT_EXP | DOCEF_RIGHT_EXP | DOCEF_LEFT_CB |
                            DOCEF_RIGHT_CB | DOCEF_LEFT_MACRO | DOCEF_RIGHT_MACRO |
                            DOCEF_LEFT_IN_STR | DOCEF_RIGHT_IN_STR | DOCEF_LINK |
-                           DOCEF_CHECK_COLLAPSABLE;
+                           DOCEF_CHECK_COLLAPSABLE | DOCEF_LST;
   if ((ch==' ' || ch=='\n') && !(sc&(SCF_ALT|SCF_CTRL|SCF_SHIFT|SCF_KEY_DESC)) &&
       entry!=&doc.head && (entry->de_flags&actions)) {
     doc.cmd_U8=ch;

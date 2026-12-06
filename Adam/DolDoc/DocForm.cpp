@@ -74,9 +74,9 @@ extern "C" void DocFormBwdCpp(CDoc *doc, uint64_t giveup)
   }
 }
 
-static CHashDefineStr *DataList(CDoc &doc, CDocEntry &entry)
+CHashDefineStr *DocDataList(const CDoc &doc,const CDocEntry &entry)
 {
-  return entry.define_str && doc.win_task
+  return (entry.base.de_flags & DOCEF_DEFINE) && entry.define_str && doc.win_task
              ? reinterpret_cast<CHashDefineStr *>(
                    HashFind(entry.define_str, doc.win_task->hash_table, HTT_DEFINE_STR))
              : nullptr;
@@ -131,7 +131,7 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
     d = size ? DataValue(ptr, entry.raw_type, size) : 0;
   }
   if (base.de_flags & DOCEF_LST) {
-    auto *list = DataList(doc, entry);
+    auto *list = DocDataList(doc, entry);
     const char *label = list && 0 <= d && d < list->cnt ? list->sub_idx[d] : "";
     uint64_t arg = reinterpret_cast<uintptr_t>(label);
     auto *tag = StrPrintJoin(nullptr, "[%s]", 1, &arg);
@@ -266,9 +266,7 @@ bool DocDataScan(CDoc &doc, CDocEntry &entry)
       return true;
     }
   } else if (base.de_flags & DOCEF_LST) {
-    auto *list = base.tag && (base.de_flags & DOCEF_DEFINE)
-                     ? DataList(doc, entry)
-                     : nullptr;
+    auto *list = base.tag ? DocDataList(doc, entry) : nullptr;
     if (list) {
       auto *label = StrNew(base.tag, CurrentTask()->data_heap);
       if (!label)
@@ -329,39 +327,6 @@ bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc)
       entry->de_flags ^= DOCEF_CHECKED_COLLAPSED;
       if (entry->de_flags & DOCEF_UPDATE_DATA)
         DocDataScan(doc, full);
-      return true;
-    }
-    if (entry->de_flags & DOCEF_LST) {
-      auto *list = DataList(doc, full);
-      if (!list || list->cnt <= 0)
-        return true;
-      auto *menu = DocNewCpp(nullptr, doc.mem_task);
-      if (!menu)
-        return true;
-      menu->flags |= DOCF_FORM;
-      for (int64_t i = 0; i < list->cnt; i++) {
-        auto *item = reinterpret_cast<CDocEntry *>(
-            CAlloc(sizeof(CDocEntry), MemTaskHeap(menu->mem_task)));
-        if (!item)
-          break;
-        item->base.type = DOCT_MENU_VAL;
-        item->base.de_flags = DOCEF_TAG | DOCEF_ESC | DOCEF_LEFT_EXP;
-        item->base.tag = StrNew(list->sub_idx[i], MemTaskHeap(menu->mem_task));
-        item->attr = i;
-        DocInsEntry(*menu, item->base);
-        DocPutS(*menu, "\n", 1);
-      }
-      DocUnlock(doc);
-      bool accepted = DocEdCpp(menu, DOF_SIZE_MIN);
-      int64_t selected = accepted && menu->cur_entry != &menu->head
-                             ? reinterpret_cast<CDocEntry *>(menu->cur_entry)->attr
-                             : DOCM_CANCEL;
-      DocDelCpp(menu);
-      DocLock(doc);
-      if (selected != DOCM_CANCEL) {
-        DocDataFmt(doc, full, selected);
-        DocDataScan(doc, full);
-      }
       return true;
     }
     doc.cmd_U8 = ch;
