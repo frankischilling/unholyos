@@ -684,7 +684,7 @@ constexpr CTextProbe doc_callbacks_probes[]{
 
 constexpr CTextProbe lex_expression_probe{
     "lex-expression", "/LexExpressionProbe.HC", "", "Lex expression ",
-    "DONE", "Lex expression 1F DONE\n", {}, true};
+    "DONE", "Lex expression FF DONE\n", {}, true};
 
 constexpr CTextProbe fixed_array_init_probe{
     "fixed-array-init", "/FixedArrayInitProbe.HC", "", "Fixed array init ",
