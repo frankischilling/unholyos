@@ -433,19 +433,24 @@ struct CDocLayoutPrefix
     if (y >= y_plot_top || (!full_refresh && entry->y > partial_bottom))
       break;
     auto *next = entry->next;
-    const bool line = entry->Type() == DOCT_NEW_LINE && !entry->de_flags;
-    const bool text = entry->Type() == DOCT_TEXT &&
-                      entry->de_flags == DOCEF_TAG && entry->tag &&
-                      entry->type != next->type;
-    if (!(text || line) || (!same_win && next->Type() == DOCT_SOFT_NEW_LINE))
+    if (!same_win && next->Type() == DOCT_SOFT_NEW_LINE)
       break;
-    const int64_t len = text ? DocReadTagLen(entry->tag) : 0;
-    if (text && !len)
+    int64_t len=0;
+    if (entry->Type() == DOCT_TEXT) {
+      const auto *tag=entry->tag;
+      if (entry->de_flags != DOCEF_TAG || !tag || entry->type == next->type)
+        break;
+      len=DocReadTagLen(tag);
+      if (!len)
+        break;
+    } else if (entry->Type() != DOCT_NEW_LINE || entry->de_flags)
       break;
     if (full_refresh) {
+      ++entries;
       entry->x = x;
       entry->y = y;
       entry->page_line_num = page_line;
+      entry->max_col = len;
       if (x < doc.min_x)
         doc.min_x = x;
     }
@@ -462,7 +467,7 @@ struct CDocLayoutPrefix
 #else
     entry->settings = settings;
 #endif
-    if (line) {
+    if (!len) {
       x = left;
       y++;
       page_line++;
@@ -472,15 +477,11 @@ struct CDocLayoutPrefix
         page_line = 0;
     } else
       x += len;
-    if (full_refresh) {
-      ++entries;
-      entry->max_col = len;
-      if (x > doc.max_x)
-        doc.max_x = x;
-    }
+    if (full_refresh && x > doc.max_x)
+      doc.max_x = x;
     entry = next;
   }
-  if (full_refresh && entry != doc.head.next) {
+  if (entries) {
     // The prefix starts at row zero and only advances.
     doc.min_y=0;
     doc.max_y=y;
