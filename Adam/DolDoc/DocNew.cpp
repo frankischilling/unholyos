@@ -69,6 +69,33 @@ CDocLock::CDocLock(CDoc &doc) : locked(DocLock(doc) ? &doc : nullptr)
 {
 }
 
+static bool DocLockForRefresh(CDoc &doc, bool &ready)
+{
+  if (DocTryLock(doc))
+    return true;
+  if (__atomic_load_n(&doc.owning_task, __ATOMIC_ACQUIRE) == CurrentTask())
+    return false;
+
+  const uint64_t start = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED);
+  do {
+    _YIELD();
+    if (__atomic_load_n(&doc.doc_signature, __ATOMIC_ACQUIRE) != DOC_SIGNATURE_VAL)
+      break;
+    if (DocCanLock(doc) && DocTryLock(doc))
+      return true;
+  } while (uint64_t(__atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED)) - start <
+           JIFFY_FREQ / 250);
+  ready = false;
+  return false;
+}
+
+CDocLock::CDocLock(CDoc &doc, bool screen, bool &ready) : locked(nullptr)
+{
+  ready = true;
+  if (screen ? DocLockForRefresh(doc,ready) : DocLock(doc))
+    locked = &doc;
+}
+
 CDocLock::~CDocLock()
 {
   if (locked)

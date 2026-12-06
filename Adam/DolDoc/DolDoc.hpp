@@ -34,6 +34,7 @@ class CDocLock
 {
 public:
   explicit CDocLock(CDoc &doc);
+  CDocLock(CDoc &doc, bool screen, bool &ready);
   ~CDocLock();
   CDocLock(const CDocLock &) = delete;
   CDocLock &operator=(const CDocLock &) = delete;
