@@ -131,6 +131,13 @@ extern "C" [[noreturn]] void RebootCpp()
   SysHlt();
 }
 
+[[gnu::noinline]] static void BootCompilerError(const char *message)
+{
+  BootPutS(message);
+  BootSerialReport(message);
+  SerialPutS("\r\n");
+}
+
 extern "C" void KMainCpp()
 {
   OutU8(0x61, InU8(0x61) & ~3);
@@ -230,8 +237,7 @@ extern "C" void KMainCpp()
                               *adam_task, LDF_JUST_LOAD | LDF_SILENT)
                        : nullptr;
   if (!compiler) {
-    BootPutS("Could not load compiler module");
-    BootSerialReport("Could not load compiler module\r\n");
+    BootCompilerError("Could not load compiler module");
     return;
   }
 #ifdef UNHOLYOS_BOOT_TESTS
@@ -239,16 +245,14 @@ extern "C" void KMainCpp()
 #endif
   const int64_t *compiler_status = nullptr;
   if (!LoadCompilerImports(*compiler, compiler_status)) {
-    BootPutS("Could not bind compiler imports");
-    BootSerialReport("Could not bind compiler imports\r\n");
+    BootCompilerError("Could not bind compiler imports");
     return;
   }
 #ifdef UNHOLYOS_BOOT_TESTS
   BootOpcodeResourceReport(*adam_task->cur_dv);
 #endif
   if (!LoadPass2(*compiler) || *compiler_status != 1) {
-    BootPutS("Could not initialize compiler module");
-    BootSerialReport("Could not initialize compiler module\r\n");
+    BootCompilerError("Could not initialize compiler module");
     return;
   }
   SYS_RUN_LEVEL |= RLF_COMPILER;

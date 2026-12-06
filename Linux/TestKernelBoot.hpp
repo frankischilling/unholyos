@@ -657,7 +657,8 @@ static void VerifyInterrupts(CMonitor &vm, const std::string &output,
     Check(adam_swaps>=3 && swaps>adam_swaps,
           "PIT did not restore Adam and the window manager");
   else
-    Check(adam_swaps >= 3 && swaps == adam_swaps && !idle_ticks,
+    Check(adam_swaps>=3 && swaps==adam_swaps &&
+              (!idle_ticks || output.find(DVD_PORT_PROMPT)!=std::string::npos),
           "PIT did not restore the sole runnable Adam task");
 }
 
@@ -713,13 +714,13 @@ static void VerifyClock(CMonitor &vm, const std::string &output,
 }
 
 static void VerifyBootDrive(CMonitor &vm, const std::string &output,
-                            const CBootMedia &media, bool ide, bool slave)
+                            const CBootMedia &media, bool mounted, bool slave)
 {
   uint64_t drive = ReadPhysical<1>(vm, 0x100368)[0];
-  if (!ide) {
+  if (!mounted) {
     Check(!drive &&
               output.find("Could not mount the boot DVD") != std::string::npos,
-          "Expected the AHCI boot to have no guest IDE drive");
+          "Expected boot to continue without a mounted DVD");
     return;
   }
   const std::regex report(

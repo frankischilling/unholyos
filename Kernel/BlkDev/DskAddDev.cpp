@@ -722,9 +722,10 @@ extern "C" uint64_t DrvEnableCpp(uint8_t drv_let,uint8_t val)
 
 extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor);
 
-extern "C" uint64_t GetBaseUnitCpp(CBlkDev *bd)
+static bool GetBaseUnitPrompt(CBlkDev &bd)
 {
-  if (!bd || bd->type!=BDT_ATAPI || BootDVDProbeAll(*bd))
+  // The boot prompt can open before the usual PS/2 setup.
+  if (!KbdMsInit() || !KbdInit())
     return false;
   PutS("\nDon't worry.  This is not a product\n"
        "registration.\tTempleOS just needs the\n"
@@ -737,10 +738,10 @@ extern "C" uint64_t GetBaseUnitCpp(CBlkDev *bd)
        "CD/DVD I/O Port Base0: 0x");
   char st[STR_LEN];
   GetSCpp(st,STR_LEN,false);
-  bd->base0=Str2I64Cpp(st,16,nullptr);
-  bd->base1=0;
-  bd->unit=0;
-  if (!bd->base0) {
+  bd.base0=Str2I64Cpp(st,16,nullptr);
+  bd.base1=0;
+  bd.unit=0;
+  if (!bd.base0) {
     blkdev.dvd_boot_is_good=false;
     return false;
   }
@@ -749,11 +750,16 @@ extern "C" uint64_t GetBaseUnitCpp(CBlkDev *bd)
   do
     ch=GetCharCpp(nullptr,false,false);
   while (ch<'0' || ch>'1');
-  char echo[]={char(ch),0};
-  PutS(echo);
-  bd->unit=ch-'0';
-  blkdev.dvd_boot_is_good=BootDVDProbe(*bd);
+  PutCharsCpp(ch);
+  bd.unit=ch-'0';
+  blkdev.dvd_boot_is_good=BootDVDProbe(bd);
   return true;
+}
+
+extern "C" uint64_t GetBaseUnitCpp(CBlkDev *bd)
+{
+  return bd && bd->type==BDT_ATAPI &&
+         (kcfg_dont_probe || !BootDVDProbeAll(*bd)) && GetBaseUnitPrompt(*bd);
 }
 
 static CDrv *BootHDMount()
@@ -795,7 +801,8 @@ CDrv *BlkDevsInitAll()
     return nullptr;
   bool probe=!kcfg_boot_dvd_base0;
   if (probe) {
-    if (!BootDVDProbeAll(*dvd))
+    if ((kcfg_dont_probe || !BootDVDProbeAll(*dvd)) &&
+        (!GetBaseUnitPrompt(*dvd) || !blkdev.dvd_boot_is_good))
       return nullptr;
   } else {
     dvd->base0=kcfg_boot_dvd_base0;

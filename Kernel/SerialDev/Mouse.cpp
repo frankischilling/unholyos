@@ -102,6 +102,8 @@ void MsInit()
 
 bool KbdMsInit()
 {
+  if (kbd.fifo)
+    return true;
   auto *kbd_fifo = FifoU8New(8);
   auto *kbd_fifo2 = FifoU8New(0x1000);
   auto *scan_fifo = FifoI64New(0x1000);

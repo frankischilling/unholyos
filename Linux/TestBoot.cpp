@@ -46,6 +46,8 @@
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if (argc==6 && mode=="--dont-probe")
+    return TestDontProbe(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
   if ((argc==4 || argc==5) && (mode=="--class-returns" || mode=="--class-returns-reference"))
     return TestClassReturns(argc,argv,mode.ends_with("-reference"));
   if ((argc==4 || argc==5) && (mode=="--inline-asm-registers" || mode=="--inline-asm-registers-reference"))

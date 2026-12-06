@@ -32,6 +32,8 @@ using namespace std::chrono_literals;
 using Clock = std::chrono::steady_clock;
 using namespace std::string_view_literals;
 
+constexpr auto DVD_PORT_PROMPT="CD/DVD I/O Port Base0: 0x";
+constexpr auto DVD_UNIT_PROMPT="Unit (0 or 1): ";
 constexpr std::string_view BOOT_MARKER =
     "UnholyOS: kernel entered in 64-bit mode";
 constexpr std::string_view COMPILER_FAILURE_MARKER =

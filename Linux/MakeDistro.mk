@@ -106,6 +106,28 @@ test-kernel-mp: $(TEST_ISO) $(NO_MP_ISO) $(BOOT_TEST)
 
 test: test-kernel-mp
 
+DONT_PROBE_ISO := $(BUILD)/dont-probe-test.iso
+DONT_PROBE_KERNEL := $(BUILD)/Kernel/KernelDontProbe.BIN.C
+
+$(BUILD)/Kernel/KStart32DontProbe.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc Linux/MakeDistro.mk
+	mkdir -p $(@D)
+	$(NASM) $(NASMFLAGS) -DKCFG_DONT_PROBE=1 -f elf64 -o $@ $<
+
+$(BUILD)/Kernel/KernelDontProbe.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32DontProbe.asm.o,$(TEST_ASM_OBJ)) $(TEST_CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS)
+	$(LD) -m elf_x86_64 --build-id=none --gc-sections -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
+
+$(DONT_PROBE_KERNEL): $(BUILD)/Kernel/KernelDontProbe.elf
+	$(OBJCOPY) -O binary $< $@
+
+$(DONT_PROBE_ISO): $(DONT_PROBE_KERNEL) $(KCFG_BOOT_MEDIA) Linux/MakeDistro.mk
+	$(ISO_TOOL) $(LOADER) $(DONT_PROBE_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home
+
+.PHONY: test-dont-probe
+test-dont-probe: $(DONT_PROBE_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --dont-probe "$(QEMU)" $< $(DONT_PROBE_KERNEL) $(BUILD)/dont-probe
+
+test: test-dont-probe
+
 .PHONY: test-staff-mode
 test-staff-mode: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --staff-mode "$(QEMU)" $(TEST_ISO) $(BUILD)/staff-mode

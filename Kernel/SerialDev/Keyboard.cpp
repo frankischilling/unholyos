@@ -385,6 +385,8 @@ extern "C" void IRQKbdCpp(uintptr_t **ret_addr)
 
 bool KbdInit()
 {
+  if (ready)
+    return true;
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
   uint8_t config;
