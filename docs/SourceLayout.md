@@ -4596,7 +4596,18 @@ settings, and advances the same page and document bounds as
 `DocRecalc.HC::DocRecalc`. The general pass handles cursor entries,
 tag callbacks, formatting, and wrap joins. `DocOrdinaryLayoutProbe.HC`
 compares the two paths on paginated text, mixed commands, and direct
-tag edits.
+tag edits. When the page has no header or footer, an ordinary newline
+increments the row and wraps the page-line counter at the configured
+page length. Ordinary entries start at row zero and only advance, so
+the prefix records its vertical bounds after laying out the last entry.
+`DocPageRolloverProbe.HC` checks every entry and the document bounds
+across page boundaries, including the default 66-row page. Partial
+screen refreshes use the same loop above the visible rows and retain
+each entry's stored coordinates and width. The general loop handles
+visible entries and stops a partial pass at the first entry whose
+stored row is below the screen, as in `DocRecalc.HC::DocRecalc`.
+`DocOffscreenRefreshProbe.HC` covers drawing at the viewport boundary,
+direct tag edits, and the stop on a stale stored row.
 
 `Adam/DolDoc/DocRecalc.asm` scans tags in aligned eight-byte loads during
 layout. It returns the same first NUL offset as the byte scan used by
