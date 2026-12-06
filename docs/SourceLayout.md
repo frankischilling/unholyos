@@ -1875,6 +1875,15 @@ a glyph through VGA, and checks the output of Save As on a guest RAM
 disk. The `--font-editor-reference` mode runs the same checks on the
 stock DVD.
 
+The DVD includes Terry A. Davis's `Demo/Graphics/WallPaperFish.HC` at
+its Demo Index path. The build uses the 6,512 bytes expanded from
+`WallPaperFish.HC.Z` on the stock TempleOS 5.03 DVD (blob
+`0d7240dc24776be1564922725848be6e1652634e`). The pinned Git blob
+`3c017f77cc0ac641991b2893e52bb62b8dddd361` omits a byte at the start of
+the fifth sprite's DolDoc binary record. `make test-wallpaper-fish`
+loads the demo in Adam, checks its sprite frames and motion, and restores
+the previous wallpaper callback.
+
 The DVD includes Terry A. Davis's `Demo/Graphics/SpritePlot3D.HC` and
 `Demo/Graphics/Speedline.HC` at their Demo Index paths. SpritePlot3D
 comes from the stock TempleOS 5.03 DVD (blob

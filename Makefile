@@ -463,6 +463,7 @@ GRAPHICS_DEMOS += Demo/Graphics/SpriteRaw.HC
 GRAPHICS_DEMOS += Demo/Graphics/LowPassFilter.HC Demo/Graphics/Bounce.HC Demo/Graphics/ScrollBars.HC
 GRAPHICS_DEMOS += Demo/Graphics/Pick.HC Demo/Graphics/Pick3D.HC Demo/Graphics/LightTable.HC
 GRAPHICS_DEMOS += Demo/Graphics/RotateTank.HC
+GRAPHICS_DEMOS += Demo/Graphics/WallPaperFish.HC
 DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
 GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC Demo/Games/MassSpring.HC
 APP_FILES := $(addprefix Apps/Logic/,Load.HC Logic.HC Run.HC) $(addprefix Apps/TimeClock/,Load.HC Install.HC TimeClk.HC) \
@@ -1897,32 +1898,7 @@ test: test-sprite-mesh-editor
 run: $(ISO)
 	$(QEMU) -machine pc -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio
 
-.PHONY: test-digital-logic
-test-digital-logic: $(ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --digital-logic "$(QEMU)" $(ISO) $(BUILD)/digital-logic
-
-DISTRO_APP_TESTS := test-raindrops test-mass-spring test-window-zbuf test-gr-models test-pan-text test-palette-demo test-grid-demo test-lines-demo test-raw-graphics-demos test-shadow-demo test-char-animation
-DISTRO_APP_TESTS += test-sprite-plot-3d test-sprite-raw test-speedline-demo test-wait-cursor test-font-editor test-zoom-planes test-text-foreground
-DISTRO_APP_TESTS += test-pick-demo test-pick-3d test-light-table test-low-pass-filter test-bounce test-scroll-bars test-rotate-tank
-DISTRO_APP_TESTS += test-net-of-dots test-budget test-psalmody test-window-grab test-ring3-demo test-stack-grow-demo
-.PHONY: $(DISTRO_APP_TESTS)
-$(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*
-test: test-digital-logic $(DISTRO_APP_TESTS)
-
-.PHONY: test-transform-demo
-test-transform-demo: $(ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --transform-demo "$(QEMU)" $(ISO) $(BUILD)/transform-1 1
-	$(BOOT_TEST) --transform-demo "$(QEMU)" $(ISO) $(BUILD)/transform-4 4
-
-test: test-transform-demo
-
-.PHONY: test-distro-boot
-test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
-	$(BOOT_TEST) --distro-boot "$(QEMU)" $(ISO) $(BUILD)/distro-dvd-boot
-	$(BOOT_TEST) --distro-hd-boot "$(QEMU)" $(HDD_IMAGE) $(BUILD)/distro-hd-boot
-
-test: test-distro-boot
+include Linux/MakeDistroTests.mk
 
 .PHONY: test-atapi-retry-read
 test-atapi-retry-read: $(ISO) $(BOOT_TEST)
