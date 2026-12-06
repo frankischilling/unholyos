@@ -543,7 +543,6 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   const int64_t y_plot_bottom = screen ? y_plot_top + task->win_height - 1 : 0;
   CDC *sprite_dc = nullptr;
   int32_t *depth_buf = nullptr;
-  uint32_t format = 0;
   auto &head = doc.head;
   auto *best_entry = &head;
   CDocEntryBase *clear_entry = nullptr;
@@ -574,7 +573,10 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
                         doc.old_win_bottom == win_bottom &&
                         doc.old_cur_entry == doc.cur_entry &&
                         doc.old_cur_col == doc.cur_col;
-  doc.flags &= ~(DOCF_BWD_MOVEMENT | DOCF_WORD_WRAP);
+  constexpr auto layout_flags = DOCG_BL_IV_UL | DOCEF_WORD_WRAP | DOCEF_HIGHLIGHT;
+  auto *entry = head.next;
+  entry->de_flags &= ~layout_flags;
+  doc.flags &= ~(DOCF_BWD_MOVEMENT | DOCF_WORD_WRAP | DOCG_BL_IV_UL);
   if (!(doc.flags & DOCG_PLAIN) && FilesFindMatch(doc.filename.name, FILEMASK_SRC))
     doc.flags |= DOCF_HIGHLIGHT;
   else
@@ -583,9 +585,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     doc.min_x = doc.min_y = INT32_MAX;
     doc.max_x = doc.max_y = INT32_MIN;
   }
-  constexpr auto layout_flags = DOCEF_WORD_WRAP | DOCEF_HIGHLIGHT;
   constexpr auto skip_flags = DOCEF_SKIP | DOCEF_FILTER_SKIP;
-  auto *entry = head.next;
   const bool offscreen = screen && !find_cursor && y_plot_top > 0 &&
                          y_plot_bottom >= y_plot_top;
   if (!(doc.flags & layout_flags) && (recalc_flags == RECALCt_NORMAL || offscreen)) {
@@ -709,7 +709,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     uint32_t color = uint32_t(DocColor(*entry, cur_u8_attr)) << 8;
     entry->type = (entry->type & ~0xFF00u) | color;
     auto attr =
-        (entry->type & 0xFFFFFF00u) | format |
+        (entry->type & 0xFFFFFF00u) | (uint32_t(doc.flags) & DOCG_BL_IV_UL) |
         ((uint32_t(settings.shifted_x) & 31) << 16) |
         ((uint32_t(settings.shifted_y) & 31) << 21);
     const bool newline = type == DOCT_NEW_LINE || type == DOCT_SOFT_NEW_LINE;
@@ -955,8 +955,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         doc.flags &= ~DOCF_HIGHLIGHT;
     } else if (type >= DOCT_BLINK && type <= DOCT_UNDERLINE) {
       constexpr uint32_t masks[]{ATTRF_BLINK, ATTRF_INVERT, ATTRF_UNDERLINE};
-      auto mask = masks[type - DOCT_BLINK];
-      format = full->attr ? format | mask : format & ~mask;
+      const uint64_t mask = masks[type - DOCT_BLINK];
+      if (full->attr)
+        doc.flags |= mask;
+      else
+        doc.flags &= ~mask;
     } else if (type == DOCT_CURSOR_MOVEMENT) {
       doc.flags |= DOCF_BWD_MOVEMENT;
       x=int32_t(uint32_t(x)+uint32_t(full->attr));
