@@ -66,6 +66,13 @@ void AddressBytes()
   Bytes(ICModr1(load,RT_U64,8,16,0,-1),{0x49,0x8B,0x40,0xFF},
         "MOV unsigned qword extended base");
   Bytes(ICModr1(load,RT_F64,0,16,0,0),{0x48,0x8B,0},"MOV raw F64 bits");
+  const auto flt_load=CMemOp::FltLoad;
+  Bytes(ICModr1(flt_load,RT_F64,5,16,0,-8),{0xDD,0x45,0xF8},"FLD qword [RBP-8]");
+  Bytes(ICModr1(flt_load,RT_F64,13,12,3,128),
+        {0x43,0xDD,0x84,0xE5,0x80,0,0,0},"FLD qword [R13+R12*8+128]");
+  const auto flt_arith=CMemOp::FltArith;
+  Bytes(ICModr1(flt_arith,RT_F64,5,16,0,-8,4),{0xDC,0x65,0xF8},"FSUB qword [RBP-8]");
+  Bytes(ICModr1(flt_arith,RT_F64,0,16,0,8,6),{0xDC,0x70,8},"FDIV qword [RAX+8]");
 
   Bytes(ICModr1(store,RT_I8,0,1,1,0),{0x88,0x04,0x48},"Store byte");
   Bytes(ICModr1(store,RT_U8,12,16,0,0),{0x41,0x88,0x04,0x24},

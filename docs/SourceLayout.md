@@ -4112,6 +4112,12 @@ the special RBP, R13, RSP and R12 cases. Typed loads sign- or zero-extend
 narrow integers, and ordinary stores write the destination width. Floating
 loads and stores retain the raw binary64 representation.
 
+When an x87 expression reads an F64 lvalue from memory, `BackC.cpp` emits
+`FLD m64fp` from that address. A right operand at a fixed frame offset or
+a fixed offset from a local pointer can go straight into the arithmetic
+instruction. This follows the memory operands in `Compiler/BackFA.HC::ICFOp`
+and keeps the left result on the x87 stack while reading the right operand.
+
 `Compiler/BackLib.cpp::ICBuiltInFloatConst` selects the same x87 constant
 instructions as `Compiler/BackLib.HC`. `OPTf_NO_BUILTIN_CONST` keeps π and
 the logarithm constants at binary64. The expression emitter follows

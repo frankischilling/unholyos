@@ -581,7 +581,7 @@ struct CCodeBytes
   uint8_t count=0;
 };
 
-enum class CMemOp : uint8_t { Lea, Load, Store };
+enum class CMemOp : uint8_t { Lea, Load, Store, FltLoad, FltArith };
 
 struct CCmpGlbls
 {
@@ -828,7 +828,8 @@ bool OptContextTransfer(const CIntermediateCode &node);
 bool OptPass789A(CIntermediateCode *code,uint32_t count);
 extern "C" CHashClass *OptClassFwd(CHashClass *type);
 CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,
-                    uint8_t index=16,uint8_t shift=0,int32_t disp=0);
+                    uint8_t index=16,uint8_t shift=0,int32_t disp=0,
+                    uint8_t group=0);
 CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs);
 bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
                unsigned depth = 0);

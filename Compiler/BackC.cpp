@@ -20,6 +20,10 @@ static void FunAddress(CCodeOut &out, const CHashFun &fun, bool indirect)
 static bool Emit(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
                  unsigned depth=0,unsigned stack_slots=0);
 
+static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
+                        const CIntermediateCode &target,CMemOp op,
+                        unsigned depth,unsigned stack_slots,uint8_t group=0);
+
 static bool FrameAddress(const COptAddress &addr)
 {
   return addr.valid && addr.base==NO_IC && addr.index==NO_IC;
@@ -72,6 +76,17 @@ static bool FloatOp(const CIntermediateCode &node)
   }
 }
 
+static bool FltMemRhs(const CIntermediateCode *code,const CIntermediateCode &node)
+{
+  if (node.code!=IC_DEREF || node.type!=RT_F64 || node.local_reg ||
+      !node.address.valid || node.address.index!=NO_IC)
+    return false;
+  if (node.address.base==NO_IC)
+    return true;
+  const auto &base=code[node.address.base];
+  return base.code==IC_DEREF && (base.local_reg || FrameAddress(base.address));
+}
+
 // BackFA.HC links adjacent x87 operations. A store to an F64 variable or
 // the argument stack rounds the result, while FISTTP consumes ST0 directly.
 static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
@@ -85,6 +100,8 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
       return true;
     }
   }
+  if (node.code==IC_DEREF && node.type==RT_F64 && !node.local_reg)
+    return EmitAddress(out,code,node,CMemOp::FltLoad,depth+1,slots);
   if (!FloatOp(node)) {
     if (!Emit(out,code,index,depth,slots)) return false;
     out.Bytes(0x50); // PUSH RAX
@@ -101,6 +118,11 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
     return true;
   }
   const auto &left=code[node.left],&right=code[node.right];
+  if (FltMemRhs(code,right)) {
+    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
+    return EmitAddress(out,code,right,CMemOp::FltArith,depth+1,slots,
+                       FltArithGroup(op,false));
+  }
   const bool simple=right.code==IC_IMM_F64 || right.code==IC_IMM_I64 ||
       (right.code==IC_DEREF && (right.local_reg || FrameAddress(right.address)));
   if (simple) {
@@ -200,14 +222,17 @@ static void EmitUserStack(CCodeOut &out,bool push,unsigned pending)
 
 static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &target,CMemOp op,
-                        unsigned depth,unsigned stack_slots)
+                        unsigned depth,unsigned stack_slots,uint8_t group)
 {
   CCodeOut::CSourceLine line(out,target.line_num);
   const auto &addr=target.address;
   if (!addr.valid) {
     if (!Emit(out,code,target.left,depth,stack_slots)) return false;
-    if (op==CMemOp::Load) out.Load(target.type);
-    return true;
+    if (op==CMemOp::Load)
+      out.Load(target.type);
+    else if (op==CMemOp::FltLoad)
+      out.Memory(op,target.type,0);
+    return !out.failed;
   }
   uint8_t base=5,index=16;
   if (addr.base!=NO_IC) {
@@ -224,7 +249,7 @@ static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
     index=0;
   }
   out.Memory(op,op==CMemOp::Lea?RT_I64:target.type,base,index,
-             addr.shift,addr.disp);
+             addr.shift,addr.disp,group);
   return !out.failed;
 }
 
