@@ -67,8 +67,8 @@ $(BUILD)/Kernel/KStart16Text.asm.o: Kernel/KStart16.asm Kernel/KernelA.inc Kerne
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -DKCFG_TEXT_MODE=1 -g -F dwarf -f elf64 -o $@ $<
 
-$(BUILD)/Kernel/KernelText.elf: $(subst $(BUILD)/Kernel/KStart16.asm.o,$(BUILD)/Kernel/KStart16Text.asm.o,$(ASM_OBJ)) $(CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS)
-	$(LD) -m elf_x86_64 --build-id=none --gc-sections -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
+$(BUILD)/Kernel/KernelText.elf: $(subst $(BUILD)/Kernel/KStart16.asm.o,$(BUILD)/Kernel/KStart16Text.asm.o,$(ASM_OBJ)) $(CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS) $(BIN_TOOL) Linux/MakeBootMedia.mk
+	$(LINK_KERNEL)
 
 $(TEXT_DESKTOP_KERNEL): $(BUILD)/Kernel/KernelText.elf
 	$(OBJCOPY) -O binary $< $@
@@ -89,8 +89,8 @@ $(BUILD)/Kernel/KStart32NoMP.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kerne
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -DKCFG_NO_MP=1 -f elf64 -o $@ $<
 
-$(BUILD)/Kernel/KernelNoMP.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32NoMP.asm.o,$(TEST_ASM_OBJ)) $(TEST_CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS)
-	$(LD) -m elf_x86_64 --build-id=none --gc-sections -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
+$(BUILD)/Kernel/KernelNoMP.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32NoMP.asm.o,$(TEST_ASM_OBJ)) $(TEST_CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS) $(BIN_TOOL) Linux/MakeBootMedia.mk
+	$(LINK_KERNEL)
 
 $(NO_MP_KERNEL): $(BUILD)/Kernel/KernelNoMP.elf
 	$(OBJCOPY) -O binary $< $@
@@ -113,8 +113,8 @@ $(BUILD)/Kernel/KStart32DontProbe.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc 
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -DKCFG_DONT_PROBE=1 -f elf64 -o $@ $<
 
-$(BUILD)/Kernel/KernelDontProbe.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32DontProbe.asm.o,$(TEST_ASM_OBJ)) $(TEST_CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS)
-	$(LD) -m elf_x86_64 --build-id=none --gc-sections -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
+$(BUILD)/Kernel/KernelDontProbe.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32DontProbe.asm.o,$(TEST_ASM_OBJ)) $(TEST_CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS) $(BIN_TOOL) Linux/MakeBootMedia.mk
+	$(LINK_KERNEL)
 
 $(DONT_PROBE_KERNEL): $(BUILD)/Kernel/KernelDontProbe.elf
 	$(OBJCOPY) -O binary $< $@

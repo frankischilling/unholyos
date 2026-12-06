@@ -202,14 +202,18 @@ opens so that input works during boot.
 `Kernel/BlkDev/DskATAId.HC::BootDVDProbeAll` prints the PCI device and
 probed ports. `BootDVDProbe` reports ATAPI startup and the result of each
 attempt until it finds the kernel's compile timestamp. The host bootstrap
-still stamps its kernels with a fixed date in `Kernel/KStart16.asm`.
-Different builds at the same sector and byte offset can match the same
-search.
+sets `SYS_COMPILE_TIME` in `Kernel/KStart16.asm` at link time from the
+UTC clock. Set `SOURCE_DATE_EPOCH` on a fresh build to use a fixed POSIX
+second. Images that share a timestamp and sector offset can match the
+same search.
 
 The PC master, PC slave and Q35 boot cases check the ordered probe lines
 observed on the unmodified TempleOS DVD in QEMU 8.2.2. A debugger run
 changed the running kernel's timestamp by one tick in each guest. Both
 read the boot sector twice, reported `Read Read Nope` and rejected it.
+In a second QEMU check, two UnholyOS DVDs had timestamps one second apart.
+With the BIOS booting the newer disc from the IDE slave, the kernel
+rejected the older master and mounted the slave.
 
 ## Compatibility limits
 
