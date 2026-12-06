@@ -1672,9 +1672,11 @@ before copying them to VGA. In
 `Adam/Gr/GrScrn.HC::GrUpdateVGAGraphics`, TempleOS writes changed words
 one plane at a time. The native screen update groups planes that need the
 same 64-pixel pattern at the same address. One VGA map-mask write selects
-the planes for each group. Each aperture write uses the stock bit-reversal
-table, and the final map mask selects plane 3. A forced flush still sends
-every word of each plane through `GrUpdateLine64FlushCache`.
+the planes for each group. `GrAsm.asm::GrUpdateVGAWords` walks each group
+and uses the eight `XLATB` and `ROR` pairs from the reference
+`GrAsm.HC::_GR_UPDATE_LINE64` to reverse the bits in each byte. The final
+map mask selects plane 3. A forced flush sends every word of each plane
+through `GrUpdateLine64FlushCache`.
 
 `GrUpdateVGAGraphics` takes the destination from `text.vga_alias`, as
 TempleOS does. Only the hardware aperture uses grouped plane writes. A

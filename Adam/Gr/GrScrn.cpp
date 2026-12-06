@@ -216,6 +216,9 @@ static void GrUpdateTextModeText(bool blink)
   }
 }
 
+extern "C" void GrUpdateVGAWords(volatile uint64_t *vga, const uint8_t *cache,
+                                 const uint16_t *links, unsigned first);
+
 // A VGA map mask can send one word to several color planes at the same address.
 static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,
                               uint8_t *cache,size_t plane_bytes)
@@ -263,14 +266,8 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,
       OutU8(0x3C4, 2);
       OutU8(0x3C5, mask);
       unsigned p = __builtin_ctz(mask);
-      for (unsigned n = heads[mask]; n; n = links[p][n - 1]) {
-        size_t pos = base + (n - 1) * sizeof(uint64_t);
-        auto *word = cache + p * plane_bytes + pos;
-        uint64_t reversed = 0;
-        for (unsigned b = 0; b < sizeof(reversed); b++)
-          reversed |= uint64_t(rev_bits_table[word[b]]) << (b * 8);
-        vga[pos / sizeof(reversed)] = reversed;
-      }
+      GrUpdateVGAWords(vga + base / sizeof(uint64_t),
+                       cache + p * plane_bytes + base, links[p], heads[mask]);
     }
   }
   OutU8(0x3C4, 2);
