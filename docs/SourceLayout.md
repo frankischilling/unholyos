@@ -3074,6 +3074,15 @@ selection traversal in forms. Enter on an editable data field runs
 `EdCharIns`, which inserts a newline in insert mode and moves past the
 current displayed row in overstrike mode.
 
+`Adam/DolDoc/DocRun.cpp::DocEntryRunCpp` uses the list action from
+`DocRun.HC` for both forms and standalone list widgets. It looks up the
+define list in the document window task's table and calls the bound HolyC
+entry for `DocPopUpGet.cpp::PopUpPickLstCpp`. Selecting an alias writes its
+canonical index and displays the canonical label. CANCEL leaves the field
+in place.
+`make test-doc-list` exercises a standalone widget and the unchanged
+`Demo/DolDoc/Form.HC`.
+
 `Adam/DolDoc/DocForm.HC::DocDataFmt` supplies zero for
 `RT_I0` and `RT_U0` fields. `DocDataScan` still applies the data tag's
 terminator and length rules for these types. The field value occupies zero

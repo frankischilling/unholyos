@@ -1,4 +1,5 @@
 #include "DolDoc.hpp"
+#include "../../Kernel/KExts.hpp"
 
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 
@@ -21,7 +22,7 @@ extern "C" int64_t DocEntryRunCpp(CDoc *doc, CDocEntryBase *entry,
   }
 
   const auto ch = doc->cmd_U8;
-  const auto &full = reinterpret_cast<const CDocEntry &>(*entry);
+  auto &full = reinterpret_cast<CDocEntry &>(*entry);
   int64_t result = -1;
   bool action = false;
   if (!exited && (flags & DOCEF_CHECK_COLLAPSABLE)) {
@@ -82,6 +83,23 @@ extern "C" int64_t DocEntryRunCpp(CDoc *doc, CDocEntryBase *entry,
         In(text);
       }
       action = true;
+    }
+    if (left && !exited && (flags & DOCEF_LST) && doc_imports.PopUpPickLst) {
+      if (auto *list=DocDataList(*doc,full)) {
+        uint64_t selected;
+        if (!CallHolyC1ResultChecked(doc_imports.PopUpPickLst,
+                                     reinterpret_cast<uintptr_t>(list->data),
+                                     &selected)) {
+          DocBottomCpp(doc);
+          RethrowHolyC();
+        }
+        result=selected;
+        if (result!=DOCM_CANCEL) {
+          DocDataFmt(*doc,full,result);
+          DocDataScan(*doc,full);
+          action=true;
+        }
+      }
     }
   }
   doc->cmd_U8 = ' ';

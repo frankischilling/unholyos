@@ -232,6 +232,7 @@ static void PrintBootUsage(const char *program)
             << " --slider-demo[-reference] qemu image.iso capture-dir\n"
             << " --cartesian[-reference] qemu image.iso capture-dir\n"
             << " --task-report[-reference] qemu image.iso capture-dir [cpu-count]\n"
+            << " --doc-list[-reference] qemu image.iso capture-dir\n"
             << " --pole-zeros[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --drive-reports[-reference] qemu image.iso capture-dir\n"
             << " --raw-graphics-demos[-reference] qemu image.iso capture-dir\n"
