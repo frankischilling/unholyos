@@ -4113,6 +4113,29 @@ near layout; subroutine calls and switch-table branches are not relaxed.
 The reference's other late optimization and instruction selection work
 remains incomplete.
 
+## Conditional comparison chains
+
+`Compiler/PrsExp.HC::PrsExpression` marks a comparison that must
+carry its right operand to the next comparison. `OptLib.HC::OptBrZero`
+and `OptBrNotZero` branch as soon as a comparison decides the
+condition. `BackC.cpp` uses the comparison nodes to emit those branches
+and carry the middle operand forward once. A chain used as a value
+evaluates all operands.
+
+Integer branches compare promoted 64-bit locals in their assigned
+registers. Other paths save the left operand before evaluating the
+right. Equality uses the integer bits as in
+`Compiler/OptPass789A.HC`, including floating signed zero. Floating
+relational branches follow `BackFB.HC::ICFCmpAndBranch` in `BackFA.cpp`.
+The selected x87 operand order governs unordered comparisons. The
+branch can compare a computed right operand while it is still on the
+x87 stack, then store it for the next comparison. Value comparisons
+use the carry or no-carry conditions in `Templates.HC`. The full x87
+operand-lifetime model and machine-code layout remain incomplete.
+
+`ComparisonBranchProbe.HC` checks branch results and operand visits
+in source and guest-compiled modules.
+
 ## Backend instruction selection and templates
 
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
