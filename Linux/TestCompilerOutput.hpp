@@ -665,6 +665,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "DONE", "Doc page rollover F DONE\n", {}, true},
     {"doc-offscreen-refresh", "/DocOffscreenRefreshProbe.HC", "", "Doc offscreen refresh ",
      "DONE", "Doc offscreen refresh F DONE\n", {}, true},
+    {"doc-full-screen", "/DocFullScreenRefreshProbe.HC", "", "Doc full screen ",
+     "DONE", "Doc full screen F DONE\n", {}, true},
     {"doc-file-lines", "/DocFileLinesProbe.HC", "", "Doc file lines ", "DONE",
      "Doc file lines 7F DONE\n", {}, true},
     {"doc-code-lex", "/DocCodeLexProbe.HC", "", "Doc code lex ", "DONE",

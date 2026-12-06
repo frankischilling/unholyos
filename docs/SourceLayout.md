@@ -4607,7 +4607,13 @@ each entry's stored coordinates and width. The general loop handles
 visible entries and stops a partial pass at the first entry whose
 stored row is below the screen, as in `DocRecalc.HC::DocRecalc`.
 `DocOffscreenRefreshProbe.HC` covers drawing at the viewport boundary,
-direct tag edits, and the stop on a stale stored row.
+direct tag edits, and the stop on a stale stored row. Full screen
+refreshes lay out the ordinary entries above the viewport in the same
+loop. The general loop draws visible rows and handles cursor searches.
+Each full pass counts the laid-out entries toward `DocMax` and applies
+the 1,024-entry trim threshold in `DocRecalc.HC::DocRecalc`.
+`DocFullScreenRefreshProbe.HC` checks the viewport, scrollbar cursor
+search, entry limit, and retention of a held entry.
 
 `Adam/DolDoc/DocRecalc.asm` scans tags in aligned eight-byte loads during
 layout. It returns the same first NUL offset as the byte scan used by
