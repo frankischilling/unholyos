@@ -20,6 +20,11 @@ struct CBootRAMCode
 
 static CBootRAMCode BootRAMOriginal(const uint8_t *image,const CBinFile &header)
 {
+  const auto *base=image+BIN_HEADER_SIZE;
+  // KStart16.HC::SYS_KERNEL starts with a 16-bit near jump.
+  if (*base!=0xE9)
+    return {};
+
   struct CRecord
   {
     const uint8_t *raw,*offsets;
@@ -67,7 +72,6 @@ static CBootRAMCode BootRAMOriginal(const uint8_t *image,const CBinFile &header)
 
   // The target kernel's copied trampoline needs its own absolute jump
   // address. Leave the relocation table for CORE0_32BIT_INIT to apply.
-  const auto *base=image+BIN_HEADER_SIZE;
   size_t fixup=0;
   for (size_t i=0;i<patch_count;i++) {
     const auto offset=ReadWidth(patches+i*4,4);

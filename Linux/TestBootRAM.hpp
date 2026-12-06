@@ -51,9 +51,10 @@ static int TestBootRAM(char **argv,std::string_view mode)
       test.cmd(R"(BootRAM("::/MissingKernel.BIN.C");)");
       if (!reference) {
         test.cmd(R"(BootRAM("::/Compiler/OpCodes.DD");)");
-        test.cmd(R"(BootRAM("::/Compiler/Compiler.BIN");)");
+        test.enter_setup(R"(BootRAM("::/Compiler/Compiler.BIN");"Rejected module %d\n",42;)");
+        test.wait_text("Rejected module 42");
       }
-      test.cmd(R"("Kernel source %d\n",sys_boot_src.u16[0];)");
+      test.enter_setup(R"("Kernel source %d\n",sys_boot_src.u16[0];)");
       test.wait_text(hd?"source 3":"source 4");
       test.snapshot("before");
       if (hd) {
