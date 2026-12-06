@@ -182,7 +182,9 @@ extern "C" void SleepUntilCpp(int64_t wake_jiffy)
   task.wake_jiffy = wake_jiffy;
 
   _YIELD();
-  if (!(old & TASKF_IDLE))
+  if (old & TASKF_IDLE)
+    __atomic_fetch_or(&task.task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
+  else
     __atomic_fetch_and(&task.task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
 }
 
