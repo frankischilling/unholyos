@@ -1,10 +1,33 @@
 #pragma once
 
+static void VerifyVGAScreenAlias(CCharacterGraphicsTest &test)
+{
+  test.enter_setup("I64 vs=GR_WIDTH*GR_HEIGHT/8;");
+  test.enter_setup("U8 *vr=MAlloc(vs+16),*va=text.vga_alias;");
+  test.enter_setup("U8 *vp=gr.dc->body+140*GR_WIDTH;");
+  test.enter_setup("U8 *vw=vr+8+140*GR_WIDTH/8;");
+  test.enter_setup("MemSet(vr,0xA5,vs+16);MemSet(vp,LTGREEN,64);");
+  test.enter_setup("text.vga_alias=vr+8;VGAFlush;Refresh(2);");
+  test.enter_setup(R"("Alias flush %X %X\n",vw[0],vw[7];)");
+  test.wait_text("Alias flush FF FF");
+  test.enter_setup(R"("Alias bounds %X %X\n",vr[7],vr[vs+8];)");
+  test.wait_text("Alias bounds A5 A5");
+  test.enter_setup("vp[0]=BROWN;Refresh(2);");
+  test.enter_setup(R"("Alias delta %X %X\n",vw[0],vw[7];)");
+  test.wait_text("Alias delta 7F FF");
+  test.enter_setup("vw[0]=0xA6;Refresh(2);");
+  test.enter_setup(R"("Alias clean %X\n",vw[0];)");
+  test.wait_text("Alias clean A6");
+  test.enter_setup("text.vga_alias=va;VGAFlush;Refresh(2);Free(vr);");
+  std::cout << "Redirected VGA flush and delta writes matched plane order and cache hits\n";
+}
+
 static void VerifyZoomPlanes(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;
   EnterGraphicsDemo(test);
   test.cmd("PaletteSetStd;MsSet(340,240);gr.continuous_scroll=FALSE;");
+  VerifyVGAScreenAlias(test);
   test.cmd(R"("Zoom limit %d\n",GR_SCRN_ZOOM_MAX;)");
   test.wait_text("Zoom limit 8");
   test.cmd(R"("ZOOM %X %X %X\n",gr.scrn_zoom_tables[2],gr.scrn_zoom_tables[8],&winmgr.updates;)");
