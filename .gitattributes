@@ -59,6 +59,7 @@ Demo/Graphics/CharAnimation.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-a
 Demo/Graphics/FontEd.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/RotateTank.HC -text
 Demo/CompileDemo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Directives.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/RadixSort.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Lectures/GraphicsCPULoad.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Lectures/MiniGrLib.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
