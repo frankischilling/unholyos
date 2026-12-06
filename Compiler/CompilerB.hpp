@@ -89,9 +89,9 @@ public:
   }
 
   void Memory(CMemOp op,CRawType type,uint8_t base,
-              uint8_t index=16,uint8_t shift=0,int32_t disp=0)
+              uint8_t index=16,uint8_t shift=0,int32_t disp=0,uint8_t group=0)
   {
-    Instruction(ICModr1(op,type,base,index,shift,disp));
+    Instruction(ICModr1(op,type,base,index,shift,disp,group));
   }
 
   void AddSub(bool inc,uint64_t amount)

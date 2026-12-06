@@ -65,7 +65,7 @@ static void ICModr2(CCodeBytes &code,const CModr &modr,int32_t disp)
 }
 
 CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
-                    uint8_t shift,int32_t disp)
+                    uint8_t shift,int32_t disp,uint8_t group)
 {
   size_t width=TypeSize(type);
   bool wide=width==8;
@@ -84,10 +84,16 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       if (!width)
         return {};
       break;
+    case CMemOp::FltLoad:
+    case CMemOp::FltArith:
+      if (type!=RT_F64 || group>7)
+        return {};
+      wide=false; // x87 instructions take the memory width from the opcode.
+      break;
     default:
       return {};
   }
-  auto modr=ICModr1(base,index,shift,disp,0,wide);
+  auto modr=ICModr1(base,index,shift,disp,op==CMemOp::FltArith?group:0,wide);
   if (!modr.valid)
     return {};
 
@@ -118,6 +124,12 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       break;
     case CMemOp::Store:
       ICU8(code,width==1?0x88:0x89);
+      break;
+    case CMemOp::FltLoad:
+      ICU8(code,0xDD);
+      break;
+    case CMemOp::FltArith:
+      ICU8(code,0xDC);
       break;
   }
   ICModr2(code,modr,disp);
