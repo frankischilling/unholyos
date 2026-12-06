@@ -1888,8 +1888,12 @@ stop at the bottom of the visible region. Full passes update entry positions,
 cursor coordinates, and scroll ranges. They also consume pending
 scrollbar requests. `WinMgrSleep` measures the frame rate for the full-pass
 interval. `DOCF_DO_FULL_REFRESH` and `DOCF_BWD_MOVEMENT` override that
-interval. A document locked by another task is retried on a later refresh
-in the cooperative bootstrap.
+interval. `DocRecalc.HC::DocRecalc` lets another task finish editing a
+locked document for up to four jiffies before skipping the refresh.
+The screen pass checks the document again when it gets the lock. It
+updates the editor's More indicator on full passes with cursor display.
+`DocRefreshWaitProbe.HC` covers lock release within the wait, timeout,
+existing lock ownership, invalidation, and the indicator across passes.
 
 `Adam/WinMgr.cpp::WinMgrSleep` follows the elapsed-time schedule in
 `Adam/WinMgr.HC`. It advances `winmgr.ideal_refresh_tS` by

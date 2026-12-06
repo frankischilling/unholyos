@@ -406,19 +406,19 @@ static void DocPruneEmptyText(CDoc &doc, CDocEntryBase &entry,
 
 bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
 {
-  if (doc.doc_signature != DOC_SIGNATURE_VAL)
+  if (__atomic_load_n(&doc.doc_signature, __ATOMIC_ACQUIRE) != DOC_SIGNATURE_VAL)
     return false;
   const auto cur_time = tSCpp();
   const auto mode = recalc_flags & RECALCG_MASK;
   const bool screen = mode == RECALCt_TO_SCRN;
   bool find_cursor = mode == RECALCt_FIND_CURSOR;
-  if (screen && (!gr.text_base || !doc.win_task))
+  bool ready;
+  CDocLock lock(doc,screen,ready);
+  if (!ready || __atomic_load_n(&doc.doc_signature, __ATOMIC_ACQUIRE) != DOC_SIGNATURE_VAL)
     return false;
-  // The refresh task retries a document held by another task next frame.
-  if (screen && !DocCanLock(doc))
-    return false;
-  CDocLock lock(doc);
   auto *task = doc.win_task;
+  if (screen && (!gr.text_base || !task))
+    return false;
   bool full_refresh = true;
   if (screen) {
     auto fps_10 =
@@ -1001,8 +1001,13 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   }
   doc.page_line_num=page_line;
   if (screen && has_cursor) {
-    doc.flags = (doc.flags & ~DOCF_MORE) | (more ? DOCF_MORE : 0);
     DocScreenCursor(doc, *task);
+    if (full_refresh) {
+      if (more)
+        __atomic_fetch_or(&doc.flags, DOCF_MORE, __ATOMIC_RELAXED);
+      else
+        __atomic_fetch_and(&doc.flags, ~DOCF_MORE, __ATOMIC_RELAXED);
+    }
     if (full_refresh && scroll_bars) {
       auto range = [](CWinScroll &s, int64_t min, int64_t max, int64_t pos) {
         if (!(s.flags & WSSF_SET_TO_POS)) {
