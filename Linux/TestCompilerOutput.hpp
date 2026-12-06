@@ -688,7 +688,7 @@ constexpr CTextProbe doc_callbacks_probes[]{
     {"doc-prune", "/DocPruneProbe.HC", "", "Doc prune ", "DONE",
      "Doc prune 7F DONE\n", {}, true},
     {"doc-callbacks", "/DocCallbacksProbe.HC", "", "Document callbacks ", "DONE",
-     "Document callbacks 1FF DONE\n", {}, true},
+     "Document callbacks 7FF DONE\n", {}, true},
     {"doc-form-cursor", "/DocFormCursorProbe.HC", "", "Form cursor ", "DONE",
      "Form cursor 3FF DONE\n", {}, true},
     {"doc-layout", "/DocLayoutProbe.HC", "", "Doc layout ", "DONE",
@@ -740,7 +740,7 @@ constexpr CTextProbe fixed_array_init_probe{
 
 constexpr CTextProbe doc_callbacks_aot_probe{
     "doc-callbacks-aot", "/DocCallbacksBuild.HC", "", "Callback compile ",
-    "DONE", "Callback compile 0\n$\nDocument callbacks 1FF DONE\n", {}, true};
+    "DONE", "Callback compile 0\n$\nDocument callbacks 7FF DONE\n", {}, true};
 
 constexpr CTextProbe task_output_probe{
     "task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",

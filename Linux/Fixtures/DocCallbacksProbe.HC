@@ -18,9 +18,20 @@ CDoc *CallbackDocPut(CTask *task=NULL)
   return callback_doc;
 }
 
+I64 CallbackLink(CDoc *,CDocEntry *entry)
+{
+  entry->left_exp=17;
+  entry->right_exp=23;
+  entry->de_flags|=DOCEF_RIGHT_EXP;
+  return 41;
+}
+
 U0 DocCallbacksProbe()
 {
   I64 checks=0,old_getstr=fp_getstr2,old_doc_put=fp_doc_put;
+  I64 left,right,has_action;
+  CDoc *doc;
+  CDocEntry *entry;
   Bool was_raw;
   U8 *st;
   callback_flags=callback_get_calls=callback_doc_calls=0;
@@ -72,9 +83,26 @@ U0 DocCallbacksProbe()
       offset(CDocEntry.html_link)==152 && offset(CDocEntry.scroll_len)==176 &&
       offset(CDoc.dollar_buf_ptr)==140 && offset(CDoc.user_put_s)==608)
     checks|=256;
-  if (checks!=0x1FF)
+  doc=DocNew;
+  entry=DocPrint(doc,"$$LK,\"Change action\",A=\"MN:DocEntryRun\",LE=31$$");
+  doc->left_click_link=&CallbackLink;
+  doc->right_click_link=&CallbackLink;
+  doc->cmd_U8=CH_SPACE;
+  left=DocEntryRun(doc,entry,TRUE,&has_action);
+  if (left==17 && has_action)
+    checks|=512;
+  entry->de_flags&=~DOCEF_RIGHT_EXP;
+  doc->cmd_U8='\n';
+  right=DocEntryRun(doc,entry,TRUE,&has_action);
+  if (right==23 && has_action)
+    checks|=1024;
+  DocUnlock(doc);
+  DocDel(doc);
+  if (checks!=0x7FF) {
     "\nCallback calls %d %d, last flags %d\n",
         callback_get_calls,callback_doc_calls,callback_flags;
+    "Link action returns %d %d\n",left,right;
+  }
   "\nDocument callbacks %X DONE\n",checks;
 }
 
