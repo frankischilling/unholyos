@@ -249,4 +249,148 @@ U0 BackendProbe()
   "Backend probe %X\n",res;
 }
 
+F64 BackendUpdateLocal(F64 x,F64 a,F64 b)
+{
+  x+=a+b;
+  return x;
+}
+
+F64 BackendUpdatePointer(F64 *x,F64 a,F64 b)
+{
+  *x+=a+b;
+  return *x;
+}
+
+F64 backend_update_x;
+
+F64 BackendUpdateGlobal(F64 a,F64 b)
+{
+  return backend_update_x+=a+b;
+}
+
+F64 BackendUpdateField(Complex *x,F64 a,F64 b)
+{
+  return x->y+=a+b;
+}
+
+F64 BackendUpdateIndexed(F64 *x,I64 i,F64 a,F64 b)
+{
+  return x[i]+=a+b;
+}
+
+F64 BackendUpdateMul(F64 x,F64 a,F64 b)
+{
+  x*=a+b;
+  return x;
+}
+
+F64 BackendUpdateDiv(F64 x,F64 a,F64 b)
+{
+  x/=a+b;
+  return x;
+}
+
+F64 BackendUpdateIntRhs(F64 x,I64 i)
+{
+  x+=i;
+  return x;
+}
+
+I64 BackendUpdateIntTarget(I64 x,F64 a,F64 b)
+{
+  x-=a+b;
+  return x;
+}
+
+F64 *BackendUpdateRetarget(F64 **x,F64 *other)
+{
+  *x=other;
+  return other;
+}
+
+U0 BackendUpdateAlias(F64 *x,F64 *other)
+{
+  *x+=*BackendUpdateRetarget(&x,other);
+}
+
+F64 BackendUpdateTwo()
+{
+  return 2.0;
+}
+
+F64 BackendUpdateZeroField(Complex *z)
+{
+  return z->x+=BackendUpdateTwo;
+}
+
+F64 BackendUpdateZeroIndex(F64 *x)
+{
+  return x[0]+=BackendUpdateTwo;
+}
+
+F64 BackendUpdateConverted(Complex *z,F64 a,I64 *value)
+{
+  *value=z->y+=a;
+  return z->y;
+}
+
+F64 *BackendUpdateAddress()
+{
+  BackendMark(1);
+  return &backend_update_x;
+}
+
+F64 BackendUpdateRhs()
+{
+  BackendMark(2);
+  backend_update_x=9.0;
+  return 2.0;
+}
+
+U0 BackendUpdateProbe()
+{
+  F64 a=1.0,b=0x3C90000000000000(F64),x=-1.0,v;
+  F64 bv=0x3CA0000000000000(F64),values[2];
+  Complex z;
+  I64 res=0,n;
+  values[0]=z.x=4.0;
+  values[1]=z.y=-1.0;
+  if (BackendUpdateLocal(-1.0,a,b)(I64)==b(I64)) res|=1;
+  if (BackendUpdatePointer(&x,a,b)(I64)==b(I64) && x(I64)==b(I64)) res|=2;
+  backend_update_x=-1.0;
+  v=BackendUpdateGlobal(a,b);
+  if (v(I64)==b(I64) && backend_update_x(I64)==b(I64)) res|=4;
+  v=BackendUpdateField(&z,a,b);
+  if (v(I64)==b(I64) && z.y(I64)==b(I64)) res|=8;
+  v=BackendUpdateIndexed(values,1,a,b);
+  if (v(I64)==b(I64) && values[1](I64)==b(I64)) res|=16;
+
+  // The indirect update returns the RHS bits left in RAX by the call.
+  backend_update_x=4.0;
+  backend_order=0;
+  v=(*BackendUpdateAddress()-=BackendUpdateRhs());
+  if (backend_order==12 && v(I64)==0x4000000000000000 &&
+      backend_update_x(I64)==0x401C000000000000) res|=32;
+  if (BackendUpdateMul(7.0,a,bv)(I64)==0x401C000000000001 &&
+      BackendUpdateDiv(7.0,a,bv)(I64)==0x401BFFFFFFFFFFFF) res|=64;
+  if (BackendUpdateIntRhs(0xC340000000000000(F64),0x20000000000001)(I64)==
+      0x3FF0000000000000 && BackendUpdateIntTarget(2,a,bv)==1) res|=128;
+  values[1]=3;
+  BackendUpdateAlias(&values[0],&values[1]);
+  if (values[0](I64)==0x4010000000000000 &&
+      values[1](I64)==0x4018000000000000) res|=256;
+  z.x=values[0]=4.0;
+  v=BackendUpdateZeroField(&z);
+  if (v(I64)==0x4000000000000000 && z.x(I64)==0x4018000000000000)
+    res|=512;
+  v=BackendUpdateZeroIndex(values);
+  if (v(I64)==0x4000000000000000 && values[0](I64)==0x4018000000000000)
+    res|=1024;
+  z.y=1.25;
+  v=BackendUpdateConverted(&z,a,&n);
+  if (v(I64)==2 && n==2) res|=2048;
+  "Backend updates %X\n",res;
+}
+
+BackendUpdateProbe;
 BackendProbe;

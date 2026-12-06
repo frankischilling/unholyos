@@ -253,6 +253,63 @@ static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
   return !out.failed;
 }
 
+static bool EmitFloatUpdate(CCodeOut &out,const CIntermediateCode *code,
+                            const CIntermediateCode &node,CICode op,
+                            unsigned depth,unsigned slots)
+{
+  const auto &target=code[node.left];
+  const auto &mem=target.address;
+  const auto &addr=code[mem.valid && mem.base!=NO_IC ? mem.base : target.left];
+  const auto reg=target.local_reg;
+  const bool frame=FrameAddress(mem);
+  const bool indexed=mem.index!=NO_IC &&
+      (code[mem.index].code!=IC_IMM_I64 || code[mem.index].data);
+  const bool displaced=mem.valid && (mem.disp || indexed);
+  const bool late_ptr=!reg && !frame && !displaced && addr.code==IC_DEREF &&
+      (addr.local_reg || FrameAddress(addr.address));
+  const bool saved_addr=!reg && !frame && !late_ptr;
+  if (saved_addr) {
+    if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,slots))
+      return false;
+    out.Bytes(0x50); // PUSH RAX
+    ++slots;
+  }
+
+  if (!EmitFloat(out,code,node.right,depth+1,slots))
+    return false;
+
+  const uint8_t base=frame?5:2;
+  const int32_t disp=frame?mem.disp:0;
+  if (saved_addr)
+    out.Bytes(0x5A); // POP RDX
+  else if (late_ptr) {
+    // The reference reads a simple pointer after the right operand.
+    out.Bytes(0x50);
+    if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,slots+1))
+      return false;
+    out.Bytes(0x48,0x89,0xC2,0x58); // MOV RDX,RAX / POP RAX
+  }
+
+  if (reg) {
+    out.LocalLoad(reg,RT_F64);
+    out.Bytes(0x50);
+    ICFOpEqu(out,op,4,0);
+    out.Bytes(0x58);
+    EmitAssignResult(out,node,target,false);
+  } else if (node.type!=RT_F64) {
+    ICFOpEqu(out,op,base,disp,true);
+    EmitAssignResult(out,node,target,frame);
+  } else {
+    ICFOpEqu(out,op,base,disp);
+    // ICFOpEqu reloads a by-value destination for a used result. Its
+    // indirect form leaves the previous accumulator value as the result.
+    if (frame || displaced || addr.code==IC_RBP || addr.code==IC_DATA_ADDR ||
+        addr.code==IC_GLBL_ADDR || addr.code==IC_IMM_I64)
+      out.Memory(CMemOp::Load,RT_F64,base,16,0,disp);
+  }
+  return !out.failed;
+}
+
 static bool EmitBitOp(CCodeOut &out, const CIntermediateCode *code,
                       const CIntermediateCode &node, unsigned depth,
                       unsigned stack_slots, bool used)
@@ -467,6 +524,11 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
         return false;
       out.Bytes(0x5A); // POP RDX
       return ICLockedUpdate(out,op,target.type,false);
+    }
+    if (op!=IC_ASSIGN && target.type==RT_F64) {
+      const auto binary=ICCompoundOp(op);
+      if (binary==IC_ADD || binary==IC_SUB || binary==IC_MUL || binary==IC_DIV)
+        return EmitFloatUpdate(out,code,node,binary,depth,stack_slots);
     }
     if (target.local_reg) {
       if (!EmitValue(out,code,node.right,depth+1,stack_slots,

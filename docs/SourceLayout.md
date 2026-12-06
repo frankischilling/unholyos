@@ -4118,6 +4118,15 @@ a fixed offset from a local pointer can go straight into the arithmetic
 instruction. This follows the memory operands in `Compiler/BackFA.HC::ICFOp`
 and keeps the left result on the x87 stack while reading the right operand.
 
+`Compiler/BackFB.cpp::ICFOpEqu` follows `Compiler/BackFB.HC::ICFOpEqu`
+for `F64` compound arithmetic. It keeps the right expression on the x87
+stack through the update and rounds the result at the store. The subtraction
+and division instructions use the destination as the left operand. A simple
+pointer is read after the right expression. When a computed pointer uses the
+reference's indirect form, the store leaves the prior accumulator as the
+expression result. The backend probe checks that case with a right-hand call
+whose return bits are known.
+
 `Compiler/BackLib.cpp::ICBuiltInFloatConst` selects the same x87 constant
 instructions as `Compiler/BackLib.HC`. `OPTf_NO_BUILTIN_CONST` keeps π and
 the logarithm constants at binary64. The expression emitter follows
