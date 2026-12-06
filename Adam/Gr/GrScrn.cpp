@@ -281,15 +281,21 @@ static void GrUpdateVGAGraphics()
   }
   auto *cache = gr.scrn_image->body;
   auto words = gr.zoomed_dc->width_internal >> 6;
-  const auto *aperture = reinterpret_cast<uint8_t *>(dev.uncached_alias+0xA0000);
+  const auto uncached = dev.uncached_alias;
+  const auto *aperture = reinterpret_cast<uint8_t *>(uncached+0xA0000);
   auto *alias = text.vga_alias;
   const bool flush = GrTakeVGAFlush();
   if (!flush && alias==aperture && words>0 && gr.zoomed_dc->height>0) {
     const size_t plane_bytes=size_t(words)*sizeof(uint64_t)*gr.zoomed_dc->height;
-    const auto source=reinterpret_cast<uintptr_t>(src);
-    const auto image=reinterpret_cast<uintptr_t>(cache);
-    const auto distance=source>image ? source-image : image-source;
-    if (distance>=4*plane_bytes) {
+    auto first=reinterpret_cast<uintptr_t>(src);
+    auto last=reinterpret_cast<uintptr_t>(cache);
+    if (first>last) {
+      const auto swap=first;
+      first=last;
+      last=swap;
+    }
+    // The uncached window can map the same RAM at a different address.
+    if (last<uncached && last-first>=4*plane_bytes) {
       GrUpdateVGAPlanes(reinterpret_cast<volatile uint64_t *>(alias),src,cache,plane_bytes);
       return;
     }
