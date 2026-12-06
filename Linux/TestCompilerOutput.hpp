@@ -474,7 +474,9 @@ constexpr CTextProbe pci_bios_probes[]{
 
 constexpr CTextProbe cpu_rep_probes[]{
     {"cpu-rep", "/CPURepProbe.HC", "", "CPU reports ", "CPU reports ",
-     "CPU reports 1FF\n", {}, true}};
+     "CPU reports 1FF\n", {}, true},
+    {"profiler", "/ProfilerProbe.HC", "", "Profiler checks ", "DONE",
+     "Profiler checks 1FF DONE\n", {}, true}};
 
 constexpr CTextProbe uasm_order_probe{
     "uasm-order", "/UAsmOrderProbe.HC", "", "ORDER 00 ", "UAsm order done",

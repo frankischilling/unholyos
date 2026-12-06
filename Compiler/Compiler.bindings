@@ -2,6 +2,17 @@ entry CInitHC
 export CInitStatus __unholyos_compiler.CInitStatus
 export internal_types_table internal_types_table
 export cmp cmp
+export ProfTimerIntHC ProfTimerInt
+export ProfHC Prof
+export ProfCompareHC ProfCompare
+export ProfRepHC ProfRep
+export pf_jiffy_start pf_jiffy_start
+export pf_jiffy_end pf_jiffy_end
+export pf_array pf_array
+export pf_cpu pf_cpu
+export pf_buf_in_ptr pf_buf_in_ptr
+export pf_depth pf_depth
+export pf_prof_active pf_prof_active
 
 export CmpHC Cmp
 export HashTableSize2HC HashTableSize2
@@ -210,6 +221,8 @@ import native PutFileLinkCpp __unholyos_sysv.PutFileLinkCpp
 import native PutS __unholyos_sysv.PutS
 import native RaiseHolyC __unholyos_sysv.RaiseHolyC
 import native StrCmpCpp __unholyos_sysv.StrCmpCpp
+import native TaskCallerCpp __unholyos_sysv.TaskCallerCpp
+import native _Z14QSortI64NativePllPFlllE __unholyos_sysv.QSortI64Native
 import native CallHolyC1Checked __unholyos_sysv.CallHolyC1Checked
 import native GrInitStart __unholyos_sysv.GrInitStart
 import native GrInitPrepare __unholyos_sysv.GrInitPrepare
@@ -435,6 +448,8 @@ import data char_bmp_white_space char_bmp_white_space
 import data dbg dbg
 import data sys_semas sys_semas
 import data cnts cnts
+import data cpu_structs cpu_structs
+import data SYS_IDLE_PT SYS_IDLE_PT
 import data dev dev
 import data COREAP_16BIT_INIT COREAP_16BIT_INIT
 import data COREAP_16BIT_INIT_END COREAP_16BIT_INIT_END

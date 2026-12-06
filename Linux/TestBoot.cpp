@@ -309,6 +309,8 @@ int main(int argc, char **argv)
                               "MultiProcProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/MultiProcIPIProbe.HC",
                               "MultiProcIPIProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ProfilerMPProbe.HC",
+                              "ProfilerMPProbe.HC");
         for (const char *demo : {"Lock.HC", "Interrupts.HC"})
           VerifyHostModuleMedia(argv[3], fs::path("Demo/MultiCore") / demo, demo, "Demo/MultiCore");
       }

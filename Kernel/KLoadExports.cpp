@@ -199,6 +199,7 @@ void GetOutOfDollarHC();
 void StrPrintFlagsHC();
 void SysTryHC(), SysUntryHC(), ThrowHC(), PutExceptHC(), YorNHC();
 void ChkCodePtrHC(), ChkOnStkHC(), UnusedStkHC(), CallerHC(), TaskCallerHC();
+uint8_t *TaskCallerCpp(CTask *,int64_t,uint8_t,const uintptr_t *);
 void StkRepHC(), CallerRepHC();
 void RawPrintHC(), RawDHC(), RawDmHC(), TaskRegAddrHC(), RawDrHC(), DrHC();
 void BptFindHC(), BptSHC(), BptRHC(), BHC(), B2HC(), GHC(), G2HC(), SHC(),
@@ -1693,6 +1694,8 @@ bool LoadKernel(CTask &task)
       {"RethrowHolyC",
        reinterpret_cast<uintptr_t>(RethrowHolyC)},
       {"StrCmpCpp", reinterpret_cast<uintptr_t>(StrCmpCpp)},
+      {"TaskCallerCpp", reinterpret_cast<uintptr_t>(TaskCallerCpp)},
+      {"QSortI64Native", reinterpret_cast<uintptr_t>(QSortI64Native)},
       {"CallHolyC1Checked", reinterpret_cast<uintptr_t>(CallHolyC1Checked)},
       {"GrInitStart", reinterpret_cast<uintptr_t>(GrInitStart)},
       {"GrInitPrepare", reinterpret_cast<uintptr_t>(GrInitPrepare)},
