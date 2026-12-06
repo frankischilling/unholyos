@@ -107,6 +107,8 @@ static uint64_t VerifyRegistryHeap(CMonitor &vm, uint64_t owner, uint64_t adam)
   auto last = head;
   auto entry = ReadPhysical<1>(vm, head)[0];
   std::set<std::string> trees;
+  std::vector<std::string> branch;
+  int64_t indent = 0;
   for (unsigned count = 0; entry != head; count++) {
     Check(count < 64 && entry >= 16, "Invalid registry entry list");
     auto links = ReadPhysical<4>(vm, entry);
@@ -120,14 +122,30 @@ static uint64_t VerifyRegistryHeap(CMonitor &vm, uint64_t owner, uint64_t adam)
       Check(flags & DOCEF_TAG, "Unexpected registry tag");
       const auto tag = ReadGuestName(vm, links[2]);
       used += VerifyCompilerAllocation(vm, links[2], owner, tag.size() + 1);
-      if (type == DOCT_TREE)
-        Check(tag.size() >= 3 && trees.insert(tag.substr(3)).second,
-              ("Invalid or duplicate default registry branch " + tag).c_str());
+      if (type == DOCT_TREE) {
+        Check(tag.size() >= 3 && size_t(indent / 2) <= branch.size(),
+              "Invalid registry tree nesting");
+        branch.resize(indent / 2);
+        auto path = branch.empty() ? tag.substr(3) : branch.back() + "/" + tag.substr(3);
+        Check(trees.insert(path).second, ("Duplicate registry branch " + path).c_str());
+        branch.push_back(std::move(path));
+      }
+    }
+    if (type == DOCT_INDENT) {
+      indent += int64_t(ReadPhysical<1>(vm, entry + offsetof(CDocEntry, attr))[0]);
+      Check(indent >= 0 && !(indent & 1) && size_t(indent / 2) <= branch.size(),
+            "Invalid registry indentation");
     }
     last = entry;
     entry = links[0];
   }
-  Check(trees == std::set<std::string>{"Adam", "InsReg", "SysMsgFlags", "SysRegVer"} &&
+  // The first terminal may already have initialized its Once registry entries.
+  trees.erase("Once");
+  trees.erase("Once/Adam");
+  trees.erase("Once/User");
+  Check(!indent &&
+            trees == std::set<std::string>{"Adam", "Adam/InsReg", "Adam/SysMsgFlags",
+                                           "Adam/SysRegVer"} &&
             ReadPhysical<2>(vm, head)[1] == last,
         "Missing default registry branches");
   return used;

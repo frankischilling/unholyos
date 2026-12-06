@@ -206,7 +206,10 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
       "Compiler definition import does not use a distinct native kernel entry");
   const auto level = symbols.exports.find("SYS_RUN_LEVEL");
   Check(level != symbols.exports.end(), "Missing live compiler run level");
-  Check(ReadPhysical<1>(vm, level->second, 'w')[0] ==
+  auto run_level = ReadPhysical<1>(vm, level->second, 'w')[0];
+  if (phase == CBootPhase::Desktop)
+    run_level &= ~(RLF_ONCE_ADAM | RLF_ONCE_USER); // The first terminal runs Once asynchronously.
+  Check(run_level ==
             (phase == CBootPhase::Desktop ? 0x5FAFFu
              : CompilerInitialized(phase) ? 0x1AFFu : 0xAFFu),
         "Unexpected run level for the boot phase");
