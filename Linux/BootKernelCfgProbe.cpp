@@ -105,20 +105,17 @@ void BootKernelCfgReport()
   BootHexField(", mounted HD ", bool(MountedDrive(kcfg_first_hd_drv_let)));
   SerialPutS(", home "); SerialPutS(blkdev.home_dir);
   BootHexField(", cache request ", cache_request);
-  BootHexField(", cache bytes ", blkdev.cache_size);
-  SerialPutS("\r\n");
+  BootHexLast(", cache bytes ", blkdev.cache_size);
   BootHexField("UnholyOS: IDE auto count ", blkdev.mount_ide_auto_cnt);
   BootHexField(", first DVD ", blkdev.first_dvd_drv_let);
   BootHexField(", boot command port ", dvd->bd->base0);
   BootHexField(", boot control port ", dvd->bd->base1);
   BootHexField(", boot unit ", dvd->bd->unit);
-  BootHexField(", shared control port ",
+  BootHexLast(", shared control port ",
                dvd->bd->lock_fwding ? dvd->bd->lock_fwding->base1 : 0);
-  SerialPutS("\r\n");
   if (auto *next=MountedDrive(blkdev.boot_drv_let+1)) {
     BootHexField("UnholyOS: next DVD command port ", next->bd->base0);
     BootHexField(", control port ", next->bd->base1);
-    BootHexField(", unit ", next->bd->unit);
-    SerialPutS("\r\n");
+    BootHexLast(", unit ", next->bd->unit);
   }
 }

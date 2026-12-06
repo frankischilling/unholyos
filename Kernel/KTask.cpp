@@ -5,6 +5,18 @@
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void UserCmdLineHC();
 
+extern "C" void AdamLogCpp(const char *fmt,int64_t argc,const uint64_t *argv);
+
+extern "C" void ExitLogCpp(const uintptr_t *frame)
+{
+  const auto &task=*CurrentTask();
+  uint64_t callers[6];
+  callers[0]=reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+  for (size_t i=1;i<6;i++)
+    callers[i]=reinterpret_cast<uintptr_t>(Caller(frame,i-1,task));
+  AdamLogCpp("%p:%p:%p:%p:%p:%p\n",6,callers);
+}
+
 extern "C" void ExitCpp()
 {
   auto *task = CurrentTask();

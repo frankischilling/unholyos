@@ -1,7 +1,8 @@
 %include "Kernel/KernelA.inc"
 
 ; Based on Terry A. Davis's public-domain Kernel/KTask.HC.
-GLOBAL CallStkGrowHC
+GLOBAL Exit,ExitHC,CallStkGrowHC
+EXTERN ExitCpp,ExitLogCpp,TaskExit,sys_focus_task,sys_semas,SYS_STAFF_MODE_FLAG
 EXTERN TaskStkGrowAlloc,_Z4FreePv
 
 SECTION .text
@@ -16,6 +17,40 @@ BITS 64
 %define STK_RETURN_RSP -48
 %define STK_RESULT     -56
 %define STK_PREV       -64
+
+ExitHC:
+	PUSHFQ
+	MOV	RAX,[FS:0]
+	CMP	RAX,[REL sys_focus_task]
+	JNE	Exit.log
+	MOV	RAX,[REL sys_semas]
+	TEST	BYTE [RAX+SEMA_DBG_MODE*DFT_CACHE_LINE_WIDTH],1
+	JZ	Exit.log
+	POPFQ
+	HC_FRAME_ENTER
+	HC_FRAME_CALL ExitCpp
+	RET
+
+Exit:
+	PUSHFQ
+.log:
+	CMP	BYTE [REL SYS_STAFF_MODE_FLAG],0
+	JE	TaskExit
+
+	; Form the Exit frame before the C++ call aligns the stack.
+	POPFQ
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSHFQ
+	CLD
+	MOV	RDI,RBP
+	AND	RSP,-16
+	CALL	ExitLogCpp
+	LEA	RSP,[RBP-8]
+	POPFQ
+	POP	RBP
+	PUSHFQ
+	JMP	TaskExit
 
 CallStkGrowHC:
 	PUSH	RBP

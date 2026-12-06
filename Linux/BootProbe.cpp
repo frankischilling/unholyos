@@ -18,6 +18,18 @@ static void BootHexReport(const char *label,uint64_t value)
   SerialPutHex(value);
 }
 
+void BootHexLast(const char *label,uint64_t value)
+{
+  BootHexField(label,value);
+  SerialPutS("\r\n");
+}
+
+[[gnu::noinline]] static void BootHexLine(const char *label,uint64_t value)
+{
+  SerialPutS("UnholyOS: ");
+  BootHexLast(label,value);
+}
+
 static uint64_t BootFileHash(uint64_t hash, const uint8_t *buf, size_t bytes)
 {
   for (size_t i = 0; i < bytes; i++)
@@ -151,8 +163,7 @@ static void BootDVDReport(const CDrv &dv)
   BootHexField(", root ", dv.root_clus);
   BootHexField(", kernel cluster ", kernel.clus);
   BootHexField(", size ", kernel.size);
-  BootHexField(", hash ", hash);
-  SerialPutS("\r\n");
+  BootHexLast(", hash ", hash);
 }
 
 void BootCompilerImageReport(const CLoadedModule &module)
@@ -168,9 +179,8 @@ void BootCompilerImageReport(const CLoadedModule &module)
   BootHexField(", image ", entry->user_data0);
   BootHexField(", size ", header.file_size);
   BootHexField(", patch table ", header.patch_table_offset);
-  BootHexField(", loaded hash ",
+  BootHexLast(", loaded hash ",
                BootFileHash(14695981039346656037ULL, image, header.file_size));
-  SerialPutS("\r\n");
 }
 
 void BootOpcodeResourceReport(const CDrv &dvd)
@@ -236,10 +246,8 @@ void BootOpcodeResourceReport(const CDrv &dvd)
   task.cur_dv = drive;
   task.cur_dir = dir;
   Free(bd.RAM_dsk);
-  BootSerialReport("opcode resource checks ");
-  SerialPutHex(uint64_t(missing) | (uint64_t(loaded) << 1) |
-               (uint64_t(cached) << 2));
-  SerialPutS("\r\n");
+  BootHexLine("opcode resource checks ",
+              uint64_t(missing) | (uint64_t(loaded)<<1) | (uint64_t(cached)<<2));
 }
 
 static void BootStartupReport(const CDrv &dv)
@@ -249,8 +257,7 @@ static void BootStartupReport(const CDrv &dv)
   if (!src)
     return;
   BootHexReport("StartOS.HC size ",size);
-  BootHexField(", hash ", BootFileHash(14695981039346656037ULL, src, size));
-  SerialPutS("\r\n");
+  BootHexLast(", hash ", BootFileHash(14695981039346656037ULL, src, size));
   Free(src);
 }
 
@@ -381,8 +388,7 @@ static void BootDirectiveReport(const CDrv &dv)
     BootHexField(" ", value);
   }
   BootHexField(", heap ", heap->used_u8s == used);
-  BootHexField(", symbols ", symbols);
-  SerialPutS("\r\n");
+  BootHexLast(", symbols ", symbols);
   Free(link);
   Free(guide);
   Free(nested);
@@ -420,8 +426,7 @@ static void BootDocLexReport(const CDrv &dv)
   BootHexReport("DolDoc source ",doc_hash);
   BootHexField(", text ", text_hash);
   BootHexField(", sprite ", sprite_hash);
-  BootHexField(", heap ", used == adam_task->data_heap->used_u8s);
-  SerialPutS("\r\n");
+  BootHexLast(", heap ", used == adam_task->data_heap->used_u8s);
 }
 
 static void BootExpressionReport(const CDrv &dv)
@@ -492,8 +497,7 @@ static void BootExpressionReport(const CDrv &dv)
   SerialPutS(", heap ");
   SerialPutHex(heap->used_u8s == data_used &&
                adam_task->code_heap->used_u8s == code_used);
-  BootHexField(", rejected ", rejected);
-  SerialPutS("\r\n");
+  BootHexLast(", rejected ", rejected);
   Free(src);
 }
 
@@ -680,8 +684,7 @@ static void BootRasterReport(const CDrv &dv)
   if (auto *ram = MountedDrive('B'))
     BootGuestFileReport(*ram, "/RasterProbe.GR.Z");
   BootProbeList(dv,"/Linux/ProbeRaster.LST",false);
-  BootHexReport("raster context ",reinterpret_cast<uintptr_t>(gr.dc->body));
-  SerialPutS("\r\n");
+  BootHexLine("raster context ",reinterpret_cast<uintptr_t>(gr.dc->body));
   BootFileProgramReport(dv, "/Lines.HC");
 }
 
@@ -798,8 +801,7 @@ static void BootStreamReport(const CDrv &dv)
   auto run = BootFileProgramReport(dv, "/StreamProbe.HC");
   if (!run.okay)
     return;
-  BootHexReport("source file result ",run.value);
-  SerialPutS("\r\n");
+  BootHexLine("source file result ",run.value);
   auto format = BootFileProgramReport(dv,"/Linux/StreamErrorSetup.HC");
   auto *cc_head = reinterpret_cast<CCmpCtrl *>(&adam_task->next_cc);
   auto *except_head = reinterpret_cast<CExcept *>(&adam_task->next_except);
@@ -815,13 +817,11 @@ static void BootStreamReport(const CDrv &dv)
                adam_task->next_except == except_head &&
                adam_task->data_heap->used_u8s == data_used &&
                adam_task->code_heap->used_u8s == code_used;
-  BootSerialReport("stream checks ");
-  SerialPutHex((run.okay && format.okay && run.value == 164) |
+  BootHexLine("stream checks ",(run.okay && format.okay && run.value == 164) |
                ((!invalid.okay && !invalid.exception) << 1) |
                ((!thrown.okay && thrown.exception == STR_PRINT_ERROR &&
                  !nested.okay && nested.exception == STR_PRINT_ERROR) << 2) |
                ((recovery.okay && recovery.value == 164 && clean) << 3));
-  SerialPutS("\r\n");
 }
 
 static void BootMemoryReport(const CDrv &dv)
@@ -852,10 +852,8 @@ static void BootMemoryReport(const CDrv &dv)
                   !HashFind("ProbeBad", table, HTT_FUN);
   bool clean = adam_task->data_heap->used_u8s == data_used &&
                adam_task->code_heap->used_u8s == code_used;
-  BootSerialReport("memory type checks ");
-  SerialPutHex((fill.okay && fill.value == 2 * 0xA5A5) |
+  BootHexLine("memory type checks ",(fill.okay && fill.value == 2 * 0xA5A5) |
                ((call_type && byte_type) << 1) | (rejected << 2) | (clean << 3));
-  SerialPutS("\r\n");
 }
 
 static void BootAggregateReport(const CDrv &dv)
@@ -890,11 +888,9 @@ static void BootAggregateReport(const CDrv &dv)
   auto retry = ExePutS("class AggPartial {U16 ready;}; sizeof(AggPartial);",
                         nullptr, 0);
   bool reused = HashFind("AggPartial", table, HTT_CLASS) == pending;
-  BootSerialReport("aggregate checks ");
-  SerialPutHex((init.okay && init.value == 0xA507A5) | (pending_ok << 1) |
+  BootHexLine("aggregate checks ",(init.okay && init.value == 0xA507A5) | (pending_ok << 1) |
                ((!omitted.okay && !stat.okay && clean) << 2) |
                ((retry.okay && retry.value == 2 && reused) << 3));
-  SerialPutS("\r\n");
 }
 
 static void BootClassRecordsReport(const CDrv &dv)
@@ -968,8 +964,7 @@ static void BootClassRecordsReport(const CDrv &dv)
     if (adam_task->code_heap->used_u8s == code_before)
       checks |= 128;
   }
-  BootHexReport("class record recovery checks ",checks);
-  SerialPutS("\r\n");
+  BootHexLine("class record recovery checks ",checks);
 }
 
 static void BootCompoundReport(const CDrv &dv)
@@ -982,8 +977,7 @@ static void BootCompoundReport(const CDrv &dv)
   auto clean = adam_task->data_heap->used_u8s == data_used &&
                adam_task->code_heap->used_u8s == code_used;
   auto *symbol = HashFind("CompoundBad", adam_task->hash_table, HTT_FUN);
-  BootHexReport("compound checks ",!invalid.okay && !symbol && clean);
-  SerialPutS("\r\n");
+  BootHexLine("compound checks ",!invalid.okay && !symbol && clean);
 }
 
 static void BootProbeReport(const CDrv &dv, CTask &task, const char *path,
@@ -1455,8 +1449,7 @@ static void BootATAByteReport(CDrv &dv)
     okay=okay && restored;
   }
   bd.flags=flags;
-  BootHexReport("ATA partial sectors ",okay);
-  SerialPutS("\r\n");
+  BootHexLine("ATA partial sectors ",okay);
 }
 
 template <typename T> static bool BootFifoCheck(const CFifo<T> *f, size_t size)
@@ -1469,13 +1462,11 @@ template <typename T> static bool BootFifoCheck(const CFifo<T> *f, size_t size)
 
 void BootPreCompilerProbe()
 {
-  BootSerialReport("PS/2 heap FIFOs ");
-  SerialPutHex(BootFifoCheck(kbd.fifo, 8) &&
+  BootHexLine("PS/2 heap FIFOs ",BootFifoCheck(kbd.fifo, 8) &&
                BootFifoCheck(kbd.fifo2, 0x1000) &&
                BootFifoCheck(kbd.scan_code_fifo, 0x1000) &&
                BootFifoCheck(ms_hard.fifo, 8) &&
                BootFifoCheck(ms_hard.fifo2, 0x1000));
-  SerialPutS("\r\n");
   SerialPutS((SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_HARDDRV?
              "UnholyOS: hard-drive boot block ":"UnholyOS: DVD LBA ");
   SerialPutHex(SYS_BOOT_BLK);
@@ -1508,9 +1499,8 @@ void BootPreCompilerProbe()
   BootHexField(", HPET read ",cnts.HPET_freq?HPET():0);
   BootHexField(", raw screen ",
                reinterpret_cast<uintptr_t>(text.raw_scrn_image));
-  BootHexField(", compiler imports ",
+  BootHexLast(", compiler imports ",
                reinterpret_cast<uintptr_t>(&compiler_imports));
-  SerialPutS("\r\n");
   if (adam_task->cur_dv && (SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_DVD)
     BootDVDReport(*adam_task->cur_dv);
   else if ((SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_DVD)
@@ -1537,8 +1527,7 @@ extern "C" bool BootProbePutKeyCpp(int64_t ch,int64_t)
 void BootProbe()
 {
   BootHexReport("text base ",reinterpret_cast<uintptr_t>(gr.text_base));
-  BootHexField(", compiler run level ", SYS_RUN_LEVEL);
-  SerialPutS("\r\n");
+  BootHexLast(", compiler run level ", SYS_RUN_LEVEL);
   if (adam_task->cur_dv) {
     // Keep raw fixture traces out of Adam's terminal.
     const auto was_raw=RawCpp(true);
@@ -1659,8 +1648,7 @@ void BootProbe()
       bool okay = fun && CallHolyC0Checked(
           reinterpret_cast<const uint8_t *>(fun->exe_addr), &result) &&
           result == 0x1FF && heap->used_u8s == used;
-      BootHexReport("FIFO heap cleanup ",okay);
-      SerialPutS("\r\n");
+      BootHexLine("FIFO heap cleanup ",okay);
     }
     BootTimeClockReport(*adam_task->cur_dv);
     BootFileProgramReport(*adam_task->cur_dv, "/FileOperationsProbe.HC");
@@ -1673,10 +1661,9 @@ void BootProbe()
     if (BootFileProgramReport(*adam_task->cur_dv, "/DocCallback.HC").okay) {
       auto thrown = ExePutS("DocCBThrowTest;", nullptr, 0);
       auto cleanup = ExePutS("DocCBThrowCheck;", nullptr, 0);
-      BootSerialReport("document callback propagation ");
-      SerialPutHex(!thrown.okay && thrown.exception == 0x4243636F44 &&
-                   cleanup.okay && cleanup.value == 1);
-      SerialPutS("\r\n");
+      BootHexLine("document callback propagation ",
+                  !thrown.okay && thrown.exception==0x4243636F44 &&
+                  cleanup.okay && cleanup.value==1);
     }
     BootTryReport(*adam_task->cur_dv, *adam_task);
     BootProbeGroup(*adam_task->cur_dv,group,groups_end);
@@ -1684,8 +1671,7 @@ void BootProbe()
     if (BootFileProgramReport(*adam_task->cur_dv,"/FontTextProbe.HC").okay) {
       auto glyph=text.font[255];
       BootFileProgramReport(*adam_task->cur_dv,"/Demo/ExtChars.HC");
-      BootHexReport("extended character glyph ",text.font[255]);
-      SerialPutS("\r\n");
+      BootHexLine("extended character glyph ",text.font[255]);
       text.font[255]=glyph;
     }
     BootSoundReport(*adam_task->cur_dv, *adam_task);

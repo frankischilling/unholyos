@@ -119,6 +119,9 @@ static bool CmpRuntimeData(CHashTable *table)
          CmpKernelGlobal(table,"sys_cache_line_width",i64,
                          reinterpret_cast<void *>(CmpSysExport("SYS_CACHE_LINE_WIDTH")),
                          0,nullptr,"SYS_CACHE_LINE_WIDTH") &&
+         CmpKernelGlobal(table,"sys_staff_mode_flag",FindType("U8",table),
+                         reinterpret_cast<void *>(CmpSysExport("SYS_STAFF_MODE_FLAG")),
+                         0,nullptr,"SYS_STAFF_MODE_FLAG") &&
          CmpKernelGlobal(table, "cnts", cls, &cnts) &&
          CmpKernelGlobal(table, "rev_bits_table", u8_ptr,
                          reinterpret_cast<void *>(CmpSysExport("rev_bits_table"))) &&
