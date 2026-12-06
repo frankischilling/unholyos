@@ -41,6 +41,17 @@ U0 SourceDirectiveProbe()
     "return !StrCmp(__FILE__,\"B:/SourceMeta/Module.HC\") && "
     "!StrCmp(__DIR__,\"B:/SourceMeta\") && __LINE__==2 && !__CMD_LINE__;\n"
     "}\n";
+  U8 *module_file="B:/SourceMeta/Module.HC",*project_file=module_file;
+  U8 *project=
+    "#include \"::/Kernel/KernelA.HH\"\n"
+    "#include \"::/Compiler/CompilerA.HH\"\n"
+    "#exe {Option(OPTf_EXTERNS_TO_IMPORTS,ON);}\n"
+    "#include \"::/Kernel/KernelB.HH\"\n"
+    "#include \"::/Kernel/KernelC.HH\"\n"
+    "#include \"::/Compiler/CompilerB.HH\"\n"
+    "#include \"::/Adam/AExts.HC\"\n"
+    "#exe {Option(OPTf_EXTERNS_TO_IMPORTS,OFF);}\n"
+    "#include \"B:/SourceMeta/Module.HC\"\n";
   U8 *date_before,*date_after,*time_before,*time_after;
   source_directive_checks=0;
   source_directive_date=source_directive_time=NULL;
@@ -80,8 +91,13 @@ U0 SourceDirectiveProbe()
   Free(date_after);
   Free(time_before);
   Free(time_after);
-  if (FileWrite("B:/SourceMeta/Module.HC",module,StrLen(module)) &&
-      !Cmp("B:/SourceMeta/Module.HC",,"B:/SourceMeta/Module.BIN.Z") &&
+  if (!FileFind("::/SourceDirectivesProbe.HC")) {
+    project_file="B:/SourceMeta/Module.PRJ";
+    if (!FileWrite(project_file,project,StrLen(project)))
+      return;
+  }
+  if (FileWrite(module_file,module,StrLen(module)) &&
+      !Cmp(project_file,,"B:/SourceMeta/Module.BIN.Z") &&
       Load("B:/SourceMeta/Module.BIN.Z",LDF_SILENT) &&
       CallExtStr("SourceDirectiveAOTResult"))
     source_directive_checks|=64;
