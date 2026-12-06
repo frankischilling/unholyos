@@ -1377,6 +1377,17 @@ The distribution includes Terry A. Davis's unmodified
 [`Demo/CompileDemo.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/CompileDemo.HC)
 and [`Demo/RadixSort.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/RadixSort.HC).
 
+`Compiler/LexLib.cpp` exposes `LexPush`, `LexPopRestore`, and
+`LexPopNoRestore` from `Compiler/LexLib.HC`. A save point copies the
+active `CLexFile`. Restore rewinds the source cursor and lookahead,
+preserves the active file's include link, and leaves the current token
+available until the next call to `Lex`. Discard frees the save point
+and leaves the cursor in place. Finish a save point before its include frame
+ends, since the frame owns the source buffer. The native root frame can
+live on the stack, so the save point copies the 80-byte record directly.
+`LexSavePointProbe.HC` checks these rules and the release of outstanding
+save points when deleting a compiler control.
+
 The source directives in `Kernel/KernelA.HH` expand through the
 compiler's `#exe` and `StreamPrint` path. `__FILE__` and `__LINE__`
 read the active lexer frame. `__CMD_LINE__` uses the reference flag

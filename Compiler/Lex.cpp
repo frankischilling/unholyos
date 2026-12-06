@@ -50,9 +50,7 @@ static CLexFile *LexFilePush(CCmpCtrl &cc, char *name)
   if (!file)
     return nullptr;
   auto *parent = cc.lex_include_stk;
-  parent->buf_ptr = cc.cur_buf_ptr;
-  parent->last_U16 = (cc.flags & CCF_USE_LAST_U16) ? cc.last_U16 : 0;
-  cc.flags &= ~CCF_USE_LAST_U16;
+  LexBackupLastChar(cc);
   file->next = parent;
   file->full_name = name;
   file->line_num = 1;
@@ -139,6 +137,8 @@ void LexSourceDel(CCmpCtrl &cc)
 {
   while (cc.lex_include_stk && cc.lex_include_stk->next)
     LexFilePop(cc);
+  LinkedLstDelCpp(cc.lex_prs_stk);
+  cc.lex_prs_stk = nullptr;
   Free(const_cast<char *>(cc.cur_str));
   Free(const_cast<char *>(cc.cur_help_idx));
   Free(const_cast<char *>(cc.dollar_buf));

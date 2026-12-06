@@ -131,6 +131,7 @@ void LexSourceInit(CCmpCtrl &cc, CLexFile &file, const char *src,
                    int64_t flags = 0, const char *filename = nullptr,
                    CHashTable *table = nullptr);
 void LexSourceDel(CCmpCtrl &cc);
+void LexBackupLastChar(CCmpCtrl &cc);
 // An attached include owns the document. The caller owns a root document.
 bool LexAttachDoc(CCmpCtrl &cc, CDoc &doc, CLexFile *root = nullptr,
                   CDocEntryBase *entry = nullptr, uint32_t col = 0);

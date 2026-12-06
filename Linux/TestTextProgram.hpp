@@ -47,6 +47,15 @@ static int TestClassReturns(int argc,char **argv,bool reference)
                                      std::span<const CModuleFile>{});
 }
 
+static int TestLexSavePoints(int argc,char **argv,bool reference)
+{
+  if (!reference)
+    return TestTextProgram(argc,argv,false,lex_save_points_probe);
+  const CModuleFile source{fs::absolute("Linux/Fixtures/LexSavePointProbe.HC"),
+                           "LexSavePointProbe.HC","lex-save-points-source"};
+  return TestTextProgram(argc,argv,true,{&lex_save_points_probe,1},{&source,1});
+}
+
 static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe probes[]{
