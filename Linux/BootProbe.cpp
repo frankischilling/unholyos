@@ -569,9 +569,7 @@ static void BootPrintReport(const CDrv &dv, const char *path)
   const auto code_used = adam_task->code_heap->used_u8s;
   auto *old_fun = adam_task->last_fun;
   bool compiled = false;
-  BootSerialReport("executing ");
-  SerialPutS(path);
-  SerialPutS("\r\n");
+  BootProgramStart(path);
   if (auto *table = CmpAsmHashNew()) {
     CCmpCtrl cc;
     CLexFile file;
@@ -596,12 +594,8 @@ static void BootPrintReport(const CDrv &dv, const char *path)
     adam_task->last_fun = old_fun;
     BootCompilerTableDel(table);
   }
-  BootSerialReport("finished ");
-  SerialPutS(path);
-  SerialPutS(", checks ");
-  SerialPutHex(compiled | ((heap->used_u8s == data_used &&
-                            adam_task->code_heap->used_u8s == code_used) << 1));
-  SerialPutS("\r\n");
+  BootProgramFinish(path,compiled | ((heap->used_u8s == data_used &&
+      adam_task->code_heap->used_u8s == code_used) << 1));
   Free(src);
 }
 
@@ -1076,15 +1070,11 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
   for (const char *path="/AsmProbe.BIN.Z\0/DivByHand.BIN.Z\0"
                         "/InlineAsmProbe.BIN.Z\0/GotoProbe.BIN.Z\0/OpcodeProbe.BIN.Z\0";
        *path;path+=StrLen(path)+1) {
-    BootSerialReport("executing ");
-    SerialPutS(path);
-    SerialPutS("\r\n");
+    BootProgramStart(path);
     auto *module = Load(*ram, path, task, LDF_JUST_LOAD);
     if (!module || !LoadPass2(*module))
       return;
-    BootSerialReport("finished ");
-    SerialPutS(path);
-    SerialPutS(", checks 0x0000000000000001\r\n");
+    BootProgramFinish(path,1);
     BootGuestFileReport(*ram, path);
   }
 
@@ -1217,14 +1207,9 @@ static CDrv *BootCompileRunReport(const CDrv &dvd,const char *source,
   auto *ram = MountedDrive('B');
   if (!ram || !ExePutS(command,nullptr,0).okay)
     return nullptr;
-  BootSerialReport("executing ");
-  SerialPutS(path);
-  SerialPutS("\r\n");
+  BootProgramStart(path);
   bool okay = Load(*ram, path, *adam_task) != nullptr;
-  BootSerialReport("finished ");
-  SerialPutS(path);
-  BootHexField(", checks ",okay);
-  SerialPutS("\r\n");
+  BootProgramFinish(path,okay);
   return okay ? ram : nullptr;
 }
 
@@ -1700,7 +1685,7 @@ void BootProbe()
         "PublicCallProbe\0DebugExtensionProbe\0TimerProfilerProbe\0KernelMiscProbe\0"
         "ScalarDerefProbe\0"
         "AggregateScalarProbe\0StrScanProbe\0DocScanProbe\0"
-        "StringUtilitiesProbe\0StrPrintFlagsProbe\0"
+        "StringUtilitiesProbe\0WildMatchProbe\0StrPrintFlagsProbe\0"
         "FloatScanProbe\0DateScanProbe\0StringCompareProbe\0");
     if (BootFileProgramReport(*adam_task->cur_dv, "/FifoProbe.HC").okay) {
       auto *fun = reinterpret_cast<CHashFun *>(

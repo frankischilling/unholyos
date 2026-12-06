@@ -417,7 +417,7 @@ AGGREGATE_SCALAR_PROBE := Linux/Fixtures/AggregateScalarProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
 STRINGS_PROBES := Linux/Fixtures/StrScanProbe.HC Linux/Fixtures/DocScanProbe.HC Linux/Fixtures/StringUtilitiesProbe.HC Linux/Fixtures/StrPrintFlagsProbe.HC \
-	Linux/Fixtures/FloatScanProbe.HC Linux/Fixtures/DateScanProbe.HC Linux/Fixtures/StringCompareProbe.HC
+	Linux/Fixtures/FloatScanProbe.HC Linux/Fixtures/DateScanProbe.HC Linux/Fixtures/StringCompareProbe.HC Linux/Fixtures/WildMatchProbe.HC
 STARTUP_FIXTURE := Linux/Fixtures/StartOS.HC.Z
 STARTUP_DOC := Doc/Start.DD
 PCI_DEV_FILE := Misc/PCIDevices.DD
@@ -1227,7 +1227,11 @@ test-list-utilities: $(LIST_UTILITIES_TEST_ISO) $(BOOT_TEST)
 test-storage-services: $(STORAGE_SERVICES_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --storage-services "$(QEMU)" $(STORAGE_SERVICES_TEST_ISO)
 
-test: test-list-utilities test-storage-services
+.PHONY: test-strings
+test-strings: $(STRINGS_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --strings "$(QEMU)" $(STRINGS_TEST_ISO)
+
+test: test-list-utilities test-storage-services test-strings
 
 .PHONY: test-file-bmp
 test-file-bmp: $(FILE_BMP_TEST_ISO) $(BOOT_TEST)

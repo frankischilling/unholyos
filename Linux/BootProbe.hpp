@@ -15,6 +15,8 @@ void BootOpcodeResourceReport(const CDrv &dvd);
 void BootKernelCfgReport();
 void BootProbe();
 void BootHexField(const char *label, uint64_t value);
+void BootProgramStart(const char *path);
+void BootProgramFinish(const char *path,uint64_t checks);
 
 CHashImport *BootPendingImport(CTask &task, const char *module_name,
                               const char *name);

@@ -15,7 +15,7 @@ GLOBAL _MALLOC,_FREE,_MSIZE,_MSIZE2,_MHEAP_CTRL,CAllocHC,MAllocIdentHC
 GLOBAL AMAllocHC,AMAllocIdentHC,MAllocAlignedHC,CAllocAlignedHC
 GLOBAL StrNewHC,AStrNewHC,_STRCPY,_STRCMP,_STRIMATCH,StrOccHC,LstSubHC
 GLOBAL Spaces2TabsHC,StrUtilHC,StrFirstOccHC,StrFirstRemHC,StrLastOccHC,StrLastRemHC
-GLOBAL StrFindHC,Tabs2SpacesHC,ScaleIndentHC,MStrUtilHC
+GLOBAL StrFindHC,WildMatchHC,Tabs2SpacesHC,ScaleIndentHC,MStrUtilHC
 GLOBAL Str2I64HC,Str2DateHC,StrScanHC
 GLOBAL Str2F64HC,ChkPtrHC,ClassRep2HC,ClassRepHC,ClassRepDHC,FunRepHC,UfHC
 GLOBAL DHC,DmHC,DaHC
@@ -386,7 +386,7 @@ EXTERN FreeCpp,MSizeCpp,MSize2Cpp,MHeapCtrlCpp,MAllocIdentCpp
 EXTERN AMAllocIdentCpp,MAllocAlignedCpp,CAllocAlignedCpp
 EXTERN StrNewCpp,AStrNewCpp,StrCpyCpp,StrCmpCpp,StrIMatchCpp,StrOccCpp,LstSub
 EXTERN Spaces2TabsCpp,StrUtilCpp,StrFirstOccCpp,StrFirstRemCpp,StrLastOccCpp,StrLastRemCpp
-EXTERN StrFindCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilCpp
+EXTERN StrFindCpp,WildMatchCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilCpp
 EXTERN ext
 EXTERN HashValCpp,HashDelCpp,HashTableDelCpp,HashSrcFileSetCpp,SysSymImportsResolveCpp
 EXTERN HashPublicCpp
@@ -880,6 +880,7 @@ HOLYC_CPP StrFirstRemHC,StrFirstRemCpp,3
 HOLYC_CPP StrLastOccHC,StrLastOccCpp,2
 HOLYC_CPP StrLastRemHC,StrLastRemCpp,3
 HOLYC_CPP StrFindHC,StrFindCpp,3
+HOLYC_CPP WildMatchHC,WildMatchCpp,2
 HOLYC_CPP Tabs2SpacesHC,Tabs2SpacesCpp,1
 HOLYC_CPP ScaleIndentHC,ScaleIndentCpp,2
 HOLYC_CPP MStrUtilHC,MStrUtilCpp,3

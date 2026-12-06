@@ -75,7 +75,7 @@ void _STRCMP(), _STRCPY(), _STRIMATCH(), StrOccHC(), LstSubHC();
 void TO_UPPER(), _STRICMP(), _STRNCMP(), _STRNICMP();
 void _STRMATCH(), Spaces2TabsHC(), StrUtilHC(), StrFirstOccHC(), StrFirstRemHC();
 void StrLastOccHC(), StrLastRemHC(), StrFindHC(), Tabs2SpacesHC(), ScaleIndentHC();
-void MStrUtilHC();
+void MStrUtilHC(), WildMatchHC();
 void _HASH_ADD(), _HASH_ADD_AFTER(), _HASH_FIND(), _HASH_SINGLE_TABLE_FIND();
 void SYS_HASH_STR(), SYS_HASH_SINGLE_TABLE_FIND1(), SYS_HASH_SINGLE_TABLE_FIND();
 void SYS_HASH_FIND1(), SYS_HASH_FIND(), SYS_HASH_BUCKET_FIND();
@@ -637,6 +637,7 @@ bool LoadKernel(CTask &task)
       {"StrLastOcc", reinterpret_cast<uintptr_t>(StrLastOccHC)},
       {"StrLastRem", reinterpret_cast<uintptr_t>(StrLastRemHC)},
       {"StrFind", reinterpret_cast<uintptr_t>(StrFindHC)},
+      {"WildMatch", reinterpret_cast<uintptr_t>(WildMatchHC)},
       {"Tabs2Spaces", reinterpret_cast<uintptr_t>(Tabs2SpacesHC)},
       {"ScaleIndent", reinterpret_cast<uintptr_t>(ScaleIndentHC)},
       {"MStrUtil", reinterpret_cast<uintptr_t>(MStrUtilHC)},
