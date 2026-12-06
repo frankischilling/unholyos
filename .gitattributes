@@ -48,6 +48,7 @@ Demo/Graphics/Grid.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Lines.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/NetOfDots.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Graphics/WallPaperFish.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Graphics/Slider.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Shadow.HC -text
 Demo/Graphics/SpritePlot.HC -text
 Demo/Graphics/SpritePlot3D.HC -text

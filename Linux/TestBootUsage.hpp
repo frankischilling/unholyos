@@ -227,6 +227,7 @@ static void PrintBootUsage(const char *program)
             << " --lines-demo[-reference] qemu image.iso capture-dir\n"
             << " --net-of-dots[-reference] qemu image.iso capture-dir\n"
             << " --wallpaper-fish[-reference] qemu image.iso capture-dir\n"
+            << " --slider-demo[-reference] qemu image.iso capture-dir\n"
             << " --raw-graphics-demos[-reference] qemu image.iso capture-dir\n"
             << " --ring3-demo[-reference] qemu image.iso capture-dir\n"
             << " --hash-lookup[-reference] qemu image.iso [capture-dir]\n"

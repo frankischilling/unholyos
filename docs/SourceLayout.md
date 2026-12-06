@@ -1884,6 +1884,11 @@ the fifth sprite's DolDoc binary record. `make test-wallpaper-fish`
 loads the demo in Adam, checks its sprite frames and motion, and restores
 the previous wallpaper callback.
 
+The DVD includes Terry A. Davis's `Demo/Graphics/Slider.HC` (pinned
+blob `5801088d23641ec1fec5b0e6457cf96ff4dfca16`). The interactive test
+clicks both sliders, drags the left slider outside its bounds, and checks
+the values printed by HolyC and the removal of the control on exit.
+
 The DVD includes Terry A. Davis's `Demo/Graphics/SpritePlot3D.HC` and
 `Demo/Graphics/Speedline.HC` at their Demo Index paths. SpritePlot3D
 comes from the stock TempleOS 5.03 DVD (blob
