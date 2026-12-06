@@ -2714,6 +2714,13 @@ disk-check probe on RedSea and FAT32. The probe checks detection and
 repair of unreferenced allocations, preservation of file data, and
 restoration of the current directory.
 
+The DVD includes Terry A. Davis's `Demo/Dsk/BlkDevRep.HC` and
+`Demo/Dsk/UnusedSpaceRep.HC` byte for byte from the pinned source.
+`DrvUnused` reports an unsupported filesystem after the diagnostic
+from `Drv`, as in `DskChk.HC::DrvUnused`. The drive report test checks
+the block device fields, free-space display, both diagnostics, and
+the restored current directory.
+
 `Adam/Opt/Utils/LineRep.cpp` follows `LineRep1`, `LineRep2`,
 `LineRep`, and `SizeRep` in Terry A. Davis's `LineRep.HC`.
 The line report uses the last entry's DolDoc row plus two, and
