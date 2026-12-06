@@ -85,16 +85,6 @@ static void BootAOTProgramsReport(const CDrv &dv)
   Free(list);
 }
 
-static void BootSourceModulesReport(CTask &task,const char *stems)
-{
-  char source[STR_LEN];
-  while (*stems) {
-    stems+=BootHolyCPath(source,stems);
-    if (*source)
-      BootSourceModuleReport(*task.cur_dv,task,source);
-  }
-}
-
 static void BootProbeList(const CDrv &dv,const char *path,bool compile)
 {
   auto &task=*adam_task;
@@ -1094,9 +1084,7 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
   auto *ram = MountedDrive('B');
   if (!ram || !BootFileProgramReport(dvd, "/AsmBuild.HC").okay)
     return;
-  BootFileProgramsReport(dvd,
-      "DivByHand\0AsmHelloWorld\0MulByHand\0PutDec\0"
-      "AsmAndC3\0BuzzFizz\0InlineAsmProbe\0GotoProbe\0OpcodeProbe\0");
+  BootProbeList(dvd,"/Linux/ProbeAsm.LST",false);
   auto goto_missing = ExePutS("U0 GotoMissing() { goto missing; }", nullptr, 0);
   auto goto_duplicate = ExePutS(
       "U0 GotoDuplicate() { duplicate: asm { duplicate: NOP } }", nullptr, 0);
@@ -1646,10 +1634,7 @@ void BootProbe()
                     "UnholyOS: compiler runtime probe ");
     BootProbeReport(*adam_task->cur_dv, *adam_task, "/FileWriteProbe.BIN",
                     "FileWriteProbeResult", "UnholyOS: write probe ");
-    BootSourceModulesReport(*adam_task,
-        "D3VectorProbe\0InternalTypesProbe\0"
-        "FunctionRecordsProbe\0FunctionPtrCastProbe\0"
-        "ParameterSeparatorProbe\0VarInitStringProbe\0VarInitRuntimeProbe\0");
+    BootProbeList(*adam_task->cur_dv,"/Linux/ProbeRecords.LST",true);
     if (HashFind("VarInitStringCheck", adam_task->hash_table, HTT_EXPORT_SYS_SYM) &&
         HashFind("var_init_rows", adam_task->hash_table, HTT_EXPORT_SYS_SYM))
       BootSerialReport("AOT default exports\r\n");
@@ -1681,8 +1666,7 @@ void BootProbe()
     BootFileProgramsReport(*adam_task->cur_dv,"BitmapDiffProbe\0CaptureProbe\0");
     BootRasterReport(*adam_task->cur_dv);
     BootFileProgramsReport(*adam_task->cur_dv,"CursorProbe\0CursorExcept\0");
-    BootSourceModulesReport(*adam_task,
-        "FunctionPtrProbe\0VariadicProbe\0VariadicPtrProbe\0");
+    BootProbeList(*adam_task->cur_dv,"/Linux/ProbeFunctions.LST",true);
     BootGridReport(*adam_task->cur_dv);
     BootFileProgramsReport(*adam_task->cur_dv,
         "DocFrame\0DocButton\0DirectoryProbe\0DirContextProbe\0"

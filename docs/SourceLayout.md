@@ -5027,6 +5027,24 @@ header is omitted. A nil heap pool stays nil in the header. Task-owned
 page allocations and frees then use `sys_code_bp`, as when
 `Adam/Opt/Utils/HeapLog.HC` passes a nil `sys_data_bp`.
 
+`Kernel/Mem/MAllocFree.cpp` follows `_MALLOC` and `_FREE` in
+`Kernel/Mem/MAllocFree.HC`. With `SEMA_HEAPLOG_ACTIVE` set, it calls
+the HolyC entries in `ext[EXT_HEAPLOG_MALLOC]` and
+`ext[EXT_HEAPLOG_FREE]`. The allocation callback sees initialized
+block metadata before the payload fill. The free callback runs before
+the block returns to the heap. It receives the base of an aligned
+allocation or nil for `Free(NULL)`.
+
+The adapters in `Kernel/Mem/MAllocFree.asm` keep the HolyC caller
+and convenience-function return sites in the chain read by `Caller`.
+Allocations originating in native C++ use the native callback bridge.
+Their deeper frames depend on the host compiler's frame layout.
+
+`Adam/Opt/Utils/HeapLog.HC` and `Doc/HeapDbg.DD` are unchanged from
+the pinned TempleOS source by Terry A. Davis. The default
+`MakeHome` loads the utility at the startup stage where
+`MakeHome.HC` includes `Adam/Opt/Utils/MakeUtils.HC`.
+
 ## Adam CPU report and server loop
 
 `Kernel/KInts.asm::IRQ_TIMER` follows `Kernel/KInts.HC::IRQ_TIMER` by

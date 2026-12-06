@@ -643,6 +643,7 @@ static bool CmpFillHash(CHashTable *table)
       {"DSK_CACHE_HASH_SIZE", "0x2000"}, {"SEMA_FLUSH_VGA_IMAGE", "9"},
       {"SEMA_DSK_CACHE", "11"}, {"SEMA_DEBUG", "0"},
       {"SEMA_RECORD_MACRO", "1"}, {"SEMA_SYS_TIMER", "2"},
+      {"SEMA_HEAPLOG_ACTIVE", "6"}, {"SEMA_HEAPLOG_LOCK", "7"},
       {"HPET_MAIN_CNT", "0xFED000F0"},
       {"EXT_WIN_TO_TOP", "0"}, {"EXT_WIN_FOCUS", "1"},
       {"EXT_HEAPLOG_MALLOC", "2"}, {"EXT_HEAPLOG_FREE", "3"},
