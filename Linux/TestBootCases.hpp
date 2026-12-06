@@ -18,6 +18,7 @@
 #include "TestZoomPlanes.hpp"
 #include "TestTextForeground.hpp"
 #include "TestWallPaperFish.hpp"
+#include "TestSliderDemo.hpp"
 
 static void VerifyGridDemo(CCharacterGraphicsTest &test)
 {
@@ -352,6 +353,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--lines-demo" || mode == "--lines-demo-reference" ||
       mode == "--net-of-dots" || mode == "--net-of-dots-reference" ||
       mode == "--wallpaper-fish" || mode == "--wallpaper-fish-reference" ||
+      mode == "--slider-demo" || mode == "--slider-demo-reference" ||
       mode == "--shadow-demo" || mode == "--shadow-demo-reference" ||
       mode == "--char-animation" || mode == "--char-animation-reference" ||
       mode == "--font-editor" || mode == "--font-editor-reference" ||
@@ -406,6 +408,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--wallpaper-fish")
       VerifyHostModuleMedia(media,"Demo/Graphics/WallPaperFish.HC",
                             "WallPaperFish.HC","Demo/Graphics");
+    if (mode == "--slider-demo")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Slider.HC","Slider.HC",
+                            "Demo/Graphics");
     if (mode == "--transform-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Transform.HC","Transform.HC",
                             "Demo/Graphics");
@@ -558,6 +563,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--grid-demo") || mode.starts_with("--lines-demo") ||
         mode.starts_with("--net-of-dots") ||
         mode.starts_with("--wallpaper-fish") ||
+        mode.starts_with("--slider-demo") ||
         mode.starts_with("--transform-demo") ||
         mode.starts_with("--shadow-demo") || mode.starts_with("--char-animation") ||
         mode.starts_with("--font-editor") ||
@@ -596,6 +602,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyNetOfDots(test);
       else if (mode.starts_with("--wallpaper-fish"))
         VerifyWallPaperFish(test);
+      else if (mode.starts_with("--slider-demo"))
+        VerifySliderDemo(test);
       else if (mode.starts_with("--transform-demo"))
         VerifyTransformDemo(test);
       else if (mode.starts_with("--shadow-demo"))
