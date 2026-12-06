@@ -19,10 +19,13 @@ static uint64_t BootFileHash(uint64_t hash, const uint8_t *buf, size_t bytes)
   return hash;
 }
 
-// The test kernel stores fixture stems to fit below the DVD loader.
 [[gnu::noinline]] static size_t BootHolyCPath(char *path,const char *stem)
 {
   const auto len=StrLen(stem);
+  if (len>STR_LEN-5) {
+    *path=0;
+    return len+1;
+  }
   path[0]='/';
   MemCpy(path+1,stem,len);
   __builtin_memcpy(path+len+1,".HC",4);
@@ -34,28 +37,52 @@ static void BootFileProgramsReport(const CDrv &dv,const char *stems)
   char source[STR_LEN];
   while (*stems) {
     stems+=BootHolyCPath(source,stems);
-    BootFileProgramReport(dv,source);
+    if (*source)
+      BootFileProgramReport(dv,source);
   }
 }
 
-static void BootAOTProgramsReport(const CDrv &dv,const char *paths)
+static char *BootProbeListRead(const CDrv &dv,const char *path,size_t &size)
 {
-  // Each pair has a compiled list followed by its source list.
-  while (*paths) {
+  auto *list=reinterpret_cast<char *>(FileRead(dv,path,size,adam_task->data_heap));
+  if (list) {
+    auto *dst=list;
+    for (auto *p=list;p<list+size;p++)
+      if (*p!='\r')
+        *dst++=*p=='\n'?0:*p;
+    *dst=0;
+    size=dst-list;
+  }
+  return list;
+}
+
+static void BootAOTProgramsReport(const CDrv &dv)
+{
+  size_t size;
+  auto *list=BootProbeListRead(dv,"/Linux/ProbeAOT.LST",size);
+  if (!list)
+    return;
+  // Blank lines separate each compiled list and its source fallback.
+  auto *end=list+size;
+  for (const char *paths=list;paths<end && *paths;) {
     const char *aot=paths;
-    while (*paths)
+    while (paths<end && *paths)
       paths+=StrLen(paths)+1;
+    if (paths>=end)
+      break;
     const char *source=++paths;
-    while (*paths)
+    while (paths<end && *paths)
       paths+=StrLen(paths)+1;
-    paths++;
+    if (paths<end)
+      paths++;
     CRedSeaDirEntry entry;
     size_t prefix;
     char path[STR_LEN];
     BootHolyCPath(path,aot);
-    BootFileProgramsReport(dv,RedSeaFileLookup(dv,path,false,false,entry,prefix)
+    BootFileProgramsReport(dv,*path && RedSeaFileLookup(dv,path,false,false,entry,prefix)
         ? aot : source);
   }
+  Free(list);
 }
 
 static void BootSourceModulesReport(CTask &task,const char *stems)
@@ -63,7 +90,8 @@ static void BootSourceModulesReport(CTask &task,const char *stems)
   char source[STR_LEN];
   while (*stems) {
     stems+=BootHolyCPath(source,stems);
-    BootSourceModuleReport(*task.cur_dv,task,source);
+    if (*source)
+      BootSourceModuleReport(*task.cur_dv,task,source);
   }
 }
 
@@ -71,25 +99,19 @@ static void BootProbeList(const CDrv &dv,const char *path,bool compile)
 {
   auto &task=*adam_task;
   size_t size;
-  auto *list=reinterpret_cast<char *>(FileRead(dv,path,size,task.data_heap));
+  auto *list=BootProbeListRead(dv,path,size);
   if (!list)
     return;
   auto *end=list+size;
-  for (auto *p=list;p<end;p++)
-    if (*p=='\r' || *p=='\n')
-      *p=0;
   char source[STR_LEN];
   for (auto *p=list;p<end;) {
     if (!*p) {
       p++;
       continue;
     }
-    auto len=StrLen(p);
-    if (len>sizeof(source)-5) {
-      p+=len+1;
-      continue;
-    }
     p+=BootHolyCPath(source,p);
+    if (!*source)
+      continue;
     if (compile)
       BootSourceModuleReport(dv,task,source);
     else
@@ -1562,21 +1584,7 @@ void BootProbe()
                             reinterpret_cast<uintptr_t>(BootProbePutSHC),
                             0x50000000,false);
     BootProbeList(*adam_task->cur_dv,"/Linux/ProbeFiles.LST",false);
-    BootAOTProgramsReport(*adam_task->cur_dv,
-        "OptimizerAOTProbe\0\0OptimizerProbe\0\0"
-        "RegisterAllocationAOTProbe\0NarrowRegisterAOTProbe\0\0"
-        "RegisterAllocationProbe\0NarrowRegisterProbe\0"
-        "RegisterAllocationNativeProbe\0\0"
-        "AddressFoldAOTProbe\0\0AddressFoldProbe\0AddressFoldNativeProbe\0\0"
-        "BackendAOTProbe\0DivFaultAOTProbe\0\0"
-        "BackendProbe\0BackendNativeProbe\0DivFaultProbe\0\0"
-        "AdamMathAOTProbe\0\0AdamMathProbe\0\0"
-        "AdamMemAOTProbe\0\0AdamMemProbe\0\0"
-        "AdamTaskAOTProbe\0\0AdamTaskProbe\0\0"
-        "UAsmAOTProbe\0\0"
-        "UAsmProbe\0AsmDataListProbe\0AsmMemberOffsetProbe\0"
-        "UAsmNativeProbe\0UAsmOrderProbe\0UAsmListingProbe\0"
-        "UAsmOperandProbe\0FunRepProbe\0\0");
+    BootAOTProgramsReport(*adam_task->cur_dv);
     BootFileProgramsReport(*adam_task->cur_dv,
         "ColorConversionsProbe\0FormatMissingArgsProbe\0"
         "SystemDefinesProbe\0CompilerDefinesProbe\0StringDefinesProbe\0");
@@ -1590,14 +1598,7 @@ void BootProbe()
       BootFileProgramReport(*adam_task->cur_dv,"/Fat32ReadProbe.HC");
       if (BootFileProgramReport(*adam_task->cur_dv,"/AtaWriteProbe.HC").okay)
         BootATAByteReport(*MountedDrive('C'));
-      BootFileProgramsReport(*adam_task->cur_dv,
-          "AtaWriteRejectProbe\0AtaRecoveryProbe\0AtaRawBlocksProbe\0"
-          "Fat32WriteProbe\0Fat32FormatProbe\0"
-          "RedSeaFormatProbe\0Fat32StreamProbe\0"
-          "Fat32TreeProbe\0Fat32ClusterProbe\0"
-          "Fat32TouchProbe\0DskChkProbe\0"
-          "FatSectorCacheProbe\0FatSectorCacheNativeProbe\0"
-          "Fat32ImageProbe\0");
+      BootProbeList(*adam_task->cur_dv,"/Linux/ProbeStorage.LST",false);
     }
     BootFileProgramsReport(*adam_task->cur_dv,
         "Fat32RejectProbe\0ArcProbe\0SplineProbe\0"

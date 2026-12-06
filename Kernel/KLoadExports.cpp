@@ -70,6 +70,8 @@ void CAllocHC(), MAllocIdentHC(), StrNewHC(), AStrNewHC();
 void AMAllocHC(), AMAllocIdentHC(), MAllocAlignedHC(), CAllocAlignedHC();
 void Mem32DevAllocHC(), Mem32DevFreeHC(), Mem64DevAllocHC(), Mem64DevFreeHC();
 void MemPageTableHC(), Scale2MemHC();
+void BlkPoolAddHC(), BlkPoolInitHC(), MemPagAllocHC(), MemPagFreeHC();
+void HeapCtrlInitHC(), HeapCtrlDelHC();
 void ACAllocHC(), TaskDerivedValsUpdateHC(), WinDerivedValsUpdateHC();
 void WinInsideHC();
 void _STRCMP(), _STRCPY(), _STRIMATCH(), StrOccHC(), LstSubHC();
@@ -611,6 +613,12 @@ bool LoadKernel(CTask &task)
       {"Mem64DevFree", reinterpret_cast<uintptr_t>(Mem64DevFreeHC)},
       {"MemPageTable", reinterpret_cast<uintptr_t>(MemPageTableHC)},
       {"Scale2Mem", reinterpret_cast<uintptr_t>(Scale2MemHC)},
+      {"BlkPoolAdd", reinterpret_cast<uintptr_t>(BlkPoolAddHC)},
+      {"BlkPoolInit", reinterpret_cast<uintptr_t>(BlkPoolInitHC)},
+      {"MemPagAlloc", reinterpret_cast<uintptr_t>(MemPagAllocHC)},
+      {"MemPagFree", reinterpret_cast<uintptr_t>(MemPagFreeHC)},
+      {"HeapCtrlInit", reinterpret_cast<uintptr_t>(HeapCtrlInitHC)},
+      {"HeapCtrlDel", reinterpret_cast<uintptr_t>(HeapCtrlDelHC)},
       {"AMAllocIdent", reinterpret_cast<uintptr_t>(AMAllocIdentHC)},
       {"MAllocAligned", reinterpret_cast<uintptr_t>(MAllocAlignedHC)},
       {"CAllocAligned", reinterpret_cast<uintptr_t>(CAllocAlignedHC)},

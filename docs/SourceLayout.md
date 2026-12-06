@@ -5002,6 +5002,24 @@ and locked bit operations preserve interrupt state and caller-held
 locks. `test-adam-mem` runs JIT and AOT probes at 512 and 3072 MiB.
 The debug heap layout and concurrent SMP behavior remain unimplemented.
 
+`Kernel/Mem/BlkPool.cpp` exposes `BlkPoolInit` and `BlkPoolAdd` from
+Terry A. Davis's `Kernel/Mem/BlkPool.HC`. The pool reserves enough whole
+pages to reach the first aligned free block. The HolyC calls honor
+`sys_mem_init_flag` and `sys_mem_init_val` across the supplied block.
+During BIOS startup, the native initializer limits the fill to RAM
+reported by E820 or E801. The native pool guards reject page counts that
+leave no usable block or exceed the 32-bit block field.
+
+`Kernel/Mem/MemPag.cpp` exposes `MemPagAlloc` and `MemPagFree` from
+`Kernel/Mem/MemPag.HC`. Both default to `sys_code_bp` and use the
+pool's locked free lists. Direct page allocations charge the pool.
+Task-owned blocks also link into the owning heap and update its counters.
+The shared native allocator rejects nonpositive requests.
+`Kernel/Mem/HeapCtrl.cpp` follows `HeapCtrlInit` and `HeapCtrlDel` in
+`Kernel/Mem/HeapCtrl.HC`. Initialization preserves unrelated fields in
+a supplied header. The HolyC entry uses a zeroed allocation when the
+header is omitted.
+
 ## Adam CPU report and server loop
 
 `Kernel/KInts.asm::IRQ_TIMER` follows `Kernel/KInts.HC::IRQ_TIMER` by

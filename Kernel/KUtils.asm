@@ -15,6 +15,8 @@ GLOBAL _MALLOC,_FREE,_MSIZE,_MSIZE2,_MHEAP_CTRL,CAllocHC,MAllocIdentHC
 GLOBAL AMAllocHC,AMAllocIdentHC,MAllocAlignedHC,CAllocAlignedHC
 GLOBAL Mem32DevAllocHC,Mem32DevFreeHC,Mem64DevAllocHC,Mem64DevFreeHC
 GLOBAL MemPageTableHC,Scale2MemHC
+GLOBAL BlkPoolAddHC,BlkPoolInitHC,MemPagAllocHC,MemPagFreeHC
+GLOBAL HeapCtrlInitHC,HeapCtrlDelHC
 GLOBAL StrNewHC,AStrNewHC,_STRCPY,_STRCMP,_STRIMATCH,StrOccHC,LstSubHC
 GLOBAL Spaces2TabsHC,StrUtilHC,StrFirstOccHC,StrFirstRemHC,StrLastOccHC,StrLastRemHC
 GLOBAL StrFindHC,WildMatchHC,Tabs2SpacesHC,ScaleIndentHC,MStrUtilHC
@@ -385,6 +387,7 @@ EXTERN DCSymmetrySetCpp,RefreshCpp
 EXTERN ScanCharCpp,ScanKeyCpp,GetKeyCpp,GetCharCpp
 EXTERN MAllocOrThrowCpp,CAllocOrThrowCpp,AMAllocOrThrowCpp,ACAllocOrThrowCpp
 EXTERN Mem32DevAlloc,Mem32DevFree,Mem64DevAlloc,Mem64DevFree,MemPageTable,Scale2Mem
+EXTERN BlkPoolAddCpp,BlkPoolInitCpp,MemPagAllocCpp,MemPagFree,HeapCtrlInitCpp,HeapCtrlDel
 EXTERN FreeCpp,MSizeCpp,MSize2Cpp,MHeapCtrlCpp,MAllocIdentCpp
 EXTERN AMAllocIdentCpp,MAllocAlignedCpp,CAllocAlignedCpp
 EXTERN StrNewCpp,AStrNewCpp,StrCpyCpp,StrCmpCpp,StrIMatchCpp,StrOccCpp,LstSub
@@ -871,6 +874,12 @@ HOLYC_CPP Mem64DevAllocHC,Mem64DevAlloc,1
 HOLYC_CPP Mem64DevFreeHC,Mem64DevFree,2
 HOLYC_CPP MemPageTableHC,MemPageTable,1
 HOLYC_CPP Scale2MemHC,Scale2Mem,3
+HOLYC_CPP BlkPoolAddHC,BlkPoolAddCpp,3
+HOLYC_CPP BlkPoolInitHC,BlkPoolInitCpp,2
+HOLYC_CPP MemPagAllocHC,MemPagAllocCpp,2
+HOLYC_CPP MemPagFreeHC,MemPagFree,2
+HOLYC_CPP HeapCtrlInitHC,HeapCtrlInitCpp,3
+HOLYC_CPP HeapCtrlDelHC,HeapCtrlDel,1
 HOLYC_CPP AMAllocIdentHC,AMAllocIdentCpp,1
 HOLYC_CPP MAllocAlignedHC,MAllocAlignedCpp,4
 HOLYC_CPP CAllocAlignedHC,CAllocAlignedCpp,4

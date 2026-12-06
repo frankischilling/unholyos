@@ -109,6 +109,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
     D2I32Ptr,
     QueVectU8Ptr,
     HashSrcSymPtr,
+    BlkPoolPtr,
+    MemBlkPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -189,6 +191,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CD2I32", table) + 1,
       FindType("CQueVectU8", table) + 1,
       FindType("CHashSrcSym", table) + 1,
+      FindType("CBlkPool", table) + 1,
+      FindType("CMemBlk", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass, Symbol };
@@ -253,6 +257,14 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"WinInside", Bool, FF_RET1,
        {{"x", I64}, {"y", I64}, {"task", TaskPtr, true}, {"border", I64, true}}},
       {"MAlloc", U8Ptr, FF_RET1, {{"size", I64}, {"mem_task", TaskPtr, true}}, "_MALLOC"},
+      {"BlkPoolAdd", U0, FF_RET1,
+       {{"bp", BlkPoolPtr}, {"m", MemBlkPtr}, {"pags", I64}}},
+      {"BlkPoolInit", U0, FF_RET1, {{"bp", BlkPoolPtr}, {"pags", I64}}},
+      {"MemPagAlloc", U8Ptr, FF_RET1, {{"pags", I64}, {"bp", BlkPoolPtr, true}}},
+      {"MemPagFree", U0, FF_RET1, {{"m", MemBlkPtr}, {"bp", BlkPoolPtr, true}}},
+      {"HeapCtrlInit", HeapCtrlPtr, FF_RET1,
+       {{"hc", HeapCtrlPtr, true}, {"task", TaskPtr, true}, {"bp", BlkPoolPtr}}},
+      {"HeapCtrlDel", U0, FF_RET1, {{"hc", HeapCtrlPtr}}},
       {"Mem32DevAlloc", U8Ptr, FF_RET1, {{"size", I64}, {"alignment", I64}}},
       {"Mem32DevFree", U0, FF_RET1, {{"base", U8Ptr}}},
       {"Mem64DevAlloc", U8Ptr, FF_RET1, {{"_pages1Gig", I64Ptr}}},

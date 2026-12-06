@@ -15,6 +15,7 @@ DebugExtensionProbe
 TimerProfilerProbe
 KernelMiscProbe
 MemPhysicalProbe
+PagePoolProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe
