@@ -527,6 +527,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"Spaces2Tabs", I64, FF_RET1, {{"dst", U8Ptr}, {"src", U8Ptr}}},
       {"StrFind", U8Ptr, FF_RET1,
        {{"needle", U8Ptr}, {"haystack_str", U8Ptr}, {"flags", I64, true}}},
+      {"WildMatch", Bool, FF_RET1, {{"test_str", U8Ptr}, {"wild_str", U8Ptr}}},
       {"StrFirstOcc", U8Ptr, FF_RET1, {{"src", U8Ptr}, {"marker", U8Ptr}}},
       {"StrFirstRem", U8Ptr, FF_RET1,
        {{"src", U8Ptr}, {"marker", U8Ptr}, {"dst", U8Ptr, true}}},

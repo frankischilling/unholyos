@@ -130,6 +130,8 @@ constexpr CTextProbe string_probes[]{
     {"string-utilities", "/StringUtilitiesProbe.HC",
      "/StringUtilitiesProbe.BIN.Z", "SU trans ", "String utilities ",
      string_utilities_output},
+    {"wild-match", "/WildMatchProbe.HC", "/WildMatchProbe.BIN.Z",
+     "Wild pairs ", "DONE", "Wild pairs 11544 6801449FF519C54B\nWild match 3FF DONE\n"},
     {"str-print-flags", "/StrPrintFlagsProbe.HC", "/StrPrintFlagsProbe.BIN.Z",
      "SF empty ", "SF DONE", "SF empty 1 0\nSF set 1 +A+H+L\nSF DONE\n"},
     {"float-scan", "/FloatScanProbe.HC", "/FloatScanProbe.BIN.Z", "FS empty ",

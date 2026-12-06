@@ -354,3 +354,37 @@ extern "C" const char *StrFindCpp(const char *needle, const char *haystack_str,
   } while (cont);
   return haystack_str;
 }
+
+bool WildMatch(const char *test_str,const char *wild_str,char delimiter)
+{
+  const char *fall_back_src=nullptr,*fall_back_wild=nullptr;
+  for (;;) {
+    char ch1=*test_str++,ch2=*wild_str++;
+    const bool done=!ch2 || ch2==delimiter;
+    if (!ch1)
+      return done || ch2=='*';
+    if (done)
+      return false;
+    if (ch2=='*') {
+      fall_back_wild=wild_str-1;
+      fall_back_src=test_str;
+      ch2=*wild_str++;
+      if (!ch2 || ch2==delimiter)
+        return true;
+      while (ch2!=ch1)
+        if (!(ch1=*test_str++))
+          return false;
+    } else if (ch2!='?' && ch1!=ch2) {
+      if (!fall_back_wild)
+        return false;
+      wild_str=fall_back_wild;
+      test_str=fall_back_src;
+      fall_back_wild=nullptr;
+    }
+  }
+}
+
+extern "C" uint64_t WildMatchCpp(const char *test_str,const char *wild_str)
+{
+  return WildMatch(test_str,wild_str,0);
+}

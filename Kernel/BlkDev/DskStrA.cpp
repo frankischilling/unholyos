@@ -45,35 +45,6 @@ extern "C" uint64_t IsDotCCpp(const char *filename)
   return IsDotExt(filename, 'C');
 }
 
-static bool WildMatch(const char *test, const char *wild, const char *end)
-{
-  const char *fall_back_src = nullptr, *fall_back_wild = nullptr;
-  for (;;) {
-    char ch = *test++;
-    if (!ch)
-      return wild == end || *wild == '*';
-    if (wild == end)
-      return false;
-    char match = *wild++;
-    if (match == '*') {
-      fall_back_src = test;
-      fall_back_wild = wild - 1;
-      if (wild == end)
-        return true;
-      match = *wild++;
-      while (match != ch)
-        if (!(ch = *test++))
-          return false;
-    } else if (match != '?' && match != ch) {
-      if (!fall_back_wild)
-        return false;
-      wild = fall_back_wild;
-      test = fall_back_src;
-      fall_back_wild = nullptr;
-    }
-  }
-}
-
 bool FilesFindMatch(const char *name, const char *mask, uint64_t flags)
 {
   if (!name || !mask)
@@ -93,7 +64,7 @@ bool FilesFindMatch(const char *name, const char *mask, uint64_t flags)
     if (mask == end)
       break;
     bool exclude = *mask == '!';
-    if (WildMatch(path_mask ? name : basename, mask + exclude, end)) {
+    if (WildMatch(path_mask ? name : basename, mask + exclude, ';')) {
       if (exclude)
         return false;
       found = true;

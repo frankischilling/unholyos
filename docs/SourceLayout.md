@@ -3251,6 +3251,14 @@ the reference allocation and freeing order; indentation uses the x87
 rounding helper. Invalid pointers, malformed widths, allocation
 exhaustion, and extreme indentation factors require further comparison.
 
+`Kernel/StrA.cpp::WildMatch` follows Terry A. Davis's `Kernel/StrA.HC`.
+A star scans for the next byte literally, including a following question
+mark or star. An empty input succeeds if the remaining pattern starts
+with a star. `Kernel/BlkDev/DskStrA.cpp::FilesFindMatch` shares the
+matcher and ends each mask at a semicolon. The file-mask list stops
+at its first empty component. The standalone call treats semicolons
+as ordinary bytes.
+
 ## String comparison entries
 
 `Kernel/StrA.asm` retains the instruction and label order of `TO_UPPER`,

@@ -3,21 +3,30 @@
 #include "../Kernel/KExts.hpp"
 #include "../Compiler/CompilerA.hpp"
 
+void BootProgramStart(const char *path)
+{
+  BootSerialReport("executing ");
+  SerialPutS(path);
+  SerialPutS("\r\n");
+}
+
+void BootProgramFinish(const char *path,uint64_t checks)
+{
+  BootSerialReport("finished ");
+  SerialPutS(path);
+  BootHexField(", checks ",checks);
+  SerialPutS("\r\n");
+}
+
 CExeResult BootFileProgramReport(const CDrv &dv, const char *path)
 {
   CRedSeaDirEntry entry;
   size_t prefix;
   if (!RedSeaFileLookup(dv,path,false,false,entry,prefix))
     return {};
-  SerialPutS("UnholyOS: executing ");
-  SerialPutS(path);
-  SerialPutS("\r\n");
+  BootProgramStart(path);
   auto run = ExeFile(path);
-  SerialPutS("UnholyOS: finished ");
-  SerialPutS(path);
-  SerialPutS(", checks ");
-  SerialPutHex(run.okay);
-  SerialPutS("\r\n");
+  BootProgramFinish(path,run.okay);
   return run;
 }
 
@@ -63,16 +72,10 @@ void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source)
   Free(compile);
   if (!compiled.okay || compiled.value)
     return;
-  SerialPutS("UnholyOS: executing ");
-  SerialPutS(path);
-  SerialPutS("\r\n");
+  BootProgramStart(path);
   auto *mod = Load(*ram, path, task, LDF_JUST_LOAD);
   bool okay = mod && LoadPass2(*mod);
-  SerialPutS("UnholyOS: finished ");
-  SerialPutS(path);
-  SerialPutS(", checks ");
-  SerialPutHex(okay);
-  SerialPutS("\r\n");
+  BootProgramFinish(path,okay);
   if (okay)
     BootGuestFileReport(*ram, path);
 }
