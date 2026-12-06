@@ -8,6 +8,7 @@
 #include "../Adam/Gr/GrExt.hpp"
 #include "../Adam/Menu.hpp"
 #include "../Adam/Opt/Utils/FileBMP.hpp"
+#include "../Adam/Opt/Utils/Profiler.hpp"
 #include "../Adam/Snd/MakeSnd.hpp"
 #include "CompilerA.hpp"
 #include "CompilerB.hpp"
@@ -1469,6 +1470,19 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
 
 bool CmpODERecords(CHashTable *table,CHashClass *task);
 
+static bool CmpProfilerData(CHashTable *table)
+{
+  auto *i64=FindType("I64",table);
+  return i64 && CmpDefine(table,"PF_ARRAY_CNT","0x100000") &&
+         CmpKernelGlobal(table,"pf_jiffy_start",i64,&pf_jiffy_start) &&
+         CmpKernelGlobal(table,"pf_jiffy_end",i64,&pf_jiffy_end) &&
+         CmpKernelGlobal(table,"pf_array",i64+1,&pf_array) &&
+         CmpKernelGlobal(table,"pf_cpu",i64,&pf_cpu) &&
+         CmpKernelGlobal(table,"pf_buf_in_ptr",i64,&pf_buf_in_ptr) &&
+         CmpKernelGlobal(table,"pf_depth",i64,&pf_depth) &&
+         CmpKernelGlobal(table,"pf_prof_active",i64,&pf_prof_active);
+}
+
 bool CmpAdamRecords(CHashTable *table, CHashClass *task)
 {
   return CmpACData(table, task) &&
@@ -1481,6 +1495,6 @@ bool CmpAdamRecords(CHashTable *table, CHashClass *task)
          CmpTaskSettingsData(table) && CmpMenuData(table, task) &&
          CmpCtrlData(table, task) && CmpTransformFormData(table) &&
          CmpInsRegData(table) &&
-         CmpProgressData(table) && CmpODERecords(table,task) &&
+         CmpProgressData(table) && CmpODERecords(table,task) && CmpProfilerData(table) &&
          CmpClassReportData(table, *task);
 }

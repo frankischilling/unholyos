@@ -6455,6 +6455,20 @@ the report sampled 907 yields per second before the server handoff and
 sampled 929,489 yields per second. These are individual samples. The
 regression checks the job result and the report fields on one CPU.
 
+## Sampling profiler
+
+`ProfilerProbe.HC` checks `Prof` and `ProfRep` on one CPU. It tests the
+empty report, caller depth, idle samples, hit filtering, resuming a
+capture, CPU validation, and the sample capacity. `ProfilerMPProbe.HC`
+checks sampling on a secondary CPU and switching back to CPU 0.
+The native multicore suite runs with one, two, and four vCPUs.
+
+```sh
+make -j4 test-cpu-rep test-multiproc
+build/Linux/TestBoot --cpu-rep-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO
+build/Linux/TestBoot --multiproc-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO 2
+```
+
 ## Nested images, FAT32 backing, and mounted ISO generation
 
 The shared `NestedRedSeaProbe.HC`, `RedSeaFreeListProbe.HC`, and `Fat32ImageProbe.HC` fixtures run on

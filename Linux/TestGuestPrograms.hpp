@@ -928,6 +928,14 @@ inline void CCharacterGraphicsTest::RunPrograms()
       wait_text("IRQ quiet 0");
     }
     if (reference)
+      upload(fs::absolute("Linux/Fixtures/ProfilerMPProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/ProfilerMPProbe.HC");0;)hc");
+    const auto profiler = visible(wait_text("MP profiler checks "));
+    Check(profiler.find("MP profiler checks 7 DONE") != std::string::npos,
+          ("Multicore profiler probe failed\n" + profiler).c_str());
+    std::cout << "MP profiler checks 7 DONE\n";
+    if (reference)
       upload(fs::absolute("Linux/Fixtures/MultiProcIPIProbe.HC"), true);
     else
       cmd(R"hc(ExeFile2("::/MultiProcIPIProbe.HC");0;)hc");

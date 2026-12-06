@@ -4900,6 +4900,16 @@ convention. The handler preserves that task pointer across the call and
 disables interrupts before resuming the timer path. The callback slot is
 at byte `0x58` in `CCPU`, including when accessed from HolyC.
 
+`Adam/Opt/Utils/Profiler.cpp` follows Terry A. Davis's `Profiler.HC`.
+`Prof` samples the selected CPU at timer interrupts and can record
+saved callers as well as the interrupted instruction. `ProfRep`
+sorts the samples by address, applies the hit filter, and prints the
+individual and per-routine counts. The HolyC stack adapters are in
+`Profiler.asm`. The C++ report takes a snapshot so a task can start a
+new run while an output callback yields. Only the current report can
+reenable its timer hook after printing. `Doc/Profiler.DD` comes from
+the pinned source unchanged.
+
 `Adam/CPURep.cpp` follows `CCPURep`, `MPCPURep` and `CPURep` in
 Terry A. Davis's `Adam/CPURep.HC`. The short report reads the calibrated
 TSC frequency. The detailed report starts a worker for each initialized
