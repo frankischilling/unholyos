@@ -441,6 +441,12 @@ static bool CmpFillHash(CHashTable *table)
       {"MEM_HEAP_HASH_SIZE", "1024"},
       {"MEM_FREE_PAG_HASH_SIZE", "0x100"},
       {"HClf_LOCKED", "0"},
+      {"__DATE__", R"HC(#exe{StreamPrint("\"%D\"",Now);})HC"},
+      {"__TIME__", R"HC(#exe{StreamPrint("\"%T\"",Now);})HC"},
+      {"__LINE__", "#exe{StreamPrint(\"%d\",Fs->last_cc->lex_include_stk->line_num);}"},
+      {"__CMD_LINE__", "#exe{StreamPrint(\"%d\",Fs->last_cc->flags&CCF_CMD_LINE &&"
+                         " Fs->last_cc->lex_include_stk->depth<1);}"},
+      {"__FILE__", R"HC(#exe{StreamPrint("\"%s\"",Fs->last_cc->lex_include_stk->full_name);})HC"},
       {"__DIR__", "#exe{StreamDir;}"},
       {"I8_MIN", "(-0x80)"}, {"I8_MAX", "0x7F"},
       {"REG_NONE", "32"}, {"REG_REGS_NUM", "16"},

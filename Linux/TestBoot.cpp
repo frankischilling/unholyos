@@ -166,6 +166,10 @@ int main(int argc, char **argv)
                            {"doc-dbl-buf", "/DocDblBufProbe.HC", "", "Double buffer ",
                             "DONE", "Double buffer 7F DONE\n", {}, true});
   if ((argc == 4 || argc == 5) &&
+      (mode == "--source-directives" || mode == "--source-directives-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
+                           source_directives_probe);
+  if ((argc == 4 || argc == 5) &&
       (mode == "--lex-expression" || mode == "--lex-expression-reference" ||
        mode == "--fixed-array-init" || mode == "--fixed-array-init-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),

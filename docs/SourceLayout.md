@@ -1368,6 +1368,15 @@ while the C++ backend uses an 8-bit enumeration.
 The distribution includes Terry A. Davis's unmodified
 [`Demo/CompileDemo.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/CompileDemo.HC)
 and [`Demo/RadixSort.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/RadixSort.HC).
+
+The source directives in `Kernel/KernelA.HH` expand through the
+compiler's `#exe` and `StreamPrint` path. `__FILE__` and `__LINE__`
+read the active lexer frame. `__CMD_LINE__` uses the reference flag
+and include-depth condition. The DVD stores Terry A. Davis's unmodified
+[`Demo/Directives.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/Directives.HC)
+at `Demo/Directives.HC.Z`. Its `__DIR__` expansion uses the source
+directory. A source file at the drive root produces an empty expansion.
+
 `Adam/WinMgr.HC::WinCalcIdles` runs
 from `WinMgrSleep`. After more than a quarter second it snapshots the idle
 ticks for each CPU and the total ticks on CPU 0. It clamps each CPU's idle
