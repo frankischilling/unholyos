@@ -355,22 +355,29 @@ extern "C" const char *StrFindCpp(const char *needle, const char *haystack_str,
   return haystack_str;
 }
 
-bool WildMatch(const char *test_str,const char *wild_str,char delimiter)
+template <bool bounded>
+static bool WildMatch(const char *test_str,const char *wild_str,const char *end)
 {
   const char *fall_back_src=nullptr,*fall_back_wild=nullptr;
+  const auto at_end=[](const char *ptr,[[maybe_unused]] const char *end) {
+    if constexpr (bounded)
+      return ptr==end;
+    else
+      return !*ptr;
+  };
   for (;;) {
-    char ch1=*test_str++,ch2=*wild_str++;
-    const bool done=!ch2 || ch2==delimiter;
+    char ch1=*test_str++;
     if (!ch1)
-      return done || ch2=='*';
-    if (done)
+      return at_end(wild_str,end) || *wild_str=='*';
+    if (at_end(wild_str,end))
       return false;
+    char ch2=*wild_str++;
     if (ch2=='*') {
       fall_back_wild=wild_str-1;
       fall_back_src=test_str;
-      ch2=*wild_str++;
-      if (!ch2 || ch2==delimiter)
+      if (at_end(wild_str,end))
         return true;
+      ch2=*wild_str++;
       while (ch2!=ch1)
         if (!(ch1=*test_str++))
           return false;
@@ -384,7 +391,12 @@ bool WildMatch(const char *test_str,const char *wild_str,char delimiter)
   }
 }
 
+bool WildMatch(const char *test_str,const char *wild_str,const char *end)
+{
+  return WildMatch<true>(test_str,wild_str,end);
+}
+
 extern "C" uint64_t WildMatchCpp(const char *test_str,const char *wild_str)
 {
-  return WildMatch(test_str,wild_str,0);
+  return WildMatch<false>(test_str,wild_str,nullptr);
 }
