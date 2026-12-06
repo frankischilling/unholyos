@@ -16,13 +16,18 @@ extern "C" char *DocEntryLinkCpp(CDoc *doc, CDocEntryBase *entry)
   return st ? StrNew(st, MemTaskHeap(doc->mem_task)) : nullptr;
 }
 
+[[gnu::noinline]] static const char *DocLinkBaseName(const char *filename)
+{
+  const char *base=filename;
+  for (; *filename; filename++)
+    if (*filename=='/')
+      base=filename+1;
+  return base;
+}
+
 bool DocNativeSource(const char *filename)
 {
-  const char *base = filename;
-  for (const char *p = filename; *p; ++p)
-    if (*p == '/')
-      base = p + 1;
-  const auto *ext = FileExtDot(base);
+  const auto *ext = FileExtDot(DocLinkBaseName(filename));
   if (!ext)
     return false;
   const char *types[]{".cpp", ".hpp", ".asm", ".inc"};
@@ -56,11 +61,7 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
     if (!ChkPtrRange(doc, sizeof(*doc)))
       return false;
   } else {
-    const char *base = filename;
-    for (const auto *s = filename; *s; s++)
-      if (*s == '/')
-        base = s + 1;
-    if (!FileNameChk(base))
+    if (!FileNameChk(DocLinkBaseName(filename)))
       return false;
     if (DocNativeSource(filename))
       flags |= DOCF_PLAIN_TEXT | DOCF_NO_CURSOR;
@@ -125,6 +126,12 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
     DocDelCpp(doc);
   task->border_src = old_border_src;
   return res;
+}
+
+extern "C" uint64_t DocFileEdCpp(int64_t type, const char *filename,
+                                 const char *needle, int64_t *num, int64_t flags)
+{
+  return DocFileEd(type,filename,needle,num,flags);
 }
 
 extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
