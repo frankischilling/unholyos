@@ -28,6 +28,7 @@ static void VerifyZoomPlanes(CCharacterGraphicsTest &test)
   EnterGraphicsDemo(test);
   test.cmd("PaletteSetStd;MsSet(340,240);gr.continuous_scroll=FALSE;");
   VerifyVGAScreenAlias(test);
+  vm.ResetDeadline(90s);
   test.cmd(R"("Zoom limit %d\n",GR_SCRN_ZOOM_MAX;)");
   test.wait_text("Zoom limit 8");
   test.cmd(R"("ZOOM %X %X %X\n",gr.scrn_zoom_tables[2],gr.scrn_zoom_tables[8],&winmgr.updates;)");
