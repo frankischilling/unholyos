@@ -830,6 +830,15 @@ tick. The HolyC `SysTimerRead` entry restores the caller's interrupt
 flag. `PITTimerProbe.HC` checks the flag and holds the semaphore
 from another CPU to exercise both paths.
 
+`Kernel/KMisc.cpp` exposes `PortNop`, `BCnt`, `HPET`, `SysDbg`, and
+`IsSysDbg` from Terry A. Davis's `Kernel/KMisc.HC`. The ATA command
+delay and the busy-wait fallback share the PIC mask read used by
+`PortNop`. `BCnt` uses the live `set_bits_table` for all eight bytes.
+`HPET` reads the mapped main counter. `SysDbg` changes bit zero of
+`SEMA_DEBUG` and returns its previous value. `DbgMode` uses its own
+semaphore. `KernelMiscProbe.HC` checks these calls from HolyC source
+and from a compiled module.
+
 `Compiler/PrsExp.cpp` and `Compiler/BackC.cpp` emit an inline FS read for
 `Fs` and relocate a function address taken with `&`. The bootstrap
 headers expose the task fields used by the scheduler. Full function

@@ -57,7 +57,7 @@ static void ATACmd(const CBlkDev &bd, uint8_t cmd)
 {
   OutU8(bd.base0 + ATAR0_FEAT, 0);
   OutU8(bd.base0 + ATAR0_CMD, cmd);
-  InU8(0x21);
+  PortNop();
 }
 
 static int ATAWait(const CBlkDev &bd, uint64_t deadline, uint8_t mask)

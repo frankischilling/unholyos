@@ -9,6 +9,11 @@ extern "C" uint64_t F64PowerBits(uint64_t base, uint64_t exponent);
 extern "C" uint64_t F64FromI64(int64_t value);
 extern "C" int64_t F64ToI64(uint64_t value, uint16_t rounding);
 
+extern "C" void PortNopCpp()
+{
+  PortNop();
+}
+
 extern "C" uint64_t EndianU16Cpp(uint16_t d)
 {
   return __builtin_bswap16(d);
@@ -22,6 +27,15 @@ extern "C" uint64_t EndianU32Cpp(uint32_t d)
 extern "C" int64_t EndianI64Cpp(int64_t d)
 {
   return static_cast<int64_t>(__builtin_bswap64(d));
+}
+
+extern "C" int64_t BCntCpp(int64_t d)
+{
+  auto bits=static_cast<uint64_t>(d);
+  int64_t res=0;
+  for (int i=0;i<8;i++,bits>>=8)
+    res+=set_bits_table[static_cast<uint8_t>(bits)];
+  return res;
 }
 
 extern "C" uint64_t BlinkCpp(uint64_t hz)
@@ -51,13 +65,21 @@ extern "C" uint64_t IsRawCpp()
   return !(CurrentTask()->display_flags & DISPLAYF_NOT_RAW);
 }
 
+[[gnu::noinline]] static uint64_t SemaBitEqu(CSema &sema,uint8_t val)
+{
+  uint8_t old;
+  if (val)
+    asm volatile("lock btsq $0,%0; setc %1"
+                 : "+m"(sema.flags),"=q"(old) : : "cc","memory");
+  else
+    asm volatile("lock btrq $0,%0; setc %1"
+                 : "+m"(sema.flags),"=q"(old) : : "cc","memory");
+  return old;
+}
+
 extern "C" uint64_t DbgModeCpp(uint8_t enabled)
 {
-  auto &flags = sys_semas[SEMA_DBG_MODE].flags;
-  return (enabled
-              ? __atomic_fetch_or(&flags, 1, __ATOMIC_RELAXED)
-              : __atomic_fetch_and(&flags, ~uint64_t{1}, __ATOMIC_RELAXED)) &
-         1;
+  return SemaBitEqu(sys_semas[SEMA_DBG_MODE],enabled);
 }
 
 extern "C" uint64_t IsDbgModeCpp()
@@ -102,7 +124,7 @@ extern "C" uint64_t SysTimerRead()
   return result;
 }
 
-uint64_t HPET()
+extern "C" uint64_t HPET()
 {
   return *reinterpret_cast<volatile uint64_t *>(dev.uncached_alias +
                                                 HPET_MAIN_CNT);
@@ -172,7 +194,7 @@ extern "C" void BusyCpp(int64_t microseconds)
       asm volatile("pause");
   } else
     for (int64_t i = 0; i < microseconds; i++)
-      InU8(0x21);
+      PortNop();
 }
 
 extern "C" void SleepUntilCpp(int64_t wake_jiffy)
@@ -299,13 +321,13 @@ extern "C" void BeepCpp(int8_t ona, uint8_t busy)
 
 extern "C" uint64_t MuteCpp(uint8_t val)
 {
-  auto &flags = sys_semas[SEMA_MUTE].flags;
+  auto &sema = sys_semas[SEMA_MUTE];
   if (!val)
-    return __atomic_fetch_and(&flags, ~uint64_t{1}, __ATOMIC_RELAXED) & 1;
+    return SemaBitEqu(sema,0);
   uint64_t rflags;
   asm volatile("pushfq; popq %0; cli" : "=r"(rflags) : : "memory");
   SndCpp(0);
-  auto old = __atomic_fetch_or(&flags, 1, __ATOMIC_RELAXED) & 1;
+  auto old = SemaBitEqu(sema,1);
   asm volatile("pushq %0; popfq" : : "r"(rflags) : "cc", "memory");
   return old;
 }
@@ -329,11 +351,19 @@ extern "C" uint64_t IsSilentCpp()
   return (CurrentTask()->display_flags & DISPLAYF_SILENT) != 0;
 }
 
+extern "C" uint64_t SysDbgCpp(uint8_t val)
+{
+  return SemaBitEqu(sys_semas[SEMA_DEBUG],val);
+}
+
+extern "C" uint64_t IsSysDbgCpp()
+{
+  return __atomic_load_n(&sys_semas[SEMA_DEBUG].flags,__ATOMIC_RELAXED)&1;
+}
+
 extern "C" uint64_t SingleUserCpp(uint8_t val)
 {
-  auto &flags = sys_semas[SEMA_SINGLE_USER].flags;
-  return (val ? __atomic_fetch_or(&flags, 1, __ATOMIC_RELAXED)
-              : __atomic_fetch_and(&flags, ~uint64_t{1}, __ATOMIC_RELAXED)) & 1;
+  return SemaBitEqu(sys_semas[SEMA_SINGLE_USER],val);
 }
 
 extern "C" uint64_t IsSingleUserCpp()
