@@ -21,7 +21,7 @@ static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
   auto [lba, source, shift, entries, physical, mapped, pml4, heap, level] =
       fields;
   Check(lba == media.lba && shift == media.shift && source == 4 &&
-            entries > 0 && entries < 48 && level == 0x2FF,
+            entries > 0 && entries < 48 && level == 0xAFF,
         "Incorrect BIOS DVD handoff");
   Check(mapped == physical + (1ULL << 32) && physical >= (1ULL << 29),
         "Incorrect identity mapped address space");
@@ -207,8 +207,8 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   const auto level = symbols.exports.find("SYS_RUN_LEVEL");
   Check(level != symbols.exports.end(), "Missing live compiler run level");
   Check(ReadPhysical<1>(vm, level->second, 'w')[0] ==
-            (phase == CBootPhase::Desktop ? 0x5F2FFu
-             : CompilerInitialized(phase) ? 0x12FFu : 0x2FFu),
+            (phase == CBootPhase::Desktop ? 0x5FAFFu
+             : CompilerInitialized(phase) ? 0x1AFFu : 0xAFFu),
         "Unexpected run level for the boot phase");
   std::smatch match;
   Check(std::regex_search(output, match,

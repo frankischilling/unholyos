@@ -40,6 +40,7 @@
 #include "TestFileDiff.hpp"
 #include "TestStockOnce.hpp"
 #include "TestWindowDrag.hpp"
+#include "TestKernelMP.hpp"
 
 int main(int argc, char **argv)
 {
@@ -57,6 +58,9 @@ int main(int argc, char **argv)
                   mode=="--window-zbuf" || mode=="--window-zbuf-reference" ||
                   mode=="--window-hex" || mode=="--window-hex-reference"))
     return TestWindowDrag(argv[2],argv[3],fs::absolute(argv[4]),mode);
+  if (argc==6 && (mode=="--kernel-mp" || mode=="--kernel-mp-reference"))
+    return TestKernelMP(argv[2],argv[3],argv[4],fs::absolute(argv[5]),
+                        mode.ends_with("-reference"));
   if (IsSpriteDrawingMode(mode))
     return TestSpriteDrawing(argc, argv, mode.ends_with("-reference"));
   if (argc == 5 && IsDistroBootMode(mode))

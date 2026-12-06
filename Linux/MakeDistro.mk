@@ -82,6 +82,30 @@ test-text-desktop: $(TEXT_DESKTOP_ISO) $(BOOT_TEST)
 
 test: test-text-desktop
 
+NO_MP_ISO := $(BUILD)/no-mp-test.iso
+NO_MP_KERNEL := $(BUILD)/Kernel/KernelNoMP.BIN.C
+
+$(BUILD)/Kernel/KStart32NoMP.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc Linux/MakeDistro.mk
+	mkdir -p $(@D)
+	$(NASM) $(NASMFLAGS) -DKCFG_NO_MP=1 -f elf64 -o $@ $<
+
+$(BUILD)/Kernel/KernelNoMP.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32NoMP.asm.o,$(TEST_ASM_OBJ)) $(TEST_CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS)
+	$(LD) -m elf_x86_64 --build-id=none --gc-sections -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
+
+$(NO_MP_KERNEL): $(BUILD)/Kernel/KernelNoMP.elf
+	$(OBJCOPY) -O binary $< $@
+
+$(NO_MP_ISO): $(NO_MP_KERNEL) $(KCFG_BOOT_MEDIA) Linux/MakeDistro.mk
+	$(ISO_TOOL) $(LOADER) $(NO_MP_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home
+
+.PHONY: test-kernel-mp
+test-kernel-mp: $(TEST_ISO) $(NO_MP_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --kernel-mp "$(QEMU)" $(TEST_ISO) one-cpu $(BUILD)/kernel-mp-one-cpu
+	$(BOOT_TEST) --kernel-mp "$(QEMU)" $(TEST_ISO) smp $(BUILD)/kernel-mp-smp
+	$(BOOT_TEST) --kernel-mp "$(QEMU)" $(NO_MP_ISO) no-mp $(BUILD)/kernel-no-mp
+
+test: test-kernel-mp
+
 .PHONY: test-dvd-installer-source
 test-dvd-installer-source: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --dvd-installer-source "$(QEMU)" $(TEST_ISO) $(BUILD)/dvd-installer-source

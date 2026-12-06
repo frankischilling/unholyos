@@ -209,6 +209,7 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
                           const char *task_name, int64_t target_cpu,
                           CTask *parent, int64_t stk_size, uint64_t flags);
 bool Core0TaskInit();
+void Core0Init();
 void Core0StartMP();
 extern "C" void CPUId(uint32_t rax,CRAXRBCRCXRDX *res);
 extern "C" void MPInt(uint8_t num, int64_t cpu_num);

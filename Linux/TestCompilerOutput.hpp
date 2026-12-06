@@ -789,7 +789,7 @@ static void CheckBootProbeOrder(const std::string &serial,
           serial, initialized,
           std::regex(
               R"(UnholyOS: text base 0x[0-9a-f]+, compiler run level (0x[0-9a-f]+)\r\n)")) &&
-          std::stoull(initialized[1].str(), nullptr, 16) == 0x72FF &&
+          std::stoull(initialized[1].str(), nullptr, 16) == 0x7AFF &&
           module != std::string::npos &&
           module < size_t(initialized.position()) && boot != std::string::npos,
       "Missing text probe initialization or startup report");
