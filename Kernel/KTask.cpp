@@ -15,11 +15,11 @@ extern "C" void ExitCpp()
     Exit();
 }
 
-bool CmpCall(CCmpCtrl &cc, const uint8_t *machine, uint64_t &result)
+bool CmpCall(CCmpState &state,const uint8_t *machine,uint64_t &result)
 {
   if (CallHolyC0Checked(machine, &result))
     return true;
-  cc.jit_exception = CurrentTask()->except_ch;
+  state.jit_exception = CurrentTask()->except_ch;
   return false;
 }
 
@@ -70,8 +70,9 @@ private:
   cc.pmt_line=0;
 }
 
-bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
+bool ExeCmdLine(CCmpState &state, uint64_t &result)
 {
+  auto &cc=state.cc;
   CExeCmdLineTitle title(*CurrentTask());
   result = 0;
   while (cc.token != TK_EOF &&
@@ -79,23 +80,23 @@ bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
     title.Update(cc.lex_include_stk);
     uint8_t *machine;
     CRawType type;
-    if (!LexStmt2Bin(cc, machine, type))
+    if (!LexStmt2Bin(state, machine, type))
       return false;
-    if (cc.jit_exception) {
+    if (state.jit_exception) {
       Free(machine);
       return false;
     }
     if (machine) {
       const bool keep = cc.flags & CCF_HAS_MISC_DATA;
-      if (keep && cc.retained_code &&
-          !ExeCodeRetain(cc.retained_code, machine, CurrentTask()->data_heap)) {
+      if (keep && state.retained_code &&
+          !ExeCodeRetain(state.retained_code, machine, CurrentTask()->data_heap)) {
         Free(machine);
         return false;
       }
       bool okay = true;
       if (!(cc.flags & CCF_JUST_LOAD)) {
         const auto start = cc.flags & CCF_CMD_LINE ? GetTSC() : 0;
-        okay = CmpCall(cc, machine, result);
+        okay = CmpCall(state, machine, result);
         if (okay)
           ExeCmdLineAnswer(*CurrentTask(),cc,result,type,start);
       }
@@ -107,25 +108,8 @@ bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
   }
   if (cc.flags & CCF_JUST_LOAD)
     result = 1;
-  return !cc.jit_exception;
+  return !state.jit_exception;
 }
-
-// KernelA.HH's CCmpCtrl shares the prefix through opts with the bootstrap compiler.
-struct [[gnu::may_alias]] CCmpCtrlHolyC
-{
-  uint8_t prefix[offsetof(CCmpCtrl, holy_c_tail)];
-  int64_t pass_trace, saved_pass_trace, error_cnt, warning_cnt;
-  int64_t cur_ic_float_op_num, last_ic_float_op_num;
-  void *last_float_op_ic;
-  uint8_t float_flags[8];
-  uint8_t coc[48];
-  void *ps, *aotc;
-  int64_t aot_depth, pmt_line;
-};
-
-static_assert(sizeof(CCmpCtrlHolyC) == HOLYC_CMP_CTRL_SIZE &&
-              offsetof(CCmpCtrlHolyC, error_cnt) == 344 &&
-              offsetof(CCmpCtrlHolyC, pmt_line) == 464);
 
 static void ExeCmdLineTitle(CTask &task, const CLexFile *file)
 {
@@ -160,9 +144,10 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
     RaiseHolyC(COMPILER_ERROR);
   if (__atomic_load_n(&compiler_imports, __ATOMIC_ACQUIRE)) {
     uint64_t result;
-    if (ExeCmdLine(*cc, result))
-      return cc->flags & CCF_JUST_LOAD ? !cc->parse_error_count : result;
-    if (cc->jit_exception)
+    int64_t exception;
+    if (ExeCmdLineRun(*cc,result,&exception,false))
+      return cc->flags&CCF_JUST_LOAD ? !cc->error_cnt : result;
+    if (exception)
       RethrowHolyC();
     RaiseHolyC(COMPILER_ERROR);
   }
@@ -173,7 +158,6 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
       (lex->sym.hash.type & (HTF_IMPORT | HTF_UNRESOLVED)))
     RaiseHolyC(COMPILER_ERROR);
   const auto lex_stmt = lex->val;
-  auto &ctrl = *reinterpret_cast<CCmpCtrlHolyC *>(cc);
   constexpr uint64_t CMPF_PRS_SEMICOLON = 8;
   CExeCmdLineTitle title(task);
   uint64_t result = 0;
@@ -195,7 +179,7 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
     if (!(cc->flags & CCF_HAS_MISC_DATA))
       Free(machine);
   }
-  return cc->flags & CCF_JUST_LOAD ? !ctrl.error_cnt : result;
+  return cc->flags & CCF_JUST_LOAD ? !cc->error_cnt : result;
 }
 
 void UserTaskCont()

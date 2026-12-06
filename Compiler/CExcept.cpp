@@ -134,6 +134,7 @@ void LexExceptReport(const CCmpCtrl &cc, const char *message)
 extern "C" [[noreturn]] void LexExceptCpp(CCmpCtrl &cc, const char *message)
 {
   LexExceptReport(cc, message);
+  cc.error_cnt++;
   RaiseHolyC(COMPILER_ERROR);
 }
 

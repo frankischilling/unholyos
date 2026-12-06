@@ -838,10 +838,11 @@ int64_t PrsKeyWord(const CCmpCtrl &cc)
   return reinterpret_cast<const CHashGeneric *>(cc.hash_entry)->user_data0;
 }
 
-static int64_t LexNoDefines(CCmpCtrl &cc)
+static int64_t LexNoDefines(CCmpState &state)
 {
+  auto &cc=state.cc;
   cc.flags |= CCF_NO_DEFINES;
-  int64_t token = Lex(cc);
+  int64_t token = Lex(state);
   cc.flags &= ~CCF_NO_DEFINES;
   return token;
 }
@@ -911,9 +912,10 @@ static bool LexKeepDefine(CCmpCtrl &cc, CLexBuffer &text)
   return text.Put(0);
 }
 
-static bool LexDefine(CCmpCtrl &cc)
+static bool LexDefine(CCmpState &state)
 {
-  if (LexNoDefines(cc) != TK_IDENT)
+  auto &cc=state.cc;
+  if (LexNoDefines(state) != TK_IDENT)
     return cc.token != TK_ERROR;
   if (!cc.htc.define_hash_table)
     return false;
@@ -935,13 +937,14 @@ static bool LexDefine(CCmpCtrl &cc)
   return true;
 }
 
-static int64_t LexSkipCondition(CCmpCtrl &cc, bool stop_at_else,
+static int64_t LexSkipCondition(CCmpState &state, bool stop_at_else,
                                 size_t depth = 1)
 {
+  auto &cc=state.cc;
   while (int64_t ch = LexGetChar(cc)) {
     if (ch != '#')
       continue;
-    if (Lex(cc) <= TK_EOF)
+    if (Lex(state) <= TK_EOF)
       return cc.token;
     switch (PrsKeyWord(cc)) {
     case KW_IF:
@@ -1002,8 +1005,9 @@ static bool LexIncludeFile(CCmpCtrl &cc, char *name)
   return false;
 }
 
-static bool LexHelpIndex(CCmpCtrl &cc)
+static bool LexHelpIndex(CCmpState &state)
 {
+  auto &cc=state.cc;
   CLexBuffer text;
   while (cc.token == TK_STR) {
     if (!text.Append(cc.cur_str, cc.cur_str_len - 1))
@@ -1014,7 +1018,7 @@ static bool LexHelpIndex(CCmpCtrl &cc)
       cc.flags |= CCF_USE_LAST_U16;
       break;
     }
-    if (Lex(cc) == TK_ERROR)
+    if (Lex(state) == TK_ERROR)
       return false;
   }
   if (!text.Put(0))
@@ -1046,15 +1050,16 @@ static bool LexHelpFile(CCmpCtrl &cc)
   return true;
 }
 
-int64_t Lex(CCmpCtrl &cc)
+int64_t Lex(CCmpState &state)
 {
+  auto &cc=state.cc;
   cc.last_line_num = cc.lex_include_stk->line_num;
   while (true) {
     int64_t token = LexToken(cc, false);
     if (token != '#' || (cc.flags & CCF_KEEP_SIGN_NUM))
       return token;
 
-    if (Lex(cc) != TK_IDENT)
+    if (Lex(state) != TK_IDENT)
       return cc.token <= TK_EOF ? cc.token : LexEnd(cc, cc.token);
 
     int64_t keyword = PrsKeyWord(cc);
@@ -1066,36 +1071,36 @@ int64_t Lex(CCmpCtrl &cc)
     case KW_INCLUDE:
     case KW_HELP_FILE:
     case KW_HELP_INDEX:
-      if (Lex(cc) != TK_STR)
+      if (Lex(state) != TK_STR)
         return cc.token <= TK_EOF ? cc.token : LexEnd(cc, cc.token);
       if (keyword == KW_INCLUDE) {
         if (!LexIncludeFile(cc, LexFileName(cc.cur_str, "HC.Z")))
           return cc.token = TK_ERROR;
       } else if (keyword == KW_HELP_FILE ? !LexHelpFile(cc)
-                                         : !LexHelpIndex(cc)) {
+                                         : !LexHelpIndex(state)) {
         return cc.token = TK_ERROR;
       }
       break;
     case KW_DEFINE:
-      if (!LexDefine(cc))
+      if (!LexDefine(state))
         return cc.token = TK_ERROR;
       break;
     case KW_IFDEF:
     case KW_IFNDEF:
-      if (LexNoDefines(cc) != TK_IDENT)
+      if (LexNoDefines(state) != TK_IDENT)
         return cc.token <= TK_EOF ? cc.token : LexEnd(cc, cc.token);
       if ((cc.hash_entry != nullptr) == (keyword == KW_IFDEF))
         break;
       [[fallthrough]];
     case KW_ELSE:
-      token = LexSkipCondition(cc, keyword != KW_ELSE);
+      token = LexSkipCondition(state, keyword != KW_ELSE);
       if (token <= TK_EOF)
         return cc.token = token;
       break;
     case KW_IFAOT:
     case KW_IFJIT:
       if (bool(cc.flags & CCF_AOT_COMPILE) != (keyword == KW_IFAOT)) {
-        token = LexSkipCondition(cc, true);
+        token = LexSkipCondition(state, true);
         if (token <= TK_EOF)
           return cc.token = token;
       }
@@ -1104,9 +1109,9 @@ int64_t Lex(CCmpCtrl &cc)
       break;
     case KW_IF: {
       cc.flags |= CCF_IN_IF;
-      token = Lex(cc);
+      token = Lex(state);
       uint64_t condition = 0;
-      bool parsed = token > TK_EOF && LexExpression(cc, condition);
+      bool parsed = token > TK_EOF && LexExpression(state, condition);
       cc.flags &= ~CCF_IN_IF;
       if (!parsed)
         return cc.token = token == TK_EOF ? TK_EOF : TK_ERROR;
@@ -1121,28 +1126,40 @@ int64_t Lex(CCmpCtrl &cc)
         if (token != TK_ENDIF)
           return token <= TK_EOF ? token : LexEnd(cc, token);
       } else if (token != TK_ELSE && token != TK_ENDIF) {
-        token = LexSkipCondition(cc, true, conditional ? 2 : 1);
+        token = LexSkipCondition(state, true, conditional ? 2 : 1);
         if (token <= TK_EOF)
           return cc.token = token;
       }
       break;
     }
     case KW_ASSERT: {
-      if (Lex(cc) <= TK_EOF)
+      if (Lex(state) <= TK_EOF)
         return cc.token;
       uint64_t condition;
-      if (!LexExpression(cc, condition))
+      if (!LexExpression(state, condition))
         return cc.token = TK_ERROR;
       if (!condition)
         LexWarn(cc, "Assert Failed ");
       return cc.token <= TK_EOF ? cc.token : LexEnd(cc, cc.token);
     }
     case KW_EXE:
-      if (Lex(cc) != '{' || !PrsStreamBlk(cc))
+      if (Lex(state) != '{' || !PrsStreamBlk(state))
         return cc.token = TK_ERROR;
       break;
     default:
       return LexEnd(cc, cc.token);
     }
   }
+}
+
+extern "C" int64_t LexCpp(CCmpCtrl &cc)
+{
+  CCmpState state{cc};
+  auto error_cnt=cc.error_cnt;
+  auto token=Lex(state);
+  if (state.jit_exception)
+    RethrowHolyC();
+  if (cc.error_cnt!=error_cnt)
+    RaiseHolyC(COMPILER_ERROR);
+  return token;
 }

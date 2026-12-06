@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../Adam/Menu.hpp"
 #include "../Compiler/CompilerA.hpp"
 #include "../HomeSys.hpp"
 #include "KernelB.hpp"
@@ -16,7 +17,7 @@ struct CCompilerImports
   decltype(&::CmpAsmHashLoad) CmpAsmHashLoad;
   decltype(&::LexSourceInit) LexSourceInit;
   decltype(&::LexSourceDel) LexSourceDel;
-  decltype(&::Lex) Lex;
+  int64_t (*Lex)(CCmpState &state);
   decltype(&::LexTypedExpression2Bin) LexTypedExpression2Bin;
   decltype(&::MemberMetaDataCpp) MemberMetaDataCpp;
   decltype(&::AsmHashFind) AsmHashFind;
@@ -41,9 +42,11 @@ struct CCompilerImports
   decltype(&::MakeHome) MakeHome;
   decltype(&::CmpCtrlNew) CmpCtrlNew;
   decltype(&::CmpCtrlDelCpp) CmpCtrlDelCpp;
+  decltype(&::ExeCmdLineRun) ExeCmdLineRun;
+  decltype(&::MenuParseCpp) MenuParseCpp;
 };
 
-static_assert(sizeof(CCompilerImports) == 256);
+static_assert(sizeof(CCompilerImports) == 272);
 static_assert(offsetof(CCompilerImports, AsmHashLoad) == 0);
 static_assert(offsetof(CCompilerImports, LexStmt2Bin) == 8);
 static_assert(offsetof(CCompilerImports, ExePutS) == 16);
@@ -76,6 +79,8 @@ static_assert(offsetof(CCompilerImports, DocDump) == 224);
 static_assert(offsetof(CCompilerImports, MakeHome) == 232);
 static_assert(offsetof(CCompilerImports, CmpCtrlNew) == 240);
 static_assert(offsetof(CCompilerImports, CmpCtrlDelCpp) == 248);
+static_assert(offsetof(CCompilerImports, ExeCmdLineRun) == 256);
+static_assert(offsetof(CCompilerImports, MenuParseCpp) == 264);
 static_assert(sizeof(CExeResult) == 24 && offsetof(CExeResult, value) == 0 &&
               offsetof(CExeResult, exception) == 8 &&
               offsetof(CExeResult, okay) == 16 &&

@@ -305,10 +305,10 @@ The HolyC `ExeCmdLine` export in `Kernel/KTask.cpp` follows
 `CMPF_PRS_SEMICOLON`, the default in `Compiler/CompilerB.HH`.
 The assembly entry accepts
 one argument and removes its stack slot. The adapter uses the common
-`CCmpCtrl` prefix for tokens and flags, and the pinned record's tail for
-`error_cnt` and `pmt_line`. The bootstrap entry uses SysV and keeps
-its private fields after the HolyC record. Both entries share the
-answer and prompt reset code in the low-memory kernel.
+`CCmpCtrl` record for tokens, flags, `error_cnt`, and `pmt_line`.
+The bootstrap entry uses SysV and passes native parser state separately.
+Both entries share the answer and prompt reset code in the low-memory
+kernel.
 
 `Compiler/PrsStmt.HC` marks AOT function definitions and globals in
 the module payload for export. `Compiler/PrsStmt.cpp` emits those
@@ -1706,9 +1706,10 @@ keeps its original window until release, following the inner loop in
 on the distribution DVD. The same runner accepts `--window-grab-reference`
 with the stock TempleOS DVD.
 
-`Adam/Menu.cpp` follows the menu records, parser, allocation, and drawing
-code in `Adam/Menu.HC`. Menu arguments use the HolyC lexer and expression
-evaluator, including lexical includes for menu files. `CMenu` and
+`Adam/Menu.cpp` follows the allocation and drawing code in `Adam/Menu.HC`.
+`Adam/MenuParse.cpp` keeps `MenuNewSub` in the compiler module with the
+HolyC lexer and expression evaluator. Menu files still use lexical includes.
+The kernel owns the menu records. `CMenu` and
 `CMenuEntry` keep the reference record layouts and `CTask.cur_menu`
 points to the top of the menu stack. Menu parse failures throw the
 `Compiler` exception. `LexExceptReport` follows the source-position report
@@ -2177,7 +2178,7 @@ Adam compiles Terry A. Davis's original `SpriteCode.HC` after
 HolyC callers. The compiler module supplies the lexer and expression entry
 points in `Compiler/Lex.HC`, `LexLib.HC`, `PrsExp.HC`, `CMisc.HC`, and
 `CExcept.HC` through HolyC stack adapters. The bootstrap compiler keeps its
-private state after the reference-sized `CCmpCtrl` record.
+native parser state in the active operation's stack frame.
 The C++ editor's parser reports the location, returns null, and clears the
 optional size after a syntax error. It rejects an underfilled bitmap before
 packing it. The reference packer
@@ -5067,10 +5068,15 @@ save area. The compiler also declares the native `DocSize` entry.
 
 `Compiler/Lex.cpp` follows `Compiler/Lex.HC::CmpCtrlNew` and
 `CmpCtrlSize`. The active JIT, AOT, DolDoc and menu compiler controls
-own a heap allocation and a separate root lexer file. The size report
-counts included sources, names and token text. A borrowed root buffer
-or document is skipped when `CCF_DONT_FREE_BUF` is set. The totals
-include the extra storage used by the native compiler.
+allocate the 472-byte `Kernel/KernelA.HH::CCmpCtrl` record and a separate
+root lexer file. The size report counts included sources, names and token
+text. It skips a borrowed root buffer or document when `CCF_DONT_FREE_BUF`
+is set. `error_cnt` and `warning_cnt` use the reference's 64-bit fields at
+offsets 344 and 352. JIT exceptions, pending parse diagnostics, assembler
+context and retained-code ownership pass through stack-scoped C++ state.
+Recursive `#exe` processing shares the parent operation's state. The
+kernel and its packaged bootstrap compiler use that state in their private
+SysV calls. HolyC adapters accept the original compiler control pointer.
 
 The prompt path follows `Compiler/Lex.HC::CmpCtrlNew`, `LexGetChar`
 and `LexFilePop`. The root file starts with eight zero bytes and

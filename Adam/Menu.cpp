@@ -69,70 +69,6 @@ extern "C" CMenuEntry *MenuEntryFindCpp(CMenu *haystack_menu,
   return entry;
 }
 
-static bool MenuNewSub(CCmpCtrl &cc, CTask *task, CMenuEntry **link,
-                       const char *&error)
-{
-  while (cc.token == TK_IDENT) {
-    auto *entry = reinterpret_cast<CMenuEntry *>(
-        CAlloc(sizeof(CMenuEntry), task->data_heap));
-    if (!entry) {
-      error = "Out of memory";
-      return false;
-    }
-    *link = entry;
-    link = &entry->next;
-    auto length = StrLen(cc.cur_str);
-    if (length >= sizeof(entry->name))
-      length = sizeof(entry->name) - 1;
-    MemCpy(entry->name, cc.cur_str, length);
-
-    if (Lex(cc) == '(') {
-      entry->msg_code = -MSG_KEY_DOWN;
-      Lex(cc);
-      int64_t *args[]{&entry->msg_code, &entry->arg1, &entry->arg2};
-      for (size_t i = 0; i < 3 && cc.token != ')'; i++) {
-        if (cc.token != ',') {
-          auto *machine = LexTypedExpression2Bin(cc, RT_I64, true);
-          uint64_t value;
-          bool okay = machine && CmpCall(cc, machine, value);
-          Free(machine);
-          if (!okay) {
-            error = "Invalid menu expression";
-            return false;
-          }
-          *args[i] = value;
-        }
-        if (i == 2 || cc.token != ',')
-          break;
-        Lex(cc);
-      }
-      if (cc.token != ')') {
-        error = "Missing ')' at ";
-        return false;
-      }
-      if (Lex(cc) != ';') {
-        error = "Missing ';' at";
-        return false;
-      }
-      Lex(cc);
-    } else if (cc.token == '{') {
-      entry->dir = true;
-      Lex(cc);
-      if (!MenuNewSub(cc, task, &entry->sub, error))
-        return false;
-      if (cc.token != '}') {
-        error = "Missing '}' at ";
-        return false;
-      }
-      Lex(cc);
-    } else {
-      error = "Expecting '{' at ";
-      return false;
-    }
-  }
-  return true;
-}
-
 extern "C" void MenuDelCpp(CMenu *m);
 
 static CMenu *MenuNew(const char *st, int64_t flags, CTask *task,
@@ -156,13 +92,7 @@ static CMenu *MenuNew(const char *st, int64_t flags, CTask *task,
     return nullptr;
   }
   QueIns(*cc, *fs->last_cc);
-  Lex(*cc);
-  bool okay = MenuNewSub(*cc, task, &m->sub, error);
-  if (okay && cc->token == TK_ERROR) {
-    error = "Invalid menu source";
-    okay = false;
-  }
-  exception = cc->jit_exception;
+  bool okay=MenuParseCpp(*cc,task,&m->sub,error,exception);
   if (!okay && !exception)
     LexExceptReport(*cc, error);
   QueRem(*cc);

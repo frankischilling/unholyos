@@ -46,7 +46,7 @@ COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compi
 	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp Compiler/ODERecords.cpp \
 	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
 	Adam/Gr/SpriteMain.cpp Adam/Gr/SpriteBitMap.cpp Adam/Gr/SpriteMesh.cpp Adam/Gr/SpriteSideBar.cpp Adam/ABlkDev/FileMgr.cpp Adam/DolDoc/DocGetStr.cpp Adam/DolDoc/DocPopUpGet.cpp Adam/DolDoc/DocWidgetWiz.cpp Adam/MakeAdam.cpp
-COMPILER_CXX_SRC += Adam/ADefine.cpp Adam/DolDoc/DocHex.cpp Adam/DolDoc/DocPutSExtras.cpp Adam/DolDoc/DocFileStream.cpp Adam/DolDoc/DocFileLines.cpp Adam/DolDoc/DocDblBufOps.cpp Adam/Opt/Utils/FindWiz.cpp Adam/Gr/GrInitA.cpp Kernel/BlkDev/DskCDDVDImage.cpp MakeHome.cpp HomeLocalize.cpp HomeSys.cpp
+COMPILER_CXX_SRC += Adam/MenuParse.cpp Adam/ADefine.cpp Adam/DolDoc/DocHex.cpp Adam/DolDoc/DocPutSExtras.cpp Adam/DolDoc/DocFileStream.cpp Adam/DolDoc/DocFileLines.cpp Adam/DolDoc/DocDblBufOps.cpp Adam/Opt/Utils/FindWiz.cpp Adam/Gr/GrInitA.cpp Kernel/BlkDev/DskCDDVDImage.cpp MakeHome.cpp HomeLocalize.cpp HomeSys.cpp
 COMPILER_CXX_SRC += HomeWrappers.cpp HomeKeyPlugIns.cpp Adam/Opt/Utils/Profiler.cpp
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o)
 CXX_OBJ := $(CXX_SRC:%.cpp=$(BUILD)/%.o)
@@ -410,7 +410,7 @@ SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
 HASH_LOOKUP_PROBE := Linux/Fixtures/HashLookupProbe.HC
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 PROCESSOR_INTRINSIC_PROBE := Linux/Fixtures/ProcessorIntrinsicProbe.HC
-PROCESSOR_SERVICES_PROBES := $(addprefix Linux/Fixtures/,ProcessorServices.HC RepOutByte.HC DebugExtensionProbe.HC TimerProfilerProbe.HC KernelMiscProbe.HC MemPhysicalProbe.HC PagePoolProbe.HC DefaultHeapPoolProbe.HC HeapLogProbe.HC MemoryReportProbe.HC PromptCompilerProbe.HC)
+PROCESSOR_SERVICES_PROBES := $(addprefix Linux/Fixtures/,ProcessorServices.HC RepOutByte.HC DebugExtensionProbe.HC TimerProfilerProbe.HC KernelMiscProbe.HC MemPhysicalProbe.HC PagePoolProbe.HC DefaultHeapPoolProbe.HC HeapLogProbe.HC MemoryReportProbe.HC PromptCompilerProbe.HC CmpControlProbe.HC)
 PUBLIC_CALL_PROBE := Linux/Fixtures/PublicCallProbe.HC
 SCALAR_DEREF_PROBE := Linux/Fixtures/ScalarDerefProbe.HC
 AGGREGATE_SCALAR_PROBE := Linux/Fixtures/AggregateScalarProbe.HC

@@ -422,6 +422,8 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
   COMPILER_BIND(MakeHome);
   COMPILER_BIND(CmpCtrlNew);
   COMPILER_BIND(CmpCtrlDelCpp);
+  COMPILER_BIND(ExeCmdLineRun);
+  COMPILER_BIND(MenuParseCpp);
 #undef COMPILER_BIND
 
   auto cmp_addr = CompilerExport(module, "cmp", sizeof(CCmpGlbls), payload);

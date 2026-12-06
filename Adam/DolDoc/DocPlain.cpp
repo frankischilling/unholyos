@@ -168,9 +168,10 @@ public:
     source[bytes] = 0;
     CCmpCtrl cc;
     CLexFile file;
+    CCmpState state{cc};
     LexSourceInit(cc, file, source, 0, nullptr, task->hash_table);
-    uint8_t *code = Lex(cc) > TK_EOF
-                        ? LexTypedExpression2Bin(cc, RT_I64, false)
+    uint8_t *code = Lex(state) > TK_EOF
+                        ? LexTypedExpression2Bin(state, RT_I64, false)
                         : nullptr;
     const char *next = source + bytes;
     if (cc.lex_include_stk == &file && cc.token == ',') {
@@ -185,7 +186,7 @@ public:
       next = source;
 
     uint64_t value;
-    const bool okay = code && next > source && CmpCall(cc, code, value);
+    const bool okay = code && next > source && CmpCall(state, code, value);
     if (okay) {
       ptr += next - source;
       result = value;

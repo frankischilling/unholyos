@@ -514,6 +514,11 @@ static void BootCompilerTableDel(CHashTable *table)
   HashTableDelCpp(table);
 }
 
+static bool BootExeCmdLine(CCmpCtrl &cc,uint64_t &result)
+{
+  return ExeCmdLineRun(cc,result,nullptr,true);
+}
+
 static void BootFunctionReport(const CDrv &dv)
 {
   auto *heap = adam_task->data_heap;
@@ -535,10 +540,11 @@ static void BootFunctionReport(const CDrv &dv)
     LexSourceInit(cc, file, reinterpret_cast<const char *>(src), 0,
                   "/FunctionProbe.HC", table);
     hash = 14695981039346656037ULL;
-    for (Lex(cc); cc.token != TK_EOF;) {
+    CCmpState state{cc};
+    for (Lex(state); cc.token != TK_EOF;) {
       uint8_t *machine;
       CRawType type;
-      if (!LexStmt2Bin(cc, machine, type)) {
+      if (!LexStmt2Bin(state,machine,type)) {
         hash = 0;
         break;
       }
@@ -556,8 +562,7 @@ static void BootFunctionReport(const CDrv &dv)
                   "CallPack(2); if (CallSeries(3)==22) call_result=42; "
                   "call_result;",
                   0, nullptr, table);
-    Lex(cc);
-    command = ExeCmdLine(cc, result) && result == 42 &&
+    command = BootExeCmdLine(cc,result) && result == 42 &&
               adam_task->answer == 42 && adam_task->answer_type == RT_I64;
     LexSourceDel(cc);
     auto *target = reinterpret_cast<CHashFun *>(
@@ -574,21 +579,18 @@ static void BootFunctionReport(const CDrv &dv)
 
     LexSourceInit(cc, file, "I64 Invalid(I64 x) { return x + ; }",
                   0, nullptr, table);
-    Lex(cc);
-    rejected = !ExeCmdLine(cc, result) &&
+    rejected = !BootExeCmdLine(cc,result) &&
                !HashFind("Invalid", table, HTT_FUN);
     LexSourceDel(cc);
     LexSourceInit(cc, file, "I64 Invalid(I64 x, y) { return x; }",
                   0, nullptr, table);
-    Lex(cc);
-    rejected = rejected && !ExeCmdLine(cc, result) &&
+    rejected = rejected && !BootExeCmdLine(cc,result) &&
                !HashFind("Invalid", table, HTT_FUN);
     LexSourceDel(cc);
     LexSourceInit(cc, file,
                   "I64 Invalid(I64 x) { I64 a=0; if (x) { break; } return a; }",
                   0, nullptr, table);
-    Lex(cc);
-    rejected = rejected && !ExeCmdLine(cc, result) &&
+    rejected = rejected && !BootExeCmdLine(cc,result) &&
                !HashFind("Invalid", table, HTT_FUN);
     LexSourceDel(cc);
     adam_task->last_fun = last_fun;
@@ -626,11 +628,12 @@ static void BootPrintReport(const CDrv &dv, const char *path)
     LexSourceInit(cc, file, reinterpret_cast<const char *>(src), 0, path,
                   table);
     compiled = true;
-    Lex(cc);
+    CCmpState state{cc};
+    Lex(state);
     while (cc.token != TK_EOF) {
       uint8_t *machine;
       CRawType type;
-      if (!LexStmt2Bin(cc, machine, type)) {
+      if (!LexStmt2Bin(state,machine,type)) {
         compiled = false;
         break;
       }

@@ -149,7 +149,12 @@ void LexExceptReport(const CCmpCtrl &cc, const char *message);
 void UnusedExternWarning(CCmpCtrl &cc, const CHashClass &cls);
 void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun);
 int64_t LexRaw(CCmpCtrl &cc);
-int64_t Lex(CCmpCtrl &cc);
+int64_t Lex(CCmpState &state);
+[[gnu::noinline]] inline int64_t Lex(CCmpCtrl &cc)
+{
+  CCmpState state{cc};
+  return Lex(state);
+}
 int64_t PrsKeyWord(const CCmpCtrl &cc);
 char *LexExtStr(CCmpCtrl &cc, size_t &size, bool lex_next = true);
 extern "C" [[noreturn]] void LexExceptCpp(CCmpCtrl &cc, const char *message);
@@ -269,11 +274,11 @@ bool MemberLstCmp(const CMemberLst *left, const CMemberLst *right, int64_t count
 extern "C" CMemberLstMeta *MemberMetaFindCpp(const char *name, CMemberLst *member);
 extern "C" uint64_t MemberMetaDataCpp(const char *name, CMemberLst *member);
 extern "C" CMemberLst *MemberFindCpp(const char *name, CHashClass *cls);
-bool PrsMemberMeta(CCmpCtrl &cc, CMemberLst &member);
+bool PrsMemberMeta(CCmpState &state, CMemberLst &member);
 static_assert(offsetof(CMemberLst, next) == 0 &&
               offsetof(CHashClass, last_in_member_lst) == 104);
 CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
-                      int64_t offset, CCmpCtrl *cc = nullptr,
+                      int64_t offset, CCmpState *state = nullptr,
                       bool first_local = false);
 CHashClass *PrsClass(const CCmpCtrl &cc);
 CHashClass *PrsStars(CCmpCtrl &cc, CHashClass *cls);
@@ -293,7 +298,7 @@ static_assert(offsetof(CHashGlblVar,size)==offsetof(CHashClass,size) &&
               offsetof(CHashGlblVar,data_addr_rip)==offsetof(CHashGlblVar,heap_glbl));
 constexpr int8_t REG_REGS_NUM = 16;
 constexpr int8_t REG_UNDEF = INT8_MIN, REG_NONE = 32, REG_ALLOC = 33;
-bool PrsReg(CCmpCtrl &cc, int8_t &reg);
+bool PrsReg(CCmpState &state, int8_t &reg);
 struct CPrsDeclarator
 {
   CPrsDeclarator() = default;
@@ -317,22 +322,22 @@ inline CHashFun *FunPtrBase(CHashFun *fun)
 }
 
 CHashFun *PrsFunPtrNew(CHashClass &result, unsigned stars, uint16_t flags);
-CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
+CHashClass *PrsClassDef(CCmpState &state, bool overlay, bool forward,
                         uint32_t visibility, CHashClass *fwd = nullptr);
 enum class CPrsDeclScope { Member, Local, Global, Cast };
-bool PrsType(CCmpCtrl &cc, CHashClass *&base, CPrsDeclarator &decl,
+bool PrsType(CCmpState &state, CHashClass *&base, CPrsDeclarator &decl,
              uint16_t flags = 0, CPrsDeclScope scope = CPrsDeclScope::Member,
              unsigned depth = 0,
              uint32_t visibility = 0, bool forward = false);
-bool PrsFunArgs(CCmpCtrl &cc, CHashFun &fun, unsigned depth = 0);
+bool PrsFunArgs(CCmpState &state, CHashFun &fun, unsigned depth = 0);
 bool PrsDotDotDot(CHashTable *table,CHashFun &fun,int8_t reg=REG_UNDEF,
-                  CCmpCtrl *cc=nullptr);
-bool PrsSizeOf(CCmpCtrl &cc, bool offset, uint64_t &result);
-bool PrsOffsetOf(CCmpCtrl &cc, uint64_t &result);
-bool PrsMemberPath(CCmpCtrl &cc, CHashClass *&cls, uint64_t &offset,
+                  CCmpState *state=nullptr);
+bool PrsSizeOf(CCmpState &state, bool offset, uint64_t &result);
+bool PrsOffsetOf(CCmpState &state, uint64_t &result);
+bool PrsMemberPath(CCmpState &state, CHashClass *&cls, uint64_t &offset,
                    uint64_t &count);
-bool PrsArrayDims(CCmpCtrl &cc, CArrayDim &dim, size_t item_size);
-bool PrsVarInit(CCmpCtrl &cc, CHashClass &cls, CArrayDim &dim, uint8_t *&data,
+bool PrsArrayDims(CCmpState &state, CArrayDim &dim, size_t item_size);
+bool PrsVarInit(CCmpState &state, CHashClass &cls, CArrayDim &dim, uint8_t *&data,
                 CHeapCtrl *heap, const void *symbol = nullptr);
 constexpr unsigned PTR_STARS_NUM = 4;
 
@@ -792,8 +797,8 @@ bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
                 uint8_t type = IET_IMM_I64);
 bool AOTHeapGlblRefAdd(CAOTHeapGlbl &glbl, int64_t rip);
 bool IsAsmStatement(const CCmpCtrl &cc);
-bool AsmExpressionValue(const CCmpCtrl &cc, uint64_t &value);
-bool PrsAsmBlk(CCmpCtrl &cc, CAOT *aot, CCodeCtrl *coc = nullptr,
+bool AsmExpressionValue(const CCmpState &state, uint64_t &value);
+bool PrsAsmBlk(CCmpState &state, CAOT *aot, CCodeCtrl *coc = nullptr,
                bool bare = false);
 size_t AsmLayout(CAsm &as, size_t offset);
 void AsmLabelsLayout(CAsm &as);
@@ -805,13 +810,13 @@ void AOTRelResolve(CAOT &aot, const void *before, const void *after);
 // The returned code belongs to the current task's executable heap.
 // Parsing starts at cc.token and leaves the first token after the expression.
 uint8_t *LexExpression2Bin(CCmpCtrl &cc, CRawType &type);
-uint8_t *LexStatementExpression2Bin(CCmpCtrl &cc, CRawType &type,
+uint8_t *LexStatementExpression2Bin(CCmpState &state, CRawType &type,
                                     CAOT *aot = nullptr, size_t *size = nullptr);
-uint8_t *LexTypedExpression2Bin(CCmpCtrl &cc, CRawType type,
+uint8_t *LexTypedExpression2Bin(CCmpState &state, CRawType type,
                                 bool strings = false);
-uint32_t PrsExpression(CCmpCtrl &cc, CCodeCtrl &coc);
-uint32_t PrsVarExpression(CCmpCtrl &cc, CCodeCtrl &coc);
-uint32_t PrsPrint(CCmpCtrl &cc, CCodeCtrl &coc);
+uint32_t PrsExpression(CCmpState &state, CCodeCtrl &coc);
+uint32_t PrsVarExpression(CCmpState &state, CCodeCtrl &coc);
+uint32_t PrsPrint(CCmpState &state, CCodeCtrl &coc);
 void OptPass012(CIntermediateCode *code, uint32_t count);
 void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,
               COptRegPlan &plan, bool no_reg_var = false);
@@ -827,14 +832,16 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,
 CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs);
 bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
                unsigned depth = 0);
-bool LexExpression(CCmpCtrl &cc, uint64_t &result);
+bool LexExpression(CCmpState &state, uint64_t &result);
 uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
                     CHashFun *fun = nullptr, CAOT *aot = nullptr,
                     size_t *size = nullptr);
-bool LexStmt2Bin(CCmpCtrl &cc, uint8_t *&machine, CRawType &type);
-bool PrsStreamBlk(CCmpCtrl &cc);
-bool CmpCall(CCmpCtrl &cc, const uint8_t *machine, uint64_t &result);
-bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result);
+bool LexStmt2Bin(CCmpState &state,uint8_t *&machine,CRawType &type);
+bool PrsStreamBlk(CCmpState &state);
+bool CmpCall(CCmpState &state, const uint8_t *machine, uint64_t &result);
+bool ExeCmdLine(CCmpState &state,uint64_t &result);
+extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
+                              bool lex_first);
 struct CExeResult
 {
   uint64_t value;
