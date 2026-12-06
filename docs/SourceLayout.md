@@ -2063,10 +2063,14 @@ double-line border while the button is pressed. Releasing a button with
 a left expression sends Space to the document task. `DocPutKey.cpp`, `DocChar.cpp`,
 and `DocRun.cpp` handle numeric commands, the Escape flags, and entry
 and link callbacks. Right-click selection sends Enter to the document
-task. Entry callbacks run with the document unlocked. Live tags in
-`DocRecalc.cpp` receive the locked document, entry, and owning memory
-task. A tag callback that throws falls back to an empty tag during
-that refresh. `DocRecalcLib.cpp` supplies `DocBottom` and the hold-aware
+task. As in `Adam/DolDoc/DocRun.HC::DocEntryRun`, the link callback runs
+before the entry's expression and callback fields are read.
+`DocCallbacksProbe.HC` changes a left expression and enables a right
+expression from inside the link callback. Entry callbacks run with the
+document unlocked. Live tags in `DocRecalc.cpp` receive the locked
+document, entry, and owning memory task. A tag callback that throws falls
+back to an empty tag during that refresh. `DocRecalcLib.cpp` supplies
+`DocBottom` and the hold-aware
 `DocClear` pass. Complex wrapping, data widgets, and the full
 editor remain pending.
 

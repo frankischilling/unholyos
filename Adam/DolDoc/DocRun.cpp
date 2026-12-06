@@ -38,23 +38,23 @@ extern "C" int64_t DocEntryRunCpp(CDoc *doc, CDocEntryBase *entry,
     const auto cb = left ? DOCEF_LEFT_CB : DOCEF_RIGHT_CB;
     const auto macro = left ? DOCEF_LEFT_MACRO : DOCEF_RIGHT_MACRO;
     const auto in_str = left ? DOCEF_LEFT_IN_STR : DOCEF_RIGHT_IN_STR;
+    const auto link = left ? doc->left_click_link : doc->right_click_link;
+    if ((flags & DOCEF_LINK) && link) {
+      uint64_t returned;
+      if (!CallHolyC2Checked(link, doc_addr, entry_addr, &returned)) {
+        DocBottomCpp(doc);
+        RethrowHolyC();
+      }
+      result = returned;
+      action = true;
+      flags = entry->de_flags;
+    }
     const auto *macro_src =
         flags & macro ? (left ? full.left_macro : full.right_macro) : nullptr;
     auto *text =
         macro_src ? StrNew(macro_src, CurrentTask()->data_heap) : nullptr;
     const auto value =
         flags & (exp | cb) ? (left ? full.attr : full.right_exp) : 0;
-    const auto link = left ? doc->left_click_link : doc->right_click_link;
-    if ((flags & DOCEF_LINK) && link) {
-      uint64_t returned;
-      if (!CallHolyC2Checked(link, doc_addr, entry_addr, &returned)) {
-        Free(text);
-        DocBottomCpp(doc);
-        RethrowHolyC();
-      }
-      result = returned;
-      action = true;
-    }
     if (flags & exp) {
       result = value;
       action = true;
