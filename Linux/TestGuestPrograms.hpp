@@ -621,11 +621,21 @@ inline void CCharacterGraphicsTest::RunPrograms()
       cmd(R"(ExeFile2("::/SpriteEdDirectProbe.HC");0;)");
     cmd("SpriteEdDirectProbe;");
     wait([&](const Cells &cells) {
-      const auto text=visible(cells);
-      const auto sidebar=text.find("Sprite SideBar");
-      return sidebar!=std::string::npos && sidebar>=81 &&
-             text.substr((sidebar/81-1)*81,80).find("SpriteSid")!=std::string::npos;
-    },"The sidebar title is missing the running command prefix");
+      if (visible(cells).find("Sprite SideBar")==std::string::npos)
+        return false;
+      constexpr auto next_task=offsetof(CTask,next_task);
+      auto task=ReadPhysical<1>(vm,owner+next_task)[0];
+      for (unsigned i=0;i<64 && task!=owner && in_memory(task,sizeof(CTask));++i) {
+        const auto title=ReadPhysical<sizeof(CTask::task_title)/sizeof(uint64_t)>(
+            vm,task+offsetof(CTask,task_title));
+        const std::string_view raw(reinterpret_cast<const char *>(title.data()),
+                                   sizeof(title));
+        if (raw.substr(0,raw.find('\0')).find("SpriteSideBarTask(")!=std::string::npos)
+          return true;
+        task=ReadPhysical<1>(vm,task+next_task)[0];
+      }
+      return false;
+    },"The sidebar task title is missing the running command");
     choose("Select/Unselect All");
     choose("+] Sprite Main Menu");
     wait_text("Sprite edit direct 1 2 1");

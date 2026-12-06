@@ -101,9 +101,9 @@ struct CCmpCtrl
   CStreamBlk *next_stream_blk, *last_stream_blk;
   CAOT *aot;
   int64_t pass, opts;
-  uint8_t holy_c_tail[144];
+  uint8_t holy_c_tail[136];
+  int64_t pmt_line;
   int64_t jit_exception;
-  char *pmt_buf;
   const char *parse_error;
   unsigned parse_error_count, warning_cnt;
   bool expression_error;
@@ -125,4 +125,5 @@ static_assert(offsetof(CCmpCtrl, cur_help_idx) == 88 &&
               offsetof(CCmpCtrl, lex_prs_stk) == 272 &&
               offsetof(CCmpCtrl, opts) == 320 &&
               offsetof(CCmpCtrl, holy_c_tail) == 328 &&
+              offsetof(CCmpCtrl, pmt_line) == 464 &&
               offsetof(CCmpCtrl, jit_exception) == HOLYC_CMP_CTRL_SIZE);

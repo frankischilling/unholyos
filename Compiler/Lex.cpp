@@ -35,11 +35,13 @@ static void LexFilePop(CCmpCtrl &cc)
 {
   auto *file = cc.lex_include_stk;
   cc.lex_include_stk = file->next;
+  if (file->next || !(cc.flags & CCF_DONT_FREE_BUF)) {
+    if (file->doc)
+      DocDelCpp(file->doc);
+    else
+      Free(const_cast<char *>(file->buf));
+  }
   Free(const_cast<char *>(file->full_name));
-  if (file->doc)
-    DocDelCpp(file->doc);
-  else
-    Free(const_cast<char *>(file->buf));
   Free(file);
 }
 
@@ -143,8 +145,6 @@ void LexSourceDel(CCmpCtrl &cc)
   Free(const_cast<char *>(cc.cur_str));
   Free(const_cast<char *>(cc.cur_help_idx));
   Free(const_cast<char *>(cc.dollar_buf));
-  Free(cc.pmt_buf);
-  cc.pmt_buf = nullptr;
   cc.dollar_buf = nullptr;
   cc.cur_help_idx = nullptr;
   cc.cur_str = nullptr;
@@ -153,40 +153,29 @@ void LexSourceDel(CCmpCtrl &cc)
   cc.lex_include_stk = nullptr;
 }
 
-struct CCmpCtrlOwned
-{
-  CCmpCtrl cc;
-  CLexFile *root;
-  const char *buf;
-};
-
-static_assert(offsetof(CCmpCtrlOwned,cc)==0);
-
 CCmpCtrl *CmpCtrlNew(const char *buf,int64_t flags,char *filename,
                     CHashTable *table)
 {
   auto *task=CurrentTask();
   auto *heap=task->data_heap;
-  auto *state=reinterpret_cast<CCmpCtrlOwned *>(
-      MAlloc(sizeof(CCmpCtrlOwned),heap));
-  if (!state) {
+  auto *cc=reinterpret_cast<CCmpCtrl *>(MAlloc(sizeof(CCmpCtrl),heap));
+  if (!cc) {
     Free(filename);
     return nullptr;
   }
   auto *root=reinterpret_cast<CLexFile *>(MAlloc(sizeof(CLexFile),heap));
   auto *name=filename ? filename : StrNew(blkdev.tmp_filename,heap);
-  if (!root || !name) {
+  if (root && name && (flags&CCF_PMT))
+    buf=reinterpret_cast<char *>(CAlloc(8,heap));
+  if (!root || !name || ((flags&CCF_PMT) && !buf)) {
     Free(name);
     Free(root);
-    Free(state);
+    Free(cc);
     return nullptr;
   }
-  state->root=root;
-  state->buf=buf;
-  LexSourceInit(state->cc,*root,flags&CCF_PMT ? nullptr : buf,flags,
-                name,table ? table : task->hash_table);
-  QueInit(state->cc.next,state->cc.last);
-  return &state->cc;
+  LexSourceInit(*cc,*root,buf,flags,name,table ? table : task->hash_table);
+  QueInit(cc->next,cc->last);
+  return cc;
 }
 
 extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename)
@@ -204,16 +193,10 @@ extern "C" void CmpCtrlDelCpp(CCmpCtrl *cc)
 {
   if (!cc)
     return;
-  auto *state=reinterpret_cast<CCmpCtrlOwned *>(cc);
+  while (cc->lex_include_stk)
+    LexFilePop(*cc);
   LexSourceDel(*cc);
-  if (!(cc->flags&CCF_DONT_FREE_BUF)) {
-    if (state->root->doc)
-      DocDelCpp(state->root->doc);
-    Free(const_cast<char *>(state->buf));
-  }
-  Free(const_cast<char *>(state->root->full_name));
-  Free(state->root);
-  Free(state);
+  Free(cc);
 }
 
 extern "C" int64_t CmpCtrlSizeCpp(const CCmpCtrl *cc)
@@ -373,14 +356,22 @@ int64_t LexGetChar(CCmpCtrl &cc)
       if (!file->next) {
         if (!(cc.flags & CCF_PMT))
           return cc.last_U16 = TK_EOF;
-        Free(cc.pmt_buf);
-        cc.pmt_buf = CmdLinePmt();
-        if (!cc.pmt_buf) {
+        auto *old=const_cast<char *>(file->buf);
+        cc.cur_buf_ptr=file->buf_ptr=file->buf=file->line_start=nullptr;
+        Free(old);
+        auto *buf=CmdLinePmt();
+        if (!buf) {
           cc.flags &= ~CCF_PMT;
-          cc.cur_buf_ptr = file->buf_ptr = file->buf = file->line_start = nullptr;
           return cc.last_U16 = TK_EOF;
         }
-        cc.cur_buf_ptr = file->buf_ptr = file->buf = file->line_start = cc.pmt_buf;
+        if (*buf!='\n' && !cc.pmt_line++ && (cc.flags&CCF_QUESTION_HELP) &&
+            buf[0]=='?' && buf[1]=='\n' && !buf[2]) {
+          Free(buf);
+          buf=StrNew("Help;;\n",CurrentTask()->data_heap);
+          if (!buf)
+            RaiseHolyC(OUT_MEM);
+        }
+        cc.cur_buf_ptr=file->buf_ptr=file->buf=file->line_start=buf;
         continue;
       }
       LexFilePop(cc);

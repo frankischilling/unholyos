@@ -346,7 +346,9 @@ CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
   auto *path=filename ? FileNameAbs(filename,*task) : nullptr;
   if (filename && !path)
     return {};
-  auto *cc=CmpCtrlNew(src,flags|CCF_DONT_FREE_BUF,path);
+  if (!(flags&CCF_PMT))
+    flags|=CCF_DONT_FREE_BUF;
+  auto *cc=CmpCtrlNew(src,flags,path);
   if (!cc)
     return {};
   auto *head = reinterpret_cast<CCmpCtrl *>(&task->next_cc);
@@ -381,7 +383,8 @@ CExeResult ExeFile(const char *name, int64_t flags, const CExeGlblAlias *glbl_al
   Free(path);
   if (!source)
     return {};
-  auto result = ExePutSRetained(source, name, flags, nullptr, nullptr, glbl_alias);
+  auto result=ExePutSRetained(source,name,flags|CCF_DONT_FREE_BUF,nullptr,
+                              nullptr,glbl_alias);
   Free(source);
   return result;
 }
@@ -398,7 +401,7 @@ int64_t ExeAnswer(const CExeResult &result)
 extern "C" int64_t ExePutSCpp(const char *src, const char *filename,
                               int64_t flags, const CLexHashTableContext *htc)
 {
-  return ExeAnswer(ExePutS(src, filename, flags, htc));
+  return ExeAnswer(ExePutS(src,filename,flags|CCF_DONT_FREE_BUF,htc));
 }
 
 static CExeResult ExePrint(const char *fmt, int64_t argc, const uint64_t *argv)
@@ -441,7 +444,7 @@ static int64_t ExeAnswer2(const CExeResult &result)
 extern "C" int64_t ExePutS2Cpp(const char *src, const char *filename,
                                 int64_t flags)
 {
-  return ExeAnswer2(ExePutS(src, filename, flags));
+  return ExeAnswer2(ExePutS(src,filename,flags|CCF_DONT_FREE_BUF));
 }
 
 extern "C" int64_t ExePrint2Cpp(const char *fmt, int64_t argc,

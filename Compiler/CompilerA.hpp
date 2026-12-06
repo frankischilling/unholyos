@@ -102,7 +102,8 @@ enum CKeyword : int64_t
   KW_NOARGPOP,
 };
 
-constexpr int64_t CCF_CMD_LINE = 0x001, CCF_PMT = 0x002, CCF_DONT_FREE_BUF = 0x008,
+constexpr int64_t CCF_CMD_LINE = 0x001, CCF_PMT = 0x002, CCF_QUESTION_HELP = 0x004,
+                  CCF_DONT_FREE_BUF = 0x008,
                   CCF_NO_DEFINES = 0x010,
                   CCF_IN_IF = 0x020, CCF_JUST_LOAD = 0x040,
                   CCF_KEEP_NEW_LINES = 0x080, CCF_KEEP_DOT = 0x100,

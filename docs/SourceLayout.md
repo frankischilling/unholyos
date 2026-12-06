@@ -306,8 +306,9 @@ The HolyC `ExeCmdLine` export in `Kernel/KTask.cpp` follows
 The assembly entry accepts
 one argument and removes its stack slot. The adapter uses the common
 `CCmpCtrl` prefix for tokens and flags, and the pinned record's tail for
-`error_cnt` and `pmt_line`. The bootstrap compiler uses its SysV
-entry with the shorter C++ compiler control record.
+`error_cnt` and `pmt_line`. The bootstrap entry uses SysV and keeps
+its private fields after the HolyC record. Both entries share the
+answer and prompt reset code in the low-memory kernel.
 
 `Compiler/PrsStmt.HC` marks AOT function definitions and globals in
 the module payload for export. `Compiler/PrsStmt.cpp` emits those
@@ -5070,6 +5071,16 @@ own a heap allocation and a separate root lexer file. The size report
 counts included sources, names and token text. A borrowed root buffer
 or document is skipped when `CCF_DONT_FREE_BUF` is set. The totals
 include the extra storage used by the native compiler.
+
+The prompt path follows `Compiler/Lex.HC::CmpCtrlNew`, `LexGetChar`
+and `LexFilePop`. The root file starts with eight zero bytes and
+replaces that buffer on each read. Deletion honors
+`CCF_DONT_FREE_BUF` for the root. `pmt_line` occupies byte 464 of
+the HolyC compiler control. `Kernel/KTask.cpp` enables
+`CCF_QUESTION_HELP` in the user terminal, and `LexGetChar` expands
+a bare `?` on the first nonempty line to `Help;;\n`. Successful
+commands reset the line count. The native lexer clears the root
+pointers when it frees the old input, before the read can block.
 
 `Adam/MakeAdam.cpp` supplies the AOT signatures of `TaskMemAlloced`
 and `TaskMemUsed` from `Adam/AMem.HC`. A loaded module resolves
