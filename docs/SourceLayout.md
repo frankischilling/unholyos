@@ -1894,6 +1894,14 @@ the fifth sprite's DolDoc binary record. `make test-wallpaper-fish`
 loads the demo in Adam, checks its sprite frames and motion, and restores
 the previous wallpaper callback.
 
+The DVD includes Terry A. Davis's `Demo/Graphics/WallPaperCtrl.HC`
+(pinned blob `35cc02968e48c16069c1b4487cb69ade84108b9c`). Its sliders
+attach to the window manager's control list when Adam runs the program.
+`make test-wallpaper-ctrl` checks that a foreground window blocks the
+wallpaper click, an exposed slider captures a drag outside its bounds,
+and `SliderDel` removes the control. All 4,340 pixels in the slider panel
+match the stock DVD after the two positions are set to 29 and 24.
+
 The DVD includes Terry A. Davis's `Demo/Graphics/Slider.HC` (pinned
 blob `5801088d23641ec1fec5b0e6457cf96ff4dfca16`). The interactive test
 clicks both sliders, drags the left slider outside its bounds, and checks

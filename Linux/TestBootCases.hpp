@@ -18,6 +18,7 @@
 #include "TestZoomPlanes.hpp"
 #include "TestTextForeground.hpp"
 #include "TestWallPaperFish.hpp"
+#include "TestWallPaperCtrl.hpp"
 #include "TestSliderDemo.hpp"
 #include "TestDriveReports.hpp"
 
@@ -354,6 +355,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--lines-demo" || mode == "--lines-demo-reference" ||
       mode == "--net-of-dots" || mode == "--net-of-dots-reference" ||
       mode == "--wallpaper-fish" || mode == "--wallpaper-fish-reference" ||
+      mode == "--wallpaper-ctrl" || mode == "--wallpaper-ctrl-reference" ||
       mode == "--slider-demo" || mode == "--slider-demo-reference" ||
       mode == "--drive-reports" || mode == "--drive-reports-reference" ||
       mode == "--shadow-demo" || mode == "--shadow-demo-reference" ||
@@ -410,6 +412,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--wallpaper-fish")
       VerifyHostModuleMedia(media,"Demo/Graphics/WallPaperFish.HC",
                             "WallPaperFish.HC","Demo/Graphics");
+    if (mode == "--wallpaper-ctrl")
+      VerifyHostModuleMedia(media,"Demo/Graphics/WallPaperCtrl.HC",
+                            "WallPaperCtrl.HC","Demo/Graphics");
     if (mode == "--slider-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Slider.HC","Slider.HC",
                             "Demo/Graphics");
@@ -568,6 +573,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--grid-demo") || mode.starts_with("--lines-demo") ||
         mode.starts_with("--net-of-dots") ||
         mode.starts_with("--wallpaper-fish") ||
+        mode.starts_with("--wallpaper-ctrl") ||
         mode.starts_with("--slider-demo") ||
         mode.starts_with("--drive-reports") ||
         mode.starts_with("--transform-demo") ||
@@ -608,6 +614,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyNetOfDots(test);
       else if (mode.starts_with("--wallpaper-fish"))
         VerifyWallPaperFish(test);
+      else if (mode.starts_with("--wallpaper-ctrl"))
+        VerifyWallPaperCtrl(test);
       else if (mode.starts_with("--slider-demo"))
         VerifySliderDemo(test);
       else if (mode.starts_with("--drive-reports"))

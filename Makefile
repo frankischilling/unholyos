@@ -464,6 +464,7 @@ GRAPHICS_DEMOS += Demo/Graphics/LowPassFilter.HC Demo/Graphics/Bounce.HC Demo/Gr
 GRAPHICS_DEMOS += Demo/Graphics/Pick.HC Demo/Graphics/Pick3D.HC Demo/Graphics/LightTable.HC
 GRAPHICS_DEMOS += Demo/Graphics/RotateTank.HC
 GRAPHICS_DEMOS += Demo/Graphics/WallPaperFish.HC
+GRAPHICS_DEMOS += Demo/Graphics/WallPaperCtrl.HC
 GRAPHICS_DEMOS += Demo/Graphics/Slider.HC
 DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
 DISK_DEMOS += Demo/Dsk/BlkDevRep.HC Demo/Dsk/UnusedSpaceRep.HC
