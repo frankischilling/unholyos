@@ -2958,8 +2958,7 @@ collapsed tree entries in the file picker.
 The original `Demo/Dsk/DataBase.HC` and `Demo/DolDoc/Form.HC` run unchanged.
 `DocDataScan` uses the shared `Kernel/StrScan.cpp` scanner for bound
 fields. The full editor status bar, menu, undo, and task-end handling
-remain incomplete. List selection uses a modal
-document in the current task rather than a separate popup task.
+remain incomplete. List selection opens the picker in a popup task.
 
 `Kernel/BlkDev/DskDirB.cpp` exposes `HomeSet`, and the compiler headers expose
 the existing RAM-drive creation and lookup APIs so the database can write
