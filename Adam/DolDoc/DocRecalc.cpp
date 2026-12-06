@@ -451,9 +451,9 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       DocBorderLstDraw(doc);
   }
   const int64_t x0 = doc.line_start_col, y0 = doc.top_line_num;
-  const int64_t y_plot_bottom =
-      screen ? y0 + task->win_height - 1 - (border_doc ? 0 : task->scroll_y / 8)
-             : 0;
+  const int64_t y_plot_top =
+      y0 - (screen && !border_doc ? task->scroll_y / FONT_HEIGHT : 0);
+  const int64_t y_plot_bottom = screen ? y_plot_top + task->win_height - 1 : 0;
   CDC *sprite_dc = nullptr;
   int32_t *depth_buf = nullptr;
   uint32_t format = 0;
@@ -491,8 +491,10 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     doc.flags |= DOCF_HIGHLIGHT;
   else
     doc.flags &= ~DOCF_HIGHLIGHT;
-  if (full_refresh)
-    doc.min_x = doc.max_x = doc.min_y = doc.max_y = 0;
+  if (full_refresh) {
+    doc.min_x = doc.min_y = INT32_MAX;
+    doc.max_x = doc.max_y = INT32_MIN;
+  }
   constexpr auto layout_flags = DOCEF_WORD_WRAP | DOCEF_HIGHLIGHT;
   constexpr auto skip_flags = DOCEF_SKIP | DOCEF_FILTER_SKIP;
   for (auto *entry = head.next; entry != &head;) {
@@ -513,6 +515,16 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       continue;
     }
     if (entry->Type() == DOCT_CURSOR) {
+      if (full_refresh) {
+        if (x < doc.min_x)
+          doc.min_x = x;
+        if (x > doc.max_x)
+          doc.max_x = x;
+        if (y < doc.min_y)
+          doc.min_y = y;
+        if (y > doc.max_y)
+          doc.max_y = y;
+      }
       if (!find_cursor && !(doc.flags & DOCF_NO_CURSOR)) {
         doc.cur_entry = entry->next;
         doc.cur_col = doc.cur_entry->min_col;
@@ -572,6 +584,10 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       entry->x = x;
       entry->y = y;
       entry->page_line_num = page_line;
+      if (x < doc.min_x)
+        doc.min_x = x;
+      if (y < doc.min_y)
+        doc.min_y = y;
     }
     uint32_t color = uint32_t(DocColor(*entry, settings.cur_text_attr)) << 8;
     entry->type = (entry->type & ~0xFF00u) | color;
@@ -699,15 +715,17 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       }
     }
     if (draw_entry) {
+      const bool visible_row = y_plot_top <= y && y <= y_plot_bottom;
       if (newline) {
-        TextLenAttrCpp(task, col, row, task->win_width - col,
-                       uint32_t(settings.cur_text_attr) << 8);
+        if (visible_row)
+          TextLenAttrCpp(task, col, row, task->win_width - col,
+                         uint32_t(settings.cur_text_attr) << 8);
       } else if (type == DOCT_TAB) {
         auto count = tab_width;
         if (border) {
           for (int64_t i = 0; i < count; ++i)
             TextCharCpp(task, true, col + i, row, attr | ' ');
-        } else
+        } else if (visible_row)
           TextLenStrCpp(task, col, row, count, attr, "        ");
       } else if (len && (entry->de_flags & DOCEF_TAG)) {
         if (scrolling_x) {
@@ -735,10 +753,12 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
                         attr | static_cast<uint8_t>(entry->tag[i]));
         } else if (y > y_plot_bottom)
           more = true;
-        else if (hl)
-          TextLenAttrStrCpp(task, col, row, len, hl);
-        else
-          TextLenStrCpp(task, col, row, len, attr, entry->tag);
+        else if (y >= y_plot_top) {
+          if (hl)
+            TextLenAttrStrCpp(task, col, row, len, hl);
+          else
+            TextLenStrCpp(task, col, row, len, attr, entry->tag);
+        }
       }
       if (len && (entry->de_flags & DOCEF_HAS_BORDER))
         TextBorderCpp(task, col, col + len - 1, row, row,
@@ -885,12 +905,8 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     if (full_refresh) {
       if (x > doc.max_x)
         doc.max_x = x;
-      if (x < doc.min_x)
-        doc.min_x = x;
       if (y > doc.max_y)
         doc.max_y = y;
-      if (y < doc.min_y)
-        doc.min_y = y;
       if (type == DOCT_TEXT && !len) {
         auto *next = entry->next;
         DocPruneEmptyText(doc, *entry, best_entry, best_col);
@@ -915,6 +931,10 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     if (screen && num_entries - doc.max_entries > 1024 &&
         DocDelToNum(doc, num_entries - doc.max_entries))
       return DocRecalc(doc, recalc_flags);
+    if (doc.min_x > doc.max_x)
+      doc.min_x = doc.max_x = 0;
+    if (doc.min_y > doc.max_y)
+      doc.min_y = doc.max_y = 0;
     head.x = x;
     head.y = y;
     head.page_line_num = page_line;

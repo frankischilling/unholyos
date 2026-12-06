@@ -4564,6 +4564,13 @@ tag length into layout and keeps the caret offset when a join removes
 its entry. `DocWrapRunsProbe.HC` checks the color boundary, held text,
 caret position, and two margin widths.
 
+`DocRecalc.cpp` follows `DocRecalc.HC::DocRecalc` by taking document
+minima before laying out each entry and maxima afterward. Empty and
+fully skipped documents have zero bounds. Normal text, tabs, and line
+fills outside the visible rows still participate in layout, but skip
+the text draw calls. `DocLayoutBoundsProbe.HC` checks empty documents,
+positive and negative coordinates, and filtered entries.
+
 `Adam/DolDoc/DocRecalc.asm` scans tags in aligned eight-byte loads during
 layout. It returns the same first NUL offset as the byte scan used by
 `DocRecalc.HC::DocWordWrapDel`. Layout rereads each tag so direct HolyC
