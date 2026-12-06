@@ -80,11 +80,12 @@ ORIGINAL_PROJECT_FILES := Compiler/Compiler.PRJ Kernel/Kernel.PRJ \
 $(ORIGINAL_PROJECT_ISO): $(TEST_KERNEL) $(LOADER) $(ISO_TOOL) $(TEMPLEOS_REFERENCE_ISO) \
 		$(STARTUP_DOC) $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) \
 		$(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk Linux/MakeBootMedia.mk \
-		Linux/Fixtures/KernelProjectProbe.HC Linux/Fixtures/ProbeKernelProject.LST \
+		Linux/Fixtures/KernelProjectProbe.HC Linux/Fixtures/KernelProjectCfg.HC Linux/Fixtures/ProbeKernelProject.LST \
 		$(addprefix $(TEMPLEOS_STARTUP_ROOT)/,$(ORIGINAL_PROJECT_FILES)) Linux/MakeOriginalStartup.mk
 	$(ISO_TOOL) $(LOADER) $< $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) \
 		--dir Home --file-at Stock.ISO.C "$(TEMPLEOS_REFERENCE_ISO)" \
-		--file Linux/Fixtures/KernelProjectProbe.HC --file-at Linux/ProbeFiles.LST Linux/Fixtures/ProbeKernelProject.LST \
+		--file Linux/Fixtures/KernelProjectProbe.HC --file Linux/Fixtures/KernelProjectCfg.HC \
+		--file-at Linux/ProbeFiles.LST Linux/Fixtures/ProbeKernelProject.LST \
 		$(foreach path,$(ORIGINAL_PROJECT_FILES),--file-at Reference/$(path) "$(TEMPLEOS_STARTUP_ROOT)/$(path)")
 
 test-original-kernel-project: $(ORIGINAL_PROJECT_ISO) $(BOOT_TEST)

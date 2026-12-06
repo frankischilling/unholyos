@@ -29,6 +29,7 @@ constexpr uintptr_t BOOT_RAM_BASE=0x7C00, BOOT_RAM_FILE_LIMIT=0x96600;
 constexpr uint32_t RAM_BOOT_SIGNATURE=0x314D4152; // RAM1
 
 static_assert(offsetof(CKernel,boot_src)==36 &&
+              offsetof(CKernel,boot_patch_table_base)==44 &&
               offsetof(CKernel,compile_time)==52 &&
               offsetof(CKernel,boot_base)==60 &&
               offsetof(CKernel,mem_physical_space)==1028 &&

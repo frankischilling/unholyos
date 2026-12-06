@@ -31,9 +31,9 @@ static bool BootScreenHas(const fs::path &screen,std::string_view text,
   return false;
 }
 
-static void AnswerReferenceDVD(CMonitor &vm,const fs::path &dir)
+static void AnswerReferenceDVD(CMonitor &vm,const fs::path &dir,bool ram_boot=false)
 {
-  // The stock DVD asks both questions before the test can read gr.text_base.
+  // These questions block the terminal before the test can read gr.text_base.
   const auto screen=dir/"reference-startup.ppm";
   auto wait_text=[&](std::string_view text) {
     const auto deadline=Clock::now()+60s;
@@ -46,13 +46,15 @@ static void AnswerReferenceDVD(CMonitor &vm,const fs::path &dir)
     } while (Clock::now()<deadline);
     throw std::runtime_error("Missing TempleOS DVD prompt: "+std::string(text));
   };
-  wait_text("Install onto hard drive (y or n)?");
-  vm.Hmp("mouse_move -220 0");
-  std::this_thread::sleep_for(150ms);
-  vm.Hmp("mouse_button 1");
-  std::this_thread::sleep_for(80ms);
-  vm.Hmp("mouse_button 0");
-  vm.Hmp("sendkey n 150");
+  if (!ram_boot) {
+    wait_text("Install onto hard drive (y or n)?");
+    vm.Hmp("mouse_move -220 0");
+    std::this_thread::sleep_for(150ms);
+    vm.Hmp("mouse_button 1");
+    std::this_thread::sleep_for(80ms);
+    vm.Hmp("mouse_button 0");
+    vm.Hmp("sendkey n 150");
+  }
   wait_text("Take Tour(y or n)?");
   vm.Hmp("sendkey n 150");
   wait_text("Take Tour(y or n)? NO");

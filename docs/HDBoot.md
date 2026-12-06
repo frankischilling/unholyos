@@ -156,5 +156,7 @@ Run the stock DVD comparison with
 `build/Linux/TestBoot --boot-ram-reference qemu-system-x86_64 TOS_Distro.ISO build/boot-ram-reference`.
 The stock guest reports the same boot source and block with one and
 four vCPUs. That comparison stops at the handoff. The native command
-requires a kernel built with the RAM boot record described in
-[Source layout](SourceLayout.md).
+also accepts original relocatable TempleOS kernel images. The
+[original project test](Boot.md#rebuilding-the-original-holyc-kernel-and-compiler)
+boots a freshly compiled TempleOS kernel through to its HolyC prompt
+from both operating systems.

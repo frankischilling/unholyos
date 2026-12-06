@@ -90,7 +90,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Kernel/Mem/PageTables.HC` | `Kernel/Mem/PageTables.asm`, `PageTables.cpp` | Early page tables and memory mapping |
 | `Kernel/KMain.HC` | `Kernel/KMain.cpp` | Kernel initialization and startup |
 | `StartOS.HC` | `StartOS.cpp` | Native Adam and desktop startup after the compiler loads |
-| `Kernel/KLoad.HC` | `Kernel/KLoad.cpp`, `KLoadExports.cpp`, `KLoad.asm` | TOSB loading, patch records, module registration, kernel exports, and the public HolyC `Load` adapter |
+| `Kernel/KLoad.HC` | `Kernel/KLoad.cpp`, `KLoadRecords.hpp`, `KLoadExports.cpp`, `KLoad.asm` | TOSB loading, patch records, module registration, kernel exports, and the public HolyC `Load` adapter |
 | `Kernel/KDefine.HC` | `Kernel/KDefine.cpp` | String and list definitions, lookup, formatting, undefined-name exceptions, and packed color conversion as implemented |
 | Compiler imports in `Kernel/Kernel.PRJ`, guarded-import guidance in `Kernel/KExts.HC` | `Kernel/KExts.hpp`, `KExts.cpp`, `KExts.asm` | Typed native reverse imports and guards for the separately loaded compiler |
 | `Kernel/BlkDev/*.HC` | Corresponding `.cpp` files under `Kernel/BlkDev/` | Block devices, paths, files, and filesystems as implemented |
@@ -841,6 +841,14 @@ kernel. A native record following `CKernel` carries that address, BIOS
 font and E820 count, and the original optical boot block and timestamp.
 The record lets the kernel reuse the configured DVD probe while
 reporting boot source `BOOT_SRC_RAM` and block zero. See [RAM boot](HDBoot.md#ram-boot).
+
+An original TempleOS kernel carries its startup symbols in the TOSB
+patch table. `Adam/Opt/Boot/BootRAM.cpp` reads the target's
+`CORE0_32BIT_INIT`, `SYS_RAM_REBOOT`, and `SYS_RAM_REBOOT_END` with the
+same record reader as `Kernel/KLoad.cpp`. It relocates the jump in the
+high-memory copy of the target's trampoline. The target's own
+`CORE0_32BIT_INIT` then applies the image's absolute relocations in
+low memory, following `Kernel/KStart32.HC`.
 
 Core 0 forwards PIT ticks via the local APIC. Secondary CPUs update
 their own counters and wake their own runnable queues without
