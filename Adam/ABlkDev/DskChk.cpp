@@ -477,15 +477,20 @@ extern "C" int64_t DrvUnusedCpp(uint8_t drv_let)
   auto *old_dir=DirCurCpp(nullptr,nullptr);
   int64_t res=0;
   if (old_dir) {
-    if (DrvCpp(drv_let))
-      switch (dv->fs_type) {
-        case FSt_REDSEA:
+    bool usable=DrvCpp(drv_let);
+    switch (dv->fs_type) {
+      case FSt_REDSEA:
+        if (usable)
           res=RedSeaUnusedDrvSpace(dv);
-          break;
-        case FSt_FAT32:
+        break;
+      case FSt_FAT32:
+        if (usable)
           res=FAT32UnusedDrvSpace(dv);
-          break;
-      }
+        break;
+      default:
+        // The reference DrvUnused reports this again after Drv.
+        PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
+    }
     CdCpp(old_dir,false);
     Free(old_dir);
   }

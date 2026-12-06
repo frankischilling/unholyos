@@ -19,6 +19,7 @@
 #include "TestTextForeground.hpp"
 #include "TestWallPaperFish.hpp"
 #include "TestSliderDemo.hpp"
+#include "TestDriveReports.hpp"
 
 static void VerifyGridDemo(CCharacterGraphicsTest &test)
 {
@@ -354,6 +355,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--net-of-dots" || mode == "--net-of-dots-reference" ||
       mode == "--wallpaper-fish" || mode == "--wallpaper-fish-reference" ||
       mode == "--slider-demo" || mode == "--slider-demo-reference" ||
+      mode == "--drive-reports" || mode == "--drive-reports-reference" ||
       mode == "--shadow-demo" || mode == "--shadow-demo-reference" ||
       mode == "--char-animation" || mode == "--char-animation-reference" ||
       mode == "--font-editor" || mode == "--font-editor-reference" ||
@@ -411,6 +413,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--slider-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Slider.HC","Slider.HC",
                             "Demo/Graphics");
+    if (mode == "--drive-reports")
+      for (const auto *name:{"BlkDevRep.HC","UnusedSpaceRep.HC"})
+        VerifyHostModuleMedia(media,fs::path("Demo/Dsk")/name,name,"Demo/Dsk");
     if (mode == "--transform-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Transform.HC","Transform.HC",
                             "Demo/Graphics");
@@ -564,6 +569,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--net-of-dots") ||
         mode.starts_with("--wallpaper-fish") ||
         mode.starts_with("--slider-demo") ||
+        mode.starts_with("--drive-reports") ||
         mode.starts_with("--transform-demo") ||
         mode.starts_with("--shadow-demo") || mode.starts_with("--char-animation") ||
         mode.starts_with("--font-editor") ||
@@ -604,6 +610,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyWallPaperFish(test);
       else if (mode.starts_with("--slider-demo"))
         VerifySliderDemo(test);
+      else if (mode.starts_with("--drive-reports"))
+        VerifyDriveReports(test);
       else if (mode.starts_with("--transform-demo"))
         VerifyTransformDemo(test);
       else if (mode.starts_with("--shadow-demo"))

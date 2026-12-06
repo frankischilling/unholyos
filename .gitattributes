@@ -10,6 +10,8 @@ Linux/Fixtures/DskPrtSourceProbe.HC text eol=lf
 Adam/ABlkDev/DskChk.HC -text whitespace=-blank-at-eol,-blank-at-eof
 Linux/Fixtures/DskChkSourceProbe.HC text eol=lf
 Demo/Dsk/SerializeTree.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Dsk/BlkDevRep.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Dsk/UnusedSpaceRep.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/DolDoc/DemoDoc.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/StandBy.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/AutoComplete/ACWords.DATA binary
