@@ -223,36 +223,34 @@ extern "C" void GrUpdateVGAWords(volatile uint64_t *vga, const uint8_t *cache,
 static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,
                               uint8_t *cache,size_t plane_bytes)
 {
-  constexpr unsigned band_words = 320; // 32 scanlines, 2.5 KiB of stack links.
+  constexpr unsigned band_words = 320; // 32 scanlines.
   for (size_t base = 0; base < plane_bytes;
        base += band_words * sizeof(uint64_t)) {
     const size_t left = (plane_bytes - base) / sizeof(uint64_t);
     const unsigned words = left < band_words ? left : band_words;
     uint16_t heads[16]{}, links[4][band_words];
-    for (unsigned i = 0; i < words; i++) {
-      const size_t pos = base + i * sizeof(uint64_t);
-      const size_t p1 = pos + plane_bytes;
-      const size_t p2 = p1 + plane_bytes;
-      const size_t p3 = p2 + plane_bytes;
-      if (!((GrLoadPixels(src+pos)^GrLoadPixels(cache+pos))|
-            (GrLoadPixels(src+p1)^GrLoadPixels(cache+p1))|
-            (GrLoadPixels(src+p2)^GrLoadPixels(cache+p2))|
-            (GrLoadPixels(src+p3)^GrLoadPixels(cache+p3))))
-        continue;
-      uint64_t pixels[4];
-      unsigned dirty = 0;
-      for (unsigned p = 0; p < 4; p++) {
-        const size_t offset=pos+p*plane_bytes;
-        pixels[p]=GrLoadPixels(src+offset);
-        if (pixels[p]!=GrLoadPixels(cache+offset)) {
-          __builtin_memcpy(cache+offset,&pixels[p],sizeof(uint64_t));
-          dirty |= 1U << p;
+    uint8_t changed[band_words]{};
+    for (unsigned p=0;p<4;p++) {
+      const auto *plane=src+base+p*plane_bytes;
+      auto *image=cache+base+p*plane_bytes;
+      const unsigned bit=1U<<p;
+      for (unsigned i=0;i<words;i++) {
+        const size_t offset=i*sizeof(uint64_t);
+        const auto word=GrLoadPixels(plane+offset);
+        if (word!=GrLoadPixels(image+offset)) {
+          __builtin_memcpy(image+offset,&word,sizeof(word));
+          changed[i]|=bit;
         }
       }
+    }
+    for (unsigned i=0;i<words;i++) {
+      const size_t pos=base+i*sizeof(uint64_t);
+      unsigned dirty=changed[i];
       while (dirty) {
         unsigned p = __builtin_ctz(dirty), mask = 1U << p;
+        const auto word=GrLoadPixels(cache+pos+p*plane_bytes);
         for (unsigned q = p + 1; q < 4; q++)
-          if ((dirty & (1U << q)) && pixels[q] == pixels[p])
+          if ((dirty & (1U << q)) && GrLoadPixels(cache+pos+q*plane_bytes)==word)
             mask |= 1U << q;
         dirty &= ~mask;
         // Each list uses its lowest plane's links. Zero marks the end.
@@ -286,12 +284,15 @@ static void GrUpdateVGAGraphics()
   const auto *aperture = reinterpret_cast<uint8_t *>(dev.uncached_alias+0xA0000);
   auto *alias = text.vga_alias;
   const bool flush = GrTakeVGAFlush();
-  if (!flush && alias==aperture) {
-    size_t plane_bytes = 0;
-    if (words > 0 && gr.zoomed_dc->height > 0)
-      plane_bytes = size_t(words) * sizeof(uint64_t) * gr.zoomed_dc->height;
-    GrUpdateVGAPlanes(reinterpret_cast<volatile uint64_t *>(alias),src,cache,plane_bytes);
-    return;
+  if (!flush && alias==aperture && words>0 && gr.zoomed_dc->height>0) {
+    const size_t plane_bytes=size_t(words)*sizeof(uint64_t)*gr.zoomed_dc->height;
+    const auto source=reinterpret_cast<uintptr_t>(src);
+    const auto image=reinterpret_cast<uintptr_t>(cache);
+    const auto distance=source>image ? source-image : image-source;
+    if (distance>=4*plane_bytes) {
+      GrUpdateVGAPlanes(reinterpret_cast<volatile uint64_t *>(alias),src,cache,plane_bytes);
+      return;
+    }
   }
   if (flush) {
     OutU8(0x3CE, 1);
@@ -301,7 +302,7 @@ static void GrUpdateVGAGraphics()
     OutU8(0x3CE, 8);
     OutU8(0x3CF, 0xFF);
   }
-  // A RAM alias receives each plane at the same address, in plane order.
+  // Redirected VGA writes and overlapping buffers need the reference plane order.
   const auto update_line = flush ? GrUpdateLine64FlushCache : GrUpdateLine64;
   for (unsigned plane = 1; plane < 0x10; plane <<= 1) {
     OutU8(0x3C4, 2);

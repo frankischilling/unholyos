@@ -198,7 +198,9 @@ constexpr CTextProbe raw_vga_probes[]{
     {"raw-vga", "/RawVGAProbe.HC", "", "Raw VGA checks ",
      "Raw VGA checks ", "Raw VGA checks FF\n", {}, true},
     {"vga-planes", "/VGAPlanes.HC", "", "VGA planes ", "VGA planes ",
-     "VGA planes F\n", {}, true}};
+     "VGA planes F\n", {}, true},
+    {"vga-overlap", "/VGAOverlapProbe.HC", "", "VGA overlap ", "DONE",
+     "VGA overlap F DONE\n", {}, true}};
 constexpr CTextProbe raw_report_probes[]{
     {"raw-report", "/RawReportProbe.HC", "", "Raw report checks ",
      "Raw report checks ", "Raw report checks 3F\n", {}, true},
