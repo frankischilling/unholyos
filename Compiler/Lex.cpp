@@ -11,8 +11,10 @@ static const char lex_zeros[] = "";
 void LexSourceInit(CCmpCtrl &cc, CLexFile &file, const char *src, int64_t flags,
                    const char *filename, CHashTable *table)
 {
-  MemSet(&cc, 0, sizeof(cc));
-  MemSet(&file, 0, sizeof(file));
+  static_assert(sizeof(cc)%sizeof(uint32_t)==0);
+  static_assert(sizeof(file)%sizeof(uint32_t)==0);
+  MemSetU32(reinterpret_cast<uint32_t *>(&cc),0,sizeof(cc)/sizeof(uint32_t));
+  MemSetU32(reinterpret_cast<uint32_t *>(&file),0,sizeof(file)/sizeof(uint32_t));
   cc.flags = flags;
   cc.char_bmp_alpha_numeric = flags & CCF_KEEP_AT_SIGN
                                   ? char_bmp_alpha_numeric_no_at
