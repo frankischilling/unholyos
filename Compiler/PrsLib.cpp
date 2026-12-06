@@ -7,7 +7,7 @@ extern "C" int64_t PrsKeyWordCpp(const CCmpCtrl &cc)
 }
 
 CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
-                      int64_t offset, CCmpCtrl *cc, bool first_local)
+                      int64_t offset, CCmpState *state, bool first_local)
 {
   auto *s = reinterpret_cast<const uint8_t *>(name);
   auto repeatable = [&] {
@@ -15,14 +15,14 @@ CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
            !StrCmpCpp(s, reinterpret_cast<const uint8_t *>("reserved")) ||
            !StrCmpCpp(s, reinterpret_cast<const uint8_t *>("_anon_"));
   };
-  if (cc && MemberFind(name, &owner) && !repeatable()) {
-    cc->parse_error = "Duplicate member at ";
+  if (state && MemberFind(name, &owner) && !repeatable()) {
+    state->parse_error = "Duplicate member at ";
     return nullptr;
   }
   auto **link = &owner.member_lst_and_root;
   while (*link) {
     auto cmp = StrCmpCpp(reinterpret_cast<const uint8_t *>((*link)->str), s);
-    if (!cmp && !cc && !repeatable())
+    if (!cmp && !state && !repeatable())
       return nullptr;
     link = cmp <= 0 ? &(*link)->left : &(*link)->right;
   }
@@ -45,8 +45,8 @@ CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
     }
     if (!*slot)
       *slot = member;
-    else if (cc && (cc->opts & OPTF_WARN_DUP_TYPES))
-      LexWarn(*cc, "Duplicate type at ");
+    else if (state && (state->cc.opts&OPTF_WARN_DUP_TYPES))
+      LexWarn(state->cc, "Duplicate type at ");
   }
   member->size = cls.size;
   member->dim.cnt = member->dim.total_cnt = 1;

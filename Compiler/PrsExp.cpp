@@ -129,11 +129,12 @@ static CBinaryOp BinaryOp(int64_t token)
 
 constexpr unsigned PRS_STK_MAX = 127;
 
-bool PrsMemberPath(CCmpCtrl &cc, CHashClass *&cls, uint64_t &offset,
+bool PrsMemberPath(CCmpState &state, CHashClass *&cls, uint64_t &offset,
                    uint64_t &count)
 {
+  auto &cc=state.cc;
   while (cc.token == '.') {
-    if (Lex(cc) != TK_IDENT)
+    if (Lex(state) != TK_IDENT)
       return false;
     auto *member = MemberFind(cc.cur_str, cls);
     if (!member)
@@ -143,15 +144,16 @@ bool PrsMemberPath(CCmpCtrl &cc, CHashClass *&cls, uint64_t &offset,
     cls = member->member_class;
     count = member->dim.total_cnt;
     offset += member->offset;
-    Lex(cc);
+    Lex(state);
   }
   return cc.token != TK_ERROR;
 }
 
-bool PrsSizeOf(CCmpCtrl &cc, bool offset, uint64_t &result)
+bool PrsSizeOf(CCmpState &state, bool offset, uint64_t &result)
 {
+  auto &cc=state.cc;
   unsigned parens = 0;
-  while (Lex(cc) == '(')
+  while (Lex(state) == '(')
     ++parens;
   if (cc.token != TK_IDENT)
     return false;
@@ -167,8 +169,8 @@ bool PrsSizeOf(CCmpCtrl &cc, bool offset, uint64_t &result)
   }
   if (!cls)
     return false;
-  Lex(cc);
-  if (!PrsMemberPath(cc, cls, member_offset, count))
+  Lex(state);
+  if (!PrsMemberPath(state, cls, member_offset, count))
     return false;
   if (cc.token == '*') {
     cls = PrsStars(cc, cls);
@@ -177,7 +179,7 @@ bool PrsSizeOf(CCmpCtrl &cc, bool offset, uint64_t &result)
   while (parens--) {
     if (cc.token != ')')
       return false;
-    Lex(cc);
+    Lex(state);
   }
   if (!cls)
     return false;
@@ -185,21 +187,22 @@ bool PrsSizeOf(CCmpCtrl &cc, bool offset, uint64_t &result)
   return cc.token != TK_ERROR;
 }
 
-bool PrsOffsetOf(CCmpCtrl &cc, uint64_t &result)
+bool PrsOffsetOf(CCmpState &state, uint64_t &result)
 {
+  auto &cc=state.cc;
   auto *cls = PrsClass(cc);
-  if (!cls || Lex(cc) != '.')
+  if (!cls || Lex(state) != '.')
     return false;
   uint64_t count = 1;
   result = 0;
-  return PrsMemberPath(cc, cls, result, count);
+  return PrsMemberPath(state, cls, result, count);
 }
 
 class CPrsStk
 {
 public:
-  CPrsStk(CCmpCtrl &cc, CCodeCtrl &coc, const CHashFun *fun, bool strings)
-      : cc(cc), coc(coc), fun(fun), strings(strings)
+  CPrsStk(CCmpState &state,CCodeCtrl &coc,const CHashFun *fun,bool strings)
+      : state(state),cc(state.cc),coc(coc),fun(fun),strings(strings)
   {
   }
 
@@ -217,7 +220,7 @@ public:
     if (!callee)
       return NO_IC;
     if (print ? !*cc.cur_str : !cc.cur_i64)
-      Lex(cc);
+      Lex(state);
     return PrsFunCall(*callee, 0, print ? CS_PRINT : CS_PUT_CHARS);
   }
 
@@ -237,25 +240,25 @@ private:
 
   uint32_t Error(const char *message)
   {
-    cc.parse_error = message;
-    cc.expression_error = true;
+    state.parse_error = message;
+    state.expression_error = true;
     return NO_IC;
   }
 
   uint32_t Defined()
   {
     unsigned parens = 0;
-    while (Lex(cc) == '(')
+    while (Lex(state) == '(')
       ++parens;
     if (cc.token <= TK_EOF)
       return NO_IC;
     bool defined =
         cc.token == TK_IDENT && (cc.hash_entry || cc.local_var_entry);
-    Lex(cc);
+    Lex(state);
     while (parens--) {
       if (cc.token != ')')
         return NO_IC;
-      Lex(cc);
+      Lex(state);
     }
     return Add(
         {defined, NO_IC, NO_IC, IC_IMM_I64, RT_I64, false, false, false});
@@ -271,14 +274,14 @@ private:
   {
     // PrsUnaryModifier passes a cast's pointer record to PrsFunCall.
     // That record has no argument list. A declared pointer uses the base.
-    if (syntax == CS_INDIRECT && callee.cls.ptr_stars_cnt && Lex(cc) != ')')
+    if (syntax == CS_INDIRECT && callee.cls.ptr_stars_cnt && Lex(state) != ')')
       return Error("Missing ')' at ");
     if (callee.cls.flags & FF_INTERNAL) {
       if (syntax != CS_NORMAL || !callee.return_class || callee.arg_cnt > 2)
         return NO_IC;
-      bool paren = Lex(cc) == '(';
+      bool paren = Lex(state) == '(';
       if (paren)
-        Lex(cc);
+        Lex(state);
       uint32_t operands[]{NO_IC, NO_IC};
       auto opcode = static_cast<CICode>(
           reinterpret_cast<uintptr_t>(callee.exe_addr));
@@ -286,7 +289,7 @@ private:
       for (unsigned i = 0; i < callee.arg_cnt; ++i) {
         if (!member || !member->member_class || member->dim.next)
           return NO_IC;
-        if (i && (cc.token != ',' || Lex(cc) == TK_EOF))
+        if (i && (cc.token != ',' || Lex(state) == TK_EOF))
           return NO_IC;
         operands[i] = Expression(PREC_ASSIGN + 1, depth + 1);
         if (operands[i] == NO_IC || !TypeSize(coc.code[operands[i]].type))
@@ -312,7 +315,7 @@ private:
       if (paren) {
         if (cc.token != ')')
           return NO_IC;
-        Lex(cc);
+        Lex(state);
       }
       return Add({0, operands[0], operands[1], opcode,
                   ClassValueType(*callee.return_class), false, false, true,
@@ -327,10 +330,10 @@ private:
         callee.arg_cnt > UINT16_MAX / 8)
       return NO_IC;
     if (syntax == CS_NORMAL)
-      Lex(cc);
+      Lex(state);
     bool paren = cc.token == '(';
     if (paren)
-      Lex(cc);
+      Lex(state);
     uint32_t args = NO_IC;
     auto *member = callee.cls.member_lst_and_root;
     uint32_t last_arg = NO_IC;
@@ -345,7 +348,7 @@ private:
       if (i && paren && cc.token != ')') {
         if (cc.token != ',')
           return NO_IC;
-        Lex(cc);
+        Lex(state);
       }
       uint32_t arg;
       if ((member->flags & MLF_DFT_AVAILABLE) &&
@@ -388,7 +391,7 @@ private:
       if (paren || syntax == CS_PRINT) {
         while (cc.token != end) {
           if (slots || extra)
-            if (cc.token != ',' || Lex(cc) == end)
+            if (cc.token != ',' || Lex(state) == end)
               return NO_IC;
           auto arg = Expression(PREC_ASSIGN + 1, depth + 1);
           if (arg == NO_IC || !TypeSize(coc.code[arg].type) ||
@@ -406,7 +409,7 @@ private:
     if (paren) {
       if (cc.token != ')')
         return NO_IC;
-      Lex(cc);
+      Lex(state);
     }
     auto op = target == NO_IC ? IC_CALL : IC_CALL_INDIRECT;
     return Add({reinterpret_cast<uintptr_t>(&callee), args, slots, op,
@@ -511,11 +514,11 @@ private:
     auto *cls = node.cls;
     if (!cls || !cls->ptr_stars_cnt || !ClassComplete(*(cls - 1)))
       return NO_IC;
-    Lex(cc);
+    Lex(state);
     auto index = Expression(PREC_ASSIGN + 1, depth + 1);
     if (index == NO_IC || cc.token != ']' || !TypeSize(coc.code[index].type))
       return NO_IC;
-    Lex(cc);
+    Lex(state);
     if (coc.code[index].type == RT_F64)
       index = Add({0, index, NO_IC, IC_TO_I64, RT_I64, false, false, true});
     auto size = (cls - 1)->size * (node.dim ? node.dim->total_cnt : 1);
@@ -541,13 +544,13 @@ private:
     }
     if (!IsLValue(value))
       return NO_IC;
-    if (Lex(cc) != TK_IDENT)
+    if (Lex(state) != TK_IDENT)
       return Error("Invalid member at ");
     const auto node = coc.code[value];
     auto *member = MemberFind(cc.cur_str, node.cls);
     if (!member)
       return Error("Invalid member at ");
-    Lex(cc);
+    Lex(state);
     auto address = node.left;
     if (member->offset)
       address = Add({0, address, Int(member->offset), IC_ADD, RT_I64, false,
@@ -558,18 +561,18 @@ private:
 
   uint32_t Cast(uint32_t value, unsigned depth)
   {
-    Lex(cc);
+    Lex(state);
     auto *cls = PrsClass(cc);
     if (!cls)
       return NO_IC;
-    Lex(cc);
+    Lex(state);
     cls = PrsStars(cc, cls);
     if (!cls)
       return NO_IC;
     const CHashFun *fun_ptr = nullptr;
     if (cc.token == '(') {
       CPrsDeclarator decl;
-      if (!PrsType(cc, cls, decl, 0, CPrsDeclScope::Cast, depth))
+      if (!PrsType(state, cls, decl, 0, CPrsDeclScope::Cast, depth))
         return NO_IC;
       cls = decl.cls;
       fun_ptr = coc.TakeCastFun(decl);
@@ -579,12 +582,12 @@ private:
     CArrayDim *dim = nullptr;
     if (cc.token == '[') {
       dim = coc.ArrayDimNew();
-      if (!dim || !PrsArrayDims(cc, *dim, cls->size))
+      if (!dim || !PrsArrayDims(state, *dim, cls->size))
         return NO_IC;
     }
     if (cc.token != ')')
       return NO_IC;
-    Lex(cc);
+    Lex(state);
     const bool lvalue = IsLValue(value) && !coc.code[value].grouped;
     if (dim)
       return coc.LValue(lvalue ? coc.code[value].left : value, *cls, dim->next,
@@ -629,7 +632,7 @@ private:
         (cc.token == TK_PLUS_PLUS || cc.token == TK_MINUS_MINUS)) {
       paren.postfix = true;
       auto token = cc.token;
-      Lex(cc);
+      Lex(state);
       return IncDec(value, token == TK_PLUS_PLUS, false);
     }
     return value;
@@ -642,12 +645,12 @@ private:
     int64_t token = cc.token;
     if (token == TK_PLUS_PLUS || token == TK_MINUS_MINUS) {
       paren.prefix = true;
-      Lex(cc);
+      Lex(state);
       return IncDec(Term(depth + 1, expr, paren), token == TK_PLUS_PLUS, true);
     }
     if (token == '&' || token == '*') {
       paren.prefix = true;
-      Lex(cc);
+      Lex(state);
       if (token == '&' && cc.token == TK_IDENT && !cc.local_var_entry &&
           cc.hash_entry && (cc.hash_entry->type & HTT_FUN)) {
         auto *callee = reinterpret_cast<const CHashFun *>(cc.hash_entry);
@@ -655,7 +658,7 @@ private:
           if (!callee->exe_addr && callee != fun &&
               !(cc.flags & CCF_AOT_COMPILE))
             return NO_IC;
-          Lex(cc);
+          Lex(state);
           return Add({reinterpret_cast<uintptr_t>(callee), NO_IC, NO_IC,
                       IC_ADDR, RT_I64, false, false, true, NO_IC, nullptr,
                       nullptr, callee});
@@ -687,7 +690,7 @@ private:
       return address;
     }
     if (token == '(') {
-      Lex(cc);
+      Lex(state);
       bool macro = cc.lex_include_stk->flags & LFSF_DEFINE;
       CPrsPrec inner;
       uint32_t value = Expression(PREC_ASSIGN + 1, depth + 1, inner);
@@ -698,12 +701,12 @@ private:
       if (!macro)
         paren.prec = inner.max;
       coc.code[value].grouped = true;
-      Lex(cc);
+      Lex(state);
       return value;
     }
     if (token == '+' || token == '-' || token == '!' || token == '~') {
       paren.prefix = true;
-      Lex(cc);
+      Lex(state);
       uint32_t value = Term(depth + 1, expr, paren);
       if (value == NO_IC || token == '+')
         return value;
@@ -728,31 +731,31 @@ private:
     if ((token == '$' || token == TK_IDENT) &&
         (cc.flags & CCF_ASM_EXPRESSIONS)) {
       uint64_t value;
-      if (AsmExpressionValue(cc, value)) {
-        Lex(cc);
+      if (AsmExpressionValue(state, value)) {
+        Lex(state);
         return Int(value);
       }
     }
     if (token == '$' && (cc.flags & CCF_CLASS_DOL_OFFSET)) {
       auto offset = cc.class_dol_offset;
-      Lex(cc);
+      Lex(state);
       return Int(offset);
     }
     if (token == '$' && !(cc.flags & CCF_ASM_EXPRESSIONS)) {
       auto *byte = FindType("U8", cc.htc.hash_table_lst);
-      Lex(cc);
+      Lex(state);
       return byte ? Add({0, NO_IC, NO_IC, IC_RIP, RT_I64, false, false, true,
                          NO_IC, byte + 1}) : NO_IC;
     }
     if (token == TK_I64 || token == TK_CHAR_CONST || token == TK_INS_BIN_SIZE) {
       auto bits = static_cast<uint64_t>(cc.cur_i64);
       auto type = cc.cur_i64 < 0 ? RT_U64 : RT_I64;
-      Lex(cc);
+      Lex(state);
       return Add({bits, NO_IC, NO_IC, IC_IMM_I64, type, false, false, false});
     }
     if (token == TK_F64) {
       auto bits = cc.cur_f64;
-      Lex(cc);
+      Lex(state);
       return Add({bits, NO_IC, NO_IC, IC_IMM_F64, RT_F64, false, false, false});
     }
     if ((token == TK_STR || token == TK_INS_BIN) && strings) {
@@ -766,7 +769,7 @@ private:
         size = cc.cur_str_len;
         cc.cur_str = nullptr;
         cc.cur_str_len = 0;
-        Lex(cc);
+        Lex(state);
         return StringConst(data, size, byte + 1);
       }
       auto *text = LexExtStr(cc, size);
@@ -776,7 +779,7 @@ private:
       const auto *member = cc.local_var_entry;
       if (!(member->flags & MLF_STATIC) && !fun)
         return NO_IC;
-      Lex(cc);
+      Lex(state);
       return coc.LocalLValue(*member);
     }
     if (token == TK_IDENT && !cc.hash_entry && !(cc.flags & CCF_ASM_EXPRESSIONS))
@@ -789,12 +792,12 @@ private:
           return Defined();
         if (keyword == KW_SIZEOF || keyword == KW_OFFSET) {
           uint64_t result;
-          return PrsSizeOf(cc, keyword == KW_OFFSET, result) ? Int(result) : NO_IC;
+          return PrsSizeOf(state, keyword == KW_OFFSET, result) ? Int(result) : NO_IC;
         }
       }
       if (hash->type & HTT_CLASS) {
         uint64_t result;
-        return PrsOffsetOf(cc, result) ? Int(result) : NO_IC;
+        return PrsOffsetOf(state, result) ? Int(result) : NO_IC;
       }
       if (hash->type & HTT_EXPORT_SYS_SYM) {
         auto *sym = reinterpret_cast<const CHashExport *>(hash);
@@ -802,7 +805,7 @@ private:
           return NO_IC;
         bool reloc = cc.aot && (cc.flags & CCF_AOT_COMPILE) &&
                      !(hash->type & HTF_IMM);
-        Lex(cc);
+        Lex(state);
         return Add({reloc ? reinterpret_cast<uintptr_t>(sym) : sym->val,
                     NO_IC, NO_IC, reloc ? IC_ASM_ADDR : IC_IMM_I64,
                     RT_I64, false, false, reloc});
@@ -817,7 +820,7 @@ private:
             (var->data_addr ||
              (aot ? var->flags & (GVF_IMPORT | GVF_DATA_HEAP)
                   : var->flags & GVF_EXTERN))) {
-          Lex(cc);
+          Lex(state);
           auto address = Add({reinterpret_cast<uintptr_t>(var), NO_IC, NO_IC,
                               IC_GLBL_ADDR, RT_I64, false, false, true});
           return coc.LValue(address, *cls, var->dim.next,
@@ -856,7 +859,7 @@ private:
 
   uint32_t Binary(uint32_t left, CBinaryOp op, unsigned depth, CPrsPrec &expr)
   {
-    Lex(cc);
+    Lex(state);
     if (expr.warn_after_op) {
       ParenWarning(cc);
       expr.warn_after_op = false;
@@ -946,36 +949,38 @@ private:
     return left;
   }
 
+  CCmpState &state;
   CCmpCtrl &cc;
   CCodeCtrl &coc;
   const CHashFun *fun;
   bool strings;
 };
 
-uint32_t PrsExpression(CCmpCtrl &cc, CCodeCtrl &coc)
+uint32_t PrsExpression(CCmpState &state, CCodeCtrl &coc)
 {
-  CPrsStk ps(cc, coc, cc.htc.fun, true);
+  CPrsStk ps(state,coc,state.cc.htc.fun,true);
   return ps.Parse();
 }
 
-uint32_t PrsVarExpression(CCmpCtrl &cc, CCodeCtrl &coc)
+uint32_t PrsVarExpression(CCmpState &state, CCodeCtrl &coc)
 {
-  CPrsStk ps(cc, coc, nullptr, true);
+  CPrsStk ps(state, coc, nullptr, true);
   return ps.Parse();
 }
 
-uint32_t PrsPrint(CCmpCtrl &cc, CCodeCtrl &coc)
+uint32_t PrsPrint(CCmpState &state, CCodeCtrl &coc)
 {
-  CPrsStk ps(cc, coc, cc.htc.fun, true);
+  CPrsStk ps(state,coc,state.cc.htc.fun,true);
   return ps.PrsPrint();
 }
 
-static uint8_t *LexExpressionBin(CCmpCtrl &cc, CRawType &type, bool convert,
+static uint8_t *LexExpressionBin(CCmpState &state, CRawType &type, bool convert,
                                  bool statement = false, bool strings = false,
                                  CAOT *aot = nullptr, size_t *size = nullptr)
 {
+  auto &cc=state.cc;
   CCodeCtrl coc;
-  CPrsStk ps(cc, coc, nullptr, statement || strings);
+  CPrsStk ps(state, coc, nullptr, statement || strings);
   auto root = ps.Parse();
   if (root == NO_IC || coc.code[root].type == RT_AGGREGATE)
     return nullptr;
@@ -995,9 +1000,15 @@ static uint8_t *LexExpressionBin(CCmpCtrl &cc, CRawType &type, bool convert,
   return machine;
 }
 
-uint8_t *LexExpression2Bin(CCmpCtrl &cc, CRawType &type)
+static uint8_t *LexExpression2Bin(CCmpState &state,CRawType &type)
 {
-  return LexExpressionBin(cc, type, false);
+  return LexExpressionBin(state,type,false);
+}
+
+uint8_t *LexExpression2Bin(CCmpCtrl &cc,CRawType &type)
+{
+  CCmpState state{cc};
+  return LexExpression2Bin(state,type);
 }
 
 extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *_type)
@@ -1014,57 +1025,60 @@ extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **_machine_code)
   return (*_machine_code=LexExpression2BinCpp(cc,nullptr))!=nullptr;
 }
 
-uint8_t *LexStatementExpression2Bin(CCmpCtrl &cc, CRawType &type,
+uint8_t *LexStatementExpression2Bin(CCmpState &state, CRawType &type,
                                     CAOT *aot, size_t *size)
 {
-  return LexExpressionBin(cc, type, false, true, false, aot, size);
+  return LexExpressionBin(state, type, false, true, false, aot, size);
 }
 
-uint8_t *LexTypedExpression2Bin(CCmpCtrl &cc, CRawType type, bool strings)
+uint8_t *LexTypedExpression2Bin(CCmpState &state, CRawType type, bool strings)
 {
-  return LexExpressionBin(cc, type, true, false, strings);
+  return LexExpressionBin(state, type, true, false, strings);
 }
 
-bool LexExpression(CCmpCtrl &cc, uint64_t &result)
+bool LexExpression(CCmpState &state, uint64_t &result)
 {
   CRawType type;
-  auto *machine_code = LexExpression2Bin(cc, type);
+  auto *machine_code = LexExpression2Bin(state, type);
   if (!machine_code)
     return false;
-  auto okay = CmpCall(cc, machine_code, result);
+  auto okay = CmpCall(state, machine_code, result);
   Free(machine_code);
   return okay;
 }
 
-static uint64_t LexExpressionValue(CCmpCtrl &cc, CRawType &type)
+static uint64_t LexExpressionValue(CCmpState &state, CRawType &type)
 {
-  auto *code=LexExpression2Bin(cc, type);
+  auto *code=LexExpression2Bin(state, type);
   if (!code)
     return 0;
   uint64_t value;
-  bool okay=CmpCall(cc, code, value);
+  bool okay=CmpCall(state, code, value);
   Free(code);
   if (!okay)
-    RaiseHolyC(cc.jit_exception);
+    RaiseHolyC(state.jit_exception);
   return value;
 }
 
 extern "C" uint64_t LexExpressionCpp(CCmpCtrl &cc)
 {
   CRawType type=RT_I64;
-  return LexExpressionValue(cc,type);
+  CCmpState state{cc};
+  return LexExpressionValue(state,type);
 }
 
 extern "C" int64_t LexExpressionI64Cpp(CCmpCtrl &cc)
 {
   CRawType type=RT_I64;
-  auto value=LexExpressionValue(cc, type);
+  CCmpState state{cc};
+  auto value=LexExpressionValue(state, type);
   return type==RT_F64 ? F64ToI64(value, 0x0C00) : value;
 }
 
 extern "C" uint64_t LexExpressionF64Cpp(CCmpCtrl &cc)
 {
   CRawType type=RT_I64;
-  auto value=LexExpressionValue(cc, type);
+  CCmpState state{cc};
+  auto value=LexExpressionValue(state, type);
   return type==RT_F64 ? value : F64FromI64(value);
 }

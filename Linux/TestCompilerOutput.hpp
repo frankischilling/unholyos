@@ -261,6 +261,7 @@ constexpr CTextProbe hash_lookup_probes[]{
     {"hash-lookup", "/HashLookupProbe.HC", "/HashLookupProbe.BIN.Z", "Hash lookup ", "DONE",
      "Hash lookup FF DONE\n"}};
 
+constexpr std::string_view cmp_control_exceptions[]{"Compiler", "CProbe"};
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
@@ -278,6 +279,9 @@ constexpr CTextProbe processor_services_probes[]{
      "Memory report ", "DONE", "Memory report FF DONE\n"},
     {"prompt-compiler", "/PromptCompilerProbe.HC", "/PromptCompilerProbe.BIN.Z",
      "Prompt compiler ", "DONE", "Prompt compiler 7F DONE\n"},
+    {"cmp-control", "/CmpControlProbe.HC", "/CmpControlProbe.BIN.Z",
+     "Compiler control ", "DONE", "Compiler control FF DONE\n",
+     cmp_control_exceptions, true},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
      "Public calls ", "DONE", "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "/ProcessorServices.BIN.Z",
@@ -303,6 +307,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "Memory report FF DONE\n"},
     {"prompt-compiler", "/PromptCompilerProbe.HC", "",
      "Prompt compiler ", "DONE", "Prompt compiler 7F DONE\n"},
+    {"cmp-control", "/CmpControlProbe.HC", "",
+     "Compiler control ", "DONE", "Compiler control FF DONE\n", {}, true},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
      "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "", "Processor services ", "DONE",

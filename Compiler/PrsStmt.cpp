@@ -4,24 +4,25 @@
 extern "C" void PrintWarnCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                              const uintptr_t *frame);
 
-static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
+static bool PrsClassBody(CCmpState &state, CHashClass &owner, bool overlay,
                          unsigned depth)
 {
+  auto &cc=state.cc;
   if (depth == 127 || cc.token != '{')
     return false;
   auto origin = owner.size;
   cc.class_dol_offset = origin;
-  for (Lex(cc); cc.token != '}';) {
+  for (Lex(state); cc.token != '}';) {
     if (cc.token == ';') {
-      Lex(cc);
+      Lex(state);
       continue;
     }
     if (cc.token == '$') {
-      if (Lex(cc) != '=')
+      if (Lex(state) != '=')
         return false;
-      Lex(cc);
+      Lex(state);
       uint64_t value;
-      if (!LexExpression(cc, value) || cc.token != ';')
+      if (!LexExpression(state, value) || cc.token != ';')
         return false;
       auto offset = static_cast<int64_t>(value);
       if (offset < INT32_MIN || offset > INT32_MAX)
@@ -29,35 +30,35 @@ static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
       if (-offset > owner.neg_offset)
         owner.neg_offset = -offset;
       (overlay ? origin : owner.size) = cc.class_dol_offset = offset;
-      Lex(cc);
+      Lex(state);
       continue;
     }
     if (PrsKeyWord(cc) == KW_UNION) {
-      Lex(cc);
-      if (!PrsClassBody(cc, owner, true, depth + 1))
+      Lex(state);
+      if (!PrsClassBody(state, owner, true, depth + 1))
         return false;
       cc.class_dol_offset = overlay ? origin : owner.size;
-      Lex(cc);
+      Lex(state);
       continue;
     }
     auto *base = PrsClass(cc);
     if (!base)
       return false;
     do {
-      Lex(cc);
+      Lex(state);
       CPrsDeclarator decl;
-      if (!PrsType(cc, base, decl) || !decl.name)
+      if (!PrsType(state, base, decl) || !decl.name)
         return false;
       auto *cls = decl.cls;
       if ((cls->flags & CF_EXTERN) || cls->size < 0 ||
           (!cls->size && !IsVoid(ClassRawType(*cls))))
         return false;
       auto offset = overlay ? origin : owner.size;
-      auto *member = MemberAdd(owner, decl.name, *cls, offset, &cc);
+      auto *member = MemberAdd(owner, decl.name, *cls, offset, &state);
       if (!member)
         return false;
       decl.Bind(*member);
-      if (!PrsArrayDims(cc, member->dim, cls->size))
+      if (!PrsArrayDims(state, member->dim, cls->size))
         return false;
       member->size = cls->size * member->dim.total_cnt;
       if (offset > INT32_MAX - member->size)
@@ -66,21 +67,22 @@ static bool PrsClassBody(CCmpCtrl &cc, CHashClass &owner, bool overlay,
       if (end > owner.size)
         owner.size = end;
       cc.class_dol_offset = overlay ? origin : owner.size;
-      if (!PrsMemberMeta(cc, *member))
+      if (!PrsMemberMeta(state, *member))
         return false;
     } while (cc.token == ',');
     if (cc.token != ';')
       return false;
-    Lex(cc);
+    Lex(state);
   }
   return true;
 }
 
-CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
+CHashClass *PrsClassDef(CCmpState &state, bool overlay, bool forward,
                         uint32_t visibility, CHashClass *fwd)
 {
+  auto &cc=state.cc;
   auto *table = cc.htc.glbl_hash_table;
-  if (!table || Lex(cc) != TK_IDENT)
+  if (!table || Lex(state) != TK_IDENT)
     return nullptr;
   auto *cls = reinterpret_cast<CHashClass *>(
       HashSingleTableFind(cc.cur_str, table, HTT_CLASS));
@@ -102,27 +104,27 @@ CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
     cls->flags = CF_EXTERN;
     HashAdd(&cls->sym.hash, table);
   }
-  Lex(cc);
+  Lex(state);
   if (forward && cc.token == ';') {
     cls->fwd_class = fwd;
     return cls;
   }
   bool okay = !forward;
   if (okay && cc.token == ':') {
-    Lex(cc);
+    Lex(state);
     auto *base = PrsClass(cc);
     okay = base && ClassComplete(*base) &&
            (base->sym.hash.type & HTT_CLASS);
     if (okay) {
       cls->base_class = base;
       cls->size = base->size;
-      Lex(cc);
+      Lex(state);
     }
   }
   auto old_flag = cc.flags & CCF_CLASS_DOL_OFFSET;
   auto old_offset = cc.class_dol_offset;
   cc.flags |= CCF_CLASS_DOL_OFFSET;
-  okay = okay && PrsClassBody(cc, *cls, overlay, 0);
+  okay = okay && PrsClassBody(state, *cls, overlay, 0);
   cls->size += cls->neg_offset;
   okay = okay && cls->size > 0 && cls->size <= INT32_MAX;
   cc.flags = (cc.flags & ~CCF_CLASS_DOL_OFFSET) | old_flag;
@@ -142,7 +144,7 @@ CHashClass *PrsClassDef(CCmpCtrl &cc, bool overlay, bool forward,
   cls->flags &= ~CF_EXTERN;
   cls->sym.hash.type |= visibility;
   HashSrcFileSetCpp(&cc, &cls->sym, 0);
-  Lex(cc);
+  Lex(state);
   return cls;
 }
 
@@ -179,7 +181,7 @@ struct CSubSwitch
 class CPrsStmt
 {
 public:
-  CPrsStmt(CCmpCtrl &cc, CCodeCtrl &coc) : cc(cc), coc(coc)
+  CPrsStmt(CCmpState &state, CCodeCtrl &coc) : state(state), cc(state.cc), coc(coc)
   {
     if (cc.htc.fun)
       leave = coc.LabelNew();
@@ -210,65 +212,65 @@ public:
     case KW_CLASS:
     case KW_UNION:
       return cc.htc.fun &&
-             PrsClassDef(cc, keyword == KW_UNION, false, 0) && Consume(';');
+             PrsClassDef(state, keyword == KW_UNION, false, 0) && Consume(';');
     case KW_LOCK: {
-      Lex(cc);
+      Lex(state);
       ++coc.lock_cnt;
       bool okay = Statement(depth + 1, brk);
       --coc.lock_cnt;
       return okay;
     }
     case KW_ASM:
-      return cc.htc.fun && PrsAsmBlk(cc, cc.aot, &coc);
+      return cc.htc.fun && PrsAsmBlk(state, cc.aot, &coc);
     case KW_STATIC:
-      Lex(cc);
+      Lex(state);
       if (auto *cls = PrsClass(cc))
         return cc.htc.fun && PrsLocal(*cc.htc.fun, cls, true);
       return false;
     case KW_REG:
     case KW_NOREG: {
       int8_t reg = REG_UNDEF;
-      if (!cc.htc.fun || !PrsReg(cc, reg))
+      if (!cc.htc.fun || !PrsReg(state, reg))
         return false;
       if (auto *cls = PrsClass(cc))
         return PrsLocal(*cc.htc.fun, cls, false, reg);
       return false;
     }
     case KW_TRY:
-      Lex(cc);
+      Lex(state);
       return PrsTryBlk(depth);
     case KW_IF:
-      Lex(cc);
+      Lex(state);
       return PrsIf(depth, brk);
     case KW_FOR:
     case KW_WHILE:
     case KW_DO:
-      Lex(cc);
+      Lex(state);
       return PrsLoop(keyword, depth);
     case KW_SWITCH:
       return PrsSwitch(depth);
     case KW_BREAK:
       if (brk == NO_IC)
         return false;
-      Lex(cc);
+      Lex(state);
       coc.Append(IC_JMP, NO_IC, brk);
       return Consume(';');
     case KW_GOTO:
       return cc.htc.fun && PrsGoTo();
     case KW_NO_WARN:
-      Lex(cc);
+      Lex(state);
       return PrsNoWarn() && Consume(';');
     case KW_RETURN:
       if (leave == NO_IC || !PrsUntry(try_cnt))
         return false;
-      if (Lex(cc) == ';') {
+      if (Lex(state) == ';') {
         if (cc.htc.fun->return_class->size)
           LexWarn(cc, "Function should return val ");
         coc.Append(IC_RETURN_VAL, NO_IC, leave);
       } else {
         if (!cc.htc.fun->return_class->size)
           LexWarn(cc, "Function should NOT return val ");
-        auto value = PrsExpression(cc, coc);
+        auto value = PrsExpression(state, coc);
         if (value == NO_IC || coc.code[value].type == RT_AGGREGATE)
           return false;
         coc.Append(IC_RETURN_VAL, value, leave);
@@ -278,7 +280,7 @@ public:
     default:
       if (cc.htc.fun && cc.token == TK_IDENT && !cc.local_var_entry) {
         if (IsAsmStatement(cc))
-          return PrsAsmBlk(cc, cc.aot, &coc, true);
+          return PrsAsmBlk(state, cc.aot, &coc, true);
         if (!cc.hash_entry)
           return PrsGoToLabel();
       }
@@ -292,14 +294,14 @@ private:
     while (cc.token == TK_IDENT) {
       auto *member = cc.local_var_entry;
       if (!member) {
-        cc.parse_error = "Expecting local var at ";
+        state.parse_error = "Expecting local var at ";
         return false;
       }
       member->flags |= MLF_NO_UNUSED_WARN;
-      if (Lex(cc) == ',')
-        Lex(cc);
+      if (Lex(state) == ',')
+        Lex(state);
       else if (cc.token != ';') {
-        cc.parse_error = "Expecting ',' at ";
+        state.parse_error = "Expecting ',' at ";
         return false;
       }
     }
@@ -310,7 +312,7 @@ private:
   {
     if (cc.token != token)
       return false;
-    return Lex(cc) != TK_ERROR;
+    return Lex(state) != TK_ERROR;
   }
 
   bool Block(unsigned depth, uint32_t brk)
@@ -374,7 +376,7 @@ private:
       return false;
     coc.Append(IC_JMP, NO_IC, lb_done);
 
-    Lex(cc);
+    Lex(state);
     coc.Append(lb_catch);
     auto entry =
         coc.Add({0, NO_IC, NO_IC, IC_CATCH_ENTRY, RT_U0, false, false, false});
@@ -389,10 +391,10 @@ private:
 
   bool PrsGoTo()
   {
-    if (Lex(cc) != TK_IDENT)
+    if (Lex(state) != TK_IDENT)
       return false;
     auto *label = coc.GoToLabelFind(cc.cur_str, true);
-    if (!label || Lex(cc) != ';')
+    if (!label || Lex(state) != ';')
       return false;
     coc.Append(IC_JMP, NO_IC, label->ic);
     return Consume(';');
@@ -402,13 +404,13 @@ private:
   {
     auto *name = cc.cur_str;
     cc.cur_str = nullptr;
-    auto *label = Lex(cc) == ':' ? coc.GoToLabelFind(name, true) : nullptr;
+    auto *label = Lex(state) == ':' ? coc.GoToLabelFind(name, true) : nullptr;
     Free(const_cast<char *>(name));
     if (!label || label->defined) {
       if (cc.token != ':')
-        cc.parse_error = "Undefined identifier at ";
+        state.parse_error = "Undefined identifier at ";
       else if (label)
-        cc.parse_error = "Duplicate goto label at ";
+        state.parse_error = "Duplicate goto label at ";
       return false;
     }
     label->defined = true;
@@ -421,26 +423,26 @@ private:
   {
     bool first = true;
     do {
-      Lex(cc);
+      Lex(state);
       CPrsDeclarator decl;
       decl.reg = reg;
       reg = REG_UNDEF;
-      if (!PrsType(cc, base, decl, 0, CPrsDeclScope::Local) || !decl.name ||
+      if (!PrsType(state, base, decl, 0, CPrsDeclScope::Local) || !decl.name ||
           !ClassComplete(*decl.cls))
         return false;
       auto *cls = decl.cls;
-      auto *member = MemberAdd(fun.cls, decl.name, *cls, 0, &cc,
+      auto *member = MemberAdd(fun.cls, decl.name, *cls, 0, &state,
                                first && !is_static);
       if (!member)
         return false;
       first = false;
       decl.Bind(*member);
-      if (!PrsArrayDims(cc, member->dim, cls->size))
+      if (!PrsArrayDims(state, member->dim, cls->size))
         return false;
       if (is_static) {
         member->flags |= MLF_STATIC;
         member->reg = REG_NONE;
-        if (!PrsVarInit(cc, *cls, member->dim, member->static_data,
+        if (!PrsVarInit(state, *cls, member->dim, member->static_data,
                         CurrentTask()->code_heap))
           return false;
         member->size = cls->size * member->dim.total_cnt;
@@ -462,8 +464,8 @@ private:
         auto type = ClassRawType(*target->member_class);
         if (target->dim.next || !TypeSize(type))
           return false;
-        Lex(cc);
-        auto value = PrsExpression(cc, coc);
+        Lex(state);
+        auto value = PrsExpression(state, coc);
         if (value == NO_IC || !TypeSize(coc.code[value].type))
           return false;
         auto slot = coc.LocalLValue(*target);
@@ -479,7 +481,7 @@ private:
 
   bool Condition(int64_t end, CICode branch, uint32_t target)
   {
-    auto value = PrsExpression(cc, coc);
+    auto value = PrsExpression(state, coc);
     if (value == NO_IC || !TypeSize(coc.code[value].type) || !Consume(end))
       return false;
     return OptBranch(coc, value, branch, target);
@@ -498,7 +500,7 @@ private:
     auto done = coc.LabelNew();
     coc.Append(IC_JMP, NO_IC, done);
     coc.Append(otherwise);
-    Lex(cc);
+    Lex(state);
     if (!Statement(depth + 1, brk))
       return false;
     coc.Append(done);
@@ -512,7 +514,7 @@ private:
       coc.Append(start);
       if (!Statement(depth + 1, done) || PrsKeyWord(cc) != KW_WHILE)
         return false;
-      Lex(cc);
+      Lex(state);
       if (!Consume('(') || !Condition(')', IC_BR_NOT_ZERO, start) ||
           !Consume(';'))
         return false;
@@ -554,11 +556,11 @@ private:
 
   bool SwitchValue(int64_t &value)
   {
-    auto *machine = LexTypedExpression2Bin(cc, RT_I64);
+    auto *machine = LexTypedExpression2Bin(state, RT_I64);
     if (!machine)
       return false;
     uint64_t bits;
-    bool okay = CmpCall(cc, machine, bits);
+    bool okay = CmpCall(state, machine, bits);
     Free(machine);
     if (okay)
       value = static_cast<int64_t>(bits);
@@ -583,7 +585,7 @@ private:
     coc.Append(label);
     SubSwitchCalls(sub);
     coc.Append(fallthrough);
-    Lex(cc);
+    Lex(state);
 
     if (dft) {
       if (sw.has_default)
@@ -601,7 +603,7 @@ private:
       return false;
     hi = lo;
     if (cc.token == TK_ELLIPSIS) {
-      Lex(cc);
+      Lex(state);
       if (!SwitchValue(hi))
         return false;
     }
@@ -628,7 +630,7 @@ private:
 
   bool PrsSubSwitch(CSwitchParse &sw, unsigned depth, const CSubSwitch *parent)
   {
-    if (depth >= 127 || Lex(cc) != ':' || !Consume(':'))
+    if (depth >= 127 || Lex(state) != ':' || !Consume(':'))
       return false;
     CSubSwitch sub{parent, NO_IC, coc.LabelNew()};
     auto keyword = PrsKeyWord(cc);
@@ -670,7 +672,7 @@ private:
       auto keyword = PrsKeyWord(cc);
       if (keyword == KW_END || cc.token == '}') {
         if (keyword == KW_END) {
-          if (!sub || Lex(cc) != ':' || !Consume(':'))
+          if (!sub || Lex(state) != ':' || !Consume(':'))
             return false;
         } else if (sub || !Consume('}'))
           return false;
@@ -691,11 +693,11 @@ private:
 
   bool PrsSwitch(unsigned depth)
   {
-    auto open = Lex(cc);
+    auto open = Lex(state);
     if (open != '(' && open != '[')
       return false;
-    Lex(cc);
-    auto value = PrsExpression(cc, coc);
+    Lex(state);
+    auto value = PrsExpression(state, coc);
     if (value == NO_IC || !TypeSize(coc.code[value].type) ||
         !Consume(open == '(' ? ')' : ']') || !Consume('{'))
       return false;
@@ -742,17 +744,18 @@ private:
   {
     do {
       auto value = cc.token == TK_STR || cc.token == TK_CHAR_CONST
-                       ? PrsPrint(cc, coc)
-                       : PrsExpression(cc, coc);
+                       ? PrsPrint(state, coc)
+                       : PrsExpression(state, coc);
       if (value == NO_IC)
         return false;
       coc.Append(IC_END_EXP, value);
     } while (cc.token == ',' && Consume(','));
     if (end == ';' && cc.token != ';')
-      cc.parse_error = "Missing ';' at";
+      state.parse_error = "Missing ';' at";
     return Consume(end);
   }
 
+  CCmpState &state;
   CCmpCtrl &cc;
   CCodeCtrl &coc;
   uint32_t leave = NO_IC;
@@ -812,9 +815,10 @@ static const CHashExport *PrsExternSym(const char *name, CHashTable *table)
              : nullptr;
 }
 
-static bool PrsFunDecl(CCmpCtrl &cc, CHashFun &fun, const CPrsDecl &decl,
+static bool PrsFunDecl(CCmpState &state, CHashFun &fun, const CPrsDecl &decl,
                        CAOT *aot)
 {
+  auto &cc=state.cc;
   auto &sym = fun.cls.sym;
   auto *table = cc.htc.glbl_hash_table;
   if (decl.mode == KW__INTERN) {
@@ -940,10 +944,11 @@ static void PrsWarnUnused(const CCmpCtrl &cc, const CHashFun &fun)
   }
 }
 
-static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
+static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
                    uint32_t visibility, uint16_t flags, CAOT *aot,
                    const CPrsDecl &decl)
 {
+  auto &cc=state.cc;
   auto *fun = PrsFunNew();
   if (!fun) {
     Free(name);
@@ -957,14 +962,14 @@ static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
   HashSrcFileSetCpp(&cc, &symbol, 0);
   const auto *fun_lex_file = cc.lex_include_stk;
   const auto min_line = fun_lex_file->line_num;
-  if (!PrsFunArgs(cc, *fun)) {
+  if (!PrsFunArgs(state, *fun)) {
     HashDel(&symbol.hash);
     return false;
   }
   if (fun->arg_cnt && 8 * fun->arg_cnt <= INT16_MAX &&
       !(fun->cls.flags & FF_DOT_DOT_DOT))
     fun->cls.flags |= FF_RET1;
-  if (decl.mode < 0 && Lex(cc) != '{') {
+  if (decl.mode < 0 && Lex(state) != '{') {
     HashDel(&symbol.hash);
     return false;
   }
@@ -978,9 +983,9 @@ static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
       PrsFunHeader(cc, *fun, *header);
   }
   if (decl.mode >= 0) {
-    if (PrsFunDecl(cc, *fun, decl, aot)) {
-      if (Lex(cc) == ';')
-        Lex(cc);
+    if (PrsFunDecl(state, *fun, decl, aot)) {
+      if (Lex(state) == ';')
+        Lex(state);
       return true;
     }
     HashDel(&symbol.hash);
@@ -991,7 +996,7 @@ static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
   cc.htc.local_var_lst = cc.htc.fun = fun;
   CCodeCtrl coc;
   coc.cmp = &cc;
-  CPrsStmt ps(cc, coc);
+  CPrsStmt ps(state, coc);
   uint8_t *machine = nullptr;
   size_t size;
   if (ps.Body()) {
@@ -1032,14 +1037,15 @@ static bool PrsFun(CCmpCtrl &cc, CHashClass &type, char *name,
     SysSymImportsResolveCpp(name, 0);
     CurrentTask()->last_fun = fun;
   }
-  Lex(cc);
+  Lex(state);
   PrsWarnUnused(cc, *fun);
   return true;
 }
 
-static bool PrsGlobalDecl(CCmpCtrl &cc, CHashGlblVar &var, const CPrsDecl &decl,
+static bool PrsGlobalDecl(CCmpState &state, CHashGlblVar &var, const CPrsDecl &decl,
                           CAOT *aot)
 {
+  auto &cc=state.cc;
   if (decl.mode == KW__INTERN)
     return false;
   auto &sym = var.sym;
@@ -1081,14 +1087,15 @@ static bool PrsGlobalDecl(CCmpCtrl &cc, CHashGlblVar &var, const CPrsDecl &decl,
   return true;
 }
 
-static bool PrsAOTHeapGlbl(CCmpCtrl &cc, CAOT &aot, CHashGlblVar &var)
+static bool PrsAOTHeapGlbl(CCmpState &state, CAOT &aot, CHashGlblVar &var)
 {
+  auto &cc=state.cc;
   if (cc.token == '=') {
-    cc.parse_error = "Can't init glbl var on data heap in AOT module ";
+    state.parse_error = "Can't init glbl var on data heap in AOT module ";
     return false;
   }
   if (HashSingleTableFind(var.sym.hash.str, cc.htc.glbl_hash_table, HTT_GLBL_VAR)) {
-    cc.parse_error = "Feature not implemented ";
+    state.parse_error = "Feature not implemented ";
     return false;
   }
   auto *heap = CurrentTask()->data_heap;
@@ -1105,9 +1112,10 @@ static bool PrsAOTHeapGlbl(CCmpCtrl &cc, CAOT &aot, CHashGlblVar &var)
   return true;
 }
 
-static bool PrsGlobal(CCmpCtrl &cc, CPrsDeclarator &parsed, uint32_t visibility,
+static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibility,
                       CAOT *aot, const CPrsDecl &decl)
 {
+  auto &cc=state.cc;
   auto &type = *parsed.cls;
   auto *heap = CurrentTask()->data_heap;
   auto *var =
@@ -1123,7 +1131,7 @@ static bool PrsGlobal(CCmpCtrl &cc, CPrsDeclarator &parsed, uint32_t visibility,
     var->flags |= GVF_FUN;
   var->sym.hash.type = HTT_GLBL_VAR | visibility;
   var->var_class = &type;
-  if (!PrsArrayDims(cc, var->dim, type.size)) {
+  if (!PrsArrayDims(state, var->dim, type.size)) {
     HashDel(&var->sym.hash);
     return false;
   }
@@ -1131,10 +1139,10 @@ static bool PrsGlobal(CCmpCtrl &cc, CPrsDeclarator &parsed, uint32_t visibility,
                             (cc.opts & (1ULL << OPTf_GLBLS_ON_DATA_HEAP));
   const bool aot_heap = aot && on_data_heap;
   const bool okay = decl.mode >= 0
-      ? PrsGlobalDecl(cc, *var, decl, aot)
-      : aot_heap || PrsVarInit(cc, type, var->dim, var->data_addr, heap, var);
+      ? PrsGlobalDecl(state, *var, decl, aot)
+      : aot_heap || PrsVarInit(state, type, var->dim, var->data_addr, heap, var);
   var->size = type.size * var->dim.total_cnt;
-  if (!okay || (aot_heap && !PrsAOTHeapGlbl(cc, *aot, *var)) ||
+  if (!okay || (aot_heap && !PrsAOTHeapGlbl(state, *aot, *var)) ||
       (cc.token != ',' && cc.token != ';')) {
     HashDel(&var->sym.hash);
     return false;
@@ -1143,13 +1151,13 @@ static bool PrsGlobal(CCmpCtrl &cc, CPrsDeclarator &parsed, uint32_t visibility,
     var->flags |= GVF_DATA_HEAP;
   if (var->dim.next)
     var->flags |= GVF_ARRAY;
-  if (const auto *alias = cc.glbl_alias;
+  if (const auto *alias = state.glbl_alias;
       alias && !aot && decl.mode < 0 &&
       !StrCmpCpp(reinterpret_cast<const uint8_t *>(name),
                  reinterpret_cast<const uint8_t *>(alias->name))) {
     if (!alias->data || var->flags || var->size != alias->size ||
         !(var->sym.import_name = StrNew(name, heap))) {
-      cc.parse_error = "Invalid bootstrap global alias ";
+      state.parse_error = "Invalid bootstrap global alias ";
       HashDel(&var->sym.hash);
       return false;
     }
@@ -1185,8 +1193,9 @@ static bool PrsGlobal(CCmpCtrl &cc, CPrsDeclarator &parsed, uint32_t visibility,
   return true;
 }
 
-bool PrsStreamBlk(CCmpCtrl &cc)
+bool PrsStreamBlk(CCmpState &state)
 {
+  auto &cc=state.cc;
   auto *task = CurrentTask();
   auto *table = task->hash_table;
   if (!table)
@@ -1203,9 +1212,9 @@ bool PrsStreamBlk(CCmpCtrl &cc)
   constexpr auto mode = CCF_ASM_EXPRESSIONS | CCF_AOT_COMPILE | CCF_EXE_BLK |
                         CCF_HAS_MISC_DATA | CCF_KEEP_NEW_LINES;
   cc.flags = (cc.flags & ~mode) | CCF_EXE_BLK;
-  Lex(cc); // Skip '{'.
+  Lex(state); // Skip '{'.
   uint64_t ignored;
-  bool okay = ExeCmdLine(cc, ignored) && cc.token == '}' && !stream.error;
+  bool okay = ExeCmdLine(state, ignored) && cc.token == '}' && !stream.error;
   cc.flags = (cc.flags & ~mode) | (saved.old_flags & mode);
   cc.htc = saved;
   cc.htc.old_flags = old_flags;
@@ -1217,14 +1226,15 @@ bool PrsStreamBlk(CCmpCtrl &cc)
   return okay;
 }
 
-static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
+static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type)
 {
+  auto &cc=state.cc;
   auto *aot = cc.flags & CCF_AOT_COMPILE ? cc.aot : nullptr;
   size_t size;
   cc.flags &= ~CCF_HAS_MISC_DATA;
   machine = nullptr;
   if (cc.token == ';') {
-    Lex(cc);
+    Lex(state);
     return true;
   }
   uint32_t visibility = 0;
@@ -1241,37 +1251,37 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
       flags |= keyword == KW_ARGPOP ? FF_ARGPOP : FF_NOARGPOP;
     else
       break;
-    Lex(cc);
+    Lex(state);
   }
   CPrsDecl decl;
   auto keyword = PrsKeyWord(cc);
   if (keyword == KW_ASM)
-    return !visibility && !flags && PrsAsmBlk(cc, aot);
+    return !visibility && !flags && PrsAsmBlk(state, aot);
   if (keyword == KW__INTERN) {
     decl.mode = keyword;
-    Lex(cc);
-    auto *machine_code = LexTypedExpression2Bin(cc, RT_I64);
+    Lex(state);
+    auto *machine_code = LexTypedExpression2Bin(state, RT_I64);
     if (!machine_code)
       return false;
-    bool okay = CmpCall(cc, machine_code, decl.internal_op);
+    bool okay = CmpCall(state, machine_code, decl.internal_op);
     Free(machine_code);
     if (!okay || PrsInternalArgCount(decl.internal_op) < 0)
       return false;
   } else if (keyword == KW_EXTERN || keyword == KW_IMPORT || keyword == KW__IMPORT ||
       keyword == KW__EXTERN) {
     decl.mode = keyword;
-    Lex(cc);
+    Lex(state);
     if (keyword == KW__IMPORT || keyword == KW__EXTERN) {
       if (cc.token != TK_IDENT)
         return false;
       decl.alias = const_cast<char *>(cc.cur_str);
       cc.cur_str = nullptr;
-      Lex(cc);
+      Lex(state);
     }
   }
   auto *base = PrsClass(cc);
   if (base)
-    Lex(cc);
+    Lex(state);
   const bool forward = decl.mode == KW_EXTERN;
   if (cc.opts & (1ULL << OPTf_EXTERNS_TO_IMPORTS)) {
     if (decl.mode == KW__EXTERN)
@@ -1283,13 +1293,13 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
   const bool class_decl = !base && (decl.mode < 0 || forward) &&
                           (keyword == KW_CLASS || keyword == KW_UNION);
   if (class_decl) {
-    base = PrsClassDef(cc, keyword == KW_UNION, forward, visibility);
+    base = PrsClassDef(state, keyword == KW_UNION, forward, visibility);
     if (!base)
       return false;
     if (forward) {
       if (cc.token != ';')
         return false;
-      Lex(cc);
+      Lex(state);
       return true;
     }
   } else if (!base && decl.mode >= 0)
@@ -1300,44 +1310,44 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
     for (bool first = true;; first = false) {
       auto *previous = base;
       CPrsDeclarator parsed;
-      if (!PrsType(cc, base, parsed, flags, CPrsDeclScope::Global, 0, visibility,
+      if (!PrsType(state, base, parsed, flags, CPrsDeclScope::Global, 0, visibility,
                    first && forward))
         return false;
       if (!parsed.name) {
         if (!first || (!class_decl && base == previous))
           return false;
         if (cc.token == ';')
-          Lex(cc);
+          Lex(state);
         return true;
       }
       if (base != previous)
         decl.mode = -1;
       if (decl.Import() && !aot) {
-        cc.parse_error = "import not needed at ";
+        state.parse_error = "import not needed at ";
         return false;
       }
       if (!parsed.fun_ptr && first && cc.token == '(')
-        return PrsFun(cc, *parsed.cls, parsed.TakeName(), visibility, flags,
+        return PrsFun(state, *parsed.cls, parsed.TakeName(), visibility, flags,
                       aot, decl);
       if ((!parsed.fun_ptr && flags) || cc.token == '(')
         return false;
-      if (!PrsGlobal(cc, parsed, visibility, aot, decl))
+      if (!PrsGlobal(state, parsed, visibility, aot, decl))
         return false;
       if (cc.token == ';') {
-        Lex(cc);
+        Lex(state);
         return true;
       }
-      Lex(cc);
+      Lex(state);
     }
   }
   if (visibility || flags)
     return false;
   if (cc.token == TK_IDENT && !cc.hash_entry && !cc.local_var_entry) {
-    if (Lex(cc) == ':') {
-      Lex(cc);
-      cc.parse_error = "No global labels at ";
+    if (Lex(state) == ':') {
+      Lex(state);
+      state.parse_error = "No global labels at ";
     } else
-      cc.parse_error = "Undefined identifier at ";
+      state.parse_error = "Undefined identifier at ";
     return false;
   }
   bool print = cc.token == TK_STR || cc.token == TK_CHAR_CONST;
@@ -1346,7 +1356,7 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
       keyword == KW_DO || keyword == KW_TRY || keyword == KW_SWITCH ||
       keyword == KW_LOCK) {
     CCodeCtrl coc;
-    CPrsStmt ps(cc, coc);
+    CPrsStmt ps(state, coc);
     if (!ps.Statement(0, NO_IC))
       return false;
     type = print ? RT_U0 : RT_I64;
@@ -1356,16 +1366,16 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
     if (!machine)
       return false;
   } else {
-    machine = LexStatementExpression2Bin(cc, type, aot, &size);
+    machine = LexStatementExpression2Bin(state, type, aot, &size);
     if (!machine)
       return false;
     if (cc.token != ';') {
       Free(machine);
       machine = nullptr;
-      cc.parse_error = "Missing ';' at";
+      state.parse_error = "Missing ';' at";
       return false;
     }
-    Lex(cc);
+    Lex(state);
   }
   if (!aot)
     return true;
@@ -1375,18 +1385,19 @@ static bool PrsTopLevel(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
   return okay;
 }
 
-bool LexStmt2Bin(CCmpCtrl &cc, uint8_t *&machine, CRawType &type)
+bool LexStmt2Bin(CCmpState &state, uint8_t *&machine, CRawType &type)
 {
-  if (PrsTopLevel(cc, machine, type))
+  auto &cc=state.cc;
+  if (PrsTopLevel(state, machine, type))
     return true;
-  if (!cc.jit_exception && !cc.parse_error_count) {
+  if (!state.jit_exception && !cc.error_cnt) {
     constexpr char parse_failure[] = "Compiler Parse Error at ";
-    LexExceptReport(cc, cc.parse_error ? cc.parse_error : parse_failure);
-    cc.parse_error_count = 1;
+    LexExceptReport(cc, state.parse_error ? state.parse_error : parse_failure);
+    cc.error_cnt = 1;
     // PrsExpression reports again when its operator stack did not unwind.
-    if (cc.expression_error) {
+    if (state.expression_error) {
       LexExceptReport(cc, parse_failure);
-      cc.parse_error_count++;
+      cc.error_cnt++;
     }
   }
   return false;

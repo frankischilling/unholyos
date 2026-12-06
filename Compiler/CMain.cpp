@@ -122,18 +122,19 @@ void AOTRelResolve(CAOT &aot, const void *before, const void *after)
 static bool CmpJoin(CCmpCtrl &cc, CAOT &aot)
 {
   auto &task = *CurrentTask();
+  CCmpState state{cc};
   cc.aot = &aot;
   QueIns(cc, *task.last_cc);
-  Lex(cc);
+  Lex(state);
   bool okay = true;
   while (okay && cc.token != TK_EOF) {
     uint8_t *machine;
     CRawType type;
-    okay = LexStmt2Bin(cc, machine, type) && !cc.jit_exception;
+    okay = LexStmt2Bin(state, machine, type) && !state.jit_exception;
   }
   if (okay)
     okay = AOTGlblsResolve(cc, aot);
-  else if (cc.parse_error_count)
+  else if (cc.error_cnt)
     LexPutPos(cc);
   aot.warning_cnt = cc.warning_cnt;
   QueRem(cc);
@@ -312,7 +313,7 @@ extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
                     : nullptr) {
     if (CmpJoin(*cc, aot))
       bfh = AOTBinMake(aot);
-    error = cc->parse_error_count;
+    error = cc->error_cnt;
     CmpCtrlDelCpp(cc);
   }
   if (!error &&
@@ -328,6 +329,18 @@ extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
   Free(out);
   Free(path);
   return error;
+}
+
+extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
+                              bool lex_first)
+{
+  CCmpState state{cc};
+  if (lex_first)
+    Lex(state);
+  const bool okay=ExeCmdLine(state,result);
+  if (exception)
+    *exception=state.jit_exception;
+  return okay;
 }
 
 CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
@@ -352,8 +365,9 @@ CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
   if (!cc)
     return {};
   auto *head = reinterpret_cast<CCmpCtrl *>(&task->next_cc);
-  cc->retained_code = retained_code;
-  cc->glbl_alias = glbl_alias;
+  CCmpState state{*cc};
+  state.retained_code=retained_code;
+  state.glbl_alias=glbl_alias;
   if (task->last_cc != head) {
     cc->opts = task->last_cc->opts;
     if (htc) {
@@ -363,12 +377,12 @@ CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
     }
   }
   QueIns(*cc, *task->last_cc);
-  Lex(*cc);
+  Lex(state);
   uint64_t value;
-  bool okay = ExeCmdLine(*cc, value);
+  bool okay=ExeCmdLine(state,value);
   QueRem(*cc);
-  const CExeResult result{okay ? value : 0,cc->jit_exception,okay,
-                          cc->parse_error_count!=0};
+  const CExeResult result{okay ? value : 0,state.jit_exception,okay,
+                          cc->error_cnt!=0};
   CmpCtrlDelCpp(cc);
   return result;
 }

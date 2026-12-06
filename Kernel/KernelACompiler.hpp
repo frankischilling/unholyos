@@ -75,9 +75,24 @@ struct CExeGlblAlias
   int64_t size;
 };
 
-// The prefix through opts is shared with HolyC code. Reserve the remainder of
-// KernelA.HH's CCmpCtrl before storing native compiler state.
-constexpr size_t HOLYC_CMP_CTRL_SIZE = 472;
+struct CIntermediateCode;
+struct CCodeMisc;
+class CPrsStk;
+struct CAOTCtrl;
+
+struct CIntermediateCodeBase
+{
+  CIntermediateCode *next,*last;
+  uint16_t ic_code,ic_precedence;
+  int16_t ic_cnt,ic_last_start;
+};
+
+struct CCodeCtrlABI
+{
+  CCodeCtrlABI *coc_next;
+  CCodeMisc *coc_next_misc,*coc_last_misc;
+  CIntermediateCodeBase coc_head;
+};
 struct CCmpCtrl
 {
   CCmpCtrl *next, *last;
@@ -100,16 +115,27 @@ struct CCmpCtrl
   CLexFile *lex_include_stk, *lex_prs_stk, *fun_lex_file;
   CStreamBlk *next_stream_blk, *last_stream_blk;
   CAOT *aot;
-  int64_t pass, opts;
-  uint8_t holy_c_tail[136];
-  int64_t pmt_line;
-  int64_t jit_exception;
-  const char *parse_error;
-  unsigned parse_error_count, warning_cnt;
-  bool expression_error;
-  CExeCode **retained_code;
-  const CExeGlblAlias *glbl_alias;
-  CAsm *asm_blk;
+  int64_t pass,opts,pass_trace,saved_pass_trace,error_cnt,warning_cnt;
+  int64_t cur_ic_float_op_num,last_ic_float_op_num;
+  CIntermediateCode *last_float_op_ic;
+  bool last_dont_pushable,last_dont_popable,last_float_op_pos,dont_push_float;
+  uint8_t pad[4];
+  CCodeCtrlABI coc;
+  CPrsStk *ps;
+  CAOTCtrl *aotc;
+  int64_t aot_depth,pmt_line;
+};
+
+// State used by the native parser and code emitter for one operation.
+struct CCmpState
+{
+  CCmpCtrl &cc;
+  int64_t jit_exception=0;
+  const char *parse_error=nullptr;
+  bool expression_error=false;
+  CExeCode **retained_code=nullptr;
+  const CExeGlblAlias *glbl_alias=nullptr;
+  CAsm *asm_blk=nullptr;
 };
 
 static_assert(sizeof(CLexFile) == 80 && offsetof(CLexFile, next) == 0 &&
@@ -124,6 +150,13 @@ static_assert(offsetof(CCmpCtrl, cur_help_idx) == 88 &&
               offsetof(CCmpCtrl, lex_include_stk) == 264 &&
               offsetof(CCmpCtrl, lex_prs_stk) == 272 &&
               offsetof(CCmpCtrl, opts) == 320 &&
-              offsetof(CCmpCtrl, holy_c_tail) == 328 &&
+              offsetof(CCmpCtrl, pass_trace) == 328 &&
+              offsetof(CCmpCtrl, error_cnt) == 344 &&
+              offsetof(CCmpCtrl, warning_cnt) == 352 &&
+              offsetof(CCmpCtrl, coc) == 392 &&
+              offsetof(CCmpCtrl, ps) == 440 &&
+              offsetof(CCmpCtrl, aotc) == 448 &&
               offsetof(CCmpCtrl, pmt_line) == 464 &&
-              offsetof(CCmpCtrl, jit_exception) == HOLYC_CMP_CTRL_SIZE);
+              sizeof(CCmpCtrl) == 472);
+static_assert(sizeof(CIntermediateCodeBase) == 24 &&
+              sizeof(CCodeCtrlABI) == 48);

@@ -62,8 +62,8 @@ struct CAsmTableIns
 class CAsm
 {
 public:
-  CAsm(CCmpCtrl &cc, CAOT *aot, CCodeCtrl *coc = nullptr)
-      : cc(cc), aot(aot), coc(coc), hc(CurrentTask()->data_heap),
+  CAsm(CCmpState &state,CAOT *aot,CCodeCtrl *coc=nullptr)
+      : state(state),cc(state.cc),aot(aot),coc(coc),hc(CurrentTask()->data_heap),
         root(coc && coc->asm_first ? coc->asm_first : this),
         origin(aot && !coc ? aot->size : 0)
   {
@@ -97,24 +97,24 @@ public:
   bool Parse(bool bare)
   {
     if (!bare)
-      Lex(cc); // Skip '{'.
+      Lex(state); // Skip '{'.
     while (!failed && cc.token > TK_EOF && cc.token != '}') {
       if (cc.token == '\n') {
-        Lex(cc);
+        Lex(state);
         continue;
       }
       if (bare && !IsAsmStatement(cc))
         break;
       AsmLineLst(cc, listing, origin + size);
       if (cc.token == ';') {
-        Lex(cc);
+        Lex(state);
         continue;
       }
       if (cc.token != TK_IDENT)
         return false;
       auto *name = const_cast<char *>(cc.cur_str);
       cc.cur_str = nullptr;
-      Lex(cc);
+      Lex(state);
       bool okay = cc.token == ':' || cc.token == TK_DBL_COLON ? Label(name)
                                                               : Statement(name);
       Free(name);
@@ -229,10 +229,10 @@ public:
     bool keep = false;
     for (auto *s = symbols; s; s = s->next)
       keep |= s->block && !s->scope;
-    const bool owned = size && keep && cc.retained_code;
+    const bool owned = size && keep && state.retained_code;
     auto *image = size ? MAlloc(size, CurrentTask()->code_heap) : buf;
     if ((size && !image) || !Emit(image, 0) ||
-        (owned && !ExeCodeRetain(cc.retained_code, image, hc))) {
+        (owned && !ExeCodeRetain(state.retained_code, image, hc))) {
       if (size)
         Free(image);
       return false;
@@ -247,12 +247,12 @@ private:
   void SkipNewLines()
   {
     while (cc.token == '\n')
-      Lex(cc);
+      Lex(state);
   }
 
   bool Eat(int64_t t)
   {
-    return cc.token == t && Lex(cc) != TK_ERROR;
+    return cc.token == t && Lex(state) != TK_ERROR;
   }
 
   unsigned SymbolScope(const char *name) const
@@ -383,7 +383,7 @@ private:
     auto *machine = root != NO_IC ? COCCompile(coc, root, RT_F64) : nullptr;
     if (!machine)
       return false;
-    bool okay = CmpCall(cc, machine, n.addend);
+    bool okay = CmpCall(state, machine, n.addend);
     Free(machine);
     n.type = RT_F64;
     return okay;
@@ -423,7 +423,7 @@ private:
       return false;
     if (cc.token == '+' || cc.token == '-' || cc.token == '~') {
       auto op = cc.token;
-      Lex(cc);
+      Lex(state);
       SkipNewLines();
       if (!Expression(n, 7, depth + 1))
         return false;
@@ -441,7 +441,7 @@ private:
         n.minus = s;
       }
     } else if (cc.token == '&') {
-      if (Lex(cc) != TK_IDENT)
+      if (Lex(state) != TK_IDENT)
         return false;
       CHashClass *cls = nullptr;
       if (auto *member = cc.local_var_entry) {
@@ -458,12 +458,12 @@ private:
         if (var)
           cls = var->var_class;
       }
-      Lex(cc);
+      Lex(state);
       uint64_t count = 1;
-      if (cc.token == '.' && (!cls || !PrsMemberPath(cc, cls, n.addend, count)))
+      if (cc.token == '.' && (!cls || !PrsMemberPath(state, cls, n.addend, count)))
         return false;
     } else if (cc.token == '(') {
-      Lex(cc);
+      Lex(state);
       if (!Expression(n, 1, depth + 1) || !Eat(')'))
         return false;
     } else if (cc.token == '$') {
@@ -478,45 +478,45 @@ private:
         rip = site;
       }
       n.plus = rip;
-      Lex(cc);
+      Lex(state);
     } else if (cc.token == TK_I64 || cc.token == TK_CHAR_CONST) {
       n.addend = cc.cur_i64;
       n.type = cc.cur_i64 < 0 ? RT_U64 : RT_I64;
-      Lex(cc);
+      Lex(state);
     } else if (cc.token == TK_F64) {
       n.addend = cc.cur_f64;
       n.type = RT_F64;
-      Lex(cc);
+      Lex(state);
     } else if (cc.token == TK_IDENT) {
       if (cc.local_var_entry)
         return false;
       auto *entry = cc.hash_entry;
       if (entry && (entry->type & HTT_CLASS)) {
-        if (!PrsOffsetOf(cc, n.addend))
+        if (!PrsOffsetOf(state, n.addend))
           return false;
       } else if (entry && (entry->type & HTT_KEYWORD)) {
         auto kw = reinterpret_cast<const CHashGeneric *>(entry)->user_data0;
         if ((kw != KW_SIZEOF && kw != KW_OFFSET) ||
-            !PrsSizeOf(cc, kw == KW_OFFSET, n.addend))
+            !PrsSizeOf(state, kw == KW_OFFSET, n.addend))
           return false;
       } else if (entry && (entry->type & HTT_GLBL_VAR) && !aot) {
-        return LexExpression(cc, n.addend);
+        return LexExpression(state, n.addend);
       } else if (entry && (entry->type & HTT_EXPORT_SYS_SYM) &&
                  (entry->type & HTF_IMM) &&
                  !(entry->type & (HTF_IMPORT | HTF_UNRESOLVED))) {
         n.addend = reinterpret_cast<const CHashExport *>(entry)->val;
         n.c_address = true;
-        Lex(cc);
+        Lex(state);
       } else {
         if (!(n.plus = Symbol(cc.cur_str)))
           return false;
-        Lex(cc);
+        Lex(state);
       }
     } else
       return false;
     for (unsigned p; (p = Precedence(cc.token)) >= prec;) {
       auto op = cc.token;
-      Lex(cc);
+      Lex(state);
       SkipNewLines();
       CAsmNum rhs;
       if (!Expression(rhs, p + 1, depth + 1) || !Apply(n, rhs, op))
@@ -549,7 +549,7 @@ private:
         arg.reg &= 7;
       }
     }
-    Lex(cc);
+    Lex(state);
     return true;
   }
 
@@ -591,13 +591,13 @@ private:
   bool PrsAsmAddress(CAsmArg &arg)
   {
     arg.mem = true;
-    Lex(cc); // Skip '['.
+    Lex(state); // Skip '['.
     if (cc.token == ']')
       return false;
     for (bool first = true;; first = false) {
       bool negate = cc.token == '-';
       if (cc.token == '+' || negate)
-        Lex(cc);
+        Lex(state);
       else if (!first)
         return false;
       CAsmArg reg;
@@ -605,13 +605,13 @@ private:
         bool scaled = cc.token == '*';
         unsigned scale = 0;
         if (scaled) {
-          if (Lex(cc) != TK_I64)
+          if (Lex(state) != TK_I64)
             return false;
           uint64_t value = cc.cur_i64;
           if (value != 1 && value != 2 && value != 4 && value != 8)
             return false;
           scale = __builtin_ctzll(value);
-          Lex(cc);
+          Lex(state);
         }
         if (negate || !AddAddrReg(arg, reg, scaled, scale))
           return false;
@@ -630,7 +630,7 @@ private:
   {
     SkipNewLines();
     if ((arg.width = AsmSize()))
-      Lex(cc);
+      Lex(state);
     CAsmArg reg;
     if (ReadReg(reg)) {
       if (reg.reg_type != REGT_SEG || cc.token != ':') {
@@ -640,9 +640,9 @@ private:
         return true;
       }
       arg.seg = reg.reg;
-      Lex(cc);
+      Lex(state);
       if (!arg.width && (arg.width = AsmSize()))
-        Lex(cc);
+        Lex(state);
     }
     if (cc.token != '[' && !Expression(arg.num))
       return false;
@@ -741,12 +741,12 @@ private:
     auto keep_new_lines = cc.flags & CCF_KEEP_NEW_LINES;
     cc.flags &= ~CCF_KEEP_NEW_LINES;
     if (cc.token == '\n')
-      Lex(cc);
+      Lex(state);
     while (!failed && cc.token > TK_EOF && cc.token != ';') {
       if (cc.token == TK_STR) {
         for (int64_t i = 0; i < cc.cur_str_len - 1; ++i)
           Byte(cc.cur_str[i]);
-        Lex(cc);
+        Lex(state);
       } else {
         CAsmNum n;
         if (!Expression(n)) {
@@ -754,7 +754,7 @@ private:
           break;
         }
         if (cc.token == TK_IDENT && AsmKeyword(cc.cur_str) == AKW_DUP) {
-          Lex(cc);
+          Lex(state);
           CAsmNum value;
           if (!Constant(n) || n.addend > (INT32_MAX - size - origin) / width ||
               !Eat('(') || !Expression(value) || !Eat(')')) {
@@ -767,7 +767,7 @@ private:
           AsmStoreNum(n, width);
       }
       if (cc.token == ',')
-        Lex(cc);
+        Lex(state);
     }
     cc.flags |= keep_new_lines;
     return !failed && Eat(';');
@@ -1082,13 +1082,14 @@ private:
         if (!s || s->scope || s->block)
           return false;
         s->imported = true;
-        Lex(cc);
+        Lex(state);
       } while (cc.token == ',' && Eat(','));
       return Eat(';');
     }
     return PrsAsmInst(name);
   }
 
+  CCmpState &state;
   CCmpCtrl &cc;
   CAOT *aot;
   CCodeCtrl *coc;
@@ -1105,35 +1106,36 @@ private:
   CAsmUnresolvedRef *fixups = nullptr;
 };
 
-bool AsmExpressionValue(const CCmpCtrl &cc, uint64_t &value)
+bool AsmExpressionValue(const CCmpState &state,uint64_t &value)
 {
-  return cc.asm_blk && cc.asm_blk->ExpressionValue(value);
+  return state.asm_blk && state.asm_blk->ExpressionValue(value);
 }
 
-bool PrsAsmBlk(CCmpCtrl &cc, CAOT *aot, CCodeCtrl *coc, bool bare)
+bool PrsAsmBlk(CCmpState &state, CAOT *aot, CCodeCtrl *coc, bool bare)
 {
-  if ((!bare && Lex(cc) != '{') || !cc.htc.glbl_hash_table)
+  auto &cc=state.cc;
+  if ((!bare && Lex(state) != '{') || !cc.htc.glbl_hash_table)
     return false;
-  CAsm standalone(cc, aot);
+  CAsm standalone(state,aot);
   auto *as = &standalone;
   if (coc) {
     auto *mem = MAlloc(sizeof(CAsm), CurrentTask()->data_heap);
     if (!mem)
       return false;
-    as = new (mem) CAsm(cc, aot, coc);
+    as = new (mem) CAsm(state,aot,coc);
   }
   auto old_flags = cc.flags;
-  auto *old_asm = cc.asm_blk;
-  cc.asm_blk = as;
+  auto *old_asm = state.asm_blk;
+  state.asm_blk = as;
   cc.flags |= CCF_ASM_EXPRESSIONS | CCF_KEEP_NEW_LINES;
   bool okay = as->Parse(bare);
-  cc.asm_blk = old_asm;
+  state.asm_blk = old_asm;
   constexpr auto mask = CCF_ASM_EXPRESSIONS | CCF_KEEP_NEW_LINES;
   cc.flags = (cc.flags & ~mask) | (old_flags & mask);
   if (!coc)
-    return okay && as->Finish() && Lex(cc) != TK_ERROR;
+    return okay && as->Finish() && Lex(state) != TK_ERROR;
   if (okay && !bare)
-    okay = Lex(cc) != TK_ERROR;
+    okay = Lex(state) != TK_ERROR;
   if (okay) {
     auto index = coc->Add({reinterpret_cast<uintptr_t>(as), NO_IC, NO_IC,
                            IC_ASM, RT_U0, false, false, false});

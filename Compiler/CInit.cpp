@@ -22,7 +22,7 @@ bool CmpGlblsInit(CHashTable *table)
 
 bool CmpLexData(CHashTable *table, CHashClass *task)
 {
-  auto *cc=CmpKernelClass(table,"CCmpCtrl",HOLYC_CMP_CTRL_SIZE);
+  auto *cc=CmpKernelClass(table,"CCmpCtrl",sizeof(CCmpCtrl));
   auto *file=CmpKernelClass(table,"CLexFile",sizeof(CLexFile),false);
   auto *htc=CmpKernelClass(table,"CLexHashTableContext",sizeof(CLexHashTableContext),false);
   if (!cc || !file || !htc)
@@ -71,7 +71,14 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
     {"cur_buf_ptr",cc,u8+1,offsetof(CCmpCtrl,cur_buf_ptr)},
     {"lex_include_stk",cc,file+1,offsetof(CCmpCtrl,lex_include_stk)},
     {"lex_prs_stk",cc,file+1,offsetof(CCmpCtrl,lex_prs_stk)},
+    {"pass",cc,i64,offsetof(CCmpCtrl,pass)},
     {"opts",cc,i64,offsetof(CCmpCtrl,opts)},
+    {"pass_trace",cc,i64,offsetof(CCmpCtrl,pass_trace)},
+    {"saved_pass_trace",cc,i64,offsetof(CCmpCtrl,saved_pass_trace)},
+    {"error_cnt",cc,i64,offsetof(CCmpCtrl,error_cnt)},
+    {"warning_cnt",cc,i64,offsetof(CCmpCtrl,warning_cnt)},
+    {"aot_depth",cc,i64,offsetof(CCmpCtrl,aot_depth)},
+    {"pmt_line",cc,i64,offsetof(CCmpCtrl,pmt_line)},
     {"next_cc",task,cc+1,offsetof(CTask,next_cc)},
     {"last_cc",task,cc+1,offsetof(CTask,last_cc)},
   };

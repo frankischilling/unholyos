@@ -251,13 +251,13 @@ struct CDocCompile
 {
   CCmpCtrl *cc;
   uint64_t value;
+  int64_t exception;
   bool okay;
 };
 
 extern "C" void DocCompileCpp(CDocCompile *run)
 {
-  Lex(*run->cc);
-  run->okay = ExeCmdLine(*run->cc, run->value);
+  run->okay=ExeCmdLineRun(*run->cc,run->value,&run->exception,true);
 }
 
 extern "C" void DocCompileHC();
@@ -280,15 +280,15 @@ CExeResult ExeDoc(CDoc &doc, int64_t flags)
     return {};
   }
   QueIns(*cc, *task->last_cc);
-  CDocCompile run{cc, 0, false};
+  CDocCompile run{cc,0,0,false};
   if (!CallHolyC1Checked(reinterpret_cast<uintptr_t>(DocCompileHC),
                          reinterpret_cast<uintptr_t>(&run))) {
     run.okay = false;
-    cc->jit_exception = task->except_ch;
+    run.exception = task->except_ch;
   }
   QueRem(*cc);
-  const CExeResult result{run.okay ? run.value : 0,cc->jit_exception,run.okay,
-                          cc->parse_error_count!=0};
+  const CExeResult result{run.okay ? run.value : 0,run.exception,run.okay,
+                          cc->error_cnt!=0};
   CmpCtrlDelCpp(cc);
   return result;
 }
