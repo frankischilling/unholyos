@@ -615,7 +615,6 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         ((uint32_t(settings.shifted_x) & 31) << 16) |
         ((uint32_t(settings.shifted_y) & 31) << 21);
     const bool newline = type == DOCT_NEW_LINE || type == DOCT_SOFT_NEW_LINE;
-    auto tab_width = ((x + 8) & ~7) - x;
     const bool draw_entry = screen && !(entry->de_flags & DOCEF_DONT_DRAW);
     const bool find_entry =
         find_cursor && !(entry->de_flags & DOCEF_NO_CLICK_ON) &&
@@ -623,7 +622,6 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     const bool sprite = type == DOCT_SPRITE;
     const bool border = task && (entry->de_flags & DOCEF_BORDER_PLOT) &&
                         !(task->display_flags & DISPLAYF_NO_BORDER);
-    const auto col = x - x0, row = y - y0;
     const bool at_cursor = doc.cur_entry == entry;
     if (at_cursor && type != DOCT_TEXT && !(doc.flags & DOCF_DONT_HIGHLIGHT_CURSOR))
       attr ^= 0xFF00;
@@ -665,7 +663,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         sprite_dc->color.c0.color =
             ((attr >> 12) & 15) ^ (task->text_attr >> 4);
         sprite_dc->bkcolor = sprite_dc->color;
-        auto sprite_x = col;
+        auto sprite_x = x - x0;
         if (entry->de_flags & DOCEF_TAG) {
           if (!(entry->de_flags & DOCEF_FROM_START))
             sprite_x += len;
@@ -673,7 +671,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
             // DocRecalc.HC subtracts the exhausted tag counter, which is -1.
             sprite_x += int64_t(len) + 1;
         }
-        auto xx = sprite_x * 8, yy = row * 8;
+        auto xx = sprite_x * 8, yy = (y - y0) * 8;
         auto *elems = full->bin_data->data;
         size_t size = full->bin_data->size;
         auto types = SpriteTypeMask(elems, size);
@@ -705,7 +703,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     }
     if (find_entry && ((entry->de_flags & DOCEF_TAG) || newline ||
                        type == DOCT_TAB || sprite)) {
-      int64_t width = type == DOCT_TAB ? tab_width : len;
+      int64_t width = type == DOCT_TAB ? 8 - (x & 7) : len;
       // The screen pass draws visible entries as a range. Its cursor search
       // sees their starting cell, while the explicit find pass sees each cell.
       int64_t text_col = draw_entry || scrolling_x ? 0 : int64_t(doc.x) - x;
@@ -727,13 +725,14 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       }
     }
     if (draw_entry) {
+      const auto col = x - x0, row = y - y0;
       const bool visible_row = y_plot_top <= y && y <= y_plot_bottom;
       if (newline) {
         if (visible_row)
           TextLenAttrCpp(task, col, row, task->win_width - col,
                          uint32_t(cur_u8_attr) << 8);
       } else if (type == DOCT_TAB) {
-        auto count = tab_width;
+        auto count = 8 - (x & 7);
         if (border) {
           for (int64_t i = 0; i < count; ++i)
             TextCharCpp(task, true, col + i, row, attr | ' ');
