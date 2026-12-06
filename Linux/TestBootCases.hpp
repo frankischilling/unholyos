@@ -367,6 +367,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
       mode == "--atapi-retry-read" || mode == "--atapi-retry-read-reference" ||
       mode == "--distro-boot-reference" || mode.starts_with("--ring3-demo") ||
+      mode == "--stack-grow-demo" || mode == "--stack-grow-demo-reference" ||
       mode == "--home-default-tools" || mode == "--home-default-tools-reference" ||
       mode == "--original-startup" || mode == "--original-startup-reference" ||
       mode == "--original-startup-hd";
@@ -409,6 +410,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                             "Demo/Graphics");
     if (mode == "--ring3-demo")
       VerifyHostModuleMedia(media,"Demo/Lectures/Ring3.HC","Ring3.HC","Demo/Lectures");
+    if (mode == "--stack-grow-demo")
+      VerifyHostModuleMedia(media,"Demo/StkGrow.HC","StkGrow.HC","Demo");
     if (mode == "--font-editor")
       VerifyHostModuleMedia(media,"Demo/Graphics/FontEd.HC","FontEd.HC","Demo/Graphics");
     if (mode == "--sprite-plot-3d")
@@ -488,6 +491,24 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
             "Invalid distribution graphics text layer");
       test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
+    }
+    if (mode.starts_with("--stack-grow-demo")) {
+      vm.ResetDeadline(90s);
+      test.cmd("WinMax;AutoComplete(0);");
+      test.cmd(reference ?
+          R"(DocClear(,1);ExeFile2("::/Demo/StkGrow.HC.Z");"Stack demo %X\n",0xD0AE;)" :
+          R"(DocClear(,1);ExeFile2("::/Demo/StkGrow.HC");"Stack demo %X\n",0xD0AE;)");
+      const auto output=test.visible(test.wait_text("Stack demo D0AE"));
+      constexpr std::string_view depth="200000:200000";
+      const size_t first=output.find(depth);
+      const size_t second=first==std::string::npos ? first :
+                          output.find(depth,first+depth.size());
+      Check(second!=std::string::npos && output.find("200000:3E8",second)!=std::string::npos,
+            "The original stack-growth demo's three recursion results differed");
+      std::ofstream(dir/"stack-grow-demo.txt")<<output;
+      vm.Quit();
+      std::cout<<"StkGrow.HC returned both full depths and the 1000-frame range\n";
+      return 0;
     }
     if (mode.starts_with("--ring3-demo")) {
       vm.ResetDeadline(90s);

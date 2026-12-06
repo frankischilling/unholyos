@@ -59,7 +59,9 @@
 %define CTask_FLAGS		0x18
 %define CTask_NEXT_TASK		0x80
 %define CTask_STK		0x310
+%define CTaskStk_NEXT		0
 %define CTaskStk_SIZE		8
+%define CTaskStk_PTR		16
 %define CTaskStk_BASE		24
 %define CTRL_ALT_DEL		0
 %define CTRL_ALT_C		1

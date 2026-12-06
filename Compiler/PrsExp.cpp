@@ -322,8 +322,7 @@ private:
                   NO_IC, callee.return_class});
     }
     bool variadic = callee.cls.flags & FF_DOT_DOT_DOT;
-    if ((variadic && FunPopsArgs(callee)) ||
-        (target == NO_IC && !callee.exe_addr && &callee != fun &&
+    if ((target == NO_IC && !callee.exe_addr && &callee != fun &&
          !(cc.aot && (cc.flags & CCF_AOT_COMPILE) &&
            (callee.cls.flags & CF_EXTERN))) ||
         !callee.return_class ||

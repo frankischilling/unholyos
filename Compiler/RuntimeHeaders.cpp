@@ -639,6 +639,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"ChkPtr", Bool, FF_RET1, {{"ptr", U8Ptr}}},
       {"ChkCodePtr", Bool, FF_RET1, {{"ptr", U8Ptr}}},
       {"ChkOnStk", Bool, FF_RET1, {{"ptr", U8Ptr}, {"task", TaskPtr, true}}},
+      {"CallStkGrow", I64, FF_ARGPOP | FF_DOT_DOT_DOT,
+       {{"stk_size_threshold", I64}, {"stk_size", I64}, {"fp_addr", VariadicI64Fn}}},
       {"UnusedStk", I64, FF_RET1, {{"task", TaskPtr, true}}},
       {"TaskCaller", U8Ptr, FF_RET1,
        {{"task", TaskPtr, true}, {"num", I64, true},
