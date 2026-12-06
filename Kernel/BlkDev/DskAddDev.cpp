@@ -794,8 +794,7 @@ CDrv *BlkDevsInitAll()
     return nullptr;
   if (kcfg_mount_ide_auto)
     MountIDEAutoCpp();
-  if (source==BOOT_SRC_HARDDRV ||
-      (source==BOOT_SRC_RAM && blkdev.boot_drv_let<='L'))
+  if (blkdev.boot_drv_let<='L')
     return BootHDMount();
   auto *dvd = BlkDevNextFreeSlot(blkdev.boot_drv_let, BDT_ATAPI);
   if (!dvd)

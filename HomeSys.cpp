@@ -3,7 +3,21 @@
 #include "Adam/DolDoc/DolDoc.hpp"
 #include "Compiler/CompilerA.hpp"
 
-extern "C" CJob *TaskExeCpp(CTask *srv,CTask *master,const char *src,int64_t flags);
+extern "C" int64_t HomeOnceJobHC(uint8_t *);
+
+static bool HomeOnceJob(CTask *task)
+{
+  auto *job=reinterpret_cast<CJob *>(CAlloc(sizeof(CJob),adam_task->data_heap));
+  if (!job)
+    return false;
+  job->job_code=JOBT_CALL;
+  job->flags=JOBF_FREE_ON_COMPLETE;
+  job->addr=HomeOnceJobHC;
+  if (JobPost(job,task))
+    return true;
+  Free(job);
+  return false;
+}
 
 extern "C" void UserStartUpCpp()
 {
@@ -65,7 +79,7 @@ bool StartUpTasks()
   const bool found = dv && FsFileLookup(*dv, path + 2, true, true, entry, prefix);
   Free(path);
   const bool started = found ? XTalk(user1, "Cd;#include \"Once\";\n", 0, nullptr)
-      : TaskExeCpp(user1,nullptr,"OnceExe;",JOBF_FREE_ON_COMPLETE)!=nullptr;
+      : HomeOnceJob(user1);
   if (FileFindCpp(AC_STANDBY, nullptr, FUF_JUST_FILES)) {
     const auto was_silent = SilentCpp(true);
     ACInitCpp("/*;!*/Bible.TXT*");

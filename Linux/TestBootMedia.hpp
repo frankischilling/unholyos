@@ -459,7 +459,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Let2Drv", "FOpen", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
       "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp",
-      "MPHalt"};
+      "MPHalt", "OnceExe"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
@@ -481,7 +481,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DirCpp", "DocTermNewCpp", "FindCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
       "KeyDevAddCpp", "MapFileLoad", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
-      "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk"};
+      "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk",
+      "JobPost"};
   Check(native_imports == 143 + std::size(home_imports) && data_imports == 54 &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));

@@ -1641,6 +1641,7 @@ bool LoadKernel(CTask &task)
       {"SrvCmdLineHC", reinterpret_cast<uintptr_t>(SrvCmdLineHC)},
       {"StrNCmpCpp", reinterpret_cast<uintptr_t>(StrNCmpCpp)},
       {"TaskExeCpp", reinterpret_cast<uintptr_t>(TaskExeCpp)},
+      {"JobPost", reinterpret_cast<uintptr_t>(JobPost)},
       {"WinHorzCpp", reinterpret_cast<uintptr_t>(WinHorzCpp)},
       {"WinVertCpp", reinterpret_cast<uintptr_t>(WinVertCpp)},
       {"ToFileLine", reinterpret_cast<uintptr_t>(ToFileLine)},

@@ -300,6 +300,7 @@ import native SpawnCpp __unholyos_sysv.SpawnCpp
 import native SrvCmdLineHC __unholyos_sysv.SrvCmdLineHC
 import native StrNCmpCpp __unholyos_sysv.StrNCmpCpp
 import native TaskExeCpp __unholyos_sysv.TaskExeCpp
+import native _Z7JobPostP4CJobP5CTaskb __unholyos_sysv.JobPost
 import native WinHorzCpp __unholyos_sysv.WinHorzCpp
 import native WinVertCpp __unholyos_sysv.WinVertCpp
 import native _Z10ToFileLinePKcRl __unholyos_sysv.ToFileLine
@@ -445,6 +446,7 @@ import holyc DelHC Del
 import holyc DirMkHC DirMk
 import holyc PopUpCancelOkHC PopUpCancelOk
 import holyc MPHaltHC MPHalt
+import holyc OnceExeHC OnceExe
 
 import data SYS_CODE_BP SYS_CODE_BP
 import data SYS_DATA_BP SYS_DATA_BP

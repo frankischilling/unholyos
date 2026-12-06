@@ -12,7 +12,7 @@
   SerialPutHex(value);
 }
 
-static void BootHexReport(const char *label,uint64_t value)
+[[gnu::noinline]] static void BootHexReport(const char *label,uint64_t value)
 {
   BootSerialReport(label);
   SerialPutHex(value);

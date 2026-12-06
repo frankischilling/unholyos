@@ -877,6 +877,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     std::string output = desktop
                              ? vm.Boot(serial)
                              : vm.WaitSerial(serial, CompilerFailureMarker(phase));
+    if (desktop)
+      WaitForOnceStartup(vm);
     std::string registers = StopAtIdle(vm);
     vm.ResetDeadline(60s);
     if (!desktop) {
