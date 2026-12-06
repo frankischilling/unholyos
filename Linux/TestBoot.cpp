@@ -33,6 +33,7 @@
 #include "TestGuestFiles.hpp"
 #include "TestInputDevices.hpp"
 #include "TestBootCases.hpp"
+#include "TestOriginalKernelProject.hpp"
 #include "TestBootUsage.hpp"
 #include "TestTextProgram.hpp"
 #include "TestDocPlainToggle.hpp"
@@ -46,6 +47,8 @@
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
+  if (argc==6 && mode=="--original-kernel-project")
+    return TestOriginalKernelProject(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
   if (argc==6 && mode=="--dont-probe")
     return TestDontProbe(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
   if ((argc==4 || argc==5) && (mode=="--class-returns" || mode=="--class-returns-reference"))

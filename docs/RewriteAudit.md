@@ -48,8 +48,11 @@ part of the full rewrite.
   selection; primary IDE discovery; disk cache sizing; and single-CPU startup. The five focused
   boot profiles in [KernelConfiguration.md](KernelConfiguration.md) cover
   default and alternate values, separate data heaps, and text-mode startup.
-  The original interactive configuration and complete drive discovery
-  remain outstanding. The host build mirrors the three kernel
+  The original `KCfg.HC` runs during the
+  [guest build of the HolyC kernel](Boot.md#rebuilding-the-original-holyc-kernel-and-compiler)
+  and configures a bootable ATAPI DVD. An equivalent interactive build
+  configuration for the C++20 kernel and complete drive discovery remain
+  outstanding. The host build mirrors the three kernel
   source groups in `Kernel/BlkDev/MakeBlkDev.mk`,
   `Kernel/Mem/MakeMem.mk` and `Kernel/SerialDev/MakeSerialDev.mk`.
   These lists preserve the existing UnholyOS object order.
