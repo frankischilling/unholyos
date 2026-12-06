@@ -38,6 +38,7 @@ Linux/Fixtures/NativeSourceMapProbe.HC text eol=lf
 Linux/Fixtures/ACDictGen.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Linux/Fixtures/DictionaryGenInput.DD text eol=lf
 Once.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/OnceDemo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Tips.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Customize.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/HelpIndex.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

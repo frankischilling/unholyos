@@ -1,12 +1,17 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL UserStartUpHC,SrvStartUpHC
-EXTERN UserStartUpCpp,SrvStartUpCpp
+GLOBAL UserStartUpHC,SrvStartUpHC,HomeOnceJobHC
+EXTERN UserStartUpCpp,SrvStartUpCpp,OnceExeHC
 
 SECTION .text
 BITS 64
 
 HOLYC_CPP UserStartUpHC,UserStartUpCpp,0
 HOLYC_CPP SrvStartUpHC,SrvStartUpCpp,0
+
+HomeOnceJobHC:
+	CALL	OnceExeHC
+	XOR	EAX,EAX
+	RET	8
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

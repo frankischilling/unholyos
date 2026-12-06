@@ -98,6 +98,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Adam/DolDoc/*.HC` | Corresponding `.cpp` files under `Adam/DolDoc/` | Native document records and operations as implemented |
 | `Adam/ADefine.HC` | `Adam/ADefine.cpp` | Startup document name definition |
 | `Adam/Opt/Boot/BootDVD.HC` | `Adam/Opt/Boot/BootDVD.asm` | DVD boot loader |
+| `Adam/Opt/Boot/BootRAM.HC` | `Adam/Opt/Boot/BootRAM.cpp`, `BootRAM.asm` | High-memory copy and HolyC software reboot command |
 | `Adam/Opt/Boot/BootMHD.HC`, `BootMHD2.HC`, `BootHD.HC` | Corresponding `.asm` files under `Adam/Opt/Boot/` | BIOS master boot record, partition menu, and volume boot record. See [hard-drive boot](HDBoot.md) for the handoff and remaining installer work. |
 | `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.cpp`, `BootHDIns.asm` | Guest partition boot record installation for an existing kernel image. The in-guest build is pending. |
 | `Adam/Opt/Boot/BootMHDIns.HC` | `Adam/Opt/Boot/BootMHDIns.cpp`, `BootMHDIns.asm` | Guest installation, backup, restoration, and clearing of the master boot record |
@@ -835,8 +836,11 @@ The HolyC exports bracket the same real-mode bytes copied by Core 0.
 
 `Kernel/KStart64.asm` brackets the high-copy RAM reboot transition with
 `SYS_RAM_REBOOT` and `SYS_RAM_REBOOT_END`, as in `Kernel/KStart64.HC`.
-The jump to the native 32-bit entry uses its linked low address. Boot
-device recovery after an actual RAM reboot needs a runtime comparison.
+The trampoline takes its 32-bit entry address from the replacement
+kernel. A native record following `CKernel` carries that address, BIOS
+font and E820 count, and the original optical boot block and timestamp.
+The record lets the kernel reuse the configured DVD probe while
+reporting boot source `BOOT_SRC_RAM` and block zero. See [RAM boot](HDBoot.md#ram-boot).
 
 Core 0 forwards PIT ticks via the local APIC. Secondary CPUs update
 their own counters and wake their own runnable queues without

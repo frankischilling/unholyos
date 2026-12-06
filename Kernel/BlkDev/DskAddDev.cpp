@@ -790,11 +790,11 @@ static CDrv *BootHDMount()
 CDrv *BlkDevsInitAll()
 {
   auto source=SYS_BOOT_SRC&0xFFFF;
-  if (source!=BOOT_SRC_DVD && source!=BOOT_SRC_HARDDRV)
+  if (source<BOOT_SRC_RAM || source>BOOT_SRC_DVD)
     return nullptr;
   if (kcfg_mount_ide_auto)
     MountIDEAutoCpp();
-  if (source==BOOT_SRC_HARDDRV)
+  if (blkdev.boot_drv_let<='L')
     return BootHDMount();
   auto *dvd = BlkDevNextFreeSlot(blkdev.boot_drv_let, BDT_ATAPI);
   if (!dvd)

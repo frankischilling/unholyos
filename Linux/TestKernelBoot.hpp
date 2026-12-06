@@ -206,7 +206,10 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
       "Compiler definition import does not use a distinct native kernel entry");
   const auto level = symbols.exports.find("SYS_RUN_LEVEL");
   Check(level != symbols.exports.end(), "Missing live compiler run level");
-  Check(ReadPhysical<1>(vm, level->second, 'w')[0] ==
+  auto run_level = ReadPhysical<1>(vm, level->second, 'w')[0];
+  if (phase == CBootPhase::Desktop)
+    run_level &= ~(RLF_ONCE_ADAM | RLF_ONCE_USER); // The first terminal runs Once asynchronously.
+  Check(run_level ==
             (phase == CBootPhase::Desktop ? 0x5FAFFu
              : CompilerInitialized(phase) ? 0x1AFFu : 0xAFFu),
         "Unexpected run level for the boot phase");
@@ -554,6 +557,25 @@ static void VerifyKernelGlobals(CMonitor &vm, const std::string &output)
   add(ReadPhysical<42>(vm, pow + 576 * 8));
   Check(hash == 0x751D732DD7097C40,
         "Decimal power table differs from TempleOS");
+}
+
+static void WaitForOnceStartup(CMonitor &vm)
+{
+  constexpr auto once = RLF_ONCE_ADAM | RLF_ONCE_USER;
+  constexpr auto idle = TASKF_IDLE | TASKF_AWAITING_MSG;
+  vm.ResetDeadline(15s);
+  const auto symbols = ReadBootSymbols(vm);
+  const auto level = symbols.exports.at("SYS_RUN_LEVEL");
+  const auto winmgr = ReadPhysical<1>(vm, symbols.exports.at("sys_winmgr_task"))[0];
+  const auto user = ReadPhysical<1>(vm, winmgr + offsetof(CTask, last_task))[0];
+  Check(user && user != winmgr, "Missing first terminal for Once startup");
+  for (unsigned attempt = 0; attempt < 150; attempt++) {
+    if ((ReadPhysical<1>(vm, level, 'w')[0] & once) == once &&
+        (ReadPhysical<1>(vm, user + offsetof(CTask, task_flags), 'w')[0] & idle) == idle)
+      return;
+    std::this_thread::sleep_for(50ms);
+  }
+  throw std::runtime_error("First terminal did not finish Once startup");
 }
 
 static std::string StopAtIdle(CMonitor &vm)

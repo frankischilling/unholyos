@@ -164,6 +164,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
 constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCpp"};
 constexpr std::string_view compiler_public_names[]{
+    "_HI_CALL", "_HI_MEMCPY", "BootRAM",
     "Cmp", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
@@ -457,7 +458,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Msg", "DskChg", "MountFile", "Let2BlkDev", "Unmount", "Fmt", "RedSeaISO",
       "Let2Drv", "FOpen", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
-      "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp"};
+      "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp",
+      "MPHalt", "OnceExe"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
@@ -479,8 +481,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DirCpp", "DocTermNewCpp", "FindCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
       "KeyDevAddCpp", "MapFileLoad", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
-      "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk"};
-  Check(native_imports == 143 + std::size(home_imports) && data_imports == 52 &&
+      "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk",
+      "JobPost"};
+  Check(native_imports == 143 + std::size(home_imports) && data_imports == 54 &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
@@ -500,6 +503,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.Str2DateCpp") &&
             import_names.contains("__unholyos_sysv.Now") &&
             import_names.contains("MEM_BOOT_BASE") &&
+            import_names.contains("SYS_RAM_REBOOT") &&
+            import_names.contains("SYS_RAM_REBOOT_END") &&
             import_names.contains("MEM_PHYSICAL_SPACE") &&
             import_names.contains("__unholyos_sysv.FixSetCpp") &&
             import_names.contains("__unholyos_sysv.IsRawCpp") &&

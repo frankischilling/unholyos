@@ -27,6 +27,7 @@
 #include "TestDskPrt.hpp"
 #include "TestMount.hpp"
 #include "TestHDBoot.hpp"
+#include "TestBootRAM.hpp"
 #include "TestHDInstall.hpp"
 #include "TestMHDInstall.hpp"
 #include "TestUserTerminal.hpp"
@@ -194,8 +195,8 @@ int main(int argc, char **argv)
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-run-key" || mode == "--doc-run-key-reference"))
     return TestDocRunKey(argc, argv, mode.ends_with("-reference"));
-  if (argc==5 && mode=="--hard-drive")
-    return TestHDBoot(argv[2],argv[3],fs::absolute(argv[4]));
+  if (argc==5 && (mode=="--hard-drive" || mode.starts_with("--boot-ram-")))
+    return mode=="--hard-drive"?TestHDBoot(argv[2],argv[3],fs::absolute(argv[4])):TestBootRAM(argv,mode);
   if (argc==8 && mode=="--partition-boot-install")
     return TestHDInstall(argv[2],argv[3],argv[4],argv[5],argv[6],fs::absolute(argv[7]));
   if (argc==6 && mode=="--master-boot-install")

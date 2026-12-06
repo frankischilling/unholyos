@@ -89,6 +89,7 @@ static void PrintBootUsage(const char *program)
             << " --user-terminal[-reference] qemu image.iso [capture-dir]\n"
             << " --reboot[-reference] qemu image.iso [capture-dir]\n"
             << " --reboot-smp[-reference] qemu image.iso [capture-dir]\n"
+            << " --boot-ram-dvd|--boot-ram-hd|--boot-ram-reference qemu image capture-dir\n"
             << " --raw-reports[-reference] qemu image.iso [capture-dir]\n"
             << " --dictionary-reference qemu image.iso [capture-dir]\n"
             << " --dictionary-install[-reference] qemu image.iso disk.img [capture-dir]\n"
