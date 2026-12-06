@@ -74,7 +74,6 @@ test-disc-packets: $(DISC_PACKET_TEST)
 	$(DISC_PACKET_TEST)
 test: test-disc-packets
 
-DSK_PRT_SOURCE_ISO := $(BUILD)/dsk-prt-source-test.iso
 DSK_PRT_SOURCE_PROBE := Linux/Fixtures/DskPrtSourceProbe.HC
 $(DSK_PRT_SOURCE_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DSK_PRT_HC) $(DSK_PRT_PROBE) $(DSK_PRT_SOURCE_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \

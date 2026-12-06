@@ -57,6 +57,15 @@ U0 FatSectorCacheNativeProbe()
       BlkRead(dv,out,dv->fat1+1,1) && !MemCmp(out,saved,BLK_SIZE) &&
       BlkRead(dv,out,dv->fat2+1,1) && !MemCmp(out,saved,BLK_SIZE))
     res|=32;
+  if (dv->fis && BlkRead(dv,saved,dv->file_system_info_sect,1)) {
+    MemCpy(want,saved,BLK_SIZE);
+    want(CFAT32FileInfoSect *)->most_recently_alloced=4096;
+    if (BlkWrite(dv,want,dv->file_system_info_sect,1) &&
+        !MemCmp(dv->fis,want,BLK_SIZE) &&
+        BlkWrite(dv,saved,dv->file_system_info_sect,1) &&
+        !MemCmp(dv->fis,saved,BLK_SIZE))
+      res|=64;
+  }
 restore_flags:
   dv->bd->flags=flags;
 done:

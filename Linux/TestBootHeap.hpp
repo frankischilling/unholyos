@@ -719,13 +719,13 @@ static uint64_t VerifyDriveSectorCaches(CMonitor &vm, uint64_t disk,
     const auto addr = drives + i * drive_size;
     const auto drv = ReadPhysical<18>(vm, addr);
     if (uint32_t(drv[1]) != 0x56535644) {
-      Check(!drv[17], "Unmounted drive retains a FAT sector allocation");
+      Check(!drv[14] && !drv[17], "Unmounted drive retains a FAT sector allocation");
       continue;
     }
     // The fixed-area boot tests have no attached writable IDE disk.
     Check(addr == boot_drive && (drv[1] >> 48) == 1 &&
               drv[6] == drv[7] && drv[6] > drv[2] &&
-              drv[9] >= drv[6] && !drv[15] &&
+              drv[9] >= drv[6] && !drv[14] && !drv[15] &&
               drv[16] <= drv[9] - drv[6],
           "Unexpected mounted drive or dirty boot FAT sector cache");
     used += allocation(drv[17], sector_size);

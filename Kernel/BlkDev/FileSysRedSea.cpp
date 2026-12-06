@@ -34,6 +34,8 @@ bool RedSeaInit(CDrv &dv)
     if (!DrvFreeListValid(dv)) return false;
     DrvFreeListClear(dv);
   }
+  if (dv.fis)
+    DrvFATInfoDrop(dv);
   dv.fs_type = FSt_REDSEA;
   dv.spc = 1;
   dv.size = boot.sects;
@@ -94,6 +96,8 @@ static bool RedSeaFormat(CDrv &dv,size_t root_blocks,bool quick,bool ata_partiti
   DrvFATCacheReset(dv);
   DskCacheInvalidateDevice(dv.bd);
   if (ata_partition) {
+    if (dv.fis)
+      DrvFATInfoDrop(dv);
     dv.fs_type=FSt_UNKNOWN;
     dv.size=blocks;
   }

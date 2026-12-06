@@ -2403,6 +2403,13 @@ signatures before exposing the volume. Cluster numbers map to the data
 area starting at cluster 2. Reads reject invalid, cyclic, and short
 allocation chains. DOS modification timestamps convert to `CDate`.
 
+`Kernel/KernelA.HH` places the `CFAT32FileInfoSect *fis` field at byte
+112 of `CDrv`. The native compiler exposes that pointer and the packed
+512-byte sector. As in `FileSysFAT.HC::FAT32Init`, a mounted FAT32
+drive owns a resident copy. A successful refresh reuses the buffer,
+and drive deletion releases it. Volumes that mark FSInfo absent with
+`0xFFFF` leave the pointer null.
+
 `DskATA.cpp` reads ATA IDENTIFY capacity and LBA28 sectors using PIO.
 `DskAddDev.cpp` reads the primary MBR and follows extended links from
 their base, counting nonempty entries in `CDrv.prt_num` in the order
@@ -2445,8 +2452,11 @@ checks the available chain before changing either FAT, retains the
 reserved high bits and groups link updates by FAT sector. Each group
 updates both copies and restores the primary sector if the mirror fails.
 This follows the sector granularity of `DrvFATBlkClean` in TempleOS.
-Noncontiguous allocation
-starts after the FSInfo recent-allocation hint. Whole-file replacement
+Noncontiguous allocation starts after the resident FSInfo
+recent-allocation hint. It records the last allocated cluster and
+sets the free count to unknown. Contiguous allocation and freeing leave
+the hint alone. Native allocation publishes its FSInfo update after
+the sector write succeeds. Whole-file replacement
 writes a new chain before replacing the directory entry and reclaiming
 the old chain. Large file writes group contiguous clusters and yield
 between PIO batches while the drive stays locked, so the desktop can
@@ -2460,8 +2470,8 @@ alias for a collision instead of emitting duplicate aliases. Nonempty
 directory deletion is refused to avoid orphaning children. These are
 intentional safety differences from the pinned code. Allocation and
 replacement have best-effort cleanup on write failure, not a transaction
-or general corruption-repair facility. There is no persistent FAT cache,
-full filesystem exception parity, or Unicode support. FAT32 mutations
+or general corruption-repair facility. Full filesystem exception
+parity and Unicode support remain open. FAT32 mutations
 require an explicitly writable ATA device; the normal mount policy is
 unchanged.
 
@@ -3828,10 +3838,11 @@ reference's less guarded behavior.
 
 Mounting publishes a stable buffer only after successful geometry and
 initial sector reads. Temporary drives are not retained in the cache.
-Normal replacement refuses dirty state; explicit reset and format
-discard it. Direct writes through an arbitrary guest RAM pointer
-cannot be intercepted. Persistent FSInfo ownership and full
-media-change/error paths remain outstanding.
+Normal replacement refuses dirty state. Explicit reset and format
+discard it. Successful raw writes update the overlapping bytes of a
+resident FSInfo sector. After an overlapping write failure or device
+reset, fragmented allocation refreshes the sector before using its
+hint. Full media-change and error handling parity remains open.
 
 `FileSysRedSea.cpp` implements `RedSeaFreeFreeLst`, `RedSeaFreeLstBuild`,
 `RedSeaAllocClus`, and `RedSeaFreeClus` with the circular `CFreeLst` records

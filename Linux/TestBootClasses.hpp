@@ -32,7 +32,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
         "Startup class table inherited the wrong symbols");
   constexpr std::string_view nonpublic[]{"U16", "I16", "U32", "I32", "U64", "I64",
                                         "CAOTHeapGlblRef", "CAOTHeapGlbl", "CFind",
-                                        "CLexFile", "CLexHashTableContext", "CFPU"};
+                                        "CLexFile", "CLexHashTableContext", "CFPU",
+                                        "CFAT32FileInfoSect"};
   constexpr std::string_view records[]{"Complex",
                                        "COrder2D3",
                                        "CMass",
@@ -186,7 +187,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 198);
+  static_assert(class_count == 199);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);

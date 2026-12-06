@@ -32,7 +32,7 @@ static uint64_t BootFileHash(uint64_t hash, const uint8_t *buf, size_t bytes)
   return len+1;
 }
 
-static void BootFileProgramsReport(const CDrv &dv,const char *stems)
+static const char *BootFileProgramsReport(const CDrv &dv,const char *stems)
 {
   char source[STR_LEN];
   while (*stems) {
@@ -40,6 +40,7 @@ static void BootFileProgramsReport(const CDrv &dv,const char *stems)
     if (*source)
       BootFileProgramReport(dv,source);
   }
+  return stems;
 }
 
 static char *BootProbeListRead(const CDrv &dv,const char *path,size_t &size)
@@ -54,6 +55,12 @@ static char *BootProbeListRead(const CDrv &dv,const char *path,size_t &size)
     size=dst-list;
   }
   return list;
+}
+
+static void BootProbeGroup(const CDrv &dv,const char *&group,const char *end)
+{
+  if (group && group<end)
+    group=BootFileProgramsReport(dv,group)+1;
 }
 
 static void BootAOTProgramsReport(const CDrv &dv)
@@ -793,11 +800,7 @@ static void BootStreamReport(const CDrv &dv)
   BootSerialReport("source file result ");
   SerialPutHex(run.value);
   SerialPutS("\r\n");
-  auto format = ExePutS(
-      "I64 stream_bad_fmt, stream_bad_source;"
-      "stream_bad_fmt=\"%d\";"
-      "stream_bad_source=\"#exe { StreamPrint(stream_bad_fmt); };\";",
-      nullptr, 0);
+  auto format = BootFileProgramReport(dv,"/StreamErrorSetup.HC");
   auto *cc_head = reinterpret_cast<CCmpCtrl *>(&adam_task->next_cc);
   auto *except_head = reinterpret_cast<CExcept *>(&adam_task->next_except);
   auto data_used = adam_task->data_heap->used_u8s;
@@ -862,10 +865,7 @@ static void BootAggregateReport(const CDrv &dv)
   auto flag = sys_var_init_flag, value = sys_var_init_val;
   sys_var_init_flag = 1;
   sys_var_init_val = 0xA5;
-  auto init = ExePutS("class AggBaseFill {U16 base;};"
-                       "class AggLeafFill:AggBaseFill {U8 leaf;};"
-                       "AggLeafFill agg_leaf={7}; agg_leaf.base*256+agg_leaf.leaf;",
-                       nullptr, 0);
+  auto init = BootFileProgramReport(dv,"/AggregateFillProbe.HC");
   sys_var_init_flag = flag;
   sys_var_init_val = value;
   auto fwd = ExePutS("extern class AggPartial;", nullptr, 0);
@@ -1571,16 +1571,16 @@ void BootProbe()
     auto *trace=KeyDevAddCpp(reinterpret_cast<uintptr_t>(BootProbePutKeyHC),
                             reinterpret_cast<uintptr_t>(BootProbePutSHC),
                             0x50000000,false);
+    size_t groups_size;
+    auto *groups=BootProbeListRead(*adam_task->cur_dv,"/Linux/ProbeGroups.LST",groups_size);
+    const char *group=groups,*groups_end=groups?groups+groups_size:nullptr;
     BootProbeList(*adam_task->cur_dv,"/Linux/ProbeFiles.LST",false);
     BootAOTProgramsReport(*adam_task->cur_dv);
-    BootFileProgramsReport(*adam_task->cur_dv,
-        "ColorConversionsProbe\0FormatMissingArgsProbe\0"
-        "SystemDefinesProbe\0CompilerDefinesProbe\0StringDefinesProbe\0");
+    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
     BootLateImportReport(*adam_task->cur_dv, *adam_task);
     BootHostModuleReport(*adam_task->cur_dv, *adam_task);
     BootNativeImportReport(*adam_task->cur_dv, *adam_task);
-    BootFileProgramsReport(*adam_task->cur_dv,
-        "AtaWholeProbe\0DskPrtProbe\0ATAReportProbe\0");
+    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
     if (MountedDrive('C')) {
       BootFileProgramReport(*adam_task->cur_dv,"/AtaPartitionsProbe.HC");
       BootFileProgramReport(*adam_task->cur_dv,"/Fat32ReadProbe.HC");
@@ -1588,9 +1588,7 @@ void BootProbe()
         BootATAByteReport(*MountedDrive('C'));
       BootProbeList(*adam_task->cur_dv,"/Linux/ProbeStorage.LST",false);
     }
-    BootFileProgramsReport(*adam_task->cur_dv,
-        "Fat32RejectProbe\0ArcProbe\0SplineProbe\0"
-        "FloodFillProbe\0SpriteFloodProbe\0");
+    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
     BootStartupReport(*adam_task->cur_dv);
     BootLexReport(*adam_task->cur_dv);
     BootDirectiveReport(*adam_task->cur_dv);
@@ -1646,8 +1644,7 @@ void BootProbe()
                          "B:/LateImportConsumer.BIN",
                          "UnholyOS: LoadPass2 input bytes verified\r\n");
     BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/AssertWarningProbe.HC");
-    BootFileProgramsReport(*adam_task->cur_dv,
-        "MemberMetaProbe\0MemSetProbe\0ClassMeta\0ClassReportProbe\0");
+    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
     BootClassRecordsReport(*adam_task->cur_dv);
     BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/LastClassProbe.HC");
     BootCmpReport(*adam_task->cur_dv, *adam_task);
@@ -1658,19 +1655,16 @@ void BootProbe()
     BootSchedulerReport(*adam_task->cur_dv);
     BootJobReport(*adam_task->cur_dv);
     BootKeyboardReport(*adam_task->cur_dv);
-    BootFileProgramsReport(*adam_task->cur_dv,
-        "MouseProbe\0MouseOverlapProbe\0WinDerivedPassProbe\0WinInputCycleProbe\0");
+    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
     if (BootFileProgramReport(*adam_task->cur_dv, "/DCProbe.HC").okay)
       if (auto *ram = MountedDrive('B'))
         BootGuestFileReport(*ram, "/DCProbe.GR.Z");
-    BootFileProgramsReport(*adam_task->cur_dv,"BitmapDiffProbe\0CaptureProbe\0");
+    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
     BootRasterReport(*adam_task->cur_dv);
-    BootFileProgramsReport(*adam_task->cur_dv,"CursorProbe\0CursorExcept\0");
+    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
     BootProbeList(*adam_task->cur_dv,"/Linux/ProbeFunctions.LST",true);
     BootGridReport(*adam_task->cur_dv);
-    BootFileProgramsReport(*adam_task->cur_dv,
-        "DocFrame\0DocButton\0DirectoryProbe\0DirContextProbe\0"
-        "FileStreamProbe\0FileCopyProbe\0");
+    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
     BootProbeList(*adam_task->cur_dv,"/Linux/ProbeModules.LST",true);
     if (BootFileProgramReport(*adam_task->cur_dv, "/FifoProbe.HC").okay) {
       auto *fun = reinterpret_cast<CHashFun *>(
@@ -1690,7 +1684,7 @@ void BootProbe()
     {
       auto run_level = SYS_RUN_LEVEL;
       SYS_RUN_LEVEL |= RLF_DOC;
-      BootFileProgramsReport(*adam_task->cur_dv,"DocBinLinkProbe\0SpriteProbe\0");
+      BootProbeGroup(*adam_task->cur_dv,group,groups_end);
       SYS_RUN_LEVEL = run_level;
     }
     if (BootFileProgramReport(*adam_task->cur_dv, "/DocCallback.HC").okay) {
@@ -1702,8 +1696,8 @@ void BootProbe()
       SerialPutS("\r\n");
     }
     BootTryReport(*adam_task->cur_dv, *adam_task);
-    BootFileProgramsReport(*adam_task->cur_dv,
-        "Exceptions\0ScreenProbe\0PaletteProbe\0");
+    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
+    Free(groups);
     if (BootFileProgramReport(*adam_task->cur_dv,"/FontTextProbe.HC").okay) {
       auto glyph=text.font[255];
       BootFileProgramReport(*adam_task->cur_dv,"/Demo/ExtChars.HC");
