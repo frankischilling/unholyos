@@ -273,11 +273,12 @@ static bool DocAdjustPage(const CDocSettings &settings,int32_t &y,
   return false;
 }
 
-static void DocRecalcXY(CDoc &doc, const CTask &task, uint64_t flags,
+static void DocRecalcXY(CDoc &doc, const CTask &task, const CDocEntryBase &entry,
                         int64_t len, int64_t margin_right,
                         const CDocSettings &settings, int32_t &x, int32_t &y,
                         int32_t &page_line)
 {
+  const auto flags = entry.de_flags;
   const int64_t x0 = doc.line_start_col, y0 = doc.top_line_num;
   const auto width = task.win_width, height = task.win_height;
   const auto margin_left = settings.left_margin;
@@ -294,12 +295,13 @@ static void DocRecalcXY(CDoc &doc, const CTask &task, uint64_t flags,
   auto old_y = y;
   doc.flags |= DOCF_BWD_MOVEMENT;
   if (flags & DOCEF_PAGE_REL_Y) {
+    const auto line = uint32_t(entry.page_line_num);
     if (flags & DOCEF_TOP_Y)
-      y -= page_line;
+      y = int32_t(uint32_t(y) - line);
     else if (flags & DOCEF_BOTTOM_Y)
-      y += settings.page_len - page_line;
+      y = int32_t(uint32_t(y) + settings.page_len - line);
     else if (flags & DOCEF_CENTER_Y)
-      y += (settings.page_len >> 1) - page_line;
+      y = int32_t(uint32_t(y) + (settings.page_len >> 1) - line);
   } else if (flags & DOCEF_TOP_Y)
     y = y0;
   else if (flags & DOCEF_BOTTOM_Y)
@@ -683,7 +685,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     constexpr auto position = DOCEF_LEFT_X | DOCEF_CENTER_X | DOCEF_RIGHT_X |
                               DOCEF_TOP_Y | DOCEF_CENTER_Y | DOCEF_BOTTOM_Y;
     if (task && (entry->de_flags & position))
-      DocRecalcXY(doc, *task, entry->de_flags, len, right_margin, settings, x,
+      DocRecalcXY(doc, *task, *entry, len, right_margin, settings, x,
                   y, page_line);
     if (full_refresh && task && len && (doc.flags & DOCF_WORD_WRAP)) {
       if (auto *newline = DocWordWrapAdd(doc, *entry, len, right_margin, x,
