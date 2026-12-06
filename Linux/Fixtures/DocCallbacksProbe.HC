@@ -26,13 +26,27 @@ I64 CallbackLink(CDoc *,CDocEntry *entry)
   return 41;
 }
 
+I64 CallbackLeftMacro(CDoc *,CDocEntry *entry)
+{
+  Free(entry->left_macro);
+  entry->left_macro=StrNew("DefineLoad(\"DOCCBMACRO\",\"61\");");
+  return 51;
+}
+
+I64 CallbackRightMacro(CDoc *,CDocEntry *entry)
+{
+  entry->right_macro=StrNew("DefineLoad(\"DOCCBMACRO\",\"62\");");
+  entry->de_flags|=DOCEF_RIGHT_MACRO|DOCEF_RIGHT_IN_STR;
+  return 52;
+}
+
 U0 DocCallbacksProbe()
 {
   I64 checks=0,old_getstr=fp_getstr2,old_doc_put=fp_doc_put;
-  I64 left,right,has_action;
+  I64 left,right,has_action,left_macro,right_macro,click;
   CDoc *doc;
   CDocEntry *entry;
-  Bool was_raw;
+  Bool was_raw,was_filter;
   U8 *st;
   callback_flags=callback_get_calls=callback_doc_calls=0;
   callback_task=NULL;
@@ -98,10 +112,34 @@ U0 DocCallbacksProbe()
     checks|=1024;
   DocUnlock(doc);
   DocDel(doc);
-  if (checks!=0x7FF) {
+  doc=DocNew;
+  entry=DocPrint(doc,"$$MA-X+LC+RC+LIS,\"Change macro\",LM=\"0;\"$$");
+  Free(entry->left_macro);
+  entry->left_macro=StrNew("DefineLoad(\"DOCCBMACRO\",\"31\");");
+  entry->left_cb=&CallbackLeftMacro;
+  entry->right_cb=&CallbackRightMacro;
+  was_filter=LBts(&Fs->task_flags,TASKf_INPUT_FILTER_TASK);
+  DefineLoad("DOCCBMACRO","0");
+  doc->cmd_U8=CH_SPACE;
+  click=DocEntryRun(doc,entry,TRUE,&has_action);
+  left_macro=Str2I64(Define("DOCCBMACRO"));
+  if (click==51 && has_action && left_macro==61)
+    checks|=2048;
+  DefineLoad("DOCCBMACRO","0");
+  doc->cmd_U8='\n';
+  click=DocEntryRun(doc,entry,TRUE,&has_action);
+  right_macro=Str2I64(Define("DOCCBMACRO"));
+  if (click==52 && has_action && right_macro==62)
+    checks|=4096;
+  if (!was_filter)
+    LBtr(&Fs->task_flags,TASKf_INPUT_FILTER_TASK);
+  DocUnlock(doc);
+  DocDel(doc);
+  if (checks!=0x1FFF) {
     "\nCallback calls %d %d, last flags %d\n",
         callback_get_calls,callback_doc_calls,callback_flags;
     "Link action returns %d %d\n",left,right;
+    "Click callback macro values %d %d\n",left_macro,right_macro;
   }
   "\nDocument callbacks %X DONE\n",checks;
 }

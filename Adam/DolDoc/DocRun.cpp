@@ -12,7 +12,7 @@ extern "C" int64_t DocEntryRunCpp(CDoc *doc, CDocEntryBase *entry,
       entry == &doc->head)
     return -1;
   DocLock(*doc);
-  auto flags = entry->de_flags;
+  const auto flags = entry->de_flags;
   if (!exited && (flags & (DOCEF_ESC | DOCEF_QUIT))) {
     auto key = flags & DOCEF_ESC ? CH_ESC : CH_SHIFT_ESC;
     MsgCpp(MSG_KEY_DOWN, key, 0, JOBF_DONT_FILTER);
@@ -47,24 +47,18 @@ extern "C" int64_t DocEntryRunCpp(CDoc *doc, CDocEntryBase *entry,
       }
       result = returned;
       action = true;
-      flags = entry->de_flags;
     }
-    const auto *macro_src =
-        flags & macro ? (left ? full.left_macro : full.right_macro) : nullptr;
-    auto *text =
-        macro_src ? StrNew(macro_src, CurrentTask()->data_heap) : nullptr;
-    const auto value =
-        flags & (exp | cb) ? (left ? full.attr : full.right_exp) : 0;
-    if (flags & exp) {
-      result = value;
+    if (entry->de_flags & exp) {
+      result = left ? full.attr : full.right_exp;
       action = true;
       MsgCpp(MSG_CMD, result, 0, JOBF_DONT_FILTER);
     }
-    if ((flags & cb) && value) {
+    const auto callback =
+        entry->de_flags & cb ? (left ? full.attr : full.right_exp) : 0;
+    if (callback) {
       DocUnlock(*doc);
       uint64_t returned;
-      if (!CallHolyC2Checked(value, doc_addr, entry_addr, &returned)) {
-        Free(text);
+      if (!CallHolyC2Checked(callback, doc_addr, entry_addr, &returned)) {
         DocBottomCpp(doc);
         RethrowHolyC();
       }
@@ -72,19 +66,25 @@ extern "C" int64_t DocEntryRunCpp(CDoc *doc, CDocEntryBase *entry,
       action = true;
       MsgCpp(MSG_CMD, result, 0, JOBF_DONT_FILTER);
     }
+    const auto macro_flags = entry->de_flags;
+    const auto *macro_src =
+        macro_flags & macro ? (left ? full.left_macro : full.right_macro) : nullptr;
+    auto *text =
+        macro_src ? StrNew(macro_src, CurrentTask()->data_heap) : nullptr;
     if (text) {
-      if (flags & DOCEF_POPUP) {
+      if (macro_flags & DOCEF_POPUP) {
         DocUnlock(*doc);
         PopUpCpp(text, CurrentTask(), nullptr);
         Free(text);
-      } else if (flags & in_str) {
+      } else if (macro_flags & in_str) {
         InStr(text);
       } else {
         In(text);
       }
       action = true;
     }
-    if (left && !exited && (flags & DOCEF_LST) && doc_imports.PopUpPickLst) {
+    if (left && !exited && (entry->de_flags & DOCEF_LST) &&
+        doc_imports.PopUpPickLst) {
       if (auto *list=DocDataList(*doc,full)) {
         uint64_t selected;
         if (!CallHolyC1ResultChecked(doc_imports.PopUpPickLst,
