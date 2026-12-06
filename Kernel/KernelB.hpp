@@ -458,18 +458,19 @@ template <typename T> void QueRem(T &entry)
 class CMemLock
 {
 public:
-  explicit CMemLock(uint64_t &locked_flags) : flags(locked_flags)
+  [[gnu::always_inline]] explicit CMemLock(uint64_t &locked_flags) : flags(locked_flags)
   {
-    asm volatile("pushfq; popq %0; cli" : "=r"(rflags) : : "memory");
-    uint8_t busy;
-    do {
-      asm volatile("lock btsq $0,%1; setc %0"
-                   : "=q"(busy), "+m"(flags)
-                   :
-                   : "cc", "memory");
-      if (busy)
-        asm volatile("pause");
-    } while (busy);
+    asm volatile("pushfq\n\t"
+                 "popq %0\n\t"
+                 "cli\n"
+                 "1: lock btsq $0,%1\n\t"
+                 "jnc 2f\n\t"
+                 "pause\n\t"
+                 "jmp 1b\n"
+                 "2:"
+                 : "=&r"(rflags), "+m"(flags)
+                 :
+                 : "cc", "memory");
   }
 
   ~CMemLock()

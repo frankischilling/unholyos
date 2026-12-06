@@ -9,7 +9,8 @@ static uintptr_t MemPagEnd(const CMemBlk *blk)
          (uintptr_t{blk->pags} << MEM_PAG_BITS);
 }
 
-static CMemBlk *MemPagPop(CMemBlk *&head, uintptr_t end_mask)
+[[gnu::always_inline]]
+static inline CMemBlk *MemPagPop(CMemBlk *&head,uintptr_t end_mask)
 {
   auto **link = &head;
   while (auto *blk = *link) {
@@ -22,19 +23,9 @@ static CMemBlk *MemPagPop(CMemBlk *&head, uintptr_t end_mask)
   return nullptr;
 }
 
-static CMemBlk *MemPagTake(CBlkPool *bp, size_t pags, uintptr_t end_mask)
+static CMemBlk *MemPagTakeFallback(CBlkPool *bp,size_t pags,uintptr_t end_mask,
+                                  unsigned i)
 {
-  unsigned i = 9;
-  if (pags < MEM_FREE_PAG_HASH_SIZE) {
-    if (auto *blk = MemPagPop(bp->free_pag_hash[pags], end_mask))
-      return blk;
-  } else {
-    i = 64 - __builtin_clzll(pags - MEM_EXTRA_HASH2_PAGS);
-    pags = (uint64_t{1} << i) + MEM_EXTRA_HASH2_PAGS;
-    if (auto *blk = MemPagPop(bp->free_pag_hash2[i], end_mask))
-      return blk;
-  }
-
   auto **link = &bp->mem_free_lst;
   while (auto *blk = *link) {
     const auto end = MemPagEnd(blk);
@@ -65,6 +56,22 @@ static CMemBlk *MemPagTake(CBlkPool *bp, size_t pags, uintptr_t end_mask)
       if (auto *blk = MemPagPop(bp->free_pag_hash2[i], 0))
         return blk;
   return nullptr;
+}
+
+[[gnu::always_inline]]
+static inline CMemBlk *MemPagTake(CBlkPool *bp,size_t pags,uintptr_t end_mask)
+{
+  unsigned i=9;
+  if (pags<MEM_FREE_PAG_HASH_SIZE) {
+    if (auto *blk=MemPagPop(bp->free_pag_hash[pags],end_mask))
+      return blk;
+  } else {
+    i=64-__builtin_clzll(pags-MEM_EXTRA_HASH2_PAGS);
+    pags=(uint64_t{1}<<i)+MEM_EXTRA_HASH2_PAGS;
+    if (auto *blk=MemPagPop(bp->free_pag_hash2[i],end_mask))
+      return blk;
+  }
+  return MemPagTakeFallback(bp,pags,end_mask,i);
 }
 
 static CMemBlk *MemPagAlloc(size_t pags, CBlkPool *bp, bool align_end)
