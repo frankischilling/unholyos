@@ -16,7 +16,7 @@ CXXFLAGS := -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie \
 	-mno-red-zone -mgeneral-regs-only -MMD -MP
 
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm \
-	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
+	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/KTask.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
 	$(KERNEL_MEM_ASM) $(KERNEL_SERIAL_ASM) Adam/Opt/Boot/DskISORedSea.asm \
 	Adam/Opt/Boot/BootHDIns.asm Adam/Opt/Boot/BootMHDIns.asm Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm \
 	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocRecalc.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm Adam/Opt/Utils/LinkChk.asm Adam/Opt/Utils/Find.asm Adam/Opt/Utils/DocUtils.asm Adam/Opt/Utils/StrUtils.asm Adam/Opt/Utils/FileBMP.asm Adam/Opt/Utils/Diff.asm Adam/Opt/Utils/Merge.asm Adam/AMathODE.asm
@@ -410,7 +410,7 @@ SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
 HASH_LOOKUP_PROBE := Linux/Fixtures/HashLookupProbe.HC
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 PROCESSOR_INTRINSIC_PROBE := Linux/Fixtures/ProcessorIntrinsicProbe.HC
-PROCESSOR_SERVICES_PROBES := $(addprefix Linux/Fixtures/,ProcessorServices.HC RepOutByte.HC DebugExtensionProbe.HC TimerProfilerProbe.HC KernelMiscProbe.HC MemPhysicalProbe.HC PagePoolProbe.HC DefaultHeapPoolProbe.HC HeapLogProbe.HC MemoryReportProbe.HC PromptCompilerProbe.HC CmpControlProbe.HC)
+PROCESSOR_SERVICES_PROBES := $(addprefix Linux/Fixtures/,ProcessorServices.HC RepOutByte.HC DebugExtensionProbe.HC TimerProfilerProbe.HC KernelMiscProbe.HC MemPhysicalProbe.HC PagePoolProbe.HC DefaultHeapPoolProbe.HC HeapLogProbe.HC MemoryReportProbe.HC PromptCompilerProbe.HC CmpControlProbe.HC StackGrowthProbe.HC)
 PUBLIC_CALL_PROBE := Linux/Fixtures/PublicCallProbe.HC
 SCALAR_DEREF_PROBE := Linux/Fixtures/ScalarDerefProbe.HC
 AGGREGATE_SCALAR_PROBE := Linux/Fixtures/AggregateScalarProbe.HC
@@ -1904,7 +1904,7 @@ test-digital-logic: $(ISO) $(BOOT_TEST)
 DISTRO_APP_TESTS := test-raindrops test-mass-spring test-window-zbuf test-gr-models test-pan-text test-palette-demo test-grid-demo test-lines-demo test-raw-graphics-demos test-shadow-demo test-char-animation
 DISTRO_APP_TESTS += test-sprite-plot-3d test-sprite-raw test-speedline-demo test-wait-cursor test-font-editor test-zoom-planes test-text-foreground
 DISTRO_APP_TESTS += test-pick-demo test-pick-3d test-light-table test-low-pass-filter test-bounce test-scroll-bars test-rotate-tank
-DISTRO_APP_TESTS += test-net-of-dots test-budget test-psalmody test-window-grab test-ring3-demo
+DISTRO_APP_TESTS += test-net-of-dots test-budget test-psalmody test-window-grab test-ring3-demo test-stack-grow-demo
 .PHONY: $(DISTRO_APP_TESTS)
 $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*

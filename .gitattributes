@@ -20,6 +20,7 @@ Linux/Fixtures/SourceMapProbe.HC text eol=lf
 Linux/Fixtures/ExprMapProbe.HC text eol=lf
 Linux/Fixtures/FunSegCacheProbe.HC text eol=lf
 Linux/Fixtures/StackProbe.HC text eol=lf
+Linux/Fixtures/StackGrowthProbe.HC text eol=lf
 Linux/Fixtures/FunctionPtrCastProbe.HC text eol=lf
 Linux/Fixtures/FunctionPtrCastRejectProbe.HC text eol=lf
 Linux/Fixtures/RawVGAProbe.HC text eol=lf
@@ -59,6 +60,7 @@ Demo/Graphics/CharAnimation.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-a
 Demo/Graphics/FontEd.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/RotateTank.HC -text
 Demo/CompileDemo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/StkGrow.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Directives.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/RadixSort.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Lectures/GraphicsCPULoad.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

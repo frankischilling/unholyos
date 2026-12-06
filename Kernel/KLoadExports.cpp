@@ -201,7 +201,7 @@ void AreYouSureHC();
 void GetOutOfDollarHC();
 void StrPrintFlagsHC();
 void SysTryHC(), SysUntryHC(), ThrowHC(), PutExceptHC(), YorNHC();
-void ChkCodePtrHC(), ChkOnStkHC(), UnusedStkHC(), CallerHC(), TaskCallerHC();
+void CallStkGrowHC(), ChkCodePtrHC(), ChkOnStkHC(), UnusedStkHC(), CallerHC(), TaskCallerHC();
 uint8_t *TaskCallerCpp(CTask *,int64_t,uint8_t,const uintptr_t *);
 void StkRepHC(), CallerRepHC();
 void RawPrintHC(), RawDHC(), RawDmHC(), TaskRegAddrHC(), RawDrHC(), DrHC();
@@ -818,6 +818,7 @@ bool LoadKernel(CTask &task)
       {"ChkPtr", reinterpret_cast<uintptr_t>(ChkPtrHC)},
       {"ChkCodePtr", reinterpret_cast<uintptr_t>(ChkCodePtrHC)},
       {"ChkOnStk", reinterpret_cast<uintptr_t>(ChkOnStkHC)},
+      {"CallStkGrow", reinterpret_cast<uintptr_t>(CallStkGrowHC)},
       {"UnusedStk", reinterpret_cast<uintptr_t>(UnusedStkHC)},
       {"TaskCaller", reinterpret_cast<uintptr_t>(TaskCallerHC)},
       {"StkRep", reinterpret_cast<uintptr_t>(StkRepHC)},

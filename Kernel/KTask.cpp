@@ -307,6 +307,15 @@ static CTaskStk *TaskStkNew(size_t size, CTask *task)
   return stk;
 }
 
+extern "C" CTaskStk *TaskStkGrowAlloc(size_t size,size_t argc)
+{
+  auto *stk=TaskStkNew(size,CurrentTask());
+  if (stk && argc<uint64_t(stk->stk_size)/sizeof(uint64_t))
+    return stk;
+  Free(stk);
+  RaiseHolyC(0x6D654D74754FULL); // OutMem
+}
+
 extern "C" CTask *TaskInitCpp(CTask *task, size_t stk_size)
 {
   auto *area = reinterpret_cast<CSysFixedArea *>(SYS_FIXED_AREA);
