@@ -24,7 +24,6 @@ static_assert(sizeof(CD3) == 24 && offsetof(CD3, x) == 0 &&
 
 extern "C" {
 extern uint8_t SYS_STAFF_MODE_FLAG, SYS_HEAP_DBG_FLAG;
-extern uint64_t mem_page_size asm("MEM_PAGE_SIZE");
 extern uint64_t mp_cnt_initial, mp_cnt_lock;
 extern uint8_t COREAP_16BIT_INIT[], COREAP_16BIT_INIT_END[];
 extern uint8_t SYS_RAM_REBOOT[], SYS_RAM_REBOOT_END[];
@@ -69,6 +68,8 @@ void _MEMCPY(), _MEMSET(), _MEMSET_U16(), _MEMSET_U32(), _MEMSET_I64(), _MEMCMP(
 void _MALLOC(), _FREE(), _MHEAP_CTRL(), _MSIZE(), _MSIZE2();
 void CAllocHC(), MAllocIdentHC(), StrNewHC(), AStrNewHC();
 void AMAllocHC(), AMAllocIdentHC(), MAllocAlignedHC(), CAllocAlignedHC();
+void Mem32DevAllocHC(), Mem32DevFreeHC(), Mem64DevAllocHC(), Mem64DevFreeHC();
+void MemPageTableHC(), Scale2MemHC();
 void ACAllocHC(), TaskDerivedValsUpdateHC(), WinDerivedValsUpdateHC();
 void WinInsideHC();
 void _STRCMP(), _STRCPY(), _STRIMATCH(), StrOccHC(), LstSubHC();
@@ -604,6 +605,12 @@ bool LoadKernel(CTask &task)
       {"CAlloc", reinterpret_cast<uintptr_t>(CAllocHC)},
       {"ACAlloc", reinterpret_cast<uintptr_t>(ACAllocHC)},
       {"AMAlloc", reinterpret_cast<uintptr_t>(AMAllocHC)},
+      {"Mem32DevAlloc", reinterpret_cast<uintptr_t>(Mem32DevAllocHC)},
+      {"Mem32DevFree", reinterpret_cast<uintptr_t>(Mem32DevFreeHC)},
+      {"Mem64DevAlloc", reinterpret_cast<uintptr_t>(Mem64DevAllocHC)},
+      {"Mem64DevFree", reinterpret_cast<uintptr_t>(Mem64DevFreeHC)},
+      {"MemPageTable", reinterpret_cast<uintptr_t>(MemPageTableHC)},
+      {"Scale2Mem", reinterpret_cast<uintptr_t>(Scale2MemHC)},
       {"AMAllocIdent", reinterpret_cast<uintptr_t>(AMAllocIdentHC)},
       {"MAllocAligned", reinterpret_cast<uintptr_t>(MAllocAlignedHC)},
       {"CAllocAligned", reinterpret_cast<uintptr_t>(CAllocAlignedHC)},

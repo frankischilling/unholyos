@@ -410,7 +410,7 @@ SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
 HASH_LOOKUP_PROBE := Linux/Fixtures/HashLookupProbe.HC
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 PROCESSOR_INTRINSIC_PROBE := Linux/Fixtures/ProcessorIntrinsicProbe.HC
-PROCESSOR_SERVICES_PROBES := $(addprefix Linux/Fixtures/,ProcessorServices.HC RepOutByte.HC DebugExtensionProbe.HC TimerProfilerProbe.HC KernelMiscProbe.HC)
+PROCESSOR_SERVICES_PROBES := $(addprefix Linux/Fixtures/,ProcessorServices.HC RepOutByte.HC DebugExtensionProbe.HC TimerProfilerProbe.HC KernelMiscProbe.HC MemPhysicalProbe.HC)
 PUBLIC_CALL_PROBE := Linux/Fixtures/PublicCallProbe.HC
 SCALAR_DEREF_PROBE := Linux/Fixtures/ScalarDerefProbe.HC
 AGGREGATE_SCALAR_PROBE := Linux/Fixtures/AggregateScalarProbe.HC
@@ -491,8 +491,7 @@ EXTERN_IMPORT_PROBES := $(addprefix Linux/Fixtures/,ExternImportOption.PRJ Exter
 	AOTLocalExternBuild.HC AOTLocalExternProbe.HC AOTRuntimeExternProbe.HC)
 EXTERN_IMPORT_TEST_ISO := $(BUILD)/extern-import-test.iso
 
-# Bootable DVD images use the same Adam source initialization.
-$(ISO) $(foreach target,$(filter %_ISO,$(.VARIABLES)),$($(target))): $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk
+include Linux/MakeBootMedia.mk
 
 .PHONY: all run test test-host-modules test-native-imports test-late-imports test-load-api test-load-pass2 test-compiler-defines test-string-defines test-system-defines test-color-conversions test-format-missing-args test-internal-types test-class-records
 .PHONY: test-function-records
@@ -557,7 +556,7 @@ test-kernel-cfg: $(BUILD)/Linux/TestKernelCfg
 
 test: test-kernel-cfg
 
-KCFG_BOOT_MEDIA := $(LOADER) $(ISO_TOOL) $(STARTUP_DOC) Linux/Fixtures/KernelCfgProbe.HC $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk
+KCFG_BOOT_MEDIA := $(LOADER) $(ISO_TOOL) $(STARTUP_DOC) Linux/Fixtures/KernelCfgProbe.HC $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk $(BOOT_PROBE_LISTS) Linux/MakeBootMedia.mk
 $(BUILD)/kernel-cfg-test.iso: $(TEST_KERNEL) $(KCFG_BOOT_MEDIA)
 $(BUILD)/kernel-cfg-ide-test.iso: $(BUILD)/Kernel/KernelCfgTest.BIN.C $(KCFG_BOOT_MEDIA)
 $(BUILD)/kernel-cfg-explicit-ide-test.iso: $(BUILD)/Kernel/KernelCfgExplicitTest.BIN.C $(KCFG_BOOT_MEDIA)

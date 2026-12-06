@@ -3766,6 +3766,20 @@ invalidation, and `RCache`. The cache key is the drive pointer and
 absolute 512-byte block number. Cache hits do not promote entries;
 `RCache` consumes cached prefixes and suffixes. DVD startup selects
 the pinned distribution's `Scale2Mem(2048,0x40000)` configuration.
+
+`Kernel/Mem/MemPhysical.cpp` exposes Terry A. Davis's `Scale2Mem`
+to HolyC and uses it during disk-cache initialization. It takes the
+allocated size from the data pool or falls back to the code pool.
+The interpolation uses signed division after the 64-bit product wraps.
+The `Mem32DevAlloc` and `Mem32DevFree` entries share the boot device
+range list. Free marks the range unused without coalescing it. If a
+native metadata allocation fails, the allocator releases the device
+semaphore and returns nil. `Mem64DevAlloc` updates the page entries
+under the same semaphore. `Mem64DevFree` rewinds only the current
+allocation and leaves the page entries in place. The public page-entry
+lookup in `Kernel/Mem/PageTables.cpp` uses the level selected by the
+page size. Both boot paths build 2 MiB mappings. The pinned reference
+leaves its 1 GiB capability selection disabled.
 This is not yet a general implementation of the kernel configuration
 language.
 

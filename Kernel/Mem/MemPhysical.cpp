@@ -1,6 +1,25 @@
 #include "../KernelB.hpp"
 
 constexpr uint32_t MRT_UNUSED = 0;
+constexpr uint32_t MRT_DEV = 2;
+
+[[gnu::noinline]] static void MemDevLock()
+{
+  uint8_t old;
+  do {
+    asm volatile("lock btsq $0,%1; setc %0"
+                 : "=q"(old),"+m"(sys_semas[SEMA_DEV_MEM].flags) : : "cc","memory");
+    if (!old)
+      return;
+    _YIELD();
+  } while (true);
+}
+
+[[gnu::noinline]] static void MemDevUnlock()
+{
+  asm volatile("lock btrq $0,%0"
+               : "+m"(sys_semas[SEMA_DEV_MEM].flags) : : "cc","memory");
+}
 
 static void Mem32LinkBefore(CMemRange *range, CMemRange *next)
 {
@@ -84,6 +103,92 @@ bool Mem32DevInit(CHeapCtrl *hc)
   return true;
 }
 
+extern "C" uintptr_t Mem32DevAlloc(int64_t size,int64_t alignment)
+{
+  MemDevLock();
+  auto *head=&dev.mem32_head;
+  auto *hc=adam_task->data_heap;
+  const auto align_mask=uint64_t(alignment)-1;
+  uintptr_t result=0;
+  for (auto *free=head->next;free!=head;free=free->next) {
+    auto base=(free->base+align_mask)&~align_mask;
+    if (free->type!=MRT_UNUSED || base+uint64_t(size)-1>=free->base+free->size)
+      continue;
+    auto *range=reinterpret_cast<CMemRange *>(MAlloc(sizeof(CMemRange),hc));
+    if (range) {
+      range->type=MRT_DEV;
+      range->flags=0;
+      range->base=base;
+      range->size=uint64_t(size);
+      if (Mem32DevIns(range,hc)==CMem32Insert::Inserted)
+        result=range->base;
+      else
+        Free(range);
+    }
+    break;
+  }
+  MemDevUnlock();
+  return result;
+}
+
+extern "C" void Mem32DevFree(uintptr_t base)
+{
+  if (!base)
+    return;
+  MemDevLock();
+  auto *head=&dev.mem32_head;
+  for (auto *range=head->next;range!=head;range=range->next)
+    if (range->base==base) {
+      range->type=MRT_UNUSED;
+      break;
+    }
+  MemDevUnlock();
+}
+
+static void InvlPg(uintptr_t addr)
+{
+  asm volatile("invlpg (%0)" : : "r"(addr) : "memory");
+}
+
+extern "C" uintptr_t Mem64DevAlloc(const int64_t *pages1Gig)
+{
+  constexpr uintptr_t gig = uintptr_t{1} << 30;
+  auto i=uint64_t(*pages1Gig);
+  MemDevLock();
+  while (i--) {
+    uintptr_t base = (dev.mem64_ptr -= gig);
+    for (uintptr_t offset=0;offset<gig;offset+=mem_page_size) {
+      auto *pte = MemPageTable(base + offset);
+      *pte = (*pte & ~uint64_t{0x18}) | 0x11;
+      InvlPg(base);
+    }
+  }
+  MemDevUnlock();
+  return dev.mem64_ptr;
+}
+
+extern "C" void Mem64DevFree(uintptr_t base,int64_t pages1Gig)
+{
+  if (!base)
+    return;
+  MemDevLock();
+  if (base==dev.mem64_ptr)
+    dev.mem64_ptr+=uint64_t(pages1Gig)<<30;
+  MemDevUnlock();
+}
+
+void UncachedAliasAlloc()
+{
+  constexpr uintptr_t bytes = uintptr_t{1} << 32;
+  const int64_t pages1Gig=4;
+  dev.uncached_alias=Mem64DevAlloc(&pages1Gig);
+  for (uintptr_t offset=0;offset<bytes;offset+=mem_page_size) {
+    uintptr_t addr = dev.uncached_alias + offset;
+    *MemPageTable(addr) = offset | 0x197;
+    InvlPg(addr);
+  }
+}
+
 uint64_t BIOSTotalMem()
 {
   uint64_t e801 =
@@ -98,32 +203,13 @@ uint64_t BIOSTotalMem()
   return e801 > e820 ? e801 : e820;
 }
 
-static void InvlPg(uintptr_t addr)
+extern "C" int64_t Scale2Mem(int64_t min,int64_t max,int64_t limit)
 {
-  asm volatile("invlpg (%0)" : : "r"(addr) : "memory");
-}
-
-static uintptr_t Mem64DevAlloc(unsigned gigs)
-{
-  constexpr uintptr_t gig = uintptr_t{1} << 30;
-  for (unsigned i = 0; i < gigs; i++) {
-    uintptr_t base = (dev.mem64_ptr -= gig);
-    for (uintptr_t offset = 0; offset < gig; offset += MEM_PAGE_SIZE) {
-      auto *pte = MemPageTable(base + offset);
-      *pte = (*pte & ~uint64_t{0x18}) | 0x11;
-      InvlPg(base);
-    }
-  }
-  return dev.mem64_ptr;
-}
-
-void UncachedAliasAlloc()
-{
-  constexpr uintptr_t bytes = uintptr_t{1} << 32;
-  dev.uncached_alias = Mem64DevAlloc(4);
-  for (uintptr_t offset = 0; offset < bytes; offset += MEM_PAGE_SIZE) {
-    uintptr_t addr = dev.uncached_alias + offset;
-    *MemPageTable(addr) = offset | 0x197;
-    InvlPg(addr);
-  }
+  const auto *bp=SYS_DATA_BP?SYS_DATA_BP:SYS_CODE_BP;
+  auto i=bp->alloced_u8s;
+  if (i>=limit)
+    return max;
+  // HolyC wraps the subtraction and multiplication before signed division.
+  auto product=int64_t((uint64_t(max)-uint64_t(min))*uint64_t(i));
+  return int64_t(uint64_t(min)+uint64_t(product/limit));
 }
