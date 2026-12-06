@@ -341,11 +341,11 @@ constexpr CTextProbe list_utilities_probes[]{
 
 constexpr CTextProbe optimizer_probes[]{
     {"optimizer", "/OptimizerProbe.HC", "", "Optimizer probe ",
-     "Optimizer probe ", "Optimizer probe 3FF\n", {}, true}};
+     "Optimizer probe ", "Optimizer probe 7FF\n", {}, true}};
 constexpr CTextProbe optimizer_aot_probes[]{
     {"optimizer-aot", "/OptimizerAOTProbe.HC", "", "Optimizer AOT compile ",
      "Optimizer AOT load ",
-     "Optimizer AOT compile 0\nOptimizer probe 3FF\nOptimizer AOT load 1\n",
+     "Optimizer AOT compile 0\nOptimizer probe 7FF\nOptimizer AOT load 1\n",
      {}, true}};
 
 constexpr CTextProbe register_allocation_probes[]{

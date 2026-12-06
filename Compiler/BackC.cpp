@@ -782,7 +782,11 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   if (op == IC_SHL_CONST || op == IC_SHR_CONST) {
     bool uns=IsUnsigned(left) || IsUnsigned(code[node.right].type);
-    out.Bytes(0x48,0xC1,op==IC_SHL_CONST?0xE0:uns?0xE8:0xF8,node.data);
+    uint8_t modrm=op==IC_SHL_CONST?0xE0:uns?0xE8:0xF8;
+    if (node.data==1)
+      out.Bytes(0x48,0xD1,modrm);
+    else
+      out.Bytes(0x48,0xC1,modrm,node.data);
     return true;
   }
   if (node.rhs.kind!=COptRhsKind::Stack) {

@@ -4080,15 +4080,20 @@ The emitter handles `IC_ADD_CONST`, `IC_SUB_CONST`, `IC_SHL_CONST`, and
 `IC_SHR_CONST` using the reference opcode identifiers.
 
 Integer operations preserve the existing 64-bit intermediate semantics;
-constant division faults remain executable. Immediate multiplication and
-unsigned division by powers of two use shifts. Constant branches retain
+constant division faults remain executable. As in
+`Compiler/OptPass012.HC::IC_DIV`, run-time division by a literal integer
+power of two uses a right shift. Arithmetic right shifts round negative
+signed values down. Signed constant folding and division by a variable
+retain truncation toward zero. Division by one keeps the numerator.
+Immediate multiplication by a power of two uses a left shift.
+`Compiler/BackA.HC::ICShift` emits the implicit-count encoding for one-bit
+shifts. Constant branches retain
 evaluation order and comparison-chain links. As in
 `Compiler/OptPass012.HC::IC_MUL`, the compiler evaluates literal binary64
 products using its x87 control word. Products outside the supported
 normal range and those that could raise an unmasked precision exception
 remain executable. The other arithmetic folds require an exact result
-at single precision. Dynamic signed division strength reduction still
-needs reference validation.
+at single precision.
 
 ## Frame operand allocation
 

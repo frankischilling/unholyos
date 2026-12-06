@@ -332,10 +332,14 @@ static void OptStrength(CIntermediateCode &node,const CIntermediateCode *code)
       break;
     case IC_MUL:
     case IC_DIV:
-      if (n && !(n&(n-1)) && (node.code==IC_MUL ||
-          IsUnsigned(left.type) || IsUnsigned(right.type))) {
-        node.code=node.code==IC_MUL?IC_SHL_CONST:IC_SHR_CONST;
-        node.data=__builtin_ctzll(n);
+      if (n && !(n&(n-1))) {
+        if (node.code==IC_DIV && n==1) {
+          node.code=IC_HOLYC_TYPECAST;
+          node.right=NO_IC;
+        } else {
+          node.code=node.code==IC_MUL?IC_SHL_CONST:IC_SHR_CONST;
+          node.data=__builtin_ctzll(n);
+        }
       }
       break;
     default: break;
