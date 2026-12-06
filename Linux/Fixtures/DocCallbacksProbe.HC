@@ -44,6 +44,8 @@ U0 DocCallbacksProbe()
 {
   I64 checks=0,old_getstr=fp_getstr2,old_doc_put=fp_doc_put;
   I64 left,right,has_action,left_macro,right_macro,click;
+  I64 macro_error=0;
+  Bool macro_bottom=FALSE;
   CDoc *doc;
   CDocEntry *entry;
   Bool was_raw,was_filter;
@@ -131,15 +133,29 @@ U0 DocCallbacksProbe()
   right_macro=Str2I64(Define("DOCCBMACRO"));
   if (click==52 && has_action && right_macro==62)
     checks|=4096;
+  entry=DocPrint(doc,"$$MA-X+LIS,\"Throw\",LM=\"throw('DocMacro',TRUE);\"$$");
+  doc->cur_entry=entry;
+  doc->cur_col=1;
+  doc->cmd_U8=CH_SPACE;
+  try {
+    DocEntryRun(doc,entry,TRUE);
+  } catch {
+    macro_error=Fs->except_ch;
+    macro_bottom=doc->cur_entry==doc && !doc->cur_col && doc->owning_task==Fs;
+    if (macro_error=='DocMacro' && macro_bottom)
+      checks|=8192;
+    Fs->catch_except=TRUE;
+  }
   if (!was_filter)
     LBtr(&Fs->task_flags,TASKf_INPUT_FILTER_TASK);
   DocUnlock(doc);
   DocDel(doc);
-  if (checks!=0x1FFF) {
+  if (checks!=0x3FFF) {
     "\nCallback calls %d %d, last flags %d\n",
         callback_get_calls,callback_doc_calls,callback_flags;
     "Link action returns %d %d\n",left,right;
     "Click callback macro values %d %d\n",left_macro,right_macro;
+    "Macro exception %X, cursor at bottom %d\n",macro_error,macro_bottom;
   }
   "\nDocument callbacks %X DONE\n",checks;
 }

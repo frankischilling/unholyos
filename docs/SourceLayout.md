@@ -2069,7 +2069,9 @@ before the entry's expression and callback fields are read.
 expression from inside the link callback. Entry callbacks run with the
 document unlocked. The runner reads the macro flags and text after the
 entry callback returns. The same probe replaces a left macro and adds a
-right macro from the corresponding callbacks. Live tags in
+right macro from the corresponding callbacks. When a synchronous macro
+throws, the runner moves the cursor to the bottom and propagates the
+exception to the caller. Live tags in
 `DocRecalc.cpp` receive the locked document, entry, and owning memory task.
 A tag callback that throws falls back to an empty tag during that refresh.
 `DocRecalcLib.cpp` supplies
