@@ -563,9 +563,9 @@ int main(int argc, char **argv)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/GodVocabularyProbe.HC",
                               "GodVocabularyProbe.HC");
       } else if (!reference && raw_vga) {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/RawVGAProbe.HC",
-                              "RawVGAProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/VGAPlanes.HC", "VGAPlanes.HC");
+        for (const auto &probe : raw_vga_probes)
+          VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,
+                                probe.source + 1);
       } else if (!reference && raw_reports) {
         for (const auto &probe : raw_report_probes)
           VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,

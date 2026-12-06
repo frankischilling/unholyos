@@ -1676,21 +1676,27 @@ before copying them to VGA. In
 `Adam/Gr/GrScrn.HC::GrUpdateVGAGraphics`, TempleOS writes changed words
 one plane at a time. The native screen update groups planes that need the
 same 64-pixel pattern at the same address. One VGA map-mask write selects
-the planes for each group. `GrAsm.asm::GrUpdateVGAWords` walks each group
-and uses the eight `XLATB` and `ROR` pairs from the reference
+the planes for each group. The cache scan walks each plane in address order
+and records which words changed before grouping them.
+`GrAsm.asm::GrUpdateVGAWords` walks each group and uses the eight
+`XLATB` and `ROR` pairs from the reference
 `GrAsm.HC::_GR_UPDATE_LINE64` to reverse the bits in each byte. The final
 map mask selects plane 3. A forced flush sends every word of each plane
 through `GrUpdateLine64FlushCache`.
 
 `GrUpdateVGAGraphics` takes the destination from `text.vga_alias`, as
-TempleOS does. Only the hardware aperture uses grouped plane writes. A
-redirected destination receives each plane in order because a RAM buffer
-does not apply the VGA map mask. The zoom test checks a redirected full
-flush, colliding delta writes from two planes, and an unchanged word.
+TempleOS does. Grouped writes require the hardware aperture and disjoint
+source and cache buffers. A redirected RAM destination receives each plane
+in order because RAM does not apply the VGA map mask. Overlapping buffers
+also use plane order so each plane sees the preceding plane's cache writes.
+The zoom test checks a redirected full flush, colliding delta writes from
+two planes, and an unchanged word.
 
 `make test-raw-vga` checks the aperture and the image cache for all 15
-nonempty map masks, mixed plane data, and a forced repaint. To measure
-window movement, run `build/Linux/TestBoot --window-drag qemu-system-x86_64 build/unholyos.iso build/window-drag`.
+nonempty map masks, mixed plane data, and a forced repaint. The overlap
+probe checks all four plane writes after one update at a band boundary.
+To measure window movement, run
+`build/Linux/TestBoot --window-drag qemu-system-x86_64 build/unholyos.iso build/window-drag`.
 Use `--window-drag-reference` with the stock DVD for the same keyboard
 and mouse input. The test reports completed window updates per second,
 sampled guest FPS, and the distance the window moved in text columns.
