@@ -4745,7 +4745,7 @@ Ctrl+Y calls `DocChar.cpp::EdLineDel`, following
 layout coordinate and preserves entries marked by the line filter.
 `DocRecalc.cpp` records the position of skipped entries during a
 full recalculation, following the skipped-entry loop in
-`Adam/DolDoc/DocRecalc.HC`. The layout loop copies the 24-byte
+`Adam/DolDoc/DocRecalc.HC`. Both layout loops copy the 24-byte
 `CDocSettings` record in three quadwords. Ctrl+O expands all tree widgets and
 Ctrl+Shift+O collapses them through `DocRecalcLib.cpp::DocCollapseCpp`.
 Tree layout follows `DOCEF_TREE`, including text entries marked as
