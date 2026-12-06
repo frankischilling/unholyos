@@ -32,9 +32,11 @@ extern "C" int64_t EndianI64Cpp(int64_t d)
 extern "C" int64_t BCntCpp(int64_t d)
 {
   auto bits=static_cast<uint64_t>(d);
-  int64_t res=0;
-  for (int i=0;i<8;i++,bits>>=8)
+  uint32_t res=0;
+  for (int i=0;i<8;i+=2,bits>>=16) {
     res+=set_bits_table[static_cast<uint8_t>(bits)];
+    res+=set_bits_table[static_cast<uint8_t>(bits>>8)];
+  }
   return res;
 }
 
