@@ -146,16 +146,18 @@ static CDocEntryBase *DocWordWrapAdd(CDoc &doc, CDocEntryBase &entry,
   return nullptr;
 }
 
-static void DocSetColor(CDocSettings &settings, int64_t attr, uint8_t type)
+static uint8_t DocSetColor(CDocSettings &settings, uint8_t cur_u8_attr,
+                           int64_t attr, uint8_t type)
 {
   bool background = type == DOCT_BACKGROUND || type == DOCT_DFT_BACKGROUND;
   unsigned shift = background ? 4 : 0;
   unsigned mask = 0xF << shift;
   unsigned bits = attr == DOC_DFT ? settings.dft_text_attr & mask
                                   : (unsigned(attr) & 15) << shift;
-  settings.cur_text_attr = (settings.cur_text_attr & ~mask) | bits;
+  settings.cur_text_attr = (cur_u8_attr & ~mask) | bits;
   if (type == DOCT_DFT_FOREGROUND || type == DOCT_DFT_BACKGROUND)
     settings.dft_text_attr = (settings.dft_text_attr & ~mask) | bits;
+  return settings.cur_text_attr;
 }
 
 static uint8_t DocColor(const CDocEntryBase &entry, uint8_t text)
@@ -468,6 +470,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   unsigned __int128 best_d = INT64_MAX;
   CDocSettings settings;
   MemCpy(&settings, &doc.settings_head, sizeof(settings));
+  uint8_t cur_u8_attr = settings.cur_text_attr;
   int32_t x = 0, y = 0, page_line = 0;
   const auto adjust_page=[&] {
     const auto left=settings.left_margin+settings.indent;
@@ -511,7 +514,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         entry->y = y;
         entry->page_line_num = page_line;
         MemCpy(&entry->settings, &settings, sizeof(settings));
-        entry->type = (entry->type & ~0xFF00u) | (uint32_t(settings.cur_text_attr) << 8);
+        entry->type = (entry->type & ~0xFF00u) | (uint32_t(cur_u8_attr) << 8);
         entry->de_flags = (entry->de_flags & ~layout_flags) | (doc.flags & layout_flags);
       }
       entry = entry->next;
@@ -541,9 +544,20 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       continue;
     }
     auto type = entry->Type();
+    // Publish the inherited settings before a callback or word-wrap split.
+    static_assert(sizeof(settings) == 3 * sizeof(uint64_t));
+    auto *dst = &entry->settings;
+    auto *src = &settings;
+    size_t qwords = sizeof(settings) / sizeof(uint64_t);
+    asm volatile("rep movsq"
+                 : "=m"(entry->settings), "+D"(dst), "+S"(src), "+c"(qwords)
+                 : "m"(settings));
     if ((entry->de_flags & (DOCEF_TAG_CB | DOCEF_DEFINE)) &&
-        !(entry->de_flags & (DOCEF_LST | DOCEF_SKIP | DOCEF_FILTER_SKIP)))
+        !(entry->de_flags & (DOCEF_LST | DOCEF_SKIP | DOCEF_FILTER_SKIP))) {
       DocRefreshTag(doc, *entry);
+      settings = entry->settings;
+      type = entry->Type();
+    }
     auto tag_len = DocTagLength(*entry);
     if (full_refresh &&
         ((type == DOCT_TEXT && entry->type == entry->next->type) ||
@@ -577,6 +591,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       if (auto *newline = DocWordWrapAdd(doc, *entry, len, right_margin, x,
                                          settings.left_margin)) {
         entry = newline;
+        entry->settings = settings;
         type = DOCT_SOFT_NEW_LINE;
         len = 0;
       }
@@ -593,20 +608,13 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       if (y < doc.min_y)
         doc.min_y = y;
     }
-    uint32_t color = uint32_t(DocColor(*entry, settings.cur_text_attr)) << 8;
+    uint32_t color = uint32_t(DocColor(*entry, cur_u8_attr)) << 8;
     entry->type = (entry->type & ~0xFF00u) | color;
-    // Copy the same settings record in three quadwords on the layout hot path.
-    static_assert(sizeof(settings) == 3 * sizeof(uint64_t));
-    auto *dst = &entry->settings;
-    auto *src = &settings;
-    size_t qwords = sizeof(settings) / sizeof(uint64_t);
-    asm volatile("rep movsq" : "+D"(dst), "+S"(src), "+c"(qwords) : : "memory");
     auto attr =
         (entry->type & 0xFFFFFF00u) | format |
         ((uint32_t(settings.shifted_x) & 31) << 16) |
         ((uint32_t(settings.shifted_y) & 31) << 21);
     const bool newline = type == DOCT_NEW_LINE || type == DOCT_SOFT_NEW_LINE;
-    auto tab_width = ((x + 8) & ~7) - x;
     const bool draw_entry = screen && !(entry->de_flags & DOCEF_DONT_DRAW);
     const bool find_entry =
         find_cursor && !(entry->de_flags & DOCEF_NO_CLICK_ON) &&
@@ -614,11 +622,10 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     const bool sprite = type == DOCT_SPRITE;
     const bool border = task && (entry->de_flags & DOCEF_BORDER_PLOT) &&
                         !(task->display_flags & DISPLAYF_NO_BORDER);
-    const auto col = x - x0, row = y - y0;
     const bool at_cursor = doc.cur_entry == entry;
     if (at_cursor && type != DOCT_TEXT && !(doc.flags & DOCF_DONT_HIGHLIGHT_CURSOR))
       attr ^= 0xFF00;
-    entry->settings.final_u32_attr = attr;
+    entry->settings.final_u32_attr = settings.final_u32_attr = attr;
     if (at_cursor) {
       cursor_y=entry->y;
       if ((recalc_flags & RECALCF_ADD_CURSOR) && !added_cursor)
@@ -656,7 +663,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         sprite_dc->color.c0.color =
             ((attr >> 12) & 15) ^ (task->text_attr >> 4);
         sprite_dc->bkcolor = sprite_dc->color;
-        auto sprite_x = col;
+        auto sprite_x = x - x0;
         if (entry->de_flags & DOCEF_TAG) {
           if (!(entry->de_flags & DOCEF_FROM_START))
             sprite_x += len;
@@ -664,7 +671,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
             // DocRecalc.HC subtracts the exhausted tag counter, which is -1.
             sprite_x += int64_t(len) + 1;
         }
-        auto xx = sprite_x * 8, yy = row * 8;
+        auto xx = sprite_x * 8, yy = (y - y0) * 8;
         auto *elems = full->bin_data->data;
         size_t size = full->bin_data->size;
         auto types = SpriteTypeMask(elems, size);
@@ -696,7 +703,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     }
     if (find_entry && ((entry->de_flags & DOCEF_TAG) || newline ||
                        type == DOCT_TAB || sprite)) {
-      int64_t width = type == DOCT_TAB ? tab_width : len;
+      int64_t width = type == DOCT_TAB ? 8 - (x & 7) : len;
       // The screen pass draws visible entries as a range. Its cursor search
       // sees their starting cell, while the explicit find pass sees each cell.
       int64_t text_col = draw_entry || scrolling_x ? 0 : int64_t(doc.x) - x;
@@ -718,13 +725,14 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       }
     }
     if (draw_entry) {
+      const auto col = x - x0, row = y - y0;
       const bool visible_row = y_plot_top <= y && y <= y_plot_bottom;
       if (newline) {
         if (visible_row)
           TextLenAttrCpp(task, col, row, task->win_width - col,
-                         uint32_t(settings.cur_text_attr) << 8);
+                         uint32_t(cur_u8_attr) << 8);
       } else if (type == DOCT_TAB) {
-        auto count = tab_width;
+        auto count = 8 - (x & 7);
         if (border) {
           for (int64_t i = 0; i < count; ++i)
             TextCharCpp(task, true, col + i, row, attr | ' ');
@@ -799,7 +807,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     } else if (type == DOCT_TAB) {
       x = (x + 8) & ~7;
     } else if (type == DOCT_PMT) {
-      settings.cur_text_attr = (settings.cur_text_attr & 0xF0) | GREEN;
+      cur_u8_attr = (cur_u8_attr & 0xF0) | GREEN;
       if (y==cursor_y) {
         doc.cur_entry=entry->next;
         doc.cur_col=doc.cur_entry->min_col;
@@ -810,31 +818,33 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     } else if (type == DOCT_PAGE_LEN) {
       const auto height=entry->de_flags&DOCEF_WIN_REL && task ? task->win_height : 0;
       if (full->attr>-height && full->attr<=UINT16_MAX-height)
-        settings.page_len=full->attr+height;
+        entry->settings.page_len=settings.page_len=full->attr+height;
       adjust_page();
     } else if (type == DOCT_LEFT_MARGIN) {
       left_margin = full->attr;
-      settings.left_margin = left_margin;
+      entry->settings.left_margin = settings.left_margin = left_margin;
       x = settings.left_margin + settings.indent;
       adjust_page();
     } else if (type == DOCT_RIGHT_MARGIN) {
       right_margin=entry->de_flags&DOCEF_WIN_REL && task
           ? int64_t(uint64_t(task->win_width-1)-uint64_t(full->attr)) : full->attr;
-      settings.right_margin = right_margin;
+      entry->settings.right_margin = settings.right_margin = right_margin;
       adjust_page();
     } else if (type == DOCT_HEADER) {
-      settings.header=full->attr;
+      entry->settings.header=settings.header=full->attr;
       adjust_page();
     } else if (type == DOCT_FOOTER) {
-      settings.footer=full->attr;
+      entry->settings.footer=settings.footer=full->attr;
       adjust_page();
     } else if (type == DOCT_INDENT) {
-      settings.indent =
+      entry->settings.indent = settings.indent =
           full->attr + ((entry->de_flags & DOCEF_LEFT_X) ? 0 : settings.indent);
       x = settings.left_margin + settings.indent;
       adjust_page();
     } else if (type >= DOCT_FOREGROUND && type <= DOCT_DFT_BACKGROUND) {
-      DocSetColor(settings, full->attr, type);
+      cur_u8_attr=DocSetColor(settings,cur_u8_attr,full->attr,type);
+      entry->settings.cur_text_attr=settings.cur_text_attr;
+      entry->settings.dft_text_attr=settings.dft_text_attr;
     } else if (type == DOCT_WORD_WRAP) {
       if (full->attr)
         doc.flags |= DOCF_WORD_WRAP;
@@ -881,9 +891,9 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       doc.flags |= DOCF_HAS_SONG;
       x += len;
     } else if (type == DOCT_SHIFTED_X) {
-      settings.shifted_x = full->attr;
+      entry->settings.shifted_x = settings.shifted_x = full->attr;
     } else if (type == DOCT_SHIFTED_Y) {
-      settings.shifted_y = full->attr;
+      entry->settings.shifted_y = settings.shifted_y = full->attr;
     } else {
       x += len;
       if (type==DOCT_HTML_CODE && (recalc_flags&RECALCF_TO_HTML) &&
@@ -948,6 +958,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     head.y = y;
     head.page_line_num = page_line;
     MemCpy(&head.settings, &settings, sizeof(settings));
+    head.type = (head.type & ~0xFF00u) | (uint32_t(cur_u8_attr) << 8);
     if (doc.cur_entry == &head && (recalc_flags & RECALCF_ADD_CURSOR)) {
       // Visiting a cursor inserted after the final tag moves the caret to the head.
       int64_t len = 0;
