@@ -5015,10 +5015,17 @@ leave no usable block or exceed the 32-bit block field.
 pool's locked free lists. Direct page allocations charge the pool.
 Task-owned blocks also link into the owning heap and update its counters.
 The shared native allocator rejects nonpositive requests.
+`CMemLock` in `Kernel/KernelB.hpp` uses the carry flag from the locked
+bit test to retry, pausing only on contention. It saves and restores
+flags as in `Kernel/Mem/MemPag.HC`. The first free-list lookup runs
+inline with pool accounting. The fallback keeps the reference order
+of the unbucketed list followed by larger buckets.
 `Kernel/Mem/HeapCtrl.cpp` follows `HeapCtrlInit` and `HeapCtrlDel` in
 `Kernel/Mem/HeapCtrl.HC`. Initialization preserves unrelated fields in
 a supplied header. The HolyC entry uses a zeroed allocation when the
-header is omitted.
+header is omitted. A nil heap pool stays nil in the header. Task-owned
+page allocations and frees then use `sys_code_bp`, as when
+`Adam/Opt/Utils/HeapLog.HC` passes a nil `sys_data_bp`.
 
 ## Adam CPU report and server loop
 
