@@ -91,6 +91,7 @@ bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
             MemCpy(&task->answer_time, &elapsed, sizeof(elapsed));
           }
           task->new_answer = true;
+          cc.pmt_line=0;
         }
       }
       if (!keep)
@@ -204,7 +205,7 @@ void UserTaskCont()
 {
   auto *task = CurrentTask();
   for (;;) {
-    const auto result = ExePutS(nullptr, nullptr, CCF_CMD_LINE | CCF_PMT);
+    const auto result=ExePutS(nullptr,nullptr,CCF_CMD_LINE|CCF_PMT|CCF_QUESTION_HELP);
     if (result.okay)
       break;
     auto *doc = task->put_doc;

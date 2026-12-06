@@ -19,6 +19,7 @@ PagePoolProbe
 DefaultHeapPoolProbe
 HeapLogProbe
 MemoryReportProbe
+PromptCompilerProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

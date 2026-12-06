@@ -329,6 +329,17 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     return;
   }
   if (desktop == CDesktopTest::UserTerminal) {
+    key("ret");
+    key("shift-slash");
+    key("ret");
+    wait_text("Keyboard Ctrls");
+    snapshot("question-help");
+    key("esc");
+    wait([&](const Cells &cells) {
+      return visible(cells).find("Keyboard Ctrls") == std::string::npos;
+    }, "Question help did not close");
+    std::cout << "A bare question mark opened Help after an empty command line\n";
+
     cmd(R"(Free(GetStr("First cursor line\nSecond cursor line\n"));)");
     wait_text("Second cursor line ");
     key("up");
