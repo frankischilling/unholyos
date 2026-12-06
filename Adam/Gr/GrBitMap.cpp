@@ -192,7 +192,7 @@ static void GrBlotOpaque(CDC &dc, const CGrClip &c, const CDC &img)
       (dc.flags & (DCF_SCRN_BITMAP | DCF_ON_TOP)) == DCF_SCRN_BITMAP
           ? dc.win_task
           : nullptr;
-  const auto cells=gr_text_cells;
+  const auto cells=GrTextCells();
   for (int64_t j = c.h1; j < c.h2; j++) {
     const auto row = c.y + j;
     auto cell = (row >> 3) * TEXT_COLS + (left >> 3);
@@ -248,7 +248,7 @@ static void GrBlotTransparent(CDC &dc, const CGrClip &c, const CDC &img)
           ? dc.win_task : nullptr;
   const auto win_z=win_task ? win_task->win_z_num : 0;
   const auto *win_z_buf=gr.win_z_buf;
-  const auto cells=uint64_t(gr_text_cells);
+  const auto cells=uint64_t(GrTextCells());
   const uint8_t color=dc.color.c0.color;
   const uint64_t color8=uint64_t(color)*0x0101010101010101;
   const auto left=c.x+c.w1, right=c.x+c.w2;
@@ -707,7 +707,7 @@ extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
                               : color.c0.color];
   };
   uint64_t ink = probability ? random_ink() : row_colors[0];
-  const auto cells=gr_text_cells;
+  const auto cells=GrTextCells();
   for (int64_t j = c.h1; j < c.h2; j++) {
     const auto row = j + c.y;
     if (dither)

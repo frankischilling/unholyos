@@ -1,7 +1,7 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp
-EXTERN gr,gr_text_rows
+EXTERN gr
 
 SECTION .text
 BITS 64
@@ -38,7 +38,7 @@ TextCharCpp:
 	JG	.miss
 	CMP	R10,TEXT_COLS
 	JAE	.miss
-	CMP	R11,[REL gr_text_rows]
+	CMP	R11,[ABS SYS_FIXED_GR_TEXT_ROWS]
 	JAE	.miss
 	IMUL	R11,TEXT_COLS
 	ADD	R11,R10
@@ -62,7 +62,7 @@ TextLenClip:
 	ADD	RAX,[RDI+CTask_WIN_TOP]
 	CMP	RAX,[RDI+CTask_WIN_BOTTOM]
 	JG	.miss
-	CMP	RAX,[REL gr_text_rows]
+	CMP	RAX,[ABS SYS_FIXED_GR_TEXT_ROWS]
 	JAE	.miss
 	MOV	R10,[RDI+CTask_SCROLL_X]
 	SAR	R10,3

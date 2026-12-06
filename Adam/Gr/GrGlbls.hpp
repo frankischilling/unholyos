@@ -53,8 +53,14 @@ static_assert(sizeof(CGrGlbls) == 10507 && offsetof(CGrGlbls, to_8_bits) == 0 &&
 
 extern CGrGlbls gr;
 
-extern "C" {
-extern int64_t gr_text_rows,gr_text_cells;
+inline int64_t GrTextRows()
+{
+  return reinterpret_cast<const CSysFixedArea *>(SYS_FIXED_AREA)->gr_text_rows;
+}
+
+inline int64_t GrTextCells()
+{
+  return reinterpret_cast<const CSysFixedArea *>(SYS_FIXED_AREA)->gr_text_cells;
 }
 
 struct CGrPointOffsets

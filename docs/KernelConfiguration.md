@@ -131,6 +131,9 @@ initialization disabled.
 In both modes, `Kernel/KMain.cpp::SysGrInit` selects the dimensions before
 `StartOS` loads Adam. Native drawing routines use the same boot geometry
 that `Adam/Gr/GrGlbls.HC` captures in `TEXT_ROWS` and `TEXT_COLS`.
+The row and cell counts occupy unused space in the existing
+`CSysFixedArea` reservation. This keeps them out of the low-memory boot
+image and preserves the compiler module's import table.
 `Adam/Gr/GrScrn.cpp::GrUpdateTextModeText` writes character and attribute
 words through `text.vga_text_alias`, using the text cache and VGA flush flag
 from `Adam/Gr/GrScrn.HC`. The text-mode window manager applies the pointer

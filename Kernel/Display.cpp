@@ -145,7 +145,7 @@ extern "C" void BootTextLayer(CTask *)
   unsigned col=0;
   for (;col<TEXT_COLS && boot_text[col];col++)
     gr.text_base[col]=(WHITE<<8)|uint8_t(boot_text[col]);
-  MemSet(gr.text_base+col,0,(gr_text_cells-col)*sizeof(*gr.text_base));
+  MemSet(gr.text_base+col,0,(GrTextCells()-col)*sizeof(*gr.text_base));
 }
 
 void BootPutS(const char *text)

@@ -421,7 +421,6 @@ bool LoadKernel(CTask &task)
       {"ms_grid", reinterpret_cast<uintptr_t>(&ms_grid)},
       {"gr", reinterpret_cast<uintptr_t>(&gr)},
       {"gr_point_offsets", reinterpret_cast<uintptr_t>(&gr_point_offsets)},
-      {"gr_text_rows", reinterpret_cast<uintptr_t>(&gr_text_rows)},
       {"sprite_elem_base_sizes",
        reinterpret_cast<uintptr_t>(sprite_elem_base_sizes)},
       {"sys_winmgr_task", reinterpret_cast<uintptr_t>(&sys_winmgr_task)},

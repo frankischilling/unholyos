@@ -38,7 +38,7 @@ static void ACDocRst(int64_t left, int64_t top)
   task->text_attr = (LTGRAY << 4) | BLUE;
   task->display_flags &= ~DISPLAYF_SHOW;
   WinHorzCpp(left, TEXT_COLS - 2, task);
-  WinVertCpp(top, gr_text_rows - 2, task);
+  WinVertCpp(top, GrTextRows() - 2, task);
   DocCursorCpp(true, doc);
 }
 

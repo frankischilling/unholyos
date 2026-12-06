@@ -13,8 +13,8 @@ static void WinZBufFill(CTask *task)
   auto clamp = [](int64_t value, int64_t lo, int64_t hi) {
     return value < lo ? lo : value > hi ? hi : value;
   };
-  auto t = clamp(uint64_t(task->win_top) - border, 0, gr_text_rows - 1);
-  auto b = clamp(uint64_t(task->win_bottom) + border, t, gr_text_rows - 1);
+  auto t = clamp(uint64_t(task->win_top) - border, 0, GrTextRows() - 1);
+  auto b = clamp(uint64_t(task->win_bottom) + border, t, GrTextRows() - 1);
   auto l = clamp(uint64_t(task->win_left) - border, 0, TEXT_COLS - 1);
   auto r = clamp(uint64_t(task->win_right) + border, l, TEXT_COLS - 1);
   for (int64_t y = t; y <= b; y++)
@@ -47,7 +47,7 @@ extern "C" void WinZBufUpdateCpp()
   gr.highest_uncovered = z - 1;
   static_assert(TEXT_COLS%4==0);
   uint64_t previous=0;
-  const size_t cells=gr_text_cells;
+  const size_t cells=GrTextCells();
   for (size_t i=0;i<cells;i+=4) {
     uint64_t depths;
     __builtin_memcpy(&depths,gr.win_z_buf+i,sizeof(depths));

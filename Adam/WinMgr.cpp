@@ -872,7 +872,7 @@ bool WinMgrInit()
     return false;
   task->win_left = task->win_top = 0;
   task->win_right = TEXT_COLS - 1;
-  task->win_bottom = gr_text_rows - 1;
+  task->win_bottom = GrTextRows() - 1;
   WinDerivedValsUpdate(task);
   task->display_flags |= DISPLAYF_NO_BORDER | DISPLAYF_SHOW;
   task->win_inhibit &= ~WIF_SELF_CTRLS;

@@ -98,7 +98,7 @@ static CTextView GrTextView()
   if (gr.pan_text_y > 7)
     gr.pan_text_y = 7;
   return {TEXT_COLS - (gr.pan_text_x || gr.hide_col),
-          gr_text_rows - (gr.pan_text_y || gr.hide_row),
+          GrTextRows() - (gr.pan_text_y || gr.hide_row),
           gr.pan_text_x < 0,
           gr.pan_text_y < 0,
           gr.pan_text_x < 0 ? FONT_WIDTH : 0,
@@ -206,7 +206,7 @@ static void GrUpdateTextModeText(bool blink)
   auto *dst =
       reinterpret_cast<volatile uint16_t *>(text.vga_text_alias);
   const bool flush = GrTakeVGAFlush();
-  const auto cells = gr_text_cells;
+  const auto cells = GrTextCells();
   for (int64_t i = 0; i < cells; i++) {
     const auto ch = gr.text_base[i];
     uint16_t cell =
