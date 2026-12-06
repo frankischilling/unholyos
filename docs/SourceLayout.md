@@ -4578,6 +4578,14 @@ list entries have one. Partial passes still update widths when a live
 tag or formatted data changes. `DocColumnRefreshProbe.HC` exercises
 both pass types, including direct edits to text and hex entries.
 
+`DocRecalc.HC::DocRecalc` gives each entry the layout settings from
+the previous entry before calling a tag callback. Callback changes
+carry through layout, and document commands record their settings on
+the entries that apply them. The active text color follows the color
+commands separately from the archived settings. `DocTagSettingsProbe.HC`
+checks the inherited fields, callback writes, coordinates, and draw
+attributes.
+
 `Adam/DolDoc/DocRecalc.asm` scans tags in aligned eight-byte loads during
 layout. It returns the same first NUL offset as the byte scan used by
 `DocRecalc.HC::DocWordWrapDel`. Layout rereads each tag so direct HolyC
