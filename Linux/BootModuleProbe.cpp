@@ -14,8 +14,7 @@ void BootProgramFinish(const char *path,uint64_t checks)
 {
   BootSerialReport("finished ");
   SerialPutS(path);
-  BootHexField(", checks ",checks);
-  SerialPutS("\r\n");
+  BootHexLast(", checks ",checks);
 }
 
 CExeResult BootFileProgramReport(const CDrv &dv, const char *path)

@@ -10,6 +10,9 @@
 %ifndef KCFG_VAR_INIT
 %define KCFG_VAR_INIT -1
 %endif
+%ifndef KCFG_STAFF_MODE
+%define KCFG_STAFF_MODE 0
+%endif
 %ifndef KCFG_NO_MP
 %define KCFG_NO_MP 0
 %endif
@@ -68,7 +71,7 @@
 %if KCFG_MEM_INIT < -1 || KCFG_MEM_INIT > 255 || KCFG_HEAP_INIT < -1 || KCFG_HEAP_INIT > 255 || KCFG_VAR_INIT < -1 || KCFG_VAR_INIT > 255
 %error Kernel initialization values must be -1 or 0..255
 %endif
-%if KCFG_NO_MP < 0 || KCFG_NO_MP > 1 || KCFG_TEXT_MODE < 0 || KCFG_TEXT_MODE > 1 || KCFG_MOUNT_PRIMARY_HD < 0 || KCFG_MOUNT_PRIMARY_HD > 1 || KCFG_MOUNT_IDE_AUTO < 0 || KCFG_MOUNT_IDE_AUTO > 1
+%if KCFG_STAFF_MODE < 0 || KCFG_STAFF_MODE > 1 || KCFG_NO_MP < 0 || KCFG_NO_MP > 1 || KCFG_TEXT_MODE < 0 || KCFG_TEXT_MODE > 1 || KCFG_MOUNT_PRIMARY_HD < 0 || KCFG_MOUNT_PRIMARY_HD > 1 || KCFG_MOUNT_IDE_AUTO < 0 || KCFG_MOUNT_IDE_AUTO > 1
 %error Kernel configuration switches must be 0 or 1
 %endif
 %if (KCFG_BOOT_DRV_LET < 'C' || KCFG_BOOT_DRV_LET > 'L') && (KCFG_BOOT_DRV_LET < 'T' || KCFG_BOOT_DRV_LET > 'Z')

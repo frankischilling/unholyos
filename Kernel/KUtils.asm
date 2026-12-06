@@ -253,7 +253,7 @@ GLOBAL GrPaletteColorSetHC,GrPaletteColorGetHC
 GLOBAL GrPaletteGetHC,GrPaletteSetHC,PaletteSetStdHC,WinMgrTaskEntry
 GLOBAL CallHolyC1,CallHolyC3,CallHolyC4,CallHolyC5
 GLOBAL RawPrintHC,RawDHC,RawDmHC,TaskRegAddrHC,RawDrHC,DrHC
-GLOBAL BptFindHC,BptSHC,BptRHC,BHC,B2HC,GHC,G2HC,SHC,PanicHC,DbgHC,ExitHC,HelpHC,DocTopHC
+GLOBAL BptFindHC,BptSHC,BptRHC,BHC,B2HC,GHC,G2HC,SHC,PanicHC,DbgHC,HelpHC,DocTopHC
 GLOBAL GrScaleZoomHC,DrawStdMsHC,DrawGrabMsHC,WinFinalUpdateHC
 GLOBAL DrawWaitMsHC
 GLOBAL BootTextLayerHC
@@ -482,7 +482,7 @@ EXTERN DirContextNewCpp,DirContextDelCpp,Str2I64Cpp,Str2DateCpp,StrScanCpp
 EXTERN Str2F64Cpp,ChkPtrCpp,ClassRep2Cpp,ClassRepCpp,ClassRepDCpp,FunRepCpp,UfCpp
 EXTERN DCpp,DmCpp,DaCpp
 EXTERN RawPrintCpp,RawDCpp,RawDmCpp,TaskRegAddr,RawDrCpp,DrCpp
-EXTERN BptFindCpp,BptSCpp,BptRCpp,BCpp,B2Cpp,GCpp,G2Cpp,SCpp,PanicCpp,DbgCpp,ExitCpp,HelpCpp,DocTopCpp
+EXTERN BptFindCpp,BptSCpp,BptRCpp,BCpp,B2Cpp,GCpp,G2Cpp,SCpp,PanicCpp,DbgCpp,HelpCpp,DocTopCpp
 EXTERN DocMaxCpp,DocDataFmtCpp,DocDataScanCpp
 EXTERN DocFormCpp,DocEdCpp,DocFormFwdCpp,DocFormBwdCpp,ViewCpp,HomeSetCpp,ToUpperCpp
 EXTERN DocMenuCpp,PopUpMenuCpp,PopUpFormCpp,DocMenuTryCpp,DocMenuEndTaskCBCpp
@@ -1060,7 +1060,6 @@ HOLYC_CPP G2HC,G2Cpp,2
 HOLYC_CPP SHC,SCpp,2
 HOLYC_CPP PanicHC,PanicCpp,3
 HOLYC_CPP DbgHC,DbgCpp,2
-HOLYC_CPP ExitHC,ExitCpp,0
 HOLYC_CPP HelpHC,HelpCpp,0
 HOLYC_CPP DocTopHC,DocTopCpp,1
 HOLYC_CPP DHC,DCpp,3

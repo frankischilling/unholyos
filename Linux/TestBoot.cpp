@@ -41,6 +41,7 @@
 #include "TestStockOnce.hpp"
 #include "TestWindowDrag.hpp"
 #include "TestKernelMP.hpp"
+#include "TestStaffMode.hpp"
 
 int main(int argc, char **argv)
 {
@@ -61,6 +62,10 @@ int main(int argc, char **argv)
   if (argc==6 && (mode=="--kernel-mp" || mode=="--kernel-mp-reference"))
     return TestKernelMP(argv[2],argv[3],argv[4],fs::absolute(argv[5]),
                         mode.ends_with("-reference"));
+  if (argc==5 && (mode=="--staff-mode" || mode=="--staff-mode-reference" ||
+                  mode=="--staff-mode-boot"))
+    return TestStaffMode(argv[2],argv[3],fs::absolute(argv[4]),
+                         mode.ends_with("-reference"),mode=="--staff-mode-boot");
   if (IsSpriteDrawingMode(mode))
     return TestSpriteDrawing(argc, argv, mode.ends_with("-reference"));
   if (argc == 5 && IsDistroBootMode(mode))

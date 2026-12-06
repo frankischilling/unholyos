@@ -106,6 +106,12 @@ test-kernel-mp: $(TEST_ISO) $(NO_MP_ISO) $(BOOT_TEST)
 
 test: test-kernel-mp
 
+.PHONY: test-staff-mode
+test-staff-mode: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --staff-mode "$(QEMU)" $(TEST_ISO) $(BUILD)/staff-mode
+
+test: test-staff-mode
+
 .PHONY: test-dvd-installer-source
 test-dvd-installer-source: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --dvd-installer-source "$(QEMU)" $(TEST_ISO) $(BUILD)/dvd-installer-source
