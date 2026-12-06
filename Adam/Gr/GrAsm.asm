@@ -2,7 +2,7 @@ GLOBAL GrUpdateLine64,GrUpdateLine64FlushCache,DCBlotColor4,IsPixCovered0Cpp
 GLOBAL GrUpdateTextBGRow,GrUpdateTextFGRow
 GLOBAL GrBlot3Outside
 GLOBAL GrZoomPlane
-EXTERN gr,text,rev_bits_table
+EXTERN gr,text,gr_text_cells,rev_bits_table
 
 SECTION .text
 BITS 64
@@ -167,7 +167,7 @@ IsPixCovered0Cpp:
 	IMUL	RDX,80
 	ADD	RDX,RSI
 	XOR	EAX,EAX
-	CMP	RDX,4800
+	CMP	RDX,[REL gr_text_cells]
 	JAE	.done
 	MOV	RCX,[gr+72]
 	MOVZX	ESI,WORD [RDI+0x30C]

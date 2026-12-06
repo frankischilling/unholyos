@@ -1,4 +1,5 @@
 #include "KernelB.hpp"
+#include "../Adam/Gr/GrGlbls.hpp"
 #ifdef UNHOLYOS_BOOT_TESTS
 #include "../Linux/BootProbe.hpp"
 #endif
@@ -83,6 +84,9 @@ static bool SysGrInit()
     for (unsigned i=2;i<14;i++)
       text.border_chars[i]=i;
   }
+  // Adam's TEXT_ROWS and TEXT_COLS describe the text buffers sized at boot.
+  gr_text_rows=text.rows;
+  gr_text_cells=gr_text_rows*TEXT_COLS;
   return true;
 }
 
@@ -245,15 +249,6 @@ extern "C" void KMainCpp()
   }
   SYS_RUN_LEVEL |= RLF_COMPILER;
   cnts.time_stamp_freq_initial = TimeCal();
-  if (!(SYS_RUN_LEVEL & RLF_VGA)) {
-#ifdef UNHOLYOS_BOOT_TESTS
-    BootKernelCfgReport();
-#endif
-    BootPutS("Text mode: kernel ready; graphical Adam startup disabled");
-    BootSerialReport("text mode kernel ready; graphical Adam startup disabled\r\n");
-    for (;;)
-      asm volatile("cli; hlt" : : : "memory");
-  }
   if (!StartOS())
     return;
   SYS_RUN_LEVEL |= RLF_ADAM_SERVER;

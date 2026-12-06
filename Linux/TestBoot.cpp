@@ -781,6 +781,8 @@ int main(int argc, char **argv)
       return 1;
     }
   }
+  if (argc==5 && (mode=="--text-desktop" || mode=="--text-desktop-reference"))
+    return TestTextDesktop(argv[2],argv[3],fs::absolute(argv[4]),mode.ends_with("-reference"));
   if (argc == 5 && std::string_view(argv[1]) == "--compiler-failures") {
     try {
       TestCompilerFailures(argv[2], argv[3], argv[4]);

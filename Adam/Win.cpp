@@ -341,8 +341,8 @@ extern "C" bool WinVertCpp(int64_t top, int64_t bottom, CTask *task)
     return false;
   if (height < 0)
     height = 0;
-  if (top >= TEXT_ROWS) {
-    top = TEXT_ROWS - 1;
+  if (top >= gr_text_rows) {
+    top = gr_text_rows - 1;
     bottom = uint64_t(top) + height;
   }
   if (bottom <= 0) {
@@ -400,12 +400,12 @@ static void WinTile(bool vert)
                    (i & 3) == 3 ? TEXT_COLS - 2 :
                                   ((i & 3) + 1) * horz_size - 1 + no_border,
                    task);
-        WinVertCpp(2 - no_border, TEXT_ROWS - 2 + no_border, task);
+        WinVertCpp(2 - no_border, gr_text_rows - 2 + no_border, task);
       } else {
-        auto vert_size = (TEXT_ROWS - 1) / c;
+        auto vert_size = (gr_text_rows - 1) / c;
         WinHorzCpp(1 - no_border, TEXT_COLS - 2 + no_border, task);
         WinVertCpp((i & 3) * vert_size + 2 - no_border,
-                   (i & 3) == 3 ? TEXT_ROWS - 2 :
+                   (i & 3) == 3 ? gr_text_rows - 2 :
                                   ((i & 3) + 1) * vert_size + no_border,
                    task);
       }
@@ -418,7 +418,7 @@ static void WinTile(bool vert)
     if (vert)
       WinHorzCpp(last_task->win_left, TEXT_COLS - 2, last_task);
     else
-      WinVertCpp(last_task->win_top, TEXT_ROWS - 2, last_task);
+      WinVertCpp(last_task->win_top, gr_text_rows - 2, last_task);
   }
   SetRFlags(flags);
 }
@@ -443,7 +443,7 @@ extern "C" void WinMaxCpp(CTask *task)
   asm volatile("cli" : : : "memory");
   int64_t no_border = !!(task->display_flags & DISPLAYF_NO_BORDER);
   WinHorzCpp(1 - no_border, TEXT_COLS - 2 + no_border, task);
-  WinVertCpp(2 - no_border, TEXT_ROWS - 2 + no_border, task);
+  WinVertCpp(2 - no_border, gr_text_rows - 2 + no_border, task);
   WinToTopCpp(task, true);
   SetRFlags(flags);
 }
@@ -489,11 +489,6 @@ extern "C" void WinScrollRestoreCpp(CTask *task, CD3I64 *s)
   task->scroll_z = s->z;
 }
 
-bool WinMsCursorVisible()
-{
-  return ms.show && ms_hard.installed;
-}
-
 static void DrawMs(CDC *dc)
 {
   auto flags = GetRFlags();
@@ -501,7 +496,15 @@ static void DrawMs(CDC *dc)
   auto x = ms.pos.x, y = ms.pos.y;
   auto color = ms.lb ? LTPURPLE : ms.rb ? LTCYAN : BLACK;
   SetRFlags(flags);
-  if (!WinMsCursorVisible() || !(SYS_RUN_LEVEL & RLF_VGA) || !gr.fp_draw_ms)
+  if (!ms.show || !ms_hard.installed)
+    return;
+  if (!(SYS_RUN_LEVEL & RLF_VGA)) {
+    const auto col = ms.pos_text.x, row = ms.pos_text.y;
+    if (uint64_t(col)<TEXT_COLS && uint64_t(row)<uint64_t(gr_text_rows))
+      gr.text_base[row*TEXT_COLS+col] ^= 0x7F00;
+    return;
+  }
+  if (!gr.fp_draw_ms)
     return;
 
   dc->color.c0.rop = ROPB_XOR;

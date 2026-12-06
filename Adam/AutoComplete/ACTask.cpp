@@ -1,6 +1,7 @@
 #include "../DolDoc/DolDoc.hpp"
 #include "../Training.hpp"
 #include "AutoComplete.hpp"
+#include "../Gr/GrGlbls.hpp"
 
 extern "C" void ACTaskHC(), ACTaskEndCBHC();
 extern "C" int64_t ScanMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
@@ -37,7 +38,7 @@ static void ACDocRst(int64_t left, int64_t top)
   task->text_attr = (LTGRAY << 4) | BLUE;
   task->display_flags &= ~DISPLAYF_SHOW;
   WinHorzCpp(left, TEXT_COLS - 2, task);
-  WinVertCpp(top, TEXT_ROWS - 2, task);
+  WinVertCpp(top, gr_text_rows - 2, task);
   DocCursorCpp(true, doc);
 }
 

@@ -474,6 +474,7 @@ import data drv_text_attr drv_text_attr
 import data god god
 import data gr gr
 import data gr_point_offsets gr_point_offsets
+import data gr_text_rows gr_text_rows
 import data kbd kbd
 import data local_time_offset local_time_offset
 import data mp_cnt mp_cnt

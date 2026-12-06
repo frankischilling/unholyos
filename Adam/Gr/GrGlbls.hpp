@@ -53,6 +53,10 @@ static_assert(sizeof(CGrGlbls) == 10507 && offsetof(CGrGlbls, to_8_bits) == 0 &&
 
 extern CGrGlbls gr;
 
+extern "C" {
+extern int64_t gr_text_rows,gr_text_cells;
+}
+
 struct CGrPointOffsets
 {
   const int64_t *x,*y;

@@ -1571,6 +1571,8 @@ static void VerifyDatabaseRecords(const Bytes &disk)
   Check(actual == expected, "Database record bytes differ from saved forms");
 }
 
+#include "TestTextDesktop.hpp"
+
 static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
                               const fs::path &disk,std::string_view profile,
                               const char *memory,const fs::path &dir)
@@ -1583,9 +1585,7 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
   CMonitor vm(qemu,iso,dir,"pc",memory,false,disk);
   vm.Connect();
   vm.ResetDeadline(90s);
-  constexpr std::string_view text_marker=
-      "UnholyOS: text mode kernel ready; graphical Adam startup disabled";
-  auto output=vm.WaitSerial(serial,text?text_marker:BOOT_MARKER);
+  auto output=vm.Boot(serial);
   auto require=[&](std::string_view marker) {
     if (output.find(marker)==std::string::npos)
       throw std::runtime_error("Missing kernel configuration evidence: "+
@@ -1623,20 +1623,7 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
     require("boot 0x0000000000000056, HD 0x0000000000000044, mounted HD 0x0000000000000000");
     require("home V:/Home, cache request 0x0000000000000000, cache bytes 0x0000000000000000");
     require("raw screen 0x0000000000000000");
-    Check(output.find(BOOT_MARKER)==std::string::npos &&
-          output.find("UnholyOS: text base ")==std::string::npos,
-          "Text mode started the graphical desktop");
-    auto registers=StopAtIdle(vm);
-    std::smatch flags;
-    Check(std::regex_search(registers,flags,std::regex(R"(RFL=([0-9a-f]+))")) &&
-          !(std::stoull(flags[1].str(),nullptr,16)&0x200),
-          "Text mode did not stop with interrupts disabled");
-    constexpr std::string_view message=
-        "Text mode: kernel ready; graphical Adam startup disabled";
-    auto cells=ReadPhysical<message.size()>(vm,0xB8000,'h');
-    for (size_t i=0;i<message.size();i++)
-      Check((cells[i]&0xFF)==uint8_t(message[i]),
-            "Text-mode status does not match VGA text memory");
+    VerifyTextDesktop(vm,dir,"V:/Home>");
   } else {
     require("mem flag/value 0x0000000000000000/0x0000000000000000");
     require("heap flag/value 0x0000000000000000/0x0000000000000000");
@@ -1646,11 +1633,9 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
     if (std::string_view(memory)=="512")
       require("cache request 0x0000000000010370");
   }
-  if (!text) {
-    require("UnholyOS: text base ");
-    Check(output.find("Could not start the user task")==std::string::npos,
-          "Graphical startup failed");
-  }
+  require("UnholyOS: text base ");
+  Check(output.find("Could not start the user task")==std::string::npos,
+        "Adam startup failed");
   vm.ResetDeadline(10s);
   vm.Quit();
   std::cout << "Kernel configuration " << profile << ", " << memory

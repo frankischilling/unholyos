@@ -59,7 +59,7 @@ static uint64_t WallPaperLoad(const CCPU &cpu)
 
 extern "C" void WallPaper(CTask *_task)
 {
-  int64_t l = TEXT_ROWS - 1;
+  int64_t l = gr_text_rows - 1;
   auto *fs = CurrentTask();
   auto *old_hash = fs->hash_table;
   auto *t = winmgr.t;
