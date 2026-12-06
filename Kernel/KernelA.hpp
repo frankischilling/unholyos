@@ -1894,6 +1894,7 @@ struct alignas(4096) CSysFixedArea
   CTask adam;
   CBlkPool sys_code_bp;
   CHeapCtrl adam_hc;
+  int64_t gr_text_rows,gr_text_cells;
 };
 
 static_assert(sizeof(CMemBlk) == 0x18 && offsetof(CMemBlk, pags) == 0x14);
@@ -1944,6 +1945,8 @@ static_assert(offsetof(CTask, last_except) == 0x320 &&
 static_assert(offsetof(CSysFixedArea, adam) == 0x300);
 static_assert(offsetof(CSysFixedArea, sys_code_bp) == 0x7A8);
 static_assert(offsetof(CSysFixedArea, adam_hc) == 0x1188);
+static_assert(offsetof(CSysFixedArea, gr_text_rows) == 0x15E8);
+static_assert(offsetof(CSysFixedArea, gr_text_cells) == 0x15F0);
 static_assert(sizeof(CSysFixedArea) == 0x2000);
 
 extern "C" {

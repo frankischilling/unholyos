@@ -47,9 +47,9 @@ part of the full rewrite.
   with actual memory, heap, and variable initialization; boot and home drive
   selection; primary IDE discovery; and disk cache sizing. The five focused
   boot profiles in [KernelConfiguration.md](KernelConfiguration.md) cover
-  default and alternate values, separate data heaps, and text-mode gating.
-  The original interactive configuration, complete drive discovery, and text
-  desktop remain outstanding. The host build mirrors the three kernel
+  default and alternate values, separate data heaps, and text-mode startup.
+  The original interactive configuration and complete drive discovery
+  remain outstanding. The host build mirrors the three kernel
   source groups in `Kernel/BlkDev/MakeBlkDev.mk`,
   `Kernel/Mem/MakeMem.mk` and `Kernel/SerialDev/MakeSerialDev.mk`.
   These lists preserve the existing UnholyOS object order.

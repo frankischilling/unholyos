@@ -57,7 +57,7 @@ static void DocHexDrawRow(CTask *task,const CDocEntry &entry,int64_t x,int64_t y
   x+=task->win_left+(task->scroll_x>>3);
   y+=task->win_top+(task->scroll_y>>3);
   if (y<task->win_top-border || y>task->win_bottom+border ||
-      y<0 || y>=TEXT_ROWS)
+      y<0 || y>=GrTextRows())
     return;
   const auto left=HexClamp(task->win_left-border,0,TEXT_COLS)-x;
   const auto right=HexClamp(task->win_right+border,-1,TEXT_COLS-1)-x;

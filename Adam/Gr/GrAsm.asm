@@ -1,3 +1,5 @@
+%include "Kernel/KernelA.inc"
+
 GLOBAL GrUpdateLine64,GrUpdateLine64FlushCache,DCBlotColor4,IsPixCovered0Cpp
 GLOBAL GrUpdateTextBGRow,GrUpdateTextFGRow
 GLOBAL GrBlot3Outside
@@ -167,7 +169,7 @@ IsPixCovered0Cpp:
 	IMUL	RDX,80
 	ADD	RDX,RSI
 	XOR	EAX,EAX
-	CMP	RDX,4800
+	CMP	RDX,[ABS SYS_FIXED_GR_TEXT_CELLS]
 	JAE	.done
 	MOV	RCX,[gr+72]
 	MOVZX	ESI,WORD [RDI+0x30C]

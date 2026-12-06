@@ -143,10 +143,9 @@ static const char *boot_text="";
 extern "C" void BootTextLayer(CTask *)
 {
   unsigned col=0;
-  const auto *text=boot_text;
-  for (;col<TEXT_COLS && text[col];col++)
-    gr.text_base[col]=(WHITE<<8)|uint8_t(text[col]);
-  MemSet(gr.text_base+col,0,(TEXT_ROWS*TEXT_COLS-col)*sizeof(*gr.text_base));
+  for (;col<TEXT_COLS && boot_text[col];col++)
+    gr.text_base[col]=(WHITE<<8)|uint8_t(boot_text[col]);
+  MemSet(gr.text_base+col,0,(GrTextCells()-col)*sizeof(*gr.text_base));
 }
 
 void BootPutS(const char *text)
@@ -184,8 +183,7 @@ void BootPutS(const char *text)
         video[row * row_bytes + col] = glyph[row];
     }
   } else {
-    auto *video =
-        reinterpret_cast<volatile uint16_t *>(dev.uncached_alias + 0xB8000);
+    auto *video = reinterpret_cast<volatile uint16_t *>(::text.vga_text_alias);
     for (unsigned col = 0; col < 80 && text[col]; col++)
       video[col] = 0x0700 | static_cast<uint8_t>(text[col]);
   }

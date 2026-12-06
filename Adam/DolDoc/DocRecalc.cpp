@@ -237,7 +237,7 @@ static void DocScreenCursor(const CDoc &doc, const CTask &task)
       doc.x - int64_t(doc.line_start_col) + task.win_left + task.scroll_x / 8;
   auto y = doc.y - int64_t(doc.top_line_num) + task.win_top + task.scroll_y / 8;
   if (!(doc.flags & DOCF_HIDE_CURSOR) && x >= 0 && x < TEXT_COLS && y >= 0 &&
-      y < TEXT_ROWS && x <= task.win_right && y <= task.win_bottom) {
+      y < GrTextRows() && x <= task.win_right && y <= task.win_bottom) {
     auto &cell = gr.text_base[y * TEXT_COLS + x];
     cell = (cell | ATTRF_BLINK) ^ 0xFF00;
   }
@@ -1072,7 +1072,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       const int64_t right = left + doc.max_x - doc.min_x;
       const int64_t bottom = top + doc.max_y - doc.min_y;
       const int64_t max_right = TEXT_COLS - 1 - border;
-      const int64_t max_bottom = TEXT_ROWS - 1 - border;
+      const int64_t max_bottom = GrTextRows() - 1 - border;
       WinHorzCpp(left, right < max_right ? right : max_right, task);
       WinVertCpp(top, bottom < max_bottom ? bottom : max_bottom, task);
     }

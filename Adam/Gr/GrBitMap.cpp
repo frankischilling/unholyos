@@ -192,13 +192,14 @@ static void GrBlotOpaque(CDC &dc, const CGrClip &c, const CDC &img)
       (dc.flags & (DCF_SCRN_BITMAP | DCF_ON_TOP)) == DCF_SCRN_BITMAP
           ? dc.win_task
           : nullptr;
+  const auto cells=GrTextCells();
   for (int64_t j = c.h1; j < c.h2; j++) {
     const auto row = c.y + j;
     auto cell = (row >> 3) * TEXT_COLS + (left >> 3);
     auto *dst = dc.body + row * dc.width_internal + (left & ~int64_t(7));
     auto offset = j * img.width_internal + c.w1 - (left & 7);
     auto visible = [&](int64_t index) {
-      return !win_task || index >= TEXT_ROWS * TEXT_COLS ||
+      return !win_task || index >= cells ||
              win_task->win_z_num >= gr.win_z_buf[index];
     };
     if (span.leading) {
@@ -247,6 +248,7 @@ static void GrBlotTransparent(CDC &dc, const CGrClip &c, const CDC &img)
           ? dc.win_task : nullptr;
   const auto win_z=win_task ? win_task->win_z_num : 0;
   const auto *win_z_buf=gr.win_z_buf;
+  const auto cells=uint64_t(GrTextCells());
   const uint8_t color=dc.color.c0.color;
   const uint64_t color8=uint64_t(color)*0x0101010101010101;
   const auto left=c.x+c.w1, right=c.x+c.w2;
@@ -258,7 +260,7 @@ static void GrBlotTransparent(CDC &dc, const CGrClip &c, const CDC &img)
     for (auto x=left;x<right;) {
       auto n=8-(x&7);
       if (right-x<n) n=right-x;
-      if (!win_task || uint64_t(cell)>=TEXT_ROWS*TEXT_COLS ||
+      if (!win_task || uint64_t(cell)>=cells ||
           win_z>=win_z_buf[cell]) {
         if (n==8) {
           uint64_t ink;
@@ -639,11 +641,10 @@ template <bool Xor> static inline void GrRectWord(uint8_t *dst, uint64_t ink)
 
 template <bool Xor>
 static int64_t GrRectWords(uint8_t *dst, int64_t count, uint64_t ink,
-                           int64_t cell, const CTask *win_task)
+                           int64_t cell, int64_t end, const CTask *win_task)
 {
   int64_t i = 0, hidden = 0;
   if (win_task) {
-    const int64_t end = TEXT_ROWS * TEXT_COLS - cell;
     for (; i < count && i < end; i++, dst += 8) {
       if (win_task->win_z_num >= gr.win_z_buf[cell + i])
         GrRectWord<Xor>(dst, ink);
@@ -706,13 +707,13 @@ extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
                               : color.c0.color];
   };
   uint64_t ink = probability ? random_ink() : row_colors[0];
+  const auto cells=GrTextCells();
   for (int64_t j = c.h1; j < c.h2; j++) {
     const auto row = j + c.y;
     if (dither)
       ink = row_colors[row & 1];
     auto *dst = dc->body + row * dc->width_internal + (left & ~7LL);
     auto cell = (row >> 3) * TEXT_COLS + (left >> 3);
-    constexpr int64_t cells = TEXT_ROWS * TEXT_COLS;
     if (leading) {
       if (!win_task || cell >= cells ||
           win_task->win_z_num >= gr.win_z_buf[cell]) {
@@ -722,8 +723,8 @@ extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
       dst += 8;
       cell++;
     }
-    res += xor_pixels ? GrRectWords<true>(dst, whole, ink, cell, win_task)
-                      : GrRectWords<false>(dst, whole, ink, cell, win_task);
+    res += xor_pixels ? GrRectWords<true>(dst, whole, ink, cell, cells-cell, win_task)
+                      : GrRectWords<false>(dst, whole, ink, cell, cells-cell, win_task);
     cell += whole;
     if (trailing && (!win_task || cell >= cells ||
                      win_task->win_z_num >= gr.win_z_buf[cell])) {

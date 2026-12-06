@@ -11,7 +11,7 @@ values to NASM when building the kernel.
 | `KCFG_MEM_INIT` | `-1` | Fill newly admitted free physical memory. |
 | `KCFG_HEAP_INIT` | `-1` | Fill the usable bytes of each MAlloc allocation. |
 | `KCFG_VAR_INIT` | `-1` | Fill otherwise uninitialized HolyC global variable storage. |
-| `KCFG_TEXT_MODE` | `0` | Skip the BIOS graphics mode call and stop after compiler initialization when set to 1. |
+| `KCFG_TEXT_MODE` | `0` | Skip the BIOS graphics mode call and start Adam in 80×25 VGA text mode when set to 1. |
 | `KCFG_BOOT_DRV_LET` | `'T'` | Mount the boot DVD at the chosen letter (T through Z). |
 | `KCFG_BOOT_DVD_BASE0` | `0` | Set the DVD command port. Zero selects boot-disc probing. |
 | `KCFG_BOOT_DVD_BASE1` | `0` | Set the control port for a DVD with a configured command port. |
@@ -50,8 +50,9 @@ The focused boot test uses a separate ISO with a small HolyC fixture.
 It tests the actual boot drive, home aliases and idle task directory,
 disk cache allocation, small and large heap fills, CAlloc, sampled free
 memory and compiled HolyC globals. The host checks the expected
-configuration against the serial report. For the text configuration
-it also checks VGA text memory and the halted CPU's interrupt flag.
+configuration against the serial report. For the text configuration it
+also checks window bounds and border glyphs in VGA text memory and
+evaluates a HolyC expression in the terminal.
 Run the following profiles in separate build directories:
 
 ```sh
@@ -91,10 +92,25 @@ On QEMU 8.2.2 with machine pc, CPU qemu64 and a snapshot of the primary
 IDE FAT disk, the GCC default profile passed at 512 MiB and the
 Clang 20 alternate profile passed at 512, 3072 and 4608 MiB. The
 4608 MiB run used data allocations above 4 GiB. The Clang 20 text profile
-passed at 512 MiB. Each run reported the complete eight-bit guest
-check mask (0xFF); the GUI runs also reached the existing startup
-completion marker. These were focused tests using the configuration
-fixture, not the full regression suite.
+passed at 512 MiB. Each run reported the complete eight-bit guest check
+mask (0xFF).
+
+Run `make test-text-desktop` to exercise the text-mode distribution DVD.
+The test maximizes a terminal, checks its 80×25 geometry and CP437 border
+in VGA memory, and evaluates `6*7` at the HolyC prompt. It saves raw VGA
+cells and a screenshot in `build/text-desktop/`.
+
+The reference command accepts a TempleOS DVD built with
+`CFG_TEXT_MODE` enabled. The pinned comparison can also use a separate
+copy of the final TempleOS DVD with the two bytes `CD 10` at image offset
+`0xE0DE` replaced by `90 90`. These bytes are the BIOS graphics mode call
+that `Kernel/KStart16.HC::CORE0_16BIT_INIT` omits for `CFG_TEXT_MODE`.
+Keep the original DVD and source checkout intact.
+
+```sh
+build/Linux/TestBoot --text-desktop-reference qemu-system-x86_64 \
+    /path/to/TOS_TextMode.ISO build/text-desktop-reference
+```
 
 ## Compatibility limits
 
@@ -112,9 +128,13 @@ if E820 is unavailable. This preserves the existing allocator's memory
 admission assumptions. The defaults leave physical and heap
 initialization disabled.
 
-Text mode has no graphical Adam desktop or command prompt yet. It
-initializes the kernel and compiler, displays a status message in VGA
-text memory, and halts with interrupts disabled. It does not initialize
-the graphics contexts, window manager or user tasks, which currently
-assume graphics-mode geometry. This is a bootstrap limitation rather
-than full text-mode compatibility.
+In both modes, `Kernel/KMain.cpp::SysGrInit` selects the dimensions before
+`StartOS` loads Adam. Native drawing routines use the same boot geometry
+that `Adam/Gr/GrGlbls.HC` captures in `TEXT_ROWS` and `TEXT_COLS`.
+The row and cell counts occupy unused space in the existing
+`CSysFixedArea` reservation. This keeps them out of the low-memory boot
+image and preserves the compiler module's import table.
+`Adam/Gr/GrScrn.cpp::GrUpdateTextModeText` writes character and attribute
+words through `text.vga_text_alias`, using the text cache and VGA flush flag
+from `Adam/Gr/GrScrn.HC`. The text-mode window manager applies the pointer
+highlight through the final screen callback in `Adam/Win.cpp`.

@@ -66,14 +66,17 @@ static bool SysGrInit()
   text.vga_alias=reinterpret_cast<uint8_t *>(dev.uncached_alias+0xA0000);
   text.vga_text_alias=reinterpret_cast<uint8_t *>(dev.uncached_alias+0xB8000);
   text.cols=TEXT_COLS;
-  if (!(SYS_RUN_LEVEL & RLF_VGA)) {
-    text.rows=25;
-    MemSet(text.vga_text_alias,0,text.rows*text.cols*2);
+  const bool graphics=SYS_RUN_LEVEL & RLF_VGA;
+  // Adam's TEXT_ROWS and TEXT_COLS describe the text buffers sized at boot.
+  auto *area=reinterpret_cast<CSysFixedArea *>(SYS_FIXED_AREA);
+  text.rows=area->gr_text_rows=graphics?TEXT_ROWS:25;
+  area->gr_text_cells=text.rows*TEXT_COLS;
+  if (!graphics) {
+    MemSet(text.vga_text_alias,0,25*TEXT_COLS*2);
     const uint8_t border[]{0xC4,0xCD,0xB3,0xBA,0xDA,0xC9,0xBF,0xBB,
                            0xC0,0xC8,0xD9,0xBC};
-    MemCpy(text.border_chars+2,border,sizeof(border));
+    __builtin_memcpy(text.border_chars+2,border,sizeof(border));
   } else {
-    text.rows=TEXT_ROWS;
     OutU8(0x3C4,2);
     OutU8(0x3C5,0x0F);
     MemSet(text.vga_alias,0,GR_WIDTH*GR_HEIGHT/8);
@@ -245,15 +248,6 @@ extern "C" void KMainCpp()
   }
   SYS_RUN_LEVEL |= RLF_COMPILER;
   cnts.time_stamp_freq_initial = TimeCal();
-  if (!(SYS_RUN_LEVEL & RLF_VGA)) {
-#ifdef UNHOLYOS_BOOT_TESTS
-    BootKernelCfgReport();
-#endif
-    BootPutS("Text mode: kernel ready; graphical Adam startup disabled");
-    BootSerialReport("text mode kernel ready; graphical Adam startup disabled\r\n");
-    for (;;)
-      asm volatile("cli; hlt" : : : "memory");
-  }
   if (!StartOS())
     return;
   SYS_RUN_LEVEL |= RLF_ADAM_SERVER;

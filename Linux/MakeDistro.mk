@@ -60,6 +60,28 @@ test-home-default-tools: $(HOME_DEFAULT_TOOLS_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --home-default-tools "$(QEMU)" $(HOME_DEFAULT_TOOLS_ISO) $(BUILD)/home-default-tools
 test: test-home-default-tools
 
+TEXT_DESKTOP_ISO := $(BUILD)/text-desktop.iso
+TEXT_DESKTOP_KERNEL := $(BUILD)/Kernel/KernelText.BIN.C
+
+$(BUILD)/Kernel/KStart16Text.asm.o: Kernel/KStart16.asm Kernel/KernelA.inc Kernel/KCfg.inc Linux/MakeDistro.mk
+	mkdir -p $(@D)
+	$(NASM) $(NASMFLAGS) -DKCFG_TEXT_MODE=1 -g -F dwarf -f elf64 -o $@ $<
+
+$(BUILD)/Kernel/KernelText.elf: $(subst $(BUILD)/Kernel/KStart16.asm.o,$(BUILD)/Kernel/KStart16Text.asm.o,$(ASM_OBJ)) $(CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS)
+	$(LD) -m elf_x86_64 --build-id=none --gc-sections -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
+
+$(TEXT_DESKTOP_KERNEL): $(BUILD)/Kernel/KernelText.elf
+	$(OBJCOPY) -O binary $< $@
+
+$(TEXT_DESKTOP_ISO): $(TEXT_DESKTOP_KERNEL) $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) $(AC_STANDBY) Linux/MakeDistro.mk
+	$(ISO_TOOL) $(LOADER) $(TEXT_DESKTOP_KERNEL) $@ $(DISTRO_ARGS) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) --dir Tmp/ScrnShots
+
+.PHONY: test-text-desktop
+test-text-desktop: $(TEXT_DESKTOP_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --text-desktop "$(QEMU)" $< $(BUILD)/text-desktop
+
+test: test-text-desktop
+
 .PHONY: test-dvd-installer-source
 test-dvd-installer-source: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --dvd-installer-source "$(QEMU)" $(TEST_ISO) $(BUILD)/dvd-installer-source

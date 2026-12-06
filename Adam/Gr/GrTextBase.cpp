@@ -39,7 +39,7 @@ extern "C" void TextBorderCpp(CTask *task, int64_t l, int64_t r, int64_t t,
     put(x, bottom, 2);
   }
   for (auto y = y_offset + t < 0 ? -y_offset : t;
-       y <= b && y + y_offset < TEXT_ROWS; y++) {
+       y <= b && y + y_offset < GrTextRows(); y++) {
     put(left, y, 4);
     put(right, y, 4);
   }
@@ -54,8 +54,8 @@ extern "C" void TextRectCpp(int64_t l, int64_t r, int64_t t, int64_t b,
     r = TEXT_COLS - 1;
   if (t < 0)
     t = 0;
-  if (b >= TEXT_ROWS)
-    b = TEXT_ROWS - 1;
+  if (b >= GrTextRows())
+    b = GrTextRows() - 1;
   if (l > r || t > b)
     return;
   const auto w = r - l + 1;
