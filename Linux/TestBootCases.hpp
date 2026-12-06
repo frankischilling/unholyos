@@ -23,6 +23,7 @@
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
 #include "TestPoleZeros.hpp"
+#include "TestTaskReport.hpp"
 
 static void VerifyGridDemo(CCharacterGraphicsTest &test)
 {
@@ -360,6 +361,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--wallpaper-ctrl" || mode == "--wallpaper-ctrl-reference" ||
       mode == "--slider-demo" || mode == "--slider-demo-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
+      mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--drive-reports" || mode == "--drive-reports-reference" ||
       mode == "--shadow-demo" || mode == "--shadow-demo-reference" ||
       mode == "--char-animation" || mode == "--char-animation-reference" ||
@@ -384,6 +386,14 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--home-default-tools" || mode == "--home-default-tools-reference" ||
       mode == "--original-startup" || mode == "--original-startup-reference" ||
       mode == "--original-startup-hd";
+}
+
+static bool IsDistroBootCpuMode(std::string_view mode)
+{
+  if (mode.ends_with("-reference"))
+    mode.remove_suffix(sizeof("-reference")-1);
+  return mode=="--transform-demo" || mode=="--pole-zeros" ||
+         mode=="--shadow-demo" || mode=="--task-report";
 }
 
 static int TestDistroBoot(const char *qemu, const fs::path &media,
@@ -585,7 +595,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--wallpaper-ctrl") ||
         mode.starts_with("--slider-demo") ||
         mode.starts_with("--cartesian") || mode.starts_with("--pole-zeros") ||
-        mode.starts_with("--drive-reports") ||
+        mode.starts_with("--drive-reports") || mode.starts_with("--task-report") ||
         mode.starts_with("--transform-demo") ||
         mode.starts_with("--shadow-demo") || mode.starts_with("--char-animation") ||
         mode.starts_with("--font-editor") ||
@@ -632,6 +642,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyCartesian(test);
       else if (mode.starts_with("--pole-zeros"))
         VerifyPoleZeros(test);
+      else if (mode.starts_with("--task-report"))
+        VerifyTaskReport(test,std::stoul(cpus));
       else if (mode.starts_with("--drive-reports"))
         VerifyDriveReports(test);
       else if (mode.starts_with("--transform-demo"))

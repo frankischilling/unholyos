@@ -21,6 +21,13 @@ test-transform-demo: $(ISO) $(BOOT_TEST)
 
 test: test-transform-demo
 
+.PHONY: test-task-report
+test-task-report: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --task-report "$(QEMU)" $(ISO) $(BUILD)/task-report-1 1
+	$(BOOT_TEST) --task-report "$(QEMU)" $(ISO) $(BUILD)/task-report-4 4
+
+test: test-task-report
+
 .PHONY: test-pole-zeros
 test-pole-zeros: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --pole-zeros "$(QEMU)" $(ISO) $(BUILD)/pole-zeros-1 1
