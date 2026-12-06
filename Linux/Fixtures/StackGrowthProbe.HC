@@ -42,6 +42,16 @@ I64 SGFlags()
   return (GetRFlags&0x200)==sgo_flags && Fs->stk->next_stk==sgo_base;
 }
 
+I64 SGEditLink()
+{
+  CTaskStk *stk=Fs->stk;
+  if (stk==sgo_base || stk->next_stk!=sgo_base)
+    return FALSE;
+  stk->next_stk=NULL;
+  sgo_base->stk_ptr=0;
+  return TRUE;
+}
+
 I64 SGCaught()
 {
   CTaskStk *stk=Fs->stk;
@@ -64,7 +74,7 @@ I64 SGCross()
 
 U0 StackGrowthProbe()
 {
-  I64 checks=0,rsp,after,result,unused,used,normal_released;
+  I64 checks=0,rsp,after,result,unused,used,normal_released,base_ptr;
   U64 flags=GetRFlags;
   sgo_base=Fs->stk;
 
@@ -118,6 +128,17 @@ U0 StackGrowthProbe()
   }
   if (normal_released && TaskMemUsed==used) checks|=512;
   else "Heap %d %d\n",normal_released,TaskMemUsed-used;
+  base_ptr=sgo_base->stk_ptr;
+  flags=GetRFlags;
+  CLI;
+  rsp=GetRSP;
+  result=CallStkGrow(I64_MAX,0x8000,&SGEditLink);
+  after=GetRSP;
+  if (result && Fs->stk==sgo_base && !sgo_base->stk_ptr && after==rsp)
+    checks|=1024;
+  sgo_base->stk_ptr=base_ptr;
+  SetRFlags(flags);
+
   "Stack growth %X DONE\n",checks;
 }
 StackGrowthProbe;

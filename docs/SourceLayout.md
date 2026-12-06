@@ -337,8 +337,9 @@ and callee-cleaned. When the remaining stack meets the threshold, the
 entry discards its fixed arguments and count, then tail jumps to the
 fixed-argument callback. Otherwise it allocates a `CTaskStk`, copies the
 argument slots, and switches the active stack and `RSP` with interrupts
-disabled. It restores the preceding stack before freeing the temporary
-one. A throw accepted on an earlier stack skips that return cleanup, as
+disabled. It restores the preceding stack and pointer saved in the
+entry frame before freeing the temporary stack. A throw accepted on an
+earlier stack skips that return cleanup, as
 in the pinned kernel. The probe restores the link and frees the
 temporary stack after observing this case. The stock threshold samples
 112 bytes below the entry's frame pointer, including `UnusedStk`'s
@@ -348,7 +349,8 @@ The production DVD includes Terry A. Davis's unmodified
 `Demo/StkGrow.HC`. `test-stack-grow-demo` checks all three recursion
 results on that DVD. `StackGrowthProbe.HC` exercises the stack links,
 threshold, fixed-argument forwarding, caller cleanup, interrupt flags,
-exceptions and heap use from source and a guest-compiled module.
+exceptions, heap use, and restoration after callback edits to the stack
+record, from source and from a guest-compiled module.
 
 `Adam/Win.cpp` installs the HolyC entries for `WinToTop` and `WinFocus`
 in slots zero and one, following `Adam/Win.HC`. The scheduler and `G2`
