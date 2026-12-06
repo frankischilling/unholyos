@@ -230,6 +230,7 @@ static void PrintBootUsage(const char *program)
             << " --wallpaper-fish[-reference] qemu image.iso capture-dir\n"
             << " --wallpaper-ctrl[-reference] qemu image.iso capture-dir\n"
             << " --slider-demo[-reference] qemu image.iso capture-dir\n"
+            << " --cartesian[-reference] qemu image.iso capture-dir\n"
             << " --drive-reports[-reference] qemu image.iso capture-dir\n"
             << " --raw-graphics-demos[-reference] qemu image.iso capture-dir\n"
             << " --ring3-demo[-reference] qemu image.iso capture-dir\n"
