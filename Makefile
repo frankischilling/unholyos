@@ -538,7 +538,7 @@ $(BUILD)/Kernel/KStart32HD.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/
 $(BUILD)/Kernel/KernelHD.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32HD.asm.o,$(ASM_OBJ)) $(CXX_OBJ)
 $(BUILD)/Linux/KernelHDTest.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32HD.asm.o,$(TEST_ASM_OBJ)) $(TEST_CXX_OBJ)
 
-$(BUILD)/Linux/KernelCfgExplicitTest.asm.o: KCFG_TEST_DVD := -DKCFG_BOOT_DVD_BASE0=0x170
+$(BUILD)/Linux/KernelCfgExplicitTest.asm.o: KCFG_TEST_DVD := -DKCFG_BOOT_DVD_BASE0=0x170 -DKCFG_DONT_PROBE=1
 $(BUILD)/Linux/KernelCfgTest.asm.o $(BUILD)/Linux/KernelCfgExplicitTest.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc
 	mkdir -p $(@D)
 	$(NASM) -DKCFG_MEM_INIT=0xA5 -DKCFG_HEAP_INIT=0 -DKCFG_VAR_INIT=-1 \

@@ -6,7 +6,7 @@ GLOBAL sys_mem_init_flag,sys_mem_init_val,sys_heap_init_flag,sys_heap_init_val
 GLOBAL sys_var_init_flag,sys_var_init_val
 GLOBAL SYS_STAFF_MODE_FLAG,SYS_HEAP_DBG_FLAG
 GLOBAL kcfg_home_dir,kcfg_boot_drv_let,kcfg_first_hd_drv_let,kcfg_mount_primary_hd
-GLOBAL kcfg_first_dvd_drv_let,kcfg_mount_ide_auto,kcfg_no_mp
+GLOBAL kcfg_first_dvd_drv_let,kcfg_mount_ide_auto,kcfg_no_mp,kcfg_dont_probe
 GLOBAL kcfg_boot_dvd_base0,kcfg_boot_dvd_base1,kcfg_boot_dvd_unit
 GLOBAL kcfg_boot_hd_base0,kcfg_boot_hd_base1,kcfg_boot_hd_unit,kcfg_boot_hd_prt_num
 GLOBAL kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit
@@ -79,6 +79,7 @@ kcfg_cache_min:		DD KCFG_CACHE_MIN
 kcfg_cache_max:		DD KCFG_CACHE_MAX
 kcfg_cache_limit:	DD KCFG_CACHE_LIMIT
 kcfg_no_mp:		DB KCFG_NO_MP
+kcfg_dont_probe:		DB KCFG_DONT_PROBE
 ALIGN 8
 kcfg_boot_hd_prt_num:	DQ KCFG_BOOT_HD_PRT_NUM
 

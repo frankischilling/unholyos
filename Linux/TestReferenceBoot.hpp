@@ -2,8 +2,8 @@
 
 extern uint64_t sys_font_std[256];
 
-// The stock DVD asks both questions before the test can read gr.text_base.
-static bool ReferenceScreenHas(const fs::path &screen,std::string_view text)
+static bool BootScreenHas(const fs::path &screen,std::string_view text,
+                          uint8_t background=255)
 {
   std::ifstream file(screen,std::ios::binary);
   std::string magic;
@@ -19,7 +19,8 @@ static bool ReferenceScreenHas(const fs::path &screen,std::string_view text)
     for (int x=0;x<width;x++) {
       for (int dy=0;dy<8;dy++) {
         auto offset=((y+dy)*width+x)*3;
-        if (rgb[offset]!=255 || rgb[offset+1]!=255 || rgb[offset+2]!=255)
+        if (rgb[offset]!=background || rgb[offset+1]!=background ||
+            rgb[offset+2]!=background)
           row[x/8]|=uint64_t{1}<<(dy*8+(x&7));
       }
     }
@@ -32,13 +33,14 @@ static bool ReferenceScreenHas(const fs::path &screen,std::string_view text)
 
 static void AnswerReferenceDVD(CMonitor &vm,const fs::path &dir)
 {
+  // The stock DVD asks both questions before the test can read gr.text_base.
   const auto screen=dir/"reference-startup.ppm";
   auto wait_text=[&](std::string_view text) {
     const auto deadline=Clock::now()+60s;
     do {
       vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
                  screen.string()+R"("}})");
-      if (ReferenceScreenHas(screen,text))
+      if (BootScreenHas(screen,text))
         return;
       std::this_thread::sleep_for(200ms);
     } while (Clock::now()<deadline);

@@ -942,22 +942,37 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                   idle_and_awaiting,
           "Adam did not flush its startup message and wait for jobs");
   } else {
-    Check(queues[0] > 16 && queues[0] != srv && queues[0] == queues[1],
-          "Missing the initial mouse position message");
-    auto initial = ReadPhysical<14>(vm, queues[0]);
     const auto left = ReadPhysical<1>(vm, adam + offsetof(CTask, pix_left))[0];
     const auto top = ReadPhysical<1>(vm, adam + offsetof(CTask, pix_top))[0];
     const auto [scroll_x, scroll_y] =
         ReadPhysical<2>(vm, adam + offsetof(CTask, scroll_x));
-    Check(initial[0] == srv && initial[1] == srv && initial[2] == srv &&
-              initial[3] == 1 && initial[5] == MSG_MS_MOVE &&
-              initial[9] == GR_WIDTH / 2 - left - scroll_x &&
-              initial[10] == GR_HEIGHT / 2 - top - scroll_y && !initial[13],
-          "Invalid initial mouse position message");
-    auto allocation = ReadPhysical<2>(vm, queues[0] - 16);
-    Check(allocation[0] == expected_data_hc && allocation[1] == 0x80,
-          "Invalid mouse message allocation");
-    initial_message_used = allocation[1];
+    bool mouse=false;
+    // The Q35 cancellation can leave the Enter release in Adam's queue.
+    bool allow_enter_release=output.find(DVD_PORT_PROMPT)!=std::string::npos;
+    uint64_t prev=srv;
+    for (uint64_t job=queues[0];job!=srv;) {
+      Check(job>16 && initial_message_used<0x100,"Invalid initial input queue");
+      auto initial=ReadPhysical<14>(vm,job);
+      Check(initial[1]==prev && initial[2]==srv && initial[3]==1 && !initial[13],
+            "Invalid initial input message");
+      if (initial[5]==MSG_MS_MOVE) {
+        Check(!mouse && initial[9]==GR_WIDTH/2-left-scroll_x &&
+                  initial[10]==GR_HEIGHT/2-top-scroll_y,
+              "Invalid initial mouse position message");
+        mouse=true;
+      } else {
+        Check(allow_enter_release && initial[5]==MSG_KEY_UP && initial[9]=='\n' &&
+                  (initial[10]&SCF_KEY_UP),"Unexpected initial key message");
+        allow_enter_release=false;
+      }
+      auto allocation=ReadPhysical<2>(vm,job-16);
+      Check(allocation[0]==expected_data_hc && allocation[1]==0x80,
+            "Invalid initial input message allocation");
+      initial_message_used+=allocation[1];
+      prev=job;
+      job=initial[0];
+    }
+    Check(mouse && prev==queues[1],"Missing the initial mouse position message");
   }
   uint64_t graphics_used = 0;
   if (desktop) {

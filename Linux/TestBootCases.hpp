@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TestDontProbe.hpp"
+
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "TestRainDrops.hpp"
 #include "TestMassSpring.hpp"
@@ -811,6 +813,10 @@ static void TestBoot(const char *qemu, const fs::path &iso,
   try {
     CMonitor vm(qemu, iso, dir, machine, memory, secondary_slave);
     vm.Connect();
+    if (std::string_view(machine)=="q35") {
+      CheckDVDPrompt(vm,dir,DVD_PORT_PROMPT,"port.ppm");
+      vm.Hmp("sendkey ret 35");
+    }
     if (startup) {
       DriveKeyboard(vm, serial);
       DriveMouse(vm, serial);
@@ -832,6 +838,9 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     vm.ResetDeadline(60s);
     if (!desktop) {
       output = ReadText(serial);
+      if (std::string_view(machine)=="q35")
+        Check(output.find(DVD_UNIT_PROMPT)==std::string::npos,
+              "An empty port selection reached the unit prompt");
       Check(output.find(BOOT_MARKER) == std::string::npos &&
                 output.find("UnholyOS: text base ") == std::string::npos,
             "Compiler failure reported completed startup");
