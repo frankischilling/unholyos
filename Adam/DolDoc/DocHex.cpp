@@ -104,14 +104,12 @@ extern "C" CDocHexResult DocRecalcHexCpp(CDoc *doc,CDocEntry *entry,
                                         bool draw,bool find)
 {
   CDocHexResult res{INT64_MAX,0,0};
-  entry->base.max_col=0;
   const auto width=HexWidth(*entry);
   const int64_t len=entry->len;
   if (width<=0 || len<=0)
     return res;
   const int64_t rows=(len-1)/width+1;
   res.rows=rows;
-  entry->base.max_col=HexClamp(len*3,0,UINT32_MAX);
   if (find) {
     // All full rows have the same shape. The shorter last row can have a different nearest cell.
     if (rows>1) {

@@ -331,24 +331,27 @@ static void DocRefreshTag(CDoc &doc, CDocEntryBase &entry)
   }
   if (!entry.tag)
     entry.tag = StrNew("", heap);
-  if (doc.cur_entry == &entry) {
-    int64_t len = entry.tag ? StrLen(entry.tag) : 0;
-    if (doc.cur_col >= len)
-      doc.cur_col = len ? len - 1 : 0;
-  }
+  entry.max_col = entry.tag ? DocReadTagLen(entry.tag) : 0;
+  if (doc.cur_entry == &entry && doc.cur_col >= int64_t(entry.max_col))
+    doc.cur_col = entry.max_col ? entry.max_col - 1 : 0;
 }
 
-[[gnu::noinline]] static uint32_t DocMaxCol(const CDocEntryBase &entry,
-                                            uint8_t type, uint32_t len)
+static uint32_t DocMaxCol(const CDocEntryBase &entry, uint8_t type,
+                          uint32_t cols)
 {
-  if (type == DOCT_TEXT || type == DOCT_DATA)
-    return len;
-  if (type == DOCT_SPRITE) {
-    if (entry.de_flags & (DOCEF_TREE | DOCEF_LST))
+  switch (type) {
+    case DOCT_CHECK_BOX:
+      return 2;
+    case DOCT_LST:
+    case DOCT_TREE:
+    case DOCT_BTTN:
+    case DOCT_LINK:
+    case DOCT_MENU_VAL:
+    case DOCT_MACRO:
       return 1;
-    return entry.de_flags & DOCEF_TAG ? len : 0;
+    default:
+      return entry.de_flags & (DOCEF_TREE | DOCEF_LST) ? 1 : cols;
   }
-  return entry.tag ? entry.min_col + 1 : 0;
 }
 
 [[gnu::noinline]] static CDocEntryBase *DocAddCursor(CDoc &doc, CDocEntryBase &entry,
@@ -549,8 +552,9 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
           doc, *entry, tag_len,
           int64_t(2 * (uint64_t(right_margin) - left_margin + 1)), same_win,
           best_entry, best_col);
-    if ((type == DOCT_DATA || type == DOCT_CHECK_BOX || type == DOCT_LST) &&
-        (entry->de_flags & DOCEF_REFRESH_DATA)) {
+    if ((entry->de_flags & DOCEF_REFRESH_DATA) &&
+        (type == DOCT_DATA || type == DOCT_CHECK_BOX ||
+         (entry->de_flags & DOCEF_LST))) {
       DocDataFmt(doc, *reinterpret_cast<CDocEntry *>(entry));
       tag_len = DocTagLength(*entry);
     }
@@ -601,7 +605,6 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         (entry->type & 0xFFFFFF00u) | format |
         ((uint32_t(settings.shifted_x) & 31) << 16) |
         ((uint32_t(settings.shifted_y) & 31) << 21);
-    entry->max_col = DocMaxCol(*entry, type, len);
     const bool newline = type == DOCT_NEW_LINE || type == DOCT_SOFT_NEW_LINE;
     auto tab_width = ((x + 8) & ~7) - x;
     const bool draw_entry = screen && !(entry->de_flags & DOCEF_DONT_DRAW);
@@ -767,6 +770,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     }
     if (hl)
       Free(hl);
+    uint32_t cols = len;
     if (newline) {
       if ((entry->de_flags & DOCEF_HIGHLIGHT) && settings.state == DOCSS_CPP_Z_COMMENT)
         entry->settings.state = settings.state = DOCSS_NORMAL;
@@ -782,6 +786,10 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         best_d=hex.distance;
       }
       y+=hex.rows;
+      if (full_refresh && hex.rows) {
+        const auto hex_cols = uint64_t(cols) + uint64_t(full->len) * 3;
+        cols = hex_cols > UINT32_MAX ? UINT32_MAX : hex_cols;
+      }
     } else if (type == DOCT_PAGE_BREAK) {
       doc.flags |= DOCF_BWD_MOVEMENT;
       x = settings.left_margin + settings.indent;
@@ -882,31 +890,32 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
           (entry->de_flags&DOCEF_TAG))
         x-=tag_len;
     }
-    if (entry->de_flags & DOCEF_TREE) {
-      auto *child = entry->next;
-      while (child != &head && child->Type() != DOCT_INDENT &&
-             !(child->de_flags & DOCEF_TREE))
-        child = child->next;
-      if (child != &head && child->Type() == DOCT_INDENT) {
-        int64_t level = settings.indent;
-        do {
-          if (entry->de_flags & DOCEF_CHECKED_COLLAPSED)
-            child->de_flags |= DOCEF_SKIP;
-          else
-            child->de_flags &= ~DOCEF_SKIP;
-          if (child->Type() == DOCT_INDENT) {
-            auto &indent = *reinterpret_cast<CDocEntry *>(child);
-            level = child->de_flags & DOCEF_LEFT_X ? indent.attr : level + indent.attr;
-          }
-          child = child->next;
-        } while (child != &head && level > settings.indent);
-      }
-    }
     if (full_refresh) {
+      entry->max_col = DocMaxCol(*entry, type, cols);
       if (x > doc.max_x)
         doc.max_x = x;
       if (y > doc.max_y)
         doc.max_y = y;
+      if (entry->de_flags & DOCEF_TREE) {
+        auto *child = entry->next;
+        while (child != &head && child->Type() != DOCT_INDENT &&
+               !(child->de_flags & DOCEF_TREE))
+          child = child->next;
+        if (child != &head && child->Type() == DOCT_INDENT) {
+          int64_t level = settings.indent;
+          do {
+            if (entry->de_flags & DOCEF_CHECKED_COLLAPSED)
+              child->de_flags |= DOCEF_SKIP;
+            else
+              child->de_flags &= ~DOCEF_SKIP;
+            if (child->Type() == DOCT_INDENT) {
+              auto &indent = *reinterpret_cast<CDocEntry *>(child);
+              level = child->de_flags & DOCEF_LEFT_X ? indent.attr : level + indent.attr;
+            }
+            child = child->next;
+          } while (child != &head && level > settings.indent);
+        }
+      }
       if (type == DOCT_TEXT && !len) {
         auto *next = entry->next;
         DocPruneEmptyText(doc, *entry, best_entry, best_col);

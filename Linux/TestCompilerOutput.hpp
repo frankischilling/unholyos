@@ -651,6 +651,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "Doc layout 7F DONE\n", {}, true},
     {"doc-tag-length", "/DocTagLengthProbe.HC", "", "Doc tag length ", "DONE",
      "Doc tag length 264 DONE\n", {}, true},
+    {"doc-column-refresh", "/DocColumnRefreshProbe.HC", "", "Doc column refresh ",
+     "DONE", "Doc column refresh 1FF DONE\n", {}, true},
     {"doc-file-lines", "/DocFileLinesProbe.HC", "", "Doc file lines ", "DONE",
      "Doc file lines 7F DONE\n", {}, true},
     {"doc-code-lex", "/DocCodeLexProbe.HC", "", "Doc code lex ", "DONE",
