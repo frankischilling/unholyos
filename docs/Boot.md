@@ -5267,10 +5267,48 @@ the bytes emitted by a multiline mask expression and floating-point data
 directives, and the guest's decimal rounding. Both JIT and AOT run under
 `make test-uasm` using the QEMU settings above.
 
-The original installer probe now gets through `KMathA.HC` and the
-multiline masks in `Sched.HC`. The next compiler error is at
-`Fs->rip=$$;` in `Kernel/KTask.HC`, where HolyC uses the current
-instruction address.
+The installer probe first reached `Fs->rip=$$;` in `Kernel/KTask.HC`
+after the fixes for `KMathA.HC` and `Sched.HC`. The compiler now parses
+`$$` as `IC_RIP` and emits the current instruction address in both
+the kernel and ordinary HolyC code.
+
+## Rebuilding the original HolyC kernel and compiler
+
+Use a byte-preserving export of Terry A. Davis's TempleOS sources at
+`c26482bb6ad3f80106d28504ec5db3c6a360732c` and the stock `TOS_Distro.ISO`.
+
+```sh
+make -j5 test-original-kernel-project \
+  TEMPLEOS_STARTUP_ROOT=/path/to/pinned/TempleOS \
+  TEMPLEOS_REFERENCE_ISO=/path/to/pinned/TOS_Distro.ISO
+```
+
+The host builds `build/original-kernel-project.iso` with the pinned sources
+and stock DVD. Inside UnholyOS, the fixture stages the source files on a
+writable RedSea RAM drive and calls `Cmp` on `Compiler/Compiler.PRJ` and
+`Kernel/Kernel.PRJ` in installer order. The original `Kernel/KCfg.HC`
+reads the answers for a DVD on T, the detected ATAPI port, and the default
+cache and kernel options. The fixture copies the stock distribution
+tree, installs the new binaries, and calls `RedSeaISO`.
+
+The host saves the guest's ISO as
+`build/original-kernel-project/guest-build/Rebuilt.ISO.C` and compares the
+two RedSea directory entries byte for byte against the binaries from
+`Cmp`. The test boots the stock and rebuilt DVDs in fresh QEMU 8.2.2 VMs
+with identical settings. This command starts the rebuilt DVD.
+
+```sh
+qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -boot d \
+  -cdrom build/original-kernel-project/guest-build/Rebuilt.ISO.C
+```
+
+The automated driver runs headless with QMP. Both projects compile with
+zero errors and warnings. Both DVDs reach `T:/Home>`, load the AutoComplete
+dictionary, evaluate `6*7` to `42`, and report `0 1 1` for drive
+writability, `/Tmp`, and `/Tmp/ScrnShots`. The driver saves the serial log,
+terminal text and screenshots under `build/original-kernel-project/`.
+This test covers compatibility with the original HolyC build workflow.
+The full UnholyOS guest rebuild is tracked in [Development](Development.md).
 
 ## Disassembly listings
 

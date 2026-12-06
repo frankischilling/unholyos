@@ -1,7 +1,7 @@
-.PHONY: original-startup-iso original-startup-hd test-original-startup
+.PHONY: original-startup-iso original-startup-hd test-original-startup test-original-kernel-project
 
 ifeq ($(strip $(TEMPLEOS_STARTUP_ROOT)),)
-original-startup-iso original-startup-hd test-original-startup:
+original-startup-iso original-startup-hd test-original-startup test-original-kernel-project:
 	$(error Set TEMPLEOS_STARTUP_ROOT to the pinned TempleOS source directory)
 else
 ORIGINAL_STARTUP_ISO := $(BUILD)/unholyos-original-startup.iso
@@ -67,4 +67,27 @@ original-startup-hd: $(ORIGINAL_STARTUP_HDD)
 test-original-startup: $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(BOOT_TEST)
 	$(BOOT_TEST) --original-startup "$(QEMU)" $(ORIGINAL_STARTUP_ISO) $(BUILD)/original-startup
 	$(BOOT_TEST) --original-startup-hd "$(QEMU)" $(ORIGINAL_STARTUP_HDD) $(BUILD)/original-startup-hd
+
+ifeq ($(strip $(TEMPLEOS_REFERENCE_ISO)),)
+test-original-kernel-project:
+	$(error Set TEMPLEOS_REFERENCE_ISO to the stock TempleOS TOS_Distro.ISO)
+else
+ORIGINAL_PROJECT_ISO := $(BUILD)/original-kernel-project.iso
+ORIGINAL_PROJECT_FILES := Compiler/Compiler.PRJ Kernel/Kernel.PRJ \
+	$(patsubst $(TEMPLEOS_STARTUP_ROOT)/%,%,$(foreach dir,Compiler Kernel,\
+		$(call OriginalHolyCSources,$(TEMPLEOS_STARTUP_ROOT)/$(dir)/)))
+
+$(ORIGINAL_PROJECT_ISO): $(TEST_KERNEL) $(LOADER) $(ISO_TOOL) $(TEMPLEOS_REFERENCE_ISO) \
+		$(STARTUP_DOC) $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) \
+		$(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk Linux/MakeBootMedia.mk \
+		Linux/Fixtures/KernelProjectProbe.HC Linux/Fixtures/ProbeKernelProject.LST \
+		$(addprefix $(TEMPLEOS_STARTUP_ROOT)/,$(ORIGINAL_PROJECT_FILES)) Linux/MakeOriginalStartup.mk
+	$(ISO_TOOL) $(LOADER) $< $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) \
+		--dir Home --file-at Stock.ISO.C "$(TEMPLEOS_REFERENCE_ISO)" \
+		--file Linux/Fixtures/KernelProjectProbe.HC --file-at Linux/ProbeFiles.LST Linux/Fixtures/ProbeKernelProject.LST \
+		$(foreach path,$(ORIGINAL_PROJECT_FILES),--file-at Reference/$(path) "$(TEMPLEOS_STARTUP_ROOT)/$(path)")
+
+test-original-kernel-project: $(ORIGINAL_PROJECT_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --original-kernel-project "$(QEMU)" $< "$(TEMPLEOS_REFERENCE_ISO)" $(BUILD)/original-kernel-project
+endif
 endif
