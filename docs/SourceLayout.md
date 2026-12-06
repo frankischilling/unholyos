@@ -4571,6 +4571,13 @@ fills outside the visible rows still participate in layout, but skip
 the text draw calls. `DocLayoutBoundsProbe.HC` checks empty documents,
 positive and negative coordinates, and filtered entries.
 
+`DocRecalc.HC::DocRecalc` sets ordinary entry cursor widths and updates
+collapsed tree descendants on full passes. Checkbox entries have two
+cursor columns, and buttons, links, macros, menu values, and tree and
+list entries have one. Partial passes still update widths when a live
+tag or formatted data changes. `DocColumnRefreshProbe.HC` exercises
+both pass types, including direct edits to text and hex entries.
+
 `Adam/DolDoc/DocRecalc.asm` scans tags in aligned eight-byte loads during
 layout. It returns the same first NUL offset as the byte scan used by
 `DocRecalc.HC::DocWordWrapDel`. Layout rereads each tag so direct HolyC
