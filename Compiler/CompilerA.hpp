@@ -557,6 +557,13 @@ constexpr bool ICIsCompoundAssign(CICode code)
   return IC_SHL_EQU <= code && code <= IC_SUB_EQU;
 }
 
+constexpr CICode ICCompoundOp(CICode code)
+{
+  constexpr CICode ops[]{IC_SHL,IC_SHR,IC_MUL,IC_DIV,IC_MOD,
+                         IC_AND,IC_OR,IC_XOR,IC_ADD,IC_SUB};
+  return ops[code-IC_SHL_EQU];
+}
+
 constexpr uint32_t NO_IC = UINT32_MAX;
 
 struct COptAddress
@@ -581,7 +588,7 @@ struct CCodeBytes
   uint8_t count=0;
 };
 
-enum class CMemOp : uint8_t { Lea, Load, Store, FltLoad, FltArith };
+enum class CMemOp : uint8_t { Lea, Load, Store, FltLoad, FltArith, FltStore };
 
 struct CCmpGlbls
 {

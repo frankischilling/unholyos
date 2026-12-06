@@ -390,14 +390,14 @@ constexpr CTextProbe div_fault_aot_probe{
     div_fault_exceptions, true};
 
 constexpr CTextProbe backend_probes[]{
-    {"backend","/BackendProbe.HC","","Backend probe ","Backend probe ",
-     "Backend probe 7FFFFF\n",{},true},
+    {"backend","/BackendProbe.HC","","Backend updates ","Backend probe ",
+     "Backend updates FFF\nBackend probe 7FFFFF\n",{},true},
     {"backend-native","/BackendNativeProbe.HC","","Backend native ","Backend native ",
      "Backend native 7FF\n",{},true},
     div_fault_probe};
 constexpr CTextProbe backend_aot_probes[]{
     {"backend-aot","/BackendAOTProbe.HC","","Backend AOT compile ","Backend AOT load ",
-     "Backend AOT compile 0\nBackend probe 7FFFFF\nBackend AOT load 1\n",{},true},
+     "Backend AOT compile 0\nBackend updates FFF\nBackend probe 7FFFFF\nBackend AOT load 1\n",{},true},
     div_fault_aot_probe};
 
 constexpr CTextProbe adam_math_probes[]{

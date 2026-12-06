@@ -73,6 +73,9 @@ void AddressBytes()
   const auto flt_arith=CMemOp::FltArith;
   Bytes(ICModr1(flt_arith,RT_F64,5,16,0,-8,4),{0xDC,0x65,0xF8},"FSUB qword [RBP-8]");
   Bytes(ICModr1(flt_arith,RT_F64,0,16,0,8,6),{0xDC,0x70,8},"FDIV qword [RAX+8]");
+  const auto flt_store=CMemOp::FltStore;
+  Bytes(ICModr1(flt_store,RT_F64,2,16,0,0),{0xDD,0x1A},"FSTP qword [RDX]");
+  Bytes(ICModr1(flt_store,RT_F64,5,16,0,-8),{0xDD,0x5D,0xF8},"FSTP qword [RBP-8]");
 
   Bytes(ICModr1(store,RT_I8,0,1,1,0),{0x88,0x04,0x48},"Store byte");
   Bytes(ICModr1(store,RT_U8,12,16,0,0),{0x41,0x88,0x04,0x24},

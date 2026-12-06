@@ -2,6 +2,19 @@
 
 extern "C" const uint32_t CMP_TEMPLATES[];
 
+void ICFOpEqu(CCodeOut &out,CICode op,uint8_t base,int32_t disp,bool stack_result)
+{
+  // ST0 already holds the right operand. FSUBR and FDIVR keep the
+  // destination as the left operand.
+  out.Memory(CMemOp::FltArith,RT_F64,base,16,0,disp,FltArithGroup(op,true));
+  if (stack_result) {
+    out.Bytes(0x50);
+    out.FloatMem(0xDD,3,0);
+    out.Bytes(0x58);
+  } else
+    out.Memory(CMemOp::FltStore,RT_F64,base,16,0,disp);
+}
+
 bool ICCopyTemplate(CCodeOut &out,CmpTemplate id)
 {
   if (id>=CMP_TEMPLATE_COUNT) {

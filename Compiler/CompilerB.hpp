@@ -472,6 +472,8 @@ void FltBranchCompareX87(CCodeOut &out,CRawType left,bool keep_right);
 void FltEqualityFlags(CCodeOut &out,CRawType left,CRawType right);
 void FltBinary(CCodeOut &out,const CIntermediateCode &node,
                CRawType left,CRawType right,unsigned stack_slots);
+void ICFOpEqu(CCodeOut &out,CICode op,uint8_t base,int32_t disp,
+              bool stack_result=false);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
                       const CIntermediateCode &rhs,CRawType left,
                       bool by_val,unsigned stack_slots,

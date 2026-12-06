@@ -85,6 +85,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
         return {};
       break;
     case CMemOp::FltLoad:
+    case CMemOp::FltStore:
     case CMemOp::FltArith:
       if (type!=RT_F64 || group>7)
         return {};
@@ -93,7 +94,8 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     default:
       return {};
   }
-  auto modr=ICModr1(base,index,shift,disp,op==CMemOp::FltArith?group:0,wide);
+  const uint8_t slash=op==CMemOp::FltArith?group:op==CMemOp::FltStore?3:0;
+  auto modr=ICModr1(base,index,shift,disp,slash,wide);
   if (!modr.valid)
     return {};
 
@@ -126,6 +128,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       ICU8(code,width==1?0x88:0x89);
       break;
     case CMemOp::FltLoad:
+    case CMemOp::FltStore:
       ICU8(code,0xDD);
       break;
     case CMemOp::FltArith:

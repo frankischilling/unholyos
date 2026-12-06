@@ -108,9 +108,7 @@ void ICCompoundAssign(CCodeOut &out, CIntermediateCode node,
                              uint8_t local_reg,
                              const COptAddress *frame)
 {
-  constexpr CICode binary_ops[]{IC_SHL, IC_SHR, IC_MUL, IC_DIV, IC_MOD,
-                                IC_AND, IC_OR,  IC_XOR, IC_ADD, IC_SUB};
-  auto op = binary_ops[node.code - IC_SHL_EQU];
+  auto op=ICCompoundOp(node.code);
   auto right = rhs.type;
   bool bit_op = node.code <= IC_SHR_EQU ||
                 (IC_AND_EQU <= node.code && node.code <= IC_XOR_EQU);
