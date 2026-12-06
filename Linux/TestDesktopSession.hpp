@@ -1279,9 +1279,8 @@ inline void CCharacterGraphicsTest::RunTourLinks()
     return desc() == file_man && visible(cells).find("Pick file and press <ESC>") != std::string::npos;
   }, "The F4 picker did not take focus");
   const auto walk = [&](std::string_view name, const char *direction) {
-    uint64_t previous = 0;
-    unsigned repeats = 0;
-    for (unsigned i = 0; i < 24; i++) {
+    unsigned stalled = 0;
+    for (unsigned i = 0; i < 192 && stalled < 3; i++) {
       const auto text = tag();
       std::string_view label = text;
       if (label.starts_with("+] ") || label.starts_with("-] "))
@@ -1289,11 +1288,11 @@ inline void CCharacterGraphicsTest::RunTourLinks()
       if (label.starts_with(name))
         return true;
       const auto current = entry();
-      repeats = current == previous ? repeats + 1 : 0;
-      if (repeats == 3)
-        break;
-      previous = current;
       key(direction);
+      const auto deadline = Clock::now() + 300ms;
+      while (entry() == current && Clock::now() < deadline)
+        std::this_thread::sleep_for(20ms);
+      stalled = entry() == current ? stalled + 1 : 0;
     }
     return false;
   };
@@ -1302,8 +1301,14 @@ inline void CCharacterGraphicsTest::RunTourLinks()
       throw std::runtime_error("The F4 picker stopped at " + tag() + " while looking for " + std::string(name));
   };
   const auto expand = [&] {
-    if (read(entry() + offsetof(CDocEntryBase, de_flags)) & DOCEF_CHECKED_COLLAPSED)
+    const auto current = entry();
+    const auto flags = current + offsetof(CDocEntryBase, de_flags);
+    if (read(flags) & DOCEF_CHECKED_COLLAPSED) {
       key("spc");
+      wait([&](const Cells &) {
+        return entry() == current && !(read(flags) & DOCEF_CHECKED_COLLAPSED);
+      }, "The F4 picker did not expand its selected branch");
+    }
   };
   if (!walk("T:/", "up"))
     select("T:/");
