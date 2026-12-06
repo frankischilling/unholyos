@@ -378,3 +378,4 @@ Linux/Fixtures/ProcessorServices.HC text eol=lf
 Linux/Fixtures/RepOutByte.HC text eol=lf
 Linux/Fixtures/PCIBIOSProbe.HC text eol=lf
 Linux/Fixtures/PCIBIOSBuild.HC text eol=lf
+Linux/Fixtures/PITTimerProbe.HC text eol=lf

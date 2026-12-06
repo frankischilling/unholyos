@@ -445,6 +445,7 @@ static_assert(sizeof(CATARep)==56 && offsetof(CATARep,irq)==48);
 enum : size_t
 {
   SEMA_RECORD_MACRO = 1,
+  SEMA_SYS_TIMER = 2,
   SEMA_DBG_MODE = 4,
   SEMA_SND = 5,
   SEMA_REFRESH_IN_PROGRESS = 8,
@@ -1953,6 +1954,7 @@ extern CBlkPool *SYS_CODE_BP, *SYS_DATA_BP;
 
 void BootPutS(const char *text);
 void SerialPutS(const char *text);
+void BootSerialReport(const char *message);
 void SerialPutHex(uint64_t value);
 
 inline void OutU8(uint16_t port, uint8_t value)

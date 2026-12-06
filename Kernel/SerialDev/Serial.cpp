@@ -17,6 +17,12 @@ void SerialPutS(const char *text)
     SerialPutChar(*text++);
 }
 
+void BootSerialReport(const char *message)
+{
+  SerialPutS("UnholyOS: ");
+  SerialPutS(message);
+}
+
 void SerialPutHex(uint64_t value)
 {
   constexpr char digits[] = "0123456789abcdef";
