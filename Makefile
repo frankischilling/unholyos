@@ -466,6 +466,7 @@ GRAPHICS_DEMOS += Demo/Graphics/RotateTank.HC
 GRAPHICS_DEMOS += Demo/Graphics/WallPaperFish.HC
 GRAPHICS_DEMOS += Demo/Graphics/WallPaperCtrl.HC
 GRAPHICS_DEMOS += Demo/Graphics/Slider.HC
+GRAPHICS_DEMOS += Demo/Graphics/Cartesian.HC
 DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
 DISK_DEMOS += Demo/Dsk/BlkDevRep.HC Demo/Dsk/UnusedSpaceRep.HC
 GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC Demo/Games/MassSpring.HC

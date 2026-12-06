@@ -1918,6 +1918,13 @@ blob `5801088d23641ec1fec5b0e6457cf96ff4dfca16`). The interactive test
 clicks both sliders, drags the left slider outside its bounds, and checks
 the values printed by HolyC and the removal of the control on exit.
 
+The DVD includes Terry A. Davis's original `Demo/Graphics/Cartesian.HC`
+(pinned blob `251eeebeb5d92924074b47153b9645d8c3f91e3d`). The demo compiles
+the entered expression with `ExePrint` for each point. `make test-cartesian`
+plots `x*0.5` in a 400×240 terminal and checks all 307,200 indexed canvas
+bytes against a stock DVD capture. It checks the visible axes and line,
+then presses Escape and verifies that the canvas is cleared.
+
 The DVD includes Terry A. Davis's `Demo/Graphics/SpritePlot3D.HC` and
 `Demo/Graphics/Speedline.HC` at their Demo Index paths. SpritePlot3D
 comes from the stock TempleOS 5.03 DVD (blob

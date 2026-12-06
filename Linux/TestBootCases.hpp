@@ -21,6 +21,7 @@
 #include "TestWallPaperCtrl.hpp"
 #include "TestSliderDemo.hpp"
 #include "TestDriveReports.hpp"
+#include "TestCartesian.hpp"
 
 static void VerifyGridDemo(CCharacterGraphicsTest &test)
 {
@@ -357,6 +358,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--wallpaper-fish" || mode == "--wallpaper-fish-reference" ||
       mode == "--wallpaper-ctrl" || mode == "--wallpaper-ctrl-reference" ||
       mode == "--slider-demo" || mode == "--slider-demo-reference" ||
+      mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--drive-reports" || mode == "--drive-reports-reference" ||
       mode == "--shadow-demo" || mode == "--shadow-demo-reference" ||
       mode == "--char-animation" || mode == "--char-animation-reference" ||
@@ -417,6 +419,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                             "WallPaperCtrl.HC","Demo/Graphics");
     if (mode == "--slider-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Slider.HC","Slider.HC",
+                            "Demo/Graphics");
+    if (mode == "--cartesian")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Cartesian.HC","Cartesian.HC",
                             "Demo/Graphics");
     if (mode == "--drive-reports")
       for (const auto *name:{"BlkDevRep.HC","UnusedSpaceRep.HC"})
@@ -575,6 +580,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--wallpaper-fish") ||
         mode.starts_with("--wallpaper-ctrl") ||
         mode.starts_with("--slider-demo") ||
+        mode.starts_with("--cartesian") ||
         mode.starts_with("--drive-reports") ||
         mode.starts_with("--transform-demo") ||
         mode.starts_with("--shadow-demo") || mode.starts_with("--char-animation") ||
@@ -618,6 +624,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyWallPaperCtrl(test);
       else if (mode.starts_with("--slider-demo"))
         VerifySliderDemo(test);
+      else if (mode.starts_with("--cartesian"))
+        VerifyCartesian(test);
       else if (mode.starts_with("--drive-reports"))
         VerifyDriveReports(test);
       else if (mode.starts_with("--transform-demo"))
