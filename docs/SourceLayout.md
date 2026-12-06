@@ -1385,6 +1385,8 @@ available until the next call to `Lex`. Discard frees the save point
 and leaves the cursor in place. Finish a save point before its include frame
 ends, since the frame owns the source buffer. The native root frame can
 live on the stack, so the save point copies the 80-byte record directly.
+Restore compares the saved and active records in 64-bit words. It writes
+the changed words, preserving the same frame contents with fewer writes.
 `LexSavePointProbe.HC` checks these rules and the release of outstanding
 save points when deleting a compiler control.
 

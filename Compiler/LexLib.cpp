@@ -32,10 +32,18 @@ extern "C" void LexPopRestoreCpp(CCmpCtrl &cc)
     cc.flags|=CCF_USE_LAST_U16;
   else
     cc.flags&=~CCF_USE_LAST_U16;
-  // Keep the active file's link to its parent include.
+  // Keep the parent link and skip writes to words that already match.
   constexpr auto offset=offsetof(CLexFile,buf);
-  MemCpy(reinterpret_cast<uint8_t *>(cc.lex_include_stk)+offset,
-         reinterpret_cast<const uint8_t *>(tmpf)+offset,sizeof(CLexFile)-offset);
+  static_assert((sizeof(CLexFile)-offset)%sizeof(uint64_t)==0);
+  auto *dst=reinterpret_cast<uint8_t *>(cc.lex_include_stk);
+  const auto *src=reinterpret_cast<const uint8_t *>(tmpf);
+  for (size_t i=offset;i<sizeof(CLexFile);i+=sizeof(uint64_t)) {
+    uint64_t old_word,word;
+    __builtin_memcpy(&old_word,dst+i,sizeof(old_word));
+    __builtin_memcpy(&word,src+i,sizeof(word));
+    if (old_word!=word)
+      __builtin_memcpy(dst+i,&word,sizeof(word));
+  }
   cc.lex_prs_stk=tmpf->next;
   Free(tmpf);
 }
