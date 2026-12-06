@@ -444,6 +444,7 @@ static_assert(sizeof(CATARep)==56 && offsetof(CATARep,irq)==48);
 
 enum : size_t
 {
+  SEMA_DEBUG = 0,
   SEMA_RECORD_MACRO = 1,
   SEMA_SYS_TIMER = 2,
   SEMA_DBG_MODE = 4,

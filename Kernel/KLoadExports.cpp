@@ -361,6 +361,7 @@ void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
 void CPURepHC(), PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
 void SysTimerReadHC(), tSHC(), TimeCalHC(), BlinkHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
 void EndianU16HC(), EndianU32HC(), EndianI64HC();
+void PortNopHC(), BCntHC(), HPETHC(), SysDbgHC(), IsSysDbgHC();
 void SndHC(), ScrnCastHC(), SndRstHC(), BeepHC(), MuteHC(), IsMuteHC();
 void SilentHC(), IsSilentHC();
 void GR2MVHC(), SndShiftHC(), AUWriteHC();
@@ -955,11 +956,14 @@ bool LoadKernel(CTask &task)
       {"PutChars", reinterpret_cast<uintptr_t>(PutCharsHC)},
       {"PutS", reinterpret_cast<uintptr_t>(PutSHC)},
       {"SysTimerRead", reinterpret_cast<uintptr_t>(SysTimerReadHC)},
+      {"HPET", reinterpret_cast<uintptr_t>(HPETHC)},
       {"tS", reinterpret_cast<uintptr_t>(tSHC)},
       {"TimeCal", reinterpret_cast<uintptr_t>(TimeCalHC)},
+      {"PortNop", reinterpret_cast<uintptr_t>(PortNopHC)},
       {"EndianU16", reinterpret_cast<uintptr_t>(EndianU16HC)},
       {"EndianU32", reinterpret_cast<uintptr_t>(EndianU32HC)},
       {"EndianI64", reinterpret_cast<uintptr_t>(EndianI64HC)},
+      {"BCnt", reinterpret_cast<uintptr_t>(BCntHC)},
       {"Blink", reinterpret_cast<uintptr_t>(BlinkHC)},
       {"Busy", reinterpret_cast<uintptr_t>(BusyHC)},
       {"SleepUntil", reinterpret_cast<uintptr_t>(SleepUntilHC)},
@@ -1300,6 +1304,8 @@ bool LoadKernel(CTask &task)
       {"Raw", reinterpret_cast<uintptr_t>(RawHC)},
       {"RawPutChar", reinterpret_cast<uintptr_t>(RawPutCharHC)},
       {"VGAFlush", reinterpret_cast<uintptr_t>(VGAFlushHC)},
+      {"SysDbg", reinterpret_cast<uintptr_t>(SysDbgHC)},
+      {"IsSysDbg", reinterpret_cast<uintptr_t>(IsSysDbgHC)},
       {"DbgMode", reinterpret_cast<uintptr_t>(DbgModeHC)},
       {"IsDbgMode", reinterpret_cast<uintptr_t>(IsDbgModeHC)},
       {"CPURep", reinterpret_cast<uintptr_t>(CPURepHC)},

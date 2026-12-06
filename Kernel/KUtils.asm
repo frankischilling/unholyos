@@ -210,6 +210,7 @@ GLOBAL CPURepHC,MPCPURepEntry,PCIRepHC,MemBIOSRepHC,MemPageRepHC
 EXTERN CPURep,MPCPURep,PCIRep,MemBIOSRep,MemPageRep
 GLOBAL SysTimerReadHC,tSHC,TimeCalHC,BusyHC,SleepUntilHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
 GLOBAL EndianU16HC,EndianU32HC,EndianI64HC
+GLOBAL PortNopHC,BCntHC,HPETHC,SysDbgHC,IsSysDbgHC
 GLOBAL BlinkHC
 GLOBAL WallPaperHC,DrawTermBttnHC,LeftClickTermBttnHC
 GLOBAL ACAllocHC,TaskDerivedValsUpdateHC,WinDerivedValsUpdateHC
@@ -575,6 +576,7 @@ EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcL
 EXTERN ECpp,ManCpp,EdLiteCpp,ToFileLineCpp,FixCpp
 EXTERN SysTimerRead,tSCpp,TimeCal,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN EndianU16Cpp,EndianU32Cpp,EndianI64Cpp
+EXTERN PortNopCpp,BCntCpp,HPET,SysDbgCpp,IsSysDbgCpp
 EXTERN BlinkCpp
 EXTERN WallPaper,DrawTermBttn,LeftClickTermBttn
 EXTERN TaskDerivedValsUpdateCpp,WinDerivedValsUpdate
@@ -1396,6 +1398,8 @@ HOLYC_PRINT DocPrintHC,DocPrintCpp,2
 HOLYC_CPP RawHC,RawCpp,1
 HOLYC_CPP RawPutCharHC,RawPutChar,1
 HOLYC_CPP VGAFlushHC,VGAFlush,0
+HOLYC_CPP SysDbgHC,SysDbgCpp,1
+HOLYC_CPP IsSysDbgHC,IsSysDbgCpp,0
 HOLYC_CPP DbgModeHC,DbgModeCpp,1
 HOLYC_CPP IsDbgModeHC,IsDbgModeCpp,0
 HOLYC_CPP CPURepHC,CPURep,1
@@ -1404,11 +1408,14 @@ HOLYC_CPP PCIRepHC,PCIRep,0
 HOLYC_CPP MemBIOSRepHC,MemBIOSRep,0
 HOLYC_CPP MemPageRepHC,MemPageRep,0
 HOLYC_CPP SysTimerReadHC,SysTimerRead,0
+HOLYC_CPP HPETHC,HPET,0
 HOLYC_CPP tSHC,tSCpp,0
 HOLYC_CPP TimeCalHC,TimeCal,0
+HOLYC_CPP PortNopHC,PortNopCpp,0
 HOLYC_CPP EndianU16HC,EndianU16Cpp,1
 HOLYC_CPP EndianU32HC,EndianU32Cpp,1
 HOLYC_CPP EndianI64HC,EndianI64Cpp,1
+HOLYC_CPP BCntHC,BCntCpp,1
 HOLYC_CPP BlinkHC,BlinkCpp,1
 HOLYC_CPP WallPaperHC,WallPaper,1
 HOLYC_CPP DrawTermBttnHC,DrawTermBttn,2

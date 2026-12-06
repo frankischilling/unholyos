@@ -1209,22 +1209,31 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
   }
 }
 
+static CDrv *BootCompileRunReport(const CDrv &dvd,const char *source,
+                                 const char *path,const char *command)
+{
+  if (!BootFileProgramReport(dvd, source).okay)
+    return nullptr;
+  auto *ram = MountedDrive('B');
+  if (!ram || !ExePutS(command,nullptr,0).okay)
+    return nullptr;
+  BootSerialReport("executing ");
+  SerialPutS(path);
+  SerialPutS("\r\n");
+  bool okay = Load(*ram, path, *adam_task) != nullptr;
+  BootSerialReport("finished ");
+  SerialPutS(path);
+  BootHexField(", checks ",okay);
+  SerialPutS("\r\n");
+  return okay ? ram : nullptr;
+}
+
 static void BootSchedulerReport(const CDrv &dvd)
 {
-  constexpr char source[] = "/SchedulerProbe.HC";
   constexpr char path[] = "/SchedulerProbe.BIN.Z";
-  if (!BootFileProgramReport(dvd, source).okay)
-    return;
-  auto *ram = MountedDrive('B');
-  if (!ram || !ExePutS(
-      "Cmp(\"::/SchedulerProbe.HC\",,\"B:/SchedulerProbe.BIN.Z\");", nullptr, 0).okay)
-    return;
-  BootSerialReport("executing /SchedulerProbe.BIN.Z\r\n");
-  bool okay = Load(*ram, path, *adam_task) != nullptr;
-  BootSerialReport("finished /SchedulerProbe.BIN.Z, checks ");
-  SerialPutHex(okay);
-  SerialPutS("\r\n");
-  if (!okay)
+  auto *ram=BootCompileRunReport(dvd,"/SchedulerProbe.HC",path,
+      "Cmp(\"::/SchedulerProbe.HC\",,\"B:/SchedulerProbe.BIN.Z\");");
+  if (!ram)
     return;
   SleepCpp(2 * DYING_JIFFIES + 10);
   _YIELD();
@@ -1240,19 +1249,9 @@ static void BootSchedulerReport(const CDrv &dvd)
 
 static void BootJobReport(const CDrv &dvd)
 {
-  constexpr char source[] = "/JobProbe.HC", path[] = "/JobProbe.BIN.Z";
-  if (!BootFileProgramReport(dvd, source).okay)
-    return;
-  auto *ram = MountedDrive('B');
-  if (!ram || !ExePutS("Cmp(\"::/JobProbe.HC\",,\"B:/JobProbe.BIN.Z\");",
-                       nullptr, 0).okay)
-    return;
-  BootSerialReport("executing /JobProbe.BIN.Z\r\n");
-  bool okay = Load(*ram, path, *adam_task) != nullptr;
-  BootSerialReport("finished /JobProbe.BIN.Z, checks ");
-  SerialPutHex(okay);
-  SerialPutS("\r\n");
-  if (okay)
+  constexpr char path[] = "/JobProbe.BIN.Z";
+  if (auto *ram=BootCompileRunReport(dvd,"/JobProbe.HC",path,
+      "Cmp(\"::/JobProbe.HC\",,\"B:/JobProbe.BIN.Z\");"))
     BootGuestFileReport(*ram, path);
 }
 
@@ -1698,7 +1697,7 @@ void BootProbe()
         "WaveformProbe\0SndWaveProbe\0SndFileProbe\0"
         "SoundEffectsProbe\0HashLookupProbe\0FramePtrProbe\0"
         "ProcessorIntrinsicProbe\0ProcessorServices\0RepOutByte\0"
-        "PublicCallProbe\0DebugExtensionProbe\0TimerProfilerProbe\0"
+        "PublicCallProbe\0DebugExtensionProbe\0TimerProfilerProbe\0KernelMiscProbe\0"
         "ScalarDerefProbe\0"
         "AggregateScalarProbe\0StrScanProbe\0DocScanProbe\0"
         "StringUtilitiesProbe\0StrPrintFlagsProbe\0"

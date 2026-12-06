@@ -264,6 +264,8 @@ constexpr CTextProbe hash_lookup_probes[]{
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
+    {"kernel-misc", "/KernelMiscProbe.HC", "/KernelMiscProbe.BIN.Z",
+     "Kernel misc ", "DONE", "Kernel misc 1FF DONE\n"},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
      "Public calls ", "DONE", "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "/ProcessorServices.BIN.Z",
@@ -276,6 +278,8 @@ constexpr CTextProbe processor_services_probes[]{
 constexpr CTextProbe processor_services_reference_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
+    {"kernel-misc", "/KernelMiscProbe.HC", "",
+     "Kernel misc ", "DONE", "Kernel misc 1FF DONE\n"},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
      "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "", "Processor services ", "DONE",
