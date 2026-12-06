@@ -77,7 +77,10 @@ extern "C" int64_t DocEntryRunCpp(CDoc *doc, CDocEntryBase *entry,
         PopUpCpp(text, CurrentTask(), nullptr);
         Free(text);
       } else if (macro_flags & in_str) {
-        InStr(text);
+        if (!InStrChecked(text)) {
+          DocBottomCpp(doc);
+          RethrowHolyC();
+        }
       } else {
         In(text);
       }

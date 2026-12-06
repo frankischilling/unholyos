@@ -364,6 +364,7 @@ extern "C" void PutS(const char *text);
 extern "C" void StrCpyCpp(char *dst, const char *src);
 // Both functions take ownership of their input.
 void In(char *text);
+bool InStrChecked(char *src);
 void InStr(char *src);
 
 CFifoU8 *FifoU8New(int64_t size, CTask *mem_task = nullptr);

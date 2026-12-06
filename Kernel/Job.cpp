@@ -508,10 +508,10 @@ extern "C" void XTalkWaitCpp(CTask *task, const char *fmt, int64_t argc,
   TaskWaitCpp(task, false);
 }
 
-void InStr(char *src)
+bool InStrChecked(char *src)
 {
   if (!src)
-    return;
+    return true;
   auto *task = CurrentTask();
   CExeResult result{};
   if (task->task_flags & TASKF_INPUT_FILTER_TASK)
@@ -520,8 +520,13 @@ void InStr(char *src)
     TaskTextCpp(task, nullptr, src, JOBF_HIGHEST_PRIORITY);
   Free(src);
   constexpr int64_t brk = 0x6B61657242;
-  if (result.exception && result.exception != COMPILER_ERROR &&
-      result.exception != brk)
+  return !result.exception || result.exception == COMPILER_ERROR ||
+         result.exception == brk;
+}
+
+void InStr(char *src)
+{
+  if (!InStrChecked(src))
     RethrowHolyC();
 }
 
