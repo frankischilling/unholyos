@@ -435,7 +435,7 @@ struct CDocLayoutPrefix
                       entry->type != next->type;
     if (!(text || line) || (!same_win && next->Type() == DOCT_SOFT_NEW_LINE))
       break;
-    const auto len = text ? DocTagLength(*entry) : 0;
+    const int64_t len = text ? DocReadTagLen(entry->tag) : 0;
     if (text && !len)
       break;
     if (full_refresh) {
