@@ -444,7 +444,12 @@ struct CDocLayoutPrefix
       min_y = y;
     entry->type = (entry->type & ~0xFF00u) | color;
     settings.final_u32_attr = (entry->type & 0xFFFFFF00u) | shift;
-    entry->settings = settings;
+    static_assert(sizeof(settings) == 3 * sizeof(uint64_t));
+    auto *dst = reinterpret_cast<uint8_t *>(&entry->settings);
+    auto *src = reinterpret_cast<const uint8_t *>(&settings);
+    __builtin_memcpy(dst,src,8);
+    __builtin_memcpy(dst+8,src+8,8);
+    __builtin_memcpy(dst+16,src+16,8);
     if (line) {
       x = left;
       y++;
