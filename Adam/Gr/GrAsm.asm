@@ -1,6 +1,7 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL GrUpdateLine64,GrUpdateLine64FlushCache,DCBlotColor4,IsPixCovered0Cpp
+GLOBAL GrUpdateVGAWords
 GLOBAL GrUpdateTextBGRow,GrUpdateTextFGRow
 GLOBAL GrBlot3Outside
 GLOBAL GrZoomPlane
@@ -61,6 +62,13 @@ GrBlot3Outside:
 	INC	EAX
 	RET
 
+%macro GR_REVERSE_BYTES 0
+%rep 8
+	XLATB
+	ROR	RAX,8
+%endrep
+%endmacro
+
 GrUpdateLine64:
 	XOR	EAX,EAX
 	JMP	GrUpdateLineCommon
@@ -88,10 +96,7 @@ GrUpdateLineCommon:
 	CMP	QWORD [RDI],RAX
 	JE	.advance
 .write:	MOV	QWORD [RDI],RAX
-%rep 8
-	XLATB
-	ROR	RAX,8
-%endrep
+	GR_REVERSE_BYTES
 	MOV	QWORD [R8],RAX
 
 .advance:
@@ -105,6 +110,21 @@ GrUpdateLineCommon:
 .done:
 	POP	RBX
 	POP	RBP
+	RET
+
+; Write one band list, using the same byte order as GrUpdateLine64.
+GrUpdateVGAWords:
+	PUSH	RBX
+	MOV	RBX,[REL rev_bits_table]
+.next:
+	DEC	ECX
+	MOV	RAX,[RSI+RCX*8]
+	GR_REVERSE_BYTES
+	MOV	[RDI+RCX*8],RAX
+	MOVZX	ECX,WORD [RDX+RCX*2]
+	TEST	ECX,ECX
+	JNZ	.next
+	POP	RBX
 	RET
 
 ; Swap paired groups of bits across the diagonal of an eight-row matrix.
