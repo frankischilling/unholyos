@@ -43,6 +43,7 @@ export UiHC Ui
 export UnHC Un
 export CmpCtrlNewHC CmpCtrlNew
 export CmpCtrlDelHC CmpCtrlDel
+export CmpCtrlSizeHC CmpCtrlSize
 export LexGetCharHC LexGetChar
 export LexFirstRemHC LexFirstRem
 export LexAttachDocHC LexAttachDoc
@@ -68,6 +69,8 @@ export _Z17ClassMemberLstDelP10CHashClass __unholyos_sysv.ClassMemberLstDel
 export _Z14CmpAsmHashLoadP10CHashTable __unholyos_sysv.CmpAsmHashLoad
 export _Z13LexSourceInitR8CCmpCtrlR8CLexFilePKclS4_P10CHashTable __unholyos_sysv.LexSourceInit
 export _Z12LexSourceDelR8CCmpCtrl __unholyos_sysv.LexSourceDel
+export _Z10CmpCtrlNewPKclPcP10CHashTable __unholyos_sysv.CmpCtrlNew
+export CmpCtrlDelCpp __unholyos_sysv.CmpCtrlDelCpp
 export _Z3LexR8CCmpCtrl __unholyos_sysv.Lex
 export _Z22LexTypedExpression2BinR8CCmpCtrl8CRawTypeb __unholyos_sysv.LexTypedExpression2Bin
 export MemberMetaDataCpp __unholyos_sysv.MemberMetaDataCpp
@@ -197,6 +200,7 @@ import native DocLoadCpp __unholyos_sysv.DocLoadCpp
 import native DocNewCpp __unholyos_sysv.DocNewCpp
 import native DocPrintCpp __unholyos_sysv.DocPrintCpp
 import native DocSaveCpp __unholyos_sysv.DocSaveCpp
+import native DocSizeCpp __unholyos_sysv.DocSizeCpp
 import native ExtChgCpp __unholyos_sysv.ExtChgCpp
 import native ExtDftCpp __unholyos_sysv.ExtDftCpp
 import native FileReadCpp __unholyos_sysv.FileReadCpp

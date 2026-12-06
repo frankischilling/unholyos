@@ -16,7 +16,8 @@ static void VerifyHomeDefaultTools(CCharacterGraphicsTest &test)
   const CProbe probes[]{
       {"HomeFindProbe;", "Home find 6 2 3 1 2 1 1 1", 180},
       {"HomeKeyProbe;", "Home keys 1F", 180},
-      {"HomeDocProbe;", "Home doc 7F", 1500}};
+      {"HomeDocProbe;", "Home doc 7F", 1500},
+      {"HomeMemoryProbe;", "Home memory report 1", 180}};
   std::ofstream trace(test.dir / "home-default-tools.txt");
   for (const auto &probe : probes) {
     test.cmd(probe.cmd);

@@ -139,7 +139,7 @@ struct CBootMedia
       kernel_hash;
   Bytes compiler;
   std::array<bool, 2> native_maps;
-  bool heap_log;
+  bool heap_log, mem_rep;
 };
 
 constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
@@ -159,12 +159,13 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
                                                    "LexExpression2Bin",
                                                    "ExeFile",
                                                    "LexExceptReport"};
+constexpr std::string_view compiler_ctrl_names[]{"CmpCtrlNew", "CmpCtrlDelCpp"};
 constexpr std::string_view compiler_public_names[]{
     "Cmp", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
     "MemberFind", "OptClassFwd", "U", "Ui", "Un", "Option", "GetOption", "EdRenumAsm",
-    "CmpCtrlNew", "CmpCtrlDel", "Lex", "PrsKeyWord", "LexGetChar", "LexFirstRem", "LexAttachDoc",
+    "CmpCtrlNew", "CmpCtrlDel", "CmpCtrlSize", "Lex", "PrsKeyWord", "LexGetChar", "LexFirstRem", "LexAttachDoc",
     "LexPush", "LexPopRestore", "LexPopNoRestore",
     "LexExcept", "IsLexExpression2Bin", "LexExpression", "LexExpression2Bin",
     "LexExpressionI64", "LexExpressionF64", "LexExtStr",
@@ -476,7 +477,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "KeyDevAddCpp", "MapFileLoad", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
       "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk"};
-  Check(native_imports == 141 + std::size(home_imports) && data_imports == 52 &&
+  Check(native_imports == 142 + std::size(home_imports) && data_imports == 52 &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
@@ -502,6 +503,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.IsDbgModeCpp") &&
             import_names.contains("__unholyos_sysv.DefineSubCpp") &&
             import_names.contains("__unholyos_sysv.DocBinFindNum") &&
+            import_names.contains("__unholyos_sysv.DocSizeCpp") &&
             import_names.contains("__unholyos_sysv.MSize") &&
             import_names.contains("__unholyos_sysv.MSize2") &&
             import_names.contains("__unholyos_sysv.LinkedLstSizeCpp") &&
@@ -581,6 +583,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "pf_array", "pf_cpu", "pf_buf_in_ptr", "pf_depth",
                                          "pf_prof_active"};
   for (auto name : compiler_native_names)
+    expected_exports.insert("__unholyos_sysv." + std::string(name));
+  for (auto name : compiler_ctrl_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));
   for (auto name : compiler_public_names)
     expected_exports.emplace(name);
@@ -757,5 +761,6 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
                                has_file({"Compiler"}, "Compiler.MAP.Z")};
   return {lba, shift, drive, blocks, root, bitmap_blocks, start, size, hash,
           std::move(compiler), native_maps,
-          has_file({"Adam", "Opt", "Utils"}, "HeapLog.HC")};
+          has_file({"Adam", "Opt", "Utils"}, "HeapLog.HC"),
+          has_file({"Adam", "Opt", "Utils"}, "MemRep.HC")};
 }

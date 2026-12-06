@@ -18,6 +18,7 @@ MemPhysicalProbe
 PagePoolProbe
 DefaultHeapPoolProbe
 HeapLogProbe
+MemoryReportProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

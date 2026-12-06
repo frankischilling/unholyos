@@ -269,26 +269,28 @@ CExeResult ExeDoc(CDoc &doc, int64_t flags)
   if (!CmpAsmHashLoad(task->hash_table))
     return {};
   CDocLock lock(doc);
-  CCmpCtrl cc;
-  CLexFile file;
-  LexSourceInit(cc, file, nullptr, flags, doc.filename.name, task->hash_table);
+  auto *name=StrNew(doc.filename.name,task->data_heap);
+  auto *cc=name ? CmpCtrlNew(nullptr,flags|CCF_DONT_FREE_BUF,name) : nullptr;
+  if (!cc)
+    return {};
   if (task->last_cc != reinterpret_cast<CCmpCtrl *>(&task->next_cc))
-    cc.opts = task->last_cc->opts;
-  if (!LexAttachDoc(cc, doc, &file)) {
-    LexSourceDel(cc);
+    cc->opts = task->last_cc->opts;
+  if (!LexAttachDoc(*cc,doc,cc->lex_include_stk)) {
+    CmpCtrlDelCpp(cc);
     return {};
   }
-  QueIns(cc, *task->last_cc);
-  CDocCompile run{&cc, 0, false};
+  QueIns(*cc, *task->last_cc);
+  CDocCompile run{cc, 0, false};
   if (!CallHolyC1Checked(reinterpret_cast<uintptr_t>(DocCompileHC),
                          reinterpret_cast<uintptr_t>(&run))) {
     run.okay = false;
-    cc.jit_exception = task->except_ch;
+    cc->jit_exception = task->except_ch;
   }
-  QueRem(cc);
-  LexSourceDel(cc);
-  return {run.okay ? run.value : 0, cc.jit_exception, run.okay,
-          cc.parse_error_count != 0};
+  QueRem(*cc);
+  const CExeResult result{run.okay ? run.value : 0,cc->jit_exception,run.okay,
+                          cc->parse_error_count!=0};
+  CmpCtrlDelCpp(cc);
+  return result;
 }
 
 uint64_t DocResult(CExeResult result)

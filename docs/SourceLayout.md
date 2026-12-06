@@ -5056,6 +5056,25 @@ the pinned TempleOS source by Terry A. Davis. The default
 `MakeHome` loads the utility at the startup stage where
 `MakeHome.HC` includes `Adam/Opt/Utils/MakeUtils.HC`.
 
+## Memory usage report
+
+`Adam/Opt/Utils/MemRep.HC` retains Terry A. Davis's source from the
+pinned TempleOS tree (blob `d63ea62edbfb0444fb6a7ebcc9fafe216edaded1`).
+The default `MakeHome` loads it after `HeapLog`. HolyC reads
+`CTask.fpu_mmx` at byte `0x1B0` to account for the task's live FPU
+save area. The compiler also declares the native `DocSize` entry.
+
+`Compiler/Lex.cpp` follows `Compiler/Lex.HC::CmpCtrlNew` and
+`CmpCtrlSize`. The active JIT, AOT, DolDoc and menu compiler controls
+own a heap allocation and a separate root lexer file. The size report
+counts included sources, names and token text. A borrowed root buffer
+or document is skipped when `CCF_DONT_FREE_BUF` is set. The totals
+include the extra storage used by the native compiler.
+
+`Adam/MakeAdam.cpp` supplies the AOT signatures of `TaskMemAlloced`
+and `TaskMemUsed` from `Adam/AMem.HC`. A loaded module resolves
+those names to the original HolyC functions compiled during startup.
+
 ## Adam CPU report and server loop
 
 `Kernel/KInts.asm::IRQ_TIMER` follows `Kernel/KInts.HC::IRQ_TIMER` by

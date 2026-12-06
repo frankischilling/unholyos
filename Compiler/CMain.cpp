@@ -298,7 +298,7 @@ extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
   auto *out = out_name ? ExtDftCpp(out_name, "BIN.Z")
                        : path ? ExtChgCpp(path, "BIN.Z") : nullptr;
   auto *table = path && out ? CmpAsmHashNew() : nullptr;
-  if (table && !AdamGraphicsAOTHeaders(table)) {
+  if (table && !AdamAOTHeaders(table)) {
     HashTableDelCpp(table);
     table = nullptr;
   }
@@ -307,14 +307,13 @@ extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
   CAOT aot;
   CBinFile *bfh = nullptr;
   uint64_t error = 0;
-  if (source) {
-    CCmpCtrl cc;
-    CLexFile file;
-    LexSourceInit(cc, file, source, CCF_AOT_COMPILE, path, table);
-    if (CmpJoin(cc, aot))
+  auto *name=source ? StrNew(path,CurrentTask()->data_heap) : nullptr;
+  if (auto *cc=name ? CmpCtrlNew(source,CCF_AOT_COMPILE|CCF_DONT_FREE_BUF,name,table)
+                    : nullptr) {
+    if (CmpJoin(*cc, aot))
       bfh = AOTBinMake(aot);
-    error = cc.parse_error_count;
-    LexSourceDel(cc);
+    error = cc->parse_error_count;
+    CmpCtrlDelCpp(cc);
   }
   if (!error &&
       (!bfh || (map_name && !MapFileWrite(*table, map_name, mapfile_drv_let)) ||
@@ -344,31 +343,32 @@ CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
   auto *task = CurrentTask();
   if (!CmpAsmHashLoad(task->hash_table))
     return {};
-  auto *path = filename ? FileNameAbs(filename, *task) : nullptr;
+  auto *path=filename ? FileNameAbs(filename,*task) : nullptr;
   if (filename && !path)
     return {};
+  auto *cc=CmpCtrlNew(src,flags|CCF_DONT_FREE_BUF,path);
+  if (!cc)
+    return {};
   auto *head = reinterpret_cast<CCmpCtrl *>(&task->next_cc);
-  CCmpCtrl cc;
-  CLexFile file;
-  LexSourceInit(cc, file, src, flags, path, task->hash_table);
-  cc.retained_code = retained_code;
-  cc.glbl_alias = glbl_alias;
+  cc->retained_code = retained_code;
+  cc->glbl_alias = glbl_alias;
   if (task->last_cc != head) {
-    cc.opts = task->last_cc->opts;
+    cc->opts = task->last_cc->opts;
     if (htc) {
-      cc.flags = (cc.flags & ~CCF_ASM_EXPRESSIONS) |
+      cc->flags = (cc->flags & ~CCF_ASM_EXPRESSIONS) |
                  (htc->old_flags & CCF_ASM_EXPRESSIONS);
-      cc.htc = *htc;
+      cc->htc = *htc;
     }
   }
-  QueIns(cc, *task->last_cc);
-  Lex(cc);
+  QueIns(*cc, *task->last_cc);
+  Lex(*cc);
   uint64_t value;
-  bool okay = ExeCmdLine(cc, value);
-  QueRem(cc);
-  LexSourceDel(cc);
-  Free(path);
-  return {okay ? value : 0, cc.jit_exception, okay, cc.parse_error_count != 0};
+  bool okay = ExeCmdLine(*cc, value);
+  QueRem(*cc);
+  const CExeResult result{okay ? value : 0,cc->jit_exception,okay,
+                          cc->parse_error_count!=0};
+  CmpCtrlDelCpp(cc);
+  return result;
 }
 
 CExeResult ExeFile(const char *name, int64_t flags, const CExeGlblAlias *glbl_alias)

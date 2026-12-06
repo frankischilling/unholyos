@@ -363,6 +363,14 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
     const auto make_home =
         symbols.exports.find(std::string(compiler_home_startup_name));
     const auto home_startup = ReadPhysical<1>(vm, bindings + 232)[0];
+    const auto controls=ReadPhysical<std::size(compiler_ctrl_names)>(vm,bindings+240);
+    for (size_t i=0;i<std::size(compiler_ctrl_names);i++) {
+      const auto found=symbols.exports.find(
+          "__unholyos_sysv."+std::string(compiler_ctrl_names[i]));
+      Check(found!=symbols.exports.end() && controls[i]==found->second &&
+                controls[i]>=base && controls[i]<image+patch,
+            "A compiler control reverse import points outside its loaded module");
+    }
     Check(globals != symbols.exports.end() && tail[0] == globals->second &&
               tail[0] >= base && tail[0] < image + patch &&
               code_tools != symbols.exports.end() && tail[1] == code_tools->second &&

@@ -130,6 +130,10 @@ char *CmdLinePmt();
 void LexSourceInit(CCmpCtrl &cc, CLexFile &file, const char *src,
                    int64_t flags = 0, const char *filename = nullptr,
                    CHashTable *table = nullptr);
+// The control takes ownership of filename.
+CCmpCtrl *CmpCtrlNew(const char *buf,int64_t flags,char *filename=nullptr,
+                    CHashTable *table=nullptr);
+extern "C" void CmpCtrlDelCpp(CCmpCtrl *cc);
 void LexSourceDel(CCmpCtrl &cc);
 void LexBackupLastChar(CCmpCtrl &cc);
 // An attached include owns the document. The caller owns a root document.
@@ -842,7 +846,7 @@ CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
 CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
                            const CLexHashTableContext *htc, CExeCode **retained_code,
                            const CExeGlblAlias *glbl_alias = nullptr);
-bool AdamGraphicsAOTHeaders(CHashTable *table);
+bool AdamAOTHeaders(CHashTable *table);
 CExeResult ExeFile(const char *name, int64_t flags = 0,
                    const CExeGlblAlias *glbl_alias = nullptr);
 CExeResult ExeDoc(CDoc &doc, int64_t flags = 0);

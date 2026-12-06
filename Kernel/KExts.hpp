@@ -39,9 +39,11 @@ struct CCompilerImports
   void (*EdHexInsCpp)(CDoc *,uint8_t);
   void (*DocDump)(CDoc *,int64_t);
   decltype(&::MakeHome) MakeHome;
+  decltype(&::CmpCtrlNew) CmpCtrlNew;
+  decltype(&::CmpCtrlDelCpp) CmpCtrlDelCpp;
 };
 
-static_assert(sizeof(CCompilerImports) == 240);
+static_assert(sizeof(CCompilerImports) == 256);
 static_assert(offsetof(CCompilerImports, AsmHashLoad) == 0);
 static_assert(offsetof(CCompilerImports, LexStmt2Bin) == 8);
 static_assert(offsetof(CCompilerImports, ExePutS) == 16);
@@ -72,6 +74,8 @@ static_assert(offsetof(CCompilerImports, DocHexXYCpp) == 208);
 static_assert(offsetof(CCompilerImports, EdHexInsCpp) == 216);
 static_assert(offsetof(CCompilerImports, DocDump) == 224);
 static_assert(offsetof(CCompilerImports, MakeHome) == 232);
+static_assert(offsetof(CCompilerImports, CmpCtrlNew) == 240);
+static_assert(offsetof(CCompilerImports, CmpCtrlDelCpp) == 248);
 static_assert(sizeof(CExeResult) == 24 && offsetof(CExeResult, value) == 0 &&
               offsetof(CExeResult, exception) == 8 &&
               offsetof(CExeResult, okay) == 16 &&
