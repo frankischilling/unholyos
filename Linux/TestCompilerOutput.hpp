@@ -659,6 +659,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "DONE", "Doc tag settings FF DONE\n", {}, true},
     {"doc-refresh-wait", "/DocRefreshWaitProbe.HC", "", "Doc refresh wait ",
      "DONE", "Doc refresh wait FF DONE\n", {}, true},
+    {"doc-ordinary-layout", "/DocOrdinaryLayoutProbe.HC", "", "Doc ordinary layout ",
+     "DONE", "Doc ordinary layout F DONE\n", {}, true},
     {"doc-file-lines", "/DocFileLinesProbe.HC", "", "Doc file lines ", "DONE",
      "Doc file lines 7F DONE\n", {}, true},
     {"doc-code-lex", "/DocCodeLexProbe.HC", "", "Doc code lex ", "DONE",
