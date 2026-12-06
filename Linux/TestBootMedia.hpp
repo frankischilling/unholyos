@@ -173,7 +173,8 @@ constexpr std::string_view compiler_public_names[]{
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
     "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
     "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm", "EdSprite", "FindWiz",
-    "DocDblBufStart", "DocDblBufEnd", "DocDblBufSwap", "DocLineRead", "DocLineWrite"};
+    "DocDblBufStart", "DocDblBufEnd", "DocDblBufSwap", "DocLineRead", "DocLineWrite",
+    "ProfTimerInt", "Prof", "ProfCompare", "ProfRep"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
 constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";
@@ -472,7 +473,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "KeyDevAddCpp", "MapFileLoad", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
       "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk"};
-  Check(native_imports == 139 + std::size(home_imports) && data_imports == 50 &&
+  Check(native_imports == 141 + std::size(home_imports) && data_imports == 52 &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
@@ -480,6 +481,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
             import_names.contains("SYS_DATA_BP") &&
+            import_names.contains("SYS_IDLE_PT") &&
+            import_names.contains("cpu_structs") &&
             import_names.contains("god") &&
             import_names.contains("sys_progresses") &&
             import_names.contains("__unholyos_sysv.ATAPIDiscPacketCpp") &&
@@ -501,6 +504,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.LinkedLstSizeCpp") &&
             import_names.contains("__unholyos_sysv.PutFileLinkCpp") &&
             import_names.contains("__unholyos_sysv.QSortNative") &&
+            import_names.contains("__unholyos_sysv.QSortI64Native") &&
+            import_names.contains("__unholyos_sysv.TaskCallerCpp") &&
             import_names.contains("__unholyos_sysv.SrcEdLink") &&
             import_names.contains("__unholyos_sysv.DocCaptureUndo") &&
             import_names.contains("__unholyos_sysv.DocEntryCopy") &&
@@ -569,7 +574,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "PopUpNoYes", "PopUpGetI64", "PopUpRangeI64",
                                          "PopUpGetF64", "PopUpRangeF64", "PopUpRangeF64Exp",
                                          "PopUpRangeF64Log",
-                                         "DocGetStr2"};
+                                         "DocGetStr2", "pf_jiffy_start", "pf_jiffy_end",
+                                         "pf_array", "pf_cpu", "pf_buf_in_ptr", "pf_depth",
+                                         "pf_prof_active"};
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));
   for (auto name : compiler_public_names)
