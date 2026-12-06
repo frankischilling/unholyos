@@ -13,7 +13,7 @@ static CMemBlk *MemPagPop(CMemBlk *&head, uintptr_t end_mask)
 {
   auto **link = &head;
   while (auto *blk = *link) {
-    if (!(MemPagEnd(blk) & end_mask)) {
+    if (!end_mask || !(MemPagEnd(blk) & end_mask)) {
       *link = blk->next;
       return blk;
     }
@@ -80,6 +80,27 @@ static CMemBlk *MemPagAlloc(size_t pags, CBlkPool *bp, bool align_end)
   return blk;
 }
 
+extern "C" CMemBlk *MemPagAllocCpp(int64_t pags,CBlkPool *bp)
+{
+  return MemPagAlloc(pags,bp?bp:SYS_CODE_BP,false);
+}
+
+extern "C" void MemPagFree(CMemBlk *blk,CBlkPool *bp)
+{
+  if (!blk)
+    return;
+  if (!bp)
+    bp=SYS_CODE_BP;
+  CMemLock lock(bp->locked_flags);
+  const auto pags=blk->pags;
+  blk->mb_signature=MBS_UNUSED_SIGNATURE_VAL;
+  bp->used_u8s-=uint64_t{pags}<<MEM_PAG_BITS;
+  auto &head=pags<MEM_FREE_PAG_HASH_SIZE?bp->free_pag_hash[pags]:
+      bp->free_pag_hash2[63-__builtin_clzll(pags-MEM_EXTRA_HASH2_PAGS)];
+  blk->next=head;
+  head=blk;
+}
+
 CMemBlk *MemPagTaskAlloc(size_t pags, CHeapCtrl *hc, bool align_end)
 {
   auto *blk = MemPagAlloc(pags, hc->bp, align_end);
@@ -136,22 +157,8 @@ void MemPagTaskFree(CMemBlk *blk, CHeapCtrl *hc)
     SysBadFree(blk);
 
   MemPagTaskUnlink(blk, hc);
-  uint64_t bytes = uint64_t{blk->pags} << MEM_PAG_BITS;
-  hc->alloced_u8s -= bytes;
-
-  auto *bp = hc->bp;
-  CMemLock lock(bp->locked_flags);
-  bp->used_u8s -= bytes;
-  blk->mb_signature = MBS_UNUSED_SIGNATURE_VAL;
-  CMemBlk **slot;
-  if (blk->pags < MEM_FREE_PAG_HASH_SIZE)
-    slot = &bp->free_pag_hash[blk->pags];
-  else {
-    unsigned i = 63 - __builtin_clzll(blk->pags - MEM_EXTRA_HASH2_PAGS);
-    slot = &bp->free_pag_hash2[i];
-  }
-  blk->next = *slot;
-  *slot = blk;
+  hc->alloced_u8s-=uint64_t{blk->pags}<<MEM_PAG_BITS;
+  MemPagFree(blk,hc->bp);
 }
 
 [[noreturn]] void SysBadFree(const void *ptr)

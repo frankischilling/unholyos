@@ -511,7 +511,7 @@ uint8_t *MAllocAligned(size_t size, size_t alignment, CHeapCtrl *hc,
 uint64_t BIOSTotalMem();
 bool BlkPoolsInit(CTask *task);
 CHeapCtrl *HeapCtrlInit(CTask *task, CBlkPool *bp);
-void HeapCtrlDel(CHeapCtrl *hc);
+extern "C" void HeapCtrlDel(CHeapCtrl *hc);
 
 extern "C" uint64_t mem_page_size asm("MEM_PAGE_SIZE");
 extern "C" uint64_t *MemPageTable(uintptr_t addr);

@@ -27,33 +27,47 @@ static void BlkPoolMemInit(uintptr_t base,uint64_t bytes)
   }
 }
 
-static bool BlkPoolAdd(CBlkPool *bp, uintptr_t base, uint64_t pags)
+static bool BlkPoolAdd(CBlkPool *bp,uintptr_t base,uint64_t pags,bool boot)
 {
   if (!pags || pags > UINT32_MAX)
     return false;
-  BlkPoolMemInit(base,pags<<MEM_PAG_BITS);
+  const auto bytes=pags<<MEM_PAG_BITS;
+  if (boot)
+    BlkPoolMemInit(base,bytes);
+  else if (sys_mem_init_flag)
+    MemSet(reinterpret_cast<void *>(base),sys_mem_init_val,bytes);
   CMemLock lock(bp->locked_flags);
   auto *blk = reinterpret_cast<CMemBlk *>(base);
   blk->next = bp->mem_free_lst;
   blk->pags = pags;
   blk->mb_signature = MBS_UNUSED_SIGNATURE_VAL;
-  bp->alloced_u8s += pags << MEM_PAG_BITS;
+  bp->alloced_u8s+=bytes;
   bp->mem_free_lst = blk;
   return true;
 }
 
-static bool BlkPoolInit(CBlkPool *bp, uint64_t pags)
+extern "C" void BlkPoolAddCpp(CBlkPool *bp,CMemBlk *m,int64_t pags)
+{
+  BlkPoolAdd(bp,reinterpret_cast<uintptr_t>(m),pags,false);
+}
+
+static bool BlkPoolInit(CBlkPool *bp,uint64_t pags,bool boot)
 {
   uintptr_t base = reinterpret_cast<uintptr_t>(bp);
   uintptr_t free_base =
       (base + sizeof(CBlkPool) + MEM_PAG_SIZE - 1) & -uintptr_t{MEM_PAG_SIZE};
-  uint64_t reserved = (free_base - base) >> MEM_PAG_BITS;
-  if (pags <= reserved)
+  auto reserved=(free_base-base+MEM_PAG_SIZE-1)>>MEM_PAG_BITS;
+  if (pags<=reserved || pags-reserved>UINT32_MAX)
     return false;
 
   MemSet(bp, 0, sizeof(CBlkPool));
   bp->alloced_u8s = reserved << MEM_PAG_BITS;
-  return BlkPoolAdd(bp, free_base, pags - reserved);
+  return BlkPoolAdd(bp,free_base,pags-reserved,boot);
+}
+
+extern "C" void BlkPoolInitCpp(CBlkPool *bp,int64_t pags)
+{
+  BlkPoolInit(bp,pags,false);
 }
 
 bool BlkPoolsInit(CTask *task)
@@ -67,7 +81,7 @@ bool BlkPoolsInit(CTask *task)
 
   if (code_limit <= SYS_16MEG_AREA_LIMIT ||
       !BlkPoolAdd(SYS_CODE_BP, SYS_16MEG_AREA_LIMIT,
-                  (code_limit - SYS_16MEG_AREA_LIMIT) >> MEM_PAG_BITS))
+                  (code_limit - SYS_16MEG_AREA_LIMIT) >> MEM_PAG_BITS,true))
     return false;
   MEM_HEAP_LIMIT = code_limit - 1;
 
@@ -86,14 +100,14 @@ bool BlkPoolsInit(CTask *task)
       uint64_t pags = (hi - lo) >> MEM_PAG_BITS;
       if (!SYS_DATA_BP) {
         auto *pool = reinterpret_cast<CBlkPool *>(lo);
-        if (!BlkPoolInit(pool, pags))
+        if (!BlkPoolInit(pool,pags,true))
           return false;
         auto *hc = HeapCtrlInit(task, pool);
         if (!hc)
           return false;
         SYS_DATA_BP = pool;
         task->data_heap = hc;
-      } else if (!BlkPoolAdd(SYS_DATA_BP, lo, pags)) {
+      } else if (!BlkPoolAdd(SYS_DATA_BP,lo,pags,true)) {
         return false;
       }
     }
