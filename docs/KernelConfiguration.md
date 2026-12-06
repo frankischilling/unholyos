@@ -116,15 +116,15 @@ build/Linux/TestBoot --text-desktop-reference qemu-system-x86_64 \
 `KCFG_NO_MP=1` implements the `NoMP` option in `Kernel/KCfg.HC`.
 As in `Kernel/KMain.HC`, `Core0Init` initializes the bootstrap CPU's
 local APIC before the interrupt table. `NoMP` skips the later secondary
-CPU startup and leaves `RLf_MP` clear. With `NoMP` disabled, the
-startup code sets `RLf_MP` even on a one-CPU VM. In that case `MPInt`
+CPU startup and leaves `RLf_MP` and the AP startup lock clear. With
+`NoMP` disabled, the startup code sets `RLf_MP` even on a one-CPU VM. In that case `MPInt`
 raises `MultCore` for an out-of-range CPU. With `NoMP` enabled, the same
 request returns.
 
 `make test-kernel-mp` boots the regular kernel with one and four vCPUs
 and the NoMP kernel with four vCPUs. It checks the guest CPU count and
-run level, CPU 0's TSS and the result of calling `MPInt` outside the
-active CPU range.
+run level, CPU 0's TSS, the AP startup lock and the result of calling
+`MPInt` outside the active CPU range.
 
 The same test supports the stock TempleOS DVD for `one-cpu` and `smp`
 and a TempleOS DVD built with `NoMP` for `no-mp`. For the pinned stock

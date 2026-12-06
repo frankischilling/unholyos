@@ -178,6 +178,7 @@ extern "C" [[noreturn]] void CoreAPSethInitCpp()
 
 void Core0Init()
 {
+  mp_cnt_lock=0;
   CRAXRBCRCXRDX ee;
   CPUId(1,&ee);
   if (!(ee.rdx & (1 << 9)))
