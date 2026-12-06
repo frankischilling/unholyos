@@ -3082,6 +3082,12 @@ in place.
 `make test-doc-list` exercises a standalone widget and the unchanged
 `Demo/DolDoc/Form.HC`.
 
+The DVD includes Terry A. Davis's `Demo/DolDoc/ClickCallBack.HC` at its
+Demo Index path (pinned blob `10a51dc947eef65ae293599bdc52cd64b4b5f729`).
+`make test-click-callback` clicks the three Jiffies buttons and verifies
+their returned tick counts. It then clicks Click Me and checks the
+twenty pitches and final rest recorded by the PC speaker routine.
+
 `Adam/DolDoc/DocForm.HC::DocDataFmt` supplies zero for
 `RT_I0` and `RT_U0` fields. `DocDataScan` still applies the data tag's
 terminator and length rules for these types. The field value occupies zero
