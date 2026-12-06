@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <bit>
 #include <cerrno>
+#include <charconv>
+#include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <elf.h>
 #include <iostream>
@@ -885,17 +888,50 @@ static Bytes MakeCompilerMap(const fs::path &input, const fs::path &manifest,
   return MakeMap(elf, input, addr2line, map);
 }
 
+static uint64_t KernelCompileTime()
+{
+  uint64_t seconds;
+  if (const char *epoch=std::getenv("SOURCE_DATE_EPOCH")) {
+    const auto end=epoch+std::strlen(epoch);
+    const auto [ptr,error]=std::from_chars(epoch,end,seconds);
+    if (error!=std::errc{} || ptr!=end)
+      Fail("SOURCE_DATE_EPOCH must be a nonnegative integer");
+  } else {
+    const auto now=std::chrono::system_clock::now().time_since_epoch();
+    const auto posix_seconds=std::chrono::floor<std::chrono::seconds>(now).count();
+    if (posix_seconds<0)
+      Fail("The build clock predates the POSIX epoch");
+    seconds=posix_seconds;
+  }
+
+  // Kernel/KDate.HC YearStartDate for January 1, 1970.
+  constexpr uint64_t epoch_day=1970*365+1969/4-1969/100+1969/400-1969/4000;
+  constexpr uint64_t day_seconds=24*60*60;
+  const auto date=epoch_day+seconds/day_seconds;
+  if (date>INT32_MAX)
+    Fail("The build date is outside the CDate range");
+  const auto time=((seconds%day_seconds)<<32)/day_seconds;
+  return (date<<32)|time;
+}
+
 int main(int argc, char **argv)
 {
+  const bool kernel_time=argc==2 && std::string_view(argv[1])=="--kernel-compile-time";
   const bool kernel_map = argc == 5 && std::string_view(argv[1]) == "--kernel-map";
   const bool compiler_map = argc == 6 && std::string_view(argv[1]) == "--compiler-map";
-  if (argc != 4 && !kernel_map && !compiler_map) {
+  if (argc != 4 && !kernel_time && !kernel_map && !compiler_map) {
     std::cerr << "Usage: " << argv[0] << " input.o bindings.txt output.BIN\n"
+              << "       " << argv[0] << " --kernel-compile-time\n"
               << "       " << argv[0] << " --kernel-map kernel.elf output.MAP addr2line\n"
               << "       " << argv[0] << " --compiler-map input.o bindings.txt output.MAP addr2line\n";
     return 2;
   }
   try {
+    if (kernel_time) {
+      const auto stamp=KernelCompileTime();
+      std::cout<<"0x"<<std::hex<<stamp<<'\n';
+      return 0;
+    }
     if (kernel_map) {
       WriteImage(argv[3], MakeKernelMap(argv[2], argv[4]));
       return 0;
@@ -910,8 +946,10 @@ int main(int argc, char **argv)
     const auto bytes = MakeBin(elf, bindings, image);
     WriteImage(argv[3], bytes);
   } catch (const std::exception &error) {
-    std::cerr << "MakeBIN: " << argv[1] << ' ' << argv[2]
-              << ": " << error.what() << '\n';
+    std::cerr << "MakeBIN: " << argv[1];
+    if (argc>2)
+      std::cerr << ' ' << argv[2];
+    std::cerr << ": " << error.what() << '\n';
     return 1;
   }
 }

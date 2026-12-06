@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <elf.h>
 #include <fcntl.h>
@@ -11,6 +12,7 @@
 #include <set>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <utility>
 
 static void Check(bool okay, const std::string &message)
 {
@@ -54,7 +56,8 @@ static std::string ReadString(const Bytes &bytes, size_t offset, size_t end)
 
 static int Run(const std::filesystem::path &tool,
                const std::vector<std::string> &arguments,
-               const std::filesystem::path &log)
+               const std::filesystem::path &log,
+               const char *epoch=nullptr)
 {
   std::vector<std::string> storage{tool.string()};
   storage.insert(storage.end(), arguments.begin(), arguments.end());
@@ -65,6 +68,8 @@ static int Run(const std::filesystem::path &tool,
   pid_t child = fork();
   Check(child >= 0, "Cannot start MakeBIN");
   if (!child) {
+    if (epoch && setenv("SOURCE_DATE_EPOCH",epoch,1)!=0)
+      _exit(126);
     int fd = open(log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (fd < 0 || dup2(fd, STDOUT_FILENO) < 0 || dup2(fd, STDERR_FILENO) < 0)
       _exit(126);
@@ -234,6 +239,20 @@ int main(int argc, char **argv)
     auto binding_path = std::filesystem::absolute(argv[3]);
     auto directory = std::filesystem::absolute(argv[4]);
     std::filesystem::create_directories(directory);
+    const auto time_log=directory/"compile-time.log";
+    for (const auto &[epoch,expected]:{
+             std::pair{"1","0xafaa70000c22e\n"},
+             std::pair{"86400","0xafaa800000000\n"},
+             std::pair{"1735732800","0xb492080000000\n"}}) {
+      Check(Run(tool,{"--kernel-compile-time"},time_log,epoch)==0,
+            "MakeBIN could not encode the kernel timestamp");
+      const auto report=FileRead(time_log);
+      Check(std::string(report.begin(),report.end())==expected,
+            "Incorrect CDate kernel timestamp");
+    }
+    for (const char *epoch:{"-1","123x","18446744073709551615"})
+      Check(Run(tool,{"--kernel-compile-time"},time_log,epoch)==1,
+            "MakeBIN accepted an invalid build date");
     auto output = directory / "valid module.BIN";
     auto log = directory / "valid.log";
     Check(Run(tool, {input.string(), binding_path.string(), output.string()},

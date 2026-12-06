@@ -34,8 +34,8 @@ $(ORIGINAL_STARTUP_OBJ): StartOS.cpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp Adam
 
 $(ORIGINAL_STARTUP_ELF): $(ASM_OBJ)
 $(ORIGINAL_STARTUP_HDD_ELF): $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32HD.asm.o,$(ASM_OBJ))
-$(ORIGINAL_STARTUP_ELF) $(ORIGINAL_STARTUP_HDD_ELF): $(filter-out $(BUILD)/StartOS.o,$(CXX_OBJ)) $(ORIGINAL_STARTUP_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS)
-	$(LD) -m elf_x86_64 --build-id=none --gc-sections -T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
+$(ORIGINAL_STARTUP_ELF) $(ORIGINAL_STARTUP_HDD_ELF): $(filter-out $(BUILD)/StartOS.o,$(CXX_OBJ)) $(ORIGINAL_STARTUP_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS) $(BIN_TOOL) Linux/MakeBootMedia.mk
+	$(LINK_KERNEL)
 
 $(ORIGINAL_STARTUP_KERNEL): $(ORIGINAL_STARTUP_ELF)
 $(ORIGINAL_STARTUP_HDD_KERNEL): $(ORIGINAL_STARTUP_HDD_ELF)

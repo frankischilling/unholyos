@@ -10,3 +10,7 @@ $(ISO) $(BOOT_TEST_MEDIA): $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VO
 $(BOOT_TEST_MEDIA): $(BOOT_PROBE_LISTS) $(BOOT_PROBE_FILES) Linux/MakeBootMedia.mk
 $(BOOT_TEST_MEDIA) $(BOOT_CFG_TEST_MEDIA): private COMPILER_ISO_ARGS += $(foreach list,$(BOOT_PROBE_LISTS),--file-at Linux/$(notdir $(list)) $(list))
 $(BOOT_TEST_MEDIA) $(BOOT_CFG_TEST_MEDIA): private COMPILER_ISO_ARGS += $(foreach probe,$(BOOT_PROBE_FILES),--file-at Linux/$(notdir $(probe)) $(probe))
+
+LINK_KERNEL = stamp=$$($(BIN_TOOL) --kernel-compile-time) && \
+	$(LD) -m elf_x86_64 --build-id=none --gc-sections --defsym=__kernel_compile_time=$$stamp \
+	-T Kernel/Kernel.ld -o $@ $(filter %.o,$^)
