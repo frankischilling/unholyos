@@ -3092,6 +3092,13 @@ Demo Index path (pinned blob `10a51dc947eef65ae293599bdc52cd64b4b5f729`).
 their returned tick counts. It then clicks Click Me and checks the
 twenty pitches and final rest recorded by the PC speaker routine.
 
+The DVD also includes Terry A. Davis's `Demo/DolDoc/CursorMove.HC` and
+`Demo/DolDoc/CallBack.HC` at their Demo Index paths. Their pinned TempleOS
+blobs are `b5727e3e1d71e914560b091e9773cf4f299c0680` and
+`d580917cf7f6b0145791fe5b0ba4098b8c2a794f`, respectively.
+`make test-doc-display` checks all 100 numbers in the cursor-movement
+grid, both live clocks, and removal of the border clock by `UndoIt`.
+
 `Adam/DolDoc/DocForm.HC::DocDataFmt` supplies zero for
 `RT_I0` and `RT_U0` fields. `DocDataScan` still applies the data tag's
 terminator and length rules for these types. The field value occupies zero

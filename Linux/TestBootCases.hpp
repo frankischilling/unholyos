@@ -26,6 +26,7 @@
 #include "TestTaskReport.hpp"
 #include "TestDocList.hpp"
 #include "TestClickCallBack.hpp"
+#include "TestDocDisplay.hpp"
 
 static void VerifyGridDemo(CCharacterGraphicsTest &test)
 {
@@ -366,6 +367,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
       mode == "--click-callback" || mode == "--click-callback-reference" ||
+      mode == "--doc-display" || mode == "--doc-display-reference" ||
       mode == "--drive-reports" || mode == "--drive-reports-reference" ||
       mode == "--shadow-demo" || mode == "--shadow-demo-reference" ||
       mode == "--char-animation" || mode == "--char-animation-reference" ||
@@ -443,6 +445,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--click-callback")
       VerifyHostModuleMedia(media,"Demo/DolDoc/ClickCallBack.HC","ClickCallBack.HC",
                             "Demo/DolDoc");
+    if (mode == "--doc-display") {
+      for (const char *name : {"CursorMove.HC","CallBack.HC"})
+        VerifyHostModuleMedia(media,std::string("Demo/DolDoc/")+name,name,"Demo/DolDoc");
+    }
     if (mode == "--pole-zeros")
       VerifyHostModuleMedia(media,"Demo/Graphics/PoleZeros.HC","PoleZeros.HC",
                             "Demo/Graphics");
@@ -606,6 +612,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--cartesian") || mode.starts_with("--pole-zeros") ||
         mode.starts_with("--drive-reports") || mode.starts_with("--task-report") ||
         mode.starts_with("--doc-list") || mode.starts_with("--click-callback") ||
+        mode.starts_with("--doc-display") ||
         mode.starts_with("--transform-demo") ||
         mode.starts_with("--shadow-demo") || mode.starts_with("--char-animation") ||
         mode.starts_with("--font-editor") ||
@@ -658,6 +665,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyDocList(test);
       else if (mode.starts_with("--click-callback"))
         VerifyClickCallBack(test);
+      else if (mode.starts_with("--doc-display"))
+        VerifyDocDisplay(test);
       else if (mode.starts_with("--drive-reports"))
         VerifyDriveReports(test);
       else if (mode.starts_with("--transform-demo"))
