@@ -259,7 +259,7 @@ NATIVE_SOURCE_MAP_PROBE := Linux/Fixtures/NativeSourceMapProbe.HC
 SOURCE_MAP_TEST_ISO := $(BUILD)/source-map-test.iso
 RAW_VGA_PROBE := Linux/Fixtures/RawVGAProbe.HC
 RAW_VGA_TEST_ISO := $(BUILD)/raw-vga-test.iso
-RAW_REPORT_PROBE := Linux/Fixtures/RawReportProbe.HC
+RAW_REPORT_PROBES := $(addprefix Linux/Fixtures/,RawReportProbe.HC PromptInputProbe.HC)
 RAW_REPORT_TEST_ISO := $(BUILD)/raw-report-test.iso
 DOC_TREE_AOT_PROBE := Linux/Fixtures/DocTreeAOTProbe.HC
 DOC_TREE_TEST_ISO := $(BUILD)/doc-tree-test.iso
@@ -937,8 +937,8 @@ $(SOURCE_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SO
 $(RAW_VGA_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_VGA_PROBE) Linux/Fixtures/VGAPlanes.HC $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_VGA_PROBE) --file Linux/Fixtures/VGAPlanes.HC
 
-$(RAW_REPORT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_REPORT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_REPORT_PROBE)
+$(RAW_REPORT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_REPORT_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(foreach probe,$(RAW_REPORT_PROBES),--file $(probe))
 
 $(HELP_IDX_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(HELP_IDX_PROBE) Doc/HelpSystem.DD $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file-at Doc/HelpSystem.DD Doc/HelpSystem.DD --dir Home --file $(HELP_IDX_PROBE)

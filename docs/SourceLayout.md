@@ -5081,6 +5081,12 @@ the HolyC compiler control. `Kernel/KTask.cpp` enables
 a bare `?` on the first nonempty line to `Help;;\n`. Successful
 commands reset the line count. The native lexer clears the root
 pointers when it frees the old input, before the read can block.
+`Compiler/CMisc.cpp::CmdLinePmt` redraws the register pane before
+reading input in raw debugger mode. It sets and clears
+`TASKf_CMD_LINE_PMT` with locked operations around the read. It
+allocates from the original input length, trims bytes selected in
+`char_bmp_white_space`, then duplicates a trailing semicolon and
+appends the newline used by the lexer.
 
 `Adam/MakeAdam.cpp` supplies the AOT signatures of `TaskMemAlloced`
 and `TaskMemUsed` from `Adam/AMem.HC`. A loaded module resolves

@@ -80,17 +80,24 @@ char *CmdLinePmt()
     Free(path);
   }
   PutS(">");
-  task->task_flags |= TASKF_CMD_LINE_PMT;
+  if (IsDbgModeCpp() && IsRawCpp())
+    RawDrCpp(task);
+
+  __atomic_fetch_or(&task->task_flags,TASKF_CMD_LINE_PMT,__ATOMIC_SEQ_CST);
   auto *st = GetStrCpp(nullptr, nullptr, GSF_SHIFT_ESC_EXIT);
-  task->task_flags &= ~TASKF_CMD_LINE_PMT;
+  __atomic_fetch_and(&task->task_flags,~TASKF_CMD_LINE_PMT,__ATOMIC_SEQ_CST);
   if (!st)
     return nullptr;
   size_t len = StrLen(st);
-  while (len && static_cast<uint8_t>(st[len - 1]) <= ' ')
-    --len;
   auto *res = reinterpret_cast<char *>(MAlloc(len + 3, task->data_heap));
   if (res) {
-    MemCpy(res, st, len);
+    MemCpy(res,st,len+1);
+    while (len) {
+      const auto ch=static_cast<uint8_t>(res[len-1]);
+      if (!(char_bmp_white_space[ch/32] & (uint32_t{1} << (ch%32))))
+        break;
+      --len;
+    }
     if (len && res[len - 1] == ';')
       res[len++] = ';'; // Lex reads one token ahead.
     res[len++] = '\n';

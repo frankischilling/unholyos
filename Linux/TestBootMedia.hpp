@@ -477,7 +477,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "KeyDevAddCpp", "MapFileLoad", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
       "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk"};
-  Check(native_imports == 142 + std::size(home_imports) && data_imports == 52 &&
+  Check(native_imports == 143 + std::size(home_imports) && data_imports == 52 &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
@@ -500,6 +500,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("MEM_PHYSICAL_SPACE") &&
             import_names.contains("__unholyos_sysv.FixSetCpp") &&
             import_names.contains("__unholyos_sysv.IsRawCpp") &&
+            import_names.contains("__unholyos_sysv.RawDrCpp") &&
             import_names.contains("__unholyos_sysv.IsDbgModeCpp") &&
             import_names.contains("__unholyos_sysv.DefineSubCpp") &&
             import_names.contains("__unholyos_sysv.DocBinFindNum") &&

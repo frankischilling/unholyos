@@ -552,8 +552,9 @@ int main(int argc, char **argv)
                               "RawVGAProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/VGAPlanes.HC", "VGAPlanes.HC");
       } else if (!reference && raw_reports) {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/RawReportProbe.HC",
-                              "RawReportProbe.HC");
+        for (const auto &probe : raw_report_probes)
+          VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,
+                                probe.source + 1);
       } else if (!reference && native_source_map) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/NativeSourceMapProbe.HC",
                               "NativeSourceMapProbe.HC");
