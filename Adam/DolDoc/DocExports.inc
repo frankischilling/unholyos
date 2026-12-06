@@ -6,6 +6,7 @@
       {"PopUpFile", reinterpret_cast<uintptr_t>(PopUpFileHC)},
       {"PopUpRunFile", reinterpret_cast<uintptr_t>(PopUpRunFileHC)},
       {"DocEntryLink", reinterpret_cast<uintptr_t>(DocEntryLinkHC)},
+      {"DocFileEd", reinterpret_cast<uintptr_t>(DocFileEdHC)},
       {"EdLinkCvt", reinterpret_cast<uintptr_t>(EdLinkCvtHC)},
       {"DocLinkChk", reinterpret_cast<uintptr_t>(DocLinkChkHC)},
       {"DocLinkFile", reinterpret_cast<uintptr_t>(DocLinkFileHC)},

@@ -1,10 +1,26 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL DocLinkChkTypeHC,DocLinkChkHC,DocLinkFileHC
-EXTERN DocLinkChkTypeCpp,DocLinkChkCpp,DocLinkFileCpp
+GLOBAL DocFileEdHC,EdLinkCvtHC,DocLinkChkTypeHC,DocLinkChkHC,DocLinkFileHC
+EXTERN DocFileEdCpp,EdLinkCvtCpp,DocLinkChkTypeCpp,DocLinkChkCpp,DocLinkFileCpp
 
 SECTION .text
 BITS 64
+
+; Both calls take five stack arguments and return a full register.
+DocFileEdHC:
+	LEA	RAX,[REL DocFileEdCpp]
+	JMP	DocLinkCall
+EdLinkCvtHC:
+	LEA	RAX,[REL EdLinkCvtCpp]
+DocLinkCall:
+	HC_FRAME_ENTER
+	MOV	RDI,[RBP+16]
+	MOV	RSI,[RBP+24]
+	MOV	RDX,[RBP+32]
+	MOV	RCX,[RBP+40]
+	MOV	R8,[RBP+48]
+	HC_FRAME_CALL RAX,5
+	RET	40
 
 HOLYC_CPP DocLinkChkTypeHC,DocLinkChkTypeCpp,1,1
 HOLYC_CPP DocLinkChkHC,DocLinkChkCpp,2,1

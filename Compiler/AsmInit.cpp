@@ -810,6 +810,7 @@ static bool CmpFillHash(CHashTable *table)
       {"DOCEF_FILTER_SKIP", "(1<<57)"},
       {"DOCEt_BLINK", "28"}, {"DOCEt_INVERT", "29"}, {"DOCEt_UNDERLINE", "31"},
       {"DOCET_BLINK", "ATTRF_BLINK"}, {"DOCET_INVERT", "ATTRF_INVERT"},
+      {"DOCET_UNDERLINE", "ATTRF_UNDERLINE"},
       {"DOCEf_BLINK", "28"}, {"DOCEf_INVERT", "29"}, {"DOCEf_UNDERLINE", "31"},
       {"DOCEf_TAG", "0"}, {"DOCEf_LEN", "1"}, {"DOCEf_AUX_STR", "2"},
       {"DOCEf_DEFINE", "3"}, {"DOCEf_HTML_LINK", "4"}, {"DOCEf_LEFT_EXP", "5"},
