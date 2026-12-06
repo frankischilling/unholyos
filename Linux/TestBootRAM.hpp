@@ -11,6 +11,20 @@ static uint32_t ReadRAMBootEntry(CMonitor &vm,const fs::path &run)
   return ReadLE(bytes,0,4);
 }
 
+static Bytes WaitRAMBootHandoff(CMonitor &vm,const fs::path &handoff,size_t size=8)
+{
+  vm.ResetDeadline(15s);
+  for (unsigned attempt=0;attempt<120;attempt++) {
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":31780,"size":)"+
+               std::to_string(size)+R"(,"filename":")"+handoff.string()+R"("}})");
+    auto bytes=FileRead(handoff);
+    if (bytes.size()==size && ReadLE(bytes,0,4)==2 && !ReadLE(bytes,4,4))
+      return bytes;
+    std::this_thread::sleep_for(100ms);
+  }
+  throw std::runtime_error("The kernel did not enter with RAM boot source and block zero");
+}
+
 static int TestBootRAM(char **argv,std::string_view mode)
 {
   const fs::path dir=fs::absolute(argv[4]);
@@ -35,9 +49,12 @@ static int TestBootRAM(char **argv,std::string_view mode)
       test.WaitDesktop(prompt);
       test.cmd("WinMax;DocClear(,1);");
       test.cmd(R"(BootRAM("::/MissingKernel.BIN.C");)");
-      if (!reference)
+      if (!reference) {
         test.cmd(R"(BootRAM("::/Compiler/OpCodes.DD");)");
-      test.cmd(R"("Kernel source %d\n",sys_boot_src.u16[0];)");
+        test.enter_setup(R"(BootRAM("::/Compiler/Compiler.BIN");"Rejected module %d\n",42;)");
+        test.wait_text("Rejected module 42");
+      }
+      test.enter_setup(R"("Kernel source %d\n",sys_boot_src.u16[0];)");
       test.wait_text(hd?"source 3":"source 4");
       test.snapshot("before");
       if (hd) {
@@ -51,19 +68,7 @@ static int TestBootRAM(char **argv,std::string_view mode)
       else
         test.cmd(R"(BootRAM("::/0000Boot/0000Kernel.BIN.C");)");
       if (reference) {
-        const auto handoff=run/"boot-source.bin";
-        bool ram=false;
-        for (unsigned attempt=0;attempt<120;attempt++) {
-          vm.Command(R"({"execute":"pmemsave","arguments":{"val":31780,"size":8,"filename":")"+
-                     handoff.string()+R"("}})");
-          const auto bytes=FileRead(handoff);
-          if (bytes.size()==8 && ReadLE(bytes,0,4)==2 && !ReadLE(bytes,4,4)) {
-            ram=true;
-            break;
-          }
-          std::this_thread::sleep_for(100ms);
-        }
-        Check(ram,"The reference kernel did not enter with RAM boot source and block zero");
+        WaitRAMBootHandoff(vm,run/"boot-source.bin");
         vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
                    (run/"after.ppm").string()+R"("}})");
         std::cout<<"TempleOS entered RAM boot with "<<cpus<<" vCPU(s)\n";

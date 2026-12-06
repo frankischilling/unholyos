@@ -1,3 +1,5 @@
+#include "KernelProjectCfg"
+
 Bool KernelProjectReport(U8 *name,U8 *path,Bool raw=FALSE)
 {
   I64 size,blocks;
@@ -50,7 +52,7 @@ Bool KernelProjectProbe()
 {
   CBlkDev *bd=BlkDevNextFreeSlot('B',BDT_RAM);
   I64 compiler_errors,kernel_errors;
-  U8 *input="tts\n\n\n\n";
+  U8 *input=KERNEL_PROJECT_INPUT;
   if (!bd)
     return FALSE;
   bd->max_blk=98303;
@@ -65,7 +67,7 @@ Bool KernelProjectProbe()
   "Kernel project compiler errors %d\n",compiler_errors;
   if (compiler_errors)
     return FALSE;
-  // Select drive T, ATAPI, the detected port, and default cache and options.
+  // Enter the optical drive, cache and options in the original configuration UI.
   while (*input)
     TaskMsg(Fs,NULL,MSG_KEY_DOWN,*input++,0,0);
   kernel_errors=Cmp("/Kernel/Kernel","Kernel",,'B');

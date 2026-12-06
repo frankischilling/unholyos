@@ -5287,15 +5287,20 @@ The host builds `build/original-kernel-project.iso` with the pinned sources
 and stock DVD. Inside UnholyOS, the fixture stages the source files on a
 writable RedSea RAM drive and calls `Cmp` on `Compiler/Compiler.PRJ` and
 `Kernel/Kernel.PRJ` in installer order. The original `Kernel/KCfg.HC`
-reads the answers for a DVD on T, the detected ATAPI port, and the default
-cache and kernel options. The fixture copies the stock distribution
+reads the answers for a DVD on T, the secondary IDE master at port
+`0x170`, and the default cache and kernel options. The fixed optical
+drive selection works after RAM startup, when there is no DVD bootstrap
+block to probe. The fixture copies the stock distribution
 tree, installs the new binaries, and calls `RedSeaISO`.
 
 The host saves the guest's ISO as
 `build/original-kernel-project/guest-build/Rebuilt.ISO.C` and compares the
 two RedSea directory entries byte for byte against the binaries from
-`Cmp`. The test boots the stock and rebuilt DVDs in fresh QEMU 8.2.2 VMs
-with identical settings. This command starts the rebuilt DVD.
+`Cmp`. It then mounts the rebuilt disc in place of the seed disc and
+calls `BootRAM` on the newly compiled kernel. A separate TempleOS VM
+cold-boots the rebuilt disc and reboots into the same kernel.
+The stock and rebuilt DVDs also boot in fresh QEMU 8.2.2 VMs with
+identical settings. This command starts the rebuilt DVD.
 
 ```sh
 qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -boot d \
@@ -5305,8 +5310,10 @@ qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -boot d \
 The automated driver runs headless with QMP. Both projects compile with
 zero errors and warnings. Both DVDs reach `T:/Home>`, load the AutoComplete
 dictionary, evaluate `6*7` to `42`, and report `0 1 1` for drive
-writability, `/Tmp`, and `/Tmp/ScrnShots`. The driver saves the serial log,
-terminal text and screenshots under `build/original-kernel-project/`.
+writability, `/Tmp`, and `/Tmp/ScrnShots`. Both RAM boots report source
+2, block 0, the captured kernel's compile timestamp, and a HolyC
+result of 42. The driver saves the serial log, terminal text, and
+screenshots under `build/original-kernel-project/`.
 This test covers compatibility with the original HolyC build workflow.
 The full UnholyOS guest rebuild is tracked in [Development](Development.md).
 

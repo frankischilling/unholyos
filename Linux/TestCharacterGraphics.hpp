@@ -727,7 +727,7 @@ struct CCharacterGraphicsTest
                 : "ExePutS(cgprobe);Free(cgprobe);");
   }
 
-  void WaitDesktop(std::string_view initial_prompt);
+  void WaitDesktop(std::string_view initial_prompt,bool ram_boot=false);
   void RunDesktop(std::string_view initial_prompt="T:/Home>");
   void RunDebuggerSession();
   void RunTourBasics();
