@@ -1360,6 +1360,14 @@ fixed-area bounds, and memory values through the native DolDoc hash.
 `DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
 attributes that retain the raw result bits, including floating-point
 values.
+`Compiler/PrsExp.asm` exposes `LexExpression2Bin` and
+`IsLexExpression2Bin` through the HolyC calling convention. As in
+`Compiler/PrsExp.HC`, callers execute and free the returned code.
+The adapter stores the optional raw type in a full 64-bit `I64`,
+while the C++ backend uses an 8-bit enumeration.
+The distribution includes Terry A. Davis's unmodified
+[`Demo/CompileDemo.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/CompileDemo.HC)
+and [`Demo/RadixSort.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/RadixSort.HC).
 `Adam/WinMgr.HC::WinCalcIdles` runs
 from `WinMgrSleep`. After more than a quarter second it snapshots the idle
 ticks for each CPU and the total ticks on CPU 0. It clamps each CPU's idle

@@ -3,8 +3,12 @@
 BITS 64
 SECTION .text
 GLOBAL LexExpressionHC,LexExpressionI64HC,LexExpressionF64HC
+GLOBAL LexExpression2BinHC,IsLexExpression2BinHC
 EXTERN LexExpressionCpp,LexExpressionI64Cpp,LexExpressionF64Cpp
+EXTERN LexExpression2BinCpp,IsLexExpression2BinCpp
 
+HOLYC_CPP LexExpression2BinHC,LexExpression2BinCpp,2
+HOLYC_CPP IsLexExpression2BinHC,IsLexExpression2BinCpp,2
 HOLYC_CPP LexExpressionHC,LexExpressionCpp,1
 HOLYC_CPP LexExpressionI64HC,LexExpressionI64Cpp,1
 HOLYC_CPP LexExpressionF64HC,LexExpressionF64Cpp,1

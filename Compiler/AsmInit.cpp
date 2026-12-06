@@ -682,7 +682,7 @@ static bool CmpFillHash(CHashTable *table)
           "DOCF_DO_FULL_REFRESH|DOCF_BORDER_DOC|DOCF_HIDE_CURSOR|"
           "DOCF_DONT_HIGHLIGHT_CURSOR|DOCF_CARRIAGE_RETURN)"},
       {"CCF_DONT_FREE_BUF", "8"}, {"CCf_USE_LAST_U16", "33"},
-      {"TK_IDENT", "0x100"}, {"TK_STR", "0x101"},
+      {"TK_EOF", "0"}, {"TK_IDENT", "0x100"}, {"TK_STR", "0x101"}, {"TK_I64", "0x102"},
       {"TK_F64", "0x104"},
       {"DOCF_OVERSTRIKE", "0x100000000"},
       {"RS_ATTR_DIR", "0x10"}, {"RS_ATTR_DELETED", "0x100"},

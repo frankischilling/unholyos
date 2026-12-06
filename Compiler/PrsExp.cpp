@@ -1000,6 +1000,20 @@ uint8_t *LexExpression2Bin(CCmpCtrl &cc, CRawType &type)
   return LexExpressionBin(cc, type, false);
 }
 
+extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *_type)
+{
+  CRawType type;
+  auto *machine_code=LexExpression2Bin(cc,type);
+  if (machine_code && _type)
+    *_type=type;
+  return machine_code;
+}
+
+extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **_machine_code)
+{
+  return (*_machine_code=LexExpression2BinCpp(cc,nullptr))!=nullptr;
+}
+
 uint8_t *LexStatementExpression2Bin(CCmpCtrl &cc, CRawType &type,
                                     CAOT *aot, size_t *size)
 {
