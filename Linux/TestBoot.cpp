@@ -57,6 +57,7 @@ int main(int argc, char **argv)
   if ((argc==4 || argc==5) && (mode=="--inline-asm-registers" || mode=="--inline-asm-registers-reference"))
     return TestInlineAsmRegisters(argc,argv,mode.ends_with("-reference"));
   if (argc==6 && (mode=="--transform-demo" || mode=="--transform-demo-reference" ||
+                  mode=="--pole-zeros" || mode=="--pole-zeros-reference" ||
                   mode=="--shadow-demo" || mode=="--shadow-demo-reference"))
     return TestDistroBoot(argv[2],argv[3],fs::absolute(argv[4]),false,
                           mode.ends_with("-reference"),mode,argv[5]);

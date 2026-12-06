@@ -1925,6 +1925,14 @@ plots `x*0.5` in a 400×240 terminal and checks all 307,200 indexed canvas
 bytes against a stock DVD capture. It checks the visible axes and line,
 then presses Escape and verifies that the canvas is cleared.
 
+The DVD includes Terry A. Davis's original `Demo/Graphics/PoleZeros.HC`
+(pinned blob `7082eff22197bb697c0c7ad893420741b1e5390f`).
+`make test-pole-zeros` checks the indexed canvas against stock DVD captures
+with one and four vCPUs. It opens the demo, holds and releases the right
+mouse button to switch between phase and magnitude, and drags a zero
+with the left button. It also checks that red plot pixels reach VGA and
+Escape clears the plot and returns to the HolyC prompt.
+
 The DVD includes Terry A. Davis's `Demo/Graphics/SpritePlot3D.HC` and
 `Demo/Graphics/Speedline.HC` at their Demo Index paths. SpritePlot3D
 comes from the stock TempleOS 5.03 DVD (blob

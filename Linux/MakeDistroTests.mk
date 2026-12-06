@@ -21,6 +21,13 @@ test-transform-demo: $(ISO) $(BOOT_TEST)
 
 test: test-transform-demo
 
+.PHONY: test-pole-zeros
+test-pole-zeros: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --pole-zeros "$(QEMU)" $(ISO) $(BUILD)/pole-zeros-1 1
+	$(BOOT_TEST) --pole-zeros "$(QEMU)" $(ISO) $(BUILD)/pole-zeros-4 4
+
+test: test-pole-zeros
+
 .PHONY: test-distro-boot
 test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --distro-boot "$(QEMU)" $(ISO) $(BUILD)/distro-dvd-boot
