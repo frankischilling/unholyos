@@ -307,7 +307,8 @@ The assembly entry accepts
 one argument and removes its stack slot. The adapter uses the common
 `CCmpCtrl` prefix for tokens and flags, and the pinned record's tail for
 `error_cnt` and `pmt_line`. The bootstrap entry uses SysV and keeps
-its private fields after the HolyC record.
+its private fields after the HolyC record. Both entries share the
+answer and prompt reset code in the low-memory kernel.
 
 `Compiler/PrsStmt.HC` marks AOT function definitions and globals in
 the module payload for export. `Compiler/PrsStmt.cpp` emits those

@@ -55,6 +55,21 @@ private:
   uint8_t title_src,title[sizeof(CTask::task_title)];
 };
 
+[[gnu::noinline]] static void ExeCmdLineAnswer(CTask &task,CCmpCtrl &cc,
+                                                uint64_t result,uint8_t type,
+                                                uint64_t start)
+{
+  task.answer=static_cast<int64_t>(result);
+  task.answer_type=type;
+  if (start && cnts.time_stamp_freq>0) {
+    auto elapsed=F64DivBits(F64FromI64(GetTSC()-start),
+                            F64FromI64(cnts.time_stamp_freq));
+    MemCpy(&task.answer_time,&elapsed,sizeof(elapsed));
+  }
+  task.new_answer=true;
+  cc.pmt_line=0;
+}
+
 bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
 {
   CExeCmdLineTitle title(*CurrentTask());
@@ -81,18 +96,8 @@ bool ExeCmdLine(CCmpCtrl &cc, uint64_t &result)
       if (!(cc.flags & CCF_JUST_LOAD)) {
         const auto start = cc.flags & CCF_CMD_LINE ? GetTSC() : 0;
         okay = CmpCall(cc, machine, result);
-        if (okay) {
-          auto *task = CurrentTask();
-          task->answer = static_cast<int64_t>(result);
-          task->answer_type = type;
-          if (start && cnts.time_stamp_freq > 0) {
-            auto elapsed = F64DivBits(F64FromI64(GetTSC() - start),
-                                      F64FromI64(cnts.time_stamp_freq));
-            MemCpy(&task->answer_time, &elapsed, sizeof(elapsed));
-          }
-          task->new_answer = true;
-          cc.pmt_line=0;
-        }
+        if (okay)
+          ExeCmdLineAnswer(*CurrentTask(),cc,result,type,start);
       }
       if (!keep)
         Free(machine);
@@ -185,15 +190,7 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
     if (!(cc->flags & CCF_JUST_LOAD)) {
       auto start = GetTSC();
       result = CallHolyC0(machine);
-      task.answer = result;
-      task.answer_type = type;
-      if (cnts.time_stamp_freq > 0) {
-        auto elapsed = F64DivBits(F64FromI64(GetTSC() - start),
-                                  F64FromI64(cnts.time_stamp_freq));
-        MemCpy(&task.answer_time, &elapsed, sizeof(elapsed));
-      }
-      task.new_answer = true;
-      ctrl.pmt_line = 0;
+      ExeCmdLineAnswer(task,*cc,result,type,start);
     }
     if (!(cc->flags & CCF_HAS_MISC_DATA))
       Free(machine);
