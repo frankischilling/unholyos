@@ -113,6 +113,12 @@ public:
     Bytes(0x48|(src>=8?4:0)|(dst>=8?1:0),0x89,0xC0|((src&7)<<3)|(dst&7));
   }
 
+  void CompareRegisters(uint8_t left,uint8_t right)
+  {
+    Bytes(0x48|(right>=8?4:0)|(left>=8?1:0),0x39,
+          0xC0|((right&7)<<3)|(left&7));
+  }
+
   void LocalLoad(uint8_t reg,CRawType type)
   {
     LocalMove(0,reg);
@@ -303,6 +309,25 @@ public:
     PatchBranch(end,target,node.short_branch);
   }
 
+  size_t ConditionBranch(uint8_t condition,bool short_branch=false)
+  {
+    if (short_branch)
+      Bytes(0x70+condition,0);
+    else {
+      Bytes(0x0F,0x80+condition);
+      Immediate(0,4);
+    }
+    return size;
+  }
+
+  void LabelConditionBranch(CIntermediateCode &node,uint8_t condition,size_t target)
+  {
+    auto end=ConditionBranch(condition,node.short_branch);
+    if (end>INT32_MAX) failed=true;
+    node.branch_end=static_cast<uint32_t>(end);
+    PatchBranch(end,target,node.short_branch);
+  }
+
   void Switch(const CSwitchTable &sw, const CIntermediateCode *code,
               bool nobound)
   {
@@ -442,6 +467,9 @@ uint8_t CmpCondition(CICode op,bool uns);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
 uint8_t FltArithGroup(CICode op,bool reverse);
 uint16_t ICBuiltInFloatConst(uint64_t bits,bool no_builtin_const);
+uint8_t FltBranchCompare(CCodeOut &out,CICode op,CRawType left,CRawType right);
+void FltBranchCompareX87(CCodeOut &out,CRawType left,bool keep_right);
+void FltEqualityFlags(CCodeOut &out,CRawType left,CRawType right);
 void FltBinary(CCodeOut &out,const CIntermediateCode &node,
                CRawType left,CRawType right,unsigned stack_slots);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,

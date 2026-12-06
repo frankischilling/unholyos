@@ -22,6 +22,7 @@ MemoryReportProbe
 PromptCompilerProbe
 CmpControlProbe
 StackGrowthProbe
+ComparisonBranchProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

@@ -10,8 +10,53 @@ uint8_t FltArithGroup(CICode op,bool reverse)
   }
 }
 
+static void FltCompareStack(CCodeOut &out,bool reverse)
+{
+  out.FloatMem(0xDD,0,reverse?1:0);
+  out.FloatMem(0xDD,0,reverse?0:1);
+  out.Bytes(0xDF,0xF1,0xDD,0xC0,0xD9,0xF7); // FCOMIP / FFREE / FINCSTP
+  out.DropPair();
+}
+
+uint8_t FltBranchCompare(CCodeOut &out,CICode op,CRawType left,CRawType right)
+{
+  // ICFCmpAndBranch loads the right operand on top of the left.
+  out.Bytes(0x50,0x51); // PUSH RAX / PUSH RCX
+  out.ToFloat(left,1);
+  out.ToFloat(right,0);
+  FltCompareStack(out,true);
+  switch (op) {
+  case IC_LESS: return 7;        // JA
+  case IC_GREATER_EQU: return 6; // JBE
+  case IC_GREATER: return 2;     // JB
+  default: return 3;            // JAE for <=
+  }
+}
+
+void FltEqualityFlags(CCodeOut &out,CRawType left,CRawType right)
+{
+  out.Bytes(0x50,0x51); // PUSH RAX / PUSH RCX
+  out.ToFloat(left,1);
+  out.ToFloat(right,0);
+  out.Bytes(0x5A,0x58); // POP RDX / POP RAX
+  out.CompareRegisters(0,2);
+}
+
+void FltBranchCompareX87(CCodeOut &out,CRawType left,bool keep_right)
+{
+  // The right result is still in ST0, above the saved left operand.
+  out.ToFloat(left,0);
+  out.FloatMem(0xDD,0,0);
+  out.Bytes(0xDF,0xF1); // FCOMIP ST0,ST1
+  if (keep_right)
+    out.FloatMem(0xDD,3,0); // FSTP
+  else
+    out.Bytes(0xDD,0xC0,0xD9,0xF7); // FFREE / FINCSTP
+  out.Bytes(0x58); // POP RAX
+}
+
 void FltBinary(CCodeOut &out, const CIntermediateCode &node,
-                      CRawType left, CRawType right, unsigned stack_slots)
+               CRawType left,CRawType right,unsigned stack_slots)
 {
   auto op = node.code;
   out.Bytes(0x50, 0x51); // PUSH RAX / PUSH RCX
@@ -43,7 +88,8 @@ void FltBinary(CCodeOut &out, const CIntermediateCode &node,
   }
   if (op == IC_AND || op == IC_OR || op == IC_XOR || op == IC_SHL ||
       op == IC_SHR ||
-      (!node.runtime && (op == IC_EQU_EQU || op == IC_NOT_EQU))) {
+      ((!node.runtime || node.chain || node.cmp_link) &&
+       (op==IC_EQU_EQU || op==IC_NOT_EQU))) {
     out.Bytes(0x48, 0x8B, 0x44, 0x24, 8); // MOV RAX,[RSP+8]
     switch (op) {
     case IC_AND:
@@ -69,6 +115,12 @@ void FltBinary(CCodeOut &out, const CIntermediateCode &node,
     return;
   }
   if (ICIsComparison(op)) {
+    if ((node.chain || node.cmp_link) && op>=IC_LESS) {
+      const bool reverse=op==IC_GREATER || op==IC_LESS_EQU;
+      FltCompareStack(out,reverse);
+      out.SetBool(op==IC_LESS || op==IC_GREATER?2:3);
+      return;
+    }
     out.FloatMem(0xDD, 0, 0);
     out.FloatMem(0xDD, 0, 1);
     out.Bytes(0xDF, 0xE9, 0xDD, 0xD8); // FUCOMIP ST0,ST1 / FSTP ST0
@@ -88,6 +140,6 @@ void FltBinary(CCodeOut &out, const CIntermediateCode &node,
     out.FloatMem(0xDD, 0, 1);
     out.FloatMem(0xDC,FltArithGroup(op,false),0);
   }
-  out.FloatMem(0xDD, 3, 1);
-  out.Bytes(0x59, 0x58); // POP RCX / POP RAX
+  out.FloatMem(0xDD,3,1);
+  out.Bytes(0x59,0x58); // POP RCX / POP RAX
 }

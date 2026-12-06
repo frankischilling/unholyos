@@ -748,6 +748,129 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   return true;
 }
 
+static uint8_t CompareLocalRegister(const CIntermediateCode &node)
+{
+  return node.code==IC_DEREF && TypeSize(node.type)==8?node.local_reg:0;
+}
+
+static bool KeepFloatBranchRhs(const CIntermediateCode *code,const CIntermediateCode &rhs)
+{
+  if (rhs.type!=RT_F64)
+    return false;
+  constexpr uint64_t one=0x3FF0000000000000ULL;
+  switch (rhs.code) {
+  case IC_UNARY_MINUS:
+    return true;
+  case IC_TO_F64:
+    return code[rhs.left].type!=RT_F64;
+  case IC_MUL:
+    if (code[rhs.left].code==IC_IMM_F64 && code[rhs.left].data==one)
+      return false;
+    [[fallthrough]];
+  case IC_DIV:
+    return code[rhs.right].code!=IC_IMM_F64 || code[rhs.right].data!=one;
+  default:
+    return FloatOp(rhs);
+  }
+}
+
+static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
+                                CIntermediateCode &branch,uint32_t *links,
+                                unsigned count,unsigned stack_slots)
+{
+  auto left=code[links[count-1]].left;
+  auto left_type=code[left].type;
+  auto left_reg=CompareLocalRegister(code[left]);
+  if (!left_reg && !Emit(out,code,left,0,stack_slots))
+    return false;
+  const auto target=code[branch.right].data;
+  const bool branch_on_false=branch.code==IC_BR_ZERO;
+  for (unsigned i=count;i--;) {
+    const auto &cmp=code[links[i]];
+    const auto &rhs=code[cmp.right];
+    const auto right_reg=CompareLocalRegister(rhs);
+    const bool floating=left_type==RT_F64 || rhs.type==RT_F64;
+    const bool relational=cmp.code>=IC_LESS;
+    const bool float_order=floating && relational;
+    const bool float_equality=floating && !relational && left_type!=rhs.type;
+    uint8_t condition=CmpCondition(cmp.code,IsUnsigned(left_type) || IsUnsigned(rhs.type));
+    if (!float_order && !float_equality && right_reg) {
+      out.CompareRegisters(left_reg,right_reg);
+      left_reg=right_reg;
+    } else {
+      // Snapshot the left value before evaluating an operand with side effects.
+      if (left_reg)
+        out.LocalMove(0,left_reg);
+      if (float_order && KeepFloatBranchRhs(code,rhs)) {
+        out.Bytes(0x50); // PUSH RAX
+        const bool unary=rhs.code==IC_TO_F64 || rhs.code==IC_UNARY_MINUS;
+        if (!EmitFloat(out,code,unary?rhs.left:cmp.right,0,stack_slots+1))
+          return false;
+        if (rhs.code==IC_UNARY_MINUS)
+          out.Bytes(0xD9,0xE0); // FCHS
+        FltBranchCompareX87(out,left_type,i!=0);
+        condition=CmpCondition(cmp.code,true);
+      } else {
+        if (right_reg)
+          out.LocalMove(1,right_reg);
+        else {
+          out.Bytes(0x50); // PUSH RAX
+          if (!Emit(out,code,cmp.right,0,stack_slots+1))
+            return false;
+          out.LocalMove(1,0);
+          out.Bytes(0x58); // POP RAX
+        }
+        if (float_order)
+          condition=FltBranchCompare(out,cmp.code,left_type,rhs.type);
+        else if (float_equality)
+          FltEqualityFlags(out,left_type,rhs.type);
+        else
+          out.CompareRegisters(0,1);
+        if (i)
+          out.LocalMove(0,1);
+      }
+      left_reg=0;
+    }
+
+    left_type=rhs.type;
+    if (i) {
+      auto end=out.ConditionBranch(condition^1);
+      if (end>INT32_MAX)
+        return false;
+      links[i]=static_cast<uint32_t>(end);
+      if (branch_on_false)
+        out.PatchBranch(end,target);
+    } else
+      out.LabelConditionBranch(branch,condition^branch_on_false,target);
+  }
+  if (!branch_on_false)
+    for (unsigned i=1;i<count;i++)
+      out.PatchBranch(links[i],out.size);
+  return true;
+}
+
+static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
+                                  CIntermediateCode &branch,unsigned stack_slots)
+{
+  if (code[branch.left].chain) {
+    uint32_t links[512];
+    unsigned count=0;
+    for (auto i=branch.left;count<512;i=code[i].left) {
+      const auto &cmp=code[i];
+      if (!ICIsComparison(cmp.code))
+        break;
+      links[count++]=i;
+      if (!cmp.chain)
+        return EmitComparisonChain(out,code,branch,links,count,stack_slots);
+    }
+  }
+  if (!Emit(out,code,branch.left,0,stack_slots))
+    return false;
+  out.Test();
+  out.LabelBranch(branch,branch.code,code[branch.right].data);
+  return true;
+}
+
 static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
                      unsigned stack_slots, bool function_body)
 {
@@ -799,10 +922,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
       break;
     case IC_BR_ZERO:
     case IC_BR_NOT_ZERO:
-      if (!Emit(out, code, node.left, 0, stack_slots))
+      if (!EmitConditionalBranch(out,code,node,stack_slots))
         return false;
-      out.Test();
-      out.LabelBranch(node,node.code,code[node.right].data);
       break;
     case IC_END_EXP:
       if (function_body && node.left != NO_IC &&
