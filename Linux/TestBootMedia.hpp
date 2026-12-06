@@ -139,6 +139,7 @@ struct CBootMedia
       kernel_hash;
   Bytes compiler;
   std::array<bool, 2> native_maps;
+  bool heap_log;
 };
 
 constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
@@ -741,12 +742,20 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
   uint64_t hash = 14695981039346656037ULL;
   for (uint8_t byte : kernel)
     hash = (hash ^ byte) * 1099511628211ULL;
-  const auto has_map = [&](std::string_view directory, std::string_view file) {
-    const auto entry = FindRedSeaEntryOrZero(disc, root, directory);
-    return entry && FindRedSeaEntryOrZero(disc, ReadLE(disc, entry + 40, 8), file);
+  const auto has_file = [&](std::initializer_list<std::string_view> path,
+                            std::string_view name) {
+    uint64_t directory = root;
+    for (auto part : path) {
+      const auto entry = FindRedSeaEntryOrZero(disc, directory, part);
+      if (!entry)
+        return false;
+      directory = ReadLE(disc, entry + 40, 8);
+    }
+    return FindRedSeaEntryOrZero(disc, directory, name) != 0;
   };
-  const std::array native_maps{has_map("Kernel", "Kernel.MAP.Z"),
-                               has_map("Compiler", "Compiler.MAP.Z")};
+  const std::array native_maps{has_file({"Kernel"}, "Kernel.MAP.Z"),
+                               has_file({"Compiler"}, "Compiler.MAP.Z")};
   return {lba, shift, drive, blocks, root, bitmap_blocks, start, size, hash,
-          std::move(compiler), native_maps};
+          std::move(compiler), native_maps,
+          has_file({"Adam", "Opt", "Utils"}, "HeapLog.HC")};
 }

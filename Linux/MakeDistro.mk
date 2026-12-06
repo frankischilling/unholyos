@@ -6,6 +6,12 @@ DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC)
 		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD
 DISTRO_MEDIA += Adam/DevInfo.HC
 DISTRO_ARGS += --file-at Adam/DevInfo.HC "$(ADAM_STARTUP_ROOT)Adam/DevInfo.HC"
+HEAP_LOG_HC := Adam/Opt/Utils/HeapLog.HC
+DISTRO_MEDIA += $(HEAP_LOG_HC) Doc/HeapDbg.DD
+DISTRO_ARGS += --file-at $(HEAP_LOG_HC) "$(ADAM_STARTUP_ROOT)$(HEAP_LOG_HC)" \
+	--file-at Doc/HeapDbg.DD Doc/HeapDbg.DD
+$(FRAME_PTR_TEST_ISO): $(HEAP_LOG_HC)
+$(FRAME_PTR_TEST_ISO): private COMPILER_ISO_ARGS += --file-at $(HEAP_LOG_HC) $(HEAP_LOG_HC)
 RING3_DEMO := Demo/Lectures/Ring3.HC
 DISTRO_MEDIA += $(RING3_DEMO)
 DISTRO_ARGS += --file-at $(RING3_DEMO) $(RING3_DEMO)

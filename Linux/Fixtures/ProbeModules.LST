@@ -17,6 +17,7 @@ KernelMiscProbe
 MemPhysicalProbe
 PagePoolProbe
 DefaultHeapPoolProbe
+HeapLogProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

@@ -75,6 +75,8 @@ extern "C" bool MakeHome(CHashTable *kernel)
   // The reference MakeBoot and MakeUtils both return to /Adam/Opt.
   if (FileFindCpp("/Adam/Opt",nullptr,FUF_JUST_DIRS))
     CdCpp("/Adam/Opt",false);
+  if (!HomeInclude("::/Adam/Opt/Utils/HeapLog.HC"))
+    return false;
   if (!HomeInclude("~/HomeWrappers.HC.Z",&found) || (!found && !HomeWrappers()))
     return false;
 

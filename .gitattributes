@@ -102,6 +102,9 @@ Doc/TextBase.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Sprite.DD -text
 Adam/AExts.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/AMem.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Adam/Opt/Utils/HeapLog.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Doc/HeapDbg.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Linux/Fixtures/HeapLogProbe.HC text eol=lf
 Adam/DevInfo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/TaskRep.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Linux/Fixtures/AdamTrainingProbe.HC text eol=lf

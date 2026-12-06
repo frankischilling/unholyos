@@ -25,7 +25,8 @@ public:
   std::array<uint64_t, 2> Verify(uint64_t table, uint64_t classes,
                                  uint64_t kernel, uint64_t graphics, uint64_t music,
                                  uint64_t retained, const CCompilerState &compiler,
-                                 std::span<const CNativeSourceMap> maps)
+                                 std::span<const CNativeSourceMap> maps,
+                                 bool heap_log)
   {
     compiler_payload={compiler.payload_begin,compiler.payload_end};
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
@@ -134,8 +135,13 @@ public:
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
-    Check(mesh_functions.size() == 44 && sources.size() == 311 + mesh_functions.size(),
+    Check(mesh_functions.size() == 44 &&
+              sources.size() == 311 + mesh_functions.size() + (heap_log ? 5 : 0),
           "Missing original Adam startup functions");
+    Check(heap_log_classes.size() == (heap_log ? 2u : 0u) &&
+              heap_log_globals.size() == (heap_log ? 3u : 0u) &&
+              heap_log_help == heap_log,
+          "Heap logger records differ from the boot media");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help && sprite_help && sprite_arrays.size() == 2 &&
@@ -145,7 +151,7 @@ public:
               edit_class && edit_defines.size() == 18 &&
               edit_menu_caller && Contains(edit_init, edit_menu_caller, 1) &&
               main_defines.size() == 5 &&
-              startup_defines.size() == 35 + std::size(adam_doc_defines) +
+              startup_defines.size() == 35 + std::size(adam_doc_defines) + (heap_log ? 2 : 0) +
                                         ode_defines.size() + sprite_defines.size() +
                                         mesh_defines.size() + bitmap_defines.size() +
                                         edit_defines.size() + main_defines.size(),
@@ -222,6 +228,8 @@ private:
   uint64_t rainbow_caller = 0;
   bool rainbow_init = false;
   bool ode_factor = false, ode_help = false;
+  bool heap_log_help = false;
+  std::set<std::string> heap_log_classes, heap_log_globals;
   std::map<uint64_t, uint64_t> allocations;
   std::map<uint64_t, Bytes> snapshots;
   std::set<std::string> sources;
@@ -239,6 +247,12 @@ private:
     uint64_t return_size;
     bool is_public;
   };
+
+  static bool HeapLogSource(std::string_view link)
+  {
+    return link.starts_with("FL:") &&
+           link.find("/Adam/Opt/Utils/HeapLog.HC,") != std::string_view::npos;
+  }
   static constexpr CHomeSignature home_signatures[]{
       {"F",2,8,true},{"R",3,8,true},{"FD",2,8,true},{"RD",3,8,true},
       {"TimeIns",0,0,false},{"MyPutKey",2,1,false},{"MyPutS",1,1,false},
@@ -441,6 +455,9 @@ private:
         {"TaskMemUsed", "AMem"}, {"HeapRep", "AMem"},
         {"IsInHeapCtrl", "AMem"}, {"HeapCtrlWalk", "AMem"},
         {"IsInHeap", "AMem"}, {"HeapWalk", "AMem"},
+        {"HeapLogMAlloc", "Opt/Utils/HeapLog"}, {"HeapLogFree", "Opt/Utils/HeapLog"},
+        {"HeapLog", "Opt/Utils/HeapLog"}, {"HeapLogAddrRep", "Opt/Utils/HeapLog"},
+        {"HeapLogSizeRep", "Opt/Utils/HeapLog"},
         {"TaskRepTask", "TaskRep"}, {"TaskRep", "TaskRep"},
         {"LowPass1", "AMathODE"}, {"ODERstPtrs", "AMathODE"},
         {"ODENew", "AMathODE"}, {"ODEPause", "AMathODE"}, {"ODEDel", "AMathODE"},
@@ -593,6 +610,11 @@ private:
           name == "ODESize" || name == "ODERenum" || name == "MassFind" ||
           name == "SpringFind" || name == "MassOrSpringFind" ||
           name == "MassFindNum" || name == "ODERstInactive";
+    if (source == "Opt/Utils/HeapLog") {
+      is_public = name != "HeapLogMAlloc" && name != "HeapLogFree";
+      Check(fun[4] && ReadGuestName(vm, fun[4]) == "Debugging/Heap;Memory/Debugging",
+            "Invalid heap logger help index");
+    }
     if (source == "Gr/GrBitMap")
       is_public = !name.starts_with("GrBitMap") && !name.starts_with("GrRayLen") &&
           name != "GrPutS" && name != "GrVPutS";
@@ -727,6 +749,14 @@ private:
     const auto idx = def[4] ? ReadGuestName(vm, def[4]) : std::string{};
     const auto link = def[3] ? ReadGuestName(vm, def[3]) : std::string{};
     const auto value = ReadGuestName(vm, def[8]);
+    if (name == "HL_CALLER_DEPTH" || name == "HL_HASH_SIZE") {
+      Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
+                !def[9] && HeapLogSource(link) && idx == "Debugging/Heap;Memory/Debugging" &&
+                value.substr(0, value.find_first_of(" \t")) ==
+                    (name == "HL_CALLER_DEPTH" ? "5" : "0x1000"),
+            "Invalid heap logger definition");
+      return;
+    }
     if (std::ranges::find(adam_doc_defines, name) != std::end(adam_doc_defines)) {
       Check(uint32_t(def[2])==HTT_DEFINE_STR && def[10]==UINT64_MAX && !def[9] &&
                 idx.empty() && !value.empty() && link.starts_with("AD:0x") &&
@@ -961,6 +991,11 @@ private:
                   music_class=address;
                 else
                   sound_class=true;
+              } else if (name == "CHeapLog" || name == "CHeapLogHash") {
+                Check(HeapLogSource(link) && uint32_t(cls[2]) == HTT_CLASS &&
+                          cls[8] == (name == "CHeapLog" ? 72 : 16) &&
+                          heap_log_classes.insert(name).second,
+                      "Invalid original heap logger class");
               } else if (name == "CFFRay")
                 FloodRayClass(cls, link);
               else if (name == "CEdSprite") {
@@ -1106,6 +1141,15 @@ private:
               Allocation(data, 1, size);
               Check(Read<2>(data) == std::array<uint64_t, 2>{data,data},
                     "Original mesh clipboard was not initialized");
+            } else if (name == "heaplog_head" || name == "heaplog_hc" ||
+                       name == "heaplog_hc_watched") {
+              Check(uint32_t(var[2]) == HTT_GLBL_VAR && var[8] == sizeof(uint64_t) &&
+                        !var[9] && HeapLogSource(ReadGuestName(vm, var[3])) &&
+                        heap_log_globals.insert(name).second,
+                    "Invalid original heap logger global");
+              Allocation(data, 1, sizeof(uint64_t));
+              if (name != "heaplog_hc_watched")
+                Check(!Read<1>(data)[0], "Heap logger initialized global starts nonzero");
             } else if (name == "ode_alloced_factor") {
               const auto link = ReadGuestName(vm, var[3]);
               Check(!ode_factor && var[8] == sizeof(double) && !var[9] &&
@@ -1159,6 +1203,8 @@ private:
                  "Graphics/Math/3D Transformation", &transform_help},
                 {"/Doc/GRFiles.DD.Z", "/Adam/Gr/GrDC.HC,", "Graphics/GR Files", &gr_files_help},
                 {"/Doc/Sprite.DD.Z", "/Adam/Gr/SpriteNew.HC,", "Graphics/Sprite;Sprites", &sprite_help},
+                {"/Doc/HeapDbg.DD.Z", "/Adam/Opt/Utils/HeapLog.HC,",
+                 "Debugging/Heap;Memory/Debugging", &heap_log_help},
             };
             const auto *doc=std::find_if(std::begin(docs),std::end(docs),[&](const auto &item) {
               return name.ends_with(item.name);
