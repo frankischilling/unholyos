@@ -800,7 +800,7 @@ static void BootStreamReport(const CDrv &dv)
   BootSerialReport("source file result ");
   SerialPutHex(run.value);
   SerialPutS("\r\n");
-  auto format = BootFileProgramReport(dv,"/StreamErrorSetup.HC");
+  auto format = BootFileProgramReport(dv,"/Linux/StreamErrorSetup.HC");
   auto *cc_head = reinterpret_cast<CCmpCtrl *>(&adam_task->next_cc);
   auto *except_head = reinterpret_cast<CExcept *>(&adam_task->next_except);
   auto data_used = adam_task->data_heap->used_u8s;
@@ -865,7 +865,7 @@ static void BootAggregateReport(const CDrv &dv)
   auto flag = sys_var_init_flag, value = sys_var_init_val;
   sys_var_init_flag = 1;
   sys_var_init_val = 0xA5;
-  auto init = BootFileProgramReport(dv,"/AggregateFillProbe.HC");
+  auto init = BootFileProgramReport(dv,"/Linux/AggregateFillProbe.HC");
   sys_var_init_flag = flag;
   sys_var_init_val = value;
   auto fwd = ExePutS("extern class AggPartial;", nullptr, 0);
@@ -1055,7 +1055,7 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   if (entry && date == *reinterpret_cast<const uint64_t *>(
                            reinterpret_cast<const CHashExport *>(entry)->val))
     BootSerialReport("AOT system alias matched\r\n");
-  auto declarations = BootFileProgramReport(dvd,"/LateImportDecls.HC");
+  auto declarations = BootFileProgramReport(dvd,"/Linux/LateImportDecls.HC");
   if (!declarations.okay)
     return;
   auto *late = Load(*ram, "/ImportLate.BIN.Z", task, LDF_JUST_LOAD);
@@ -1190,8 +1190,8 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
     return;
   BootSerialReport("JIT branch values and bytes matched\r\n");
 
-  auto forward = BootFileProgramReport(dvd,"/ShortJumpForward.HC");
-  auto backward = BootFileProgramReport(dvd,"/ShortJumpBackward.HC");
+  auto forward = BootFileProgramReport(dvd,"/Linux/ShortJumpForward.HC");
+  auto backward = BootFileProgramReport(dvd,"/Linux/ShortJumpBackward.HC");
   if (forward.parse_error && backward.parse_error &&
       !HashFind("_BRANCH_FAR_FORWARD", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("_BRANCH_FAR_BACKWARD", task.hash_table, HTT_EXPORT_SYS_SYM))
@@ -1335,8 +1335,8 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
     return reinterpret_cast<const CHashExport *>(
         HashFind(name, task.hash_table, HTT_EXPORT_SYS_SYM));
   };
-  auto missing = BootFileProgramReport(dvd,"/BinFileMissing.HC");
-  auto malformed = BootFileProgramReport(dvd,"/BinFileMalformed.HC");
+  auto missing = BootFileProgramReport(dvd,"/Linux/BinFileMissing.HC");
+  auto malformed = BootFileProgramReport(dvd,"/Linux/BinFileMalformed.HC");
   auto *empty = symbol("_FIXED_ASM_MISSING");
   if (missing.okay && malformed.parse_error && !symbol("_FIXED_ASM_BAD_FILE") &&
       empty && *reinterpret_cast<const uint8_t *>(empty->val) == 0xC3)

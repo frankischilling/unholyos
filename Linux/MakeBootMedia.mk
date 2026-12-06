@@ -9,4 +9,4 @@ BOOT_CFG_TEST_MEDIA := $(addprefix $(BUILD)/,kernel-cfg-test.iso kernel-cfg-ide-
 $(ISO) $(BOOT_TEST_MEDIA): $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk
 $(BOOT_TEST_MEDIA): $(BOOT_PROBE_LISTS) $(BOOT_PROBE_FILES) Linux/MakeBootMedia.mk
 $(BOOT_TEST_MEDIA) $(BOOT_CFG_TEST_MEDIA): private COMPILER_ISO_ARGS += $(foreach list,$(BOOT_PROBE_LISTS),--file-at Linux/$(notdir $(list)) $(list))
-$(BOOT_TEST_MEDIA) $(BOOT_CFG_TEST_MEDIA): private COMPILER_ISO_ARGS += $(foreach probe,$(BOOT_PROBE_FILES),--file $(probe))
+$(BOOT_TEST_MEDIA) $(BOOT_CFG_TEST_MEDIA): private COMPILER_ISO_ARGS += $(foreach probe,$(BOOT_PROBE_FILES),--file-at Linux/$(notdir $(probe)) $(probe))
