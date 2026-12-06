@@ -220,12 +220,10 @@ static void GrUpdateTextModeText(bool blink)
 }
 
 // A VGA map mask can send one word to several color planes at the same address.
-static void GrUpdateVGAPlanes(const uint8_t *src, uint8_t *cache,
-                              size_t plane_bytes)
+static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,
+                              uint8_t *cache,size_t plane_bytes)
 {
   constexpr unsigned band_words = 320; // 32 scanlines, 2.5 KiB of stack links.
-  auto *vga =
-      reinterpret_cast<volatile uint64_t *>(dev.uncached_alias + 0xA0000);
   for (size_t base = 0; base < plane_bytes;
        base += band_words * sizeof(uint64_t)) {
     const size_t left = (plane_bytes - base) / sizeof(uint64_t);
@@ -291,26 +289,32 @@ static void GrUpdateVGAGraphics()
   }
   auto *cache = gr.scrn_image->body;
   auto words = gr.zoomed_dc->width_internal >> 6;
-  if (!GrTakeVGAFlush()) {
+  const auto *aperture = reinterpret_cast<uint8_t *>(dev.uncached_alias+0xA0000);
+  auto *alias = text.vga_alias;
+  const bool flush = GrTakeVGAFlush();
+  if (!flush && alias==aperture) {
     size_t plane_bytes = 0;
     if (words > 0 && gr.zoomed_dc->height > 0)
       plane_bytes = size_t(words) * sizeof(uint64_t) * gr.zoomed_dc->height;
-    GrUpdateVGAPlanes(src, cache, plane_bytes);
+    GrUpdateVGAPlanes(reinterpret_cast<volatile uint64_t *>(alias),src,cache,plane_bytes);
     return;
   }
-  OutU8(0x3CE, 1);
-  OutU8(0x3CF, 0);
-  OutU8(0x3CE, 3);
-  OutU8(0x3CF, 0);
-  OutU8(0x3CE, 8);
-  OutU8(0x3CF, 0xFF);
+  if (flush) {
+    OutU8(0x3CE, 1);
+    OutU8(0x3CF, 0);
+    OutU8(0x3CE, 3);
+    OutU8(0x3CF, 0);
+    OutU8(0x3CE, 8);
+    OutU8(0x3CF, 0xFF);
+  }
+  // A RAM alias receives each plane at the same address, in plane order.
+  const auto update_line = flush ? GrUpdateLine64FlushCache : GrUpdateLine64;
   for (unsigned plane = 1; plane < 0x10; plane <<= 1) {
     OutU8(0x3C4, 2);
     OutU8(0x3C5, plane);
-    auto *vga =
-        reinterpret_cast<volatile uint8_t *>(dev.uncached_alias + 0xA0000);
+    volatile uint8_t *vga = text.vga_alias;
     for (int64_t row = 0; row < gr.zoomed_dc->height; row++)
-      GrUpdateLine64FlushCache(&vga, &src, words, &cache);
+      update_line(&vga,&src,words,&cache);
   }
 }
 

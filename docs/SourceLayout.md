@@ -1676,6 +1676,12 @@ the planes for each group. Each aperture write uses the stock bit-reversal
 table, and the final map mask selects plane 3. A forced flush still sends
 every word of each plane through `GrUpdateLine64FlushCache`.
 
+`GrUpdateVGAGraphics` takes the destination from `text.vga_alias`, as
+TempleOS does. Only the hardware aperture uses grouped plane writes. A
+redirected destination receives each plane in order because a RAM buffer
+does not apply the VGA map mask. The zoom test checks a redirected full
+flush, colliding delta writes from two planes, and an unchanged word.
+
 `make test-raw-vga` checks the aperture and the image cache for all 15
 nonempty map masks, mixed plane data, and a forced repaint. To measure
 window movement, run `build/Linux/TestBoot --window-drag qemu-system-x86_64 build/unholyos.iso build/window-drag`.
