@@ -4418,6 +4418,14 @@ from the argument stack with an eight-bit displacement through 127 bytes
 and a 32-bit displacement above that. `CallEncodingProbe.HC` checks
 entry RAX on direct and forward calls and exercises both stack encodings.
 
+For an unused 64-bit compound result, `BackA.HC::ICAddSubEctEqu` can
+use the return value of a call directly as the source operand and keep
+the destination in its assigned register. `BackC.cpp` follows that
+path for add, subtract and the three binary bitwise updates.
+`CompoundCallProbe.HC` checks RAX on the next call, the consumed
+assignment value, and the evaluation order when the argument also
+updates the destination.
+
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,
 unary instructions and min/max selection; `BackFA.cpp` and `BackFB.cpp`
