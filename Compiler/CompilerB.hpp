@@ -170,14 +170,11 @@ public:
     Immediate(reg.home_offset,short_disp?1:4);
   }
 
-  void LocalsToFrame()
+  void SyncLocals(bool load,uint16_t mask=UINT16_MAX)
   {
-    for (unsigned i=0;i<locals.count;i++) LocalFrame(false,locals.regs[i]);
-  }
-
-  void LocalsFromFrame()
-  {
-    for (unsigned i=0;i<locals.count;i++) LocalFrame(true,locals.regs[i]);
+    for (unsigned i=0;i<locals.count;i++)
+      if (locals.frame_observable || (mask&(1U<<locals.regs[i].reg)))
+        LocalFrame(load,locals.regs[i]);
   }
 
   unsigned LocalShadowSize() const
@@ -208,7 +205,7 @@ public:
 
   void LocalsLeave()
   {
-    LocalsToFrame();
+    SyncLocals(false);
     for (unsigned i=locals.count;i;i--) {
       const auto reg=locals.regs[i-1].reg;
       if (reg>=8)

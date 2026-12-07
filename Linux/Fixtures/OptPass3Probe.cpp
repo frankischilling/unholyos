@@ -323,6 +323,36 @@ void NamedAssemblyProbe()
   Check(p.code[typed].local_reg==6 && !p.code[escape].local_reg &&
         !p.code[automatic].local_reg,"only the addressed named local falls back");
 }
+
+void CallFrameProbe()
+{
+  CDbgInfo dbg{};
+  CProbe leaf;
+  leaf.Run();
+  uint8_t exe{};
+  leaf.fun.exe_addr=&exe;
+  leaf.fun.cls.sym.dbg_info=&dbg;
+  CProbe caller;
+  auto direct=caller.Add(IC_CALL,RT_I64,NO_IC,0,
+                         reinterpret_cast<uintptr_t>(&leaf.fun));
+  caller.Run();
+  Check(!caller.plan.frame_observable &&
+        !(caller.code[direct].call_frame_mask&0xF000) &&
+        !(caller.fun.clobbered_reg_mask&0xF000),
+        "direct generated call preserves R12 through R15");
+  caller.Add(IC_CALL_INDIRECT,RT_I64,NO_IC,0,
+             reinterpret_cast<uintptr_t>(&leaf.fun));
+  caller.Run();
+  Check((caller.fun.clobbered_reg_mask&0xF000)==0xF000,
+        "indirect call makes a generated callee opaque");
+
+  leaf.Add(IC_GET_RBP,RT_I64);
+  leaf.Run();
+  Check(leaf.plan.frame_observable,"raw frame access exposes register homes");
+  caller.Run();
+  Check((caller.code[direct].call_frame_mask&0xF000)==0xF000,
+        "direct call synchronizes homes for a frame observer");
+}
 }
 
 int main()
@@ -335,6 +365,7 @@ int main()
     ContextProbe();
     ControlProbe();
     NamedAssemblyProbe();
+    CallFrameProbe();
     std::cout<<"OptPass3: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n';

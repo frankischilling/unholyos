@@ -643,6 +643,7 @@ struct CIntermediateCode
   uint32_t line_num = 0;
   bool locked = false;
   bool to_i64_call = false;
+  uint16_t call_frame_mask=UINT16_MAX;
 };
 
 inline uint32_t ICF64Value(const CIntermediateCode *code,uint32_t index)
@@ -677,6 +678,7 @@ struct COptRegPlan
 {
   COptReg regs[8];
   unsigned count = 0,shadow_bytes = 0,narrow_args = 0;
+  bool frame_observable=false;
 };
 
 class CAsm;

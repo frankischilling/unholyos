@@ -157,18 +157,44 @@ static void OptRegAdd(COptRegPlan &plan,CMemberLst &m,uint8_t reg)
   plan.regs[plan.count++]={&m,m.offset,m.offset,reg,m.reg==REG_UNDEF || m.reg==REG_ALLOC};
 }
 
+static constexpr uint16_t local_regs=0xFCC0; // REGG_LOCAL_* in KernelA.HH.
+static constexpr uint16_t auto_regs=0xF000; // R12..R15
+
+static uint16_t OptCallFrameMask(const CIntermediateCode &node)
+{
+  if (node.code==IC_CALL && node.data) {
+    const auto &fun=*reinterpret_cast<const CHashFun *>(node.data);
+    const auto flags=fun.cls.flags;
+    if (!(flags&(CF_EXTERN|FF__EXTERN|FF_INTERRUPT)) &&
+        fun.exe_addr && fun.cls.sym.dbg_info && !fun.cls.sym.import_name &&
+        !(fun.cls.sym.hash.type&(HTF_IMPORT|HTF_UNRESOLVED)))
+      return fun.clobbered_reg_mask&local_regs;
+  }
+  return local_regs;
+}
+
 void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
               COptRegPlan &plan,bool no_reg_var)
 {
   plan.count=plan.shadow_bytes=plan.narrow_args=0;
-  constexpr uint32_t reg_mask=0xFCC0; // RSI, RDI and R10..R15 in KernelA.HH.
-  fun.used_reg_mask&=~reg_mask;
+  fun.used_reg_mask&=~local_regs;
   bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT), has_asm=false;
+  bool stack_access=false;
+  uint16_t call_clobbers=0;
   for (uint32_t i=0;i<count;i++) {
     code[i].local_reg=0;
     switch (code[i].code) {
       case IC_ASM:
         has_asm=true;
+        break;
+      case IC_GET_RBP: case IC_GET_RSP:
+        stack_access=true;
+        break;
+      case IC_CALL: case IC_CALL_INDIRECT:
+        code[i].call_frame_mask=OptCallFrameMask(code[i]);
+        call_clobbers|=code[i].call_frame_mask;
+        if (OptContextTransfer(code[i]))
+          safe=false;
         break;
       case IC_CALL_TRY: case IC_CATCH_ENTRY:
       case IC_SUB_CALL: case IC_SUB_ENTRY: case IC_RET:
@@ -182,16 +208,25 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     }
   }
 
+  const bool frame_exposed=safe && !has_asm && OptFrameExposed(code,count,fun);
+  plan.frame_observable=!safe || has_asm || stack_access || frame_exposed;
+  // Ordinary generated code saves its assigned local registers at entry.
+  // Assembly, raw stack access and opaque callees can make the caller's
+  // homes observable. Keep their registers in the conservative mask.
+  fun.clobbered_reg_mask=(fun.clobbered_reg_mask&~local_regs) |
+      (plan.frame_observable ? local_regs :
+       ((local_regs&~auto_regs)|call_clobbers));
+
   if (safe) {
     // Assembly can observe explicit register locals even without a HolyC read.
     for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
-      if (m->reg>=0 && m->reg<16 && (reg_mask&(1U<<m->reg)) &&
+      if (m->reg>=0 && m->reg<16 && (local_regs&(1U<<m->reg)) &&
           !OptRegUsed(plan,m,m->reg) && OptFrameMember(fun,*m) &&
           !OptFrameExposed(code,count,fun,m))
         OptRegAdd(plan,*m,m->reg);
   }
 
-  if (safe && !has_asm && !no_reg_var && !OptFrameExposed(code,count,fun)) {
+  if (safe && !has_asm && !no_reg_var && !frame_exposed) {
     // As in the reference, prefer R12/R13 for non-pointers, leaving the
     // simpler-addressing R14/R15 for either kind of local.
     for (uint8_t reg=12;reg<=15;reg++) {
