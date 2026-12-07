@@ -26,6 +26,7 @@
 #include "TestTaskReport.hpp"
 #include "TestDocList.hpp"
 #include "TestDolDocHelp.hpp"
+#include "TestLife.hpp"
 #include "TestClickCallBack.hpp"
 #include "TestDocDisplay.hpp"
 
@@ -368,6 +369,8 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
       mode == "--doldoc-help" || mode == "--doldoc-help-reference" ||
+      mode == "--life-demo" || mode == "--life-demo-reference" ||
+      mode == "--life-aot" ||
       mode == "--click-callback" || mode == "--click-callback-reference" ||
       mode == "--doc-display" || mode == "--doc-display-reference" ||
       mode == "--drive-reports" || mode == "--drive-reports-reference" ||
@@ -430,6 +433,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--net-of-dots")
       VerifyHostModuleMedia(media,"Demo/Graphics/NetOfDots.HC","NetOfDots.HC",
                             "Demo/Graphics");
+    if (mode=="--life-demo" || mode=="--life-aot")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Life.HC","Life.HC","Demo/Graphics");
     if (mode == "--wallpaper-fish")
       VerifyHostModuleMedia(media,"Demo/Graphics/WallPaperFish.HC",
                             "WallPaperFish.HC","Demo/Graphics");
@@ -552,6 +557,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--doldoc-help")) {
       VerifyDolDocHelp(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--life-demo") || mode.starts_with("--life-aot")) {
+      VerifyLife(test,mode.starts_with("--life-aot"));
       vm.Quit();
       return 0;
     }
