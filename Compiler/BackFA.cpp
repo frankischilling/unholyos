@@ -59,6 +59,18 @@ void FltBinary(CCodeOut &out, const CIntermediateCode &node,
                CRawType left,CRawType right,unsigned stack_slots)
 {
   auto op = node.code;
+  if (op==IC_AND || op==IC_OR || op==IC_XOR || op==IC_SHL || op==IC_SHR) {
+    // The reference applies these operations to the binary64 words.
+    if (left!=RT_F64)
+      out.Convert(left, RT_F64);
+    else if (right!=RT_F64) {
+      out.Bytes(0x51); // PUSH RCX
+      out.ToFloat(right, 0);
+      out.Bytes(0x59); // POP RCX
+    }
+    IntBinary(out, op, false);
+    return;
+  }
   out.Bytes(0x50, 0x51); // PUSH RAX / PUSH RCX
   out.ToFloat(left, 1);
   out.ToFloat(right, 0);
@@ -86,31 +98,11 @@ void FltBinary(CCodeOut &out, const CIntermediateCode &node,
     out.RestoreR9(spilled);
     return;
   }
-  if (op == IC_AND || op == IC_OR || op == IC_XOR || op == IC_SHL ||
-      op == IC_SHR ||
-      ((!node.runtime || node.chain || node.cmp_link) &&
-       (op==IC_EQU_EQU || op==IC_NOT_EQU))) {
+  if ((!node.runtime || node.chain || node.cmp_link) &&
+      (op==IC_EQU_EQU || op==IC_NOT_EQU)) {
     out.Bytes(0x48, 0x8B, 0x44, 0x24, 8); // MOV RAX,[RSP+8]
-    switch (op) {
-    case IC_AND:
-      out.Bytes(0x48, 0x23, 0x04, 0x24);
-      break;
-    case IC_OR:
-      out.Bytes(0x48, 0x0B, 0x04, 0x24);
-      break;
-    case IC_XOR:
-      out.Bytes(0x48, 0x33, 0x04, 0x24);
-      break;
-    case IC_SHL:
-    case IC_SHR:
-      out.Bytes(0x48, 0x8B, 0x0C, 0x24); // MOV RCX,[RSP]
-      IntBinary(out, op, false);
-      break;
-    default:
-      out.Bytes(0x48, 0x3B, 0x04, 0x24); // CMP RAX,[RSP]
-      out.SetBool(CmpCondition(op, true));
-      break;
-    }
+    out.Bytes(0x48, 0x3B, 0x04, 0x24); // CMP RAX,[RSP]
+    out.SetBool(CmpCondition(op, true));
     out.DropPair();
     return;
   }
