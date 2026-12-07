@@ -20,9 +20,11 @@ static void VerifyLife(CCharacterGraphicsTest &test,bool aot)
   } else
     test.enter_setup(test.reference ? R"(ExeFile("::/Demo/Graphics/Life.HC.Z");)"
                                     : R"(ExeFile("::/Demo/Graphics/Life.HC");)");
+  uint64_t worker=0,callback=0;
   test.wait([&](const auto &) {
-    const auto worker=ReadPhysical<1>(vm,animation)[0];
-    return worker && worker!=old_animation && ReadPhysical<1>(vm,draw)[0]!=old_draw;
+    worker=ReadPhysical<1>(vm,animation)[0];
+    callback=ReadPhysical<1>(vm,draw)[0];
+    return worker && worker!=old_animation && callback && callback!=old_draw;
   },"Life did not start its animation task and draw callback",350);
 
   const auto start=Clock::now();
@@ -52,11 +54,18 @@ static void VerifyLife(CCharacterGraphicsTest &test,bool aot)
     stroke=green_pixels("life-stroke");
     return stroke.size()>=35;
   },"Life did not draw a green stroke while dragging",150);
-  test.pointer_button(false,mouse);
+  MouseButton(vm,"left",false);
   test.wait([&](const auto &) {
+    if (ReadPhysical<1>(vm,mouse[1],'b')[0])
+      return false;
     const auto next=green_pixels("life-evolved");
-    return !next.empty() && next!=stroke;
-  },"Life did not advance the seeded cells",200);
+    // The last mouse segment can only add green pixels. The animation can
+    // remove them, including when the seed dies out completely.
+    return !std::includes(next.begin(),next.end(),stroke.begin(),stroke.end());
+  },"Life did not remove any seeded cells after mouse release",200);
+  Check(ReadPhysical<1>(vm,animation)[0]==worker &&
+        ReadPhysical<1>(vm,draw)[0]==callback,
+        "Life stopped while updating the displayed cells");
 
   test.key("esc");
   test.wait([&](const auto &) {
