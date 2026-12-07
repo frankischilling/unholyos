@@ -384,6 +384,25 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
   return true;
 }
 
+static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
+                                const CIntermediateCode &node,bool used)
+{
+  if (node.code!=IC_ASSIGN || node.locked)
+    return false;
+  const auto &target=code[node.left],&source=code[node.right];
+  if (!target.local_reg || !source.local_reg || node.type!=target.type ||
+      !IsInt(target.type) || !IsInt(source.type))
+    return false;
+
+  // ICAssign moves between the registers. ICMov drops a self-copy.
+  CCodeOut::CSourceLine line(out,node.line_num);
+  if (target.local_reg!=source.local_reg)
+    out.LocalMove(target.local_reg,source.local_reg);
+  if (used)
+    out.LocalLoad(target.local_reg);
+  return true;
+}
+
 static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
                           const CIntermediateCode &node,bool used)
 {
@@ -887,7 +906,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op == IC_ASSIGN || ICIsCompoundAssign(op)) {
-    if (EmitRaxAssign(out,code,node,true) ||
+    if (EmitLocalRegAssign(out,code,node,true) ||
+        EmitRaxAssign(out,code,node,true) ||
         EmitLocalAddSubConst(out,code,node,true,depth,stack_slots))
       return !out.failed;
     const auto &target = code[node.left];
@@ -1512,7 +1532,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             return false;
           break;
         }
-        if (EmitRaxAssign(out,code,expression,false) ||
+        if (EmitLocalRegAssign(out,code,expression,false) ||
+            EmitRaxAssign(out,code,expression,false) ||
             EmitLocalAddSubConst(out,code,expression,false,1,stack_slots)) {
           if (out.failed)
             return false;
