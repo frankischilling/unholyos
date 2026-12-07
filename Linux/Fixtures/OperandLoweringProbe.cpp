@@ -66,6 +66,12 @@ void AddressBytes()
   Bytes(ICModr1(load,RT_U64,8,16,0,-1),{0x49,0x8B,0x40,0xFF},
         "MOV unsigned qword extended base");
   Bytes(ICModr1(load,RT_F64,0,16,0,0),{0x48,0x8B,0},"MOV raw F64 bits");
+  const auto push=CMemOp::Push;
+  Bytes(ICModr1(push,RT_I64,5,16,0,-8),{0x48,0xFF,0x75,0xF8},
+        "PUSH qword [RBP-8]");
+  Bytes(ICModr1(push,RT_F64,13,12,3,128),
+        {0x4B,0xFF,0xB4,0xE5,0x80,0,0,0},"PUSH qword [R13+R12*8+128]");
+  Check(!ICModr1(push,RT_I16,5,16,0,0).count,"Reject narrow memory PUSH");
   const auto flt_load=CMemOp::FltLoad;
   Bytes(ICModr1(flt_load,RT_F64,5,16,0,-8),{0xDD,0x45,0xF8},"FLD qword [RBP-8]");
   Bytes(ICModr1(flt_load,RT_F64,13,12,3,128),

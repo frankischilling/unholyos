@@ -4432,6 +4432,14 @@ path for add, subtract and the three binary bitwise updates.
 assignment value, and the evaluation order when the argument also
 updates the destination.
 
+`BackLib.HC::ICPush` pushes register and 64-bit memory operands directly.
+It uses sign-extended immediate pushes for signed byte and dword values
+and uses RBX for wider constants and narrow memory loads. Call arguments
+use those forms for constants, registers, and memory addressed by the
+frame or assigned registers. Expressions and numeric conversions still
+go through the expression emitter. `ArgumentPushProbe.HC` checks the
+delivered values and the value of RAX at callee entry.
+
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,
 unary instructions and min/max selection; `BackFA.cpp` and `BackFB.cpp`

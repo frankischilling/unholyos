@@ -273,6 +273,12 @@ constexpr char call_encoding_output[]=
     "Calls 123456789ABCDEF0 23456789ABCDEF01 78 379 DONE\n";
 constexpr char compound_call_output[]=
     "Compound call 3 3 3 3 3 3\nCompound result E 1C DONE\n";
+constexpr char argument_push_output[]=
+    "Arg reg 78 4\nArg frame 78 6\nArg narrow 78 FFFFFFFFFFFFFFEF\n"
+    "Arg index 78 8D\nArg small 78 FFFFFFFFFFFFFF80\n"
+    "Arg dword 78 FFFFFFFF80000000\nArg unsigned 78 80000000\n"
+    "Arg large 78 123456789\n"
+    "Arg float 78 3FF8000000000000 DONE\n";
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
@@ -305,6 +311,8 @@ constexpr CTextProbe processor_services_probes[]{
      "Calls ", "DONE", call_encoding_output, {}, true},
     {"compound-call", "/CompoundCallProbe.HC", "/CompoundCallProbe.BIN.Z",
      "Compound call ", "DONE", compound_call_output, {}, true},
+    {"argument-push", "/ArgumentPushProbe.HC", "/ArgumentPushProbe.BIN.Z",
+     "Arg reg ", "DONE", argument_push_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
      "Public calls ", "DONE", "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "/ProcessorServices.BIN.Z",
@@ -344,6 +352,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "Calls ", "DONE", call_encoding_output, {}, true},
     {"compound-call", "/CompoundCallProbe.HC", "",
      "Compound call ", "DONE", compound_call_output, {}, true},
+    {"argument-push", "/ArgumentPushProbe.HC", "",
+     "Arg reg ", "DONE", argument_push_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
      "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "", "Processor services ", "DONE",
