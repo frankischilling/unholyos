@@ -38,6 +38,7 @@ RaxFrameProbe
 RaxRegisterProbe
 RegisterEntryProbe
 RegisterCopyProbe
+RecursiveCallProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

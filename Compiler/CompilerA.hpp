@@ -853,7 +853,7 @@ uint32_t PrsVarExpression(CCmpState &state, CCodeCtrl &coc);
 uint32_t PrsPrint(CCmpState &state, CCodeCtrl &coc);
 void OptPass012(CIntermediateCode *code, uint32_t count);
 void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,
-              COptRegPlan &plan, bool no_reg_var = false);
+              COptRegPlan &plan, bool no_reg_var, bool aot);
 bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr);
 void OptPass4(CIntermediateCode *code,uint32_t count);
 void OptPass5(CIntermediateCode *code,uint32_t count);

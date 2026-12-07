@@ -73,9 +73,9 @@ struct CProbe
     return i;
   }
 
-  void Run(bool no_reg_var=false)
+  void Run(bool no_reg_var=false,bool aot=false)
   {
-    OptPass3(code.data(),code.size(),fun,plan,no_reg_var);
+    OptPass3(code.data(),code.size(),fun,plan,no_reg_var,aot);
   }
 
   bool Promoted(const CMemberLst &m) const
@@ -367,6 +367,36 @@ void CallFrameProbe()
   Check((caller.code[direct].call_frame_mask&0xFCC0)==0xFCC0,
         "direct call synchronizes homes for a frame observer");
 }
+
+void RecursiveCallFrameProbe()
+{
+  CProbe recursive,leaf;
+  recursive.fun.cls.flags=CF_EXTERN;
+  leaf.fun.cls.flags=CF_EXTERN;
+  const auto self=recursive.Add(IC_CALL,RT_I64,NO_IC,0,
+                                reinterpret_cast<uintptr_t>(&recursive.fun));
+  recursive.Run();
+  Check(recursive.code[self].call_frame_mask==0xFCC0,
+        "the unresolved JIT slot retains its conservative mask");
+  recursive.Run(false,true);
+  Check(!recursive.code[self].call_frame_mask &&
+        !(recursive.fun.clobbered_reg_mask&0xFCC0),
+        "a local AOT self-call does not add a clobber");
+
+  const auto forward=recursive.Add(IC_CALL,RT_I64,NO_IC,0,
+                                   reinterpret_cast<uintptr_t>(&leaf.fun));
+  recursive.Run(false,true);
+  Check(recursive.code[forward].call_frame_mask==0xFCC0 &&
+        recursive.code[self].call_frame_mask==0xFCC0,
+        "a self-call propagates the effects of an unresolved forward call");
+
+  recursive.code.pop_back();
+  recursive.Add(IC_GET_RBP,RT_I64);
+  recursive.Run(false,true);
+  Check(recursive.plan.frame_observable &&
+        recursive.code[self].call_frame_mask==0xFCC0,
+        "an AOT self-call synchronizes homes when its body reads raw frames");
+}
 }
 
 int main()
@@ -381,6 +411,7 @@ int main()
     ControlProbe();
     NamedAssemblyProbe();
     CallFrameProbe();
+    RecursiveCallFrameProbe();
     std::cout<<"OptPass3: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n';

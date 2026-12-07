@@ -1651,7 +1651,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   const bool no_reg_var = GetOptionCpp(OPTf_NO_REG_VAR);
   COptRegPlan locals;
   if (fun) {
-    OptPass3(coc.code,coc.Count(),*fun,locals,no_reg_var);
+    OptPass3(coc.code,coc.Count(),*fun,locals,no_reg_var,aot!=nullptr);
     if (coc.cmp)
       for (unsigned i=0;i<locals.count;i++)
         if (locals.regs[i].automatic && locals.regs[i].m->size<8)
