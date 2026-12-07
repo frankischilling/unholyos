@@ -295,6 +295,14 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
     return false;
   index=ICF64Value(code,index);
   const auto &node=code[index];
+  if (FloatOp(node) && type==RT_F64) {
+    if (!EmitFloat(out,code,index,depth,slots))
+      return false;
+    CCodeOut::CSourceLine line(out,node.line_num);
+    out.Bytes(0x48,0x83,0xEC,0x08); // SUB RSP,8
+    out.FloatMem(0xDD,3,0); // FSTP qword [RSP]
+    return true;
+  }
   // BackLib.HC::ICPush can pass a ready operand without using RAX.
   // Keep the expression path for operands that need work or conversion.
   if ((node.type==RT_F64)==(type==RT_F64)) {
@@ -302,6 +310,10 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
     if (node.code==IC_IMM_I64 || node.code==IC_IMM_F64) {
       out.PushImm(node.data);
       return true;
+    }
+    if (node.code==IC_STR_CONST) {
+      out.PushStringAddress(node.right);
+      return !out.failed;
     }
     if (node.code==IC_DEREF) {
       const bool wide=TypeSize(node.type)==8;
@@ -1516,9 +1528,10 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   auto *result = MAlloc(total_size, CurrentTask()->code_heap);
   if (!result)
     return nullptr;
-  if (size.has_direct_call) {
-    // Allocation supplies the address needed to select JIT CALL rel32.
-    size.JitCallRange(result,reserved_code);
+  const auto reserved_size=total_size;
+  if (!aot && size.needs_jit_layout) {
+    // The allocation bounds determine which JIT addresses fit in 32 bits.
+    size.JitRange(result,reserved_size);
     if (!SizeFunction(size,coc,root,type,fun) || size.size>reserved_code) {
       Free(result);
       return nullptr;
@@ -1550,7 +1563,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
     lines[info.max_line - info.min_line + size_t{1}] = base + total_size;
   }
   CCodeOut out(result,aot,locals,float_consts,float_start);
-  out.JitCallRange(result,reserved_code);
+  out.JitRange(result,reserved_size);
   if (dbg_info)
     out.SourceMap(*dbg_info,base);
   if (!EmitFunction(out, coc, root, type, fun) || out.failed ||
