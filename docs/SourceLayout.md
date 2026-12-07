@@ -4226,7 +4226,7 @@ argument slots. Allocated locals retain the incoming register contents
 until assigned. The emitter supports direct register loads, assignments, compound
 assignments and prefix/postfix updates. `OptPass3.cpp` tracks whether
 a call can see the caller's frame or change its local registers. Direct
-calls through known HolyC definitions keep R12 through R15 in registers
+calls through known HolyC definitions keep the assigned local registers
 when frame accesses stay within the typed locals. Assembly, raw stack
 access and opaque calls propagate through the clobber mask. Calls with
 observable homes synchronize them after argument evaluation and reload
@@ -4236,7 +4236,8 @@ register value, following `Compiler/OptPass3.HC` and
 can preserve the upper bits without overwriting neighboring variables.
 The compiler emits the reference warning for automatically allocated
 narrow internal integer types other than `Bool`. The
-epilogue restores the saved registers in reverse order. The call
+epilogue restores the saved registers in reverse order. Frame homes
+are written at return when the frame is observable. The call
 alignment calculation includes the extra stack slots.
 
 The allocation is conservative. A promoted parameter is loaded at its

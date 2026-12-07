@@ -270,7 +270,8 @@ public:
 
   void LocalsLeave()
   {
-    SyncLocals(false);
+    if (locals.frame_observable)
+      SyncLocals(false);
     for (unsigned i=locals.count;i;i--) {
       const auto reg=locals.regs[i-1].reg;
       if (reg>=8)
