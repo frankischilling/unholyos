@@ -1,4 +1,5 @@
 #include "DolDoc.hpp"
+#include "../Menu.hpp"
 #include "../Ctrls/CtrlsA.hpp"
 #include "../../Compiler/CompilerA.hpp"
 
@@ -78,6 +79,9 @@ extern "C" void DocTermNewCpp()
   task->border_src = BDS_CUR_DRV;
   task->put_doc = task->display_doc = pdoc;
   task->border_doc = bdoc;
+  constexpr char menu[] = "::/Doc/EdPullDown.DD";
+  if (FileFindCpp(menu, nullptr, FUF_JUST_FILES))
+    task->cur_menu = MenuFileCpp(menu, 0, task);
   WinScrollsInitCpp(task);
   RawCpp(false);
 }
