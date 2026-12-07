@@ -11,7 +11,7 @@ static void PrintBootUsage(const char *program)
             << "       " << program
             << " --q35-no-compiler qemu image.iso kernel\n"
             << "       " << program
-            << " --compiler-failures qemu image.iso kernel\n"
+            << " --compiler-failures qemu image.iso kernel [module|opcodes|adam|desktop]\n"
             << "       " << program << " --text-desktop[-reference] qemu image.iso capture-dir\n"
             << "       " << program << " --kernel-mp[-reference] qemu image.iso profile capture-dir\n"
             << "       " << program << " --staff-mode[-reference|-boot] qemu image.iso capture-dir\n"

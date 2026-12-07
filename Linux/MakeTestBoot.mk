@@ -1,4 +1,5 @@
-BOOT_TEST_CXXFLAGS ?= $(HOSTCXXFLAGS:-O2=-O1)
+# The test driver spends most of its time waiting for QEMU.
+BOOT_TEST_CXXFLAGS ?= $(HOSTCXXFLAGS:-O2=-O0)
 BOOT_TEST_OBJECTS := $(BUILD)/Linux/TestBoot.o $(BUILD)/Linux/TestBootFont.o
 
 $(BOOT_TEST): $(BOOT_TEST_OBJECTS)

@@ -1503,7 +1503,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
 }
 
 static void TestCompilerFailures(const char *qemu, const fs::path &iso,
-                                  const fs::path &kernel)
+                                  const fs::path &kernel,
+                                  std::string_view group = {})
 {
   const auto original = FileRead(iso);
   const auto media = VerifyMedia(iso, kernel);
@@ -1520,28 +1521,34 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
   struct CCase
   {
     const char *name;
+    std::string_view group;
     CBootPhase phase;
     std::string_view adam_source{};
   };
   constexpr CCase cases[]{
-      {"missing-module", CBootPhase::CompilerUnavailable},
-      {"corrupt-module", CBootPhase::CompilerInvalid},
-      {"missing-export", CBootPhase::CompilerMissingExport},
-      {"invalid-export", CBootPhase::CompilerInvalidExport},
-      {"unresolved-import", CBootPhase::CompilerUnresolvedImport},
-      {"missing-opcodes", CBootPhase::OpcodeUnavailable},
-      {"malformed-opcodes", CBootPhase::OpcodeInvalid},
-      {"missing-adam-source", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
-      {"malformed-adam-source", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
-      {"invalid-ode-factor", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
-      {"failed-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
-      {"malformed-graphics-math", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
-      {"boot-without-native-adam-sources", CBootPhase::Desktop}};
+      {"missing-module", "module", CBootPhase::CompilerUnavailable},
+      {"corrupt-module", "module", CBootPhase::CompilerInvalid},
+      {"missing-export", "module", CBootPhase::CompilerMissingExport},
+      {"invalid-export", "module", CBootPhase::CompilerInvalidExport},
+      {"unresolved-import", "module", CBootPhase::CompilerUnresolvedImport},
+      {"missing-opcodes", "opcodes", CBootPhase::OpcodeUnavailable},
+      {"malformed-opcodes", "opcodes", CBootPhase::OpcodeInvalid},
+      {"missing-adam-source", "adam", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
+      {"malformed-adam-source", "adam", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
+      {"invalid-ode-factor", "adam", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
+      {"failed-graphics-init", "adam", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
+      {"malformed-graphics-math", "adam", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
+      {"boot-without-native-adam-sources", "desktop", CBootPhase::Desktop}};
+  Check(group.empty() || std::ranges::any_of(cases, [&](const CCase &test) {
+    return test.group == group;
+  }), "Unknown compiler failure test group");
   char path[] = "/tmp/unholyos-compiler-failures-XXXXXX";
   Check(mkdtemp(path), "Cannot create compiler failure-test directory");
   const fs::path dir = path;
   try {
     for (const auto &test : cases) {
+      if (!group.empty() && test.group != group)
+        continue;
       auto image = original;
       if (test.phase==CBootPhase::Desktop) {
         const auto gr=FindRedSeaEntry(original,adam_dir,"Gr");
