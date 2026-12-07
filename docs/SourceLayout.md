@@ -4404,6 +4404,15 @@ update unused, as in `--*PointerCall(p)`. A postfix update takes priority
 in `--*p++`. `UnitIncDecProbe.HC` covers the parser and the emitted update
 in JIT and AOT.
 
+`OptPass789A.HC` uses a relative call for a reachable direct target
+and RBX for a distant target or a JIT extern slot. UnholyOS resolves
+JIT call distances after allocating the code block, then recalculates
+branch and literal offsets. AOT calls to module definitions use a
+relative fixup. Calls through a function pointer read the saved target
+from the argument stack with an eight-bit displacement through 127 bytes
+and a 32-bit displacement above that. `CallEncodingProbe.HC` checks
+entry RAX on direct and forward calls and exercises both stack encodings.
+
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,
 unary instructions and min/max selection; `BackFA.cpp` and `BackFB.cpp`

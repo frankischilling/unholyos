@@ -237,6 +237,43 @@ public:
     Immediate(0, name ? 8 : 4);
   }
 
+  void RelCall(const void *symbol)
+  {
+    Byte(0xE8); // CALL rel32
+    if (buf && !AOTRelAdd(*aot,aot->size+size,symbol,nullptr,IET_REL_I32))
+      failed=true;
+    Immediate(0,4);
+  }
+
+  void JitCallRange(const uint8_t *base,size_t span)
+  {
+    jit_base=reinterpret_cast<uintptr_t>(base);
+    jit_span=span;
+  }
+
+  void JitCall(uintptr_t target,bool indirect)
+  {
+    if (!indirect) {
+      has_direct_call=true;
+      // A target must stay in range even if branch relaxation moves
+      // this instruction between the ends of the allocated code.
+      auto fits=[&](uintptr_t next) {
+        auto disp=target-next;
+        return disp==uint64_t(int64_t(int32_t(disp)));
+      };
+      if (jit_base && fits(jit_base+5) && fits(jit_base+jit_span)) {
+        Byte(0xE8);
+        Immediate(target-(jit_base+size+4),4);
+        return;
+      }
+    }
+    Bytes(0x48,0xBB); // MOV RBX,imm64
+    Immediate(target,8);
+    Bytes(0xFF,indirect?0x13:0xD3); // CALL [RBX] or CALL RBX
+  }
+
+  bool has_direct_call=false;
+
   void HeapGlblAddress(CAOTHeapGlbl &glbl)
   {
     Bytes(0x48, 0xB8); // MOV RAX,imm64
@@ -476,6 +513,8 @@ public:
   unsigned stack_base=0;
 
 private:
+  uintptr_t jit_base=0;
+  size_t jit_span=0;
   void SetSourceLine(uint32_t *line)
   {
     // Finish the range emitted by the current node before changing scope.
