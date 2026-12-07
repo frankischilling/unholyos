@@ -4345,9 +4345,12 @@ model and selection of more reference operand forms remain incomplete.
 
 `OptPass789A.cpp` selects rel8 branches from recorded branch ends and
 label offsets. The backend first measures all branches in their near
-forms, then repeats layout for up to 32 rounds, monotonically selecting
-short jumps and conditions. Forward targets move with the shortened
-branch; backward candidates account for the branch's own size reduction.
+forms, then repeats layout for up to 32 rounds, selecting short jumps
+and conditions. Forward targets move with the shortened branch.
+Backward candidates account for the branch's own size reduction.
+Unconditional jumps to the next instruction disappear, including returns
+that fall through to the epilogue. This follows the zero-displacement
+`IC_JMP` case in `OptPass789A.HC`. The return expression still runs.
 The final emitter checks signed displacement ranges and total code size
 before publication. Inline assembly and opaque code addresses retain the
 near layout; subroutine calls and switch-table branches are not relaxed.

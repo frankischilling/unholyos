@@ -325,6 +325,10 @@ public:
 
   void LabelBranch(CIntermediateCode &node,CICode op,size_t target)
   {
+    if (node.elide_branch) {
+      RecordSourceLine();
+      return;
+    }
     auto end=Branch(op,node.short_branch);
     if (end>INT32_MAX) failed=true;
     node.branch_end=static_cast<uint32_t>(end);

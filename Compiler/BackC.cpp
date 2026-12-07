@@ -1273,6 +1273,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   for (uint32_t i=0;i<coc.Count();i++) {
     coc.code[i].branch_end=0;
     coc.code[i].short_branch=false;
+    coc.code[i].elide_branch=false;
     if (coc.code[i].code==IC_LABEL)
       coc.code[i].data=UINT64_MAX;
   }
@@ -1281,7 +1282,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   if (!EmitFunction(size, coc, root, type, fun) || size.failed ||
       size.size > INT32_MAX)
     return nullptr;
-  // Shortening an instruction cannot increase a branch distance when
+  // Shrinking an instruction cannot increase a branch distance when
   // layout contains no alignment-sensitive assembly. Iterate with a
   // bounded number of rounds; every round preserves earlier selections.
   for (unsigned pass=0;pass<32 && OptPass789A(coc.code,coc.Count());pass++) {

@@ -637,6 +637,7 @@ struct CIntermediateCode
   bool stack_reg=false; // The left result can remain in R9 during RHS evaluation.
   uint32_t branch_end=0;
   bool short_branch=false;
+  bool elide_branch=false;
   uint32_t line_num = 0;
   bool locked = false;
   bool to_i64_call = false;
