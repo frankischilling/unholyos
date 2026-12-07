@@ -226,6 +226,7 @@ extern "C" [[noreturn]] void RaiseHolyC(uint64_t tag);
 extern "C" [[noreturn]] void ThrowNativeCpp(int64_t tag, uint8_t no_log,
                                             const uintptr_t *frame);
 extern "C" void PanicCpp(const char *msg, int64_t msg_num, uint8_t panic);
+extern "C" void DbgCpp(const char *msg, int64_t msg_num);
 extern "C" uint64_t CallHolyC0(const uint8_t *entry);
 extern "C" uint64_t CallExtStr0(const char *name);
 extern "C" bool CallHolyC0Checked(const uint8_t *entry, uint64_t *result);
