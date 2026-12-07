@@ -157,8 +157,55 @@ static void OptRegAdd(COptRegPlan &plan,CMemberLst &m,uint8_t reg)
   plan.regs[plan.count++]={&m,m.offset,m.offset,reg,m.reg==REG_UNDEF || m.reg==REG_ALLOC};
 }
 
+static uint32_t OptRegScore(const CIntermediateCode *code,uint32_t count,
+                            const CHashFun &fun,const COptRegPlan &plan,
+                            const CMemberLst &member)
+{
+  if ((member.reg!=REG_UNDEF && member.reg!=REG_ALLOC) ||
+      OptRegUsed(plan,&member,0) || !OptFrameMember(fun,member))
+    return 0;
+  return OptMemberScore(code,count,member);
+}
+
+struct CScoredRegMember
+{
+  CMemberLst *member;
+  uint32_t score;
+};
+
+template<size_t N>
+static void OptRegRank(CScoredRegMember (&rank)[N],CMemberLst &member,uint32_t score)
+{
+  for (size_t pos=0;pos<N;pos++) {
+    const auto &entry=rank[pos];
+    if (!entry.member || (member.reg!=entry.member->reg?
+                          member.reg==REG_ALLOC:score>entry.score)) {
+      for (size_t i=N-1;i>pos;i--)
+        rank[i]=rank[i-1];
+      rank[pos]={&member,score};
+      return;
+    }
+  }
+}
+
+template<size_t N,size_t M>
+static void OptRegAssign(COptRegPlan &plan,const CScoredRegMember (&rank)[N],
+                          const uint8_t (&regs)[M])
+{
+  size_t pos=0;
+  for (auto reg:regs) {
+    if (OptRegUsed(plan,nullptr,reg))
+      continue;
+    while (pos<N && rank[pos].member && OptRegUsed(plan,rank[pos].member,0))
+      ++pos;
+    if (pos==N || !rank[pos].member)
+      break;
+    OptRegAdd(plan,*rank[pos++].member,reg);
+  }
+}
+
 static constexpr uint16_t local_regs=0xFCC0; // REGG_LOCAL_* in KernelA.HH.
-static constexpr uint16_t auto_regs=0xF000; // R12..R15
+static constexpr uint16_t preserved_call_regs=0xF000; // R12..R15
 
 static uint16_t OptCallFrameMask(const CIntermediateCode &node)
 {
@@ -176,7 +223,7 @@ static uint16_t OptCallFrameMask(const CIntermediateCode &node)
 void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
               COptRegPlan &plan,bool no_reg_var)
 {
-  plan.count=plan.shadow_bytes=plan.narrow_args=0;
+  plan.count=plan.shadow_bytes=0;
   fun.used_reg_mask&=~local_regs;
   bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT), has_asm=false;
   bool stack_access=false;
@@ -189,6 +236,9 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
         break;
       case IC_GET_RBP: case IC_GET_RSP:
         stack_access=true;
+        break;
+      case IC_GET_RAX: case IC_SET_RAX:
+        // OptPass3.HC allows register locals around the accumulator.
         break;
       case IC_CALL: case IC_CALL_INDIRECT:
         code[i].call_frame_mask=OptCallFrameMask(code[i]);
@@ -215,7 +265,7 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
   // homes observable. Keep their registers in the conservative mask.
   fun.clobbered_reg_mask=(fun.clobbered_reg_mask&~local_regs) |
       (plan.frame_observable ? local_regs :
-       ((local_regs&~auto_regs)|call_clobbers));
+       ((local_regs&~preserved_call_regs)|call_clobbers));
 
   if (safe) {
     // Assembly can observe explicit register locals even without a HolyC read.
@@ -227,30 +277,23 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
   }
 
   if (safe && !has_asm && !no_reg_var && !frame_exposed) {
-    // As in the reference, prefer R12/R13 for non-pointers, leaving the
-    // simpler-addressing R14/R15 for either kind of local.
-    for (uint8_t reg=12;reg<=15;reg++) {
-      if (OptRegUsed(plan,nullptr,reg))
-        continue;
-      CMemberLst *best=nullptr;
-      uint32_t best_score=0;
-      for (auto *m=fun.cls.member_lst_and_root;m;m=m->next) {
-        if ((m->reg!=REG_UNDEF && m->reg!=REG_ALLOC) ||
-            OptRegUsed(plan,m,reg) || !OptFrameMember(fun,*m) ||
-            (reg<14 && m->member_class->ptr_stars_cnt))
-          continue;
-        uint32_t score=OptMemberScore(code,count,*m);
-        if (!score)
-          continue;
-        if (!best || (m->reg==REG_ALLOC && best->reg!=REG_ALLOC) ||
-            (m->reg==best->reg && score>best_score)) {
-          best=m;
-          best_score=score;
-        }
+    // CInit.HC orders REGG_LOCAL_VARS by register number. OptPass3.HC
+    // uses R12/R13 for nonpointers when the general set is too small.
+    constexpr uint8_t reg_vars[]{6,7,10,11,14,15};
+    constexpr uint8_t non_ptr_vars[]{12,13};
+    CScoredRegMember ranked[8]{},non_ptr_ranked[2]{};
+    unsigned candidates=0;
+    for (auto *m=fun.cls.member_lst_and_root;m;m=m->next) {
+      if (const auto score=OptRegScore(code,count,fun,plan,*m)) {
+        ++candidates;
+        OptRegRank(ranked,*m,score);
+        if (!m->member_class->ptr_stars_cnt)
+          OptRegRank(non_ptr_ranked,*m,score);
       }
-      if (best)
-        OptRegAdd(plan,*best,reg);
     }
+    if (candidates>sizeof(reg_vars))
+      OptRegAssign(plan,non_ptr_ranked,non_ptr_vars);
+    OptRegAssign(plan,ranked,reg_vars);
   }
 
   // An explicit request that could not be honored must not be reported
@@ -267,8 +310,7 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
       // An opaque call can clobber it, so spill below the original frame slots.
       plan.shadow_bytes+=8;
       reg.home_offset=-frame_size-plan.shadow_bytes;
-    } else if (reg.offset>=16 && TypeSize(ClassRawType(*reg.m->member_class))<8)
-      plan.narrow_args|=1U<<reg.reg;
+    }
     reg.m->reg=reg.reg;
     fun.used_reg_mask|=uint32_t{1}<<reg.reg;
     for (uint32_t i=0;i<count;i++) {

@@ -220,21 +220,9 @@ public:
           0xC0|((right&7)<<3)|(left&7));
   }
 
-  void LocalLoad(uint8_t reg,CRawType type)
+  void LocalLoad(uint8_t reg)
   {
     LocalMove(0,reg);
-    if (!(locals.narrow_args&(1U<<reg)))
-      return;
-    // Parameters have word-sized slots but reads still use their declared type.
-    switch (type) {
-      case RT_I8: Bytes(0x48,0x0F,0xBE,0xC0); break; // MOVSX RAX,AL
-      case RT_U8: Bytes(0x0F,0xB6,0xC0); break;      // MOVZX EAX,AL
-      case RT_I16: Bytes(0x48,0x0F,0xBF,0xC0); break; // MOVSX RAX,AX
-      case RT_U16: Bytes(0x0F,0xB7,0xC0); break;       // MOVZX EAX,AX
-      case RT_I32: Bytes(0x48,0x63,0xC0); break;       // MOVSXD RAX,EAX
-      case RT_U32: Bytes(0x89,0xC0); break;             // MOV EAX,EAX
-      default: break;
-    }
   }
 
   void LocalStore(uint8_t reg)
@@ -269,15 +257,14 @@ public:
         Byte(0x41);
       Byte(0x50+(reg&7));
     }
-    // Preserve the initial contents of frame slots, including arguments.
+    // IC_ENTER loads register parameters at their declared width.
     for (unsigned i=0;i<locals.count;i++) {
       const auto &reg=locals.regs[i];
-      if (reg.home_offset==reg.offset)
+      if (reg.offset<16 && reg.home_offset==reg.offset)
         LocalFrame(true,reg);
-      else {
-        Memory(CMemOp::Load,ClassRawType(*reg.m->member_class),5,16,0,reg.offset);
-        LocalStore(reg.reg);
-      }
+      else
+        Memory(CMemOp::Load,ClassRawType(*reg.m->member_class),
+               5,16,0,reg.offset,reg.reg);
     }
     return locals.count;
   }
@@ -647,7 +634,7 @@ void FltBinary(CCodeOut &out,const CIntermediateCode &node,
 void ICFOpEqu(CCodeOut &out,CICode op,uint8_t base,int32_t disp,
               bool stack_result=false);
 bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
-                    const void *rip_symbol,int32_t disp,bool used);
+                    const void *rip_symbol,int32_t disp,bool used,uint8_t local_reg=0);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
                       const CIntermediateCode &rhs,CRawType left,CRawType right,
                       bool by_val,unsigned stack_slots,

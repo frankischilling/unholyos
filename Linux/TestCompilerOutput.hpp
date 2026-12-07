@@ -304,6 +304,11 @@ constexpr char rax_math_output[]=
 constexpr char rax_frame_output[]=
     "RF add 3\nRF mod -13\nRF mul 60000\nRF reg 3\nRF array 1\n"
     "RF shl 262136 DONE\n";
+constexpr char rax_register_output[]=
+    "RL auto 3\nRL reg 3\nRL frame 136\nRL right 3\nRL signed 32770\n"
+    "RL unsigned 65538\nRL param 32770\nRL plain 32770\nRL used 262136\n"
+    "RL mul -51\nRL mod -13\nRL largeadd -2147483642\n"
+    "RL largesub 2147483652 DONE\n";
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
@@ -351,6 +356,8 @@ constexpr CTextProbe processor_services_probes[]{
      "RM mul ", "DONE", rax_math_output, {}, true},
     {"rax-frame", "/RaxFrameProbe.HC", "/RaxFrameProbe.BIN.Z",
      "RF add ", "DONE", rax_frame_output, {}, true},
+    {"rax-register", "/RaxRegisterProbe.HC", "/RaxRegisterProbe.BIN.Z",
+     "RL auto ", "DONE", rax_register_output, {}, true},
     {"rax-store", "/RaxStoreProbe.HC", "/RaxStoreProbe.BIN.Z",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
@@ -406,6 +413,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "RM mul ", "DONE", rax_math_output, {}, true},
     {"rax-frame", "/RaxFrameProbe.HC", "",
      "RF add ", "DONE", rax_frame_output, {}, true},
+    {"rax-register", "/RaxRegisterProbe.HC", "",
+     "RL auto ", "DONE", rax_register_output, {}, true},
     {"rax-store", "/RaxStoreProbe.HC", "",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
