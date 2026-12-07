@@ -4,14 +4,56 @@
 #include "TestWinZBuf.hpp"
 #include "TestWindowGrab.hpp"
 
+static void VerifyWindowPixelBounds(CCharacterGraphicsTest &t,
+                                    const std::array<uint64_t,3> &mouse)
+{
+  auto &vm=t.vm;
+  t.cmd("WinToTop;0;");
+  if (t.reference)
+    t.upload("Linux/Fixtures/WindowPixelBoundsProbe.HC",true);
+  else
+    t.cmd(R"(ExeFile2("::/WindowPixelBoundsProbe.HC");0;)");
+  t.cmd("PixelBoundsAddresses;0;");
+  const auto fields=t.addresses("WPB ",{16,8,8});
+  auto focus=[&] {return ReadPhysical<1>(vm,fields[2])[0];};
+  std::array<uint64_t,2> tasks{};
+  t.cmd("PixelBoundsStart;0;");
+  t.wait([&](const auto &) {
+    tasks=ReadPhysical<2>(vm,fields[0]);
+    return tasks[0] && tasks[1] && focus()==tasks[1];
+  },"The overlapping window probe did not start");
+  const auto edge=ReadPhysical<1>(vm,tasks[1]+offsetof(CTask,pix_right))[0];
+  Check(edge==319,"The upper window's derived hook did not extend its pixel bounds");
+
+  t.click_pixel(290,72,mouse);
+  uint64_t clicked_task=0;
+  t.wait([&](const auto &) {
+    clicked_task=ReadPhysical<1>(vm,fields[1])[0];
+    return clicked_task!=0;
+  },"Neither control received the click");
+  Check(clicked_task==tasks[1],
+        "The control outside the upper window's text bounds went to the lower window");
+
+  t.key("b");
+  t.wait([&](const auto &) {return focus()==tasks[0];},
+         "The lower window did not take focus");
+  t.click_pixel(309,96,mouse);
+  t.wait([&](const auto &) {return focus()==tasks[1];},
+         "A document click inside the live pixel bounds did not focus the upper window");
+  std::cout << "Control and document clicks reached the window with the extended pixel bounds\n";
+}
+
 static int TestWindowDrag(const char *qemu, const fs::path &iso,
                           const fs::path &dir, std::string_view mode)
 {
   try {
     const bool reference = mode.ends_with("-reference");
     const bool depth_demo = mode.starts_with("--window-zbuf");
+    const bool pixel_bounds = mode.starts_with("--window-pixel-bounds");
     if (depth_demo && !reference)
       VerifyHostModuleMedia(iso,"Demo/Graphics/WinZBuf.HC","WinZBuf.HC","Demo/Graphics");
+    if (pixel_bounds && !reference)
+      VerifyHostModuleMedia(iso,"Linux/Fixtures/WindowPixelBoundsProbe.HC","WindowPixelBoundsProbe.HC");
     fs::create_directories(dir);
     CMonitor vm(qemu, iso, dir, "pc", "512", false, {}, false, reference);
     vm.Connect();
@@ -57,6 +99,11 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     }
     if (depth_demo) {
       VerifyWinZBuf(t,mouse);
+      vm.Quit();
+      return 0;
+    }
+    if (pixel_bounds) {
+      VerifyWindowPixelBounds(t,mouse);
       vm.Quit();
       return 0;
     }

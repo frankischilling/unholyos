@@ -143,24 +143,13 @@ int64_t WinQueIPMsgs(bool que)
   return right ? right : left ? left : moved ? MSG_MS_MOVE : MSG_NULL;
 }
 
-static bool WinInside(const CTask &task, int64_t x, int64_t y)
-{
-  return task.pix_left <= x && x <= task.pix_right && task.pix_top <= y &&
-         y <= task.pix_bottom;
-}
-
 static CTask *WinTaskAt(int64_t x, int64_t y)
 {
   for (auto *task = sys_winmgr_task->last_task; task != sys_winmgr_task;
        task = task->last_task) {
     if (!TaskValidateCpp(task))
       break;
-    if (!(task->display_flags & DISPLAYF_SHOW))
-      continue;
-    int64_t border = !(task->display_flags & DISPLAYF_NO_BORDER);
-    auto col = x >> 3, row = y >> 3;
-    if (col + border >= task->win_left && col - border <= task->win_right &&
-        row + border >= task->win_top && row - border <= task->win_bottom)
+    if (WinInside(x,y,task,FONT_WIDTH))
       return task;
   }
   return nullptr;
@@ -404,7 +393,7 @@ static void WinDocMouse(bool left, CWinDocMouse &button)
   auto *task = WinTaskAt(x, y);
   const auto inhibit = left ? WIF_SELF_MS_L : WIF_SELF_MS_R;
   const auto focus_inhibit = left ? WIF_FOCUS_TASK_MS_L : WIF_FOCUS_TASK_MS_R;
-  if (!task || !WinInside(*task, x, y) || (task->win_inhibit & inhibit) ||
+  if (!task || !WinInside(x,y,task,0) || (task->win_inhibit & inhibit) ||
       (TaskValidateCpp(sys_focus_task) &&
        (sys_focus_task->win_inhibit & focus_inhibit)))
     return;
