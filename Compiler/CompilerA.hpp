@@ -547,6 +547,7 @@ enum CICode : uint8_t
   IC_ASM_ADDR,
   // Native lowering of the reference's rewritten floating operand trees.
   IC_F64_IDENTITY,
+  IC_F64_PROMOTE,
   IC_F64_SUBR_CONST,
   IC_F64_MUL_CONST,
 };
@@ -559,6 +560,12 @@ constexpr bool ICIsComparison(CICode code)
 constexpr bool ICIsCompoundAssign(CICode code)
 {
   return IC_SHL_EQU <= code && code <= IC_SUB_EQU;
+}
+
+constexpr bool ICIsBitwiseAssign(CICode code)
+{
+  return code==IC_SHL_EQU || code==IC_SHR_EQU ||
+         (IC_AND_EQU<=code && code<=IC_XOR_EQU);
 }
 
 constexpr CICode ICCompoundOp(CICode code)

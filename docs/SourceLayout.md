@@ -4186,6 +4186,19 @@ NaNs, a call evaluated once, and explicit and implicit conversion. A
 relational branch can consume the remaining right operand from ST0
 after a removed identity, as `BackFB.HC::ICFCmpAndBranch` does.
 
+When a literal identity leaves an integer operand, `OptPass012.cpp`
+retains the pending F64 promotion from `OptFixupBinaryOp1`. A direct
+`ToI64` cancels it, and a following x87 operation can consume the integer
+without a preceding binary64 store. In integer assignments and bitwise
+updates, a forwarded register or memory operand is interpreted as F64
+before truncation. A computed producer retains its promoted bits.
+That includes loads through a function call, pointer increment,
+or indexed address that needs a separate pointer or index load. Returns
+and ordinary call arguments also keep the promoted bits. This follows
+the operand and result conversion order in `OptPass4.HC`,
+`OptPass5.HC`, and `OptPass789A.HC`. The same HolyC probe exercises JIT
+and AOT output.
+
 ## Frame operand allocation
 
 `PrsVar.cpp` and `PrsStmt.cpp` recognize `reg`, `noreg`, and named
@@ -4194,7 +4207,8 @@ hint in `CMemberLst.reg`. Static variables remain in memory.
 
 `OptPass3.cpp` gives explicit RSI, RDI, and R10 through R15 requests
 priority, including parameters used only from inline assembly. It scores
-direct accesses for automatic allocation to R12 through R15. R12 and R13
+direct accesses for automatic allocation to R12 through R15. A member
+with one access can qualify, as in `OptPass3.HC`. R12 and R13
 are preferred for nonpointer members. The selected registers appear in
 the member records and `CHashFun.used_reg_mask`, and the dereference
 nodes carry the register operands for the emitter.
@@ -4216,7 +4230,9 @@ The allocation is conservative. Promoted parameters keep their
 declared-width reads and their eight-byte ABI slots. Floating-point
 values, aggregates, arrays, static storage, `noreg` members and unsupported named registers
 also stay in memory. An escaped frame address disables automatic allocation
-for the function. A named register uses its own address check, and pointer
+for the function. This can keep the index of a local array in memory where
+`OptPass3.HC` uses a register, which also changes how the load's conversion
+flags are forwarded. A named register uses its own address check, and pointer
 retypes that keep the same raw type still access that register. This lets
 the HolyC and assembly in `Adam/Gr/GrScrn.HC::GrUpdateTextBG` share `dst`
 in RSI, `w1` in R12, and `c` in R13. `OPTf_NO_REG_VAR` and inline assembly

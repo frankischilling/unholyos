@@ -99,8 +99,7 @@ static CRawType OptAssignType(CICode op, CRawType left, CRawType right)
 {
   if (op == IC_ASSIGN)
     return left == RT_F64 ? RT_F64 : RT_I64;
-  if (op == IC_SHL_EQU || op == IC_SHR_EQU ||
-      (IC_AND_EQU <= op && op <= IC_XOR_EQU))
+  if (ICIsBitwiseAssign(op))
     return RT_I64;
   return right;
 }

@@ -205,7 +205,7 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
             (reg<14 && m->member_class->ptr_stars_cnt))
           continue;
         uint32_t score=OptMemberScore(code,count,*m);
-        if (!score || (score<2 && m->reg!=REG_ALLOC))
+        if (!score)
           continue;
         if (!best || (m->reg==REG_ALLOC && best->reg!=REG_ALLOC) ||
             (m->reg==best->reg && score>best_score)) {
