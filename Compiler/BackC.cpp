@@ -401,10 +401,12 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
   COptAddress address=target.address;
   if (!address.valid)
     OptAddress(code,target.left,address);
-  if (address.valid && (address.base==NO_IC || address.index!=NO_IC))
+  const bool frame=FrameAddress(address);
+  if (address.index!=NO_IC || (frame && plain))
     return false;
-  const auto *symbol=RipSymbol(code,address.valid?address.base:target.left,out.AOT());
-  if (!symbol || !out.RipAddressable(symbol,address.disp))
+  const auto *symbol=frame?nullptr:
+      RipSymbol(code,address.valid?address.base:target.left,out.AOT());
+  if (!frame && (!symbol || !out.RipAddressable(symbol,address.disp)))
     return false;
   CCodeOut::CSourceLine line(out,node.line_num);
   if (plain) {

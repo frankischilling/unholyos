@@ -70,18 +70,24 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
 }
 
 bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
-                    const void *symbol,int32_t disp,bool used)
+                    const void *rip_symbol,int32_t disp,bool used)
 {
+  const auto memory=[&](CMemOp mode,uint8_t group=0) {
+    if (rip_symbol)
+      return out.RipMemory(mode,type,rip_symbol,disp,group);
+    out.Memory(mode,type,5,16,0,disp,group);
+    return !out.failed;
+  };
   const auto op=ICCompoundOp(code);
   uint8_t result=0;
   if (op==IC_MUL) {
     // ICMulEqu multiplies the incoming RAX by the value loaded in RBX.
-    if (!out.RipMemory(CMemOp::Load,type,symbol,disp,3))
+    if (!memory(CMemOp::Load,3))
       return false;
     out.Bytes(0x48,0xF7,IsUnsigned(type)?0xE3:0xEB); // MUL/IMUL RBX
   } else if (code<=IC_MOD_EQU) {
     out.LocalMove(1,0); // MOV RCX,RAX
-    if (!out.RipMemory(CMemOp::Load,type,symbol,disp))
+    if (!memory(CMemOp::Load))
       return false;
     if (op==IC_DIV || op==IC_MOD) {
       IntDiv(out,IsUnsigned(type));
@@ -92,13 +98,13 @@ bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
   } else {
     // ICAddSubEctEqu can update an unused qword in place.
     if (!used && TypeSize(type)==8)
-      return out.RipMemory(CMemOp::Update,type,symbol,disp,op);
+      return memory(CMemOp::Update,op);
     result=1;
-    if (!out.RipMemory(CMemOp::Load,type,symbol,disp,result))
+    if (!memory(CMemOp::Load,result))
       return false;
     out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,0},result));
   }
-  if (!out.RipMemory(CMemOp::Store,type,symbol,disp,result))
+  if (!memory(CMemOp::Store,result))
     return false;
   if (used && result)
     out.LocalMove(0,result);

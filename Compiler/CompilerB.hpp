@@ -647,7 +647,7 @@ void FltBinary(CCodeOut &out,const CIntermediateCode &node,
 void ICFOpEqu(CCodeOut &out,CICode op,uint8_t base,int32_t disp,
               bool stack_result=false);
 bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
-                    const void *symbol,int32_t disp,bool used);
+                    const void *rip_symbol,int32_t disp,bool used);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
                       const CIntermediateCode &rhs,CRawType left,CRawType right,
                       bool by_val,unsigned stack_slots,

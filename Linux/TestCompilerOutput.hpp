@@ -301,6 +301,9 @@ constexpr char rax_math_output[]=
     "RM mul -51 -51\nRM div -13\nRM mod -13 -1\nRM rem -1 -1\n"
     "RM shl 136 136\nRM sar -8\nRM shr 1000000000000000\n"
     "RM udiv 4000000000000000\nRM narrow 60000 -5536 DONE\n";
+constexpr char rax_frame_output[]=
+    "RF add 3\nRF mod -13\nRF mul 60000\nRF reg 3\nRF array 1\n"
+    "RF shl 262136 DONE\n";
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
@@ -346,6 +349,8 @@ constexpr CTextProbe processor_services_probes[]{
      "RU add ", "DONE", rax_update_output, {}, true},
     {"rax-math", "/RaxMathProbe.HC", "/RaxMathProbe.BIN.Z",
      "RM mul ", "DONE", rax_math_output, {}, true},
+    {"rax-frame", "/RaxFrameProbe.HC", "/RaxFrameProbe.BIN.Z",
+     "RF add ", "DONE", rax_frame_output, {}, true},
     {"rax-store", "/RaxStoreProbe.HC", "/RaxStoreProbe.BIN.Z",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
@@ -399,6 +404,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "RU add ", "DONE", rax_update_output, {}, true},
     {"rax-math", "/RaxMathProbe.HC", "",
      "RM mul ", "DONE", rax_math_output, {}, true},
+    {"rax-frame", "/RaxFrameProbe.HC", "",
+     "RF add ", "DONE", rax_frame_output, {}, true},
     {"rax-store", "/RaxStoreProbe.HC", "",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
