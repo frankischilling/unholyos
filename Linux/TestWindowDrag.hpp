@@ -2,7 +2,18 @@
 
 #include <bit>
 #include "TestWinZBuf.hpp"
+#include "TestWindowBorderUnwind.hpp"
 #include "TestWindowGrab.hpp"
+
+static bool IsWindowDragMode(std::string_view mode)
+{
+  constexpr std::string_view reference="-reference";
+  if (mode.ends_with(reference))
+    mode.remove_suffix(reference.size());
+  return mode=="--window-drag" || mode=="--window-grab" ||
+         mode=="--window-zbuf" || mode=="--window-pixel-bounds" ||
+         mode=="--window-border-unwind" || mode=="--window-hex";
+}
 
 static void VerifyWindowPixelBounds(CCharacterGraphicsTest &t,
                                     const std::array<uint64_t,3> &mouse)
@@ -50,10 +61,13 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     const bool reference = mode.ends_with("-reference");
     const bool depth_demo = mode.starts_with("--window-zbuf");
     const bool pixel_bounds = mode.starts_with("--window-pixel-bounds");
+    const bool border_unwind = mode.starts_with("--window-border-unwind");
     if (depth_demo && !reference)
       VerifyHostModuleMedia(iso,"Demo/Graphics/WinZBuf.HC","WinZBuf.HC","Demo/Graphics");
     if (pixel_bounds && !reference)
       VerifyHostModuleMedia(iso,"Linux/Fixtures/WindowPixelBoundsProbe.HC","WindowPixelBoundsProbe.HC");
+    if (border_unwind && !reference)
+      VerifyHostModuleMedia(iso,"Linux/Fixtures/WindowBorderUnwindProbe.HC","WindowBorderUnwindProbe.HC");
     fs::create_directories(dir);
     CMonitor vm(qemu, iso, dir, "pc", "512", false, {}, false, reference);
     vm.Connect();
@@ -104,6 +118,11 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     }
     if (pixel_bounds) {
       VerifyWindowPixelBounds(t,mouse);
+      vm.Quit();
+      return 0;
+    }
+    if (border_unwind) {
+      VerifyWindowBorderUnwind(t,mouse);
       vm.Quit();
       return 0;
     }

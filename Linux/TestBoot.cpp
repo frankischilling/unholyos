@@ -59,11 +59,7 @@ int main(int argc, char **argv)
   if (argc==6 && IsDistroBootCpuMode(mode))
     return TestDistroBoot(argv[2],argv[3],fs::absolute(argv[4]),false,
                           mode.ends_with("-reference"),mode,argv[5]);
-  if (argc==5 && (mode=="--window-drag" || mode=="--window-drag-reference" ||
-                  mode=="--window-grab" || mode=="--window-grab-reference" ||
-                  mode=="--window-zbuf" || mode=="--window-zbuf-reference" ||
-                  mode=="--window-pixel-bounds" || mode=="--window-pixel-bounds-reference" ||
-                  mode=="--window-hex" || mode=="--window-hex-reference"))
+  if (argc==5 && IsWindowDragMode(mode))
     return TestWindowDrag(argv[2],argv[3],fs::absolute(argv[4]),mode);
   if (argc==6 && (mode=="--kernel-mp" || mode=="--kernel-mp-reference"))
     return TestKernelMP(argv[2],argv[3],argv[4],fs::absolute(argv[5]),

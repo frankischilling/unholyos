@@ -1596,7 +1596,9 @@ delay. A failure that the window handler declines, such as an
 exception in the window manager's own wallpaper, enters the debugger
 from `GrUpdateTasks` with `Exception in WinMgr`. Continuing from the
 debugger returns the exception to the window manager's handler and
-drops the failed refresh. `TaskEnd` in `Kernel/KTask.cpp` defers
+drops the failed refresh. The handler also ends an active border drag,
+as leaving the nested drag loop does in `Adam/WinMgr.HC::WinMgrTask`.
+`TaskEnd` in `Kernel/KTask.cpp` defers
 deletion while the window manager uses that task and schedules the
 task's end callback before teardown.
 
