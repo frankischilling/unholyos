@@ -288,8 +288,13 @@ static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   return true;
 }
 
-static const void *RipArgSymbol(const CIntermediateCode &address,bool aot)
+static const void *RipSymbol(const CIntermediateCode *code,uint32_t index,bool aot)
 {
+  // Address-taking wraps the symbol in a pointer-class cast.
+  while (code[index].code==IC_HOLYC_TYPECAST &&
+         IsInt(code[index].type) && TypeSize(code[index].type)==8)
+    index=code[index].left;
+  const auto &address=code[index];
   if (address.code==IC_DATA_ADDR)
     return reinterpret_cast<const void *>(address.data);
   if (address.code!=IC_GLBL_ADDR)
@@ -333,12 +338,7 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
       return !out.failed;
     }
     if (!out.AOT()) {
-      // Address-taking wraps the symbol in a pointer-class cast.
-      auto operand=index;
-      while (code[operand].code==IC_HOLYC_TYPECAST &&
-             IsInt(code[operand].type) && TypeSize(code[operand].type)==8)
-        operand=code[operand].left;
-      if (const auto *address=RipArgSymbol(code[operand],false)) {
+      if (const auto *address=RipSymbol(code,index,false)) {
         out.PushImm(reinterpret_cast<uintptr_t>(address));
         return true;
       }
@@ -370,8 +370,8 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
           return !out.failed;
         }
         if (addr.index==NO_IC) {
-          const auto &address=addr.valid?code[addr.base]:ptr;
-          if (const auto *symbol=RipArgSymbol(address,out.AOT());
+          const auto base_index=addr.valid?addr.base:node.left;
+          if (const auto *symbol=RipSymbol(code,base_index,out.AOT());
               symbol && out.PushRip(node.type,symbol,disp))
             return !out.failed;
         }
@@ -381,6 +381,34 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
   if (!EmitValue(out,code,index,depth,slots,type))
     return false;
   out.PushReg(0);
+  return true;
+}
+
+static bool EmitRaxStore(CCodeOut &out,const CIntermediateCode *code,
+                         const CIntermediateCode &node,bool used)
+{
+  if (node.code!=IC_ASSIGN || node.locked || code[node.right].code!=IC_GET_RAX)
+    return false;
+  const auto &target=code[node.left];
+  if (target.local_reg || !TypeSize(target.type) || node.type!=target.type)
+    return false;
+
+  // OptPass4.HC folds a fixed destination into a RIP-relative operand.
+  // BackC.HC::ICAssign can then store the incoming RAX directly.
+  COptAddress address=target.address;
+  if (!address.valid)
+    OptAddress(code,target.left,address);
+  if (address.valid && (address.base==NO_IC || address.index!=NO_IC))
+    return false;
+  const auto *symbol=RipSymbol(code,address.valid?address.base:target.left,out.AOT());
+  if (!symbol || !out.RipAddressable(symbol,address.disp))
+    return false;
+  CCodeOut::CSourceLine line(out,node.line_num);
+  out.Convert(RT_I64,target.type);
+  if (!out.RipMemory(CMemOp::Store,target.type,symbol,address.disp))
+    out.failed=true;
+  if (used && !out.RipMemory(CMemOp::Load,target.type,symbol,address.disp))
+    out.failed=true;
   return true;
 }
 
@@ -798,6 +826,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op == IC_ASSIGN || ICIsCompoundAssign(op)) {
+    if (EmitRaxStore(out,code,node,true))
+      return !out.failed;
     const auto &target = code[node.left];
     const auto &rhs=code[node.right];
     const bool convert_bitwise=ICIsBitwiseAssign(op) &&
@@ -1417,6 +1447,11 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
         }
         if (UnitIncDec(expression)) {
           if (!EmitUnitIncDec(out,code,expression,1,stack_slots,false))
+            return false;
+          break;
+        }
+        if (EmitRaxStore(out,code,expression,false)) {
+          if (out.failed)
             return false;
           break;
         }

@@ -31,6 +31,7 @@ ArgumentPushProbe
 ArgumentValueProbe
 GlobalOperandProbe
 StackOperandProbe
+RaxStoreProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe
