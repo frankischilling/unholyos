@@ -56,6 +56,15 @@ $(POLE_ZEROS_TESTS): test-pole-zeros-%: $(ISO) $(BOOT_TEST)
 
 test: $(POLE_ZEROS_TESTS)
 
+PREDATOR_PREY_TESTS := test-predator-prey-1 test-predator-prey-4
+.PHONY: test-predator-prey $(PREDATOR_PREY_TESTS)
+test-predator-prey: $(PREDATOR_PREY_TESTS)
+
+$(PREDATOR_PREY_TESTS): test-predator-prey-%: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --predator-prey "$(QEMU)" $(ISO) $(BUILD)/predator-prey-$* $*
+
+test: $(PREDATOR_PREY_TESTS)
+
 .PHONY: test-distro-boot
 test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --distro-boot "$(QEMU)" $(ISO) $(BUILD)/distro-dvd-boot

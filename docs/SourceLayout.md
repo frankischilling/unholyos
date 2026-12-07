@@ -2007,6 +2007,16 @@ observe the cells evolve, and verify that Escape restores the terminal.
 The stock DVD comparison uses `ExeFile`. Stock `Cmp` requires explicit
 declarations such as `CDC` in its input.
 
+The distribution includes Terry A. Davis's original
+`Demo/Graphics/PredatorPrey.HC` (pinned blob
+`e5d8efb8eebbd2ec0e13e4704c740d9d280124ce`). `make test-predator-prey`
+checks the two visible population trajectories with one and four vCPUs.
+It sends a key and waits for the queued trajectories to finish, the plot
+to clear, and the HolyC prompt to return.
+The stock DVD copy has two nonbreaking spaces in the introduction.
+The reference test uploads the pinned source so both guests execute
+the same file bytes.
+
 The DVD includes Terry A. Davis's original `Demo/Graphics/PoleZeros.HC`
 (pinned blob `7082eff22197bb697c0c7ad893420741b1e5390f`).
 `make test-pole-zeros` checks the indexed canvas against stock DVD captures

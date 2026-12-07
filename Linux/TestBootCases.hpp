@@ -23,6 +23,7 @@
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
 #include "TestPoleZeros.hpp"
+#include "TestPredatorPrey.hpp"
 #include "TestTaskReport.hpp"
 #include "TestDocList.hpp"
 #include "TestDolDocHelp.hpp"
@@ -404,6 +405,7 @@ static bool IsDistroBootCpuMode(std::string_view mode)
   if (mode.ends_with("-reference"))
     mode.remove_suffix(sizeof("-reference")-1);
   return mode=="--transform-demo" || mode=="--pole-zeros" ||
+         mode=="--predator-prey" ||
          mode=="--shadow-demo" || mode=="--task-report";
 }
 
@@ -456,6 +458,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       for (const char *name : {"CursorMove.HC","CallBack.HC"})
         VerifyHostModuleMedia(media,std::string("Demo/DolDoc/")+name,name,"Demo/DolDoc");
     }
+    if (mode=="--predator-prey")
+      VerifyHostModuleMedia(media,"Demo/Graphics/PredatorPrey.HC","PredatorPrey.HC",
+                            "Demo/Graphics");
     if (mode == "--pole-zeros")
       VerifyHostModuleMedia(media,"Demo/Graphics/PoleZeros.HC","PoleZeros.HC",
                             "Demo/Graphics");
@@ -557,6 +562,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--doldoc-help")) {
       VerifyDolDocHelp(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--predator-prey")) {
+      VerifyPredatorPrey(test,cpus);
       vm.Quit();
       return 0;
     }
