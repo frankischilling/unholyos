@@ -209,6 +209,35 @@ public:
     }
   }
 
+  void LocalImmediate(uint8_t reg,uint64_t bits)
+  {
+    const auto low=reg&7;
+    const auto mod=0xC0|(low<<3)|low;
+    const auto value=int64_t(bits);
+    const bool high=reg>=8;
+    // BackLib.HC::ICMov uses XOR for zero and small positive immediates.
+    if (bits<=UINT8_MAX || (value>=INT8_MIN && value<0)) {
+      if (value>=0) {
+        if (high) Byte(0x4D);
+        Bytes(0x33,mod);
+        if (!bits) return;
+      }
+      if (reg>=4) Byte(high?0x41:0x40);
+      Bytes(0xB0+low,bits);
+      if (value<0)
+        Bytes(high?0x4D:0x48,0x0F,0xBE,mod);
+    } else if (bits<=UINT32_MAX || (value>=INT32_MIN && value<0)) {
+      if (high) Byte(0x41);
+      Byte(0xB8+low);
+      Immediate(bits,4);
+      if (value<0)
+        Bytes(high?0x4D:0x48,0x63,mod);
+    } else {
+      Bytes(high?0x49:0x48,0xB8+low);
+      Immediate(bits,8);
+    }
+  }
+
   void LocalMove(uint8_t dst,uint8_t src)
   {
     Bytes(0x48|(src>=8?4:0)|(dst>=8?1:0),0x89,0xC0|((src&7)<<3)|(dst&7));

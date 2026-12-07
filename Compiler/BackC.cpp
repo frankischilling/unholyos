@@ -390,13 +390,16 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
   if (node.code!=IC_ASSIGN || node.locked)
     return false;
   const auto &target=code[node.left],&source=code[node.right];
-  if (!target.local_reg || !source.local_reg || node.type!=target.type ||
-      !IsInt(target.type) || !IsInt(source.type))
+  if (!target.local_reg || node.type!=target.type ||
+      !IsInt(target.type) || !IsInt(source.type) ||
+      (!source.local_reg && source.code!=IC_IMM_I64))
     return false;
 
-  // ICAssign moves between the registers. ICMov drops a self-copy.
+  // ICAssign writes the destination register directly. ICMov drops a self-copy.
   CCodeOut::CSourceLine line(out,node.line_num);
-  if (target.local_reg!=source.local_reg)
+  if (source.code==IC_IMM_I64)
+    out.LocalImmediate(target.local_reg,source.data);
+  else if (target.local_reg!=source.local_reg)
     out.LocalMove(target.local_reg,source.local_reg);
   if (used)
     out.LocalLoad(target.local_reg);

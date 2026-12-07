@@ -4226,7 +4226,10 @@ argument slots. Allocated locals retain the incoming register contents
 until assigned. The emitter supports direct register loads, assignments, compound
 assignments and prefix/postfix updates. `BackC.HC::ICAssign` copies
 integer locals directly between their allocated registers and drops a
-self-copy. The discarded assignment leaves RAX intact.
+self-copy. `BackLib.HC::ICMov` also writes integer immediates directly
+to the destination register, keeping the full value for narrow locals.
+Zero and small positive immediates use the reference XOR sequence and
+its flags. A discarded assignment leaves RAX intact.
 `OptPass3.cpp` tracks whether
 a call can see the caller's frame or change its local registers. Direct
 calls through known HolyC definitions keep the assigned local registers
