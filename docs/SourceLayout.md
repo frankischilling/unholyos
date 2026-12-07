@@ -4233,7 +4233,11 @@ calls through known HolyC definitions keep the assigned local registers
 when frame accesses stay within the typed locals. Assembly, raw stack
 access and opaque calls propagate through the clobber mask. Calls with
 observable homes synchronize them after argument evaluation and reload
-them after returning. An allocated narrow local keeps the full 64-bit
+them after returning. An AOT call to the current function resolves in
+the same module and uses that function's clobber mask. This follows the
+local `IC_CALL_EXTERN` fixup in `Compiler/OptPass789A.HC`. Unresolved
+forward calls keep the conservative mask, as do JIT calls through the
+writable `exe_addr` slot. An allocated narrow local keeps the full 64-bit
 register value, following `Compiler/OptPass3.HC` and
 `OptPass4.HC`. Its spill slot sits below the original frame so a call
 can preserve the upper bits without overwriting neighboring variables.

@@ -206,28 +206,40 @@ static void OptRegAssign(COptRegPlan &plan,const CScoredRegMember (&rank)[N],
 
 static constexpr uint16_t local_regs=0xFCC0; // REGG_LOCAL_* in KernelA.HH.
 
+static bool OptLocalCallSymbol(const CHashFun &fun)
+{
+  const auto &sym=fun.cls.sym;
+  return !(fun.cls.flags&(FF__EXTERN|FF_INTERRUPT|FF_INTERNAL)) &&
+         !fun.ext_lst && !sym.import_name &&
+         !(sym.hash.type&(HTF_IMPORT|HTF_UNRESOLVED));
+}
+
 static uint16_t OptCallFrameMask(const CIntermediateCode &node)
 {
   if (node.code==IC_CALL && node.data) {
     const auto &fun=*reinterpret_cast<const CHashFun *>(node.data);
-    const auto flags=fun.cls.flags;
-    if (!(flags&(CF_EXTERN|FF__EXTERN|FF_INTERRUPT|FF_INTERNAL)) &&
-        fun.exe_addr && fun.cls.sym.dbg_info && !fun.ext_lst &&
-        !fun.cls.sym.import_name &&
-        !(fun.cls.sym.hash.type&(HTF_IMPORT|HTF_UNRESOLVED)))
+    if (!(fun.cls.flags&CF_EXTERN) && fun.exe_addr && fun.cls.sym.dbg_info &&
+        OptLocalCallSymbol(fun))
       return fun.clobbered_reg_mask&local_regs;
   }
   return local_regs;
 }
 
 void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
-              COptRegPlan &plan,bool no_reg_var)
+              COptRegPlan &plan,bool no_reg_var,bool aot)
 {
   plan.count=plan.shadow_bytes=0;
   fun.used_reg_mask&=~local_regs;
   bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT), has_asm=false;
   bool stack_access=false;
   uint16_t call_clobbers=0;
+  bool has_self_call=false;
+  // AOT resolves the current symbol within the module. The JIT's unresolved
+  // call goes through the writable exe_addr slot.
+  const bool local_self=aot && OptLocalCallSymbol(fun);
+  auto self_call=[&](const CIntermediateCode &node) {
+    return node.code==IC_CALL && node.data==reinterpret_cast<uintptr_t>(&fun);
+  };
   for (uint32_t i=0;i<count;i++) {
     code[i].local_reg=0;
     switch (code[i].code) {
@@ -241,8 +253,12 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
         // OptPass3.HC allows register locals around the accumulator.
         break;
       case IC_CALL: case IC_CALL_INDIRECT:
-        code[i].call_frame_mask=OptCallFrameMask(code[i]);
-        call_clobbers|=code[i].call_frame_mask;
+        if (local_self && self_call(code[i]))
+          has_self_call=true;
+        else {
+          code[i].call_frame_mask=OptCallFrameMask(code[i]);
+          call_clobbers|=code[i].call_frame_mask;
+        }
         if (OptContextTransfer(code[i]))
           safe=false;
         break;
@@ -265,6 +281,11 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
   // the masks of callees through ordinary generated functions.
   fun.clobbered_reg_mask=(fun.clobbered_reg_mask&~local_regs) |
       (plan.frame_observable ? local_regs : call_clobbers);
+  // A self-call has the effects already counted in this function.
+  if (has_self_call)
+    for (uint32_t i=0;i<count;i++)
+      if (self_call(code[i]))
+        code[i].call_frame_mask=fun.clobbered_reg_mask&local_regs;
 
   if (safe) {
     // Assembly can observe explicit register locals even without a HolyC read.
