@@ -4085,6 +4085,9 @@ constant division faults remain executable. As in
 power of two uses a right shift. Arithmetic right shifts round negative
 signed values down. Signed constant folding and division by a variable
 retain truncation toward zero. Division by one keeps the numerator.
+The `IC_MOD` case masks run-time unsigned remainders by literal powers of
+two. Signed remainders use division. The mask lives on the intermediate
+operation so readers of the original divisor still see its original value.
 Immediate multiplication by a power of two uses a left shift.
 `Compiler/BackA.HC::ICShift` emits the implicit-count encoding for one-bit
 shifts. Constant branches retain

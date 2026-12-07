@@ -31,6 +31,8 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
   auto child=[&](uint32_t index) {
     return index<i && OptR9Safe(code,index,depth+1,budget);
   };
+  if (node.code==IC_AND && node.right==NO_IC)
+    return child(node.left);
   switch (node.code) {
     case IC_IMM_I64:
     case IC_RBP:
