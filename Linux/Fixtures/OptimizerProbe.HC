@@ -14,6 +14,27 @@ U64 OptimizerRemEight(U64 n) {return n%8;}
 U64 OptimizerRemWord(U64 n) {return n%0x100000000;}
 U64 OptimizerRemHigh(U64 n) {return n%0x8000000000000000;}
 I64 OptimizerRemSigned(I64 n) {return n%8;}
+U64 OptimizerChainShr(U64 n) {return (n>>32)>>32;}
+I64 OptimizerChainSar(I64 n) {return (n>>33)>>32;}
+I64 OptimizerChainShl(I64 n) {return (n<<40)<<35;}
+I64 OptimizerChainDiv(I64 n) {return (n/4)>>62;}
+I64 OptimizerChainTyped(I64 n) {return (n>>2(U64))>>1;}
+I64 OptimizerShiftTyped(I64 n) {return n>>2(U64);}
+I64 OptimizerDivTyped(I64 n) {return n/4(U64);}
+I64 OptimizerShiftVariableTyped(I64 n,U64 c) {return n>>c;}
+Bool OptimizerShiftTypedNegative(I64 n) {return (n>>2(U64))<0;}
+Bool OptimizerShiftChainedNegative(I64 n)
+{
+  if ((n>>2(U64))<0<1)
+    return TRUE;
+  return FALSE;
+}
+Bool OptimizerDivOneNegative(I64 n) {return (n/1(U64))<0;}
+I64 OptimizerShiftedRemainder(I64 n) {return (n>>2(U64))%4;}
+U64 OptimizerChainVariable(U64 n,I64 first,I64 second)
+{
+  return (n>>first)>>second;
+}
 
 Bool OptimizerHasAnd(U8 *rip)
 {
@@ -34,6 +55,8 @@ U0 OptimizerProbe()
 {
   I64 res=0,n=-17,value,values[3];
   I64 d4,d2,high,denominator=4,mask=0;
+  U64 chain_shr,chain_typed;
+  I64 chain_sar,chain_shl,chain_div;
   U64 u=0x8000000000000000;
   I8 narrow=127;
   I64 *p=values;
@@ -83,6 +106,33 @@ U0 OptimizerProbe()
     res|=2048;
   else
     "Optimizer remainder masks %d\n",mask;
+  chain_shr=OptimizerChainShr(u+17);
+  chain_sar=OptimizerChainSar(n);
+  chain_shl=OptimizerChainShl(1);
+  chain_div=OptimizerChainDiv(n);
+  chain_typed=OptimizerChainTyped(n);
+  if (chain_shr==u+17 && chain_sar==-9 && chain_shl==2048 &&
+      chain_div==-17 && chain_typed==-3 &&
+      !OptimizerChainVariable(u+17,32,32) && !((1<<40)<<35))
+    res|=4096;
+  else
+    "Optimizer shift chains %X %d %d %d %X\n",
+          chain_shr,chain_sar,chain_shl,chain_div,chain_typed;
+  if (OptimizerShiftTyped(n)==-5 && OptimizerDivTyped(n)==-5 &&
+      OptimizerShiftVariableTyped(n,2)==0x3FFFFFFFFFFFFFFB &&
+      !OptimizerShiftTypedNegative(n) && !OptimizerShiftChainedNegative(n) &&
+      OptimizerDivOneNegative(n) &&
+      OptimizerShiftedRemainder(n)==-1 &&
+      (-17>>2(U64))==0x3FFFFFFFFFFFFFFB)
+    res|=8192;
+  else {
+    "Optimizer typed ops %X %X %X\n",OptimizerShiftTyped(n),
+          OptimizerDivTyped(n),OptimizerShiftVariableTyped(n,2);
+    "Optimizer typed flags %d %d %X\n",OptimizerShiftTypedNegative(n),
+          OptimizerDivOneNegative(n),(-17>>2(U64));
+    "Optimizer typed chain and remainder %d %d\n",
+          OptimizerShiftChainedNegative(n),OptimizerShiftedRemainder(n);
+  }
   "Optimizer probe %03X\n",res;
 }
 

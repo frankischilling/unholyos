@@ -619,6 +619,7 @@ struct CIntermediateCode
   uint32_t call_target = NO_IC;
   bool cmp_link = false;
   bool cmp_f64_zero = false;
+  bool cmp_unsigned = false;
   uint8_t local_reg = 0; // Promoted IC_DEREF operand; zero uses memory.
   COptAddress address{};
   COptRhs rhs{};

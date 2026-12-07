@@ -4090,7 +4090,13 @@ two. Signed remainders use division. The mask lives on the intermediate
 operation so readers of the original divisor still see its original value.
 Immediate multiplication by a power of two uses a left shift.
 `Compiler/BackA.HC::ICShift` emits the implicit-count encoding for one-bit
-shifts. Constant branches retain
+shifts. `OptPass012.HC` adds the counts of adjacent constant shifts in the
+same direction. The emitted instruction applies the processor's count mask
+to the sum. The unary fixup uses the shifted value's type for literal
+shifts and lowered divisions. A comparison keeps the unsigned flag it
+acquired during the first pass. Fully constant expressions fold each
+shift separately.
+Constant branches retain
 evaluation order and comparison-chain links. As in
 `Compiler/OptPass012.HC::IC_MUL`, the compiler evaluates literal binary64
 products using its x87 control word. Products outside the supported

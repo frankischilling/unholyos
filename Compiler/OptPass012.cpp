@@ -328,30 +328,70 @@ static void OptStrength(CIntermediateCode &node,const CIntermediateCode *code)
     case IC_SHL:
     case IC_SHR:
       node.code=node.code==IC_SHL?IC_SHL_CONST:IC_SHR_CONST;
-      node.data=n&63;
+      node.data=n;
       break;
     case IC_MUL:
     case IC_DIV:
       if (n && !(n&(n-1))) {
         if (node.code==IC_DIV && n==1) {
-          node.code=IC_HOLYC_TYPECAST;
-          node.right=NO_IC;
+          node.type=left.type;
         } else {
           node.code=node.code==IC_MUL?IC_SHL_CONST:IC_SHR_CONST;
           node.data=__builtin_ctzll(n);
         }
       }
       break;
-    case IC_MOD:
-      if (IsUnsigned(node.type) && n && !(n&(n-1))) {
-        node.code=IC_AND;
-        // The mask belongs to this operation. Other expressions can use
-        // the original literal.
-        node.right=NO_IC;
-        node.data=n-1;
-      }
-      break;
     default: break;
+  }
+}
+
+// The reference revisits immediate shifts as unary operations after its
+// first pass. Comparison flags have already recorded unsigned operands.
+static void OptIntegerClasses(CIntermediateCode *code,uint32_t count)
+{
+  for (uint32_t i=0;i<count;i++) {
+    auto &node=code[i];
+    if (node.left>=i || !IsInt(code[node.left].type))
+      continue;
+    const auto &left=code[node.left];
+    if (node.code==IC_SHL_CONST || node.code==IC_SHR_CONST) {
+      node.type=left.type;
+      node.right=NO_IC;
+      if (left.code==node.code && left.left<node.left) {
+        node.data+=left.data;
+        node.left=left.left;
+      }
+      continue;
+    }
+    if (node.right>=i || (node.cls && node.cls->ptr_stars_cnt))
+      continue;
+    const auto &right=code[node.right];
+    if (!IsInt(right.type))
+      continue;
+    switch (node.code) {
+      case IC_DIV:
+        if (right.code==IC_IMM_I64 && right.data==1) {
+          node.code=IC_HOLYC_TYPECAST;
+          node.type=left.type;
+          node.right=NO_IC;
+          break;
+        }
+        [[fallthrough]];
+      case IC_MOD: case IC_ADD: case IC_SUB: case IC_MUL:
+      case IC_ADD_CONST: case IC_SUB_CONST:
+      case IC_AND: case IC_OR: case IC_XOR: case IC_SHL: case IC_SHR:
+        node.type=left.type>right.type?left.type:right.type;
+        if (node.code==IC_MOD && IsUnsigned(node.type) && right.code==IC_IMM_I64 &&
+            right.data && !(right.data&(right.data-1))) {
+          node.code=IC_AND;
+          // Keep the mask here so other expressions can use the divisor.
+          node.right=NO_IC;
+          node.data=right.data-1;
+        }
+        break;
+      default:
+        break;
+    }
   }
 }
 
@@ -368,7 +408,15 @@ void OptPass012(CIntermediateCode *code,uint32_t count)
   // a byte count, and statement .right fields can be forward labels.
   for (uint32_t i=0;i<count;i++) {
     auto &node=code[i];
-    if (node.left>=i || node.chain || node.cmp_link)
+    if (node.left>=i)
+      continue;
+    if (ICIsComparison(node.code) && node.right<i) {
+      auto left=node.chain?code[node.left].right:node.left;
+      if (left<i)
+        node.cmp_unsigned=IsUnsigned(code[left].type) ||
+                          IsUnsigned(code[node.right].type);
+    }
+    if (node.chain || node.cmp_link)
       continue;
     const auto &left=code[node.left];
     if (node.code==IC_BR_ZERO || node.code==IC_BR_NOT_ZERO) {
@@ -408,4 +456,5 @@ void OptPass012(CIntermediateCode *code,uint32_t count)
       default: break;
     }
   }
+  OptIntegerClasses(code,count);
 }

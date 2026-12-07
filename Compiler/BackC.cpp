@@ -794,7 +794,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op == IC_SHL_CONST || op == IC_SHR_CONST) {
-    bool uns=IsUnsigned(left) || IsUnsigned(code[node.right].type);
+    bool uns=IsUnsigned(node.type);
     uint8_t modrm=op==IC_SHL_CONST?0xE0:uns?0xE8:0xF8;
     if (node.data==1)
       out.Bytes(0x48,0xD1,modrm);
@@ -807,7 +807,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     if (ins.count) {
       out.Instruction(ins);
       if (ICIsComparison(op))
-        out.SetBool(CmpCondition(op,IsUnsigned(left) ||
+        out.SetBool(CmpCondition(op,node.cmp_unsigned || IsUnsigned(left) ||
                                   IsUnsigned(code[node.right].type)));
       return true;
     }
@@ -846,7 +846,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (!logical && (left == RT_F64 || right == RT_F64 || op == IC_POWER))
     FltBinary(out, node, left, right, stack_slots);
   else
-    IntBinary(out, op, IsUnsigned(left) || IsUnsigned(right));
+    IntBinary(out, op, node.cmp_unsigned || IsUnsigned(left) || IsUnsigned(right));
   if (node.chain)
     out.Bytes(0x5A, 0x48, 0x21, 0xD0); // POP RDX / AND RAX,RDX
   return true;
@@ -897,7 +897,8 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
     const bool relational=cmp.code>=IC_LESS;
     const bool float_order=floating && relational;
     const bool float_equality=floating && !relational && left_type!=rhs.type;
-    uint8_t condition=CmpCondition(cmp.code,IsUnsigned(left_type) || IsUnsigned(rhs.type));
+    uint8_t condition=CmpCondition(cmp.code,cmp.cmp_unsigned ||
+                                  IsUnsigned(left_type) || IsUnsigned(rhs.type));
     if (!float_order && !float_equality && right_reg) {
       out.CompareRegisters(left_reg,right_reg);
       left_reg=right_reg;
