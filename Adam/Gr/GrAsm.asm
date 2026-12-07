@@ -203,37 +203,47 @@ IsPixCovered0Cpp:
 GrUpdateTextBGRow:
 .cell:
 	LODSD
-	MOV	R10D,EAX
-	SHR	R10D,8
 	TEST	EAX,0x70000000
 	JZ	.color
 	BT	EAX,30
 	JNC	.invert
-	NOT	R10B
+	NOT	AH
 .invert:
 	BT	EAX,29
 	JNC	.blink
-	ROR	R10B,4
+	ROR	AH,4
 .blink:
 	BT	EAX,28
 	JNC	.color
 	TEST	R9B,R9B
 	JZ	.color
-	ROR	R10B,4
+	ROR	AH,4
 .color:
-	SHR	R10B,4
-	MOVZX	R10D,R10B
-	MOV	R10,[R8+R10*8]
-	MOV	R11,RDI
+	SHR	EAX,12
+	AND	EAX,15
+	MOV	R10,[R8+RAX*8]
+	MOV	[RDI],R10
+	CMP	RCX,640
+	JNE	.strided
+%assign scanline 1
 %rep 7
-	MOV	[R11],R10
-	ADD	R11,RCX
+	MOV	[RDI+scanline*640],R10
+%assign scanline scanline+1
 %endrep
-	MOV	[R11],R10
+.advance:
 	ADD	RDI,8
 	DEC	RDX
 	JNZ	.cell
 	RET
+.strided:
+	LEA	RAX,[RDI+RCX]
+	MOV	R11B,7
+.scanline:
+	MOV	[RAX],R10
+	ADD	RAX,RCX
+	DEC	R11B
+	JNZ	.scanline
+	JMP	.advance
 
 ; Draw a TextBase row, carrying the pan into the signed glyph offsets.
 GrUpdateTextFGRow:
