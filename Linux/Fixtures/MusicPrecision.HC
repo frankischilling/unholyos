@@ -1,17 +1,97 @@
+U0 (*mp_play)(U8 *notes,U8 *words),(*mp_reset)();
+F64 (*mp_beat)();
+U8 *(*mp_note_len)(U8 *st);
+
+I64 MPKernelEntry(U8 *name)
+{
+  CHash *h=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (!h)
+    throw('MPEntry');
+  return HashVal(h);
+}
+
+U0 MPBind()
+{
+  mp_play=&Play;
+  mp_reset=&MusicSettingsRst;
+  mp_beat=&Beat;
+  mp_note_len=&MusicSetNoteLen;
+  if (HashFind("__unholyos_sysv.MSize",Fs->hash_table,HTT_EXPORT_SYS_SYM)) {
+    mp_play=MPKernelEntry("Play");
+    mp_reset=MPKernelEntry("MusicSettingsRst");
+    mp_beat=MPKernelEntry("Beat");
+    mp_note_len=MPKernelEntry("MusicSetNoteLen");
+  }
+}
+
 U0 MPMod(U8 *st)
 {
-  MusicSettingsRst;
-  MusicSetNoteLen(st);
+  (*mp_reset)();
+  (*mp_note_len)(st);
   "MP %s %X\n",st,music.note_len(I64);
 }
+
+U0 MPPlayPrecision(I64 index,F64 note_len,F64 tempo,F64 stacatto)
+{
+  music.note_len=note_len;
+  music.tempo=tempo;
+  music.stacatto_factor=stacatto;
+  music.tM_correction=0;
+  (*mp_play)("AA",NULL);
+  "MP play %d %X %d\n",index,music.tM_correction(I64),music.play_note_num;
+}
+
+U0 MPBeatPrecision()
+{
+  F64 value;
+  PUSHFD
+  CLI
+  music.tM_correction=-cnts.jiffies;
+  music.last_tM(I64)=0xBFF0000002000000;
+  music.tempo(I64)=0x3FF0000002000000;
+  music.last_Beat=-1;
+  value=(*mp_beat)();
+  POPFD
+  "MP beat %X\n",value(I64);
+}
+
+U0 MPClockLock()
+{
+  I64 mask=0;
+  F64 value;
+  PUSHFD
+  CLI
+  music.tempo=0;
+  music.last_Beat=7;
+  if (mp_cnt==1)
+    LBts(&sys_semas[SEMA_TMBEAT],0);
+  value=(*mp_beat)();
+  if (value==7 && music.last_Beat==7)
+    mask|=1;
+  if (!(GetRFlags & 0x200) && !Bt(&sys_semas[SEMA_TMBEAT],0))
+    mask|=2;
+  if (mp_cnt==1)
+    LBts(&sys_semas[SEMA_TMBEAT],0);
+  (*mp_reset)();
+  if (!music.last_Beat && music.tempo==2.5)
+    mask|=4;
+  if (!(GetRFlags & 0x200) && !Bt(&sys_semas[SEMA_TMBEAT],0))
+    mask|=8;
+  POPFD
+  "MP clock %X\n",mask;
+}
+
 U0 MusicPrecision()
 {
-  F64 a=0.25,b=0.9,c=2.5;
+  F64 a=0.25,b=0.9,c=2.5,tiny;
+  I64 old_mute=music.mute(U8);
+  F64 old_correction=music.tM_correction;
+  MPBind;
   "MP initial %X %X %X\n",music.note_len(I64),music.tempo(I64),music.stacatto_factor(I64);
   music.note_len=0;
   music.tempo=0;
   music.stacatto_factor=0;
-  MusicSettingsRst;
+  (*mp_reset)();
   "MP reset %X %X %X\n",music.note_len(I64),music.tempo(I64),music.stacatto_factor(I64);
   "MP literal %X %X %X\n",a(I64),c(I64),b(I64);
   MPMod("w"); MPMod("h"); MPMod("q"); MPMod("e"); MPMod("s");
@@ -20,7 +100,21 @@ U0 MusicPrecision()
   MPMod("wt."); MPMod("ht."); MPMod("qt."); MPMod("et."); MPMod("st.");
   MPMod("w.t"); MPMod("h.t"); MPMod("q.t"); MPMod("e.t"); MPMod("s.t");
   MPMod("qtt"); MPMod("stt"); MPMod("q.."); MPMod("s..");
-  MusicSettingsRst;
+  music.mute=TRUE;
+  MPPlayPrecision(1,0.31,307.5,0.37);
+  MPPlayPrecision(2,0.29,241.0,0.15);
+  MPPlayPrecision(3,0.07,119.0,0.51);
+  MPPlayPrecision(4,0.22,495.0,0.1);
+  MPPlayPrecision(5,0.71,817.0,0.125);
+  MPPlayPrecision(6,0.16,83.0,0.21875);
+  tiny(I64)=0x3CA8000000000000;
+  MPPlayPrecision(7,3.0,1000.0,tiny);
+  MPBeatPrecision;
+  Refresh(1,TRUE);
+  MPClockLock;
+  music.tM_correction=old_correction;
+  music.mute(U8)=old_mute;
+  (*mp_reset)();
   "MP DONE\n";
 }
 MusicPrecision;

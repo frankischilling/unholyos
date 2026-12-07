@@ -10,11 +10,6 @@ static constexpr uint64_t F64(double value)
   return std::bit_cast<uint64_t>(value);
 }
 
-static uint64_t Sub(uint64_t a, uint64_t b)
-{
-  return F64AddBits(a, b ^ (uint64_t{1} << 63));
-}
-
 static int64_t ToI64(uint64_t value)
 {
   return F64ToI64(value, 0x0C00);
@@ -124,14 +119,37 @@ extern "C" uint64_t tMCpp()
                     F64FromI64(JIFFY_FREQ));
 }
 
+static uint64_t MusicClockLock()
+{
+  auto flags=GetRFlags();
+  asm volatile("cli" : : : "memory");
+  if (__atomic_load_n(&mp_cnt,__ATOMIC_ACQUIRE)>1) {
+    auto &sema=sys_semas[SEMA_TMBEAT].flags;
+    asm volatile("jmp 2f; 1: pause; 2: lock btsq $0,%0; jc 1b"
+                 : "+m"(sema) : : "cc","memory");
+  }
+  return flags;
+}
+
+static void MusicClockUnlock(uint64_t flags)
+{
+  auto &sema=sys_semas[SEMA_TMBEAT].flags;
+  asm volatile("lock btrq $0,%0; pushq %1; popfq"
+               : "+m"(sema) : "r"(flags) : "cc","memory");
+}
+
+extern "C" uint64_t MusicAdvanceBeat(uint64_t beat,uint64_t now,
+                                    uint64_t last,uint64_t tempo);
+
 extern "C" uint64_t BeatCpp()
 {
-  CMemLock lock(sys_semas[SEMA_TMBEAT].flags);
+  auto flags=MusicClockLock();
   auto cur_tM = tMCpp(), res = music.last_Beat;
   if (music.tempo)
-    res = F64AddBits(res, F64MulBits(Sub(cur_tM, music.last_tM), music.tempo));
+    res=MusicAdvanceBeat(res,cur_tM,music.last_tM,music.tempo);
   music.last_tM = cur_tM;
   music.last_Beat = res;
+  MusicClockUnlock(flags);
   return res;
 }
 
@@ -197,6 +215,11 @@ extern "C" int64_t Ona2OctaveCpp(int8_t ona)
   return ona / 12 - (ona % 12 < 3);
 }
 
+extern "C" void MusicNoteTicks(uint64_t note_len,uint64_t tempo,uint64_t stacatto,
+                               int64_t rate,uint64_t *ticks);
+extern "C" int64_t MusicNoteEnd(int64_t start,uint64_t interval);
+extern "C" uint64_t MusicAddCorrection(uint64_t correction,uint64_t interval);
+
 extern "C" void PlayCpp(const char *st, const char *words)
 {
   int64_t i = 0;
@@ -241,20 +264,19 @@ extern "C" void PlayCpp(const char *st, const char *words)
         PrintCpp("%s", 1, &arg);
       }
     }
-    auto d = F64DivBits(F64MulBits(F64FromI64(JIFFY_FREQ), music.note_len),
-                       music.tempo);
-    auto on = F64MulBits(d, music.stacatto_factor);
-    auto off = F64MulBits(d, Sub(F64(1.0), music.stacatto_factor));
+    uint64_t ticks[2];
+    MusicNoteTicks(music.note_len,music.tempo,music.stacatto_factor,JIFFY_FREQ,ticks);
+    const auto on=ticks[0],off=ticks[1];
     timeout_val = ToI64(F64AddBits(F64FromI64(timeout_val), on));
-    auto timeout_val2 = ToI64(F64AddBits(F64FromI64(timeout_val), off));
+    auto timeout_val2=MusicNoteEnd(timeout_val,off);
     if (!music.mute)
       SndCpp(ona);
     SleepUntilCpp(timeout_val);
-    music.tM_correction = F64AddBits(music.tM_correction, Sub(on, F64FromI64(ToI64(on))));
+    music.tM_correction=MusicAddCorrection(music.tM_correction,on);
     if (!music.mute && !tie)
       SndCpp(0);
     SleepUntilCpp(timeout_val2);
-    music.tM_correction = F64AddBits(music.tM_correction, Sub(off, F64FromI64(ToI64(off))));
+    music.tM_correction=MusicAddCorrection(music.tM_correction,off);
     music.play_note_num++;
   }
 }
@@ -268,9 +290,10 @@ extern "C" void MusicSettingsRstCpp()
   music.note_len = F64(1.0);
   music.meter_top = music.meter_bottom = 4;
   SndRstCpp();
-  CMemLock lock(sys_semas[SEMA_TMBEAT].flags);
+  auto flags=MusicClockLock();
   music.last_tM = tMCpp();
   music.last_Beat = 0;
+  MusicClockUnlock(flags);
 }
 
 extern "C" [[noreturn]] void CurSongTaskCpp()

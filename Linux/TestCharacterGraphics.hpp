@@ -43,6 +43,15 @@ constexpr std::string_view music_precision_output =
     "MP stt 3FBC71C71C71C71F\n"
     "MP q.. 4002000000000000\n"
     "MP s.. 3FE2000000000002\n"
+    "MP play 1 4000214D0214D022 2\n"
+    "MP play 2 3FDA065F9A065FA1 2\n"
+    "MP play 3 3FF2D2D2D2D2D2D3 2\n"
+    "MP play 4 3FEC71C71C71C71D 2\n"
+    "MP play 5 3FFBCF1E64E55DB3 2\n"
+    "MP play 6 3FFDAFCEA68DE12C 2\n"
+    "MP play 7 4000000000000000 2\n"
+    "MP beat 3E50000001000000\n"
+    "MP clock F\n"
     "MP DONE\n";
 
 constexpr std::string_view math_helpers_output =
