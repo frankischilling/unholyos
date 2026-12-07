@@ -4481,7 +4481,8 @@ used, the full value moves to RAX.
 `BackA.HC::ICMulEqu` loads the multiplicand into RBX and multiplies
 it by the incoming RAX. `ICDivEqu` and `ICShiftEqu` move the right
 operand from RAX to RCX before reading the destination. The compiler
-uses these sequences for RIP-relative integer destinations with `GetRAX`.
+uses these sequences for RIP-relative integer destinations with `GetRAX`
+and for compound assignments to fixed RBP-relative integer destinations.
 A discarded remainder assignment leaves the quotient in RAX and
 stores the remainder from RDX. A consumed remainder returns RDX's value.
 
