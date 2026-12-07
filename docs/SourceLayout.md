@@ -1991,6 +1991,16 @@ plots `x*0.5` in a 400×240 terminal and checks all 307,200 indexed canvas
 bytes against a stock DVD capture. It checks the visible axes and line,
 then presses Escape and verifies that the canvas is cleared.
 
+The distribution includes Terry A. Davis's unchanged `Demo/Graphics/Life.HC`
+(pinned blob `b3c57ae990c61a73d5e355f79237c9c40b6dc78a`).
+`Compiler/PrsStmt.cpp` accepts the comma in `I64 cur_dc,;` as
+`Compiler/PrsStmt.HC::PrsGlblVarLst` does. `make test-life-demo` runs the
+source directly. `make test-life-aot` compiles it with `Cmp`, loads the
+result, and runs the same interaction. Both tests draw with the mouse,
+observe the cells evolve, and verify that Escape restores the terminal.
+The stock DVD comparison uses `ExeFile`. Stock `Cmp` requires explicit
+declarations such as `CDC` in its input.
+
 The DVD includes Terry A. Davis's original `Demo/Graphics/PoleZeros.HC`
 (pinned blob `7082eff22197bb697c0c7ad893420741b1e5390f`).
 `make test-pole-zeros` checks the indexed canvas against stock DVD captures

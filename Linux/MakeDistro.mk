@@ -1,3 +1,19 @@
+GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC Demo/Graphics/Doodle.HC \
+	Demo/Graphics/Symmetry.HC Demo/Graphics/CommonAncestor.HC Demo/Graphics/Shading.HC Demo/Graphics/ScrnCapture.HC Demo/Graphics/BSpline.HC \
+	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC Demo/Graphics/WinZBuf.HC Demo/Graphics/PanText.HC Demo/Graphics/Palette.HC Demo/Graphics/Grid.HC Demo/Graphics/Lines.HC Demo/Graphics/Transform.HC $(addprefix Demo/Lectures/,GraphicsCPULoad.HC MiniGrLib.HC ScrnMemory.HC) $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
+GRAPHICS_DEMOS += Demo/Graphics/Shadow.HC Demo/Graphics/CharAnimation.HC Demo/Graphics/FontEd.HC
+GRAPHICS_DEMOS += Demo/Graphics/SpritePlot.HC Demo/Graphics/SpritePlot3D.HC Demo/Graphics/Speedline.HC Demo/Graphics/NetOfDots.HC
+GRAPHICS_DEMOS += Demo/Graphics/SpriteRaw.HC
+GRAPHICS_DEMOS += Demo/Graphics/LowPassFilter.HC Demo/Graphics/Bounce.HC Demo/Graphics/ScrollBars.HC
+GRAPHICS_DEMOS += Demo/Graphics/Pick.HC Demo/Graphics/Pick3D.HC Demo/Graphics/LightTable.HC
+GRAPHICS_DEMOS += Demo/Graphics/RotateTank.HC
+GRAPHICS_DEMOS += Demo/Graphics/WallPaperFish.HC
+GRAPHICS_DEMOS += Demo/Graphics/WallPaperCtrl.HC
+GRAPHICS_DEMOS += Demo/Graphics/Slider.HC
+GRAPHICS_DEMOS += Demo/Graphics/Cartesian.HC
+GRAPHICS_DEMOS += Demo/Graphics/PoleZeros.HC
+GRAPHICS_DEMOS += Demo/Graphics/Life.HC
+
 DISTRO_MEDIA := $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) $(SPRITE_ED_HELP) $(PERSONAL_DOCS) \
 	$(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(AC_WORDS) $(AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE) $(MULTIPROC_DEMO) $(ODE_TEMPLATE) $(DISK_DEMOS) Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/DemoPoemBwd.DD
 DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) $(DISTRO_STANDBY_ARGS) $(AC_DICT_ARGS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) $(SPRITE_ED_HELP_ARGS) $(PERSONAL_DOC_ARGS) --dir Home \

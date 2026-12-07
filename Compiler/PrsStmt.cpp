@@ -1333,11 +1333,11 @@ static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type)
         return false;
       if (!PrsGlobal(state, parsed, visibility, aot, decl))
         return false;
-      if (cc.token == ';') {
-        Lex(state);
-        return true;
-      }
+      // PrsGlblVarLst in TempleOS allows a comma before the final semicolon.
+      if (cc.token == ',' && Lex(state) != ';')
+        continue;
       Lex(state);
+      return true;
     }
   }
   if (visibility || flags)

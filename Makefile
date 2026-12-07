@@ -468,20 +468,6 @@ CMP_PROBES := $(addprefix Linux/Fixtures/,CmpProbeRunner.HC CmpProbe.PRJ CmpProb
 	AsmListingProbe.HC AsmListingScope.HC SchedulerProbe.HC JobProbe.HC SoundProbe.HC SoundRecord.HC AUProbe.HC MusicProbe.HC \
 	KeyboardProbe.HC MsgLoop.HC MouseProbe.HC MouseOverlapProbe.HC WinDerivedPassProbe.HC WinInputCycleProbe.HC PaletteProbe.HC DCProbe.HC BitmapDiffProbe.HC CaptureProbe.HC RasterProbe.HC Blot3Probe.HC DepthSpansProbe.HC MatrixProbe.HC PenProbe.HC ArrowProbe.HC ArcProbe.HC SplineProbe.HC TaskSettingsProbe.HC WinScrollProbe.HC ScrollControlsProbe.HC DocRefreshProbe.HC ViewAnglesProbe.HC MenuProbe.HC MenuProbe.DD Lines.HC \
 	ScreenProbe.HC FontTextProbe.HC PromptProbe.HC DateOffsetProbe.HC CursorProbe.HC CursorExcept.HC Grid.HC FunctionPtrProbe.HC VariadicProbe.HC VariadicPtrProbe.HC DocFrame.HC DocButton.HC DocCallback.HC TryProbe.HC Exceptions.HC DirectoryProbe.HC DirContextProbe.HC FileStreamProbe.HC FileCopyProbe.HC FileOperationsProbe.HC DocBinLinkProbe.HC SpriteProbe.HC MemberMetaProbe.HC LastClassProbe.HC)
-GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC Demo/Graphics/Doodle.HC \
-	Demo/Graphics/Symmetry.HC Demo/Graphics/CommonAncestor.HC Demo/Graphics/Shading.HC Demo/Graphics/ScrnCapture.HC Demo/Graphics/BSpline.HC \
-	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC Demo/Graphics/WinZBuf.HC Demo/Graphics/PanText.HC Demo/Graphics/Palette.HC Demo/Graphics/Grid.HC Demo/Graphics/Lines.HC Demo/Graphics/Transform.HC $(addprefix Demo/Lectures/,GraphicsCPULoad.HC MiniGrLib.HC ScrnMemory.HC) $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
-GRAPHICS_DEMOS += Demo/Graphics/Shadow.HC Demo/Graphics/CharAnimation.HC Demo/Graphics/FontEd.HC
-GRAPHICS_DEMOS += Demo/Graphics/SpritePlot.HC Demo/Graphics/SpritePlot3D.HC Demo/Graphics/Speedline.HC Demo/Graphics/NetOfDots.HC
-GRAPHICS_DEMOS += Demo/Graphics/SpriteRaw.HC
-GRAPHICS_DEMOS += Demo/Graphics/LowPassFilter.HC Demo/Graphics/Bounce.HC Demo/Graphics/ScrollBars.HC
-GRAPHICS_DEMOS += Demo/Graphics/Pick.HC Demo/Graphics/Pick3D.HC Demo/Graphics/LightTable.HC
-GRAPHICS_DEMOS += Demo/Graphics/RotateTank.HC
-GRAPHICS_DEMOS += Demo/Graphics/WallPaperFish.HC
-GRAPHICS_DEMOS += Demo/Graphics/WallPaperCtrl.HC
-GRAPHICS_DEMOS += Demo/Graphics/Slider.HC
-GRAPHICS_DEMOS += Demo/Graphics/Cartesian.HC
-GRAPHICS_DEMOS += Demo/Graphics/PoleZeros.HC
 DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
 DISK_DEMOS += Demo/Dsk/BlkDevRep.HC Demo/Dsk/UnusedSpaceRep.HC
 GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC Demo/Games/MassSpring.HC

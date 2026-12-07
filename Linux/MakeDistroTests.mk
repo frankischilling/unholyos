@@ -8,6 +8,7 @@ DISTRO_APP_TESTS += test-pick-demo test-pick-3d test-light-table test-low-pass-f
 DISTRO_APP_TESTS += test-net-of-dots test-budget test-psalmody test-window-grab test-ring3-demo test-stack-grow-demo
 DISTRO_APP_TESTS += test-wallpaper-fish test-wallpaper-ctrl test-slider-demo test-drive-reports
 DISTRO_APP_TESTS += test-cartesian test-doc-list test-doldoc-help test-click-callback test-doc-display
+DISTRO_APP_TESTS += test-life-demo test-life-aot
 .PHONY: $(DISTRO_APP_TESTS)
 $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*
