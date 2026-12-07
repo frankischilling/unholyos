@@ -91,6 +91,10 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       if (!width)
         return {};
       break;
+    case CMemOp::StoreImm:
+      if (!IsInt(type) || group)
+        return {};
+      break;
     case CMemOp::Push:
       if (!wide)
         return {};
@@ -135,7 +139,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     return {};
 
   CCodeBytes code{};
-  if (width==2 && (op==CMemOp::Store || op==CMemOp::IncDec ||
+  if (width==2 && (op==CMemOp::Store || op==CMemOp::StoreImm || op==CMemOp::IncDec ||
                    op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull))
     ICU8(code,0x66);
   if (modr.rex)
@@ -164,6 +168,9 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       break;
     case CMemOp::Store:
       ICU8(code,width==1?0x88:0x89);
+      break;
+    case CMemOp::StoreImm:
+      ICU8(code,width==1?0xC6:0xC7);
       break;
     case CMemOp::Update:
       ICU8(code,update_opcode);

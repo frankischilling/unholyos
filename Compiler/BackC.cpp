@@ -398,11 +398,42 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
   // ICAssign writes the destination register directly. ICMov drops a self-copy.
   CCodeOut::CSourceLine line(out,node.line_num);
   if (source.code==IC_IMM_I64)
-    out.LocalImmediate(target.local_reg,source.data);
+    out.MoveImmediate(target.local_reg,source.data);
   else if (target.local_reg!=source.local_reg)
     out.LocalMove(target.local_reg,source.local_reg);
   if (used)
     out.LocalLoad(target.local_reg);
+  return true;
+}
+
+static bool EmitFrameImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
+                                     const CIntermediateCode &node,bool used)
+{
+  if (node.code!=IC_ASSIGN || node.locked)
+    return false;
+  const auto &target=code[node.left],&source=code[node.right];
+  if (target.local_reg || node.type!=target.type || !IsInt(target.type) ||
+      source.code!=IC_IMM_I64 || !IsInt(source.type))
+    return false;
+  COptAddress address=target.address;
+  if (!address.valid)
+    OptAddress(code,target.left,address);
+  if (!FrameAddress(address))
+    return false;
+
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto width=TypeSize(target.type);
+  const auto value=int64_t(source.data);
+  // ICMov uses a sign-extended imm32 for qwords or stages the literal in RBX.
+  if (width<8 || (INT32_MIN<=value && value<=INT32_MAX)) {
+    out.Memory(CMemOp::StoreImm,target.type,5,16,0,address.disp);
+    out.Immediate(source.data,width==8?4:width);
+  } else {
+    out.MoveImmediate(3,source.data);
+    out.Memory(CMemOp::Store,target.type,5,16,0,address.disp,3);
+  }
+  if (used)
+    out.Memory(CMemOp::Load,target.type,5,16,0,address.disp);
   return true;
 }
 
@@ -916,6 +947,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   if (op == IC_ASSIGN || ICIsCompoundAssign(op)) {
     if (EmitLocalRegAssign(out,code,node,true) ||
+        EmitFrameImmediateAssign(out,code,node,true) ||
         EmitRaxAssign(out,code,node,true) ||
         EmitLocalAddSubConst(out,code,node,true,depth,stack_slots))
       return !out.failed;
@@ -1542,6 +1574,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
           break;
         }
         if (EmitLocalRegAssign(out,code,expression,false) ||
+            EmitFrameImmediateAssign(out,code,expression,false) ||
             EmitRaxAssign(out,code,expression,false) ||
             EmitLocalAddSubConst(out,code,expression,false,1,stack_slots)) {
           if (out.failed)
