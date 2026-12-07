@@ -205,15 +205,15 @@ static void OptRegAssign(COptRegPlan &plan,const CScoredRegMember (&rank)[N],
 }
 
 static constexpr uint16_t local_regs=0xFCC0; // REGG_LOCAL_* in KernelA.HH.
-static constexpr uint16_t preserved_call_regs=0xF000; // R12..R15
 
 static uint16_t OptCallFrameMask(const CIntermediateCode &node)
 {
   if (node.code==IC_CALL && node.data) {
     const auto &fun=*reinterpret_cast<const CHashFun *>(node.data);
     const auto flags=fun.cls.flags;
-    if (!(flags&(CF_EXTERN|FF__EXTERN|FF_INTERRUPT)) &&
-        fun.exe_addr && fun.cls.sym.dbg_info && !fun.cls.sym.import_name &&
+    if (!(flags&(CF_EXTERN|FF__EXTERN|FF_INTERRUPT|FF_INTERNAL)) &&
+        fun.exe_addr && fun.cls.sym.dbg_info && !fun.ext_lst &&
+        !fun.cls.sym.import_name &&
         !(fun.cls.sym.hash.type&(HTF_IMPORT|HTF_UNRESOLVED)))
       return fun.clobbered_reg_mask&local_regs;
   }
@@ -260,12 +260,11 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
 
   const bool frame_exposed=safe && !has_asm && OptFrameExposed(code,count,fun);
   plan.frame_observable=!safe || has_asm || stack_access || frame_exposed;
-  // Ordinary generated code saves its assigned local registers at entry.
-  // Assembly, raw stack access and opaque callees can make the caller's
-  // homes observable. Keep their registers in the conservative mask.
+  // OptPass789A.HC saves all assigned local registers at entry. Keep the
+  // conservative mask for assembly and raw frame access, and propagate
+  // the masks of callees through ordinary generated functions.
   fun.clobbered_reg_mask=(fun.clobbered_reg_mask&~local_regs) |
-      (plan.frame_observable ? local_regs :
-       ((local_regs&~preserved_call_regs)|call_clobbers));
+      (plan.frame_observable ? local_regs : call_clobbers);
 
   if (safe) {
     // Assembly can observe explicit register locals even without a HolyC read.

@@ -351,20 +351,20 @@ void CallFrameProbe()
                          reinterpret_cast<uintptr_t>(&leaf.fun));
   caller.Run();
   Check(!caller.plan.frame_observable &&
-        !(caller.code[direct].call_frame_mask&0xF000) &&
-        !(caller.fun.clobbered_reg_mask&0xF000),
-        "direct generated call preserves R12 through R15");
+        !(caller.code[direct].call_frame_mask&0xFCC0) &&
+        !(caller.fun.clobbered_reg_mask&0xFCC0),
+        "direct generated call preserves all local registers");
   caller.Add(IC_CALL_INDIRECT,RT_I64,NO_IC,0,
              reinterpret_cast<uintptr_t>(&leaf.fun));
   caller.Run();
-  Check((caller.fun.clobbered_reg_mask&0xF000)==0xF000,
+  Check((caller.fun.clobbered_reg_mask&0xFCC0)==0xFCC0,
         "indirect call makes a generated callee opaque");
 
   leaf.Add(IC_GET_RBP,RT_I64);
   leaf.Run();
   Check(leaf.plan.frame_observable,"raw frame access exposes register homes");
   caller.Run();
-  Check((caller.code[direct].call_frame_mask&0xF000)==0xF000,
+  Check((caller.code[direct].call_frame_mask&0xFCC0)==0xFCC0,
         "direct call synchronizes homes for a frame observer");
 }
 }
