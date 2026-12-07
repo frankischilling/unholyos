@@ -111,6 +111,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     HashSrcSymPtr,
     BlkPoolPtr,
     MemBlkPtr,
+    SoundEffectFramePtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -193,6 +194,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CHashSrcSym", table) + 1,
       FindType("CBlkPool", table) + 1,
       FindType("CMemBlk", table) + 1,
+      FindType("CSoundEffectFrame", table) + 1,
   };
   auto *task = CurrentTask();
   enum CDefaultKind : uint8_t { Numeric, String, LastClass, Symbol };
@@ -1765,6 +1767,9 @@ bool CmpRuntimeHeaders(CHashTable *table)
         {"time_shift", F64, true}}},
       {"Play", U0, FF_RET1, {{"st", U8Ptr}, {"words", U8Ptr, true}}},
       {"MusicSettingsRst", U0, FF_RET1, {}},
+      {"CurSongTask", U0, FF_RET1, {}},
+      {"SoundEffectEndTaskCB", U0, FF_RET1, {}},
+      {"SoundEffectTask", U0, FF_RET1, {{"ns", SoundEffectFramePtr}}},
       {"Noise", TaskPtr, FF_RET1,
        {{"mS", I64}, {"min_ona", F64}, {"max_ona", F64}}},
       {"Sweep", TaskPtr, FF_RET1, {{"mS", I64}, {"ona1", F64}, {"ona2", F64}}},

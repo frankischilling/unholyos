@@ -17,10 +17,9 @@ U0 MPBind()
   mp_beat=&Beat;
   mp_note_len=&MusicSetNoteLen;
   if (HashFind("__unholyos_sysv.MSize",Fs->hash_table,HTT_EXPORT_SYS_SYM)) {
-    mp_play=MPKernelEntry("Play");
-    mp_reset=MPKernelEntry("MusicSettingsRst");
-    mp_beat=MPKernelEntry("Beat");
-    mp_note_len=MPKernelEntry("MusicSetNoteLen");
+    if (mp_play!=MPKernelEntry("Play") || mp_reset!=MPKernelEntry("MusicSettingsRst") ||
+        mp_beat!=MPKernelEntry("Beat") || mp_note_len!=MPKernelEntry("MusicSetNoteLen"))
+      throw('MPEntry');
   }
 }
 
@@ -87,8 +86,9 @@ U0 MPMusicTime()
   F64 a,b,c,old_correction=music.tM_correction;
   I64 old_jiffies;
   time_fn=&tM;
-  if (HashFind("__unholyos_sysv.MSize",Fs->hash_table,HTT_EXPORT_SYS_SYM))
-    time_fn=MPKernelEntry("tM");
+  if (HashFind("__unholyos_sysv.MSize",Fs->hash_table,HTT_EXPORT_SYS_SYM) &&
+      time_fn!=MPKernelEntry("tM"))
+    throw('MPEntry');
   PUSHFD
   CLI
   old_jiffies=cnts.jiffies;

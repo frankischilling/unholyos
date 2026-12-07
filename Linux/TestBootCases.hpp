@@ -962,8 +962,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     const auto symbols = ReadBootSymbols(vm);
     const auto compiler = VerifyCompiler(vm, dir, output, media, phase, symbols);
     if (!startup)
-      VerifyFixedArea(vm, media, dir, heap, registers, output, desktop, compiler,
-                      symbols.exports.at("sys_semas"));
+      VerifyFixedArea(vm, media, dir, heap, registers, output, desktop, compiler,symbols);
     VerifyUncachedAlias(vm, output);
     VerifyKernelGlobals(vm, output);
     VerifyInterrupts(vm, output, registers, startup, desktop);
@@ -1537,14 +1536,19 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"invalid-ode-factor", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
       {"failed-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
       {"malformed-graphics-math", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
-      {"malformed-sound-source", CBootPhase::AdamSourceFailed, "ASnd.HC"}};
+      {"boot-without-sound-source", CBootPhase::Desktop, "ASnd.HC"}};
   char path[] = "/tmp/unholyos-compiler-failures-XXXXXX";
   Check(mkdtemp(path), "Cannot create compiler failure-test directory");
   const fs::path dir = path;
   try {
     for (const auto &test : cases) {
       auto image = original;
-      if (test.phase == CBootPhase::AdamSourceFailed) {
+      if (test.phase==CBootPhase::Desktop) {
+        const auto entry=FindRedSeaEntry(original,adam_dir,test.adam_source);
+        constexpr std::string_view name="SoundReference.HC";
+        std::fill(image.begin()+entry+2,image.begin()+entry+40,0);
+        std::copy(name.begin(),name.end(),image.begin()+entry+2);
+      } else if (test.phase == CBootPhase::AdamSourceFailed) {
         if (std::string_view(test.name) == "missing-adam-source") {
           constexpr std::string_view name = "Unavailable.HC";
           std::fill(image.begin() + taskrep_entry + 2,
@@ -1575,16 +1579,6 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
                 "No room after the graphics initializer in its disk extent");
           std::copy(failure.begin(), failure.end(), pos);
           WriteLE(image, entry + 48, new_size, 8);
-        } else if (test.adam_source == "ASnd.HC") {
-          const auto entry=FindRedSeaEntry(original,adam_dir,"ASnd.HC");
-          const auto begin=image.begin()+ReadLE(original,entry+40,8)*512;
-          const auto end=begin+ReadLE(original,entry+48,8);
-          constexpr std::string_view last_function="public CTask *Sweep(";
-          constexpr std::string_view malformed="U0 AdamBad( {";
-          const auto pos=std::search(begin,end,last_function.begin(),last_function.end());
-          Check(pos!=end,"Missing final sound function");
-          std::copy(malformed.begin(),malformed.end(),pos);
-          pos[malformed.size()]=0;
         } else {
           // Preserve the extent and the earlier successful source files.
           constexpr std::string_view malformed = "U0 AdamBad( {";

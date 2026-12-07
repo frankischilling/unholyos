@@ -920,7 +920,7 @@ static bool CmpSndWaveCtrlData(CHashTable *table)
 
 static bool CmpSoundEffectFrameData(CHashTable *table)
 {
-  auto *cls=CmpKernelClass(table,"CSoundEffectFrame",sizeof(CSoundEffectFrame));
+  auto *cls=CmpKernelClass(table,"CSoundEffectFrame",sizeof(CSoundEffectFrame),false);
   if (!cls)
     return false;
   auto *heap=CurrentTask()->data_heap;
@@ -940,6 +940,55 @@ static bool CmpSoundEffectFrameData(CHashTable *table)
       Free(name);
       return false;
     }
+  }
+  return true;
+}
+
+bool CmpSoundSourceLinks(CHashTable *table)
+{
+  enum {Sound,Wave,Music,Clock};
+  const char *index[]{"Snd","Snd/Math;Math","Snd/Music","Snd/Music;Time/Seconds"};
+  // These links open Terry A. Davis's original declarations and help comments.
+  const struct {
+    const char *name;
+    uint16_t line;
+    uint8_t section;
+    bool is_public;
+    uint32_t type=HTT_FUN;
+  } symbols[]{
+    {"SndTaskEndCB",2,Sound,true},
+    {"Saw",9,Wave,true}, {"FullSaw",20,Wave,true},
+    {"Caw",31,Wave,true}, {"FullCaw",42,Wave,true},
+    {"Tri",53,Wave,true}, {"FullTri",65,Wave,true},
+    {"CMusicGlbls",88,Music,true,HTT_CLASS},
+    {"music",104,Music,true,HTT_GLBL_VAR},
+    {"tM",107,Clock,true}, {"Beat",112,Clock,true},
+    {"MusicSetOctave",132,Music,false}, {"MusicSetMeter",143,Music,false},
+    {"MusicSetNoteLen",163,Music,false}, {"Note2Ona",183,Music,true},
+    {"Ona2Note",191,Music,true}, {"Ona2Octave",196,Music,true},
+    {"Play",205,Music,true}, {"MusicSettingsRst",300,Music,false},
+    {"CurSongTask",323,Music,false},
+    {"SE_NOISE",332,Sound,false,HTT_DEFINE_STR},
+    {"SE_SWEEP",333,Sound,false,HTT_DEFINE_STR},
+    {"CSoundEffectFrame",335,Sound,false,HTT_CLASS},
+    {"SoundEffectEndTaskCB",342,Sound,false}, {"SoundEffectTask",349,Sound,false},
+    {"Noise",381,Sound,true}, {"Sweep",396,Sound,true},
+  };
+  auto *heap=CurrentTask()->data_heap;
+  for (const auto &entry:symbols) {
+    auto *sym=reinterpret_cast<CHashSrcSym *>(
+        HashSingleTableFind(entry.name,table,entry.type));
+    if (!sym)
+      return false;
+    char link[40];
+    const uint64_t line=entry.line;
+    StrPrintJoin(link,"FL:::/Adam/ASnd.HC,%d",1,&line);
+    sym->src_link=StrNew(link,heap);
+    sym->idx=StrNew(index[entry.section],heap);
+    if (!sym->src_link || !sym->idx)
+      return false;
+    if (!entry.is_public)
+      sym->hash.type&=~HTF_PUBLIC;
   }
   return true;
 }

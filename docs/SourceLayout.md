@@ -3626,13 +3626,13 @@ the reference's two `U8 *` fixed arguments, variadic caller cleanup, and
 `Adam/ASnd.cpp` follows the note conversion, timing, notation parsing,
 and playback routines in `Adam/ASnd.HC`. `Adam/ASnd.hpp` retains the
 packed `CMusicGlbls` layout, including its seven-entry note map.
-Adam compiles Terry A. Davis's original `ASnd.HC` after `GrEnd.HC`.
-The bootstrap compiler binds its `music` declaration to the native
-record before generating any function that uses it. The guest compiler,
-native speaker and desktop, and AOT imports use this one record. Startup
-resets it after the window manager starts. `Play` uses the existing
-speaker and scheduler routines and calls `Kernel/StrA.HC::LstSub` through
-a HolyC adapter for lyrics.
+Native Adam startup uses the translated sound entries and resets music
+after loading the graphics sources. The compiler registers the HolyC
+signatures, defaults, and packed records, including one shared `music`
+record for native callers and guest code. Its help links open Terry A.
+Davis's original `ASnd.HC`, which also remains available to the separate
+original startup image. `Play` uses the speaker and scheduler routines
+and calls `Kernel/StrA.HC::LstSub` through a HolyC adapter for lyrics.
 
 `MusicSetNoteLen` retains the pinned HolyC literal's binary64 value for
 `0.25`, `0x3FD0000000000001`. C++ parses the same decimal spelling as
@@ -3648,8 +3648,8 @@ The x87 code in `Adam/ASnd.asm` preserves the reference's binary64 stores
 for the accumulated beat, tempo numerator, note duration, and two note
 intervals. It keeps the final deadline and fractional correction
 arithmetic at x87 precision through their result stores. The
-precision probe calls the native exports directly on UnholyOS and uses
-the original routines on the stock DVD.
+precision probe resolves the ordinary HolyC functions. On UnholyOS it
+checks that their addresses match the native exports.
 The `tM` sum of jiffies and correction remains on the x87 stack through
 the division by `JIFFY_FREQ`. The HolyC and C++ entries share the same
 assembly body. Both take no arguments and return the binary64 bits in
@@ -3815,8 +3815,8 @@ pinned `Misc/Bible.TXT` as `Misc/Bible.TXT.Z`.
 
 ## Speaker sound effects
 
-`Noise` and `Sweep` compile from `Adam/ASnd.HC` and use the checked
-C++ entry points for task creation. Both start a child
+`Noise` and `Sweep` use the translated task creation routines from
+`Adam/ASnd.cpp`. Both start a child
 task named `Noise`, keep their input in the packed 14-byte
 `CSoundEffectFrame`, and install the reference task-end callback
 after adding the frame. Playback makes the reference `Sleep(t)`
