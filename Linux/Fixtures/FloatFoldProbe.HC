@@ -21,6 +21,15 @@ Bool FoldCompare(F64 x)
   return FALSE;
 }
 
+// Psalmody compares a stored triplet length with a folded constant.
+Bool FoldTriplet(F64 duration)
+{
+  if (duration<=2*.25/3) return TRUE;
+  return FALSE;
+}
+
+F64 FoldNoteLength(F64 duration) {return 2.0*duration/3.0;}
+
 I64 fold_calls=0;
 F64 FoldCount(F64 x)
 {
@@ -57,7 +66,7 @@ U0 FloatFoldRun()
       FoldMulLeft(x)(U64),FoldMulPair(x)(U64);
   x=0x3FEFFFFFFFFFFFFF(F64);
   "FP fold convert %d %d\n",FoldImplicit(x),FoldExplicit(x);
-  "FP fold branch %d\n",FoldCompare(x);
+  "FP fold branch %d %d\n",FoldCompare(x),FoldTriplet(FoldNoteLength(0.25));
   x=(FoldCount(x)+1.0)-1.0;
   "FP fold call %d %X DONE\n",fold_calls,x(U64);
 }

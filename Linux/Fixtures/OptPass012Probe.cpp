@@ -189,8 +189,8 @@ void FloatProbe()
   Check(p.code[rounded_sqr].code==IC_SQR && p.code[absnan].code==IC_ABS,
         "floating intrinsics retain rounding and exceptional cases");
   p.FloatValue(rounded,0x1.0000008p0,"literal addition uses the compiler x87 precision");
-  Check(p.code[inexact].code==IC_DIV && p.code[divzero].code==IC_DIV &&
-        p.code[fractional].code==IC_TO_I64 &&
+  p.Value(inexact,0x3FD5555555555555,"literal division rounds at compile time");
+  Check(p.code[divzero].code==IC_DIV && p.code[fractional].code==IC_TO_I64 &&
         p.code[nan].code==IC_LESS,"rounding and exceptional cases stay executable");
 }
 

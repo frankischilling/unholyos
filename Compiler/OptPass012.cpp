@@ -2,6 +2,7 @@
 
 extern "C" uint64_t F64MulBits(uint64_t a,uint64_t b);
 extern "C" uint64_t F64AddBits(uint64_t a,uint64_t b);
+extern "C" uint64_t F64DivBits(uint64_t a,uint64_t b);
 
 // The parser already establishes the typed expression links (pass zero in
 // the reference). Passes one and two simplify the indexed operand trees.
@@ -178,14 +179,14 @@ static bool OptToI64(const CIntermediateCode &node,uint64_t &bits)
   return true;
 }
 
-static bool OptF64AddSub(CICode op,uint64_t a,uint64_t b,uint64_t &bits)
+static bool OptF64Rounded(CICode op,uint64_t a,uint64_t b,uint64_t &bits)
 {
   uint16_t control;
   asm volatile("fnstcw %0" : "=m"(control));
-  // FADD/FSUB and the binary64 store may round, overflow or underflow.
+  // Arithmetic and the binary64 store may round, overflow or underflow.
   if ((control&0x38)!=0x38)
     return false;
-  bits=F64AddBits(a,op==IC_SUB?b^F64_SIGN:b);
+  bits=op==IC_DIV?F64DivBits(a,b):F64AddBits(a,op==IC_SUB?b^F64_SIGN:b);
   return true;
 }
 
@@ -217,11 +218,12 @@ static bool OptF64Binary(const CIntermediateCode &node,uint64_t a,uint64_t b,
       y.sig>>=1;
       y.exp++;
     }
-    if (x.sig%y.sig) return false;
-    return OptF64Pack(x.sig/y.sig,x.exp-y.exp,x.neg!=y.neg,res,24);
+    if (!(x.sig%y.sig) && OptF64Pack(x.sig/y.sig,x.exp-y.exp,x.neg!=y.neg,res,24))
+      return true;
+    return OptF64Rounded(op,a,b,res);
   }
   if (op==IC_ADD || op==IC_SUB)
-    return OptF64AddSub(op,a,b,res);
+    return OptF64Rounded(op,a,b,res);
   if (op==IC_MOD && y.sig) {
     if (!x.sig) { res=a; return true; }
     int exp=x.exp<y.exp?x.exp:y.exp;
@@ -380,7 +382,7 @@ static void OptF64Chain(CIntermediateCode *code,uint32_t i)
       return;
   } else {
     const bool subtract=(outer.op==IC_SUB_CONST)!=(inner.op==IC_SUB_CONST);
-    if (!OptF64AddSub(subtract?IC_SUB:IC_ADD,inner.bits,outer.bits,bits))
+    if (!OptF64Rounded(subtract?IC_SUB:IC_ADD,inner.bits,outer.bits,bits))
       return;
     if (!bits && inner.op!=IC_F64_SUBR_CONST)
       inner.op=IC_F64_IDENTITY;

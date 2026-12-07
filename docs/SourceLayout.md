@@ -4168,11 +4168,12 @@ evaluation order and comparison-chain links. As in
 `Compiler/OptPass012.HC::IC_MUL`, the compiler evaluates literal binary64
 products using its x87 control word. Products outside the supported
 normal range and those that could raise an unmasked precision exception
-remain executable. Binary64 literal addition and subtraction also use the
-compiler task's x87 control word, including the zero sign on cancellation.
-The supported cases use finite normal operands or zero and masked
-overflow, underflow, and precision exceptions. The division and remainder
-folds require an exact result at single precision.
+remain executable. Binary64 literal addition, subtraction, and division
+also use the compiler task's x87 control word, including the zero sign on
+cancellation. The rounded folds use finite normal operands or zero and
+masked overflow, underflow, and precision exceptions. Division by zero
+remains executable. The remainder fold requires an exact result at single
+precision.
 
 For floating expressions with a binary64 value operand, the second pass
 combines adjacent literals according to `IC_ADD`, `IC_SUB`, and `IC_MUL`
