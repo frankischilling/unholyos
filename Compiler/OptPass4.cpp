@@ -19,8 +19,7 @@ static bool OptAddrDisp(int64_t &disp,int64_t delta)
   return true;
 }
 
-static bool OptAddress(const CIntermediateCode *code,uint32_t root,
-                       COptAddress &addr)
+bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr)
 {
   uint32_t base=root,index=NO_IC;
   uint8_t shift=0;

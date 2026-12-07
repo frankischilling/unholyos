@@ -4463,6 +4463,14 @@ with POPFQ. `Push` places the new word above any live expression
 spills that share the native stack. `StackOperandProbe.HC` checks
 the stack values, flags, and RAX in source and compiled modules.
 
+`OptPass4.HC::OptPass4` folds fixed assignment destinations into
+RIP-relative operands. `BackC.HC::ICAssign` can then store a value
+already in RAX. The emitter uses this form for `GetRAX` assigned to
+global or static storage, including fixed array offsets. A discarded
+narrow assignment leaves the full RAX value intact. A consumed
+assignment loads the stored value at its declared width. Assigning
+to F64 converts the incoming integer before the store.
+
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,
 unary instructions and min/max selection; `BackFA.cpp` and `BackFB.cpp`

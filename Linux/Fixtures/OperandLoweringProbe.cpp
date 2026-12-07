@@ -67,6 +67,10 @@ void AddressBytes()
         "MOV unsigned qword extended base");
   Bytes(ICModr1(load,RT_F64,0,16,0,0),{0x48,0x8B,0},"MOV raw F64 bits");
   const auto push=CMemOp::Push;
+  Bytes(ICModr1(store,RT_I64,CMEM_RIP,16,0,128),
+        {0x48,0x89,0x05,0x80,0,0,0},"MOV qword [RIP+128],RAX");
+  Bytes(ICModr1(store,RT_I16,CMEM_RIP,16,0,-8),
+        {0x66,0x89,0x05,0xF8,0xFF,0xFF,0xFF},"MOV word [RIP-8],AX");
   Bytes(ICModr1(push,RT_I64,5,16,0,-8),{0x48,0xFF,0x75,0xF8},
         "PUSH qword [RBP-8]");
   Bytes(ICModr1(push,RT_F64,13,12,3,128),

@@ -132,32 +132,45 @@ public:
       Bytes(0x48,0x53); // PUSH RBX
   }
 
-  bool PushRip(CRawType type,const void *symbol,int32_t addend)
+  bool RipAddressable(const void *symbol,int32_t addend)
   {
-    const bool wide=TypeSize(type)==8;
-    auto ins=ICModr1(wide?CMemOp::Push:CMemOp::Load,type,CMEM_RIP,16,0,0,wide?0:3);
-    if (!ins.count)
+    if (!aot) {
+      const auto target=reinterpret_cast<uintptr_t>(symbol)+addend;
+      return target<=INT32_MAX && JitRel32(target,0);
+    }
+    if (!addend)
+      return true;
+    const auto *block=AOTBinBlkFind(*aot,symbol);
+    // Keep both endpoints within the module's signed 32-bit span.
+    return block && 0<=int64_t(block->rip)+addend &&
+                    int64_t(block->rip)+addend<=INT32_MAX;
+  }
+
+  bool RipMemory(CMemOp op,CRawType type,const void *symbol,int32_t addend,
+                 uint8_t reg=0)
+  {
+    auto ins=ICModr1(op,type,CMEM_RIP,16,0,0,reg);
+    if (!ins.count || !RipAddressable(symbol,addend))
       return false;
     if (aot) {
-      if (addend) {
-        const auto *block=AOTBinBlkFind(*aot,symbol);
-        // Keep both endpoints within the module's signed 32-bit span.
-        if (!block || int64_t(block->rip)+addend<0 ||
-            int64_t(block->rip)+addend>INT32_MAX)
-          return false;
-      }
       if (buf && !AOTRelAdd(*aot,aot->size+size+ins.count-4,symbol,nullptr,
                             IET_REL_I32,addend))
         failed=true;
     } else {
       const auto target=reinterpret_cast<uintptr_t>(symbol)+addend;
-      if (target>INT32_MAX || !JitRel32(target,ins.count))
-        return false;
       const auto disp=target-(jit_base+size+ins.count);
       for (unsigned i=0;i<4;i++)
         ins.bytes[ins.count-4+i]=disp>>(8*i);
     }
     Instruction(ins);
+    return true;
+  }
+
+  bool PushRip(CRawType type,const void *symbol,int32_t addend)
+  {
+    const bool wide=TypeSize(type)==8;
+    if (!RipMemory(wide?CMemOp::Push:CMemOp::Load,type,symbol,addend,wide?0:3))
+      return false;
     if (!wide)
       Bytes(0x48,0x53); // PUSH RBX
     return true;
