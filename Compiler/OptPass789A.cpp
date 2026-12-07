@@ -1,8 +1,8 @@
 #include "CompilerA.hpp"
 
 // The reference's OptPass789A repeats code layout until sizes stop
-// shrinking. Here the emitter records offsets; this pass only selects
-// additional short branches, without changing the indexed IR or offsets.
+// shrinking. The emitter records offsets and this pass selects smaller
+// encodings for the next layout.
 bool OptPass789A(CIntermediateCode *code,uint32_t count)
 {
   for (uint32_t i=0;i<count;i++)
@@ -31,7 +31,8 @@ bool OptPass789A(CIntermediateCode *code,uint32_t count)
       default:
         continue;
     }
-    if (node.short_branch || node.branch_end<near_size ||
+    const uint32_t width=node.short_branch?2:near_size;
+    if (node.elide_branch || node.branch_end<width ||
         node.branch_end>INT32_MAX || node.right>=count)
       continue;
     const auto &label=code[node.right];
@@ -40,6 +41,14 @@ bool OptPass789A(CIntermediateCode *code,uint32_t count)
 
     const auto end=static_cast<int64_t>(node.branch_end);
     const auto target=static_cast<int64_t>(label.data);
+    // IC_JMP in OptPass789A.HC becomes a NOP when its target follows it.
+    if (near_size==5 && target==end) {
+      node.elide_branch=true;
+      changed=true;
+      continue;
+    }
+    if (node.short_branch)
+      continue;
     auto disp=target-end;
     if (target<end) {
       if (target>end-near_size)

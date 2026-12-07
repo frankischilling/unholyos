@@ -47,7 +47,9 @@ void BoundaryProbe()
       auto label=p.Add(IC_LABEL,end+disp);
       auto branch=p.Add(op,0,label,end);
       const bool expected=disp<=INT8_MAX;
-      Check(p.Run()==expected && p.code[branch].short_branch==expected,
+      const bool elided=disp==0 && near_size==5;
+      Check(p.Run()==expected && p.code[branch].short_branch==(expected && !elided) &&
+            p.code[branch].elide_branch==elided,
             "forward rel8 boundary");
       Check(!p.Run(),"forward selection is idempotent");
     }
@@ -66,6 +68,19 @@ void BoundaryProbe()
 
 void LayoutProbe()
 {
+  {
+    CProbe p;
+    auto label=p.Add(IC_LABEL,10);
+    auto first=p.Add(IC_JMP,0,label,5);
+    auto second=p.Add(IC_RETURN_VAL,0,label,10);
+    Check(p.Run() && p.code[first].short_branch &&
+          p.code[second].elide_branch,"remove the jump to the next instruction");
+    p.code[label].data=2;
+    p.code[first].branch_end=2;
+    Check(p.Run() && p.code[first].elide_branch,
+          "remove a short jump exposed by a previous relaxation");
+    Check(!p.Run(),"jump removal reaches a fixed point");
+  }
   {
     CProbe p;
     auto label=p.Add(IC_LABEL,133);
