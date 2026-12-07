@@ -202,11 +202,16 @@ void ControlProbe()
   auto sum=p.Add(IC_ADD,RT_I64,dyn,two,0,true);
   auto product=p.Add(IC_MUL,RT_I64,eight,dyn,0,true);
   auto shift=p.Add(IC_SHR,RT_I64,dyn,two,0,true);
-  auto divide=p.Add(IC_DIV,RT_U64,dyn,u,0,true);
+  auto shift_chain=p.Add(IC_SHR,RT_I64,shift,p.Int(62),0,true);
+  auto shift_typed=p.Add(IC_SHR,RT_U64,dyn,u,0,true);
+  auto shift_typed_chain=p.Add(IC_SHR,RT_U64,shift_typed,one,0,true);
+  auto shift_compare=p.Add(IC_LESS,RT_I64,shift_typed,zero,0,true);
+  auto shift_opposite=p.Add(IC_SHL,RT_I64,shift,one,0,true);
+  auto udyn=p.Add(IC_CALL,RT_U64,NO_IC,0,0,true);
+  auto divide=p.Add(IC_DIV,RT_U64,udyn,u,0,true);
   auto signed_divide=p.Add(IC_DIV,RT_I64,dyn,eight,0,true);
   auto divide_one=p.Add(IC_DIV,RT_I64,dyn,one,0,true);
   auto divide_other=p.Add(IC_DIV,RT_I64,dyn,p.Int(3),0,true);
-  auto udyn=p.Add(IC_CALL,RT_U64,NO_IC,0,0,true);
   auto remainder=p.Add(IC_MOD,RT_U64,udyn,eight,0,true);
   auto remainder_wide=p.Add(IC_MOD,RT_U64,udyn,p.Int(uint64_t{1}<<63,RT_U64),0,true);
   auto remainder_one=p.Add(IC_MOD,RT_U64,udyn,one,0,true);
@@ -226,6 +231,18 @@ void ControlProbe()
         p.code[product].left==dyn,"power of two multiply");
   Check(p.code[shift].code==IC_SHR_CONST && p.code[shift].data==2,
         "constant shift");
+  Check(p.code[shift_chain].code==IC_SHR_CONST &&
+        p.code[shift_chain].data==64 && p.code[shift_chain].left==dyn,
+        "adjacent shifts add their literal counts");
+  Check(p.code[shift_typed_chain].code==IC_SHR_CONST &&
+        p.code[shift_typed_chain].data==9 && p.code[shift_typed_chain].left==dyn &&
+        p.code[shift_typed_chain].right==NO_IC &&
+        p.code[shift_typed_chain].type==RT_I64,
+        "a literal count does not change the shifted value's type");
+  Check(p.code[shift_compare].cmp_unsigned && p.code[shift_typed].type==RT_I64,
+        "comparison keeps the earlier unsigned flag");
+  Check(p.code[shift_opposite].code==IC_SHL_CONST &&
+        p.code[shift_opposite].left==shift,"opposite directions stay separate");
   Check(p.code[divide].code==IC_SHR_CONST && p.code[divide].data==3 &&
         p.code[signed_divide].code==IC_SHR_CONST &&
         p.code[signed_divide].data==3 && p.code[signed_divide].left==dyn,

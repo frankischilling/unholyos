@@ -53,10 +53,8 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
              (addr.base==NO_IC || child(addr.base)) &&
              (addr.index==NO_IC || child(addr.index));
     }
-    case IC_SHL_CONST: case IC_SHR_CONST:
-      // The emitter still reads the original right operand's type.
-      return node.right<i && child(node.left);
     case IC_ADD_CONST: case IC_SUB_CONST:
+    case IC_SHL_CONST: case IC_SHR_CONST:
     case IC_COM: case IC_NOT: case IC_UNARY_MINUS:
     case IC_HOLYC_TYPECAST: case IC_TO_I64: case IC_SQR_I64:
     case IC_SQR_U64: case IC_ABS_I64: case IC_SIGN_I64:
