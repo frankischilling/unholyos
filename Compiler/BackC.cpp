@@ -54,7 +54,8 @@ static bool StableStoreValue(const CIntermediateCode *code,uint32_t index,
     case IC_HOLYC_TYPECAST: case IC_TO_I64: case IC_TO_F64: case IC_TO_BOOL:
     case IC_COM: case IC_NOT: case IC_UNARY_MINUS:
     case IC_ADD_CONST: case IC_SUB_CONST: case IC_SHL_CONST: case IC_SHR_CONST:
-    case IC_F64_IDENTITY: case IC_F64_SUBR_CONST: case IC_F64_MUL_CONST:
+    case IC_F64_IDENTITY: case IC_F64_PROMOTE:
+    case IC_F64_SUBR_CONST: case IC_F64_MUL_CONST:
     case IC_SQR_I64: case IC_SQR_U64: case IC_SQRT:
       return child(node.left);
     case IC_ADD: case IC_SUB: case IC_MUL: case IC_DIV: case IC_MOD:
@@ -108,6 +109,8 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   if (depth>=512) return false;
   index=ICF64Value(code,index);
   const auto &node=code[index];
+  if (node.code==IC_F64_PROMOTE)
+    return EmitFloat(out,code,node.left,depth+1,slots);
   uint64_t bits;
   if (FltConst(node,bits)) {
     if (auto op=ICBuiltInFloatConst(bits,GetOptionCpp(OPTf_NO_BUILTIN_CONST)))
@@ -203,15 +206,52 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   return true;
 }
 
+enum class CValueUse { Value, ToI64, Convert };
+
+static bool ForwardFloatLoad(const CIntermediateCode *code,
+                             const CIntermediateCode &source)
+{
+  if (source.code!=IC_DEREF)
+    return false;
+  if (source.local_reg)
+    return true;
+  auto operand=[&](uint32_t index) {
+    if (index==NO_IC)
+      return true;
+    const auto &node=code[index];
+    return node.local_reg || FrameAddress(node.address) ||
+           node.code==IC_RBP || node.code==IC_GLBL_ADDR ||
+           node.code==IC_DATA_ADDR || node.code==IC_IMM_I64;
+  };
+  const auto &addr=source.address;
+  return addr.valid ? operand(addr.base) && operand(addr.index) :
+                      operand(source.left);
+}
+
 static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
                       unsigned depth,unsigned slots,CRawType type,
-                      bool to_i64_call=false)
+                      CValueUse use=CValueUse::Value)
 {
   index=ICF64Value(code,index);
-  if (FloatOp(code[index]) && !IsVoid(type)) {
+  const auto &node=code[index];
+  if (node.code==IC_F64_PROMOTE) {
+    const auto &source=code[node.left];
+    if (!Emit(out,code,node.left,depth+1,slots)) return false;
+    // IC_TO_I64 in OptPass012.HC removes the source's pending promotion.
+    if (use==CValueUse::ToI64)
+      return true;
+    // OptPass4/5 forward a load to the operation and choose RES_TO_INT
+    // before RES_TO_F64. Other producers keep their promoted result bits.
+    if (use==CValueUse::Convert && IsInt(type) && ForwardFloatLoad(code,source))
+      out.Convert(RT_F64,type);
+    else
+      out.Convert(source.type,RT_F64);
+    return true;
+  }
+  if (FloatOp(node) && !IsVoid(type)) {
     if (!EmitFloat(out,code,index,depth,slots)) return false;
     out.Bytes(0x50);
-    if (to_i64_call) {
+    if (use==CValueUse::ToI64) {
       // ICToI64 sees its argument after the call's F64 result boundary.
       out.FloatMem(0xDD,3,0); // FSTP
       out.FloatMem(0xDD,0,0); // FLD
@@ -405,11 +445,11 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   auto op = node.code;
   if (op==IC_F64_IDENTITY)
     return Emit(out,code,node.left,depth+1,stack_slots);
-  if (FloatOp(node))
+  if (op==IC_F64_PROMOTE || FloatOp(node))
     return EmitValue(out,code,index,depth,stack_slots,RT_F64);
   if (op==IC_TO_I64)
     return EmitValue(out,code,node.left,depth+1,stack_slots,RT_I64,
-                     node.to_i64_call);
+                     node.to_i64_call?CValueUse::ToI64:CValueUse::Convert);
   if (op == IC_GET_RFLAGS) {
     out.Bytes(0x9C, 0x58); // PUSHFQ; POP RAX
     return true;
@@ -582,12 +622,19 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   if (op == IC_ASSIGN || ICIsCompoundAssign(op)) {
     const auto &target = code[node.left];
+    const auto &rhs=code[node.right];
+    const bool convert_bitwise=ICIsBitwiseAssign(op) &&
+                               code[ICF64Value(code,node.right)].code==IC_F64_PROMOTE;
+    const auto use=op==IC_ASSIGN || convert_bitwise ?
+        CValueUse::Convert : CValueUse::Value;
+    const auto right=op==IC_ASSIGN ? target.type : convert_bitwise ? RT_I64 : rhs.type;
     if (node.locked) {
       if (target.local_reg ||
           !EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots))
         return false;
       out.Bytes(0x50); // Save the lvalue across RHS evaluation.
-      if (!EmitValue(out,code,node.right,depth+1,stack_slots+1,target.type))
+      if (!EmitValue(out,code,node.right,depth+1,stack_slots+1,
+                     convert_bitwise?RT_I64:target.type,use))
         return false;
       out.Bytes(0x5A); // POP RDX
       return ICLockedUpdate(out,op,target.type,false);
@@ -598,11 +645,10 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
         return EmitFloatUpdate(out,code,node,binary,depth,stack_slots);
     }
     if (target.local_reg) {
-      if (!EmitValue(out,code,node.right,depth+1,stack_slots,
-                     op==IC_ASSIGN ? target.type : code[node.right].type))
+      if (!EmitValue(out,code,node.right,depth+1,stack_slots,right,use))
         return false;
       if (op!=IC_ASSIGN)
-        ICCompoundAssign(out,node,code[node.right],target.type,true,
+        ICCompoundAssign(out,node,rhs,target.type,right,true,
                          stack_slots,target.local_reg);
       EmitAssignResult(out,node,target,false);
       return true;
@@ -614,7 +660,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
           (address.code==IC_PP_ || address.code==IC_MM_)) {
         const auto &pointer=code[address.left];
         const bool inc=address.code==IC_PP_;
-        if (!EmitValue(out,code,node.right,depth+1,stack_slots,target.type))
+        if (!EmitValue(out,code,node.right,depth+1,stack_slots,target.type,use))
           return false;
         out.Bytes(0x50); // Save the RHS while locating the pointer.
         if (pointer.local_reg) {
@@ -651,7 +697,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       if (op==IC_ASSIGN && local_pointer &&
           (!mem.valid || (mem.base==target.left && mem.index==NO_IC)) &&
           !StableStoreValue(code,node.right,rhs_budget)) {
-        if (!EmitValue(out,code,node.right,depth+1,stack_slots,target.type))
+        if (!EmitValue(out,code,node.right,depth+1,stack_slots,target.type,use))
           return false;
         // Read the destination pointer after evaluating the value.
         if (address.local_reg && TypeSize(address.type)==8 &&
@@ -678,14 +724,13 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
         out.Bytes(0x50); // PUSH RAX
       }
     }
-    if (!EmitValue(out,code,node.right,depth+1,stack_slots+!frame,
-                   op==IC_ASSIGN ? target.type : code[node.right].type))
+    if (!EmitValue(out,code,node.right,depth+1,stack_slots+!frame,right,use))
       return false;
     if (op == IC_ASSIGN) {
       out.Extend(target.type, 0xC0);
     } else {
       auto mode=code[target.left].code;
-      ICCompoundAssign(out, node, code[node.right], target.type,
+      ICCompoundAssign(out, node, rhs, target.type,right,
                        mode==IC_IMM_I64 || mode==IC_DATA_ADDR ||
                            mode==IC_GLBL_ADDR || mode==IC_RBP,
                        stack_slots+!frame,0,frame?&target.address:nullptr);
@@ -948,7 +993,7 @@ static bool KeepFloatBranchRhs(const CIntermediateCode *code,const CIntermediate
     return false;
   constexpr uint64_t one=0x3FF0000000000000ULL;
   switch (rhs.code) {
-  case IC_UNARY_MINUS:
+  case IC_UNARY_MINUS: case IC_F64_PROMOTE:
     return true;
   case IC_TO_F64:
     return code[rhs.left].type!=RT_F64;

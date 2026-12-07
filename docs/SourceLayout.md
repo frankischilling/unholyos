@@ -4186,6 +4186,18 @@ NaNs, a call evaluated once, and explicit and implicit conversion. A
 relational branch can consume the remaining right operand from ST0
 after a removed identity, as `BackFB.HC::ICFCmpAndBranch` does.
 
+When a literal identity leaves an integer operand, `OptPass012.cpp`
+retains the pending F64 promotion from `OptFixupBinaryOp1`. A direct
+`ToI64` cancels it, and a following x87 operation can consume the integer
+without a preceding binary64 store. In integer assignments and bitwise
+updates, a forwarded register or memory operand is interpreted as F64
+before truncation. A computed producer, including a load through a
+function call or pointer increment, retains its promoted bits. Returns
+and ordinary call arguments also keep the promoted bits. This follows
+the operand and result conversion order in `OptPass4.HC`,
+`OptPass5.HC`, and `OptPass789A.HC`. The same HolyC probe exercises JIT
+and AOT output.
+
 ## Frame operand allocation
 
 `PrsVar.cpp` and `PrsStmt.cpp` recognize `reg`, `noreg`, and named

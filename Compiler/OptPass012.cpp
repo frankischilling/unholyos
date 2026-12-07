@@ -329,13 +329,13 @@ static bool OptF64Literal(const CIntermediateCode *code,uint32_t i,COptF64Litera
   if (node.right>=i)
     return false;
   auto left=ICF64Value(code,node.left),right=ICF64Value(code,node.right);
-  if (code[left].type==RT_F64 && OptImmediate(code[right])) {
+  if ((code[left].type==RT_F64 || IsInt(code[left].type)) && OptImmediate(code[right])) {
     literal.value=left;
     literal.op=node.code==IC_ADD?IC_ADD_CONST:
                node.code==IC_SUB?IC_SUB_CONST:IC_F64_MUL_CONST;
     return OptToF64(code[right],literal.bits);
   }
-  if (code[right].type==RT_F64 && OptImmediate(code[left])) {
+  if ((code[right].type==RT_F64 || IsInt(code[right].type)) && OptImmediate(code[left])) {
     literal.value=right;
     literal.op=node.code==IC_ADD?IC_ADD_CONST:
                node.code==IC_SUB?IC_F64_SUBR_CONST:IC_F64_MUL_CONST;
@@ -345,9 +345,13 @@ static bool OptF64Literal(const CIntermediateCode *code,uint32_t i,COptF64Litera
   return false;
 }
 
-static void OptF64LiteralSet(CIntermediateCode &node,const COptF64Literal &literal)
+static void OptF64LiteralSet(CIntermediateCode *code,uint32_t i,const COptF64Literal &literal)
 {
-  node.code=literal.op;
+  auto &node=code[i];
+  if (literal.op==IC_F64_IDENTITY && IsInt(code[literal.value].type))
+    node.code=IC_F64_PROMOTE;
+  else
+    node.code=literal.op;
   node.data=literal.bits;
   node.left=literal.value;
   node.right=NO_IC;
@@ -365,7 +369,7 @@ static void OptF64Chain(CIntermediateCode *code,uint32_t i)
     return;
   if (outer.bits==(product?one:0)) {
     outer.op=IC_F64_IDENTITY;
-    OptF64LiteralSet(code[i],outer);
+    OptF64LiteralSet(code,i,outer);
     return;
   }
 
@@ -384,11 +388,11 @@ static void OptF64Chain(CIntermediateCode *code,uint32_t i)
     const bool subtract=(outer.op==IC_SUB_CONST)!=(inner.op==IC_SUB_CONST);
     if (!OptF64Rounded(subtract?IC_SUB:IC_ADD,inner.bits,outer.bits,bits))
       return;
-    if (!bits && inner.op!=IC_F64_SUBR_CONST)
+    if (!bits && inner.op!=IC_F64_SUBR_CONST && code[inner.value].type==RT_F64)
       inner.op=IC_F64_IDENTITY;
   }
   inner.bits=bits;
-  OptF64LiteralSet(code[i],inner);
+  OptF64LiteralSet(code,i,inner);
 }
 
 static void OptStrength(CIntermediateCode &node,const CIntermediateCode *code)

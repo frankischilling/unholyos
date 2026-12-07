@@ -18,12 +18,14 @@ BackendAOTProbe
 FloatConvertAOTProbe
 FloatPoolAOTProbe
 FloatFoldAOTProbe
+FloatPromoteAOTProbe
 DivFaultAOTProbe
 
 BackendProbe
 FloatConvertProbe
 FloatPoolProbe
 FloatFoldProbe
+FloatPromoteProbe
 BackendNativeProbe
 DivFaultProbe
 

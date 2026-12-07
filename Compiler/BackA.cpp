@@ -103,15 +103,12 @@ bool ICLockedUpdate(CCodeOut &out, CICode op, CRawType type, bool postfix)
 }
 
 void ICCompoundAssign(CCodeOut &out, CIntermediateCode node,
-                             const CIntermediateCode &rhs, CRawType left,
-                             bool by_val, unsigned stack_slots,
-                             uint8_t local_reg,
-                             const COptAddress *frame)
+                      const CIntermediateCode &rhs, CRawType left,
+                      CRawType right, bool by_val, unsigned stack_slots,
+                      uint8_t local_reg, const COptAddress *frame)
 {
   auto op=ICCompoundOp(node.code);
-  auto right = rhs.type;
-  bool bit_op = node.code <= IC_SHR_EQU ||
-                (IC_AND_EQU <= node.code && node.code <= IC_XOR_EQU);
+  bool bit_op = ICIsBitwiseAssign(node.code);
   if (bit_op) {
     out.Convert(right, RT_I64);
   } else if (IsInt(left) && IsInt(right) && rhs.code == IC_IMM_I64 &&
