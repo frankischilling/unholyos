@@ -4444,10 +4444,10 @@ delivered values and the value of RAX at callee entry.
 immediate. The AOT module uses the standard absolute relocation for
 the immediate, and JIT code uses a RIP-relative address through RBX
 if the allocation lies outside the signed 32-bit address range.
-`BackFA.HC::ICFOp` can leave a floating result in its argument slot.
-The floating expression emitter rounds to binary64 in that slot with
-FSTP. `ArgumentValueProbe.HC` checks string and floating arguments and
-the incoming RAX.
+`BackFA.HC::ICFOp` rounds a floating result to binary64 with FSTP and
+transfers it through RBX when the destination is an argument slot.
+`ArgumentValueProbe.HC` checks both argument values and the incoming
+RAX and RBX.
 
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,

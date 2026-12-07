@@ -301,6 +301,7 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
     CCodeOut::CSourceLine line(out,node.line_num);
     out.Bytes(0x48,0x83,0xEC,0x08); // SUB RSP,8
     out.FloatMem(0xDD,3,0); // FSTP qword [RSP]
+    out.Bytes(0x5B,0x53); // ICPop(MDF_STK) transfers the result through RBX.
     return true;
   }
   // BackLib.HC::ICPush can pass a ready operand without using RAX.

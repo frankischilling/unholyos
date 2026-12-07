@@ -280,7 +280,7 @@ constexpr char argument_push_output[]=
     "Arg large 78 123456789\n"
     "Arg float 78 3FF8000000000000 DONE\n";
 constexpr char argument_value_output[]=
-    "Arg literal 1 58\nArg x87 78 400C000000000000 DONE\n";
+    "Arg literal 1 58\nArg x87 78 400C000000000000 400C000000000000 DONE\n";
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
