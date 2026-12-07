@@ -4478,6 +4478,13 @@ destination or a result the caller uses, the compiler computes the
 full result in RCX and writes the declared width. When the result is
 used, the full value moves to RAX.
 
+`BackA.HC::ICMulEqu` loads the multiplicand into RBX and multiplies
+it by the incoming RAX. `ICDivEqu` and `ICShiftEqu` move the right
+operand from RAX to RCX before reading the destination. The compiler
+uses these sequences for RIP-relative integer destinations with `GetRAX`.
+A discarded remainder assignment leaves the quotient in RAX and
+stores the remainder from RDX. A consumed remainder returns RDX's value.
+
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,
 unary instructions and min/max selection; `BackFA.cpp` and `BackFB.cpp`
