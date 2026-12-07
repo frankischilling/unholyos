@@ -1,5 +1,21 @@
 #pragma once
 
+static void VerifyVGAFlushRegisters(CCharacterGraphicsTest &test)
+{
+  test.enter_setup("U8 gcr[3]={1,3,8},gco[3],gcv[3],gcn[3]={5,1,0xA5};");
+  test.enter_setup("I64 gci=InU8(0x3CE),gct;");
+  test.cmd("for(gct=0;gct<3;gct++){OutU8(0x3CE,gcr[gct]);"
+           "gco[gct]=InU8(0x3CF);OutU8(0x3CF,gcn[gct]);}");
+  test.enter_setup("OutU8(0x3CE,6);VGAFlush;Refresh(2);");
+  test.enter_setup("I64 gca=InU8(0x3CE);");
+  test.cmd("for(gct=0;gct<3;gct++){OutU8(0x3CE,gcr[gct]);"
+           "gcv[gct]=InU8(0x3CF);OutU8(0x3CF,gco[gct]);}OutU8(0x3CE,gci);");
+  test.cmd(R"("VGA %s %X %X %X %X\n","state",gca,gcv[0],gcv[1],gcv[2];)");
+  const auto cells=test.wait_text("VGA state ");
+  Check(test.visible(cells).find("VGA state 6 5 1 A5")!=std::string::npos,
+        "VGAFlush changed graphics controller state");
+}
+
 static void VerifyVGAScreenAlias(CCharacterGraphicsTest &test)
 {
   test.enter_setup("I64 vs=GR_WIDTH*GR_HEIGHT/8;");
@@ -18,6 +34,7 @@ static void VerifyVGAScreenAlias(CCharacterGraphicsTest &test)
   test.enter_setup("vw[0]=0xA6;Refresh(2);");
   test.enter_setup(R"("Alias clean %X\n",vw[0];)");
   test.wait_text("Alias clean A6");
+  VerifyVGAFlushRegisters(test);
   test.enter_setup("text.vga_alias=va;VGAFlush;Refresh(2);Free(vr);");
   std::cout << "Redirected VGA flush and delta writes matched plane order and cache hits\n";
 }
