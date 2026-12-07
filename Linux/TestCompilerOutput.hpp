@@ -396,6 +396,9 @@ constexpr CTextProbe backend_probes[]{
      "FP exact 1 1 1 1 1\nFP bias 0 0 1 1 0\nFP implicit 0 0\nFP sub 1 1 DONE\n",{},true},
     {"float-pool","/FloatPoolProbe.HC","","FP pool string","FP pool 1 ",
      "FP pool string\nFP pool 1 1 1 1 DONE\n",{},true},
+    {"float-fold","/FloatFoldProbe.HC","","FP fold 0 ","FP fold call ",
+     "FP fold 0 7FF\nFP fold 1 7FF\nFP fold mul 7FF0000000000023 7FF8000000000023 7FF8000000000023\n"
+     "FP fold convert 1 2\nFP fold branch 1 1\nFP fold call 1 3FEFFFFFFFFFFFFF DONE\n",{},true},
     {"backend-native","/BackendNativeProbe.HC","","Backend native ","Backend native ",
      "Backend native 7FF\n",{},true},
     div_fault_probe};
@@ -407,6 +410,10 @@ constexpr CTextProbe backend_aot_probes[]{
      "FP sub 1 1 DONE\nFP AOT load 1\n",{},true},
     {"float-pool-aot","/FloatPoolAOTProbe.HC","","FP pool AOT compile ","FP pool AOT load ",
      "FP pool AOT compile 0\nFP pool string\nFP pool 1 1 1 1 DONE\nFP pool AOT load 1\n",{},true},
+    {"float-fold-aot","/FloatFoldAOTProbe.HC","","FP fold AOT compile ","FP fold AOT load ",
+     "FP fold AOT compile 0\nFP fold 0 7FF\nFP fold 1 7FF\n"
+     "FP fold mul 7FF0000000000023 7FF8000000000023 7FF8000000000023\n"
+     "FP fold convert 1 2\nFP fold branch 1 1\nFP fold call 1 3FEFFFFFFFFFFFFF DONE\nFP fold AOT load 1\n",{},true},
     div_fault_aot_probe};
 
 constexpr CTextProbe adam_math_probes[]{

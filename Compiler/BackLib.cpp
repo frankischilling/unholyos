@@ -2,7 +2,7 @@
 
 uint16_t ICBuiltInFloatConst(uint64_t bits,bool no_builtin_const)
 {
-  if (!(bits<<1)) return 0xEED9; // FLDZ
+  if (!bits) return 0xEED9; // FLDZ
   if (bits==0x3FF0000000000000) return 0xE8D9; // FLD1
   if (no_builtin_const) return 0;
   switch (bits) {

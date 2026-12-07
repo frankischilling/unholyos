@@ -17,11 +17,13 @@ AddressFoldNativeProbe
 BackendAOTProbe
 FloatConvertAOTProbe
 FloatPoolAOTProbe
+FloatFoldAOTProbe
 DivFaultAOTProbe
 
 BackendProbe
 FloatConvertProbe
 FloatPoolProbe
+FloatFoldProbe
 BackendNativeProbe
 DivFaultProbe
 

@@ -1722,7 +1722,7 @@ int main(int argc, char **argv)
     if (address_fold_probe && reference)
       text_probes=text_probes.first(1);
     if (backend_probe && reference)
-      text_probes=text_probes.first(3);
+      text_probes=text_probes.first(4);
     if (uasm_probe && reference)
       text_probes=text_probes.first(1);
     char path[] = "/tmp/unholyos-interactive-XXXXXX";

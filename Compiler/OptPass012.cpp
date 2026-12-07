@@ -1,6 +1,8 @@
 #include "CompilerA.hpp"
 
 extern "C" uint64_t F64MulBits(uint64_t a,uint64_t b);
+extern "C" uint64_t F64AddBits(uint64_t a,uint64_t b);
+extern "C" uint64_t F64DivBits(uint64_t a,uint64_t b);
 
 // The parser already establishes the typed expression links (pass zero in
 // the reference). Passes one and two simplify the indexed operand trees.
@@ -177,6 +179,17 @@ static bool OptToI64(const CIntermediateCode &node,uint64_t &bits)
   return true;
 }
 
+static bool OptF64Rounded(CICode op,uint64_t a,uint64_t b,uint64_t &bits)
+{
+  uint16_t control;
+  asm volatile("fnstcw %0" : "=m"(control));
+  // Arithmetic and the binary64 store may round, overflow or underflow.
+  if ((control&0x38)!=0x38)
+    return false;
+  bits=op==IC_DIV?F64DivBits(a,b):F64AddBits(a,op==IC_SUB?b^F64_SIGN:b);
+  return true;
+}
+
 static bool OptF64Binary(const CIntermediateCode &node,uint64_t a,uint64_t b,
                          uint64_t &res)
 {
@@ -205,27 +218,12 @@ static bool OptF64Binary(const CIntermediateCode &node,uint64_t a,uint64_t b,
       y.sig>>=1;
       y.exp++;
     }
-    if (x.sig%y.sig) return false;
-    return OptF64Pack(x.sig/y.sig,x.exp-y.exp,x.neg!=y.neg,res,24);
+    if (!(x.sig%y.sig) && OptF64Pack(x.sig/y.sig,x.exp-y.exp,x.neg!=y.neg,res,24))
+      return true;
+    return OptF64Rounded(op,a,b,res);
   }
-  if (op==IC_ADD || op==IC_SUB) {
-    if (op==IC_SUB) y.neg=!y.neg;
-    if (!x.sig || !y.sig) {
-      if (!x.sig && !y.sig && x.neg!=y.neg)
-        return false; // The zero sign depends on the rounding mode.
-      return OptF64Pack(x.sig?x.sig:y.sig,x.sig?x.exp:y.exp,
-                        x.sig?x.neg:y.neg,res,24);
-    }
-    int exp=x.exp<y.exp?x.exp:y.exp;
-    if (x.exp-exp>73 || y.exp-exp>73)
-      return false;
-    auto p=static_cast<unsigned __int128>(x.sig)<<(x.exp-exp);
-    auto q=static_cast<unsigned __int128>(y.sig)<<(y.exp-exp);
-    if (x.neg==y.neg)
-      return OptF64Pack(p+q,exp,x.neg,res,24);
-    if (p==q) return false;
-    return OptF64Pack(p>q?p-q:q-p,exp,p>q?x.neg:y.neg,res,24);
-  }
+  if (op==IC_ADD || op==IC_SUB)
+    return OptF64Rounded(op,a,b,res);
   if (op==IC_MOD && y.sig) {
     if (!x.sig) { res=a; return true; }
     int exp=x.exp<y.exp?x.exp:y.exp;
@@ -300,6 +298,97 @@ static bool OptFold(CIntermediateCode &node,const CIntermediateCode &left,
   if (left.type==RT_F64 || right->type==RT_F64)
     return OptToF64(left,a) && OptToF64(*right,b) && OptF64Binary(node,a,b,res);
   return OptIntBinary(op,a,b,IsUnsigned(left.type)||IsUnsigned(right->type),res);
+}
+
+struct COptF64Literal
+{
+  uint64_t bits;
+  uint32_t value;
+  CICode op;
+  bool literal_on_left=false;
+};
+
+// OptFixupBinaryOp1 promotes integer literals before OptPass012.HC tries to
+// combine them. Keep the combined value on the current node because other
+// indexed operands can still refer to the old literal.
+static bool OptF64Literal(const CIntermediateCode *code,uint32_t i,COptF64Literal &literal)
+{
+  const auto &node=code[i];
+  if (node.type!=RT_F64 || node.left>=i)
+    return false;
+  switch (node.code) {
+    case IC_ADD_CONST: case IC_SUB_CONST: case IC_F64_SUBR_CONST:
+    case IC_F64_MUL_CONST:
+      literal={node.data,node.left,node.code};
+      return true;
+    case IC_ADD: case IC_SUB: case IC_MUL:
+      break;
+    default:
+      return false;
+  }
+  if (node.right>=i)
+    return false;
+  auto left=ICF64Value(code,node.left),right=ICF64Value(code,node.right);
+  if (code[left].type==RT_F64 && OptImmediate(code[right])) {
+    literal.value=left;
+    literal.op=node.code==IC_ADD?IC_ADD_CONST:
+               node.code==IC_SUB?IC_SUB_CONST:IC_F64_MUL_CONST;
+    return OptToF64(code[right],literal.bits);
+  }
+  if (code[right].type==RT_F64 && OptImmediate(code[left])) {
+    literal.value=right;
+    literal.op=node.code==IC_ADD?IC_ADD_CONST:
+               node.code==IC_SUB?IC_F64_SUBR_CONST:IC_F64_MUL_CONST;
+    literal.literal_on_left=true;
+    return OptToF64(code[left],literal.bits);
+  }
+  return false;
+}
+
+static void OptF64LiteralSet(CIntermediateCode &node,const COptF64Literal &literal)
+{
+  node.code=literal.op;
+  node.data=literal.bits;
+  node.left=literal.value;
+  node.right=NO_IC;
+}
+
+static void OptF64Chain(CIntermediateCode *code,uint32_t i)
+{
+  COptF64Literal outer,inner;
+  if (!OptF64Literal(code,i,outer) || outer.op==IC_F64_SUBR_CONST)
+    return;
+
+  constexpr uint64_t one=0x3FF0000000000000;
+  const bool product=outer.op==IC_F64_MUL_CONST;
+  if (product && outer.literal_on_left)
+    return;
+  if (outer.bits==(product?one:0)) {
+    outer.op=IC_F64_IDENTITY;
+    OptF64LiteralSet(code[i],outer);
+    return;
+  }
+
+  if (!OptF64Literal(code,outer.value,inner) ||
+      product!=(inner.op==IC_F64_MUL_CONST))
+    return;
+  COptF64 a,b;
+  if (!OptF64Decode(inner.bits,a) || !OptF64Decode(outer.bits,b))
+    return;
+  uint64_t bits;
+  if (product) {
+    // The reference leaves an actual multiply when a combined factor is one.
+    if (!OptF64Mul(inner.bits,outer.bits,a,b,bits))
+      return;
+  } else {
+    const bool subtract=(outer.op==IC_SUB_CONST)!=(inner.op==IC_SUB_CONST);
+    if (!OptF64Rounded(subtract?IC_SUB:IC_ADD,inner.bits,outer.bits,bits))
+      return;
+    if (!bits && inner.op!=IC_F64_SUBR_CONST)
+      inner.op=IC_F64_IDENTITY;
+  }
+  inner.bits=bits;
+  OptF64LiteralSet(code[i],inner);
 }
 
 static void OptStrength(CIntermediateCode &node,const CIntermediateCode *code)
@@ -448,8 +537,14 @@ void OptPass012(CIntermediateCode *code,uint32_t count)
           // for < and >= against positive zero outside a comparison chain.
           if ((node.code==IC_LESS || node.code==IC_GREATER_EQU) &&
               i+1<count && code[i+1].code!=IC_AND_AND)
-            node.cmp_f64_zero=OptF64ZeroCmp(left,*right) || OptF64ZeroCmp(*right,left);
-          OptStrength(node,code);
+            node.cmp_f64_zero=OptF64ZeroCmp(code[ICF64Value(code,node.left)],
+                                            code[ICF64Value(code,node.right)]) ||
+                              OptF64ZeroCmp(code[ICF64Value(code,node.right)],
+                                            code[ICF64Value(code,node.left)]);
+          if (node.type==RT_F64)
+            OptF64Chain(code,i);
+          else
+            OptStrength(node,code);
         }
         break;
       }

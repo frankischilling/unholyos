@@ -54,6 +54,7 @@ static bool StableStoreValue(const CIntermediateCode *code,uint32_t index,
     case IC_HOLYC_TYPECAST: case IC_TO_I64: case IC_TO_F64: case IC_TO_BOOL:
     case IC_COM: case IC_NOT: case IC_UNARY_MINUS:
     case IC_ADD_CONST: case IC_SUB_CONST: case IC_SHL_CONST: case IC_SHR_CONST:
+    case IC_F64_IDENTITY: case IC_F64_SUBR_CONST: case IC_F64_MUL_CONST:
     case IC_SQR_I64: case IC_SQR_U64: case IC_SQRT:
       return child(node.left);
     case IC_ADD: case IC_SUB: case IC_MUL: case IC_DIV: case IC_MOD:
@@ -69,6 +70,7 @@ static bool FloatOp(const CIntermediateCode &node)
   if (node.type!=RT_F64) return false;
   switch (node.code) {
     case IC_ADD: case IC_SUB: case IC_MUL: case IC_DIV:
+    case IC_ADD_CONST: case IC_SUB_CONST: case IC_F64_SUBR_CONST: case IC_F64_MUL_CONST:
     case IC_SIN: case IC_COS: case IC_SQRT:
       return true;
     default:
@@ -104,6 +106,7 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
                       unsigned depth,unsigned slots)
 {
   if (depth>=512) return false;
+  index=ICF64Value(code,index);
   const auto &node=code[index];
   uint64_t bits;
   if (FltConst(node,bits)) {
@@ -130,7 +133,19 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
     out.Bytes(0xD9,op==IC_SIN ? 0xFE : op==IC_COS ? 0xFF : 0xFA);
     return true;
   }
-  const auto &left=code[node.left],&right=code[node.right];
+  if (op==IC_ADD_CONST || op==IC_SUB_CONST ||
+      op==IC_F64_SUBR_CONST || op==IC_F64_MUL_CONST) {
+    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
+    const auto arithmetic=op==IC_ADD_CONST?IC_ADD:op==IC_F64_MUL_CONST?IC_MUL:IC_SUB;
+    const bool reverse=op==IC_F64_SUBR_CONST;
+    if (auto builtin=ICBuiltInFloatConst(node.data,GetOptionCpp(OPTf_NO_BUILTIN_CONST))) {
+      out.Bytes(builtin&255,builtin>>8);
+      out.Bytes(0xDE,0xC1+8*FltArithGroup(arithmetic,!reverse));
+    } else
+      out.FloatConstant(0xDC,FltArithGroup(arithmetic,reverse),node.data);
+    return true;
+  }
+  const auto &left=code[ICF64Value(code,node.left)],&right=code[ICF64Value(code,node.right)];
   if (FltMemRhs(code,right)) {
     if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
     return EmitAddress(out,code,right,CMemOp::FltArith,depth+1,slots,
@@ -192,6 +207,7 @@ static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index
                       unsigned depth,unsigned slots,CRawType type,
                       bool to_i64_call=false)
 {
+  index=ICF64Value(code,index);
   if (FloatOp(code[index]) && !IsVoid(type)) {
     if (!EmitFloat(out,code,index,depth,slots)) return false;
     out.Bytes(0x50);
@@ -387,6 +403,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   const auto &node = code[index];
   CCodeOut::CSourceLine line(out,node.line_num);
   auto op = node.code;
+  if (op==IC_F64_IDENTITY)
+    return Emit(out,code,node.left,depth+1,stack_slots);
   if (FloatOp(node))
     return EmitValue(out,code,index,depth,stack_slots,RT_F64);
   if (op==IC_TO_I64)
@@ -949,7 +967,7 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
                                 CIntermediateCode &branch,uint32_t *links,
                                 unsigned count,unsigned stack_slots)
 {
-  auto left=code[links[count-1]].left;
+  auto left=ICF64Value(code,code[links[count-1]].left);
   auto left_type=code[left].type;
   auto left_reg=CompareLocalRegister(code[left]);
   if (!left_reg && !Emit(out,code,left,0,stack_slots))
@@ -958,7 +976,7 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
   const bool branch_on_false=branch.code==IC_BR_ZERO;
   for (unsigned i=count;i--;) {
     const auto &cmp=code[links[i]];
-    const auto &rhs=code[cmp.right];
+    const auto &rhs=code[ICF64Value(code,cmp.right)];
     const auto right_reg=CompareLocalRegister(rhs);
     const bool floating=left_type==RT_F64 || rhs.type==RT_F64;
     const bool relational=cmp.code>=IC_LESS;
@@ -1024,7 +1042,8 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
 static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
                                   CIntermediateCode &branch,unsigned stack_slots)
 {
-  if (code[branch.left].chain) {
+  const auto &condition=code[branch.left];
+  if (condition.chain) {
     uint32_t links[512];
     unsigned count=0;
     for (auto i=branch.left;count<512;i=code[i].left) {
@@ -1035,6 +1054,11 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
       if (!cmp.chain)
         return EmitComparisonChain(out,code,branch,links,count,stack_slots);
     }
+  } else if (condition.code>=IC_LESS && condition.code<=IC_LESS_EQU &&
+             !condition.cmp_f64_zero &&
+             KeepFloatBranchRhs(code,code[ICF64Value(code,condition.right)])) {
+    auto link=branch.left;
+    return EmitComparisonChain(out,code,branch,&link,1,stack_slots);
   }
   if (!Emit(out,code,branch.left,0,stack_slots))
     return false;
