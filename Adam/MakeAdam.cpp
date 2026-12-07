@@ -291,9 +291,6 @@ bool MakeAdam()
   if (!AdamSourceLoad(graphics_math,&retained_code) ||
       !AdamGraphicsArrays(table,nullptr,adam_math_arrays))
     return fail(graphics_math);
-  constexpr const char *graphics_screen="/Adam/Gr/GrScrn.HC";
-  if (!AdamSourceLoad(graphics_screen,&retained_code))
-    return fail(graphics_screen);
   constexpr const char *graphics_bitmap="/Adam/Gr/GrBitMap.HC";
   if (!AdamSourceLoad(graphics_bitmap,&retained_code))
     return fail(graphics_bitmap);

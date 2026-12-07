@@ -14,11 +14,16 @@ include $(KERNEL_SOURCE_LISTS)
 CXXFLAGS := -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie \
 	-fno-exceptions -fno-rtti -fno-stack-protector -fno-asynchronous-unwind-tables \
 	-mno-red-zone -mgeneral-regs-only -MMD -MP
+KERNEL_CXXFLAGS = $(CXXFLAGS:-Os=-Oz)
+ifneq ($(findstring clang,$(CXX)),)
+# Keep repeated instruction sequences out of the low-memory kernel image.
+KERNEL_CXXFLAGS += -mllvm -enable-machine-outliner=always
+endif
 
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm \
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/KTask.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
 	$(KERNEL_MEM_ASM) $(KERNEL_SERIAL_ASM) Adam/Opt/Boot/DskISORedSea.asm \
-	Adam/Opt/Boot/BootHDIns.asm Adam/Opt/Boot/BootMHDIns.asm Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm \
+	Adam/Opt/Boot/BootHDIns.asm Adam/Opt/Boot/BootMHDIns.asm Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Gr/GrAsm.asm Adam/Gr/GrTextBase.asm Adam/Gr/GrScrn.asm \
 	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocRecalc.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm Adam/Opt/Utils/LinkChk.asm Adam/Opt/Utils/Find.asm Adam/Opt/Utils/DocUtils.asm Adam/Opt/Utils/StrUtils.asm Adam/Opt/Utils/FileBMP.asm Adam/Opt/Utils/Diff.asm Adam/Opt/Utils/Merge.asm Adam/AMathODE.asm
 CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp Kernel/KDbg.cpp Kernel/MultiProc.cpp Kernel/Display.cpp Kernel/FontStd.cpp Kernel/FontCyrillic.cpp Kernel/SerialDev/Serial.cpp \
 	Kernel/KTask.cpp Kernel/Sched.cpp Kernel/KHashA.cpp Kernel/KHashB.cpp Kernel/KLoad.cpp Kernel/KLoadExports.cpp Kernel/KMathB.cpp Kernel/StrA.cpp \
@@ -227,6 +232,7 @@ ADAM_STARTUP_PROBES += Linux/Fixtures/AdamTextBaseProbe.HC Linux/Fixtures/AdamGr
 ADAM_STARTUP_PROBES += Linux/Fixtures/AdamPaletteProbe.HC Linux/Fixtures/AdamPaletteAOTProbe.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/AdamDCProbe.HC Linux/Fixtures/AdamDCAOTProbe.HC Linux/Fixtures/AdamGrInitProbe.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/GrMathDefaultProbe.HC Linux/Fixtures/GrMathAOTProbe.HC Linux/Fixtures/GrScreenAOTProbe.HC
+ADAM_STARTUP_PROBES += Linux/Fixtures/GrScrnBlotProbe.HC
 DEV_INFO_TEST_ISO := $(BUILD)/dev-info-test.iso
 DEV_INFO_PROBES := $(addprefix Linux/Fixtures/,DevInfoProbe.HC DevInfoSource.HC PCIBIOSProbe.HC PCIBIOSBuild.HC)
 CPU_REP_TEST_ISO := $(BUILD)/cpu-rep-test.iso
@@ -606,11 +612,11 @@ $(filter-out $(WINMGR_KERNEL_OBJ),$(TEST_ASM_OBJ)) $(COMPILER_ASM_OBJ): $(BUILD)
 
 $(CXX_OBJ) $(TEST_PROBE_OBJ): $(BUILD)/%.o: %.cpp Makefile
 	mkdir -p $(@D)
-	$(CXX) $(CXXFLAGS:-Os=-Oz) -ffunction-sections -fdata-sections -g1 -c -o $@ $<
+	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections -g1 -c -o $@ $<
 
 $(TEST_STARTUP_OBJ): $(BUILD)/Linux/KernelTest/%.o: %.cpp Makefile
 	mkdir -p $(@D)
-	$(CXX) $(CXXFLAGS:-Os=-Oz) -ffunction-sections -fdata-sections -g1 -DUNHOLYOS_BOOT_TESTS -c -o $@ $<
+	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections -g1 -DUNHOLYOS_BOOT_TESTS -c -o $@ $<
 
 $(COMPILER_CXX_OBJ): $(BUILD)/%.o: %.cpp Makefile
 	mkdir -p $(@D)

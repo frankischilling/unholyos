@@ -10,7 +10,7 @@ extern "C" uint64_t ClampCpp(uint64_t,uint64_t,uint64_t);
 
 constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
 
-static void GrFixZoomScale()
+extern "C" void GrFixZoomScaleCpp()
 {
   if (gr.scrn_zoom < 1)
     gr.scrn_zoom = 1;
@@ -32,7 +32,7 @@ extern "C" void GrScaleZoomCpp(uint64_t scale)
     return;
   auto old = F64FromI64(gr.scrn_zoom);
   gr.scrn_zoom = F64ToI64(F64MulBits(old, scale), 0x0C00);
-  GrFixZoomScale();
+  GrFixZoomScaleCpp();
 
   auto ratio = F64DivBits(old, F64FromI64(gr.scrn_zoom));
   ms.scale.x = F64MulBits(ms.scale.x, ratio);
@@ -48,12 +48,12 @@ extern "C" void GrScaleZoomCpp(uint64_t scale)
   ms.offset.z = offset(ms.pos.z, ms.offset.z);
   gr.sx = ms.pos.x - (gr.zoomed_dc->width >> 1) / gr.scrn_zoom;
   gr.sy = ms.pos.y - (gr.zoomed_dc->height >> 1) / gr.scrn_zoom;
-  GrFixZoomScale();
+  GrFixZoomScaleCpp();
 }
 
-static void GrZoomInScrn()
+extern "C" void GrZoomInScrnCpp()
 {
-  GrFixZoomScale();
+  GrFixZoomScaleCpp();
   auto zoom = gr.scrn_zoom;
   auto stride = gr.zoomed_dc->width_internal >> 3;
   auto src_stride = gr.dc1->width_internal >> 3;
@@ -277,11 +277,11 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,
   OutU8(0x3C5, 8);
 }
 
-static void GrUpdateVGAGraphics()
+extern "C" void GrUpdateVGAGraphicsCpp()
 {
   const uint8_t *src = gr.dc1->body;
   if (gr.scrn_zoom != 1) {
-    GrZoomInScrn();
+    GrZoomInScrnCpp();
     src = gr.zoomed_dc->body;
   }
   auto *cache = gr.scrn_image->body;
@@ -329,7 +329,7 @@ static bool GrUpdateTaskWin(CTask *task)
 {
   sys_task_being_scrn_updated = task;
   if (!(task->display_flags & DISPLAYF_NO_BORDER))
-    TextBorderCpp(sys_winmgr_task, task->win_left, task->win_right,
+    TextBorderCpp(CurrentTask(), task->win_left, task->win_right,
                   task->win_top, task->win_bottom, task->border_attr,
                   task == sys_focus_task);
   TextRectCpp(task->win_left, task->win_right, task->win_top, task->win_bottom,
@@ -369,7 +369,7 @@ static bool GrUpdateTaskWin(CTask *task)
   return true;
 }
 
-static void GrUpdateTaskODEs(CTask *task)
+extern "C" void GrUpdateTaskODEsCpp(CTask *task)
 {
   if (task->next_ode==reinterpret_cast<CMathODE *>(&task->next_ode)) {
     ODEsUpdateCpp(task);
@@ -385,7 +385,7 @@ static void GrUpdateTaskODEs(CTask *task)
   sys_task_being_scrn_updated=nullptr;
 }
 
-static void GrUpdateTasks()
+extern "C" void GrUpdateTasksCpp()
 {
   if (!sys_winmgr_task)
     return;
@@ -416,7 +416,7 @@ static void GrUpdateTasks()
     do {
       if (!TaskValidateCpp(task))
         break;
-      GrUpdateTaskODEs(task);
+      GrUpdateTaskODEsCpp(task);
       if (!TaskValidateCpp(task))
         break;
       task=task->next_task;
@@ -442,7 +442,7 @@ bool GrUpdateScrn()
     GrUpdateTextBG(view,GrTextBlink());
     GrUpdateTextFG(view,GrTextBlink());
   }
-  GrUpdateTasks();
+  GrUpdateTasksCpp();
   if (graphics)
     DCBlotColor8(gr.dc2, gr.dc);
 
@@ -463,6 +463,51 @@ bool GrUpdateScrn()
   }
   DCBlotColor4(gr.dc1->body, gr.dc2->body, gr.dc_cache->body,
                gr.dc2->height * gr.dc2->width_internal >> 3);
-  GrUpdateVGAGraphics();
+  GrUpdateVGAGraphicsCpp();
   return true;
+}
+
+extern "C" void GrUpdateTaskWinCpp(CTask *task)
+{
+  if (!GrUpdateTaskWin(task))
+    sys_task_being_scrn_updated=nullptr;
+}
+
+extern "C" void GrUpdateTextBGCpp()
+{
+  const auto view=GrTextView();
+  GrUpdateTextBG(view,GrTextBlink());
+}
+
+extern "C" void GrUpdateTextFGCpp()
+{
+  const auto view=GrTextView();
+  GrUpdateTextFG(view,GrTextBlink());
+}
+
+extern "C" void DCBlotColor8Cpp(CDC *dc,CDC *img)
+{
+  const auto len=static_cast<int64_t>(uint64_t(img->width_internal)*img->height);
+  if (len<=0)
+    return;
+  const auto dst=reinterpret_cast<uintptr_t>(dc->body);
+  const auto src=reinterpret_cast<uintptr_t>(img->body);
+  if (dst>src && dst-src<uint64_t(len)) {
+    // Forward writes to an overlapping image can change later source bytes.
+    for (int64_t i=0;i<len;i++)
+      if (img->body[i]!=TRANSPARENT)
+        dc->body[i]=img->body[i];
+  } else
+    DCBlotColor8(dc,img);
+}
+
+extern "C" void GrUpdateTextModeTextCpp()
+{
+  GrUpdateTextModeText(GrTextBlink());
+}
+
+extern "C" void GrUpdateScrnCpp()
+{
+  if (!GrUpdateScrn())
+    RethrowHolyC();
 }

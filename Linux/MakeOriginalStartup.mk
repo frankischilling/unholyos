@@ -28,7 +28,7 @@ ORIGINAL_MEDIA_ARGS = $(DISTRO_ARGS) $(subst $(KERNEL_MAP),$(ORIGINAL_MEDIA_MAP)
 
 $(ORIGINAL_STARTUP_OBJ): StartOS.cpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp Adam/Gr/GrGlbls.hpp Compiler/CompilerA.hpp Makefile Linux/MakeOriginalStartup.mk
 	mkdir -p $(@D)
-	$(CXX) $(CXXFLAGS:-Os=-Oz) -ffunction-sections -fdata-sections -g1 -DUNHOLYOS_ORIGINAL_STARTUP -c -o $@ $<
+	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections -g1 -DUNHOLYOS_ORIGINAL_STARTUP -c -o $@ $<
 
 -include $(ORIGINAL_STARTUP_OBJ:.o=.d)
 

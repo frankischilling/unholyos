@@ -470,6 +470,8 @@ constexpr CTextProbe adam_startup_probes[]{
      "Adam graphics init 3F DONE\n",{},true},
     gr_math_default_probes[0],
     gr_math_default_probes[1],
+    {"gr-screen-blot","/GrScrnBlotProbe.HC","","GrScrn blot "," DONE",
+     "GrScrn blot 7 DONE\n",{},true},
     {"gr-screen-aot","/GrScreenAOTProbe.HC","","GrScreen module "," DONE",
      "GrScreen module 1 DONE\n",{},true,nullptr,true}};
 

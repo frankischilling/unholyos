@@ -237,6 +237,9 @@ void CtrlAltZHC(),Scrn2ClipHC(),CtrlAltSHC();
 void GridInitHC(),MsUpdateHC(),MsSetHC();
 void GrPaletteColorSetHC(),GrPaletteColorGetHC();
 void GrPaletteGetHC(),GrPaletteSetHC(),PaletteSetStdHC();
+void GrUpdateTaskODEsHC(),GrUpdateTaskWinHC(),GrUpdateTasksHC();
+void GrFixZoomScaleHC(),GrZoomInScrnHC(),GrUpdateTextBGHC(),GrUpdateTextFGHC();
+void DCBlotColor8HC(),GrUpdateTextModeTextHC(),GrUpdateVGAGraphicsHC(),GrUpdateScrnHC();
 void GrScaleZoomHC(),DrawStdMsHC(),DrawWaitMsHC(),DrawGrabMsHC();
 void SignI64HC(),RandI16HC(),RandU16HC(),RandI32HC();
 void RandU32HC(),RandI64HC(),RandU64HC(),RandHC();
@@ -1060,7 +1063,18 @@ bool LoadKernel(CTask &task)
       {"GrPaletteColorGet", reinterpret_cast<uintptr_t>(GrPaletteColorGetHC)},
       {"GrPaletteGet", reinterpret_cast<uintptr_t>(GrPaletteGetHC)},
       {"GrPaletteSet", reinterpret_cast<uintptr_t>(GrPaletteSetHC)},
+      {"GrUpdateTaskODEs", reinterpret_cast<uintptr_t>(GrUpdateTaskODEsHC)},
+      {"GrUpdateTaskWin", reinterpret_cast<uintptr_t>(GrUpdateTaskWinHC)},
+      {"GrUpdateTasks", reinterpret_cast<uintptr_t>(GrUpdateTasksHC)},
+      {"GrFixZoomScale", reinterpret_cast<uintptr_t>(GrFixZoomScaleHC)},
       {"GrScaleZoom", reinterpret_cast<uintptr_t>(GrScaleZoomHC)},
+      {"GrZoomInScrn", reinterpret_cast<uintptr_t>(GrZoomInScrnHC)},
+      {"GrUpdateTextBG", reinterpret_cast<uintptr_t>(GrUpdateTextBGHC)},
+      {"GrUpdateTextFG", reinterpret_cast<uintptr_t>(GrUpdateTextFGHC)},
+      {"DCBlotColor8", reinterpret_cast<uintptr_t>(DCBlotColor8HC)},
+      {"GrUpdateTextModeText", reinterpret_cast<uintptr_t>(GrUpdateTextModeTextHC)},
+      {"GrUpdateVGAGraphics", reinterpret_cast<uintptr_t>(GrUpdateVGAGraphicsHC)},
+      {"GrUpdateScrn", reinterpret_cast<uintptr_t>(GrUpdateScrnHC)},
       {"DrawStdMs", reinterpret_cast<uintptr_t>(DrawStdMsHC)},
       {"DrawWaitMs", reinterpret_cast<uintptr_t>(DrawWaitMsHC)},
       {"DrawGrabMs", reinterpret_cast<uintptr_t>(DrawGrabMsHC)},

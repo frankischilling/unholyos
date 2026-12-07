@@ -1,0 +1,27 @@
+BITS 64
+%include "Kernel/KernelA.inc"
+SECTION .text
+
+GLOBAL GrUpdateTaskODEsHC,GrUpdateTaskWinHC,GrUpdateTasksHC
+GLOBAL GrFixZoomScaleHC,GrScaleZoomHC,GrZoomInScrnHC
+GLOBAL GrUpdateTextBGHC,GrUpdateTextFGHC,DCBlotColor8HC
+GLOBAL GrUpdateTextModeTextHC,GrUpdateVGAGraphicsHC,GrUpdateScrnHC
+EXTERN GrUpdateTaskODEsCpp,GrUpdateTaskWinCpp,GrUpdateTasksCpp
+EXTERN GrFixZoomScaleCpp,GrScaleZoomCpp,GrZoomInScrnCpp
+EXTERN GrUpdateTextBGCpp,GrUpdateTextFGCpp,DCBlotColor8Cpp
+EXTERN GrUpdateTextModeTextCpp,GrUpdateVGAGraphicsCpp,GrUpdateScrnCpp
+
+HOLYC_CPP GrUpdateTaskODEsHC,GrUpdateTaskODEsCpp,1
+HOLYC_CPP GrUpdateTaskWinHC,GrUpdateTaskWinCpp,1
+HOLYC_CPP GrUpdateTasksHC,GrUpdateTasksCpp,0
+HOLYC_CPP GrFixZoomScaleHC,GrFixZoomScaleCpp,0
+HOLYC_CPP GrScaleZoomHC,GrScaleZoomCpp,1
+HOLYC_CPP GrZoomInScrnHC,GrZoomInScrnCpp,0
+HOLYC_CPP GrUpdateTextBGHC,GrUpdateTextBGCpp,0
+HOLYC_CPP GrUpdateTextFGHC,GrUpdateTextFGCpp,0
+HOLYC_CPP DCBlotColor8HC,DCBlotColor8Cpp,2
+HOLYC_CPP GrUpdateTextModeTextHC,GrUpdateTextModeTextCpp,0
+HOLYC_CPP GrUpdateVGAGraphicsHC,GrUpdateVGAGraphicsCpp,0
+HOLYC_CPP GrUpdateScrnHC,GrUpdateScrnCpp,0
+
+SECTION .note.GNU-stack noalloc noexec nowrite progbits
