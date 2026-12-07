@@ -294,6 +294,9 @@ constexpr char stack_operand_output[]=
 constexpr char rax_store_output[]=
     "RW global 1 1\nRW static 1 0\nRW frame 1 0\nRW pointer 0 0\n"
     "RW array 1 0\nRW narrow 1 1\nRW used 1 1\nRW float 1 1 DONE\n";
+constexpr char rax_update_output[]=
+    "RU add 1 1\nRU sub 1 1\nRU xor 1 1\nRU and 1\nRU or 1 1\n"
+    "RU used 1 1\nRU small 1 1\nRU small used 32770 -32766 DONE\n";
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
@@ -335,6 +338,8 @@ constexpr CTextProbe processor_services_probes[]{
      global_operand_module_output},
     {"stack-operand", "/StackOperandProbe.HC", "/StackOperandProbe.BIN.Z",
      "PI imm ", "DONE", stack_operand_output, {}, true},
+    {"rax-update", "/RaxUpdateProbe.HC", "/RaxUpdateProbe.BIN.Z",
+     "RU add ", "DONE", rax_update_output, {}, true},
     {"rax-store", "/RaxStoreProbe.HC", "/RaxStoreProbe.BIN.Z",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
@@ -384,6 +389,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "GB word ", "DONE", global_operand_output, {}, true},
     {"stack-operand", "/StackOperandProbe.HC", "",
      "PI imm ", "DONE", stack_operand_output, {}, true},
+    {"rax-update", "/RaxUpdateProbe.HC", "",
+     "RU add ", "DONE", rax_update_output, {}, true},
     {"rax-store", "/RaxStoreProbe.HC", "",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",

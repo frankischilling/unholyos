@@ -32,6 +32,7 @@ ArgumentValueProbe
 GlobalOperandProbe
 StackOperandProbe
 RaxStoreProbe
+RaxUpdateProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

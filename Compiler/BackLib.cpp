@@ -45,7 +45,7 @@ static CModr ICModr1(uint8_t base,uint8_t index,uint8_t shift,int32_t disp,
   uint8_t rex=0x40 | (wide?8:0) | (reg>=8?4:0) |
               (has_index && index>=8?2:0) | (base>=8?1:0);
   if (rex==0x40)
-    rex=0; // Only AL/AX/EAX/RAX are used by the public encoders.
+    rex=0;
   return {rex,uint8_t((mode<<6)|((reg&7)<<3)|(sib?4:base&7)),
           uint8_t((shift<<6)|((has_index?index&7:4)<<3)|(base&7)),
           uint8_t(mode==1?1:mode==2?4:0),sib,true};
@@ -75,6 +75,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
 {
   size_t width=TypeSize(type);
   bool wide=width==8;
+  uint8_t update_opcode=0;
   switch (op) {
     case CMemOp::Lea:
       if (!wide || !IsInt(type))
@@ -103,6 +104,18 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       if (!IsInt(type) || group>1)
         return {};
       break;
+    case CMemOp::Update:
+      if (!wide || !IsInt(type))
+        return {};
+      switch (group) {
+        case IC_AND: update_opcode=0x21; break;
+        case IC_OR:  update_opcode=0x09; break;
+        case IC_XOR: update_opcode=0x31; break;
+        case IC_ADD: update_opcode=0x01; break;
+        case IC_SUB: update_opcode=0x29; break;
+        default: return {};
+      }
+      break;
     case CMemOp::FltLoad:
     case CMemOp::FltStore:
     case CMemOp::FltArith:
@@ -113,8 +126,8 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     default:
       return {};
   }
-  const uint8_t slash=op==CMemOp::Load || op==CMemOp::FltArith ||
-                      op==CMemOp::IncDec?group:
+  const uint8_t slash=op==CMemOp::Load || op==CMemOp::Store ||
+                      op==CMemOp::FltArith || op==CMemOp::IncDec?group:
                       op==CMemOp::FltStore?3:op==CMemOp::Push?6:
                       op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull?7:0;
   auto modr=ICModr1(base,index,shift,disp,slash,wide);
@@ -127,6 +140,8 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     ICU8(code,0x66);
   if (modr.rex)
     ICU8(code,modr.rex);
+  else if (op==CMemOp::Store && width==1 && 4<=slash && slash<8)
+    ICU8(code,0x40); // Select SPL/BPL/SIL/DIL instead of AH/CH/DH/BH.
   switch (op) {
     case CMemOp::Lea:
       ICU8(code,0x8D);
@@ -149,6 +164,9 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       break;
     case CMemOp::Store:
       ICU8(code,width==1?0x88:0x89);
+      break;
+    case CMemOp::Update:
+      ICU8(code,update_opcode);
       break;
     case CMemOp::Push:
       ICU8(code,0xFF);
