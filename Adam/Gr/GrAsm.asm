@@ -200,40 +200,54 @@ IsPixCovered0Cpp:
 	RET
 
 ; TempleOS GrUpdateTextBG writes eight scanlines for each text cell.
-GrUpdateTextBGRow:
-.cell:
+%macro GR_UPDATE_TEXT_BG 1
+%%cell:
 	LODSD
-	MOV	R10D,EAX
-	SHR	R10D,8
 	TEST	EAX,0x70000000
-	JZ	.color
+	JZ	%%color
 	BT	EAX,30
-	JNC	.invert
-	NOT	R10B
-.invert:
+	JNC	%%invert
+	NOT	AH
+%%invert:
 	BT	EAX,29
-	JNC	.blink
-	ROR	R10B,4
-.blink:
+	JNC	%%blink
+	ROR	AH,4
+%%blink:
 	BT	EAX,28
-	JNC	.color
+	JNC	%%color
 	TEST	R9B,R9B
-	JZ	.color
-	ROR	R10B,4
-.color:
-	SHR	R10B,4
-	MOVZX	R10D,R10B
-	MOV	R10,[R8+R10*8]
+	JZ	%%color
+	ROR	AH,4
+%%color:
+	SHR	EAX,12
+	AND	EAX,15
+	MOV	R10,[R8+RAX*8]
+%if %1
+%assign scanline 0
+%rep 8
+	MOV	[RDI+scanline*%1],R10
+%assign scanline scanline+1
+%endrep
+%else
 	MOV	R11,RDI
 %rep 7
 	MOV	[R11],R10
 	ADD	R11,RCX
 %endrep
 	MOV	[R11],R10
+%endif
 	ADD	RDI,8
 	DEC	RDX
-	JNZ	.cell
+	JNZ	%%cell
 	RET
+%endmacro
+
+GrUpdateTextBGRow:
+	CMP	RCX,640
+	JNE	.strided
+	GR_UPDATE_TEXT_BG 640
+.strided:
+	GR_UPDATE_TEXT_BG 0
 
 ; Draw a TextBase row, carrying the pan into the signed glyph offsets.
 GrUpdateTextFGRow:

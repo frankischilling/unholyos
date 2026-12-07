@@ -1647,6 +1647,12 @@ coordinates by the old speed divided by the new speed.
 `Compiler/AdamRecords.cpp` supplies the field formats from `CGridGlbls`
 in `Kernel/KernelA.HH` to the native compiler.
 
+`GrAsm.asm::GrUpdateTextBGRow` decodes background attributes in the
+packed text cell. At the desktop's 640-byte stride it writes the eight
+scanlines with fixed offsets. Other strides use the reference's pointer
+increments. Both paths keep the store order in
+`Adam/Gr/GrScrn.HC::GrUpdateTextBG` and use the live `gr.to_8_colors` table.
+
 `GrUpdateTextFG` follows `Adam/Gr/GrScrn.HC` when adding pan offsets
 to the TextBase glyph displacement. A carry out of the packed field can
 place a glyph 32 rows of pixels lower. The native row renderer draws
