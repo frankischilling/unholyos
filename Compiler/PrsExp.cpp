@@ -648,7 +648,24 @@ private:
     if (token == TK_PLUS_PLUS || token == TK_MINUS_MINUS) {
       paren.prefix = true;
       Lex(state);
-      return IncDec(Term(depth + 1, expr, paren), token == TK_PLUS_PLUS, true);
+      // PrsExp.HC consumes PREINC/PREDEC in PE_DEREFERENCE before it
+      // applies pending explicit unary dereferences. A call result cannot
+      // consume the update, and a postfix update has already consumed it.
+      unsigned dereferences=0;
+      while (cc.token=='*') {
+        if (depth+1+dereferences>=PRS_STK_MAX)
+          return NO_IC;
+        ++dereferences;
+        Lex(state);
+      }
+      auto value=Term(depth+1+dereferences,expr,paren);
+      if (!dereferences || IsLValue(value))
+        value=IncDec(value,token==TK_PLUS_PLUS,true);
+      while (dereferences && value!=NO_IC) {
+        value=Deref(value,true);
+        --dereferences;
+      }
+      return value;
     }
     if (token == '&' || token == '*') {
       paren.prefix = true;

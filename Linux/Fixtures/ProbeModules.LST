@@ -24,6 +24,7 @@ CmpControlProbe
 StackGrowthProbe
 ComparisonBranchProbe
 IntegerBranchProbe
+UnitIncDecProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

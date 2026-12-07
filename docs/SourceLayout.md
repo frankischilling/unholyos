@@ -4389,6 +4389,21 @@ results, operand visits and flags in source and guest-compiled modules.
 
 ## Backend instruction selection and templates
 
+Unlocked integer unit increments and decrements follow
+`BackB.HC::ICPreIncDec` and `ICPostIncDec`. A register operand updates
+at 64 bits. A memory operand updates at its declared width and its
+address is evaluated once. INC and DEC preserve carry. The backend
+reads the old value for a used postfix result and the new value for a
+used prefix result. A standalone update in a function skips that read.
+
+`PrsExp.HC::PrsExpression` consumes a prefix update at
+`PE_DEREFERENCE` before applying pending explicit unary dereferences.
+So `--*p` steps the pointer before reading the byte, and `--(*p)`
+updates the byte itself. A bare function-call result leaves the prefix
+update unused, as in `--*PointerCall(p)`. A postfix update takes priority
+in `--*p++`. `UnitIncDecProbe.HC` covers the parser and the emitted update
+in JIT and AOT.
+
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,
 unary instructions and min/max selection; `BackFA.cpp` and `BackFB.cpp`
