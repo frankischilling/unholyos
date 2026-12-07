@@ -485,9 +485,7 @@ static void WinCtrlClick(CCtrl *c,int64_t origin_x,int64_t origin_y,
     return;
   int64_t x = uint64_t(ms.pos.x) - origin_x;
   int64_t y = uint64_t(ms.pos.y) - origin_y;
-  uint64_t result;
-  CallHolyC4Checked(function, reinterpret_cast<uintptr_t>(c), x, y, down,
-                    &result);
+  CallHolyC4(function, reinterpret_cast<uintptr_t>(c), x, y, down);
 }
 
 static bool WinCtrlMouse(bool old_lb, bool old_rb)
@@ -538,15 +536,14 @@ static bool WinCtrlMouse(bool old_lb, bool old_rb)
   }
   if (ms.has_wheel && task == focus && wheel_z != ms.pos.z) {
     int64_t delta = uint64_t(ms.pos.z) - wheel_z;
-    wheel_z = ms.pos.z;
     auto *head = CtrlHead(task);
     for (auto *c = task->next_ctrl; c != head; c = c->next)
       if (c->wheel_chg) {
-        uint64_t result;
-        CallHolyC2Checked(c->wheel_chg, reinterpret_cast<uintptr_t>(c), delta,
-                          &result);
+        CallHolyC2(c->wheel_chg, reinterpret_cast<uintptr_t>(c), delta);
+        wheel_z = ms.pos.z;
         return true;
       }
+    wheel_z = ms.pos.z;
   }
   return false;
 }
@@ -865,6 +862,15 @@ extern "C" [[noreturn]] void WinMgrLoopCpp()
 extern "C" void WinMgrTaskInitCpp()
 {
   scrncast.dc2_alias=DCAliasCpp(gr.dc2,CurrentTask());
+}
+
+extern "C" void WinMgrCatchCpp()
+{
+  BeepCpp(62, false);
+  win_ctrl.ctrl = nullptr;
+  if (ms_hard.install_attempts)
+    KbdMsHndlr(false,true);
+  CurrentTask()->catch_except = true;
 }
 
 bool WinMgrInit()

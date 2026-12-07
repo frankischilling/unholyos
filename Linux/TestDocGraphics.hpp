@@ -450,6 +450,7 @@ inline void CCharacterGraphicsTest::RunControlCaptureOrigin()
   cmd("CaptureAddresses;");
   const auto mouse = addresses("CAPMS ", {16, 1, 1});
   const auto fields = addresses("CAPST ", {128, 8, 8});
+  const auto abort = addresses("CAPEX ", {72, 1, 8});
   cmd("CaptureStart;0;");
 
   uint64_t task = 0;
@@ -486,6 +487,57 @@ inline void CCharacterGraphicsTest::RunControlCaptureOrigin()
              ReadPhysical<1>(vm, task + offsetof(CTask, pix_top))[0] == 48;
     }, "The control capture probe did not return to its starting position");
   }
+  const auto failure = [&] { return ReadPhysical<9>(vm, abort[0]); };
+  const auto arm = [&] {
+    key("e");
+    wait([&](const Cells &) { return failure()[0]==1; },
+         "The control exception probe did not arm");
+  };
+  const auto resumed = [&] {
+    wait([&](const Cells &) { return failure()[4]!=UINT64_MAX; },
+         "Window updates did not return after the control exception");
+    const auto data=failure();
+    if (data[4]<650 || data[5])
+      throw std::runtime_error("Control exception recovery took "+
+                               std::to_string(data[4])+" jiffies with "+
+                               std::to_string(data[5])+" extra updates");
+  };
+  for (bool right : {false,true}) {
+    move_pointer(44,68,mouse,0);
+    const auto release_addr=fields[0]+(right*8+5)*sizeof(uint64_t);
+    const auto releases=ReadPhysical<1>(vm,release_addr)[0];
+    arm();
+    pointer_button(true,mouse,right);
+    wait([&](const Cells &) { return failure()[1]==1; },
+         "The captured control did not throw");
+    MouseMove(vm,100,84);
+    MouseButton(vm,right ? "right" : "left",false);
+    wait([&](const Cells &) {
+      return !ReadPhysical<1>(vm,mouse[right ? 2 : 1],'b')[0] &&
+             ReadPhysical<1>(vm,mouse[0])[0]>70;
+    }, "The pointer did not release outside the aborted control");
+    resumed();
+    const auto release=ReadPhysical<3>(vm,release_addr);
+    if (release[0]!=releases)
+      throw std::runtime_error("An aborted capture delivered a release at "+
+                               std::to_string(release[1])+","+
+                               std::to_string(release[2]));
+  }
+
+  Check(ReadPhysical<1>(vm,abort[1],'b')[0],"The mouse wheel is unavailable");
+  arm();
+  MouseButton(vm,"wheel-up",true);
+  MouseButton(vm,"wheel-up",false);
+  wait([&](const Cells &) { return failure()[1]==1; },
+       "The wheel callback did not throw");
+  resumed();
+  wait([&](const Cells &) { return failure()[6]!=0; },
+       "The wheel delta was lost after the callback threw");
+  const auto wheel=failure();
+  Check(wheel[6]==1 && wheel[7] && wheel[7]==wheel[8],
+        "Wheel recovery changed the pending delta");
+  std::cout << "The window manager unwound failed captures and retried the wheel delta\n";
+
   key("q");
   wait([&](const Cells &) {
     return ReadPhysical<1>(vm, fields[2])[0] != task;
