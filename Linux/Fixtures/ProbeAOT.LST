@@ -15,9 +15,11 @@ AddressFoldProbe
 AddressFoldNativeProbe
 
 BackendAOTProbe
+FloatConvertAOTProbe
 DivFaultAOTProbe
 
 BackendProbe
+FloatConvertProbe
 BackendNativeProbe
 DivFaultProbe
 

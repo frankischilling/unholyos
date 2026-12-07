@@ -317,9 +317,12 @@ private:
           return NO_IC;
         Lex(state);
       }
-      return Add({0, operands[0], operands[1], opcode,
-                  ClassValueType(*callee.return_class), false, false, true,
-                  NO_IC, callee.return_class});
+      auto call=Add({0, operands[0], operands[1], opcode,
+                    ClassValueType(*callee.return_class), false, false, true,
+                    NO_IC, callee.return_class});
+      if (call!=NO_IC && opcode==IC_TO_I64)
+        coc.code[call].to_i64_call=true;
+      return call;
     }
     bool variadic = callee.cls.flags & FF_DOT_DOT_DOT;
     if ((target == NO_IC && !callee.exe_addr && &callee != fun &&

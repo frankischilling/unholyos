@@ -87,6 +87,11 @@ static bool FltMemRhs(const CIntermediateCode *code,const CIntermediateCode &nod
   return base.code==IC_DEREF && (base.local_reg || FrameAddress(base.address));
 }
 
+static bool FltIntConst(const CIntermediateCode &node)
+{
+  return node.code==IC_IMM_I64 && IsInt(node.type);
+}
+
 // BackFA.HC links adjacent x87 operations. A store to an F64 variable or
 // the argument stack rounds the result, while FISTTP consumes ST0 directly.
 static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
@@ -94,11 +99,18 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
 {
   if (depth>=512) return false;
   const auto &node=code[index];
-  if (node.code==IC_IMM_F64) {
-    if (auto op=ICBuiltInFloatConst(node.data,GetOptionCpp(OPTf_NO_BUILTIN_CONST))) {
+  if (node.code==IC_IMM_F64 || FltIntConst(node)) {
+    // OptPass3.HC converts integer literals to binary64 at compile time.
+    const auto bits=node.type==RT_F64 ? node.data : F64FromI64(node.data);
+    if (auto op=ICBuiltInFloatConst(bits,GetOptionCpp(OPTf_NO_BUILTIN_CONST)))
       out.Bytes(op&255,op>>8);
-      return true;
+    else {
+      out.MoveRAX(bits);
+      out.Bytes(0x50); // PUSH RAX
+      out.FloatMem(0xDD,0,0); // FLD
+      out.Bytes(0x58); // POP RAX
     }
+    return true;
   }
   if (node.code==IC_DEREF && node.type==RT_F64 && !node.local_reg)
     return EmitAddress(out,code,node,CMemOp::FltLoad,depth+1,slots);
@@ -123,35 +135,55 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
     return EmitAddress(out,code,right,CMemOp::FltArith,depth+1,slots,
                        FltArithGroup(op,false));
   }
-  const bool simple=right.code==IC_IMM_F64 || right.code==IC_IMM_I64 ||
-      (right.code==IC_DEREF && (right.local_reg || FrameAddress(right.address)));
+  const bool left_f64=left.type==RT_F64 || FltIntConst(left);
+  const bool right_f64=right.type==RT_F64 || FltIntConst(right);
+  const bool simple=(right_f64 || !FloatOp(left)) &&
+      (right.code==IC_IMM_F64 || right.code==IC_IMM_I64 ||
+       (right.code==IC_DEREF && (right.local_reg || FrameAddress(right.address))));
   if (simple) {
     if (!EmitFloat(out,code,node.left,depth+1,slots) ||
         !EmitFloat(out,code,node.right,depth+1,slots)) return false;
     // FADDP, FMULP, FSUBP or FDIVP ST1,ST0.
     out.Bytes(0xDE,0xC1+8*FltArithGroup(op,true));
   } else {
-    // The right operand may call a function or change the left lvalue.
-    if (!Emit(out,code,node.left,depth+1,slots)) return false;
-    out.Bytes(0x50);
-    if (!EmitFloat(out,code,node.right,depth+1,slots+1)) return false;
-    if (left.type==RT_F64) {
-      out.FloatMem(0xDC,FltArithGroup(op,true),0);
+    // A runtime integer conversion starts a new x87 chain in OptPass789A.HC.
+    // Also save the left value before a right operand with side effects.
+    if (FltIntConst(left))
+      out.MoveRAX(F64FromI64(left.data));
+    else if (!Emit(out,code,node.left,depth+1,slots))
+      return false;
+    out.Bytes(0x50); // PUSH RAX
+    if (!left_f64 && FloatOp(right)) {
+      if (!Emit(out,code,node.right,depth+1,slots+1)) return false;
+      out.FloatMem(0xDF,5,0); // FILD
+      out.Bytes(0x48,0x89,0x04,0x24); // MOV [RSP],RAX
+      out.FloatMem(0xDC,FltArithGroup(op,false),0);
     } else {
-      out.FloatMem(0xDF,5,0);
-      out.Bytes(0xDE,0xC1+8*FltArithGroup(op,false));
+      if (!EmitFloat(out,code,node.right,depth+1,slots+1)) return false;
+      if (left_f64)
+        out.FloatMem(0xDC,FltArithGroup(op,true),0);
+      else {
+        out.FloatMem(0xDF,5,0); // FILD
+        out.Bytes(0xDE,0xC1+8*FltArithGroup(op,false));
+      }
     }
-    out.Bytes(0x58);
+    out.Bytes(0x58); // POP RAX
   }
   return true;
 }
 
 static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
-                      unsigned depth,unsigned slots,CRawType type)
+                      unsigned depth,unsigned slots,CRawType type,
+                      bool to_i64_call=false)
 {
   if (FloatOp(code[index]) && !IsVoid(type)) {
     if (!EmitFloat(out,code,index,depth,slots)) return false;
     out.Bytes(0x50);
+    if (to_i64_call) {
+      // ICToI64 sees its argument after the call's F64 result boundary.
+      out.FloatMem(0xDD,3,0); // FSTP
+      out.FloatMem(0xDD,0,0); // FLD
+    }
     out.FloatMem(0xDD,type==RT_F64 ? 3 : 1,0); // FSTP or FISTTP
     out.Bytes(0x58);
   } else {
@@ -342,7 +374,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (FloatOp(node))
     return EmitValue(out,code,index,depth,stack_slots,RT_F64);
   if (op==IC_TO_I64)
-    return EmitValue(out,code,node.left,depth+1,stack_slots,RT_I64);
+    return EmitValue(out,code,node.left,depth+1,stack_slots,RT_I64,
+                     node.to_i64_call);
   if (op == IC_GET_RFLAGS) {
     out.Bytes(0x9C, 0x58); // PUSHFQ; POP RAX
     return true;
