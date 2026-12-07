@@ -16,10 +16,12 @@ AddressFoldNativeProbe
 
 BackendAOTProbe
 FloatConvertAOTProbe
+FloatPoolAOTProbe
 DivFaultAOTProbe
 
 BackendProbe
 FloatConvertProbe
+FloatPoolProbe
 BackendNativeProbe
 DivFaultProbe
 
