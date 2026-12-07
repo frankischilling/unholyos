@@ -416,31 +416,36 @@ static void StackScratch(CCodeOut &out,bool load,unsigned slot)
   out.Immediate(8*slot,short_disp?1:4); // MOV RCX,[RSP+disp] or its inverse.
 }
 
-static void EmitUserStack(CCodeOut &out,bool push,unsigned pending)
+static void MoveUserPush(CCodeOut &out,unsigned pending)
+{
+  if (!pending)
+    return;
+  // Move the new word above the expression spills and call setup words.
+  out.Bytes(0x51,0x52); // PUSH RCX; PUSH RDX
+  out.Memory(CMemOp::Load,RT_I64,4,16,0,16,2);
+  for (unsigned i=2;i<2+pending;i++) {
+    StackScratch(out,true,i+1);
+    StackScratch(out,false,i);
+  }
+  out.LocalMove(1,2);
+  StackScratch(out,false,2+pending);
+  out.Bytes(0x5A,0x59); // POP RDX; POP RCX
+}
+
+static void EmitUserPop(CCodeOut &out,unsigned pending)
 {
   if (!pending) {
-    out.Bytes(push?0x50:0x58); // PUSH or POP RAX.
+    out.Bytes(0x58); // POP RAX
     return;
   }
-  // Expression spills and call setup words sit below the user's stack.
-  // Keep their order while inserting or removing a word above them.
-  if (push) out.Bytes(0x48,0x8D,0x64,0x24,0xF8); // LEA RSP,[RSP-8]
   out.Bytes(0x51); // Preserve RCX without changing flags.
-  if (push) {
-    for (unsigned i=1;i<=pending;i++) {
-      StackScratch(out,true,i+1);
-      StackScratch(out,false,i);
-    }
-    out.Memory(CMemOp::Store,RT_I64,4,16,0,8*(pending+1));
-  } else {
-    out.Memory(CMemOp::Load,RT_I64,4,16,0,8*(pending+1));
-    for (unsigned i=pending;i>0;i--) {
-      StackScratch(out,true,i);
-      StackScratch(out,false,i+1);
-    }
+  out.Memory(CMemOp::Load,RT_I64,4,16,0,8*(pending+1));
+  for (unsigned i=pending;i>0;i--) {
+    StackScratch(out,true,i);
+    StackScratch(out,false,i+1);
   }
   out.Bytes(0x59); // POP RCX
-  if (!push) out.Bytes(0x48,0x8D,0x64,0x24,0x08); // LEA RSP,[RSP+8]
+  out.Bytes(0x48,0x8D,0x64,0x24,0x08); // LEA RSP,[RSP+8]
 }
 
 static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
@@ -634,18 +639,25 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return !out.failed;
   }
   if (op==IC_POP) {
-    EmitUserStack(out,false,stack_slots-out.stack_base);
+    EmitUserPop(out,stack_slots-out.stack_base);
     return true;
   }
-  if (op==IC_PUSH || op==IC_SET_RAX || op==IC_SET_RBP || op==IC_SET_RSP ||
-      op==IC_SET_RFLAGS || op==IC_CLFLUSH || op==IC_INVLPG) {
+  if (op==IC_PUSH || op==IC_SET_RFLAGS) {
+    if (!EmitArg(out,code,node.left,depth+1,stack_slots,RT_I64))
+      return false;
+    if (op==IC_PUSH)
+      MoveUserPush(out,stack_slots-out.stack_base);
+    else
+      out.Bytes(0x9D); // POPFQ
+    return !out.failed;
+  }
+  if (op==IC_SET_RAX || op==IC_SET_RBP || op==IC_SET_RSP ||
+      op==IC_CLFLUSH || op==IC_INVLPG) {
     if (!Emit(out,code,node.left,depth+1,stack_slots)) return false;
     out.Convert(code[node.left].type,RT_I64);
     switch (op) {
-      case IC_PUSH:       EmitUserStack(out,true,stack_slots-out.stack_base); break;
       case IC_SET_RBP:    out.Bytes(0x48,0x89,0xC5); break; // MOV RBP,RAX
       case IC_SET_RSP:    out.Bytes(0x48,0x89,0xC4); break; // MOV RSP,RAX
-      case IC_SET_RFLAGS: out.Bytes(0x50,0x9D); break; // PUSH RAX; POPFQ
       case IC_CLFLUSH:    out.Bytes(0x0F,0xAE,0x38); break; // CLFLUSH [RAX]
       case IC_INVLPG:     out.Bytes(0x0F,0x01,0x38); break; // INVLPG [RAX]
       default: break; // SetRAX leaves the operand in RAX.
