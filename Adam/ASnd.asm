@@ -56,17 +56,18 @@ SndScaleRem:
   POP RAX
   RET
 
-; tM adds the correction and divides before storing the result.
-GLOBAL MusicTimeSeconds
-MusicTimeSeconds:
-  PUSH RDI
-  PUSH RSI
-  PUSH RDX
-  FILD QWORD [RSP+16]
-  FADD QWORD [RSP+8]
-  FDIV QWORD [RSP]
-  FSTP QWORD [RSP+16]
-  ADD RSP,16
+%define CMusicGlbls_tM_correction 80
+EXTERN cnts,music,MusicJiffyRate
+GLOBAL tMHC,tMCpp
+
+; Both callers pass no arguments and receive the F64 bits in RAX.
+tMHC:
+tMCpp:
+  FILD QWORD [REL cnts]
+  FADD QWORD [REL music+CMusicGlbls_tM_correction]
+  SUB RSP,8
+  FDIV QWORD [REL MusicJiffyRate]
+  FSTP QWORD [RSP]
   POP RAX
   RET
 
