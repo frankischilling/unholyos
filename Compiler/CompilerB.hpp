@@ -249,6 +249,22 @@ public:
       MoveRAX(buf ? reinterpret_cast<uintptr_t>(buf + offset) : 0);
   }
 
+  void PushStringAddress(size_t offset)
+  {
+    needs_jit_layout=true;
+    if (aot || (jit_base && jit_base<=INT32_MAX &&
+                jit_span<=INT32_MAX-jit_base)) {
+      Byte(0x68); // PUSH imm32
+      if (aot && buf && !AOTRelAdd(*aot,aot->size+size,nullptr,nullptr,IET_ABS_ADDR))
+        failed=true;
+      Immediate((aot?aot->size:jit_base)+offset,4);
+    } else {
+      Bytes(0x48,0x8D,0x1D); // LEA RBX,[RIP+disp32]
+      Immediate(offset-(size+4),4);
+      PushReg(3);
+    }
+  }
+
   void RelAddress(const void *symbol, const char *name = nullptr)
   {
     if (name)
@@ -268,7 +284,7 @@ public:
     Immediate(0,4);
   }
 
-  void JitCallRange(const uint8_t *base,size_t span)
+  void JitRange(const uint8_t *base,size_t span)
   {
     jit_base=reinterpret_cast<uintptr_t>(base);
     jit_span=span;
@@ -277,7 +293,7 @@ public:
   void JitCall(uintptr_t target,bool indirect)
   {
     if (!indirect) {
-      has_direct_call=true;
+      needs_jit_layout=true;
       // A target must stay in range even if branch relaxation moves
       // this instruction between the ends of the allocated code.
       auto fits=[&](uintptr_t next) {
@@ -295,7 +311,7 @@ public:
     Bytes(0xFF,indirect?0x13:0xD3); // CALL [RBX] or CALL RBX
   }
 
-  bool has_direct_call=false;
+  bool needs_jit_layout=false;
 
   void HeapGlblAddress(CAOTHeapGlbl &glbl)
   {

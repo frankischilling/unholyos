@@ -4436,9 +4436,18 @@ updates the destination.
 It uses sign-extended immediate pushes for signed byte and dword values
 and uses RBX for wider constants and narrow memory loads. Call arguments
 use those forms for constants, registers, and memory addressed by the
-frame or assigned registers. Expressions and numeric conversions still
-go through the expression emitter. `ArgumentPushProbe.HC` checks the
+frame or assigned registers. Numeric conversions use the expression
+emitter. `ArgumentPushProbe.HC` checks the
 delivered values and the value of RAX at callee entry.
+
+`BackLib.HC::ICLea` pushes a string literal's address as a 32-bit
+immediate. The AOT module uses the standard absolute relocation for
+the immediate, and JIT code uses a RIP-relative address through RBX
+if the allocation lies outside the signed 32-bit address range.
+`BackFA.HC::ICFOp` rounds a floating result to binary64 with FSTP and
+transfers it through RBX when the destination is an argument slot.
+`ArgumentValueProbe.HC` checks both argument values and the incoming
+RAX and RBX.
 
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,
