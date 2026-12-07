@@ -3640,8 +3640,16 @@ a HolyC adapter for lyrics.
 observed bits explicitly. Triplet and dotted modifiers operate on that
 value. The default tempo, staccato factor, and other note lengths use
 matching C++ constants.
-The native and guest-compiled beat routines protect the same clock
-fields with interrupts disabled and the `SEMA_TMBEAT` semaphore.
+The native and guest-compiled beat routines disable interrupts while
+updating the clock fields. `Beat` and `MusicSettingsRst` wait on
+`SEMA_TMBEAT` only when more than one CPU is online, then clear the bit
+and restore the saved interrupt flags.
+The x87 code in `Adam/ASnd.asm` preserves the reference's binary64 stores
+for the accumulated beat, tempo numerator, note duration, and two note
+intervals. It keeps the final deadline and fractional correction
+arithmetic at x87 precision through their result stores. The
+precision probe calls the native exports directly on UnholyOS and uses
+the original routines on the stock DVD.
 The C++ `Play` entry checks both bounds of the note index and treats
 characters below `A` outside the notation modifiers as rests.
 Terry A. Davis's original song stays in `Demo/Snd/OhGreat.HC`.
