@@ -4221,16 +4221,17 @@ the member records and `CHashFun.used_reg_mask`, and the dereference
 nodes carry the register operands for the emitter.
 
 `BackC.cpp` keeps existing frame offsets and saves the assigned registers
-in the prologue. It emits direct register loads, assignments, compound
+in the prologue. `OptPass789A.HC::IC_ENTER` loads parameters from their
+argument slots. Allocated locals retain the incoming register contents
+until assigned. The emitter supports direct register loads, assignments, compound
 assignments and prefix/postfix updates. `OptPass3.cpp` tracks whether
 a call can see the caller's frame or change its local registers. Direct
 calls through known HolyC definitions keep R12 through R15 in registers
 when frame accesses stay within the typed locals. Assembly, raw stack
 access and opaque calls propagate through the clobber mask. Calls with
 observable homes synchronize them after argument evaluation and reload
-them after returning. A
-narrow local starts with its declared memory width and keeps the full
-64-bit value once promoted, following `Compiler/OptPass3.HC` and
+them after returning. An allocated narrow local keeps the full 64-bit
+register value, following `Compiler/OptPass3.HC` and
 `OptPass4.HC`. Its spill slot sits below the original frame so a call
 can preserve the upper bits without overwriting neighboring variables.
 The compiler emits the reference warning for automatically allocated
