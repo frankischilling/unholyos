@@ -4224,7 +4224,10 @@ nodes carry the register operands for the emitter.
 in the prologue. `OptPass789A.HC::IC_ENTER` loads parameters from their
 argument slots. Allocated locals retain the incoming register contents
 until assigned. The emitter supports direct register loads, assignments, compound
-assignments and prefix/postfix updates. `OptPass3.cpp` tracks whether
+assignments and prefix/postfix updates. `BackC.HC::ICAssign` copies
+integer locals directly between their allocated registers and drops a
+self-copy. The discarded assignment leaves RAX intact.
+`OptPass3.cpp` tracks whether
 a call can see the caller's frame or change its local registers. Direct
 calls through known HolyC definitions keep the assigned local registers
 when frame accesses stay within the typed locals. Assembly, raw stack
