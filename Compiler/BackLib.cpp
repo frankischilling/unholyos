@@ -89,6 +89,10 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       if (!IsInt(type))
         return {};
       break;
+    case CMemOp::IncDec:
+      if (!IsInt(type) || group>1)
+        return {};
+      break;
     case CMemOp::FltLoad:
     case CMemOp::FltStore:
     case CMemOp::FltArith:
@@ -99,7 +103,8 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     default:
       return {};
   }
-  const uint8_t slash=op==CMemOp::Load || op==CMemOp::FltArith?group:
+  const uint8_t slash=op==CMemOp::Load || op==CMemOp::FltArith ||
+                      op==CMemOp::IncDec?group:
                       op==CMemOp::FltStore?3:
                       op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull?7:0;
   auto modr=ICModr1(base,index,shift,disp,slash,wide);
@@ -107,8 +112,8 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     return {};
 
   CCodeBytes code{};
-  if (width==2 && (op==CMemOp::Store || op==CMemOp::CmpImm8 ||
-                   op==CMemOp::CmpImmFull))
+  if (width==2 && (op==CMemOp::Store || op==CMemOp::IncDec ||
+                   op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull))
     ICU8(code,0x66);
   if (modr.rex)
     ICU8(code,modr.rex);
@@ -145,6 +150,9 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     case CMemOp::CmpImm8:
     case CMemOp::CmpImmFull:
       ICU8(code,width==1?0x80:op==CMemOp::CmpImm8?0x83:0x81);
+      break;
+    case CMemOp::IncDec:
+      ICU8(code,width==1?0xFE:0xFF);
       break;
   }
   ICModr2(code,modr,disp);

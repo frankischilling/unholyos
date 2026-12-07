@@ -342,8 +342,9 @@ static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
     if (!Emit(out,code,target.left,depth,stack_slots)) return false;
     if (op==CMemOp::Load)
       out.Load(target.type);
-    else if (op==CMemOp::FltLoad || op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull)
-      out.Memory(op,target.type,0);
+    else if (op==CMemOp::FltLoad || op==CMemOp::CmpImm8 ||
+             op==CMemOp::CmpImmFull || op==CMemOp::IncDec)
+      out.Memory(op,target.type,0,16,0,0,group);
     return !out.failed;
   }
   uint8_t base=5,index=16;
@@ -362,6 +363,56 @@ static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
   }
   out.Memory(op,op==CMemOp::Lea?RT_I64:target.type,base,index,
              addr.shift,addr.disp,group);
+  return !out.failed;
+}
+
+static bool UnitIncDec(const CIntermediateCode &node)
+{
+  return IC__PP<=node.code && node.code<=IC_MM_ &&
+         node.data==1 && !node.locked && IsInt(node.type);
+}
+
+static bool EmitUnitIncDec(CCodeOut &out,const CIntermediateCode *code,
+                           const CIntermediateCode &node,unsigned depth,
+                           unsigned slots,bool result)
+{
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto &target=code[node.left];
+  const bool postfix=node.code==IC_PP_ || node.code==IC_MM_;
+  const bool dec=node.code==IC__MM || node.code==IC_MM_;
+  const bool read_old=result && postfix;
+  const bool read_new=result && !postfix;
+
+  // ICPreIncDec and ICPostIncDec update the operand and preserve CF.
+  if (const auto reg=target.local_reg) {
+    if (read_old) out.LocalLoad(reg,target.type);
+    out.Bytes(0x48|(reg>=8?1:0),0xFF,0xC0|(dec?8:0)|(reg&7));
+    if (read_new) out.LocalLoad(reg,target.type);
+    return !out.failed;
+  }
+
+  const auto &address=code[target.left];
+  const auto &mem=target.address;
+  uint8_t base=5;
+  int32_t disp=0;
+  if (FrameAddress(mem))
+    disp=mem.disp;
+  else if (!mem.valid && address.code==IC_RBP)
+    disp=int32_t(address.data);
+  else {
+    if (!result)
+      return EmitAddress(out,code,target,CMemOp::IncDec,depth,slots,dec);
+    if (!EmitAddress(out,code,target,CMemOp::Lea,depth,slots))
+      return false;
+    base=0;
+    if (read_old) {
+      base=1;
+      out.LocalMove(base,0); // Preserve the address while loading the result.
+    }
+  }
+  if (read_old) out.Memory(CMemOp::Load,target.type,base,16,0,disp);
+  out.Memory(CMemOp::IncDec,target.type,base,16,0,disp,dec);
+  if (read_new) out.Memory(CMemOp::Load,target.type,base,16,0,disp);
   return !out.failed;
 }
 
@@ -787,6 +838,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (IC__PP <= op && op <= IC_MM_) {
+    if (UnitIncDec(node))
+      return EmitUnitIncDec(out,code,node,depth+1,stack_slots,true);
     const auto &target = code[node.left];
     const bool postfix = op == IC_PP_ || op == IC_MM_;
     const bool inc = op == IC__PP || op == IC_PP_;
@@ -1236,13 +1289,19 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
         return false;
       break;
     case IC_END_EXP:
-      if (function_body && node.left != NO_IC &&
-          code[node.left].code >= IC_BT && code[node.left].code <= IC_LBTC) {
-        const auto &bit_op = code[node.left];
-        CCodeOut::CSourceLine expression(out, bit_op.line_num);
-        if (!EmitBitOp(out, code, bit_op, 0, stack_slots, false))
-          return false;
-        break;
+      if (function_body && node.left != NO_IC) {
+        const auto &expression=code[node.left];
+        if (expression.code>=IC_BT && expression.code<=IC_LBTC) {
+          CCodeOut::CSourceLine source(out,expression.line_num);
+          if (!EmitBitOp(out,code,expression,0,stack_slots,false))
+            return false;
+          break;
+        }
+        if (UnitIncDec(expression)) {
+          if (!EmitUnitIncDec(out,code,expression,1,stack_slots,false))
+            return false;
+          break;
+        }
       }
       [[fallthrough]];
     default:
