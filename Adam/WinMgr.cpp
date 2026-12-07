@@ -639,7 +639,7 @@ static void WinBorderMouse(bool was_down)
   WinToTopCpp(task, true);
 }
 
-extern "C" void WinMgrTaskEntry();
+extern "C" [[noreturn]] void WinMgrTaskEntry();
 
 static void WinScrnCast()
 {
@@ -807,7 +807,8 @@ static void WinMgrSleep(bool menu_navigation)
       F64ToI64(F64MulBits(delay,F64FromI64(JIFFY_FREQ)),0x0C00);
   auto &refresh = sys_semas[SEMA_REFRESH_IN_PROGRESS].flags;
   __atomic_fetch_or(&refresh, 1, __ATOMIC_RELAXED);
-  GrUpdateScrn();
+  if (!GrUpdateScrn())
+    RethrowHolyC();
   __atomic_fetch_and(&refresh, ~uint64_t{1}, __ATOMIC_RELAXED);
   WinScrnCast();
   if (auto *task = sys_focus_task;
@@ -851,15 +852,19 @@ static void WinTaskDerivedValsUpdate()
   }
 }
 
-extern "C" [[noreturn]] void WinMgrTask(int64_t)
+extern "C" [[noreturn]] void WinMgrLoopCpp()
 {
-  scrncast.dc2_alias = DCAliasCpp(gr.dc2, CurrentTask());
   for (;;) {
     WinMgrSleep();
     if (!win_border.task && !WinCtrlsCaptured() && !winmgr.grab_scroll &&
         !win_doc_release.task)
       WinTaskDerivedValsUpdate();
   }
+}
+
+extern "C" void WinMgrTaskInitCpp()
+{
+  scrncast.dc2_alias=DCAliasCpp(gr.dc2,CurrentTask());
 }
 
 bool WinMgrInit()

@@ -296,7 +296,7 @@ extern "C" bool GrInitPrepare(CHashTable *table,uintptr_t *old_palette);
 extern "C" void GrInitAbort(uintptr_t palette);
 extern "C" bool GrInitStart(CHashTable *table);
 void AMouseInit();
-void GrUpdateScrn();
+bool GrUpdateScrn();
 extern "C" void WinZBufUpdateCpp();
 extern "C" CTask *WinRefocusCpp(CTask *task);
 extern "C" int64_t WinToTopCpp(CTask *task, uint8_t update_z_buf);

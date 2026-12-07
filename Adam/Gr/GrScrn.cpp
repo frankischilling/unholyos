@@ -425,7 +425,7 @@ static void GrUpdateTasks()
   }
 }
 
-void GrUpdateScrn()
+bool GrUpdateScrn()
 {
   const bool graphics = SYS_RUN_LEVEL & RLF_VGA;
   if (graphics) {
@@ -444,15 +444,16 @@ void GrUpdateScrn()
                                      reinterpret_cast<uintptr_t>(dc));
       DCDelCpp(dc);
       if (!drawn)
-        return;
+        return false;
     }
   }
 
   if (!(SYS_RUN_LEVEL & RLF_VGA)) {
     GrUpdateTextModeText(GrTextBlink());
-    return;
+    return true;
   }
   DCBlotColor4(gr.dc1->body, gr.dc2->body, gr.dc_cache->body,
                gr.dc2->height * gr.dc2->width_internal >> 3);
   GrUpdateVGAGraphics();
+  return true;
 }

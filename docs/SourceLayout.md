@@ -1633,8 +1633,10 @@ The bootstrap puts its first status line in
 `gr.text_base`. `GrUpdateScrn` calls `gr.fp_final_scrn_update` on an
 on-top alias of the composite. `WinFinalUpdate` invokes `DrawMs` before
 packing the frame. Cursor callbacks receive their original HolyC stack
-arguments. A callback exception drops the current frame and releases
-the alias. The compiler attaches the HolyC signatures to the callback
+arguments. A callback exception releases the alias before unwinding to
+the window manager's HolyC handler. As in `Adam/WinMgr.HC::WinMgrTask`,
+the manager beeps and restarts without publishing the failed refresh.
+The compiler attaches the HolyC signatures to the callback
 slots. Terry A. Davis's unchanged `Demo/Graphics/Grid.HC` saves and
 replaces the cursor callback through its original typed declaration.
 The presenter reads the VGA run-level flag again after this callback,
