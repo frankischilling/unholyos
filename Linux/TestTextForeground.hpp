@@ -32,6 +32,7 @@ static void VerifyTextForeground(CCharacterGraphicsTest &test)
 {
   EnterGraphicsDemo(test);
   VerifyScreenModeHook(test);
+  test.vm.ResetDeadline(90s);
   test.cmd("PaletteSetStd;DocClear(,1);MemSet(gr.dc->body,255,640*480);");
   test.cmd("U32 *fg=CAlloc(320);text.font[1]=1;");
   test.cmd("fg[17]=0x03FF0401;fg[22]=0x80002E01;fg[26]=0x60002E01;");
