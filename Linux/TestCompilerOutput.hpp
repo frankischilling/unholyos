@@ -263,6 +263,9 @@ constexpr CTextProbe hash_lookup_probes[]{
 
 constexpr std::string_view cmp_control_exceptions[]{"Compiler", "CProbe"};
 constexpr std::string_view stack_growth_exceptions[]{"SGTest", "SGCross"};
+constexpr char integer_branch_output[]=
+    "CB 1 2 1\nCB 1 2 3\nCB C B 5\nCB 81 1040 800\n"
+    "CB 0 1080 81\nCB 1881 81 1881\nCB 1881 81 800\nCB DONE\n";
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
@@ -287,6 +290,8 @@ constexpr CTextProbe processor_services_probes[]{
      "Stack growth ", "DONE", "Stack growth 7FF DONE\n", stack_growth_exceptions},
     {"comparison-branch", "/ComparisonBranchProbe.HC", "/ComparisonBranchProbe.BIN.Z",
      "Comparison branches ", "DONE", "Comparison branches 1FFF DONE\n"},
+    {"integer-branch", "/IntegerBranchProbe.HC", "/IntegerBranchProbe.BIN.Z",
+     "CB ", "CB DONE", integer_branch_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
      "Public calls ", "DONE", "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "/ProcessorServices.BIN.Z",
@@ -318,6 +323,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "Stack growth ", "DONE", "Stack growth 7FF DONE\n"},
     {"comparison-branch", "/ComparisonBranchProbe.HC", "",
      "Comparison branches ", "DONE", "Comparison branches 1FFF DONE\n"},
+    {"integer-branch", "/IntegerBranchProbe.HC", "",
+     "CB ", "CB DONE", integer_branch_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
      "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "", "Processor services ", "DONE",

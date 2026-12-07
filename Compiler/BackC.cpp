@@ -208,8 +208,8 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
 
 enum class CValueUse { Value, ToI64, Convert };
 
-static bool ForwardFloatLoad(const CIntermediateCode *code,
-                             const CIntermediateCode &source)
+static bool ForwardLoad(const CIntermediateCode *code,
+                        const CIntermediateCode &source)
 {
   if (source.code!=IC_DEREF)
     return false;
@@ -250,7 +250,7 @@ static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index
       return true;
     // OptPass4/5 forward a load to the operation and choose RES_TO_INT
     // before RES_TO_F64. Other producers keep their promoted result bits.
-    if (use==CValueUse::Convert && IsInt(type) && ForwardFloatLoad(code,source))
+    if (use==CValueUse::Convert && IsInt(type) && ForwardLoad(code,source))
       out.Convert(RT_F64,type);
     else
       out.Convert(source.type,RT_F64);
@@ -342,7 +342,7 @@ static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
     if (!Emit(out,code,target.left,depth,stack_slots)) return false;
     if (op==CMemOp::Load)
       out.Load(target.type);
-    else if (op==CMemOp::FltLoad)
+    else if (op==CMemOp::FltLoad || op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull)
       out.Memory(op,target.type,0);
     return !out.failed;
   }
@@ -995,6 +995,54 @@ static uint8_t CompareLocalRegister(const CIntermediateCode &node)
   return node.code==IC_DEREF && TypeSize(node.type)==8?node.local_reg:0;
 }
 
+static bool CompareImm32(const CIntermediateCode &node)
+{
+  return node.code==IC_IMM_I64 &&
+         node.data==uint64_t(int64_t(int32_t(node.data)));
+}
+
+static CICode ReverseComparison(CICode op)
+{
+  switch (op) {
+    case IC_LESS: return IC_GREATER;
+    case IC_GREATER: return IC_LESS;
+    case IC_GREATER_EQU: return IC_LESS_EQU;
+    case IC_LESS_EQU: return IC_GREATER_EQU;
+    default: return op;
+  }
+}
+
+static bool EmitCompareImmBranch(CCodeOut &out,const CIntermediateCode *code,
+                                 const CIntermediateCode &cmp,CIntermediateCode &branch,
+                                 bool swap,unsigned stack_slots)
+{
+  const auto value=swap?cmp.right:cmp.left;
+  const auto &source=code[value],&literal=code[swap?cmp.left:cmp.right];
+  const auto bits=int32_t(literal.data);
+  const auto width=TypeSize(source.type);
+  const auto op=swap?ReverseComparison(cmp.code):cmp.code;
+  if (!source.local_reg && ForwardLoad(code,source)) {
+    // ICCmpAndBranch compares a direct memory operand at its declared width.
+    const bool short_imm=width==1 || (INT8_MIN<=bits && bits<=INT8_MAX);
+    const auto mem=short_imm?CMemOp::CmpImm8:CMemOp::CmpImmFull;
+    const auto &address=code[source.left];
+    if (!source.address.valid && address.code==IC_RBP)
+      out.Memory(mem,source.type,5,16,0,int32_t(address.data));
+    else if (!EmitAddress(out,code,source,mem,0,stack_slots))
+      return false;
+    out.Immediate(literal.data,short_imm?1:width==2?2:4);
+  } else {
+    auto reg=CompareLocalRegister(source);
+    if (!reg && !Emit(out,code,value,0,stack_slots))
+      return false;
+    out.Instruction(ICBinaryRhs(op,{COptRhsKind::Imm32,bits,0},reg));
+  }
+  const bool uns=cmp.cmp_unsigned || IsUnsigned(source.type) || IsUnsigned(literal.type);
+  out.LabelConditionBranch(branch,CmpCondition(op,uns)^(branch.code==IC_BR_ZERO),
+                           code[branch.right].data);
+  return !out.failed;
+}
+
 static bool KeepFloatBranchRhs(const CIntermediateCode *code,const CIntermediateCode &rhs)
 {
   if (rhs.type!=RT_F64)
@@ -1040,6 +1088,11 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
     if (!float_order && !float_equality && right_reg) {
       out.CompareRegisters(left_reg,right_reg);
       left_reg=right_reg;
+    } else if (!i && !floating && cmp.rhs.kind!=COptRhsKind::Stack) {
+      auto ins=ICBinaryRhs(cmp.code,cmp.rhs,left_reg);
+      if (!ins.count)
+        return false;
+      out.Instruction(ins);
     } else {
       // Snapshot the left value before evaluating an operand with side effects.
       if (left_reg)
@@ -1107,11 +1160,19 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
       if (!cmp.chain)
         return EmitComparisonChain(out,code,branch,links,count,stack_slots);
     }
-  } else if (condition.code>=IC_LESS && condition.code<=IC_LESS_EQU &&
-             !condition.cmp_f64_zero &&
-             KeepFloatBranchRhs(code,code[ICF64Value(code,condition.right)])) {
-    auto link=branch.left;
-    return EmitComparisonChain(out,code,branch,&link,1,stack_slots);
+  } else if (ICIsComparison(condition.code)) {
+    const auto &left=code[condition.left],&right=code[condition.right];
+    // OptBrZero and OptBrNotZero turn discarded comparisons into flag branches.
+    const bool integer=IsInt(left.type) && IsInt(right.type);
+    const bool swap=integer && CompareImm32(left);
+    if (integer && (swap || CompareImm32(right)))
+      return EmitCompareImmBranch(out,code,condition,branch,swap,stack_slots);
+    if (integer ||
+        (condition.code>=IC_LESS && !condition.cmp_f64_zero &&
+         KeepFloatBranchRhs(code,code[ICF64Value(code,condition.right)]))) {
+      auto link=branch.left;
+      return EmitComparisonChain(out,code,branch,&link,1,stack_slots);
+    }
   }
   if (!Emit(out,code,branch.left,0,stack_slots))
     return false;
