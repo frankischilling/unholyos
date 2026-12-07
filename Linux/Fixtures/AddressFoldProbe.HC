@@ -125,6 +125,27 @@ I64 StackTempShift(I64 noreg a,I64 noreg b,I64 noreg c)
   return a>>(b+c);
 }
 
+I64 AddressFoldSetDivisor(I64 *divisor)
+{
+  *divisor=3;
+  return -21;
+}
+
+I64 AddressFoldDivisor(I64 noreg divisor)
+{
+  return AddressFoldSetDivisor(&divisor)/divisor;
+}
+
+U64 AddressFoldRegShift(I64 n,U64 reg R15 count)
+{
+  return n>>count;
+}
+
+Bool AddressFoldFixedOperands(I64 n,U64 noreg d,I64 noreg count)
+{
+  return n/(-3)==7 && n%5==-1 && (n<<count)==-84 && n%d==0;
+}
+
 I64 BranchNear(I64 noreg n)
 {
   if (n) return 11;
@@ -293,6 +314,8 @@ U0 AddressFoldProbe()
   if (BranchNear(0)==22 && BranchNear(1)==11 &&
       BranchFar(0)==0 && BranchFar(1)==78 &&
       BranchLoop(0)==0 && BranchLoop(5)==15) res|=0x20000;
+  if (AddressFoldDivisor(7)==-7 && AddressFoldFixedOperands(-21,5,2) &&
+      AddressFoldRegShift(-21,2)==0x3FFFFFFFFFFFFFFA) res|=0x40000;
   "Address fold %X\n",res;
 }
 
