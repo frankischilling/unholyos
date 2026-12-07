@@ -399,8 +399,9 @@ constexpr CTextProbe backend_probes[]{
     {"float-fold","/FloatFoldProbe.HC","","FP fold 0 ","FP fold call ",
      "FP fold 0 7FF\nFP fold 1 7FF\nFP fold mul 7FF0000000000023 7FF8000000000023 7FF8000000000023\n"
      "FP fold convert 1 2\nFP fold branch 1 1\nFP fold call 1 3FEFFFFFFFFFFFFF DONE\n",{},true},
-    {"float-promote","/FloatPromoteProbe.HC","","FP promote contexts ","FP promote consumers ",
-     "FP promote contexts 7F\nFP promote producers FF\nFP promote consumers FF DONE\n",{},true},
+    {"float-promote","/FloatPromoteProbe.HC","","FP promote contexts ","FP promote addresses ",
+     "FP promote contexts 7F\nFP promote producers FF\nFP promote consumers FF\n"
+     "FP promote addresses 7F DONE\n",{},true},
     {"backend-native","/BackendNativeProbe.HC","","Backend native ","Backend native ",
      "Backend native 7FF\n",{},true},
     div_fault_probe};
@@ -418,7 +419,7 @@ constexpr CTextProbe backend_aot_probes[]{
      "FP fold convert 1 2\nFP fold branch 1 1\nFP fold call 1 3FEFFFFFFFFFFFFF DONE\nFP fold AOT load 1\n",{},true},
     {"float-promote-aot","/FloatPromoteAOTProbe.HC","","FP promote AOT compile ","FP promote AOT load ",
      "FP promote AOT compile 0\nFP promote contexts 7F\nFP promote producers FF\n"
-     "FP promote consumers FF DONE\n"
+     "FP promote consumers FF\nFP promote addresses 7F DONE\n"
      "FP promote AOT load 1\n",{},true},
     div_fault_aot_probe};
 

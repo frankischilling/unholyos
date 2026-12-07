@@ -215,17 +215,25 @@ static bool ForwardFloatLoad(const CIntermediateCode *code,
     return false;
   if (source.local_reg)
     return true;
-  auto operand=[&](uint32_t index) {
-    if (index==NO_IC)
-      return true;
-    const auto &node=code[index];
-    return node.local_reg || FrameAddress(node.address) ||
-           node.code==IC_RBP || node.code==IC_GLBL_ADDR ||
-           node.code==IC_DATA_ADDR || node.code==IC_IMM_I64;
-  };
+  // A cast used to take a frame address can still fold in the emitter.
+  // The reference's address expression stays a separate producer here.
+  const auto &address=code[source.left];
+  if (address.code==IC_HOLYC_TYPECAST)
+    return false;
   const auto &addr=source.address;
-  return addr.valid ? operand(addr.base) && operand(addr.index) :
-                      operand(source.left);
+  // OptPass4.HC folds SIB operands with a full-width register index.
+  // An address component loaded from memory still needs its own producer.
+  if (addr.valid && addr.index!=NO_IC) {
+    const auto &index=code[addr.index];
+    if (!index.local_reg || TypeSize(index.type)!=8)
+      return false;
+  }
+  const auto base=addr.valid?addr.base:source.left;
+  if (base==NO_IC)
+    return true;
+  const auto &node=code[base];
+  return node.local_reg || node.code==IC_RBP || node.code==IC_GLBL_ADDR ||
+         node.code==IC_DATA_ADDR || (node.code==IC_IMM_I64 && node.data<=INT32_MAX);
 }
 
 static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index,

@@ -72,9 +72,17 @@ I64 PromoteAndLoad(I64 x) {I64 y=-1;y&=x+0.0;return y;}
 I64 PromoteAndCall(I64 x) {I64 y=-1;y&=PromoteEcho(x)+0.0;return y;}
 I64 PromoteAddLoad(I64 x) {I64 y=2;y+=x+0.0;return y;}
 
+I64 PromotePtrNoReg(I64 noreg *p) {I64 y=*p+0.0;return y;}
+I64 PromoteBaseNoReg(I64 noreg *p,I64 i) {I64 y=p[i]+0.0;return y;}
+I64 PromoteIndexNoReg(I64 *p,I64 noreg i) {I64 y=p[i]+0.0;return y;}
+I64 PromoteIndexNarrow(I64 *p,I32 i) {I64 y=p[i]+0.0;return y;}
+I64 PromoteOffset(I64 *p) {I64 y=p[-1]+0.0;return y;}
+I64 PromoteOffsetNoReg(I64 noreg *p) {I64 y=p[-1]+0.0;return y;}
+I64 PromoteFrameAddress(I64 x) {I64 y=*(&x)+0.0;return y;}
+
 U0 FloatPromoteRun()
 {
-  I64 x=0x20000000000001,q=0x4008000000000000,y,*p=&q;
+  I64 x=0x20000000000001,q=0x4008000000000000,r=0x43D0020000000000,y,*p=&q;
   U64 res=0;
   if (PromoteRet(x)==0x4340000000000000) res|=1;
   if (PromoteArg(x)==0x4340000000000000) res|=2;
@@ -98,15 +106,25 @@ U0 FloatPromoteRun()
   "FP promote producers %X\n",res;
 
   res=0;
-  if (PromoteLoadCall(p)==0x43D0020000000000 && promote_calls==2) res|=1;
-  if (PromoteLoadPost(p)==0x43D0020000000000) res|=2;
-  if (PromoteLoadPre(p-1)==0x43D0020000000000) res|=4;
+  if (PromoteLoadCall(p)==r && promote_calls==2) res|=1;
+  if (PromoteLoadPost(p)==r) res|=2;
+  if (PromoteLoadPre(p-1)==r) res|=4;
   if (PromoteLoadIndexed(p,0)==3) res|=8;
-  if (PromoteLoadScaled(p,0)==0x43D0020000000000) res|=0x10;
-  if (PromoteLoadChain(&p)==0x43D0020000000000) res|=0x20;
+  if (PromoteLoadScaled(p,0)==r) res|=0x10;
+  if (PromoteLoadChain(&p)==r) res|=0x20;
   if (PromoteAndLoad(3)==0 && PromoteAndCall(3)==q) res|=0x40;
   if (PromoteAddLoad(3)==5) res|=0x80;
-  "FP promote consumers %X DONE\n",res;
+  "FP promote consumers %X\n",res;
+
+  res=0;
+  if (PromotePtrNoReg(p)==r) res|=1;
+  if (PromoteBaseNoReg(p,0)==r) res|=2;
+  if (PromoteIndexNoReg(p,0)==r) res|=4;
+  if (PromoteIndexNarrow(p,0)==r) res|=8;
+  if (PromoteOffset(p+1)==3) res|=0x10;
+  if (PromoteOffsetNoReg(p+1)==r) res|=0x20;
+  if (PromoteFrameAddress(q)==r) res|=0x40;
+  "FP promote addresses %X DONE\n",res;
 }
 
 FloatPromoteRun;
