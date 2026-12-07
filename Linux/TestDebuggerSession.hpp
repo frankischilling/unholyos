@@ -50,15 +50,19 @@ inline void CCharacterGraphicsTest::RunDebuggerSession()
           return true;
     return false;
   };
-  auto wait_raw = [&](std::string_view text, int64_t fault) {
+  auto wait_raw = [&](std::string_view text, int64_t fault, bool wallpaper = false) {
     for (unsigned attempt = 0; attempt < 260; ++attempt) {
       if (ReadPhysical<1>(vm, fault_address)[0] == uint64_t(fault)) {
         const auto cursor = ReadPhysical<1>(vm, saved[0])[0];
         const auto col = cursor % cols;
-        if (col == prompt.size() || col == prompt.size() + 1) {
+        if (wallpaper || col == prompt.size() || col == prompt.size() + 1) {
           const auto raw = save_memory(state[0], raw_size, "debugger-raw.bin");
-          if (match_text(raw, prompt, 0, cursor / cols % rows) &&
-              has_text(raw, text))
+          const auto row = cursor / cols % rows;
+          const bool ready = wallpaper
+              ? (col && match_text(raw, ">", col-1, row)) ||
+                (col>1 && match_text(raw, "> ", col-2, row))
+              : match_text(raw, prompt, 0, row);
+          if (ready && has_text(raw, text))
             return;
         }
       }
@@ -217,6 +221,11 @@ inline void CCharacterGraphicsTest::RunDebuggerSession()
     std::cout << "Cross-task S stepped and resumed the target\n";
     return;
   }
+  vm.ResetDeadline(120s);
+  cmd("I64 wp_start,wp_delta=-1;");
+  cmd("I64 *wf=&sys_winmgr_task->fault_num;");
+  cmd(R"("%s %X %X %X\n","WP",wf,&wp_delta,&winmgr.updates;)");
+  const auto wp = addresses("WP ");
   cmd(R"(U0 DbgProbe() {Silent;Dbg("Debugger context",7);)"
       R"(dr=IsSilent && IsDbgMode==0 && IsRaw==0;Silent(0);})");
   cmd("DbgProbe;");
@@ -252,4 +261,27 @@ inline void CCharacterGraphicsTest::RunDebuggerSession()
   wait_state(7, "Debugger did not resume the function and clear its breakpoints");
   snapshot("debugger-resumed");
   std::cout << "Debugger entry, breakpoint, single-step and resume passed\n";
+  vm.ResetDeadline(120s);
+  cmd("U0 (*wp_old)(CTask *t)=gr.fp_wall_paper;");
+  cmd("U0 GoodPaper(CTask *t){wp_delta=winmgr.updates-wp_start;"
+      "gr.fp_wall_paper=wp_old;if(wp_old)(*wp_old)(t);}");
+  cmd("U0 BadPaper(CTask *t){no_warn t;wp_start=winmgr.updates;"
+      "gr.fp_wall_paper=&GoodPaper;throw('Wall');}");
+  fault_address = wp[0];
+  cmd("WinHorz(0,59);WinVert(2,45);WinToTop;");
+  cmd("gr.fp_wall_paper=&BadPaper;");
+  wait_raw("!!! Exception in WinMgr !!!", 0x32, true);
+  Check(ReadPhysical<1>(vm, wp[1])[0]==UINT64_MAX,
+        "The wallpaper ran another frame while the debugger was active");
+  snapshot("debugger-wallpaper");
+  cmd("G;");
+  wait([&](const Cells &) {
+    return ReadPhysical<1>(vm, wp[1])[0]!=UINT64_MAX;
+  }, "The wallpaper did not resume after the debugger");
+  Check(!ReadPhysical<1>(vm, wp[1])[0], "The failed wallpaper counted as a frame");
+  const auto resumed = ReadPhysical<1>(vm, wp[2])[0];
+  wait([&](const Cells &) {
+    return ReadPhysical<1>(vm, wp[2])[0]>resumed;
+  }, "Window updates stopped after the wallpaper exception");
+  std::cout << "A wallpaper exception entered the window manager debugger and discarded the frame\n";
 }

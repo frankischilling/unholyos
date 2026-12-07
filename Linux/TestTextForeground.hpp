@@ -32,25 +32,27 @@ static void VerifyScreenModeHook(CCharacterGraphicsTest &test)
   test.enter_setup("U8 *mode_old_video;U32 mode_level;U8 mode_step=0;");
   test.enter_setup("U0 (*mode_old_hook)(CDC *dc);");
   test.enter_setup(R"("MODE %X %X %X\n",mode_video+1500,&mode_step,&sys_run_level;)");
-  const auto fields=test.addresses("MODE ",{2,1,4});
+  const auto fields=test.addresses("MODE ",{6,1,4});
   const auto level=uint32_t(ReadPhysical<1>(test.vm,fields[2])[0]);
   test.cmd("U0 ModeHook(CDC *dc){if(dc){gr.text_base[1500]=0x2E58;"
+           "gr.text_base[1501]=0x30002E58;gr.text_base[1502]=0x10002E58;"
            "LBtr(&sys_run_level,RLf_VGA);VGAFlush;}}");
   test.cmd("U0 RestoreMode(){sys_run_level=mode_level;gr.fp_final_scrn_update=mode_old_hook;"
            "text.vga_text_alias=mode_old_video;VGAFlush;mode_step=2;}");
-  test.enter_setup("mode_level=sys_run_level;mode_old_video=text.vga_text_alias;");
-  test.enter_setup("mode_old_hook=gr.fp_final_scrn_update;");
-  test.enter_setup("text.vga_text_alias=mode_video(U8 *);");
+  test.cmd("mode_level=sys_run_level;mode_old_video=text.vga_text_alias;");
+  test.cmd("mode_old_hook=gr.fp_final_scrn_update;");
+  test.cmd("text.vga_text_alias=mode_video(U8 *);");
   test.cmd("gr.fp_final_scrn_update=&ModeHook;Refresh(1,TRUE);RestoreMode;");
   test.wait([&](const auto &) {
     return (ReadPhysical<1>(test.vm,fields[1])[0]&0xFF)==2;
   },"The final screen hook did not restore the original run level");
   Check(uint32_t(ReadPhysical<1>(test.vm,fields[2])[0])==level,
         "Run level changed after restoring the final screen hook");
-  const auto pixel=ReadPhysical<1>(test.vm,fields[0])[0]&0xFFFF;
-  if (pixel!=0x2E58)
-    throw std::runtime_error("The final screen hook missed the text marker (received "+
-                             std::to_string(pixel)+")");
+  const auto cells=ReadPhysical<3>(test.vm,fields[0],'h');
+  Check(cells[0]==0x2E58,"The final screen hook missed the text marker");
+  Check((cells[1]==0x2E58 && cells[2]==0x6258) ||
+        (cells[1]==0x6258 && cells[2]==0x2E58),
+        "VGA text inversion and blink did not cancel each other");
   std::cout << "The final screen hook switched to text presentation within the frame\n";
 }
 
