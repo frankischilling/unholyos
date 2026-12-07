@@ -859,7 +859,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"GrPaletteColorGet", BGR48, FF_RET1, {{"color_num", I64}}},
       {"GrPaletteGet", U0, FF_RET1, {{"bgr48", BGR48Ptr}}},
       {"GrPaletteSet", U0, FF_RET1, {{"bgr48", BGR48Ptr}}},
-      {"GrScaleZoom", U0, FF_RET1, {{"scale", F64}}},
+#include "RuntimeScreen.inc"
       {"WinHorz", Bool, FF_RET1, {{"left", I64}, {"right", I64}, {"task", TaskPtr, true}}},
       {"WinVert", Bool, FF_RET1, {{"top", I64}, {"bottom", I64}, {"task", TaskPtr, true}}},
       {"WinRefocus", TaskPtr, FF_RET1, {{"task", TaskPtr, true}}},

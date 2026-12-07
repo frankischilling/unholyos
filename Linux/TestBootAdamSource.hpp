@@ -34,6 +34,7 @@ public:
                     {"GR2MV",compiler.gr2mv_export}};
     sound_source=ReadSource("Adam/ASnd.HC");
     shortcut_source=ReadSource("Adam/Gr/GrEnd.HC");
+    screen_source=ReadSource("Adam/Gr/GrScrn.HC");
     boot_symbols=&symbols;
     const auto ode = ReadText("Adam/AMathODE.HC");
     const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
@@ -75,6 +76,11 @@ public:
           "The sound declarations do not match the native sound providers");
     Check(shortcut_functions==std::set<std::string>{"CtrlAltS","CtrlAltZ","Scrn2Clip"},
           "Missing native graphics shortcut declarations");
+    Check(screen_functions==std::set<std::string>{
+              "GrUpdateTaskODEs","GrUpdateTaskWin","GrUpdateTasks","GrFixZoomScale",
+              "GrScaleZoom","GrZoomInScrn","GrUpdateTextBG","GrUpdateTextFG",
+              "DCBlotColor8","GrUpdateTextModeText","GrUpdateVGAGraphics","GrUpdateScrn"},
+          "Missing native screen update declarations");
     Check(draw_std_ms &&
               ReadPhysical<1>(vm, graphics + offsetof(CGrGlbls, fp_draw_ms))[0] ==
                   draw_std_ms,
@@ -148,7 +154,7 @@ public:
         "ScrnZoomTablesSize","TaskStkSize","TaskQueSize","BlkDevsSize","DrvsSize",
         "MemRepTask","MemRep"};
     Check(mesh_functions.size() == 44 &&
-              sources.size() == 286 + mesh_functions.size() + (heap_log ? 5 : 0) +
+              sources.size() == 274 + mesh_functions.size() + (heap_log ? 5 : 0) +
                                 (mem_rep ? std::size(mem_rep_functions) : 0),
           "Missing original Adam startup functions");
     for (const auto *name : mem_rep_functions)
@@ -212,10 +218,11 @@ private:
   bool sound_class=false;
   const CBootSymbols *boot_symbols=nullptr;
   using CSourceLines=std::vector<std::pair<std::string,std::string>>;
-  CSourceLines sound_source,shortcut_source;
-  std::set<std::string> sound_functions,sound_defines,shortcut_functions;
+  CSourceLines sound_source,shortcut_source,screen_source;
+  std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   static constexpr std::string_view sound_link="FL:::/Adam/ASnd.HC,",
-                                    shortcut_link="FL:::/Adam/Gr/GrEnd.HC,";
+                                    shortcut_link="FL:::/Adam/Gr/GrEnd.HC,",
+                                    screen_link="FL:::/Adam/Gr/GrScrn.HC,";
   using AsmAlias = std::pair<const char *, const char *>;
   static constexpr AsmAlias text_aliases[]{
       {"TextChar", "_TEXT_CHAR"}, {"TextLenStr", "_TEXT_LEN_STR"},
@@ -278,13 +285,19 @@ private:
   std::string_view NativeDeclaration(std::string_view name,std::string_view link,
                                      uint64_t index)
   {
-    const bool shortcut=link.starts_with(shortcut_link);
-    const auto prefix=shortcut ? shortcut_link : sound_link;
-    const auto &source=shortcut ? shortcut_source : sound_source;
+    auto prefix=sound_link;
+    auto *source=&sound_source;
+    if (link.starts_with(screen_link)) {
+      prefix=screen_link;
+      source=&screen_source;
+    } else if (link.starts_with(shortcut_link)) {
+      prefix=shortcut_link;
+      source=&shortcut_source;
+    }
     Check(link.starts_with(prefix),"Missing native Adam source link");
     const auto number=std::stoull(std::string(link.substr(prefix.size())));
-    Check(number && number<=source.size(),"Native Adam source line is out of range");
-    const auto &[line,help]=source[number-1];
+    Check(number && number<=source->size(),"Native Adam source line is out of range");
+    const auto &[line,help]=(*source)[number-1];
     Check(line.find(name)!=std::string::npos && ReadGuestName(vm,index)==help,
           "Native Adam source declaration or help index differs");
     return line;
@@ -555,12 +568,6 @@ private:
         {"D3I32Norm", "Gr/GrMath"}, {"D3I32NormSqr", "Gr/GrMath"},
         {"Bezier2", "Gr/GrMath"}, {"Bezier3", "Gr/GrMath"}, {"BSpline2", "Gr/GrMath"},
         {"BSpline3", "Gr/GrMath"}, {"ClipLine", "Gr/GrMath"},
-        {"GrUpdateTaskODEs", "Gr/GrScrn"}, {"GrUpdateTaskWin", "Gr/GrScrn"},
-        {"GrUpdateTasks", "Gr/GrScrn"}, {"GrFixZoomScale", "Gr/GrScrn"},
-        {"GrScaleZoom", "Gr/GrScrn"}, {"GrZoomInScrn", "Gr/GrScrn"},
-        {"GrUpdateTextBG", "Gr/GrScrn"}, {"GrUpdateTextFG", "Gr/GrScrn"},
-        {"DCBlotColor8", "Gr/GrScrn"}, {"GrUpdateTextModeText", "Gr/GrScrn"},
-        {"GrUpdateVGAGraphics", "Gr/GrScrn"}, {"GrUpdateScrn", "Gr/GrScrn"},
         {"GrPlot0", "Gr/GrBitMap"}, {"GrPeek0", "Gr/GrBitMap"},
         {"GrBlot", "Gr/GrBitMap"}, {"GrBitMap4ToBitMap8", "Gr/GrBitMap"},
         {"GrBitMap1ToBitMap8", "Gr/GrBitMap"}, {"DCExt", "Gr/GrBitMap"},
@@ -649,7 +656,6 @@ private:
         name != "TaskRepTask" && name != "GrInit1" &&
         name != "GrPaletteIndicesSet" &&
         (source != "Gr/GrInitB" || name == "WinZBufUpdate") &&
-        (source != "Gr/GrScrn" || name == "GrScaleZoom") &&
         (source != "Training" || name == "KeyMap" || name == "TipOfDay");
     if (source == "AMathODE")
       is_public = name == "ODENew" || name == "ODEPause" || name == "ODEDel" ||
@@ -1076,15 +1082,20 @@ private:
             } else if (fun[3]) {
               const auto link = ReadGuestName(vm, fun[3]);
               const bool shortcut=link.starts_with(shortcut_link);
-              if (shortcut || link.starts_with(sound_link)) {
+              const bool screen=link.starts_with(screen_link);
+              if (screen || shortcut || link.starts_with(sound_link)) {
                 const auto line=NativeDeclaration(name,link,fun[4]);
-                auto &functions=shortcut ? shortcut_functions : sound_functions;
+                auto &functions=screen ? screen_functions :
+                    shortcut ? shortcut_functions : sound_functions;
+                const auto argc=screen && name=="DCBlotColor8" ? 2U :
+                    unsigned(shortcut || name=="GrScaleZoom" ||
+                             name=="GrUpdateTaskODEs" || name=="GrUpdateTaskWin");
                 Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==
                           (FF__EXTERN|FF_RET1) && !(fun[2]&HTF_UNRESOLVED) && !fun[5] &&
                           fun[19]==boot_symbols->exports.at(name) &&
                           bool(fun[2]&HTF_PUBLIC)==line.starts_with("public ") &&
                           line.find(name+"(")!=std::string_view::npos &&
-                          (!shortcut || uint32_t(fun[17])==1) &&
+                          (!(shortcut || screen) || uint32_t(fun[17])==argc) &&
                           functions.insert(name).second,
                       ("Invalid native Adam function " + name).c_str());
               } else if (link.find("/Adam/Gr/GrExt.HC,") != std::string::npos) {

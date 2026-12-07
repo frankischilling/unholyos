@@ -1764,14 +1764,18 @@ light-red outline and the red overlay, then restores the pen and color.
 In VGA text mode the bootstrap inverts the cursor cell while encoding the frame so the stored text
 attribute stays stable between refreshes.
 
-Adam loads Terry A. Davis's original `Adam/Gr/GrScrn.HC` after
-`GrMath.HC`. HolyC callers use its `GrScaleZoom` to update the mouse
-scale and offset on all three axes. After loading the graphics sources,
+Adam uses `Adam/Gr/GrScrn.cpp` and its HolyC entry points in
+`GrScrn.asm` for the screen routines. `GrScaleZoom` updates the mouse
+scale and offset on all three axes. The compiler opens Terry A. Davis's
+original `GrScrn.HC` for help and preserves the private declarations.
+The original startup image still compiles that file from the boot media.
+After loading the graphics sources,
 `GrEnd.cpp` registers `CtrlAltZ` to double the scale, or halve it with
 Shift, and `CtrlAltS` to copy a screenshot. The compiler supplies the
 three native function declarations and links their help to the original
 `GrEnd.HC`, which remains on the media for the original startup image.
-The window manager uses the native screen update in `GrScrn.cpp`.
+`DCBlotColor8` uses the same drawing path for disjoint images and copies
+forward byte by byte when writes can feed back into the source.
 `GrZoomInScrn` follows the plane layout and padding in
 `Adam/Gr/GrScrn.HC`. The assembly loop writes pairs of adjacent slices
 from the selected zoom table, then duplicates the scanline. The HolyC
@@ -5496,6 +5500,9 @@ definition. [Boot.md](Boot.md) records the build and boot checks.
 The host-linked image retains parts of Adam and the boot probes in low
 memory. The compiler objects, including the native Home startup code
 and its HolyC entry adapters, form the separate TOSB module.
+`make` enables Clang's machine outliner for the low-memory kernel
+objects, including the boot probes. The compiler module uses its own
+build flags.
 `Kernel/Kernel.ld` keeps the kernel file below the reference DVD loader
 at `0x96600`. The kernel clears its BSS after `BootDVD.HC` transfers
 control to `CORE0_16BIT_INIT`, so the BSS can use the former loader
