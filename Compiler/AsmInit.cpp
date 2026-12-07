@@ -1008,6 +1008,10 @@ bool CmpAsmHashLoad(CHashTable *table)
   auto *asm_hash = CmpAsmHashNew();
   if (!asm_hash)
     return false;
+  if (!CmpSoundSourceLinks(asm_hash)) {
+    HashTableDelCpp(asm_hash);
+    return false;
+  }
   // Keep typed kernel headers with the task's symbols and internal
   // types and keywords in the compiler table.
   for (int64_t i = 0; i <= asm_hash->mask; ++i) {

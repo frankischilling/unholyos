@@ -370,6 +370,7 @@ void SilentHC(), IsSilentHC();
 void GR2MVHC(), SndShiftHC(), AUWriteHC();
 void SawHC(), FullSawHC(), CawHC(), FullCawHC(), TriHC(), FullTriHC();
 void SndTaskEndCBHC(), tMHC(), BeatHC(), MusicSetOctaveHC(), MusicSetMeterHC();
+void CurSongTaskHC(), SoundEffectEndTaskCBHC(), SoundEffectTaskHC();
 void MusicSetNoteLenHC(), Note2OnaHC(), Ona2NoteHC(), Ona2OctaveHC();
 void SndWaveCtrlNewHC(), SndWaveCtrlDelHC(), SndWaveAddBufHC();
 void SndFileCreateHC();
@@ -1310,6 +1311,9 @@ bool LoadKernel(CTask &task)
       {"SndFileCreate", reinterpret_cast<uintptr_t>(SndFileCreateHC)},
       {"Play", reinterpret_cast<uintptr_t>(PlayHC)},
       {"MusicSettingsRst", reinterpret_cast<uintptr_t>(MusicSettingsRstHC)},
+      {"CurSongTask", reinterpret_cast<uintptr_t>(CurSongTaskHC)},
+      {"SoundEffectEndTaskCB", reinterpret_cast<uintptr_t>(SoundEffectEndTaskCBHC)},
+      {"SoundEffectTask", reinterpret_cast<uintptr_t>(SoundEffectTaskHC)},
       {"Noise", reinterpret_cast<uintptr_t>(NoiseHC)},
       {"Sweep", reinterpret_cast<uintptr_t>(SweepHC)},
       {"Beep", reinterpret_cast<uintptr_t>(BeepHC)},

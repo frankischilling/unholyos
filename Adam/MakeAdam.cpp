@@ -3,7 +3,6 @@
 #include "../Compiler/CompilerB.hpp"
 #include "../Compiler/RuntimeHeaders.hpp"
 #include "AMathODE.hpp"
-#include "ASnd.hpp"
 #include "Gr/GrGlbls.hpp"
 #include "Gr/SpriteMesh.hpp"
 
@@ -185,8 +184,7 @@ bool AdamAOTHeaders(CHashTable *table)
          AdamMemAOTHeaders(table);
 }
 
-static bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags=0,
-                           const CExeGlblAlias *glbl_alias=nullptr)
+static bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags=0)
 {
   SerialPutS("UnholyOS: loading Adam source ");
   SerialPutS(file);
@@ -202,7 +200,7 @@ static bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t fla
       "#include \"%s\";",1,&name);
   if (!program)
     return false;
-  const auto result=ExePutSRetained(program,file,flags,nullptr,retained_code,glbl_alias);
+  const auto result=ExePutSRetained(program,file,flags,nullptr,retained_code);
   Free(program);
   return result.okay && !result.exception;
 }
@@ -360,27 +358,6 @@ bool MakeAdam()
   if (!AdamSourceLoad(graphics_end,&retained_code) ||
       !shortcut("CtrlAltZ",zoom_cb) || !shortcut("CtrlAltS",clip_cb))
     failed=graphics_end;
-  constexpr const char *sound="/Adam/ASnd.HC";
-  struct {
-    const char *name;
-    CHashFun *source;
-    uint8_t *native;
-  } effects[]{{"Noise",nullptr,nullptr},{"Sweep",nullptr,nullptr}};
-  if (!failed) {
-    auto *music_data=reinterpret_cast<uint8_t *>(CmpSysExport("music"));
-    const CExeGlblAlias sound_music{"music",music_data,sizeof(CMusicGlbls)};
-    if (!music_data || !AdamSourceLoad(sound,&retained_code,CCF_JUST_LOAD,&sound_music))
-      failed=sound;
-    else if (const auto *var=AdamSourceGlobal(table,"music");
-             !var || var->data_addr!=music_data || var->flags!=(GVF_ALIAS|GVF_IMPORT))
-      failed=sound;
-    for (auto &effect:effects) {
-      effect.source=reinterpret_cast<CHashFun *>(HashSingleTableFind(effect.name,table,HTT_FUN));
-      effect.native=reinterpret_cast<uint8_t *>(CmpSysExport(effect.name));
-      if (!effect.source || !effect.source->exe_addr || !effect.native)
-        failed=sound;
-    }
-  }
   if (!failed && !LoadDocDefines())
     failed="/Adam/ADefine.cpp";
   // The graphics bindings replace source entry points with native adapters.
@@ -393,9 +370,6 @@ bool MakeAdam()
     clip_cb=old_clip_cb;
     return fail(failed);
   }
-  // The native spawners release the frame and restore mute if Spawn fails.
-  for (auto &effect:effects)
-    effect.source->exe_addr=effect.native;
   MeshClipBind(vertices,triangles);
   gr_point_offsets={
       reinterpret_cast<const int64_t *>(AdamSourceGlobal(table,"gr_x_offsets")->data_addr),

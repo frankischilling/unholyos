@@ -25,13 +25,21 @@ public:
   std::array<uint64_t, 2> Verify(uint64_t table, uint64_t classes,
                                  uint64_t kernel, uint64_t graphics, uint64_t music,
                                  uint64_t retained, const CCompilerState &compiler,
+                                 const CBootSymbols &symbols,
                                  std::span<const CNativeSourceMap> maps,
                                  bool heap_log,bool mem_rep)
   {
     compiler_payload={compiler.payload_begin,compiler.payload_end};
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
-                    {"GR2MV",compiler.gr2mv_export},{"Noise",compiler.noise_export},
-                    {"Sweep",compiler.sweep_export}};
+                    {"GR2MV",compiler.gr2mv_export}};
+    std::istringstream sound(ReadText("Adam/ASnd.HC"));
+    std::string index;
+    for (std::string line; std::getline(sound,line);) {
+      if (line.starts_with("#help_index \""))
+        index=line.substr(13,line.rfind('"')-13);
+      sound_source.emplace_back(line,index);
+    }
+    boot_symbols=&symbols;
     const auto ode = ReadText("Adam/AMathODE.HC");
     const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
     for (std::sregex_iterator it(ode.begin(), ode.end(), define), end;
@@ -67,8 +75,9 @@ public:
     VerifyTable(classes, kernel, true);
     Check(gr_data == graphics && gr_class && gr_class == gr_type,
           "The original gr declaration does not use the native graphics record");
-    Check(music_data==music && music_class && music_class==music_type && sound_class,
-          "The original sound declarations do not match the native sound records");
+    Check(music_data==music && music_class && music_class==music_type && sound_class &&
+              sound_functions.size()==22 && sound_defines.size()==2,
+          "The sound declarations do not match the native sound providers");
     Check(draw_std_ms &&
               ReadPhysical<1>(vm, graphics + offsetof(CGrGlbls, fp_draw_ms))[0] ==
                   draw_std_ms,
@@ -112,6 +121,9 @@ public:
     for (const auto &name : adam_runtime)
       if (declared.contains(name))
         available.insert(name);
+    for (const auto &name:sound_functions)
+      if (declared.contains(name))
+        available.insert(name);
     if (declared.empty() || declared != available || !adam_winmgr ||
         adam_winmgr != native_winmgr) {
       std::ostringstream error;
@@ -139,7 +151,7 @@ public:
         "ScrnZoomTablesSize","TaskStkSize","TaskQueSize","BlkDevsSize","DrvsSize",
         "MemRepTask","MemRep"};
     Check(mesh_functions.size() == 44 &&
-              sources.size() == 311 + mesh_functions.size() + (heap_log ? 5 : 0) +
+              sources.size() == 289 + mesh_functions.size() + (heap_log ? 5 : 0) +
                                 (mem_rep ? std::size(mem_rep_functions) : 0),
           "Missing original Adam startup functions");
     for (const auto *name : mem_rep_functions)
@@ -158,7 +170,7 @@ public:
               edit_class && edit_defines.size() == 18 &&
               edit_menu_caller && Contains(edit_init, edit_menu_caller, 1) &&
               main_defines.size() == 5 &&
-              startup_defines.size() == 35 + std::size(adam_doc_defines) + (heap_log ? 2 : 0) +
+              startup_defines.size() == 33 + std::size(adam_doc_defines) + (heap_log ? 2 : 0) +
                                         ode_defines.size() + sprite_defines.size() +
                                         mesh_defines.size() + bitmap_defines.size() +
                                         edit_defines.size() + main_defines.size(),
@@ -201,6 +213,9 @@ private:
   uint64_t gr_class = 0, gr_type = 0, gr_data = 0;
   uint64_t music_class=0,music_type=0,music_data=0;
   bool sound_class=false;
+  const CBootSymbols *boot_symbols=nullptr;
+  std::vector<std::pair<std::string,std::string>> sound_source;
+  std::set<std::string> sound_functions,sound_defines;
   using AsmAlias = std::pair<const char *, const char *>;
   static constexpr AsmAlias text_aliases[]{
       {"TextChar", "_TEXT_CHAR"}, {"TextLenStr", "_TEXT_LEN_STR"},
@@ -246,6 +261,19 @@ private:
   std::set<std::string> startup_defines;
   std::pair<uint64_t, uint64_t> compiler_payload{};
   std::map<std::string, uint64_t> home_functions, home_exports;
+
+  std::string_view SoundDeclaration(std::string_view name,std::string_view link,
+                                    uint64_t index)
+  {
+    constexpr std::string_view prefix="FL:::/Adam/ASnd.HC,";
+    Check(link.starts_with(prefix), "Missing sound source link");
+    const auto number=std::stoull(std::string(link.substr(prefix.size())));
+    Check(number && number<=sound_source.size(), "Sound source line is out of range");
+    const auto &[line,help]=sound_source[number-1];
+    Check(line.find(name)!=std::string::npos && ReadGuestName(vm,index)==help,
+          "Sound source declaration or help index differs");
+    return line;
+  }
 
   struct CHomeSignature
   {
@@ -596,15 +624,7 @@ private:
         {"SMShiftableMesh", "Gr/SpriteMain"}, {"SMTaskTitleSet", "Gr/SpriteMain"},
         {"SpriteMainEd", "Gr/SpriteMain"}, {"EdSpriteIns", "Gr/SpriteMain"},
         {"EdSpriteEd", "Gr/SpriteMain"}, {"CtrlAltZ", "Gr/GrEnd"},
-        {"Scrn2Clip", "Gr/GrEnd"}, {"CtrlAltS", "Gr/GrEnd"},
-        {"SndTaskEndCB", "ASnd"}, {"Saw", "ASnd"}, {"FullSaw", "ASnd"},
-        {"Caw", "ASnd"}, {"FullCaw", "ASnd"}, {"Tri", "ASnd"}, {"FullTri", "ASnd"},
-        {"tM", "ASnd"}, {"Beat", "ASnd"}, {"MusicSetOctave", "ASnd"},
-        {"MusicSetMeter", "ASnd"}, {"MusicSetNoteLen", "ASnd"}, {"Note2Ona", "ASnd"},
-        {"Ona2Note", "ASnd"}, {"Ona2Octave", "ASnd"}, {"Play", "ASnd"},
-        {"MusicSettingsRst", "ASnd"}, {"CurSongTask", "ASnd"},
-        {"SoundEffectEndTaskCB", "ASnd"}, {"SoundEffectTask", "ASnd"},
-        {"Noise", "ASnd"}, {"Sweep", "ASnd"}};
+        {"Scrn2Clip", "Gr/GrEnd"}, {"CtrlAltS", "Gr/GrEnd"}};
     const auto it = expected.find(name);
     const bool mesh = mesh_functions.contains(name);
     Check((mesh || it != expected.end()) && sources.insert(name).second,
@@ -665,16 +685,6 @@ private:
     if (source == "Gr/GrEnd")
       Check(fun[4] && ReadGuestName(vm, fun[4])=="Graphics/Scrn",
             "Invalid graphics shortcut help index");
-    if (source == "ASnd") {
-      is_public=!name.starts_with("MusicSet") && name!="CurSongTask" &&
-                !name.starts_with("SoundEffect");
-      const auto help=name=="tM" || name=="Beat" ? "Snd/Music;Time/Seconds" :
-                      name.ends_with("Saw") || name.ends_with("Caw") || name.ends_with("Tri") ?
-                          "Snd/Math;Math" :
-                      name=="SndTaskEndCB" || name=="Noise" || name=="Sweep" ||
-                          name.starts_with("SoundEffect") ? "Snd" : "Snd/Music";
-      Check(fun[4] && ReadGuestName(vm, fun[4])==help, "Invalid original sound help index");
-    }
     if (source == "Gr/GrSpritePlot") {
       const auto index = name == "DocSprite" || name == "Sprite" ?
           "Graphics/Sprite;DolDoc/Output;StdOut/DolDoc" : "Graphics/Sprite;Sprites";
@@ -779,14 +789,6 @@ private:
                 idx.empty() && !value.empty() && link.starts_with("AD:0x") &&
                 Contains(compiler_payload, std::stoull(link.substr(5), nullptr, 16), 1),
             "Invalid native DolDoc definition");
-      return;
-    }
-    if (name=="SE_NOISE" || name=="SE_SWEEP") {
-      Check(uint32_t(def[2])==HTT_DEFINE_STR && def[10]==UINT64_MAX && !def[9] &&
-                idx=="Snd" && link.starts_with("FL:") &&
-                link.find("/Adam/ASnd.HC,")!=std::string::npos &&
-                value==(name=="SE_NOISE" ? "0" : "1"),
-            "Invalid original sound effect define");
       return;
     }
     static const std::map<std::string, std::string_view> editor_results{
@@ -987,8 +989,20 @@ private:
             String(cls[4]);
             String(cls[6]);
             Check(!cls[5] && !cls[7], "Unexpected Adam class relocation metadata");
-            if (!classes) {
-              const auto name = ReadGuestName(vm, cls[1]);
+            const auto name=!classes || cls[3] ? ReadGuestName(vm,cls[1]) : std::string{};
+            if (name=="CMusicGlbls" || name=="CSoundEffectFrame") {
+              const bool music=name=="CMusicGlbls";
+              const auto line=SoundDeclaration(name,ReadGuestName(vm,cls[3]),cls[4]);
+              Check(classes && (music ? !music_class : !sound_class) &&
+                        cls[8]==(music ? sizeof(CMusicGlbls) : sizeof(CSoundEffectFrame)) &&
+                        line.starts_with(music ? "public class " : "class ") &&
+                        uint32_t(cls[2])==(HTT_CLASS | (music ? HTF_PUBLIC : 0)),
+                    "Invalid native sound class");
+              if (music)
+                music_class=address;
+              else
+                sound_class=true;
+            } else if (!classes) {
               const auto link = ReadGuestName(vm, cls[3]);
               if (name == "CGrGlbls") {
                 Check(!gr_class && cls[8] == sizeof(CGrGlbls) &&
@@ -996,18 +1010,6 @@ private:
                           link.find("/Adam/Gr/GrGlbls.HC,") != std::string::npos,
                       "Invalid original CGrGlbls declaration");
                 gr_class = address;
-              } else if (name=="CMusicGlbls" || name=="CSoundEffectFrame") {
-                const bool music=name=="CMusicGlbls";
-                Check((music ? !music_class : !sound_class) &&
-                          cls[8]==(music ? sizeof(CMusicGlbls) : sizeof(CSoundEffectFrame)) &&
-                          uint32_t(cls[2])==(HTT_CLASS | (music ? HTF_PUBLIC : 0)) &&
-                          link.starts_with("FL:") && link.find("/Adam/ASnd.HC,")!=std::string::npos &&
-                          cls[4] && ReadGuestName(vm,cls[4])==(music ? "Snd/Music" : "Snd"),
-                      "Invalid original sound class");
-                if (music)
-                  music_class=address;
-                else
-                  sound_class=true;
               } else if (name == "CHeapLog" || name == "CHeapLogHash") {
                 Check(HeapLogSource(link) && uint32_t(cls[2]) == HTT_CLASS &&
                           cls[8] == (name == "CHeapLog" ? 72 : 16) &&
@@ -1062,7 +1064,16 @@ private:
                     ("Invalid Home function " + name).c_str());
             } else if (fun[3]) {
               const auto link = ReadGuestName(vm, fun[3]);
-              if (link.find("/Adam/Gr/GrExt.HC,") != std::string::npos) {
+              if (link.find("/Adam/ASnd.HC,")!=std::string::npos) {
+                const auto line=SoundDeclaration(name,link,fun[4]);
+                Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==
+                          (FF__EXTERN|FF_RET1) && !(fun[2]&HTF_UNRESOLVED) && !fun[5] &&
+                          fun[19]==boot_symbols->exports.at(name) &&
+                          bool(fun[2]&HTF_PUBLIC)==line.starts_with("public ") &&
+                          line.find(name+"(")!=std::string_view::npos &&
+                          sound_functions.insert(name).second,
+                      ("Invalid native sound function " + name).c_str());
+              } else if (link.find("/Adam/Gr/GrExt.HC,") != std::string::npos) {
                 Check(link.starts_with("FL:") && !fun[5] && fun[19] &&
                           !(fun[2] & HTF_UNRESOLVED) &&
                           (uint16_t(fun[10] >> 48) & FF__EXTERN) &&
@@ -1114,11 +1125,12 @@ private:
                     "Invalid graphics storage alias");
               gr_data = data;
               gr_type = var[offsetof(CHashGlblVar, var_class) / 8];
-            } else if (name=="music" && var[3]) {
+            } else if (name=="music") {
               const auto link=ReadGuestName(vm,var[3]);
+              const auto line=SoundDeclaration(name,link,var[4]);
               Check(!music_data && data && var[8]==sizeof(CMusicGlbls) &&
                         var[9]==(GVF_ALIAS|GVF_IMPORT) && ReadGuestName(vm,var[6])=="music" &&
-                        link.starts_with("FL:") && link.find("/Adam/ASnd.HC,")!=std::string::npos,
+                        line.starts_with("} music="),
                     "Invalid music storage alias");
               music_data=data;
               music_type=var[offsetof(CHashGlblVar,var_class)/8];
@@ -1198,8 +1210,20 @@ private:
                   "Unexpected Adam define relocation metadata");
             if (classes) {
               String(def[8]);
-              Check(!def[3] && !def[4] && !def[9] && def[10] == UINT64_MAX,
-                    "Unexpected compiler namespace definition");
+              if (def[3] || def[4]) {
+                const auto name=ReadGuestName(vm,def[1]);
+                String(def[3]);
+                String(def[4]);
+                const auto line=SoundDeclaration(name,ReadGuestName(vm,def[3]),def[4]);
+                Check((name=="SE_NOISE" || name=="SE_SWEEP") &&
+                          line.starts_with("#define ") && uint32_t(def[2])==HTT_DEFINE_STR &&
+                          def[10]==UINT64_MAX && !def[9] &&
+                          ReadGuestName(vm,def[8])==(name=="SE_NOISE" ? "0" : "1") &&
+                          sound_defines.insert(name).second,
+                      "Invalid native sound effect define");
+              } else
+                Check(!def[9] && def[10] == UINT64_MAX,
+                      "Unexpected compiler namespace definition");
             } else
               StartupDefine(def);
           } else if (!classes && type == HTT_HELP_FILE) {

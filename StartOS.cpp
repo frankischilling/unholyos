@@ -56,6 +56,7 @@ bool StartOS()
     SerialPutS("UnholyOS: Could not load Adam sources\r\n");
     return false;
   }
+  MusicSettingsRstCpp();
   CtrlsInit();
   if (!ClipBoardInit()) {
     SerialPutS("UnholyOS: Could not create the clipboard document\r\n");
@@ -98,7 +99,6 @@ bool StartOS()
     SerialPutS("UnholyOS: Could not start the window manager\r\n");
     return false;
   }
-  MusicSettingsRstCpp();
 #ifdef UNHOLYOS_BOOT_TESTS
   BootProbe();
 #endif
