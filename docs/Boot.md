@@ -4959,8 +4959,10 @@ under QEMU 8.2.2, `pc`, `qemu64`, 512 MiB and one vCPU.
 The native-only probe checks allocated member records and register masks,
 distinct preserved registers, named R15, `noreg`, address escape,
 arithmetic across calls and a store to a neighboring frame slot through
-an escaped pointer. Both native builds produced `Register allocation native 3F`.
-The host pass probe passed 30 checks with GCC and Clang.
+an escaped pointer. It also checks a call chain that clobbers R12 from
+assembly and a callee that reads and updates the caller's frame.
+Both native builds produce `Register allocation native FF`.
+The host pass probe checks 39 allocation and clobber cases.
 
 The separate AOT guest compiles and loads the shared source in a fresh
 session. Both native builds produced:

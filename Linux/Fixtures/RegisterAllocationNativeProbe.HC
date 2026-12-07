@@ -37,6 +37,40 @@ I64 RegNativeCrossSlot()
   return target;
 }
 
+I64 RegNativeAsmLeaf(I64 noreg value)
+{
+  asm { MOV R12, 0x7FFF };
+  return value;
+}
+
+I64 RegNativeAsmRelay(I64 noreg value)
+{
+  return RegNativeAsmLeaf(value);
+}
+
+I64 RegNativeAsmCaller(I64 value)
+{
+  I64 reg R12 keep=value+1;
+  keep+=RegNativeAsmRelay(3);
+  return keep;
+}
+
+I64 RegNativeFrameLeaf(I64 offset,I64 value)
+{
+  I64 **frame=GetRBP;
+  I64 *slot=frame[0](U8 *)+offset;
+  I64 old=*slot;
+  *slot=value;
+  return old;
+}
+
+I64 RegNativeFrameCaller(I64 seed,I64 offset)
+{
+  I64 reg R12 keep=seed;
+  I64 seen=RegNativeFrameLeaf(offset,++keep+12);
+  return seen*100+keep;
+}
+
 Bool RegNativePromoted(CHashFun *fn,CMemberLst *member)
 {
   return fn && member && member->reg>=0 && member->reg<16 &&
@@ -78,6 +112,13 @@ U0 RegisterAllocationNativeProbe()
     if (anchor && target && anchor->offset-target->offset==8 &&
         !(fn->used_reg_mask&0xF000) && !RegNativePromoted(fn,target) &&
         RegNativeCrossSlot==9) res|=32;
+  }
+  if (RegNativeAsmCaller(5)==9) res|=64;
+  fn=HashFind("RegNativeFrameCaller",Fs->hash_table,HTT_FUN);
+  if (fn) {
+    keep=MemberFind("keep",fn);
+    if (RegNativePromoted(fn,keep) && RegNativeFrameCaller(5,keep->offset)==618)
+      res|=128;
   }
   "Register allocation native %X\n",res;
 }

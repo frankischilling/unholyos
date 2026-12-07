@@ -670,10 +670,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.Bytes(0x50); // PUSH RAX
       arg = push.right;
     }
-    // Opaque HolyC imports and handwritten assembly need not follow the
-    // native register convention. Synchronize homes after argument/target
-    // evaluation so mutations in those expressions are not lost.
-    out.LocalsToFrame();
+    // Synchronize observable homes after evaluating the arguments and target.
+    out.SyncLocals(false,node.call_frame_mask);
     if (indirect_call) {
       const auto disp=8*slots;
       out.Bytes(0xFF,disp<=INT8_MAX?0x54:0x94,0x24); // CALL [RSP+disp]
@@ -683,7 +681,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     uint32_t drop = pad + indirect_call + (FunPopsArgs(*fun) ? 0 : slots);
     if (drop)
       out.StackAdjust(8 * drop);
-    out.LocalsFromFrame();
+    out.SyncLocals(true,node.call_frame_mask);
     out.RestoreR9(spilled);
     return true;
   }
