@@ -23,6 +23,7 @@ PromptCompilerProbe
 CmpControlProbe
 StackGrowthProbe
 ComparisonBranchProbe
+IntegerBranchProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

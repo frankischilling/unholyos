@@ -4357,7 +4357,7 @@ near layout; subroutine calls and switch-table branches are not relaxed.
 The reference's other late optimization and instruction selection work
 remains incomplete.
 
-## Conditional comparison chains
+## Conditional comparisons
 
 `Compiler/PrsExp.HC::PrsExpression` marks a comparison that must
 carry its right operand to the next comparison. `OptLib.HC::OptBrZero`
@@ -4366,7 +4366,14 @@ condition. `BackC.cpp` uses the comparison nodes to emit those branches
 and carry the middle operand forward once. A chain used as a value
 evaluates all operands.
 
-Integer branches compare promoted 64-bit locals in their assigned
+Single integer comparisons branch directly on the flags, following
+`BackB.HC::ICCmpAndBranch`. A sign-extended 32-bit literal on the left
+moves to the right of CMP and reverses its relation. A direct memory
+operand uses its declared width, including literal truncation for
+byte and word operands. Register operands use the register width.
+The flags remain available to `GetRFlags` and `Carry`.
+
+Integer chains compare promoted 64-bit locals in their assigned
 registers. Other paths save the left operand before evaluating the
 right. Equality uses the integer bits as in
 `Compiler/OptPass789A.HC`, including floating signed zero. Floating
@@ -4377,8 +4384,8 @@ x87 stack, then store it for the next comparison. Value comparisons
 use the carry or no-carry conditions in `Templates.HC`. The full x87
 operand-lifetime model and machine-code layout remain incomplete.
 
-`ComparisonBranchProbe.HC` checks branch results and operand visits
-in source and guest-compiled modules.
+`ComparisonBranchProbe.HC` and `IntegerBranchProbe.HC` check branch
+results, operand visits and flags in source and guest-compiled modules.
 
 ## Backend instruction selection and templates
 

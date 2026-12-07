@@ -84,6 +84,11 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       if (!width)
         return {};
       break;
+    case CMemOp::CmpImm8:
+    case CMemOp::CmpImmFull:
+      if (!IsInt(type))
+        return {};
+      break;
     case CMemOp::FltLoad:
     case CMemOp::FltStore:
     case CMemOp::FltArith:
@@ -95,13 +100,15 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       return {};
   }
   const uint8_t slash=op==CMemOp::Load || op==CMemOp::FltArith?group:
-                      op==CMemOp::FltStore?3:0;
+                      op==CMemOp::FltStore?3:
+                      op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull?7:0;
   auto modr=ICModr1(base,index,shift,disp,slash,wide);
   if (!modr.valid)
     return {};
 
   CCodeBytes code{};
-  if (op==CMemOp::Store && width==2)
+  if (width==2 && (op==CMemOp::Store || op==CMemOp::CmpImm8 ||
+                   op==CMemOp::CmpImmFull))
     ICU8(code,0x66);
   if (modr.rex)
     ICU8(code,modr.rex);
@@ -135,16 +142,21 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     case CMemOp::FltArith:
       ICU8(code,0xDC);
       break;
+    case CMemOp::CmpImm8:
+    case CMemOp::CmpImmFull:
+      ICU8(code,width==1?0x80:op==CMemOp::CmpImm8?0x83:0x81);
+      break;
   }
   ICModr2(code,modr,disp);
   return code;
 }
 
-// One integer operand already resides in RAX. The second is immediate,
-// register or RBP-relative memory. Comparison emits CMP; the back end
-// remains responsible for selecting the signed/unsigned SETcc.
-CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs)
+// The second operand is immediate, register or RBP-relative memory.
+// The back end selects the condition that consumes CMP's flags.
+CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs,uint8_t left_reg)
 {
+  if (left_reg>=16)
+    return {};
   uint8_t opcode,slash;
   switch (op) {
     case IC_ADD: opcode=0x03; slash=0; break;
@@ -162,16 +174,18 @@ CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs)
   }
 
   CCodeBytes code{};
+  const auto reg=left_reg&7;
+  const bool extended=left_reg>=8;
   switch (rhs.kind) {
     case COptRhsKind::Imm32: {
       bool short_imm=rhs.disp>=INT8_MIN && rhs.disp<=INT8_MAX;
-      ICU8(code,0x48);
+      ICU8(code,0x48|(extended?(op==IC_MUL?5:1):0));
       if (op==IC_MUL) {
         ICU8(code,short_imm?0x6B:0x69);
-        ICU8(code,0xC0); // IMUL RAX,RAX,imm
+        ICU8(code,0xC0|(reg<<3)|reg);
       } else {
         ICU8(code,short_imm?0x83:0x81);
-        ICU8(code,0xC0|(slash<<3));
+        ICU8(code,0xC0|(slash<<3)|reg);
       }
       ICImm(code,static_cast<uint32_t>(rhs.disp),short_imm?1:4);
       break;
@@ -179,14 +193,14 @@ CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs)
     case COptRhsKind::Reg:
       if (rhs.reg>=16)
         return {};
-      ICU8(code,0x48|(rhs.reg>=8?1:0));
+      ICU8(code,0x48|(extended?4:0)|(rhs.reg>=8?1:0));
       if (op==IC_MUL)
         ICU8(code,0x0F);
       ICU8(code,opcode);
-      ICU8(code,0xC0|(rhs.reg&7));
+      ICU8(code,0xC0|(reg<<3)|(rhs.reg&7));
       break;
     case COptRhsKind::Frame: {
-      auto modr=ICModr1(5,16,0,rhs.disp,0,true);
+      auto modr=ICModr1(5,16,0,rhs.disp,left_reg,true);
       if (!modr.valid)
         return {};
       ICU8(code,modr.rex);
