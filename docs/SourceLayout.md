@@ -1135,6 +1135,12 @@ blits, and filled rectangles. `GrAsm.asm` reads the text-cell window
 depth buffer. The bootstrap gives Adam the full screen and initializes
 the depth buffer to zero until the window manager owns it.
 
+`Adam/Gr/GrPrimatives.asm::GrPeekHC` reads off-screen pixels using the
+HolyC stack convention throughout. It checks both coordinates, uses the
+bitmap stride, and returns `-1` outside the bitmap. Window and default
+device contexts use the C++ clipping and occlusion logic translated from
+`Adam/Gr/GrPrimatives.HC::GrPeek`.
+
 Adam loads Terry A. Davis's `Adam/Gr/GrBitMap.HC` after `GrScrn.HC`.
 HolyC calls the loaded bitmap routines. The native compositor and C++
 drawing callers use the implementations linked into the kernel and

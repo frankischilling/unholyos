@@ -788,8 +788,9 @@ static int64_t GrBlot3Distance(const CD3I64 &delta)
   return d <= INT64_MAX / 2 ? int64_t(d) : 0;
 }
 
-static_assert(offsetof(CDC,width)==16 && offsetof(CDC,height)==24 &&
-              offsetof(CDC,flags)==28 && offsetof(CDC,win_task)==368 &&
+static_assert(offsetof(CDC,width)==16 && offsetof(CDC,width_internal)==20 &&
+              offsetof(CDC,height)==24 && offsetof(CDC,flags)==28 &&
+              offsetof(CDC,win_task)==368 && offsetof(CDC,body)==384 &&
               offsetof(CDC,depth_buf)==392 && DCF_SCRN_BITMAP==0x4000);
 static_assert(offsetof(CTask,pix_left)==0xD0 && offsetof(CTask,pix_top)==0xE8 &&
               offsetof(CTask,scroll_x)==0x100 && offsetof(CTask,scroll_y)==0x108);
