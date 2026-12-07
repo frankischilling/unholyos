@@ -24,7 +24,7 @@ extern "C" void CtrlsUpdate(CTask *task)
   auto *head = CtrlHead(task);
   for (auto *c = task->next_ctrl; c != head; c = c->next) {
     if (c->update_derived_vals)
-      CallHolyC1Checked(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
+      CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
     const bool border = c->flags & CTRLF_BORDER;
     const auto x =
         gr.pan_text_x + uint64_t(task->pix_left) - (border ? FONT_WIDTH : 0);
@@ -54,10 +54,8 @@ extern "C" uint64_t CtrlInsideCpp(CCtrl *c, int64_t x, int64_t y)
     return false;
   if (!c->inside_ctrl)
     return CtrlInsideRect(c, x, y);
-  uint64_t inside;
-  return CallHolyC3Checked(c->inside_ctrl, reinterpret_cast<uintptr_t>(c), x, y,
-                           &inside) &&
-         uint8_t(inside);
+  return uint8_t(CallHolyC3(c->inside_ctrl, reinterpret_cast<uintptr_t>(c),
+                            x, y));
 }
 
 bool DrawCtrls(CTask *task)
@@ -179,7 +177,7 @@ static void LeftClickWinScroll(CCtrl *c, int64_t pos, int64_t range, bool down)
              s->min;
   c->flags = down ? c->flags | CTRLF_CLICKED : c->flags & ~CTRLF_CLICKED;
   if (c->update_derived_vals)
-    CallHolyC1Checked(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
+    CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
 }
 
 extern "C" void LeftClickHWinScrollCpp(CCtrl *c, int64_t x, int64_t, bool down)
@@ -204,7 +202,7 @@ extern "C" void WheelChangeWinScrollCpp(CCtrl *c, int64_t delta)
   s->flags |= WSSF_SET_TO_POS;
   s->pos = uint64_t(s->pos) + delta;
   if (c->update_derived_vals)
-    CallHolyC1Checked(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
+    CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
 }
 
 extern "C" void WinScrollsInitCpp(CTask *task)
@@ -230,7 +228,7 @@ extern "C" void WinScrollsInitCpp(CTask *task)
       c->wheel_chg = reinterpret_cast<uintptr_t>(WheelChangeWinScrollHC);
     QueIns(*c, *task->last_ctrl);
   }
-  CtrlsUpdate(task);
+  TaskDerivedValsUpdateCpp(task, true);
 }
 
 constexpr int64_t VIEWANGLES_SPACING = 22, VIEWANGLES_RANGE = 48,
@@ -322,7 +320,7 @@ extern "C" void LeftClickViewAnglesCpp(CCtrl *c, int64_t x, int64_t y, bool)
   else
     s->sz = i;
   if (c->update_derived_vals)
-    CallHolyC1Checked(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
+    CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
 }
 
 extern "C" CCtrl *ViewAnglesNewCpp(CTask *task)
@@ -358,12 +356,8 @@ extern "C" CCtrl *ViewAnglesNewCpp(CTask *task)
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
   QueIns(*c, *task->last_ctrl);
-  WinDerivedValsUpdate(task);
-  CtrlsUpdate(task);
-  if (task->display_flags & DISPLAYF_SHOW)
-    __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1,
-                      __ATOMIC_RELAXED);
   SetRFlags(flags);
+  TaskDerivedValsUpdateCpp(task, true);
   return c;
 }
 

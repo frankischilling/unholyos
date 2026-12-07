@@ -2,7 +2,6 @@
 #include "Gr/GrGlbls.hpp"
 #include "Gr/GrExt.hpp"
 #include "Menu.hpp"
-#include "Ctrls/CtrlsA.hpp"
 #include "DolDoc/DolDoc.hpp"
 
 #include <bit>
@@ -244,12 +243,15 @@ extern "C" int64_t WinToTopCpp(CTask *task, uint8_t update_z_buf)
     task = CurrentTask();
   if (!TaskValidateCpp(task) || task->gs->num)
     return 0;
-  WinDerivedValsUpdate(task);
-  CtrlsUpdate(task);
+  TaskDerivedValsUpdateCpp(task, false);
   if (!sys_winmgr_task || task == sys_winmgr_task)
     return 0;
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
+  if (!TaskValidateCpp(task)) {
+    SetRFlags(flags);
+    return 0;
+  }
   int64_t res = 0;
   if (task != sys_winmgr_task->last_task) {
     TaskQueRemCpp(task);
@@ -321,14 +323,9 @@ extern "C" bool WinHorzCpp(int64_t left, int64_t right, CTask *task)
   if (changed) {
     task->win_left = left;
     task->win_right = right;
-    WinDerivedValsUpdate(task);
-    if (task->display_flags & DISPLAYF_SHOW)
-      __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1,
-                        __ATOMIC_RELAXED);
+    TaskDerivedValsUpdateCpp(task, true);
   }
   SetRFlags(flags);
-  if (changed)
-    CtrlsUpdate(task);
   return changed;
 }
 
@@ -361,14 +358,9 @@ extern "C" bool WinVertCpp(int64_t top, int64_t bottom, CTask *task)
   if (changed) {
     task->win_top = top;
     task->win_bottom = bottom;
-    WinDerivedValsUpdate(task);
-    if (task->display_flags & DISPLAYF_SHOW)
-      __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1,
-                        __ATOMIC_RELAXED);
+    TaskDerivedValsUpdateCpp(task, true);
   }
   SetRFlags(flags);
-  if (changed)
-    CtrlsUpdate(task);
   return changed;
 }
 
@@ -464,11 +456,9 @@ extern "C" bool WinBorderCpp(uint8_t val, CTask *task)
     task->win_right -= delta;
     task->win_top += delta;
     task->win_bottom -= delta;
-    WinDerivedValsUpdate(task);
+    TaskDerivedValsUpdateCpp(task, false);
   }
   SetRFlags(flags);
-  if (bool(val) != old_has_border)
-    CtrlsUpdate(task);
   return old_has_border;
 }
 
