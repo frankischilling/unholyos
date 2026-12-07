@@ -944,10 +944,10 @@ static bool CmpSoundEffectFrameData(CHashTable *table)
   return true;
 }
 
-bool CmpSoundSourceLinks(CHashTable *table)
+bool CmpAdamSourceLinks(CHashTable *table)
 {
-  enum {Sound,Wave,Music,Clock};
-  const char *index[]{"Snd","Snd/Math;Math","Snd/Music","Snd/Music;Time/Seconds"};
+  enum {Screen,Sound,Wave,Music,Clock};
+  const char *index[]{"Graphics/Scrn","Snd","Snd/Math;Math","Snd/Music","Snd/Music;Time/Seconds"};
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -956,6 +956,8 @@ bool CmpSoundSourceLinks(CHashTable *table)
     bool is_public;
     uint32_t type=HTT_FUN;
   } symbols[]{
+    {"CtrlAltZ",3,Screen,false}, {"Scrn2Clip",13,Screen,false},
+    {"CtrlAltS",25,Screen,false},
     {"SndTaskEndCB",2,Sound,true},
     {"Saw",9,Wave,true}, {"FullSaw",20,Wave,true},
     {"Caw",31,Wave,true}, {"FullCaw",42,Wave,true},
@@ -981,8 +983,9 @@ bool CmpSoundSourceLinks(CHashTable *table)
     if (!sym)
       return false;
     char link[40];
-    const uint64_t line=entry.line;
-    StrPrintJoin(link,"FL:::/Adam/ASnd.HC,%d",1,&line);
+    const char *file=entry.section==Screen ? "Gr/GrEnd.HC" : "ASnd.HC";
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(file),entry.line};
+    StrPrintJoin(link,"FL:::/Adam/%s,%d",2,args);
     sym->src_link=StrNew(link,heap);
     sym->idx=StrNew(index[entry.section],heap);
     if (!sym->src_link || !sym->idx)

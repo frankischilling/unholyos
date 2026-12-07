@@ -5,17 +5,11 @@
 
 #include <bit>
 
-void CtrlAltZ(int64_t sc)
-{
-  GrScaleZoomCpp(std::bit_cast<uint64_t>(sc & SCF_SHIFT ? 0.5 : 2.0));
-}
-
 extern "C" void CtrlAltZHC(),Scrn2ClipHC(),CtrlAltSHC();
 
 extern "C" void CtrlAltZCpp(int64_t sc)
 {
-  if (sys_winmgr_task)
-    CtrlAltZ(sc);
+  GrScaleZoomCpp(std::bit_cast<uint64_t>(sc & SCF_SHIFT ? 0.5 : 2.0));
 }
 
 extern "C" void Scrn2ClipCpp(int64_t)
@@ -44,8 +38,8 @@ extern "C" void CtrlAltSCpp(int64_t)
 
 void GrEnd()
 {
-  CtrlAltCBSetCpp('Z', reinterpret_cast<uintptr_t>(CtrlAltZHC),
-                  "Cmd /Zoom In", "Cmd /Zoom Out", false);
-  CtrlAltCBSetCpp('S', reinterpret_cast<uintptr_t>(CtrlAltSHC),
-                  "Cmd /Scrn Shot to Clip", nullptr, false);
+  CtrlAltCBSetCpp('Z',reinterpret_cast<uintptr_t>(CtrlAltZHC),
+      "Cmd /Zoom In","Cmd /Zoom Out",false);
+  CtrlAltCBSetCpp('S',reinterpret_cast<uintptr_t>(CtrlAltSHC),
+      "Cmd /Scrn Shot to Clip",nullptr,false);
 }

@@ -233,6 +233,7 @@ void InputFilterTaskHC();
 void Char2ScanCodeHC(),ScanCode2CharHC(),KbdTypeMaticHC(),PutKeyHC();
 void KbdMsEvtTimeHC(),KbdMsHndlrHC(),KbdMsgsQueHC();
 void KeyDescSetHC(),KeyDevAddHC(),KeyDevRemHC(),CtrlAltCBSetHC();
+void CtrlAltZHC(),Scrn2ClipHC(),CtrlAltSHC();
 void GridInitHC(),MsUpdateHC(),MsSetHC();
 void GrPaletteColorSetHC(),GrPaletteColorGetHC();
 void GrPaletteGetHC(),GrPaletteSetHC(),PaletteSetStdHC();
@@ -1256,6 +1257,9 @@ bool LoadKernel(CTask &task)
       {"KeyDevAdd", reinterpret_cast<uintptr_t>(KeyDevAddHC)},
       {"KeyDevRem", reinterpret_cast<uintptr_t>(KeyDevRemHC)},
       {"CtrlAltCBSet", reinterpret_cast<uintptr_t>(CtrlAltCBSetHC)},
+      {"CtrlAltZ", reinterpret_cast<uintptr_t>(CtrlAltZHC)},
+      {"Scrn2Clip", reinterpret_cast<uintptr_t>(Scrn2ClipHC)},
+      {"CtrlAltS", reinterpret_cast<uintptr_t>(CtrlAltSHC)},
       {"ScanChar", reinterpret_cast<uintptr_t>(ScanCharHC)},
       {"ScanKey", reinterpret_cast<uintptr_t>(ScanKeyHC)},
       {"GetKey", reinterpret_cast<uintptr_t>(GetKeyHC)},

@@ -197,6 +197,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CSoundEffectFrame", table) + 1,
   };
   auto *task = CurrentTask();
+  static constexpr char anonymous_arg[]="_anon_";
   enum CDefaultKind : uint8_t { Numeric, String, LastClass, Symbol };
   struct [[gnu::packed]] CHeaderArg
   {
@@ -1671,6 +1672,9 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"CtrlAltCBSet", U0, FF_RET1,
        {{"ch", U8}, {"fp_hndlr", CtrlAltFn}, {"no_shift_desc", U8Ptr, true},
         {"shift_desc", U8Ptr, true}, {"in_irq", Bool, true}}},
+      {"CtrlAltZ", U0, FF_RET1, {{"sc", I64}}},
+      {"Scrn2Clip", U0, FF_RET1, {{anonymous_arg, I64}}},
+      {"CtrlAltS", U0, FF_RET1, {{anonymous_arg, I64}}},
       {"ScanChar", I64, FF_RET1, {}},
       {"ScanKey", Bool, FF_RET1,
        {{"_ch", I64Ptr, true}, {"_scan_code", I64Ptr, true}, {"echo", Bool, true}}},
@@ -1959,6 +1963,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       }
       if (arg.kind == LastClass)
         member->flags |= MLF_LASTCLASS;
+      if (arg.name==anonymous_arg)
+        member->flags|=MLF_NO_UNUSED_WARN;
       if (arg.kind == String) {
         auto *str = StrNew(arg.dft_str, task->data_heap);
         if (!str) {

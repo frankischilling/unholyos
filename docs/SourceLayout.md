@@ -1766,11 +1766,11 @@ attribute stays stable between refreshes.
 
 Adam loads Terry A. Davis's original `Adam/Gr/GrScrn.HC` after
 `GrMath.HC`. HolyC callers use its `GrScaleZoom` to update the mouse
-scale and offset on all three axes. After `SpriteMain.HC`, Adam loads the
-original `GrEnd.HC`. It registers `CtrlAltZ` to double the scale, or halve
-it with Shift, and `CtrlAltS` to copy a screenshot. The startup loader
-restores the native callback addresses from `GrEnd.cpp` if loading or
-registering either source handler fails.
+scale and offset on all three axes. After loading the graphics sources,
+`GrEnd.cpp` registers `CtrlAltZ` to double the scale, or halve it with
+Shift, and `CtrlAltS` to copy a screenshot. The compiler supplies the
+three native function declarations and links their help to the original
+`GrEnd.HC`, which remains on the media for the original startup image.
 The window manager uses the native screen update in `GrScrn.cpp`.
 `GrZoomInScrn` follows the plane layout and padding in
 `Adam/Gr/GrScrn.HC`. The assembly loop writes pairs of adjacent slices
@@ -1779,10 +1779,11 @@ compiler exposes `GR_SCRN_ZOOM_MAX` and `gr.scrn_zoom_tables` with the
 stock array dimension and 256-byte slice layout. `make test-zoom-planes`
 checks the tables and every VGA pixel at 2× through 8×.
 
-`CtrlAltS` spawns the original `Scrn2Clip` task, which captures the zoomed
+`CtrlAltS` spawns the native `Scrn2Clip` task, which captures the zoomed
 screen and replaces the DolDoc clipboard with one bitmap sprite.
 `make test-doc-clipboard` drives
-the PS/2 chord and checks the zoomed color strip and the pasted sprite.
+the PS/2 chords for both directions of zoom and for screen capture. It
+checks the mouse scale, the captured color strip, and the pasted sprite.
 
 `Adam/WinMgr.cpp` implements Ctrl grab scrolling from `WinMgrTask` in
 `Adam/WinMgr.HC`. It captures the eligible window at the pointer,

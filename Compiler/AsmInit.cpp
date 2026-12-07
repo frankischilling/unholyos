@@ -1008,7 +1008,7 @@ bool CmpAsmHashLoad(CHashTable *table)
   auto *asm_hash = CmpAsmHashNew();
   if (!asm_hash)
     return false;
-  if (!CmpSoundSourceLinks(asm_hash)) {
+  if (!CmpAdamSourceLinks(asm_hash)) {
     HashTableDelCpp(asm_hash);
     return false;
   }

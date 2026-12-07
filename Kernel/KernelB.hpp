@@ -312,7 +312,6 @@ extern "C" void WinScrollNullCpp(CTask *task, CD3I64 *s);
 extern "C" void WinScrollRestoreCpp(CTask *task, CD3I64 *s);
 extern "C" void RefreshCpp(int64_t cnt, uint8_t force);
 extern "C" void GrScaleZoomCpp(uint64_t scale);
-void CtrlAltZ(int64_t sc);
 void CtrlAltF(int64_t sc);
 void CtrlAltC(int64_t sc);
 extern "C" uint64_t sys_ctrl_alt_flags;
