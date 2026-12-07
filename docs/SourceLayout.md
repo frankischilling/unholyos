@@ -4213,32 +4213,39 @@ hint in `CMemberLst.reg`. Static variables remain in memory.
 
 `OptPass3.cpp` gives explicit RSI, RDI, and R10 through R15 requests
 priority, including parameters used only from inline assembly. It scores
-direct accesses for automatic allocation to R12 through R15. A member
-with one access can qualify, as in `OptPass3.HC`. R12 and R13
-are preferred for nonpointer members. The selected registers appear in
+direct accesses for automatic allocation to RSI, RDI, R10, R11, R14 and
+R15 in that order. A member with one access can qualify, as in
+`OptPass3.HC`. When more than six members qualify, R12 and R13 take
+nonpointer members first. The selected registers appear in
 the member records and `CHashFun.used_reg_mask`, and the dereference
 nodes carry the register operands for the emitter.
 
 `BackC.cpp` keeps existing frame offsets and saves the assigned registers
-in the prologue. It emits direct register loads, assignments, compound
-assignments and prefix/postfix updates. `OptPass3.cpp` tracks whether
+in the prologue. `OptPass789A.HC::IC_ENTER` loads parameters from their
+argument slots. Allocated locals retain the incoming register contents
+until assigned. The emitter supports direct register loads, assignments, compound
+assignments and prefix/postfix updates. `BackC.HC::ICAssign` copies
+integer locals directly between their allocated registers and drops a
+self-copy. The discarded assignment leaves RAX intact.
+`OptPass3.cpp` tracks whether
 a call can see the caller's frame or change its local registers. Direct
-calls through known HolyC definitions keep R12 through R15 in registers
+calls through known HolyC definitions keep the assigned local registers
 when frame accesses stay within the typed locals. Assembly, raw stack
 access and opaque calls propagate through the clobber mask. Calls with
 observable homes synchronize them after argument evaluation and reload
-them after returning. A
-narrow local starts with its declared memory width and keeps the full
-64-bit value once promoted, following `Compiler/OptPass3.HC` and
+them after returning. An allocated narrow local keeps the full 64-bit
+register value, following `Compiler/OptPass3.HC` and
 `OptPass4.HC`. Its spill slot sits below the original frame so a call
 can preserve the upper bits without overwriting neighboring variables.
 The compiler emits the reference warning for automatically allocated
 narrow internal integer types other than `Bool`. The
-epilogue restores the saved registers in reverse order. The call
+epilogue restores the saved registers in reverse order. Frame homes
+are written at return when the frame is observable. The call
 alignment calculation includes the extra stack slots.
 
-The allocation is conservative. Promoted parameters keep their
-declared-width reads and their eight-byte ABI slots. Floating-point
+The allocation is conservative. A promoted parameter is loaded at its
+declared width at entry and retains the full register value on later
+reads. Its ABI slot still occupies eight bytes. Floating-point
 values, aggregates, arrays, static storage, `noreg` members and unsupported named registers
 also stay in memory. An escaped frame address disables automatic allocation
 for the function. This can keep the index of a local array in memory where
@@ -4250,8 +4257,8 @@ in RSI, `w1` in R12, and `c` in R13. `OPTf_NO_REG_VAR` and inline assembly
 disable automatic allocation while preserving explicit assignments.
 Try/catch, known context transfers, subroutine control flow, label addresses,
 explicit flag reads, and variadic functions keep the memory lowering.
-Automatic use of RSI, RDI, R10, and R11, reference stack layout, and full
-clobber metadata remain open. The verified paths use named registers and
+Reference stack layout and full clobber metadata remain open.
+The verified paths use named registers and
 typed frame accesses. Arbitrary aliases fabricated from external stack
 addresses need separate verification.
 
@@ -4448,6 +4455,50 @@ if the allocation lies outside the signed 32-bit address range.
 transfers it through RBX when the destination is an argument slot.
 `ArgumentValueProbe.HC` checks both argument values and the incoming
 RAX and RBX.
+
+`OptPass4.HC::OptPass4` folds a plain global or static load into a
+RIP-relative operand. `BackLib.HC::ICPush` pushes qwords directly and
+extends narrower values through RBX. The JIT selects this form using
+the allocated code range. AOT resolves the displacement and any field
+or array offset when it lays out the module. `GlobalOperandProbe.HC`
+also checks the address-taking case. JIT pushes the constant address
+and AOT uses RAX when it forms the relocated address.
+
+`OptPass789A.HC` uses the same `ICPush` operand forms for the
+`Push` and `SetRFlags` intrinsics. `SetRFlags` follows the push
+with POPFQ. `Push` places the new word above any live expression
+spills that share the native stack. `StackOperandProbe.HC` checks
+the stack values, flags, and RAX in source and compiled modules.
+
+`OptPass4.HC::OptPass4` folds fixed assignment destinations into
+RIP-relative operands. `BackC.HC::ICAssign` can then store a value
+already in RAX. The emitter uses this form for `GetRAX` assigned to
+global or static storage, including fixed array offsets. A discarded
+narrow assignment leaves the full RAX value intact. A consumed
+assignment loads the stored value at its declared width. Assigning
+to F64 converts the incoming integer before the store.
+
+`BackA.HC::ICAddSubEctEqu` updates fixed integer storage for `+=`, `-=`,
+`&=`, `|=` and `^=` with `GetRAX` as the right operand. A discarded
+qword result uses one RIP-relative memory instruction. For a narrow
+destination or a result the caller uses, the compiler computes the
+full result in RCX and writes the declared width. When the result is
+used, the full value moves to RAX.
+
+`BackA.HC::ICMulEqu` loads the multiplicand into RBX and multiplies
+it by the incoming RAX. `ICDivEqu` and `ICShiftEqu` move the right
+operand from RAX to RCX before reading the destination. The compiler
+uses these sequences for RIP-relative integer destinations with `GetRAX`
+and for compound assignments to fixed RBP-relative integer destinations.
+A discarded remainder assignment leaves the quotient in RAX and
+stores the remainder from RDX. A consumed remainder returns RDX's value.
+Accumulator access permits local register allocation. A discarded
+register shift updates its destination directly through CL and leaves
+RAX intact. Integer arithmetic and assignments keep the full value in
+allocated registers, including narrow locals and parameters.
+When a 32-bit register variable receives an addition or subtraction
+with an oversized immediate, `BackA.HC::ICAddSubEctImm` uses the
+sign-extended low 32 bits as the addend to the full register.
 
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,

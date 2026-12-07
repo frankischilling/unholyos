@@ -600,8 +600,10 @@ struct CCodeBytes
 };
 
 enum class CMemOp : uint8_t {
-  Lea, Load, Store, Push, FltLoad, FltArith, FltStore, CmpImm8, CmpImmFull, IncDec
+  Lea, Load, Store, Push, FltLoad, FltArith, FltStore, CmpImm8, CmpImmFull,
+  IncDec, Update
 };
+constexpr uint8_t CMEM_RIP=16;
 
 struct CCmpGlbls
 {
@@ -677,7 +679,7 @@ struct COptReg
 struct COptRegPlan
 {
   COptReg regs[8];
-  unsigned count = 0,shadow_bytes = 0,narrow_args = 0;
+  unsigned count = 0,shadow_bytes = 0;
   bool frame_observable=false;
 };
 
@@ -826,7 +828,7 @@ bool AOTStore(CAOT &aot, const void *symbol, const char *name,
 const CAOTBinBlk *AOTBinBlkFind(const CAOT &aot, const void *symbol);
 bool AOTLabel(CAOT &aot, const void *symbol, const char *name, size_t rip);
 bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
-                uint8_t type = IET_IMM_I64);
+                uint8_t type = IET_IMM_I64, int32_t addend = 0);
 bool AOTHeapGlblRefAdd(CAOTHeapGlbl &glbl, int64_t rip);
 bool IsAsmStatement(const CCmpCtrl &cc);
 bool AsmExpressionValue(const CCmpState &state, uint64_t &value);
@@ -852,6 +854,7 @@ uint32_t PrsPrint(CCmpState &state, CCodeCtrl &coc);
 void OptPass012(CIntermediateCode *code, uint32_t count);
 void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,
               COptRegPlan &plan, bool no_reg_var = false);
+bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr);
 void OptPass4(CIntermediateCode *code,uint32_t count);
 void OptPass5(CIntermediateCode *code,uint32_t count);
 void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,

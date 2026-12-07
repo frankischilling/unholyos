@@ -281,6 +281,38 @@ constexpr char argument_push_output[]=
     "Arg float 78 3FF8000000000000 DONE\n";
 constexpr char argument_value_output[]=
     "Arg literal 1 58\nArg x87 78 400C000000000000 400C000000000000 DONE\n";
+constexpr char global_operand_output[]=
+    "GB word 1 4D\nGB small 1 FFFFFFFFFFFFFFED\nGB unsigned 1 F1234567\n"
+    "GB float 1 3FF8000000000000\nGB zero 1 15\nGB element 1 9B\n"
+    "GB static 1 83\nGB address 1 1 DONE\n";
+constexpr char global_operand_module_output[]=
+    "GB word 1 4D\nGB small 1 FFFFFFFFFFFFFFED\nGB unsigned 1 F1234567\n"
+    "GB float 1 3FF8000000000000\nGB zero 1 15\nGB element 1 9B\n"
+    "GB static 1 83\nGB address 2 1 DONE\n";
+constexpr char stack_operand_output[]=
+    "PI imm 78 7\nPI reg 78 8\nPI global 78 2A\nPI flags 78 201 DONE\n";
+constexpr char rax_store_output[]=
+    "RW global 1 1\nRW static 1 0\nRW frame 1 0\nRW pointer 0 0\n"
+    "RW array 1 0\nRW narrow 1 1\nRW used 1 1\nRW float 1 1 DONE\n";
+constexpr char rax_update_output[]=
+    "RU add 1 1\nRU sub 1 1\nRU xor 1 1\nRU and 1\nRU or 1 1\n"
+    "RU used 1 1\nRU small 1 1\nRU small used 32770 -32766 DONE\n";
+constexpr char rax_math_output[]=
+    "RM mul -51 -51\nRM div -13\nRM mod -13 -1\nRM rem -1 -1\n"
+    "RM shl 136 136\nRM sar -8\nRM shr 1000000000000000\n"
+    "RM udiv 4000000000000000\nRM narrow 60000 -5536 DONE\n";
+constexpr char rax_frame_output[]=
+    "RF add 3\nRF mod -13\nRF mul 60000\nRF reg 3\nRF array 1\n"
+    "RF shl 262136 DONE\n";
+constexpr char rax_register_output[]=
+    "RL auto 3\nRL reg 3\nRL frame 136\nRL right 3\nRL signed 32770\n"
+    "RL unsigned 65538\nRL param 32770\nRL plain 32770\nRL used 262136\n"
+    "RL mul -51\nRL mod -13\nRL largeadd -2147483642\n"
+    "RL largesub 2147483652 DONE\n";
+constexpr char register_entry_output[]=
+    "RE named 4660\nRE narrow 391\nRE auto 9029\nRE param 103 DONE\n";
+constexpr char register_copy_output[]=
+    "RC discard 83008\nRC self 71\nRC narrow 8365538\nRC used 47 DONE\n";
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
@@ -317,6 +349,25 @@ constexpr CTextProbe processor_services_probes[]{
      "Arg reg ", "DONE", argument_push_output, {}, true},
     {"argument-value", "/ArgumentValueProbe.HC", "/ArgumentValueProbe.BIN.Z",
      "Arg literal ", "DONE", argument_value_output, {}, true},
+    {"global-operand", "/GlobalOperandProbe.HC", "/GlobalOperandProbe.BIN.Z",
+     "GB word ", "DONE", global_operand_output, {}, true, nullptr, false,
+     global_operand_module_output},
+    {"stack-operand", "/StackOperandProbe.HC", "/StackOperandProbe.BIN.Z",
+     "PI imm ", "DONE", stack_operand_output, {}, true},
+    {"rax-update", "/RaxUpdateProbe.HC", "/RaxUpdateProbe.BIN.Z",
+     "RU add ", "DONE", rax_update_output, {}, true},
+    {"rax-math", "/RaxMathProbe.HC", "/RaxMathProbe.BIN.Z",
+     "RM mul ", "DONE", rax_math_output, {}, true},
+    {"rax-frame", "/RaxFrameProbe.HC", "/RaxFrameProbe.BIN.Z",
+     "RF add ", "DONE", rax_frame_output, {}, true},
+    {"rax-register", "/RaxRegisterProbe.HC", "/RaxRegisterProbe.BIN.Z",
+     "RL auto ", "DONE", rax_register_output, {}, true},
+    {"register-entry", "/RegisterEntryProbe.HC", "/RegisterEntryProbe.BIN.Z",
+     "RE named ", "DONE", register_entry_output, {}, true},
+    {"register-copy", "/RegisterCopyProbe.HC", "/RegisterCopyProbe.BIN.Z",
+     "RC discard ", "DONE", register_copy_output, {}, true},
+    {"rax-store", "/RaxStoreProbe.HC", "/RaxStoreProbe.BIN.Z",
+     "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
      "Public calls ", "DONE", "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "/ProcessorServices.BIN.Z",
@@ -360,6 +411,24 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "Arg reg ", "DONE", argument_push_output, {}, true},
     {"argument-value", "/ArgumentValueProbe.HC", "",
      "Arg literal ", "DONE", argument_value_output, {}, true},
+    {"global-operand", "/GlobalOperandProbe.HC", "",
+     "GB word ", "DONE", global_operand_output, {}, true},
+    {"stack-operand", "/StackOperandProbe.HC", "",
+     "PI imm ", "DONE", stack_operand_output, {}, true},
+    {"rax-update", "/RaxUpdateProbe.HC", "",
+     "RU add ", "DONE", rax_update_output, {}, true},
+    {"rax-math", "/RaxMathProbe.HC", "",
+     "RM mul ", "DONE", rax_math_output, {}, true},
+    {"rax-frame", "/RaxFrameProbe.HC", "",
+     "RF add ", "DONE", rax_frame_output, {}, true},
+    {"rax-register", "/RaxRegisterProbe.HC", "",
+     "RL auto ", "DONE", rax_register_output, {}, true},
+    {"register-entry", "/RegisterEntryProbe.HC", "",
+     "RE named ", "DONE", register_entry_output, {}, true},
+    {"register-copy", "/RegisterCopyProbe.HC", "",
+     "RC discard ", "DONE", register_copy_output, {}, true},
+    {"rax-store", "/RaxStoreProbe.HC", "",
+     "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
      "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "", "Processor services ", "DONE",

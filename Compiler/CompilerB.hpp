@@ -123,6 +123,59 @@ public:
     Byte(0x50+(reg&7));
   }
 
+  void PushMem(CRawType type,uint8_t base,uint8_t index,uint8_t shift,
+                int32_t disp)
+  {
+    const bool wide=TypeSize(type)==8;
+    Memory(wide?CMemOp::Push:CMemOp::Load,type,base,index,shift,disp,wide?0:3);
+    if (!wide)
+      Bytes(0x48,0x53); // PUSH RBX
+  }
+
+  bool RipAddressable(const void *symbol,int32_t addend)
+  {
+    if (!aot) {
+      const auto target=reinterpret_cast<uintptr_t>(symbol)+addend;
+      return target<=INT32_MAX && JitRel32(target,0);
+    }
+    if (!addend)
+      return true;
+    const auto *block=AOTBinBlkFind(*aot,symbol);
+    // Keep both endpoints within the module's signed 32-bit span.
+    return block && 0<=int64_t(block->rip)+addend &&
+                    int64_t(block->rip)+addend<=INT32_MAX;
+  }
+
+  bool RipMemory(CMemOp op,CRawType type,const void *symbol,int32_t addend,
+                 uint8_t group=0)
+  {
+    auto ins=ICModr1(op,type,CMEM_RIP,16,0,0,group);
+    if (!ins.count || !RipAddressable(symbol,addend))
+      return false;
+    if (aot) {
+      if (buf && !AOTRelAdd(*aot,aot->size+size+ins.count-4,symbol,nullptr,
+                            IET_REL_I32,addend))
+        failed=true;
+    } else {
+      const auto target=reinterpret_cast<uintptr_t>(symbol)+addend;
+      const auto disp=target-(jit_base+size+ins.count);
+      for (unsigned i=0;i<4;i++)
+        ins.bytes[ins.count-4+i]=disp>>(8*i);
+    }
+    Instruction(ins);
+    return true;
+  }
+
+  bool PushRip(CRawType type,const void *symbol,int32_t addend)
+  {
+    const bool wide=TypeSize(type)==8;
+    if (!RipMemory(wide?CMemOp::Push:CMemOp::Load,type,symbol,addend,wide?0:3))
+      return false;
+    if (!wide)
+      Bytes(0x48,0x53); // PUSH RBX
+    return true;
+  }
+
   void PushImm(uint64_t bits)
   {
     const auto value=static_cast<int64_t>(bits);
@@ -167,21 +220,9 @@ public:
           0xC0|((right&7)<<3)|(left&7));
   }
 
-  void LocalLoad(uint8_t reg,CRawType type)
+  void LocalLoad(uint8_t reg)
   {
     LocalMove(0,reg);
-    if (!(locals.narrow_args&(1U<<reg)))
-      return;
-    // Parameters have word-sized slots but reads still use their declared type.
-    switch (type) {
-      case RT_I8: Bytes(0x48,0x0F,0xBE,0xC0); break; // MOVSX RAX,AL
-      case RT_U8: Bytes(0x0F,0xB6,0xC0); break;      // MOVZX EAX,AL
-      case RT_I16: Bytes(0x48,0x0F,0xBF,0xC0); break; // MOVSX RAX,AX
-      case RT_U16: Bytes(0x0F,0xB7,0xC0); break;       // MOVZX EAX,AX
-      case RT_I32: Bytes(0x48,0x63,0xC0); break;       // MOVSXD RAX,EAX
-      case RT_U32: Bytes(0x89,0xC0); break;             // MOV EAX,EAX
-      default: break;
-    }
   }
 
   void LocalStore(uint8_t reg)
@@ -216,22 +257,21 @@ public:
         Byte(0x41);
       Byte(0x50+(reg&7));
     }
-    // Preserve the initial contents of frame slots, including arguments.
+    // IC_ENTER loads register parameters at their declared width. Locals
+    // keep the incoming register value until the HolyC code assigns them.
     for (unsigned i=0;i<locals.count;i++) {
       const auto &reg=locals.regs[i];
-      if (reg.home_offset==reg.offset)
-        LocalFrame(true,reg);
-      else {
-        Memory(CMemOp::Load,ClassRawType(*reg.m->member_class),5,16,0,reg.offset);
-        LocalStore(reg.reg);
-      }
+      if (reg.offset>=16)
+        Memory(CMemOp::Load,ClassRawType(*reg.m->member_class),
+               5,16,0,reg.offset,reg.reg);
     }
     return locals.count;
   }
 
   void LocalsLeave()
   {
-    SyncLocals(false);
+    if (locals.frame_observable)
+      SyncLocals(false);
     for (unsigned i=locals.count;i;i--) {
       const auto reg=locals.regs[i-1].reg;
       if (reg>=8)
@@ -292,19 +332,10 @@ public:
 
   void JitCall(uintptr_t target,bool indirect)
   {
-    if (!indirect) {
-      needs_jit_layout=true;
-      // A target must stay in range even if branch relaxation moves
-      // this instruction between the ends of the allocated code.
-      auto fits=[&](uintptr_t next) {
-        auto disp=target-next;
-        return disp==uint64_t(int64_t(int32_t(disp)));
-      };
-      if (jit_base && fits(jit_base+5) && fits(jit_base+jit_span)) {
-        Byte(0xE8);
-        Immediate(target-(jit_base+size+4),4);
-        return;
-      }
+    if (!indirect && JitRel32(target,5)) {
+      Byte(0xE8);
+      Immediate(target-(jit_base+size+4),4);
+      return;
     }
     Bytes(0x48,0xBB); // MOV RBX,imm64
     Immediate(target,8);
@@ -552,6 +583,17 @@ public:
   unsigned stack_base=0;
 
 private:
+  bool JitRel32(uintptr_t target,size_t ins_len)
+  {
+    needs_jit_layout=true;
+    // Branch relaxation can move the instruction within the allocation.
+    auto fits=[&](uintptr_t next) {
+      auto disp=target-next;
+      return disp==uint64_t(int64_t(int32_t(disp)));
+    };
+    return jit_base && fits(jit_base+ins_len) && fits(jit_base+jit_span);
+  }
+
   uintptr_t jit_base=0;
   size_t jit_span=0;
   void SetSourceLine(uint32_t *line)
@@ -591,6 +633,8 @@ void FltBinary(CCodeOut &out,const CIntermediateCode &node,
                CRawType left,CRawType right,unsigned stack_slots);
 void ICFOpEqu(CCodeOut &out,CICode op,uint8_t base,int32_t disp,
               bool stack_result=false);
+bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
+                    const void *rip_symbol,int32_t disp,bool used,uint8_t local_reg=0);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
                       const CIntermediateCode &rhs,CRawType left,CRawType right,
                       bool by_val,unsigned stack_slots,

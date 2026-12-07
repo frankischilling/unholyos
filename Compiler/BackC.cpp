@@ -288,6 +288,27 @@ static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   return true;
 }
 
+static const void *RipSymbol(const CIntermediateCode *code,uint32_t index,bool aot)
+{
+  // Address-taking wraps the symbol in a pointer-class cast.
+  while (code[index].code==IC_HOLYC_TYPECAST &&
+         IsInt(code[index].type) && TypeSize(code[index].type)==8)
+    index=code[index].left;
+  const auto &address=code[index];
+  if (address.code==IC_DATA_ADDR)
+    return reinterpret_cast<const void *>(address.data);
+  if (address.code!=IC_GLBL_ADDR)
+    return nullptr;
+  const auto *var=reinterpret_cast<const CHashGlblVar *>(address.data);
+  if (var->flags&GVF_EXTERN)
+    return nullptr;
+  if (!aot)
+    return var->data_addr;
+  if ((var->flags&GVF_DATA_HEAP) || var->sym.import_name)
+    return nullptr;
+  return var->flags&GVF_ALIAS?static_cast<const void *>(var->data_addr):var;
+}
+
 static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
                     unsigned depth,unsigned slots,CRawType type)
 {
@@ -316,6 +337,12 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
       out.PushStringAddress(node.right);
       return !out.failed;
     }
+    if (!out.AOT()) {
+      if (const auto *address=RipSymbol(code,index,false)) {
+        out.PushImm(reinterpret_cast<uintptr_t>(address));
+        return true;
+      }
+    }
     if (node.code==IC_DEREF) {
       const bool wide=TypeSize(node.type)==8;
       if (node.local_reg && wide) {
@@ -339,11 +366,14 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
         } else if (TypeSize(ptr.type)==8)
           base=ptr.local_reg;
         if (base && index_reg) {
-          out.Memory(wide?CMemOp::Push:CMemOp::Load,node.type,base,
-                     index_reg,addr.shift,disp,wide?0:3);
-          if (!wide)
-            out.Bytes(0x48,0x53); // PUSH RBX
+          out.PushMem(node.type,base,index_reg,addr.shift,disp);
           return !out.failed;
+        }
+        if (addr.index==NO_IC) {
+          const auto base_index=addr.valid?addr.base:node.left;
+          if (const auto *symbol=RipSymbol(code,base_index,out.AOT());
+              symbol && out.PushRip(node.type,symbol,disp))
+            return !out.failed;
         }
       }
     }
@@ -351,6 +381,114 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
   if (!EmitValue(out,code,index,depth,slots,type))
     return false;
   out.PushReg(0);
+  return true;
+}
+
+static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
+                                const CIntermediateCode &node,bool used)
+{
+  if (node.code!=IC_ASSIGN || node.locked)
+    return false;
+  const auto &target=code[node.left],&source=code[node.right];
+  if (!target.local_reg || !source.local_reg || node.type!=target.type ||
+      !IsInt(target.type) || !IsInt(source.type))
+    return false;
+
+  // ICAssign moves between the registers. ICMov drops a self-copy.
+  CCodeOut::CSourceLine line(out,node.line_num);
+  if (target.local_reg!=source.local_reg)
+    out.LocalMove(target.local_reg,source.local_reg);
+  if (used)
+    out.LocalLoad(target.local_reg);
+  return true;
+}
+
+static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
+                          const CIntermediateCode &node,bool used)
+{
+  const bool plain=node.code==IC_ASSIGN;
+  if ((!plain && !ICIsCompoundAssign(node.code)) ||
+      node.locked || code[node.right].code!=IC_GET_RAX)
+    return false;
+  const auto &target=code[node.left];
+  if (!TypeSize(target.type) || node.type!=target.type ||
+      (!plain && !IsInt(target.type)))
+    return false;
+
+  if (target.local_reg) {
+    CCodeOut::CSourceLine line(out,node.line_num);
+    if (plain)
+      out.LocalStore(target.local_reg);
+    else if (!ICRaxCompound(out,node.code,target.type,nullptr,0,used,target.local_reg))
+      out.failed=true;
+    return true;
+  }
+
+  // OptPass4.HC folds a fixed destination into a RIP-relative operand.
+  // BackC.HC::ICAssign can then store the incoming RAX directly.
+  COptAddress address=target.address;
+  if (!address.valid)
+    OptAddress(code,target.left,address);
+  const bool frame=FrameAddress(address);
+  if (address.index!=NO_IC || (frame && plain))
+    return false;
+  const auto *symbol=frame?nullptr:
+      RipSymbol(code,address.valid?address.base:target.left,out.AOT());
+  if (!frame && (!symbol || !out.RipAddressable(symbol,address.disp)))
+    return false;
+  CCodeOut::CSourceLine line(out,node.line_num);
+  if (plain) {
+    out.Convert(RT_I64,target.type);
+    if (!out.RipMemory(CMemOp::Store,target.type,symbol,address.disp))
+      out.failed=true;
+    if (used && !out.RipMemory(CMemOp::Load,target.type,symbol,address.disp))
+      out.failed=true;
+  } else if (!ICRaxCompound(out,node.code,target.type,symbol,address.disp,used))
+    out.failed=true;
+  return true;
+}
+
+static bool EmitLocalAddSubConst(CCodeOut &out,const CIntermediateCode *code,
+                                 const CIntermediateCode &node,bool used,
+                                 unsigned depth,unsigned stack_slots)
+{
+  if (node.code!=IC_ASSIGN || node.locked)
+    return false;
+  const auto &target=code[node.left],&rhs=code[node.right];
+  if (!target.local_reg || node.type!=target.type ||
+      (target.type!=RT_I32 && target.type!=RT_U32) || !IsInt(rhs.type))
+    return false;
+
+  uint64_t amount;
+  if (rhs.code==IC_ADD_CONST || rhs.code==IC_SUB_CONST)
+    amount=rhs.data;
+  else if ((rhs.code==IC_ADD || rhs.code==IC_SUB) &&
+           code[rhs.right].code==IC_IMM_I64)
+    amount=code[rhs.right].data;
+  else
+    return false;
+  const auto delta=rhs.code==IC_SUB || rhs.code==IC_SUB_CONST?0-amount:amount;
+  if (delta==uint64_t(int64_t(int32_t(delta))))
+    return false;
+
+  // ICAddSubEctImm uses a full-width register and the low immediate
+  // dword when the assignment supplies a 32-bit destination type.
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto reg=target.local_reg,src=code[rhs.left].local_reg;
+  if (src) {
+    if (src!=reg)
+      out.LocalMove(reg,src);
+  } else {
+    if (!EmitValue(out,code,rhs.left,depth+1,stack_slots,code[rhs.left].type)) {
+      out.failed=true;
+      return true;
+    }
+    out.LocalStore(reg);
+  }
+  out.Bytes(reg>=8?0x49:0x48,0x81,0xC0|(reg&7));
+  out.Immediate(delta,4);
+  if (used)
+    out.LocalLoad(reg);
   return true;
 }
 
@@ -386,31 +524,36 @@ static void StackScratch(CCodeOut &out,bool load,unsigned slot)
   out.Immediate(8*slot,short_disp?1:4); // MOV RCX,[RSP+disp] or its inverse.
 }
 
-static void EmitUserStack(CCodeOut &out,bool push,unsigned pending)
+static void MoveUserPush(CCodeOut &out,unsigned pending)
+{
+  if (!pending)
+    return;
+  // Move the new word above the expression spills and call setup words.
+  out.Bytes(0x51,0x52); // PUSH RCX; PUSH RDX
+  out.Memory(CMemOp::Load,RT_I64,4,16,0,16,2);
+  for (unsigned i=2;i<2+pending;i++) {
+    StackScratch(out,true,i+1);
+    StackScratch(out,false,i);
+  }
+  out.LocalMove(1,2);
+  StackScratch(out,false,2+pending);
+  out.Bytes(0x5A,0x59); // POP RDX; POP RCX
+}
+
+static void EmitUserPop(CCodeOut &out,unsigned pending)
 {
   if (!pending) {
-    out.Bytes(push?0x50:0x58); // PUSH or POP RAX.
+    out.Bytes(0x58); // POP RAX
     return;
   }
-  // Expression spills and call setup words sit below the user's stack.
-  // Keep their order while inserting or removing a word above them.
-  if (push) out.Bytes(0x48,0x8D,0x64,0x24,0xF8); // LEA RSP,[RSP-8]
   out.Bytes(0x51); // Preserve RCX without changing flags.
-  if (push) {
-    for (unsigned i=1;i<=pending;i++) {
-      StackScratch(out,true,i+1);
-      StackScratch(out,false,i);
-    }
-    out.Memory(CMemOp::Store,RT_I64,4,16,0,8*(pending+1));
-  } else {
-    out.Memory(CMemOp::Load,RT_I64,4,16,0,8*(pending+1));
-    for (unsigned i=pending;i>0;i--) {
-      StackScratch(out,true,i);
-      StackScratch(out,false,i+1);
-    }
+  out.Memory(CMemOp::Load,RT_I64,4,16,0,8*(pending+1));
+  for (unsigned i=pending;i>0;i--) {
+    StackScratch(out,true,i);
+    StackScratch(out,false,i+1);
   }
   out.Bytes(0x59); // POP RCX
-  if (!push) out.Bytes(0x48,0x8D,0x64,0x24,0x08); // LEA RSP,[RSP+8]
+  out.Bytes(0x48,0x8D,0x64,0x24,0x08); // LEA RSP,[RSP+8]
 }
 
 static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
@@ -466,9 +609,9 @@ static bool EmitUnitIncDec(CCodeOut &out,const CIntermediateCode *code,
 
   // ICPreIncDec and ICPostIncDec update the operand and preserve CF.
   if (const auto reg=target.local_reg) {
-    if (read_old) out.LocalLoad(reg,target.type);
+    if (read_old) out.LocalLoad(reg);
     out.Bytes(0x48|(reg>=8?1:0),0xFF,0xC0|(dec?8:0)|(reg&7));
-    if (read_new) out.LocalLoad(reg,target.type);
+    if (read_new) out.LocalLoad(reg);
     return !out.failed;
   }
 
@@ -535,7 +678,7 @@ static bool EmitFloatUpdate(CCodeOut &out,const CIntermediateCode *code,
   }
 
   if (reg) {
-    out.LocalLoad(reg,RT_F64);
+    out.LocalLoad(reg);
     out.Bytes(0x50);
     ICFOpEqu(out,op,4,0);
     out.Bytes(0x58);
@@ -604,18 +747,25 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return !out.failed;
   }
   if (op==IC_POP) {
-    EmitUserStack(out,false,stack_slots-out.stack_base);
+    EmitUserPop(out,stack_slots-out.stack_base);
     return true;
   }
-  if (op==IC_PUSH || op==IC_SET_RAX || op==IC_SET_RBP || op==IC_SET_RSP ||
-      op==IC_SET_RFLAGS || op==IC_CLFLUSH || op==IC_INVLPG) {
+  if (op==IC_PUSH || op==IC_SET_RFLAGS) {
+    if (!EmitArg(out,code,node.left,depth+1,stack_slots,RT_I64))
+      return false;
+    if (op==IC_PUSH)
+      MoveUserPush(out,stack_slots-out.stack_base);
+    else
+      out.Bytes(0x9D); // POPFQ
+    return !out.failed;
+  }
+  if (op==IC_SET_RAX || op==IC_SET_RBP || op==IC_SET_RSP ||
+      op==IC_CLFLUSH || op==IC_INVLPG) {
     if (!Emit(out,code,node.left,depth+1,stack_slots)) return false;
     out.Convert(code[node.left].type,RT_I64);
     switch (op) {
-      case IC_PUSH:       EmitUserStack(out,true,stack_slots-out.stack_base); break;
       case IC_SET_RBP:    out.Bytes(0x48,0x89,0xC5); break; // MOV RBP,RAX
       case IC_SET_RSP:    out.Bytes(0x48,0x89,0xC4); break; // MOV RSP,RAX
-      case IC_SET_RFLAGS: out.Bytes(0x50,0x9D); break; // PUSH RAX; POPFQ
       case IC_CLFLUSH:    out.Bytes(0x0F,0xAE,0x38); break; // CLFLUSH [RAX]
       case IC_INVLPG:     out.Bytes(0x0F,0x01,0x38); break; // INVLPG [RAX]
       default: break; // SetRAX leaves the operand in RAX.
@@ -756,6 +906,10 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op == IC_ASSIGN || ICIsCompoundAssign(op)) {
+    if (EmitLocalRegAssign(out,code,node,true) ||
+        EmitRaxAssign(out,code,node,true) ||
+        EmitLocalAddSubConst(out,code,node,true,depth,stack_slots))
+      return !out.failed;
     const auto &target = code[node.left];
     const auto &rhs=code[node.right];
     const bool convert_bitwise=ICIsBitwiseAssign(op) &&
@@ -799,7 +953,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
           return false;
         out.Bytes(0x50); // Save the RHS while locating the pointer.
         if (pointer.local_reg) {
-          out.LocalLoad(pointer.local_reg,pointer.type);
+          out.LocalLoad(pointer.local_reg);
         } else {
           if (!EmitAddress(out,code,pointer,CMemOp::Lea,depth+1,stack_slots+1))
             return false;
@@ -928,7 +1082,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       return ICLockedUpdate(out,inc?IC_ADD_EQU:IC_SUB_EQU,target.type,postfix);
     }
     if (target.local_reg) {
-      out.LocalLoad(target.local_reg,target.type);
+      out.LocalLoad(target.local_reg);
       if (postfix)
         out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
       out.AddSub(inc,node.data);
@@ -967,7 +1121,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op==IC_DEREF && node.local_reg) {
-    out.LocalLoad(node.local_reg,node.type);
+    out.LocalLoad(node.local_reg);
     return true;
   }
   if (op==IC_DEREF && node.address.valid)
@@ -1375,6 +1529,13 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
         }
         if (UnitIncDec(expression)) {
           if (!EmitUnitIncDec(out,code,expression,1,stack_slots,false))
+            return false;
+          break;
+        }
+        if (EmitLocalRegAssign(out,code,expression,false) ||
+            EmitRaxAssign(out,code,expression,false) ||
+            EmitLocalAddSubConst(out,code,expression,false,1,stack_slots)) {
+          if (out.failed)
             return false;
           break;
         }

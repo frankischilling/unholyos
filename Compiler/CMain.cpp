@@ -16,6 +16,7 @@ struct CAOTImportExport
   const void *symbol;
   char *name;
   size_t rip;
+  int32_t addend;
   uint8_t type;
 };
 
@@ -72,7 +73,7 @@ const CAOTBinBlk *AOTBinBlkFind(const CAOT &aot, const void *symbol)
 }
 
 bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
-                uint8_t type)
+                uint8_t type, int32_t addend)
 {
   auto *ie = reinterpret_cast<CAOTImportExport *>(
       MAlloc(sizeof(CAOTImportExport), CurrentTask()->data_heap));
@@ -83,7 +84,7 @@ bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
     Free(ie);
     return false;
   }
-  *ie = {nullptr, symbol, copy, rip, type};
+  *ie = {nullptr, symbol, copy, rip, addend, type};
   if (aot.last_ie)
     aot.last_ie->next = ie;
   else
@@ -283,7 +284,13 @@ static CBinFile *AOTBinMake(const CAOT &aot)
         MemCpy(base + ie->rip, &offset, sizeof(offset));
       } else {
         // A RIP-relative displacement stays valid when Load moves the image.
-        uint32_t disp = target->rip - (ie->rip + sizeof(uint32_t));
+        const int64_t delta = int64_t(target->rip) -
+                              int64_t(ie->rip+sizeof(uint32_t)) + ie->addend;
+        if (delta<INT32_MIN || delta>INT32_MAX) {
+          Free(bfh);
+          return nullptr;
+        }
+        const int32_t disp = delta;
         MemCpy(base + ie->rip, &disp, sizeof(disp));
       }
     }

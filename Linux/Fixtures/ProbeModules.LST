@@ -29,6 +29,15 @@ CallEncodingProbe
 CompoundCallProbe
 ArgumentPushProbe
 ArgumentValueProbe
+GlobalOperandProbe
+StackOperandProbe
+RaxStoreProbe
+RaxUpdateProbe
+RaxMathProbe
+RaxFrameProbe
+RaxRegisterProbe
+RegisterEntryProbe
+RegisterCopyProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe
