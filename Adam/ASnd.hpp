@@ -20,6 +20,7 @@ static_assert(sizeof(CMusicGlbls) == 104 &&
               offsetof(CMusicGlbls, note_map) == 32 &&
               offsetof(CMusicGlbls, mute) == 39 &&
               offsetof(CMusicGlbls, tempo) == 56 &&
+              offsetof(CMusicGlbls, tM_correction) == 80 &&
               offsetof(CMusicGlbls, last_tM) == 96);
 
 extern CMusicGlbls music;

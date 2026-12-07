@@ -220,7 +220,7 @@ GLOBAL TaskDerivedValsUpdateHC,WinDerivedValsUpdateHC
 GLOBAL WinInsideHC
 GLOBAL ScrnCastHC,SndRstHC,BeepHC,MuteHC,IsMuteHC,SilentHC,IsSilentHC
 GLOBAL GR2MVHC,SndShiftHC,AUWriteHC
-GLOBAL SndTaskEndCBHC,tMHC,BeatHC,MusicSetOctaveHC,MusicSetMeterHC,MusicSetNoteLenHC
+GLOBAL SndTaskEndCBHC,BeatHC,MusicSetOctaveHC,MusicSetMeterHC,MusicSetNoteLenHC
 GLOBAL SawHC,FullSawHC,CawHC,FullCawHC,TriHC,FullTriHC
 GLOBAL Note2OnaHC,Ona2NoteHC,Ona2OctaveHC,PlayHC,MusicSettingsRstHC
 GLOBAL SndWaveCtrlNewHC,SndWaveCtrlDelHC,SndWaveAddBufHC
@@ -588,7 +588,7 @@ EXTERN ScrnCastCpp,SndRstCpp,BeepCpp,MuteCpp,IsMuteCpp,SilentCpp,IsSilentCpp
 EXTERN GR2MVCpp,SndShiftCpp,AUWriteCpp
 EXTERN SawCpp,FullSawCpp,CawCpp,FullCawCpp,TriCpp,FullTriCpp
 EXTERN SoundEffectEndTaskCBCpp,SoundEffectTaskCpp,NoiseCpp,SweepCpp
-EXTERN SndTaskEndCBCpp,tMCpp,BeatCpp,MusicSetOctaveCpp,MusicSetMeterCpp,MusicSetNoteLenCpp
+EXTERN SndTaskEndCBCpp,BeatCpp,MusicSetOctaveCpp,MusicSetMeterCpp,MusicSetNoteLenCpp
 EXTERN Note2OnaCpp,Ona2NoteCpp,Ona2OctaveCpp,PlayCpp,MusicSettingsRstCpp
 EXTERN SndWaveCtrlNewCpp,SndWaveCtrlDelCpp,SndWaveAddBufCpp
 EXTERN SndFileCreateCpp
@@ -1445,7 +1445,6 @@ HOLYC_CPP CawHC,CawCpp,2
 HOLYC_CPP FullCawHC,FullCawCpp,2
 HOLYC_CPP TriHC,TriCpp,2
 HOLYC_CPP FullTriHC,FullTriCpp,2
-HOLYC_CPP tMHC,tMCpp,0
 HOLYC_CPP BeatHC,BeatCpp,0
 HOLYC_CPP MusicSetOctaveHC,MusicSetOctaveCpp,1
 HOLYC_CPP MusicSetMeterHC,MusicSetMeterCpp,1
