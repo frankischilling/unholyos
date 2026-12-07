@@ -305,15 +305,7 @@ static void GrUpdateVGAGraphics()
       return;
     }
   }
-  if (flush) {
-    OutU8(0x3CE, 1);
-    OutU8(0x3CF, 0);
-    OutU8(0x3CE, 3);
-    OutU8(0x3CF, 0);
-    OutU8(0x3CE, 8);
-    OutU8(0x3CF, 0xFF);
-  }
-  // Redirected VGA writes and overlapping buffers need the reference plane order.
+  // Flushes, redirected VGA writes, and overlapping buffers use plane order.
   const auto update_line = flush ? GrUpdateLine64FlushCache : GrUpdateLine64;
   for (unsigned plane = 1; plane < 0x10; plane <<= 1) {
     OutU8(0x3C4, 2);

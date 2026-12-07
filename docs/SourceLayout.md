@@ -1702,6 +1702,10 @@ and records which words changed before grouping them.
 `GrAsm.HC::_GR_UPDATE_LINE64` to reverse the bits in each byte. The final
 map mask selects plane 3. A forced flush sends every word of each plane
 through `GrUpdateLine64FlushCache`.
+The flush consumes the image-cache flag and selects the plane mask in the
+sequencer, as in `Adam/Gr/GrScrn.HC::GrUpdateVGAGraphics`. The graphics
+controller retains its index, enable set/reset, data rotate, and bit mask.
+The redirected VGA probe checks those registers across a forced flush.
 
 `GrUpdateVGAGraphics` takes the destination from `text.vga_alias`, as
 TempleOS does. Grouped writes require the hardware aperture and disjoint
