@@ -16,6 +16,7 @@ CTask *MenuTask()
 
 CMenuEntry *sys_cur_submenu_entry;
 static CMenu *drawn_menu,*key_menu;
+static const CMenu *editor_template;
 // Keep menu storage alive while drawing, moving across headings or copying a command.
 static uint64_t menu_flags;
 
@@ -164,6 +165,52 @@ extern "C" void MenuDelCpp(CMenu *m)
     entry = next;
   }
   Free(m);
+}
+
+static bool MenuCopySub(const CMenuEntry *src,CMenuEntry **link,CHeapCtrl *heap)
+{
+  for (;src;src=src->next) {
+    auto *entry=reinterpret_cast<CMenuEntry *>(MAlloc(sizeof(CMenuEntry),heap));
+    if (!entry)
+      return false;
+    *entry=*src;
+    entry->sub=entry->next=nullptr;
+    *link=entry;
+    if (!MenuCopySub(src->sub,&entry->sub,heap))
+      return false;
+    link=&entry->next;
+  }
+  return true;
+}
+
+void MenuEditorLoad(CTask *task)
+{
+  // Adam parses the default before starting the terminal tasks.
+  constexpr char filename[]="::/Doc/EdPullDown.DD";
+  auto *prototype=MenuEditorTemplate();
+  if (task==adam_task && !prototype &&
+      FileFindCpp(filename,nullptr,FUF_JUST_FILES)) {
+    prototype=MenuFileCpp(filename,0,task);
+    __atomic_store_n(&editor_template,prototype,__ATOMIC_RELEASE);
+  }
+  if (!prototype)
+    return;
+
+  auto *menu=reinterpret_cast<CMenu *>(MAlloc(sizeof(CMenu),task->data_heap));
+  if (!menu)
+    return;
+  *menu=*prototype;
+  menu->sub=nullptr;
+  menu->task=task;
+  if (MenuCopySub(prototype->sub,&menu->sub,task->data_heap))
+    task->cur_menu=menu;
+  else
+    MenuDelCpp(menu);
+}
+
+const CMenu *MenuEditorTemplate()
+{
+  return __atomic_load_n(&editor_template,__ATOMIC_ACQUIRE);
 }
 
 static int64_t MenuEntryWidth(const CMenuEntry *entry)

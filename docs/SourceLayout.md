@@ -1567,8 +1567,10 @@ button therefore leaves its state storage in place.
 original 15-column scrolling field beside the task address. The bottom
 border uses the editing-status callbacks from `Adam/DolDoc/DocEd.HC`.
 The editor uses a 16-column title and the original line and column fields.
-`DocTermNew` loads Terry A. Davis's unchanged `Doc/EdPullDown.DD` from
-the boot volume when it is present. The focused terminal or editor
+`DocTermNew` uses Terry A. Davis's unchanged `Doc/EdPullDown.DD` from
+the boot volume when it is present. Adam parses the menu during startup.
+Each terminal gets its own entries for checked states and shortcuts
+without allocating a second compiler namespace. The focused editor
 supplies the File, Edit, Insert, Program, View and Help pull-downs at the
 screen's top edge and through the GUI key.
 `DocEd` lets `Refresh(2, TRUE)` request full refreshes for entry into the
