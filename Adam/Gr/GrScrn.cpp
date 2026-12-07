@@ -343,8 +343,6 @@ static void GrUpdateTaskWin(CTask *task)
     }
   }
   if (drawn && TaskValidateCpp(task)) {
-    if (!WinCtrlsCaptured())
-      CtrlsUpdate(task);
     CD3I64 saved_scroll;
     WinScrollNullCpp(task, &saved_scroll);
     drawn = DrawCtrls(task);

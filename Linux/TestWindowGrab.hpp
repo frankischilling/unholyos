@@ -1,5 +1,26 @@
 #pragma once
 
+static void VerifyWindowControlPass(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(90s);
+  test.enter_setup("CCtrl *df_ctrl=CAlloc(sizeof(CCtrl));");
+  test.enter_setup("I64 df_calls,df_draw,df_task;");
+  test.cmd("U0 CountControlUpdate(CCtrl *c){if(c)df_calls++;}");
+  test.enter_setup("df_ctrl->update_derived_vals=&CountControlUpdate;");
+  test.cmd("U0 ControlFrames(){U0 (*old_update)(CTask *task)=fp_update_ctrls;"
+           "PUSHFD CLI df_calls=0;fp_update_ctrls=NULL;"
+           "QueIns(df_ctrl,Fs->last_ctrl);POPFD Refresh(3);"
+           "PUSHFD CLI df_draw=df_calls;fp_update_ctrls=old_update;"
+           "TaskDerivedValsUpdate(Fs,FALSE);df_task=df_calls-df_draw;"
+           "QueRem(df_ctrl);POPFD}");
+  test.enter_setup("ControlFrames;Free(df_ctrl);");
+  test.cmd(R"("%s %d %d DONE\n","Frame ctrl",df_draw,df_task;)");
+  const auto result=test.visible(test.wait_text("Frame ctrl "));
+  if (result.find("Frame ctrl 0 1 DONE")==std::string::npos)
+    throw std::runtime_error("Unexpected control update counts\n"+result);
+  std::cout << "The task update hook controlled widget geometry across three frames\n";
+}
+
 static void VerifyWindowGrab(CCharacterGraphicsTest &test,
                              const std::array<uint64_t, 3> &mouse)
 {
@@ -56,4 +77,5 @@ static void VerifyWindowGrab(CCharacterGraphicsTest &test,
   test.cmd("Suspend(pane,0);AutoComplete(0);0x4321;");
   test.wait_text("ans=0x00004321");
   std::cout << "AutoComplete border blocked a new grab and preserved an active drag\n";
+  VerifyWindowControlPass(test);
 }

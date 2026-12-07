@@ -1475,7 +1475,9 @@ and `WIF_FOCUS_TASK_BORDER` gate the gestures and title actions.
 After a normal refresh, the window manager visits tasks from the top
 of the stack through its own task and calls `TaskDerivedValsUpdate` with
 the Z-buffer update disabled, following `Adam/WinMgr.HC::WinMgrTask`.
-This refreshes the window geometry and its control callbacks each pass.
+This refreshes the window geometry and invokes `fp_update_ctrls` when
+the hook is set. `Adam/Gr/GrScrn.HC::GrUpdateTaskWin` paints controls
+using the geometry already established by that pass.
 The control dispatch in `Adam/WinMgr.cpp` checks control rectangles or
 their HolyC hit-test callbacks before the border hit zones. It keeps a
 captured control until release and applies wheel changes to the
