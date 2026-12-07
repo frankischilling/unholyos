@@ -1777,6 +1777,21 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
             << " MiB: passed\n" << output;
 }
 
+static int TestStartupBoot(const char *qemu, const char *iso, const char *kernel,
+                           const char *memory)
+{
+  try {
+    const std::string_view size = memory;
+    Check(size == "512" || size == "3072" || size == "4608",
+          "Startup test memory must be 512, 3072, or 4608 MiB");
+    TestBoot(qemu, iso, kernel, "pc", memory, 0x12378086, true, false, true);
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+  }
+}
+
 static constexpr const char *boot_cases[]{"512", "3072", "4608", "no-hpet", "secondary-slave", "q35"};
 
 static void RunBootCase(const char *qemu, const char *iso, const char *kernel,
