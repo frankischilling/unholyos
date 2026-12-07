@@ -22,6 +22,13 @@ I64 OptimizerChainTyped(I64 n) {return (n>>2(U64))>>1;}
 I64 OptimizerShiftTyped(I64 n) {return n>>2(U64);}
 I64 OptimizerDivTyped(I64 n) {return n/4(U64);}
 I64 OptimizerShiftVariableTyped(I64 n,U64 c) {return n>>c;}
+I64 OptimizerDivNarrow(I64 n,U8 d) {return n/d;}
+I64 OptimizerRemNarrow(I64 n,U8 d) {return n%d;}
+I64 OptimizerShiftNarrow(I64 n,U8 c) {return n>>c;}
+I64 OptimizerDivNarrowLeft(U8 n,I64 d) {return n/d;}
+I64 OptimizerRemNarrowLeft(U8 n,I64 d) {return n%d;}
+U64 OptimizerDivWide(I64 n,U64 d) {return n/d;}
+U64 OptimizerRemWide(I64 n,U64 d) {return n%d;}
 Bool OptimizerShiftTypedNegative(I64 n) {return (n>>2(U64))<0;}
 Bool OptimizerShiftChainedNegative(I64 n)
 {
@@ -132,6 +139,21 @@ U0 OptimizerProbe()
           OptimizerDivOneNegative(n),(-17>>2(U64));
     "Optimizer typed chain and remainder %d %d\n",
           OptimizerShiftChainedNegative(n),OptimizerShiftedRemainder(n);
+  }
+  if (OptimizerDivNarrow(n,4)==-4 && OptimizerRemNarrow(n,4)==-1 &&
+      OptimizerShiftNarrow(n,2)==-5 && OptimizerDivNarrowLeft(250,-4)==-62 &&
+      OptimizerRemNarrowLeft(250,-4)==2 &&
+      OptimizerDivWide(n,4)==0x3FFFFFFFFFFFFFFB && OptimizerRemWide(n,4)==3 &&
+      -17/4(U8)==0x3FFFFFFFFFFFFFFB && -17%4(U8)==3 &&
+      (-17>>2(U8))==0x3FFFFFFFFFFFFFFB)
+    res|=16384;
+  else {
+    "Optimizer mixed narrow %X %X %X\n",OptimizerDivNarrow(n,4),
+          OptimizerRemNarrow(n,4),OptimizerShiftNarrow(n,2);
+    "Optimizer mixed reversed %X %X\n",OptimizerDivNarrowLeft(250,-4),
+          OptimizerRemNarrowLeft(250,-4);
+    "Optimizer mixed wide %X %X\n",OptimizerDivWide(n,4),OptimizerRemWide(n,4);
+    "Optimizer mixed literals %X %X %X\n",-17/4(U8),-17%4(U8),(-17>>2(U8));
   }
   "Optimizer probe %03X\n",res;
 }

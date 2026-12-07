@@ -4095,7 +4095,10 @@ same direction. The emitted instruction applies the processor's count mask
 to the sum. The unary fixup uses the shifted value's type for literal
 shifts and lowered divisions. A comparison keeps the unsigned flag it
 acquired during the first pass. Fully constant expressions fold each
-shift separately.
+shift separately. For ordinary integer division, remainder, and variable
+right shifts, `Compiler/BackA.HC::ICDiv`, `ICMod`, and `ICShift` use the
+signedness of the wider raw operand class. The constant folder considers
+whether either operand is unsigned.
 Constant branches retain
 evaluation order and comparison-chain links. As in
 `Compiler/OptPass012.HC::IC_MUL`, the compiler evaluates literal binary64

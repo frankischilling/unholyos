@@ -845,6 +845,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   auto right = code[node.right].type;
   if (!logical && (left == RT_F64 || right == RT_F64 || op == IC_POWER))
     FltBinary(out, node, left, right, stack_slots);
+  else if (op==IC_DIV || op==IC_MOD || op==IC_SHR)
+    IntBinary(out, op, IsUnsigned(node.type));
   else
     IntBinary(out, op, node.cmp_unsigned || IsUnsigned(left) || IsUnsigned(right));
   if (node.chain)
