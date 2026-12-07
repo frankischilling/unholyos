@@ -27,6 +27,7 @@ IntegerBranchProbe
 UnitIncDecProbe
 CallEncodingProbe
 CompoundCallProbe
+ArgumentPushProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

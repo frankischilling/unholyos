@@ -1109,9 +1109,9 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                              editor_menu_used +
                              god_fifo_used +
                              god_vocab_used + directory_data_used + tss_used;
-  // Default registration executes four statements with inline string data.
-  // The compiler retains the StrCpy, two HashPublic, and Print allocations.
-  const uint64_t registry_code_used = desktop ? 64 + 88 + 88 + 96 : 0;
+  // Default registration retains code and inline strings for StrCpy,
+  // two HashPublic calls, and Print. Includes the four allocation headers.
+  const uint64_t registry_code_used = desktop ? 280 : 0;
   uint64_t code_used = 0x42840 + sema_used + fault_used +
                        compiler.code_used + source_used[0] +
                        registry_code_used + (pool ? 0x5E8 : boot_used) -

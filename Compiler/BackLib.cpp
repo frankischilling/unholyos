@@ -84,6 +84,10 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       if (!width)
         return {};
       break;
+    case CMemOp::Push:
+      if (!wide)
+        return {};
+      break;
     case CMemOp::CmpImm8:
     case CMemOp::CmpImmFull:
       if (!IsInt(type))
@@ -105,7 +109,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
   }
   const uint8_t slash=op==CMemOp::Load || op==CMemOp::FltArith ||
                       op==CMemOp::IncDec?group:
-                      op==CMemOp::FltStore?3:
+                      op==CMemOp::FltStore?3:op==CMemOp::Push?6:
                       op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull?7:0;
   auto modr=ICModr1(base,index,shift,disp,slash,wide);
   if (!modr.valid)
@@ -139,6 +143,9 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       break;
     case CMemOp::Store:
       ICU8(code,width==1?0x88:0x89);
+      break;
+    case CMemOp::Push:
+      ICU8(code,0xFF);
       break;
     case CMemOp::FltLoad:
     case CMemOp::FltStore:

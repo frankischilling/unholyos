@@ -116,6 +116,32 @@ public:
     Instruction(ICModr1(op,type,base,index,shift,disp,group));
   }
 
+  void PushReg(uint8_t reg)
+  {
+    if (reg>=8)
+      Byte(0x49);
+    Byte(0x50+(reg&7));
+  }
+
+  void PushImm(uint64_t bits)
+  {
+    const auto value=static_cast<int64_t>(bits);
+    if (INT8_MIN<=value && value<=INT8_MAX)
+      Bytes(0x6A,bits);
+    else if (INT32_MIN<=value && value<=INT32_MAX) {
+      Byte(0x68);
+      Immediate(bits,4);
+    } else if (bits<=UINT32_MAX) {
+      Byte(0xBB); // MOV EBX,imm32
+      Immediate(bits,4);
+      PushReg(3);
+    } else {
+      Bytes(0x48,0xBB); // MOV RBX,imm64
+      Immediate(bits,8);
+      PushReg(3);
+    }
+  }
+
   void AddSub(bool inc,uint64_t amount)
   {
     if (amount==uint64_t(int64_t(int8_t(amount))))

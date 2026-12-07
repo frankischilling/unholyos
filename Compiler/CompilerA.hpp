@@ -600,7 +600,7 @@ struct CCodeBytes
 };
 
 enum class CMemOp : uint8_t {
-  Lea, Load, Store, FltLoad, FltArith, FltStore, CmpImm8, CmpImmFull, IncDec
+  Lea, Load, Store, Push, FltLoad, FltArith, FltStore, CmpImm8, CmpImmFull, IncDec
 };
 
 struct CCmpGlbls

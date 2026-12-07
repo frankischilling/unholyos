@@ -288,6 +288,59 @@ static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   return true;
 }
 
+static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
+                    unsigned depth,unsigned slots,CRawType type)
+{
+  if (depth>=512)
+    return false;
+  index=ICF64Value(code,index);
+  const auto &node=code[index];
+  // BackLib.HC::ICPush can pass a ready operand without using RAX.
+  // Keep the expression path for operands that need work or conversion.
+  if ((node.type==RT_F64)==(type==RT_F64)) {
+    CCodeOut::CSourceLine line(out,node.line_num);
+    if (node.code==IC_IMM_I64 || node.code==IC_IMM_F64) {
+      out.PushImm(node.data);
+      return true;
+    }
+    if (node.code==IC_DEREF) {
+      const bool wide=TypeSize(node.type)==8;
+      if (node.local_reg && wide) {
+        out.PushReg(node.local_reg);
+        return true;
+      }
+      if (!node.local_reg) {
+        const auto &addr=node.address;
+        const auto &ptr=code[node.left];
+        uint8_t base=0,index_reg=16;
+        int32_t disp=addr.disp;
+        if (addr.valid) {
+          base=addr.base==NO_IC?5:code[addr.base].local_reg;
+          if (addr.index!=NO_IC) {
+            const auto &subscript=code[addr.index];
+            index_reg=TypeSize(subscript.type)==8?subscript.local_reg:0;
+          }
+        } else if (ptr.code==IC_RBP) {
+          base=5;
+          disp=ptr.data;
+        } else if (TypeSize(ptr.type)==8)
+          base=ptr.local_reg;
+        if (base && index_reg) {
+          out.Memory(wide?CMemOp::Push:CMemOp::Load,node.type,base,
+                     index_reg,addr.shift,disp,wide?0:3);
+          if (!wide)
+            out.Bytes(0x48,0x53); // PUSH RBX
+          return !out.failed;
+        }
+      }
+    }
+  }
+  if (!EmitValue(out,code,index,depth,slots,type))
+    return false;
+  out.PushReg(0);
+  return true;
+}
+
 static void EmitAssignResult(CCodeOut &out, const CIntermediateCode &node,
                              const CIntermediateCode &target, bool frame)
 {
@@ -664,10 +717,9 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     // Arguments are evaluated and pushed from right to left.
     for (uint32_t pushed = 0; pushed < slots; ++pushed) {
       const auto &push = code[arg];
-      if (!EmitValue(out, code, push.left, depth + 1,
-                     stack_slots + pad + indirect_call + pushed,push.type))
+      if (!EmitArg(out,code,push.left,depth+1,
+                   stack_slots+pad+indirect_call+pushed,push.type))
         return false;
-      out.Bytes(0x50); // PUSH RAX
       arg = push.right;
     }
     // Synchronize observable homes after evaluating the arguments and target.
