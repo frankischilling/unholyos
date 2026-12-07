@@ -1220,6 +1220,10 @@ For plain `GetRAX` assignments to fixed stack slots, `OptPass4.HC`
 uses an RBP-relative operand. `BackC.HC::ICAssign` writes only the
 destination width and reloads the stored value if the expression uses
 it. A discarded integer assignment keeps the full incoming RAX.
+Fixed stack assignments from integer literals follow
+`BackLib.HC::ICMov`. A qword literal outside the signed immediate
+range uses RBX as the source of the store. This leaves RAX intact until
+the expression needs the stored value.
 
 ## Graphics transforms and refresh
 

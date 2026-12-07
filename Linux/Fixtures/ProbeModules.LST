@@ -33,6 +33,7 @@ GlobalOperandProbe
 StackOperandProbe
 RaxStoreProbe
 FrameRaxStoreProbe
+FrameImmediateProbe
 RaxUpdateProbe
 RaxMathProbe
 RaxFrameProbe

@@ -209,7 +209,7 @@ public:
     }
   }
 
-  void LocalImmediate(uint8_t reg,uint64_t bits)
+  void MoveImmediate(uint8_t reg,uint64_t bits)
   {
     const auto low=reg&7;
     const auto mod=0xC0|(low<<3)|low;

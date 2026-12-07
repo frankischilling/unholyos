@@ -601,7 +601,7 @@ struct CCodeBytes
 
 enum class CMemOp : uint8_t {
   Lea, Load, Store, Push, FltLoad, FltArith, FltStore, CmpImm8, CmpImmFull,
-  IncDec, Update
+  IncDec, Update, StoreImm
 };
 constexpr uint8_t CMEM_RIP=16;
 

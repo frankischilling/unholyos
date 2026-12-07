@@ -75,6 +75,17 @@ void AddressBytes()
         {0x66,0x89,0x0D,0xF8,0xFF,0xFF,0xFF},"MOV word [RIP-8],CX");
   Bytes(ICModr1(store,RT_U8,CMEM_RIP,16,0,128,4),
         {0x40,0x88,0x25,0x80,0,0,0},"MOV byte [RIP+128],SPL");
+  const auto store_imm=CMemOp::StoreImm;
+  Bytes(ICModr1(store_imm,RT_I8,5,16,0,-1),{0xC6,0x45,0xFF},
+        "MOV byte [RBP-1],imm8");
+  Bytes(ICModr1(store_imm,RT_I16,5,16,0,-2),{0x66,0xC7,0x45,0xFE},
+        "MOV word [RBP-2],imm16");
+  Bytes(ICModr1(store_imm,RT_U32,5,16,0,-4),{0xC7,0x45,0xFC},
+        "MOV dword [RBP-4],imm32");
+  Bytes(ICModr1(store_imm,RT_I64,5,16,0,-256),
+        {0x48,0xC7,0x85,0,0xFF,0xFF,0xFF},"MOV qword [RBP-256],imm32");
+  Check(!ICModr1(store_imm,RT_F64,5,16,0,-8).count,
+        "Reject floating immediate store");
   const auto update=CMemOp::Update;
   Bytes(ICModr1(update,RT_I64,CMEM_RIP,16,0,-8,IC_ADD),
         {0x48,0x01,0x05,0xF8,0xFF,0xFF,0xFF},"ADD qword [RIP-8],RAX");
