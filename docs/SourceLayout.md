@@ -4281,6 +4281,13 @@ template table includes floating increment, decrement, remainder,
 comparisons, string length, TSC, sign and unary math; not every entry or
 reference template variant is selected by the current backend.
 
+`BackFA.cpp::FltBinary` applies bitwise operations and shifts to binary64
+words, following `Compiler/OptPass789A.HC` and `BackA.HC::ICShift`. It
+converts a mixed integer operand using x87 and operates directly on the
+resulting register values. Two binary64 operands need no temporary stack
+slots for the operation. The backend probe checks raw results with a NaN,
+a subnormal shift count, and integers in both operand positions.
+
 Fourteen additional typed internal functions cover sign, absolute value,
 unsigned square and min/max, bit scans, Boolean conversion, uppercase,
 TSC, floating square/absolute value, tangent and arctangent. The parser

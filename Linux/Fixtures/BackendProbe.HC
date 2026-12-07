@@ -69,6 +69,18 @@ F64 BackendPower(F64 base,F64 exponent)
   return base`exponent;
 }
 
+Bool BackendFloatBits(F64 a,F64 b,F64 count,I64 n)
+{
+  return (a&b)(U64)==0x3FF0000000000001 &&
+        (a|b)(U64)==0xFFF800000000000F &&
+        (a^b)(U64)==0xC00800000000000E &&
+        (a<<count)(U64)==0xFFE000000000002C &&
+        (a>>count)(U64)==0xFFFE000000000002 &&
+        (a^n)(U64)==0xBFF000000000000B &&
+        (n^a)(U64)==0xBFF000000000000B &&
+        (a>>n)(U64)==0xFFF800000000000B;
+}
+
 I64 BackendSpillLeaf(I64 noreg a,I64 noreg b,I64 noreg c)
 {
   return a+b*c;
@@ -246,6 +258,8 @@ U0 BackendProbe()
   if (BackendPorts(0x3FF)) res|=0x100000;
   if (BackendPciPorts()) res|=0x200000;
   if (BackendDeclarations()) res|=0x400000;
+  if (BackendFloatBits(0xFFF800000000000B(F64),0x3FF0000000000005(F64),
+        2(F64),3)) res|=0x800000;
   "Backend probe %X\n",res;
 }
 
