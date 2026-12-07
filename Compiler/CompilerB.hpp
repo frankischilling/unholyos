@@ -257,12 +257,11 @@ public:
         Byte(0x41);
       Byte(0x50+(reg&7));
     }
-    // IC_ENTER loads register parameters at their declared width.
+    // IC_ENTER loads register parameters at their declared width. Locals
+    // keep the incoming register value until the HolyC code assigns them.
     for (unsigned i=0;i<locals.count;i++) {
       const auto &reg=locals.regs[i];
-      if (reg.offset<16 && reg.home_offset==reg.offset)
-        LocalFrame(true,reg);
-      else
+      if (reg.offset>=16)
         Memory(CMemOp::Load,ClassRawType(*reg.m->member_class),
                5,16,0,reg.offset,reg.reg);
     }

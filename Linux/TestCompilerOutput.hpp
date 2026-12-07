@@ -309,6 +309,8 @@ constexpr char rax_register_output[]=
     "RL unsigned 65538\nRL param 32770\nRL plain 32770\nRL used 262136\n"
     "RL mul -51\nRL mod -13\nRL largeadd -2147483642\n"
     "RL largesub 2147483652 DONE\n";
+constexpr char register_entry_output[]=
+    "RE named 4660\nRE narrow 391\nRE auto 9029\nRE param 103 DONE\n";
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
@@ -358,6 +360,8 @@ constexpr CTextProbe processor_services_probes[]{
      "RF add ", "DONE", rax_frame_output, {}, true},
     {"rax-register", "/RaxRegisterProbe.HC", "/RaxRegisterProbe.BIN.Z",
      "RL auto ", "DONE", rax_register_output, {}, true},
+    {"register-entry", "/RegisterEntryProbe.HC", "/RegisterEntryProbe.BIN.Z",
+     "RE named ", "DONE", register_entry_output, {}, true},
     {"rax-store", "/RaxStoreProbe.HC", "/RaxStoreProbe.BIN.Z",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
@@ -415,6 +419,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "RF add ", "DONE", rax_frame_output, {}, true},
     {"rax-register", "/RaxRegisterProbe.HC", "",
      "RL auto ", "DONE", rax_register_output, {}, true},
+    {"register-entry", "/RegisterEntryProbe.HC", "",
+     "RE named ", "DONE", register_entry_output, {}, true},
     {"rax-store", "/RaxStoreProbe.HC", "",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
