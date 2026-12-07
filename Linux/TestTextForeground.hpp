@@ -39,9 +39,9 @@ static void VerifyScreenModeHook(CCharacterGraphicsTest &test)
            "LBtr(&sys_run_level,RLf_VGA);VGAFlush;}}");
   test.cmd("U0 RestoreMode(){sys_run_level=mode_level;gr.fp_final_scrn_update=mode_old_hook;"
            "text.vga_text_alias=mode_old_video;VGAFlush;mode_step=2;}");
-  test.enter_setup("mode_level=sys_run_level;mode_old_video=text.vga_text_alias;");
-  test.enter_setup("mode_old_hook=gr.fp_final_scrn_update;");
-  test.enter_setup("text.vga_text_alias=mode_video(U8 *);");
+  test.cmd("mode_level=sys_run_level;mode_old_video=text.vga_text_alias;");
+  test.cmd("mode_old_hook=gr.fp_final_scrn_update;");
+  test.cmd("text.vga_text_alias=mode_video(U8 *);");
   test.cmd("gr.fp_final_scrn_update=&ModeHook;Refresh(1,TRUE);RestoreMode;");
   test.wait([&](const auto &) {
     return (ReadPhysical<1>(test.vm,fields[1])[0]&0xFF)==2;

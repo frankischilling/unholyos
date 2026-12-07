@@ -221,6 +221,11 @@ inline void CCharacterGraphicsTest::RunDebuggerSession()
     std::cout << "Cross-task S stepped and resumed the target\n";
     return;
   }
+  vm.ResetDeadline(120s);
+  cmd("I64 wp_start,wp_delta=-1;");
+  cmd("I64 *wf=&sys_winmgr_task->fault_num;");
+  cmd(R"("%s %X %X %X\n","WP",wf,&wp_delta,&winmgr.updates;)");
+  const auto wp = addresses("WP ");
   cmd(R"(U0 DbgProbe() {Silent;Dbg("Debugger context",7);)"
       R"(dr=IsSilent && IsDbgMode==0 && IsRaw==0;Silent(0);})");
   cmd("DbgProbe;");
@@ -256,21 +261,15 @@ inline void CCharacterGraphicsTest::RunDebuggerSession()
   wait_state(7, "Debugger did not resume the function and clear its breakpoints");
   snapshot("debugger-resumed");
   std::cout << "Debugger entry, breakpoint, single-step and resume passed\n";
-
   vm.ResetDeadline(120s);
-  enter_setup("WinMax;WinToTop;");
-  enter_setup("I64 wp_start,wp_delta=-1;");
-  enter_setup("U0 (*wp_old)(CTask *t)=gr.fp_wall_paper;");
+  cmd("U0 (*wp_old)(CTask *t)=gr.fp_wall_paper;");
   cmd("U0 GoodPaper(CTask *t){wp_delta=winmgr.updates-wp_start;"
       "gr.fp_wall_paper=wp_old;if(wp_old)(*wp_old)(t);}");
   cmd("U0 BadPaper(CTask *t){no_warn t;wp_start=winmgr.updates;"
       "gr.fp_wall_paper=&GoodPaper;throw('Wall');}");
-  cmd("I64 *wf=&sys_winmgr_task->fault_num;");
-  cmd("DocClear(,1);Fs->scroll_x=0;");
-  enter_setup(R"("WP %X %X %X\n",wf,&wp_delta,&winmgr.updates;)");
-  const auto wp = addresses("WP ");
   fault_address = wp[0];
-  enter_setup("WinHorz(0,69);WinVert(2,50);gr.fp_wall_paper=&BadPaper;");
+  cmd("WinHorz(0,59);WinVert(2,45);WinToTop;");
+  cmd("gr.fp_wall_paper=&BadPaper;");
   wait_raw("!!! Exception in WinMgr !!!", 0x32, true);
   Check(ReadPhysical<1>(vm, wp[1])[0]==UINT64_MAX,
         "The wallpaper ran another frame while the debugger was active");
