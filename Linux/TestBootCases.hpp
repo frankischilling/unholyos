@@ -11,6 +11,7 @@
 #include "TestRawGraphicsDemos.hpp"
 #include "TestTransformDemo.hpp"
 #include "TestGraphicsAnimations.hpp"
+#include "TestHanoiMouse.hpp"
 #include "TestFontEditor.hpp"
 #include "TestPickingDemos.hpp"
 #include "TestLightTable.hpp"
@@ -389,6 +390,9 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--sprite-raw" || mode == "--sprite-raw-reference" ||
       mode == "--low-pass-filter" || mode == "--low-pass-filter-reference" ||
       mode == "--bounce" || mode == "--bounce-reference" ||
+      mode == "--hanoi" || mode == "--hanoi-reference" ||
+      mode == "--mouse-demo" || mode == "--mouse-demo-reference" ||
+      mode == "--clean-vga" || mode == "--clean-vga-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
@@ -508,6 +512,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                             "LowPassFilter.HC","Demo/Graphics");
     if (mode == "--bounce")
       VerifyHostModuleMedia(media,"Demo/Graphics/Bounce.HC","Bounce.HC","Demo/Graphics");
+    if (mode == "--hanoi")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Hanoi.HC","Hanoi.HC","Demo/Graphics");
+    if (mode == "--mouse-demo")
+      VerifyHostModuleMedia(media,"Demo/Graphics/MouseDemo.HC","MouseDemo.HC","Demo/Graphics");
     if (mode == "--scroll-bars")
       VerifyHostModuleMedia(media,"Demo/Graphics/ScrollBars.HC","ScrollBars.HC","Demo/Graphics");
     if (mode=="--raw-graphics-demos")
@@ -562,6 +570,17 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--doldoc-help")) {
       VerifyDolDocHelp(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--hanoi") || mode.starts_with("--mouse-demo") ||
+        mode.starts_with("--clean-vga")) {
+      if (mode.starts_with("--clean-vga"))
+        MeasureCleanVGA(test);
+      else if (mode.starts_with("--hanoi"))
+        VerifyHanoi(test);
+      else
+        VerifyMouseDemo(test);
       vm.Quit();
       return 0;
     }

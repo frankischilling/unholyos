@@ -6628,6 +6628,26 @@ Both tests boot `source-map-test.iso` with the same map and source
 files shipped in `unholyos.iso`. The host build uses binutils
 `addr2line` to resolve the DWARF records emitted by GCC or Clang and NASM.
 
+## VGA update timing
+
+To time clean VGA scans from the HolyC prompt, run the same benchmark
+against both DVD images. The harness warms the image cache and times
+2,000 calls to `GrUpdateVGAGraphics` in each of five samples. It reports
+guest elapsed time for the median sample.
+
+```sh
+make -j8 all build/Linux/TestBoot
+build/Linux/TestBoot --clean-vga qemu-system-x86_64 build/unholyos.iso build/clean-vga
+build/Linux/TestBoot --clean-vga-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/clean-vga-reference
+```
+
+Both commands use QEMU with `pc`, `qemu64`, one vCPU, and 512 MiB.
+In QEMU 8.2.2, the GCC build took 984 ms before skipping clean bands
+and 453 ms after. The stock DVD took 430 ms in the same benchmark.
+The benchmark measures repeated VGA update calls. The separately
+scheduled desktop refresh uses its usual 1001/30000-second period.
+
 ## Raw VGA output
 
 `Linux/Fixtures/RawVGAProbe.HC` checks the raw cursor, glyph cache,

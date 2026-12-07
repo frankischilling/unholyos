@@ -1748,7 +1748,8 @@ before copying them to VGA. In
 one plane at a time. The native screen update groups planes that need the
 same 64-pixel pattern at the same address. One VGA map-mask write selects
 the planes for each group. The cache scan walks each plane in address order
-and records which words changed before grouping them.
+and records which words changed before grouping them. If a band is clean,
+the update skips building and traversing its lists.
 `GrAsm.asm::GrUpdateVGAWords` walks each group and uses the eight
 `XLATB` and `ROR` pairs from the reference
 `GrAsm.HC::_GR_UPDATE_LINE64` to reverse the bits in each byte. The final
@@ -2016,6 +2017,15 @@ to clear, and the HolyC prompt to return.
 The stock DVD copy has two nonbreaking spaces in the introduction.
 The reference test uploads the pinned source so both guests execute
 the same file bytes.
+
+The DVD includes Terry A. Davis's original `Demo/Graphics/Hanoi.HC`
+(pinned blob `f120c07af0adea928001514542dd97a23b456e47`) and
+`Demo/Graphics/MouseDemo.HC` (pinned blob
+`62ddef76dc97aff56b4604ee5357ec273faa7e8a`).
+`make test-hanoi test-mouse-demo` checks the packaged source bytes
+and runs both demos. Hanoi draws the poles, starts the first two disk
+moves, and exits on a keypress. MouseDemo plots at the pointer and
+clears its drawing on left click.
 
 The DVD includes Terry A. Davis's original `Demo/Graphics/PoleZeros.HC`
 (pinned blob `7082eff22197bb697c0c7ad893420741b1e5390f`).

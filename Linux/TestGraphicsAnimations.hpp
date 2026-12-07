@@ -13,6 +13,25 @@ static Bytes CaptureDemoVGA(CCharacterGraphicsTest &test,const char *name)
   return ReadVGA(test.dir/(std::string(name)+".ppm"));
 }
 
+static void MeasureCleanVGA(CCharacterGraphicsTest &test)
+{
+  test.cmd("WinMax;AutoComplete(0);ms.show=FALSE;");
+  test.enter_setup("I64 vga_i;F64 vga_start;");
+  std::array<int64_t,5> times{};
+  for (auto &time:times) {
+    test.cmd(R"(DocClear(,1);Refresh;GrUpdateVGAGraphics;vga_start=tS;for(vga_i=0;vga_i<2000;vga_i++)GrUpdateVGAGraphics;"Clean VGA %d us\n",ToI64((tS-vga_start)*1000000);)");
+    const auto terminal=test.visible(test.wait([&](const auto &cells) {
+      const auto visible=test.visible(cells);
+      const auto pos=visible.rfind("Clean VGA ");
+      return pos!=std::string::npos && pos+10<visible.size() &&
+             visible[pos+10]>='0' && visible[pos+10]<='9';
+    },"Clean VGA benchmark did not report its time"));
+    time=std::stoll(terminal.substr(terminal.rfind("Clean VGA ")+10));
+  }
+  std::ranges::sort(times);
+  std::cout<<"2000 clean VGA transfers took "<<times[2]<<" us (median of 5)\n";
+}
+
 static void VerifyBounce(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;
