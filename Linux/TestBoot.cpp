@@ -62,6 +62,7 @@ int main(int argc, char **argv)
   if (argc==5 && (mode=="--window-drag" || mode=="--window-drag-reference" ||
                   mode=="--window-grab" || mode=="--window-grab-reference" ||
                   mode=="--window-zbuf" || mode=="--window-zbuf-reference" ||
+                  mode=="--window-pixel-bounds" || mode=="--window-pixel-bounds-reference" ||
                   mode=="--window-hex" || mode=="--window-hex-reference"))
     return TestWindowDrag(argv[2],argv[3],fs::absolute(argv[4]),mode);
   if (argc==6 && (mode=="--kernel-mp" || mode=="--kernel-mp-reference"))

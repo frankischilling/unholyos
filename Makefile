@@ -1778,6 +1778,12 @@ test-doc-graphics: $(TEST_ISO) $(BOOT_TEST)
 
 test: test-doc-graphics
 
+.PHONY: test-window-pixel-bounds
+test-window-pixel-bounds: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --window-pixel-bounds "$(QEMU)" $(TEST_ISO) $(BUILD)/window-pixel-bounds
+
+test: test-window-pixel-bounds
+
 .PHONY: test-doc-highlight
 test-doc-highlight: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-highlight "$(QEMU)" $(TEST_ISO)

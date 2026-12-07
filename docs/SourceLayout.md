@@ -954,7 +954,8 @@ On systems without HPET, the reset drain uses a bounded count of port reads.
 `Kernel/Display.cpp` exposes the rectangle update and inclusive pixel
 test used by `Adam/WinMgr.HC`. `WinInside` uses the current task when
 omitted, respects its visibility, and omits the margin for borderless
-windows.
+windows. The window manager uses the live pixel bounds for pointer
+routing, including changes from task-derived control callbacks.
 
 `Kernel/KDataTypes.cpp` and the shared ring operations in
 `Kernel/KernelB.hpp` implement both FIFO types from `Kernel/KDataTypes.HC`.
