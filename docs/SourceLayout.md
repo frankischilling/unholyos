@@ -1598,6 +1598,9 @@ from `GrUpdateTasks` with `Exception in WinMgr`. Continuing from the
 debugger returns the exception to the window manager's handler and
 drops the failed refresh. The handler also ends an active border drag,
 as leaving the nested drag loop does in `Adam/WinMgr.HC::WinMgrTask`.
+It discards a pending document release and drops the saved grab target.
+If Ctrl and the mouse button are still held, the next grab starts from
+the window's current scroll offsets.
 `TaskEnd` in `Kernel/KTask.cpp` defers
 deletion while the window manager uses that task and schedules the
 task's end callback before teardown.

@@ -1,9 +1,11 @@
 #pragma once
 
 #include <bit>
+#include "TestDocReleaseUnwind.hpp"
 #include "TestWinZBuf.hpp"
 #include "TestWindowBorderUnwind.hpp"
 #include "TestWindowGrab.hpp"
+#include "TestWindowGrabUnwind.hpp"
 
 static bool IsWindowDragMode(std::string_view mode)
 {
@@ -12,7 +14,8 @@ static bool IsWindowDragMode(std::string_view mode)
     mode.remove_suffix(reference.size());
   return mode=="--window-drag" || mode=="--window-grab" ||
          mode=="--window-zbuf" || mode=="--window-pixel-bounds" ||
-         mode=="--window-border-unwind" || mode=="--window-hex";
+         mode=="--window-border-unwind" || mode=="--window-doc-release-unwind" ||
+         mode=="--window-grab-unwind" || mode=="--window-hex";
 }
 
 static void VerifyWindowPixelBounds(CCharacterGraphicsTest &t,
@@ -62,12 +65,18 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     const bool depth_demo = mode.starts_with("--window-zbuf");
     const bool pixel_bounds = mode.starts_with("--window-pixel-bounds");
     const bool border_unwind = mode.starts_with("--window-border-unwind");
+    const bool doc_release_unwind = mode.starts_with("--window-doc-release-unwind");
+    const bool grab_unwind = mode.starts_with("--window-grab-unwind");
     if (depth_demo && !reference)
       VerifyHostModuleMedia(iso,"Demo/Graphics/WinZBuf.HC","WinZBuf.HC","Demo/Graphics");
     if (pixel_bounds && !reference)
       VerifyHostModuleMedia(iso,"Linux/Fixtures/WindowPixelBoundsProbe.HC","WindowPixelBoundsProbe.HC");
     if (border_unwind && !reference)
       VerifyHostModuleMedia(iso,"Linux/Fixtures/WindowBorderUnwindProbe.HC","WindowBorderUnwindProbe.HC");
+    if (doc_release_unwind && !reference)
+      VerifyHostModuleMedia(iso,"Linux/Fixtures/DocReleaseUnwindProbe.HC","DocReleaseUnwindProbe.HC");
+    if (grab_unwind && !reference)
+      VerifyHostModuleMedia(iso,"Linux/Fixtures/WindowGrabUnwindProbe.HC","WindowGrabUnwindProbe.HC");
     fs::create_directories(dir);
     CMonitor vm(qemu, iso, dir, "pc", "512", false, {}, false, reference);
     vm.Connect();
@@ -101,7 +110,7 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
       t.wait_text("T:/Home>");
     }
     vm.ResetDeadline(150s);
-    const bool grab_scroll = mode.starts_with("--window-grab");
+    const bool grab_scroll = !grab_unwind && mode.starts_with("--window-grab");
     if (!grab_scroll)
       t.cmd("WinMax;AutoComplete(0);");
     t.cmd(R"("MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
@@ -123,6 +132,16 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     }
     if (border_unwind) {
       VerifyWindowBorderUnwind(t,mouse);
+      vm.Quit();
+      return 0;
+    }
+    if (doc_release_unwind) {
+      VerifyDocReleaseUnwind(t,mouse);
+      vm.Quit();
+      return 0;
+    }
+    if (grab_unwind) {
+      VerifyWindowGrabUnwind(t,mouse);
       vm.Quit();
       return 0;
     }

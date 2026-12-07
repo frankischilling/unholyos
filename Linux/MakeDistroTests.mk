@@ -20,6 +20,18 @@ test-window-border-unwind: $(TEST_ISO) $(BOOT_TEST)
 
 test: test-window-border-unwind
 
+.PHONY: test-window-doc-release-unwind
+test-window-doc-release-unwind: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --window-doc-release-unwind "$(QEMU)" $(TEST_ISO) $(BUILD)/window-doc-release-unwind
+
+test: test-window-doc-release-unwind
+
+.PHONY: test-window-grab-unwind
+test-window-grab-unwind: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --window-grab-unwind "$(QEMU)" $(TEST_ISO) $(BUILD)/window-grab-unwind
+
+test: test-window-grab-unwind
+
 .PHONY: test-transform-demo
 test-transform-demo: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --transform-demo "$(QEMU)" $(ISO) $(BUILD)/transform-1 1

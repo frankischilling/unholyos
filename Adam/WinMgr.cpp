@@ -265,6 +265,7 @@ static bool WinMouseNavMenu()
 static CTask *grab_task;
 static int64_t grab_task_num;
 static CD3I64 grab_origin;
+static bool grab_unwound;
 
 static bool WinGrabScrollInput()
 {
@@ -706,6 +707,11 @@ static void WinCalcIdles()
 static bool WinMgrInput(int64_t msg_code)
 {
   static CWinDocMouse left, right;
+  // The first message pump after an unwind still sees the old grab flags.
+  if (grab_unwound) {
+    grab_unwound=false;
+    winmgr.grab_scroll=winmgr.grab_scroll_closed=false;
+  }
   if (!win_doc_release.task) {
     if (!winmgr.grab_scroll && !WinCtrlsCaptured() && !win_border.task &&
         (WinKeyNavMenu() || WinMouseNavMenu()))
@@ -762,7 +768,7 @@ static void WinMgrSleep(bool menu_navigation)
 
   int64_t msg_code = MSG_NULL;
   const bool flush_msgs = menu_navigation ||
-      (winmgr.grab_scroll && (kbd.scan_code & SCF_CTRL) && (ms.lb || ms.rb));
+      (grab_task && (kbd.scan_code & SCF_CTRL) && (ms.lb || ms.rb));
   if (flush_msgs)
     FifoFlush(*kbd.scan_code_fifo);
   else if (TaskValidateCpp(sys_focus_task)) {
@@ -858,6 +864,15 @@ extern "C" void WinMgrCatchCpp()
   BeepCpp(62, false);
   win_ctrl.ctrl = nullptr;
   win_border.task = nullptr;
+  if (grab_task) {
+    grab_task=nullptr;
+    grab_unwound=true;
+  }
+  {
+    CMemLock lock(win_doc_release_flags);
+    win_doc_release.task=nullptr;
+    win_doc_release.doc=nullptr;
+  }
   if (ms_hard.install_attempts)
     KbdMsHndlr(false,true);
   CurrentTask()->catch_except = true;
