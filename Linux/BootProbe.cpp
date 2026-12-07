@@ -999,6 +999,12 @@ static void BootProbeReport(const CDrv &dv, CTask &task, const char *path,
   SerialPutS("\r\n");
 }
 
+static void BootAdamProbeReport(const char *path,const char *symbol,
+                                const char *label)
+{
+  BootProbeReport(*adam_task->cur_dv,*adam_task,path,symbol,label);
+}
+
 static void BootCmpReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
@@ -1575,20 +1581,20 @@ void BootProbe()
     BootAggregateReport(*adam_task->cur_dv);
     BootCompoundReport(*adam_task->cur_dv);
     BootModuleReport(*adam_task->cur_dv, *adam_task);
-    BootProbeReport(*adam_task->cur_dv, *adam_task, "/RuntimeProbe.BIN",
+    BootAdamProbeReport("/RuntimeProbe.BIN",
                     "RuntimeProbeResult", "UnholyOS: runtime probe ");
-    BootProbeReport(*adam_task->cur_dv, *adam_task, "/FileReadProbe.BIN",
+    BootAdamProbeReport("/FileReadProbe.BIN",
                     "FileReadProbeResult", "UnholyOS: file probe ");
-    BootProbeReport(*adam_task->cur_dv, *adam_task, "/ExceptProbe.BIN",
+    BootAdamProbeReport("/ExceptProbe.BIN",
                     "ExceptProbeResult", "UnholyOS: exception probe ");
-    BootProbeReport(*adam_task->cur_dv, *adam_task, "/FormatProbe.BIN",
+    BootAdamProbeReport("/FormatProbe.BIN",
                     "FormatProbeResult", "UnholyOS: format probe ");
     auto *hash_caller =
         Load(*adam_task->cur_dv, "/HashCaller.BIN", *adam_task, LDF_JUST_LOAD);
     if (hash_caller &&
         BootPendingImport(*adam_task, "/HashCaller", "HashTargetFn") &&
         BootPendingImport(*adam_task, "/HashCaller", "HashTargetVar")) {
-      BootProbeReport(*adam_task->cur_dv, *adam_task, "/HashProbe.BIN",
+      BootAdamProbeReport("/HashProbe.BIN",
                       "HashProbeResult", "UnholyOS: hash probe ");
       if (!HashSingleTableFind("HashTargetFn", adam_task->hash_table,
                                HTT_IMPORT_SYS_SYM) &&
@@ -1597,12 +1603,12 @@ void BootProbe()
           LoadPass2(*hash_caller))
         BootSerialReport("typed imports resolved\r\n");
     }
-    BootProbeReport(*adam_task->cur_dv, *adam_task, "/DocProbe.BIN",
+    BootAdamProbeReport("/DocProbe.BIN",
                     "DocProbeResult", "UnholyOS: document probe ");
-    BootProbeReport(*adam_task->cur_dv, *adam_task, "/CompilerRuntimeProbe.BIN",
+    BootAdamProbeReport("/CompilerRuntimeProbe.BIN",
                     "CompilerRuntimeProbeResult",
                     "UnholyOS: compiler runtime probe ");
-    BootProbeReport(*adam_task->cur_dv, *adam_task, "/FileWriteProbe.BIN",
+    BootAdamProbeReport("/FileWriteProbe.BIN",
                     "FileWriteProbeResult", "UnholyOS: write probe ");
     BootProbeList(*adam_task->cur_dv,"/Linux/ProbeRecords.LST",true);
     if (HashFind("VarInitStringCheck", adam_task->hash_table, HTT_EXPORT_SYS_SYM) &&

@@ -741,7 +741,8 @@ static uint64_t VerifyDriveSectorCaches(CMonitor &vm, uint64_t disk,
 #include "TestBootDocs.hpp"
 
 static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
-                                  bool compiler_initialized, bool desktop)
+                                 bool compiler_initialized, bool desktop,
+                                 const CBootSymbols &symbols)
 {
   const auto fields = ReadPhysical<11>(vm, head);
   const auto callbacks = fields[6], normal = fields[9], shifted = fields[10];
@@ -779,16 +780,19 @@ static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
     case 'M': desc = "Cmd /Toggle Mute"; break;
     case 'N': desc = "Cmd /Next Focus Task"; break;
     case 'S':
-      if (compiler_initialized)
+      if (desktop) {
         desc = "Cmd /Scrn Shot to Clip";
+        Check(handlers[i]==symbols.exports.at("CtrlAltS"),"Wrong screen capture handler");
+      }
       break;
     case 'T': desc = "Cmd /Terminal Window"; break;
     case 'V': desc = "Cmd /VGA Flush"; break;
     case 'X': desc = "Cmd /Kill Focused Task"; break;
     case 'Z':
-      if (compiler_initialized) {
+      if (desktop) {
         desc = "Cmd /Zoom In";
         shift_desc = "Cmd /Zoom Out";
+        Check(handlers[i]==symbols.exports.at("CtrlAltZ"),"Wrong zoom handler");
       }
       break;
     }
@@ -1188,7 +1192,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
                           desktop ? media.native_maps : std::array<bool, 2>{},
                           maps);
   const uint64_t key_device_used =
-      VerifyKeyDevHeap(vm, key_device, owner, compiler.initialized, desktop);
+      VerifyKeyDevHeap(vm, key_device, owner, compiler.initialized, desktop,symbols);
   uint64_t winmgr = ReadPhysical<1>(vm, winmgr_slot)[0];
   uint64_t left = 0, right = 0;
   if (desktop) {

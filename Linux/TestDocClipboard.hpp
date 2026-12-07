@@ -5,6 +5,24 @@
 inline void CCharacterGraphicsTest::RunDocClipboard()
 {
   cmd("WinMax;ClipDel;0;");
+  cmd(R"("SCZ %X %X %X\n",&gr.scrn_zoom,&ms.scale.x,&gr.sx;)");
+  const auto zoom=addresses("SCZ ",{8,24,16});
+  Check(ReadPhysical<1>(vm,zoom[0])[0]==1,"Unexpected initial screen zoom");
+  const auto scale=ReadPhysical<3>(vm,zoom[1]);
+  auto half_scale=scale;
+  for (auto &axis:half_scale)
+    axis=std::bit_cast<uint64_t>(std::bit_cast<double>(axis)*0.5);
+  key("ctrl-alt-z");
+  wait([&](const Cells &) {
+    return ReadPhysical<1>(vm,zoom[0])[0]==2 && ReadPhysical<3>(vm,zoom[1])==half_scale;
+  },"Ctrl+Alt+Z did not zoom in and rescale the mouse");
+  key("ctrl-alt-shift-z");
+  wait([&](const Cells &) {
+    return ReadPhysical<1>(vm,zoom[0])[0]==1 && ReadPhysical<3>(vm,zoom[1])==scale &&
+           ReadPhysical<2>(vm,zoom[2])==std::array<uint64_t,2>{};
+  },"Ctrl+Alt+Shift+Z did not restore zoom and mouse scale");
+  std::cout << "Zoom shortcuts doubled and restored the screen scale\n";
+
   cmd(R"(CDoc *cb=DocNew;DocPrint(cb,"abcdef");DocTop(cb);DocEd(cb);)");
   wait_text("abcdef  ");
   key("shift-right");

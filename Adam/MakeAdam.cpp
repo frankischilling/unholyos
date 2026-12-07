@@ -343,33 +343,12 @@ bool MakeAdam()
   auto *triangles=AdamMeshClipboard<CMeshEdTri>(table,"sys_clip_tri_head","CMeshEdTri");
   if (!vertices || !triangles)
     return fail(sprite_mesh);
-  constexpr const char *graphics_end="/Adam/Gr/GrEnd.HC";
-  auto *keys=reinterpret_cast<CKeyDevGlbls *>(CmpSysExport("keydev"));
-  if (!keys || !keys->fp_ctrl_alt_cbs)
-    return fail(graphics_end);
-  auto &zoom_cb=keys->fp_ctrl_alt_cbs['Z'-'A'];
-  auto &clip_cb=keys->fp_ctrl_alt_cbs['S'-'A'];
-  const auto old_zoom_cb=zoom_cb,old_clip_cb=clip_cb;
-  auto shortcut=[&](const char *name,uintptr_t entry) {
-    auto *fun=reinterpret_cast<const CHashFun *>(HashSingleTableFind(name,table,HTT_FUN));
-    return fun && entry && reinterpret_cast<uintptr_t>(fun->exe_addr)==entry;
-  };
-  const char *failed=nullptr;
-  if (!AdamSourceLoad(graphics_end,&retained_code) ||
-      !shortcut("CtrlAltZ",zoom_cb) || !shortcut("CtrlAltS",clip_cb))
-    failed=graphics_end;
-  if (!failed && !LoadDocDefines())
-    failed="/Adam/ADefine.cpp";
+  if (!LoadDocDefines())
+    return fail("/Adam/ADefine.cpp");
   // The graphics bindings replace source entry points with native adapters.
   // Install them after the last source file that can fail to load.
-  if (!failed && !GrInitStart(table))
-    failed=graphics_init;
-  if (failed) {
-    // The descriptions and IRQ modes of the two registrations match GrEnd.cpp.
-    zoom_cb=old_zoom_cb;
-    clip_cb=old_clip_cb;
-    return fail(failed);
-  }
+  if (!GrInitStart(table))
+    return fail(graphics_init);
   MeshClipBind(vertices,triangles);
   gr_point_offsets={
       reinterpret_cast<const int64_t *>(AdamSourceGlobal(table,"gr_x_offsets")->data_addr),

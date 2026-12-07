@@ -49,13 +49,13 @@ bool StartOS()
     SerialPutS("UnholyOS: Could not register document definitions\r\n");
     return false;
   }
-  GrEnd();
   auto *kernel_symbols = adam_task->hash_table;
   if (!MakeAdam()) {
     BootPutS("Could not load Adam sources");
     SerialPutS("UnholyOS: Could not load Adam sources\r\n");
     return false;
   }
+  GrEnd();
   MusicSettingsRstCpp();
   CtrlsInit();
   if (!ClipBoardInit()) {

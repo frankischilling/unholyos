@@ -1536,7 +1536,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"invalid-ode-factor", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
       {"failed-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
       {"malformed-graphics-math", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
-      {"boot-without-sound-source", CBootPhase::Desktop, "ASnd.HC"}};
+      {"boot-without-native-adam-sources", CBootPhase::Desktop}};
   char path[] = "/tmp/unholyos-compiler-failures-XXXXXX";
   Check(mkdtemp(path), "Cannot create compiler failure-test directory");
   const fs::path dir = path;
@@ -1544,10 +1544,14 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
     for (const auto &test : cases) {
       auto image = original;
       if (test.phase==CBootPhase::Desktop) {
-        const auto entry=FindRedSeaEntry(original,adam_dir,test.adam_source);
-        constexpr std::string_view name="SoundReference.HC";
-        std::fill(image.begin()+entry+2,image.begin()+entry+40,0);
-        std::copy(name.begin(),name.end(),image.begin()+entry+2);
+        const auto gr=FindRedSeaEntry(original,adam_dir,"Gr");
+        const auto gr_dir=ReadLE(original,gr+40,8);
+        for (auto entry:{FindRedSeaEntry(original,adam_dir,"ASnd.HC"),
+                         FindRedSeaEntry(original,gr_dir,"GrEnd.HC")}) {
+          constexpr std::string_view name="NativeReference.HC";
+          std::fill(image.begin()+entry+2,image.begin()+entry+40,0);
+          std::copy(name.begin(),name.end(),image.begin()+entry+2);
+        }
       } else if (test.phase == CBootPhase::AdamSourceFailed) {
         if (std::string_view(test.name) == "missing-adam-source") {
           constexpr std::string_view name = "Unavailable.HC";
