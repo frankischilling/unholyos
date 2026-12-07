@@ -1578,9 +1578,16 @@ starts and stops the pane task and raises it without changing keyboard focus.
 `WinBorder` in `Adam/Win.cpp` preserves the one-cell geometry changes
 and previous-state return from `Win.HC`. `GrUpdateTaskWin` in
 `Adam/Gr/GrScrn.cpp` calls the visible task's `draw_it` with a task-owned
-alias of `gr.dc2`, using the HolyC stack convention. `TaskEnd` in
-`Kernel/KTask.cpp` defers deletion while the window manager uses that
-task and schedules the task's end callback before teardown.
+alias of `gr.dc2`, using the HolyC stack convention. As in
+`Adam/Gr/GrScrn.HC::GrUpdateTaskWin`, a valid application's failed
+window is hidden and the refresh continues after the diagnostic and
+delay. A failure that the window handler declines, such as an
+exception in the window manager's own wallpaper, enters the debugger
+from `GrUpdateTasks` with `Exception in WinMgr`. Continuing from the
+debugger returns the exception to the window manager's handler and
+drops the failed refresh. `TaskEnd` in `Kernel/KTask.cpp` defers
+deletion while the window manager uses that task and schedules the
+task's end callback before teardown.
 
 ## Screen composition and VGA
 

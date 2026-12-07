@@ -75,9 +75,9 @@ static uint8_t TextAttr(uint32_t ch, bool blink)
   uint8_t attr = ch >> 8;
   if (ch & ATTRF_SEL)
     attr ^= 0xFF;
-  if (ch & ATTRF_INVERT)
-    attr = (attr << 4) | (attr >> 4);
-  if ((ch & ATTRF_BLINK) && blink)
+  static_assert(ATTRF_INVERT == (ATTRF_BLINK << 1));
+  const auto swaps = ch ^ (blink ? ch << 1 : 0U);
+  if (swaps & ATTRF_INVERT)
     attr = (attr << 4) | (attr >> 4);
   return attr;
 }
@@ -316,7 +316,16 @@ static void GrUpdateVGAGraphics()
   }
 }
 
-static void GrUpdateTaskWin(CTask *task)
+[[gnu::cold,gnu::noinline]] static void GrTaskUpdateError(const char *msg)
+{
+  PutS("Exception in WinMgr");
+  PutS(msg);
+  PutExceptCpp(true);
+  SleepCpp(3000);
+  VGAFlush();
+}
+
+static bool GrUpdateTaskWin(CTask *task)
 {
   sys_task_being_scrn_updated = task;
   if (!(task->display_flags & DISPLAYF_NO_BORDER))
@@ -348,16 +357,16 @@ static void GrUpdateTaskWin(CTask *task)
     drawn = DrawCtrls(task);
     WinScrollRestoreCpp(task, &saved_scroll);
   }
-  if (!drawn && task != CurrentTask() && TaskValidateCpp(task)) {
+  if (!drawn) {
+    if (task == CurrentTask() || !TaskValidateCpp(task))
+      return false;
     task->display_flags &= ~DISPLAYF_SHOW;
     __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1,
                       __ATOMIC_RELAXED);
-    PutS("Exception in WinMgr: Update Task Win\n");
-    PutExceptCpp(true);
-    SleepCpp(3000);
-    VGAFlush();
+    GrTaskUpdateError(": Update Task Win\n");
   }
   sys_task_being_scrn_updated = nullptr;
+  return true;
 }
 
 static void GrUpdateTaskODEs(CTask *task)
@@ -371,10 +380,7 @@ static void GrUpdateTaskODEs(CTask *task)
                          reinterpret_cast<uintptr_t>(task))) {
     if (TaskValidateCpp(task))
       task->win_inhibit|=WIF_SELF_ODE;
-    PutS("Exception in WinMgr: Update Task ODEs\n");
-    PutExceptCpp(true);
-    SleepCpp(3000);
-    VGAFlush();
+    GrTaskUpdateError(": Update Task ODEs\n");
   }
   sys_task_being_scrn_updated=nullptr;
 }
@@ -394,8 +400,12 @@ static void GrUpdateTasks()
       break;
     auto z = task->win_z_num;
     if ((task->display_flags & DISPLAYF_SHOW) &&
-        (gr.win_uncovered_bitmap[z >> 4] & (1 << (z & 15))))
-      GrUpdateTaskWin(task);
+        (gr.win_uncovered_bitmap[z >> 4] & (1 << (z & 15))) &&
+        !GrUpdateTaskWin(task)) {
+      PutExceptCpp(false);
+      DbgCpp("Exception in WinMgr",0);
+      RethrowHolyC();
+    }
     if (!TaskValidateCpp(task))
       break;
     task = task->next_task;
@@ -421,6 +431,7 @@ static void GrUpdateTasks()
     auto &factor=*ode_alloced_factor_ptr;
     factor.bits=LowPass1Cpp(tenth.bits,factor.bits,target,F64DivBits(one.bits,winmgr.fps));
   }
+  sys_task_being_scrn_updated=nullptr;
 }
 
 bool GrUpdateScrn()
