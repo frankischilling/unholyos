@@ -4240,7 +4240,11 @@ whose return bits are known.
 
 `Compiler/BackLib.cpp::ICBuiltInFloatConst` selects the same x87 constant
 instructions as `Compiler/BackLib.HC`. `OPTf_NO_BUILTIN_CONST` keeps π and
-the logarithm constants at binary64. The expression emitter follows
+the logarithm constants at binary64. Ordinary floating literals use
+`FLD` and arithmetic with RIP-relative operands. `Compiler/PrsLib.cpp`
+collects unique literal bits after each function's emitted code and strings,
+following `PrsLib.HC::COCFloatConstFind` and `CMT_FLOAT_CONSTS`. Both JIT and
+AOT refer to the same per-function layout. The expression emitter follows
 `CmpNoteFloatOp` and `ICFCvt` in `Compiler/BackFA.HC` for adjacent x87
 arithmetic, sine, cosine and square root in the paths it lowers. It
 uses `FISTTP` directly for an implicit integer result. An explicit `ToI64`

@@ -1,5 +1,4 @@
-#include "../Kernel/KernelB.hpp"
-#include "CompilerA.hpp"
+#include "CompilerB.hpp"
 
 extern "C" int64_t PrsKeyWordCpp(const CCmpCtrl &cc)
 {
@@ -118,6 +117,51 @@ CHashFun *PrsFunNew()
       reinterpret_cast<CMemberLst *>(&fun->cls.member_lst_and_root);
   fun->cls.size = 0;
   return fun;
+}
+
+CFloatConsts::~CFloatConsts()
+{
+  for (auto *block=first.next;block;) {
+    auto *next=block->next;
+    Free(block);
+    block=next;
+  }
+}
+
+size_t COCFloatConstFind(CFloatConsts &pool,uint64_t bits,bool add)
+{
+  size_t index=0;
+  for (auto *block=&pool.first;block;block=block->next)
+    for (size_t i=0;i<CM_CONSTS_NUM && index<pool.count;i++,index++)
+      if (block->bits[i]==bits)
+        return index;
+  if (!add)
+    return SIZE_MAX;
+
+  const auto slot=pool.count%CM_CONSTS_NUM;
+  if (!slot && pool.count) {
+    auto *next=reinterpret_cast<CFloatConsts::Block *>(
+        MAlloc(sizeof(CFloatConsts::Block),CurrentTask()->data_heap));
+    if (!next)
+      return SIZE_MAX;
+    next->next=nullptr;
+    pool.last->next=next;
+    pool.last=next;
+  }
+  pool.last->bits[slot]=bits;
+  return pool.count++;
+}
+
+void COCFloatConstsCopy(uint8_t *dst,const CFloatConsts &pool)
+{
+  size_t remaining=pool.count;
+  for (auto *block=&pool.first;remaining;block=block->next) {
+    const auto count=remaining<CM_CONSTS_NUM ? remaining : CM_CONSTS_NUM;
+    const auto bytes=count*sizeof(block->bits[0]);
+    MemCpy(dst,block->bits,bytes);
+    dst+=bytes;
+    remaining-=count;
+  }
 }
 
 // The statement stream links only its own nodes. Operand trees share the same

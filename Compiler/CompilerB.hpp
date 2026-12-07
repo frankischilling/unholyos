@@ -14,11 +14,33 @@ enum CmpTemplate : uint8_t
   CMP_TEMPLATE_COUNT
 };
 
+constexpr size_t CM_CONSTS_NUM=16;
+
+struct CFloatConsts
+{
+  struct Block
+  {
+    Block *next=nullptr;
+    uint64_t bits[CM_CONSTS_NUM];
+  };
+
+  Block first;
+  Block *last=&first;
+  size_t count=0;
+
+  ~CFloatConsts();
+};
+
+size_t COCFloatConstFind(CFloatConsts &pool,uint64_t bits,bool add);
+void COCFloatConstsCopy(uint8_t *dst,const CFloatConsts &pool);
+
 class CCodeOut
 {
 public:
-  explicit CCodeOut(uint8_t *buf, CAOT *aot, const COptRegPlan &locals)
-      : buf(buf), aot(aot), locals(locals)
+  explicit CCodeOut(uint8_t *buf,CAOT *aot,const COptRegPlan &locals,
+                    CFloatConsts &float_consts,size_t float_start=0)
+      : buf(buf),aot(aot),locals(locals),float_consts(float_consts),
+        float_start(float_start)
   {
   }
 
@@ -408,6 +430,17 @@ public:
       Byte(slot * 8);
   }
 
+  void FloatConstant(uint8_t opcode,uint8_t op,uint64_t bits)
+  {
+    const auto index=COCFloatConstFind(float_consts,bits,!buf);
+    if (index==SIZE_MAX) {
+      failed=true;
+      return;
+    }
+    Bytes(opcode,0x05|(op<<3)); // x87 m64fp [RIP+disp32]
+    Immediate(buf ? float_start+index*sizeof(bits)-(size+4) : 0,4);
+  }
+
   void ToFloat(CRawType type, unsigned slot)
   {
     if (type != RT_F64) {
@@ -457,6 +490,8 @@ private:
   uint8_t *buf;
   CAOT *aot;
   const COptRegPlan &locals;
+  CFloatConsts &float_consts;
+  size_t float_start;
   uint32_t *source_lines=nullptr,*source_line=nullptr;
   uint32_t source_min=0,source_max=0,source_base=0;
   size_t source_offset=0;

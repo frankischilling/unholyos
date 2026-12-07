@@ -87,9 +87,15 @@ static bool FltMemRhs(const CIntermediateCode *code,const CIntermediateCode &nod
   return base.code==IC_DEREF && (base.local_reg || FrameAddress(base.address));
 }
 
-static bool FltIntConst(const CIntermediateCode &node)
+static bool FltConst(const CIntermediateCode &node,uint64_t &bits)
 {
-  return node.code==IC_IMM_I64 && IsInt(node.type);
+  if (node.code==IC_IMM_F64)
+    bits=node.data;
+  else if (node.code==IC_IMM_I64 && IsInt(node.type))
+    bits=F64FromI64(node.data); // OptPass3.HC promotes integer literals.
+  else
+    return false;
+  return true;
 }
 
 // BackFA.HC links adjacent x87 operations. A store to an F64 variable or
@@ -99,17 +105,12 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
 {
   if (depth>=512) return false;
   const auto &node=code[index];
-  if (node.code==IC_IMM_F64 || FltIntConst(node)) {
-    // OptPass3.HC converts integer literals to binary64 at compile time.
-    const auto bits=node.type==RT_F64 ? node.data : F64FromI64(node.data);
+  uint64_t bits;
+  if (FltConst(node,bits)) {
     if (auto op=ICBuiltInFloatConst(bits,GetOptionCpp(OPTf_NO_BUILTIN_CONST)))
       out.Bytes(op&255,op>>8);
-    else {
-      out.MoveRAX(bits);
-      out.Bytes(0x50); // PUSH RAX
-      out.FloatMem(0xDD,0,0); // FLD
-      out.Bytes(0x58); // POP RAX
-    }
+    else
+      out.FloatConstant(0xDD,0,bits); // FLD
     return true;
   }
   if (node.code==IC_DEREF && node.type==RT_F64 && !node.local_reg)
@@ -135,8 +136,23 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
     return EmitAddress(out,code,right,CMemOp::FltArith,depth+1,slots,
                        FltArithGroup(op,false));
   }
-  const bool left_f64=left.type==RT_F64 || FltIntConst(left);
-  const bool right_f64=right.type==RT_F64 || FltIntConst(right);
+  uint64_t left_bits,right_bits;
+  const bool left_const=FltConst(left,left_bits);
+  const bool right_const=FltConst(right,right_bits);
+  const bool no_builtin_const=(left_const || right_const) && GetOptionCpp(OPTf_NO_BUILTIN_CONST);
+  // ICFOp takes an ordinary literal directly as a memory operand.
+  if (right_const && !ICBuiltInFloatConst(right_bits,no_builtin_const)) {
+    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
+    out.FloatConstant(0xDC,FltArithGroup(op,false),right_bits);
+    return true;
+  }
+  if (left_const && FloatOp(right) && !ICBuiltInFloatConst(left_bits,no_builtin_const)) {
+    if (!EmitFloat(out,code,node.right,depth+1,slots)) return false;
+    out.FloatConstant(0xDC,FltArithGroup(op,true),left_bits);
+    return true;
+  }
+  const bool left_f64=left.type==RT_F64 || left_const;
+  const bool right_f64=right.type==RT_F64 || right_const;
   const bool simple=(right_f64 || !FloatOp(left)) &&
       (right.code==IC_IMM_F64 || right.code==IC_IMM_I64 ||
        (right.code==IC_DEREF && (right.local_reg || FrameAddress(right.address))));
@@ -148,8 +164,8 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   } else {
     // A runtime integer conversion starts a new x87 chain in OptPass789A.HC.
     // Also save the left value before a right operand with side effects.
-    if (FltIntConst(left))
-      out.MoveRAX(F64FromI64(left.data));
+    if (left_const)
+      out.MoveRAX(left_bits);
     else if (!Emit(out,code,node.left,depth+1,slots))
       return false;
     out.Bytes(0x50); // PUSH RAX
@@ -1183,7 +1199,8 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
     if (coc.code[i].code==IC_LABEL)
       coc.code[i].data=UINT64_MAX;
   }
-  CCodeOut size(nullptr, aot, locals);
+  CFloatConsts float_consts;
+  CCodeOut size(nullptr,aot,locals,float_consts);
   if (!EmitFunction(size, coc, root, type, fun) || size.failed ||
       size.size > INT32_MAX)
     return nullptr;
@@ -1209,6 +1226,10 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
       node.right = total_size;
       total_size += node.left;
     }
+  const auto float_start=total_size;
+  if (float_consts.count>(INT32_MAX-total_size)/sizeof(uint64_t))
+    return nullptr;
+  total_size+=float_consts.count*sizeof(uint64_t);
   auto *result = MAlloc(total_size, CurrentTask()->code_heap);
   if (!result)
     return nullptr;
@@ -1228,7 +1249,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
     lines[0] = base;
     lines[info.max_line - info.min_line + size_t{1}] = base + total_size;
   }
-  CCodeOut out(result, aot, locals);
+  CCodeOut out(result,aot,locals,float_consts,float_start);
   if (dbg_info)
     out.SourceMap(*dbg_info,base);
   if (!EmitFunction(out, coc, root, type, fun) || out.failed ||
@@ -1247,6 +1268,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
         MemCpy(result + node.right, reinterpret_cast<const void *>(node.data),
                node.left);
     }
+  COCFloatConstsCopy(result+float_start,float_consts);
   if (bytes)
     *bytes = total_size;
   return result;
