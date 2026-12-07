@@ -1,5 +1,31 @@
 #pragma once
 
+static void VerifyWindowFrameException(CCharacterGraphicsTest &test)
+{
+  test.enter_setup("I64 ex_start,ex_updates,ex_delay,ex_frames=-1;");
+  test.enter_setup("U0 (*ex_hook)(CDC *dc)=gr.fp_final_scrn_update;");
+  test.enter_setup(R"("WEX %X %X %X\n",&ex_frames,&ex_delay,&winmgr.updates;)");
+  const auto fields=test.addresses("WEX ");
+  test.cmd("U0 GoodFrame(CDC *dc){if(dc){ex_delay=cnts.jiffies-ex_start;"
+           "gr.fp_final_scrn_update=ex_hook;ex_frames=winmgr.updates-ex_updates;}}");
+  test.cmd("U0 BadFrame(CDC *dc){if(dc){ex_updates=winmgr.updates;ex_start=cnts.jiffies;"
+           "gr.fp_final_scrn_update=&GoodFrame;throw('Frame');}}");
+  test.enter_setup("gr.fp_final_scrn_update=&BadFrame;");
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(test.vm,fields[0])[0]!=UINT64_MAX;
+  },"The window manager did not recover from a failed frame");
+  const auto frames=ReadPhysical<1>(test.vm,fields[0])[0];
+  const auto delay=ReadPhysical<1>(test.vm,fields[1])[0];
+  if (frames || delay<650)
+    throw std::runtime_error("Failed frame recovery counted "+std::to_string(frames)+
+                             " updates and took "+std::to_string(delay)+" jiffies");
+  const auto resumed=ReadPhysical<1>(test.vm,fields[2])[0];
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(test.vm,fields[2])[0]>resumed;
+  },"Window updates did not advance after exception recovery");
+  std::cout << "Window manager discarded the failed frame and resumed after the beep\n";
+}
+
 static void VerifyScreenModeHook(CCharacterGraphicsTest &test)
 {
   test.enter_setup("U16 *mode_video=CAlloc(9600);");
@@ -31,6 +57,9 @@ static void VerifyScreenModeHook(CCharacterGraphicsTest &test)
 static void VerifyTextForeground(CCharacterGraphicsTest &test)
 {
   EnterGraphicsDemo(test);
+  VerifyWindowFrameException(test);
+  test.vm.ResetDeadline(90s);
+  test.cmd("DocClear(,1);");
   VerifyScreenModeHook(test);
   test.vm.ResetDeadline(90s);
   test.cmd("PaletteSetStd;DocClear(,1);MemSet(gr.dc->body,255,640*480);");
