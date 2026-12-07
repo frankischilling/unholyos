@@ -1,5 +1,7 @@
 #pragma once
 
+#include <charconv>
+
 static void WriteQemuDiskFault(const fs::path &path, const char *event,
                                uint64_t sector, bool once)
 {
@@ -259,15 +261,22 @@ static std::array<uint64_t, Count> ReadPhysical(CMonitor &vm, uint64_t addr,
 {
   std::ostringstream command;
   command << "xp /" << Count << width << "x 0x" << std::hex << addr;
-  std::string reply = vm.Hmp(command.str());
-  const std::regex hex(R"(0x([0-9a-f]+))");
+  const std::string reply = vm.Hmp(command.str());
   std::array<uint64_t, Count> values;
-  auto token = std::sregex_iterator(reply.begin(), reply.end(), hex);
-  for (auto &value : values) {
-    Check(token != std::sregex_iterator(), "QEMU physical memory read failed");
-    value = std::stoull((*token)[1].str(), nullptr, 16);
-    ++token;
+  size_t pos = 0, count = 0;
+  while ((pos = reply.find("0x", pos)) != std::string::npos) {
+    pos += 2;
+    const auto end = std::min(reply.find_first_not_of("0123456789abcdef", pos),
+                              reply.size());
+    if (pos == end)
+      continue;
+    Check(count < Count, "QEMU physical memory read overflow");
+    const auto token = std::from_chars(reply.data() + pos, reply.data() + end,
+                                       values[count], 16);
+    Check(token.ec == std::errc{}, "Invalid QEMU physical memory value");
+    pos = end;
+    count++;
   }
-  Check(token == std::sregex_iterator(), "QEMU physical memory read overflow");
+  Check(count == Count, "QEMU physical memory read failed");
   return values;
 }

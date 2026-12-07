@@ -523,10 +523,11 @@ ci-prepare: $(BOOT_TEST) $(ISO) $(TEST_ISO) $(STARTUP_TEST_ISO) $(TEST_PLAN)
 BOOT_CASES := $(addprefix test-boot-case-,512 3072 4608 no-hpet secondary-slave q35)
 STARTUP_BOOT_TESTS := test-boot-startup-512 test-boot-startup-3072 test-boot-startup-4608
 DEMO_BOOT_TESTS := test-demo-tic-tac-toe test-demo-screen-capture test-demo-spline test-demo-blot
+COMPILER_FAILURE_TESTS := $(addprefix test-compiler-failures-,module opcodes adam desktop)
 
 # Start the longest boot and desktop tests before the smaller probes.
 test: $(STARTUP_BOOT_TESTS) $(BOOT_CASES) test-boot-database test-boot-database-persistent \
-	$(DEMO_BOOT_TESTS) test-boot-graphics test-boot-music test-compiler-failures \
+	$(DEMO_BOOT_TESTS) test-boot-graphics test-boot-music $(COMPILER_FAILURE_TESTS) \
 	test-boot-storage test-boot-tools test-break
 
 $(LOADER): Adam/Opt/Boot/BootDVD.asm Kernel/KernelA.inc
@@ -1843,13 +1844,14 @@ test-terminal-file-menu: $(TEST_ISO) $(BOOT_TEST)
 
 test: test-terminal-file-menu
 
-.PHONY: test-multiproc
-test-multiproc: $(MULTIPROC_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --multiproc "$(QEMU)" $(MULTIPROC_TEST_ISO) 1
-	$(BOOT_TEST) --multiproc "$(QEMU)" $(MULTIPROC_TEST_ISO) 2
-	$(BOOT_TEST) --multiproc "$(QEMU)" $(MULTIPROC_TEST_ISO) 4
+MULTIPROC_TESTS := test-multiproc-1 test-multiproc-2 test-multiproc-4
+.PHONY: test-multiproc $(MULTIPROC_TESTS)
+test-multiproc: $(MULTIPROC_TESTS)
 
-test: test-multiproc
+$(MULTIPROC_TESTS): test-multiproc-%: $(MULTIPROC_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --multiproc "$(QEMU)" $< $*
+
+test: $(MULTIPROC_TESTS)
 
 .PHONY: test-sprite-mesh
 test-sprite-mesh: $(SPRITE_MESH_TEST_ISO) $(BOOT_TEST)
@@ -1956,8 +1958,11 @@ test-boot-tools: $(COMPRESS_TEST) $(STR_COMPARE_TEST)
 	$(COMPRESS_TEST) $(STARTUP_FIXTURE) Linux/Fixtures/KDbg.HC.Z
 	$(STR_COMPARE_TEST)
 
-test-compiler-failures: $(TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --compiler-failures "$(QEMU)" $< $(TEST_KERNEL)
+.PHONY: $(COMPILER_FAILURE_TESTS)
+test-compiler-failures: $(COMPILER_FAILURE_TESTS)
+
+$(COMPILER_FAILURE_TESTS): test-compiler-failures-%: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --compiler-failures "$(QEMU)" $< $(TEST_KERNEL) $*
 
 test-boot-storage: $(BOOT_TEST) $(FAT_TEST_ISO) $(FAT_DISK) $(FAT_INVALID_DISK) \
 	$(ATA_TEST_ISO) $(FAT_WRITE_DISK) $(FAT_WRITE_ISO) $(FAT_STREAM_ISO) $(FAT_TREE_ISO) $(FAT_FORMAT_ISO)

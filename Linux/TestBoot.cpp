@@ -57,10 +57,12 @@ int main(int argc, char **argv)
     bool report;
     ~CTestTiming()
     {
-      if (report)
+      if (report) {
+        std::cout.flush();
         std::clog << "TestBoot " << mode << " took "
                   << std::chrono::duration<double>(Clock::now() - start).count()
                   << " s\n";
+      }
     }
   } timing{Clock::now(), mode, std::getenv("CI") != nullptr};
   if (argc==6 && mode=="--original-kernel-project")
@@ -811,9 +813,9 @@ int main(int argc, char **argv)
   }
   if (argc==5 && (mode=="--text-desktop" || mode=="--text-desktop-reference"))
     return TestTextDesktop(argv[2],argv[3],fs::absolute(argv[4]),mode.ends_with("-reference"));
-  if (argc == 5 && std::string_view(argv[1]) == "--compiler-failures") {
+  if ((argc == 5 || argc == 6) && mode == "--compiler-failures") {
     try {
-      TestCompilerFailures(argv[2], argv[3], argv[4]);
+      TestCompilerFailures(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : "");
       return 0;
     } catch (const std::exception &error) {
       std::cerr << error.what() << '\n';
