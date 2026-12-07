@@ -388,7 +388,7 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
                           const CIntermediateCode &node,bool used)
 {
   const bool plain=node.code==IC_ASSIGN;
-  if ((!plain && (node.code<IC_AND_EQU || IC_SUB_EQU<node.code)) ||
+  if ((!plain && !ICIsCompoundAssign(node.code)) ||
       node.locked || code[node.right].code!=IC_GET_RAX)
     return false;
   const auto &target=code[node.left];
@@ -413,23 +413,8 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
       out.failed=true;
     if (used && !out.RipMemory(CMemOp::Load,target.type,symbol,address.disp))
       out.failed=true;
-  } else {
-    const auto op=ICCompoundOp(node.code);
-    // BackA.HC::ICAddSubEctEqu updates an unused qword in place.
-    // Otherwise it computes the full result in RCX before storing it.
-    if (!used && TypeSize(target.type)==8) {
-      if (!out.RipMemory(CMemOp::Update,target.type,symbol,address.disp,op))
-        out.failed=true;
-    } else {
-      if (!out.RipMemory(CMemOp::Load,target.type,symbol,address.disp,1))
-        out.failed=true;
-      out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,0},1));
-      if (!out.RipMemory(CMemOp::Store,target.type,symbol,address.disp,1))
-        out.failed=true;
-      if (used)
-        out.LocalMove(0,1);
-    }
-  }
+  } else if (!ICRaxCompound(out,node.code,target.type,symbol,address.disp,used))
+    out.failed=true;
   return true;
 }
 

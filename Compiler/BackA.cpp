@@ -18,6 +18,14 @@ uint8_t CmpCondition(CICode op, bool uns)
   }
 }
 
+static void IntDiv(CCodeOut &out,bool uns)
+{
+  if (uns)
+    out.Bytes(0x31,0xD2,0x48,0xF7,0xF1); // XOR EDX,EDX / DIV RCX
+  else
+    out.Bytes(0x48,0x99,0x48,0xF7,0xF9); // CQO / IDIV RCX
+}
+
 void IntBinary(CCodeOut &out, CICode op, bool uns)
 {
   switch (op) {
@@ -50,10 +58,7 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
     break;
   case IC_DIV:
   case IC_MOD:
-    if (uns)
-      out.Bytes(0x31, 0xD2, 0x48, 0xF7, 0xF1); // XOR EDX,EDX / DIV RCX
-    else
-      out.Bytes(0x48, 0x99, 0x48, 0xF7, 0xF9); // CQO / IDIV RCX
+    IntDiv(out,uns);
     if (op == IC_MOD)
       out.Bytes(0x48, 0x89, 0xD0);
     break;
@@ -62,6 +67,42 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
     out.SetBool(CmpCondition(op, uns));
     break;
   }
+}
+
+bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
+                    const void *symbol,int32_t disp,bool used)
+{
+  const auto op=ICCompoundOp(code);
+  uint8_t result=0;
+  if (op==IC_MUL) {
+    // ICMulEqu multiplies the incoming RAX by the value loaded in RBX.
+    if (!out.RipMemory(CMemOp::Load,type,symbol,disp,3))
+      return false;
+    out.Bytes(0x48,0xF7,IsUnsigned(type)?0xE3:0xEB); // MUL/IMUL RBX
+  } else if (code<=IC_MOD_EQU) {
+    out.LocalMove(1,0); // MOV RCX,RAX
+    if (!out.RipMemory(CMemOp::Load,type,symbol,disp))
+      return false;
+    if (op==IC_DIV || op==IC_MOD) {
+      IntDiv(out,IsUnsigned(type));
+      // ICDivEqu stores the remainder from RDX, leaving the quotient in RAX.
+      result=op==IC_MOD?2:0;
+    } else
+      IntBinary(out,op,IsUnsigned(type));
+  } else {
+    // ICAddSubEctEqu can update an unused qword in place.
+    if (!used && TypeSize(type)==8)
+      return out.RipMemory(CMemOp::Update,type,symbol,disp,op);
+    result=1;
+    if (!out.RipMemory(CMemOp::Load,type,symbol,disp,result))
+      return false;
+    out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,0},result));
+  }
+  if (!out.RipMemory(CMemOp::Store,type,symbol,disp,result))
+    return false;
+  if (used && result)
+    out.LocalMove(0,result);
+  return !out.failed;
 }
 
 bool ICLockedUpdate(CCodeOut &out, CICode op, CRawType type, bool postfix)
