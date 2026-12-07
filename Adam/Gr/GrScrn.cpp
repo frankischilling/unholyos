@@ -82,6 +82,11 @@ static uint8_t TextAttr(uint32_t ch, bool blink)
   return attr;
 }
 
+static bool GrTextBlink()
+{
+  return (__atomic_load_n(&cnts.jiffies,__ATOMIC_RELAXED)*5/JIFFY_FREQ)&1;
+}
+
 struct CTextView
 {
   int64_t cols, rows, src_x, src_y, dst_x, dst_y;
@@ -430,13 +435,11 @@ static void GrUpdateTasks()
 
 void GrUpdateScrn()
 {
-  const bool blink =
-      (__atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED) * 5 / JIFFY_FREQ) & 1;
   const bool graphics = SYS_RUN_LEVEL & RLF_VGA;
   if (graphics) {
     auto view = GrTextView();
-    GrUpdateTextBG(view, blink);
-    GrUpdateTextFG(view, blink);
+    GrUpdateTextBG(view,GrTextBlink());
+    GrUpdateTextFG(view,GrTextBlink());
   }
   GrUpdateTasks();
   if (graphics)
@@ -453,8 +456,8 @@ void GrUpdateScrn()
     }
   }
 
-  if (!graphics) {
-    GrUpdateTextModeText(blink);
+  if (!(SYS_RUN_LEVEL & RLF_VGA)) {
+    GrUpdateTextModeText(GrTextBlink());
     return;
   }
   DCBlotColor4(gr.dc1->body, gr.dc2->body, gr.dc_cache->body,

@@ -1637,6 +1637,11 @@ arguments. A callback exception drops the current frame and releases
 the alias. The compiler attaches the HolyC signatures to the callback
 slots. Terry A. Davis's unchanged `Demo/Graphics/Grid.HC` saves and
 replaces the cursor callback through its original typed declaration.
+The presenter reads the VGA run-level flag again after this callback,
+as in `Adam/Gr/GrScrn.HC::GrUpdateScrn`. A hook can switch the output to
+text mode for the current frame. The text-mode presenter samples blink
+at presentation time, and the graphics background and foreground each
+sample it when their layer is drawn.
 
 `Adam/Win.cpp` translates `DrawWinGrid`, `WinGrid`, and `CtrlAltG`
 from `Adam/Win.HC`. `WinFinalUpdate` draws the grid and coordinates
