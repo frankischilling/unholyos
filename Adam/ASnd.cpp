@@ -113,10 +113,12 @@ extern "C" uint64_t FullTriCpp(uint64_t t,uint64_t period)
 CMusicGlbls music{nullptr, nullptr, 4, F64(1.0), {0, 2, 3, 5, 7, 8, 10},
                   false, 4, 4, F64(2.5), F64(0.9), 0, 0, 0, 0};
 
+extern "C" uint64_t MusicTimeSeconds(int64_t jiffies,uint64_t correction,
+                                    uint64_t rate);
+
 extern "C" uint64_t tMCpp()
 {
-  return F64DivBits(F64AddBits(F64FromI64(cnts.jiffies), music.tM_correction),
-                    F64FromI64(JIFFY_FREQ));
+  return MusicTimeSeconds(cnts.jiffies,music.tM_correction,F64(JIFFY_FREQ));
 }
 
 static uint64_t MusicClockLock()

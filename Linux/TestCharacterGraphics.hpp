@@ -52,6 +52,7 @@ constexpr std::string_view music_precision_output =
     "MP play 7 4000000000000000 2\n"
     "MP beat 3E50000001000000\n"
     "MP clock F\n"
+    "MP time 3FEFFFFFFFFFFFFF 3FF8000000000001 4010624DD2F1A9FD\n"
     "MP DONE\n";
 
 constexpr std::string_view math_helpers_output =

@@ -81,6 +81,32 @@ U0 MPClockLock()
   "MP clock %X\n",mask;
 }
 
+U0 MPMusicTime()
+{
+  F64 (*time_fn)();
+  F64 a,b,c,old_correction=music.tM_correction;
+  I64 old_jiffies;
+  time_fn=&tM;
+  if (HashFind("__unholyos_sysv.MSize",Fs->hash_table,HTT_EXPORT_SYS_SYM))
+    time_fn=MPKernelEntry("tM");
+  PUSHFD
+  CLI
+  old_jiffies=cnts.jiffies;
+  cnts.jiffies=1000;
+  music.tM_correction(I64)=0xBD30000000000000;
+  a=(*time_fn)();
+  cnts.jiffies=1500;
+  music.tM_correction(I64)=0x3D40000000000000;
+  b=(*time_fn)();
+  cnts.jiffies=4096;
+  music.tM_correction(I64)=0x3D78000000000000;
+  c=(*time_fn)();
+  cnts.jiffies=old_jiffies;
+  music.tM_correction=old_correction;
+  POPFD
+  "MP time %X %X %X\n",a(I64),b(I64),c(I64);
+}
+
 U0 MusicPrecision()
 {
   F64 a=0.25,b=0.9,c=2.5,tiny;
@@ -112,6 +138,7 @@ U0 MusicPrecision()
   MPBeatPrecision;
   Refresh(1,TRUE);
   MPClockLock;
+  MPMusicTime;
   music.tM_correction=old_correction;
   music.mute(U8)=old_mute;
   (*mp_reset)();
