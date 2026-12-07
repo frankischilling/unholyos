@@ -309,6 +309,58 @@ static void CheckSpriteFrames(const Bytes &bytes, size_t frame_size,
   }
 }
 
+static void TapGuestKey(CMonitor &vm, const std::string &name,
+                        std::chrono::milliseconds hold,
+                        std::chrono::milliseconds interval)
+{
+  vm.Hmp("sendkey " + name + " " + std::to_string(hold.count()));
+  std::this_thread::sleep_for(interval);
+}
+
+static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
+{
+  const auto hold = quick ? 4ms : 35ms;
+  const auto interval = quick ? 12ms : 65ms;
+  auto tap = [&](std::string name) { TapGuestKey(vm, name, hold, interval); };
+  for (char ch : text) {
+    if (ch >= 'A' && ch <= 'Z')
+      tap("shift-" + std::string(1, char(ch + 'a' - 'A')));
+    else {
+      switch (ch) {
+      case '(': tap("shift-9"); break;
+      case ')': tap("shift-0"); break;
+      case ':': tap("shift-semicolon"); break;
+      case ';': tap("semicolon"); break;
+      case '?': tap("shift-slash"); break;
+      case '"': tap("shift-apostrophe"); break;
+      case '\'': tap("apostrophe"); break;
+      case '\\': tap("backslash"); break;
+      case '|': tap("shift-backslash"); break;
+      case '%': tap("shift-5"); break;
+      case '!': tap("shift-1"); break;
+      case '<': tap("shift-comma"); break;
+      case '>': tap("shift-dot"); break;
+      case '[': tap("bracket_left"); break;
+      case ']': tap("bracket_right"); break;
+      case '{': tap("shift-bracket_left"); break;
+      case '}': tap("shift-bracket_right"); break;
+      case '/': tap("slash"); break;
+      case '.': tap("dot"); break;
+      case ',': tap("comma"); break;
+      case '=': tap("equal"); break;
+      case '+': tap("shift-equal"); break;
+      case '*': tap("shift-8"); break;
+      case '&': tap("shift-7"); break;
+      case ' ': tap("spc"); break;
+      case '-': tap("minus"); break;
+      case '_': tap("shift-minus"); break;
+      case '~': tap("shift-grave_accent"); break;
+      default: tap(std::string(1, ch)); break;
+      }
+    }
+  }
+}
+
 // Uses the same QMP input and physical-memory readers as the boot tests.
 struct CCharacterGraphicsTest
 {
@@ -350,52 +402,12 @@ struct CCharacterGraphicsTest
   void key(std::string name, std::chrono::milliseconds hold = 35ms,
            std::chrono::milliseconds interval = 65ms)
   {
-    vm.Hmp("sendkey " + name + " " + std::to_string(hold.count()));
-    std::this_thread::sleep_for(interval);
+    TapGuestKey(vm, name, hold, interval);
   }
 
   void type(std::string_view text, bool command = false)
   {
-    const bool quick = command && !reference;
-    const auto hold = quick ? 4ms : 35ms;
-    const auto interval = quick ? 12ms : 65ms;
-    auto tap = [&](std::string name) { key(std::move(name), hold, interval); };
-    for (char ch : text) {
-      if (ch >= 'A' && ch <= 'Z')
-        tap("shift-" + std::string(1, char(ch + 'a' - 'A')));
-      else {
-        switch (ch) {
-        case '(': tap("shift-9"); break;
-        case ')': tap("shift-0"); break;
-        case ':': tap("shift-semicolon"); break;
-        case ';': tap("semicolon"); break;
-        case '"': tap("shift-apostrophe"); break;
-        case '\'': tap("apostrophe"); break;
-        case '\\': tap("backslash"); break;
-        case '|': tap("shift-backslash"); break;
-        case '%': tap("shift-5"); break;
-        case '!': tap("shift-1"); break;
-        case '<': tap("shift-comma"); break;
-        case '>': tap("shift-dot"); break;
-        case '[': tap("bracket_left"); break;
-        case ']': tap("bracket_right"); break;
-        case '{': tap("shift-bracket_left"); break;
-        case '}': tap("shift-bracket_right"); break;
-        case '/': tap("slash"); break;
-        case '.': tap("dot"); break;
-        case ',': tap("comma"); break;
-        case '=': tap("equal"); break;
-        case '+': tap("shift-equal"); break;
-        case '*': tap("shift-8"); break;
-        case '&': tap("shift-7"); break;
-        case ' ': tap("spc"); break;
-        case '-': tap("minus"); break;
-        case '_': tap("shift-minus"); break;
-        case '~': tap("shift-grave_accent"); break;
-        default: tap(std::string(1, ch)); break;
-        }
-      }
-    }
+    TypeGuestText(vm, text, command && !reference);
   }
 
   void cmd(std::string_view text)

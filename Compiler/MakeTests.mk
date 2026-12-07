@@ -11,18 +11,19 @@ test-bit-field: $(BIT_FIELD_TEST_ISO) $(BOOT_TEST)
 
 test: test-bit-field
 
-test-function-records: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --function-records "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-	$(BOOT_TEST) --function-records-layout "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-	$(BOOT_TEST) --array-cast "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-	$(BOOT_TEST) --mixed-chain "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-	$(BOOT_TEST) --lex-expression "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-	$(BOOT_TEST) --lex-save-points "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-	$(BOOT_TEST) --source-directives "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
-	$(BOOT_TEST) --fixed-array-init "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
+FUNCTION_RECORDS_TESTS := test-function-records-layout test-array-cast test-mixed-chain \
+	test-lex-expression test-lex-save-points test-source-directives test-fixed-array-init
+.PHONY: test-function-records-source $(FUNCTION_RECORDS_TESTS)
+test-function-records: test-function-records-source $(FUNCTION_RECORDS_TESTS)
+
+test-function-records-source: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --function-records "$(QEMU)" $<
+
+$(FUNCTION_RECORDS_TESTS): test-%: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --$* "$(QEMU)" $<
 
 .PHONY: test-top-statements
 test-top-statements: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --top-statements "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
 
-test: test-function-records test-top-statements
+test: test-function-records-source $(FUNCTION_RECORDS_TESTS) test-top-statements

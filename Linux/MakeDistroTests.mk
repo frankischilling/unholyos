@@ -46,12 +46,14 @@ test-task-report: $(ISO) $(BOOT_TEST)
 
 test: test-task-report
 
-.PHONY: test-pole-zeros
-test-pole-zeros: $(ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --pole-zeros "$(QEMU)" $(ISO) $(BUILD)/pole-zeros-1 1
-	$(BOOT_TEST) --pole-zeros "$(QEMU)" $(ISO) $(BUILD)/pole-zeros-4 4
+POLE_ZEROS_TESTS := test-pole-zeros-1 test-pole-zeros-4
+.PHONY: test-pole-zeros $(POLE_ZEROS_TESTS)
+test-pole-zeros: $(POLE_ZEROS_TESTS)
 
-test: test-pole-zeros
+$(POLE_ZEROS_TESTS): test-pole-zeros-%: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --pole-zeros "$(QEMU)" $(ISO) $(BUILD)/pole-zeros-$* $*
+
+test: $(POLE_ZEROS_TESTS)
 
 .PHONY: test-distro-boot
 test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
@@ -75,9 +77,13 @@ $(RAM_BOOT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(COMPILER_MODULE) $(
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) \
 		--dir Home --file-at WarmKernel.BIN.C $(RAM_BOOT_TEST_KERNEL)
 
-.PHONY: test-boot-ram
-test-boot-ram: $(RAM_BOOT_TEST_ISO) $(HDD_TEST_IMAGE) $(BOOT_TEST)
-	$(BOOT_TEST) --boot-ram-dvd "$(QEMU)" $(RAM_BOOT_TEST_ISO) $(BUILD)/boot-ram-dvd
-	$(BOOT_TEST) --boot-ram-hd "$(QEMU)" $(HDD_TEST_IMAGE) $(BUILD)/boot-ram-hd
+.PHONY: test-boot-ram test-boot-ram-dvd test-boot-ram-hd
+test-boot-ram: test-boot-ram-dvd test-boot-ram-hd
 
-test: test-boot-ram
+test-boot-ram-dvd: $(RAM_BOOT_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --boot-ram-dvd "$(QEMU)" $< $(BUILD)/boot-ram-dvd
+
+test-boot-ram-hd: $(HDD_TEST_IMAGE) $(BOOT_TEST)
+	$(BOOT_TEST) --boot-ram-hd "$(QEMU)" $< $(BUILD)/boot-ram-hd
+
+test: test-boot-ram-dvd test-boot-ram-hd

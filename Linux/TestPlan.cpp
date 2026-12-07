@@ -11,30 +11,38 @@
 
 static unsigned Weight(std::string_view target)
 {
-  // Approximate seconds for the slowest targets in the hosted QEMU suite.
+  // Approximate work on the hosted runners. Leave a lane for the serial
+  // startup and guest-built DVD checks, which occupy one Make job.
   constexpr std::pair<std::string_view,unsigned> weights[]{
-      {"test-boot-startup-512", 150},
-      {"test-terminal-file-menu", 130},
-      {"test-boot-case-512", 120},
-      {"test-stock-once", 115},
-      {"test-mount-whole", 105},
-      {"test-demo-tic-tac-toe", 90},
-      {"test-boot-database-persistent", 80},
-      {"test-compiler-failures", 75},
-      {"test-sprite-drawing", 75},
+      {"test-boot-startup-512", 900},
+      {"test-terminal-file-menu", 135},
+      {"test-boot-case-512", 125},
+      {"test-mount-whole", 100},
+      {"test-boot-graphics", 85},
+      {"test-compiler-failures", 80},
       {"test-boot-storage", 70},
-      {"test-boot-ram", 65},
+      {"test-stock-once", 65},
+      {"test-demo-tic-tac-toe", 65},
+      {"test-boot-database-persistent", 65},
+      {"test-sprite-drawing", 65},
       {"test-dictionary-generator", 65},
-      {"test-sprite-bitmap", 60},
-      {"test-sprite-mesh-editor", 60},
       {"test-doc-find", 60},
       {"test-boot-database", 55},
       {"test-dictionary-recovery", 55},
       {"test-dictionary-install", 50},
       {"test-mount-partition", 50},
-      {"test-boot-graphics", 45},
+      {"test-sprite-bitmap", 50},
+      {"test-sprite-mesh-editor", 50},
+      {"test-sprite-code", 50},
+      {"test-boot-startup-3072", 45},
+      {"test-boot-startup-4608", 45},
       {"test-debugger", 45},
       {"test-user-terminal", 40},
+      {"test-boot-ram-dvd", 35},
+      {"test-boot-ram-hd", 35},
+      {"test-pole-zeros-1", 35},
+      {"test-pole-zeros-4", 30},
+      {"test-god-bible", 27},
   };
   for (const auto &[name,seconds]:weights)
     if (target==name)

@@ -17,7 +17,7 @@ defaults:
 env:
   COMPILER: ${{ inputs.compiler }}
   CCACHE_COMPILERCHECK: content
-  CCACHE_MAXSIZE: 150M
+  CCACHE_MAXSIZE: 300M
 
 jobs:
   test:
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -34,19 +34,26 @@ jobs:
       - uses: ./.github/actions/install-tools
         with:
           packages: ${{ inputs.packages }}
+      - name: Set compiler cache directory and date
+        id: cache-date
+        run: |
+          echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
+          echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - name: Restore compiler cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         id: compiler-cache
         with:
           path: ${{ runner.temp }}/ccache
-          key: ccache-v1-${{ runner.arch }}-${{ inputs.compiler }}-${{ github.sha }}
-          restore-keys: ccache-v1-${{ runner.arch }}-${{ inputs.compiler }}-
+          key: ccache-v2-${{ runner.arch }}-${{ inputs.compiler }}-${{ steps.cache-date.outputs.day }}
+          restore-keys: |
+            ccache-v2-${{ runner.arch }}-${{ inputs.compiler }}-
+            ccache-v1-${{ runner.arch }}-${{ inputs.compiler }}-
       - name: Run assigned tests
         env:
-          CCACHE_DIR: ${{ runner.temp }}/ccache
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ strategy.job-total }}
         run: |
+          qemu-system-x86_64 --version
           ccache --zero-stats
           make build/Linux/TestPlan HOSTCXX="ccache $COMPILER"
           make -qp test CXX="ccache $COMPILER" HOSTCXX="ccache $COMPILER" > "$RUNNER_TEMP/make-db" || test "$?" -eq 1
@@ -56,9 +63,9 @@ jobs:
           make -j4 --output-sync=target CXX="ccache $COMPILER" HOSTCXX="ccache $COMPILER" "${tests[@]}"
       - name: Report compiler cache use
         if: ${{ !cancelled() && steps.compiler-cache.outcome == 'success' }}
-        run: CCACHE_DIR="$RUNNER_TEMP/ccache" ccache --show-stats
+        run: ccache --show-stats
       - name: Save compiler cache
-        if: success() && matrix.shard == 1 && steps.compiler-cache.outputs.cache-hit != 'true'
+        if: success() && github.event_name == 'push' && matrix.shard == 2 && steps.compiler-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ${{ runner.temp }}/ccache

@@ -1691,16 +1691,20 @@ test-cpu-rep: $(CPU_REP_TEST_ISO) $(BOOT_TEST)
 
 test: test-cpu-rep
 
-.PHONY: test-uasm
-test-uasm: $(UASM_TEST_ISO) $(UASM_AOT_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --uasm "$(QEMU)" $(UASM_TEST_ISO)
-	$(BOOT_TEST) --uasm-aot "$(QEMU)" $(UASM_AOT_TEST_ISO)
-	$(BOOT_TEST) --uasm-funrep "$(QEMU)" $(UASM_TEST_ISO)
-	$(BOOT_TEST) --asm-directives "$(QEMU)" $(UASM_TEST_ISO)
-	$(BOOT_TEST) --asm-float "$(QEMU)" $(UASM_TEST_ISO)
-	$(BOOT_TEST) --rip-address "$(QEMU)" $(UASM_TEST_ISO)
+UASM_TESTS := test-uasm-funrep test-asm-directives test-asm-float test-rip-address
+.PHONY: test-uasm test-uasm-jit test-uasm-aot $(UASM_TESTS)
+test-uasm: test-uasm-jit test-uasm-aot $(UASM_TESTS)
 
-test: test-uasm
+test-uasm-jit: $(UASM_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --uasm "$(QEMU)" $<
+
+test-uasm-aot: $(UASM_AOT_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --uasm-aot "$(QEMU)" $<
+
+$(UASM_TESTS): test-%: $(UASM_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --$* "$(QEMU)" $<
+
+test: test-uasm-jit test-uasm-aot $(UASM_TESTS)
 
 .PHONY: test-nested-redsea test-fat32-image test-optical-image
 test-nested-redsea: $(NESTED_REDSEA_TEST_ISO) $(BOOT_TEST)
