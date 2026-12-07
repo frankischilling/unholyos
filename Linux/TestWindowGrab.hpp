@@ -30,9 +30,11 @@ static void VerifyWindowGrab(CCharacterGraphicsTest &test,
   test.cmd("CTask *pane=ac.task;Suspend(pane);");
   test.cmd("DocPut(pane)->flags&=~DOCF_SIZE_MIN;");
   test.cmd("WinHorz(45,72,pane);WinVert(10,34,pane);");
-  test.cmd("Bts(&pane->display_flags,DISPLAYf_SHOW);WinZBufUpdate;0;");
-  test.cmd(R"("GRAB %X %X %X\n",&winmgr.grab_scroll,&Fs->scroll_x,&pane->scroll_x;)");
+  test.cmd("U8 *gp=&winmgr.grab_scroll;");
+  test.cmd("I64 *gx=&Fs->scroll_x,*gq=&pane->scroll_x;");
+  test.cmd(R"("GRAB %X %X %X\n",gp,gx,gq;)");
   const auto [grab, scroll, pane_scroll] = test.addresses("GRAB ", {2, 24, 24});
+  test.cmd("Bts(&pane->display_flags,DISPLAYf_SHOW);WinZBufUpdate;0;");
 
   auto wait_grab = [&](bool open, bool closed, const char *message) {
     test.wait([&](const auto &) {
