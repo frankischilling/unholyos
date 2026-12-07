@@ -1,23 +1,522 @@
 # Rewrite audit
 
-Source reference: TempleOS `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
-This inventory is a path comparison, not an implementation percentage. It
-counts tracked `.HC` and `.HH` files in the reference, then checks for the
-same path or the same basename with a `.cpp`, `.hpp`, `.asm` or `.mk` extension
-in UnholyOS. It includes include-only and project-organization files.
+Compared all tracked files in [pinned TempleOS](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c)
+with [UnholyOS at `8b55ed3`](https://github.com/frankischilling/unholyos/tree/8b55ed32c5bd28a9f4bdededb93fbb9ace19130e).
+The comparison uses case-sensitive paths from `git ls-tree -r --name-only`.
+For `.HC` and `.HH`, an exact path or a same-directory, same-basename
+`.cpp`, `.hpp`, `.asm`, or `.mk` counts as a correspondence. Other files
+require the exact tracked path. See [Booting from DVD](Boot.md) for
+build and runtime evidence.
 
-| Directory | Reference files | Corresponding paths | Missing paths |
+| Reference area | Reference files | Corresponding paths | Missing paths |
 | --- | ---: | ---: | ---: |
-| `Kernel` | 76 | 72 | 4 |
-| `Compiler` | 33 | 33 | 0 |
-| `Adam` | 132 | 111 | 21 |
-| `Apps` | 71 | 11 | 60 |
-| `Demo` | 203 | 36 | 167 |
+| Root files | 10 | 9 | 1 |
+| `0000Boot` | 1 | 0 | 1 |
+| `Kernel` | 78 | 72 | 6 |
+| `Compiler` | 37 | 34 | 3 |
+| `Adam` outside DolDoc | 108 | 94 | 14 |
+| `Adam/DolDoc` | 28 | 27 | 1 |
+| `Apps` | 73 | 36 | 37 |
+| `Demo` | 224 | 77 | 147 |
+| `Doc` | 97 | 30 | 67 |
+| `Misc` | 18 | 15 | 3 |
+| `Downloads` | 5 | 0 | 5 |
+| `Linux` | 7 | 0 | 7 |
+| **Total** | **686** | **394** | **292** |
 
-A corresponding path can contain a partial translation. Counts do not
-establish that a file builds or that an original program runs. Asset,
-documentation and distribution files outside this inventory are also
-part of the full rewrite.
+The missing paths include 188 HolyC source or declaration files,
+73 DolDoc documents, and 31 other files. Each is listed below.
+
+## DolDoc
+
+### Runtime files
+
+All rows refer to `Adam/DolDoc/`. `DocExt.HC` holds the reference forward
+declarations. UnholyOS declares entries such as `DocGoToLineCpp` and
+`DocFormBwdCpp` in [DolDoc.hpp](../Adam/DolDoc/DolDoc.hpp).
+
+| TempleOS file | UnholyOS path |
+| --- | --- |
+| `DocBin.HC` | [DocBin.cpp](../Adam/DolDoc/DocBin.cpp), [DocBin.asm](../Adam/DolDoc/DocBin.asm) |
+| `DocChar.HC` | [DocChar.cpp](../Adam/DolDoc/DocChar.cpp) |
+| `DocClipBoard.HC` | [DocClipBoard.cpp](../Adam/DolDoc/DocClipBoard.cpp) |
+| `DocCodeTools.HC` | [DocCodeTools.cpp](../Adam/DolDoc/DocCodeTools.cpp), [DocCodeTools.asm](../Adam/DolDoc/DocCodeTools.asm) |
+| `DocDblBuf.HC` | [DocDblBuf.cpp](../Adam/DolDoc/DocDblBuf.cpp), [DocDblBuf.asm](../Adam/DolDoc/DocDblBuf.asm) |
+| `DocEd.HC` | [DocEd.cpp](../Adam/DolDoc/DocEd.cpp), [DocEd.asm](../Adam/DolDoc/DocEd.asm) |
+| `DocExt.HC` | Missing |
+| `DocFile.HC` | [DocFile.cpp](../Adam/DolDoc/DocFile.cpp), [DocFile.asm](../Adam/DolDoc/DocFile.asm) |
+| `DocFind.HC` | [DocFind.cpp](../Adam/DolDoc/DocFind.cpp) |
+| `DocForm.HC` | [DocForm.cpp](../Adam/DolDoc/DocForm.cpp) |
+| `DocGet.HC` | [DocGet.cpp](../Adam/DolDoc/DocGet.cpp), [DocGet.asm](../Adam/DolDoc/DocGet.asm) |
+| `DocGr.HC` | [DocGr.cpp](../Adam/DolDoc/DocGr.cpp), [DocGr.hpp](../Adam/DolDoc/DocGr.hpp) |
+| `DocHighlight.HC` | [DocHighlight.cpp](../Adam/DolDoc/DocHighlight.cpp) |
+| `DocInit.HC` | [DocInit.cpp](../Adam/DolDoc/DocInit.cpp) |
+| `DocLink.HC` | [DocLink.cpp](../Adam/DolDoc/DocLink.cpp), [DocLink.asm](../Adam/DolDoc/DocLink.asm) |
+| `DocMacro.HC` | [DocMacro.cpp](../Adam/DolDoc/DocMacro.cpp) |
+| `DocNew.HC` | [DocNew.cpp](../Adam/DolDoc/DocNew.cpp), [DocNew.asm](../Adam/DolDoc/DocNew.asm) |
+| `DocPlain.HC` | [DocPlain.cpp](../Adam/DolDoc/DocPlain.cpp) |
+| `DocPopUp.HC` | [DocPopUp.cpp](../Adam/DolDoc/DocPopUp.cpp), [DocPopUp.asm](../Adam/DolDoc/DocPopUp.asm) |
+| `DocPutKey.HC` | [DocPutKey.cpp](../Adam/DolDoc/DocPutKey.cpp), [DocPutKey.hpp](../Adam/DolDoc/DocPutKey.hpp) |
+| `DocPutS.HC` | [DocPutS.cpp](../Adam/DolDoc/DocPutS.cpp), [DocPutS.asm](../Adam/DolDoc/DocPutS.asm) |
+| `DocRecalc.HC` | [DocRecalc.cpp](../Adam/DolDoc/DocRecalc.cpp), [DocRecalc.asm](../Adam/DolDoc/DocRecalc.asm) |
+| `DocRecalcLib.HC` | [DocRecalcLib.cpp](../Adam/DolDoc/DocRecalcLib.cpp), [DocRecalcLib.asm](../Adam/DolDoc/DocRecalcLib.asm) |
+| `DocRun.HC` | [DocRun.cpp](../Adam/DolDoc/DocRun.cpp) |
+| `DocTerm.HC` | [DocTerm.cpp](../Adam/DolDoc/DocTerm.cpp), [DocTerm.asm](../Adam/DolDoc/DocTerm.asm) |
+| `DocTree.HC` | [DocTree.cpp](../Adam/DolDoc/DocTree.cpp) |
+| `DocWidgetWiz.HC` | [DocWidgetWiz.cpp](../Adam/DolDoc/DocWidgetWiz.cpp), [DocWidgetWiz.hpp](../Adam/DolDoc/DocWidgetWiz.hpp), [DocWidgetWiz.asm](../Adam/DolDoc/DocWidgetWiz.asm) |
+| `MakeDoc.HC` | [MakeDoc.cpp](../Adam/DolDoc/MakeDoc.cpp) |
+
+### Documents and menus
+
+Of 113 reference `.DD` files, 40 have the original path and
+38 have identical Git blobs. [Doc/Boot.DD](../Doc/Boot.DD) and
+[PersonalMenu.DD](../PersonalMenu.DD) differ. Terry A. Davis's
+[Doc/EdPullDown.DD](../Doc/EdPullDown.DD) is one of the identical files.
+
+<details>
+<summary>DolDoc documents with tracked paths (40)</summary>
+
+```text
+Adam/God/HSNotes.DD
+Adam/God/Vocab.DD
+Apps/Budget/Accts.DD
+Apps/Psalmody/Help.DD
+Compiler/OpCodes.DD
+Demo/DolDoc/DemoDoc.DD
+Demo/RevFileDemo/DemoPoemBwd.DD
+Doc/AboutTempleOS.DD
+Doc/Boot.DD
+Doc/CmdLineOverview.DD
+Doc/Credits.DD
+Doc/Customize.DD
+Doc/DemoIndex.DD
+Doc/EdPullDown.DD
+Doc/FileMgr.DD
+Doc/FileMgrPullDown.DD
+Doc/FileUtils.DD
+Doc/GRFiles.DD
+Doc/HeapDbg.DD
+Doc/HelpIndex.DD
+Doc/HelpSystem.DD
+Doc/ODE.DD
+Doc/Profiler.DD
+Doc/Resource.DD
+Doc/Sprite.DD
+Doc/SpriteBitMap.DD
+Doc/SpriteEd.DD
+Doc/SpriteEdText.DD
+Doc/SpriteMain.DD
+Doc/SpriteSideBar.DD
+Doc/StandBy.DD
+Doc/Start.DD
+Doc/TextBase.DD
+Doc/Tips.DD
+Doc/Transform.DD
+Doc/Welcome.DD
+Doc/Widget.DD
+Misc/PCIDevices.DD
+PersonalMenu.DD
+PersonalNotes.DD
+```
+
+</details>
+
+<details>
+<summary>Missing DolDoc documents (73)</summary>
+
+```text
+Demo/AcctExample/PersonalMenu.DD
+Demo/AcctExample/PersonalNotes.DD
+Demo/AcctExample/TOS/TOSPolicies.DD
+Demo/Games/Stadium/StadiumBG.DD
+Demo/InFile/InEd.DD
+Demo/Lectures/64BitAsmQuiz.DD
+Demo/ToHtmlToTXTDemo/DemoInPage.DD
+Doc/Asm.DD
+Doc/AutoComplete.DD
+Doc/Bit.DD
+Doc/BlkChain.DD
+Doc/CharOverview.DD
+Doc/Charter.DD
+Doc/ChgLog.DD
+Doc/CompilerOverview.DD
+Doc/Ctrls.DD
+Doc/CutCorners.DD
+Doc/D3.DD
+Doc/Date.DD
+Doc/DbgFunSeg.DD
+Doc/DbgOverview.DD
+Doc/Define.DD
+Doc/Demands.DD
+Doc/Directives.DD
+Doc/DolDoc.DD
+Doc/DolDocOverview.DD
+Doc/FAQ.DD
+Doc/Features.DD
+Doc/FileLowLevel.DD
+Doc/Frame.DD
+Doc/Glossary.DD
+Doc/God.DD
+Doc/GraphicsOverview.DD
+Doc/GuideLines.DD
+Doc/Hash.DD
+Doc/HelloWorld.DD
+Doc/HolyC.DD
+Doc/InFile.DD
+Doc/Install.DD
+Doc/Job.DD
+Doc/KeyAlloc.DD
+Doc/KeyDev.DD
+Doc/Lex.DD
+Doc/MemOverview.DD
+Doc/Menus.DD
+Doc/Mouse.DD
+Doc/Msgs.DD
+Doc/MultiCore.DD
+Doc/NewASCII.DD
+Doc/Once.DD
+Doc/Options.DD
+Doc/Pags.DD
+Doc/PreProcessor.DD
+Doc/Print.DD
+Doc/Que.DD
+Doc/Quirks.DD
+Doc/RedSea.DD
+Doc/Reliability.DD
+Doc/Requirements.DD
+Doc/ScopingLinkage.DD
+Doc/Snd.DD
+Doc/StdOutTask.DD
+Doc/StdTempleOSPC.DD
+Doc/Strategy.DD
+Doc/Streams.DD
+Doc/TOSZ.DD
+Doc/TimeCycles.DD
+Doc/TimeDate.DD
+Doc/TimeHPET.DD
+Doc/TimeJiffy.DD
+Doc/Upgrade.DD
+Doc/WhyNotMore.DD
+Doc/Windows.DD
+```
+
+</details>
+
+## Other missing reference paths
+
+The list includes original build inputs, generated artifacts and host
+utilities. The native build generates `0000Boot/0000Kernel.BIN.C`,
+`Compiler/Compiler.BIN`, and the kernel and compiler maps under `build/`.
+The [original-project build](Boot.md#rebuilding-the-original-holyc-kernel-and-compiler)
+takes `Compiler/Compiler.PRJ` and `Kernel/Kernel.PRJ` from the pinned
+reference checkout.
+
+<details>
+<summary>Root files (1)</summary>
+
+```text
+ReadMe.TXT
+```
+
+</details>
+
+<details>
+<summary>0000Boot (1)</summary>
+
+```text
+0000Boot/0000Kernel.BIN.C
+```
+
+</details>
+
+<details>
+<summary>Kernel (6)</summary>
+
+```text
+Kernel/BlkDev/DskCluster.HC
+Kernel/BlkDev/FileSysISO.HC
+Kernel/KEnd.HC
+Kernel/Kernel.MAP
+Kernel/Kernel.PRJ
+Kernel/KernelC.HH
+```
+
+</details>
+
+<details>
+<summary>Compiler (3)</summary>
+
+```text
+Compiler/Compiler.BIN
+Compiler/Compiler.MAP
+Compiler/Compiler.PRJ
+```
+
+</details>
+
+<details>
+<summary>Adam (15)</summary>
+
+```text
+Adam/ABlkDev/ChkDsk.HC
+Adam/ABlkDev/MakeABlkDev.HC
+Adam/ABlkDev/PrtDsk.HC
+Adam/AutoComplete/MakeAC.HC
+Adam/Ctrls/MakeCtrls.HC
+Adam/DolDoc/DocExt.HC
+Adam/God/MakeGod.HC
+Adam/Gr/GrMV.HC
+Adam/Gr/MakeGr.HC
+Adam/Opt/Boot/DskISO9660.HC
+Adam/Opt/Boot/MakeBoot.HC
+Adam/Opt/Utils/MakeUtils.HC
+Adam/Opt/Utils/TOS.HC
+Adam/Snd/SndEffects.HC
+Adam/Snd/SndMusic.HC
+```
+
+</details>
+
+<details>
+<summary>Apps (37)</summary>
+
+```text
+Apps/KeepAway/KeepAway.HC
+Apps/KeepAway/Load.HC
+Apps/KeepAway/Run.HC
+Apps/Span/Install.HC
+Apps/Span/Load.HC
+Apps/Span/Run.HC
+Apps/Span/Span.HH
+Apps/Span/SpanBridge.HC
+Apps/Span/SpanDerive.HC
+Apps/Span/SpanMain.HC
+Apps/Span/SpanNew.HC
+Apps/Strut/Load.HC
+Apps/Strut/Run.HC
+Apps/Strut/Strut.HC
+Apps/Titanium/Load.HC
+Apps/Titanium/Run.HC
+Apps/Titanium/Titanium.HC
+Apps/ToTheFront/AIs/Human.HC
+Apps/ToTheFront/AIs/SimpleAI.HC
+Apps/ToTheFront/Install.HC
+Apps/ToTheFront/Load.HC
+Apps/ToTheFront/Run.HC
+Apps/ToTheFront/TTFDraw.HC
+Apps/ToTheFront/TTFFire.HC
+Apps/ToTheFront/TTFGlbls.HC
+Apps/ToTheFront/TTFInit.HC
+Apps/ToTheFront/TTFLib.HC
+Apps/ToTheFront/TTFMove.HC
+Apps/ToTheFront/TTFVis.HC
+Apps/ToTheFront/ToTheFront.HC
+Apps/Vocabulary/Load.HC
+Apps/Vocabulary/Run.HC
+Apps/Vocabulary/VocabQuiz.HC
+Apps/X-Caliber/Load.HC
+Apps/X-Caliber/Run.HC
+Apps/X-Caliber/X-Caliber.HC
+Apps/X-Caliber/XCCtrls.HC
+```
+
+</details>
+
+<details>
+<summary>Demo (140)</summary>
+
+```text
+Demo/AcctExample/HomeKeyPlugIns.HC
+Demo/AcctExample/HomeLocalize.HC
+Demo/AcctExample/HomeSys.HC
+Demo/AcctExample/HomeWrappers.HC
+Demo/AcctExample/LightTable.HC
+Demo/AcctExample/MakeHome.HC
+Demo/AcctExample/Once.HC
+Demo/AcctExample/Registry.HC
+Demo/AcctExample/TOS/MakeTOS.HC
+Demo/AcctExample/TOS/TOSBlog.HC
+Demo/AcctExample/TOS/TOSCfg.HC
+Demo/AcctExample/TOS/TOSDistro.HC
+Demo/AcctExample/TOS/TOSExt.HC
+Demo/AcctExample/TOS/TOSHolySpirit.HC
+Demo/AcctExample/TOS/TOSIns.HC
+Demo/AcctExample/TOS/TOSMisc.HC
+Demo/AcctExample/TOS/TOSNIST.HC
+Demo/AcctExample/TOS/TOSTheme.HC
+Demo/AcctExample/TOS/TOSToHtml.HC
+Demo/Asm/AsmAndC1.HC
+Demo/Asm/AsmAndC2.HC
+Demo/Asm/AsmAndC3.HC
+Demo/Asm/AsmHelloWorld.HC
+Demo/Asm/BuzzFizz.HC
+Demo/Asm/DivByHand.HC
+Demo/Asm/MulByHand.HC
+Demo/Asm/PutDec.HC
+Demo/Carry.HC
+Demo/DateTime.HC
+Demo/DbgDemo.HC
+Demo/Define.HC
+Demo/DolDoc/Data.HC
+Demo/DolDoc/DefineStr.HC
+Demo/DolDoc/FileRead.HC
+Demo/DolDoc/MenuSprite.HC
+Demo/DolDoc/NumBible.HC
+Demo/DolDoc/TextDemo.HC
+Demo/DolDoc/TreeDemo.HC
+Demo/DolDoc/UnusedDefine.HC
+Demo/Dsk/DskRaw.HC
+Demo/Dsk/FPrintF.HC
+Demo/Exceptions.HC
+Demo/Games/BattleLines.HC
+Demo/Games/BigGuns.HC
+Demo/Games/BlackDiamond.HC
+Demo/Games/BomberGolf.HC
+Demo/Games/CastleFrankenstein.HC
+Demo/Games/CircleTrace.HC
+Demo/Games/Collision.HC
+Demo/Games/DunGen.HC
+Demo/Games/ElephantWalk.HC
+Demo/Games/FlapBat.HC
+Demo/Games/FlatTops.HC
+Demo/Games/Halogen.HC
+Demo/Games/RawHide.HC
+Demo/Games/Rocket.HC
+Demo/Games/RocketScience.HC
+Demo/Games/Squirt.HC
+Demo/Games/Stadium/Stadium.HC
+Demo/Games/Stadium/StadiumBG.GR
+Demo/Games/Stadium/StadiumGen.HC
+Demo/Games/Talons.HC
+Demo/Games/TheDead.HC
+Demo/Games/TreeCheckers.HC
+Demo/Games/Varoom.HC
+Demo/Games/Wenceslas.HC
+Demo/Games/Whap.HC
+Demo/Games/Zing.HC
+Demo/Games/ZoneOut.HC
+Demo/GlblVars.HC
+Demo/Graphics/Balloon.HC
+Demo/Graphics/Collision.HC
+Demo/Graphics/EdSprite.HC
+Demo/Graphics/Elephant.HC
+Demo/Graphics/Hanoi.HC
+Demo/Graphics/Lattice.HC
+Demo/Graphics/Life.HC
+Demo/Graphics/MathAudioDemo.HC
+Demo/Graphics/MouseDemo.HC
+Demo/Graphics/PredatorPrey.HC
+Demo/Graphics/SunMoon.HC
+Demo/InFile/InDir.IN
+Demo/InFile/InEd.IN
+Demo/InFile/InPopUp.HC
+Demo/InFile/InPopUpWait.IN
+Demo/InFile/InProfile.IN
+Demo/InFile/InSetIP.HC
+Demo/KeyBitMap.HC
+Demo/Lectures/AndNotMod.HC
+Demo/Lectures/FixedPoint.HC
+Demo/Lectures/FixedPointAdvanced.HC
+Demo/Lectures/InterruptDemo.HC
+Demo/Lectures/MiniCompiler.HC
+Demo/Lectures/NegDisp.HC
+Demo/Lectures/Optimization.HC
+Demo/Lectures/PCIInterrupts.HC
+Demo/MagicPairs.HC
+Demo/MemDemo.HC
+Demo/MsgLoop.HC
+Demo/MultiCore/LoadTest.HC
+Demo/MultiCore/MPAdd.HC
+Demo/MultiCore/MPPrint.HC
+Demo/MultiCore/MPRadix.HC
+Demo/MultiCore/Palindrome.HC
+Demo/MultiCore/Primes.HC
+Demo/NullCase.HC
+Demo/ParenWarn.HC
+Demo/PhoneNumWords.HC
+Demo/Print.HC
+Demo/RandDemo.HC
+Demo/ScrnCodes.HC
+Demo/Snd/ASCIIOrgan.HC
+Demo/Snd/MorseCode.HC
+Demo/Snd/WaterFowl.HC
+Demo/SortFileDemo/F64FileGen.HC
+Demo/SortFileDemo/F64FileSort.HC
+Demo/Spy.HC
+Demo/SubIntAccess.HC
+Demo/SubSwitch.HC
+Demo/SuggestSpelling.HC
+Demo/Templates/Game1.HC
+Demo/Templates/InEdUtil.IN
+Demo/Templates/Lex1.HC
+Demo/Templates/MultiCore1.HC
+Demo/Templates/Registry1.HC
+Demo/Templates/Util1.HC
+Demo/Templates/Util2.HC
+Demo/TimeIns.HC
+Demo/ToHtmlToTXTDemo/HtmlGen.HC
+Demo/ToHtmlToTXTDemo/TXTGen.HC
+Demo/ToHtmlToTXTDemo/ToHtml.HC
+Demo/WebLogDemo/WebLogRep.HC
+Demo/WebLogDemo/WebLogScramble.HC
+Demo/WebLogDemo/access_150211.LOG
+Demo/WebLogDemo/access_150212.LOG
+Demo/WebLogDemo/access_150213.LOG
+Demo/WebLogDemo/access_170605.log
+Demo/WebLogDemo/access_170606.log
+Demo/WebLogDemo/access_170622.log
+Demo/WordSearch.HC
+```
+
+</details>
+
+<details>
+<summary>Doc (1)</summary>
+
+```text
+Doc/Comm.HC
+```
+
+</details>
+
+<details>
+<summary>Misc (3)</summary>
+
+```text
+Misc/DoDistro.HC
+Misc/OSInstall.HC
+Misc/OSTestSuite.HC
+```
+
+</details>
+
+<details>
+<summary>Downloads (5)</summary>
+
+```text
+Downloads/Linux/TOSZ
+Downloads/Linux/TOSZ.CPP
+Downloads/Linux/gw
+Downloads/Linux/make_tosz
+Downloads/ReadMe.TXT
+```
+
+</details>
+
+<details>
+<summary>Linux (7)</summary>
+
+```text
+Linux/GodPassage
+Linux/GodWords
+Linux/GodWords100
+Linux/TOSZ
+Linux/TOSZ.CPP
+Linux/gw
+Linux/make_tosz
+```
+
+</details>
 
 ## Remaining kernel work
 
