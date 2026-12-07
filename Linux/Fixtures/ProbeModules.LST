@@ -30,6 +30,7 @@ CompoundCallProbe
 ArgumentPushProbe
 ArgumentValueProbe
 GlobalOperandProbe
+StackOperandProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

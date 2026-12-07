@@ -4457,6 +4457,12 @@ or array offset when it lays out the module. `GlobalOperandProbe.HC`
 also checks the address-taking case. JIT pushes the constant address
 and AOT uses RAX when it forms the relocated address.
 
+`OptPass789A.HC` uses the same `ICPush` operand forms for the
+`Push` and `SetRFlags` intrinsics. `SetRFlags` follows the push
+with POPFQ. `Push` places the new word above any live expression
+spills that share the native stack. `StackOperandProbe.HC` checks
+the stack values, flags, and RAX in source and compiled modules.
+
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,
 unary instructions and min/max selection; `BackFA.cpp` and `BackFB.cpp`
