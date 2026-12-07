@@ -1216,6 +1216,11 @@ continues to read the hardware stack pointer. As in
 `BackA.HC::ICAddSubEctImm`, adding or subtracting an immediate unit
 step in place uses INC or DEC, preserving the carry flag.
 
+For plain `GetRAX` assignments to fixed stack slots, `OptPass4.HC`
+uses an RBP-relative operand. `BackC.HC::ICAssign` writes only the
+destination width and reloads the stored value if the expression uses
+it. A discarded integer assignment keeps the full incoming RAX.
+
 ## Graphics transforms and refresh
 
 Adam loads the original `Adam/Gr/GrMath.HC` after `GrInitB.HC`. HolyC
