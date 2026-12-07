@@ -392,9 +392,18 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
       node.locked || code[node.right].code!=IC_GET_RAX)
     return false;
   const auto &target=code[node.left];
-  if (target.local_reg || !TypeSize(target.type) || node.type!=target.type ||
+  if (!TypeSize(target.type) || node.type!=target.type ||
       (!plain && !IsInt(target.type)))
     return false;
+
+  if (target.local_reg) {
+    CCodeOut::CSourceLine line(out,node.line_num);
+    if (plain)
+      out.LocalStore(target.local_reg);
+    else if (!ICRaxCompound(out,node.code,target.type,nullptr,0,used,target.local_reg))
+      out.failed=true;
+    return true;
+  }
 
   // OptPass4.HC folds a fixed destination into a RIP-relative operand.
   // BackC.HC::ICAssign can then store the incoming RAX directly.
@@ -417,6 +426,50 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
       out.failed=true;
   } else if (!ICRaxCompound(out,node.code,target.type,symbol,address.disp,used))
     out.failed=true;
+  return true;
+}
+
+static bool EmitLocalAddSubConst(CCodeOut &out,const CIntermediateCode *code,
+                                 const CIntermediateCode &node,bool used,
+                                 unsigned depth,unsigned stack_slots)
+{
+  if (node.code!=IC_ASSIGN || node.locked)
+    return false;
+  const auto &target=code[node.left],&rhs=code[node.right];
+  if (!target.local_reg || node.type!=target.type ||
+      (target.type!=RT_I32 && target.type!=RT_U32) || !IsInt(rhs.type))
+    return false;
+
+  uint64_t amount;
+  if (rhs.code==IC_ADD_CONST || rhs.code==IC_SUB_CONST)
+    amount=rhs.data;
+  else if ((rhs.code==IC_ADD || rhs.code==IC_SUB) &&
+           code[rhs.right].code==IC_IMM_I64)
+    amount=code[rhs.right].data;
+  else
+    return false;
+  const auto delta=rhs.code==IC_SUB || rhs.code==IC_SUB_CONST?0-amount:amount;
+  if (delta==uint64_t(int64_t(int32_t(delta))))
+    return false;
+
+  // ICAddSubEctImm uses a full-width register and the low immediate
+  // dword when the assignment supplies a 32-bit destination type.
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto reg=target.local_reg,src=code[rhs.left].local_reg;
+  if (src) {
+    if (src!=reg)
+      out.LocalMove(reg,src);
+  } else {
+    if (!EmitValue(out,code,rhs.left,depth+1,stack_slots,code[rhs.left].type)) {
+      out.failed=true;
+      return true;
+    }
+    out.LocalStore(reg);
+  }
+  out.Bytes(reg>=8?0x49:0x48,0x81,0xC0|(reg&7));
+  out.Immediate(delta,4);
+  if (used)
+    out.LocalLoad(reg);
   return true;
 }
 
@@ -537,9 +590,9 @@ static bool EmitUnitIncDec(CCodeOut &out,const CIntermediateCode *code,
 
   // ICPreIncDec and ICPostIncDec update the operand and preserve CF.
   if (const auto reg=target.local_reg) {
-    if (read_old) out.LocalLoad(reg,target.type);
+    if (read_old) out.LocalLoad(reg);
     out.Bytes(0x48|(reg>=8?1:0),0xFF,0xC0|(dec?8:0)|(reg&7));
-    if (read_new) out.LocalLoad(reg,target.type);
+    if (read_new) out.LocalLoad(reg);
     return !out.failed;
   }
 
@@ -606,7 +659,7 @@ static bool EmitFloatUpdate(CCodeOut &out,const CIntermediateCode *code,
   }
 
   if (reg) {
-    out.LocalLoad(reg,RT_F64);
+    out.LocalLoad(reg);
     out.Bytes(0x50);
     ICFOpEqu(out,op,4,0);
     out.Bytes(0x58);
@@ -834,7 +887,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op == IC_ASSIGN || ICIsCompoundAssign(op)) {
-    if (EmitRaxAssign(out,code,node,true))
+    if (EmitRaxAssign(out,code,node,true) ||
+        EmitLocalAddSubConst(out,code,node,true,depth,stack_slots))
       return !out.failed;
     const auto &target = code[node.left];
     const auto &rhs=code[node.right];
@@ -879,7 +933,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
           return false;
         out.Bytes(0x50); // Save the RHS while locating the pointer.
         if (pointer.local_reg) {
-          out.LocalLoad(pointer.local_reg,pointer.type);
+          out.LocalLoad(pointer.local_reg);
         } else {
           if (!EmitAddress(out,code,pointer,CMemOp::Lea,depth+1,stack_slots+1))
             return false;
@@ -1008,7 +1062,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       return ICLockedUpdate(out,inc?IC_ADD_EQU:IC_SUB_EQU,target.type,postfix);
     }
     if (target.local_reg) {
-      out.LocalLoad(target.local_reg,target.type);
+      out.LocalLoad(target.local_reg);
       if (postfix)
         out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
       out.AddSub(inc,node.data);
@@ -1047,7 +1101,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op==IC_DEREF && node.local_reg) {
-    out.LocalLoad(node.local_reg,node.type);
+    out.LocalLoad(node.local_reg);
     return true;
   }
   if (op==IC_DEREF && node.address.valid)
@@ -1458,7 +1512,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             return false;
           break;
         }
-        if (EmitRaxAssign(out,code,expression,false)) {
+        if (EmitRaxAssign(out,code,expression,false) ||
+            EmitLocalAddSubConst(out,code,expression,false,1,stack_slots)) {
           if (out.failed)
             return false;
           break;

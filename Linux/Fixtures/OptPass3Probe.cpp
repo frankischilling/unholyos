@@ -101,15 +101,30 @@ void AllocationProbe()
   p.Add(IC_CALL,RT_I64,NO_IC,p.code[a].left);
   p.Add(IC_STR_CONST,RT_I64,p.code[h].left,p.code[d].left);
   p.Run();
-  Check(p.plan.count==4 && p.fun.used_reg_mask==0xF000,"four real registers");
+  Check(p.plan.count==5 && p.fun.used_reg_mask==0x8CC0,"five real registers");
   Check(p.Promoted(arg) && p.Promoted(hot) && arg.reg!=hot.reg,
         "distinct argument and local registers");
-  Check(p.Promoted(ptr) && ptr.reg==14,"pointer register preference");
+  Check(hot.reg==6 && p.Promoted(ptr) && ptr.reg==10,
+        "general registers in reference order");
   Check(p.Promoted(fixed) && fixed.reg==15,"explicit register priority");
-  Check(cold.reg==REG_NONE && !p.Promoted(other),"noreg and pressure fallback");
+  Check(cold.reg==REG_NONE && p.Promoted(other),"noreg and remaining candidate");
   Check(p.code[a].local_reg==arg.reg && p.code[h].local_reg==hot.reg &&
         p.code[d].local_reg==ptr.reg && p.code[f].local_reg==fixed.reg,
         "register operand tags");
+}
+
+void PressureProbe()
+{
+  CProbe p;
+  auto &ptr=p.Member(p.ptr,-8);
+  p.Access(ptr);
+  for (int i=2;i<=7;i++) {
+    auto &word=p.Member(p.i64,-8*i);
+    p.Access(word);
+  }
+  p.Run();
+  Check(p.plan.count==7 && p.fun.used_reg_mask==0x7CC0 && ptr.reg==6,
+        "pressure uses the nonpointer registers first");
 }
 
 void AliasProbe()
@@ -150,9 +165,8 @@ void NarrowArgumentProbe()
   p.Run();
   Check(p.plan.count==1 && p.Promoted(arg) && p.code[i].local_reg==arg.reg,
         "a narrow parameter with a word-sized ABI slot can get a register");
-  Check(p.plan.regs[0].home_offset==16 && !p.plan.shadow_bytes &&
-         p.plan.narrow_args==(1U<<arg.reg),
-        "narrow parameter uses the argument slot and keeps declared-width reads");
+  Check(p.plan.regs[0].home_offset==16 && !p.plan.shadow_bytes,
+        "narrow parameter keeps its word-sized argument slot");
 }
 
 void FrameExposureProbe()
@@ -359,6 +373,7 @@ int main()
 {
   try {
     AllocationProbe();
+    PressureProbe();
     AliasProbe();
     NarrowArgumentProbe();
     FrameExposureProbe();

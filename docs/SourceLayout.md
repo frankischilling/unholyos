@@ -4213,9 +4213,10 @@ hint in `CMemberLst.reg`. Static variables remain in memory.
 
 `OptPass3.cpp` gives explicit RSI, RDI, and R10 through R15 requests
 priority, including parameters used only from inline assembly. It scores
-direct accesses for automatic allocation to R12 through R15. A member
-with one access can qualify, as in `OptPass3.HC`. R12 and R13
-are preferred for nonpointer members. The selected registers appear in
+direct accesses for automatic allocation to RSI, RDI, R10, R11, R14 and
+R15 in that order. A member with one access can qualify, as in
+`OptPass3.HC`. When more than six members qualify, R12 and R13 take
+nonpointer members first. The selected registers appear in
 the member records and `CHashFun.used_reg_mask`, and the dereference
 nodes carry the register operands for the emitter.
 
@@ -4237,8 +4238,9 @@ narrow internal integer types other than `Bool`. The
 epilogue restores the saved registers in reverse order. The call
 alignment calculation includes the extra stack slots.
 
-The allocation is conservative. Promoted parameters keep their
-declared-width reads and their eight-byte ABI slots. Floating-point
+The allocation is conservative. A promoted parameter is loaded at its
+declared width at entry and retains the full register value on later
+reads. Its ABI slot still occupies eight bytes. Floating-point
 values, aggregates, arrays, static storage, `noreg` members and unsupported named registers
 also stay in memory. An escaped frame address disables automatic allocation
 for the function. This can keep the index of a local array in memory where
@@ -4250,8 +4252,8 @@ in RSI, `w1` in R12, and `c` in R13. `OPTf_NO_REG_VAR` and inline assembly
 disable automatic allocation while preserving explicit assignments.
 Try/catch, known context transfers, subroutine control flow, label addresses,
 explicit flag reads, and variadic functions keep the memory lowering.
-Automatic use of RSI, RDI, R10, and R11, reference stack layout, and full
-clobber metadata remain open. The verified paths use named registers and
+Reference stack layout and full clobber metadata remain open.
+The verified paths use named registers and
 typed frame accesses. Arbitrary aliases fabricated from external stack
 addresses need separate verification.
 
@@ -4485,6 +4487,13 @@ uses these sequences for RIP-relative integer destinations with `GetRAX`
 and for compound assignments to fixed RBP-relative integer destinations.
 A discarded remainder assignment leaves the quotient in RAX and
 stores the remainder from RDX. A consumed remainder returns RDX's value.
+Accumulator access permits local register allocation. A discarded
+register shift updates its destination directly through CL and leaves
+RAX intact. Integer arithmetic and assignments keep the full value in
+allocated registers, including narrow locals and parameters.
+When a 32-bit register variable receives an addition or subtraction
+with an oversized immediate, `BackA.HC::ICAddSubEctImm` uses the
+sign-extended low 32 bits as the addend to the full register.
 
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,
