@@ -44,6 +44,7 @@ private:
 };
 
 bool DocInit();
+bool DolDocHelpInit();
 bool DocCleanScanCode(uint8_t sc);
 bool DocCanLock(const CDoc &doc);
 bool DocLock(CDoc &doc);

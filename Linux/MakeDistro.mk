@@ -8,6 +8,22 @@ DISTRO_MEDIA += Adam/DevInfo.HC
 DISTRO_ARGS += --file-at Adam/DevInfo.HC "$(ADAM_STARTUP_ROOT)Adam/DevInfo.HC"
 DISTRO_MEDIA += Demo/OnceDemo.HC
 DISTRO_ARGS += --file-at Demo/OnceDemo.HC Demo/OnceDemo.HC
+REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
+	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
+	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \
+	Features.DD FileLowLevel.DD Frame.DD Glossary.DD God.DD GraphicsOverview.DD GuideLines.DD \
+	Hash.DD HelloWorld.DD HolyC.DD InFile.DD Install.DD Job.DD KeyAlloc.DD \
+	KeyDev.DD Lex.DD MemOverview.DD Menus.DD Mouse.DD Msgs.DD MultiCore.DD \
+	NewASCII.DD Once.DD Options.DD Pags.DD PreProcessor.DD Print.DD Que.DD \
+	Quirks.DD RedSea.DD Reliability.DD Requirements.DD ScopingLinkage.DD Snd.DD StdOutTask.DD \
+	StdTempleOSPC.DD Strategy.DD Streams.DD TOSZ.DD TimeCycles.DD TimeDate.DD TimeHPET.DD \
+	TimeJiffy.DD Upgrade.DD WhyNotMore.DD Windows.DD)
+REFERENCE_DOCS += Demo/AcctExample/PersonalMenu.DD Demo/AcctExample/PersonalNotes.DD \
+	Demo/AcctExample/TOS/TOSPolicies.DD Demo/DolDoc/DemoDoc.DD \
+	Demo/Games/Stadium/StadiumBG.DD Demo/InFile/InEd.DD \
+	Demo/Lectures/64BitAsmQuiz.DD Demo/ToHtmlToTXTDemo/DemoInPage.DD
+DISTRO_MEDIA += $(REFERENCE_DOCS)
+DISTRO_ARGS += $(foreach doc,$(REFERENCE_DOCS),--compress-at $(doc).Z $(doc))
 HEAP_LOG_HC := Adam/Opt/Utils/HeapLog.HC
 MEM_REP_HC := Adam/Opt/Utils/MemRep.HC
 DISTRO_MEDIA += $(HEAP_LOG_HC) $(MEM_REP_HC) Doc/HeapDbg.DD

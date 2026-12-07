@@ -1,3 +1,5 @@
+Doc/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/**/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Start.DD -text
 Doc/Profiler.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Opt/Boot/BootDVD.HC -text whitespace=-blank-at-eol,-blank-at-eof
@@ -387,6 +389,8 @@ Doc/SpriteBitMap.DD -text whitespace=cr-at-eol
 Doc/Resource.DD -text
 PersonalMenu.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 PersonalNotes.DD -text whitespace=cr-at-eol,-blank-at-eof
+Demo/AcctExample/PersonalNotes.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Doc/HolyC.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
 Linux/Fixtures/SpriteMenuProbe.HC text eol=lf
 Linux/Fixtures/SpriteBitMapProbe.HC text eol=lf
 Linux/Fixtures/SpriteMeshEditorProbe.HC text eol=lf

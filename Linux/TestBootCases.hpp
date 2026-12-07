@@ -25,6 +25,7 @@
 #include "TestPoleZeros.hpp"
 #include "TestTaskReport.hpp"
 #include "TestDocList.hpp"
+#include "TestDolDocHelp.hpp"
 #include "TestClickCallBack.hpp"
 #include "TestDocDisplay.hpp"
 
@@ -366,6 +367,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
+      mode == "--doldoc-help" || mode == "--doldoc-help-reference" ||
       mode == "--click-callback" || mode == "--click-callback-reference" ||
       mode == "--doc-display" || mode == "--doc-display-reference" ||
       mode == "--drive-reports" || mode == "--drive-reports-reference" ||
@@ -547,6 +549,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
             "Invalid distribution graphics text layer");
       test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
+    }
+    if (mode.starts_with("--doldoc-help")) {
+      VerifyDolDocHelp(test);
+      vm.Quit();
+      return 0;
     }
     if (mode.starts_with("--stack-grow-demo")) {
       vm.ResetDeadline(90s);
@@ -731,6 +738,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     Check(terminal.find(hard_drive ? "Startup Tmp 1 1 0" : "Startup Tmp 0 1 1") !=
               std::string::npos,
           "Unexpected temporary directory state for the boot drive");
+    if (mode=="--distro-hd-boot")
+      VerifyDolDocHelp(test);
     vm.Quit();
     std::cout << (reference ? "TempleOS" : "UnholyOS") << " distribution "
               << (hard_drive ? "hard drive" : "DVD")

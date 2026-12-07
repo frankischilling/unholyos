@@ -52,6 +52,7 @@ COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compi
 	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
 	Adam/Gr/SpriteMain.cpp Adam/Gr/SpriteBitMap.cpp Adam/Gr/SpriteMesh.cpp Adam/Gr/SpriteSideBar.cpp Adam/ABlkDev/FileMgr.cpp Adam/DolDoc/DocGetStr.cpp Adam/DolDoc/DocPopUpGet.cpp Adam/DolDoc/DocWidgetWiz.cpp Adam/MakeAdam.cpp
 COMPILER_CXX_SRC += Adam/MenuParse.cpp Adam/ADefine.cpp Adam/DolDoc/DocHex.cpp Adam/DolDoc/DocPutSExtras.cpp Adam/DolDoc/DocFileStream.cpp Adam/DolDoc/DocFileLines.cpp Adam/DolDoc/DocDblBufOps.cpp Adam/Opt/Utils/FindWiz.cpp Adam/Gr/GrInitA.cpp Kernel/BlkDev/DskCDDVDImage.cpp MakeHome.cpp HomeLocalize.cpp HomeSys.cpp
+COMPILER_CXX_SRC += Adam/DolDoc/MakeDocHelp.cpp
 COMPILER_CXX_SRC += HomeWrappers.cpp HomeKeyPlugIns.cpp Adam/Opt/Utils/Profiler.cpp Adam/Opt/Boot/BootRAM.cpp
 WINMGR_KERNEL_OBJ := $(BUILD)/Adam/WinMgrKernel.asm.o
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(WINMGR_KERNEL_OBJ)

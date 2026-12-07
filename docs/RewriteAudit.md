@@ -1,7 +1,7 @@
 # Rewrite audit
 
 Compared all tracked files in [pinned TempleOS](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c)
-with [UnholyOS at `8b55ed3`](https://github.com/frankischilling/unholyos/tree/8b55ed32c5bd28a9f4bdededb93fbb9ace19130e).
+with the UnholyOS tree for this revision of the audit.
 The comparison uses case-sensitive paths from `git ls-tree -r --name-only`.
 For `.HC` and `.HH`, an exact path or a same-directory, same-basename
 `.cpp`, `.hpp`, `.asm`, or `.mk` counts as a correspondence. Other files
@@ -17,15 +17,14 @@ build and runtime evidence.
 | `Adam` outside DolDoc | 108 | 94 | 14 |
 | `Adam/DolDoc` | 28 | 27 | 1 |
 | `Apps` | 73 | 36 | 37 |
-| `Demo` | 224 | 77 | 147 |
-| `Doc` | 97 | 30 | 67 |
+| `Demo` | 224 | 84 | 140 |
+| `Doc` | 97 | 96 | 1 |
 | `Misc` | 18 | 15 | 3 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **394** | **292** |
+| **Total** | **686** | **467** | **219** |
 
-The missing paths include 188 HolyC source or declaration files,
-73 DolDoc documents, and 31 other files. Each is listed below.
+The missing paths include 188 HolyC source or declaration files and 31 other files. Each is listed below.
 
 ## DolDoc
 
@@ -64,17 +63,22 @@ declarations. UnholyOS declares entries such as `DocGoToLineCpp` and
 | `DocTerm.HC` | [DocTerm.cpp](../Adam/DolDoc/DocTerm.cpp), [DocTerm.asm](../Adam/DolDoc/DocTerm.asm) |
 | `DocTree.HC` | [DocTree.cpp](../Adam/DolDoc/DocTree.cpp) |
 | `DocWidgetWiz.HC` | [DocWidgetWiz.cpp](../Adam/DolDoc/DocWidgetWiz.cpp), [DocWidgetWiz.hpp](../Adam/DolDoc/DocWidgetWiz.hpp), [DocWidgetWiz.asm](../Adam/DolDoc/DocWidgetWiz.asm) |
-| `MakeDoc.HC` | [MakeDoc.cpp](../Adam/DolDoc/MakeDoc.cpp) |
+| `MakeDoc.HC` | [MakeDoc.cpp](../Adam/DolDoc/MakeDoc.cpp), [MakeDocHelp.cpp](../Adam/DolDoc/MakeDocHelp.cpp) |
 
 ### Documents and menus
 
-Of 113 reference `.DD` files, 40 have the original path and
-38 have identical Git blobs. [Doc/Boot.DD](../Doc/Boot.DD) and
-[PersonalMenu.DD](../PersonalMenu.DD) differ. Terry A. Davis's
+All 113 reference `.DD` files have the original tracked path.
+Of these, 111 have identical Git blobs. [Doc/Boot.DD](../Doc/Boot.DD)
+and [PersonalMenu.DD](../PersonalMenu.DD) differ. Terry A. Davis's
 [Doc/EdPullDown.DD](../Doc/EdPullDown.DD) is one of the identical files.
+The distribution includes the restored documents.
+`Adam/DolDoc/MakeDocHelp.cpp` registers `Doc/DolDoc.DD` as the DolDoc
+help index heading in Adam's namespace, following `MakeDoc.HC`.
+`make test-doldoc-help` opens that index and follows its link to the
+original overview in QEMU.
 
 <details>
-<summary>DolDoc documents with tracked paths (40)</summary>
+<summary>DolDoc documents with tracked paths (113)</summary>
 
 ```text
 Adam/God/HSNotes.DD
@@ -82,65 +86,29 @@ Adam/God/Vocab.DD
 Apps/Budget/Accts.DD
 Apps/Psalmody/Help.DD
 Compiler/OpCodes.DD
-Demo/DolDoc/DemoDoc.DD
-Demo/RevFileDemo/DemoPoemBwd.DD
-Doc/AboutTempleOS.DD
-Doc/Boot.DD
-Doc/CmdLineOverview.DD
-Doc/Credits.DD
-Doc/Customize.DD
-Doc/DemoIndex.DD
-Doc/EdPullDown.DD
-Doc/FileMgr.DD
-Doc/FileMgrPullDown.DD
-Doc/FileUtils.DD
-Doc/GRFiles.DD
-Doc/HeapDbg.DD
-Doc/HelpIndex.DD
-Doc/HelpSystem.DD
-Doc/ODE.DD
-Doc/Profiler.DD
-Doc/Resource.DD
-Doc/Sprite.DD
-Doc/SpriteBitMap.DD
-Doc/SpriteEd.DD
-Doc/SpriteEdText.DD
-Doc/SpriteMain.DD
-Doc/SpriteSideBar.DD
-Doc/StandBy.DD
-Doc/Start.DD
-Doc/TextBase.DD
-Doc/Tips.DD
-Doc/Transform.DD
-Doc/Welcome.DD
-Doc/Widget.DD
-Misc/PCIDevices.DD
-PersonalMenu.DD
-PersonalNotes.DD
-```
-
-</details>
-
-<details>
-<summary>Missing DolDoc documents (73)</summary>
-
-```text
 Demo/AcctExample/PersonalMenu.DD
 Demo/AcctExample/PersonalNotes.DD
 Demo/AcctExample/TOS/TOSPolicies.DD
+Demo/DolDoc/DemoDoc.DD
 Demo/Games/Stadium/StadiumBG.DD
 Demo/InFile/InEd.DD
 Demo/Lectures/64BitAsmQuiz.DD
+Demo/RevFileDemo/DemoPoemBwd.DD
 Demo/ToHtmlToTXTDemo/DemoInPage.DD
+Doc/AboutTempleOS.DD
 Doc/Asm.DD
 Doc/AutoComplete.DD
 Doc/Bit.DD
 Doc/BlkChain.DD
+Doc/Boot.DD
 Doc/CharOverview.DD
 Doc/Charter.DD
 Doc/ChgLog.DD
+Doc/CmdLineOverview.DD
 Doc/CompilerOverview.DD
+Doc/Credits.DD
 Doc/Ctrls.DD
+Doc/Customize.DD
 Doc/CutCorners.DD
 Doc/D3.DD
 Doc/Date.DD
@@ -148,19 +116,28 @@ Doc/DbgFunSeg.DD
 Doc/DbgOverview.DD
 Doc/Define.DD
 Doc/Demands.DD
+Doc/DemoIndex.DD
 Doc/Directives.DD
 Doc/DolDoc.DD
 Doc/DolDocOverview.DD
+Doc/EdPullDown.DD
 Doc/FAQ.DD
 Doc/Features.DD
 Doc/FileLowLevel.DD
+Doc/FileMgr.DD
+Doc/FileMgrPullDown.DD
+Doc/FileUtils.DD
 Doc/Frame.DD
+Doc/GRFiles.DD
 Doc/Glossary.DD
 Doc/God.DD
 Doc/GraphicsOverview.DD
 Doc/GuideLines.DD
 Doc/Hash.DD
+Doc/HeapDbg.DD
 Doc/HelloWorld.DD
+Doc/HelpIndex.DD
+Doc/HelpSystem.DD
 Doc/HolyC.DD
 Doc/InFile.DD
 Doc/Install.DD
@@ -174,35 +151,54 @@ Doc/Mouse.DD
 Doc/Msgs.DD
 Doc/MultiCore.DD
 Doc/NewASCII.DD
+Doc/ODE.DD
 Doc/Once.DD
 Doc/Options.DD
 Doc/Pags.DD
 Doc/PreProcessor.DD
 Doc/Print.DD
+Doc/Profiler.DD
 Doc/Que.DD
 Doc/Quirks.DD
 Doc/RedSea.DD
 Doc/Reliability.DD
 Doc/Requirements.DD
+Doc/Resource.DD
 Doc/ScopingLinkage.DD
 Doc/Snd.DD
+Doc/Sprite.DD
+Doc/SpriteBitMap.DD
+Doc/SpriteEd.DD
+Doc/SpriteEdText.DD
+Doc/SpriteMain.DD
+Doc/SpriteSideBar.DD
+Doc/StandBy.DD
+Doc/Start.DD
 Doc/StdOutTask.DD
 Doc/StdTempleOSPC.DD
 Doc/Strategy.DD
 Doc/Streams.DD
 Doc/TOSZ.DD
+Doc/TextBase.DD
 Doc/TimeCycles.DD
 Doc/TimeDate.DD
 Doc/TimeHPET.DD
 Doc/TimeJiffy.DD
+Doc/Tips.DD
+Doc/Transform.DD
 Doc/Upgrade.DD
+Doc/Welcome.DD
 Doc/WhyNotMore.DD
+Doc/Widget.DD
 Doc/Windows.DD
+Misc/PCIDevices.DD
+PersonalMenu.DD
+PersonalNotes.DD
 ```
 
 </details>
 
-## Other missing reference paths
+## Missing reference paths
 
 The list includes original build inputs, generated artifacts and host
 utilities. The native build generates `0000Boot/0000Kernel.BIN.C`,

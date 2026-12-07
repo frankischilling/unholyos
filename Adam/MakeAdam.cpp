@@ -3,6 +3,7 @@
 #include "../Compiler/CompilerB.hpp"
 #include "../Compiler/RuntimeHeaders.hpp"
 #include "AMathODE.hpp"
+#include "DolDoc/DolDoc.hpp"
 #include "Gr/GrGlbls.hpp"
 #include "Gr/SpriteMesh.hpp"
 
@@ -337,6 +338,8 @@ bool MakeAdam()
   auto *triangles=AdamMeshClipboard<CMeshEdTri>(table,"sys_clip_tri_head","CMeshEdTri");
   if (!vertices || !triangles)
     return fail(sprite_mesh);
+  if (!DolDocHelpInit())
+    return fail("/Adam/DolDoc/MakeDocHelp.cpp");
   if (!LoadDocDefines())
     return fail("/Adam/ADefine.cpp");
   // The graphics bindings replace source entry points with native adapters.
