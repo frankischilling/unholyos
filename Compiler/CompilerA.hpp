@@ -545,6 +545,10 @@ enum CICode : uint8_t
   IC_DATA_ADDR,
   IC_GLBL_ADDR,
   IC_ASM_ADDR,
+  // Native lowering of the reference's rewritten floating operand trees.
+  IC_F64_IDENTITY,
+  IC_F64_SUBR_CONST,
+  IC_F64_MUL_CONST,
 };
 
 constexpr bool ICIsComparison(CICode code)
@@ -630,6 +634,13 @@ struct CIntermediateCode
   bool locked = false;
   bool to_i64_call = false;
 };
+
+inline uint32_t ICF64Value(const CIntermediateCode *code,uint32_t index)
+{
+  while (code[index].code==IC_F64_IDENTITY)
+    index=code[index].left;
+  return index;
+}
 
 constexpr bool ICExplicitProcessorState(const CIntermediateCode &node)
 {

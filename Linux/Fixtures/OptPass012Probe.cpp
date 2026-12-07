@@ -188,9 +188,28 @@ void FloatProbe()
   p.FloatValue(abszero,0.0,"floating absolute clears sign of zero");
   Check(p.code[rounded_sqr].code==IC_SQR && p.code[absnan].code==IC_ABS,
         "floating intrinsics retain rounding and exceptional cases");
+  p.FloatValue(rounded,0x1.0000008p0,"literal addition uses the compiler x87 precision");
   Check(p.code[inexact].code==IC_DIV && p.code[divzero].code==IC_DIV &&
-        p.code[rounded].code==IC_ADD && p.code[fractional].code==IC_TO_I64 &&
+        p.code[fractional].code==IC_TO_I64 &&
         p.code[nan].code==IC_LESS,"rounding and exceptional cases stay executable");
+}
+
+void FloatChainProbe()
+{
+  CProbe p;
+  auto value=p.Add(IC_CALL,RT_F64,NO_IC,0,0,true);
+  auto one=p.Float(1.0);
+  auto shared=p.Add(IC_ADD,RT_F64,value,one,0,true);
+  auto cancel=p.Add(IC_SUB,RT_F64,shared,one,0,true);
+  auto sum=p.Add(IC_ADD,RT_F64,shared,p.Float(2.0),0,true);
+  p.Run();
+  Check(p.code[cancel].code==IC_F64_IDENTITY && p.code[cancel].left==value,
+        "cancellation keeps the original binary64 value");
+  Check(p.code[sum].code==IC_ADD_CONST && p.code[sum].left==value &&
+        p.code[sum].data==std::bit_cast<uint64_t>(3.0),"literal sum uses one operand");
+  Check(p.code[shared].code==IC_ADD && p.code[shared].right==one &&
+        p.code[one].data==std::bit_cast<uint64_t>(1.0),
+        "folding does not modify shared operands");
 }
 
 void ControlProbe()
@@ -271,7 +290,7 @@ void ControlProbe()
         p.code[never].left==one,"never taken branch");
 }
 
-void FloatMultiplyPrecisionProbe()
+void FloatPrecisionProbe()
 {
   uint16_t saved;
   asm volatile("fnstcw %0" : "=m"(saved));
@@ -279,6 +298,8 @@ void FloatMultiplyPrecisionProbe()
     CProbe p;
     auto pi=p.Float(3.14159265358979323846),two=p.Float(2.0);
     auto product=p.Add(IC_MUL,RT_F64,pi,two);
+    auto one=p.Float(1.0);
+    auto sum=p.Add(IC_ADD,RT_F64,one,p.Float(0x1p-25));
     auto large=p.Float(0x1p1023),small=p.Float(0x1p-1022);
     auto overflow=p.Add(IC_MUL,RT_F64,large,two);
     auto underflow=p.Add(IC_MUL,RT_F64,small,p.Float(0.25));
@@ -288,6 +309,8 @@ void FloatMultiplyPrecisionProbe()
     asm volatile("fnclex; fldcw %0" : : "m"(saved));
     const uint64_t expected=precision?0x401921FB54442D18:0x401921FB60000000;
     p.Value(product,expected,"constant floating product uses compile-time precision");
+    p.Value(sum,precision?0x3FF0000008000000:0x3FF0000000000000,
+            "constant floating sum uses compile-time precision");
     Check(p.code[overflow].code==IC_MUL && p.code[underflow].code==IC_MUL,
           "floating products outside the normal range stay executable");
   }
@@ -299,7 +322,8 @@ int main()
   try {
     IntegerProbe();
     FloatProbe();
-    FloatMultiplyPrecisionProbe();
+    FloatPrecisionProbe();
+    FloatChainProbe();
     ControlProbe();
     std::cout<<"OptPass012: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {

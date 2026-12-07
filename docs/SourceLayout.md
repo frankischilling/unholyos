@@ -4168,8 +4168,22 @@ evaluation order and comparison-chain links. As in
 `Compiler/OptPass012.HC::IC_MUL`, the compiler evaluates literal binary64
 products using its x87 control word. Products outside the supported
 normal range and those that could raise an unmasked precision exception
-remain executable. The other arithmetic folds require an exact result
-at single precision.
+remain executable. Binary64 literal addition and subtraction also use the
+compiler task's x87 control word, including the zero sign on cancellation.
+The supported cases use finite normal operands or zero and masked
+overflow, underflow, and precision exceptions. The division and remainder
+folds require an exact result at single precision.
+
+For floating expressions with a binary64 value operand, the second pass
+combines adjacent literals according to `IC_ADD`, `IC_SUB`, and `IC_MUL`
+in `OptPass012.HC`. Removing a positive additive zero preserves the other
+operand's bits. A zero minuend still subtracts. The pass deletes a
+right-hand multiply by one and keeps the multiply when a pair of factors
+combines to one. The emitter retains negative zero as a literal memory
+operand. The backend probe checks tiny values, signed zero, signaling
+NaNs, a call evaluated once, and explicit and implicit conversion. A
+relational branch can consume the remaining right operand from ST0
+after a removed identity, as `BackFB.HC::ICFCmpAndBranch` does.
 
 ## Frame operand allocation
 
@@ -4370,8 +4384,8 @@ Fourteen additional typed internal functions cover sign, absolute value,
 unsigned square and min/max, bit scans, Boolean conversion, uppercase,
 TSC, floating square/absolute value, tangent and arctangent. The parser
 resolves their signatures and inserts needed numeric conversions.
-Exact constant folding leaves rounding-sensitive and exceptional floating
-cases for execution. `CExts.cpp` resolves register-ABI exports, including
+The optimizer folds the supported floating cases described above and
+leaves other rounding-sensitive and exceptional cases for execution. `CExts.cpp` resolves register-ABI exports, including
 `SYS_POW`, whose RDX/RAX calling convention is implemented in
 `Kernel/KMathA.asm`. AOT uses a named import rather than embedding a host
 address; the compiler no longer imports `__unholyos_sysv.F64PowerBits`.
