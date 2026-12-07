@@ -56,5 +56,7 @@ U0 PixelBoundsStart()
 
 U0 PixelBoundsAddresses()
 {
+  MemSet(pixel_bounds_tasks,0,sizeof(pixel_bounds_tasks));
+  pixel_bounds_click_task=NULL;
   "\n  WPB %X %X %X\n",pixel_bounds_tasks,&pixel_bounds_click_task,&sys_focus_task;
 }

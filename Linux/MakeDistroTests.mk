@@ -14,6 +14,12 @@ $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
 
 test: test-digital-logic $(DISTRO_APP_TESTS)
 
+.PHONY: test-window-border-unwind
+test-window-border-unwind: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --window-border-unwind "$(QEMU)" $(TEST_ISO) $(BUILD)/window-border-unwind
+
+test: test-window-border-unwind
+
 .PHONY: test-transform-demo
 test-transform-demo: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --transform-demo "$(QEMU)" $(ISO) $(BUILD)/transform-1 1

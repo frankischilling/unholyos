@@ -857,6 +857,7 @@ extern "C" void WinMgrCatchCpp()
 {
   BeepCpp(62, false);
   win_ctrl.ctrl = nullptr;
+  win_border.task = nullptr;
   if (ms_hard.install_attempts)
     KbdMsHndlr(false,true);
   CurrentTask()->catch_except = true;
