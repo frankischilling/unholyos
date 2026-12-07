@@ -56,6 +56,20 @@ SndScaleRem:
   POP RAX
   RET
 
+; tM adds the correction and divides before storing the result.
+GLOBAL MusicTimeSeconds
+MusicTimeSeconds:
+  PUSH RDI
+  PUSH RSI
+  PUSH RDX
+  FILD QWORD [RSP+16]
+  FADD QWORD [RSP+8]
+  FDIV QWORD [RSP]
+  FSTP QWORD [RSP+16]
+  ADD RSP,16
+  POP RAX
+  RET
+
 ; Beat stores the accumulated value after the subtraction and multiply.
 GLOBAL MusicAdvanceBeat
 MusicAdvanceBeat:

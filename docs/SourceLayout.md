@@ -3650,6 +3650,9 @@ intervals. It keeps the final deadline and fractional correction
 arithmetic at x87 precision through their result stores. The
 precision probe calls the native exports directly on UnholyOS and uses
 the original routines on the stock DVD.
+The `tM` sum of jiffies and correction remains on the x87 stack through
+the division by `JIFFY_FREQ`. The probe compares inputs with corrections
+near half a binary64 step to catch a premature store of the sum.
 The C++ `Play` entry checks both bounds of the note index and treats
 characters below `A` outside the notation modifiers as rests.
 Terry A. Davis's original song stays in `Demo/Snd/OhGreat.HC`.
