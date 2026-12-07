@@ -30,11 +30,11 @@ public:
                                  bool heap_log,bool mem_rep)
   {
     compiler_payload={compiler.payload_begin,compiler.payload_end};
-    native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
-                    {"GR2MV",compiler.gr2mv_export}};
+    native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export}};
     sound_source=ReadSource("Adam/ASnd.HC");
     shortcut_source=ReadSource("Adam/Gr/GrEnd.HC");
     screen_source=ReadSource("Adam/Gr/GrScrn.HC");
+    recording_source=ReadSource("Adam/Gr/ScrnCast.HC");
     boot_symbols=&symbols;
     const auto ode = ReadText("Adam/AMathODE.HC");
     const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
@@ -81,6 +81,8 @@ public:
               "GrScaleZoom","GrZoomInScrn","GrUpdateTextBG","GrUpdateTextFG",
               "DCBlotColor8","GrUpdateTextModeText","GrUpdateVGAGraphics","GrUpdateScrn"},
           "Missing native screen update declarations");
+    Check(movie_limit && recording_functions==std::set<std::string>{"GR2MV","SndShift","AUWrite"},
+          "Missing native recording declarations");
     Check(draw_std_ms &&
               ReadPhysical<1>(vm, graphics + offsetof(CGrGlbls, fp_draw_ms))[0] ==
                   draw_std_ms,
@@ -154,7 +156,7 @@ public:
         "ScrnZoomTablesSize","TaskStkSize","TaskQueSize","BlkDevsSize","DrvsSize",
         "MemRepTask","MemRep"};
     Check(mesh_functions.size() == 44 &&
-              sources.size() == 274 + mesh_functions.size() + (heap_log ? 5 : 0) +
+              sources.size() == 271 + mesh_functions.size() + (heap_log ? 5 : 0) +
                                 (mem_rep ? std::size(mem_rep_functions) : 0),
           "Missing original Adam startup functions");
     for (const auto *name : mem_rep_functions)
@@ -173,7 +175,7 @@ public:
               edit_class && edit_defines.size() == 18 &&
               edit_menu_caller && Contains(edit_init, edit_menu_caller, 1) &&
               main_defines.size() == 5 &&
-              startup_defines.size() == 33 + std::size(adam_doc_defines) + (heap_log ? 2 : 0) +
+              startup_defines.size() == 32 + std::size(adam_doc_defines) + (heap_log ? 2 : 0) +
                                         ode_defines.size() + sprite_defines.size() +
                                         mesh_defines.size() + bitmap_defines.size() +
                                         edit_defines.size() + main_defines.size(),
@@ -218,11 +220,14 @@ private:
   bool sound_class=false;
   const CBootSymbols *boot_symbols=nullptr;
   using CSourceLines=std::vector<std::pair<std::string,std::string>>;
-  CSourceLines sound_source,shortcut_source,screen_source;
+  CSourceLines sound_source,shortcut_source,screen_source,recording_source;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
+  std::set<std::string> recording_functions;
+  bool movie_limit=false;
   static constexpr std::string_view sound_link="FL:::/Adam/ASnd.HC,",
                                     shortcut_link="FL:::/Adam/Gr/GrEnd.HC,",
-                                    screen_link="FL:::/Adam/Gr/GrScrn.HC,";
+                                    screen_link="FL:::/Adam/Gr/GrScrn.HC,",
+                                    recording_link="FL:::/Adam/Gr/ScrnCast.HC,";
   using AsmAlias = std::pair<const char *, const char *>;
   static constexpr AsmAlias text_aliases[]{
       {"TextChar", "_TEXT_CHAR"}, {"TextLenStr", "_TEXT_LEN_STR"},
@@ -287,7 +292,10 @@ private:
   {
     auto prefix=sound_link;
     auto *source=&sound_source;
-    if (link.starts_with(screen_link)) {
+    if (link.starts_with(recording_link)) {
+      prefix=recording_link;
+      source=&recording_source;
+    } else if (link.starts_with(screen_link)) {
       prefix=screen_link;
       source=&screen_source;
     } else if (link.starts_with(shortcut_link)) {
@@ -602,8 +610,6 @@ private:
         {"DrawStdMs", "Gr/GrComposites"}, {"DrawWaitMs", "Gr/GrComposites"},
         {"GRScrnCaptureRead", "Gr/GrComposites"},
         {"GRScrnCaptureWrite", "Gr/GrComposites"},
-        {"GR2MV", "Gr/ScrnCast"}, {"SndShift", "Gr/ScrnCast"},
-        {"AUWrite", "Gr/ScrnCast"},
         {"SpriteElemQuedBaseSize", "Gr/SpriteNew"}, {"SpriteElemSize", "Gr/SpriteNew"},
         {"SpriteSize", "Gr/SpriteNew"}, {"SpriteTypeMask", "Gr/SpriteNew"},
         {"SpriteSelAll", "Gr/SpriteNew"}, {"DC2Sprite", "Gr/SpriteNew"},
@@ -847,14 +853,6 @@ private:
             "Invalid original diamond slope define");
       return;
     }
-    if (name == "MV_FILE_MAX") {
-      Check(uint32_t(def[2]) == HTT_DEFINE_STR && value == "0x007FF000" &&
-                def[10] == UINT64_MAX && !def[9] &&
-                idx == "ScrnCast;Graphics/Device Contexts;Graphics/GR Files" &&
-                link.find("/Adam/Gr/ScrnCast.HC,") != std::string::npos,
-            "Invalid original movie file size define");
-      return;
-    }
     if (auto it = dimensions.find(name); it != dimensions.end()) {
       Check(uint32_t(def[2]) == (HTT_DEFINE_STR | HTF_PUBLIC) && value == it->second &&
                 def[10] == UINT64_MAX && !def[9] &&
@@ -1083,11 +1081,13 @@ private:
               const auto link = ReadGuestName(vm, fun[3]);
               const bool shortcut=link.starts_with(shortcut_link);
               const bool screen=link.starts_with(screen_link);
-              if (screen || shortcut || link.starts_with(sound_link)) {
+              const bool recording=link.starts_with(recording_link);
+              if (recording || screen || shortcut || link.starts_with(sound_link)) {
                 const auto line=NativeDeclaration(name,link,fun[4]);
-                auto &functions=screen ? screen_functions :
+                auto &functions=recording ? recording_functions : screen ? screen_functions :
                     shortcut ? shortcut_functions : sound_functions;
-                const auto argc=screen && name=="DCBlotColor8" ? 2U :
+                const auto argc=recording ? (name=="GR2MV" ? 3U : name=="SndShift" ? 2U : 4U) :
+                    screen && name=="DCBlotColor8" ? 2U :
                     unsigned(shortcut || name=="GrScaleZoom" ||
                              name=="GrUpdateTaskODEs" || name=="GrUpdateTaskWin");
                 Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==
@@ -1095,7 +1095,7 @@ private:
                           fun[19]==boot_symbols->exports.at(name) &&
                           bool(fun[2]&HTF_PUBLIC)==line.starts_with("public ") &&
                           line.find(name+"(")!=std::string_view::npos &&
-                          (!(shortcut || screen) || uint32_t(fun[17])==argc) &&
+                          (!(shortcut || screen || recording) || uint32_t(fun[17])==argc) &&
                           functions.insert(name).second,
                       ("Invalid native Adam function " + name).c_str());
               } else if (link.find("/Adam/Gr/GrExt.HC,") != std::string::npos) {
@@ -1239,13 +1239,21 @@ private:
                 const auto name=ReadGuestName(vm,def[1]);
                 String(def[3]);
                 String(def[4]);
-                const auto line=NativeDeclaration(name,ReadGuestName(vm,def[3]),def[4]);
-                Check((name=="SE_NOISE" || name=="SE_SWEEP") &&
-                          line.starts_with("#define ") && uint32_t(def[2])==HTT_DEFINE_STR &&
-                          def[10]==UINT64_MAX && !def[9] &&
-                          ReadGuestName(vm,def[8])==(name=="SE_NOISE" ? "0" : "1") &&
-                          sound_defines.insert(name).second,
-                      "Invalid native sound effect define");
+                const auto link=ReadGuestName(vm,def[3]);
+                const auto line=NativeDeclaration(name,link,def[4]);
+                Check(line.starts_with("#define ") && uint32_t(def[2])==HTT_DEFINE_STR &&
+                          def[10]==UINT64_MAX && !def[9],"Invalid native Adam define");
+                const auto value=ReadGuestName(vm,def[8]);
+                if (name=="MV_FILE_MAX") {
+                  Check(!movie_limit && link.starts_with(recording_link) &&
+                            value=="0x007FF000","Invalid movie file size define");
+                  movie_limit=true;
+                } else {
+                  Check((name=="SE_NOISE" || name=="SE_SWEEP") &&
+                            link.starts_with(sound_link) && value==(name=="SE_NOISE" ? "0" : "1") &&
+                            sound_defines.insert(name).second,
+                        "Invalid native sound effect define");
+                }
               } else
                 Check(!def[9] && def[10] == UINT64_MAX,
                       "Unexpected compiler namespace definition");

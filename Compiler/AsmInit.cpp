@@ -493,6 +493,7 @@ static bool CmpFillHash(CHashTable *table)
       {"HTG_SRC_SYM", "(HTT_DEFINE_STR|HTT_GLBL_VAR|HTT_FUN|HTT_CLASS|HTT_EXPORT_SYS_SYM|HTT_HELP_FILE)"},
       {"HTG_ALL", "-1"},
       {"SE_NOISE", "0"}, {"SE_SWEEP", "1"},
+      {"MV_FILE_MAX", "0x007FF000"},
       {"SEMA_REFRESH_IN_PROGRESS", "8"}, {"SEMA_JUST_PUMP_MSGS", "18"},
       {"SEMA_TMBEAT", "19"}, {"SEMA_FIX", "20"},
       {"WF_NULL", "0"}, {"WF_SQUARE", "1"}, {"WF_SINE", "2"}, {"WF_TRI", "3"},

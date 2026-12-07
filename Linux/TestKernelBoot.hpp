@@ -165,7 +165,7 @@ struct CCompilerState
 {
   uint64_t code_used = 0, data_used = 0;
   uint64_t payload_begin = 0, payload_end = 0;
-  uint64_t gr_blot_export = 0, dc_diff_export = 0, gr2mv_export = 0;
+  uint64_t gr_blot_export = 0, dc_diff_export = 0;
   bool init_started = false, initialized = false;
   std::string unresolved;
 };
@@ -400,7 +400,6 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   CCompilerState result;
   result.gr_blot_export = symbols.exports.at("GrBlot");
   result.dc_diff_export = symbols.exports.at("DCDiff");
-  result.gr2mv_export = symbols.exports.at("GR2MV");
   result.data_used = VerifyCompilerAllocation(vm, module, owner, 40) +
                      VerifyCompilerAllocation(vm, state[1], owner, records.size() * 64);
   if (bindings)

@@ -300,9 +300,6 @@ bool MakeAdam()
   constexpr const char *graphics_composites="/Adam/Gr/GrComposites.HC";
   if (!AdamSourceLoad(graphics_composites,&retained_code))
     return fail(graphics_composites);
-  constexpr const char *screencast="/Adam/Gr/ScrnCast.HC";
-  if (!AdamSourceLoad(screencast,&retained_code))
-    return fail(screencast);
   constexpr const char *sprite_records="/Adam/Gr/SpriteNew.HC";
   if (!CmpDefine(table,"SPE_ABORT","(-1)") || !CmpDefine(table,"SPE_EXIT","0") ||
       !CmpDefine(table,"SPE_CONT","1") || !AdamSourceLoad(sprite_records,&retained_code))

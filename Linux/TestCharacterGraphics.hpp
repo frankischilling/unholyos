@@ -771,6 +771,7 @@ struct CCharacterGraphicsTest
   void RunDocBorderLabels();
   void RunDocBorderTitle();
   void RunTerminalFileMenu();
+  void RunScreenCastVideo();
   void RunPrograms();
   void RunSpriteDrawing();
   void RunSpriteBitMap();
