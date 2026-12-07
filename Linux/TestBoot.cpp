@@ -233,48 +233,10 @@ int main(int argc, char **argv)
     return TestRedSeaFormat(argv[2],argv[3],argv[4],fs::absolute(argv[5]),
                             mode.ends_with("-reference"),argc==7?argv[6]:"T:/Home>");
   if ((argc == 4 || argc == 5) &&
-      (mode == "--doc-clipboard" || mode == "--doc-clipboard-reference")) {
-    const bool reference = mode.ends_with("-reference");
-    char path[] = "/tmp/unholyos-clipboard-XXXXXX";
-    if (argc == 4 && !mkdtemp(path))
-      return 1;
-    const fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
-    try {
-      if (!reference)
-        VerifyHostModuleMedia(argv[3], "Demo/RevFileDemo/Rev.HC", "Rev.HC",
-                              "Demo/RevFileDemo");
-      for (auto action : {CDesktopTest::DocClipboard, CDesktopTest::RevFile}) {
-        const auto run = dir / (action == CDesktopTest::DocClipboard ? "keys" : "rev");
-        fs::create_directories(run);
-        CMonitor vm(argv[2], argv[3], run, "pc", "512", false, {}, false, reference);
-        vm.Connect();
-        DriveCharacterGraphics(vm, run, reference ? "" : vm.Boot(run / "serial.log"),
-                               reference, false, false, false, false, false,
-                               false, false, false, {}, {}, 0x20000000, {},
-                               CStockStartup::None, action);
-        vm.Quit();
-      }
-      if (argc == 4)
-        fs::remove_all(dir);
-      return 0;
-    } catch (const std::exception &error) {
-      std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
-      return 1;
-    }
-  }
-  if (argc == 6 && mode == "--boot-startup") {
-    try {
-      const std::string_view memory = argv[5];
-      Check(memory == "512" || memory == "3072" || memory == "4608",
-            "Startup test memory must be 512, 3072, or 4608 MiB");
-      TestBoot(argv[2], argv[3], argv[4], "pc", argv[5], 0x12378086, true,
-               false, true);
-      return 0;
-    } catch (const std::exception &error) {
-      std::cerr << error.what() << '\n';
-      return 1;
-    }
-  }
+      (mode == "--doc-clipboard" || mode == "--doc-clipboard-reference"))
+    return TestDocClipboard(argc, argv, mode.ends_with("-reference"));
+  if (argc == 6 && mode == "--boot-startup")
+    return TestStartupBoot(argv[2], argv[3], argv[4], argv[5]);
   if ((argc == 4 || argc == 5) && mode == "--stock-once")
     return TestStockOnce(argc, argv);
   if (const auto desktop = StockDesktopMode(mode); desktop != CDesktopTest::None)
