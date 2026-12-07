@@ -113,6 +113,48 @@ inline void CCharacterGraphicsTest::RunDocBorderTitle()
   title("BravoWindow987654321", 15);
   border_color(dvd);
   std::cout << "Live terminal and editor titles scrolled with drive colors\n";
+
+  vm.ResetDeadline(90s);
+  enter_setup("CBlkDev *bdrive=BlkDevNextFreeSlot('B',BDT_RAM);");
+  enter_setup("bdrive->max_blk=511;BlkDevAdd(bdrive,,0,1);");
+  enter_setup(R"(FileWrite("B:/FileTitle.TXT","Title body\n",11);)");
+  cmd(R"("BFP %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse=addresses("BFP ", {16, 1, 1});
+  enter_setup(R"(Ed("B:/FileTitle.TXT");)");
+  title("B:/FileTitle.TXT", 16);
+  wait_text("Title body");
+  key("x");
+  wait_text("xTitle body");
+
+  move_pointer(200, 160, mouse, 0);
+  auto menu_pos = [&](uint64_t x, uint64_t y) {
+    wait([&](const Cells &) {
+      return ReadPhysical<2>(vm, mouse[0]) == std::array<uint64_t, 2>{x, y};
+    }, "The default editor pull-down did not move to the expected entry");
+  };
+  auto arrow = [&](const char *name) {
+    KeyboardKey(vm, name, true);
+    std::this_thread::sleep_for(125ms);
+    KeyboardKey(vm, name, false);
+  };
+  KeyboardKey(vm, "meta_l", true);
+  menu_pos(0, 0);
+  arrow("right");
+  menu_pos(56, 0); // Edit follows File, whose longest entry is SaveAs.
+  arrow("left");
+  menu_pos(0, 0);
+  for (uint64_t y : {8, 16, 24}) {
+    arrow("down");
+    menu_pos(0, y);
+  }
+  snapshot("editor-file-menu");
+  KeyboardKey(vm, "meta_l", false);
+  title("BravoWindow987654321", 15);
+  cmd("DocClear(,1);");
+  cmd(R"(U8 *tf=FileRead("B:/FileTitle.TXT");)");
+  cmd(R"("ABORT %d\n",!StrCmp(tf,"Title body\n");Free(tf);)");
+  wait_text("ABORT 1");
+  std::cout << "Editor filename and File menu Abort matched\n";
 }
 
 inline void CCharacterGraphicsTest::RunTerminalFileMenu()

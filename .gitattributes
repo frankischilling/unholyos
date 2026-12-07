@@ -305,6 +305,7 @@ Doc/ODE.DD -text
 Doc/FileUtils.DD -text whitespace=-blank-at-eol,-blank-at-eof
 Doc/FileMgr.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/FileMgrPullDown.DD -text whitespace=cr-at-eol,-blank-at-eof
+Doc/EdPullDown.DD -text whitespace=cr-at-eol
 Linux/Fixtures/CursorProbe.HC text eol=lf
 Linux/Fixtures/CursorExcept.HC text eol=lf
 Linux/Fixtures/MsgLoop.HC -text whitespace=cr-at-eol

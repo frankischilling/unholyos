@@ -1,4 +1,5 @@
 #include "DolDoc.hpp"
+#include "../Menu.hpp"
 #include "../Ctrls/CtrlsA.hpp"
 #include "../../Compiler/CompilerA.hpp"
 
@@ -78,6 +79,7 @@ extern "C" void DocTermNewCpp()
   task->border_src = BDS_CUR_DRV;
   task->put_doc = task->display_doc = pdoc;
   task->border_doc = bdoc;
+  MenuEditorLoad(task);
   WinScrollsInitCpp(task);
   RawCpp(false);
 }

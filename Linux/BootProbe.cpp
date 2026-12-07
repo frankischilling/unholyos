@@ -4,6 +4,7 @@
 #include "../Kernel/KExts.hpp"
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "../Adam/DolDoc/DolDoc.hpp"
+#include "../Adam/Menu.hpp"
 #include "../Compiler/CompilerA.hpp"
 
 [[gnu::noinline]] void BootHexField(const char *label, uint64_t value)
@@ -1533,6 +1534,8 @@ void BootProbe()
 {
   BootHexReport("text base ",reinterpret_cast<uintptr_t>(gr.text_base));
   BootHexLast(", compiler run level ", SYS_RUN_LEVEL);
+  if (auto *menu=MenuEditorTemplate())
+    BootHexLine("editor menu template ",reinterpret_cast<uintptr_t>(menu));
   if (adam_task->cur_dv) {
     // Keep raw fixture traces out of Adam's terminal.
     const auto was_raw=RawCpp(true);

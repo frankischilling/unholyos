@@ -891,6 +891,35 @@ static uint64_t VerifyBootstrapTSS(CMonitor &vm, uint64_t owner)
   return used;
 }
 
+static uint64_t VerifyEditorMenu(CMonitor &vm,uint64_t menu,uint64_t heap,
+                                 uint64_t task)
+{
+  const auto root=ReadPhysical<3>(vm,menu);
+  Check(!root[0] && root[2]==task,"Invalid startup editor menu header");
+  uint64_t used=VerifyCompilerAllocation(vm,menu,heap,sizeof(CMenu));
+  auto group=root[1];
+  // The distribution's pinned menu has six headings and 55 commands.
+  constexpr std::string_view names[]{"File","Edit","Insert","Program","View","Help"};
+  unsigned entries=0;
+  for (auto name:names) {
+    Check(group && ReadGuestName(vm,group+offsetof(CMenuEntry,name))==name,
+          "Missing startup editor menu heading");
+    used+=VerifyCompilerAllocation(vm,group,heap,sizeof(CMenuEntry));
+    const auto links=ReadPhysical<2>(vm,group);
+    Check(links[1],"Empty startup editor pull-down");
+    for (auto entry=links[1];entry;) {
+      Check(++entries<=55,"Too many startup editor menu commands");
+      used+=VerifyCompilerAllocation(vm,entry,heap,sizeof(CMenuEntry));
+      const auto item=ReadPhysical<2>(vm,entry);
+      Check(!item[1],"Startup editor menu command contains a submenu");
+      entry=item[0];
+    }
+    group=links[0];
+  }
+  Check(!group && entries==55,"Invalid startup editor menu size");
+  return used;
+}
+
 static void VerifyPools(CMonitor &vm, const fs::path &dir,
                         uint64_t heap, uint64_t ram_end,
                         const std::string &output, uint64_t range_bytes,
@@ -1050,6 +1079,17 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
       desktop ? VerifyClipboardHeap(vm, expected_data_hc, adam) : 0;
   const uint64_t terminal_used =
       desktop ? VerifyAdamTerminalHeap(vm, expected_data_hc, adam) : 0;
+  std::smatch menu_report;
+  uint64_t editor_template=0,adam_menu=0,editor_menu_used=0;
+  if (desktop && std::regex_search(output,menu_report,
+                                    std::regex(R"(editor menu template (0x[0-9a-f]+))"))) {
+    editor_template=std::stoull(menu_report[1].str(),nullptr,16);
+    adam_menu=ReadPhysical<1>(vm,adam+offsetof(CTask,cur_menu))[0];
+    Check(adam_menu && adam_menu!=editor_template,
+          "Adam did not get a private copy of the editor menu");
+    editor_menu_used=VerifyEditorMenu(vm,editor_template,expected_data_hc,adam)+
+                     VerifyEditorMenu(vm,adam_menu,expected_data_hc,adam);
+  }
   // The two God FIFOs each use a 32-byte record and a 16 KiB buffer.
   const uint64_t god_fifo_used = desktop ? 2 * (32 + 16 + 33 * page - 24) : 0;
   const uint64_t god_vocab_used =
@@ -1066,6 +1106,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                              asm_hash_used + raw_used + fifo_used + key_device_used +
                              compiler.data_used + cache_used + sector_cache_used +
                              source_used[1] + registry_used + clipboard_used + terminal_used +
+                             editor_menu_used +
                              god_fifo_used +
                              god_vocab_used + directory_data_used + tss_used;
   // Default registration executes four statements with inline string data.
@@ -1094,6 +1135,13 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
     VerifyCompilerAllocation(vm, task_header[3], heaps[1], 1024 * 8);
     Check(task_header[0] == adam_table && task_header[1] == 1023 &&
               !task_header[2], "Startup task did not inherit Adam's namespace");
+    if (editor_template && (task==left || task==right)) {
+      const auto menu=ReadPhysical<1>(vm,task+offsetof(CTask,cur_menu))[0];
+      Check(menu && menu!=editor_template && menu!=adam_menu &&
+                ReadPhysical<3>(vm,menu)[2]==task,
+            "Startup terminal did not get a private editor menu");
+      VerifyCompilerAllocation(vm,menu,heaps[1],sizeof(CMenu));
+    }
     code_used += task_allocation[1];
     code.alloced += task_code.alloced;
     code.ranges.insert(code.ranges.end(), task_code.ranges.begin(),
