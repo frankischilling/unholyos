@@ -1023,11 +1023,16 @@ this also restores an idle bit cleared by a message posted during the wait.
 `Kernel/KDbg.HC::TaskCaller` reads the return address from the saved stack
 when the saved instruction pointer is the scheduler's `_RET` trampoline.
 
-`Adam/Gr/ScrnCast.cpp` follows the `SndShift` and `AUWrite`
-functions in `Adam/Gr/ScrnCast.HC`. The compiler exposes the packed
-sound types and the live `scrncast` global. The AU writer includes the
-queue sentinel and stores timestamps as raw CDate values, followed by
-one signed note byte. Music notation playback is described below.
+`Adam/Gr/ScrnCast.cpp` implements the `GR2MV`, `SndShift`, and
+`AUWrite` entries from `Adam/Gr/ScrnCast.HC`. The compiler exposes the
+packed sound types and the live `scrncast` global. `SndShift` tests the
+raw bits of `dt`, so negative zero runs the queue check. The AU writer
+includes the queue sentinel and stores a raw CDate followed by one signed
+note byte. `ScrnCast.asm` keeps the subtraction and scaling together
+on the x87 stack, then rounds the product to F64 before `FISTTP`. The
+result matches the AU bytes written by stock TempleOS at
+tick boundaries. `make test-screencast-video` checks the timestamp
+bytes, negative zero, and a NaN in the sound queue.
 
 `Adam/WinMgr.cpp` follows `WinMgrSleep` and `WinMgrTask` in
 `Adam/WinMgr.HC` for video recording. It keeps an alias of the unzoomed
@@ -1037,11 +1042,10 @@ The native snapshot owns its pixels.
 A failed GR write leaves the previous frame available so the next saved
 frame can still be reconstructed.
 
-Adam compiles Terry A. Davis's original `ScrnCast.HC` after
-`GrComposites.HC`, following `Adam/Gr/MakeGr.HC`. The `GR2MV`
-entry uses the native converter.
-The reference also has a duplicate in `Adam/Gr/GrMV.HC` that
-`MakeGr.HC` does not include. The movie files contain consecutive
+Normal startup supplies the three native entries and the `MV_FILE_MAX`
+definition. It links their help to Terry A. Davis's original
+`ScrnCast.HC`, which the original startup image compiles after
+`GrComposites.HC` as directed by `Adam/Gr/MakeGr.HC`. Movie files contain consecutive
 compressed GR records. The split threshold reserves the reference's
 `GR_FILE_MAX`, including its original compression control record size,
 and the first record in a new file is a full composite. With `+d`,

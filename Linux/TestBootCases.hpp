@@ -1548,7 +1548,8 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
         const auto gr_dir=ReadLE(original,gr+40,8);
         for (auto entry:{FindRedSeaEntry(original,adam_dir,"ASnd.HC"),
                          FindRedSeaEntry(original,gr_dir,"GrEnd.HC"),
-                         FindRedSeaEntry(original,gr_dir,"GrScrn.HC")})
+                         FindRedSeaEntry(original,gr_dir,"GrScrn.HC"),
+                         FindRedSeaEntry(original,gr_dir,"ScrnCast.HC")})
           image[entry+2]='_';
       } else if (test.phase == CBootPhase::AdamSourceFailed) {
         if (std::string_view(test.name) == "missing-adam-source") {

@@ -2,6 +2,8 @@
 #include "../../Kernel/Compress.hpp"
 #include "GrExt.hpp"
 
+extern "C" int64_t AUCDateDelta(uint64_t tS,uint64_t t0_tS);
+
 constexpr size_t MV_FILE_MAX = 0x007FF000;
 constexpr size_t GR_FILE_MAX = offsetof(CDC, palette) +
                                COLORS_NUM * sizeof(CBGR48) +
@@ -81,27 +83,15 @@ extern "C" int64_t GR2MVCpp(const char *print_fmt, const char *files_find_mask,
   return file_num;
 }
 
-static constexpr uint64_t F64_SIGN = uint64_t{1} << 63;
-
-static bool SndTimeLess(uint64_t a, uint64_t b)
-{
-  constexpr uint64_t infinity = 0x7FF0000000000000;
-  auto am = a & ~F64_SIGN, bm = b & ~F64_SIGN;
-  if (am > infinity || bm > infinity || !(am | bm))
-    return false;
-  if ((a ^ b) & F64_SIGN)
-    return a & F64_SIGN;
-  return a & F64_SIGN ? am > bm : am < bm;
-}
-
 extern "C" void SndShiftCpp(CSndData *head, uint64_t dt)
 {
-  if (dt & ~F64_SIGN) {
+  // The HolyC conditional tests the raw word, including the sign of zero.
+  if (dt) {
     auto *tmpsd = head->next;
     while (tmpsd != head) {
       auto *tmp = tmpsd->next;
-      tmpsd->tS = F64AddBits(tmpsd->tS, dt ^ F64_SIGN);
-      if (SndTimeLess(tmpsd->tS, tmpsd->last->tS)) {
+      tmpsd->tS = F64SubBits(tmpsd->tS,dt);
+      if (F64CompareBits(tmpsd->tS,tmpsd->last->tS)<0) {
         QueRem(*tmpsd);
         Free(tmpsd);
       }
@@ -128,8 +118,7 @@ extern "C" int64_t AUWriteCpp(const char *filename, CSndData *head,
   auto *dst = base;
   auto *tmpsd = head;
   do {
-    auto dt = F64AddBits(tmpsd->tS, t0_tS ^ F64_SIGN);
-    dst->cdt = t0_now + F64ToI64(F64MulBits(F64FromI64(49710), dt), 0xC00);
+    dst->cdt = t0_now + AUCDateDelta(tmpsd->tS,t0_tS);
     dst->ona = tmpsd->ona;
     dst++;
     tmpsd = tmpsd->next;

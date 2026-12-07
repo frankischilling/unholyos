@@ -946,10 +946,11 @@ static bool CmpSoundEffectFrameData(CHashTable *table)
 
 bool CmpAdamSourceLinks(CHashTable *table)
 {
-  enum {Screen,Shortcut,Sound,Wave,Music,Clock};
-  const char *index[]{"Graphics/Scrn","Graphics/Scrn","Snd","Snd/Math;Math",
-      "Snd/Music","Snd/Music;Time/Seconds"};
-  const char *gr_files[]{"Gr/GrScrn.HC","Gr/GrEnd.HC"};
+  enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock};
+  const char *index[]{"Graphics/Scrn","Graphics/Scrn",
+      "ScrnCast;Graphics/Device Contexts;Graphics/GR Files","ScrnCast;Snd/AU Files",
+      "Snd","Snd/Math;Math","Snd/Music","Snd/Music;Time/Seconds"};
+  const char *gr_files[]{"Gr/GrScrn.HC","Gr/GrEnd.HC","Gr/ScrnCast.HC","Gr/ScrnCast.HC"};
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -966,6 +967,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"GrUpdateVGAGraphics",366,Screen,false}, {"GrUpdateScrn",398,Screen,false},
     {"CtrlAltZ",3,Shortcut,false}, {"Scrn2Clip",13,Shortcut,false},
     {"CtrlAltS",25,Shortcut,false},
+    {"MV_FILE_MAX",3,Movie,false,HTT_DEFINE_STR}, {"GR2MV",5,Movie,true},
+    {"SndShift",61,Audio,true}, {"AUWrite",78,Audio,true},
     {"SndTaskEndCB",2,Sound,true},
     {"Saw",9,Wave,true}, {"FullSaw",20,Wave,true},
     {"Caw",31,Wave,true}, {"FullCaw",42,Wave,true},
@@ -991,7 +994,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
     if (!sym)
       return false;
     char link[40];
-    const char *file=entry.section<=Shortcut ? gr_files[entry.section] : "ASnd.HC";
+    const char *file=entry.section<=Audio ? gr_files[entry.section] : "ASnd.HC";
     const uint64_t args[]{reinterpret_cast<uintptr_t>(file),entry.line};
     StrPrintJoin(link,"FL:::/Adam/%s,%d",2,args);
     sym->src_link=StrNew(link,heap);
