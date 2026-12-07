@@ -1486,7 +1486,14 @@ their HolyC hit-test callbacks before the border hit zones. It keeps a
 captured control until release and applies wheel changes to the
 focused window under the pointer. During a capture the local
 thumb rectangle moves while the screen hit bounds stay cached
-until the control is released. Captured control callbacks use the window
+until the control is released. As in `Adam/WinMgr.HC::WinMgrTask`, a
+throwing control callback reaches the window manager catch, which beeps
+and abandons the capture. The native catch polls queued PS/2 input so
+its next dispatch uses the current pointer and buttons, matching the
+input available after TempleOS runs `WinMgrSleep`. A wheel callback
+consumes its delta after it
+returns, so a failed wheel callback is retried on the next pass.
+Captured control callbacks use the window
 origin saved at the press, with the border offset applied when applicable,
 as in `Adam/WinMgr.HC::WinMgrTask`. The graphics test moves a window
 during left and right captures, clears the border flag during the right

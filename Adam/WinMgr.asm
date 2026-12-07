@@ -5,7 +5,7 @@ BITS 64
 
 %ifdef WINMGR_KERNEL
 GLOBAL WinMgrTaskEntry
-EXTERN WinMgrTaskInitCpp,WinMgrLoopCpp,SysTryHC,SysUntryCpp,BeepCpp
+EXTERN WinMgrTaskInitCpp,WinMgrLoopCpp,WinMgrCatchCpp,SysTryHC,SysUntryCpp
 
 WinMgrTaskEntry:
 	PUSH	RBP
@@ -20,11 +20,7 @@ WinMgrTaskEntry:
 	CALL	WinMgrLoopCpp
 .catch:
 	; TestExcept enters the handler with RSP aligned for a C++ call.
-	MOV	EDI,62
-	XOR	ESI,ESI
-	CALL	BeepCpp
-	MOV	RAX,[FS:0]
-	MOV	BYTE [RAX+CTask_CATCH_EXCEPT],1
+	CALL	WinMgrCatchCpp
 	RET
 .untry:
 	CLD
