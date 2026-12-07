@@ -4,6 +4,7 @@ static bool OptRhsOpcode(CICode op)
 {
   switch (op) {
     case IC_ADD: case IC_SUB: case IC_MUL:
+    case IC_DIV: case IC_MOD: case IC_SHL: case IC_SHR:
     case IC_AND: case IC_OR: case IC_XOR:
       return true;
     default:
@@ -29,7 +30,7 @@ void OptPass5(CIntermediateCode *code,uint32_t count)
 
   // The reference substitutes stack arguments with MOV/REG operands.
   // Keep the indexed tree intact, and select only RHS operands whose
-  // evaluation can occur directly in the final arithmetic instruction.
+  // evaluation can occur directly at the final arithmetic operation.
   for (uint32_t i=0;i<count;i++) {
     auto &node=code[i];
     if (!OptRhsOpcode(node.code) || !OptRhsInt(node) ||

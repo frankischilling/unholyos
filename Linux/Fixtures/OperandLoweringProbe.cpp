@@ -104,6 +104,10 @@ void AddressBytes()
   Check(!ICModr1(lea,RT_F64,0,16,0,0).count,"Reject float LEA result");
   Check(!ICModr1(load,RT_U0,0,16,0,0).count,"Reject void load");
   Check(!ICModr1(store,RT_AGGREGATE,0,16,0,0).count,"Reject aggregate store");
+  Bytes(ICModr1(load,RT_I64,5,16,0,-128,1),{0x48,0x8B,0x4D,0x80},
+        "MOV RCX from frame disp8");
+  Bytes(ICModr1(load,RT_I64,5,16,0,128,1),{0x48,0x8B,0x8D,0x80,0,0,0},
+        "MOV RCX from frame disp32");
   Check(!ICModr1(static_cast<CMemOp>(255),RT_I64,0,16,0,0).count,
         "Reject invalid memory operation");
 }
@@ -218,12 +222,18 @@ void OperandSelection()
   auto mul=p.Add(IC_MUL,RT_I64,left,small);
   auto cmp=p.Add(IC_GREATER,RT_I64,left,frameu);
   auto bit=p.Add(IC_XOR,RT_U64,left,sign_extended);
+  auto divide=p.Add(IC_DIV,RT_I64,left,small);
+  auto remainder=p.Add(IC_MOD,RT_U64,left,frameu);
+  auto shift=p.Add(IC_SHR,RT_U64,left,allocated);
   p.Run();
   p.Choice(add,frame,-8,0,"Direct I64 frame RHS");
   p.Choice(sub,reg,0,15,"Promoted register RHS");
   p.Choice(mul,imm,-129,0,"Signed32 immediate RHS");
   p.Choice(cmp,frame,24,0,"Direct U64 argument RHS");
   p.Choice(bit,imm,-1,0,"Unsigned sign-extended immediate bits");
+  p.Choice(divide,imm,-129,0,"Signed immediate divisor");
+  p.Choice(remainder,frame,24,0,"Frame remainder divisor");
+  p.Choice(shift,reg,0,15,"Promoted shift count");
   Check(p.code[add].left==left && p.code[add].right==frame64 &&
         p.code[left].code==IC_CALL && p.code[frame64].code==IC_DEREF,
         "Operand selection does not alter evaluation tree");
@@ -232,7 +242,7 @@ void OperandSelection()
   for (auto r:{large,zero_extended,narrow,floating,badreg,invalid,computed,
                nonframe,wide_offset,converted,call_rhs})
     rejected.push_back(p.Add(IC_ADD,RT_I64,left,r));
-  for (auto op:{IC_DIV,IC_MOD,IC_SHL,IC_SHR,IC_POWER,IC_AND_AND,IC_OR_OR,
+  for (auto op:{IC_POWER,IC_AND_AND,IC_OR_OR,
                IC_XOR_XOR,IC_ASSIGN,IC_ADD_EQU,IC_MIN_I64})
     rejected.push_back(p.Add(op,RT_I64,left,small));
   rejected.push_back(p.Add(IC_ADD,RT_F64,left,small));

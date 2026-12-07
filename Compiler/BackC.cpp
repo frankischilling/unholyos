@@ -803,6 +803,22 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (node.rhs.kind!=COptRhsKind::Stack) {
+    if (op==IC_DIV || op==IC_MOD || op==IC_SHL || op==IC_SHR) {
+      // ICDiv, ICMod and ICShift load their second operand into RCX.
+      const auto &rhs=node.rhs;
+      if (rhs.kind==COptRhsKind::Imm32) {
+        if (rhs.disp<0)
+          out.Bytes(0x48,0xC7,0xC1); // MOV RCX,sign-extended imm32
+        else
+          out.Bytes(0xB9); // MOV ECX,imm32
+        out.Immediate(uint32_t(rhs.disp),4);
+      } else if (rhs.kind==COptRhsKind::Reg)
+        out.LocalMove(1,rhs.reg);
+      else
+        out.Memory(CMemOp::Load,RT_I64,5,16,0,rhs.disp,1);
+      IntBinary(out,op,IsUnsigned(node.type));
+      return true;
+    }
     auto ins=ICBinaryRhs(op,node.rhs);
     if (ins.count) {
       out.Instruction(ins);

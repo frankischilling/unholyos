@@ -77,7 +77,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     case CMemOp::Load:
       if (!width)
         return {};
-      // MOVZX/MOVSX to RAX, or MOVSXD for signed 32-bit memory.
+      // MOVZX/MOVSX to a register, or MOVSXD for signed 32-bit memory.
       wide=type!=RT_U32;
       break;
     case CMemOp::Store:
@@ -94,7 +94,8 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     default:
       return {};
   }
-  const uint8_t slash=op==CMemOp::FltArith?group:op==CMemOp::FltStore?3:0;
+  const uint8_t slash=op==CMemOp::Load || op==CMemOp::FltArith?group:
+                      op==CMemOp::FltStore?3:0;
   auto modr=ICModr1(base,index,shift,disp,slash,wide);
   if (!modr.valid)
     return {};

@@ -4219,9 +4219,12 @@ multiplication, bitwise operations and comparisons. Frame-memory operands
 are read after the left subtree. Comparison chains and flag-sensitive
 functions retain the existing lowering. These are selected portions of
 the reference `OptPass4.HC`, `OptPass5.HC` and `BackLib.HC`, adapted to
-the indexed IR. Full operand allocation, variable shifts and division
-operand selection, complex memory operands, instruction scheduling and
-reference machine-code parity remain incomplete.
+the indexed IR. Integer division, remainder, and variable shifts can load
+the selected operand directly into RCX, following `BackA.HC::ICDiv`,
+`ICMod`, and `ICShift`. Frame operands still read the slot after the left
+expression, including when a call writes to that slot.
+Full operand allocation, complex memory operands, instruction scheduling
+and reference machine-code parity remain incomplete.
 
 ## Stack temporaries and branch layout
 

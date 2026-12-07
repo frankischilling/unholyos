@@ -116,7 +116,7 @@ Bool AddressNativeBackJump()
 // mode=1/2 tests [RBP+disp8/32]; mode=-1 tests a real SIB index.
 // The optional displacement is checked exactly, and the scan is bounded.
 Bool AddressNativeMem(U8 *name,U8 *entry,I64 opcode,I64 second,
-    I64 wide,I64 mode,I64 scale,I64 disp)
+    I64 wide,I64 mode,I64 scale,I64 disp,I64 dst=-1)
 {
   I64 size=AddressNativeCodeSize(name,entry),i,j,rex,mod,rm,sib,d,n;
   for (i=0;i<size;i++) {
@@ -131,6 +131,8 @@ Bool AddressNativeMem(U8 *name,U8 *entry,I64 opcode,I64 second,
     if (second>=0) {
       if (entry[j++]!=second || j>=size) goto skip_byte;
     }
+    if (dst>=0 && (((entry[j]>>3)&7)+((rex&4)<<1))!=dst)
+      goto skip_byte;
     mod=entry[j]>>6;
     rm=entry[j++]&7;
     if (mod==3) goto skip_byte;
@@ -226,7 +228,9 @@ U0 AddressFoldNativeProbe()
   if (fn && fn->used_reg_mask&0x200 && fn->clobbered_reg_mask&0x200 &&
       AddressNativeR9Saves("StackTempRead",&StackTempRead)==1 &&
       AddressNativeR9Saves("StackTempNested",&StackTempNested)==1 &&
-      AddressNativeR9Saves("StackTempDiv",&StackTempDiv)==1 &&
+      AddressNativeR9Saves("StackTempDiv",&StackTempDiv)==0 &&
+      AddressNativeMem("StackTempDiv",&StackTempDiv,0x8B,-1,
+          TRUE,1,0,32,1) &&
       AddressNativeR9Saves("StackTempShift",&StackTempShift)==1) res|=0x200;
   fn=HashFind("StackTempCall",Fs->hash_table,HTT_FUN);
   if (fn && fn->used_reg_mask&0x200 && fn->clobbered_reg_mask&0x200 &&
