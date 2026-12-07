@@ -427,13 +427,13 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
     return true;
   }
 
-  // OptPass4.HC folds a fixed destination into a RIP-relative operand.
-  // BackC.HC::ICAssign can then store the incoming RAX directly.
+  // OptPass4.HC folds frame and RIP-relative destinations into ICF_BY_VAL.
+  // BackC.HC::ICAssign then stores the incoming RAX at the destination width.
   COptAddress address=target.address;
   if (!address.valid)
     OptAddress(code,target.left,address);
   const bool frame=FrameAddress(address);
-  if (address.index!=NO_IC || (frame && plain))
+  if (address.index!=NO_IC)
     return false;
   const auto *symbol=frame?nullptr:
       RipSymbol(code,address.valid?address.base:target.left,out.AOT());
@@ -442,10 +442,16 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
   CCodeOut::CSourceLine line(out,node.line_num);
   if (plain) {
     out.Convert(RT_I64,target.type);
-    if (!out.RipMemory(CMemOp::Store,target.type,symbol,address.disp))
-      out.failed=true;
-    if (used && !out.RipMemory(CMemOp::Load,target.type,symbol,address.disp))
-      out.failed=true;
+    if (frame) {
+      out.Memory(CMemOp::Store,target.type,5,16,0,address.disp);
+      if (used)
+        out.Memory(CMemOp::Load,target.type,5,16,0,address.disp);
+    } else {
+      if (!out.RipMemory(CMemOp::Store,target.type,symbol,address.disp))
+        out.failed=true;
+      if (used && !out.RipMemory(CMemOp::Load,target.type,symbol,address.disp))
+        out.failed=true;
+    }
   } else if (!ICRaxCompound(out,node.code,target.type,symbol,address.disp,used))
     out.failed=true;
   return true;

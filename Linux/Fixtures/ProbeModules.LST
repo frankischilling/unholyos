@@ -32,6 +32,7 @@ ArgumentValueProbe
 GlobalOperandProbe
 StackOperandProbe
 RaxStoreProbe
+FrameRaxStoreProbe
 RaxUpdateProbe
 RaxMathProbe
 RaxFrameProbe
