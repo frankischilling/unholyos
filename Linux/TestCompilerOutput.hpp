@@ -314,6 +314,10 @@ constexpr char register_entry_output[]=
 constexpr char register_copy_output[]=
     "RC discard 83008\nRC self 71\nRC narrow 8365538\nRC used 47 DONE\n";
 constexpr char recursive_call_output[]="RR self 15\nRR forward 21 DONE\n";
+constexpr char register_immediate_output[]=
+    "IR small 83007\nIR zero 83000\nIR neg 82872\nIR narrow 8365538\n"
+    "IR wide 81985529216486895\nIR u32 360777252863\n"
+    "IR neg32 354334801920\nIR flags 107 DONE\n";
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
@@ -369,6 +373,8 @@ constexpr CTextProbe processor_services_probes[]{
      "RC discard ", "DONE", register_copy_output, {}, true},
     {"recursive-call", "/RecursiveCallProbe.HC", "/RecursiveCallProbe.BIN.Z",
      "RR self ", "DONE", recursive_call_output, {}, true},
+    {"register-immediate", "/RegisterImmediateProbe.HC", "/RegisterImmediateProbe.BIN.Z",
+     "IR small ", "DONE", register_immediate_output, {}, true},
     {"rax-store", "/RaxStoreProbe.HC", "/RaxStoreProbe.BIN.Z",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
@@ -432,6 +438,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "RC discard ", "DONE", register_copy_output, {}, true},
     {"recursive-call", "/RecursiveCallProbe.HC", "",
      "RR self ", "DONE", recursive_call_output, {}, true},
+    {"register-immediate", "/RegisterImmediateProbe.HC", "",
+     "IR small ", "DONE", register_immediate_output, {}, true},
     {"rax-store", "/RaxStoreProbe.HC", "",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
