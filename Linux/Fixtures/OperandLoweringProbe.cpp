@@ -71,6 +71,12 @@ void AddressBytes()
         "PUSH qword [RBP-8]");
   Bytes(ICModr1(push,RT_F64,13,12,3,128),
         {0x4B,0xFF,0xB4,0xE5,0x80,0,0,0},"PUSH qword [R13+R12*8+128]");
+  Bytes(ICModr1(push,RT_I64,CMEM_RIP,16,0,-8),{0x48,0xFF,0x35,0xF8,0xFF,0xFF,0xFF},
+        "PUSH qword [RIP-8]");
+  Bytes(ICModr1(load,RT_I16,CMEM_RIP,16,0,128,3),
+        {0x48,0x0F,0xBF,0x1D,0x80,0,0,0},"MOVSX RBX,word [RIP+128]");
+  Bytes(ICModr1(load,RT_U32,CMEM_RIP,16,0,128,3),
+        {0x8B,0x1D,0x80,0,0,0},"MOV EBX,dword [RIP+128]");
   Check(!ICModr1(push,RT_I16,5,16,0,0).count,"Reject narrow memory PUSH");
   const auto flt_load=CMemOp::FltLoad;
   Bytes(ICModr1(flt_load,RT_F64,5,16,0,-8),{0xDD,0x45,0xF8},"FLD qword [RBP-8]");
@@ -101,7 +107,8 @@ void AddressBytes()
   Bytes(ICModr1(store,RT_F64,12,13,3,-4),{0x4B,0x89,0x44,0xEC,0xFC},
         "Store raw F64");
 
-  Check(!ICModr1(lea,RT_I64,16,16,0,0).count,"Reject invalid base");
+  Check(!ICModr1(lea,RT_I64,17,16,0,0).count,"Reject invalid base");
+  Check(!ICModr1(lea,RT_I64,CMEM_RIP,0,0,0).count,"Reject indexed RIP operand");
   Check(!ICModr1(lea,RT_I64,0,17,0,0).count,"Reject invalid index");
   Check(!ICModr1(lea,RT_I64,0,4,0,0).count,"Reject RSP index");
   Check(!ICModr1(lea,RT_I64,0,1,4,0).count,"Reject invalid scale");

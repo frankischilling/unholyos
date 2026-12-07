@@ -281,6 +281,14 @@ constexpr char argument_push_output[]=
     "Arg float 78 3FF8000000000000 DONE\n";
 constexpr char argument_value_output[]=
     "Arg literal 1 58\nArg x87 78 400C000000000000 400C000000000000 DONE\n";
+constexpr char global_operand_output[]=
+    "GB word 1 4D\nGB small 1 FFFFFFFFFFFFFFED\nGB unsigned 1 F1234567\n"
+    "GB float 1 3FF8000000000000\nGB zero 1 15\nGB element 1 9B\n"
+    "GB static 1 83\nGB address 1 1 DONE\n";
+constexpr char global_operand_module_output[]=
+    "GB word 1 4D\nGB small 1 FFFFFFFFFFFFFFED\nGB unsigned 1 F1234567\n"
+    "GB float 1 3FF8000000000000\nGB zero 1 15\nGB element 1 9B\n"
+    "GB static 1 83\nGB address 2 1 DONE\n";
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
@@ -317,6 +325,9 @@ constexpr CTextProbe processor_services_probes[]{
      "Arg reg ", "DONE", argument_push_output, {}, true},
     {"argument-value", "/ArgumentValueProbe.HC", "/ArgumentValueProbe.BIN.Z",
      "Arg literal ", "DONE", argument_value_output, {}, true},
+    {"global-operand", "/GlobalOperandProbe.HC", "/GlobalOperandProbe.BIN.Z",
+     "GB word ", "DONE", global_operand_output, {}, true, nullptr, false,
+     global_operand_module_output},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
      "Public calls ", "DONE", "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "/ProcessorServices.BIN.Z",
@@ -360,6 +371,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "Arg reg ", "DONE", argument_push_output, {}, true},
     {"argument-value", "/ArgumentValueProbe.HC", "",
      "Arg literal ", "DONE", argument_value_output, {}, true},
+    {"global-operand", "/GlobalOperandProbe.HC", "",
+     "GB word ", "DONE", global_operand_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
      "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "", "Processor services ", "DONE",

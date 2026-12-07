@@ -123,6 +123,46 @@ public:
     Byte(0x50+(reg&7));
   }
 
+  void PushMem(CRawType type,uint8_t base,uint8_t index,uint8_t shift,
+                int32_t disp)
+  {
+    const bool wide=TypeSize(type)==8;
+    Memory(wide?CMemOp::Push:CMemOp::Load,type,base,index,shift,disp,wide?0:3);
+    if (!wide)
+      Bytes(0x48,0x53); // PUSH RBX
+  }
+
+  bool PushRip(CRawType type,const void *symbol,int32_t addend)
+  {
+    const bool wide=TypeSize(type)==8;
+    auto ins=ICModr1(wide?CMemOp::Push:CMemOp::Load,type,CMEM_RIP,16,0,0,wide?0:3);
+    if (!ins.count)
+      return false;
+    if (aot) {
+      if (addend) {
+        const auto *block=AOTBinBlkFind(*aot,symbol);
+        // Keep both endpoints within the module's signed 32-bit span.
+        if (!block || int64_t(block->rip)+addend<0 ||
+            int64_t(block->rip)+addend>INT32_MAX)
+          return false;
+      }
+      if (buf && !AOTRelAdd(*aot,aot->size+size+ins.count-4,symbol,nullptr,
+                            IET_REL_I32,addend))
+        failed=true;
+    } else {
+      const auto target=reinterpret_cast<uintptr_t>(symbol)+addend;
+      if (target>INT32_MAX || !JitRel32(target,ins.count))
+        return false;
+      const auto disp=target-(jit_base+size+ins.count);
+      for (unsigned i=0;i<4;i++)
+        ins.bytes[ins.count-4+i]=disp>>(8*i);
+    }
+    Instruction(ins);
+    if (!wide)
+      Bytes(0x48,0x53); // PUSH RBX
+    return true;
+  }
+
   void PushImm(uint64_t bits)
   {
     const auto value=static_cast<int64_t>(bits);
@@ -292,19 +332,10 @@ public:
 
   void JitCall(uintptr_t target,bool indirect)
   {
-    if (!indirect) {
-      needs_jit_layout=true;
-      // A target must stay in range even if branch relaxation moves
-      // this instruction between the ends of the allocated code.
-      auto fits=[&](uintptr_t next) {
-        auto disp=target-next;
-        return disp==uint64_t(int64_t(int32_t(disp)));
-      };
-      if (jit_base && fits(jit_base+5) && fits(jit_base+jit_span)) {
-        Byte(0xE8);
-        Immediate(target-(jit_base+size+4),4);
-        return;
-      }
+    if (!indirect && JitRel32(target,5)) {
+      Byte(0xE8);
+      Immediate(target-(jit_base+size+4),4);
+      return;
     }
     Bytes(0x48,0xBB); // MOV RBX,imm64
     Immediate(target,8);
@@ -552,6 +583,17 @@ public:
   unsigned stack_base=0;
 
 private:
+  bool JitRel32(uintptr_t target,size_t ins_len)
+  {
+    needs_jit_layout=true;
+    // Branch relaxation can move the instruction within the allocation.
+    auto fits=[&](uintptr_t next) {
+      auto disp=target-next;
+      return disp==uint64_t(int64_t(int32_t(disp)));
+    };
+    return jit_base && fits(jit_base+ins_len) && fits(jit_base+jit_span);
+  }
+
   uintptr_t jit_base=0;
   size_t jit_span=0;
   void SetSourceLine(uint32_t *line)

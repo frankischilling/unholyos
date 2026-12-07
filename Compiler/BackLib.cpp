@@ -27,9 +27,15 @@ static CModr ICModr1(uint8_t base,uint8_t index,uint8_t shift,int32_t disp,
                     uint8_t reg,bool wide)
 {
   constexpr uint8_t no_index=16;
-  if (base>=16 || reg>=16 || index>no_index || index==4 || shift>3 ||
+  if (base>CMEM_RIP || reg>=16 || index>no_index || index==4 || shift>3 ||
       (index==no_index && shift))
     return {};
+  if (base==CMEM_RIP) {
+    if (index!=no_index)
+      return {};
+    uint8_t rex=0x40 | (wide?8:0) | (reg>=8?4:0);
+    return {uint8_t(rex==0x40?0:rex),uint8_t(((reg&7)<<3)|5),0,4,false,true};
+  }
 
   const bool has_index=index!=no_index;
   // RSP and R12 require SIB even without an index. RBP and R13 require a

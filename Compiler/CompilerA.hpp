@@ -602,6 +602,7 @@ struct CCodeBytes
 enum class CMemOp : uint8_t {
   Lea, Load, Store, Push, FltLoad, FltArith, FltStore, CmpImm8, CmpImmFull, IncDec
 };
+constexpr uint8_t CMEM_RIP=16;
 
 struct CCmpGlbls
 {
@@ -826,7 +827,7 @@ bool AOTStore(CAOT &aot, const void *symbol, const char *name,
 const CAOTBinBlk *AOTBinBlkFind(const CAOT &aot, const void *symbol);
 bool AOTLabel(CAOT &aot, const void *symbol, const char *name, size_t rip);
 bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
-                uint8_t type = IET_IMM_I64);
+                uint8_t type = IET_IMM_I64, int32_t addend = 0);
 bool AOTHeapGlblRefAdd(CAOTHeapGlbl &glbl, int64_t rip);
 bool IsAsmStatement(const CCmpCtrl &cc);
 bool AsmExpressionValue(const CCmpState &state, uint64_t &value);
