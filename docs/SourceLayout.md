@@ -4449,6 +4449,14 @@ transfers it through RBX when the destination is an argument slot.
 `ArgumentValueProbe.HC` checks both argument values and the incoming
 RAX and RBX.
 
+`OptPass4.HC::OptPass4` folds a plain global or static load into a
+RIP-relative operand. `BackLib.HC::ICPush` pushes qwords directly and
+extends narrower values through RBX. The JIT selects this form using
+the allocated code range. AOT resolves the displacement and any field
+or array offset when it lays out the module. `GlobalOperandProbe.HC`
+also checks the address-taking case. JIT pushes the constant address
+and AOT uses RAX when it forms the relocated address.
+
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,
 unary instructions and min/max selection; `BackFA.cpp` and `BackFB.cpp`

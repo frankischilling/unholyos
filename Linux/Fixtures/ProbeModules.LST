@@ -29,6 +29,7 @@ CallEncodingProbe
 CompoundCallProbe
 ArgumentPushProbe
 ArgumentValueProbe
+GlobalOperandProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

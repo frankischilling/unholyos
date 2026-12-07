@@ -288,6 +288,22 @@ static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   return true;
 }
 
+static const void *RipArgSymbol(const CIntermediateCode &address,bool aot)
+{
+  if (address.code==IC_DATA_ADDR)
+    return reinterpret_cast<const void *>(address.data);
+  if (address.code!=IC_GLBL_ADDR)
+    return nullptr;
+  const auto *var=reinterpret_cast<const CHashGlblVar *>(address.data);
+  if (var->flags&GVF_EXTERN)
+    return nullptr;
+  if (!aot)
+    return var->data_addr;
+  if ((var->flags&GVF_DATA_HEAP) || var->sym.import_name)
+    return nullptr;
+  return var->flags&GVF_ALIAS?static_cast<const void *>(var->data_addr):var;
+}
+
 static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
                     unsigned depth,unsigned slots,CRawType type)
 {
@@ -316,6 +332,17 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
       out.PushStringAddress(node.right);
       return !out.failed;
     }
+    if (!out.AOT()) {
+      // Address-taking wraps the symbol in a pointer-class cast.
+      auto operand=index;
+      while (code[operand].code==IC_HOLYC_TYPECAST &&
+             IsInt(code[operand].type) && TypeSize(code[operand].type)==8)
+        operand=code[operand].left;
+      if (const auto *address=RipArgSymbol(code[operand],false)) {
+        out.PushImm(reinterpret_cast<uintptr_t>(address));
+        return true;
+      }
+    }
     if (node.code==IC_DEREF) {
       const bool wide=TypeSize(node.type)==8;
       if (node.local_reg && wide) {
@@ -339,11 +366,14 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
         } else if (TypeSize(ptr.type)==8)
           base=ptr.local_reg;
         if (base && index_reg) {
-          out.Memory(wide?CMemOp::Push:CMemOp::Load,node.type,base,
-                     index_reg,addr.shift,disp,wide?0:3);
-          if (!wide)
-            out.Bytes(0x48,0x53); // PUSH RBX
+          out.PushMem(node.type,base,index_reg,addr.shift,disp);
           return !out.failed;
+        }
+        if (addr.index==NO_IC) {
+          const auto &address=addr.valid?code[addr.base]:ptr;
+          if (const auto *symbol=RipArgSymbol(address,out.AOT());
+              symbol && out.PushRip(node.type,symbol,disp))
+            return !out.failed;
         }
       }
     }

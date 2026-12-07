@@ -8,6 +8,7 @@ struct CTextProbe
   bool allow_prefix=false;
   const char *reference_file=nullptr;
   bool native_only=false;
+  std::string_view module_expected{};
 };
 
 constexpr std::string_view str_scan_exceptions[]{
@@ -179,7 +180,9 @@ static void CheckTextProbes(std::string_view serial,
   for (const auto &probe : probes)
     for (const auto *path : {probe.source, probe.module}) {
       auto output = TextProbeOutput(serial, probe, path);
-      if (output != probe.expected)
+      const auto expected = path==probe.module && !probe.module_expected.empty()
+                              ? probe.module_expected : probe.expected;
+      if (output != expected)
         throw std::runtime_error(std::string("Output differs from TempleOS: ") +
                                  path + "\n" + output);
     }
