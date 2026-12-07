@@ -628,6 +628,7 @@ struct CIntermediateCode
   bool short_branch=false;
   uint32_t line_num = 0;
   bool locked = false;
+  bool to_i64_call = false;
 };
 
 constexpr bool ICExplicitProcessorState(const CIntermediateCode &node)

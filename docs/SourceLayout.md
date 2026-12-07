@@ -4243,9 +4243,13 @@ instructions as `Compiler/BackLib.HC`. `OPTf_NO_BUILTIN_CONST` keeps π and
 the logarithm constants at binary64. The expression emitter follows
 `CmpNoteFloatOp` and `ICFCvt` in `Compiler/BackFA.HC` for adjacent x87
 arithmetic, sine, cosine and square root in the paths it lowers. It
-uses `FISTTP` for an integer result and writes binary64 values at stores
-and call boundaries. It spills a live result when evaluating another
-operand may call guest code.
+uses `FISTTP` directly for an implicit integer result. An explicit `ToI64`
+call rounds its argument to binary64 first, as `Compiler/BackB.HC::ICToI64`
+observes after argument evaluation. An integer literal used with F64 is
+converted at compile time by the rule in `Compiler/OptPass3.HC`. A runtime
+integer conversion can break the x87 chain and round a preceding F64 result.
+The backend probe checks both orders of multiplication and the distinction
+between explicit and implicit truncation.
 
 The disc includes Terry A. Davis's original `Apps/GrModels` files. The
 QEMU test uses the original menus and default dimensions to generate
