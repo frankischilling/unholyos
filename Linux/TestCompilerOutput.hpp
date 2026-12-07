@@ -438,6 +438,8 @@ constexpr CTextProbe adam_startup_probes[]{
      "Adam task startup ","Adam task startup 7F\n",{},true},
     {"adam-windows","/AdamWindowProbe.HC","","Adam windows "," DONE",
      "Adam windows 1F F F DONE\n",{},true},
+    {"derived-controls","/DerivedControlProbe.HC","","Derived controls "," DONE",
+     "Derived controls FF F DONE\n",{},true},
     {"adam-autocomplete","/AdamAutoCompleteProbe.HC","","Adam autocomplete "," DONE",
      "Adam autocomplete 3F DONE\n",{},true},
     {"adam-doc-hex","/AdamDocHexProbe.HC","","Adam hex "," DONE",

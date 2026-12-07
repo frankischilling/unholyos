@@ -78,6 +78,9 @@ and compares the map origins and tree and border rasters with stock TempleOS.
 `Kernel/KTask.HC::TaskDerivedValsUpdate` uses the `fp_update_ctrls` hook installed
 by `Adam/Ctrls/CtrlsA.HC`. UnholyOS exposes the same HolyC callback slot and
 calls the native routine directly when the slot points to its default adapter.
+Window stacking, resizing and border changes call this hook with the task lock
+held, as do the scrollbar and view-angle control constructors. Exceptions from
+derived-value and hit-test callbacks unwind through their HolyC caller.
 
 ## File mapping
 
