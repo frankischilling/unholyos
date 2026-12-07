@@ -147,9 +147,9 @@ public:
   }
 
   bool RipMemory(CMemOp op,CRawType type,const void *symbol,int32_t addend,
-                 uint8_t reg=0)
+                 uint8_t group=0)
   {
-    auto ins=ICModr1(op,type,CMEM_RIP,16,0,0,reg);
+    auto ins=ICModr1(op,type,CMEM_RIP,16,0,0,group);
     if (!ins.count || !RipAddressable(symbol,addend))
       return false;
     if (aot) {

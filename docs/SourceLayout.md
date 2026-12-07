@@ -4471,6 +4471,13 @@ narrow assignment leaves the full RAX value intact. A consumed
 assignment loads the stored value at its declared width. Assigning
 to F64 converts the incoming integer before the store.
 
+`BackA.HC::ICAddSubEctEqu` updates fixed integer storage for `+=`, `-=`,
+`&=`, `|=` and `^=` with `GetRAX` as the right operand. A discarded
+qword result uses one RIP-relative memory instruction. For a narrow
+destination or a result the caller uses, the compiler computes the
+full result in RCX and writes the declared width. When the result is
+used, the full value moves to RAX.
+
 `CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
 `BackB.cpp` implement integer binary operations, compound assignments,
 unary instructions and min/max selection; `BackFA.cpp` and `BackFB.cpp`

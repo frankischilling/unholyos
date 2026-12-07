@@ -384,13 +384,16 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
   return true;
 }
 
-static bool EmitRaxStore(CCodeOut &out,const CIntermediateCode *code,
-                         const CIntermediateCode &node,bool used)
+static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
+                          const CIntermediateCode &node,bool used)
 {
-  if (node.code!=IC_ASSIGN || node.locked || code[node.right].code!=IC_GET_RAX)
+  const bool plain=node.code==IC_ASSIGN;
+  if ((!plain && (node.code<IC_AND_EQU || IC_SUB_EQU<node.code)) ||
+      node.locked || code[node.right].code!=IC_GET_RAX)
     return false;
   const auto &target=code[node.left];
-  if (target.local_reg || !TypeSize(target.type) || node.type!=target.type)
+  if (target.local_reg || !TypeSize(target.type) || node.type!=target.type ||
+      (!plain && !IsInt(target.type)))
     return false;
 
   // OptPass4.HC folds a fixed destination into a RIP-relative operand.
@@ -404,11 +407,29 @@ static bool EmitRaxStore(CCodeOut &out,const CIntermediateCode *code,
   if (!symbol || !out.RipAddressable(symbol,address.disp))
     return false;
   CCodeOut::CSourceLine line(out,node.line_num);
-  out.Convert(RT_I64,target.type);
-  if (!out.RipMemory(CMemOp::Store,target.type,symbol,address.disp))
-    out.failed=true;
-  if (used && !out.RipMemory(CMemOp::Load,target.type,symbol,address.disp))
-    out.failed=true;
+  if (plain) {
+    out.Convert(RT_I64,target.type);
+    if (!out.RipMemory(CMemOp::Store,target.type,symbol,address.disp))
+      out.failed=true;
+    if (used && !out.RipMemory(CMemOp::Load,target.type,symbol,address.disp))
+      out.failed=true;
+  } else {
+    const auto op=ICCompoundOp(node.code);
+    // BackA.HC::ICAddSubEctEqu updates an unused qword in place.
+    // Otherwise it computes the full result in RCX before storing it.
+    if (!used && TypeSize(target.type)==8) {
+      if (!out.RipMemory(CMemOp::Update,target.type,symbol,address.disp,op))
+        out.failed=true;
+    } else {
+      if (!out.RipMemory(CMemOp::Load,target.type,symbol,address.disp,1))
+        out.failed=true;
+      out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,0},1));
+      if (!out.RipMemory(CMemOp::Store,target.type,symbol,address.disp,1))
+        out.failed=true;
+      if (used)
+        out.LocalMove(0,1);
+    }
+  }
   return true;
 }
 
@@ -826,7 +847,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op == IC_ASSIGN || ICIsCompoundAssign(op)) {
-    if (EmitRaxStore(out,code,node,true))
+    if (EmitRaxAssign(out,code,node,true))
       return !out.failed;
     const auto &target = code[node.left];
     const auto &rhs=code[node.right];
@@ -1450,7 +1471,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             return false;
           break;
         }
-        if (EmitRaxStore(out,code,expression,false)) {
+        if (EmitRaxAssign(out,code,expression,false)) {
           if (out.failed)
             return false;
           break;
