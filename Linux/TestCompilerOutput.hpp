@@ -269,6 +269,8 @@ constexpr char integer_branch_output[]=
 constexpr char unit_inc_dec_output[]=
     "Unit inc-dec 41080 881800 5A\nUnit inc-dec 881800 7F807F 37F807F\n"
     "Unit inc-dec 50507 801 7F\nUnit prefix 1F DONE\n";
+constexpr char call_encoding_output[]=
+    "Calls 123456789ABCDEF0 23456789ABCDEF01 78 379 DONE\n";
 constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
@@ -297,6 +299,8 @@ constexpr CTextProbe processor_services_probes[]{
      "CB ", "CB DONE", integer_branch_output, {}, true},
     {"unit-inc-dec", "/UnitIncDecProbe.HC", "/UnitIncDecProbe.BIN.Z",
      "Unit inc-dec ", "DONE", unit_inc_dec_output, {}, true},
+    {"call-encoding", "/CallEncodingProbe.HC", "/CallEncodingProbe.BIN.Z",
+     "Calls ", "DONE", call_encoding_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "/PublicCallProbe.BIN.Z",
      "Public calls ", "DONE", "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "/ProcessorServices.BIN.Z",
@@ -332,6 +336,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "CB ", "CB DONE", integer_branch_output, {}, true},
     {"unit-inc-dec", "/UnitIncDecProbe.HC", "",
      "Unit inc-dec ", "DONE", unit_inc_dec_output, {}, true},
+    {"call-encoding", "/CallEncodingProbe.HC", "",
+     "Calls ", "DONE", call_encoding_output, {}, true},
     {"public-calls", "/PublicCallProbe.HC", "", "Public calls ", "DONE",
      "Public calls 3FF\nCall record visibility 1 0 0 DONE\n"},
     {"processor-services", "/ProcessorServices.HC", "", "Processor services ", "DONE",

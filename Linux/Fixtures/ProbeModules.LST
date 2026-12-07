@@ -25,6 +25,7 @@ StackGrowthProbe
 ComparisonBranchProbe
 IntegerBranchProbe
 UnitIncDecProbe
+CallEncodingProbe
 ScalarDerefProbe
 AggregateScalarProbe
 StrScanProbe

@@ -17,6 +17,21 @@ static void FunAddress(CCodeOut &out, const CHashFun &fun, bool indirect)
                          : reinterpret_cast<uintptr_t>(fun.exe_addr));
 }
 
+static void FunCall(CCodeOut &out,const CHashFun &fun)
+{
+  if (!out.AOT()) {
+    const bool indirect=fun.cls.flags&CF_EXTERN;
+    out.JitCall(indirect?reinterpret_cast<uintptr_t>(&fun.exe_addr):
+                         reinterpret_cast<uintptr_t>(fun.exe_addr),indirect);
+  } else if (!fun.ext_lst && !fun.cls.sym.import_name &&
+             !(fun.cls.flags&FF__EXTERN))
+    out.RelCall(&fun);
+  else {
+    FunAddress(out,fun,false);
+    out.Bytes(0xFF,0xD0); // CALL RAX
+  }
+}
+
 static bool Emit(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
                  unsigned depth=0,unsigned stack_slots=0);
 
@@ -660,13 +675,11 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     // evaluation so mutations in those expressions are not lost.
     out.LocalsToFrame();
     if (indirect_call) {
-      out.Bytes(0xFF, 0x94, 0x24); // CALL [RSP+disp32]
-      out.Immediate(8 * slots, 4);
-    } else {
-      bool indirect = !out.AOT() && (fun->cls.flags & CF_EXTERN);
-      FunAddress(out, *fun, indirect);
-      out.Bytes(0xFF, indirect ? 0x10 : 0xD0); // CALL [RAX] or CALL RAX
-    }
+      const auto disp=8*slots;
+      out.Bytes(0xFF,disp<=INT8_MAX?0x54:0x94,0x24); // CALL [RSP+disp]
+      out.Immediate(disp,disp<=INT8_MAX?1:4);
+    } else
+      FunCall(out,*fun);
     uint32_t drop = pad + indirect_call + (FunPopsArgs(*fun) ? 0 : slots);
     if (drop)
       out.StackAdjust(8 * drop);
@@ -1372,6 +1385,21 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
   return true;
 }
 
+static bool SizeFunction(CCodeOut &out,CCodeCtrl &coc,uint32_t root,
+                         CRawType type,const CHashFun *fun)
+{
+  for (unsigned pass=0;;pass++) {
+    out.size=0;
+    if (!EmitFunction(out,coc,root,type,fun) || out.failed ||
+        out.size>INT32_MAX)
+      return false;
+    // Each round preserves earlier selections. OptPass789A excludes
+    // blocks containing alignment-sensitive assembly.
+    if (pass==32 || !OptPass789A(coc.code,coc.Count()))
+      return true;
+  }
+}
+
 uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
                     CHashFun *fun, CAOT *aot, size_t *bytes)
 {
@@ -1399,21 +1427,10 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   }
   CFloatConsts float_consts;
   CCodeOut size(nullptr,aot,locals,float_consts);
-  if (!EmitFunction(size, coc, root, type, fun) || size.failed ||
-      size.size > INT32_MAX)
+  if (!SizeFunction(size,coc,root,type,fun))
     return nullptr;
-  // Shrinking an instruction cannot increase a branch distance when
-  // layout contains no alignment-sensitive assembly. Iterate with a
-  // bounded number of rounds; every round preserves earlier selections.
-  for (unsigned pass=0;pass<32 && OptPass789A(coc.code,coc.Count());pass++) {
-    size.size=0;
-    if (!EmitFunction(size,coc,root,type,fun) || size.failed ||
-        size.size>INT32_MAX)
-      return nullptr;
-  }
-  if (coc.asm_first)
-    AsmLabelsLayout(*coc.asm_first);
-  auto total_size = size.size;
+  const auto reserved_code=size.size;
+  auto total_size=reserved_code;
   if (coc.has_misc_data)
     for (uint32_t i = 0; i < coc.Count(); ++i) {
       auto &node = coc.code[i];
@@ -1424,13 +1441,30 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
       node.right = total_size;
       total_size += node.left;
     }
-  const auto float_start=total_size;
+  auto float_start=total_size;
   if (float_consts.count>(INT32_MAX-total_size)/sizeof(uint64_t))
     return nullptr;
   total_size+=float_consts.count*sizeof(uint64_t);
   auto *result = MAlloc(total_size, CurrentTask()->code_heap);
   if (!result)
     return nullptr;
+  if (size.has_direct_call) {
+    // Allocation supplies the address needed to select JIT CALL rel32.
+    size.JitCallRange(result,reserved_code);
+    if (!SizeFunction(size,coc,root,type,fun) || size.size>reserved_code) {
+      Free(result);
+      return nullptr;
+    }
+    auto shrink=reserved_code-size.size;
+    if (shrink && coc.has_misc_data)
+      for (uint32_t i=0;i<coc.Count();i++)
+        if (coc.code[i].code==IC_STR_CONST)
+          coc.code[i].right-=shrink;
+    float_start-=shrink;
+    total_size-=shrink;
+  }
+  if (coc.asm_first)
+    AsmLabelsLayout(*coc.asm_first);
   CDbgInfo *dbg_info = nullptr;
   const uint32_t base = aot ? aot->size : reinterpret_cast<uintptr_t>(result);
   if (fun && coc.min_line) {
@@ -1448,6 +1482,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
     lines[info.max_line - info.min_line + size_t{1}] = base + total_size;
   }
   CCodeOut out(result,aot,locals,float_consts,float_start);
+  out.JitCallRange(result,reserved_code);
   if (dbg_info)
     out.SourceMap(*dbg_info,base);
   if (!EmitFunction(out, coc, root, type, fun) || out.failed ||
