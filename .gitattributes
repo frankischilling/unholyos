@@ -57,6 +57,7 @@ Demo/Graphics/WallPaperCtrl.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-a
 Demo/Graphics/Slider.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Cartesian.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Life.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Graphics/PredatorPrey.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/PoleZeros.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Shadow.HC -text
 Demo/Graphics/SpritePlot.HC -text
