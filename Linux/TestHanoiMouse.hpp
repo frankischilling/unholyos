@@ -35,14 +35,14 @@ static void VerifyMouseDemo(CCharacterGraphicsTest &test)
   EnterGraphicsDemo(test);
   test.enter_setup(R"("MD %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse=test.addresses("MD ",{16,1,1});
-  test.move_pointer(240,160,mouse);
+  test.move_pointer(240,320,mouse);
   const auto before=CaptureDemoVGA(test,"mouse-before");
   if (test.reference)
-    test.upload(fs::absolute("Demo/Graphics/MouseDemo.HC"),false);
+    test.upload(fs::absolute("Demo/Graphics/MouseDemo.HC"),true);
   else
     test.enter_setup(R"(ExeFile("MouseDemo.HC");)");
   test.wait_text("Press left mouse bttn to exit.");
-  test.move_pointer(320,240,mouse);
+  test.move_pointer(320,360,mouse);
   const auto [x,y]=ReadPhysical<2>(test.vm,mouse[0]);
   Check(x<640 && y<480,"MouseDemo pointer is outside VGA");
   const auto pos=3*(y*640+x);
@@ -56,6 +56,7 @@ static void VerifyMouseDemo(CCharacterGraphicsTest &test)
     const auto after=CaptureDemoVGA(test,"mouse-cleared");
     return std::equal(before.begin()+pos,before.begin()+pos+3,after.begin()+pos);
   },"MouseDemo did not clear its dot after the click");
+  test.key("ctrl-end");
   test.enter_setup(R"("Mouse returned %d\n",6*7;)");
   test.wait_text("Mouse returned 42");
   std::cout << "MouseDemo plotted mouse movement, exited on left click and cleared its dot\n";
