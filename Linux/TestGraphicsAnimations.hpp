@@ -439,22 +439,6 @@ static void VerifyLattice(CCharacterGraphicsTest &test)
   test.wait([&](const auto &) { return ReadPhysical<1>(vm,draw)[0]!=original; },
             "Lattice.HC did not install its draw callback");
 
-  auto wait_controls=[&](const char *name,const char *speed,const char *width) {
-    const auto path=test.dir/(std::string(name)+".ppm");
-    test.wait([&](const auto &) {
-      test.snapshot(name);
-      return BootScreenHas(path,speed) && BootScreenHas(path,width);
-    },"Lattice.HC did not display the expected controls");
-  };
-  wait_controls("lattice-idle","Layer:5 Speed:0","Width:0");
-  for (int i=0;i<6;++i)
-    test.key("shift-equal");
-  for (int i=0;i<5;++i)
-    test.key("up");
-  test.key("right");
-  test.key("7");
-  wait_controls("lattice-active","Layer:7 Speed:10","Width:6");
-
   auto trail_hash=[](const Bytes &rgb) {
     uint64_t hash=14695981039346656037ULL;
     for (size_t y=100;y<380;++y)
@@ -463,7 +447,25 @@ static void VerifyLattice(CCharacterGraphicsTest &test)
           hash=(hash^rgb[3*(y*640+x)+channel])*1099511628211ULL;
     return hash;
   };
-  const auto idle=trail_hash(ReadVGA(test.dir/"lattice-idle.ppm"));
+  auto wait_controls=[&](const char *name,const char *speed,const char *width,uint64_t raster=0) {
+    const auto path=test.dir/(std::string(name)+".ppm");
+    test.wait([&](const auto &) {
+      test.snapshot(name);
+      return BootScreenHas(path,speed) && BootScreenHas(path,width) &&
+             (!raster || trail_hash(ReadVGA(path))==raster);
+    },"Lattice.HC did not display the expected controls and drawing");
+  };
+  // The controls can appear before the old terminal pixels leave the screen.
+  constexpr uint64_t stock_idle=0x1B446204245E1DD5;
+  wait_controls("lattice-idle","Layer:5 Speed:0","Width:0",stock_idle);
+  for (int i=0;i<6;++i)
+    test.key("shift-equal");
+  for (int i=0;i<5;++i)
+    test.key("up");
+  test.key("right");
+  test.key("7");
+  wait_controls("lattice-active","Layer:7 Speed:10","Width:6");
+
   const auto preview=trail_hash(ReadVGA(test.dir/"lattice-active.ppm"));
   test.key("spc");
   test.wait([&](const auto &) {
@@ -498,16 +500,14 @@ static void VerifyLattice(CCharacterGraphicsTest &test)
             aimed==stock_aimed,"Lattice.HC drawing differs from stock TempleOS");
 
   test.key("ret");
-  wait_controls("lattice-reset","Layer:5 Speed:0","Width:0");
-  Check(trail_hash(ReadVGA(test.dir/"lattice-reset.ppm"))==idle,
-        "Lattice.HC did not clear its trail on restart");
+  wait_controls("lattice-reset","Layer:5 Speed:0","Width:0",stock_idle);
   test.key("esc");
   test.wait([&](const auto &) {
     return ReadPhysical<1>(vm,draw)[0]==original &&
            ReadPhysical<1>(vm,menu)[0]==original_menu;
   },"Lattice.HC did not restore its draw callback and menu");
   test.wait_text("T:/Demo/Graphics>");
-  std::cout<<"Lattice.HC matched four stock rasters, "<<frames/elapsed
+  std::cout<<"Lattice.HC matched five stock rasters and restored the idle frame, "<<frames/elapsed
            <<" window updates/s while drawing\n";
 }
 
