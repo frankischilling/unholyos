@@ -10,6 +10,7 @@ FramePtrProbe
 ProcessorIntrinsicProbe
 ProcessorServices
 ConfigGlobalsProbe
+BootGlobalsProbe
 RepOutByte
 PublicCallProbe
 DebugExtensionProbe

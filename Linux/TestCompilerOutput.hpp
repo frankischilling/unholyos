@@ -338,6 +338,8 @@ constexpr char register_immediate_output[]=
 constexpr CTextProbe processor_services_probes[]{
     {"config-globals", "/ConfigGlobalsProbe.HC", "/ConfigGlobalsProbe.BIN.Z",
      "Config globals ", "DONE", "Config globals 7F DONE\n"},
+    {"boot-globals", "/BootGlobalsProbe.HC", "/BootGlobalsProbe.BIN.Z",
+     "Boot globals ", "DONE", "Boot globals 3F DONE\n"},
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
     {"kernel-misc", "/KernelMiscProbe.HC", "/KernelMiscProbe.BIN.Z",
@@ -419,6 +421,8 @@ constexpr CTextProbe processor_services_probes[]{
 constexpr CTextProbe processor_services_reference_probes[]{
     {"config-globals", "/ConfigGlobalsProbe.HC", "",
      "Config globals ", "DONE", "Config globals 7F DONE\n"},
+    {"boot-globals", "/BootGlobalsProbe.HC", "",
+     "Boot globals ", "DONE", "Boot globals 3F DONE\n"},
     {"timer-profiler", "/TimerProfilerProbe.HC", "",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
     {"kernel-misc", "/KernelMiscProbe.HC", "",

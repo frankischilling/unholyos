@@ -294,6 +294,16 @@ initialization, and staff mode refer to the live kernel bytes. AOT code
 imports the corresponding assembler symbols. `ConfigGlobalsProbe.HC`
 checks widths, addresses, writes, and the resulting heap fill.
 
+The boot globals declared in `Kernel/KernelB.HH` use the live records
+initialized by `Kernel/KStart16.HC` and its NASM translation. HolyC can
+read `mem_boot_base`, `sys_boot_blk`, `sys_boot_patch_table_base`,
+`sys_boot_src`, and `sys_run_level` as `U32`, and `sys_compile_time` as
+`CDate`. It can access `sys_ctrl_alt_flags` as a one-element `I64`
+array. Compiled modules import the corresponding uppercase kernel
+symbols. `BootGlobalsProbe.HC` checks the types and addresses, the boot
+header and patch-table address, and a write restored to the original
+control flag value.
+
 `Compiler/Compiler.bindings` imports 44 of those native functions and
 32 data symbols. It exports twelve public adapters, 16 native
 compiler bodies under `__unholyos_sysv.`, and the module-owned
