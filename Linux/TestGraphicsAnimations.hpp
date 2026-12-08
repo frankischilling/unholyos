@@ -80,9 +80,12 @@ static void VerifySpriteOutline(CCharacterGraphicsTest &test)
   vm.ResetDeadline(150s);
   test.cmd("CBlkDev *ed_bd=Let2BlkDev('B',FALSE);");
   test.cmd("if (!ed_bd) ed_bd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("if (!Let2Drv('B',FALSE)) {ed_bd->max_blk=511;BlkDevAdd(ed_bd,,0,1);}");
-  test.cmd(R"("EDCMP %d DONE\n",Cmp("EdSprite.HC",,"B:/EdSprite.BIN");)");
-  test.wait_text_at_column("EDCMP 0 DONE",1);
+  test.cmd("if (!Let2Drv('B',FALSE)) ed_bd->max_blk=511;");
+  test.cmd("if (!Let2Drv('B',FALSE)) BlkDevAdd(ed_bd,,0,1);");
+  test.cmd("DocClear(,1);");
+  test.enter_setup(R"(I64 ed_err=Cmp("EdSprite.HC",,"B:/EdSprite.BIN");)");
+  test.cmd(R"("EDCMP %d DONE\n",ed_err;)");
+  test.wait_text("EDCMP 0 DONE");
   test.cmd(R"(DocClear(,1);Load("B:/EdSprite.BIN");)");
   VerifyOutlineAttachments(test,"EDAOT");
   std::cout<<"EdSprite.BIN produced the same twelve attachments\n";
