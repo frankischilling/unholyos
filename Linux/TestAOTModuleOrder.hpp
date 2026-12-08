@@ -116,3 +116,100 @@ static void VerifyAOTModuleOrder(CCharacterGraphicsTest &test)
   test.wait_text("Field 64 1");
   std::cout<<"AOT module bytes and grouped import resolution matched TempleOS\n";
 }
+
+static void VerifyAOTImportCalls(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.enter_setup("CBlkDev *callbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("callbd->max_blk=511;BlkDevAdd(callbd,,0,1);Drv('B');");
+  test.enter_setup("U8 *callsrc=CAlloc(512);");
+  test.enter_setup(R"(CatPrint(callsrc,"import I64i PeerA(I64i x);\n");)");
+  test.enter_setup(R"(CatPrint(callsrc,"import I64i PeerB(I64i x);\n");)");
+  test.enter_setup(R"(CatPrint(callsrc,"I64i Probe(){I64i x=7;");)");
+  test.enter_setup(R"(CatPrint(callsrc,"return PeerA(PeerB(x))+PeerA(x+1);}\n");)");
+  // The reference reads the next token before emitting the function body.
+  test.enter_setup(R"(CatPrint(callsrc,";\n");)");
+  test.enter_setup(R"(CatPrint(callsrc,"%cexe {Option(0x25,ON);}\n",35);)");
+  test.enter_setup(R"(CatPrint(callsrc,"I64i Wide(){return PeerA(7);}\n");)");
+  test.enter_setup(R"(FileWrite("CALL.HC",callsrc,StrLen(callsrc));)");
+  test.enter_setup(R"("Calls compile %d\n",Cmp("CALL.HC",,"CALL.BIN");)");
+  test.wait_text("Calls compile 0");
+  test.enter_setup("I64 callsize;");
+  test.enter_setup(R"(U8 *callbin=FileRead("CALL.BIN",&callsize);)");
+  test.enter_setup(R"("CALLS %X %X %X\n",callbin,&callsize,&callbin;)");
+  const auto fields=test.addresses("CALLS ",{1,8,8});
+  const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
+  Check(size>=32 && size<=512 && test.in_memory(fields[0],size),
+        "Invalid CALL.BIN address or size");
+  const auto path=test.dir/"CALL.BIN";
+  test.vm.Command(R"({"execute":"pmemsave","arguments":{"val":)"+
+                  std::to_string(fields[0])+R"(,"size":)"+std::to_string(size)+
+                  R"(,"filename":")"+path.string()+R"("}})");
+  const auto bytes=FileRead(path);
+  Check(bytes.size()==size,"Truncated CALL.BIN image");
+  const auto read32=[&](size_t pos) {
+    Check(pos<=bytes.size()-4,"Truncated CALL.BIN offset");
+    uint32_t value=0;
+    for (unsigned i=0;i<4;i++)
+      value|=uint32_t(bytes[pos+i])<<(8*i);
+    return value;
+  };
+  const size_t patch=read32(16);
+  Check(patch>=32 && patch<bytes.size(),
+        "Invalid CALL.BIN patch table");
+  size_t pos=patch;
+  size_t previous=patch;
+  size_t sites=0;
+  constexpr uint8_t types[]={11,8,8,8};
+  constexpr std::string_view names[]={"PeerA","","","PeerB"};
+  while (pos<bytes.size() && bytes[pos]) {
+    const auto type=bytes[pos++];
+    const size_t site=32+size_t(read32(pos));
+    pos+=4;
+    const auto start=pos;
+    while (pos<bytes.size() && bytes[pos])
+      ++pos;
+    Check(pos<bytes.size(),"Unterminated CALL.BIN symbol");
+    const std::string_view name(reinterpret_cast<const char *>(bytes.data()+start),
+                                pos++-start);
+    if (type==16)
+      continue;
+    Check(sites<std::size(types) && type==types[sites] && name==names[sites],
+          "Unexpected imported call order, name or type");
+    Check(site>=34 && site<previous,"Call patches must run newest first");
+    if (type==11)
+      Check(site+10<=patch && bytes[site-2]==0x48 && bytes[site-1]==0xBB &&
+            bytes[site+8]==0xFF && bytes[site+9]==0xD3,
+            "OPTf_USE_IMM64 call should load and call RBX");
+    else
+      Check(site+4<=patch && bytes[site-1]==0xE8,
+            "Default imported call should use CALL rel32");
+    previous=site;
+    ++sites;
+  }
+  Check(sites==std::size(types),"Missing CALL.BIN call patches");
+  std::cout<<"HolyC import groups and both call encodings matched TempleOS ("
+           <<size<<" bytes)\n";
+
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup("Free(callbin);*callsrc=0;");
+  test.enter_setup(R"(CatPrint(callsrc,"I64i PeerA(I64i x){return x+10;}\n");)");
+  test.enter_setup(R"(CatPrint(callsrc,"I64i PeerB(I64i x){return 2*x;}\n");)");
+  test.enter_setup(R"(FileWrite("PEER.HC",callsrc,StrLen(callsrc));)");
+  test.enter_setup(R"("Peer compile %d\n",Cmp("PEER.HC",,"PEER.BIN");)");
+  test.wait_text("Peer compile 0");
+  test.enter_setup(R"(Load("CALL.BIN",LDF_SILENT);)");
+  test.enter_setup("CHashTable *callht=Fs->hash_table;");
+  test.enter_setup(R"(CHash *calla=HashSingleTableFind("PeerA",callht,HTT_IMPORT_SYS_SYM);)");
+  test.enter_setup(R"(CHash *callb=HashSingleTableFind("PeerB",callht,HTT_IMPORT_SYS_SYM);)");
+  test.enter_setup(R"(CHash *calla2=HashSingleTableFind("PeerA",callht,HTT_IMPORT_SYS_SYM,2);)");
+  test.enter_setup(R"("Call pending %d %d %d\n",!!calla,!!callb,!calla2;)");
+  test.wait_text("Call pending 1 1 1");
+  test.enter_setup(R"(Load("PEER.BIN",LDF_SILENT);)");
+  test.enter_setup("I64 callexp=HTT_EXPORT_SYS_SYM;");
+  test.enter_setup(R"(I64 callprobe=HashVal(HashFind("Probe",callht,callexp));)");
+  test.enter_setup(R"(I64 callwide=HashVal(HashFind("Wide",callht,callexp));)");
+  test.enter_setup(R"("Call linked %d %d\n",Call(callprobe),Call(callwide);)");
+  test.wait_text("Call linked 42 17");
+}

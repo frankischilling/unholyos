@@ -57,9 +57,9 @@ class CCodeOut
 {
 public:
   explicit CCodeOut(uint8_t *buf,CAOT *aot,const COptRegPlan &locals,
-                    CFloatConsts &float_consts,size_t float_start=0)
+                    CFloatConsts &float_consts,bool use_imm64,size_t float_start=0)
       : buf(buf),aot(aot),locals(locals),float_consts(float_consts),
-        float_start(float_start)
+        float_start(float_start),use_imm64(use_imm64)
   {
   }
 
@@ -377,6 +377,20 @@ public:
     if (buf && !AOTRelAdd(*aot,aot->size+size,symbol,nullptr,IET_REL_I32))
       failed=true;
     Immediate(0,4);
+  }
+
+  void ImportCall(CHashSrcSym &sym)
+  {
+    if (use_imm64)
+      Bytes(0x48,0xBB); // MOV RBX,imm64
+    else
+      Byte(0xE8); // CALL rel32
+    if (buf && !AOTImportAdd(*aot,sym,aot->size+size,
+                             use_imm64 ? IET_IMM_I64 : IET_REL_I32))
+      failed=true;
+    Immediate(0,use_imm64 ? 8 : 4);
+    if (use_imm64)
+      Bytes(0xFF,0xD3); // CALL RBX
   }
 
   void JitRange(const uint8_t *base,size_t span)
@@ -707,6 +721,7 @@ private:
   const COptRegPlan &locals;
   CFloatConsts &float_consts;
   size_t float_start;
+  bool use_imm64;
   uint32_t *source_lines=nullptr,*source_line=nullptr;
   uint32_t source_min=0,source_max=0,source_base=0;
   size_t source_offset=0;

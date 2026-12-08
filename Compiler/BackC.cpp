@@ -19,13 +19,15 @@ static void FunAddress(CCodeOut &out, const CHashFun &fun, bool indirect)
                          : reinterpret_cast<uintptr_t>(fun.exe_addr));
 }
 
-static void FunCall(CCodeOut &out,const CHashFun &fun)
+static void FunCall(CCodeOut &out,CHashFun &fun)
 {
   if (!out.AOT()) {
     const bool indirect=fun.cls.flags&CF_EXTERN;
     out.JitCall(indirect?reinterpret_cast<uintptr_t>(&fun.exe_addr):
                          reinterpret_cast<uintptr_t>(fun.exe_addr),indirect);
-  } else if (!fun.ext_lst && !fun.cls.sym.import_name &&
+  } else if (fun.cls.sym.hash.type & HTF_IMPORT)
+    out.ImportCall(fun.cls.sym);
+  else if (!fun.ext_lst && !fun.cls.sym.import_name &&
              !(fun.cls.flags&FF__EXTERN))
     out.RelCall(&fun);
   else {
@@ -932,7 +934,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (op == IC_CALL || op == IC_CALL_INDIRECT || op == IC_CALL_TRY) {
     bool spilled=out.SpillR9();
     stack_slots+=spilled;
-    auto *fun = reinterpret_cast<const CHashFun *>(node.data);
+    auto *fun = reinterpret_cast<CHashFun *>(node.data);
     uint32_t slots = node.right, arg = node.left;
     bool indirect_call = op == IC_CALL_INDIRECT;
     // SysTryHC aligns its own C++ call and saves the unpadded guest stack.
@@ -1882,7 +1884,8 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   // Keep sizing and emission on the same compile-time setting.
   const int frame_init=fun && sys_var_init_flag ? sys_var_init_val : -1;
   CFloatConsts float_consts;
-  CCodeOut size(nullptr,aot,locals,float_consts);
+  const bool use_imm64=aot && GetOptionCpp(OPTf_USE_IMM64);
+  CCodeOut size(nullptr,aot,locals,float_consts,use_imm64);
   if (!SizeFunction(size,coc,root,type,fun,frame_init,mask,trace.items))
     return nullptr;
   const auto reserved_code=size.size;
@@ -1939,7 +1942,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
     lines[0] = base;
     lines[info.max_line - info.min_line + size_t{1}] = base + total_size;
   }
-  CCodeOut out(result,aot,locals,float_consts,float_start);
+  CCodeOut out(result,aot,locals,float_consts,use_imm64,float_start);
   constexpr uint64_t final_pass=uint64_t{1}<<10;
   if (mask&final_pass) {
     cc->pass=10;
