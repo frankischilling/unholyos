@@ -1,25 +1,33 @@
 #pragma once
 
+static auto CaptureAOTModule(CCharacterGraphicsTest &test,const char *name,
+                             const char *tag,size_t min_size,size_t max_size)
+{
+  test.enter_setup(std::string("aotbin=FileRead(\"")+name+"\",&aotsize);");
+  test.enter_setup(std::string("\"")+tag+R"(%X %X %X\n",aotbin,&aotsize,&aotbin;)");
+  const auto fields=test.addresses(tag,{1,8,8});
+  const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
+  Check(min_size<=size && size<=max_size && test.in_memory(fields[0],size),
+        (std::string("Unexpected address or size for ")+name).c_str());
+  const auto path=test.dir/name;
+  test.vm.Command(R"({"execute":"pmemsave","arguments":{"val":)"+
+                  std::to_string(fields[0])+R"(,"size":)"+std::to_string(size)+
+                  R"(,"filename":")"+path.string()+R"("}})");
+  test.enter_setup("Free(aotbin);");
+  auto bytes=FileRead(path);
+  Check(bytes.size()==size,"Truncated AOT module capture");
+  return bytes;
+}
+
 static void VerifyAOTModuleOrder(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
   test.enter_setup("CBlkDev *ordbd=BlkDevNextFreeSlot('B',BDT_RAM);");
   test.enter_setup("ordbd->max_blk=511;BlkDevAdd(ordbd,,0,1);Drv('B');");
-  test.enter_setup("I64 ordsize;U8 *ordbin;");
+  test.enter_setup("I64 aotsize;U8 *aotbin;");
   auto read=[&](const char *name,const char *tag,size_t expected_size) {
-    test.enter_setup(std::string("ordbin=FileRead(\"")+name+"\",&ordsize);");
-    test.enter_setup(std::string("\"")+tag+R"(%X %X %X\n",ordbin,&ordsize,&ordbin;)");
-    const auto fields=test.addresses(tag,{1,8,8});
-    const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
-    Check(size==expected_size && test.in_memory(fields[0],size),
-          (std::string("Unexpected size of ")+name).c_str());
-    const auto path=test.dir/name;
-    test.vm.Command(R"({"execute":"pmemsave","arguments":{"val":)"+
-                    std::to_string(fields[0])+R"(,"size":)"+std::to_string(size)+
-                    R"(,"filename":")"+path.string()+R"("}})");
-    test.enter_setup("Free(ordbin);");
-    return FileRead(path);
+    return CaptureAOTModule(test,name,tag,expected_size,expected_size);
   };
   test.enter_setup(R"(U8 *ordsrc="U8 *b=\"b\",*a=\"a\";\n";)");
   test.enter_setup(R"(FileWrite("ORD.HC",ordsrc,StrLen(ordsrc));)");
@@ -137,19 +145,8 @@ static void VerifyAOTImportCalls(CCharacterGraphicsTest &test)
   test.enter_setup(R"(FileWrite("CALL.HC",callsrc,StrLen(callsrc));)");
   test.enter_setup(R"("Calls compile %d\n",Cmp("CALL.HC",,"CALL.BIN");)");
   test.wait_text("Calls compile 0");
-  test.enter_setup("I64 callsize;");
-  test.enter_setup(R"(U8 *callbin=FileRead("CALL.BIN",&callsize);)");
-  test.enter_setup(R"("CALLS %X %X %X\n",callbin,&callsize,&callbin;)");
-  const auto fields=test.addresses("CALLS ",{1,8,8});
-  const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
-  Check(size>=32 && size<=512 && test.in_memory(fields[0],size),
-        "Invalid CALL.BIN address or size");
-  const auto path=test.dir/"CALL.BIN";
-  test.vm.Command(R"({"execute":"pmemsave","arguments":{"val":)"+
-                  std::to_string(fields[0])+R"(,"size":)"+std::to_string(size)+
-                  R"(,"filename":")"+path.string()+R"("}})");
-  const auto bytes=FileRead(path);
-  Check(bytes.size()==size,"Truncated CALL.BIN image");
+  test.enter_setup("I64 aotsize;U8 *aotbin;");
+  const auto bytes=CaptureAOTModule(test,"CALL.BIN","CALLS ",32,512);
   const auto read32=[&](size_t pos) {
     Check(pos<=bytes.size()-4,"Truncated CALL.BIN offset");
     uint32_t value=0;
@@ -194,10 +191,10 @@ static void VerifyAOTImportCalls(CCharacterGraphicsTest &test)
   }
   Check(sites==std::size(types),"Missing CALL.BIN call patches");
   std::cout<<"HolyC import groups and both call encodings matched TempleOS ("
-           <<size<<" bytes)\n";
+           <<bytes.size()<<" bytes)\n";
 
   test.enter_setup("DocClear(,1);");
-  test.enter_setup("Free(callbin);*callsrc=0;");
+  test.enter_setup("*callsrc=0;");
   test.enter_setup(R"(CatPrint(callsrc,"I64i PeerA(I64i x){return x+10;}\n");)");
   test.enter_setup(R"(CatPrint(callsrc,"I64i PeerB(I64i x){return 2*x;}\n");)");
   test.enter_setup(R"(FileWrite("PEER.HC",callsrc,StrLen(callsrc));)");
@@ -219,4 +216,55 @@ static void VerifyAOTImportCalls(CCharacterGraphicsTest &test)
   test.enter_setup(R"(I64 callend=HashVal(HashFind("Boundary",callht,callexp));)");
   test.enter_setup(R"("Call boundary %d\n",Call(callend);)");
   test.wait_text("Call boundary 14");
+}
+
+static void VerifyAOTImportData(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.enter_setup("CBlkDev *databd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("databd->max_blk=511;BlkDevAdd(databd,,0,1);Drv('B');");
+  test.enter_setup("U8 *datasrc=CAlloc(128);");
+  test.enter_setup(R"(CatPrint(datasrc,"import I64i AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(datasrc,"I64i ImportPeek(){AotWatch++;\n");)");
+  test.enter_setup(R"(CatPrint(datasrc,"return AotWatch;}\n");)");
+  test.enter_setup(R"(FileWrite("DATA.HC",datasrc,StrLen(datasrc));)");
+  test.enter_setup(R"("Data compile %d\n",Cmp("DATA.HC",,"DATA.BIN");)");
+  test.wait_text("Data compile 0");
+  test.enter_setup("I64 aotsize;U8 *aotbin;");
+  const auto bytes=CaptureAOTModule(test,"DATA.BIN","DATA ",112,112);
+  constexpr uint8_t code[]={
+    0x55,0x48,0x8B,0xEC,
+    0xB8,0,0,0,0,0x48,0x63,0xC0,0x48,0xFF,0,
+    0xB8,0,0,0,0,0x48,0x63,0xC0,0x48,0x8B,0,0x5D,0xC3
+  };
+  constexpr uint8_t patches[]={
+    16,0,0,0,0,'I','m','p','o','r','t','P','e','e','k',0,
+    9,16,0,0,0,'A','o','t','W','a','t','c','h',0,
+    9,5,0,0,0,0, 0
+  };
+  Check(ReadLE(bytes,16,8)==64 &&
+        std::equal(std::begin(code),std::end(code),bytes.begin()+32) &&
+        std::equal(std::begin(patches),std::end(patches),bytes.begin()+64),
+        "DATA.BIN differs from the pinned global import instructions or patches");
+
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(datasrc,"I64i AotWatch=39;\n");)");
+  test.enter_setup(R"(FileWrite("VAL.HC",datasrc,StrLen(datasrc));)");
+  test.enter_setup(R"("Value compile %d\n",Cmp("VAL.HC",,"VAL.BIN");)");
+  test.wait_text("Value compile 0");
+  test.enter_setup(R"(Load("DATA.BIN",LDF_SILENT);)");
+  test.enter_setup("CHashTable *dataht=Fs->hash_table;");
+  test.enter_setup("I64 datapend=HTT_IMPORT_SYS_SYM,dataexp=HTT_EXPORT_SYS_SYM;");
+  test.enter_setup(R"(CHash *found=HashSingleTableFind("AotWatch",dataht,datapend);)");
+  test.enter_setup(R"(CHash *extra=HashSingleTableFind("AotWatch",dataht,datapend,2);)");
+  test.enter_setup(R"("Data pending %d %d\n",!!found,!extra;)");
+  test.wait_text("Data pending 1 1");
+  test.enter_setup(R"(Load("VAL.BIN",LDF_SILENT);)");
+  test.enter_setup(R"(I64 datapeek=HashVal(HashFind("ImportPeek",dataht,dataexp));)");
+  test.enter_setup(R"("Data value %d\n",Call(datapeek);)");
+  test.wait_text("Data value 40");
+  test.enter_setup(R"("Data again %d\n",Call(datapeek);)");
+  test.wait_text("Data again 41");
+  std::cout<<"Global import instructions, patch group and late linking matched TempleOS\n";
 }

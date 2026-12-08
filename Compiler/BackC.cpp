@@ -1105,10 +1105,12 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op == IC_GLBL_ADDR) {
-    auto *var = reinterpret_cast<const CHashGlblVar *>(node.data);
+    auto *var = reinterpret_cast<CHashGlblVar *>(node.data);
     if (out.AOT()) {
       if (var->flags & GVF_DATA_HEAP)
         out.HeapGlblAddress(*var->heap_glbl);
+      else if (var->sym.hash.type & HTF_IMPORT)
+        out.ImportAddress(var->sym);
       else
         out.RelAddress(var->flags & GVF_ALIAS
                            ? static_cast<const void *>(var->data_addr)

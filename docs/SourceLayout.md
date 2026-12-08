@@ -432,6 +432,12 @@ declaration and writes them with the assembler groups in hash order.
 options for that function. `PrsStmt.cpp::PrsFun` uses the same lookahead
 in AOT mode.
 
+For a HolyC global declared with `import` or `_import`,
+`OptPass789A.HC::OptPass789A` loads an `IET_IMM_U32` address and sign-extends
+it to 64 bits. The compiler emits the same instructions and groups the
+patches by declaration, newest first. The address encoding follows the
+reference's signed 32-bit limit.
+
 `Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
 `_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current
 task's dictionary for a HolyC function or a system export. The numbered
