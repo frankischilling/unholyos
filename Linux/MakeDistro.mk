@@ -3,7 +3,7 @@ GRAPHICS_DEMOS := Demo/Graphics/3DPoly.HC Demo/Graphics/Box.HC Demo/Graphics/Doo
 	Demo/PullDownMenu.HC Demo/ExtChars.HC Demo/Prompt.HC Demo/Progress.HC Demo/Graphics/Blot.HC Demo/Graphics/WinZBuf.HC Demo/Graphics/PanText.HC Demo/Graphics/Palette.HC Demo/Graphics/Grid.HC Demo/Graphics/Lines.HC Demo/Graphics/Transform.HC $(addprefix Demo/Lectures/,GraphicsCPULoad.HC MiniGrLib.HC ScrnMemory.HC) $(SPRITE_EXTENTS_DEMO) $(SPRITE_CODE_DEMO)
 GRAPHICS_DEMOS += Demo/Graphics/Shadow.HC Demo/Graphics/CharAnimation.HC Demo/Graphics/FontEd.HC
 GRAPHICS_DEMOS += Demo/Graphics/SpritePlot.HC Demo/Graphics/SpritePlot3D.HC Demo/Graphics/Speedline.HC Demo/Graphics/NetOfDots.HC
-GRAPHICS_DEMOS += Demo/Graphics/SpriteRaw.HC
+GRAPHICS_DEMOS += Demo/Graphics/SpriteRaw.HC Demo/Graphics/Collision.HC
 GRAPHICS_DEMOS += Demo/Graphics/LowPassFilter.HC Demo/Graphics/Bounce.HC Demo/Graphics/ScrollBars.HC
 GRAPHICS_DEMOS += Demo/Graphics/Pick.HC Demo/Graphics/Pick3D.HC Demo/Graphics/LightTable.HC
 GRAPHICS_DEMOS += Demo/Graphics/RotateTank.HC

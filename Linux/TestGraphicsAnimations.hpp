@@ -365,6 +365,66 @@ static void VerifySpritePlot3D(CCharacterGraphicsTest &test)
   std::cout << "SpritePlot3D animated, matched two stock frames and restored its callback\n";
 }
 
+static void VerifySpriteCollision(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  EnterGraphicsDemo(test);
+  test.enter_setup(R"("CLLIVE %X %X %X\n",&Fs->draw_it,&winmgr.updates,Fs;)");
+  const auto live=test.addresses("CLLIVE ");
+  const auto draw=live[0],updates=live[1];
+  const auto original=ReadPhysical<1>(vm,draw)[0];
+  test.cmd(test.reference ? R"(ExeFile("Collision.HC.Z");)" :
+                            R"(ExeFile("Collision.HC");)");
+  test.wait([&](const auto &) { return ReadPhysical<1>(vm,draw)[0]!=original; },
+            "Collision.HC did not install its draw callback");
+  const auto before=ReadPhysical<1>(vm,updates)[0];
+  const auto start=Clock::now();
+  std::this_thread::sleep_for(2s);
+  const auto frames=ReadPhysical<1>(vm,updates)[0]-before;
+  const auto elapsed=std::chrono::duration<double>(Clock::now()-start).count();
+  Check(frames!=0,"The window manager did not redraw Collision.HC");
+  test.snapshot("collision-live");
+  test.key("esc");
+  test.wait([&](const auto &) { return ReadPhysical<1>(vm,draw)[0]==original; },
+            "Collision.HC did not restore its draw callback");
+  test.wait_text("T:/Demo/Graphics>");
+
+  test.enter_setup("CDC *cd=DCNew(Fs->pix_width,Fs->pix_height);");
+  test.enter_setup("I64 cx=Fs->pix_left+(Fs->pix_width>>1);");
+  test.enter_setup("I64 cy=Fs->pix_top+(Fs->pix_height>>1);");
+  test.enter_setup(R"("CLDC %X %X %X\n",cd->body,&cd->collision_cnt,cd;)");
+  const auto [body,count,dc]=test.addresses("CLDC ",{1,8,sizeof(CDC)});
+  const auto [width,stride,height]=ReadPhysical<3>(vm,dc+offsetof(CDC,width),'w');
+  Check(64<width && width<=stride && stride<=640 && 64<height && height<=480,
+        "Invalid Collision.HC raster extent");
+  Check(test.in_memory(body,stride*height),"Invalid Collision.HC raster address");
+  struct CCollisionCase
+  {
+    int offset;
+    uint64_t count,hash;
+  };
+  constexpr CCollisionCase stock[]{{96,0,0x86EF9627CFF8F782},
+                                   {0,236,0x95611FD02F06C21B}};
+  for (const auto &sample:stock) {
+    const auto offset=sample.offset;
+    test.enter_setup("MsSet(cx+"+std::to_string(offset)+",cy);DCFill(cd,WHITE);DrawIt(Fs,cd);");
+    test.enter_setup(R"("Collision case %d\n",)"+std::to_string(offset)+";");
+    test.wait_text("Collision case "+std::to_string(offset));
+    const auto n=ReadPhysical<1>(vm,count)[0];
+    const auto path=test.dir/("collision-"+std::to_string(offset)+".bin");
+    const auto pixels=CaptureCompilerMemory(vm,path,body,stride*height);
+    uint64_t hash=14695981039346656037ULL;
+    for (const auto pixel:pixels)
+      hash=(hash^pixel)*1099511628211ULL;
+    std::cout<<"Collision.HC offset "<<offset<<", count "<<n
+             <<", raster "<<std::hex<<hash<<std::dec<<'\n';
+    Check(n==sample.count && hash==sample.hash,
+          "Collision.HC collision count or raster differs from stock TempleOS");
+  }
+  test.enter_setup("DCDel(cd);");
+  std::cout<<"Collision.HC "<<frames/elapsed<<" window updates/s\n";
+}
+
 static void VerifyCommonAncestor(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;

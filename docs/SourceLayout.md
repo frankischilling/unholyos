@@ -58,6 +58,14 @@ from the pinned source. It matches the stock DVD's 808-byte uncompressed file.
 `make test-sprite-raw` runs it from the ISO and checks the raster produced by
 `Sprite` for the packed stack record, including the lines and flood fill.
 
+`make test-sprite-collision` runs Terry A. Davis's original
+`Demo/Graphics/Collision.HC`. It checks that Esc restores the draw callback.
+At the centered and separated pointer positions, the original callback
+produces collision counts of 236 and 0 and matches both 284,544-byte stock
+rasters. Use `build/Linux/TestBoot --sprite-collision-reference qemu-system-x86_64
+/path/to/TOS_Distro.ISO build/sprite-collision-reference` to repeat the stock
+PC test with one qemu64 vCPU and 512 MiB.
+
 The DVD also includes Terry A. Davis's unmodified `Demo/Graphics/LowPassFilter.HC`.
 `make test-low-pass-filter` compares the five plots with stock TempleOS and
 checks the result bits of `Adam/AMathODE.HC::LowPass1` for a rounding-sensitive
