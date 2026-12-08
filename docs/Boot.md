@@ -6744,6 +6744,29 @@ so the traces leave the demo frames intact. It removes the device
 before the terminal starts. Booting the raw renderer on a VGA
 text-mode console remains unverified.
 
+## Original serial driver
+
+The distribution includes Terry A. Davis's `Doc/Comm.HC` byte for byte
+from the pinned checkout. The probe loads that file from the guest DVD
+and checks the IRQ 3 and IRQ 4 entries installed by `CommInit`. It opens
+COM1 through `CommInit8n1`, sends binary and formatted output through
+`CommPutBlk` and `CommPrint`, and receives bytes via `IRQComm4` and the
+driver's RX FIFO. The test reinitializes the UART at 9600 baud, then restores
+the original UART settings, PIC mask, and interrupt vectors.
+
+GCC, Clang, and the stock TempleOS DVD passed on QEMU 8.2.2 with `pc`,
+`qemu64`, one vCPU, and 512 MiB. Each guest connects COM1 to a private Unix
+socket. The host checks outgoing and incoming bytes in separate phases.
+In internal UART loopback, both systems received only the first queued
+byte while the remaining transfers waited for another interrupt edge.
+The external serial test exercises each direction without that condition.
+
+```sh
+make -j8 test-comm
+build/Linux/TestBoot --comm-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/comm-reference
+```
+
 ## Raw debugger reports
 
 `Linux/Fixtures/RawReportProbe.HC` verifies all 16 saved register

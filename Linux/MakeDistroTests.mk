@@ -46,6 +46,16 @@ $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
 
 test: test-digital-logic $(DISTRO_APP_TESTS)
 
+COMM_TEST_ISO := $(BUILD)/comm-test.iso
+$(COMM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(DISTRO_MEDIA) $(AC_STANDBY) Linux/MakeDistro.mk Linux/Fixtures/CommProbe.HC
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(DISTRO_ARGS) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) --file Linux/Fixtures/CommProbe.HC
+
+.PHONY: test-comm
+test-comm: $(COMM_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --comm "$(QEMU)" $(COMM_TEST_ISO) $(BUILD)/comm
+
+test: test-comm
+
 .PHONY: test-window-border-unwind
 test-window-border-unwind: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --window-border-unwind "$(QEMU)" $(TEST_ISO) $(BUILD)/window-border-unwind
