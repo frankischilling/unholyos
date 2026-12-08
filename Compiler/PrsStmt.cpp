@@ -460,17 +460,14 @@ private:
         CAOTBinBlk *slot = nullptr;
         if (aot) {
           // Reserve the slot before parsing the code or literals that initialize it.
-          if (member->size) {
-            slot = AOTStore(*aot, data, nullptr, nullptr, member->size);
-            if (!slot)
-              return false;
-          } else if (!AOTLabel(*aot, data, nullptr, aot->size))
+          slot = AOTStore(*aot, data, nullptr, nullptr, member->size);
+          if (!slot)
             return false;
         }
-        if (!PrsVarInit(state, *cls, member->dim, data))
+        if (!PrsVarInit(state, *cls, member->dim, data, slot))
           return false;
         if (slot)
-          AOTFill(*aot, *slot, data);
+          AOTFill(*slot, data);
         continue;
       }
       member->size = cls->size * member->dim.total_cnt;
@@ -1210,7 +1207,7 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
       HashDel(&var->sym.hash);
       return false;
     }
-    if (!PrsVarInit(state, type, var->dim, var->data_addr, var)) {
+    if (!PrsVarInit(state, type, var->dim, var->data_addr)) {
       HashDel(&var->sym.hash);
       return false;
     }
@@ -1246,7 +1243,7 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
       return false;
   }
   if (definition && !aot_heap && !bootstrap_alias &&
-      !PrsVarInit(state, type, var->dim, var->data_addr, var))
+      !PrsVarInit(state, type, var->dim, var->data_addr, slot))
     return false;
   if (definition && !aot) {
     for (uint64_t i = 2;; ++i) {
@@ -1264,7 +1261,7 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
     return false;
   }
   if (slot)
-    AOTFill(*aot, *slot, var->data_addr);
+    AOTFill(*slot, var->data_addr);
   return true;
 }
 

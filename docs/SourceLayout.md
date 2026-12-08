@@ -395,8 +395,9 @@ storage and fill the rounded extent when `sys_var_init_flag` is set.
 padding. It lays out the statics before the function's instructions.
 An empty static takes the current module offset and consumes no bytes.
 `PrsVarLst` and `PrsLocal` reserve the slot before emitting literal data
-or runtime code for the initializer. `AOTFill` copies the initialized
-bytes into the reserved slot and binds absolute pointer patches to it.
+or runtime code for the initializer. `PrsScalarInit` records literal
+pointer patches using the reserved slot's module offset. `AOTFill` copies
+the initialized bytes into that slot.
 `PrsVar.cpp` appends string literals and load-time initializer code at
 their emitted length, matching the byte writes in `PrsVar.HC::PrsVarInit`.
 

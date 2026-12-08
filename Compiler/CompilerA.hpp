@@ -343,8 +343,9 @@ bool PrsMemberPath(CCmpState &state, CHashClass *&cls, uint64_t &offset,
 bool PrsArrayDims(CCmpState &state, CArrayDim &dim, size_t item_size);
 uint8_t *PrsVarAlloc(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
                      CHeapCtrl *heap, uint64_t align = 1);
+struct CAOTBinBlk;
 bool PrsVarInit(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
-                uint8_t *data, const void *symbol = nullptr);
+                uint8_t *data, const CAOTBinBlk *slot = nullptr);
 constexpr unsigned PTR_STARS_NUM = 4;
 
 enum CRawType : uint8_t
@@ -787,7 +788,7 @@ struct CAOT
   CAOTImportExport *first_ie = nullptr, *last_ie = nullptr;
   CAOTHeapGlbl *heap_glbls = nullptr;
   CAsmAOTRef *asm_unresolved = nullptr;
-  size_t size = 0, warning_cnt = 0, pending_abs_sites = 0;
+  size_t size = 0, warning_cnt = 0;
   uint8_t max_align_bits = 3;
   uint64_t org = INVALID_PTR;
   unsigned lst_col = 0;
@@ -848,7 +849,7 @@ void AOTAsmRefsDel(CAOT &aot);
 void AsmLineLst(CCmpCtrl &cc, CAsmListing &listing, size_t rip);
 void AsmListCode(CAsmListing &listing, uint64_t value, unsigned width);
 bool MapFileWrite(const CHashTable &table, const char *name, uint8_t drv_let);
-void AOTFill(CAOT &aot, CAOTBinBlk &block, const uint8_t *body);
+void AOTFill(CAOTBinBlk &block, const uint8_t *body);
 CAOTBinBlk *AOTStore(CAOT &aot, const void *symbol, const char *name,
                      const uint8_t *body, size_t size, bool main = false,
                      size_t align = 8);
