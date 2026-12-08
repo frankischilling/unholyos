@@ -45,7 +45,7 @@ static void VerifyAndNotMod(CCharacterGraphicsTest &test)
 
 static void VerifyFixedPoint(CCharacterGraphicsTest &test)
 {
-  test.vm.ResetDeadline(180s);
+  test.vm.ResetDeadline(5min);
   test.cmd("WinMax;AutoComplete(0);");
   if (test.reference) {
     test.upload(fs::absolute("Demo/Lectures/FixedPoint.HC"),false,false);
@@ -53,9 +53,15 @@ static void VerifyFixedPoint(CCharacterGraphicsTest &test)
   } else
     test.cmd(R"(DocClear(,1);ExeFile("::/Demo/Lectures/FixedPoint.HC");"FP end %d\n",6*7;)");
 
-  const auto lecture=test.visible(test.wait([](const auto &cells) {
-    return CCharacterGraphicsTest::visible(cells).find("FP end 42")!=std::string::npos;
-  },"FixedPoint.HC did not return",4500));
+  // Both loops run a billion iterations. Poll sparingly while TCG runs them.
+  const auto deadline=std::chrono::steady_clock::now()+4min;
+  auto lecture=test.visible(test.capture());
+  while (lecture.find("FP end 42")==std::string::npos) {
+    if (std::chrono::steady_clock::now()>=deadline)
+      throw std::runtime_error("FixedPoint.HC did not return\n"+lecture);
+    std::this_thread::sleep_for(250ms);
+    lecture=test.visible(test.capture());
+  }
   std::ofstream(test.dir/"fixed-point.txt")<<lecture;
   const std::regex sums(R"((Int|Float) Sum +:([0-9]+\.[0-9]+) Time: *([0-9]+\.[0-9]+)s)");
   constexpr const char *names[]{"Int","Float"};
