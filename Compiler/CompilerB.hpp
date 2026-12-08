@@ -307,33 +307,10 @@ public:
     LocalMove(reg,0);
   }
 
-  void LocalFrame(bool load,const COptReg &reg)
-  {
-    bool short_disp=reg.home_offset>=-128 && reg.home_offset<=127;
-    Bytes(reg.reg>=8?0x4C:0x48,load?0x8B:0x89,(short_disp?0x45:0x85)+((reg.reg&7)<<3));
-    Immediate(reg.home_offset,short_disp?1:4);
-  }
-
-  void SyncLocals(bool load,uint16_t mask=UINT16_MAX)
-  {
-    for (unsigned i=0;i<locals.count;i++)
-      if (locals.frame_observable || (mask&(1U<<locals.regs[i].reg)))
-        LocalFrame(load,locals.regs[i]);
-  }
-
-  unsigned LocalShadowSize() const
-  {
-    return (locals.shadow_bytes+15)&~15U;
-  }
-
   unsigned LocalsEnter()
   {
-    for (unsigned i=0;i<locals.count;i++) {
-      const auto reg=locals.regs[i].reg;
-      if (reg>=8)
-        Byte(0x41);
-      Byte(0x50+(reg&7));
-    }
+    for (unsigned i=0;i<locals.count;i++)
+      PushReg(locals.regs[i].reg);
     // IC_ENTER loads register parameters at their declared width. Locals
     // keep the incoming register value until the HolyC code assigns them.
     for (unsigned i=0;i<locals.count;i++) {
@@ -347,12 +324,10 @@ public:
 
   void LocalsLeave()
   {
-    if (locals.frame_observable)
-      SyncLocals(false);
     for (unsigned i=locals.count;i;i--) {
       const auto reg=locals.regs[i-1].reg;
       if (reg>=8)
-        Byte(0x41);
+        Byte(0x49);
       Byte(0x58+(reg&7));
     }
   }

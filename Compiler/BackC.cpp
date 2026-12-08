@@ -973,8 +973,6 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
         return false;
       arg = push.right;
     }
-    // Synchronize observable homes after evaluating the arguments and target.
-    out.SyncLocals(false,node.call_frame_mask);
     if (indirect_call) {
       const auto disp=8*slots;
       out.Bytes(0xFF,disp<=INT8_MAX?0x54:0x94,0x24); // CALL [RSP+disp]
@@ -984,7 +982,6 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     uint32_t drop = pad + indirect_call + (FunPopsArgs(*fun) ? 0 : slots);
     if (drop)
       out.StackAdjust(8 * drop);
-    out.SyncLocals(true,node.call_frame_mask);
     out.RestoreR9(spilled);
     return true;
   }
@@ -1757,7 +1754,7 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
   const bool interrupt = fun && (fun->cls.flags & FF_INTERRUPT);
   if (fun) {
     out.Bytes(0x55, 0x48, 0x89, 0xE5); // PUSH RBP / MOV RBP,RSP
-    auto frame_size = static_cast<int32_t>(((-fun->cls.size+15)&~15)+out.LocalShadowSize());
+    auto frame_size = static_cast<int32_t>((-fun->cls.size+15)&~15);
     if (frame_size)
       out.StackAdjust(-frame_size);
     if (interrupt)
@@ -1863,7 +1860,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   const bool no_reg_var = GetOptionCpp(OPTf_NO_REG_VAR);
   COptRegPlan locals;
   if (fun) {
-    OptPass3(coc.code,coc.Count(),*fun,locals,no_reg_var,aot!=nullptr,OptNativeRandEntry);
+    OptPass3(coc.code,coc.Count(),*fun,locals,no_reg_var);
     if (coc.cmp)
       for (unsigned i=0;i<locals.count;i++)
         if (locals.regs[i].automatic && locals.regs[i].m->size<8)

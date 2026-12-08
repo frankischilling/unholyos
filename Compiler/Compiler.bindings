@@ -342,12 +342,6 @@ import native _Z8KillTaskP5CTaskb __unholyos_sysv.KillTask
 import native _Z9DocRecalcR4CDocm __unholyos_sysv.DocRecalc
 import native _Z9DocUnlockR4CDoc __unholyos_sysv.DocUnlock
 
-import holyc RandI16HC RandI16
-import holyc RandU16HC RandU16
-import holyc RandI32HC RandI32
-import holyc RandU32HC RandU32
-import holyc RandI64HC RandI64
-import holyc RandU64HC RandU64
 
 import holyc DCRstHC DCRst
 import holyc DCSymmetry3SetHC DCSymmetry3Set
