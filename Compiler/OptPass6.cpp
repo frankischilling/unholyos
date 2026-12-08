@@ -45,7 +45,7 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
       return node.data && !OptContextTransfer(node);
     case IC_DEREF: {
       if (node.local_reg)
-        return node.local_reg>=12 && node.local_reg<=15;
+        return ICLocalReg(node);
       const auto &addr=node.address;
       if (!addr.valid)
         return child(node.left);
@@ -74,7 +74,7 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
         case COptRhsKind::Frame:
           break;
         case COptRhsKind::Reg:
-          if (node.rhs.reg<12 || node.rhs.reg>15)
+          if (node.rhs.reg>=16 || !(OPT_LOCAL_REGS&(1U<<node.rhs.reg)))
             return false;
           break;
         default:

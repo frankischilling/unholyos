@@ -4429,16 +4429,26 @@ statics, plain indirect stores, and floating-point arithmetic.
 
 `OptPass5.cpp` selects sign-extended immediate, promoted register and simple
 64-bit frame-memory operands for integer addition, subtraction,
-multiplication, bitwise operations and comparisons. Frame-memory operands
-are read after the left subtree. Comparison chains and flag-sensitive
-functions retain the existing lowering. These are selected portions of
-the reference `OptPass4.HC`, `OptPass5.HC` and `BackLib.HC`, adapted to
-the indexed IR. Integer division, remainder, and variable shifts can load
+multiplication, bitwise operations and comparisons. A promoted narrow
+variable supplies its full register value. Frame-memory operands are read
+after the left subtree. Integer division, remainder, and variable shifts load
 the selected operand directly into RCX, following `BackA.HC::ICDiv`,
 `ICMod`, and `ICShift`. Frame operands still read the slot after the left
 expression, including when a call writes to that slot.
-Full operand allocation, complex memory operands, instruction scheduling
-and reference machine-code parity remain incomplete.
+
+`BackC.cpp` uses promoted pointer and index registers directly in memory
+operands, as in `Compiler/OptPass4.HC`. Its conditional branches follow
+`Compiler/BackB.HC::ICCmpAndBranch` by comparing qword memory with a
+register. The final link of a comparison chain can use this operand when
+there is no later comparison to consume the right value. Narrow memory
+values still extend before comparison. The common address selection also
+serves argument pushes. `ICSwap` takes promoted pointer operands directly
+and loads both values before either store, following `Compiler/BackC.HC`.
+
+`make test-address-fold` checks the emitted forms and runs the same source
+through the guest's JIT and AOT compilers. The stock DVD runs the shared
+behavior probe. Full operand allocation, instruction scheduling and exact
+machine-code parity remain incomplete.
 
 ## Stack temporaries and branch layout
 

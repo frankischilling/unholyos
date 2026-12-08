@@ -44,12 +44,13 @@ void OptPass5(CIntermediateCode *code,uint32_t count)
       node.rhs={COptRhsKind::Imm32,static_cast<int32_t>(right.data),0};
       continue;
     }
-    if (right.code!=IC_DEREF || TypeSize(right.type)!=8)
-      continue;
-    if (right.local_reg>=12 && right.local_reg<=15) {
-      node.rhs={COptRhsKind::Reg,0,right.local_reg};
+    // A promoted narrow variable retains its full register value.
+    if (const auto reg=ICLocalReg(right)) {
+      node.rhs={COptRhsKind::Reg,0,reg};
       continue;
     }
+    if (right.code!=IC_DEREF || TypeSize(right.type)!=8)
+      continue;
     // A direct frame slot needs neither an address computation nor a
     // conversion. Read it after the left operand, including any mutations
     // performed by the left subtree. Do not fold other memory expressions.

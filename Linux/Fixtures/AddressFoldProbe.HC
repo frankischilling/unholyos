@@ -146,6 +146,41 @@ Bool AddressFoldFixedOperands(I64 n,U64 noreg d,I64 noreg count)
   return n/(-3)==7 && n%5==-1 && (n<<count)==-84 && n%d==0;
 }
 
+I64 AddressFoldPromotedLoad(I64 reg R13 *p,I64 reg R12 i)
+{
+  return p[i];
+}
+
+Bool AddressFoldCmpRight(I64 reg R15 n,I64 reg R13 *p,I64 reg R12 i)
+{
+  if (n<p[i]) return TRUE;
+  return FALSE;
+}
+
+Bool AddressFoldCmpLeft(U64 reg R15 n,U64 reg R13 *p,I64 reg R12 i)
+{
+  if (p[i]<n) return TRUE;
+  return FALSE;
+}
+
+Bool AddressFoldCmpAfterCall(I64 reg R13 *p,I64 reg R12 i)
+{
+  if (AddressFoldSetDivisor(p)<p[i]) return TRUE;
+  return FALSE;
+}
+
+I64 AddressFoldNarrowAdd(I64 n)
+{
+  I32 reg R10 v=0x7FFFFFFF;
+  v++;
+  return n+v;
+}
+
+U0 AddressFoldSwap(I32 reg R10 *left,I32 reg R11 *right)
+{
+  SwapU32(left,right);
+}
+
 I64 BranchNear(I64 noreg n)
 {
   if (n) return 11;
@@ -316,6 +351,15 @@ U0 AddressFoldProbe()
       BranchLoop(0)==0 && BranchLoop(5)==15) res|=0x20000;
   if (AddressFoldDivisor(7)==-7 && AddressFoldFixedOperands(-21,5,2) &&
       AddressFoldRegShift(-21,2)==0x3FFFFFFFFFFFFFFA) res|=0x40000;
+  if (AddressFoldPromotedLoad(&d[1],-1)==-0x100000001 &&
+      AddressFoldCmpRight(-5,&d[1],0) && !AddressFoldCmpRight(-5,&d[1],-1) &&
+      !AddressFoldCmpLeft(7,&d[1],-1) && AddressFoldCmpLeft(-1,&d[1],0) &&
+      AddressFoldCmpAfterCall(d,0) && d[0]==3 && AddressFoldNarrowAdd(7)==0x80000007)
+    res|=0x80000;
+  AddressFoldSwap(c,c+1);
+  AddressFoldSwap(c,c);
+  if (c[0]==-2147483647 && c[1]==-123456789 && c[2]==-98765432)
+    res|=0x100000;
   "Address fold %X\n",res;
 }
 

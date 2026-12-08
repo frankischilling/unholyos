@@ -204,8 +204,6 @@ static void OptRegAssign(COptRegPlan &plan,const CScoredRegMember (&rank)[N],
   }
 }
 
-static constexpr uint16_t local_regs=0xFCC0; // REGG_LOCAL_* in KernelA.HH.
-
 static bool OptLocalCallSymbol(const CHashFun &fun)
 {
   const auto &sym=fun.cls.sym;
@@ -220,16 +218,16 @@ static uint16_t OptCallFrameMask(const CIntermediateCode &node)
     const auto &fun=*reinterpret_cast<const CHashFun *>(node.data);
     if (!(fun.cls.flags&CF_EXTERN) && fun.exe_addr && fun.cls.sym.dbg_info &&
         OptLocalCallSymbol(fun))
-      return fun.clobbered_reg_mask&local_regs;
+      return fun.clobbered_reg_mask&OPT_LOCAL_REGS;
   }
-  return local_regs;
+  return OPT_LOCAL_REGS;
 }
 
 void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
               COptRegPlan &plan,bool no_reg_var,bool aot)
 {
   plan.count=plan.shadow_bytes=0;
-  fun.used_reg_mask&=~local_regs;
+  fun.used_reg_mask&=~OPT_LOCAL_REGS;
   bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT), has_asm=false;
   bool stack_access=false;
   uint16_t call_clobbers=0;
@@ -279,18 +277,18 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
   // OptPass789A.HC saves all assigned local registers at entry. Keep the
   // conservative mask for assembly and raw frame access, and propagate
   // the masks of callees through ordinary generated functions.
-  fun.clobbered_reg_mask=(fun.clobbered_reg_mask&~local_regs) |
-      (plan.frame_observable ? local_regs : call_clobbers);
+  fun.clobbered_reg_mask=(fun.clobbered_reg_mask&~OPT_LOCAL_REGS) |
+      (plan.frame_observable ? OPT_LOCAL_REGS : call_clobbers);
   // A self-call has the effects already counted in this function.
   if (has_self_call)
     for (uint32_t i=0;i<count;i++)
       if (self_call(code[i]))
-        code[i].call_frame_mask=fun.clobbered_reg_mask&local_regs;
+        code[i].call_frame_mask=fun.clobbered_reg_mask&OPT_LOCAL_REGS;
 
   if (safe) {
     // Assembly can observe explicit register locals even without a HolyC read.
     for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
-      if (m->reg>=0 && m->reg<16 && (local_regs&(1U<<m->reg)) &&
+      if (m->reg>=0 && m->reg<16 && (OPT_LOCAL_REGS&(1U<<m->reg)) &&
           !OptRegUsed(plan,m,m->reg) && OptFrameMember(fun,*m) &&
           !OptFrameExposed(code,count,fun,m))
         OptRegAdd(plan,*m,m->reg);

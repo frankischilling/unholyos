@@ -601,7 +601,7 @@ struct CCodeBytes
 
 enum class CMemOp : uint8_t {
   Lea, Load, Store, Push, FltLoad, FltArith, FltStore, CmpImm8, CmpImmFull,
-  IncDec, Update, StoreImm
+  IncDec, Update, StoreImm, CmpRegMem, CmpMemReg
 };
 constexpr uint8_t CMEM_RIP=16;
 
@@ -647,6 +647,15 @@ struct CIntermediateCode
   bool to_i64_call = false;
   uint16_t call_frame_mask=UINT16_MAX;
 };
+
+constexpr uint16_t OPT_LOCAL_REGS=0xFCC0; // REGG_LOCAL_* in KernelA.HH.
+
+constexpr uint8_t ICLocalReg(const CIntermediateCode &node)
+{
+  const auto reg=node.local_reg;
+  return node.code==IC_DEREF && IsInt(node.type) && reg<16 &&
+         (OPT_LOCAL_REGS&(1U<<reg))?reg:0;
+}
 
 inline uint32_t ICF64Value(const CIntermediateCode *code,uint32_t index)
 {

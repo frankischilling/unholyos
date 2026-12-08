@@ -673,7 +673,7 @@ bool ICUnary(CCodeOut &out,CICode op,CRawType type);
 void ICMinMax(CCodeOut &out,CICode op);
 void ICBitOps(CCodeOut &out, CICode op, bool immediate, int64_t bit, bool used);
 void ICModU64(CCodeOut &out);
-void ICSwap(CCodeOut &out,CICode op);
+void ICSwap(CCodeOut &out,CICode op,uint8_t left,uint8_t right);
 void ICPort(CCodeOut &out,CICode op,bool immediate,uint8_t port);
 bool ICCopyTemplate(CCodeOut &out,CmpTemplate id);
 bool ICFTemplateFun(CCodeOut &out,CICode op,CRawType type);

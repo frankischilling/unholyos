@@ -174,6 +174,16 @@ Bool AddressNativeImmediate()
   return FALSE;
 }
 
+Bool AddressNativeBytes(U8 *name,U8 *entry,U64 bits,I64 width)
+{
+  I64 size=AddressNativeCodeSize(name,entry),i,j;
+  for (i=0;i+width<=size;i++) {
+    for (j=0;j<width && entry[i+j]==(bits>>(j*8)&255);j++) {}
+    if (j==width) return TRUE;
+  }
+  return FALSE;
+}
+
 I64 address_native_values[2],*address_native_ptr,address_native_order;
 
 I64 AddressNativeIndex()
@@ -241,6 +251,15 @@ U0 AddressFoldNativeProbe()
       AddressNativeBranch("BranchFar",&BranchFar,FALSE) &&
       AddressNativeBranch("BranchLoop",&BranchLoop,TRUE) &&
       AddressNativeBackJump()) res|=0x800;
+  if (AddressNativeBytes("AddressFoldPromotedLoad",&AddressFoldPromotedLoad,
+          0x00E5448B4B,5) &&
+      AddressNativeBytes("AddressFoldCmpRight",&AddressFoldCmpRight,0x00E57C3B4F,5) &&
+      AddressNativeBytes("AddressFoldCmpLeft",&AddressFoldCmpLeft,0x00E57C394F,5) &&
+      AddressNativeBytes("AddressFoldNarrowAdd",&AddressFoldNarrowAdd,0xC20349,3))
+    res|=0x1000;
+  if (AddressNativeBytes("AddressFoldSwap",&AddressFoldSwap,0x0A8B41,3) &&
+      AddressNativeBytes("AddressFoldSwap",&AddressFoldSwap,0x1289410B8941,6))
+    res|=0x2000;
   "Address fold native %X\n",res;
 }
 
