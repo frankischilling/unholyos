@@ -1,5 +1,28 @@
 #include "CompilerA.hpp"
 
+bool DirectAddress(const CIntermediateCode *code,const CIntermediateCode &node,
+                    CDirectAddress &direct)
+{
+  if (node.code!=IC_DEREF || node.local_reg)
+    return false;
+  const auto &addr=node.address;
+  const auto base=addr.valid?addr.base:node.left;
+  const auto index=addr.valid?addr.index:NO_IC;
+  auto address_reg=[&](uint32_t i) {
+    return TypeSize(code[i].type)==8?ICLocalReg(code[i]):0;
+  };
+  if (!addr.valid && code[base].code==IC_RBP) {
+    direct={5,16,0,int32_t(code[base].data)};
+    return true;
+  }
+  const uint8_t base_reg=base==NO_IC?5:address_reg(base);
+  const uint8_t index_reg=index==NO_IC?16:address_reg(index);
+  if (!base_reg || !index_reg)
+    return false;
+  direct={base_reg,index_reg,addr.shift,addr.disp};
+  return true;
+}
+
 uint16_t ICBuiltInFloatConst(uint64_t bits,bool no_builtin_const)
 {
   if (!bits) return 0xEED9; // FLDZ

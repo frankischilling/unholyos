@@ -266,7 +266,8 @@ constexpr std::string_view stack_growth_exceptions[]{"SGTest", "SGCross"};
 constexpr char integer_branch_output[]=
     "CB 1 2 1\nCB 1 2 3\nCB C B 5\nCB 81 1040 800\n"
     "CB 0 1080 81\nCB 1881 81 1881\nCB 1881 81 800\n"
-    "CB mask 80 80 1 1040 53 1 80\nCB DONE\n";
+    "CB mask 80 80 1 1040 53 1 80\n"
+    "CB memory FFFFFFFF80000000 8 1357 1358 40\nCB DONE\n";
 constexpr char unit_inc_dec_output[]=
     "Unit inc-dec 41080 881800 5A\nUnit inc-dec 881800 7F807F 37F807F\n"
     "Unit inc-dec 50507 801 7F\nUnit prefix 1F DONE\n";
@@ -320,7 +321,8 @@ constexpr char rax_register_output[]=
 constexpr char register_entry_output[]=
     "RE named 4660\nRE narrow 391\nRE auto 9029\nRE param 103 DONE\n";
 constexpr char register_copy_output[]=
-    "RC discard 83008\nRC self 71\nRC narrow 8365538\nRC used 47 DONE\n";
+    "RC discard 83008\nRC self 71\nRC narrow 8365538\nRC used 47\n"
+    "RC memory 1 1 DONE\n";
 constexpr char recursive_call_output[]="RR self 15\nRR forward 21 DONE\n";
 constexpr char register_immediate_output[]=
     "IR small 83007\nIR zero 83000\nIR neg 82872\nIR narrow 8365538\n"

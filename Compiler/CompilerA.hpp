@@ -597,6 +597,12 @@ struct COptRhs
   uint8_t reg=0;
 };
 
+struct CDirectAddress
+{
+  uint8_t base,index,shift;
+  int32_t disp;
+};
+
 struct CCodeBytes
 {
   uint8_t bytes[16]{};
@@ -926,6 +932,8 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
 bool OptContextTransfer(const CIntermediateCode &node);
 bool OptPass789A(CIntermediateCode *code,uint32_t count);
 extern "C" CHashClass *OptClassFwd(CHashClass *type);
+bool DirectAddress(const CIntermediateCode *code,const CIntermediateCode &node,
+                    CDirectAddress &direct);
 CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,
                     uint8_t index=16,uint8_t shift=0,int32_t disp=0,
                     uint8_t group=0,uint8_t update_reg=0);
