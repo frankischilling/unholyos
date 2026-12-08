@@ -190,6 +190,17 @@ void FrameExposureProbe()
   }
   {
     CProbe p;
+    auto &word=p.Member(p.i64,-8,REG_ALLOC);
+    auto direct=p.Access(word);
+    auto address=p.Add(IC_HOLYC_TYPECAST,RT_I64,p.Address(word));
+    auto indirect=p.Add(IC_DEREF,RT_I64,address);
+    p.code[indirect].cls=&p.i64;
+    p.Run();
+    Check(p.plan.frame_observable && !p.code[direct].local_reg &&
+          !p.code[indirect].local_reg,"taking the full slot address keeps the memory operand");
+  }
+  {
+    CProbe p;
     auto &anchor=p.Member(p.i64,-8,REG_NONE);
     auto &target=p.Member(p.i64,-16,REG_ALLOC);
     p.Access(anchor);

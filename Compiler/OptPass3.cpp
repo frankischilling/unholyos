@@ -125,7 +125,8 @@ static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
         frame_ref(code[node.left].left,offset))
       return true;
     if (frame_ref(node.left,offset,node.code==IC_DEREF ? TypeSize(node.type) : 1,&origin) &&
-        (offset!=origin || !OptDirectFrameAccess(fun,node,offset,exact_reg ? named : nullptr))) {
+        (code[node.left].code!=IC_RBP ||
+         !OptDirectFrameAccess(fun,node,offset,exact_reg ? named : nullptr))) {
       int64_t derived;
       if (!exact_reg && OptFrameAddress(code,count,i,derived))
         continue; // Check the users of the derived address.
@@ -190,7 +191,7 @@ static uint32_t OptMemberScore(const CIntermediateCode *code,uint32_t count,
   for (uint32_t i=0;i<count;i++) {
     int64_t offset;
     if (OptFrameAccess(code[i],m) &&
-        OptFrameAddress(code,count,code[i].left,offset) && offset==m.offset &&
+        OptFrameRef(code,count,code[i].left,offset) && offset==m.offset &&
         score<UINT32_MAX)
       ++score;
   }
@@ -393,9 +394,7 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     for (uint32_t i=0;i<count;i++) {
       int64_t offset;
       if (OptFrameAccess(code[i],*reg.m,!reg.automatic) &&
-          (reg.automatic ? OptFrameAddress(code,count,code[i].left,offset) :
-                           OptFrameRef(code,count,code[i].left,offset)) &&
-          offset==reg.offset)
+          OptFrameRef(code,count,code[i].left,offset) && offset==reg.offset)
         code[i].local_reg=reg.reg;
     }
   }
