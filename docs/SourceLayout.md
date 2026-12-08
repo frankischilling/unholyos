@@ -401,6 +401,14 @@ the initialized bytes into that slot.
 `PrsVar.cpp` appends string literals and load-time initializer code at
 their emitted length, matching the byte writes in `PrsVar.HC::PrsVarInit`.
 
+`CMain.HC::CmpJoin` starts the module alignment field at zero. UnholyOS
+uses the same default and carries explicit assembler alignment into
+`CMain.cpp::AOTBinMake`. It writes absolute relocation sites newest first
+and emits exports in
+ascending hash bucket order and newest first inside each bucket, following
+`AsmResolve.HC::AOTGlblsResolve`. Module entry points retain their
+execution order and follow the exports in the patch table.
+
 `Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
 `_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current
 task's dictionary for a HolyC function or a system export. The numbered

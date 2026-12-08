@@ -7,7 +7,6 @@ static_assert(sizeof(CHashTable)==32 && offsetof(CHashTable,next)==0 &&
               offsetof(CHashTable,mask)==8 && offsetof(CHashTable,body)==24);
 static_assert(HTG_FLAGS_MASK==0xFF000000);
 
-extern "C" CHash **HashBucketFindCpp(const char *name,CHashTable *table);
 extern "C" CHash *HashSingleTableFindCpp(const char *name,CHashTable *table,
                                          uint32_t mask,uint64_t instance);
 extern "C" CHash *HashFindCpp(const char *name,CHashTable *table,

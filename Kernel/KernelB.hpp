@@ -967,6 +967,7 @@ CHash *HashSingleTableFind(const char *name, CHashTable *table, uint32_t mask,
                            uint64_t instance = 1);
 CHash *HashFind(const char *name, CHashTable *table, uint32_t mask,
                 uint64_t instance = 1);
+extern "C" CHash **HashBucketFindCpp(const char *name, CHashTable *table);
 void HashAdd(CHash *entry, CHashTable *table);
 void HashRemove(CHash *entry, CHashTable *table);
 extern "C" uint64_t HashRemDelCpp(CHash *entry,CHashTable *table,

@@ -1703,6 +1703,7 @@ static const CKernelExport native_exports[] asm("kernel_native_exports") {
       {"DocUnlock", reinterpret_cast<uintptr_t>(DocUnlock)},
       {"HashStr", reinterpret_cast<uintptr_t>(_HASH_STR)},
       {"HashBucketFind", reinterpret_cast<uintptr_t>(_HASH_BUCKET_FIND)},
+      {"HashBucketFindCpp", reinterpret_cast<uintptr_t>(HashBucketFindCpp)},
       {"HashAddAfter", reinterpret_cast<uintptr_t>(_HASH_ADD_AFTER)},
       {"HashAdd", reinterpret_cast<uintptr_t>(HashAdd)},
       {"HashDel", reinterpret_cast<uintptr_t>(HashDel)},

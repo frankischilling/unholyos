@@ -777,6 +777,7 @@ struct CAOTBinBlk
   const char *name;
   size_t rip, size;
   bool main;
+  CAOTBinBlk *export_next = nullptr;
 };
 
 struct CAOTImportExport;
@@ -789,7 +790,7 @@ struct CAOT
   CAOTHeapGlbl *heap_glbls = nullptr;
   CAsmAOTRef *asm_unresolved = nullptr;
   size_t size = 0, warning_cnt = 0;
-  uint8_t max_align_bits = 3;
+  uint8_t max_align_bits = 0;
   uint64_t org = INVALID_PTR;
   unsigned lst_col = 0;
 };
