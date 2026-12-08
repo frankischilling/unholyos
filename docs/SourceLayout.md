@@ -4455,7 +4455,10 @@ and keeps the left result on the x87 stack while reading the right operand.
 For a right-hand chain of x87 operations and simple loads, the alternate
 form in `ICFOp` keeps the right result in ST0 and takes the left value
 directly from memory. The emitter uses the reverse forms for subtraction
-and division. A right operand with a call, assignment, or runtime integer
+and division. When the other operand is a built-in x87 constant, `ICFOp`
+loads the constant first and uses the lvalue in the arithmetic
+instruction. The reverse forms preserve subtraction and division order.
+A right operand with a call, assignment, or runtime integer
 conversion keeps the existing evaluation order and temporary storage.
 
 `Compiler/BackFB.cpp::ICFOpEqu` follows `Compiler/BackFB.HC::ICFOpEqu`

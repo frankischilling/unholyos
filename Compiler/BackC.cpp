@@ -196,10 +196,17 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   }
   if (op==IC_ADD_CONST || op==IC_SUB_CONST ||
       op==IC_F64_SUBR_CONST || op==IC_F64_MUL_CONST) {
-    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
     const auto arithmetic=op==IC_ADD_CONST?IC_ADD:op==IC_F64_MUL_CONST?IC_MUL:IC_SUB;
     const bool reverse=op==IC_F64_SUBR_CONST;
-    if (auto builtin=ICBuiltInFloatConst(node.data,GetOptionCpp(OPTf_NO_BUILTIN_CONST))) {
+    const auto builtin=ICBuiltInFloatConst(node.data,GetOptionCpp(OPTf_NO_BUILTIN_CONST));
+    const auto &left=code[ICF64Value(code,node.left)];
+    if (builtin && FltMemOperand(code,left)) {
+      out.Bytes(builtin&255,builtin>>8);
+      return EmitAddress(out,code,left,CMemOp::FltArith,depth+1,slots,
+                         FltArithGroup(arithmetic,!reverse));
+    }
+    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
+    if (builtin) {
       out.Bytes(builtin&255,builtin>>8);
       out.Bytes(0xDE,0xC1+8*FltArithGroup(arithmetic,!reverse));
     } else
@@ -226,8 +233,15 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   const bool left_const=FltConst(left,left_bits);
   const bool right_const=FltConst(right,right_bits);
   const bool no_builtin_const=(left_const || right_const) && GetOptionCpp(OPTf_NO_BUILTIN_CONST);
+  const auto right_builtin=right_const?ICBuiltInFloatConst(right_bits,no_builtin_const):0;
+  // ICFOp loads the built-in first and uses the other operand from memory.
+  if (right_builtin && FltMemOperand(code,left)) {
+    out.Bytes(right_builtin&255,right_builtin>>8);
+    return EmitAddress(out,code,left,CMemOp::FltArith,depth+1,slots,
+                       FltArithGroup(op,true));
+  }
   // ICFOp takes an ordinary literal directly as a memory operand.
-  if (right_const && !ICBuiltInFloatConst(right_bits,no_builtin_const)) {
+  if (right_const && !right_builtin) {
     if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
     out.FloatConstant(0xDC,FltArithGroup(op,false),right_bits);
     return true;

@@ -14,6 +14,10 @@ F64 FoldMulLeft(F64 x) {return 1.0*x;}
 F64 FoldMulPair(F64 x) {return (2.0*x)*0.5;}
 I64 FoldImplicit(F64 x) {return (x+1.0)+0.0;}
 I64 FoldExplicit(F64 x) {return ToI64((x+1.0)+0.0);}
+F64 FoldMemAdd(F64 *x) {return x[1]+1.0;}
+F64 FoldMemSub(F64 *x) {return x[1]-1.0;}
+F64 FoldMemReverseSub(F64 *x) {return 1.0-x[1];}
+F64 FoldMemDiv(F64 *x) {return x[1]/0x400921FB54442D18(F64);}
 
 Bool FoldCompare(F64 x)
 {
@@ -40,7 +44,7 @@ F64 FoldCount(F64 x)
 U0 FloatFoldRun()
 {
   U64 i,res;
-  F64 x;
+  F64 x,values[2];
   for (i=0;i<2;i++) {
     if (i)
       x=0x8000000000000000(F64);
@@ -67,6 +71,12 @@ U0 FloatFoldRun()
   x=0x3FEFFFFFFFFFFFFF(F64);
   "FP fold convert %d %d\n",FoldImplicit(x),FoldExplicit(x);
   "FP fold branch %d %d\n",FoldCompare(x),FoldTriplet(FoldNoteLength(0.25));
+  values[1]=0x3FF4000000000000(F64);
+  "FP fold memory %d %d %d ",FoldMemAdd(values)(U64)==0x4002000000000000,
+      FoldMemSub(values)(U64)==0x3FD0000000000000,
+      FoldMemReverseSub(values)(U64)==0xBFD0000000000000;
+  values[1]=1.0;
+  "%X\n",FoldMemDiv(values)(U64);
   x=(FoldCount(x)+1.0)-1.0;
   "FP fold call %d %X DONE\n",fold_calls,x(U64);
 }
