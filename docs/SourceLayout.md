@@ -5954,7 +5954,9 @@ still traverse the original sorted index.
 
 `Merge` matches names within the two directory trees and reports
 missing files and timestamps more than two seconds apart. With `+d`
-it offers Diff for matching text files. `NewFiles` uses the kernel
+it offers Diff for matching text files. The compiler exposes the
+`FUf_DIFF` bit index from `Kernel/KernelA.HH` for `Merge.HC::Merge2`.
+`NewFiles` uses the kernel
 compile date when its date argument is omitted. `ZipRep` uses the
 native compression header to report the compressed size as a percentage
 of the expanded size.

@@ -716,7 +716,7 @@ static bool CmpFillHash(CHashTable *table)
       {"FF_CONTIGUOUS", "16"}, {"FF_USE_OLD_DATETIME", "32"},
       {"FUF_RECURSE", "1"}, {"FUF_DIFF", "2"}, {"FUF_DEL", "2"},
       {"FUF_PUBLIC", "0x40"}, {"FUF_MAP", "0x80"},
-      {"FUf_RECURSE", "0"}, {"FUf_PUBLIC", "6"}, {"FUf_MAP", "7"},
+      {"FUf_RECURSE", "0"}, {"FUf_DIFF", "1"}, {"FUf_PUBLIC", "6"}, {"FUf_MAP", "7"},
       {"DF_MODIFIED", "1"}, {"DF_DONT_MODIFIED", "2"},
       {"DF_REMAINDER_ALL_FILE1", "4"}, {"DF_REMAINDER_ALL_FILE2", "8"},
       {"DF_ABORT_FILE", "0x10"}, {"DF_ABORT_ALL_FILES", "0x20"},
