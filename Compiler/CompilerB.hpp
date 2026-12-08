@@ -388,7 +388,7 @@ public:
     Immediate(0,4);
   }
 
-  void ImportCall(CHashSrcSym &sym)
+  void ImportCall(CHashSrcSym &sym,uint32_t disp=0)
   {
     if (use_imm64)
       Bytes(0x48,0xBB); // MOV RBX,imm64
@@ -397,9 +397,22 @@ public:
     if (buf && !AOTImportAdd(*aot,sym,aot->size+size,
                              use_imm64 ? IET_IMM_I64 : IET_REL_I32))
       failed=true;
-    Immediate(0,use_imm64 ? 8 : 4);
+    Immediate(use_imm64 ? 0 : disp,use_imm64 ? 8 : 4);
     if (use_imm64)
       Bytes(0xFF,0xD3); // CALL RBX
+  }
+
+  void AOTPowCall()
+  {
+    auto *symbol=AOTSystemSymbol(*aot,"SYS_POW");
+    if (!symbol) {
+      failed=true;
+      return;
+    }
+    if (symbol->sym.hash.type&HTF_IMPORT)
+      ImportCall(symbol->sym,0u-static_cast<uint32_t>(aot->size+size+5));
+    else
+      RelCall(symbol);
   }
 
   void JitRange(const uint8_t *base,size_t span)

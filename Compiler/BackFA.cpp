@@ -75,24 +75,26 @@ void FltBinary(CCodeOut &out, const CIntermediateCode &node,
   out.ToFloat(left, 1);
   out.ToFloat(right, 0);
   if (op == IC_POWER) {
-    // SYS_POW takes its binary64 operands in RDX and RAX. A named
-    // TOSB relocation keeps the AOT module independent of load address.
-    if (out.AOT())
-      out.RelAddress(nullptr,"SYS_POW");
-    else {
+    // SYS_POW takes its binary64 operands in RDX and RAX.
+    const bool aot=out.AOT();
+    if (!aot) {
       auto address=CmpSysExport("SYS_POW");
       if (!address) {
         out.failed=true;
         return;
       }
       out.MoveRAX(address);
+      out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
     }
-    out.Bytes(0x48,0x89,0xC1,0x58,0x5A); // MOV RCX,RAX / POP RAX / POP RDX
+    out.Bytes(0x58,0x5A); // POP RAX / POP RDX
     bool spilled=out.SpillR9();
     bool pad = !((stack_slots+spilled) & 1);
     if (pad)
       out.Bytes(0x48, 0x83, 0xEC, 8); // SUB RSP,8
-    out.Bytes(0xFF,0xD1); // CALL RCX
+    if (aot)
+      out.AOTPowCall();
+    else
+      out.Bytes(0xFF,0xD1); // CALL RCX
     if (pad)
       out.Bytes(0x48, 0x83, 0xC4, 8); // ADD RSP,8
     out.RestoreR9(spilled);

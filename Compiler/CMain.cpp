@@ -19,6 +19,7 @@ struct CAOTImportExport
   int32_t addend;
   uint8_t type;
   bool imported;
+  bool asm_fixup = false;
 };
 
 void AOTFill(CAOTBinBlk &block, const uint8_t *body)
@@ -99,7 +100,7 @@ bool AOTAsmImportAdd(CAsmSymbol &symbol, size_t rip, uint8_t type)
   if (!ie)
     return false;
   // The assembler resolves the newest fixups first.
-  *ie = {symbol.import_sites, nullptr, nullptr, rip, 0, type, true};
+  *ie = {symbol.import_sites, nullptr, nullptr, rip, 0, type, true, true};
   symbol.import_sites = ie;
   return true;
 }
@@ -115,6 +116,26 @@ bool AOTImportAdd(CAOT &aot, CHashSrcSym &sym, size_t rip, uint8_t type)
   sym.ie_lst = ie;
   aot.has_module_imports = true;
   return true;
+}
+
+CHashExport *AOTSystemSymbol(CAOT &aot, const char *name)
+{
+  auto *table = aot.glbl_hash_table;
+  if (auto *entry = HashSingleTableFind(name, table, HTT_EXPORT_SYS_SYM))
+    return reinterpret_cast<CHashExport *>(entry);
+  auto *heap = CurrentTask()->data_heap;
+  auto *entry = reinterpret_cast<CHashExport *>(CAlloc(sizeof(CHashExport), heap));
+  if (!entry)
+    return nullptr;
+  auto &sym = entry->sym;
+  sym.hash.str = StrNew(name, heap);
+  if (!sym.hash.str) {
+    Free(entry);
+    return nullptr;
+  }
+  sym.hash.type = HTT_EXPORT_SYS_SYM | HTF_IMPORT | HTF_UNRESOLVED;
+  HashAdd(&sym.hash, table);
+  return entry;
 }
 
 static bool AOTAppendImports(CAOT &aot, const char *name, CAOTImportExport *first)
@@ -206,15 +227,25 @@ static bool AOTModuleImports(CAOT &aot, const CHashTable &table)
       if (!first)
         continue;
       if (entry->type & HTT_EXPORT_SYS_SYM) {
-        // Assembler fixups were collected in reverse resolution order.
-        auto *sites = first;
-        first = nullptr;
-        while (sites) {
-          auto *next = sites->next;
-          sites->next = first;
-          first = sites;
-          sites = next;
+        // Deferred assembler fixups precede the code generator's sites.
+        auto *calls = first;
+        auto **site = &calls;
+        CAOTImportExport *fixups = nullptr, *last_fixup = nullptr;
+        while (*site) {
+          auto *current = *site;
+          if (!current->asm_fixup) {
+            site = &current->next;
+            continue;
+          }
+          *site = current->next;
+          current->next = fixups;
+          fixups = current;
+          if (!last_fixup)
+            last_fixup = current;
         }
+        if (last_fixup)
+          last_fixup->next = calls;
+        first = fixups ? fixups : calls;
         sym.ie_lst = first;
       }
       const auto *name = sym.import_name ? sym.import_name : sym.hash.str;
@@ -256,6 +287,7 @@ static bool CmpJoin(CCmpCtrl &cc, CAOT &aot)
   auto &task = *CurrentTask();
   CCmpState state{cc};
   cc.aot = &aot;
+  aot.glbl_hash_table = cc.htc.glbl_hash_table;
   QueIns(cc, *task.last_cc);
   Lex(state);
   bool okay = true;

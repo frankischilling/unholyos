@@ -31,6 +31,7 @@ DISTRO_APP_TESTS += test-static-initializers
 DISTRO_APP_TESTS += test-aot-module-order
 DISTRO_APP_TESTS += test-aot-import-calls
 DISTRO_APP_TESTS += test-aot-import-data
+DISTRO_APP_TESTS += test-aot-import-power
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)
