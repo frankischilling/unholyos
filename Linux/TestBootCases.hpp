@@ -947,18 +947,7 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     fs::path serial = reboot / "serial.log";
     CMonitor rebuilt(qemu, image, reboot, "pc", memory, false);
     rebuilt.Connect();
-    DriveKeyboard(rebuilt, serial);
-    DriveMouse(rebuilt, serial);
-    DriveLines(rebuilt, serial);
-    DriveCursor(rebuilt, serial);
-    DriveGrid(rebuilt, serial);
-    DriveDocFrame(rebuilt, serial);
-    DriveDocButton(rebuilt, serial);
-    DriveDocCallback(rebuilt, serial);
-    DriveExceptions(rebuilt, serial);
-    DriveScreen(rebuilt, serial);
-    DriveFontText(rebuilt,serial);
-    DrivePrompts(rebuilt,serial);
+    DriveStartupInput(rebuilt, serial);
     auto boot = rebuilt.Boot(serial);
     CheckProgramOutput(boot, "/DCProbe.HC", dc_output, '1');
     CheckProgramOutput(boot, "/BitmapDiffProbe.HC", "bitmap diff 7F E76D01B74919B2D4\n", '1');
@@ -1088,20 +1077,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
       CheckDVDPrompt(vm,dir,DVD_PORT_PROMPT,"port.ppm");
       vm.Hmp("sendkey ret 35");
     }
-    if (startup) {
-      DriveKeyboard(vm, serial);
-      DriveMouse(vm, serial);
-      DriveLines(vm, serial);
-      DriveCursor(vm, serial);
-      DriveGrid(vm, serial);
-      DriveDocFrame(vm, serial);
-      DriveDocButton(vm, serial);
-      DriveDocCallback(vm, serial);
-      DriveExceptions(vm, serial);
-      DriveScreen(vm, serial);
-      DriveFontText(vm,serial);
-      DrivePrompts(vm,serial);
-    }
+    if (startup)
+      DriveStartupInput(vm, serial);
     std::string output = desktop
                              ? vm.Boot(serial)
                              : vm.WaitSerial(serial, CompilerFailureMarker(phase));
@@ -1667,6 +1644,9 @@ static void TestBoot(const char *qemu, const fs::path &iso,
              "Compiler startup stopped before Adam graphics and terminal tasks.\n";
   } catch (...) {
     std::cerr << ReadText(serial) << ReadText(dir / "qemu.log");
+    const auto reboot_log=dir / "reboot" / "serial.log";
+    if (fs::exists(reboot_log))
+      std::cerr << "Guest-built DVD serial log\n" << ReadText(reboot_log);
     std::cerr << "Evidence: " << dir << '\n';
     throw;
   }
