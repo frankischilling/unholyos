@@ -74,9 +74,10 @@ struct CProbe
     return i;
   }
 
-  void Run(bool no_reg_var=false,bool aot=false)
+  void Run(bool no_reg_var=false,bool aot=false,
+           COptPreservesFrame preserves_frame=nullptr)
   {
-    OptPass3(code.data(),code.size(),fun,plan,no_reg_var,aot);
+    OptPass3(code.data(),code.size(),fun,plan,no_reg_var,aot,preserves_frame);
   }
 
   bool Promoted(const CMemberLst &m) const
@@ -399,6 +400,37 @@ void CallFrameProbe()
         "direct call synchronizes homes for a frame observer");
 }
 
+void NativeRandCallProbe()
+{
+  static uint8_t rand_entry;
+  const auto preserves_frame=[](const uint8_t *entry) {return entry==&rand_entry;};
+  CHashFun rng{};
+  rng.cls.flags=FF__EXTERN;
+  rng.cls.sym.hash.str="RandU16";
+  rng.exe_addr=&rand_entry;
+  CProbe caller;
+  const auto call=caller.Add(IC_CALL,RT_U16,NO_IC,0,reinterpret_cast<uintptr_t>(&rng));
+  caller.Run();
+  Check(caller.code[call].call_frame_mask==OPT_LOCAL_REGS,
+        "the standalone pass has no native call bindings");
+  caller.Run(false,false,preserves_frame);
+  Check(!caller.code[call].call_frame_mask && !caller.fun.clobbered_reg_mask,
+        "the exact JIT random adapter preserves frame homes");
+  caller.Run(false,true,preserves_frame);
+  Check(caller.code[call].call_frame_mask==OPT_LOCAL_REGS,
+        "an AOT import can resolve to another entry");
+  rng.cls.flags|=CF_EXTERN;
+  caller.Run(false,false,preserves_frame);
+  Check(caller.code[call].call_frame_mask==OPT_LOCAL_REGS,
+        "a writable JIT call slot keeps its frame mask");
+  rng.cls.flags&=~CF_EXTERN;
+  uint8_t other;
+  rng.exe_addr=&other;
+  caller.Run(false,false,preserves_frame);
+  Check(caller.code[call].call_frame_mask==OPT_LOCAL_REGS,
+        "the symbol name alone does not establish the adapter contract");
+}
+
 void RecursiveCallFrameProbe()
 {
   CProbe recursive,leaf;
@@ -442,6 +474,7 @@ int main()
     ControlProbe();
     NamedAssemblyProbe();
     CallFrameProbe();
+    NativeRandCallProbe();
     RecursiveCallFrameProbe();
     std::cout<<"OptPass3: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {

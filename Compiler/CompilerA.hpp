@@ -912,8 +912,11 @@ inline void OptPass012(CIntermediateCode *code,uint32_t count)
   OptPass02(code,count);
 }
 bool OptIntBinary(CICode op, uint64_t a, uint64_t b, bool uns, uint64_t &res);
+using COptPreservesFrame=bool (*)(const uint8_t *entry);
 void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,
-              COptRegPlan &plan, bool no_reg_var, bool aot);
+              COptRegPlan &plan, bool no_reg_var, bool aot,
+              COptPreservesFrame preserves_frame=nullptr);
+bool OptNativeRandEntry(const uint8_t *entry);
 bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr,
                 int64_t *frame_base=nullptr);
 void OptPass4(CIntermediateCode *code,uint32_t count);

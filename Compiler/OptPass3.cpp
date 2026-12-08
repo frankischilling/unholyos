@@ -267,19 +267,26 @@ static bool OptLocalCallSymbol(const CHashFun &fun)
          !(sym.hash.type&(HTF_IMPORT|HTF_UNRESOLVED));
 }
 
-static uint16_t OptCallFrameMask(const CIntermediateCode &node)
+static uint16_t OptCallFrameMask(const CIntermediateCode &node,
+                                  COptPreservesFrame preserves_frame)
 {
   if (node.code==IC_CALL && node.data) {
     const auto &fun=*reinterpret_cast<const CHashFun *>(node.data);
-    if (!(fun.cls.flags&CF_EXTERN) && fun.exe_addr && fun.cls.sym.dbg_info &&
-        OptLocalCallSymbol(fun))
-      return fun.clobbered_reg_mask&OPT_LOCAL_REGS;
+    if (!(fun.cls.flags&CF_EXTERN) && fun.exe_addr) {
+      // In a JIT direct call the emitter embeds this exact entry. An AOT
+      // import or a writable JIT slot can bind a different callee.
+      if (preserves_frame && preserves_frame(fun.exe_addr))
+        return 0;
+      if (fun.cls.sym.dbg_info && OptLocalCallSymbol(fun))
+        return fun.clobbered_reg_mask&OPT_LOCAL_REGS;
+    }
   }
   return OPT_LOCAL_REGS;
 }
 
 void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
-              COptRegPlan &plan,bool no_reg_var,bool aot)
+              COptRegPlan &plan,bool no_reg_var,bool aot,
+              COptPreservesFrame preserves_frame)
 {
   plan.count=plan.shadow_bytes=0;
   fun.used_reg_mask&=~OPT_LOCAL_REGS;
@@ -309,7 +316,7 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
         if (local_self && self_call(code[i]))
           has_self_call=true;
         else {
-          code[i].call_frame_mask=OptCallFrameMask(code[i]);
+          code[i].call_frame_mask=OptCallFrameMask(code[i],aot?nullptr:preserves_frame);
           call_clobbers|=code[i].call_frame_mask;
         }
         if (OptContextTransfer(code[i]))
