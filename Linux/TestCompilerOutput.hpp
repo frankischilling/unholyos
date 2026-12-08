@@ -295,6 +295,12 @@ constexpr char global_operand_module_output[]=
     "GB static 1 83\nGB address 2 1 DONE\n";
 constexpr char stack_operand_output[]=
     "PI imm 78 7\nPI reg 78 8\nPI global 78 2A\nPI flags 78 201 DONE\n";
+constexpr char frame_layout_output[]=
+    "Frame layout 8 120 128 32776\nFrame flags 0 13\n"
+    "Frame code EC8B4855 C35D 80EC8148\nFrame metadata -8 -1\nFrame DONE\n";
+constexpr char frame_layout_module_output[]=
+    "Frame layout 8 120 128 32776\nFrame flags 0 13\n"
+    "Frame code EC8B4855 C35D 80EC8148\nFrame DONE\n";
 constexpr char rax_store_output[]=
     "RW global 1 1\nRW static 1 0\nRW frame 1 0\nRW pointer 0 0\n"
     "RW array 1 0\nRW narrow 1 1\nRW used 1 1\nRW float 1 1 DONE\n";
@@ -370,6 +376,9 @@ constexpr CTextProbe processor_services_probes[]{
      global_operand_module_output},
     {"stack-operand", "/StackOperandProbe.HC", "/StackOperandProbe.BIN.Z",
      "PI imm ", "DONE", stack_operand_output, {}, true},
+    {"frame-layout", "/FrameLayoutProbe.HC", "/FrameLayoutProbe.BIN.Z",
+     "Frame layout ", "Frame DONE", frame_layout_output, {}, true, nullptr,
+     false, frame_layout_module_output},
     {"rax-update", "/RaxUpdateProbe.HC", "/RaxUpdateProbe.BIN.Z",
      "RU add ", "DONE", rax_update_output, {}, true},
     {"rax-math", "/RaxMathProbe.HC", "/RaxMathProbe.BIN.Z",
@@ -439,6 +448,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "GB word ", "DONE", global_operand_output, {}, true},
     {"stack-operand", "/StackOperandProbe.HC", "",
      "PI imm ", "DONE", stack_operand_output, {}, true},
+    {"frame-layout", "/FrameLayoutProbe.HC", "",
+     "Frame layout ", "Frame DONE", frame_layout_output, {}, true},
     {"rax-update", "/RaxUpdateProbe.HC", "",
      "RU add ", "DONE", rax_update_output, {}, true},
     {"rax-math", "/RaxMathProbe.HC", "",

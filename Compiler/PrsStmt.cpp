@@ -1000,6 +1000,7 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
   uint8_t *machine = nullptr;
   size_t size;
   if (ps.Body()) {
+    fun->cls.size&=~int64_t{7};
     if (min_line > 0 && uint64_t(min_line) <= UINT32_MAX) {
       coc.min_line = coc.max_line = min_line;
       if (cc.lex_include_stk == fun_lex_file &&

@@ -4756,6 +4756,14 @@ with POPFQ. `Push` places the new word above any live expression
 spills that share the native stack. `StackOperandProbe.HC` checks
 the stack values, flags, and RAX in source and compiled modules.
 
+`PrsStmt.HC::PrsFun` rounds the final frame size to eight bytes after
+assigning local offsets. `OptPass789A.HC` emits a stack subtraction and
+selects POP RBP, LEAVE, or ADD RSP followed by POP RBP according to
+the frame size. `Compiler/BackC.cpp` counts the reserved words when
+aligning calls to keep the native bridge ABI. `FrameLayoutProbe.HC`
+checks the stack reservation, carry flag, prologue bytes, and JIT
+metadata.
+
 `OptPass4.HC::OptPass4` folds fixed assignment destinations into
 RIP-relative operands. `BackC.HC::ICAssign` can then store a value
 already in RAX. The emitter uses this form for `GetRAX` assigned to

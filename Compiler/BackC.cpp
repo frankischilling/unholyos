@@ -1714,9 +1714,9 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
 {
   unsigned stack_slots = 0;
   const bool interrupt = fun && (fun->cls.flags & FF_INTERRUPT);
+  const auto frame_size=fun ? static_cast<int32_t>(-fun->cls.size) : 0;
   if (fun) {
-    out.Bytes(0x55, 0x48, 0x89, 0xE5); // PUSH RBP / MOV RBP,RSP
-    auto frame_size = static_cast<int32_t>((-fun->cls.size+15)&~15);
+    out.Bytes(0x55,0x48,0x8B,0xEC); // PUSH RBP / MOV RBP,RSP
     if (frame_size)
       out.StackAdjust(-frame_size);
     if (interrupt)
@@ -1726,7 +1726,7 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
         out.Bytes(0x50+(reg&7)); // PUSH reg
         ++stack_slots;
       }
-    stack_slots += 1+out.LocalsEnter();
+    stack_slots+=1+frame_size/8+out.LocalsEnter();
   }
   if (root == NO_IC) {
     if (!EmitBody(out, coc, type, stack_slots, fun != nullptr))
@@ -1746,7 +1746,13 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
           out.Bytes(0x41);
         out.Bytes(0x58+(reg&7)); // POP reg
       }
-    out.Bytes(0xC9); // LEAVE
+    if (frame_size && frame_size<=INT16_MAX)
+      out.Bytes(0xC9); // LEAVE
+    else {
+      if (frame_size)
+        out.StackAdjust(frame_size);
+      out.Bytes(0x5D); // POP RBP
+    }
   }
   if (interrupt) {
     if (fun->cls.flags & FF_HASERRCODE)
