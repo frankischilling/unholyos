@@ -1052,7 +1052,9 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
           uint64_t(cc.lex_include_stk->line_num) <= UINT32_MAX)
         coc.max_line = cc.lex_include_stk->line_num;
     }
-    machine = COCCompile(coc, NO_IC, ClassValueType(type), fun, aot, &size);
+    // AOT lookahead can run a following #exe before code generation.
+    if (!aot || Lex(state) != TK_ERROR)
+      machine = COCCompile(coc, NO_IC, ClassValueType(type), fun, aot, &size);
   }
   cc.htc.local_var_lst = old_local;
   cc.htc.fun = old_fun;
@@ -1073,8 +1075,8 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
   if (!aot) {
     SysSymImportsResolveCpp(name, 0);
     CurrentTask()->last_fun = fun;
+    Lex(state);
   }
-  Lex(state);
   PrsWarnUnused(cc, *fun);
   return true;
 }

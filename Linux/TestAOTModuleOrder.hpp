@@ -132,6 +132,8 @@ static void VerifyAOTImportCalls(CCharacterGraphicsTest &test)
   test.enter_setup(R"(CatPrint(callsrc,";\n");)");
   test.enter_setup(R"(CatPrint(callsrc,"%cexe {Option(0x25,ON);}\n",35);)");
   test.enter_setup(R"(CatPrint(callsrc,"I64i Wide(){return PeerA(7);}\n");)");
+  test.enter_setup(R"(CatPrint(callsrc,"I64i Boundary(){return PeerB(7);}\n");)");
+  test.enter_setup(R"(CatPrint(callsrc,"%cexe {Option(0x25,OFF);}\n",35);)");
   test.enter_setup(R"(FileWrite("CALL.HC",callsrc,StrLen(callsrc));)");
   test.enter_setup(R"("Calls compile %d\n",Cmp("CALL.HC",,"CALL.BIN");)");
   test.wait_text("Calls compile 0");
@@ -161,8 +163,8 @@ static void VerifyAOTImportCalls(CCharacterGraphicsTest &test)
   size_t pos=patch;
   size_t previous=patch;
   size_t sites=0;
-  constexpr uint8_t types[]={11,8,8,8};
-  constexpr std::string_view names[]={"PeerA","","","PeerB"};
+  constexpr uint8_t types[]={11,8,8,8,8};
+  constexpr std::string_view names[]={"PeerA","","","PeerB",""};
   while (pos<bytes.size() && bytes[pos]) {
     const auto type=bytes[pos++];
     const size_t site=32+size_t(read32(pos));
@@ -177,7 +179,9 @@ static void VerifyAOTImportCalls(CCharacterGraphicsTest &test)
       continue;
     Check(sites<std::size(types) && type==types[sites] && name==names[sites],
           "Unexpected imported call order, name or type");
-    Check(site>=34 && site<previous,"Call patches must run newest first");
+    if (!name.empty())
+      previous=patch;
+    Check(site>=34 && site<previous,"Call patches must run newest first in each group");
     if (type==11)
       Check(site+10<=patch && bytes[site-2]==0x48 && bytes[site-1]==0xBB &&
             bytes[site+8]==0xFF && bytes[site+9]==0xD3,
@@ -212,4 +216,7 @@ static void VerifyAOTImportCalls(CCharacterGraphicsTest &test)
   test.enter_setup(R"(I64 callwide=HashVal(HashFind("Wide",callht,callexp));)");
   test.enter_setup(R"("Call linked %d %d\n",Call(callprobe),Call(callwide);)");
   test.wait_text("Call linked 42 17");
+  test.enter_setup(R"(I64 callend=HashVal(HashFind("Boundary",callht,callexp));)");
+  test.enter_setup(R"("Call boundary %d\n",Call(callend);)");
+  test.wait_text("Call boundary 14");
 }
