@@ -121,6 +121,12 @@ void OptPass4(CIntermediateCode *code,uint32_t count)
     if (node.code==IC_DEREF && !node.local_reg && node.left<i &&
         TypeSize(node.type))
       OptAddress(code,node.left,node.address);
+    else if ((node.code==IC_ADD_CONST || node.code==IC_SUB_CONST) && node.left<i) {
+      const auto &base=code[node.left];
+      // OptIC4 uses LEA for a constant displacement from a pointer register.
+      if (ICLocalReg(base) && base.cls && base.cls->ptr_stars_cnt)
+        OptAddress(code,i,node.address);
+    }
   }
   for (uint32_t i = 1; i < count; i++) {
     const auto &use = code[i];
