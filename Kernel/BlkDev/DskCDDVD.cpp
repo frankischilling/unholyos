@@ -1,37 +1,58 @@
 #include "../KernelB.hpp"
 
+extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
+                            const uintptr_t *frame);
+
+struct CISOVolumeDescriptor
+{
+  CISOPriDesc header;
+  uint8_t padding[DVD_BLK_SIZE-sizeof(CISOPriDesc)];
+};
+
+static_assert(sizeof(CISOVolumeDescriptor)==DVD_BLK_SIZE);
+
 bool ISOInit(CDrv &dv)
 {
-  constexpr uint8_t ISOT_BOOT_RECORD = 0, ISOT_SUPPLEMENTARY_DESC = 2,
-                    ISOT_TERMINATOR = 0xFF;
-  constexpr unsigned sectors_per_dvd = DVD_BLK_SIZE / BLK_SIZE;
+  constexpr unsigned spc=DVD_BLK_SIZE/BLK_SIZE;
   constexpr char publisher[] = "TempleOS RedSea";
-  uint64_t disc_sectors = (uint64_t(dv.bd->max_blk) + 1) / sectors_per_dvd;
-  uint64_t drv_offset = 19 * sectors_per_dvd;
-  dv.bd->drv_offset=dv.drv_offset=0;
-  uint8_t descriptor[DVD_BLK_SIZE];
+  auto &bd=*dv.bd;
+  const auto max_blk=bd.max_blk;
+  const auto disc_sectors=(uint64_t(max_blk)+1)/spc;
+  uint64_t drv_offset=19*spc;
+  dv.fs_type=FSt_ISO9660;
+  dv.spc=spc;
+  dv.data_area=dv.root_clus=dv.drv_offset=bd.drv_offset=dv.size=0;
+  CISOVolumeDescriptor descriptor;
+  const auto &iso=descriptor.header;
   for (uint64_t lba = 16; lba < disc_sectors; lba++) {
-    if (!ATAPIReadBlks2(*dv.bd, descriptor, lba, 1))
+    if (!ATAPIReadBlks2(bd,reinterpret_cast<uint8_t *>(&descriptor),lba,1))
       return false;
-    uint32_t id;
-    MemCpy(&id, descriptor + 1, sizeof(id));
-    if (id != 0x30304443 || descriptor[5] != '1' ||
-        descriptor[0] == ISOT_TERMINATOR)
+    // The reference selects only entry zero of its descriptor ID list.
+    if (StrNCmpCpp(reinterpret_cast<const char *>(iso.id),"CD001",sizeof(iso.id))) {
+      PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
       return false;
-    if (descriptor[0] == ISOT_BOOT_RECORD) {
-      drv_offset += 3 * sectors_per_dvd;
-    } else if (descriptor[0] == ISOT_SUPPLEMENTARY_DESC) {
-      for (size_t i = 0; i < sizeof(publisher); i++)
-        if (descriptor[314 + i] != publisher[i])
+    }
+    switch (iso.type) {
+      case ISOT_BOOT_RECORD:
+        drv_offset+=3*spc;
+        break;
+      case ISOT_SUPPLEMENTARY_DESC: {
+        if (StrNCmpCpp(reinterpret_cast<const char *>(iso.publisher_id),
+                       publisher,sizeof(publisher)))
           return false;
-      uint32_t sectors;
-      MemCpy(&sectors, descriptor + 80, sizeof(sectors));
-      uint64_t total = uint64_t{sectors} * sectors_per_dvd;
-      if (sectors > disc_sectors || drv_offset >= total)
+        const uint64_t total=uint64_t(iso.vol_space_size.little)*spc;
+        if (total>uint64_t(max_blk)+1 || drv_offset>=total)
+          return false;
+        bd.max_blk=total-1;
+        bd.drv_offset=dv.drv_offset=drv_offset;
+        if (RedSeaInit(dv))
+          return true;
+        bd.max_blk=max_blk;
+        bd.drv_offset=dv.drv_offset=0;
         return false;
-      dv.bd->max_blk = total - 1;
-      dv.bd->drv_offset = dv.drv_offset = drv_offset;
-      return RedSeaInit(dv);
+      }
+      case ISOT_TERMINATOR:
+        return false;
     }
   }
   return false;

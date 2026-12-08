@@ -35,6 +35,7 @@
 #include "TestInputDevices.hpp"
 #include "TestBootCases.hpp"
 #include "TestOriginalKernelProject.hpp"
+#include "TestDVDDescriptor.hpp"
 #include "TestBootUsage.hpp"
 #include "TestTextProgram.hpp"
 #include "TestDocPlainToggle.hpp"
@@ -67,6 +68,10 @@ int main(int argc, char **argv)
   } timing{Clock::now(), mode, std::getenv("CI") != nullptr};
   if (argc==6 && mode=="--original-kernel-project")
     return TestOriginalKernelProject(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
+  if ((argc==5 || argc==6) &&
+      (mode=="--dvd-volume-descriptor" || mode=="--dvd-volume-descriptor-reference"))
+    return TestDVDDescriptor(argv[2],argv[3],fs::absolute(argv[4]),
+                             mode.ends_with("-reference"),argc==6 ? argv[5] : "BEA01");
   if (argc==6 && mode=="--dont-probe")
     return TestDontProbe(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
   if ((argc==4 || argc==5) && (mode=="--class-returns" || mode=="--class-returns-reference"))

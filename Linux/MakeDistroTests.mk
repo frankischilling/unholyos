@@ -116,6 +116,12 @@ test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
 
 test: test-distro-boot
 
+.PHONY: test-dvd-volume-descriptor
+test-dvd-volume-descriptor: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --dvd-volume-descriptor "$(QEMU)" $(ISO) $(BUILD)/dvd-volume-descriptor
+
+test: test-dvd-volume-descriptor
+
 RAM_BOOT_TEST_ISO := $(BUILD)/ram-boot-test.iso
 RAM_BOOT_TEST_KERNEL := $(BUILD)/Linux/KernelRAMTest.BIN.C
 
