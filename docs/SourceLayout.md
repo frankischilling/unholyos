@@ -1822,8 +1822,9 @@ before copying them to VGA. In
 one plane at a time. The native screen update groups planes that need the
 same 64-pixel pattern at the same address. One VGA map-mask write selects
 the planes for each group. The cache scan walks each plane in address order
-and records which words changed before grouping them. If a band is clean,
-the update skips building and traversing its lists.
+and compares four words at a time. If any word differs, the scan copies
+the changed words and records their plane bits. If a band is clean, the
+update skips building and traversing its lists.
 `GrAsm.asm::GrUpdateVGAWords` walks each group and uses the eight
 `XLATB` and `ROR` pairs from the reference
 `GrAsm.HC::_GR_UPDATE_LINE64` to reverse the bits in each byte. The final

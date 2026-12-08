@@ -232,7 +232,7 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
   constexpr unsigned band_words = 320; // 32 scanlines.
   constexpr size_t band_bytes=band_words*sizeof(uint64_t);
   static_assert(vga_plane_bytes%band_bytes==0);
-  static_assert(band_words%2==0);
+  static_assert(band_words%4==0);
   for (size_t base=0;base<vga_plane_bytes;base+=band_bytes) {
     uint8_t changed[band_words]{};
     bool band_dirty=false;
@@ -240,17 +240,24 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
       const auto *plane=src+base+p*vga_plane_bytes;
       auto *image=cache+base+p*vga_plane_bytes;
       const unsigned bit=1U<<p;
-      for (unsigned i=0;i<band_words;) {
+      for (unsigned i=0;i<band_words;i+=4) {
         const auto *pixels=plane+i*sizeof(uint64_t);
         auto *dst=image+i*sizeof(uint64_t);
-        const auto word=GrLoadPixels(pixels);
-        if (word!=GrLoadPixels(dst)) {
-          __builtin_memcpy(dst,&word,sizeof(word));
-          changed[i]|=bit;
-          band_dirty=true;
-        } else if (!(i&1) && GrLoadPixels(pixels+8)==GrLoadPixels(dst+8))
-          i++;
-        i++;
+        const auto diff0=GrLoadPixels(pixels)^GrLoadPixels(dst);
+        const auto diff1=GrLoadPixels(pixels+8)^GrLoadPixels(dst+8);
+        const auto diff2=GrLoadPixels(pixels+16)^GrLoadPixels(dst+16);
+        const auto diff3=GrLoadPixels(pixels+24)^GrLoadPixels(dst+24);
+        if (!(diff0|diff1|diff2|diff3))
+          continue;
+        band_dirty=true;
+        for (unsigned j=0;j<4;j++) {
+          const auto word=GrLoadPixels(pixels+j*sizeof(uint64_t));
+          auto *entry=dst+j*sizeof(uint64_t);
+          if (word!=GrLoadPixels(entry)) {
+            __builtin_memcpy(entry,&word,sizeof(word));
+            changed[i+j]|=bit;
+          }
+        }
       }
     }
     if (!band_dirty)

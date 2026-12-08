@@ -6700,6 +6700,13 @@ skips pairs of unchanged words and visits only set bits when grouping
 dirty plane writes. The zoom and raw VGA tests check the resulting pixels
 and the redirected framebuffer's plane order.
 
+Comparing four words at a time reduced the median for 2,000 clean
+updates from 170.7 ms on `39234c7` to 85.6 ms. The stock TempleOS DVD
+took 373.9 ms. All three runs used QEMU 8.2.2, `pc`, `qemu64`, one vCPU,
+512 MiB, and the same WSL CPU affinity. The updated build passed the
+redirected VGA flush and delta checks and matched every pixel at zoom
+levels 2 through 8.
+
 ## Raw VGA output
 
 `Linux/Fixtures/RawVGAProbe.HC` checks the raw cursor, glyph cache,
