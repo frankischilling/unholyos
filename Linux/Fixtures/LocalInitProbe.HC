@@ -1,6 +1,3 @@
-_extern SYS_VAR_INIT_FLAG U8 local_init_flag;
-_extern SYS_VAR_INIT_VAL U8 local_init_val;
-
 asm {
 _LOCAL_INIT_REGS::
   PUSH RDI
@@ -21,23 +18,23 @@ _extern _LOCAL_INIT_REGS I64 LocalInitRegs(U8 *entry);
 
 U0 LocalInitCompile()
 {
-  U8 noreg old_flag=local_init_flag,noreg old_val=local_init_val;
+  U8 noreg old_flag=sys_var_init_flag,noreg old_val=sys_var_init_val;
 
-  local_init_flag=TRUE;
-  local_init_val=0xA5;
+  sys_var_init_flag=TRUE;
+  sys_var_init_val=0xA5;
   ExePutS("I64 LocalInitFill() { U8 noreg buf[9];"
           "asm {MOV RAX,U64 [RSP]; CMP RAX,U64 [RSP+8];"
           "JE @@same; XOR EAX,EAX; @@same:}; return GetRAX; }"
           "I64 LocalInitEmpty() { return GetRAX; }"
           "I64 LocalInitStatic() { static I64 saved; return saved; }"
           "interrupt U0 LocalInitIRQ() { U8 noreg byte=17; SetRAX(byte); }");
-  local_init_val=0;
+  sys_var_init_val=0;
   ExePutS("I64 LocalInitZero() { U8 noreg buf[7];"
           "asm {MOV RAX,U64 [RSP]}; return GetRAX; }");
-  local_init_flag=FALSE;
+  sys_var_init_flag=FALSE;
   ExePutS("U0 LocalInitDisabled() {}");
-  local_init_flag=old_flag;
-  local_init_val=old_val;
+  sys_var_init_flag=old_flag;
+  sys_var_init_val=old_val;
 }
 
 LocalInitCompile;

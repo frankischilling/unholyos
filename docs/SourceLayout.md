@@ -287,6 +287,13 @@ public HolyC adapters. The loader also exposes `winmgr` and
 maps `sys_var_init_flag` and `sys_var_init_val` to
 `SYS_VAR_INIT_FLAG` and `SYS_VAR_INIT_VAL`.
 
+`Compiler/KernelRecords.cpp` registers the byte configuration globals
+declared in `KernelB.HH` over the matching exports from `KStart32.HC`.
+The HolyC names for heap debugging, heap and page initialization, local
+initialization, and staff mode refer to the live kernel bytes. AOT code
+imports the corresponding assembler symbols. `ConfigGlobalsProbe.HC`
+checks widths, addresses, writes, and the resulting heap fill.
+
 `Compiler/Compiler.bindings` imports 44 of those native functions and
 32 data symbols. It exports twelve public adapters, 16 native
 compiler bodies under `__unholyos_sysv.`, and the module-owned

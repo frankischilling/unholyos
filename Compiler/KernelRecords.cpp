@@ -337,8 +337,13 @@ static bool CmpMemberData(CHashTable *table)
       {"mem_mapped_space", "MEM_MAPPED_SPACE", ptr},
       {"mem_physical_space", "MEM_PHYSICAL_SPACE", ptr},
       {"mem_page_size", "MEM_PAGE_SIZE", FindType("U64", table)},
-      {"sys_mem_init_flag", "SYS_MEM_INIT_FLAG", FindType("U8", table)},
-      {"sys_mem_init_val", "SYS_MEM_INIT_VAL", FindType("U8", table)},
+      {"sys_heap_dbg", "SYS_HEAP_DBG_FLAG", u8},
+      {"sys_heap_init_flag", "SYS_HEAP_INIT_FLAG", u8},
+      {"sys_heap_init_val", "SYS_HEAP_INIT_VAL", u8},
+      {"sys_mem_init_flag", "SYS_MEM_INIT_FLAG", u8},
+      {"sys_mem_init_val", "SYS_MEM_INIT_VAL", u8},
+      {"sys_var_init_flag", "SYS_VAR_INIT_FLAG", u8},
+      {"sys_var_init_val", "SYS_VAR_INIT_VAL", u8},
       {"dev", "dev", dev}};
   for (const auto &g : globals) {
     auto *addr = reinterpret_cast<void *>(CmpSysExport(g.symbol));

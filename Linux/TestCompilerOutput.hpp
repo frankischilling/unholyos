@@ -336,6 +336,8 @@ constexpr char register_immediate_output[]=
     "IR wide 81985529216486895\nIR u32 360777252863\n"
     "IR neg32 354334801920\nIR flags 107 DONE\n";
 constexpr CTextProbe processor_services_probes[]{
+    {"config-globals", "/ConfigGlobalsProbe.HC", "/ConfigGlobalsProbe.BIN.Z",
+     "Config globals ", "DONE", "Config globals 7F DONE\n"},
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
     {"kernel-misc", "/KernelMiscProbe.HC", "/KernelMiscProbe.BIN.Z",
@@ -415,6 +417,8 @@ constexpr CTextProbe processor_services_probes[]{
      "Debug extension ", "DONE", "Debug extension 1F DONE\n"}};
 
 constexpr CTextProbe processor_services_reference_probes[]{
+    {"config-globals", "/ConfigGlobalsProbe.HC", "",
+     "Config globals ", "DONE", "Config globals 7F DONE\n"},
     {"timer-profiler", "/TimerProfilerProbe.HC", "",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
     {"kernel-misc", "/KernelMiscProbe.HC", "",
