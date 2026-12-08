@@ -63,6 +63,20 @@ U0 DocPrintProbe()
     checks|=32;
   Free(src);
   DocDel(doc);
+
+  doc=DocNew;
+  doc->flags|=DOCF_FORM;
+  Fs->put_doc=doc;
+  "%s","$$LM,4$$$$BT,\"Pick";
+  "%s","\",LE=1$$";
+  Fs->put_doc=old_put;
+  entry=doc->head.next;
+  if (entry->type_u8==DOCT_LEFT_MARGIN &&
+      entry->next->type_u8==DOCT_BTTN &&
+      !StrCmp(entry->next->tag,"Pick") && !(doc->flags&DOCF_IN_DOLLAR))
+    checks|=64;
+  DocDel(doc);
+
   "Doc print variants %X DONE\n",checks;
 }
 

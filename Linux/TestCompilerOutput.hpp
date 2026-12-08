@@ -914,12 +914,12 @@ constexpr CTextProbe fixed_array_init_probe{
 constexpr CTextProbe doc_callbacks_aot_probe{
     "doc-callbacks-aot", "/DocCallbacksBuild.HC", "", "Doc print compile ",
     "Document callbacks 3FFF DONE",
-    "Doc print compile 0\nDoc print variants 3F DONE\n"
+    "Doc print compile 0\nDoc print variants 7F DONE\n"
     "Callback compile 0\n$\nDocument callbacks 3FFF DONE\n", {}, true};
 
 constexpr CTextProbe doc_print_probe{
     "doc-print", "/DocPrintProbe.HC", "", "Doc print variants ", "DONE",
-    "Doc print variants 3F DONE\n", {}, true};
+    "Doc print variants 7F DONE\n", {}, true};
 
 constexpr CTextProbe task_output_probe{
     "task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",
