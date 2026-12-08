@@ -64,6 +64,6 @@ static void VerifyStaticInitializers(CCharacterGraphicsTest &test)
   command(R"("SL globals %d\n",CallExtStr("SLGlobals");)","SL globals 28");
   test.enter_setup("Free(slsrc);");
 
-  test.save_diagnostic("aot-global-layout.dd");
+  test.save_diagnostic("aot-global-layout.dd",false,"DocPut","SLD ");
   std::cout<<"HolyC initializers matched JIT padding and AOT storage layout\n";
 }

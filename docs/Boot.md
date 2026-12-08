@@ -6853,6 +6853,14 @@ expected result lines include `SL JIT 34 165 165`, `SL layout 8 0 1`,
 `SL bytes 34 0 56`, `SL text 16 parity`, `SL next 7 abc`, and
 `SL globals 28`.
 
+A separate `Cmp` measurement used 4,096 globals of the form
+`U8 *s0="abc";`. With the same QEMU configuration and fixed WSL CPU
+affinity, the median of five runs was 417.2 ms before direct relocation
+sites, 234.6 ms after, and 268.1 ms on TempleOS. The two UnholyOS builds
+produced identical module files. The TempleOS payload and decoded patch
+entries matched. Its module alignment field and absolute patch order
+differed.
+
 ## Subsystem map
 
 | Area | Pinned TempleOS entry points | UnholyOS scope |
