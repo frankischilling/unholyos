@@ -4505,6 +4505,12 @@ emits the operation directly on the destination, following
 Branches on a 64-bit register local test that register directly, following
 `Compiler/BackB.HC::ICTestAndBranch`.
 
+The DVD carries all eight original `Demo/Asm` programs by Terry A. Davis
+from the pinned TempleOS tree. `make test-assembler-demos` verifies the
+packaged bytes and runs every program in the HolyC shell. It checks the
+terminal results, including the default input in `AsmAndC1.HC` and
+`AsmAndC2.HC`.
+
 `Compiler/OptPass3.cpp` recognizes fixed-offset accesses that stay within a
 single frame member, following the address accounting in
 `Compiler/OptPass3.HC`. A partial access keeps that member in memory while

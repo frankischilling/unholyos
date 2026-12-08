@@ -75,6 +75,7 @@ Demo/Lectures/MiniCompiler.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at
 Demo/Lectures/AndNotMod.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Lectures/FixedPoint.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/SubIntAccess.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Asm/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/PoleZeros.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Shadow.HC -text
 Demo/Graphics/SpritePlot.HC -text

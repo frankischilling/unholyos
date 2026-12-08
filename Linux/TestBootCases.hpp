@@ -17,6 +17,7 @@
 #include "TestPrimes.hpp"
 #include "TestMPRadix.hpp"
 #include "TestCompilerLectures.hpp"
+#include "TestAssemblerDemos.hpp"
 #include "TestFontEditor.hpp"
 #include "TestPickingDemos.hpp"
 #include "TestLightTable.hpp"
@@ -403,6 +404,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--compiler-lectures" || mode == "--compiler-lectures-reference" ||
       mode == "--mini-compiler" || mode == "--mini-compiler-reference" ||
       mode == "--fixed-point-lecture" || mode == "--fixed-point-lecture-reference" ||
+      mode == "--assembler-demos" || mode == "--assembler-demos-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
@@ -542,6 +544,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Lectures/FixedPoint.HC","FixedPoint.HC","Demo/Lectures");
       VerifyHostModuleMedia(media,"Demo/SubIntAccess.HC","SubIntAccess.HC","Demo");
     }
+    if (mode == "--assembler-demos")
+      for (const auto &demo:assembler_demos)
+        VerifyHostModuleMedia(media,fs::path("Demo/Asm")/demo.file,demo.file,"Demo/Asm");
     if (mode == "--mp-radix") {
       VerifyHostModuleMedia(media,"Demo/MultiCore/MPRadix.HC","MPRadix.HC","Demo/MultiCore");
       VerifyHostModuleMedia(media,"Linux/Fixtures/QSort4Probe.HC","QSort4Probe.HC");
@@ -646,6 +651,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--fixed-point-lecture")) {
       VerifyFixedPoint(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--assembler-demos")) {
+      VerifyAssemblerDemos(test);
       vm.Quit();
       return 0;
     }
