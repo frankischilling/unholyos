@@ -342,7 +342,7 @@ bool PrsMemberPath(CCmpState &state, CHashClass *&cls, uint64_t &offset,
                    uint64_t &count);
 bool PrsArrayDims(CCmpState &state, CArrayDim &dim, size_t item_size);
 uint8_t *PrsVarAlloc(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
-                     CHeapCtrl *heap);
+                     CHeapCtrl *heap, uint64_t align = 1);
 bool PrsVarInit(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
                 uint8_t *data, const void *symbol = nullptr);
 constexpr unsigned PTR_STARS_NUM = 4;

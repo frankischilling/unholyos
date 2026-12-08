@@ -383,6 +383,17 @@ checks self-reference, both JIT heaps, an extern alias, the partial
 initializer, and the retained zero-sized global from `Demo/GlblVars.HC`.
 It also loads an AOT self-reference and checks the failed AOT output.
 
+`Compiler/PrsStmt.cpp::PrsLocal` follows the static-local branch of Terry
+A. Davis's `Compiler/PrsVar.HC::PrsVarLst`. It rounds storage up to eight
+bytes and keeps the member's logical size. JIT statics reserve code-heap
+storage and fill the rounded extent when `sys_var_init_flag` is set.
+`Cmp` stages static initializers on the data heap and emits zero-filled
+padding. It lays out the statics before the function's instructions.
+An empty static takes the current module offset and consumes no bytes.
+`PrsVarLst` reserves the slot before `PrsStaticInit` emits data or code for
+the initializer. `PrsLocal` currently appends the slot after emitting
+those initializer blocks.
+
 `Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
 `_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current
 task's dictionary for a HolyC function or a system export. The numbered

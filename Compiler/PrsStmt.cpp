@@ -450,12 +450,20 @@ private:
       if (is_static) {
         member->flags |= MLF_STATIC;
         member->reg = REG_NONE;
-        member->static_data = PrsVarAlloc(state, *cls, member->dim,
-                                          CurrentTask()->code_heap);
+        auto *aot = cc.flags & CCF_AOT_COMPILE ? cc.aot : nullptr;
+        auto *heap = aot ? CurrentTask()->data_heap : CurrentTask()->code_heap;
+        member->static_data = PrsVarAlloc(state, *cls, member->dim, heap, 8);
         if (!member->static_data ||
             !PrsVarInit(state, *cls, member->dim, member->static_data))
           return false;
         member->size = cls->size * member->dim.total_cnt;
+        if (aot) {
+          auto *data = member->static_data;
+          // Empty statics share the current module offset with the next item.
+          if (!(member->size ? AOTStore(*aot, data, nullptr, data, member->size)
+                             : AOTLabel(*aot, data, nullptr, aot->size)))
+            return false;
+        }
         continue;
       }
       member->size = cls->size * member->dim.total_cnt;
@@ -1055,16 +1063,8 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
   }
   fun->exe_addr = machine;
   fun->cls.flags &= ~CF_EXTERN;
-  if (aot) {
-    if (!AOTStore(*aot, fun, name, machine, size))
-      return false;
-    for (auto *member = fun->cls.member_lst_and_root; member;
-         member = member->next)
-      if ((member->flags & MLF_STATIC) &&
-          !AOTStore(*aot, member->static_data, nullptr, member->static_data,
-                    member->size))
-        return false;
-  }
+  if (aot && !AOTStore(*aot, fun, name, machine, size))
+    return false;
   PrsFunResolve(*fun, table, aot);
   if (!aot) {
     SysSymImportsResolveCpp(name, 0);

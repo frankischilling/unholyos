@@ -505,15 +505,15 @@ static bool PrsVarInit2(CCmpState &state, CHashClass &decl, const CArrayDim *axi
 }
 
 uint8_t *PrsVarAlloc(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
-                     CHeapCtrl *heap)
+                     CHeapCtrl *heap, uint64_t align)
 {
   auto &cc=state.cc;
-  auto size = cls.size * dim.total_cnt;
+  auto size = (cls.size * dim.total_cnt + align - 1) & ~(align - 1);
   uint64_t init_size = 0;
   if (cc.token == '=' && !PrsInitSize(cls, dim.total_cnt, init_size, 0))
     return nullptr;
   // The initializer follows the forwarded type even when its width differs.
-  const auto alloc_size = init_size > uint64_t(size) ? init_size : size;
+  const auto alloc_size = init_size > size ? init_size : size;
   auto *data = MAlloc(alloc_size, heap);
   if (!data)
     return nullptr;
