@@ -1,6 +1,7 @@
 #pragma once
 
 #include <charconv>
+#include <cstdlib>
 
 static void WriteQemuDiskFault(const fs::path &path, const char *event,
                                uint64_t sector, bool once)
@@ -17,13 +18,40 @@ static void WriteQemuDiskFault(const fs::path &path, const char *event,
 
 class CMonitor
 {
+  class CGdbSocket
+  {
+  public:
+    explicit CGdbSocket(bool enabled)
+    {
+      if (!enabled)
+        return;
+      char name[]="/tmp/unholyos-gdb-XXXXXX";
+      if (!mkdtemp(name))
+        throw std::runtime_error("Cannot reserve the QEMU GDB socket directory");
+      directory=name;
+      path=directory+"/gdb";
+    }
+
+    ~CGdbSocket()
+    {
+      if (!directory.empty()) {
+        unlink(path.c_str());
+        rmdir(directory.c_str());
+      }
+    }
+
+    std::string path;
+  private:
+    std::string directory;
+  };
+
 public:
   CMonitor(const char *qemu, const fs::path &iso, const fs::path &dir,
            const char *machine, const char *memory, bool secondary_slave,
            const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
            bool allow_reboot=false, const fs::path &disk_fault={},
            const char *cpus="1", const fs::path &optical_fault={})
-      : deadline(Clock::now() + 30s)
+      : gdb(debugcon),deadline(Clock::now() + 30s)
   {
     std::string image = iso.empty() ? std::string{} : fs::absolute(iso).string();
     std::string optical = optical_fault.empty()
@@ -58,6 +86,7 @@ public:
     std::string serial = "file:" + (dir / "serial.log").string();
     std::string log = (dir / "qemu.log").string();
     std::string debug = "file:" + (dir / "debugcon.bin").string();
+    std::string gdb_server = "unix:" + gdb.path + ",server=on,wait=off";
     const char *no_reboot = allow_reboot ? nullptr : "-no-reboot";
 
     int fd[2];
@@ -84,7 +113,7 @@ public:
                "-boot", "d", optical_option, optical_value, "-drive", ata.c_str(),
                "-display", "none", "-monitor", "none", "-serial", serial.c_str(),
                "-qmp", "stdio", "-debugcon", debug.c_str(), "-gdb",
-               "tcp:127.0.0.1:45362", no_reboot,
+               gdb_server.c_str(), no_reboot,
                static_cast<char *>(nullptr));
         _exit(127);
       }
@@ -93,7 +122,7 @@ public:
                "-boot", "d", optical_option, optical_value, "-display", "none",
                "-monitor", "none", "-serial", serial.c_str(), "-qmp",
                "stdio", "-debugcon", debug.c_str(), "-gdb",
-               "tcp:127.0.0.1:45362", no_reboot,
+               gdb_server.c_str(), no_reboot,
                static_cast<char *>(nullptr));
       if (!disk.empty()) {
         execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
@@ -120,6 +149,8 @@ public:
 
   CMonitor(const CMonitor &) = delete;
   CMonitor &operator=(const CMonitor &) = delete;
+
+  const std::string &GdbSocketPath() const { return gdb.path; }
 
   ~CMonitor()
   {
@@ -249,6 +280,7 @@ private:
     }
   }
 
+  CGdbSocket gdb;
   Clock::time_point deadline;
   std::string buffer, guest_reset;
   pid_t pid;
