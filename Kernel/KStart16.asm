@@ -9,7 +9,7 @@ GLOBAL SYS_RAM_BOOT
 GLOBAL SYS_COMPILE_TIME
 GLOBAL SYS_GDT
 EXTERN CORE0_32BIT_INIT,__core0_32bit_offset
-EXTERN __patch_table_offset,__kernel_file_size
+EXTERN __patch_table_offset
 EXTERN __kernel_compile_time
 
 SECTION .boot16 progbits alloc exec nowrite align=16
@@ -21,7 +21,7 @@ BITS 16
 	DB	"TOSB"
 	DQ	SYS_KERNEL_BASE
 	DQ	__patch_table_offset
-	DQ	__kernel_file_size
+	DQ	0		; MakeBIN fills in the boot image size.
 
 SYS_KERNEL:
 	JMP	NEAR CORE0_16BIT_INIT

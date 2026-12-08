@@ -88,6 +88,21 @@ static uint8_t *ModuleBase(const CLoadedModule &module)
   return module.image + BIN_HEADER_SIZE;
 }
 
+static CHashExport *LoadExport(const char *name,uintptr_t value,CTask &task)
+{
+  auto *entry=reinterpret_cast<CHashExport *>(CAlloc(sizeof(CHashExport),task.data_heap));
+  if (!entry)
+    return nullptr;
+  entry->sym.hash.str=StrNew(name,task.data_heap);
+  if (!entry->sym.hash.str) {
+    Free(entry);
+    return nullptr;
+  }
+  entry->sym.hash.type=HTT_EXPORT_SYS_SYM|HTF_IMM;
+  entry->val=value;
+  return entry;
+}
+
 static bool LoadPrepare(CLoadedModule &module, CTask &task)
 {
   for (size_t i = 0; i < module.count; i++) {
@@ -101,20 +116,14 @@ static bool LoadPrepare(CLoadedModule &module, CTask &task)
         MemSet(rec.storage, 0, rec.bytes);
     }
     if ((IsExport(rec.type) || IsHeap(rec.type)) && *rec.name) {
-      rec.exported = reinterpret_cast<CHashExport *>(
-          MAlloc(sizeof(CHashExport), task.data_heap));
-      if (!rec.exported)
-        return false;
-      MemSet(rec.exported, 0, sizeof(CHashExport));
-      rec.exported->sym.hash.str = StrNew(rec.name, task.data_heap);
-      if (!rec.exported->sym.hash.str)
-        return false;
-      rec.exported->sym.hash.type = HTT_EXPORT_SYS_SYM | HTF_IMM;
-      rec.exported->val =
+      const auto value=
           IsHeap(rec.type) ? reinterpret_cast<uintptr_t>(rec.storage)
           : (rec.type & 1)
               ? rec.value
               : reinterpret_cast<uintptr_t>(ModuleBase(module) + rec.value);
+      rec.exported=LoadExport(rec.name,value,task);
+      if (!rec.exported)
+        return false;
     }
     if (IsImport(rec.type) && *rec.name) {
       rec.imported = reinterpret_cast<CLoadImport *>(
@@ -191,6 +200,61 @@ extern "C" void SysSymImportsResolveCpp(const char *name, int64_t)
 {
   if (name)
     SysSymImportsResolve(name, CurrentTask()->hash_table);
+}
+
+extern "C" const uint8_t __kernel_image_limit[];
+
+bool LoadKernel(CTask &task)
+{
+  constexpr char name[]="/Kernel/Kernel";
+  if (HashSingleTableFind(name,task.hash_table,HTT_MODULE))
+    return true;
+
+  const auto base=reinterpret_cast<uintptr_t>(SYS_KERNEL);
+  const auto start=base-BIN_HEADER_SIZE;
+  const auto limit=reinterpret_cast<uintptr_t>(__kernel_image_limit);
+  const auto *image=reinterpret_cast<const uint8_t *>(start);
+  CBinFile header;
+  MemCpy(&header,image,sizeof(header));
+  if (base!=MEM_BOOT_BASE || header.org!=base ||
+      header.bin_signature!=BIN_SIGNATURE_VAL || header.file_size>limit-start ||
+      header.patch_table_offset<BIN_HEADER_SIZE || header.patch_table_offset>=header.file_size ||
+      start+header.patch_table_offset!=SYS_BOOT_PATCH_TABLE_BASE)
+    return false;
+
+  auto *kernel=reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric),task.data_heap));
+  if (!kernel)
+    return false;
+  kernel->hash.str=StrNew(name,task.data_heap);
+  kernel->hash.type=HTT_MODULE|HTF_PUBLIC;
+  kernel->user_data0=start;
+  CHash *pending=&kernel->hash;
+  auto **tail=&pending->next;
+  const bool ok=kernel->hash.str && LoadPatchRecords<CLoadRecord>(image,header,
+      [&](const CLoadRecord &rec) {
+        // The fixed-address kernel is already relocated by the linker.
+        if (rec.type==IET_ABS_ADDR)
+          return true;
+        if (!IsExport(rec.type))
+          return false;
+        auto *symbol=LoadExport(rec.name,rec.type&1 ? rec.value : base+rec.value,task);
+        if (!symbol)
+          return false;
+        *tail=&symbol->sym.hash;
+        tail=&(*tail)->next;
+        return true;
+      }) && kernel->hash.next;
+  while (pending) {
+    auto *next=pending->next;
+    if (ok) {
+      HashAdd(pending,task.hash_table);
+      if (pending!=&kernel->hash)
+        SysSymImportsResolve(pending->str,task.hash_table);
+    } else
+      HashDel(pending);
+    pending=next;
+  }
+  return ok;
 }
 
 static void LoadPass1(CLoadedModule &module, CHashTable *table, unsigned flags)

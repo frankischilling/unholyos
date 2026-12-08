@@ -823,11 +823,9 @@ static size_t LinkedSection(const CElfFile &elf, uint64_t address, bool code)
   return 0;
 }
 
-static Bytes MakeKernelMap(const fs::path &input, const char *addr2line)
+template<typename Visit>
+static void KernelExports(const CElfFile &elf,Visit visit)
 {
-  const auto elf = ReadElf(input, ET_EXEC);
-  const auto &start = elf.symbols[FindSymbol(elf, "SYS_KERNEL", "Kernel entry")].header;
-  std::vector<std::vector<CSourceMapExport>> map(elf.sections.size());
   const auto collect = [&](std::string_view symbol, std::string_view prefix) {
     const auto &exports =
         elf.symbols[FindSymbol(elf, symbol, "Kernel export table")].header;
@@ -842,9 +840,6 @@ static Bytes MakeKernelMap(const fs::path &input, const char *addr2line)
     const auto base = table.sh_offset + (exports.st_value - table.sh_addr);
     for (uint64_t i = 0; i < exports.st_size; i += 16) {
       const auto value = ReadLE(elf.bytes, base + i + 8, 8);
-      const auto section = LinkedSection(elf, value, true);
-      if (!section || value < start.st_value)
-        continue;
       const auto ptr = ReadLE(elf.bytes, base + i, 8);
       const auto names = LinkedSection(elf, ptr, false);
       if (!names)
@@ -852,11 +847,10 @@ static Bytes MakeKernelMap(const fs::path &input, const char *addr2line)
       const auto &strings = elf.sections[names].header;
       auto name = ReadString(elf.bytes, strings, ptr - strings.sh_addr,
                              "Kernel export name");
+      if (name.empty())
+        Fail("Empty kernel export name");
       name.insert(0, prefix);
-      const auto offset = value - elf.sections[section].header.sh_addr;
-      map[section].push_back({std::move(name), offset,
-                              SourceMapLimit(elf, section, offset),
-                              value - start.st_value});
+      visit(std::move(name),value);
     }
   };
   collect("kernel_exports", {});
@@ -865,6 +859,77 @@ static Bytes MakeKernelMap(const fs::path &input, const char *addr2line)
         return entry.name == native_table;
       }))
     collect(native_table, NATIVE_PREFIX);
+}
+
+static Bytes MakeKernelImage(const fs::path &input)
+{
+  const auto elf=ReadElf(input,ET_EXEC);
+  const auto address=[&](std::string_view name) {
+    return elf.symbols[FindSymbol(elf,name,"Kernel image")].header.st_value;
+  };
+  const auto base=address("SYS_KERNEL");
+  const auto limit=address("__kernel_image_limit");
+  const auto patch=address("__patch_table_offset");
+  if (base<BIN_HEADER_SIZE || limit<=base || patch<BIN_HEADER_SIZE ||
+      patch>=limit-(base-BIN_HEADER_SIZE))
+    Fail("Invalid kernel image layout");
+  const auto start=base-BIN_HEADER_SIZE;
+  Bytes bytes(patch);
+  uint64_t end=start;
+  bool found_metadata=false;
+  for (const auto &section:elf.sections) {
+    const auto &sh=section.header;
+    if (!section.allocated || sh.sh_type!=SHT_PROGBITS || !sh.sh_size)
+      continue;
+    if (section.name==".kernel_exports") {
+      if (found_metadata || sh.sh_addr!=start+patch)
+        Fail("Kernel export metadata has the wrong placement");
+      found_metadata=true;
+      continue;
+    }
+    if (sh.sh_addr<end)
+      Fail("Overlapping kernel image sections");
+    CheckRange(sh.sh_addr-start,sh.sh_size,patch,"Kernel image section");
+    std::copy_n(elf.bytes.begin()+sh.sh_offset,sh.sh_size,bytes.begin()+(sh.sh_addr-start));
+    end=sh.sh_addr+sh.sh_size;
+  }
+  if (!found_metadata || ReadLE(bytes,offsetof(CBinFile,bin_signature),4)!=BIN_SIGNATURE_VAL ||
+      ReadLE(bytes,offsetof(CBinFile,org),8)!=base ||
+      ReadLE(bytes,offsetof(CBinFile,patch_table_offset),8)!=patch)
+    Fail("Invalid linked kernel header");
+
+  KernelExports(elf,[&](std::string name,uint64_t value) {
+    const bool relative=value>=base && value<start+patch;
+    if (relative)
+      value-=base;
+    if (value>UINT32_MAX)
+      Fail("Kernel export does not fit a TOSB record: "+name);
+    const auto offset=bytes.size();
+    if (offset+6+name.size()>=limit-start)
+      Fail("Kernel exports overlap the relocated boot loader");
+    bytes.resize(offset+6+name.size());
+    PatchRecord(bytes,offset,relative ? IET_REL32_EXPORT : IET_IMM32_EXPORT,value,name);
+  });
+  bytes.resize(Align(bytes.size()+1,16,"Kernel image size"),IET_END);
+  if (bytes.size()>limit-start)
+    Fail("Packed kernel overlaps the relocated boot loader");
+  WriteLE(bytes,offsetof(CBinFile,file_size),bytes.size(),8);
+  return bytes;
+}
+
+static Bytes MakeKernelMap(const fs::path &input, const char *addr2line)
+{
+  const auto elf=ReadElf(input,ET_EXEC);
+  const auto base=elf.symbols[FindSymbol(elf,"SYS_KERNEL","Kernel entry")].header.st_value;
+  std::vector<std::vector<CSourceMapExport>> map(elf.sections.size());
+  KernelExports(elf,[&](std::string name,uint64_t value) {
+    const auto section=LinkedSection(elf,value,true);
+    if (!section || value<base)
+      return;
+    const auto offset=value-elf.sections[section].header.sh_addr;
+    map[section].push_back({std::move(name),offset,
+                            SourceMapLimit(elf,section,offset),value-base});
+  });
   return MakeMap(elf, input, addr2line, map);
 }
 
@@ -917,11 +982,13 @@ static uint64_t KernelCompileTime()
 int main(int argc, char **argv)
 {
   const bool kernel_time=argc==2 && std::string_view(argv[1])=="--kernel-compile-time";
+  const bool kernel_image=argc==4 && std::string_view(argv[1])=="--kernel-image";
   const bool kernel_map = argc == 5 && std::string_view(argv[1]) == "--kernel-map";
   const bool compiler_map = argc == 6 && std::string_view(argv[1]) == "--compiler-map";
   if (argc != 4 && !kernel_time && !kernel_map && !compiler_map) {
     std::cerr << "Usage: " << argv[0] << " input.o bindings.txt output.BIN\n"
               << "       " << argv[0] << " --kernel-compile-time\n"
+              << "       " << argv[0] << " --kernel-image kernel.elf output.BIN.C\n"
               << "       " << argv[0] << " --kernel-map kernel.elf output.MAP addr2line\n"
               << "       " << argv[0] << " --compiler-map input.o bindings.txt output.MAP addr2line\n";
     return 2;
@@ -934,6 +1001,10 @@ int main(int argc, char **argv)
     }
     if (kernel_map) {
       WriteImage(argv[3], MakeKernelMap(argv[2], argv[4]));
+      return 0;
+    }
+    if (kernel_image) {
+      WriteImage(argv[3],MakeKernelImage(argv[2]));
       return 0;
     }
     if (compiler_map) {

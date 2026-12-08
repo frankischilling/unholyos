@@ -300,9 +300,20 @@ read `mem_boot_base`, `sys_boot_blk`, `sys_boot_patch_table_base`,
 `sys_boot_src`, and `sys_run_level` as `U32`, and `sys_compile_time` as
 `CDate`. It can access `sys_ctrl_alt_flags` as a one-element `I64`
 array. Compiled modules import the corresponding uppercase kernel
-symbols. `BootGlobalsProbe.HC` checks the types and addresses, the boot
-header and patch-table address, and a write restored to the original
-control flag value.
+symbols. `BootGlobalsProbe.HC` checks the types and addresses, reads
+exports from the boot patch table, and restores the control flag after
+testing a write.
+
+`Kernel/KLoad.cpp::LoadKernel` registers the boot module and reads its
+TOSB export records, following `Kernel/KLoad.HC::LoadKernel`. The kernel
+linker keeps the export descriptions in an ELF section. `Linux/MakeBIN.cpp`
+uses them to write the flat boot image, its patch table, and the final
+`CBinFile` size. Addresses inside the file payload use relative export
+records. Fixed addresses outside the payload, including native BSS, use
+immediate records. The linked image already contains its absolute
+addresses. The loader prepares the exports before publishing the module.
+`SYS_SEMAS` and its lowercase alias point to aligned kernel storage,
+following the static semaphore storage in `Kernel/KStart32.HC`.
 
 `Compiler/Compiler.bindings` imports 44 of those native functions and
 32 data symbols. It exports twelve public adapters, 16 native
@@ -5709,9 +5720,9 @@ modules.
 
 The native ISO includes `Kernel/Kernel.MAP.Z`, `Compiler/Compiler.MAP.Z`,
 and their source files. `Linux/MakeBIN.cpp` produces the same DolDoc map
-format used by `Compiler/CHash.HC`. For the kernel it reads the linked
-export table used by `LoadKernel`. For the compiler it uses the TOSB
-payload layout and export bindings. `Linux/SourceMap.hpp` reads the
+format used by `Compiler/CHash.HC`. For the kernel it reads the ELF export
+descriptions that also supply the boot patch table. For the compiler it
+uses the TOSB payload layout and export bindings. `Linux/SourceMap.hpp` reads the
 outermost DWARF source positions through binutils. A map uses one file
 per export, so instructions in another file can lack their own line entry.
 

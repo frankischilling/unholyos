@@ -8,12 +8,7 @@ bool StartOS();
 
 static bool SysGlblsInit()
 {
-  constexpr auto sema_bytes=SEMA_SEMAS_NUM*sizeof(CSema);
-  sys_semas=reinterpret_cast<CSema *>(
-      MAllocAligned(sema_bytes,sizeof(CSema),adam_task->code_heap));
-  if (!sys_semas)
-    return false;
-  MemSet(sys_semas,0,sema_bytes);
+  sys_semas=SYS_SEMAS;
 
   CRAXRBCRCXRDX ee;
   CPUId(1,&ee);

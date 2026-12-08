@@ -392,16 +392,17 @@ void NoiseHC(), SweepHC();
 void PlayHC(), MusicSettingsRstHC();
 }
 
-bool LoadKernel(CTask &task)
+struct CKernelExport
 {
-  struct CKernelExport
-  {
-    const char *name;
-    uintptr_t value;
-  };
-  static_assert(sizeof(CKernelExport) == 16 &&
-                offsetof(CKernelExport, value) == 8);
-  static const CKernelExport exports[] asm("kernel_exports"){
+  const char *name;
+  uintptr_t value;
+};
+
+static_assert(sizeof(CKernelExport)==16 && offsetof(CKernelExport,value)==8);
+
+// The linker keeps these descriptions for MakeBIN and the native source map.
+[[gnu::used,gnu::section(".kernel_exports")]]
+static const CKernelExport exports[] asm("kernel_exports") {
       {"SYS_COMPILE_TIME", reinterpret_cast<uintptr_t>(SYS_COMPILE_TIME)},
       {"SYS_CPU_STRUCTS", reinterpret_cast<uintptr_t>(&cpu_structs)},
       {"SYS_MP_CNT", reinterpret_cast<uintptr_t>(&mp_cnt)},
@@ -524,8 +525,8 @@ bool LoadKernel(CTask &task)
       {"dbg", reinterpret_cast<uintptr_t>(&dbg)},
       {"SYS_IDLE_PT", reinterpret_cast<uintptr_t>(SYS_IDLE_PT)},
       {"_RET", reinterpret_cast<uintptr_t>(_RET)},
-      {"SYS_SEMAS", reinterpret_cast<uintptr_t>(&sys_semas)},
-      {"sys_semas", reinterpret_cast<uintptr_t>(&sys_semas)},
+      {"SYS_SEMAS", reinterpret_cast<uintptr_t>(SYS_SEMAS)},
+      {"sys_semas", reinterpret_cast<uintptr_t>(SYS_SEMAS)},
       {"_BEQU", reinterpret_cast<uintptr_t>(_BEQU)},
       {"_BIT_FIELD_EXT_U32", reinterpret_cast<uintptr_t>(_BIT_FIELD_EXT_U32)},
       {"_BIT_FIELD_OR_U32", reinterpret_cast<uintptr_t>(_BIT_FIELD_OR_U32)},
@@ -1599,7 +1600,8 @@ bool LoadKernel(CTask &task)
       {"char_bmp_non_eol", reinterpret_cast<uintptr_t>(char_bmp_non_eol)},
   };
   // System V entries used by host-built C++ modules.
-  static const CKernelExport native_exports[] asm("kernel_native_exports"){
+[[gnu::used,gnu::section(".kernel_exports")]]
+static const CKernelExport native_exports[] asm("kernel_native_exports") {
       {"ACInitCpp", reinterpret_cast<uintptr_t>(ACInitCpp)},
       {"AdamErrCpp", reinterpret_cast<uintptr_t>(AdamErrCpp)},
       {"ATAPIDiscPacketCpp", reinterpret_cast<uintptr_t>(ATAPIDiscPacketCpp)},
@@ -1799,59 +1801,3 @@ bool LoadKernel(CTask &task)
       {"WinZBufUpdateCpp", reinterpret_cast<uintptr_t>(WinZBufUpdateCpp)},
       {"XTalk", reinterpret_cast<uintptr_t>(XTalk)},
   };
-  constexpr char name[] = "/Kernel/Kernel";
-  if (HashSingleTableFind(name, task.hash_table, HTT_MODULE))
-    return true;
-  auto *kernel = reinterpret_cast<CHashGeneric *>(
-      CAlloc(sizeof(CHashGeneric), task.data_heap));
-  if (!kernel)
-    return false;
-  kernel->hash.str = StrNew(name, task.data_heap);
-  kernel->hash.type = HTT_MODULE | HTF_PUBLIC;
-  kernel->user_data0 =
-      reinterpret_cast<uintptr_t>(SYS_KERNEL) - BIN_HEADER_SIZE;
-  CHash *pending = &kernel->hash;
-  auto **tail = &kernel->hash.next;
-  bool ok = kernel->hash.str;
-  constexpr char native_prefix[] = "__unholyos_sysv.";
-  constexpr size_t ordinary_count = sizeof(exports) / sizeof(exports[0]);
-  constexpr size_t native_count = sizeof(native_exports) / sizeof(native_exports[0]);
-  for (size_t i = 0; ok && i < ordinary_count + native_count; i++) {
-    const bool native = i >= ordinary_count;
-    const auto &entry = native ? native_exports[i - ordinary_count] : exports[i];
-    auto *symbol = reinterpret_cast<CHashExport *>(
-        CAlloc(sizeof(CHashExport), task.data_heap));
-    if (!symbol) {
-      ok = false;
-      break;
-    }
-    if (native) {
-      const auto len = StrLen(entry.name) + 1;
-      constexpr auto prefix_len = sizeof(native_prefix) - 1;
-      auto *full = reinterpret_cast<char *>(MAlloc(prefix_len + len, task.data_heap));
-      if (full) {
-        MemCpy(full, native_prefix, prefix_len);
-        MemCpy(full + prefix_len, entry.name, len);
-        symbol->sym.hash.str = full;
-      }
-    } else {
-      symbol->sym.hash.str = StrNew(entry.name, task.data_heap);
-    }
-    symbol->sym.hash.type = HTT_EXPORT_SYS_SYM | HTF_IMM;
-    // Both semaphore names export the allocated records directly.
-    symbol->val = entry.value == reinterpret_cast<uintptr_t>(&sys_semas)
-                      ? reinterpret_cast<uintptr_t>(sys_semas) : entry.value;
-    *tail = &symbol->sym.hash;
-    tail = &symbol->sym.hash.next;
-    ok = symbol->sym.hash.str;
-  }
-  while (pending) {
-    auto *next = pending->next;
-    if (ok)
-      HashAdd(pending, task.hash_table);
-    else
-      HashDel(pending);
-    pending = next;
-  }
-  return ok;
-}

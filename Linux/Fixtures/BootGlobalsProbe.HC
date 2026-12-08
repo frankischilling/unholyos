@@ -14,6 +14,36 @@ I64 BootGlobalExport(U8 *name)
   return 0;
 }
 
+I64 BootPatchExport(CBinFile *header,U8 *name)
+{
+  U8 *ptr=header(U8 *)+header->patch_table_offset,
+     *end=header(U8 *)+header->file_size,*str;
+  I64 type,value;
+  while (end-ptr>=6 && (type=*ptr++)) {
+    value=*ptr(U32 *)++;
+    str=ptr;
+    while (ptr<end && *ptr)
+      ptr++;
+    if (ptr==end)
+      return 0;
+    ptr++;
+    // Export, absolute patch, and heap record types from CompilerA.HH.
+    if (16<=type<=19 && !StrCmp(str,name)) {
+      if (!(type&1))
+	value+=mem_boot_base;
+      return value;
+    }
+    if (20<=type<=24) {
+      if (type>=23)
+	ptr+=8;
+      else if (type>=21)
+	ptr+=4;
+      ptr+=value*4;
+    }
+  }
+  return 0;
+}
+
 U0 BootGlobalsProbe()
 {
   I64 checks=0,flags=GetRFlags,keys;
@@ -42,6 +72,11 @@ U0 BootGlobalsProbe()
     checks|=32;
   sys_ctrl_alt_flags[0]=keys;
   SetRFlags(flags);
+  if (checks&2 && BootPatchExport(header,"SYS_BOOT_SRC")==&sys_boot_src &&
+      BootPatchExport(header,"SYS_COMPILE_TIME")==stamp &&
+      BootPatchExport(header,"SYS_SEMAS")==BootGlobalExport("SYS_SEMAS") &&
+      BootPatchExport(header,"SYS_SEMAS"))
+    checks|=64;
   "Boot globals %X DONE\n",checks;
 }
 

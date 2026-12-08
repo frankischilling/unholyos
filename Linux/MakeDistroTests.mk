@@ -131,7 +131,7 @@ $(BUILD)/Linux/KernelRAMTest.elf: $(subst $(BUILD)/Kernel/KStart16.asm.o,$(BUILD
 	$(LINK_KERNEL)
 
 $(RAM_BOOT_TEST_KERNEL): $(BUILD)/Linux/KernelRAMTest.elf
-	$(OBJCOPY) -O binary $< $@
+	$(BIN_TOOL) --kernel-image $< $@
 
 $(RAM_BOOT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(COMPILER_MODULE) $(COMPILER_RESOURCE) \
 		$(STARTUP_DOC) $(RAM_BOOT_TEST_KERNEL) Linux/MakeDistroTests.mk

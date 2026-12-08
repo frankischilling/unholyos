@@ -2,7 +2,6 @@ BUILD := build
 CXX := g++
 NASM := nasm
 LD := ld
-OBJCOPY := objcopy
 ADDR2LINE := addr2line
 HOSTCXX := g++
 QEMU := qemu-system-x86_64
@@ -581,7 +580,7 @@ $(BUILD)/Kernel/KernelCfgTest.elf $(BUILD)/Kernel/KernelCfgExplicitTest.elf: $(T
 	$(LINK_KERNEL)
 
 $(BUILD)/Kernel/KernelCfgTest.BIN.C $(BUILD)/Kernel/KernelCfgExplicitTest.BIN.C: $(BUILD)/Kernel/%.BIN.C: $(BUILD)/Kernel/%.elf
-	$(OBJCOPY) -O binary $< $@
+	$(BIN_TOOL) --kernel-image $< $@
 
 KCFG_TEST_PROFILE ?= default
 KCFG_TEST_MEMORY ?= 512
@@ -639,7 +638,7 @@ $(HDD_KERNEL): $(BUILD)/Kernel/KernelHD.elf
 $(HDD_TEST_KERNEL): $(BUILD)/Linux/KernelHDTest.elf
 $(KERNEL) $(TEST_KERNEL) $(HDD_KERNEL) $(HDD_TEST_KERNEL):
 	mkdir -p $(@D)
-	$(OBJCOPY) -O binary $< $@
+	$(BIN_TOOL) --kernel-image $< $@
 
 $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cpp \
 	Adam/Opt/Boot/DskISORedSea.hpp Linux/BootMedia.hpp Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp
