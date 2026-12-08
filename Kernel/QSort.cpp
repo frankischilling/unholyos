@@ -63,51 +63,93 @@ void QSortI64Native(int64_t *base, int64_t count,
   QSortI64(base, count, compare);
 }
 
-template <typename Compare>
-static void QSort(uint8_t *base, int64_t count, size_t width,
-                  const Compare &compare)
+struct CSortCompare
 {
-  if (count <= 1 || !width || width > SIZE_MAX / 2)
-    return;
-  uint64_t local[2];
-  auto *tmp = reinterpret_cast<uint8_t *>(local);
-  if (width != sizeof(uint64_t)) {
-    tmp = MAlloc(2 * width, MemTaskHeap(nullptr));
-    if (!tmp)
-      return;
+  int64_t (*native)(const void *,const void *);
+  uintptr_t holyc;
+
+  int64_t operator()(const void *a,const void *b) const
+  {
+    if (native)
+      return native(a,b);
+    return CallHolyC2(holyc,reinterpret_cast<uintptr_t>(a),
+                            reinterpret_cast<uintptr_t>(b));
   }
-  auto *pivot = tmp + width;
-  QSortPartitions(0, count, [&](int64_t first, int64_t length) {
-    MemCpy(pivot, base + (first + length / 2) * width, width);
-    return QSortSplit(
-        first, length,
-        [&](int64_t index) {
-          return compare(base + index * width, pivot);
-        },
-        [&](int64_t left, int64_t right) {
-          if (left != right) {
-            MemCpy(tmp, base + right * width, width);
-            MemCpy(base + right * width, base + left * width, width);
-            MemCpy(base + left * width, tmp, width);
-          }
-        });
-  });
-  if (width != sizeof(uint64_t))
-    Free(tmp);
+};
+
+static void QSort2a(uint8_t *base,int64_t num,const CSortCompare &compare)
+{
+  constexpr size_t width=sizeof(uint64_t);
+  uint64_t pivot;
+  __builtin_memcpy(&pivot,base+num/2*width,width);
+  auto [left,right]=QSortSplit(0,num,
+      [&](int64_t i) { return compare(base+i*width,&pivot); },
+      [&](int64_t l,int64_t r) {
+        uint64_t a,b;
+        __builtin_memcpy(&a,base+l*width,width);
+        __builtin_memcpy(&b,base+r*width,width);
+        __builtin_memcpy(base+l*width,&b,width);
+        __builtin_memcpy(base+r*width,&a,width);
+      });
+  int64_t i=right+1;
+  if (1<i && i<num)
+    QSort2a(base,i,compare);
+  i=num-left;
+  if (1<i && i<num)
+    QSort2a(base+left*width,i,compare);
 }
 
+static void QSort2b(uint8_t *base,int64_t num,size_t width,
+                    const CSortCompare &compare,uint8_t *tmp)
+{
+  const auto step=static_cast<int64_t>(width);
+  int64_t left=0,right=(num-1)*step;
+  auto *pivot=tmp+width;
+  MemCpy(pivot,base+num/2*width,width);
+  do {
+    while (compare(base+left,pivot)<0)
+      left+=step;
+    while (compare(base+right,pivot)>0)
+      right-=step;
+    if (left<=right) {
+      if (left!=right) {
+        MemCpy(tmp,base+right,width);
+        MemCpy(base+right,base+left,width);
+        MemCpy(base+left,tmp,width);
+      }
+      left+=step;
+      right-=step;
+    }
+  } while (left<=right);
+  int64_t i=1+right/step;
+  if (1<i && i<num)
+    QSort2b(base,i,width,compare,tmp);
+  i=num-left/step;
+  if (1<i && i<num)
+    QSort2b(base+left,i,width,compare,tmp);
+}
+
+static void QSort(uint8_t *base,int64_t num,size_t width,
+                  const CSortCompare &compare)
+{
+  if (num<=1 || !width || width>SIZE_MAX/2)
+    return;
+  if (width==sizeof(uint64_t))
+    QSort2a(base,num,compare);
+  else if (auto *tmp=MAlloc(2*width,MemTaskHeap(nullptr))) {
+    QSort2b(base,num,width,compare,tmp);
+    Free(tmp);
+  }
+}
 
 void QSortNative(void *base, int64_t count, size_t width,
                  int64_t (*compare)(const void *, const void *))
 {
-  QSort(static_cast<uint8_t *>(base), count, width, compare);
+  QSort(static_cast<uint8_t *>(base),count,width,{compare,0});
 }
 
 extern "C" void QSortCpp(uint8_t *base, int64_t count, size_t width,
                          uintptr_t compare)
 {
-  QSort(base, count, width, [=](const void *a, const void *b) {
-    return CallHolyC2(compare, reinterpret_cast<uintptr_t>(a),
-                      reinterpret_cast<uintptr_t>(b));
-  });
+  QSort(base,count,width,{nullptr,compare});
 }

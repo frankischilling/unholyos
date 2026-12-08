@@ -21,6 +21,12 @@ $(PRIMES_TESTS): test-primes-%: $(ISO) $(BOOT_TEST)
 
 test: $(PRIMES_TESTS)
 
+.PHONY: test-mp-radix
+test-mp-radix: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --mp-radix "$(QEMU)" $(ISO) $(BUILD)/mp-radix 4
+
+test: test-mp-radix
+
 .PHONY: $(DISTRO_APP_TESTS)
 $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*

@@ -1423,9 +1423,12 @@ accounting in `Compiler/CHash.HC`. It counts the table and its buckets,
 source-symbol records, and owned data. It skips shared dictionary strings
 and alias data. Before counting JIT code from a debug record, it checks
 that the record's line table fits its allocation.
-`Kernel/QSort.HC::QSort` uses a HolyC callback with two byte-pointer
-arguments. The compiler publishes that signature for the kernel's
-existing sort routine. `Compiler/CHashSize.cpp` shares
+`Kernel/QSort.cpp` follows `Kernel/QSort.HC::QSort2a` and `QSort2b`.
+For eight-byte records, each recursive call passes its own stack pivot
+to the comparator. Other widths share one heap pivot and swap buffer.
+The HolyC entry point calls the comparator with two byte-pointer
+arguments through the kernel's HolyC ABI adapter. The same partition
+routines serve native callers. `Compiler/CHashSize.cpp` shares
 `Compiler/CHash.HC::HashEntrySize` between Adam's native hash report and
 the original HolyC report. This code links into the kernel so it can
 read the relocated kernel header for the kernel module size.
@@ -2051,6 +2054,13 @@ The DVD also includes Terry A. Davis's original `Demo/MultiCore/Primes.HC`
 `make test-primes` checks all four runs in the source, including the
 multicore runs on four vCPUs. It checks the worker counts, prime counts,
 and last prime below one million after the queued jobs return.
+
+The DVD includes Terry A. Davis's unmodified `Demo/MultiCore/MPRadix.HC`
+(pinned blob `21e7103b4029c9cfeed25cb258fd78051ee46d41`). `make test-mp-radix`
+runs its three million-record sorts with four vCPUs and compares each
+128-byte dump with the stock DVD's output after `Seed(1)`. A separate
+HolyC caller checks the pivot addresses passed to the eight- and sixteen-byte
+record comparators.
 
 The DVD includes Terry A. Davis's original `Demo/Graphics/PoleZeros.HC`
 (pinned blob `7082eff22197bb697c0c7ad893420741b1e5390f`).

@@ -15,6 +15,7 @@
 #include "TestMathAudioDemo.hpp"
 #include "TestSunMoon.hpp"
 #include "TestPrimes.hpp"
+#include "TestMPRadix.hpp"
 #include "TestFontEditor.hpp"
 #include "TestPickingDemos.hpp"
 #include "TestLightTable.hpp"
@@ -414,7 +415,7 @@ static bool IsDistroBootCpuMode(std::string_view mode)
   if (mode.ends_with("-reference"))
     mode.remove_suffix(sizeof("-reference")-1);
   return mode=="--transform-demo" || mode=="--pole-zeros" ||
-         mode=="--predator-prey" || mode=="--primes" ||
+         mode=="--predator-prey" || mode=="--primes" || mode=="--mp-radix" ||
          mode=="--shadow-demo" || mode=="--task-report";
 }
 
@@ -528,6 +529,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Graphics/SunMoon.HC","SunMoon.HC","Demo/Graphics");
     if (mode == "--primes")
       VerifyHostModuleMedia(media,"Demo/MultiCore/Primes.HC","Primes.HC","Demo/MultiCore");
+    if (mode == "--mp-radix")
+      VerifyHostModuleMedia(media,"Demo/MultiCore/MPRadix.HC","MPRadix.HC","Demo/MultiCore");
     if (mode == "--scroll-bars")
       VerifyHostModuleMedia(media,"Demo/Graphics/ScrollBars.HC","ScrollBars.HC","Demo/Graphics");
     if (mode=="--raw-graphics-demos")
@@ -613,6 +616,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--primes")) {
       VerifyPrimes(test,cpus);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--mp-radix")) {
+      VerifyMPRadix(test);
       vm.Quit();
       return 0;
     }
