@@ -4398,29 +4398,17 @@ through RBX. It also writes integer immediates directly to the
 destination register, keeping the full value for narrow locals.
 Zero and small positive immediates use the reference XOR sequence and
 its flags. A discarded assignment leaves RAX intact.
-`OptPass3.cpp` tracks whether
-a call can see the caller's frame or change its local registers. Direct
-calls through known HolyC definitions keep the assigned local registers
-when frame accesses stay within the typed locals. Assembly, raw stack
-access and opaque calls propagate through the clobber mask. Calls with
-observable homes synchronize them after argument evaluation and reload
-them after returning. An AOT call to the current function resolves in
-the same module and uses that function's clobber mask. This follows the
-local `IC_CALL_EXTERN` fixup in `Compiler/OptPass789A.HC`. Unresolved
-forward calls keep the conservative mask, as do JIT calls through the
-writable `exe_addr` slot. A JIT call to an integer random-number adapter
-uses its bound entry address to recognize the same preservation contract.
-The adapters in `Kernel/KUtils.asm` save the assigned registers and
-`Kernel/KMathB.cpp::RandStep` accesses task state without inspecting
-the caller's frame. An allocated narrow local keeps the full 64-bit
-register value, following `Compiler/OptPass3.HC` and
-`OptPass4.HC`. Its spill slot sits below the original frame so a call
-can preserve the upper bits without overwriting neighboring variables.
-The compiler emits the reference warning for automatically allocated
-narrow internal integer types other than `Bool`. The
-epilogue restores the saved registers in reverse order. Frame homes
-are written at return when the frame is observable. The call
-alignment calculation includes the extra stack slots.
+The HolyC ABI makes RSI, RDI and R10–R15 callee-saved, as documented in
+`Doc/GuideLines.DD`. The compiler saves assigned local registers in
+ascending order and restores them in reverse, following
+`Compiler/OptPass789A.HC::IC_ENTER` and `IC_LEAVE`. The full register
+survives even for a narrow local. Direct, indirect and imported calls
+leave the caller's frame slots alone, so a slot written through
+`GetRBP` remains independent of the corresponding register local.
+`Adam/ADbg.HC::UpdateRegVarImg` reads the task registers separately when
+displaying a frame. UnholyOS still aligns its frames for the native
+adapters. The compiler emits the reference warning for automatically
+allocated narrow internal integer types other than `Bool`.
 
 The allocation is conservative. A promoted parameter is loaded at its
 declared width at entry and retains the full register value on later

@@ -66,6 +66,33 @@ I64 RegisterProbeStatic(I64 seed)
   return value;
 }
 
+I64 RegisterProbeFrameLeaf(I64 offset,I64 value)
+{
+  I64 **frame=GetRBP;
+  I64 *slot=frame[0](U8 *)+offset;
+  I64 old=*slot;
+  *slot=value;
+  return old;
+}
+
+I64 RegisterProbeFrame(Bool indirect)
+{
+  I64 reg R12 keep=5;
+  I64 noreg seen,slot;
+  I64 (*callback)(I64 offset,I64 value);
+
+  // The first local has a nominal slot at RBP-8 even when it lives in R12.
+  asm {MOV I64 [RBP-8],77};
+  if (indirect) {
+    callback=&RegisterProbeFrameLeaf;
+    seen=callback(-8,18);
+  } else
+    seen=RegisterProbeFrameLeaf(-8,18);
+  asm {MOV RAX,I64 [RBP-8]};
+  slot=GetRAX;
+  return seen*10000+slot*100+keep;
+}
+
 U0 RegisterAllocationProbe()
 {
   I64 res=0;
@@ -78,6 +105,8 @@ U0 RegisterAllocationProbe()
   if (RegisterProbeTry(5)==21) res|=32;
   if (RegisterProbeStatic(2)==10 &&
       RegisterProbeStatic(3)==20) res|=64;
+  if (RegisterProbeFrame(FALSE)==771805) res|=128;
+  if (RegisterProbeFrame(TRUE)==771805) res|=256;
   "Register allocation %X\n",res;
 }
 

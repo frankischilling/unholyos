@@ -493,16 +493,16 @@ constexpr CTextProbe optimizer_aot_probes[]{
 constexpr CTextProbe register_allocation_probes[]{
     {"register-allocation", "/RegisterAllocationProbe.HC", "",
      "Register allocation ", "Register allocation ",
-     "Register allocation 7F\n", {}, true},
+     "Register allocation 1FF\n", {}, true},
     {"narrow-registers", "/NarrowRegisterProbe.HC", "", "Narrow registers ",
      "Narrow registers ", "Narrow registers FF\n", {}, true},
     {"register-allocation-native", "/RegisterAllocationNativeProbe.HC", "",
      "Register allocation native ", "Register allocation native ",
-     "Register allocation native 3FF\n", {}, true}};
+     "Register allocation native 1FF\n", {}, true}};
 constexpr CTextProbe register_allocation_aot_probes[]{
     {"register-allocation-aot", "/RegisterAllocationAOTProbe.HC", "",
      "Register AOT compile ", "Register AOT load ",
-     "Register AOT compile 0\nRegister allocation 7F\nRegister AOT load 1\n",
+     "Register AOT compile 0\nRegister allocation 1FF\nRegister AOT load 1\n",
      {}, true},
     {"narrow-registers-aot", "/NarrowRegisterAOTProbe.HC", "",
      "Narrow AOT compile ", "Narrow AOT load ",

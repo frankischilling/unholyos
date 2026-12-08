@@ -439,7 +439,6 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   const auto records = CompilerRecords(expected);
   std::set<std::string> import_names, export_names;
   constexpr std::string_view holyc_import_names[]{
-      "RandI16", "RandU16", "RandI32", "RandU32", "RandI64", "RandU64",
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
       "GrEllipse3", "GrRegPoly3", "PopUpColor", "PopUpColorDither",
       "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPrint3",

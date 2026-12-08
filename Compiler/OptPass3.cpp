@@ -209,7 +209,13 @@ static bool OptRegUsed(const COptRegPlan &plan,const CMemberLst *m,uint8_t reg)
 
 static void OptRegAdd(COptRegPlan &plan,CMemberLst &m,uint8_t reg)
 {
-  plan.regs[plan.count++]={&m,m.offset,m.offset,reg,m.reg==REG_UNDEF || m.reg==REG_ALLOC};
+  // ICPushRegs saves registers in ascending order.
+  auto pos=plan.count++;
+  while (pos && plan.regs[pos-1].reg>reg) {
+    plan.regs[pos]=plan.regs[pos-1];
+    --pos;
+  }
+  plan.regs[pos]={&m,m.offset,reg,m.reg==REG_UNDEF || m.reg==REG_ALLOC};
 }
 
 static uint32_t OptRegScore(const CIntermediateCode *code,uint32_t count,
@@ -259,68 +265,21 @@ static void OptRegAssign(COptRegPlan &plan,const CScoredRegMember (&rank)[N],
   }
 }
 
-static bool OptLocalCallSymbol(const CHashFun &fun)
-{
-  const auto &sym=fun.cls.sym;
-  return !(fun.cls.flags&(FF__EXTERN|FF_INTERRUPT|FF_INTERNAL)) &&
-         !fun.ext_lst && !sym.import_name &&
-         !(sym.hash.type&(HTF_IMPORT|HTF_UNRESOLVED));
-}
-
-static uint16_t OptCallFrameMask(const CIntermediateCode &node,
-                                  COptPreservesFrame preserves_frame)
-{
-  if (node.code==IC_CALL && node.data) {
-    const auto &fun=*reinterpret_cast<const CHashFun *>(node.data);
-    if (!(fun.cls.flags&CF_EXTERN) && fun.exe_addr) {
-      // In a JIT direct call the emitter embeds this exact entry. An AOT
-      // import or a writable JIT slot can bind a different callee.
-      if (preserves_frame && preserves_frame(fun.exe_addr))
-        return 0;
-      if (fun.cls.sym.dbg_info && OptLocalCallSymbol(fun))
-        return fun.clobbered_reg_mask&OPT_LOCAL_REGS;
-    }
-  }
-  return OPT_LOCAL_REGS;
-}
-
 void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
-              COptRegPlan &plan,bool no_reg_var,bool aot,
-              COptPreservesFrame preserves_frame)
+              COptRegPlan &plan,bool no_reg_var)
 {
-  plan.count=plan.shadow_bytes=0;
+  plan.count=0;
   fun.used_reg_mask&=~OPT_LOCAL_REGS;
+  fun.clobbered_reg_mask&=~OPT_LOCAL_REGS;
   bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT), has_asm=false;
-  bool stack_access=false;
-  uint16_t call_clobbers=0;
-  bool has_self_call=false;
-  // AOT resolves the current symbol within the module. The JIT's unresolved
-  // call goes through the writable exe_addr slot.
-  const bool local_self=aot && OptLocalCallSymbol(fun);
-  auto self_call=[&](const CIntermediateCode &node) {
-    return node.code==IC_CALL && node.data==reinterpret_cast<uintptr_t>(&fun);
-  };
   for (uint32_t i=0;i<count;i++) {
     code[i].local_reg=0;
     switch (code[i].code) {
       case IC_ASM:
         has_asm=true;
         break;
-      case IC_GET_RBP: case IC_GET_RSP:
-        stack_access=true;
-        break;
       case IC_GET_RAX: case IC_SET_RAX:
         // OptPass3.HC allows register locals around the accumulator.
-        break;
-      case IC_CALL: case IC_CALL_INDIRECT:
-        if (local_self && self_call(code[i]))
-          has_self_call=true;
-        else {
-          code[i].call_frame_mask=OptCallFrameMask(code[i],aot?nullptr:preserves_frame);
-          call_clobbers|=code[i].call_frame_mask;
-        }
-        if (OptContextTransfer(code[i]))
-          safe=false;
         break;
       case IC_CALL_TRY: case IC_CATCH_ENTRY:
       case IC_SUB_CALL: case IC_SUB_ENTRY: case IC_RET:
@@ -337,17 +296,6 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
   bool bounded_access=false;
   const bool frame_exposed=safe && !has_asm &&
       OptFrameExposed(code,count,fun,nullptr,&bounded_access);
-  plan.frame_observable=!safe || has_asm || stack_access || frame_exposed;
-  // OptPass789A.HC saves all assigned local registers at entry. Keep the
-  // conservative mask for assembly and raw frame access, and propagate
-  // the masks of callees through ordinary generated functions.
-  fun.clobbered_reg_mask=(fun.clobbered_reg_mask&~OPT_LOCAL_REGS) |
-      (plan.frame_observable ? OPT_LOCAL_REGS : call_clobbers);
-  // A self-call has the effects already counted in this function.
-  if (has_self_call)
-    for (uint32_t i=0;i<count;i++)
-      if (self_call(code[i]))
-        code[i].call_frame_mask=fun.clobbered_reg_mask&OPT_LOCAL_REGS;
 
   if (safe) {
     // Assembly can observe explicit register locals even without a HolyC read.
@@ -388,15 +336,8 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     if (m->reg>=0 && m->reg<16 && !OptRegUsed(plan,m,0))
       m->reg=REG_NONE;
 
-  int64_t frame_size=(-fun.cls.size+15)&~int64_t(15);
   for (unsigned r=0;r<plan.count;r++) {
     auto &reg=plan.regs[r];
-    if (reg.m->size<8) {
-      // The reference keeps all 64 bits once a narrow variable gets a register.
-      // An opaque call can clobber it, so spill below the original frame slots.
-      plan.shadow_bytes+=8;
-      reg.home_offset=-frame_size-plan.shadow_bytes;
-    }
     reg.m->reg=reg.reg;
     fun.used_reg_mask|=uint32_t{1}<<reg.reg;
     for (uint32_t i=0;i<count;i++) {

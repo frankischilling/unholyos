@@ -74,10 +74,9 @@ struct CProbe
     return i;
   }
 
-  void Run(bool no_reg_var=false,bool aot=false,
-           COptPreservesFrame preserves_frame=nullptr)
+  void Run(bool no_reg_var=false)
   {
-    OptPass3(code.data(),code.size(),fun,plan,no_reg_var,aot,preserves_frame);
+    OptPass3(code.data(),code.size(),fun,plan,no_reg_var);
   }
 
   bool Promoted(const CMemberLst &m) const
@@ -104,6 +103,8 @@ void AllocationProbe()
   p.Add(IC_STR_CONST,RT_I64,p.code[h].left,p.code[d].left);
   p.Run();
   Check(p.plan.count==5 && p.fun.used_reg_mask==0x8CC0,"five real registers");
+  for (unsigned i=1;i<p.plan.count;i++)
+    Check(p.plan.regs[i-1].reg<p.plan.regs[i].reg,"save registers in ABI order");
   Check(p.Promoted(arg) && p.Promoted(hot) && arg.reg!=hot.reg,
         "distinct argument and local registers");
   Check(hot.reg==6 && p.Promoted(ptr) && ptr.reg==10,
@@ -167,7 +168,7 @@ void NarrowArgumentProbe()
   p.Run();
   Check(p.plan.count==1 && p.Promoted(arg) && p.code[i].local_reg==arg.reg,
         "a narrow parameter with a word-sized ABI slot can get a register");
-  Check(p.plan.regs[0].home_offset==16 && !p.plan.shadow_bytes,
+  Check(p.plan.regs[0].offset==16,
         "narrow parameter keeps its word-sized argument slot");
 }
 
@@ -188,7 +189,7 @@ void FrameExposureProbe()
     p.Run();
     Check(!p.code[f].local_reg && !p.code[byte].local_reg,
           "a member with a byte view keeps its whole stack slot");
-    Check(bool(p.code[o].local_reg)==!escape && p.plan.frame_observable==escape,
+    Check(bool(p.code[o].local_reg)==!escape,
           "a bounded view only blocks other locals if its address escapes");
   }
   {
@@ -199,7 +200,7 @@ void FrameExposureProbe()
     auto indirect=p.Add(IC_DEREF,RT_I64,address);
     p.code[indirect].cls=&p.i64;
     p.Run();
-    Check(p.plan.frame_observable && !p.code[direct].local_reg &&
+    Check(!p.code[direct].local_reg &&
           !p.code[indirect].local_reg,"taking the full slot address keeps the memory operand");
   }
   {
@@ -234,9 +235,7 @@ void FrameExposureProbe()
           "floating slots still use memory");
     const auto &word=p.plan.regs[0].m==&target?p.plan.regs[0]:p.plan.regs[1];
     const auto &small=p.plan.regs[0].m==&narrow?p.plan.regs[0]:p.plan.regs[1];
-    Check(word.offset==-8 && word.home_offset==word.offset,"word spill uses its frame slot");
-    Check(small.offset==-9 && small.home_offset==-104 && p.plan.shadow_bytes==8,
-          "narrow spill keeps its whole register outside the original frame");
+    Check(word.offset==-8 && small.offset==-9,"register locals keep their original offsets");
   }
   for (bool narrow:{false,true}) {
     CProbe p;
@@ -245,8 +244,7 @@ void FrameExposureProbe()
     auto t=p.Access(target);
     auto view=p.Access(other,narrow?&p.u8:&p.f64);
     p.Run();
-    Check(!p.code[view].local_reg && bool(p.code[t].local_reg)==narrow &&
-          p.plan.frame_observable==!narrow,
+    Check(!p.code[view].local_reg && bool(p.code[t].local_reg)==narrow,
           "a narrow first-byte alias leaves unrelated locals eligible");
   }
   {
@@ -370,96 +368,6 @@ void NamedAssemblyProbe()
         !p.code[automatic].local_reg,"only the addressed named local falls back");
 }
 
-void CallFrameProbe()
-{
-  CDbgInfo dbg{};
-  CProbe leaf;
-  leaf.Run();
-  uint8_t exe{};
-  leaf.fun.exe_addr=&exe;
-  leaf.fun.cls.sym.dbg_info=&dbg;
-  CProbe caller;
-  auto direct=caller.Add(IC_CALL,RT_I64,NO_IC,0,
-                         reinterpret_cast<uintptr_t>(&leaf.fun));
-  caller.Run();
-  Check(!caller.plan.frame_observable &&
-        !(caller.code[direct].call_frame_mask&0xFCC0) &&
-        !(caller.fun.clobbered_reg_mask&0xFCC0),
-        "direct generated call preserves all local registers");
-  caller.Add(IC_CALL_INDIRECT,RT_I64,NO_IC,0,
-             reinterpret_cast<uintptr_t>(&leaf.fun));
-  caller.Run();
-  Check((caller.fun.clobbered_reg_mask&0xFCC0)==0xFCC0,
-        "indirect call makes a generated callee opaque");
-
-  leaf.Add(IC_GET_RBP,RT_I64);
-  leaf.Run();
-  Check(leaf.plan.frame_observable,"raw frame access exposes register homes");
-  caller.Run();
-  Check((caller.code[direct].call_frame_mask&0xFCC0)==0xFCC0,
-        "direct call synchronizes homes for a frame observer");
-}
-
-void NativeRandCallProbe()
-{
-  static uint8_t rand_entry;
-  const auto preserves_frame=[](const uint8_t *entry) {return entry==&rand_entry;};
-  CHashFun rng{};
-  rng.cls.flags=FF__EXTERN;
-  rng.cls.sym.hash.str="RandU16";
-  rng.exe_addr=&rand_entry;
-  CProbe caller;
-  const auto call=caller.Add(IC_CALL,RT_U16,NO_IC,0,reinterpret_cast<uintptr_t>(&rng));
-  caller.Run();
-  Check(caller.code[call].call_frame_mask==OPT_LOCAL_REGS,
-        "the standalone pass has no native call bindings");
-  caller.Run(false,false,preserves_frame);
-  Check(!caller.code[call].call_frame_mask && !caller.fun.clobbered_reg_mask,
-        "the exact JIT random adapter preserves frame homes");
-  caller.Run(false,true,preserves_frame);
-  Check(caller.code[call].call_frame_mask==OPT_LOCAL_REGS,
-        "an AOT import can resolve to another entry");
-  rng.cls.flags|=CF_EXTERN;
-  caller.Run(false,false,preserves_frame);
-  Check(caller.code[call].call_frame_mask==OPT_LOCAL_REGS,
-        "a writable JIT call slot keeps its frame mask");
-  rng.cls.flags&=~CF_EXTERN;
-  uint8_t other;
-  rng.exe_addr=&other;
-  caller.Run(false,false,preserves_frame);
-  Check(caller.code[call].call_frame_mask==OPT_LOCAL_REGS,
-        "the symbol name alone does not establish the adapter contract");
-}
-
-void RecursiveCallFrameProbe()
-{
-  CProbe recursive,leaf;
-  recursive.fun.cls.flags=CF_EXTERN;
-  leaf.fun.cls.flags=CF_EXTERN;
-  const auto self=recursive.Add(IC_CALL,RT_I64,NO_IC,0,
-                                reinterpret_cast<uintptr_t>(&recursive.fun));
-  recursive.Run();
-  Check(recursive.code[self].call_frame_mask==0xFCC0,
-        "the unresolved JIT slot retains its conservative mask");
-  recursive.Run(false,true);
-  Check(!recursive.code[self].call_frame_mask &&
-        !(recursive.fun.clobbered_reg_mask&0xFCC0),
-        "a local AOT self-call does not add a clobber");
-
-  const auto forward=recursive.Add(IC_CALL,RT_I64,NO_IC,0,
-                                   reinterpret_cast<uintptr_t>(&leaf.fun));
-  recursive.Run(false,true);
-  Check(recursive.code[forward].call_frame_mask==0xFCC0 &&
-        recursive.code[self].call_frame_mask==0xFCC0,
-        "a self-call propagates the effects of an unresolved forward call");
-
-  recursive.code.pop_back();
-  recursive.Add(IC_GET_RBP,RT_I64);
-  recursive.Run(false,true);
-  Check(recursive.plan.frame_observable &&
-        recursive.code[self].call_frame_mask==0xFCC0,
-        "an AOT self-call synchronizes homes when its body reads raw frames");
-}
 }
 
 int main()
@@ -473,9 +381,6 @@ int main()
     ContextProbe();
     ControlProbe();
     NamedAssemblyProbe();
-    CallFrameProbe();
-    NativeRandCallProbe();
-    RecursiveCallFrameProbe();
     std::cout<<"OptPass3: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n';

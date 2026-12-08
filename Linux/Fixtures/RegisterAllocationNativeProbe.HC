@@ -51,11 +51,21 @@ I64 RegNativeCrossSlot()
 I64 RegNativeAsmLeaf(I64 noreg value)
 {
   asm {
+    PUSH RSI
+    PUSH RDI
+    PUSH R10
+    PUSH R11
+    PUSH R12
     MOV RSI, 0x7FFF
     MOV RDI, 0x7FFF
     MOV R10, 0x7FFF
     MOV R11, 0x7FFF
     MOV R12, 0x7FFF
+    POP R12
+    POP R11
+    POP R10
+    POP RDI
+    POP RSI
   };
   return value;
 }
@@ -71,22 +81,6 @@ I64 RegNativeAsmCaller(I64 value)
       reg R10 c=value+4,reg R11 d=value+5;
   keep+=RegNativeAsmRelay(3);
   return keep+a+b+c+d;
-}
-
-I64 RegNativeFrameLeaf(I64 offset,I64 value)
-{
-  I64 **frame=GetRBP;
-  I64 *slot=frame[0](U8 *)+offset;
-  I64 old=*slot;
-  *slot=value;
-  return old;
-}
-
-I64 RegNativeFrameCaller(I64 seed,I64 offset)
-{
-  I64 reg R12 keep=seed;
-  I64 seen=RegNativeFrameLeaf(offset,++keep+12);
-  return seen*100+keep;
 }
 
 Bool RegNativePromoted(CHashFun *fn,CMemberLst *member)
@@ -132,21 +126,15 @@ U0 RegisterAllocationNativeProbe()
         RegNativeCrossSlot==9) res|=32;
   }
   if (RegNativeAsmCaller(5)==43) res|=64;
-  fn=HashFind("RegNativeFrameCaller",Fs->hash_table,HTT_FUN);
-  if (fn) {
-    keep=MemberFind("keep",fn);
-    if (RegNativePromoted(fn,keep) && RegNativeFrameCaller(5,keep->offset)==618)
-      res|=128;
-  }
   fn=HashFind("RegNativeLowByte",Fs->hash_table,HTT_FUN);
   if (fn && RegNativePromoted(fn,MemberFind("key",fn)) &&
       !RegNativePromoted(fn,MemberFind("packed",fn)) &&
       RegNativeLowByte(3,0x1122334455667788)==0x1122334455667745)
-    res|=256;
+    res|=128;
   fn=HashFind("RegNativeRandCaller",Fs->hash_table,HTT_FUN);
   if (fn && RegNativePromoted(fn,MemberFind("value",fn)) &&
       !(fn->clobbered_reg_mask&0xFCC0) && 17<=RegNativeRandCaller(17)<=65552)
-    res|=512;
+    res|=256;
   "Register allocation native %X\n",res;
 }
 
