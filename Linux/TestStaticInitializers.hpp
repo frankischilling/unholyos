@@ -48,6 +48,7 @@ static void VerifyStaticInitializers(CCharacterGraphicsTest &test)
   test.enter_setup(R"(I64 slslot=CallExtStr("SLText",2);)");
   command(R"("SL text %d %s\n",sltext-slslot,sltext;)","SL text 16 parity");
   command(R"("SL next %d %s\n",slnext-sltext,slnext;)","SL next 7 abc");
+  test.save_diagnostic("static-initializers.dd",true);
 
   write("GLOB.HC",{"U8 ga=1,gb=2;U16 gc=3;U32 gd=4;U64i ge=5;",
                    "U8 gz[],gf=6;",
@@ -63,6 +64,6 @@ static void VerifyStaticInitializers(CCharacterGraphicsTest &test)
   command(R"("SL globals %d\n",CallExtStr("SLGlobals");)","SL globals 28");
   test.enter_setup("Free(slsrc);");
 
-  test.save_diagnostic("static-initializers.dd");
-  std::cout<<"HolyC local statics matched JIT padding and AOT declaration layout\n";
+  test.save_diagnostic("aot-global-layout.dd");
+  std::cout<<"HolyC initializers matched JIT padding and AOT storage layout\n";
 }
