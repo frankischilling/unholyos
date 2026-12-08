@@ -371,7 +371,8 @@ private:
     throw std::runtime_error("Adam metadata points outside its heaps");
   }
 
-  uint64_t Allocation(uint64_t address, unsigned kind, uint64_t requested = 0)
+  uint64_t Allocation(uint64_t address, unsigned kind, uint64_t requested = 0,
+                       std::string_view name = {})
   {
     Check(address >= 16 && !(address & 7), "Invalid Adam allocation address");
     const auto head = address - 16;
@@ -386,6 +387,8 @@ private:
       message << "Adam allocation 0x" << std::hex << address << " owner 0x"
               << header[0] << " expected 0x" << owners[kind] << std::dec
               << ", size " << size << ", requested " << requested;
+      if (!name.empty())
+        message << " for " << name;
       throw std::runtime_error(message.str());
     }
     auto next = allocations.lower_bound(head);
@@ -1134,13 +1137,15 @@ private:
           } else if (type == 8) {
             Check(!classes, "Typed global in the wrong Adam table");
             const auto var = Read<17>(address);
-            Allocation(address, var[3] ? 0 : 1, sizeof(CHashGlblVar));
+            const auto name = ReadGuestName(vm, var[1]);
+            // AdamRecords attaches a source link to the native music binding.
+            const bool from_source = var[3] && name != "music";
+            Allocation(address, from_source ? 0 : 1, sizeof(CHashGlblVar), name);
             String(var[1]);
             String(var[3]);
             String(var[4]);
             String(var[6]);
             Check(!var[5] && !var[7], "Unexpected Adam global relocation metadata");
-            const auto name = ReadGuestName(vm, var[1]);
             const auto data = var[offsetof(CHashGlblVar, data_addr) / 8];
             if (name == "gr") {
               Check(!gr_data && var[8] == sizeof(CGrGlbls) &&
