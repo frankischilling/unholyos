@@ -1,4 +1,5 @@
 #include "CompilerB.hpp"
+#include <bit>
 
 static void FunAddress(CCodeOut &out, const CHashFun &fun, bool indirect)
 {
@@ -71,43 +72,6 @@ static bool DirectAddress(const CIntermediateCode *code,
     return false;
   direct={base_reg,index_reg,addr.shift,addr.disp};
   return true;
-}
-
-static bool StableStoreValue(const CIntermediateCode *code,uint32_t index,
-                             unsigned &budget)
-{
-  if (!budget)
-    return false;
-  --budget;
-  const auto &node=code[index];
-  auto child=[&](uint32_t i) {
-    return i<index && StableStoreValue(code,i,budget);
-  };
-  switch (node.code) {
-    case IC_IMM_I64: case IC_IMM_F64: case IC_STR_CONST:
-    case IC_RBP: case IC_DATA_ADDR: case IC_GLBL_ADDR:
-    case IC_FS: case IC_GS:
-      return true;
-    case IC_DEREF:
-      if (node.local_reg || FrameAddress(node.address))
-        return true;
-      if (!node.address.valid)
-        return child(node.left);
-      return (node.address.base==NO_IC || child(node.address.base)) &&
-             (node.address.index==NO_IC || child(node.address.index));
-    case IC_HOLYC_TYPECAST: case IC_TO_I64: case IC_TO_F64: case IC_TO_BOOL:
-    case IC_COM: case IC_NOT: case IC_UNARY_MINUS:
-    case IC_ADD_CONST: case IC_SUB_CONST: case IC_SHL_CONST: case IC_SHR_CONST:
-    case IC_F64_IDENTITY: case IC_F64_PROMOTE:
-    case IC_F64_SUBR_CONST: case IC_F64_MUL_CONST:
-    case IC_SQR_I64: case IC_SQR_U64: case IC_SQRT:
-      return child(node.left);
-    case IC_ADD: case IC_SUB: case IC_MUL: case IC_DIV: case IC_MOD:
-    case IC_SHL: case IC_SHR: case IC_AND: case IC_OR: case IC_XOR:
-      return child(node.left) && child(node.right);
-    default:
-      return false;
-  }
 }
 
 static bool FloatOp(const CIntermediateCode &node)
@@ -1125,7 +1089,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       unsigned rhs_budget=128;
       if (op==IC_ASSIGN && local_pointer &&
           (!mem.valid || (mem.base==target.left && mem.index==NO_IC)) &&
-          !StableStoreValue(code,node.right,rhs_budget)) {
+          !OptStableStoreValue(code,node.right,rhs_budget)) {
         if (!EmitValue(out,code,node.right,depth+1,stack_slots,target.type,use))
           return false;
         // Read the destination pointer after evaluating the value.
@@ -1569,6 +1533,25 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
+static bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
+                               const CIntermediateCode &operand,unsigned bit,
+                               CIntermediateCode &branch)
+{
+  const auto type=bit<8?RT_U8:bit<32?RT_U32:RT_U64;
+  CDirectAddress direct;
+  if (const auto reg=ICLocalReg(operand))
+    out.TestBitImmediate(reg,bit);
+  else if (TypeSize(operand.type)>=TypeSize(type) &&
+           DirectAddress(code,operand,direct)) {
+    out.Memory(CMemOp::TestBit,type,direct.base,direct.index,direct.shift,direct.disp);
+    out.Bytes(bit<8?1U<<bit:bit);
+  } else
+    return false;
+  out.LabelConditionBranch(branch,(bit<8?5:2)^(branch.code==IC_BR_ZERO),
+                           code[branch.right].data);
+  return true;
+}
+
 static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
                                   CIntermediateCode &branch,unsigned stack_slots)
 {
@@ -1608,6 +1591,20 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
          KeepFloatBranchRhs(code,code[ICF64Value(code,condition.right)]))) {
       auto link=branch.left;
       return EmitComparisonChain(out,code,branch,&link,1,stack_slots);
+    }
+  }
+  uint32_t operand;
+  uint64_t mask;
+  if (OptAndBranchImm(code,condition,operand,mask)) {
+    if (ICSingleBit(mask)) {
+      if (EmitBitTestBranch(out,code,code[operand],std::countr_zero(mask),branch))
+        return !out.failed;
+    } else {
+      if (!Emit(out,code,operand,0,stack_slots))
+        return false;
+      out.TestImmediate(uint32_t(mask));
+      out.LabelBranch(branch,branch.code,code[branch.right].data);
+      return !out.failed;
     }
   }
   if (const auto reg=ICLocalReg(condition); reg && TypeSize(condition.type)==8)
@@ -1714,10 +1711,19 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             !expression.locked) {
           const auto &target=code[expression.left],&rhs=code[expression.right];
           const auto rhs_reg=ICLocalReg(rhs);
-          if (target.local_reg && expression.type==target.type &&
+          const bool qword=expression.type==target.type &&
               IsInt(target.type) && TypeSize(target.type)==8 &&
-              (rhs_reg || rhs.code==IC_CALL || rhs.code==IC_CALL_INDIRECT) &&
-              IsInt(rhs.type) && TypeSize(rhs.type)==8) {
+              IsInt(rhs.type) && TypeSize(rhs.type)==8;
+          CDirectAddress direct;
+          if (qword && rhs_reg && DirectAddress(code,target,direct)) {
+            CCodeOut::CSourceLine source(out,expression.line_num);
+            out.Memory(CMemOp::Update,target.type,direct.base,direct.index,direct.shift,
+                       direct.disp,ICCompoundOp(expression.code),rhs_reg);
+            if (out.failed) return false;
+            break;
+          }
+          if (qword && target.local_reg &&
+              (rhs_reg || rhs.code==IC_CALL || rhs.code==IC_CALL_INDIRECT)) {
             CCodeOut::CSourceLine source(out,expression.line_num);
             if (!rhs_reg && !EmitValue(out,code,expression.right,1,stack_slots,rhs.type))
               return false;

@@ -605,7 +605,7 @@ struct CCodeBytes
 
 enum class CMemOp : uint8_t {
   Lea, Load, Store, Push, FltLoad, FltArith, FltStore, CmpImm8, CmpImmFull,
-  IncDec, Update, StoreImm, CmpRegMem, CmpMemReg
+  IncDec, Update, StoreImm, CmpRegMem, CmpMemReg, TestBit
 };
 constexpr uint8_t CMEM_RIP=16;
 
@@ -925,8 +925,16 @@ bool OptPass789A(CIntermediateCode *code,uint32_t count);
 extern "C" CHashClass *OptClassFwd(CHashClass *type);
 CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,
                     uint8_t index=16,uint8_t shift=0,int32_t disp=0,
-                    uint8_t group=0);
+                    uint8_t group=0,uint8_t update_reg=0);
 CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs,uint8_t left_reg=0);
+constexpr bool ICSingleBit(uint64_t mask)
+{
+  return mask && !(mask&(mask-1));
+}
+
+bool OptAndBranchImm(const CIntermediateCode *code,const CIntermediateCode &node,
+                    uint32_t &operand,uint64_t &mask);
+bool OptStableStoreValue(const CIntermediateCode *code,uint32_t index,unsigned &budget);
 bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
                unsigned depth = 0);
 bool LexExpression(CCmpState &state, uint64_t &result);

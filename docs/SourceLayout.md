@@ -4592,7 +4592,11 @@ When an unused 64-bit integer update has both operands in registers, it
 emits the operation directly on the destination, following
 `Compiler/BackA.HC::ICAddSubEctEqu`.
 Branches on a 64-bit register local test that register directly, following
-`Compiler/BackB.HC::ICTestAndBranch`.
+`Compiler/BackB.HC::ICTestAndBranch`. For literal AND masks, the
+single-bit cases in `Compiler/OptPass3.HC` use `ICBrBitOps`, which
+selects byte TEST or a wider BT. Other masks that fit in 32 bits use
+the AL, AX or EAX forms in `Compiler/BackC.HC::ICAndBranch`. The
+probes check the selected condition flags and accumulator values.
 
 The DVD carries all eight original `Demo/Asm` programs by Terry A. Davis
 from the pinned TempleOS tree. `make test-assembler-demos` verifies the
@@ -4702,9 +4706,11 @@ For an unused 64-bit compound result, `BackA.HC::ICAddSubEctEqu` can
 use the return value of a call directly as the source operand and keep
 the destination in its assigned register. `BackC.cpp` follows that
 path for add, subtract and the three binary bitwise updates.
+A discarded update with a register source can write its qword destination
+with the same arithmetic instruction when the memory address is folded.
 `CompoundCallProbe.HC` checks RAX on the next call, the consumed
-assignment value, and the evaluation order when the argument also
-updates the destination.
+assignment value, the order when the argument updates the destination,
+and accumulator preservation across folded memory updates.
 
 `BackLib.HC::ICPush` pushes register and 64-bit memory operands directly.
 It uses sign-extended immediate pushes for signed byte and dword values

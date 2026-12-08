@@ -265,14 +265,16 @@ constexpr std::string_view cmp_control_exceptions[]{"Compiler", "CProbe"};
 constexpr std::string_view stack_growth_exceptions[]{"SGTest", "SGCross"};
 constexpr char integer_branch_output[]=
     "CB 1 2 1\nCB 1 2 3\nCB C B 5\nCB 81 1040 800\n"
-    "CB 0 1080 81\nCB 1881 81 1881\nCB 1881 81 800\nCB DONE\n";
+    "CB 0 1080 81\nCB 1881 81 1881\nCB 1881 81 800\n"
+    "CB mask 80 80 1 1040 53 1 80\nCB DONE\n";
 constexpr char unit_inc_dec_output[]=
     "Unit inc-dec 41080 881800 5A\nUnit inc-dec 881800 7F807F 37F807F\n"
     "Unit inc-dec 50507 801 7F\nUnit prefix 1F DONE\n";
 constexpr char call_encoding_output[]=
     "Calls 123456789ABCDEF0 23456789ABCDEF01 78 379 DONE\n";
 constexpr char compound_call_output[]=
-    "Compound call 3 3 3 3 3 3\nCompound result E 1C DONE\n";
+    "Compound call 3 3 3 3 3 3\nCompound result E 1C\n"
+    "Compound memory 5315 5 14 2 11 9 DONE\n";
 constexpr char argument_push_output[]=
     "Arg reg 78 4\nArg frame 78 6\nArg narrow 78 FFFFFFFFFFFFFFEF\n"
     "Arg index 78 8D\nArg small 78 FFFFFFFFFFFFFF80\n"

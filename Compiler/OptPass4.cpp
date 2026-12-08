@@ -1,5 +1,43 @@
 #include "CompilerA.hpp"
 
+bool OptStableStoreValue(const CIntermediateCode *code,uint32_t index,unsigned &budget)
+{
+  if (!budget)
+    return false;
+  --budget;
+  const auto &node=code[index];
+  auto child=[&](uint32_t i) {
+    return i<index && OptStableStoreValue(code,i,budget);
+  };
+  switch (node.code) {
+    case IC_IMM_I64: case IC_IMM_F64: case IC_STR_CONST:
+    case IC_RBP: case IC_DATA_ADDR: case IC_GLBL_ADDR:
+    case IC_FS: case IC_GS:
+      return true;
+    case IC_DEREF: {
+      const auto &address=node.address;
+      if (node.local_reg || (address.valid && address.base==NO_IC && address.index==NO_IC))
+        return true;
+      if (!address.valid)
+        return child(node.left);
+      return (address.base==NO_IC || child(address.base)) &&
+             (address.index==NO_IC || child(address.index));
+    }
+    case IC_HOLYC_TYPECAST: case IC_TO_I64: case IC_TO_F64: case IC_TO_BOOL:
+    case IC_COM: case IC_NOT: case IC_UNARY_MINUS:
+    case IC_ADD_CONST: case IC_SUB_CONST: case IC_SHL_CONST: case IC_SHR_CONST:
+    case IC_F64_IDENTITY: case IC_F64_PROMOTE:
+    case IC_F64_SUBR_CONST: case IC_F64_MUL_CONST:
+    case IC_SQR_I64: case IC_SQR_U64: case IC_SQRT:
+      return child(node.left);
+    case IC_ADD: case IC_SUB: case IC_MUL: case IC_DIV: case IC_MOD:
+    case IC_SHL: case IC_SHR: case IC_AND: case IC_OR: case IC_XOR:
+      return child(node.left) && child(node.right);
+    default:
+      return false;
+  }
+}
+
 // Classify an indexed-IR address without removing its operand nodes. The
 // emitter must still evaluate the base before the index, exactly once each.
 static bool OptAddrType(const CIntermediateCode &node)

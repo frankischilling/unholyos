@@ -91,6 +91,43 @@ I64 BranchDWord(I32 noreg x)
   return (GetRFlags&0x8C1)|0x1000;
 }
 
+I64 BranchMaskByte(I64 noreg x)
+{
+  if (x&0x80) return GetRFlags&0x8C1;
+  return (GetRFlags&0x8C1)|0x1000;
+}
+
+I64 BranchMaskWord(I64 noreg x)
+{
+  if (x&0x8001) return GetRFlags&0x8C1;
+  return (GetRFlags&0x8C1)|0x1000;
+}
+
+I64 BranchMaskDWord(I64 noreg x)
+{
+  if (x&0x80000000) return GetRFlags&1;
+  return (GetRFlags&1)|0x1000;
+}
+
+I64 BranchMaskRAX(I64 noreg x)
+{
+  SetRAX(83);
+  if (0x80000000&x) return GetRAX;
+  return 0;
+}
+
+I64 BranchMaskQWord(I64 noreg x)
+{
+  if (x&0x8000000000000000) return GetRFlags&1;
+  return (GetRFlags&1)|0x1000;
+}
+
+I64 BranchMaskWideTest(I64 noreg x)
+{
+  if (x&0x80000001) return GetRFlags&0x8C1;
+  return (GetRFlags&0x8C1)|0x1000;
+}
+
 U0 IntegerBranchProbe()
 {
   "CB %X %X %X\n",BranchSigned(-1,1),BranchUnsigned(-1,1),BranchEqual(-1,-1);
@@ -100,6 +137,9 @@ U0 IntegerBranchProbe()
   "CB %X %X %X\n",BranchLeftImmediate(1),BranchLeftImmediate(-1),BranchWideImmediate(0x100000001);
   "CB %X %X %X\n",BranchNarrow(127),BranchNarrow(-128),BranchFlags(1,0x8000000000000000);
   "CB %X %X %X\n",BranchWord(32767),BranchWord(-32768),BranchDWord(-2147483648);
+  "CB mask %X %X %X %X %X %X %X\n",BranchMaskByte(128),BranchMaskWord(32768),
+      BranchMaskDWord(0x80000000),BranchMaskByte(256),BranchMaskRAX(0x1010000C0000000),
+      BranchMaskQWord(0x8000000000000000),BranchMaskWideTest(0x80000000);
   "CB DONE\n";
 }
 
