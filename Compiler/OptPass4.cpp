@@ -115,7 +115,9 @@ void OptPass4(CIntermediateCode *code,uint32_t count)
     // Address folding can replace ADD/SHL with LEA or a memory operand.
     // Retain the existing flag-producing sequence around explicit flag
     // reads and inline assembly.
-    if (code[i].code==IC_ASM || ICExplicitProcessorState(code[i]))
+    const auto op=code[i].code;
+    if (op==IC_ASM || (ICExplicitProcessorState(code[i]) &&
+                       op!=IC_GET_RAX && op!=IC_SET_RAX))
       safe=false;
   }
   if (!safe)

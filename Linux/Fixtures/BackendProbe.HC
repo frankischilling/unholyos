@@ -206,11 +206,35 @@ F64 BackendLeftDiv(F64 noreg left,F64 noreg right)
   return left/(Sqrt(right)+2.0);
 }
 
+class CBackendRegStore
+{
+  U8 bytes[4];
+  I16 word;
+  U32 dword;
+  I64 qwords[2];
+};
+
+I64 BackendRegStore(CBackendRegStore reg RDI *dst,I64 reg RSI value,
+                    I64 reg R12 index)
+{
+  I16 noreg frame;
+  I64 noreg incoming;
+  SetRAX(83);
+  dst->bytes[1]=value;
+  dst->word=value;
+  dst->dword=value;
+  dst->qwords[index]=value;
+  frame=value;
+  incoming=GetRAX;
+  return 100000*incoming+frame;
+}
+
 U0 BackendProbe()
 {
-  I64 res=0,i,t0,t1;
+  I64 res=0,i,t0,t1,seen;
   Bool okay=TRUE;
   F64 x;
+  CBackendRegStore stores;
   if (BackendSign(-123)==-1 && BackendSign(0)==0 &&
       BackendSign(123)==1) res|=1;
   if (BackendAbsI64(-12345)==12345 && !BackendAbsI64(0) &&
@@ -272,6 +296,15 @@ U0 BackendProbe()
         2(F64),3) &&
       BackendLeftSub(16.0,4.0)(I64)==0x4028000000000000 &&
       BackendLeftDiv(16.0,4.0)(I64)==0x4010000000000000) res|=0x800000;
+  stores.bytes[0]=1;
+  stores.bytes[2]=3;
+  stores.qwords[0]=17;
+  seen=BackendRegStore(&stores,0xFEDCBA981234FFED,1);
+  if (seen==8299981 &&
+      stores.bytes[0]==1 && stores.bytes[1]==0xED && stores.bytes[2]==3 &&
+      stores.word==-19 && stores.dword==0x1234FFED &&
+      stores.qwords[0]==17 && stores.qwords[1]==0xFEDCBA981234FFED)
+    res|=0x1000000;
   "Backend probe %X\n",res;
 }
 

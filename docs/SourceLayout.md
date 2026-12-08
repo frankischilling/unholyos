@@ -4386,7 +4386,13 @@ argument slots. Allocated locals retain the incoming register contents
 until assigned. The emitter supports direct register loads, assignments, compound
 assignments and prefix/postfix updates. `BackC.HC::ICAssign` copies
 integer locals directly between their allocated registers and drops a
-self-copy. `BackLib.HC::ICMov` also writes integer immediates directly
+self-copy. A discarded integer assignment from a register local writes the
+destination width directly through a folded address. This covers frame
+slots and register-based operands with a displacement or scaled index.
+Reading or writing RAX does not block address folding in `OptPass4.HC`.
+The backend probe checks byte, word, doubleword and quadword stores and
+verifies that the sequence leaves the accumulator intact.
+`BackLib.HC::ICMov` also writes integer immediates directly
 to the destination register, keeping the full value for narrow locals.
 Zero and small positive immediates use the reference XOR sequence and
 its flags. A discarded assignment leaves RAX intact.
