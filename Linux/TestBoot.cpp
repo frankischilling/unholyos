@@ -133,6 +133,9 @@ int main(int argc, char **argv)
       (mode == "--asm-float" || mode == "--asm-float-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"), asm_float_probe);
   if ((argc == 4 || argc == 5) &&
+      (mode == "--asm-calls" || mode == "--asm-calls-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"), asm_call_probe);
+  if ((argc == 4 || argc == 5) &&
       (mode == "--rip-address" || mode == "--rip-address-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"), rip_address_probe);
   if ((argc == 4 || argc == 5) &&

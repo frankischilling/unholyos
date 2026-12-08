@@ -1,5 +1,33 @@
 #pragma once
 
+static void VerifyFixedPointAdvanced(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(90s);
+  if (test.reference) {
+    test.upload(fs::absolute("Demo/Lectures/FixedPointAdvanced.HC"),false,false);
+    test.cmd(R"(DocClear(,1);Seed(1);ExePutS(cgprobe);Free(cgprobe);"Fixed done %d\n",6*7;)");
+  } else
+    test.cmd(R"(DocClear(,1);Seed(1);ExeFile("::/Demo/Lectures/FixedPointAdvanced.HC");"Fixed done %d\n",6*7;)");
+
+  const auto terminal=test.visible(test.wait([](const auto &cells) {
+    return CCharacterGraphicsTest::visible(cells).find("Fixed done 42")!=std::string::npos;
+  },"FixedPointAdvanced.HC did not return",1000));
+  std::ofstream(test.dir/"fixed-point-advanced.txt")<<terminal;
+  const std::regex result(R"((Asm Float|Asm Fixed-Point|Float|Fixed-Point) Sum +:([0-9A-F]+))");
+  // Stock TempleOS results with Seed(1) and the same QEMU CPU.
+  constexpr const char *names[]{"Float","Fixed-Point","Asm Fixed-Point","Asm Float"};
+  constexpr const char *sums[]{"FFFFED520513B6C7","FFFFED5204C77440",
+                              "FFFFED5204C77440","FFFFED520513B6DA"};
+  size_t i=0;
+  for (auto m=std::sregex_iterator(terminal.begin(),terminal.end(),result);
+       m!=std::sregex_iterator();++m,++i) {
+    Check(i<std::size(sums) && (*m)[1]==names[i] && (*m)[2]==sums[i],
+          "FixedPointAdvanced.HC produced a different sum");
+    std::cout<<(*m)[1]<<" sum "<<(*m)[2]<<'\n';
+  }
+  Check(i==std::size(sums),"FixedPointAdvanced.HC omitted a sum");
+}
+
 static void VerifyCompilerLectures(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(110s);
@@ -65,4 +93,6 @@ static void VerifyCompilerLectures(CCharacterGraphicsTest &test)
     }
   Check(disp32,"OffsetDemo1 did not encode +128 as a 32-bit LEA displacement");
   std::cout<<"NegDisp.HC showed both LEA displacement widths and returned\n";
+
+  VerifyFixedPointAdvanced(test);
 }

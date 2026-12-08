@@ -878,6 +878,7 @@ CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs,uint8_t left_reg=0);
 bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
                unsigned depth = 0);
 bool LexExpression(CCmpState &state, uint64_t &result);
+bool LexAsmCall(CCmpState &state, const CHashFun &fun, CRawType &type, uint64_t &result);
 uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
                     CHashFun *fun = nullptr, CAOT *aot = nullptr,
                     size_t *size = nullptr);

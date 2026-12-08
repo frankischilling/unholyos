@@ -532,7 +532,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--primes")
       VerifyHostModuleMedia(media,"Demo/MultiCore/Primes.HC","Primes.HC","Demo/MultiCore");
     if (mode == "--compiler-lectures")
-      for (auto name:{"NegDisp.HC","Optimization.HC"})
+      for (auto name:{"NegDisp.HC","Optimization.HC","FixedPointAdvanced.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Lectures")/name,name,"Demo/Lectures");
     if (mode == "--mp-radix")
       VerifyHostModuleMedia(media,"Demo/MultiCore/MPRadix.HC","MPRadix.HC","Demo/MultiCore");
