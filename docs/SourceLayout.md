@@ -17,7 +17,9 @@ of `EdSprite.HC.Z` on the TempleOS DVD. The pinned Git copy lacks eleven
 out of step with the file. The DVD copy retains all twelve input records
 and has SHA-256 `493c50b17bcb0009b5ffbaf75e35ffd0c01bc499fec246bf35009359870b1efa`.
 `make test-sprite-outline` runs `OutLine` from source and from a guest-built
-module. Both paths check the twelve bitmap attachments against the stock guest.
+module. Both paths check the twelve bitmap attachments against the output
+of the source run on stock TempleOS. Stock `Cmp` reports a parse error in
+the array of embedded sprites on line 53.
 
 `Adam/MakeAdam.cpp` compiles Terry A. Davis's original `Adam/AExts.HC`
 first, following `Adam/MakeAdam.HC`. Startup calls it through the loaded
