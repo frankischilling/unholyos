@@ -2841,9 +2841,18 @@ ATAPI registration starts with the reference `FSt_ISO9660` marker and
 zero size. Reading a supported RedSea disc initializes the drive.
 `DskCDDVD.cpp::ISOInit` uses the packed `CISOPriDesc` fields. The reference
 `DskCDDVD.HC::ISOInit` enters its descriptor switch only for `CD001`.
+For a supplementary descriptor with a non-RedSea publisher, it keeps
+`FSt_ISO9660`, records the root extent in optical sectors, and sets the
+drive's logical size in 512-byte blocks. The allocation-sector cache is
+reserved for RedSea media on this path. This enables `BlkRead` and the
+raw image reader through the logical end of the disc. The file and
+directory commands follow `DskDrv.HC::Drv` and the active filesystem
+dispatch, which accept RedSea and FAT32.
 UnholyOS reports the same diagnostic for other identifiers, clears drive
 geometry before probing, and restores the physical capacity if the RedSea
 header fails validation. A rejected descriptor leaves the drive size at zero.
+The supplementary volume extent must fit the physical media, and its
+root must lie inside the declared volume.
 READ CAPACITY handles the removal and medium-change sense responses that
 QEMU can return in sequence after a swap. It reads the sense data with the
 controller held and retries each response once. `DskDrv.HC::DskChg` calls

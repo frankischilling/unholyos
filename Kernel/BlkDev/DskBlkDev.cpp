@@ -201,7 +201,7 @@ bool BlkDevEnsureInitialized(CBlkDev &bd)
           auto &dv=blkdev.drvs[i];
           if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd==&bd) {
             uint16_t disabled=dv.fs_type&~FSG_TYPE_MASK;
-            res=ISOInit(dv) && DrvFATCacheInit(dv);
+            res=ISOInit(dv) && (dv.fs_type==FSt_ISO9660 || DrvFATCacheInit(dv));
             dv.fs_type|=disabled;
             if (!res) break;
           }

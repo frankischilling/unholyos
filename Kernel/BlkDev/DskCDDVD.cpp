@@ -37,11 +37,21 @@ bool ISOInit(CDrv &dv)
         drv_offset+=3*spc;
         break;
       case ISOT_SUPPLEMENTARY_DESC: {
-        if (StrNCmpCpp(reinterpret_cast<const char *>(iso.publisher_id),
-                       publisher,sizeof(publisher)))
-          return false;
         const uint64_t total=uint64_t(iso.vol_space_size.little)*spc;
-        if (total>uint64_t(max_blk)+1 || drv_offset>=total)
+        if (!total || total>uint64_t(max_blk)+1)
+          return false;
+        if (StrNCmpCpp(reinterpret_cast<const char *>(iso.publisher_id),
+                       publisher,sizeof(publisher))) {
+          const uint64_t root=iso.root_dir_record.loc.little;
+          if (!root || root>=total/spc)
+            return false;
+          dv.root_clus=root;
+          dv.size=total;
+          dv.fat1=dv.fat2=0;
+          DrvFATCacheDrop(dv);
+          return true;
+        }
+        if (drv_offset>=total)
           return false;
         bd.max_blk=total-1;
         bd.drv_offset=dv.drv_offset=drv_offset;
