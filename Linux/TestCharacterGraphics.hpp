@@ -720,11 +720,12 @@ struct CCharacterGraphicsTest
     fs::copy_file(source, payload, fs::copy_options::overwrite_existing);
     std::ostringstream restore;
     restore << "restore " << payload << " binary 0x" << std::hex << addr;
+    const auto target="target remote "+vm.GdbSocketPath();
     auto child = fork();
     Check(child >= 0, "Cannot start GDB");
     if (child == 0) {
       execlp("gdb", "gdb", "-q", "-nx", "-batch", "-ex",
-             "target remote 127.0.0.1:45362", "-ex", restore.str().c_str(),
+             target.c_str(), "-ex", restore.str().c_str(),
              "-ex", "detach", static_cast<char *>(nullptr));
       _exit(127);
     }

@@ -80,6 +80,11 @@ assembler, and multicore checks can run in parallel. Compiler failure tests
 run in separate groups for module loading, opcodes, Adam startup, and desktop
 fallbacks. Each workflow reports its shard results directly.
 
+The stock DVD runners use a private Unix socket for each QEMU GDB
+connection. Reference tests can run together when their capture
+directories differ. Earlier test records below list the TCP port
+used for those runs.
+
 The six standard boot configurations and
 three startup memory sizes run as separate Make targets so a long boot
 can overlap other tests. To rerun the 512 MiB startup and guest-built ISO
