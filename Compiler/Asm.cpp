@@ -78,6 +78,7 @@ public:
       symbols = sym->next;
       if (sym->entry)
         HashDel(&sym->entry->sym.hash);
+      LinkedLstDelCpp(sym->import_sites);
       Free(sym->name);
       Free(sym);
     }
@@ -182,7 +183,8 @@ public:
     for (auto *fix = fixups; fix; fix = fix->next)
       if (!AsmResolve(cc,aot,coc,origin,*fix,dest,base))
         return false;
-    return true;
+    return !aot || !root->imports ||
+           AOTAsmImports(*aot, *cc.htc.glbl_hash_table, root->imports, coc != nullptr);
   }
 
   bool Publish(const uint8_t *image)
@@ -269,18 +271,21 @@ private:
   }
 
   CAsmSymbol *SymbolFind(const char *name, unsigned group,
-                         const CHashGlblVar *var = nullptr) const
+                         const CHashGlblVar *var = nullptr,
+                         const CHashSrcSym *import_decl = nullptr) const
   {
     for (auto *s = root->symbols; s; s = s->next)
-      if (s->scope == group && s->var == var && Same(s->name, name))
+      if (s->scope == group && s->var == var &&
+          s->import_decl == import_decl && Same(s->name, name))
         return s;
     return nullptr;
   }
 
-  CAsmSymbol *Symbol(const char *name, const CHashGlblVar *var = nullptr)
+  CAsmSymbol *Symbol(const char *name, const CHashGlblVar *var = nullptr,
+                    CHashSrcSym *import_decl = nullptr)
   {
     auto group = SymbolScope(name);
-    if (auto *s = SymbolFind(name, group, var))
+    if (auto *s = SymbolFind(name, group, var, import_decl))
       return s;
     auto *s = reinterpret_cast<CAsmSymbol *>(CAlloc(sizeof(CAsmSymbol), hc));
     if (!s)
@@ -292,9 +297,23 @@ private:
     }
     s->scope = group;
     s->var = var;
+    if (import_decl) {
+      s->imported = true;
+      s->import_decl = import_decl;
+      s->import_next = root->imports;
+      root->imports = s;
+    }
     s->next = root->symbols;
     root->symbols = s;
     return s;
+  }
+
+  CHashSrcSym *ImportDecl(CHash *entry) const
+  {
+    return aot && !coc && entry &&
+           (entry->type & (HTT_EXPORT_SYS_SYM | HTF_IMPORT)) ==
+               (HTT_EXPORT_SYS_SYM | HTF_IMPORT)
+               ? &reinterpret_cast<CHashExport *>(entry)->sym : nullptr;
   }
 
   bool Label(const char *name)
@@ -423,7 +442,7 @@ private:
         auto *var = cc.hash_entry && (cc.hash_entry->type & HTT_GLBL_VAR)
                         ? reinterpret_cast<CHashGlblVar *>(cc.hash_entry)
                         : nullptr;
-        if (!(n.plus = Symbol(cc.cur_str, var)))
+        if (!(n.plus = Symbol(cc.cur_str, var, ImportDecl(cc.hash_entry))))
           return false;
         if (var)
           cls = var->var_class;
@@ -486,7 +505,7 @@ private:
         n.c_address = true;
         Lex(state);
       } else {
-        if (!(n.plus = Symbol(cc.cur_str)))
+        if (!(n.plus = Symbol(cc.cur_str, nullptr, ImportDecl(entry))))
           return false;
         Lex(state);
       }
@@ -1058,9 +1077,29 @@ private:
       do {
         if (cc.token != TK_IDENT)
           return false;
+        if (aot && !coc) {
+          auto *s = SymbolFind(cc.cur_str, 0);
+          if (SymbolScope(cc.cur_str) || (s && s->block))
+            return false;
+          auto *entry = reinterpret_cast<CHashExport *>(CAlloc(sizeof(CHashExport), hc));
+          auto *name = entry ? StrNew(cc.cur_str, hc) : nullptr;
+          if (!name) {
+            Free(entry);
+            return false;
+          }
+          entry->sym.hash.str = name;
+          entry->sym.hash.type = HTT_EXPORT_SYS_SYM | HTF_IMPORT | HTF_UNRESOLVED;
+          HashAdd(&entry->sym.hash, cc.htc.glbl_hash_table);
+          Lex(state);
+          continue;
+        }
         auto *s = Symbol(cc.cur_str);
         if (!s || s->scope || s->block)
           return false;
+        if (aot && !s->imported) {
+          s->import_next = root->imports;
+          root->imports = s;
+        }
         s->imported = true;
         Lex(state);
       } while (cc.token == ',' && Eat(','));
@@ -1083,6 +1122,7 @@ private:
   unsigned mode = 64, scope = 1;
   bool failed = false;
   CAsmSymbol *symbols = nullptr, *rip = nullptr;
+  CAsmSymbol *imports = nullptr;
   CAsmUnresolvedRef *fixups = nullptr;
 };
 

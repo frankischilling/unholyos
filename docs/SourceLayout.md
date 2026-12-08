@@ -409,6 +409,14 @@ ascending hash bucket order and newest first inside each bucket, following
 `AsmResolve.HC::AOTGlblsResolve`. Module entry points retain their
 execution order and follow the exports in the patch table.
 
+Module-level assembler `IMPORT` declarations enter the compiler hash
+table and remain visible to later assembly blocks, as in `Asm.HC::PrsAsmBlk`.
+`AsmResolve.cpp` records the sites per declaration. `CMain.cpp` writes
+those groups in hash order and supplies the import name only on the first
+record. Redeclaring an import creates a separate group. This follows
+`AsmResolve.HC::AOTGlblsResolve` and uses the loader's existing continuation
+records.
+
 `Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
 `_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current
 task's dictionary for a HolyC function or a system export. The numbered

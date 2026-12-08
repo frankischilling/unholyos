@@ -791,6 +791,7 @@ struct CAOT
   CAsmAOTRef *asm_unresolved = nullptr;
   size_t size = 0, warning_cnt = 0;
   uint8_t max_align_bits = 0;
+  bool has_module_imports = false;
   uint64_t org = INVALID_PTR;
   unsigned lst_col = 0;
 };
@@ -815,6 +816,9 @@ struct CAsmSymbol
   size_t offset;
   unsigned scope;
   bool exported, imported;
+  CAsmSymbol *import_next, *import_bucket_next;
+  CHashSrcSym *import_decl;
+  CAOTImportExport *import_sites;
 };
 
 struct CAsmNum
@@ -840,6 +844,9 @@ const CHashExport *AsmExternal(const CCmpCtrl &cc, const CAOT *aot,
 bool AsmGlobalAddress(const CHashGlblVar &var, const CAOT *aot, uint64_t &address);
 bool AsmResolve(CCmpCtrl &cc, CAOT *aot, CCodeCtrl *coc, size_t origin,
                 const CAsmUnresolvedRef &fix, uint8_t *dest, uintptr_t base);
+bool AOTAsmImportAdd(CAsmSymbol &symbol, size_t rip, uint8_t type);
+bool AOTAsmImports(CAOT &aot, const CHashTable &table, CAsmSymbol *imports,
+                   bool in_fun);
 bool AsmUnresolvedAdd(CCmpCtrl &cc, CHeapCtrl *hc, CAsmUnresolvedRef *&fixups,
                       const CAsmNum &n, size_t offset, unsigned width,
                       bool relative, unsigned tail);
