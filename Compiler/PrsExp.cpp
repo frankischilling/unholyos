@@ -178,6 +178,7 @@ public:
   CPrsStk(CCmpState &state,CCodeCtrl &coc,const CHashFun *fun,bool strings)
       : state(state),cc(state.cc),coc(coc),fun(fun),strings(strings)
   {
+    coc.cmp=&cc;
   }
 
   uint32_t Parse()

@@ -617,20 +617,34 @@ extern "C" const uint8_t *UCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
   return rip;
 }
 
-extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
+static int64_t Un(const uint8_t *rip,int64_t cnt,int64_t seg_size,bool bounded)
 {
   if (!rip) return 0;
   if (seg_size==16)
     PrintWarnCpp("16-bit unassembly is not well supported.\n",0,nullptr,nullptr);
+  if (seg_size!=16 && seg_size!=32 && seg_size!=64)
+    seg_size=64;
   int64_t i = 0;
   char buf[1024];
   PutS("$HL,1$");
   for (; cnt > 0; ++i) {
-    const auto *start = rip;
-    UiCpp(buf, &rip, seg_size, nullptr, false);
+    int64_t jump=-1;
+    auto size=Ui(buf,rip,bounded && cnt<15 ? cnt : 15,seg_size,jump,false);
     PutS(buf);
-    cnt -= rip - start;
+    rip+=size;
+    cnt-=size;
   }
   PutS("$HL,0$");
   return i;
+}
+
+extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
+{
+  return Un(rip,cnt,seg_size,false);
+}
+
+void TraceCode(const uint8_t *code,size_t bytes)
+{
+  if (bytes)
+    Un(code,bytes,64,true);
 }

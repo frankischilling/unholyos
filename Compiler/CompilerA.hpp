@@ -117,13 +117,16 @@ constexpr int64_t CCF_CMD_LINE = 0x001, CCF_PMT = 0x002, CCF_QUESTION_HELP = 0x0
                   CCF_CLASS_DOL_OFFSET = 0x4000000000;
 constexpr int64_t LFSF_DOC = 1, LFSF_DEFINE = 2;
 constexpr int64_t COMPILER_ERROR = 0x72656C69706D6F43; // Compiler
-constexpr int64_t OPTF_WARN_UNUSED_VAR = 1 << 0x10,
+constexpr int64_t OPTf_ECHO = 0, OPTf_TRACE = 1;
+constexpr int64_t OPTF_ECHO = 1 << OPTf_ECHO, OPTF_TRACE = 1 << OPTf_TRACE,
+                  OPTF_WARN_UNUSED_VAR = 1 << 0x10,
                   OPTF_WARN_PAREN = 1 << 0x11,
                   OPTF_WARN_DUP_TYPES = 1 << 0x12,
                   OPTF_WARN_HEADER_MISMATCH = 1 << 0x13;
 constexpr int64_t OPTf_EXTERNS_TO_IMPORTS = 0x20, OPTf_NO_REG_VAR = 0x22;
 constexpr int64_t OPTf_GLBLS_ON_DATA_HEAP = 0x23, OPTf_NO_BUILTIN_CONST = 0x24;
 extern "C" uint64_t GetOptionCpp(int64_t num);
+void TraceCode(const uint8_t *code,size_t bytes);
 char *CmdLinePmt();
 
 // The caller owns the root source and filename. The lexer owns nested sources

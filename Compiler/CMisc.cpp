@@ -58,6 +58,16 @@ extern "C" uint64_t OptionCpp(int64_t num, uint8_t val)
   return old;
 }
 
+extern "C" uint64_t TraceCpp(uint8_t val)
+{
+  return OptionCpp(OPTf_TRACE,val);
+}
+
+extern "C" uint64_t EchoCpp(uint8_t val)
+{
+  return OptionCpp(OPTf_ECHO,val);
+}
+
 char *CmdLinePmt()
 {
   auto *task = CurrentTask();
