@@ -66,6 +66,13 @@ void AddressBytes()
   Bytes(ICModr1(load,RT_U64,8,16,0,-1),{0x49,0x8B,0x40,0xFF},
         "MOV unsigned qword extended base");
   Bytes(ICModr1(load,RT_F64,0,16,0,0),{0x48,0x8B,0},"MOV raw F64 bits");
+  const auto cmp_reg_mem=CMemOp::CmpRegMem,cmp_mem_reg=CMemOp::CmpMemReg;
+  Bytes(ICModr1(cmp_reg_mem,RT_I64,13,12,3,0,15),
+        {0x4F,0x3B,0x7C,0xE5,0},"CMP R15,[R13+R12*8]");
+  Bytes(ICModr1(cmp_mem_reg,RT_U64,13,12,3,0,15),
+        {0x4F,0x39,0x7C,0xE5,0},"CMP [R13+R12*8],R15");
+  Check(!ICModr1(cmp_mem_reg,RT_I32,13,12,2,0,15).count,
+        "Narrow memory requires extension before a register comparison");
   const auto push=CMemOp::Push;
   Bytes(ICModr1(store,RT_I64,CMEM_RIP,16,0,128),
         {0x48,0x89,0x05,0x80,0,0,0},"MOV qword [RIP+128],RAX");
@@ -247,6 +254,7 @@ void OperandSelection()
   auto frame64=p.Frame(RT_I64,-8),frameu=p.Frame(RT_U64,24);
   auto narrow=p.Frame(RT_U16,-10),floating=p.Frame(RT_F64,-24);
   auto allocated=p.Frame(RT_U64,-32,15);
+  auto narrow_reg=p.Frame(RT_I32,-36,10);
   auto badreg=p.Frame(RT_I64,-40,9);
   auto invalid=p.Frame(RT_I64,-48);
   p.code[invalid].address.valid=false;
@@ -266,6 +274,7 @@ void OperandSelection()
   auto divide=p.Add(IC_DIV,RT_I64,left,small);
   auto remainder=p.Add(IC_MOD,RT_U64,left,frameu);
   auto shift=p.Add(IC_SHR,RT_U64,left,allocated);
+  auto narrow_add=p.Add(IC_ADD,RT_I64,left,narrow_reg);
   p.Run();
   p.Choice(add,frame,-8,0,"Direct I64 frame RHS");
   p.Choice(sub,reg,0,15,"Promoted register RHS");
@@ -275,6 +284,7 @@ void OperandSelection()
   p.Choice(divide,imm,-129,0,"Signed immediate divisor");
   p.Choice(remainder,frame,24,0,"Frame remainder divisor");
   p.Choice(shift,reg,0,15,"Promoted shift count");
+  p.Choice(narrow_add,reg,0,10,"Promoted narrow RHS retains all register bits");
   Check(p.code[add].left==left && p.code[add].right==frame64 &&
         p.code[left].code==IC_CALL && p.code[frame64].code==IC_DEREF,
         "Operand selection does not alter evaluation tree");

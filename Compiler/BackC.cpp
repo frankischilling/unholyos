@@ -44,6 +44,35 @@ static bool FrameAddress(const COptAddress &addr)
   return addr.valid && addr.base==NO_IC && addr.index==NO_IC;
 }
 
+struct CDirectAddress
+{
+  uint8_t base,index,shift;
+  int32_t disp;
+};
+
+static bool DirectAddress(const CIntermediateCode *code,
+                          const CIntermediateCode &node,CDirectAddress &direct)
+{
+  if (node.code!=IC_DEREF || node.local_reg)
+    return false;
+  const auto &addr=node.address;
+  const auto base=addr.valid?addr.base:node.left;
+  const auto index=addr.valid?addr.index:NO_IC;
+  auto address_reg=[&](uint32_t i) {
+    return TypeSize(code[i].type)==8?ICLocalReg(code[i]):0;
+  };
+  if (!addr.valid && code[base].code==IC_RBP) {
+    direct={5,16,0,int32_t(code[base].data)};
+    return true;
+  }
+  const uint8_t base_reg=base==NO_IC?5:address_reg(base);
+  const uint8_t index_reg=index==NO_IC?16:address_reg(index);
+  if (!base_reg || !index_reg)
+    return false;
+  direct={base_reg,index_reg,addr.shift,addr.disp};
+  return true;
+}
+
 static bool StableStoreValue(const CIntermediateCode *code,uint32_t index,
                              unsigned &budget)
 {
@@ -351,28 +380,15 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
       }
       if (!node.local_reg) {
         const auto &addr=node.address;
-        const auto &ptr=code[node.left];
-        uint8_t base=0,index_reg=16;
-        int32_t disp=addr.disp;
-        if (addr.valid) {
-          base=addr.base==NO_IC?5:code[addr.base].local_reg;
-          if (addr.index!=NO_IC) {
-            const auto &subscript=code[addr.index];
-            index_reg=TypeSize(subscript.type)==8?subscript.local_reg:0;
-          }
-        } else if (ptr.code==IC_RBP) {
-          base=5;
-          disp=ptr.data;
-        } else if (TypeSize(ptr.type)==8)
-          base=ptr.local_reg;
-        if (base && index_reg) {
-          out.PushMem(node.type,base,index_reg,addr.shift,disp);
+        CDirectAddress direct;
+        if (DirectAddress(code,node,direct)) {
+          out.PushMem(node.type,direct.base,direct.index,direct.shift,direct.disp);
           return !out.failed;
         }
         if (addr.index==NO_IC) {
           const auto base_index=addr.valid?addr.base:node.left;
           if (const auto *symbol=RipSymbol(code,base_index,out.AOT());
-              symbol && out.PushRip(node.type,symbol,disp))
+              symbol && out.PushRip(node.type,symbol,addr.disp))
             return !out.failed;
         }
       }
@@ -601,6 +617,12 @@ static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
                         unsigned depth,unsigned stack_slots,uint8_t group)
 {
   CCodeOut::CSourceLine line(out,target.line_num);
+  CDirectAddress direct;
+  if (DirectAddress(code,target,direct)) {
+    out.Memory(op,op==CMemOp::Lea?RT_I64:target.type,
+               direct.base,direct.index,direct.shift,direct.disp,group);
+    return !out.failed;
+  }
   const auto &addr=target.address;
   if (!addr.valid) {
     if (!Emit(out,code,target.left,depth,stack_slots)) return false;
@@ -616,7 +638,10 @@ static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
     if (!Emit(out,code,addr.base,depth,stack_slots)) return false;
     base=0;
   }
-  if (addr.index!=NO_IC) {
+  if (addr.index!=NO_IC && TypeSize(code[addr.index].type)==8)
+    if (const auto reg=ICLocalReg(code[addr.index]))
+      index=reg;
+  if (addr.index!=NO_IC && index==16) {
     if (base==0) out.Bytes(0x50); // Preserve base across index evaluation.
     if (!Emit(out,code,addr.index,depth,stack_slots+(base==0))) return false;
     if (base==0) {
@@ -841,12 +866,19 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (op>=IC_BT && op<=IC_LBTC)
     return EmitBitOp(out,code,node,depth,stack_slots,true);
   if ((op>=IC_SWAP_U8 && op<=IC_SWAP_I64) || op==IC_MOD_U64) {
+    if (const auto left=ICLocalReg(code[node.left]); left && op!=IC_MOD_U64) {
+      const auto right=ICLocalReg(code[node.right]);
+      if (!right && !Emit(out,code,node.right,depth+1,stack_slots))
+        return false;
+      ICSwap(out,op,left,right);
+      return !out.failed;
+    }
     if (!Emit(out,code,node.right,depth+1,stack_slots)) return false;
     out.Bytes(0x50);
     if (!Emit(out,code,node.left,depth+1,stack_slots+1)) return false;
     out.Bytes(0x59); // POP RCX
     if (op==IC_MOD_U64) ICModU64(out);
-    else ICSwap(out,op);
+    else ICSwap(out,op,0,1);
     return !out.failed;
   }
   if (op == IC_FS || op == IC_GS) {
@@ -1314,11 +1346,6 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   return true;
 }
 
-static uint8_t CompareLocalRegister(const CIntermediateCode &node)
-{
-  return node.code==IC_DEREF && TypeSize(node.type)==8?node.local_reg:0;
-}
-
 static bool CompareImm32(const CIntermediateCode &node)
 {
   return node.code==IC_IMM_I64 &&
@@ -1356,7 +1383,7 @@ static bool EmitCompareImmBranch(CCodeOut &out,const CIntermediateCode *code,
       return false;
     out.Immediate(literal.data,short_imm?1:width==2?2:4);
   } else {
-    auto reg=CompareLocalRegister(source);
+    auto reg=ICLocalReg(source);
     if (!reg && !Emit(out,code,value,0,stack_slots))
       return false;
     out.Instruction(ICBinaryRhs(op,{COptRhsKind::Imm32,bits,0},reg));
@@ -1394,7 +1421,7 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
 {
   auto left=ICF64Value(code,code[links[count-1]].left);
   auto left_type=code[left].type;
-  auto left_reg=CompareLocalRegister(code[left]);
+  auto left_reg=ICLocalReg(code[left]);
   if (!left_reg && !Emit(out,code,left,0,stack_slots))
     return false;
   const auto target=code[branch.right].data;
@@ -1402,7 +1429,8 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
   for (unsigned i=count;i--;) {
     const auto &cmp=code[links[i]];
     const auto &rhs=code[ICF64Value(code,cmp.right)];
-    const auto right_reg=CompareLocalRegister(rhs);
+    const auto right_reg=ICLocalReg(rhs);
+    CDirectAddress direct;
     const bool floating=left_type==RT_F64 || rhs.type==RT_F64;
     const bool relational=cmp.code>=IC_LESS;
     const bool float_order=floating && relational;
@@ -1417,6 +1445,11 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
       if (!ins.count)
         return false;
       out.Instruction(ins);
+    } else if (!i && !floating && TypeSize(rhs.type)==8 &&
+               DirectAddress(code,rhs,direct)) {
+      // A final comparison does not need to preserve the RHS for a chain.
+      out.Memory(CMemOp::CmpRegMem,rhs.type,direct.base,direct.index,
+                 direct.shift,direct.disp,left_reg);
     } else {
       // Snapshot the left value before evaluating an operand with side effects.
       if (left_reg)
@@ -1491,6 +1524,18 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
     const bool swap=integer && CompareImm32(left);
     if (integer && (swap || CompareImm32(right)))
       return EmitCompareImmBranch(out,code,condition,branch,swap,stack_slots);
+    if (const auto reg=ICLocalReg(right); integer && reg && TypeSize(left.type)==8) {
+      CDirectAddress direct;
+      if (DirectAddress(code,left,direct)) {
+        // The register read has no side effect, so CMP can load the left operand.
+        out.Memory(CMemOp::CmpMemReg,left.type,direct.base,direct.index,
+                   direct.shift,direct.disp,reg);
+        const bool uns=condition.cmp_unsigned || IsUnsigned(left.type) || IsUnsigned(right.type);
+        out.LabelConditionBranch(branch,CmpCondition(condition.code,uns)^(branch.code==IC_BR_ZERO),
+                                 code[branch.right].data);
+        return !out.failed;
+      }
+    }
     if (integer ||
         (condition.code>=IC_LESS && !condition.cmp_f64_zero &&
          KeepFloatBranchRhs(code,code[ICF64Value(code,condition.right)]))) {

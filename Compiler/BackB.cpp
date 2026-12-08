@@ -86,28 +86,21 @@ void ICModU64(CCodeOut &out)
   out.Bytes(0x49,0x89,0x00,0x48,0x89,0xD0); // MOV [R8],RAX / MOV RAX,RDX
 }
 
-// RAX and RCX are the two addresses. Load both values before either store,
-// including for overlapping fields. These operations are not atomic.
-void ICSwap(CCodeOut &out,CICode op)
+void ICSwap(CCodeOut &out,CICode op,uint8_t left,uint8_t right)
 {
-  switch (op) {
-    case IC_SWAP_U8:
-      out.Bytes(0x0F,0xB6,0x10,0x44,0x0F,0xB6,0x01);
-      out.Bytes(0x88,0x11,0x44,0x88,0x00);
-      break;
-    case IC_SWAP_U16:
-      out.Bytes(0x0F,0xB7,0x10,0x44,0x0F,0xB7,0x01);
-      out.Bytes(0x66,0x89,0x11,0x66,0x44,0x89,0x00);
-      break;
-    case IC_SWAP_U32:
-      out.Bytes(0x8B,0x10,0x44,0x8B,0x01,0x89,0x11,0x44,0x89,0x00);
-      break;
-    case IC_SWAP_I64:
-      out.Bytes(0x48,0x8B,0x10,0x4C,0x8B,0x01,0x48,0x89,0x11,0x4C,0x89,0x00);
-      break;
-    default:
-      out.failed=true;
+  constexpr CRawType types[]{RT_U8,RT_U16,RT_U32,RT_U64};
+  const auto type=types[op-IC_SWAP_U8];
+  if (left==right) {
+    out.LocalMove(0,right);
+    right=0;
   }
+  // The expression path can already hold the right address in RCX.
+  const uint8_t a=right==1?2:1,b=right==1?8:2;
+  // Load both values before either store, including for overlapping fields.
+  out.Memory(CMemOp::Load,type,left,16,0,0,a);
+  out.Memory(CMemOp::Load,type,right,16,0,0,b);
+  out.Memory(CMemOp::Store,type,right,16,0,0,a);
+  out.Memory(CMemOp::Store,type,left,16,0,0,b);
 }
 
 void ICPort(CCodeOut &out,CICode op,bool immediate,uint8_t port)
