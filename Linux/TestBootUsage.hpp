@@ -244,6 +244,8 @@ static void PrintBootUsage(const char *program)
             << " --mouse-demo[-reference] qemu image.iso capture-dir\n"
             << " --clean-vga[-reference] qemu image.iso capture-dir\n"
             << " --math-audio-demo[-reference] qemu image.iso capture-dir\n"
+            << " --sun-moon[-reference] qemu image.iso capture-dir\n"
+            << " --primes[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --drive-reports[-reference] qemu image.iso capture-dir\n"
             << " --raw-graphics-demos[-reference] qemu image.iso capture-dir\n"
             << " --ring3-demo[-reference] qemu image.iso capture-dir\n"

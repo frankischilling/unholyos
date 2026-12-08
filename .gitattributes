@@ -64,6 +64,8 @@ Demo/Graphics/PredatorPrey.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at
 Demo/Graphics/Hanoi.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/MouseDemo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/MathAudioDemo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Graphics/SunMoon.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/MultiCore/Primes.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/PoleZeros.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Shadow.HC -text
 Demo/Graphics/SpritePlot.HC -text
