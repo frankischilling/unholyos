@@ -6869,6 +6869,15 @@ The same test compiles a 128-byte import module with repeated references,
 a redeclaration, and a reference inherited from an earlier assembly
 block. It checks the exact patch table, the pending import entries, and
 the patched addresses after loading the module that provides the symbols.
+An 80-byte fixture covers all four widths of imported assembler data,
+including positive and negative constant offsets. The test compares
+the emitted bytes and checks that loading replaces each field with
+the resolved address truncated to its width.
+
+In a separate QEMU workload with 4,096 assembler import sites, the module
+shrank from 61,488 to 57,392 bytes and matched the pinned DVD byte for byte.
+The median of five runs on the same WSL CPU was 78.5 ms before grouping,
+64.5 ms after grouping, and 861.6 ms on TempleOS.
 The 4,096-global benchmark also matches the pinned module byte for byte
 after the ordering change. Its 125,904 bytes include the header and patch
 table. A paired run measured 255.0 ms before the ordering change and

@@ -163,11 +163,11 @@ bool AsmResolve(CCmpCtrl &cc,CAOT *aot,CCodeCtrl *coc,size_t origin,
       : plus && plus->imported ? plus->name : nullptr;
   const size_t rip=origin+fix.offset;
   if (aot && import) {
-    if (fix.num.minus || value.num || (!fix.relative && fix.width!=8))
+    if (fix.num.minus || (fix.relative && value.num))
       return false;
-    constexpr uint8_t rel_types[]{IET_REL_I8,IET_REL_I16,IET_REL_I32};
-    auto type=fix.relative ? rel_types[__builtin_ctz(fix.width)]
-                           : uint8_t{IET_IMM_I64};
+    const uint8_t type=IET_REL_I8+2*__builtin_ctz(fix.width)+!fix.relative;
+    // AsmResolve.HC writes the constant part. LoadOneImport replaces the field.
+    MemCpy(dest+fix.offset,&value.num,fix.width);
     if (plus->imported && !plus->var)
       return AOTAsmImportAdd(*plus,rip,type);
     return AOTRelAdd(*aot,rip,nullptr,import,type);

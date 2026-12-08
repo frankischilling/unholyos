@@ -416,6 +416,11 @@ those groups in hash order and supplies the import name only on the first
 record. Redeclaring an import creates a separate group. This follows
 `AsmResolve.HC::AOTGlblsResolve` and uses the loader's existing continuation
 records.
+For an imported symbol in a `DU8`, `DU16`, `DU32`, or `DU64` field,
+`AsmResolve.cpp` writes the constant part at the field's width and emits
+the corresponding immediate relocation. `KLoad.HC::LoadOneImport`
+replaces the complete field when the symbol resolves, including any
+constant offset present in the original payload.
 
 `Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
 `_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current
