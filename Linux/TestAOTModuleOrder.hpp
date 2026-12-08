@@ -80,5 +80,39 @@ static void VerifyAOTModuleOrder(CCharacterGraphicsTest &test)
   test.wait_text("Order inherited 1");
   test.enter_setup(R"("Order a %d\n",ords[1] && ords[3]==ords[1] && ords[4]==ords[1];)");
   test.wait_text("Order a 1");
+
+  test.vm.ResetDeadline(180s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup("U8 *fieldsrc=CAlloc(128);");
+  test.enter_setup(R"(CatPrint(fieldsrc,"asm {IMPORT b,a;DU8 b+7;DU16 a;");)");
+  test.enter_setup(R"(CatPrint(fieldsrc,"DU32 b-3;DU64 a+12;}\n");)");
+  test.enter_setup(R"(FileWrite("FLD.HC",fieldsrc,StrLen(fieldsrc));)");
+  test.enter_setup(R"("Field compile %d\n",Cmp("FLD.HC",,"FLD.BIN");)");
+  test.wait_text("Field compile 0");
+  const auto fields=read("FLD.BIN","FIELDS ",80);
+  constexpr uint8_t expected_fields[80]={
+    0xEB,0x1E,0,0,'T','O','S','B',
+    0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0x7F,
+    47,0,0,0,0,0,0,0, 80,0,0,0,0,0,0,0,
+    7, 0,0, 0xFD,0xFF,0xFF,0xFF, 12,0,0,0,0,0,0,0,
+    7,1,0,0,0,'a',0, 11,7,0,0,0,0,
+    5,0,0,0,0,'b',0, 9,3,0,0,0,0
+  };
+  Check(std::equal(fields.begin(),fields.end(),std::begin(expected_fields),
+                    std::end(expected_fields)),
+        "FLD.BIN differs from the pinned import fields");
+  test.enter_setup(R"(CBinFile *ordfh=Load("FLD.BIN");)");
+  test.enter_setup("U8 *ordf=ordfh(U8 *)+sizeof(CBinFile);");
+  test.enter_setup("I64 ordbv=HashVal(ordb);");
+  test.enter_setup(R"(CHash *orda=HashFind("a",ordht,HTT_EXPORT_SYS_SYM);)");
+  test.enter_setup("I64 ordav=HashVal(orda);");
+  test.enter_setup(R"("Field 8 %d\n",*ordf==ordbv(U8);)");
+  test.wait_text("Field 8 1");
+  test.enter_setup(R"("Field 16 %d\n",*(ordf+1)(U16i *)==ordav(U16i);)");
+  test.wait_text("Field 16 1");
+  test.enter_setup(R"("Field 32 %d\n",*(ordf+3)(U32i *)==ordbv(U32i);)");
+  test.wait_text("Field 32 1");
+  test.enter_setup(R"("Field 64 %d\n",*(ordf+7)(I64 *)==ordav;)");
+  test.wait_text("Field 64 1");
   std::cout<<"AOT module bytes and grouped import resolution matched TempleOS\n";
 }
