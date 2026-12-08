@@ -557,9 +557,10 @@ public:
     Bytes(0x0F, 0xB6, 0xC0);             // MOVZX EAX,AL
   }
 
-  void Test()
+  void Test(uint8_t reg=0)
   {
-    Bytes(0x48, 0x85, 0xC0); // TEST RAX,RAX
+    const auto low=reg&7;
+    Bytes(reg>=8?0x4D:0x48,0x85,0xC0|(low<<3)|low);
   }
 
   void FloatMem(uint8_t opcode, uint8_t op, unsigned slot)

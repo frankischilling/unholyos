@@ -17,14 +17,14 @@ build and runtime evidence.
 | `Adam` outside DolDoc | 108 | 95 | 13 |
 | `Adam/DolDoc` | 28 | 27 | 1 |
 | `Apps` | 73 | 36 | 37 |
-| `Demo` | 224 | 97 | 127 |
+| `Demo` | 224 | 99 | 125 |
 | `Doc` | 97 | 96 | 1 |
 | `Misc` | 18 | 15 | 3 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **481** | **205** |
+| **Total** | **686** | **483** | **203** |
 
-The missing paths include 174 HolyC source or declaration files and 31 other files. Each is listed below.
+The missing paths include 172 HolyC source or declaration files and 31 other files. Each is listed below.
 
 ## DolDoc
 
@@ -318,7 +318,7 @@ Apps/X-Caliber/XCCtrls.HC
 </details>
 
 <details>
-<summary>Demo (127)</summary>
+<summary>Demo (125)</summary>
 
 ```text
 Demo/AcctExample/HomeKeyPlugIns.HC
@@ -403,7 +403,6 @@ Demo/InFile/InPopUpWait.IN
 Demo/InFile/InProfile.IN
 Demo/InFile/InSetIP.HC
 Demo/KeyBitMap.HC
-Demo/Lectures/FixedPoint.HC
 Demo/Lectures/InterruptDemo.HC
 Demo/Lectures/PCIInterrupts.HC
 Demo/MagicPairs.HC
@@ -425,7 +424,6 @@ Demo/Snd/WaterFowl.HC
 Demo/SortFileDemo/F64FileGen.HC
 Demo/SortFileDemo/F64FileSort.HC
 Demo/Spy.HC
-Demo/SubIntAccess.HC
 Demo/SubSwitch.HC
 Demo/SuggestSpelling.HC
 Demo/Templates/Game1.HC

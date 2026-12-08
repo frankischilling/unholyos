@@ -4488,6 +4488,23 @@ division, remainder and right shifts. This follows
 through the main compiler. `make test-uasm` checks immediate operands and
 data definitions through the guest's JIT and AOT compilers.
 
+Terry A. Davis's original `Demo/Lectures/FixedPoint.HC` (blob
+`2049cb5d4705c2e4e1ef5d399842e6164c56a47c`) and `Demo/SubIntAccess.HC`
+(blob `f73945e32408e51ced1272c6b2f8e4ecb5624cb0`) ship on the DVD.
+`make test-fixed-point-lecture` checks the sums of the two billion-iteration
+loops and the signed and unsigned integer field reads. It also captures
+the emitted code for the loops and records the guest-reported times.
+
+`Compiler/BackC.cpp` omits the accumulator reload for a discarded F64
+compound assignment to a direct frame slot, following
+`Compiler/BackFB.HC::ICFOpEqu`. The x87 operation still rounds to binary64
+at each store. A compound assignment with a used result still loads it.
+When an unused 64-bit integer update has both operands in registers, it
+emits the operation directly on the destination, following
+`Compiler/BackA.HC::ICAddSubEctEqu`.
+Branches on a 64-bit register local test that register directly, following
+`Compiler/BackB.HC::ICTestAndBranch`.
+
 `Compiler/OptPass3.cpp` recognizes fixed-offset accesses that stay within a
 single frame member, following the address accounting in
 `Compiler/OptPass3.HC`. A partial access keeps that member in memory while

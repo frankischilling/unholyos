@@ -705,10 +705,16 @@ static bool EmitUnitIncDec(CCodeOut &out,const CIntermediateCode *code,
   return !out.failed;
 }
 
+static bool IsFloatUpdate(CICode op)
+{
+  return op==IC_ADD_EQU || op==IC_SUB_EQU || op==IC_MUL_EQU || op==IC_DIV_EQU;
+}
+
 static bool EmitFloatUpdate(CCodeOut &out,const CIntermediateCode *code,
-                            const CIntermediateCode &node,CICode op,
+                            const CIntermediateCode &node,bool used,
                             unsigned depth,unsigned slots)
 {
+  const auto op=ICCompoundOp(node.code);
   const auto &target=code[node.left];
   const auto &mem=target.address;
   const auto &addr=code[mem.valid && mem.base!=NO_IC ? mem.base : target.left];
@@ -755,8 +761,8 @@ static bool EmitFloatUpdate(CCodeOut &out,const CIntermediateCode *code,
     ICFOpEqu(out,op,base,disp);
     // ICFOpEqu reloads a by-value destination for a used result. Its
     // indirect form leaves the previous accumulator value as the result.
-    if (frame || displaced || addr.code==IC_RBP || addr.code==IC_DATA_ADDR ||
-        addr.code==IC_GLBL_ADDR || addr.code==IC_IMM_I64)
+    if (used && (frame || displaced || addr.code==IC_RBP || addr.code==IC_DATA_ADDR ||
+                 addr.code==IC_GLBL_ADDR || addr.code==IC_IMM_I64))
       out.Memory(CMemOp::Load,RT_F64,base,16,0,disp);
   }
   return !out.failed;
@@ -1006,11 +1012,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.Bytes(0x5A); // POP RDX
       return ICLockedUpdate(out,op,target.type,false);
     }
-    if (op!=IC_ASSIGN && target.type==RT_F64) {
-      const auto binary=ICCompoundOp(op);
-      if (binary==IC_ADD || binary==IC_SUB || binary==IC_MUL || binary==IC_DIV)
-        return EmitFloatUpdate(out,code,node,binary,depth,stack_slots);
-    }
+    if (target.type==RT_F64 && IsFloatUpdate(op))
+      return EmitFloatUpdate(out,code,node,true,depth,stack_slots);
     if (target.local_reg) {
       if (!EmitValue(out,code,node.right,depth+1,stack_slots,right,use))
         return false;
@@ -1548,9 +1551,13 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
       return EmitComparisonChain(out,code,branch,&link,1,stack_slots);
     }
   }
-  if (!Emit(out,code,branch.left,0,stack_slots))
-    return false;
-  out.Test();
+  if (const auto reg=ICLocalReg(condition); reg && TypeSize(condition.type)==8)
+    out.Test(reg);
+  else {
+    if (!Emit(out,code,branch.left,0,stack_slots))
+      return false;
+    out.Test();
+  }
   out.LabelBranch(branch,branch.code,code[branch.right].data);
   return true;
 }
@@ -1623,6 +1630,15 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             return false;
           break;
         }
+        if (expression.type==RT_F64 && !expression.locked && IsFloatUpdate(expression.code)) {
+          const auto &target=code[expression.left];
+          if (target.type==RT_F64 && !target.local_reg && FrameAddress(target.address)) {
+            CCodeOut::CSourceLine source(out,expression.line_num);
+            if (!EmitFloatUpdate(out,code,expression,false,1,stack_slots))
+              return false;
+            break;
+          }
+        }
         if (EmitLocalRegAssign(out,code,expression,false) ||
             EmitFrameImmediateAssign(out,code,expression,false) ||
             EmitRaxAssign(out,code,expression,false) ||
@@ -1634,16 +1650,16 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
         if (IC_AND_EQU<=expression.code && expression.code<=IC_SUB_EQU &&
             !expression.locked) {
           const auto &target=code[expression.left],&rhs=code[expression.right];
+          const auto rhs_reg=ICLocalReg(rhs);
           if (target.local_reg && expression.type==target.type &&
               IsInt(target.type) && TypeSize(target.type)==8 &&
-              (rhs.code==IC_CALL || rhs.code==IC_CALL_INDIRECT) &&
+              (rhs_reg || rhs.code==IC_CALL || rhs.code==IC_CALL_INDIRECT) &&
               IsInt(rhs.type) && TypeSize(rhs.type)==8) {
             CCodeOut::CSourceLine source(out,expression.line_num);
-            if (!EmitValue(out,code,expression.right,1,stack_slots,rhs.type))
+            if (!rhs_reg && !EmitValue(out,code,expression.right,1,stack_slots,rhs.type))
               return false;
-            // ICAddSubEctEqu uses the returned RAX as the source when the
-            // destination already has a register and the result is discarded.
-            const COptRhs arg{COptRhsKind::Reg,0,0};
+            // ICAddSubEctEqu writes the destination register in place.
+            const COptRhs arg{COptRhsKind::Reg,0,rhs_reg};
             out.Instruction(ICBinaryRhs(ICCompoundOp(expression.code),arg,
                                         target.local_reg));
             break;
