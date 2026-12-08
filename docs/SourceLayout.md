@@ -4861,6 +4861,12 @@ update unused, as in `--*PointerCall(p)`. A postfix update takes priority
 in `--*p++`. `UnitIncDecProbe.HC` covers the parser and the emitted update
 in JIT and AOT.
 
+`PrsExp.HC::PrsExpression2` can place an implicit `sizeof` multiplier on
+the left of addition or subtraction. `OptLib.HC::OptFixSizeOf` fills it
+from the right operand's pointed-to class. The parser has already chosen
+the dereference width from the left class. Chained arithmetic such as
+`(n+p)-p` can likewise treat the left side as an integer.
+
 `OptPass789A.HC` uses a relative call for a reachable direct target
 and RBX for a distant target or a JIT extern slot. UnholyOS resolves
 JIT call distances after allocating the code block, then recalculates

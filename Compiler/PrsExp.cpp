@@ -897,10 +897,10 @@ private:
     auto type1 = coc.code[left].type, type2 = coc.code[right].type;
     auto type = type1 > type2 ? type1 : type2;
     auto *cls = coc.code[left].cls;
-    if ((op.code == IC_ADD || op.code == IC_SUB) && cls && cls->ptr_stars_cnt &&
-        IsInt(type2)) {
+    auto *right_cls = coc.code[right].cls;
+    const bool add_sub = op.code == IC_ADD || op.code == IC_SUB;
+    if (add_sub && cls && cls->ptr_stars_cnt && IsInt(type2)) {
       auto step = (cls - 1)->size;
-      auto *right_cls = coc.code[right].cls;
       if (right_cls && right_cls->ptr_stars_cnt) {
         if (op.code == IC_SUB && step > 1) {
           auto bytes =
@@ -913,6 +913,25 @@ private:
       }
       return Add(
           {0, left, right, op.code, RT_I64, false, false, true, NO_IC, cls});
+    }
+    auto right_ptr = coc.code[right].ptr_from_right;
+    if (right_ptr == NO_IC && right_cls && right_cls->ptr_stars_cnt)
+      right_ptr = right;
+    if (add_sub && right_ptr != NO_IC && IsInt(type1)) {
+      auto step = (coc.code[right_ptr].cls - 1)->size;
+      if (step != 1) {
+        left = Add({0, left, Int(step), IC_MUL, RT_I64, false, false, true});
+        if (left == NO_IC)
+          return NO_IC;
+      }
+      if (!cls)
+        cls = FindType(type1 == RT_U64 ? "U64" : "I64", cc.htc.hash_table_lst);
+      CIntermediateCode node{0, left, right, op.code, RT_I64, false, false,
+                             true, NO_IC, cls};
+      // OptFixSizeOf supplies the pointer class for later implicit scaling.
+      // The parser has already used the left class for dereference width.
+      node.ptr_from_right = right_ptr;
+      return Add(node);
     }
     if (comparison || op.code == IC_AND_AND || op.code == IC_OR_OR ||
         op.code == IC_XOR_XOR)
