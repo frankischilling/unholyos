@@ -171,6 +171,23 @@ void NarrowArgumentProbe()
 
 void FrameExposureProbe()
 {
+  for (bool escape:{false,true}) {
+    CProbe p;
+    auto &full=p.Member(p.i64,-8,REG_ALLOC);
+    auto &other=p.Member(p.i64,-16,REG_ALLOC);
+    auto f=p.Access(full),o=p.Access(other);
+    auto base=p.Add(IC_HOLYC_TYPECAST,RT_I64,p.Address(full));
+    auto view=p.Add(IC_ADD_CONST,RT_I64,base,NO_IC,4);
+    auto byte=p.Add(IC_DEREF,RT_U8,view);
+    p.code[byte].cls=&p.u8;
+    if (escape)
+      p.Add(IC_RETURN_VAL,RT_I64,view);
+    p.Run();
+    Check(!p.code[f].local_reg && !p.code[byte].local_reg,
+          "a member with a byte view keeps its whole stack slot");
+    Check(bool(p.code[o].local_reg)==!escape && p.plan.frame_observable==escape,
+          "a bounded view only blocks other locals if its address escapes");
+  }
   {
     CProbe p;
     auto &anchor=p.Member(p.i64,-8,REG_NONE);

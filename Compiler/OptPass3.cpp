@@ -29,6 +29,26 @@ static bool OptFrameRef(const CIntermediateCode *code,uint32_t count,
   return true;
 }
 
+static bool OptFrameAddress(const CIntermediateCode *code,uint32_t count,
+                            uint32_t index,int64_t &offset,int64_t *origin=nullptr)
+{
+  if (OptFrameRef(code,count,index,offset)) {
+    if (origin)
+      *origin=offset;
+    return true;
+  }
+  if (index>=count)
+    return false;
+  const auto op=code[index].code;
+  if (op!=IC_ADD_CONST && op!=IC_SUB_CONST && op!=IC_HOLYC_TYPECAST)
+    return false;
+  COptAddress address;
+  if (!OptAddress(code,index,address,origin) || address.base!=NO_IC || address.index!=NO_IC)
+    return false;
+  offset=address.disp;
+  return true;
+}
+
 static bool OptFrameAccess(const CIntermediateCode &node,const CMemberLst &m,
                            bool named=false)
 {
@@ -56,16 +76,42 @@ static bool OptDirectFrameAccess(const CHashFun &fun,
   return false;
 }
 
-static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
-                            const CHashFun &fun,const CMemberLst *named=nullptr)
+static bool OptBoundedFrameAccess(const CHashFun &fun,
+                                  const CIntermediateCode &node,int64_t offset,
+                                  int64_t origin)
 {
-  // Automatic allocation considers the whole frame because a stack pointer
-  // may reach adjacent slots. An explicitly named register has its own check.
-  auto frame_ref=[&](uint32_t index,int64_t &offset) {
-    if (!OptFrameRef(code,count,index,offset))
+  const auto width=TypeSize(node.type);
+  if (node.code!=IC_DEREF || node.dim || !width)
+    return false;
+  for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
+    if (!(m->flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) && m->size>=int64_t(width) &&
+        origin==m->offset && offset>=origin &&
+        uint64_t(offset)-uint64_t(origin)<=m->size-width &&
+        (m->offset<0 ? m->offset>=fun.cls.size && m->size<=-m->offset :
+         m->offset>=16 && !(m->offset%8) && m->size==8 &&
+         uint64_t(m->offset-16)/8<fun.arg_cnt))
+      return true;
+  return false;
+}
+
+static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
+                            const CHashFun &fun,const CMemberLst *named=nullptr,
+                            bool *bounded_access=nullptr)
+{
+  // A fixed displacement can belong to a single stack member. Keep the
+  // whole-frame rule for an address carried into arbitrary expressions.
+  const bool exact_reg=named && named->reg>=0 && named->reg<16;
+  auto frame_ref=[&](uint32_t index,int64_t &offset,unsigned width=1,
+                     int64_t *origin=nullptr) {
+    if (exact_reg && !OptFrameRef(code,count,index,offset))
       return false;
-    return !named || (offset>=named->offset &&
-                      uint64_t(offset)-uint64_t(named->offset)<uint64_t(named->size));
+    if (!exact_reg && !OptFrameAddress(code,count,index,offset,origin))
+      return false;
+    if (exact_reg && origin)
+      *origin=offset;
+    return !named || (offset>=named->offset ?
+        uint64_t(offset)-uint64_t(named->offset)<uint64_t(named->size) :
+        uint64_t(named->offset)-uint64_t(offset)<width);
   };
   for (uint32_t i=0;i<count;i++) {
     const auto &node=code[i];
@@ -73,13 +119,20 @@ static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
     // and calls use right for argument count, not an operand index.
     if (node.code==IC_STR_CONST)
       continue;
-    int64_t offset;
+    int64_t offset,origin;
     if (node.locked && node.left < count &&
         code[node.left].code == IC_DEREF &&
         frame_ref(code[node.left].left,offset))
       return true;
-    if (frame_ref(node.left,offset) && !OptDirectFrameAccess(fun,node,offset,named))
-      return true;
+    if (frame_ref(node.left,offset,node.code==IC_DEREF ? TypeSize(node.type) : 1,&origin) &&
+        (offset!=origin || !OptDirectFrameAccess(fun,node,offset,exact_reg ? named : nullptr))) {
+      int64_t derived;
+      if (!exact_reg && OptFrameAddress(code,count,i,derived))
+        continue; // Check the users of the derived address.
+      if (!bounded_access || offset==origin || !OptBoundedFrameAccess(fun,node,offset,origin))
+        return true;
+      *bounded_access=true;
+    }
     if (node.code!=IC_CALL && node.code!=IC_CALL_INDIRECT &&
         node.code!=IC_CALL_TRY && node.code!=IC_GET_LABEL &&
         node.code!=IC_JMP && node.code!=IC_SUB_CALL &&
@@ -137,7 +190,7 @@ static uint32_t OptMemberScore(const CIntermediateCode *code,uint32_t count,
   for (uint32_t i=0;i<count;i++) {
     int64_t offset;
     if (OptFrameAccess(code[i],m) &&
-        OptFrameRef(code,count,code[i].left,offset) && offset==m.offset &&
+        OptFrameAddress(code,count,code[i].left,offset) && offset==m.offset &&
         score<UINT32_MAX)
       ++score;
   }
@@ -272,7 +325,9 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     }
   }
 
-  const bool frame_exposed=safe && !has_asm && OptFrameExposed(code,count,fun);
+  bool bounded_access=false;
+  const bool frame_exposed=safe && !has_asm &&
+      OptFrameExposed(code,count,fun,nullptr,&bounded_access);
   plan.frame_observable=!safe || has_asm || stack_access || frame_exposed;
   // OptPass789A.HC saves all assigned local registers at entry. Keep the
   // conservative mask for assembly and raw frame access, and propagate
@@ -303,6 +358,10 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     unsigned candidates=0;
     for (auto *m=fun.cls.member_lst_and_root;m;m=m->next) {
       if (const auto score=OptRegScore(code,count,fun,plan,*m)) {
+        if (bounded_access && OptFrameExposed(code,count,fun,m)) {
+          m->reg=REG_NONE;
+          continue;
+        }
         ++candidates;
         OptRegRank(ranked,*m,score);
         if (!m->member_class->ptr_stars_cnt)
@@ -334,7 +393,9 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     for (uint32_t i=0;i<count;i++) {
       int64_t offset;
       if (OptFrameAccess(code[i],*reg.m,!reg.automatic) &&
-          OptFrameRef(code,count,code[i].left,offset) && offset==reg.offset)
+          (reg.automatic ? OptFrameAddress(code,count,code[i].left,offset) :
+                           OptFrameRef(code,count,code[i].left,offset)) &&
+          offset==reg.offset)
         code[i].local_reg=reg.reg;
     }
   }
