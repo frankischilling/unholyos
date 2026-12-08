@@ -169,7 +169,7 @@ extern "C" void DCExtentsInitCpp(CDC *dc)
   dc->max_y = INT64_MIN;
 }
 
-extern "C" CDC *DCAliasCpp(CDC *dc, CTask *task)
+static CDC *DCAliasNew(CDC *dc,CTask *task,bool dedicated_page)
 {
   if (!dc)
     dc = gr.dc;
@@ -177,12 +177,16 @@ extern "C" CDC *DCAliasCpp(CDC *dc, CTask *task)
     task = CurrentTask();
   if (dc->dc_signature != DCS_SIGNATURE_VAL)
     RaiseHolyC(GRAPHICS_EXCEPTION);
-  auto *res = reinterpret_cast<CDC *>(MAllocCpp(sizeof(CDC), task));
+  auto *res=reinterpret_cast<CDC *>(dedicated_page
+      ? MAllocDedicatedPage(sizeof(CDC),task->data_heap) : MAllocCpp(sizeof(CDC),task));
   if (!res)
     return nullptr;
   auto *r = reinterpret_cast<int64_t *>(MAllocCpp(16 * sizeof(int64_t), task));
   if (!r) {
-    Free(res);
+    if (dedicated_page)
+      FreeDedicatedPage(res);
+    else
+      Free(res);
     return nullptr;
   }
   MemCpy(res, dc, sizeof(CDC));
@@ -192,6 +196,21 @@ extern "C" CDC *DCAliasCpp(CDC *dc, CTask *task)
   res->flags |= DCF_ALIAS;
   res->alias = dc;
   return res;
+}
+
+extern "C" CDC *DCAliasCpp(CDC *dc,CTask *task)
+{
+  return DCAliasNew(dc,task,false);
+}
+
+CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page)
+{
+  // A drawing callback can write the context and execute code from this heap.
+  CDC *res=nullptr;
+  if (task->code_heap==task->data_heap)
+    res=DCAliasNew(dc,task,true);
+  dedicated_page=res!=nullptr;
+  return res ? res : DCAliasCpp(dc,task);
 }
 
 extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,
@@ -223,7 +242,7 @@ extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,
   return res;
 }
 
-extern "C" void DCDelCpp(CDC *dc)
+void DCDelForDraw(CDC *dc,bool dedicated_page)
 {
   if (!dc)
     return;
@@ -234,7 +253,15 @@ extern "C" void DCDelCpp(CDC *dc)
   if (!(dc->flags & DCF_ALIAS))
     Free(dc->body);
   Free(dc->depth_buf);
-  Free(dc);
+  if (dedicated_page)
+    FreeDedicatedPage(dc);
+  else
+    Free(dc);
+}
+
+extern "C" void DCDelCpp(CDC *dc)
+{
+  DCDelForDraw(dc,false);
 }
 
 extern "C" int64_t DCSizeCpp(CDC *dc)

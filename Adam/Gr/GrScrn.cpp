@@ -356,12 +356,13 @@ static bool GrUpdateTaskWin(CTask *task)
     DocUpdateTaskDocs(task);
 
   if (drawn && TaskValidateCpp(task) && task->draw_it) {
-    if (auto *dc = DCAliasCpp(gr.dc2, task)) {
+    bool dedicated_page;
+    if (auto *dc=DCAliasForDraw(gr.dc2,task,dedicated_page)) {
       uint64_t result;
       drawn = CallHolyC2Checked(reinterpret_cast<uintptr_t>(task->draw_it),
                                 reinterpret_cast<uintptr_t>(task),
                                 reinterpret_cast<uintptr_t>(dc), &result);
-      DCDelCpp(dc);
+      DCDelForDraw(dc,dedicated_page);
     }
   }
   if (drawn && TaskValidateCpp(task)) {

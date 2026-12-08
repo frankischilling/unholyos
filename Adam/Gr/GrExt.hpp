@@ -65,6 +65,8 @@ extern "C" uint64_t DCSymmetry3SetCpp(CDC *dc, int64_t x1, int64_t y1,
 extern "C" int64_t GrPeek0Cpp(CDC *dc, int64_t x, int64_t y);
 extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img);
 void GrBindBitmapSource(CHashFun &blot,CHashFun &diff);
+CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page);
+void DCDelForDraw(CDC *dc,bool dedicated_page);
 extern "C" uint8_t *GrBitMap4ToBitMap8(uint8_t *dst,const uint8_t *src,int64_t src_size,
                                        int64_t bkcolor);
 extern "C" CDC *DCScrnCaptureCpp(uint8_t include_zoom,CTask *task);
