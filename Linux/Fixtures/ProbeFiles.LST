@@ -3,6 +3,8 @@ PathNamesProbe
 DirectoryServicesProbe
 FileUtilitiesProbe
 FileReportsProbe
+LocalInitProbe
+LocalInitAOTProbe
 ArchiveStreamProbe
 LinkChkProbe
 EdLiteProbe
