@@ -180,12 +180,14 @@ public:
       Bytes(0x48,0x53); // PUSH RBX
   }
 
-  bool RipAddressable(const void *symbol,int32_t addend)
+  bool RipAddressable(const void *symbol,int32_t addend,unsigned suffix=0)
   {
     if (!aot) {
       const auto target=reinterpret_cast<uintptr_t>(symbol)+addend;
       return target<=INT32_MAX && JitRel32(target,0);
     }
+    if (int64_t(addend)-suffix<INT32_MIN)
+      return false;
     if (!addend)
       return true;
     const auto *block=AOTBinBlkFind(*aot,symbol);
@@ -195,18 +197,19 @@ public:
   }
 
   bool RipMemory(CMemOp op,CRawType type,const void *symbol,int32_t addend,
-                 uint8_t group=0)
+                 uint8_t group=0,unsigned suffix=0)
   {
     auto ins=ICModr1(op,type,CMEM_RIP,16,0,0,group);
-    if (!ins.count || !RipAddressable(symbol,addend))
+    if (!ins.count || !RipAddressable(symbol,addend,suffix))
       return false;
+    // RIP advances past any immediate following the displacement.
     if (aot) {
       if (buf && !AOTRelAdd(*aot,aot->size+size+ins.count-4,symbol,nullptr,
-                            IET_REL_I32,addend))
+                            IET_REL_I32,int64_t(addend)-suffix))
         failed=true;
     } else {
       const auto target=reinterpret_cast<uintptr_t>(symbol)+addend;
-      const auto disp=target-(jit_base+size+ins.count);
+      const auto disp=target-(jit_base+size+ins.count+suffix);
       for (unsigned i=0;i<4;i++)
         ins.bytes[ins.count-4+i]=disp>>(8*i);
     }
@@ -712,6 +715,18 @@ private:
 
 
 uint8_t CmpCondition(CICode op,bool uns);
+struct CBranchMemory
+{
+  CDirectAddress address;
+  const void *symbol;
+};
+
+bool ICBranchMemory(CCodeOut &out,const CIntermediateCode *code,
+                    const CIntermediateCode &node,CBranchMemory &mem,unsigned suffix=0);
+void ICBranchMemOp(CCodeOut &out,CMemOp op,CRawType type,const CBranchMemory &mem,
+                    uint8_t reg=0,unsigned suffix=0);
+bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
+                        const CIntermediateCode &operand,unsigned bit,CIntermediateCode &branch);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
 uint8_t FltArithGroup(CICode op,bool reverse);
 uint16_t ICBuiltInFloatConst(uint64_t bits,bool no_builtin_const);

@@ -69,8 +69,9 @@ PC test with one qemu64 vCPU and 512 MiB.
 `make test-lattice` runs Terry A. Davis's original `Demo/Graphics/Lattice.HC`
 from the pinned source. It checks the turtle preview after setting width,
 speed, turn angle and layer, then compares the raster after Space, left
-click placement, and right drag aiming. Enter clears the trail and resets
-the controls. Esc restores the terminal's menu and draw callback.
+click placement, and right drag aiming. Startup and Enter both reach the
+same stock idle raster with reset controls. Esc restores the terminal's
+menu and draw callback.
 
 The DVD also includes Terry A. Davis's unmodified `Demo/Graphics/LowPassFilter.HC`.
 `make test-low-pass-filter` compares the five plots with stock TempleOS and
@@ -4657,6 +4658,16 @@ moves to the right of CMP and reverses its relation. A direct memory
 operand uses its declared width, including literal truncation for
 byte and word operands. Register operands use the register width.
 The flags remain available to `GetRFlags` and `Carry`.
+
+`OptPass4.HC::OptIC4` folds fixed global addresses into RIP-relative
+operands. `BackB.cpp` uses those operands for comparisons, byte tests
+and single-bit branches. The rightmost comparison in a chain can read
+the memory operand directly. A comparison that carries the right
+operand forward still loads it once. For CMP, TEST and BT with an
+immediate, the displacement includes the immediate's width so it
+points to the same bytes after JIT emission or AOT relocation.
+Imports without a fixed local address and heap-relative globals keep
+their address evaluation path.
 
 The DVD includes Terry A. Davis's original `Demo/Carry.HC`.
 `make test-carry-demo` captures the whole output to a DolDoc document

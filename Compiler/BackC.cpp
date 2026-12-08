@@ -290,27 +290,6 @@ static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   return true;
 }
 
-static const void *RipSymbol(const CIntermediateCode *code,uint32_t index,bool aot)
-{
-  // Address-taking wraps the symbol in a pointer-class cast.
-  while (code[index].code==IC_HOLYC_TYPECAST &&
-         IsInt(code[index].type) && TypeSize(code[index].type)==8)
-    index=code[index].left;
-  const auto &address=code[index];
-  if (address.code==IC_DATA_ADDR)
-    return reinterpret_cast<const void *>(address.data);
-  if (address.code!=IC_GLBL_ADDR)
-    return nullptr;
-  const auto *var=reinterpret_cast<const CHashGlblVar *>(address.data);
-  if (var->flags&GVF_EXTERN)
-    return nullptr;
-  if (!aot)
-    return var->data_addr;
-  if ((var->flags&GVF_DATA_HEAP) || var->sym.import_name)
-    return nullptr;
-  return var->flags&GVF_ALIAS?static_cast<const void *>(var->data_addr):var;
-}
-
 static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
                     unsigned depth,unsigned slots,CRawType type)
 {
@@ -1382,16 +1361,18 @@ static bool EmitCompareImmBranch(CCodeOut &out,const CIntermediateCode *code,
   const auto bits=int32_t(literal.data);
   const auto width=TypeSize(source.type);
   const auto op=swap?ReverseComparison(cmp.code):cmp.code;
+  const bool short_imm=width==1 || (INT8_MIN<=bits && bits<=INT8_MAX);
+  const auto mem_op=short_imm?CMemOp::CmpImm8:CMemOp::CmpImmFull;
+  const unsigned imm_bytes=short_imm?1:width==2?2:4;
+  CBranchMemory address;
+  const bool direct=ICBranchMemory(out,code,source,address,imm_bytes);
   if (!source.local_reg && ForwardLoad(code,source)) {
     // ICCmpAndBranch compares a direct memory operand at its declared width.
-    const bool short_imm=width==1 || (INT8_MIN<=bits && bits<=INT8_MAX);
-    const auto mem=short_imm?CMemOp::CmpImm8:CMemOp::CmpImmFull;
-    const auto &address=code[source.left];
-    if (!source.address.valid && address.code==IC_RBP)
-      out.Memory(mem,source.type,5,16,0,int32_t(address.data));
-    else if (!EmitAddress(out,code,source,mem,0,stack_slots))
+    if (direct)
+      ICBranchMemOp(out,mem_op,source.type,address,0,imm_bytes);
+    else if (!EmitAddress(out,code,source,mem_op,0,stack_slots))
       return false;
-    out.Immediate(literal.data,short_imm?1:width==2?2:4);
+    out.Immediate(literal.data,imm_bytes);
   } else {
     auto reg=ICLocalReg(source);
     if (!reg && !Emit(out,code,value,0,stack_slots))
@@ -1440,7 +1421,7 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
     const auto &cmp=code[links[i]];
     const auto &rhs=code[ICF64Value(code,cmp.right)];
     const auto right_reg=ICLocalReg(rhs);
-    CDirectAddress direct;
+    CBranchMemory mem;
     const bool floating=left_type==RT_F64 || rhs.type==RT_F64;
     const bool relational=cmp.code>=IC_LESS;
     const bool float_order=floating && relational;
@@ -1456,10 +1437,10 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
         return false;
       out.Instruction(ins);
     } else if (!i && !floating && TypeSize(rhs.type)==8 &&
-               DirectAddress(code,rhs,direct)) {
+               ICBranchMemory(out,code,rhs,mem)) {
       // A final comparison does not need to preserve the RHS for a chain.
-      out.Memory(CMemOp::CmpRegMem,rhs.type,direct.base,direct.index,
-                 direct.shift,direct.disp,left_reg);
+      CCodeOut::CSourceLine line(out,rhs.line_num);
+      ICBranchMemOp(out,CMemOp::CmpRegMem,rhs.type,mem,left_reg);
     } else {
       // Snapshot the left value before evaluating an operand with side effects.
       if (left_reg)
@@ -1512,25 +1493,6 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
-static bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
-                               const CIntermediateCode &operand,unsigned bit,
-                               CIntermediateCode &branch)
-{
-  const auto type=bit<8?RT_U8:bit<32?RT_U32:RT_U64;
-  CDirectAddress direct;
-  if (const auto reg=ICLocalReg(operand))
-    out.TestBitImmediate(reg,bit);
-  else if (TypeSize(operand.type)>=TypeSize(type) &&
-           DirectAddress(code,operand,direct)) {
-    out.Memory(CMemOp::TestBit,type,direct.base,direct.index,direct.shift,direct.disp);
-    out.Bytes(bit<8?1U<<bit:bit);
-  } else
-    return false;
-  out.LabelConditionBranch(branch,(bit<8?5:2)^(branch.code==IC_BR_ZERO),
-                           code[branch.right].data);
-  return true;
-}
-
 static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
                                   CIntermediateCode &branch,unsigned stack_slots)
 {
@@ -1554,16 +1516,16 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
     if (integer && (swap || CompareImm32(right)))
       return EmitCompareImmBranch(out,code,condition,branch,swap,stack_slots);
     if (integer && TypeSize(left.type)==8) {
-      CDirectAddress lhs,rhs;
+      CBranchMemory lhs,rhs;
       const auto reg=ICLocalReg(right);
-      const bool extend=TypeSize(right.type)<8 && DirectAddress(code,right,rhs);
-      if ((reg || extend) && DirectAddress(code,left,lhs)) {
+      const bool extend=TypeSize(right.type)<8 && ICBranchMemory(out,code,right,rhs);
+      if ((reg || extend) && ICBranchMemory(out,code,left,lhs)) {
         // ICCmpAndBranch loads the narrow operand into RAX, then reads the left.
         if (extend) {
           CCodeOut::CSourceLine line(out,right.line_num);
-          out.Memory(CMemOp::Load,right.type,rhs.base,rhs.index,rhs.shift,rhs.disp);
+          ICBranchMemOp(out,CMemOp::Load,right.type,rhs);
         }
-        out.Memory(CMemOp::CmpMemReg,left.type,lhs.base,lhs.index,lhs.shift,lhs.disp,reg);
+        ICBranchMemOp(out,CMemOp::CmpMemReg,left.type,lhs,reg);
         const bool uns=condition.cmp_unsigned || IsUnsigned(left.type) || IsUnsigned(right.type);
         out.LabelConditionBranch(branch,CmpCondition(condition.code,uns)^(branch.code==IC_BR_ZERO),
                                  code[branch.right].data);
@@ -1591,10 +1553,10 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
       return !out.failed;
     }
   }
-  CDirectAddress direct;
-  if (TypeSize(condition.type)==1 && DirectAddress(code,condition,direct)) {
+  CBranchMemory mem;
+  if (TypeSize(condition.type)==1 && ICBranchMemory(out,code,condition,mem,1)) {
     // ICTestAndBranch uses TEST byte [mem],0xFF without touching RAX.
-    out.Memory(CMemOp::TestBit,condition.type,direct.base,direct.index,direct.shift,direct.disp);
+    ICBranchMemOp(out,CMemOp::TestBit,condition.type,mem,0,1);
     out.Bytes(UINT8_MAX);
   } else if (const auto reg=ICLocalReg(condition); reg && TypeSize(condition.type)==8)
     out.Test(reg);

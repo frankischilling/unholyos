@@ -1,5 +1,26 @@
 #include "CompilerA.hpp"
 
+const void *RipSymbol(const CIntermediateCode *code,uint32_t index,bool aot)
+{
+  // Address-taking wraps the symbol in a pointer-class cast.
+  while (code[index].code==IC_HOLYC_TYPECAST &&
+         IsInt(code[index].type) && TypeSize(code[index].type)==8)
+    index=code[index].left;
+  const auto &address=code[index];
+  if (address.code==IC_DATA_ADDR)
+    return reinterpret_cast<const void *>(address.data);
+  if (address.code!=IC_GLBL_ADDR)
+    return nullptr;
+  const auto *var=reinterpret_cast<const CHashGlblVar *>(address.data);
+  if (var->flags&GVF_EXTERN)
+    return nullptr;
+  if (!aot)
+    return var->data_addr;
+  if ((var->flags&GVF_DATA_HEAP) || var->sym.import_name)
+    return nullptr;
+  return var->flags&GVF_ALIAS?static_cast<const void *>(var->data_addr):var;
+}
+
 bool DirectAddress(const CIntermediateCode *code,const CIntermediateCode &node,
                     CDirectAddress &direct)
 {

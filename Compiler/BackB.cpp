@@ -1,5 +1,51 @@
 #include "CompilerB.hpp"
 
+bool ICBranchMemory(CCodeOut &out,const CIntermediateCode *code,
+                    const CIntermediateCode &node,CBranchMemory &mem,unsigned suffix)
+{
+  if (DirectAddress(code,node,mem.address)) {
+    mem.symbol=nullptr;
+    return true;
+  }
+  if (node.code!=IC_DEREF || node.local_reg || node.address.index!=NO_IC)
+    return false;
+  const auto base=node.address.valid?node.address.base:node.left;
+  if (base==NO_IC)
+    return false;
+  const auto *symbol=RipSymbol(code,base,out.AOT());
+  if (!symbol || !out.RipAddressable(symbol,node.address.disp,suffix))
+    return false;
+  mem={{CMEM_RIP,16,0,node.address.disp},symbol};
+  return true;
+}
+
+void ICBranchMemOp(CCodeOut &out,CMemOp op,CRawType type,const CBranchMemory &mem,
+                    uint8_t reg,unsigned suffix)
+{
+  const auto &addr=mem.address;
+  if (!mem.symbol)
+    out.Memory(op,type,addr.base,addr.index,addr.shift,addr.disp,reg);
+  else if (!out.RipMemory(op,type,mem.symbol,addr.disp,reg,suffix))
+    out.failed=true;
+}
+
+bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
+                        const CIntermediateCode &operand,unsigned bit,CIntermediateCode &branch)
+{
+  const auto type=bit<8?RT_U8:bit<32?RT_U32:RT_U64;
+  CBranchMemory mem;
+  if (const auto reg=ICLocalReg(operand))
+    out.TestBitImmediate(reg,bit);
+  else if (TypeSize(operand.type)>=TypeSize(type) && ICBranchMemory(out,code,operand,mem,1)) {
+    ICBranchMemOp(out,CMemOp::TestBit,type,mem,0,1);
+    out.Bytes(bit<8?1U<<bit:bit);
+  } else
+    return false;
+  out.LabelConditionBranch(branch,(bit<8?5:2)^(branch.code==IC_BR_ZERO),
+                           code[branch.right].data);
+  return true;
+}
+
 // Scalar unary instructions and the integer intrinsic family.
 bool ICUnary(CCodeOut &out,CICode op,CRawType type)
 {
