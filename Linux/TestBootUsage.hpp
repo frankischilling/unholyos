@@ -116,6 +116,7 @@ static void PrintBootUsage(const char *program)
             << " --font-editor[-reference] qemu image.iso capture-dir\n"
             << " --sprite-plot-3d[-reference] qemu image.iso capture-dir\n"
             << "       " << program << " --sprite-collision[-reference] qemu image.iso capture-dir\n"
+            << "       " << program << " --lattice[-reference] qemu image.iso capture-dir\n"
             << " --rotate-tank[-reference] qemu image.iso capture-dir\n"
             << " --speedline-demo[-reference] qemu image.iso capture-dir\n"
             << " --wait-cursor[-reference] qemu image.iso capture-dir\n"

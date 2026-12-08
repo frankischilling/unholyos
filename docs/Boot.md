@@ -113,6 +113,20 @@ Clang may emit a System V `memcpy` call for aggregate copies. Its assembly
 entry returns the original destination; the HolyC `_MEMCPY` entry retains
 the reference calling convention and return value.
 
+## Lattice drawing and controls
+
+`make test-lattice` boots the distribution DVD and runs the original
+Lattice demo. It compares the preview, drawn trail, mouse placement and
+mouse aiming with stock TempleOS. It samples window-manager updates for
+two seconds with the trail and preview visible.
+
+```sh
+build/Linux/TestBoot --lattice-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/lattice-reference
+```
+
+Both runs use PC, qemu64, one vCPU and 512 MiB with QEMU 8.2.2.
+
 ## Optical descriptor rejection and disc changes
 
 `make test-dvd-volume-descriptor` changes the five-byte primary descriptor

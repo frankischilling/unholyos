@@ -66,6 +66,12 @@ rasters. Use `build/Linux/TestBoot --sprite-collision-reference qemu-system-x86_
 /path/to/TOS_Distro.ISO build/sprite-collision-reference` to repeat the stock
 PC test with one qemu64 vCPU and 512 MiB.
 
+`make test-lattice` runs Terry A. Davis's original `Demo/Graphics/Lattice.HC`
+from the pinned source. It checks the turtle preview after setting width,
+speed, turn angle and layer, then compares the raster after Space, left
+click placement, and right drag aiming. Enter clears the trail and resets
+the controls. Esc restores the terminal's menu and draw callback.
+
 The DVD also includes Terry A. Davis's unmodified `Demo/Graphics/LowPassFilter.HC`.
 `make test-low-pass-filter` compares the five plots with stock TempleOS and
 checks the result bits of `Adam/AMathODE.HC::LowPass1` for a rounding-sensitive
