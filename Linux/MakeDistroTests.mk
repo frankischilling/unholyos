@@ -21,6 +21,7 @@ DISTRO_APP_TESTS += test-infile-demos
 DISTRO_APP_TESTS += test-f64-file-demos
 DISTRO_APP_TESTS += test-carry-demo
 DISTRO_APP_TESTS += test-time-ins
+DISTRO_APP_TESTS += test-interrupt-demo
 DISTRO_APP_TESTS += test-doldoc-conversion
 DISTRO_APP_TESTS += test-doldoc-demos
 DISTRO_APP_TESTS += test-statement-diagnostics
