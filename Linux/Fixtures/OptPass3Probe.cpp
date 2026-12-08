@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -171,13 +172,14 @@ void NarrowArgumentProbe()
 
 void FrameExposureProbe()
 {
-  for (bool escape:{false,true}) {
+  for (const auto &[offset,escape]:{std::pair{0,false},std::pair{4,false},
+                                  std::pair{0,true},std::pair{4,true}}) {
     CProbe p;
     auto &full=p.Member(p.i64,-8,REG_ALLOC);
     auto &other=p.Member(p.i64,-16,REG_ALLOC);
     auto f=p.Access(full),o=p.Access(other);
     auto base=p.Add(IC_HOLYC_TYPECAST,RT_I64,p.Address(full));
-    auto view=p.Add(IC_ADD_CONST,RT_I64,base,NO_IC,4);
+    auto view=offset?p.Add(IC_ADD_CONST,RT_I64,base,NO_IC,offset):base;
     auto byte=p.Add(IC_DEREF,RT_U8,view);
     p.code[byte].cls=&p.u8;
     if (escape)
@@ -235,15 +237,16 @@ void FrameExposureProbe()
     Check(small.offset==-9 && small.home_offset==-104 && p.plan.shadow_bytes==8,
           "narrow spill keeps its whole register outside the original frame");
   }
-  {
+  for (bool narrow:{false,true}) {
     CProbe p;
     auto &target=p.Member(p.i64,-8,REG_ALLOC);
     auto &other=p.Member(p.i64,-16,REG_NONE);
     auto t=p.Access(target);
-    p.Access(other,&p.u8);
+    auto view=p.Access(other,narrow?&p.u8:&p.f64);
     p.Run();
-    Check(!p.plan.count && !p.code[t].local_reg,
-          "reinterpreted direct access invalidates frame analysis");
+    Check(!p.code[view].local_reg && bool(p.code[t].local_reg)==narrow &&
+          p.plan.frame_observable==!narrow,
+          "a narrow first-byte alias leaves unrelated locals eligible");
   }
   {
     CProbe p;
