@@ -429,8 +429,8 @@ RBX. The compiler collects those sites from newest to oldest on the
 declaration and writes them with the assembler groups in hash order.
 `PrsStmt.HC::PrsStmt` reads past a function's closing brace before
 `PrsFun` emits code. A following `#exe` can therefore change the
-reference's options for that function. `PrsStmt.cpp::PrsFun` currently
-consumes the next token after emission.
+options for that function. `PrsStmt.cpp::PrsFun` uses the same lookahead
+in AOT mode.
 
 `Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
 `_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current

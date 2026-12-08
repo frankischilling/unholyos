@@ -7,7 +7,7 @@ U8 *compiler_trace_source=
   "asm {\nTRACE_ASM_MARKER::\nMOV RAX,0x4C3D2E1F\nRET\n}\n"
   "public I64i CompilerTracedFn(I64i n) {\n"
   "  asm {\nMOV RDX,0x53718294\n}\n"
-  "  return n+1;\n}\n"
+  "  return n+1;\n};\n"
   "#exe {if (Trace(OFF) && !GetOption(OPTf_TRACE)) \"Trace cleared %d\\n\",6*7;};\n"
   "public I64i CompilerQuietFn() {\n"
   "  asm {\nMOV RDX,0x46325374\n}\n"
