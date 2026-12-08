@@ -1,3 +1,6 @@
+#assert FUf_DIFF==1
+#assert FUF_DIFF==(1<<FUf_DIFF)
+
 U8 *diff_a="B:/DIFFA/Test.HC",*diff_b="B:/DIFFB/Test.HC",
    *diff_old="Anchor\nold one\nMiddle\nold two\nEnd\n",
    *diff_new="Anchor\nnew one\nMiddle\nnew two\nExtra\nEnd\n";
