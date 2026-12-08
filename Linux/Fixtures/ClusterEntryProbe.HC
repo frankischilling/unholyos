@@ -5,17 +5,6 @@ Bool ClusterEntryUsed(CDrv *dv,I64 c)
   return !!(dv->bd->RAM_dsk[dv->fat1*BLK_SIZE+bit/8] & (1<<(bit%8)));
 }
 
-Bool ClusterEntryReadFails(CDrv *dv,U8 *buf)
-{
-  try {
-    ClusBlkRead(dv,buf,dv->drv_offset+dv->size,1);
-  } catch {
-    Fs->catch_except=TRUE;
-    return Fs->except_ch=='Drv';
-  }
-  return FALSE;
-}
-
 U0 ClusterEntryProbe()
 {
   CDrv *dv=Let2Drv('B',FALSE);
@@ -45,14 +34,6 @@ U0 ClusterEntryProbe()
   if (ClusBlkRead(dv,out,c,1)==c+1 && !MemCmp(buf,out,BLK_SIZE) &&
       out[BLK_SIZE]==0xA5 && ClusBlkRead(dv,out,c,0)==c &&
       ClusBlkWrite(dv,buf,c,0)==c) res|=8;
-  if (ClusterEntryReadFails(dv,out) && !dv->owning_task && !dv->bd->owning_task)
-    res|=4096;
-  if (DrvLock(dv)) {
-    if (ClusNumNext(dv,c)==c+1 && ClusterEntryReadFails(dv,out) &&
-        dv->owning_task==Fs && dv->bd->owning_task==Fs)
-      res|=8192;
-    DrvUnlock(dv);
-  }
   MemSet(&de,0,sizeof(CDirEntry));
   StrCpy(de.name,"Cluster.BIN");
   de.clus=c;
@@ -111,6 +92,6 @@ U0 ClusterEntryProbe()
   }
   Free(buf);
   Free(out);
-  "Cluster entry %04X\n",res;
+  "Cluster entry %03X\n",res;
 }
 ClusterEntryProbe;
