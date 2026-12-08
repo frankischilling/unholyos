@@ -433,17 +433,17 @@ static void VerifyLattice(CCharacterGraphicsTest &test)
   const auto [draw,updates,menu]=test.addresses("LAT ");
   const auto original=ReadPhysical<1>(vm,draw)[0];
   const auto original_menu=ReadPhysical<1>(vm,menu)[0];
-  test.cmd("I64 lat_alias_size,lat_alias_ok=-1;");
-  test.cmd("U0 (*lat_prev_draw)(CTask *,CDC *)=Fs->draw_it;");
-  test.cmd("U0 LatAliasSize(){CDC *dc=DCAlias(gr.dc2,Fs);"
-           "lat_alias_size=MSize(dc);DCDel(dc);}");
-  test.cmd("U0 LatAliasCheck(CTask *t,CDC *dc){");
-  test.cmd("lat_alias_ok=MSize(dc)==lat_alias_size && MHeapCtrl(dc)==t->data_heap");
+  test.cmd("I64 la_size,la_ok=-1;");
+  test.cmd("U0 (*la_old)(CTask *,CDC *)=Fs->draw_it;");
+  test.cmd("U0 LASize(){CDC *dc=DCAlias(gr.dc2,Fs);");
+  test.cmd("la_size=MSize(dc);DCDel(dc);}");
+  test.cmd("U0 LAProbe(CTask *t,CDC *dc){");
+  test.cmd("la_ok=MSize(dc)==la_size && MHeapCtrl(dc)==t->data_heap");
   test.cmd(" && dc->alias==gr.dc2 && dc->win_task==t && dc->mem_task==t;");
-  test.cmd("t->draw_it=lat_prev_draw;}");
-  test.enter_setup(R"("LATA %X %X %X\n",&lat_alias_ok,&lat_alias_size,Fs;)");
+  test.cmd("t->draw_it=la_old;}");
+  test.enter_setup(R"("LATA %X %X %X\n",&la_ok,&la_size,Fs;)");
   const auto alias=test.addresses("LATA ");
-  test.cmd("LatAliasSize;Fs->draw_it=&LatAliasCheck;");
+  test.cmd("LASize;Fs->draw_it=&LAProbe;");
   test.wait([&](const auto &) {
     return ReadPhysical<1>(vm,alias[0])[0]!=UINT64_MAX &&
            ReadPhysical<1>(vm,draw)[0]==original;
