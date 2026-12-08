@@ -6,8 +6,8 @@ GLOBAL StreamPrintHC,StreamDirHC
 EXTERN StreamPrintCpp,StreamDirCpp
 GLOBAL OptionHC,GetOptionHC
 EXTERN OptionCpp,GetOptionCpp
-GLOBAL TraceHC,EchoHC
-EXTERN TraceCpp,EchoCpp
+GLOBAL TraceHC,EchoHC,PassTraceHC
+EXTERN TraceCpp,EchoCpp,PassTraceCpp
 GLOBAL LexD2I32HC,LexD3I32HC
 EXTERN LexD2I32Cpp,LexD3I32Cpp
 GLOBAL _LAST_FUN,LastFunHC,LastFunCpp
@@ -18,6 +18,7 @@ HOLYC_CPP OptionHC,OptionCpp,2
 HOLYC_CPP GetOptionHC,GetOptionCpp,1
 LastFunHC:
 HOLYC_CPP _LAST_FUN,LastFunCpp,2
+HOLYC_CPP PassTraceHC,PassTraceCpp,1
 HOLYC_CPP TraceHC,TraceCpp,1
 HOLYC_CPP EchoHC,EchoCpp,1
 HOLYC_PRINT StreamPrintHC,StreamPrintCpp,1,1

@@ -132,6 +132,8 @@ public:
     return size;
   }
 
+  const uint8_t *Bytes() const {return buf;}
+
   size_t Origin() const
   {
     return origin;
@@ -1131,6 +1133,11 @@ bool PrsAsmBlk(CCmpState &state, CAOT *aot, CCodeCtrl *coc, bool bare)
 size_t AsmLayout(CAsm &as, size_t offset)
 {
   return as.Layout(offset);
+}
+
+const uint8_t *AsmBytes(const CAsm &as)
+{
+  return as.Bytes();
 }
 
 size_t AsmOrigin(const CAsm &as)

@@ -17,6 +17,7 @@ DISTRO_APP_TESTS += test-assembler-demos
 DISTRO_APP_TESTS += test-infile-demos
 DISTRO_APP_TESTS += test-f64-file-demos
 DISTRO_APP_TESTS += test-carry-demo
+DISTRO_APP_TESTS += test-time-ins
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)
@@ -67,6 +68,12 @@ test-compiler-trace: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --compiler-trace "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO) $(BUILD)/compiler-trace
 
 test: test-compiler-trace
+
+.PHONY: test-compiler-pass-trace
+test-compiler-pass-trace: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --compiler-pass-trace "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO) $(BUILD)/compiler-pass-trace
+
+test: test-compiler-pass-trace
 
 .PHONY: test-transform-demo
 test-transform-demo: $(ISO) $(BOOT_TEST)

@@ -37,6 +37,7 @@ export DocLineWriteHC DocLineWrite
 export StreamDirHC StreamDir
 export OptionHC Option
 export GetOptionHC GetOption
+export PassTraceHC PassTrace
 export TraceHC Trace
 export EchoHC Echo
 export MemberMetaDataHC MemberMetaData

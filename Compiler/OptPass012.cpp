@@ -439,7 +439,7 @@ static void OptStrength(CIntermediateCode &node,const CIntermediateCode *code)
 
 // The reference revisits immediate shifts as unary operations after its
 // first pass. Comparison flags have already recorded unsigned operands.
-static void OptIntegerClasses(CIntermediateCode *code,uint32_t count)
+void OptPass02(CIntermediateCode *code,uint32_t count)
 {
   for (uint32_t i=0;i<count;i++) {
     auto &node=code[i];
@@ -487,7 +487,7 @@ static void OptIntegerClasses(CIntermediateCode *code,uint32_t count)
   }
 }
 
-void OptPass012(CIntermediateCode *code,uint32_t count)
+void OptPass01(CIntermediateCode *code,uint32_t count)
 {
   // A chained comparison needs the preceding comparison's right operand
   // still in RCX. Keep those comparison nodes intact.
@@ -554,5 +554,4 @@ void OptPass012(CIntermediateCode *code,uint32_t count)
       default: break;
     }
   }
-  OptIntegerClasses(code,count);
 }

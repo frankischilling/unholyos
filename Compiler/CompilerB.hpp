@@ -34,6 +34,25 @@ struct CFloatConsts
 size_t COCFloatConstFind(CFloatConsts &pool,uint64_t bits,bool add);
 void COCFloatConstsCopy(uint8_t *dst,const CFloatConsts &pool);
 
+class CTraceImage
+{
+public:
+  ~CTraceImage();
+  void Put(size_t offset,uint8_t byte)
+  {
+    if (offset<capacity || Reserve(offset+1))
+      image[offset]=byte;
+  }
+  void Copy(size_t offset,const uint8_t *src,size_t bytes);
+  const uint8_t *Data() const {return failed ? nullptr : image;}
+
+private:
+  bool Reserve(size_t bytes);
+  uint8_t *image=nullptr;
+  size_t capacity=0;
+  bool failed=false;
+};
+
 class CCodeOut
 {
 public:
@@ -79,6 +98,34 @@ public:
   private:
     CCodeOut &out;
     uint32_t *previous;
+  };
+
+  void SetTraceSpans(CICTraceSpan *spans,CTraceImage *image=nullptr)
+  {
+    trace_spans=spans;
+    trace_count=0;
+    trace_image=image;
+  }
+
+  size_t TraceCount() const {return trace_count;}
+  bool Tracing() const {return trace_spans!=nullptr;}
+
+  class CTraceSpan
+  {
+  public:
+    CTraceSpan(CCodeOut &out,const CIntermediateCode &node)
+        : out(out),node(node),start(out.size) {}
+
+    ~CTraceSpan()
+    {
+      if (out.trace_spans && node.trace && out.size>start)
+        out.trace_spans[out.trace_count++]={&node,start,out.size-start};
+    }
+
+  private:
+    CCodeOut &out;
+    const CIntermediateCode &node;
+    size_t start;
   };
 
   template <class... T> void Bytes(T... bytes)
@@ -385,7 +432,10 @@ public:
   {
     if (buf && !AsmEmit(as, buf, size))
       return false;
-    size += AsmLayout(as, size);
+    const auto bytes=AsmLayout(as,size);
+    if (trace_image)
+      trace_image->Copy(size,AsmBytes(as),bytes);
+    size+=bytes;
     return true;
   }
 
@@ -638,6 +688,8 @@ private:
   {
     if (buf)
       buf[size] = byte;
+    else if (trace_image)
+      trace_image->Put(size,byte);
     ++size;
   }
 
@@ -649,6 +701,9 @@ private:
   uint32_t *source_lines=nullptr,*source_line=nullptr;
   uint32_t source_min=0,source_max=0,source_base=0;
   size_t source_offset=0;
+  CICTraceSpan *trace_spans=nullptr;
+  CTraceImage *trace_image=nullptr;
+  size_t trace_count=0;
 };
 
 

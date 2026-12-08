@@ -1,5 +1,4 @@
-#include "../Kernel/KernelB.hpp"
-#include "CompilerA.hpp"
+#include "CompilerB.hpp"
 
 extern "C" CDocEntryBase *DocPutLineCpp(CDoc *doc, CDocEntryBase *entry);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
@@ -164,4 +163,109 @@ void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun
                          reinterpret_cast<uintptr_t>(member.str),
                          reinterpret_cast<uintptr_t>(fun.cls.sym.hash.str)};
   PrintWarnCpp("Using 64-bit reg var.\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n",4,args,nullptr);
+}
+
+static void COCTraceHeader(unsigned pass)
+{
+  const uint64_t arg=pass;
+  PrintCpp("$IV,1$Pass %d:$IV,0$\n",1,&arg);
+}
+
+static void ICPut(const CIntermediateCode &node,unsigned pass)
+{
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(ICName(node.code)),node.data,
+                        node.type,reinterpret_cast<uintptr_t>("ST_RAW_TYPES")};
+  if (node.type==RT_AGGREGATE)
+    PrintCpp("%15ts %016X aggregate",2,args);
+  else
+    PrintCpp("%15ts %016X %Z",4,args);
+  if (pass>=3 && node.local_reg) {
+    const uint64_t reg[]{node.local_reg,reinterpret_cast<uintptr_t>("ST_U64_REGS")};
+    PrintCpp(" $PURPLE$REG:$FG$%Z",2,reg);
+  }
+  if (pass>=4 && node.address.valid) {
+    const uint64_t disp=uint64_t(node.address.disp);
+    PrintCpp(" $PURPLE$DISP:$FG$%X",1,&disp);
+  }
+  if (pass>=5 && node.rhs.kind==COptRhsKind::Imm32) {
+    const uint64_t immediate=uint64_t(node.rhs.disp);
+    PrintCpp(" $PURPLE$ARG2:$FG$IMM #%X",1,&immediate);
+  } else if (pass>=5 && node.rhs.kind==COptRhsKind::Reg) {
+    const uint64_t reg[]{node.rhs.reg,reinterpret_cast<uintptr_t>("ST_U64_REGS")};
+    PrintCpp(" $PURPLE$ARG2:$FG$REG %Z",2,reg);
+  } else if (pass>=5 && node.rhs.kind==COptRhsKind::Frame) {
+    const uint64_t disp=uint64_t(node.rhs.disp);
+    PrintCpp(" $PURPLE$ARG2:$FG$%X[RBP]",1,&disp);
+  }
+  if (pass>=6 && node.stack_reg)
+    PutS(" $PURPLE$STK:$FG$R9");
+  PutS("\n");
+}
+
+void COCTracePass(const CCodeCtrl &coc,unsigned pass)
+{
+  COCTraceHeader(pass);
+  for (uint32_t i=0;i<coc.Count();i++)
+    if (coc.code[i].trace)
+      ICPut(coc.code[i],pass);
+}
+
+void COCTraceCode(unsigned pass,const CICTraceSpan *spans,size_t count,
+                  const uint8_t *image)
+{
+  COCTraceHeader(pass);
+  PutS("$BK,1$$LTRED$$IV,1$This code gets merged together and patched.\n"
+       "$FG$$IV,0$$BK,0$");
+  for (size_t i=0;i<count;i++) {
+    const auto &span=spans[i];
+    ICPut(*span.node,pass);
+    if (image) {
+      PutS("$RED$");
+      TraceCode(image+span.start,span.bytes);
+      PutS("$FG$");
+    } else {
+      const uint64_t args[]{span.start,span.bytes};
+      PrintCpp("%08X %d bytes\n",2,args);
+    }
+  }
+}
+
+CTraceImage::~CTraceImage()
+{
+  if (image)
+    Free(image);
+}
+
+bool CTraceImage::Reserve(size_t bytes)
+{
+  if (failed || bytes>INT32_MAX) {
+    failed=true;
+    return false;
+  }
+  size_t size=capacity ? capacity*2 : 256;
+  if (size>INT32_MAX)
+    size=INT32_MAX;
+  if (size<bytes)
+    size=bytes;
+  auto *next=MAlloc(size,CurrentTask()->data_heap);
+  if (!next) {
+    failed=true;
+    return false;
+  }
+  if (capacity)
+    MemCpy(next,image,capacity);
+  Free(image);
+  image=next;
+  capacity=size;
+  return true;
+}
+
+void CTraceImage::Copy(size_t offset,const uint8_t *src,size_t bytes)
+{
+  if (offset>INT32_MAX || bytes>INT32_MAX-offset) {
+    failed=true;
+    return;
+  }
+  if (bytes && (offset+bytes<=capacity || Reserve(offset+bytes)))
+    MemCpy(image+offset,src,bytes);
 }

@@ -224,6 +224,11 @@ uint32_t CCodeCtrl::Add(const CIntermediateCode &entry)
   }
   code[used] = entry;
   code[used].line_num = ICLine(cmp);
+  if (cmp && cmp->pass_trace) {
+    code[used].trace=true;
+    trace_present=true;
+    cmp->flags|=CCF_PASS_TRACE_PRESENT;
+  }
   if (lock_cnt) {
     auto &node = code[used];
     if (IC_BTS <= node.code && node.code <= IC_BTC)

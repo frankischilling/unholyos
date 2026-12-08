@@ -1818,6 +1818,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"StreamDir", U0, FF_RET1, {}},
       {"Option", Bool, FF_RET1, {{"num", I64}, {"val", Bool}}},
       {"GetOption", Bool, FF_RET1, {{"num", I64}}},
+      {"PassTrace", I64, FF_RET1, {{"i", I64, true, 0b1001111101}}},
       {"Trace", Bool, FF_RET1, {{"val", Bool, true, 1}}},
       {"Echo", Bool, FF_RET1, {{"val", Bool}}},
       {"CmpCtrlNew", CmpCtrlPtr, FF_RET1,

@@ -63,6 +63,19 @@ extern "C" uint64_t TraceCpp(uint8_t val)
   return OptionCpp(OPTf_TRACE,val);
 }
 
+extern "C" int64_t PassTraceCpp(int64_t mask)
+{
+  auto *task=CurrentTask();
+  auto *cc=task->last_cc;
+  if (cc==reinterpret_cast<CCmpCtrl *>(&task->next_cc))
+    return 0;
+  const auto old=cc->pass_trace;
+  if (mask)
+    cc->saved_pass_trace=mask;
+  cc->pass_trace=mask;
+  return old;
+}
+
 extern "C" uint64_t EchoCpp(uint8_t val)
 {
   return OptionCpp(OPTf_ECHO,val);
