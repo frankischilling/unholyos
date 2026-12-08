@@ -1762,9 +1762,9 @@ The redirected VGA probe checks those registers across a forced flush.
 
 `GrUpdateVGAGraphics` takes the destination from `text.vga_alias`, as
 TempleOS does. Grouped writes require the hardware aperture and disjoint
-RAM buffers below the uncached device window. Buffers that touch the
-physical VGA aperture use plane order because the map mask also controls
-writes through that address. A redirected
+RAM buffers entirely between the legacy VGA window and the uncached device
+window. Buffers that touch the physical VGA aperture use plane order because
+the map mask also controls writes through that address. A redirected
 RAM destination receives each plane in order because RAM does not apply
 the VGA map mask. Overlapping buffers
 also use plane order so each plane sees the preceding plane's cache writes.

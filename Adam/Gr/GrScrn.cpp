@@ -305,13 +305,10 @@ extern "C" void GrUpdateVGAGraphicsCpp()
       last=swap;
     }
     const auto bytes=4*plane_bytes;
-    const auto in_vga=[=](uintptr_t addr) {
-      return addr<vga_end && addr+bytes>vga_base;
-    };
     // VGA reads and writes depend on the current plane registers at both aliases.
     // The uncached window can also map the same RAM at a different address.
-    if (last<uncached && bytes<=uncached-last && last-first>=bytes &&
-        !in_vga(first) && !in_vga(last)) {
+    if (first>=vga_end && last<uncached && bytes<=uncached-last &&
+        last-first>=bytes) {
       GrUpdateVGAPlanes(reinterpret_cast<volatile uint64_t *>(alias),src,cache,plane_bytes);
       return;
     }
