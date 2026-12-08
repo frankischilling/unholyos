@@ -493,6 +493,8 @@ private:
 
 CMemBlk *MemPagTaskAlloc(size_t pags, CHeapCtrl *hc, bool align_end = false);
 uint8_t *MAlloc(size_t size, CHeapCtrl *hc);
+uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc);
+void FreeDedicatedPage(void *ptr);
 uint8_t *MAllocStack(size_t size, CHeapCtrl *hc);
 inline bool ExeCodeRetain(CExeCode **list, uint8_t *machine, CHeapCtrl *heap)
 {

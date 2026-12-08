@@ -91,7 +91,7 @@ static CMemUsed *MAllocSmall(size_t size, CHeapCtrl *hc)
 }
 
 static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool align_end,
-                           const uintptr_t *frame=nullptr)
+                           const uintptr_t *frame=nullptr,bool dedicated_page=false)
 {
   if (!hc || hc->hc_signature != HEAP_CTRL_SIGNATURE_VAL ||
       size > SIZE_MAX - sizeof(CMemUsed) - sizeof(CMemBlk) - MEM_PAG_SIZE - 7)
@@ -101,14 +101,15 @@ static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool align_end,
   CMemUsed *used;
   {
     CMemLock lock(hc->locked_flags);
-    if (size >= MEM_HEAP_HASH_SIZE) {
+    if (dedicated_page || size >= MEM_HEAP_HASH_SIZE) {
       const auto pags = (size + sizeof(CMemBlk) + MEM_PAG_SIZE - 1) >>
                         MEM_PAG_BITS;
       auto *blk = MemPagTaskAlloc(pags, hc, align_end);
       if (!blk)
         return nullptr;
       used = reinterpret_cast<CMemUsed *>(blk + 1);
-      size = (uint64_t{blk->pags} << MEM_PAG_BITS) - sizeof(CMemBlk);
+      if (!dedicated_page)
+        size = (uint64_t{blk->pags} << MEM_PAG_BITS) - sizeof(CMemBlk);
     } else if (!(used = MAllocSmall(size, hc))) {
       return nullptr;
     }
@@ -128,6 +129,14 @@ static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool align_end,
 uint8_t *MAlloc(size_t size, CHeapCtrl *hc)
 {
   return MAllocSize(size, hc, false);
+}
+
+// A matched internal allocation and free with an ordinary small-block size.
+uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc)
+{
+  if (size > MEM_HEAP_HASH_SIZE-sizeof(CMemUsed)-8)
+    return nullptr;
+  return MAllocSize(size,hc,false,nullptr,true);
 }
 
 uint8_t *MAllocStack(size_t size, CHeapCtrl *hc)
@@ -203,7 +212,7 @@ size_t MSize2(const void *ptr)
   return used ? used->size : 0;
 }
 
-static void FreeWithFrame(void *ptr,const uintptr_t *frame)
+static void FreeWithFrame(void *ptr,const uintptr_t *frame,bool dedicated_page=false)
 {
   if (__builtin_expect(HeapLogActive(),false)) {
     auto *used=MemUsed(ptr);
@@ -219,7 +228,7 @@ static void FreeWithFrame(void *ptr,const uintptr_t *frame)
   CMemLock lock(hc->locked_flags);
   size_t size = used->size;
   hc->used_u8s -= size;
-  if (size < MEM_HEAP_HASH_SIZE) {
+  if (!dedicated_page && size < MEM_HEAP_HASH_SIZE) {
     auto *unused = reinterpret_cast<CMemUnused *>(used);
     auto &slot = hc->heap_hash[size / sizeof(void *)];
     unused->next = slot;
@@ -234,6 +243,11 @@ static void FreeWithFrame(void *ptr,const uintptr_t *frame)
 void Free(void *ptr)
 {
   FreeWithFrame(ptr,nullptr);
+}
+
+void FreeDedicatedPage(void *ptr)
+{
+  FreeWithFrame(ptr,nullptr,true);
 }
 
 extern "C" uint8_t *MAllocCpp(size_t size, void *mem_task)
