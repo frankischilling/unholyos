@@ -128,6 +128,8 @@ static void VerifyAOTImportCalls(CCharacterGraphicsTest &test)
   test.enter_setup(R"(CatPrint(callsrc,"import I64i PeerB(I64i x);\n");)");
   test.enter_setup(R"(CatPrint(callsrc,"I64i Probe(){I64i x=7;");)");
   test.enter_setup(R"(CatPrint(callsrc,"return PeerA(PeerB(x))+PeerA(x+1);}\n");)");
+  // The reference reads the next token before emitting the function body.
+  test.enter_setup(R"(CatPrint(callsrc,";\n");)");
   test.enter_setup(R"(CatPrint(callsrc,"%cexe {Option(0x25,ON);}\n",35);)");
   test.enter_setup(R"(CatPrint(callsrc,"I64i Wide(){return PeerA(7);}\n");)");
   test.enter_setup(R"(FileWrite("CALL.HC",callsrc,StrLen(callsrc));)");
