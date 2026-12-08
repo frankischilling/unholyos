@@ -1,9 +1,6 @@
-_extern SYS_VAR_INIT_FLAG U8 local_aot_init_flag;
-_extern SYS_VAR_INIT_VAL U8 local_aot_init_val;
-
 I64 LocalInitAOTProbe()
 {
-  U8 noreg old_flag=local_aot_init_flag,noreg old_val=local_aot_init_val;
+  U8 noreg old_flag=sys_var_init_flag,noreg old_val=sys_var_init_val;
   U8 *src="B:/LocalInitSeed.HC",*bin="B:/LocalInitSeed.BIN.Z",*entry;
   // Cmp starts with the primitive types in the TempleOS assembler table.
   U8 *source="I64i LocalInitSeed() { U8 noreg buf[7];"
@@ -20,11 +17,11 @@ I64 LocalInitAOTProbe()
     BlkDevAdd(ram,,FALSE,TRUE);
   }
   if (FileWrite(src,source,StrLen(source))) {
-    local_aot_init_flag=TRUE;
-    local_aot_init_val=0xC3;
+    sys_var_init_flag=TRUE;
+    sys_var_init_val=0xC3;
     errs=Cmp(src,,bin);
-    local_aot_init_flag=old_flag;
-    local_aot_init_val=old_val;
+    sys_var_init_flag=old_flag;
+    sys_var_init_val=old_val;
   }
   if (errs || !(module=Load(bin,LDF_JUST_LOAD|LDF_SILENT)) ||
       module->patch_table_offset<=sizeof(CBinFile))
