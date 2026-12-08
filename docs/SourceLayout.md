@@ -4863,9 +4863,9 @@ in JIT and AOT.
 
 `PrsExp.HC::PrsExpression2` can place an implicit `sizeof` multiplier on
 the left of addition or subtraction. `OptLib.HC::OptFixSizeOf` fills it
-from the right operand's pointed-to class. The inferred pointer class
-controls dereferences. In chained arithmetic, the parser can still size
-an expression such as `(n+p)-p` as if the left side were an integer.
+from the right operand's pointed-to class. The parser has already chosen
+the dereference width from the left class. Chained arithmetic such as
+`(n+p)-p` can likewise treat the left side as an integer.
 
 `OptPass789A.HC` uses a relative call for a reachable direct target
 and RBX for a distant target or a JIT extern slot. UnholyOS resolves

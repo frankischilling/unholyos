@@ -899,10 +899,9 @@ private:
     auto *cls = coc.code[left].cls;
     auto *right_cls = coc.code[right].cls;
     const bool add_sub = op.code == IC_ADD || op.code == IC_SUB;
-    if (add_sub && cls && cls->ptr_stars_cnt && IsInt(type2) &&
-        !coc.code[left].ptr_from_right) {
+    if (add_sub && cls && cls->ptr_stars_cnt && IsInt(type2)) {
       auto step = (cls - 1)->size;
-      if (right_cls && right_cls->ptr_stars_cnt && !coc.code[right].ptr_from_right) {
+      if (right_cls && right_cls->ptr_stars_cnt) {
         if (op.code == IC_SUB && step > 1) {
           auto bytes =
               Add({0, left, right, IC_SUB, RT_I64, false, false, true});
@@ -915,18 +914,23 @@ private:
       return Add(
           {0, left, right, op.code, RT_I64, false, false, true, NO_IC, cls});
     }
-    if (add_sub && right_cls && right_cls->ptr_stars_cnt && IsInt(type1)) {
-      auto step = (right_cls - 1)->size;
+    auto *right_ptr = coc.code[right].ptr_from_right;
+    if (!right_ptr && right_cls && right_cls->ptr_stars_cnt)
+      right_ptr = right_cls;
+    if (add_sub && right_ptr && IsInt(type1)) {
+      auto step = (right_ptr - 1)->size;
       if (step != 1) {
         left = Add({0, left, Int(step), IC_MUL, RT_I64, false, false, true});
         if (left == NO_IC)
           return NO_IC;
       }
+      if (!cls)
+        cls = FindType(type1 == RT_U64 ? "U64" : "I64", cc.htc.hash_table_lst);
       CIntermediateCode node{0, left, right, op.code, RT_I64, false, false,
-                             true, NO_IC, right_cls};
-      // OptFixSizeOf infers this pointer after the parser has sized later
-      // arithmetic. Dereferences use the inferred class.
-      node.ptr_from_right = true;
+                             true, NO_IC, cls};
+      // OptFixSizeOf supplies the pointer class for later implicit scaling.
+      // The parser has already used the left class for dereference width.
+      node.ptr_from_right = right_ptr;
       return Add(node);
     }
     if (comparison || op.code == IC_AND_AND || op.code == IC_OR_OR ||
