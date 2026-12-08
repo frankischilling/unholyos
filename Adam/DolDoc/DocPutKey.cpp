@@ -417,12 +417,9 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     doc->dollar_buf_ptr = 0;
     return;
   }
-  if (ch < ' ' && ch != '\n' && ch != '\t')
-    return;
-  if (EdCharIns(*doc, ch, sc))
-    return;
-  const char text[]{static_cast<char>(ch), 0};
-  DocPutS(*doc, text, StrLen(text));
+  if (ch=='\n' || (!ctrl && uint64_t(ch)<=UINT8_MAX &&
+                   (char_bmp_printable[ch/32] & (1U<<(ch%32)))))
+    EdCharIns(*doc,ch,sc);
 }
 
 extern "C" bool KDDocPutKeyCpp(int64_t ch, int64_t sc)

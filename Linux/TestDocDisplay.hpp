@@ -3,6 +3,11 @@
 static void VerifyDocDisplay(CCharacterGraphicsTest &test)
 {
   test.cmd("WinMax;AutoComplete(0);");
+  test.cmd(R"(PutChars(0x447F431F4241);"\nRaw keys %d\n",6*7;)");
+  const auto keys=test.visible(test.wait_text("Raw keys 42"));
+  std::ofstream(test.dir/"raw-keys.txt")<<keys;
+  Check(keys.find("AB CD")!=std::string::npos,
+        "DolDoc did not keep shift-space and ignore 0x7F in PutChars");
   test.enter_setup(R"(Cd("T:/Demo/DolDoc");)");
   test.wait_text("T:/Demo/DolDoc>");
   test.enter_setup("DocClear(,1);");

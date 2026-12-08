@@ -5353,6 +5353,12 @@ flag bits. Either variant clears an active script mode before it can
 enter another one. Key descriptions use the mode of the supplied
 document.
 
+`DocPutKey.cpp` uses the printable-character bitmap from
+`Kernel/StrA.HC` to select ordinary keys for `EdCharIns`, following
+`Adam/DolDoc/DocPutKey.HC`. `make test-doc-display` sends shift-space
+and `0x7F` through `PutChars`. The former takes one column and the
+latter takes none.
+
 Ctrl+Y calls `DocChar.cpp::EdLineDel`, following
 `Adam/DolDoc/DocChar.HC`. It walks the current displayed row by its
 layout coordinate and preserves entries marked by the line filter.
