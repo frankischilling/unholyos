@@ -86,6 +86,7 @@ Demo/Graphics/PoleZeros.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eo
 Demo/Graphics/Shadow.HC -text
 Demo/Graphics/SpritePlot.HC -text
 Demo/Graphics/SpritePlot3D.HC -text
+Demo/Graphics/Collision.HC -text
 Demo/Graphics/Speedline.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Pick.HC -text
 Demo/Graphics/Pick3D.HC -text
