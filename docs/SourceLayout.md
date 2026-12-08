@@ -4444,6 +4444,11 @@ When an x87 expression reads an F64 lvalue from memory, `BackC.cpp` emits
 a fixed offset from a local pointer can go straight into the arithmetic
 instruction. This follows the memory operands in `Compiler/BackFA.HC::ICFOp`
 and keeps the left result on the x87 stack while reading the right operand.
+For a right-hand chain of x87 operations and simple loads, the alternate
+form in `ICFOp` keeps the right result in ST0 and takes the left value
+directly from memory. The emitter uses the reverse forms for subtraction
+and division. A right operand with a call, assignment, or runtime integer
+conversion keeps the existing evaluation order and temporary storage.
 
 `Compiler/BackFB.cpp::ICFOpEqu` follows `Compiler/BackFB.HC::ICFOpEqu`
 for `F64` compound arithmetic. It keeps the right expression on the x87

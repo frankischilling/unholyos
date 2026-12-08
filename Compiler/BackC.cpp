@@ -123,7 +123,7 @@ static bool FloatOp(const CIntermediateCode &node)
   }
 }
 
-static bool FltMemRhs(const CIntermediateCode *code,const CIntermediateCode &node)
+static bool FltMemOperand(const CIntermediateCode *code,const CIntermediateCode &node)
 {
   if (node.code!=IC_DEREF || node.type!=RT_F64 || node.local_reg ||
       !node.address.valid || node.address.index!=NO_IC)
@@ -143,6 +143,20 @@ static bool FltConst(const CIntermediateCode &node,uint64_t &bits)
   else
     return false;
   return true;
+}
+
+static bool FltMemoryChain(const CIntermediateCode *code,uint32_t index,unsigned &budget)
+{
+  if (index==NO_IC || !budget)
+    return false;
+  --budget;
+  const auto &node=code[ICF64Value(code,index)];
+  uint64_t bits;
+  if (FltConst(node,bits) || FltMemOperand(code,node))
+    return true;
+  if (!FloatOp(node) || !FltMemoryChain(code,node.left,budget))
+    return false;
+  return node.right==NO_IC || FltMemoryChain(code,node.right,budget);
 }
 
 // BackFA.HC links adjacent x87 operations. A store to an F64 variable or
@@ -193,10 +207,20 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
     return true;
   }
   const auto &left=code[ICF64Value(code,node.left)],&right=code[ICF64Value(code,node.right)];
-  if (FltMemRhs(code,right)) {
+  if (FltMemOperand(code,right)) {
     if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
     return EmitAddress(out,code,right,CMemOp::FltArith,depth+1,slots,
                        FltArithGroup(op,false));
+  }
+  unsigned chain_budget=32;
+  CDirectAddress left_address;
+  if (FloatOp(right) && left.type==RT_F64 &&
+      (FltMemOperand(code,left) || DirectAddress(code,left,left_address)) &&
+      FltMemoryChain(code,node.right,chain_budget)) {
+    // ICFOp can keep the right expression in ST0 and take the left from memory.
+    if (!EmitFloat(out,code,node.right,depth+1,slots)) return false;
+    return EmitAddress(out,code,left,CMemOp::FltArith,depth+1,slots,
+                       FltArithGroup(op,true));
   }
   uint64_t left_bits,right_bits;
   const bool left_const=FltConst(left,left_bits);
