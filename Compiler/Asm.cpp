@@ -326,19 +326,6 @@ private:
     return Eat(cc.token);
   }
 
-  static unsigned Precedence(int64_t token)
-  {
-    switch (token) {
-    case '|': return 1;
-    case '^': return 2;
-    case '&': return 3;
-    case '+': case '-': return 4;
-    case '*': case '/': case '%': return 5;
-    case TK_SHL: case TK_SHR: return 6;
-    default: return 0;
-    }
-  }
-
   static bool Add(CAsmNum &n, CAsmSymbol *sym, bool positive)
   {
     if (!sym)
@@ -354,24 +341,10 @@ private:
     return true;
   }
 
-  bool ApplyFloat(CAsmNum &n, const CAsmNum &rhs, int64_t op)
+  bool ApplyFloat(CAsmNum &n, const CAsmNum &rhs, CICode op)
   {
     if (!Constant(n) || !Constant(rhs) || n.c_address || rhs.c_address)
       return false;
-    CICode code;
-    switch (op) {
-    case '+': code = IC_ADD; break;
-    case '-': code = IC_SUB; break;
-    case '*': code = IC_MUL; break;
-    case '/': code = IC_DIV; break;
-    case '%': code = IC_MOD; break;
-    case '&': code = IC_AND; break;
-    case '|': code = IC_OR; break;
-    case '^': code = IC_XOR; break;
-    case TK_SHL: code = IC_SHL; break;
-    case TK_SHR: code = IC_SHR; break;
-    default: return false;
-    }
     CCodeCtrl coc;
     const auto left = coc.Add({n.addend, NO_IC, NO_IC,
         n.type == RT_F64 ? IC_IMM_F64 : IC_IMM_I64, n.type,
@@ -379,7 +352,7 @@ private:
     const auto right = coc.Add({rhs.addend, NO_IC, NO_IC,
         rhs.type == RT_F64 ? IC_IMM_F64 : IC_IMM_I64, rhs.type,
         false, false, false});
-    const auto root = coc.Add({0, left, right, code, RT_F64, false, false, false});
+    const auto root = coc.Add({0, left, right, op, RT_F64, false, false, false});
     auto *machine = root != NO_IC ? COCCompile(coc, root, RT_F64) : nullptr;
     if (!machine)
       return false;
@@ -389,35 +362,24 @@ private:
     return okay;
   }
 
-  bool Apply(CAsmNum &n, const CAsmNum &rhs, int64_t op)
+  bool Apply(CAsmNum &n, const CAsmNum &rhs, CICode op)
   {
     if (n.type == RT_F64 || rhs.type == RT_F64)
       return ApplyFloat(n, rhs, op);
-    if (rhs.type == RT_U64)
-      n.type = RT_U64;
-    auto v = rhs.addend;
+    const bool uns = IsUnsigned(n.type) || IsUnsigned(rhs.type);
+    n.type = uns ? RT_U64 : RT_I64;
     n.c_address ^= rhs.c_address;
-    if (op == '+' || op == '-') {
-      n.addend += op == '+' ? v : -v;
-      return Add(n, rhs.plus, op == '+') && Add(n, rhs.minus, op == '-');
-    }
-    if (n.plus || n.minus || rhs.plus || rhs.minus)
+    if (op == IC_ADD || op == IC_SUB) {
+      const bool add = op == IC_ADD;
+      if (!Add(n, rhs.plus, add) || !Add(n, rhs.minus, !add))
+        return false;
+    } else if (!Constant(n) || !Constant(rhs)) {
       return false;
-    switch (op) {
-    case '*': n.addend *= v; break;
-    case '/': if (!v) return false; n.addend /= v; break;
-    case '%': if (!v) return false; n.addend %= v; break;
-    case '&': n.addend &= v; break;
-    case '|': n.addend |= v; break;
-    case '^': n.addend ^= v; break;
-    case TK_SHL: n.addend <<= (v & 63); break;
-    case TK_SHR: n.addend = int64_t(n.addend) >> (v & 63); break;
-    default: return false;
     }
-    return true;
+    return OptIntBinary(op, n.addend, rhs.addend, uns, n.addend);
   }
 
-  bool Expression(CAsmNum &n, unsigned prec = 1, unsigned depth = 0)
+  bool Expression(CAsmNum &n, unsigned prec = PREC_ADD + 1, unsigned depth = 0)
   {
     if (depth == 64)
       return false;
@@ -425,7 +387,7 @@ private:
       auto op = cc.token;
       Lex(state);
       SkipNewLines();
-      if (!Expression(n, 7, depth + 1))
+      if (!Expression(n, PREC_EXP, depth + 1))
         return false;
       if (op == '~') {
         if (!Constant(n) || n.c_address || n.type == RT_F64)
@@ -464,7 +426,7 @@ private:
         return false;
     } else if (cc.token == '(') {
       Lex(state);
-      if (!Expression(n, 1, depth + 1) || !Eat(')'))
+      if (!Expression(n, PREC_ADD + 1, depth + 1) || !Eat(')'))
         return false;
     } else if (cc.token == '$') {
       if (!rip || rip->offset != size) {
@@ -522,12 +484,14 @@ private:
       }
     } else
       return false;
-    for (unsigned p; (p = Precedence(cc.token)) >= prec;) {
-      auto op = cc.token;
+    for (;;) {
+      const auto op = PrsBinaryOp(cc.token);
+      if (!op.precedence || op.precedence >= prec || op.code == IC_POWER)
+        break;
       Lex(state);
       SkipNewLines();
       CAsmNum rhs;
-      if (!Expression(rhs, p + 1, depth + 1) || !Apply(n, rhs, op))
+      if (!Expression(rhs, op.precedence, depth + 1) || !Apply(n, rhs, op.code))
         return false;
     }
     return !failed && cc.token != TK_ERROR;
@@ -625,7 +589,7 @@ private:
           return false;
       } else {
         CAsmNum disp;
-        if (!Expression(disp, 5) || !Apply(arg.num, disp, negate ? '-' : '+'))
+        if (!Expression(disp, PREC_ADD) || !Apply(arg.num, disp, negate ? IC_SUB : IC_ADD))
           return false;
       }
       if (cc.token == ']')

@@ -4474,6 +4474,20 @@ and `DUP` in the guest's JIT and AOT compilers.
 `make test-compiler-lectures` checks all four sums against the seeded stock
 TempleOS run.
 
+The DVD also carries Terry A. Davis's original
+`Demo/Lectures/MiniCompiler.HC` (blob `179afe8698125e273f30e23f76ecc9d90aea9567`)
+and `Demo/Lectures/AndNotMod.HC` (blob `59e2028401dd1c52a84f0da2b6549f95897860e7`).
+`make test-mini-compiler` enters two expressions and checks the answers
+and the disassembled arithmetic instructions before returning to the shell.
+`make test-compiler-lectures` checks that both remainder timing reports appear.
+
+The assembler shares the HolyC parser's precedence for shifts, arithmetic
+and bitwise operators, and uses the compiler's integer folding for signed
+division, remainder and right shifts. This follows
+`Compiler/Asm.HC::PrsAsmImm` and `PrsAsmDefine`, which evaluate expressions
+through the main compiler. `make test-uasm` checks immediate operands and
+data definitions through the guest's JIT and AOT compilers.
+
 `Compiler/OptPass3.cpp` recognizes fixed-offset accesses that stay within a
 single frame member, following the address accounting in
 `Compiler/OptPass3.HC`. A partial access keeps that member in memory while

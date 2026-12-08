@@ -401,6 +401,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--math-audio-demo" || mode == "--math-audio-demo-reference" ||
       mode == "--sun-moon" || mode == "--sun-moon-reference" ||
       mode == "--compiler-lectures" || mode == "--compiler-lectures-reference" ||
+      mode == "--mini-compiler" || mode == "--mini-compiler-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
@@ -532,8 +533,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--primes")
       VerifyHostModuleMedia(media,"Demo/MultiCore/Primes.HC","Primes.HC","Demo/MultiCore");
     if (mode == "--compiler-lectures")
-      for (auto name:{"NegDisp.HC","Optimization.HC","FixedPointAdvanced.HC"})
+      for (auto name:{"NegDisp.HC","Optimization.HC","FixedPointAdvanced.HC","AndNotMod.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Lectures")/name,name,"Demo/Lectures");
+    if (mode == "--mini-compiler")
+      VerifyHostModuleMedia(media,"Demo/Lectures/MiniCompiler.HC","MiniCompiler.HC","Demo/Lectures");
     if (mode == "--mp-radix") {
       VerifyHostModuleMedia(media,"Demo/MultiCore/MPRadix.HC","MPRadix.HC","Demo/MultiCore");
       VerifyHostModuleMedia(media,"Linux/Fixtures/QSort4Probe.HC","QSort4Probe.HC");
@@ -628,6 +631,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--compiler-lectures")) {
       VerifyCompilerLectures(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--mini-compiler")) {
+      VerifyMiniCompiler(test);
       vm.Quit();
       return 0;
     }

@@ -1,5 +1,48 @@
 #pragma once
 
+static void VerifyMiniCompiler(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(100s);
+  test.cmd("WinMax;AutoComplete(0);");
+  if (test.reference) {
+    test.upload(fs::absolute("Demo/Lectures/MiniCompiler.HC"),false,false);
+    test.cmd(R"(DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"Mini done %d\n",6*7;)");
+  } else
+    test.cmd(R"(DocClear(,1);ExeFile("::/Demo/Lectures/MiniCompiler.HC");"Mini done %d\n",6*7;)");
+  test.wait_text("operators +,-,* and /.");
+
+  test.cmd("7+8*3");
+  const auto first=test.visible(test.wait_text("Answer:31"));
+  std::ofstream(test.dir/"mini-precedence.txt")<<first;
+  const std::regex precedence(R"(480FAFC2 +IMUL2 +U64 RAX,U64 RDX[\s\S]*4803C2 +ADD +U64 RAX,U64 RDX)");
+  Check(std::regex_search(first,precedence),"MiniCompiler.HC omitted the multiply or add");
+  test.cmd("(48/6+2)*4-1");
+  const auto second=test.visible(test.wait_text("Answer:39"));
+  std::ofstream(test.dir/"mini-parentheses.txt")<<second;
+  const std::regex parentheses(R"(48F7FB +IDIV +U64 RBX[\s\S]*4803C2 +ADD +U64 RAX,U64 RDX[\s\S]*480FAFC2 +IMUL2 +U64 RAX,U64 RDX[\s\S]*482BC2 +SUB +U64 RAX,U64 RDX)");
+  Check(std::regex_search(second,parentheses),"MiniCompiler.HC omitted a parenthesized arithmetic operation");
+  test.key("ret");
+  test.wait_text("Mini done 42");
+  std::cout<<"MiniCompiler.HC disassembled and evaluated two expressions\n";
+}
+
+static void VerifyAndNotMod(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(100s);
+  if (test.reference) {
+    test.upload(fs::absolute("Demo/Lectures/AndNotMod.HC"),false,false);
+    test.cmd(R"(DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"Mod done %d\n",6*7;)");
+  } else
+    test.cmd(R"(DocClear(,1);ExeFile("::/Demo/Lectures/AndNotMod.HC");"Mod done %d\n",6*7;)");
+  const auto terminal=test.visible(test.wait([](const auto &cells) {
+    return CCharacterGraphicsTest::visible(cells).find("Mod done 42")!=std::string::npos;
+  },"AndNotMod.HC did not return",1000));
+  std::ofstream(test.dir/"and-not-mod.txt")<<terminal;
+  for (const char *name:{"Remainder Version #1 Cycles","Remainder Version #2 Cycles"})
+    Check(terminal.find(name)!=std::string::npos,"AndNotMod.HC omitted a timing report");
+  std::cout<<"AndNotMod.HC reported both timings and returned\n";
+}
+
 static void VerifyFixedPointAdvanced(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
@@ -102,5 +145,6 @@ static void VerifyCompilerLectures(CCharacterGraphicsTest &test)
   Check(disp32,"OffsetDemo1 did not encode +128 as a 32-bit LEA displacement");
   std::cout<<"NegDisp.HC showed both LEA displacement widths and returned\n";
 
+  VerifyAndNotMod(test);
   VerifyFixedPointAdvanced(test);
 }
