@@ -7,6 +7,152 @@ static void ChangeDVD(CMonitor &vm,const fs::path &media)
              fs::absolute(media).string()+R"(","format":"raw"}})");
 }
 
+static Bytes SupplementaryDVD()
+{
+  constexpr uint32_t volume_sectors=32, physical_sectors=48;
+  constexpr uint32_t primary_root=21, supplementary_root=22, file_sector=23;
+  Bytes disc(physical_sectors*DVD_BLK_SIZE);
+  auto number=[&](size_t pos,uint32_t value,unsigned width) {
+    WriteLE(disc,pos,value,width);
+    for (unsigned i=0;i<width;++i)
+      disc[pos+width+i]=value>>((width-1-i)*8);
+  };
+  auto descriptor=[&](unsigned sector,uint8_t type) {
+    const size_t pos=sector*DVD_BLK_SIZE;
+    disc[pos]=type;
+    std::copy_n("CD001",5,disc.begin()+pos+1);
+    disc[pos+6]=1;
+    return pos;
+  };
+  auto record=[&](size_t pos,uint32_t sector,uint32_t size,bool dir,
+                  std::span<const uint8_t> name) {
+    disc[pos]=33+name.size()+!(name.size()&1);
+    number(pos+2,sector,4);
+    number(pos+10,size,4);
+    disc[pos+18]=126;
+    disc[pos+19]=12;
+    disc[pos+20]=8;
+    disc[pos+25]=dir ? 2 : 0;
+    number(pos+28,1,2);
+    disc[pos+32]=name.size();
+    std::copy(name.begin(),name.end(),disc.begin()+pos+33);
+  };
+  constexpr uint8_t current[]{0},parent[]{1};
+  for (auto type:{ISOT_PRI_VOL_DESC,ISOT_SUPPLEMENTARY_DESC}) {
+    const bool supplementary=type==ISOT_SUPPLEMENTARY_DESC;
+    const auto pos=descriptor(supplementary ? 17 : 16,type);
+    const auto root=supplementary ? supplementary_root : primary_root;
+    const auto directory=root*DVD_BLK_SIZE;
+    number(pos+80,volume_sectors,4);
+    number(pos+120,1,2);
+    number(pos+124,1,2);
+    number(pos+128,DVD_BLK_SIZE,2);
+    if (supplementary)
+      std::copy_n("%/E",3,disc.begin()+pos+88);
+    record(pos+152,root,DVD_BLK_SIZE,true,current);
+    disc[pos+881]=1;
+    record(directory,root,DVD_BLK_SIZE,true,current);
+    record(directory+34,root,DVD_BLK_SIZE,true,parent);
+    constexpr uint8_t primary_name[]{'R','E','A','D','.', 'T','X','T',';','1'};
+    constexpr uint8_t joliet_name[]{0,'R',0,'E',0,'A',0,'D',0,'.',0,'T',0,'X',0,'T'};
+    record(directory+68,file_sector,5,false,supplementary ?
+           std::span<const uint8_t>(joliet_name) : std::span<const uint8_t>(primary_name));
+  }
+  descriptor(18,ISOT_TERMINATOR);
+  std::copy_n("HELLO",5,disc.begin()+file_sector*DVD_BLK_SIZE);
+  return disc;
+}
+
+static void WriteDVDImage(const fs::path &image,const Bytes &disc)
+{
+  std::ofstream out(image,std::ios::binary);
+  out.write(reinterpret_cast<const char *>(disc.data()),disc.size());
+  out.close();
+  Check(bool(out),"Could not save the supplementary descriptor fixture");
+}
+
+static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
+                               const fs::path &dir,bool reference)
+{
+  try {
+    fs::create_directories(dir);
+    const auto disc=SupplementaryDVD();
+    const auto image=dir/"supplementary.iso";
+    WriteDVDImage(image,disc);
+
+    CMonitor vm(qemu,boot_media,dir,"pc","512",false,{},false,reference);
+    vm.Connect();
+    const auto boot=reference ? "" : vm.Boot(dir/"serial.log");
+    auto test=OriginalKernelTerminal(vm,dir,boot,reference);
+    if (reference)
+      test.WaitDesktop("T:/Home>");
+    else {
+      const auto symbols=ReadBootSymbols(vm);
+      test.base=ReadPhysical<1>(vm,symbols.exports.at("gr")+offsetof(CGrGlbls,text_base))[0];
+      test.wait_text("T:/Home>");
+    }
+    vm.ResetDeadline(120s);
+    test.cmd("WinMax;AutoComplete(0);");
+    test.enter_setup("CDrv *jd=Let2Drv('T');");
+    test.enter_setup("U8 *jb=CAlloc(65536);");
+    test.enter_setup("CBlkDev *jr=Let2BlkDev('B',0);");
+    test.cmd("if (!jr) jr=BlkDevNextFreeSlot('B',BDT_RAM);");
+    test.cmd("if (!Let2Drv('B',0)) jr->max_blk=511;");
+    test.cmd("if (!Let2Drv('B',0)) BlkDevAdd(jr,,0,1);");
+    ChangeDVD(vm,image);
+    test.enter_setup("DskChg('T');");
+    test.cmd(R"("JOL1 %d %d %d\n",jd->fs_type,jd->spc,jd->size;)");
+    test.wait_text("JOL1 3 4 128");
+    test.cmd(R"("JOL2 %d %d %d\n",jd->root_clus,jd->data_area,jd->drv_offset;)");
+    test.wait_text("JOL2 22 0 0");
+    test.enter_setup("BlkRead(jd,jb,0,jd->size);");
+    test.cmd(R"("JOLBUF %X %X %X\n",jb,jd->size,Fs;)");
+    const auto [address,blocks,task]=test.addresses("JOLBUF ",{1,1,1});
+    Check(task && blocks==128 && test.in_memory(address,blocks*BLK_SIZE),
+          "Invalid supplementary volume buffer");
+    const auto bytes=CaptureCompilerMemory(vm,dir/"raw-volume.bin",address,blocks*BLK_SIZE);
+    Check(std::equal(bytes.begin(),bytes.end(),disc.begin()),
+          "Raw ISO9660 sectors differ from the fixture");
+    test.enter_setup(R"(DVDImageRead('T',"B:/JOLIET");)");
+    test.enter_setup("I64 jlen;");
+    test.enter_setup(R"(U8 *jc=FileRead("B:/JOLIET.ISO",&jlen);)");
+    test.cmd(R"("JOLCOPY %X %X %X\n",jc,jlen,Fs;)");
+    const auto [copy,copy_size,copy_task]=test.addresses("JOLCOPY ",{1,1,1});
+    Check(copy_task && copy_size==bytes.size() && test.in_memory(copy,copy_size),
+          "The image copy did not end at the supplementary volume boundary");
+    Check(CaptureCompilerMemory(vm,dir/"guest-copy.iso",copy,copy_size)==bytes,
+          "DVDImageRead did not reproduce the declared ISO9660 volume");
+    test.snapshot("supplementary");
+
+    if (!reference) {
+      auto invalid=disc;
+      constexpr size_t pos=17*DVD_BLK_SIZE+offsetof(CISOPriDesc,root_dir_record)+
+                           offsetof(CISODirEntry,loc);
+      WriteLE(invalid,pos,32,4);
+      WriteLE(invalid,pos+4,32ULL<<24,4);
+      const auto bad_image=dir/"invalid-root.iso";
+      WriteDVDImage(bad_image,invalid);
+      ChangeDVD(vm,bad_image);
+      test.cmd("Bool jbad=FALSE;");
+      test.cmd(R"(try{DskChg('T');}catch{jbad=Fs->except_ch=='Drv';Fs->catch_except=TRUE;})");
+      test.cmd(R"("JOLBAD %d %d %d\n",jbad,jd->root_clus,jd->size;)");
+      test.wait_text("JOLBAD 1 0 0");
+    }
+    ChangeDVD(vm,boot_media);
+    test.enter_setup("DskChg('T');");
+    test.cmd(R"("JOLSEA %d %d\n",jd->fs_type,Cd("/Home");)");
+    test.wait_text("JOLSEA 1 1");
+    test.snapshot("redsea-restored");
+    vm.Quit();
+    std::cout<<(reference ? "TempleOS" : "UnholyOS")
+             <<" read and copied 128 ISO9660 blocks and restored RedSea\n";
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr<<error.what()<<"\nEvidence "<<dir<<'\n';
+    return 1;
+  }
+}
+
 static void VerifyDVDDescriptorRemount(const char *qemu,const fs::path &media,
                                       const fs::path &invalid,const fs::path &dir)
 {

@@ -688,7 +688,7 @@ static bool DrvRefresh(CDrv &dv,bool invalidate,bool probe)
         bool okay=(!probe || (ATAProbe(bd)==BDT_ATAPI &&
                               ATAPIStartStop(bd,true))) &&
                   ATAPIReadCapacity(bd) && ISOInit(dv) &&
-                  DrvFATCacheInit(dv);
+                  (dv.fs_type==FSt_ISO9660 || DrvFATCacheInit(dv));
         dv.fs_type|=disabled;
         if (!okay) {
           bd.flags&=~BDF_INITIALIZED;
