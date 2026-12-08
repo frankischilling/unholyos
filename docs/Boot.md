@@ -86,6 +86,10 @@ connection. Reference tests can run together when their capture
 directories differ. Earlier test records below list the TCP port
 used for those runs.
 
+The test runner uses `-rtc clock=rt` for both guests. QEMU sets the RTC
+at startup and advances it with a monotonic clock, so host wall-clock
+corrections cannot reverse TimeClock punch times during a run.
+
 The six standard boot configurations and
 three startup memory sizes run as separate Make targets so a long boot
 can overlap other tests. To rerun the 512 MiB startup and guest-built ISO
