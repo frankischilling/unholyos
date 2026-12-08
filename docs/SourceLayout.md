@@ -5021,6 +5021,14 @@ directory into the input filter before including the script. A call
 from inside the filter executes there, so nested scripts and input text
 reach the same terminal.
 
+The DVD carries Terry A. Davis's original `Demo/InFile` scripts and
+document from the pinned TempleOS tree. `make test-infile-demos` runs
+the directory, popup, mouse, profiler, and editor examples in the
+shell. The editor test changes two numbers in a RAM disk copy and
+checks the saved opcode list, including the last two edits that wrap
+to the beginning of the document. The popup test checks the three
+numbered terminal results on the path that calls `TaskWait`.
+
 `Adam/InFile.cpp` follows the key, character, print, view, and mouse
 procedures in `Adam/InFile.HC`. It sends accepted keys back through
 `Msg` and uses the existing DolDoc menu for the wrong-key prompt.
