@@ -25,6 +25,7 @@
 #include "TestDolDocConversion.hpp"
 #include "TestDolDocDemos.hpp"
 #include "TestStatementDiagnostics.hpp"
+#include "TestGlobalInitializers.hpp"
 #include "TestFontEditor.hpp"
 #include "TestPickingDemos.hpp"
 #include "TestLightTable.hpp"
@@ -422,6 +423,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--doldoc-conversion" || mode == "--doldoc-conversion-reference" ||
       mode == "--doldoc-demos" || mode == "--doldoc-demos-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
+      mode == "--global-initializers" || mode == "--global-initializers-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
@@ -730,6 +732,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--statement-diagnostics")) {
       VerifyStatementDiagnostics(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--global-initializers")) {
+      VerifyGlobalInitializers(test);
       vm.Quit();
       return 0;
     }

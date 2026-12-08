@@ -372,6 +372,17 @@ the module payload for export. `Compiler/PrsStmt.cpp` emits those
 names with or without a `public` qualifier. AOT globals on the data
 heap keep their allocation and reference records.
 
+`PrsStmt.cpp::PrsGlobal` publishes the symbol before the initializer is
+parsed and evaluated, following `PrsStmt.HC::PrsGlblVarLst`. JIT globals
+use the code heap by default. `OPTf_GLBLS_ON_DATA_HEAP` places their data
+on the data heap. If a JIT initializer or statement terminator fails,
+the task can still look up the declaration and read any fields that were
+written before the error. An AOT compile uses a separate symbol table
+and publishes a module only on success. `test-global-initializers`
+checks self-reference, both JIT heaps, an extern alias, the partial
+initializer, and the retained zero-sized global from `Demo/GlblVars.HC`.
+It also loads an AOT self-reference and checks the failed AOT output.
+
 `Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
 `_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current
 task's dictionary for a HolyC function or a system export. The numbered

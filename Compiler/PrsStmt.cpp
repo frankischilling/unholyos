@@ -450,8 +450,10 @@ private:
       if (is_static) {
         member->flags |= MLF_STATIC;
         member->reg = REG_NONE;
-        if (!PrsVarInit(state, *cls, member->dim, member->static_data,
-                        CurrentTask()->code_heap))
+        member->static_data = PrsVarAlloc(state, *cls, member->dim,
+                                          CurrentTask()->code_heap);
+        if (!member->static_data ||
+            !PrsVarInit(state, *cls, member->dim, member->static_data))
           return false;
         member->size = cls->size * member->dim.total_cnt;
         continue;
@@ -1148,7 +1150,8 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
 {
   auto &cc=state.cc;
   auto &type = *parsed.cls;
-  auto *heap = CurrentTask()->data_heap;
+  auto *task = CurrentTask();
+  auto *heap = aot ? task->data_heap : task->code_heap;
   auto *var =
       reinterpret_cast<CHashGlblVar *>(CAlloc(sizeof(CHashGlblVar), heap));
   if (!var || !ClassComplete(type)) {
@@ -1166,19 +1169,22 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
     HashDel(&var->sym.hash);
     return false;
   }
-  const bool on_data_heap = decl.mode < 0 &&
+  const bool definition = decl.mode < 0;
+  const bool on_data_heap = definition &&
                             (cc.opts & (1ULL << OPTf_GLBLS_ON_DATA_HEAP));
   const bool aot_heap = aot && on_data_heap;
-  const bool okay = decl.mode >= 0
-      ? PrsGlobalDecl(state, *var, decl, aot)
-      : aot_heap || PrsVarInit(state, type, var->dim, var->data_addr, heap, var);
   var->size = type.size * var->dim.total_cnt;
-  if (!okay || (aot_heap && !PrsAOTHeapGlbl(state, *aot, *var))) {
-    HashDel(&var->sym.hash);
-    return false;
+  bool okay;
+  if (!definition)
+    okay = PrsGlobalDecl(state, *var, decl, aot);
+  else if (aot_heap)
+    okay = PrsAOTHeapGlbl(state, *aot, *var);
+  else {
+    var->data_addr = PrsVarAlloc(state, type, var->dim,
+                                on_data_heap ? task->data_heap : heap);
+    okay = var->data_addr != nullptr;
   }
-  if (cc.token != ',' && cc.token != ';') {
-    state.parse_error = "Missing ';' at";
+  if (!okay) {
     HashDel(&var->sym.hash);
     return false;
   }
@@ -1186,13 +1192,18 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
     var->flags |= GVF_DATA_HEAP;
   if (var->dim.next)
     var->flags |= GVF_ARRAY;
-  if (const auto *alias = state.glbl_alias;
-      alias && !aot && decl.mode < 0 &&
+  const auto *alias = state.glbl_alias;
+  const bool bootstrap_alias = alias && !aot && definition &&
       !StrCmpCpp(reinterpret_cast<const uint8_t *>(name),
-                 reinterpret_cast<const uint8_t *>(alias->name))) {
+                 reinterpret_cast<const uint8_t *>(alias->name));
+  if (bootstrap_alias) {
     if (!alias->data || var->flags || var->size != alias->size ||
         !(var->sym.import_name = StrNew(name, heap))) {
       state.parse_error = "Invalid bootstrap global alias ";
+      HashDel(&var->sym.hash);
+      return false;
+    }
+    if (!PrsVarInit(state, type, var->dim, var->data_addr, var)) {
       HashDel(&var->sym.hash);
       return false;
     }
@@ -1210,22 +1221,30 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
       return false;
     }
   }
+  // Initializers can name the new global. The hash owns it from this point.
   HashAdd(&var->sym.hash, table);
-  if (decl.mode >= 0)
-    return true;
-  if (aot)
-    return aot_heap || AOTStore(*aot, var, name, var->data_addr, var->size);
-  for (uint64_t i = 2;; ++i) {
-    auto *entry = HashSingleTableFind(name, table, HTT_GLBL_VAR, i);
-    if (!entry || !(entry->type & HTF_UNRESOLVED))
-      break;
-    auto *prior = reinterpret_cast<CHashGlblVar *>(entry);
-    prior->data_addr = var->data_addr;
-    prior->flags |= GVF_ALIAS;
-    entry->type &= ~HTF_UNRESOLVED;
+  if (!aot && !(var->flags & GVF_EXTERN))
+    SysSymImportsResolveCpp(name, 0);
+  if (definition && !aot_heap && !bootstrap_alias &&
+      !PrsVarInit(state, type, var->dim, var->data_addr, var))
+    return false;
+  if (definition && !aot) {
+    for (uint64_t i = 2;; ++i) {
+      auto *entry = HashSingleTableFind(name, table, HTT_GLBL_VAR, i);
+      if (!entry || !(entry->type & HTF_UNRESOLVED))
+        break;
+      auto *prior = reinterpret_cast<CHashGlblVar *>(entry);
+      prior->data_addr = var->data_addr;
+      prior->flags |= GVF_ALIAS;
+      entry->type &= ~HTF_UNRESOLVED;
+    }
   }
-  SysSymImportsResolveCpp(name, 0);
-  return true;
+  if (cc.token != ',' && cc.token != ';') {
+    state.parse_error = "Missing ';' at";
+    return false;
+  }
+  return !definition || !aot || aot_heap ||
+         AOTStore(*aot, var, name, var->data_addr, var->size);
 }
 
 bool PrsStreamBlk(CCmpState &state)

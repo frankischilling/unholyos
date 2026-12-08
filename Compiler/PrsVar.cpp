@@ -328,11 +328,9 @@ static bool PrsScalarInitExpr(CCmpState &state, CHashClass &cls, uint8_t *dst,
                               const uint8_t *base, const void *symbol,
                               CAOT *aot, bool at_cmp)
 {
-  auto &cc=state.cc;
   CCodeCtrl coc;
   auto value_ic = PrsVarExpression(state, coc);
-  if (value_ic == NO_IC || coc.code[value_ic].type == RT_AGGREGATE ||
-      (cc.token != ',' && cc.token != '}' && cc.token != ';'))
+  if (value_ic == NO_IC || coc.code[value_ic].type == RT_AGGREGATE)
     return false;
   auto type = ClassRawType(cls);
   if (aot && !at_cmp && (coc.code[value_ic].runtime || coc.has_misc_data)) {
@@ -506,24 +504,30 @@ static bool PrsVarInit2(CCmpState &state, CHashClass &decl, const CArrayDim *axi
   return true;
 }
 
-bool PrsVarInit(CCmpState &state, CHashClass &cls, CArrayDim &dim, uint8_t *&data,
-                CHeapCtrl *heap, const void *symbol)
+uint8_t *PrsVarAlloc(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
+                     CHeapCtrl *heap)
 {
   auto &cc=state.cc;
   auto size = cls.size * dim.total_cnt;
   uint64_t init_size = 0;
   if (cc.token == '=' && !PrsInitSize(cls, dim.total_cnt, init_size, 0))
-    return false;
+    return nullptr;
   // The initializer follows the forwarded type even when its width differs.
   const auto alloc_size = init_size > uint64_t(size) ? init_size : size;
-  data = MAlloc(alloc_size, heap);
+  auto *data = MAlloc(alloc_size, heap);
   if (!data)
-    return false;
+    return nullptr;
   if (cc.flags & CCF_AOT_COMPILE)
     MemSet(data, 0, alloc_size);
   else if (sys_var_init_flag)
     MemSet(data, sys_var_init_val, size);
-  if (cc.token != '=')
+  return data;
+}
+
+bool PrsVarInit(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
+                uint8_t *data, const void *symbol)
+{
+  if (state.cc.token != '=')
     return true;
   Lex(state);
   auto *dst = data;
