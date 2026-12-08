@@ -86,6 +86,7 @@ static bool OptBoundedFrameAccess(const CHashFun &fun,
   for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
     if (!(m->flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) && m->size>=int64_t(width) &&
         origin==m->offset && offset>=origin &&
+        (offset!=origin || width<uint64_t(m->size)) &&
         uint64_t(offset)-uint64_t(origin)<=m->size-width &&
         (m->offset<0 ? m->offset>=fun.cls.size && m->size<=-m->offset :
          m->offset>=16 && !(m->offset%8) && m->size==8 &&
@@ -130,7 +131,7 @@ static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
       int64_t derived;
       if (!exact_reg && OptFrameAddress(code,count,i,derived))
         continue; // Check the users of the derived address.
-      if (!bounded_access || offset==origin || !OptBoundedFrameAccess(fun,node,offset,origin))
+      if (!bounded_access || !OptBoundedFrameAccess(fun,node,offset,origin))
         return true;
       *bounded_access=true;
     }
