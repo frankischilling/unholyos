@@ -496,7 +496,7 @@ constexpr CTextProbe register_allocation_probes[]{
      "Narrow registers ", "Narrow registers FF\n", {}, true},
     {"register-allocation-native", "/RegisterAllocationNativeProbe.HC", "",
      "Register allocation native ", "Register allocation native ",
-     "Register allocation native 1FF\n", {}, true}};
+     "Register allocation native 3FF\n", {}, true}};
 constexpr CTextProbe register_allocation_aot_probes[]{
     {"register-allocation-aot", "/RegisterAllocationAOTProbe.HC", "",
      "Register AOT compile ", "Register AOT load ",

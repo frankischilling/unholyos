@@ -33,6 +33,11 @@ I64 RegNativeLowByte(I64 reg key,I64 reg packed)
   return key+packed;
 }
 
+I64 RegNativeRandCaller(I64 reg R12 value)
+{
+  return value+RandU16;
+}
+
 // Native frame slots are allocated downward, one I64 per declaration.
 // Escaping the noreg member exposes the adjacent register candidate too.
 I64 RegNativeCrossSlot()
@@ -138,6 +143,10 @@ U0 RegisterAllocationNativeProbe()
       !RegNativePromoted(fn,MemberFind("packed",fn)) &&
       RegNativeLowByte(3,0x1122334455667788)==0x1122334455667745)
     res|=256;
+  fn=HashFind("RegNativeRandCaller",Fs->hash_table,HTT_FUN);
+  if (fn && RegNativePromoted(fn,MemberFind("value",fn)) &&
+      !(fn->clobbered_reg_mask&0xFCC0) && 17<=RegNativeRandCaller(17)<=65552)
+    res|=512;
   "Register allocation native %X\n",res;
 }
 
