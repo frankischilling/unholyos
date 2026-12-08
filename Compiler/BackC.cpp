@@ -1826,8 +1826,7 @@ static bool SizeFunction(CCodeOut &out,CCodeCtrl &coc,uint32_t root,
     }
     if (tracing)
       COCTraceCode(stage,spans,out.TraceCount(),image.Data());
-    // Each round preserves earlier selections. OptPass789A excludes
-    // blocks containing alignment-sensitive assembly.
+    // Each round preserves earlier selections and assembly offsets.
     if (pass==32)
       break;
     const bool changed=OptPass789A(coc.code,coc.Count());
