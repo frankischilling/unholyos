@@ -929,6 +929,7 @@ bool OptPass789A(CIntermediateCode *code,uint32_t count);
 extern "C" CHashClass *OptClassFwd(CHashClass *type);
 bool DirectAddress(const CIntermediateCode *code,const CIntermediateCode &node,
                     CDirectAddress &direct);
+const void *RipSymbol(const CIntermediateCode *code,uint32_t index,bool aot);
 CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,
                     uint8_t index=16,uint8_t shift=0,int32_t disp=0,
                     uint8_t group=0,uint8_t update_reg=0);

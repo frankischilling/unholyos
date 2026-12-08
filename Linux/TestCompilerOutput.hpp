@@ -267,7 +267,8 @@ constexpr char integer_branch_output[]=
     "CB 1 2 1\nCB 1 2 3\nCB C B 5\nCB 81 1040 800\n"
     "CB 0 1080 81\nCB 1881 81 1881\nCB 1881 81 800\n"
     "CB mask 80 80 1 1040 53 1 80\n"
-    "CB memory FFFFFFFF80000000 8 1357 1358 40\nCB DONE\n";
+    "CB memory FFFFFFFF80000000 8 1357 1358 40\n"
+    "CB rip 1357 0 1357 0 7 7 1 0\nCB DONE\n";
 constexpr char unit_inc_dec_output[]=
     "Unit inc-dec 41080 881800 5A\nUnit inc-dec 881800 7F807F 37F807F\n"
     "Unit inc-dec 50507 801 7F\nUnit prefix 1F DONE\n";

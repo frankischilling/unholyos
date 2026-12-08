@@ -4658,6 +4658,16 @@ operand uses its declared width, including literal truncation for
 byte and word operands. Register operands use the register width.
 The flags remain available to `GetRFlags` and `Carry`.
 
+`OptPass4.HC::OptIC4` folds fixed global addresses into RIP-relative
+operands. `BackB.cpp` uses those operands for comparisons, byte tests
+and single-bit branches. The rightmost comparison in a chain can read
+the memory operand directly. A comparison that carries the right
+operand forward still loads it once. For CMP, TEST and BT with an
+immediate, the displacement includes the immediate's width so it
+points to the same bytes after JIT emission or AOT relocation.
+Imports without a fixed local address and heap-relative globals keep
+their address evaluation path.
+
 The DVD includes Terry A. Davis's original `Demo/Carry.HC`.
 `make test-carry-demo` captures the whole output to a DolDoc document
 and checks the two-word counter, the two-word shift and every bit in

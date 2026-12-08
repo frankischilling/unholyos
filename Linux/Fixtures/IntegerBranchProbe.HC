@@ -153,6 +153,58 @@ I64 BranchReturnFlags()
   return GetRFlags&0x8C1;
 }
 
+I64 branch_rip_word=42000,branch_rip_array[2]={-8,42};
+U16 branch_rip_half=1200;
+U8 branch_rip_byte=0x80;
+U32 branch_rip_bits=1<<17;
+
+I64 BranchRipRight(I64 noreg x)
+{
+  asm {MOV RCX,0x1357};
+  if (x<branch_rip_word) {
+    asm {MOV RAX,RCX};
+    return GetRAX;
+  }
+  return 0;
+}
+
+I64 BranchRipLeft(I64 reg RSI x)
+{
+  SetRAX(0x1357);
+  if (branch_rip_word>x) return GetRAX;
+  return 0;
+}
+
+I64 BranchRipImmediate()
+{
+  I64 noreg bits=0;
+  SetRAX(0x1357);
+  if (branch_rip_word==42000 && GetRAX==0x1357) bits|=1;
+  SetRAX(0x1357);
+  if (1200==branch_rip_half && GetRAX==0x1357) bits|=2;
+  SetRAX(0x1357);
+  if (branch_rip_byte==0x80 && GetRAX==0x1357) bits|=4;
+  return bits;
+}
+
+I64 BranchRipTest()
+{
+  I64 noreg bits=0;
+  SetRAX(0x1357);
+  if (branch_rip_byte && GetRAX==0x1357) bits|=1;
+  SetRAX(0x1357);
+  if (branch_rip_byte&0x80 && GetRAX==0x1357) bits|=2;
+  SetRAX(0x1357);
+  if (branch_rip_bits&(1<<17) && GetRAX==0x1357) bits|=4;
+  return bits;
+}
+
+I64 BranchRipChain(I64 noreg x)
+{
+  if (-3<x<branch_rip_array[1]) return 1;
+  return 0;
+}
+
 U0 IntegerBranchProbe()
 {
   "CB %X %X %X\n",BranchSigned(-1,1),BranchUnsigned(-1,1),BranchEqual(-1,-1);
@@ -167,6 +219,9 @@ U0 IntegerBranchProbe()
       BranchMaskQWord(0x8000000000000000),BranchMaskWideTest(0x80000000);
   "CB memory %X %X %X %X %X\n",BranchMixedMemory(0,-2147483648),
       BranchMixedMemory(7,7),BranchByteMemory(0x80),BranchByteMemory(0),BranchReturnFlags;
+  "CB rip %X %X %X %X %X %X %X %X\n",BranchRipRight(1),BranchRipRight(42000),
+      BranchRipLeft(1),BranchRipLeft(42000),BranchRipImmediate,BranchRipTest,
+      BranchRipChain(41),BranchRipChain(42);
   "CB DONE\n";
 }
 
