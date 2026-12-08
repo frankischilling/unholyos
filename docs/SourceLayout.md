@@ -390,9 +390,11 @@ storage and fill the rounded extent when `sys_var_init_flag` is set.
 `Cmp` stages static initializers on the data heap and emits zero-filled
 padding. It lays out the statics before the function's instructions.
 An empty static takes the current module offset and consumes no bytes.
-`PrsVarLst` reserves the slot before `PrsStaticInit` emits data or code for
-the initializer. `PrsLocal` currently appends the slot after emitting
-those initializer blocks.
+`PrsVarLst` and `PrsLocal` reserve the slot before emitting literal data
+or runtime code for the initializer. `AOTFill` copies the initialized
+bytes into the reserved slot and binds absolute pointer patches to it.
+The initializer blocks still use `AOTStore` padding. The reference
+appends their literal and instruction bytes without that padding.
 
 `Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
 `_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current

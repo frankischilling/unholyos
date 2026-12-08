@@ -20,33 +20,39 @@ struct CAOTImportExport
   uint8_t type;
 };
 
-bool AOTStore(CAOT &aot, const void *symbol, const char *name,
-              const uint8_t *body, size_t size, bool main, size_t align)
+void AOTFill(CAOT &aot, CAOTBinBlk &block, const uint8_t *body)
+{
+  MemCpy(&block + 1, body, block.size);
+  // Literal pointers can record a patch before their data bytes are final.
+  for (auto *ie = aot.first_ie; aot.pending_abs_sites && ie; ie = ie->next)
+    if (ie->type == IET_ABS_ADDR && ie->symbol && ie->symbol == body) {
+      ie->rip += block.rip;
+      ie->symbol = nullptr;
+      --aot.pending_abs_sites;
+    }
+}
+
+CAOTBinBlk *AOTStore(CAOT &aot, const void *symbol, const char *name,
+                     const uint8_t *body, size_t size, bool main, size_t align)
 {
   // Keep even empty declarations at distinct payload addresses.
   size_t step = ((size ? size : 1) + align - 1) & ~(align - 1);
   if (size > INT32_MAX || step > INT32_MAX - aot.size)
-    return false;
+    return nullptr;
   auto *block = reinterpret_cast<CAOTBinBlk *>(
       MAlloc(sizeof(CAOTBinBlk) + size, CurrentTask()->data_heap));
   if (!block)
-    return false;
+    return nullptr;
   *block = {nullptr, symbol, name, aot.size, size, main};
-  MemCpy(block + 1, body, size);
-  // An initializer records its absolute patch before the data block is placed.
-  for (auto *ie = aot.first_ie; aot.pending_abs_sites && ie; ie = ie->next)
-    if (ie->type == IET_ABS_ADDR && ie->symbol && ie->symbol == body) {
-      ie->rip += block->rip;
-      ie->symbol = nullptr;
-      --aot.pending_abs_sites;
-    }
+  if (body)
+    AOTFill(aot, *block, body);
   if (aot.last)
     aot.last->next = block;
   else
     aot.first = block;
   aot.last = block;
   aot.size += step;
-  return !aot.asm_unresolved || AOTAsmBind(aot, *block);
+  return !aot.asm_unresolved || AOTAsmBind(aot, *block) ? block : nullptr;
 }
 
 bool AOTLabel(CAOT &aot, const void *symbol, const char *name, size_t rip)

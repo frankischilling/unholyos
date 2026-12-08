@@ -453,17 +453,24 @@ private:
         auto *aot = cc.flags & CCF_AOT_COMPILE ? cc.aot : nullptr;
         auto *heap = aot ? CurrentTask()->data_heap : CurrentTask()->code_heap;
         member->static_data = PrsVarAlloc(state, *cls, member->dim, heap, 8);
-        if (!member->static_data ||
-            !PrsVarInit(state, *cls, member->dim, member->static_data))
+        auto *data = member->static_data;
+        if (!data)
           return false;
         member->size = cls->size * member->dim.total_cnt;
+        CAOTBinBlk *slot = nullptr;
         if (aot) {
-          auto *data = member->static_data;
-          // Empty statics share the current module offset with the next item.
-          if (!(member->size ? AOTStore(*aot, data, nullptr, data, member->size)
-                             : AOTLabel(*aot, data, nullptr, aot->size)))
+          // Reserve the slot before parsing the code or literals that initialize it.
+          if (member->size) {
+            slot = AOTStore(*aot, data, nullptr, nullptr, member->size);
+            if (!slot)
+              return false;
+          } else if (!AOTLabel(*aot, data, nullptr, aot->size))
             return false;
         }
+        if (!PrsVarInit(state, *cls, member->dim, data))
+          return false;
+        if (slot)
+          AOTFill(*aot, *slot, data);
         continue;
       }
       member->size = cls->size * member->dim.total_cnt;

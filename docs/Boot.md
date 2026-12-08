@@ -6834,7 +6834,8 @@ and checks that the configured fill byte reaches the end of its eight-byte
 allocation. It then compiles and loads a module with `Cmp` and `Load`.
 The module checks the initialized bytes, zero padding, the shared
 address of an empty static and the next declaration, and storage placement
-before the function entry.
+before the function entry. The string pointer test checks the relocation
+and the placement of the string after its static pointer slot.
 
 ```sh
 make -j8 BUILD=build/gcc test-static-initializers
@@ -6845,8 +6846,9 @@ build/gcc/Linux/TestBoot --static-initializers-reference qemu-system-x86_64 \
 
 The harness boots `build/gcc/unholyos.iso`, `build/clang/unholyos.iso`, or
 the TempleOS DVD with QEMU 8.2.2, `-machine pc -cpu qemu64 -smp 1 -m 512
--rtc clock=rt -boot d`, and QMP on standard input and output. The three
-expected result lines end in `34 165 165`, `8 0 1`, and `34 0 56`.
+-rtc clock=rt -boot d`, and QMP on standard input and output. The
+expected result lines end in `34 165 165`, `8 0 1`, `34 0 56`, and
+`8 parity`.
 
 ## Subsystem map
 

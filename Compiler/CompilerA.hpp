@@ -848,9 +848,10 @@ void AOTAsmRefsDel(CAOT &aot);
 void AsmLineLst(CCmpCtrl &cc, CAsmListing &listing, size_t rip);
 void AsmListCode(CAsmListing &listing, uint64_t value, unsigned width);
 bool MapFileWrite(const CHashTable &table, const char *name, uint8_t drv_let);
-bool AOTStore(CAOT &aot, const void *symbol, const char *name,
-              const uint8_t *body, size_t size, bool main = false,
-              size_t align = 8);
+void AOTFill(CAOT &aot, CAOTBinBlk &block, const uint8_t *body);
+CAOTBinBlk *AOTStore(CAOT &aot, const void *symbol, const char *name,
+                     const uint8_t *body, size_t size, bool main = false,
+                     size_t align = 8);
 const CAOTBinBlk *AOTBinBlkFind(const CAOT &aot, const void *symbol);
 bool AOTLabel(CAOT &aot, const void *symbol, const char *name, size_t rip);
 bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
