@@ -17,14 +17,14 @@ build and runtime evidence.
 | `Adam` outside DolDoc | 108 | 94 | 14 |
 | `Adam/DolDoc` | 28 | 27 | 1 |
 | `Apps` | 73 | 36 | 37 |
-| `Demo` | 224 | 91 | 133 |
+| `Demo` | 224 | 92 | 132 |
 | `Doc` | 97 | 96 | 1 |
 | `Misc` | 18 | 15 | 3 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **474** | **212** |
+| **Total** | **686** | **475** | **211** |
 
-The missing paths include 181 HolyC source or declaration files and 31 other files. Each is listed below.
+The missing paths include 180 HolyC source or declaration files and 31 other files. Each is listed below.
 
 ## DolDoc
 
@@ -418,7 +418,6 @@ Demo/MsgLoop.HC
 Demo/MultiCore/LoadTest.HC
 Demo/MultiCore/MPAdd.HC
 Demo/MultiCore/MPPrint.HC
-Demo/MultiCore/MPRadix.HC
 Demo/MultiCore/Palindrome.HC
 Demo/NullCase.HC
 Demo/ParenWarn.HC
