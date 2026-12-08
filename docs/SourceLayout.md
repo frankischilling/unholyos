@@ -3740,9 +3740,13 @@ the reference's two `U8 *` fixed arguments, variadic caller cleanup, and
 
 ## Music playback
 
-`Adam/ASnd.cpp` follows the note conversion, timing, notation parsing,
-and playback routines in `Adam/ASnd.HC`. `Adam/ASnd.hpp` retains the
-packed `CMusicGlbls` layout, including its seven-entry note map.
+`Adam/Snd/SndMusic.cpp` contains the clock, notation parser, and playback
+routines at the path of the split `Adam/Snd/SndMusic.HC`. For `Play` ties,
+native startup follows `Adam/ASnd.HC`, which stock startup loads through
+`Adam/MakeAdam.HC`. That version keeps the speaker sounding through the
+staccato gap of a tied note. Its note converters also follow `Adam/ASnd.HC`.
+`Adam/ASnd.hpp` retains the packed `CMusicGlbls` layout, including its
+seven-entry note map.
 Native Adam startup uses the translated sound entries and resets music
 after loading the graphics sources. The compiler registers the HolyC
 signatures, defaults, and packed records, including one shared `music`
@@ -3761,7 +3765,7 @@ The native and guest-compiled beat routines disable interrupts while
 updating the clock fields. `Beat` and `MusicSettingsRst` wait on
 `SEMA_TMBEAT` only when more than one CPU is online, then clear the bit
 and restore the saved interrupt flags.
-The x87 code in `Adam/ASnd.asm` preserves the reference's binary64 stores
+The x87 code in `Adam/Snd/SndMusic.asm` preserves the reference's binary64 stores
 for the accumulated beat, tempo numerator, note duration, and two note
 intervals. It keeps the final deadline and fractional correction
 arithmetic at x87 precision through their result stores. The
@@ -3783,7 +3787,7 @@ task flags, while a drawable entry in the focused window can select
 a score. `Adam/WinMgr.cpp` follows `WinMgrSleep` in `Adam/WinMgr.HC`
 and reconciles the `Song` task after the screen refresh.
 
-`CurSongTask` in `Adam/ASnd.cpp` loops through `Play` and uses the
+`CurSongTask` in `Adam/Snd/SndMusic.cpp` loops through `Play` and uses the
 reference speaker exit callback. A task-owned copy keeps the score
 valid across sleeps while the renderer can replace or free the
 global copy. The task sleeps briefly when a score has no notes so
@@ -3932,14 +3936,15 @@ pinned `Misc/Bible.TXT` as `Misc/Bible.TXT.Z`.
 
 ## Speaker sound effects
 
-`Noise` and `Sweep` use the translated task creation routines from
-`Adam/ASnd.cpp`. Both start a child
+`Noise` and `Sweep` use the task creation routines in
+`Adam/Snd/SndEffects.cpp`, following the matching routines in `SndEffects.HC`
+and `ASnd.HC`. Both start a child
 task named `Noise`, keep their input in the packed 14-byte
 `CSoundEffectFrame`, and install the reference task-end callback
 after adding the frame. Playback makes the reference `Sleep(t)`
 call after clipping its interval against the seconds-based deadline.
-The sweep interpolates the note on the x87 stack, then truncates
-it to an integer.
+`SndEffects.asm` interpolates the sweep's note on the x87 stack, then
+truncates it to an integer.
 
 `CMusicGlbls.mute` keeps HolyC's one-byte `Bool` field. The
 C++ representation uses a byte so overlapping effects can increment
