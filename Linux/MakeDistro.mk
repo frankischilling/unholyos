@@ -75,14 +75,18 @@ include Linux/MakeOriginalStartup.mk
 
 HOME_DEFAULT_TOOLS_ISO := $(BUILD)/home-default-tools.iso
 HOME_DEFAULT_TOOLS_PROBE := Linux/Fixtures/HomeDefaultToolsProbe.HC
-$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO): $(AC_STANDBY)
-$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
+MP_RADIX_TEST_ISO := $(BUILD)/mp-radix-test.iso
+QSORT4_PROBE := Linux/Fixtures/QSort4Probe.HC
+$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): $(AC_STANDBY)
+$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
 
-$(ISO) $(HOME_DEFAULT_TOOLS_ISO): $(KERNEL) $(NATIVE_MAP_FILES)
-$(ISO) $(HOME_DEFAULT_TOOLS_ISO): private BOOT_KERNEL := $(KERNEL)
-$(ISO) $(HOME_DEFAULT_TOOLS_ISO): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
+$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): $(KERNEL) $(NATIVE_MAP_FILES)
+$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): private BOOT_KERNEL := $(KERNEL)
+$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
 $(HOME_DEFAULT_TOOLS_ISO): $(HOME_DEFAULT_TOOLS_PROBE)
 $(HOME_DEFAULT_TOOLS_ISO): private BOOT_FIXTURE_ARGS := --file $(HOME_DEFAULT_TOOLS_PROBE)
+$(MP_RADIX_TEST_ISO): $(QSORT4_PROBE)
+$(MP_RADIX_TEST_ISO): private BOOT_FIXTURE_ARGS := --file $(QSORT4_PROBE)
 
 # Diagnostic media keep the two startup terminals for the task and heap probes.
 WIN_MOUSE_PROBES := $(addprefix Linux/Fixtures/,DocMouseReleaseProbe.HC \
@@ -95,7 +99,7 @@ $(TEST_ISO): private BOOT_MAP_ARGS := $(TEST_NATIVE_MAP_ARGS)
 $(TEST_ISO): private BOOT_FIXTURE_ARGS := --file-at Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/ScreenProbe.HC \
 	--file-at Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/FileMgrProbe.HC --file Linux/Fixtures/DVDInstallerProbe.HC \
 	$(addprefix --file ,$(WIN_MOUSE_PROBES))
-$(ISO) $(TEST_ISO) $(HOME_DEFAULT_TOOLS_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk
+$(ISO) $(TEST_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk
 	$(ISO_TOOL) $(LOADER) $(BOOT_KERNEL) $@ $(DISTRO_ARGS) $(BOOT_MAP_ARGS) $(BOOT_FIXTURE_ARGS) --dir Tmp/ScrnShots
 
 .PHONY: test-home-default-tools

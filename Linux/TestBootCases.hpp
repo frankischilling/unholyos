@@ -534,8 +534,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--compiler-lectures")
       for (auto name:{"NegDisp.HC","Optimization.HC","FixedPointAdvanced.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Lectures")/name,name,"Demo/Lectures");
-    if (mode == "--mp-radix")
+    if (mode == "--mp-radix") {
       VerifyHostModuleMedia(media,"Demo/MultiCore/MPRadix.HC","MPRadix.HC","Demo/MultiCore");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/QSort4Probe.HC","QSort4Probe.HC");
+    }
     if (mode == "--scroll-bars")
       VerifyHostModuleMedia(media,"Demo/Graphics/ScrollBars.HC","ScrollBars.HC","Demo/Graphics");
     if (mode=="--raw-graphics-demos")
