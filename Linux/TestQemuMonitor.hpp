@@ -101,16 +101,18 @@ public:
         _exit(126);
       close(fd[1]);
       close(err);
+      // Keep the guest RTC running through host wall-clock corrections.
+      constexpr auto rtc = "clock=rt";
       if (iso.empty() && !disk.empty()) {
         execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
-               "-boot","c","-drive",ata.c_str(),"-display","none","-monitor",
+               "-rtc",rtc,"-boot","c","-drive",ata.c_str(),"-display","none","-monitor",
                "none","-serial",serial.c_str(),"-qmp","stdio",no_reboot,
                static_cast<char *>(nullptr));
         _exit(127);
       }
       if (debugcon && !disk.empty()) {
         execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
-               "-boot", "d", optical_option, optical_value, "-drive", ata.c_str(),
+               "-rtc", rtc, "-boot", "d", optical_option, optical_value, "-drive", ata.c_str(),
                "-display", "none", "-monitor", "none", "-serial", serial.c_str(),
                "-qmp", "stdio", "-debugcon", debug.c_str(), "-gdb",
                gdb_server.c_str(), no_reboot,
@@ -119,20 +121,20 @@ public:
       }
       if (debugcon)
         execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
-               "-boot", "d", optical_option, optical_value, "-display", "none",
+               "-rtc", rtc, "-boot", "d", optical_option, optical_value, "-display", "none",
                "-monitor", "none", "-serial", serial.c_str(), "-qmp",
                "stdio", "-debugcon", debug.c_str(), "-gdb",
                gdb_server.c_str(), no_reboot,
                static_cast<char *>(nullptr));
       if (!disk.empty()) {
         execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
-               "-boot","d",optical_option,optical_value,"-drive",ata.c_str(),
+               "-rtc",rtc,"-boot","d",optical_option,optical_value,"-drive",ata.c_str(),
                "-display","none","-monitor","none","-serial",serial.c_str(),
                "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
         _exit(127);
       }
       execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
-             "-boot", "d", secondary_slave ? "-drive" : optical_option,
+             "-rtc", rtc, "-boot", "d", secondary_slave ? "-drive" : optical_option,
              secondary_slave ? drive.c_str() : optical_value, "-display",
              "none", "-monitor", "none", "-serial", serial.c_str(), "-qmp",
              "stdio", no_reboot, static_cast<char *>(nullptr));
