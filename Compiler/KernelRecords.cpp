@@ -95,12 +95,17 @@ static bool CmpRuntimeData(CHashTable *table)
 
   auto *u8_ptr = FindType("U8", table) + 1;
   auto *u32=FindType("U32",table);
-  static constexpr struct { const char *name,*symbol; } pci_globals[]{
+  static constexpr struct { const char *name,*symbol; } u32_globals[]{
       {"c32_eax","C32_EAX"}, {"c32_ebx","C32_EBX"}, {"c32_ecx","C32_ECX"},
       {"c32_edi","C32_EDI"}, {"c32_edx","C32_EDX"}, {"c32_eflags","C32_EFLAGS"},
       {"c32_esi","C32_ESI"}, {"sys_PCIBIOS_service_dir","SYS_PCIBIOS_SERVICE_DIR"},
-      {"sys_pci_services","SYS_PCI_SERVICES"}};
-  for (const auto &entry:pci_globals) {
+      {"sys_pci_services","SYS_PCI_SERVICES"},
+      {"mem_boot_base","MEM_BOOT_BASE"},
+      {"sys_boot_blk","SYS_BOOT_BLK"},
+      {"sys_boot_patch_table_base","SYS_BOOT_PATCH_TABLE_BASE"},
+      {"sys_boot_src","SYS_BOOT_SRC"},
+      {"sys_run_level","SYS_RUN_LEVEL"}};
+  for (const auto &entry:u32_globals) {
     auto *addr=reinterpret_cast<void *>(CmpSysExport(entry.symbol));
     if (!addr || !CmpKernelGlobal(table,entry.name,u32,addr,0,nullptr,entry.symbol))
       return false;
@@ -113,6 +118,7 @@ static bool CmpRuntimeData(CHashTable *table)
                        decl.fun_ptr,"SYS_EXTERN_TABLE"))
     return false;
   decl.TakeFun();
+  auto *ctrl_alt=reinterpret_cast<void *>(CmpSysExport("SYS_CTRL_ALT_FLAGS"));
   return CmpKernelGlobal(table,"sys_pci_busses",FindType("U16",table),
                          reinterpret_cast<void *>(CmpSysExport("SYS_PCI_BUSES")),
                          0,nullptr,"SYS_PCI_BUSES") &&
@@ -123,17 +129,12 @@ static bool CmpRuntimeData(CHashTable *table)
                          reinterpret_cast<void *>(CmpSysExport("SYS_STAFF_MODE_FLAG")),
                          0,nullptr,"SYS_STAFF_MODE_FLAG") &&
          CmpKernelGlobal(table, "cnts", cls, &cnts) &&
+         ctrl_alt && CmpKernelGlobal(table,"sys_ctrl_alt_flags",i64,ctrl_alt,1,
+                                     nullptr,"SYS_CTRL_ALT_FLAGS") &&
          CmpKernelGlobal(table, "rev_bits_table", u8_ptr,
                          reinterpret_cast<void *>(CmpSysExport("rev_bits_table"))) &&
          CmpKernelGlobal(table, "set_bits_table", u8_ptr,
-                         reinterpret_cast<void *>(CmpSysExport("set_bits_table"))) &&
-         CmpKernelGlobal(table, "mem_boot_base", FindType("U32", table),
-                         reinterpret_cast<void *>(CmpSysExport("MEM_BOOT_BASE")),
-                         0, nullptr, "MEM_BOOT_BASE") &&
-         CmpKernelGlobal(table, "sys_boot_src", FindType("U32", table),
-                         reinterpret_cast<void *>(CmpSysExport("SYS_BOOT_SRC"))) &&
-         CmpKernelGlobal(table, "sys_run_level", FindType("U32", table),
-                         reinterpret_cast<void *>(CmpSysExport("sys_run_level")));
+                         reinterpret_cast<void *>(CmpSysExport("set_bits_table")));
 }
 
 CHashClass *CmpKernelClass(CHashTable *table, const char *name, size_t size,
@@ -1108,7 +1109,11 @@ static bool CmpDateData(CHashTable *table)
     }
   }
   auto *u16 = FindType("U16", table);
-  return CmpKernelGlobal(table, "local_time_offset", date, &local_time_offset) &&
+  auto *compile_time=reinterpret_cast<void *>(CmpSysExport("SYS_COMPILE_TIME"));
+  return compile_time &&
+         CmpKernelGlobal(table,"sys_compile_time",date,compile_time,0,nullptr,
+                         "SYS_COMPILE_TIME") &&
+         CmpKernelGlobal(table, "local_time_offset", date, &local_time_offset) &&
          CmpKernelGlobal(table, "mon_start_days1", u16, mon_start_days1, 12) &&
          CmpKernelGlobal(table, "mon_start_days2", u16, mon_start_days2, 12);
 }
