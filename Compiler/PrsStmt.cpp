@@ -309,10 +309,13 @@ private:
     return true;
   }
 
-  bool Consume(int64_t token)
+  bool Consume(int64_t token, const char *error = nullptr)
   {
-    if (cc.token != token)
+    if (cc.token != token) {
+      if (error)
+        state.parse_error = error;
       return false;
+    }
     return Lex(state) != TK_ERROR;
   }
 
@@ -370,8 +373,12 @@ private:
     coc.Append(IC_END_EXP, setup);
 
     ++try_cnt;
-    if (!Statement(depth + 1, NO_IC) || PrsKeyWord(cc) != KW_CATCH)
+    if (!Statement(depth + 1, NO_IC))
       return false;
+    if (PrsKeyWord(cc) != KW_CATCH) {
+      state.parse_error = "Missing 'catch' at";
+      return false;
+    }
     coc.Append(lb_untry);
     if (!PrsUntry(1))
       return false;
@@ -483,7 +490,8 @@ private:
   bool Condition(int64_t end, CICode branch, uint32_t target)
   {
     auto value = PrsExpression(state, coc);
-    if (value == NO_IC || !TypeSize(coc.code[value].type) || !Consume(end))
+    if (value == NO_IC || !TypeSize(coc.code[value].type) ||
+        !Consume(end, end == ';' ? "Missing ';' at" : "Missing ')' at "))
       return false;
     return OptBranch(coc, value, branch, target);
   }
@@ -491,7 +499,7 @@ private:
   bool PrsIf(unsigned depth, uint32_t brk)
   {
     auto otherwise = coc.LabelNew();
-    if (!Consume('(') || !Condition(')', IC_BR_ZERO, otherwise) ||
+    if (!Consume('(', "Expecting '(' at ") || !Condition(')', IC_BR_ZERO, otherwise) ||
         !Statement(depth + 1, brk))
       return false;
     if (PrsKeyWord(cc) != KW_ELSE) {
@@ -513,14 +521,18 @@ private:
     auto start = coc.LabelNew(), done = coc.LabelNew();
     if (keyword == KW_DO) {
       coc.Append(start);
-      if (!Statement(depth + 1, done) || PrsKeyWord(cc) != KW_WHILE)
+      if (!Statement(depth + 1, done))
         return false;
+      if (PrsKeyWord(cc) != KW_WHILE) {
+        state.parse_error = "Missing 'while' at";
+        return false;
+      }
       Lex(state);
-      if (!Consume('(') || !Condition(')', IC_BR_NOT_ZERO, start) ||
-          !Consume(';'))
+      if (!Consume('(', "Expecting '(' at ") ||
+          !Condition(')', IC_BR_NOT_ZERO, start) || !Consume(';', "Missing ';' at"))
         return false;
     } else {
-      if (!Consume('('))
+      if (!Consume('(', "Expecting '(' at "))
         return false;
       if (keyword == KW_FOR && !Statement(depth + 1, NO_IC))
         return false;
@@ -592,7 +604,7 @@ private:
       if (sw.has_default)
         return false;
       sw.has_default = true;
-      return Consume(':');
+      return Consume(':', "Expecting ':' at ");
     }
 
     int64_t lo, hi;
@@ -608,7 +620,7 @@ private:
       if (!SwitchValue(hi))
         return false;
     }
-    if (!Consume(':'))
+    if (!Consume(':', "Expecting ':' at "))
       return false;
     if (lo > hi) {
       auto t = lo;
@@ -631,7 +643,10 @@ private:
 
   bool PrsSubSwitch(CSwitchParse &sw, unsigned depth, const CSubSwitch *parent)
   {
-    if (depth >= 127 || Lex(state) != ':' || !Consume(':'))
+    if (depth >= 127)
+      return false;
+    Lex(state);
+    if (!Consume(':', "Expecting ':' at "))
       return false;
     CSubSwitch sub{parent, NO_IC, coc.LabelNew()};
     auto keyword = PrsKeyWord(cc);
@@ -673,10 +688,21 @@ private:
       auto keyword = PrsKeyWord(cc);
       if (keyword == KW_END || cc.token == '}') {
         if (keyword == KW_END) {
-          if (!sub || Lex(state) != ':' || !Consume(':'))
+          if (!sub) {
+            state.parse_error = "Missing '}' at ";
             return false;
-        } else if (sub || !Consume('}'))
-          return false;
+          }
+          Lex(state);
+          if (!Consume(':', "Expecting ':' at "))
+            return false;
+        } else {
+          if (sub) {
+            state.parse_error = "Missing 'end' at ";
+            return false;
+          }
+          if (!Consume('}'))
+            return false;
+        }
         coc.Append(brk);
         return !coc.failed;
       }
@@ -689,18 +715,24 @@ private:
       } else if (!Statement(depth + 1, brk))
         return false;
     }
+    if (!coc.failed && cc.token == TK_EOF)
+      state.parse_error = sub ? "Missing 'end' at " : "Missing '}' at ";
     return false;
   }
 
   bool PrsSwitch(unsigned depth)
   {
     auto open = Lex(state);
-    if (open != '(' && open != '[')
+    if (open != '(' && open != '[') {
+      state.parse_error = "Expecting '(' or '[' at ";
       return false;
+    }
     Lex(state);
     auto value = PrsExpression(state, coc);
     if (value == NO_IC || !TypeSize(coc.code[value].type) ||
-        !Consume(open == '(' ? ')' : ']') || !Consume('{'))
+        !Consume(open == '(' ? ')' : ']',
+                 open == '(' ? "Missing ')' at " : "Missing ']' at ") ||
+        !Consume('{', "Expecting '{' at "))
       return false;
     CSwitchParse sw;
     sw.dft = coc.LabelNew();
@@ -751,9 +783,7 @@ private:
         return false;
       coc.Append(IC_END_EXP, value);
     } while (cc.token == ',' && Consume(','));
-    if (end == ';' && cc.token != ';')
-      state.parse_error = "Missing ';' at";
-    return Consume(end);
+    return Consume(end, end == ';' ? "Missing ';' at" : "Missing ')' at ");
   }
 
   CCmpState &state;
@@ -1143,8 +1173,12 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
       ? PrsGlobalDecl(state, *var, decl, aot)
       : aot_heap || PrsVarInit(state, type, var->dim, var->data_addr, heap, var);
   var->size = type.size * var->dim.total_cnt;
-  if (!okay || (aot_heap && !PrsAOTHeapGlbl(state, *aot, *var)) ||
-      (cc.token != ',' && cc.token != ';')) {
+  if (!okay || (aot_heap && !PrsAOTHeapGlbl(state, *aot, *var))) {
+    HashDel(&var->sym.hash);
+    return false;
+  }
+  if (cc.token != ',' && cc.token != ';') {
+    state.parse_error = "Missing ';' at";
     HashDel(&var->sym.hash);
     return false;
   }

@@ -291,9 +291,19 @@ bool PrsArrayDims(CCmpState &state, CArrayDim &dim, size_t item_size)
     if (cc.token != ']' || rank != 1) {
       auto *machine = LexTypedExpression2Bin(state, RT_I64);
       uint64_t value;
-      bool okay = machine && cc.token == ']' && CmpCall(state, machine, value);
+      bool okay = machine && CmpCall(state, machine, value);
       Free(machine);
-      if (!okay || value > elem_limit / nonzero_product)
+      if (!okay)
+        return false;
+      if (static_cast<int64_t>(value) < 0) {
+        state.parse_error = "Invalid array size at ";
+        return false;
+      }
+      if (cc.token != ']') {
+        state.parse_error = "Missing ']' at ";
+        return false;
+      }
+      if (value > elem_limit / nonzero_product)
         return false;
       count = value;
     }
@@ -476,8 +486,10 @@ static bool PrsVarInit2(CCmpState &state, CHashClass &decl, const CArrayDim *axi
     dst += cls.size;
     return true;
   }
-  if (cc.token != '{')
+  if (cc.token != '{') {
+    state.parse_error = "Expecting '{' at ";
     return false;
+  }
   Lex(state);
   for (auto *member = cls.member_lst_and_root; member; member = member->next) {
     if (!PrsVarInit2(state, *member->member_class, member->dim.next, dst, base,
@@ -486,8 +498,10 @@ static bool PrsVarInit2(CCmpState &state, CHashClass &decl, const CArrayDim *axi
     if (cc.token == ',')
       Lex(state);
   }
-  if (cc.token != '}')
+  if (cc.token != '}') {
+    state.parse_error = "Missing '}' at ";
     return false;
+  }
   Lex(state);
   return true;
 }
