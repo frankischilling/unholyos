@@ -421,6 +421,11 @@ For an imported symbol in a `DU8`, `DU16`, `DU32`, or `DU64` field,
 the corresponding immediate relocation. `KLoad.HC::LoadOneImport`
 replaces the complete field when the symbol resolves, including any
 constant offset present in the original payload.
+The same rule applies to relative calls and jumps with a constant offset.
+An imported symbol can also appear on the right of a subtraction.
+`AsmResolve.HC::AsmResolve` writes the scalar result with the unresolved
+symbol set to zero. `LoadOneImport` then writes the symbol's displacement
+for a relative patch or its address for an immediate patch.
 
 HolyC function calls through an `import` declaration use
 `OptPass789A.HC::OptPass789A`'s relative 32-bit patch by default.
