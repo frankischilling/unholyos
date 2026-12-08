@@ -1,9 +1,5 @@
 #include "CompilerA.hpp"
 
-extern "C" {
-void RandI16HC(),RandU16HC(),RandI32HC(),RandU32HC(),RandI64HC(),RandU64HC();
-}
-
 // OptPass012 has already established the operand tree. Score each frame
 // member by direct dereferences, rejecting addresses that escape the lvalue.
 static bool OptFrameMember(const CHashFun &fun,const CMemberLst &m)
@@ -271,27 +267,15 @@ static bool OptLocalCallSymbol(const CHashFun &fun)
          !(sym.hash.type&(HTF_IMPORT|HTF_UNRESOLVED));
 }
 
-static bool OptNativeRandEntry(const uint8_t *entry)
-{
-  const auto address=reinterpret_cast<uintptr_t>(entry);
-  // These KUtils.asm adapters preserve the local registers. RandStep in
-  // KMathB.cpp only uses task state and the timestamp counter.
-  return address==reinterpret_cast<uintptr_t>(RandI16HC) ||
-         address==reinterpret_cast<uintptr_t>(RandU16HC) ||
-         address==reinterpret_cast<uintptr_t>(RandI32HC) ||
-         address==reinterpret_cast<uintptr_t>(RandU32HC) ||
-         address==reinterpret_cast<uintptr_t>(RandI64HC) ||
-         address==reinterpret_cast<uintptr_t>(RandU64HC);
-}
-
-static uint16_t OptCallFrameMask(const CIntermediateCode &node,bool aot)
+static uint16_t OptCallFrameMask(const CIntermediateCode &node,
+                                  COptPreservesFrame preserves_frame)
 {
   if (node.code==IC_CALL && node.data) {
     const auto &fun=*reinterpret_cast<const CHashFun *>(node.data);
     if (!(fun.cls.flags&CF_EXTERN) && fun.exe_addr) {
       // In a JIT direct call the emitter embeds this exact entry. An AOT
       // import or a writable JIT slot can bind a different callee.
-      if (!aot && OptNativeRandEntry(fun.exe_addr))
+      if (preserves_frame && preserves_frame(fun.exe_addr))
         return 0;
       if (fun.cls.sym.dbg_info && OptLocalCallSymbol(fun))
         return fun.clobbered_reg_mask&OPT_LOCAL_REGS;
@@ -301,7 +285,8 @@ static uint16_t OptCallFrameMask(const CIntermediateCode &node,bool aot)
 }
 
 void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
-              COptRegPlan &plan,bool no_reg_var,bool aot)
+              COptRegPlan &plan,bool no_reg_var,bool aot,
+              COptPreservesFrame preserves_frame)
 {
   plan.count=plan.shadow_bytes=0;
   fun.used_reg_mask&=~OPT_LOCAL_REGS;
@@ -331,7 +316,7 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
         if (local_self && self_call(code[i]))
           has_self_call=true;
         else {
-          code[i].call_frame_mask=OptCallFrameMask(code[i],aot);
+          code[i].call_frame_mask=OptCallFrameMask(code[i],aot?nullptr:preserves_frame);
           call_clobbers|=code[i].call_frame_mask;
         }
         if (OptContextTransfer(code[i]))
