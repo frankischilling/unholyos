@@ -250,6 +250,7 @@ static void PrintBootUsage(const char *program)
             << " --mp-radix[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --compiler-lectures[-reference] qemu image.iso capture-dir\n"
             << " --mini-compiler[-reference] qemu image.iso capture-dir\n"
+            << " --fixed-point-lecture[-reference] qemu image.iso capture-dir\n"
             << " --drive-reports[-reference] qemu image.iso capture-dir\n"
             << " --raw-graphics-demos[-reference] qemu image.iso capture-dir\n"
             << " --ring3-demo[-reference] qemu image.iso capture-dir\n"

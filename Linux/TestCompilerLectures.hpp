@@ -43,6 +43,54 @@ static void VerifyAndNotMod(CCharacterGraphicsTest &test)
   std::cout<<"AndNotMod.HC reported both timings and returned\n";
 }
 
+static void VerifyFixedPoint(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.cmd("WinMax;AutoComplete(0);");
+  if (test.reference) {
+    test.upload(fs::absolute("Demo/Lectures/FixedPoint.HC"),false,false);
+    test.cmd(R"(DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"FP end %d\n",6*7;)");
+  } else
+    test.cmd(R"(DocClear(,1);ExeFile("::/Demo/Lectures/FixedPoint.HC");"FP end %d\n",6*7;)");
+
+  const auto lecture=test.visible(test.wait([](const auto &cells) {
+    return CCharacterGraphicsTest::visible(cells).find("FP end 42")!=std::string::npos;
+  },"FixedPoint.HC did not return",4500));
+  std::ofstream(test.dir/"fixed-point.txt")<<lecture;
+  const std::regex sums(R"((Int|Float) Sum +:([0-9]+\.[0-9]+) Time: *([0-9]+\.[0-9]+)s)");
+  constexpr const char *names[]{"Int","Float"};
+  constexpr const char *expected[]{"2000000199.768690240","2000000225.656127040"};
+  size_t i=0;
+  for (auto m=std::sregex_iterator(lecture.begin(),lecture.end(),sums);
+       m!=std::sregex_iterator();++m,++i) {
+    std::cout<<(*m)[1]<<" sum "<<(*m)[2]<<" in "<<(*m)[3]<<" s\n";
+    Check(i<std::size(expected) && (*m)[1]==names[i] && (*m)[2]==expected[i],
+          "FixedPoint.HC produced a different sum");
+  }
+  Check(i==std::size(expected),"FixedPoint.HC omitted a sum");
+  const std::regex words(R"(i\.u32\[0\] +=9ABCDEF0[\s\S]*i\.u32\[1\] +=12345678)");
+  Check(std::regex_search(lecture,words),"FixedPoint.HC read a different 32-bit field");
+
+  test.cmd(R"("FP code %X %X %X\n",&Main,MSize(&Main),&DoIt2;)");
+  const auto [entry,size,next]=test.addresses("FP code ",{1,1,1});
+  Check(entry!=next && size<=4096 && test.in_memory(entry,size),
+        "Invalid FixedPoint.HC code bounds");
+  CaptureCompilerMemory(test.vm,test.dir/"fixed-point-main.bin",entry,size);
+
+  test.vm.ResetDeadline(90s);
+  if (test.reference) {
+    test.upload(fs::absolute("Demo/SubIntAccess.HC"),false,false);
+    test.cmd(R"(DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"SI end %d\n",6*7;)");
+  } else
+    test.cmd(R"(DocClear(,1);ExeFile("::/Demo/SubIntAccess.HC");"SI end %d\n",6*7;)");
+  const auto members=test.visible(test.wait_text("SI end 42"));
+  std::ofstream(test.dir/"sub-int-access.txt")<<members;
+  const std::regex fields(
+      R"(q\.i16\[2\] +=FFFFFFFFFFFFBA98[\s\S]*q\.u8\[5\] +=00000000000000BA[\s\S]*q\.i32\[1\]\.u8\[2\] +=00000000000000DC[\s\S]*q\.i32\[0\]\.i8\[1\] +=0000000000000032)");
+  Check(std::regex_search(members,fields),"SubIntAccess.HC read a different integer field");
+  std::cout<<"SubIntAccess.HC read signed and unsigned fields of the original value\n";
+}
+
 static void VerifyFixedPointAdvanced(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
