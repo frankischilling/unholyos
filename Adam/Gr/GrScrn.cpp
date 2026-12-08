@@ -262,9 +262,11 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
       while (dirty) {
         unsigned p = __builtin_ctz(dirty), mask = 1U << p;
         const auto word=GrLoadPixels(cache+pos+p*vga_plane_bytes);
-        for (unsigned q = p + 1; q < 4; q++)
-          if ((dirty & (1U << q)) && GrLoadPixels(cache+pos+q*vga_plane_bytes)==word)
-            mask |= 1U << q;
+        for (unsigned remaining=dirty&(dirty-1);remaining;remaining&=remaining-1) {
+          const unsigned q=__builtin_ctz(remaining);
+          if (GrLoadPixels(cache+pos+q*vga_plane_bytes)==word)
+            mask|=remaining&-remaining;
+        }
         dirty &= ~mask;
         // Each list uses its lowest plane's links. Zero marks the end.
         links[p][i] = heads[mask];
