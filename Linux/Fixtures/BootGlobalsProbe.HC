@@ -27,7 +27,7 @@ I64 BootPatchExport(CBinFile *header,U8 *name)
     if (ptr==end)
       return 0;
     ptr++;
-    // Export, absolute patch, and heap record types from CompilerA.HH.
+    // Export, absolute patch, and heap record types from KernelA.HH.
     if (16<=type<=19 && !StrCmp(str,name)) {
       if (!(type&1))
 	value+=mem_boot_base;

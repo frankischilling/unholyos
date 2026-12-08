@@ -1673,8 +1673,9 @@ and previous-state return from `Win.HC`. `GrUpdateTaskWin` in
 `Adam/Gr/GrScrn.cpp` calls the visible task's `draw_it` with a task-owned
 alias of `gr.dc2`, using the HolyC stack convention. When code and data
 share a task heap, the temporary context can make frequent writes to a
-page containing active HolyC instructions. The window manager reserves a
-separate backing page for that allocation and releases it after the call.
+page containing active HolyC instructions. The window manager reserves an
+aligned 4 KiB backing page for the alias and releases it after the call.
+This keeps writes to the alias away from pages QEMU marks as translated code.
 The alias retains the ordinary `DCAlias` size, owner, and bitmap. The
 backing page contributes to allocated heap bytes during the callback.
 The ordinary allocator supplies the alias if a separate page is unavailable.

@@ -491,7 +491,10 @@ private:
   uint64_t &flags, rflags;
 };
 
-CMemBlk *MemPagTaskAlloc(size_t pags, CHeapCtrl *hc, bool align_end = false);
+constexpr size_t MEM_PAG_4K_SIZE=0x1000;
+enum class CMemPagAlign : uint8_t { None, StackEnd, PageEnd };
+
+CMemBlk *MemPagTaskAlloc(size_t pags,CHeapCtrl *hc,CMemPagAlign align=CMemPagAlign::None);
 uint8_t *MAlloc(size_t size, CHeapCtrl *hc);
 uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc);
 void FreeDedicatedPage(void *ptr);

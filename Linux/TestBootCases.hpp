@@ -1036,10 +1036,11 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     CheckFontText(boot);
     auto registers = StopAtIdle(rebuilt);
     rebuilt.ResetDeadline(60s);
-    VerifyHandoff(rebuilt,boot,media,registers,true,VerifyNativeBootStorage(boot));
+    const auto pml2=VerifyNativeBootStorage(boot);
+    VerifyHandoff(rebuilt,boot,media,registers,true,pml2);
     VerifyBootDrive(rebuilt, boot, media, true, false);
     VerifyCompiler(rebuilt, reboot, boot, media, CBootPhase::Desktop,
-                   ReadBootSymbols(rebuilt));
+                   ReadBootSymbols(rebuilt),pml2);
     rebuilt.Command(R"({"execute":"cont"})");
     DriveUserTask(rebuilt, reboot, boot, true);
     rebuilt.Command(R"({"execute":"quit"})");
@@ -1121,7 +1122,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     const auto pml2=VerifyNativeBootStorage(output);
     uint64_t heap = VerifyHandoff(vm,output,media,registers,desktop,pml2);
     const auto symbols = ReadBootSymbols(vm);
-    const auto compiler = VerifyCompiler(vm, dir, output, media, phase, symbols);
+    const auto compiler = VerifyCompiler(vm, dir, output, media, phase, symbols,pml2);
     if (!startup)
       VerifyFixedArea(vm, media, dir, heap, registers, output, desktop, compiler,symbols);
     VerifyUncachedAlias(vm, output, pml2);

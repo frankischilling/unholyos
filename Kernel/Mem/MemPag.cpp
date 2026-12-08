@@ -1,6 +1,6 @@
 #include "../KernelB.hpp"
 
-constexpr uintptr_t PAGE_4K_MASK = 0xFFF;
+constexpr uintptr_t PAGE_4K_MASK=MEM_PAG_4K_SIZE-1;
 static_assert((PAGE_4K_MASK >> MEM_PAG_BITS) < MEM_FREE_PAG_HASH_SIZE);
 
 static uintptr_t MemPagEnd(const CMemBlk *blk)
@@ -74,15 +74,15 @@ static inline CMemBlk *MemPagTake(CBlkPool *bp,size_t pags,uintptr_t end_mask)
   return MemPagTakeFallback(bp,pags,end_mask,i);
 }
 
-static CMemBlk *MemPagAlloc(size_t pags, CBlkPool *bp, bool align_end)
+static CMemBlk *MemPagAlloc(size_t pags,CBlkPool *bp,CMemPagAlign align)
 {
   if (!pags || pags > UINT32_MAX - MEM_EXTRA_HASH2_PAGS)
     return nullptr;
   if (!bp)
     bp=SYS_CODE_BP;
   CMemLock lock(bp->locked_flags);
-  auto *blk = MemPagTake(bp, pags, align_end ? PAGE_4K_MASK : 0);
-  if (!blk && align_end)
+  auto *blk=MemPagTake(bp,pags,align==CMemPagAlign::None ? 0 : PAGE_4K_MASK);
+  if (!blk && align==CMemPagAlign::StackEnd)
     blk = MemPagTake(bp, pags, 0);
   if (blk)
     bp->used_u8s += uint64_t{blk->pags} << MEM_PAG_BITS;
@@ -91,7 +91,7 @@ static CMemBlk *MemPagAlloc(size_t pags, CBlkPool *bp, bool align_end)
 
 extern "C" CMemBlk *MemPagAllocCpp(int64_t pags,CBlkPool *bp)
 {
-  return MemPagAlloc(pags,bp,false);
+  return MemPagAlloc(pags,bp,CMemPagAlign::None);
 }
 
 extern "C" void MemPagFree(CMemBlk *blk,CBlkPool *bp)
@@ -110,9 +110,9 @@ extern "C" void MemPagFree(CMemBlk *blk,CBlkPool *bp)
   head=blk;
 }
 
-CMemBlk *MemPagTaskAlloc(size_t pags, CHeapCtrl *hc, bool align_end)
+CMemBlk *MemPagTaskAlloc(size_t pags,CHeapCtrl *hc,CMemPagAlign align)
 {
-  auto *blk = MemPagAlloc(pags, hc->bp, align_end);
+  auto *blk=MemPagAlloc(pags,hc->bp,align);
   if (!blk)
     return nullptr;
 

@@ -102,9 +102,11 @@ static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool align_end,
   {
     CMemLock lock(hc->locked_flags);
     if (dedicated_page || size >= MEM_HEAP_HASH_SIZE) {
-      const auto pags = (size + sizeof(CMemBlk) + MEM_PAG_SIZE - 1) >>
-                        MEM_PAG_BITS;
-      auto *blk = MemPagTaskAlloc(pags, hc, align_end);
+      const auto pags=dedicated_page ? MEM_PAG_4K_SIZE>>MEM_PAG_BITS :
+          (size+sizeof(CMemBlk)+MEM_PAG_SIZE-1)>>MEM_PAG_BITS;
+      const auto align=dedicated_page ? CMemPagAlign::PageEnd :
+          align_end ? CMemPagAlign::StackEnd : CMemPagAlign::None;
+      auto *blk=MemPagTaskAlloc(pags,hc,align);
       if (!blk)
         return nullptr;
       used = reinterpret_cast<CMemUsed *>(blk + 1);
@@ -131,7 +133,7 @@ uint8_t *MAlloc(size_t size, CHeapCtrl *hc)
   return MAllocSize(size, hc, false);
 }
 
-// A matched internal allocation and free with an ordinary small-block size.
+// Reserve a full 4 KiB page and report the ordinary small-block size.
 uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc)
 {
   if (size > MEM_HEAP_HASH_SIZE-sizeof(CMemUsed)-8)
