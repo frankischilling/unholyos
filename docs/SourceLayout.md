@@ -4550,6 +4550,8 @@ Terry A. Davis's original `Demo/Lectures/FixedPoint.HC` (blob
 `make test-fixed-point-lecture` checks the sums of the two billion-iteration
 loops and the signed and unsigned integer field reads. It also captures
 the emitted code for the loops and records the guest-reported times.
+The host allows four minutes for the lecture and polls the terminal every
+250 ms while QEMU runs the loops.
 
 `Compiler/BackC.cpp` omits the accumulator reload for a discarded F64
 compound assignment to a direct frame slot, following
