@@ -669,7 +669,7 @@ test-opt-pass012: $(OPT_PASS_TEST)
 
 test: test-opt-pass012
 
-$(OPT_PASS3_TEST): Linux/Fixtures/OptPass3Probe.cpp Compiler/OptPass3.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
+$(OPT_PASS3_TEST): Linux/Fixtures/OptPass3Probe.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -689,7 +689,7 @@ test-operand-lowering: $(OPERAND_LOWERING_TEST)
 
 test: test-operand-lowering
 
-$(OPT_PASS6_TEST): Linux/Fixtures/OptPass6Probe.cpp Compiler/OptPass6.cpp Compiler/OptPass3.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
+$(OPT_PASS6_TEST): Linux/Fixtures/OptPass6Probe.cpp Compiler/OptPass6.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 

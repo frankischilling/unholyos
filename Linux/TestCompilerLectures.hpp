@@ -26,6 +26,14 @@ static void VerifyFixedPointAdvanced(CCharacterGraphicsTest &test)
     std::cout<<(*m)[1]<<" sum "<<(*m)[2]<<'\n';
   }
   Check(i==std::size(sums),"FixedPointAdvanced.HC omitted a sum");
+
+  test.cmd("DocClear(,1);");
+  test.cmd(R"(CHashFun *fp_fn=HashFind("Main",Fs->hash_table,HTT_FUN);)");
+  test.cmd(R"(I64 fr_i=MemberFind("i",fp_fn)->reg,fr_d=MemberFind("d2",fp_fn)->reg;)");
+  test.cmd(R"(I64 fr_s=MemberFind("sum",fp_fn)->reg,fr_t=MemberFind("tmp",fp_fn)->reg;)");
+  test.cmd(R"("Regs fixed %d %d %d %d\n",fr_i,fr_d,fr_s,fr_t;)");
+  const auto regs=test.visible(test.wait_text("fixed 12 6 13 32"));
+  std::ofstream(test.dir/"fixed-point-registers.txt")<<regs;
 }
 
 static void VerifyCompilerLectures(CCharacterGraphicsTest &test)

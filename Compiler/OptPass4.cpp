@@ -19,7 +19,8 @@ static bool OptAddrDisp(int64_t &disp,int64_t delta)
   return true;
 }
 
-bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr)
+bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr,
+                int64_t *frame_base)
 {
   uint32_t base=root,index=NO_IC;
   uint8_t shift=0;
@@ -32,8 +33,11 @@ bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr)
     if (!OptAddrType(node))
       return false;
     if (node.code==IC_RBP) {
-      if (!OptAddrDisp(disp,static_cast<int64_t>(node.data)))
+      const auto base_offset=static_cast<int64_t>(node.data);
+      if (!OptAddrDisp(disp,base_offset))
         return false;
+      if (frame_base)
+        *frame_base=base_offset;
       addr={NO_IC,index,static_cast<int32_t>(disp),shift,true};
       return true;
     }

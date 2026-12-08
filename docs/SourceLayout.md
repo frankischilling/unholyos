@@ -4474,6 +4474,14 @@ and `DUP` in the guest's JIT and AOT compilers.
 `make test-compiler-lectures` checks all four sums against the seeded stock
 TempleOS run.
 
+`Compiler/OptPass3.cpp` recognizes fixed-offset accesses that stay within a
+single frame member, following the address accounting in
+`Compiler/OptPass3.HC`. A partial access keeps that member in memory while
+other eligible locals can use registers. When an address escapes or crosses
+a member boundary, the allocator retains the whole-frame check. A
+dereference through the full slot's explicit address preserves the memory
+operand used by the reference x87 conversion.
+
 ## Stack temporaries and branch layout
 
 `OptPass6.cpp` implements the single R9 temporary from the reference
