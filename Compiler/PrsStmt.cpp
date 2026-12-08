@@ -1232,6 +1232,19 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
   HashAdd(&var->sym.hash, table);
   if (!aot && !(var->flags & GVF_EXTERN))
     SysSymImportsResolveCpp(name, 0);
+  CAOTBinBlk *slot = nullptr;
+  if (aot && definition && !aot_heap) {
+    // Align the start by element size and reserve the declared bytes.
+    const size_t align = type.size >= 8 ? 8 : type.size == 4 ? 4 :
+                         type.size == 2 ? 2 : 1;
+    const size_t rip = (aot->size + align - 1) & ~(align - 1);
+    if (rip > INT32_MAX)
+      return false;
+    aot->size = rip;
+    slot = AOTStore(*aot, var, name, nullptr, var->size, false, 1);
+    if (!slot)
+      return false;
+  }
   if (definition && !aot_heap && !bootstrap_alias &&
       !PrsVarInit(state, type, var->dim, var->data_addr, var))
     return false;
@@ -1250,8 +1263,9 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
     state.parse_error = "Missing ';' at";
     return false;
   }
-  return !definition || !aot || aot_heap ||
-         AOTStore(*aot, var, name, var->data_addr, var->size);
+  if (slot)
+    AOTFill(*aot, *slot, var->data_addr);
+  return true;
 }
 
 bool PrsStreamBlk(CCmpState &state)

@@ -334,7 +334,6 @@ static bool PrsScalarInitExpr(CCmpState &state, CHashClass &cls, uint8_t *dst,
     return false;
   auto type = ClassRawType(cls);
   if (aot && !at_cmp && (coc.code[value_ic].runtime || coc.has_misc_data)) {
-    // The data block can follow its initializer in the module image.
     auto address = coc.Add({reinterpret_cast<uintptr_t>(symbol), NO_IC, NO_IC,
                             IC_DATA_ADDR, RT_I64, false, false, true});
     if (address != NO_IC && dst != base)
@@ -351,7 +350,7 @@ static bool PrsScalarInitExpr(CCmpState &state, CHashClass &cls, uint8_t *dst,
     size_t size;
     auto *machine = COCCompile(coc, assignment, type, nullptr, aot, &size);
     bool okay =
-        machine && AOTStore(*aot, nullptr, nullptr, machine, size, true);
+        machine && AOTStore(*aot, nullptr, nullptr, machine, size, true, 1);
     Free(machine);
     return okay;
   }
@@ -398,7 +397,7 @@ static bool PrsScalarInit(CCmpState &state, CHashClass &cls, uint8_t *dst,
     uint64_t rip = aot->size;
     bool okay = cc.token != TK_ERROR &&
                 AOTStore(*aot, nullptr, nullptr,
-                         reinterpret_cast<const uint8_t *>(str), len) &&
+                         reinterpret_cast<const uint8_t *>(str), len, false, 1) &&
                 AOTRelAdd(*aot, dst - base, base, nullptr, IET_ABS_ADDR);
     Free(str);
     if (okay)

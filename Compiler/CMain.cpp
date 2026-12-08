@@ -35,8 +35,7 @@ void AOTFill(CAOT &aot, CAOTBinBlk &block, const uint8_t *body)
 CAOTBinBlk *AOTStore(CAOT &aot, const void *symbol, const char *name,
                      const uint8_t *body, size_t size, bool main, size_t align)
 {
-  // Keep even empty declarations at distinct payload addresses.
-  size_t step = ((size ? size : 1) + align - 1) & ~(align - 1);
+  size_t step = (size + align - 1) & ~(align - 1);
   if (size > INT32_MAX || step > INT32_MAX - aot.size)
     return nullptr;
   auto *block = reinterpret_cast<CAOTBinBlk *>(
