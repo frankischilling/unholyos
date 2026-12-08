@@ -1987,6 +1987,17 @@ blank lines, extended characters, literal dollars, link text, and
 inline HTML. It also checks default filename extensions, an explicit
 output path, eight-column wrapping, and restoration of the window width.
 
+The distribution includes Terry A. Davis's original `Data.HC`,
+`DefineStr.HC`, `FileRead.HC`, `TextDemo.HC`, and `TreeDemo.HC` under
+`Demo/DolDoc/`. `make test-doldoc-demos` verifies the packaged bytes and
+runs each program through the HolyC terminal. The probe checks define
+substitution, the text and attribute cells from both markup spellings in
+`TextDemo.HC`, and the parsed and plain-text profiles
+of `Doc/Welcome.DD`. It expands the generated tree to reveal a file from
+a RAM disk and observes the variable that backs the live data field.
+The runner's `--doldoc-demos-reference` mode executes the original programs
+from a TempleOS DVD under the same QEMU machine, CPU, and memory settings.
+
 ## DolDoc windows
 
 `Adam/Gr/GrInitB.cpp` follows `WinZBufFill` and `WinZBufUpdate` to

@@ -23,6 +23,7 @@
 #include "TestCarryDemo.hpp"
 #include "TestTimeIns.hpp"
 #include "TestDolDocConversion.hpp"
+#include "TestDolDocDemos.hpp"
 #include "TestFontEditor.hpp"
 #include "TestPickingDemos.hpp"
 #include "TestLightTable.hpp"
@@ -418,6 +419,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--carry-demo" || mode == "--carry-demo-reference" ||
       mode == "--time-ins" || mode == "--time-ins-reference" ||
       mode == "--doldoc-conversion" || mode == "--doldoc-conversion-reference" ||
+      mode == "--doldoc-demos" || mode == "--doldoc-demos-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
@@ -577,6 +579,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--doldoc-conversion")
       for (const auto *name:{"HtmlGen.HC","TXTGen.HC","ToHtml.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/ToHtmlToTXTDemo")/name,name,"Demo/ToHtmlToTXTDemo");
+    if (mode == "--doldoc-demos")
+      for (const auto *name:doldoc_demos)
+        VerifyHostModuleMedia(media,fs::path("Demo/DolDoc")/name,name,"Demo/DolDoc");
     if (mode == "--mp-radix") {
       VerifyHostModuleMedia(media,"Demo/MultiCore/MPRadix.HC","MPRadix.HC","Demo/MultiCore");
       VerifyHostModuleMedia(media,"Linux/Fixtures/QSort4Probe.HC","QSort4Probe.HC");
@@ -711,6 +716,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--doldoc-conversion")) {
       VerifyDolDocConversion(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--doldoc-demos")) {
+      VerifyDolDocDemos(test);
       vm.Quit();
       return 0;
     }
