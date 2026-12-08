@@ -6865,6 +6865,10 @@ differed.
 `U8 *b="b",*a="a";`, then loads it and reads the exported string. The
 module covers the default alignment field, absolute patch order, and
 export hash order. GCC, Clang, and the pinned DVD produce the same bytes.
+The same test compiles a 128-byte import module with repeated references,
+a redeclaration, and a reference inherited from an earlier assembly
+block. It checks the exact patch table, the pending import entries, and
+the patched addresses after loading the module that provides the symbols.
 The 4,096-global benchmark also matches the pinned module byte for byte
 after the ordering change. Its 125,904 bytes include the header and patch
 table. A paired run measured 255.0 ms before the ordering change and

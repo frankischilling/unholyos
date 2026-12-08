@@ -157,7 +157,7 @@ bool AsmResolve(CCmpCtrl &cc,CAOT *aot,CCodeCtrl *coc,size_t origin,
     ref=symbol->name;
     return true;
   };
-  const auto *plus=fix.num.plus;
+  auto *plus=fix.num.plus;
   const auto *import=plus && plus->var && (plus->var->flags & (GVF_IMPORT | GVF_ALIAS))
       ? plus->var->sym.import_name
       : plus && plus->imported ? plus->name : nullptr;
@@ -168,6 +168,8 @@ bool AsmResolve(CCmpCtrl &cc,CAOT *aot,CCodeCtrl *coc,size_t origin,
     constexpr uint8_t rel_types[]{IET_REL_I8,IET_REL_I16,IET_REL_I32};
     auto type=fix.relative ? rel_types[__builtin_ctz(fix.width)]
                            : uint8_t{IET_IMM_I64};
+    if (plus->imported && !plus->var)
+      return AOTAsmImportAdd(*plus,rip,type);
     return AOTRelAdd(*aot,rip,nullptr,import,type);
   }
   if (!add(plus,1,plus_ref) || !add(fix.num.minus,-1,minus_ref))
