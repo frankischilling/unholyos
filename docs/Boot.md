@@ -6711,6 +6711,26 @@ took 373.9 ms. All three runs used QEMU 8.2.2, `pc`, `qemu64`, one vCPU,
 redirected VGA flush and delta checks and matched every pixel at zoom
 levels 2 through 8.
 
+## Screen overlay timing
+
+`DCBlotColor8` in `Adam/Gr/GrScrn.HC` composites the graphics overlay
+before the window manager sends the screen to VGA. The test checks every
+byte of a 640×480 destination after sparse, mixed, and opaque blits.
+The mixed pattern includes all 256 byte values. Only `0xFF` leaves the
+destination pixel in place.
+
+```sh
+make -j8 test-screen-overlay
+build/Linux/TestBoot --screen-overlay-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/screen-overlay-reference
+```
+
+Each timing is the median of five samples of 400 blits. In QEMU 8.2.2
+with `pc`, `qemu64`, one vCPU, 512 MiB, and fixed WSL CPU affinity,
+UnholyOS `548b064` took 38.0 ms for sparse, 80.5 ms for mixed, and
+71.1 ms for opaque overlays. The stock DVD took 714.2 ms, 842.0 ms,
+and 845.6 ms for the same inputs. These are compositor timings.
+
 ## Raw VGA output
 
 `Linux/Fixtures/RawVGAProbe.HC` checks the raw cursor, glyph cache,

@@ -410,6 +410,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--hanoi" || mode == "--hanoi-reference" ||
       mode == "--mouse-demo" || mode == "--mouse-demo-reference" ||
       mode == "--clean-vga" || mode == "--clean-vga-reference" ||
+      mode == "--screen-overlay" || mode == "--screen-overlay-reference" ||
       mode == "--math-audio-demo" || mode == "--math-audio-demo-reference" ||
       mode == "--sun-moon" || mode == "--sun-moon-reference" ||
       mode == "--compiler-lectures" || mode == "--compiler-lectures-reference" ||
@@ -659,8 +660,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       return 0;
     }
     if (mode.starts_with("--hanoi") || mode.starts_with("--mouse-demo") ||
-        mode.starts_with("--clean-vga")) {
-      if (mode.starts_with("--clean-vga"))
+        mode.starts_with("--clean-vga") || mode.starts_with("--screen-overlay")) {
+      if (mode.starts_with("--screen-overlay"))
+        MeasureScreenOverlay(test);
+      else if (mode.starts_with("--clean-vga"))
         MeasureCleanVGA(test);
       else if (mode.starts_with("--hanoi"))
         VerifyHanoi(test);
