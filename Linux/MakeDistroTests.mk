@@ -18,6 +18,7 @@ DISTRO_APP_TESTS += test-infile-demos
 DISTRO_APP_TESTS += test-f64-file-demos
 DISTRO_APP_TESTS += test-carry-demo
 DISTRO_APP_TESTS += test-time-ins
+DISTRO_APP_TESTS += test-doldoc-conversion
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)

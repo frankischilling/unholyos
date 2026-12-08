@@ -5522,6 +5522,11 @@ margin support the window-relative flag. The guest compiler exposes
 `RECALCF_TO_HTML` removes raw HTML tags from the column advance. The
 final entry attribute records the cursor highlight on a selected non-text
 entry, as it does in `DocRecalc.HC::DocTmpAttr`.
+The DVD includes Terry A. Davis's original `HtmlGen.HC`, `TXTGen.HC` and
+`ToHtml.HC` at `Demo/ToHtmlToTXTDemo/`.
+`make test-doldoc-conversion` hashes the converted HTML and plain text
+against the stock output after checking the generator tag and normalizing
+the OS name and the date-dependent age of TempleOS.
 The C++ layout rejects page lengths outside the 16-bit positive range
 and skips header and footer adjustment when they leave no content rows.
 `DocFile.cpp::DocSave` follows the byte count in `Adam/DolDoc/DocFile.HC`,
