@@ -265,6 +265,7 @@ static void PrintBootUsage(const char *program)
             << " --carry-demo[-reference] qemu image.iso capture-dir\n"
             << " --time-ins[-reference] qemu image.iso capture-dir\n"
             << " --doldoc-conversion[-reference] qemu image.iso capture-dir\n"
+            << " --doldoc-demos[-reference] qemu image.iso capture-dir\n"
             << " --drive-reports[-reference] qemu image.iso capture-dir\n"
             << " --raw-graphics-demos[-reference] qemu image.iso capture-dir\n"
             << " --ring3-demo[-reference] qemu image.iso capture-dir\n"

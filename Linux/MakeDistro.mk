@@ -44,6 +44,9 @@ DISTRO_ARGS += $(foreach asset,$(F64_FILE_DEMOS),--file-at $(asset) $(asset))
 DOLDOC_CONVERSION_DEMOS := $(addprefix Demo/ToHtmlToTXTDemo/,HtmlGen.HC TXTGen.HC ToHtml.HC)
 DISTRO_MEDIA += $(DOLDOC_CONVERSION_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(DOLDOC_CONVERSION_DEMOS),--file-at $(asset) $(asset))
+DOLDOC_DEMOS := $(addprefix Demo/DolDoc/,Data.HC DefineStr.HC FileRead.HC TextDemo.HC TreeDemo.HC)
+DISTRO_MEDIA += $(DOLDOC_DEMOS)
+DISTRO_ARGS += $(foreach asset,$(DOLDOC_DEMOS),--file-at $(asset) $(asset))
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
 	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \
