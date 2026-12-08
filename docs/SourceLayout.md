@@ -438,6 +438,12 @@ it to 64 bits. The compiler emits the same instructions and groups the
 patches by declaration, newest first. The address encoding follows the
 reference's signed 32-bit limit.
 
+The AOT power operator follows `BackFA.HC::ICFPow`. It uses a module-local
+`SYS_POW` definition when available. Otherwise the call sites share a
+system symbol import with any assembler references to the same declaration.
+The default relative call targets module offset zero until the loader
+patches it. `OPTf_USE_IMM64` emits an immediate address and calls through RBX.
+
 `Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
 `_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current
 task's dictionary for a HolyC function or a system export. The numbered

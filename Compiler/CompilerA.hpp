@@ -786,6 +786,7 @@ struct CAsmAOTRef;
 
 struct CAOT
 {
+  CHashTable *glbl_hash_table = nullptr;
   CAOTBinBlk *first = nullptr, *last = nullptr;
   CAOTImportExport *first_ie = nullptr, *last_ie = nullptr;
   CAOTHeapGlbl *heap_glbls = nullptr;
@@ -867,6 +868,7 @@ bool AOTLabel(CAOT &aot, const void *symbol, const char *name, size_t rip);
 bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
                 uint8_t type = IET_IMM_I64, int32_t addend = 0);
 bool AOTImportAdd(CAOT &aot, CHashSrcSym &sym, size_t rip, uint8_t type);
+CHashExport *AOTSystemSymbol(CAOT &aot, const char *name);
 bool AOTHeapGlblRefAdd(CAOTHeapGlbl &glbl, int64_t rip);
 bool IsAsmStatement(const CCmpCtrl &cc);
 bool AsmExpressionValue(const CCmpState &state, uint64_t &value);

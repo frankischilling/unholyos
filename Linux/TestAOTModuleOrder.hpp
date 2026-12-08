@@ -268,3 +268,98 @@ static void VerifyAOTImportData(CCharacterGraphicsTest &test)
   test.wait_text("Data again 41");
   std::cout<<"Global import instructions, patch group and late linking matched TempleOS\n";
 }
+
+static void VerifyAOTImportPower(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.enter_setup("CBlkDev *powbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("powbd->max_blk=511;BlkDevAdd(powbd,,0,1);Drv('B');");
+  test.enter_setup("U8 *powsrc=CAlloc(512);");
+  test.enter_setup(R"(CatPrint(powsrc,"asm {IMPORT SYS_POW;DU64 SYS_POW;}\n");)");
+  test.enter_setup(R"(CatPrint(powsrc,"asm {DU64 SYS_POW;}\n");)");
+  test.enter_setup(R"(CatPrint(powsrc,"F64 AotPow(F64 x,F64 y){\n");)");
+  test.enter_setup(R"(CatPrint(powsrc,"return x%cy+(x+1)%cy;};\n",96,96);)");
+  test.enter_setup(R"(CatPrint(powsrc,"%cexe {Option(0x25,ON);}\n",35);)");
+  test.enter_setup(R"(CatPrint(powsrc,"F64 AotPowWide(F64 x,F64 y){\n");)");
+  test.enter_setup(R"(CatPrint(powsrc,"return x%cy;}\n",96);)");
+  test.enter_setup(R"(CatPrint(powsrc,"I64i PowCheck(){\n");)");
+  test.enter_setup(R"(CatPrint(powsrc,"return AotPow(2,3)+AotPowWide(2,3);}\n");)");
+  test.enter_setup(R"(FileWrite("POW.HC",powsrc,StrLen(powsrc));)");
+  test.enter_setup(R"("Power compile %d\n",Cmp("POW.HC",,"POW.BIN");)");
+  test.wait_text("Power compile 0");
+  test.enter_setup("I64 aotsize;U8 *aotbin;");
+  const auto bytes=CaptureAOTModule(test,"POW.BIN","POWER ",32,1024);
+  const size_t patch=ReadLE(bytes,16,8);
+  Check(patch>=32 && patch<bytes.size(),"Invalid POW.BIN patch table");
+  size_t sites=0,previous=patch;
+  constexpr uint8_t types[]={11,11,11,8,8};
+  for (size_t pos=patch;pos<bytes.size() && bytes[pos];) {
+    const auto type=bytes[pos++];
+    const size_t rip=ReadLE(bytes,pos,4);
+    pos+=4;
+    const auto start=pos;
+    while (pos<bytes.size() && bytes[pos])
+      ++pos;
+    Check(pos<bytes.size(),"Unterminated POW.BIN symbol");
+    const std::string_view name(reinterpret_cast<const char *>(bytes.data()+start),
+                                pos++-start);
+    if (type==16)
+      continue;
+    Check(sites<std::size(types) && type==types[sites] &&
+          name==(sites ? "" : "SYS_POW"),"Unexpected POW.BIN import group");
+    const size_t site=32+rip;
+    if (sites<2)
+      Check(rip==sites*8,"Power assembler sites should come first in source order");
+    else {
+      Check(site>=34 && site<previous,"Power call sites must run newest first");
+      if (type==11)
+        Check(site+10<=patch && bytes[site-2]==0x48 && bytes[site-1]==0xBB &&
+              bytes[site+8]==0xFF && bytes[site+9]==0xD3,
+              "Wide power call should load and call RBX");
+      else
+        Check(site+4<=patch && bytes[site-1]==0xE8 &&
+              ReadLE(bytes,site,4)==0u-static_cast<uint32_t>(rip+4),
+              "Default power call should target module offset zero before loading");
+      previous=site;
+    }
+    ++sites;
+  }
+  Check(sites==std::size(types),"Missing POW.BIN import sites");
+
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(Load("POW.BIN",LDF_SILENT);)");
+  test.enter_setup("CHashTable *powht=Fs->hash_table;");
+  test.enter_setup("I64 powexp=HTT_EXPORT_SYS_SYM;");
+  test.enter_setup(R"(I64 powcheck=HashVal(HashFind("PowCheck",powht,powexp));)");
+  test.enter_setup(R"("Power result %d\n",Call(powcheck);)");
+  // The reference sum is just below 43 and truncates to 42.
+  test.wait_text("Power result 42");
+
+  test.vm.ResetDeadline(180s);
+  test.enter_setup("DocClear(,1);*powsrc=0;");
+  test.enter_setup(R"(CatPrint(powsrc,"asm {SYS_POW::\n");)");
+  test.enter_setup(R"(CatPrint(powsrc,"MOV RAX,0x402A000000000000\nRET\n}\n");)");
+  test.enter_setup(R"(CatPrint(powsrc,"F64 LocalPow(F64 x,F64 y){\n");)");
+  test.enter_setup(R"(CatPrint(powsrc,"return x%cy;}\n",96);)");
+  test.enter_setup(R"(CatPrint(powsrc,"I64i LocalPowCheck(){return LocalPow(2,3);}\n");)");
+  test.enter_setup(R"(FileWrite("LOCAL.HC",powsrc,StrLen(powsrc));)");
+  test.enter_setup(R"("Local compile %d\n",Cmp("LOCAL.HC",,"LOCAL.BIN");)");
+  test.wait_text("Local compile 0");
+  const auto local=CaptureAOTModule(test,"LOCAL.BIN","LOCAL ",32,512);
+  size_t pos=ReadLE(local,16,8);
+  Check(pos>=32 && pos<local.size(),"Invalid LOCAL.BIN patch table");
+  while (pos<local.size() && local[pos]) {
+    Check(local[pos]==16,"Module-local SYS_POW should use a resolved call");
+    pos+=5;
+    while (pos<local.size() && local[pos])
+      ++pos;
+    Check(pos<local.size(),"Unterminated LOCAL.BIN symbol");
+    ++pos;
+  }
+  test.enter_setup(R"(Load("LOCAL.BIN",LDF_SILENT);)");
+  test.enter_setup(R"(CHash *localpow=HashFind("LocalPowCheck",powht,powexp);)");
+  test.enter_setup(R"("Local power %d\n",Call(HashVal(localpow));)");
+  test.wait_text("Local power 13");
+  std::cout<<"Power call encodings, shared symbol patches and execution matched TempleOS\n";
+}
