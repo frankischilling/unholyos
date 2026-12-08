@@ -241,6 +241,7 @@ enum : uint8_t
   IET_REL_I8 = 4,
   IET_REL_I16 = 6,
   IET_REL_I32 = 8,
+  IET_IMM_U32 = 9,
   IET_IMM_I64 = 11,
   IET_REL32_EXPORT = 16,
   IET_IMM32_EXPORT = 17,

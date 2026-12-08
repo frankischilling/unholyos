@@ -371,6 +371,15 @@ public:
     Immediate(0, name ? 8 : 4);
   }
 
+  void ImportAddress(CHashSrcSym &sym)
+  {
+    Byte(0xB8); // MOV EAX,imm32
+    if (buf && !AOTImportAdd(*aot,sym,aot->size+size,IET_IMM_U32))
+      failed=true;
+    Immediate(0,4);
+    Bytes(0x48,0x63,0xC0); // MOVSXD RAX,EAX
+  }
+
   void RelCall(const void *symbol)
   {
     Byte(0xE8); // CALL rel32

@@ -431,6 +431,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--static-initializers" || mode == "--static-initializers-reference" ||
       mode == "--aot-module-order" || mode == "--aot-module-order-reference" ||
       mode == "--aot-import-calls" || mode == "--aot-import-calls-reference" ||
+      mode == "--aot-import-data" || mode == "--aot-import-data-reference" ||
       mode == "--comm" || mode == "--comm-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
@@ -774,6 +775,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--aot-import-calls")) {
       VerifyAOTImportCalls(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--aot-import-data")) {
+      VerifyAOTImportData(test);
       vm.Quit();
       return 0;
     }
