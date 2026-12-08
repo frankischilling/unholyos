@@ -2034,6 +2034,18 @@ It compares the curve color masks in the central 400×155 pixel region
 with captures from the stock DVD running the pinned source, then checks
 that the terminal accepts another HolyC expression.
 
+The DVD includes Terry A. Davis's original `Demo/Graphics/SunMoon.HC`
+(pinned blob `2fbbb6eb7fb9686865dcaf8436ce7f33f23a4c84`).
+`make test-sun-moon` checks the sun's red and yellow checkerboard,
+the moon's movement and gray dither, and the return to the HolyC prompt.
+The runner reports elapsed guest time for the 64-step animation.
+
+The DVD also includes Terry A. Davis's original `Demo/MultiCore/Primes.HC`
+(pinned blob `606fec4b5dca43768ef8c975fa66c9c453d4f357`).
+`make test-primes` checks all four runs in the source, including the
+multicore runs on four vCPUs. It checks the worker counts, prime counts,
+and last prime below one million after the queued jobs return.
+
 The DVD includes Terry A. Davis's original `Demo/Graphics/PoleZeros.HC`
 (pinned blob `7082eff22197bb697c0c7ad893420741b1e5390f`).
 `make test-pole-zeros` checks the indexed canvas against stock DVD captures
