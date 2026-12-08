@@ -3335,8 +3335,10 @@ before evaluating a return from the try body.
 The backend emits RIP-relative label addresses and uses the existing
 external symbol machinery for the runtime calls in `.BIN.Z`. The
 bootstrap's `SysTryHC` aligns its internal C++ call and saves the
-unpadded guest stack for resumption. The original demo cautions against
-returning from a catch body. That path is outside the tested scope.
+unpadded guest stack for resumption. `Demo/Exceptions.HC` warns against
+returning from a catch body. UnholyOS restores the function's stack
+before that return so the epilogue can read its saved registers.
+`ClusterLockProbe.HC` exercises this path.
 
 When the exception queue is exhausted, `throw` follows
 `Kernel/KExcept.HC` by selecting raw output, printing `PutExcept(FALSE)`,

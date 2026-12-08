@@ -1573,6 +1573,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
                      unsigned stack_slots, bool function_body)
 {
   auto *code = coc.code;
+  const auto frame_slots=stack_slots;
+  unsigned catch_depth=0;
   for (auto i = coc.first; i != NO_IC; i = code[i].next) {
     auto &node = code[i];
     CCodeOut::CSourceLine line(out,node.line_num);
@@ -1606,12 +1608,15 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
       out.RecordSourceLine();
       node.data = stack_slots;
       stack_slots = 1; // TestExcept enters the handler on its aligned stack.
+      ++catch_depth;
       break;
     case IC_RET:
       if (node.right == NO_IC)
         --stack_slots;
-      else
+      else {
         stack_slots = code[node.right].data;
+        --catch_depth;
+      }
       out.Bytes(0xC3);
       break;
     case IC_SWITCH:
@@ -1697,6 +1702,16 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
                      node.code == IC_RETURN_VAL ? type : code[node.left].type))
         return false;
       if (node.code == IC_RETURN_VAL) {
+        if (catch_depth) {
+          // A catch runs on the throw stack. Restore RSP before the epilogue
+          // reads saved registers and the return address from this frame.
+          constexpr uint8_t rsp=4,rbp=5;
+          const auto disp=-int64_t(frame_slots-1)*8;
+          const auto first=disp<INT32_MIN ? INT32_MIN : disp;
+          out.Memory(CMemOp::Lea,RT_I64,rbp,16,0,first,rsp);
+          if (disp!=first)
+            out.Memory(CMemOp::Lea,RT_I64,rsp,16,0,disp-first,rsp);
+        }
         out.LabelBranch(node,IC_JMP,code[node.right].data);
       }
       break;
