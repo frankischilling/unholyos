@@ -13,6 +13,88 @@ static Bytes CaptureDemoVGA(CCharacterGraphicsTest &test,const char *name)
   return ReadVGA(test.dir/(std::string(name)+".ppm"));
 }
 
+static void VerifyOutlineAttachments(CCharacterGraphicsTest &test,const char *run)
+{
+  auto &vm=test.vm;
+  struct COutlineAttachment { uint32_t size; uint64_t hash; };
+  // Attachment lengths and byte hashes captured on the stock DVD.
+  constexpr COutlineAttachment stock[]{
+      {618,0x20B949F2B837659B}, {418,0x11E22216CA73A4A9}, {450,0x280261ED221A1F44},
+      {482,0x162E9A46EBBB4DE6}, {498,0xF638C12E61A3670A}, {498,0x61612D4DC32EB5B2},
+      {618,0x9850CA1BF909AA4B}, {418,0x5BA6C71999D6B9F5}, {450,0x42A61252C86B4CDA},
+      {482,0xE1E7FBC656C4FC4C}, {498,0x9AAC7B918022A3B6}, {498,0x16B4BA0390840302},
+  };
+  const std::string marker=std::string(run)+" ";
+  test.cmd("\""+marker+"%X %X %X\\n\",DocPut,1,Fs;");
+  const auto doc=test.addresses(marker,{1,1,1})[0];
+  Check(test.in_memory(doc,sizeof(CDoc)),"Invalid EdSprite output document");
+  const auto head=doc+offsetof(CDoc,bin_head);
+  auto bin=ReadPhysical<1>(vm,head)[0],prev=head;
+  uint32_t first=0;
+  for (unsigned n=1;n<=std::size(stock);++n) {
+    Check(bin!=head && test.in_memory(bin,sizeof(CDocBin)),
+          "EdSprite output ended before twelve sprites");
+    const auto words=ReadPhysical<7>(vm,bin);
+    const auto number=uint32_t(words[4]);
+    const auto size=uint32_t(words[5]);
+    if (n==1)
+      first=number;
+    Check(words[1]==prev && first && number==first+n-1 && (words[5]>>32) &&
+              test.in_memory(words[6],size),"Invalid EdSprite output attachment");
+    if (size!=stock[n-1].size)
+      throw std::runtime_error("EdSprite attachment "+std::to_string(n)+" has "+
+                               std::to_string(size)+" bytes");
+    const auto sprite=CaptureCompilerMemory(vm,test.dir/(std::string(run)+"-"+std::to_string(n)+".bin"),
+                                             words[6],size);
+    uint64_t hash=14695981039346656037ULL;
+    for (auto b:sprite)
+      hash=(hash^b)*1099511628211ULL;
+    if (hash!=stock[n-1].hash)
+      throw std::runtime_error("EdSprite attachment "+std::to_string(n)+
+                               " differs from the stock DVD");
+    prev=bin;
+    bin=words[0];
+  }
+  Check(bin==head,"EdSprite printed more than twelve sprites");
+  test.wait_text("T:/Demo/Graphics>");
+}
+
+static void VerifySpriteOutline(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  vm.ResetDeadline(150s);
+  EnterGraphicsDemo(test);
+  const auto source=FileRead("Demo/Graphics/EdSprite.HC");
+  test.cmd(R"(I64 ed_n;U8 *ed_p=FileRead("EdSprite.HC",&ed_n);)");
+  test.cmd(R"("EDS %X %X %X\n",ed_p,ed_n,Fs;)");
+  const auto [address,size,task]=test.addresses("EDS ",{1,1,1});
+  Check(task && size==source.size() && test.in_memory(address,size),
+        "Invalid EdSprite source extent");
+  Check(CaptureCompilerMemory(vm,test.dir/"outline-source.HC",address,size)==source,
+        "EdSprite source differs from the DVD file");
+  test.cmd("Free(ed_p);");
+  test.cmd(R"(DocClear(,1);ExeFile("EdSprite.HC");)");
+  VerifyOutlineAttachments(test,"EDJIT");
+  std::cout<<"Original EdSprite.HC produced twelve matching bitmap attachments\n";
+  if (test.reference)
+    return;
+
+  vm.ResetDeadline(150s);
+  test.cmd("CBlkDev *ed_bd=Let2BlkDev('B',FALSE);");
+  test.cmd("if (!ed_bd) ed_bd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.cmd("if (!Let2Drv('B',FALSE)) ed_bd->max_blk=511;");
+  test.cmd("if (!Let2Drv('B',FALSE)) BlkDevAdd(ed_bd,,0,1);");
+  test.cmd("DocClear(,1);");
+  test.enter_setup(R"(U8 *ed_src="EdSprite.HC";)");
+  test.enter_setup(R"(U8 *ed_bin="B:/EdSprite.BIN";)");
+  test.enter_setup("I64 ed_err=Cmp(ed_src,,ed_bin);");
+  test.cmd(R"("EDCMP %d DONE\n",ed_err;)");
+  test.wait_text("EDCMP 0 DONE");
+  test.cmd(R"(DocClear(,1);Load("B:/EdSprite.BIN");)");
+  VerifyOutlineAttachments(test,"EDAOT");
+  std::cout<<"EdSprite.BIN produced the same twelve attachments\n";
+}
+
 static void MeasureCleanVGA(CCharacterGraphicsTest &test)
 {
   test.cmd("WinMax;AutoComplete(0);ms.show=FALSE;");
