@@ -2,9 +2,26 @@
 
 #include "../Kernel/KExts.hpp"
 
+static uint64_t VerifyNativeBootStorage(const std::string &output)
+{
+  const std::regex storage(
+      R"(native BSS start (0x[0-9a-f]+), end (0x[0-9a-f]+), PML2 (0x[0-9a-f]+), checks (0x[0-9a-f]+))");
+  std::smatch match;
+  Check(std::regex_search(output,match,storage),"Missing native boot storage report");
+  const auto begin=std::stoull(match[1].str(),nullptr,16);
+  const auto end=std::stoull(match[2].str(),nullptr,16);
+  const auto pml2=std::stoull(match[3].str(),nullptr,16);
+  const auto checks=std::stoull(match[4].str(),nullptr,16);
+  Check(begin==0x102000 && begin<end && end<0x1000000 &&
+            pml2==CeilDiv(end,4096)*4096 && checks==1,
+        "Native BSS clear, pointer bounds or initial page placement failed");
+  return pml2;
+}
+
 static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
                               const CBootMedia &media,
-                              const std::string &registers, bool desktop)
+                              const std::string &registers, bool desktop,
+                              uint64_t pml2)
 {
   const std::regex handoff(
       R"(DVD LBA (0x[0-9a-f]+), source (0x[0-9a-f]+), shift (0x[0-9a-f]+), )"
@@ -26,7 +43,7 @@ static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
   Check(mapped == physical + (1ULL << 32) && physical >= (1ULL << 29),
         "Incorrect identity mapped address space");
   uint64_t dirs = CeilDiv(mapped, 1ULL << 30);
-  Check(pml4 == 0x102000 + (dirs + CeilDiv(dirs, 512)) * 4096 &&
+  Check(pml4 == pml2 + (dirs + CeilDiv(dirs, 512)) * 4096 &&
             heap == pml4 + 4096,
         "Incorrect initial page table layout");
   Check(registers.find("CS64") != std::string::npos &&
@@ -419,9 +436,10 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   return result;
 }
 
-static void VerifyUncachedAlias(CMonitor &vm, const std::string &output)
+static void VerifyUncachedAlias(CMonitor &vm, const std::string &output,
+                                uint64_t pml2)
 {
-  constexpr uint64_t four_gib = 1ULL << 32, page = 1ULL << 21, pml2 = 0x102000;
+  constexpr uint64_t four_gib = 1ULL << 32, page = 1ULL << 21;
   const std::regex alias_report(
       R"(mapped space (0x[0-9a-f]+).*uncached alias (0x[0-9a-f]+))");
   std::smatch match;

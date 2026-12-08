@@ -55,7 +55,8 @@ checks use `build/unholyos-test.iso` and its instrumented kernel. The C++20
 host tools build the RedSea image and check it against the kernel built
 by Make. The test starts fresh PC VMs with 512 MiB, 3 GiB, and 4.5 GiB of
 RAM. It checks the RedSea boot records, the BIOS handoff, the long-mode
-registers, the code and data pools, the bootstrap CPU record, Adam's heap
+registers, the native BSS and initial page tables, the code and data pools,
+the bootstrap CPU record, Adam's heap
 and stack, the 32-bit device ranges, the 4 GiB uncached alias, the
 second-stage interrupt gates, PIT ticks, and the 640×480 framebuffer.
 It checks PCI reads and boot clock setup on PC, Q35, and PC with HPET
@@ -96,7 +97,11 @@ records the build and boot checks for the extraction of guest probes from
 
 The freestanding kernel uses `-Os`; the host tools retain `-O2`. The DVD
 loader relocates to physical address `0x96600`, as in the pinned TempleOS
-loader. The kernel and BSS must fit below that address. On GCC 13.3.0 the
+loader. The file-backed kernel must fit below that address.
+The native BSS starts after the fixed bootstrap records at `0x102000`,
+and the page tables follow it on a 4 KiB boundary. The DVD and hard-drive
+RAM boot tests check that this storage is cleared again on warm entry.
+On GCC 13.3.0 the
 file-stream baseline's kernel shrank from 522,512 to 407,568 bytes without
 changing the loader layout. All nine local QEMU cases passed with `-Os`.
 `Kernel/SerialDev/Mouse.HC:KbdMsInit` allocates the five PS/2 FIFO records
@@ -3101,8 +3106,8 @@ entries without allocating. The probe restores all task and boot-drive
 fields before releasing its temporary disk. The host requires all
 three result bits in `opcode resource checks 0x0000000000000007`.
 
-The unchanged loader guard still requires `__bss_end <= 0x96600`.
-At opcode-resource commit `02736c1`, local builds including the startup
+At opcode-resource commit `02736c1`, the loader guard required
+`__bss_end <= 0x96600`. Local builds including the startup
 checks have these limits:
 
 | Compiler | `__bss_end` | Bytes below the loader | Bytes recovered from `6fa73f3` |

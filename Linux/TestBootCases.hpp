@@ -1024,7 +1024,7 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     CheckFontText(boot);
     auto registers = StopAtIdle(rebuilt);
     rebuilt.ResetDeadline(60s);
-    VerifyHandoff(rebuilt, boot, media, registers, true);
+    VerifyHandoff(rebuilt,boot,media,registers,true,VerifyNativeBootStorage(boot));
     VerifyBootDrive(rebuilt, boot, media, true, false);
     VerifyCompiler(rebuilt, reboot, boot, media, CBootPhase::Desktop,
                    ReadBootSymbols(rebuilt));
@@ -1106,12 +1106,13 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                             std::string(failed_adam_source) + "\r\n") != std::string::npos &&
                 output.find("UnholyOS: Adam source rollback, code bytes 0x0000000000000000, data bytes 0x0000000000000000\r\n") != std::string::npos,
             "Failed Adam startup did not discard its private source namespace");
-    uint64_t heap = VerifyHandoff(vm, output, media, registers, desktop);
+    const auto pml2=VerifyNativeBootStorage(output);
+    uint64_t heap = VerifyHandoff(vm,output,media,registers,desktop,pml2);
     const auto symbols = ReadBootSymbols(vm);
     const auto compiler = VerifyCompiler(vm, dir, output, media, phase, symbols);
     if (!startup)
       VerifyFixedArea(vm, media, dir, heap, registers, output, desktop, compiler,symbols);
-    VerifyUncachedAlias(vm, output);
+    VerifyUncachedAlias(vm, output, pml2);
     VerifyKernelGlobals(vm, output);
     VerifyInterrupts(vm, output, registers, startup, desktop);
     VerifyClock(vm, output, host_bridge, hpet_enabled,
@@ -1853,6 +1854,7 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
   vm.Connect();
   vm.ResetDeadline(90s);
   auto output=vm.Boot(serial);
+  VerifyNativeBootStorage(output);
   auto require=[&](std::string_view marker) {
     if (output.find(marker)==std::string::npos)
       throw std::runtime_error("Missing kernel configuration evidence: "+
@@ -1897,8 +1899,15 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
     require("var flag/value 0x0000000000000000/0x0000000000000000");
     require("boot 0x0000000000000054, HD 0x0000000000000043, mounted HD 0x0000000000000001");
     require("home T:/Home");
-    if (std::string_view(memory)=="512")
-      require("cache request 0x0000000000010370");
+    const std::regex cache(
+        R"(cache request (0x[0-9a-f]+), cache bytes 0x[0-9a-f]+, cache pool (0x[0-9a-f]+))");
+    std::smatch match;
+    Check(std::regex_search(output,match,cache),"Missing default cache report");
+    const auto request=std::stoull(match[1].str(),nullptr,16);
+    const auto pool=std::stoull(match[2].str(),nullptr,16);
+    constexpr uint64_t min=2048,max=0x40000,limit=0x80000000;
+    Check(pool && request==(pool>=limit?max:min+(max-min)*pool/limit),
+          "Default cache request did not scale with the available pool");
   }
   require("UnholyOS: text base ");
   Check(output.find("Could not start the user task")==std::string::npos,

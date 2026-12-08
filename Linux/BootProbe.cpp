@@ -1469,6 +1469,17 @@ template <typename T> static bool BootFifoCheck(const CFifo<T> *f, size_t size)
 
 void BootPreCompilerProbe()
 {
+  static volatile uint8_t boot_bss_cookie;
+  const auto bss_start=reinterpret_cast<uintptr_t>(__bss_start);
+  const auto bss_end=reinterpret_cast<uintptr_t>(__bss_end);
+  const auto bss_size=bss_end-bss_start;
+  const bool bss_ok=!boot_bss_cookie && ChkPtrRange(__bss_start,bss_size) &&
+      !ChkPtrRange(__bss_start,bss_size+1) && !ChkPtr(__bss_end);
+  boot_bss_cookie=1;
+  BootHexReport("native BSS start ",bss_start);
+  BootHexField(", end ",bss_end);
+  BootHexField(", PML2 ",MEM_PML2);
+  BootHexLast(", checks ",bss_ok);
   BootHexLine("PS/2 heap FIFOs ",BootFifoCheck(kbd.fifo, 8) &&
                BootFifoCheck(kbd.fifo2, 0x1000) &&
                BootFifoCheck(kbd.scan_code_fifo, 0x1000) &&

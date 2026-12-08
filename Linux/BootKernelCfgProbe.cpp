@@ -105,7 +105,8 @@ void BootKernelCfgReport()
   BootHexField(", mounted HD ", bool(MountedDrive(kcfg_first_hd_drv_let)));
   SerialPutS(", home "); SerialPutS(blkdev.home_dir);
   BootHexField(", cache request ", cache_request);
-  BootHexLast(", cache bytes ", blkdev.cache_size);
+  BootHexField(", cache bytes ", blkdev.cache_size);
+  BootHexLast(", cache pool ", bp->alloced_u8s);
   BootHexField("UnholyOS: IDE auto count ", blkdev.mount_ide_auto_cnt);
   BootHexField(", first DVD ", blkdev.first_dvd_drv_let);
   BootHexField(", boot command port ", dvd->bd->base0);
