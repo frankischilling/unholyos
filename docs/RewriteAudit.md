@@ -14,7 +14,7 @@ build and runtime evidence.
 | `0000Boot` | 1 | 0 | 1 |
 | `Kernel` | 78 | 72 | 6 |
 | `Compiler` | 37 | 34 | 3 |
-| `Adam` outside DolDoc | 108 | 94 | 14 |
+| `Adam` outside DolDoc | 108 | 95 | 13 |
 | `Adam/DolDoc` | 28 | 27 | 1 |
 | `Apps` | 73 | 36 | 37 |
 | `Demo` | 224 | 92 | 132 |
@@ -22,9 +22,9 @@ build and runtime evidence.
 | `Misc` | 18 | 15 | 3 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **475** | **211** |
+| **Total** | **686** | **476** | **210** |
 
-The missing paths include 180 HolyC source or declaration files and 31 other files. Each is listed below.
+The missing paths include 179 HolyC source or declaration files and 31 other files. Each is listed below.
 
 ## DolDoc
 
@@ -262,7 +262,6 @@ Adam/Ctrls/MakeCtrls.HC
 Adam/DolDoc/DocExt.HC
 Adam/God/MakeGod.HC
 Adam/Gr/GrMV.HC
-Adam/Gr/MakeGr.HC
 Adam/Opt/Boot/DskISO9660.HC
 Adam/Opt/Boot/MakeBoot.HC
 Adam/Opt/Utils/MakeUtils.HC
@@ -615,7 +614,8 @@ Linux/make_tosz
   The boot probe verifies all 88 declarations resolve to callable entries.
   Child tasks inherit the Adam namespace. Missing and malformed source
   tests verify rollback before the desktop starts.
-  The first eight includes of `Adam/Gr/MakeGr.HC` supply the original
+  `Adam/Gr/MakeGr.cpp` owns the graphics startup sequence. Its first eight
+  includes follow `Adam/Gr/MakeGr.HC` and supply the original
   sprite lists and packed classes, bind the five graphics declarations,
   publish the graphics state and display dimensions, and compile the
   original text-base, graphics assembly, palette, and device-context
