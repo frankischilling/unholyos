@@ -4773,15 +4773,19 @@ report.
 ## Adam source namespace
 
 `Adam/MakeAdam.cpp` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
-`AMem.HC` and `TaskRep.HC`, then the original `AMathODE.HC` and the first
-eight includes of `Gr/MakeGr.HC`, before graphics contexts and user tasks
-are created. It owns their JIT
-functions and typed symbols in Adam's heaps. The shared compiler class
+`AMem.HC`, `TaskRep.HC`, and `AMathODE.HC` before calling the graphics
+startup in `Adam/Gr/MakeGr.cpp`. The graphics startup follows the source
+order in `Adam/Gr/MakeGr.HC` for its loaded includes. It supplies the
+graphics AOT declarations and publishes the native adapters after the
+DolDoc setup succeeds. Adam owns the JIT functions and typed symbols
+in its heaps. The shared compiler class
 table is chained above the kernel export table, preserving the raw
 exports needed by module relocations. The idle task and new child tasks
 inherit the published namespace. If an include is absent or compilation
 fails, the private tables and generated code are released and the
-startup gate prevents publication of the desktop.
+startup gate prevents publication of the desktop. The graphics rollback
+restores the palette and releases the contexts before Adam frees their
+source tables.
 
 The original `Gr/GrInitA.HC::GrInit1` registers both sprite lists.
 `Gr/Gr.HH` supplies the packed classes, constants and help indexes in the
