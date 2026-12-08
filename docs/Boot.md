@@ -6827,6 +6827,27 @@ The native images are `build/gcc/raw-report-test.iso` and
 configuration as the raw VGA probe above. The register panel gets
 instruction names from the compiler module's `Ui` entry.
 
+## HolyC static local storage
+
+`test-static-initializers` compiles a three-byte local static with `ExeFile`
+and checks that the configured fill byte reaches the end of its eight-byte
+allocation. It then compiles and loads a module with `Cmp` and `Load`.
+The module checks the initialized bytes, zero padding, the shared
+address of an empty static and the next declaration, and storage placement
+before the function entry.
+
+```sh
+make -j8 BUILD=build/gcc test-static-initializers
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-static-initializers
+build/gcc/Linux/TestBoot --static-initializers-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/static-initializers-reference
+```
+
+The harness boots `build/gcc/unholyos.iso`, `build/clang/unholyos.iso`, or
+the TempleOS DVD with QEMU 8.2.2, `-machine pc -cpu qemu64 -smp 1 -m 512
+-rtc clock=rt -boot d`, and QMP on standard input and output. The three
+expected result lines end in `34 165 165`, `8 0 1`, and `34 0 56`.
+
 ## Subsystem map
 
 | Area | Pinned TempleOS entry points | UnholyOS scope |

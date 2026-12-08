@@ -27,6 +27,7 @@ DISTRO_APP_TESTS += test-doldoc-conversion
 DISTRO_APP_TESTS += test-doldoc-demos
 DISTRO_APP_TESTS += test-statement-diagnostics
 DISTRO_APP_TESTS += test-global-initializers
+DISTRO_APP_TESTS += test-static-initializers
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)
