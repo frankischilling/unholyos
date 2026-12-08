@@ -128,6 +128,31 @@ I64 BranchMaskWideTest(I64 noreg x)
   return (GetRFlags&0x8C1)|0x1000;
 }
 
+I64 BranchMixedMemory(I64 noreg x,I32 noreg y)
+{
+  if (x!=y) return GetRAX;
+  return GetRAX+1;
+}
+
+I64 BranchByteMemory(U8 noreg x)
+{
+  SetRAX(0x1357);
+  if (x) return GetRAX;
+  return GetRAX+1;
+}
+
+I64 BranchReturnOne(I64 noreg x,I64 noreg y)
+{
+  return 1;
+}
+
+I64 BranchReturnFlags()
+{
+  asm {STC};
+  BranchReturnOne(0,0);
+  return GetRFlags&0x8C1;
+}
+
 U0 IntegerBranchProbe()
 {
   "CB %X %X %X\n",BranchSigned(-1,1),BranchUnsigned(-1,1),BranchEqual(-1,-1);
@@ -140,6 +165,8 @@ U0 IntegerBranchProbe()
   "CB mask %X %X %X %X %X %X %X\n",BranchMaskByte(128),BranchMaskWord(32768),
       BranchMaskDWord(0x80000000),BranchMaskByte(256),BranchMaskRAX(0x1010000C0000000),
       BranchMaskQWord(0x8000000000000000),BranchMaskWideTest(0x80000000);
+  "CB memory %X %X %X %X %X\n",BranchMixedMemory(0,-2147483648),
+      BranchMixedMemory(7,7),BranchByteMemory(0x80),BranchByteMemory(0),BranchReturnFlags;
   "CB DONE\n";
 }
 

@@ -4602,6 +4602,15 @@ selects byte TEST or a wider BT. Other masks that fit in 32 bits use
 the AL, AX or EAX forms in `Compiler/BackC.HC::ICAndBranch`. The
 probes check the selected condition flags and accumulator values.
 
+`Compiler/BackC.HC::ICAssign` and `Compiler/BackLib.HC::ICMov` load a
+direct integer memory operand into the destination register. When both
+operands are in memory and the assignment result is discarded, the copy
+uses RBX and leaves RAX intact. `Compiler/BackB.HC::ICCmpAndBranch`
+extends a direct narrow right operand into RAX before comparing it with
+the left qword in memory. `ICTestAndBranch` tests a direct byte in memory
+without loading it into RAX. Constant integer returns use the immediate
+forms from `ICMov`, including its flag-setting zero idiom.
+
 The DVD carries all eight original `Demo/Asm` programs by Terry A. Davis
 from the pinned TempleOS tree. `make test-assembler-demos` verifies the
 packaged bytes and runs every program in the HolyC shell. It checks the

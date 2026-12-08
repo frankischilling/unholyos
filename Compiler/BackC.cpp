@@ -45,35 +45,6 @@ static bool FrameAddress(const COptAddress &addr)
   return addr.valid && addr.base==NO_IC && addr.index==NO_IC;
 }
 
-struct CDirectAddress
-{
-  uint8_t base,index,shift;
-  int32_t disp;
-};
-
-static bool DirectAddress(const CIntermediateCode *code,
-                          const CIntermediateCode &node,CDirectAddress &direct)
-{
-  if (node.code!=IC_DEREF || node.local_reg)
-    return false;
-  const auto &addr=node.address;
-  const auto base=addr.valid?addr.base:node.left;
-  const auto index=addr.valid?addr.index:NO_IC;
-  auto address_reg=[&](uint32_t i) {
-    return TypeSize(code[i].type)==8?ICLocalReg(code[i]):0;
-  };
-  if (!addr.valid && code[base].code==IC_RBP) {
-    direct={5,16,0,int32_t(code[base].data)};
-    return true;
-  }
-  const uint8_t base_reg=base==NO_IC?5:address_reg(base);
-  const uint8_t index_reg=index==NO_IC?16:address_reg(index);
-  if (!base_reg || !index_reg)
-    return false;
-  direct={base_reg,index_reg,addr.shift,addr.disp};
-  return true;
-}
-
 static bool FloatOp(const CIntermediateCode &node)
 {
   if (node.type!=RT_F64) return false;
@@ -408,13 +379,20 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
     return false;
   const auto &target=code[node.left],&source=code[node.right];
   if (!target.local_reg || node.type!=target.type ||
-      !IsInt(target.type) || !IsInt(source.type) ||
-      (!source.local_reg && source.code!=IC_IMM_I64))
+      !IsInt(target.type) || !IsInt(source.type))
+    return false;
+  CDirectAddress direct;
+  const bool memory=DirectAddress(code,source,direct);
+  if (!memory && !source.local_reg && source.code!=IC_IMM_I64)
     return false;
 
   // ICAssign writes the destination register directly. ICMov drops a self-copy.
   CCodeOut::CSourceLine line(out,node.line_num);
-  if (source.code==IC_IMM_I64)
+  if (memory) {
+    CCodeOut::CSourceLine source_line(out,source.line_num);
+    out.Memory(CMemOp::Load,source.type,direct.base,direct.index,direct.shift,
+               direct.disp,target.local_reg);
+  } else if (source.code==IC_IMM_I64)
     out.MoveImmediate(target.local_reg,source.data);
   else if (target.local_reg!=source.local_reg)
     out.LocalMove(target.local_reg,source.local_reg);
@@ -423,22 +401,26 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
-static bool EmitRegMemAssign(CCodeOut &out,const CIntermediateCode *code,
-                              const CIntermediateCode &node)
+static bool EmitDirectMemAssign(CCodeOut &out,const CIntermediateCode *code,
+                                 const CIntermediateCode &node)
 {
   if (node.code!=IC_ASSIGN || node.locked)
     return false;
   const auto &target=code[node.left],&source=code[node.right];
-  const auto reg=ICLocalReg(source);
-  CDirectAddress direct;
-  if (!reg || node.type!=target.type || !IsInt(target.type) ||
-      !DirectAddress(code,target,direct))
+  auto reg=ICLocalReg(source);
+  CDirectAddress dst,src;
+  if (node.type!=target.type || !IsInt(target.type) || !IsInt(source.type) ||
+      !DirectAddress(code,target,dst) || (!reg && !DirectAddress(code,source,src)))
     return false;
 
-  // ICAssign passes the source register to ICMov when the result is unused.
+  // ICMov stages a memory source through RBX and leaves RAX alone.
   CCodeOut::CSourceLine line(out,node.line_num);
-  out.Memory(CMemOp::Store,target.type,direct.base,direct.index,direct.shift,
-             direct.disp,reg);
+  if (!reg) {
+    reg=3;
+    CCodeOut::CSourceLine source_line(out,source.line_num);
+    out.Memory(CMemOp::Load,source.type,src.base,src.index,src.shift,src.disp,reg);
+  }
+  out.Memory(CMemOp::Store,target.type,dst.base,dst.index,dst.shift,dst.disp,reg);
   return true;
 }
 
@@ -1574,12 +1556,17 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
     const bool swap=integer && CompareImm32(left);
     if (integer && (swap || CompareImm32(right)))
       return EmitCompareImmBranch(out,code,condition,branch,swap,stack_slots);
-    if (const auto reg=ICLocalReg(right); integer && reg && TypeSize(left.type)==8) {
-      CDirectAddress direct;
-      if (DirectAddress(code,left,direct)) {
-        // The register read has no side effect, so CMP can load the left operand.
-        out.Memory(CMemOp::CmpMemReg,left.type,direct.base,direct.index,
-                   direct.shift,direct.disp,reg);
+    if (integer && TypeSize(left.type)==8) {
+      CDirectAddress lhs,rhs;
+      const auto reg=ICLocalReg(right);
+      const bool extend=TypeSize(right.type)<8 && DirectAddress(code,right,rhs);
+      if ((reg || extend) && DirectAddress(code,left,lhs)) {
+        // ICCmpAndBranch loads the narrow operand into RAX, then reads the left.
+        if (extend) {
+          CCodeOut::CSourceLine line(out,right.line_num);
+          out.Memory(CMemOp::Load,right.type,rhs.base,rhs.index,rhs.shift,rhs.disp);
+        }
+        out.Memory(CMemOp::CmpMemReg,left.type,lhs.base,lhs.index,lhs.shift,lhs.disp,reg);
         const bool uns=condition.cmp_unsigned || IsUnsigned(left.type) || IsUnsigned(right.type);
         out.LabelConditionBranch(branch,CmpCondition(condition.code,uns)^(branch.code==IC_BR_ZERO),
                                  code[branch.right].data);
@@ -1607,7 +1594,12 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
       return !out.failed;
     }
   }
-  if (const auto reg=ICLocalReg(condition); reg && TypeSize(condition.type)==8)
+  CDirectAddress direct;
+  if (TypeSize(condition.type)==1 && DirectAddress(code,condition,direct)) {
+    // ICTestAndBranch uses TEST byte [mem],0xFF without touching RAX.
+    out.Memory(CMemOp::TestBit,condition.type,direct.base,direct.index,direct.shift,direct.disp);
+    out.Bytes(UINT8_MAX);
+  } else if (const auto reg=ICLocalReg(condition); reg && TypeSize(condition.type)==8)
     out.Test(reg);
   else {
     if (!Emit(out,code,branch.left,0,stack_slots))
@@ -1699,7 +1691,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
           }
         }
         if (EmitLocalRegAssign(out,code,expression,false) ||
-            EmitRegMemAssign(out,code,expression) ||
+            EmitDirectMemAssign(out,code,expression) ||
             EmitMemImmediateAssign(out,code,expression,false) ||
             EmitRaxAssign(out,code,expression,false) ||
             EmitLocalAddSubConst(out,code,expression,false,1,stack_slots)) {
@@ -1737,7 +1729,11 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
       }
       [[fallthrough]];
     default:
-      if (node.left != NO_IC &&
+      if (node.code==IC_RETURN_VAL && node.left!=NO_IC && IsInt(type) &&
+          code[node.left].code==IC_IMM_I64) {
+        CCodeOut::CSourceLine source_line(out,code[node.left].line_num);
+        out.MoveImmediate(0,code[node.left].data);
+      } else if (node.left != NO_IC &&
           !EmitValue(out, code, node.left, 0, stack_slots,
                      node.code == IC_RETURN_VAL ? type : code[node.left].type))
         return false;
