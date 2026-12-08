@@ -6744,6 +6744,25 @@ so the traces leave the demo frames intact. It removes the device
 before the terminal starts. Booting the raw renderer on a VGA
 text-mode console remains unverified.
 
+## Original software interrupt lecture
+
+The distribution ships Terry A. Davis's `Demo/Lectures/InterruptDemo.HC`
+byte for byte from the pinned checkout. The guest compiles and runs it
+through the normal HolyC prompt. Its original code installs an `I_USER`
+trap gate, measures the x87 sign change through `INT` and `CALL`, and
+restores the previous interrupt vector.
+
+The probe then calls both original routines on positive and negative
+finite values, positive and negative zero, and a subnormal. It compares
+the exact result bits and checks the interrupt vector after restoring it.
+Both guests use QEMU PC with `qemu64`, one vCPU, and 512 MiB.
+
+```sh
+make -j8 test-interrupt-demo
+build/Linux/TestBoot --interrupt-demo-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/interrupt-demo-reference
+```
+
 ## Original serial driver
 
 The distribution includes Terry A. Davis's `Doc/Comm.HC` byte for byte

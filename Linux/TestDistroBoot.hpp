@@ -20,6 +20,7 @@
 #include "TestF64FileDemos.hpp"
 #include "TestCarryDemo.hpp"
 #include "TestTimeIns.hpp"
+#include "TestInterruptDemo.hpp"
 #include "TestDolDocConversion.hpp"
 #include "TestDolDocDemos.hpp"
 #include "TestStatementDiagnostics.hpp"
@@ -419,6 +420,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--f64-file-demos" || mode == "--f64-file-demos-reference" ||
       mode == "--carry-demo" || mode == "--carry-demo-reference" ||
       mode == "--time-ins" || mode == "--time-ins-reference" ||
+      mode == "--interrupt-demo" || mode == "--interrupt-demo-reference" ||
       mode == "--doldoc-conversion" || mode == "--doldoc-conversion-reference" ||
       mode == "--doldoc-demos" || mode == "--doldoc-demos-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
@@ -456,6 +458,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Doc/Comm.HC","Comm.HC","Doc");
       VerifyHostModuleMedia(media,"Linux/Fixtures/CommProbe.HC","CommProbe.HC");
     }
+    if (mode=="--interrupt-demo")
+      VerifyHostModuleMedia(media,"Demo/Lectures/InterruptDemo.HC",
+                            "InterruptDemo.HC","Demo/Lectures");
     if (mode == "--home-default-tools")
       VerifyHostModuleMedia(media,"Linux/Fixtures/HomeDefaultToolsProbe.HC",
                             "HomeDefaultToolsProbe.HC");
@@ -721,6 +726,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--time-ins")) {
       VerifyTimeIns(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--interrupt-demo")) {
+      VerifyInterruptDemo(test);
       vm.Quit();
       return 0;
     }

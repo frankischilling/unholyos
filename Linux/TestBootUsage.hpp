@@ -269,6 +269,7 @@ static void PrintBootUsage(const char *program)
             << " --statement-diagnostics[-reference] qemu image.iso capture-dir\n"
             << " --global-initializers[-reference] qemu image.iso capture-dir\n"
             << " --comm[-reference] qemu image.iso capture-dir\n"
+            << " --interrupt-demo[-reference] qemu image.iso capture-dir\n"
             << " --drive-reports[-reference] qemu image.iso capture-dir\n"
             << " --raw-graphics-demos[-reference] qemu image.iso capture-dir\n"
             << " --ring3-demo[-reference] qemu image.iso capture-dir\n"
