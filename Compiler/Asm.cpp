@@ -223,7 +223,11 @@ public:
           return false;
         MemCpy(image, buf, size);
       }
-      return Publish(image);
+      if (!Publish(image))
+        return false;
+      if (cc.opts&OPTF_TRACE)
+        TraceCode(image,size);
+      return true;
     }
     // Named labels keep the image alive after this assembler is destroyed.
     bool keep = false;
@@ -238,6 +242,8 @@ public:
       return false;
     }
     const bool okay = Publish(image);
+    if (okay && (cc.opts&OPTF_TRACE))
+      TraceCode(image,size);
     if (size && (!keep || (!owned && !okay)))
       Free(image);
     return okay;

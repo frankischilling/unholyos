@@ -921,6 +921,10 @@ constexpr CTextProbe doc_print_probe{
     "doc-print", "/DocPrintProbe.HC", "", "Doc print variants ", "DONE",
     "Doc print variants 7F DONE\n", {}, true};
 
+constexpr CTextProbe compiler_trace_probe{
+    "compiler-trace", "/CompilerTraceProbe.HC", "", "Compiler trace ", "DONE",
+    "Compiler trace 3F 3F 1 DONE\n", {}, true};
+
 constexpr CTextProbe task_output_probe{
     "task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",
     "Task output 4F DONE\n", {}, true};

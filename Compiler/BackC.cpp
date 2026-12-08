@@ -1853,6 +1853,8 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
                node.left);
     }
   COCFloatConstsCopy(result+float_start,float_consts);
+  if (coc.cmp && (coc.cmp->opts&OPTF_TRACE))
+    TraceCode(result,total_size);
   if (bytes)
     *bytes = total_size;
   return result;

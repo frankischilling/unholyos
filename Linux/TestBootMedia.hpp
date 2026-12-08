@@ -168,7 +168,7 @@ constexpr std::string_view compiler_public_names[]{
     "Cmp", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
-    "MemberFind", "OptClassFwd", "U", "Ui", "Un", "Option", "GetOption", "EdRenumAsm",
+    "MemberFind", "OptClassFwd", "U", "Ui", "Un", "Option", "GetOption", "Trace", "Echo", "EdRenumAsm",
     "CmpCtrlNew", "CmpCtrlDel", "CmpCtrlSize", "Lex", "PrsKeyWord", "LexGetChar", "LexFirstRem", "LexAttachDoc",
     "LexPush", "LexPopRestore", "LexPopNoRestore",
     "LexExcept", "IsLexExpression2Bin", "LexExpression", "LexExpression2Bin",

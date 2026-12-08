@@ -342,16 +342,19 @@ int64_t LexGetChar(CCmpCtrl &cc)
     cc.flags &= ~CCF_USE_LAST_U16;
     return cc.last_U16;
   }
+  int64_t ch;
   while (true) {
     auto *file = cc.lex_include_stk;
-    uint8_t ch = cc.cur_buf_ptr ? static_cast<uint8_t>(*cc.cur_buf_ptr) : 0;
+    ch = cc.cur_buf_ptr ? static_cast<uint8_t>(*cc.cur_buf_ptr) : 0;
     if (!ch) {
       if (file->flags & LFSF_DOC) {
         int64_t doc_char = LexDocChar(cc, *file);
         if (doc_char == LEX_RESCAN)
           continue;
-        if (doc_char != TK_EOF)
-          return cc.last_U16 = doc_char;
+        if (doc_char != TK_EOF) {
+          ch=doc_char;
+          break;
+        }
       }
       if (!file->next) {
         if (!(cc.flags & CCF_PMT))
@@ -377,8 +380,10 @@ int64_t LexGetChar(CCmpCtrl &cc)
       LexFilePop(cc);
       file = cc.lex_include_stk;
       cc.cur_buf_ptr = file->buf_ptr;
-      if (file->last_U16)
-        return cc.last_U16 = file->last_U16;
+      if (file->last_U16) {
+        ch=file->last_U16;
+        break;
+      }
       continue;
     }
     ++cc.cur_buf_ptr;
@@ -388,11 +393,16 @@ int64_t LexGetChar(CCmpCtrl &cc)
       ++file->line_num;
       __atomic_add_fetch(&cmp.compiled_lines, 1, __ATOMIC_RELAXED);
       file->line_start = cc.cur_buf_ptr;
-    } else if (ch == CH_SHIFT_SPACE) {
-      ch = ' ';
     }
-    return cc.last_U16 = ch;
+    break;
   }
+  if (ch==CH_SHIFT_SPACE)
+    ch=' ';
+  cc.last_U16=ch;
+  if ((cc.opts&OPTF_ECHO) && uint64_t(ch)<256 &&
+      (char_bmp_printable[ch>>5] & (uint32_t{1}<<(ch&31))))
+    PutKeyCpp(ch,0);
+  return cc.last_U16;
 }
 
 static char *LexFirstRem(CCmpCtrl &cc, const uint8_t *marker, int64_t *len)

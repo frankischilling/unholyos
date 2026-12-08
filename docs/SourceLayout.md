@@ -4249,6 +4249,15 @@ release or externally forced replacement of optical media remain limitations.
 
 ## Initial optimizer passes
 
+`Compiler/CMisc.cpp` implements `Echo` and `Trace` from `Compiler/CMisc.HC`
+through the active compiler's option record. `Compiler/Lex.cpp::LexGetChar`
+sends printable input to the key device as Terry A. Davis's `LexGetChar` does, including
+characters read from DolDoc source. `Trace` calls the instruction decoder on
+the emitted JIT and AOT bodies from `BackC.cpp::COCCompile` and on resolved
+standalone JIT assembly from `Asm.cpp`. The trace decoder stays within the
+emitted allocation. Optimizer pass listings through `PassTrace` remain open.
+[TempleOS Debugging Overview](https://tinkeros.github.io/WbTempleOS/Doc/DbgOverview.html)
+
 `Compiler/OptPass012.cpp` implements the constant simplification and
 immediate-operation parts of `OptPass012.HC`. The parser already constructs
 typed, indexed expression trees, so the pass operates on their links instead

@@ -183,6 +183,7 @@ class CPrsStmt
 public:
   CPrsStmt(CCmpState &state, CCodeCtrl &coc) : state(state), cc(state.cc), coc(coc)
   {
+    coc.cmp=&cc;
     if (cc.htc.fun)
       leave = coc.LabelNew();
   }
@@ -995,7 +996,6 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
   auto *old_local = cc.htc.local_var_lst, *old_fun = cc.htc.fun;
   cc.htc.local_var_lst = cc.htc.fun = fun;
   CCodeCtrl coc;
-  coc.cmp = &cc;
   CPrsStmt ps(state, coc);
   uint8_t *machine = nullptr;
   size_t size;
