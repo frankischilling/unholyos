@@ -229,6 +229,29 @@ I64 BackendRegStore(CBackendRegStore reg RDI *dst,I64 reg RSI value,
   return 100000*incoming+frame;
 }
 
+I64 BackendLiteralStore(CBackendRegStore reg RDI *dst,I64 reg R12 index)
+{
+  SetRAX(83);
+  dst->bytes[1]=0x142;
+  dst->word=0x1789A;
+  dst->dword=0x112345678;
+  dst->qwords[0]=-0x80000000;
+  dst->qwords[index]=0x80000000;
+  return GetRAX;
+}
+
+I64 BackendNarrowArgRead(I64 noreg value)
+{
+  I64 noreg incoming=GetRAX;
+  return incoming+value;
+}
+
+I64 BackendNarrowArg(I16 reg R12 value)
+{
+  SetRAX(83);
+  return BackendNarrowArgRead(value);
+}
+
 U0 BackendProbe()
 {
   I64 res=0,i,t0,t1,seen;
@@ -305,6 +328,13 @@ U0 BackendProbe()
       stores.word==-19 && stores.dword==0x1234FFED &&
       stores.qwords[0]==17 && stores.qwords[1]==0xFEDCBA981234FFED)
     res|=0x1000000;
+  if (BackendLiteralStore(&stores,1)==83 &&
+      stores.bytes[0]==1 && stores.bytes[1]==0x42 && stores.bytes[2]==3 &&
+      stores.word==0x789A && stores.dword==0x12345678 &&
+      stores.qwords[0]==-0x80000000 && stores.qwords[1]==0x80000000)
+    res|=0x2000000;
+  if (BackendNarrowArg(-17)==66)
+    res|=0x4000000;
   "Backend probe %X\n",res;
 }
 

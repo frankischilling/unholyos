@@ -4392,8 +4392,10 @@ slots and register-based operands with a displacement or scaled index.
 Reading or writing RAX does not block address folding in `OptPass4.HC`.
 The backend probe checks byte, word, doubleword and quadword stores and
 verifies that the sequence leaves the accumulator intact.
-`BackLib.HC::ICMov` also writes integer immediates directly
-to the destination register, keeping the full value for narrow locals.
+`BackLib.HC::ICMov` stores discarded integer literals through folded
+addresses. A quadword literal outside the signed 32-bit range passes
+through RBX. It also writes integer immediates directly to the
+destination register, keeping the full value for narrow locals.
 Zero and small positive immediates use the reference XOR sequence and
 its flags. A discarded assignment leaves RAX intact.
 `OptPass3.cpp` tracks whether
@@ -4704,9 +4706,10 @@ updates the destination.
 It uses sign-extended immediate pushes for signed byte and dword values
 and uses RBX for wider constants and narrow memory loads. Call arguments
 use those forms for constants, registers, and memory addressed by the
-frame or assigned registers. Numeric conversions use the expression
-emitter. `ArgumentPushProbe.HC` checks the
-delivered values and the value of RAX at callee entry.
+frame or assigned registers. A narrow register local passes its full
+register value and leaves RAX intact. Numeric conversions use the
+expression emitter. The argument and backend probes check delivered
+values and RAX at callee entry.
 
 `BackLib.HC::ICLea` pushes a string literal's address as a 32-bit
 immediate. The AOT module uses the standard absolute relocation for

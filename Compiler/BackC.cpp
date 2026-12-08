@@ -397,9 +397,8 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
       }
     }
     if (node.code==IC_DEREF) {
-      const bool wide=TypeSize(node.type)==8;
-      if (node.local_reg && wide) {
-        out.PushReg(node.local_reg);
+      if (const auto reg=ICLocalReg(node)) {
+        out.PushReg(reg);
         return true;
       }
       if (!node.local_reg) {
@@ -465,8 +464,8 @@ static bool EmitRegMemAssign(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
-static bool EmitFrameImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
-                                     const CIntermediateCode &node,bool used)
+static bool EmitMemImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
+                                   const CIntermediateCode &node,bool used)
 {
   if (node.code!=IC_ASSIGN || node.locked)
     return false;
@@ -477,7 +476,8 @@ static bool EmitFrameImmediateAssign(CCodeOut &out,const CIntermediateCode *code
   COptAddress address=target.address;
   if (!address.valid)
     OptAddress(code,target.left,address);
-  if (!FrameAddress(address))
+  CDirectAddress direct{5,16,0,address.disp};
+  if (!FrameAddress(address) && (used || !DirectAddress(code,target,direct)))
     return false;
 
   CCodeOut::CSourceLine line(out,node.line_num);
@@ -485,11 +485,13 @@ static bool EmitFrameImmediateAssign(CCodeOut &out,const CIntermediateCode *code
   const auto value=int64_t(source.data);
   // ICMov uses a sign-extended imm32 for qwords or stages the literal in RBX.
   if (width<8 || (INT32_MIN<=value && value<=INT32_MAX)) {
-    out.Memory(CMemOp::StoreImm,target.type,5,16,0,address.disp);
+    out.Memory(CMemOp::StoreImm,target.type,direct.base,direct.index,direct.shift,
+               direct.disp);
     out.Immediate(source.data,width==8?4:width);
   } else {
     out.MoveImmediate(3,source.data);
-    out.Memory(CMemOp::Store,target.type,5,16,0,address.disp,3);
+    out.Memory(CMemOp::Store,target.type,direct.base,direct.index,direct.shift,
+               direct.disp,3);
   }
   if (used)
     out.Memory(CMemOp::Load,target.type,5,16,0,address.disp);
@@ -1033,7 +1035,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   if (op == IC_ASSIGN || ICIsCompoundAssign(op)) {
     if (EmitLocalRegAssign(out,code,node,true) ||
-        EmitFrameImmediateAssign(out,code,node,true) ||
+        EmitMemImmediateAssign(out,code,node,true) ||
         EmitRaxAssign(out,code,node,true) ||
         EmitLocalAddSubConst(out,code,node,true,depth,stack_slots))
       return !out.failed;
@@ -1687,7 +1689,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
         }
         if (EmitLocalRegAssign(out,code,expression,false) ||
             EmitRegMemAssign(out,code,expression) ||
-            EmitFrameImmediateAssign(out,code,expression,false) ||
+            EmitMemImmediateAssign(out,code,expression,false) ||
             EmitRaxAssign(out,code,expression,false) ||
             EmitLocalAddSubConst(out,code,expression,false,1,stack_slots)) {
           if (out.failed)
