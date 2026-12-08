@@ -256,6 +256,7 @@ static void PrintBootUsage(const char *program)
             << " --infile-demos[-reference] qemu image.iso capture-dir\n"
             << " --f64-file-demos[-reference] qemu image.iso capture-dir\n"
             << " --compiler-trace[-reference] qemu image.iso capture-dir\n"
+            << " --carry-demo[-reference] qemu image.iso capture-dir\n"
             << " --drive-reports[-reference] qemu image.iso capture-dir\n"
             << " --raw-graphics-demos[-reference] qemu image.iso capture-dir\n"
             << " --ring3-demo[-reference] qemu image.iso capture-dir\n"

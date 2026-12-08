@@ -4591,6 +4591,11 @@ operand uses its declared width, including literal truncation for
 byte and word operands. Register operands use the register width.
 The flags remain available to `GetRFlags` and `Carry`.
 
+The DVD includes Terry A. Davis's original `Demo/Carry.HC`.
+`make test-carry-demo` captures the whole output to a DolDoc document
+and checks the two-word counter, the two-word shift and every bit in
+the conditional branch loop.
+
 Integer chains compare promoted 64-bit locals in their assigned
 registers. Other paths save the left operand before evaluating the
 right. Equality uses the integer bits as in

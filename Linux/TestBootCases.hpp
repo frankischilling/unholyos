@@ -20,6 +20,7 @@
 #include "TestAssemblerDemos.hpp"
 #include "TestInFileDemos.hpp"
 #include "TestF64FileDemos.hpp"
+#include "TestCarryDemo.hpp"
 #include "TestFontEditor.hpp"
 #include "TestPickingDemos.hpp"
 #include "TestLightTable.hpp"
@@ -409,6 +410,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--assembler-demos" || mode == "--assembler-demos-reference" ||
       mode == "--infile-demos" || mode == "--infile-demos-reference" ||
       mode == "--f64-file-demos" || mode == "--f64-file-demos-reference" ||
+      mode == "--carry-demo" || mode == "--carry-demo-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
@@ -557,6 +559,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--f64-file-demos")
       for (const auto *name:f64_file_demos)
         VerifyHostModuleMedia(media,fs::path("Demo/SortFileDemo")/name,name,"Demo/SortFileDemo");
+    if (mode == "--carry-demo")
+      VerifyHostModuleMedia(media,"Demo/Carry.HC","Carry.HC","Demo");
     if (mode == "--mp-radix") {
       VerifyHostModuleMedia(media,"Demo/MultiCore/MPRadix.HC","MPRadix.HC","Demo/MultiCore");
       VerifyHostModuleMedia(media,"Linux/Fixtures/QSort4Probe.HC","QSort4Probe.HC");
@@ -676,6 +680,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--f64-file-demos")) {
       VerifyF64FileDemos(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--carry-demo")) {
+      VerifyCarryDemo(test);
       vm.Quit();
       return 0;
     }
