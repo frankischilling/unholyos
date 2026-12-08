@@ -31,7 +31,9 @@ static void VerifyStaticInitializers(CCharacterGraphicsTest &test)
 
   write("STAT.HC",{"public I64i SLAddr(I64i i){",
                    "static U8 a[3]={13,21,34},z[],b=56;",
-                   "if(i==0)return &a;if(i==1)return &z;return &b;}"});
+                   "if(i==0)return &a;if(i==1)return &z;return &b;}",
+                   "public I64i SLText(I64i i){",
+                   R"(static U8 *p=\"parity\";if(i)return p;return &p;})"});
   command(R"("SL cmp %d\n",Cmp("STAT.HC",,"STAT.BIN");)","SL cmp 0");
   test.enter_setup(R"(Load("STAT.BIN");)");
   test.enter_setup(R"(CHash *slex=HashFind("SLAddr",Fs->hash_table,HTT_EXPORT_SYS_SYM);)");
@@ -40,6 +42,9 @@ static void VerifyStaticInitializers(CCharacterGraphicsTest &test)
   test.enter_setup(R"(s2=CallExtStr("SLAddr",2);)");
   command(R"("SL layout %d %d %d\n",s1-s0,s2-s1,HashVal(slex)>s2;)","SL layout 8 0 1");
   command(R"("SL bytes %d %d %d\n",s0(U8 *)[2],s0(U8 *)[7],s2(U8 *)[0];)","SL bytes 34 0 56");
+  test.enter_setup(R"(I64 sltext=CallExtStr("SLText",1);)");
+  test.enter_setup(R"(I64 slslot=CallExtStr("SLText",0);)");
+  command(R"("SL text %d %s\n",sltext-slslot,sltext;)","SL text 8 parity");
   test.enter_setup("Free(slsrc);");
 
   test.save_diagnostic("static-initializers.dd");
