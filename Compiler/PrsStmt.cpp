@@ -1198,7 +1198,7 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
                  reinterpret_cast<const uint8_t *>(alias->name));
   if (bootstrap_alias) {
     if (!alias->data || var->flags || var->size != alias->size ||
-        !(var->sym.import_name = StrNew(name, heap))) {
+        !(var->sym.import_name = StrNew(name, task->data_heap))) {
       state.parse_error = "Invalid bootstrap global alias ";
       HashDel(&var->sym.hash);
       return false;

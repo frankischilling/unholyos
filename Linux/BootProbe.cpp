@@ -875,6 +875,14 @@ static void BootAggregateReport(const CDrv &dv)
   auto malformed = ExePutS("class AggPartial {U8 first; I16 bad[-1];};",
                            nullptr, 0);
   auto omitted = ExePutS("U16 agg_bad_array[]={1};", nullptr, 0);
+  auto *array = reinterpret_cast<CHashGlblVar *>(
+      HashFind("agg_bad_array", table, HTT_GLBL_VAR));
+  bool retained = !omitted.okay && array && array->data_addr &&
+                  !array->size && array->dim.next && !array->dim.next->cnt;
+  if (array) {
+    HashRemove(&array->sym.hash, table);
+    HashDel(&array->sym.hash);
+  }
   auto stat = ExePutS("I64 AggBadStatic() { static I16 a[2]={1}; return 0; }",
                        nullptr, 0);
   auto *still_pending = reinterpret_cast<CHashClass *>(
@@ -890,7 +898,7 @@ static void BootAggregateReport(const CDrv &dv)
                         nullptr, 0);
   bool reused = HashFind("AggPartial", table, HTT_CLASS) == pending;
   BootHexLine("aggregate checks ",(init.okay && init.value == 0xA507A5) | (pending_ok << 1) |
-               ((!omitted.okay && !stat.okay && clean) << 2) |
+               ((retained && !stat.okay && clean) << 2) |
                ((retry.okay && retry.value == 2 && reused) << 3));
 }
 

@@ -978,7 +978,7 @@ private:
               !var[6] && var[12] && Read<3>(var[12])[1] == count && type &&
               ReadGuestName(vm, Read<2>(type)[1]) == (point_map ? "U8" : "I64"),
           ("Invalid original sprite array " + name).c_str());
-    Allocation(data, 1, size);
+    Allocation(data, 0, size);
     Check(point_map ? GuestBytesEqual(vm, data, {points, sizeof(points)}) :
                       Read<sizes.size()>(data) == sizes,
           ("Invalid contents of original sprite array " + name).c_str());
@@ -1133,8 +1133,8 @@ private:
             }
           } else if (type == 8) {
             Check(!classes, "Typed global in the wrong Adam table");
-            Allocation(address, 1, 136);
             const auto var = Read<17>(address);
+            Allocation(address, var[3] ? 0 : 1, sizeof(CHashGlblVar));
             String(var[1]);
             String(var[3]);
             String(var[4]);
@@ -1170,7 +1170,7 @@ private:
                         var[8] == size && var[9] == GVF_ARRAY && !var[6] && var[12] &&
                         Read<3>(var[12])[1] == uint64_t(count) && palette_arrays.insert(name).second,
                     "Invalid original palette global");
-              Allocation(data, 1, size);
+              Allocation(data, 0, size);
             } else if (name == "gr_x_offsets" || name == "gr_y_offsets" ||
                        name == "gr_x_offsets2" || name == "gr_y_offsets2") {
               const auto link=ReadGuestName(vm,var[3]);
@@ -1181,7 +1181,7 @@ private:
                         var[8]==count*sizeof(uint64_t) && var[9]==GVF_ARRAY && !var[6] &&
                         var[12] && Read<3>(var[12])[1]==count && math_arrays.insert(name).second,
                     "Invalid original graphics offsets");
-              Allocation(data,1,var[8]);
+              Allocation(data,0,var[8]);
             } else if (var[3] && (name == "polypt_map" || name == "sprite_elem_base_sizes")) {
               SpriteArray(name, var, data);
             } else if (name == "sys_clip_vertex_head" || name == "sys_clip_tri_head") {
@@ -1193,7 +1193,7 @@ private:
                         link.find("/Adam/Gr/SpriteMesh.HC,") != std::string::npos &&
                         mesh_clipboards.insert(name).second,
                     "Invalid original mesh clipboard declaration");
-              Allocation(data, 1, size);
+              Allocation(data, 0, size);
               Check(Read<2>(data) == std::array<uint64_t, 2>{data,data},
                     "Original mesh clipboard was not initialized");
             } else if (name == "heaplog_head" || name == "heaplog_hc" ||
@@ -1202,7 +1202,7 @@ private:
                         !var[9] && HeapLogSource(ReadGuestName(vm, var[3])) &&
                         heap_log_globals.insert(name).second,
                     "Invalid original heap logger global");
-              Allocation(data, 1, sizeof(uint64_t));
+              Allocation(data, 0, sizeof(uint64_t));
               if (name != "heaplog_hc_watched")
                 Check(!Read<1>(data)[0], "Heap logger initialized global starts nonzero");
             } else if (name == "ode_alloced_factor") {
@@ -1211,7 +1211,7 @@ private:
                         link.starts_with("FL:") &&
                         link.find("/Adam/AMathODE.HC,") != std::string::npos,
                     "ODE time budget is not owned by the original source");
-              Allocation(data, 1, sizeof(double));
+              Allocation(data, 0, sizeof(double));
               ode_factor = true;
             } else
               Check(var[9] & GVF_ALIAS, "Adam runtime global is not a native alias");

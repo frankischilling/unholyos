@@ -18,6 +18,8 @@ static void VerifyGlobalInitializers(CCharacterGraphicsTest &test)
   test.enter_setup("I64 gvself=(&gvself)(I64);");
   command(R"("GV self %d\n",gvself==(&gvself)(I64);)","GV self 1");
   command(R"("GV code heap %d\n",MHeapCtrl(&gvself)==Fs->code_heap;)","GV code heap 1");
+  test.enter_setup(R"(CHash *gvrecord=HashFind("gvself",Fs->hash_table,HTT_GLBL_VAR);)");
+  command(R"("GV record heap %d\n",MHeapCtrl(gvrecord)==Fs->code_heap;)","GV record heap 1");
 
   test.enter_setup("U8 *gvtext=CAlloc(128);");
   test.enter_setup(R"(StrCpy(gvtext,"\x23exe {Option(OPTf_GLBLS_ON_DATA_HEAP,1);};\n");)");
