@@ -72,7 +72,7 @@ static void WriteDVDImage(const fs::path &image,const Bytes &disc)
 }
 
 static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
-                               const fs::path &dir,bool reference)
+                               const fs::path &dir,const fs::path &disk,bool reference)
 {
   try {
     fs::create_directories(dir);
@@ -80,7 +80,7 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     const auto image=dir/"supplementary.iso";
     WriteDVDImage(image,disc);
 
-    CMonitor vm(qemu,boot_media,dir,"pc","512",false,{},false,reference);
+    CMonitor vm(qemu,boot_media,dir,"pc","512",false,disk,false,reference);
     vm.Connect();
     const auto boot=reference ? "" : vm.Boot(dir/"serial.log");
     auto test=OriginalKernelTerminal(vm,dir,boot,reference);
@@ -95,10 +95,7 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     test.cmd("WinMax;AutoComplete(0);");
     test.enter_setup("CDrv *jd=Let2Drv('T');");
     test.enter_setup("U8 *jb=CAlloc(65536);");
-    test.enter_setup("CBlkDev *jr=Let2BlkDev('B',0);");
-    test.cmd("if (!jr) jr=BlkDevNextFreeSlot('B',BDT_RAM);");
-    test.cmd("if (!Let2Drv('B',0)) jr->max_blk=511;");
-    test.cmd("if (!Let2Drv('B',0)) BlkDevAdd(jr,,0,1);");
+    test.enter_setup("if(!Let2Drv('C',0))ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);");
     ChangeDVD(vm,image);
     test.enter_setup("DskChg('T');");
     test.cmd(R"("JOL1 %d %d %d\n",jd->fs_type,jd->spc,jd->size;)");
@@ -113,10 +110,12 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     const auto bytes=CaptureCompilerMemory(vm,dir/"raw-volume.bin",address,blocks*BLK_SIZE);
     Check(std::equal(bytes.begin(),bytes.end(),disc.begin()),
           "Raw ISO9660 sectors differ from the fixture");
-    test.enter_setup("Drv('B');");
-    test.enter_setup(R"(DVDImageRead('T',"B:/JOLIET");)");
+    test.enter_setup("Drv('C');");
+    // The FAT32 test disk is attached with a disposable QEMU snapshot.
+    test.enter_setup("Let2BlkDev('C')->flags&=~BDF_READ_ONLY;");
+    test.enter_setup(R"(DVDImageRead('T',"C:/JOLIET");)");
     test.enter_setup("I64 jlen;");
-    test.enter_setup(R"(U8 *jc=FileRead("B:/JOLIET.ISO",&jlen);)");
+    test.enter_setup(R"(U8 *jc=FileRead("C:/JOLIET.ISO",&jlen);)");
     test.enter_setup(R"("JOLCOPY %X %X %X\n",jc,jlen,Fs;)");
     const auto [copy,copy_size,copy_task]=test.addresses("JOLCOPY ",{1,1,1});
     Check(copy_task && copy_size==bytes.size() && test.in_memory(copy,copy_size),

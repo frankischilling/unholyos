@@ -125,8 +125,8 @@ test-dvd-volume-descriptor: $(ISO) $(BOOT_TEST)
 test: test-dvd-volume-descriptor
 
 .PHONY: test-dvd-supplementary
-test-dvd-supplementary: $(ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --dvd-supplementary "$(QEMU)" $(ISO) $(BUILD)/dvd-supplementary
+test-dvd-supplementary: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
+	$(BOOT_TEST) --dvd-supplementary "$(QEMU)" $(ISO) $(BUILD)/dvd-supplementary $(FAT_WRITE_DISK)
 
 test: test-dvd-supplementary
 
