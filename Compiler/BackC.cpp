@@ -1202,6 +1202,15 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     out.SetBool(CmpCondition(comparison,false));
     return true;
   }
+  if (op==IC_SUB && code[node.left].code==IC_IMM_I64 &&
+      IsInt(code[node.right].type)) {
+    if (!Emit(out,code,node.right,depth+1,stack_slots))
+      return false;
+    out.LocalMove(1,0);
+    out.MoveImmediate(0,code[node.left].data);
+    IntBinary(out,op,false);
+    return true;
+  }
   if (!Emit(out, code, node.left, depth + 1, stack_slots))
     return false;
   auto left = code[node.left].type;

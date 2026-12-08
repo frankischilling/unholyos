@@ -389,8 +389,28 @@ private:
     return okay;
   }
 
-  bool Apply(CAsmNum &n, const CAsmNum &rhs, CICode op)
+  static uint32_t AsmValue(CCodeCtrl &expression, const CAsmNum &num)
   {
+    if (num.value != NO_IC)
+      return num.value;
+    return expression.Add({num.addend, NO_IC, NO_IC,
+                            num.type == RT_F64 ? IC_IMM_F64 : IC_IMM_I64,
+                            num.type, false, false, false});
+  }
+
+  bool Apply(CAsmNum &n, const CAsmNum &rhs, CICode op, CCodeCtrl *expression = nullptr)
+  {
+    if (n.value != NO_IC || rhs.value != NO_IC) {
+      if (!expression || n.plus || n.minus || rhs.plus || rhs.minus ||
+          n.c_address || rhs.c_address || op == IC_ASSIGN || ICIsCompoundAssign(op))
+        return false;
+      const auto left = AsmValue(*expression, n);
+      const auto right = AsmValue(*expression, rhs);
+      if (left == NO_IC || right == NO_IC)
+        return false;
+      n.value = PrsBinaryValue(*expression, cc.htc.hash_table_lst, left, right, op);
+      return n.value != NO_IC;
+    }
     if (n.type == RT_F64 || rhs.type == RT_F64)
       return ApplyFloat(n, rhs, op);
     const bool uns = IsUnsigned(n.type) || IsUnsigned(rhs.type);
@@ -406,7 +426,30 @@ private:
     return OptIntBinary(op, n.addend, rhs.addend, uns, n.addend);
   }
 
-  bool Expression(CAsmNum &n, unsigned prec = PREC_ADD + 1, unsigned depth = 0)
+  bool Expression(CAsmNum &n, unsigned prec = PREC_ADD + 1)
+  {
+    CCodeCtrl expression;
+    if (!ParseExpression(n, expression, prec, 0))
+      return false;
+    if (n.value == NO_IC)
+      return true;
+    // An imported HolyC address in assembly is lowered inside the temporary
+    // expression. Its import site is relative to the expression's starting RIP.
+    CAOT expr_aot;
+    expr_aot.size = origin + size;
+    n.type = expression.code[n.value].type;
+    auto *machine = COCCompile(expression, n.value, n.type, nullptr, &expr_aot);
+    aot->has_module_imports |= expr_aot.has_module_imports;
+    if (!machine)
+      return false;
+    const bool okay = CmpCall(state, machine, n.addend);
+    Free(machine);
+    n.value = NO_IC;
+    return okay;
+  }
+
+  bool ParseExpression(CAsmNum &n, CCodeCtrl &expression, unsigned prec,
+                        unsigned depth)
   {
     if (depth == 64)
       return false;
@@ -414,9 +457,20 @@ private:
       auto op = cc.token;
       Lex(state);
       SkipNewLines();
-      if (!Expression(n, PREC_EXP, depth + 1))
+      if (!ParseExpression(n, expression, PREC_EXP, depth + 1))
         return false;
-      if (op == '~') {
+      if (n.value != NO_IC) {
+        if (op != '+') {
+          auto type = expression.code[n.value].type;
+          if (op == '-' && type == RT_U64)
+            type = RT_I64;
+          n.value = expression.Add({0, n.value, NO_IC,
+                                    op == '-' ? IC_UNARY_MINUS : IC_COM,
+                                    type, false, false, true});
+          if (n.value == NO_IC)
+            return false;
+        }
+      } else if (op == '~') {
         if (!Constant(n) || n.c_address || n.type == RT_F64)
           return false;
         n.addend = ~n.addend;
@@ -433,6 +487,7 @@ private:
       if (Lex(state) != TK_IDENT)
         return false;
       CHashClass *cls = nullptr;
+      CHashGlblVar *imported = nullptr;
       if (auto *member = cc.local_var_entry) {
         if (member->flags & MLF_STATIC)
           return false;
@@ -442,7 +497,9 @@ private:
         auto *var = cc.hash_entry && (cc.hash_entry->type & HTT_GLBL_VAR)
                         ? reinterpret_cast<CHashGlblVar *>(cc.hash_entry)
                         : nullptr;
-        if (!(n.plus = Symbol(cc.cur_str, var, ImportDecl(cc.hash_entry))))
+        if (aot && var && (var->sym.hash.type & HTF_IMPORT))
+          imported = var;
+        else if (!(n.plus = Symbol(cc.cur_str, var, ImportDecl(cc.hash_entry))))
           return false;
         if (var)
           cls = var->var_class;
@@ -451,10 +508,26 @@ private:
       uint64_t count = 1;
       if (cc.token == '.' && (!cls || !PrsMemberPath(state, cls, n.addend, count)))
         return false;
+      if (imported) {
+        if (!cls || cls->ptr_stars_cnt == PTR_STARS_NUM)
+          return false;
+        auto address = expression.Add({reinterpret_cast<uintptr_t>(imported),
+                                       NO_IC, NO_IC, IC_GLBL_ADDR, RT_I64,
+                                       false, false, true});
+        if (n.addend)
+          address = expression.Add({n.addend, address, NO_IC, IC_ADD_CONST, RT_I64,
+                                     false, false, true});
+        n.value = expression.Add({0, address, NO_IC, IC_HOLYC_TYPECAST, RT_I64,
+                                   false, false, true, NO_IC, cls + 1});
+        if (n.value == NO_IC)
+          return false;
+      }
     } else if (cc.token == '(') {
       Lex(state);
-      if (!Expression(n, PREC_ADD + 1, depth + 1) || !Eat(')'))
+      if (!ParseExpression(n, expression, PREC_ADD + 1, depth + 1) || !Eat(')'))
         return false;
+      if (n.value != NO_IC)
+        expression.code[n.value].grouped = true;
     } else if (cc.token == '$') {
       if (!rip || rip->offset != size) {
         // Use the same relocation as a local label at this byte.
@@ -518,7 +591,8 @@ private:
       Lex(state);
       SkipNewLines();
       CAsmNum rhs;
-      if (!Expression(rhs, op.precedence, depth + 1) || !Apply(n, rhs, op.code))
+      if (!ParseExpression(rhs, expression, op.precedence, depth + 1) ||
+          !Apply(n, rhs, op.code, &expression))
         return false;
     }
     return !failed && cc.token != TK_ERROR;

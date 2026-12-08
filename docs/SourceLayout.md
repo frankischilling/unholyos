@@ -4724,6 +4724,18 @@ division, remainder and right shifts. This follows
 through the main compiler. `make test-uasm` checks immediate operands and
 data definitions through the guest's JIT and AOT compilers.
 
+An AOT assembly expression that takes the address of a HolyC `import` global
+uses the ordinary pointer arithmetic and import emission in
+`Compiler/PrsExp.cpp` and `Compiler/BackC.cpp`. Following
+`Compiler/Asm.HC::PrsAsmImm` and `PrsAsmDefine`, the assembler evaluates the
+temporary code with a zero address placeholder and retains its import sites.
+`Compiler/OptPass789A.HC::IC_ADDR_IMPORT` records the site in the temporary
+instruction, so the patch may start inside the resulting data. Inline assembly
+uses its block-relative offset. A `DUP` repeats the value from one evaluation.
+`make test-aot-typed-asm-import` checks top-level data, inline data and
+instruction immediates. It loads the top-level cases with a separate provider
+module.
+
 Terry A. Davis's original `Demo/Lectures/FixedPoint.HC` (blob
 `2049cb5d4705c2e4e1ef5d399842e6164c56a47c`) and `Demo/SubIntAccess.HC`
 (blob `f73945e32408e51ced1272c6b2f8e4ecb5624cb0`) ship on the DVD.

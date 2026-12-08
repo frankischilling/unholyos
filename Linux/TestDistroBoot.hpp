@@ -435,6 +435,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--aot-import-data" || mode == "--aot-import-data-reference" ||
       mode == "--aot-import-power" || mode == "--aot-import-power-reference" ||
       mode == "--aot-asm-import-expr" || mode == "--aot-asm-import-expr-reference" ||
+      mode == "--aot-typed-asm-import" || mode == "--aot-typed-asm-import-reference" ||
       mode == "--pointer-right" || mode == "--pointer-right-reference" ||
       mode == "--comm" || mode == "--comm-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
@@ -794,6 +795,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--aot-asm-import-expr")) {
       VerifyAOTAsmImportExpr(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--aot-typed-asm-import")) {
+      VerifyAOTTypedAsmImport(test);
       vm.Quit();
       return 0;
     }

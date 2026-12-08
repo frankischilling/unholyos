@@ -830,6 +830,7 @@ struct CAsmNum
   CAsmSymbol *plus = nullptr, *minus = nullptr;
   bool c_address = false;
   CRawType type = RT_I64;
+  uint32_t value = NO_IC;
 };
 
 struct CAsmUnresolvedRef
@@ -917,6 +918,8 @@ struct CBinaryOp
 };
 
 CBinaryOp PrsBinaryOp(int64_t token);
+uint32_t PrsBinaryValue(CCodeCtrl &coc, CHashTable *table, uint32_t left,
+                        uint32_t right, CICode op);
 uint32_t PrsExpression(CCmpState &state, CCodeCtrl &coc);
 uint32_t PrsVarExpression(CCmpState &state, CCodeCtrl &coc);
 uint32_t PrsPrint(CCmpState &state, CCodeCtrl &coc);
