@@ -62,4 +62,12 @@ static void VerifyMPRadix(CCharacterGraphicsTest &test)
   Check(std::regex_search(pivots,std::regex(R"(^.?Pivot eight 1 *$)",
         std::regex_constants::multiline)),
         "QSort reused the eight-byte pivot across recursive partitions");
+
+  test.vm.ResetDeadline(70s);
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/QSort4Probe.HC"),true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("::/QSort4Probe.HC");)");
+  const auto records=test.visible(test.wait_text("Sort4 21 562AC48327039BED 0 AB CD 351420"));
+  std::ofstream(test.dir/"records.txt")<<records;
 }

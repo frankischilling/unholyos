@@ -1426,6 +1426,9 @@ that the record's line table fits its allocation.
 `Kernel/QSort.cpp` follows `Kernel/QSort.HC::QSort2a` and `QSort2b`.
 For eight-byte records, each recursive call passes its own stack pivot
 to the comparator. Other widths share one heap pivot and swap buffer.
+For four-byte records, the compiler emits fixed-size copies in `QSort2b`.
+The radix demo test checks the comparator call sequence, the shared pivot
+address, and the bytes around an unaligned four-byte record array.
 The HolyC entry point calls the comparator with two byte-pointer
 arguments through the kernel's HolyC ABI adapter. The same partition
 routines serve native callers. `Compiler/CHashSize.cpp` shares
