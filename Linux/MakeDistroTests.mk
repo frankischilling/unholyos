@@ -23,6 +23,7 @@ DISTRO_APP_TESTS += test-carry-demo
 DISTRO_APP_TESTS += test-time-ins
 DISTRO_APP_TESTS += test-doldoc-conversion
 DISTRO_APP_TESTS += test-doldoc-demos
+DISTRO_APP_TESTS += test-statement-diagnostics
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)

@@ -1930,6 +1930,17 @@ the source position while the startup namespace can still roll back.
 Boot-phase debugger entry and warnings from partially declared functions
 remain pending.
 
+`Compiler/PrsStmt.cpp` reports missing global declaration terminators as
+`PrsStmt.HC::PrsGlblVarLst` does. It also reports the expected delimiters
+and keywords for conditional, loop, switch, and catch statements.
+`Compiler/PrsVar.cpp` follows `PrsVar.HC` for negative array bounds, missing
+closing brackets, and aggregate initializer braces. The original
+`Demo/GlblVars.HC` is included byte for byte from the pinned tree.
+TempleOS reads its omitted first array bound as zero and reports a
+missing semicolon at the first nested initializer. The
+`test-statement-diagnostics` target checks this case and the message,
+token, source link, and line for malformed declarations and statements.
+
 `Adam/WinMgr.cpp` follows `WinKeyNavMenu` and the mouse menu loop in
 `Adam/WinMgr.HC`. Mouse selection starts at the screen's top edge.
 The GUI key opens keyboard selection, the arrow keys position the
