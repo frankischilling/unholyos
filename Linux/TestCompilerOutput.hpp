@@ -925,6 +925,10 @@ constexpr CTextProbe compiler_trace_probe{
     "compiler-trace", "/CompilerTraceProbe.HC", "", "Compiler trace ", "DONE",
     "Compiler trace 3F 3F 1 DONE\n", {}, true};
 
+constexpr CTextProbe compiler_pass_trace_probe{
+    "compiler-pass-trace", "/CompilerPassTraceProbe.HC", "", "Compiler pass trace ", "DONE",
+    "Compiler pass trace 7F 7F 1 3 DONE\n", {}, true};
+
 constexpr CTextProbe task_output_probe{
     "task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",
     "Task output 4F DONE\n", {}, true};

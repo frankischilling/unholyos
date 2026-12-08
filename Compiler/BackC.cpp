@@ -1569,6 +1569,9 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
   for (auto i = coc.first; i != NO_IC; i = code[i].next) {
     auto &node = code[i];
     CCodeOut::CSourceLine line(out,node.line_num);
+    const auto &trace_node=out.Tracing() && node.left<coc.Count() && code[node.left].trace
+        ? code[node.left] : node;
+    CCodeOut::CTraceSpan trace(out,trace_node);
     out.stack_base=stack_slots;
     switch (node.code) {
     case IC_ASM:
@@ -1708,6 +1711,7 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
     if (!EmitBody(out, coc, type, stack_slots, fun != nullptr))
       return false;
   } else {
+    CCodeOut::CTraceSpan trace(out,coc.code[root]);
     out.stack_base=stack_slots;
     if (!EmitValue(out,coc.code,root,0,stack_slots,type))
       return false;
@@ -1736,26 +1740,64 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
 }
 
 static bool SizeFunction(CCodeOut &out,CCodeCtrl &coc,uint32_t root,
-                         CRawType type,const CHashFun *fun)
+                         CRawType type,const CHashFun *fun,uint64_t mask,
+                         CICTraceSpan *spans,unsigned first_pass=7)
 {
+  constexpr uint64_t layout_passes=0x380;
+  CTraceImage image;
   for (unsigned pass=0;;pass++) {
+    const unsigned stage=first_pass+pass<9 ? first_pass+pass : 9;
+    const bool tracing=mask&(uint64_t{1}<<stage);
+    out.SetTraceSpans(tracing ? spans : nullptr,tracing && spans ? &image : nullptr);
+    if (tracing)
+      coc.cmp->pass=stage;
     out.size=0;
     if (!EmitFunction(out,coc,root,type,fun) || out.failed ||
-        out.size>INT32_MAX)
+        out.size>INT32_MAX) {
+      out.SetTraceSpans(nullptr);
       return false;
+    }
+    if (tracing)
+      COCTraceCode(stage,spans,out.TraceCount(),image.Data());
     // Each round preserves earlier selections. OptPass789A excludes
     // blocks containing alignment-sensitive assembly.
-    if (pass==32 || !OptPass789A(coc.code,coc.Count()))
-      return true;
+    if (pass==32)
+      break;
+    const bool changed=OptPass789A(coc.code,coc.Count());
+    if (!changed && !((mask&layout_passes)>>(stage+1)))
+      break;
   }
+  out.SetTraceSpans(nullptr);
+  return true;
 }
+
+struct CTraceSpans
+{
+  CICTraceSpan *items=nullptr;
+  ~CTraceSpans() {if (items) Free(items);}
+};
 
 uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
                     CHashFun *fun, CAOT *aot, size_t *bytes)
 {
   if (coc.failed || !coc.GoToLabelsDefined())
     return nullptr;
-  OptPass012(coc.code,coc.Count());
+  auto *cc=coc.cmp;
+  if (cc)
+    cc->flags=(cc->flags&~CCF_PASS_TRACE_PRESENT) |
+              (coc.trace_present ? CCF_PASS_TRACE_PRESENT : 0);
+  const uint64_t mask=coc.trace_present ? cc->saved_pass_trace : 0;
+  const auto trace_pass=[&](unsigned pass) {
+    if (mask&(uint64_t{1}<<pass)) {
+      cc->pass=pass;
+      COCTracePass(coc,pass);
+    }
+  };
+  trace_pass(0);
+  OptPass01(coc.code,coc.Count());
+  trace_pass(1);
+  OptPass02(coc.code,coc.Count());
+  trace_pass(2);
   const bool no_reg_var = GetOptionCpp(OPTf_NO_REG_VAR);
   COptRegPlan locals;
   if (fun) {
@@ -1765,9 +1807,13 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
         if (locals.regs[i].automatic && locals.regs[i].m->size<8)
           NarrowRegWarning(*coc.cmp,*locals.regs[i].m,*fun);
   }
+  trace_pass(3);
   OptPass4(coc.code,coc.Count());
+  trace_pass(4);
   OptPass5(coc.code,coc.Count());
+  trace_pass(5);
   OptPass6(coc.code,coc.Count(),fun,no_reg_var);
+  trace_pass(6);
   for (uint32_t i=0;i<coc.Count();i++) {
     coc.code[i].branch_end=0;
     coc.code[i].short_branch=false;
@@ -1775,9 +1821,13 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
     if (coc.code[i].code==IC_LABEL)
       coc.code[i].data=UINT64_MAX;
   }
+  CTraceSpans trace;
+  if (mask&0x780)
+    trace.items=reinterpret_cast<CICTraceSpan *>(
+        MAlloc((size_t(coc.Count())+1)*sizeof(CICTraceSpan),CurrentTask()->data_heap));
   CFloatConsts float_consts;
   CCodeOut size(nullptr,aot,locals,float_consts);
-  if (!SizeFunction(size,coc,root,type,fun))
+  if (!SizeFunction(size,coc,root,type,fun,mask,trace.items))
     return nullptr;
   const auto reserved_code=size.size;
   auto total_size=reserved_code;
@@ -1802,7 +1852,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   if (!aot && size.needs_jit_layout) {
     // The allocation bounds determine which JIT addresses fit in 32 bits.
     size.JitRange(result,reserved_size);
-    if (!SizeFunction(size,coc,root,type,fun) || size.size>reserved_code) {
+    if (!SizeFunction(size,coc,root,type,fun,mask,trace.items,9) || size.size>reserved_code) {
       Free(result);
       return nullptr;
     }
@@ -1833,6 +1883,11 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
     lines[info.max_line - info.min_line + size_t{1}] = base + total_size;
   }
   CCodeOut out(result,aot,locals,float_consts,float_start);
+  constexpr uint64_t final_pass=uint64_t{1}<<10;
+  if (mask&final_pass) {
+    cc->pass=10;
+    out.SetTraceSpans(trace.items);
+  }
   out.JitRange(result,reserved_size);
   if (dbg_info)
     out.SourceMap(*dbg_info,base);
@@ -1853,8 +1908,14 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
                node.left);
     }
   COCFloatConstsCopy(result+float_start,float_consts);
-  if (coc.cmp && (coc.cmp->opts&OPTF_TRACE))
+  if (mask&final_pass)
+    COCTraceCode(10,trace.items,out.TraceCount(),result);
+  if (cc && (cc->opts&OPTF_TRACE))
     TraceCode(result,total_size);
+  if (cc) {
+    cc->pass=10;
+    cc->saved_pass_trace=cc->pass_trace;
+  }
   if (bytes)
     *bytes = total_size;
   return result;

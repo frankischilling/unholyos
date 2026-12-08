@@ -108,7 +108,8 @@ constexpr int64_t CCF_CMD_LINE = 0x001, CCF_PMT = 0x002, CCF_QUESTION_HELP = 0x0
                   CCF_IN_IF = 0x020, CCF_JUST_LOAD = 0x040,
                   CCF_KEEP_NEW_LINES = 0x080, CCF_KEEP_DOT = 0x100,
                   CCF_KEEP_SIGN_NUM = 0x200, CCF_KEEP_AT_SIGN = 0x400,
-                  CCF_NO_CHAR_CONST = 0x800, CCF_IN_QUOTES = 0x0000080000,
+                  CCF_NO_CHAR_CONST = 0x800, CCF_PASS_TRACE_PRESENT = 0x1000,
+                  CCF_IN_QUOTES = 0x0000080000,
                   CCF_EXE_BLK = 0x0000100000, CCF_HAS_MISC_DATA = 0x0000200000,
                   CCF_ASM_EXPRESSIONS = 0x0000800000,
                   CCF_USE_LAST_U16 = 0x0200000000,
@@ -645,10 +646,17 @@ struct CIntermediateCode
   uint32_t branch_end=0;
   bool short_branch=false;
   bool elide_branch=false;
+  bool trace=false;
   uint32_t line_num = 0;
   bool locked = false;
   bool to_i64_call = false;
   uint16_t call_frame_mask=UINT16_MAX;
+};
+
+struct CICTraceSpan
+{
+  const CIntermediateCode *node;
+  size_t start,bytes;
 };
 
 constexpr uint16_t OPT_LOCAL_REGS=0xFCC0; // REGG_LOCAL_* in KernelA.HH.
@@ -743,10 +751,10 @@ struct CCodeCtrl
 
   CIntermediateCode *code = nullptr;
   CAsm *asm_first = nullptr;
-  const CCmpCtrl *cmp = nullptr;
+  CCmpCtrl *cmp = nullptr;
   uint32_t min_line = 0, max_line = 0, lock_cnt = 0;
   uint32_t first = NO_IC, last = NO_IC;
-  bool failed = false, has_misc_data = false;
+  bool failed = false, has_misc_data = false, trace_present = false;
 
 private:
   CCodeLabel *labels = nullptr;
@@ -847,6 +855,7 @@ bool AsmExpressionValue(const CCmpState &state, uint64_t &value);
 bool PrsAsmBlk(CCmpState &state, CAOT *aot, CCodeCtrl *coc = nullptr,
                bool bare = false);
 size_t AsmLayout(CAsm &as, size_t offset);
+const uint8_t *AsmBytes(const CAsm &as);
 void AsmLabelsLayout(CAsm &as);
 bool AsmEmit(CAsm &as, uint8_t *buf, size_t offset);
 bool AsmPublish(CAsm &as, const uint8_t *buf);
@@ -890,7 +899,18 @@ CBinaryOp PrsBinaryOp(int64_t token);
 uint32_t PrsExpression(CCmpState &state, CCodeCtrl &coc);
 uint32_t PrsVarExpression(CCmpState &state, CCodeCtrl &coc);
 uint32_t PrsPrint(CCmpState &state, CCodeCtrl &coc);
-void OptPass012(CIntermediateCode *code, uint32_t count);
+const char *ICName(CICode code);
+void COCTracePass(const CCodeCtrl &coc,unsigned pass);
+void COCTraceCode(unsigned pass,const CICTraceSpan *spans,size_t count,
+                  const uint8_t *image=nullptr);
+void OptPass01(CIntermediateCode *code,uint32_t count);
+void OptPass02(CIntermediateCode *code,uint32_t count);
+
+inline void OptPass012(CIntermediateCode *code,uint32_t count)
+{
+  OptPass01(code,count);
+  OptPass02(code,count);
+}
 bool OptIntBinary(CICode op, uint64_t a, uint64_t b, bool uns, uint64_t &res);
 void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,
               COptRegPlan &plan, bool no_reg_var, bool aot);

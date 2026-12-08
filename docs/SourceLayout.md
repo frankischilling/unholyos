@@ -4255,8 +4255,19 @@ sends printable input to the key device as Terry A. Davis's `LexGetChar` does, i
 characters read from DolDoc source. `Trace` calls the instruction decoder on
 the emitted JIT and AOT bodies from `BackC.cpp::COCCompile` and on resolved
 standalone JIT assembly from `Asm.cpp`. The trace decoder stays within the
-emitted allocation. Optimizer pass listings through `PassTrace` remain open.
+emitted allocation.
 [TempleOS Debugging Overview](https://tinkeros.github.io/WbTempleOS/Doc/DbgOverview.html)
+
+`PassTrace` uses the mask and previous-mask return from `Compiler/CMisc.HC`.
+Its default follows the public declaration in `Compiler/CompilerB.HH`.
+`Compiler/PrsLib.cpp` marks instructions when the parser creates them, so
+turning tracing off inside `#exe` leaves the current region marked.
+`BackC.cpp::COCCompile` lists the marked indexed intermediate code for
+passes 0–6, then disassembles the selected statement ranges during layouts
+7–9 and final emission in pass 10. Layout tracing reads a separate byte
+buffer, so it uses the same relocation and branch relaxation steps as a
+compile with tracing disabled. Terry A. Davis's original
+`Demo/TimeIns.HC` exercises the final pass trace around a floating multiply.
 
 `Compiler/OptPass012.cpp` implements the constant simplification and
 immediate-operation parts of `OptPass012.HC`. The parser already constructs

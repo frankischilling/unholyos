@@ -6,6 +6,61 @@ extern "C" {
 CCmpGlbls cmp;
 }
 
+// Diagnostic names from Terry A. Davis's Compiler/CInit.HC.
+static constexpr const char *intermediate_code_names[]{
+    "END","NOP1","END_EXP","NOP2","LABEL",
+    "CALL_START","CALL_END","CALL_END2","RETURN_VAL","RETURN_VAL2",
+    "IMM_I64","IMM_F64","STR_CONST","ABS_ADDR","ADDR_IMPORT",
+    "HEAP_GLBL","SIZEOF","TYPE","GET_LABEL","RBP",
+    "REG","FS","MOV_FS","GS","MOV_GS",
+    "LEA","MOV","TO_I64","TO_F64","TO_BOOL",
+    "TOUPPER","HOLYC_TYPECAST","ADDR","COM","NOT",
+    "UNARY_MINUS","DEREF","DEREF_PP","DEREF_MM","_PP",
+    "_MM","PP_","MM_","SHL","SHR",
+    "SHL_CONST","SHR_CONST","POWER","MUL","DIV",
+    "MOD","AND","OR","XOR","ADD",
+    "SUB","ADD_CONST","SUB_CONST","EQU_EQU","NOT_EQU",
+    "LESS","GREATER_EQU","GREATER","LESS_EQU","PUSH_CMP",
+    "AND_AND","OR_OR","XOR_XOR","ASSIGN","ASSIGN_PP",
+    "ASSIGN_MM","SHL_EQU","SHR_EQU","MUL_EQU","DIV_EQU",
+    "MOD_EQU","AND_EQU","OR_EQU","XOR_EQU","ADD_EQU",
+    "SUB_EQU","JMP","SUB_CALL","SWITCH","NOBOUND_SWITCH",
+    "ADD_RSP","ADD_RSP1","ENTER","PUSH_REGS","POP_REGS",
+    "LEAVE","RET","CALL","CALL_INDIRECT","CALL_INDIRECT2",
+    "CALL_IMPORT","CALL_EXTERN","ASM","PUSH","POP",
+    "CLFLUSH","INVLPG","IN_U8","IN_U16","IN_U32",
+    "OUT_U8","OUT_U16","OUT_U32","GET_RFLAGS","CARRY",
+    "SET_RFLAGS","GET_RAX","SET_RAX","GET_RBP","SET_RBP",
+    "GET_RSP","SET_RSP","RIP","RDTSC","BT",
+    "BTS","BTR","BTC","LBTS","LBTR",
+    "LBTC","BSF","BSR","QUE_INIT","QUE_INS",
+    "QUE_INS_REV","QUE_REM","STRLEN","BR_ZERO","BR_NOT_ZERO",
+    "BR_CARRY","BR_NOT_CARRY","BR_EQU_EQU","BR_NOT_EQU","BR_LESS",
+    "BR_GREATER_EQU","BR_GREATER","BR_LESS_EQU","BR_2EQU_EQU","BR_2NOT_EQU",
+    "BR_2LESS","BR_2GREATER_EQU","BR_2GREATER","BR_2LESS_EQU","BR_AND_ZERO",
+    "BR_AND_NOT_ZERO","BR_MM_ZERO","BR_MM_NOT_ZERO","BR_AND_AND_ZERO","BR_AND_AND_NOT_ZERO",
+    "BR_OR_OR_ZERO","BR_OR_OR_NOT_ZERO","BR_BT","BR_BTS","BR_BTR",
+    "BR_BTC","BR_NOT_BT","BR_NOT_BTS","BR_NOT_BTR","BR_NOT_BTC",
+    "SWAP_U8","SWAP_U16","SWAP_U32","SWAP_U64","ABS_I64",
+    "SIGN_I64","I64_MIN","U64_MIN","I64_MAX","U64_MAX",
+    "MOD_U64","SQRI64","SQRU64","SQR","ABS",
+    "SQRT","SIN","COS","TAN","ATAN",
+};
+static_assert(sizeof(intermediate_code_names)/sizeof(*intermediate_code_names)==IC_ATAN+1);
+
+const char *ICName(CICode code)
+{
+  if (code<=IC_ATAN)
+    return intermediate_code_names[code];
+  static constexpr const char *native_names[]{
+      "SUB_ENTRY","CALL_TRY","CATCH_ENTRY","DATA_ADDR","GLBL_ADDR","ASM_ADDR",
+      "F64_IDENTITY","F64_PROMOTE","F64_SUBR_CONST","F64_MUL_CONST",
+  };
+  if (IC_SUB_ENTRY<=code && code<=IC_F64_MUL_CONST)
+    return native_names[code-IC_SUB_ENTRY];
+  return "";
+}
+
 bool CmpGlblsInit(CHashTable *table)
 {
   auto *record = CmpKernelClass(table, "CCmpGlbls", sizeof(CCmpGlbls));

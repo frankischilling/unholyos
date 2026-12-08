@@ -21,6 +21,7 @@
 #include "TestInFileDemos.hpp"
 #include "TestF64FileDemos.hpp"
 #include "TestCarryDemo.hpp"
+#include "TestTimeIns.hpp"
 #include "TestFontEditor.hpp"
 #include "TestPickingDemos.hpp"
 #include "TestLightTable.hpp"
@@ -411,6 +412,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--infile-demos" || mode == "--infile-demos-reference" ||
       mode == "--f64-file-demos" || mode == "--f64-file-demos-reference" ||
       mode == "--carry-demo" || mode == "--carry-demo-reference" ||
+      mode == "--time-ins" || mode == "--time-ins-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
@@ -561,6 +563,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyHostModuleMedia(media,fs::path("Demo/SortFileDemo")/name,name,"Demo/SortFileDemo");
     if (mode == "--carry-demo")
       VerifyHostModuleMedia(media,"Demo/Carry.HC","Carry.HC","Demo");
+    if (mode == "--time-ins")
+      VerifyHostModuleMedia(media,"Demo/TimeIns.HC","TimeIns.HC","Demo");
     if (mode == "--mp-radix") {
       VerifyHostModuleMedia(media,"Demo/MultiCore/MPRadix.HC","MPRadix.HC","Demo/MultiCore");
       VerifyHostModuleMedia(media,"Linux/Fixtures/QSort4Probe.HC","QSort4Probe.HC");
@@ -685,6 +689,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--carry-demo")) {
       VerifyCarryDemo(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--time-ins")) {
+      VerifyTimeIns(test);
       vm.Quit();
       return 0;
     }
