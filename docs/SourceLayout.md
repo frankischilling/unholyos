@@ -4459,6 +4459,18 @@ following `Compiler/OptPass4.HC::OptIC4`. `make test-compiler-lectures`
 checks the `+128` and `-128` forms and the return values of all four
 assembly loops in the optimization lecture.
 
+Terry A. Davis's original `Demo/Lectures/FixedPointAdvanced.HC` also ships
+on the DVD (pinned blob `a4ef676cd78fb4f29bf608085559258290f265ae`).
+`Compiler/Asm.cpp` evaluates parenthesized HolyC calls in immediate operands
+and data definitions through `Compiler/PrsExp.cpp`, following
+`Compiler/Asm.HC::PrsAsmImm` and `PrsAsmDefine`. An expression outside the
+call can still carry a relocation. Calls that require unresolved addresses
+in their arguments need the reference's deferred expression evaluation.
+`make test-uasm` covers nested calls, floating-point data, label arithmetic
+and `DUP` in the guest's JIT and AOT compilers.
+`make test-compiler-lectures` checks all four sums against the seeded stock
+TempleOS run.
+
 ## Stack temporaries and branch layout
 
 `OptPass6.cpp` implements the single R9 temporary from the reference

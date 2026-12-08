@@ -54,7 +54,7 @@ U0 UAsmAOTRun()
 {
   CBlkDev *bd;
   I64 uasm_errs,data_errs,member_errs,directive_errs,word_errs,forward_errs,
-      float_errs,rip_errs;
+      float_errs,call_errs,rip_errs;
   if (!Let2Drv('B',FALSE)) {
     bd=BlkDevNextFreeSlot('B',BDT_RAM);
     bd->max_blk=511;
@@ -67,6 +67,7 @@ U0 UAsmAOTRun()
   word_errs=Cmp("::/Asm16AbsoluteProbe.HC",,"B:/Asm16AbsoluteProbe.BIN.Z");
   forward_errs=Cmp("::/AsmForwardProbe.HC",,"B:/AsmForwardProbe.BIN.Z");
   float_errs=Cmp("::/AsmFloatProbe.HC",,"B:/AsmFloatProbe.BIN.Z");
+  call_errs=Cmp("::/AsmCallProbe.HC",,"B:/AsmCallProbe.BIN.Z");
   rip_errs=Cmp("::/RipAddressProbe.HC",,"B:/RipAddressProbe.BIN.Z");
   "UAsm AOT compile %d\n",uasm_errs;
   "UAsm AOT load %d\n",!!Load("B:/UAsmProbe.BIN.Z",LDF_SILENT);
@@ -80,6 +81,8 @@ U0 UAsmAOTRun()
   AsmForwardCheck(forward_errs);
   "Asm float AOT compile %d\n",float_errs;
   "Asm float AOT load %d\n",!!Load("B:/AsmFloatProbe.BIN.Z",LDF_SILENT);
+  "Asm calls AOT compile %d\n",call_errs;
+  "Asm calls AOT load %d\n",!!Load("B:/AsmCallProbe.BIN.Z",LDF_SILENT);
   "RIP address AOT compile %d\n",rip_errs;
   "RIP address AOT load %d\n",!!Load("B:/RipAddressProbe.BIN.Z",LDF_SILENT);
 }

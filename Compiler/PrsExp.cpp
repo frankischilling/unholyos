@@ -212,6 +212,11 @@ public:
     return cc.token == TK_ERROR ? NO_IC : root;
   }
 
+  uint32_t ParseAsmCall(const CHashFun &fun)
+  {
+    return PrsFunCall(fun, 0, CS_ASM);
+  }
+
   uint32_t PrsPrint()
   {
     const bool print = cc.token == TK_STR;
@@ -231,6 +236,7 @@ private:
     CS_PRINT,
     CS_PUT_CHARS,
     CS_INDIRECT,
+    CS_ASM,
   };
 
   uint32_t Add(const CIntermediateCode &entry)
@@ -277,9 +283,10 @@ private:
     if (syntax == CS_INDIRECT && callee.cls.ptr_stars_cnt && Lex(state) != ')')
       return Error("Missing ')' at ");
     if (callee.cls.flags & FF_INTERNAL) {
-      if (syntax != CS_NORMAL || !callee.return_class || callee.arg_cnt > 2)
+      if ((syntax != CS_NORMAL && syntax != CS_ASM) || !callee.return_class ||
+          callee.arg_cnt > 2)
         return NO_IC;
-      bool paren = Lex(state) == '(';
+      bool paren = (syntax == CS_ASM ? cc.token : Lex(state)) == '(';
       if (paren)
         Lex(state);
       uint32_t operands[]{NO_IC, NO_IC};
@@ -1063,6 +1070,47 @@ bool LexExpression(CCmpState &state, uint64_t &result)
     return false;
   auto okay = CmpCall(state, machine_code, result);
   Free(machine_code);
+  return okay;
+}
+
+bool LexAsmCall(CCmpState &state, const CHashFun &fun, CRawType &type, uint64_t &result)
+{
+  auto &cc = state.cc;
+  auto *aot = cc.flags & CCF_AOT_COMPILE ? cc.aot : nullptr;
+  CCodeCtrl coc;
+  CPrsStk ps(state, coc, nullptr, true);
+  // The assembler owns relocations outside the call. Its arguments must
+  // already be meaningful in the task running the compiler.
+  const auto asm_flag = cc.flags & CCF_ASM_EXPRESSIONS;
+  cc.flags &= ~asm_flag;
+  auto root = ps.ParseAsmCall(fun);
+  cc.flags |= asm_flag;
+  if (root == NO_IC || cc.token == TK_ERROR || !TypeSize(coc.code[root].type))
+    return false;
+  for (uint32_t i = 0; i < coc.Count(); ++i) {
+    const auto &node = coc.code[i];
+    if (node.code == IC_CALL || node.code == IC_ADDR) {
+      auto *target = reinterpret_cast<const CHashFun *>(node.data);
+      if (!target->exe_addr || (target->cls.sym.hash.type & HTF_UNRESOLVED) ||
+          (aot && (AOTBinBlkFind(*aot, target) ||
+                      (target->cls.flags & FF__EXTERN && target->ext_lst))))
+        return false;
+    } else if (node.code == IC_GLBL_ADDR) {
+      auto *var = reinterpret_cast<const CHashGlblVar *>(node.data);
+      if (!var->data_addr || (var->sym.hash.type & HTF_UNRESOLVED) ||
+          (aot && (AOTBinBlkFind(*aot, var) ||
+                      ((var->flags & GVF_ALIAS) &&
+                       HashSingleTableFind(var->sym.hash.str, cc.htc.glbl_hash_table,
+                                           HTT_GLBL_VAR) == &var->sym.hash))))
+        return false;
+    }
+  }
+  type = coc.code[root].type;
+  auto *machine = COCCompile(coc, root, type);
+  if (!machine)
+    return false;
+  bool okay = CmpCall(state, machine, result);
+  Free(machine);
   return okay;
 }
 

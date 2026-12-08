@@ -775,6 +775,10 @@ constexpr CTextProbe asm_float_probe{
     "asm-float", "/AsmFloatProbe.HC", "", "Asm float ", "DONE",
     "Asm float 1F DONE\n", {}, true};
 
+constexpr CTextProbe asm_call_probe{
+    "asm-calls", "/AsmCallProbe.HC", "", "Asm calls ", "DONE",
+    "Asm calls F DONE\n", {}, true};
+
 constexpr CTextProbe rip_address_probe{
     "rip-address", "/RipAddressProbe.HC", "", "RIP address ", "DONE",
     "RIP address 7 DONE\n", {}, true};
@@ -798,6 +802,7 @@ constexpr CTextProbe uasm_aot_probes[]{
      "Asm16 absolute AOT compile 0\nAsm16 absolute 7 DONE\n"
      "Asm forward AOT compile 0\nAsm forward 1F DONE\n"
      "Asm float AOT compile 0\nAsm float 1F DONE\nAsm float AOT load 1\n"
+     "Asm calls AOT compile 0\nAsm calls F DONE\nAsm calls AOT load 1\n"
      "RIP address AOT compile 0\nRIP address 7 DONE\nRIP address AOT load 1\n",{},true}};
 
 constexpr std::string_view link_check_exceptions[]{"BadLink"};

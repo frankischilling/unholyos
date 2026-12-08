@@ -501,6 +501,14 @@ private:
           return false;
       } else if (entry && (entry->type & HTT_GLBL_VAR) && !aot) {
         return LexExpression(state, n.addend);
+      } else if (entry && (entry->type & HTT_FUN)) {
+        auto &fun = *reinterpret_cast<const CHashFun *>(entry);
+        Lex(state);
+        if (cc.token == '(') {
+          if (!LexAsmCall(state, fun, n.type, n.addend))
+            return false;
+        } else if (!(n.plus = Symbol(entry->str)))
+          return false;
       } else if (entry && (entry->type & HTT_EXPORT_SYS_SYM) &&
                  (entry->type & HTF_IMM) &&
                  !(entry->type & (HTF_IMPORT | HTF_UNRESOLVED))) {
