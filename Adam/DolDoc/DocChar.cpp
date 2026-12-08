@@ -16,12 +16,6 @@ extern "C" int64_t EdCurU8Cpp(CDoc *doc)
   return -1;
 }
 
-static bool IsEditableText(const CDocEntryBase &entry)
-{
-  return entry.Type() == DOCT_TEXT && entry.tag &&
-         !(entry.de_flags & DOCEG_DONT_EDIT);
-}
-
 static CDocEntryBase *EdSplitTag(CDoc &doc, CDocEntryBase &entry, uint32_t col)
 {
   auto *suffix = DocEntryNewTag(doc, entry, entry.tag + col);

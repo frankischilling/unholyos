@@ -1887,6 +1887,17 @@ uses the first bar through `ACProgressTask`.
 
 ## DolDoc and plain-text conversion
 
+`Adam/DolDoc/DocPutSExtras.cpp` exposes `DocPrintPartial` and
+`DocPrintAtomic` from `DocPutS.HC`. The loaded module carries the
+formatter, and `DocPutS.cpp` routes terminal output to it after DolDoc
+initialization. Partial output retains unfinished DolDoc commands
+between calls, including when the task prints to its output document.
+It sends control characters through the key handler and inserts runs
+of printable text together. Atomic output recalculates the document
+while holding its lock and restores the caller's cursor flag.
+`make test-doc-print` checks these paths in the shell.
+`make test-doc-callbacks` also checks the AOT imports.
+
 `Adam/Opt/Utils/ToDolDoc.cpp` follows Terry A. Davis's `ToDolDoc.HC`.
 It opens each selected file as plain text and writes it back with doubled
 dollar signs so the DolDoc parser will display them literally. The file
@@ -5009,6 +5020,14 @@ in `Kernel/Job.HC`. `InFile` carries the caller's current drive and
 directory into the input filter before including the script. A call
 from inside the filter executes there, so nested scripts and input text
 reach the same terminal.
+
+The DVD carries Terry A. Davis's original `Demo/InFile` scripts and
+document from the pinned TempleOS tree. `make test-infile-demos` runs
+the directory, popup, mouse, profiler, and editor examples in the
+shell. The editor test changes two numbers in a RAM disk copy and
+checks the saved opcode list, including the last two edits that wrap
+to the beginning of the document. The popup test checks the three
+numbered terminal results on the path that calls `TaskWait`.
 
 `Adam/InFile.cpp` follows the key, character, print, view, and mouse
 procedures in `Adam/InFile.HC`. It sends accepted keys back through

@@ -32,6 +32,9 @@ COMPILER_LECTURES := $(addprefix Demo/Lectures/,NegDisp.HC Optimization.HC Fixed
 ASSEMBLER_DEMOS := $(addprefix Demo/Asm/,AsmAndC1.HC AsmAndC2.HC AsmAndC3.HC AsmHelloWorld.HC BuzzFizz.HC DivByHand.HC MulByHand.HC PutDec.HC)
 DISTRO_MEDIA += $(COMPILER_LECTURES) $(ASSEMBLER_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(COMPILER_LECTURES) $(ASSEMBLER_DEMOS),--file-at $(asset) $(asset))
+INFILE_DEMOS := $(addprefix Demo/InFile/,InDir.IN InEd.IN InPopUp.HC InPopUpWait.IN InProfile.IN InSetIP.HC)
+DISTRO_MEDIA += $(INFILE_DEMOS)
+DISTRO_ARGS += $(foreach asset,$(INFILE_DEMOS),--file-at $(asset) $(asset))
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
 	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \

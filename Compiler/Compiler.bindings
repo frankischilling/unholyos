@@ -97,6 +97,9 @@ export DocBinDelHC DocBinDel
 export DocDumpHC DocDump
 export DocDump __unholyos_sysv.DocDump
 export DocPutLineHC DocPutLine
+export DocPrintPartialHC DocPrintPartial
+export DocPrintAtomicHC DocPrintAtomic
+export DocPrintPartialModule __unholyos_sysv.DocPrintPartialData
 export DocDblBufStartHC DocDblBufStart
 export DocDblBufEndHC DocDblBufEnd
 export DocDblBufSwapHC DocDblBufSwap
@@ -322,6 +325,11 @@ import native _Z11MemTaskHeapPv __unholyos_sysv.MemTaskHeap
 import native _Z13EdCursorRightR4CDocl __unholyos_sysv.EdCursorRight
 import native _Z14DocCaptureUndoR4CDocb __unholyos_sysv.DocCaptureUndo
 import native _Z14DocEntryInsertR13CDocEntryBaseS0_ __unholyos_sysv.DocEntryInsert
+import native _Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc __unholyos_sysv.DocEntryNewTag
+import native _Z18DocRemSoftNewLinesR4CDocP13CDocEntryBase __unholyos_sysv.DocRemSoftNewLines
+import native DocPutKeyCpp __unholyos_sysv.DocPutKeyCpp
+import native CallHolyC3 __unholyos_sysv.CallHolyC3
+import native _YIELD __unholyos_sysv.Yield
 import native _Z13DocUndoCntSetR4CDoc __unholyos_sysv.DocUndoCntSet
 import native _Z6DocRstR4CDocb __unholyos_sysv.DocRst
 import native _Z15DocEntryNewBaseR4CDocjm __unholyos_sysv.DocEntryNewBase
@@ -462,6 +470,7 @@ import data char_bmp_alpha_numeric char_bmp_alpha_numeric
 import data char_bmp_alpha_numeric_no_at char_bmp_alpha_numeric_no_at
 import data char_bmp_displayable char_bmp_displayable
 import data char_bmp_printable char_bmp_printable
+import data char_bmp_safe_dollar char_bmp_safe_dollar
 import data char_bmp_non_eol char_bmp_non_eol
 import data char_bmp_non_eol_white_space char_bmp_non_eol_white_space
 import data char_bmp_white_space char_bmp_white_space

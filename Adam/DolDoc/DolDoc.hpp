@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../Kernel/KernelB.hpp"
+#include "DocExt.hpp"
 
 constexpr uint64_t DOCG_PLAIN = DOCF_PLAIN_TEXT | DOCF_PLAIN_TEXT_TABS;
 constexpr uint8_t BDS_CONST = 0, BDS_CUR_DRV = 1, BDS_ED_FILENAME_DRV = 2;
@@ -10,6 +10,12 @@ constexpr uint64_t DOCEG_DONT_EDIT = DOCEF_DEFINE | DOCEF_HTML_LINK |
 constexpr uint64_t DOCG_PLAIN_ENTRY =
     DOCEF_TAG | DOCG_BL_IV_UL | DOCEF_HIGHLIGHT | DOCEF_WORD_WRAP |
     DOCEF_SKIP | DOCEF_FILTER_SKIP;
+
+inline bool IsEditableText(const CDocEntryBase &entry)
+{
+  return entry.Type()==DOCT_TEXT && entry.tag &&
+         !(entry.de_flags&DOCEG_DONT_EDIT);
+}
 
 enum : uint8_t
 {
@@ -71,11 +77,9 @@ void DocRst(CDoc &doc, bool is_old);
 void DocFlagsToggle(CDoc &doc, uint64_t tog_flags);
 extern "C" void DocDelCpp(CDoc *doc);
 extern "C" size_t DocSizeCpp(CDoc *doc);
-extern "C" void DocLoadCpp(CDoc *doc, const uint8_t *src, int64_t size);
 extern "C" CDoc *DocReadCpp(const char *name, int64_t flags);
 CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
               CTask *task = nullptr);
-extern "C" uint8_t *DocSaveCpp(CDoc *doc, size_t *size);
 extern "C" uint64_t DocWriteCpp(CDoc *doc, uint8_t prompt);
 bool DocInsDoc(CDoc &doc, CDoc &source);
 extern "C" void DocInsDocCpp(CDoc *doc, CDoc *source);
@@ -145,12 +149,9 @@ void EdLineDown(CDoc &doc, int64_t sc);
 void EdCharDel(CDoc &doc);
 void EdLineDel(CDoc &doc);
 bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc);
-extern "C" int64_t DocEntryRunCpp(CDoc *doc, CDocEntryBase *entry, uint8_t exited,
-                                   int64_t *has_action);
 extern "C" void DocBottomCpp(CDoc *doc);
 extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags);
 extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc);
-extern "C" bool DocGoToLineCpp(CDoc *doc, int64_t line_num);
 extern "C" void EdFindNextCpp(CDoc *doc);
 extern "C" bool EdFindPairedCpp(CDoc *doc, uint8_t plus, uint8_t minus,
                                bool fwd, bool abort_on_dbl_colon);
@@ -173,8 +174,6 @@ extern "C" bool DocAnchorFindCpp(CDoc *doc, const char *needle);
 void DocDelToEntry(CDoc &doc, CDocEntryBase *clear_entry, bool clear_holds);
 bool DocDelToNum(CDoc &doc, int64_t count);
 void DocBorderLstDraw(const CDoc &doc);
-CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
-                       const CDocReadContext *context = nullptr);
 extern "C" void DocDump(CDoc *doc, int64_t us_delay);
 extern "C" CDocEntryBase *DocPrintCpp(CDoc *doc, const char *fmt, int64_t argc,
                                       const uint64_t *argv);
@@ -187,7 +186,6 @@ bool DocFormEntry(const CDocEntryBase &entry);
 void DocFormFwd(CDoc &doc, bool giveup = false);
 void DocFormBwd(CDoc &doc, bool giveup = false);
 bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc);
-extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags);
 extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags);
 extern "C" bool PlainCpp(const char *filename, int64_t edf_dof_flags);
 extern "C" int64_t PopUpEdCpp(const char *filename, CTask *parent, CTask **popup);
@@ -222,7 +220,6 @@ extern "C" uint64_t DocFormCpp(uint8_t *d, const char *class_name,
                                 const char *footer);
 uint64_t DocFileNameForm(CEdFileName &filename);
 extern "C" void DocFormFwdCpp(CDoc *doc, uint64_t giveup);
-extern "C" void DocFormBwdCpp(CDoc *doc, uint64_t giveup);
 extern "C" void DocDataFmtCpp(CDoc *doc, CDocEntry *entry, int64_t d);
 extern "C" void DocDataScanCpp(CDoc *doc, CDocEntry *entry);
 extern "C" int64_t DocMaxCpp(int64_t entries);

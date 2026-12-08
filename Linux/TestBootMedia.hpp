@@ -483,10 +483,17 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
       "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk",
       "JobPost"};
-  Check(native_imports == 143 + std::size(home_imports) && data_imports == 54 &&
+  constexpr std::string_view doc_output_imports[]{
+      "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
+  Check(native_imports == 143 + std::size(home_imports) + std::size(doc_output_imports) &&
+            data_imports == 55 &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
+            std::ranges::all_of(doc_output_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
+            import_names.contains("char_bmp_safe_dollar") &&
             import_names.contains("gr_point_offsets") &&
             holyc_imports == std::size(holyc_import_names) &&
             import_names.contains("SYS_CODE_BP") &&
@@ -580,6 +587,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "__unholyos_sysv.DocHexXYCpp",
                                          "__unholyos_sysv.EdHexInsCpp",
                                          "__unholyos_sysv.DocDump",
+                                         "__unholyos_sysv.DocPrintPartialData",
+                                         "DocPrintPartial", "DocPrintAtomic",
                                          "DVDImageRead", "DVDImageWrite",
                                          "FileMgr", "PopUpViewDoc", "PopUpViewPrint",
                                          "PopUpPickFile", "PopUpPickDir",

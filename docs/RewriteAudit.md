@@ -15,24 +15,23 @@ build and runtime evidence.
 | `Kernel` | 78 | 72 | 6 |
 | `Compiler` | 37 | 34 | 3 |
 | `Adam` outside DolDoc | 108 | 95 | 13 |
-| `Adam/DolDoc` | 28 | 27 | 1 |
+| `Adam/DolDoc` | 28 | 28 | 0 |
 | `Apps` | 73 | 36 | 37 |
-| `Demo` | 224 | 107 | 117 |
+| `Demo` | 224 | 113 | 111 |
 | `Doc` | 97 | 96 | 1 |
 | `Misc` | 18 | 15 | 3 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **491** | **195** |
+| **Total** | **686** | **498** | **188** |
 
-The missing paths include 164 HolyC source or declaration files and 31 other files. Each is listed below.
+The missing paths include 161 HolyC source or declaration files and 27 other files. Each is listed below.
 
 ## DolDoc
 
 ### Runtime files
 
-All rows refer to `Adam/DolDoc/`. `DocExt.HC` holds the reference forward
-declarations. UnholyOS declares entries such as `DocGoToLineCpp` and
-`DocFormBwdCpp` in [DolDoc.hpp](../Adam/DolDoc/DolDoc.hpp).
+All rows refer to `Adam/DolDoc/`. [DocExt.hpp](../Adam/DolDoc/DocExt.hpp)
+holds the native counterparts of the reference forward declarations.
 
 | TempleOS file | UnholyOS path |
 | --- | --- |
@@ -42,7 +41,7 @@ declarations. UnholyOS declares entries such as `DocGoToLineCpp` and
 | `DocCodeTools.HC` | [DocCodeTools.cpp](../Adam/DolDoc/DocCodeTools.cpp), [DocCodeTools.asm](../Adam/DolDoc/DocCodeTools.asm) |
 | `DocDblBuf.HC` | [DocDblBuf.cpp](../Adam/DolDoc/DocDblBuf.cpp), [DocDblBuf.asm](../Adam/DolDoc/DocDblBuf.asm) |
 | `DocEd.HC` | [DocEd.cpp](../Adam/DolDoc/DocEd.cpp), [DocEd.asm](../Adam/DolDoc/DocEd.asm) |
-| `DocExt.HC` | Missing |
+| `DocExt.HC` | [DocExt.hpp](../Adam/DolDoc/DocExt.hpp) |
 | `DocFile.HC` | [DocFile.cpp](../Adam/DolDoc/DocFile.cpp), [DocFile.asm](../Adam/DolDoc/DocFile.asm) |
 | `DocFind.HC` | [DocFind.cpp](../Adam/DolDoc/DocFind.cpp) |
 | `DocForm.HC` | [DocForm.cpp](../Adam/DolDoc/DocForm.cpp) |
@@ -251,7 +250,7 @@ Compiler/Compiler.PRJ
 </details>
 
 <details>
-<summary>Adam (15)</summary>
+<summary>Adam (14)</summary>
 
 ```text
 Adam/ABlkDev/ChkDsk.HC
@@ -259,7 +258,6 @@ Adam/ABlkDev/MakeABlkDev.HC
 Adam/ABlkDev/PrtDsk.HC
 Adam/AutoComplete/MakeAC.HC
 Adam/Ctrls/MakeCtrls.HC
-Adam/DolDoc/DocExt.HC
 Adam/God/MakeGod.HC
 Adam/Gr/GrMV.HC
 Adam/Opt/Boot/DskISO9660.HC
@@ -318,7 +316,7 @@ Apps/X-Caliber/XCCtrls.HC
 </details>
 
 <details>
-<summary>Demo (117)</summary>
+<summary>Demo (111)</summary>
 
 ```text
 Demo/AcctExample/HomeKeyPlugIns.HC
@@ -388,12 +386,6 @@ Demo/Graphics/Collision.HC
 Demo/Graphics/EdSprite.HC
 Demo/Graphics/Elephant.HC
 Demo/Graphics/Lattice.HC
-Demo/InFile/InDir.IN
-Demo/InFile/InEd.IN
-Demo/InFile/InPopUp.HC
-Demo/InFile/InPopUpWait.IN
-Demo/InFile/InProfile.IN
-Demo/InFile/InSetIP.HC
 Demo/KeyBitMap.HC
 Demo/Lectures/InterruptDemo.HC
 Demo/Lectures/PCIInterrupts.HC

@@ -1516,12 +1516,17 @@ inline void CCharacterGraphicsTest::RunPrograms()
               std::regex_search(key_map, std::regex(R"(CTRL ALT +v +Cmd /VGA Flush)")),
               "KeyMap is missing a Ctrl-Alt command description");
       }
+      constexpr size_t terminal_origin = 2 * 81 + 1;
       const auto cells = wait(
           [&](const Cells &cells) {
             const auto screen = visible(cells);
-            const auto finish = screen.find(probe.finish);
-            return finish != std::string::npos &&
-                   screen.find(prompt, finish) != std::string::npos;
+            const auto finish = screen.find(probe.finish, terminal_origin);
+            if (finish == std::string::npos)
+              return false;
+            const auto pos = screen.find(prompt, finish);
+            return pos != std::string::npos && pos % 81 == 1 &&
+                   screen.find_first_not_of(' ', pos + prompt.size()) ==
+                       screen.find('\n', pos);
           },
           "Missing completed reference text probe",
           god_bible || god_doodle || help_idx ? 3000 : 180);
@@ -1535,7 +1540,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
       if (std::string_view(probe.name) == "memory-dump")
         Check(screen.find(".. $ABCDEFGHIJKL") != std::string::npos,
               "Memory dump character column differs");
-      const auto first = screen.find(probe.first);
+      const auto first = screen.find(probe.first, terminal_origin);
       Check(first != std::string::npos,
             "Missing first reference text probe line");
       if (std::string_view(probe.name) == "assert-warning") {

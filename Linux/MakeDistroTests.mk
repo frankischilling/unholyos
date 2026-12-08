@@ -14,6 +14,7 @@ DISTRO_APP_TESTS += test-math-audio-demo
 DISTRO_APP_TESTS += test-sun-moon
 DISTRO_APP_TESTS += test-compiler-lectures test-mini-compiler test-fixed-point-lecture
 DISTRO_APP_TESTS += test-assembler-demos
+DISTRO_APP_TESTS += test-infile-demos
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)
@@ -52,6 +53,12 @@ test-window-grab-unwind: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --window-grab-unwind "$(QEMU)" $(TEST_ISO) $(BUILD)/window-grab-unwind
 
 test: test-window-grab-unwind
+
+.PHONY: test-doc-print
+test-doc-print: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doc-print "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO) $(BUILD)/doc-print
+
+test: test-doc-print
 
 .PHONY: test-transform-demo
 test-transform-demo: $(ISO) $(BOOT_TEST)
