@@ -3,6 +3,33 @@
 constexpr const char *doldoc_demos[]{
     "Data.HC", "DefineStr.HC", "FileRead.HC", "TextDemo.HC", "TreeDemo.HC"};
 
+static void VerifyDolDocDemoText(CCharacterGraphicsTest &test)
+{
+  constexpr std::string_view labels[]{"Super    : 32=9", "Sub      : H2O",
+      "Color    : Test", "Blink    : Test", "Invert   : Test", "UnderLine: Test",
+      "Link     : Genesis,1:1", "Bttn   :     OKAY"};
+  // Stock TextDemo emits the same eight rows with both markup spellings.
+  constexpr uint32_t stock_cells=0x2597E3E5;
+  test.wait([&](const auto &cells) {
+    const auto screen=test.visible(cells);
+    uint32_t hash=2166136261U;
+    size_t start=0;
+    for (unsigned group=0;group<2;++group)
+      for (const auto label:labels) {
+        const auto pos=screen.find(label,start);
+        if (pos==screen.npos)
+          return false;
+        const auto first=pos-pos/81;
+        for (const auto cell:std::span(cells).subspan(first,label.size()))
+          for (unsigned shift=0;shift<32;shift+=8)
+            hash=(hash^uint8_t(cell>>shift))*16777619U;
+        start=pos+label.size();
+      }
+    return hash==stock_cells;
+  },"TextDemo character and attribute cells differ from TempleOS");
+  test.snapshot("doldoc-text");
+}
+
 static void VerifyDolDocDemos(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(120s);
@@ -22,10 +49,7 @@ static void VerifyDolDocDemos(CCharacterGraphicsTest &test)
   test.snapshot("doldoc-defines");
 
   run("TextDemo.HC");
-  test.wait_text("UnderLine:");
-  test.wait_text("Genesis,1:1");
-  test.wait_text("OKAY");
-  test.snapshot("doldoc-text");
+  VerifyDolDocDemoText(test);
 
   run("FileRead.HC");
   auto profile=[&](bool parsed) {

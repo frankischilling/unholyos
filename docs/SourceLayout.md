@@ -1991,7 +1991,8 @@ The distribution includes Terry A. Davis's original `Data.HC`,
 `DefineStr.HC`, `FileRead.HC`, `TextDemo.HC`, and `TreeDemo.HC` under
 `Demo/DolDoc/`. `make test-doldoc-demos` verifies the packaged bytes and
 runs each program through the HolyC terminal. The probe checks define
-substitution, text and link labels, and the parsed and plain-text profiles
+substitution, the text and attribute cells from both markup spellings in
+`TextDemo.HC`, and the parsed and plain-text profiles
 of `Doc/Welcome.DD`. It expands the generated tree to reveal a file from
 a RAM disk and observes the variable that backs the live data field.
 The runner's `--doldoc-demos-reference` mode executes the original programs
