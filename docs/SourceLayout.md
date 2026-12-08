@@ -4592,7 +4592,11 @@ When an unused 64-bit integer update has both operands in registers, it
 emits the operation directly on the destination, following
 `Compiler/BackA.HC::ICAddSubEctEqu`.
 Branches on a 64-bit register local test that register directly, following
-`Compiler/BackB.HC::ICTestAndBranch`.
+`Compiler/BackB.HC::ICTestAndBranch`. For literal AND masks, the
+single-bit cases in `Compiler/OptPass3.HC` use `ICBrBitOps`, which
+selects byte TEST or a wider BT. Other masks that fit in 32 bits use
+the AL, AX or EAX forms in `Compiler/BackC.HC::ICAndBranch`. The
+probes check the selected condition flags and accumulator values.
 
 The DVD carries all eight original `Demo/Asm` programs by Terry A. Davis
 from the pinned TempleOS tree. `make test-assembler-demos` verifies the

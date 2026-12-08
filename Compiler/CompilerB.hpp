@@ -614,6 +614,34 @@ public:
     Bytes(reg>=8?0x4D:0x48,0x85,0xC0|(low<<3)|low);
   }
 
+  void TestImmediate(uint32_t mask)
+  {
+    // ICAndBranch tests the smallest accumulator width that holds the mask.
+    if (mask<=UINT8_MAX)
+      Bytes(0xA8,mask);
+    else if (mask<=UINT16_MAX) {
+      Bytes(0x66,0xA9);
+      Immediate(mask,2);
+    } else {
+      Byte(0xA9);
+      Immediate(mask,4);
+    }
+  }
+
+  void TestBitImmediate(uint8_t reg,unsigned bit)
+  {
+    // ICBrBitOps uses TEST for byte bits, then BT for wider operands.
+    if (bit<8) {
+      if (reg>=4)
+        Byte(reg>=8?0x41:0x40);
+      Bytes(0xF6,0xC0|(reg&7),1U<<bit);
+    } else {
+      if (bit>=32 || reg>=8)
+        Byte(0x40|(bit>=32?8:0)|(reg>=8?1:0));
+      Bytes(0x0F,0xBA,0xE0|(reg&7),bit);
+    }
+  }
+
   void FloatMem(uint8_t opcode, uint8_t op, unsigned slot)
   {
     Byte(opcode);

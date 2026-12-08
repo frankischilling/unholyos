@@ -17,6 +17,22 @@ static bool OptRhsInt(const CIntermediateCode &node)
   return IsInt(node.type) && !node.chain && !node.cmp_link;
 }
 
+bool OptAndBranchImm(const CIntermediateCode *code,const CIntermediateCode &node,
+                    uint32_t &operand,uint64_t &mask)
+{
+  if (node.code!=IC_AND || !OptRhsInt(node) || node.locked)
+    return false;
+  const bool swap=code[node.left].code==IC_IMM_I64;
+  const auto &literal=code[swap?node.left:node.right];
+  operand=swap?node.right:node.left;
+  if (literal.code!=IC_IMM_I64 ||
+      (literal.data>UINT32_MAX && !ICSingleBit(literal.data)) ||
+      !OptRhsInt(literal) || !OptRhsInt(code[operand]))
+    return false;
+  mask=literal.data;
+  return true;
+}
+
 void OptPass5(CIntermediateCode *code,uint32_t count)
 {
   bool safe=true;
