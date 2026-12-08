@@ -4268,6 +4268,10 @@ passes 0–6, then disassembles the selected statement ranges during layouts
 buffer, so it uses the same relocation and branch relaxation steps as a
 compile with tracing disabled. Terry A. Davis's original
 `Demo/TimeIns.HC` exercises the final pass trace around a floating multiply.
+The guest test reads the generated function on both systems and checks the
+empty and measured loops against the pinned reference bytes. The `FLD`
+displacement varies between builds, so the test follows it to check the
+actual `1.00001` operand. The demo's TSC samples also depend on VM scheduling.
 
 `Compiler/OptPass012.cpp` implements the constant simplification and
 immediate-operation parts of `OptPass012.HC`. The parser already constructs
