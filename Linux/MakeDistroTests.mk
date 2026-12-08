@@ -13,6 +13,7 @@ DISTRO_APP_TESTS += test-hanoi test-mouse-demo
 DISTRO_APP_TESTS += test-math-audio-demo
 DISTRO_APP_TESTS += test-sun-moon
 DISTRO_APP_TESTS += test-compiler-lectures test-mini-compiler test-fixed-point-lecture
+DISTRO_APP_TESTS += test-assembler-demos
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)

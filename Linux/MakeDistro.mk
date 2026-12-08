@@ -29,8 +29,9 @@ DISTRO_ARGS += --file-at Adam/DevInfo.HC "$(ADAM_STARTUP_ROOT)Adam/DevInfo.HC"
 DISTRO_MEDIA += Demo/OnceDemo.HC
 DISTRO_ARGS += --file-at Demo/OnceDemo.HC Demo/OnceDemo.HC
 COMPILER_LECTURES := $(addprefix Demo/Lectures/,NegDisp.HC Optimization.HC FixedPointAdvanced.HC MiniCompiler.HC AndNotMod.HC FixedPoint.HC) Demo/SubIntAccess.HC
-DISTRO_MEDIA += $(COMPILER_LECTURES)
-DISTRO_ARGS += $(foreach asset,$(COMPILER_LECTURES),--file-at $(asset) $(asset))
+ASSEMBLER_DEMOS := $(addprefix Demo/Asm/,AsmAndC1.HC AsmAndC2.HC AsmAndC3.HC AsmHelloWorld.HC BuzzFizz.HC DivByHand.HC MulByHand.HC PutDec.HC)
+DISTRO_MEDIA += $(COMPILER_LECTURES) $(ASSEMBLER_DEMOS)
+DISTRO_ARGS += $(foreach asset,$(COMPILER_LECTURES) $(ASSEMBLER_DEMOS),--file-at $(asset) $(asset))
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
 	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \
