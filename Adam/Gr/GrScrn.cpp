@@ -233,8 +233,8 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,
        base += band_words * sizeof(uint64_t)) {
     const size_t left = (plane_bytes - base) / sizeof(uint64_t);
     const unsigned words = left < band_words ? left : band_words;
-    uint16_t heads[16]{}, links[4][band_words];
     uint8_t changed[band_words]{};
+    bool band_dirty=false;
     for (unsigned p=0;p<4;p++) {
       const auto *plane=src+base+p*plane_bytes;
       auto *image=cache+base+p*plane_bytes;
@@ -245,9 +245,13 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,
         if (word!=GrLoadPixels(image+offset)) {
           __builtin_memcpy(image+offset,&word,sizeof(word));
           changed[i]|=bit;
+          band_dirty=true;
         }
       }
     }
+    if (!band_dirty)
+      continue;
+    uint16_t heads[16]{},links[4][band_words];
     for (unsigned i=0;i<words;i++) {
       const size_t pos=base+i*sizeof(uint64_t);
       unsigned dirty=changed[i];
