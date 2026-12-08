@@ -232,6 +232,7 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
   constexpr unsigned band_words = 320; // 32 scanlines.
   constexpr size_t band_bytes=band_words*sizeof(uint64_t);
   static_assert(vga_plane_bytes%band_bytes==0);
+  static_assert(band_words%2==0);
   for (size_t base=0;base<vga_plane_bytes;base+=band_bytes) {
     uint8_t changed[band_words]{};
     bool band_dirty=false;
@@ -239,14 +240,17 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
       const auto *plane=src+base+p*vga_plane_bytes;
       auto *image=cache+base+p*vga_plane_bytes;
       const unsigned bit=1U<<p;
-      for (unsigned i=0;i<band_words;i++) {
-        const size_t offset=i*sizeof(uint64_t);
-        const auto word=GrLoadPixels(plane+offset);
-        if (word!=GrLoadPixels(image+offset)) {
-          __builtin_memcpy(image+offset,&word,sizeof(word));
+      for (unsigned i=0;i<band_words;) {
+        const auto *pixels=plane+i*sizeof(uint64_t);
+        auto *dst=image+i*sizeof(uint64_t);
+        const auto word=GrLoadPixels(pixels);
+        if (word!=GrLoadPixels(dst)) {
+          __builtin_memcpy(dst,&word,sizeof(word));
           changed[i]|=bit;
           band_dirty=true;
-        }
+        } else if (!(i&1) && GrLoadPixels(pixels+8)==GrLoadPixels(dst+8))
+          i++;
+        i++;
       }
     }
     if (!band_dirty)
@@ -258,9 +262,11 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
       while (dirty) {
         unsigned p = __builtin_ctz(dirty), mask = 1U << p;
         const auto word=GrLoadPixels(cache+pos+p*vga_plane_bytes);
-        for (unsigned q = p + 1; q < 4; q++)
-          if ((dirty & (1U << q)) && GrLoadPixels(cache+pos+q*vga_plane_bytes)==word)
-            mask |= 1U << q;
+        for (unsigned remaining=dirty&(dirty-1);remaining;remaining&=remaining-1) {
+          const unsigned q=__builtin_ctz(remaining);
+          if (GrLoadPixels(cache+pos+q*vga_plane_bytes)==word)
+            mask|=remaining&-remaining;
+        }
         dirty &= ~mask;
         // Each list uses its lowest plane's links. Zero marks the end.
         links[p][i] = heads[mask];

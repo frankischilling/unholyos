@@ -6657,6 +6657,13 @@ and 453 ms after. The stock DVD took 430 ms in the same benchmark.
 The benchmark measures repeated VGA update calls. The separately
 scheduled desktop refresh uses its usual 1001/30000-second period.
 
+In a paired GCC run pinned to the same WSL CPU, 2,000 clean updates took
+168.2 ms on `bd8e004` and 165.1 ms with the scan change. Both timings are
+medians of five samples on QEMU 8.2.2 with the settings above. The scan
+skips pairs of unchanged words and visits only set bits when grouping
+dirty plane writes. The zoom and raw VGA tests check the resulting pixels
+and the redirected framebuffer's plane order.
+
 ## Raw VGA output
 
 `Linux/Fixtures/RawVGAProbe.HC` checks the raw cursor, glyph cache,

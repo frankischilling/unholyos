@@ -691,6 +691,23 @@ static void DrivePrompts(CMonitor &vm,const fs::path &serial)
         "Native prompt probe failed");
 }
 
+static void DriveStartupInput(CMonitor &vm,const fs::path &serial)
+{
+  vm.ResetDeadline(60s);
+  DriveKeyboard(vm,serial);
+  DriveMouse(vm,serial);
+  DriveLines(vm,serial);
+  DriveCursor(vm,serial);
+  DriveGrid(vm,serial);
+  DriveDocFrame(vm,serial);
+  DriveDocButton(vm,serial);
+  DriveDocCallback(vm,serial);
+  DriveExceptions(vm,serial);
+  DriveScreen(vm,serial);
+  DriveFontText(vm,serial);
+  DrivePrompts(vm,serial);
+}
+
 static void CheckFontText(const std::string &output)
 {
   CheckProgramOutput(output,"/FontTextProbe.HC",
