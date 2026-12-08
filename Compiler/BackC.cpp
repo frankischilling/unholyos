@@ -446,6 +446,25 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
+static bool EmitRegMemAssign(CCodeOut &out,const CIntermediateCode *code,
+                              const CIntermediateCode &node)
+{
+  if (node.code!=IC_ASSIGN || node.locked)
+    return false;
+  const auto &target=code[node.left],&source=code[node.right];
+  const auto reg=ICLocalReg(source);
+  CDirectAddress direct;
+  if (!reg || node.type!=target.type || !IsInt(target.type) ||
+      !DirectAddress(code,target,direct))
+    return false;
+
+  // ICAssign passes the source register to ICMov when the result is unused.
+  CCodeOut::CSourceLine line(out,node.line_num);
+  out.Memory(CMemOp::Store,target.type,direct.base,direct.index,direct.shift,
+             direct.disp,reg);
+  return true;
+}
+
 static bool EmitFrameImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
                                      const CIntermediateCode &node,bool used)
 {
@@ -1667,6 +1686,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
           }
         }
         if (EmitLocalRegAssign(out,code,expression,false) ||
+            EmitRegMemAssign(out,code,expression) ||
             EmitFrameImmediateAssign(out,code,expression,false) ||
             EmitRaxAssign(out,code,expression,false) ||
             EmitLocalAddSubConst(out,code,expression,false,1,stack_slots)) {

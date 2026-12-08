@@ -529,7 +529,7 @@ constexpr CTextProbe div_fault_aot_probe{
 
 constexpr CTextProbe backend_probes[]{
     {"backend","/BackendProbe.HC","","Backend updates ","Backend probe ",
-     "Backend updates FFF\nBackend probe FFFFFF\n",{},true},
+     "Backend updates FFF\nBackend probe 1FFFFFF\n",{},true},
     {"float-convert","/FloatConvertProbe.HC","","FP exact ","FP sub ",
      "FP exact 1 1 1 1 1\nFP bias 0 0 1 1 0\nFP implicit 0 0\nFP sub 1 1 DONE\n",{},true},
     {"float-pool","/FloatPoolProbe.HC","","FP pool string","FP pool 1 ",
@@ -545,7 +545,7 @@ constexpr CTextProbe backend_probes[]{
     div_fault_probe};
 constexpr CTextProbe backend_aot_probes[]{
     {"backend-aot","/BackendAOTProbe.HC","","Backend AOT compile ","Backend AOT load ",
-     "Backend AOT compile 0\nBackend updates FFF\nBackend probe FFFFFF\nBackend AOT load 1\n",{},true},
+     "Backend AOT compile 0\nBackend updates FFF\nBackend probe 1FFFFFF\nBackend AOT load 1\n",{},true},
     {"float-convert-aot","/FloatConvertAOTProbe.HC","","FP AOT compile ","FP AOT load ",
      "FP AOT compile 0\nFP exact 1 1 1 1 1\nFP bias 0 0 1 1 0\nFP implicit 0 0\n"
      "FP sub 1 1 DONE\nFP AOT load 1\n",{},true},
