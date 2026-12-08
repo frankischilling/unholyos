@@ -653,14 +653,14 @@ struct CIntermediateCode
   COptAddress address{};
   COptRhs rhs{};
   bool stack_reg=false; // The left result can remain in R9 during RHS evaluation.
-  uint32_t branch_end=0;
   bool short_branch=false;
   bool elide_branch=false;
   bool trace=false;
+  uint32_t branch_end=0;
   uint32_t line_num = 0;
+  uint32_t ptr_from_right = NO_IC; // Original right-side pointer used for sizing.
   bool locked = false;
   bool to_i64_call = false;
-  CHashClass *ptr_from_right = nullptr;
 };
 
 struct CICTraceSpan

@@ -914,11 +914,11 @@ private:
       return Add(
           {0, left, right, op.code, RT_I64, false, false, true, NO_IC, cls});
     }
-    auto *right_ptr = coc.code[right].ptr_from_right;
-    if (!right_ptr && right_cls && right_cls->ptr_stars_cnt)
-      right_ptr = right_cls;
-    if (add_sub && right_ptr && IsInt(type1)) {
-      auto step = (right_ptr - 1)->size;
+    auto right_ptr = coc.code[right].ptr_from_right;
+    if (right_ptr == NO_IC && right_cls && right_cls->ptr_stars_cnt)
+      right_ptr = right;
+    if (add_sub && right_ptr != NO_IC && IsInt(type1)) {
+      auto step = (coc.code[right_ptr].cls - 1)->size;
       if (step != 1) {
         left = Add({0, left, Int(step), IC_MUL, RT_I64, false, false, true});
         if (left == NO_IC)
