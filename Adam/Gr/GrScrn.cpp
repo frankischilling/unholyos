@@ -225,21 +225,21 @@ extern "C" void GrUpdateVGAWords(volatile uint64_t *vga, const uint8_t *cache,
                                  const uint16_t *links, unsigned first);
 
 // A VGA map mask can send one word to several color planes at the same address.
-static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,
-                              uint8_t *cache,size_t plane_bytes)
+constexpr size_t vga_plane_bytes=GR_WIDTH*GR_HEIGHT/8;
+
+static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t *cache)
 {
   constexpr unsigned band_words = 320; // 32 scanlines.
-  for (size_t base = 0; base < plane_bytes;
-       base += band_words * sizeof(uint64_t)) {
-    const size_t left = (plane_bytes - base) / sizeof(uint64_t);
-    const unsigned words = left < band_words ? left : band_words;
+  constexpr size_t band_bytes=band_words*sizeof(uint64_t);
+  static_assert(vga_plane_bytes%band_bytes==0);
+  for (size_t base=0;base<vga_plane_bytes;base+=band_bytes) {
     uint8_t changed[band_words]{};
     bool band_dirty=false;
     for (unsigned p=0;p<4;p++) {
-      const auto *plane=src+base+p*plane_bytes;
-      auto *image=cache+base+p*plane_bytes;
+      const auto *plane=src+base+p*vga_plane_bytes;
+      auto *image=cache+base+p*vga_plane_bytes;
       const unsigned bit=1U<<p;
-      for (unsigned i=0;i<words;i++) {
+      for (unsigned i=0;i<band_words;i++) {
         const size_t offset=i*sizeof(uint64_t);
         const auto word=GrLoadPixels(plane+offset);
         if (word!=GrLoadPixels(image+offset)) {
@@ -252,14 +252,14 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,
     if (!band_dirty)
       continue;
     uint16_t heads[16]{},links[4][band_words];
-    for (unsigned i=0;i<words;i++) {
+    for (unsigned i=0;i<band_words;i++) {
       const size_t pos=base+i*sizeof(uint64_t);
       unsigned dirty=changed[i];
       while (dirty) {
         unsigned p = __builtin_ctz(dirty), mask = 1U << p;
-        const auto word=GrLoadPixels(cache+pos+p*plane_bytes);
+        const auto word=GrLoadPixels(cache+pos+p*vga_plane_bytes);
         for (unsigned q = p + 1; q < 4; q++)
-          if ((dirty & (1U << q)) && GrLoadPixels(cache+pos+q*plane_bytes)==word)
+          if ((dirty & (1U << q)) && GrLoadPixels(cache+pos+q*vga_plane_bytes)==word)
             mask |= 1U << q;
         dirty &= ~mask;
         // Each list uses its lowest plane's links. Zero marks the end.
@@ -274,7 +274,7 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,
       OutU8(0x3C5, mask);
       unsigned p = __builtin_ctz(mask);
       GrUpdateVGAWords(vga + base / sizeof(uint64_t),
-                       cache + p * plane_bytes + base, links[p], heads[mask]);
+                       cache + p * vga_plane_bytes + base, links[p], heads[mask]);
     }
   }
   OutU8(0x3C4, 2);
@@ -291,11 +291,13 @@ extern "C" void GrUpdateVGAGraphicsCpp()
   auto *cache = gr.scrn_image->body;
   auto words = gr.zoomed_dc->width_internal >> 6;
   const auto uncached = dev.uncached_alias;
-  const auto *aperture = reinterpret_cast<uint8_t *>(uncached+0xA0000);
+  constexpr uintptr_t vga_base=0xA0000,vga_end=0xC0000;
+  const auto *aperture = reinterpret_cast<uint8_t *>(uncached+vga_base);
   auto *alias = text.vga_alias;
   const bool flush = GrTakeVGAFlush();
-  if (!flush && alias==aperture && words>0 && gr.zoomed_dc->height>0) {
-    const size_t plane_bytes=size_t(words)*sizeof(uint64_t)*gr.zoomed_dc->height;
+  if (!flush && alias==aperture && words==GR_WIDTH/64 &&
+      gr.zoomed_dc->height==GR_HEIGHT) {
+    constexpr size_t bytes=4*vga_plane_bytes;
     auto first=reinterpret_cast<uintptr_t>(src);
     auto last=reinterpret_cast<uintptr_t>(cache);
     if (first>last) {
@@ -303,13 +305,14 @@ extern "C" void GrUpdateVGAGraphicsCpp()
       first=last;
       last=swap;
     }
-    // The uncached window can map the same RAM at a different address.
-    if (last<uncached && last-first>=4*plane_bytes) {
-      GrUpdateVGAPlanes(reinterpret_cast<volatile uint64_t *>(alias),src,cache,plane_bytes);
+    // VGA reads and writes depend on the current plane registers at both aliases.
+    // The uncached window can also map the same RAM at a different address.
+    if (first>=vga_end && last<=uncached-bytes && last-first>=bytes) {
+      GrUpdateVGAPlanes(reinterpret_cast<volatile uint64_t *>(alias),src,cache);
       return;
     }
   }
-  // Flushes, redirected VGA writes, and overlapping buffers use plane order.
+  // Flushes and buffers outside the grouped RAM path use plane order.
   const auto update_line = flush ? GrUpdateLine64FlushCache : GrUpdateLine64;
   for (unsigned plane = 1; plane < 0x10; plane <<= 1) {
     OutU8(0x3C4, 2);

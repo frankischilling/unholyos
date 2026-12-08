@@ -947,7 +947,7 @@ $(SOURCE_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SO
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(SOURCE_MAP_PROBE) --file $(EXPR_MAP_PROBE) --file $(FUN_SEG_CACHE_PROBE) --file $(STACK_PROBE) --file $(NATIVE_SOURCE_MAP_PROBE) $(TEST_NATIVE_MAP_ARGS)
 
 VGA_PLANE_PROBES := Linux/Fixtures/VGAPlanes.HC Linux/Fixtures/VGAOverlapProbe.HC \
-	Linux/Fixtures/VGAUncachedOverlapProbe.HC
+	Linux/Fixtures/VGAUncachedOverlapProbe.HC Linux/Fixtures/VGAApertureProbe.HC
 $(RAW_VGA_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_VGA_PROBE) $(VGA_PLANE_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(RAW_VGA_PROBE) $(addprefix --file ,$(VGA_PLANE_PROBES))
 

@@ -212,7 +212,9 @@ constexpr CTextProbe raw_vga_probes[]{
     {"vga-overlap", "/VGAOverlapProbe.HC", "", "VGA overlap ", "DONE",
      "VGA overlap F DONE\n", {}, true},
     {"vga-uncached-overlap", "/VGAUncachedOverlapProbe.HC", "", "VGA uncached overlap ", "DONE",
-     "VGA uncached overlap F DONE\n", {}, true}};
+     "VGA uncached overlap F DONE\n", {}, true},
+    {"vga-aperture", "/VGAApertureProbe.HC", "", "VGA aperture ", "DONE",
+     "VGA aperture F DONE\n", {}, true}};
 constexpr CTextProbe raw_report_probes[]{
     {"raw-report", "/RawReportProbe.HC", "", "Raw report checks ",
      "Raw report checks ", "Raw report checks 3F\n", {}, true},

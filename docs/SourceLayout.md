@@ -1761,8 +1761,11 @@ controller retains its index, enable set/reset, data rotate, and bit mask.
 The redirected VGA probe checks those registers across a forced flush.
 
 `GrUpdateVGAGraphics` takes the destination from `text.vga_alias`, as
-TempleOS does. Grouped writes require the hardware aperture and disjoint
-source and cache buffers below the uncached device window. A redirected
+TempleOS does. Grouped writes require the standard 640 by 480 display,
+the hardware aperture, and disjoint
+RAM buffers entirely between the legacy VGA window and the uncached device
+window. Buffers that touch the physical VGA aperture use plane order because
+the map mask also controls writes through that address. A redirected
 RAM destination receives each plane in order because RAM does not apply
 the VGA map mask. Overlapping buffers
 also use plane order so each plane sees the preceding plane's cache writes.
@@ -1774,6 +1777,9 @@ nonempty map masks, mixed plane data, and a forced repaint. The overlap
 probe checks all four plane writes after one update at a band boundary.
 A second probe maps the cache through the uncached window from
 `Kernel/Mem/MemPhysical.HC::UncachedAliasAlloc` and checks the same words.
+`VGAApertureProbe.HC` places the image cache at the physical VGA aperture.
+It reads each VGA plane back to verify that earlier cache writes did not
+spill into planes the reference would select later.
 To measure window movement, run
 `build/Linux/TestBoot --window-drag qemu-system-x86_64 build/unholyos.iso build/window-drag`.
 Use `--window-drag-reference` with the stock DVD for the same keyboard
