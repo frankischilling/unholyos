@@ -18,29 +18,32 @@ static void WriteQemuDiskFault(const fs::path &path, const char *event,
 
 class CMonitor
 {
-  class CGdbSocket
+  class CQemuSockets
   {
   public:
-    explicit CGdbSocket(bool enabled)
+    explicit CQemuSockets(bool enabled)
     {
       if (!enabled)
         return;
-      char name[]="/tmp/unholyos-gdb-XXXXXX";
+      char name[]="/tmp/unholyos-qemu-XXXXXX";
       if (!mkdtemp(name))
-        throw std::runtime_error("Cannot reserve the QEMU GDB socket directory");
+        throw std::runtime_error("Cannot reserve the QEMU socket directory");
       directory=name;
-      path=directory+"/gdb";
+      gdb=directory+"/gdb";
+      uart=directory+"/uart";
     }
 
-    ~CGdbSocket()
+    ~CQemuSockets()
     {
       if (!directory.empty()) {
-        unlink(path.c_str());
+        unlink(gdb.c_str());
+        unlink(uart.c_str());
         rmdir(directory.c_str());
       }
     }
 
-    std::string path;
+    std::string gdb;
+    std::string uart;
   private:
     std::string directory;
   };
@@ -50,8 +53,9 @@ public:
            const char *machine, const char *memory, bool secondary_slave,
            const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
            bool allow_reboot=false, const fs::path &disk_fault={},
-           const char *cpus="1", const fs::path &optical_fault={})
-      : gdb(debugcon),deadline(Clock::now() + 30s)
+           const char *cpus="1", const fs::path &optical_fault={},
+           bool serial_socket=false)
+      : sockets(debugcon || serial_socket),deadline(Clock::now() + 30s)
   {
     std::string image = iso.empty() ? std::string{} : fs::absolute(iso).string();
     std::string optical = optical_fault.empty()
@@ -83,10 +87,19 @@ public:
       if (!disk_fault.empty())
         ata += ",rerror=report,werror=report";
     }
-    std::string serial = "file:" + (dir / "serial.log").string();
+    const auto serial_log = (dir / "serial.log").string();
+    std::string serial = "file:" + serial_log;
+    if (serial_socket) {
+      serial = "unix:" + sockets.uart + ",server=on,wait=off,logfile=";
+      for (char ch : serial_log) {
+        serial += ch;
+        if (ch == ',')
+          serial += ch;
+      }
+    }
     std::string log = (dir / "qemu.log").string();
     std::string debug = "file:" + (dir / "debugcon.bin").string();
-    std::string gdb_server = "unix:" + gdb.path + ",server=on,wait=off";
+    std::string gdb_server = "unix:" + sockets.gdb + ",server=on,wait=off";
     const char *no_reboot = allow_reboot ? nullptr : "-no-reboot";
 
     int fd[2];
@@ -152,7 +165,8 @@ public:
   CMonitor(const CMonitor &) = delete;
   CMonitor &operator=(const CMonitor &) = delete;
 
-  const std::string &GdbSocketPath() const { return gdb.path; }
+  const std::string &GdbSocketPath() const { return sockets.gdb; }
+  const std::string &SerialSocketPath() const { return sockets.uart; }
 
   ~CMonitor()
   {
@@ -282,7 +296,7 @@ private:
     }
   }
 
-  CGdbSocket gdb;
+  CQemuSockets sockets;
   Clock::time_point deadline;
   std::string buffer, guest_reset;
   pid_t pid;

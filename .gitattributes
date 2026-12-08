@@ -415,6 +415,7 @@ Misc/Bible.TXT -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Linux/Fixtures/GodBibleProbe.HC text eol=lf
 Linux/Fixtures/GodDoodleProbe.HC text eol=lf
 Doc/HelpSystem.DD -text
+Doc/Comm.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Widget.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/SpriteEdText.DD -text
 Doc/SpriteEd.DD -text

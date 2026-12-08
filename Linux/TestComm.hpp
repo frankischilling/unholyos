@@ -1,0 +1,88 @@
+#pragma once
+
+#include <sys/un.h>
+
+class CCommTestPeer
+{
+public:
+  explicit CCommTestPeer(const std::string &path)
+  {
+    sockaddr_un address{};
+    Check(path.size()<sizeof(address.sun_path),"Serial socket path is too long");
+    address.sun_family=AF_UNIX;
+    std::memcpy(address.sun_path,path.c_str(),path.size()+1);
+    fd=socket(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC,0);
+    Check(fd>=0,"Could not open the serial socket");
+    if (connect(fd,reinterpret_cast<const sockaddr *>(&address),sizeof(address))) {
+      close(fd);
+      throw std::runtime_error("Could not connect to the QEMU serial port");
+    }
+  }
+
+  ~CCommTestPeer() { close(fd); }
+  CCommTestPeer(const CCommTestPeer &)=delete;
+  CCommTestPeer &operator=(const CCommTestPeer &)=delete;
+
+  void Expect(std::span<const uint8_t> bytes)
+  {
+    const auto deadline=Clock::now()+5s;
+    while (!bytes.empty()) {
+      const auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(
+          deadline-Clock::now()).count();
+      Check(remaining>0,"Timed out reading UART transmit bytes");
+      pollfd ready{fd,POLLIN,0};
+      const auto status=poll(&ready,1,remaining);
+      if (status<0 && errno==EINTR)
+        continue;
+      Check(status>0 && (ready.revents&POLLIN),"UART transmit bytes did not arrive");
+      std::array<uint8_t,32> buffer;
+      const auto size=recv(fd,buffer.data(),std::min(bytes.size(),buffer.size()),0);
+      if (size<0 && errno==EINTR)
+        continue;
+      Check(size>0,"Could not read the UART transmit stream");
+      Check(std::equal(buffer.begin(),buffer.begin()+size,bytes.begin()),
+            "UART transmitted different bytes");
+      bytes=bytes.subspan(size);
+    }
+  }
+
+  void Send(uint8_t byte)
+  {
+    ssize_t size;
+    do {
+      size=send(fd,&byte,1,MSG_NOSIGNAL|MSG_DONTWAIT);
+    } while (size<0 && errno==EINTR);
+    Check(size==1,"Could not send a UART receive byte");
+  }
+
+private:
+  int fd;
+};
+
+static void VerifyComm(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(90s);
+  CCommTestPeer peer(test.vm.SerialSocketPath());
+  test.cmd("WinMax;AutoComplete(0);");
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/CommProbe.HC"),true);
+  else
+    test.cmd(R"hc(ExeFile("T:/CommProbe.HC");)hc");
+  test.wait_text("Comm init 7");
+  test.cmd("CommProbeTransmit;");
+  test.wait_text("Comm sent 1");
+  constexpr uint8_t sent[]{0xA5,0,0xFF,0x80,'A','5','=','2','5','6'};
+  peer.Expect(sent);
+
+  for (auto byte : {0x00,0xC3,0xFF,0x31}) {
+    peer.Send(byte);
+    test.cmd("CommProbeReceive;");
+    constexpr char hex[]="0123456789ABCDEF";
+    const char value[]{hex[byte>>4],hex[byte&15],0};
+    test.wait_text(std::string("Comm received ")+value);
+  }
+  test.cmd("CommProbeDone;");
+  std::ofstream(test.dir/"comm-terminal.txt") <<
+      test.visible(test.wait_text("Comm restored 1"));
+  std::cout << "Original Comm.HC matched UART transmit, receive, and reinitialization\n";
+}
