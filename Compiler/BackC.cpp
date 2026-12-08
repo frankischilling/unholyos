@@ -1573,6 +1573,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
                      unsigned stack_slots, bool function_body)
 {
   auto *code = coc.code;
+  const auto frame_slots=stack_slots;
+  unsigned catch_depth=0;
   for (auto i = coc.first; i != NO_IC; i = code[i].next) {
     auto &node = code[i];
     CCodeOut::CSourceLine line(out,node.line_num);
@@ -1606,12 +1608,15 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
       out.RecordSourceLine();
       node.data = stack_slots;
       stack_slots = 1; // TestExcept enters the handler on its aligned stack.
+      ++catch_depth;
       break;
     case IC_RET:
       if (node.right == NO_IC)
         --stack_slots;
-      else
+      else {
         stack_slots = code[node.right].data;
+        --catch_depth;
+      }
       out.Bytes(0xC3);
       break;
     case IC_SWITCH:
@@ -1697,6 +1702,16 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
                      node.code == IC_RETURN_VAL ? type : code[node.left].type))
         return false;
       if (node.code == IC_RETURN_VAL) {
+        if (catch_depth) {
+          // A catch runs on the throw stack. Restore RSP before the epilogue
+          // reads saved registers and the return address from this frame.
+          constexpr uint8_t rsp=4,rbp=5;
+          const auto disp=-int64_t(frame_slots-1)*8;
+          const auto first=disp<INT32_MIN ? INT32_MIN : disp;
+          out.Memory(CMemOp::Lea,RT_I64,rbp,16,0,first,rsp);
+          if (disp!=first)
+            out.Memory(CMemOp::Lea,RT_I64,rsp,16,0,disp-first,rsp);
+        }
         out.LabelBranch(node,IC_JMP,code[node.right].data);
       }
       break;
@@ -1714,9 +1729,9 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
 {
   unsigned stack_slots = 0;
   const bool interrupt = fun && (fun->cls.flags & FF_INTERRUPT);
+  const auto frame_size=fun ? static_cast<int32_t>(-fun->cls.size) : 0;
   if (fun) {
-    out.Bytes(0x55, 0x48, 0x89, 0xE5); // PUSH RBP / MOV RBP,RSP
-    auto frame_size = static_cast<int32_t>((-fun->cls.size+15)&~15);
+    out.Bytes(0x55,0x48,0x8B,0xEC); // PUSH RBP / MOV RBP,RSP
     if (frame_size)
       out.StackAdjust(-frame_size);
     if (interrupt)
@@ -1726,7 +1741,7 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
         out.Bytes(0x50+(reg&7)); // PUSH reg
         ++stack_slots;
       }
-    stack_slots += 1+out.LocalsEnter();
+    stack_slots+=1+frame_size/8+out.LocalsEnter();
   }
   if (root == NO_IC) {
     if (!EmitBody(out, coc, type, stack_slots, fun != nullptr))
@@ -1746,7 +1761,13 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
           out.Bytes(0x41);
         out.Bytes(0x58+(reg&7)); // POP reg
       }
-    out.Bytes(0xC9); // LEAVE
+    if (frame_size && frame_size<=INT16_MAX)
+      out.Bytes(0xC9); // LEAVE
+    else {
+      if (frame_size)
+        out.StackAdjust(frame_size);
+      out.Bytes(0x5D); // POP RBP
+    }
   }
   if (interrupt) {
     if (fun->cls.flags & FF_HASERRCODE)

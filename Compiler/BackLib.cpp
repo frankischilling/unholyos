@@ -183,7 +183,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     default:
       return {};
   }
-  const uint8_t slash=op==CMemOp::Load || op==CMemOp::Store ||
+  const uint8_t slash=op==CMemOp::Lea || op==CMemOp::Load || op==CMemOp::Store ||
                       op==CMemOp::CmpRegMem || op==CMemOp::CmpMemReg ||
                       op==CMemOp::FltArith || op==CMemOp::IncDec?group:
                       op==CMemOp::FltStore?3:op==CMemOp::Push?6:

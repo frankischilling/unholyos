@@ -448,11 +448,13 @@ public:
 
   void StackAdjust(int32_t bytes)
   {
-    if (bytes >= -128 && bytes <= 127)
-      Bytes(0x48, 0x83, 0xC4, bytes);
+    const auto amount=bytes<0 ? -int64_t(bytes) : bytes;
+    const auto op=bytes<0 ? 0xEC : 0xC4;
+    if (amount<=INT8_MAX)
+      Bytes(0x48,0x83,op,amount);
     else {
-      Bytes(0x48, 0x81, 0xC4);
-      Immediate(static_cast<uint32_t>(bytes), 4);
+      Bytes(0x48,0x81,op);
+      Immediate(amount,4);
     }
   }
 
