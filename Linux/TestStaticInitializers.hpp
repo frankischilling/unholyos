@@ -50,7 +50,7 @@ static void VerifyStaticInitializers(CCharacterGraphicsTest &test)
   command(R"("SL next %d %s\n",slnext-sltext,slnext;)","SL next 7 abc");
   test.save_diagnostic("static-initializers.dd",true);
 
-  write("GLOB.HC",{"U8 ga=1,gb=2;U16 gc=3;U32 gd=4;U64i ge=5;",
+  write("GLOB.HC",{"U8 ga=1,gb=2;U16i gc=3;U32i gd=4;U64i ge=5;",
                    "U8 gz[],gf=6;",
                    R"(U8 *gs=\"abc\";U8 gg=7;)",
                    "public I64i SLGlobals(){",
