@@ -4,6 +4,7 @@ PHDRS
 {
   text PT_LOAD FLAGS(5);
   data PT_LOAD FLAGS(6);
+  bss PT_LOAD FLAGS(6);
 }
 
 SECTIONS
@@ -24,12 +25,14 @@ SECTIONS
   __patch_table_offset = ADDR(.patch_table) - ADDR(.boot16);
   __kernel_file_size = . - ADDR(.boot16);
 
-  .bss (NOLOAD) : ALIGN(16) {
+  /* Leave the fixed bootstrap records at 0x100000 through 0x101fff. */
+  .bss 0x102000 (NOLOAD) : {
     __bss_start = .;
     *(SORT_BY_ALIGNMENT(.bss*))
     *(COMMON)
     __bss_end = .;
-  } :data
+  } :bss
+  __page_table_base = ALIGN(__bss_end, 0x1000);
 
   /DISCARD/ : { *(.comment .eh_frame .note*) }
 }
@@ -39,5 +42,5 @@ ASSERT(SYS_COMPILE_TIME + 8 - ADDR(.boot16) <= 512, "DVD probe timestamp does no
 ASSERT(ADDR(.boot16) + SIZEOF(.boot16) <= 0x17C20, "Real-mode kernel exceeds its segment")
 ASSERT(ADDR(.boot16) + __kernel_file_size <= 0x96600,
        "Kernel file overlaps the relocated DVD loader")
-/* CORE0_32BIT_INIT clears .bss after the loader jumps to the kernel. */
-ASSERT(__bss_end <= 0x96E00, "Kernel BSS overlaps the temporary boot stack")
+ASSERT(__page_table_base < 0x1000000,
+       "Native BSS leaves no space for the initial page tables")

@@ -42,6 +42,8 @@ static int TestBootRAM(char **argv,std::string_view mode)
       if (hd)
         ChooseHDBoot(vm,run);
       std::string boot=reference?"":vm.Boot(serial);
+      if (!reference)
+        VerifyNativeBootStorage(boot);
       CCharacterGraphicsTest test{vm,run,boot,reference,false,false,false,
                                   false,false,false,false,false,{}, {},
                                   0x20000000,{},CStockStartup::None,
@@ -77,6 +79,7 @@ static int TestBootRAM(char **argv,std::string_view mode)
       }
       vm.ResetDeadline(80s);
       boot=vm.Boot(serial,offset);
+      VerifyNativeBootStorage(boot);
       Check(boot.find("source 0x0000000000000002, shift 0x0000000000000000")!=
             std::string::npos,"Incorrect RAM boot handoff");
       test.WaitDesktop(prompt);
@@ -91,6 +94,7 @@ static int TestBootRAM(char **argv,std::string_view mode)
         test.cmd(R"(BootRAM("::/WarmKernel.BIN.C");)");
         vm.ResetDeadline(80s);
         boot=vm.Boot(serial,second_offset);
+        VerifyNativeBootStorage(boot);
         test.WaitDesktop(prompt);
         Check(old_entry!=ReadRAMBootEntry(vm,run),"Replacement kernel did not change the entry address");
         test.cmd(R"("RAM again %d %d\n",sys_boot_src.u16[0],Bt(&sys_run_level,RLf_VGA);)");

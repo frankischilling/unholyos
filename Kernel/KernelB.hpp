@@ -64,6 +64,7 @@ extern "C" int64_t LstMatchCpp(const uint8_t *needle, const uint8_t *list,
                                uint64_t flags);
 extern "C" int64_t DefineMatchCpp(const uint8_t *needle, const char *name,
                                   uint64_t flags);
+extern "C" uint8_t __bss_start[],__bss_end[];
 bool ChkPtr(const void *ptr);
 bool ChkCodePtr(uintptr_t addr);
 bool ChkPtrRange(const void *ptr, size_t size);

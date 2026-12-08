@@ -24,6 +24,9 @@ U0 TimeClockInputProbe()
     res|=1;
   if (before<=e->datetime && e->datetime<=f->datetime && f->datetime<=after)
     res|=2;
+  else
+    "Before %X\nIn     %X\nOut    %X\nAfter  %X\n",
+        before(I64),e->datetime(I64),f->datetime(I64),after(I64);
   if (!StrCmp(e->desc,"start\nwork") && !StrCmp(f->desc,"done"))
     res|=4;
   "TimeClock input descriptions <%s> <%s>\n",e->desc,f->desc;

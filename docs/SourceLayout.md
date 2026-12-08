@@ -295,8 +295,8 @@ check the table and target before tail-jumping. An unbound call raises
 module-owned relative exports within the payload. It validates the
 full aligned status word and its initial zero value, along with all
 16 targets, before `KExts.cpp` allocates the table in Adam's heap and
-publishes it once under `CMemLock`. This keeps the table out of the
-low-memory kernel BSS. An unresolved or already-started module is rejected.
+publishes it once under `CMemLock`. The table uses Adam's heap. An
+unresolved or already-started module is rejected.
 The private `ExePutS` and `ExeFile` exports use the actual native
 bodies returning `CExeResult`, whose size is 24 bytes with fields at
 offsets 0, 8, and 16. The assembly dispatch preserves the hidden
@@ -5916,12 +5916,19 @@ and its HolyC entry adapters, form the separate TOSB module.
 objects, including the boot probes. The compiler module uses its own
 build flags.
 `Kernel/Kernel.ld` keeps the kernel file below the reference DVD loader
-at `0x96600`. The kernel clears its BSS after `BootDVD.HC` transfers
-control to `CORE0_16BIT_INIT`, so the BSS can use the former loader
-area. The host linker discards unreferenced function and data sections
-and groups BSS inputs by alignment to reduce padding.
-The linker bounds the BSS below the temporary boot stack at
-`0x96E00` through `0x96FFF`. `Kernel/KStart32.HC::SYS_SEMAS` keeps its
+at `0x96600`. The temporary stack keeps the address used by
+`Kernel/KStart32.HC::CORE0_32BIT_INIT`. The native linker places the
+zero-initialized data at `0x102000`, just after the fixed bootstrap
+records. `Kernel/KStart32.asm` checks the BIOS conventional extended
+memory count before clearing that data. `Kernel/Mem/PageTables.asm`
+starts PML2 at the next page boundary and clears the fixed records and
+page tables separately. This changes the addresses of native BSS symbols,
+the page tables and the initial free heap. The boot image still stores
+only the loadable kernel bytes. The host linker discards unreferenced
+sections and groups BSS inputs by alignment to reduce padding.
+[TempleOS memory map](https://tinkeros.github.io/WbTempleOS/Doc/MemOverview.html)
+
+`Kernel/KStart32.HC::SYS_SEMAS` keeps its
 128-byte record stride and both guest symbol names. The native kernel
 allocates and clears the array in Adam's heap before starting interrupts
 or the scheduler. Separating Adam remains structural work.

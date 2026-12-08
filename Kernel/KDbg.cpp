@@ -6,28 +6,40 @@
 extern "C" [[noreturn]] void SysHlt();
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
+static uintptr_t BootDataLimit(uintptr_t addr)
+{
+  if (MEM_BOOT_BASE<=addr && addr<0xA0000)
+    return 0xA0000;
+  // Core zero and Adam retain their real records in the fixed boot area.
+  constexpr auto fixed_limit=SYS_FIXED_AREA+sizeof(CSysFixedArea);
+  if (SYS_FIXED_AREA<=addr && addr<fixed_limit)
+    return fixed_limit;
+  const auto bss_limit=reinterpret_cast<uintptr_t>(__bss_end);
+  if (reinterpret_cast<uintptr_t>(__bss_start)<=addr && addr<bss_limit)
+    return bss_limit;
+  return 0;
+}
+
 bool ChkPtr(const void *ptr)
 {
-  auto addr = reinterpret_cast<uintptr_t>(ptr);
-  if (addr >= MEM_HEAP_BASE && addr < MEM_MAPPED_SPACE)
-    return (*MemPageTable(addr) & 1) != 0;
-  // Core zero and Adam retain their real records in the fixed boot area.
-  if (addr >= SYS_FIXED_AREA && addr < SYS_FIXED_AREA + sizeof(CSysFixedArea))
-    return true;
-  return MEM_BOOT_BASE <= addr && addr < 0xA0000;
+  const auto addr=reinterpret_cast<uintptr_t>(ptr);
+  if (MEM_HEAP_BASE<=addr && addr<MEM_MAPPED_SPACE)
+    return (*MemPageTable(addr)&1)!=0;
+  return BootDataLimit(addr)!=0;
 }
 
 bool ChkPtrRange(const void *ptr, size_t size)
 {
   auto addr = reinterpret_cast<uintptr_t>(ptr);
-  if (!ChkPtr(ptr) || size > UINTPTR_MAX - addr)
-    return false;
   if (!size)
-    return true;
+    return ChkPtr(ptr);
+  if (addr<MEM_HEAP_BASE || addr>=MEM_MAPPED_SPACE) {
+    const auto limit=BootDataLimit(addr);
+    return limit && size<=limit-addr;
+  }
+  if (size>UINTPTR_MAX-addr)
+    return false;
   auto last = addr + size - 1;
-  if (addr < MEM_HEAP_BASE)
-    return addr < 0xA0000 ? last < 0xA0000 :
-           last < SYS_FIXED_AREA + sizeof(CSysFixedArea);
   if (last >= MEM_MAPPED_SPACE)
     return false;
   for (auto page = addr & ~(MEM_PAGE_SIZE - 1);;) {
