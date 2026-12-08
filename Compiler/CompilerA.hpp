@@ -857,10 +857,38 @@ uint8_t *LexStatementExpression2Bin(CCmpState &state, CRawType &type,
                                     CAOT *aot = nullptr, size_t *size = nullptr);
 uint8_t *LexTypedExpression2Bin(CCmpState &state, CRawType type,
                                 bool strings = false);
+enum CPrecedence : uint8_t
+{
+  PREC_TERM = 0x04,
+  PREC_UNARY_PRE = 0x0C,
+  PREC_EXP = 0x10,
+  PREC_MUL = 0x14,
+  PREC_AND = 0x18,
+  PREC_XOR = 0x1C,
+  PREC_OR = 0x20,
+  PREC_ADD = 0x24,
+  PREC_CMP = 0x28,
+  PREC_CMP2 = 0x2C,
+  PREC_AND_AND = 0x30,
+  PREC_XOR_XOR = 0x34,
+  PREC_OR_OR = 0x38,
+  PREC_ASSIGN = 0x3C,
+  PREC_MAX = 0x40,
+};
+
+struct CBinaryOp
+{
+  CICode code;
+  uint8_t precedence;
+  bool right_assoc;
+};
+
+CBinaryOp PrsBinaryOp(int64_t token);
 uint32_t PrsExpression(CCmpState &state, CCodeCtrl &coc);
 uint32_t PrsVarExpression(CCmpState &state, CCodeCtrl &coc);
 uint32_t PrsPrint(CCmpState &state, CCodeCtrl &coc);
 void OptPass012(CIntermediateCode *code, uint32_t count);
+bool OptIntBinary(CICode op, uint64_t a, uint64_t b, bool uns, uint64_t &res);
 void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,
               COptRegPlan &plan, bool no_reg_var, bool aot);
 bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr,

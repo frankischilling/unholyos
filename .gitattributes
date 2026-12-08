@@ -71,6 +71,8 @@ Demo/MultiCore/MPRadix.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Lectures/NegDisp.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Lectures/Optimization.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Lectures/FixedPointAdvanced.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Lectures/MiniCompiler.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Lectures/AndNotMod.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/PoleZeros.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Shadow.HC -text
 Demo/Graphics/SpritePlot.HC -text

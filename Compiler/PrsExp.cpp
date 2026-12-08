@@ -2,33 +2,7 @@
 #include "CompilerA.hpp"
 #include "RuntimeHeaders.hpp"
 
-enum CPrecedence : uint8_t
-{
-  PREC_TERM = 0x04,
-  PREC_UNARY_PRE = 0x0C,
-  PREC_EXP = 0x10,
-  PREC_MUL = 0x14,
-  PREC_AND = 0x18,
-  PREC_XOR = 0x1C,
-  PREC_OR = 0x20,
-  PREC_ADD = 0x24,
-  PREC_CMP = 0x28,
-  PREC_CMP2 = 0x2C,
-  PREC_AND_AND = 0x30,
-  PREC_XOR_XOR = 0x34,
-  PREC_OR_OR = 0x38,
-  PREC_ASSIGN = 0x3C,
-  PREC_MAX = 0x40,
-};
-
 constexpr unsigned ASSOCF_LEFT = 1, ASSOCF_RIGHT = 2, ASSOC_MASK = 3;
-
-struct CBinaryOp
-{
-  CICode code;
-  uint8_t precedence;
-  bool right_assoc;
-};
 
 static unsigned PrsBinaryPrec(CBinaryOp op)
 {
@@ -57,7 +31,7 @@ struct CPrsParen
 
 constexpr int64_t CH_BACKTICK = 0x60;
 
-static CBinaryOp BinaryOp(int64_t token)
+CBinaryOp PrsBinaryOp(int64_t token)
 {
   switch (token) {
   case CH_BACKTICK:
@@ -738,7 +712,7 @@ private:
         return value;
       // Unary minus binds after power and before shifts.
       if (token == '-' && cc.token == CH_BACKTICK) {
-        auto op = BinaryOp(CH_BACKTICK);
+        auto op = PrsBinaryOp(CH_BACKTICK);
         PrsParen(expr, paren, op);
         paren.prec = 0;
         value = Binary(value, op, depth + 1, expr);
@@ -960,9 +934,9 @@ private:
     CPrsParen paren;
     auto left = Term(depth, expr, paren);
     if (left != NO_IC)
-      PrsParen(expr, paren, BinaryOp(cc.token));
+      PrsParen(expr, paren, PrsBinaryOp(cc.token));
     while (left != NO_IC) {
-      auto op = BinaryOp(cc.token);
+      auto op = PrsBinaryOp(cc.token);
       if (!op.precedence || op.precedence > max_prec ||
           (op.precedence == max_prec && !op.right_assoc))
         break;

@@ -44,4 +44,30 @@ I64 UAProbe()
   return res;
 }
 
+asm {
+_UA_INT_EXPRS::
+  DU64 4+2&3,12-4|2,1<<2*3,(-7)/3,-7%3,8/-2,-8>>2,
+       0x8000000000000000>>2,0x8000000000000000/2,
+       (4+2)&3,20/2/2,100-10-1;
+_UA_INT_IMM::
+  MOV RAX,4+2&3
+  RET
+}
+
+_extern _UA_INT_EXPRS I64 ua_int_exprs;
+_extern _UA_INT_IMM I64 UAIntImm();
+
+I64 UAIntExprProbe()
+{
+  I64 *p=&ua_int_exprs,res=0;
+  if (p[0]==6 && p[1]==6 && p[2]==12) res|=1;
+  if (p[3]==-2 && p[4]==-1 && p[5]==-4) res|=2;
+  if (p[6]==-2 && p[7]==0x2000000000000000 &&
+      p[8]==0x4000000000000000) res|=4;
+  if (p[9]==2 && p[10]==5 && p[11]==89) res|=8;
+  if (UAIntImm==6) res|=16;
+  return res;
+}
+
+"UAsm integer expressions %X\n",UAIntExprProbe;
 "UAsm probe %X\n",UAProbe;

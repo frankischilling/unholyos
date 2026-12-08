@@ -784,8 +784,8 @@ constexpr CTextProbe rip_address_probe{
     "RIP address 7 DONE\n", {}, true};
 
 constexpr CTextProbe uasm_probes[]{
-    {"uasm","/UAsmProbe.HC","","UAsm probe ","UAsm probe ",
-     "UAsm probe FFF\n",{},true},
+    {"uasm","/UAsmProbe.HC","","UAsm integer expressions ","UAsm probe ",
+     "UAsm integer expressions 1F\nUAsm probe FFF\n",{},true},
     {"uasm-native","/UAsmNativeProbe.HC","","UAsm native ","UAsm native ",
      "UAsm native 3F\n",{},true},
     {"asm-data-list","/AsmDataListProbe.HC","","Asm data list ","DONE",
@@ -795,7 +795,7 @@ constexpr CTextProbe uasm_probes[]{
     uasm_order_probe,uasm_listing_probe,uasm_operand_probe,uasm_funrep_probe};
 constexpr CTextProbe uasm_aot_probes[]{
     {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","RIP address AOT load ",
-     "UAsm AOT compile 0\nUAsm probe FFF\nUAsm AOT load 1\n"
+     "UAsm AOT compile 0\nUAsm integer expressions 1F\nUAsm probe FFF\nUAsm AOT load 1\n"
      "Asm data AOT compile 0\nAsm data list 3F DONE\nAsm data AOT load 1\n"
      "Asm members AOT compile 0\nAsm member offsets 7F DONE\nAsm members AOT load 1\n"
      "Asm directives AOT compile 0\nAsm directives 7 DONE\nAsm directives AOT load 1\n"

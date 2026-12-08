@@ -46,8 +46,7 @@ template <class T> static bool OptCompare(CICode op,T a,T b)
   }
 }
 
-static bool OptIntBinary(CICode op,uint64_t a,uint64_t b,bool uns,
-                         uint64_t &res)
+bool OptIntBinary(CICode op,uint64_t a,uint64_t b,bool uns,uint64_t &res)
 {
   switch (op) {
     case IC_ADD: res=a+b; break;
