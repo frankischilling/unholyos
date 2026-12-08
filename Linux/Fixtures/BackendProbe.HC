@@ -196,6 +196,16 @@ Bool BackendPciPorts()
   return id==0x12378086 && vendor==0x8086 && low==0x86;
 }
 
+F64 BackendLeftSub(F64 noreg left,F64 noreg right)
+{
+  return left-(Sqrt(right)+2.0);
+}
+
+F64 BackendLeftDiv(F64 noreg left,F64 noreg right)
+{
+  return left/(Sqrt(right)+2.0);
+}
+
 U0 BackendProbe()
 {
   I64 res=0,i,t0,t1;
@@ -259,7 +269,9 @@ U0 BackendProbe()
   if (BackendPciPorts()) res|=0x200000;
   if (BackendDeclarations()) res|=0x400000;
   if (BackendFloatBits(0xFFF800000000000B(F64),0x3FF0000000000005(F64),
-        2(F64),3)) res|=0x800000;
+        2(F64),3) &&
+      BackendLeftSub(16.0,4.0)(I64)==0x4028000000000000 &&
+      BackendLeftDiv(16.0,4.0)(I64)==0x4010000000000000) res|=0x800000;
   "Backend probe %X\n",res;
 }
 
