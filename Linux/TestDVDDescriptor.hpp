@@ -106,17 +106,18 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     test.cmd(R"("JOL2 %d %d %d\n",jd->root_clus,jd->data_area,jd->drv_offset;)");
     test.wait_text("JOL2 22 0 0");
     test.enter_setup("BlkRead(jd,jb,0,jd->size);");
-    test.cmd(R"("JOLBUF %X %X %X\n",jb,jd->size,Fs;)");
+    test.enter_setup(R"("JOLBUF %X %X %X\n",jb,jd->size,Fs;)");
     const auto [address,blocks,task]=test.addresses("JOLBUF ",{1,1,1});
     Check(task && blocks==128 && test.in_memory(address,blocks*BLK_SIZE),
           "Invalid supplementary volume buffer");
     const auto bytes=CaptureCompilerMemory(vm,dir/"raw-volume.bin",address,blocks*BLK_SIZE);
     Check(std::equal(bytes.begin(),bytes.end(),disc.begin()),
           "Raw ISO9660 sectors differ from the fixture");
+    test.enter_setup("Drv('B');");
     test.enter_setup(R"(DVDImageRead('T',"B:/JOLIET");)");
     test.enter_setup("I64 jlen;");
     test.enter_setup(R"(U8 *jc=FileRead("B:/JOLIET.ISO",&jlen);)");
-    test.cmd(R"("JOLCOPY %X %X %X\n",jc,jlen,Fs;)");
+    test.enter_setup(R"("JOLCOPY %X %X %X\n",jc,jlen,Fs;)");
     const auto [copy,copy_size,copy_task]=test.addresses("JOLCOPY ",{1,1,1});
     Check(copy_task && copy_size==bytes.size() && test.in_memory(copy,copy_size),
           "The image copy did not end at the supplementary volume boundary");
