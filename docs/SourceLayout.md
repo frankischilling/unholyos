@@ -4736,6 +4736,12 @@ uses its block-relative offset. A `DUP` repeats the value from one evaluation.
 instruction immediates. It loads the top-level cases with a separate provider
 module.
 
+`Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
+epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies
+after inline assembly because the jump follows the assembly and its removal
+leaves the assembly offsets intact. The typed import test checks the inline
+function's exact instructions through the epilogue.
+
 Terry A. Davis's original `Demo/Lectures/FixedPoint.HC` (blob
 `2049cb5d4705c2e4e1ef5d399842e6164c56a47c`) and `Demo/SubIntAccess.HC`
 (blob `f73945e32408e51ced1272c6b2f8e4ecb5624cb0`) ship on the DVD.

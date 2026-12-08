@@ -454,16 +454,20 @@ static void VerifyAOTTypedAsmImport(CCharacterGraphicsTest &test)
   test.enter_setup(R"("Inline compile %d\n",Cmp("INLINE.HC",,"INLINE.BIN");)");
   test.wait_text("Inline compile 0");
   const auto inlined=CaptureAOTModule(test,"INLINE.BIN","INLINE ",112,112);
+  constexpr uint8_t inline_code[]={
+    0x55,0x48,0x8B,0xEC, 0xEB,8, 0,0,0,0,0,0,0,0,
+    0xB8,0,0,0,0,0x48,0x63,0xC0,0x48,0x8B,0,0x5D,0xC3
+  };
   constexpr uint8_t inline_patches[]={
     16,0,0,0,0,'I','m','p','o','r','t','P','e','e','k',0,
     9,15,0,0,0,'A','o','t','W','a','t','c','h',0, 9,3,0,0,0,0, 0
   };
   // The reference records the inline expression site relative to its block.
-  Check(ReadLE(inlined,16,8)==64 && inlined[36]==0xEB && inlined[37]==8 &&
-        ReadLE(inlined,38,8)==0 &&
+  Check(ReadLE(inlined,16,8)==64 &&
+        std::equal(std::begin(inline_code),std::end(inline_code),inlined.begin()+32) &&
         std::equal(std::begin(inline_patches),std::end(inline_patches),
                     inlined.begin()+64),
-        "INLINE.BIN differs from the pinned inline data or patch group");
+        "INLINE.BIN differs from the pinned code, inline data or patch group");
 
   test.vm.ResetDeadline(180s);
   test.enter_setup("DocClear(,1);");

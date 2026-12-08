@@ -5,14 +5,15 @@
 // encodings for the next layout.
 bool OptPass789A(CIntermediateCode *code,uint32_t count)
 {
-  for (uint32_t i=0;i<count;i++)
+  bool opaque_locations=false;
+  for (uint32_t i=0;i<count && !opaque_locations;i++)
     switch (code[i].code) {
       case IC_ASM:
       case IC_ASM_ADDR:
       case IC_GET_LABEL:
         // Assembly can contain alignment and location-dependent fixups.
-        // Do not relax branches in a block with opaque code locations.
-        return false;
+        opaque_locations=true;
+        break;
       default:
         break;
     }
@@ -42,12 +43,15 @@ bool OptPass789A(CIntermediateCode *code,uint32_t count)
     const auto end=static_cast<int64_t>(node.branch_end);
     const auto target=static_cast<int64_t>(label.data);
     // IC_JMP in OptPass789A.HC becomes a NOP when its target follows it.
-    if (near_size==5 && target==end) {
+    // A terminal return leaves all preceding assembly offsets in place.
+    const bool tail_return=node.code==IC_RETURN_VAL && node.next==node.right &&
+                           label.next==NO_IC;
+    if (near_size==5 && target==end && (!opaque_locations || tail_return)) {
       node.elide_branch=true;
       changed=true;
       continue;
     }
-    if (node.short_branch)
+    if (opaque_locations || node.short_branch)
       continue;
     auto disp=target-end;
     if (target<end) {
