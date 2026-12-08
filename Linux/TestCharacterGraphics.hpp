@@ -680,12 +680,13 @@ struct CCharacterGraphicsTest
   }
 
   std::string save_diagnostic(const char *filename, bool clear = false,
-                              const char *doc = "DocPut") {
+                              const char *doc = "DocPut",
+                              const char *marker = "DGP ") {
     cmd(std::string("dout=DocSave(") + doc + ",&dsz);");
     if (clear)
       cmd("DocClear(,1);");
-    cmd(R"("DGP %X %X %X\n",dout,&dsz,&dout;)");
-    const auto fields = addresses("DGP ", {1, 8, 8});
+    cmd(std::string("\"") + marker + R"(%X %X %X\n",dout,&dsz,&dout;)");
+    const auto fields = addresses(marker, {1, 8, 8});
     const auto size = ReadPhysical<1>(vm, fields[1])[0];
     Check(size && in_memory(fields[0], size), "Invalid diagnostic document size");
     const auto output = dir / filename;

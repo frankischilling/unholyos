@@ -20,23 +20,15 @@ struct CAOTImportExport
   uint8_t type;
 };
 
-void AOTFill(CAOT &aot, CAOTBinBlk &block, const uint8_t *body)
+void AOTFill(CAOTBinBlk &block, const uint8_t *body)
 {
   MemCpy(&block + 1, body, block.size);
-  // Literal pointers can record a patch before their data bytes are final.
-  for (auto *ie = aot.first_ie; aot.pending_abs_sites && ie; ie = ie->next)
-    if (ie->type == IET_ABS_ADDR && ie->symbol && ie->symbol == body) {
-      ie->rip += block.rip;
-      ie->symbol = nullptr;
-      --aot.pending_abs_sites;
-    }
 }
 
 CAOTBinBlk *AOTStore(CAOT &aot, const void *symbol, const char *name,
                      const uint8_t *body, size_t size, bool main, size_t align)
 {
-  // Keep even empty declarations at distinct payload addresses.
-  size_t step = ((size ? size : 1) + align - 1) & ~(align - 1);
+  size_t step = (size + align - 1) & ~(align - 1);
   if (size > INT32_MAX || step > INT32_MAX - aot.size)
     return nullptr;
   auto *block = reinterpret_cast<CAOTBinBlk *>(
@@ -45,7 +37,7 @@ CAOTBinBlk *AOTStore(CAOT &aot, const void *symbol, const char *name,
     return nullptr;
   *block = {nullptr, symbol, name, aot.size, size, main};
   if (body)
-    AOTFill(aot, *block, body);
+    AOTFill(*block, body);
   if (aot.last)
     aot.last->next = block;
   else
@@ -96,8 +88,6 @@ bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
   else
     aot.first_ie = ie;
   aot.last_ie = ie;
-  if (type == IET_ABS_ADDR && symbol)
-    ++aot.pending_abs_sites;
   return true;
 }
 
@@ -205,8 +195,6 @@ static uint8_t *PatchRecord(uint8_t *p, uint8_t type, uint32_t rip,
 
 static CBinFile *AOTBinMake(const CAOT &aot)
 {
-  if (aot.pending_abs_sites)
-    return nullptr;
   size_t patches = 1;
   for (auto *b = aot.first; b; b = b->next) {
     if (b->name)

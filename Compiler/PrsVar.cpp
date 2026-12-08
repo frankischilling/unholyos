@@ -334,7 +334,6 @@ static bool PrsScalarInitExpr(CCmpState &state, CHashClass &cls, uint8_t *dst,
     return false;
   auto type = ClassRawType(cls);
   if (aot && !at_cmp && (coc.code[value_ic].runtime || coc.has_misc_data)) {
-    // The data block can follow its initializer in the module image.
     auto address = coc.Add({reinterpret_cast<uintptr_t>(symbol), NO_IC, NO_IC,
                             IC_DATA_ADDR, RT_I64, false, false, true});
     if (address != NO_IC && dst != base)
@@ -351,7 +350,7 @@ static bool PrsScalarInitExpr(CCmpState &state, CHashClass &cls, uint8_t *dst,
     size_t size;
     auto *machine = COCCompile(coc, assignment, type, nullptr, aot, &size);
     bool okay =
-        machine && AOTStore(*aot, nullptr, nullptr, machine, size, true);
+        machine && AOTStore(*aot, nullptr, nullptr, machine, size, true, 1);
     Free(machine);
     return okay;
   }
@@ -384,10 +383,10 @@ static bool PrsScalarInitExpr(CCmpState &state, CHashClass &cls, uint8_t *dst,
 }
 
 static bool PrsScalarInit(CCmpState &state, CHashClass &cls, uint8_t *dst,
-                          const uint8_t *base, const void *symbol)
+                          const uint8_t *base, const CAOTBinBlk *slot)
 {
   auto &cc=state.cc;
-  auto *aot = cc.flags & CCF_AOT_COMPILE ? cc.aot : nullptr;
+  auto *aot = slot ? cc.aot : nullptr;
   if (aot && cc.token == TK_STR && cls.ptr_stars_cnt == 1 &&
       (ClassRawType(*(&cls - 1)) == RT_I8 ||
        ClassRawType(*(&cls - 1)) == RT_U8)) {
@@ -398,13 +397,15 @@ static bool PrsScalarInit(CCmpState &state, CHashClass &cls, uint8_t *dst,
     uint64_t rip = aot->size;
     bool okay = cc.token != TK_ERROR &&
                 AOTStore(*aot, nullptr, nullptr,
-                         reinterpret_cast<const uint8_t *>(str), len) &&
-                AOTRelAdd(*aot, dst - base, base, nullptr, IET_ABS_ADDR);
+                         reinterpret_cast<const uint8_t *>(str), len, false, 1) &&
+                AOTRelAdd(*aot, slot->rip + (dst - base),
+                          nullptr, nullptr, IET_ABS_ADDR);
     Free(str);
     if (okay)
       MemCpy(dst, &rip, sizeof(rip));
     return okay;
   }
+  const auto *symbol = slot ? slot->symbol : nullptr;
   const bool at_cmp = aot && (cc.opts & (1ULL << OPTf_GLBLS_ON_DATA_HEAP));
   if (!at_cmp)
     return PrsScalarInitExpr(state, cls, dst, base, symbol, aot, false);
@@ -441,7 +442,7 @@ static bool PrsInitSize(CHashClass &cls, uint64_t count, uint64_t &size,
 }
 
 static bool PrsVarInit2(CCmpState &state, CHashClass &decl, const CArrayDim *axis,
-                        uint8_t *&dst, const uint8_t *base, const void *symbol,
+                        uint8_t *&dst, const uint8_t *base, const CAOTBinBlk *slot,
                         unsigned depth)
 {
   auto &cc=state.cc;
@@ -467,7 +468,7 @@ static bool PrsVarInit2(CCmpState &state, CHashClass &decl, const CArrayDim *axi
     for (int64_t i = 0; i < axis->cnt; ++i) {
       if (i && cc.token == ',')
         Lex(state);
-      if (!PrsVarInit2(state, cls, axis->next, dst, base, symbol, depth + 1))
+      if (!PrsVarInit2(state, cls, axis->next, dst, base, slot, depth + 1))
         return false;
     }
     if (braces && cc.token == ',')
@@ -479,7 +480,7 @@ static bool PrsVarInit2(CCmpState &state, CHashClass &decl, const CArrayDim *axi
     return true;
   }
   if (ClassRawType(cls) != RT_AGGREGATE) {
-    if (!PrsScalarInit(state, cls, dst, base, symbol))
+    if (!PrsScalarInit(state, cls, dst, base, slot))
       return false;
     dst += cls.size;
     return true;
@@ -491,7 +492,7 @@ static bool PrsVarInit2(CCmpState &state, CHashClass &decl, const CArrayDim *axi
   Lex(state);
   for (auto *member = cls.member_lst_and_root; member; member = member->next) {
     if (!PrsVarInit2(state, *member->member_class, member->dim.next, dst, base,
-                     symbol, depth + 1))
+                     slot, depth + 1))
       return false;
     if (cc.token == ',')
       Lex(state);
@@ -525,11 +526,11 @@ uint8_t *PrsVarAlloc(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
 }
 
 bool PrsVarInit(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
-                uint8_t *data, const void *symbol)
+                uint8_t *data, const CAOTBinBlk *slot)
 {
   if (state.cc.token != '=')
     return true;
   Lex(state);
   auto *dst = data;
-  return PrsVarInit2(state, cls, dim.next, dst, data, symbol ? symbol : data, 0);
+  return PrsVarInit2(state, cls, dim.next, dst, data, slot, 0);
 }

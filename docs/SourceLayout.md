@@ -382,6 +382,10 @@ and publishes a module only on success. `test-global-initializers`
 checks self-reference, both JIT heaps, an extern alias, the partial
 initializer, and the retained zero-sized global from `Demo/GlblVars.HC`.
 It also loads an AOT self-reference and checks the failed AOT output.
+For module globals, `PrsGlblVarLst` aligns the start by element width
+and reserves the declared number of bytes before parsing the initializer.
+`PrsGlobal` uses that order, including the shared module offset when an
+empty global is followed by another declaration with the same alignment.
 
 `Compiler/PrsStmt.cpp::PrsLocal` follows the static-local branch of Terry
 A. Davis's `Compiler/PrsVar.HC::PrsVarLst`. It rounds storage up to eight
@@ -391,10 +395,11 @@ storage and fill the rounded extent when `sys_var_init_flag` is set.
 padding. It lays out the statics before the function's instructions.
 An empty static takes the current module offset and consumes no bytes.
 `PrsVarLst` and `PrsLocal` reserve the slot before emitting literal data
-or runtime code for the initializer. `AOTFill` copies the initialized
-bytes into the reserved slot and binds absolute pointer patches to it.
-The initializer blocks still use `AOTStore` padding. The reference
-appends their literal and instruction bytes without that padding.
+or runtime code for the initializer. `PrsScalarInit` records literal
+pointer patches using the reserved slot's module offset. `AOTFill` copies
+the initialized bytes into that slot.
+`PrsVar.cpp` appends string literals and load-time initializer code at
+their emitted length, matching the byte writes in `PrsVar.HC::PrsVarInit`.
 
 `Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
 `_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current

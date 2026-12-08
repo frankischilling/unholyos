@@ -460,17 +460,14 @@ private:
         CAOTBinBlk *slot = nullptr;
         if (aot) {
           // Reserve the slot before parsing the code or literals that initialize it.
-          if (member->size) {
-            slot = AOTStore(*aot, data, nullptr, nullptr, member->size);
-            if (!slot)
-              return false;
-          } else if (!AOTLabel(*aot, data, nullptr, aot->size))
+          slot = AOTStore(*aot, data, nullptr, nullptr, member->size);
+          if (!slot)
             return false;
         }
-        if (!PrsVarInit(state, *cls, member->dim, data))
+        if (!PrsVarInit(state, *cls, member->dim, data, slot))
           return false;
         if (slot)
-          AOTFill(*aot, *slot, data);
+          AOTFill(*slot, data);
         continue;
       }
       member->size = cls->size * member->dim.total_cnt;
@@ -1210,7 +1207,7 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
       HashDel(&var->sym.hash);
       return false;
     }
-    if (!PrsVarInit(state, type, var->dim, var->data_addr, var)) {
+    if (!PrsVarInit(state, type, var->dim, var->data_addr)) {
       HashDel(&var->sym.hash);
       return false;
     }
@@ -1232,8 +1229,21 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
   HashAdd(&var->sym.hash, table);
   if (!aot && !(var->flags & GVF_EXTERN))
     SysSymImportsResolveCpp(name, 0);
+  CAOTBinBlk *slot = nullptr;
+  if (aot && definition && !aot_heap) {
+    // Align the start by element size and reserve the declared bytes.
+    const size_t align = type.size >= 8 ? 8 : type.size == 4 ? 4 :
+                         type.size == 2 ? 2 : 1;
+    const size_t rip = (aot->size + align - 1) & ~(align - 1);
+    if (rip > INT32_MAX)
+      return false;
+    aot->size = rip;
+    slot = AOTStore(*aot, var, name, nullptr, var->size, false, 1);
+    if (!slot)
+      return false;
+  }
   if (definition && !aot_heap && !bootstrap_alias &&
-      !PrsVarInit(state, type, var->dim, var->data_addr, var))
+      !PrsVarInit(state, type, var->dim, var->data_addr, slot))
     return false;
   if (definition && !aot) {
     for (uint64_t i = 2;; ++i) {
@@ -1250,8 +1260,9 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
     state.parse_error = "Missing ';' at";
     return false;
   }
-  return !definition || !aot || aot_heap ||
-         AOTStore(*aot, var, name, var->data_addr, var->size);
+  if (slot)
+    AOTFill(*slot, var->data_addr);
+  return true;
 }
 
 bool PrsStreamBlk(CCmpState &state)

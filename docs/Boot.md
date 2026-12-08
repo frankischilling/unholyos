@@ -6834,8 +6834,10 @@ and checks that the configured fill byte reaches the end of its eight-byte
 allocation. It then compiles and loads a module with `Cmp` and `Load`.
 The module checks the initialized bytes, zero padding, the shared
 address of an empty static and the next declaration, and storage placement
-before the function entry. The string pointer test checks the relocation
-and the placement of the string after its static pointer slot.
+before the function entry. The string pointer test checks relocation
+and the byte distance between two adjacent initializer strings. A second
+module checks global alignment, an empty global's shared address, the
+declared bytes of packed globals, and the bytes after a string literal.
 
 ```sh
 make -j8 BUILD=build/gcc test-static-initializers
@@ -6847,8 +6849,17 @@ build/gcc/Linux/TestBoot --static-initializers-reference qemu-system-x86_64 \
 The harness boots `build/gcc/unholyos.iso`, `build/clang/unholyos.iso`, or
 the TempleOS DVD with QEMU 8.2.2, `-machine pc -cpu qemu64 -smp 1 -m 512
 -rtc clock=rt -boot d`, and QMP on standard input and output. The
-expected result lines end in `34 165 165`, `8 0 1`, `34 0 56`, and
-`8 parity`.
+expected result lines include `SL JIT 34 165 165`, `SL layout 8 0 1`,
+`SL bytes 34 0 56`, `SL text 16 parity`, `SL next 7 abc`, and
+`SL globals 28`.
+
+A separate `Cmp` measurement used 4,096 globals of the form
+`U8 *s0="abc";`. With the same QEMU configuration and fixed WSL CPU
+affinity, the median of five runs was 417.2 ms before direct relocation
+sites, 234.6 ms after, and 268.1 ms on TempleOS. The two UnholyOS builds
+produced identical module files. The TempleOS payload and decoded patch
+entries matched. Its module alignment field and absolute patch order
+differed.
 
 ## Subsystem map
 
