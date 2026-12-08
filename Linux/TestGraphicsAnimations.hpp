@@ -114,6 +114,71 @@ static void MeasureCleanVGA(CCharacterGraphicsTest &test)
   std::cout<<"2000 clean VGA transfers took "<<times[2]<<" us (median of 5)\n";
 }
 
+static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.cmd("WinMax;AutoComplete(0);ms.show=FALSE;");
+  test.enter_setup("CDC *ob_dst=DCNew(640,480),*ob_src=DCNew(640,480);");
+  test.enter_setup("I64 ob_i,ob_pixels=640*480;");
+  test.cmd(R"hc("OB %X %X %X\n",ob_dst->body,ob_src->body,Fs;)hc");
+  constexpr size_t pixels=640*480;
+  const auto fields=test.addresses("OB ",{pixels,pixels,1});
+  const auto capture=[&](const std::string &name,uint64_t address) {
+    return CaptureCompilerMemory(test.vm,test.dir/(name+".bin"),address,pixels);
+  };
+  test.cmd("U0 OBTime(I64 n){I64 i;F64 start=tS;"
+           "for(i=0;i<400;i++)DCBlotColor8(ob_dst,ob_src);"
+           R"hc("Overlay %d %d us\n",n,ToI64((tS-start)*1000000);})hc");
+  struct COverlayPattern {
+    const char *name;
+    std::string_view setup;
+    uint8_t (*pixel)(size_t);
+  };
+  constexpr COverlayPattern patterns[]{
+      {"Sparse", "for(ob_i=0;ob_i<ob_pixels;ob_i+=128)ob_src->body[ob_i]=12;",
+       [](size_t i) -> uint8_t { return i%128 ? 0xFF : 12; }},
+      {"Mixed", "for(ob_i=0;ob_i<ob_pixels;ob_i++)ob_src->body[ob_i]=ob_i&255;",
+       [](size_t i) -> uint8_t { return i&255; }},
+      {"Opaque", "MemSet(ob_src->body,6,ob_pixels);",[](size_t) -> uint8_t { return 6; }}};
+  unsigned sample=0;
+  for (const auto &pattern : patterns) {
+    test.cmd("DocClear(,1);");
+    test.enter_setup("MemSet(ob_src->body,TRANSPARENT,ob_pixels);");
+    test.enter_setup("MemSet(ob_dst->body,0x45,ob_pixels);");
+    test.enter_setup(pattern.setup);
+    test.cmd(R"hc(DCBlotColor8(ob_dst,ob_src);"Overlay pixels %s\n","ready";)hc");
+    test.wait_text("Overlay pixels ready");
+    const std::string name=pattern.name;
+    const auto source=capture(name+"-source",fields[1]);
+    const auto result=capture(name+"-destination",fields[0]);
+    for (size_t i=0;i<pixels;i++) {
+      const auto pixel=pattern.pixel(i);
+      if (source[i]!=pixel)
+        throw std::runtime_error(name+" overlay input differs at byte "+std::to_string(i));
+      if (result[i]!=(pixel==255 ? 0x45 : pixel))
+        throw std::runtime_error(name+" screen overlay differs at byte "+std::to_string(i));
+    }
+
+    std::array<int64_t,5> times{};
+    for (auto &time:times) {
+      const auto number=std::to_string(++sample);
+      const auto marker="Overlay "+number+" ";
+      test.cmd("OBTime("+number+");");
+      auto terminal=test.visible(test.wait([&](const auto &cells) {
+        const auto screen=test.visible(cells);
+        const auto pos=screen.rfind(marker);
+        return pos!=screen.npos && pos+marker.size()<screen.size() &&
+               screen[pos+marker.size()]>='0' && screen[pos+marker.size()]<='9';
+      },"Screen overlay benchmark did not report its time",500));
+      time=std::stoll(terminal.substr(terminal.rfind(marker)+marker.size()));
+    }
+    std::ranges::sort(times);
+    std::cout<<pattern.name<<" overlay took "<<times[2]
+             <<" us for 400 blits (median of 5)\n";
+  }
+  test.cmd("DCDel(ob_src);DCDel(ob_dst);");
+}
+
 static void VerifyBounce(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;
