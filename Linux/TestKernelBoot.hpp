@@ -190,12 +190,13 @@ struct CCompilerState
 static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
                                       const std::string &output,
                                       const CBootMedia &media, CBootPhase phase,
-                                      const CBootSymbols &symbols)
+                                      const CBootSymbols &symbols, uint64_t pml2)
 {
   const auto semas=symbols.exports.at("sys_semas");
-  Check(semas>=(1ULL<<20) && semas<(1ULL<<31) && semas%sizeof(CSema)==0 &&
+  constexpr auto sema_bytes=SEMA_SEMAS_NUM*sizeof(CSema);
+  Check(semas>=0x102000 && semas<=pml2-sema_bytes && semas%sizeof(CSema)==0 &&
             symbols.exports.at("SYS_SEMAS")==semas,
-        "The semaphore aliases do not point to the aligned kernel heap array");
+        "The semaphore aliases do not point to the aligned kernel array");
   const auto ext_addr=ReadPhysical<1>(vm,symbols.exports.at("SYS_EXTERN_TABLE"))[0];
   std::array<uint64_t,5> expected_ext{};
   if (phase==CBootPhase::Desktop) {

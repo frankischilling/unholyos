@@ -434,15 +434,16 @@ static void VerifyLattice(CCharacterGraphicsTest &test)
   const auto original=ReadPhysical<1>(vm,draw)[0];
   const auto original_menu=ReadPhysical<1>(vm,menu)[0];
   const char *alias_probe[]{
-      "I64 la_size,la_ok=-1;",
+      "I64 la_size,la_addr,la_ok=-1;",
       "U0 (*la_old)(CTask *,CDC *)=Fs->draw_it;",
       "U0 LASize(){CDC *dc=DCAlias(gr.dc2,Fs);",
       "la_size=MSize(dc);DCDel(dc);}",
       "U0 LAProbe(CTask *t,CDC *dc){",
+      "la_addr=dc;",
       "la_ok=MSize(dc)==la_size && MHeapCtrl(dc)==t->data_heap",
       " && dc->alias==gr.dc2 && dc->win_task==t && dc->mem_task==t;",
       "t->draw_it=la_old;}",
-      R"("LATA %X %X %X\n",&la_ok,&la_size,Fs;)",
+      R"("LATA %X %X %X\n",&la_ok,&la_addr,Fs;)",
       "LASize;Fs->draw_it=&LAProbe;"};
   if (test.reference) {
     const auto path=test.dir/"LatticeAliasProbe.HC";
@@ -462,6 +463,10 @@ static void VerifyLattice(CCharacterGraphicsTest &test)
   },"Window manager did not complete the alias check");
   Check(ReadPhysical<1>(vm,alias[0])[0]==1,
         "Window draw alias differs in allocation size, heap, or backing context");
+  if (!test.reference)
+    Check(ReadPhysical<1>(vm,alias[1])[0]%MEM_PAG_4K_SIZE ==
+              sizeof(CMemBlk)+sizeof(CMemUsed),
+          "Window draw alias does not start on its own 4 KiB page");
   test.enter_setup(R"("LMP %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse=test.addresses("LMP ",{16,1,1});
   test.cmd(test.reference ? R"(ExeFile("Lattice.HC.Z");)" : R"(ExeFile("Lattice.HC");)");

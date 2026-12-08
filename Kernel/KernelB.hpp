@@ -491,7 +491,10 @@ private:
   uint64_t &flags, rflags;
 };
 
-CMemBlk *MemPagTaskAlloc(size_t pags, CHeapCtrl *hc, bool align_end = false);
+constexpr size_t MEM_PAG_4K_SIZE=0x1000;
+enum class CMemPagAlign : uint8_t { None, StackEnd, PageEnd };
+
+CMemBlk *MemPagTaskAlloc(size_t pags,CHeapCtrl *hc,CMemPagAlign align=CMemPagAlign::None);
 uint8_t *MAlloc(size_t size, CHeapCtrl *hc);
 uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc);
 void FreeDedicatedPage(void *ptr);
@@ -542,6 +545,7 @@ void ProgressBarsRegTf(const char *path);
 extern "C" void ProgressBarsRstCpp(const char *path);
 alignas(int64_t) extern CDbgGlbls dbg;
 extern CSema *sys_semas;
+extern "C" CSema SYS_SEMAS[SEMA_SEMAS_NUM];
 extern CScrnCastGlbls scrncast;
 extern CJob sys_macro_head;
 extern CTask *sys_macro_task;

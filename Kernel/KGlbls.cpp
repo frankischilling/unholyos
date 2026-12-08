@@ -11,6 +11,7 @@ CBlkDevGlbls blkdev;
 CDate local_time_offset;
 alignas(int64_t) CDbgGlbls dbg;
 CSema *sys_semas;
+alignas(sizeof(CSema)) CSema SYS_SEMAS[SEMA_SEMAS_NUM];
 CScrnCastGlbls scrncast;
 CKbdStateGlbls kbd;
 CTextGlbls text;

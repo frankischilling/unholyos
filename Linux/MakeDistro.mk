@@ -130,7 +130,7 @@ $(BUILD)/Kernel/KernelText.elf: $(subst $(BUILD)/Kernel/KStart16.asm.o,$(BUILD)/
 	$(LINK_KERNEL)
 
 $(TEXT_DESKTOP_KERNEL): $(BUILD)/Kernel/KernelText.elf
-	$(OBJCOPY) -O binary $< $@
+	$(BIN_TOOL) --kernel-image $< $@
 
 $(TEXT_DESKTOP_ISO): $(TEXT_DESKTOP_KERNEL) $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) $(AC_STANDBY) Linux/MakeDistro.mk
 	$(ISO_TOOL) $(LOADER) $(TEXT_DESKTOP_KERNEL) $@ $(DISTRO_ARGS) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) --dir Tmp/ScrnShots
@@ -152,7 +152,7 @@ $(BUILD)/Kernel/KernelNoMP.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/
 	$(LINK_KERNEL)
 
 $(NO_MP_KERNEL): $(BUILD)/Kernel/KernelNoMP.elf
-	$(OBJCOPY) -O binary $< $@
+	$(BIN_TOOL) --kernel-image $< $@
 
 $(NO_MP_ISO): $(NO_MP_KERNEL) $(KCFG_BOOT_MEDIA) Linux/MakeDistro.mk
 	$(ISO_TOOL) $(LOADER) $(NO_MP_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home
@@ -176,7 +176,7 @@ $(BUILD)/Kernel/KernelDontProbe.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BU
 	$(LINK_KERNEL)
 
 $(DONT_PROBE_KERNEL): $(BUILD)/Kernel/KernelDontProbe.elf
-	$(OBJCOPY) -O binary $< $@
+	$(BIN_TOOL) --kernel-image $< $@
 
 $(DONT_PROBE_ISO): $(DONT_PROBE_KERNEL) $(KCFG_BOOT_MEDIA) Linux/MakeDistro.mk
 	$(ISO_TOOL) $(LOADER) $(DONT_PROBE_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home
