@@ -505,7 +505,7 @@ bool PrsVarInit(CCmpState &state, CHashClass &cls, CArrayDim &dim, uint8_t *&dat
   data = MAlloc(alloc_size, heap);
   if (!data)
     return false;
-  if (symbol && (cc.flags & CCF_AOT_COMPILE))
+  if (cc.flags & CCF_AOT_COMPILE)
     MemSet(data, 0, alloc_size);
   else if (sys_var_init_flag)
     MemSet(data, sys_var_init_val, size);

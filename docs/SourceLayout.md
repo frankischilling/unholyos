@@ -4766,6 +4766,21 @@ aligning calls to keep the native bridge ABI. `FrameLayoutProbe.HC`
 checks the stack reservation, carry flag, prologue bytes, and JIT
 metadata.
 
+`BackC.HC::ICLocalVarInit` fills the reserved local frame, including
+padding, with the byte selected by `sys_var_init_val` at compile time.
+`OptPass789A.HC` places the fill before normal register saves and skips
+interrupt handlers. The UnholyOS emitter captures `sys_var_init_flag`
+and the fill byte once for both sizing and emission. The enabled sequence
+also runs in an empty frame, where REP STOSB transfers zero bytes but
+the preceding moves still set RAX and RCX. `LocalInitProbe.HC` checks
+these entry rules. `LocalInitAOTProbe.HC` runs a compiled module after
+restoring the settings.
+
+`PrsVar.HC::PrsVarLst` fills JIT static local storage when the option
+is enabled. AOT static local storage starts zeroed before explicit
+initializers are applied. Both probes check the static local value
+alongside the stack frame.
+
 `OptPass4.HC::OptPass4` folds fixed assignment destinations into
 RIP-relative operands. `BackC.HC::ICAssign` can then store a value
 already in RAX. The emitter uses this form for `GetRAX` assigned to

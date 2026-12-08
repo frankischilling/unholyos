@@ -179,6 +179,8 @@ static void CheckTextProbes(std::string_view serial,
 {
   for (const auto &probe : probes)
     for (const auto *path : {probe.source, probe.module}) {
+      if (!path || !*path)
+        continue;
       auto output = TextProbeOutput(serial, probe, path);
       const auto expected = path==probe.module && !probe.module_expected.empty()
                               ? probe.module_expected : probe.expected;
@@ -194,6 +196,8 @@ static void RecordTextProbes(std::string_view serial,
 {
   for (const auto &probe : probes) {
     for (const auto *path : {probe.source, probe.module}) {
+      if (!path || !*path)
+        continue;
       auto output = TextProbeOutput(serial, probe, path);
       std::ofstream file(
           dir / (std::string(probe.name) +

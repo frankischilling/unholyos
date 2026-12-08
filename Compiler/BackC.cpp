@@ -1,4 +1,5 @@
 #include "CompilerB.hpp"
+#include "../Kernel/KCfg.hpp"
 #include <bit>
 
 static void FunAddress(CCodeOut &out, const CHashFun &fun, bool indirect)
@@ -1724,8 +1725,17 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
 // as well as RBX, which the HolyC calling convention allows callees to change.
 static constexpr uint8_t irq_regs[]{0,1,2,3,6,7,8,9,10,11};
 
+static void ICLocalVarInit(CCodeOut &out,int32_t size,uint8_t value)
+{
+  out.Bytes(0x48,0x8B,0xC4,0x48,0x57); // MOV RAX,RSP / PUSH RDI
+  out.Bytes(0x48,0x8B,0xF8,0x48,0xC7,0xC1); // MOV RDI,RAX / MOV RCX,imm32
+  out.Immediate(size,4);
+  out.Bytes(0xB0,value,0xF3,0x48,0xAA); // MOV AL,value / REP STOSB
+  out.Bytes(0x48,0x5F); // POP RDI
+}
+
 static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
-                         CRawType type, const CHashFun *fun)
+                         CRawType type,const CHashFun *fun,int frame_init)
 {
   unsigned stack_slots = 0;
   const bool interrupt = fun && (fun->cls.flags & FF_INTERRUPT);
@@ -1741,6 +1751,8 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
         out.Bytes(0x50+(reg&7)); // PUSH reg
         ++stack_slots;
       }
+    else if (frame_init>=0)
+      ICLocalVarInit(out,frame_size,frame_init);
     stack_slots+=1+frame_size/8+out.LocalsEnter();
   }
   if (root == NO_IC) {
@@ -1782,7 +1794,7 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
 }
 
 static bool SizeFunction(CCodeOut &out,CCodeCtrl &coc,uint32_t root,
-                         CRawType type,const CHashFun *fun,uint64_t mask,
+                         CRawType type,const CHashFun *fun,int frame_init,uint64_t mask,
                          CICTraceSpan *spans,unsigned first_pass=7)
 {
   constexpr uint64_t layout_passes=0x380;
@@ -1794,7 +1806,7 @@ static bool SizeFunction(CCodeOut &out,CCodeCtrl &coc,uint32_t root,
     if (tracing)
       coc.cmp->pass=stage;
     out.size=0;
-    if (!EmitFunction(out,coc,root,type,fun) || out.failed ||
+    if (!EmitFunction(out,coc,root,type,fun,frame_init) || out.failed ||
         out.size>INT32_MAX) {
       out.SetTraceSpans(nullptr);
       return false;
@@ -1867,9 +1879,11 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   if (mask&0x780)
     trace.items=reinterpret_cast<CICTraceSpan *>(
         MAlloc((size_t(coc.Count())+1)*sizeof(CICTraceSpan),CurrentTask()->data_heap));
+  // Keep sizing and emission on the same compile-time setting.
+  const int frame_init=fun && sys_var_init_flag ? sys_var_init_val : -1;
   CFloatConsts float_consts;
   CCodeOut size(nullptr,aot,locals,float_consts);
-  if (!SizeFunction(size,coc,root,type,fun,mask,trace.items))
+  if (!SizeFunction(size,coc,root,type,fun,frame_init,mask,trace.items))
     return nullptr;
   const auto reserved_code=size.size;
   auto total_size=reserved_code;
@@ -1894,7 +1908,8 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   if (!aot && size.needs_jit_layout) {
     // The allocation bounds determine which JIT addresses fit in 32 bits.
     size.JitRange(result,reserved_size);
-    if (!SizeFunction(size,coc,root,type,fun,mask,trace.items,9) || size.size>reserved_code) {
+    if (!SizeFunction(size,coc,root,type,fun,frame_init,mask,trace.items,9) ||
+        size.size>reserved_code) {
       Free(result);
       return nullptr;
     }
@@ -1933,7 +1948,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   out.JitRange(result,reserved_size);
   if (dbg_info)
     out.SourceMap(*dbg_info,base);
-  if (!EmitFunction(out, coc, root, type, fun) || out.failed ||
+  if (!EmitFunction(out,coc,root,type,fun,frame_init) || out.failed ||
       out.size!=size.size ||
       (coc.asm_first && !AsmPublish(*coc.asm_first, result))) {
     Free(dbg_info);
