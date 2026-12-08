@@ -113,6 +113,23 @@ Clang may emit a System V `memcpy` call for aggregate copies. Its assembly
 entry returns the original destination; the HolyC `_MEMCPY` entry retains
 the reference calling convention and return value.
 
+## Optical descriptor rejection and disc changes
+
+`make test-dvd-volume-descriptor` changes the five-byte primary descriptor
+identifier to `BEA01` on a copy of the DVD. It checks the startup diagnostic,
+then boots the original image and changes media through QEMU. The guest calls
+`DskChg`, checks that rejection clears the old drive geometry, and reinserts
+the original DVD. It verifies that the restored drive can enter `/Home`.
+
+The reference command below checks rejection on the stock TempleOS DVD and
+also works with the DVD rebuilt from the pinned original HolyC projects.
+The test uses QEMU 8.2.2 with PC, `qemu64`, one vCPU, and 512 MiB.
+
+```sh
+build/Linux/TestBoot --dvd-volume-descriptor-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/dvd-volume-descriptor-reference
+```
+
 ## DolDoc callbacks
 
 `make test-doc-callbacks` runs the probe from source and from a TOSB

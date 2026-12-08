@@ -252,6 +252,7 @@ static void PrintBootUsage(const char *program)
             << " --compiler-lectures[-reference] qemu image.iso capture-dir\n"
             << " --mini-compiler[-reference] qemu image.iso capture-dir\n"
             << " --fixed-point-lecture[-reference] qemu image.iso capture-dir\n"
+            << " --dvd-volume-descriptor[-reference] qemu image.iso capture-dir [ID]\n"
             << " --assembler-demos[-reference] qemu image.iso capture-dir\n"
             << " --doc-print[-reference] qemu image.iso [capture-dir]\n"
             << " --infile-demos[-reference] qemu image.iso capture-dir\n"

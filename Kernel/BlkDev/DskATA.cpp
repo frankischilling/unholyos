@@ -393,11 +393,9 @@ static bool ATAPIWritePktWord(const CBlkDev &bd, uint64_t deadline,
   return true;
 }
 
-extern "C" int ATAPIDiscPacketCpp(const CBlkDev &bd,
-                                  const uint16_t (&packet)[6], void *buf,
-                                  int64_t bytes, uint64_t milliseconds)
+static int ATAPIDiscPacket(const CBlkDev &bd,const uint16_t (&packet)[6],
+                           void *buf,int64_t bytes,uint64_t milliseconds)
 {
-  CATAChannelLock lock(bd);
   auto deadline=ATADeadline(milliseconds);
   auto recover=[&] {
     ATARecoverPIO(bd,0);
@@ -444,6 +442,13 @@ extern "C" int ATAPIDiscPacketCpp(const CBlkDev &bd,
   return recover();
 }
 
+extern "C" int ATAPIDiscPacketCpp(const CBlkDev &bd,const uint16_t (&packet)[6],
+                                  void *buf,int64_t bytes,uint64_t milliseconds)
+{
+  CATAChannelLock lock(bd);
+  return ATAPIDiscPacket(bd,packet,buf,bytes,milliseconds);
+}
+
 static bool ATAPIStartStop(const CBlkDev &bd, uint64_t deadline, bool start)
 {
   ATASel(bd);
@@ -485,21 +490,31 @@ static bool ATAPIWaitReady(const CBlkDev &bd, uint64_t deadline)
 bool ATAPIReadCapacity(CBlkDev &bd)
 {
   CATAChannelLock lock(bd);
-  uint64_t deadline = ATADeadline(7000);
-  ATASel(bd);
-  if (ATAWait(bd, deadline, 0) < 0)
-    return false;
   uint32_t data[2];
-  OutU8(bd.base0 + ATAR0_LCYL, sizeof(data));
-  OutU8(bd.base0 + ATAR0_HCYL, 0);
-  ATACmd(bd, ATA_PACKET);
-  const uint16_t pkt[6]{0x2500, 0, 0, 0, 0, 0};
-  if (!ATAPIWritePktWord(bd, deadline, pkt) ||
-      !ATAGetRes(bd, deadline, reinterpret_cast<uint8_t *>(data), sizeof(data)))
+  constexpr uint16_t capacity[6]{0x2500,0,0,0,0,0};
+  constexpr uint8_t not_ready=2,unit_attention=6;
+  constexpr uint8_t medium_changed=0x28,medium_not_present=0x3A;
+  int result=ATAPIDiscPacket(bd,capacity,data,-int64_t(sizeof(data)),7000);
+  unsigned retried=0;
+  while (result==1) {
+    // A swap can report removal followed by insertion on successive commands.
+    uint8_t sense[18];
+    constexpr uint16_t request_sense[6]{0x0300,0,sizeof(sense)<<8,0,0,0};
+    if (ATAPIDiscPacket(bd,request_sense,sense,-int64_t(sizeof(sense)),5000) ||
+        (sense[0]&0x7E)!=0x70)
+      return false;
+    const auto key=sense[2]&15;
+    if (!((key==unit_attention && sense[12]==medium_changed) ||
+          (key==not_ready && sense[12]==medium_not_present)) || (retried&(1U<<key)))
+      return false;
+    retried|=1U<<key;
+    result=ATAPIDiscPacket(bd,capacity,data,-int64_t(sizeof(data)),7000);
+  }
+  if (result)
     return false;
-  bd.blk_size = __builtin_bswap32(data[1]);
-  if (bd.blk_size != DVD_BLK_SIZE)
+  if (__builtin_bswap32(data[1]) != DVD_BLK_SIZE)
     return false;
+  bd.blk_size=DVD_BLK_SIZE;
   uint64_t sectors = uint64_t{__builtin_bswap32(data[0])} + 1;
   bd.max_blk = sectors * (DVD_BLK_SIZE / BLK_SIZE) - 1;
   return true;

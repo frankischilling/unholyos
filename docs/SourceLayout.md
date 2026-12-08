@@ -2787,6 +2787,15 @@ For an occupied letter, `make_free` remounts the same physical ATA
 device. The rewrite keeps unrelated devices at their existing letters.
 ATAPI registration starts with the reference `FSt_ISO9660` marker and
 zero size. Reading a supported RedSea disc initializes the drive.
+`DskCDDVD.cpp::ISOInit` uses the packed `CISOPriDesc` fields. The reference
+`DskCDDVD.HC::ISOInit` enters its descriptor switch only for `CD001`.
+UnholyOS reports the same diagnostic for other identifiers, clears drive
+geometry before probing, and restores the physical capacity if the RedSea
+header fails validation. A rejected descriptor leaves the drive size at zero.
+READ CAPACITY handles the removal and medium-change sense responses that
+QEMU can return in sequence after a swap. It reads the sense data with the
+controller held and retries each response once. `DskDrv.HC::DskChg` calls
+`ATAInit` before rereading the descriptor.
 `DskAddDev.HC::BlkDevLockFwdingSet` groups ATA and ATAPI devices by
 command port. An ATAPI alias registered with control port zero shares the
 same controller lock as a device registered with an explicit control port.
