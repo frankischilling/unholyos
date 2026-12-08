@@ -172,6 +172,64 @@ bool PrsOffsetOf(CCmpState &state, uint64_t &result)
   return PrsMemberPath(state, cls, result, count);
 }
 
+uint32_t PrsBinaryValue(CCodeCtrl &coc, CHashTable *table, uint32_t left,
+                        uint32_t right, CICode op)
+{
+  const auto Int = [&](uint64_t value) {
+    return coc.Add({value, NO_IC, NO_IC, IC_IMM_I64, RT_I64, false, false, false});
+  };
+  bool comparison = ICIsComparison(op);
+  bool chain = comparison && ICIsComparison(coc.code[left].code) &&
+               !coc.code[left].grouped;
+  auto type1 = coc.code[left].type, type2 = coc.code[right].type;
+  auto type = type1 > type2 ? type1 : type2;
+  auto *cls = coc.code[left].cls;
+  auto *right_cls = coc.code[right].cls;
+  const bool add_sub = op == IC_ADD || op == IC_SUB;
+  if (add_sub && cls && cls->ptr_stars_cnt && IsInt(type2)) {
+    auto step = (cls - 1)->size;
+    if (right_cls && right_cls->ptr_stars_cnt) {
+      if (op == IC_SUB && step > 1) {
+        auto bytes =
+            coc.Add({0, left, right, IC_SUB, RT_I64, false, false, true});
+        return coc.Add({0, bytes, Int(step), IC_DIV, RT_I64, false, false, true});
+      }
+      cls = nullptr;
+    } else if (step != 1) {
+      right = coc.Add({0, right, Int(step), IC_MUL, RT_I64, false, false, true});
+    }
+    return coc.Add(
+        {0, left, right, op, RT_I64, false, false, true, NO_IC, cls});
+  }
+  auto right_ptr = coc.code[right].ptr_from_right;
+  if (right_ptr == NO_IC && right_cls && right_cls->ptr_stars_cnt)
+    right_ptr = right;
+  if (add_sub && right_ptr != NO_IC && IsInt(type1)) {
+    auto step = (coc.code[right_ptr].cls - 1)->size;
+    if (step != 1) {
+      left = coc.Add({0, left, Int(step), IC_MUL, RT_I64, false, false, true});
+      if (left == NO_IC)
+        return NO_IC;
+    }
+    if (!cls)
+      cls = FindType(type1 == RT_U64 ? "U64" : "I64", table);
+    CIntermediateCode node{0, left, right, op, RT_I64, false, false,
+                           true, NO_IC, cls};
+    // OptFixSizeOf supplies the pointer class for later implicit scaling.
+    // The parser has already used the left class for dereference width.
+    node.ptr_from_right = right_ptr;
+    return coc.Add(node);
+  }
+  if (comparison || op == IC_AND_AND || op == IC_OR_OR ||
+      op == IC_XOR_XOR)
+    type = RT_I64;
+  else if (op == IC_POWER)
+    type = RT_F64;
+  return coc.Add({0, left, right, op, type, chain, false,
+                  coc.code[left].runtime || coc.code[right].runtime ||
+                      op == IC_POWER});
+}
+
 class CPrsStk
 {
 public:
@@ -891,56 +949,7 @@ private:
       return Add({0, left, right, op.code, coc.code[left].type, false, false,
                   true, NO_IC, cls});
     }
-    bool comparison = ICIsComparison(op.code);
-    bool chain = comparison && ICIsComparison(coc.code[left].code) &&
-                 !coc.code[left].grouped;
-    auto type1 = coc.code[left].type, type2 = coc.code[right].type;
-    auto type = type1 > type2 ? type1 : type2;
-    auto *cls = coc.code[left].cls;
-    auto *right_cls = coc.code[right].cls;
-    const bool add_sub = op.code == IC_ADD || op.code == IC_SUB;
-    if (add_sub && cls && cls->ptr_stars_cnt && IsInt(type2)) {
-      auto step = (cls - 1)->size;
-      if (right_cls && right_cls->ptr_stars_cnt) {
-        if (op.code == IC_SUB && step > 1) {
-          auto bytes =
-              Add({0, left, right, IC_SUB, RT_I64, false, false, true});
-          return Add({0, bytes, Int(step), IC_DIV, RT_I64, false, false, true});
-        }
-        cls = nullptr;
-      } else if (step != 1) {
-        right = Add({0, right, Int(step), IC_MUL, RT_I64, false, false, true});
-      }
-      return Add(
-          {0, left, right, op.code, RT_I64, false, false, true, NO_IC, cls});
-    }
-    auto right_ptr = coc.code[right].ptr_from_right;
-    if (right_ptr == NO_IC && right_cls && right_cls->ptr_stars_cnt)
-      right_ptr = right;
-    if (add_sub && right_ptr != NO_IC && IsInt(type1)) {
-      auto step = (coc.code[right_ptr].cls - 1)->size;
-      if (step != 1) {
-        left = Add({0, left, Int(step), IC_MUL, RT_I64, false, false, true});
-        if (left == NO_IC)
-          return NO_IC;
-      }
-      if (!cls)
-        cls = FindType(type1 == RT_U64 ? "U64" : "I64", cc.htc.hash_table_lst);
-      CIntermediateCode node{0, left, right, op.code, RT_I64, false, false,
-                             true, NO_IC, cls};
-      // OptFixSizeOf supplies the pointer class for later implicit scaling.
-      // The parser has already used the left class for dereference width.
-      node.ptr_from_right = right_ptr;
-      return Add(node);
-    }
-    if (comparison || op.code == IC_AND_AND || op.code == IC_OR_OR ||
-        op.code == IC_XOR_XOR)
-      type = RT_I64;
-    else if (op.code == IC_POWER)
-      type = RT_F64;
-    return Add({0, left, right, op.code, type, chain, false,
-                coc.code[left].runtime || coc.code[right].runtime ||
-                    op.code == IC_POWER});
+    return PrsBinaryValue(coc, cc.htc.hash_table_lst, left, right, op.code);
   }
 
   uint32_t Expression(unsigned max_prec, unsigned depth)

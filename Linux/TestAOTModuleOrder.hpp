@@ -417,3 +417,98 @@ static void VerifyAOTAsmImportExpr(CCharacterGraphicsTest &test)
   test.wait_text("Jump patched 1");
   std::cout<<"Imported assembler expressions and late binding matched TempleOS\n";
 }
+
+static void VerifyAOTTypedAsmImport(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.enter_setup("CBlkDev *typedbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("typedbd->max_blk=511;BlkDevAdd(typedbd,,0,1);Drv('B');");
+  test.enter_setup("I64 aotsize;U8 *aotbin,*typedsrc=CAlloc(256);");
+  test.enter_setup(R"(CatPrint(typedsrc,"import I64i AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(typedsrc,"asm {DU64 &AotWatch+5;\n");)");
+  test.enter_setup(R"(CatPrint(typedsrc,"DU64 7-&AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(typedsrc,"DU64 2 DUP (&AotWatch);}\n");)");
+  test.enter_setup(R"(CatPrint(typedsrc,"I64i ImportPeek(){return AotWatch;}\n");)");
+  test.enter_setup(R"(FileWrite("TYPED.HC",typedsrc,StrLen(typedsrc));)");
+  test.enter_setup(R"("Typed compile %d\n",Cmp("TYPED.HC",,"TYPED.BIN");)");
+  test.wait_text("Typed compile 0");
+  const auto bytes=CaptureAOTModule(test,"TYPED.BIN","TYPED ",144,144);
+  constexpr uint8_t patches[]={
+    16,32,0,0,0,'I','m','p','o','r','t','P','e','e','k',0,
+    9,37,0,0,0,'A','o','t','W','a','t','c','h',0,
+    9,17,0,0,0,0, 9,9,0,0,0,0, 9,1,0,0,0,0, 0
+  };
+  Check(ReadLE(bytes,16,8)==88 &&
+        ReadLE(bytes,32,8)==40 && ReadLE(bytes,40,8)==56 &&
+        ReadLE(bytes,48,8)==0 && ReadLE(bytes,56,8)==0 &&
+        std::equal(std::begin(patches),std::end(patches),bytes.begin()+88),
+        "TYPED.BIN differs from the pinned typed data or patch group");
+
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(typedsrc,"import I64i AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(typedsrc,"I64i ImportPeek(){\n");)");
+  test.enter_setup(R"(CatPrint(typedsrc,"asm {JMP SkipData\nDU64 &AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(typedsrc,"SkipData:}return AotWatch;}\n");)");
+  test.enter_setup(R"(FileWrite("INLINE.HC",typedsrc,StrLen(typedsrc));)");
+  test.enter_setup(R"("Inline compile %d\n",Cmp("INLINE.HC",,"INLINE.BIN");)");
+  test.wait_text("Inline compile 0");
+  const auto inlined=CaptureAOTModule(test,"INLINE.BIN","INLINE ",112,112);
+  constexpr uint8_t inline_patches[]={
+    16,0,0,0,0,'I','m','p','o','r','t','P','e','e','k',0,
+    9,15,0,0,0,'A','o','t','W','a','t','c','h',0, 9,3,0,0,0,0, 0
+  };
+  // The reference records the inline expression site relative to its block.
+  Check(ReadLE(inlined,16,8)==64 && inlined[36]==0xEB && inlined[37]==8 &&
+        ReadLE(inlined,38,8)==0 &&
+        std::equal(std::begin(inline_patches),std::end(inline_patches),
+                    inlined.begin()+64),
+        "INLINE.BIN differs from the pinned inline data or patch group");
+
+  test.vm.ResetDeadline(180s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(typedsrc,"import I64i AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(typedsrc,"asm {TypedImm::\n");)");
+  test.enter_setup(R"(CatPrint(typedsrc,"MOV EAX,&AotWatch+3\nRET\n}\n");)");
+  test.enter_setup(R"(FileWrite("IMM.HC",typedsrc,StrLen(typedsrc));)");
+  test.enter_setup(R"("Imm compile %d\n",Cmp("IMM.HC",,"IMM.BIN");)");
+  test.wait_text("Imm compile 0");
+  const auto immediate=CaptureAOTModule(test,"IMM.BIN","IMM ",80,80);
+  constexpr uint8_t imm_code[]={0xB8,24,0,0,0,0xC3};
+  constexpr uint8_t imm_patches[]={
+    16,0,0,0,0,'T','y','p','e','d','I','m','m',0,
+    9,1,0,0,0,'A','o','t','W','a','t','c','h',0, 0
+  };
+  Check(ReadLE(immediate,16,8)==38 &&
+        std::equal(std::begin(imm_code),std::end(imm_code),immediate.begin()+32) &&
+        std::equal(std::begin(imm_patches),std::end(imm_patches),immediate.begin()+38),
+        "IMM.BIN differs from the pinned typed instruction or patch group");
+
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(typedsrc,"I64i AotWatch=37;\n");)");
+  test.enter_setup(R"(FileWrite("VALUE.HC",typedsrc,StrLen(typedsrc));)");
+  test.enter_setup(R"("Value compile %d\n",Cmp("VALUE.HC",,"VALUE.BIN");)");
+  test.wait_text("Value compile 0");
+  test.enter_setup(R"(CBinFile *typedimg=Load("TYPED.BIN",LDF_SILENT);)");
+  test.enter_setup(R"(Load("IMM.BIN",LDF_SILENT);)");
+  test.enter_setup("U8 *typeddata=typedimg(U8 *)+sizeof(CBinFile);");
+  test.enter_setup("CHashTable *typedht=Fs->hash_table;");
+  test.enter_setup("I64 typedexp=HTT_EXPORT_SYS_SYM;");
+  test.enter_setup(R"(Load("VALUE.BIN",LDF_SILENT);)");
+  test.enter_setup(R"(I64 typedaddr=HashVal(HashFind("AotWatch",typedht,typedexp));)");
+  test.enter_setup(R"(I64 typedpeek=HashVal(HashFind("ImportPeek",typedht,typedexp));)");
+  test.enter_setup(R"("Typed add %d\n",*(typeddata+1)(U32i *)==typedaddr;)");
+  test.wait_text("Typed add 1");
+  test.enter_setup(R"("Typed sub %d\n",*(typeddata+9)(U32i *)==typedaddr;)");
+  test.wait_text("Typed sub 1");
+  test.enter_setup(R"("Typed dup %d\n",*(typeddata+17)(U32i *)==typedaddr;)");
+  test.wait_text("Typed dup 1");
+  test.enter_setup(R"("Typed copy %d\n",*(typeddata+24)(I64 *)==0;)");
+  test.wait_text("Typed copy 1");
+  test.enter_setup(R"("Typed value %d\n",Call(typedpeek);)");
+  test.wait_text("Typed value 37");
+  test.enter_setup(R"(I64 typedimm=HashVal(HashFind("TypedImm",typedht,typedexp));)");
+  test.enter_setup(R"("Typed imm %d\n",Call(typedimm)==typedaddr;)");
+  test.wait_text("Typed imm 1");
+  std::cout<<"Typed assembly data, patch groups and top-level late linking matched TempleOS\n";
+}
