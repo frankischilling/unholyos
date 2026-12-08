@@ -4702,9 +4702,11 @@ For an unused 64-bit compound result, `BackA.HC::ICAddSubEctEqu` can
 use the return value of a call directly as the source operand and keep
 the destination in its assigned register. `BackC.cpp` follows that
 path for add, subtract and the three binary bitwise updates.
+A discarded update with a register source can write its qword destination
+with the same arithmetic instruction when the memory address is folded.
 `CompoundCallProbe.HC` checks RAX on the next call, the consumed
-assignment value, and the evaluation order when the argument also
-updates the destination.
+assignment value, the order when the argument updates the destination,
+and accumulator preservation across folded memory updates.
 
 `BackLib.HC::ICPush` pushes register and 64-bit memory operands directly.
 It uses sign-extended immediate pushes for signed byte and dword values

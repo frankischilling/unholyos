@@ -1714,10 +1714,19 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             !expression.locked) {
           const auto &target=code[expression.left],&rhs=code[expression.right];
           const auto rhs_reg=ICLocalReg(rhs);
-          if (target.local_reg && expression.type==target.type &&
+          const bool qword=expression.type==target.type &&
               IsInt(target.type) && TypeSize(target.type)==8 &&
-              (rhs_reg || rhs.code==IC_CALL || rhs.code==IC_CALL_INDIRECT) &&
-              IsInt(rhs.type) && TypeSize(rhs.type)==8) {
+              IsInt(rhs.type) && TypeSize(rhs.type)==8;
+          CDirectAddress direct;
+          if (qword && rhs_reg && DirectAddress(code,target,direct)) {
+            CCodeOut::CSourceLine source(out,expression.line_num);
+            out.Memory(CMemOp::Update,target.type,direct.base,direct.index,direct.shift,
+                       direct.disp,ICCompoundOp(expression.code),rhs_reg);
+            if (out.failed) return false;
+            break;
+          }
+          if (qword && target.local_reg &&
+              (rhs_reg || rhs.code==IC_CALL || rhs.code==IC_CALL_INDIRECT)) {
             CCodeOut::CSourceLine source(out,expression.line_num);
             if (!rhs_reg && !EmitValue(out,code,expression.right,1,stack_slots,rhs.type))
               return false;

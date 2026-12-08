@@ -272,7 +272,8 @@ constexpr char unit_inc_dec_output[]=
 constexpr char call_encoding_output[]=
     "Calls 123456789ABCDEF0 23456789ABCDEF01 78 379 DONE\n";
 constexpr char compound_call_output[]=
-    "Compound call 3 3 3 3 3 3\nCompound result E 1C DONE\n";
+    "Compound call 3 3 3 3 3 3\nCompound result E 1C\n"
+    "Compound memory 5315 5 14 2 11 9 DONE\n";
 constexpr char argument_push_output[]=
     "Arg reg 78 4\nArg frame 78 6\nArg narrow 78 FFFFFFFFFFFFFFEF\n"
     "Arg index 78 8D\nArg small 78 FFFFFFFFFFFFFF80\n"

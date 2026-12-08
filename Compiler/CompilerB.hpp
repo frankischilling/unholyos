@@ -158,9 +158,10 @@ public:
   }
 
   void Memory(CMemOp op,CRawType type,uint8_t base,
-              uint8_t index=16,uint8_t shift=0,int32_t disp=0,uint8_t group=0)
+              uint8_t index=16,uint8_t shift=0,int32_t disp=0,
+              uint8_t group=0,uint8_t update_reg=0)
   {
-    Instruction(ICModr1(op,type,base,index,shift,disp,group));
+    Instruction(ICModr1(op,type,base,index,shift,disp,group,update_reg));
   }
 
   void PushReg(uint8_t reg)

@@ -925,7 +925,7 @@ bool OptPass789A(CIntermediateCode *code,uint32_t count);
 extern "C" CHashClass *OptClassFwd(CHashClass *type);
 CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,
                     uint8_t index=16,uint8_t shift=0,int32_t disp=0,
-                    uint8_t group=0);
+                    uint8_t group=0,uint8_t update_reg=0);
 CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs,uint8_t left_reg=0);
 bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
                unsigned depth = 0);

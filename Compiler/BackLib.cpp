@@ -71,7 +71,7 @@ static void ICModr2(CCodeBytes &code,const CModr &modr,int32_t disp)
 }
 
 CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
-                    uint8_t shift,int32_t disp,uint8_t group)
+                    uint8_t shift,int32_t disp,uint8_t group,uint8_t update_reg)
 {
   size_t width=TypeSize(type);
   bool wide=width==8;
@@ -139,7 +139,8 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
                       op==CMemOp::CmpRegMem || op==CMemOp::CmpMemReg ||
                       op==CMemOp::FltArith || op==CMemOp::IncDec?group:
                       op==CMemOp::FltStore?3:op==CMemOp::Push?6:
-                      op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull?7:0;
+                      op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull?7:
+                      op==CMemOp::Update?update_reg:0;
   auto modr=ICModr1(base,index,shift,disp,slash,wide);
   if (!modr.valid)
     return {};
