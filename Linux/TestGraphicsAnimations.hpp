@@ -425,6 +425,92 @@ static void VerifySpriteCollision(CCharacterGraphicsTest &test)
   std::cout<<"Collision.HC "<<frames/elapsed<<" window updates/s\n";
 }
 
+static void VerifyLattice(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  EnterGraphicsDemo(test);
+  test.enter_setup(R"("LAT %X %X %X\n",&Fs->draw_it,&winmgr.updates,&Fs->cur_menu;)");
+  const auto [draw,updates,menu]=test.addresses("LAT ");
+  const auto original=ReadPhysical<1>(vm,draw)[0];
+  const auto original_menu=ReadPhysical<1>(vm,menu)[0];
+  test.enter_setup(R"("LMP %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse=test.addresses("LMP ",{16,1,1});
+  test.cmd(test.reference ? R"(ExeFile("Lattice.HC.Z");)" : R"(ExeFile("Lattice.HC");)");
+  test.wait([&](const auto &) { return ReadPhysical<1>(vm,draw)[0]!=original; },
+            "Lattice.HC did not install its draw callback");
+
+  auto wait_controls=[&](const char *name,const char *speed,const char *width) {
+    const auto path=test.dir/(std::string(name)+".ppm");
+    test.wait([&](const auto &) {
+      test.snapshot(name);
+      return BootScreenHas(path,speed) && BootScreenHas(path,width);
+    },"Lattice.HC did not display the expected controls");
+  };
+  wait_controls("lattice-idle","Layer:5 Speed:0","Width:0");
+  for (int i=0;i<6;++i)
+    test.key("shift-equal");
+  for (int i=0;i<5;++i)
+    test.key("up");
+  test.key("right");
+  test.key("7");
+  wait_controls("lattice-active","Layer:7 Speed:10","Width:6");
+
+  auto trail_hash=[](const Bytes &rgb) {
+    uint64_t hash=14695981039346656037ULL;
+    for (size_t y=100;y<380;++y)
+      for (size_t x=210;x<480;++x)
+        for (unsigned channel=0;channel<3;++channel)
+          hash=(hash^rgb[3*(y*640+x)+channel])*1099511628211ULL;
+    return hash;
+  };
+  const auto idle=trail_hash(ReadVGA(test.dir/"lattice-idle.ppm"));
+  const auto preview=trail_hash(ReadVGA(test.dir/"lattice-active.ppm"));
+  test.key("spc");
+  test.wait([&](const auto &) {
+    return trail_hash(CaptureDemoVGA(test,"lattice-step"))!=preview;
+  },"Lattice.HC did not draw a trail after Space");
+  const auto before=ReadPhysical<1>(vm,updates)[0];
+  const auto start=Clock::now();
+  std::this_thread::sleep_for(2s);
+  const auto frames=ReadPhysical<1>(vm,updates)[0]-before;
+  const auto elapsed=std::chrono::duration<double>(Clock::now()-start).count();
+  Check(frames!=0,"The window manager did not redraw Lattice.HC");
+  const auto trail=trail_hash(CaptureDemoVGA(test,"lattice-trail"));
+
+  test.move_pointer(270,200,mouse,0);
+  test.pointer_button(true,mouse);
+  test.pointer_button(false,mouse);
+  test.wait([&](const auto &) {
+    return trail_hash(CaptureDemoVGA(test,"lattice-place"))!=trail;
+  },"Lattice.HC did not move the turtle to the left click");
+  const auto placed=trail_hash(ReadVGA(test.dir/"lattice-place.ppm"));
+  test.move_pointer(300,230,mouse,0);
+  test.pointer_button(true,mouse,true);
+  test.move_pointer(324,246,mouse,0);
+  test.pointer_button(false,mouse,true);
+  test.wait([&](const auto &) {
+    return trail_hash(CaptureDemoVGA(test,"lattice-aim"))!=placed;
+  },"Lattice.HC did not aim the turtle with the right drag");
+  const auto aimed=trail_hash(ReadVGA(test.dir/"lattice-aim.ppm"));
+  constexpr uint64_t stock_preview=0x3172AE953D0F1270,stock_trail=0x135C09E640364D3A,
+                     stock_placed=0xA29DE2C42A50DD45,stock_aimed=0x59557FE24322D6FD;
+  Check(preview==stock_preview && trail==stock_trail && placed==stock_placed &&
+            aimed==stock_aimed,"Lattice.HC drawing differs from stock TempleOS");
+
+  test.key("ret");
+  wait_controls("lattice-reset","Layer:5 Speed:0","Width:0");
+  Check(trail_hash(ReadVGA(test.dir/"lattice-reset.ppm"))==idle,
+        "Lattice.HC did not clear its trail on restart");
+  test.key("esc");
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(vm,draw)[0]==original &&
+           ReadPhysical<1>(vm,menu)[0]==original_menu;
+  },"Lattice.HC did not restore its draw callback and menu");
+  test.wait_text("T:/Demo/Graphics>");
+  std::cout<<"Lattice.HC matched four stock rasters, "<<frames/elapsed
+           <<" window updates/s while drawing\n";
+}
+
 static void VerifyCommonAncestor(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;

@@ -392,6 +392,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--font-editor" || mode == "--font-editor-reference" ||
       mode == "--sprite-plot-3d" || mode == "--sprite-plot-3d-reference" ||
       mode == "--sprite-collision" || mode == "--sprite-collision-reference" ||
+      mode == "--lattice" || mode == "--lattice-reference" ||
       mode == "--rotate-tank" || mode == "--rotate-tank-reference" ||
       mode == "--common-ancestor" || mode == "--common-ancestor-reference" ||
       mode == "--speedline-demo" || mode == "--speedline-demo-reference" ||
@@ -514,6 +515,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                             "Demo/Graphics");
     if (mode=="--sprite-collision")
       VerifyHostModuleMedia(media,"Demo/Graphics/Collision.HC","Collision.HC","Demo/Graphics");
+    if (mode=="--lattice")
+      VerifyHostModuleMedia(media,"Demo/Graphics/Lattice.HC","Lattice.HC","Demo/Graphics");
     if (mode == "--rotate-tank")
       VerifyHostModuleMedia(media,"Demo/Graphics/RotateTank.HC","RotateTank.HC",
                             "Demo/Graphics");
@@ -790,6 +793,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         mode.starts_with("--font-editor") ||
         mode.starts_with("--sprite-plot-3d") || mode.starts_with("--rotate-tank") ||
         mode.starts_with("--sprite-collision") ||
+        mode.starts_with("--lattice") ||
         mode.starts_with("--common-ancestor") ||
         mode.starts_with("--speedline-demo") ||
         mode.starts_with("--wait-cursor") || mode.starts_with("--pick-demo") ||
@@ -854,6 +858,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifySpritePlot3D(test);
       else if (mode.starts_with("--sprite-collision"))
         VerifySpriteCollision(test);
+      else if (mode.starts_with("--lattice"))
+        VerifyLattice(test);
       else if (mode.starts_with("--rotate-tank"))
         VerifyRotateTank(test);
       else if (mode.starts_with("--common-ancestor"))
