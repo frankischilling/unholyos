@@ -1,10 +1,14 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL DocDumpHC,DocPutLineHC,DocDmHC,DocDHC
+GLOBAL DocPrintPartialHC,DocPrintAtomicHC
 EXTERN DocDump,DocPutLineCpp,DocDmCpp,DocDCpp
+EXTERN DocPrintPartialCpp,DocPrintAtomicCpp
 
 SECTION .text
 BITS 64
+HOLYC_PRINT DocPrintPartialHC,DocPrintPartialCpp,2
+HOLYC_PRINT DocPrintAtomicHC,DocPrintAtomicCpp,2
 HOLYC_CPP DocDumpHC,DocDump,2
 HOLYC_CPP DocPutLineHC,DocPutLineCpp,2
 HOLYC_CPP DocDmHC,DocDmCpp,2

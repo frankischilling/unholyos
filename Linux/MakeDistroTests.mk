@@ -53,6 +53,12 @@ test-window-grab-unwind: $(TEST_ISO) $(BOOT_TEST)
 
 test: test-window-grab-unwind
 
+.PHONY: test-doc-print
+test-doc-print: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doc-print "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO) $(BUILD)/doc-print
+
+test: test-doc-print
+
 .PHONY: test-transform-demo
 test-transform-demo: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --transform-demo "$(QEMU)" $(ISO) $(BUILD)/transform-1 1

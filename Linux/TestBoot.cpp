@@ -139,6 +139,9 @@ int main(int argc, char **argv)
       (mode == "--rip-address" || mode == "--rip-address-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"), rip_address_probe);
   if ((argc == 4 || argc == 5) &&
+      (mode == "--doc-print" || mode == "--doc-print-reference"))
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"), doc_print_probe);
+  if ((argc == 4 || argc == 5) &&
       (mode == "--stream-doc" || mode == "--stream-doc-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
                            {"stream-doc", "/StreamDocProbe.HC", "", "StreamDoc ", "DONE",

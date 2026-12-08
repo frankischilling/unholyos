@@ -1887,6 +1887,17 @@ uses the first bar through `ACProgressTask`.
 
 ## DolDoc and plain-text conversion
 
+`Adam/DolDoc/DocPutSExtras.cpp` exposes `DocPrintPartial` and
+`DocPrintAtomic` from `DocPutS.HC`. The loaded module carries the
+formatter, and `DocPutS.cpp` routes terminal output to it after DolDoc
+initialization. Partial output retains unfinished DolDoc commands
+between calls, including when the task prints to its output document.
+It sends control characters through the key handler and inserts runs
+of printable text together. Atomic output recalculates the document
+while holding its lock and restores the caller's cursor flag.
+`make test-doc-print` checks these paths in the shell.
+`make test-doc-callbacks` also checks the AOT imports.
+
 `Adam/Opt/Utils/ToDolDoc.cpp` follows Terry A. Davis's `ToDolDoc.HC`.
 It opens each selected file as plain text and writes it back with doubled
 dollar signs so the DolDoc parser will display them literally. The file
