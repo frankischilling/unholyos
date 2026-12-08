@@ -12,6 +12,7 @@
 #include "TestTransformDemo.hpp"
 #include "TestGraphicsAnimations.hpp"
 #include "TestHanoiMouse.hpp"
+#include "TestMathAudioDemo.hpp"
 #include "TestFontEditor.hpp"
 #include "TestPickingDemos.hpp"
 #include "TestLightTable.hpp"
@@ -393,6 +394,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--hanoi" || mode == "--hanoi-reference" ||
       mode == "--mouse-demo" || mode == "--mouse-demo-reference" ||
       mode == "--clean-vga" || mode == "--clean-vga-reference" ||
+      mode == "--math-audio-demo" || mode == "--math-audio-demo-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
@@ -516,6 +518,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Graphics/Hanoi.HC","Hanoi.HC","Demo/Graphics");
     if (mode == "--mouse-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/MouseDemo.HC","MouseDemo.HC","Demo/Graphics");
+    if (mode == "--math-audio-demo")
+      VerifyHostModuleMedia(media,"Demo/Graphics/MathAudioDemo.HC","MathAudioDemo.HC",
+                            "Demo/Graphics");
     if (mode == "--scroll-bars")
       VerifyHostModuleMedia(media,"Demo/Graphics/ScrollBars.HC","ScrollBars.HC","Demo/Graphics");
     if (mode=="--raw-graphics-demos")
@@ -586,6 +591,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--predator-prey")) {
       VerifyPredatorPrey(test,cpus);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--math-audio-demo")) {
+      VerifyMathAudioDemo(test);
       vm.Quit();
       return 0;
     }

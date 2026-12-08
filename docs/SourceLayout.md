@@ -2027,6 +2027,13 @@ and runs both demos. Hanoi draws the poles, starts the first two disk
 moves, and exits on a keypress. MouseDemo plots at the pointer and
 clears its drawing on left click.
 
+The DVD includes Terry A. Davis's original `Demo/Graphics/MathAudioDemo.HC`
+(pinned blob `f3bd36afee700116e26ca313a17ff105724429fc`).
+`make test-math-audio-demo` advances through all nine plots with keypresses.
+It compares the curve color masks in the central 400×155 pixel region
+with captures from the stock DVD running the pinned source, then checks
+that the terminal accepts another HolyC expression.
+
 The DVD includes Terry A. Davis's original `Demo/Graphics/PoleZeros.HC`
 (pinned blob `7082eff22197bb697c0c7ad893420741b1e5390f`).
 `make test-pole-zeros` checks the indexed canvas against stock DVD captures
