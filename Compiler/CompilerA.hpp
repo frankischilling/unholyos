@@ -660,6 +660,7 @@ struct CIntermediateCode
   uint32_t line_num = 0;
   bool locked = false;
   bool to_i64_call = false;
+  bool ptr_from_right = false;
 };
 
 struct CICTraceSpan
