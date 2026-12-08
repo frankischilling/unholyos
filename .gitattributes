@@ -29,6 +29,7 @@ Linux/Fixtures/ComparisonBranchProbe.HC text eol=lf
 Linux/Fixtures/FunctionPtrCastProbe.HC text eol=lf
 Linux/Fixtures/FunctionPtrCastRejectProbe.HC text eol=lf
 Linux/Fixtures/RawVGAProbe.HC text eol=lf
+Linux/Fixtures/VGAApertureProbe.HC text eol=lf
 Linux/Fixtures/RawReportProbe.HC text eol=lf
 Linux/Fixtures/ClusterEntryProbe.HC text eol=lf
 Linux/Fixtures/ClusterLockProbe.HC text eol=lf

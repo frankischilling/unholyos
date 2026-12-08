@@ -291,7 +291,8 @@ extern "C" void GrUpdateVGAGraphicsCpp()
   auto *cache = gr.scrn_image->body;
   auto words = gr.zoomed_dc->width_internal >> 6;
   const auto uncached = dev.uncached_alias;
-  const auto *aperture = reinterpret_cast<uint8_t *>(uncached+0xA0000);
+  constexpr uintptr_t vga_base=0xA0000,vga_end=0xC0000;
+  const auto *aperture = reinterpret_cast<uint8_t *>(uncached+vga_base);
   auto *alias = text.vga_alias;
   const bool flush = GrTakeVGAFlush();
   if (!flush && alias==aperture && words>0 && gr.zoomed_dc->height>0) {
@@ -303,13 +304,19 @@ extern "C" void GrUpdateVGAGraphicsCpp()
       first=last;
       last=swap;
     }
-    // The uncached window can map the same RAM at a different address.
-    if (last<uncached && last-first>=4*plane_bytes) {
+    const auto bytes=4*plane_bytes;
+    const auto in_vga=[=](uintptr_t addr) {
+      return addr<vga_end && addr+bytes>vga_base;
+    };
+    // VGA reads and writes depend on the current plane registers at both aliases.
+    // The uncached window can also map the same RAM at a different address.
+    if (last<uncached && bytes<=uncached-last && last-first>=bytes &&
+        !in_vga(first) && !in_vga(last)) {
       GrUpdateVGAPlanes(reinterpret_cast<volatile uint64_t *>(alias),src,cache,plane_bytes);
       return;
     }
   }
-  // Flushes, redirected VGA writes, and overlapping buffers use plane order.
+  // Flushes and buffers outside the grouped RAM path use plane order.
   const auto update_line = flush ? GrUpdateLine64FlushCache : GrUpdateLine64;
   for (unsigned plane = 1; plane < 0x10; plane <<= 1) {
     OutU8(0x3C4, 2);
