@@ -920,6 +920,8 @@ struct CBinaryOp
 CBinaryOp PrsBinaryOp(int64_t token);
 uint32_t PrsBinaryValue(CCodeCtrl &coc, CHashTable *table, uint32_t left,
                         uint32_t right, CICode op);
+uint32_t PrsCastValue(CCmpState &state, CCodeCtrl &coc, uint32_t value,
+                      unsigned depth);
 uint32_t PrsExpression(CCmpState &state, CCodeCtrl &coc);
 uint32_t PrsVarExpression(CCmpState &state, CCodeCtrl &coc);
 uint32_t PrsPrint(CCmpState &state, CCodeCtrl &coc);

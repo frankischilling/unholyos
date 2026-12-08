@@ -230,6 +230,57 @@ uint32_t PrsBinaryValue(CCodeCtrl &coc, CHashTable *table, uint32_t left,
                       op == IC_POWER});
 }
 
+static uint32_t PrsTypeCast(CCodeCtrl &coc, uint32_t value, CHashClass &cls,
+                            const CHashFun *fun_ptr = nullptr)
+{
+  auto type = ClassRawType(cls);
+  if (value == NO_IC || (!TypeSize(type) && !IsVoid(type)) ||
+      (!TypeSize(coc.code[value].type) && !IsVoid(coc.code[value].type)))
+    return NO_IC;
+  return coc.Add({0, value, NO_IC, IC_HOLYC_TYPECAST, type, false, false,
+                  coc.code[value].runtime, NO_IC, &cls, nullptr, fun_ptr});
+}
+
+uint32_t PrsCastValue(CCmpState &state, CCodeCtrl &coc, uint32_t value,
+                      unsigned depth)
+{
+  Lex(state);
+  auto &cc = state.cc;
+  auto *cls = PrsClass(cc);
+  if (!cls)
+    return NO_IC;
+  Lex(state);
+  cls = PrsStars(cc, cls);
+  if (!cls)
+    return NO_IC;
+  const CHashFun *fun_ptr = nullptr;
+  if (cc.token == '(') {
+    CPrsDeclarator decl;
+    if (!PrsType(state, cls, decl, 0, CPrsDeclScope::Cast, depth))
+      return NO_IC;
+    cls = decl.cls;
+    fun_ptr = coc.TakeCastFun(decl);
+  }
+  if (!cls->size && !IsVoid(ClassRawType(*cls)))
+    return NO_IC;
+  CArrayDim *dim = nullptr;
+  if (cc.token == '[') {
+    dim = coc.ArrayDimNew();
+    if (!dim || !PrsArrayDims(state, *dim, cls->size))
+      return NO_IC;
+  }
+  if (cc.token != ')')
+    return NO_IC;
+  Lex(state);
+  const auto &node = coc.code[value];
+  const bool lvalue = node.code == IC_DEREF && !node.grouped;
+  if (dim)
+    return coc.LValue(lvalue ? node.left : value, *cls, dim->next, fun_ptr);
+  if (lvalue && !IsVoid(ClassRawType(*cls)))
+    return coc.LValue(node.left, *cls, nullptr, fun_ptr);
+  return PrsTypeCast(coc, value, *cls, fun_ptr);
+}
+
 class CPrsStk
 {
 public:
@@ -514,17 +565,6 @@ private:
     return index;
   }
 
-  uint32_t TypeCast(uint32_t value, CHashClass &cls,
-                    const CHashFun *fun_ptr = nullptr)
-  {
-    auto type = ClassRawType(cls);
-    if (value == NO_IC || (!TypeSize(type) && !IsVoid(type)) ||
-        (!TypeSize(coc.code[value].type) && !IsVoid(coc.code[value].type)))
-      return NO_IC;
-    return Add({0, value, NO_IC, IC_HOLYC_TYPECAST, type, false, false,
-                coc.code[value].runtime, NO_IC, &cls, nullptr, fun_ptr});
-  }
-
   const CHashFun *Callable(uint32_t value) const
   {
     const auto &node = coc.code[value];
@@ -601,44 +641,6 @@ private:
                       FunPtrBase(member->fun_ptr));
   }
 
-  uint32_t Cast(uint32_t value, unsigned depth)
-  {
-    Lex(state);
-    auto *cls = PrsClass(cc);
-    if (!cls)
-      return NO_IC;
-    Lex(state);
-    cls = PrsStars(cc, cls);
-    if (!cls)
-      return NO_IC;
-    const CHashFun *fun_ptr = nullptr;
-    if (cc.token == '(') {
-      CPrsDeclarator decl;
-      if (!PrsType(state, cls, decl, 0, CPrsDeclScope::Cast, depth))
-        return NO_IC;
-      cls = decl.cls;
-      fun_ptr = coc.TakeCastFun(decl);
-    }
-    if (!cls->size && !IsVoid(ClassRawType(*cls)))
-      return NO_IC;
-    CArrayDim *dim = nullptr;
-    if (cc.token == '[') {
-      dim = coc.ArrayDimNew();
-      if (!dim || !PrsArrayDims(state, *dim, cls->size))
-        return NO_IC;
-    }
-    if (cc.token != ')')
-      return NO_IC;
-    Lex(state);
-    const bool lvalue = IsLValue(value) && !coc.code[value].grouped;
-    if (dim)
-      return coc.LValue(lvalue ? coc.code[value].left : value, *cls, dim->next,
-                        fun_ptr);
-    if (lvalue && !IsVoid(ClassRawType(*cls)))
-      return coc.LValue(coc.code[value].left, *cls, nullptr, fun_ptr);
-    return TypeCast(value, *cls, fun_ptr);
-  }
-
   uint32_t IncDec(uint32_t value, bool inc, bool prefix)
   {
     if (!IsLValue(value))
@@ -666,7 +668,7 @@ private:
         if (auto *signature = Callable(value))
           value = PrsFunCall(*signature, depth, CS_INDIRECT, value);
         else
-          value = Cast(value, depth);
+          value = PrsCastValue(state, coc, value, depth);
       } else
         value = Member(value);
     }
@@ -743,7 +745,7 @@ private:
       }
       if (!cls || cls->ptr_stars_cnt == PTR_STARS_NUM)
         return NO_IC;
-      auto address = TypeCast(lvalue ? node.left : value, *(cls + 1));
+      auto address = PrsTypeCast(coc, lvalue ? node.left : value, *(cls + 1));
       if (address != NO_IC)
         coc.code[address].fun_ptr = node.fun_ptr;
       return address;

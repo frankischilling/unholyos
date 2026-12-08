@@ -4736,6 +4736,11 @@ uses its block-relative offset. A `DUP` repeats the value from one evaluation.
 instruction immediates. It loads the top-level cases with a separate provider
 module.
 
+Postfix casts on those addresses use the same parser as HolyC expressions,
+following `Compiler/PrsExp.HC::PrsUnaryModifier`. The cast sets the pointer
+class for subsequent arithmetic. The test checks that casting an imported
+`I64i` address to `U8 *` scales an addition by one byte.
+
 `Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
 epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies
 after inline assembly because the jump follows the assembly and its removal
