@@ -126,6 +126,7 @@ constexpr int64_t OPTF_ECHO = 1 << OPTf_ECHO, OPTF_TRACE = 1 << OPTf_TRACE,
                   OPTF_WARN_HEADER_MISMATCH = 1 << 0x13;
 constexpr int64_t OPTf_EXTERNS_TO_IMPORTS = 0x20, OPTf_NO_REG_VAR = 0x22;
 constexpr int64_t OPTf_GLBLS_ON_DATA_HEAP = 0x23, OPTf_NO_BUILTIN_CONST = 0x24;
+constexpr int64_t OPTf_USE_IMM64 = 0x25;
 extern "C" uint64_t GetOptionCpp(int64_t num);
 void TraceCode(const uint8_t *code,size_t bytes);
 char *CmdLinePmt();
@@ -865,6 +866,7 @@ const CAOTBinBlk *AOTBinBlkFind(const CAOT &aot, const void *symbol);
 bool AOTLabel(CAOT &aot, const void *symbol, const char *name, size_t rip);
 bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
                 uint8_t type = IET_IMM_I64, int32_t addend = 0);
+bool AOTImportAdd(CAOT &aot, CHashSrcSym &sym, size_t rip, uint8_t type);
 bool AOTHeapGlblRefAdd(CAOTHeapGlbl &glbl, int64_t rip);
 bool IsAsmStatement(const CCmpCtrl &cc);
 bool AsmExpressionValue(const CCmpState &state, uint64_t &value);

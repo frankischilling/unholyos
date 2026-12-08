@@ -104,6 +104,19 @@ bool AOTAsmImportAdd(CAsmSymbol &symbol, size_t rip, uint8_t type)
   return true;
 }
 
+bool AOTImportAdd(CAOT &aot, CHashSrcSym &sym, size_t rip, uint8_t type)
+{
+  auto *ie = reinterpret_cast<CAOTImportExport *>(
+      MAlloc(sizeof(CAOTImportExport), CurrentTask()->data_heap));
+  if (!ie)
+    return false;
+  *ie = {static_cast<CAOTImportExport *>(sym.ie_lst), nullptr, nullptr,
+         rip, 0, type, true};
+  sym.ie_lst = ie;
+  aot.has_module_imports = true;
+  return true;
+}
+
 static bool AOTAppendImports(CAOT &aot, const char *name, CAOTImportExport *first)
 {
   first->name = StrNew(name, CurrentTask()->data_heap);
@@ -186,21 +199,24 @@ static bool AOTModuleImports(CAOT &aot, const CHashTable &table)
     return true;
   for (int64_t i = 0; i <= table.mask; ++i)
     for (auto *entry = table.body[i]; entry; entry = entry->next) {
-      constexpr uint32_t mask = HTT_EXPORT_SYS_SYM | HTF_IMPORT;
-      if ((entry->type & mask) != mask)
+      if (!(entry->type & HTF_IMPORT) || !(entry->type & HTG_SRC_SYM))
         continue;
-      auto &sym = reinterpret_cast<CHashExport *>(entry)->sym;
-      auto *sites = static_cast<CAOTImportExport *>(sym.ie_lst);
-      if (!sites)
+      auto &sym = *reinterpret_cast<CHashSrcSym *>(entry);
+      auto *first = static_cast<CAOTImportExport *>(sym.ie_lst);
+      if (!first)
         continue;
-      CAOTImportExport *first = nullptr;
-      while (sites) {
-        auto *next = sites->next;
-        sites->next = first;
-        first = sites;
-        sites = next;
+      if (entry->type & HTT_EXPORT_SYS_SYM) {
+        // Assembler fixups were collected in reverse resolution order.
+        auto *sites = first;
+        first = nullptr;
+        while (sites) {
+          auto *next = sites->next;
+          sites->next = first;
+          first = sites;
+          sites = next;
+        }
+        sym.ie_lst = first;
       }
-      sym.ie_lst = first;
       const auto *name = sym.import_name ? sym.import_name : sym.hash.str;
       if (!AOTAppendImports(aot, name, first))
         return false;
