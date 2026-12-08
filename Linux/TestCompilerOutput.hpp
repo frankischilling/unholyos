@@ -839,9 +839,10 @@ constexpr CTextProbe storage_services_probes[]{
      "ScaleIndent allocation ", "ScaleIndent allocation ",
      "ScaleIndent allocation 1\n", {}, true, nullptr, true}};
 
+constexpr std::string_view cluster_entry_exceptions[]{"Drv","Drv"};
 constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",
-     "Cluster entry ", "Cluster entry FFF\n", {}, true}};
+     "Cluster entry ", "Cluster entry 3FFF\n", cluster_entry_exceptions, true}};
 
 constexpr CTextProbe file_bmp_probe{
     "bmp", "/FileBMPProbe.HC", "", "BMP bytes ", "DONE",

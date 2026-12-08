@@ -4729,7 +4729,7 @@ The two cluster fixtures execute the same HolyC source in native GCC and
 Clang guests and in the pinned TempleOS reference. All three produce:
 
 ```text
-Cluster entry FFF
+Cluster entry 3FFF
 FAT32 cluster entry 7FF
 ```
 
