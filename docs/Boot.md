@@ -6865,6 +6865,10 @@ differed.
 `U8 *b="b",*a="a";`, then loads it and reads the exported string. The
 module covers the default alignment field, absolute patch order, and
 export hash order. GCC, Clang, and the pinned DVD produce the same bytes.
+The 4,096-global benchmark also matches the pinned module byte for byte
+after the ordering change. Its 125,904 bytes include the header and patch
+table. A paired run measured 255.0 ms before the ordering change and
+243.3 ms after, using the same median of five runs.
 
 ```sh
 make -j8 BUILD=build/gcc test-aot-module-order

@@ -485,7 +485,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "JobPost"};
   constexpr std::string_view doc_output_imports[]{
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
-  Check(native_imports == 143 + std::size(home_imports) + std::size(doc_output_imports) &&
+  Check(native_imports == 144 + std::size(home_imports) + std::size(doc_output_imports) &&
             data_imports == 55 &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
@@ -514,6 +514,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("SYS_RAM_REBOOT_END") &&
             import_names.contains("MEM_PHYSICAL_SPACE") &&
             import_names.contains("__unholyos_sysv.FixSetCpp") &&
+            import_names.contains("__unholyos_sysv.HashBucketFindCpp") &&
             import_names.contains("__unholyos_sysv.IsRawCpp") &&
             import_names.contains("__unholyos_sysv.RawDrCpp") &&
             import_names.contains("__unholyos_sysv.IsDbgModeCpp") &&
