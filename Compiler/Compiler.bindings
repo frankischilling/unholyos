@@ -222,6 +222,7 @@ import native QueVectU8NewCpp __unholyos_sysv.QueVectU8NewCpp
 import native QueVectU8PutCpp __unholyos_sysv.QueVectU8PutCpp
 import native HashSrcFileSetCpp __unholyos_sysv.HashSrcFileSetCpp
 import native HashTableDelCpp __unholyos_sysv.HashTableDelCpp
+import native HashBucketFindCpp __unholyos_sysv.HashBucketFindCpp
 import native I64MulF64Bits __unholyos_sysv.I64MulF64Bits
 import native IsRawCpp __unholyos_sysv.IsRawCpp
 import native RawDrCpp __unholyos_sysv.RawDrCpp

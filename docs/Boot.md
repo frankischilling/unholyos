@@ -6861,6 +6861,22 @@ produced identical module files. The TempleOS payload and decoded patch
 entries matched. Its module alignment field and absolute patch order
 differed.
 
+`test-aot-module-order` now checks the complete 96-byte module from
+`U8 *b="b",*a="a";`, then loads it and reads the exported string. The
+module covers the default alignment field, absolute patch order, and
+export hash order. GCC, Clang, and the pinned DVD produce the same bytes.
+The 4,096-global benchmark also matches the pinned module byte for byte
+after the ordering change. Its 125,904 bytes include the header and patch
+table. A paired run measured 255.0 ms before the ordering change and
+243.3 ms after, using the same median of five runs.
+
+```sh
+make -j8 BUILD=build/gcc test-aot-module-order
+make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-aot-module-order
+build/gcc/Linux/TestBoot --aot-module-order-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/aot-module-order-reference
+```
+
 ## Subsystem map
 
 | Area | Pinned TempleOS entry points | UnholyOS scope |

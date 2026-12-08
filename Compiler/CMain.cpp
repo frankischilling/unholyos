@@ -193,12 +193,15 @@ static uint8_t *PatchRecord(uint8_t *p, uint8_t type, uint32_t rip,
   return p + len;
 }
 
-static CBinFile *AOTBinMake(const CAOT &aot)
+static CBinFile *AOTBinMake(CAOT &aot, CHashTable &table)
 {
   size_t patches = 1;
+  bool has_exports = false;
   for (auto *b = aot.first; b; b = b->next) {
-    if (b->name)
+    if (b->name) {
       patches += 6 + StrLen(b->name);
+      has_exports = true;
+    }
     if (b->main)
       patches += 6;
   }
@@ -224,6 +227,13 @@ static CBinFile *AOTBinMake(const CAOT &aot)
       CAlloc(size, CurrentTask()->data_heap));
   if (!bfh)
     return nullptr;
+  const size_t buckets = table.mask + 1;
+  auto **exports = has_exports ? reinterpret_cast<CAOTBinBlk **>(
+      CAlloc(buckets * sizeof(CAOTBinBlk *), CurrentTask()->data_heap)) : nullptr;
+  if (has_exports && !exports) {
+    Free(bfh);
+    return nullptr;
+  }
   *bfh = {0x1EEB, aot.max_align_bits, 0, BIN_SIGNATURE_VAL, aot.org,
           patch_offset, size};
 
@@ -232,11 +242,14 @@ static CBinFile *AOTBinMake(const CAOT &aot)
   // KStart32 reads this record before the normal loader runs.
   if (abs_count) {
     patch = PatchRecord(patch, IET_ABS_ADDR, abs_count, nullptr);
+    patch += size_t(abs_count) * sizeof(uint32_t);
+    auto *dst = patch;
+    // CMain.HC writes the absolute sites from a list built newest first.
     for (auto *ie = aot.first_ie; ie; ie = ie->next)
-      if (ie->type == IET_ABS_ADDR) {
+      if (!ie->name && ie->type == IET_ABS_ADDR) {
         uint32_t offset = ie->rip;
-        MemCpy(patch, &offset, sizeof(offset));
-        patch += sizeof(offset);
+        dst -= sizeof(offset);
+        MemCpy(dst, &offset, sizeof(offset));
       }
   }
   for (auto *glbl = aot.heap_glbls; glbl; glbl = glbl->next) {
@@ -257,11 +270,22 @@ static CBinFile *AOTBinMake(const CAOT &aot)
   }
   for (auto *b = aot.first; b; b = b->next) {
     MemCpy(base + b->rip, b + 1, b->size);
-    if (b->name)
-      patch = PatchRecord(patch, IET_REL32_EXPORT, b->rip, b->name);
+    if (b->name) {
+      const auto bucket = HashBucketFindCpp(b->name, &table) - table.body;
+      b->export_next = exports[bucket];
+      exports[bucket] = b;
+    }
+  }
+  // AsmResolve.HC walks buckets in order, with the newest name first.
+  if (exports) {
+    for (size_t i = 0; i < buckets; ++i)
+      for (auto *b = exports[i]; b; b = b->export_next)
+        patch = PatchRecord(patch, IET_REL32_EXPORT, b->rip, b->name);
+    Free(exports);
+  }
+  for (auto *b = aot.first; b; b = b->next)
     if (b->main)
       patch = PatchRecord(patch, IET_MAIN, b->rip, nullptr);
-  }
   for (auto *ie = aot.first_ie; ie; ie = ie->next) {
     if (ie->name) {
       patch = PatchRecord(patch, ie->type, ie->rip, ie->name);
@@ -313,7 +337,7 @@ extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
   if (auto *cc=name ? CmpCtrlNew(source,CCF_AOT_COMPILE|CCF_DONT_FREE_BUF,name,table)
                     : nullptr) {
     if (CmpJoin(*cc, aot))
-      bfh = AOTBinMake(aot);
+      bfh = AOTBinMake(aot, *table);
     error = cc->error_cnt;
     CmpCtrlDelCpp(cc);
   }
