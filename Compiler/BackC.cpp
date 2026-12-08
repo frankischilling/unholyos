@@ -798,6 +798,11 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (op==IC_TO_I64)
     return EmitValue(out,code,node.left,depth+1,stack_slots,RT_I64,
                      node.to_i64_call?CValueUse::ToI64:CValueUse::Convert);
+  if ((op==IC_ADD_CONST || op==IC_SUB_CONST) && node.address.valid) {
+    const auto &addr=node.address;
+    out.Memory(CMemOp::Lea,RT_I64,code[addr.base].local_reg,16,0,addr.disp);
+    return !out.failed;
+  }
   if (op == IC_GET_RFLAGS) {
     out.Bytes(0x9C, 0x58); // PUSHFQ; POP RAX
     return true;

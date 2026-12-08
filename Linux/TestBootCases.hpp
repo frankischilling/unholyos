@@ -16,6 +16,7 @@
 #include "TestSunMoon.hpp"
 #include "TestPrimes.hpp"
 #include "TestMPRadix.hpp"
+#include "TestCompilerLectures.hpp"
 #include "TestFontEditor.hpp"
 #include "TestPickingDemos.hpp"
 #include "TestLightTable.hpp"
@@ -399,6 +400,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--clean-vga" || mode == "--clean-vga-reference" ||
       mode == "--math-audio-demo" || mode == "--math-audio-demo-reference" ||
       mode == "--sun-moon" || mode == "--sun-moon-reference" ||
+      mode == "--compiler-lectures" || mode == "--compiler-lectures-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" ||
@@ -529,6 +531,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Graphics/SunMoon.HC","SunMoon.HC","Demo/Graphics");
     if (mode == "--primes")
       VerifyHostModuleMedia(media,"Demo/MultiCore/Primes.HC","Primes.HC","Demo/MultiCore");
+    if (mode == "--compiler-lectures")
+      for (auto name:{"NegDisp.HC","Optimization.HC"})
+        VerifyHostModuleMedia(media,fs::path("Demo/Lectures")/name,name,"Demo/Lectures");
     if (mode == "--mp-radix")
       VerifyHostModuleMedia(media,"Demo/MultiCore/MPRadix.HC","MPRadix.HC","Demo/MultiCore");
     if (mode == "--scroll-bars")
@@ -616,6 +621,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--primes")) {
       VerifyPrimes(test,cpus);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--compiler-lectures")) {
+      VerifyCompilerLectures(test);
       vm.Quit();
       return 0;
     }

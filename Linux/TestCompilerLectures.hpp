@@ -1,0 +1,68 @@
+#pragma once
+
+static void VerifyCompilerLectures(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(110s);
+  test.cmd("WinMax;AutoComplete(0);");
+  if (test.reference) {
+    test.upload(fs::absolute("Demo/Lectures/Optimization.HC"),false,false);
+    test.cmd(R"(DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"Opt done %d\n",6*7;)");
+  } else
+    test.cmd(R"(ExeFile("::/Demo/Lectures/Optimization.HC");"Opt done %d\n",6*7;)");
+
+  const auto timing=test.visible(test.wait([](const auto &cells) {
+    return CCharacterGraphicsTest::visible(cells).find("Opt done 42")!=std::string::npos;
+  },"Optimization.HC did not return",1000));
+  std::ofstream(test.dir/"optimization.txt")<<timing;
+  const std::regex stage(
+      R"((Bad Code|Good Code #[1-3]) *\n.?Res:3200000040000000 Time: *([0-9]+\.[0-9]+))");
+  const std::array<const char *,4> names{"Bad Code","Good Code #1","Good Code #2","Good Code #3"};
+  size_t i=0;
+  for (auto m=std::sregex_iterator(timing.begin(),timing.end(),stage);
+       m!=std::sregex_iterator();++m,++i) {
+    Check(i<names.size() && (*m)[1]==names[i],"Unexpected optimization lecture result");
+    std::cout<<names[i]<<" took "<<(*m)[2]<<" s\n";
+  }
+  Check(i==names.size(),"The optimization lecture omitted a loop result");
+
+  test.vm.ResetDeadline(110s);
+  if (test.reference) {
+    test.upload(fs::absolute("Demo/Lectures/NegDisp.HC"),false,false);
+    test.cmd(R"(DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"Neg done %d\n",6*7;)");
+  } else
+    test.cmd(R"(DocClear(,1);ExeFile("::/Demo/Lectures/NegDisp.HC");"Neg done %d\n",6*7;)");
+
+  const auto first=test.visible(test.wait_text("PRESS A KEY"));
+  std::ofstream(test.dir/"positive-displacements.txt")<<first;
+  test.key("spc");
+  const auto second=test.visible(test.wait([](const auto &cells) {
+    const auto screen=CCharacterGraphicsTest::visible(cells);
+    const auto listing=screen.rfind("&OffsetDemo2");
+    const auto pause=screen.rfind("PRESS A KEY");
+    return listing!=std::string::npos && pause!=std::string::npos && listing<pause;
+  },"NegDisp.HC did not reach its second listing"));
+  std::ofstream(test.dir/"negative-displacements.txt")<<second;
+  test.key("spc");
+  test.wait_text("Neg done 42");
+  const std::regex positive8(R"(LEA +U64 R[A-Z0-9]+,U64 20\[R[A-Z0-9]+\])");
+  const std::regex disp8(R"(LEA +U64 R[A-Z0-9]+,U64 80\[R[A-Z0-9]+\])");
+  Check(std::regex_search(first,positive8) && std::regex_search(second,disp8),
+        "NegDisp.HC did not show the expected signed-byte LEA displacements");
+
+  // The first listing stops at 34 instructions. A longer call sequence can
+  // put its +128 member beyond that limit, so inspect the whole allocation.
+  test.cmd(R"("NDP %X %X %X\n",&OffsetDemo1,MSize(&OffsetDemo1),&OffsetDemo2;)");
+  const auto [entry,size,next]=test.addresses("NDP ",{1,1,1});
+  Check(entry!=next && size<=1024 && test.in_memory(entry,size),
+        "Invalid OffsetDemo1 code bounds");
+  const auto bytes=CaptureCompilerMemory(test.vm,test.dir/"offset-demo-1.bin",entry,size);
+  bool disp32=false;
+  for (size_t i=0;i+7<=bytes.size();i++)
+    if ((bytes[i]&0xF8)==0x48 && bytes[i+1]==0x8D && (bytes[i+2]&0xC0)==0x80) {
+      const auto disp=i+3+((bytes[i+2]&7)==4);
+      if (disp+4<=bytes.size() && ReadLE(bytes,disp,4)==128)
+        disp32=true;
+    }
+  Check(disp32,"OffsetDemo1 did not encode +128 as a 32-bit LEA displacement");
+  std::cout<<"NegDisp.HC showed both LEA displacement widths and returned\n";
+}

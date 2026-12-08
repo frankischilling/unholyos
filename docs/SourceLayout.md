@@ -4450,6 +4450,15 @@ through the guest's JIT and AOT compilers. The stock DVD runs the shared
 behavior probe. Full operand allocation, instruction scheduling and exact
 machine-code parity remain incomplete.
 
+The DVD includes Terry A. Davis's original `Demo/Lectures/NegDisp.HC`
+and `Demo/Lectures/Optimization.HC` (pinned blobs
+`a26b50427dc59ad66fea08e081c4629814a4e793` and
+`33f7fa58d1fdb39b6669ca745e27fb7321a7463f`). `OptPass4.cpp` and
+`BackC.cpp` emit `LEA` for a promoted pointer plus a signed displacement,
+following `Compiler/OptPass4.HC::OptIC4`. `make test-compiler-lectures`
+checks the `+128` and `-128` forms and the return values of all four
+assembly loops in the optimization lecture.
+
 ## Stack temporaries and branch layout
 
 `OptPass6.cpp` implements the single R9 temporary from the reference
