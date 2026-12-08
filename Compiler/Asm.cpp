@@ -584,6 +584,11 @@ private:
       }
     } else
       return false;
+    while (n.value != NO_IC && cc.token == '(') {
+      n.value = PrsCastValue(state, expression, n.value, depth);
+      if (n.value == NO_IC)
+        return false;
+    }
     for (;;) {
       const auto op = PrsBinaryOp(cc.token);
       if (!op.precedence || op.precedence >= prec || op.code == IC_POWER)

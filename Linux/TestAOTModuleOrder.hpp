@@ -473,20 +473,21 @@ static void VerifyAOTTypedAsmImport(CCharacterGraphicsTest &test)
   test.enter_setup("DocClear(,1);");
   test.enter_setup(R"(StrCpy(typedsrc,"import I64i AotWatch;\n");)");
   test.enter_setup(R"(CatPrint(typedsrc,"asm {TypedImm::\n");)");
-  test.enter_setup(R"(CatPrint(typedsrc,"MOV EAX,&AotWatch+3\nRET\n}\n");)");
+  test.enter_setup(R"(CatPrint(typedsrc,"MOV EAX,&AotWatch+3\nRET\n");)");
+  test.enter_setup(R"(CatPrint(typedsrc,"DU64 (&AotWatch)(U8 *)+5;\n}\n");)");
   test.enter_setup(R"(FileWrite("IMM.HC",typedsrc,StrLen(typedsrc));)");
   test.enter_setup(R"("Imm compile %d\n",Cmp("IMM.HC",,"IMM.BIN");)");
   test.wait_text("Imm compile 0");
-  const auto immediate=CaptureAOTModule(test,"IMM.BIN","IMM ",80,80);
-  constexpr uint8_t imm_code[]={0xB8,24,0,0,0,0xC3};
+  const auto immediate=CaptureAOTModule(test,"IMM.BIN","IMM ",96,96);
+  constexpr uint8_t imm_code[]={0xB8,24,0,0,0,0xC3, 5,0,0,0,0,0,0,0};
   constexpr uint8_t imm_patches[]={
     16,0,0,0,0,'T','y','p','e','d','I','m','m',0,
-    9,1,0,0,0,'A','o','t','W','a','t','c','h',0, 0
+    9,7,0,0,0,'A','o','t','W','a','t','c','h',0, 9,1,0,0,0,0, 0
   };
-  Check(ReadLE(immediate,16,8)==38 &&
+  Check(ReadLE(immediate,16,8)==46 &&
         std::equal(std::begin(imm_code),std::end(imm_code),immediate.begin()+32) &&
-        std::equal(std::begin(imm_patches),std::end(imm_patches),immediate.begin()+38),
-        "IMM.BIN differs from the pinned typed instruction or patch group");
+        std::equal(std::begin(imm_patches),std::end(imm_patches),immediate.begin()+46),
+        "IMM.BIN differs from the pinned instruction, cast data or patch group");
 
   test.enter_setup("DocClear(,1);");
   test.enter_setup(R"(StrCpy(typedsrc,"I64i AotWatch=37;\n");)");
