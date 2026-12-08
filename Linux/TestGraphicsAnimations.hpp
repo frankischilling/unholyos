@@ -433,17 +433,29 @@ static void VerifyLattice(CCharacterGraphicsTest &test)
   const auto [draw,updates,menu]=test.addresses("LAT ");
   const auto original=ReadPhysical<1>(vm,draw)[0];
   const auto original_menu=ReadPhysical<1>(vm,menu)[0];
-  test.cmd("I64 la_size,la_ok=-1;");
-  test.cmd("U0 (*la_old)(CTask *,CDC *)=Fs->draw_it;");
-  test.cmd("U0 LASize(){CDC *dc=DCAlias(gr.dc2,Fs);");
-  test.cmd("la_size=MSize(dc);DCDel(dc);}");
-  test.cmd("U0 LAProbe(CTask *t,CDC *dc){");
-  test.cmd("la_ok=MSize(dc)==la_size && MHeapCtrl(dc)==t->data_heap");
-  test.cmd(" && dc->alias==gr.dc2 && dc->win_task==t && dc->mem_task==t;");
-  test.cmd("t->draw_it=la_old;}");
-  test.enter_setup(R"("LATA %X %X %X\n",&la_ok,&la_size,Fs;)");
+  const char *alias_probe[]{
+      "I64 la_size,la_ok=-1;",
+      "U0 (*la_old)(CTask *,CDC *)=Fs->draw_it;",
+      "U0 LASize(){CDC *dc=DCAlias(gr.dc2,Fs);",
+      "la_size=MSize(dc);DCDel(dc);}",
+      "U0 LAProbe(CTask *t,CDC *dc){",
+      "la_ok=MSize(dc)==la_size && MHeapCtrl(dc)==t->data_heap",
+      " && dc->alias==gr.dc2 && dc->win_task==t && dc->mem_task==t;",
+      "t->draw_it=la_old;}",
+      R"("LATA %X %X %X\n",&la_ok,&la_size,Fs;)",
+      "LASize;Fs->draw_it=&LAProbe;"};
+  if (test.reference) {
+    const auto path=test.dir/"LatticeAliasProbe.HC";
+    std::ofstream source(path);
+    for (const auto *line:alias_probe)
+      source<<line<<'\n';
+    source.close();
+    Check(bool(source),"Could not save the window alias probe");
+    test.upload(path,true);
+  } else
+    for (const auto *line:alias_probe)
+      test.cmd(line);
   const auto alias=test.addresses("LATA ");
-  test.cmd("LASize;Fs->draw_it=&LAProbe;");
   test.wait([&](const auto &) {
     return ReadPhysical<1>(vm,alias[0])[0]!=UINT64_MAX &&
            ReadPhysical<1>(vm,draw)[0]==original;
