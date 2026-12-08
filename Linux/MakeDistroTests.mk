@@ -32,6 +32,7 @@ DISTRO_APP_TESTS += test-aot-module-order
 DISTRO_APP_TESTS += test-aot-import-calls
 DISTRO_APP_TESTS += test-aot-import-data
 DISTRO_APP_TESTS += test-aot-import-power
+DISTRO_APP_TESTS += test-aot-asm-import-expr
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)

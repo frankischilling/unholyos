@@ -157,27 +157,28 @@ bool AsmResolve(CCmpCtrl &cc,CAOT *aot,CCodeCtrl *coc,size_t origin,
     ref=symbol->name;
     return true;
   };
-  auto *plus=fix.num.plus;
-  const auto *import=plus && plus->var && (plus->var->flags & (GVF_IMPORT | GVF_ALIAS))
-      ? plus->var->sym.import_name
-      : plus && plus->imported ? plus->name : nullptr;
+  auto *symbol=fix.num.plus ? fix.num.plus : fix.num.minus;
+  const auto *import=symbol && symbol->var &&
+                     (symbol->var->flags & (GVF_IMPORT | GVF_ALIAS))
+      ? symbol->var->sym.import_name
+      : symbol && symbol->imported ? symbol->name : nullptr;
   const size_t rip=origin+fix.offset;
   if (aot && import) {
-    if (fix.num.minus || (fix.relative && value.num))
+    if (fix.num.plus && fix.num.minus)
       return false;
     const uint8_t type=IET_REL_I8+2*__builtin_ctz(fix.width)+!fix.relative;
     // AsmResolve.HC writes the constant part. LoadOneImport replaces the field.
     MemCpy(dest+fix.offset,&value.num,fix.width);
-    if (plus->imported && !plus->var)
-      return AOTAsmImportAdd(*plus,rip,type);
+    if (symbol->imported && !symbol->var)
+      return AOTAsmImportAdd(*symbol,rip,type);
     return AOTRelAdd(*aot,rip,nullptr,import,type);
   }
-  if (!add(plus,1,plus_ref) || !add(fix.num.minus,-1,minus_ref))
+  if (!add(fix.num.plus,1,plus_ref) || !add(fix.num.minus,-1,minus_ref))
     return false;
   if (plus_ref || minus_ref)
     return AOTAsmRefAdd(*aot,fix,rip,value,plus_ref,minus_ref);
   return AsmWriteValue(aot,value,rip,fix.width,fix.relative,dest+fix.offset,
-                       base,fix.line_num,plus ? plus->name : "");
+                       base,fix.line_num,symbol ? symbol->name : "");
 }
 
 bool AOTAsmBind(CAOT &aot,CAOTBinBlk &block)

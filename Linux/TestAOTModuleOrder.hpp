@@ -363,3 +363,57 @@ static void VerifyAOTImportPower(CCharacterGraphicsTest &test)
   test.wait_text("Local power 13");
   std::cout<<"Power call encodings, shared symbol patches and execution matched TempleOS\n";
 }
+
+static void VerifyAOTAsmImportExpr(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.enter_setup("CBlkDev *exbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("exbd->max_blk=511;BlkDevAdd(exbd,,0,1);Drv('B');");
+  test.enter_setup("U8 *exsrc=CAlloc(256);");
+  test.enter_setup(R"(CatPrint(exsrc,"asm {IMPORT Target;\n");)");
+  test.enter_setup(R"(CatPrint(exsrc,"Slot::\nDU64 12-Target;\n");)");
+  test.enter_setup(R"(CatPrint(exsrc,"CallPlus::\nCALL Target+5\nRET\n");)");
+  test.enter_setup(R"(CatPrint(exsrc,"JumpMinus::\nJMP Target-3\n}\n");)");
+  test.enter_setup(R"(FileWrite("EXPR.HC",exsrc,StrLen(exsrc));)");
+  test.enter_setup(R"("Expr compile %d\n",Cmp("EXPR.HC",,"EXPR.BIN");)");
+  test.wait_text("Expr compile 0");
+  test.enter_setup("I64 aotsize;U8 *aotbin;");
+  const auto bytes=CaptureAOTModule(test,"EXPR.BIN","EXPR ",112,112);
+  constexpr uint8_t code[]{
+    12,0,0,0,0,0,0,0, 0xE8,5,0,0,0,0xC3, 0xEB,0xFD
+  };
+  constexpr uint8_t patches[]{
+    16,14,0,0,0,'J','u','m','p','M','i','n','u','s',0,
+    16,0,0,0,0,'S','l','o','t',0,
+    16,8,0,0,0,'C','a','l','l','P','l','u','s',0,
+    11,0,0,0,0,'T','a','r','g','e','t',0,
+    8,9,0,0,0,0, 4,15,0,0,0,0, 0
+  };
+  Check(ReadLE(bytes,16,8)==48 &&
+        std::equal(std::begin(code),std::end(code),bytes.begin()+32) &&
+        std::equal(std::begin(patches),std::end(patches),bytes.begin()+48),
+        "EXPR.BIN differs from the pinned imported expressions");
+
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(exsrc,"I64i Target(){return 37;}\n");)");
+  test.enter_setup(R"(FileWrite("TARGET.HC",exsrc,StrLen(exsrc));)");
+  test.enter_setup(R"("Target compile %d\n",Cmp("TARGET.HC",,"TARGET.BIN");)");
+  test.wait_text("Target compile 0");
+  test.enter_setup(R"(Load("EXPR.BIN",LDF_SILENT);)");
+  test.enter_setup(R"(Load("TARGET.BIN",LDF_SILENT);)");
+  test.enter_setup("CHashTable *exht=Fs->hash_table;");
+  test.enter_setup("I64 exexp=HTT_EXPORT_SYS_SYM;");
+  test.enter_setup(R"(I64 excall=HashVal(HashFind("CallPlus",exht,exexp));)");
+  test.enter_setup(R"(I64 exjump=HashVal(HashFind("JumpMinus",exht,exexp));)");
+  test.enter_setup(R"(I64 exslot=HashVal(HashFind("Slot",exht,exexp));)");
+  test.enter_setup(R"(I64 extgt=HashVal(HashFind("Target",exht,exexp));)");
+  test.enter_setup(R"("Call result %d\n",Call(excall);)");
+  test.wait_text("Call result 37");
+  test.enter_setup(R"("Slot patched %d\n",*exslot(I64 *)==extgt;)");
+  test.wait_text("Slot patched 1");
+  test.enter_setup("U8 exdisp=extgt-exjump-2;");
+  test.enter_setup(R"("Jump patched %d\n",*(exjump+1)(U8 *)==exdisp;)");
+  test.wait_text("Jump patched 1");
+  std::cout<<"Imported assembler expressions and late binding matched TempleOS\n";
+}
