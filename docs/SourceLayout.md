@@ -3995,6 +3995,12 @@ the filesystem implementations. Native exports and HolyC declarations
 include the public cluster calls, directory publication and private
 filesystem allocation and free routines.
 
+`ClusNumNext`, `ClusBlkRead`, and `ClusBlkWrite` hold the drive lock
+across the whole chain walk, as in `Kernel/BlkDev/DskClus.HC`.
+They release ownership they acquired before raising a HolyC exception.
+The RedSea guest probe checks both a failed read that releases the lock
+and a failed read that preserves the caller's lock.
+
 The RedSea RAM implementation copies the supplied 64-byte disk record,
 sets the contiguous attribute, preserves or releases the prior extent
 according to `free_old_chain`, and updates the parent entry or boot root

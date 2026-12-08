@@ -4745,6 +4745,10 @@ directory publication, preserving and releasing replaced chains,
 directory growth and cleanup. The fixtures verify the false return from
 successful `DirNew` calls and check the resulting entries and data.
 
+The UnholyOS-only `ClusterLockProbe.HC` checks that a failed RedSea
+cluster read releases the lock it acquired and preserves a lock held
+by the caller. Both checks set bits in the `Cluster lock 3` result.
+
 | Fixture | Source bytes | SHA-256 |
 | --- | ---: | --- |
 | `ClusterEntryProbe.HC` | 3191 | `fd1f576517e47692ff203a77d4db96210413e0852994e8629ec67f0d961c27a6` |

@@ -1690,7 +1690,7 @@ int main(int argc, char **argv)
     else if (optical_image_probe)
       text_probes = optical_image_probes;
     bool reference = std::string_view(argv[1]).ends_with("-reference");
-    if (storage_lifecycle_probe && reference)
+    if ((storage_lifecycle_probe || cluster_entry_probe) && reference)
       text_probes=text_probes.first(1);
     if (file_backed_redsea_probe && reference)
       text_probes=text_probes.first(2);

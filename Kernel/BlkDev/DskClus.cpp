@@ -6,24 +6,45 @@ constexpr uint64_t FILE_EXCEPT = 0x656C6946;
 constexpr int64_t FAT32_EOC = 0x0FFFFFF8;
 }
 
+static bool FAT32ClusNumNext(const CDrv &dv,int64_t &c,int64_t cnt)
+{
+  while (cnt-->0 && 0<c && c<FAT32_EOC) {
+    uint32_t next;
+    if (!FAT32GetClusLink(dv,c,next))
+      return false;
+    c=next;
+  }
+  if (!(0<c && c<FAT32_EOC))
+    c=INVALID_CLUS;
+  return true;
+}
+
+static void ClusUnlock(CDrv *dv,bool unlock,bool okay)
+{
+  if (unlock)
+    DrvUnlockCpp(dv,false);
+  if (!okay)
+    RaiseHolyC(DRV_EXCEPT);
+}
+
 extern "C" int64_t ClusNumNextCpp(CDrv *dv,int64_t c,int64_t cnt)
 {
   DrvChkCpp(dv,true);
   if (cnt<=0) return c;
+  const bool unlock=DrvLockCpp(dv);
+  bool okay=true;
   switch (dv->fs_type) {
     case FSt_REDSEA:
-      return int64_t(uint64_t(c)+uint64_t(cnt));
+      c=int64_t(uint64_t(c)+uint64_t(cnt));
+      break;
     case FSt_FAT32:
-      while (cnt-->0 && 0<c && c<FAT32_EOC) {
-        uint32_t next;
-        if (!FAT32GetClusLink(*dv,c,next))
-          RaiseHolyC(DRV_EXCEPT);
-        c=next;
-      }
-      return 0<c && c<FAT32_EOC ? c : int64_t(INVALID_CLUS);
+      okay=FAT32ClusNumNext(*dv,c,cnt);
+      break;
     default:
-      RaiseHolyC(DRV_EXCEPT);
+      okay=false;
   }
+  ClusUnlock(dv,unlock,okay);
+  return c;
 }
 
 extern "C" int64_t Clus2BlkCpp(CDrv *dv,int64_t c)
@@ -43,25 +64,29 @@ extern "C" int64_t ClusBlkReadCpp(CDrv *dv,uint8_t *buf,int64_t c,int64_t blks)
 {
   DrvChkCpp(dv,true);
   if (blks<=0) return c;
+  const bool unlock=DrvLockCpp(dv);
+  bool okay=true;
   switch (dv->fs_type) {
     case FSt_REDSEA:
-      if (!BlkReadCpp(dv,buf,c,blks)) RaiseHolyC(DRV_EXCEPT);
-      return int64_t(uint64_t(c)+uint64_t(blks));
+      okay=BlkReadCpp(dv,buf,c,blks);
+      c=int64_t(uint64_t(c)+uint64_t(blks));
+      break;
     case FSt_FAT32:
-      if (dv->spc<=0) RaiseHolyC(DRV_EXCEPT);
-      while (blks && 0<c && c<FAT32_EOC) {
+      while (blks && dv->spc>0 && 0<c && c<FAT32_EOC) {
         int64_t i=blks<dv->spc ? blks : dv->spc;
-        if (!BlkReadCpp(dv,buf,Clus2BlkCpp(dv,c),i))
-          RaiseHolyC(DRV_EXCEPT);
+        const auto blk=int64_t(uint64_t(dv->data_area)+uint64_t(c)*dv->spc);
+        if (!BlkReadCpp(dv,buf,blk,i) || !FAT32ClusNumNext(*dv,c,1))
+          break;
         buf+=i*BLK_SIZE;
-        c=ClusNumNextCpp(dv,c,1);
         blks-=i;
       }
-      if (blks) RaiseHolyC(DRV_EXCEPT);
-      return c;
+      okay=!blks;
+      break;
     default:
-      RaiseHolyC(DRV_EXCEPT);
+      okay=false;
   }
+  ClusUnlock(dv,unlock,okay);
+  return c;
 }
 
 extern "C" int64_t ClusReadCpp(CDrv *dv,uint8_t *buf,int64_t c,int64_t cnt)
@@ -75,25 +100,29 @@ extern "C" int64_t ClusBlkWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,
 {
   DrvChkCpp(dv,true);
   if (blks<=0) return c;
+  const bool unlock=DrvLockCpp(dv);
+  bool okay=true;
   switch (dv->fs_type) {
     case FSt_REDSEA:
-      if (!BlkWriteCpp(dv,buf,c,blks)) RaiseHolyC(DRV_EXCEPT);
-      return 0;
+      okay=BlkWriteCpp(dv,buf,c,blks);
+      c=0;
+      break;
     case FSt_FAT32:
-      if (dv->spc<=0) RaiseHolyC(DRV_EXCEPT);
-      while (blks) {
-        if (!(0<c && c<FAT32_EOC)) RaiseHolyC(DRV_EXCEPT);
+      while (blks && dv->spc>0 && 0<c && c<FAT32_EOC) {
         int64_t i=blks<dv->spc ? blks : dv->spc;
-        if (!BlkWriteCpp(dv,buf,Clus2BlkCpp(dv,c),i))
-          RaiseHolyC(DRV_EXCEPT);
+        const auto blk=int64_t(uint64_t(dv->data_area)+uint64_t(c)*dv->spc);
+        if (!BlkWriteCpp(dv,buf,blk,i) || !FAT32ClusNumNext(*dv,c,1))
+          break;
         buf+=i*BLK_SIZE;
-        c=ClusNumNextCpp(dv,c,1);
         blks-=i;
       }
-      return c;
+      okay=!blks;
+      break;
     default:
-      RaiseHolyC(DRV_EXCEPT);
+      okay=false;
   }
+  ClusUnlock(dv,unlock,okay);
+  return c;
 }
 
 extern "C" int64_t ClusWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,

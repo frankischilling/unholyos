@@ -15,6 +15,7 @@ TouchProbe
 FileBMPProbe
 ScaleIndentAllocationProbe
 ClusterEntryProbe
+ClusterLockProbe
 DiskCacheProbe
 StorageLifecycleProbe
 StorageLifecycleNativeProbe
