@@ -1454,6 +1454,14 @@ while the C++ backend uses an 8-bit enumeration.
 The distribution includes Terry A. Davis's unmodified
 [`Demo/CompileDemo.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/CompileDemo.HC)
 and [`Demo/RadixSort.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/RadixSort.HC).
+It also includes his unmodified `Demo/SortFileDemo/F64FileGen.HC` and
+`F64FileSort.HC`. The text sorter uses `CmpCtrlNew`, `Lex` and
+`CCmpCtrl.cur_f64` to read decimal values. Both sorters call `QSortI64`
+with a HolyC comparator that interprets each 64-bit argument as `F64`.
+`make test-f64-file-demos` runs both demos from the DVD and checks the
+sorted text values and the exact ordering of the original binary values
+on a writable RAM drive. The host test's `--f64-file-demos-reference`
+mode runs the same check with the stock DVD.
 
 `Compiler/LexLib.cpp` exposes `LexPush`, `LexPopRestore`, and
 `LexPopNoRestore` from `Compiler/LexLib.HC`. A save point copies the

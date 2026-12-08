@@ -35,6 +35,9 @@ DISTRO_ARGS += $(foreach asset,$(COMPILER_LECTURES) $(ASSEMBLER_DEMOS),--file-at
 INFILE_DEMOS := $(addprefix Demo/InFile/,InDir.IN InEd.IN InPopUp.HC InPopUpWait.IN InProfile.IN InSetIP.HC)
 DISTRO_MEDIA += $(INFILE_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(INFILE_DEMOS),--file-at $(asset) $(asset))
+F64_FILE_DEMOS := $(addprefix Demo/SortFileDemo/,F64FileGen.HC F64FileSort.HC)
+DISTRO_MEDIA += $(F64_FILE_DEMOS)
+DISTRO_ARGS += $(foreach asset,$(F64_FILE_DEMOS),--file-at $(asset) $(asset))
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
 	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \

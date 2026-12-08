@@ -15,6 +15,7 @@ Demo/Dsk/SerializeTree.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Dsk/BlkDevRep.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Dsk/UnusedSpaceRep.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/DolDoc/DemoDoc.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/SortFileDemo/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/StandBy.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/AutoComplete/ACWords.DATA binary
 Adam/AutoComplete/ACDefs.DATA binary
