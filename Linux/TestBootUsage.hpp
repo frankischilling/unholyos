@@ -280,6 +280,7 @@ static void PrintBootUsage(const char *program)
             << " --asm-label-sums[-reference] qemu image.iso capture-dir\n"
             << " --asm-label-chains[-reference] qemu image.iso capture-dir\n"
             << " --asm-label-products[-reference] qemu image.iso capture-dir\n"
+            << " --asm-label-layout[-reference] qemu image.iso capture-dir\n"
             << " --pointer-right[-reference] qemu image.iso capture-dir\n"
             << " --comm[-reference] qemu image.iso capture-dir\n"
             << " --interrupt-demo[-reference] qemu image.iso capture-dir\n"

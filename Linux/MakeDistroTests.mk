@@ -38,6 +38,7 @@ DISTRO_APP_TESTS += test-aot-asm-label-distances
 DISTRO_APP_TESTS += test-asm-label-sums
 DISTRO_APP_TESTS += test-asm-label-chains
 DISTRO_APP_TESTS += test-asm-label-products
+DISTRO_APP_TESTS += test-asm-label-layout
 DISTRO_APP_TESTS += test-pointer-right
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
