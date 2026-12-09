@@ -80,6 +80,29 @@ static void VerifyCoreLanguageDemos(CCharacterGraphicsTest &test)
   Check(inner!=std::string::npos && outer!=std::string::npos &&
         caught.find("Caught in D2")==std::string::npos,
         ("Nested exception did not reach the outer catch\n"+caught).c_str());
+  run("RandDemo");
+  test.wait_text("PRESS A KEY");
+  test.key("spc");
+  test.wait_text("deterministic, non-timer random numbers");
+  test.wait_text("PRESS A KEY");
+  test.key("spc");
+  done();
+  const auto random=test.save_diagnostic("rand-demo.dd");
+  const std::regex number(R"(([0-4]): (-?[0-9]+))");
+  constexpr int expected_random[]{
+      124,23424,-12667,-30952,-30528,
+      32681,22646,32508,-16491,-6467,
+      124,23424,-12667,-30952,-30528
+  };
+  size_t sample=0;
+  for (auto value=std::sregex_iterator(random.begin(),random.end(),number);value!=end;++value) {
+    Check(std::stoi((*value)[1])==int(sample%5) &&
+          (sample>=std::size(expected_random) || std::stoi((*value)[2])==expected_random[sample]),
+          ("RandDemo sequence differs\n"+random).c_str());
+    ++sample;
+  }
+  Check(sample==25,("RandDemo did not print five sequences\n"+random).c_str());
+
   std::cout<<"Original demos ran date formatting, implicit switch cases, parentheses warnings, "
-              "localized input, and nested catches\n";
+              "localized input, nested catches, and seeded random sequences\n";
 }
