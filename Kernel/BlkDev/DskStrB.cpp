@@ -38,7 +38,7 @@ static bool Name2DirClus2(const CDrv &dv, const char *path, size_t count,
       MemCpy(name, path + start, len);
       name[len] = 0;
       CRedSeaDirEntry entry;
-      if (FsFileFind(dv, dir, name, true, entry)) {
+      if (FsFileFind(dv, dir, name, entry, FUF_JUST_DIRS)) {
         dir = entry.clus;
         continue;
       }

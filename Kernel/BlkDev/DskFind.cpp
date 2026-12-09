@@ -93,10 +93,7 @@ static bool FileFind2(const char *path, CDirEntry *res, uint64_t flags,
     CRedSeaDirEntry de;
     if (!Name2DirClus(*dirc->dv, task.cur_dir, StrLen(task.cur_dir), clus))
       break;
-    if ((!(flags & FUF_JUST_FILES) &&
-         FsFileFind(*dirc->dv, clus, dirc->mask, true, de)) ||
-        (!(flags & FUF_JUST_DIRS) &&
-         FsFileFind(*dirc->dv, clus, dirc->mask, false, de))) {
+    if (FsFileFind(*dirc->dv, clus, dirc->mask, de, flags)) {
       found = true;
       if (res) {
         auto *cwd = DirCurCpp(nullptr, nullptr);

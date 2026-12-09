@@ -151,8 +151,8 @@ void BootLateImportReport(const CDrv &dv, CTask &task)
 {
   CRedSeaDirEntry file;
   // The common raw-pass probe must start with this import unresolved.
-  if (RedSeaFileFind(dv, dv.root_clus, "LoadPass2Probe.HC", false, file) ||
-      !RedSeaFileFind(dv, dv.root_clus, "LateImportConsumer.BIN", false, file))
+  if (RedSeaFileFind(dv, dv.root_clus, "LoadPass2Probe.HC", file, FUF_JUST_FILES) ||
+      !RedSeaFileFind(dv, dv.root_clus, "LateImportConsumer.BIN", file, FUF_JUST_FILES))
     return;
   struct CImage
   {
@@ -337,7 +337,7 @@ void BootLateImportReport(const CDrv &dv, CTask &task)
 void BootHostModuleReport(const CDrv &dv, CTask &task)
 {
   CRedSeaDirEntry file;
-  if (!RedSeaFileFind(dv, dv.root_clus, "HostModuleProbe.BIN", false, file))
+  if (!RedSeaFileFind(dv, dv.root_clus, "HostModuleProbe.BIN", file, FUF_JUST_FILES))
     return;
   struct CSample
   {
@@ -432,7 +432,7 @@ void BootHostModuleReport(const CDrv &dv, CTask &task)
 void BootNativeImportReport(const CDrv &dv, CTask &task)
 {
   CRedSeaDirEntry file;
-  if (!RedSeaFileFind(dv, dv.root_clus, "NativeImportProbe.BIN", false, file))
+  if (!RedSeaFileFind(dv, dv.root_clus, "NativeImportProbe.BIN", file, FUF_JUST_FILES))
     return;
   const auto call_abi = BootFileProgramReport(dv, "/CallABIProbe.HC");
   if (call_abi.okay && call_abi.value == 0x7F)

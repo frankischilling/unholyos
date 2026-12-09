@@ -809,15 +809,17 @@ static bool FAT32Walk(const CDrv &dv,uint32_t clus,Visit visit,uint64_t &dir_siz
 }
 
 bool FAT32FileFind(const CDrv &dv,uint64_t dir,const char *name,
-                   bool directory,CRedSeaDirEntry &entry)
+                   CRedSeaDirEntry &entry,uint64_t flags)
 {
   entry={};
-  if (dv.fs_type!=FSt_FAT32 || !FileNameChk(name) || !FAT32ValidClus(dv,dir))
+  if (dv.fs_type!=FSt_FAT32 || !FileNameChk(name))
     return false;
+  CDiskLock lock(const_cast<CDrv &>(dv),CDiskLock::Mode::Ownership);
+  if (!FAT32ValidClus(dv,dir)) return false;
   bool found=false;
   uint64_t size;
   return FAT32Walk(dv,dir,[&](const CRedSeaDirEntry &de,const CFATDirPos &) {
-    if (bool(de.attr&RS_ATTR_DIR)==directory &&
+    if (FileFindAttr(de.attr,flags) &&
         !StrCmpCpp(reinterpret_cast<const uint8_t *>(name),
                    reinterpret_cast<const uint8_t *>(de.name))) {
       entry=de;

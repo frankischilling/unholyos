@@ -4316,6 +4316,11 @@ It releases its ownership before decompression and before the public
 `FileRead` diagnostic from `Kernel/BlkDev/DskFile.HC`. A directory entry
 with an unreadable extent still follows the filesystem's failure path.
 
+`DskFind.cpp` passes the file and directory flags into one filesystem scan.
+`RedSeaFileFind` and `FAT32FileFind` hold the drive lock for that scan, as
+their TempleOS counterparts do. If a disk has two entries with the same
+name, the scan returns the first one allowed by the flags.
+
 ## Cluster and directory-entry services
 
 `Kernel/BlkDev/DskClus.cpp` translates `ClusNumNext`, `Clus2Blk`,

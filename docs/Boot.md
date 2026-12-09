@@ -4946,6 +4946,13 @@ null result, zero size and attributes, and the missing-file message.
 A writer changes the RedSea directory entry and payload under one drive
 lock. A reader checks that the size and contents agree on every one of
 1,024 reads. All three systems report `Whole file read 7`.
+
+`FileFindOrderProbe.HC` places a RedSea file before a directory of the
+same name on disk. A lookup with no type filter returns the file.
+`FUF_JUST_DIRS` and `FUF_JUST_FILES` select their respective entries.
+A lookup with both flags returns false. All three systems report
+`File find order F`.
+
 These checks do not establish safe teardown with arbitrary open streams;
 file-backed device lifetime is tested separately below.
 

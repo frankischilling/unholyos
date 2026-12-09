@@ -4,13 +4,13 @@
 extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
                             const uintptr_t *frame);
 
-bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,bool directory,
-                CRedSeaDirEntry &entry)
+bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,
+                CRedSeaDirEntry &entry,uint64_t flags)
 {
   if (dv.fs_type==FSt_ISO9660)
-    return ISO1FileFind(dv,dir,name,directory,entry);
-  return dv.fs_type==FSt_FAT32?FAT32FileFind(dv,dir,name,directory,entry):
-                              RedSeaFileFind(dv,dir,name,directory,entry);
+    return ISO1FileFind(dv,dir,name,entry,flags);
+  return dv.fs_type==FSt_FAT32?FAT32FileFind(dv,dir,name,entry,flags):
+                              RedSeaFileFind(dv,dir,name,entry,flags);
 }
 
 bool RedSeaDirClus(const CDrv &dv,const char *path,size_t count,uint64_t &dir)
@@ -49,7 +49,7 @@ static bool FindInParents(const CDrv &dv, const char *path, const char *name,
     } while (parent > 1 && path[parent - 1] != '/');
     uint64_t dir;
     if (Name2DirClus(dv, path, parent, dir) &&
-        FsFileFind(dv, dir, name, false, entry)) {
+        FsFileFind(dv, dir, name, entry, FUF_JUST_FILES)) {
       prefix = parent;
       return true;
     }
@@ -67,7 +67,7 @@ bool FsFileLookup(const CDrv &dv, const char *path, bool alternate,
   if (!len || !Name2DirClus(dv, path, prefix, dir))
     return false;
   bool exact = len < CDIR_FILENAME_LEN;
-  if (exact && FsFileFind(dv, dir, name, false, entry))
+  if (exact && FsFileFind(dv, dir, name, entry, FUF_JUST_FILES))
     return true;
 
   char alt[CDIR_FILENAME_LEN]{};
@@ -80,7 +80,7 @@ bool FsFileLookup(const CDrv &dv, const char *path, bool alternate,
       alt[len] = '.';
       alt[len + 1] = 'Z';
     }
-    if (*alt && FsFileFind(dv, dir, alt, false, entry))
+    if (*alt && FsFileFind(dv, dir, alt, entry, FUF_JUST_FILES))
       return true;
   }
   return scan_parents &&

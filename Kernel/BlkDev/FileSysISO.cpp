@@ -203,8 +203,8 @@ static bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const cha
 
 } // namespace
 
-bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,bool directory,
-                  CRedSeaDirEntry &entry)
+bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,
+                  CRedSeaDirEntry &entry,uint64_t flags)
 {
   CDiskLock lock(const_cast<CDrv &>(dv));
   CISO1DirCursor cursor{dv};
@@ -212,7 +212,7 @@ bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,bool directory,
     return false;
   CRedSeaDirEntry de;
   while (ISO1DirNext(cursor,de))
-    if (directory==bool(de.attr&RS_ATTR_DIR) &&
+    if (FileFindAttr(de.attr,flags) &&
         !StrCmpCpp(reinterpret_cast<const uint8_t *>(de.name),
                    reinterpret_cast<const uint8_t *>(name))) {
       entry=de;
