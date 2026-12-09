@@ -48,6 +48,11 @@ int64_t HashEntrySize2(const CHash &entry)
   return res;
 }
 
+extern "C" int64_t HashEntrySize2Cpp(const CHash &entry)
+{
+  return HashEntrySize2(entry);
+}
+
 extern "C" int64_t HashTableSize2Cpp(const CHashTable *table)
 {
   if (!table)

@@ -1601,6 +1601,14 @@ available until the next call to `Lex`. Discard frees the save point
 and leaves the cursor in place. Finish a save point before its include frame
 ends, since the frame owns the source buffer. The native root frame can
 live on the stack, so the save point copies the 80-byte record directly.
+
+The compiler module exposes the diagnostic calls from
+`Compiler/CExcept.HC` and the line skip from `Compiler/Lex.HC`.
+`CompilerB.HH` declares `LexPutLine` as `U0`. The adapter still returns
+the next source position in RAX, as the implementation does when called
+from the original assembler. `LexWarn` applies the caller's format string
+and increments the active compiler's warning count. `HashEntrySize2`
+exposes the same per-entry accounting used by `HashTableSize2`.
 Restore compares the saved and active records in 64-bit words. It writes
 the changed words, preserving the same frame contents with fewer writes.
 `LexSavePointProbe.HC` checks these rules and the release of outstanding

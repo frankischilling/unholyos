@@ -10,6 +10,18 @@
 
 static constexpr auto type_mask = HTT_INTERNAL_TYPE | HTT_CLASS;
 
+bool CmpMemberFormat(CMemberLst &member, const char *format, CHeapCtrl *heap)
+{
+  auto *meta = reinterpret_cast<CMemberLstMeta *>(CAlloc(sizeof(CMemberLstMeta), heap));
+  if (!meta)
+    return false;
+  member.meta = meta;
+  meta->str = StrNew("format", heap);
+  meta->flags = MLMF_IS_STR;
+  meta->user_data = reinterpret_cast<uintptr_t>(StrNew(format, heap));
+  return meta->str && meta->user_data;
+}
+
 CHashClass *FindType(const char *name, CHashTable *table)
 {
   return reinterpret_cast<CHashClass *>(HashFind(name, table, type_mask));

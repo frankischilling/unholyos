@@ -7,18 +7,6 @@
 #include "RuntimeHeaders.hpp"
 #include <bit>
 
-bool CmpMemberFormat(CMemberLst &member, const char *format, CHeapCtrl *heap)
-{
-  auto *meta = reinterpret_cast<CMemberLstMeta *>(CAlloc(sizeof(CMemberLstMeta), heap));
-  if (!meta)
-    return false;
-  member.meta = meta;
-  meta->str = StrNew("format", heap);
-  meta->flags = MLMF_IS_STR;
-  meta->user_data = reinterpret_cast<uintptr_t>(StrNew(format, heap));
-  return meta->str && meta->user_data;
-}
-
 bool CmpRuntimeHeaders(CHashTable *table)
 {
   enum : uint8_t
@@ -521,6 +509,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"HashTableDel", U0, FF_RET1, {{"table", HashTablePtr}}},
       {"HashTableSize2", I64, FF_RET1, {{"table", HashTablePtr}}},
       {"HashEntrySize", I64, FF_RET1, {{"tmph", HashSrcSymPtr}}},
+      {"HashEntrySize2", I64, FF_RET1, {{"tmph", HashSrcSymPtr}}},
       {"HashTablePurge", I64, FF_RET1, {{"table", HashTablePtr}}},
       {"HashAdd", U0, FF_RET1, {{"entry", HashPtr}, {"table", HashTablePtr}}, "_HASH_ADD"},
       {"HashSingleTableFind", HashPtr, FF_RET1,
@@ -1839,6 +1828,11 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"cc", CmpCtrlPtr}, {"tmpf", LexFilePtr, true}, {"doc", DocPtr, true},
         {"abs_filename", U8Ptr, true}, {"doc_e", DocEntryPtr, true}, {"col", I64, true}}},
       {"LexExcept", U0, FF_RET1, {{"cc", CmpCtrlPtr}, {"str", U8Ptr, true}}},
+      {"LexPutLine", U0, FF_RET1, {{"cc", CmpCtrlPtr}, {"start", U8Ptr}}},
+      {"LexPutPos", U0, FF_RET1, {{"cc", CmpCtrlPtr}}},
+      {"LexPutToken", U0, FF_RET1, {{"cc", CmpCtrlPtr}}},
+      {"LexSkipEol", U0, FF_RET1, {{"cc", CmpCtrlPtr}}},
+      {"LexWarn", U0, FF_RET1, {{"cc", CmpCtrlPtr}, {"str", U8Ptr, true}}},
       {"IsLexExpression2Bin", I64, FF_RET1,
        {{"cc", CmpCtrlPtr}, {"machine_code", U8PtrPtr}}},
       {"LexExpression", I64, FF_RET1, {{"cc", CmpCtrlPtr}}},

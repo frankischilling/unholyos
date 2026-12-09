@@ -1,3 +1,50 @@
+I64 CmpControlLexAPI()
+{
+  I64 checks=0;
+  U8 *src="4829 trailing text\r\n6541 second line\n",*text;
+  CDoc *doc=DocNew,*saved=Fs->put_doc;
+  CCmpCtrl *cc=CmpCtrlNew(src,CCF_DONT_FREE_BUF,"LexerDiag.HC");
+  Bool raw=Raw(OFF);
+  Fs->put_doc=doc;
+  Lex(cc);
+  LexPutToken(cc);
+  LexPutLine(cc,src+5);
+  LexSkipEol(cc);
+  if (LexGetChar(cc)=='\n' && Lex(cc)==TK_I64 && cc->cur_i64==6541)
+    checks|=256;
+  LexPutPos(cc);
+  LexWarn(cc,"Lexer API literal %% at ");
+  LexWarn(cc);
+  Fs->put_doc=saved;
+  Raw(raw);
+  text=DocSave(doc);
+  if (StrMatch("INT:12DD",text) && StrMatch("trailing text",text) &&
+      StrMatch("INT:198D",text) && StrMatch("second line",text) &&
+      StrMatch("LexerDiag.HC,2",text) && StrMatch("Lexer API literal % at ",text) &&
+      cc->warning_cnt==2 && !cc->error_cnt)
+    checks|=512;
+  Free(text);
+  CmpCtrlDel(cc);
+  DocDel(doc);
+  return checks;
+}
+
+I64 CmpControlHashAPI()
+{
+  I64 size,checks=0;
+  CHashTable *table=HashTableNew(1);
+  CHashGeneric *entry=CAlloc(sizeof(CHashGeneric));
+  entry->type=HTT_WORD;
+  entry->str=StrNew("CmpControlTracked");
+  HashAdd(entry,table);
+  size=MSize2(entry)+MSize2(entry->str);
+  if (HashEntrySize2(entry(CHashSrcSym *))==size &&
+      HashTableSize2(table)==size+MSize2(table)+MSize2(table->body))
+    checks=1024;
+  HashTableDel(table);
+  return checks;
+}
+
 U0 CmpControlProbe()
 {
   I64 checks=0,result;
@@ -51,6 +98,7 @@ U0 CmpControlProbe()
   }
   QueRem(cc);
   CmpCtrlDel(cc);
+  checks|=CmpControlLexAPI|CmpControlHashAPI;
   "Compiler control %X DONE\n",checks;
 }
 CmpControlProbe;

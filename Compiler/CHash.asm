@@ -2,9 +2,10 @@
 
 BITS 64
 SECTION .text
-GLOBAL HashTableSize2HC
-EXTERN HashTableSize2Cpp
+GLOBAL HashEntrySize2HC,HashTableSize2HC
+EXTERN HashEntrySize2Cpp,HashTableSize2Cpp
 
+HOLYC_CPP HashEntrySize2HC,HashEntrySize2Cpp,1
 HOLYC_CPP HashTableSize2HC,HashTableSize2Cpp,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

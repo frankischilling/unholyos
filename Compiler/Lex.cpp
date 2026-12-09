@@ -608,6 +608,11 @@ static bool LexBit(const uint32_t *map, int64_t ch)
   return map[ch >> 5] & (uint32_t{1} << (ch & 31));
 }
 
+extern "C" void LexSkipEolCpp(CCmpCtrl &cc)
+{
+  while (LexBit(char_bmp_non_eol, LexGetChar(cc))) {}
+}
+
 static int64_t LexScriptChar(int64_t ch)
 {
   switch (ch) {
@@ -797,9 +802,7 @@ static int64_t LexToken(CCmpCtrl &cc, bool raw)
         continue;
       }
       if (next == '/') {
-        do
-          next = LexGetChar(cc);
-        while (LexBit(char_bmp_non_eol, next));
+        LexSkipEolCpp(cc);
         if (cc.flags & CCF_KEEP_NEW_LINES)
           return LexEnd(cc, '\n');
         continue;
@@ -889,9 +892,8 @@ static bool LexKeepDefine(CCmpCtrl &cc, CLexBuffer &text)
       if (ch == '/') {
         ch = LexGetChar(cc);
         if (ch == '/' && !quoted) {
-          do
-            ch = LexGetChar(cc);
-          while (LexBit(char_bmp_non_eol, ch));
+          LexSkipEolCpp(cc);
+          ch = cc.last_U16;
           break;
         }
         if (!text.Put('/'))

@@ -9,7 +9,7 @@ extern "C" void PrintWarnCpp(const char *fmt, int64_t argc, const uint64_t *argv
 extern "C" void AdamErrCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void FixSetCpp(const char *filename, int64_t line);
 
-static void LexPutToken(const CCmpCtrl &cc)
+extern "C" void LexPutTokenCpp(const CCmpCtrl &cc)
 {
   PutS("\"");
   const auto token = cc.token;
@@ -69,9 +69,14 @@ const char *LexPutLine(const CLexFile &file, const char *start)
   return p;
 }
 
+extern "C" const char *LexPutLineCpp(const CCmpCtrl &cc, const char *start)
+{
+  return cc.lex_include_stk ? LexPutLine(*cc.lex_include_stk, start) : nullptr;
+}
+
 void LexPutPos(const CCmpCtrl &cc)
 {
-  LexPutToken(cc);
+  LexPutTokenCpp(cc);
   if (const auto *file = cc.lex_include_stk) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(file->full_name),
                           uint64_t(file->line_num)};
@@ -88,12 +93,15 @@ void LexPutPos(const CCmpCtrl &cc)
   }
 }
 
+extern "C" void LexPutPosCpp(const CCmpCtrl &cc)
+{
+  LexPutPos(cc);
+}
+
 void LexWarn(CCmpCtrl &cc, const char *message)
 {
-  if (message) {
-    const uint64_t text = reinterpret_cast<uintptr_t>(message);
-    PrintWarnCpp("%s", 1, &text, nullptr);
-  }
+  if (message)
+    PrintWarnCpp(message, 0, nullptr, nullptr);
   if (const auto *fun = cc.htc.fun; fun && fun->cls.sym.src_link) {
     const auto &symbol = fun->cls.sym;
     const uint64_t name = reinterpret_cast<uintptr_t>(symbol.hash.str);
@@ -108,6 +116,11 @@ void LexWarn(CCmpCtrl &cc, const char *message)
   } else
     LexPutPos(cc);
   cc.warning_cnt++;
+}
+
+extern "C" void LexWarnCpp(CCmpCtrl &cc, const char *message)
+{
+  LexWarn(cc, message);
 }
 
 void ParenWarning(CCmpCtrl &cc)
