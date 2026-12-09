@@ -163,7 +163,8 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     fs::create_directories(dir);
     CMonitor vm(qemu,media,dir,"pc","512",false,disk);
     vm.Connect();
-    auto test=OriginalKernelTerminal(vm,dir,vm.Boot(dir/"serial.log"),false);
+    const auto log=vm.Boot(dir/"serial.log");
+    auto test=OriginalKernelTerminal(vm,dir,log,false);
     test.base=ReadPhysical<1>(vm,ReadBootSymbols(vm).exports.at("gr")+
                                   offsetof(CGrGlbls,text_base))[0];
     test.wait_text("T:/Home>");
@@ -224,10 +225,13 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
           ReadLE(bootable,info+4,2)==(stage.size+DVD_BLK_SIZE-1)/DVD_BLK_SIZE &&
           !ReadLE(bootable,info+6,2),"El Torito loader points at the wrong extent");
 
+    test.enter_setup(R"(U8 *od_read_src=FileRead("T:/ISO9660ReadProbe.HC");)");
     ChangeDVD(vm,dir/"ordinary.iso");
     test.enter_setup("DskChg('T');");
     test.cmd(R"("ODMOUNT %d %d\n",Let2Drv('T')->fs_type,Let2Drv('T')->root_clus;)");
     test.wait_text("ODMOUNT 3 "+std::to_string(ReadLE(ordinary,17*DVD_BLK_SIZE+158,4)));
+    test.enter_setup("ExePutS(od_read_src);Free(od_read_src);");
+    test.wait_text("ODREAD 1");
     vm.Quit();
 
     const auto boot_dir=dir/"el-torito";
@@ -236,7 +240,8 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     boot_vm.Connect();
     boot_vm.WaitSerial(boot_dir/"serial.log","UnholyOS: Could not load compiler module");
     boot_vm.Quit();
-    std::cout<<"HolyC authored ordinary and El Torito ISO images and booted the embedded kernel\n";
+    std::cout<<"HolyC authored ordinary and El Torito ISO images, read Joliet files, "
+                "and booted the embedded kernel\n";
     return 0;
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<"\nEvidence "<<dir<<'\n';

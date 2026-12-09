@@ -168,6 +168,14 @@ relocated DVD loader in low memory.
 See [ECMA-119](https://ecma-international.org/wp-content/uploads/ECMA-119_5th_edition_december_2024.pdf)
 and [guest DVD authoring](ISO9660.md) for the format and runtime checks.
 
+`Kernel/BlkDev/FileSysISO.cpp` reads single-extent Joliet files and
+walks directories one sector at a time. It follows
+`FileSysISO.HC::ISO1FromName` by exposing the single-byte identifier and
+discarding its version suffix. `DskCDDVD.cpp::ISOInit` stores the Joliet
+descriptor's sector in the existing `CDrv.file_system_info_sect` field.
+The field lets the file API distinguish Joliet from the raw optical path
+for other supplementary descriptors.
+
 The distribution also carries Terry A. Davis's unchanged `BootDVDIns.HC`,
 `BootDVD.HC`, and `DskISORedSea.HC` from the pinned reference at their
 original paths. `make test-dvd-installer-source` loads the installer and

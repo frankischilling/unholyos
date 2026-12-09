@@ -12,7 +12,7 @@ build and runtime evidence.
 | --- | ---: | ---: | ---: |
 | Root files | 10 | 9 | 1 |
 | `0000Boot` | 1 | 0 | 1 |
-| `Kernel` | 78 | 72 | 6 |
+| `Kernel` | 78 | 73 | 5 |
 | `Compiler` | 37 | 34 | 3 |
 | `Adam` outside DolDoc | 108 | 98 | 10 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
@@ -22,9 +22,9 @@ build and runtime evidence.
 | `Misc` | 18 | 15 | 3 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **519** | **167** |
+| **Total** | **686** | **520** | **166** |
 
-The missing paths include 140 HolyC source or declaration files and 27 other files. Each is listed below.
+The missing paths include 139 HolyC source or declaration files and 27 other files. Each is listed below.
 
 ## DolDoc
 
@@ -225,11 +225,10 @@ ReadMe.TXT
 </details>
 
 <details>
-<summary>Kernel (6)</summary>
+<summary>Kernel (5)</summary>
 
 ```text
 Kernel/BlkDev/DskCluster.HC
-Kernel/BlkDev/FileSysISO.HC
 Kernel/KEnd.HC
 Kernel/Kernel.MAP
 Kernel/Kernel.PRJ
@@ -455,10 +454,10 @@ Linux/make_tosz
 
 ## Remaining kernel work
 
-- `Kernel/BlkDev/FileSysISO.HC` is present in the reference tree, but is
-  not included by `MakeBlkDev.HC`; `KernelA.HH` marks `FSt_ISO9660`
-  unsupported. Preserve that active-build distinction rather than
-  enabling a general ISO9660 filesystem. Fixed-size contiguous read-only
+- `Kernel/BlkDev/MakeBlkDev.HC` omits the pinned reference's
+  `FileSysISO.HC`. UnholyOS uses its directory traversal and
+  single-byte name rules for read-only Joliet volumes. Other ordinary
+  descriptors still expose raw blocks. Fixed-size contiguous read-only
   and writable RedSea file-backed devices are implemented, including
   contiguous FAT32 files, nested images, optical backing pins, and
   the mounted-image guest ISO builder.

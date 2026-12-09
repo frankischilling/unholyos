@@ -811,8 +811,16 @@ int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,
                       uint64_t flags,bool del_dir,bool print_msg);
 inline bool ReadableFS(const CDrv &dv)
 {
-  return dv.fs_type==FSt_REDSEA || dv.fs_type==FSt_FAT32;
+  return dv.fs_type==FSt_REDSEA || dv.fs_type==FSt_FAT32 ||
+         (dv.fs_type==FSt_ISO9660 && dv.file_system_info_sect>=16 &&
+          dv.root_clus>0 && dv.size>0);
 }
+bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,bool directory,
+                  CRedSeaDirEntry &entry);
+bool ISO1FileRead(const CDrv &dv,const CRedSeaDirEntry &entry,uint64_t pos,
+                  uint8_t *buf,size_t bytes);
+bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const char *mask,
+                   uint64_t flags,CDirEntry *&res);
 inline bool WritableFS(const CDrv &dv)
 {
   return dv.bd && BlkDevImageCanWrite(dv.bd) && !BlkDevImageBacking(dv.bd) &&

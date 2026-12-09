@@ -20,11 +20,13 @@ static CDirEntry *FilesFindInDir(CDrv &dv, const char *dir, const char *mask,
     return nullptr;
   CDirEntry *res = nullptr;
   uint64_t dir_size;
-  bool okay = dv.fs_type == FSt_FAT32
-                  ? FAT32FilesFind(dv, clus, dir, mask, flags, nullptr, res,
-                                   dir_size)
-                  : RedSeaFilesFind(dv, clus, parent, dir, mask, flags, nullptr,
-                                    res);
+  bool okay;
+  if (dv.fs_type==FSt_ISO9660)
+    okay=ISO1FilesFind(dv,clus,dir,mask,flags,res);
+  else if (dv.fs_type==FSt_FAT32)
+    okay=FAT32FilesFind(dv,clus,dir,mask,flags,nullptr,res,dir_size);
+  else
+    okay=RedSeaFilesFind(dv,clus,parent,dir,mask,flags,nullptr,res);
   if (!okay || !DirFilesSort(res, false)) {
     DirTreeDelCpp(res);
     return nullptr;

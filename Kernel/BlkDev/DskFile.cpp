@@ -4,6 +4,8 @@
 bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,bool directory,
                 CRedSeaDirEntry &entry)
 {
+  if (dv.fs_type==FSt_ISO9660)
+    return ISO1FileFind(dv,dir,name,directory,entry);
   return dv.fs_type==FSt_FAT32?FAT32FileFind(dv,dir,name,directory,entry):
                               RedSeaFileFind(dv,dir,name,directory,entry);
 }
@@ -101,8 +103,13 @@ static uint8_t *FileReadFound(const CDrv &dv, const CRedSeaDirEntry &entry,
   auto *data = MAlloc(storage + 1, hc);
   if (!data)
     return nullptr;
-  bool okay=dv.fs_type==FSt_FAT32?FAT32FileRead(dv,entry,0,data,entry.size):
-                                 RedSeaFileRead(dv,entry,0,data,entry.size);
+  bool okay;
+  if (dv.fs_type==FSt_ISO9660)
+    okay=ISO1FileRead(dv,entry,0,data,entry.size);
+  else if (dv.fs_type==FSt_FAT32)
+    okay=FAT32FileRead(dv,entry,0,data,entry.size);
+  else
+    okay=RedSeaFileRead(dv,entry,0,data,entry.size);
   if (!okay) {
     Free(data);
     return nullptr;

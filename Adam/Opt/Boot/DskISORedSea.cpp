@@ -286,6 +286,8 @@ static bool RedSeaISOFilesFind(CDrv &dv,const char *src_dir,CDirEntry *&tree)
   // FilesFind returns NULL for both an empty directory and a failed scan.
   // Use its filesystem walkers here to distinguish those cases before
   // creating the destination image.
+  if (dv.fs_type==FSt_ISO9660)
+    return ISO1FilesFind(dv,clus,src_dir,"*",FUF_RECURSE,tree);
   return dv.fs_type==FSt_FAT32?
       FAT32FilesFind(dv,clus,src_dir,"*",FUF_RECURSE,nullptr,tree,size):
       RedSeaFilesFind(dv,clus,parent,src_dir,"*",FUF_RECURSE,nullptr,tree);

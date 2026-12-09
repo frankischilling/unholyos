@@ -39,6 +39,7 @@ bool ISOInit(CDrv &dv)
   dv.fs_type=FSt_ISO9660;
   dv.spc=spc;
   dv.data_area=dv.root_clus=dv.drv_offset=bd.drv_offset=dv.size=0;
+  dv.file_system_info_sect=0;
   CISOVolumeDescriptor descriptor;
   const auto &iso=descriptor.header;
   for (uint64_t lba = 16; lba < disc_sectors; lba++) {
@@ -66,6 +67,10 @@ bool ISOInit(CDrv &dv)
           dv.size=total;
           dv.fat1=dv.fat2=0;
           DrvFATCacheDrop(dv);
+          const auto *escape=reinterpret_cast<const uint8_t *>(&descriptor)+88;
+          if (escape[0]=='%' && escape[1]=='/' &&
+              (escape[2]=='@' || escape[2]=='C' || escape[2]=='E'))
+            dv.file_system_info_sect=lba;
           return true;
         }
         if (drv_offset>=total)
