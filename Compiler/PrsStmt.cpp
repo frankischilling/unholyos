@@ -200,6 +200,8 @@ public:
 
   bool Statement(unsigned depth, uint32_t brk, bool semicolon = true)
   {
+    while (cc.token==',')
+      Lex(state);
     if (depth >= 127 || cc.token <= TK_EOF || coc.failed)
       return false;
     if (cc.token == ';')
@@ -790,13 +792,17 @@ private:
   bool ExpressionStatement(int64_t end)
   {
     do {
+      while (cc.token==',')
+        Lex(state);
+      if (cc.token==';' || cc.token==TK_EOF)
+        break;
       auto value = cc.token == TK_STR || cc.token == TK_CHAR_CONST
                        ? PrsPrint(state, coc)
                        : PrsExpression(state, coc);
       if (value == NO_IC)
         return false;
       coc.Append(IC_END_EXP, value);
-    } while (cc.token == ',' && Consume(','));
+    } while (cc.token==',');
     return !end || Consume(end, end == ';' ? "Missing ';' at" : "Missing ')' at ");
   }
 

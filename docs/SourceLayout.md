@@ -1617,7 +1617,9 @@ that emits no callable code. `CMPF_PRS_SEMICOLON` checks and consumes the
 terminator. `CMPF_ONE_ASM_INS` stops at the first token outside the assembly
 sequence. Comma-separated expressions execute in source order and
 return the last expression's value, as in `Compiler/PrsStmt.HC` and
-`Compiler/CMain.HC`.
+`Compiler/CMain.HC`. Function bodies and `for` initializers accept a
+comma before the semicolon. Leading and consecutive commas are also
+accepted in function bodies, `for` initializers, and `for` increments.
 Restore compares the saved and active records in 64-bit words. It writes
 the changed words, preserving the same frame contents with fewer writes.
 `LexSavePointProbe.HC` checks these rules and the release of outstanding
