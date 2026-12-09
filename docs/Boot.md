@@ -6711,6 +6711,24 @@ took 373.9 ms. All three runs used QEMU 8.2.2, `pc`, `qemu64`, one vCPU,
 redirected VGA flush and delta checks and matched every pixel at zoom
 levels 2 through 8.
 
+The sparse VGA benchmark changes one screen word in each plane before
+every transfer. It pauses the window manager while the guest times five
+samples of 2,000 transfers. The clean benchmark measures scans with no
+pixel changes.
+
+```sh
+build/Linux/TestBoot --dirty-vga qemu-system-x86_64 build/unholyos.iso build/dirty-vga
+build/Linux/TestBoot --dirty-vga-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/dirty-vga-reference
+```
+
+Skipping eight unchanged plane masks at a time in
+`Adam/Gr/GrScrn.cpp::GrUpdateVGAPlanes` reduced the sparse median from
+119.8 ms on `03be101` to 115.2 ms. The pinned TempleOS DVD took 496.6 ms.
+All three used QEMU 8.2.2, `pc`, `qemu64`, one vCPU, 512 MiB, and the
+same WSL CPU affinity. The zoom tests matched all pixels from 2× through
+8× and recorded about 30 window updates per second at 8× on both guests.
+
 ## Screen overlay timing
 
 `DCBlotColor8` in `Adam/Gr/GrScrn.HC` composites the graphics overlay

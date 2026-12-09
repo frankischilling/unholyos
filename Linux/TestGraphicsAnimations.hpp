@@ -114,6 +114,23 @@ static void MeasureCleanVGA(CCharacterGraphicsTest &test)
   std::cout<<"2000 clean VGA transfers took "<<times[2]<<" us (median of 5)\n";
 }
 
+static void MeasureDirtyVGA(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.upload(fs::absolute("Linux/Fixtures/VGADirtyBench.HC"),true);
+  const auto terminal=test.visible(test.wait_text("Dirty VGA done"));
+  const std::regex sample(R"(Dirty VGA ([0-9]+) us)");
+  std::sregex_iterator next(terminal.begin(),terminal.end(),sample),end;
+  std::array<int64_t,5> times{};
+  for (auto &time:times) {
+    Check(next!=end,"Missing dirty VGA timing sample");
+    time=std::stoll((*next)[1]);
+    ++next;
+  }
+  std::ranges::sort(times);
+  std::cout<<"2000 sparse VGA transfers took "<<times[2]<<" us (median of 5)\n";
+}
+
 static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
