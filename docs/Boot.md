@@ -4,8 +4,20 @@ Build on Linux with GNU Make, a C++20 compiler with an x86-64 ELF target, GNU bi
 
 ```sh
 make -j4 --output-sync=target all
-qemu-system-x86_64 -machine pc -cpu qemu64 -m 512 -boot d -cdrom build/unholyos.iso -serial stdio
+make run
 ```
+
+For a native Windows QEMU launch, run this from the repository after building
+the ISO in WSL.
+
+```powershell
+qemu-system-x86_64.exe -machine pc,pcspk-audiodev=spk -audiodev sdl,id=spk -cpu qemu64 -m 512 -boot d -cdrom build/unholyos.iso -serial stdio
+```
+
+Both commands send the emulated PC speaker to SDL. Adjust QEMU's app volume
+in the Windows Volume Mixer if the tone is too loud. To run without audio,
+use `make run QEMU_AUDIODEV=none,id=spk`. To capture audio for troubleshooting,
+use `make run QEMU_AUDIODEV=wav,id=spk,path=speaker.wav`.
 
 The distribution DVD boots a kernel without the guest test probes.
 `make test-distro-boot` starts the distribution DVD and hard-drive image
