@@ -32,6 +32,11 @@ static void VerifyCoreLanguageDemos(CCharacterGraphicsTest &test)
     at=pos+std::char_traits<char>::length(label);
   }
 
+  run("SubSwitch");
+  const auto sub_switch=done();
+  Check(sub_switch.find("Zero [One] Two [Three] Four [Five]")!=std::string::npos,
+        ("SubSwitch output differs\n"+sub_switch).c_str());
+
   run("ParenWarn");
   done();
   const auto warnings=test.save_diagnostic("paren-warn.dd");
