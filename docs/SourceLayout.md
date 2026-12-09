@@ -4316,6 +4316,11 @@ It releases its ownership before decompression and before the public
 `FileRead` diagnostic from `Kernel/BlkDev/DskFile.HC`. A directory entry
 with an unreadable extent still follows the filesystem's failure path.
 
+`FileFind` and `FileRead` report invalid RedSea and FAT32 names for the
+exact and alternate candidates they try. Parent searches keep the
+reference's candidate order. `FileRead` prints the recorded diagnostics
+after releasing the drive lock, before its final missing-file message.
+
 `DskFind.cpp` passes the file and directory flags into one filesystem scan.
 `RedSeaFileFind` and `FAT32FileFind` hold the drive lock for that scan, as
 their TempleOS counterparts do. If a disk has two entries with the same

@@ -92,14 +92,16 @@ static bool FileFind2(const char *path, CDirEntry *res, uint64_t flags,
     return false;
   auto &task = *CurrentTask();
   bool found = false;
-  while (*dirc->mask && task.cur_dir) {
+  while (task.cur_dir) {
     if (parents && (!task.cur_dir[1] || !CdCpp("..", false)))
       break;
     uint64_t clus;
     CRedSeaDirEntry de;
     if (!Name2DirClus(*dirc->dv, task.cur_dir, StrLen(task.cur_dir), clus))
       break;
-    if (FsFileFind(*dirc->dv, clus, dirc->mask, de, flags)) {
+    if (dirc->dv->fs_type!=FSt_ISO9660 && !FileNameChk(dirc->mask))
+      FileNameError(dirc->mask);
+    else if (FsFileFind(*dirc->dv, clus, dirc->mask, de, flags)) {
       found = true;
       if (res) {
         auto *cwd = DirCurCpp(nullptr, nullptr);

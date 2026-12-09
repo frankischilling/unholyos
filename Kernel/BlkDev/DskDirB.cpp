@@ -1,8 +1,6 @@
 #include "../KernelB.hpp"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
-                             const uintptr_t *frame);
 
 extern "C" void HomeSetCpp(const char *dirname)
 {
@@ -87,7 +85,7 @@ extern "C" uint64_t CdCpp(const char *name, uint8_t make_dirs)
       if (!exists && dv && make_dirs) {
         uint64_t arg = reinterpret_cast<uintptr_t>(part);
         if (!FileNameChk(part))
-          PrintErrCpp("Invalid FileName: \"%s\".\n", 1, &arg, nullptr);
+          FileNameError(part);
         else {
           PrintCpp("Make Directory:%s\n", 1, &arg);
           if (WritableFS(*dv))
@@ -202,10 +200,9 @@ extern "C" uint64_t DirMkCpp(const char *filename, int64_t entry_cnt)
   bool res = false;
   if (auto *dirc = DirContextNewCpp(filename, false, false, false)) {
     if (*dirc->mask) {
-      if (!FileNameChk(dirc->mask)) {
-        uint64_t arg = reinterpret_cast<uintptr_t>(dirc->mask);
-        PrintErrCpp("Invalid FileName: \"%s\".\n", 1, &arg, nullptr);
-      } else {
+      if (!FileNameChk(dirc->mask))
+        FileNameError(dirc->mask);
+      else {
         uint64_t arg = reinterpret_cast<uintptr_t>(filename);
         PrintCpp("Make Directory:%s\n", 1, &arg);
         auto *name = PathTrim(dirc->mask, CurrentTask()->data_heap);

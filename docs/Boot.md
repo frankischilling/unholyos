@@ -4958,6 +4958,11 @@ same name on disk. A lookup with no type filter returns the file.
 A lookup with both flags returns false. All three systems report
 `File find order F`.
 
+`FileNameDiagnosticProbe.HC` checks the order of invalid-name messages
+for direct and parent lookups, a successful alternate after a rejected
+name, and suppression under `Silent`. The reference and both native
+builds report `File name diagnostic 1F`.
+
 These checks do not establish safe teardown with arbitrary open streams;
 file-backed device lifetime is tested separately below.
 

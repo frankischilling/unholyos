@@ -39,8 +39,16 @@ static size_t PathFileOffset(const char *path)
   return prefix;
 }
 
+struct CFileLookupErrors
+{
+  const char *alt_name;
+  bool name_in_dir=false,alt_in_dir=false;
+  size_t name_in_parents=0,alt_in_parents=0;
+};
+
 static bool FindInParents(const CDrv &dv, const char *path, const char *name,
-                          size_t &prefix, CRedSeaDirEntry &entry)
+                           size_t &prefix, CRedSeaDirEntry &entry,
+                           size_t *invalid)
 {
   size_t parent = prefix;
   while (parent > 1) {
@@ -48,30 +56,36 @@ static bool FindInParents(const CDrv &dv, const char *path, const char *name,
       parent--;
     } while (parent > 1 && path[parent - 1] != '/');
     uint64_t dir;
-    if (Name2DirClus(dv, path, parent, dir) &&
-        FsFileFind(dv, dir, name, entry, FUF_JUST_FILES)) {
-      prefix = parent;
-      return true;
+    if (Name2DirClus(dv, path, parent, dir)) {
+      if (invalid)
+        ++*invalid;
+      else if (FsFileFind(dv, dir, name, entry, FUF_JUST_FILES)) {
+        prefix = parent;
+        return true;
+      }
     }
   }
   return false;
 }
 
-bool FsFileLookup(const CDrv &dv, const char *path, bool alternate,
-                      bool scan_parents, CRedSeaDirEntry &entry, size_t &prefix)
+static bool FileLookup(const CDrv &dv,const char *path,bool alternate,
+                        bool scan_parents,CRedSeaDirEntry &entry,size_t &prefix,
+                        CFileLookupErrors *errors)
 {
   prefix = PathFileOffset(path);
   auto *name = path + prefix;
   size_t len = StrLen(name);
   uint64_t dir;
-  if (!len || !Name2DirClus(dv, path, prefix, dir))
+  if ((!len && !errors) || !Name2DirClus(dv, path, prefix, dir))
     return false;
-  bool exact = len < CDIR_FILENAME_LEN;
+  bool exact = len < CDIR_FILENAME_LEN && (!errors || FileNameChk(name));
   if (exact && FsFileFind(dv, dir, name, entry, FUF_JUST_FILES))
     return true;
+  if (errors) errors->name_in_dir=!exact;
 
   char alt[CDIR_FILENAME_LEN]{};
-  if (alternate) {
+  auto *alt_name=errors?errors->alt_name:nullptr;
+  if (alternate && !alt_name) {
     if (IsDotExt(path, 'Z')) {
       if (len - 2 < sizeof(alt))
         MemCpy(alt, name, len - 2);
@@ -80,12 +94,25 @@ bool FsFileLookup(const CDrv &dv, const char *path, bool alternate,
       alt[len] = '.';
       alt[len + 1] = 'Z';
     }
-    if (*alt && FsFileFind(dv, dir, alt, entry, FUF_JUST_FILES))
-      return true;
+    if (*alt) alt_name=alt;
   }
-  return scan_parents &&
-         ((exact && FindInParents(dv, path, name, prefix, entry)) ||
-          (*alt && FindInParents(dv, path, alt, prefix, entry)));
+  bool other=alt_name && (!errors || FileNameChk(alt_name));
+  if (other && FsFileFind(dv,dir,alt_name,entry,FUF_JUST_FILES))
+    return true;
+  if (errors) errors->alt_in_dir=errors->alt_name && !other;
+  if (!scan_parents) return false;
+  if ((exact || errors) && FindInParents(dv,path,name,prefix,entry,
+                                          exact?nullptr:&errors->name_in_parents))
+    return true;
+  return (other || (errors && errors->alt_name)) &&
+      FindInParents(dv,path,alt_name,prefix,entry,
+                     other?nullptr:&errors->alt_in_parents);
+}
+
+bool FsFileLookup(const CDrv &dv,const char *path,bool alternate,
+                   bool scan_parents,CRedSeaDirEntry &entry,size_t &prefix)
+{
+  return FileLookup(dv,path,alternate,scan_parents,entry,prefix,nullptr);
 }
 
 bool RedSeaFileLookup(const CDrv &dv,const char *path,bool alternate,
@@ -123,12 +150,21 @@ static uint8_t *FileReadFound(const CDrv &dv, const CRedSeaDirEntry &entry,
 
 static uint8_t *FileReadDisk(const CDrv &dv,const char *path,
                             CRedSeaDirEntry &entry,CHeapCtrl *hc,
-                            bool scan_parents,bool block_storage,bool &found)
+                            bool scan_parents,bool block_storage,bool &found,
+                            CFileLookupErrors *errors=nullptr)
 {
   CDiskLock lock(const_cast<CDrv &>(dv),CDiskLock::Mode::Ownership);
   size_t prefix;
-  found=FsFileLookup(dv,path,true,scan_parents,entry,prefix);
+  found=FileLookup(dv,path,true,scan_parents,entry,prefix,errors);
   return found?FileReadFound(dv,entry,hc,block_storage):nullptr;
+}
+
+static void FileReadNameErrors(const char *name,const CFileLookupErrors &errors)
+{
+  if (errors.name_in_dir) FileNameError(name);
+  if (errors.alt_in_dir) FileNameError(errors.alt_name);
+  for (size_t i=0;i<errors.name_in_parents;i++) FileNameError(name);
+  for (size_t i=0;i<errors.alt_in_parents;i++) FileNameError(errors.alt_name);
 }
 
 static uint8_t *FileExpand(uint8_t *data, size_t &size, uint64_t attr,
@@ -233,12 +269,19 @@ extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
     } else if (*path && path[1] == ':') {
       const auto *dv = PathDrive(task, path[0]);
       CRedSeaDirEntry entry;
-      bool found;
-      if (dv && (data = FileReadDisk(*dv,path+2,entry,hc,true,true,found))) {
+      bool found=false;
+      const auto offset=PathFileOffset(path);
+      const auto *leaf=path+offset;
+      CFileLookupErrors errors{alt?alt+offset:nullptr};
+      if (dv) {
+        data=FileReadDisk(*dv,path+2,entry,hc,true,true,found,
+                           dv->fs_type==FSt_ISO9660?nullptr:&errors);
+        FileReadNameErrors(leaf,errors);
+      }
+      if (data) {
         size = entry.size;
         attr = FileAttrCpp(entry.name, entry.attr);
         if (alt && (attr & RS_ATTR_RESIDENT)) {
-          const char *leaf = path + PathFileOffset(path);
           size_t len = StrLen(leaf);
           bool exact = len == StrLen(entry.name);
           for (size_t i = 0; exact && i < len; i++)
