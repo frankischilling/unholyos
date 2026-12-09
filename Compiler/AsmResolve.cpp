@@ -243,8 +243,8 @@ static bool AsmWriteValue(CAOT *aot,CAsmValue value,size_t rip,unsigned width,
   if (!aot)
     value.num+=value.bases*base;
   else if (value.bases) {
-    // TOSB records the offset for both word and dword assembly fields.
-    if (relative || width<2 ||
+    // TOSB records only the offset, even for a byte-sized assembler field.
+    if (relative ||
         !AOTRelAdd(*aot,rip,nullptr,nullptr,IET_ABS_ADDR))
       return false;
   }
@@ -305,7 +305,7 @@ bool AsmResolve(CCmpState &state,CAOT *aot,CCodeCtrl *coc,size_t origin,
       if (value.bases && !fix.relative) {
         // Reserve the patch at its original position even if a later block
         // supplies a label needed to finish evaluating the expression.
-        if (fix.width<2 || !AOTRelAdd(*aot,rip,nullptr,nullptr,IET_ABS_ADDR))
+        if (!AOTRelAdd(*aot,rip,nullptr,nullptr,IET_ABS_ADDR))
           return false;
         value.bases=0;
       }

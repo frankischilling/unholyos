@@ -919,5 +919,23 @@ static void VerifyAsmLabelProducts(CCharacterGraphicsTest &test)
         std::equal(std::begin(sign_patches),std::end(sign_patches),
                    signs.begin()+64),
         "SIGN.BIN differs from the pinned negative label values or patches");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(prod,"asm {DU8 0x11,0x22;\nByteLabel:\n");)");
+  test.enter_setup(R"(CatPrint(prod,"DU8 0x33,0x44;\nDU8 ByteLabel;\n");)");
+  test.enter_setup(R"(CatPrint(prod,"DU8 0x55,0x66,0x77;}\n");)");
+  test.enter_setup(R"(FileWrite("BYTE.HC",prod,StrLen(prod));)");
+  test.enter_setup(R"("Byte compile %d\n",Cmp("BYTE.HC",,"BYTE.BIN");)");
+  test.wait_text("Byte compile 0");
+  const auto byte=CaptureAOTModule(test,"BYTE.BIN","BYTE ",64,64);
+  constexpr uint8_t byte_patch[]={20,1,0,0,0,0,4,0,0,0,0};
+  Check(ReadLE(byte,16,8)==40 && ReadLE(byte,32,8)==0x7766550244332211 &&
+        std::equal(std::begin(byte_patch),std::end(byte_patch),byte.begin()+40),
+        "BYTE.BIN differs from the pinned byte value or absolute patch");
+  test.enter_setup(R"(U8 *bdata=Load("BYTE.BIN",LDF_SILENT)(U8 *)+sizeof(CBinFile);)");
+  test.enter_setup("U32i bsum=0x77665502+bdata(U32i);");
+  test.enter_setup(R"("Byte relocation %d\n",*(bdata+4)(U32i *)==bsum;)");
+  test.wait_text("Byte relocation 1");
   std::cout<<"Assembly label products matched TempleOS in JIT and AOT\n";
 }

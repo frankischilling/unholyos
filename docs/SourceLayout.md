@@ -4781,6 +4781,9 @@ offsets, then apply one base fixup if the count of absolute labels is odd.
 sites as it joins them to the enclosing module. `make test-asm-label-products`
 checks those orders and the values before and after loading.
 An expression with one subtracted or negated label also adds the base once.
+`DU8` can emit the same absolute record as a wider directive.
+`Kernel/KLoad.HC::LoadPass1` applies the record as a 32-bit addition starting
+at that byte, so the following three bytes participate in the addition.
 
 Top-level JIT assembly publishes double-colon labels, following
 `Compiler/CMain.HC::CmpFixUpJITAsm`. Two assembly blocks in one file can
