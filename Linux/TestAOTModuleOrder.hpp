@@ -885,5 +885,28 @@ static void VerifyAsmLabelProducts(CCharacterGraphicsTest &test)
         std::equal(std::begin(inline_patches),std::end(inline_patches),
                    inlined.begin()+112),
         "INMUL.BIN differs from the pinned inline values or patch order");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(prod,"asm {Sg0:\nDU64 17;\nSg1:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(prod,"JitMinus::\nDU64 -Sg1;\nDU64 7-Sg1;}\n");)");
+  test.enter_setup(R"(FileWrite("SIGN.HC",prod,StrLen(prod));ExeFile("SIGN.HC");)");
+  test.enter_setup("U8 *jm=JitMinus(U8 *);");
+  test.enter_setup(R"("JIT minus %d\n",*(jm)(I64 *)==jm-24;)");
+  test.wait_text("JIT minus 1");
+  test.enter_setup(R"("JIT subtraction %d\n",*(jm+8)(I64 *)==jm-17;)");
+  test.wait_text("JIT subtraction 1");
+  test.enter_setup(R"(StrCpy(prod,"asm {Alp0:\nDU64 17;\nAlp1:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(prod,"DU64 -Alp1;\nDU64 7-Alp1;}\n");)");
+  test.enter_setup(R"(FileWrite("SIGN.HC",prod,StrLen(prod));)");
+  test.enter_setup(R"("Sign compile %d\n",Cmp("SIGN.HC",,"SIGN.BIN");)");
+  test.wait_text("Sign compile 0");
+  const auto signs=CaptureAOTModule(test,"SIGN.BIN","SIGN ",80,80);
+  constexpr uint8_t sign_patches[]={20,2,0,0,0,0,24,0,0,0,16,0,0,0,0};
+  Check(ReadLE(signs,16,8)==64 &&
+        ReadLE(signs,48,8)==uint64_t(-8) && ReadLE(signs,56,8)==uint64_t(-1) &&
+        std::equal(std::begin(sign_patches),std::end(sign_patches),
+                   signs.begin()+64),
+        "SIGN.BIN differs from the pinned negative label values or patches");
   std::cout<<"Assembly label products matched TempleOS in JIT and AOT\n";
 }

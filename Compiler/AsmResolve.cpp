@@ -237,12 +237,14 @@ static bool AsmWriteValue(CAOT *aot,CAsmValue value,size_t rip,unsigned width,
     value.num-=rip+width;
     // Only an absolute target needs the image base subtracted.
     value.bases=value.c_address ? -1 : 0;
-  }
+  } else
+    // AsmStoreNum counts absolute operands independently of their signs.
+    value.bases&=1;
   if (!aot)
     value.num+=value.bases*base;
   else if (value.bases) {
     // TOSB records the offset for both word and dword assembly fields.
-    if (value.bases!=1 || relative || width<2 ||
+    if (relative || width<2 ||
         !AOTRelAdd(*aot,rip,nullptr,nullptr,IET_ABS_ADDR))
       return false;
   }
