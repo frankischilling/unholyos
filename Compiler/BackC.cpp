@@ -1773,10 +1773,10 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
       ICLocalVarInit(out,frame_size,frame_init);
     stack_slots+=1+frame_size/8+out.LocalsEnter();
   }
-  if (root == NO_IC) {
-    if (!EmitBody(out, coc, type, stack_slots, fun != nullptr))
-      return false;
-  } else {
+  if ((root == NO_IC || coc.first != NO_IC) &&
+      !EmitBody(out, coc, type, stack_slots, fun != nullptr))
+    return false;
+  if (root != NO_IC) {
     CCodeOut::CTraceSpan trace(out,coc.code[root]);
     out.stack_base=stack_slots;
     if (!EmitValue(out,coc.code,root,0,stack_slots,type))

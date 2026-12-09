@@ -170,7 +170,6 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
       (lex->sym.hash.type & (HTF_IMPORT | HTF_UNRESOLVED)))
     RaiseHolyC(COMPILER_ERROR);
   const auto lex_stmt = lex->val;
-  constexpr uint64_t CMPF_PRS_SEMICOLON = 8;
   CExeCmdLineTitle title(task);
   uint64_t result = 0;
   while (cc->token != TK_EOF &&

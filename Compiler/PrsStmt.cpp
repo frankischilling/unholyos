@@ -198,12 +198,12 @@ public:
     return !coc.failed;
   }
 
-  bool Statement(unsigned depth, uint32_t brk)
+  bool Statement(unsigned depth, uint32_t brk, bool semicolon = true)
   {
     if (depth >= 127 || cc.token <= TK_EOF || coc.failed)
       return false;
     if (cc.token == ';')
-      return Consume(';');
+      return !semicolon || Consume(';');
     if (cc.token == '{')
       return Block(depth, brk) && Consume('}');
     if (auto *cls = PrsClass(cc))
@@ -285,7 +285,7 @@ public:
         if (!cc.hash_entry)
           return PrsGoToLabel();
       }
-      return ExpressionStatement(';');
+      return ExpressionStatement(semicolon ? ';' : 0);
     }
   }
 
@@ -797,7 +797,7 @@ private:
         return false;
       coc.Append(IC_END_EXP, value);
     } while (cc.token == ',' && Consume(','));
-    return Consume(end, end == ';' ? "Missing ';' at" : "Missing ')' at ");
+    return !end || Consume(end, end == ';' ? "Missing ';' at" : "Missing ')' at ");
   }
 
   CCmpState &state;
@@ -1300,15 +1300,24 @@ bool PrsStreamBlk(CCmpState &state)
   return okay;
 }
 
-static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type)
+static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type,
+                        int64_t cmp_flags)
 {
   auto &cc=state.cc;
   auto *aot = cc.flags & CCF_AOT_COMPILE ? cc.aot : nullptr;
   size_t size;
   cc.flags &= ~CCF_HAS_MISC_DATA;
   machine = nullptr;
-  if (cc.token == ';') {
+  if (cmp_flags & CMPF_ONE_ASM_INS)
+    return IsAsmStatement(cc) && PrsAsmBlk(state, aot, nullptr, true);
+  while (cc.token==',')
     Lex(state);
+  if (cc.token==TK_EOF)
+    return true;
+  const bool semicolon=cmp_flags&CMPF_PRS_SEMICOLON;
+  if (cc.token == ';') {
+    if (semicolon)
+      Lex(state);
     return true;
   }
   uint32_t visibility = 0;
@@ -1374,6 +1383,8 @@ static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type)
     if (!base)
       return false;
     if (forward) {
+      if (!semicolon)
+        return true;
       if (cc.token != ';')
         return false;
       Lex(state);
@@ -1393,7 +1404,7 @@ static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type)
       if (!parsed.name) {
         if (!first || (!class_decl && base == previous))
           return false;
-        if (cc.token == ';')
+        if (semicolon && cc.token == ';')
           Lex(state);
         return true;
       }
@@ -1434,7 +1445,7 @@ static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type)
       keyword == KW_LOCK) {
     CCodeCtrl coc;
     CPrsStmt ps(state, coc);
-    if (!ps.Statement(0, NO_IC))
+    if (!ps.Statement(0, NO_IC, semicolon))
       return false;
     type = print ? RT_U0 : RT_I64;
     machine = COCCompile(coc, NO_IC, type, nullptr, aot, &size);
@@ -1446,13 +1457,14 @@ static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type)
     machine = LexStatementExpression2Bin(state, type, aot, &size);
     if (!machine)
       return false;
-    if (cc.token != ';') {
+    if (semicolon && cc.token != ';') {
       Free(machine);
       machine = nullptr;
       state.parse_error = "Missing ';' at";
       return false;
     }
-    Lex(state);
+    if (semicolon)
+      Lex(state);
   }
   if (!aot)
     return true;
@@ -1462,10 +1474,11 @@ static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type)
   return okay;
 }
 
-bool LexStmt2Bin(CCmpState &state, uint8_t *&machine, CRawType &type)
+static bool LexStmt2BinFlags(CCmpState &state, uint8_t *&machine, CRawType &type,
+                             int64_t cmp_flags)
 {
   auto &cc=state.cc;
-  if (PrsTopLevel(state, machine, type))
+  if (PrsTopLevel(state, machine, type, cmp_flags))
     return true;
   if (!state.jit_exception && !cc.error_cnt) {
     constexpr char parse_failure[] = "Compiler Parse Error at ";
@@ -1478,4 +1491,35 @@ bool LexStmt2Bin(CCmpState &state, uint8_t *&machine, CRawType &type)
     }
   }
   return false;
+}
+
+bool LexStmt2Bin(CCmpState &state, uint8_t *&machine, CRawType &type)
+{
+  return LexStmt2BinFlags(state,machine,type,CMPF_PRS_SEMICOLON);
+}
+
+extern "C" uint8_t *LexStmt2BinCpp(CCmpCtrl &cc, int64_t *raw_type,
+                                   int64_t cmp_flags)
+{
+  if (raw_type)
+    *raw_type=RT_I64;
+  cc.flags &= ~(CCF_HAS_MISC_DATA|CCF_PASS_TRACE_PRESENT);
+  auto *invalid=reinterpret_cast<uint8_t *>(INVALID_PTR);
+  if (cc.token==TK_EOF)
+    return invalid;
+  auto *aot=cc.flags&CCF_AOT_COMPILE ? cc.aot : nullptr;
+  auto *previous=aot ? aot->last : nullptr;
+  CCmpState state{cc};
+  uint8_t *machine;
+  CRawType type=RT_I64;
+  if (!LexStmt2BinFlags(state,machine,type,cmp_flags) || state.jit_exception) {
+    if (state.jit_exception)
+      RethrowHolyC();
+    RaiseHolyC(COMPILER_ERROR);
+  }
+  if (raw_type)
+    *raw_type=type;
+  if (aot && aot->last && aot->last!=previous && aot->last->main)
+    return reinterpret_cast<uint8_t *>(aot->last->rip);
+  return machine ? machine : invalid;
 }

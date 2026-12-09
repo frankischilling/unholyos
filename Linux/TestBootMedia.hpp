@@ -171,7 +171,7 @@ constexpr std::string_view compiler_public_names[]{
     "MemberFind", "OptClassFwd", "U", "Ui", "Un", "Option", "GetOption", "PassTrace", "Trace", "Echo", "EdRenumAsm",
     "CmpCtrlNew", "CmpCtrlDel", "CmpCtrlSize", "Lex", "PrsKeyWord", "LexGetChar", "LexFirstRem", "LexAttachDoc",
     "LexPush", "LexPopRestore", "LexPopNoRestore",
-    "LexPutLine", "LexPutPos", "LexPutToken", "LexSkipEol", "LexWarn",
+    "LexPutLine", "LexPutPos", "LexPutToken", "LexSkipEol", "LexStmt2Bin", "LexWarn",
     "LexExcept", "IsLexExpression2Bin", "LexExpression", "LexExpression2Bin",
     "LexExpressionI64", "LexExpressionF64", "LexExtStr",
     "LexD2I32", "LexD3I32",

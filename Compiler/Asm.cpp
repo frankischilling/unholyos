@@ -1379,7 +1379,7 @@ bool PrsAsmBlk(CCmpState &state, CAOT *aot, CCodeCtrl *coc, bool bare)
   constexpr auto mask = CCF_ASM_EXPRESSIONS | CCF_KEEP_NEW_LINES;
   cc.flags = (cc.flags & ~mask) | (old_flags & mask);
   if (!coc)
-    return okay && as->Finish() && Lex(state) != TK_ERROR;
+    return okay && as->Finish() && (bare || Lex(state) != TK_ERROR);
   if (okay && !bare)
     okay = Lex(state) != TK_ERROR;
   if (okay) {

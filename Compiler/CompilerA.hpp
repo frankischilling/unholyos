@@ -116,6 +116,7 @@ constexpr int64_t CCF_CMD_LINE = 0x001, CCF_PMT = 0x002, CCF_QUESTION_HELP = 0x0
                   CCF_LAST_WAS_DOT = 0x0400000000,
                   CCF_AOT_COMPILE = 0x0800000000,
                   CCF_CLASS_DOL_OFFSET = 0x4000000000;
+constexpr int64_t CMPF_ONE_ASM_INS = 2, CMPF_PRS_SEMICOLON = 8;
 constexpr int64_t LFSF_DOC = 1, LFSF_DEFINE = 2;
 constexpr int64_t COMPILER_ERROR = 0x72656C69706D6F43; // Compiler
 constexpr int64_t OPTf_ECHO = 0, OPTf_TRACE = 1;
