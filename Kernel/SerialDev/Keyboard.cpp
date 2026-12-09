@@ -160,32 +160,34 @@ extern "C" void KbdTypeMaticCpp(uint8_t delay)
 
 struct CKeyboardEncode
 {
-  uint8_t code[3][256];
-  uint16_t automatic[256];
+  uint8_t code[3][128];
 };
 
 static constexpr auto keyboard_encode=[]() consteval {
   constexpr const uint8_t *decode[]{
     NORMAL_KEY_SCAN_DECODE_TABLE, SHIFT_KEY_SCAN_DECODE_TABLE, CTRL_KEY_SCAN_DECODE_TABLE
   };
-  constexpr uint16_t modifiers[]{0, SCF_SHIFT, SCF_CTRL};
   CKeyboardEncode encode{};
-  // The reference searches normal, Shift, then Ctrl and takes the first index.
-  for (int table=2;table>=0;table--)
-    for (int sc=0x4F;sc>=0;sc--) {
-      const auto ch=decode[table][sc];
-      encode.code[table][ch]=sc;
-      encode.automatic[ch]=sc|modifiers[table];
-    }
+  // The reference takes the first scan code when a decode table has duplicates.
+  for (unsigned table=0;table<3;table++)
+    for (int sc=0x4F;sc>=0;sc--)
+      encode.code[table][decode[table][sc]]=sc;
   return encode;
 }();
 
 extern "C" int64_t Char2ScanCodeCpp(int64_t ch, int64_t sc_flags)
 {
-  if (uint64_t(ch)>UINT8_MAX)
+  if (uint64_t(ch)>=sizeof(keyboard_encode.code[0]))
     return sc_flags;
-  if (!sc_flags)
-    return keyboard_encode.automatic[ch];
+  if (!sc_flags) {
+    if (auto sc=keyboard_encode.code[0][ch])
+      return sc;
+    if (auto sc=keyboard_encode.code[1][ch])
+      return sc|SCF_SHIFT;
+    if (auto sc=keyboard_encode.code[2][ch])
+      return sc|SCF_CTRL;
+    return 0;
+  }
   unsigned table=0;
   if ((sc_flags&SCF_CTRL) || ch<26)
     table=2;
