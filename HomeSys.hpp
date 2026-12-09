@@ -9,6 +9,7 @@ struct CHomeExport
 };
 
 bool HomeExports(const CHomeExport *exports,unsigned count,const char *decls);
+bool MakeBoot();
 bool HomeWrappers();
 bool HomeKeyPlugIns();
 bool HomeSysInit();

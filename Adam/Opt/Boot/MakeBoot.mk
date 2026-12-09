@@ -1,5 +1,5 @@
 KERNEL_BOOT_ASM := $(addprefix Adam/Opt/Boot/,DskISORedSea.asm BootHDIns.asm BootMHDIns.asm)
 KERNEL_BOOT_SRC := $(addprefix Adam/Opt/Boot/,DskISORedSea.cpp BootHDIns.cpp BootMHDIns.cpp)
 COMPILER_BOOT_ASM := $(addprefix Adam/Opt/Boot/,BootRAM.asm DskISO9660.asm BootDVDIns.asm BootHDInsCmd.asm)
-COMPILER_BOOT_SRC := $(addprefix Adam/Opt/Boot/,BootRAM.cpp DskISO9660.cpp BootDVDIns.cpp BootHDInsCmd.cpp)
+COMPILER_BOOT_SRC := $(addprefix Adam/Opt/Boot/,BootRAM.cpp DskISO9660.cpp BootDVDIns.cpp BootHDInsCmd.cpp MakeBoot.cpp)
 HDD_BOOT_SOURCES := $(addprefix Adam/Opt/Boot/,BootMHD.asm BootMHD2.asm BootHD.asm)

@@ -7,6 +7,15 @@ Bool HomeFileBytes(U8 *name,U8 *expected)
   return okay;
 }
 
+U0 HomeBootProbe()
+{
+  "Home boot paths %d\n",!StrCmp(KERNEL_BIN_C,"Kernel.BIN.C") &&
+      !StrCmp(BOOT_DIR,"/0000Boot") &&
+      !StrCmp(BOOT_DIR_KERNEL_BIN_C,"/0000Boot/0000Kernel.BIN.C") &&
+      !StrCmp(BOOT_DIR_BOOTMHD2_BIN_C,"/0000Boot/BootMHD2.BIN.C") &&
+      !StrCmp(BOOT_DIR_OLDMBR_BIN_C,"/0000Boot/OldMBR.BIN.C");
+}
+
 U0 HomeFindProbe()
 {
   CBlkDev *ram;

@@ -9,6 +9,16 @@ static void VerifyFAT32StreamOutput(std::string_view output,bool reboot)
   CheckProgramOutput(output,"/Fat32LongStreamProbe.HC","FAT32 long stream 1\n",'1');
 }
 
+static fs::path CaptureGuestFile(CMonitor &vm, const fs::path &image,
+                                 uint64_t addr, uint64_t size)
+{
+  vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+             std::to_string(addr) + R"(,"size":)" + std::to_string(size) +
+             R"(,"filename":")" + image.string() + R"("}})");
+  Check(fs::file_size(image) == size, "QEMU saved an incomplete guest file");
+  return image;
+}
+
 static fs::path CaptureGuestFile(CMonitor &vm, const fs::path &dir,
                                  const std::string &output, const char *name)
 {
@@ -20,12 +30,7 @@ static fs::path CaptureGuestFile(CMonitor &vm, const fs::path &dir,
   Check(size_pos != std::string::npos, "Missing guest file extent");
   auto addr = std::stoull(output.substr(address, size_pos - address), nullptr, 16);
   auto size = std::stoull(output.substr(size_pos + 7), nullptr, 16);
-  auto image = dir / name;
-  vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
-             std::to_string(addr) + R"(,"size":)" + std::to_string(size) +
-             R"(,"filename":")" + image.string() + R"("}})");
-  Check(fs::file_size(image) == size, "QEMU saved an incomplete guest file");
-  return image;
+  return CaptureGuestFile(vm, dir / name, addr, size);
 }
 
 static void VerifyAU(CMonitor &vm, const fs::path &dir,

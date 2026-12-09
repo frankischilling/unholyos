@@ -5386,6 +5386,41 @@ screenshots under `build/original-kernel-project/`.
 This test covers compatibility with the original HolyC build workflow.
 The full UnholyOS guest rebuild is tracked in [Development](Development.md).
 
+## Running the original distribution script
+
+UnholyOS ships Terry A. Davis's `Misc/DoDistro.HC` unchanged as
+`/Misc/DoDistro.HC.Z`. Run it from a writable drive containing the original
+TempleOS distribution tree. Its `MakeMyISO` rebuilds the original HolyC
+compiler and kernel and writes `/Tmp/MyDistro.ISO.C` on that drive. The
+script removes any existing `/Distro` tree and replaces that ISO.
+[Pinned DoDistro.HC source](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Misc/DoDistro.HC)
+
+```sh
+make -j5 test-original-distro TEMPLEOS_REFERENCE_ISO=/path/to/TOS_Distro.ISO
+```
+
+The driver uses the same stock tree in UnholyOS and TempleOS. It copies
+that tree onto a 96 MiB RedSea RAM drive in each VM, removes the two
+existing binaries, and seeds an old `/Distro` tree and ISO. The driver
+runs `ExeFile2` from each system's HolyC terminal. The UnholyOS VM reads
+the script from its seed DVD. The driver uploads the pinned script to
+TempleOS because the stock DVD uses a shifted space (`0x1F`) in the
+configuration string where the pinned source has a regular space. The
+host compares both executed copies with the pinned source and compares both
+new binaries with the files in the resulting DVD. It checks that the old
+staging file was removed and that `/Kernel.BIN.C` stays on the writable
+drive while the DVD uses `/0000Boot/0000Kernel.BIN.C`.
+
+The build and cold-boot checks use QEMU 8.2.2. The driver boots each output
+DVD in a fresh VM and checks the HolyC result `42`, AutoComplete, and the
+temporary directories. The ISOs and terminal captures are under
+`build/original-distro/`. This command opens the DVD built in UnholyOS.
+
+```sh
+qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -boot d \
+  -cdrom build/original-distro/native-build/MyDistro.ISO.C
+```
+
 ## Disassembly listings
 
 `UAsmListingProbe.HC` compiles a HolyC function from the RAM drive
