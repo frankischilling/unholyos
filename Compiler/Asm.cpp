@@ -237,10 +237,10 @@ public:
         TraceCode(image,size);
       return true;
     }
-    // Named labels keep the image alive after this assembler is destroyed.
+    // Exported labels keep the image alive after this assembler is destroyed.
     bool keep = false;
     for (auto *s = symbols; s; s = s->next)
-      keep |= s->block && !s->scope;
+      keep |= s->exported;
     const bool owned = size && keep && state.retained_code;
     auto *image = size ? MAlloc(size, CurrentTask()->code_heap) : buf;
     if ((size && !image) || !Emit(image, 0) ||
@@ -341,6 +341,9 @@ private:
     if (!s->scope && !s->entry && (!coc || exported)) {
       if (HashSingleTableFind(name, cc.htc.glbl_hash_table, HTT_EXPORT_SYS_SYM))
         return false;
+      // CmpFixUpJITAsm publishes only labels declared with a double colon.
+      if (!aot && !exported)
+        return Eat(cc.token);
       s->entry = reinterpret_cast<CHashExport *>(
           CAlloc(sizeof(CHashExport), hc));
       auto *key = s->entry ? StrNew(name, hc) : nullptr;
