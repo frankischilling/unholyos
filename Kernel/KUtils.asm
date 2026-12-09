@@ -138,7 +138,7 @@ GLOBAL SysUntryHC,PutExceptHC,YorNHC,StrPrintFlagsHC,GetOutOfDollarHC,AreYouSure
 GLOBAL BreakHC,BreakLockHC,BreakUnlockHC
 EXTERN BreakCpp,BreakLockCpp,BreakUnlockCpp
 GLOBAL StrPrintJoinHC,StrPrintHC,CatPrintHC,MStrPrintHC,PrintHC,PrintErrHC,PrintWarnHC
-GLOBAL PutSHC,PutHexHC
+GLOBAL PutSHC,PutHexHC,StrPrintHexHC,MPrintDateHC,MPrintTimeHC
 GLOBAL PutCharsHC,IsRawHC,DefineLstLoadHC,DefineSubHC,DefineMatchHC
 GLOBAL DefineHC,DefineLoadHC,DefineCntHC,DefinePrintHC
 GLOBAL Color2StrHC,Str2ColorU16HC,Str2ColorU32HC
@@ -159,7 +159,7 @@ GLOBAL BibleDocHC,BibleViewHC,CtrlAltBHC
 GLOBAL GodDoodleSpriteHC,GodDoodleHC,GodDoodleDrawHC,GodDoodleRunHC
 GLOBAL WhoHC,HashDepthRepHC,DocHelpIdxHC,PopUpHelpIndexHC,MapFileLoadHC
 GLOBAL FunSegFindHC,SrcLineNumHC,SrcFileNameHC,SrcEdLinkHC
-GLOBAL EHC,ManHC,EdLiteHC,ToFileLineHC,FixHC
+GLOBAL EHC,ManHC,EdLiteHC,EdLiteFileLineHC,ToFileLineHC,FixHC
 GLOBAL RegDftHC,RegExeHC,RegWriteHC,RegCntHC,RegAppendHC,AdamHC
 GLOBAL OneTimePopUpHC,RegOneTimePopUpHC,PopUpHC,PopUpPrintHC,SrvCmdLineHC
 GLOBAL InsRegHC,InsReregHC,InsUnregHC
@@ -507,6 +507,7 @@ EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,A
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
 EXTERN SysUntryCpp,PutExceptCpp,YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
 EXTERN StrPrintJoin,CatPrintCpp,MStrPrintCpp,PrintCpp,PrintErrCpp,PrintWarnCpp
+EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
 EXTERN PutCharsCpp,PutS,PutHexCpp,IsRawCpp,DefineLstLoadCpp,DefineSubCpp,DefineMatchCpp
 EXTERN DefineCpp,DefineLoadCpp,DefineCntCpp,DefinePrintCpp
 EXTERN Color2StrCpp,Str2ColorU16Cpp,Str2ColorU32Cpp
@@ -575,7 +576,7 @@ EXTERN ExeCmdLineCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
 EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp,AdamErrCpp,AdamLogCpp
-EXTERN ECpp,ManCpp,EdLiteCpp,ToFileLineCpp,FixCpp
+EXTERN ECpp,ManCpp,EdLiteCpp,EdLiteFileLine,ToFileLineCpp,FixCpp
 EXTERN SysTimerRead,tSCpp,TimeCal,BusyCpp,SleepUntilCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN EndianU16Cpp,EndianU32Cpp,EndianI64Cpp
 EXTERN PortNopCpp,BCntCpp,HPET,SysDbgCpp,IsSysDbgCpp
@@ -1178,6 +1179,9 @@ HOLYC_PRINT PrintHC,PrintCpp,1
 HOLYC_PRINT PrintErrHC,PrintErrCpp,1,1
 HOLYC_PRINT PrintWarnHC,PrintWarnCpp,1,1
 HOLYC_CPP PutHexHC,PutHexCpp,2
+HOLYC_CPP StrPrintHexHC,StrPrintHexCpp,3
+HOLYC_CPP MPrintDateHC,MPrintDateCpp,1
+HOLYC_CPP MPrintTimeHC,MPrintTimeCpp,1
 HOLYC_CPP PutCharsHC,PutCharsCpp,1
 HOLYC_CPP PutSHC,PutS,1
 HOLYC_CPP IsRawHC,IsRawCpp,0
@@ -1471,6 +1475,7 @@ HOLYC_CPP PutSrcLinkHC,PutSrcLinkCpp,3
 HOLYC_CPP EHC,ECpp,3,1
 HOLYC_CPP ManHC,ManCpp,2,1
 HOLYC_CPP EdLiteHC,EdLiteCpp,3,1
+HOLYC_CPP EdLiteFileLineHC,EdLiteFileLine,2,1
 HOLYC_CPP ToFileLineHC,ToFileLineCpp,3
 HOLYC_CPP FixSetHC,FixSetCpp,2
 HOLYC_CPP FixHC,FixCpp,1,1

@@ -303,7 +303,7 @@ static size_t RedSeaISO(CDrv &src,const char *src_dir,const char *out_name,
   if ((!stage2_filename || (stage2 && stage2->size>0)) &&
       RedSeaISOPass1(tree,content,root_blocks,entries)) {
     // Reserve cluster zero, and allow one extra DVD sector for the
-    // shifted stage-two read, as in the host ISO builder.
+    // shifted stage-two read or alignment padding for a large kernel.
     size_t bitmap=1,total;
     for (;;) {
       total=(ISO_DRV_OFFSET+1+bitmap+content+3)&~size_t{3};
@@ -344,8 +344,10 @@ static size_t RedSeaISO(CDrv &src,const char *src_dir,const char *out_name,
             }
           }
           auto *dv=MountedDrive(letter);
+          const char *dvd_aligned=stage2 && !DvdExtentFits(DvdExtent(3,stage2->size))?
+              stage2_dest:nullptr;
           bool okay=dv && (!stage2 || stage2_dest) &&
-              CopyTreeCpp(src_dir,dest,true)==int64_t(entries+1) &&
+              CopyTree(src_dir,dest,true,dvd_aligned)==int64_t(entries+1) &&
               RedSeaISO9660Write(*dv) &&
               RedSeaISO9660Stage1(*dv,stage2_dest);
           Free(stage2_dest);

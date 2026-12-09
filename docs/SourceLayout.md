@@ -840,6 +840,13 @@ The raw `PUT_HEX_U64`, `PUT_HEX_U32`, `PUT_HEX_U16`,
 arguments and call the C++ text routines through explicit adapters.
 `StrPrintHex` and `PutHex` live in `Kernel/StrA.cpp`. `PutHex` returns
 early for a negative width to keep its 17-byte buffer in bounds.
+`StrPrintHex` sign-extends negative values beyond sixteen digits and
+returns the address after the last digit. A nonpositive width returns
+the destination pointer.
+`MPrintDate` and `MPrintTime` in `Kernel/StrPrint.cpp` use the same
+local-time conversion as `%D` and `%T`. The `KernelC.HH` signatures for
+those helpers and `EdLiteFileLine` are registered by
+`Compiler/RuntimeHeaders.cpp` and bound through `Kernel/KUtils.asm`.
 `Compiler/AsmInit.cpp` installs the `PUSH_C_REGS` and `POP_C_REGS`
 definitions from `Kernel/KernelA.HH` in the compiler's bootstrap hash.
 The source lexer expands them through the same path as `#define`.
@@ -6456,7 +6463,11 @@ The guest's `RedSeaISO` follows the sizing and directory-copy steps from
 `Adam/Opt/Boot/DskISORedSea.HC` and `Adam/ABlkDev/ADskA.HC`, using
 `BDT_ISO_FILE_WRITE` and the general `CopyTree` path. UnholyOS
 reserves a spare DVD sector when a stage-two file is supplied because the
-shifted read can extend beyond that file's last RedSea block. The loader
+shifted read can extend beyond that file's last RedSea block. If the
+maximum cluster shift would exceed the BIOS load area, the builder uses
+the spare space to start the stage-two file on a DVD sector boundary.
+This keeps the load within the limit used by the host ISO builder.
+The loader
 is the NASM `BootDVD.BIN` embedded by `DskISORedSea.asm`.
 In `Adam/Opt/Boot/BootDVD.HC::BDVD_MAIN`, the reference shift copies a
 full DVD sector on every iteration. The NASM loader shortens its final

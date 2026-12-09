@@ -24,6 +24,7 @@ DirectoryLockProbe
 WholeFileReadProbe
 FileFindOrderProbe
 FileNameDiagnosticProbe
+KernelHelpersProbe
 DirectoryScanLockProbe
 StorageLifecycleNativeProbe
 FileBackedRedSeaProbe

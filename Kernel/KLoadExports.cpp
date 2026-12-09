@@ -212,7 +212,7 @@ void BptFindHC(), BptSHC(), BptRHC(), BHC(), B2HC(), GHC(), G2HC(), SHC(),
 void BreakHC(), BreakLockHC(), BreakUnlockHC();
 void StrPrintJoinHC(), StrPrintHC(), CatPrintHC(), MStrPrintHC(), PrintHC();
 void PrintErrHC(), PrintWarnHC(), PutCharsHC(), IsRawHC(), DefineLstLoadHC();
-void PutSHC(), PutHexHC();
+void PutSHC(), PutHexHC(), StrPrintHexHC(), MPrintDateHC(), MPrintTimeHC();
 void PUT_HEX_U64(), PUT_HEX_U32(), PUT_HEX_U16(), PUT_HEX_U8(), PUT_CHARS(),
     PUT_STR();
 void DefineSubHC(), DefineMatchHC();
@@ -316,7 +316,7 @@ void BibleDocHC(), BibleViewHC();
 void GodDoodleSpriteHC(), GodDoodleHC();
 void WhoHC(), HashDepthRepHC(), DocHelpIdxHC(), PopUpHelpIndexHC(), MapFileLoadHC();
 void FunSegFindHC(), SrcLineNumHC(), SrcFileNameHC(), SrcEdLinkHC();
-void EHC(), ManHC(), EdLiteHC(), ToFileLineHC(), FixHC();
+void EHC(), ManHC(), EdLiteHC(), EdLiteFileLineHC(), ToFileLineHC(), FixHC();
 void RegDftHC(), RegExeHC(), RegWriteHC(), RegCntHC(), RegAppendHC(), AdamHC();
 void InsRegHC(), InsReregHC(), InsUnregHC();
 void AOnceFlushHC(), OnceFlushHC(), AOnceHC(), OnceHC(), AOnceDrvHC(),
@@ -982,6 +982,7 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"PUT_CHARS", reinterpret_cast<uintptr_t>(PUT_CHARS)},
       {"PUT_STR", reinterpret_cast<uintptr_t>(PUT_STR)},
       {"PutHex", reinterpret_cast<uintptr_t>(PutHexHC)},
+      {"StrPrintHex", reinterpret_cast<uintptr_t>(StrPrintHexHC)},
       {"PutChars", reinterpret_cast<uintptr_t>(PutCharsHC)},
       {"PutS", reinterpret_cast<uintptr_t>(PutSHC)},
       {"SysTimerRead", reinterpret_cast<uintptr_t>(SysTimerReadHC)},
@@ -1367,6 +1368,7 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"E", reinterpret_cast<uintptr_t>(EHC)},
       {"Man", reinterpret_cast<uintptr_t>(ManHC)},
       {"EdLite", reinterpret_cast<uintptr_t>(EdLiteHC)},
+      {"EdLiteFileLine", reinterpret_cast<uintptr_t>(EdLiteFileLineHC)},
       {"ToFileLine", reinterpret_cast<uintptr_t>(ToFileLineHC)},
       {"FixSet", reinterpret_cast<uintptr_t>(FixSetHC)},
       {"Fix", reinterpret_cast<uintptr_t>(FixHC)},
@@ -1461,6 +1463,8 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"Now", reinterpret_cast<uintptr_t>(NowHC)},
       {"Struct2Date", reinterpret_cast<uintptr_t>(Struct2DateHC)},
       {"Date2Struct", reinterpret_cast<uintptr_t>(Date2StructHC)},
+      {"MPrintDate", reinterpret_cast<uintptr_t>(MPrintDateHC)},
+      {"MPrintTime", reinterpret_cast<uintptr_t>(MPrintTimeHC)},
       {"YearStartDate", reinterpret_cast<uintptr_t>(YearStartDateHC)},
       {"DayOfWeek", reinterpret_cast<uintptr_t>(DayOfWeekHC)},
       {"FirstDayOfMon", reinterpret_cast<uintptr_t>(FirstDayOfMonHC)},

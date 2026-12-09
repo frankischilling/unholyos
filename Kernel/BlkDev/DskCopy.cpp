@@ -40,7 +40,7 @@ static bool CopySingleZ(const char *f1,const char *f2)
 
 constexpr int64_t COPY_BUF_BLKS=0x80;
 
-extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
+bool CopySingle(const char *f1,const char *f2,bool dvd_align)
 {
   if (!f1 || !f2)
     return false;
@@ -64,7 +64,7 @@ extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
   if (in_file) {
     auto size=FSizeCpp(in_file);
     int64_t cnt=size/BLK_SIZE+(size%BLK_SIZE!=0);
-    auto *out_file=FOpenCpp(f2,attr2 & RS_ATTR_CONTIGUOUS ? "wc" : "w",cnt);
+    auto *out_file=FOpen(f2,attr2 & RS_ATTR_CONTIGUOUS ? "wc" : "w",cnt,dvd_align);
     if (out_file) {
       CopyPrint(f1,f2);
       while (cnt>0) {
@@ -89,6 +89,11 @@ extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
     CopyError(f1);
   Free(buf);
   return res;
+}
+
+extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
+{
+  return CopySingle(f1,f2,false);
 }
 
 extern "C" int64_t DelCpp(const char *mask, uint8_t make_mask,

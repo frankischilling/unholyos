@@ -407,7 +407,7 @@ static CBlkDev *FImagePrefixDevice(const CFile &f)
   return nullptr;
 }
 
-extern "C" CFile *FOpenCpp(const char *filename, const char *flags, int64_t cnt)
+CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align)
 {
   if (!filename || !flags)
     return nullptr;
@@ -477,13 +477,18 @@ extern "C" CFile *FOpenCpp(const char *filename, const char *flags, int64_t cnt)
   f->de.full_name = full_name;
   if (write && (f->dv->fs_type==FSt_FAT32?
       FAT32StreamPrepare(*f,full_name+2,cnt):
-      RedSeaStreamPrepare(*f->dv,full_name+2,f->de,cnt))) {
+      RedSeaStreamPrepare(*f->dv,full_name+2,f->de,cnt,dvd_align))) {
     if (cnt <= 0)
       f->flags |= FF_NEW_FILE;
     return f;
   }
   FDel(f);
   return nullptr;
+}
+
+extern "C" CFile *FOpenCpp(const char *filename,const char *flags,int64_t cnt)
+{
+  return FOpen(filename,flags,cnt,false);
 }
 
 static bool FFlush(CFile *f,bool closing)

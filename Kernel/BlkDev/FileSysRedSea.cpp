@@ -448,26 +448,29 @@ static bool RedSeaMark(const CDrv &dv, uint64_t cluster, uint64_t blocks,
   return okay;
 }
 
-uint64_t RedSeaAllocClus(const CDrv &drive, uint64_t blocks)
+uint64_t RedSeaAllocClus(const CDrv &drive, uint64_t blocks, bool dvd_align)
 {
   auto &dv = const_cast<CDrv &>(drive);
   CDiskLock lock(dv);
   if (!blocks || !RedSeaNativeWriteReady(dv) || blocks > uint64_t(dv.size))
     return INVALID_CLUS;
+  const uint64_t align_mask=dvd_align?DVD_BLK_SIZE/BLK_SIZE-1:0;
   if (dv.dv_signature==DRV_SIGNATURE_VAL) {
     if (!DrvFreeListValid(dv) || (!dv.next_free && !RedSeaFreeLstBuild(dv)))
       return INVALID_CLUS;
     CFreeLst *best=nullptr;
     auto *head=RedSeaFreeHead(dv);
-    for (auto *p=dv.next_free;p!=head;p=p->next)
-      if (p->size>0 && uint64_t(p->size)>=blocks &&
+    for (auto *p=dv.next_free;p!=head;p=p->next) {
+      uint64_t padding=(-uint64_t(p->start))&align_mask;
+      if (p->size>0 && uint64_t(p->size)>=blocks+padding &&
           (!best || p->size<best->size)) {
         best=p;
-        if (uint64_t(p->size)==blocks) break;
+        if (uint64_t(p->size)==blocks+padding) break;
       }
-    if (!best || best->start<=dv.data_area ||
-        !RedSeaClusterRange(dv,best->start,blocks)) return INVALID_CLUS;
-    uint64_t start=best->start;
+    }
+    if (!best || best->start<=dv.data_area) return INVALID_CLUS;
+    uint64_t start=(uint64_t(best->start)+align_mask)&~align_mask;
+    if (!RedSeaClusterRange(dv,start,blocks)) return INVALID_CLUS;
     // A direct guest RAM edit can bypass the cache invalidation path.
     CRedSeaBitmap map;
     for (uint64_t i=0;i<blocks;i++) {
@@ -493,10 +496,11 @@ uint64_t RedSeaAllocClus(const CDrv &drive, uint64_t blocks)
       clus++;
     }
     uint64_t size = clus - start;
-    if (size >= blocks && size < best_size) {
-      best = start;
+    uint64_t padding=(-start)&align_mask;
+    if (size >= blocks+padding && size < best_size) {
+      best = start+padding;
       best_size = size;
-      if (size == blocks)
+      if (size == blocks+padding)
         break;
     }
     clus++;
@@ -707,7 +711,7 @@ static bool RedSeaWriteData(CDrv &dv, uint64_t cluster, const uint8_t *data,
 
 static uint64_t RedSeaDirNew(CDrv &dv, CRedSeaDir &dir, CRedSeaDirEntry &entry,
                              const uint8_t *data, bool directory,
-                             bool reserve = false)
+                             bool reserve = false,bool dvd_align=false)
 {
   CRedSeaDirBuf buf(dv, dir);
   auto *head = buf.head;
@@ -741,7 +745,7 @@ static uint64_t RedSeaDirNew(CDrv &dv, CRedSeaDir &dir, CRedSeaDirEntry &entry,
     return 0;
   if (!RedSeaMark(dv, old_cluster, old_blocks, false))
     return 0;
-  uint64_t cluster = blocks ? RedSeaAllocClus(dv, blocks) : INVALID_CLUS;
+  uint64_t cluster = blocks ? RedSeaAllocClus(dv, blocks,dvd_align) : INVALID_CLUS;
   if (blocks && cluster == INVALID_CLUS) {
     RedSeaMark(dv, old_cluster, old_blocks, true);
     return 0;
@@ -991,7 +995,8 @@ static bool RedSeaStreamDir(CDrv &dv, const char *path, CRedSeaDir &dir,
   }
 }
 
-bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt)
+bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt,
+                         bool dvd_align)
 {
   CDiskLock lock(dv);
   DskCacheInvalidateDevice(dv.bd);
@@ -1007,7 +1012,7 @@ bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt)
   if (cnt > 0) {
     entry.size = uint64_t(cnt) * BLK_SIZE;
     entry.attr = RS_ATTR_CONTIGUOUS;
-    if (!RedSeaDirNew(dv, dir, entry, nullptr, false, true))
+    if (!RedSeaDirNew(dv, dir, entry, nullptr, false, true,dvd_align))
       return false;
   } else if (pos) {
     uint64_t blocks = RedSeaBlocks(old.size);
