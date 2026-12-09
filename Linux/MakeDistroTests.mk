@@ -159,7 +159,7 @@ test-dvd-supplementary: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
 test: test-dvd-supplementary
 
 ISO9660_TEST_ISO := $(BUILD)/iso9660-writer-test.iso
-ISO9660_TEST_PROBES := Linux/Fixtures/ISO9660WriterProbe.HC
+ISO9660_TEST_PROBES := Linux/Fixtures/ISO9660WriterProbe.HC Linux/Fixtures/ISO9660ReadProbe.HC
 
 $(ISO9660_TEST_ISO): $(KERNEL) $(LOADER) $(ISO_TOOL) $(COMPILER_RESOURCE) \
 		$(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) \
