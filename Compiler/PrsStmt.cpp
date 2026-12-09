@@ -1218,7 +1218,7 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
     var->data_addr = alias->data;
     var->flags = GVF_ALIAS | GVF_IMPORT;
   }
-  HashSrcFileSetCpp(&cc, &var->sym, 0);
+  HashSrcFileSetCpp(&cc, &var->sym, cc.last_U16 == '\n' ? -1 : 0);
   auto *table = cc.htc.glbl_hash_table;
   if (aot && (var->flags & GVF_ALIAS)) {
     auto *external = reinterpret_cast<const CHashExport *>(var->data_addr);
