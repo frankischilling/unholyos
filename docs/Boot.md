@@ -4876,20 +4876,25 @@ and the pinned reference. Its 18 checks cover 512-byte sector
 contents, the 4095/4096 bitmap and 127/128 FAT entry boundaries,
 selector 0/1/3 flushes, same-index copy selection, and physical
 visibility of allocation/free operations. `FatSectorCacheNativeProbe.HC`
-adds six native-only checks of buffer stability, raw-write coherence,
-mirror isolation and refusal to overwrite pending dirty data. Both
-native toolchains report:
+adds seven native-only checks covering buffer stability, raw-write
+coherence, mirror isolation, pending dirty data, and FSInfo.
+`DirectoryScanLockProbe.HC` checks listings while a writer changes two
+entries in separate FAT32 sectors under one drive lock. Both native
+toolchains report:
 
 ```text
 FAT sector cache FF 3FF
-FAT sector native 3F
+Directory scan lock 7
+FAT sector native 7F
 ```
 
-The reference runs only the shared fixture. The tests use the same
+The reference also reports `FF 3FF` and `7` on the two shared fixtures.
+With four vCPUs, the previous native code returned a mixed pair. The
+current code completed all 128 scans with matching pairs. The tests use the same
 disposable writable FAT32 disk (SHA-256
 `9e458aed28c8cddcada016e182a64135a07b086bdd351de9ddf91a60bc55568e`)
 and an isolated RAM drive. They verify that the source disk image is
-unchanged. Native fixture sizes are 7880 and 2340 bytes, with SHA-256
+unchanged. The original cache fixtures have SHA-256
 `293fe9579abf84ec6e751b34a7315ea8f2ede13ba48df3a2cd5801d2e2ecf453`
 and `bf7c12870a24e78a2da98dde24280be211df869dfb1a2108267c31fb10a21969`.
 The boot physical verifier also checks each mounted drive's cache
