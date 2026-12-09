@@ -1911,6 +1911,7 @@ possible pixel values.
 time and packs their low four bits into VGA planes, following
 `Adam/Gr/GrAsm.HC::_DC_BLOT_COLOR4`. A cache hit skips the plane writes.
 The scan uses one index for the source word, cache word, and four plane bytes.
+It handles an odd first word before processing two words per loop iteration.
 On a miss, the native routine treats the eight pixel bytes as rows of a
 bit matrix. It transposes the matrix in registers, then writes the low
 four bytes in plane order. The two scanline entry
@@ -1921,7 +1922,7 @@ before copying them to VGA. In
 one plane at a time. The native screen update groups planes that need the
 same 64-pixel pattern at the same address. One VGA map-mask write selects
 the planes for each group. The cache scan walks each plane in address order
-and compares four words at a time. If any word differs, the scan copies
+and compares eight words at a time. If any word differs, the scan copies
 the changed words and records their plane bits. If a band is clean, the
 update skips building and traversing its lists.
 `GrAsm.asm::GrUpdateVGAWords` walks each group and uses the eight
