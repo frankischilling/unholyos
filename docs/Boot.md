@@ -1688,6 +1688,14 @@ hook calls, and the server's job result. The third supplies an entire
 `Home/MakeHome.HC` override and checks that it controls startup.
 All three check Adam's working directory after startup returns.
 
+`make test-account-home` puts the unchanged `Demo/AcctExample` files in
+Home on a distribution test DVD. It cold-boots the original `MakeHome.HC`
+override, declines installation, and checks that it starts two user tasks,
+loads `TOSBootHDIns` and `TOSRegen`, and evaluates `6*7` to `42`. The
+reference mode uses a stock TempleOS DVD rebuilt with the same account
+files in Home. The test checks startup through the prompt. It leaves the
+deferred boot and regeneration commands uninvoked.
+
 `make test-home-default-tools` boots the distribution kernel and uses a RAM
 disk to check `F`, `R`, `FD` and `RD`, including the default replacement flags
 and the bytes written to each file. It checks the default keyboard device's

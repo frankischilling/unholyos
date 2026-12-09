@@ -105,15 +105,6 @@ static int64_t DocOptEntry(CDocEntryBase &base, uint64_t fuf_flags)
 
 static int64_t DocOptDoc(CDoc &doc, uint64_t fuf_flags)
 {
-  constexpr uint64_t duplicate_types =
-      uint64_t{1} << DOCT_LEFT_MARGIN | uint64_t{1} << DOCT_RIGHT_MARGIN |
-      uint64_t{1} << DOCT_HEADER | uint64_t{1} << DOCT_FOOTER |
-      uint64_t{1} << DOCT_FOREGROUND | uint64_t{1} << DOCT_BACKGROUND |
-      uint64_t{1} << DOCT_DFT_FOREGROUND | uint64_t{1} << DOCT_DFT_BACKGROUND |
-      uint64_t{1} << DOCT_WORD_WRAP | uint64_t{1} << DOCT_HIGHLIGHT |
-      uint64_t{1} << DOCT_BLINK | uint64_t{1} << DOCT_INVERT |
-      uint64_t{1} << DOCT_UNDERLINE | uint64_t{1} << DOCT_SHIFTED_X |
-      uint64_t{1} << DOCT_SHIFTED_Y;
   CDocLock lock(doc);
   DocRecalc(doc);
   CDocEntryBase *doc_e_last = nullptr;
@@ -125,7 +116,7 @@ static int64_t DocOptDoc(CDoc &doc, uint64_t fuf_flags)
     const auto type = doc_e->Type();
     if (doc_e_last && (doc_e_last->type & ~0xFF00) == (doc_e->type & ~0xFF00) &&
         doc_e_last->de_flags == doc_e->de_flags && type < 64 &&
-        ((duplicate_types >> type) & 1) &&
+        ((doldoc.type_flags_chk_dup[0] >> type) & 1) &&
         reinterpret_cast<CDocEntry *>(doc_e_last)->attr ==
             reinterpret_cast<CDocEntry *>(doc_e)->attr) {
       DocEntryDel(doc, *doc_e);

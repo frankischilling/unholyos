@@ -1,5 +1,6 @@
 #include "../Kernel/Compress.hpp"
 #include "../Kernel/BlkDev/DskAddDev.hpp"
+#include "../Kernel/KStart16.hpp"
 #include "../Kernel/KernelB.hpp"
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Adam/DolDoc/DocWidgetWiz.hpp"
@@ -755,6 +756,24 @@ static bool CmpFindWizData(CHashTable *table)
   return cls && CmpKernelMembers(*cls,fields);
 }
 
+static bool CmpDolDocGlobals(CHashTable *table)
+{
+  auto *cls=CmpKernelClass(table,"CDolDocGlbls",sizeof(CDolDocGlbls));
+  auto *i32=FindType("I32",table),*i64=FindType("I64",table);
+  const CKernelMember fields[]{
+    {"hash", FindType("CHashTable",table)+1, offsetof(CDolDocGlbls,hash)},
+    {"dft_de_flags", i64, offsetof(CDolDocGlbls,dft_de_flags), DOCT_TYPES_NUM},
+    {"type_flags_nontag_invis", i64, offsetof(CDolDocGlbls,type_flags_nontag_invis), 1},
+    {"type_flags_form", i64, offsetof(CDolDocGlbls,type_flags_form), 1},
+    {"type_flags_data", i64, offsetof(CDolDocGlbls,type_flags_data), 1},
+    {"type_flags_chk_dup", i64, offsetof(CDolDocGlbls,type_flags_chk_dup), 1},
+    {"clean_scan_codes", i64, offsetof(CDolDocGlbls,clean_scan_codes), 4},
+    {"dft_type_flags", i32, offsetof(CDolDocGlbls,dft_type_flags), DOCT_TYPES_NUM},
+  };
+  return cls && CmpKernelMembers(*cls,fields) &&
+         CmpKernelGlobal(table,"doldoc",cls,&doldoc);
+}
+
 static bool CmpDocData(CHashTable *table, CHashClass &task)
 {
   static_assert(offsetof(CDocEntryBase,user_data)==80);
@@ -1166,6 +1185,8 @@ static bool CmpBinData(CHashTable *table)
   }
   return true;
 }
+
+#include "KernelBootRecords.inc"
 
 static bool CmpArcData(CHashTable *table)
 {
@@ -1880,8 +1901,9 @@ bool CmpKernelRecords(CHashTable *table, CHashClass *task)
 {
   return CmpMemberData(table) && CmpRuntimeData(table) &&
          CmpComplexData(table) && CmpQueData(table) && CmpFifoData(table) && CmpDateData(table) &&
-         CmpBinData(table) && CmpArcData(table) && CmpDirData(table) &&
-         CmpDocData(table, *task) && CmpTaskData(table, task) &&
+         CmpBinData(table) && CmpKernelBootData(table) &&
+         CmpArcData(table) && CmpDirData(table) &&
+         CmpDocData(table, *task) && CmpDolDocGlobals(table) && CmpTaskData(table, task) &&
          CmpDbgData(table, task) &&
          CmpSemaData(table) && CmpKbdData(table) && CmpKeyDevData(table);
 }

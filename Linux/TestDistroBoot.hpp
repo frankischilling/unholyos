@@ -369,7 +369,8 @@ static void VerifyRing3Demo(CCharacterGraphicsTest &test)
 
 static bool IsDistroBootMode(std::string_view mode)
 {
-  return mode == "--digital-logic" || mode == "--digital-logic-reference" ||
+  return mode == "--account-home" || mode == "--account-home-reference" ||
+      mode == "--digital-logic" || mode == "--digital-logic-reference" ||
       mode == "--raindrops" || mode == "--raindrops-reference" ||
       mode == "--mass-spring" || mode == "--mass-spring-reference" ||
       mode == "--gr-models" || mode == "--gr-models-reference" ||
@@ -466,10 +467,11 @@ static bool IsDistroBootCpuMode(std::string_view mode)
          mode=="--shadow-demo" || mode=="--task-report";
 }
 
-static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt)
+static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
+                             bool optional_tour=false)
 {
   if (test.reference) {
-    test.WaitDesktop(prompt);
+    test.WaitDesktop(prompt,false,optional_tour);
     return;
   }
   Check(test.boot.find("UnholyOS: PS/2 heap FIFOs") == std::string::npos &&
@@ -482,6 +484,8 @@ static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt)
         "Invalid distribution graphics text layer");
   test.wait_text(prompt);
 }
+
+#include "TestAccountHome.hpp"
 
 static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const fs::path &dir, bool hard_drive, bool reference,
@@ -680,7 +684,13 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .text_probes = {}, .module_files = {}, .memory_limit = 0x20000000,
         .startup_output = {}, .stock = CStockStartup::None,
         .desktop = CDesktopTest::None};
-    WaitDistroDesktop(test,hard_drive && !reference ? "D:/Home>" : "T:/Home>");
+    WaitDistroDesktop(test,hard_drive && !reference ? "D:/Home>" : "T:/Home>",
+                     mode=="--account-home-reference");
+    if (mode.starts_with("--account-home")) {
+      VerifyAccountHome(test);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--doldoc-help")) {
       VerifyDolDocHelp(test);
       vm.Quit();

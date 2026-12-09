@@ -49,7 +49,24 @@ private:
   CDoc *locked;
 };
 
+struct [[gnu::packed]] CDolDocGlbls
+{
+  CHashTable *hash;
+  uint64_t dft_de_flags[DOCT_TYPES_NUM],
+           type_flags_nontag_invis[(DOCT_TYPES_NUM+63)/64],
+           type_flags_form[(DOCT_TYPES_NUM+63)/64],
+           type_flags_data[(DOCT_TYPES_NUM+63)/64],
+           type_flags_chk_dup[(DOCT_TYPES_NUM+63)/64],
+           clean_scan_codes[4];
+  uint32_t dft_type_flags[DOCT_TYPES_NUM];
+};
+
+static_assert(sizeof(CDolDocGlbls)==588 &&
+              offsetof(CDolDocGlbls,type_flags_chk_dup)==376 &&
+              offsetof(CDolDocGlbls,dft_type_flags)==416);
+extern "C" CDolDocGlbls doldoc;
 bool DocInit();
+void DocInitDefaults();
 bool DolDocHelpInit();
 bool DocCleanScanCode(uint8_t sc);
 bool DocCanLock(const CDoc &doc);

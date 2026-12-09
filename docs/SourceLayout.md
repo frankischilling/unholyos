@@ -2498,6 +2498,13 @@ The loaded compiler also supplies `HomeWrappers.cpp` and `HomeKeyPlugIns.cpp`
 when their respective source files are absent. The assembly adapters use
 the HolyC calling convention. The search wrappers retain the `/*` and `*`
 masks, argument defaults, and public declarations from `HomeWrappers.HC`.
+The distribution carries Terry A. Davis's pinned `MakeBoot.HC`,
+`MakeUtils.HC`, and their includes at the original paths so a copied
+`Demo/AcctExample/MakeHome.HC` can load them. The compiler exposes
+`KernelA.HH`'s `CKernel`, `CFAT32Boot`, and `CRedSeaBoot` using the native
+records' offsets. `Adam/DolDoc/MakeDoc.HC::doldoc` is exposed with its
+packed layout and a shared duplicate-entry mask for both versions of
+`DocOptDoc`.
 `HomeKeyPlugIns.HC::MyPutKey` is registered at `0x20000000`, ahead of the
 input filter and editor, and advertises its shortcuts to `KeyMap`. The native
 key description points to the assembly entry for `MyPutKey`.

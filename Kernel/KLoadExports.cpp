@@ -506,6 +506,7 @@ static const CKernelExport exports[] asm("kernel_exports") {
       PROGRESS_EXPORTS(4, 3),
 #undef PROGRESS_EXPORTS
       {"sys_registry_doc", reinterpret_cast<uintptr_t>(&sys_registry_doc)},
+      {"doldoc", reinterpret_cast<uintptr_t>(&doldoc)},
       {"sys_clip_doc", reinterpret_cast<uintptr_t>(&sys_clip_doc)},
       {"fp_getstr2", reinterpret_cast<uintptr_t>(&fp_getstr2)},
       {"fp_doc_put", reinterpret_cast<uintptr_t>(&fp_doc_put)},

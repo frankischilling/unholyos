@@ -829,6 +829,7 @@ static_assert(sizeof(CDrv) == 160 && offsetof(CDrv, root_clus) == 64 &&
 static_assert(sizeof(CFreeLst) == 32 && offsetof(CFreeLst, start) == 16 &&
               offsetof(CFreeLst, size) == 24);
 static_assert(sizeof(CRedSeaBoot) == BLK_SIZE &&
+              offsetof(CRedSeaBoot, code) == 48 &&
               offsetof(CRedSeaBoot, signature2) == 510);
 static_assert(sizeof(CRedSeaDirEntry) == 64 &&
               offsetof(CRedSeaDirEntry, clus) == 40);

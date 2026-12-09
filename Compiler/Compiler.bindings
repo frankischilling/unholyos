@@ -513,6 +513,7 @@ import data char_bmp_white_space char_bmp_white_space
 import data dbg dbg
 import data sys_semas sys_semas
 import data cnts cnts
+import data doldoc doldoc
 import data cpu_structs cpu_structs
 import data SYS_IDLE_PT SYS_IDLE_PT
 import data dev dev

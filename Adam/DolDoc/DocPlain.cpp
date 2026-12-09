@@ -83,6 +83,15 @@ static uint32_t DefaultTypeFlags(unsigned type)
              : 0;
 }
 
+void DocInitDefaults()
+{
+  for (unsigned type=0;type<DOCT_TYPES_NUM;type++) {
+    doldoc.dft_de_flags[type]=DefaultFlags(type);
+    doldoc.dft_type_flags[type]=DefaultTypeFlags(type);
+  }
+  doldoc.type_flags_form[0]=doc_form_type_flags;
+}
+
 static bool HasAttribute(unsigned type)
 {
   return type >= DOCT_PAGE_LEN && type <= DOCT_SHIFTED_Y;
