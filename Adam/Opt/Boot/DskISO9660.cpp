@@ -239,7 +239,7 @@ static bool DVDWriteTree(CFile *out,const CDirEntry &dir,const CDirEntry *stage2
         return false;
     } else {
       if (de==stage2)
-        PrintCpp("$$RED$$!!! Boot Stage 2 !!!$$FG$$\n",0,nullptr);
+        PrintCpp("$RED$!!! Boot Stage 2 !!!$FG$\n",0,nullptr);
       const uint64_t args[]{DVDUserData(*de).loc,
                             reinterpret_cast<uintptr_t>(de->full_name)};
       PrintCpp("%X:%s\n",2,args);
@@ -418,7 +418,7 @@ static uint32_t DVDWriteISO(CDirEntry &root,const CISO1Layout &layout)
       if (okay && layout.stage2) {
         auto lba=DVDUserData(*layout.stage2).loc;
         const uint64_t args[]{lba,lba+DVDBlks(layout.stage2->size)-1};
-        PrintCpp("$$RED$$!!! Boot Stage 2 !!! %X-%X$$FG$$\n",2,args);
+        PrintCpp("$RED$!!! Boot Stage 2 !!! %X-%X$FG$\n",2,args);
       }
       return okay?total:0;
     }

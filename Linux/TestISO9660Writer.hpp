@@ -174,7 +174,10 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     test.enter_setup("CBlkDev *od_bd=BlkDevNextFreeSlot('B',BDT_RAM);");
     test.enter_setup("od_bd->max_blk=16383;BlkDevAdd(od_bd,,0,1);");
     test.upload("Linux/Fixtures/ISO9660WriterProbe.HC");
-    test.wait_text("ODDONE 1");
+    const auto terminal=test.visible(test.wait_text("ODDONE 1"));
+    Check(terminal.find("!!! Boot Stage 2 !!!")!=std::string::npos &&
+          terminal.find("$RED$!!! Boot Stage 2 !!!")==std::string::npos,
+          "The stage-two message contains raw DolDoc color commands");
     const auto capture=[&](std::string name,std::string marker,std::string expr) {
       test.enter_setup("\""+marker+" %X %X %X\\n\","+expr+",Fs;");
       const auto [address,size,task]=test.addresses(marker+" ",{1,1,1});
