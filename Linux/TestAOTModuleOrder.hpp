@@ -796,5 +796,23 @@ static void VerifyAsmLabelChains(CCharacterGraphicsTest &test)
   test.enter_setup(R"(I64 inpeek=HashVal(HashFind("InlineVal",cht,ex));)");
   test.enter_setup(R"("Inline value %d\n",Call(inpeek);)");
   test.wait_text("Inline value 37");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(chain,"import I64i AotNext;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"asm {L0:\nDU64 17;\nL1:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"L2:\nDU64 23;\nL3:\nDU64 29;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"DU64 &AotNext+L1+L3-L0-L2;}\n");)");
+  test.enter_setup(R"(FileWrite("UNGROUP.HC",chain,StrLen(chain));)");
+  test.enter_setup(R"("Ungrouped compile %d\n",Cmp("UNGROUP.HC",,"UNGROUP.BIN");)");
+  test.wait_text("Ungrouped compile 0");
+  const auto ungrouped=CaptureAOTModule(test,"UNGROUP.BIN","UNGROUP ",96,96);
+  constexpr uint8_t ungrouped_patches[]={
+    9,33,0,0,0,'A','o','t','N','e','x','t',0, 0
+  };
+  Check(ReadLE(ungrouped,16,8)==72 && ReadLE(ungrouped,64,8)==128 &&
+        std::equal(std::begin(ungrouped_patches),std::end(ungrouped_patches),
+                   ungrouped.begin()+72),
+        "UNGROUP.BIN differs from the pinned typed addend or import patch");
   std::cout<<"Assembly label chains matched TempleOS in JIT and AOT\n";
 }
