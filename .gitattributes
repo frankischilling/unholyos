@@ -114,6 +114,7 @@ Demo/Lectures/ScrnMemory.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-e
 Doc/CmdLineOverview.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Credits.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Misc/Tour/*.IN -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Misc/OSInstall.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Misc/PCIDevices.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/AMath.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Training.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

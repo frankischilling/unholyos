@@ -767,8 +767,13 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
   off += loader + marker.size();
   uint64_t lba = ReadLE(disc, off, 4), sectors = ReadLE(disc, off + 4, 2),
            shift = ReadLE(disc, off + 6, 2);
+  const auto prefix=(start%4)*blk;
+  const auto limit=(0x96600-0x7C00-prefix)/dvd;
+  auto expected=CeilDiv(size,dvd)+(prefix!=0);
+  const auto exact=CeilDiv(prefix+size,dvd);
+  if (expected>limit && exact<=limit) expected=exact;
   Check(lba == start / 4 && shift == start % 4 &&
-            sectors == CeilDiv(size, dvd) + (shift != 0) &&
+            sectors == expected && sectors <= limit &&
             lba + sectors <= disc.size() / dvd,
         "Invalid DVD extent");
   uint64_t hash = 14695981039346656037ULL;

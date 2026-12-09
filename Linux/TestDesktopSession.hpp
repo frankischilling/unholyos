@@ -122,6 +122,20 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     Check(prompt.find("the live CD without installing.") != std::string::npos,
           "The live DVD option is missing");
     snapshot("install-prompt");
+    if (stock == CStockStartup::Install) {
+      key("y");
+      wait_text("machine? (y or n)?");
+      wait_text("Installing TempleOS");
+      snapshot("install-wizard");
+      key("n");
+      wait_text("Continue Install Wizard (y or n)?");
+      key("n");
+      wait_text("Take Tour(y or n)?");
+      key("n");
+      wait_text("Take Tour(y or n)? NO");
+      std::cout << "Opened and declined the original installer wizard\n";
+      return;
+    }
     key("n");
     wait_text("Take Tour(y or n)?");
     snapshot("take-tour");

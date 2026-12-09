@@ -95,6 +95,11 @@ static Bytes RedSeaISO(const Bytes &kernel, std::vector<CImageEntry> &files,
     boot = root + root_blocks;
     kernel_clus = boot + 1;
     extent = DvdExtent(kernel_clus, kernel.size());
+    // The reference loader reads an extra sector for a shifted kernel.
+    if (extent.shift && !DvdExtentFits(extent)) {
+      kernel_clus += 4 - extent.shift;
+      extent = DvdExtent(kernel_clus, kernel.size());
+    }
     used_end = 4 * (extent.lba + extent.sectors);
     AssignExtents(files, used_end);
     total_blocks = 4 * CeilDiv(used_end, 4);

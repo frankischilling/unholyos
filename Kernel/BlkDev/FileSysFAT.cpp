@@ -229,20 +229,36 @@ bool FAT32Fmt(CDrv &dv, bool quick)
   return FAT32Init(dv);
 }
 
+template<bool stream=false>
 static bool FAT32ChainLength(const CDrv &dv,uint64_t c,uint64_t &count,
-                             uint32_t *tail=nullptr)
+                             uint32_t *tail=nullptr,uint64_t parent=0,
+                             bool contiguous=false)
 {
   count=0;
   const auto limit=FAT32ClusLimit(dv);
   if (c<2 || c>=limit)
     return false;
+  constexpr uint64_t links=BLK_SIZE/sizeof(uint32_t);
+  uint32_t table[links];
+  uint64_t cached=UINT64_MAX;
   uint32_t checkpoint=c;
   uint64_t span=1,steps=0;
   // Check for cycles without alternating between two FAT sectors.
   while (count<limit-2) {
     count++;
     uint32_t next;
-    if (!FAT32Next(dv,c,next))
+    if constexpr (stream) {
+      // The stream holds the drive lock throughout validation.
+      if (c==parent || c==uint64_t(dv.root_clus))
+        return false;
+      const auto sector=c/links;
+      if (cached!=sector) {
+        if (!DrvFATRead(dv,sector,table,0,sizeof(table)))
+          return false;
+        cached=sector;
+      }
+      next=table[c%links]&0x0FFFFFFF;
+    } else if (!FAT32Next(dv,c,next))
       return false;
     if (next>=FAT32_EOC) {
       if (tail)
@@ -251,6 +267,9 @@ static bool FAT32ChainLength(const CDrv &dv,uint64_t c,uint64_t &count,
     }
     if (next==checkpoint)
       return false;
+    if constexpr (stream)
+      if (next<2 || next>=limit || (contiguous && next!=c+1))
+        return false;
     if (++steps==span) {
       checkpoint=next;
       span*=2;
@@ -1333,13 +1352,8 @@ bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow)
   uint64_t need=(blocks+dv.spc-1)/dv.spc,count=0;
   uint32_t c=f.de.clus,tail=0;
   if (c && c<FAT32_EOC) {
-    if (!FAT32ChainLength(dv,c,count)) return false;
-    for (uint64_t i=0;i<count;i++) {
-      if (c==dv.root_clus || c==parent) return false;
-      tail=c;
-      if (!FAT32Next(dv,c,c) ||
-          ((f.flags&FF_CONTIGUOUS) && i+1<count && c!=tail+1)) return false;
-    }
+    if (!FAT32ChainLength<true>(dv,c,count,&tail,parent,f.flags&FF_CONTIGUOUS))
+      return false;
   } else if (f.de.size) return false;
   if (uint64_t(f.de.size)>count*dv.spc*BLK_SIZE) return false;
   if (need<=count) return true;
@@ -1368,6 +1382,26 @@ bool FAT32StreamCluster(CFile &f,uint64_t index,uint32_t &clus)
   while (index--)
     if (!FAT32Next(dv,clus,clus)) return false;
   return FAT32ValidClus(dv,clus);
+}
+
+int64_t FAT32StreamWriteRun(CDrv &dv,uint32_t first,const uint8_t *buf,int64_t blocks)
+{
+  CDiskLock lock(dv);
+  if (!FAT32Writable(dv) || !FAT32ValidClus(dv,first)) return -1;
+  const uint64_t spc=dv.spc;
+  const uint64_t clusters=uint64_t(blocks)/spc;
+  uint64_t run=1;
+  while (run<clusters && run*spc<=128) {
+    uint32_t next;
+    if (!FAT32Next(dv,first+run-1,next)) return -1;
+    if (next!=first+run) break;
+    run++;
+  }
+  // Leave the final cluster in CFile's ordinary dirty buffer.
+  const auto written=(run-1)*spc;
+  if (written && !BlkDevWriteBytes(*dv.bd,buf,FAT32ClusPos(dv,first),written*BLK_SIZE))
+    return -1;
+  return written;
 }
 
 bool FAT32ClusRead(CDrv &dv,uint32_t clus,uint8_t *buf,uint64_t blocks)

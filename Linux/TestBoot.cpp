@@ -34,6 +34,7 @@
 #include "TestGuestFiles.hpp"
 #include "TestInputDevices.hpp"
 #include "TestBootCases.hpp"
+#include "TestOriginalInstall.hpp"
 #include "TestOriginalKernelProject.hpp"
 #include "TestDVDDescriptor.hpp"
 #include "TestISO9660Writer.hpp"
@@ -69,6 +70,8 @@ int main(int argc, char **argv)
   } timing{Clock::now(), mode, std::getenv("CI") != nullptr};
   if (argc==6 && mode=="--original-kernel-project")
     return TestOriginalKernelProject(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
+  if (argc==5 && mode=="--original-install-wizard")
+    return TestOriginalInstall(argv[2],argv[3],fs::absolute(argv[4]));
   if (argc==6 && mode=="--iso9660-writer")
     return TestISO9660Writer(argv[2],argv[3],fs::absolute(argv[4]),argv[5]);
   if (argc==6 && (mode=="--dvd-supplementary" || mode=="--dvd-supplementary-reference"))
@@ -1267,10 +1270,7 @@ int main(int argc, char **argv)
             pass?"FAT32 persisted format\nFAT32 format probe 0F\n":
                  "FAT32 format mutation 3F\nFAT32 format probe 0F\n",'1');
         else if (stream)
-          CheckProgramOutput(output,"/Fat32StreamProbe.HC",
-              pass?"FAT32 persisted streams\nFAT32 stream probe 3F\n":
-                   "Copying C:/ZIP.BIN.Z to C:/ZIP2.BIN.Z\n"
-                   "FAT32 stream mutation 3F\nFAT32 stream probe 3F\n",'1');
+          VerifyFAT32StreamOutput(output,pass!=0);
         else CheckProgramOutput(output,"/Fat32WriteProbe.HC",
             pass?"FAT32 persisted files\nFAT32 file probe FF\n":
                  "Make Directory:C:/Work\nMake Directory:C:/Work/Grow\n"

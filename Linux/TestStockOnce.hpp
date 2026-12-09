@@ -8,6 +8,7 @@ static int TestStockOnce(int argc, char **argv)
   const fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
   try {
     VerifyHostModuleMedia(argv[3], "Once.HC", "Once.HC");
+    VerifyHostModuleMedia(argv[3], "Misc/OSInstall.HC", "OSInstall.HC", "Misc");
     VerifyHostModuleMedia(argv[3], "Linux/Fixtures/InputTrainingProbe.HC",
                           "InputTrainingProbe.HC");
     VerifyHostModuleMedia(argv[3], "Linux/Fixtures/FileEditorProbe.HC",
@@ -25,8 +26,11 @@ static int TestStockOnce(int argc, char **argv)
       VerifyHostModuleMedia(argv[3], fs::path("Misc/Tour") / file,
                             file.c_str(), "Misc/Tour");
     }
-    for (auto stock : {CStockStartup::Decline, CStockStartup::Tour}) {
-      const auto run = dir / (stock == CStockStartup::Decline ? "decline" : "tour");
+    for (const auto &[stock, phase] :
+         {std::pair{CStockStartup::Decline, "decline"},
+          std::pair{CStockStartup::Tour, "tour"},
+          std::pair{CStockStartup::Install, "install"}}) {
+      const auto run = dir / phase;
       fs::create_directories(run);
       CMonitor vm(argv[2], argv[3], run, "pc", "512", false);
       vm.Connect();
