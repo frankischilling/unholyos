@@ -5,6 +5,7 @@ LD := ld
 ADDR2LINE := addr2line
 HOSTCXX := g++
 QEMU := qemu-system-x86_64
+QEMU_AUDIODEV ?= sdl,id=spk
 HOSTCXXFLAGS := -std=c++20 -O2 -Wall -Wextra -Werror
 KERNEL_A_HEADERS := Kernel/KernelA.hpp Kernel/KernelAGraphics.hpp
 KERNEL_SOURCE_LISTS := Kernel/BlkDev/MakeBlkDev.mk Kernel/Mem/MakeMem.mk Kernel/SerialDev/MakeSerialDev.mk Adam/Opt/Boot/MakeBoot.mk
@@ -1918,7 +1919,7 @@ test-sprite-mesh-editor: $(SPRITE_CODE_TEST_ISO) $(BOOT_TEST)
 test: test-sprite-mesh-editor
 
 run: $(ISO)
-	$(QEMU) -machine pc -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio
+	$(QEMU) -machine pc,pcspk-audiodev=spk -audiodev "$(QEMU_AUDIODEV)" -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio
 
 include Linux/MakeDistroTests.mk
 
