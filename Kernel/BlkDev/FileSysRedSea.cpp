@@ -184,13 +184,15 @@ static bool RedSeaNameEq(const char (&disk_name)[CDIR_FILENAME_LEN],
 }
 
 bool RedSeaFileFind(const CDrv &dv, uint64_t dir, const char *name,
-                    bool directory, CRedSeaDirEntry &entry)
+                    CRedSeaDirEntry &entry,uint64_t flags)
 {
   MemSet(&entry, 0, sizeof(entry));
   CRedSeaDirEntry block[BLK_SIZE / sizeof(CRedSeaDirEntry)];
   auto *buf = reinterpret_cast<uint8_t *>(block);
-  if (dv.fs_type != FSt_REDSEA || !FileNameChk(name) ||
-      !RedSeaExtent(dv, dir, BLK_SIZE) ||
+  if (dv.fs_type!=FSt_REDSEA || !FileNameChk(name))
+    return false;
+  CDiskLock lock(const_cast<CDrv &>(dv),CDiskLock::Mode::Ownership);
+  if (!RedSeaExtent(dv, dir, BLK_SIZE) ||
       !DrvReadBytes(dv, buf, dir * BLK_SIZE, BLK_SIZE))
     return false;
   uint64_t size = block[0].size;
@@ -205,7 +207,7 @@ bool RedSeaFileFind(const CDrv &dv, uint64_t dir, const char *name,
       if (!candidate.name[0])
         return false;
       if (!(candidate.attr & RS_ATTR_DELETED) &&
-          directory == bool(candidate.attr & RS_ATTR_DIR) &&
+          FileFindAttr(candidate.attr,flags) &&
           RedSeaNameEq(candidate.name, name)) {
         entry = candidate;
         return true;

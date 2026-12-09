@@ -22,6 +22,7 @@ DiskCacheProbe
 StorageLifecycleProbe
 DirectoryLockProbe
 WholeFileReadProbe
+FileFindOrderProbe
 StorageLifecycleNativeProbe
 FileBackedRedSeaProbe
 FileBackedRedSeaWriteProbe

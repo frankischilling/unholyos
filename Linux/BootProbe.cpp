@@ -139,8 +139,8 @@ static void BootProbeList(const CDrv &dv,const char *path,bool compile)
 static void BootDVDReport(const CDrv &dv)
 {
   CRedSeaDirEntry boot, kernel;
-  if (!RedSeaFileFind(dv, dv.root_clus, "0000Boot", true, boot) ||
-      !RedSeaFileFind(dv, boot.clus, "0000Kernel.BIN.C", false, kernel)) {
+  if (!RedSeaFileFind(dv, dv.root_clus, "0000Boot", boot, FUF_JUST_DIRS) ||
+      !RedSeaFileFind(dv, boot.clus, "0000Kernel.BIN.C", kernel, FUF_JUST_FILES)) {
     BootSerialReport("Kernel file not found on boot DVD\r\n");
     return;
   }
@@ -187,7 +187,7 @@ void BootCompilerImageReport(const CLoadedModule &module)
 void BootOpcodeResourceReport(const CDrv &dvd)
 {
   CRedSeaDirEntry probe;
-  if (!RedSeaFileFind(dvd, dvd.root_clus, "OpcodeProbe.HC", false, probe))
+  if (!RedSeaFileFind(dvd, dvd.root_clus, "OpcodeProbe.HC", probe, FUF_JUST_FILES))
     return;
   uint8_t letter = 'Z';
   while (letter >= 'A' && (letter == blkdev.boot_drv_let ||
@@ -403,7 +403,7 @@ static void BootDirectiveReport(const CDrv &dv)
 static void BootDocLexReport(const CDrv &dv)
 {
   CRedSeaDirEntry entry;
-  if (!RedSeaFileFind(dv, dv.root_clus, "TextDemo.HC", false, entry))
+  if (!RedSeaFileFind(dv, dv.root_clus, "TextDemo.HC", entry, FUF_JUST_FILES))
     return;
   const auto used = adam_task->data_heap->used_u8s;
   uint64_t doc_hash = 0, text_hash = 0, sprite_hash = 0;

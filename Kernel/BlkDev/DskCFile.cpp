@@ -330,7 +330,7 @@ CFile *FOpenImageWrite(const char *absolute,CDrv *backing,int64_t cnt,
     FDel(f);
     return nullptr;
   }
-  undo.existed=FsFileFind(*backing,dir,absolute+2+prefix,false,undo.old);
+  undo.existed=FsFileFind(*backing,dir,absolute+2+prefix,undo.old,FUF_JUST_FILES);
   // A failed format must not destroy the existing file. If we cannot
   // retain its contents in memory, decline the replacement before writing.
   if (undo.existed && undo.old.size) {

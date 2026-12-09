@@ -781,7 +781,7 @@ extern "C" void RedSeaFmtCpp(uint8_t drv_let,uint8_t quick);
 extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv);
 extern "C" void RedSeaFreeLstBuildCpp(CDrv *dv);
 bool RedSeaFileFind(const CDrv &dv, uint64_t dir, const char *name,
-                    bool directory, CRedSeaDirEntry &entry);
+                    CRedSeaDirEntry &entry,uint64_t flags);
 bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
                     uint8_t *buf, size_t bytes);
 bool RedSeaFileLookup(const CDrv &dv, const char *path, bool alternate,
@@ -795,7 +795,7 @@ bool FAT32Fmt(CDrv &dv, bool quick);
 bool DrvTypeSet(CDrv &dv,uint8_t type,bool write,uint64_t *partition_size=nullptr);
 bool BlkWriteZero(CDrv &dv, uint64_t blk, uint64_t cnt);
 bool FAT32FileFind(const CDrv &dv, uint64_t dir, const char *name,
-                   bool directory, CRedSeaDirEntry &entry);
+                   CRedSeaDirEntry &entry,uint64_t flags);
 bool FAT32FileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
                    uint8_t *buf, size_t bytes);
 bool FAT32FilesFind(CDrv &dv, uint64_t clus, const char *directory,
@@ -822,8 +822,8 @@ inline bool ReadableFS(const CDrv &dv)
          (dv.fs_type==FSt_ISO9660 && dv.file_system_info_sect>=16 &&
           dv.root_clus>0 && dv.size>0);
 }
-bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,bool directory,
-                  CRedSeaDirEntry &entry);
+bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,
+                  CRedSeaDirEntry &entry,uint64_t flags);
 bool ISO1FileRead(const CDrv &dv,const CRedSeaDirEntry &entry,uint64_t pos,
                   uint8_t *buf,size_t bytes);
 bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const char *mask,
@@ -844,8 +844,13 @@ bool Name2ParentDirClus(const CDrv &dv, const char *path, size_t count,
 extern "C" uint64_t Name2DirClusCpp(CDrv *dv,const char *dirname);
 extern "C" uint64_t Name2ParentDirClusCpp(CDrv *dv,const char *dirname);
 bool FsIsDir(const CDrv &dv, const char *path);
-bool FsFileFind(const CDrv &dv, uint64_t dir, const char *name,
-                bool directory, CRedSeaDirEntry &entry);
+inline bool FileFindAttr(uint16_t attr,uint64_t flags)
+{
+  return !(flags & (attr&RS_ATTR_DIR?FUF_JUST_FILES:FUF_JUST_DIRS));
+}
+
+bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,
+                CRedSeaDirEntry &entry,uint64_t flags);
 bool FsFileLookup(const CDrv &dv, const char *path, bool alternate,
                    bool scan_parents, CRedSeaDirEntry &entry, size_t &prefix);
 uint64_t RedSeaAllocClus(const CDrv &dv, uint64_t blocks);
