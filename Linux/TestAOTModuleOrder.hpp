@@ -606,10 +606,11 @@ static void VerifyAsmLabelSums(CCharacterGraphicsTest &test)
   test.enter_setup("CBlkDev *sumbd=BlkDevNextFreeSlot('B',BDT_RAM);");
   test.enter_setup("sumbd->max_blk=511;BlkDevAdd(sumbd,,0,1);Drv('B');");
   test.enter_setup("I64 aotsize;U8 *aotbin,*sum=CAlloc(512);");
-  test.enter_setup(R"(CatPrint(sum,"asm {JA:\nDU64 17;\nJB:\nDU64 19;\n");)");
-  test.enter_setup(R"(CatPrint(sum,"JC:\nDU64 23;\nJD:\nDU64 29;\n");)");
-  test.enter_setup(R"(CatPrint(sum,"JitSums::\nDU64 (JB-JA)+(JD-JC);\n");)");
-  test.enter_setup(R"(CatPrint(sum,"DU64 (JE-JD)-(JB-JA);\nJE:\nDU64 31;}\n");)");
+  test.enter_setup(R"(CatPrint(sum,"asm {SJA:\nDU64 17;\nSJB:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(sum,"SJC:\nDU64 23;\nSJD:\nDU64 29;\n");)");
+  test.enter_setup(R"(CatPrint(sum,"JitSums::\nDU64 (SJB-SJA)+(SJD-SJC);\n");)");
+  test.enter_setup(R"(CatPrint(sum,"DU64 (SJE-SJD)-(SJB-SJA);\n");)");
+  test.enter_setup(R"(CatPrint(sum,"SJE:\nDU64 31;}\n");)");
   test.enter_setup(R"(FileWrite("JITSUM.HC",sum,StrLen(sum));)");
   test.enter_setup(R"(ExeFile("JITSUM.HC");)");
   test.enter_setup("I64 *js=JitSums(I64 *);");
