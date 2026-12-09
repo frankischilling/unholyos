@@ -2322,6 +2322,9 @@ to check both the inner handler and a rethrow to the outer handler.
 The random demo draws both point plots and prints the signed 16-bit
 sequences for seeds 1 and 2. The test checks these values and verifies
 that reseeding with 1 repeats the first sequence.
+Terry A. Davis's original Demo/ScrnCodes.HC draws all 256 character
+codes into the text layer. The same DVD test checks every cell and
+verifies that dismissing the demo restores the previous draw callback.
 
 The DVD also includes Terry A. Davis's original `Demo/MultiCore/Primes.HC`
 (pinned blob `606fec4b5dca43768ef8c975fa66c9c453d4f357`).
