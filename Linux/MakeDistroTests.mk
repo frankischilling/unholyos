@@ -158,6 +158,12 @@ test-dvd-supplementary: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
 
 test: test-dvd-supplementary
 
+.PHONY: test-iso9660-writer
+test-iso9660-writer: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
+	$(BOOT_TEST) --iso9660-writer "$(QEMU)" $(ISO) $(BUILD)/iso9660-writer $(FAT_WRITE_DISK)
+
+test: test-iso9660-writer
+
 RAM_BOOT_TEST_ISO := $(BUILD)/ram-boot-test.iso
 RAM_BOOT_TEST_KERNEL := $(BUILD)/Linux/KernelRAMTest.BIN.C
 

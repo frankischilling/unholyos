@@ -36,6 +36,7 @@
 #include "TestBootCases.hpp"
 #include "TestOriginalKernelProject.hpp"
 #include "TestDVDDescriptor.hpp"
+#include "TestISO9660Writer.hpp"
 #include "TestBootUsage.hpp"
 #include "TestTextProgram.hpp"
 #include "TestDocPlainToggle.hpp"
@@ -68,6 +69,8 @@ int main(int argc, char **argv)
   } timing{Clock::now(), mode, std::getenv("CI") != nullptr};
   if (argc==6 && mode=="--original-kernel-project")
     return TestOriginalKernelProject(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
+  if (argc==6 && mode=="--iso9660-writer")
+    return TestISO9660Writer(argv[2],argv[3],fs::absolute(argv[4]),argv[5]);
   if (argc==6 && (mode=="--dvd-supplementary" || mode=="--dvd-supplementary-reference"))
     return TestDVDSupplementary(argv[2],argv[3],fs::absolute(argv[4]),argv[5],
                                 mode.ends_with("-reference"));

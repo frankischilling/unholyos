@@ -14,7 +14,7 @@ build and runtime evidence.
 | `0000Boot` | 1 | 0 | 1 |
 | `Kernel` | 78 | 72 | 6 |
 | `Compiler` | 37 | 34 | 3 |
-| `Adam` outside DolDoc | 108 | 97 | 11 |
+| `Adam` outside DolDoc | 108 | 98 | 10 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
 | `Apps` | 73 | 36 | 37 |
 | `Demo` | 224 | 130 | 94 |
@@ -22,9 +22,9 @@ build and runtime evidence.
 | `Misc` | 18 | 15 | 3 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **518** | **168** |
+| **Total** | **686** | **519** | **167** |
 
-The missing paths include 141 HolyC source or declaration files and 27 other files. Each is listed below.
+The missing paths include 140 HolyC source or declaration files and 27 other files. Each is listed below.
 
 ## DolDoc
 
@@ -250,7 +250,7 @@ Compiler/Compiler.PRJ
 </details>
 
 <details>
-<summary>Adam (12)</summary>
+<summary>Adam (10)</summary>
 
 ```text
 Adam/ABlkDev/ChkDsk.HC
@@ -260,7 +260,6 @@ Adam/AutoComplete/MakeAC.HC
 Adam/Ctrls/MakeCtrls.HC
 Adam/God/MakeGod.HC
 Adam/Gr/GrMV.HC
-Adam/Opt/Boot/DskISO9660.HC
 Adam/Opt/Boot/MakeBoot.HC
 Adam/Opt/Utils/MakeUtils.HC
 Adam/Opt/Utils/TOS.HC

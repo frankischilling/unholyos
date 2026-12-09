@@ -164,7 +164,7 @@ void DrvRepHC();
 void BlkDevChkHC();
 void Let2BlkDevHC();
 void Mount2HC(),MountHC(),UnmountHC(),MountFileHC(),GetBaseUnitHC();
-void RedSeaISOHC(),RedSeaISO9660HC();
+void RedSeaISOHC(),RedSeaISO9660HC(),ISO9660ISOHC();
 void FileWriteHC(), BlkDevNextFreeSlotHC(), BlkDevAddHC(), Let2DrvHC();
 void FSizeHC(), FOpenHC(), FCloseHC(), FBlkReadHC(), FBlkWriteHC();
 void FileAttrHC(), CopySingleHC();
@@ -922,6 +922,7 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"ScanFlags", reinterpret_cast<uintptr_t>(ScanFlagsHC)},
       {"RedSeaISO", reinterpret_cast<uintptr_t>(RedSeaISOHC)},
       {"RedSeaISO9660", reinterpret_cast<uintptr_t>(RedSeaISO9660HC)},
+      {"ISO9660ISO", reinterpret_cast<uintptr_t>(ISO9660ISOHC)},
       {"BlkDevNextFreeSlot", reinterpret_cast<uintptr_t>(BlkDevNextFreeSlotHC)},
       {"BlkDevAdd", reinterpret_cast<uintptr_t>(BlkDevAddHC)},
       {"Let2Drv", reinterpret_cast<uintptr_t>(Let2DrvHC)},
