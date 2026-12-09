@@ -1194,6 +1194,13 @@ press.
 
 ## PC speaker
 
+The DVD includes Terry A. Davis's original `Demo/Snd/ASCIIOrgan.HC`,
+`MorseCode.HC`, and `WaterFowl.HC` byte-for-byte from the pinned checkout.
+`make test-keyboard-sound-demos` checks two ASCIIOrgan pitches, MorseCode
+decoding of short and long presses, and speaker shutoff. The WaterFowl
+test samples window updates while the song plays and checks that a
+keypress restores the previous draw callback and song task.
+
 `Kernel/KMisc.cpp` follows `Kernel/KMisc.HC` for note conversion, PIT
 channel 2 programming, mute, beep, and sound event capture.
 `F64Log2Bits` in `Kernel/KMathA.asm` uses the x87 instruction sequence
