@@ -30,7 +30,8 @@ static inline uint64_t ReadWidth(const uint8_t *ptr, size_t width)
 }
 
 template<typename Record, typename Visit>
-bool LoadPatchRecords(const uint8_t *image, const CBinFile &header, Visit visit)
+bool LoadPatchRecords(const uint8_t *image, const CBinFile &header, Visit visit,
+                      bool allow_tail_abs = false)
 {
   size_t payload = header.patch_table_offset - BIN_HEADER_SIZE;
   auto *p = image + header.patch_table_offset;
@@ -81,9 +82,13 @@ bool LoadPatchRecords(const uint8_t *image, const CBinFile &header, Visit visit)
         if (rec.value > size_t(end - p) / sizeof(uint32_t))
           return false;
         rec.offsets = p;
+        // An absolute relocation can start in the last bytes of the payload.
+        // The four-byte addition then reaches the patch table header.
+        const size_t limit = rec.type == IET_ABS_ADDR && allow_tail_abs
+            ? header.file_size - BIN_HEADER_SIZE : payload;
         for (uint32_t i = 0; i < rec.value; i++) {
           size_t target = ReadWidth(p, sizeof(uint32_t));
-          if (target > payload || width > payload - target)
+          if (target >= payload || width > limit - target)
             return false;
           p += sizeof(uint32_t);
         }
