@@ -309,7 +309,8 @@ static int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
   }
   case JOBT_SPAWN_TASK:
     job->spawned_task = SpawnCpp(reinterpret_cast<uintptr_t>(job->addr),
-        job->fun_arg, reinterpret_cast<const char *>(job->aux_str), -1,
+        job->fun_arg, job->aux_str ?
+            reinterpret_cast<const char *>(job->aux_str) : "Unnamed", -1,
         reinterpret_cast<CTask *>(job->aux1), job->aux2, flags);
     break;
   default:

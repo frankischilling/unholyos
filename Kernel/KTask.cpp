@@ -512,9 +512,9 @@ void TaskDel(CTask *task)
   Free(task);
 }
 
-static CTask *SpawnQue(uintptr_t fp_start_addr, uint8_t *data,
-                       const char *name, int64_t target_cpu, CTask *parent,
-                       int64_t stk_size, uint64_t flags)
+extern "C" CTask *SpawnQueCpp(uintptr_t fp_start_addr,uint8_t *data,
+                              const char *name,int64_t target_cpu,CTask *parent,
+                              int64_t stk_size,uint64_t flags)
 {
   auto *job = JobQueCpp(fp_start_addr, data, target_cpu,
                         flags & ~JOBF_FREE_ON_COMPLETE, JOBT_SPAWN_TASK, name,
@@ -541,8 +541,8 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
       (!fp_start_addr && (flags & JOBF_ADD_TO_QUE)))
     return nullptr;
   if (target_cpu >= 0 && target_cpu != cpu->num)
-    return SpawnQue(fp_start_addr, data, task_name, target_cpu, parent, stk_size,
-                    flags);
+    return SpawnQueCpp(fp_start_addr,data,task_name,target_cpu,parent,stk_size,
+                      flags);
   if (!parent)
     parent = cpu->seth_task;
   if (!TaskValidateCpp(parent))

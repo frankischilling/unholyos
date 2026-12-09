@@ -1078,6 +1078,10 @@ child belong to different CPUs. The task's saved `gs` field inherits
 from its parent, while the target CPU's hardware GS base identifies
 where the task runs. Explicit same-core spawning uses the native
 direct path.
+The HolyC `SpawnQue` entry follows `Kernel/MultiProc.HC::SpawnQue`.
+It posts a spawn request to the selected Seth task, waits for the result,
+and returns the new task. A queue request without a name gets `"Unnamed"`
+from `Kernel/Job.HC::JobRunOne`.
 
 `lock` in `Compiler/PrsStmt.cpp` scopes to the next statement or
 block, following `PrsStmt.HC` and `PrsLib.HC`. The native backend
