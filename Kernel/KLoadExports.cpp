@@ -178,7 +178,7 @@ void LinkChkHC();
 void CompressBufHC(), ExpandBufHC();
 void _ARC_ENTRY_GET(), ArcCompressBufHC(), ArcFinishCompressionHC(),
     ArcExpandBufHC(), ArcCtrlNewHC(), ArcCtrlDelHC();
-void BlkReadHC(), BlkWriteHC();
+void BlkReadHC(), BlkWriteHC(), BlkWriteZeroHC();
 void ATAReadBlksHC(),ATAWriteBlksHC();
 void ClusNumNextHC();
 void Clus2BlkHC();
@@ -927,6 +927,7 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"Let2Drv", reinterpret_cast<uintptr_t>(Let2DrvHC)},
       {"BlkRead", reinterpret_cast<uintptr_t>(BlkReadHC)},
       {"BlkWrite", reinterpret_cast<uintptr_t>(BlkWriteHC)},
+      {"BlkWriteZero", reinterpret_cast<uintptr_t>(BlkWriteZeroHC)},
       {"ATAReadBlks", reinterpret_cast<uintptr_t>(ATAReadBlksHC)},
       {"ATAWriteBlks", reinterpret_cast<uintptr_t>(ATAWriteBlksHC)},
       {"ClusNumNext", reinterpret_cast<uintptr_t>(ClusNumNextHC)},

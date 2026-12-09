@@ -2982,6 +2982,16 @@ or extends beyond the device. The mount path retains validated partition
 entries when traversal encounters a bad link. `Fmt` honors confirmation
 and checks the device's write protection.
 
+The HolyC `BlkWriteZero` entry follows `Kernel/BlkDev/DskBlk.HC`. It
+uses a 2,048-block zero buffer, writes through `BlkWrite`, and yields
+after each chunk. Larger writes to devices other than RAM disks show
+the `Zeroing` progress message. On a drive or write-protection error,
+the native entry frees the buffer and clears its progress before
+raising the exception. Write protection takes precedence over an invalid
+block range, as in `BlkWrite`. `DiskCacheProbe.HC` checks zero and negative
+counts, a write that spans two chunks, write protection, and the blocks
+on either side.
+
 `FileSysRedSea.cpp::RedSeaFormatDrive` follows `RedSeaFmt` for ATA
 partitions and shares the formatter used by RAM and file-backed volumes.
 The partition entry uses FAT32 type `0x0B`, matching `RedSeaFmt`'s call
