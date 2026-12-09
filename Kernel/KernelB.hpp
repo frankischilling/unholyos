@@ -832,6 +832,7 @@ inline bool WritableFS(const CDrv &dv)
           (dv.fs_type==FSt_FAT32 && dv.bd->type==BDT_ATA));
 }
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0);
+size_t Name2DirPrefix(const CDrv &dv, const char *path);
 bool Name2DirClus(const CDrv &dv, const char *path, size_t count, uint64_t &dir);
 bool Name2ParentDirClus(const CDrv &dv, const char *path, size_t count,
                         uint64_t &parent);

@@ -4297,10 +4297,16 @@ The native mount path still requires canonical drive letters, supported
 device types and validated partition geometry. Its slot locking is not
 the reference's task-owned lock protocol, and its writable filesystem
 guard deliberately rejects writes to read-only disks. The reference's
-removable-media initialization sequence remains partial. Directory resolution uses the existing bounded
-filesystem lookup and lacks the reference drive lock; failure and
-allocation-exhaustion paths are not fully matched. See [Rewrite audit](RewriteAudit.md)
-for their dependencies.
+removable-media initialization sequence remains partial. See [Rewrite audit](RewriteAudit.md)
+for the remaining failure and allocation-exhaustion paths.
+
+`DskStrB.cpp` holds the drive and device locks from root-cluster selection
+through the last path component, following `Name2DirClus` and
+`Name2ParentDirClus` in `Kernel/BlkDev/DskStrB.HC`. The storage lifecycle
+probe checks that a second task waits for either root lookup and that a
+lookup preserves locks already held by its caller. When a saved directory
+disappears, `DirContextDel` restores the deepest surviving parent, matching
+the original `Drv` and `Cd` sequence.
 
 ## Cluster and directory-entry services
 
