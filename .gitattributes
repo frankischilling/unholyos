@@ -448,4 +448,7 @@ Demo/ParenWarn.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/SubSwitch.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/RandDemo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/ScrnCodes.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/MemDemo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/MsgLoop.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Print.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/MultiCore/MPPrint.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
