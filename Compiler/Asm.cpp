@@ -73,6 +73,7 @@ public:
 
   ~CAsm()
   {
+    AsmDeferredExpressionsDel(expressions);
     while (symbols) {
       auto *sym = symbols;
       symbols = sym->next;
@@ -410,6 +411,8 @@ private:
 
   CAsmLabelPart LabelPart(CAsmSymbol *symbol) const
   {
+    if (!aot)
+      return {symbol};
     if (symbol->block && (!coc || symbol->block==this))
       return {nullptr,nullptr,symbol->block->origin+symbol->offset,1};
     if (!coc && !symbol->scope)
@@ -432,7 +435,7 @@ private:
     auto &code=expr.ctrl;
     uint64_t bits=num.addend;
     if (num.plus || num.minus) {
-      if (!aot || !LabelDistance(num))
+      if (!LabelDistance(num))
         return NO_IC;
       CAsmLabelDistance parts{nullptr,LabelPart(num.plus),LabelPart(num.minus)};
       auto *term=&parts;
@@ -451,8 +454,11 @@ private:
       auto plus=AsmLabelOperand(code,term->plus);
       auto minus=AsmLabelOperand(code,term->minus);
       auto diff=code.Add({0,plus,minus,IC_SUB,num.type,false,false,true});
-      return bits ? code.Add({bits,diff,NO_IC,IC_ADD_CONST,num.type,
-                              false,false,true}) : diff;
+      if (bits && diff!=NO_IC)
+        diff=code.Add({bits,diff,NO_IC,IC_ADD_CONST,num.type,false,false,true});
+      if (diff!=NO_IC)
+        code.code[diff].asm_distance=true;
+      return diff;
     }
     return code.Add({bits, NO_IC, NO_IC,
                      num.type == RT_F64 ? IC_IMM_F64 : IC_IMM_I64,
@@ -464,8 +470,10 @@ private:
     if (n.deferred || rhs.deferred)
       return false;
     const bool add_sub=op==IC_ADD || op==IC_SUB;
+    const bool lhs_distance=expr && LabelDistance(n);
+    const bool rhs_distance=expr && LabelDistance(rhs);
     if (n.value != NO_IC || rhs.value != NO_IC ||
-        (expr && aot && !add_sub && (LabelDistance(n) || LabelDistance(rhs)))) {
+        (add_sub ? lhs_distance && rhs_distance : lhs_distance || rhs_distance)) {
       if (!expr || n.c_address || rhs.c_address || op == IC_ASSIGN ||
           ICIsCompoundAssign(op))
         return false;
@@ -474,7 +482,11 @@ private:
       if (left == NO_IC || right == NO_IC)
         return false;
       n={};
-      n.value = PrsBinaryValue(expr->ctrl, cc.htc.hash_table_lst, left, right, op);
+      auto &code=expr->ctrl;
+      n.value=PrsBinaryValue(code,cc.htc.hash_table_lst,left,right,op);
+      if (n.value!=NO_IC)
+        code.code[n.value].asm_distance=code.code[left].asm_distance ||
+                                        code.code[right].asm_distance;
       return n.value != NO_IC;
     }
     if (n.type == RT_F64 || rhs.type == RT_F64)
@@ -504,13 +516,16 @@ private:
     CAOT expr_aot;
     expr_aot.size = origin + size;
     n.type = expr.ctrl.code[n.value].type;
-    auto *machine = COCCompile(expr.ctrl, n.value, n.type, nullptr, &expr_aot);
-    aot->has_module_imports |= expr_aot.has_module_imports;
+    auto *machine = COCCompile(expr.ctrl, n.value, n.type, nullptr,
+                               aot ? &expr_aot : nullptr);
+    if (aot)
+      aot->has_module_imports |= expr_aot.has_module_imports;
     if (!machine)
       return false;
     n.value = NO_IC;
     if (expr.distances) {
-      n.deferred=AsmDeferExpression(*aot,machine,expr.distances);
+      auto *&owner=aot ? aot->asm_expressions : expressions;
+      n.deferred=AsmDeferExpression(owner,machine,expr.distances);
       if (n.deferred)
         return true;
       Free(machine);
@@ -1277,6 +1292,7 @@ private:
   CAsmSymbol *symbols = nullptr, *rip = nullptr;
   CAsmSymbol *imports = nullptr;
   CAsmUnresolvedRef *fixups = nullptr;
+  CAsmDeferredExpr *expressions = nullptr;
 };
 
 bool AsmExpressionValue(const CCmpState &state,uint64_t &value)

@@ -80,17 +80,28 @@ void AsmLabelDistancesDel(CAsmLabelDistance *distances)
   }
 }
 
-CAsmDeferredExpr *AsmDeferExpression(CAOT &aot,uint8_t *machine,
+CAsmDeferredExpr *AsmDeferExpression(CAsmDeferredExpr *&expressions,uint8_t *machine,
                                       CAsmLabelDistance *&distances)
 {
   auto *expr=reinterpret_cast<CAsmDeferredExpr *>(
       MAlloc(sizeof(CAsmDeferredExpr),CurrentTask()->data_heap));
   if (!expr)
     return nullptr;
-  *expr={aot.asm_expressions,machine,distances,0,0,false,false};
-  aot.asm_expressions=expr;
+  *expr={expressions,machine,distances,0,0,false,false};
+  expressions=expr;
   distances=nullptr;
   return expr;
+}
+
+void AsmDeferredExpressionsDel(CAsmDeferredExpr *expressions)
+{
+  while (expressions) {
+    auto *expr=expressions;
+    expressions=expr->next;
+    AsmLabelDistancesDel(expr->distances);
+    Free(expr->machine);
+    Free(expr);
+  }
 }
 
 static bool AsmAddGlobal(const CCmpCtrl &cc,const CAOT *aot,CAsmValue &value,
@@ -157,7 +168,7 @@ static bool AsmAddSymbol(const CCmpCtrl &cc,const CAOT *aot,CCodeCtrl *coc,
   return true;
 }
 
-static bool AsmEvalDeferred(CCmpState &state,CAOT &aot,CAsmDeferredExpr &expr,
+static bool AsmEvalDeferred(CCmpState &state,CAOT *aot,CAsmDeferredExpr &expr,
                             size_t line_num)
 {
   if (expr.ready)
@@ -168,7 +179,7 @@ static bool AsmEvalDeferred(CCmpState &state,CAOT &aot,CAsmDeferredExpr &expr,
       if (!part->name)
         continue;
       CAsmValue value{0,0,false};
-      if (!AsmResolveNames(state.cc,aot,value,part->name,nullptr,line_num))
+      if (!aot || !AsmResolveNames(state.cc,*aot,value,part->name,nullptr,line_num))
         return false;
       part->value=value.num-value.bases*expr.base;
       part->bases=value.bases;
@@ -186,14 +197,15 @@ static bool AsmEvalDeferred(CCmpState &state,CAOT &aot,CAsmDeferredExpr &expr,
   return true;
 }
 
-static bool AsmPrepareDeferred(CCmpState &state,CAOT &aot,CCodeCtrl *coc,
-                               CAsmDeferredExpr &expr,size_t origin,size_t line_num)
+static bool AsmPrepareDeferred(CCmpState &state,CAOT *aot,CCodeCtrl *coc,
+                               CAsmDeferredExpr &expr,size_t origin,
+                               uintptr_t base,size_t line_num)
 {
   if (expr.prepared)
     return true;
   auto *heap=CurrentTask()->data_heap;
   bool pending=false;
-  expr.base=coc ? origin : 0;
+  expr.base=aot && coc ? origin : 0;
   for (auto *term=expr.distances;term;term=term->next) {
     CAsmLabelPart *parts[]{&term->plus,&term->minus};
     for (auto *part:parts) {
@@ -201,15 +213,15 @@ static bool AsmPrepareDeferred(CCmpState &state,CAOT &aot,CCodeCtrl *coc,
         continue;
       CAsmValue value{0,0,false};
       const char *name=nullptr;
-      if (!AsmAddSymbol(state.cc,&aot,coc,value,part->symbol,1,name))
+      if (!AsmAddSymbol(state.cc,aot,coc,value,part->symbol,1,name))
         return false;
       // A later assembly block may define the label. The current
       // assembler's symbol does not live past the end of its block.
       if (name && !(part->name=StrNew(name,heap)))
         return false;
       part->symbol=nullptr;
-      part->value=value.num-value.bases*expr.base;
-      part->bases=value.bases;
+      part->value=value.num+value.bases*(base-expr.base);
+      part->bases=aot ? value.bases : 0;
       pending|=name!=nullptr;
     }
   }
@@ -280,10 +292,10 @@ bool AsmResolve(CCmpState &state,CAOT *aot,CCodeCtrl *coc,size_t origin,
       : symbol && symbol->imported ? symbol->name : nullptr;
   const size_t rip=origin+fix.offset;
   if (auto *expr=fix.num.deferred) {
-    if (!aot || !AsmPrepareDeferred(state,*aot,coc,*expr,origin,fix.line_num))
+    if (!AsmPrepareDeferred(state,aot,coc,*expr,origin,base,fix.line_num))
       return false;
     if (!expr->ready)
-      return AOTAsmRefAdd(*aot,fix,rip,value,nullptr,nullptr);
+      return aot && AOTAsmRefAdd(*aot,fix,rip,value,nullptr,nullptr);
     value.num+=expr->value;
   }
   if (aot && import) {
@@ -326,7 +338,7 @@ bool AOTGlblsResolve(CCmpState &state,CAOT &aot)
       return false;
     auto value=ref->value;
     if (auto *expr=ref->expression) {
-      if (!AsmEvalDeferred(state,aot,*expr,ref->line_num))
+      if (!AsmEvalDeferred(state,&aot,*expr,ref->line_num))
         return false;
       value.num+=expr->value;
     }
@@ -344,12 +356,8 @@ void AOTAsmRefsDel(CAOT &aot)
     aot.asm_unresolved=ref->next;
     Free(ref);
   }
-  while (auto *expr=aot.asm_expressions) {
-    aot.asm_expressions=expr->next;
-    AsmLabelDistancesDel(expr->distances);
-    Free(expr->machine);
-    Free(expr);
-  }
+  AsmDeferredExpressionsDel(aot.asm_expressions);
+  aot.asm_expressions=nullptr;
 }
 
 bool AsmUnresolvedAdd(CCmpCtrl &cc,CHeapCtrl *hc,CAsmUnresolvedRef *&fixups,

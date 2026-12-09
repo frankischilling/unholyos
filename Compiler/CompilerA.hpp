@@ -668,6 +668,7 @@ struct CIntermediateCode
   uint32_t ptr_from_right = NO_IC; // Original right-side pointer used for sizing.
   bool locked = false;
   bool to_i64_call = false;
+  bool asm_distance = false;
 };
 
 struct CICTraceSpan
@@ -873,8 +874,9 @@ bool AsmGlobalAddress(const CHashGlblVar &var, const CAOT *aot, uint64_t &addres
 bool AsmResolve(CCmpState &state, CAOT *aot, CCodeCtrl *coc, size_t origin,
                 const CAsmUnresolvedRef &fix, uint8_t *dest, uintptr_t base);
 void AsmLabelDistancesDel(CAsmLabelDistance *distances);
-CAsmDeferredExpr *AsmDeferExpression(CAOT &aot,uint8_t *machine,
+CAsmDeferredExpr *AsmDeferExpression(CAsmDeferredExpr *&expressions,uint8_t *machine,
                                       CAsmLabelDistance *&distances);
+void AsmDeferredExpressionsDel(CAsmDeferredExpr *expressions);
 bool AOTAsmImportAdd(CAsmSymbol &symbol, size_t rip, uint8_t type);
 bool AOTAsmImports(CAOT &aot, const CHashTable &table, CAsmSymbol *imports,
                    bool in_fun);

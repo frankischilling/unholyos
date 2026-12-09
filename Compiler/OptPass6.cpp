@@ -38,6 +38,8 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
     case IC_RBP:
     case IC_DATA_ADDR:
     case IC_GLBL_ADDR:
+    case IC_ABS_ADDR:
+    case IC_ASM_ADDR_SLOT:
       return true;
     case IC_CALL: case IC_CALL_INDIRECT:
       // The emitter spills the live lowest virtual stack slot before
