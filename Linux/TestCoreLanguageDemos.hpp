@@ -1,0 +1,80 @@
+#pragma once
+
+static void VerifyCoreLanguageDemos(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.cmd("I64 dsz;U8 *dout;");
+  auto run=[&](const char *name) {
+    test.cmd("DocClear(,1);0;");
+    const auto file=std::string("::/Demo/")+name+(test.reference?".HC.Z":".HC");
+    test.enter_setup("ExeFile(\""+file+"\");\"Language done %d\\n\",6*7;");
+  };
+  auto done=[&]() {
+    return test.visible(test.wait_text_at_column("Language done 42",1));
+  };
+
+  run("DateTime");
+  const auto date=done();
+  const std::regex date_line(R"([A-Z][a-z]{2} [0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})");
+  const std::regex date_fields(R"(Hour:[0-9]{2} Minute:[0-9]{2} Second:[0-9]{2})");
+  const std::regex day(R"(Day Name:[A-Z][a-z]{2})"),month(R"(Month Name:[A-Z][a-z]{2})");
+  Check(std::regex_search(date,date_line) && std::regex_search(date,date_fields) &&
+        std::regex_search(date,day) && std::regex_search(date,month),
+        ("DateTime output differs\n"+date).c_str());
+
+  run("NullCase");
+  const auto cases=done();
+  size_t at=0;
+  for (const char *label:{"Zero","One","Two","Three","Ten","Eleven"}) {
+    const auto pos=cases.find(label,at);
+    Check(pos!=std::string::npos,("Missing switch case "+std::string(label)+"\n"+cases).c_str());
+    at=pos+std::char_traits<char>::length(label);
+  }
+
+  run("ParenWarn");
+  done();
+  const auto warnings=test.save_diagnostic("paren-warn.dd");
+  const std::regex warning(
+      R"warn(Unnecessary parenthesis "([^"]+)" [^\n]*A="FL:T:/Demo/ParenWarn\.HC(?:\.Z)?,([0-9]+)")warn");
+  constexpr std::pair<const char *,const char *> expected[]{
+      {";","6"},{";","8"},{"(","9"},{";","10"},{";","14"}};
+  auto found=std::sregex_iterator(warnings.begin(),warnings.end(),warning);
+  const auto end=std::sregex_iterator();
+  for (const auto &[token,line]:expected) {
+    Check(found!=end && (*found)[1]==token && (*found)[2]==line,
+          ("ParenWarn token or source link differs\n"+warnings).c_str());
+    ++found;
+  }
+  Check(found==end,"ParenWarn produced extra warnings");
+
+  run("Define");
+  test.wait_text("Spanish(y or n)?");
+  test.key("y");
+  test.wait_text("Salida (Si or No)?");
+  test.type("sI");
+  test.key("ret");
+  done();
+
+  run("Exceptions");
+  test.wait_text("1 (y or n)?");
+  test.key("y");
+  test.wait_text("Caught in D2");
+  test.wait_text("3 (y or n)?");
+  test.key("n");
+  done();
+
+  run("Exceptions");
+  test.wait_text("1 (y or n)?");
+  test.key("n");
+  test.wait_text("2 (y or n)?");
+  test.key("y");
+  const auto caught=done();
+  auto inner=caught.find("D2 hndlr");
+  auto outer=caught.find("Demo hndlr",inner);
+  Check(inner!=std::string::npos && outer!=std::string::npos &&
+        caught.find("Caught in D2")==std::string::npos,
+        ("Nested exception did not reach the outer catch\n"+caught).c_str());
+  std::cout<<"Original demos ran date formatting, implicit switch cases, parentheses warnings, "
+              "localized input, and nested catches\n";
+}

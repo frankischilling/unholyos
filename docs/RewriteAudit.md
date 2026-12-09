@@ -17,14 +17,14 @@ build and runtime evidence.
 | `Adam` outside DolDoc | 108 | 101 | 7 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
 | `Apps` | 73 | 36 | 37 |
-| `Demo` | 224 | 150 | 74 |
+| `Demo` | 224 | 155 | 69 |
 | `Doc` | 97 | 97 | 0 |
 | `Misc` | 18 | 17 | 1 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **545** | **141** |
+| **Total** | **686** | **550** | **136** |
 
-The missing paths include 114 HolyC source or declaration files and 27 other files. Each is listed below.
+The missing paths include 109 HolyC source or declaration files and 27 other files. Each is listed below.
 
 ## DolDoc
 
@@ -309,18 +309,15 @@ Apps/X-Caliber/XCCtrls.HC
 </details>
 
 <details>
-<summary>Demo (74)</summary>
+<summary>Demo (69)</summary>
 
 ```text
-Demo/DateTime.HC
 Demo/DbgDemo.HC
-Demo/Define.HC
 Demo/DolDoc/MenuSprite.HC
 Demo/DolDoc/NumBible.HC
 Demo/DolDoc/UnusedDefine.HC
 Demo/Dsk/DskRaw.HC
 Demo/Dsk/FPrintF.HC
-Demo/Exceptions.HC
 Demo/Games/BattleLines.HC
 Demo/Games/BigGuns.HC
 Demo/Games/BlackDiamond.HC
@@ -358,8 +355,6 @@ Demo/MsgLoop.HC
 Demo/MultiCore/LoadTest.HC
 Demo/MultiCore/MPAdd.HC
 Demo/MultiCore/Palindrome.HC
-Demo/NullCase.HC
-Demo/ParenWarn.HC
 Demo/PhoneNumWords.HC
 Demo/Print.HC
 Demo/RandDemo.HC

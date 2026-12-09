@@ -2313,6 +2313,13 @@ The DVD includes Terry A. Davis's original `Demo/Graphics/SunMoon.HC`
 the moon's movement and gray dither, and the return to the HolyC prompt.
 The runner reports elapsed guest time for the 64-step animation.
 
+The DVD includes Terry A. Davis's original `Demo/DateTime.HC`,
+`Define.HC`, `Exceptions.HC`, `NullCase.HC`, and `ParenWarn.HC`.
+The core-language demo test runs these files from the boot DVD. It checks
+the date fields, ordered switch output, saved warning text, and the
+Spanish prompt with a mixed-case reply. The exception demo runs twice
+to check both the inner handler and a rethrow to the outer handler.
+
 The DVD also includes Terry A. Davis's original `Demo/MultiCore/Primes.HC`
 (pinned blob `606fec4b5dca43768ef8c975fa66c9c453d4f357`).
 `make test-primes` checks all four runs in the source, including the
