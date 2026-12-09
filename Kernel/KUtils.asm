@@ -130,6 +130,7 @@ GLOBAL FileAttrHC,CopySingleHC
 GLOBAL DelHC,CopyHC,MoveHC,CopyTreeHC,DelTreeHC,TouchHC,DirMkHC,ScanFlagsHC
 GLOBAL DskChkHC,DskPrtHC,DrvViewHC,DskViewHC,DrvUnusedHC
 GLOBAL ATARepHC,ATARepFindHC,ATAIDDrvsHC,ATAMountHC,MountIDEAutoHC
+GLOBAL ATAPIStartStopHC,ATAProbeHC
 GLOBAL DirTreeSerializeHC,DirTreeUnserializeHC,SizeHC,FileCntHC,FFHC,ZipHC,UnzipHC
 GLOBAL LineRep1HC,LineRep2HC,LineRepHC,SizeRepHC,CompressBufHC,ExpandBufHC
 GLOBAL ArcCompressBufHC,ArcFinishCompressionHC,ArcExpandBufHC,ArcCtrlNewHC,ArcCtrlDelHC
@@ -501,6 +502,7 @@ EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,TouchCpp,DirMkCpp,ScanFlagsCpp
 EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
 EXTERN ATARepCpp,ATARepFindCpp,ATAIDDrvsCpp,ATAMountCpp,MountIDEAutoCpp
+EXTERN ATAPIStartStopCpp,ATAProbeCpp
 EXTERN DirTreeSerializeCpp,DirTreeUnserializeCpp,SizeCpp,FileCntCpp,FFCpp,ZipCpp,UnzipCpp
 EXTERN LineRep1Cpp,LineRep2Cpp,LineRepCpp,SizeRepCpp,CompressBufCpp,ExpandBufCpp
 EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
@@ -1128,6 +1130,8 @@ HOLYC_CPP ATARepHC,ATARepCpp,3
 HOLYC_CPP ATARepFindHC,ATARepFindCpp,2
 HOLYC_CPP ATAIDDrvsHC,ATAIDDrvsCpp,3
 HOLYC_CPP ATAMountHC,ATAMountCpp,5
+HOLYC_CPP ATAPIStartStopHC,ATAPIStartStopCpp,3
+HOLYC_CPP ATAProbeHC,ATAProbeCpp,3
 HOLYC_CPP MountIDEAutoHC,MountIDEAutoCpp,0
 HOLYC_CPP DrvViewHC,DrvViewCpp,1
 HOLYC_CPP DskViewHC,DskViewCpp,1

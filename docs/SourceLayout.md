@@ -2916,6 +2916,14 @@ drive owns a resident copy. A successful refresh reuses the buffer,
 and drive deletion releases it. Volumes that mark FSInfo absent with
 `0xFFFF` leave the pointer null.
 
+`ATAProbe` and `ATAPIStartStop` expose the signatures in `Kernel/KernelC.HH`
+and share the controller lock and PIO routines in `Kernel/BlkDev/DskATA.cpp`.
+The start/stop call accepts an absolute deadline in `tS` seconds and
+records the time it issued the packet command in `CBlkDev.last_time`.
+With a nonpositive timeout it uses the driver's finite polling bound.
+The ATA report probe checks the two devices, the empty IDE units,
+the stop and start commands, and the optical sector read after starting.
+
 `DskATA.cpp` reads ATA IDENTIFY capacity and LBA28 sectors using PIO.
 `DskAddDev.cpp` reads the primary MBR and follows extended links from
 their base, counting nonempty entries in `CDrv.prt_num` in the order

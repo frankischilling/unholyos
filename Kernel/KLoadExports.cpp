@@ -173,6 +173,7 @@ void FileAttrHC(), CopySingleHC();
 void DelHC(),CopyHC(),MoveHC(),CopyTreeHC(),DelTreeHC(),TouchHC(),DirMkHC(),ScanFlagsHC();
 void DskChkHC(),DskPrtHC(),DrvViewHC(),DskViewHC(),DrvUnusedHC();
 void ATARepHC(),ATARepFindHC(),ATAIDDrvsHC(),ATAMountHC(),MountIDEAutoHC();
+void ATAPIStartStopHC(),ATAProbeHC();
 void DirTreeSerializeHC(), DirTreeUnserializeHC(), SizeHC(), FileCntHC(),
     FFHC(), ZipHC(), UnzipHC();
 void LineRep1HC(), LineRep2HC(), LineRepHC(), SizeRepHC();
@@ -920,6 +921,8 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"ATARepFind", reinterpret_cast<uintptr_t>(ATARepFindHC)},
       {"ATAIDDrvs", reinterpret_cast<uintptr_t>(ATAIDDrvsHC)},
       {"ATAMount", reinterpret_cast<uintptr_t>(ATAMountHC)},
+      {"ATAPIStartStop", reinterpret_cast<uintptr_t>(ATAPIStartStopHC)},
+      {"ATAProbe", reinterpret_cast<uintptr_t>(ATAProbeHC)},
       {"MountIDEAuto", reinterpret_cast<uintptr_t>(MountIDEAutoHC)},
       {"DrvView", reinterpret_cast<uintptr_t>(DrvViewHC)},
       {"DskView", reinterpret_cast<uintptr_t>(DskViewHC)},
