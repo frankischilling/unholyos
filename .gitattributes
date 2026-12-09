@@ -446,4 +446,5 @@ Demo/Exceptions.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/NullCase.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/ParenWarn.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/SubSwitch.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/RandDemo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/MultiCore/MPPrint.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

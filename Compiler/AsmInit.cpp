@@ -577,7 +577,7 @@ static bool CmpFillHash(CHashTable *table)
       {"ATTRf_SEL","30"}, {"ATTRf_UNDERLINE","31"},
       {"FONT_WIDTH","8"}, {"FONT_HEIGHT","8"},
       {"WINMGR_FPS","(30000.0/1001)"}, {"WINMGR_PERIOD","(1001/30000.0)"},
-      {"GR_WIDTH","640"},
+      {"GR_WIDTH","640"}, {"GR_HEIGHT","480"},
       {"DCF_COMPRESSED","1"}, {"DCF_PALETTE","2"}, {"DCF_NO_TRANSPARENTS","4"},
       {"DCF_TRANSFORMATION","0x100"}, {"DCF_SYMMETRY","0x200"},
       {"DCF_JUST_MIRROR","0x400"}, {"DCF_LOCATE_NEAREST","0x800"},
