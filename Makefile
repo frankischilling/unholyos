@@ -189,7 +189,7 @@ DISK_CACHE_PROBE := Linux/Fixtures/DiskCacheProbe.HC
 DISK_CACHE_TEST_ISO := $(BUILD)/disk-cache-test.iso
 FAT_SECTOR_CACHE_PROBE := $(addprefix Linux/Fixtures/,FatSectorCacheProbe.HC FatSectorCacheNativeProbe.HC)
 FAT_SECTOR_CACHE_TEST_ISO := $(BUILD)/fat-sector-cache-test.iso
-STORAGE_LIFECYCLE_PROBE := $(addprefix Linux/Fixtures/,StorageLifecycleProbe.HC DirectoryLockProbe.HC StorageLifecycleNativeProbe.HC)
+STORAGE_LIFECYCLE_PROBE := $(addprefix Linux/Fixtures/,StorageLifecycleProbe.HC DirectoryLockProbe.HC WholeFileReadProbe.HC StorageLifecycleNativeProbe.HC)
 STORAGE_LIFECYCLE_TEST_ISO := $(BUILD)/storage-lifecycle-test.iso
 FILE_BACKED_REDSEA_PROBES := $(addprefix Linux/Fixtures/,FileBackedRedSeaProbe.HC FileBackedRedSeaWriteProbe.HC FileBackedRedSeaNativeProbe.HC)
 FILE_BACKED_REDSEA_TEST_ISO := $(BUILD)/file-backed-redsea-test.iso
@@ -1096,8 +1096,8 @@ $(FRAME_PTR_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(HASH_LOOKUP_PROBE)
 $(DOC_TO_TXT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_TO_TXT_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_TO_TXT_PROBE)
 
-$(DOC_PLAIN_TOGGLE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_PLAIN_TOGGLE_PROBES)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(foreach probe,$(DOC_PLAIN_TOGGLE_PROBES),--file $(probe))
+$(DOC_PLAIN_TOGGLE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_PLAIN_TOGGLE_PROBES) Doc/FileMgrPullDown.DD
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file-at Doc/FileMgrPullDown.DD Doc/FileMgrPullDown.DD $(foreach probe,$(DOC_PLAIN_TOGGLE_PROBES),--file $(probe))
 
 $(DOC_RUN_KEY_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_RUN_KEY_PROBE) $(DOC_SAVE_KEY_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_RUN_KEY_PROBE) --file $(DOC_SAVE_KEY_PROBE)

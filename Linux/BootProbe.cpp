@@ -342,11 +342,11 @@ static void BootDirectiveReport(const CDrv &dv)
   auto *guide = FileNameAbs("LexGuide.DD.Z", *adam_task);
   uint64_t nested_arg = reinterpret_cast<uintptr_t>(nested);
   auto *link = nested ? MStrPrintCpp("FL:%s,1", 1, &nested_arg) : nullptr;
-  BootSerialReport("source directives");
   const auto used = heap->used_u8s;
-  constexpr int64_t modes[]{0, CCF_AOT_COMPILE};
+  struct { int64_t flags; uint64_t hash; } modes[]{{0,0},{CCF_AOT_COMPILE,0}};
   bool symbols = name && guide && link;
-  for (int64_t flags : modes) {
+  for (auto &mode : modes) {
+    const auto flags = mode.flags;
     uint64_t value = 0;
     if (auto *keywords = CmpAsmHashNew()) {
       auto *table = HashTableNew(128, heap);
@@ -386,8 +386,11 @@ static void BootDirectiveReport(const CDrv &dv)
       HashTableDelCpp(keywords);
     }
     symbols = symbols && value;
-    BootHexField(" ", value);
+    mode.hash = value;
   }
+  BootSerialReport("source directives");
+  for (const auto &mode : modes)
+    BootHexField(" ", mode.hash);
   BootHexField(", heap ", heap->used_u8s == used);
   BootHexLast(", symbols ", symbols);
   Free(link);

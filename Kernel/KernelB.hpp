@@ -691,32 +691,37 @@ void DskCacheWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
                           size_t bytes,bool okay);
 bool DrvReadBytes(const CDrv &drive,uint8_t *buf,uint64_t pos,size_t bytes);
 
-// Native scopes retain existing non-yielding I/O and preserve outer ownership.
-// Acquire before disabling interrupts; release without entering the scheduler.
+// Native scopes preserve outer ownership and release without rescheduling.
+// Individual I/O scopes can still mask interrupts inside ownership-only scopes.
 class CDiskLock
 {
 public:
+  enum class Mode { MaskInterrupts, Ownership };
+
   explicit CDiskLock(CBlkDev &bd) : CDiskLock(&bd,nullptr) {}
-  explicit CDiskLock(CDrv &dv) : CDiskLock(dv.bd,&dv) {}
+  explicit CDiskLock(CDrv &dv,Mode mode=Mode::MaskInterrupts) :
+      CDiskLock(dv.bd,&dv,mode) {}
   ~CDiskLock()
   {
     if (unlock_dv) DrvUnlockOwner(dv);
     if (unlock_bd) BlkDevUnlockOwner(bd,false);
-    SetRFlags(rflags);
+    if (mode==Mode::MaskInterrupts) SetRFlags(rflags);
   }
   CDiskLock(const CDiskLock &)=delete;
   CDiskLock &operator=(const CDiskLock &)=delete;
 private:
-  CDiskLock(CBlkDev *device,CDrv *drive) :
+  CDiskLock(CBlkDev *device,CDrv *drive,Mode mode=Mode::MaskInterrupts) :
       bd(BlkDevLockTarget(device)),dv(drive),
       unlock_bd(bd && BlkDevLockOwner(bd)),
-      unlock_dv(dv && DrvLockOwner(dv)),rflags(GetRFlags())
+      unlock_dv(dv && DrvLockOwner(dv)),mode(mode),rflags(GetRFlags())
   {
-    asm volatile("cli" : : : "memory");
+    if (mode==Mode::MaskInterrupts)
+      asm volatile("cli" : : : "memory");
   }
   CBlkDev *bd;
   CDrv *dv;
   bool unlock_bd,unlock_dv;
+  Mode mode;
   uint64_t rflags;
 };
 

@@ -21,6 +21,7 @@ ClusterLockProbe
 DiskCacheProbe
 StorageLifecycleProbe
 DirectoryLockProbe
+WholeFileReadProbe
 StorageLifecycleNativeProbe
 FileBackedRedSeaProbe
 FileBackedRedSeaWriteProbe
