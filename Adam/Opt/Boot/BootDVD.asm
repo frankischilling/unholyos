@@ -137,7 +137,14 @@ BDVD_MAIN:
 	PUSH	CX
 	XOR	SI,SI
 	XOR	DI,DI
+	CMP	CX,1
 	MOV	CX,DVD_BLK_SIZE/4
+	JNE	.copy_shift
+	; The final sector ends at the BIOS read boundary.
+	MOV	BX,[CS:BDVD_SHIFT_BLKS]
+	IMUL	BX,BX,BLK_SIZE/4
+	SUB	CX,BX
+.copy_shift:
 	REP MOVSD
 	MOV	AX,DS
 	ADD	AX,DVD_BLK_SIZE>>4

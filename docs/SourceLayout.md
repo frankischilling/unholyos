@@ -6415,6 +6415,11 @@ The guest's `RedSeaISO` follows the sizing and directory-copy steps from
 reserves a spare DVD sector when a stage-two file is supplied because the
 shifted read can extend beyond that file's last RedSea block. The loader
 is the NASM `BootDVD.BIN` embedded by `DskISORedSea.asm`.
+In `Adam/Opt/Boot/BootDVD.HC::BDVD_MAIN`, the reference shift copies a
+full DVD sector on every iteration. The NASM loader shortens its final
+copy by the shift so it stays within the bytes the BIOS read. The image
+writer can then use every full sector below the relocated loader when
+building a DVD with the larger native kernel.
 
 The native compiler, runtime, desktop, and device subsystems remain incomplete. Source correspondence is a review aid. [Boot.md](Boot.md) records the implemented scope and runtime comparisons; new changes need their own validation before those claims expand.
 
