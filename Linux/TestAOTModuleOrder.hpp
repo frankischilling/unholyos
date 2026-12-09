@@ -961,3 +961,48 @@ static void VerifyAsmLabelProducts(CCharacterGraphicsTest &test)
   test.wait_text("Tail no abss 1");
   std::cout<<"Assembly label products matched TempleOS in JIT and AOT\n";
 }
+
+static void VerifyAsmLabelLayout(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.enter_setup("CBlkDev *padbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("padbd->max_blk=511;BlkDevAdd(padbd,,0,1);Drv('B');");
+  test.enter_setup("I64 aotsize;U8 *aotbin,*pad=CAlloc(512);");
+  test.enter_setup(R"(StrCpy(pad,"asm {Pj0:\nDU8 0x31,0x32,0x33,0x34;\nPj1:\n");)");
+  test.enter_setup(R"(CatPrint(pad,"DU8 (Pj1-Pj0) DUP (0x55);\nDU8 0x66;\n");)");
+  test.enter_setup(R"(CatPrint(pad,"ALIGN (Pj1-Pj0)*2,Pj1-Pj0+0x40\n");)");
+  test.enter_setup(R"(CatPrint(pad,"PadJit::\nDU8 0x77;\n}\n");)");
+  test.enter_setup(R"(FileWrite("PADJIT.HC",pad,StrLen(pad));ExeFile("PADJIT.HC");)");
+  test.enter_setup("U8 *pj=PadJit(U8 *)-16;");
+  test.enter_setup(R"("JIT repeat %d\n",*(pj)(I64 *)==0x5555555534333231;)");
+  test.wait_text("JIT repeat 1");
+  test.enter_setup(R"("JIT pad %d\n",*(pj+8)(I64 *)==0x4444444444444466;)");
+  test.wait_text("JIT pad 1");
+  test.enter_setup(R"("JIT end %d\n",pj[16];)");
+  test.wait_text("JIT end 119");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(pad,"asm {Pd0:\nDU8 0x31,0x32,0x33,0x34;\nPd1:\n");)");
+  test.enter_setup(R"(CatPrint(pad,"DU8 (Pd1-Pd0) DUP (0x55);\nDU8 0x66;\n");)");
+  test.enter_setup(R"(CatPrint(pad,"ALIGN (Pd1-Pd0)*4,Pd1-Pd0+0x40\n");)");
+  test.enter_setup(R"(CatPrint(pad,"PadTail::\nDU8 0x77;\n}\n");)");
+  test.enter_setup(R"(FileWrite("PAD.HC",pad,StrLen(pad));)");
+  test.enter_setup(R"("Layout compile %d\n",Cmp("PAD.HC",,"PAD.BIN");)");
+  test.wait_text("Layout compile 0");
+  const auto bytes=CaptureAOTModule(test,"PAD.BIN","PAD ",64,64);
+  constexpr uint8_t patch[]={16,16,0,0,0,'P','a','d','T','a','i','l',0,0};
+  Check(ReadLE(bytes,2,1)==4 && ReadLE(bytes,16,8)==49 &&
+        ReadLE(bytes,32,8)==0x5555555534333231 &&
+        ReadLE(bytes,40,8)==0x4444444444444466 && bytes[48]==0x77 &&
+        std::equal(std::begin(patch),std::end(patch),bytes.begin()+49),
+        "PAD.BIN differs from the pinned layout or export");
+
+  test.enter_setup(R"(StrCpy(pad,"asm {DU8 (PdForward-PdBase) DUP (0x55);\n");)");
+  test.enter_setup(R"(CatPrint(pad,"PdBase:\nDU8 1;\nPdForward:\nDU8 2;}\n");)");
+  test.enter_setup(R"(FileWrite("PADLATE.HC",pad,StrLen(pad));)");
+  test.enter_setup(R"("Forward count %d\n",Cmp("PADLATE.HC",,"PADLATE.BIN");)");
+  test.wait_text("Forward count 1");
+  std::cout<<"Label expressions in DUP and ALIGN matched TempleOS\n";
+}

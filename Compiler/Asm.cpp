@@ -902,13 +902,17 @@ private:
       AsmListCode(listing, value, width);
   }
 
-  uint64_t AsmListNum(const CAsmNum &n) const
+  bool AsmNumericValue(const CAsmNum &n,uint64_t &value,bool layout=false) const
   {
-    uint64_t value = n.addend;
+    if (layout && n.deferred)
+      return false;
+    value=n.addend;
     auto add = [&](const CAsmSymbol *symbol, int sign) {
       if (!symbol)
         return true;
       if (symbol->block) {
+        if (layout && coc && symbol->block!=this)
+          return false;
         value += sign * (symbol->block->origin + symbol->offset);
         return true;
       }
@@ -927,7 +931,13 @@ private:
       value += sign * external->val;
       return true;
     };
-    return add(n.plus, 1) && add(n.minus, -1) ? value : 0;
+    return add(n.plus,1) && add(n.minus,-1);
+  }
+
+  bool AsmLexExpression(uint64_t &value)
+  {
+    CAsmNum n;
+    return Expression(n) && AsmNumericValue(n,value,true);
   }
 
   void AsmStoreNum(const CAsmNum &n, unsigned width, bool relative = false,
@@ -943,7 +953,8 @@ private:
     }
     uint64_t initial = 0;
     if (listing.lst) {
-      initial = AsmListNum(n);
+      if (!AsmNumericValue(n,initial))
+        initial=0;
       if (relative)
         initial -= origin + size + width + tail;
     }
@@ -970,12 +981,13 @@ private:
         if (cc.token == TK_IDENT && AsmKeyword(cc.cur_str) == AKW_DUP) {
           Lex(state);
           CAsmNum value;
-          if (!Constant(n) || n.addend > (INT32_MAX - size - origin) / width ||
+          uint64_t count;
+          if (!AsmNumericValue(n,count,true) || count > (INT32_MAX - size - origin) / width ||
               !Eat('(') || !Expression(value) || !Eat(')')) {
             failed = true;
             break;
           }
-          for (uint64_t i = 0; i < n.addend && !failed; ++i)
+          for (uint64_t i = 0; i < count && !failed; ++i)
             AsmStoreNum(value, width);
         } else
           AsmStoreNum(n, width);
@@ -1259,11 +1271,10 @@ private:
     }
     if (id == AKW_ORG) {
       auto &address = aot ? aot->org : org;
-      CAsmNum n;
-      if (coc || origin || size || address != INVALID_PTR || !Expression(n) ||
-          !Constant(n))
+      uint64_t value;
+      if (coc || origin || size || address != INVALID_PTR || !AsmLexExpression(value))
         return false;
-      address = n.addend;
+      address=value;
       return true;
     }
     if (id == AKW_LIST || id == AKW_NOLIST) {
@@ -1273,19 +1284,17 @@ private:
     if (id == AKW_BINFILE)
       return PrsBinFile();
     if (id == AKW_ALIGN) {
-      CAsmNum align, fill;
-      if (!Expression(align) || !Constant(align) || !align.addend ||
-          (align.addend & (align.addend - 1)) ||
-          align.addend > (aot ? 1UL << 20 : 8) ||
-          !Eat(',') || !Expression(fill) || !Constant(fill))
+      uint64_t align,fill;
+      if (!AsmLexExpression(align) || !align || (align & (align-1)) ||
+          align > (aot ? 1UL << 20 : 8) || !Eat(',') || !AsmLexExpression(fill))
         return false;
       if (aot) {
-        auto bits = static_cast<uint8_t>(__builtin_ctzll(align.addend));
+        auto bits = static_cast<uint8_t>(__builtin_ctzll(align));
         if (bits > aot->max_align_bits)
           aot->max_align_bits = bits;
       }
-      while (!failed && ((size + origin) & (align.addend - 1)))
-        Byte(fill.addend);
+      while (!failed && ((size + origin) & (align-1)))
+        Byte(fill);
       return !failed;
     }
     if (id == AKW_IMPORT) {

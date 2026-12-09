@@ -4790,6 +4790,13 @@ second pass, or with `LDF_NO_ABSS`, which leaves the table bytes intact.
 The recorded offset must still start inside the payload and the full
 four-byte field must fit in the file.
 
+Assembler layout operands use label values already available when the
+directive is read. `Compiler/Asm.HC::PrsAsmDefine` rejects a forward
+reference in a `DUP` count. `Compiler/AsmLib.HC::AsmLexExpression` evaluates
+the `ALIGN` boundary and fill byte before choosing the padding.
+`make test-asm-label-layout` checks JIT data, AOT padding and exports, and
+the forward-count error.
+
 Top-level JIT assembly publishes double-colon labels, following
 `Compiler/CMain.HC::CmpFixUpJITAsm`. Two assembly blocks in one file can
 reuse a private label independently. AOT assembly can still resolve an

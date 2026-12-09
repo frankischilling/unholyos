@@ -440,6 +440,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--asm-label-sums" || mode == "--asm-label-sums-reference" ||
       mode == "--asm-label-chains" || mode == "--asm-label-chains-reference" ||
       mode == "--asm-label-products" || mode == "--asm-label-products-reference" ||
+      mode == "--asm-label-layout" || mode == "--asm-label-layout-reference" ||
       mode == "--pointer-right" || mode == "--pointer-right-reference" ||
       mode == "--comm" || mode == "--comm-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
@@ -824,6 +825,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--asm-label-products")) {
       VerifyAsmLabelProducts(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--asm-label-layout")) {
+      VerifyAsmLabelLayout(test);
       vm.Quit();
       return 0;
     }
