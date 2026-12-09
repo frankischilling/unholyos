@@ -438,6 +438,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--aot-typed-asm-import" || mode == "--aot-typed-asm-import-reference" ||
       mode == "--aot-asm-label-distances" || mode == "--aot-asm-label-distances-reference" ||
       mode == "--asm-label-sums" || mode == "--asm-label-sums-reference" ||
+      mode == "--asm-label-chains" || mode == "--asm-label-chains-reference" ||
       mode == "--pointer-right" || mode == "--pointer-right-reference" ||
       mode == "--comm" || mode == "--comm-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
@@ -812,6 +813,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--asm-label-sums")) {
       VerifyAsmLabelSums(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--asm-label-chains")) {
+      VerifyAsmLabelChains(test);
       vm.Quit();
       return 0;
     }

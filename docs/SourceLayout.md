@@ -4761,6 +4761,15 @@ register and stack operand selection follow
 `Compiler/BackA.HC::ICAddEct` and `ICSub` for these expressions so a
 following import keeps its reference patch offset.
 
+When the linear assembler representation runs out of label slots, the
+compiler keeps the additive chain in the original expression order.
+`Compiler/Asm.HC::AsmStoreNum` adds the image base for an odd count of
+absolute label operands. When JIT evaluation uses actual label addresses,
+the resolver adjusts the result to the same parity. `make test-asm-label-chains`
+checks that record and its loaded value alongside typed imports and JIT
+expressions. The inline case checks the final function-relative position
+of the relocated address.
+
 `Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
 epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies
 after inline assembly because the jump follows the assembly and its removal

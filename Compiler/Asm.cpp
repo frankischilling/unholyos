@@ -402,22 +402,25 @@ private:
     }
   };
 
+  static bool AsmLabel(const CAsmSymbol *symbol)
+  {
+    return symbol && !symbol->var && !symbol->imported;
+  }
+
   static bool LabelDistance(const CAsmNum &num)
   {
-    return num.plus && num.minus && !num.c_address &&
-           !num.plus->var && !num.minus->var &&
-           !num.plus->imported && !num.minus->imported;
+    return !num.c_address && AsmLabel(num.plus) && AsmLabel(num.minus);
   }
 
   CAsmLabelPart LabelPart(CAsmSymbol *symbol) const
   {
-    if (!aot)
+    if (!aot && symbol->block)
       return {symbol};
     if (symbol->block && (!coc || symbol->block==this))
       return {nullptr,nullptr,symbol->block->origin+symbol->offset,1};
     if (!coc && !symbol->scope)
       if (auto *entry=AsmExternal(cc,aot,symbol->name))
-        return {nullptr,nullptr,entry->val,!(entry->sym.hash.type&HTF_IMM)};
+        return {nullptr,nullptr,entry->val,aot && !(entry->sym.hash.type&HTF_IMM)};
     return {symbol};
   }
 
@@ -428,26 +431,33 @@ private:
                      RT_I64,false,false,true});
   }
 
-  uint32_t AsmValue(CAsmExpr &expr, const CAsmNum &num)
+  CAsmLabelDistance *AsmKeepDistance(CAsmExpr &expr,CAsmLabelDistance &parts)
   {
-    if (num.value != NO_IC)
+    if (!parts.plus.symbol && !parts.minus.symbol)
+      return parts.plus.bases==parts.minus.bases ? &parts : nullptr;
+    auto *term=reinterpret_cast<CAsmLabelDistance *>(
+        MAlloc(sizeof(CAsmLabelDistance),hc));
+    if (!term)
+      return nullptr;
+    *term=parts;
+    term->next=expr.distances;
+    expr.distances=term;
+    return term;
+  }
+
+  uint32_t AsmValue(CAsmExpr &expr,const CAsmNum &num,int64_t &weight)
+  {
+    if (num.value != NO_IC) {
+      weight=num.label_weight;
       return num.value;
+    }
+    weight=0;
     auto &code=expr.ctrl;
     uint64_t bits=num.addend;
-    if (num.plus || num.minus) {
-      if (!LabelDistance(num))
-        return NO_IC;
+    if (LabelDistance(num)) {
       CAsmLabelDistance parts{nullptr,LabelPart(num.plus),LabelPart(num.minus)};
-      auto *term=&parts;
-      if (parts.plus.symbol || parts.minus.symbol) {
-        term=reinterpret_cast<CAsmLabelDistance *>(
-            MAlloc(sizeof(CAsmLabelDistance),hc));
-        if (!term)
-          return NO_IC;
-        *term=parts;
-        term->next=expr.distances;
-        expr.distances=term;
-      } else if (parts.plus.bases!=parts.minus.bases)
+      auto *term=AsmKeepDistance(expr,parts);
+      if (!term)
         return NO_IC;
       // Keep both operands through instruction selection. The code that
       // computes the distance can precede an import in the same expression.
@@ -459,6 +469,31 @@ private:
       if (diff!=NO_IC)
         code.code[diff].asm_distance=true;
       return diff;
+    }
+    if (auto *symbol=num.plus ? num.plus : num.minus) {
+      if (!AsmLabel(symbol) || (num.plus && num.minus))
+        return NO_IC;
+      auto part=LabelPart(symbol);
+      // A bare deferred AOT label must resolve in the module. Its temporary
+      // value is relative to the image base, represented here by zero.
+      const int bases=part.symbol || part.bases;
+      CAsmLabelDistance parts{nullptr,part,{nullptr,nullptr,0,aot ? bases : 0}};
+      auto *term=AsmKeepDistance(expr,parts);
+      if (!term)
+        return NO_IC;
+      weight=num.plus ? bases : -bases;
+      if (num.plus && !term->plus.symbol) {
+        term->plus.value+=bits;
+        bits=0;
+      }
+      auto label=AsmLabelOperand(code,term->plus);
+      if (num.minus && label!=NO_IC)
+        label=code.Add({0,label,NO_IC,IC_UNARY_MINUS,RT_I64,false,false,true});
+      if (bits && label!=NO_IC)
+        label=code.Add({bits,label,NO_IC,IC_ADD_CONST,num.type,false,false,true});
+      if (label!=NO_IC)
+        code.code[label].asm_distance=true;
+      return label;
     }
     return code.Add({bits, NO_IC, NO_IC,
                      num.type == RT_F64 ? IC_IMM_F64 : IC_IMM_I64,
@@ -472,35 +507,45 @@ private:
     const bool add_sub=op==IC_ADD || op==IC_SUB;
     const bool lhs_distance=expr && LabelDistance(n);
     const bool rhs_distance=expr && LabelDistance(rhs);
-    if (n.value != NO_IC || rhs.value != NO_IC ||
-        (add_sub ? lhs_distance && rhs_distance : lhs_distance || rhs_distance)) {
+    bool lower=n.value!=NO_IC || rhs.value!=NO_IC ||
+               (add_sub ? lhs_distance && rhs_distance : lhs_distance || rhs_distance);
+    if (!lower && (n.type==RT_F64 || rhs.type==RT_F64))
+      return ApplyFloat(n,rhs,op);
+    if (!lower && add_sub && (rhs.plus || rhs.minus)) {
+      auto linear=n;
+      const bool add=op==IC_ADD;
+      if (Add(linear,rhs.plus,add) && Add(linear,rhs.minus,!add))
+        n=linear;
+      else
+        lower=true;
+    }
+    if (lower) {
       if (!expr || n.c_address || rhs.c_address || op == IC_ASSIGN ||
           ICIsCompoundAssign(op))
         return false;
-      const auto left = AsmValue(*expr, n);
-      const auto right = AsmValue(*expr, rhs);
+      int64_t lhs_weight,rhs_weight;
+      const auto left = AsmValue(*expr,n,lhs_weight);
+      const auto right = AsmValue(*expr,rhs,rhs_weight);
       if (left == NO_IC || right == NO_IC)
         return false;
-      n={};
       auto &code=expr->ctrl;
+      if ((lhs_weight || rhs_weight) &&
+          (!add_sub || code.code[left].cls || code.code[right].cls ||
+           !IsInt(code.code[left].type) || !IsInt(code.code[right].type)))
+        return false;
+      n={};
+      n.label_weight=lhs_weight+(op==IC_SUB ? -rhs_weight : rhs_weight);
       n.value=PrsBinaryValue(code,cc.htc.hash_table_lst,left,right,op);
       if (n.value!=NO_IC)
         code.code[n.value].asm_distance=code.code[left].asm_distance ||
                                         code.code[right].asm_distance;
       return n.value != NO_IC;
     }
-    if (n.type == RT_F64 || rhs.type == RT_F64)
-      return ApplyFloat(n, rhs, op);
     const bool uns = IsUnsigned(n.type) || IsUnsigned(rhs.type);
     n.type = uns ? RT_U64 : RT_I64;
     n.c_address ^= rhs.c_address;
-    if (add_sub) {
-      const bool add = op == IC_ADD;
-      if (!Add(n, rhs.plus, add) || !Add(n, rhs.minus, !add))
-        return false;
-    } else if (!Constant(n) || !Constant(rhs)) {
+    if (!add_sub && (!Constant(n) || !Constant(rhs)))
       return false;
-    }
     return OptIntBinary(op, n.addend, rhs.addend, uns, n.addend);
   }
 
@@ -549,6 +594,10 @@ private:
       if (!ParseExpression(n, expr, PREC_EXP, depth + 1))
         return false;
       if (n.value != NO_IC) {
+        if (n.label_weight && op=='~')
+          return false;
+        if (op=='-')
+          n.label_weight=-n.label_weight;
         if (op != '+') {
           auto type = expression.code[n.value].type;
           if (op == '-' && type == RT_U64)
@@ -694,7 +743,7 @@ private:
 
   static bool Constant(const CAsmNum &n)
   {
-    return !n.plus && !n.minus && !n.deferred;
+    return !n.plus && !n.minus && !n.deferred && !(n.label_weight&1);
   }
 
   bool ReadReg(CAsmArg &arg)

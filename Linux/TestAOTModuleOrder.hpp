@@ -681,3 +681,120 @@ static void VerifyAsmLabelSums(CCharacterGraphicsTest &test)
   test.wait_text("Sum value 37");
   std::cout<<"Compound assembly label distances matched TempleOS in JIT and AOT\n";
 }
+
+static void VerifyAsmLabelChains(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.enter_setup("CBlkDev *chainbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("chainbd->max_blk=511;BlkDevAdd(chainbd,,0,1);Drv('B');");
+  test.enter_setup("I64 aotsize;U8 *aotbin,*chain=CAlloc(512);");
+  test.enter_setup(R"(CatPrint(chain,"asm {S0:\nDU64 17;\nS1:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"S2:\nDU64 23;\nS3:\nDU64 29;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"JitChains::\nDU64 S1+S3-S0-S2;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"DU64 S4+S1-S2-S3;\nDU64 S1+S3-S0;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"S4:\nDU64 31;\nDU64 S0+S1+S2;}\n");)");
+  test.enter_setup(R"(FileWrite("JITCHAIN.HC",chain,StrLen(chain));)");
+  test.enter_setup(R"(ExeFile("JITCHAIN.HC");)");
+  test.enter_setup("I64 *jca=JitChains(I64 *);");
+  test.enter_setup(R"("JIT chains %d %d\n",jca[0],jca[1];)");
+  test.wait_text("JIT chains 16 24");
+  test.enter_setup(R"("JIT addresses %d %d\n",jca[2]==jca,jca[4]==jca-1;)");
+  test.wait_text("JIT addresses 1 1");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(chain,"import I64i AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"asm {L0:\nDU64 17;\nL1:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"L2:\nDU64 23;\nL3:\nDU64 29;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"DU64 L1+L3-L0;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"DU64 &AotWatch+(L1+L3-L0-L2);\n");)");
+  test.enter_setup(R"(CatPrint(chain,"DU64 &AotWatch+(L4+L1-L2-L3);}\n");)");
+  test.enter_setup(R"(CatPrint(chain,"asm {L4:\nDU64 31;}\n");)");
+  test.enter_setup(R"(CatPrint(chain,"I64i ImportPeek(){return AotWatch;}\n");)");
+  test.enter_setup(R"(FileWrite("CHAIN.HC",chain,StrLen(chain));)");
+  test.enter_setup(R"("Chain compile %d\n",Cmp("CHAIN.HC",,"CHAIN.BIN");)");
+  test.wait_text("Chain compile 0");
+  const auto bytes=CaptureAOTModule(test,"CHAIN.BIN","CHAIN ",176,176);
+  constexpr uint64_t data[]={17,19,23,29,32,128,192,31};
+  constexpr uint8_t patches[]={
+    20,1,0,0,0,0, 32,0,0,0,
+    16,64,0,0,0,'I','m','p','o','r','t','P','e','e','k',0,
+    9,69,0,0,0,'A','o','t','W','a','t','c','h',0,
+    9,49,0,0,0,0, 9,41,0,0,0,0, 0
+  };
+  for (size_t i=0;i<std::size(data);i++)
+    Check(ReadLE(bytes,32+i*8,8)==data[i],"CHAIN.BIN differs in label expression data");
+  Check(ReadLE(bytes,16,8)==120 &&
+        std::equal(std::begin(patches),std::end(patches),bytes.begin()+120),
+        "CHAIN.BIN differs from the pinned absolute and import patches");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(chain,"import I64i AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"asm {TCA:\nDU64 17;\nTCB:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"TCC:\nDU64 23;\nTCD:\nDU64 29;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"DU64 (TCB+TCD-TCA-TCC)+&AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"DU64 (TCE+TCB-TCC-TCD)+&AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"TCE:\nDU64 31;}\n");)");
+  test.enter_setup(R"(FileWrite("ORDER.HC",chain,StrLen(chain));)");
+  test.enter_setup(R"("Order compile %d\n",Cmp("ORDER.HC",,"ORDER.BIN");)");
+  test.wait_text("Order compile 0");
+  const auto ordered=CaptureAOTModule(test,"ORDER.BIN","ORDER ",112,112);
+  constexpr uint8_t ordered_patches[]={
+    9,107,0,0,0,'A','o','t','W','a','t','c','h',0, 9,104,0,0,0,0, 0
+  };
+  Check(ReadLE(ordered,16,8)==88 && ReadLE(ordered,64,8)==128 &&
+        ReadLE(ordered,72,8)==128 &&
+        std::equal(std::begin(ordered_patches),std::end(ordered_patches),
+                   ordered.begin()+88),
+        "ORDER.BIN differs from the pinned label order or patch group");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(chain,"I64i InlineVal(){asm {JMP InlineDone\n");)");
+  test.enter_setup(R"(CatPrint(chain,"LocA:\nDU64 17;\nLocB:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"LocC:\nDU64 23;\nDU64 LocB+LocC-LocA;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"InlineDone:}\nreturn 37;}\n");)");
+  test.enter_setup(R"(FileWrite("INLINE.HC",chain,StrLen(chain));)");
+  test.enter_setup(R"("Inline compile %d\n",Cmp("INLINE.HC",,"INLINE.BIN");)");
+  test.wait_text("Inline compile 0");
+  const auto inlined=CaptureAOTModule(test,"INLINE.BIN","INLINE ",112,112);
+  constexpr uint8_t inline_patches[]={
+    20,1,0,0,0,0, 30,0,0,0,
+    16,0,0,0,0,'I','n','l','i','n','e','V','a','l',0, 0
+  };
+  Check(ReadLE(inlined,16,8)==80 && ReadLE(inlined,62,8)==30 &&
+        std::equal(std::begin(inline_patches),std::end(inline_patches),
+                   inlined.begin()+80),
+        "INLINE.BIN differs from the pinned absolute address or patch");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(chain,"I64i AotWatch=37;\n");)");
+  test.enter_setup(R"(FileWrite("VALUE.HC",chain,StrLen(chain));)");
+  test.enter_setup(R"("Value compile %d\n",Cmp("VALUE.HC",,"VALUE.BIN");)");
+  test.wait_text("Value compile 0");
+  test.enter_setup(R"(CBinFile *chainimg=Load("CHAIN.BIN",LDF_SILENT);)");
+  test.enter_setup("U8 *cdata=chainimg(U8 *)+sizeof(CBinFile);");
+  test.enter_setup("CHashTable *cht=Fs->hash_table;I64 ex=HTT_EXPORT_SYS_SYM;");
+  test.enter_setup(R"(Load("VALUE.BIN",LDF_SILENT);)");
+  test.enter_setup(R"(I64 caddr=HashVal(HashFind("AotWatch",cht,ex));)");
+  test.enter_setup(R"("Chain address %d\n",*(cdata+32)(I64 *)==cdata+32;)");
+  test.wait_text("Chain address 1");
+  test.enter_setup(R"("Chain patch %d\n",*(cdata+41)(U32i *)==caddr;)");
+  test.wait_text("Chain patch 1");
+  test.enter_setup(R"("Forward chain patch %d\n",*(cdata+49)(U32i *)==caddr;)");
+  test.wait_text("Forward chain patch 1");
+  test.enter_setup(R"(I64 cpeek=HashVal(HashFind("ImportPeek",cht,ex));)");
+  test.enter_setup(R"("Chain value %d\n",Call(cpeek);)");
+  test.wait_text("Chain value 37");
+  test.enter_setup(R"(CBinFile *inimg=Load("INLINE.BIN",LDF_SILENT);)");
+  test.enter_setup("U8 *indata=inimg(U8 *)+sizeof(CBinFile);");
+  test.enter_setup(R"("Inline address %d\n",*(indata+30)(I64 *)==indata+30;)");
+  test.wait_text("Inline address 1");
+  test.enter_setup(R"(I64 inpeek=HashVal(HashFind("InlineVal",cht,ex));)");
+  test.enter_setup(R"("Inline value %d\n",Call(inpeek);)");
+  test.wait_text("Inline value 37");
+  std::cout<<"Assembly label chains matched TempleOS in JIT and AOT\n";
+}

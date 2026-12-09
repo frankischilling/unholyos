@@ -45,13 +45,13 @@ bool ICLoadAsmAddr(CCodeOut &out,const CIntermediateCode &node,uint8_t reg)
   return true;
 }
 
-void ICSubAsmAddr(CCodeOut &out,const CIntermediateCode &left,
-                  const CIntermediateCode &right)
+void ICBinaryAsmAddr(CCodeOut &out,CICode op,const CIntermediateCode &left,
+                     const CIntermediateCode &right)
 {
-  // ICSub keeps the first assembler address in the virtual stack register.
+  // The reference keeps the first assembler address in the virtual stack register.
   ICLoadAsmAddr(out,left,9);
   ICLoadAsmAddr(out,right,0);
-  out.Bytes(0x48,0xF7,0xD8,0x49,0x03,0xC1); // NEG RAX / ADD RAX,R9
+  ICAsmDistanceResult(out,op,true);
 }
 
 bool ICAsmDistanceResult(CCodeOut &out,CICode op,bool use_r9)
