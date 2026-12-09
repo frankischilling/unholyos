@@ -86,7 +86,7 @@ bool DrvHasImageDependents(const CDrv &dv)
 bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical)
 {
   const auto *dv=f.dv;
-  if (!ImageBackingDrive(dv) || !ReadableFS(*dv) ||
+  if (!ImageBackingDrive(dv) || !ReadableFS(*dv) || dv->fs_type==FSt_ISO9660 ||
       !(f.flags&FF_CONTIGUOUS) || (f.de.attr&(RS_ATTR_DIR|RS_ATTR_DELETED)) ||
       f.de.size<int64_t(BLK_SIZE) ||
       f.de.clus<0 || f.max_blk<0 || dv->drv_offset<0 || dv->size<=0 ||
@@ -425,7 +425,7 @@ extern "C" CFile *FOpenCpp(const char *filename, const char *flags, int64_t cnt)
     FDel(f);
     return nullptr;
   }
-  if (f->dv->fs_type==FSt_REDSEA || FFlag(flags,'c'))
+  if (f->dv->fs_type==FSt_REDSEA || f->dv->fs_type==FSt_ISO9660 || FFlag(flags,'c'))
     f->flags=FF_CONTIGUOUS;
   if (f->dv->fs_type==FSt_FAT32 && (f->flags&FF_CONTIGUOUS) &&
       !(FileAttrCpp(filename,0)&RS_ATTR_CONTIGUOUS)) {
@@ -589,6 +589,13 @@ extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt
         buf+=n*BLK_SIZE;pos+=n;left-=n;
       }
     }
+  } else if (f->dv->fs_type==FSt_ISO9660) {
+    if (f->de.clus<0 || f->de.clus>UINT32_MAX)
+      return false;
+    const auto start=f->de.clus*int64_t(DVD_BLK_SIZE/BLK_SIZE);
+    if (__int128(start)+blk+cnt>f->dv->size ||
+        !BlkReadCpp(f->dv,buf,start+blk,cnt))
+      return false;
   } else if (!FBlkExtent(f,blk,cnt) || !BlkReadCpp(f->dv,buf,f->de.clus+blk,cnt))
     return false;
   f->fblk_num = blk + cnt;

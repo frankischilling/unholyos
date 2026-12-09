@@ -228,6 +228,8 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     test.enter_setup("DskChg('T');");
     test.cmd(R"("ODMOUNT %d %d\n",Let2Drv('T')->fs_type,Let2Drv('T')->root_clus;)");
     test.wait_text("ODMOUNT 3 "+std::to_string(ReadLE(ordinary,17*DVD_BLK_SIZE+158,4)));
+    test.upload("Linux/Fixtures/ISO9660ReadProbe.HC");
+    test.wait_text("ODREAD 1");
     vm.Quit();
 
     const auto boot_dir=dir/"el-torito";

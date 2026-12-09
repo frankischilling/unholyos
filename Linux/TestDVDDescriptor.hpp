@@ -54,7 +54,7 @@ static Bytes SupplementaryDVD()
     record(directory,root,DVD_BLK_SIZE,true,current);
     record(directory+34,root,DVD_BLK_SIZE,true,parent);
     constexpr uint8_t primary_name[]{'R','E','A','D','.', 'T','X','T',';','1'};
-    constexpr uint8_t joliet_name[]{0,'R',0,'E',0,'A',0,'D',0,'.',0,'T',0,'X',0,'T'};
+    constexpr uint8_t joliet_name[]{0,'R',0,'E',0,'A',0,'D',0,'.',0,'T',0,'X',0,'T',0,';',0,'1'};
     record(directory+68,file_sector,5,false,supplementary ?
            std::span<const uint8_t>(joliet_name) : std::span<const uint8_t>(primary_name));
   }
@@ -102,6 +102,12 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     test.wait_text("JOL1 3 4 128");
     test.cmd(R"("JOL2 %d %d %d\n",jd->root_clus,jd->data_area,jd->drv_offset;)");
     test.wait_text("JOL2 22 0 0");
+    if (!reference) {
+      test.enter_setup(R"(I64 jfs;U8 *jfile=FileRead("T:/READ.TXT",&jfs);)");
+      test.cmd(R"("JOLFILE %d\n",jfile && jfs==5 && !MemCmp(jfile,"HELLO",5);)");
+      test.wait_text("JOLFILE 1");
+      test.enter_setup("Free(jfile);");
+    }
     test.enter_setup("BlkRead(jd,jb,0,jd->size);");
     test.enter_setup(R"("JOLBUF %X %X %X\n",jb,jd->size,Fs;)");
     const auto [address,blocks,task]=test.addresses("JOLBUF ",{1,1,1});
