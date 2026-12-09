@@ -1832,6 +1832,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"LexPutPos", U0, FF_RET1, {{"cc", CmpCtrlPtr}}},
       {"LexPutToken", U0, FF_RET1, {{"cc", CmpCtrlPtr}}},
       {"LexSkipEol", U0, FF_RET1, {{"cc", CmpCtrlPtr}}},
+      {"LexStmt2Bin", U8Ptr, FF_RET1,
+       {{"cc", CmpCtrlPtr}, {"_type", I64Ptr}, {"cmp_flags", I64, true, CMPF_PRS_SEMICOLON}}},
       {"LexWarn", U0, FF_RET1, {{"cc", CmpCtrlPtr}, {"str", U8Ptr, true}}},
       {"IsLexExpression2Bin", I64, FF_RET1,
        {{"cc", CmpCtrlPtr}, {"machine_code", U8PtrPtr}}},

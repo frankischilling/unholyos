@@ -45,6 +45,64 @@ I64 CmpControlHashAPI()
   return checks;
 }
 
+I64 CmpControlStmtAPI()
+{
+  I64 type,sequence=0,checks=0;
+  U8 *code;
+  CCmpCtrl *cc=CmpCtrlNew("40+2;44-2;",CCF_DONT_FREE_BUF);
+  Lex(cc);
+  code=LexStmt2Bin(cc,&type);
+  if (code && code!=INVALID_PTR) {
+    if (type==RT_I64 && cc->token==TK_I64 && cc->cur_i64==44 && Call(code)==42)
+      checks|=2048;
+    Free(code);
+  }
+  code=LexStmt2Bin(cc,&type,0);
+  if (code && code!=INVALID_PTR) {
+    if (type==RT_I64 && cc->token==';' && Call(code)==42)
+      checks|=4096;
+    Free(code);
+  }
+  if (LexStmt2Bin(cc,&type)==INVALID_PTR && type==RT_I64 && cc->token==TK_EOF)
+    checks|=8192;
+  CmpCtrlDel(cc);
+
+  cc=CmpCtrlNew("NOP NOP;37;",CCF_DONT_FREE_BUF);
+  Lex(cc);
+  if (LexStmt2Bin(cc,&type,CMPF_ONE_ASM_INS)==INVALID_PTR &&
+      type==RT_I64 && cc->token==';')
+    checks|=16384;
+  CmpCtrlDel(cc);
+
+  cc=CmpCtrlNew("42",CCF_DONT_FREE_BUF);
+  QueIns(cc,Fs->last_cc);
+  Lex(cc);
+  try {
+    code=LexStmt2Bin(cc,&type);
+    if (code && code!=INVALID_PTR)
+      Free(code);
+  } catch {
+    if (Fs->except_ch=='Compiler' && cc->error_cnt)
+      checks|=32768;
+    Fs->catch_except=TRUE;
+  }
+  QueRem(cc);
+  CmpCtrlDel(cc);
+
+  cc=CmpCtrlNew(MStrPrint(",*%d(I64 *)=19,,*%d(I64 *)+=23,*%d(I64 *),;",
+        &sequence,&sequence,&sequence));
+  Lex(cc);
+  code=LexStmt2Bin(cc,&type);
+  if (code && code!=INVALID_PTR) {
+    if (type==RT_I64 && cc->token==TK_EOF && Call(code)==42 &&
+        sequence==42)
+      checks|=65536;
+    Free(code);
+  }
+  CmpCtrlDel(cc);
+  return checks;
+}
+
 U0 CmpControlProbe()
 {
   I64 checks=0,result;
@@ -98,7 +156,7 @@ U0 CmpControlProbe()
   }
   QueRem(cc);
   CmpCtrlDel(cc);
-  checks|=CmpControlLexAPI|CmpControlHashAPI;
+  checks|=CmpControlLexAPI|CmpControlHashAPI|CmpControlStmtAPI;
   "Compiler control %X DONE\n",checks;
 }
 CmpControlProbe;

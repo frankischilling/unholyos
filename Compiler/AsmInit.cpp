@@ -421,6 +421,8 @@ static bool CmpFillHash(CHashTable *table)
       {"CCF_CMD_LINE", "0x001"}, {"CCF_PMT", "0x002"}, {"CCF_QUESTION_HELP", "0x004"},
       {"CCf_PMT", "1"},
       {"CCF_JUST_LOAD", "0x040"}, {"CCF_KEEP_NEW_LINES", "0x080"},
+      {"CMPF_ASM_BLK", "1"}, {"CMPF_ONE_ASM_INS", "2"},
+      {"CMPF_LEX_FIRST", "4"}, {"CMPF_PRS_SEMICOLON", "8"},
       {"QUE_VECT_U8_CNT", "512"},
       {"KW_INCLUDE", "0"}, {"KW_DEFINE", "1"}, {"KW_UNION", "2"}, {"KW_CATCH", "3"},
       {"KW_CLASS", "4"}, {"KW_TRY", "5"}, {"KW_IF", "6"}, {"KW_ELSE", "7"},

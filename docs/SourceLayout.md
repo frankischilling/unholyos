@@ -1609,6 +1609,15 @@ the next source position in RAX, as the implementation does when called
 from the original assembler. `LexWarn` applies the caller's format string
 and increments the active compiler's warning count. `HashEntrySize2`
 exposes the same per-entry accounting used by `HashTableSize2`.
+
+`LexStmt2Bin` follows the public declaration in `CompilerB.HH` and
+adapts the native statement parser to the HolyC stack convention.
+It writes a full `I64` type and returns `INVALID_PTR` for a statement
+that emits no callable code. `CMPF_PRS_SEMICOLON` checks and consumes the
+terminator. `CMPF_ONE_ASM_INS` stops at the first token outside the assembly
+sequence. Comma-separated expressions execute in source order and
+return the last expression's value, as in `Compiler/PrsStmt.HC` and
+`Compiler/CMain.HC`.
 Restore compares the saved and active records in 64-bit words. It writes
 the changed words, preserving the same frame contents with fewer writes.
 `LexSavePointProbe.HC` checks these rules and the release of outstanding

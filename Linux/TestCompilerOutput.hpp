@@ -261,7 +261,7 @@ constexpr CTextProbe hash_lookup_probes[]{
     {"hash-lookup", "/HashLookupProbe.HC", "/HashLookupProbe.BIN.Z", "Hash lookup ", "DONE",
      "Hash lookup FF DONE\n"}};
 
-constexpr std::string_view cmp_control_exceptions[]{"Compiler", "CProbe"};
+constexpr std::string_view cmp_control_exceptions[]{"Compiler", "CProbe", "Compiler"};
 constexpr std::string_view stack_growth_exceptions[]{"SGTest", "SGCross"};
 constexpr char integer_branch_output[]=
     "CB 1 2 1\nCB 1 2 3\nCB C B 5\nCB 81 1040 800\n"
@@ -357,7 +357,7 @@ constexpr CTextProbe processor_services_probes[]{
     {"prompt-compiler", "/PromptCompilerProbe.HC", "/PromptCompilerProbe.BIN.Z",
      "Prompt compiler ", "DONE", "Prompt compiler 7F DONE\n"},
     {"cmp-control", "/CmpControlProbe.HC", "/CmpControlProbe.BIN.Z",
-     "Compiler control ", "DONE", "Compiler control 7FF DONE\n",
+     "Compiler control ", "DONE", "Compiler control 1FFFF DONE\n",
      cmp_control_exceptions, true},
     {"stack-growth", "/StackGrowthProbe.HC", "/StackGrowthProbe.BIN.Z",
      "Stack growth ", "DONE", "Stack growth 7FF DONE\n", stack_growth_exceptions},
@@ -439,7 +439,7 @@ constexpr CTextProbe processor_services_reference_probes[]{
     {"prompt-compiler", "/PromptCompilerProbe.HC", "",
      "Prompt compiler ", "DONE", "Prompt compiler 7F DONE\n"},
     {"cmp-control", "/CmpControlProbe.HC", "",
-     "Compiler control ", "DONE", "Compiler control 7FF DONE\n", {}, true},
+     "Compiler control ", "DONE", "Compiler control 1FFFF DONE\n", {}, true},
     {"stack-growth", "/StackGrowthProbe.HC", "",
      "Stack growth ", "DONE", "Stack growth 7FF DONE\n"},
     {"comparison-branch", "/ComparisonBranchProbe.HC", "",

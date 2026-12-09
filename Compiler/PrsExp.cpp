@@ -1013,11 +1013,22 @@ static uint8_t *LexExpressionBin(CCmpState &state, CRawType &type, bool convert,
   CCodeCtrl coc;
   CPrsStk ps(state, coc, nullptr, statement || strings);
   auto root = ps.Parse();
-  if (root == NO_IC || coc.code[root].type == RT_AGGREGATE)
-    return nullptr;
-  if ((cc.flags & CCF_AOT_COMPILE) && !aot &&
-      (coc.code[root].runtime || coc.has_misc_data))
-    return nullptr;
+  while (true) {
+    if (root == NO_IC || coc.code[root].type == RT_AGGREGATE)
+      return nullptr;
+    if ((cc.flags & CCF_AOT_COMPILE) && !aot &&
+        (coc.code[root].runtime || coc.has_misc_data))
+      return nullptr;
+    if (!statement || cc.token!=',')
+      break;
+    do
+      Lex(state);
+    while (cc.token==',');
+    if (cc.token==';' || cc.token==TK_EOF)
+      break;
+    coc.Append(IC_END_EXP,root);
+    root=cc.token==TK_STR || cc.token==TK_CHAR_CONST ? ps.PrsPrint() : ps.Parse();
+  }
   if (!convert) {
     type = coc.code[root].type;
     // LexStmt2Bin reports narrow values and standalone unsigned calls as I64.
