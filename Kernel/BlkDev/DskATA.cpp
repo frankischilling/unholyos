@@ -142,6 +142,15 @@ uint32_t ATAProbe(const CBlkDev &bd)
              : BDT_NULL;
 }
 
+extern "C" int64_t ATAProbeCpp(int64_t base0,int64_t base1,int64_t unit)
+{
+  CBlkDev bd{};
+  bd.base0=base0;
+  bd.base1=base1;
+  bd.unit=unit;
+  return ATAProbe(bd);
+}
+
 static bool ATAIdentify(const CBlkDev &bd, uint16_t (&id)[256])
 {
   ATASel(bd);
@@ -449,10 +458,16 @@ extern "C" int ATAPIDiscPacketCpp(const CBlkDev &bd,const uint16_t (&packet)[6],
   return ATAPIDiscPacket(bd,packet,buf,bytes,milliseconds);
 }
 
-static bool ATAPIStartStop(const CBlkDev &bd, uint64_t deadline, bool start)
+static bool ATAPIStartStop(const CBlkDev &bd,uint64_t deadline,bool start,
+                           CBlkDev *report=nullptr)
 {
   ATASel(bd);
   ATACmd(bd, ATA_PACKET);
+  if (report) {
+    const auto now=tSCpp();
+    MemCpy(reinterpret_cast<uint8_t *>(report)+offsetof(CBlkDev,last_time),
+           &now,sizeof(now));
+  }
   const uint16_t pkt[6]{0x1B00, 0, uint16_t(start ? 0x100 : 0), 0, 0, 0};
   return ATAPIWritePktWord(bd, deadline, pkt) && ATAWait(bd, deadline, 0) >= 0;
 }
@@ -461,6 +476,21 @@ bool ATAPIStartStop(const CBlkDev &bd, bool start)
 {
   CATAChannelLock lock(bd);
   return ATAPIStartStop(bd, ATADeadline(5000), start);
+}
+
+extern "C" bool ATAPIStartStopCpp(CBlkDev *bd,uint64_t timeout,uint8_t start)
+{
+  if (!bd)
+    return false;
+  CATAChannelLock lock(*bd);
+  uint64_t deadline=UINT64_MAX;
+  if (F64CompareBits(timeout,0)==1) {
+    const auto rate=cnts.HPET_freq?cnts.HPET_freq:SYS_TIMER_FREQ;
+    const auto ticks=F64ToI64(F64MulBits(timeout,F64FromI64(rate)),0x0800);
+    if (ticks>=0)
+      deadline=uint64_t(ticks)+(cnts.HPET_freq?cnts.HPET_initial:0);
+  }
+  return ATAPIStartStop(*bd,deadline,start,bd);
 }
 
 bool ATAPIPreventRemoval(const CBlkDev &bd, bool prevent)

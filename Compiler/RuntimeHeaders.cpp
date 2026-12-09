@@ -410,6 +410,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"head", ATARepPtr}, {"_ata_drv", ATARepPtrPtr}, {"_atapi_drv", ATARepPtrPtr}}},
       {"ATAMount", BlkDevPtr, FF_RET1,
        {{"first_drv_let", U8}, {"type", I64}, {"base0", I64}, {"base1", I64}, {"unit", I64}}},
+      {"ATAPIStartStop", Bool, FF_RET1, {{"bd", BlkDevPtr}, {"timeout", F64}, {"start", Bool}}},
+      {"ATAProbe", I64, FF_RET1, {{"base0", I64}, {"base1", I64}, {"unit", I64}}},
       {"MountIDEAuto", I64, FF_RET1, {}},
       {"DrvView", U0, FF_RET1, {{"drv_let", U8, true}}},
       {"DskView", U0, FF_RET1, {{"drv_let", U8, true}}},

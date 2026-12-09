@@ -2,7 +2,7 @@
 
 constexpr CTextProbe ata_report_probe{
     "ata-report",  "/ATAReportProbe.HC",         "", "ATA report ",
-    "ATA report ", "ATA report 0F 0F 03 DONE\n", {}, true};
+    "ATA report ", "ATA report 0F 0F 03 0F DONE\n", {}, true};
 
 static int TestATAReport(int argc, char **argv, bool reference)
 {

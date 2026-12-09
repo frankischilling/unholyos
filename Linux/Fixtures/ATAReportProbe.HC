@@ -22,6 +22,31 @@ I64 ATAReportList(Bool just_ide)
   return res;
 }
 
+I64 ATAReportCommands(CBlkDev *dvd)
+{
+  I64 bits=0;
+  CDrv *dv=Let2Drv('T',FALSE);
+  U8 before[BLK_SIZE],after[BLK_SIZE];
+  F64 stopped;
+  if (ATAProbe(0x1F0,0x3F4,0)==BDT_ATA &&
+      ATAProbe(0x170,0x374,0)==BDT_ATAPI)
+    bits|=1;
+  if (ATAProbe(0x1F0,0x3F4,1)==BDT_NULL &&
+      ATAProbe(0x170,0x374,1)==BDT_NULL)
+    bits|=2;
+  if (dvd && dv && BlkRead(dv,before,dv->drv_offset,1)) {
+    if (ATAPIStartStop(dvd,tS+5.0,FALSE))
+      bits|=4;
+    stopped=dvd->last_time;
+    Sleep(20);
+    if (ATAPIStartStop(dvd,0,TRUE) && stopped>0 &&
+        dvd->last_time>stopped && dvd->last_time<=tS &&
+        BlkRead(dv,after,dv->drv_offset,1) && !MemCmp(before,after,BLK_SIZE))
+      bits|=8;
+  }
+  return bits;
+}
+
 U0 ATAReportProbe()
 {
   CBlkDev *dvd=Let2BlkDev('T',FALSE);
@@ -33,6 +58,6 @@ U0 ATAReportProbe()
     if (!BlkDevLock(dvd)) res|=2;
     BlkDevUnlock(dvd);
   }
-  "ATA report %02X %02X %02X DONE\n",ide,pci,res;
+  "ATA report %02X %02X %02X %02X DONE\n",ide,pci,res,ATAReportCommands(dvd);
 }
 ATAReportProbe;
