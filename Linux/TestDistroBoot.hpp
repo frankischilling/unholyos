@@ -413,6 +413,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--hanoi" || mode == "--hanoi-reference" ||
       mode == "--mouse-demo" || mode == "--mouse-demo-reference" ||
       mode == "--clean-vga" || mode == "--clean-vga-reference" ||
+      mode == "--dirty-vga" || mode == "--dirty-vga-reference" ||
       mode == "--screen-overlay" || mode == "--screen-overlay-reference" ||
       mode == "--math-audio-demo" || mode == "--math-audio-demo-reference" ||
       mode == "--sun-moon" || mode == "--sun-moon-reference" ||
@@ -643,7 +644,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       WriteQemuDiskFault(optical_fault, "read_aio", fault_block, true);
     }
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
-                hard_drive ? media : fs::path{}, false, reference, false, {},
+                hard_drive ? media : fs::path{}, false,
+                reference || mode=="--dirty-vga", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
     vm.Connect();
     if (hard_drive)
@@ -676,11 +678,14 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       return 0;
     }
     if (mode.starts_with("--hanoi") || mode.starts_with("--mouse-demo") ||
-        mode.starts_with("--clean-vga") || mode.starts_with("--screen-overlay")) {
+        mode.starts_with("--clean-vga") || mode.starts_with("--dirty-vga") ||
+        mode.starts_with("--screen-overlay")) {
       if (mode.starts_with("--screen-overlay"))
         MeasureScreenOverlay(test);
       else if (mode.starts_with("--clean-vga"))
         MeasureCleanVGA(test);
+      else if (mode.starts_with("--dirty-vga"))
+        MeasureDirtyVGA(test);
       else if (mode.starts_with("--hanoi"))
         VerifyHanoi(test);
       else
