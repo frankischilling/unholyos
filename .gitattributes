@@ -451,4 +451,6 @@ Demo/ScrnCodes.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/MemDemo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/MsgLoop.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Print.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Graphics/Balloon.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Graphics/Elephant.HC binary
 Demo/MultiCore/MPPrint.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

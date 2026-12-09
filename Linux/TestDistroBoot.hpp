@@ -420,6 +420,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--screen-overlay" || mode == "--screen-overlay-reference" ||
       mode == "--math-audio-demo" || mode == "--math-audio-demo-reference" ||
       mode == "--sun-moon" || mode == "--sun-moon-reference" ||
+      mode == "--vga-sprite-animations" || mode == "--vga-sprite-animations-reference" ||
       mode == "--compiler-lectures" || mode == "--compiler-lectures-reference" ||
       mode == "--mini-compiler" || mode == "--mini-compiler-reference" ||
       mode == "--fixed-point-lecture" || mode == "--fixed-point-lecture-reference" ||
@@ -723,6 +724,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--math-audio-demo")) {
       VerifyMathAudioDemo(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--vga-sprite-animations")) {
+      VerifyVGASpriteAnimations(test);
       vm.Quit();
       return 0;
     }
