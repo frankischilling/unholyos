@@ -529,8 +529,11 @@ private:
       if (left == NO_IC || right == NO_IC)
         return false;
       auto &code=expr->ctrl;
+      // AOT scales module offsets. JIT uses actual addresses, where scaling
+      // also changes the base contribution of a label.
+      const bool typed=code.code[left].cls || code.code[right].cls;
       if ((lhs_weight || rhs_weight) &&
-          (!add_sub || code.code[left].cls || code.code[right].cls ||
+          (!add_sub || (!aot && typed) ||
            !IsInt(code.code[left].type) || !IsInt(code.code[right].type)))
         return false;
       n={};

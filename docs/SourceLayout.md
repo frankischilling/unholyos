@@ -4770,6 +4770,11 @@ checks that record and its loaded value alongside typed imports and JIT
 expressions. The inline case checks the final function-relative position
 of the relocated address.
 
+The typed import can also precede the individual labels in an ungrouped
+chain. The ordinary expression parser applies the pointer's element size
+at each arithmetic step while the assembler counts absolute operands for
+the relocation.
+
 `Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
 epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies
 after inline assembly because the jump follows the assembly and its removal
