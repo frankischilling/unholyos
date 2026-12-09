@@ -2313,6 +2313,20 @@ The DVD includes Terry A. Davis's original `Demo/Graphics/SunMoon.HC`
 the moon's movement and gray dither, and the return to the HolyC prompt.
 The runner reports elapsed guest time for the 64-step animation.
 
+The DVD includes Terry A. Davis's original `Demo/Graphics/Balloon.HC` and
+`Demo/Graphics/Elephant.HC`. Balloon matches the pinned checkout. Elephant
+comes from `Demo/Graphics/Elephant.HC.Z` on the stock TempleOS DVD.
+Its expanded SHA-256 is
+`adc85a7f295c3eec42a9b158daaaa41d836acebdc1fe032ccad1d130c657e39f`.
+Its HolyC text matches the pinned checkout byte-for-byte. The checkout's
+binary trailer dropped five bytes and changed eight others. The stock
+trailer contains all six sprite records at their recorded lengths.
+
+`make test-vga-sprite-animations` captures Balloon's moving bitmap,
+checks Elephant's animated sprite, and verifies that Escape restores
+the prior draw callback and song task. The test reports window update
+cadence during a two-second Elephant sample.
+
 The DVD includes Terry A. Davis's original `Demo/DateTime.HC`,
 Define.HC, Exceptions.HC, NullCase.HC, ParenWarn.HC, RandDemo.HC, and SubSwitch.HC.
 The core-language demo test runs these files from the boot DVD. It checks

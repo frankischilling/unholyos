@@ -135,6 +135,7 @@ static void PrintBootUsage(const char *program)
             << " --shadow-demo[-reference] qemu image.iso capture-dir [cpu-count]\n"
             << " --char-animation[-reference] qemu image.iso capture-dir\n"
             << " --font-editor[-reference] qemu image.iso capture-dir\n"
+            << " --vga-sprite-animations[-reference] qemu image.iso capture-dir\n"
             << " --sprite-plot-3d[-reference] qemu image.iso capture-dir\n"
             << " --sprite-outline[-reference] qemu image.iso capture-dir\n"
             << "       " << program << " --sprite-collision[-reference] qemu image.iso capture-dir\n"

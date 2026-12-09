@@ -13,6 +13,87 @@ static Bytes CaptureDemoVGA(CCharacterGraphicsTest &test,const char *name)
   return ReadVGA(test.dir/(std::string(name)+".ppm"));
 }
 
+static void VerifyVGASpriteAnimations(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(120s);
+  EnterGraphicsDemo(test);
+  auto run=[&](std::string name) {
+    if (test.reference)
+      name+=".Z";
+    test.enter_setup("ExeFile(\""+name+"\");\"Animation done %d\\n\",6*7;");
+  };
+
+  run("Balloon.HC");
+  auto balloon_row=[&]() {
+    const auto rgb=CaptureDemoVGA(test,"balloon-live");
+    // Byte 0x1000 of an 80-byte VGA scanline maps to pixel (128,51).
+    constexpr size_t x=128;
+    for (size_t y=151;y<=200;y++) {
+      uint32_t rows[2]{};
+      for (size_t r=0;r<2;r++)
+        for (size_t col=0;col<24;col++) {
+          const auto pos=((y+r)*640+x+col)*3;
+          const bool yellow=rgb[pos]>=170 && rgb[pos+1]>=170 && rgb[pos+2]<160;
+          rows[r]=(rows[r]<<1)|yellow;
+        }
+      if (rows[0]==0x007F00 && rows[1]==0x01FFC0)
+        return y;
+    }
+    return size_t{0};
+  };
+  size_t first=0;
+  test.wait([&](const auto &) {return (first=balloon_row())!=0;},
+            "Balloon did not draw its VGA bitmap",30);
+  test.wait([&](const auto &) {return balloon_row()>first;},
+            "Balloon did not move down the VGA screen",30);
+  test.wait_text_at_column("Animation done 42",1);
+
+  test.cmd(R"("ANIM %X %X %X\n",&Fs->draw_it,&Fs->song_task,&winmgr.updates;)");
+  auto [draw,song,updates]=test.addresses("ANIM ");
+  const auto old_draw=ReadPhysical<1>(test.vm,draw)[0];
+  const auto old_song=ReadPhysical<1>(test.vm,song)[0];
+  run("Elephant.HC");
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(test.vm,draw)[0]!=old_draw &&
+           ReadPhysical<1>(test.vm,song)[0]!=old_song;
+  },"Elephant did not start drawing and playing music");
+  auto footprint=[](const Bytes &rgb) {
+    std::vector<bool> gray;
+    for (size_t y=195;y<420;y++)
+      for (size_t x=175;x<390;x++) {
+        const auto pos=(y*640+x)*3;
+        gray.push_back(rgb[pos]<=200 &&
+                       rgb[pos]==rgb[pos+1] && rgb[pos]==rgb[pos+2]);
+      }
+    return gray;
+  };
+  std::vector<bool> initial;
+  test.wait([&](const auto &) {
+    initial=footprint(CaptureDemoVGA(test,"elephant-first"));
+    return std::ranges::count(initial,true)>500;
+  },"Elephant did not draw its lower body");
+  test.wait([&](const auto &) {
+    const auto frame=footprint(CaptureDemoVGA(test,"elephant-moving"));
+    if (std::ranges::count(frame,true)<=500)
+      return false;
+    size_t changes=0;
+    for (size_t i=0;i<frame.size();i++)
+      changes+=initial[i]!=frame[i];
+    return changes>=12;
+  },"Elephant did not animate its sprite");
+  const auto before=ReadPhysical<1>(test.vm,updates)[0];
+  const auto start=Clock::now();
+  std::this_thread::sleep_for(2s);
+  const auto sampled=ReadPhysical<1>(test.vm,updates)[0]-before;
+  const std::chrono::duration<double> elapsed=Clock::now()-start;
+  std::cout<<"Elephant "<<sampled/elapsed.count()<<" window updates/s\n";
+  test.key("esc");
+  test.wait_text_at_column("Animation done 42",1);
+  Check(ReadPhysical<1>(test.vm,draw)[0]==old_draw &&
+        ReadPhysical<1>(test.vm,song)[0]==old_song,
+        "Elephant did not restore its draw callback and prior song task");
+}
+
 static void VerifyOutlineAttachments(CCharacterGraphicsTest &test,const char *run)
 {
   auto &vm=test.vm;
