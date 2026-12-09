@@ -3,6 +3,8 @@ export CInitStatus __unholyos_compiler.CInitStatus
 export _HI_CALL _HI_CALL
 export _HI_MEMCPY _HI_MEMCPY
 export BootRAMHC BootRAM
+export BootDVDInsHC BootDVDIns
+export BootHDInsHC BootHDIns
 export ISO9660ISOHC ISO9660ISO
 export internal_types_table internal_types_table
 export cmp cmp
@@ -467,6 +469,10 @@ import holyc BlkDevInitHC BlkDevInit
 import holyc UnmountHC Unmount
 import holyc FmtHC Fmt
 import holyc RedSeaISOHC RedSeaISO
+import holyc BootHDInsRecordHC BootHDInsRecord
+import holyc Let2BlkDevTypeHC Let2BlkDevType
+import holyc DrvHC Drv
+import holyc PutExceptHC PutExcept
 import holyc GrPutCharHC GrPutChar
 import holyc WinToTopHC WinToTop
 import holyc FlushMsgsHC FlushMsgs

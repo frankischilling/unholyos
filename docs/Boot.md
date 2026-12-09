@@ -5340,13 +5340,16 @@ make -j5 test-original-kernel-project \
 
 The host builds `build/original-kernel-project.iso` with the pinned sources
 and stock DVD. Inside UnholyOS, the fixture stages the source files on a
-writable RedSea RAM drive and calls `Cmp` on `Compiler/Compiler.PRJ` and
-`Kernel/Kernel.PRJ` in installer order. The original `Kernel/KCfg.HC`
+writable RedSea RAM drive and runs `BootDVDIns`. It compiles the two
+original projects and places the DVD kernel at `/0000Boot/0000Kernel.BIN.C`.
+The original `Kernel/KCfg.HC`
 reads the answers for a DVD on T, the secondary IDE master at port
 `0x170`, and the default cache and kernel options. The fixed optical
 drive selection works after RAM startup, when there is no DVD bootstrap
 block to probe. The fixture copies the stock distribution
-tree, installs the new binaries, and calls `RedSeaISO`.
+tree, installs the new binaries, and calls `RedSeaISO`. It calls
+`BootHDIns` with the same source tree and checks the resulting
+`/Kernel.BIN.C` and the RAM volume's partition boot record.
 
 The host saves the guest's ISO as
 `build/original-kernel-project/guest-build/Rebuilt.ISO.C` and compares the

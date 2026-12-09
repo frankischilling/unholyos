@@ -69,8 +69,9 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
         test.cmd(R"(ExeFile2("::/HDInstallProbe.HC");)");
         auto step=[&](const char *command,const char *expected) {
           test.enter_setup(command);
-          std::ofstream(install/"guest.txt",std::ios::app)
-              <<test.visible(test.wait_text(expected))<<'\n';
+          auto text=test.visible(test.wait_text(expected));
+          std::ofstream(install/"guest.txt",std::ios::app)<<text<<'\n';
+          return text;
         };
         if (redsea) {
           step("hdfmt;","PBR FORMAT 1 DONE");
@@ -81,6 +82,10 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
         } else
           step("hdram;","PBR RAM 1 DONE");
         const auto before=HDDiskSector(disk,hd_first);
+        const auto aborted=step("hdbuildfail;","PBR BUILD ABORT DONE");
+        Check(aborted.find("Cannot read installer project: /Compiler/Compiler.PRJ.Z")!=
+                  std::string::npos && HDDiskSector(disk,hd_first)==before,
+              "The missing project did not abort partition installation");
         step("hdins;","PBR INSTALL 1 DONE");
         const auto after=HDDiskSector(disk,hd_first);
         Check(ReadLE(after,0,3)==0x9058EB &&

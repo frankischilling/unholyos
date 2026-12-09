@@ -128,7 +128,9 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Adam/Opt/Boot/BootDVD.HC` | `Adam/Opt/Boot/BootDVD.asm` | DVD boot loader |
 | `Adam/Opt/Boot/BootRAM.HC` | `Adam/Opt/Boot/BootRAM.cpp`, `BootRAM.asm` | High-memory copy and HolyC software reboot command |
 | `Adam/Opt/Boot/BootMHD.HC`, `BootMHD2.HC`, `BootHD.HC` | Corresponding `.asm` files under `Adam/Opt/Boot/` | BIOS master boot record, partition menu, and volume boot record. See [hard-drive boot](HDBoot.md) for the handoff and remaining installer work. |
-| `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.cpp`, `BootHDIns.asm` | Guest partition boot record installation for an existing kernel image. The in-guest build is pending. |
+| `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.cpp`, `BootHDIns.asm`, `BootHDInsCmd.cpp`, `BootHDInsCmd.asm` | Builds the original HolyC projects and installs a partition boot record |
+| `Adam/Opt/Boot/BootDVDIns.HC` | `Adam/Opt/Boot/BootDVDIns.cpp`, `BootDVDIns.asm` | Shares the installer build sequence and stages the DVD kernel |
+| `Adam/Opt/Boot/MakeBoot.HC` | `Adam/Opt/Boot/MakeBoot.mk` | Groups the native boot and installer sources |
 | `Adam/Opt/Boot/BootMHDIns.HC` | `Adam/Opt/Boot/BootMHDIns.cpp`, `BootMHDIns.asm` | Guest installation, backup, restoration, and clearing of the master boot record |
 | `Adam/Opt/Boot/DskISORedSea.HC` | `Adam/Opt/Boot/DskISORedSea.cpp`, `DskISORedSea.asm` | RedSea ISO construction and the guest's stage-one image |
 | `Adam/Opt/Boot/DskISO9660.HC` | `Adam/Opt/Boot/DskISO9660.cpp`, `DskISO9660.asm` | Ordinary ISO construction and the HolyC stack adapter |

@@ -164,7 +164,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
 constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCpp"};
 constexpr std::string_view compiler_public_names[]{
-    "_HI_CALL", "_HI_MEMCPY", "BootRAM", "ISO9660ISO",
+    "_HI_CALL", "_HI_MEMCPY", "BootRAM", "BootDVDIns", "BootHDIns", "ISO9660ISO",
     "Cmp", "HashEntrySize2", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
@@ -457,6 +457,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Move", "CopyTree",
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
       "Msg", "DskChg", "MountFile", "Let2BlkDev", "Unmount", "Fmt", "RedSeaISO",
+      "BootHDInsRecord", "Let2BlkDevType", "Drv", "PutExcept",
       "Let2Drv", "FOpen", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
       "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp",
