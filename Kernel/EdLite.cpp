@@ -321,7 +321,7 @@ extern "C" void ToFileLineCpp(const char *fl_file_line, char **filename,
   *filename = ToFileLine(fl_file_line ? fl_file_line : "", *line);
 }
 
-bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags)
+extern "C" bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags)
 {
   int64_t line;
   auto *filename = ToFileLine(fl_file_line, line);

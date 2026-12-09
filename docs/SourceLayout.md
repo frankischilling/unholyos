@@ -840,6 +840,13 @@ The raw `PUT_HEX_U64`, `PUT_HEX_U32`, `PUT_HEX_U16`,
 arguments and call the C++ text routines through explicit adapters.
 `StrPrintHex` and `PutHex` live in `Kernel/StrA.cpp`. `PutHex` returns
 early for a negative width to keep its 17-byte buffer in bounds.
+`StrPrintHex` sign-extends negative values beyond sixteen digits and
+returns the address after the last digit. A nonpositive width returns
+the destination pointer.
+`MPrintDate` and `MPrintTime` in `Kernel/StrPrint.cpp` use the same
+local-time conversion as `%D` and `%T`. The `KernelC.HH` signatures for
+those helpers and `EdLiteFileLine` are registered by
+`Compiler/RuntimeHeaders.cpp` and bound through `Kernel/KUtils.asm`.
 `Compiler/AsmInit.cpp` installs the `PUSH_C_REGS` and `POP_C_REGS`
 definitions from `Kernel/KernelA.HH` in the compiler's bootstrap hash.
 The source lexer expands them through the same path as `#define`.

@@ -4963,6 +4963,12 @@ for direct and parent lookups, a successful alternate after a rejected
 name, and suppression under `Silent`. The reference and both native
 builds report `File name diagnostic 1F`.
 
+`KernelHelpersProbe.HC` calls `StrPrintHex`, `MPrintDate`,
+`MPrintTime`, and `EdLiteFileLine` directly from HolyC. It checks the
+hex write extent and return pointer, midnight rollover and a negative
+year, and a raw editor link that opens the second line of a file.
+TempleOS, GCC, and Clang report `Kernel helpers FF`.
+
 These checks do not establish safe teardown with arbitrary open streams;
 file-backed device lifetime is tested separately below.
 

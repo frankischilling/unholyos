@@ -283,7 +283,7 @@ extern "C" uint64_t Pow10I64Cpp(int64_t exponent);
 extern "C" uint64_t IsRawCpp();
 extern "C" void RawDrCpp(CTask *task);
 extern "C" bool EdLiteCpp(const char *filename, int64_t num, int64_t edf_dof_flags);
-bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags);
+extern "C" bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags);
 char *ToFileLine(const char *fl_file_line, int64_t &line);
 extern "C" int64_t *TaskRegAddr(CTask *task,int64_t reg_num);
 extern "C" uint64_t RawCpp(uint8_t enabled);

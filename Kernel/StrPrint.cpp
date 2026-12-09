@@ -409,6 +409,24 @@ static void OutDateTime(CPrintOut &out, uint64_t value, bool date)
   OutInteger(out, third < 0 ? -third : third, two, 10, true, third < 0);
 }
 
+static char *MPrintDateTime(CDate cdt,bool date)
+{
+  char buf[16];
+  CPrintOut out(buf);
+  OutDateTime(out,DateBits(cdt),date);
+  return StrNew(out.Finish(),CurrentTask()->data_heap);
+}
+
+extern "C" char *MPrintDateCpp(CDate cdt)
+{
+  return MPrintDateTime(cdt,true);
+}
+
+extern "C" char *MPrintTimeCpp(CDate cdt)
+{
+  return MPrintDateTime(cdt,false);
+}
+
 constexpr uint64_t F64_SIGN = 0x8000000000000000, F64_INF = 0x7FF0000000000000;
 constexpr uint64_t F64_ONE = 0x3FF0000000000000, F64_TWO = 0x4000000000000000,
                    F64_TEN = 0x4024000000000000,
