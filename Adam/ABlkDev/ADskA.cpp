@@ -39,7 +39,7 @@ extern "C" uint64_t MoveCpp(const char *f1,const char *f2)
 }
 
 static int64_t CopyTree2(CDirEntry *de,size_t src_dir_len,size_t dst_dir_len,
-                          const char *dst_dir)
+                          const char *dst_dir,const char *dvd_aligned)
 {
   int64_t res=1;
   auto *heap=CurrentTask()->data_heap;
@@ -57,8 +57,10 @@ static int64_t CopyTree2(CDirEntry *de,size_t src_dir_len,size_t dst_dir_len,
       for (auto *child=de->sub;child;child=child->next)
         cnt++;
       if (DirMkCpp(st,cnt) || IsDirCpp(st))
-        res+=CopyTree2(de->sub,src_dir_len,dst_dir_len,dst_dir);
-    } else if (CopySingleCpp(de->full_name,st))
+        res+=CopyTree2(de->sub,src_dir_len,dst_dir_len,dst_dir,dvd_aligned);
+    } else if (CopySingle(de->full_name,st,dvd_aligned &&
+                          !StrCmpCpp(reinterpret_cast<const uint8_t *>(st),
+                                     reinterpret_cast<const uint8_t *>(dvd_aligned))))
       res++;
     Free(st);
   }
@@ -81,7 +83,8 @@ static bool CopyTreeContains(const char *src,const char *dst)
   return !*src && (!*dst || *dst=='/' || dst[-1]=='/');
 }
 
-extern "C" int64_t CopyTreeCpp(const char *src,const char *dst,uint8_t no_mask)
+int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
+                 const char *dvd_aligned)
 {
   auto &task=*CurrentTask();
   auto *st1=DirNameAbs(src,task),*st2=DirNameAbs(dst,task);
@@ -105,7 +108,7 @@ extern "C" int64_t CopyTreeCpp(const char *src,const char *dst,uint8_t no_mask)
     if (st2 && WritableFS(*dirc->dv) &&
         dirc->mask[0]=='*' && !dirc->mask[1]) {
       size_t i1=StrLen(st1),i2=StrLen(st2);
-      res=CopyTree2(de,i1==3?2:i1,i2==3?2:i2,st2);
+      res=CopyTree2(de,i1==3?2:i1,i2==3?2:i2,st2,dvd_aligned);
     }
     DirContextDelCpp(dirc,true);
     Free(st2);
@@ -113,6 +116,11 @@ extern "C" int64_t CopyTreeCpp(const char *src,const char *dst,uint8_t no_mask)
   DirTreeDelCpp(de);
   Free(st1);
   return res;
+}
+
+extern "C" int64_t CopyTreeCpp(const char *src,const char *dst,uint8_t no_mask)
+{
+  return CopyTree(src,dst,no_mask,nullptr);
 }
 
 static int64_t DelTreeDirs(CDirEntry *de)

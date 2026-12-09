@@ -872,13 +872,15 @@ bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,
                 CRedSeaDirEntry &entry,uint64_t flags);
 bool FsFileLookup(const CDrv &dv, const char *path, bool alternate,
                    bool scan_parents, CRedSeaDirEntry &entry, size_t &prefix);
-uint64_t RedSeaAllocClus(const CDrv &dv, uint64_t blocks);
+uint64_t RedSeaAllocClus(const CDrv &dv, uint64_t blocks, bool dvd_align=false);
 CDrv *PathDrive(const CTask &task, char letter);
 uint64_t RedSeaFileWrite(CDrv &dv, const char *path, const uint8_t *data,
                          size_t size, uint64_t date, uint16_t attr);
-bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt);
+bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt,
+                         bool dvd_align=false);
 bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file);
 extern "C" int64_t FSizeCpp(CFile *f);
+CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align);
 extern "C" CFile *FOpenCpp(const char *filename, const char *flags, int64_t cnt);
 CFile *FOpenImageRead(const char *absolute,CDrv *backing);
 struct CImageMountUndo
@@ -943,11 +945,14 @@ extern "C" char *FileNameTmpTxtCpp();
 extern "C" CDirEntry *Cd2DirEntryCpp(CDirEntry *tmpde,const char *abs_name);
 bool IsDotExt(const char *name, char ext);
 extern "C" uint64_t FileAttrCpp(const char *name,uint64_t attr);
+bool CopySingle(const char *f1,const char *f2,bool dvd_align);
 extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2);
 extern "C" int64_t DelCpp(const char *mask, uint8_t make_mask,
                            uint8_t del_dir, uint8_t print_msg);
 extern "C" uint64_t CopyCpp(const char *src, const char *dst);
 extern "C" uint64_t MoveCpp(const char *f1, const char *f2);
+int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
+                 const char *dvd_aligned);
 extern "C" int64_t CopyTreeCpp(const char *src, const char *dst,
                                 uint8_t no_mask);
 extern "C" int64_t DelTreeCpp(const char *mask, const char *fu_flags);

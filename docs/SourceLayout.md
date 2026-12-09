@@ -6463,7 +6463,11 @@ The guest's `RedSeaISO` follows the sizing and directory-copy steps from
 `Adam/Opt/Boot/DskISORedSea.HC` and `Adam/ABlkDev/ADskA.HC`, using
 `BDT_ISO_FILE_WRITE` and the general `CopyTree` path. UnholyOS
 reserves a spare DVD sector when a stage-two file is supplied because the
-shifted read can extend beyond that file's last RedSea block. The loader
+shifted read can extend beyond that file's last RedSea block. If the
+maximum cluster shift would exceed the BIOS load area, the builder uses
+the spare space to start the stage-two file on a DVD sector boundary.
+This keeps the load within the limit used by the host ISO builder.
+The loader
 is the NASM `BootDVD.BIN` embedded by `DskISORedSea.asm`.
 In `Adam/Opt/Boot/BootDVD.HC::BDVD_MAIN`, the reference shift copies a
 full DVD sector on every iteration. The NASM loader shortens its final
