@@ -507,6 +507,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                             "HomeDefaultToolsProbe.HC");
     if (mode == "--post-install")
       VerifyHostModuleMedia(media,"Linux/Fixtures/PostInstallProbe.HC","PostInstallProbe.HC");
+    if (mode == "--account-home")
+      VerifyHostModuleMedia(media,"Linux/Fixtures/AccountHomeProbe.HC","AccountHomeProbe.HC");
     if (mode == "--pan-text")
       VerifyHostModuleMedia(media,"Demo/Graphics/PanText.HC","PanText.HC",
                             "Demo/Graphics");
