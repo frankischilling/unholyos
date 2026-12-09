@@ -2319,6 +2319,12 @@ The DVD also includes Terry A. Davis's original `Demo/MultiCore/Primes.HC`
 multicore runs on four vCPUs. It checks the worker counts, prime counts,
 and last prime below one million after the queued jobs return.
 
+The DVD includes Terry A. Davis's original `Demo/MultiCore/MPPrint.HC`
+(pinned blob `5a2407d973d973175c2a23b72af31622d41602e8`).
+The multicore test runs the demo from the DVD on one, two, and four vCPUs.
+It waits for each Seth queue to finish the demo's jobs before counting
+all 1,000 writes and checking the count for each CPU in the shared DolDoc.
+
 The DVD includes Terry A. Davis's unmodified `Demo/MultiCore/MPRadix.HC`
 (pinned blob `21e7103b4029c9cfeed25cb258fd78051ee46d41`). `make test-mp-radix`
 runs its three million-record sorts with four vCPUs and compares each

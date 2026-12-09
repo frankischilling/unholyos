@@ -14,17 +14,17 @@ build and runtime evidence.
 | `0000Boot` | 1 | 0 | 1 |
 | `Kernel` | 78 | 73 | 5 |
 | `Compiler` | 37 | 34 | 3 |
-| `Adam` outside DolDoc | 108 | 100 | 8 |
+| `Adam` outside DolDoc | 108 | 101 | 7 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
 | `Apps` | 73 | 36 | 37 |
-| `Demo` | 224 | 149 | 75 |
+| `Demo` | 224 | 150 | 74 |
 | `Doc` | 97 | 97 | 0 |
-| `Misc` | 18 | 16 | 2 |
+| `Misc` | 18 | 17 | 1 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **542** | **144** |
+| **Total** | **686** | **545** | **141** |
 
-The missing paths include 117 HolyC source or declaration files and 27 other files. Each is listed below.
+The missing paths include 114 HolyC source or declaration files and 27 other files. Each is listed below.
 
 ## DolDoc
 
@@ -249,7 +249,7 @@ Compiler/Compiler.PRJ
 </details>
 
 <details>
-<summary>Adam (8)</summary>
+<summary>Adam (7)</summary>
 
 ```text
 Adam/ABlkDev/ChkDsk.HC
@@ -259,7 +259,6 @@ Adam/AutoComplete/MakeAC.HC
 Adam/Ctrls/MakeCtrls.HC
 Adam/God/MakeGod.HC
 Adam/Gr/GrMV.HC
-Adam/Opt/Utils/MakeUtils.HC
 ```
 
 </details>
@@ -310,7 +309,7 @@ Apps/X-Caliber/XCCtrls.HC
 </details>
 
 <details>
-<summary>Demo (75)</summary>
+<summary>Demo (74)</summary>
 
 ```text
 Demo/DateTime.HC
@@ -358,7 +357,6 @@ Demo/MemDemo.HC
 Demo/MsgLoop.HC
 Demo/MultiCore/LoadTest.HC
 Demo/MultiCore/MPAdd.HC
-Demo/MultiCore/MPPrint.HC
 Demo/MultiCore/Palindrome.HC
 Demo/NullCase.HC
 Demo/ParenWarn.HC
