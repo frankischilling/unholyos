@@ -104,6 +104,17 @@ partition formatted by the pinned guest.
 
 ## Guest partition boot installation
 
+`BootHDIns('D')` selects the destination drive and runs its
+`Compiler/Compiler.PRJ` and `Kernel/Kernel.PRJ` in that order. The
+original `Kernel/KCfg.HC` asks for the boot drive and device information.
+On RAM and ATA drives, the command moves the compiled kernel to
+`/Kernel.BIN.C` and installs the partition loader. The DVD command
+shares the build step and moves its output to `/0000Boot/0000Kernel.BIN.C`.
+The shared `MakeAll` checks that both project files can be read before
+compiling. The reference's `BootHDIns.HC::MakeAll` delegates straight
+to `Cmp`, whose DolDoc lexer can treat a missing include as empty.
+The check protects an existing kernel and its boot record in that case.
+
 `BootHDInsRecord('D')` installs the partition boot record using an
 existing `D:/Kernel.BIN.C`. It accepts writable ATA FAT32, ATA RedSea,
 and RAM RedSea volumes. It checks that the kernel has a valid TOSB
@@ -116,8 +127,8 @@ and the loader at bytes 90–509. The existing volume header and signature
 are preserved. As in the reference, the installer writes the primary
 record, leaving the FAT32 backup sector untouched. The installed loader
 uses the kernel file's absolute sector address and rounded-up sector
-count. The build step in the reference's `MakeAll` and the complete
-`BootHDIns` command remain open.
+count. The build commands run in the loaded compiler module, and the
+kernel supplies the existing record writer.
 
 `make test-partition-boot-install` clears the primary boot code in a
 scratch FAT32 image. It also formats a second scratch disk as RedSea and
@@ -125,7 +136,8 @@ copies the kernel and startup files to it from the installer DVD. It
 checks the record and referenced kernel bytes on both disks, then boots
 each from the master menu without optical media. The same test patches
 a RAM RedSea volume and checks that missing and malformed kernel files
-leave the record intact.
+leave the record intact. Calling `BootHDIns` without the compiler
+project leaves the partition boot record intact.
 
 The pinned TempleOS guest also installed to an ATA RedSea partition and
 cold-booted from it under the same QEMU configuration. Both guests

@@ -20,6 +20,12 @@ U0 hdins()
   "PBR INSTALL %d DONE\n",BootHDInsRecord('D');
 }
 
+U0 hdbuildfail()
+{
+  BootHDIns('D');
+  "PBR BUILD ABORT DONE\n";
+}
+
 U0 hdcopy()
 {
   Bool ok=CopyTree("T:/Adam","D:/Adam") &&

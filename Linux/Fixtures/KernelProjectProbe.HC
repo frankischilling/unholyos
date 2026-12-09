@@ -28,54 +28,63 @@ Bool KernelProjectReport(U8 *name,U8 *path,Bool raw=FALSE)
 
 Bool KernelProjectDVD()
 {
-  I64 size;
-  U8 *kernel;
   U8 mounted=MountFile("T:/Stock.ISO.C");
   if (!mounted || !CopyTree("M:/","B:/Distro")) {
     "Kernel project could not copy the stock DVD\n";
     return FALSE;
   }
-  kernel=FileRead("B:/Kernel/Kernel.BIN.Z",&size);
-  if (!kernel ||
-      !FileWrite("B:/Distro/0000Boot/0000Kernel.BIN.C",kernel,size) ||
+  if (!Copy("B:/0000Boot/0000Kernel.BIN.C",
+            "B:/Distro/0000Boot/0000Kernel.BIN.C") ||
       !Copy("B:/Compiler/Compiler.BIN.Z","B:/Distro/Compiler/Compiler.BIN.Z")) {
     "Kernel project could not install the new binaries\n";
     return FALSE;
   }
-  Free(kernel);
   return RedSeaISO("B:/Rebuilt.ISO.C","B:/Distro",
                    "B:/Distro/0000Boot/0000Kernel.BIN.C")>0 &&
          KernelProjectReport("Rebuilt.ISO.C","B:/Rebuilt.ISO.C");
 }
 
+U0 KernelProjectInput()
+{
+  U8 *input=KERNEL_PROJECT_INPUT;
+  while (*input)
+    TaskMsg(Fs,NULL,MSG_KEY_DOWN,*input++,0,0);
+}
+
+Bool KernelProjectHD()
+{
+  U8 *record=CAlloc(BLK_SIZE);
+  CDrv *dv=Let2Drv('B');
+  Bool okay;
+  KernelProjectInput;
+  BootHDIns;
+  okay=record && BlkRead(dv,record,dv->drv_offset,1) &&
+      record[0]==0xEB && record[1]==0x58 &&
+      record[2]==0x90 && record[510]==0x55 && record[511]==0xAA &&
+      FileFind("B:/Kernel.BIN.C") && !FileFind("B:/Kernel/Kernel.BIN.Z");
+  Free(record);
+  "Kernel project partition boot record %d\n",okay;
+  return okay;
+}
+
 Bool KernelProjectProbe()
 {
   CBlkDev *bd=BlkDevNextFreeSlot('B',BDT_RAM);
-  I64 compiler_errors,kernel_errors;
-  U8 *input=KERNEL_PROJECT_INPUT;
   if (!bd)
     return FALSE;
   bd->max_blk=98303;
   if (BlkDevAdd(bd,,FALSE,TRUE)!=1 ||
       !CopyTree("T:/Reference/Compiler","B:/Compiler") ||
-      !CopyTree("T:/Reference/Kernel","B:/Kernel")) {
+      !CopyTree("T:/Reference/Kernel","B:/Kernel") || !DirMk("B:/0000Boot")) {
     "Kernel project could not stage sources\n";
     return FALSE;
   }
-  Cd("B:/");
-  compiler_errors=Cmp("/Compiler/Compiler","Compiler",,'B');
-  "Kernel project compiler errors %d\n",compiler_errors;
-  if (compiler_errors)
-    return FALSE;
-  // Enter the optical drive, cache and options in the original configuration UI.
-  while (*input)
-    TaskMsg(Fs,NULL,MSG_KEY_DOWN,*input++,0,0);
-  kernel_errors=Cmp("/Kernel/Kernel","Kernel",,'B');
-  "Kernel project kernel errors %d\n",kernel_errors;
-  return !kernel_errors &&
-         KernelProjectReport("Kernel.BIN.C","B:/Kernel/Kernel.BIN.Z") &&
+  KernelProjectInput;
+  BootDVDIns('B');
+  return !FileFind("B:/Kernel/Kernel.BIN.Z") &&
+         KernelProjectReport("Kernel.BIN.C","B:/0000Boot/0000Kernel.BIN.C") &&
          KernelProjectReport("Compiler.BIN.Z","B:/Compiler/Compiler.BIN.Z",TRUE) &&
-         KernelProjectDVD;
+         KernelProjectDVD && KernelProjectHD;
 }
 
 "Kernel project result %d\n",KernelProjectProbe;

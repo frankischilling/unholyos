@@ -49,7 +49,7 @@ static void TestOriginalKernelRAM(CMonitor &vm,const fs::path &dir,
   vm.Command(R"({"execute":"blockdev-open-tray","arguments":{"device":"ide1-cd0","force":true}})");
   vm.Command(R"({"execute":"blockdev-change-medium","arguments":{"device":"ide1-cd0","filename":")"+
              image.string()+R"(","format":"raw"}})");
-  native.cmd(R"(BootRAM("B:/Kernel/Kernel.BIN.Z");)");
+  native.cmd(R"(BootRAM("B:/0000Boot/0000Kernel.BIN.C");)");
   VerifyOriginalKernelRAM(vm,dir,kernel);
   std::cout<<"UnholyOS RAM boot of the guest-built kernel reached HolyC (42)\n";
 }
@@ -83,14 +83,15 @@ static int TestOriginalKernelProject(const char *qemu, const fs::path &seed,
     vm.ResetDeadline(150s);
     const auto output=vm.WaitSerial(build/"serial.log","Kernel project finished\n");
     Check(output.find("Kernel project result 1\n")!=std::string::npos &&
-              output.find("Kernel project compiler errors 0\n")!=std::string::npos &&
-              output.find("Kernel project kernel errors 0\n")!=std::string::npos,
-          "Original Compiler.PRJ, Kernel.PRJ or RedSeaISO failed");
+              output.find("Kernel project partition boot record 1\n")!=std::string::npos,
+          "BootDVDIns, BootHDIns or RedSeaISO failed");
     constexpr std::string_view clean="Errs:0 Warns:0 Code:";
-    const auto compiler=output.find(clean);
-    Check(compiler!=std::string::npos &&
-              output.find(clean,compiler+clean.size())!=std::string::npos,
-          "The original projects did not both compile without warnings");
+    size_t pos=0;
+    for (unsigned i=0;i<4;i++) {
+      pos=output.find(clean,pos);
+      Check(pos!=std::string::npos,"An installer project did not compile without warnings");
+      pos+=clean.size();
+    }
     vm.Command(R"({"execute":"stop"})");
     const auto kernel=CaptureGuestFile(vm,build,output,"Kernel.BIN.C");
     const auto compiler_file=CaptureGuestFile(vm,build,output,"Compiler.BIN.Z");
