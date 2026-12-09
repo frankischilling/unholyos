@@ -1,5 +1,6 @@
 .PHONY: original-startup-iso original-startup-hd test-original-startup test-original-kernel-project
 .PHONY: original-install-iso test-original-install-wizard
+.PHONY: test-original-distro
 
 ifeq ($(strip $(TEMPLEOS_STARTUP_ROOT)),)
 original-startup-iso original-startup-hd test-original-startup test-original-kernel-project original-install-iso test-original-install-wizard:
@@ -69,13 +70,12 @@ $(ORIGINAL_STARTUP_HDD): $(ORIGINAL_STARTUP_HDD_KERNEL) $(ORIGINAL_STARTUP_HDD_M
 
 $(ORIGINAL_INSTALL_ISO): private ORIGINAL_MEDIA_MAP := $(ORIGINAL_STARTUP_MAP)
 $(ORIGINAL_INSTALL_ISO): $(ORIGINAL_STARTUP_KERNEL) $(ORIGINAL_STARTUP_MAP) $(LOADER) $(ISO_TOOL) \
-		Once.HC Misc/OSInstall.HC $(STOCK_TOUR) $(TEMPLEOS_STARTUP_ROOT)/Misc/DoDistro.HC \
+		Once.HC Misc/OSInstall.HC $(STOCK_TOUR) \
 		$(addprefix $(TEMPLEOS_STARTUP_ROOT)/,$(ORIGINAL_INSTALL_PROJECTS))
 	$(ISO_TOOL) $(LOADER) $(ORIGINAL_STARTUP_KERNEL) $@ \
 		$(subst --file-at Compiler/Compiler.BIN $(COMPILER_MODULE),--compress-at Compiler/Compiler.BIN.Z $(COMPILER_MODULE),$(ORIGINAL_MEDIA_ARGS)) \
 		$(foreach path,$(ORIGINAL_INSTALL_PROJECTS),--file-at $(path) "$(ADAM_STARTUP_ROOT)$(path)") \
 		--compress-at Once.HC.Z Once.HC --compress-at Misc/OSInstall.HC.Z Misc/OSInstall.HC \
-		--compress-at Misc/DoDistro.HC.Z "$(ADAM_STARTUP_ROOT)Misc/DoDistro.HC" \
 		--compress-at MakeHome.HC.Z "$(ADAM_STARTUP_ROOT)MakeHome.HC" \
 		$(foreach path,$(STOCK_TOUR),--file-at $(path) $(path)) --dir Tmp/ScrnShots
 
@@ -109,4 +109,21 @@ $(ORIGINAL_PROJECT_ISO): $(TEST_KERNEL) $(LOADER) $(ISO_TOOL) $(TEMPLEOS_REFEREN
 test-original-kernel-project: $(ORIGINAL_PROJECT_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --original-kernel-project "$(QEMU)" $< "$(TEMPLEOS_REFERENCE_ISO)" $(BUILD)/original-kernel-project
 endif
+endif
+
+ifeq ($(strip $(TEMPLEOS_REFERENCE_ISO)),)
+test-original-distro:
+	$(error Set TEMPLEOS_REFERENCE_ISO to the stock TempleOS TOS_Distro.ISO)
+else
+ORIGINAL_DISTRO_TEST_ISO := $(BUILD)/original-distro-test.iso
+$(ORIGINAL_DISTRO_TEST_ISO): $(KERNEL) $(LOADER) $(ISO_TOOL) $(TEMPLEOS_REFERENCE_ISO) \
+		$(STARTUP_DOC) $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) \
+		$(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk Linux/MakeOriginalStartup.mk \
+		Misc/DoDistro.HC Linux/Fixtures/OriginalDistroProbe.HC
+	$(ISO_TOOL) $(LOADER) $< $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) \
+		--dir Home --file-at Stock.ISO.C "$(TEMPLEOS_REFERENCE_ISO)" \
+		--compress-at Misc/DoDistro.HC.Z Misc/DoDistro.HC --file Linux/Fixtures/OriginalDistroProbe.HC
+
+test-original-distro: $(ORIGINAL_DISTRO_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --original-distro "$(QEMU)" $< "$(TEMPLEOS_REFERENCE_ISO)" $(BUILD)/original-distro
 endif

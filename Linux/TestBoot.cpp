@@ -36,6 +36,7 @@
 #include "TestBootCases.hpp"
 #include "TestOriginalInstall.hpp"
 #include "TestOriginalKernelProject.hpp"
+#include "TestOriginalDistro.hpp"
 #include "TestDVDDescriptor.hpp"
 #include "TestISO9660Writer.hpp"
 #include "TestBootUsage.hpp"
@@ -53,23 +54,11 @@
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
-  struct CTestTiming
-  {
-    Clock::time_point start;
-    std::string_view mode;
-    bool report;
-    ~CTestTiming()
-    {
-      if (report) {
-        std::cout.flush();
-        std::clog << "TestBoot " << mode << " took "
-                  << std::chrono::duration<double>(Clock::now() - start).count()
-                  << " s\n";
-      }
-    }
-  } timing{Clock::now(), mode, std::getenv("CI") != nullptr};
+  CTestTiming timing{Clock::now(), mode, std::getenv("CI") != nullptr};
   if (argc==6 && mode=="--original-kernel-project")
     return TestOriginalKernelProject(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
+  if (argc==6 && mode=="--original-distro")
+    return TestOriginalDistro(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
   if (argc==5 && mode=="--original-install-wizard")
     return TestOriginalInstall(argv[2],argv[3],fs::absolute(argv[4]));
   if (argc==6 && mode=="--iso9660-writer")

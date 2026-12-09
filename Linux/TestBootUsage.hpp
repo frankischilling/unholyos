@@ -1,5 +1,21 @@
 #pragma once
 
+struct CTestTiming
+{
+  Clock::time_point start;
+  std::string_view mode;
+  bool report;
+  ~CTestTiming()
+  {
+    if (report) {
+      std::cout.flush();
+      std::clog << "TestBoot " << mode << " took "
+                << std::chrono::duration<double>(Clock::now() - start).count()
+                << " s\n";
+    }
+  }
+};
+
 static void PrintBootUsage(const char *program)
 {
   std::cerr << "Usage: " << program
@@ -107,6 +123,7 @@ static void PrintBootUsage(const char *program)
             << " --original-startup[-reference] qemu image.iso capture-dir\n"
             << " --original-startup-hd qemu image.img capture-dir\n"
             << " --original-kernel-project qemu seed.iso stock.iso capture-dir\n"
+            << " --original-distro qemu seed.iso stock.iso capture-dir\n"
             << " --original-install-wizard qemu image.iso capture-dir\n"
             << " --window-drag[-reference] qemu image.iso capture-dir\n"
             << " --window-grab[-reference] qemu image.iso capture-dir\n"

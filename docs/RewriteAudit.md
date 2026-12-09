@@ -19,12 +19,12 @@ build and runtime evidence.
 | `Apps` | 73 | 36 | 37 |
 | `Demo` | 224 | 130 | 94 |
 | `Doc` | 97 | 97 | 0 |
-| `Misc` | 18 | 15 | 3 |
+| `Misc` | 18 | 16 | 2 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **521** | **165** |
+| **Total** | **686** | **522** | **164** |
 
-The missing paths include 138 HolyC source or declaration files and 27 other files. Each is listed below.
+The missing paths include 137 HolyC source or declaration files and 27 other files. Each is listed below.
 
 ## DolDoc
 
@@ -413,10 +413,9 @@ Demo/WordSearch.HC
 </details>
 
 <details>
-<summary>Misc (2)</summary>
+<summary>Misc (1)</summary>
 
 ```text
-Misc/DoDistro.HC
 Misc/OSTestSuite.HC
 ```
 

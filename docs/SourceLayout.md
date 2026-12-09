@@ -130,7 +130,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Adam/Opt/Boot/BootMHD.HC`, `BootMHD2.HC`, `BootHD.HC` | Corresponding `.asm` files under `Adam/Opt/Boot/` | BIOS master boot record, partition menu, and volume boot record. See [hard-drive boot](HDBoot.md) for the handoff and remaining installer work. |
 | `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.cpp`, `BootHDIns.asm`, `BootHDInsCmd.cpp`, `BootHDInsCmd.asm` | Builds the original HolyC projects and installs a partition boot record |
 | `Adam/Opt/Boot/BootDVDIns.HC` | `Adam/Opt/Boot/BootDVDIns.cpp`, `BootDVDIns.asm` | Shares the installer build sequence and stages the DVD kernel |
-| `Adam/Opt/Boot/MakeBoot.HC` | `Adam/Opt/Boot/MakeBoot.mk` | Groups the native boot and installer sources |
+| `Adam/Opt/Boot/MakeBoot.HC` | `Adam/Opt/Boot/MakeBoot.cpp`, `MakeBoot.mk` | Loads HolyC boot path definitions and groups the native installer sources |
 | `Adam/Opt/Boot/BootMHDIns.HC` | `Adam/Opt/Boot/BootMHDIns.cpp`, `BootMHDIns.asm` | Guest installation, backup, restoration, and clearing of the master boot record |
 | `Adam/Opt/Boot/DskISORedSea.HC` | `Adam/Opt/Boot/DskISORedSea.cpp`, `DskISORedSea.asm` | RedSea ISO construction and the guest's stage-one image |
 | `Adam/Opt/Boot/DskISO9660.HC` | `Adam/Opt/Boot/DskISO9660.cpp`, `DskISO9660.asm` | Ordinary ISO construction and the HolyC stack adapter |
@@ -6282,8 +6282,13 @@ the earlier layout review. [Boot.md](Boot.md) describes the current tests.
 `StartOS.cpp` follows `StartOS.HC` by checking the current drive after
 wallpaper setup and creating `/Tmp` on writable media before `MakeHome`.
 The call uses the existing `DrvIsWritable` and `DirMk` implementations.
-The distribution DVD includes `/Tmp/ScrnShots` as in
-`Misc/DoDistro.HC::MakeMyISO`.
+The distribution includes Terry A. Davis's unchanged `Misc/DoDistro.HC`
+as `/Misc/DoDistro.HC.Z` and includes the `/Tmp/ScrnShots` directory
+created by `MakeMyISO`. The built-in `MakeHome` calls `MakeBoot` to load
+the HolyC path definitions from the reference `BootDVDIns` and `BootMHDIns`
+includes. The original distribution script uses those definitions when
+staging the DVD kernel and removing the installed-disk kernel from its
+output tree.
 
 After `SysGrInit`, `Kernel/KMain.cpp` sets Adam's name, title and right
 edge and updates its window geometry, following `Kernel/KMain.HC::KMain`.

@@ -14,6 +14,7 @@ static void VerifyHomeDefaultTools(CCharacterGraphicsTest &test)
     unsigned attempts;
   };
   const CProbe probes[]{
+      {"HomeBootProbe;", "Home boot paths 1", 180},
       {"HomeFindProbe;", "Home find 6 2 3 1 2 1 1 1", 180},
       {"HomeKeyProbe;", "Home keys 1F", 180},
       {"HomeDocProbe;", "Home doc 7F", 1500},

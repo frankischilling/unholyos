@@ -464,6 +464,23 @@ static bool IsDistroBootCpuMode(std::string_view mode)
          mode=="--shadow-demo" || mode=="--task-report";
 }
 
+static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt)
+{
+  if (test.reference) {
+    test.WaitDesktop(prompt);
+    return;
+  }
+  Check(test.boot.find("UnholyOS: PS/2 heap FIFOs") == std::string::npos &&
+            test.boot.find("UnholyOS: text base") == std::string::npos,
+        "Distribution kernel ran fixture instrumentation");
+  const auto symbols = ReadBootSymbols(test.vm);
+  test.base = ReadPhysical<1>(
+      test.vm, symbols.exports.at("gr") + offsetof(CGrGlbls, text_base))[0];
+  Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
+        "Invalid distribution graphics text layer");
+  test.wait_text(prompt);
+}
+
 static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const fs::path &dir, bool hard_drive, bool reference,
                           std::string_view mode, const char *cpus="1")
@@ -659,19 +676,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .text_probes = {}, .module_files = {}, .memory_limit = 0x20000000,
         .startup_output = {}, .stock = CStockStartup::None,
         .desktop = CDesktopTest::None};
-    if (reference) {
-      test.WaitDesktop("T:/Home>");
-    } else {
-      Check(boot.find("UnholyOS: PS/2 heap FIFOs") == std::string::npos &&
-                boot.find("UnholyOS: text base") == std::string::npos,
-            "Distribution kernel ran fixture instrumentation");
-      const auto symbols = ReadBootSymbols(vm);
-      test.base = ReadPhysical<1>(
-          vm, symbols.exports.at("gr") + offsetof(CGrGlbls, text_base))[0];
-      Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
-            "Invalid distribution graphics text layer");
-      test.wait_text(hard_drive ? "D:/Home>" : "T:/Home>");
-    }
+    WaitDistroDesktop(test,hard_drive && !reference ? "D:/Home>" : "T:/Home>");
     if (mode.starts_with("--doldoc-help")) {
       VerifyDolDocHelp(test);
       vm.Quit();
