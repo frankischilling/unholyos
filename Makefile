@@ -398,7 +398,7 @@ SOUND_EFFECTS_PROBE := Linux/Fixtures/SoundEffectsProbe.HC
 SOUND_EFFECTS_TEST_ISO := $(BUILD)/sound-effects-test.iso
 SCREEN_CAST_VIDEO_TEST_ISO := $(BUILD)/screencast-video-test.iso
 MULTIPROC_PROBES := $(addprefix Linux/Fixtures/,MultiProcProbe.HC MultiProcIPIProbe.HC ProfilerMPProbe.HC PITTimerProbe.HC)
-MULTIPROC_DEMO := Demo/MultiCore/Lock.HC Demo/MultiCore/Interrupts.HC Demo/MultiCore/Primes.HC Demo/MultiCore/MPRadix.HC
+MULTIPROC_DEMO := Demo/MultiCore/Lock.HC Demo/MultiCore/Interrupts.HC Demo/MultiCore/Primes.HC Demo/MultiCore/MPRadix.HC Demo/MultiCore/MPPrint.HC
 ODE_TEMPLATE := Demo/Templates/ODE1.HC
 MULTIPROC_TEST_ISO := $(BUILD)/multiproc-test.iso
 SPRITE_MESH_PROBE := Linux/Fixtures/SpriteMeshProbe.HC
@@ -1110,8 +1110,8 @@ $(SOUND_EFFECTS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(SOUND_EFFECTS_
 
 include Linux/MakeScreenCast.mk
 
-$(MULTIPROC_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(MULTIPROC_PROBES) Linux/Fixtures/IrqFrame.HC Linux/Fixtures/WinTimingProbe.HC Linux/Fixtures/ODEProbe.HC $(ODE_TEMPLATE) $(MULTIPROC_DEMO)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home $(addprefix --file ,$(MULTIPROC_PROBES)) --file Linux/Fixtures/IrqFrame.HC --file Linux/Fixtures/WinTimingProbe.HC --file-at Linux/Fixtures/ODEProbe.HC Linux/Fixtures/ODEProbe.HC --file-at $(ODE_TEMPLATE) $(ODE_TEMPLATE) $(foreach demo,$(MULTIPROC_DEMO),--file-at $(demo) $(demo))
+$(MULTIPROC_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(MULTIPROC_PROBES) Linux/Fixtures/IrqFrame.HC Linux/Fixtures/WinTimingProbe.HC Linux/Fixtures/MPPrintProbe.HC Linux/Fixtures/ODEProbe.HC $(ODE_TEMPLATE) $(MULTIPROC_DEMO)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home $(addprefix --file ,$(MULTIPROC_PROBES)) --file Linux/Fixtures/IrqFrame.HC --file Linux/Fixtures/WinTimingProbe.HC --file Linux/Fixtures/MPPrintProbe.HC --file-at Linux/Fixtures/ODEProbe.HC Linux/Fixtures/ODEProbe.HC --file-at $(ODE_TEMPLATE) $(ODE_TEMPLATE) $(foreach demo,$(MULTIPROC_DEMO),--file-at $(demo) $(demo))
 
 $(SPRITE_MESH_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ISO_TOOL) $(SPRITE_MESH_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SPRITE_MESH_PROBE)

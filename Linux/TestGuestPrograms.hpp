@@ -898,6 +898,15 @@ inline void CCharacterGraphicsTest::RunPrograms()
     outcome.close();
     Check(bool(outcome), "Could not save multicore count");
     if (reference)
+      upload(fs::absolute("Linux/Fixtures/MPPrintProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/MPPrintProbe.HC");0;)hc");
+    const auto printed=visible(wait_text("MP print "));
+    const auto expected="MP print "+std::to_string(count)+" 1000 F DONE";
+    Check(printed.find(expected)!=std::string::npos,
+          ("Multicore print probe failed\n"+printed).c_str());
+    std::cout << expected << '\n';
+    if (reference)
       upload(fs::absolute("Linux/Fixtures/WinTimingProbe.HC"), true);
     else
       cmd(R"hc(ExeFile2("::/WinTimingProbe.HC");0;)hc");
