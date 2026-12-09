@@ -882,7 +882,7 @@ bool WinMgrInit()
 {
   sys_winmgr_task =
       SpawnCpp(reinterpret_cast<uintptr_t>(WinMgrTaskEntry), nullptr,
-               "Window Mgr", 0, adam_task, 0, JOBF_ADD_TO_QUE);
+               "Window Mgr", -1, adam_task, 0, JOBF_ADD_TO_QUE);
   auto *task = sys_winmgr_task;
   if (!task)
     return false;
