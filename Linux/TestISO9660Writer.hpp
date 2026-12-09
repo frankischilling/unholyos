@@ -161,7 +161,7 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
 {
   try {
     fs::create_directories(dir);
-    CMonitor vm(qemu,media,dir,"pc","512",false,disk,false,true);
+    CMonitor vm(qemu,media,dir,"pc","512",false,disk);
     vm.Connect();
     auto test=OriginalKernelTerminal(vm,dir,vm.Boot(dir/"serial.log"),false);
     test.base=ReadPhysical<1>(vm,ReadBootSymbols(vm).exports.at("gr")+
@@ -173,7 +173,7 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     test.enter_setup("Let2BlkDev('C')->flags&=~BDF_READ_ONLY;");
     test.enter_setup("CBlkDev *od_bd=BlkDevNextFreeSlot('B',BDT_RAM);");
     test.enter_setup("od_bd->max_blk=16383;BlkDevAdd(od_bd,,0,1);");
-    test.upload("Linux/Fixtures/ISO9660WriterProbe.HC");
+    test.enter_setup(R"(ExeFile("T:/ISO9660WriterProbe.HC");)");
     const auto terminal=test.visible(test.wait_text("ODDONE 1"));
     Check(terminal.find("!!! Boot Stage 2 !!!")!=std::string::npos &&
           terminal.find("$RED$!!! Boot Stage 2 !!!")==std::string::npos,
