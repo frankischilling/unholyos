@@ -1620,6 +1620,9 @@ return the last expression's value, as in `Compiler/PrsStmt.HC` and
 `Compiler/CMain.HC`. Function bodies and `for` initializers accept a
 comma before the semicolon. Leading and consecutive commas are also
 accepted in function bodies, `for` initializers, and `for` increments.
+The increment accepts a statement, including a block or conditional.
+`PrsStmt.cpp::PrsLoop` parses it before the body and links its instructions
+after the body, as `PrsFor` does in `Compiler/PrsStmt.HC`.
 Restore compares the saved and active records in 64-bit words. It writes
 the changed words, preserving the same frame contents with fewer writes.
 `LexSavePointProbe.HC` checks these rules and the release of outstanding

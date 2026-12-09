@@ -200,10 +200,20 @@ public:
 
   bool Statement(unsigned depth, uint32_t brk, bool semicolon = true)
   {
-    while (cc.token==',')
-      Lex(state);
-    if (depth >= 127 || cc.token <= TK_EOF || coc.failed)
+    if (depth >= 127)
       return false;
+    do {
+      while (cc.token==',')
+        Lex(state);
+      if (cc.token <= TK_EOF || coc.failed || !StatementOne(depth, brk, semicolon))
+        return false;
+    } while (cc.token==',');
+    return true;
+  }
+
+private:
+  bool StatementOne(unsigned depth, uint32_t brk, bool semicolon)
+  {
     if (cc.token == ';')
       return !semicolon || Consume(';');
     if (cc.token == '{')
@@ -215,7 +225,7 @@ public:
     case KW_CLASS:
     case KW_UNION:
       return cc.htc.fun &&
-             PrsClassDef(state, keyword == KW_UNION, false, 0) && Consume(';');
+             PrsClassDef(state, keyword == KW_UNION, false, 0) && PrsSemicolon(semicolon);
     case KW_LOCK: {
       Lex(state);
       ++coc.lock_cnt;
@@ -257,12 +267,12 @@ public:
         return false;
       Lex(state);
       coc.Append(IC_JMP, NO_IC, brk);
-      return Consume(';');
+      return PrsSemicolon(semicolon);
     case KW_GOTO:
-      return cc.htc.fun && PrsGoTo();
+      return cc.htc.fun && PrsGoTo(semicolon);
     case KW_NO_WARN:
       Lex(state);
-      return PrsNoWarn() && Consume(';');
+      return PrsNoWarn() && PrsSemicolon(semicolon);
     case KW_RETURN:
       if (leave == NO_IC || !PrsUntry(try_cnt))
         return false;
@@ -279,7 +289,7 @@ public:
         coc.Append(IC_RETURN_VAL, value, leave);
         has_return = true;
       }
-      return Consume(';');
+      return PrsSemicolon(semicolon);
     default:
       if (cc.htc.fun && cc.token == TK_IDENT && !cc.local_var_entry) {
         if (IsAsmStatement(cc))
@@ -287,11 +297,21 @@ public:
         if (!cc.hash_entry)
           return PrsGoToLabel();
       }
-      return ExpressionStatement(semicolon ? ';' : 0);
+      auto value = cc.token == TK_STR || cc.token == TK_CHAR_CONST
+                       ? PrsPrint(state, coc)
+                       : PrsExpression(state, coc);
+      if (value == NO_IC)
+        return false;
+      coc.Append(IC_END_EXP, value);
+      return PrsSemicolon(semicolon);
     }
   }
 
-private:
+  bool PrsSemicolon(bool semicolon)
+  {
+    return !semicolon || cc.token==',' || Consume(';', "Missing ';' at");
+  }
+
   bool PrsNoWarn()
   {
     while (cc.token == TK_IDENT) {
@@ -399,15 +419,15 @@ private:
     return !coc.failed;
   }
 
-  bool PrsGoTo()
+  bool PrsGoTo(bool semicolon)
   {
     if (Lex(state) != TK_IDENT)
       return false;
     auto *label = coc.GoToLabelFind(cc.cur_str, true);
-    if (!label || Lex(state) != ';')
+    if (!label || Lex(state) == TK_ERROR)
       return false;
     coc.Append(IC_JMP, NO_IC, label->ic);
-    return Consume(';');
+    return PrsSemicolon(semicolon);
   }
 
   bool PrsGoToLabel()
@@ -557,24 +577,23 @@ private:
         return false;
       uint32_t step_first = NO_IC, step_last = NO_IC;
       if (keyword == KW_FOR) {
-        if (cc.token == ')') {
-          if (!Consume(')'))
-            return false;
-        } else {
+        if (cc.token != ')') {
           // Parse the increment before the body, then link it after the body.
           auto before = coc.last;
-          if (!ExpressionStatement(')') || coc.failed)
+          if (!Statement(depth + 1, NO_IC, false) || coc.failed)
             return false;
           step_first = coc.code[before].next;
           step_last = coc.last;
           coc.code[before].next = NO_IC;
           coc.last = before;
         }
+        if (!Consume(')', "Missing ')' at "))
+          return false;
       }
       if (!Statement(depth + 1, done))
         return false;
       if (step_first != NO_IC) {
-        coc.Append(step_first);
+        coc.code[coc.last].next = step_first;
         coc.last = step_last;
       }
       coc.Append(IC_JMP, NO_IC, start);
@@ -787,23 +806,6 @@ private:
       }
     }
     return !coc.failed;
-  }
-
-  bool ExpressionStatement(int64_t end)
-  {
-    do {
-      while (cc.token==',')
-        Lex(state);
-      if (cc.token==';' || cc.token==TK_EOF)
-        break;
-      auto value = cc.token == TK_STR || cc.token == TK_CHAR_CONST
-                       ? PrsPrint(state, coc)
-                       : PrsExpression(state, coc);
-      if (value == NO_IC)
-        return false;
-      coc.Append(IC_END_EXP, value);
-    } while (cc.token==',');
-    return !end || Consume(end, end == ';' ? "Missing ';' at" : "Missing ')' at ");
   }
 
   CCmpState &state;
