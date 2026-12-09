@@ -769,6 +769,8 @@ bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
 bool ICLoadAsmAddr(CCodeOut &out,const CIntermediateCode &node,uint8_t reg=0);
 void ICSubAsmAddr(CCodeOut &out,const CIntermediateCode &left,
                   const CIntermediateCode &right);
+bool ICAsmDistanceResult(CCodeOut &out,CICode op,bool use_r9);
+void ICBinaryOperands(CCodeOut &out,bool use_r9);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
 uint8_t FltArithGroup(CICode op,bool reverse);
 uint16_t ICBuiltInFloatConst(uint64_t bits,bool no_builtin_const);

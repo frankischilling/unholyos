@@ -54,6 +54,37 @@ void ICSubAsmAddr(CCodeOut &out,const CIntermediateCode &left,
   out.Bytes(0x48,0xF7,0xD8,0x49,0x03,0xC1); // NEG RAX / ADD RAX,R9
 }
 
+bool ICAsmDistanceResult(CCodeOut &out,CICode op,bool use_r9)
+{
+  if (op!=IC_ADD && op!=IC_SUB)
+    return false;
+  if (use_r9) {
+    if (op==IC_SUB)
+      out.Bytes(0x48,0xF7,0xD8); // NEG RAX
+    out.Bytes(0x49,0x03,0xC1); // ADD RAX,R9
+    out.r9_live=false;
+  } else {
+    out.Bytes(0x59); // POP RCX
+    if (op==IC_ADD)
+      out.Bytes(0x48,0x03,0xC1); // ADD RAX,RCX
+    else {
+      out.Bytes(0x48,0x2B,0xC8); // SUB RCX,RAX
+      out.LocalMove(0,1);
+    }
+  }
+  return true;
+}
+
+void ICBinaryOperands(CCodeOut &out,bool use_r9)
+{
+  out.LocalMove(1,0);
+  if (use_r9) {
+    out.LocalMove(0,9);
+    out.r9_live=false;
+  } else
+    out.Bytes(0x58); // POP RAX
+}
+
 void IntBinary(CCodeOut &out, CICode op, bool uns)
 {
   switch (op) {

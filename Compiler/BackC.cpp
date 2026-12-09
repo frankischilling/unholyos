@@ -1338,13 +1338,11 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     out.Test();
     out.SetBool(5);
   }
-  out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
-  if (use_r9) {
-    out.Bytes(0x4C,0x89,0xC8); // MOV RAX,R9
-    out.r9_live=false;
-  } else
-    out.Bytes(0x58); // POP RAX
   auto right = code[node.right].type;
+  if (node.asm_distance && IsInt(left) && IsInt(right) &&
+      ICAsmDistanceResult(out,op,use_r9))
+    return true;
+  ICBinaryOperands(out,use_r9);
   if (!logical && (left == RT_F64 || right == RT_F64 || op == IC_POWER))
     FltBinary(out, node, left, right, stack_slots);
   else if (op==IC_DIV || op==IC_MOD || op==IC_SHR)

@@ -598,3 +598,85 @@ static void VerifyAOTAsmLabelDistances(CCharacterGraphicsTest &test)
   test.wait_text("Distance value 37");
   std::cout<<"AOT label distances, import patches and late linking matched TempleOS\n";
 }
+
+static void VerifyAsmLabelSums(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.enter_setup("CBlkDev *sumbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("sumbd->max_blk=511;BlkDevAdd(sumbd,,0,1);Drv('B');");
+  test.enter_setup("I64 aotsize;U8 *aotbin,*sum=CAlloc(512);");
+  test.enter_setup(R"(CatPrint(sum,"asm {JA:\nDU64 17;\nJB:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(sum,"JC:\nDU64 23;\nJD:\nDU64 29;\n");)");
+  test.enter_setup(R"(CatPrint(sum,"JitSums::\nDU64 (JB-JA)+(JD-JC);\n");)");
+  test.enter_setup(R"(CatPrint(sum,"DU64 (JE-JD)-(JB-JA);\nJE:\nDU64 31;}\n");)");
+  test.enter_setup(R"(FileWrite("JITSUM.HC",sum,StrLen(sum));)");
+  test.enter_setup(R"(ExeFile("JITSUM.HC");)");
+  test.enter_setup("I64 *js=JitSums(I64 *);");
+  test.enter_setup(R"("JIT distances %d %d\n",js[0],js[1];)");
+  test.wait_text("JIT distances 16 16");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(sum,"import I64i AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(sum,"asm {L0:\nDU64 17;\nL1:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(sum,"L2:\nDU64 23;\nL3:\nDU64 29;\n");)");
+  test.enter_setup(R"(CatPrint(sum,"DU64 &AotWatch+((L1-L0)+(L3-L2));\n");)");
+  test.enter_setup(R"(CatPrint(sum,"DU64 &AotWatch+((L4-L3)-(L1-L0));}\n");)");
+  test.enter_setup(R"(CatPrint(sum,"asm {L4:\nDU64 31;}\n");)");
+  test.enter_setup(R"(CatPrint(sum,"I64i ImportPeek(){return AotWatch;}\n");)");
+  test.enter_setup(R"(FileWrite("SUM.HC",sum,StrLen(sum));)");
+  test.enter_setup(R"("Sum compile %d\n",Cmp("SUM.HC",,"SUM.BIN");)");
+  test.wait_text("Sum compile 0");
+  const auto bytes=CaptureAOTModule(test,"SUM.BIN","SUM ",160,160);
+  constexpr uint64_t data[]={17,19,23,29,128,128,31};
+  constexpr uint8_t patches[]={
+    16,56,0,0,0,'I','m','p','o','r','t','P','e','e','k',0,
+    9,61,0,0,0,'A','o','t','W','a','t','c','h',0,
+    9,41,0,0,0,0, 9,33,0,0,0,0, 0
+  };
+  for (size_t i=0;i<std::size(data);i++)
+    Check(ReadLE(bytes,32+i*8,8)==data[i],"SUM.BIN has a different label expression value");
+  Check(ReadLE(bytes,16,8)==112 &&
+        std::equal(std::begin(patches),std::end(patches),bytes.begin()+112),
+        "SUM.BIN differs from the pinned import group");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(sum,"import I64i AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(sum,"asm {M0:\nDU64 17;\nM1:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(sum,"M2:\nDU64 23;\nM3:\nDU64 29;\n");)");
+  test.enter_setup(R"(CatPrint(sum,"DU64 ((M1-M0)+(M3-M2))+&AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(sum,"DU64 ((M1-M0)-(M3-M2))-&AotWatch;}\n");)");
+  test.enter_setup(R"(FileWrite("ORDER.HC",sum,StrLen(sum));)");
+  test.enter_setup(R"("Order compile %d\n",Cmp("ORDER.HC",,"ORDER.BIN");)");
+  test.wait_text("Order compile 0");
+  const auto ordered=CaptureAOTModule(test,"ORDER.BIN","ORDER ",112,112);
+  constexpr uint8_t ordered_patches[]={
+    9,114,0,0,0,'A','o','t','W','a','t','c','h',0, 9,103,0,0,0,0, 0
+  };
+  Check(ReadLE(ordered,16,8)==80 && ReadLE(ordered,64,8)==128 &&
+        ReadLE(ordered,72,8)==0 &&
+        std::equal(std::begin(ordered_patches),std::end(ordered_patches),
+                   ordered.begin()+80),
+        "ORDER.BIN differs from the pinned operand order or patch group");
+
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(sum,"I64i AotWatch=37;\n");)");
+  test.enter_setup(R"(FileWrite("VALUE.HC",sum,StrLen(sum));)");
+  test.enter_setup(R"("Value compile %d\n",Cmp("VALUE.HC",,"VALUE.BIN");)");
+  test.wait_text("Value compile 0");
+  test.enter_setup(R"(CBinFile *sumimg=Load("SUM.BIN",LDF_SILENT);)");
+  test.enter_setup("U8 *sumdata=sumimg(U8 *)+sizeof(CBinFile);");
+  test.enter_setup("CHashTable *sumht=Fs->hash_table;I64 ex=HTT_EXPORT_SYS_SYM;");
+  test.enter_setup(R"(Load("VALUE.BIN",LDF_SILENT);)");
+  test.enter_setup(R"(I64 sumaddr=HashVal(HashFind("AotWatch",sumht,ex));)");
+  test.enter_setup(R"("Sum patch %d\n",*(sumdata+33)(U32i *)==sumaddr;)");
+  test.wait_text("Sum patch 1");
+  test.enter_setup(R"("Difference patch %d\n",*(sumdata+41)(U32i *)==sumaddr;)");
+  test.wait_text("Difference patch 1");
+  test.enter_setup(R"(I64 sumpeek=HashVal(HashFind("ImportPeek",sumht,ex));)");
+  test.enter_setup(R"("Sum value %d\n",Call(sumpeek);)");
+  test.wait_text("Sum value 37");
+  std::cout<<"Compound assembly label distances matched TempleOS in JIT and AOT\n";
+}

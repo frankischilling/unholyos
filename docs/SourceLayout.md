@@ -4755,6 +4755,12 @@ The address subtraction uses the register sequence in
 distance on either side of the import, including a forward distance on
 the left.
 
+`make test-asm-label-sums` combines two label distances in one expression.
+The JIT resolves those distances against the final image address. In AOT,
+register and stack operand selection follow
+`Compiler/BackA.HC::ICAddEct` and `ICSub` for these expressions so a
+following import keeps its reference patch offset.
+
 `Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
 epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies
 after inline assembly because the jump follows the assembly and its removal
