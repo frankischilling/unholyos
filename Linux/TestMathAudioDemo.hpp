@@ -1,5 +1,74 @@
 #pragma once
 
+static void VerifyKeyboardSoundDemos(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(120s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.cmd(R"("SKEY %X %X %X\n",&scrncast.ona,Fs,Fs;)");
+  const auto ona=test.addresses("SKEY ",{1,1,1})[0];
+  const auto note=[&] {return ReadPhysical<1>(test.vm,ona,'b')[0];};
+  const auto wait_note=[&](unsigned expected) {
+    test.wait([&](const auto &) {return note()==expected;},
+              "Unexpected PC speaker note");
+  };
+  auto run=[&](std::string file) {
+    if (test.reference)
+      file+=".Z";
+    test.cmd("DocClear(,1);");
+    test.cmd("try ExeFile(\"T:/Demo/Snd/"+file+"\");catch Fs->catch_except=1;");
+  };
+
+  run("ASCIIOrgan.HC");
+  test.wait_text("Press keys to make snds");
+  test.key("a");
+  wait_note(70);
+  test.key("z");
+  wait_note(95);
+  test.key("esc");
+  wait_note(0);
+  test.cmd(R"("Organ done %d\n",6*7;)");
+  test.wait_text_at_column("Organ done 42",1);
+
+  run("MorseCode.HC");
+  test.wait_text("Down:");
+  test.key("a",55ms);
+  test.wait_text(".E ");
+  wait_note(0);
+  test.key("a",215ms);
+  test.wait_text("-T ");
+  wait_note(0);
+  test.key("esc");
+  test.cmd(R"("Morse done %d\n",6*7;)");
+  test.wait_text_at_column("Morse done 42",1);
+  Check(!note(),"MorseCode left the PC speaker playing");
+
+  test.cmd(R"("FOWL %X %X %X\n",&Fs->draw_it,&Fs->song_task,&winmgr.updates;)");
+  const auto [draw,song,updates]=test.addresses("FOWL ");
+  const auto old_draw=ReadPhysical<1>(test.vm,draw)[0];
+  const auto old_song=ReadPhysical<1>(test.vm,song)[0];
+  run("WaterFowl.HC");
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(test.vm,draw)[0]!=old_draw &&
+           ReadPhysical<1>(test.vm,song)[0]!=old_song;
+  },"WaterFowl did not install its drawing callback and song task");
+  wait_note(67);
+  const auto before=ReadPhysical<1>(test.vm,updates)[0];
+  const auto start=Clock::now();
+  std::this_thread::sleep_for(2s);
+  const auto sampled=ReadPhysical<1>(test.vm,updates)[0]-before;
+  const std::chrono::duration<double> elapsed=Clock::now()-start;
+  Check(sampled>0,"WaterFowl did not update the screen");
+  std::cout<<"WaterFowl "<<sampled/elapsed.count()<<" window updates/s\n";
+  test.snapshot("waterfowl");
+  test.key("spc");
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(test.vm,draw)[0]==old_draw &&
+           ReadPhysical<1>(test.vm,song)[0]==old_song && !note();
+  },"WaterFowl did not restore its drawing callback and stop the song");
+
+  std::cout<<"ASCIIOrgan played both key pitches and MorseCode decoded a dot and dash\n";
+}
+
 static void VerifyMathAudioDemo(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
