@@ -816,3 +816,74 @@ static void VerifyAsmLabelChains(CCharacterGraphicsTest &test)
         "UNGROUP.BIN differs from the pinned typed addend or import patch");
   std::cout<<"Assembly label chains matched TempleOS in JIT and AOT\n";
 }
+
+static void VerifyAsmLabelProducts(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.enter_setup("CBlkDev *prodbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("prodbd->max_blk=511;BlkDevAdd(prodbd,,0,1);Drv('B');");
+  test.enter_setup("I64 aotsize;U8 *aotbin,*prod=CAlloc(512);");
+  auto labels=[&] {
+    test.enter_setup(R"(CatPrint(prod,"L0:\nDU64 17;\nL1:\nDU64 19;\n");)");
+    test.enter_setup(R"(CatPrint(prod,"L2:\nDU64 23;\nL3:\nDU64 29;\n");)");
+  };
+  auto products=[&] {
+    test.enter_setup(R"(CatPrint(prod,"DU64 (L1+L3)*2;\nDU64 L1*2;\n");)");
+    test.enter_setup(R"(CatPrint(prod,"DU64 (L1+L3-L0)*2;\nDU64 (L1-L0)*2;\n");)");
+  };
+  test.enter_setup(R"(StrCpy(prod,"asm {");)");
+  labels();
+  test.enter_setup(R"(CatPrint(prod,"JitProducts::\n");)");
+  products();
+  test.enter_setup(R"(CatPrint(prod,"}\n");)");
+  test.enter_setup(R"(FileWrite("JITMUL.HC",prod,StrLen(prod));ExeFile("JITMUL.HC");)");
+  test.enter_setup("I64 *jp=JitProducts(I64 *);");
+  test.enter_setup(R"("JIT products %d %d %d %d\n",jp[0],jp[1]==jp-2,jp[2]==jp+4,jp[3];)");
+  test.wait_text("JIT products 64 1 1 16");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(prod,"asm {");)");
+  labels();
+  products();
+  test.enter_setup(R"(CatPrint(prod,"}\n");)");
+  test.enter_setup(R"(FileWrite("PRODUCT.HC",prod,StrLen(prod));)");
+  test.enter_setup(R"("Product compile %d\n",Cmp("PRODUCT.HC",,"PRODUCT.BIN");)");
+  test.wait_text("Product compile 0");
+  const auto top=CaptureAOTModule(test,"PRODUCT.BIN","PRODUCT ",112,112);
+  constexpr uint64_t fields[]={17,19,23,29,64,16,64,16};
+  for (size_t i=0;i<std::size(fields);i++)
+    Check(ReadLE(top,32+i*8,8)==fields[i],"PRODUCT.BIN label expression differs");
+  constexpr uint8_t patches[]={20,2,0,0,0,0,48,0,0,0,40,0,0,0,0};
+  Check(ReadLE(top,16,8)==96 &&
+        std::equal(std::begin(patches),std::end(patches),top.begin()+96),
+        "PRODUCT.BIN differs from the pinned absolute patch order");
+  test.enter_setup(R"(U8 *pdata=Load("PRODUCT.BIN",LDF_SILENT)(U8 *)+sizeof(CBinFile);)");
+  test.enter_setup(R"("First product %d\n",*(pdata+40)(I64 *)==pdata+16;)");
+  test.wait_text("First product 1");
+  test.enter_setup(R"("Second product %d\n",*(pdata+48)(I64 *)==pdata+64;)");
+  test.wait_text("Second product 1");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(prod,"I64i InlineVal(){asm {JMP InlineDone\n");)");
+  labels();
+  products();
+  test.enter_setup(R"(CatPrint(prod,"InlineDone:}\nreturn 37;}\n");)");
+  test.enter_setup(R"(FileWrite("INMUL.HC",prod,StrLen(prod));)");
+  test.enter_setup(R"("Inline product compile %d\n",Cmp("INMUL.HC",,"INMUL.BIN");)");
+  test.wait_text("Inline product compile 0");
+  const auto inlined=CaptureAOTModule(test,"INMUL.BIN","INMUL ",144,144);
+  constexpr uint8_t inline_patches[]={
+    20,2,0,0,0,0,46,0,0,0,54,0,0,0,
+    16,0,0,0,0,'I','n','l','i','n','e','V','a','l',0,0
+  };
+  Check(ReadLE(inlined,16,8)==112 &&
+        ReadLE(inlined,70,8)==72 && ReadLE(inlined,78,8)==24 &&
+        ReadLE(inlined,86,8)==72 && ReadLE(inlined,94,8)==16 &&
+        std::equal(std::begin(inline_patches),std::end(inline_patches),
+                   inlined.begin()+112),
+        "INMUL.BIN differs from the pinned inline values or patch order");
+  std::cout<<"Assembly label products matched TempleOS in JIT and AOT\n";
+}

@@ -93,6 +93,29 @@ bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
   return true;
 }
 
+void AOTAsmAbsOrder(CAOT &aot,CAOTImportExport *previous)
+{
+  auto **next=previous ? &previous->next : &aot.first_ie;
+  auto *tail=previous;
+  CAOTImportExport *first_abs=nullptr,*last_abs=nullptr;
+  // AsmStoreNum pushes sites in source order. This assembler walks fixups
+  // newest first, and Cmp reverses the absolute sites when it writes them.
+  while (auto *ie=*next) {
+    if (ie->type==IET_ABS_ADDR && !ie->symbol && !ie->imported) {
+      *next=ie->next;
+      ie->next=first_abs;
+      first_abs=ie;
+      if (!last_abs)
+        last_abs=ie;
+    } else {
+      tail=ie;
+      next=&ie->next;
+    }
+  }
+  *next=first_abs;
+  aot.last_ie=last_abs ? last_abs : tail;
+}
+
 bool AOTAsmImportAdd(CAsmSymbol &symbol, size_t rip, uint8_t type)
 {
   auto *ie = reinterpret_cast<CAOTImportExport *>(

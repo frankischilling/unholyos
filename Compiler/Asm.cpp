@@ -181,9 +181,12 @@ public:
   {
     if (dest != buf)
       MemCpy(dest, buf, size);
+    auto *previous=aot ? aot->last_ie : nullptr;
     for (auto *fix = fixups; fix; fix = fix->next)
       if (!AsmResolve(state,aot,coc,origin,*fix,dest,base))
         return false;
+    if (aot && !coc && aot->last_ie!=previous)
+      AOTAsmAbsOrder(*aot,previous);
     return !aot || !root->imports ||
            AOTAsmImports(*aot, *cc.htc.glbl_hash_table, root->imports, coc != nullptr);
   }
@@ -414,8 +417,6 @@ private:
 
   CAsmLabelPart LabelPart(CAsmSymbol *symbol) const
   {
-    if (!aot && symbol->block)
-      return {symbol};
     if (symbol->block && (!coc || symbol->block==this))
       return {nullptr,nullptr,symbol->block->origin+symbol->offset,1};
     if (!coc && !symbol->scope)
@@ -445,13 +446,13 @@ private:
     return term;
   }
 
-  uint32_t AsmValue(CAsmExpr &expr,const CAsmNum &num,int64_t &weight)
+  uint32_t AsmValue(CAsmExpr &expr,const CAsmNum &num,bool &absolute)
   {
     if (num.value != NO_IC) {
-      weight=num.label_weight;
+      absolute=num.label_absolute;
       return num.value;
     }
-    weight=0;
+    absolute=false;
     auto &code=expr.ctrl;
     uint64_t bits=num.addend;
     if (LabelDistance(num)) {
@@ -474,14 +475,14 @@ private:
       if (!AsmLabel(symbol) || (num.plus && num.minus))
         return NO_IC;
       auto part=LabelPart(symbol);
-      // A bare deferred AOT label must resolve in the module. Its temporary
-      // value is relative to the image base, represented here by zero.
+      // A bare deferred label must resolve in the current output. Its
+      // temporary value is relative to the base, represented here by zero.
       const int bases=part.symbol || part.bases;
-      CAsmLabelDistance parts{nullptr,part,{nullptr,nullptr,0,aot ? bases : 0}};
+      CAsmLabelDistance parts{nullptr,part,{nullptr,nullptr,0,bases}};
       auto *term=AsmKeepDistance(expr,parts);
       if (!term)
         return NO_IC;
-      weight=num.plus ? bases : -bases;
+      absolute=bases;
       if (num.plus && !term->plus.symbol) {
         term->plus.value+=bits;
         bits=0;
@@ -508,7 +509,9 @@ private:
     const bool lhs_distance=expr && LabelDistance(n);
     const bool rhs_distance=expr && LabelDistance(rhs);
     bool lower=n.value!=NO_IC || rhs.value!=NO_IC ||
-               (add_sub ? lhs_distance && rhs_distance : lhs_distance || rhs_distance);
+               (add_sub ? lhs_distance && rhs_distance :
+                expr && (AsmLabel(n.plus) || AsmLabel(n.minus) ||
+                         AsmLabel(rhs.plus) || AsmLabel(rhs.minus)));
     if (!lower && (n.type==RT_F64 || rhs.type==RT_F64))
       return ApplyFloat(n,rhs,op);
     if (!lower && add_sub && (rhs.plus || rhs.minus)) {
@@ -523,21 +526,14 @@ private:
       if (!expr || n.c_address || rhs.c_address || op == IC_ASSIGN ||
           ICIsCompoundAssign(op))
         return false;
-      int64_t lhs_weight,rhs_weight;
-      const auto left = AsmValue(*expr,n,lhs_weight);
-      const auto right = AsmValue(*expr,rhs,rhs_weight);
+      bool lhs_absolute,rhs_absolute;
+      const auto left = AsmValue(*expr,n,lhs_absolute);
+      const auto right = AsmValue(*expr,rhs,rhs_absolute);
       if (left == NO_IC || right == NO_IC)
         return false;
       auto &code=expr->ctrl;
-      // AOT scales module offsets. JIT uses actual addresses, where scaling
-      // also changes the base contribution of a label.
-      const bool typed=code.code[left].cls || code.code[right].cls;
-      if ((lhs_weight || rhs_weight) &&
-          (!add_sub || (!aot && typed) ||
-           !IsInt(code.code[left].type) || !IsInt(code.code[right].type)))
-        return false;
       n={};
-      n.label_weight=lhs_weight+(op==IC_SUB ? -rhs_weight : rhs_weight);
+      n.label_absolute=lhs_absolute!=rhs_absolute;
       n.value=PrsBinaryValue(code,cc.htc.hash_table_lst,left,right,op);
       if (n.value!=NO_IC)
         code.code[n.value].asm_distance=code.code[left].asm_distance ||
@@ -597,10 +593,6 @@ private:
       if (!ParseExpression(n, expr, PREC_EXP, depth + 1))
         return false;
       if (n.value != NO_IC) {
-        if (n.label_weight && op=='~')
-          return false;
-        if (op=='-')
-          n.label_weight=-n.label_weight;
         if (op != '+') {
           auto type = expression.code[n.value].type;
           if (op == '-' && type == RT_U64)
@@ -746,7 +738,7 @@ private:
 
   static bool Constant(const CAsmNum &n)
   {
-    return !n.plus && !n.minus && !n.deferred && !(n.label_weight&1);
+    return !n.plus && !n.minus && !n.deferred && !n.label_absolute;
   }
 
   bool ReadReg(CAsmArg &arg)
