@@ -163,6 +163,8 @@ extents. The pinned source uses undefined `CISO1*` record types and
 implementation uses ECMA-119 root offsets, record padding and timestamp
 fields and marks the wide-name descriptor as Joliet. The optical drive
 reader accepts that root offset alongside the older descriptor layout.
+The writer runs in the loaded compiler module to leave room for the
+relocated DVD loader in low memory.
 See [ECMA-119](https://ecma-international.org/wp-content/uploads/ECMA-119_5th_edition_december_2024.pdf)
 and [guest DVD authoring](ISO9660.md) for the format and runtime checks.
 

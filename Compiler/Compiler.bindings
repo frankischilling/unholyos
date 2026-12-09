@@ -3,6 +3,7 @@ export CInitStatus __unholyos_compiler.CInitStatus
 export _HI_CALL _HI_CALL
 export _HI_MEMCPY _HI_MEMCPY
 export BootRAMHC BootRAM
+export ISO9660ISOHC ISO9660ISO
 export internal_types_table internal_types_table
 export cmp cmp
 export ProfTimerIntHC ProfTimerInt
@@ -176,6 +177,14 @@ import native BibleLine2VerseCpp __unholyos_sysv.BibleLine2VerseCpp
 import native CdCpp __unholyos_sysv.CdCpp
 import native ClipDelCpp __unholyos_sysv.ClipDelCpp
 import native DirCpp __unholyos_sysv.DirCpp
+import native _Z11Date2StructR11CDateStruct5CDate __unholyos_sysv.Date2Struct
+import native _Z16DvdPrepareStage1PhRK10CDvdExtent __unholyos_sysv.DvdPrepareStage1
+import native DefineCpp __unholyos_sysv.DefineCpp
+import native DirTreeDel2Cpp __unholyos_sysv.DirTreeDel2Cpp
+import native FSizeCpp __unholyos_sysv.FSizeCpp
+import native FilesFindCpp __unholyos_sysv.FilesFindCpp
+import native ScanFlagsCpp __unholyos_sysv.ScanFlagsCpp
+import native StrICmpCpp __unholyos_sysv.StrICmpCpp
 import native DocTermNewCpp __unholyos_sysv.DocTermNewCpp
 import native FindCpp __unholyos_sysv.FindCpp
 import native _Z12FsFileLookupRK4CDrvPKcbbR15CRedSeaDirEntryRm __unholyos_sysv.FsFileLookup

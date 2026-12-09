@@ -1,7 +1,6 @@
 #include "DskISORedSea.hpp"
 #include "../../../Kernel/KernelB.hpp"
 
-extern "C" const uint8_t BDVD_START[];
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 
 namespace {
@@ -388,8 +387,7 @@ static uint32_t DVDWriteISO(CDirEntry &root,const CISO1Layout &layout)
   uint8_t loader[DVD_BLK_SIZE];
   if (layout.stage2) {
     auto &de=*layout.stage2;
-    MemCpy(loader,BDVD_START,sizeof(loader));
-    if (RedSeaISO9660Stage1(loader,{DVDUserData(de).loc,DVDBlks(de.size),0})!=
+    if (DvdPrepareStage1(loader,{DVDUserData(de).loc,DVDBlks(de.size),0})!=
         DVD_EXTENT_OK)
       return 0;
   }

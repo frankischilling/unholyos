@@ -10,6 +10,7 @@
 #include "../Adam/Menu.hpp"
 #include "../Adam/Opt/Boot/BootHDIns.hpp"
 #include "../Adam/Opt/Boot/BootMHDIns.hpp"
+#include "../Adam/Opt/Boot/DskISORedSea.hpp"
 #include "../Adam/Opt/Utils/Find.hpp"
 #include "../Compiler/CompilerA.hpp"
 #include "KExts.hpp"
@@ -164,7 +165,7 @@ void DrvRepHC();
 void BlkDevChkHC();
 void Let2BlkDevHC();
 void Mount2HC(),MountHC(),UnmountHC(),MountFileHC(),GetBaseUnitHC();
-void RedSeaISOHC(),RedSeaISO9660HC(),ISO9660ISOHC();
+void RedSeaISOHC(),RedSeaISO9660HC();
 void FileWriteHC(), BlkDevNextFreeSlotHC(), BlkDevAddHC(), Let2DrvHC();
 void FSizeHC(), FOpenHC(), FCloseHC(), FBlkReadHC(), FBlkWriteHC();
 void FileAttrHC(), CopySingleHC();
@@ -922,7 +923,6 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"ScanFlags", reinterpret_cast<uintptr_t>(ScanFlagsHC)},
       {"RedSeaISO", reinterpret_cast<uintptr_t>(RedSeaISOHC)},
       {"RedSeaISO9660", reinterpret_cast<uintptr_t>(RedSeaISO9660HC)},
-      {"ISO9660ISO", reinterpret_cast<uintptr_t>(ISO9660ISOHC)},
       {"BlkDevNextFreeSlot", reinterpret_cast<uintptr_t>(BlkDevNextFreeSlotHC)},
       {"BlkDevAdd", reinterpret_cast<uintptr_t>(BlkDevAddHC)},
       {"Let2Drv", reinterpret_cast<uintptr_t>(Let2DrvHC)},
@@ -1614,6 +1614,14 @@ static const CKernelExport native_exports[] asm("kernel_native_exports") {
       {"BlkDevMediaPinned", reinterpret_cast<uintptr_t>(BlkDevMediaPinned)},
       {"CAlloc", reinterpret_cast<uintptr_t>(CAlloc)},
       {"CmpCall", reinterpret_cast<uintptr_t>(CmpCall)},
+      {"Date2Struct", reinterpret_cast<uintptr_t>(Date2Struct)},
+      {"DvdPrepareStage1", reinterpret_cast<uintptr_t>(DvdPrepareStage1)},
+      {"DefineCpp", reinterpret_cast<uintptr_t>(DefineCpp)},
+      {"DirTreeDel2Cpp", reinterpret_cast<uintptr_t>(DirTreeDel2Cpp)},
+      {"FSizeCpp", reinterpret_cast<uintptr_t>(FSizeCpp)},
+      {"FilesFindCpp", reinterpret_cast<uintptr_t>(FilesFindCpp)},
+      {"ScanFlagsCpp", reinterpret_cast<uintptr_t>(ScanFlagsCpp)},
+      {"StrICmpCpp", reinterpret_cast<uintptr_t>(StrICmpCpp)},
       {"DefineLstLoadCpp",
        reinterpret_cast<uintptr_t>(DefineLstLoadCpp)},
       {"DirCurCpp", reinterpret_cast<uintptr_t>(DirCurCpp)},
