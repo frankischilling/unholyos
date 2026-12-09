@@ -16,7 +16,7 @@ static std::string HDBootMenu(CMonitor &vm,const fs::path &dir)
   return text;
 }
 
-static void ChooseHDBoot(CMonitor &vm, const fs::path &dir)
+static void ChooseHDBoot(CMonitor &vm, const fs::path &dir,char drive='D')
 {
   std::string menu;
   for (unsigned attempt=0;attempt<300;attempt++) {
@@ -27,7 +27,7 @@ static void ChooseHDBoot(CMonitor &vm, const fs::path &dir)
   std::ofstream(dir/"bios-menu.txt")<<menu;
   Check(menu.find("TempleOS Boot Loader")!=std::string::npos &&
         menu.find("0. Old Boot Record")!=std::string::npos &&
-        menu.find("1. Drive D")!=std::string::npos &&
+        menu.find(std::string("1. Drive ")+drive)!=std::string::npos &&
         menu.find("Selection:")!=std::string::npos,"Missing hard-drive boot menu");
   vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
              (dir/"bios-menu.ppm").string()+R"("}})");

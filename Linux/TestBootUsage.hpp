@@ -35,6 +35,7 @@ static void PrintBootUsage(const char *program)
             << "       " << program << " --home-default-tools[-reference] qemu image.iso capture-dir\n"
             << "       " << program << " --post-install[-reference] qemu image.iso capture-dir\n"
             << "       " << program << " --account-home[-reference] qemu image.iso capture-dir\n"
+            << "       " << program << " --account-deferred-install qemu hard-drive.img capture-dir\n"
             << "       " << program
             << " --compiler-defines[-reference] qemu image.iso [capture-dir]\n"
             << "       " << program

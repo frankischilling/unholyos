@@ -1,9 +1,9 @@
 .PHONY: original-startup-iso original-startup-hd test-original-startup test-original-kernel-project
-.PHONY: original-install-iso test-original-install-wizard
+.PHONY: original-install-iso test-original-install-wizard test-account-deferred-install
 .PHONY: test-original-distro
 
 ifeq ($(strip $(TEMPLEOS_STARTUP_ROOT)),)
-original-startup-iso original-startup-hd test-original-startup test-original-kernel-project original-install-iso test-original-install-wizard:
+original-startup-iso original-startup-hd test-original-startup test-original-kernel-project original-install-iso test-original-install-wizard test-account-deferred-install:
 	$(error Set TEMPLEOS_STARTUP_ROOT to the pinned TempleOS source directory)
 else
 ORIGINAL_STARTUP_ISO := $(BUILD)/unholyos-original-startup.iso
@@ -16,6 +16,11 @@ ORIGINAL_STARTUP_KERNEL := $(BUILD)/Kernel/OriginalStartup.BIN.C
 ORIGINAL_STARTUP_HDD_KERNEL := $(BUILD)/Kernel/OriginalStartupHD.BIN.C
 ORIGINAL_STARTUP_MAP := $(BUILD)/Kernel/OriginalStartup.MAP
 ORIGINAL_STARTUP_HDD_MAP := $(BUILD)/Kernel/OriginalStartupHD.MAP
+ACCOUNT_DEFERRED_BOOT := $(BUILD)/Kernel/KStart32AccountHD.asm.o
+ACCOUNT_DEFERRED_ELF := $(BUILD)/Kernel/AccountDeferredHD.elf
+ACCOUNT_DEFERRED_KERNEL := $(BUILD)/Kernel/AccountDeferredHD.BIN.C
+ACCOUNT_DEFERRED_MAP := $(BUILD)/Kernel/AccountDeferredHD.MAP
+ACCOUNT_DEFERRED_HDD := $(BUILD)/account-deferred-install.img
 
 OriginalHolyCSources = $(wildcard $(1)*.HC $(1)*.HH) \
 	$(foreach dir,$(wildcard $(1)*/),$(call OriginalHolyCSources,$(dir)))
@@ -79,6 +84,37 @@ $(ORIGINAL_INSTALL_ISO): $(ORIGINAL_STARTUP_KERNEL) $(ORIGINAL_STARTUP_MAP) $(LO
 		--compress-at Once.HC.Z Once.HC --compress-at Misc/OSInstall.HC.Z Misc/OSInstall.HC \
 		--compress-at MakeHome.HC.Z "$(ADAM_STARTUP_ROOT)MakeHome.HC" \
 		$(foreach path,$(STOCK_TOUR),--file-at $(path) $(path)) --dir Tmp/ScrnShots
+
+# The account enables MountIDEAuto starting at C and installs the MBR from C.
+$(ACCOUNT_DEFERRED_BOOT): Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc Linux/MakeOriginalStartup.mk
+	mkdir -p $(@D)
+	$(NASM) -D'KCFG_BOOT_DRV_LET="C"' -D'KCFG_FIRST_HD_DRV_LET="C"' $(HDD_KCFG_NASMFLAGS) -f elf64 -o $@ $<
+
+$(ACCOUNT_DEFERRED_ELF): $(subst $(BUILD)/Kernel/KStart32.asm.o,$(ACCOUNT_DEFERRED_BOOT),$(ASM_OBJ)) $(CXX_OBJ) \
+		Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS) $(BIN_TOOL) Linux/MakeBootMedia.mk
+	$(LINK_KERNEL)
+
+$(ACCOUNT_DEFERRED_KERNEL): $(ACCOUNT_DEFERRED_ELF) $(BIN_TOOL)
+	$(BIN_TOOL) --kernel-image $< $@
+
+$(ACCOUNT_DEFERRED_MAP): $(ACCOUNT_DEFERRED_ELF) $(BIN_TOOL)
+	$(BIN_TOOL) --kernel-map $< $@ $(ADDR2LINE)
+
+$(ACCOUNT_DEFERRED_HDD): private ADAM_STARTUP_ROOT := $(TEMPLEOS_STARTUP_ROOT)/
+$(ACCOUNT_DEFERRED_HDD): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
+$(ACCOUNT_DEFERRED_HDD): $(ACCOUNT_DEFERRED_KERNEL) $(ACCOUNT_DEFERRED_MAP) $(HDD_LOADERS) \
+		$(FAT_TOOL) $(DISTRO_MEDIA) $(AC_STANDBY) Once.HC \
+		$(filter-out $(KERNEL_MAP),$(NATIVE_MAP_FILES)) \
+		$(addprefix $(TEMPLEOS_STARTUP_ROOT)/,$(ORIGINAL_ADAM_EXTRA) $(ORIGINAL_PROJECT_FILES) StartOS.HC) \
+		Linux/MakeOriginalStartup.mk
+	$(FAT_TOOL) $@ boot C $(HDD_LOADERS) $(ACCOUNT_DEFERRED_KERNEL) \
+		$(subst --file-at Compiler/Compiler.BIN $(COMPILER_MODULE),--compress-at Compiler/Compiler.BIN.Z $(COMPILER_MODULE),$(DISTRO_ARGS)) \
+		$(subst $(KERNEL_MAP),$(ACCOUNT_DEFERRED_MAP),$(NATIVE_MAP_ARGS)) \
+		--file-at StartOS.HC "$(ADAM_STARTUP_ROOT)StartOS.HC" --compress-at Once.HC.Z Once.HC \
+		$(foreach path,$(ORIGINAL_ADAM_EXTRA) $(ORIGINAL_PROJECT_FILES),--file-at $(path) "$(ADAM_STARTUP_ROOT)$(path)")
+
+test-account-deferred-install: $(ACCOUNT_DEFERRED_HDD) $(BOOT_TEST)
+	$(BOOT_TEST) --account-deferred-install "$(QEMU)" $< $(BUILD)/account-deferred-install
 
 original-startup-iso: $(ORIGINAL_STARTUP_ISO)
 original-startup-hd: $(ORIGINAL_STARTUP_HDD)
