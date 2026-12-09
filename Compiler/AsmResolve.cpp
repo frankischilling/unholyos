@@ -283,7 +283,15 @@ bool AsmResolve(CCmpState &state,CAOT *aot,CCodeCtrl *coc,size_t origin,
                 const CAsmUnresolvedRef &fix,uint8_t *dest,uintptr_t base)
 {
   auto &cc=state.cc;
-  CAsmValue value{fix.num.addend,0,fix.num.c_address};
+  // AsmStoreNum adds the image base for an odd count of absolute labels.
+  // Addition and subtraction have the same effect on that parity.
+  const int64_t weight=fix.num.label_weight;
+  const int parity=int(weight&1);
+  CAsmValue value{fix.num.addend,aot ? parity : 0,fix.num.c_address};
+  if (!aot && weight)
+    value.num+=(parity-weight)*base;
+  if (aot && coc && value.bases)
+    value.num+=origin;
   const char *plus_ref=nullptr,*minus_ref=nullptr;
   auto *symbol=fix.num.plus ? fix.num.plus : fix.num.minus;
   const auto *import=symbol && symbol->var &&

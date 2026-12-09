@@ -767,8 +767,8 @@ void ICBranchMemOp(CCodeOut &out,CMemOp op,CRawType type,const CBranchMemory &me
 bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &operand,unsigned bit,CIntermediateCode &branch);
 bool ICLoadAsmAddr(CCodeOut &out,const CIntermediateCode &node,uint8_t reg=0);
-void ICSubAsmAddr(CCodeOut &out,const CIntermediateCode &left,
-                  const CIntermediateCode &right);
+void ICBinaryAsmAddr(CCodeOut &out,CICode op,const CIntermediateCode &left,
+                     const CIntermediateCode &right);
 bool ICAsmDistanceResult(CCodeOut &out,CICode op,bool use_r9);
 void ICBinaryOperands(CCodeOut &out,bool use_r9);
 void IntBinary(CCodeOut &out,CICode op,bool uns);

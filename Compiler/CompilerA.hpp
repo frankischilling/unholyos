@@ -842,6 +842,7 @@ struct CAsmNum
   CRawType type = RT_I64;
   uint32_t value = NO_IC;
   CAsmDeferredExpr *deferred = nullptr;
+  int64_t label_weight = 0; // Signed image-base contribution of the lowered labels.
 };
 
 struct CAsmLabelPart

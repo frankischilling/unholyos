@@ -1204,9 +1204,9 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     out.SetBool(CmpCondition(comparison,false));
     return true;
   }
-  if (op==IC_SUB && !out.r9_live && ICIsAsmAddr(code[node.left].code) &&
-      ICIsAsmAddr(code[node.right].code)) {
-    ICSubAsmAddr(out,code[node.left],code[node.right]);
+  if ((op==IC_ADD || op==IC_SUB) && !out.r9_live &&
+      ICIsAsmAddr(code[node.left].code) && ICIsAsmAddr(code[node.right].code)) {
+    ICBinaryAsmAddr(out,op,code[node.left],code[node.right]);
     return true;
   }
   if (op==IC_SUB && code[node.left].code==IC_IMM_I64 &&
