@@ -4780,6 +4780,7 @@ offsets, then apply one base fixup if the count of absolute labels is odd.
 `Compiler/CMain.HC::CmpFixUpAOTAsm` reverses each inline assembly block's
 sites as it joins them to the enclosing module. `make test-asm-label-products`
 checks those orders and the values before and after loading.
+An expression with one subtracted or negated label also adds the base once.
 
 `Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
 epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies
