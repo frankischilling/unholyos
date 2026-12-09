@@ -5,6 +5,15 @@
 #assert sizeof(sys_run_level)==4
 #assert sizeof(sys_compile_time)==8
 #assert sizeof(sys_ctrl_alt_flags)==8
+#assert sizeof(CKernel)==5280
+#assert offset(CKernel.start)==60
+#assert offset(CKernel.sys_gdt)==1056
+#assert sizeof(CFAT32Boot)==512
+#assert offset(CFAT32Boot.code)==90
+#assert sizeof(CRedSeaBoot)==512
+#assert offset(CRedSeaBoot.code)==48
+#assert sizeof(CDolDocGlbls)==588
+#assert offset(CDolDocGlbls.type_flags_chk_dup)==376
 
 #ifaot
 _import SYS_KERNEL U8 boot_payload_start[1];

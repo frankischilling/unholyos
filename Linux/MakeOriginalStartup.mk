@@ -20,7 +20,8 @@ ORIGINAL_STARTUP_HDD_MAP := $(BUILD)/Kernel/OriginalStartupHD.MAP
 OriginalHolyCSources = $(wildcard $(1)*.HC $(1)*.HH) \
 	$(foreach dir,$(wildcard $(1)*/),$(call OriginalHolyCSources,$(dir)))
 ORIGINAL_ADAM_SOURCES := $(patsubst $(TEMPLEOS_STARTUP_ROOT)/%,%,$(call OriginalHolyCSources,$(TEMPLEOS_STARTUP_ROOT)/Adam/))
-ORIGINAL_ADAM_EXTRA := $(filter-out $(ADAM_STARTUP_SOURCES) $(DVD_INSTALLER_HC) $(DSK_PRT_HC) $(DSK_CHK_HC) $(HEAP_LOG_HC) $(MEM_REP_HC) Adam/DevInfo.HC,$(ORIGINAL_ADAM_SOURCES))
+ORIGINAL_ADAM_EXTRA := $(filter-out $(ADAM_STARTUP_SOURCES) $(DVD_INSTALLER_HC) $(HOME_BOOT_HC) $(HOME_UTILS_HC) \
+	$(DSK_PRT_HC) $(DSK_CHK_HC) $(HEAP_LOG_HC) $(MEM_REP_HC) Adam/DevInfo.HC,$(ORIGINAL_ADAM_SOURCES))
 ORIGINAL_STARTUP_SOURCES := StartOS.HC Kernel/KernelA.HH Compiler/CompilerA.HH \
 	Kernel/KernelB.HH Kernel/KernelC.HH Compiler/CompilerB.HH
 ORIGINAL_HOME_SOURCES := MakeHome.HC HomeSys.HC HomeLocalize.HC HomeKeyPlugIns.HC HomeWrappers.HC

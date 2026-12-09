@@ -2,9 +2,8 @@ Doc/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/**/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Start.DD -text
 Doc/Profiler.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
-Adam/Opt/Boot/BootDVD.HC -text whitespace=-blank-at-eol,-blank-at-eof
-Adam/Opt/Boot/BootDVDIns.HC -text whitespace=-blank-at-eol,-blank-at-eof
-Adam/Opt/Boot/DskISORedSea.HC -text whitespace=-blank-at-eol,-blank-at-eof
+Adam/Opt/Boot/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Adam/Opt/Utils/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Linux/Fixtures/DVDInstallerProbe.HC text eol=lf
 Linux/Fixtures/AtaRawBlocksProbe.HC text eol=lf
 Adam/ABlkDev/DskPrt.HC -text whitespace=-blank-at-eol,-blank-at-eof
@@ -151,7 +150,6 @@ Doc/TextBase.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Sprite.DD -text
 Adam/AExts.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/AMem.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
-Adam/Opt/Utils/HeapLog.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/HeapDbg.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Linux/Fixtures/HeapLogProbe.HC text eol=lf
 Adam/DevInfo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

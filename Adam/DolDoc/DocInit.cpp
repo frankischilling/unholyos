@@ -1,6 +1,7 @@
 #include "DolDoc.hpp"
 
-static uint64_t clean_scan_codes[4];
+extern "C" int64_t HashDefineLstAddCpp(const char *dname,int64_t type,
+                                       CHashTable *table);
 
 bool DocInit()
 {
@@ -21,16 +22,38 @@ bool DocInit()
       !DefineLstLoadCpp("ST_LINK_TYPES", links, nullptr) ||
       !DefineLstLoadCpp("DD_OS_NAME_VERSION", "UnholyOS\0", nullptr))
     return false;
+  auto *hash=HashTableNew(512,CurrentTask()->data_heap);
+  if (!hash)
+    return false;
+  if (HashDefineLstAddCpp("ST_DOC_CMDS",1,hash)!=DOCT_TYPES_NUM ||
+      HashDefineLstAddCpp("ST_DOC_FLAGS",2,hash)!=62 ||
+      HashDefineLstAddCpp("ST_COLORS",4,hash)!=16) {
+    HashTableDelCpp(hash);
+    return false;
+  }
+  doldoc.hash=hash;
+  DocInitDefaults();
+  doldoc.type_flags_chk_dup[0]=
+      1ull<<DOCT_LEFT_MARGIN | 1ull<<DOCT_RIGHT_MARGIN |
+      1ull<<DOCT_HEADER | 1ull<<DOCT_FOOTER |
+      1ull<<DOCT_FOREGROUND | 1ull<<DOCT_BACKGROUND |
+      1ull<<DOCT_DFT_FOREGROUND | 1ull<<DOCT_DFT_BACKGROUND |
+      1ull<<DOCT_WORD_WRAP | 1ull<<DOCT_HIGHLIGHT |
+      1ull<<DOCT_BLINK | 1ull<<DOCT_INVERT | 1ull<<DOCT_UNDERLINE |
+      1ull<<DOCT_SHIFTED_X | 1ull<<DOCT_SHIFTED_Y;
+  doldoc.type_flags_nontag_invis[0]=doldoc.type_flags_chk_dup[0] |
+      1ull<<DOCT_PMT | 1ull<<DOCT_PAGE_LEN | 1ull<<DOCT_INDENT | 1ull<<DOCT_SPRITE;
+  doldoc.type_flags_data[0]=1ull<<DOCT_DATA | 1ull<<DOCT_HEX_ED | 1ull<<DOCT_CHECK_BOX;
   constexpr uint8_t scan_codes[]{
       SC_CURSOR_RIGHT, SC_CURSOR_LEFT, SC_CURSOR_UP, SC_CURSOR_DOWN,
       SC_PAGE_UP, SC_PAGE_DOWN, SC_ALT, SC_CTRL, SC_SHIFT, SC_CAPS,
       SC_NUM, SC_SCROLL, SC_HOME, SC_END, SC_GUI, SC_BACKSPACE};
   for (auto sc : scan_codes)
-    clean_scan_codes[sc / 64] |= 1ull << (sc % 64);
+    doldoc.clean_scan_codes[sc / 64] |= 1ull << (sc % 64);
   return true;
 }
 
 bool DocCleanScanCode(uint8_t sc)
 {
-  return clean_scan_codes[sc / 64] & (1ull << (sc % 64));
+  return doldoc.clean_scan_codes[sc / 64] & (1ull << (sc % 64));
 }

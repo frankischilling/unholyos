@@ -3,6 +3,9 @@
 
 extern "C" void KDDocPutKeyHC(), KDDocPutSHC();
 extern "C" void DocPutHC();
+extern "C" {
+CDolDocGlbls doldoc;
+}
 
 bool MakeDoc()
 {

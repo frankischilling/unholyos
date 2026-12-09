@@ -494,7 +494,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "FilesFindCpp", "ScanFlagsCpp", "StrICmpCpp"};
   Check(native_imports == 144 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) &&
-            data_imports == 55 &&
+            data_imports == 56 && import_names.contains("doldoc") &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&

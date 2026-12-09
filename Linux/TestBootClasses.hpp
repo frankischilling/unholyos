@@ -60,6 +60,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CJob",
                                        "CJobCtrl",
                                        "CDoc",
+                                       "CDolDocGlbls",
                                        "CDocSettings",
                                        "CDocEntryBase",
                                        "CDocEntry",
@@ -84,6 +85,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CDate",
                                        "CDateStruct",
                                        "CBinFile",
+                                       "CKernel",
                                        "CDirEntry",
                                        "CDirContext",
                                        "CDrv",
@@ -94,6 +96,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CCacheBlk",
                                        "CMBRPrt",
                                        "CMasterBoot",
+                                       "CRedSeaBoot",
+                                       "CFAT32Boot",
                                        "CATARep",
                                        "CPalindromeU16",
                                        "CPalindromeU32",
@@ -181,12 +185,13 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTSS",
                                        "CGDTEntry",
                                        "CGDT",
+                                       "CSysLimitBase",
                                        "CCmpGlbls",
                                        "CCmpCtrl",
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 199);
+  static_assert(class_count == 204);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);

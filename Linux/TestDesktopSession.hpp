@@ -2,7 +2,8 @@
 
 #include "TestReferenceBoot.hpp"
 
-inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,bool ram_boot)
+inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,bool ram_boot,
+                                               bool optional_tour)
 {
   vm.ResetDeadline(150s);
   const bool stock_terminal = reference && !reference_dictionary && initial_prompt == "T:/Home>" &&
@@ -13,7 +14,7 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
     if (stock_terminal) {
-      AnswerReferenceDVD(vm,dir,ram_boot);
+      AnswerReferenceDVD(vm,dir,ram_boot,optional_tour);
     } else {
       const bool startup_prompt = desktop == CDesktopTest::SpriteCode ||
                                   desktop == CDesktopTest::PersonalMenu ||

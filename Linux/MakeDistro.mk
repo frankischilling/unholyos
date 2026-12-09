@@ -88,8 +88,13 @@ DISTRO_MEDIA += $(COMPILER_DEMOS) $(DIRECTIVES_DEMO)
 DISTRO_ARGS += $(foreach asset,$(COMPILER_DEMOS),--file-at $(asset) $(asset))
 DISTRO_ARGS += --compress-at $(DIRECTIVES_DEMO).Z $(DIRECTIVES_DEMO)
 DVD_INSTALLER_HC := $(addprefix Adam/Opt/Boot/,BootDVD.HC BootDVDIns.HC DskISORedSea.HC)
-DISTRO_MEDIA += $(DVD_INSTALLER_HC)
-DISTRO_ARGS += $(foreach asset,$(DVD_INSTALLER_HC),--file-at $(asset) "$(ADAM_STARTUP_ROOT)$(asset)")
+HOME_BOOT_HC := $(addprefix Adam/Opt/Boot/,MakeBoot.HC BootHD.HC BootHDIns.HC \
+	BootMHD.HC BootMHD2.HC BootMHDIns.HC BootRAM.HC)
+HOME_UTILS_HC := $(addprefix Adam/Opt/Utils/,MakeUtils.HC Diff.HC Find.HC LineRep.HC \
+	LinkChk.HC Merge.HC Profiler.HC StrUtils.HC DocUtils.HC ToDolDoc.HC ToTXT.HC TOS.HC)
+DISTRO_MEDIA += $(DVD_INSTALLER_HC) $(HOME_BOOT_HC) $(HOME_UTILS_HC)
+DISTRO_ARGS += $(foreach asset,$(DVD_INSTALLER_HC) $(HOME_BOOT_HC) $(HOME_UTILS_HC),\
+	--file-at $(asset) "$(ADAM_STARTUP_ROOT)$(asset)")
 DSK_PRT_HC := Adam/ABlkDev/DskPrt.HC
 DSK_CHK_HC := Adam/ABlkDev/DskChk.HC
 DISTRO_MEDIA += $(DSK_PRT_HC) $(DSK_CHK_HC)
@@ -99,18 +104,24 @@ include Apps/MakeApps.mk
 include Linux/MakeOriginalStartup.mk
 
 HOME_DEFAULT_TOOLS_ISO := $(BUILD)/home-default-tools.iso
+ACCOUNT_HOME_ISO := $(BUILD)/account-home.iso
+ACCOUNT_HOME_FILES := $(ACCOUNT_EXAMPLE) $(filter Demo/AcctExample/%,$(REFERENCE_DOCS))
+ACCOUNT_HOME_PROBE := Linux/Fixtures/AccountHomeProbe.HC
 HOME_DEFAULT_TOOLS_PROBE := Linux/Fixtures/HomeDefaultToolsProbe.HC
 POST_INSTALL_PROBE := Linux/Fixtures/PostInstallProbe.HC
 MP_RADIX_TEST_ISO := $(BUILD)/mp-radix-test.iso
 QSORT4_PROBE := Linux/Fixtures/QSort4Probe.HC
-$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): $(AC_STANDBY)
-$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
+$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): $(AC_STANDBY)
+$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
 
-$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): $(KERNEL) $(NATIVE_MAP_FILES)
-$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): private BOOT_KERNEL := $(KERNEL)
-$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
+$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): $(KERNEL) $(NATIVE_MAP_FILES)
+$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): private BOOT_KERNEL := $(KERNEL)
+$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
 $(HOME_DEFAULT_TOOLS_ISO): $(HOME_DEFAULT_TOOLS_PROBE) $(POST_INSTALL_PROBE)
 $(HOME_DEFAULT_TOOLS_ISO): private BOOT_FIXTURE_ARGS := --file $(HOME_DEFAULT_TOOLS_PROBE) --file $(POST_INSTALL_PROBE)
+$(ACCOUNT_HOME_ISO): $(ACCOUNT_HOME_FILES) $(ACCOUNT_HOME_PROBE)
+$(ACCOUNT_HOME_ISO): private BOOT_FIXTURE_ARGS := --file $(ACCOUNT_HOME_PROBE) $(foreach p,$(ACCOUNT_HOME_FILES),\
+	--compress-at $(patsubst Demo/AcctExample/%,Home/%,$(p)).Z $(p))
 $(MP_RADIX_TEST_ISO): $(QSORT4_PROBE)
 $(MP_RADIX_TEST_ISO): private BOOT_FIXTURE_ARGS := --file $(QSORT4_PROBE)
 
@@ -125,7 +136,7 @@ $(TEST_ISO): private BOOT_MAP_ARGS := $(TEST_NATIVE_MAP_ARGS)
 $(TEST_ISO): private BOOT_FIXTURE_ARGS := --file-at Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/ScreenProbe.HC \
 	--file-at Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/FileMgrProbe.HC --file Linux/Fixtures/DVDInstallerProbe.HC \
 	$(addprefix --file ,$(WIN_MOUSE_PROBES))
-$(ISO) $(TEST_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk
+$(ISO) $(TEST_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk
 	$(ISO_TOOL) $(LOADER) $(BOOT_KERNEL) $@ $(DISTRO_ARGS) $(BOOT_MAP_ARGS) $(BOOT_FIXTURE_ARGS) --dir Tmp/ScrnShots
 
 .PHONY: test-home-default-tools
@@ -137,6 +148,11 @@ test: test-home-default-tools
 test-post-install: $(HOME_DEFAULT_TOOLS_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --post-install "$(QEMU)" $< $(BUILD)/post-install
 test: test-post-install
+
+.PHONY: test-account-home
+test-account-home: $(ACCOUNT_HOME_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --account-home "$(QEMU)" $< $(BUILD)/account-home
+test: test-account-home
 
 TEXT_DESKTOP_ISO := $(BUILD)/text-desktop.iso
 TEXT_DESKTOP_KERNEL := $(BUILD)/Kernel/KernelText.BIN.C
