@@ -4791,11 +4791,11 @@ The recorded offset must still start inside the payload and the full
 four-byte field must fit in the file.
 
 Assembler layout operands use label values already available when the
-directive is read. `Compiler/Asm.HC::PrsAsmDefine` rejects a forward
-reference in a `DUP` count. `Compiler/AsmLib.HC::AsmLexExpression` evaluates
+directive is read. `Compiler/Asm.HC::PrsAsmDefine` requires both the `DUP`
+count and value to be known. `Compiler/AsmLib.HC::AsmLexExpression` evaluates
 the `ALIGN` boundary and fill byte before choosing the padding.
 `make test-asm-label-layout` checks JIT data, AOT padding and exports, and
-the forward-count error.
+the errors for forward counts and values.
 
 Top-level JIT assembly publishes double-colon labels, following
 `Compiler/CMain.HC::CmpFixUpJITAsm`. Two assembly blocks in one file can
