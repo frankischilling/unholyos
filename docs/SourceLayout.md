@@ -1071,13 +1071,14 @@ used by these APIs.
 
 `JobQue` selects the target CPU's Seth queue. `JobRunOne` runs HolyC
 callbacks and completes them through the existing result queue.
-For a different CPU, `Spawn` posts a spawn request and waits for the
-new task. Each runnable queue is still local to its CPU. A shared lock
-protects insertion and removal in the child list when the parent and
-child belong to different CPUs. The task's saved `gs` field inherits
-from its parent, while the target CPU's hardware GS base identifies
-where the task runs. Explicit same-core spawning uses the native
-direct path.
+With an explicit CPU, `Spawn` posts a spawn request and waits for the
+new task. A negative CPU selector creates the task directly on the calling
+CPU. Each runnable queue is local to its CPU. A shared lock protects
+insertion and removal in the child list when the parent and child run on
+different CPUs. The native scheduler sets `CTask.gs` to the CPU that runs
+the child. `Kernel/KTask.HC::Spawn` initializes it from the parent.
+The window manager starts on Adam's current CPU before Adam enters server
+mode, following `StartOS.HC`.
 The HolyC `SpawnQue` entry follows `Kernel/MultiProc.HC::SpawnQue`.
 It posts a spawn request to the selected Seth task, waits for the result,
 and returns the new task. A queue request without a name gets `"Unnamed"`

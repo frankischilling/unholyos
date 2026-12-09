@@ -158,7 +158,7 @@ U0 MPProbeQueuedTask(U8 *data)
   while (!mp_probe_queued_go) Yield;
 }
 
-Bool MPProbeQueuedSpawn(I64 cpu,CTask *parent=NULL)
+Bool MPProbeQueuedSpawn(I64 cpu,CTask *parent=NULL,Bool use_spawn=FALSE)
 {
   CTask *task;
   I64 deadline;
@@ -171,7 +171,9 @@ Bool MPProbeQueuedSpawn(I64 cpu,CTask *parent=NULL)
   mp_probe_queued_data=0xA5;
   mp_probe_queued_result=0;
   mp_probe_queued_go=FALSE;
-  if (parent)
+  if (use_spawn)
+    task=Spawn(&MPProbeQueuedTask,&mp_probe_queued_data,,cpu);
+  else if (parent)
     task=SpawnQue(&MPProbeQueuedTask,&mp_probe_queued_data,"Queued task",cpu,parent,
                   0x4000,1<<JOBf_ADD_TO_QUE);
   else
@@ -274,6 +276,8 @@ U0 MultiProcProbe()
   if (MPProbeQueuedSpawn(mp_cnt-1) && MPProbeQueuedSpawn(Gs->num,Fs) &&
       MPProbeQueuedInvalid())
     bits|=2048;
+  if (MPProbeQueuedSpawn(Gs->num,,TRUE))
+    bits|=4096;
   "MP probe %d %X\n",mp_cnt,bits;
 }
 

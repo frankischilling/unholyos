@@ -536,13 +536,13 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
                           const char *task_name, int64_t target_cpu,
                           CTask *parent, int64_t stk_size, uint64_t flags)
 {
-  auto *cpu = CurrentCPU();
   if (stk_size < 0 ||
       (!fp_start_addr && (flags & JOBF_ADD_TO_QUE)))
     return nullptr;
-  if (target_cpu >= 0 && target_cpu != cpu->num)
+  if (target_cpu >= 0)
     return SpawnQueCpp(fp_start_addr,data,task_name,target_cpu,parent,stk_size,
                       flags);
+  auto *cpu = CurrentCPU();
   if (!parent)
     parent = cpu->seth_task;
   if (!TaskValidateCpp(parent))
