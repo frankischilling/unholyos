@@ -56,7 +56,7 @@ static_assert(offsetof(CLoadedModule, image) == 0 &&
 extern "C" void CallModuleMain(const uint8_t *entry);
 
 static bool LoadRecords(const uint8_t *image, const CBinFile &header,
-                        CLoadRecord *records, size_t &count)
+                        CLoadRecord *records, size_t &count, bool allow_tail_abs)
 {
   count = 0;
   return LoadPatchRecords<CLoadRecord>(image, header, [&](const CLoadRecord &rec) {
@@ -64,7 +64,7 @@ static bool LoadRecords(const uint8_t *image, const CBinFile &header,
       records[count] = rec;
     count++;
     return true;
-  });
+  }, allow_tail_abs);
 }
 
 static void LoadDiscard(CLoadedModule *module)
@@ -448,10 +448,12 @@ static CLoadedModule *LoadImage(uint8_t *&input, size_t size, const char *path,
     return nullptr;
   MemCpy(&header, input, sizeof(header));
   size_t count;
+  // Either skip the write or skip the second pass over the patched table.
+  const bool allow_tail_abs = flags & (LDF_NO_ABSS | LDF_JUST_LOAD);
   if (header.bin_signature != BIN_SIGNATURE_VAL || header.file_size != size ||
       header.patch_table_offset < sizeof(header) ||
       header.patch_table_offset >= size || header.module_align_bits >= 63 ||
-      !LoadRecords(input, header, nullptr, count) ||
+      !LoadRecords(input, header, nullptr, count, allow_tail_abs) ||
       count > SIZE_MAX / sizeof(CLoadRecord))
     return nullptr;
   if (bfh_addr == INVALID_PTR)
@@ -491,7 +493,7 @@ static CLoadedModule *LoadImage(uint8_t *&input, size_t size, const char *path,
     LoadDiscard(module);
     return nullptr;
   }
-  if (!LoadRecords(input, header, module->records, module->count)) {
+  if (!LoadRecords(input, header, module->records, module->count, allow_tail_abs)) {
     error = LOAD_BAD_IMAGE;
     LoadDiscard(module);
     return nullptr;

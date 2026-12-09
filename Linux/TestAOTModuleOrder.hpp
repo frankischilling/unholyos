@@ -937,5 +937,27 @@ static void VerifyAsmLabelProducts(CCharacterGraphicsTest &test)
   test.enter_setup("U32i bsum=0x77665502+bdata(U32i);");
   test.enter_setup(R"("Byte relocation %d\n",*(bdata+4)(U32i *)==bsum;)");
   test.wait_text("Byte relocation 1");
+
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(prod,"asm {DU8 0x11,0x22;\nByteTail:\n");)");
+  test.enter_setup(R"(CatPrint(prod,"DU8 ByteTail;}\n");)");
+  test.enter_setup(R"(FileWrite("TAIL.HC",prod,StrLen(prod));)");
+  test.enter_setup(R"("Tail compile %d\n",Cmp("TAIL.HC",,"TAIL.BIN");)");
+  test.wait_text("Tail compile 0");
+  const auto tail=CaptureAOTModule(test,"TAIL.BIN","TAIL ",48,48);
+  constexpr uint8_t tail_patch[]={20,1,0,0,0,0,2,0,0,0,0};
+  Check(ReadLE(tail,16,8)==35 && ReadLE(tail,32,3)==0x022211 &&
+        std::equal(std::begin(tail_patch),std::end(tail_patch),tail.begin()+35),
+        "TAIL.BIN differs from the pinned payload or absolute patch");
+  test.enter_setup("U8 *bt;U32i bw;");
+  test.enter_setup(R"(bt=Load("TAIL.BIN",LDF_JUST_LOAD|LDF_SILENT)(U8 *);)");
+  test.enter_setup("bt+=sizeof(CBinFile);bw=0x11402+bt(U32i);");
+  test.enter_setup(R"("Tail byte %d\n",*(bt+2)(U32i *)==bw;)");
+  test.wait_text("Tail byte 1");
+  test.enter_setup(R"(bt=Load("TAIL.BIN",LDF_NO_ABSS|LDF_SILENT)(U8 *);)");
+  test.enter_setup("bt+=sizeof(CBinFile);");
+  test.enter_setup(R"("Tail no abss %d\n",*(bt+2)(U32i *)==0x11402;)");
+  test.wait_text("Tail no abss 1");
   std::cout<<"Assembly label products matched TempleOS in JIT and AOT\n";
 }

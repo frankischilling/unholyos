@@ -4784,6 +4784,11 @@ An expression with one subtracted or negated label also adds the base once.
 `DU8` can emit the same absolute record as a wider directive.
 `Kernel/KLoad.HC::LoadPass1` applies the record as a 32-bit addition starting
 at that byte, so the following three bytes participate in the addition.
+At the end of the payload, that addition can reach the patch table header.
+The validated loader accepts this with `LDF_JUST_LOAD`, which skips the
+second pass, or with `LDF_NO_ABSS`, which leaves the table bytes intact.
+The recorded offset must still start inside the payload and the full
+four-byte field must fit in the file.
 
 Top-level JIT assembly publishes double-colon labels, following
 `Compiler/CMain.HC::CmpFixUpJITAsm`. Two assembly blocks in one file can
