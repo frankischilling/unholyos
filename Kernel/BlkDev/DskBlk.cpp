@@ -209,12 +209,13 @@ extern "C" void BlkWriteZeroCpp(CDrv *dv, int64_t blk, int64_t cnt)
   uint64_t exception=0;
   while (cnt>0) {
     int64_t n=cnt<ZERO_BUF_SIZE ? cnt : ZERO_BUF_SIZE;
-    if (!BlkRange(dv,blk,n)) {
-      exception=0x767244; // Drv
+    const auto *bd=dv->bd;
+    if (bd && (bd->flags&BDF_READ_ONLY) && !(bd->flags&BDF_READ_ONLY_OVERRIDE)) {
+      exception=0x7665446B6C42; // BlkDev
       break;
     }
-    if ((dv->bd->flags&BDF_READ_ONLY) && !(dv->bd->flags&BDF_READ_ONLY_OVERRIDE)) {
-      exception=0x7665446B6C42; // BlkDev
+    if (!BlkRange(dv,blk,n)) {
+      exception=0x767244; // Drv
       break;
     }
     BlkWriteCpp(dv,z,blk,n);

@@ -983,7 +983,7 @@ constexpr CTextProbe disk_check_probe{
     "disk-check", "/DskChkProbe.HC", "", "Disk checks ", "Disk checks ",
     "Disk checks 1F 1F\n", {}, true};
 
-constexpr std::string_view disk_cache_exceptions[]{"BlkDev"};
+constexpr std::string_view disk_cache_exceptions[]{"BlkDev", "BlkDev"};
 constexpr CTextProbe disk_cache_probes[]{
     {"disk-cache", "/DiskCacheProbe.HC", "", "Disk cache ",
      "Disk cache ", "Disk cache FFFFF\n", disk_cache_exceptions, true}};

@@ -80,11 +80,11 @@ Bool DiskCacheContention(CDrv *dv)
 
 Bool DiskZeroChunks()
 {
-  I64 blk=32,cnt=2049,bytes=(cnt+2)*BLK_SIZE,flags;
+  I64 blk=32,cnt=2049,bytes=(cnt+2)*BLK_SIZE,flags,denied=0;
   CBlkDev *bd;
   CDrv *dv;
   U8 *buf,*out;
-  Bool okay=FALSE,denied=FALSE;
+  Bool okay=FALSE;
   if (Let2Drv('A',FALSE))
     return FALSE;
   bd=BlkDevNextFreeSlot('A',BDT_RAM);
@@ -103,11 +103,17 @@ Bool DiskZeroChunks()
       try {
         BlkWriteZero(dv,blk,1);
       } catch {
-        denied=Fs->except_ch=='BlkDev';
+        denied+=Fs->except_ch=='BlkDev';
+        Fs->catch_except=TRUE;
+      }
+      try {
+        BlkWriteZero(dv,dv->drv_offset+dv->size,1);
+      } catch {
+        denied+=Fs->except_ch=='BlkDev';
         Fs->catch_except=TRUE;
       }
       bd->flags=flags;
-      okay=denied && BlkRead(dv,out,blk,cnt+2) && !MemCmp(buf,out,bytes);
+      okay=denied==2 && BlkRead(dv,out,blk,cnt+2) && !MemCmp(buf,out,bytes);
     }
   }
   BlkDevDel(bd);
