@@ -36,6 +36,7 @@
 #include "TestBootCases.hpp"
 #include "TestOriginalInstall.hpp"
 #include "TestOriginalKernelProject.hpp"
+#include "TestAccountDeferredInstall.hpp"
 #include "TestOriginalDistro.hpp"
 #include "TestDVDDescriptor.hpp"
 #include "TestISO9660Writer.hpp"
@@ -57,6 +58,8 @@ int main(int argc, char **argv)
   CTestTiming timing{Clock::now(), mode, std::getenv("CI") != nullptr};
   if (argc==6 && mode=="--original-kernel-project")
     return TestOriginalKernelProject(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
+  if (argc==5 && mode=="--account-deferred-install")
+    return TestAccountDeferredInstall(argv[2],argv[3],fs::absolute(argv[4]));
   if (argc==6 && mode=="--original-distro")
     return TestOriginalDistro(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
   if (argc==5 && mode=="--original-install-wizard")

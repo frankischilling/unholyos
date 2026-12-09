@@ -173,6 +173,30 @@ The VM test verifies both FAT32 partition records and the master boot
 record on disk. It then boots each partition from the master boot menu
 with the DVD detached and checks the HolyC terminal's result of `42`.
 
+## Deferred account install
+
+`TOSStdIns` copies Terry A. Davis's account example to `/Home` and
+queues `TOSBootHDIns` in `/Home/Registry.HC`. On the next boot,
+`/Once.HC` runs the queued command after `MakeHome.HC` loads it.
+The command builds the original HolyC compiler and kernel and installs
+both boot records. The test starts with a single FAT32 partition at
+`C:`, matching the first drive in the account's `MountIDEAuto`
+configuration.
+
+```sh
+make -j8 TEMPLEOS_STARTUP_ROOT=/path/to/pinned/TempleOS test-account-deferred-install
+```
+
+The runner copies `build/account-deferred-install.img` to a scratch disk
+and runs three VM boots with QEMU 8.2.2, `-machine pc -cpu qemu64 -smp 1
+-m 512 -rtc clock=rt`, and the disk attached as primary IDE. It checks
+that the first boot queues the command without changing either boot
+record and that the second boot updates both records while preserving
+the partition table and FAT32 volume header. The third boot loads the
+guest-built TempleOS kernel without a DVD, reaches `C:/Home>`, evaluates
+`6*7`, and checks that the registry queue is empty. Captures are under
+`build/account-deferred-install/`.
+
 ## RAM boot
 
 `BootRAM` follows Terry A. Davis's `Adam/Opt/Boot/BootRAM.HC`. It
