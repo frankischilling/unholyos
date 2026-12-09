@@ -891,7 +891,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
         throw std::runtime_error("Could not compile the multicore probe\n" + terminal);
       return std::regex_search(terminal, match, result);
     }, "The multicore probe did not finish", 4000);
-    Check(match[2].str() == "7FF", ("Multicore check failed\n" + terminal).c_str());
+    Check(match[2].str() == "FFF", ("Multicore check failed\n" + terminal).c_str());
     unsigned count = std::stoul(match[1].str());
     std::ofstream outcome(dir / "multicore-count.txt");
     outcome << count << '\n';

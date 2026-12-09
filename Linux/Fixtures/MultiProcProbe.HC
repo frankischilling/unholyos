@@ -7,6 +7,10 @@ I64 mp_lock_mask,mp_lock_n;
 I64 mp_probe_null_master;
 I64 mp_probe_exit_cpu;
 Bool mp_probe_exit_go;
+I64 mp_probe_queued_cpu,mp_probe_queued_result;
+Bool mp_probe_queued_go;
+CTask *mp_probe_queued_parent;
+U8 mp_probe_queued_data;
 
 I64 MPProbeCall(I64 num)
 {
@@ -144,6 +148,64 @@ Bool MPProbeLockedUpdate()
   return okay;
 }
 
+U0 MPProbeQueuedTask(U8 *data)
+{
+  if (data && *data==0xA5 && Gs->num==mp_probe_queued_cpu &&
+      Fs->parent_task==mp_probe_queued_parent)
+    mp_probe_queued_result=1;
+  else
+    mp_probe_queued_result=-1;
+  while (!mp_probe_queued_go) Yield;
+}
+
+Bool MPProbeQueuedSpawn(I64 cpu,CTask *parent=NULL)
+{
+  CTask *task;
+  I64 deadline;
+  Bool okay;
+  mp_probe_queued_cpu=cpu;
+  if (parent)
+    mp_probe_queued_parent=parent;
+  else
+    mp_probe_queued_parent=cpu_structs[cpu].seth_task;
+  mp_probe_queued_data=0xA5;
+  mp_probe_queued_result=0;
+  mp_probe_queued_go=FALSE;
+  if (parent)
+    task=SpawnQue(&MPProbeQueuedTask,&mp_probe_queued_data,"Queued task",cpu,parent,
+                  0x4000,1<<JOBf_ADD_TO_QUE);
+  else
+    task=SpawnQue(&MPProbeQueuedTask,&mp_probe_queued_data,,cpu);
+  if (!task) return FALSE;
+  deadline=cnts.jiffies+2000;
+  while (!mp_probe_queued_result && cnts.jiffies<deadline) Yield;
+  okay=mp_probe_queued_result==1;
+  if (parent)
+    okay=okay && !StrCmp(task->task_name,"Queued task");
+  else
+    okay=okay && !StrCmp(task->task_name,"Unnamed");
+  mp_probe_queued_go=TRUE;
+  deadline=cnts.jiffies+2000;
+  while (TaskValidate(task) && cnts.jiffies<deadline) Yield;
+  if (TaskValidate(task)) {
+    Kill(task);
+    return FALSE;
+  }
+  return okay;
+}
+
+Bool MPProbeQueuedInvalid()
+{
+  Bool okay=FALSE;
+  try {
+    SpawnQue(&MPProbeQueuedTask,,,mp_cnt);
+  } catch {
+    okay=Fs->except_ch=='MultCore';
+    Fs->catch_except=TRUE;
+  }
+  return okay;
+}
+
 U0 MultiProcProbe()
 {
   I64 i,bits=0,ticks[MP_PROCESSORS_NUM];
@@ -209,6 +271,9 @@ U0 MultiProcProbe()
     bits|=512;
   if (MPProbeSingleUserExit())
     bits|=1024;
+  if (MPProbeQueuedSpawn(mp_cnt-1) && MPProbeQueuedSpawn(Gs->num,Fs) &&
+      MPProbeQueuedInvalid())
+    bits|=2048;
   "MP probe %d %X\n",mp_cnt,bits;
 }
 

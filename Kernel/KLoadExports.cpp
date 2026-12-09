@@ -221,7 +221,7 @@ void Color2StrHC(), Str2ColorU16HC(), Str2ColorU32HC();
 void HashValHC(), HashDelHC(), HashTableDelHC(), HashSrcFileSetHC();
 void HashPublicHC();
 void HashTablePurgeHC(), KillHC();
-void SpawnHC(), TaskValidateHC(), SuspendHC(), IsSuspendedHC();
+void SpawnHC(), SpawnQueHC(), TaskValidateHC(), SuspendHC(), IsSuspendedHC();
 void BirthWaitHC(), DeathWaitHC();
 void TaskQueInsHC(), TaskQueRemHC(), SingleUserHC(), IsSingleUserHC(), RebootHC();
 void TaskKillDyingHC();
@@ -1004,6 +1004,7 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"_TASK_CONTEXT_RESTORE", reinterpret_cast<uintptr_t>(_TASK_CONTEXT_RESTORE)},
       {"_TASK_END_NOW", reinterpret_cast<uintptr_t>(_TASK_END_NOW)},
       {"Spawn", reinterpret_cast<uintptr_t>(SpawnHC)},
+      {"SpawnQue", reinterpret_cast<uintptr_t>(SpawnQueHC)},
       {"Exit", reinterpret_cast<uintptr_t>(ExitHC)},
       {"TaskValidate", reinterpret_cast<uintptr_t>(TaskValidateHC)},
       {"BirthWait", reinterpret_cast<uintptr_t>(BirthWaitHC)},

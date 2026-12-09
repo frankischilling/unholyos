@@ -226,7 +226,7 @@ GLOBAL SndWaveCtrlNewHC,SndWaveCtrlDelHC,SndWaveAddBufHC
 GLOBAL SndFileCreateHC
 GLOBAL CurSongTaskHC
 GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
-GLOBAL SpawnHC,TaskValidateHC,SuspendHC,IsSuspendedHC,TaskQueInsHC,TaskQueRemHC
+GLOBAL SpawnHC,SpawnQueHC,TaskValidateHC,SuspendHC,IsSuspendedHC,TaskQueInsHC,TaskQueRemHC
 GLOBAL KillHC,TaskKillDyingHC
 GLOBAL BirthWaitHC,DeathWaitHC
 GLOBAL SingleUserHC,IsSingleUserHC,RebootHC
@@ -306,7 +306,7 @@ GLOBAL Mat4x4RotZHC,Mat4x4ScaleHC,Mat4x4TranslationEquHC,Mat4x4TranslationAddHC
 GLOBAL DCSymmetrySetHC,RefreshHC
 GLOBAL ScanCharHC,ScanKeyHC,GetKeyHC,GetCharHC
 EXTERN CPUStructInitCpp,TaskInitCpp
-EXTERN SpawnCpp,TaskValidateCpp,SuspendCpp,IsSuspendedCpp,TaskQueInsCpp,TaskQueRemCpp
+EXTERN SpawnCpp,SpawnQueCpp,TaskValidateCpp,SuspendCpp,IsSuspendedCpp,TaskQueInsCpp,TaskQueRemCpp
 EXTERN KillCpp,TaskKillDying
 EXTERN BirthWaitCpp,DeathWaitCpp
 EXTERN SingleUserCpp,IsSingleUserCpp,RebootCpp
@@ -834,26 +834,8 @@ HOLYC_CPP GetKeyHC,GetKeyCpp,3
 HOLYC_CPP GetCharHC,GetCharCpp,3
 HOLYC_CPP PressAKeyHC,PressAKeyCpp,0
 
-SpawnHC:
-	HC_FRAME_ENTER
-	MOV	RDI,[RBP+16]
-	MOV	RSI,[RBP+24]
-	MOV	RDX,[RBP+32]
-	MOV	RCX,[RBP+40]
-	MOV	R8,[RBP+48]
-	MOV	R9,[RBP+56]
-	AND	RSP,-16
-	SUB	RSP,16
-	MOV	RAX,[RBP+64]
-	MOV	[RSP],RAX
-	CALL	SpawnCpp
-	LEA	RSP,[RBP-32]
-	POP	R11
-	POP	R10
-	POP	RDI
-	POP	RSI
-	POP	RBP
-	RET	56
+HOLYC_CPP SpawnHC,SpawnCpp,7
+HOLYC_CPP SpawnQueHC,SpawnQueCpp,7
 HOLYC_CPP _MSIZE,MSizeCpp,1
 HOLYC_CPP _MSIZE2,MSize2Cpp,1
 HOLYC_CPP _MHEAP_CTRL,MHeapCtrlCpp,1

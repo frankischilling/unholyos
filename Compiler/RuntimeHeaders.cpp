@@ -107,6 +107,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     SortCmpFn,
     SortPtrCmpFn,
     VoidFn,
+    SpawnFn,
     VariadicI64Fn,
   };
   CHashClass *types[]{
@@ -1663,6 +1664,10 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"fp_addr", U8Ptr}, {"data", U8Ptr, true}, {"task_name", U8Ptr, true},
         {"target_cpu", I64, true, UINT64_MAX}, {"parent", TaskPtr, true},
         {"stk_size", I64, true}, {"flags", I64, true, JOBF_ADD_TO_QUE}}},
+      {"SpawnQue", TaskPtr, FF_RET1,
+       {{"fp_addr", SpawnFn}, {"data", U8Ptr, true}, {"task_name", U8Ptr, true},
+        {"target_cpu", I64}, {"parent", TaskPtr, true}, {"stk_size", I64, true},
+        {"flags", I64, true, JOBF_ADD_TO_QUE}}},
       {"Exit", U0, FF_RET1, {}},
       {"Help", U0, FF_RET1, {}},
       {"TaskValidate", Bool, FF_RET1, {{"task", TaskPtr}}},
@@ -1913,6 +1918,10 @@ bool CmpRuntimeHeaders(CHashTable *table)
         } else if (arg.type == VoidFn) {
           result = types[U0];
           count = 0;
+        } else if (arg.type == SpawnFn) {
+          names[0] = "data";
+          result = types[U0];
+          count = 1;
         } else if (arg.type == VariadicI64Fn) {
           result = types[I64];
           count = 0;
