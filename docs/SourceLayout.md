@@ -1079,6 +1079,9 @@ different CPUs. The native scheduler sets `CTask.gs` to the CPU that runs
 the child. `Kernel/KTask.HC::Spawn` initializes it from the parent.
 The window manager starts on Adam's current CPU before Adam enters server
 mode, following `StartOS.HC`.
+A startup program executing on Adam can also create a local worker
+with an explicit selector before Adam starts serving the queue. The boot
+probes use this path when the original ODE source starts its workers.
 The HolyC `SpawnQue` entry follows `Kernel/MultiProc.HC::SpawnQue`.
 It posts a spawn request to the selected Seth task, waits for the result,
 and returns the new task. A queue request without a name gets `"Unnamed"`
