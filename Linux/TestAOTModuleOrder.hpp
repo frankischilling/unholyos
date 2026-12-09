@@ -702,6 +702,17 @@ static void VerifyAsmLabelChains(CCharacterGraphicsTest &test)
   test.enter_setup(R"("JIT addresses %d %d\n",jca[2]==jca,jca[4]==jca-1;)");
   test.wait_text("JIT addresses 1 1");
 
+  test.enter_setup(R"(StrCpy(chain,"asm {PrivateMark:\nDU64 17;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"FirstScope::\nDU64 PrivateMark;}\n");)");
+  test.enter_setup(R"(CatPrint(chain,"asm {PrivateMark:\nDU64 23;\n");)");
+  test.enter_setup(R"(CatPrint(chain,"SecondScope::\nDU64 PrivateMark;}\n");)");
+  test.enter_setup(R"(FileWrite("SCOPE.HC",chain,StrLen(chain));ExeFile("SCOPE.HC");)");
+  test.enter_setup("I64 *sfirst=FirstScope(I64 *),*snext=SecondScope(I64 *);");
+  test.enter_setup(R"("First scope %d %d\n",*sfirst==sfirst-1,sfirst[-1];)");
+  test.wait_text("First scope 1 17");
+  test.enter_setup(R"("Second scope %d %d\n",*snext==snext-1,snext[-1];)");
+  test.wait_text("Second scope 1 23");
+
   test.vm.ResetDeadline(240s);
   test.enter_setup("DocClear(,1);");
   test.enter_setup(R"(StrCpy(chain,"import I64i AotWatch;\n");)");

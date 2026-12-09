@@ -4782,6 +4782,11 @@ sites as it joins them to the enclosing module. `make test-asm-label-products`
 checks those orders and the values before and after loading.
 An expression with one subtracted or negated label also adds the base once.
 
+Top-level JIT assembly publishes double-colon labels, following
+`Compiler/CMain.HC::CmpFixUpJITAsm`. Two assembly blocks in one file can
+reuse a private label independently. AOT assembly can still resolve an
+unexported label from a later block in the same module.
+
 `Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
 epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies
 after inline assembly because the jump follows the assembly and its removal
