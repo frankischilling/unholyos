@@ -8,6 +8,12 @@ constexpr std::string_view adam_doc_defines[]{
     "DD_MP_VECT", "DD_MP_VECT_END", "DD_SYS_FIXED_AREA_BASE", "DD_SYS_FIXED_AREA_END",
     "DD_MEM_HEAP_BASE", "DD_MEM_HEAP_LIMIT", "DD_MEM_MIN_MEG", "DD_UNCACHED_ALIAS",
     "DD_PHYSICAL_SPACE_END", "DD_MAPPED_SPACE_END", "DD_JIFFY_HZ"};
+constexpr std::pair<std::string_view,std::string_view> boot_path_defines[]{
+    {"KERNEL_BIN_C", R"("Kernel.BIN.C")"},
+    {"BOOT_DIR", R"("/0000Boot")"},
+    {"BOOT_DIR_KERNEL_BIN_C", R"(BOOT_DIR "/0000" KERNEL_BIN_C)"},
+    {"BOOT_DIR_BOOTMHD2_BIN_C", R"(BOOT_DIR "/BootMHD2.BIN.C")"},
+    {"BOOT_DIR_OLDMBR_BIN_C", R"(BOOT_DIR "/OldMBR.BIN.C")"}};
 
 // Count the persistent compiler graph from actual allocation headers rather
 // than using the guest's reported startup delta as the expected total.
@@ -176,7 +182,8 @@ public:
               edit_class && edit_defines.size() == 18 &&
               edit_menu_caller && Contains(edit_init, edit_menu_caller, 1) &&
               main_defines.size() == 5 &&
-              startup_defines.size() == 32 + std::size(adam_doc_defines) + (heap_log ? 2 : 0) +
+              startup_defines.size() == 32 + std::size(adam_doc_defines) +
+                                        std::size(boot_path_defines) + (heap_log ? 2 : 0) +
                                         ode_defines.size() + sprite_defines.size() +
                                         mesh_defines.size() + bitmap_defines.size() +
                                         edit_defines.size() + main_defines.size(),
@@ -803,6 +810,13 @@ private:
     const auto idx = def[4] ? ReadGuestName(vm, def[4]) : std::string{};
     const auto link = def[3] ? ReadGuestName(vm, def[3]) : std::string{};
     const auto value = ReadGuestName(vm, def[8]);
+    for (const auto &[boot_name,definition] : boot_path_defines)
+      if (name == boot_name) {
+        Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
+                  !def[9] && idx.empty() && link.starts_with("FL:") && value == definition,
+              ("Invalid boot path definition " + name).c_str());
+        return;
+      }
     if (name == "HL_CALLER_DEPTH" || name == "HL_HASH_SIZE") {
       Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
                 !def[9] && HeapLogSource(link) && idx == "Debugging/Heap;Memory/Debugging" &&
