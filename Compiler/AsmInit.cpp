@@ -632,6 +632,7 @@ static bool CmpFillHash(CHashTable *table)
       {"ARC_BITS_MAX", "12"}, {"CT_NONE", "1"}, {"CT_7_BIT", "2"}, {"CT_8_BIT", "3"},
       {"BLK_SIZE_BITS", "9"}, {"BLK_SIZE", "512"}, {"DVD_BLK_SIZE", "2048"},
       {"DVD_BOOT_LOADER_SIZE", "2048"},
+      {"STD_DISTRO_DVD_CFG", R"cfg("TB\nScale2Mem(2048,0x40000)\nT \n\n\n")cfg"},
       {"BOOT_RAM_BASE", "0x7C00"}, {"BOOT_RAM_LIMIT", "0x97000"},
       {"BOOT_STK_SIZE", "BLK_SIZE"},
       {"ISOT_BOOT_RECORD", "0"}, {"ISOT_PRI_VOL_DESC", "1"},

@@ -899,7 +899,8 @@ static Bytes MakeKernelImage(const fs::path &input)
     Fail("Invalid linked kernel header");
 
   KernelExports(elf,[&](std::string name,uint64_t value) {
-    const bool relative=value>=base && value<start+patch;
+    // The aligned payload end is the first address of the patch table.
+    const bool relative=value>=base && value<=start+patch;
     if (relative)
       value-=base;
     if (value>UINT32_MAX)

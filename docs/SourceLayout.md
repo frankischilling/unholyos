@@ -338,6 +338,17 @@ symbols. `BootGlobalsProbe.HC` checks the types and addresses, reads
 exports from the boot patch table, and restores the control flag after
 testing a write.
 
+`Kernel/KStart16.HC` places `SYS_KERNEL` at the kernel payload base.
+`Kernel/KMain.HC` aligns `SYS_KERNEL_END` before any embedded debug
+distribution image. `Kernel/Kernel.ld` places the native end label at
+the aligned boundary where the boot patch table begins. The boot globals
+probe checks both exported addresses against the running image and its
+serialized patch table. The host packer keeps the boundary export relative
+so HolyC AOT modules can reference it. `Demo/AcctExample/TOS/TOSCfg.HC`
+uses the end label to choose space for the debug distribution image.
+`Compiler/AsmInit.cpp` also supplies `Kernel/KernelA.HH`'s
+`STD_DISTRO_DVD_CFG` for `Demo/AcctExample/TOS/TOSDistro.HC`.
+
 `Kernel/KLoad.cpp::LoadKernel` registers the boot module and reads its
 TOSB export records, following `Kernel/KLoad.HC::LoadKernel`. The kernel
 linker keeps the export descriptions in an ELF section. `Linux/MakeBIN.cpp`
@@ -6404,6 +6415,11 @@ The guest's `RedSeaISO` follows the sizing and directory-copy steps from
 reserves a spare DVD sector when a stage-two file is supplied because the
 shifted read can extend beyond that file's last RedSea block. The loader
 is the NASM `BootDVD.BIN` embedded by `DskISORedSea.asm`.
+In `Adam/Opt/Boot/BootDVD.HC::BDVD_MAIN`, the reference shift copies a
+full DVD sector on every iteration. The NASM loader shortens its final
+copy by the shift so it stays within the bytes the BIOS read. The image
+writer can then use every full sector below the relocated loader when
+building a DVD with the larger native kernel.
 
 The native compiler, runtime, desktop, and device subsystems remain incomplete. Source correspondence is a review aid. [Boot.md](Boot.md) records the implemented scope and runtime comparisons; new changes need their own validation before those claims expand.
 

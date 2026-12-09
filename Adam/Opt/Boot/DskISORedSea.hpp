@@ -14,7 +14,7 @@ constexpr bool DvdExtentFits(const CDvdExtent &extent)
 {
   constexpr size_t limit=0x96600-0x7C00;
   return extent.lba<=UINT32_MAX && extent.sectors && extent.shift<=3 &&
-         extent.sectors<=(limit-extent.shift*BLK_SIZE)/DVD_BLK_SIZE;
+         extent.sectors<=limit/DVD_BLK_SIZE;
 }
 
 enum CDvdExtentResult

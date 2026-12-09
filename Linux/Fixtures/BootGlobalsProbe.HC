@@ -6,6 +6,14 @@
 #assert sizeof(sys_compile_time)==8
 #assert sizeof(sys_ctrl_alt_flags)==8
 
+#ifaot
+_import SYS_KERNEL U8 boot_payload_start[1];
+_import SYS_KERNEL_END U8 boot_payload_end[1];
+#else
+#define boot_payload_start SYS_KERNEL
+#define boot_payload_end SYS_KERNEL_END
+#endif
+
 I64 BootGlobalExport(U8 *name)
 {
   CHash *entry=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
@@ -77,6 +85,10 @@ U0 BootGlobalsProbe()
       BootPatchExport(header,"SYS_SEMAS")==BootGlobalExport("SYS_SEMAS") &&
       BootPatchExport(header,"SYS_SEMAS"))
     checks|=64;
+  I64 start=boot_payload_start,end=boot_payload_end;
+  if (start==mem_boot_base && end>start && !(end&15) && end<=sys_boot_patch_table_base &&
+      BootPatchExport(header,"SYS_KERNEL")==start && BootPatchExport(header,"SYS_KERNEL_END")==end)
+    checks|=128;
   "Boot globals %X DONE\n",checks;
 }
 
