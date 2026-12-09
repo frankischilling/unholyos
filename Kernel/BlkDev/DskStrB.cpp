@@ -3,6 +3,12 @@
 extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                             const uintptr_t *frame);
 
+void FileNameError(const char *name)
+{
+  const uint64_t arg=reinterpret_cast<uintptr_t>(name);
+  PrintErrCpp("Invalid FileName: \"%s\".\n",1,&arg,nullptr);
+}
+
 extern "C" uint64_t CFileNameToCpp(char *dst, const char *src)
 {
   MemSet(dst, 0, CDIR_FILENAME_LEN);

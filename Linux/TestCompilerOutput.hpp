@@ -1000,6 +1000,8 @@ constexpr CTextProbe storage_lifecycle_probes[]{
      "Whole file read ", "Whole file read 7\n", {}, true},
     {"file-find-order", "/FileFindOrderProbe.HC", "", "File find order ",
      "File find order ", "File find order F\n", {}, true},
+    {"file-name-diagnostic", "/FileNameDiagnosticProbe.HC", "", "File name diagnostic ",
+     "File name diagnostic ", "File name diagnostic 1F\n", {}, true},
     {"storage-lifecycle-native", "/StorageLifecycleNativeProbe.HC", "", "Storage lifecycle native ",
      "Storage lifecycle native ", "Storage lifecycle native 1F\n", storage_lifecycle_exceptions, true}};
 

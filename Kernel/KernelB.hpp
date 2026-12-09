@@ -923,6 +923,7 @@ char *FileNameAbs(const char *name, const CTask &task, uint64_t flags = 0);
 char *DirNameAbs(const char *name, const CTask &task);
 char *PathTrim(const char *name, CHeapCtrl *hc);
 bool FileNameChk(const char *name);
+void FileNameError(const char *name);
 extern "C" CDirContext *DirContextNewCpp(const char *mask, uint8_t make_mask,
                                          uint8_t make_dirs, uint8_t no_mask);
 extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore);
