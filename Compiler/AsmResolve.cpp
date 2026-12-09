@@ -199,13 +199,13 @@ static bool AsmEvalDeferred(CCmpState &state,CAOT *aot,CAsmDeferredExpr &expr,
 
 static bool AsmPrepareDeferred(CCmpState &state,CAOT *aot,CCodeCtrl *coc,
                                CAsmDeferredExpr &expr,size_t origin,
-                               uintptr_t base,size_t line_num)
+                               size_t line_num)
 {
   if (expr.prepared)
     return true;
   auto *heap=CurrentTask()->data_heap;
   bool pending=false;
-  expr.base=aot && coc ? origin : 0;
+  expr.base=coc ? origin : 0;
   for (auto *term=expr.distances;term;term=term->next) {
     CAsmLabelPart *parts[]{&term->plus,&term->minus};
     for (auto *part:parts) {
@@ -220,8 +220,8 @@ static bool AsmPrepareDeferred(CCmpState &state,CAOT *aot,CCodeCtrl *coc,
       if (name && !(part->name=StrNew(name,heap)))
         return false;
       part->symbol=nullptr;
-      part->value=value.num+value.bases*(base-expr.base);
-      part->bases=aot ? value.bases : 0;
+      part->value=value.num-value.bases*expr.base;
+      part->bases=value.bases;
       pending|=name!=nullptr;
     }
   }
@@ -284,13 +284,8 @@ bool AsmResolve(CCmpState &state,CAOT *aot,CCodeCtrl *coc,size_t origin,
 {
   auto &cc=state.cc;
   // AsmStoreNum adds the image base for an odd count of absolute labels.
-  // Addition and subtraction have the same effect on that parity.
-  const int64_t weight=fix.num.label_weight;
-  const int parity=int(weight&1);
-  CAsmValue value{fix.num.addend,aot ? parity : 0,fix.num.c_address};
-  if (!aot && weight)
-    value.num+=(parity-weight)*base;
-  if (aot && coc && value.bases)
+  CAsmValue value{fix.num.addend,fix.num.label_absolute,fix.num.c_address};
+  if (coc && value.bases)
     value.num+=origin;
   const char *plus_ref=nullptr,*minus_ref=nullptr;
   auto *symbol=fix.num.plus ? fix.num.plus : fix.num.minus;
@@ -300,10 +295,20 @@ bool AsmResolve(CCmpState &state,CAOT *aot,CCodeCtrl *coc,size_t origin,
       : symbol && symbol->imported ? symbol->name : nullptr;
   const size_t rip=origin+fix.offset;
   if (auto *expr=fix.num.deferred) {
-    if (!AsmPrepareDeferred(state,aot,coc,*expr,origin,base,fix.line_num))
+    if (!AsmPrepareDeferred(state,aot,coc,*expr,origin,fix.line_num))
       return false;
-    if (!expr->ready)
-      return aot && AOTAsmRefAdd(*aot,fix,rip,value,nullptr,nullptr);
+    if (!expr->ready) {
+      if (!aot)
+        return false;
+      if (value.bases && !fix.relative) {
+        // Reserve the patch at its original position even if a later block
+        // supplies a label needed to finish evaluating the expression.
+        if (fix.width<2 || !AOTRelAdd(*aot,rip,nullptr,nullptr,IET_ABS_ADDR))
+          return false;
+        value.bases=0;
+      }
+      return AOTAsmRefAdd(*aot,fix,rip,value,nullptr,nullptr);
+    }
     value.num+=expr->value;
   }
   if (aot && import) {

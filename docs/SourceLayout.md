@@ -4764,16 +4764,22 @@ following import keeps its reference patch offset.
 When the linear assembler representation runs out of label slots, the
 compiler keeps the additive chain in the original expression order.
 `Compiler/Asm.HC::AsmStoreNum` adds the image base for an odd count of
-absolute label operands. When JIT evaluation uses actual label addresses,
-the resolver adjusts the result to the same parity. `make test-asm-label-chains`
-checks that record and its loaded value alongside typed imports and JIT
-expressions. The inline case checks the final function-relative position
-of the relocated address.
+absolute label operands. `make test-asm-label-chains` checks that record
+and its loaded value alongside typed imports and JIT expressions. The
+inline case checks the final function-relative position of the relocated
+address.
 
 The typed import can also precede the individual labels in an ungrouped
 chain. The ordinary expression parser applies the pointer's element size
 at each arithmetic step while the assembler counts absolute operands for
 the relocation.
+
+Both JIT and AOT evaluate expressions such as `(L1+L3)*2` using label
+offsets, then apply one base fixup if the count of absolute labels is odd.
+`Compiler/Asm.HC::AsmStoreNum` records top-level sites newest first.
+`Compiler/CMain.HC::CmpFixUpAOTAsm` reverses each inline assembly block's
+sites as it joins them to the enclosing module. `make test-asm-label-products`
+checks those orders and the values before and after loading.
 
 `Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
 epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies

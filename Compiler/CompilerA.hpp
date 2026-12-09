@@ -842,7 +842,7 @@ struct CAsmNum
   CRawType type = RT_I64;
   uint32_t value = NO_IC;
   CAsmDeferredExpr *deferred = nullptr;
-  int64_t label_weight = 0; // Signed image-base contribution of the lowered labels.
+  bool label_absolute = false;
 };
 
 struct CAsmLabelPart
@@ -899,6 +899,7 @@ const CAOTBinBlk *AOTBinBlkFind(const CAOT &aot, const void *symbol);
 bool AOTLabel(CAOT &aot, const void *symbol, const char *name, size_t rip);
 bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
                 uint8_t type = IET_IMM_I64, int32_t addend = 0);
+void AOTAsmAbsOrder(CAOT &aot,CAOTImportExport *previous);
 bool AOTImportAdd(CAOT &aot, CHashSrcSym &sym, size_t rip, uint8_t type);
 CHashExport *AOTSystemSymbol(CAOT &aot, const char *name);
 bool AOTHeapGlblRefAdd(CAOTHeapGlbl &glbl, int64_t rip);
