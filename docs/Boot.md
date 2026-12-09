@@ -4926,10 +4926,10 @@ exception diagnostics, alias cleanup and preservation of borrowed RAM:
 Storage lifecycle native 1F
 ```
 
-Native media verifies both packaged fixtures (3144 and 1650 bytes).
-The shared fixture SHA-256 is
+Native media verifies the packaged fixtures against their source files.
+The `StorageLifecycleProbe.HC` SHA-256 is
 `783f77690f39103a479c8b0f09a40046880b379f4ca658e8c2dd67c749d08b46`;
-the native fixture SHA-256 is
+the `StorageLifecycleNativeProbe.HC` SHA-256 is
 `d067d180aee74d187499f9f0b0bdae0334af533574ad8ac3140a324fc12545b1`.
 
 ```sh

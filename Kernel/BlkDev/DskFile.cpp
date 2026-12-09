@@ -123,13 +123,12 @@ static uint8_t *FileReadFound(const CDrv &dv, const CRedSeaDirEntry &entry,
 
 static uint8_t *FileReadDisk(const CDrv &dv,const char *path,
                             CRedSeaDirEntry &entry,CHeapCtrl *hc,
-                            bool scan_parents,bool block_storage)
+                            bool scan_parents,bool block_storage,bool &found)
 {
   CDiskLock lock(const_cast<CDrv &>(dv),CDiskLock::Mode::Ownership);
   size_t prefix;
-  if (!FsFileLookup(dv,path,true,scan_parents,entry,prefix))
-    return nullptr;
-  return FileReadFound(dv,entry,hc,block_storage);
+  found=FsFileLookup(dv,path,true,scan_parents,entry,prefix);
+  return found?FileReadFound(dv,entry,hc,block_storage):nullptr;
 }
 
 static uint8_t *FileExpand(uint8_t *data, size_t &size, uint64_t attr,
@@ -148,7 +147,8 @@ uint8_t *FileRead(const CDrv &dv, const char *path, size_t &size, CHeapCtrl *hc)
 {
   size = 0;
   CRedSeaDirEntry entry;
-  auto *data = FileReadDisk(dv,path,entry,hc,false,false);
+  bool found;
+  auto *data = FileReadDisk(dv,path,entry,hc,false,false,found);
   if (!data)
     return nullptr;
   size = entry.size;
@@ -233,7 +233,8 @@ extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
     } else if (*path && path[1] == ':') {
       const auto *dv = PathDrive(task, path[0]);
       CRedSeaDirEntry entry;
-      if (dv && (data = FileReadDisk(*dv,path+2,entry,hc,true,true))) {
+      bool found;
+      if (dv && (data = FileReadDisk(*dv,path+2,entry,hc,true,true,found))) {
         size = entry.size;
         attr = FileAttrCpp(entry.name, entry.attr);
         if (alt && (attr & RS_ATTR_RESIDENT)) {
@@ -244,7 +245,7 @@ extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
             exact = leaf[i] == entry.name[i];
           CacheResidentFile(exact ? path : alt, data, size, MSize(data));
         }
-      } else if (dv) {
+      } else if (dv && !found) {
         uint64_t arg=reinterpret_cast<uintptr_t>(filename);
         PrintErrCpp("File not found: \"%s\".\n",1,&arg,nullptr);
       }

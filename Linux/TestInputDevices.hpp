@@ -729,6 +729,7 @@ constexpr std::string_view time_clock_output =
     "Make Directory:~/TimeClock\n"
     "After Loading, type $GREEN$PunchIn;$FG$, $GREEN$PunchOut;$FG$ or $GREEN$TimeRep;$FG$\n"
     "You might want to make PLUGINS for hot keys.\n\n\n"
+    ". . . . ERROR: File not found: \"~/TimeClock/TimeFile.DATA.Z\".\n"
     "$RED$IN  02/26/24 06:00:00:$FG$\nbegin\nwork\n"
     "$RED$OUT 02/26/24 07:30:00:$FG$\nend\n"
     "$RED$Week Total:01:30:00$FG$\n"
