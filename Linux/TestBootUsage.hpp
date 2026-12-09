@@ -276,6 +276,7 @@ static void PrintBootUsage(const char *program)
             << " --aot-import-power[-reference] qemu image.iso capture-dir\n"
             << " --aot-asm-import-expr[-reference] qemu image.iso capture-dir\n"
             << " --aot-typed-asm-import[-reference] qemu image.iso capture-dir\n"
+            << " --aot-asm-label-distances[-reference] qemu image.iso capture-dir\n"
             << " --pointer-right[-reference] qemu image.iso capture-dir\n"
             << " --comm[-reference] qemu image.iso capture-dir\n"
             << " --interrupt-demo[-reference] qemu image.iso capture-dir\n"

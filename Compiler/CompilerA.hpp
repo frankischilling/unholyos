@@ -558,11 +558,18 @@ enum CICode : uint8_t
   IC_F64_PROMOTE,
   IC_F64_SUBR_CONST,
   IC_F64_MUL_CONST,
+  IC_ABS_ADDR,
+  IC_ASM_ADDR_SLOT,
 };
 
 constexpr bool ICIsComparison(CICode code)
 {
   return IC_EQU_EQU <= code && code <= IC_LESS_EQU;
+}
+
+constexpr bool ICIsAsmAddr(CICode code)
+{
+  return code==IC_ABS_ADDR || code==IC_ASM_ADDR_SLOT;
 }
 
 constexpr bool ICIsCompoundAssign(CICode code)
@@ -784,6 +791,7 @@ struct CAOTBinBlk
 
 struct CAOTImportExport;
 struct CAsmAOTRef;
+struct CAsmDeferredExpr;
 
 struct CAOT
 {
@@ -792,6 +800,7 @@ struct CAOT
   CAOTImportExport *first_ie = nullptr, *last_ie = nullptr;
   CAOTHeapGlbl *heap_glbls = nullptr;
   CAsmAOTRef *asm_unresolved = nullptr;
+  CAsmDeferredExpr *asm_expressions = nullptr;
   size_t size = 0, warning_cnt = 0;
   uint8_t max_align_bits = 0;
   bool has_module_imports = false;
@@ -831,6 +840,21 @@ struct CAsmNum
   bool c_address = false;
   CRawType type = RT_I64;
   uint32_t value = NO_IC;
+  CAsmDeferredExpr *deferred = nullptr;
+};
+
+struct CAsmLabelPart
+{
+  CAsmSymbol *symbol=nullptr;
+  char *name=nullptr;
+  uint64_t value=0;
+  int bases=0;
+};
+
+struct CAsmLabelDistance
+{
+  CAsmLabelDistance *next;
+  CAsmLabelPart plus,minus;
 };
 
 struct CAsmUnresolvedRef
@@ -846,8 +870,11 @@ size_t AsmOrigin(const CAsm &as);
 const CHashExport *AsmExternal(const CCmpCtrl &cc, const CAOT *aot,
                                const char *name);
 bool AsmGlobalAddress(const CHashGlblVar &var, const CAOT *aot, uint64_t &address);
-bool AsmResolve(CCmpCtrl &cc, CAOT *aot, CCodeCtrl *coc, size_t origin,
+bool AsmResolve(CCmpState &state, CAOT *aot, CCodeCtrl *coc, size_t origin,
                 const CAsmUnresolvedRef &fix, uint8_t *dest, uintptr_t base);
+void AsmLabelDistancesDel(CAsmLabelDistance *distances);
+CAsmDeferredExpr *AsmDeferExpression(CAOT &aot,uint8_t *machine,
+                                      CAsmLabelDistance *&distances);
 bool AOTAsmImportAdd(CAsmSymbol &symbol, size_t rip, uint8_t type);
 bool AOTAsmImports(CAOT &aot, const CHashTable &table, CAsmSymbol *imports,
                    bool in_fun);
@@ -855,7 +882,7 @@ bool AsmUnresolvedAdd(CCmpCtrl &cc, CHeapCtrl *hc, CAsmUnresolvedRef *&fixups,
                       const CAsmNum &n, size_t offset, unsigned width,
                       bool relative, unsigned tail);
 bool AOTAsmBind(CAOT &aot, CAOTBinBlk &block);
-bool AOTGlblsResolve(CCmpCtrl &cc, CAOT &aot);
+bool AOTGlblsResolve(CCmpState &state, CAOT &aot);
 void AOTAsmRefsDel(CAOT &aot);
 
 void AsmLineLst(CCmpCtrl &cc, CAsmListing &listing, size_t rip);

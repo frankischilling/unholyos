@@ -517,3 +517,84 @@ static void VerifyAOTTypedAsmImport(CCharacterGraphicsTest &test)
   test.wait_text("Typed imm 1");
   std::cout<<"Typed assembly data, patch groups and top-level late linking matched TempleOS\n";
 }
+
+static void VerifyAOTAsmLabelDistances(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(240s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.enter_setup("CBlkDev *distbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("distbd->max_blk=511;BlkDevAdd(distbd,,0,1);Drv('B');");
+  test.enter_setup("I64 aotsize;U8 *aotbin,*distsrc=CAlloc(512);");
+  test.enter_setup(R"(CatPrint(distsrc,"import I64i AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"asm {StartMark:\nDU64 17;\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"DU64 &AotWatch+(EndMark-StartMark);\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"EndMark:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"DU64 &AotWatch+(EndMark-StartMark);\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"DU64 &AotWatch+((NextMark-EndMark)*2);}\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"asm {NextMark:\nDU64 23;}\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"I64i ImportPeek(){return AotWatch;}\n");)");
+  test.enter_setup(R"(FileWrite("DIST.HC",distsrc,StrLen(distsrc));)");
+  test.enter_setup(R"("Distance compile %d\n",Cmp("DIST.HC",,"DIST.BIN");)");
+  test.wait_text("Distance compile 0");
+  const auto bytes=CaptureAOTModule(test,"DIST.BIN","DIST ",160,160);
+  constexpr uint64_t data[]={17,128,19,128,384,23};
+  constexpr uint8_t patches[]={
+    16,48,0,0,0,'I','m','p','o','r','t','P','e','e','k',0,
+    9,53,0,0,0,'A','o','t','W','a','t','c','h',0,
+    9,33,0,0,0,0, 9,25,0,0,0,0, 9,9,0,0,0,0, 0
+  };
+  for (size_t i=0;i<std::size(data);i++)
+    Check(ReadLE(bytes,32+i*8,8)==data[i],"DIST.BIN has a different label distance");
+  Check(ReadLE(bytes,16,8)==104 &&
+        std::equal(std::begin(patches),std::end(patches),bytes.begin()+104),
+        "DIST.BIN differs from the pinned import group");
+
+  test.vm.ResetDeadline(180s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(distsrc,"import I64i AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"asm {MarkStart:\nDU64 17;\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"MarkAfter:\nDU64 19;\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"DU64 (MarkAfter-MarkStart)+&AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"DU64 (MarkAfter-MarkStart)-&AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"DU64 &AotWatch-(MarkAfter-MarkStart);\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"DU64 (LaterMark-MarkStart)+&AotWatch;\n");)");
+  test.enter_setup(R"(CatPrint(distsrc,"LaterMark:\nDU64 23;}\n");)");
+  test.enter_setup(R"(FileWrite("ORDER.HC",distsrc,StrLen(distsrc));)");
+  test.enter_setup(R"("Order compile %d\n",Cmp("ORDER.HC",,"ORDER.BIN");)");
+  test.wait_text("Order compile 0");
+  const auto ordered=CaptureAOTModule(test,"ORDER.BIN","ORDER ",128,128);
+  constexpr uint8_t ordered_patches[]={
+    9,72,0,0,0,'A','o','t','W','a','t','c','h',0,
+    9,33,0,0,0,0, 9,61,0,0,0,0, 9,53,0,0,0,0, 0
+  };
+  // For a distance on the left, TempleOS records the import instruction
+  // after the code that computes and scales the distance.
+  Check(ReadLE(ordered,16,8)==88 &&
+        ReadLE(ordered,48,8)==64 && ReadLE(ordered,56,8)==64 &&
+        ReadLE(ordered,64,8)==uint64_t(-64) && ReadLE(ordered,72,8)==384 &&
+        std::equal(std::begin(ordered_patches),std::end(ordered_patches),
+                   ordered.begin()+88),
+        "ORDER.BIN differs from the pinned operand order or patch group");
+
+  test.vm.ResetDeadline(180s);
+  test.enter_setup("DocClear(,1);");
+  test.enter_setup(R"(StrCpy(distsrc,"I64i AotWatch=37;\n");)");
+  test.enter_setup(R"(FileWrite("VALUE.HC",distsrc,StrLen(distsrc));)");
+  test.enter_setup(R"("Value compile %d\n",Cmp("VALUE.HC",,"VALUE.BIN");)");
+  test.wait_text("Value compile 0");
+  test.enter_setup(R"(CBinFile *distimg=Load("DIST.BIN",LDF_SILENT);)");
+  test.enter_setup("U8 *distdata=distimg(U8 *)+sizeof(CBinFile);");
+  test.enter_setup("CHashTable *distht=Fs->hash_table;I64 ex=HTT_EXPORT_SYS_SYM;");
+  test.enter_setup(R"(Load("VALUE.BIN",LDF_SILENT);)");
+  test.enter_setup(R"(I64 distaddr=HashVal(HashFind("AotWatch",distht,ex));)");
+  test.enter_setup(R"("Forward patch %d\n",*(distdata+9)(U32i *)==distaddr;)");
+  test.wait_text("Forward patch 1");
+  test.enter_setup(R"("Backward patch %d\n",*(distdata+25)(U32i *)==distaddr;)");
+  test.wait_text("Backward patch 1");
+  test.enter_setup(R"("Later block patch %d\n",*(distdata+33)(U32i *)==distaddr;)");
+  test.wait_text("Later block patch 1");
+  test.enter_setup(R"(I64 distpeek=HashVal(HashFind("ImportPeek",distht,ex));)");
+  test.enter_setup(R"("Distance value %d\n",Call(distpeek);)");
+  test.wait_text("Distance value 37");
+  std::cout<<"AOT label distances, import patches and late linking matched TempleOS\n";
+}

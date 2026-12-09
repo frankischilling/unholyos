@@ -297,7 +297,7 @@ static bool CmpJoin(CCmpCtrl &cc, CAOT &aot)
     okay = LexStmt2Bin(state, machine, type) && !state.jit_exception;
   }
   if (okay)
-    okay = AOTGlblsResolve(cc, aot) &&
+    okay = AOTGlblsResolve(state, aot) &&
            AOTModuleImports(aot, *cc.htc.glbl_hash_table);
   else if (cc.error_cnt)
     LexPutPos(cc);

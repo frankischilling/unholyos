@@ -55,8 +55,9 @@ const char *ICName(CICode code)
   static constexpr const char *native_names[]{
       "SUB_ENTRY","CALL_TRY","CATCH_ENTRY","DATA_ADDR","GLBL_ADDR","ASM_ADDR",
       "F64_IDENTITY","F64_PROMOTE","F64_SUBR_CONST","F64_MUL_CONST",
+      "ABS_ADDR","ASM_ADDR_SLOT",
   };
-  if (IC_SUB_ENTRY<=code && code<=IC_F64_MUL_CONST)
+  if (IC_SUB_ENTRY<=code && code<=IC_ASM_ADDR_SLOT)
     return native_names[code-IC_SUB_ENTRY];
   return "";
 }

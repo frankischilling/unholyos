@@ -32,6 +32,28 @@ static void IntShift(CCodeOut &out,CICode op,bool uns,uint8_t reg)
   out.Bytes(reg>=8?0x49:0x48,0xD3,group+(reg&7)); // SHL/SHR/SAR reg,CL
 }
 
+bool ICLoadAsmAddr(CCodeOut &out,const CIntermediateCode &node,uint8_t reg)
+{
+  if (node.code==IC_ABS_ADDR) {
+    out.MoveRAX(node.data);
+    if (reg)
+      out.LocalMove(reg,0);
+  } else {
+    out.MoveImmediate(1,node.data);
+    out.Memory(CMemOp::Load,RT_I64,1,16,0,0,reg);
+  }
+  return true;
+}
+
+void ICSubAsmAddr(CCodeOut &out,const CIntermediateCode &left,
+                  const CIntermediateCode &right)
+{
+  // ICSub keeps the first assembler address in the virtual stack register.
+  ICLoadAsmAddr(out,left,9);
+  ICLoadAsmAddr(out,right,0);
+  out.Bytes(0x48,0xF7,0xD8,0x49,0x03,0xC1); // NEG RAX / ADD RAX,R9
+}
+
 void IntBinary(CCodeOut &out, CICode op, bool uns)
 {
   switch (op) {
