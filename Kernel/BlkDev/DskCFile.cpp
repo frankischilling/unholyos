@@ -441,9 +441,12 @@ extern "C" CFile *FOpenCpp(const char *filename, const char *flags, int64_t cnt)
   }
 
   bool write = FFlag(flags, 'w');
-  if (write && DrvHasImageDependents(*f->dv) && FFlag(flags,'+')) {
+  // FileFind may restore a directory on a different drive. Check the
+  // live image extent under the backing lock after that lookup.
+  if (write && DrvHasImageDependents(*f->dv) && FFlag(flags,'+') &&
+      FileFindCpp(full_name,&f->de,FUF_JUST_FILES)) {
     CDiskLock lock(*f->dv);
-    if (FileFindCpp(full_name,&f->de,FUF_JUST_FILES) && FImagePrefixDevice(*f)) {
+    if (FImagePrefixDevice(*f)) {
       f->flags|=FF_WRITE|FF_IMAGE_PREFIX;
       f->max_blk=f->de.size/BLK_SIZE-1;
       Free(full_name);

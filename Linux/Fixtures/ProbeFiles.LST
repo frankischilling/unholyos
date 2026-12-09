@@ -20,6 +20,7 @@ ClusterEntryProbe
 ClusterLockProbe
 DiskCacheProbe
 StorageLifecycleProbe
+DirectoryLockProbe
 StorageLifecycleNativeProbe
 FileBackedRedSeaProbe
 FileBackedRedSeaWriteProbe

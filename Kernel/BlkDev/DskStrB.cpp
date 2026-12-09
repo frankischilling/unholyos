@@ -13,9 +13,14 @@ extern "C" uint64_t CFileNameToCpp(char *dst, const char *src)
 }
 
 static bool Name2DirClus2(const CDrv &dv, const char *path, size_t count,
-                          uint64_t &dir, uint64_t &parent)
+                          uint64_t &dir, uint64_t &parent,
+                          size_t *prefix = nullptr)
 {
   if (!ReadableFS(dv))
+    return false;
+  auto *bd = dv.bd;
+  CDiskLock lock(const_cast<CDrv &>(dv));
+  if (dv.bd != bd || !ReadableFS(dv))
     return false;
   dir = parent = dv.root_clus;
   for (size_t pos = 0; pos < count;) {
@@ -29,16 +34,27 @@ static bool Name2DirClus2(const CDrv &dv, const char *path, size_t count,
     if (!len)
       continue;
     char name[CDIR_FILENAME_LEN];
-    if (len >= sizeof(name))
-      return false;
-    MemCpy(name, path + start, len);
-    name[len] = 0;
-    CRedSeaDirEntry entry;
-    if (!FsFileFind(dv, dir, name, true, entry))
-      return false;
-    dir = entry.clus;
+    if (len < sizeof(name)) {
+      MemCpy(name, path + start, len);
+      name[len] = 0;
+      CRedSeaDirEntry entry;
+      if (FsFileFind(dv, dir, name, true, entry)) {
+        dir = entry.clus;
+        continue;
+      }
+    }
+    if (prefix)
+      *prefix = start > 1 ? start - 1 : 1;
+    return false;
   }
   return true;
+}
+
+size_t Name2DirPrefix(const CDrv &dv, const char *path)
+{
+  uint64_t dir, parent;
+  size_t count = StrLen(path), prefix = 1;
+  return Name2DirClus2(dv, path, count, dir, parent, &prefix) ? count : prefix;
 }
 
 bool Name2DirClus(const CDrv &dv, const char *path, size_t count,

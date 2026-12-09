@@ -12,7 +12,9 @@ extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore)
         Free(dirc->old_dir);
         dirc->old_dir = root;
       }
-    }
+    } else if (dv && dv->bd && dirc->old_dir &&
+               *dirc->old_dir == '/' && dirc->old_dir[1])
+      dirc->old_dir[Name2DirPrefix(*dv, dirc->old_dir)] = 0;
     Free(task.cur_dir);
     task.cur_dir = dirc->old_dir;
     task.cur_dv = dv;
