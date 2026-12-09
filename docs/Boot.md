@@ -6722,9 +6722,9 @@ build/Linux/TestBoot --dirty-vga-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/dirty-vga-reference
 ```
 
-Skipping eight unchanged plane masks at a time in
+Reading the source words and plane masks in groups of eight in
 `Adam/Gr/GrScrn.cpp::GrUpdateVGAPlanes` reduced the sparse median from
-119.8 ms on `03be101` to 115.2 ms. The pinned TempleOS DVD took 496.6 ms.
+120.5 ms on `03be101` to 110.8 ms. The pinned TempleOS DVD took 496.6 ms.
 All three used QEMU 8.2.2, `pc`, `qemu64`, one vCPU, 512 MiB, and the
 same WSL CPU affinity. The zoom tests matched all pixels from 2× through
 8× and recorded about 30 window updates per second at 8× on both guests.

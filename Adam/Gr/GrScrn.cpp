@@ -240,17 +240,21 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
       const auto *plane=src+base+p*vga_plane_bytes;
       auto *image=cache+base+p*vga_plane_bytes;
       const unsigned bit=1U<<p;
-      for (unsigned i=0;i<band_words;i+=4) {
+      for (unsigned i=0;i<band_words;i+=8) {
         const auto *pixels=plane+i*sizeof(uint64_t);
         auto *dst=image+i*sizeof(uint64_t);
         const auto diff0=GrLoadPixels(pixels)^GrLoadPixels(dst);
         const auto diff1=GrLoadPixels(pixels+8)^GrLoadPixels(dst+8);
         const auto diff2=GrLoadPixels(pixels+16)^GrLoadPixels(dst+16);
         const auto diff3=GrLoadPixels(pixels+24)^GrLoadPixels(dst+24);
-        if (!(diff0|diff1|diff2|diff3))
+        const auto diff4=GrLoadPixels(pixels+32)^GrLoadPixels(dst+32);
+        const auto diff5=GrLoadPixels(pixels+40)^GrLoadPixels(dst+40);
+        const auto diff6=GrLoadPixels(pixels+48)^GrLoadPixels(dst+48);
+        const auto diff7=GrLoadPixels(pixels+56)^GrLoadPixels(dst+56);
+        if (!(diff0|diff1|diff2|diff3|diff4|diff5|diff6|diff7))
           continue;
         band_dirty=true;
-        for (unsigned j=0;j<4;j++) {
+        for (unsigned j=0;j<8;j++) {
           const auto word=GrLoadPixels(pixels+j*sizeof(uint64_t));
           auto *entry=dst+j*sizeof(uint64_t);
           if (word!=GrLoadPixels(entry)) {
