@@ -3,6 +3,26 @@
 extern "C" void PrintErrCpp(const char *fmt, int64_t argc,
                             const uint64_t *argv, const uintptr_t *frame);
 
+bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
+                       CDirEntry *parent,CDirEntry *&res,uint64_t &dir_size)
+{
+  CDiskLock lock(dv,CDiskLock::Mode::Ownership);
+  uint64_t clus,parent_clus;
+  if (!Name2DirClus(dv,dir+2,StrLen(dir+2),clus,parent_clus))
+    return parent!=nullptr; // Keep the entry if descending into it failed.
+  if (parent) {
+    if (clus==parent_clus || clus==uint64_t(dv.root_clus))
+      return false;
+    for (auto *p=parent->parent;p;p=p->parent)
+      if (uint64_t(p->clus)==clus) return false;
+  }
+  if (dv.fs_type==FSt_ISO9660)
+    return ISO1FilesFind(dv,clus,dir,mask,flags,res);
+  if (dv.fs_type==FSt_FAT32)
+    return FAT32FilesFind(dv,lock,clus,dir,mask,flags,parent,res,dir_size);
+  return RedSeaFilesFind(dv,lock,clus,parent_clus,dir,mask,flags,parent,res);
+}
+
 static CDirEntry *FilesFindInDir(CDrv &dv, const char *dir, const char *mask,
                                 uint64_t flags)
 {
@@ -10,24 +30,10 @@ static CDirEntry *FilesFindInDir(CDrv &dv, const char *dir, const char *mask,
     PrintErrCpp("File System Not Supported\n", 0, nullptr, nullptr);
     return nullptr;
   }
-  uint64_t clus, parent;
-  size_t size = StrLen(dir);
-  if (!Name2DirClus(dv, dir + 2, size - 2, clus))
-    return nullptr;
-  while (size > 3 && dir[size - 1] != '/')
-    size--;
-  if (!Name2DirClus(dv, dir + 2, size - 2, parent))
-    return nullptr;
   CDirEntry *res = nullptr;
   uint64_t dir_size;
-  bool okay;
-  if (dv.fs_type==FSt_ISO9660)
-    okay=ISO1FilesFind(dv,clus,dir,mask,flags,res);
-  else if (dv.fs_type==FSt_FAT32)
-    okay=FAT32FilesFind(dv,clus,dir,mask,flags,nullptr,res,dir_size);
-  else
-    okay=RedSeaFilesFind(dv,clus,parent,dir,mask,flags,nullptr,res);
-  if (!okay || !DirFilesSort(res, false)) {
+  if (!FilesFindReadDir(dv,dir,mask,flags,nullptr,res,dir_size) ||
+      !DirFilesSort(res, false)) {
     DirTreeDelCpp(res);
     return nullptr;
   }

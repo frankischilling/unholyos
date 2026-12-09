@@ -4321,6 +4321,13 @@ with an unreadable extent still follows the filesystem's failure path.
 their TempleOS counterparts do. If a disk has two entries with the same
 name, the scan returns the first one allowed by the flags.
 
+`FilesFind`, the disk checker, and the ISO builder use the same directory
+scan in `DskFind.cpp`. It holds the drive lock through path resolution and
+the current directory listing. As in `RedSeaFilesFind` and
+`FAT32FilesFind` in TempleOS, it releases the scan's ownership before
+descending and resolves the child path again. The caller can retain drive
+ownership across the operation.
+
 ## Cluster and directory-entry services
 
 `Kernel/BlkDev/DskClus.cpp` translates `ClusNumNext`, `Clus2Blk`,

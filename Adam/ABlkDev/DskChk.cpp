@@ -100,10 +100,8 @@ bool ChkDskFiles(CDrv *dv,CDirEntry *&entries)
 {
   char root[]={char(Drv2LetCpp(dv)),':','/',0};
   uint64_t dir_size;
-  bool okay=dv->fs_type==FSt_FAT32 ?
-    FAT32FilesFind(*dv,dv->root_clus,root,"*",FUF_RECURSE,nullptr,entries,dir_size) :
-    RedSeaFilesFind(*dv,dv->root_clus,dv->root_clus,root,"*",FUF_RECURSE,nullptr,entries);
-  return okay && DirFilesSort(entries,false);
+  return FilesFindReadDir(*dv,root,"*",FUF_RECURSE,nullptr,entries,dir_size) &&
+      DirFilesSort(entries,false);
 }
 
 int64_t RedSeaChkDskExtent(CDrv *dv,const char *name,int64_t c,uint64_t len,

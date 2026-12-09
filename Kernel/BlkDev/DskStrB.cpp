@@ -61,6 +61,12 @@ bool Name2DirClus(const CDrv &dv, const char *path, size_t count,
                    uint64_t &dir)
 {
   uint64_t parent;
+  return Name2DirClus(dv,path,count,dir,parent);
+}
+
+bool Name2DirClus(const CDrv &dv,const char *path,size_t count,
+                   uint64_t &dir,uint64_t &parent)
+{
   return count && *path == '/' && Name2DirClus2(dv, path, count, dir, parent);
 }
 

@@ -23,6 +23,7 @@ StorageLifecycleProbe
 DirectoryLockProbe
 WholeFileReadProbe
 FileFindOrderProbe
+DirectoryScanLockProbe
 StorageLifecycleNativeProbe
 FileBackedRedSeaProbe
 FileBackedRedSeaWriteProbe

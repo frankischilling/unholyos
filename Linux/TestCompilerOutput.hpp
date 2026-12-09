@@ -1006,6 +1006,8 @@ constexpr CTextProbe storage_lifecycle_probes[]{
 constexpr CTextProbe fat_sector_cache_probes[]{
     {"fat-sector-cache", "/FatSectorCacheProbe.HC", "", "FAT sector cache ",
      "FAT sector cache ", "FAT sector cache FF 3FF\n", {}, true},
+    {"directory-scan-lock", "/DirectoryScanLockProbe.HC", "", "Directory scan lock ",
+     "Directory scan lock ", "Directory scan lock 7\n", {}, true},
     {"fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
      "FAT sector native ", "FAT sector native ", "FAT sector native 7F\n", {}, true}};
 

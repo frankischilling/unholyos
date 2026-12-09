@@ -703,13 +703,30 @@ public:
       CDiskLock(dv.bd,&dv,mode) {}
   ~CDiskLock()
   {
-    if (unlock_dv) DrvUnlockOwner(dv);
-    if (unlock_bd) BlkDevUnlockOwner(bd,false);
+    ReleaseOwners();
     if (mode==Mode::MaskInterrupts) SetRFlags(rflags);
+  }
+  template<class Visit>
+  bool WithoutOwnership(Visit visit)
+  {
+    ReleaseOwners();
+    if (mode==Mode::MaskInterrupts) SetRFlags(rflags);
+    const bool result=visit();
+    if (dv) bd=BlkDevLockTarget(dv->bd);
+    unlock_bd=bd && BlkDevLockOwner(bd);
+    unlock_dv=dv && DrvLockOwner(dv);
+    if (mode==Mode::MaskInterrupts)
+      asm volatile("cli" : : : "memory");
+    return result;
   }
   CDiskLock(const CDiskLock &)=delete;
   CDiskLock &operator=(const CDiskLock &)=delete;
 private:
+  void ReleaseOwners()
+  {
+    if (unlock_dv) DrvUnlockOwner(dv);
+    if (unlock_bd) BlkDevUnlockOwner(bd,false);
+  }
   CDiskLock(CBlkDev *device,CDrv *drive,Mode mode=Mode::MaskInterrupts) :
       bd(BlkDevLockTarget(device)),dv(drive),
       unlock_bd(bd && BlkDevLockOwner(bd)),
@@ -798,7 +815,7 @@ bool FAT32FileFind(const CDrv &dv, uint64_t dir, const char *name,
                    CRedSeaDirEntry &entry,uint64_t flags);
 bool FAT32FileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
                    uint8_t *buf, size_t bytes);
-bool FAT32FilesFind(CDrv &dv, uint64_t clus, const char *directory,
+bool FAT32FilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, const char *directory,
                     const char *mask, uint64_t flags, CDirEntry *parent,
                     CDirEntry *&res, uint64_t &dir_size);
 bool FAT32ReadBlocks(CFile &f, uint8_t *buf, uint64_t blk, uint64_t cnt);
@@ -839,6 +856,8 @@ inline bool WritableFS(const CDrv &dv)
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0);
 size_t Name2DirPrefix(const CDrv &dv, const char *path);
 bool Name2DirClus(const CDrv &dv, const char *path, size_t count, uint64_t &dir);
+bool Name2DirClus(const CDrv &dv,const char *path,size_t count,
+                   uint64_t &dir,uint64_t &parent);
 bool Name2ParentDirClus(const CDrv &dv, const char *path, size_t count,
                         uint64_t &parent);
 extern "C" uint64_t Name2DirClusCpp(CDrv *dv,const char *dirname);
@@ -962,7 +981,9 @@ extern "C" void PutDirLinkCpp(const char *name, const char *full_name);
 extern "C" void PutFileLinkCpp(const char *filename, const char *full_name,
                                int64_t line, uint8_t plain_text);
 extern "C" char *DirCurCpp(const CTask *task, void *mem_task);
-bool RedSeaFilesFind(CDrv &dv, uint64_t clus, uint64_t parent_clus,
+bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
+                       CDirEntry *parent,CDirEntry *&res,uint64_t &dir_size);
+bool RedSeaFilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, uint64_t parent_clus,
                      const char *directory, const char *mask, uint64_t flags,
                      CDirEntry *parent, CDirEntry *&res);
 bool RedSeaMkDir(CDrv &dv, const char *path, int64_t entry_cnt = 0);

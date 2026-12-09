@@ -1188,7 +1188,7 @@ static CRedSeaDirEntry *RedSeaReadDir(CDrv &dv, uint64_t clus)
   return reinterpret_cast<CRedSeaDirEntry *>(data);
 }
 
-bool RedSeaFilesFind(CDrv &dv, uint64_t clus, uint64_t parent_clus,
+bool RedSeaFilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, uint64_t parent_clus,
                      const char *directory, const char *mask, uint64_t flags,
                      CDirEntry *parent, CDirEntry *&res)
 {
@@ -1234,8 +1234,10 @@ bool RedSeaFilesFind(CDrv &dv, uint64_t clus, uint64_t parent_clus,
       for (auto *p = parent; valid && p; p = p->parent)
         valid = uint64_t(p->clus) != de.clus;
       if (valid)
-        valid = RedSeaFilesFind(dv, de.clus, clus, name, mask, flags, entry,
-                                entry->sub);
+        valid = lock.WithoutOwnership([&] {
+          uint64_t size;
+          return FilesFindReadDir(dv,name,mask,flags,entry,entry->sub,size);
+        });
     }
   }
   Free(disk);

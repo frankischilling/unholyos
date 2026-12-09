@@ -282,19 +282,11 @@ static const CDirEntry *RedSeaISOStage2(const CDirEntry *de,const char *name,
 
 static bool RedSeaISOFilesFind(CDrv &dv,const char *src_dir,CDirEntry *&tree)
 {
-  uint64_t clus,parent,size;
-  auto len=StrLen(src_dir+2);
-  if (!Name2DirClus(dv,src_dir+2,len,clus) ||
-      !Name2ParentDirClus(dv,src_dir+2,len,parent))
-    return false;
+  uint64_t size;
   // FilesFind returns NULL for both an empty directory and a failed scan.
   // Use its filesystem walkers here to distinguish those cases before
   // creating the destination image.
-  if (dv.fs_type==FSt_ISO9660)
-    return ISO1FilesFind(dv,clus,src_dir,"*",FUF_RECURSE,tree);
-  return dv.fs_type==FSt_FAT32?
-      FAT32FilesFind(dv,clus,src_dir,"*",FUF_RECURSE,nullptr,tree,size):
-      RedSeaFilesFind(dv,clus,parent,src_dir,"*",FUF_RECURSE,nullptr,tree);
+  return FilesFindReadDir(dv,src_dir,"*",FUF_RECURSE,nullptr,tree,size);
 }
 
 static size_t RedSeaISO(CDrv &src,const char *src_dir,const char *out_name,
