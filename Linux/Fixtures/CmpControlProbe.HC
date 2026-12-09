@@ -112,6 +112,22 @@ I64 CmpControlCommaLocal()
   return sum;
 }
 
+I64 CmpControlForStep()
+{
+  I64 i,sum=0;
+  for (i=0;i<4;{i++;if (i&1) sum+=i;},sum+=10)
+    sum=sum*2+1;
+  for (i=0;i<3;if (++i&1) sum+=i;else sum+=4;)
+    sum+=10;
+  for (i=0;i<2;{sum+=100;i++;})
+    break;
+  for (i=0;i<1;goto done)
+    sum++;
+  return -1;
+done:
+  return sum;
+}
+
 U0 CmpControlProbe()
 {
   I64 checks=0,result;
@@ -168,6 +184,8 @@ U0 CmpControlProbe()
   checks|=CmpControlLexAPI|CmpControlHashAPI|CmpControlStmtAPI;
   if (CmpControlCommaLocal==15)
     checks|=131072;
+  if (CmpControlForStep==218)
+    checks|=262144;
   "Compiler control %X DONE\n",checks;
 }
 CmpControlProbe;
