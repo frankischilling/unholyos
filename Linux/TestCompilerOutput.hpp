@@ -795,6 +795,9 @@ constexpr CTextProbe uasm_operand_probe{
     "OPERAND 1D 2 [FSTSW]\n"
     "OPERAND 1E 4 [ENTER|I16 0010]\n"
     "OPERAND 1F 4 [ENTER|I16 0010]\n"
+    "OPERAND 20 2 [INS|U8 AL,U16 CXDX]\n"
+    "OPERAND 21 2 [INS|U8 [RAX],U16 AXDX]\n"
+    "OPERAND 22 2 [INS|U8 AL,U16 DIDX]\n"
     "UAsm operands done\n", {}, true};
 
 constexpr CTextProbe uasm_funrep_probe{
