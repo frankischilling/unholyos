@@ -25,6 +25,7 @@ static_assert(sizeof(CD3) == 24 && offsetof(CD3, x) == 0 &&
 
 extern "C" {
 extern uint8_t SYS_STAFF_MODE_FLAG, SYS_HEAP_DBG_FLAG;
+extern const uint8_t SYS_KERNEL_END[];
 extern uint64_t mp_cnt_initial, mp_cnt_lock;
 extern uint8_t COREAP_16BIT_INIT[], COREAP_16BIT_INIT_END[];
 extern uint8_t SYS_RAM_REBOOT[], SYS_RAM_REBOOT_END[];
@@ -404,6 +405,8 @@ static_assert(sizeof(CKernelExport)==16 && offsetof(CKernelExport,value)==8);
 // The linker keeps these descriptions for MakeBIN and the native source map.
 [[gnu::used,gnu::section(".kernel_exports")]]
 static const CKernelExport exports[] asm("kernel_exports") {
+      {"SYS_KERNEL", reinterpret_cast<uintptr_t>(SYS_KERNEL)},
+      {"SYS_KERNEL_END", reinterpret_cast<uintptr_t>(SYS_KERNEL_END)},
       {"SYS_COMPILE_TIME", reinterpret_cast<uintptr_t>(SYS_COMPILE_TIME)},
       {"SYS_CPU_STRUCTS", reinterpret_cast<uintptr_t>(&cpu_structs)},
       {"SYS_MP_CNT", reinterpret_cast<uintptr_t>(&mp_cnt)},

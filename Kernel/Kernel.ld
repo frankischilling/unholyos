@@ -18,6 +18,7 @@ SECTIONS
   .data : { *(.data .data.*) } :data
   /* MakeBIN writes the boot image's patch table at this address. */
   .kernel_exports ALIGN(16) : {
+    SYS_KERNEL_END = .;
     KEEP(*(.kernel_exports))
   } :data
   __core0_32bit_offset = CORE0_32BIT_INIT - SYS_KERNEL;

@@ -338,6 +338,17 @@ symbols. `BootGlobalsProbe.HC` checks the types and addresses, reads
 exports from the boot patch table, and restores the control flag after
 testing a write.
 
+`Kernel/KStart16.HC` places `SYS_KERNEL` at the kernel payload base.
+`Kernel/KMain.HC` aligns `SYS_KERNEL_END` before any embedded debug
+distribution image. `Kernel/Kernel.ld` places the native end label at
+the aligned boundary where the boot patch table begins. The boot globals
+probe checks both exported addresses against the running image and its
+serialized patch table. The host packer keeps the boundary export relative
+so HolyC AOT modules can reference it. `Demo/AcctExample/TOS/TOSCfg.HC`
+uses the end label to choose space for the debug distribution image.
+`Compiler/AsmInit.cpp` also supplies `Kernel/KernelA.HH`'s
+`STD_DISTRO_DVD_CFG` for `Demo/AcctExample/TOS/TOSDistro.HC`.
+
 `Kernel/KLoad.cpp::LoadKernel` registers the boot module and reads its
 TOSB export records, following `Kernel/KLoad.HC::LoadKernel`. The kernel
 linker keeps the export descriptions in an ELF section. `Linux/MakeBIN.cpp`
