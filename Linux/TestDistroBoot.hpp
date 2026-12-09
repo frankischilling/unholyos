@@ -341,6 +341,7 @@ static void VerifyAtapiRetry(CCharacterGraphicsTest &test, const Bytes &disc,
 }
 
 #include "TestHomeDefaultTools.hpp"
+#include "TestPostInstall.hpp"
 
 static void VerifyRing3Demo(CCharacterGraphicsTest &test)
 {
@@ -451,6 +452,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--distro-boot-reference" || mode.starts_with("--ring3-demo") ||
       mode == "--stack-grow-demo" || mode == "--stack-grow-demo-reference" ||
       mode == "--home-default-tools" || mode == "--home-default-tools-reference" ||
+      mode == "--post-install" || mode == "--post-install-reference" ||
       mode == "--original-startup" || mode == "--original-startup-reference" ||
       mode == "--original-startup-hd";
 }
@@ -499,6 +501,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--home-default-tools")
       VerifyHostModuleMedia(media,"Linux/Fixtures/HomeDefaultToolsProbe.HC",
                             "HomeDefaultToolsProbe.HC");
+    if (mode == "--post-install")
+      VerifyHostModuleMedia(media,"Linux/Fixtures/PostInstallProbe.HC","PostInstallProbe.HC");
     if (mode == "--pan-text")
       VerifyHostModuleMedia(media,"Demo/Graphics/PanText.HC","PanText.HC",
                             "Demo/Graphics");
@@ -889,6 +893,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--home-default-tools")) {
       VerifyHomeDefaultTools(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--post-install")) {
+      VerifyPostInstall(test);
       vm.Quit();
       return 0;
     }

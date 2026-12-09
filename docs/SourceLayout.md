@@ -131,6 +131,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.cpp`, `BootHDIns.asm`, `BootHDInsCmd.cpp`, `BootHDInsCmd.asm` | Builds the original HolyC projects and installs a partition boot record |
 | `Adam/Opt/Boot/BootDVDIns.HC` | `Adam/Opt/Boot/BootDVDIns.cpp`, `BootDVDIns.asm` | Shares the installer build sequence and stages the DVD kernel |
 | `Adam/Opt/Boot/MakeBoot.HC` | `Adam/Opt/Boot/MakeBoot.cpp`, `MakeBoot.mk` | Loads HolyC boot path definitions and groups the native installer sources |
+| `Adam/Opt/Utils/TOS.HC` | `Adam/Opt/Utils/TOS.cpp`, `TOS.asm` | Post-install registration, supplemental media, account setup, and deferred boot |
 | `Adam/Opt/Boot/BootMHDIns.HC` | `Adam/Opt/Boot/BootMHDIns.cpp`, `BootMHDIns.asm` | Guest installation, backup, restoration, and clearing of the master boot record |
 | `Adam/Opt/Boot/DskISORedSea.HC` | `Adam/Opt/Boot/DskISORedSea.cpp`, `DskISORedSea.asm` | RedSea ISO construction and the guest's stage-one image |
 | `Adam/Opt/Boot/DskISO9660.HC` | `Adam/Opt/Boot/DskISO9660.cpp`, `DskISO9660.asm` | Ordinary ISO construction and the HolyC stack adapter |
@@ -6289,6 +6290,12 @@ the HolyC path definitions from the reference `BootDVDIns` and `BootMHDIns`
 includes. The original distribution script uses those definitions when
 staging the DVD kernel and removing the installed-disk kernel from its
 output tree.
+
+`Adam/Opt/Utils/TOS.cpp` keeps `TOSStaffIns` and `TOSStdIns` in the
+compiler module. The HolyC declarations preserve the `Misc/TOS` help
+index and the visibility of each command. `TOSStdIns` copies Terry A.
+Davis's unchanged account example from `Demo/AcctExample`, including
+the Home startup files and the `TOS/` sources. [Post-installation checks](Boot.md#post-installation-commands)
 
 After `SysGrInit`, `Kernel/KMain.cpp` sets Adam's name, title and right
 edge and updates its window geometry, following `Kernel/KMain.HC::KMain`.

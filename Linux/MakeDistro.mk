@@ -69,6 +69,9 @@ REFERENCE_DOCS += Demo/AcctExample/PersonalMenu.DD Demo/AcctExample/PersonalNote
 	Demo/Lectures/64BitAsmQuiz.DD Demo/ToHtmlToTXTDemo/DemoInPage.DD
 DISTRO_MEDIA += $(REFERENCE_DOCS)
 DISTRO_ARGS += $(foreach doc,$(REFERENCE_DOCS),--compress-at $(doc).Z $(doc))
+ACCOUNT_EXAMPLE := $(wildcard Demo/AcctExample/*.HC Demo/AcctExample/TOS/*.HC)
+DISTRO_MEDIA += $(ACCOUNT_EXAMPLE)
+DISTRO_ARGS += $(foreach source,$(ACCOUNT_EXAMPLE),--compress-at $(source).Z $(source))
 HEAP_LOG_HC := Adam/Opt/Utils/HeapLog.HC
 MEM_REP_HC := Adam/Opt/Utils/MemRep.HC
 DISTRO_MEDIA += $(HEAP_LOG_HC) $(MEM_REP_HC) Doc/HeapDbg.DD
@@ -97,6 +100,7 @@ include Linux/MakeOriginalStartup.mk
 
 HOME_DEFAULT_TOOLS_ISO := $(BUILD)/home-default-tools.iso
 HOME_DEFAULT_TOOLS_PROBE := Linux/Fixtures/HomeDefaultToolsProbe.HC
+POST_INSTALL_PROBE := Linux/Fixtures/PostInstallProbe.HC
 MP_RADIX_TEST_ISO := $(BUILD)/mp-radix-test.iso
 QSORT4_PROBE := Linux/Fixtures/QSort4Probe.HC
 $(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): $(AC_STANDBY)
@@ -105,8 +109,8 @@ $(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): private DIST
 $(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): $(KERNEL) $(NATIVE_MAP_FILES)
 $(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): private BOOT_KERNEL := $(KERNEL)
 $(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
-$(HOME_DEFAULT_TOOLS_ISO): $(HOME_DEFAULT_TOOLS_PROBE)
-$(HOME_DEFAULT_TOOLS_ISO): private BOOT_FIXTURE_ARGS := --file $(HOME_DEFAULT_TOOLS_PROBE)
+$(HOME_DEFAULT_TOOLS_ISO): $(HOME_DEFAULT_TOOLS_PROBE) $(POST_INSTALL_PROBE)
+$(HOME_DEFAULT_TOOLS_ISO): private BOOT_FIXTURE_ARGS := --file $(HOME_DEFAULT_TOOLS_PROBE) --file $(POST_INSTALL_PROBE)
 $(MP_RADIX_TEST_ISO): $(QSORT4_PROBE)
 $(MP_RADIX_TEST_ISO): private BOOT_FIXTURE_ARGS := --file $(QSORT4_PROBE)
 
@@ -128,6 +132,11 @@ $(ISO) $(TEST_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(MP_RADIX_TEST_ISO): $(LOADER) $(I
 test-home-default-tools: $(HOME_DEFAULT_TOOLS_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --home-default-tools "$(QEMU)" $(HOME_DEFAULT_TOOLS_ISO) $(BUILD)/home-default-tools
 test: test-home-default-tools
+
+.PHONY: test-post-install
+test-post-install: $(HOME_DEFAULT_TOOLS_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --post-install "$(QEMU)" $< $(BUILD)/post-install
+test: test-post-install
 
 TEXT_DESKTOP_ISO := $(BUILD)/text-desktop.iso
 TEXT_DESKTOP_KERNEL := $(BUILD)/Kernel/KernelText.BIN.C
