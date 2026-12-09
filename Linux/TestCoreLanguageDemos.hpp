@@ -2,7 +2,7 @@
 
 static void VerifyCoreLanguageDemos(CCharacterGraphicsTest &test)
 {
-  test.vm.ResetDeadline(180s);
+  test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
   test.cmd("I64 dsz;U8 *dout;");
   auto run=[&](const char *name) {
@@ -102,6 +102,30 @@ static void VerifyCoreLanguageDemos(CCharacterGraphicsTest &test)
     ++sample;
   }
   Check(sample==25,("RandDemo did not print five sequences\n"+random).c_str());
+
+  run("Print");
+  const auto printed=done();
+  for (const char *line:{"123.45679M","123,456.8K","12.345000000000K",
+                         "xxxxxxxxxxxxxxxxxxxxxxxxx","yyyyyyyyyyyyyyyyyyyyyyyyy","zzzz"})
+    Check(printed.find(line)!=std::string::npos,("Print demo output differs\n"+printed).c_str());
+
+  run("MemDemo");
+  done();
+  const auto memory=test.save_diagnostic("mem-demo.dd");
+  for (const char *line:{"heap_hash[10/8]","heap_hash[3F8/8]","free_pag_hash[400/512]",
+                         "free_pag_hash[1FE00/512]","free_pag_hash2[11] 0000000000020400",
+                         "free_pag_hash2[3F] 8000000000000400"})
+    Check(memory.find(line)!=std::string::npos,("MemDemo bucket output differs\n"+memory).c_str());
+
+  run("MsgLoop");
+  test.wait_text("<ESC> to Exit");
+  test.key("a");
+  test.wait_text("CMD:02 ARG1:00000061");
+  test.wait_text("CMD:03 ARG1:00000061");
+  test.key("esc");
+  const auto messages=done();
+  Check(messages.find("CMD:02 ARG1:0000001B")!=std::string::npos,
+        ("MsgLoop did not report Escape\n"+messages).c_str());
 
   test.enter_setup(R"("SCODES %X %X %X\n",&Fs->draw_it,&winmgr.updates,Fs;)");
   const auto screen_addresses=test.addresses("SCODES ");

@@ -2325,6 +2325,9 @@ that reseeding with 1 repeats the first sequence.
 Terry A. Davis's original Demo/ScrnCodes.HC draws all 256 character
 codes into the text layer. The same DVD test checks every cell and
 verifies that dismissing the demo restores the previous draw callback.
+The DVD also ships Demo/Print.HC, Demo/MemDemo.HC, and Demo/MsgLoop.HC.
+The test checks printed format examples, the heap diagram's three bucket
+ranges, and keyboard messages through the exit from the message loop.
 
 The DVD also includes Terry A. Davis's original `Demo/MultiCore/Primes.HC`
 (pinned blob `606fec4b5dca43768ef8c975fa66c9c453d4f357`).
