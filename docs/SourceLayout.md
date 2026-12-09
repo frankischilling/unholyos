@@ -711,6 +711,8 @@ forms selected for `0x90` and the position of `FWAIT`.
 
 `Ui` uses the register and interrupt definition lists, preserves repeated
 segment overrides, and formats x87, absolute memory and branch operands.
+For `INS`, it prints the ModR/M register before the fixed `DX` operand
+name, as in `Compiler/UAsm.HC::Ui`.
 Branch operands use the debugger's symbol format in debug mode and
 prefer a source link in normal mode. `U` walks an instruction count.
 `Un` tests the start of each instruction against the byte range and

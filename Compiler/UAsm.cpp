@@ -487,6 +487,16 @@ static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
         continue;
       CUiOut a{operands[i], sizeof(operands[i])};
       UiSize(a, size, (uasm.signed_arg_mask >> arg) & 1);
+      // The /R register precedes a fixed operand name such as the DX in INS.
+      if (reg != REG_NONE) {
+        if (arg == ARGT_SREG) {
+          if (reg < 6)
+            if (const auto *name = DefineSubCpp(reg, "ST_SEG_REGS"))
+              a.Text(name);
+        } else if (arg < ARGT_IMM8 || arg > ARGT_UIMM64)
+          UiRegName(a, reg, size, p.rex != 0);
+      } else if (!mem && UiReg(arg))
+        UiRegName(a, plus, size, p.rex != 0);
       if (auto n = UiImmSize(arg)) {
         auto bits = r.Read(n);
         if (arg >= ARGT_REL8 && arg <= ARGT_REL32) {
@@ -504,16 +514,10 @@ static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
               a.Text(name);
             }
         }
-      } else if (UiReg(arg))
-        UiRegName(a, mem ? reg : plus, size, p.rex != 0);
-      else if (arg >= ARGT_AL && arg <= ARGT_DX) {
+      } else if (arg >= ARGT_AL && arg <= ARGT_DX) {
         static constexpr const char *fixed[]{"AL",  "AX", "EAX",
                                              "RAX", "CL", "DX"};
         a.Text(fixed[arg - ARGT_AL]);
-      } else if (arg == ARGT_SREG) {
-        if (reg < 6)
-          if (const auto *name = DefineSubCpp(reg, "ST_SEG_REGS"))
-            a.Text(name);
       } else if (arg >= ARGT_SS && arg <= ARGT_ST0) {
         static constexpr const char *fixed[]{"SS", "DS", "ES", "FS",
                                              "GS", "CS", "ST0"};
