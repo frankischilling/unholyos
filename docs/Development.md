@@ -67,6 +67,10 @@ configuration. Cover normal operation, failures, boundary cases, observable
 quirks, UI text, file and disk formats, and the HolyC ABI. Compile and execute
 the original unmodified programs, including applications and games.
 
+The UnholyOS HolyC compiler must be able to compile TempleOS itself inside
+the guest. Verify that it compiles the unmodified compiler and kernel
+projects from the pinned TempleOS revision.
+
 This phase finishes when the complete pinned reference scope has comparison
 evidence and every known compatibility discrepancy is resolved. Record the exact
 revision, inputs, commands, VM settings, and observed results. Source review
