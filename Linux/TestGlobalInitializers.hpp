@@ -46,6 +46,14 @@ static void VerifyGlobalInitializers(CCharacterGraphicsTest &test)
   command(R"(if(gvzero) "GV zero %d %d\n",gvzero->dim.next->cnt,gvzero->size;)",
           "GV zero 0 0");
 
+  test.enter_setup(R"(U8 *gvs="I64 gvl=\n42;\nI64 gvline=73;\n";)");
+  test.enter_setup(R"(FileWrite("LINK.HC",gvs,StrLen(gvs));)");
+  test.enter_setup(R"(ExeFile("LINK.HC");)");
+  test.enter_setup(R"(CHashSrcSym *gvlk=HashFind("gvl",Fs->hash_table,HTT_GLBL_VAR);)");
+  command(R"("GV split link %s\n",gvlk->src_link;)","GV split link FL:B:/LINK.HC,1");
+  test.enter_setup(R"(gvlk=HashFind("gvline",Fs->hash_table,HTT_GLBL_VAR);)");
+  command(R"("GV inline link %s\n",gvlk->src_link;)","GV inline link FL:B:/LINK.HC,3");
+
   write("SELF.HC","public I64i gvaot=(&gvaot)(I64i);");
   command(R"("GV cmp %d\n",Cmp("SELF.HC",,"SELF.BIN");)","GV cmp 0");
   test.enter_setup(R"(Load("SELF.BIN");)");
