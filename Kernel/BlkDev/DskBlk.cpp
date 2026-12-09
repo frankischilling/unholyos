@@ -1,21 +1,22 @@
 #include "../KernelB.hpp"
 
+constexpr int64_t ZERO_BUF_SIZE=2048;
+
 bool BlkWriteZero(CDrv &dv, uint64_t blk, uint64_t cnt)
 {
-  constexpr uint64_t zero_buf_size = 2048;
   if (!dv.bd || dv.drv_offset < 0 || dv.size <= 0 ||
       blk < uint64_t(dv.drv_offset) || cnt > uint64_t(dv.size) ||
       blk - dv.drv_offset > uint64_t(dv.size) - cnt)
     return false;
   if (!cnt)
     return true;
-  auto *z = CAlloc((cnt < zero_buf_size ? cnt : zero_buf_size) * BLK_SIZE,
+  auto *z = CAlloc((cnt < ZERO_BUF_SIZE ? cnt : ZERO_BUF_SIZE) * BLK_SIZE,
                    CurrentTask()->data_heap);
   if (!z)
     return false;
   bool res = true;
   while (cnt) {
-    uint64_t n = cnt < zero_buf_size ? cnt : zero_buf_size;
+    uint64_t n = cnt < ZERO_BUF_SIZE ? cnt : ZERO_BUF_SIZE;
     if (!BlkDevWriteBytes(*dv.bd, z, blk * BLK_SIZE, n * BLK_SIZE)) {
       res = false;
       break;
@@ -186,6 +187,50 @@ extern "C" uint64_t BlkWriteCpp(CDrv *dv, const uint8_t *buf, int64_t blk,
   MemCpy(&bd->last_time,&time,sizeof(time));
   if (res && (bd->flags&BDF_READ_CACHE)) DskCacheAddCpp(dv,buf,blk,count);
   return res;
+}
+
+extern "C" void BlkWriteZeroCpp(CDrv *dv, int64_t blk, int64_t cnt)
+{
+  if (cnt>0) {
+    DrvChkCpp(dv,true);
+    if (!BlkDevChkCpp(dv->bd,false))
+      RaiseHolyC(0x7665446B6C42); // BlkDev
+  }
+  auto *z=CAlloc(ZERO_BUF_SIZE*BLK_SIZE,CurrentTask()->data_heap);
+  if (!z)
+    RaiseHolyC(0x6D654D74754F); // OutMem
+  auto &progress=sys_progresses[0];
+  bool show_progress=cnt>ZERO_BUF_SIZE && dv->bd->type!=BDT_RAM;
+  if (show_progress) {
+    progress.val=0;
+    progress.max=cnt;
+    StrCpyCpp(progress.desc,"Zeroing");
+  }
+  uint64_t exception=0;
+  while (cnt>0) {
+    int64_t n=cnt<ZERO_BUF_SIZE ? cnt : ZERO_BUF_SIZE;
+    if (!BlkRange(dv,blk,n)) {
+      exception=0x767244; // Drv
+      break;
+    }
+    if ((dv->bd->flags&BDF_READ_ONLY) && !(dv->bd->flags&BDF_READ_ONLY_OVERRIDE)) {
+      exception=0x7665446B6C42; // BlkDev
+      break;
+    }
+    BlkWriteCpp(dv,z,blk,n);
+    blk+=n;
+    cnt-=n;
+    if (show_progress)
+      progress.val+=n;
+    _YIELD();
+  }
+  Free(z);
+  if (show_progress) {
+    *progress.desc=0;
+    progress.val=progress.max=0;
+  }
+  if (exception)
+    RaiseHolyC(exception);
 }
 
 bool DrvReadBytes(const CDrv &drive,uint8_t *buf,uint64_t pos,size_t bytes)

@@ -78,6 +78,44 @@ Bool DiskCacheContention(CDrv *dv)
       !(dv->bd->flags & (BDF_INITIALIZED|BDF_INIT_IN_PROGRESS));
 }
 
+Bool DiskZeroChunks()
+{
+  I64 blk=32,cnt=2049,bytes=(cnt+2)*BLK_SIZE,flags;
+  CBlkDev *bd;
+  CDrv *dv;
+  U8 *buf,*out;
+  Bool okay=FALSE,denied=FALSE;
+  if (Let2Drv('A',FALSE))
+    return FALSE;
+  bd=BlkDevNextFreeSlot('A',BDT_RAM);
+  buf=MAlloc(bytes);
+  out=MAlloc(bytes);
+  bd->max_blk=4095;
+  BlkDevAdd(bd,,FALSE,TRUE);
+  dv=Let2Drv(bd->first_drv_let,FALSE);
+  if (dv && dv->bd==bd && buf && out) {
+    MemSet(buf,0x63,bytes);
+    if (BlkWrite(dv,buf,blk,cnt+2)) {
+      BlkWriteZero(dv,blk+1,cnt);
+      MemSet(buf+BLK_SIZE,0,cnt*BLK_SIZE);
+      flags=bd->flags;
+      bd->flags|=BDF_READ_ONLY;
+      try {
+        BlkWriteZero(dv,blk,1);
+      } catch {
+        denied=Fs->except_ch=='BlkDev';
+        Fs->catch_except=TRUE;
+      }
+      bd->flags=flags;
+      okay=denied && BlkRead(dv,out,blk,cnt+2) && !MemCmp(buf,out,bytes);
+    }
+  }
+  BlkDevDel(bd);
+  Free(out);
+  Free(buf);
+  return okay;
+}
+
 U0 DiskCacheProbe()
 {
   CDrv *dv=Let2Drv('B',FALSE),*dvd=Let2Drv(':');
@@ -244,6 +282,15 @@ U0 DiskCacheProbe()
         (bd->flags & BDF_INITIALIZED) && !dv->owning_task &&
         !bd->owning_task)
       res|=131072;
+    BlkWriteZero(dv,c,0);
+    BlkWriteZero(dv,c,-1);
+    if (BlkRead(dv,out,c,1) && !MemCmp(buf,out,BLK_SIZE)) {
+      BlkWriteZero(dv,c,1);
+      MemSet(buf,0,BLK_SIZE);
+      if (BlkRead(dv,out,c,2) && !MemCmp(buf,out,BLK_SIZE) &&
+          out[BLK_SIZE]==0x72)
+        res|=262144;
+    }
     (*free_clus)(dv,c,2);
   }
   acquired=BlkDevLock(bd);
@@ -281,6 +328,8 @@ U0 DiskCacheProbe()
   bd->flags=flags;
   if (DiskCacheContention(dv))
     res|=16384;
+  if (DiskZeroChunks)
+    res|=524288;
   bd->flags=flags;
   (*cache_init)(old_cache_size);
   Free(buf);

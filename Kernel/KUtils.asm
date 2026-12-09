@@ -122,7 +122,7 @@ GLOBAL FAT32DirNewHC
 GLOBAL RedSeaDirNewHC
 GLOBAL DirNewHC
 GLOBAL DirContextNewHC,DirContextDelHC
-GLOBAL FileWriteHC,BlkDevNextFreeSlotHC,BlkDevAddHC,Let2DrvHC,BlkReadHC,BlkWriteHC
+GLOBAL FileWriteHC,BlkDevNextFreeSlotHC,BlkDevAddHC,Let2DrvHC,BlkReadHC,BlkWriteHC,BlkWriteZeroHC
 GLOBAL ATAReadBlksHC,ATAWriteBlksHC
 GLOBAL FSizeHC,FOpenHC,FCloseHC,FBlkReadHC,FBlkWriteHC
 GLOBAL FmtHC
@@ -493,7 +493,7 @@ EXTERN DocFindCpp,DocGoToLineCpp,DocAnchorFindCpp,DocCenterCpp,DocCollapseCpp
 EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp,EdFindNextCpp,EdSelAllCpp
 EXTERN EdFindPairedCpp,EdGoToFunCpp,EdSelFunCpp,EdReplaceCpp
 EXTERN GetI64Cpp,GetF64Cpp,GetDateCpp
-EXTERN FileWriteCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadCpp,BlkWriteCpp
+EXTERN FileWriteCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadCpp,BlkWriteCpp,BlkWriteZeroCpp
 EXTERN ATAReadBlksCpp,ATAWriteBlksCpp
 EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenCpp,FCloseCpp,FBlkReadCpp,FBlkWriteCpp
@@ -1157,6 +1157,7 @@ HOLYC_CPP BlkDevAddHC,BlkDevAddCpp,4
 HOLYC_CPP Let2DrvHC,Let2DrvCpp,2
 HOLYC_CPP BlkReadHC,BlkReadCpp,4
 HOLYC_CPP BlkWriteHC,BlkWriteCpp,4
+HOLYC_CPP BlkWriteZeroHC,BlkWriteZeroCpp,3
 HOLYC_CPP ATAReadBlksHC,ATAReadBlksCpp,4
 HOLYC_CPP ATAWriteBlksHC,ATAWriteBlksCpp,4
 HOLYC_CPP FmtHC,FmtCpp,4

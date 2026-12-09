@@ -983,9 +983,10 @@ constexpr CTextProbe disk_check_probe{
     "disk-check", "/DskChkProbe.HC", "", "Disk checks ", "Disk checks ",
     "Disk checks 1F 1F\n", {}, true};
 
+constexpr std::string_view disk_cache_exceptions[]{"BlkDev"};
 constexpr CTextProbe disk_cache_probes[]{
     {"disk-cache", "/DiskCacheProbe.HC", "", "Disk cache ",
-     "Disk cache ", "Disk cache 3FFFF\n", {}, true}};
+     "Disk cache ", "Disk cache FFFFF\n", disk_cache_exceptions, true}};
 constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv", "Drv"};
 constexpr CTextProbe storage_lifecycle_probes[]{
     {"storage-lifecycle", "/StorageLifecycleProbe.HC", "", "Storage lifecycle ",
