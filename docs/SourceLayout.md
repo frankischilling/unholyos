@@ -1075,8 +1075,9 @@ With an explicit CPU, `Spawn` posts a spawn request and waits for the
 new task. A negative CPU selector creates the task directly on the calling
 CPU. Each runnable queue is local to its CPU. A shared lock protects
 insertion and removal in the child list when the parent and child run on
-different CPUs. The native scheduler sets `CTask.gs` to the CPU that runs
-the child. `Kernel/KTask.HC::Spawn` initializes it from the parent.
+different CPUs. The child inherits `CTask.gs` from its parent, as in
+`Kernel/KTask.HC::Spawn`. The hardware GS base identifies the CPU running
+the child.
 The window manager starts on Adam's current CPU before Adam enters server
 mode, following `StartOS.HC`.
 A startup program executing on Adam can also create a local worker
