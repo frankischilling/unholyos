@@ -293,6 +293,7 @@ static void PrintBootUsage(const char *program)
             << " --doldoc-conversion[-reference] qemu image.iso capture-dir\n"
             << " --doldoc-demos[-reference] qemu image.iso capture-dir\n"
             << " --core-language-demos[-reference] qemu image.iso capture-dir\n"
+            << " --keyboard-lookup[-reference] qemu image.iso capture-dir\n"
             << " --statement-diagnostics[-reference] qemu image.iso capture-dir\n"
             << " --global-initializers[-reference] qemu image.iso capture-dir\n"
             << " --static-initializers[-reference] qemu image.iso capture-dir\n"

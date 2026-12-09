@@ -5604,6 +5604,16 @@ error entries and preserves the remaining DolDoc entries and links.
 
 ## Keyboard output hooks and key maps
 
+`Kernel/SerialDev/Keyboard.cpp::Char2ScanCodeCpp` builds reverse lookup
+tables from the original decode tables at compile time. It retains the
+normal, Shift, and Ctrl search order, the first index for duplicate
+entries, and the caller's flags when the character cannot be mapped.
+`make test-keyboard-lookup` compares all byte values and the adjacent
+out-of-range inputs under all 16 combinations of Shift, Ctrl, Alt, and
+Caps Lock. It also runs Terry A. Davis's original `Demo/KeyBitMap.HC`
+from the DVD and checks both the merged and distinct scan-code
+bitmaps on press and release.
+
 `Kernel/KeyDev.cpp` follows `Kernel/KeyDev.HC` for the priority-ordered
 output chain and the `KeyDescSet` and `CtrlAltCBSet` tables. A hook can
 replace itself at the same priority. The output path looks up the next

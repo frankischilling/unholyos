@@ -158,29 +158,41 @@ extern "C" void KbdTypeMaticCpp(uint8_t delay)
   SetRFlags(flags);
 }
 
+struct CKeyboardEncode
+{
+  uint8_t code[3][256];
+  uint16_t automatic[256];
+};
+
+static constexpr auto keyboard_encode=[]() consteval {
+  constexpr const uint8_t *decode[]{
+    NORMAL_KEY_SCAN_DECODE_TABLE, SHIFT_KEY_SCAN_DECODE_TABLE, CTRL_KEY_SCAN_DECODE_TABLE
+  };
+  constexpr uint16_t modifiers[]{0, SCF_SHIFT, SCF_CTRL};
+  CKeyboardEncode encode{};
+  // The reference searches normal, Shift, then Ctrl and takes the first index.
+  for (int table=2;table>=0;table--)
+    for (int sc=0x4F;sc>=0;sc--) {
+      const auto ch=decode[table][sc];
+      encode.code[table][ch]=sc;
+      encode.automatic[ch]=sc|modifiers[table];
+    }
+  return encode;
+}();
+
 extern "C" int64_t Char2ScanCodeCpp(int64_t ch, int64_t sc_flags)
 {
-  if (sc_flags) {
-    const auto *table = NORMAL_KEY_SCAN_DECODE_TABLE;
-    if ((sc_flags & SCF_CTRL) || ch < 26)
-      table = CTRL_KEY_SCAN_DECODE_TABLE;
-    else if (bool(sc_flags & SCF_CAPS) !=
-             (bool(sc_flags & SCF_SHIFT) || ('A' <= ch && ch <= 'Z')))
-      table = SHIFT_KEY_SCAN_DECODE_TABLE;
-    for (int64_t i = 0; i < 0x50; ++i)
-      if (table[i] == ch)
-        return i | sc_flags;
+  if (uint64_t(ch)>UINT8_MAX)
     return sc_flags;
-  }
-  const uint8_t *tables[]{NORMAL_KEY_SCAN_DECODE_TABLE,
-                          SHIFT_KEY_SCAN_DECODE_TABLE,
-                          CTRL_KEY_SCAN_DECODE_TABLE};
-  constexpr uint32_t flags[]{0, SCF_SHIFT, SCF_CTRL};
-  for (unsigned t = 0; t < 3; ++t)
-    for (int64_t i = 0; i < 0x50; ++i)
-      if (tables[t][i] == ch)
-        return i | flags[t];
-  return 0;
+  if (!sc_flags)
+    return keyboard_encode.automatic[ch];
+  unsigned table=0;
+  if ((sc_flags&SCF_CTRL) || ch<26)
+    table=2;
+  else if (bool(sc_flags&SCF_CAPS) !=
+           (bool(sc_flags&SCF_SHIFT) || ('A'<=ch && ch<='Z')))
+    table=1;
+  return keyboard_encode.code[table][ch]|sc_flags;
 }
 
 extern "C" uint8_t ScanCode2CharCpp(int64_t sc)
