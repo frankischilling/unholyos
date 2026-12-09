@@ -996,6 +996,8 @@ constexpr CTextProbe storage_lifecycle_probes[]{
      "Storage lifecycle ", "Storage lifecycle 1FFF\n", {}, true},
     {"directory-lock", "/DirectoryLockProbe.HC", "", "Directory lock ",
      "Directory lock ", "Directory lock 3F\n", {}, true},
+    {"whole-file-read", "/WholeFileReadProbe.HC", "", "Whole file read ",
+     "Whole file read ", "Whole file read 7\n", {}, true},
     {"storage-lifecycle-native", "/StorageLifecycleNativeProbe.HC", "", "Storage lifecycle native ",
      "Storage lifecycle native ", "Storage lifecycle native 1F\n", storage_lifecycle_exceptions, true}};
 

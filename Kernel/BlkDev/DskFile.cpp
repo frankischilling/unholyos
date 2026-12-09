@@ -1,6 +1,9 @@
 #include "../Compress.hpp"
 #include "../KernelB.hpp"
 
+extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
+                            const uintptr_t *frame);
+
 bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,bool directory,
                 CRedSeaDirEntry &entry)
 {
@@ -118,6 +121,17 @@ static uint8_t *FileReadFound(const CDrv &dv, const CRedSeaDirEntry &entry,
   return data;
 }
 
+static uint8_t *FileReadDisk(const CDrv &dv,const char *path,
+                            CRedSeaDirEntry &entry,CHeapCtrl *hc,
+                            bool scan_parents,bool block_storage)
+{
+  CDiskLock lock(const_cast<CDrv &>(dv),CDiskLock::Mode::Ownership);
+  size_t prefix;
+  if (!FsFileLookup(dv,path,true,scan_parents,entry,prefix))
+    return nullptr;
+  return FileReadFound(dv,entry,hc,block_storage);
+}
+
 static uint8_t *FileExpand(uint8_t *data, size_t &size, uint64_t attr,
                            CHeapCtrl *hc)
 {
@@ -134,10 +148,7 @@ uint8_t *FileRead(const CDrv &dv, const char *path, size_t &size, CHeapCtrl *hc)
 {
   size = 0;
   CRedSeaDirEntry entry;
-  size_t prefix;
-  if (!FsFileLookup(dv, path, true, false, entry, prefix))
-    return nullptr;
-  auto *data = FileReadFound(dv, entry, hc, false);
+  auto *data = FileReadDisk(dv,path,entry,hc,false,false);
   if (!data)
     return nullptr;
   size = entry.size;
@@ -222,9 +233,7 @@ extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
     } else if (*path && path[1] == ':') {
       const auto *dv = PathDrive(task, path[0]);
       CRedSeaDirEntry entry;
-      size_t prefix;
-      if (dv && FsFileLookup(*dv, path + 2, true, true, entry, prefix) &&
-          (data = FileReadFound(*dv, entry, hc, true))) {
+      if (dv && (data = FileReadDisk(*dv,path+2,entry,hc,true,true))) {
         size = entry.size;
         attr = FileAttrCpp(entry.name, entry.attr);
         if (alt && (attr & RS_ATTR_RESIDENT)) {
@@ -235,6 +244,9 @@ extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
             exact = leaf[i] == entry.name[i];
           CacheResidentFile(exact ? path : alt, data, size, MSize(data));
         }
+      } else if (dv) {
+        uint64_t arg=reinterpret_cast<uintptr_t>(filename);
+        PrintErrCpp("File not found: \"%s\".\n",1,&arg,nullptr);
       }
     }
   }

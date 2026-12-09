@@ -4308,6 +4308,13 @@ lookup preserves locks already held by its caller. When a saved directory
 disappears, `DirContextDel` restores the deepest surviving parent, matching
 the original `Drv` and `Cd` sequence.
 
+`DskFile.cpp` holds the drive and backing-device locks across directory
+lookup and the byte read, as `RedSeaFileRead` and `FAT32FileRead` do in
+`Kernel/BlkDev/FileSysRedSea.HC` and `Kernel/BlkDev/FileSysFAT.HC`.
+The scope leaves the caller's interrupt state alone between I/O operations.
+It releases its ownership before decompression and before the public
+`FileRead` diagnostic from `Kernel/BlkDev/DskFile.HC`.
+
 ## Cluster and directory-entry services
 
 `Kernel/BlkDev/DskClus.cpp` translates `ClusNumNext`, `Clus2Blk`,

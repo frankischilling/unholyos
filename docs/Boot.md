@@ -4941,6 +4941,11 @@ build/Linux/TestBoot --storage-lifecycle-reference qemu-system-x86_64 \
 
 All three focused runs exited successfully with GCC 13.3.0, Clang
 20.1.2 and QEMU 8.2.2, `pc`, `qemu64`, 512 MiB and one vCPU.
+The test also runs `WholeFileReadProbe.HC` on each system. It checks the
+null result, zero size and attributes, and the missing-file message.
+A writer changes the RedSea directory entry and payload under one drive
+lock. A reader checks that the size and contents agree on every one of
+1,024 reads. All three systems report `Whole file read 7`.
 These checks do not establish safe teardown with arbitrary open streams;
 file-backed device lifetime is tested separately below.
 
