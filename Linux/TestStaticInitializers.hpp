@@ -23,11 +23,15 @@ static void VerifyStaticInitializers(CCharacterGraphicsTest &test)
   };
 
   test.enter_setup("U8 slflag=sys_var_init_flag,slval=sys_var_init_val;");
-  write("PAD.HC",{"I64 SLPad(I64 i){static U8 a[3]={13,21,34};",
-                  "return (&a)(U8 *)[i];}"});
+  write("PAD.HC",{"public interrupt static I64i SLPadBase=0;",
+                  "static I64 SLPad(I64 i){",
+                  "static U8 a[3]={13,21,34};",
+                  "return SLPadBase+(&a)(U8 *)[i];}"});
   test.enter_setup("sys_var_init_val=165;sys_var_init_flag=1;ExeFile(\"PAD.HC\");");
   test.enter_setup("sys_var_init_flag=slflag;sys_var_init_val=slval;");
   command(R"("SL JIT %d %d %d\n",SLPad(2),SLPad(3),SLPad(7);)","SL JIT 34 165 165");
+  test.enter_setup(R"(CHash *slpad=HashFind("SLPadBase",Fs->hash_table,HTT_GLBL_VAR);)");
+  command(R"("SL static %d\n",!!slpad && !(slpad->type&HTF_PUBLIC);)","SL static 1");
 
   write("STAT.HC",{"public I64i SLAddr(I64i i){",
                    "static U8 a[3]={13,21,34},z[],b=56;",
@@ -50,18 +54,20 @@ static void VerifyStaticInitializers(CCharacterGraphicsTest &test)
   command(R"("SL next %d %s\n",slnext-sltext,slnext;)","SL next 7 abc");
   test.save_diagnostic("static-initializers.dd",true);
 
-  write("GLOB.HC",{"U8 ga=1,gb=2;U16i gc=3;U32i gd=4;U64i ge=5;",
+  write("GLOB.HC",{"static U8 ga=1,gb=2;U16i gc=3;U32i gd=4;U64i ge=5;",
                    "U8 gz[],gf=6;",
                    R"(U8 *gs=\"abc\";U8 gg=7;)",
-                   "public I64i SLGlobals(){",
+                   "static I64i SLSum(){return ga+gb+gc+gd+ge+gf+gg;}",
+                   "static public I64i SLGlobals(){",
                    "if(&gb-&ga!=1 || &gz!=&gf)return 1;",
                    "if(((&gc)(I64i)&1)||((&gd)(I64i)&3))return 2;",
                    "if(((&ge)(I64i)&7)||((&gs)(I64i)&7))return 3;",
                    "if(gs!=(&gs)(U8 *)+8 || &gg!=gs+4)return 4;",
-                   "return ga+gb+gc+gd+ge+gf+gg;}"});
+                   "return SLSum;}"});
   command(R"("SL glob cmp %d\n",Cmp("GLOB.HC",,"GLOB.BIN");)","SL glob cmp 0");
   test.enter_setup(R"(Load("GLOB.BIN");)");
   command(R"("SL globals %d\n",CallExtStr("SLGlobals");)","SL globals 28");
+  command(R"("SL export %d\n",CallExtStr("SLSum");)","SL export 28");
   test.enter_setup("Free(slsrc);");
 
   test.save_diagnostic("aot-global-layout.dd",false,"DocPut","SLD ");

@@ -1315,7 +1315,10 @@ static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type)
   uint16_t flags = 0;
   while (true) {
     auto keyword = PrsKeyWord(cc);
-    if (keyword == KW_PUBLIC)
+    if (keyword == KW_STATIC) {
+      visibility = 0;
+      flags = 0;
+    } else if (keyword == KW_PUBLIC)
       visibility = HTF_PUBLIC;
     else if (keyword == KW_INTERRUPT)
       flags |= FF_INTERRUPT | FF_NOARGPOP;
