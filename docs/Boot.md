@@ -6521,6 +6521,26 @@ with `C:/Home` replayed the registration before the terminal started.
 The live record held all four selected values, and replay left the disk
 bytes unchanged.
 
+## Post-installation commands
+
+`TOSStdIns` and `TOSStaffIns` reopen registration, offer the three
+supplemental discs, and queue `TOSBootHDIns` through the user registry.
+`TOSStdIns` also copies the original account example into Home. The
+distribution carries Terry A. Davis's account files at their original
+paths under `Demo/AcctExample`. [Pinned post-installation source](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/Opt/Utils/TOS.HC)
+
+```sh
+make -j4 test-post-install
+build/Linux/TestBoot --post-install-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/post-install-reference
+```
+
+The test boots fresh QEMU 8.2.2 PC VMs with `qemu64`, one vCPU, and 512 MiB.
+It supplies a temporary Home and registry on a RedSea RAM drive. It
+checks cancellation, all three disc-change prompts, the copied Home
+and TOS sources, the deferred boot command, and restoration of the
+original window settings. It declines regeneration and reboot.
+
 ## Adam device reports
 
 `make test-pci-bios` exercises the HolyC PCI calls from source and

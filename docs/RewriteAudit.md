@@ -14,17 +14,17 @@ build and runtime evidence.
 | `0000Boot` | 1 | 0 | 1 |
 | `Kernel` | 78 | 73 | 5 |
 | `Compiler` | 37 | 34 | 3 |
-| `Adam` outside DolDoc | 108 | 99 | 9 |
+| `Adam` outside DolDoc | 108 | 100 | 8 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
 | `Apps` | 73 | 36 | 37 |
-| `Demo` | 224 | 130 | 94 |
+| `Demo` | 224 | 149 | 75 |
 | `Doc` | 97 | 97 | 0 |
 | `Misc` | 18 | 16 | 2 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **522** | **164** |
+| **Total** | **686** | **542** | **144** |
 
-The missing paths include 137 HolyC source or declaration files and 27 other files. Each is listed below.
+The missing paths include 117 HolyC source or declaration files and 27 other files. Each is listed below.
 
 ## DolDoc
 
@@ -249,7 +249,7 @@ Compiler/Compiler.PRJ
 </details>
 
 <details>
-<summary>Adam (9)</summary>
+<summary>Adam (8)</summary>
 
 ```text
 Adam/ABlkDev/ChkDsk.HC
@@ -260,7 +260,6 @@ Adam/Ctrls/MakeCtrls.HC
 Adam/God/MakeGod.HC
 Adam/Gr/GrMV.HC
 Adam/Opt/Utils/MakeUtils.HC
-Adam/Opt/Utils/TOS.HC
 ```
 
 </details>
@@ -311,28 +310,9 @@ Apps/X-Caliber/XCCtrls.HC
 </details>
 
 <details>
-<summary>Demo (94)</summary>
+<summary>Demo (75)</summary>
 
 ```text
-Demo/AcctExample/HomeKeyPlugIns.HC
-Demo/AcctExample/HomeLocalize.HC
-Demo/AcctExample/HomeSys.HC
-Demo/AcctExample/HomeWrappers.HC
-Demo/AcctExample/LightTable.HC
-Demo/AcctExample/MakeHome.HC
-Demo/AcctExample/Once.HC
-Demo/AcctExample/Registry.HC
-Demo/AcctExample/TOS/MakeTOS.HC
-Demo/AcctExample/TOS/TOSBlog.HC
-Demo/AcctExample/TOS/TOSCfg.HC
-Demo/AcctExample/TOS/TOSDistro.HC
-Demo/AcctExample/TOS/TOSExt.HC
-Demo/AcctExample/TOS/TOSHolySpirit.HC
-Demo/AcctExample/TOS/TOSIns.HC
-Demo/AcctExample/TOS/TOSMisc.HC
-Demo/AcctExample/TOS/TOSNIST.HC
-Demo/AcctExample/TOS/TOSTheme.HC
-Demo/AcctExample/TOS/TOSToHtml.HC
 Demo/DateTime.HC
 Demo/DbgDemo.HC
 Demo/Define.HC

@@ -213,6 +213,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
         : name(name), type(type), has_default(true), kind(kind), dft_str(symbol) {}
   };
   static_assert(sizeof(CHeaderArg) == 19);
+  enum : uint8_t { NO_HELP_INDEX, TOS_HELP_INDEX };
+  constexpr const char *help_indexes[]{nullptr,"Misc/TOS"};
   static constexpr struct
   {
     const char *name;
@@ -222,6 +224,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
     CHeaderArg args[12];
     const char *import_name = nullptr;
     uint8_t internal_op = 0;
+    uint8_t help_index = NO_HELP_INDEX;
+    bool published = true;
   } headers[]{
       {"Print", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
       {"PrintErr", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
@@ -850,42 +854,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"GrPaletteGet", U0, FF_RET1, {{"bgr48", BGR48Ptr}}},
       {"GrPaletteSet", U0, FF_RET1, {{"bgr48", BGR48Ptr}}},
 #include "RuntimeScreen.inc"
-      {"WinHorz", Bool, FF_RET1, {{"left", I64}, {"right", I64}, {"task", TaskPtr, true}}},
-      {"WinVert", Bool, FF_RET1, {{"top", I64}, {"bottom", I64}, {"task", TaskPtr, true}}},
-      {"WinRefocus", TaskPtr, FF_RET1, {{"task", TaskPtr, true}}},
-      {"WinToTop", I64, FF_RET1, {{"task", TaskPtr, true}, {"update_z_buf", Bool, true, 1}}},
-      {"WinFocus", TaskPtr, FF_RET1, {{"task", TaskPtr, true}}},
-      {"WinTileHorz", U0, FF_RET1, {}},
-      {"WinTileVert", U0, FF_RET1, {}},
-      {"WinMax", U0, FF_RET1, {{"task", TaskPtr, true}}},
-      {"HostChgDsk", Bool, FF_RET1, {{"iso_filename", U8Ptr}}},
-      {"WinGrid", U0, FF_RET1, {{"val", Bool}}},
-      {"WinBorder", Bool, FF_RET1, {{"val", Bool, true}, {"task", TaskPtr, true}}},
-      {"ProgressBarsRst", U0, FF_RET1, {{"path", U8Ptr, true}}},
-      {"WinScrollNull", U0, FF_RET1, {{"task", TaskPtr}, {"s", D3I64Ptr}}},
-      {"WinScrollRestore", U0, FF_RET1, {{"task", TaskPtr}, {"s", D3I64Ptr}}},
-      {"CtrlFindUnique", CtrlPtr, FF_RET1, {{"task", TaskPtr}, {"type", I64}}},
-      {"CtrlInside", Bool, FF_RET1, {{"c", CtrlPtr}, {"x", I64}, {"y", I64}}},
-      {"WinScrollsInit", U0, FF_RET1, {{"task", TaskPtr}}},
-      {"ViewAnglesNew", CtrlPtr, FF_RET1, {{"task", TaskPtr, true}}},
-      {"ViewAnglesDel", U0, FF_RET1, {{"task", TaskPtr, true}}},
-      {"CtrlBttnNew", CtrlPtr, FF_RET1,
-       {{"x", I64}, {"y", I64}, {"width", I64, true, uint64_t(-1)},
-        {"height", I64, true, uint64_t(-1)}, {"num_states", I64, true, 1},
-        {"state_texts", U8Ptr}, {"state_colors", I32Ptr},
-        {"_s", CtrlBttnStatePtr, true}}},
-      {"CtrlBttnDel", U0, FF_RET1, {{"c", CtrlPtr}}},
-      {"AutoComplete", Bool, FF_RET1, {{"val", Bool, true}}},
-      {"ACInit", U0, FF_RET1, {{"mask", U8Ptr, true}}},
-      {"ACDictGen", U0, FF_RET1, {}},
-      {"ACDWordsLoad", U0, FF_RET1, {}},
-      {"ACDWordPtAt", U8Ptr, FF_RET1, {{"st", U8Ptr}}},
-      {"ACDDefGet", U8Ptr, FF_RET1, {{"st", U8Ptr}, {"def_num", I64, true, 1}}},
-      {"ACDDefsGet", U8Ptr, FF_RET1, {{"st", U8Ptr}}},
-      {"ACDDefsPut", U0, FF_RET1, {{"doc", DocPtr, true}, {"st", U8Ptr},
-                                  {"num", I64, true, UINT64_MAX}}},
-      {"ACDPopUpDef", U0, FF_RET1, {{"st", U8Ptr}, {"num", I64, true, UINT64_MAX},
-                                    {"parent", TaskPtr, true}}},
+#include "RuntimeWindow.inc"
       {"MenuSubEntryFind", MenuEntryPtr, FF_RET1, {{"haystack_first", MenuEntryPtr}, {"needle_entry_name", U8Ptr}}},
       {"MenuEntryFind", MenuEntryPtr, FF_RET1, {{"haystack_menu", MenuPtr}, {"needle_full_name", U8Ptr}}},
       {"MenuNew", MenuPtr, FF_RET1, {{"st", U8Ptr}, {"flags", I64, true}, {"task", TaskPtr, true}}},
@@ -1898,11 +1867,14 @@ bool CmpRuntimeHeaders(CHashTable *table)
     auto *fun = PrsFunNew();
     if (!fun)
       return false;
-    fun->cls.sym.hash.type = HTT_FUN | HTF_PUBLIC;
+    fun->cls.sym.hash.type = HTT_FUN | (header.published ? HTF_PUBLIC : 0);
     fun->cls.sym.hash.str = StrNew(header.name, task->data_heap);
     if (header.import_name)
       fun->cls.sym.import_name = StrNew(header.import_name, task->data_heap);
-    if (!fun->cls.sym.hash.str || (header.import_name && !fun->cls.sym.import_name)) {
+    if (header.help_index)
+      fun->cls.sym.idx = StrNew(help_indexes[header.help_index], task->data_heap);
+    if (!fun->cls.sym.hash.str || (header.import_name && !fun->cls.sym.import_name) ||
+        (header.help_index && !fun->cls.sym.idx)) {
       HashDel(&fun->cls.sym.hash);
       return false;
     }

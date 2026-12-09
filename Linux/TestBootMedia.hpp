@@ -165,6 +165,7 @@ constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCpp"};
 constexpr std::string_view compiler_public_names[]{
     "_HI_CALL", "_HI_MEMCPY", "BootRAM", "BootDVDIns", "BootHDIns", "ISO9660ISO",
+    "TOSStaffIns", "TOSStdIns",
     "Cmp", "HashEntrySize2", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
@@ -461,7 +462,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Let2Drv", "FOpen", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
       "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp",
-      "MPHalt", "OnceExe"};
+      "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",
+      "HostChgDsk", "Once", "YorN", "Reboot"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
