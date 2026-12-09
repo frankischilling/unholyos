@@ -11,6 +11,23 @@ struct CISOVolumeDescriptor
 
 static_assert(sizeof(CISOVolumeDescriptor)==DVD_BLK_SIZE);
 
+static uint32_t ISO9660Root(const CISOVolumeDescriptor &desc,uint64_t sectors)
+{
+  constexpr size_t root_offset=156;
+  auto *record=reinterpret_cast<const uint8_t *>(&desc)+root_offset;
+  if (record[0]==sizeof(CISODirEntry) && (record[25]&2) &&
+      record[32]==1 && !record[33]) {
+    CPalindromeU32 loc;
+    MemCpy(&loc,record+2,sizeof(loc));
+    if (loc.little && loc.little<sectors &&
+        loc.little==__builtin_bswap32(loc.big))
+      return loc.little;
+    return 0;
+  }
+  // Older images use the TempleOS wrapper's descriptor layout.
+  return desc.header.root_dir_record.loc.little;
+}
+
 bool ISOInit(CDrv &dv)
 {
   constexpr unsigned spc=DVD_BLK_SIZE/BLK_SIZE;
@@ -42,7 +59,7 @@ bool ISOInit(CDrv &dv)
           return false;
         if (StrNCmpCpp(reinterpret_cast<const char *>(iso.publisher_id),
                        publisher,sizeof(publisher))) {
-          const uint64_t root=iso.root_dir_record.loc.little;
+          const uint64_t root=ISO9660Root(descriptor,total/spc);
           if (!root || root>=total/spc)
             return false;
           dv.root_clus=root;

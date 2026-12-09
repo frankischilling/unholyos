@@ -131,6 +131,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.cpp`, `BootHDIns.asm` | Guest partition boot record installation for an existing kernel image. The in-guest build is pending. |
 | `Adam/Opt/Boot/BootMHDIns.HC` | `Adam/Opt/Boot/BootMHDIns.cpp`, `BootMHDIns.asm` | Guest installation, backup, restoration, and clearing of the master boot record |
 | `Adam/Opt/Boot/DskISORedSea.HC` | `Adam/Opt/Boot/DskISORedSea.cpp`, `DskISORedSea.asm` | RedSea ISO construction and the guest's stage-one image |
+| `Adam/Opt/Boot/DskISO9660.HC` | `Adam/Opt/Boot/DskISO9660.cpp`, `DskISO9660.asm` | Ordinary ISO construction and the HolyC stack adapter |
 
 Use `Kernel`, including its capital K, in the filesystem, include paths, and build definitions. An existing Windows checkout can retain an older lowercase directory name even when Git tracks the correct case. Check actual directory names when preparing a Linux build.
 
@@ -153,7 +154,19 @@ The reference uses two-space blocks, opening function and class braces on the ne
 
 ## ISO records
 
-The ISO writer maps to `Adam/Opt/Boot/DskISORedSea.HC`. Its reference symbols include `FillU16Palindrome`, `FillU32Palindrome`, `CElTorito`, `RedSeaISO9660Stage1`, and `RedSeaISO9660`; the shared descriptor records come from `Kernel/KernelA.HH`. The host tool in `Linux/MakeISO.cpp` and the guest use the same descriptor and loader patch functions.
+The RedSea ISO writer maps to `Adam/Opt/Boot/DskISORedSea.HC`. Its reference symbols include `FillU16Palindrome`, `FillU32Palindrome`, `CElTorito`, `RedSeaISO9660Stage1`, and `RedSeaISO9660`. The shared descriptor records come from `Kernel/KernelA.HH`. The host tool in `Linux/MakeISO.cpp` and the guest use the same descriptor and loader patch functions.
+
+`Adam/Opt/Boot/DskISO9660.HC::ISO9660ISO` takes a file mask and preserves
+the selected names and the reference's order of file and directory
+extents. The pinned source uses undefined `CISO1*` record types and
+`Adam/Opt/Boot/MakeBoot.HC` leaves the writer unloaded. The native
+implementation uses ECMA-119 root offsets, record padding and timestamp
+fields and marks the wide-name descriptor as Joliet. The optical drive
+reader accepts that root offset alongside the older descriptor layout.
+The writer runs in the loaded compiler module to leave room for the
+relocated DVD loader in low memory.
+See [ECMA-119](https://ecma-international.org/wp-content/uploads/ECMA-119_5th_edition_december_2024.pdf)
+and [guest DVD authoring](ISO9660.md) for the format and runtime checks.
 
 The distribution also carries Terry A. Davis's unchanged `BootDVDIns.HC`,
 `BootDVD.HC`, and `DskISORedSea.HC` from the pinned reference at their

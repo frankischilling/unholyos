@@ -164,7 +164,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
 constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCpp"};
 constexpr std::string_view compiler_public_names[]{
-    "_HI_CALL", "_HI_MEMCPY", "BootRAM",
+    "_HI_CALL", "_HI_MEMCPY", "BootRAM", "ISO9660ISO",
     "Cmp", "HashEntrySize2", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
@@ -486,12 +486,19 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "JobPost"};
   constexpr std::string_view doc_output_imports[]{
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
-  Check(native_imports == 144 + std::size(home_imports) + std::size(doc_output_imports) &&
+  constexpr std::string_view iso_writer_imports[]{
+      "Date2Struct", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FSizeCpp",
+      "FilesFindCpp", "ScanFlagsCpp", "StrICmpCpp"};
+  Check(native_imports == 144 + std::size(home_imports) + std::size(doc_output_imports) +
+            std::size(iso_writer_imports) &&
             data_imports == 55 &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             std::ranges::all_of(doc_output_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
+            std::ranges::all_of(iso_writer_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             import_names.contains("char_bmp_safe_dollar") &&

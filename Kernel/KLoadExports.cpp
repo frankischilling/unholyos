@@ -10,6 +10,7 @@
 #include "../Adam/Menu.hpp"
 #include "../Adam/Opt/Boot/BootHDIns.hpp"
 #include "../Adam/Opt/Boot/BootMHDIns.hpp"
+#include "../Adam/Opt/Boot/DskISORedSea.hpp"
 #include "../Adam/Opt/Utils/Find.hpp"
 #include "../Compiler/CompilerA.hpp"
 #include "KExts.hpp"
@@ -1613,6 +1614,14 @@ static const CKernelExport native_exports[] asm("kernel_native_exports") {
       {"BlkDevMediaPinned", reinterpret_cast<uintptr_t>(BlkDevMediaPinned)},
       {"CAlloc", reinterpret_cast<uintptr_t>(CAlloc)},
       {"CmpCall", reinterpret_cast<uintptr_t>(CmpCall)},
+      {"Date2Struct", reinterpret_cast<uintptr_t>(Date2Struct)},
+      {"DvdPrepareStage1", reinterpret_cast<uintptr_t>(DvdPrepareStage1)},
+      {"DefineCpp", reinterpret_cast<uintptr_t>(DefineCpp)},
+      {"DirTreeDel2Cpp", reinterpret_cast<uintptr_t>(DirTreeDel2Cpp)},
+      {"FSizeCpp", reinterpret_cast<uintptr_t>(FSizeCpp)},
+      {"FilesFindCpp", reinterpret_cast<uintptr_t>(FilesFindCpp)},
+      {"ScanFlagsCpp", reinterpret_cast<uintptr_t>(ScanFlagsCpp)},
+      {"StrICmpCpp", reinterpret_cast<uintptr_t>(StrICmpCpp)},
       {"DefineLstLoadCpp",
        reinterpret_cast<uintptr_t>(DefineLstLoadCpp)},
       {"DirCurCpp", reinterpret_cast<uintptr_t>(DirCurCpp)},

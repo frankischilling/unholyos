@@ -158,6 +158,22 @@ test-dvd-supplementary: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
 
 test: test-dvd-supplementary
 
+ISO9660_TEST_ISO := $(BUILD)/iso9660-writer-test.iso
+ISO9660_TEST_PROBES := Linux/Fixtures/ISO9660WriterProbe.HC
+
+$(ISO9660_TEST_ISO): $(KERNEL) $(LOADER) $(ISO_TOOL) $(COMPILER_RESOURCE) \
+		$(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) \
+		$(STARTUP_DOC) $(ISO9660_TEST_PROBES) Linux/MakeDistroTests.mk
+	$(ISO_TOOL) $(LOADER) $< $@ $(COMPILER_ISO_ARGS) \
+		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
+		$(addprefix --file ,$(ISO9660_TEST_PROBES))
+
+.PHONY: test-iso9660-writer
+test-iso9660-writer: $(ISO9660_TEST_ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
+	$(BOOT_TEST) --iso9660-writer "$(QEMU)" $< $(BUILD)/iso9660-writer $(FAT_WRITE_DISK)
+
+test: test-iso9660-writer
+
 RAM_BOOT_TEST_ISO := $(BUILD)/ram-boot-test.iso
 RAM_BOOT_TEST_KERNEL := $(BUILD)/Linux/KernelRAMTest.BIN.C
 

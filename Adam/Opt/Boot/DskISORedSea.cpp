@@ -131,6 +131,12 @@ extern "C" const uint8_t BDVD_START[];
 extern "C" char *DirNameAbsCpp(const char *name);
 extern "C" char *ExtChgCpp(const char *name,const char *ext);
 
+CDvdExtentResult DvdPrepareStage1(uint8_t *loader,const CDvdExtent &extent)
+{
+  MemCpy(loader,BDVD_START,DVD_BLK_SIZE);
+  return RedSeaISO9660Stage1(loader,extent);
+}
+
 bool RedSeaISO9660Write(CDrv &dv)
 {
   if (!dv.bd || dv.drv_offset!=int64_t(ISO_DRV_OFFSET) ||
@@ -225,8 +231,7 @@ static bool RedSeaISO9660Stage1(CDrv &dv,const char *stage2_filename)
   if (extent.lba+extent.sectors>(uint64_t(dv.bd->max_blk)+1)/4)
     return false;
   uint8_t loader[DVD_BLK_SIZE];
-  MemCpy(loader,BDVD_START,sizeof(loader));
-  return RedSeaISO9660Stage1(loader,extent)==DVD_EXTENT_OK &&
+  return DvdPrepareStage1(loader,extent)==DVD_EXTENT_OK &&
          BlkDevWriteBytes(*dv.bd,loader,ISO_LOADER_LBA*DVD_BLK_SIZE,
                           sizeof(loader));
 }

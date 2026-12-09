@@ -1848,6 +1848,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"LexD3I32", D3I32Ptr, FF_RET1, {{"cc", CmpCtrlPtr}, {"p", D3I32Ptr}}},
       {"StreamExePrint", I64, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
       {"RedSeaISO9660", U0, FF_RET1, {{"iso_filename", U8Ptr}, {"drv_let", U8}}},
+      {"ISO9660ISO", I64, FF_RET1, {{"_filename", U8Ptr, true},
+       {"src_files_find_mask", U8Ptr}, {"fu_flags", U8Ptr, true}, {"_stage2_filename", U8Ptr, true}}},
       {"DVDImageRead", U0, FF_RET1, {{"dvd_drv_let", U8}, {"out_name", U8Ptr}}},
       {"DVDImageWrite", U0, FF_RET1,
        {{"dvd_drv_let", U8}, {"in_name", U8Ptr, true}, {"media_type", I64, true, 2}}},
