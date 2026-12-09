@@ -103,6 +103,39 @@ static void VerifyCoreLanguageDemos(CCharacterGraphicsTest &test)
   }
   Check(sample==25,("RandDemo did not print five sequences\n"+random).c_str());
 
+  test.enter_setup(R"("SCODES %X %X %X\n",&Fs->draw_it,&winmgr.updates,Fs;)");
+  const auto screen_addresses=test.addresses("SCODES ");
+  const auto draw=screen_addresses[0],updates=screen_addresses[1];
+  const auto original_draw=ReadPhysical<1>(test.vm,draw)[0];
+  run("ScrnCodes");
+  test.wait([&](const CCharacterGraphicsTest::Cells &cells) {
+    constexpr size_t cols=80,rows=60,last=30;
+    constexpr uint32_t white_on_black=0xF00;
+    for (size_t y=0;y+last<rows;y++)
+      for (size_t x=0;x+last<cols;x++) {
+        const auto offset=y*cols+x;
+        if (cells[offset]!=(white_on_black|0) || cells[offset+2]!=(white_on_black|1))
+          continue;
+        size_t code=2;
+        while (code<256 &&
+               cells[offset+2*((code/16)*cols+code%16)]==(white_on_black|code))
+          ++code;
+        if (code==256)
+          return true;
+      }
+    return false;
+  },"ScrnCodes did not draw the complete white-on-black grid");
+  Check(ReadPhysical<1>(test.vm,draw)[0]!=original_draw,"ScrnCodes did not install its callback");
+  const auto before=ReadPhysical<1>(test.vm,updates)[0];
+  const auto start=Clock::now();
+  std::this_thread::sleep_for(2s);
+  const auto sampled=ReadPhysical<1>(test.vm,updates)[0]-before;
+  const std::chrono::duration<double> elapsed=Clock::now()-start;
+  std::cout<<"ScrnCodes "<<sampled/elapsed.count()<<" window updates/s\n";
+  test.key("spc");
+  done();
+  Check(ReadPhysical<1>(test.vm,draw)[0]==original_draw,"ScrnCodes did not restore its callback");
+
   std::cout<<"Original demos ran date formatting, implicit switch cases, parentheses warnings, "
               "localized input, nested catches, and seeded random sequences\n";
 }
