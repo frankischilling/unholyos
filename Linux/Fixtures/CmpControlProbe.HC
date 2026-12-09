@@ -103,6 +103,15 @@ I64 CmpControlStmtAPI()
   return checks;
 }
 
+I64 CmpControlCommaLocal()
+{
+  I64 i,j,sum=0;
+  ,sum=1,,sum+=2,;
+  for (,i=0,,j=4,;i<3;,i++,,j--)
+    ,sum+=i,,sum+=j,;
+  return sum;
+}
+
 U0 CmpControlProbe()
 {
   I64 checks=0,result;
@@ -157,6 +166,8 @@ U0 CmpControlProbe()
   QueRem(cc);
   CmpCtrlDel(cc);
   checks|=CmpControlLexAPI|CmpControlHashAPI|CmpControlStmtAPI;
+  if (CmpControlCommaLocal==15)
+    checks|=131072;
   "Compiler control %X DONE\n",checks;
 }
 CmpControlProbe;
