@@ -226,6 +226,10 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
           !ReadLE(bootable,info+6,2),"El Torito loader points at the wrong extent");
 
     test.enter_setup(R"(U8 *od_read_src=FileRead("T:/ISO9660ReadProbe.HC");)");
+    test.cmd(R"("ODSOURCE %d\n",od_read_src && *od_read_src;)");
+    const auto source_status=test.visible(test.wait_text_at_column(" ODSOURCE ",0));
+    Check(source_status.find("\n ODSOURCE 1")!=std::string::npos,
+          "Could not load the Joliet read probe from the source DVD");
     ChangeDVD(vm,dir/"ordinary.iso");
     test.enter_setup("DskChg('T');");
     test.cmd(R"("ODMOUNT %d %d\n",Let2Drv('T')->fs_type,Let2Drv('T')->root_clus;)");
