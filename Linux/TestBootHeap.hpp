@@ -826,6 +826,41 @@ static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
   return used;
 }
 
+static uint64_t VerifyDolDocHash(CMonitor &vm,uint64_t address,uint64_t owner,
+                                 bool compiler_ready)
+{
+  const auto table=ReadPhysical<1>(vm,address)[0];
+  if (!compiler_ready) {
+    Check(!table,"DolDoc initialized before the compiler");
+    return 0;
+  }
+  uint64_t used=VerifyCompilerAllocation(vm,table,owner,sizeof(CHashTable));
+  const auto head=ReadPhysical<4>(vm,table);
+  Check(!head[0] && head[1]==511 && !head[2],"Invalid DolDoc hash table");
+  used+=VerifyCompilerAllocation(vm,head[3],owner,512*sizeof(uint64_t));
+  constexpr std::array<unsigned,3> count{DOCT_TYPES_NUM,62,16};
+  std::array<uint64_t,3> seen{};
+  for (auto bucket : ReadPhysical<512>(vm,head[3]))
+    for (auto entry=bucket;entry;) {
+      used+=VerifyCompilerAllocation(vm,entry,owner,sizeof(CHashGeneric));
+      const auto symbol=ReadPhysical<4>(vm,entry);
+      const auto type=uint32_t(symbol[2]);
+      Check(type==1 || type==2 || type==4,"Invalid DolDoc hash entry type");
+      const auto group=std::countr_zero(type);
+      const auto index=symbol[3];
+      Check(index<count[group] && !(seen[group]&(1ull<<index)),
+            "Invalid or repeated DolDoc hash entry index");
+      seen[group]|=1ull<<index;
+      const auto name=ReadGuestName(vm,symbol[1]);
+      Check(!name.empty(),"Empty DolDoc hash entry name");
+      used+=VerifyCompilerAllocation(vm,symbol[1],owner,name.size()+1);
+      entry=symbol[0];
+    }
+  for (size_t group=0;group<count.size();group++)
+    Check(seen[group]==(1ull<<count[group])-1,"Missing DolDoc hash entries");
+  return used;
+}
+
 static uint64_t VerifyGodVocabulary(CMonitor &vm, uint64_t god,
                                     uint64_t owner, bool desktop)
 {
@@ -1100,12 +1135,14 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   const uint64_t directory_data_used =
       pool && directory_header[0] == expected_data_hc ? directory_header[1] : 0;
   const uint64_t tss_used = VerifyBootstrapTSS(vm, expected_data_hc);
+  const uint64_t doc_hash_used=VerifyDolDocHash(vm,symbols.exports.at("doldoc"),
+                                                expected_data_hc,compiler.initialized);
   const uint64_t boot_used = range_bytes + late_used + symbol_used +
                              drive_used + initial_message_used + graphics_used +
                              asm_hash_used + raw_used + fifo_used + key_device_used +
                              compiler.data_used + cache_used + sector_cache_used +
                              source_used[1] + registry_used + clipboard_used + terminal_used +
-                             editor_menu_used +
+                             editor_menu_used + doc_hash_used +
                              god_fifo_used +
                              god_vocab_used + directory_data_used + tss_used;
   // Default registration retains code and inline strings for StrCpy,

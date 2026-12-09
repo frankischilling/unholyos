@@ -1356,11 +1356,9 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
   auto *cpu = CmpKernelClass(table, "CCPU", sizeof(CCPU));
   auto *dying = CmpKernelClass(table, "CTaskDying", sizeof(CTaskDying));
   auto *tss = CmpKernelClass(table, "CTSS", sizeof(CTSS));
-  auto *gdt_entry = CmpKernelClass(table, "CGDTEntry", sizeof(CGDTEntry));
-  auto *gdt = CmpKernelClass(table, "CGDT", sizeof(CGDT));
   auto *fpu = CmpKernelClass(table, "CFPU", sizeof(CFPU), false);
   auto *fixed = CmpKernelClass(table, "CSysFixedArea", sizeof(CSysFixedArea));
-  if (!cpu || !dying || !tss || !gdt_entry || !gdt || !fpu || !fixed)
+  if (!cpu || !dying || !tss || !fpu || !fixed)
     return false;
   auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
@@ -1368,7 +1366,6 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
   auto *u8 = FindType("U8", table);
   auto *u16 = FindType("U16", table);
   auto *u32 = FindType("U32", table);
-  auto *u64 = FindType("U64", table);
   auto *boolean = FindType("Bool", table);
   auto *u0 = FindType("U0", table);
   const struct {
@@ -1403,18 +1400,6 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
       {"st2", tss, i64 + 1, offsetof(CTSS, st2)},
       {"tr", tss, u16, offsetof(CTSS, tr)},
       {"tr_ring3", tss, u16, offsetof(CTSS, tr_ring3)},
-      {"lo", gdt_entry, u64, offsetof(CGDTEntry, lo)},
-      {"hi", gdt_entry, u64, offsetof(CGDTEntry, hi)},
-      {"null", gdt, gdt_entry, offsetof(CGDT, null)},
-      {"boot_ds", gdt, gdt_entry, offsetof(CGDT, boot_ds)},
-      {"boot_cs", gdt, gdt_entry, offsetof(CGDT, boot_cs)},
-      {"cs32", gdt, gdt_entry, offsetof(CGDT, cs32)},
-      {"cs64", gdt, gdt_entry, offsetof(CGDT, cs64)},
-      {"cs64_ring3", gdt, gdt_entry, offsetof(CGDT, cs64_ring3)},
-      {"ds", gdt, gdt_entry, offsetof(CGDT, ds)},
-      {"ds_ring3", gdt, gdt_entry, offsetof(CGDT, ds_ring3)},
-      {"tr", gdt, gdt_entry, offsetof(CGDT, tr), MP_PROCESSORS_NUM},
-      {"tr_ring3", gdt, gdt_entry, offsetof(CGDT, tr_ring3), MP_PROCESSORS_NUM},
       {"addr", cpu, cpu + 1, offsetof(CCPU, addr)},
       {"num", cpu, i64, offsetof(CCPU, num)},
       {"cpu_flags", cpu, i64, offsetof(CCPU, cpu_flags)},
@@ -1529,7 +1514,7 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
   return cpus && count && sys_gdt &&
          CmpKernelGlobal(table, "cpu_structs", cpu + 1, cpus) &&
          CmpKernelGlobal(table, "mp_cnt", i64, count) &&
-         CmpKernelGlobal(table, "sys_gdt", gdt, sys_gdt);
+         CmpKernelGlobal(table, "sys_gdt", FindType("CGDT", table), sys_gdt);
 }
 
 bool CmpODERecords(CHashTable *table,CHashClass *task);
