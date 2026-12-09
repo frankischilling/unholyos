@@ -702,7 +702,10 @@ from plain source and DolDoc entries before returning the character.
 
 `Compiler/UAsm.cpp` follows `Compiler/UAsm.HC` to build separate
 16/32-bit and 64-bit views of the opcode dictionary, sort them, and
-choose an entry with a binary search. The leading comma in
+choose an entry with a binary search. Each table records the search
+interval reached using the first opcode byte alone. At decode time,
+the search resumes from that interval with the full operand checks.
+The leading comma in
 `OPCODE REP_OUTSB` contributes an empty entry to the sort. The
 HolyC assembler selects that zero-length form and emits the zero count
 byte as its final opcode, as in `Compiler/Asm.HC`. The

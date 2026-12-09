@@ -3,6 +3,11 @@
 
 // Based on Terry A. Davis's public-domain Compiler/UAsm.HC.
 // Keep the disassembler's views of the assembler dictionary immutable.
+struct CInstSearchRange
+{
+  size_t first,last;
+};
+
 struct CUAsmGlbls
 {
   const CInst **table_16_32,**table_64;
@@ -10,6 +15,7 @@ struct CUAsmGlbls
   uint64_t ins64_arg_mask,signed_arg_mask,mem_arg_mask;
 };
 static CUAsmGlbls uasm;
+static CInstSearchRange ranges_16_32[256],ranges_64[256];
 constexpr uint64_t INS64_ARG_MASK =
     0x0880888880ULL | (1ULL << ARGT_ST0) | (1ULL << ARGT_STI);
 
@@ -23,6 +29,13 @@ static const CHashOpcode &InstOwner(const CInst &ins)
 static unsigned InstOpcodeCount(const CInst &ins)
 {
   return ins.opcode_cnt - bool(ins.flags & IEF_STI_LIKE);
+}
+
+static int InstOpcodeCompare(const CInst &ins,unsigned index,unsigned op)
+{
+  if (index+1 == ins.opcode_cnt && (ins.flags & IEF_PLUS_OPCODE))
+    op &= 0xF8;
+  return int(op)-ins.opcode[index];
 }
 
 static bool InstHasArg(const CInst &ins, uint64_t mask)
@@ -60,6 +73,36 @@ static int64_t InstEntriesCompare(const void *a, const void *b)
   if (int diff = (one.flags & IEF_48_REX) - (two.flags & IEF_48_REX))
     return diff;
   return InstImm64(one) - InstImm64(two);
+}
+
+static void InstSearchRanges(CInstSearchRange *ranges,
+                             const CInst *const *table,size_t count)
+{
+  for (unsigned op=0;op<256;op++) {
+    size_t first=0,last=count-1;
+    while (first<last) {
+      const size_t mid=(first+last)>>1;
+      const auto &ins=*table[mid];
+      if (!InstOpcodeCount(ins))
+        break;
+      // Follow the original search until it needs more than the first byte.
+      const int order=InstOpcodeCompare(ins,0,op);
+      if (!order)
+        break;
+      if (order>0) {
+        if (mid==first)
+          first=last;
+        else
+          first=mid;
+      } else {
+        if (mid-first<=1)
+          last=first;
+        else
+          last=mid;
+      }
+    }
+    ranges[op]={first,last};
+  }
 }
 
 bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
@@ -109,6 +152,8 @@ bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
       }
   QSortNative(next.table_16_32,a,sizeof(CInst *),InstEntriesCompare);
   QSortNative(next.table_64,b,sizeof(CInst *),InstEntriesCompare);
+  InstSearchRanges(ranges_16_32,next.table_16_32,a);
+  InstSearchRanges(ranges_64,next.table_64,b);
   uasm=next;
   return true;
 }
@@ -266,10 +311,7 @@ static int InstSearchCompare(const CInst &ins, const CUiReader &r,
   for (unsigned i = 0; i < count; i++) {
     if (i >= available)
       return -1;
-    unsigned op = code[i];
-    if (i + 1 == ins.opcode_cnt && (ins.flags & IEF_PLUS_OPCODE))
-      op &= 0xF8;
-    if (int diff = int(op) - ins.opcode[i])
+    if (int diff = InstOpcodeCompare(ins,i,code[i]))
       return diff;
   }
 
@@ -306,10 +348,12 @@ static int InstSearchCompare(const CInst &ins, const CUiReader &r,
   return 1;
 }
 
-static const CInst *InstTableFind(const CInst *const *table, size_t count,
+static const CInst *InstTableFind(const CInst *const *table,CInstSearchRange range,
                                   const CUiReader &r, unsigned opsize)
 {
-  size_t i = 0, j = count - 1;
+  size_t i=range.first,j=range.last;
+  if (i==j)
+    return table[i];
   for (;;) {
     const auto k = (i + j) >> 1;
     const auto *entry = table[k];
@@ -331,14 +375,15 @@ static const CInst *InstEntryFind(const CUiReader &r, const CUiPrefix &p)
 {
   if (!r.okay || r.pos >= r.cap)
     return nullptr;
-  auto **table = p.seg_size == 64 ? uasm.table_64 : uasm.table_16_32;
-  auto count =
-      p.seg_size == 64 ? uasm.table_64_entries : uasm.table_16_32_entries;
-  if (!count)
+  const bool mode64=p.seg_size==64;
+  auto **table=mode64?uasm.table_64:uasm.table_16_32;
+  if (!table)
     return nullptr;
-  auto *entry = InstTableFind(table, count, r, p.op_size);
-  if (p.op_size == 32 && p.seg_size == 64) {
-    const auto *wide = InstTableFind(table, count, r, 64);
+  const auto *ranges=mode64?ranges_64:ranges_16_32;
+  const auto range=ranges[r.start[r.pos]];
+  auto *entry=InstTableFind(table,range,r,p.op_size);
+  if (p.op_size==32 && mode64) {
+    const auto *wide=InstTableFind(table,range,r,64);
     const bool xor_like =
         (wide->flags & IEF_REX_XOR_LIKE) && r.pos + 1 < r.cap &&
         ((r.start[r.pos + 1] >> 3) & 7) == (r.start[r.pos + 1] & 7);
