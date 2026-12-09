@@ -1,5 +1,14 @@
 #pragma once
 
+static void VerifyFAT32StreamOutput(std::string_view output,bool reboot)
+{
+  CheckProgramOutput(output,"/Fat32StreamProbe.HC",
+      reboot?"FAT32 persisted streams\nFAT32 stream probe 3F\n":
+             "Copying C:/ZIP.BIN.Z to C:/ZIP2.BIN.Z\n"
+             "FAT32 stream mutation 3F\nFAT32 stream probe 3F\n",'1');
+  CheckProgramOutput(output,"/Fat32LongStreamProbe.HC","FAT32 long stream 1\n",'1');
+}
+
 static fs::path CaptureGuestFile(CMonitor &vm, const fs::path &dir,
                                  const std::string &output, const char *name)
 {

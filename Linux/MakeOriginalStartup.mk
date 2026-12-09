@@ -1,10 +1,12 @@
 .PHONY: original-startup-iso original-startup-hd test-original-startup test-original-kernel-project
+.PHONY: original-install-iso test-original-install-wizard
 
 ifeq ($(strip $(TEMPLEOS_STARTUP_ROOT)),)
-original-startup-iso original-startup-hd test-original-startup test-original-kernel-project:
+original-startup-iso original-startup-hd test-original-startup test-original-kernel-project original-install-iso test-original-install-wizard:
 	$(error Set TEMPLEOS_STARTUP_ROOT to the pinned TempleOS source directory)
 else
 ORIGINAL_STARTUP_ISO := $(BUILD)/unholyos-original-startup.iso
+ORIGINAL_INSTALL_ISO := $(BUILD)/unholyos-original-install.iso
 ORIGINAL_STARTUP_HDD := $(BUILD)/unholyos-original-startup-hd.img
 ORIGINAL_STARTUP_OBJ := $(BUILD)/Kernel/StartOSOriginal.o
 ORIGINAL_STARTUP_ELF := $(BUILD)/Kernel/OriginalStartup.elf
@@ -22,6 +24,10 @@ ORIGINAL_STARTUP_SOURCES := StartOS.HC Kernel/KernelA.HH Compiler/CompilerA.HH \
 	Kernel/KernelB.HH Kernel/KernelC.HH Compiler/CompilerB.HH
 ORIGINAL_HOME_SOURCES := MakeHome.HC HomeSys.HC HomeLocalize.HC HomeKeyPlugIns.HC HomeWrappers.HC
 ORIGINAL_MEDIA_SOURCES := $(ORIGINAL_ADAM_SOURCES) $(ORIGINAL_STARTUP_SOURCES) $(ORIGINAL_HOME_SOURCES)
+ORIGINAL_PROJECT_FILES := Compiler/Compiler.PRJ Kernel/Kernel.PRJ \
+	$(patsubst $(TEMPLEOS_STARTUP_ROOT)/%,%,$(foreach dir,Compiler Kernel,\
+		$(call OriginalHolyCSources,$(TEMPLEOS_STARTUP_ROOT)/$(dir)/)))
+ORIGINAL_INSTALL_PROJECTS := $(filter-out $(ORIGINAL_STARTUP_SOURCES),$(ORIGINAL_PROJECT_FILES))
 ORIGINAL_MEDIA_ARGS = $(DISTRO_ARGS) $(subst $(KERNEL_MAP),$(ORIGINAL_MEDIA_MAP),$(NATIVE_MAP_ARGS)) \
 	$(foreach path,$(ORIGINAL_ADAM_EXTRA) $(ORIGINAL_STARTUP_SOURCES),--file-at $(path) "$(ADAM_STARTUP_ROOT)$(path)") \
 	$(foreach path,$(ORIGINAL_HOME_SOURCES),--file-at Home/$(path) "$(ADAM_STARTUP_ROOT)$(path)")
@@ -47,9 +53,9 @@ $(ORIGINAL_STARTUP_HDD_MAP): $(ORIGINAL_STARTUP_HDD_ELF) $(BIN_TOOL)
 $(ORIGINAL_STARTUP_MAP) $(ORIGINAL_STARTUP_HDD_MAP):
 	$(BIN_TOOL) --kernel-map $< $@ $(ADDR2LINE)
 
-$(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD): private ADAM_STARTUP_ROOT := $(TEMPLEOS_STARTUP_ROOT)/
-$(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
-$(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD): $(DISTRO_MEDIA) $(AC_STANDBY) \
+$(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO): private ADAM_STARTUP_ROOT := $(TEMPLEOS_STARTUP_ROOT)/
+$(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
+$(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO): $(DISTRO_MEDIA) $(AC_STANDBY) \
 		$(filter-out $(KERNEL_MAP),$(NATIVE_MAP_FILES)) \
 		$(addprefix $(TEMPLEOS_STARTUP_ROOT)/,$(ORIGINAL_MEDIA_SOURCES)) Linux/MakeOriginalStartup.mk
 
@@ -61,8 +67,24 @@ $(ORIGINAL_STARTUP_HDD): private ORIGINAL_MEDIA_MAP := $(ORIGINAL_STARTUP_HDD_MA
 $(ORIGINAL_STARTUP_HDD): $(ORIGINAL_STARTUP_HDD_KERNEL) $(ORIGINAL_STARTUP_HDD_MAP) $(FAT_TOOL) $(HDD_LOADERS)
 	$(FAT_TOOL) $@ boot $(HDD_BOOT_LETTER) $(HDD_LOADERS) $(ORIGINAL_STARTUP_HDD_KERNEL) $(ORIGINAL_MEDIA_ARGS)
 
+$(ORIGINAL_INSTALL_ISO): private ORIGINAL_MEDIA_MAP := $(ORIGINAL_STARTUP_MAP)
+$(ORIGINAL_INSTALL_ISO): $(ORIGINAL_STARTUP_KERNEL) $(ORIGINAL_STARTUP_MAP) $(LOADER) $(ISO_TOOL) \
+		Once.HC Misc/OSInstall.HC $(STOCK_TOUR) $(TEMPLEOS_STARTUP_ROOT)/Misc/DoDistro.HC \
+		$(addprefix $(TEMPLEOS_STARTUP_ROOT)/,$(ORIGINAL_INSTALL_PROJECTS))
+	$(ISO_TOOL) $(LOADER) $(ORIGINAL_STARTUP_KERNEL) $@ \
+		$(subst --file-at Compiler/Compiler.BIN $(COMPILER_MODULE),--compress-at Compiler/Compiler.BIN.Z $(COMPILER_MODULE),$(ORIGINAL_MEDIA_ARGS)) \
+		$(foreach path,$(ORIGINAL_INSTALL_PROJECTS),--file-at $(path) "$(ADAM_STARTUP_ROOT)$(path)") \
+		--compress-at Once.HC.Z Once.HC --compress-at Misc/OSInstall.HC.Z Misc/OSInstall.HC \
+		--compress-at Misc/DoDistro.HC.Z "$(ADAM_STARTUP_ROOT)Misc/DoDistro.HC" \
+		--compress-at MakeHome.HC.Z "$(ADAM_STARTUP_ROOT)MakeHome.HC" \
+		$(foreach path,$(STOCK_TOUR),--file-at $(path) $(path)) --dir Tmp/ScrnShots
+
 original-startup-iso: $(ORIGINAL_STARTUP_ISO)
 original-startup-hd: $(ORIGINAL_STARTUP_HDD)
+original-install-iso: $(ORIGINAL_INSTALL_ISO)
+
+test-original-install-wizard: $(ORIGINAL_INSTALL_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --original-install-wizard "$(QEMU)" $< $(BUILD)/original-install-wizard
 
 test-original-startup: $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(BOOT_TEST)
 	$(BOOT_TEST) --original-startup "$(QEMU)" $(ORIGINAL_STARTUP_ISO) $(BUILD)/original-startup
@@ -73,10 +95,6 @@ test-original-kernel-project:
 	$(error Set TEMPLEOS_REFERENCE_ISO to the stock TempleOS TOS_Distro.ISO)
 else
 ORIGINAL_PROJECT_ISO := $(BUILD)/original-kernel-project.iso
-ORIGINAL_PROJECT_FILES := Compiler/Compiler.PRJ Kernel/Kernel.PRJ \
-	$(patsubst $(TEMPLEOS_STARTUP_ROOT)/%,%,$(foreach dir,Compiler Kernel,\
-		$(call OriginalHolyCSources,$(TEMPLEOS_STARTUP_ROOT)/$(dir)/)))
-
 $(ORIGINAL_PROJECT_ISO): $(TEST_KERNEL) $(LOADER) $(ISO_TOOL) $(TEMPLEOS_REFERENCE_ISO) \
 		$(STARTUP_DOC) $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) \
 		$(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk Linux/MakeBootMedia.mk \

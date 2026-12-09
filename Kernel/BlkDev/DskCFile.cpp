@@ -632,7 +632,16 @@ extern "C" uint64_t FBlkWriteCpp(CFile *f, const uint8_t *buf, int64_t blk,
         uint32_t c;
         int64_t offset=pos%spc,n=spc-offset;
         if (n>left) n=left;
-        if (!FAT32StreamCluster(*f,pos/spc,c) || !FSetClus(f,c,pos,n!=spc))
+        if (!FAT32StreamCluster(*f,pos/spc,c))
+          return false;
+        if (!offset && left>=2*spc && f->clus!=c) {
+          if (!FFlush(f,false)) return false;
+          const auto written=FAT32StreamWriteRun(*f->dv,c,buf,left);
+          if (written<0) return false;
+          buf+=written*BLK_SIZE;pos+=written;left-=written;
+          c+=written/spc;
+        }
+        if (!FSetClus(f,c,pos,n!=spc))
           return false;
         MemCpy(f->clus_buf+offset*BLK_SIZE,buf,n*BLK_SIZE);
         f->flags|=FF_BUF_DIRTY;

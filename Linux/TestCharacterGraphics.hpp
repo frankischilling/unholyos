@@ -230,7 +230,7 @@ struct CModuleFile
   const char *guest_name, *evidence_name;
 };
 
-enum class CStockStartup { None, Decline, Tour };
+enum class CStockStartup { None, Decline, Tour, Install };
 enum class CDesktopTest {
   None, Progress, HostDisc, DocGraphics, DocHighlight, DocClipboard, RevFile, DocMacro,
   DocFind, FindWizard, DocRenumAsm, DocUndo, DocPlainToggle, DocRunKey, TourBasics, TourLinks,

@@ -145,6 +145,34 @@ reached `D:/Home>` and ran `HDBootProbe.HC`. The filesystem record
 reported `IDE VOLUME 1 800 20422` on RedSea. The BIOS handoff, ATA ports,
 and installer DVD identity matched the FAT32 runs above.
 
+## Original installation wizard
+
+The original `Once.HC` runs Terry A. Davis's unmodified `Misc/OSInstall.HC`
+when the DVD user chooses to install. The wizard opens `Doc/Install.DD` in
+the other terminal and asks whether the machine is a VM. Its VM branch
+partitions the disk, copies the distribution to `C:` and `D:`, builds the
+original HolyC projects, and installs the master boot menu.
+
+Build the installer profile from the pinned checkout and exercise it on a
+blank image created by the QEMU runner.
+
+```sh
+make -j8 TEMPLEOS_STARTUP_ROOT=/path/to/pinned/TempleOS test-original-install-wizard
+```
+
+The profile uses the original Adam startup sources on the UnholyOS kernel.
+Its installer builds the TempleOS HolyC kernel and compiler on the two
+partitions. The bootable installer is `build/unholyos-original-install.iso`.
+The runner uses QEMU 8.2.2 with `-machine pc -cpu qemu64 -smp 1 -m 512`, an
+IDE disk, and `-rtc clock=rt`. It saves the wizard screen, disk image, and
+BIOS menus under `build/original-install-wizard/`. `make test-stock-once`
+covers opening the wizard, displaying the guide, and declining the regular
+install branch.
+
+The VM test verifies both FAT32 partition records and the master boot
+record on disk. It then boots each partition from the master boot menu
+with the DVD detached and checks the HolyC terminal's result of `42`.
+
 ## RAM boot
 
 `BootRAM` follows Terry A. Davis's `Adam/Opt/Boot/BootRAM.HC`. It

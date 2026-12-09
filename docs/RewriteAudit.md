@@ -413,11 +413,10 @@ Demo/WordSearch.HC
 </details>
 
 <details>
-<summary>Misc (3)</summary>
+<summary>Misc (2)</summary>
 
 ```text
 Misc/DoDistro.HC
-Misc/OSInstall.HC
 Misc/OSTestSuite.HC
 ```
 
@@ -589,7 +588,9 @@ Linux/make_tosz
   the selected suppression bit. `Adam/InsReg.cpp` runs the registration
   form and replays its saved registry branch during startup. The stock
   startup test DVD runs the install prompt and opens the original tour
-  menu. The installer wizard and individual tour parts remain pending.
+  menu. The original installer profile also runs the VM branch of Terry A.
+  Davis's `Misc/OSInstall.HC` against a scratch disk. The physical-machine
+  installer path and individual tour parts still need verification.
   Complete the window manager, DolDoc, editor, graphics, audio, terminal
   and system tools in their respective reference subsystems.
 - Include the remaining applications, demos, documentation and assets,

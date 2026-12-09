@@ -10,7 +10,6 @@ static constexpr auto MemSet=std::memset;
 
 static_assert(__BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__);
 
-static constexpr size_t BOOT_RAM_LIMIT=0x96600-0x7C00;
 static constexpr char loader_marker[]="UNHOLYOS-CD-LBA!";
 
 static void FillU16Palindrome(CPalindromeU16 *dst,uint16_t w)
@@ -58,8 +57,7 @@ CDvdExtentResult RedSeaISO9660Stage1(uint8_t *loader,const CDvdExtent &extent)
   }
   if (j!=marker_size)
     return DVD_EXTENT_MARKER;
-  if (extent.lba>UINT32_MAX || !extent.sectors || extent.shift>3 ||
-      extent.sectors>(BOOT_RAM_LIMIT-extent.shift*BLK_SIZE)/DVD_BLK_SIZE)
+  if (!DvdExtentFits(extent))
     return DVD_EXTENT_RANGE;
 
   uint32_t lba=extent.lba;

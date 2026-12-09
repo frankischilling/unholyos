@@ -5,6 +5,7 @@ Fat32WriteProbe
 Fat32FormatProbe
 RedSeaFormatProbe
 Fat32StreamProbe
+Fat32LongStreamProbe
 Fat32TreeProbe
 Fat32ClusterProbe
 Fat32TouchProbe

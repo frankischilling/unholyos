@@ -364,7 +364,7 @@ ATA_REPORT_PROBE := Linux/Fixtures/ATAReportProbe.HC
 DSK_PRT_ISO := $(BUILD)/dsk-prt-test.iso
 DSK_PRT_PROBE := Linux/Fixtures/DskPrtProbe.HC
 FAT_STREAM_ISO := $(BUILD)/fat32-stream-test.iso
-FAT_STREAM_PROBE := Linux/Fixtures/Fat32StreamProbe.HC
+FAT_STREAM_PROBES := $(addprefix Linux/Fixtures/,Fat32StreamProbe.HC Fat32LongStreamProbe.HC)
 FAT_TREE_ISO := $(BUILD)/fat32-tree-test.iso
 FAT_TREE_PROBE := Linux/Fixtures/Fat32TreeProbe.HC
 ATA_TEST_ISO := $(BUILD)/ata-test.iso
@@ -973,9 +973,10 @@ $(ONCE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ONCE_PRO
 
 include Linux/MakeHomeStartup.mk
 
-$(STOCK_ONCE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) Once.HC $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(STOCK_TOUR) $(PERSONAL_DOCS) $(INPUT_TRAINING_PROBE) $(FILE_EDITOR_PROBE) $(AC_INDEX_PROBE) $(AC_DICT_PROBE) $(AC_WORDS) $(AC_DEFS) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+$(STOCK_ONCE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) Once.HC Misc/OSInstall.HC Doc/Install.DD $(STARTUP_TIPS) $(HELP_DOCS) $(AC_STANDBY) $(STOCK_TOUR) $(PERSONAL_DOCS) $(INPUT_TRAINING_PROBE) $(FILE_EDITOR_PROBE) $(AC_INDEX_PROBE) $(AC_DICT_PROBE) $(AC_WORDS) $(AC_DEFS) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) --dir Home --file Once.HC --file $(INPUT_TRAINING_PROBE) --file $(FILE_EDITOR_PROBE) \
 		--compress-at ACIndex.TXT.Z $(AC_INDEX_PROBE) --file $(AC_DICT_PROBE) $(AC_DICT_ARGS) $(PERSONAL_DOC_ARGS) \
+		--file-at Misc/OSInstall.HC Misc/OSInstall.HC --compress-at Doc/Install.DD.Z Doc/Install.DD \
 		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(STOCK_TOUR),--file-at $(asset) $(asset))
 
 $(POPUP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(POPUP_PROBE) $(POPUP_DEMO) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
@@ -1067,8 +1068,8 @@ test-mount-whole test-mount-partition: $(BOOT_TEST) $(TEST_ISO)
 
 test: test-mount-whole test-mount-partition
 
-$(FAT_STREAM_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FAT_STREAM_PROBE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FAT_STREAM_PROBE)
+$(FAT_STREAM_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FAT_STREAM_PROBES)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(FAT_STREAM_PROBES))
 
 $(FAT_TREE_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FAT_TREE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FAT_TREE_PROBE)
