@@ -181,7 +181,7 @@ public:
     if (dest != buf)
       MemCpy(dest, buf, size);
     for (auto *fix = fixups; fix; fix = fix->next)
-      if (!AsmResolve(cc,aot,coc,origin,*fix,dest,base))
+      if (!AsmResolve(state,aot,coc,origin,*fix,dest,base))
         return false;
     return !aot || !root->imports ||
            AOTAsmImports(*aot, *cc.htc.glbl_hash_table, root->imports, coc != nullptr);
@@ -389,26 +389,92 @@ private:
     return okay;
   }
 
-  static uint32_t AsmValue(CCodeCtrl &expression, const CAsmNum &num)
+  struct CAsmExpr
+  {
+    CCodeCtrl ctrl;
+    CAsmLabelDistance *distances = nullptr;
+
+    ~CAsmExpr()
+    {
+      if (distances)
+        AsmLabelDistancesDel(distances);
+    }
+  };
+
+  static bool LabelDistance(const CAsmNum &num)
+  {
+    return num.plus && num.minus && !num.c_address &&
+           !num.plus->var && !num.minus->var &&
+           !num.plus->imported && !num.minus->imported;
+  }
+
+  CAsmLabelPart LabelPart(CAsmSymbol *symbol) const
+  {
+    if (symbol->block && (!coc || symbol->block==this))
+      return {nullptr,nullptr,symbol->block->origin+symbol->offset,1};
+    if (!coc && !symbol->scope)
+      if (auto *entry=AsmExternal(cc,aot,symbol->name))
+        return {nullptr,nullptr,entry->val,!(entry->sym.hash.type&HTF_IMM)};
+    return {symbol};
+  }
+
+  static uint32_t AsmLabelOperand(CCodeCtrl &code,CAsmLabelPart &part)
+  {
+    return code.Add({part.symbol ? reinterpret_cast<uintptr_t>(&part.value) : part.value,
+                     NO_IC,NO_IC,part.symbol ? IC_ASM_ADDR_SLOT : IC_ABS_ADDR,
+                     RT_I64,false,false,true});
+  }
+
+  uint32_t AsmValue(CAsmExpr &expr, const CAsmNum &num)
   {
     if (num.value != NO_IC)
       return num.value;
-    return expression.Add({num.addend, NO_IC, NO_IC,
-                            num.type == RT_F64 ? IC_IMM_F64 : IC_IMM_I64,
-                            num.type, false, false, false});
+    auto &code=expr.ctrl;
+    uint64_t bits=num.addend;
+    if (num.plus || num.minus) {
+      if (!aot || !LabelDistance(num))
+        return NO_IC;
+      CAsmLabelDistance parts{nullptr,LabelPart(num.plus),LabelPart(num.minus)};
+      auto *term=&parts;
+      if (parts.plus.symbol || parts.minus.symbol) {
+        term=reinterpret_cast<CAsmLabelDistance *>(
+            MAlloc(sizeof(CAsmLabelDistance),hc));
+        if (!term)
+          return NO_IC;
+        *term=parts;
+        term->next=expr.distances;
+        expr.distances=term;
+      } else if (parts.plus.bases!=parts.minus.bases)
+        return NO_IC;
+      // Keep both operands through instruction selection. The code that
+      // computes the distance can precede an import in the same expression.
+      auto plus=AsmLabelOperand(code,term->plus);
+      auto minus=AsmLabelOperand(code,term->minus);
+      auto diff=code.Add({0,plus,minus,IC_SUB,num.type,false,false,true});
+      return bits ? code.Add({bits,diff,NO_IC,IC_ADD_CONST,num.type,
+                              false,false,true}) : diff;
+    }
+    return code.Add({bits, NO_IC, NO_IC,
+                     num.type == RT_F64 ? IC_IMM_F64 : IC_IMM_I64,
+                     num.type, false, false, false});
   }
 
-  bool Apply(CAsmNum &n, const CAsmNum &rhs, CICode op, CCodeCtrl *expression = nullptr)
+  bool Apply(CAsmNum &n, const CAsmNum &rhs, CICode op, CAsmExpr *expr = nullptr)
   {
-    if (n.value != NO_IC || rhs.value != NO_IC) {
-      if (!expression || n.plus || n.minus || rhs.plus || rhs.minus ||
-          n.c_address || rhs.c_address || op == IC_ASSIGN || ICIsCompoundAssign(op))
+    if (n.deferred || rhs.deferred)
+      return false;
+    const bool add_sub=op==IC_ADD || op==IC_SUB;
+    if (n.value != NO_IC || rhs.value != NO_IC ||
+        (expr && aot && !add_sub && (LabelDistance(n) || LabelDistance(rhs)))) {
+      if (!expr || n.c_address || rhs.c_address || op == IC_ASSIGN ||
+          ICIsCompoundAssign(op))
         return false;
-      const auto left = AsmValue(*expression, n);
-      const auto right = AsmValue(*expression, rhs);
+      const auto left = AsmValue(*expr, n);
+      const auto right = AsmValue(*expr, rhs);
       if (left == NO_IC || right == NO_IC)
         return false;
-      n.value = PrsBinaryValue(*expression, cc.htc.hash_table_lst, left, right, op);
+      n={};
+      n.value = PrsBinaryValue(expr->ctrl, cc.htc.hash_table_lst, left, right, op);
       return n.value != NO_IC;
     }
     if (n.type == RT_F64 || rhs.type == RT_F64)
@@ -416,7 +482,7 @@ private:
     const bool uns = IsUnsigned(n.type) || IsUnsigned(rhs.type);
     n.type = uns ? RT_U64 : RT_I64;
     n.c_address ^= rhs.c_address;
-    if (op == IC_ADD || op == IC_SUB) {
+    if (add_sub) {
       const bool add = op == IC_ADD;
       if (!Add(n, rhs.plus, add) || !Add(n, rhs.minus, !add))
         return false;
@@ -428,8 +494,8 @@ private:
 
   bool Expression(CAsmNum &n, unsigned prec = PREC_ADD + 1)
   {
-    CCodeCtrl expression;
-    if (!ParseExpression(n, expression, prec, 0))
+    CAsmExpr expr;
+    if (!ParseExpression(n, expr, prec, 0))
       return false;
     if (n.value == NO_IC)
       return true;
@@ -437,27 +503,35 @@ private:
     // expression. Its import site is relative to the expression's starting RIP.
     CAOT expr_aot;
     expr_aot.size = origin + size;
-    n.type = expression.code[n.value].type;
-    auto *machine = COCCompile(expression, n.value, n.type, nullptr, &expr_aot);
+    n.type = expr.ctrl.code[n.value].type;
+    auto *machine = COCCompile(expr.ctrl, n.value, n.type, nullptr, &expr_aot);
     aot->has_module_imports |= expr_aot.has_module_imports;
     if (!machine)
       return false;
+    n.value = NO_IC;
+    if (expr.distances) {
+      n.deferred=AsmDeferExpression(*aot,machine,expr.distances);
+      if (n.deferred)
+        return true;
+      Free(machine);
+      return false;
+    }
     const bool okay = CmpCall(state, machine, n.addend);
     Free(machine);
-    n.value = NO_IC;
     return okay;
   }
 
-  bool ParseExpression(CAsmNum &n, CCodeCtrl &expression, unsigned prec,
+  bool ParseExpression(CAsmNum &n, CAsmExpr &expr, unsigned prec,
                         unsigned depth)
   {
+    auto &expression=expr.ctrl;
     if (depth == 64)
       return false;
     if (cc.token == '+' || cc.token == '-' || cc.token == '~') {
       auto op = cc.token;
       Lex(state);
       SkipNewLines();
-      if (!ParseExpression(n, expression, PREC_EXP, depth + 1))
+      if (!ParseExpression(n, expr, PREC_EXP, depth + 1))
         return false;
       if (n.value != NO_IC) {
         if (op != '+') {
@@ -524,7 +598,7 @@ private:
       }
     } else if (cc.token == '(') {
       Lex(state);
-      if (!ParseExpression(n, expression, PREC_ADD + 1, depth + 1) || !Eat(')'))
+      if (!ParseExpression(n, expr, PREC_ADD + 1, depth + 1) || !Eat(')'))
         return false;
       if (n.value != NO_IC)
         expression.code[n.value].grouped = true;
@@ -596,8 +670,8 @@ private:
       Lex(state);
       SkipNewLines();
       CAsmNum rhs;
-      if (!ParseExpression(rhs, expression, op.precedence, depth + 1) ||
-          !Apply(n, rhs, op.code, &expression))
+      if (!ParseExpression(rhs, expr, op.precedence, depth + 1) ||
+          !Apply(n, rhs, op.code, &expr))
         return false;
     }
     return !failed && cc.token != TK_ERROR;
@@ -605,7 +679,7 @@ private:
 
   static bool Constant(const CAsmNum &n)
   {
-    return !n.plus && !n.minus;
+    return !n.plus && !n.minus && !n.deferred;
   }
 
   bool ReadReg(CAsmArg &arg)

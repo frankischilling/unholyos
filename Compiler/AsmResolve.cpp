@@ -53,10 +53,45 @@ struct CAsmAOTRef
   uint8_t *dest;
   CAsmValue value;
   const char *plus,*minus;
+  CAsmDeferredExpr *expression;
   size_t rip,line_num;
   unsigned width;
   bool relative;
 };
+
+struct CAsmDeferredExpr
+{
+  CAsmDeferredExpr *next;
+  uint8_t *machine;
+  CAsmLabelDistance *distances;
+  uint64_t value;
+  size_t base;
+  bool prepared,ready;
+};
+
+void AsmLabelDistancesDel(CAsmLabelDistance *distances)
+{
+  while (distances) {
+    auto *term=distances;
+    distances=term->next;
+    Free(term->plus.name);
+    Free(term->minus.name);
+    Free(term);
+  }
+}
+
+CAsmDeferredExpr *AsmDeferExpression(CAOT &aot,uint8_t *machine,
+                                      CAsmLabelDistance *&distances)
+{
+  auto *expr=reinterpret_cast<CAsmDeferredExpr *>(
+      MAlloc(sizeof(CAsmDeferredExpr),CurrentTask()->data_heap));
+  if (!expr)
+    return nullptr;
+  *expr={aot.asm_expressions,machine,distances,0,0,false,false};
+  aot.asm_expressions=expr;
+  distances=nullptr;
+  return expr;
+}
 
 static bool AsmAddGlobal(const CCmpCtrl &cc,const CAOT *aot,CAsmValue &value,
                          const char *name,int sign)
@@ -73,6 +108,113 @@ static bool AsmAddGlobal(const CCmpCtrl &cc,const CAOT *aot,CAsmValue &value,
     }
   }
   return false;
+}
+
+static bool AsmResolveNames(const CCmpCtrl &cc,CAOT &aot,CAsmValue &value,
+                            const char *plus,const char *minus,size_t line_num)
+{
+  const char *missing=nullptr;
+  if (plus && !AsmAddGlobal(cc,&aot,value,plus,1))
+    missing=plus;
+  else if (minus && !AsmAddGlobal(cc,&aot,value,minus,-1))
+    missing=minus;
+  if (!missing)
+    return true;
+  const uint64_t args[]{line_num,reinterpret_cast<uintptr_t>(missing)};
+  PrintErrCpp("Undefined sym at line:%04d %s\n",2,args,nullptr);
+  return false;
+}
+
+static bool AsmAddSymbol(const CCmpCtrl &cc,const CAOT *aot,CCodeCtrl *coc,
+                         CAsmValue &value,const CAsmSymbol *symbol,int sign,
+                         const char *&ref)
+{
+  if (!symbol)
+    return true;
+  if (symbol->block) {
+    value.Add(AsmOrigin(*symbol->block)+symbol->offset,sign,true);
+    return true;
+  }
+  if (auto *var=symbol->var) {
+    uint64_t address;
+    if (!AsmGlobalAddress(*var,aot,address))
+      return false;
+    value.Add(address,sign,aot!=nullptr);
+    return true;
+  }
+  if (coc && !symbol->imported) {
+    if (auto *label=coc->GoToLabelFind(symbol->name)) {
+      size_t offset=coc->code[label->ic].data;
+      value.Add(offset+(aot ? aot->size : 0),sign,true);
+      return true;
+    }
+  }
+  if (!symbol->scope && AsmAddGlobal(cc,aot,value,symbol->name,sign))
+    return true;
+  if (!aot || symbol->scope || symbol->imported)
+    return false;
+  ref=symbol->name;
+  return true;
+}
+
+static bool AsmEvalDeferred(CCmpState &state,CAOT &aot,CAsmDeferredExpr &expr,
+                            size_t line_num)
+{
+  if (expr.ready)
+    return true;
+  for (auto *term=expr.distances;term;term=term->next) {
+    CAsmLabelPart *parts[]{&term->plus,&term->minus};
+    for (auto *part:parts) {
+      if (!part->name)
+        continue;
+      CAsmValue value{0,0,false};
+      if (!AsmResolveNames(state.cc,aot,value,part->name,nullptr,line_num))
+        return false;
+      part->value=value.num-value.bases*expr.base;
+      part->bases=value.bases;
+    }
+    if (term->plus.bases!=term->minus.bases)
+      return false;
+  }
+  if (!CmpCall(state,expr.machine,expr.value))
+    return false;
+  Free(expr.machine);
+  AsmLabelDistancesDel(expr.distances);
+  expr.machine=nullptr;
+  expr.distances=nullptr;
+  expr.ready=true;
+  return true;
+}
+
+static bool AsmPrepareDeferred(CCmpState &state,CAOT &aot,CCodeCtrl *coc,
+                               CAsmDeferredExpr &expr,size_t origin,size_t line_num)
+{
+  if (expr.prepared)
+    return true;
+  auto *heap=CurrentTask()->data_heap;
+  bool pending=false;
+  expr.base=coc ? origin : 0;
+  for (auto *term=expr.distances;term;term=term->next) {
+    CAsmLabelPart *parts[]{&term->plus,&term->minus};
+    for (auto *part:parts) {
+      if (!part->symbol)
+        continue;
+      CAsmValue value{0,0,false};
+      const char *name=nullptr;
+      if (!AsmAddSymbol(state.cc,&aot,coc,value,part->symbol,1,name))
+        return false;
+      // A later assembly block may define the label. The current
+      // assembler's symbol does not live past the end of its block.
+      if (name && !(part->name=StrNew(name,heap)))
+        return false;
+      part->symbol=nullptr;
+      part->value=value.num-value.bases*expr.base;
+      part->bases=value.bases;
+      pending|=name!=nullptr;
+    }
+  }
+  expr.prepared=true;
+  return pending || AsmEvalDeferred(state,aot,expr,line_num);
 }
 
 static bool AsmWriteValue(CAOT *aot,CAsmValue value,size_t rip,unsigned width,
@@ -119,50 +261,31 @@ static bool AOTAsmRefAdd(CAOT &aot,const CAsmUnresolvedRef &fix,size_t rip,
   if (minus)
     MemCpy(names+plus_len,minus,minus_len);
   *ref={aot.asm_unresolved,nullptr,value,plus ? names : nullptr,
-        minus ? names+plus_len : nullptr,rip,fix.line_num,fix.width,fix.relative};
+        minus ? names+plus_len : nullptr,fix.num.deferred,rip,fix.line_num,
+        fix.width,fix.relative};
   aot.asm_unresolved=ref;
   return true;
 }
 
-bool AsmResolve(CCmpCtrl &cc,CAOT *aot,CCodeCtrl *coc,size_t origin,
+bool AsmResolve(CCmpState &state,CAOT *aot,CCodeCtrl *coc,size_t origin,
                 const CAsmUnresolvedRef &fix,uint8_t *dest,uintptr_t base)
 {
+  auto &cc=state.cc;
   CAsmValue value{fix.num.addend,0,fix.num.c_address};
   const char *plus_ref=nullptr,*minus_ref=nullptr;
-  auto add=[&](const CAsmSymbol *symbol,int sign,const char *&ref) {
-    if (!symbol)
-      return true;
-    if (symbol->block) {
-      value.Add(AsmOrigin(*symbol->block)+symbol->offset,sign,true);
-      return true;
-    }
-    if (auto *var=symbol->var) {
-      uint64_t address;
-      if (!AsmGlobalAddress(*var,aot,address))
-        return false;
-      value.Add(address,sign,aot!=nullptr);
-      return true;
-    }
-    if (coc && !symbol->imported) {
-      if (auto *label=coc->GoToLabelFind(symbol->name)) {
-        size_t offset=coc->code[label->ic].data;
-        value.Add(offset+(aot ? aot->size : 0),sign,true);
-        return true;
-      }
-    }
-    if (!symbol->scope && AsmAddGlobal(cc,aot,value,symbol->name,sign))
-      return true;
-    if (!aot || symbol->scope || symbol->imported)
-      return false;
-    ref=symbol->name;
-    return true;
-  };
   auto *symbol=fix.num.plus ? fix.num.plus : fix.num.minus;
   const auto *import=symbol && symbol->var &&
                      (symbol->var->flags & (GVF_IMPORT | GVF_ALIAS))
       ? symbol->var->sym.import_name
       : symbol && symbol->imported ? symbol->name : nullptr;
   const size_t rip=origin+fix.offset;
+  if (auto *expr=fix.num.deferred) {
+    if (!aot || !AsmPrepareDeferred(state,*aot,coc,*expr,origin,fix.line_num))
+      return false;
+    if (!expr->ready)
+      return AOTAsmRefAdd(*aot,fix,rip,value,nullptr,nullptr);
+    value.num+=expr->value;
+  }
   if (aot && import) {
     if (fix.num.plus && fix.num.minus)
       return false;
@@ -173,7 +296,8 @@ bool AsmResolve(CCmpCtrl &cc,CAOT *aot,CCodeCtrl *coc,size_t origin,
       return AOTAsmImportAdd(*symbol,rip,type);
     return AOTRelAdd(*aot,rip,nullptr,import,type);
   }
-  if (!add(fix.num.plus,1,plus_ref) || !add(fix.num.minus,-1,minus_ref))
+  if (!AsmAddSymbol(cc,aot,coc,value,fix.num.plus,1,plus_ref) ||
+      !AsmAddSymbol(cc,aot,coc,value,fix.num.minus,-1,minus_ref))
     return false;
   if (plus_ref || minus_ref)
     return AOTAsmRefAdd(*aot,fix,rip,value,plus_ref,minus_ref);
@@ -194,23 +318,20 @@ bool AOTAsmBind(CAOT &aot,CAOTBinBlk &block)
   return true;
 }
 
-bool AOTGlblsResolve(CCmpCtrl &cc,CAOT &aot)
+bool AOTGlblsResolve(CCmpState &state,CAOT &aot)
 {
+  auto &cc=state.cc;
   for (auto *ref=aot.asm_unresolved; ref; ref=ref->next) {
     if (!ref->dest)
       return false;
     auto value=ref->value;
-    const char *name=nullptr;
-    if (ref->plus && !AsmAddGlobal(cc,&aot,value,ref->plus,1))
-      name=ref->plus;
-    else if (ref->minus && !AsmAddGlobal(cc,&aot,value,ref->minus,-1))
-      name=ref->minus;
-    if (name) {
-      const uint64_t args[]{ref->line_num,reinterpret_cast<uintptr_t>(name)};
-      PrintErrCpp("Undefined sym at line:%04d %s\n",2,args,nullptr);
-      return false;
+    if (auto *expr=ref->expression) {
+      if (!AsmEvalDeferred(state,aot,*expr,ref->line_num))
+        return false;
+      value.num+=expr->value;
     }
-    if (!AsmWriteValue(&aot,value,ref->rip,ref->width,ref->relative,ref->dest,
+    if (!AsmResolveNames(cc,aot,value,ref->plus,ref->minus,ref->line_num) ||
+        !AsmWriteValue(&aot,value,ref->rip,ref->width,ref->relative,ref->dest,
                        0,ref->line_num,ref->plus ? ref->plus : ref->minus))
       return false;
   }
@@ -222,6 +343,12 @@ void AOTAsmRefsDel(CAOT &aot)
   while (auto *ref=aot.asm_unresolved) {
     aot.asm_unresolved=ref->next;
     Free(ref);
+  }
+  while (auto *expr=aot.asm_expressions) {
+    aot.asm_expressions=expr->next;
+    AsmLabelDistancesDel(expr->distances);
+    Free(expr->machine);
+    Free(expr);
   }
 }
 

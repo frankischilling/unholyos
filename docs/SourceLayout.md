@@ -4741,6 +4741,20 @@ following `Compiler/PrsExp.HC::PrsUnaryModifier`. The cast sets the pointer
 class for subsequent arithmetic. The test checks that casting an imported
 `I64i` address to `U8 *` scales an addition by one byte.
 
+AOT assembly expressions can use the distance between labels in the same
+module when computing a typed imported address. Following
+`Compiler/AsmResolve.HC::AsmResolve` and `AOTGlblsResolve`, unresolved
+distances are supplied to the compiled expression after the labels are
+laid out. The compiler records the typed import at the original expression
+site. `make test-aot-asm-label-distances` checks forward and backward
+labels, a label in a later assembly block and late linking with a provider.
+The assembler keeps known addresses as `IC_ABS_ADDR` operands and reads
+forward addresses from their resolved slots, following `Compiler/PrsExp.HC`.
+The address subtraction uses the register sequence in
+`Compiler/BackA.HC::ICSub`. The test compares the patch records with the
+distance on either side of the import, including a forward distance on
+the left.
+
 `Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
 epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies
 after inline assembly because the jump follows the assembly and its removal

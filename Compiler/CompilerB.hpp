@@ -766,6 +766,9 @@ void ICBranchMemOp(CCodeOut &out,CMemOp op,CRawType type,const CBranchMemory &me
                     uint8_t reg=0,unsigned suffix=0);
 bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &operand,unsigned bit,CIntermediateCode &branch);
+bool ICLoadAsmAddr(CCodeOut &out,const CIntermediateCode &node,uint8_t reg=0);
+void ICSubAsmAddr(CCodeOut &out,const CIntermediateCode &left,
+                  const CIntermediateCode &right);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
 uint8_t FltArithGroup(CICode op,bool reverse);
 uint16_t ICBuiltInFloatConst(uint64_t bits,bool no_builtin_const);

@@ -1130,6 +1130,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.MoveRAX(node.data);
     return true;
   }
+  if (ICIsAsmAddr(op))
+    return ICLoadAsmAddr(out,node);
   if (op == IC_IMM_I64 || op == IC_IMM_F64) {
     out.MoveRAX(node.data);
     return true;
@@ -1200,6 +1202,11 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     const auto comparison=reversed?(op==IC_LESS?IC_GREATER:IC_LESS_EQU):op;
     out.Test();
     out.SetBool(CmpCondition(comparison,false));
+    return true;
+  }
+  if (op==IC_SUB && !out.r9_live && ICIsAsmAddr(code[node.left].code) &&
+      ICIsAsmAddr(code[node.right].code)) {
+    ICSubAsmAddr(out,code[node.left],code[node.right]);
     return true;
   }
   if (op==IC_SUB && code[node.left].code==IC_IMM_I64 &&
