@@ -981,9 +981,10 @@ private:
         if (cc.token == TK_IDENT && AsmKeyword(cc.cur_str) == AKW_DUP) {
           Lex(state);
           CAsmNum value;
-          uint64_t count;
+          uint64_t count, numeric_value;
           if (!AsmNumericValue(n,count,true) || count > (INT32_MAX - size - origin) / width ||
-              !Eat('(') || !Expression(value) || !Eat(')')) {
+              !Eat('(') || !Expression(value) ||
+              !AsmNumericValue(value,numeric_value,true) || !Eat(')')) {
             failed = true;
             break;
           }

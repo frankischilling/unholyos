@@ -1004,5 +1004,10 @@ static void VerifyAsmLabelLayout(CCharacterGraphicsTest &test)
   test.enter_setup(R"(FileWrite("PADLATE.HC",pad,StrLen(pad));)");
   test.enter_setup(R"("Forward count %d\n",Cmp("PADLATE.HC",,"PADLATE.BIN");)");
   test.wait_text("Forward count 1");
+  test.enter_setup(R"(StrCpy(pad,"asm {DU64 2 DUP(DupAhead);\n");)");
+  test.enter_setup(R"(CatPrint(pad,"DupAhead:\nDU64 37;}\n");)");
+  test.enter_setup(R"(FileWrite("PADVALUE.HC",pad,StrLen(pad));)");
+  test.enter_setup(R"("Forward value %d\n",Cmp("PADVALUE.HC",,"PADVALUE.BIN");)");
+  test.wait_text("Forward value 1");
   std::cout<<"Label expressions in DUP and ALIGN matched TempleOS\n";
 }
