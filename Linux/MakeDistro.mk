@@ -28,6 +28,9 @@ DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC)
 		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD
 DISTRO_MEDIA += Adam/DevInfo.HC
 DISTRO_ARGS += --file-at Adam/DevInfo.HC "$(ADAM_STARTUP_ROOT)Adam/DevInfo.HC"
+CORE_LANGUAGE_DEMOS := $(addprefix Demo/,DateTime.HC Define.HC Exceptions.HC NullCase.HC ParenWarn.HC)
+DISTRO_MEDIA += $(CORE_LANGUAGE_DEMOS)
+DISTRO_ARGS += $(foreach source,$(CORE_LANGUAGE_DEMOS),--file-at $(source) $(source))
 DISTRO_MEDIA += Demo/OnceDemo.HC
 DISTRO_ARGS += --file-at Demo/OnceDemo.HC Demo/OnceDemo.HC
 DISTRO_MEDIA += Doc/Comm.HC
