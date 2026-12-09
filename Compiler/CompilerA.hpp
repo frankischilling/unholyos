@@ -919,6 +919,7 @@ void AOTRelResolve(CAOT &aot, const void *before, const void *after);
 // The returned code belongs to the current task's executable heap.
 // Parsing starts at cc.token and leaves the first token after the expression.
 uint8_t *LexExpression2Bin(CCmpCtrl &cc, CRawType &type);
+CRawType PrsStmtResultType(const CIntermediateCode &node);
 uint8_t *LexStatementExpression2Bin(CCmpState &state, CRawType &type,
                                     CAOT *aot = nullptr, size_t *size = nullptr);
 uint8_t *LexTypedExpression2Bin(CCmpState &state, CRawType type,

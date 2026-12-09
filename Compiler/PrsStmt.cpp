@@ -1455,7 +1455,12 @@ static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type,
     CPrsStmt ps(state, coc);
     if (!ps.Statement(0, NO_IC, semicolon))
       return false;
-    type = print ? RT_U0 : RT_I64;
+    type=RT_I64;
+    if (coc.first==NO_IC)
+      return !coc.failed;
+    const auto &last=coc.code[coc.last];
+    if (last.code==IC_END_EXP && last.left!=NO_IC)
+      type=PrsStmtResultType(coc.code[last.left]);
     machine = COCCompile(coc, NO_IC, type, nullptr, aot, &size);
     if (machine && coc.has_misc_data)
       cc.flags |= CCF_HAS_MISC_DATA;

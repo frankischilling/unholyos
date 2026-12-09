@@ -1623,6 +1623,9 @@ accepted in function bodies, `for` initializers, and `for` increments.
 The increment accepts a statement, including a block or conditional.
 `PrsStmt.cpp::PrsLoop` parses it before the body and links its instructions
 after the body, as `PrsFor` does in `Compiler/PrsStmt.HC`.
+A block with no intermediate instructions returns `INVALID_PTR`. A block
+ending in an expression reports that expression's raw type, including a
+floating-point result after a comma.
 Restore compares the saved and active records in 64-bit words. It writes
 the changed words, preserving the same frame contents with fewer writes.
 `LexSavePointProbe.HC` checks these rules and the release of outstanding

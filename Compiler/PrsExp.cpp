@@ -1005,6 +1005,15 @@ uint32_t PrsPrint(CCmpState &state, CCodeCtrl &coc)
   return ps.PrsPrint();
 }
 
+CRawType PrsStmtResultType(const CIntermediateCode &node)
+{
+  const auto type=node.type;
+  // LexStmt2Bin reports narrow values and standalone unsigned calls as I64.
+  if ((IsInt(type) && TypeSize(type)<8) || (node.code==IC_CALL && type==RT_U64))
+    return RT_I64;
+  return type;
+}
+
 static uint8_t *LexExpressionBin(CCmpState &state, CRawType &type, bool convert,
                                  bool statement = false, bool strings = false,
                                  CAOT *aot = nullptr, size_t *size = nullptr)
@@ -1029,13 +1038,8 @@ static uint8_t *LexExpressionBin(CCmpState &state, CRawType &type, bool convert,
     coc.Append(IC_END_EXP,root);
     root=cc.token==TK_STR || cc.token==TK_CHAR_CONST ? ps.PrsPrint() : ps.Parse();
   }
-  if (!convert) {
-    type = coc.code[root].type;
-    // LexStmt2Bin reports narrow values and standalone unsigned calls as I64.
-    if (statement && ((IsInt(type) && TypeSize(type) < 8) ||
-                      (coc.code[root].code == IC_CALL && type == RT_U64)))
-      type = RT_I64;
-  }
+  if (!convert)
+    type=statement ? PrsStmtResultType(coc.code[root]) : coc.code[root].type;
   auto *machine = COCCompile(coc, root, type, nullptr, aot, size);
   if (machine && coc.has_misc_data)
     cc.flags |= CCF_HAS_MISC_DATA;

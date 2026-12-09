@@ -128,6 +128,27 @@ done:
   return sum;
 }
 
+Bool CmpControlBlockResult(U8 *source,I64 expected_type,I64 expected_bits,
+      I64 expected_token,Bool has_code=TRUE)
+{
+  CCmpCtrl *cc=CmpCtrlNew(source,CCF_DONT_FREE_BUF);
+  I64 type,bits=0;
+  U8 *code;
+  Bool okay;
+  Lex(cc);
+  code=LexStmt2Bin(cc,&type);
+  if (code && code!=INVALID_PTR) {
+    bits=Call(code);
+    Free(code);
+    okay=has_code;
+  } else
+    okay=!has_code && code==INVALID_PTR;
+  okay=okay && type==expected_type && bits==expected_bits &&
+        cc->token==expected_token;
+  CmpCtrlDel(cc);
+  return okay;
+}
+
 U0 CmpControlProbe()
 {
   I64 checks=0,result;
@@ -186,6 +207,11 @@ U0 CmpControlProbe()
     checks|=131072;
   if (CmpControlForStep==218)
     checks|=262144;
+  if (CmpControlBlockResult("{};",RT_I64,0,';',FALSE) &&
+      CmpControlBlockResult("{40+2;};",RT_I64,42,';') &&
+      CmpControlBlockResult("{2.0+0.5;};",RT_F64,0x4004000000000000,';') &&
+      CmpControlBlockResult("{1;},2.5;",RT_F64,0x4004000000000000,TK_EOF))
+    checks|=524288;
   "Compiler control %X DONE\n",checks;
 }
 CmpControlProbe;
