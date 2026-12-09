@@ -57,17 +57,29 @@ static void VerifyVGASpriteAnimations(CCharacterGraphicsTest &test)
     return ReadPhysical<1>(test.vm,draw)[0]!=old_draw &&
            ReadPhysical<1>(test.vm,song)[0]!=old_song;
   },"Elephant did not start drawing and playing music");
-  const auto initial=CaptureDemoVGA(test,"elephant-first");
-  test.wait([&](const auto &) {
-    const auto frame=CaptureDemoVGA(test,"elephant-moving");
-    size_t changes=0;
-    for (size_t y=320;y<460;y++)
-      for (size_t x=16;x<140;x++) {
+  auto footprint=[](const Bytes &rgb) {
+    std::vector<bool> gray;
+    for (size_t y=195;y<420;y++)
+      for (size_t x=175;x<390;x++) {
         const auto pos=(y*640+x)*3;
-        changes+=initial[pos]!=frame[pos] || initial[pos+1]!=frame[pos+1] ||
-                 initial[pos+2]!=frame[pos+2];
+        gray.push_back(rgb[pos]<=200 &&
+                       rgb[pos]==rgb[pos+1] && rgb[pos]==rgb[pos+2]);
       }
-    return changes>=100;
+    return gray;
+  };
+  std::vector<bool> initial;
+  test.wait([&](const auto &) {
+    initial=footprint(CaptureDemoVGA(test,"elephant-first"));
+    return std::ranges::count(initial,true)>500;
+  },"Elephant did not draw its lower body");
+  test.wait([&](const auto &) {
+    const auto frame=footprint(CaptureDemoVGA(test,"elephant-moving"));
+    if (std::ranges::count(frame,true)<=500)
+      return false;
+    size_t changes=0;
+    for (size_t i=0;i<frame.size();i++)
+      changes+=initial[i]!=frame[i];
+    return changes>=12;
   },"Elephant did not animate its sprite");
   const auto before=ReadPhysical<1>(test.vm,updates)[0];
   const auto start=Clock::now();
