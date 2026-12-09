@@ -3,7 +3,8 @@
 extern uint64_t sys_font_std[256];
 
 static bool BootScreenHas(const fs::path &screen,std::string_view text,
-                          uint8_t background=255)
+                          uint8_t background=255,size_t columns=80,
+                          std::string_view preceding={})
 {
   std::ifstream file(screen,std::ios::binary);
   std::string magic;
@@ -14,6 +15,7 @@ static bool BootScreenHas(const fs::path &screen,std::string_view text,
   Bytes rgb(width*height*3);
   Check(bool(file.read(reinterpret_cast<char *>(rgb.data()),rgb.size())),
         "Incomplete reference screen capture");
+  bool ready=preceding.empty();
   for (int y=0;y<height;y+=8) {
     std::array<uint64_t,80> row{};
     for (int x=0;x<width;x++) {
@@ -24,9 +26,13 @@ static bool BootScreenHas(const fs::path &screen,std::string_view text,
           row[x/8]|=uint64_t{1}<<(dy*8+(x&7));
       }
     }
-    if (std::search(row.begin(),row.end(),text.begin(),text.end(),
-                    [](uint64_t glyph,unsigned char ch) { return glyph==sys_font_std[ch]; })!=row.end())
-      return true;
+    const auto end=row.begin()+std::min(columns,row.size());
+    const auto has=[&](std::string_view marker) {
+      return std::search(row.begin(),end,marker.begin(),marker.end(),
+          [](uint64_t glyph,unsigned char ch) {return glyph==sys_font_std[ch];})!=end;
+    };
+    if (ready && has(text)) return true;
+    if (!ready && has(preceding)) ready=true;
   }
   return false;
 }

@@ -41,8 +41,14 @@ static_assert(sizeof(CElTorito)==64 && offsetof(CElTorito,bootable)==32 &&
 
 CDvdExtent DvdExtent(size_t clus,size_t size)
 {
-  size_t shift=clus%4;
-  return {clus/4,size/DVD_BLK_SIZE+(size%DVD_BLK_SIZE!=0)+(shift!=0),shift};
+  const size_t shift=clus%4,tail=size%DVD_BLK_SIZE;
+  CDvdExtent extent{clus/4,size/DVD_BLK_SIZE+(tail!=0)+(shift!=0),shift};
+  if (shift && tail && tail+shift*BLK_SIZE<=DVD_BLK_SIZE && !DvdExtentFits(extent)) {
+    auto exact=extent;
+    exact.sectors--;
+    if (DvdExtentFits(exact)) return exact;
+  }
+  return extent;
 }
 
 CDvdExtentResult RedSeaISO9660Stage1(uint8_t *loader,const CDvdExtent &extent)

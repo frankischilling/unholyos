@@ -697,9 +697,10 @@ still uses a temporary RAM volume.
 The source reference is [TempleOS at c26482bb6ad3f80106d28504ec5db3c6a360732c](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c). Keep the checkout outside UnholyOS and verify the revision before comparing source. The reference ISO used for the VM comparison contained the same `0000Boot/0000Kernel.BIN.C` bytes as that checkout.
 
 - `Adam/Opt/Boot/DskISORedSea.HC` writes the descriptors, El Torito catalog, and stage-one boot image. The host builder and guest writer share the descriptor and loader code.
-  The host builder aligns the kernel to an optical sector when the
-  reference loader's extra read for an unaligned extent would reach
-  the relocated loader at `0x96600`.
+  When the reference's extra read would reach the relocated loader at
+  `0x96600`, both builders use the exact sector count if it fits. The
+  host builder can also align the kernel to an optical sector when
+  its position would still exceed the limit.
 - `Adam/Opt/Boot/BootDVD.HC` starts at `BDVD_START`, relocates to low memory above the kernel area, reads the kernel one DVD block at a time, and shifts it down to `BOOT_RAM_BASE`. The high half of EAX carries the RedSea shift and EBX carries the DVD block.
 - `Kernel/KernelA.HH` defines `CBinFile`, `CKernel`, and `CGDT`. The disk image uses their startup layout. The linker fixes the kernel at the DVD address. `MakeBIN --kernel-image` packs the ELF sections and appends TOSB exports for `LoadKernel`. The reference applies its relocation records during startup, while the native image contains its final addresses from the link.
 - `Kernel/KStart16.HC`, `Kernel/KStart32.HC`, and `Kernel/KStart64.HC` describe the real-mode firmware calls, the change to flat 32-bit segments, and the change to 64-bit mode.

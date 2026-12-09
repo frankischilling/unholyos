@@ -4,21 +4,22 @@
 
 static void WaitOriginalInstall(CMonitor &vm,const fs::path &screen,
                                 std::string_view marker,std::chrono::seconds timeout,
-                                std::chrono::milliseconds poll=250ms)
+                                std::chrono::milliseconds poll=250ms,
+                                std::string_view preceding={})
 {
   const auto deadline=Clock::now()+timeout;
   do {
     vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
                screen.string()+R"("}})");
-    if (BootScreenHas(screen,marker)) return;
+    if (BootScreenHas(screen,marker,255,preceding.empty()?80:40,preceding)) return;
     std::this_thread::sleep_for(poll);
   } while (Clock::now()<deadline);
   throw std::runtime_error("Missing "+std::string(marker)+" in "+screen.string());
 }
 
-static void OriginalInstallClick(CMonitor &vm,int horizontal)
+static void OriginalInstallClick(CMonitor &vm,int horizontal,int vertical=0)
 {
-  vm.Hmp("mouse_move "+std::to_string(horizontal)+" 0");
+  vm.Hmp("mouse_move "+std::to_string(horizontal)+' '+std::to_string(vertical));
   std::this_thread::sleep_for(150ms);
   vm.Hmp("mouse_button 1");
   std::this_thread::sleep_for(80ms);
@@ -66,11 +67,17 @@ static void BootOriginalInstall(const char *qemu,const fs::path &disk,
         menu.find("Selection:")!=std::string::npos,"Missing installed master boot menu");
   vm.Hmp(letter=='C'?"sendkey 1 150":"sendkey 2 150");
   const auto screen=dir/"desktop.ppm";
-  WaitOriginalInstall(vm,screen,std::string(1,letter)+":/Home>",90s);
-  WaitOriginalInstall(vm,screen,"Take Tour(y or n)?",90s);
-  OriginalInstallClick(vm,-220);
+  const auto prompt=std::string(1,letter)+":/Home>";
+  constexpr std::string_view tour="Take Tour(y or n)?";
+  WaitOriginalInstall(vm,screen,tour,90s);
+  // Focus the title bar so the click leaves the document cursor in place.
+  for (unsigned i=0;i<8;i++) {
+    vm.Hmp("mouse_move -120 -120");
+    std::this_thread::sleep_for(30ms);
+  }
+  OriginalInstallClick(vm,180,22);
   vm.Hmp("sendkey n 150");
-  std::this_thread::sleep_for(350ms);
+  WaitOriginalInstall(vm,screen,prompt,45s,250ms,"Take Tour");
   TypeGuestText(vm,R"("Wizard boot %d\n",6*7;)",false);
   vm.Hmp("sendkey ret 100");
   WaitOriginalInstall(vm,screen,"Wizard boot 42",90s);
