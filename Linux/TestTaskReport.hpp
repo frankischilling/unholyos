@@ -20,13 +20,14 @@ static void VerifyTaskReport(CCharacterGraphicsTest &test,unsigned cpus)
   std::ostringstream address;
   address<<std::uppercase<<std::hex<<std::setfill('0')<<std::setw(8)<<child;
   const auto tag=address.str();
-  test.cmd("DocClear;TaskRep;");
+  test.cmd(R"(DocClear;TaskRep;"TaskRep ready %d\n",mp_cnt;)");
+  const auto ready="TaskRep ready "+std::to_string(cpus);
   const auto cells=test.wait([&](const auto &frame) {
     const auto screen=test.visible(frame);
     const auto index=screen.find(tag);
-    return screen.find("CPU00")!=std::string::npos && index!=std::string::npos &&
+    return screen.find(ready)!=std::string::npos && index!=std::string::npos &&
            screen.find("Report child",index)<screen.find('\n',index);
-  },"TaskRep did not render the child next to its macro link");
+  },"TaskRep did not finish with the child next to its macro link");
   const auto screen=test.visible(cells);
   for (unsigned cpu=0;cpu<cpus;cpu++) {
     std::ostringstream heading;
