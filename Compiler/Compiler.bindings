@@ -18,6 +18,7 @@ export pf_depth pf_depth
 export pf_prof_active pf_prof_active
 
 export CmpHC Cmp
+export HashEntrySize2HC HashEntrySize2
 export HashTableSize2HC HashTableSize2
 export ExePutSHC ExePutS
 export ExePrintHC ExePrint
@@ -51,6 +52,7 @@ export CmpCtrlNewHC CmpCtrlNew
 export CmpCtrlDelHC CmpCtrlDel
 export CmpCtrlSizeHC CmpCtrlSize
 export LexGetCharHC LexGetChar
+export LexSkipEolHC LexSkipEol
 export LexFirstRemHC LexFirstRem
 export LexAttachDocHC LexAttachDoc
 export LexPushHC LexPush
@@ -58,6 +60,10 @@ export LexPopRestoreHC LexPopRestore
 export LexPopNoRestoreHC LexPopNoRestore
 export LexHC Lex
 export PrsKeyWordHC PrsKeyWord
+export LexPutLineHC LexPutLine
+export LexPutPosHC LexPutPos
+export LexPutTokenHC LexPutToken
+export LexWarnHC LexWarn
 export LexExceptHC LexExcept
 export LexExtStrHC LexExtStr
 export LexD2I32HC LexD2I32
