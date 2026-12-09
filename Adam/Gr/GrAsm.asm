@@ -368,6 +368,8 @@ GrZoomPlane:
 	JLE	.pad
 	CMP	EBP,256
 	JE	.unit
+	CMP	EBP,512
+	JE	.double
 .expand:
 	MOVZX	ECX,BYTE [RSI]
 	INC	RSI
@@ -397,6 +399,15 @@ GrZoomPlane:
 	STOSB
 	CMP	RSI,R11
 	JB	.unit
+	JMP	.pad
+.double:
+	MOVZX	ECX,BYTE [RSI]
+	INC	RSI
+	MOVZX	EAX,BYTE [RDX+RCX]
+	MOV	AH,[RDX+RCX+256]
+	STOSW
+	CMP	RSI,R11
+	JB	.double
 .pad:
 	MOV	RCX,R12
 	XOR	EAX,EAX
