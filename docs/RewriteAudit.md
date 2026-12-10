@@ -309,7 +309,7 @@ Apps/X-Caliber/XCCtrls.HC
 </details>
 
 <details>
-<summary>Demo (48)</summary>
+<summary>Demo (46)</summary>
 
 ```text
 Demo/DbgDemo.HC
