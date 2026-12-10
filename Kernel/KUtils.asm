@@ -406,7 +406,7 @@ EXTERN FifoU8PeekCpp,FifoU8FlushCpp,FifoU8CntCpp
 EXTERN FifoI64NewCpp,FifoI64DelCpp,FifoI64InsCpp,FifoI64RemCpp
 EXTERN FifoI64PeekCpp,FifoI64FlushCpp,FifoI64CntCpp
 EXTERN QSortCpp,QSortI64Cpp,LstMatchCpp
-EXTERN FileReadCpp,FileNameAbsCpp,DirNameAbsCpp,DirCurCpp,DirFileCpp,ExtChgCpp,ExtDftCpp
+EXTERN FileReadGuestCpp,FileNameAbsCpp,DirNameAbsCpp,DirCurCpp,DirFileCpp,ExtChgCpp,ExtDftCpp
 EXTERN FileExtDotCpp
 EXTERN FileExtRemCpp
 EXTERN IsDotZCpp
@@ -921,7 +921,7 @@ HOLYC_CPP FifoI64CntHC,FifoI64CntCpp,1
 HOLYC_CPP QSortHC,QSortCpp,4
 HOLYC_CPP QSortI64HC,QSortI64Cpp,3
 HOLYC_CPP LstMatchHC,LstMatchCpp,3
-HOLYC_CPP FileReadHC,FileReadCpp,3
+HOLYC_CPP FileReadHC,FileReadGuestCpp,3
 HOLYC_CPP FileNameAbsHC,FileNameAbsCpp,2
 HOLYC_CPP DirNameAbsHC,DirNameAbsCpp,1
 HOLYC_CPP DirCurHC,DirCurCpp,2

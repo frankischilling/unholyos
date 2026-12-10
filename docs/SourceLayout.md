@@ -4583,6 +4583,14 @@ The scope leaves the caller's interrupt state alone between I/O operations.
 It releases its ownership before decompression and before the public
 `FileRead` diagnostic from `Kernel/BlkDev/DskFile.HC`. A directory entry
 with an unreadable extent still follows the filesystem's failure path.
+The HolyC file-read entry raises `Compress` for a complete archive header
+with an unsupported compression type or an expanded size beyond mapped
+memory, as in `Kernel/Compress.HC::ExpandBuf`. It frees the read buffer
+and path allocations before raising and leaves the caller's output
+arguments untouched. Native reads retain their null-returning failure
+path and the decoder's bounds checks. The whole-file extent probe checks
+both errors and compressed document save, reopen, replacement and deletion
+on FAT32 and RAM RedSea.
 
 Native resident file reads, writes and drive cache removal serialize
 access to the resident entries in Adam's hash table. A disk read holds
