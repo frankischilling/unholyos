@@ -4,6 +4,7 @@
 #include "../../Compiler/CompilerA.hpp"
 #include "../../Compiler/CompilerB.hpp"
 #include "../../Compiler/RuntimeHeaders.hpp"
+#include "GrExt.hpp"
 #include "GrGlbls.hpp"
 #include "SpriteMesh.hpp"
 
@@ -205,6 +206,9 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
   // Publish native adapters only after all startup source files have loaded.
   if (!GrInitStart(table))
     return "/Adam/Gr/GrInitB.HC";
+  auto *line=reinterpret_cast<CHashFun *>(HashSingleTableFind("GrHLine",table,HTT_FUN));
+  if (line && line->exe_addr && line->cls.sym.dbg_info)
+    GrBindHLineSource(*line);
   MeshClipBind(startup.vertices,startup.triangles);
   gr_point_offsets={
       reinterpret_cast<const int64_t *>(AdamSourceGlobal(table,"gr_x_offsets")->data_addr),

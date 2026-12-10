@@ -1508,7 +1508,11 @@ spans in `GrBitMap.HC`. They interpolate 32.32 depth from the original
 endpoints, apply window scroll and clipping, and keep the reference
 dither sample order even for rejected pixels. Solid copy and mono spans
 in offscreen or on-top contexts check depth and write the source color
-directly. `GrFillTri0` in
+directly. After Adam loads the graphics source, the `GrHLine` adapter in
+`GrBitMapDepth.asm` can test two adjacent depth entries at once for
+offscreen spans with constant depth. It counts equal depths as hits and
+rejects negative depths. Windowed, dithered, and multicore draws use
+the loaded HolyC entry from `GrBitMap.HC`. `GrFillTri0` in
 `GrPrimatives.cpp` preserves the scan direction and inclusive edges
 from `GrPrimatives.HC`, including the shared row in opposing sweeps.
 `GrFillPoly3` and `GrRect3` in `GrComposites.cpp` follow the triangle
