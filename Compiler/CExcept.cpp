@@ -206,9 +206,16 @@ static void ICPut(const CIntermediateCode &node,unsigned pass)
   } else if (pass>=5 && node.rhs.kind==COptRhsKind::Reg) {
     const uint64_t reg[]{node.rhs.reg,reinterpret_cast<uintptr_t>("ST_U64_REGS")};
     PrintCpp(" $PURPLE$ARG2:$FG$REG %Z",2,reg);
-  } else if (pass>=5 && node.rhs.kind==COptRhsKind::Frame) {
-    const uint64_t disp=uint64_t(node.rhs.disp);
-    PrintCpp(" $PURPLE$ARG2:$FG$%X[RBP]",1,&disp);
+  } else if (pass>=5 && node.rhs.kind==COptRhsKind::Memory) {
+    const auto &rhs=node.rhs;
+    const auto regs=reinterpret_cast<uintptr_t>("ST_U64_REGS");
+    const uint64_t base[]{uint64_t(rhs.disp),rhs.reg,regs};
+    PrintCpp(" $PURPLE$ARG2:$FG$%X[%Z",3,base);
+    if (rhs.index!=16) {
+      const uint64_t index[]{rhs.index,regs,1U<<rhs.shift};
+      PrintCpp("+%Z*%u",3,index);
+    }
+    PutS("]");
   }
   if (pass>=6 && node.stack_reg)
     PutS(" $PURPLE$STK:$FG$R9");

@@ -260,6 +260,13 @@ U0 AddressFoldNativeProbe()
   if (AddressNativeBytes("AddressFoldSwap",&AddressFoldSwap,0x0A8B41,3) &&
       AddressNativeBytes("AddressFoldSwap",&AddressFoldSwap,0x1289410B8941,6))
     res|=0x2000;
+  if (AddressNativeMem("AddressFoldIndexedSub",&AddressFoldIndexedSub,
+          0x2B,-1,TRUE,-1,8,0,0) &&
+      AddressNativeMem("AddressFoldIndexedDiv",&AddressFoldIndexedDiv,
+          0x8B,-1,TRUE,-1,8,0,1) &&
+      AddressNativeMem("AddressFoldIndexedShift",&AddressFoldIndexedShift,
+          0x8B,-1,TRUE,-1,8,0,1))
+    res|=0x4000;
   "Address fold native %X\n",res;
 }
 

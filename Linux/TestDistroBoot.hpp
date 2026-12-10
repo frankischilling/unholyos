@@ -18,6 +18,7 @@
 #include "TestDictionaryMarker.hpp"
 #include "TestSunMoon.hpp"
 #include "TestPrimes.hpp"
+#include "TestRangeDemos.hpp"
 #include "TestMulticoreDemos.hpp"
 #include "TestMPRadix.hpp"
 #include "TestCompilerLectures.hpp"
@@ -482,7 +483,7 @@ static bool IsDistroBootCpuMode(std::string_view mode)
     mode.remove_suffix(sizeof("-reference")-1);
   return mode=="--transform-demo" || mode=="--pole-zeros" ||
          mode=="--predator-prey" || mode=="--primes" || mode=="--mp-radix" ||
-         mode=="--multicore-demos" ||
+         mode=="--multicore-demos" || mode=="--range-demos" ||
          mode=="--shadow-demo" || mode=="--task-report";
 }
 
@@ -683,6 +684,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Linux/Fixtures/LanguageTemplatesProbe.HC",
                             "LanguageTemplatesProbe.HC","Linux/Fixtures");
     }
+    if (mode=="--range-demos") {
+      VerifyHostModuleMedia(media,"Demo/MagicPairs.HC","MagicPairs.HC","Demo");
+      VerifyHostModuleMedia(media,"Demo/Templates/MultiCore1.HC","MultiCore1.HC",
+                            "Demo/Templates");
+    }
     if (mode == "--horizontal-lines")
       VerifyHostModuleMedia(media,"Linux/Fixtures/HorizontalLinesProbe.HC",
                             "HorizontalLinesProbe.HC","Linux/Fixtures");
@@ -792,6 +798,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--primes")) {
       VerifyPrimes(test,cpus);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--range-demos")) {
+      VerifyRangeDemos(test,cpus);
       vm.Quit();
       return 0;
     }

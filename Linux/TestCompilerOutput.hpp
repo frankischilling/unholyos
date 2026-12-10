@@ -538,14 +538,14 @@ constexpr CTextProbe register_allocation_aot_probes[]{
 
 constexpr CTextProbe address_fold_probes[]{
     {"address-fold", "/AddressFoldProbe.HC", "",
-     "Address fold ", "Address fold ", "Address fold 1FFFFF\n", {}, true},
+     "Address fold ", "Address fold ", "Address fold 3FFFFF\n", {}, true},
     {"address-fold-native", "/AddressFoldNativeProbe.HC", "",
      "Address fold native ", "Address fold native ",
-     "Address fold native 3FFF\n", {}, true}};
+     "Address fold native 7FFF\n", {}, true}};
 constexpr CTextProbe address_fold_aot_probes[]{
     {"address-fold-aot", "/AddressFoldAOTProbe.HC", "",
      "Address fold AOT compile ", "Address fold AOT load ",
-     "Address fold AOT compile 0\nAddress fold 1FFFFF\nAddress fold AOT load 1\n",
+     "Address fold AOT compile 0\nAddress fold 3FFFFF\nAddress fold AOT load 1\n",
      {}, true}};
 
 constexpr std::string_view div_fault_exceptions[]{

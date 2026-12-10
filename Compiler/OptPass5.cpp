@@ -67,14 +67,17 @@ void OptPass5(CIntermediateCode *code,uint32_t count)
     }
     if (right.code!=IC_DEREF || TypeSize(right.type)!=8)
       continue;
-    // A direct frame slot needs neither an address computation nor a
-    // conversion. Read it after the left operand, including any mutations
-    // performed by the left subtree. Do not fold other memory expressions.
     const auto &addr=right.address;
-    if (!right.local_reg && addr.valid && addr.base==NO_IC &&
-        addr.index==NO_IC && !addr.shift && right.left<node.right &&
-        code[right.left].code==IC_RBP &&
-        code[right.left].data==uint64_t(int64_t(addr.disp)))
-      node.rhs={COptRhsKind::Frame,addr.disp,0};
+    if (!addr.valid)
+      continue;
+    if (addr.base==NO_IC && addr.index==NO_IC &&
+        (addr.shift || right.left>=node.right || code[right.left].code!=IC_RBP ||
+         code[right.left].data!=uint64_t(int64_t(addr.disp))))
+      continue;
+    // Direct frame and register addresses can read the RHS after the left
+    // operand runs, including any mutations it makes to the addressed data.
+    CDirectAddress direct;
+    if (DirectAddress(code,right,direct))
+      node.rhs={COptRhsKind::Memory,direct.disp,direct.base,direct.index,direct.shift};
   }
 }

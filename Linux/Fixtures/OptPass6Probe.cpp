@@ -176,7 +176,7 @@ void AddressProbe()
     Check(!p.Selected(outer) && p.Mask(),
           "R9 operand rejected on rerun without clearing metadata");
   }
-  for (auto kind:{COptRhsKind::Imm32,COptRhsKind::Reg,COptRhsKind::Frame}) {
+  for (auto kind:{COptRhsKind::Imm32,COptRhsKind::Reg,COptRhsKind::Memory}) {
     CProbe p;
     auto node=p.Binary();
     p.code[node].rhs={kind,7,14};

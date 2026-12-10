@@ -163,7 +163,7 @@ void AddressBytes()
 void BinaryBytes()
 {
   constexpr auto imm=COptRhsKind::Imm32,reg=COptRhsKind::Reg,
-                 frame=COptRhsKind::Frame;
+                 memory=COptRhsKind::Memory;
   Bytes(ICBinaryRhs(IC_ADD,{imm,127,0}),{0x48,0x83,0xC0,0x7F},"ADD imm8");
   Bytes(ICBinaryRhs(IC_SUB,{imm,-128,0}),{0x48,0x83,0xE8,0x80},"SUB imm8");
   Bytes(ICBinaryRhs(IC_OR,{imm,128,0}),{0x48,0x81,0xC8,0x80,0,0,0},
@@ -184,14 +184,18 @@ void BinaryBytes()
   Bytes(ICBinaryRhs(IC_AND,{reg,0,14}),{0x49,0x23,0xC6},"AND R14");
   Bytes(ICBinaryRhs(IC_OR,{reg,0,14}),{0x49,0x0B,0xC6},"OR R14");
   Bytes(ICBinaryRhs(IC_XOR,{reg,0,14}),{0x49,0x33,0xC6},"XOR R14");
-  Bytes(ICBinaryRhs(IC_ADD,{frame,-128,0}),{0x48,0x03,0x45,0x80},
+  Bytes(ICBinaryRhs(IC_ADD,{memory,-128,5}),{0x48,0x03,0x45,0x80},
         "ADD frame disp8");
-  Bytes(ICBinaryRhs(IC_SUB,{frame,-129,0}),
+  Bytes(ICBinaryRhs(IC_SUB,{memory,-129,5}),
         {0x48,0x2B,0x85,0x7F,0xFF,0xFF,0xFF},"SUB frame disp32");
-  Bytes(ICBinaryRhs(IC_MUL,{frame,128,0}),
+  Bytes(ICBinaryRhs(IC_MUL,{memory,128,5}),
         {0x48,0x0F,0xAF,0x85,0x80,0,0,0},"IMUL frame disp32");
-  Bytes(ICBinaryRhs(IC_GREATER,{frame,0,0}),{0x48,0x3B,0x45,0},
+  Bytes(ICBinaryRhs(IC_GREATER,{memory,0,5}),{0x48,0x3B,0x45,0},
         "CMP frame zero displacement");
+  Bytes(ICBinaryRhs(IC_ADD,{memory,-8,12,13,3}),{0x4B,0x03,0x44,0xEC,0xF8},
+        "ADD from indexed memory using extended registers");
+  Bytes(ICBinaryRhs(IC_GREATER,{memory,-8,12,13,3},13),
+        {0x4F,0x3B,0x6C,0xEC,0xF8},"CMP register against indexed memory");
   for (auto op:{IC_EQU_EQU,IC_NOT_EQU,IC_LESS,IC_GREATER_EQU,IC_GREATER,
                IC_LESS_EQU})
     Bytes(ICBinaryRhs(op,{reg,0,12}),{0x49,0x3B,0xC4},
@@ -200,7 +204,7 @@ void BinaryBytes()
   Check(!ICBinaryRhs(IC_ADD,{}).count,"Reject generic stack operand");
   Check(!ICBinaryRhs(IC_DIV,{imm,3,0}).count,"Reject division");
   Check(!ICBinaryRhs(IC_SHL,{reg,0,12}).count,"Reject variable shift");
-  Check(!ICBinaryRhs(IC_AND_AND,{frame,8,0}).count,"Reject logical operator");
+  Check(!ICBinaryRhs(IC_AND_AND,{memory,8,5}).count,"Reject logical operator");
 }
 
 struct CProbe
@@ -245,7 +249,7 @@ struct CProbe
 void OperandSelection()
 {
   constexpr auto imm=COptRhsKind::Imm32,reg=COptRhsKind::Reg,
-                 frame=COptRhsKind::Frame,stack=COptRhsKind::Stack;
+                 memory=COptRhsKind::Memory,stack=COptRhsKind::Stack;
   CProbe p;
   auto left=p.Add(IC_CALL,RT_I64,NO_IC,0);
   auto small=p.Int(uint64_t(-129)),large=p.Int(0x100000000ULL);
@@ -275,16 +279,23 @@ void OperandSelection()
   auto remainder=p.Add(IC_MOD,RT_U64,left,frameu);
   auto shift=p.Add(IC_SHR,RT_U64,left,allocated);
   auto narrow_add=p.Add(IC_ADD,RT_I64,left,narrow_reg);
+  auto indexed=p.Frame(RT_I64,-88),base=p.Frame(RT_I64,-96,12);
+  auto index=p.Frame(RT_I64,-104,13);
+  p.code[indexed].address={base,index,-8,3,true};
+  auto indexed_op=p.Add(IC_ADD,RT_I64,left,indexed);
   p.Run();
-  p.Choice(add,frame,-8,0,"Direct I64 frame RHS");
+  p.Choice(add,memory,-8,5,"Direct I64 frame RHS");
   p.Choice(sub,reg,0,15,"Promoted register RHS");
   p.Choice(mul,imm,-129,0,"Signed32 immediate RHS");
-  p.Choice(cmp,frame,24,0,"Direct U64 argument RHS");
+  p.Choice(cmp,memory,24,5,"Direct U64 argument RHS");
   p.Choice(bit,imm,-1,0,"Unsigned sign-extended immediate bits");
   p.Choice(divide,imm,-129,0,"Signed immediate divisor");
-  p.Choice(remainder,frame,24,0,"Frame remainder divisor");
+  p.Choice(remainder,memory,24,5,"Frame remainder divisor");
   p.Choice(shift,reg,0,15,"Promoted shift count");
   p.Choice(narrow_add,reg,0,10,"Promoted narrow RHS retains all register bits");
+  p.Choice(indexed_op,memory,-8,12,"Direct indexed I64 RHS");
+  Check(p.code[indexed_op].rhs.index==13 && p.code[indexed_op].rhs.shift==3 &&
+        p.code[indexed_op].right==indexed,"Indices use the allocated register and original scale");
   Check(p.code[add].left==left && p.code[add].right==frame64 &&
         p.code[left].code==IC_CALL && p.code[frame64].code==IC_DEREF,
         "Operand selection does not alter evaluation tree");

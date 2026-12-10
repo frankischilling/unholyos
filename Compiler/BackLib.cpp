@@ -265,7 +265,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
   return code;
 }
 
-// The second operand is immediate, register or RBP-relative memory.
+// The second operand is immediate, register or direct memory.
 // The back end selects the condition that consumes CMP's flags.
 CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs,uint8_t left_reg)
 {
@@ -313,8 +313,8 @@ CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs,uint8_t left_reg)
       ICU8(code,opcode);
       ICU8(code,0xC0|(reg<<3)|(rhs.reg&7));
       break;
-    case COptRhsKind::Frame: {
-      auto modr=ICModr1(5,16,0,rhs.disp,left_reg,true);
+    case COptRhsKind::Memory: {
+      auto modr=ICModr1(rhs.reg,rhs.index,rhs.shift,rhs.disp,left_reg,true);
       if (!modr.valid)
         return {};
       ICU8(code,modr.rex);

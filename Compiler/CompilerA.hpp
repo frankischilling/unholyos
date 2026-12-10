@@ -601,13 +601,14 @@ struct COptAddress
   bool valid=false;
 };
 
-enum class COptRhsKind : uint8_t { Stack, Imm32, Reg, Frame };
+enum class COptRhsKind : uint8_t { Stack, Imm32, Reg, Memory };
 struct COptRhs
 {
   COptRhsKind kind=COptRhsKind::Stack;
   int32_t disp=0;
-  uint8_t reg=0;
+  uint8_t reg=0,index=16,shift=0;
 };
+static_assert(sizeof(COptRhs)==12);
 
 struct CDirectAddress
 {

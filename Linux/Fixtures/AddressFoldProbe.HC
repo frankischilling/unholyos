@@ -136,6 +136,21 @@ I64 AddressFoldDivisor(I64 noreg divisor)
   return AddressFoldSetDivisor(&divisor)/divisor;
 }
 
+I64 AddressFoldIndexedSub(I64 reg R13 *p,I64 reg R12 i)
+{
+  return AddressFoldSetDivisor(p)-p[i];
+}
+
+I64 AddressFoldIndexedDiv(I64 reg R13 *p,I64 reg R12 i)
+{
+  return AddressFoldSetDivisor(p)/p[i];
+}
+
+U64 AddressFoldIndexedShift(I64 n,U64 reg R13 *p,I64 reg R12 i)
+{
+  return n>>p[i];
+}
+
 U64 AddressFoldRegShift(I64 n,U64 reg R15 count)
 {
   return n>>count;
@@ -360,6 +375,15 @@ U0 AddressFoldProbe()
   AddressFoldSwap(c,c);
   if (c[0]==-2147483647 && c[1]==-123456789 && c[2]==-98765432)
     res|=0x100000;
+  d[0]=7;
+  n=AddressFoldIndexedSub(d,0);
+  okay=n==-24 && d[0]==3;
+  d[0]=7;
+  n=AddressFoldIndexedDiv(d,0);
+  d[1]=2;
+  if (okay && n==-7 && d[0]==3 &&
+      AddressFoldIndexedShift(-21,d,1)==0x3FFFFFFFFFFFFFFA)
+    res|=0x200000;
   "Address fold %X\n",res;
 }
 

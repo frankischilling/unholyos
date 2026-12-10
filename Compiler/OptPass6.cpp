@@ -73,7 +73,7 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
       switch (node.rhs.kind) {
         case COptRhsKind::Stack:
         case COptRhsKind::Imm32:
-        case COptRhsKind::Frame:
+        case COptRhsKind::Memory:
           break;
         case COptRhsKind::Reg:
           if (node.rhs.reg>=16 || !(OPT_LOCAL_REGS&(1U<<node.rhs.reg)))

@@ -17,14 +17,14 @@ build and runtime evidence.
 | `Adam` outside DolDoc | 108 | 101 | 7 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
 | `Apps` | 73 | 36 | 37 |
-| `Demo` | 224 | 178 | 46 |
+| `Demo` | 224 | 180 | 44 |
 | `Doc` | 97 | 97 | 0 |
 | `Misc` | 18 | 17 | 1 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **573** | **113** |
+| **Total** | **686** | **575** | **111** |
 
-The missing paths include 86 HolyC source or declaration files and 27 other files. Each is listed below.
+The missing paths include 84 HolyC source or declaration files and 27 other files. Each is listed below.
 
 ## DolDoc
 
@@ -309,7 +309,7 @@ Apps/X-Caliber/XCCtrls.HC
 </details>
 
 <details>
-<summary>Demo (46)</summary>
+<summary>Demo (44)</summary>
 
 ```text
 Demo/DbgDemo.HC
@@ -342,13 +342,11 @@ Demo/Games/Whap.HC
 Demo/Games/Zing.HC
 Demo/Games/ZoneOut.HC
 Demo/Lectures/PCIInterrupts.HC
-Demo/MagicPairs.HC
 Demo/MultiCore/LoadTest.HC
 Demo/PhoneNumWords.HC
 Demo/Spy.HC
 Demo/Templates/Game1.HC
 Demo/Templates/InEdUtil.IN
-Demo/Templates/MultiCore1.HC
 Demo/WebLogDemo/WebLogRep.HC
 Demo/WebLogDemo/WebLogScramble.HC
 Demo/WebLogDemo/access_150211.LOG
