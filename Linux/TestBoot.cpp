@@ -133,9 +133,9 @@ int main(int argc, char **argv)
                             "Store order ", "Store order ", "Store order 11 22 22 11\n",
                             {}, true});
   if ((argc == 4 || argc == 5) &&
-      (mode == "--asm-directives" || mode == "--asm-directives-reference"))
-    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
-                           asm_directive_probe);
+      (mode == "--asm-directives" || mode == "--asm-directives-reference" || mode == "--asm-grammar" || mode == "--asm-grammar-reference"))
+    return mode.starts_with("--asm-grammar") ? TestAsmGrammar(argc, argv, mode.ends_with("-reference"))
+      : TestTextProgram(argc, argv, mode.ends_with("-reference"), asm_directive_probe);
   if ((argc == 4 || argc == 5) &&
       (mode == "--asm-float" || mode == "--asm-float-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"), asm_float_probe);
