@@ -18,6 +18,11 @@ NATIVE_COMDAT_BINDINGS := Linux/Fixtures/NativeComdat.bindings
 NATIVE_COMDAT_JOINED := $(NATIVE_COMDAT_DIR)/ComdatJoinedA.o $(NATIVE_COMDAT_DIR)/ComdatJoinedB.o
 NATIVE_COMDAT_MODULES := $(NATIVE_COMDAT_JOINED:.o=.BIN)
 NATIVE_COMDAT_TEST := $(BUILD)/Linux/TestNativeComdat
+RAW_COMPILER_TEST := $(BUILD)/Linux/TestRawCompilerLink
+RAW_COMPILER_EXPECTED := $(BUILD)/RawExpected.BIN
+RAW_COMPILER_PATHS := $(BUILD)/RawPaths.HC
+RAW_COMPILER_ISO := $(BUILD)/native-raw-compiler-test.iso
+RAW_COMPILER_OBJECTS := $(COMPILER_CXX_OBJ) $(COMPILER_ASM_OBJ)
 
 $(NATIVE_LINK_CPP): $(BUILD)/Compiler/%.cpp.o: Compiler/%.cpp Compiler/NativeLink.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
@@ -104,5 +109,25 @@ test-native-link: $(NATIVE_LINK_TEST_ISO) $(BOOT_TEST) $(MAKE_BIN_TEST) $(NATIVE
 	$(BOOT_TEST) --native-link "$(QEMU)" $< $(BUILD)/native-link
 
 test: test-native-link
+
+$(RAW_COMPILER_TEST): Linux/TestRawCompilerLink.cpp Compiler/NativeLink.cpp Compiler/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+
+$(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) &: $(RAW_COMPILER_TEST) $(RAW_COMPILER_OBJECTS) $(COMPILER_BINDINGS) Compiler/MakeNativeLink.mk
+	$(RAW_COMPILER_TEST) $(BUILD) $(COMPILER_BINDINGS) $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) $(RAW_COMPILER_OBJECTS)
+
+$(RAW_COMPILER_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_MODULE) $(NATIVE_LINK_MODULE) $(NATIVE_LINK_CPP) $(NATIVE_LINK_ASM) $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) Linux/Fixtures/NativeRawCompilerProbe.HC Linux/Fixtures/NativeRawExecution.HC Compiler/MakeNativeLink.mk
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
+		--file-at Compiler/NativeLink.BIN $(NATIVE_LINK_MODULE) --file Compiler/NativeLink.bindings --file $(COMPILER_BINDINGS) \
+		--file-at NativeLinkCpp.o $(word 1,$(NATIVE_LINK_CPP)) --file-at NativeLinkFile.o $(word 2,$(NATIVE_LINK_CPP)) --file-at NativeLinkAsm.o $(NATIVE_LINK_ASM) \
+		--file $(RAW_COMPILER_EXPECTED) --file $(RAW_COMPILER_PATHS) --file Linux/Fixtures/NativeRawCompilerProbe.HC --file Linux/Fixtures/NativeRawExecution.HC \
+		$(foreach file,$(RAW_COMPILER_OBJECTS),--file-at Raw/$(patsubst $(BUILD)/%,%,$(file)) $(file))
+
+.PHONY: test-native-raw-compiler
+test-native-raw-compiler: $(RAW_COMPILER_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --native-raw-compiler "$(QEMU)" $< $(BUILD)/native-raw-compiler
+
+test: test-native-raw-compiler
 
 -include $(NATIVE_LINK_CPP:.o=.d)
