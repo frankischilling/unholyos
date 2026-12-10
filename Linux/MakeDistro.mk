@@ -100,6 +100,9 @@ DISTRO_ARGS += --file-at $(HORIZONTAL_LINES_PROBE) $(HORIZONTAL_LINES_PROBE)
 BITMAP_TRANSFORM_PROBE := Linux/Fixtures/BitmapTransformProbe.HC
 DISTRO_MEDIA += $(BITMAP_TRANSFORM_PROBE)
 DISTRO_ARGS += --file-at $(BITMAP_TRANSFORM_PROBE) $(BITMAP_TRANSFORM_PROBE)
+FLOOD_SPAN_PROBE := Linux/Fixtures/FloodSpanBench.HC
+DISTRO_MEDIA += $(FLOOD_SPAN_PROBE)
+DISTRO_ARGS += --file-at $(FLOOD_SPAN_PROBE) $(FLOOD_SPAN_PROBE)
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
 	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \

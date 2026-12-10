@@ -1898,8 +1898,20 @@ tests require those exact lines. Run the reference fixture with
 <reference.iso> build/flood-reference`. The driver verifies the uploaded
 source bytes before executing it in a 512 MiB QEMU PC guest. Native
 verification uses the regular startup test ISO. Coverage does not yet
-include overlapping windows, probability dithering or the fixed ray
-stack's exhaustion behavior.
+include overlapping windows or the fixed ray stack's exhaustion behavior.
+
+`make test-flood-spans` runs `FloodSpanBench.HC` from the distribution ISO.
+The probe fills a 637-by-128 offscreen bitmap 40 times in each of four
+modes: solid, checkerboard, seeded probability dither and mixed-color
+boundary fill. Each mode changes 2,950,000 pixels. The complete raster
+fingerprints and final random states must match the pinned reference.
+The benchmark prints guest elapsed times but does not impose a timing
+threshold. To compare the same probe on the stock DVD, run:
+
+```sh
+build/Linux/TestBoot --flood-spans-reference qemu-system-x86_64 \
+  <reference.iso> build/flood-spans-reference
+```
 
 `SpriteFloodProbe.HC` exercises both sprite flood-fill elements in a packed
 stream. The boundary-color element uses only the primary color, then restores

@@ -69,6 +69,7 @@ void GrBindBlot3Source(CHashFun &blot,CHashFun *transform);
 void GrBindHLineSource(CHashFun &line);
 void GrBindVLineSource(CHashFun &line);
 void GrBindLineSource(CHashFun &line);
+void GrBindFloodFillSource(CHashFun &fill);
 CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page);
 void DCDelForDraw(CDC *dc,bool dedicated_page);
 extern "C" uint8_t *GrBitMap4ToBitMap8(uint8_t *dst,const uint8_t *src,int64_t src_size,

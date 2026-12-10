@@ -205,6 +205,44 @@ extern "C" int64_t GrFloodFillCpp(CDC *dc, int64_t x, int64_t y,
   return res;
 }
 
+extern "C" void GrFloodFillHC(),GrFloodFillGuestHC();
+extern "C" {
+uintptr_t gr_flood_fill_source;
+}
+
+void GrBindFloodFillSource(CHashFun &fill)
+{
+  auto *entry=reinterpret_cast<uint8_t *>(GrFloodFillGuestHC);
+  if (fill.exe_addr!=entry) {
+    __atomic_store_n(&gr_flood_fill_source,reinterpret_cast<uintptr_t>(fill.exe_addr),
+                     __ATOMIC_RELEASE);
+    fill.exe_addr=entry;
+  }
+}
+
+extern "C" int64_t GrFloodFillGuestCpp(CDC *dc,int64_t x,int64_t y,
+                                      bool not_color,int64_t z,int32_t *db)
+{
+  if (!dc || !dc->body || db ||
+      (dc->flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW)) ||
+      __atomic_load_n(&mp_cnt,__ATOMIC_RELAXED)!=1 ||
+      dc->width<=0 || dc->width>32760 || dc->height<=0 || dc->height>32767 ||
+      dc->width_internal!=((dc->width+7)&~7) ||
+      (dc->color.c0.rop!=ROPB_EQU && dc->color.c0.rop!=ROPB_MONO))
+    return -1;
+  if (dc->flags&DCF_SCRN_BITMAP) {
+    const auto *t=dc->win_task;
+    auto bounded=[](int64_t n) { return n>=INT32_MIN && n<=INT32_MAX; };
+    if (!t || t->pix_left<0 || (t->pix_left&7) || t->pix_top<0 ||
+        t->pix_right<t->pix_left || t->pix_right>=dc->width ||
+        t->pix_bottom<t->pix_top || t->pix_bottom>=dc->height ||
+        !bounded(t->scroll_x) || !bounded(t->scroll_y) ||
+        !bounded(x) || !bounded(y))
+      return -1;
+  }
+  return GrFloodFillCpp(dc,x,y,not_color,z,db);
+}
+
 static int64_t GrFillCircleRows(CDC *dc, int64_t cx, int64_t cy, int64_t z,
                                 int64_t diameter, bool vertical, int64_t i,
                                 int64_t end)

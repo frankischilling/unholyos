@@ -1570,6 +1570,12 @@ and `GrFloodFill3` in `GrPrimatives.cpp` follow the reference's
 The mirrored pass in `GrFloodFill3` runs first; the normal pass replaces
 its returned count. The C++ traversal stops at the reference's fixed
 stack allocation limit rather than writing outside it.
+The ray scanners compare eight adjacent pixels together when possible.
+Solid and checkerboard writes can use the same groups without changing
+scan order, while probability dithering still consumes one random value
+per pixel. Adam binds the native `GrFloodFill` entry for ordinary single-CPU
+contexts; depth buffers, unusual window geometry and non-copy raster
+operations retain the loaded HolyC entry.
 
 ## Round pens and 3D lines
 
