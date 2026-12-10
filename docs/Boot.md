@@ -1056,6 +1056,19 @@ build/Linux/TestBoot --multicore-demos-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/multicore-demos-reference-4 4
 ```
 
+### Multicore ranges and factor pairs
+
+The DVD includes Terry A. Davis's original `Demo/Templates/MultiCore1.HC`
+and `Demo/MagicPairs.HC`. The test checks the ranges and partial sums
+for all workers, their total of 4,950, and all 16 factor pairs below
+one million. It compares the pair list independently of worker order.
+
+```sh
+make -j4 test-range-demos-1 test-range-demos-4
+build/Linux/TestBoot --range-demos-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/range-demos-reference-4 4
+```
+
 ## Ring 3 lecture
 
 The distribution includes Terry A. Davis's unmodified

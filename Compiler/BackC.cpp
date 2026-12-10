@@ -1301,7 +1301,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       } else if (rhs.kind==COptRhsKind::Reg)
         out.LocalMove(1,rhs.reg);
       else
-        out.Memory(CMemOp::Load,RT_I64,5,16,0,rhs.disp,1);
+        out.Memory(CMemOp::Load,RT_I64,rhs.reg,rhs.index,rhs.shift,rhs.disp,1);
       IntBinary(out,op,IsUnsigned(node.type));
       return true;
     }

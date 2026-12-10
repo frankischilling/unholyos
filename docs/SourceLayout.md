@@ -2394,6 +2394,10 @@ DVD. The multicore demo tests check addition results and the benchmark
 grid, then compare the original Bible's palindrome records per worker
 with the pinned TempleOS output.
 
+`Demo/MagicPairs.HC` and `Demo/Templates/MultiCore1.HC` are included
+unchanged. The range test checks spawned worker totals and the factor
+pairs returned by queued jobs on one and four vCPUs.
+
 The DVD includes Terry A. Davis's original `Demo/Graphics/PoleZeros.HC`
 (pinned blob `7082eff22197bb697c0c7ad893420741b1e5390f`).
 `make test-pole-zeros` checks the indexed canvas against stock DVD captures
@@ -4893,14 +4897,15 @@ checks all of them. It also covers promoted narrow registers, folded
 fields and array elements, compound operations, direct globals and
 statics, plain indirect stores, and floating-point arithmetic.
 
-`OptPass5.cpp` selects sign-extended immediate, promoted register and simple
-64-bit frame-memory operands for integer addition, subtraction,
-multiplication, bitwise operations and comparisons. A promoted narrow
-variable supplies its full register value. Frame-memory operands are read
-after the left subtree. Integer division, remainder, and variable shifts load
-the selected operand directly into RCX, following `BackA.HC::ICDiv`,
-`ICMod`, and `ICShift`. Frame operands still read the slot after the left
-expression, including when a call writes to that slot.
+`OptPass5.cpp` selects sign-extended immediates, promoted registers and
+direct 64-bit memory operands for integer addition, subtraction,
+multiplication, bitwise operations and comparisons. Memory operands
+can use a frame or a register base and a scaled index. A promoted
+narrow variable supplies its full register value. The right operand
+reads memory after the left expression, including when a call changes
+that memory. Integer division, remainder and variable shifts load the
+selected operand into RCX, following `BackA.HC::ICDiv`, `ICMod` and
+`ICShift`.
 
 `BackC.cpp` uses promoted pointer and index registers directly in memory
 operands, as in `Compiler/OptPass4.HC`. Its conditional branches follow
