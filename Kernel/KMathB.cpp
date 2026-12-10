@@ -97,11 +97,6 @@ extern "C" int64_t RandI16Cpp()
   return static_cast<int16_t>(RandStep());
 }
 
-extern "C" uint64_t RandU16Cpp()
-{
-  return static_cast<uint16_t>(RandStep());
-}
-
 extern "C" int64_t RandI32Cpp()
 {
   return static_cast<int32_t>(RandStep());
