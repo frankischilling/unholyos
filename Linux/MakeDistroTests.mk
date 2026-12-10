@@ -98,6 +98,14 @@ $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
 
 test: test-digital-logic $(DISTRO_APP_TESTS)
 
+.PHONY: test-supplemental-raw
+test-supplemental-raw: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
+	mkdir -p $(BUILD)/supplemental-raw
+	cp $(FAT_WRITE_DISK) $(BUILD)/supplemental-raw/owned.img
+	$(BOOT_TEST) --supplemental-raw "$(QEMU)" $(ISO) $(BUILD)/supplemental-raw
+
+test: test-supplemental-raw
+
 COMM_TEST_ISO := $(BUILD)/comm-test.iso
 $(COMM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(DISTRO_MEDIA) $(AC_STANDBY) Linux/MakeDistro.mk Linux/Fixtures/CommProbe.HC
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(DISTRO_ARGS) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) --file Linux/Fixtures/CommProbe.HC

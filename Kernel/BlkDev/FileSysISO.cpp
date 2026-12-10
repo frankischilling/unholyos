@@ -234,6 +234,12 @@ bool ISO1FileRead(const CDrv &dv,const CRedSeaDirEntry &entry,uint64_t pos,
   return DrvReadBytes(dv,buf,start+pos,bytes);
 }
 
+extern "C" uint8_t *ISO1FileReadCpp(CDrv *dv,const char *cur_dir,const char *name,
+                                   size_t *size,uint64_t *attr)
+{
+  return FsRawFileRead(dv,cur_dir,name,size,attr,FSt_ISO9660);
+}
+
 bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const char *mask,
                    uint64_t flags,CDirEntry *&res)
 {

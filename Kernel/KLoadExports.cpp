@@ -106,6 +106,7 @@ void FifoI64NewHC(), FifoI64DelHC(), FifoI64InsHC(), FifoI64RemHC();
 void FifoI64PeekHC(), FifoI64FlushHC(), FifoI64CntHC();
 void QSortHC(), QSortI64HC(), LstMatchHC();
 void FileReadHC(), FileNameAbsHC(), DirNameAbsHC(), DirCurHC(), DirFileHC();
+void RedSeaFileReadHC(), FAT32FileReadHC(), ISO1FileReadHC(), RedSeaFileWriteHC(), FAT32FileWriteHC();
 void CdHC(), IsDirHC(), DirHC(), PutDirLinkHC(), FilesFindHC(), FileFindHC(),
     FilesFindMatchHC(), DirEntryDelHC(), DirEntryDel2HC(), DirTreeDelHC(), DirTreeDel2HC();
 void DirContextNewHC(), DirContextDelHC(), Str2I64HC(), StrScanHC();
@@ -753,6 +754,11 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"QSortI64", reinterpret_cast<uintptr_t>(QSortI64HC)},
       {"LstMatch", reinterpret_cast<uintptr_t>(LstMatchHC)},
       {"FileRead", reinterpret_cast<uintptr_t>(FileReadHC)},
+      {"RedSeaFileRead", reinterpret_cast<uintptr_t>(RedSeaFileReadHC)},
+      {"FAT32FileRead", reinterpret_cast<uintptr_t>(FAT32FileReadHC)},
+      {"ISO1FileRead", reinterpret_cast<uintptr_t>(ISO1FileReadHC)},
+      {"RedSeaFileWrite", reinterpret_cast<uintptr_t>(RedSeaFileWriteHC)},
+      {"FAT32FileWrite", reinterpret_cast<uintptr_t>(FAT32FileWriteHC)},
       {"FileNameAbs", reinterpret_cast<uintptr_t>(FileNameAbsHC)},
       {"DirNameAbs", reinterpret_cast<uintptr_t>(DirNameAbsHC)},
       {"DirCur", reinterpret_cast<uintptr_t>(DirCurHC)},

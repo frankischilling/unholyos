@@ -45,6 +45,7 @@ make -j4 test-supplemental-media
 make -j4 test-distro-boot
 make -j4 test-post-install
 make -j4 test-supplemental-install
+make -j4 test-supplemental-raw
 ```
 
 The media check reads every supplemental file from the generated RedSea DVD
@@ -56,8 +57,24 @@ accounts without the supplemental trees retain the original prompts.
 The installation test copies the DVD tree to a disposable FAT32 disk in
 QEMU using the installer\'s `CopyTree` operation, then verifies every
 supplemental payload on the installed disk.
-This verifies packaging and file access; it does not establish that every
-supplemental application can execute correctly.
+The raw-file test executes the original `Sup1Utils/FileRaw.HC` and checks raw
+archive reads, writes, exact-name lookup, file sizes, attributes and termination
+on RedSea and FAT32. The same probe can be transferred to the pinned stock
+DVD using `TestBoot --supplemental-raw-reference`; place a copy of the writable
+FAT32 test image at `owned.img` in the capture directory first. On UnholyOS the
+test also swaps in a Joliet DVD and reads a file through `ISO1FileRead`.
+
+The kernel exposes the five original low-level read/write interfaces from
+`Kernel/BlkDev/FileSysRedSea.HC`, `FileSysFAT.HC` and `FileSysISO.HC` through
+HolyC stack adapters. The reads bypass archive expansion and the resident-file
+cache, and writes use the existing filesystem's allocation and bounds checks.
+The native writers zero unused sector padding rather than reading past a
+caller's logical buffer. The ISO9660 check is native-only; the reference test
+does not establish parity for that filesystem's raw reader.
+
+These checks establish packaging, file access and the exercised utility
+behavior; they do not establish execution compatibility for every supplemental
+application.
 
 To reproduce the import in an empty directory, build the host
 `SupplementalMedia` tool and extract each of the three verified images:

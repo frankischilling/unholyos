@@ -838,6 +838,12 @@ bool FAT32FileRead(const CDrv &dv,const CRedSeaDirEntry &entry,uint64_t pos,
          FAT32ReadChain(dv,entry.clus,pos,buf,bytes);
 }
 
+extern "C" uint8_t *FAT32FileReadCpp(CDrv *dv,const char *cur_dir,const char *name,
+                                    size_t *size,uint64_t *attr)
+{
+  return FsRawFileRead(dv,cur_dir,name,size,attr,FSt_FAT32);
+}
+
 bool FAT32ReadBlocks(CFile &f,uint8_t *buf,uint64_t blk,uint64_t cnt)
 {
   const auto &dv=*f.dv;
@@ -1257,6 +1263,12 @@ uint64_t FAT32FileWrite(CDrv &dv,const char *path,const uint8_t *data,size_t siz
                          uint64_t date,uint16_t attr)
 {
   return FAT32Write(dv,path,data,size,date,attr,false);
+}
+
+extern "C" uint64_t FAT32FileWriteCpp(CDrv *dv,const char *cur_dir,const char *name,
+                                      const uint8_t *buf,int64_t size,uint64_t date,uint64_t attr)
+{
+  return FsRawFileWrite(dv,cur_dir,name,buf,size,date,attr,FSt_FAT32);
 }
 
 bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt)

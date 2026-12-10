@@ -804,6 +804,11 @@ bool RedSeaFileFind(const CDrv &dv, uint64_t dir, const char *name,
                     CRedSeaDirEntry &entry,uint64_t flags);
 bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
                     uint8_t *buf, size_t bytes);
+uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
+                       size_t *size,uint64_t *attr,int64_t fs_type);
+uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
+                        const uint8_t *buf,int64_t size,uint64_t date,
+                        uint64_t attr,int64_t fs_type);
 bool RedSeaFileLookup(const CDrv &dv, const char *path, bool alternate,
                       bool scan_parents, CRedSeaDirEntry &entry,
                       size_t &prefix);
