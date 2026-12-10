@@ -1060,6 +1060,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
   if (desktop == CDesktopTest::TopStatements) {
     stage_source("TopStmt.HC", "TopStmt.HC");
     execute_source("TopStmt.HC");
+    wait_text("Top rejects 3F 3F");
     cmd(R"("Top JIT %d\n",_TopStmtResult;)");
     wait_text("Top JIT 42");
     cmd("ts_total=-99;");
