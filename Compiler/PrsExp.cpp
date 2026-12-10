@@ -712,8 +712,7 @@ private:
     if (!TypeSize(node.type))
       return NO_IC;
     auto step = node.cls && node.cls->ptr_stars_cnt ? (node.cls - 1)->size : 1;
-    if (!step)
-      return NO_IC;
+    // BackB.HC::ICPreIncDec/ICPostIncDec use the pointee size, even zero.
     auto op = prefix ? (inc ? IC__PP : IC__MM) : (inc ? IC_PP_ : IC_MM_);
     return Add({static_cast<uint64_t>(step), value, NO_IC, op, node.type, false,
                 false, true, NO_IC, node.cls});

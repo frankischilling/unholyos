@@ -680,6 +680,13 @@ image. `BackC.cpp::CCodeOut::Convert`
 leaves floating-point results unconverted when either side is `I0` or
 `U0`.
 
+Zero-width pointer increments and decrements compile with a zero stride.
+`BackB.HC::ICPreIncDec` and `ICPostIncDec` use the pointee size, and
+`BackA.HC::ICAddSubEctImm` omits the zero update. `PrsExp.cpp::IncDec`
+and the increment/decrement emitter preserve the pointer value without
+writing it back. `ZeroWidthDeclProbe.HC` exercises prefix and postfix
+updates on local pointers, empty classes, indirect lvalues, and AOT code.
+
 `PrsExp.cpp::Cast` follows `Compiler/PrsExp.HC::PrsUnaryModifier` for
 postfix array casts. It reads the dimensions through `PrsArrayDims` and
 keeps them with the intermediate code until code generation finishes.
