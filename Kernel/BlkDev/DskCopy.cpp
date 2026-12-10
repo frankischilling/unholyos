@@ -1,20 +1,11 @@
 #include "../KernelB.hpp"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
-extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
-                            const uintptr_t *frame);
-
 static void CopyPrint(const char *f1,const char *f2)
 {
   uint64_t args[]{reinterpret_cast<uintptr_t>(f1),
                   reinterpret_cast<uintptr_t>(f2)};
   PrintCpp("Copying %s to %s\n",2,args);
-}
-
-static void CopyError(const char *name)
-{
-  uint64_t arg=reinterpret_cast<uintptr_t>(name);
-  PrintErrCpp("File not found: \"%s\".\n",1,&arg,nullptr);
 }
 
 static bool CopySingleZ(const char *f1,const char *f2)
@@ -34,7 +25,7 @@ static bool CopySingleZ(const char *f1,const char *f2)
       return c!=0;
     }
   }
-  CopyError(f1);
+  FileNotFoundError(f1);
   return false;
 }
 
@@ -83,10 +74,10 @@ bool CopySingle(const char *f1,const char *f2,bool dvd_align)
       }
       FCloseCpp(out_file);
     } else
-      CopyError(f2);
+      FileNotFoundError(f2);
     FCloseCpp(in_file);
   } else
-    CopyError(f1);
+    FileNotFoundError(f1);
   Free(buf);
   return res;
 }

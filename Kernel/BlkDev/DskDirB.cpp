@@ -82,6 +82,11 @@ extern "C" uint64_t CdCpp(const char *name, uint8_t make_dirs)
         dir[pos++] = '/';
       MemCpy(dir + pos, part, size + 1);
       bool exists = dv && FsIsDir(*dv, dir);
+      if (!exists) {
+        if (dv && dv->fs_type!=FSt_ISO9660 && !FileNameChk(part))
+          FileNameError(part);
+        FileNotFoundError(part);
+      }
       if (!exists && dv && make_dirs) {
         uint64_t arg = reinterpret_cast<uintptr_t>(part);
         if (!FileNameChk(part))
@@ -116,9 +121,11 @@ extern "C" uint64_t IsDirCpp(const char *name)
 {
   if (!name)
     return false;
+  const bool old_silent=SilentCpp(true);
   auto *context = DirContextNewCpp(name, false, false, true);
   bool res = context != nullptr;
   DirContextDelCpp(context, true);
+  SilentCpp(old_silent);
   return res;
 }
 

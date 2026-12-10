@@ -1006,6 +1006,8 @@ constexpr CTextProbe storage_lifecycle_probes[]{
      "File find order ", "File find order F\n", {}, true},
     {"file-name-diagnostic", "/FileNameDiagnosticProbe.HC", "", "File name diagnostic ",
      "File name diagnostic ", "File name diagnostic 1F\n", {}, true},
+    {"directory-path", "/DirectoryPathProbe.HC", "", "Directory path ",
+     "Directory path ", "Directory path 1FF\n", {}, true},
     {"kernel-helpers", "/KernelHelpersProbe.HC", "", "Kernel helpers ",
      "Kernel helpers ", "Kernel helpers FF\n", {}, true},
     {"storage-lifecycle-native", "/StorageLifecycleNativeProbe.HC", "", "Storage lifecycle native ",

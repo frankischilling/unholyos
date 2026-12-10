@@ -9,6 +9,12 @@ void FileNameError(const char *name)
   PrintErrCpp("Invalid FileName: \"%s\".\n",1,&arg,nullptr);
 }
 
+void FileNotFoundError(const char *name)
+{
+  const uint64_t arg=reinterpret_cast<uintptr_t>(name);
+  PrintErrCpp("File not found: \"%s\".\n",1,&arg,nullptr);
+}
+
 extern "C" uint64_t CFileNameToCpp(char *dst, const char *src)
 {
   MemSet(dst, 0, CDIR_FILENAME_LEN);
@@ -91,8 +97,7 @@ static uint64_t Name2DirClusPrint(CDrv *dv, const char *dirname,
   if (dirname &&
       Name2DirClus2(*dv, dirname, StrLen(dirname), dir, parent))
     return want_parent ? parent : dir;
-  uint64_t arg = reinterpret_cast<uintptr_t>(dirname);
-  PrintErrCpp("File not found: \"%s\".\n", 1, &arg, nullptr);
+  FileNotFoundError(dirname);
   return 0;
 }
 

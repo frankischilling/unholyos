@@ -87,7 +87,9 @@ static bool FileFind2(const char *path, CDirEntry *res, uint64_t flags,
 {
   if (!path)
     return false;
+  const bool old_silent=SilentCpp(true);
   auto *dirc = DirContextNewCpp(path, false, false, false);
+  SilentCpp(old_silent);
   if (!dirc)
     return false;
   auto &task = *CurrentTask();

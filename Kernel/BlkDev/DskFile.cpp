@@ -1,9 +1,6 @@
 #include "../Compress.hpp"
 #include "../KernelB.hpp"
 
-extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
-                            const uintptr_t *frame);
-
 bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,
                 CRedSeaDirEntry &entry,uint64_t flags)
 {
@@ -288,10 +285,8 @@ extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
             exact = leaf[i] == entry.name[i];
           CacheResidentFile(exact ? path : alt, data, size, MSize(data));
         }
-      } else if (dv && !found) {
-        uint64_t arg=reinterpret_cast<uintptr_t>(filename);
-        PrintErrCpp("File not found: \"%s\".\n",1,&arg,nullptr);
-      }
+      } else if (dv && !found)
+        FileNotFoundError(filename);
     }
   }
   if (data)

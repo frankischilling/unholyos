@@ -1715,7 +1715,7 @@ int main(int argc, char **argv)
     if (cluster_entry_probe && reference)
       text_probes=text_probes.first(1);
     if (storage_lifecycle_probe && reference)
-      text_probes=text_probes.first(6);
+      text_probes=text_probes.first(7);
     if (file_backed_redsea_probe && reference)
       text_probes=text_probes.first(2);
     if (nested_redsea_probe && reference)

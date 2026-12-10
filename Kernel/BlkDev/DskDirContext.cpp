@@ -78,12 +78,16 @@ extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
     }
     valid = dirc->mask && (!*buf || CdCpp(buf, make_dirs));
   }
-  if (valid && make_mask &&
-      (!*dirc->mask || ((!make_dirs || FileNameChk(dirc->mask)) &&
-                        CdCpp(dirc->mask, make_dirs)))) {
-    Free(dirc->mask);
-    dirc->mask = StrNew("*", heap);
-    valid = dirc->mask != nullptr;
+  if (valid && make_mask) {
+    const bool old_silent=SilentCpp(true);
+    bool is_dir=!*dirc->mask || ((!make_dirs || FileNameChk(dirc->mask)) &&
+                                CdCpp(dirc->mask, make_dirs));
+    SilentCpp(old_silent);
+    if (is_dir) {
+      Free(dirc->mask);
+      dirc->mask = StrNew("*", heap);
+      valid = dirc->mask != nullptr;
+    }
   }
   Free(text);
   if (!valid) {
