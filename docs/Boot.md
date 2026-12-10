@@ -6707,9 +6707,13 @@ reports zero counted warnings.
 
 `ParserWarningProbe.HC` checks duplicate local types, operator precedence,
 and suppression of parenthesis warnings in macro expansions and postfix
-casts. It compares the function and lexer source links. `Cmp` reports six
-warnings and no errors. `ExeFile` emits the same warnings and the compiled
-functions produce 42.
+casts. It compares the function and lexer source links. The assembly
+cases check warnings for an unsized memory operand and for explicit
+wide branches to labels within the short-displacement warning range.
+A branch just outside that range keeps its encoding without a warning.
+`Cmp` reports seven counted warnings and no errors. `ExeFile` emits the
+same diagnostics. The probe checks the emitted instructions and still
+reads back 42 from the compiled functions.
 
 ```sh
 make -j4 test-compiler-warning

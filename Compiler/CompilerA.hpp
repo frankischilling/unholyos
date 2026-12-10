@@ -803,6 +803,7 @@ struct CAOT
   CAOTImportExport *first_ie = nullptr, *last_ie = nullptr;
   CAOTHeapGlbl *heap_glbls = nullptr;
   CAsmAOTRef *asm_unresolved = nullptr;
+  const char *asm_last_label = nullptr;
   CAsmDeferredExpr *asm_expressions = nullptr;
   size_t size = 0, warning_cnt = 0;
   uint8_t max_align_bits = 0;
@@ -867,8 +868,14 @@ struct CAsmUnresolvedRef
   CAsmNum num;
   size_t offset, line_num;
   unsigned width;
-  bool relative;
+  bool relative, short_form;
+  const char *scope_label;
 };
+
+constexpr bool AsmShortDisp(int64_t displacement)
+{
+  return -124 <= displacement && displacement <= 123;
+}
 
 size_t AsmOrigin(const CAsm &as);
 const CHashExport *AsmExternal(const CCmpCtrl &cc, const CAOT *aot,
@@ -885,7 +892,8 @@ bool AOTAsmImports(CAOT &aot, const CHashTable &table, CAsmSymbol *imports,
                    bool in_fun);
 bool AsmUnresolvedAdd(CCmpCtrl &cc, CHeapCtrl *hc, CAsmUnresolvedRef *&fixups,
                       const CAsmNum &n, size_t offset, unsigned width,
-                      bool relative, unsigned tail);
+                      bool relative, unsigned tail, bool short_form,
+                      const char *scope_label);
 bool AOTAsmBind(CAOT &aot, CAOTBinBlk &block);
 bool AOTGlblsResolve(CCmpState &state, CAOT &aot);
 void AOTAsmRefsDel(CAOT &aot);
