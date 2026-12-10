@@ -415,6 +415,78 @@ U0 DepthSpanMeasure()
   DCDel(dc);
 }
 
+U0 WindowDitherSpanProbe()
+{
+  CDC *dc=DCNew(19,17),*expected=DCNew(19,17);
+  CTask *task=Fs;
+  I64 save[7],i,x,y,z,h,v,n=0,m=0,actual_seed,old_seed=task->rand_seed;
+  U32 old_flags=task->task_flags;
+  U16 choice;
+  Bool good;
+  DCDepthBufAlloc(dc);
+  DCDepthBufAlloc(expected);
+  DCFill(dc,BLUE);
+  DCFill(expected,BLUE);
+  i=7*dc->width_internal+6;
+  dc->depth_buf[i]=expected->depth_buf[i]=7;
+  i=4*dc->width_internal+11;
+  dc->depth_buf[i]=expected->depth_buf[i]=-1;
+  save[0]=task->pix_left; save[1]=task->pix_right;
+  save[2]=task->pix_top; save[3]=task->pix_bottom;
+  save[4]=task->scroll_x; save[5]=task->scroll_y; save[6]=task->scroll_z;
+  task->pix_left=3; task->pix_right=16;
+  task->pix_top=2; task->pix_bottom=14;
+  task->scroll_x=-2; task->scroll_y=1; task->scroll_z=5;
+  dc->win_task=task;
+  dc->flags|=DCF_SCRN_BITMAP|DCF_ON_TOP;
+  dc->color=ROPF_PROBABILITY_DITHER|(YELLOW<<16)|RED;
+  dc->dither_probability_u16=32768;
+  Seed(0x12345678);
+  h=GrHLine(dc,20,-2,4,18,-4);
+  v=GrVLine(dc,10,18,-4,14,-8);
+  actual_seed=task->rand_seed;
+  dc->flags&=~(DCF_SCRN_BITMAP|DCF_ON_TOP);
+  task->pix_left=save[0]; task->pix_right=save[1];
+  task->pix_top=save[2]; task->pix_bottom=save[3];
+  task->scroll_x=save[4]; task->scroll_y=save[5]; task->scroll_z=save[6];
+
+  Seed(0x12345678);
+  for (x=3;x<=16;x++) {
+    choice=RandU16;
+    i=7*expected->width_internal+x;
+    z=x+2;
+    if (z<=expected->depth_buf[i]) {
+      expected->depth_buf[i]=z;
+      expected->body[i]=RED;
+      if (choice<32768) expected->body[i]=YELLOW;
+      n++;
+    }
+  }
+  choice=RandU16;
+  for (y=2;y<=14;y++) {
+    choice=RandU16;
+    i=y*expected->width_internal+11;
+    z=y-2;
+    if (z<=expected->depth_buf[i]) {
+      expected->depth_buf[i]=z;
+      expected->body[i]=RED;
+      if (choice<32768) expected->body[i]=YELLOW;
+      m++;
+    }
+  }
+  choice=RandU16;
+  good=h==n && v==m && actual_seed==task->rand_seed;
+  for (i=0;i<dc->height*dc->width_internal;i++)
+    good=good && dc->body[i]==expected->body[i] &&
+         dc->depth_buf[i]==expected->depth_buf[i];
+  task->rand_seed=old_seed;
+  task->task_flags=(task->task_flags&~(1<<TASKf_NONTIMER_RAND))|
+    (old_flags&(1<<TASKf_NONTIMER_RAND));
+  DCDel(expected);
+  DCDel(dc);
+  "Window dither %d DONE\n",good;
+}
+
 HorizontalLinesProbe;
 HorizontalLinesMeasure;
 HorizontalDepthProbe;
@@ -423,3 +495,4 @@ AxisLinesProbe;
 AxisLinesMeasure;
 DepthSpanProbe;
 DepthSpanMeasure;
+WindowDitherSpanProbe;

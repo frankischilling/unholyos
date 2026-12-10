@@ -496,7 +496,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DirTreeDelCpp", "FileUtilityFlags", "DocReadCpp",
       "SettingsPushCpp", "SettingsPopCpp", "StrCpyCpp"};
   constexpr std::string_view win_registry_imports[]{"F64SubBits", "tSCpp", "RegWriteCpp"};
-  Check(native_imports == 144 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 146 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) &&
             data_imports == 56 && import_names.contains("doldoc") &&
@@ -573,6 +573,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.GrInitStart") &&
             import_names.contains("__unholyos_sysv.GrInitPrepare") &&
             import_names.contains("__unholyos_sysv.GrInitAbort") &&
+            import_names.contains("__unholyos_sysv.GrHLineCpp") &&
+            import_names.contains("__unholyos_sysv.GrVLineCpp") &&
             import_names.contains("__unholyos_sysv.F64FromI64") &&
             import_names.contains("__unholyos_sysv.F64MulBits") &&
             import_names.contains("__unholyos_sysv.F64DivBits") &&

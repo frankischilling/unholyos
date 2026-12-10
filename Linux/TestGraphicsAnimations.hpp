@@ -849,6 +849,15 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
   Check(CaptureCompilerMemory(vm,test.dir/"rotate-tank-source.bin",file,size)==source,
         "Guest RotateTank source differs from the pinned file");
   test.enter_setup("Free(tank_src);");
+  // Count completed demo frames, not unrelated window-manager updates.
+  test.enter_setup("I64 tank_rendered=0;");
+  test.enter_setup("U0 (*tank_refresh)(I64 cnt,Bool force);");
+  test.enter_setup("tank_refresh=&Refresh;");
+  test.enter_setup("U0 TankRefresh(){tank_refresh(1,FALSE);tank_rendered++;}");
+  test.enter_setup(R"("TANKCOUNT %X %X %X\n",&tank_rendered,&winmgr.updates,Fs;)");
+  const auto rendered=test.addresses("TANKCOUNT ")[0];
+  test.enter_setup(R"(U8 *tank_def=MStrPrint("%cdefine Refresh TankRefresh\n",35);)");
+  test.enter_setup("ExePutS(tank_def);Free(tank_def);");
   test.enter_setup("ExeFile(\""+name+"\");");
 
   auto sample=[&](const char *label) {
@@ -877,6 +886,7 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
     return colored>100;
   },"RotateTank did not draw its mesh");
   const auto frames=ReadPhysical<1>(vm,updates)[0];
+  const auto rendered_before=ReadPhysical<1>(vm,rendered)[0];
   const auto start=Clock::now();
   unsigned changed=0;
   for (unsigned i=1;i<=8;i++) {
@@ -889,14 +899,23 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
   }
   const auto elapsed=std::chrono::duration<double>(Clock::now()-start).count();
   const auto count=ReadPhysical<1>(vm,updates)[0]-frames;
+  const auto completed=ReadPhysical<1>(vm,rendered)[0]-rendered_before;
   Check(changed>=3,"RotateTank did not show a moving mesh across the samples");
+  Check(completed>0,"RotateTank did not complete a measured frame");
   std::cout << "RotateTank showed " << changed
-            << " changed mesh samples, " << count/elapsed
+            << " changed mesh samples, " << completed/elapsed
+            << " completed demo frames/s, " << count/elapsed
             << " window updates/s\n";
 
   test.key("esc");
   test.wait_text("T:/Demo/Graphics>");
   test.cmd("WinMax;");
+  // The stock compiler expands the macro name in an #undef directive.
+  test.cmd(R"(CHash *tank_macro=HashSingleTableFind("Refresh",Fs->hash_table,HTT_DEFINE_STR);)");
+  test.cmd("if(tank_macro)\"TANKUNDEF %d\\n\",HashRemDel(tank_macro,Fs->hash_table);");
+  test.wait_text("TANKUNDEF 1");
+  test.cmd(R"("TANKRESTORE %d\n",&Refresh==tank_refresh;)");
+  test.wait_text("TANKRESTORE 1");
   test.enter_setup(R"("Tank result %d\n",6*7;)");
   test.wait_text("Tank result 42");
 
@@ -938,6 +957,19 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
     Check(hash(z)==depth_hash[frame],"RotateTank depth differs from the seeded DVD pose");
   }
   std::cout << "RotateTank matched both seeded DVD poses in color and depth\n";
+  test.enter_setup("I64 tank_mesh_us;");
+  test.cmd("U0 TankMeshTime() {I64 i;F64 start=tS;"
+           "for(i=0;i<64;i++){DCFill(tank_dc,TRANSPARENT);DCDepthBufRst(tank_dc);"
+           "Seed(0x76543210);Sprite3(tank_dc,0,0,0,tank_bin->data);}"
+           "tank_mesh_us=ToI64(1000000*(tS-start));}");
+  test.enter_setup("TankMeshTime;");
+  test.cmd(R"("TANKTIME %X %X %X\n",&tank_mesh_us,tank_dc->body,tank_dc->depth_buf;)");
+  const auto timed=test.addresses("TANKTIME ",{8,pixels,depth_bytes});
+  const auto timed_color=CaptureCompilerMemory(vm,test.dir/"tank-timed-color.bin",timed[1],pixels);
+  const auto timed_depth=CaptureCompilerMemory(vm,test.dir/"tank-timed-depth.bin",timed[2],depth_bytes);
+  Check(hash(timed_color)==color_hash[1] && hash(timed_depth)==depth_hash[1],
+        "RotateTank repeated mesh rendering differs from the seeded DVD pose");
+  std::cout << "Rendered 64 seeded mesh frames in " << ReadPhysical<1>(vm,timed[0])[0] << " us\n";
   test.enter_setup("DCDel(tank_dc);DocDel(tank_doc);");
 
   test.enter_setup("CDC *dz=DCNew(637,480);DCDepthBufAlloc(dz);");

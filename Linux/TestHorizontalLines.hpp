@@ -60,4 +60,6 @@ static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
     return std::regex_search(screen,match,gradient_v);
   },"The vertical gradient span did not produce the expected checksum",1000);
   std::cout<<"Vertical gradient checksum "<<match[2]<<" in "<<match[3]<<" us\n";
+  test.wait_text("Window dither 1 DONE");
+  std::cout<<"Window depth dither matched clipped pixels and RNG state\n";
 }
