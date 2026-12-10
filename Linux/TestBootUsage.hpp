@@ -298,6 +298,7 @@ static void PrintBootUsage(const char *program)
             << " --file-templates[-reference] qemu image.iso capture-dir\n"
             << " --language-templates[-reference] qemu image.iso capture-dir\n"
             << " --search-demos[-reference] qemu image.iso capture-dir\n"
+            << " --debugger-demos[-reference] qemu image.iso capture-dir\n"
             << " --dictionary-marker[-reference] qemu image.iso capture-dir\n"
             << " --doldoc-demos[-reference] qemu image.iso capture-dir\n"
             << " --doldoc-sprite-menu[-reference] qemu image.iso capture-dir\n"

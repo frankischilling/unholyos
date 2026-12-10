@@ -351,6 +351,8 @@ Demo/Templates/Lex1.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Templates/Registry1.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Templates/MultiCore1.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/MagicPairs.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/DbgDemo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Spy.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/PhoneNumWords.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/DolDoc/UnusedDefine.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/ODE.DD -text

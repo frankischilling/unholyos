@@ -1213,12 +1213,17 @@ and `CScrnCastGlbls` records in `Kernel/KernelA.hpp` follow
 `Kernel/KernelA.HH`. `Kernel/KUtils.asm` adapts the exported HolyC
 stack calls to the C++ ABI.
 
-`Kernel/KMisc.cpp::SleepUntilCpp` sets the idle bit and wake jiffy before
-yielding, then restores the original idle bit. In `Kernel/KMisc.HC::SleepUntil`,
-this also restores an idle bit cleared by a message posted during the wait.
-`TimerProfilerProbe.HC` exercises that case. It checks that
-`Kernel/KDbg.HC::TaskCaller` reads the return address from the saved stack
-when the saved instruction pointer is the scheduler's `_RET` trampoline.
+`Kernel/KMisc.asm` implements `SleepUntil` from `Kernel/KMisc.HC`.
+It sets the idle bit and wake jiffy before yielding, then restores the
+previous idle bit. `TimerProfilerProbe.HC` checks that a message posted
+during sleep can clear the bit and that the task restores it on wakeup.
+It also checks that `Kernel/KDbg.HC::TaskCaller` reads the return address
+from the saved stack at the scheduler's `_RET` trampoline.
+
+`SleepUntil` keeps `RBP` as a frame pointer across `_YIELD` and saves the
+prior idle bit on the stack. Both the HolyC entry and the SysV adapter
+use the same frame. `CallerRep` can then follow a sleeping task's
+frames to the HolyC caller, as in the original `Demo/Spy.HC`.
 
 `Adam/Gr/ScrnCast.cpp` implements the `GR2MV`, `SndShift`, and
 `AUWrite` entries from `Adam/Gr/ScrnCast.HC`. The compiler exposes the

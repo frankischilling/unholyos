@@ -199,19 +199,6 @@ extern "C" void BusyCpp(int64_t microseconds)
       PortNop();
 }
 
-extern "C" void SleepUntilCpp(int64_t wake_jiffy)
-{
-  auto &task = *CurrentTask();
-  auto old = __atomic_fetch_or(&task.task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
-  task.wake_jiffy = wake_jiffy;
-
-  _YIELD();
-  if (old & TASKF_IDLE)
-    __atomic_fetch_or(&task.task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
-  else
-    __atomic_fetch_and(&task.task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
-}
-
 extern "C" void SleepCpp(int64_t ms)
 {
   if (ms) {

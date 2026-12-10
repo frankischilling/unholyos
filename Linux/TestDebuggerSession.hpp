@@ -1,6 +1,6 @@
 #pragma once
 
-inline void CCharacterGraphicsTest::RunDebuggerSession()
+inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo)
 {
   const bool unhandled = desktop == CDesktopTest::UnhandledException;
   const bool keyboard_shortcuts = desktop == CDesktopTest::KeyboardShortcuts;
@@ -80,6 +80,43 @@ inline void CCharacterGraphicsTest::RunDebuggerSession()
     snapshot("debugger-state-timeout");
     throw std::runtime_error(error);
   };
+  if (demo) {
+    vm.ResetDeadline(120s);
+    const std::string path=reference ? "T:/Demo/DbgDemo.HC.Z" : "T:/Demo/DbgDemo.HC";
+    const auto wait_loop=[&] {
+      wait_text("............");
+    };
+    cmd("DocClear(,1);ExeFile(\""+path+"\");");
+    wait_loop();
+    key("ctrl-alt-c");
+    cmd(R"("Dbg break %d\n",6*7;)");
+    wait_text("Dbg break 42");
+
+    cmd(R"("DBGDMCODE %X %X %X\n",&DbgDemo,&text.raw_flags,&winmgr.updates;)");
+    const auto code=addresses("DBGDMCODE ");
+    const auto raw_flags=ReadPhysical<1>(vm,code[1])[0];
+    cmd("DocClear(,1);DbgDemo;");
+    wait_loop();
+    key("ctrl-alt-d");
+    wait_raw("Fault:0x03",3);
+    const auto rip=ReadPhysical<1>(vm,saved[1])[0];
+    Check(rip>=code[0] && rip-code[0]<256,
+          "Ctrl-Alt-D did not stop inside DbgDemo");
+    cmd("Dr;");
+    wait_raw("RAX:",3);
+    cmd(R"(Uf("DbgDemo");)");
+    wait_raw("Code Size:",3);
+    snapshot("dbg-demo-disassembly");
+    cmd("G2;");
+    wait([&](const Cells &) {
+      return ReadPhysical<1>(vm,code[1])[0]==raw_flags;
+    },"DbgDemo remained in the debugger");
+    key("ctrl-alt-c");
+    cmd(R"("Dbg returned %d\n",6*7;)");
+    wait_text("Dbg returned 42");
+    std::cout<<"DbgDemo handled Ctrl-Alt-C, registers, disassembly and resume\n";
+    return;
+  }
   if (keyboard_shortcuts) {
     enter_setup("I64 kc=0;");
     enter_setup("U0 KQ(I64 s){kc=kc+1+(s==0);}");
