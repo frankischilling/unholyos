@@ -224,6 +224,8 @@ extern "C" void SYS_IDLE_PT();
 uint8_t *Caller(const uintptr_t *frame, int64_t depth, const CTask &task);
 extern "C" [[noreturn]] void RaiseHolyC(uint64_t tag);
 [[noreturn]] void RethrowHolyC();
+extern "C" bool BreakLockCpp(CTask *task);
+extern "C" bool BreakUnlockCpp(CTask *task);
 extern "C" [[noreturn]] void ThrowNativeCpp(int64_t tag, uint8_t no_log,
                                             const uintptr_t *frame);
 extern "C" void PanicCpp(const char *msg, int64_t msg_num, uint8_t panic);

@@ -6109,7 +6109,11 @@ passes the address and byte count to `SrcEdLink`.
 `Adam/DolDoc/DocFile.HC`, and captures the original cursor marker in each
 snapshot. Alt-Backspace restores from the document's undo queue, and
 the file editor shows its count in the border. Restore keeps the break-lock
-bit from the current `DocLock` acquisition. `DocPutKey.cpp` follows
+bit from the current `DocLock` acquisition. As in
+`Adam/DolDoc/DocNew.HC::DocUnlock`, releasing a document also delivers a
+pending Break if the document took the task's break lock. The document
+has already been unlocked when the guest catches Break. `DocBreakProbe.HC`
+also verifies that an enclosing break lock stays held. `DocPutKey.cpp` follows
 `Adam/DolDoc/DocPutKey.HC` for Ctrl+A Save As, Ctrl+S Save, and
 Ctrl+Shift+S Toggle AutoSave. After Save As, the editor resolves the
 new filename before replacing its directory context. F5 uses that

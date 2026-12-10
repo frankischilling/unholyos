@@ -163,6 +163,19 @@ inline void CCharacterGraphicsTest::RunGames()
     }, "Break probe leaked task flags or exception frames");
     snapshot("break-complete");
     std::cout << "Break probe 7F: direct, locked, pending and Shift-Esc delivery\n";
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/DocBreakProbe.HC"));
+    else
+      cmd(R"(ExeFile("::/DocBreakProbe.HC");)");
+    wait_text("Doc break locked");
+    Check((ReadPhysical<1>(vm, flags)[0] & 0xC00) == 0x400,
+          "DocLock did not defer Break");
+    key("ctrl-alt-c");
+    wait_text("Doc break 1F DONE");
+    wait([&](const Cells &) {
+      return !(ReadPhysical<1>(vm, flags)[0] & 0xC00) &&
+             ReadPhysical<1>(vm, last)[0] == old_last;
+    }, "DocUnlock leaked task flags or exception frames");
     return;
   }
   if (tic) {

@@ -20,14 +20,10 @@ static bool DocLock(CDoc &doc,bool wait)
       return false;
     _YIELD();
   }
-  constexpr uint32_t break_locked = 1 << 10;
-  bool was_locked =
-      __atomic_fetch_or(&task->task_flags, break_locked, __ATOMIC_RELAXED) &
-      break_locked;
-  if (was_locked)
-    doc.flags &= ~DOCF_BREAK_UNLOCKED;
-  else
+  if (BreakLockCpp(task))
     doc.flags |= DOCF_BREAK_UNLOCKED;
+  else
+    doc.flags &= ~DOCF_BREAK_UNLOCKED;
   __atomic_store_n(&doc.owning_task, task, __ATOMIC_RELEASE);
   return true;
 }
@@ -51,7 +47,7 @@ bool DocUnlock(CDoc &doc)
   __atomic_store_n(&doc.owning_task, nullptr, __ATOMIC_RELAXED);
   __atomic_fetch_and(&doc.locked_flags, ~uint64_t{1}, __ATOMIC_RELEASE);
   if (unlock_break)
-    __atomic_fetch_and(&task->task_flags, ~(1u << 10), __ATOMIC_RELAXED);
+    BreakUnlockCpp(task);
   return true;
 }
 
