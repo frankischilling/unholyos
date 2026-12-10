@@ -694,6 +694,10 @@ static void Dbg2(CTask *task)
   kbd.scan_code = 0;
   const auto old_getstr2 = fp_getstr2;
   fp_getstr2 = reinterpret_cast<uintptr_t>(SysGetStr2HC);
+  const bool old_single = SingleUserCpp(false);
+  while (!ms_hard.install_attempts)
+    _YIELD();
+  SingleUserCpp(old_single);
   UserTaskCont();
   fp_getstr2 = old_getstr2;
   task->win_inhibit = win_inhibit;

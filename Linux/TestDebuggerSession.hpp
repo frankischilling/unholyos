@@ -83,21 +83,33 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo)
   if (demo) {
     vm.ResetDeadline(120s);
     const std::string path=reference ? "T:/Demo/DbgDemo.HC.Z" : "T:/Demo/DbgDemo.HC";
-    const auto wait_loop=[&] {
-      wait_text("............");
+    const auto start_loop=[&](const char *label,const std::string &run) {
+      cmd(std::string("DocClear(,1);\"")+label+"\\n\";"+run);
+      wait([&](const Cells &cells) {
+        const auto screen=visible(cells);
+        const auto label_pos=screen.find(label);
+        return label_pos!=screen.npos &&
+            screen.find("............",label_pos)!=screen.npos;
+      },"DbgDemo did not reach the new run's print loop");
     };
-    cmd("DocClear(,1);ExeFile(\""+path+"\");");
-    wait_loop();
+    start_loop("Dbg break run","ExeFile(\""+path+"\");");
     key("ctrl-alt-c");
     cmd(R"("Dbg break %d\n",6*7;)");
     wait_text("Dbg break 42");
 
-    cmd(R"("DBGDMCODE %X %X %X\n",&DbgDemo,&text.raw_flags,&winmgr.updates;)");
+    cmd("U8 *dbg_entry=&DbgDemo;CTask *dbg_owner=Fs;I64 dbg_hit=0;");
+    cmd("U0 (*dbg_key)(I64)=keydev.fp_ctrl_alt_cbs[3];");
+    cmd("U0 DbgDemoKey(I64 sc){U8 *ip=*keydev.ctrl_alt_ret_addr;"
+        "if(Fs==dbg_owner&&dbg_entry<=ip&&ip<dbg_entry+256){dbg_key(sc);dbg_hit=*ip==0xCC;}}");
+    cmd("keydev.fp_ctrl_alt_cbs[3]=&DbgDemoKey;");
+    cmd(R"(DocClear(,1);"DBGDMCODE %X %X %X\n",dbg_entry,&text.raw_flags,&dbg_hit;)");
     const auto code=addresses("DBGDMCODE ");
     const auto raw_flags=ReadPhysical<1>(vm,code[1])[0];
-    cmd("DocClear(,1);DbgDemo;");
-    wait_loop();
-    key("ctrl-alt-d");
+    start_loop("Dbg interrupt run","DbgDemo;");
+    // Outside the loop the original IRQ callback can break into the window manager.
+    for (unsigned attempt=0;attempt<10 && !ReadPhysical<1>(vm,code[2])[0];attempt++)
+      key("ctrl-alt-d");
+    Check(ReadPhysical<1>(vm,code[2])[0]==1,"The keyboard IRQ did not set a DbgDemo breakpoint");
     wait_raw("Fault:0x03",3);
     const auto rip=ReadPhysical<1>(vm,saved[1])[0];
     Check(rip>=code[0] && rip-code[0]<256,
@@ -114,7 +126,27 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo)
     key("ctrl-alt-c");
     cmd(R"("Dbg returned %d\n",6*7;)");
     wait_text("Dbg returned 42");
+    cmd("keydev.fp_ctrl_alt_cbs[3]=dbg_key;");
     std::cout<<"DbgDemo handled Ctrl-Alt-C, registers, disassembly and resume\n";
+
+    vm.ResetDeadline(75s);
+    cmd("I64 dbg_install_attempts=ms_hard.install_attempts,dbg_mouse_ready=0;");
+    cmd("U0 DbgMouseReady(I64){while(!IsDbgMode||IsSingleUser)Yield;"
+        "dbg_mouse_ready=1;ms_hard.install_attempts=dbg_install_attempts;}");
+    cmd(R"(DocClear(,1);"DBGENTRY %X %X %X\n",)"
+        "&dbg_mouse_ready,&ms_hard.install_attempts,sys_semas;");
+    const auto entry=addresses("DBGENTRY ",{8,8,1});
+    const auto install_attempts=ReadPhysical<1>(vm,entry[1])[0];
+    Check(install_attempts,"The VM did not finish its initial mouse setup");
+    cmd(R"(ms_hard.install_attempts=0;Spawn(&DbgMouseReady);Dbg("Mouse startup probe");)");
+    wait_raw("Mouse startup probe",0x32);
+    Check(ReadPhysical<1>(vm,entry[0])[0]==1 &&
+          ReadPhysical<1>(vm,entry[1])[0]==install_attempts,
+          "The debugger opened before the mouse startup task could run");
+    Check(ReadPhysical<1>(vm,entry[2]+SEMA_SINGLE_USER*sizeof(CSema),'b')[0]&1,
+          "The debugger did not restore single-user mode after mouse setup");
+    snapshot("debugger-mouse-startup");
+    std::cout<<"Debugger waited for mouse setup before entering single-user mode\n";
     return;
   }
   if (keyboard_shortcuts) {
