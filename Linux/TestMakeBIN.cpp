@@ -302,7 +302,10 @@ static void CheckNativeMulti(const Bytes &cpp,const Bytes &as,const Bytes &combi
   auto symbol=ReadRecord<Elf64_Sym>(bad,rel.symbol_offset);
   symbol.st_info=ELF64_ST_INFO(STB_WEAK,ELF64_ST_TYPE(symbol.st_info));
   WriteRecord(bad,rel.symbol_offset,symbol);
-  Test({c,{bad.data(),bad.size()}},NL_SYMBOL);
+  // A weak declaration may still use an explicit required import. The C++
+  // object also has a strong undefined declaration of the same name.
+  CheckModule(Test({c,{bad.data(),bad.size()}},NL_OK));
+  CheckModule(Test({{bad.data(),bad.size()},c},NL_OK));
   bad=as;
   const auto internal=FindRelocation(as,"HostModuleRun",R_X86_64_PC32);
   symbol=ReadRecord<Elf64_Sym>(bad,internal.symbol_offset);
@@ -324,8 +327,115 @@ static void CheckNativeMulti(const Bytes &cpp,const Bytes &as,const Bytes &combi
              "determinism and malformed inputs.\n";
 }
 
+static void CheckNativeWeak(const std::filesystem::path &tool,
+                            const std::filesystem::path &fixtures,
+                            const std::filesystem::path &manifest,
+                            const std::filesystem::path &directory)
+{
+  std::filesystem::create_directories(directory);
+  const auto bindings=FileRead(manifest);
+  for (const char *name:{"WeakFirst","WeakSecond","WeakStrong"}) {
+    const auto object=FileRead(fixtures/(std::string(name)+".o"));
+    const auto expected=FileRead(fixtures/(std::string(name)+".BIN"));
+    CheckNativeLink(object,bindings,&expected,name);
+  }
+  const auto entry=FileRead(fixtures/"NativeWeakEntry.asm.o"),
+      consumer=FileRead(fixtures/"NativeWeakConsumer.cpp.o"),
+      first=FileRead(fixtures/"NativeWeakFirst.cpp.o"),
+      second=FileRead(fixtures/"NativeWeakSecond.cpp.o"),
+      strong=FileRead(fixtures/"NativeWeakStrong.cpp.o"),
+      required=FileRead(fixtures/"NativeWeakRequired.cpp.o"),
+      direct=FileRead(fixtures/"NativeWeakDirect.cpp.o");
+  auto View=[](const Bytes &bytes) {
+    return CNativeLinkObject{bytes.data(),bytes.size()};
+  };
+  auto Link=[&](std::initializer_list<CNativeLinkObject> objects,
+                 CNativeLinkError expected) {
+    size_t size=1;
+    int64_t error=-1;
+    auto *body=NativeLinkObjectsCpp(objects.begin(),objects.size(),
+        reinterpret_cast<const char *>(bindings.data()),bindings.size(),
+        &size,&error,nullptr);
+    Bytes result;
+    if (body) result.assign(body,body+size);
+    NativeLinkFree(body);
+    Check(error==expected && (expected==NL_OK?!result.empty():!size && result.empty()),
+          "Unexpected weak-link status "+std::to_string(error)+
+          ", expected "+std::to_string(expected));
+    return result;
+  };
+  const auto e=View(entry),c=View(consumer),f=View(first),s=View(second),
+             g=View(strong),r=View(required),d=View(direct);
+  const auto module=Link({e,c,f,s},NL_OK);
+  Check(Link({e,c,f,s},NL_OK)==module,"Weak resolution is not deterministic");
+  Link({e,c,s,f},NL_OK);
+  Link({e,c,f,g,s},NL_OK);
+  Link({e,c,g,f,s},NL_OK);
+  Link({e,c,g,f,s,g},NL_SYMBOL);
+  Link({e,c,f,s,r},NL_RELOCATION);
+  Link({e,r,f,s,c},NL_RELOCATION);
+  Link({e,c,f,s,d},NL_RELOCATION);
+
+  // An explicit import of an otherwise undefined weak function is required
+  // at load time. It must agree with the host converter's patch table.
+  const auto input=fixtures/"WeakFirst.o",output=directory/"weak.BIN";
+  const auto imported=directory/"required.bindings";
+  std::string text(bindings.begin(),bindings.end());
+  text+="\nimport holyc WeakAbsent WeakAbsent\n";
+  const Bytes import_bytes(text.begin(),text.end());
+  FileWrite(imported,import_bytes);
+  Check(Run(tool,{input.string(),imported.string(),output.string()},
+            directory/"explicit-weak.log")==0,"Explicit weak import failed");
+  const auto imported_module=FileRead(output);
+  CheckNativeLink(FileRead(input),import_bytes,&imported_module,"explicit weak import");
+  const auto header=ReadRecord<CBinFile>(imported_module,0);
+  Check(header.patch_table_offset<imported_module.size(),"Invalid weak import patch table");
+  const std::string_view patches(
+      reinterpret_cast<const char *>(imported_module.data()+header.patch_table_offset),
+      imported_module.size()-header.patch_table_offset);
+  Check(patches.find("WeakAbsent")!=std::string_view::npos,
+        "Explicit weak import was not retained in the load-time patches");
+
+  const Bytes retained{'o','l','d'};
+  const auto joined=FileRead(input);
+  const auto loc=FindRelocation(joined,"WeakMissing",R_X86_64_64);
+  for (const auto &[kind,type]:{
+           std::pair{"pc32",R_X86_64_PC32},std::pair{"plt32",R_X86_64_PLT32}}) {
+    auto bad=joined;
+    auto rel=ReadRecord<Elf64_Rela>(bad,loc.offset);
+    rel.r_info=ELF64_R_INFO(ELF64_R_SYM(rel.r_info),type);
+    rel.r_addend=-4;
+    WriteRecord(bad,loc.offset,rel);
+    const auto path=directory/(std::string(kind)+".o");
+    const auto log=directory/(std::string(kind)+".log");
+    FileWrite(path,bad);
+    FileWrite(output,retained);
+    Check(Run(tool,{path.string(),manifest.string(),output.string()},log)!=0 &&
+          FileRead(output)==retained,"MakeBIN accepted direct undefined weak relocation");
+    const auto diagnostic=FileRead(log);
+    Check(std::string(diagnostic.begin(),diagnostic.end()).find(
+              "cannot relocate a direct displacement to an undefined weak symbol")
+              !=std::string::npos,"Unexpected weak relocation diagnostic");
+    CheckNativeLink(bad,bindings,nullptr,kind);
+  }
+  std::cout<<"Verified weak ELF bindings, one-object byte equality, input order, "
+             "duplicate strong and unresolved strong/weak relocation errors.\n";
+}
+
 int main(int argc, char **argv)
 {
+  if (argc==6 && std::string_view(argv[1])=="--weak") {
+    try {
+      CheckNativeWeak(std::filesystem::absolute(argv[2]),
+                      std::filesystem::absolute(argv[3]),
+                      std::filesystem::absolute(argv[4]),
+                      std::filesystem::absolute(argv[5]));
+      return 0;
+    } catch (const std::exception &error) {
+      std::cerr<<"TestMakeBIN: "<<error.what()<<'\n';
+      return 1;
+    }
+  }
   if (argc != 5 && argc != 7) {
     std::cerr
         << "Usage: " << argv[0]

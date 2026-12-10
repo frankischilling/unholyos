@@ -472,6 +472,15 @@ static bool IsGot(uint32_t type)
          type == R_X86_64_REX_GOTPCRELX;
 }
 
+static bool IsUnboundWeak(const CElfFile &elf,const CBindings &bindings,size_t index)
+{
+  const auto &symbol=elf.symbols[index];
+  const auto &s=symbol.header;
+  return s.st_shndx==SHN_UNDEF && ELF64_ST_BIND(s.st_info)==STB_WEAK &&
+         ELF64_ST_TYPE(s.st_info)<=STT_FUNC && !s.st_other && !symbol.name.empty() &&
+         !bindings.import_symbols.contains(index);
+}
+
 static std::string RelocationName(uint32_t type)
 {
   switch (type) {
@@ -541,7 +550,10 @@ static std::vector<CRelocation> ReadRelocations(const CElfFile &elf,
       if (!symbol)
         Fail(location + ": relocation references the null symbol");
       const auto &sym = elf.symbols[symbol];
-      if (sym.header.st_shndx == SHN_UNDEF) {
+      if (IsUnboundWeak(elf,bindings,symbol)) {
+        if (type!=R_X86_64_64 && !IsGot(type))
+          Fail(location + ": cannot relocate a direct displacement to an undefined weak symbol");
+      } else if (sym.header.st_shndx == SHN_UNDEF) {
         const auto found = bindings.import_symbols.find(symbol);
         if (found == bindings.import_symbols.end())
           Fail(location + ": missing explicit import binding");
@@ -617,6 +629,8 @@ static CBinImage MakeLayout(CElfFile &elf, CBindings &bindings)
       image.got.emplace(rel.symbol, offset);
     }
   for (const auto &[symbol, offset] : image.got) {
+    if (IsUnboundWeak(elf,bindings,symbol))
+      continue;
     if (elf.symbols[symbol].header.st_shndx == SHN_UNDEF) {
       image.imports.at(bindings.import_symbols.at(symbol))
           .push_back({offset, IET_IMM_I64});
@@ -633,6 +647,8 @@ static CBinImage MakeLayout(CElfFile &elf, CBindings &bindings)
     if (IsGot(rel.type)) {
       value = RelativeValue(image.got.at(rel.symbol), rel.offset, rel.addend,
                             where);
+    } else if (IsUnboundWeak(elf,bindings,rel.symbol)) {
+      value=static_cast<uint64_t>(rel.addend);
     } else if (elf.symbols[rel.symbol].header.st_shndx == SHN_UNDEF) {
       const uint8_t type = rel.type == R_X86_64_64 ? IET_IMM_I64 : IET_REL_I32;
       image.imports.at(bindings.import_symbols.at(rel.symbol))
