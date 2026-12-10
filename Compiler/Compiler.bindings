@@ -283,6 +283,9 @@ import native F64FromI64 __unholyos_sysv.F64FromI64
 import native F64MulBits __unholyos_sysv.F64MulBits
 import native F64DivBits __unholyos_sysv.F64DivBits
 import native F64AddBits __unholyos_sysv.F64AddBits
+import native F64SubBits __unholyos_sysv.F64SubBits
+import native tSCpp __unholyos_sysv.tSCpp
+import native RegWriteCpp __unholyos_sysv.RegWriteCpp
 import native F64CompareBits __unholyos_sysv.F64CompareBits
 import native F64ToI64 __unholyos_sysv.F64ToI64
 import native StrOccCpp __unholyos_sysv.StrOccCpp

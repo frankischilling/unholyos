@@ -544,7 +544,6 @@ extern CCPU *cpu_structs;
 extern int64_t mp_cnt;
 extern CBlkDevGlbls blkdev;
 extern CProgress sys_progresses[PROGRESS_BARS_NUM] asm("SYS_PROGRESSES");
-void ProgressBarsRegTf(const char *path);
 alignas(int64_t) extern CDbgGlbls dbg;
 extern CSema *sys_semas;
 extern "C" CSema SYS_SEMAS[SEMA_SEMAS_NUM];

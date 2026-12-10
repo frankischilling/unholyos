@@ -231,7 +231,6 @@ GLOBAL SpawnHC,SpawnQueHC,TaskValidateHC,SuspendHC,IsSuspendedHC,TaskQueInsHC,Ta
 GLOBAL KillHC,TaskKillDyingHC
 GLOBAL BirthWaitHC,DeathWaitHC
 GLOBAL SingleUserHC,IsSingleUserHC,RebootHC
-GLOBAL ProgressBarsRstHC
 GLOBAL JobDelHC,TaskRstAwaitingMsgHC,TaskExeHC,TaskTextHC
 GLOBAL TaskMsgHC,JobResScanHC,JobResGetHC,TaskWaitHC
 GLOBAL CoreAPSethInitHC,JobQueHC
@@ -311,7 +310,6 @@ EXTERN SpawnCpp,SpawnQueCpp,TaskValidateCpp,SuspendCpp,IsSuspendedCpp,TaskQueIns
 EXTERN KillCpp,TaskKillDying
 EXTERN BirthWaitCpp,DeathWaitCpp
 EXTERN SingleUserCpp,IsSingleUserCpp,RebootCpp
-EXTERN ProgressBarsRstCpp
 EXTERN JobDelCpp,TaskRstAwaitingMsgCpp,TaskExeCpp,TaskTextCpp
 EXTERN TaskMsgCpp,JobResScanCpp,JobResGetCpp,TaskWaitCpp
 EXTERN CoreAPSethInitCpp,JobQueCpp
@@ -612,7 +610,6 @@ HOLYC_CPP TaskKillDyingHC,TaskKillDying,0
 HOLYC_CPP SingleUserHC,SingleUserCpp,1
 HOLYC_CPP IsSingleUserHC,IsSingleUserCpp,0
 HOLYC_CPP RebootHC,RebootCpp,0
-HOLYC_CPP ProgressBarsRstHC,ProgressBarsRstCpp,1
 HOLYC_CPP JobDelHC,JobDelCpp,1
 HOLYC_CPP TaskRstAwaitingMsgHC,TaskRstAwaitingMsgCpp,1
 HOLYC_CPP TaskExeHC,TaskExeCpp,4

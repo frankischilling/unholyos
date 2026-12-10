@@ -2168,12 +2168,16 @@ in the kernel BSS. The `SYS_PROGRESS*` labels and the typed HolyC
 The C++ view stores `t0` and `tf` as IEEE-754 bits for the freestanding
 floating-point helpers. HolyC sees both fields as `F64`.
 
-`Adam/Win.cpp` follows `DrawProgressBars`, `ProgressBarsRegTf`, and
-`WinFinalUpdate` from `Adam/Win.HC`. The bars draw before the menu and
-mouse. `Kernel/KMisc.cpp` calls the registry writer directly from
-`ProgressBarsRst` and then clears all four records. The reference
-resolves the same writer through `CallExtStr`. Dictionary installation
-uses the first bar through `ACProgressTask`.
+`Adam/Win.cpp` follows `DrawProgressBars` and `WinFinalUpdate` from
+`Adam/Win.HC`. The bars draw before the menu and mouse. Adam installs
+`ProgressBarsRegTf` in its own namespace from `Adam/WinRegistry.cpp`.
+The loaded module carries the writer to keep the DVD kernel within its
+boot limit. The timer check uses the stored bits, so a negative-zero
+start time still records elapsed time.
+
+`Kernel/KMisc.asm::ProgressBarsRstHC` resolves the writer in the caller's
+hash table through `CallExtStr` before clearing the four records. Dictionary
+installation uses the first bar through `ACProgressTask`.
 
 ## DolDoc and plain-text conversion
 
@@ -5574,9 +5578,10 @@ behavior through JIT calls using these declarations and through a compiled
 module with explicit imports.
 The compiler record exposes the four fields from `class_dol_offset` through
 `cur_help_idx` in `KernelA.HH::CCmpCtrl`, with their original offsets.
-`Kernel/KMisc.cpp::ProgressBarsRstCpp` calls the native Adam routine directly.
-`Kernel/KMisc.HC::ProgressBarsRst` looks it up by name in the caller's hash
-table.
+`ProgressResetProbe.HC` checks the inherited callback, a missing callback,
+and a task-local override that can throw.
+The probe also checks the sizes and field offsets of `CHashExport` and
+`CHashImport`, which inherit the `CHashSrcSym` metadata from `KernelA.HH`.
 
 `Kernel/KHashB.cpp` adds `HashLstAdd` and `HashDefineLstAdd` from the
 original kernel. Each name receives its zero-based index in `user_data0`.

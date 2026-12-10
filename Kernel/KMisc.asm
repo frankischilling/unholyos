@@ -1,7 +1,8 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL SleepUntilHC,SleepUntilCpp
-EXTERN _YIELD
+GLOBAL ProgressBarsRstHC
+EXTERN _YIELD,_CALLEXTSTR,_MEMSET_I64,SYS_PROGRESSES
 
 SECTION .text
 BITS 64
@@ -34,3 +35,23 @@ SleepUntilHC:
 .done:
 	POP	RBP
 	RET	8
+
+; Keep both calls in the HolyC ABI.
+ProgressBarsRstHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	QWORD [RBP+16]
+	PUSH	1
+	LEA	RAX,[REL progress_bars_reg_tf]
+	PUSH	RAX
+	CALL	_CALLEXTSTR
+	PUSH	PROGRESS_BARS_NUM*CProgress_SIZE/8
+	PUSH	0
+	LEA	RAX,[REL SYS_PROGRESSES]
+	PUSH	RAX
+	CALL	_MEMSET_I64
+	LEAVE
+	RET	8
+
+SECTION .rodata
+progress_bars_reg_tf: DB "ProgressBarsRegTf",0

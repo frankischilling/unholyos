@@ -77,12 +77,17 @@ static int TestKernelC(int argc,char **argv,bool reference)
 {
   if (argc!=4 && argc!=5)
     return 2;
-  constexpr CTextProbe probe{"kernel-c","/KernelCProbe.HC","","KernelC ABI ","DONE",
-                            "KernelC ABI F 0 F DONE\n",{},true,"B:/KernelCProbe.HC"};
-  const CModuleFile source{fs::absolute("Linux/Fixtures/KernelCProbe.HC"),
-                          "KernelCProbe.HC","kernel-c-source"};
-  return TestTextProgram(argc,argv,reference,{&probe,1},
-                         reference ? std::span<const CModuleFile>{&source,1} :
+  constexpr CTextProbe probes[]{
+      {"kernel-c","/KernelCProbe.HC","","KernelC ABI ","DONE",
+       "KernelC ABI F 0 F DONE\n",{},true,"B:/KernelCProbe.HC"},
+      {"progress-reset","/ProgressResetProbe.HC","","Progress reset ","DONE",
+       "Progress reset 3F DONE\n",{},true,"B:/ProgressResetProbe.HC"}};
+  const CModuleFile sources[]{
+      {fs::absolute("Linux/Fixtures/KernelCProbe.HC"),"KernelCProbe.HC","kernel-c-source"},
+      {fs::absolute("Linux/Fixtures/ProgressResetProbe.HC"),"ProgressResetProbe.HC",
+       "progress-reset-source"}};
+  return TestTextProgram(argc,argv,reference,probes,
+                         reference ? std::span<const CModuleFile>{sources} :
                                      std::span<const CModuleFile>{});
 }
 

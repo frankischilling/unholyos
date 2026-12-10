@@ -78,6 +78,8 @@
 %define SEMA_DBG_MODE		4
 %define SEMA_SINGLE_USER	10
 %define DFT_CACHE_LINE_WIDTH	128
+%define PROGRESS_BARS_NUM	4
+%define CProgress_SIZE		80
 %define CTask_RIP		0x118
 %define CTask_RFLAGS		0x120
 %define CTask_RSI		0x130
