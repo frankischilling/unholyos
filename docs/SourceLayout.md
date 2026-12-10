@@ -858,9 +858,12 @@ pinned tree. `AsmPrsArgType` uses the operand list from
 releases the source buffer after parsing. The old assembly embedding
 has been removed.
 `Compiler/Asm.cpp` uses its opcode, alias, and register records for
-instruction selection and emission. The current encoder covers integer,
-segment, and x87 forms used by the tests. Far and `MOFFS` operand forms
-remain pending. [Pinned opcode dictionary](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/OpCodes.DD)
+instruction selection and emission. `PrsAsmInst` in `Compiler/Asm.HC`
+selects the short `MOV` forms between `AX` or `EAX` and an absolute
+address. The `MOFFS` encoding uses a two-byte address in `USE16`
+and a four-byte address in `USE32`, independent of operand size.
+`USE64` keeps the ordinary memory forms. Far operand forms remain
+pending. [Pinned opcode dictionary](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/OpCodes.DD)
 
 The reference's `Kernel/KMain.HC` changes to `/Compiler` before loading
 the compiler. `CInit`, called by `Compiler/CMain.HC`, then invokes

@@ -53,7 +53,7 @@ bool IsAsmStatement(const CCmpCtrl &cc)
 struct CAsmTableIns
 {
   const CInst *inst = nullptr;
-  const CAsmArg *rm = nullptr, *imm = nullptr;
+  const CAsmArg *rm = nullptr, *moffs = nullptr, *imm = nullptr;
   unsigned score = UINT32_MAX, imm_width = 0;
   uint8_t last = 0, group = 0, rex = 0;
   bool operand_prefix = false, addr_prefix = false, relative = false;
@@ -1074,6 +1074,16 @@ private:
     return ARGT_RM8 <= type && type <= ARGT_M64;
   }
 
+  static bool AsmMoffs(unsigned type)
+  {
+    return ARGT_MOFFS8 <= type && type <= ARGT_MOFFS64;
+  }
+
+  static bool AsmAbsoluteMem(const CAsmArg &arg)
+  {
+    return arg.mem && arg.reg < 0 && arg.index < 0;
+  }
+
   static unsigned AsmImmWidth(unsigned type)
   {
     if (ARGT_REL8 <= type && type <= ARGT_REL32)
@@ -1094,6 +1104,9 @@ private:
       return (arg.mem && (!arg.width || arg.width == width)) ||
              (type <= ARGT_RM64 && gpr && arg.width == width);
     }
+    if (AsmMoffs(type))
+      return mode != 64 && AsmAbsoluteMem(arg) &&
+             (!arg.width || arg.width == (1U << (type - ARGT_MOFFS8)));
     if (ARGT_AL <= type && type <= ARGT_RAX)
       return gpr && !arg.reg && arg.width == (1U << (type - ARGT_AL));
     if (type == ARGT_CL || type == ARGT_DX)
@@ -1197,6 +1210,10 @@ private:
         return;
       form.rex = 0x40 | rex;
     }
+    if (AsmMoffs(ins.arg1))
+      form.moffs = &a;
+    else if (AsmMoffs(ins.arg2))
+      form.moffs = &b;
     if ((form.imm_width = AsmImmWidth(ins.arg1))) {
       form.imm = &a;
       form.relative = ins.arg1 <= ARGT_REL32;
@@ -1209,6 +1226,10 @@ private:
     form.score = ins.opcode_cnt + form.imm_width + bool(form.rm) +
                  bool(form.rex) + form.operand_prefix + form.addr_prefix +
                  bool(ins.flags & IEF_ENDING_ZERO);
+    if (form.moffs)
+      form.score += mode / 8;
+    else if (mode != 64 && form.rm && AsmAbsoluteMem(*form.rm))
+      form.score += 4; // The ordinary form uses a 32-bit displacement.
     if (aot && form.imm && !form.relative && form.imm->num.plus &&
         form.imm->num.plus->imported && form.imm_width != 8)
       return;
@@ -1248,6 +1269,8 @@ private:
     bool ending_zero = ins.flags & IEF_ENDING_ZERO;
     if (best.rm && !ModRM(best.group, *best.rm, best.imm_width + ending_zero))
       return false;
+    if (best.moffs)
+      AsmStoreNum(best.moffs->num, mode / 8);
     if (best.imm)
       AsmStoreNum(best.imm->num, best.imm_width, best.relative);
     if (ending_zero)
