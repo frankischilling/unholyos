@@ -3,6 +3,7 @@
 #include "BootMedia.hpp"
 #include "../Adam/God/GodBible.hpp"
 #include "../Kernel/KernelA.hpp"
+#include "../Kernel/KStart16.hpp"
 
 #include <algorithm>
 #include <array>
@@ -785,7 +786,7 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
   uint64_t lba = ReadLE(disc, off, 4), sectors = ReadLE(disc, off + 4, 2),
            shift = ReadLE(disc, off + 6, 2);
   const auto prefix=(start%4)*blk;
-  const auto limit=(0x96600-0x7C00)/dvd;
+  const auto limit=(BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE)/dvd;
   auto expected=CeilDiv(size,dvd)+(prefix!=0);
   const auto exact=CeilDiv(prefix+size,dvd);
   if (expected>limit && exact<=limit) expected=exact;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../Adam/Opt/Boot/DskISORedSea.hpp"
+
 static void ChangeDVD(CMonitor &vm,const fs::path &media)
 {
   vm.Command(R"({"execute":"blockdev-open-tray","arguments":{"device":"ide1-cd0","force":true}})");
@@ -69,6 +71,132 @@ static void WriteDVDImage(const fs::path &image,const Bytes &disc)
   out.write(reinterpret_cast<const char *>(disc.data()),disc.size());
   out.close();
   Check(bool(out),"Could not save the supplementary descriptor fixture");
+}
+
+static int TestDVDLoaderBoundary(char **argv)
+{
+  const auto *qemu=argv[2];
+  const auto tool=fs::absolute(argv[3]),loader=fs::absolute(argv[4]),
+             source=fs::absolute(argv[5]),dir=fs::absolute(argv[6]);
+  constexpr auto capacity=BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE;
+  constexpr auto sectors=(BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE)/DVD_BLK_SIZE;
+  static_assert(sectors==286 && BOOT_DVD_RELOC_BASE==0x96C00 &&
+                BOOT_RAM_LIMIT-BOOT_STK_SIZE==0x96E00);
+  static_assert(DvdExtentFits({1,sectors,0}) && DvdExtentFits({1,sectors,1}) &&
+                DvdExtentFits({1,sectors,2}) && DvdExtentFits({1,sectors,3}) &&
+                !DvdExtentFits({1,sectors+1,0}) && !DvdExtentFits({1,sectors,4}) &&
+                !DvdExtentFits({1,0,0}) && !DvdExtentFits({UINT32_MAX,sectors,0}));
+  try {
+    fs::create_directories(dir);
+    auto build=[&](const fs::path &kernel,const fs::path &iso,unsigned dirs) {
+      std::vector<std::string> args{tool.string(),loader.string(),kernel.string(),iso.string()};
+      for (unsigned i=0;i<dirs;i++) {
+        args.emplace_back("--dir");
+        args.push_back("Dir"+std::to_string(i));
+      }
+      std::vector<char *> raw;
+      for (auto &arg:args) raw.push_back(arg.data());
+      raw.push_back(nullptr);
+      auto child=fork();
+      Check(child>=0,"Could not launch MakeISO");
+      if (!child) {
+        execv(raw[0],raw.data());
+        _exit(127);
+      }
+      int status=0;
+      pid_t waited;
+      do waited=waitpid(child,&status,0); while (waited<0 && errno==EINTR);
+      Check(waited==child && WIFEXITED(status),"MakeISO did not exit normally");
+      return WEXITSTATUS(status);
+    };
+
+    auto kernel=FileRead(source);
+    Check(kernel.size()<=capacity && kernel.size()>=sizeof(CBinFile),"Invalid boundary test kernel");
+    const auto original_size=kernel.size();
+    kernel.resize(capacity,0);
+    WriteLE(kernel,offsetof(CBinFile,file_size),kernel.size(),8);
+    if (original_size<=capacity-16) {
+      WriteLE(kernel,capacity-16,0x0123456789ABCDEFULL,8);
+      WriteLE(kernel,capacity-8,0xFEDCBA9876543210ULL,8);
+    }
+    const auto padded=dir/"padded.BIN.C";
+    WriteDVDImage(padded,kernel);
+    constexpr std::string_view marker="UNHOLYOS-CD-LBA!";
+    auto patch_offset=[&](const Bytes &disc) {
+      const size_t begin=ISO_LOADER_LBA*DVD_BLK_SIZE,end=begin+DVD_BLK_SIZE;
+      Check(disc.size()>=end,"Missing boundary DVD loader");
+      const auto pos=std::search(disc.begin()+begin,disc.begin()+end,marker.begin(),marker.end());
+      Check(pos!=disc.begin()+end,"Missing boundary DVD extent marker");
+      return size_t(pos-disc.begin())+marker.size();
+    };
+    // Vary the root directory allocation to exercise every RedSea shift.
+    constexpr unsigned dirs[]{29,0,13,21};
+    for (unsigned shift=0;shift<4;shift++) {
+      const auto capture=dir/("shift-"+std::to_string(shift));
+      fs::create_directories(capture);
+      const auto iso=capture/"boundary.iso";
+      Check(!build(padded,iso,dirs[shift]),"MakeISO rejected a bounded kernel");
+      const auto disc=FileRead(iso);
+      const auto patch=patch_offset(disc),lba=ReadLE(disc,patch,4);
+      const auto start=lba*DVD_BLK_SIZE+shift*BLK_SIZE;
+      Check(ReadLE(disc,patch+4,2)==sectors && ReadLE(disc,patch+6,2)==shift &&
+            start<=disc.size() && kernel.size()<=disc.size()-start &&
+            std::equal(kernel.begin(),kernel.end(),disc.begin()+start),
+            "Boundary DVD extent differs from the packed kernel");
+      CMonitor vm(qemu,iso,capture,"pc","512",false);
+      vm.Connect();
+      vm.ResetDeadline(90s);
+      vm.WaitSerial(capture/"serial.log",COMPILER_FAILURE_MARKER);
+      Check(ReadPhysical<1>(vm,BOOT_RAM_BASE+offsetof(CKernel,boot_src),'w')[0]==(4|(shift<<16)) &&
+            ReadPhysical<1>(vm,BOOT_RAM_BASE+offsetof(CKernel,boot_blk),'w')[0]==lba &&
+            ReadPhysical<2>(vm,BOOT_RAM_FILE_LIMIT-16)==
+              std::array<uint64_t,2>{ReadLE(kernel,capacity-16,8),ReadLE(kernel,capacity-8,8)},
+            "DVD loader altered the handoff or the final kernel bytes");
+      vm.Quit();
+      std::cout<<"DVD boundary: "<<kernel.size()<<" bytes, "<<sectors
+               <<" sectors, shift "<<shift<<" booted\n";
+    }
+
+    // The host writer must reject a read extending into the live loader.
+    kernel.resize(sectors*DVD_BLK_SIZE+16,0);
+    WriteLE(kernel,offsetof(CBinFile,file_size),kernel.size(),8);
+    const auto oversized=dir/"oversized.BIN.C",rejected=dir/"rejected.iso";
+    WriteDVDImage(oversized,kernel);
+    fs::remove(rejected);
+    Check(build(oversized,rejected,29)==1 && !fs::exists(rejected),
+          "MakeISO accepted an overlapping DVD extent");
+
+    auto valid=FileRead(dir/"shift-0"/"boundary.iso");
+    const auto patch=patch_offset(valid);
+    for (unsigned invalid=0;invalid<2;invalid++) {
+      auto disc=valid;
+      if (!invalid) WriteLE(disc,patch+4,sectors+1,2);
+      else WriteLE(disc,patch+6,4,2);
+      const auto capture=dir/(invalid?"bad-shift":"bad-count");
+      fs::create_directories(capture);
+      const auto iso=capture/"boundary.iso";
+      WriteDVDImage(iso,disc);
+      CMonitor vm(qemu,iso,capture,"pc","512",false);
+      vm.Connect();
+      vm.ResetDeadline(30s);
+      const auto end=Clock::now()+10s;
+      bool halted=false;
+      do {
+        const auto registers=vm.Hmp("info registers");
+        halted=registers.find("CS =96c0")!=registers.npos &&
+               registers.find("HLT=1")!=registers.npos;
+        if (!halted) std::this_thread::sleep_for(50ms);
+      } while (!halted && Clock::now()<end);
+      Check(halted && ReadText(capture/"serial.log").empty(),
+            "Malformed DVD extent did not halt in the relocated loader");
+      vm.Quit();
+    }
+    std::cout<<"DVD boundary: oversized reads and invalid shifts rejected\n";
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr<<error.what()<<"\nEvidence "<<dir<<'\n';
+    return 1;
+  }
 }
 
 static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,

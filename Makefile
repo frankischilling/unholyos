@@ -649,7 +649,7 @@ $(KERNEL) $(TEST_KERNEL) $(HDD_KERNEL) $(HDD_TEST_KERNEL):
 	$(BIN_TOOL) --kernel-image $< $@
 
 $(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cpp \
-	Adam/Opt/Boot/DskISORedSea.hpp Linux/BootMedia.hpp Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp
+	Adam/Opt/Boot/DskISORedSea.hpp Linux/BootMedia.hpp Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp Kernel/KStart16.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 

@@ -312,6 +312,7 @@ static void PrintBootUsage(const char *program)
             << " --dvd-volume-descriptor[-reference] qemu image.iso capture-dir [ID]\n"
             << " --dvd-supplementary[-reference] qemu image.iso capture-dir fat32.img\n"
             << " --iso9660-writer qemu image.iso capture-dir fat32.img\n"
+            << " --dvd-loader-boundary qemu MakeISO loader kernel capture-dir\n"
             << " --assembler-demos[-reference] qemu image.iso capture-dir\n"
             << " --doc-print[-reference] qemu image.iso [capture-dir]\n"
             << " --infile-demos[-reference] qemu image.iso capture-dir\n"

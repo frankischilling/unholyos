@@ -217,6 +217,12 @@ test-dvd-supplementary: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
 
 test: test-dvd-supplementary
 
+.PHONY: test-dvd-loader-boundary
+test-dvd-loader-boundary: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(BOOT_TEST)
+	$(BOOT_TEST) --dvd-loader-boundary "$(QEMU)" $(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $(BUILD)/dvd-loader-boundary
+
+test: test-dvd-loader-boundary
+
 ISO9660_TEST_ISO := $(BUILD)/iso9660-writer-test.iso
 ISO9660_TEST_PROBES := Linux/Fixtures/ISO9660WriterProbe.HC Linux/Fixtures/ISO9660ReadProbe.HC
 
