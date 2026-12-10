@@ -288,9 +288,138 @@ U0 AxisLinesMeasure()
   "Axis XOR %016X %d DONE\n",digest,elapsed;
 }
 
+U0 DepthSpanProbe()
+{
+  CDC *dc=DCNew(19,17);
+  I32 *depth;
+  I64 i,y,x,n,expected,checks=0;
+  Bool good;
+  DCDepthBufAlloc(dc);
+  depth=dc->depth_buf;
+  DCFill(dc,BLUE);
+  for (y=0;y<17;y++) {
+    dc->body[y*dc->width_internal+19]=123;
+    depth[y*dc->width_internal+19]=456;
+  }
+  depth[2*dc->width_internal+4]=-1;
+  depth[4*dc->width_internal+4]=3;
+  depth[5*dc->width_internal+4]=5;
+  dc->color=GREEN;
+  good=GrVLine(dc,4,-2,10,-2,10)==9;
+  for (y=0;y<17;y++) {
+    i=y*dc->width_internal+4;
+    if (y==2)
+      good=good && GrPeek(dc,4,y)==BLUE && depth[i]==-1;
+    else if (y==4)
+      good=good && GrPeek(dc,4,y)==BLUE && depth[i]==3;
+    else if (y<=10)
+      good=good && GrPeek(dc,4,y)==GREEN && depth[i]==y;
+    else
+      good=good && GrPeek(dc,4,y)==BLUE && depth[i]==I32_MAX;
+    good=good && dc->body[y*dc->width_internal+19]==123 &&
+         depth[y*dc->width_internal+19]==456;
+  }
+  if (good) checks|=1;
+
+  dc->color=ROP_MONO|RED;
+  good=GrVLine(dc,7,14,-2,30,14)==15;
+  for (y=0;y<15;y++)
+    good=good && GrPeek(dc,7,y)==RED &&
+         depth[y*dc->width_internal+7]==16+y;
+  if (good) checks|=2;
+
+  dc->color=YELLOW;
+  good=GrHLine(dc,-2,4,15,0,3)==5;
+  for (x=0;x<=4;x++)
+    good=good && GrPeek(dc,x,15)==YELLOW &&
+         depth[15*dc->width_internal+x]==(x+2)/2;
+  if (good) checks|=4;
+
+  good=GrHLine(dc,2,8,16,-3,3)==4;
+  for (x=2;x<=8;x++) {
+    i=16*dc->width_internal+x;
+    if (x<5)
+      good=good && GrPeek(dc,x,16)==BLUE && depth[i]==I32_MAX;
+    else
+      good=good && GrPeek(dc,x,16)==YELLOW && depth[i]==x-5;
+  }
+  if (good) checks|=8;
+
+  dc->color=ROP_XOR|WHITE;
+  good=GrVLine(dc,4,0,10,0,0)==10;
+  for (y=0;y<=10;y++) {
+    i=y*dc->width_internal+4;
+    expected=GREEN^WHITE;
+    if (y==4) expected=BLUE^WHITE;
+    if (y==2)
+      good=good && GrPeek(dc,4,y)==BLUE && depth[i]==-1;
+    else
+      good=good && GrPeek(dc,4,y)==expected && !depth[i];
+  }
+  if (good) checks|=16;
+
+  dc->color=ROPF_DITHER|(YELLOW<<16)|RED;
+  good=GrVLine(dc,9,1,11,3,13)==11;
+  for (y=1;y<=11;y++) {
+    expected=RED;
+    if ((9^y)&1) expected=YELLOW;
+    good=good && GrPeek(dc,9,y)==expected &&
+         depth[y*dc->width_internal+9]==y+2;
+  }
+  if (good) checks|=32;
+
+  DCExtentsInit(dc);
+  dc->flags|=DCF_RECORD_EXTENTS|DCF_DONT_DRAW;
+  dc->color=WHITE;
+  if (!GrVLine(dc,3,11,3,8,0) && dc->min_x==3 && dc->max_x==3 &&
+      dc->min_y==3 && dc->max_y==11 && GrPeek(dc,3,3)==BLUE &&
+      depth[3*dc->width_internal+3]==I32_MAX)
+    checks|=64;
+  DCDel(dc);
+  "Depth span checks %X DONE\n",checks;
+}
+
+U0 DepthSpanMeasure()
+{
+  CDC *dc=DCNew(256,256);
+  I64 axis,i,z,n,elapsed;
+  U64 digest;
+  F64 start;
+  DCDepthBufAlloc(dc);
+  for (axis=0;axis<2;axis++) {
+    DCDepthBufRst(dc);
+    DCFill(dc,BLACK);
+    n=0;
+    start=tS;
+    for (i=0;i<4096;i++) {
+      z=1000-16*(i>>8);
+      dc->color=(i+(i>>8))&15;
+      if (axis)
+        n+=GrVLine(dc,i&255,259,-4,z+263,z);
+      else
+        n+=GrHLine(dc,-4,259,i&255,z,z+263);
+    }
+    elapsed=ToI64((tS-start)*1000000);
+    digest=14695981039346656037;
+    for (i=0;i<dc->height*dc->width_internal;i++) {
+      digest=(digest^dc->body[i])*1099511628211;
+      digest=(digest^dc->depth_buf[i])*1099511628211;
+    }
+    if (n!=4096*256)
+      "Depth span count %d ERROR\n",n;
+    else if (axis)
+      "Gradient vertical %016X %d DONE\n",digest,elapsed;
+    else
+      "Gradient horizontal %016X %d DONE\n",digest,elapsed;
+  }
+  DCDel(dc);
+}
+
 HorizontalLinesProbe;
 HorizontalLinesMeasure;
 HorizontalDepthProbe;
 HorizontalDepthMeasure;
 AxisLinesProbe;
 AxisLinesMeasure;
+DepthSpanProbe;
+DepthSpanMeasure;

@@ -2245,6 +2245,24 @@ vCPU, 512 MiB), with the expanded fixture on the preceding main revision
 These are guest drawing times under concurrent host activity, not frame
 rates or guarantees for other applications.
 
+The depth-span cases exercise clipped and reversed vertical spans, signed
+and fractional 32.32 interpolation, negative and equal depth comparisons,
+row padding, XOR, dither, and suppressed drawing with extent recording.
+For ordinary solid offscreen spans on one CPU, the native adapter retains
+the reference interpolation from the unclipped endpoint and the signed
+depth test. Screen spans, dither, XOR, overlapping buffers and recording
+flags retain the source implementation.
+
+Both native builds and the pinned stock ISO pass all seven depth-span
+checks and match the color/depth digests for 4,096 spans per direction.
+Single runs with GCC and the reference pinned to the same host CPU (QEMU
+8.2.2, `pc`, `qemu64`, one vCPU, 512 MiB):
+
+| Workload | Color/depth digest | GCC candidate | Stock TempleOS |
+| --- | --- | ---: | ---: |
+| Horizontal gradient spans | `3D72FD39F1490325` | 22.2 ms | 58.0 ms |
+| Reversed vertical gradient spans | `94F3B7CD19817325` | 18.3 ms | 69.4 ms |
+
 ## VGA screen presentation
 
 `make -j4 test BUILD=build/vga-screen` captures 640×480 QEMU frames

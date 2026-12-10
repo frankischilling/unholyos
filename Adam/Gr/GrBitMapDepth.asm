@@ -1,7 +1,7 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL GrHLineGuestHC
-EXTERN GrHLineFlatCpp,gr_hline_source
+GLOBAL GrHLineGuestHC,GrVLineGuestHC
+EXTERN GrHLineGuestCpp,GrVLineGuestCpp,gr_hline_source,gr_vline_source
 
 %define CDC_FLAGS       28
 %define CDC_DEPTH_BUF   392
@@ -10,10 +10,8 @@ EXTERN GrHLineFlatCpp,gr_hline_source
 SECTION .text
 BITS 64
 
-GrHLineGuestHC:
-	MOV	RAX,[RSP+40]
-	CMP	RAX,[RSP+48]
-	JNE	.source
+%macro GR_DEPTH_GUEST 3
+%1:
 	MOV	RAX,[RSP+8]
 	TEST	RAX,RAX
 	JZ	.source
@@ -27,11 +25,16 @@ GrHLineGuestHC:
 	MOV	RDX,[RBP+32]
 	MOV	RCX,[RBP+40]
 	MOV	R8,[RBP+48]
-	HC_FRAME_CALL GrHLineFlatCpp,6
+	MOV	R9,[RBP+56]
+	HC_FRAME_CALL %2,6
 	CMP	RAX,-1
 	JE	.source
 	RET	48
 .source:
-	JMP	[REL gr_hline_source]
+	JMP	[REL %3]
+%endmacro
+
+GR_DEPTH_GUEST GrHLineGuestHC,GrHLineGuestCpp,gr_hline_source
+GR_DEPTH_GUEST GrVLineGuestHC,GrVLineGuestCpp,gr_vline_source
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
