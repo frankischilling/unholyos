@@ -3350,6 +3350,14 @@ the explicitly writable device policy. Concurrent open-stream coherence,
 general truncation, transactional recovery, and full error-path parity
 remain pending.
 
+The HolyC `FOpen` entry raises `Drv` for an invalid drive and `File` when
+a FAT32 contiguous stream is requested without the contiguous filename
+attribute, following `Kernel/BlkDev/DskCFile.HC::FOpen`. Failed opens
+release their allocations before raising. C++ callers retain the
+null-returning open path, including the optical-image module. The FAT32
+cluster probe checks both read and write rejection, unchanged file
+contents and successful ordinary opens.
+
 FAT32 chain validation follows each link in order and checks for cycles with
 a moving checkpoint. `DskDrv.cpp::DrvFATLoad` reads through the drive cache,
 as `DskDrv.HC::DrvFATBlkSet` does through `BlkRead`. Zero-filling a file
@@ -3906,6 +3914,12 @@ addition and subtraction preserve 64-bit wraparound; signed remainders
 retain the reference's negative-divisor behavior. `RoundI64` removes the
 signed remainder. `CeilI64` keeps its separate negative-input branch,
 including the result of -10 for `CeilI64(-1,10)`.
+
+`Kernel/KMathB.asm::RandU16HC` and `RandU16Cpp` share a leaf entry for
+the zero-argument `RandU16` in `Kernel/KMathB.HC`. It advances the same
+task-local seed, samples the timestamp counter once when timer randomness
+is enabled, and returns the low unsigned 16 bits. Neither ABI requires
+a stack adapter for this call. The other random widths use `KMathB.cpp`.
 
 The floating-point C++ entry points pass binary64 bits through integer
 registers. `F64CompareBits` in `Kernel/KMathA.asm` uses `FCOMIP`, as emitted

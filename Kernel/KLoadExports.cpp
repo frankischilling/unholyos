@@ -1638,6 +1638,7 @@ static const CKernelExport native_exports[] asm("kernel_native_exports") {
       {"DvdPrepareStage1", reinterpret_cast<uintptr_t>(DvdPrepareStage1)},
       {"DefineCpp", reinterpret_cast<uintptr_t>(DefineCpp)},
       {"DirTreeDel2Cpp", reinterpret_cast<uintptr_t>(DirTreeDel2Cpp)},
+      {"FOpenCpp", reinterpret_cast<uintptr_t>(FOpenCpp)},
       {"FSizeCpp", reinterpret_cast<uintptr_t>(FSizeCpp)},
       {"FilesFindCpp", reinterpret_cast<uintptr_t>(FilesFindCpp)},
       {"ScanFlagsCpp", reinterpret_cast<uintptr_t>(ScanFlagsCpp)},

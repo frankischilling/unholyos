@@ -407,7 +407,8 @@ static CBlkDev *FImagePrefixDevice(const CFile &f)
   return nullptr;
 }
 
-CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align)
+static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,
+                    bool dvd_align,uint64_t &error)
 {
   if (!filename || !flags)
     return nullptr;
@@ -420,6 +421,9 @@ CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align)
   auto *full_name = FileNameAbs(filename, task);
   if (full_name && *full_name && full_name[1] == ':')
     f->dv = PathDrive(task, *full_name);
+  f->dv=DrvChkCpp(f->dv,false);
+  if (full_name && !f->dv)
+    error=0x767244; // Drv
   if (!f->dv || !ReadableFS(*f->dv) || f->dv->spc<=0) {
     Free(full_name);
     FDel(f);
@@ -429,6 +433,7 @@ CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align)
     f->flags=FF_CONTIGUOUS;
   if (f->dv->fs_type==FSt_FAT32 && (f->flags&FF_CONTIGUOUS) &&
       !(FileAttrCpp(filename,0)&RS_ATTR_CONTIGUOUS)) {
+    error=0x656C6946; // File
     Free(full_name);
     FDel(f);
     return nullptr;
@@ -486,9 +491,26 @@ CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align)
   return nullptr;
 }
 
+CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align)
+{
+  uint64_t error=0;
+  return FOpen2(filename,flags,cnt,dvd_align,error);
+}
+
 extern "C" CFile *FOpenCpp(const char *filename,const char *flags,int64_t cnt)
 {
   return FOpen(filename,flags,cnt,false);
+}
+
+extern "C" CFile *FOpenGuestCpp(const char *filename,const char *flags,int64_t cnt)
+{
+  // DskCFile.HC raises after selecting the drive or checking contiguity.
+  // Native callers need a failure result so they can release their resources.
+  uint64_t error=0;
+  auto *f=FOpen2(filename,flags,cnt,false,error);
+  if (error)
+    RaiseHolyC(error);
+  return f;
 }
 
 static bool FFlush(CFile *f,bool closing)

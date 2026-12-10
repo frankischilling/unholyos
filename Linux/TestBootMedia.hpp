@@ -459,7 +459,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
       "Msg", "DskChg", "MountFile", "Let2BlkDev", "Unmount", "Fmt", "RedSeaISO",
       "BootHDInsRecord", "Let2BlkDevType", "Drv", "PutExcept",
-      "Let2Drv", "FOpen", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
+      "Let2Drv", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
       "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp",
       "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",
@@ -490,7 +490,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view doc_output_imports[]{
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_writer_imports[]{
-      "Date2Struct", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FSizeCpp",
+      "Date2Struct", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
       "FilesFindCpp", "ScanFlagsCpp", "StrICmpCpp"};
   constexpr std::string_view doc_conversion_imports[]{
       "DirTreeDelCpp", "FileUtilityFlags", "DocReadCpp",
