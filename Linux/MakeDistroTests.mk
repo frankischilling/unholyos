@@ -26,6 +26,7 @@ DISTRO_APP_TESTS += test-interrupt-demo
 DISTRO_APP_TESTS += test-doldoc-conversion
 DISTRO_APP_TESTS += test-doldoc-demos
 DISTRO_APP_TESTS += test-disk-demos
+DISTRO_APP_TESTS += test-dictionary-marker
 DISTRO_APP_TESTS += test-statement-diagnostics test-core-language-demos test-keyboard-lookup
 DISTRO_APP_TESTS += test-global-initializers
 DISTRO_APP_TESTS += test-static-initializers

@@ -12,6 +12,7 @@
 #include "TestHanoiMouse.hpp"
 #include "TestMathAudioDemo.hpp"
 #include "TestDiskDemos.hpp"
+#include "TestDictionaryMarker.hpp"
 #include "TestSunMoon.hpp"
 #include "TestPrimes.hpp"
 #include "TestMPRadix.hpp"
@@ -435,6 +436,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--doldoc-conversion" || mode == "--doldoc-conversion-reference" ||
       mode == "--doldoc-demos" || mode == "--doldoc-demos-reference" ||
       mode == "--disk-demos" || mode == "--disk-demos-reference" ||
+      mode == "--dictionary-marker" || mode == "--dictionary-marker-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
       mode == "--core-language-demos" || mode == "--core-language-demos-reference" ||
       mode == "--keyboard-lookup" || mode == "--keyboard-lookup-reference" ||
@@ -653,6 +655,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Linux/Fixtures/DiskBlockExceptionProbe.HC",
                             "DiskBlockExceptionProbe.HC","Linux/Fixtures");
     }
+    if (mode == "--dictionary-marker") {
+      VerifyHostModuleMedia(media,"Demo/SuggestSpelling.HC","SuggestSpelling.HC","Demo");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/DictionaryMarkerProbe.HC",
+                            "DictionaryMarkerProbe.HC","Linux/Fixtures");
+    }
     if (mode == "--statement-diagnostics")
       VerifyHostModuleMedia(media,"Demo/GlblVars.HC","GlblVars.HC","Demo");
     if (mode == "--mp-radix") {
@@ -814,6 +821,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--disk-demos")) {
       VerifyDiskDemos(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--dictionary-marker")) {
+      VerifyDictionaryMarker(test);
       vm.Quit();
       return 0;
     }

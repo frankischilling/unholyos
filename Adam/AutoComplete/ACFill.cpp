@@ -1,8 +1,75 @@
 #include "../DolDoc/DolDoc.hpp"
 #include "AutoComplete.hpp"
+#include <bit>
 
 extern "C" void InCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
+
+static int64_t ACDPrevMarker(const uint8_t *list,int64_t i)
+{
+  constexpr uint64_t bytes=0x0101010101010101ULL;
+  constexpr uint64_t low_bits=bytes*0x7F;
+  for (;i>=8;i-=8) {
+    uint64_t word;
+    __builtin_memcpy(&word,list+i-7,sizeof(word));
+    const auto diff=word^(bytes*ACD_WORD_CHAR);
+    // Clearing the high bits before adding keeps each byte's carry independent.
+    const auto matches=~(((diff&low_bits)+low_bits)|diff|low_bits);
+    if (matches)
+      return i-std::countl_zero(matches)/8;
+  }
+  while (i && list[i]!=ACD_WORD_CHAR)
+    i--;
+  return i;
+}
+
+static int64_t ACDWordMarker(int64_t i)
+{
+  const auto *list = acd.word_lst;
+  const auto size = acd.word_lst_size;
+  if (i >= size)
+    i = size - 1;
+  while (i > 0) {
+    i=ACDPrevMarker(list,i);
+    // A block index can contain the same byte as the word marker.
+    if (i <= 3 || i + 2 >= size ||
+        (list[i + 1] != ACD_WORD_CHAR && list[i + 2] != ACD_WORD_CHAR))
+      break;
+    i--;
+  }
+  return i;
+}
+
+extern "C" uint8_t *ACDWordPtAtCpp(const char *word)
+{
+  if (!word || !*word || !acd.word_lst_size)
+    return acd.word_lst;
+  auto *list = acd.word_lst;
+  int64_t start = 0, end = acd.word_lst_size;
+  while (start + 3 < end) {
+    auto i = ACDWordMarker((start + end) >> 1);
+    auto *record = list + i;
+    if (*record != ACD_WORD_CHAR)
+      break;
+    auto cmp = StrICmpCpp(word, reinterpret_cast<char *>(record + 1));
+    if (!cmp)
+      return record;
+    if (cmp < 0) {
+      end = i - 1;
+    } else {
+      auto next = ACDWordNext(record) - list;
+      if (next <= start)
+        break;
+      start = next;
+    }
+  }
+  auto *record = list + ACDWordMarker(start + end > 0 ? (start + end) >> 1 : 0);
+  if (*record == ACD_WORD_CHAR &&
+      StrICmpCpp(word, reinterpret_cast<char *>(record + 1)) > 0)
+    record = ACDWordNext(record);
+  return record < list + acd.word_lst_size && *record == ACD_WORD_CHAR ? record
+                                                                       : list;
+}
 
 static uint8_t *ACDFieldEnd(uint8_t *field, const uint8_t *end)
 {
