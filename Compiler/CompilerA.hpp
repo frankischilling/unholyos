@@ -397,7 +397,7 @@ inline CRawType ClassValueType(const CHashClass &cls)
 
 inline bool ClassComplete(const CHashClass &cls)
 {
-  return cls.size > 0 && !(cls.flags & CF_EXTERN);
+  return cls.size >= 0 && !(cls.flags & CF_EXTERN);
 }
 
 constexpr bool IsVoid(CRawType type)
