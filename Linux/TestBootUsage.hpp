@@ -256,6 +256,8 @@ static void PrintBootUsage(const char *program)
             << " --mass-spring[-reference] qemu image.iso capture-dir\n"
             << " --game-collision[-reference] qemu image.iso capture-dir\n"
             << " --whap[-reference] qemu image.iso capture-dir\n"
+            << " --game-template[-reference] qemu image.iso capture-dir\n"
+            << " --circle-trace[-reference] qemu image.iso capture-dir\n"
             << " --gr-models[-reference] qemu image.iso capture-dir\n"
             << " --pan-text[-reference] qemu image.iso capture-dir\n"
             << " --common-ancestor[-reference] qemu image.iso capture-dir\n"
