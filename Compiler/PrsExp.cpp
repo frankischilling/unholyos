@@ -940,7 +940,8 @@ private:
         auto *var = reinterpret_cast<CHashGlblVar *>(hash);
         auto *cls = var->var_class;
         bool aot = cc.aot && (cc.flags & CCF_AOT_COMPILE);
-        if (cls && TypeSize(static_cast<CRawType>(cls->raw_type)) &&
+        if (cls && (TypeSize(static_cast<CRawType>(cls->raw_type)) ||
+                    IsVoid(static_cast<CRawType>(cls->raw_type))) &&
             (var->data_addr ||
              (aot ? var->flags & (GVF_IMPORT | GVF_DATA_HEAP)
                   : var->flags & GVF_EXTERN))) {

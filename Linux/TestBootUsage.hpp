@@ -179,6 +179,7 @@ static void PrintBootUsage(const char *program)
             << " --source-directives[-reference] qemu image.iso [capture-dir]\n"
             << " --fixed-array-init[-reference] qemu image.iso [capture-dir]\n"
             << " --size-offset[-reference] qemu image.iso [capture-dir]\n"
+            << " --zero-width[-reference] qemu image.iso [capture-dir]\n"
             << " --lex-literal[-reference] qemu image.iso [capture-dir]\n"
             << " --file-diff[-reference] qemu image.iso [capture-dir]\n"
             << " --file-bmp-reference qemu templeos.iso FileBMP.HC capture-dir\n"

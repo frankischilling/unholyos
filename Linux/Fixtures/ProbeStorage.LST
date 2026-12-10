@@ -13,4 +13,5 @@ Fat32InfoProbe
 DskChkProbe
 FatSectorCacheProbe
 FatSectorCacheNativeProbe
+Fat32WholeExtentProbe
 Fat32ImageProbe

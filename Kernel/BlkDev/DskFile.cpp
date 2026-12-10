@@ -41,6 +41,7 @@ struct CFileLookupErrors
   const char *alt_name;
   bool name_in_dir=false,alt_in_dir=false;
   size_t name_in_parents=0,alt_in_parents=0;
+  size_t missing_dir=0;
 };
 
 static bool FindInParents(const CDrv &dv, const char *path, const char *name,
@@ -73,8 +74,16 @@ static bool FileLookup(const CDrv &dv,const char *path,bool alternate,
   auto *name = path + prefix;
   size_t len = StrLen(name);
   uint64_t dir;
-  if ((!len && !errors) || !Name2DirClus(dv, path, prefix, dir))
+  if (!len && !errors)
     return false;
+  if (!Name2DirClus(dv,path,prefix,dir)) {
+    if (errors && ReadableFS(dv)) {
+      size_t valid=Name2DirPrefix(dv,path);
+      size_t missing=valid>1?valid+1:1;
+      if (missing<prefix) errors->missing_dir=missing;
+    }
+    return false;
+  }
   bool exact = len < CDIR_FILENAME_LEN && (!errors || FileNameChk(name));
   if (exact && FsFileFind(dv, dir, name, entry, FUF_JUST_FILES))
     return true;
@@ -133,10 +142,14 @@ static uint8_t *FileReadFound(const CDrv &dv, const CRedSeaDirEntry &entry,
   bool okay;
   if (dv.fs_type==FSt_ISO9660)
     okay=ISO1FileRead(dv,entry,0,data,entry.size);
-  else if (dv.fs_type==FSt_FAT32)
-    okay=FAT32FileRead(dv,entry,0,data,entry.size);
-  else
-    okay=RedSeaFileRead(dv,entry,0,data,entry.size);
+  else {
+    // The guest whole-file API reads complete sectors, including the final
+    // partial sector, then terminates the logical file at entry.size.
+    auto extent=entry;
+    extent.size=storage;
+    okay=dv.fs_type==FSt_FAT32?FAT32FileRead(dv,extent,0,data,storage):
+                              RedSeaFileRead(dv,extent,0,data,storage);
+  }
   if (!okay) {
     Free(data);
     return nullptr;
@@ -156,8 +169,21 @@ static uint8_t *FileReadDisk(const CDrv &dv,const char *path,
   return found?FileReadFound(dv,entry,hc,block_storage):nullptr;
 }
 
-static void FileReadNameErrors(const char *name,const CFileLookupErrors &errors)
+static void FileReadNameErrors(char *path,const char *name,const CFileLookupErrors &errors)
 {
+  if (errors.missing_dir) {
+    auto *part=path+errors.missing_dir,*end=part;
+    while (*end && *end!='/') end++;
+    auto saved=*end;
+    *end=0;
+    // Both the direct and parent-search passes try the name and its alternate.
+    for (int i=0;i<(errors.alt_name?4:2);i++) {
+      if (!FileNameChk(part)) FileNameError(part);
+      FileNotFoundError(part);
+    }
+    *end=saved;
+    return;
+  }
   if (errors.name_in_dir) FileNameError(name);
   if (errors.alt_in_dir) FileNameError(errors.alt_name);
   for (size_t i=0;i<errors.name_in_parents;i++) FileNameError(name);
@@ -213,14 +239,14 @@ static bool ReadResidentFile(const char *name,const char *alt,CHeapCtrl *hc,
 }
 
 static bool CacheResidentFile(const char *name, const uint8_t *data,
-                              size_t size, size_t storage,
+                              size_t size, size_t storage, size_t copy_size,
                               CHashGeneric *entry = nullptr)
 {
   auto *hc = adam_task->data_heap;
   auto *copy = MAlloc(storage, hc);
   if (!copy)
     return false;
-  MemCpy(copy, data, size);
+  MemCpy(copy, data, copy_size);
   copy[size] = 0;
   if (entry) {
     Free(reinterpret_cast<void *>(entry->user_data0));
@@ -301,12 +327,14 @@ extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
             bool exact=len==StrLen(entry.name);
             for (size_t i=0;exact && i<len;i++) exact=leaf[i]==entry.name[i];
             CMemLock cache_lock(resident_lock_flags);
-            CacheResidentFile(exact?path:alt,data,size,MSize(data));
+            size_t extent=dv->fs_type==FSt_ISO9660?size:
+                (size+BLK_SIZE-1)&~(BLK_SIZE-1);
+            CacheResidentFile(exact?path:alt,data,size,MSize(data),extent);
           }
         }
       }
     }
-    if (dv) FileReadNameErrors(leaf,errors);
+    if (dv) FileReadNameErrors(path+2,leaf,errors);
     if (dv && !found) FileNotFoundError(filename);
   }
   if (data)
@@ -369,7 +397,7 @@ extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
       auto *table=adam_task->hash_table;
       auto *hash=HashFind(absname,table,HTT_FILE);
       if (!(attr&RS_ATTR_RESIDENT) ||
-          !CacheResidentFile(absname,data,size,size+1,
+          !CacheResidentFile(absname,data,size,size+1,size,
                              reinterpret_cast<CHashGeneric *>(hash)))
         if (hash)
           HashRemDelCpp(hash,table,1);
