@@ -1,0 +1,7 @@
+entry NativeKernelImageMain
+export NativeKernelImageHC NativeKernelImage
+export NativeKernelImageFileHC NativeKernelImageFile
+import native KernelImageAlloc __unholyos_sysv.CAlloc
+import native KernelImageFree __unholyos_sysv.Free
+import native KernelImageRead __unholyos_sysv.FileReadCpp
+import native KernelImageWrite __unholyos_sysv.FileWriteCpp
