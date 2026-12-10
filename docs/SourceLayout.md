@@ -2756,6 +2756,9 @@ and open and closed B-splines to the existing 3D draw calls. The
 from the device context, the negated angle, and the transformed
 origin. Restoring the original matrix through `DCMat4x4Set` also
 recalculates the pen scale, as in the reference.
+The native raster path keeps both temporary rectangle matrices on the
+stack, reads packed polyline points without an aligned-pointer cast, and
+skips the coordinate adjustment pass when the sprite has no offset.
 
 `GrBitMap.cpp`, `GrPrimatives.cpp`, and `GrComposites.cpp` provide the
 graphics text routines used by `SPT_TEXT`, `SPT_TEXT_BOX`, and
@@ -2765,6 +2768,8 @@ commands while keeping the glyph positions, as in Terry A. Davis's
 reference. The diamond trims each line and expands its diagonals to
 enclose the text. The compiler exposes the packed `CSpritePtStr`
 header and its trailing string.
+For untransformed `SPT_TEXT`, the native dispatcher draws the literal
+string directly rather than allocating a formatted copy for `%s`.
 
 `Sprite3Mat4x4B` and the three axis wrappers follow `GrSpritePlot.HC`.
 The draw uses the temporary matrix with the existing pen scale and

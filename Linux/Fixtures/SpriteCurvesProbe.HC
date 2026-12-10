@@ -51,6 +51,67 @@ I64 CurveProbePack(U8 *list,I64 frame)
   return bytes+1;
 }
 
+Bool SpriteRasterCompare(CDC *dc,U8 *list,U8 *copy,I64 native,I64 x,I64 y,
+                         Bool transform)
+{
+  I64 flags=dc->flags&~DCF_TRANSFORMATION,bytes=dc->width_internal*dc->height;
+  if (transform)
+    flags|=DCF_TRANSFORMATION;
+  dc->flags=flags;
+  I64 *r=dc->r,norm=dc->r_norm,thick=dc->thick;
+  dc->color=RED;
+  DCFill(dc,WHITE);
+  Sprite3(dc,x,y,0,list);
+  MemCpy(copy,dc->body,bytes);
+  dc->flags=flags;
+  DCFill(dc,WHITE);
+  Call(native,dc,x,y,0,list,FALSE);
+  return !MemCmp(copy,dc->body,bytes) && dc->flags==flags &&
+      dc->r==r && dc->r_norm==norm && dc->thick==thick && dc->color==RED;
+}
+
+U0 SpriteRasterNativeProbe(CDC *dc,U8 *list)
+{
+  CHash *entry=HashFind("Sprite3",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 native=&Sprite3,checks=0;
+  U8 *copy=MAlloc(dc->width_internal*dc->height);
+  if (entry)
+    native=HashVal(entry);
+  CurveProbePack(list,0);
+  if (SpriteRasterCompare(dc,list,copy,native,3,2,FALSE))
+    checks|=1;
+  if (SpriteRasterCompare(dc,list,copy,native,3,2,TRUE))
+    checks|=2;
+  CurveProbePack(list,5);
+  if (SpriteRasterCompare(dc,list,copy,native,0,0,FALSE))
+    checks|=4;
+  if (SpriteRasterCompare(dc,list,copy,native,3,2,TRUE))
+    checks|=8;
+  I32 poly[9];
+  poly[0]=4;
+  poly[1]=-3; poly[2]=4;
+  poly[3]=25; poly[4]=22;
+  poly[5]=42; poly[6]=9;
+  poly[7]=61; poly[8]=31;
+  list[0]=SPT_POLYLINE;
+  MemCpy(list+1,poly,sizeof(poly));
+  list[1+sizeof(poly)]=SPT_END;
+  if (SpriteRasterCompare(dc,list,copy,native,9,7,FALSE))
+    checks|=16;
+  CSpritePtStr *ps=list;
+  ps->type=SPT_TEXT;
+  ps->x1=4;
+  ps->y1=8;
+  StrCpy(ps->st,"%d$SX,2$Z\nA\tB");
+  ps->st[StrLen(ps->st)+1]=SPT_END;
+  if (SpriteRasterCompare(dc,list,copy,native,3,2,FALSE))
+    checks|=32;
+  if (SpriteRasterCompare(dc,list,copy,native,3,2,TRUE))
+    checks|=64;
+  Free(copy);
+  "RASTER %X %d\n",checks,native!=&Sprite3;
+}
+
 U0 SpriteCurvesProbe()
 {
   CDC *dc=DCNew(80,64);
@@ -83,6 +144,7 @@ U0 SpriteCurvesProbe()
     MemCpy(curve_buf+frame*pixels,dc->body,pixels);
   }
   " CURVES %X %d %d\n",checks,frame,pixels;
+  SpriteRasterNativeProbe(dc,list);
   DCDel(dc);
   Free(list);
 }
