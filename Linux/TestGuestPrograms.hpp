@@ -1249,19 +1249,22 @@ inline void CCharacterGraphicsTest::RunPrograms()
               "Parser warning source link differs");
       cmd("_extern ASM_PW_BRANCH U8 pw_asm_branch;");
       cmd(R"("%s %X %X %X\n","AW",&pw_asm_branch,&pw_asm_branch,&pw_asm_branch;)");
-      const auto code = addresses("AW ", {280, 1, 1})[0];
+      const auto code = addresses("AW ", {290, 1, 1})[0];
       const auto file = dir / "assembler-warning-code.bin";
       vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
-                 std::to_string(code) + R"(,"size":280,"filename":")" +
+                 std::to_string(code) + R"(,"size":290,"filename":")" +
                  file.string() + R"("}})");
       const auto bytes = FileRead(file);
-      Check(bytes.size()==280 && bytes[0]==0xE9 && ReadLE(bytes,1,4)==123 &&
+      Check(bytes.size()==290 && bytes[0]==0xE9 && ReadLE(bytes,1,4)==123 &&
                 bytes[128]==0xE9 && ReadLE(bytes,129,4)==124 &&
                 bytes[257]==0x90 && ReadLE(bytes,258,2)==0x850F &&
                 ReadLE(bytes,260,4)==0xFFFFFFF9 && ReadLE(bytes,264,2)==0x00FE &&
                 ReadLE(bytes,266,2)==0x00FF && bytes[268]==0xE8 &&
                 ReadLE(bytes,269,4)==0 && bytes[273]==0xC3 &&
-                ReadLE(bytes,274,3)==0x011080 && ReadLE(bytes,277,3)==0x011080,
+                ReadLE(bytes,274,3)==0x011080 && ReadLE(bytes,277,3)==0x011080 &&
+                ReadLE(bytes,280,2)==0xC8D8 && ReadLE(bytes,282,2)==0xC9DC &&
+                ReadLE(bytes,284,2)==0x08D8 && ReadLE(bytes,286,2)==0xC8D8 &&
+                ReadLE(bytes,288,2)==0xC8D8,
             "Assembler warning probe instruction bytes differ");
       std::cout << "Parser and assembler diagnostics matched\n";
       return;

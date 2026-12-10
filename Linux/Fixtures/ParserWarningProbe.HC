@@ -39,6 +39,14 @@ U8 *parser_warning_source=
   "  RET\n"
   "  ADC [RAX],1\n"
   "  ADC U8 [RAX],1\n"
+  "  FMUL ST0,ST0\n"
+  "  FMUL ST1,ST0\n"
+  "  FMUL ST0,[RAX]\n"
+  "  USE32\n"
+  "  FMUL ST0,ST0\n"
+  "  USE16\n"
+  "  FMUL ST0,ST0\n"
+  "  USE64\n"
   "}\n";
 if (FileWrite("Warn.PRJ",parser_warning_source,StrLen(parser_warning_source)))
   "WW %X\n",1;

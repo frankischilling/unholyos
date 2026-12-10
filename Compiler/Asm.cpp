@@ -761,6 +761,8 @@ private:
     arg.reg = reg->reg_num;
     if (REGT_R8 <= reg->reg_type && reg->reg_type <= REGT_R64)
       arg.width = 1U << (reg->reg_type - REGT_R8);
+    else if (reg->reg_type == REGT_FSTK)
+      arg.width = 8; // PrsAsmArg.HC assigns an operand size to x87 stack registers.
     if (arg.reg_type == REGT_R8) {
       arg.high = 4 <= arg.reg && arg.reg < 8;
       if (arg.reg >= 20) {
@@ -787,7 +789,8 @@ private:
   bool AddAddrReg(CAsmArg &arg, const CAsmArg &reg, bool scaled, unsigned scale)
   {
     auto width = reg.width;
-    if (width < 2 || (mode == 64 ? width == 2 : width == 8) ||
+    if (reg.reg_type == REGT_FSTK || width < 2 ||
+        (mode == 64 ? width == 2 : width == 8) ||
         (arg.addr_width && arg.addr_width != width))
       return false;
     arg.addr_width = width;
@@ -1226,7 +1229,9 @@ private:
         !b.mem && a.reg == b.reg)
       rex = 0;
     if (mode != 64) {
-      if ((rex & 7) || rex_byte || a.width == 8 || b.width == 8)
+      if ((rex & 7) || rex_byte ||
+          (a.width == 8 && a.reg_type != REGT_FSTK) ||
+          (b.width == 8 && b.reg_type != REGT_FSTK))
         return;
     } else if (rex || rex_byte) {
       if (a.high || b.high)
