@@ -7,6 +7,7 @@
 #include "TestSupplemental.hpp"
 #include "TestSupplementalRaw.hpp"
 #include "TestSpriteGames.hpp"
+#include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
@@ -404,6 +405,12 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--strut" || mode == "--strut-reference" ||
       mode == "--zing" || mode == "--zing-reference" ||
       mode == "--elephant-walk" || mode == "--elephant-walk-reference" ||
+      mode == "--sup1-b17" || mode == "--sup1-b17-reference" ||
+      mode == "--sup1-coach" || mode == "--sup1-coach-reference" ||
+      mode == "--sup1-flappy" || mode == "--sup1-flappy-reference" ||
+      mode == "--sup1-missile-defense" || mode == "--sup1-missile-defense-reference" ||
+      mode == "--sup1-rocks" || mode == "--sup1-rocks-reference" ||
+      mode == "--sup1-chess" || mode == "--sup1-chess-reference" ||
       mode == "--game-template" || mode == "--game-template-reference" ||
       mode == "--circle-trace" || mode == "--circle-trace-reference" ||
       mode == "--gr-models" || mode == "--gr-models-reference" ||
@@ -823,6 +830,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     vm.Connect();
     if (supplemental_raw)
       vm.ResetDeadline(120s);
+    else if (mode.starts_with("--sup1-"))
+      vm.ResetDeadline(90s);
     if (hard_drive)
       ChooseHDBoot(vm, dir);
     const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
@@ -1019,6 +1028,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode.starts_with("--strut") || mode.starts_with("--zing") ||
         mode.starts_with("--elephant-walk")) {
       VerifySpriteGame(test,mode);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--sup1-")) {
+      VerifySupplementalGame(test,mode);
       vm.Quit();
       return 0;
     }

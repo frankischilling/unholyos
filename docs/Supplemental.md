@@ -76,6 +76,29 @@ These checks establish packaging, file access and the exercised utility
 behavior; they do not establish execution compatibility for every supplemental
 application.
 
+Six unmodified `Sup1Games` programs also have interactive regression tests:
+
+```sh
+make -j4 test-sup1-b17 test-sup1-coach test-sup1-flappy \
+  test-sup1-missile-defense test-sup1-rocks test-sup1-chess
+```
+
+They exercise steering, bomb release, sprite animation, flapping and collision,
+missile launch and restart, Rocks' ODE-driven movement and shield toggle, and
+Chess's player selection and cursor. Each game must restore the terminal and
+its original task callbacks after Escape. B17, Coach and Flappy additionally
+render fixed poses into a 640-by-480 device context. The tests compare the
+entire pixel buffer against fingerprints captured from stock TempleOS 5.03,
+including Flappy's zero and 363 collision counts. These checks do not cover
+every game state, Chess's AI or the remaining supplemental games.
+
+For a stock comparison, append `-reference` to the corresponding `TestBoot`
+mode and supply the pinned `TOS_Distro.ISO` (SHA-256
+`3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b`).
+The test transfers the original expanded game file, including its sprite
+data, into a guest RAM disk. Both systems use QEMU's `pc` machine with one
+`qemu64` CPU and 512 MiB of RAM.
+
 To reproduce the import in an empty directory, build the host
 `SupplementalMedia` tool and extract each of the three verified images:
 
