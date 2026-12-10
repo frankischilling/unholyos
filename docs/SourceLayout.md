@@ -760,6 +760,16 @@ remains unfinished.
 The common lifecycle comparison and native retry checks are recorded in
 [Boot.md](Boot.md#compiler-class-records).
 
+`PrsClassDef` creates a separate record for each `extern class` declaration,
+as `Compiler/PrsStmt.HC::PrsClass` does. The definition completes the latest
+forward record. Source links and help indices come from the declaration
+site, before the parser enters the class body; a failed completion retains
+the forward record's metadata. `PrsClassBody` accepts the parenthesized
+class and union bodies and final members without a semicolon that
+`Compiler/PrsVar.HC::PrsVarLst` accepts. The declaration probe checks the
+record identities, source links, layout and member access in JIT code and
+the layout and access in an AOT module.
+
 `Compiler/PrsVar.cpp::PrsType` follows the class and union continuation in
 `Compiler/PrsVar.HC`. After resolving pointer stars in a global
 declaration, it can parse another

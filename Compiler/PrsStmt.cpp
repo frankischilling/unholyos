@@ -8,11 +8,11 @@ static bool PrsClassBody(CCmpState &state, CHashClass &owner, bool overlay,
                          unsigned depth)
 {
   auto &cc=state.cc;
-  if (depth == 127 || cc.token != '{')
+  if (depth == 127 || (cc.token != '{' && cc.token != '('))
     return false;
   auto origin = owner.size;
   cc.class_dol_offset = origin;
-  for (Lex(state); cc.token != '}';) {
+  for (Lex(state); cc.token != '}' && cc.token != ')';) {
     if (cc.token == ';') {
       Lex(state);
       continue;
@@ -70,6 +70,8 @@ static bool PrsClassBody(CCmpState &state, CHashClass &owner, bool overlay,
       if (!PrsMemberMeta(state, *member))
         return false;
     } while (cc.token == ',');
+    if (cc.token == '}' || cc.token == ')')
+      break;
     if (cc.token != ';')
       return false;
     Lex(state);
@@ -84,7 +86,7 @@ CHashClass *PrsClassDef(CCmpState &state, bool overlay, bool forward,
   auto *table = cc.htc.glbl_hash_table;
   if (!table || Lex(state) != TK_IDENT)
     return nullptr;
-  auto *cls = reinterpret_cast<CHashClass *>(
+  auto *cls = forward ? nullptr : reinterpret_cast<CHashClass *>(
       HashSingleTableFind(cc.cur_str, table, HTT_CLASS));
   bool reuse = cls && (cls->flags & CF_EXTERN);
   if (reuse && !fwd)
@@ -93,7 +95,7 @@ CHashClass *PrsClassDef(CCmpState &state, bool overlay, bool forward,
     for (auto *link = fwd; link; link = link->fwd_class)
       if (link == cls)
         return nullptr;
-  if (reuse && !forward && cls->sym.hash.use_cnt < 3)
+  if (reuse && cls->sym.hash.use_cnt < 3)
     UnusedExternWarning(cc, *cls);
   if (!reuse) {
     cls = PrsClassNew();
@@ -104,9 +106,22 @@ CHashClass *PrsClassDef(CCmpState &state, bool overlay, bool forward,
     cls->flags = CF_EXTERN;
     HashAdd(&cls->sym.hash, table);
   }
+  // Keep the declaration site, even if the body spans other source files.
+  CHashSrcSym source{};
+  HashSrcFileSetCpp(&cc, &source, !forward && cc.last_U16 == '\n' ? -1 : 0);
+  auto set_source = [&] {
+    if (!source.src_link)
+      return;
+    Free(const_cast<char *>(cls->sym.src_link));
+    Free(const_cast<char *>(cls->sym.idx));
+    cls->sym.src_link = source.src_link;
+    cls->sym.idx = source.idx;
+    cls->sym.hash.type |= source.hash.type & HTF_PRIVATE;
+  };
   Lex(state);
   if (forward && cc.token == ';') {
     cls->fwd_class = fwd;
+    set_source();
     return cls;
   }
   bool okay = !forward;
@@ -130,6 +145,8 @@ CHashClass *PrsClassDef(CCmpState &state, bool overlay, bool forward,
   cc.flags = (cc.flags & ~CCF_CLASS_DOL_OFFSET) | old_flag;
   cc.class_dol_offset = old_offset;
   if (!okay) {
+    Free(const_cast<char *>(source.src_link));
+    Free(const_cast<char *>(source.idx));
     if (reuse) {
       ClassMemberLstDel(cls);
       cls->base_class = nullptr;
@@ -143,7 +160,7 @@ CHashClass *PrsClassDef(CCmpState &state, bool overlay, bool forward,
   cls->fwd_class = fwd;
   cls->flags &= ~CF_EXTERN;
   cls->sym.hash.type |= visibility;
-  HashSrcFileSetCpp(&cc, &cls->sym, 0);
+  set_source();
   Lex(state);
   return cls;
 }

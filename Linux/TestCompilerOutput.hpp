@@ -160,7 +160,8 @@ constexpr CTextProbe class_records_probes[]{
      "Class location 1F DONE\n", {}, true},
     {"class-declaration", "/ClassDeclProbe.HC", "", "Class declaration widths ",
      "Class declaration values ",
-     "Class declaration widths 8 1 2\nClass declaration values 17 1234 42\n",
+     "Class declaration widths 8 1 2\nClass declaration records 1\n"
+     "Class declaration values 17 1234 42\n",
      {}, false, "B:/ClassDeclProbe.HC"},
     {"class-declaration-module", "/ClassDeclModuleProbe.HC", "",
      "Class declaration compile ", "Class declaration module ",
