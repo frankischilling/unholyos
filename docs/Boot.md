@@ -2391,6 +2391,25 @@ test window with the DolDoc lexer enabled. On QEMU 9.2.0 with PC,
 matched pinned TempleOS, including both button outlines. The capture
 comparison covers the text window interior with the pointer area excluded.
 
+### Sprite menus and numbered documents
+
+`make -j4 test-doldoc-sprite-menu` runs Terry A. Davis's unmodified
+`MenuSprite.HC` and `NumBible.HC` from the distribution DVD. The test compares
+the sprite's 17×19 pixel crop, clicks the sprite and a text menu item, and
+checks that cancel stops the PC speaker. It runs the numbering demo with
+a private RedSea RAM drive as its home and reads back its 4,920,719-byte
+document. The output matched the pinned TempleOS DVD byte for byte on
+QEMU 8.2.2 with `pc`, `qemu64`, 512 MiB, and one vCPU. The test also
+reopens the result through DolDoc and checks that saving preserves it.
+Across two paired GCC runs pinned to the same host CPU, four `DocSave`
+calls on that document took 3.13–3.60 seconds before the change and
+1.26–1.28 seconds with the bulk text copies.
+
+```sh
+build/Linux/TestBoot --doldoc-sprite-menu-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/doldoc-sprite-menu-reference
+```
+
 ## DolDoc callbacks
 
 `make -j4 test BUILD=build/callbacks-gcc` runs `DocCallback.HC` on

@@ -61,6 +61,7 @@ DOLDOC_CONVERSION_DEMOS := $(addprefix Demo/ToHtmlToTXTDemo/,HtmlGen.HC TXTGen.H
 DISTRO_MEDIA += $(DOLDOC_CONVERSION_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(DOLDOC_CONVERSION_DEMOS),--file-at $(asset) $(asset))
 DOLDOC_DEMOS := $(addprefix Demo/DolDoc/,Data.HC DefineStr.HC FileRead.HC TextDemo.HC TreeDemo.HC)
+DOLDOC_DEMOS += Demo/DolDoc/MenuSprite.HC Demo/DolDoc/NumBible.HC
 DISTRO_MEDIA += $(DOLDOC_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(DOLDOC_DEMOS),--file-at $(asset) $(asset))
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \

@@ -25,6 +25,7 @@
 #include "TestInterruptDemo.hpp"
 #include "TestDolDocConversion.hpp"
 #include "TestDolDocDemos.hpp"
+#include "TestDolDocSpriteMenu.hpp"
 #include "TestStatementDiagnostics.hpp"
 #include "TestCoreLanguageDemos.hpp"
 #include "TestGlobalInitializers.hpp"
@@ -435,6 +436,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--interrupt-demo" || mode == "--interrupt-demo-reference" ||
       mode == "--doldoc-conversion" || mode == "--doldoc-conversion-reference" ||
       mode == "--doldoc-demos" || mode == "--doldoc-demos-reference" ||
+      mode == "--doldoc-sprite-menu" || mode == "--doldoc-sprite-menu-reference" ||
       mode == "--disk-demos" || mode == "--disk-demos-reference" ||
       mode == "--dictionary-marker" || mode == "--dictionary-marker-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
@@ -649,6 +651,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--doldoc-demos")
       for (const auto *name:doldoc_demos)
         VerifyHostModuleMedia(media,fs::path("Demo/DolDoc")/name,name,"Demo/DolDoc");
+    if (mode == "--doldoc-sprite-menu")
+      for (const auto *name:{"MenuSprite.HC","NumBible.HC"})
+        VerifyHostModuleMedia(media,fs::path("Demo/DolDoc")/name,name,"Demo/DolDoc");
     if (mode == "--disk-demos") {
       for (const auto *name:{"DskRaw.HC","FPrintF.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Dsk")/name,name,"Demo/Dsk");
@@ -816,6 +821,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--doldoc-demos")) {
       VerifyDolDocDemos(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--doldoc-sprite-menu")) {
+      VerifyDolDocSpriteMenu(test);
       vm.Quit();
       return 0;
     }
