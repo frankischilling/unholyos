@@ -189,6 +189,31 @@ extern "C" uint64_t BlkWriteCpp(CDrv *dv, const uint8_t *buf, int64_t blk,
   return res;
 }
 
+static uint64_t BlkGuestError(CDrv *dv,int64_t blk,int64_t cnt,bool write)
+{
+  // The transfer has released any locks it acquired before we raise.
+  auto *bd=BlkDevChkCpp(DrvChkCpp(dv,true)->bd,true);
+  if (write && (bd->flags&BDF_READ_ONLY) && !(bd->flags&BDF_READ_ONLY_OVERRIDE))
+    RaiseHolyC(0x7665446B6C42); // BlkDev
+  if (!BlkRange(dv,blk,cnt))
+    RaiseHolyC(0x767244); // Drv
+  return false;
+}
+
+extern "C" uint64_t BlkReadGuestCpp(CDrv *dv,uint8_t *buf,int64_t blk,int64_t cnt)
+{
+  if (BlkReadCpp(dv,buf,blk,cnt))
+    return true;
+  return BlkGuestError(dv,blk,cnt,false);
+}
+
+extern "C" uint64_t BlkWriteGuestCpp(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t cnt)
+{
+  if (BlkWriteCpp(dv,buf,blk,cnt))
+    return true;
+  return BlkGuestError(dv,blk,cnt,true);
+}
+
 extern "C" void BlkWriteZeroCpp(CDrv *dv, int64_t blk, int64_t cnt)
 {
   if (cnt>0) {

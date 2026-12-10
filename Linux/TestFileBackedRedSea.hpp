@@ -1,7 +1,7 @@
 #pragma once
 
 constexpr std::string_view file_backed_redsea_exceptions[]{
-    "File", "Drv", "BlkDev", "Drv"};
+    "Drv", "Drv", "Drv", "BlkDev", "File", "Drv", "BlkDev", "Drv"};
 
 constexpr CTextProbe file_backed_redsea_probes[]{
     {"file-backed-redsea", "/FileBackedRedSeaProbe.HC", "",

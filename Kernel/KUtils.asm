@@ -494,7 +494,7 @@ EXTERN DocFindCpp,DocGoToLineCpp,DocAnchorFindCpp,DocCenterCpp,DocCollapseCpp
 EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp,EdFindNextCpp,EdSelAllCpp
 EXTERN EdFindPairedCpp,EdGoToFunCpp,EdSelFunCpp,EdReplaceCpp
 EXTERN GetI64Cpp,GetF64Cpp,GetDateCpp
-EXTERN FileWriteCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadCpp,BlkWriteCpp,BlkWriteZeroCpp
+EXTERN FileWriteCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
 EXTERN ATAReadBlksCpp,ATAWriteBlksCpp
 EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenCpp,FCloseCpp,FBlkReadCpp,FBlkWriteCpp
@@ -1142,8 +1142,8 @@ HOLYC_CPP RedSeaISO9660HC,RedSeaISO9660Cpp,2
 HOLYC_CPP BlkDevNextFreeSlotHC,BlkDevNextFreeSlotCpp,2
 HOLYC_CPP BlkDevAddHC,BlkDevAddCpp,4
 HOLYC_CPP Let2DrvHC,Let2DrvCpp,2
-HOLYC_CPP BlkReadHC,BlkReadCpp,4
-HOLYC_CPP BlkWriteHC,BlkWriteCpp,4
+HOLYC_CPP BlkReadHC,BlkReadGuestCpp,4
+HOLYC_CPP BlkWriteHC,BlkWriteGuestCpp,4
 HOLYC_CPP BlkWriteZeroHC,BlkWriteZeroCpp,3
 HOLYC_CPP ATAReadBlksHC,ATAReadBlksCpp,4
 HOLYC_CPP ATAWriteBlksHC,ATAWriteBlksCpp,4

@@ -7,6 +7,28 @@ U0 FileBackedMountChild(U8 *opaque)
   *opaque=MountFile("B:/FbNative.ISO.C");
 }
 
+Bool FileBackedReadRejected(CDrv *dv,U8 *buf,I64 blk,I64 cnt)
+{
+  try {
+    BlkRead(dv,buf,blk,cnt);
+  } catch {
+    Fs->catch_except=TRUE;
+    return Fs->except_ch=='Drv';
+  }
+  return FALSE;
+}
+
+Bool FileBackedWriteProtected(CDrv *dv,U8 *buf,I64 blk)
+{
+  try {
+    BlkWrite(dv,buf,blk,1);
+  } catch {
+    Fs->catch_except=TRUE;
+    return Fs->except_ch=='BlkDev';
+  }
+  return FALSE;
+}
+
 U0 FileBackedRedSeaNativeProbe()
 {
   CDrv *backing,*dv;
@@ -62,11 +84,12 @@ U0 FileBackedRedSeaNativeProbe()
       FileBackedOwner(f->clus_buf)==adam_task->data_heap &&
       f->dv==backing && FSize(f)==size) res|=2;
   MemSet(out,0xA5,2*BLK_SIZE);
-  if (!BlkRead(dv,out,87,1) && !BlkRead(dv,out,bd->max_blk+1,1) &&
-      !BlkRead(dv,out,bd->max_blk,2) && !FBlkRead(f,out,f->max_blk+1,1) &&
+  if (FileBackedReadRejected(dv,out,87,1) &&
+      FileBackedReadRejected(dv,out,bd->max_blk+1,1) &&
+      FileBackedReadRejected(dv,out,bd->max_blk,2) && !FBlkRead(f,out,f->max_blk+1,1) &&
       BlkRead(dv,out,-1,0) && out[0]==0xA5 && out[2*BLK_SIZE-1]==0xA5) res|=4;
   flags=bd->flags;
-  if (!BlkWrite(dv,buf,88,1) && !FBlkWrite(f,buf,88,1)) {
+  if (FileBackedWriteProtected(dv,buf,88) && !FBlkWrite(f,buf,88,1)) {
     bd->flags|=BDF_READ_ONLY_OVERRIDE;
     if (!BlkWrite(dv,buf,88,1)) res|=8;
     bd->flags=flags;

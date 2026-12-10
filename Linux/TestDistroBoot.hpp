@@ -11,6 +11,7 @@
 #include "TestGraphicsAnimations.hpp"
 #include "TestHanoiMouse.hpp"
 #include "TestMathAudioDemo.hpp"
+#include "TestDiskDemos.hpp"
 #include "TestSunMoon.hpp"
 #include "TestPrimes.hpp"
 #include "TestMPRadix.hpp"
@@ -433,6 +434,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--interrupt-demo" || mode == "--interrupt-demo-reference" ||
       mode == "--doldoc-conversion" || mode == "--doldoc-conversion-reference" ||
       mode == "--doldoc-demos" || mode == "--doldoc-demos-reference" ||
+      mode == "--disk-demos" || mode == "--disk-demos-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
       mode == "--core-language-demos" || mode == "--core-language-demos-reference" ||
       mode == "--keyboard-lookup" || mode == "--keyboard-lookup-reference" ||
@@ -645,6 +647,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--doldoc-demos")
       for (const auto *name:doldoc_demos)
         VerifyHostModuleMedia(media,fs::path("Demo/DolDoc")/name,name,"Demo/DolDoc");
+    if (mode == "--disk-demos") {
+      for (const auto *name:{"DskRaw.HC","FPrintF.HC"})
+        VerifyHostModuleMedia(media,fs::path("Demo/Dsk")/name,name,"Demo/Dsk");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/DiskBlockExceptionProbe.HC",
+                            "DiskBlockExceptionProbe.HC","Linux/Fixtures");
+    }
     if (mode == "--statement-diagnostics")
       VerifyHostModuleMedia(media,"Demo/GlblVars.HC","GlblVars.HC","Demo");
     if (mode == "--mp-radix") {
@@ -801,6 +809,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--doldoc-demos")) {
       VerifyDolDocDemos(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--disk-demos")) {
+      VerifyDiskDemos(test);
       vm.Quit();
       return 0;
     }

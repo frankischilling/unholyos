@@ -4,6 +4,10 @@ constexpr std::string_view raw_ata_exceptions[]{"BlkDev"};
 constexpr CTextProbe raw_ata_probe{
     "raw-ata", "/AtaRawBlocksProbe.HC", "", "ATA raw blocks ", "ATA raw blocks ",
     "ATA raw blocks FF\n", raw_ata_exceptions};
+constexpr std::string_view ata_reject_exceptions[]{"BlkDev","Drv","Drv","Drv","BlkDev"};
+constexpr CTextProbe ata_reject_probe{
+    "ata-reject", "/AtaWriteRejectProbe.HC", "", "ATA reject probe ", "ATA reject probe ",
+    "ATA reject probe 1F\n", ata_reject_exceptions};
 
 static int TestATAWrite(char **argv,std::string_view mode)
 {
@@ -35,7 +39,8 @@ static int TestATAWrite(char **argv,std::string_view mode)
       CheckProgramOutput(output,"/AtaWriteProbe.HC",
           pass?"ATA persisted pattern\nATA write probe 3F\n":
                "ATA wrote pattern\nATA write probe 3F\n",'1');
-      CheckProgramOutput(output,"/AtaWriteRejectProbe.HC","ATA reject probe 1F\n",'1');
+      Check(TextProbeOutput(output,ata_reject_probe,ata_reject_probe.source)==ata_reject_probe.expected,
+            "ATA rejection tags or block contents differed");
       CheckProgramOutput(output,"/AtaRecoveryProbe.HC","ATA recovery probe 7\n",'1');
       Check(TextProbeOutput(output,raw_ata_probe,raw_ata_probe.source)==raw_ata_probe.expected,
             "The raw ATA source probe did not verify its transfers and bounds");
