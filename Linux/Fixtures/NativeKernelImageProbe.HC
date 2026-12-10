@@ -1,5 +1,5 @@
-U8 *kernel_dvd,*kernel_image,*kernel_compiler,*kernel_linker;
-I64 kernel_dvd_size,kernel_image_size,kernel_compiler_size,kernel_linker_size;
+U8 *kernel_dvd,*kernel_image,*kernel_compiler,*kernel_linker,*kernel_packer;
+I64 kernel_dvd_size,kernel_image_size,kernel_compiler_size,kernel_linker_size,kernel_packer_size;
 
 Bool KernelBytesMatch(U8 *left,U8 *right)
 {
@@ -10,17 +10,19 @@ Bool KernelBytesMatch(U8 *left,U8 *right)
   return okay;
 }
 
-U0 NativeKernelImageProbe()
+U0 NativeKernelImageProbe(U8 *module="T:/NativeKernelImage.BIN",U8 *label="Native kernel image")
 {
-  I64 checks=0,n=0,sz=0,err=-1;
+  I64 checks=0,n=0,sz=0,err=-1,previous=0;
   U8 *obj=NULL,*image=NULL;
   CHashExport *entry;
   I64 (*pack_file)(U8 *elf,U8 *output,CHeapCtrl *heap);
   U8 *(*pack_image)(U8 *elf,I64 n,I64 *sz,I64 *err,CHeapCtrl *heap);
-  if (!Load("T:/NativeKernelImage.BIN",LDF_SILENT))
+  entry=HashFind("NativeKernelImageFile",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (entry) previous=entry->val;
+  if (!Load(module,LDF_SILENT))
     goto done;
   entry=HashFind("NativeKernelImageFile",Fs->hash_table,HTT_EXPORT_SYS_SYM);
-  if (!entry) goto done;
+  if (!entry || entry->val==previous) goto done;
   pack_file=entry->val;
   if (pack_file("T:/Kernel.elf","B:/PackedKernel.BIN.C",Fs->data_heap) ||
       !KernelBytesMatch("B:/PackedKernel.BIN.C","T:/ExpectedKernel.BIN.C"))
@@ -48,7 +50,7 @@ U0 NativeKernelImageProbe()
     checks|=16;
 done:
   Free(obj);
-  "Native kernel image %X DONE\n",checks;
+  "%s %X DONE\n",label,checks;
 }
 
 NativeKernelImageProbe;
@@ -63,7 +65,22 @@ Bool NativeKernelLinkModules()
   return !link_file("T:/Compiler.o","T:/Compiler.bindings","B:/Compiler.BIN",Fs->data_heap) &&
       KernelBytesMatch("B:/Compiler.BIN","T:/Compiler/Compiler.BIN") &&
       !link_file("T:/NativeLink.o","T:/NativeLink.bindings","B:/NativeLink.BIN",Fs->data_heap) &&
-      KernelBytesMatch("B:/NativeLink.BIN","T:/NativeLink.BIN");
+      KernelBytesMatch("B:/NativeLink.BIN","T:/NativeLink.BIN") &&
+      !link_file("T:/NativeKernelImage.o","T:/NativeKernelImage.bindings","B:/SinglePacker.BIN",Fs->data_heap) &&
+      KernelBytesMatch("B:/SinglePacker.BIN","T:/NativeKernelImage.BIN");
+}
+
+Bool NativeKernelRebuildPacker()
+{
+  CHashExport *entry=HashFind("NativeLinkFiles",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 (*link_files)(U8 **paths,I64 count,U8 *bindings,U8 *output,CHeapCtrl *heap);
+  U8 *paths[3];
+  if (!entry) return FALSE;
+  link_files=entry->val;
+  paths[0]="T:/KernelImageCpp.o";
+  paths[1]="T:/KernelImageFile.o";
+  paths[2]="T:/KernelImageAsm.o";
+  return !link_files(paths,3,"T:/NativeKernelImage.bindings","B:/RebuiltPacker.BIN",Fs->data_heap);
 }
 
 Bool NativeKernelBuildDVD()
@@ -72,6 +89,7 @@ Bool NativeKernelBuildDVD()
       !Copy("B:/Compiler.BIN","B:/KernelTree/Compiler/Compiler.BIN") ||
       !Copy("B:/NativeLink.BIN","B:/KernelTree/NativeLink.BIN") ||
       !Copy("B:/MultiLink.BIN","B:/KernelTree/Compiler/NativeLink.BIN") ||
+      !Copy("B:/RebuiltPacker.BIN","B:/KernelTree/Compiler/NativeKernelImage.BIN") ||
       !Copy("B:/PackedKernel.BIN.C","B:/KernelTree/0000Boot/0000Kernel.BIN.C"))
     return FALSE;
   if (RedSeaISO("B:/KernelBuild.ISO.C","B:/KernelTree",
@@ -81,5 +99,6 @@ Bool NativeKernelBuildDVD()
   kernel_image=FileRead("B:/PackedKernel.BIN.C",&kernel_image_size);
   kernel_compiler=FileRead("B:/Compiler.BIN",&kernel_compiler_size);
   kernel_linker=FileRead("B:/MultiLink.BIN",&kernel_linker_size);
-  return kernel_dvd && kernel_image && kernel_compiler && kernel_linker;
+  kernel_packer=FileRead("B:/RebuiltPacker.BIN",&kernel_packer_size);
+  return kernel_dvd && kernel_image && kernel_compiler && kernel_linker && kernel_packer;
 }
