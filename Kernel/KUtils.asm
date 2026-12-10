@@ -496,7 +496,7 @@ EXTERN GetI64Cpp,GetF64Cpp,GetDateCpp
 EXTERN FileWriteCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
 EXTERN ATAReadBlksCpp,ATAWriteBlksCpp
 EXTERN FmtCpp
-EXTERN FSizeCpp,FOpenCpp,FCloseCpp,FBlkReadCpp,FBlkWriteCpp
+EXTERN FSizeCpp,FOpenGuestCpp,FCloseCpp,FBlkReadCpp,FBlkWriteCpp
 EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,TouchCpp,DirMkCpp,ScanFlagsCpp
 EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
@@ -1089,7 +1089,7 @@ HOLYC_CPP HomeSetHC,HomeSetCpp,1
 HOLYC_CPP ToUpperHC,ToUpperCpp,1
 HOLYC_CPP FileWriteHC,FileWriteCpp,5
 HOLYC_CPP FSizeHC,FSizeCpp,1
-HOLYC_CPP FOpenHC,FOpenCpp,3
+HOLYC_CPP FOpenHC,FOpenGuestCpp,3
 HOLYC_CPP FCloseHC,FCloseCpp,1
 HOLYC_CPP FBlkReadHC,FBlkReadCpp,4
 HOLYC_CPP FBlkWriteHC,FBlkWriteCpp,4

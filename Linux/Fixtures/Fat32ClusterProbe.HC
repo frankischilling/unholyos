@@ -8,6 +8,43 @@ I64 FatClusterLink(CDrv *dv,I64 c,I64 copy=0)
   return res;
 }
 
+Bool FatOpenReject(U8 *name,U8 *flags,I64 tag)
+{
+  CFile *f=NULL;
+  Bool caught=FALSE;
+  try {
+    f=FOpen(name,flags,1);
+  } catch {
+    caught=Fs->except_ch==tag;
+    Fs->catch_except=TRUE;
+  }
+  if (f) FClose(f);
+  return caught;
+}
+
+I64 FatOpenChecks()
+{
+  I64 res=0,n;
+  U8 *name="C:/SUB/OpenPlain.BIN",*buf=MAlloc(BLK_SIZE),*out;
+  CFile *f;
+  MemSet(buf,0x35,BLK_SIZE);
+  if (FileWrite(name,buf,BLK_SIZE)) {
+    if (FatOpenReject(name,"rc",'File')) res|=1;
+    if (FatOpenReject(name,"wc",'File')) res|=2;
+    out=FileRead(name,&n);
+    if (out && n==BLK_SIZE && !MemCmp(out,buf,n)) res|=4;
+    Free(out);
+    f=FOpen(name,"r");
+    if (f && FSize(f)==BLK_SIZE) res|=8;
+    FClose(f);
+    Del(name,,,FALSE);
+  }
+  if (FatOpenReject("?:/Open.BIN","r",'Drv')) res|=16;
+  if (FatOpenReject("?:/Open.BIN","w",'Drv')) res|=32;
+  Free(buf);
+  return res;
+}
+
 U0 Fat32ClusterProbe()
 {
   CDrv *dv=Let2Drv('C',FALSE);
@@ -88,6 +125,7 @@ U0 Fat32ClusterProbe()
   (*free_clus)(dv,c);
   if (!FatClusterLink(dv,c) && !FatClusterLink(dv,d) &&
       !FatClusterLink(dv,c,1) && !FatClusterLink(dv,d,1)) res|=1024;
+  res|=FatOpenChecks<<11;
   dv->bd->flags=flags;
 done:
   Free(buf);
