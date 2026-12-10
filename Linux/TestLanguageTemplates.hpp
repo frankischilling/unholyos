@@ -56,9 +56,9 @@ static void VerifyLanguageTemplates(CCharacterGraphicsTest &test)
 
   test.cmd("LanguageTemplateRegistryBegin;");
   wait_line("Language registry ready 42");
-  test.cmd(execute("Registry1")+R"("Registry template %d\n",6*7;)");
+  test.cmd(execute("Registry1")+R"("Saved %d\n",6*7;)");
   test.key("spc");
-  wait_line("Registry template 42");
+  wait_line("Saved 42");
   test.cmd(R"("Language registry score %d\n",ToI64(best_score*100);)");
   wait_line("Language registry score 4225");
   test.cmd("LanguageTemplateRegistryCheck;");

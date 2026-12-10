@@ -1179,6 +1179,11 @@ build/Linux/TestBoot --language-templates-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/language-templates-reference
 ```
 
+The test uses QEMU 8.2.2 with `pc`, `qemu64`, one vCPU and 512 MiB.
+Two paired GCC runs on one host CPU lexed 49,152 tokens in
+1.25–1.28 seconds before the buffered scan and 0.43–0.47 seconds after.
+All four runs produced checksum `59D297C04133E325`.
+
 ## DolDoc file utilities
 
 `DocUtilsProbe.HC` removes the cursor from a compressed text file
