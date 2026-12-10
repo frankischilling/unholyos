@@ -396,7 +396,7 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv,bool make
     letter++;
   }
   if (res) {
-    device.flags|=BDF_INITIALIZED | BDF_READ_ONLY;
+    device.flags|=BDF_INITIALIZED;
     BlkDevShareController(device);
     MemCpy(bd,&device,sizeof(device));
     ATAIdentifyRecord(*bd);

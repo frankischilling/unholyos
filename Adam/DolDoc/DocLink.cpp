@@ -3,6 +3,7 @@
 #include "../../Compiler/CompilerA.hpp"
 
 extern "C" void DocEdHC(), DocEntryRunHC(), DocWriteHC(), DocLinkChkTypeHC();
+extern "C" void DocFileReadHC();
 
 extern "C" char *DocEntryLinkCpp(CDoc *doc, CDocEntryBase *entry)
 {
@@ -37,20 +38,29 @@ bool DocNativeSource(const char *filename)
   return false;
 }
 
+extern "C" CDoc *DocFileReadCpp(const char *filename, uint64_t flags,
+                                 uint64_t *found)
+{
+  constexpr auto find_parents = FUF_JUST_FILES | FUF_Z_OR_NOT_Z |
+                                FUF_SCAN_PARENTS;
+  const bool bail = *found & EDF_BAIL;
+  *found = FileFindCpp(filename, nullptr, bail ? find_parents : FUF_JUST_FILES)
+      ? 1 : !bail && FileFindCpp(filename, nullptr, find_parents) ? 2 : 0;
+  return DocReadCpp(filename, flags);
+}
+
 bool DocFileEd(int64_t type, const char *filename, const char *needle,
                int64_t *num, int64_t edf_dof_flags)
 {
   const bool in_memory = LK_DOC <= type && type <= LK_DOC_LINE;
   uint64_t flags = 0;
-  switch (type) {
-  case LK_PLAIN:      flags = DOCF_PLAIN_TEXT | DOCF_NO_CURSOR; [[fallthrough]];
-  case LK_DOC:        type = LK_FILE; break;
-  case LK_DOC_ANCHOR: type = LK_FILE_ANCHOR; break;
-  case LK_PLAIN_FIND: flags = DOCF_PLAIN_TEXT | DOCF_NO_CURSOR; [[fallthrough]];
-  case LK_DOC_FIND:   type = LK_FILE_FIND; break;
-  case LK_PLAIN_LINE: flags = DOCF_PLAIN_TEXT | DOCF_NO_CURSOR; [[fallthrough]];
-  case LK_DOC_LINE:   type = LK_FILE_LINE; break;
-  case LK_BIBLE_FIND: flags = DOCF_PLAIN_TEXT | DOCF_NO_CURSOR; break;
+  // The four in-memory link kinds follow the file-kind ordering.
+  if (in_memory)
+    type = type - LK_DOC + LK_FILE;
+  else if (LK_PLAIN <= type && type <= LK_BIBLE_FIND) {
+    flags = DOCF_PLAIN_TEXT | DOCF_NO_CURSOR;
+    if (type != LK_BIBLE_FIND)
+      type = type == LK_PLAIN ? LK_FILE : type - LK_PLAIN_FIND + LK_FILE_FIND;
   }
   auto *task = CurrentTask();
   const auto old_border_src = task->border_src;
@@ -65,13 +75,17 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
       return false;
     if (DocNativeSource(filename))
       flags |= DOCF_PLAIN_TEXT | DOCF_NO_CURSOR;
-    constexpr auto find_parents = FUF_JUST_FILES | FUF_Z_OR_NOT_Z |
-                                  FUF_SCAN_PARENTS;
-    if (edf_dof_flags & EDF_BAIL)
-      res = FileFindCpp(filename, nullptr, find_parents);
-    else if (!(res = FileFindCpp(filename, nullptr, FUF_JUST_FILES)))
-      other_found = FileFindCpp(filename, nullptr, find_parents);
-    doc = DocReadCpp(filename, flags | DOCF_ALLOW_UNDO);
+    const auto old_silent = SilentCpp(true);
+    uint64_t found = edf_dof_flags, loaded;
+    const bool okay = CallHolyC3Checked(reinterpret_cast<uintptr_t>(DocFileReadHC),
+        reinterpret_cast<uintptr_t>(filename), flags | DOCF_ALLOW_UNDO,
+        reinterpret_cast<uintptr_t>(&found), &loaded);
+    SilentCpp(old_silent);
+    if (!okay)
+      return false;
+    res = found == 1;
+    other_found = found == 2;
+    doc = reinterpret_cast<CDoc *>(loaded);
     if (doc) {
       doc->desc = 0x74696445; // Edit
       task->border_src = BDS_ED_FILENAME_DRV;

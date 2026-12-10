@@ -228,8 +228,8 @@ int main(int argc, char **argv)
        mode == "--fixed-array-init" || mode == "--fixed-array-init-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
                            mode.starts_with("--lex-expression") ? lex_expression_probe : fixed_array_init_probe);
-  if ((argc == 4 || argc == 5) &&
-      (mode == "--doc-run-key" || mode == "--doc-run-key-reference"))
+  if (mode == "--editor-save" && (argc == 5 || argc == 6)) return TestEditorSave(argc, argv);
+  if ((argc == 4 || argc == 5) && (mode == "--doc-run-key" || mode == "--doc-run-key-reference"))
     return TestDocRunKey(argc, argv, mode.ends_with("-reference"));
   if (argc==5 && (mode=="--hard-drive" || mode.starts_with("--boot-ram-")))
     return mode=="--hard-drive"?TestHDBoot(argv[2],argv[3],fs::absolute(argv[4])):TestBootRAM(argv,mode);

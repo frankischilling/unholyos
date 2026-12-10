@@ -50,6 +50,7 @@ static void VerifyFormatRefusal(CMonitor &vm, const fs::path &dir,
         case '-': key("minus"); break;
         case '>': key("shift-dot"); break;
         case '&': key("shift-7"); break;
+        case '|': key("shift-backslash"); break;
         case '=': key("equal"); break;
         case '~': key("shift-grave_accent"); break;
         case '_': key("shift-minus"); break;
@@ -61,6 +62,7 @@ static void VerifyFormatRefusal(CMonitor &vm, const fs::path &dir,
   };
   wait("T:/Home>");
   cmd("WinMax;DocClear(,1);");
+  cmd("Let2Drv('C',0)->bd->flags|=BDF_READ_ONLY;");
   cmd("Fmt('C',1,0);");
   wait("Drive Read Only");
   cmd("Let2Drv('C',0)->bd->flags&=~BDF_READ_ONLY;");

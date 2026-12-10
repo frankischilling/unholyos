@@ -3048,8 +3048,8 @@ used by `DskAddDev.HC::BlkDevAdd`. The compiler exposes the 16-byte
 including the four packed entries at byte 446. DVD startup probes the primary IDE
 master and assigns free drive letters starting at `C:`. FAT32 and
 RedSea entries receive filesystem validation. NTFS and other disk types
-keep their reference drive records for low-level access. The ATA
-device is marked read-only. `DskBlk.cpp` dispatches reads and protected
+keep their reference drive records for low-level access. ATA devices
+retain the caller's write-protection flag, as in TempleOS. `DskBlk.cpp` dispatches reads and protected
 block writes to that device. `DskATA.cpp` implements `ATABlkSel` and
 `ATAWriteBlks` using LBA28 PIO sector transfers, with channel-wide
 serialization, bounded status polling, and a cache flush. The routines
@@ -3060,7 +3060,7 @@ under the same channel lock and reselects the drive before returning or
 retrying. The byte-range helper preserves untouched bytes of partial
 sectors. Raw writes require
 the device to be writable or `BDF_READ_ONLY_OVERRIDE` to be set; the
-default read-only mount remains in effect for filesystem mutations.
+read-only flag remains in effect for filesystem mutations.
 Extended partitions, general automatic IDE discovery, LBA48, multiple
 mode, disk caches, and physical-sector sizes other than 512 bytes remain
 pending.
@@ -5899,7 +5899,9 @@ the same Help Index and About TempleOS paths as `DocPutKey.HC`.
 `Ed` and `PopUpEd` live in `DocEd.cpp`. Its initial full refresh is
 temporary, following `DocEd.HC`. `DocLink.cpp` resolves
 file, plain-text, Bible verse, in-memory, and symbol-source links. It
-restores the caller's working directory when the editor returns. `DocFind.cpp`
+silences file lookup and document read diagnostics when opening the editor,
+then restores the caller's silent flag before editing. It restores the
+caller's working directory when the editor returns. `DocFind.cpp`
 supplies the one-based line, tag search, and named-anchor operations. The
 editor uses its original Find and Replace and Go to Line forms. F3 and
 Shift-F3 search from the cursor in opposite directions. Replacement uses a

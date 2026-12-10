@@ -15,6 +15,7 @@ U0 AtaWriteRejectProbe()
   U8 *buf=MAlloc(BLK_SIZE),*before=MAlloc(BLK_SIZE);
   I64 blk=dv->drv_offset+dv->size-132,i,res=0,flags=dv->bd->flags;
   if (BlkRead(dv,before,blk,1)) {
+    dv->bd->flags=(flags|BDF_READ_ONLY)&~BDF_READ_ONLY_OVERRIDE;
     MemSet(buf,0xA5,BLK_SIZE);
     if (AtaWriteRejected(dv,buf,blk,1,'BlkDev') && BlkRead(dv,buf,blk,1)) {
       for (i=0;i<BLK_SIZE;i++) if (buf[i]!=before[i]) break;
