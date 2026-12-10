@@ -79,7 +79,7 @@ U0 HorizontalDepthProbe()
 {
   CDC *dc=DCNew(19,4);
   I32 *depth;
-  I64 i,checks=0,n,expected;
+  I64 i,checks=0,n,expected,mask;
   Bool good;
   DCDepthBufAlloc(dc);
   DCFill(dc,BLUE);
@@ -123,6 +123,29 @@ U0 HorizontalDepthProbe()
   }
   if (good)
     checks|=16;
+  // Every eight-pixel acceptance pattern, two groups and an odd tail.
+  good=TRUE;
+  dc->color=GREEN;
+  for (mask=0;mask<256;mask++) {
+    n=0;
+    for (i=0;i<20;i++) {
+      dc->body[dc->width_internal+i]=BLUE;
+      if (i>=1 && i<=17 && Bt(&mask,(i-1)&7)) {
+        depth[i]=7+(i&1);
+        n++;
+      } else
+        depth[i]=6-(i&1)*7;
+    }
+    good=good && GrHLine(dc,17,1,1,7,7)==n;
+    for (i=0;i<20;i++) {
+      if (i>=1 && i<=17 && Bt(&mask,(i-1)&7))
+        good=good && depth[i]==7 && dc->body[dc->width_internal+i]==GREEN;
+      else
+        good=good && depth[i]==6-(i&1)*7 && dc->body[dc->width_internal+i]==BLUE;
+    }
+  }
+  if (good)
+    checks|=32;
   DCDel(dc);
   "Horizontal depth checks %X DONE\n",checks;
 }

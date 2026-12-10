@@ -25,7 +25,7 @@ static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
     screen=test.visible(cells);
     return std::regex_search(screen,match,depth);
   },"The depth line benchmark did not produce the reference checksum",1000);
-  Check(screen.find("Horizontal depth checks 1F DONE")!=screen.npos,
+  Check(screen.find("Horizontal depth checks 3F DONE")!=screen.npos,
         "Horizontal spans changed depth tests, interpolation, dither or row padding");
   std::cout<<"Horizontal depth checksum "<<match[2]<<" in "<<match[3]<<" us\n";
 }

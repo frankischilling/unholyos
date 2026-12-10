@@ -1509,9 +1509,14 @@ endpoints, apply window scroll and clipping, and keep the reference
 dither sample order even for rejected pixels. Solid copy and mono spans
 in offscreen or on-top contexts check depth and write the source color
 directly. After Adam loads the graphics source, the `GrHLine` adapter in
-`GrBitMapDepth.asm` can test two adjacent depth entries at once for
-offscreen spans with constant depth. It counts equal depths as hits and
-rejects negative depths. Windowed, dithered, and multicore draws use
+`GrBitMapDepth.asm` calls the constant-depth offscreen span path in
+`GrBitMapDepth.cpp`. It tests eight pixels in four independent pairs,
+writes a full color word when all eight pass, skips wholly rejected
+groups, and uses the paired or individual stores for mixed groups and
+tails. Equal depths count as hits; negative depths are rejected. The
+HolyC fixture checks every eight-pixel acceptance mask, including ties,
+negative depths, unaligned endpoints, and untouched row padding.
+Windowed, dithered, and multicore draws use
 the loaded HolyC entry from `GrBitMap.HC`. `GrFillTri0` in
 `GrPrimatives.cpp` preserves the scan direction and inclusive edges
 from `GrPrimatives.HC`, including the shared row in opposing sweeps.
