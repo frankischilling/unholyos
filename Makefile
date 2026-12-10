@@ -722,9 +722,9 @@ $(BIN_TOOL): Linux/MakeBIN.cpp Linux/BootMedia.hpp Linux/SourceMap.hpp $(KERNEL_
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
-$(MAKE_BIN_TEST): Linux/TestMakeBIN.cpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+$(MAKE_BIN_TEST): Linux/TestMakeBIN.cpp Compiler/NativeLink.cpp Compiler/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
 $(HOST_MODULE_CPP) $(NATIVE_IMPORT_CPP): $(BUILD)/Linux/Fixtures/%.cpp.o: Linux/Fixtures/%.cpp
 	mkdir -p $(@D)
@@ -1152,6 +1152,7 @@ $(MUSIC_PRECISION_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MU
 $(STRINGS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STRINGS_PROBES) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(STRINGS_PROBES) $(FILE_WRITE_PROBE))
 
+include Compiler/MakeNativeLink.mk
 include Linux/MakeDistro.mk
 
 .PHONY: hard-drive test-hard-drive-boot test-partition-boot-install test-master-boot-install

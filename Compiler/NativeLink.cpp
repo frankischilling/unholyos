@@ -1,0 +1,734 @@
+#include "NativeLink.hpp"
+#include "../Kernel/KernelA.hpp"
+
+extern "C" uint8_t *NativeLinkAlloc(size_t size,void *heap);
+extern "C" void NativeLinkFree(void *ptr);
+
+// ELF64 object records. Keep these independent of the host's elf.h.
+struct CLinkHeader
+{
+  uint8_t ident[16];
+  uint16_t type,machine;
+  uint32_t version;
+  uint64_t entry,phoff,shoff;
+  uint32_t flags;
+  uint16_t ehsize,phentsize,phnum,shentsize,shnum,shstrndx;
+};
+
+struct CLinkSection
+{
+  uint32_t name,type;
+  uint64_t flags,addr,offset,size;
+  uint32_t link,info;
+  uint64_t align,entsize;
+};
+
+struct CLinkSymbol
+{
+  uint32_t name;
+  uint8_t info,other;
+  uint16_t section;
+  uint64_t value,size;
+};
+
+struct CLinkRela
+{
+  uint64_t offset,info;
+  int64_t addend;
+};
+
+static_assert(sizeof(CLinkHeader)==64 && sizeof(CLinkSection)==64 &&
+              sizeof(CLinkSymbol)==24 && sizeof(CLinkRela)==24);
+
+enum : uint32_t
+{
+  LS_PROGBITS=1,LS_SYMTAB=2,LS_STRTAB=3,LS_RELA=4,LS_NOBITS=8,LS_REL=9,
+  LS_DYNSYM=11,LS_INIT_ARRAY=14,LS_FINI_ARRAY=15,LS_PREINIT_ARRAY=16,
+  LS_GROUP=17,LS_SYMTAB_SHNDX=18,
+  LF_WRITE=1,LF_ALLOC=2,LF_EXEC=4,LF_MERGE=16,LF_STRINGS=32,
+  LF_GROUP=512,LF_TLS=1024,
+  LR_64=1,LR_PC32=2,LR_PLT32=4,LR_GOTPCREL=9,LR_GOTPCRELX=41,
+  LR_REX_GOTPCRELX=42
+};
+constexpr uint32_t LINK_NONE=UINT32_MAX;
+constexpr uint64_t LINK_LIMIT=uint64_t{1}<<31;
+
+static bool LinkRange(uint64_t offset,uint64_t size,uint64_t limit)
+{
+  return offset<=limit && size<=limit-offset;
+}
+
+static bool LinkAdd(uint64_t &value,uint64_t amount)
+{
+  if (value>=LINK_LIMIT || amount>=LINK_LIMIT-value)
+    return false;
+  value+=amount;
+  return true;
+}
+
+static bool LinkAlign(uint64_t &value,uint64_t align)
+{
+  if (!align || align>=LINK_LIMIT || (align&(align-1)) || !LinkAdd(value,align-1))
+    return false;
+  value&=~(align-1);
+  return true;
+}
+
+static void LinkCopy(void *dst,const void *src,size_t size)
+{
+  auto *d=static_cast<uint8_t *>(dst);
+  auto *s=static_cast<const uint8_t *>(src);
+  for (size_t i=0;i<size;i++)
+    d[i]=s[i];
+}
+
+template<class T>
+static T LinkRecord(const uint8_t *bytes,uint64_t offset)
+{
+  T record;
+  LinkCopy(&record,bytes+offset,sizeof(record));
+  return record;
+}
+
+static bool LinkZero(const void *ptr,size_t size)
+{
+  auto *p=static_cast<const uint8_t *>(ptr);
+  for (size_t i=0;i<size;i++)
+    if (p[i])
+      return false;
+  return true;
+}
+
+static size_t LinkLength(const char *p)
+{
+  size_t n=0;
+  while (p[n])
+    n++;
+  return n;
+}
+
+static bool LinkEqual(const char *a,const char *b)
+{
+  while (*a && *a==*b) {
+    a++;
+    b++;
+  }
+  return *a==*b;
+}
+
+static bool LinkPrefix(const char *a,const char *b)
+{
+  while (*b)
+    if (*a++!=*b++)
+      return false;
+  return true;
+}
+
+static const char *LinkString(const uint8_t *bytes,const CLinkSection &table,
+                              uint64_t offset)
+{
+  if (offset>=table.size)
+    return nullptr;
+  const auto *name=reinterpret_cast<const char *>(bytes+table.offset+offset);
+  for (uint64_t i=0;i<table.size-offset;i++)
+    if (!name[i])
+      return name;
+  return nullptr;
+}
+
+template<class T>
+struct CLinkArray
+{
+  T *body=nullptr;
+  ~CLinkArray() { NativeLinkFree(body); }
+
+  bool Alloc(size_t count,void *heap)
+  {
+    if (!count)
+      return true;
+    if (count>=LINK_LIMIT/sizeof(T))
+      return false;
+    body=reinterpret_cast<T *>(NativeLinkAlloc(count*sizeof(T),heap));
+    return body!=nullptr;
+  }
+  T &operator[](size_t i) { return body[i]; }
+  const T &operator[](size_t i) const { return body[i]; }
+};
+
+struct CLinkSectionInfo
+{
+  CLinkSection sh;
+  uint64_t payload;
+};
+
+struct CLinkSymbolInfo
+{
+  CLinkSymbol sym;
+  const char *name;
+  uint32_t got,import;
+};
+
+enum : uint8_t { LB_ENTRY,LB_EXPORT,LB_NATIVE,LB_HOLYC,LB_DATA };
+
+struct CLinkBinding
+{
+  const char *symbol_name,*guest_name;
+  uint32_t symbol,sites;
+  uint8_t kind;
+};
+
+struct CLinkRel
+{
+  uint64_t value;
+  int64_t addend;
+  uint32_t offset,symbol,type;
+  uint8_t width,patch;
+  bool first_got;
+};
+
+struct CNativeLink
+{
+  const uint8_t *bytes;
+  size_t size;
+  void *heap;
+  CLinkHeader header;
+  CLinkArray<CLinkSectionInfo> sections;
+  CLinkArray<CLinkSymbolInfo> symbols;
+  CLinkArray<char> binding_text;
+  CLinkArray<CLinkBinding> bindings;
+  CLinkArray<CLinkRel> rels;
+  size_t symtab=0,symbol_count=0,binding_count=0,rel_count=0;
+  uint32_t entry=LINK_NONE,absolute_count=0;
+  uint64_t payload=0,alignment=16;
+};
+
+static CNativeLinkError LinkReadSections(CNativeLink &link)
+{
+  if (!link.bytes || link.size<sizeof(CLinkHeader) || link.size>=LINK_LIMIT)
+    return NL_HEADER;
+  auto &h=link.header;
+  h=LinkRecord<CLinkHeader>(link.bytes,0);
+  constexpr uint8_t ident[]{0x7F,'E','L','F',2,1,1};
+  for (size_t i=0;i<sizeof(ident);i++)
+    if (h.ident[i]!=ident[i])
+      return NL_HEADER;
+  if (h.type!=1 || h.machine!=62 || h.version!=1 || h.flags || h.entry ||
+      h.phoff || h.phnum || h.phentsize || h.ehsize!=sizeof(h) ||
+      h.shentsize!=sizeof(CLinkSection) || !h.shnum || h.shnum>=0xFF00 ||
+      !h.shstrndx || h.shstrndx>=h.shnum || h.shoff<sizeof(h) ||
+      !LinkRange(h.shoff,uint64_t(h.shnum)*sizeof(CLinkSection),link.size))
+    return NL_HEADER;
+  if (!link.sections.Alloc(h.shnum,link.heap))
+    return NL_MEMORY;
+  for (size_t i=0;i<h.shnum;i++) {
+    auto &sh=link.sections[i].sh;
+    sh=LinkRecord<CLinkSection>(link.bytes,h.shoff+i*sizeof(sh));
+    if ((sh.type!=LS_NOBITS && !LinkRange(sh.offset,sh.size,link.size)) ||
+        (sh.align && (sh.align&(sh.align-1))))
+      return NL_SECTION;
+  }
+  if (!LinkZero(&link.sections[0].sh,sizeof(CLinkSection)))
+    return NL_SECTION;
+  const auto &names=link.sections[h.shstrndx].sh;
+  if (names.type!=LS_STRTAB || !names.size)
+    return NL_SECTION;
+  for (size_t i=1;i<h.shnum;i++) {
+    auto &s=link.sections[i];
+    const auto &sh=s.sh;
+    const auto *name=LinkString(link.bytes,names,sh.name);
+    if (!name || (sh.flags&(LF_TLS|LF_GROUP)) || sh.type==LS_GROUP ||
+        sh.type==LS_INIT_ARRAY || sh.type==LS_FINI_ARRAY ||
+        sh.type==LS_PREINIT_ARRAY || sh.type==LS_DYNSYM ||
+        sh.type==LS_SYMTAB_SHNDX || sh.type==LS_REL)
+      return NL_SECTION;
+    if (sh.flags&LF_ALLOC) {
+      if ((sh.flags&~uint64_t(LF_WRITE|LF_ALLOC|LF_EXEC|LF_MERGE|LF_STRINGS)) ||
+          sh.addr || (sh.type!=LS_PROGBITS && sh.type!=LS_NOBITS) ||
+          LinkEqual(name,".init") || LinkEqual(name,".fini") ||
+          LinkPrefix(name,".ctors") || LinkPrefix(name,".dtors") ||
+          LinkPrefix(name,".eh_frame") || LinkPrefix(name,".gcc_except_table") ||
+          ((sh.flags&LF_STRINGS) && !(sh.flags&LF_MERGE)) ||
+          ((sh.flags&LF_MERGE) && (!sh.entsize || sh.size%sh.entsize)) ||
+          (sh.type==LS_NOBITS && (sh.flags&(LF_EXEC|LF_MERGE))))
+        return NL_SECTION;
+      const auto align=sh.align?sh.align:1;
+      if (align>link.alignment)
+        link.alignment=align;
+      if (!LinkAlign(link.payload,align))
+        return NL_OVERFLOW;
+      s.payload=link.payload;
+      if (!LinkAdd(link.payload,sh.size))
+        return NL_OVERFLOW;
+    }
+    if (sh.type==LS_SYMTAB) {
+      if (link.symtab)
+        return NL_SECTION;
+      link.symtab=i;
+    }
+  }
+  return link.symtab?NL_OK:NL_SECTION;
+}
+
+static CNativeLinkError LinkReadSymbols(CNativeLink &link)
+{
+  const auto &tab=link.sections[link.symtab].sh;
+  if (tab.entsize!=sizeof(CLinkSymbol) || !tab.size ||
+      tab.size%sizeof(CLinkSymbol) || tab.link>=link.header.shnum)
+    return NL_SYMBOL;
+  const auto &strings=link.sections[tab.link].sh;
+  if (strings.type!=LS_STRTAB || !strings.size)
+    return NL_SYMBOL;
+  link.symbol_count=tab.size/sizeof(CLinkSymbol);
+  if (!tab.info || tab.info>link.symbol_count)
+    return NL_SYMBOL;
+  if (!link.symbols.Alloc(link.symbol_count,link.heap))
+    return NL_MEMORY;
+  for (size_t i=0;i<link.symbol_count;i++) {
+    auto &s=link.symbols[i];
+    s.sym=LinkRecord<CLinkSymbol>(link.bytes,tab.offset+i*sizeof(CLinkSymbol));
+    const auto &sym=s.sym;
+    s.name=LinkString(link.bytes,strings,sym.name);
+    s.got=s.import=LINK_NONE;
+    const unsigned type=sym.info&15,binding=sym.info>>4;
+    if (!s.name || type>4 || binding>2 || (sym.other&~3U) ||
+        (i<tab.info)!=(binding==0))
+      return NL_SYMBOL;
+    if (!sym.section) {
+      if (sym.value || sym.size)
+        return NL_SYMBOL;
+    } else if (sym.section!=0xFFF1) {
+      if (sym.section>=link.header.shnum)
+        return NL_SYMBOL;
+      const auto &sh=link.sections[sym.section].sh;
+      if (sym.value<sh.addr || !LinkRange(sym.value-sh.addr,sym.size,sh.size))
+        return NL_SYMBOL;
+    }
+  }
+  return LinkZero(&link.symbols[0].sym,sizeof(CLinkSymbol))?NL_OK:NL_SYMBOL;
+}
+
+static bool LinkSymbolOffset(const CNativeLink &link,uint32_t index,uint64_t &offset)
+{
+  const auto &sym=link.symbols[index].sym;
+  if (!sym.section || sym.section>=link.header.shnum ||
+      !(link.sections[sym.section].sh.flags&LF_ALLOC) || (sym.info&15)==4)
+    return false;
+  offset=link.sections[sym.section].payload+sym.value;
+  return true;
+}
+
+static uint32_t LinkFindSymbol(const CNativeLink &link,const char *name)
+{
+  uint32_t result=LINK_NONE;
+  for (uint32_t i=1;i<link.symbol_count;i++)
+    if (LinkEqual(name,link.symbols[i].name)) {
+      if (result!=LINK_NONE)
+        return LINK_NONE;
+      result=i;
+    }
+  return result;
+}
+
+static bool LinkSpace(char c)
+{
+  return c==' ' || c=='\t' || c=='\r' || c=='\v' || c=='\f';
+}
+
+static bool LinkBind(CNativeLink &link,char **words,size_t count)
+{
+  uint8_t kind;
+  if (LinkEqual(words[0],"entry") && count==2)
+    kind=LB_ENTRY;
+  else if (LinkEqual(words[0],"export") && count==3)
+    kind=LB_EXPORT;
+  else if (LinkEqual(words[0],"import") && count==4) {
+    if (LinkEqual(words[1],"native"))
+      kind=LB_NATIVE;
+    else if (LinkEqual(words[1],"holyc"))
+      kind=LB_HOLYC;
+    else if (LinkEqual(words[1],"data"))
+      kind=LB_DATA;
+    else
+      return false;
+  } else
+    return false;
+  const bool imported=kind>=LB_NATIVE;
+  const char *symbol=words[imported?2:1];
+  const char *guest=kind==LB_ENTRY?nullptr:words[imported?3:2];
+  constexpr const char *prefix="__unholyos_sysv.";
+  if ((kind==LB_NATIVE && (!LinkPrefix(guest,prefix) || LinkEqual(guest,prefix))) ||
+      (kind==LB_HOLYC && LinkPrefix(guest,prefix)))
+    return false;
+  for (size_t i=0;i<link.binding_count;i++) {
+    const auto &prior=link.bindings[i];
+    if (kind==LB_ENTRY && prior.kind==LB_ENTRY)
+      return false;
+    if (guest && prior.guest_name && LinkEqual(guest,prior.guest_name))
+      return false;
+    if (LinkEqual(symbol,prior.symbol_name) &&
+        (imported || prior.kind>=LB_NATIVE || kind==prior.kind))
+      return false;
+  }
+  const auto index=LinkFindSymbol(link,symbol);
+  if (index==LINK_NONE)
+    return false;
+  auto &s=link.symbols[index];
+  unsigned type=s.sym.info&15;
+  if (imported) {
+    if (s.sym.section || type>2 ||
+        (kind==LB_DATA && type==2) || (kind!=LB_DATA && type==1))
+      return false;
+    s.import=link.binding_count;
+  } else {
+    uint64_t offset;
+    if (!LinkSymbolOffset(link,index,offset) || type>2 ||
+        s.sym.value>=link.sections[s.sym.section].sh.size ||
+        (kind==LB_ENTRY &&
+         (!(link.sections[s.sym.section].sh.flags&LF_EXEC) || type==1)))
+      return false;
+    if (kind==LB_ENTRY)
+      link.entry=index;
+  }
+  link.bindings[link.binding_count++]={symbol,guest,index,0,kind};
+  return true;
+}
+
+static CNativeLinkError LinkReadBindings(CNativeLink &link,const char *text,size_t size)
+{
+  if (!text || !size || size>=LINK_LIMIT-1)
+    return NL_BINDING;
+  size_t lines=1;
+  for (size_t i=0;i<size;i++) {
+    if (!text[i])
+      return NL_BINDING;
+    if (text[i]=='\n')
+      lines++;
+  }
+  if (!link.binding_text.Alloc(size+1,link.heap) ||
+      !link.bindings.Alloc(lines,link.heap))
+    return NL_MEMORY;
+  LinkCopy(link.binding_text.body,text,size);
+  auto *line=link.binding_text.body;
+  auto *end=line+size;
+  while (line<end) {
+    auto *next=line;
+    while (next<end && *next!='\n')
+      next++;
+    *next=0;
+    char *words[4];
+    size_t count=0;
+    while (*line) {
+      if (LinkSpace(*line)) {
+        line++;
+        continue;
+      }
+      if (*line=='#')
+        break;
+      if (count==4)
+        return NL_BINDING;
+      words[count++]=line;
+      while (*line && !LinkSpace(*line) && *line!='#') {
+        const auto c=static_cast<uint8_t>(*line);
+        if (c<32 || c==127)
+          return NL_BINDING;
+        line++;
+      }
+      if (*line=='#') {
+        *line=0;
+        break;
+      }
+      if (*line)
+        *line++=0;
+    }
+    if (count && !LinkBind(link,words,count))
+      return NL_BINDING;
+    line=next+1;
+  }
+  return link.entry!=LINK_NONE?NL_OK:NL_BINDING;
+}
+
+static bool LinkIsGot(uint32_t type)
+{
+  return type==LR_GOTPCREL || type==LR_GOTPCRELX || type==LR_REX_GOTPCRELX;
+}
+
+static void LinkRelSort(CLinkRel *body,size_t count)
+{
+  // In-place heapsort keeps large compiler objects off the task stack.
+  auto sift=[&](size_t root,size_t end) {
+    while (root<end/2) {
+      size_t child=root*2+1;
+      if (child+1<end && body[child].offset<body[child+1].offset)
+        child++;
+      if (body[root].offset>=body[child].offset)
+        break;
+      auto tmp=body[root];
+      body[root]=body[child];
+      body[child]=tmp;
+      root=child;
+    }
+  };
+  for (size_t n=count/2;n;n--)
+    sift(n-1,count);
+  for (size_t n=count;n>1;) {
+    --n;
+    auto tmp=body[0];
+    body[0]=body[n];
+    body[n]=tmp;
+    sift(0,n);
+  }
+}
+
+static CNativeLinkError LinkReadRelocations(CNativeLink &link)
+{
+  uint64_t count=0;
+  for (size_t i=1;i<link.header.shnum;i++) {
+    const auto &sh=link.sections[i].sh;
+    if (sh.type!=LS_RELA)
+      continue;
+    if (sh.link!=link.symtab || !sh.info || sh.info>=link.header.shnum ||
+        sh.entsize!=sizeof(CLinkRela) || sh.size%sizeof(CLinkRela))
+      return NL_RELOCATION;
+    if ((link.sections[sh.info].sh.flags&LF_ALLOC) &&
+        !LinkAdd(count,sh.size/sizeof(CLinkRela)))
+      return NL_OVERFLOW;
+  }
+  if (!link.rels.Alloc(count,link.heap))
+    return NL_MEMORY;
+  for (size_t i=1;i<link.header.shnum;i++) {
+    const auto &sh=link.sections[i].sh;
+    if (sh.type!=LS_RELA)
+      continue;
+    const auto &target=link.sections[sh.info];
+    for (uint64_t p=0;p<sh.size;p+=sizeof(CLinkRela)) {
+      const auto rela=LinkRecord<CLinkRela>(link.bytes,sh.offset+p);
+      const uint32_t symbol=rela.info>>32,type=rela.info;
+      if (symbol>=link.symbol_count || rela.offset>target.sh.size)
+        return NL_RELOCATION;
+      if (!(target.sh.flags&LF_ALLOC) || !type)
+        continue;
+      const uint8_t width=type==LR_64?8:4;
+      if (!symbol || (type!=LR_64 && type!=LR_PC32 && type!=LR_PLT32 &&
+                      !LinkIsGot(type)) ||
+          !LinkRange(rela.offset,width,target.sh.size))
+        return NL_RELOCATION;
+      const auto &s=link.symbols[symbol];
+      if (!s.sym.section) {
+        if (s.import==LINK_NONE ||
+            (type==LR_64 && rela.addend!=0) ||
+            ((type==LR_PC32 || type==LR_PLT32) && rela.addend!=-4) ||
+            (type==LR_PLT32 && link.bindings[s.import].kind==LB_DATA))
+          return NL_RELOCATION;
+      } else {
+        uint64_t offset;
+        if (!LinkSymbolOffset(link,symbol,offset))
+          return NL_RELOCATION;
+      }
+      link.rels[link.rel_count++]={0,rela.addend,
+          uint32_t(target.payload+rela.offset),symbol,type,width,0,false};
+    }
+  }
+  LinkRelSort(link.rels.body,link.rel_count);
+  for (size_t i=1;i<link.rel_count;i++)
+    if (uint64_t(link.rels[i-1].offset)+link.rels[i-1].width>link.rels[i].offset)
+      return NL_RELOCATION;
+  return NL_OK;
+}
+
+static CNativeLinkError LinkLayout(CNativeLink &link)
+{
+  for (size_t i=0;i<link.rel_count;i++) {
+    auto &r=link.rels[i];
+    auto &s=link.symbols[r.symbol];
+    if (LinkIsGot(r.type) && s.got==LINK_NONE) {
+      if (!LinkAlign(link.payload,8))
+        return NL_OVERFLOW;
+      s.got=link.payload;
+      r.first_got=true;
+      if (!LinkAdd(link.payload,8))
+        return NL_OVERFLOW;
+      if (!s.sym.section)
+        link.bindings[s.import].sites++;
+      else
+        link.absolute_count++;
+    }
+  }
+  for (size_t i=0;i<link.rel_count;i++) {
+    auto &r=link.rels[i];
+    const auto &s=link.symbols[r.symbol];
+    uint64_t target;
+    if (LinkIsGot(r.type)) {
+      target=s.got;
+      uint64_t value;
+      if (s.sym.section && (!LinkSymbolOffset(link,r.symbol,value) || value>=link.payload))
+        return NL_RELOCATION;
+    } else if (!s.sym.section) {
+      r.patch=r.type==LR_64?IET_IMM_I64:IET_REL_I32;
+      link.bindings[s.import].sites++;
+      continue;
+    } else if (!LinkSymbolOffset(link,r.symbol,target))
+      return NL_RELOCATION;
+    if (r.type==LR_64) {
+      if (r.addend<-int64_t(target) || r.addend>=int64_t(link.payload)-int64_t(target))
+        return NL_OVERFLOW;
+      r.value=target+uint64_t(r.addend);
+      r.patch=IET_ABS_ADDR;
+      link.absolute_count++;
+    } else {
+      const auto difference=int64_t(target)-int64_t(r.offset);
+      if (r.addend<int64_t(INT32_MIN)-difference ||
+          r.addend>int64_t(INT32_MAX)-difference)
+        return NL_OVERFLOW;
+      r.value=uint32_t(difference+r.addend);
+    }
+  }
+  for (size_t i=0;i<link.binding_count;i++)
+    if (link.bindings[i].kind>=LB_NATIVE && !link.bindings[i].sites)
+      return NL_BINDING;
+  return NL_OK;
+}
+
+static void LinkWrite(uint8_t *bytes,uint64_t value,size_t width)
+{
+  for (size_t i=0;i<width;i++) {
+    bytes[i]=value;
+    value>>=8;
+  }
+}
+
+static uint8_t *LinkPatch(uint8_t *p,uint8_t type,uint32_t value,const char *name=nullptr)
+{
+  *p++=type;
+  LinkWrite(p,value,4);
+  p+=4;
+  if (name)
+    while (*name)
+      *p++=*name++;
+  *p++=0;
+  return p;
+}
+
+static CNativeLinkError LinkImage(CNativeLink &link,uint8_t *&result,size_t &size)
+{
+  uint64_t patch=7;
+  for (size_t i=0;i<link.binding_count;i++) {
+    const auto &b=link.bindings[i];
+    if (b.kind==LB_EXPORT && !LinkAdd(patch,6+LinkLength(b.guest_name)))
+      return NL_OVERFLOW;
+    if (b.kind>=LB_NATIVE &&
+        !LinkAdd(patch,6*uint64_t(b.sites)+LinkLength(b.guest_name)))
+      return NL_OVERFLOW;
+  }
+  if (link.absolute_count && !LinkAdd(patch,6+4*uint64_t(link.absolute_count)))
+    return NL_OVERFLOW;
+  uint64_t patch_offset=BIN_HEADER_SIZE,file_size;
+  if (!LinkAdd(patch_offset,link.payload))
+    return NL_OVERFLOW;
+  file_size=patch_offset;
+  if (!LinkAdd(file_size,patch) || !LinkAlign(file_size,16))
+    return NL_OVERFLOW;
+  uint64_t allocation=file_size;
+  if (!LinkAdd(allocation,link.alignment-1) ||
+      !LinkAdd(allocation,sizeof(int64_t)) ||
+      !LinkAdd(allocation,(0-uint64_t(BIN_HEADER_SIZE))&(link.alignment-1)))
+    return NL_OVERFLOW;
+  auto *bytes=NativeLinkAlloc(file_size,link.heap);
+  if (!bytes)
+    return NL_MEMORY;
+  LinkWrite(bytes,0x1EEB,2);
+  for (auto n=link.alignment;n>1;n>>=1)
+    bytes[2]++;
+  LinkWrite(bytes+4,BIN_SIGNATURE_VAL,4);
+  LinkWrite(bytes+8,INVALID_PTR,8);
+  LinkWrite(bytes+16,patch_offset,8);
+  LinkWrite(bytes+24,file_size,8);
+  auto *body=bytes+BIN_HEADER_SIZE;
+  for (size_t i=1;i<link.header.shnum;i++) {
+    const auto &s=link.sections[i];
+    if ((s.sh.flags&LF_ALLOC) && s.sh.type==LS_PROGBITS)
+      LinkCopy(body+s.payload,link.bytes+s.sh.offset,s.sh.size);
+  }
+  for (size_t i=0;i<link.rel_count;i++) {
+    const auto &r=link.rels[i];
+    const auto &s=link.symbols[r.symbol];
+    LinkWrite(body+r.offset,r.value,r.width);
+    if (r.first_got && s.sym.section) {
+      uint64_t value=0;
+      LinkSymbolOffset(link,r.symbol,value);
+      LinkWrite(body+s.got,value,8);
+    }
+  }
+  auto *p=bytes+patch_offset;
+  for (size_t i=0;i<link.binding_count;i++) {
+    const auto &b=link.bindings[i];
+    if (b.kind==LB_EXPORT) {
+      uint64_t offset=0;
+      LinkSymbolOffset(link,b.symbol,offset);
+      p=LinkPatch(p,IET_REL32_EXPORT,offset,b.guest_name);
+    }
+  }
+  if (link.absolute_count) {
+    p=LinkPatch(p,IET_ABS_ADDR,link.absolute_count);
+    for (size_t i=0;i<link.rel_count;i++)
+      if (link.rels[i].patch==IET_ABS_ADDR) {
+        LinkWrite(p,link.rels[i].offset,4);
+        p+=4;
+      }
+    for (size_t i=0;i<link.rel_count;i++) {
+      const auto &r=link.rels[i];
+      const auto &s=link.symbols[r.symbol];
+      if (r.first_got && s.sym.section) {
+        LinkWrite(p,s.got,4);
+        p+=4;
+      }
+    }
+  }
+  for (size_t i=0;i<link.binding_count;i++) {
+    const auto &b=link.bindings[i];
+    if (b.kind<LB_NATIVE)
+      continue;
+    const char *name=b.guest_name;
+    for (size_t j=0;j<link.rel_count;j++) {
+      const auto &r=link.rels[j];
+      if (r.symbol==b.symbol && (r.patch==IET_IMM_I64 || r.patch==IET_REL_I32)) {
+        p=LinkPatch(p,r.patch,r.offset,name);
+        name=nullptr;
+      }
+    }
+    const auto got=link.symbols[b.symbol].got;
+    if (got!=LINK_NONE)
+      p=LinkPatch(p,IET_IMM_I64,got,name);
+  }
+  uint64_t entry=0;
+  LinkSymbolOffset(link,link.entry,entry);
+  p=LinkPatch(p,IET_MAIN,entry);
+  *p++=IET_END;
+  if (uint64_t(p-bytes)!=patch_offset+patch) {
+    NativeLinkFree(bytes);
+    return NL_RELOCATION;
+  }
+  result=bytes;
+  size=file_size;
+  return NL_OK;
+}
+
+extern "C" uint8_t *NativeLinkCpp(const uint8_t *object,size_t object_size,
+                                 const char *bindings,size_t bindings_size,
+                                 size_t *size,int64_t *error,void *heap)
+{
+  CNativeLink link;
+  link.bytes=object;
+  link.size=object_size;
+  link.heap=heap;
+  uint8_t *result=nullptr;
+  size_t length=0;
+  auto status=LinkReadSections(link);
+  if (status==NL_OK) status=LinkReadSymbols(link);
+  if (status==NL_OK) status=LinkReadBindings(link,bindings,bindings_size);
+  if (status==NL_OK) status=LinkReadRelocations(link);
+  if (status==NL_OK) status=LinkLayout(link);
+  if (status==NL_OK) status=LinkImage(link,result,length);
+  if (size) *size=length;
+  if (error) *error=status;
+  return result;
+}

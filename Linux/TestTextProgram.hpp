@@ -35,6 +35,72 @@ static int TestTextProgram(int argc,char **argv,bool reference,const CTextProbe 
   return TestTextProgram(argc,argv,reference,{&probe,1});
 }
 
+static int TestNativeLink(int argc,char **argv)
+{
+  constexpr CTextProbe probe{"native-link","/NativeLinkProbe.HC","","Native link ",
+      "DONE","Native link FF DONE\n",{},true};
+  char path[]="/tmp/unholyos-native-link-XXXXXX";
+  if (argc==4 && !mkdtemp(path))
+    return 1;
+  const fs::path dir=argc==5?fs::absolute(argv[4]):fs::path(path);
+  const auto first=dir/"first",second=dir/"second";
+  const auto image=dir/"NativeBuild.ISO.C";
+  try {
+    fs::create_directories(first);
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkProbe.HC","NativeLinkProbe.HC");
+    {
+      CMonitor vm(argv[2],argv[3],first,"pc","512",false,{},false,true);
+      vm.Connect();
+      const auto boot=vm.Boot(first/"serial.log");
+      auto test=OriginalKernelTerminal(vm,first,boot,false);
+      test.WaitDesktop("T:/Home>");
+      vm.ResetDeadline(180s);
+      test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+      test.cmd(R"(ExeFile2("::/NativeLinkProbe.HC");)");
+      test.wait_text("Native link FF DONE");
+      test.cmd(R"("Native DVD %d DONE\n",NativeLinkBuildDVD;)");
+      test.wait_text("Native DVD 1 DONE");
+      test.cmd(R"("NATIVEISO %X %X %X\n",native_dvd,&native_dvd_size,native_compiler;)");
+      const auto dvd=test.addresses("NATIVEISO ",{1,8,1});
+      test.cmd(R"("NATIVEMOD %X %X %X\n",&native_compiler_size,native_linker,&native_linker_size;)");
+      const auto mods=test.addresses("NATIVEMOD ",{8,1,8});
+      const auto dvd_size=ReadPhysical<1>(vm,dvd[1])[0];
+      const auto compiler_size=ReadPhysical<1>(vm,mods[0])[0];
+      const auto linker_size=ReadPhysical<1>(vm,mods[2])[0];
+      Check(test.in_memory(dvd[0],dvd_size) && test.in_memory(dvd[2],compiler_size) &&
+            test.in_memory(mods[1],linker_size),"Invalid native build capture extent");
+      vm.Command(R"({"execute":"stop"})");
+      CaptureGuestFile(vm,image,dvd[0],dvd_size);
+      const auto compiler=CaptureGuestFile(vm,dir/"Compiler.BIN",dvd[2],compiler_size);
+      const auto linker=CaptureGuestFile(vm,dir/"NativeLink.BIN",mods[1],linker_size);
+      const auto disc=FileRead(image);
+      constexpr size_t redsea=88*512,dvd_block=2048;
+      Check(disc.size()>redsea+512 && disc.size()%dvd_block==0 &&
+            HasBytes(disc,16*dvd_block+1,"CD001") && disc[redsea+3]==0x88,
+            "Invalid guest-built native DVD");
+      const auto root=ReadLE(disc,redsea+24,8);
+      VerifyOriginalProjectFile(disc,root,"Compiler","Compiler.BIN",compiler);
+      VerifyOriginalProjectFile(disc,root,"Compiler","NativeLink.BIN",linker);
+      vm.Quit();
+    }
+    fs::create_directories(second);
+    CMonitor vm(argv[2],image,second,"pc","512",false,{},false,true);
+    vm.Connect();
+    const auto boot=vm.Boot(second/"serial.log");
+    DriveCharacterGraphics(vm,second,boot,false,false,false,false,false,
+                           false,false,false,false,{&probe,1});
+    vm.Quit();
+    std::cout<<"Guest-linked compiler and linker installed on a guest-built DVD; "
+                "cold boot and second-generation conversion passed\n";
+    if (argc==4)
+      fs::remove_all(dir);
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
+    return 1;
+  }
+}
+
 static int TestClassReturns(int argc,char **argv,bool reference)
 {
   const CModuleFile sources[]{
