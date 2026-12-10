@@ -158,29 +158,43 @@ extern "C" void KbdTypeMaticCpp(uint8_t delay)
   SetRFlags(flags);
 }
 
+struct CKeyboardEncode
+{
+  uint8_t code[3][128];
+};
+
+static constexpr auto keyboard_encode=[]() consteval {
+  constexpr const uint8_t *decode[]{
+    NORMAL_KEY_SCAN_DECODE_TABLE, SHIFT_KEY_SCAN_DECODE_TABLE, CTRL_KEY_SCAN_DECODE_TABLE
+  };
+  CKeyboardEncode encode{};
+  // The reference takes the first scan code when a decode table has duplicates.
+  for (unsigned table=0;table<3;table++)
+    for (int sc=0x4F;sc>=0;sc--)
+      encode.code[table][decode[table][sc]]=sc;
+  return encode;
+}();
+
 extern "C" int64_t Char2ScanCodeCpp(int64_t ch, int64_t sc_flags)
 {
-  if (sc_flags) {
-    const auto *table = NORMAL_KEY_SCAN_DECODE_TABLE;
-    if ((sc_flags & SCF_CTRL) || ch < 26)
-      table = CTRL_KEY_SCAN_DECODE_TABLE;
-    else if (bool(sc_flags & SCF_CAPS) !=
-             (bool(sc_flags & SCF_SHIFT) || ('A' <= ch && ch <= 'Z')))
-      table = SHIFT_KEY_SCAN_DECODE_TABLE;
-    for (int64_t i = 0; i < 0x50; ++i)
-      if (table[i] == ch)
-        return i | sc_flags;
+  if (uint64_t(ch)>=sizeof(keyboard_encode.code[0]))
     return sc_flags;
+  if (!sc_flags) {
+    if (auto sc=keyboard_encode.code[0][ch])
+      return sc;
+    if (auto sc=keyboard_encode.code[1][ch])
+      return sc|SCF_SHIFT;
+    if (auto sc=keyboard_encode.code[2][ch])
+      return sc|SCF_CTRL;
+    return 0;
   }
-  const uint8_t *tables[]{NORMAL_KEY_SCAN_DECODE_TABLE,
-                          SHIFT_KEY_SCAN_DECODE_TABLE,
-                          CTRL_KEY_SCAN_DECODE_TABLE};
-  constexpr uint32_t flags[]{0, SCF_SHIFT, SCF_CTRL};
-  for (unsigned t = 0; t < 3; ++t)
-    for (int64_t i = 0; i < 0x50; ++i)
-      if (tables[t][i] == ch)
-        return i | flags[t];
-  return 0;
+  unsigned table=0;
+  if ((sc_flags&SCF_CTRL) || ch<26)
+    table=2;
+  else if (bool(sc_flags&SCF_CAPS) !=
+           (bool(sc_flags&SCF_SHIFT) || ('A'<=ch && ch<='Z')))
+    table=1;
+  return keyboard_encode.code[table][ch]|sc_flags;
 }
 
 extern "C" uint8_t ScanCode2CharCpp(int64_t sc)

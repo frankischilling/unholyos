@@ -435,6 +435,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--doldoc-demos" || mode == "--doldoc-demos-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
       mode == "--core-language-demos" || mode == "--core-language-demos-reference" ||
+      mode == "--keyboard-lookup" || mode == "--keyboard-lookup-reference" ||
       mode == "--global-initializers" || mode == "--global-initializers-reference" ||
       mode == "--static-initializers" || mode == "--static-initializers-reference" ||
       mode == "--aot-module-order" || mode == "--aot-module-order-reference" ||
@@ -800,6 +801,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--doldoc-demos")) {
       VerifyDolDocDemos(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--keyboard-lookup")) {
+      VerifyKeyboardLookup(test);
       vm.Quit();
       return 0;
     }

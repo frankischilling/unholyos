@@ -1,5 +1,47 @@
 #pragma once
 
+static void VerifyKeyboardLookup(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(150s);
+  test.enter_setup("WinMax;AutoComplete(0);");
+  test.cmd("U64 kh=14695981039346656037;I64 kc,kf;");
+  test.cmd("for(kf=0;kf<16;kf++)for(kc=-1;kc<=256;kc++)kh="
+           "(kh^Char2ScanCode(kc,kf<<9))*1099511628211;");
+  test.cmd(R"("KMAP %016X\n",kh;)");
+  test.wait_text_at_column("KMAP 68BEFF70893F586B",1);
+
+  test.cmd("F64 kt;I64 ksum=0;");
+  test.cmd(R"(kt=tS;for(kc=0;kc<400000;kc++)ksum+=Char2ScanCode(kc&255,(kc&15)<<9);kt=tS-kt;)");
+  test.cmd(R"("KMAPTIME %d %d\n",ToI64(kt*1000000),ksum;)");
+  const auto output=test.visible(test.wait_text_at_column("KMAPTIME ",1));
+  const auto result=output.find("\n KMAPTIME ");
+  Check(result!=std::string::npos,"Missing keyboard lookup timing");
+  Check(output.find("1542006609",result)!=std::string::npos,"Keyboard lookup benchmark sum differs");
+  std::cout<<output.substr(result+2,output.find('\n',result+1)-result-2)<<'\n';
+
+  test.cmd(R"("KBITS %X %X %X\n",&Fs->draw_it,kbd.down_bitmap,kbd.down_bitmap2;)");
+  const auto [draw,merged,distinct]=test.addresses("KBITS ",{8,32,32});
+  const auto old_draw=ReadPhysical<1>(test.vm,draw)[0];
+  const auto pressed=[&](uint64_t bitmap) {
+    return (ReadPhysical<1>(test.vm,bitmap)[0]>>0x17)&1;
+  };
+  test.cmd(test.reference ?
+      R"(ExeFile("T:/Demo/KeyBitMap.HC.Z");"Bitmap done %d\n",6*7;)" :
+      R"(ExeFile("T:/Demo/KeyBitMap.HC");"Bitmap done %d\n",6*7;)");
+  test.wait_text("Press and hold");
+  KeyboardKey(test.vm,"i",true);
+  test.wait([&](const auto &) {
+    return pressed(merged) && pressed(distinct) &&
+           ReadPhysical<1>(test.vm,draw)[0]!=old_draw;
+  },"KeyBitMap did not see the held key and start drawing");
+  test.snapshot("key-bitmap-held");
+  KeyboardKey(test.vm,"i",false);
+  test.wait_text_at_column("Bitmap done 42",1);
+  Check(!pressed(merged) && !pressed(distinct) &&
+        ReadPhysical<1>(test.vm,draw)[0]==old_draw,
+        "KeyBitMap did not clear both key bits and restore the draw callback");
+}
+
 static void VerifyCoreLanguageDemos(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);

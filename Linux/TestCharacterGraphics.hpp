@@ -339,6 +339,7 @@ static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
       case '\\': tap("backslash"); break;
       case '|': tap("shift-backslash"); break;
       case '%': tap("shift-5"); break;
+      case '^': tap("shift-6"); break;
       case '!': tap("shift-1"); break;
       case '<': tap("shift-comma"); break;
       case '>': tap("shift-dot"); break;

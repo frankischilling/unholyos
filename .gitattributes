@@ -455,5 +455,6 @@ Demo/Graphics/Balloon.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/Elephant.HC binary
 Demo/Snd/ASCIIOrgan.HC binary
 Demo/Snd/WaterFowl.HC binary
+Demo/KeyBitMap.HC binary
 Demo/Snd/MorseCode.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/MultiCore/MPPrint.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
