@@ -57,22 +57,46 @@ extern "C" int64_t GrHLineFlatCpp(CDC *dc,int64_t x1,int64_t x2,int64_t y,int64_
   constexpr uint64_t sign=0x8000000080000000;
   const uint64_t depth_pair=uint64_t(value)*0x100000001;
   const uint16_t ink=uint16_t(color.c0.color)*0x101;
+  const uint64_t ink_word=uint64_t(ink)*0x0001000100010001;
   int64_t result=0;
-  for (;count>=2;count-=2,pixels+=2,depth+=2) {
+  // Each pair has independent signed depth lanes. Group eight pixels when
+  // every lane passes or fails; mixed groups retain the individual stores.
+  auto pass_pair=[&](const int32_t *p) {
     uint64_t old;
-    __builtin_memcpy(&old,depth,sizeof(old));
-    // The set sign bits keep each subtraction inside its own 32-bit lane.
-    const auto pass=((old|sign)-depth_pair)&~old&sign;
+    __builtin_memcpy(&old,p,sizeof(old));
+    return ((old|sign)-depth_pair)&~old&sign;
+  };
+  auto plot_pair=[&](uint64_t pass,int32_t *p,uint8_t *dst) {
     if (pass==sign) {
-      __builtin_memcpy(depth,&depth_pair,sizeof(depth_pair));
-      __builtin_memcpy(pixels,&ink,sizeof(ink));
+      __builtin_memcpy(p,&depth_pair,sizeof(depth_pair));
+      __builtin_memcpy(dst,&ink,sizeof(ink));
       result+=2;
     } else if (pass) {
       const auto i=pass>>63;
-      depth[i]=value;
-      pixels[i]=color.c0.color;
+      p[i]=value;
+      dst[i]=color.c0.color;
       result++;
     }
+  };
+  for (;count>=8;count-=8,pixels+=8,depth+=8) {
+    const auto a=pass_pair(depth),b=pass_pair(depth+2),
+               c=pass_pair(depth+4),d=pass_pair(depth+6);
+    if ((a&b&c&d)==sign) {
+      __builtin_memcpy(depth,&depth_pair,sizeof(depth_pair));
+      __builtin_memcpy(depth+2,&depth_pair,sizeof(depth_pair));
+      __builtin_memcpy(depth+4,&depth_pair,sizeof(depth_pair));
+      __builtin_memcpy(depth+6,&depth_pair,sizeof(depth_pair));
+      __builtin_memcpy(pixels,&ink_word,sizeof(ink_word));
+      result+=8;
+    } else if (a|b|c|d) {
+      plot_pair(a,depth,pixels);
+      plot_pair(b,depth+2,pixels+2);
+      plot_pair(c,depth+4,pixels+4);
+      plot_pair(d,depth+6,pixels+6);
+    }
+  }
+  for (;count>=2;count-=2,pixels+=2,depth+=2) {
+    plot_pair(pass_pair(depth),depth,pixels);
   }
   if (count && value<=*depth) {
     *depth=value;
