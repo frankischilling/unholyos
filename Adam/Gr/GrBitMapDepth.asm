@@ -3,9 +3,7 @@
 GLOBAL GrHLineGuestHC,GrVLineGuestHC
 EXTERN GrHLineGuestCpp,GrVLineGuestCpp,gr_hline_source,gr_vline_source
 
-%define CDC_FLAGS       28
 %define CDC_DEPTH_BUF   392
-%define DCF_SCRN_BITMAP 0x4000
 
 SECTION .text
 BITS 64
@@ -15,8 +13,6 @@ BITS 64
 	MOV	RAX,[RSP+8]
 	TEST	RAX,RAX
 	JZ	.source
-	TEST	DWORD [RAX+CDC_FLAGS],DCF_SCRN_BITMAP
-	JNZ	.source
 	CMP	QWORD [RAX+CDC_DEPTH_BUF],0
 	JE	.source
 	HC_FRAME_ENTER

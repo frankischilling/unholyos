@@ -206,6 +206,8 @@ import native _Z11MapFileLoadPKcP10CHashTable __unholyos_sysv.MapFileLoad
 import native _Z9PathDriveRK5CTaskc __unholyos_sysv.PathDrive
 import native PutKeyCpp __unholyos_sysv.PutKeyCpp
 import native RandU32Cpp __unholyos_sysv.RandU32Cpp
+import native GrHLineCpp __unholyos_sysv.GrHLineCpp
+import native GrVLineCpp __unholyos_sysv.GrVLineCpp
 import native SilentCpp __unholyos_sysv.SilentCpp
 import native TaskValidateCpp __unholyos_sysv.TaskValidateCpp
 import native TaskWaitCpp __unholyos_sysv.TaskWaitCpp

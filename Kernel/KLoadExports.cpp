@@ -1827,6 +1827,8 @@ static const CKernelExport native_exports[] asm("kernel_native_exports") {
       {"PathDrive", reinterpret_cast<uintptr_t>(PathDrive)},
       {"PutKeyCpp", reinterpret_cast<uintptr_t>(PutKeyCpp)},
       {"RandU32Cpp", reinterpret_cast<uintptr_t>(RandU32Cpp)},
+      {"GrHLineCpp", reinterpret_cast<uintptr_t>(GrHLineCpp)},
+      {"GrVLineCpp", reinterpret_cast<uintptr_t>(GrVLineCpp)},
       {"SilentCpp", reinterpret_cast<uintptr_t>(SilentCpp)},
       {"TaskValidateCpp", reinterpret_cast<uintptr_t>(TaskValidateCpp)},
       {"TaskWaitCpp", reinterpret_cast<uintptr_t>(TaskWaitCpp)},

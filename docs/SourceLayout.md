@@ -1542,8 +1542,14 @@ groups, and uses the paired or individual stores for mixed groups and
 tails. Equal depths count as hits; negative depths are rejected. The
 HolyC fixture checks every eight-pixel acceptance mask, including ties,
 negative depths, unaligned endpoints, and untouched row padding.
-Windowed, dithered, and multicore draws use
-the loaded HolyC entry from `GrBitMap.HC`. `GrFillTri0` in
+Ordinary windowed and probability-dithered copy or mono spans also use
+the existing native rasterizer through explicit kernel imports, with
+the same depth, character-cell coverage, and random-sample order.
+Unusual window geometry, aliased buffers, extent and collision modes,
+and multicore draws retain the loaded HolyC entry from `GrBitMap.HC`.
+The window dither probe checks reversed, clipped horizontal and vertical
+spans, rejected depth samples, padding and the final random seed.
+`GrFillTri0` in
 `GrPrimatives.cpp` preserves the scan direction and inclusive edges
 from `GrPrimatives.HC`, including the shared row in opposing sweeps.
 `GrFillPoly3` and `GrRect3` in `GrComposites.cpp` follow the triangle

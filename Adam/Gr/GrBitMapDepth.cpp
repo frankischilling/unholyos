@@ -179,9 +179,42 @@ static int64_t GrDepthSpanCpp(CDC *dc,int64_t first,int64_t last,
   return result;
 }
 
+// Window meshes use probability dithering, so the solid offscreen paths
+// cannot serve them. Use the general native span for ordinary geometry,
+// retaining the original HolyC path for unusual contexts or modes.
+static bool GrDepthMeshSpan(CDC *dc,int64_t a,int64_t b,int64_t across)
+{
+  if (!dc || !dc->body || !dc->depth_buf ||
+      (dc->flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW)) ||
+      __atomic_load_n(&mp_cnt,__ATOMIC_RELAXED)!=1 ||
+      dc->width<=0 || dc->height<=0 || dc->width_internal<dc->width ||
+      dc->width_internal>32767 || dc->height>32767 ||
+      (dc->color.c0.rop!=ROPB_EQU && dc->color.c0.rop!=ROPB_MONO))
+    return false;
+  const auto extent=uint64_t(dc->width_internal)*dc->height;
+  const auto p=reinterpret_cast<uintptr_t>(dc->body);
+  const auto d=reinterpret_cast<uintptr_t>(dc->depth_buf);
+  if (p<d ? d-p<extent : (p-d)/sizeof(int32_t)<extent)
+    return false;
+  if (dc->flags&DCF_SCRN_BITMAP) {
+    const auto *t=dc->win_task;
+    auto bounded=[](int64_t n) { return n>=INT32_MIN && n<=INT32_MAX; };
+    return t && t->pix_left>=0 && t->pix_top>=0 &&
+           t->pix_right>=t->pix_left && t->pix_right<dc->width &&
+           t->pix_bottom>=t->pix_top && t->pix_bottom<dc->height &&
+           bounded(t->scroll_x) && bounded(t->scroll_y) &&
+           bounded(a) && bounded(b) && bounded(across);
+  }
+  return (dc->color.c1.rop&ROPBF_PROBABILITY_DITHER) &&
+         a>=INT32_MIN && a<=INT32_MAX && b>=INT32_MIN && b<=INT32_MAX;
+}
+
 extern "C" int64_t GrHLineGuestCpp(CDC *dc,int64_t x1,int64_t x2,int64_t y,
                                     int64_t z1,int64_t z2)
 {
+  if (dc && (dc->flags&DCF_SCRN_BITMAP || dc->color.c1.rop&ROPBF_PROBABILITY_DITHER) &&
+      GrDepthMeshSpan(dc,x1,x2,y))
+    return GrHLineCpp(dc,x1,x2,y,z1,z2);
   if (z1==z2)
     return GrHLineFlatCpp(dc,x1,x2,y,z1);
   return GrDepthSpanCpp(dc,x1,x2,y,z1,z2,false);
@@ -190,5 +223,8 @@ extern "C" int64_t GrHLineGuestCpp(CDC *dc,int64_t x1,int64_t x2,int64_t y,
 extern "C" int64_t GrVLineGuestCpp(CDC *dc,int64_t x,int64_t y1,int64_t y2,
                                     int64_t z1,int64_t z2)
 {
+  if (dc && (dc->flags&DCF_SCRN_BITMAP || dc->color.c1.rop&ROPBF_PROBABILITY_DITHER) &&
+      GrDepthMeshSpan(dc,y1,y2,x))
+    return GrVLineCpp(dc,x,y1,y2,z1,z2);
   return GrDepthSpanCpp(dc,y1,y2,x,z1,z2,true);
 }

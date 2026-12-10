@@ -1578,7 +1578,11 @@ Its SHA-256 is
 opens the demo from the DVD, samples changes to its VGA mesh, and
 checks that Escape returns to the HolyC terminal. The driver separately
 draws the embedded mesh at two fixed poses and captures all color and
-depth pixels. It also times 256 depth resets of a 637-by-480 bitmap with
+depth pixels. A task-local forwarding wrapper counts each completed
+demo frame after its original `Refresh` returns, independently of the
+window-manager update counter. The demo file remains unchanged. The
+driver also times 64 repeated seeded draws at the second pose and
+verifies the resulting color and depth buffers. It times 256 depth resets of a 637-by-480 bitmap with
 a physical stride of 640 pixels and checks every depth word.
 
 Under QEMU 8.2.2 with a PC machine, one `qemu64` vCPU, and 512 MiB,
