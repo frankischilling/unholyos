@@ -16,15 +16,15 @@ build and runtime evidence.
 | `Compiler` | 37 | 34 | 3 |
 | `Adam` outside DolDoc | 108 | 101 | 7 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
-| `Apps` | 73 | 36 | 37 |
-| `Demo` | 224 | 193 | 31 |
+| `Apps` | 73 | 39 | 34 |
+| `Demo` | 224 | 194 | 30 |
 | `Doc` | 97 | 97 | 0 |
 | `Misc` | 18 | 17 | 1 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **589** | **97** |
+| **Total** | **686** | **593** | **93** |
 
-The missing paths include 76 HolyC source or declaration files and 21 other files. Each is listed below.
+The missing paths include 72 HolyC source or declaration files and 21 other files. Each is listed below.
 
 ## DolDoc
 
@@ -263,7 +263,7 @@ Adam/Gr/GrMV.HC
 </details>
 
 <details>
-<summary>Apps (37)</summary>
+<summary>Apps (34)</summary>
 
 ```text
 Apps/KeepAway/KeepAway.HC
@@ -296,9 +296,6 @@ Apps/ToTheFront/TTFLib.HC
 Apps/ToTheFront/TTFMove.HC
 Apps/ToTheFront/TTFVis.HC
 Apps/ToTheFront/ToTheFront.HC
-Apps/Vocabulary/Load.HC
-Apps/Vocabulary/Run.HC
-Apps/Vocabulary/VocabQuiz.HC
 Apps/X-Caliber/Load.HC
 Apps/X-Caliber/Run.HC
 Apps/X-Caliber/X-Caliber.HC
@@ -308,7 +305,7 @@ Apps/X-Caliber/XCCtrls.HC
 </details>
 
 <details>
-<summary>Demo (31)</summary>
+<summary>Demo (30)</summary>
 
 ```text
 Demo/Games/BattleLines.HC
@@ -341,7 +338,6 @@ Demo/Games/ZoneOut.HC
 Demo/MultiCore/LoadTest.HC
 Demo/Templates/Game1.HC
 Demo/Templates/InEdUtil.IN
-Demo/WordSearch.HC
 ```
 
 </details>

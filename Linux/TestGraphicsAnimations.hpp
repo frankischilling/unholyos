@@ -277,6 +277,36 @@ static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
   test.cmd("DCDel(ob_src);DCDel(ob_dst);");
 }
 
+static void MeasureScreenCompose(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/ScreenComposeBench.HC"),true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("T:/Linux/Fixtures/ScreenComposeBench.HC");)");
+  const auto terminal=test.visible(test.wait([](const auto &cells) {
+    return CCharacterGraphicsTest::visible(cells).find("Compose done")!=std::string::npos;
+  },"Missing screen composition results",2000));
+  const std::regex checks(R"(Screen compose F 738E218562952285)");
+  std::smatch result;
+  Check(std::regex_search(terminal,result,checks),"Screen conversion differs from scalar pixels");
+  std::cout<<result.str()<<'\n';
+  const std::regex sample(R"(Compose time ([0-5]) ([0-9]+) us)");
+  std::sregex_iterator next(terminal.begin(),terminal.end(),sample),end;
+  constexpr const char *names[]{"Background","Foreground","Clean pack","Sparse pack",
+                                "Dense pack","Composition"};
+  for (unsigned mode=0;mode<6;mode++) {
+    std::array<int64_t,5> times{};
+    for (auto &time:times) {
+      Check(next!=end && std::stoul((*next)[1])==mode,"Missing screen timing sample");
+      time=std::stoll((*next)[2]);
+      ++next;
+    }
+    std::ranges::sort(times);
+    std::cout<<names[mode]<<": "<<times[2]<<" us for 200 calls (median of 5)\n";
+  }
+}
+
 static void VerifyBounce(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;

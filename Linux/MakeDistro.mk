@@ -20,9 +20,22 @@ GRAPHICS_DEMOS += Demo/Graphics/Hanoi.HC Demo/Graphics/MouseDemo.HC
 GRAPHICS_DEMOS += Demo/Graphics/MathAudioDemo.HC
 GRAPHICS_DEMOS += Demo/Graphics/SunMoon.HC
 
+DISTRO_AC_WORDS := Adam/AutoComplete/ACWords.DATA.Z
+DISTRO_AC_DEFS := $(BUILD)/Adam/AutoComplete/ACDefs.DATA
+EXPAND_ARCHIVE := $(BUILD)/Linux/ExpandArchive
+
+$(EXPAND_ARCHIVE): Linux/ExpandArchive.cpp Linux/BootMedia.hpp Kernel/Compress.cpp Kernel/Compress.hpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ Linux/ExpandArchive.cpp Kernel/Compress.cpp
+
+$(DISTRO_AC_DEFS): Adam/AutoComplete/ACDefs.DATA.Z $(EXPAND_ARCHIVE)
+	mkdir -p $(@D)
+	$(EXPAND_ARCHIVE) $< $@.tmp
+	mv $@.tmp $@
+
 DISTRO_MEDIA := $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) $(SPRITE_ED_HELP) $(PERSONAL_DOCS) \
-	$(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(AC_WORDS) $(AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE) $(MULTIPROC_DEMO) $(ODE_TEMPLATE) $(DISK_DEMOS) Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/DemoPoemBwd.DD
-DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) $(DISTRO_STANDBY_ARGS) $(AC_DICT_ARGS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) $(SPRITE_ED_HELP_ARGS) $(PERSONAL_DOC_ARGS) --dir Home \
+	$(STARTUP_DOC) $(STARTUP_TIPS) $(HELP_DOCS) $(DISTRO_AC_WORDS) $(DISTRO_AC_DEFS) $(PCI_DEV_FILE) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(BIBLE) $(MULTIPROC_DEMO) $(ODE_TEMPLATE) $(DISK_DEMOS) Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/DemoPoemBwd.DD
+DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) $(DISTRO_STANDBY_ARGS) --file-at Adam/AutoComplete/ACWords.DATA.Z $(DISTRO_AC_WORDS) --file-at Adam/AutoComplete/ACDefs.DATA $(DISTRO_AC_DEFS) --compress-at $(PCI_DEV_FILE).Z $(PCI_DEV_FILE) --compress-at $(BIBLE).Z $(BIBLE) $(SPRITE_ED_HELP_ARGS) $(PERSONAL_DOC_ARGS) --dir Home \
 		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) $(REGISTRY_DEMO) $(GOD_HELP) $(MULTIPROC_DEMO) $(ODE_TEMPLATE) $(DISK_DEMOS),--file-at $(asset) $(asset)) \
 		--file-at Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/Rev.HC \
 		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD
@@ -86,6 +99,7 @@ DEBUGGER_DEMOS := Demo/DbgDemo.HC Demo/Spy.HC
 DISTRO_MEDIA += $(DEBUGGER_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(DEBUGGER_DEMOS),--file-at $(asset) $(asset))
 SEARCH_DEMOS := Demo/PhoneNumWords.HC Demo/DolDoc/UnusedDefine.HC Linux/Fixtures/SearchDemosProbe.HC
+SEARCH_DEMOS += Demo/WordSearch.HC $(addprefix Apps/Vocabulary/,Load.HC Run.HC VocabQuiz.HC)
 DISTRO_MEDIA += $(SEARCH_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(SEARCH_DEMOS),--file-at $(asset) $(asset))
 WEB_LOG_DEMOS := $(addprefix Demo/WebLogDemo/,WebLogRep.HC WebLogScramble.HC \
@@ -100,6 +114,9 @@ DISTRO_ARGS += --file-at $(HORIZONTAL_LINES_PROBE) $(HORIZONTAL_LINES_PROBE)
 BITMAP_TRANSFORM_PROBE := Linux/Fixtures/BitmapTransformProbe.HC
 DISTRO_MEDIA += $(BITMAP_TRANSFORM_PROBE)
 DISTRO_ARGS += --file-at $(BITMAP_TRANSFORM_PROBE) $(BITMAP_TRANSFORM_PROBE)
+SCREEN_COMPOSE_PROBE := Linux/Fixtures/ScreenComposeBench.HC
+DISTRO_MEDIA += $(SCREEN_COMPOSE_PROBE)
+DISTRO_ARGS += --file-at $(SCREEN_COMPOSE_PROBE) $(SCREEN_COMPOSE_PROBE)
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
 	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \

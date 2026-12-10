@@ -255,6 +255,22 @@ GrUpdateTextBGRow:
 	JMP	.advance
 
 ; Draw a TextBase row, carrying the pan into the signed glyph offsets.
+%macro GR_TEXT_FG_SCANLINE 0
+	MOVZX	EAX,R10B
+	MOV	RAX,[R13+RAX*8]
+	TEST	RAX,RAX
+	JZ	%%next
+	MOV	R9,[R11]
+	MOV	RBX,R9
+	XOR	RBX,R15
+	AND	RBX,RAX
+	XOR	R9,RBX
+	MOV	[R11],R9
+%%next:
+	SHR	R10,8
+	LEA	R11,[R11+RCX]
+%endmacro
+
 GrUpdateTextFGRow:
 	PUSH	RBX
 	PUSH	RBP
@@ -321,28 +337,20 @@ GrUpdateTextFGRow:
 	MOVZX	EBX,AH
 	AND	EBX,15
 	MOV	R15,[R14+RBX*8]
-	MOV	EBP,8
 	CMP	QWORD [R13],0
-	JNE	.scanline
-	BSR	RBP,R10
-	SHR	EBP,3
-	INC	EBP
+	JNE	.all
+	; A zero mask for a blank scanline permits stopping as the glyph
+	; shifts to zero. No separate bit scan or scanline counter is needed.
 .scanline:
-	MOVZX	EAX,R10B
-	MOV	RAX,[R13+RAX*8]
-	TEST	RAX,RAX
-	JZ	.next
-	MOV	R9,[R11]
-	MOV	RBX,R9
-	XOR	RBX,R15
-	AND	RBX,RAX
-	XOR	R9,RBX
-	MOV	[R11],R9
-.next:
-	SHR	R10,8
-	ADD	R11,RCX
-	DEC	EBP
+	GR_TEXT_FG_SCANLINE
 	JNZ	.scanline
+	JMP	.advance
+.all:
+	MOV	EBP,8
+.all_scanlines:
+	GR_TEXT_FG_SCANLINE
+	DEC	EBP
+	JNZ	.all_scanlines
 .advance:
 	ADD	RDI,8
 	DEC	RDX
