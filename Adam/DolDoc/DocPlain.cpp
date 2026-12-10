@@ -455,8 +455,8 @@ static bool ParseCommand(CDollarCmd &cmd, CDocEntry &entry, CHeapCtrl *heap)
   }
   if (type == DOCT_ERROR)
     return false;
-  entry.base.type = type | DefaultTypeFlags(type);
-  entry.base.de_flags = DefaultFlags(type);
+  entry.base.type = type | doldoc.dft_type_flags[type];
+  entry.base.de_flags = doldoc.dft_de_flags[type];
   entry.raw_type = type == DOCT_CHECK_BOX ? 4 : 10;
   entry.len = 64;
   while (cmd.Peek() == '+' || cmd.Peek() == '-') {
@@ -650,7 +650,7 @@ void Doc2PlainText(CDocOut &out, const CDoc &doc, const CDocEntryBase &base)
     out.Put(commands[type]);
   }
   uint64_t flags = base.de_flags & ~DOCG_TRANSIENT;
-  uint64_t defaults = DefaultFlags(type);
+  uint64_t defaults = doldoc.dft_de_flags[type];
   uint64_t changed = flags ^ defaults;
   for (unsigned i = 0; i < sizeof(flag_names) / sizeof(*flag_names); i++) {
     uint64_t bit = 1ull << i;
@@ -659,7 +659,7 @@ void Doc2PlainText(CDocOut &out, const CDoc &doc, const CDocEntryBase &base)
       out.Put(flag_names[i]);
     }
   }
-  uint32_t shifted = (base.type ^ DefaultTypeFlags(type)) & DOCG_BL_IV_UL;
+  uint32_t shifted = (base.type ^ doldoc.dft_type_flags[type]) & DOCG_BL_IV_UL;
   for (unsigned i = 28; i < 32; i++) {
     if (shifted & (1u << i)) {
       out.Put(base.type & (1u << i) ? '+' : '-');

@@ -1,6 +1,6 @@
 U0 DocFormCursorProbe()
 {
-  I64 i,checks=0;
+  I64 i,checks=0,old_form;
   CDoc *doc=DocNew;
   CDocEntry node[6],*head=doc;
   MemSet(node,0,sizeof(node));
@@ -67,6 +67,13 @@ U0 DocFormCursorProbe()
   if (doc->cur_entry==node+5 && !doc->cur_col)
     checks|=128;
   node[5].type=DOCT_INDENT;
+  old_form=doldoc.type_flags_form[0];
+  doldoc.type_flags_form[0]=old_form|1<<DOCT_CURSOR;
+  doc->cur_entry=node;
+  DocFormFwd(doc);
+  if (doc->cur_entry==node+1 && doc->cur_col==11)
+    checks|=1024;
+  doldoc.type_flags_form[0]=old_form;
   doc->flags&=~DOCF_FORM;
   doc->cur_entry=node;
   DocFormBwd(doc);

@@ -65,6 +65,11 @@ static_assert(sizeof(CDolDocGlbls)==588 &&
               offsetof(CDolDocGlbls,type_flags_chk_dup)==376 &&
               offsetof(CDolDocGlbls,dft_type_flags)==416);
 extern "C" CDolDocGlbls doldoc;
+inline bool DocDataEntry(const CDocEntryBase &entry)
+{
+  const auto type=entry.Type();
+  return type<DOCT_TYPES_NUM && ((doldoc.type_flags_data[0]>>type)&1);
+}
 bool DocInit();
 void DocInitDefaults();
 bool DolDocHelpInit();
@@ -94,6 +99,7 @@ void DocRst(CDoc &doc, bool is_old);
 void DocFlagsToggle(CDoc &doc, uint64_t tog_flags);
 extern "C" void DocDelCpp(CDoc *doc);
 extern "C" size_t DocSizeCpp(CDoc *doc);
+extern "C" size_t DocEntrySizeCpp(CDoc *doc, CDocEntryBase *entry);
 extern "C" CDoc *DocReadCpp(const char *name, int64_t flags);
 CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
               CTask *task = nullptr);

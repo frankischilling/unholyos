@@ -1097,6 +1097,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"DocDblBufSwap", Bool, FF_RET1, {{"task", TaskPtr, true}}},
       {"DocDel", U0, FF_RET1, {{"doc", DocPtr}}},
       {"DocSize", I64, FF_RET1, {{"doc", DocPtr}}},
+      {"DocEntrySize", I64, FF_RET1, {{"doc", DocPtr}, {"doc_e", DocEntryPtr}}},
       {"DocPutLine", DocEntryPtr, FF_RET1,
        {{"doc", DocPtr, true}, {"doc_e", DocEntryPtr}}},
       {"DocDm", U0, FF_RET1, {{"buf", U8Ptr}, {"cnt", I64, true, 0x80}}},

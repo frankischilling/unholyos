@@ -5,7 +5,7 @@ bool DocFormEntry(const CDocEntryBase &entry)
 {
   const auto type=entry.Type();
   return !(entry.de_flags&DOCEF_SKIP_IN_FORM) &&
-      ((type<DOCT_TYPES_NUM && ((doc_form_type_flags>>type)&1)) ||
+      ((type<DOCT_TYPES_NUM && ((doldoc.type_flags_form[0]>>type)&1)) ||
        (entry.de_flags&DOCEF_LINK));
 }
 
@@ -134,7 +134,9 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
     auto *list = DocDataList(doc, entry);
     const char *label = list && 0 <= d && d < list->cnt ? list->sub_idx[d] : "";
     uint64_t arg = reinterpret_cast<uintptr_t>(label);
-    auto *tag = StrPrintJoin(nullptr, "[%s]", 1, &arg);
+    auto *text = StrPrintJoin(nullptr, "[%s]", 1, &arg);
+    auto *tag = text ? StrNew(text,MemTaskHeap(doc.mem_task)) : nullptr;
+    Free(text);
     if (tag) {
       Free(base.tag);
       base.tag = tag;

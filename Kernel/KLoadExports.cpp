@@ -300,6 +300,7 @@ void ScanCharHC(),ScanKeyHC(),GetKeyHC(),GetCharHC();
 void _HASH_REM_DEL(), SysSymImportsResolveHC(), LoadPass2HC(), LoadHC();
 void DocNewHC(), DocRstHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC(),
     DocWriteHC();
+void DocEntrySizeHC();
 void DocReadHC(), DocTypeHC(), TypeHC();
 void KeyMapHC(),TipOfDayHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
@@ -1487,6 +1488,7 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"DocDel", reinterpret_cast<uintptr_t>(DocDelHC)},
       {"DocLoad", reinterpret_cast<uintptr_t>(DocLoadHC)},
       {"DocSize", reinterpret_cast<uintptr_t>(DocSizeHC)},
+      {"DocEntrySize", reinterpret_cast<uintptr_t>(DocEntrySizeHC)},
       {"DocSave", reinterpret_cast<uintptr_t>(DocSaveHC)},
       {"DocWrite", reinterpret_cast<uintptr_t>(DocWriteHC)},
       {"DocRead", reinterpret_cast<uintptr_t>(DocReadHC)},

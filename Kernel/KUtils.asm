@@ -144,6 +144,7 @@ GLOBAL PutCharsHC,IsRawHC,DefineLstLoadHC,DefineSubHC,DefineMatchHC
 GLOBAL DefineHC,DefineLoadHC,DefineCntHC,DefinePrintHC
 GLOBAL Color2StrHC,Str2ColorU16HC,Str2ColorU32HC
 GLOBAL DocNewHC,DocRstHC,DocDelHC,DocLoadHC,DocSizeHC,DocSaveHC,DocWriteHC
+GLOBAL DocEntrySizeHC
 GLOBAL DocReadHC,DocTypeHC,TypeHC
 GLOBAL KeyMapHC,TipOfDayHC
 GLOBAL DocCutHC,DocCopyHC,DocTreeFindHC,DocTreeFFindHC,DocTreeMakeHC
@@ -512,6 +513,7 @@ EXTERN PutCharsCpp,PutS,PutHexCpp,IsRawCpp,DefineLstLoadCpp,DefineSubCpp,DefineM
 EXTERN DefineCpp,DefineLoadCpp,DefineCntCpp,DefinePrintCpp
 EXTERN Color2StrCpp,Str2ColorU16Cpp,Str2ColorU32Cpp
 EXTERN DocNewCpp,DocRstCpp,DocDelCpp,DocLoadCpp,DocSizeCpp,DocSaveCpp,DocWriteCpp
+EXTERN DocEntrySizeCpp
 EXTERN DocReadCpp,DocTypeCpp,TypeCpp
 EXTERN KeyMapCpp,TipOfDayCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
@@ -1285,6 +1287,7 @@ HOLYC_CPP DocRstHC,DocRstCpp,2
 HOLYC_CPP DocDelHC,DocDelCpp,1
 HOLYC_CPP DocLoadHC,DocLoadCpp,3
 HOLYC_CPP DocSizeHC,DocSizeCpp,1
+HOLYC_CPP DocEntrySizeHC,DocEntrySizeCpp,2
 HOLYC_CPP DocSaveHC,DocSaveCpp,2
 HOLYC_CPP DocWriteHC,DocWriteCpp,2
 HOLYC_CPP DocReadHC,DocReadCpp,2

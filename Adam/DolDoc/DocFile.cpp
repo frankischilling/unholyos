@@ -112,6 +112,8 @@ static size_t SaveDoc(CDocOut &out, const CDoc &doc)
   bool escape_dollars =
       !(doc.flags & DOCG_PLAIN) || (doc.flags & DOCF_DBL_DOLLARS);
   for (auto *entry = head.next; entry != &head; entry = entry->next) {
+    if (DocDataEntry(*entry))
+      continue;
     switch (entry->Type()) {
     case DOCT_CURSOR:
       out.Put(CH_CURSOR);
@@ -125,9 +127,6 @@ static size_t SaveDoc(CDocOut &out, const CDoc &doc)
       out.Put('\n');
       break;
     case DOCT_SOFT_NEW_LINE:
-    case DOCT_DATA:
-    case DOCT_CHECK_BOX:
-    case DOCT_HEX_ED:
       break;
     case DOCT_TEXT:
       if (PlainEntry(*entry)) {

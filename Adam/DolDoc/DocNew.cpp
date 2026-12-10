@@ -167,6 +167,11 @@ static size_t DocEntryPayload(CDocEntryBase &base, bool discard)
   return bytes;
 }
 
+extern "C" size_t DocEntrySizeCpp(CDoc *, CDocEntryBase *entry)
+{
+  return entry ? MSize2(entry)+DocEntryPayload(*entry,false) : 0;
+}
+
 void DocUndoDel(CDocUndo *undo)
 {
   Free(undo->body);
@@ -419,7 +424,7 @@ extern "C" size_t DocSizeCpp(CDoc *doc)
   size_t size =
       MSize2(doc) + MSize2(doc->find_replace) + MSize2(doc->dollar_buf);
   for (auto *entry = doc->head.next; entry != &doc->head; entry = entry->next)
-    size += MSize2(entry) + DocEntryPayload(*entry, false);
+    size += DocEntrySizeCpp(doc,entry);
   for (auto *undo = doc->undo_head.next; undo != &doc->undo_head;
        undo = undo->next)
     size += MSize2(undo) + MSize2(undo->body);
