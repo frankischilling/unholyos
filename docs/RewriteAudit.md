@@ -12,7 +12,7 @@ build and runtime evidence.
 | --- | ---: | ---: | ---: |
 | Root files | 10 | 9 | 1 |
 | `0000Boot` | 1 | 0 | 1 |
-| `Kernel` | 78 | 73 | 5 |
+| `Kernel` | 78 | 74 | 4 |
 | `Compiler` | 37 | 34 | 3 |
 | `Adam` outside DolDoc | 108 | 101 | 7 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
@@ -22,9 +22,9 @@ build and runtime evidence.
 | `Misc` | 18 | 17 | 1 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **588** | **98** |
+| **Total** | **686** | **589** | **97** |
 
-The missing paths include 77 HolyC source or declaration files and 21 other files. Each is listed below.
+The missing paths include 76 HolyC source or declaration files and 21 other files. Each is listed below.
 
 ## DolDoc
 
@@ -225,14 +225,13 @@ ReadMe.TXT
 </details>
 
 <details>
-<summary>Kernel (5)</summary>
+<summary>Kernel (4)</summary>
 
 ```text
 Kernel/BlkDev/DskCluster.HC
 Kernel/KEnd.HC
 Kernel/Kernel.MAP
 Kernel/Kernel.PRJ
-Kernel/KernelC.HH
 ```
 
 </details>
@@ -423,8 +422,9 @@ Linux/make_tosz
   These lists preserve the existing UnholyOS object order.
   The pinned `Kernel/Kernel.PRJ` includes `KMain.HC`. The alternate
   `KEnd.HC` also defines `KMain` and sits outside that project.
-  `Kernel/KernelC.HH` still needs its declaration responsibilities
-  integrated.
+  `Kernel/KernelC.hpp` holds the native declarations for source links,
+  hash-entry deletion, and progress reset from `KernelC.HH`. The rest
+  of the native declaration split remains open.
 - Review existing scheduler, interrupt, device, memory and exception
   routines against the reference. Single-CPU boot and selected device
   tests do not establish SMP, driver or scheduling parity.

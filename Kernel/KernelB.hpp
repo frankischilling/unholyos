@@ -1,6 +1,7 @@
 #pragma once
 
 #include "KernelA.hpp"
+#include "KernelC.hpp"
 #include "KCfg.hpp"
 #include "../Adam/ASnd.hpp"
 
@@ -544,7 +545,6 @@ extern int64_t mp_cnt;
 extern CBlkDevGlbls blkdev;
 extern CProgress sys_progresses[PROGRESS_BARS_NUM] asm("SYS_PROGRESSES");
 void ProgressBarsRegTf(const char *path);
-extern "C" void ProgressBarsRstCpp(const char *path);
 alignas(int64_t) extern CDbgGlbls dbg;
 extern CSema *sys_semas;
 extern "C" CSema SYS_SEMAS[SEMA_SEMAS_NUM];
@@ -1024,12 +1024,9 @@ extern "C" uint64_t HashRemDelCpp(CHash *entry,CHashTable *table,
                                   uint64_t instance);
 extern "C" int64_t FramePtrCpp(const char *name,CTask *task);
 extern "C" CHashGeneric *FramePtrAddCpp(const char *name,int64_t val,CTask *task);
-void HashDel(CHash *entry);
 CHashTable *HashTableNew(size_t size, CHeapCtrl *hc);
 extern "C" void HashTableDelCpp(CHashTable *table);
 extern "C" int64_t HashEntrySizeCpp(const CHash &entry);
-extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc, CHashSrcSym *sym,
-                                   int64_t line_offset);
 void ClassMemberLstDel(CHashClass *cls);
 extern "C" void LinkedLstDelCpp(void *node);
 extern "C" uint8_t *LinkedLstCopyCpp(const void *node,CTask *mem_task);
