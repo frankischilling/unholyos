@@ -6397,6 +6397,23 @@ uses a compressed file with repeated words and checks that the pane sorts
 matching words by frequency. Ctrl-F1 inserts the selected suffix into the
 live command line.
 
+The source scan uses a temporary 128 KiB cache for repeated words. A miss
+still uses the original hash lookup and insertion; a hit updates both
+the word frequency and hash use count. The public 2,048-bucket table,
+case-sensitive keys, and bucket traversal order are unchanged. The
+dictionary-marker test creates a RAM text file with 2,048 distinct
+generated words and three repeated, case-sensitive words. Stock TempleOS
+and the GCC and Clang builds all produce `AC scan 2047 2051 2051
+8D5EB8099C9CF2B3 DONE`, hashing the bucket numbers, keys, frequencies,
+and use counts in traversal order.
+
+With the same GCC distribution media and QEMU `pc`, `qemu64`, 512 MiB,
+one vCPU pinned to host CPU 18, the time to the kernel serial boot marker
+fell from 24.831 to 10.967 seconds. An interleaved baseline/cache/baseline
+run under concurrent build load took 38.297, 18.458, and 30.935 seconds.
+These are wall-clock boot measurements, not isolated hash benchmarks;
+the stock DVD contains a different set of source files.
+
 The stock test also runs the HolyC dictionary probe, searches for
 `Albatros`, opens the first definition with Ctrl-Shift-0, and inserts
 the final `s` with Ctrl-0. It opens the numbered definition through

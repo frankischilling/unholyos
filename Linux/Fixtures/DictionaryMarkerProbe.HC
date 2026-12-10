@@ -42,3 +42,38 @@ U0 DictionaryMarkerProbe()
 }
 
 DictionaryMarkerProbe;
+
+U0 ACScanProbe()
+{
+  U8 *buf=CAlloc(512*1024),*out=buf,*p;
+  I64 i,rep,count=0;
+  U64 digest=14695981039346656037;
+  CHashAC *word;
+  CBlkDev *bd=BlkDevNextFreeSlot('B',BDT_RAM);
+  bd->max_blk=2047;
+  BlkDevAdd(bd,,0,1);
+  for (rep=0;rep<8;rep++)
+    for (i=0;i<2048;i++) {
+      StrPrint(out,"Frequent W%04X Case case ",i);
+      out+=StrLen(out);
+    }
+  FileWrite("B:/ACScan.TXT",buf,out-buf);
+  Free(buf);
+  ACInit("B:/ACScan.TXT*");
+  AutoComplete(0);
+  for (i=0;i<=ac.hash_table->mask;i++) {
+    word=ac.hash_table->body[i];
+    while (word) {
+      if (word->type&HTT_WORD) {
+        count++;
+        digest=(digest^i)*1099511628211;
+        for (p=word->str;*p;p++)
+          digest=(digest^*p)*1099511628211;
+        digest=(digest^word->hits)*1099511628211;
+        digest=(digest^word->use_cnt)*1099511628211;
+      }
+      word=word->next;
+    }
+  }
+  "AC scan %d %d %d %016X DONE\n",ac.hash_table->mask,ac.num_words,count,digest;
+}
