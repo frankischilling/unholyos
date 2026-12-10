@@ -1014,6 +1014,8 @@ constexpr CTextProbe storage_lifecycle_probes[]{
      "File name diagnostic ", "File name diagnostic 1F\n", {}, true},
     {"directory-path", "/DirectoryPathProbe.HC", "", "Directory path ",
      "Directory path ", "Directory path 1FF\n", {}, true},
+    {"file-write-path", "/FileWritePathProbe.HC", "", "File write path ",
+     "File write path ", "File write path 1FF\n", {}, true},
     {"kernel-helpers", "/KernelHelpersProbe.HC", "", "Kernel helpers ",
      "Kernel helpers ", "Kernel helpers FF\n", {}, true},
     {"storage-lifecycle-native", "/StorageLifecycleNativeProbe.HC", "", "Storage lifecycle native ",

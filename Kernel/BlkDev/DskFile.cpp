@@ -304,17 +304,26 @@ extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
                                  uint64_t count, uint64_t date, uint64_t attr)
 {
   auto &task = *CurrentTask();
-  auto *path = FileNameAbs(filename, task);
-  if (!path)
+  auto *absname = FileNameAbs(filename, task);
+  if (!absname)
     return 0;
-  auto *dv = *path && path[1] == ':' ? PathDrive(task, path[0]) : nullptr;
-  if (!dv || !WritableFS(*dv)) {
-    Free(path);
+  auto *dirc = DirContextNewCpp(filename, false, true, false);
+  auto *dv = dirc ? task.cur_dv : nullptr;
+  char *path = nullptr;
+  if (dv && WritableFS(*dv)) {
+    if (!FileNameChk(dirc->mask))
+      FileNameError(dirc->mask);
+    else if (task.cur_dir)
+      path = DirEntryFullName(task.cur_dir, dirc->mask);
+  }
+  if (!path) {
+    DirContextDelCpp(dirc, true);
+    Free(absname);
     return 0;
   }
 
   size_t size = static_cast<int64_t>(count) >= 0 ? count : 0;
-  attr = FileAttrCpp(path + PathFileOffset(path), attr);
+  attr = FileAttrCpp(dirc->mask, attr);
   uint8_t *encoded = nullptr;
   if (attr & RS_ATTR_COMPRESSED) {
     auto *hc = task.data_heap;
@@ -326,26 +335,25 @@ extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
                                             size + ARC_WRITE_OVERHEAD, *ctrl)
                            : 0;
     Free(ctrl);
-    if (!size) {
-      Free(encoded);
-      Free(path);
-      return 0;
-    }
     data = encoded;
   }
 
-  auto cluster = dv->fs_type==FSt_FAT32?
-      FAT32FileWrite(*dv,path+2,data,size,date?date:Now(),attr):
-      RedSeaFileWrite(*dv,path+2,data,size,date?date:Now(),attr);
+  uint64_t cluster = 0;
+  if (!(attr & RS_ATTR_COMPRESSED) || size)
+    cluster = dv->fs_type==FSt_FAT32?
+        FAT32FileWrite(*dv,path,data,size,date?date:Now(),attr):
+        RedSeaFileWrite(*dv,path,data,size,date?date:Now(),attr);
   if (cluster) {
     auto *table = adam_task->hash_table;
-    auto *hash = HashSingleTableFind(path, table, HTT_FILE);
+    auto *hash = HashSingleTableFind(absname, table, HTT_FILE);
     if (attr & RS_ATTR_RESIDENT)
-      CacheResidentFile(path, data, size, size + 1);
+      CacheResidentFile(absname, data, size, size + 1);
     if (hash)
       RemoveResidentFile(hash, table);
   }
   Free(encoded);
   Free(path);
+  DirContextDelCpp(dirc, true);
+  Free(absname);
   return cluster;
 }
