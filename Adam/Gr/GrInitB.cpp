@@ -20,8 +20,8 @@ static void WinZBufFill(CTask *task)
   if (w==TEXT_COLS)
     MemSetU16(dst,task->win_z_num,w*(b-t+1));
   else
-    for (;t<=b;t++,dst+=TEXT_COLS)
-      MemSetU16(dst,task->win_z_num,w);
+    for (;t<=b;t++)
+      MemSetU16(gr.win_z_buf+t*TEXT_COLS+l,task->win_z_num,w);
 }
 
 extern "C" void WinZBufUpdateCpp()

@@ -63,6 +63,6 @@ extern "C" void TextRectCpp(int64_t l, int64_t r, int64_t t, int64_t b,
   if (w==TEXT_COLS)
     MemSetU32(dst,d,w*(b-t+1));
   else
-    for (;t<=b;t++,dst+=TEXT_COLS)
-      MemSetU32(dst,d,w);
+    for (;t<=b;t++)
+      MemSetU32(gr.text_base+t*TEXT_COLS+l,d,w);
 }
