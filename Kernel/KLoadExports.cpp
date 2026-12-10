@@ -251,7 +251,7 @@ void RandU32HC(),RandI64HC(),RandU64HC(),RandHC();
 void SeedHC(),IsPixCovered0HC(),GrPlot0HC(),GrPeek0HC();
 void GrBlotHC(),GrRectHC(),GrRectBHC(),GrClampHC();
 void GrPlotHC(),GrPeekHC(),GrLineHC(),GrLineGuestHC(),ClipLineHC();
-void GrFloodFillHC(),GrFloodFill3HC();
+void GrFloodFillHC(),GrFloodFillGuestHC(),GrFloodFill3HC();
 void GrFillCircleHC(),GrPlot3BHC(),GrPlot3HC(),GrLine3HC(),DCThickScaleHC();
 void CircleHC(),EllipseHC(),GrCircleHC(),GrEllipseHC(),GrCircle3HC(),GrEllipse3HC(),ArgHC();
 void LineHC();
@@ -1190,6 +1190,7 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"Sprite", reinterpret_cast<uintptr_t>(SpriteHC)},
       {"GrPeek", reinterpret_cast<uintptr_t>(GrPeekHC)},
       {"GrFloodFill", reinterpret_cast<uintptr_t>(GrFloodFillHC)},
+      {"__unholyos_holyc.GrFloodFillGuest", reinterpret_cast<uintptr_t>(GrFloodFillGuestHC)},
       {"GrFloodFill3", reinterpret_cast<uintptr_t>(GrFloodFill3HC)},
       {"GrLine", reinterpret_cast<uintptr_t>(GrLineHC)},
       {"__unholyos_holyc.GrLineGuest", reinterpret_cast<uintptr_t>(GrLineGuestHC)},
