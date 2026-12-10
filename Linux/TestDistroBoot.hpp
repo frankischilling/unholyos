@@ -43,6 +43,7 @@
 #include "TestStatementDiagnostics.hpp"
 #include "TestCoreLanguageDemos.hpp"
 #include "TestGlobalInitializers.hpp"
+#include "TestWordDefaults.hpp"
 #include "TestStaticInitializers.hpp"
 #include "TestAOTModuleOrder.hpp"
 #include "TestPointerRight.hpp"
@@ -479,6 +480,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--core-language-demos" || mode == "--core-language-demos-reference" ||
       mode == "--keyboard-lookup" || mode == "--keyboard-lookup-reference" ||
       mode == "--global-initializers" || mode == "--global-initializers-reference" ||
+      mode == "--word-defaults" || mode == "--word-defaults-reference" ||
       mode == "--static-initializers" || mode == "--static-initializers-reference" ||
       mode == "--aot-module-order" || mode == "--aot-module-order-reference" ||
       mode == "--aot-import-calls" || mode == "--aot-import-calls-reference" ||
@@ -766,6 +768,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--bitmap-transform")
       VerifyHostModuleMedia(media,"Linux/Fixtures/BitmapTransformProbe.HC",
                             "BitmapTransformProbe.HC","Linux/Fixtures");
+    if (mode == "--word-defaults")
+      VerifyHostModuleMedia(media,"Linux/Fixtures/WordDefaultProbe.HC",
+                            "WordDefaultProbe.HC","Linux/Fixtures");
     if (mode == "--flood-spans")
       VerifyHostModuleMedia(media,"Linux/Fixtures/FloodSpanBench.HC",
                             "FloodSpanBench.HC","Linux/Fixtures");
@@ -1040,6 +1045,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--global-initializers")) {
       VerifyGlobalInitializers(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--word-defaults")) {
+      VerifyWordDefaults(test);
       vm.Quit();
       return 0;
     }
