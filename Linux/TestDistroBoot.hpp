@@ -3,6 +3,7 @@
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "TestRainDrops.hpp"
 #include "TestMassSpring.hpp"
+#include "TestPhysicsGames.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
 #include "TestPsalmody.hpp"
@@ -392,6 +393,8 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--digital-logic" || mode == "--digital-logic-reference" ||
       mode == "--raindrops" || mode == "--raindrops-reference" ||
       mode == "--mass-spring" || mode == "--mass-spring-reference" ||
+      mode == "--game-collision" || mode == "--game-collision-reference" ||
+      mode == "--whap" || mode == "--whap-reference" ||
       mode == "--gr-models" || mode == "--gr-models-reference" ||
       mode == "--budget" || mode == "--budget-reference" ||
       mode == "--psalmody" || mode == "--psalmody-reference" ||
@@ -532,6 +535,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--raindrops")
       VerifyHostModuleMedia(media, "Demo/Games/RainDrops.HC", "RainDrops.HC",
                             "Demo/Games");
+    if (mode == "--game-collision")
+      VerifyHostModuleMedia(media,"Demo/Games/Collision.HC","Collision.HC","Demo/Games");
+    if (mode == "--whap")
+      VerifyHostModuleMedia(media,"Demo/Games/Whap.HC","Whap.HC","Demo/Games");
     if (mode == "--comm") {
       VerifyHostModuleMedia(media,"Doc/Comm.HC","Comm.HC","Doc");
       VerifyHostModuleMedia(media,"Linux/Fixtures/CommProbe.HC","CommProbe.HC");
@@ -949,6 +956,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--search-demos")) {
       VerifySearchDemos(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--game-collision") || mode.starts_with("--whap")) {
+      VerifyPhysicsGame(test,mode.starts_with("--whap"));
       vm.Quit();
       return 0;
     }

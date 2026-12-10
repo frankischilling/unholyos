@@ -254,6 +254,8 @@ static void PrintBootUsage(const char *program)
             << " --digital-logic[-reference] qemu image.iso capture-dir\n"
             << " --raindrops[-reference] qemu image.iso capture-dir\n"
             << " --mass-spring[-reference] qemu image.iso capture-dir\n"
+            << " --game-collision[-reference] qemu image.iso capture-dir\n"
+            << " --whap[-reference] qemu image.iso capture-dir\n"
             << " --gr-models[-reference] qemu image.iso capture-dir\n"
             << " --pan-text[-reference] qemu image.iso capture-dir\n"
             << " --common-ancestor[-reference] qemu image.iso capture-dir\n"
