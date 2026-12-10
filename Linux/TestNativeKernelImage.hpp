@@ -1,0 +1,98 @@
+#pragma once
+
+static int TestNativeKernelImage(char **argv)
+{
+  const fs::path dir=fs::absolute(argv[4]);
+  const auto first=dir/"first",second=dir/"second";
+  const auto image=dir/"KernelBuild.ISO.C";
+  try {
+    fs::create_directories(first);
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelImageProbe.HC","NativeKernelImageProbe.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkProbe.HC","NativeLinkProbe.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkMultiProbe.HC","NativeLinkMultiProbe.HC");
+    {
+      CMonitor vm(argv[2],argv[3],first,"pc","512",false,{},false,true);
+      vm.Connect();
+      const auto boot=vm.Boot(first/"serial.log");
+      auto test=OriginalKernelTerminal(vm,first,boot,false);
+      test.WaitDesktop("T:/Home>");
+      vm.ResetDeadline(180s);
+      test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+      test.cmd(R"(ExeFile2("::/NativeLinkProbe.HC");)");
+      test.wait_text("Native link FF DONE");
+      test.cmd(R"(ExeFile2("::/NativeLinkMultiProbe.HC");)");
+      test.wait_text("Native multi link FF DONE");
+      test.cmd(R"(ExeFile2("::/NativeKernelImageProbe.HC");)");
+      test.wait_text("Native kernel image 1F DONE");
+      test.cmd(R"("Kernel modules %d DONE\n",NativeKernelLinkModules;)");
+      test.wait_text("Kernel modules 1 DONE");
+      test.cmd(R"("Kernel DVD %d DONE\n",NativeKernelBuildDVD;)");
+      test.wait_text("Kernel DVD 1 DONE");
+      test.cmd(R"("KPACKISO %X %X %X\n",kernel_dvd,&kernel_dvd_size,kernel_image;)");
+      const auto dvd=test.addresses("KPACKISO ",{1,8,1});
+      test.cmd(R"("KPACKMOD %X %X %X\n",kernel_compiler,kernel_linker,&kernel_linker_size;)");
+      const auto modules=test.addresses("KPACKMOD ",{1,1,8});
+      test.cmd(R"("KPACKSIZE %X %X %X\n",&kernel_image_size,&kernel_compiler_size,&kernel_linker_size;)");
+      const auto sizes=test.addresses("KPACKSIZE ",{8,8,8});
+      const auto dvd_size=ReadPhysical<1>(vm,dvd[1])[0];
+      const auto kernel_size=ReadPhysical<1>(vm,sizes[0])[0];
+      const auto compiler_size=ReadPhysical<1>(vm,sizes[1])[0];
+      const auto linker_size=ReadPhysical<1>(vm,modules[2])[0];
+      Check(test.in_memory(dvd[0],dvd_size) && test.in_memory(dvd[2],kernel_size) &&
+            test.in_memory(modules[0],compiler_size) && test.in_memory(modules[1],linker_size),
+            "Invalid native kernel capture extent");
+      vm.Command(R"({"execute":"stop"})");
+      CaptureGuestFile(vm,image,dvd[0],dvd_size);
+      const auto kernel=CaptureGuestFile(vm,dir/"0000Kernel.BIN.C",dvd[2],kernel_size);
+      const auto compiler=CaptureGuestFile(vm,dir/"Compiler.BIN",modules[0],compiler_size);
+      const auto linker=CaptureGuestFile(vm,dir/"NativeLink.BIN",modules[1],linker_size);
+      const auto disc=FileRead(image);
+      constexpr size_t redsea=88*512,dvd_block=2048;
+      Check(disc.size()>redsea+512 && disc.size()%dvd_block==0 &&
+            HasBytes(disc,16*dvd_block+1,"CD001") && disc[redsea+3]==0x88,
+            "Invalid guest-packed kernel DVD");
+      const auto root=ReadLE(disc,redsea+24,8);
+      VerifyOriginalProjectFile(disc,root,"0000Boot","0000Kernel.BIN.C",kernel);
+      VerifyOriginalProjectFile(disc,root,"Compiler","Compiler.BIN",compiler);
+      VerifyOriginalProjectFile(disc,root,"Compiler","NativeLink.BIN",linker);
+      VerifyHostModuleMedia(argv[3],kernel,"ExpectedKernel.BIN.C");
+      VerifyHostModuleMedia(argv[3],compiler,"Compiler.BIN","Compiler");
+      vm.Quit();
+    }
+    fs::create_directories(second);
+    CMonitor vm(argv[2],image,second,"pc","512",false,{},false,true);
+    vm.Connect();
+    const auto boot=vm.Boot(second/"serial.log");
+    auto test=OriginalKernelTerminal(vm,second,boot,false);
+    // Production kernels omit the test-only serial text-buffer address.
+    const auto symbols=ReadBootSymbols(vm);
+    test.base=ReadPhysical<1>(vm,symbols.exports.at("gr")+
+                             offsetof(CGrGlbls,text_base))[0];
+    Check(test.in_memory(test.base,sizeof(CCharacterGraphicsTest::Cells)),
+          "Invalid production text buffer");
+    test.wait_text("T:/Home>");
+    vm.ResetDeadline(180s);
+    test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+    test.cmd(R"(ExeFile2("::/NativeLinkProbe.HC");)");
+    test.wait_text("Native link FF DONE");
+    test.cmd(R"(ExeFile2("::/NativeLinkMultiProbe.HC");)");
+    test.wait_text("Native multi link FF DONE");
+    test.cmd(R"("Installed linker %d DONE\n",LinkBytesMatch("B:/MultiLink.BIN","T:/Compiler/NativeLink.BIN");)");
+    test.wait_text("Installed linker 1 DONE");
+    test.cmd(R"(ExeFile2("::/NativeKernelImageProbe.HC");)");
+    test.wait_text("Native kernel image 1F DONE");
+    test.cmd(R"("Kernel modules %d DONE\n",NativeKernelLinkModules;)");
+    test.wait_text("Kernel modules 1 DONE");
+    test.cmd(R"("Guest-packed kernel %d DONE\n",6*7;)");
+    test.wait_text("Guest-packed kernel 42 DONE");
+    test.snapshot("native-kernel-image");
+    vm.Quit();
+    std::cout<<"Guest-packed native kernel and compiler match host images; "
+                "separately linked linker installed on DVD, cold boot and "
+                "second-generation kernel packing and module linking passed\n";
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
+    return 1;
+  }
+}

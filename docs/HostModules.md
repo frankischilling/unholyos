@@ -617,6 +617,50 @@ group membership, consistent selection by signature, relocation and
 symbol remapping for discarded groups, and weak-symbol resolution.
 Simply ignoring the groups or keeping every weak definition would
 change the linker's semantics. The input C++ and NASM objects are still
-host-compiled, and the DVD boot kernel and loader are copied from its
-seed image. Guest compilation and native rebuilding of those components
-remain necessary for complete self-hosting.
+host-compiled. The native-link test copies the boot kernel and loader
+from its seed image; the kernel-packing test below also regenerates
+the production kernel image from its fixed-address ELF executable.
+
+## Guest native kernel packing
+
+The distribution also includes `T:/Compiler/NativeKernelImage.BIN`.
+It converts a fixed-address ELF64 executable produced with the kernel
+linker script to the DVD kernel image, including the production boot
+header and the public and native TOSB export records. It is a build
+extension; the original TempleOS compiler writes its own kernel format.
+
+```c
+Load("T:/Compiler/NativeKernelImage.BIN");
+extern U8 *NativeKernelImage(U8 *elf,I64 elf_size,I64 *size,I64 *error,
+    CHeapCtrl *heap);
+extern I64 NativeKernelImageFile(U8 *elf,U8 *output,CHeapCtrl *heap);
+```
+
+The memory interface returns a heap-owned image; the file interface
+uses the same error codes as NativeLink. Invalid headers, section and
+symbol tables, kernel layout and export records are rejected before
+writing the destination.
+
+`make test-native-kernel-image` compares the production kernel image
+with the host producer and rejects ten malformed ELF variants in the
+host harness. Inside the guest it runs both native linker probes and
+packs the production kernel. The linker rebuilt from three separate
+objects also converts the partially linked compiler and linker objects,
+with byte equality against the host-produced files. The guest builds
+a RedSea DVD containing the packed kernel, byte-identical compiler,
+and separately linked linker under `Compiler/NativeLink.BIN`. The
+root linker retains the one-object image for the original equality
+probe. The driver captures all three installed binaries, verifies
+their bytes in the DVD and compares the compiler and kernel with the
+seed media. A second VM boots the production kernel, repeats both
+linker probes and kernel packing, checks that the linker rebuilt from
+raw objects matches the installed linker, and executes `6*7` at the
+HolyC prompt. The test uses QEMU's PC machine with 512 MiB of RAM.
+
+The generated `0000Kernel.BIN.C`, `Compiler.BIN`, `NativeLink.BIN` and
+`KernelBuild.ISO.C` are retained under `$(BUILD)/native-kernel-image`.
+The guest now packs the rewritten kernel as well as the compiler
+module, but the ELF executable still comes from the host static
+linker. Native compilation of the rewritten sources, linking the
+complete compiler object set, ELF static linking, and rebuilding the
+boot loader in the guest are unfinished.

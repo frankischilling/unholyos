@@ -1153,6 +1153,7 @@ $(STRINGS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STRIN
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(STRINGS_PROBES) $(FILE_WRITE_PROBE))
 
 include Compiler/MakeNativeLink.mk
+include Compiler/MakeNativeKernelImage.mk
 include Linux/MakeDistro.mk
 
 .PHONY: hard-drive test-hard-drive-boot test-partition-boot-install test-master-boot-install

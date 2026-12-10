@@ -35,6 +35,8 @@ static int TestTextProgram(int argc,char **argv,bool reference,const CTextProbe 
   return TestTextProgram(argc,argv,reference,{&probe,1});
 }
 
+#include "TestNativeKernelImage.hpp"
+
 static int TestNativeLink(int argc,char **argv)
 {
   char path[]="/tmp/unholyos-native-link-XXXXXX";
@@ -106,6 +108,19 @@ static int TestNativeLink(int argc,char **argv)
     std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
     return 1;
   }
+}
+
+static bool IsNativeBuildMode(int argc,std::string_view mode)
+{
+  return ((argc==4 || argc==5) && mode=="--native-link") ||
+         (argc==5 && mode=="--native-kernel-image");
+}
+
+static int TestNativeBuild(int argc,char **argv,std::string_view mode)
+{
+  if (mode=="--native-kernel-image")
+    return TestNativeKernelImage(argv);
+  return TestNativeLink(argc,argv);
 }
 
 static int TestClassReturns(int argc,char **argv,bool reference)
