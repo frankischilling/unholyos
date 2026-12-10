@@ -1137,6 +1137,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (IC__PP <= op && op <= IC_MM_) {
+    if (!node.data) // BackA.HC::ICAddSubEctImm omits zero updates.
+      return Emit(out,code,node.left,depth+1,stack_slots);
     if (UnitIncDec(node))
       return EmitUnitIncDec(out,code,node,depth+1,stack_slots,true);
     const auto &target = code[node.left];

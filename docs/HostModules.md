@@ -645,20 +645,25 @@ writing the destination.
 with the host producer and rejects ten malformed ELF variants in the
 host harness. Inside the guest it runs both native linker probes and
 packs the production kernel. The linker rebuilt from three separate
-objects also converts the partially linked compiler and linker objects,
-with byte equality against the host-produced files. The guest builds
-a RedSea DVD containing the packed kernel, byte-identical compiler,
-and separately linked linker under `Compiler/NativeLink.BIN`. The
-root linker retains the one-object image for the original equality
-probe. The driver captures all three installed binaries, verifies
-their bytes in the DVD and compares the compiler and kernel with the
-seed media. A second VM boots the production kernel, repeats both
-linker probes and kernel packing, checks that the linker rebuilt from
-raw objects matches the installed linker, and executes `6*7` at the
-HolyC prompt. The test uses QEMU's PC machine with 512 MiB of RAM.
+objects also converts the partially linked compiler, linker and packer
+objects, with byte equality against the host-produced files. It then
+links the two kernel packer C++ objects and the NASM adapter separately.
+The guest loads that packer at a new address and repeats the successful
+kernel conversion and malformed-input checks. The guest builds a RedSea
+DVD containing the packed kernel, byte-identical compiler, separately
+linked linker and separately linked packer under `Compiler/`. The root
+linker and packer retain the one-object images for the equality probes.
+The driver captures all four installed binaries, verifies their bytes in
+the DVD and compares the compiler and kernel with the seed media. A
+second VM boots the production kernel, repeats both linker probes and
+kernel packing, checks the rebuilt linker and packer against their
+installed images, and runs the installed and newly linked packers. It
+then executes `6*7` at the HolyC prompt. The test uses QEMU's PC machine
+with 512 MiB of RAM.
 
-The generated `0000Kernel.BIN.C`, `Compiler.BIN`, `NativeLink.BIN` and
-`KernelBuild.ISO.C` are retained under `$(BUILD)/native-kernel-image`.
+The generated `0000Kernel.BIN.C`, `Compiler.BIN`, `NativeLink.BIN`,
+`NativeKernelImage.BIN` and `KernelBuild.ISO.C` are retained under
+`$(BUILD)/native-kernel-image`.
 The guest now packs the rewritten kernel as well as the compiler
 module, but the ELF executable still comes from the host static
 linker. Native compilation of the rewritten sources, linking the
