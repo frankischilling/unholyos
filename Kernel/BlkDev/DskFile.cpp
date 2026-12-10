@@ -191,10 +191,18 @@ static void FileReadNameErrors(char *path,const char *name,const CFileLookupErro
 }
 
 static uint8_t *FileExpand(uint8_t *data, size_t &size, uint64_t attr,
-                           CHeapCtrl *hc)
+                           CHeapCtrl *hc,bool *bad_archive=nullptr)
 {
   if (!(attr & RS_ATTR_COMPRESSED))
     return data;
+  // ExpandBuf in the reference raises Compress for these header fields.
+  // Inspect only bytes present in the logical file.
+  if (bad_archive && size>=sizeof(CArcCompress)) {
+    CArcCompress arc;
+    MemCpy(&arc,data,sizeof(arc));
+    *bad_archive=arc.compression_type<CT_NONE ||
+        arc.compression_type>CT_8_BIT || arc.expanded_size>MEM_MAPPED_SPACE;
+  }
   size_t expanded = 0;
   auto *res = ExpandBuf(data, size, expanded, hc);
   Free(data);
@@ -294,8 +302,8 @@ void ResidentDriveClear(char letter)
   }
 }
 
-extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
-                                uint64_t *out_attr)
+static uint8_t *FileRead2(const char *filename,size_t *out_size,
+                          uint64_t *out_attr,bool *bad_archive)
 {
   auto &task = *CurrentTask();
   auto *hc = task.data_heap;
@@ -338,13 +346,31 @@ extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
     if (dv && !found) FileNotFoundError(filename);
   }
   if (data)
-    data = FileExpand(data, size, attr, hc);
+    data = FileExpand(data, size, attr, hc,bad_archive);
   Free(alt);
   Free(path);
+  if (bad_archive && *bad_archive)
+    return data;
   if (out_size)
     *out_size = size;
   if (out_attr)
     *out_attr = attr;
+  return data;
+}
+
+extern "C" uint8_t *FileReadCpp(const char *filename,size_t *out_size,
+                                uint64_t *out_attr)
+{
+  return FileRead2(filename,out_size,out_attr,nullptr);
+}
+
+extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
+                                     uint64_t *out_attr)
+{
+  bool bad_archive=false;
+  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive);
+  if (bad_archive)
+    RaiseHolyC(0x73736572706D6F43); // Compress
   return data;
 }
 

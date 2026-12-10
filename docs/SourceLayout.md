@@ -1553,7 +1553,11 @@ spans in `GrBitMap.HC`. They interpolate 32.32 depth from the original
 endpoints, apply window scroll and clipping, and keep the reference
 dither sample order even for rejected pixels. Solid copy and mono spans
 in offscreen or on-top contexts check depth and write the source color
-directly. After Adam loads the graphics source, the `GrHLine` adapter in
+directly. Adam stages the `GrHLine` and `GrVLine` adapters immediately after
+loading `GrBitMap.HC`, before compiling callers in `GrPrimatives.HC`.
+The namespace remains private; a startup failure restores both compiled
+entry addresses and fallback pointers before freeing the source code.
+The `GrHLine` adapter in
 `GrBitMapDepth.asm` calls the constant-depth offscreen span path in
 `GrBitMapDepth.cpp`. It tests eight pixels in four independent pairs,
 writes a full color word when all eight pass, skips wholly rejected
@@ -4604,6 +4608,14 @@ The scope leaves the caller's interrupt state alone between I/O operations.
 It releases its ownership before decompression and before the public
 `FileRead` diagnostic from `Kernel/BlkDev/DskFile.HC`. A directory entry
 with an unreadable extent still follows the filesystem's failure path.
+The HolyC file-read entry raises `Compress` for a complete archive header
+with an unsupported compression type or an expanded size beyond mapped
+memory, as in `Kernel/Compress.HC::ExpandBuf`. It frees the read buffer
+and path allocations before raising and leaves the caller's output
+arguments untouched. Native reads retain their null-returning failure
+path and the decoder's bounds checks. The whole-file extent probe checks
+both errors and compressed document save, reopen, replacement and deletion
+on FAT32 and RAM RedSea.
 
 Native resident file reads, writes and drive cache removal serialize
 access to the resident entries in Adam's hash table. A disk read holds

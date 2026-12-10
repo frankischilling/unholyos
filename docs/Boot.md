@@ -1622,6 +1622,17 @@ build/Linux/TestBoot --rotate-tank-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/rotate-tank-reference
 ```
 
+On revision `21e78657`, guest timer sampling of 1,024 seeded draws
+found 2,806 of 5,994 samples in the loaded HolyC horizontal and vertical
+span bodies. Staging the existing native span adapters before compiling
+the triangle walker reduced their share to 271 of 5,787 samples, with
+native span code visible in the trace. The CPU-pinned GCC runs measured
+440,170 and 374,378 us for 64 seeded draws, with identical full color
+and depth fingerprints. Live animation remained near 30 frames/s.
+The timing is an observation, not a test threshold. A malformed
+`GrPrimatives.HC` boot image now tests rollback after staging the span
+entries.
+
 ## Character graphics and Maze
 
 Both boot discs include the unchanged originals by Terry A. Davis:
