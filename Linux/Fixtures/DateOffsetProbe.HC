@@ -72,6 +72,15 @@ U0 DateOffsetProbe()
   if (Str2Date("EM(12/1/24)")==Str2Date("12/31/24") &&
       Str2Date("EM(12/1/23)")==Str2Date("11/29/24"))
     res|=512;
+  before=Now;
+  NowDateTimeStruct(&back);
+  after=Now;
+  cdt=Struct2Date(&back);
+  if (Bcd2Bin(0x1234567890123456)==1234567890123456 &&
+      Bcd2Bin(0xA)==10 && !back.sec100 && !back.sec10000 &&
+      2000<=back.year<=2255 && back.day_of_week<=6 &&
+      cdt>=before && cdt<=after)
+    res|=1024;
   local_time_offset=old_offset;
   "Date offset %03X\n",res;
 }

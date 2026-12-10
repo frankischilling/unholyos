@@ -101,8 +101,6 @@ HDD_KERNEL_MAP := $(BUILD)/Kernel/KernelHD.MAP
 ISO_TOOL := $(BUILD)/Linux/MakeISO
 BOOT_TEST := $(BUILD)/Linux/TestBoot
 TEST_PLAN := $(BUILD)/Linux/TestPlan
-COMPRESS_TEST := $(BUILD)/Linux/TestCompress
-STR_COMPARE_TEST := $(BUILD)/Linux/TestStrCompare
 OPT_PASS_TEST := $(BUILD)/Linux/TestOptPass012
 OPT_PASS3_TEST := $(BUILD)/Linux/TestOptPass3
 OPERAND_LOWERING_TEST := $(BUILD)/Linux/TestOperandLowering
@@ -658,14 +656,7 @@ $(TEST_PLAN): Linux/TestPlan.cpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
-$(COMPRESS_TEST): Linux/TestCompress.cpp Linux/BootMedia.hpp Kernel/Compress.cpp \
-	Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ Linux/TestCompress.cpp Kernel/Compress.cpp
-
-$(STR_COMPARE_TEST): Linux/TestStrCompare.cpp $(BUILD)/Kernel/StrA.asm.o
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -fno-pie -no-pie -mno-red-zone -o $@ $^
+include Linux/MakeBootTools.mk
 
 $(OPT_PASS_TEST): Linux/Fixtures/OptPass012Probe.cpp Compiler/OptPass012.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS) $(BUILD)/Kernel/KMathA.asm.o
 	mkdir -p $(@D)
@@ -1935,7 +1926,7 @@ test: test-ata-recovery
 
 .PHONY: $(STARTUP_BOOT_TESTS) $(BOOT_CASES) test-boot test-boot-database test-boot-database-persistent \
 	test-boot-demos test-boot-graphics test-boot-music test-compiler-failures \
-	test-boot-storage test-boot-tools test-break
+	test-boot-storage test-break
 
 $(STARTUP_BOOT_TESTS): test-boot-startup-%: $(STARTUP_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --boot-startup "$(QEMU)" $< $(TEST_KERNEL) $*
@@ -1944,10 +1935,6 @@ test-boot: $(BOOT_CASES)
 
 $(BOOT_CASES): test-boot-case-%: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --boot-case "$(QEMU)" $< $(TEST_KERNEL) $*
-
-test-boot-tools: $(COMPRESS_TEST) $(STR_COMPARE_TEST)
-	$(COMPRESS_TEST) $(STARTUP_FIXTURE) Linux/Fixtures/KDbg.HC.Z
-	$(STR_COMPARE_TEST)
 
 .PHONY: $(COMPILER_FAILURE_TESTS)
 test-compiler-failures: $(COMPILER_FAILURE_TESTS)

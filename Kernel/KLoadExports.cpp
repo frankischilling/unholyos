@@ -335,6 +335,7 @@ void DocPutHC(), DocDisplayHC(), DocBorderHC(), DocRecalcHC(), DocPutKeyHC();
 void DocLockHC(), DocUnlockHC(), DocEntryRunHC(), DocBottomHC(), DocClearHC(), NowHC();
 void DocCursorHC(), DocHighlightHC(), DocHighlightCursorHC(), DocScrollHC();
 void Struct2DateHC(), Date2StructHC(), YearStartDateHC(), DayOfWeekHC();
+void NowDateTimeStructHC(), Bcd2BinHC();
 void FirstDayOfMonHC(), LastDayOfMonHC(), FirstDayOfYearHC(), LastDayOfYearHC();
 void DocBorderNewHC(), DocTermNewHC(), DocGetKeyHC(), DocScanLineHC(), GetStrHC(), GetSHC(),
      UserTaskContHC(), UserCmdLineHC(), UserHC(), ExeCmdLineHC();
@@ -1469,6 +1470,8 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"DocHighlightCursor", reinterpret_cast<uintptr_t>(DocHighlightCursorHC)},
       {"DocScroll", reinterpret_cast<uintptr_t>(DocScrollHC)},
       {"Now", reinterpret_cast<uintptr_t>(NowHC)},
+      {"NowDateTimeStruct", reinterpret_cast<uintptr_t>(NowDateTimeStructHC)},
+      {"Bcd2Bin", reinterpret_cast<uintptr_t>(Bcd2BinHC)},
       {"Struct2Date", reinterpret_cast<uintptr_t>(Struct2DateHC)},
       {"Date2Struct", reinterpret_cast<uintptr_t>(Date2StructHC)},
       {"MPrintDate", reinterpret_cast<uintptr_t>(MPrintDateHC)},
