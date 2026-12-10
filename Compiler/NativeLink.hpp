@@ -26,3 +26,8 @@ extern "C" uint8_t *NativeLinkCpp(const uint8_t *object,size_t object_size,
 extern "C" uint8_t *NativeLinkObjectsCpp(const CNativeLinkObject *objects,size_t count,
                                         const char *bindings,size_t bindings_size,
                                         size_t *size,int64_t *error,void *heap);
+
+// Link the raw production kernel objects according to Kernel/Kernel.ld.
+extern "C" uint8_t *NativeKernelLinkCpp(const CNativeLinkObject *objects,size_t count,
+                                       uint64_t stamp,size_t *size,int64_t *error,
+                                       void *heap);

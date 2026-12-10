@@ -644,7 +644,7 @@ they would otherwise be discarded. GCC and Clang 20 pass this
 workflow. The captured DVD and modules are retained under
 `$(BUILD)/native-link`.
 
-### Linking the complete compiler from separate objects
+### Linking the complete compiler and kernel from separate objects
 
 `make test-native-raw-compiler` packages every object from the same
 ordered C++ and NASM compiler input lists used by the normal build.
@@ -653,19 +653,55 @@ that linker and links the full compiler directly from the raw objects.
 No host partial-link output is supplied to that conversion. A hosted
 invocation of the same converter supplies a byte comparison image;
 the bootable output must contain the independently guest-produced
-compiler and linker. The test captures those files and the RedSea DVD,
-cold-boots the production kernel with the new compiler, executes a
-HolyC calculation in both JIT and AOT modes, and rebuilds the compiler
-and linker again with byte equality against the installed images.
+compiler and linker. The test also supplies every production kernel
+object in normal link order. The rebuilt linker places the kernel at
+its fixed addresses, resolves its relocations and writes a minimal
+ELF64 executable. The guest rebuilds the kernel packer from its three
+objects and converts that ELF into the bootable kernel image.
 
-GCC 13.3 and Clang 20.1.2 each pass this workflow with 122 raw compiler
-objects. These objects contain hundreds of COMDAT groups, including
-multiple definitions of inline functions and constructors. The input
-C++ and NASM objects are still host-compiled, and the boot kernel and
-loader are copied from the seed DVD. The kernel-packing test below
-also regenerates the production kernel image from its fixed-address
-ELF executable. Native source compilation, assembly and static kernel
-linking remain separate prerequisites to a complete self-hosted build.
+The guest static link has two interfaces in `NativeLink.BIN`:
+
+```c
+extern U8 *NativeKernelLink(CNativeLinkObject *objects,I64 count,
+    I64 stamp,I64 *size,I64 *error,CHeapCtrl *heap);
+extern I64 NativeKernelLinkFiles(U8 **paths,I64 count,I64 stamp,
+    U8 *output,CHeapCtrl *heap);
+```
+
+The memory interface returns a heap-owned ELF image. The file interface
+uses the same error codes as NativeLink and does not write the output
+when linking fails. The stamp supplies the kernel build timestamp.
+The static linker implements the production layout in `Kernel/Kernel.ld`,
+including its absolute symbols, aligned BSS, export tables and section
+garbage collection. It supports the x86-64 absolute, PC-relative and GOT
+relocations used by the production objects. It discards linker-script
+metadata and debug sections, selects COMDAT groups and checks bounds,
+duplicate definitions, relocation overlap and unresolved symbols.
+It does not implement a general linker-script interpreter, string
+merging, GOT relaxation, common or TLS symbols, or complete debug tables.
+The resulting addresses and image sizes can differ from GNU ld.
+
+The hosted harness links the same raw objects twice, compares the public
+and native exports with the GNU ld kernel, rejects malformed inputs,
+and compares the packed bytes with the independent host MakeBIN tool.
+The guest independently links and packs the kernel and compares the
+results byte for byte with the hosted converter. A rejected duplicate
+kernel object must leave the previous output intact. The guest installs
+all four rebuilt binaries on a RedSea DVD. The driver captures the DVD,
+verifies its installed files, cold-boots the rebuilt production kernel,
+repeats both raw links and the packing step, checks the installed images,
+and executes HolyC in both JIT and AOT modes.
+
+The captured ELF, kernel, compiler, linker, packer and `RawBuild.ISO.C`
+are retained under `$(BUILD)/native-raw-compiler`.
+
+The pinned TempleOS `Adam/Opt/Boot/BootDVDIns.HC::MakeAll` compiles
+both original projects through `Cmp`, then installs the kernel under
+`/0000Boot`. This extension performs the linking and installation
+steps for the C++20 and NASM rewrite. The C++ and NASM input objects
+are still host-compiled, and the DVD boot loader is still copied from
+the seed. Native source compilation, assembly and loader generation
+remain prerequisites to a complete self-hosted build.
 
 ## Guest native kernel packing
 
@@ -710,8 +746,6 @@ with 512 MiB of RAM.
 The generated `0000Kernel.BIN.C`, `Compiler.BIN`, `NativeLink.BIN`,
 `NativeKernelImage.BIN` and `KernelBuild.ISO.C` are retained under
 `$(BUILD)/native-kernel-image`.
-The guest now packs the rewritten kernel as well as the compiler
-module, but the ELF executable still comes from the host static
-linker. Native compilation of the rewritten sources, linking the
-complete compiler object set, ELF static linking, and rebuilding the
-boot loader in the guest are unfinished.
+This standalone packing test intentionally uses a host-linked ELF.
+The raw-object workflow above additionally builds that ELF inside
+the guest and cold-boots the resulting kernel.
