@@ -199,7 +199,7 @@ constexpr CTextProbe source_map_probes[]{
     {"source-map", "/SourceMapProbe.HC", "", "Source map checks ",
      "Address map editor ", "Source map checks 7FF\nAddress map editor 1\n", {}, true},
     {"expression-map", "/ExprMapProbe.HC", "", "Expression JIT ",
-     "Expression AOT ", "Expression JIT 7\nExpression AOT 7\n", {}, true},
+     "Expression AOT ", "Expression JIT F\nExpression AOT F\n", {}, true},
     {"funseg-cache", "/FunSegCacheProbe.HC", "", "Function segment cache ",
      "Function segment cache ", "Function segment cache 3F\n", {}, true},
     {"stack-probe", "/StackProbe.HC", "", "Stack report checks ",

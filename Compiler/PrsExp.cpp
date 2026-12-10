@@ -131,6 +131,31 @@ bool PrsSizeOf(CCmpState &state, bool offset, uint64_t &result)
     ++parens;
   if (cc.token != TK_IDENT)
     return false;
+  // PrsSizeOf in PrsExp.HC also accepts functions and exported symbols.
+  // Their size is the complete span recorded by the source map.
+  if (!offset && !cc.local_var_entry && cc.hash_entry &&
+      (cc.hash_entry->type & (HTT_FUN | HTT_EXPORT_SYS_SYM))) {
+    const auto *sym = reinterpret_cast<const CHashSrcSym *>(cc.hash_entry);
+    const auto *info = static_cast<const CDbgInfo *>(sym->dbg_info);
+    if (!info || info->max_line < info->min_line) {
+      state.parse_error = "Size not defined at ";
+      return false;
+    }
+    const auto *lines = reinterpret_cast<const uint32_t *>(
+        reinterpret_cast<const uint8_t *>(info) + offsetof(CDbgInfo, body));
+    result = lines[size_t(info->max_line) - info->min_line + 1] - lines[0];
+    Lex(state);
+    if (cc.token == '*') {
+      do Lex(state); while (cc.token == '*');
+      result = sizeof(void *);
+    }
+    while (parens--) {
+      if (cc.token != ')')
+        return false;
+      Lex(state);
+    }
+    return cc.token != TK_ERROR;
+  }
   auto *cls = PrsClass(cc);
   uint64_t count = 1, member_offset = 0;
   if (cc.local_var_entry && cc.htc.fun) {
