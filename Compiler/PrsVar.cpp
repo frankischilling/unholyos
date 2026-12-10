@@ -221,20 +221,38 @@ bool PrsFunArgs(CCmpState &state, CHashFun &fun, unsigned depth)
           reinterpret_cast<CHashGeneric *>(cc.hash_entry)->user_data0 == KW_LASTCLASS) {
         member->flags |= MLF_LASTCLASS;
         Lex(state);
-      } else if (cc.token == TK_STR && decl.cls->ptr_stars_cnt) {
-        size_t size;
-        auto *str = LexExtStr(cc, size);
-        if (!str)
-          return false;
-        member->dft_val = reinterpret_cast<uintptr_t>(str);
-        member->flags |= MLF_STR_DFT_AVAILABLE;
       } else {
-        auto *machine = LexTypedExpression2Bin(state, ClassRawType(*decl.cls));
+        const auto old_misc=cc.flags&CCF_HAS_MISC_DATA;
+        cc.flags&=~CCF_HAS_MISC_DATA;
+        auto *machine = LexTypedExpression2Bin(state, ClassRawType(*decl.cls), true);
+        const bool has_misc=cc.flags&CCF_HAS_MISC_DATA;
+        cc.flags|=old_misc;
         if (!machine || !PrsArgEnd(cc.token)) {
           Free(machine);
           return false;
         }
         auto okay = CmpCall(state, machine, member->dft_val);
+        // PrsVar.HC copies a string default before releasing its expression.
+        if (okay && has_misc && decl.cls->ptr_stars_cnt && member->dft_val) {
+          auto *src=reinterpret_cast<const char *>(member->dft_val);
+          if (cc.flags&CCF_AOT_COMPILE) {
+            // Only literal data in this generated allocation is available.
+            auto offset=member->dft_val-reinterpret_cast<uintptr_t>(machine);
+            auto size=MSize(machine);
+            okay=offset<size;
+            if (okay) {
+              size_t i=offset;
+              while (i<size && machine[i]) ++i;
+              okay=i<size;
+            }
+          }
+          auto *str=okay ? StrNew(src,CurrentTask()->data_heap) : nullptr;
+          okay=str!=nullptr;
+          if (okay) {
+            member->dft_val=reinterpret_cast<uintptr_t>(str);
+            member->flags|=MLF_STR_DFT_AVAILABLE;
+          }
+        }
         Free(machine);
         if (!okay)
           return false;

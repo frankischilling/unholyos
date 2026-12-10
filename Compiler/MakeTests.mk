@@ -12,7 +12,7 @@ test-bit-field: $(BIT_FIELD_TEST_ISO) $(BOOT_TEST)
 test: test-bit-field
 
 FUNCTION_RECORDS_TESTS := test-function-records-layout test-array-cast test-mixed-chain \
-	test-lex-expression test-lex-save-points test-source-directives test-fixed-array-init test-size-offset
+	test-lex-expression test-lex-save-points test-source-directives test-fixed-array-init test-size-offset test-lex-literal
 .PHONY: test-function-records-source $(FUNCTION_RECORDS_TESTS)
 test-function-records: test-function-records-source $(FUNCTION_RECORDS_TESTS)
 
