@@ -415,6 +415,75 @@ U0 DepthSpanMeasure()
   DCDel(dc);
 }
 
+U0 OffscreenDitherSpanProbe()
+{
+  CDC *dc=DCNew(19,17),*expected=DCNew(19,17);
+  CTask *task=Fs;
+  I64 pass,prob,i,x,y,z,h,v,n,m,actual_seed,old_seed=task->rand_seed;
+  U32 old_flags=task->task_flags;
+  U16 choice;
+  Bool good=TRUE;
+  DCDepthBufAlloc(dc);
+  DCDepthBufAlloc(expected);
+  for (pass=0;pass<3;pass++) {
+    DCFill(dc,BLUE);
+    DCFill(expected,BLUE);
+    DCDepthBufRst(dc);
+    DCDepthBufRst(expected);
+    i=7*dc->width_internal+6;
+    dc->depth_buf[i]=expected->depth_buf[i]=1;
+    i=4*dc->width_internal+11;
+    dc->depth_buf[i]=expected->depth_buf[i]=-1;
+    prob=pass*32768;
+    if (prob>65535) prob=65535;
+    dc->color=ROPF_PROBABILITY_DITHER|(YELLOW<<16)|RED;
+    if (pass==1) dc->color|=ROP_MONO;
+    dc->dither_probability_u16=prob;
+    Seed(0x12345678);
+    h=GrHLine(dc,22,-4,7,20,-6);
+    v=GrVLine(dc,11,20,-3,19,-4);
+    good=good && !GrHLine(dc,-4,-2,7,0,0);
+    actual_seed=task->rand_seed;
+    Seed(0x12345678);
+    n=0;
+    m=0;
+    for (x=0;x<19;x++) {
+      choice=RandU16;
+      i=7*expected->width_internal+x;
+      z=x-2;
+      if (0<=z<=expected->depth_buf[i]) {
+        expected->depth_buf[i]=z;
+        expected->body[i]=RED;
+        if (choice<prob) expected->body[i]=YELLOW;
+        n++;
+      }
+    }
+    choice=RandU16;
+    for (y=0;y<17;y++) {
+      choice=RandU16;
+      i=y*expected->width_internal+11;
+      z=y-1;
+      if (0<=z<=expected->depth_buf[i]) {
+        expected->depth_buf[i]=z;
+        expected->body[i]=RED;
+        if (choice<prob) expected->body[i]=YELLOW;
+        m++;
+      }
+    }
+    choice=RandU16;
+    good=good && h==n && v==m && actual_seed==task->rand_seed;
+    for (i=0;i<dc->height*dc->width_internal;i++)
+      good=good && dc->body[i]==expected->body[i] &&
+           dc->depth_buf[i]==expected->depth_buf[i];
+  }
+  task->rand_seed=old_seed;
+  task->task_flags=(task->task_flags&~(1<<TASKf_NONTIMER_RAND))|
+    (old_flags&(1<<TASKf_NONTIMER_RAND));
+  DCDel(expected);
+  DCDel(dc);
+  "Offscreen dither %d DONE\n",good;
+}
+
 U0 WindowDitherSpanProbe()
 {
   CDC *dc=DCNew(19,17),*expected=DCNew(19,17);
@@ -496,3 +565,4 @@ AxisLinesMeasure;
 DepthSpanProbe;
 DepthSpanMeasure;
 WindowDitherSpanProbe;
+OffscreenDitherSpanProbe;
