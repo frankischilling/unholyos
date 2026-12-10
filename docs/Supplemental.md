@@ -1,0 +1,72 @@
+# TempleOS supplemental discs
+
+The standard DVD, bootable FAT32 image and original install DVD include all
+three supplemental discs by Terry A. Davis. As in the original post-install
+utility, they are installed under `~/Sup1`, `~/Sup2` and `~/Sup3` in the
+default Home account, preserving the original disc trees and relative includes.
+
+| Source image | Files | SHA-256 |
+| --- | ---: | --- |
+| TOS_Supplemental1.ISO.C | 294 | `fac6ce2eec2b928384ac9d1fec4d50904980f2af0e42775647afa01db1584923` |
+| TOS_Supplemental2.ISO.C | 50 | `5130ab6a6261460d2e437b672cc64fdbedeadc3b92308a7bb61f76092397deaa` |
+| TOS_Supplemental3.ISO.C | 2 | `dc1ed4de6f2a3be9ca129417b36d703e3d8831aae16546cec295e6c804442b01` |
+
+Disc 1 supplies `Sup1Bin`, `Sup1Blog`, `Sup1CodeScraps`, `Sup1Distro`,
+`Sup1Games`, `Sup1Graphics`, `Sup1HDAudio`, `Sup1Hymns`, `Sup1Snd`,
+`Sup1Utils`, `Sup1Videos` and `Sup1Words`. Discs 2 and 3 supply
+`Sup2Hymns` and `Sup3Hymns`.
+
+The 346 files are checked into those same directories in the source tree.
+The 282 original `.Z` archives are stored expanded so their HolyC and
+DolDoc source can be read and edited with normal tools. The remaining
+64 files retain their original bytes, including scripts and media.
+Git does not convert their line endings. These are unmodified reference
+assets, not maintained UnholyOS implementation files. Original attribution
+and notices are retained in the imported material.
+
+`Linux/SupplementalFiles.mk` records the original compression choices.
+The common distribution build restores `.Z` names and compresses their
+contents with the native archive format. The rebuilt archives may differ
+in their compressed representation, but the expanded bytes must match.
+The original images are not required to build UnholyOS.
+
+`Misc/OSInstall.HC` already copies the entire DVD tree to each selected
+installation partition with `CopyTree`. The supplemental directories
+therefore follow the same installation path as the system files.
+The native post-install utility skips the manual disc swaps when the
+corresponding supplemental directories already exist in the account.
+
+Run the full media check with:
+
+```sh
+make -j4 test-supplemental-media
+make -j4 test-distro-boot
+make -j4 test-post-install
+make -j4 test-supplemental-install
+```
+
+The media check reads every supplemental file from the generated RedSea DVD
+and FAT32 boot image, expands the archives, and compares the bytes against
+the checked-in files. The boot test reads examples from each disc in the
+guest, including the large uncompressed `Sup1Blog/NumBible.TXT` file.
+The post-install test checks that bundled accounts skip disc swaps and
+accounts without the supplemental trees retain the original prompts.
+The installation test copies the DVD tree to a disposable FAT32 disk in
+QEMU using the installer\'s `CopyTree` operation, then verifies every
+supplemental payload on the installed disk.
+This verifies packaging and file access; it does not establish that every
+supplemental application can execute correctly.
+
+To reproduce the import in an empty directory, build the host
+`SupplementalMedia` tool and extract each of the three verified images:
+
+```sh
+make build/Linux/SupplementalMedia
+build/Linux/SupplementalMedia extract /path/to/TOS_Supplemental1.ISO.C /path/to/empty-directory
+build/Linux/SupplementalMedia extract /path/to/TOS_Supplemental2.ISO.C /path/to/empty-directory
+build/Linux/SupplementalMedia extract /path/to/TOS_Supplemental3.ISO.C /path/to/empty-directory
+```
+
+The tool refuses to replace existing files and prints the corresponding
+manifest entries. The filesystem layout follows `CRedSeaBoot` and
+`CDirEntry` in the pinned TempleOS `Kernel/KernelA.HH`.

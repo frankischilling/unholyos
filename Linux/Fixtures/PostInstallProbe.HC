@@ -14,7 +14,7 @@ Bool PostInstallAccountFile(U8 *name)
   return res;
 }
 
-U0 PostInstallProbe(Bool staff)
+U0 PostInstallProbe(Bool staff,Bool bundled=FALSE)
 {
   CBlkDev *bd;
   CHashSrcSym *staff_fun,*std_fun;
@@ -31,7 +31,10 @@ U0 PostInstallProbe(Bool staff)
   DirMk("B:/PostHome");
   registry=DocNew("B:/PostInstall.HC.Z");
   sys_registry_doc=registry;
-  blkdev.home_dir="B:/PostHome";
+  if (bundled)
+    blkdev.home_dir="T:/Home";
+  else
+    blkdev.home_dir="B:/PostHome";
   ins_reg.host_vm=VM_QEMU;
   if (staff)
     TOSStaffIns;

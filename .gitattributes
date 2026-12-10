@@ -1,4 +1,5 @@
 Doc/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Sup[123]*/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
 Demo/**/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Start.DD -text
 Doc/Profiler.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

@@ -4,6 +4,7 @@
 #include "TestRainDrops.hpp"
 #include "TestMassSpring.hpp"
 #include "TestPhysicsGames.hpp"
+#include "TestSupplemental.hpp"
 #include "TestGameLifecycle.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
@@ -491,7 +492,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--comm" || mode == "--comm-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
-      mode == "--distro-boot" || mode == "--distro-hd-boot" ||
+      mode == "--distro-boot" || mode == "--distro-hd-boot" || mode == "--supplemental-install" ||
       mode == "--atapi-retry-read" || mode == "--atapi-retry-read-reference" ||
       mode == "--distro-boot-reference" || mode.starts_with("--ring3-demo") ||
       mode == "--stack-grow-demo" || mode == "--stack-grow-demo-reference" ||
@@ -793,8 +794,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       fault_block = (first + 4096 + 3) & ~uint64_t(3);
       WriteQemuDiskFault(optical_fault, "read_aio", fault_block, true);
     }
+    const bool supplemental_install=mode=="--supplemental-install";
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
-                hard_drive ? media : fs::path{}, false,
+                hard_drive ? media : supplemental_install ? dir/"owned.img" : fs::path{},
+                supplemental_install,
                 reference || mode=="--dirty-vga" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
@@ -812,6 +815,17 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .desktop = CDesktopTest::None};
     WaitDistroDesktop(test,hard_drive && !reference ? "D:/Home>" : "T:/Home>",
                      mode=="--account-home-reference");
+    if (supplemental_install) {
+      test.vm.ResetDeadline(300s);
+      test.cmd("WinMax;AutoComplete(0);");
+      test.enter_setup("if(!Let2Drv('C',0))ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);");
+      test.cmd(R"("SUPPLEMENTAL INSTALL %d DONE\n",CopyTree("::/","C:/")>0;)");
+      test.wait([&](const auto &cells) {
+        return test.visible(cells).find("SUPPLEMENTAL INSTALL 1 DONE")!=std::string::npos;
+      },"Supplemental installation did not finish",6000);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--account-home")) {
       VerifyAccountHome(test);
       vm.Quit();
@@ -1303,6 +1317,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     Check(terminal.find(hard_drive ? "Startup Tmp 1 1 0" : "Startup Tmp 0 1 1") !=
               std::string::npos,
           "Unexpected temporary directory state for the boot drive");
+    if (!reference && (mode=="--distro-boot" || mode=="--distro-hd-boot"))
+      VerifySupplementalGuest(test);
     if (mode=="--distro-hd-boot")
       VerifyDolDocHelp(test);
     vm.Quit();
