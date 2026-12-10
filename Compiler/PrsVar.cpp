@@ -232,25 +232,28 @@ bool PrsFunArgs(CCmpState &state, CHashFun &fun, unsigned depth)
           return false;
         }
         auto okay = CmpCall(state, machine, member->dft_val);
-        // PrsVar.HC copies a string default before releasing its expression.
-        if (okay && has_misc && decl.cls->ptr_stars_cnt && member->dft_val) {
+        // PrsVar.HC copies string defaults regardless of the declared type.
+        // A 64-bit integer argument can carry a literal address as well.
+        if (okay && has_misc && member->dft_val) {
           auto *src=reinterpret_cast<const char *>(member->dft_val);
-          if (cc.flags&CCF_AOT_COMPILE) {
-            // Only literal data in this generated allocation is available.
-            auto offset=member->dft_val-reinterpret_cast<uintptr_t>(machine);
-            auto size=MSize(machine);
-            okay=offset<size;
+          const auto type=ClassRawType(*decl.cls);
+          const bool pointer=decl.cls->ptr_stars_cnt;
+          const bool word=type==RT_I64 || type==RT_U64;
+          const auto offset=member->dft_val-reinterpret_cast<uintptr_t>(machine);
+          const auto size=MSize(machine);
+          size_t end=offset;
+          while (end<size && machine[end]) ++end;
+          const bool literal=end<size;
+          // AOT must not capture arbitrary addresses from the compiling task.
+          // For integer arguments, a scalar result need not be a string at all.
+          if (pointer || (word && literal)) {
+            okay=!(cc.flags&CCF_AOT_COMPILE) || literal;
+            auto *str=okay ? StrNew(src,CurrentTask()->data_heap) : nullptr;
+            okay=str!=nullptr;
             if (okay) {
-              size_t i=offset;
-              while (i<size && machine[i]) ++i;
-              okay=i<size;
+              member->dft_val=reinterpret_cast<uintptr_t>(str);
+              member->flags|=MLF_STR_DFT_AVAILABLE;
             }
-          }
-          auto *str=okay ? StrNew(src,CurrentTask()->data_heap) : nullptr;
-          okay=str!=nullptr;
-          if (okay) {
-            member->dft_val=reinterpret_cast<uintptr_t>(str);
-            member->flags|=MLF_STR_DFT_AVAILABLE;
           }
         }
         Free(machine);

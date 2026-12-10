@@ -960,6 +960,13 @@ these warnings in its summary. Function headers follow `PrsFunJoin` and
 and numeric and string defaults. The comparison uses the earlier argument
 count and the reference limit for variadic member lists. AOT compilation
 skips the runtime bindings that UnholyOS seeds in its compiler table.
+`PrsVar.HC::PrsVarLst` owns string defaults even when a string address is
+declared as an integer word. `PrsVar.cpp::PrsFunArgs` copies a terminated
+literal address in the generated expression allocation for `I64` and
+`U64` arguments and marks it with `MLF_STR_DFT_AVAILABLE`. The existing
+AOT string-constant emission then places the value in the module instead
+of embedding an address from the compiling task. Scalar expressions and
+the existing AOT restrictions on nonliteral addresses are unchanged.
 `PrsNoWarn` accepts a comma-separated list of local names and marks their
 `CMemberLst` entries. The function parser uses the lexer-maintained use
 counts to report unused locals and unnecessary `no_warn` statements.

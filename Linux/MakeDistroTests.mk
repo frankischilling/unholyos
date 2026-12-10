@@ -41,6 +41,7 @@ DISTRO_APP_TESTS += test-debugger-demos
 DISTRO_APP_TESTS += test-dictionary-marker
 DISTRO_APP_TESTS += test-statement-diagnostics test-core-language-demos test-keyboard-lookup
 DISTRO_APP_TESTS += test-global-initializers
+DISTRO_APP_TESTS += test-word-defaults
 DISTRO_APP_TESTS += test-static-initializers
 DISTRO_APP_TESTS += test-aot-module-order
 DISTRO_APP_TESTS += test-aot-import-calls

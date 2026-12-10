@@ -323,6 +323,7 @@ static void PrintBootUsage(const char *program)
             << " --keyboard-lookup[-reference] qemu image.iso capture-dir\n"
             << " --statement-diagnostics[-reference] qemu image.iso capture-dir\n"
             << " --global-initializers[-reference] qemu image.iso capture-dir\n"
+            << " --word-defaults[-reference] qemu image.iso capture-dir\n"
             << " --static-initializers[-reference] qemu image.iso capture-dir\n"
             << " --aot-module-order[-reference] qemu image.iso capture-dir\n"
             << " --aot-import-calls[-reference] qemu image.iso capture-dir\n"
