@@ -608,8 +608,28 @@ static bool LexBit(const uint32_t *map, int64_t ch)
   return map[ch >> 5] & (uint32_t{1} << (ch & 31));
 }
 
+static size_t LexSkipBuffered(CCmpCtrl &cc,const uint32_t *map,size_t limit)
+{
+  const auto *start=cc.cur_buf_ptr;
+  if (!start || (cc.flags&CCF_USE_LAST_U16) || (cc.opts&OPTF_ECHO))
+    return 0;
+  const auto *p=start;
+  for (;limit;--limit,++p) {
+    const auto ch=static_cast<uint8_t>(*p);
+    // LexGetChar handles controls, the end of a buffer and echoed text.
+    if (ch<' ' || !LexBit(map,ch))
+      break;
+  }
+  if (p!=start) {
+    cc.cur_buf_ptr=p;
+    cc.last_U16=static_cast<uint8_t>(p[-1]);
+  }
+  return p-start;
+}
+
 extern "C" void LexSkipEolCpp(CCmpCtrl &cc)
 {
+  LexSkipBuffered(cc,char_bmp_non_eol,SIZE_MAX);
   while (LexBit(char_bmp_non_eol, LexGetChar(cc))) {}
 }
 
@@ -636,6 +656,12 @@ static int64_t LexIdent(CCmpCtrl &cc, int64_t ch, bool raw)
       return cc.token = TK_ERROR;
     int64_t script = LexScriptChar(ch);
     buf[size++] = static_cast<char>(script ? script : ch);
+    const auto *rest=cc.cur_buf_ptr;
+    const auto count=LexSkipBuffered(cc,cc.char_bmp_alpha_numeric,sizeof(buf)-1-size);
+    if (count) {
+      MemCpy(buf+size,rest,count);
+      size+=count;
+    }
     ch = LexGetChar(cc);
   } while (LexBit(cc.char_bmp_alpha_numeric, ch) || LexScriptChar(ch));
   if (ch)

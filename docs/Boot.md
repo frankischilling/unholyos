@@ -1163,6 +1163,27 @@ checks on a 51-byte path at 167–168 ms before the retry change and
 27–28 ms after it. The 128 checks on a synthetic 970-byte path
 took 1.05–1.07 seconds before the change and 2.5–2.9 ms after it.
 
+### Original lexer and registry templates
+
+`test-language-templates` runs Terry A. Davis's unmodified `Lex1.HC`
+and `Registry1.HC` from the distribution DVD. It checks the eight
+tokens from a plain source file and its compressed include, then
+checks that the registry template reads and saves the same
+floating-point score on a RedSea RAM drive. A separate lexer loop
+checks the token count and checksum for 8,192 lines of identifiers,
+integers and comments.
+
+```sh
+make -j4 test-language-templates
+build/Linux/TestBoot --language-templates-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/language-templates-reference
+```
+
+The test uses QEMU 8.2.2 with `pc`, `qemu64`, one vCPU and 512 MiB.
+Two paired GCC runs on one host CPU lexed 49,152 tokens in
+1.25–1.28 seconds before the buffered scan and 0.43–0.47 seconds after.
+All four runs produced checksum `59D297C04133E325`.
+
 ## DolDoc file utilities
 
 `DocUtilsProbe.HC` removes the cursor from a compressed text file
