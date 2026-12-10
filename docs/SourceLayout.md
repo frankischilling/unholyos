@@ -2755,6 +2755,13 @@ Hidden sprites can receive the cursor, while entries marked
 TempleOS exhausts the tag counter to -1. With `DOCEF_FROM_START`, that
 places the tested pixels one character after the tag.
 
+`DocRecalc.HC::DocRecalc` rebuilds numeric binary labels such as `<12>`
+from the entry's current resource number on a full layout pass. Partial
+screen refreshes leave the label in place. A sprite also supplies its
+displayed label as the resource title when the resource has none.
+`DocBinTagProbe.HC` checks the label, following text position, and title
+in both guests.
+
 `SpriteTypeMask` in `SpriteNew.cpp` walks the packed attachment within
 its declared length. `DocRecalc.cpp` uses that mask to apply the preview
 transform to mesh and shiftable mesh sprites. It samples time once per
