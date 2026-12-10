@@ -6321,6 +6321,14 @@ allocates from the original input length, trims bytes selected in
 `char_bmp_white_space`, then duplicates a trailing semicolon and
 appends the newline used by the lexer.
 
+`Compiler/Lex.cpp` scans buffered identifier and line comment bytes
+in runs using the active character bitmaps. `LexGetChar` still handles
+control bytes, lookahead, echo and transitions between input buffers.
+`Compiler/AsmInit.cpp` exports `TK_CHAR_CONST` with the value from
+`Kernel/KernelA.HH` so HolyC programs can name the token returned by
+`Lex`. The DVD includes Terry A. Davis's original
+`Demo/Templates/Lex1.HC` and `Demo/Templates/Registry1.HC`.
+
 `Adam/MakeAdam.cpp` supplies the AOT signatures of `TaskMemAlloced`
 and `TaskMemUsed` from `Adam/AMem.HC`. A loaded module resolves
 those names to the original HolyC functions compiled during startup.

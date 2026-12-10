@@ -704,7 +704,7 @@ static bool CmpFillHash(CHashTable *table)
       {"CCF_DONT_FREE_BUF", "8"}, {"CCF_USE_LAST_U16", "0x0200000000"},
       {"CCf_USE_LAST_U16", "33"},
       {"TK_EOF", "0"}, {"TK_IDENT", "0x100"}, {"TK_STR", "0x101"}, {"TK_I64", "0x102"},
-      {"TK_F64", "0x104"},
+      {"TK_CHAR_CONST", "0x103"}, {"TK_F64", "0x104"},
       {"DOCF_OVERSTRIKE", "0x100000000"},
       {"RS_ATTR_DIR", "0x10"}, {"RS_ATTR_DELETED", "0x100"},
       {"BDF_READ_ONLY", "4"}, {"BDF_READ_ONLY_OVERRIDE", "8"},

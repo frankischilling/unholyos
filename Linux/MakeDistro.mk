@@ -68,6 +68,10 @@ FILE_TEMPLATE_DEMOS := $(addprefix Demo/Templates/,Util1.HC Util2.HC)
 FILE_MASK_RETRY_PROBE := Linux/Fixtures/FileMaskRetryProbe.HC
 DISTRO_MEDIA += $(FILE_TEMPLATE_DEMOS) $(FILE_MASK_RETRY_PROBE)
 DISTRO_ARGS += $(foreach asset,$(FILE_TEMPLATE_DEMOS) $(FILE_MASK_RETRY_PROBE),--file-at $(asset) $(asset))
+LANGUAGE_TEMPLATE_DEMOS := $(addprefix Demo/Templates/,Lex1.HC Registry1.HC)
+LANGUAGE_TEMPLATE_PROBE := Linux/Fixtures/LanguageTemplatesProbe.HC
+DISTRO_MEDIA += $(LANGUAGE_TEMPLATE_DEMOS) $(LANGUAGE_TEMPLATE_PROBE)
+DISTRO_ARGS += $(foreach asset,$(LANGUAGE_TEMPLATE_DEMOS) $(LANGUAGE_TEMPLATE_PROBE),--file-at $(asset) $(asset))
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
 	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \
