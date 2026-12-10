@@ -1,4 +1,5 @@
 #include "../Kernel/KernelA.hpp"
+#include "../Compiler/NativeLink.hpp"
 #include "BootMedia.hpp"
 
 #include <algorithm>
@@ -18,6 +19,32 @@ static void Check(bool okay, const std::string &message)
 {
   if (!okay)
     throw std::runtime_error(message);
+}
+
+extern "C" uint8_t *NativeLinkAlloc(size_t size,void *)
+{
+  return static_cast<uint8_t *>(std::calloc(1,size));
+}
+
+extern "C" void NativeLinkFree(void *ptr)
+{
+  std::free(ptr);
+}
+
+static void CheckNativeLink(const Bytes &object,const Bytes &bindings,
+                            const Bytes *expected,const std::string &name)
+{
+  size_t size=1;
+  int64_t error=-1;
+  auto *bytes=NativeLinkCpp(object.data(),object.size(),
+      reinterpret_cast<const char *>(bindings.data()),bindings.size(),
+      &size,&error,nullptr);
+  const bool okay=expected ? bytes && error==NL_OK && size==expected->size() &&
+      std::equal(expected->begin(),expected->end(),bytes) :
+      !bytes && error!=NL_OK && !size;
+  NativeLinkFree(bytes);
+  Check(okay,"Native linker disagrees with MakeBIN: "+name+
+      " (error "+std::to_string(error)+")");
 }
 
 template <class T> static T ReadRecord(const Bytes &bytes, size_t offset)
@@ -267,6 +294,7 @@ int main(int argc, char **argv)
 
     const auto object = FileRead(input);
     auto binding_bytes = FileRead(binding_path);
+    CheckNativeLink(object,binding_bytes,&module,"valid module");
     std::string bindings(binding_bytes.begin(), binding_bytes.end());
     std::erase(bindings, '\r');
     const Bytes retained{'E', 'x', 'i', 's', 't', 'i', 'n', 'g', 0, 0xFF, 0xA5};
@@ -283,6 +311,8 @@ int main(int argc, char **argv)
             "MakeBIN accepted " + name);
       Check(FileRead(rejected_output) == retained,
             "MakeBIN replaced existing output after rejecting " + name);
+      if (std::filesystem::exists(bad_bindings))
+        CheckNativeLink(FileRead(bad_input),FileRead(bad_bindings),nullptr,name);
       rejected++;
     };
     auto RejectObject = [&](const std::string &name, const Bytes &bad) {

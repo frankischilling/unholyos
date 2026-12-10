@@ -1,0 +1,7 @@
+entry NativeLinkMain
+export NativeLinkHC NativeLink
+export NativeLinkFileHC NativeLinkFile
+import native NativeLinkAlloc __unholyos_sysv.CAlloc
+import native NativeLinkFree __unholyos_sysv.Free
+import native NativeLinkRead __unholyos_sysv.FileReadCpp
+import native NativeLinkWrite __unholyos_sysv.FileWriteCpp
