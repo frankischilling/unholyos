@@ -671,7 +671,12 @@ Each primitive uses `PrsClassNew`'s existing allocation for one base
 record and four pointer records. `PrsClass` accepts both zero-width
 raw types, and the explicit cast path in `PrsExp.cpp` accepts them as
 source or destination types. It still rejects unsupported aggregate
-casts and other invalid zero-size classes. `BackC.cpp::CCodeOut::Convert`
+casts. The declaration paths follow `Compiler/PrsStmt.HC::PrsClass`
+and `Compiler/PrsVar.HC::PrsVarLst` for complete classes and declarations
+with zero storage width. They distinguish them from incomplete
+external classes, preserve their member offsets, and allow address
+expressions without allocating extra space in the stack frame or AOT
+image. `BackC.cpp::CCodeOut::Convert`
 leaves floating-point results unconverted when either side is `I0` or
 `U0`.
 

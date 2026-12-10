@@ -50,8 +50,7 @@ static bool PrsClassBody(CCmpState &state, CHashClass &owner, bool overlay,
       if (!PrsType(state, base, decl) || !decl.name)
         return false;
       auto *cls = decl.cls;
-      if ((cls->flags & CF_EXTERN) || cls->size < 0 ||
-          (!cls->size && !IsVoid(ClassRawType(*cls))))
+      if (!ClassComplete(*cls))
         return false;
       auto offset = overlay ? origin : owner.size;
       auto *member = MemberAdd(owner, decl.name, *cls, offset, &state);
@@ -141,7 +140,7 @@ CHashClass *PrsClassDef(CCmpState &state, bool overlay, bool forward,
   cc.flags |= CCF_CLASS_DOL_OFFSET;
   okay = okay && PrsClassBody(state, *cls, overlay, 0);
   cls->size += cls->neg_offset;
-  okay = okay && cls->size > 0 && cls->size <= INT32_MAX;
+  okay = okay && cls->size >= 0 && cls->size <= INT32_MAX;
   cc.flags = (cc.flags & ~CCF_CLASS_DOL_OFFSET) | old_flag;
   cc.class_dol_offset = old_offset;
   if (!okay) {
