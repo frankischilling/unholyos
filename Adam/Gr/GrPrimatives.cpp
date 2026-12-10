@@ -360,11 +360,59 @@ static bool GrLinePlot(CDC *dc, int64_t x, int64_t y, int64_t z)
   return true;
 }
 
+extern "C" {
+uintptr_t gr_line_source;
+void GrLineGuestHC();
+}
+
+void GrBindLineSource(CHashFun &line)
+{
+  auto *guest = reinterpret_cast<uint8_t *>(GrLineGuestHC);
+  if (line.exe_addr != guest) {
+    __atomic_store_n(&gr_line_source, reinterpret_cast<uintptr_t>(line.exe_addr),
+                     __ATOMIC_RELEASE);
+    line.exe_addr = guest;
+  }
+}
+
+extern "C" int64_t GrLineSolidCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
+                                  int64_t y2, int64_t step, int64_t start)
+{
+  if (!dc || y1 != y2 || step != 1 || start || dc->brush || !dc->body ||
+      (dc->flags & (DCF_SCRN_BITMAP | DCF_LOCATE_NEAREST |
+                    DCF_RECORD_EXTENTS | DCF_DONT_DRAW)))
+    return -1;
+  const auto color = dc->color;
+  if ((color.c0.rop != ROPB_EQU && color.c0.rop != ROPB_MONO) ||
+      (color.c1.rop & (ROPBF_DITHER | ROPBF_PROBABILITY_DITHER)))
+    return -1;
+  if (!DCClipLine(dc, &x1, &y1, &x2, &y2))
+    return false;
+
+  const auto left = x1 <= x2 ? x1 : x2;
+  const auto right = x1 <= x2 ? x2 : x1;
+  auto *dst = dc->body + dc->width_internal * y1 + left;
+  auto count = right - left + 1;
+  dc->db_z = 0;
+  if (count >= 8) {
+    const auto words = count / 4;
+    MemSetU32(reinterpret_cast<uint32_t *>(dst), color.c0.color * 0x01010101U,
+              words);
+    dst += words * 4;
+    count %= 4;
+  }
+  MemSet(dst, color.c0.color, count);
+  return true;
+}
+
 extern "C" uint64_t GrLineCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
                               int64_t y2, int64_t step, int64_t start)
 {
   if (!dc)
     dc = gr.dc;
+  auto solid = GrLineSolidCpp(dc, x1, y1, x2, y2, step, start);
+  if (solid >= 0)
+    return solid;
   auto *db = dc->depth_buf;
   dc->depth_buf = nullptr;
   bool res;

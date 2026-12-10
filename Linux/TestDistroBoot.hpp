@@ -14,6 +14,7 @@
 #include "TestDiskDemos.hpp"
 #include "TestFileTemplates.hpp"
 #include "TestLanguageTemplates.hpp"
+#include "TestHorizontalLines.hpp"
 #include "TestDictionaryMarker.hpp"
 #include "TestSunMoon.hpp"
 #include "TestPrimes.hpp"
@@ -424,6 +425,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--clean-vga" || mode == "--clean-vga-reference" ||
       mode == "--dirty-vga" || mode == "--dirty-vga-reference" ||
       mode == "--screen-overlay" || mode == "--screen-overlay-reference" ||
+      mode == "--horizontal-lines" || mode == "--horizontal-lines-reference" ||
       mode == "--math-audio-demo" || mode == "--math-audio-demo-reference" ||
       mode == "--keyboard-sound-demos" || mode == "--keyboard-sound-demos-reference" ||
       mode == "--sun-moon" || mode == "--sun-moon-reference" ||
@@ -681,6 +683,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Linux/Fixtures/LanguageTemplatesProbe.HC",
                             "LanguageTemplatesProbe.HC","Linux/Fixtures");
     }
+    if (mode == "--horizontal-lines")
+      VerifyHostModuleMedia(media,"Linux/Fixtures/HorizontalLinesProbe.HC",
+                            "HorizontalLinesProbe.HC","Linux/Fixtures");
     if (mode == "--dictionary-marker") {
       VerifyHostModuleMedia(media,"Demo/SuggestSpelling.HC","SuggestSpelling.HC","Demo");
       VerifyHostModuleMedia(media,"Linux/Fixtures/DictionaryMarkerProbe.HC",
@@ -867,6 +872,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--language-templates")) {
       VerifyLanguageTemplates(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--horizontal-lines")) {
+      VerifyHorizontalLines(test);
       vm.Quit();
       return 0;
     }

@@ -141,7 +141,7 @@ extern "C" bool GrInitStart(CHashTable *table)
     auto *fun=reinterpret_cast<CHashFun *>(HashSingleTableFind(name,table,HTT_FUN));
     return fun && fun->exe_addr && fun->cls.sym.dbg_info ? fun : nullptr;
   };
-  auto *blot=source("GrBlot"),*diff=source("DCDiff");
+  auto *blot=source("GrBlot"),*diff=source("DCDiff"),*line=source("GrLine");
   if (!blot || !diff)
     return false;
   // Older compiler modules call this entry directly.
@@ -160,5 +160,7 @@ extern "C" bool GrInitStart(CHashTable *table)
   gr.fp_final_scrn_update=reinterpret_cast<uintptr_t>(WinFinalUpdateHC);
   gr.fp_wall_paper=reinterpret_cast<uintptr_t>(BootTextLayerHC);
   GrBindBitmapSource(*blot,*diff);
+  if (line)
+    GrBindLineSource(*line);
   return true;
 }

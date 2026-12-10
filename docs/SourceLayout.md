@@ -1544,6 +1544,16 @@ The 2D variants temporarily bypass the depth buffer. The transformed
 flag after plotting. `F64ArgBits` in `Kernel/KMathA.asm` follows
 the reference `_ARG` x87 instruction sequence.
 
+`GrLineCpp` follows `GrPrimatives.HC::GrLine` and clips an unbrushed,
+unit-step line before drawing. A solid horizontal line in an offscreen
+bitmap fills the clipped span with wide stores and a byte tail. It
+sets `db_z` to zero.
+Adam binds its compiled HolyC entry to the adapter in
+`GrPrimatives.asm`. That adapter uses the same fast path and passes
+screen coverage, dithering, extents, collision and other raster
+operations to the saved HolyC body. Kernel imports such as the
+sprite mesh editor still enter through `GrLineHC` in `KUtils.asm`.
+
 ## Regular polygons and splines
 
 `Adam/Gr/GrMath.cpp` follows `RegPoly`, `Bezier2`, `Bezier3`, `BSpline2`
