@@ -976,7 +976,7 @@ constexpr CTextProbe task_output_probe{
 
 constexpr CTextProbe task_wait_probe{
     "task-wait", "/TaskWaitProbe.HC", "", "Task waits ", "DONE",
-    "Task waits 1F DONE\n", {}, true};
+    "Task waits FF DONE\n", {}, true};
 
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",

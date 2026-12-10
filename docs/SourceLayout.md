@@ -1069,6 +1069,12 @@ and `InputFilterTask` in `Kernel/SerialDev/Message.HC`. The compiler
 inlines `GetRFlags` and exposes the queue fields and message constants
 used by these APIs.
 
+`TaskWait` and `JobResGet` in `Kernel/JobWait.cpp` follow
+`Kernel/Job.HC`. The build keeps frame pointers in this translation
+unit so the scheduler saves a valid `RBP` when either wait yields.
+`TaskCaller` and `CallerRep` can use that frame to follow the call
+back to the waiting HolyC program.
+
 `JobQue` selects the target CPU's Seth queue. `JobRunOne` runs HolyC
 callbacks and completes them through the existing result queue.
 `JobPost` clears the receiving task's idle and awaiting-message flags
