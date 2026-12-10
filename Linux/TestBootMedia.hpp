@@ -711,7 +711,7 @@ static void VerifyHome(const Bytes &disc, uint64_t root, bool supplemental)
           "Expected an empty RedSea Home fixture");
     return;
   }
-  std::set<std::string_view> expected{"Sup1", "Sup2", "Sup3"};
+  std::set<std::string_view> expected{"Sup1", "Sup2", "Sup3", "Supplemental"};
   for (size_t entry = pos + 128; entry < end; entry += 64) {
     const auto name = RedSeaName(disc, entry);
     if (name.empty())
