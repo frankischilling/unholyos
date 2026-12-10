@@ -3315,6 +3315,14 @@ the explicitly writable device policy. Concurrent open-stream coherence,
 general truncation, transactional recovery, and full error-path parity
 remain pending.
 
+The HolyC `FOpen` entry raises `Drv` for an invalid drive and `File` when
+a FAT32 contiguous stream is requested without the contiguous filename
+attribute, following `Kernel/BlkDev/DskCFile.HC::FOpen`. Failed opens
+release their allocations before raising. C++ callers retain the
+null-returning open path, including the optical-image module. The FAT32
+cluster probe checks both read and write rejection, unchanged file
+contents and successful ordinary opens.
+
 FAT32 chain validation follows each link in order and checks for cycles with
 a moving checkpoint. `DskDrv.cpp::DrvFATLoad` reads through the drive cache,
 as `DskDrv.HC::DrvFATBlkSet` does through `BlkRead`. Zero-filling a file
