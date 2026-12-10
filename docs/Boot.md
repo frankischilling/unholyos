@@ -2207,7 +2207,10 @@ ISO. The screen test also checks that the demo reaches VGA.
 `test-horizontal-lines` checks reversed endpoints, clipping, row
 padding, the preserved depth buffer, extents, draw suppression and
 dither. It also measures 32,768 clipped horizontal lines and checks
-the resulting offscreen bitmap.
+the resulting offscreen bitmap. The depth cases check both lanes of
+a depth comparison, equal and negative values, clipped endpoints,
+interpolation, and dither. A second 32,768-line workload measures
+offscreen depth-tested drawing at a constant depth.
 
 ```sh
 make -j4 test-horizontal-lines

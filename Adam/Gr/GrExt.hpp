@@ -65,6 +65,7 @@ extern "C" uint64_t DCSymmetry3SetCpp(CDC *dc, int64_t x1, int64_t y1,
 extern "C" int64_t GrPeek0Cpp(CDC *dc, int64_t x, int64_t y);
 extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img);
 void GrBindBitmapSource(CHashFun &blot,CHashFun &diff);
+void GrBindHLineSource(CHashFun &line);
 void GrBindLineSource(CHashFun &line);
 CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page);
 void DCDelForDraw(CDC *dc,bool dedicated_page);

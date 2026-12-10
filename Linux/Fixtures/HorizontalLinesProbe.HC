@@ -75,5 +75,82 @@ U0 HorizontalLinesMeasure()
   "Horizontal lines %016X %d DONE\n",digest,elapsed;
 }
 
+U0 HorizontalDepthProbe()
+{
+  CDC *dc=DCNew(19,4);
+  I32 *depth;
+  I64 i,checks=0,n,expected;
+  Bool good;
+  DCDepthBufAlloc(dc);
+  DCFill(dc,BLUE);
+  depth=dc->depth_buf+dc->width_internal;
+  dc->body[dc->width_internal+19]=123;
+  depth[19]=456;
+  depth[1]=I32_MIN;
+  depth[4]=6;
+  depth[5]=7;
+  depth[7]=6;
+  depth[8]=-1;
+  dc->color=RED;
+  n=GrHLine(dc,24,1,1,7,7);
+  good=n==14;
+  for (i=1;i<19;i++)
+    if (i==1 || i==4 || i==7 || i==8)
+      good=good && GrPeek(dc,i,1)==BLUE && depth[i]<7;
+    else
+      good=good && GrPeek(dc,i,1)==RED && depth[i]==7;
+  if (good && GrPeek(dc,0,1)==BLUE && depth[0]==I32_MAX &&
+      dc->body[dc->width_internal+19]==123 && depth[19]==456)
+    checks|=1;
+  dc->color=ROP_MONO|GREEN;
+  if (GrHLine(dc,-9,19,2,I32_MAX,I32_MAX)==19 &&
+      GrPeek(dc,0,2)==GREEN && GrPeek(dc,18,2)==GREEN)
+    checks|=2;
+  dc->color=WHITE;
+  if (!GrHLine(dc,0,18,2,-1,-1) && GrPeek(dc,8,2)==GREEN)
+    checks|=4;
+  if (GrHLine(dc,1,5,3,1,5)==5 &&
+      dc->depth_buf[3*dc->width_internal+1]==1 &&
+      dc->depth_buf[3*dc->width_internal+5]==5)
+    checks|=8;
+  dc->color=ROPF_DITHER|(YELLOW<<16)|RED;
+  good=GrHLine(dc,1,12,0,11,11)==12;
+  for (i=1;i<=12;i++) {
+    expected=RED;
+    if (i&1)
+      expected=YELLOW;
+    good=good && GrPeek(dc,i,0)==expected && dc->depth_buf[i]==11;
+  }
+  if (good)
+    checks|=16;
+  DCDel(dc);
+  "Horizontal depth checks %X DONE\n",checks;
+}
+
+U0 HorizontalDepthMeasure()
+{
+  CDC *dc=DCNew(637,64);
+  I64 i,elapsed,n=0;
+  U64 digest=14695981039346656037;
+  F64 start;
+  DCDepthBufAlloc(dc);
+  DCFill(dc,BLACK);
+  start=tS;
+  for (i=0;i<32768;i++) {
+    dc->color=(i+(i>>6))&15;
+    n+=GrHLine(dc,685-(i&3),-14-(i&7),i&63,42,42);
+  }
+  elapsed=ToI64((tS-start)*1000000);
+  for (i=0;i<dc->height*dc->width_internal;i++)
+    digest=(digest^dc->body[i])*1099511628211;
+  if (n==32768*637 && dc->depth_buf[636]==42)
+    "Horizontal depth %016X %d DONE\n",digest,elapsed;
+  else
+    "Horizontal depth returned %d\n",n;
+  DCDel(dc);
+}
+
 HorizontalLinesProbe;
 HorizontalLinesMeasure;
+HorizontalDepthProbe;
+HorizontalDepthMeasure;

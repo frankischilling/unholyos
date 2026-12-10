@@ -19,4 +19,13 @@ static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
   Check(screen.find("Horizontal line checks 1F DONE")!=screen.npos,
         "Horizontal lines changed the raster, depth buffer, extents or dither");
   std::cout<<"Horizontal line checksum "<<match[2]<<" in "<<match[3]<<" us\n";
+
+  const std::regex depth(R"((^|\n). *Horizontal depth (6A14D004C93F7AA5) ([0-9]+) DONE)");
+  test.wait([&](const auto &cells) {
+    screen=test.visible(cells);
+    return std::regex_search(screen,match,depth);
+  },"The depth line benchmark did not produce the reference checksum",1000);
+  Check(screen.find("Horizontal depth checks 1F DONE")!=screen.npos,
+        "Horizontal spans changed depth tests, interpolation, dither or row padding");
+  std::cout<<"Horizontal depth checksum "<<match[2]<<" in "<<match[3]<<" us\n";
 }
