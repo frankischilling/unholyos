@@ -12,12 +12,6 @@ extern "C" void ClipDelCpp()
     DocRst(*sys_clip_doc, true);
 }
 
-static bool ClipData(const CDocEntryBase &entry)
-{
-  return entry.Type() == DOCT_DATA || entry.Type() == DOCT_HEX_ED ||
-         entry.Type() == DOCT_CHECK_BOX;
-}
-
 static void ClipCopySel(CDoc &doc, CDoc &clip, bool cut)
 {
   CDocLock lock(doc);
@@ -26,7 +20,7 @@ static void ClipCopySel(CDoc &doc, CDoc &clip, bool cut)
   if (!copy)
     return;
   for (auto *entry = doc.head.next; entry != &doc.head; entry = entry->next) {
-    if (!(entry->type & ATTRF_SEL) || ClipData(*entry))
+    if (!(entry->type & ATTRF_SEL) || DocDataEntry(*entry))
       continue;
     auto *selected = DocEntryCopy(*copy, *entry);
     if (!selected) {
@@ -133,7 +127,7 @@ extern "C" CDoc *DocCopyCpp(CDoc *doc, CDocEntryBase *start, CDocEntryBase *end)
   auto *head = &doc->head;
   if (start != head && (start->last != end || end == head)) {
     do {
-      if (!ClipData(*start)) {
+      if (!DocDataEntry(*start)) {
         auto *entry = DocEntryCopy(*copy, *start);
         if (!entry) {
           DocDelCpp(copy);

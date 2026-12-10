@@ -5605,6 +5605,12 @@ to build its sprite hash table.
 `Adam/DolDoc/DocInit.cpp` publishes `ST_DOC_CMDS`, `ST_DOC_FLAGS`, and
 `ST_LINK_TYPES` in Adam's symbol table in the order and byte encoding of
 `Adam/DolDoc/DocInit.HC`. Child tasks inherit the definitions.
+Markup parsing and serialization read the exported `doldoc` default
+flag arrays. Document serialization and clipboard copies use its
+`type_flags_data` bitmap, and form navigation uses `type_flags_form`.
+List labels are allocated on the document's memory task heap.
+The document callback fixtures check modified classifications,
+save/reopen on a RAM drive, and cross-task list label ownership.
 
 `Adam/DolDoc/DocTree.cpp` follows the reference tree paths and relative
 indent records. It finds existing branches, creates nested missing branches,
@@ -6400,7 +6406,9 @@ the pinned TempleOS source by Terry A. Davis. The default
 pinned TempleOS tree (blob `d63ea62edbfb0444fb6a7ebcc9fafe216edaded1`).
 The default `MakeHome` loads it after `HeapLog`. HolyC reads
 `CTask.fpu_mmx` at byte `0x1B0` to account for the task's live FPU
-save area. The compiler also declares the native `DocSize` entry.
+save area. The compiler also declares the native `DocSize` and
+`DocEntrySize` entries. The latter counts the entry allocation and
+its owned payloads, leaving binary allocations to the document total.
 
 `Compiler/Lex.cpp` follows `Compiler/Lex.HC::CmpCtrlNew` and
 `CmpCtrlSize`. The active JIT, AOT, DolDoc and menu compiler controls
