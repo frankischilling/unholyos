@@ -45,10 +45,10 @@ U0 DocRecalcEntriesProbe()
   DocDel(doc);
 
   doc=DocNew;
-  entry=DocPrint(doc,"$$FG,1$$tint");
+  entry=DocPrint(doc,"$$BG,0$$$$FG,1$$tint");
   entry->attr=0xA3;
   DocRecalc(doc);
-  if (entry->next->type.u8[1]==(doc->settings_head.cur_text_attr&0xF0|0xA3))
+  if (entry->next->type.u8[1]==0xA3)
     checks|=16;
   DocDel(doc);
 
