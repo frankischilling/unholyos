@@ -1,7 +1,7 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL GrPeekHC
-EXTERN GrPeekCpp
+GLOBAL GrPeekHC,GrLineHC
+EXTERN GrPeekCpp,GrLineCpp,GrLineSolidCpp,gr_line_source
 
 %define CDC_WIDTH	16
 %define CDC_WIDTH_INTERNAL	20
@@ -45,3 +45,31 @@ GrPeekHC:
 	RET	24
 
 HOLYC_CPP GrPeekWindowHC,GrPeekCpp,3
+
+GrLineHC:
+	MOV	RAX,[RSP+24]
+	CMP	RAX,[RSP+40]
+	JNE	.source
+	MOV	RAX,[RSP+8]
+	TEST	RAX,RAX
+	JZ	.source
+	TEST	DWORD [RAX+CDC_FLAGS],DCF_SCRN_BITMAP
+	JNZ	.source
+	HC_FRAME_ENTER
+	MOV	RDI,[RBP+16]
+	MOV	RSI,[RBP+24]
+	MOV	RDX,[RBP+32]
+	MOV	RCX,[RBP+40]
+	MOV	R8,[RBP+48]
+	MOV	R9,[RBP+56]
+	HC_FRAME_CALL GrLineSolidCpp,7
+	CMP	RAX,-1
+	JE	.source
+	RET	56
+.source:
+	MOV	RAX,[REL gr_line_source]
+	TEST	RAX,RAX
+	JZ	GrLineNativeHC
+	JMP	RAX
+
+HOLYC_CPP GrLineNativeHC,GrLineCpp,7

@@ -2163,6 +2163,22 @@ checks that it draws into `gr.dc` and clears the bitmap after QEMU
 sends a key. Both programs run again after rebooting the guest-built
 ISO. The screen test also checks that the demo reaches VGA.
 
+`test-horizontal-lines` checks reversed endpoints, clipping, row
+padding, the preserved depth buffer, extents, draw suppression and
+dither. It also measures 32,768 clipped horizontal lines and checks
+the resulting offscreen bitmap.
+
+```sh
+make -j4 test-horizontal-lines
+build/Linux/TestBoot --horizontal-lines-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/horizontal-lines-reference
+```
+
+With QEMU 8.2.2, `pc`, `qemu64`, one vCPU and 512 MiB, the two GCC
+builds ran on the same host CPU. The workload took 8.13 seconds before
+the change and 0.121 seconds after it. Both builds and stock TempleOS
+produced bitmap checksum `6A14D004C93F7AA5`.
+
 ## VGA screen presentation
 
 `make -j4 test BUILD=build/vga-screen` captures 640×480 QEMU frames

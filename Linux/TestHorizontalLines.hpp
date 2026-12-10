@@ -1,0 +1,22 @@
+#pragma once
+
+static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(90s);
+  test.cmd("WinMax;AutoComplete(0);");
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/HorizontalLinesProbe.HC"),true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("::/Linux/Fixtures/HorizontalLinesProbe.HC");)");
+
+  const std::regex result(R"((^|\n). *Horizontal lines (6A14D004C93F7AA5) ([0-9]+) DONE)");
+  std::smatch match;
+  std::string screen;
+  test.wait([&](const auto &cells) {
+    screen=test.visible(cells);
+    return std::regex_search(screen,match,result);
+  },"The horizontal line benchmark did not produce the reference checksum",1000);
+  Check(screen.find("Horizontal line checks 1F DONE")!=screen.npos,
+        "Horizontal lines changed the raster, depth buffer, extents or dither");
+  std::cout<<"Horizontal line checksum "<<match[2]<<" in "<<match[3]<<" us\n";
+}

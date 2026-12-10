@@ -36,7 +36,8 @@ public:
                                  bool heap_log,bool mem_rep)
   {
     compiler_payload={compiler.payload_begin,compiler.payload_end};
-    native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export}};
+    native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
+                    {"GrLine",symbols.exports.at("GrLine")}};
     sound_source=ReadSource("Adam/ASnd.HC");
     shortcut_source=ReadSource("Adam/Gr/GrEnd.HC");
     screen_source=ReadSource("Adam/Gr/GrScrn.HC");
