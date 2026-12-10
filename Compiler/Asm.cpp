@@ -201,6 +201,8 @@ public:
                       s->exported ? s->entry->sym.hash.str : nullptr,
                       s->block->origin + s->offset))
           return false;
+    if (aot && last_export && last_export->entry)
+      aot->asm_last_label = last_export->entry->sym.hash.str;
     for (auto *s = symbols; s; s = s->next) {
       if (!s->entry)
         continue;
@@ -355,8 +357,11 @@ private:
       if (exported)
         HashSrcFileSetCpp(&cc, &sym, 0);
     }
-    if (exported && !coc)
-      ++scope;
+    if (exported) {
+      last_export = s;
+      if (!coc)
+        ++scope;
+    }
     return Eat(cc.token);
   }
 
@@ -941,13 +946,22 @@ private:
   }
 
   void AsmStoreNum(const CAsmNum &n, unsigned width, bool relative = false,
-                   unsigned tail = 0)
+                   unsigned tail = 0, bool short_form = false)
   {
     if (!relative && Constant(n)) {
       Scalar(n.addend, width);
       return;
     }
-    if (!AsmUnresolvedAdd(cc,hc,fixups,n,size,width,relative,tail)) {
+    uint64_t target;
+    if (short_form && !n.c_address && AsmNumericValue(n,target,true)) {
+      if (AsmShortDisp(target-origin-size-width-tail)) {
+        SkipNewLines();
+        LexWarn(cc,"could use I8 displacement at ");
+      }
+      short_form=false;
+    }
+    const auto *label=last_export ? last_export->name : aot ? aot->asm_last_label : nullptr;
+    if (!AsmUnresolvedAdd(cc,hc,fixups,n,size,width,relative,tail,short_form,label)) {
       failed = true;
       return;
     }
@@ -1134,7 +1148,7 @@ private:
   }
 
   void AsmTableMatch(CAsmTableIns &best, const CInst &ins, const CAsmArg &a,
-                     const CAsmArg &b, unsigned argc) const
+                     const CAsmArg &b, unsigned argc, bool &warned_size) const
   {
     if ((!ins.arg1) != (!argc) || (!ins.arg2) != (argc < 2) ||
         (argc && !AsmMatchArg(a, ins.arg1)) ||
@@ -1142,6 +1156,15 @@ private:
         (mode == 64 && (ins.flags & IEF_NOT_IN_64_BIT)) ||
         ins.opcode_modifier == OM_CP)
       return;
+
+    if (argc && !a.width && (argc==1 || !b.width) && best.inst &&
+        !(best.inst->flags&IEF_DFT) && !warned_size) {
+      const auto *file=cc.lex_include_stk;
+      const uint64_t args[]{reinterpret_cast<uintptr_t>(file->full_name),
+                            uint64_t(file->line_num-1)};
+      PrintWarnCpp("no size specified at %s,%04d\n",2,args,nullptr);
+      warned_size=true;
+    }
 
     CAsmTableIns form;
     form.inst = &ins;
@@ -1247,8 +1270,12 @@ private:
     if ((argc && !PrsAsmArg(a)) || (argc == 2 && (!Eat(',') || !PrsAsmArg(b))))
       return false;
     CAsmTableIns best;
-    for (unsigned i = 0; i < op.inst_entry_cnt; i++)
-      AsmTableMatch(best, forms[i], a, b, argc);
+    bool short_form=false,warned_size=false;
+    for (unsigned i = 0; i < op.inst_entry_cnt; i++) {
+      const auto &form=forms[i];
+      short_form|=form.arg1==ARGT_REL8 || form.arg2==ARGT_REL8;
+      AsmTableMatch(best,form,a,b,argc,warned_size);
+    }
     if (!best.inst)
       return false;
     const auto &ins = *best.inst;
@@ -1272,7 +1299,8 @@ private:
     if (best.moffs)
       AsmStoreNum(best.moffs->num, mode / 8);
     if (best.imm)
-      AsmStoreNum(best.imm->num, best.imm_width, best.relative);
+      AsmStoreNum(best.imm->num,best.imm_width,best.relative,0,
+                  best.relative && best.imm_width>1 && short_form);
     if (ending_zero)
       Byte(0);
     return !failed;
@@ -1370,7 +1398,7 @@ private:
   unsigned mode = 64, scope = 1;
   bool failed = false;
   CAsmSymbol *symbols = nullptr, *rip = nullptr;
-  CAsmSymbol *imports = nullptr;
+  CAsmSymbol *imports = nullptr, *last_export = nullptr;
   CAsmUnresolvedRef *fixups = nullptr;
   CAsmDeferredExpr *expressions = nullptr;
 };

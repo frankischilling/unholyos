@@ -56,7 +56,7 @@ struct CAsmAOTRef
   CAsmDeferredExpr *expression;
   size_t rip,line_num;
   unsigned width;
-  bool relative;
+  bool relative, short_form;
 };
 
 struct CAsmDeferredExpr
@@ -231,7 +231,8 @@ static bool AsmPrepareDeferred(CCmpState &state,CAOT *aot,CCodeCtrl *coc,
 
 static bool AsmWriteValue(CAOT *aot,CAsmValue value,size_t rip,unsigned width,
                           bool relative,uint8_t *dest,uintptr_t base,
-                          size_t line_num,const char *label)
+                          size_t line_num,const char *label,
+                          bool short_form,const char *scope_label)
 {
   if (relative) {
     value.num-=rip+width;
@@ -255,6 +256,11 @@ static bool AsmWriteValue(CAOT *aot,CAsmValue value,size_t rip,unsigned width,
       PrintErrCpp("Branch out of range at line:%04d %s\n",2,args,nullptr);
       return false;
     }
+    if (short_form && AsmShortDisp(value.num)) {
+      const uint64_t args[]{line_num,reinterpret_cast<uintptr_t>(scope_label),
+                            reinterpret_cast<uintptr_t>(label)};
+      PrintWarnCpp("could use I8 displacement at line:%04d %s %s\n",3,args,nullptr);
+    }
   }
   MemCpy(dest,&value.num,width);
   return true;
@@ -276,7 +282,7 @@ static bool AOTAsmRefAdd(CAOT &aot,const CAsmUnresolvedRef &fix,size_t rip,
     MemCpy(names+plus_len,minus,minus_len);
   *ref={aot.asm_unresolved,nullptr,value,plus ? names : nullptr,
         minus ? names+plus_len : nullptr,fix.num.deferred,rip,fix.line_num,
-        fix.width,fix.relative};
+        fix.width,fix.relative,fix.short_form};
   aot.asm_unresolved=ref;
   return true;
 }
@@ -329,7 +335,8 @@ bool AsmResolve(CCmpState &state,CAOT *aot,CCodeCtrl *coc,size_t origin,
   if (plus_ref || minus_ref)
     return AOTAsmRefAdd(*aot,fix,rip,value,plus_ref,minus_ref);
   return AsmWriteValue(aot,value,rip,fix.width,fix.relative,dest+fix.offset,
-                       base,fix.line_num,symbol ? symbol->name : "");
+                       base,fix.line_num,symbol ? symbol->name : "",
+                       fix.short_form,fix.scope_label);
 }
 
 bool AOTAsmBind(CAOT &aot,CAOTBinBlk &block)
@@ -359,7 +366,8 @@ bool AOTGlblsResolve(CCmpState &state,CAOT &aot)
     }
     if (!AsmResolveNames(cc,aot,value,ref->plus,ref->minus,ref->line_num) ||
         !AsmWriteValue(&aot,value,ref->rip,ref->width,ref->relative,ref->dest,
-                       0,ref->line_num,ref->plus ? ref->plus : ref->minus))
+                       0,ref->line_num,ref->plus ? ref->plus : ref->minus,
+                       ref->short_form,aot.asm_last_label))
       return false;
   }
   return true;
@@ -377,13 +385,15 @@ void AOTAsmRefsDel(CAOT &aot)
 
 bool AsmUnresolvedAdd(CCmpCtrl &cc,CHeapCtrl *hc,CAsmUnresolvedRef *&fixups,
                       const CAsmNum &n,size_t offset,unsigned width,
-                      bool relative,unsigned tail)
+                      bool relative,unsigned tail,bool short_form,
+                      const char *scope_label)
 {
   auto *fix=reinterpret_cast<CAsmUnresolvedRef *>(
       MAlloc(sizeof(CAsmUnresolvedRef),hc));
   if (!fix)
     return false;
-  *fix={fixups,n,offset,size_t(cc.lex_include_stk->line_num),width,relative};
+  *fix={fixups,n,offset,size_t(cc.lex_include_stk->line_num),width,relative,
+        short_form,scope_label};
   fix->num.addend-=tail;
   fixups=fix;
   return true;

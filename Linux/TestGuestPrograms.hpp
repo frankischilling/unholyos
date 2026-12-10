@@ -1209,7 +1209,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
     wait_text("WW 1");
     cmd("DocClear(,1);");
     cmd(R"("WC %X\n",Cmp("Warn.PRJ",,"Warn.BIN");)");
-    wait_text("WC 0");
+    wait_text(parser_warning ? "Warns:" : "WC 0");
     cmd(R"(ExeFile("Warn.PRJ");)");
     cmd(call);
     if (!parser_warning)
@@ -1227,8 +1227,15 @@ inline void CCharacterGraphicsTest::RunPrograms()
                 occurrences("Duplicate type at in fun 'PWType'.") == 2 &&
                 occurrences("Unnecessary parenthesis ") == 10 &&
                 occurrences("WJ 2A") == 1 &&
-                doc.find("Errs:0 Warns:6 ") != std::string::npos,
+                doc.find("Errs:0 Warns:7 ") != std::string::npos,
             "Parser warnings or AOT count differ");
+      Check(occurrences("no size specified at A:/Warn.PRJ,0033") == 2 &&
+                occurrences("no size specified at A:/Warn.PRJ,0038") == 2 &&
+                occurrences("no size specified at ") == 4 &&
+                occurrences("could use I8 displacement at ") == 4 &&
+                occurrences(R"(could use I8 displacement at "INC")") == 2 &&
+                occurrences("could use I8 displacement at line:0025 ASM_PW_BRANCH @@near") == 2,
+            "Assembler warning text, location or count differs");
       for (const auto *symbol : {"PWAtom", "PWLeft", "PWRight", "PWPrefix"}) {
         const auto expected = std::string("Unnecessary parenthesis in fun '") +
                               symbol + "'.";
@@ -1240,7 +1247,23 @@ inline void CCharacterGraphicsTest::RunPrograms()
       for (const auto *line : {"4\"", "5\"", "6\"", "7\"", "10\"", "15\""})
         Check(occurrences(std::string("FL:A:/Warn.PRJ,") + line) == 2,
               "Parser warning source link differs");
-      std::cout << "Parenthesis and duplicate local type diagnostics matched\n";
+      cmd("_extern ASM_PW_BRANCH U8 pw_asm_branch;");
+      cmd(R"("%s %X %X %X\n","AW",&pw_asm_branch,&pw_asm_branch,&pw_asm_branch;)");
+      const auto code = addresses("AW ", {280, 1, 1})[0];
+      const auto file = dir / "assembler-warning-code.bin";
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
+                 std::to_string(code) + R"(,"size":280,"filename":")" +
+                 file.string() + R"("}})");
+      const auto bytes = FileRead(file);
+      Check(bytes.size()==280 && bytes[0]==0xE9 && ReadLE(bytes,1,4)==123 &&
+                bytes[128]==0xE9 && ReadLE(bytes,129,4)==124 &&
+                bytes[257]==0x90 && ReadLE(bytes,258,2)==0x850F &&
+                ReadLE(bytes,260,4)==0xFFFFFFF9 && ReadLE(bytes,264,2)==0x00FE &&
+                ReadLE(bytes,266,2)==0x00FF && bytes[268]==0xE8 &&
+                ReadLE(bytes,269,4)==0 && bytes[273]==0xC3 &&
+                ReadLE(bytes,274,3)==0x011080 && ReadLE(bytes,277,3)==0x011080,
+            "Assembler warning probe instruction bytes differ");
+      std::cout << "Parser and assembler diagnostics matched\n";
       return;
     }
     if (local_warning) {

@@ -9,7 +9,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,
   const bool stock_terminal = reference && !reference_dictionary && initial_prompt == "T:/Home>" &&
       (desktop == CDesktopTest::None || desktop == CDesktopTest::TopStatements ||
        desktop == CDesktopTest::MultiProc || desktop == CDesktopTest::DocUndo ||
-       desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile);
+       desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
+       desktop == CDesktopTest::CompilerParserWarning);
   if (reference) {
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;
