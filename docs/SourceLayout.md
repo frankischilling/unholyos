@@ -6588,6 +6588,10 @@ device. The split keeps the kernel below the relocated DVD loader.
 `Kernel/StrB.cpp::GetOutOfDollarCpp` calls `fp_doc_put` for document
 output. The debugger temporarily installs `SysGetStr2` and restores
 the prior callback on exit, as in `Kernel/KDbg.HC`.
+`Dbg2` also releases single-user mode while it yields for the first
+mouse installation attempt. It restores single-user mode before opening
+the debugger prompt so the startup task can run even when a fault
+occurs early in boot.
 
 The slots contain HolyC stack-call addresses. The compiler's aliases
 retain the pointer signatures and zero defaults from `Kernel/KernelC.HH`.

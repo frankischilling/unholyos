@@ -2573,7 +2573,12 @@ Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 32-word stack window and the caller report, then exits to the prompt.
 In DbgDemo it uses Ctrl+Alt+C to break out of the loop and Ctrl+Alt+D
 to stop inside it. It runs `Dr` and `Uf` in the debugger and uses
-`G2` to resume.
+`G2` to resume. The Ctrl+Alt+D probe calls the original IRQ handler
+when the interrupted instruction is in DbgDemo. Pressing the key
+during idle time can send the reference debugger into the Window Manager.
+The test also starts a worker to complete a simulated mouse installation
+attempt and checks that the debugger yields to it, enters the prompt in
+single-user mode, and displays the original fault message.
 
 ```sh
 make -j4 test-debugger-demos
