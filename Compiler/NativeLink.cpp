@@ -4,6 +4,8 @@
 extern "C" uint8_t *NativeLinkAlloc(size_t size,void *heap);
 extern "C" void NativeLinkFree(void *ptr);
 
+namespace {
+
 // ELF64 object records. Keep these independent of the host's elf.h.
 struct CLinkHeader
 {
@@ -159,13 +161,15 @@ struct CLinkSectionInfo
 {
   CLinkSection sh;
   uint64_t payload;
+  const uint8_t *source;
+  uint32_t symtab,symbol_base,symbol_count;
 };
 
 struct CLinkSymbolInfo
 {
   CLinkSymbol sym;
   const char *name;
-  uint32_t got,import;
+  uint32_t got,import,canonical;
 };
 
 enum : uint8_t { LB_ENTRY,LB_EXPORT,LB_NATIVE,LB_HOLYC,LB_DATA };
@@ -200,6 +204,7 @@ struct CNativeLink
   size_t symtab=0,symbol_count=0,binding_count=0,rel_count=0;
   uint32_t entry=LINK_NONE,absolute_count=0;
   uint64_t payload=0,alignment=16;
+  bool multiple=false;
 };
 
 static CNativeLinkError LinkReadSections(CNativeLink &link)
@@ -223,6 +228,7 @@ static CNativeLinkError LinkReadSections(CNativeLink &link)
   for (size_t i=0;i<h.shnum;i++) {
     auto &sh=link.sections[i].sh;
     sh=LinkRecord<CLinkSection>(link.bytes,h.shoff+i*sizeof(sh));
+    link.sections[i].source=link.bytes;
     if ((sh.type!=LS_NOBITS && !LinkRange(sh.offset,sh.size,link.size)) ||
         (sh.align && (sh.align&(sh.align-1))))
       return NL_SECTION;
@@ -289,6 +295,7 @@ static CNativeLinkError LinkReadSymbols(CNativeLink &link)
     const auto &sym=s.sym;
     s.name=LinkString(link.bytes,strings,sym.name);
     s.got=s.import=LINK_NONE;
+    s.canonical=i;
     const unsigned type=sym.info&15,binding=sym.info>>4;
     if (!s.name || type>4 || binding>2 || (sym.other&~3U) ||
         (i<tab.info)!=(binding==0))
@@ -304,7 +311,133 @@ static CNativeLinkError LinkReadSymbols(CNativeLink &link)
         return NL_SYMBOL;
     }
   }
+  for (size_t i=1;i<link.header.shnum;i++) {
+    auto &s=link.sections[i];
+    s.symtab=link.symtab;
+    s.symbol_count=link.symbol_count;
+  }
   return LinkZero(&link.symbols[0].sym,sizeof(CLinkSymbol))?NL_OK:NL_SYMBOL;
+}
+
+static uint64_t LinkNameHash(const char *name)
+{
+  uint64_t hash=14695981039346656037ULL;
+  while (*name)
+    hash=(hash^static_cast<uint8_t>(*name++))*1099511628211ULL;
+  return hash;
+}
+
+static CNativeLinkError LinkResolveSymbols(CNativeLink &link)
+{
+  // Keep file-local names distinct, including assembler labels and section
+  // symbols. One named global definition may satisfy any number of references.
+  size_t slots=1;
+  while (slots<link.symbol_count*2)
+    slots*=2;
+  CLinkArray<uint32_t> table;
+  if (!table.Alloc(slots,link.heap))
+    return NL_MEMORY;
+  auto bucket=[&](const char *name) -> uint32_t & {
+    size_t i=LinkNameHash(name)&(slots-1);
+    while (table[i] && !LinkEqual(name,link.symbols[table[i]].name))
+      i=(i+1)&(slots-1);
+    return table[i];
+  };
+  for (uint32_t i=1;i<link.symbol_count;i++) {
+    auto &s=link.symbols[i];
+    if (!(s.sym.info>>4))
+      continue;
+    if ((s.sym.info>>4)!=1 || !*s.name || s.sym.other ||
+        (s.sym.info&15)>2 || s.sym.section==0xFFF1)
+      return NL_SYMBOL;
+    auto &index=bucket(s.name);
+    if (!index) {
+      index=i;
+      continue;
+    }
+    auto &prior=link.symbols[index];
+    const auto type=s.sym.info&15,prior_type=prior.sym.info&15;
+    if ((type && prior_type && type!=prior_type) ||
+        (s.sym.section && prior.sym.section))
+      return NL_SYMBOL;
+    if (s.sym.section || (!prior.sym.section && type && !prior_type)) {
+      if (!type)
+        s.sym.info|=prior_type;
+      index=i;
+    } else if (!prior_type)
+      prior.sym.info|=type;
+  }
+  for (uint32_t i=1;i<link.symbol_count;i++)
+    if (link.symbols[i].sym.info>>4)
+      link.symbols[i].canonical=bucket(link.symbols[i].name);
+  return NL_OK;
+}
+
+static CNativeLinkError LinkReadObjects(CNativeLink &link,const CNativeLinkObject *objects,
+                                       size_t count)
+{
+  if (!objects || count<2 || count>NATIVE_LINK_MAX_OBJECTS)
+    return NL_HEADER;
+  uint64_t sections=1,symbols=1,input_size=0;
+  for (size_t i=0;i<count;i++) {
+    CNativeLink object;
+    object.bytes=objects[i].body;
+    object.size=objects[i].size;
+    object.heap=link.heap;
+    if (!LinkAdd(input_size,object.size))
+      return NL_OVERFLOW;
+    auto status=LinkReadSections(object);
+    if (status==NL_OK) status=LinkReadSymbols(object);
+    if (status!=NL_OK) return status;
+    if (!LinkAdd(sections,object.header.shnum-1) || sections>=0xFF00 ||
+        !LinkAdd(symbols,object.symbol_count-1))
+      return NL_OVERFLOW;
+  }
+  if (!link.sections.Alloc(sections,link.heap) || !link.symbols.Alloc(symbols,link.heap))
+    return NL_MEMORY;
+  link.header.shnum=sections;
+  link.symbol_count=symbols;
+  link.multiple=true;
+  uint32_t section_base=0,symbol_base=0;
+  for (size_t i=0;i<count;i++) {
+    CNativeLink object;
+    object.bytes=objects[i].body;
+    object.size=objects[i].size;
+    object.heap=link.heap;
+    auto status=LinkReadSections(object);
+    if (status==NL_OK) status=LinkReadSymbols(object);
+    if (status!=NL_OK) return status;
+    for (size_t j=1;j<object.header.shnum;j++) {
+      auto &s=link.sections[section_base+j];
+      s=object.sections[j];
+      if (s.sh.flags&LF_ALLOC) {
+        const auto align=s.sh.align?s.sh.align:1;
+        if (align>link.alignment) link.alignment=align;
+        if (!LinkAlign(link.payload,align)) return NL_OVERFLOW;
+        s.payload=link.payload;
+        if (!LinkAdd(link.payload,s.sh.size)) return NL_OVERFLOW;
+      }
+      if (s.sh.type==LS_RELA) {
+        if (s.sh.link!=object.symtab || !s.sh.info ||
+            s.sh.info>=object.header.shnum)
+          return NL_RELOCATION;
+        s.sh.link+=section_base;
+        s.sh.info+=section_base;
+      }
+      s.symtab+=section_base;
+      s.symbol_base=symbol_base;
+    }
+    for (size_t j=1;j<object.symbol_count;j++) {
+      auto &s=link.symbols[symbol_base+j];
+      s=object.symbols[j];
+      if (s.sym.section && s.sym.section!=0xFFF1)
+        s.sym.section+=section_base;
+      s.canonical=symbol_base+j;
+    }
+    section_base+=object.header.shnum-1;
+    symbol_base+=object.symbol_count-1;
+  }
+  return LinkResolveSymbols(link);
 }
 
 static bool LinkSymbolOffset(const CNativeLink &link,uint32_t index,uint64_t &offset)
@@ -321,7 +454,8 @@ static uint32_t LinkFindSymbol(const CNativeLink &link,const char *name)
 {
   uint32_t result=LINK_NONE;
   for (uint32_t i=1;i<link.symbol_count;i++)
-    if (LinkEqual(name,link.symbols[i].name)) {
+    if ((!link.multiple || ((link.symbols[i].sym.info>>4) &&
+         link.symbols[i].canonical==i)) && LinkEqual(name,link.symbols[i].name)) {
       if (result!=LINK_NONE)
         return LINK_NONE;
       result=i;
@@ -483,10 +617,11 @@ static CNativeLinkError LinkReadRelocations(CNativeLink &link)
 {
   uint64_t count=0;
   for (size_t i=1;i<link.header.shnum;i++) {
-    const auto &sh=link.sections[i].sh;
+    const auto &section=link.sections[i];
+    const auto &sh=section.sh;
     if (sh.type!=LS_RELA)
       continue;
-    if (sh.link!=link.symtab || !sh.info || sh.info>=link.header.shnum ||
+    if (sh.link!=section.symtab || !sh.info || sh.info>=link.header.shnum ||
         sh.entsize!=sizeof(CLinkRela) || sh.size%sizeof(CLinkRela))
       return NL_RELOCATION;
     if ((link.sections[sh.info].sh.flags&LF_ALLOC) &&
@@ -496,22 +631,24 @@ static CNativeLinkError LinkReadRelocations(CNativeLink &link)
   if (!link.rels.Alloc(count,link.heap))
     return NL_MEMORY;
   for (size_t i=1;i<link.header.shnum;i++) {
-    const auto &sh=link.sections[i].sh;
+    const auto &section=link.sections[i];
+    const auto &sh=section.sh;
     if (sh.type!=LS_RELA)
       continue;
     const auto &target=link.sections[sh.info];
     for (uint64_t p=0;p<sh.size;p+=sizeof(CLinkRela)) {
-      const auto rela=LinkRecord<CLinkRela>(link.bytes,sh.offset+p);
-      const uint32_t symbol=rela.info>>32,type=rela.info;
-      if (symbol>=link.symbol_count || rela.offset>target.sh.size)
+      const auto rela=LinkRecord<CLinkRela>(section.source,sh.offset+p);
+      const uint32_t local=rela.info>>32,type=rela.info;
+      if (local>=section.symbol_count || rela.offset>target.sh.size)
         return NL_RELOCATION;
       if (!(target.sh.flags&LF_ALLOC) || !type)
         continue;
       const uint8_t width=type==LR_64?8:4;
-      if (!symbol || (type!=LR_64 && type!=LR_PC32 && type!=LR_PLT32 &&
+      if (!local || (type!=LR_64 && type!=LR_PC32 && type!=LR_PLT32 &&
                       !LinkIsGot(type)) ||
           !LinkRange(rela.offset,width,target.sh.size))
         return NL_RELOCATION;
+      const uint32_t symbol=link.symbols[section.symbol_base+local].canonical;
       const auto &s=link.symbols[symbol];
       if (!s.sym.section) {
         if (s.import==LINK_NONE ||
@@ -646,7 +783,7 @@ static CNativeLinkError LinkImage(CNativeLink &link,uint8_t *&result,size_t &siz
   for (size_t i=1;i<link.header.shnum;i++) {
     const auto &s=link.sections[i];
     if ((s.sh.flags&LF_ALLOC) && s.sh.type==LS_PROGBITS)
-      LinkCopy(body+s.payload,link.bytes+s.sh.offset,s.sh.size);
+      LinkCopy(body+s.payload,s.source+s.sh.offset,s.sh.size);
   }
   for (size_t i=0;i<link.rel_count;i++) {
     const auto &r=link.rels[i];
@@ -712,6 +849,8 @@ static CNativeLinkError LinkImage(CNativeLink &link,uint8_t *&result,size_t &siz
   return NL_OK;
 }
 
+}
+
 extern "C" uint8_t *NativeLinkCpp(const uint8_t *object,size_t object_size,
                                  const char *bindings,size_t bindings_size,
                                  size_t *size,int64_t *error,void *heap)
@@ -724,6 +863,27 @@ extern "C" uint8_t *NativeLinkCpp(const uint8_t *object,size_t object_size,
   size_t length=0;
   auto status=LinkReadSections(link);
   if (status==NL_OK) status=LinkReadSymbols(link);
+  if (status==NL_OK) status=LinkReadBindings(link,bindings,bindings_size);
+  if (status==NL_OK) status=LinkReadRelocations(link);
+  if (status==NL_OK) status=LinkLayout(link);
+  if (status==NL_OK) status=LinkImage(link,result,length);
+  if (size) *size=length;
+  if (error) *error=status;
+  return result;
+}
+
+extern "C" uint8_t *NativeLinkObjectsCpp(const CNativeLinkObject *objects,size_t count,
+                                        const char *bindings,size_t bindings_size,
+                                        size_t *size,int64_t *error,void *heap)
+{
+  if (objects && count==1)
+    return NativeLinkCpp(objects[0].body,objects[0].size,bindings,bindings_size,
+                         size,error,heap);
+  CNativeLink link;
+  link.heap=heap;
+  uint8_t *result=nullptr;
+  size_t length=0;
+  auto status=LinkReadObjects(link,objects,count);
   if (status==NL_OK) status=LinkReadBindings(link,bindings,bindings_size);
   if (status==NL_OK) status=LinkReadRelocations(link);
   if (status==NL_OK) status=LinkLayout(link);

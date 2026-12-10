@@ -39,8 +39,6 @@ static int TestTextProgram(int argc,char **argv,bool reference,const CTextProbe 
 
 static int TestNativeLink(int argc,char **argv)
 {
-  constexpr CTextProbe probe{"native-link","/NativeLinkProbe.HC","","Native link ",
-      "DONE","Native link FF DONE\n",{},true};
   char path[]="/tmp/unholyos-native-link-XXXXXX";
   if (argc==4 && !mkdtemp(path))
     return 1;
@@ -50,6 +48,7 @@ static int TestNativeLink(int argc,char **argv)
   try {
     fs::create_directories(first);
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkProbe.HC","NativeLinkProbe.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkMultiProbe.HC","NativeLinkMultiProbe.HC");
     {
       CMonitor vm(argv[2],argv[3],first,"pc","512",false,{},false,true);
       vm.Connect();
@@ -60,11 +59,13 @@ static int TestNativeLink(int argc,char **argv)
       test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
       test.cmd(R"(ExeFile2("::/NativeLinkProbe.HC");)");
       test.wait_text("Native link FF DONE");
-      test.cmd(R"("Native DVD %d DONE\n",NativeLinkBuildDVD;)");
+      test.cmd(R"(ExeFile2("::/NativeLinkMultiProbe.HC");)");
+      test.wait_text("Native multi link FF DONE");
+      test.cmd(R"("Native DVD %d DONE\n",NativeMultiBuildDVD;)");
       test.wait_text("Native DVD 1 DONE");
-      test.cmd(R"("NATIVEISO %X %X %X\n",native_dvd,&native_dvd_size,native_compiler;)");
+      test.cmd(R"("NATIVEISO %X %X %X\n",multi_dvd,&multi_dvd_size,multi_compiler;)");
       const auto dvd=test.addresses("NATIVEISO ",{1,8,1});
-      test.cmd(R"("NATIVEMOD %X %X %X\n",&native_compiler_size,native_linker,&native_linker_size;)");
+      test.cmd(R"("NATIVEMOD %X %X %X\n",&multi_compiler_size,multi_linker,&multi_linker_size;)");
       const auto mods=test.addresses("NATIVEMOD ",{8,1,8});
       const auto dvd_size=ReadPhysical<1>(vm,dvd[1])[0];
       const auto compiler_size=ReadPhysical<1>(vm,mods[0])[0];
@@ -89,10 +90,16 @@ static int TestNativeLink(int argc,char **argv)
     CMonitor vm(argv[2],image,second,"pc","512",false,{},false,true);
     vm.Connect();
     const auto boot=vm.Boot(second/"serial.log");
-    DriveCharacterGraphics(vm,second,boot,false,false,false,false,false,
-                           false,false,false,false,{&probe,1});
+    auto test=OriginalKernelTerminal(vm,second,boot,false);
+    test.WaitDesktop("T:/Home>");
+    vm.ResetDeadline(180s);
+    test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+    test.cmd(R"(ExeFile2("::/NativeLinkProbe.HC");)");
+    test.wait_text("Native link FF DONE");
+    test.cmd(R"(ExeFile2("::/NativeLinkMultiProbe.HC");)");
+    test.wait_text("Native multi link FF DONE");
     vm.Quit();
-    std::cout<<"Guest-linked compiler and linker installed on a guest-built DVD; "
+    std::cout<<"Guest-linked compiler and separate-object linker installed on a guest-built DVD; "
                 "cold boot and second-generation conversion passed\n";
     if (argc==4)
       fs::remove_all(dir);

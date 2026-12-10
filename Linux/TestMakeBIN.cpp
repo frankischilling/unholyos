@@ -252,12 +252,84 @@ static std::string Replace(std::string text, std::string_view from,
   return text;
 }
 
+static void CheckNativeMulti(const Bytes &cpp,const Bytes &as,const Bytes &combined,
+                             const Bytes &binding_bytes,const Bytes &host_image)
+{
+  const auto *bindings=reinterpret_cast<const char *>(binding_bytes.data());
+  auto Link=[&](const std::vector<CNativeLinkObject> &objects,
+                 CNativeLinkError expected,const char *manifest,size_t length) {
+    size_t size=123;
+    int64_t error=-1;
+    auto *body=NativeLinkObjectsCpp(objects.data(),objects.size(),manifest,length,
+                                    &size,&error,nullptr);
+    Bytes result;
+    if (body) result.assign(body,body+size);
+    NativeLinkFree(body);
+    Check(error==expected && (expected==NL_OK?!result.empty():!size && result.empty()),
+          "Unexpected multi-object status "+std::to_string(error)+
+          ", expected "+std::to_string(expected));
+    return result;
+  };
+  const CNativeLinkObject c{cpp.data(),cpp.size()},a{as.data(),as.size()},
+                          joined{combined.data(),combined.size()};
+  auto Test=[&](const std::vector<CNativeLinkObject> &objects,CNativeLinkError expected) {
+    return Link(objects,expected,bindings,binding_bytes.size());
+  };
+  Check(Test({joined},NL_OK)==host_image,"One-object wrapper changed TOSB bytes");
+  const auto module=Test({c,a},NL_OK);
+  CheckModule(module);
+  CheckModule(Test({a,c},NL_OK));
+  Check(Test({c,a},NL_OK)==module,"Multi-object output is not deterministic");
+  Test({},NL_HEADER);
+  Test(std::vector<CNativeLinkObject>(NATIVE_LINK_MAX_OBJECTS+1,c),NL_HEADER);
+  Test({c,c,a},NL_SYMBOL);
+  Test({c,{as.data(),1}},NL_HEADER);
+  const auto bad_import=Replace(std::string(binding_bytes.begin(),binding_bytes.end()),
+                                "import data char_bmp_alpha char_bmp_alpha","");
+  Link({c,a},NL_RELOCATION,bad_import.data(),bad_import.size());
+  const auto internal_import=std::string(binding_bytes.begin(),binding_bytes.end())+
+      "\nimport holyc HostModuleRun HostModuleRun\n";
+  Link({c,a},NL_BINDING,internal_import.data(),internal_import.size());
+  const auto rel=FindRelocation(as,"_STRCMP",R_X86_64_PC32);
+  auto bad=as;
+  auto relocation=ReadRecord<Elf64_Rela>(bad,rel.offset);
+  // This index is outside this object's symbol table, but within the
+  // combined table. It must never resolve to a symbol in the next object.
+  relocation.r_info=ELF64_R_INFO(rel.symbol_count,R_X86_64_PC32);
+  WriteRecord(bad,rel.offset,relocation);
+  Test({{bad.data(),bad.size()},c},NL_RELOCATION);
+  bad=as;
+  auto symbol=ReadRecord<Elf64_Sym>(bad,rel.symbol_offset);
+  symbol.st_info=ELF64_ST_INFO(STB_WEAK,ELF64_ST_TYPE(symbol.st_info));
+  WriteRecord(bad,rel.symbol_offset,symbol);
+  Test({c,{bad.data(),bad.size()}},NL_SYMBOL);
+  bad=as;
+  const auto internal=FindRelocation(as,"HostModuleRun",R_X86_64_PC32);
+  symbol=ReadRecord<Elf64_Sym>(bad,internal.symbol_offset);
+  symbol.st_info=ELF64_ST_INFO(STB_GLOBAL,STT_OBJECT);
+  WriteRecord(bad,internal.symbol_offset,symbol);
+  Test({c,{bad.data(),bad.size()}},NL_SYMBOL);
+  bad=as;
+  auto header=ReadRecord<Elf64_Ehdr>(bad,0);
+  for (size_t i=1;i<header.e_shnum;i++) {
+    auto section=Section(bad,i);
+    if (section.sh_flags&SHF_ALLOC) {
+      section.sh_flags|=SHF_GROUP;
+      WriteRecord(bad,header.e_shoff+i*sizeof(Elf64_Shdr),section);
+      break;
+    }
+  }
+  Test({c,{bad.data(),bad.size()}},NL_SECTION);
+  std::cout<<"Verified separate-object TOSB patches, both input orders, "
+             "determinism and malformed inputs.\n";
+}
+
 int main(int argc, char **argv)
 {
-  if (argc != 5) {
+  if (argc != 5 && argc != 7) {
     std::cerr
         << "Usage: " << argv[0]
-        << " MakeBIN HostModuleProbe.o HostModuleProbe.bindings output-dir\n";
+        << " MakeBIN HostModuleProbe.o HostModuleProbe.bindings output-dir [cpp.o asm.o]\n";
     return 2;
   }
   try {
@@ -295,6 +367,8 @@ int main(int argc, char **argv)
     const auto object = FileRead(input);
     auto binding_bytes = FileRead(binding_path);
     CheckNativeLink(object,binding_bytes,&module,"valid module");
+    if (argc==7)
+      CheckNativeMulti(FileRead(argv[5]),FileRead(argv[6]),object,binding_bytes,module);
     std::string bindings(binding_bytes.begin(), binding_bytes.end());
     std::erase(bindings, '\r');
     const Bytes retained{'E', 'x', 'i', 's', 't', 'i', 'n', 'g', 0, 0xFF, 0xA5};
