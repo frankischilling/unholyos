@@ -36,8 +36,11 @@ public:
                                  bool heap_log,bool mem_rep)
   {
     compiler_payload={compiler.payload_begin,compiler.payload_end};
+    const auto hline=symbols.exports.at("__unholyos_holyc.GrHLineGuest");
+    Check(Contains(compiler_payload,hline,1), "GrHLine adapter is outside the compiler module");
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
-                    {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")}};
+                    {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")},
+                    {"GrHLine",hline}};
     sound_source=ReadSource("Adam/ASnd.HC");
     shortcut_source=ReadSource("Adam/Gr/GrEnd.HC");
     screen_source=ReadSource("Adam/Gr/GrScrn.HC");

@@ -11,6 +11,7 @@ export Doc2TXTHC Doc2TXT
 export ToTXTHC ToTXT
 export TOSStaffInsHC TOSStaffIns
 export TOSStdInsHC TOSStdIns
+export GrHLineGuestHC __unholyos_holyc.GrHLineGuest
 export internal_types_table internal_types_table
 export cmp cmp
 export ProfTimerIntHC ProfTimerInt
