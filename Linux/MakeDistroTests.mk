@@ -6,6 +6,7 @@ DISTRO_APP_TESTS := test-raindrops test-mass-spring test-window-zbuf test-gr-mod
 DISTRO_APP_TESTS += test-sprite-plot-3d test-sprite-raw test-speedline-demo test-wait-cursor test-font-editor test-zoom-planes test-text-foreground
 DISTRO_APP_TESTS += test-screen-overlay
 DISTRO_APP_TESTS += test-game-template test-circle-trace
+DISTRO_APP_TESTS += test-screen-compose
 DISTRO_APP_TESTS += test-horizontal-lines
 DISTRO_APP_TESTS += test-bitmap-transform
 DISTRO_APP_TESTS += test-sprite-collision
