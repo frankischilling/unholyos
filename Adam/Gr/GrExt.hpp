@@ -67,6 +67,7 @@ extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img);
 void GrBindBitmapSource(CHashFun &blot,CHashFun &diff);
 void GrBindBlot3Source(CHashFun &blot,CHashFun *transform);
 void GrBindHLineSource(CHashFun &line);
+void GrBindVLineSource(CHashFun &line);
 void GrBindLineSource(CHashFun &line);
 CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page);
 void DCDelForDraw(CDC *dc,bool dedicated_page);
