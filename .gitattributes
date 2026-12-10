@@ -195,6 +195,8 @@ Demo/Games/CharDemo.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Games/TicTacToe.HC -text whitespace=cr-at-eol,-blank-at-eol
 Demo/Games/RainDrops.HC -text whitespace=-blank-at-eol,-blank-at-eof
 Demo/Games/MassSpring.HC -text
+Demo/Games/Collision.HC -text whitespace=-blank-at-eol,-blank-at-eof
+Demo/Games/Whap.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Games/CircleTrace.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Templates/Game1.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/WinZBuf.HC -text

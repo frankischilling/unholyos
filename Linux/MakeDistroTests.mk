@@ -20,6 +20,7 @@ DISTRO_APP_TESTS += test-cartesian test-doc-list test-doldoc-help test-click-cal
 DISTRO_APP_TESTS += test-life-demo test-life-aot
 DISTRO_APP_TESTS += test-hanoi test-mouse-demo
 DISTRO_APP_TESTS += test-math-audio-demo test-keyboard-sound-demos
+DISTRO_APP_TESTS += test-game-collision test-whap
 DISTRO_APP_TESTS += test-sun-moon test-vga-sprite-animations
 DISTRO_APP_TESTS += test-compiler-lectures test-mini-compiler test-fixed-point-lecture
 DISTRO_APP_TESTS += test-assembler-demos

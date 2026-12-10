@@ -2039,6 +2039,15 @@ CircleTrace writes the resulting score to a compressed registry
 document on a writable RAM disk, and the test reads the saved score
 back from the file. The driver accepts the stock DVD with
 `--game-template-reference` and `--circle-trace-reference`.
+The original `Demo/Games/Collision.HC` and `Demo/Games/Whap.HC` are
+also distributed unchanged. Collision exercises fixed-point animation;
+Whap runs its original linked mass and spring system and accepts mouse
+input. Both tests verify the original task state after exit. Whap needs
+`sqrt2` from `Kernel/KernelA.HH`; the bootstrap compiler now also defines
+the other missing floating-point constants from that header with their
+original binary64 bit patterns, including the infinity character alias.
+The tests accept the stock DVD with `--game-collision-reference` and
+`--whap-reference`.
 The bootstrap puts its first status line in
 `gr.text_base`. `GrUpdateScrn` calls `gr.fp_final_scrn_update` on an
 on-top alias of the composite. `WinFinalUpdate` invokes `DrawMs` before
