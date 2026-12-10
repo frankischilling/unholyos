@@ -125,6 +125,12 @@ test-doc-print: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 
 test: test-doc-print
 
+.PHONY: test-doc-recalc-entries
+test-doc-recalc-entries: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doc-recalc-entries "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO) $(BUILD)/doc-recalc-entries
+
+test: test-doc-recalc-entries
+
 .PHONY: test-compiler-trace
 test-compiler-trace: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --compiler-trace "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO) $(BUILD)/compiler-trace
