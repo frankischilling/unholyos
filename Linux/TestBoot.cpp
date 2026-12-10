@@ -221,8 +221,10 @@ int main(int argc, char **argv)
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
                            source_directives_probe);
   if ((argc == 4 || argc == 5) &&
-      (mode == "--lex-save-points" || mode == "--lex-save-points-reference"))
-    return TestLexSavePoints(argc, argv, mode.ends_with("-reference"));
+      (mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
+       mode == "--size-offset" || mode == "--size-offset-reference"))
+    return mode.starts_with("--size-offset") ? TestSizeOffset(argc, argv, mode.ends_with("-reference"))
+                                               : TestLexSavePoints(argc, argv, mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&
       (mode == "--lex-expression" || mode == "--lex-expression-reference" ||
        mode == "--fixed-array-init" || mode == "--fixed-array-init-reference"))

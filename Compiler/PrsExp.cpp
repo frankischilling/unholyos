@@ -108,11 +108,15 @@ bool PrsMemberPath(CCmpState &state, CHashClass *&cls, uint64_t &offset,
 {
   auto &cc=state.cc;
   while (cc.token == '.') {
-    if (Lex(state) != TK_IDENT)
+    if (Lex(state) != TK_IDENT) {
+      state.parse_error = "Invalid member at ";
       return false;
+    }
     auto *member = MemberFind(cc.cur_str, cls);
-    if (!member)
+    if (!member) {
+      state.parse_error = "Invalid member at ";
       return false;
+    }
     if (cc.local_var_entry)
       --cc.local_var_entry->use_cnt;
     cls = member->member_class;
@@ -123,17 +127,47 @@ bool PrsMemberPath(CCmpState &state, CHashClass *&cls, uint64_t &offset,
   return cc.token != TK_ERROR;
 }
 
+static CHashClass *PrsQueryClass(const CCmpCtrl &cc, uint64_t &count)
+{
+  if (cc.token != TK_IDENT)
+    return nullptr;
+  if (cc.local_var_entry) {
+    count = cc.local_var_entry->dim.total_cnt;
+    return cc.local_var_entry->member_class;
+  }
+  if (cc.hash_entry && (cc.hash_entry->type & HTT_GLBL_VAR)) {
+    const auto *var = reinterpret_cast<const CHashGlblVar *>(cc.hash_entry);
+    count = var->dim.total_cnt;
+    return var->var_class;
+  }
+  return PrsClass(cc);
+}
+
 bool PrsSizeOf(CCmpState &state, bool offset, uint64_t &result)
 {
   auto &cc=state.cc;
   unsigned parens = 0;
   while (Lex(state) == '(')
     ++parens;
-  if (cc.token != TK_IDENT)
+  if (cc.token != TK_IDENT) {
+    state.parse_error = "Invalid class at ";
     return false;
+  }
+  if (offset) {
+    if (!PrsOffsetOf(state, result))
+      return false;
+    while (parens--) {
+      if (cc.token != ')') {
+        state.parse_error = "Missing ')' at ";
+        return false;
+      }
+      Lex(state);
+    }
+    return cc.token != TK_ERROR;
+  }
   // PrsSizeOf in PrsExp.HC also accepts functions and exported symbols.
   // Their size is the complete span recorded by the source map.
-  if (!offset && !cc.local_var_entry && cc.hash_entry &&
+  if (!cc.local_var_entry && cc.hash_entry &&
       (cc.hash_entry->type & (HTT_FUN | HTT_EXPORT_SYS_SYM))) {
     const auto *sym = reinterpret_cast<const CHashSrcSym *>(cc.hash_entry);
     const auto *info = static_cast<const CDbgInfo *>(sym->dbg_info);
@@ -150,49 +184,53 @@ bool PrsSizeOf(CCmpState &state, bool offset, uint64_t &result)
       result = sizeof(void *);
     }
     while (parens--) {
-      if (cc.token != ')')
+      if (cc.token != ')') {
+        state.parse_error = "Missing ')' at ";
         return false;
+      }
       Lex(state);
     }
     return cc.token != TK_ERROR;
   }
-  auto *cls = PrsClass(cc);
   uint64_t count = 1, member_offset = 0;
-  if (cc.local_var_entry && cc.htc.fun) {
-    cls = cc.local_var_entry->member_class;
-    count = cc.local_var_entry->dim.total_cnt;
-  } else if (cc.hash_entry && (cc.hash_entry->type & HTT_GLBL_VAR)) {
-    auto *var = reinterpret_cast<CHashGlblVar *>(cc.hash_entry);
-    cls = var->var_class;
-    count = var->dim.total_cnt;
-  }
-  if (!cls)
+  auto *cls = PrsQueryClass(cc, count);
+  if (!cls) {
+    state.parse_error = "Invalid class at ";
     return false;
+  }
   Lex(state);
   if (!PrsMemberPath(state, cls, member_offset, count))
     return false;
+  result = cls->size * count;
+  // sizeof is a size query, not a declarator. The reference consumes any
+  // number of stars and reports pointer width, even beyond PTR_STARS_NUM.
   if (cc.token == '*') {
-    cls = PrsStars(cc, cls);
-    count = 1;
+    do Lex(state); while (cc.token == '*');
+    result = sizeof(void *);
   }
   while (parens--) {
-    if (cc.token != ')')
+    if (cc.token != ')') {
+      state.parse_error = "Missing ')' at ";
       return false;
+    }
     Lex(state);
   }
-  if (!cls)
-    return false;
-  result = offset ? member_offset : cls->size * count;
   return cc.token != TK_ERROR;
 }
 
 bool PrsOffsetOf(CCmpState &state, uint64_t &result)
 {
   auto &cc=state.cc;
-  auto *cls = PrsClass(cc);
-  if (!cls || Lex(state) != '.')
-    return false;
   uint64_t count = 1;
+  auto *cls = PrsQueryClass(cc, count);
+  if (!cls || (!cc.local_var_entry && !(cc.hash_entry->type & (HTT_CLASS | HTT_GLBL_VAR)))) {
+    state.parse_error = "Invalid class at ";
+    return false;
+  }
+  if (Lex(state) != '.') {
+    state.parse_error = "Expecting '.' at ";
+    return false;
+  }
   result = 0;
   return PrsMemberPath(state, cls, result, count);
 }
