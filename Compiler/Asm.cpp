@@ -1229,9 +1229,11 @@ private:
         !b.mem && a.reg == b.reg)
       rex = 0;
     if (mode != 64) {
+      // M64 describes a memory-only operand, not a 64-bit GPR or immediate.
+      // The reference accepts these x87 forms in USE16 and USE32 as well.
       if ((rex & 7) || rex_byte ||
-          (a.width == 8 && a.reg_type != REGT_FSTK) ||
-          (b.width == 8 && b.reg_type != REGT_FSTK))
+          (a.width == 8 && a.reg_type != REGT_FSTK && ins.arg1 != ARGT_M64) ||
+          (b.width == 8 && b.reg_type != REGT_FSTK && ins.arg2 != ARGT_M64))
         return;
     } else if (rex || rex_byte) {
       if (a.high || b.high)
