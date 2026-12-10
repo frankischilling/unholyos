@@ -166,6 +166,11 @@ static void VerifyNetOfDots(CCharacterGraphicsTest &test)
 
   // Check a transparent span, an opaque palette span, and mixed byte values.
   constexpr size_t offset=640*340, length=384;
+  // DCFill clears the canvas before the window manager copies the background.
+  const auto after_clear=ReadPhysical<1>(test.vm,updates)[0];
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(test.vm,updates)[0]>after_clear+2;
+  },"Window manager did not redraw after NetOfDots cleared");
   const auto background=pixels(composed+offset,length,"canvas-background");
   test.enter_setup("U8 *dotp=gr.dc->body+640*340;I64 doti;");
   test.enter_setup("for(doti=32;doti<64;doti++) dotp[doti]=doti&15;");
