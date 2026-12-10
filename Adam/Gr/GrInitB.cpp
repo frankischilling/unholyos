@@ -160,6 +160,8 @@ extern "C" bool GrInitStart(CHashTable *table)
   gr.fp_final_scrn_update=reinterpret_cast<uintptr_t>(WinFinalUpdateHC);
   gr.fp_wall_paper=reinterpret_cast<uintptr_t>(BootTextLayerHC);
   GrBindBitmapSource(*blot,*diff);
+  if (auto *blot3=source("GrBlot3"))
+    GrBindBlot3Source(*blot3,source("DCTransform"));
   if (line)
     GrBindLineSource(*line);
   return true;

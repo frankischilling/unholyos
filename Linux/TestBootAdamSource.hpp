@@ -40,6 +40,7 @@ public:
     Check(Contains(compiler_payload,hline,1), "GrHLine adapter is outside the compiler module");
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
                     {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")},
+                    {"GrBlot3",symbols.exports.at("__unholyos_holyc.GrBlot3Guest")},
                     {"GrHLine",hline}};
     sound_source=ReadSource("Adam/ASnd.HC");
     shortcut_source=ReadSource("Adam/Gr/GrEnd.HC");
