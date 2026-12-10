@@ -1204,6 +1204,16 @@ A separate loop checks 196,608 matches across 64 scans of a 1,024-line
 RAM-drive file. Two paired GCC runs on the same host CPU took
 5.32–5.78 seconds before the change and 0.70–0.80 seconds after it.
 
+The same test runs the original `WordSearch.HC` with a fixed seed and
+three dictionary entries. It checks the generated grid and verifies
+that both search algorithms find all three entries. It also loads the
+original `Apps/Vocabulary/Load.HC`, checks the seeded word sequence,
+then restores the 95,293-word dictionary and checks that seed 12345
+selects Brachioganoid. On the UnholyOS DVD it verifies a nonempty
+definition and runs `Run.HC` through the first question and Escape.
+On stock media without uncompressed definitions, the original quiz's
+missing-dictionary diagnostic is accepted instead.
+
 ### Original lexer and registry templates
 
 `test-language-templates` runs Terry A. Davis's unmodified `Lex1.HC`

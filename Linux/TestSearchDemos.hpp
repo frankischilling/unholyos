@@ -43,4 +43,46 @@ static void VerifySearchDemos(CCharacterGraphicsTest &test)
   },"FileOcc did not report the expected label count",2500);
   Check(screen.find("Search define 15 DONE")!=screen.npos,screen.c_str());
   std::cout<<"FileOcc found 196,608 matches in "<<match[1]<<" us\n";
+
+  test.vm.ResetDeadline(120s);
+  test.cmd("DocClear(,1);SearchDemoWordDocStart;ExeFile(\"T:/Demo/WordSearch"+
+           suffix+"\");SearchDemoWordDocEnd;");
+  test.wait_text("Word search 15 DONE");
+  test.cmd("ExeFile(\"T:/Apps/Vocabulary/Load"+suffix+"\");SearchDemoWordsStart;");
+  test.cmd("U8 *vocab_a=RandVocabWord,*vocab_b=RandVocabWord,*vocab_c=RandVocabWord;");
+  test.cmd(R"("Vocab sample %s %s %s DONE\n",vocab_a,vocab_b,vocab_c;)");
+  test.wait_text("Vocab sample XYHQR WJPWR CQRCQ DONE");
+  test.cmd("SearchDemoWordsEnd;Cd(\"T:/Home\");");
+  test.cmd(R"("Vocab definitions %d DONE\n",!!FileFind(ACD_DEF_FILENAME);)");
+  const auto definitions=test.visible(test.wait([&](const auto &cells) {
+    return test.visible(cells).find("Vocab definitions 1 DONE")!=std::string::npos ||
+           test.visible(cells).find("Vocab definitions 0 DONE")!=std::string::npos;
+  },"Could not check dictionary definitions"));
+  const bool has_defs=definitions.find("Vocab definitions 1 DONE")!=std::string::npos;
+  test.cmd("SearchDemoDictionaryStatus;");
+  test.wait_text("Vocab dict 95293 1 DONE");
+  test.cmd(R"(Seed(12345);"Vocab real %s DONE\n",RandVocabWord;)");
+  test.wait_text("Vocab real Brachioganoid DONE");
+  if (has_defs) {
+    test.cmd(R"(U8 *vocab_def=ACDDefGet("Brachioganoid");"Vocab def %d DONE\n",!!(vocab_def && *vocab_def);Free(vocab_def);)");
+    test.wait_text("Vocab def 1 DONE");
+  }
+  test.cmd("DocClear(,1);");
+  test.cmd("Seed(12345);ExeFile(\"T:/Apps/Vocabulary/Run"+suffix+"\");\"Vocab done %d\\n\",6*7;");
+  bool missing=false;
+  test.wait([&](const auto &cells) {
+    const auto visible=test.visible(cells);
+    missing=visible.find("Uncompressed dictionary not present.")!=visible.npos;
+    return missing || visible.find("Answer:")!=visible.npos;
+  },"Vocabulary did not reach the question or dictionary diagnostic",2500);
+  if (!missing) {
+    Check(has_defs,"Quiz opened without a loaded dictionary");
+    const auto question=test.visible(test.wait_text("Answer:"));
+    Check(question.find("Brachioganoid:")!=question.npos,"Quiz omitted its seeded question word");
+    std::ofstream(test.dir/"vocabulary-question.txt")<<question;
+    test.key("esc");
+  } else
+    Check(test.reference,"UnholyOS DVD omitted the uncompressed dictionary");
+  test.wait_text("Vocab done 42");
+  std::cout<<"WordSearch and Vocabulary loaded and ran unmodified\n";
 }
