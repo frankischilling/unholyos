@@ -289,6 +289,7 @@ static void PrintBootUsage(const char *program)
             << " --keyboard-sound-demos[-reference] qemu image.iso capture-dir\n"
             << " --math-audio-demo[-reference] qemu image.iso capture-dir\n"
             << " --sun-moon[-reference] qemu image.iso capture-dir\n"
+            << " --flood-spans[-reference] qemu image.iso capture-dir\n"
             << " --primes[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --range-demos[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --multicore-demos[-reference] qemu image.iso capture-dir cpu-count\n"

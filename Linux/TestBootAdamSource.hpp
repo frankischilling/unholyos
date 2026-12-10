@@ -41,6 +41,7 @@ public:
     Check(Contains(compiler_payload,hline,1), "GrHLine adapter is outside the compiler module");
     Check(Contains(compiler_payload,vline,1), "GrVLine adapter is outside the compiler module");
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
+                    {"GrFloodFill",symbols.exports.at("__unholyos_holyc.GrFloodFillGuest")},
                     {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")},
                     {"GrBlot3",symbols.exports.at("__unholyos_holyc.GrBlot3Guest")},
                     {"GrHLine",hline},{"GrVLine",vline}};

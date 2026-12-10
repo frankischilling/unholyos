@@ -9,6 +9,7 @@ DISTRO_APP_TESTS += test-game-template test-circle-trace
 DISTRO_APP_TESTS += test-screen-compose
 DISTRO_APP_TESTS += test-horizontal-lines
 DISTRO_APP_TESTS += test-bitmap-transform
+DISTRO_APP_TESTS += test-flood-spans
 DISTRO_APP_TESTS += test-sprite-collision
 DISTRO_APP_TESTS += test-sprite-outline
 DISTRO_APP_TESTS += test-lattice

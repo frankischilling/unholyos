@@ -1,8 +1,10 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL GrPeekHC,GrLineGuestHC,GrBlot3GuestHC
+GLOBAL GrFloodFillGuestHC
 EXTERN GrPeekCpp,GrLineHC,GrLineSolidCpp,gr_line_source
 EXTERN GrBlot3HC,GrBlot3GuestCpp,gr_blot3_source
+EXTERN GrFloodFillHC,GrFloodFillGuestCpp,gr_flood_fill_source
 
 %define CDC_WIDTH	16
 %define CDC_WIDTH_INTERNAL	20
@@ -92,4 +94,22 @@ GrBlot3GuestHC:
 	MOV	RAX,[REL gr_blot3_source]
 	TEST	RAX,RAX
 	JZ	GrBlot3HC
+	JMP	RAX
+
+GrFloodFillGuestHC:
+	HC_FRAME_ENTER
+	MOV	RDI,[RBP+16]
+	MOV	RSI,[RBP+24]
+	MOV	RDX,[RBP+32]
+	MOV	RCX,[RBP+40]
+	MOV	R8,[RBP+48]
+	MOV	R9,[RBP+56]
+	HC_FRAME_CALL GrFloodFillGuestCpp,6
+	CMP	RAX,-1
+	JE	.source
+	RET	48
+.source:
+	MOV	RAX,[REL gr_flood_fill_source]
+	TEST	RAX,RAX
+	JZ	GrFloodFillHC
 	JMP	RAX

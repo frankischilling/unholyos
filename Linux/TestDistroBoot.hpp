@@ -19,6 +19,7 @@
 #include "TestBitmapTransform.hpp"
 #include "TestDictionaryMarker.hpp"
 #include "TestSunMoon.hpp"
+#include "TestFloodSpans.hpp"
 #include "TestPrimes.hpp"
 #include "TestRangeDemos.hpp"
 #include "TestSearchDemos.hpp"
@@ -446,6 +447,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--math-audio-demo" || mode == "--math-audio-demo-reference" ||
       mode == "--keyboard-sound-demos" || mode == "--keyboard-sound-demos-reference" ||
       mode == "--sun-moon" || mode == "--sun-moon-reference" ||
+      mode == "--flood-spans" || mode == "--flood-spans-reference" ||
       mode == "--vga-sprite-animations" || mode == "--vga-sprite-animations-reference" ||
       mode == "--compiler-lectures" || mode == "--compiler-lectures-reference" ||
       mode == "--mini-compiler" || mode == "--mini-compiler-reference" ||
@@ -746,6 +748,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--bitmap-transform")
       VerifyHostModuleMedia(media,"Linux/Fixtures/BitmapTransformProbe.HC",
                             "BitmapTransformProbe.HC","Linux/Fixtures");
+    if (mode == "--flood-spans")
+      VerifyHostModuleMedia(media,"Linux/Fixtures/FloodSpanBench.HC",
+                            "FloodSpanBench.HC","Linux/Fixtures");
     if (mode == "--dictionary-marker") {
       VerifyHostModuleMedia(media,"Demo/SuggestSpelling.HC","SuggestSpelling.HC","Demo");
       VerifyHostModuleMedia(media,"Linux/Fixtures/DictionaryMarkerProbe.HC",
@@ -850,6 +855,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--sun-moon")) {
       VerifySunMoon(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--flood-spans")) {
+      VerifyFloodSpans(test);
       vm.Quit();
       return 0;
     }

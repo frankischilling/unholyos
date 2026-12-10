@@ -805,6 +805,15 @@ static uint64_t GrRayWord(const uint8_t *p)
   return word;
 }
 
+static bool GrRayWordMatches(uint64_t word,uint64_t target,bool not_color)
+{
+  if (!not_color)
+    return word==target;
+  constexpr uint64_t low=0x7F7F7F7F7F7F7F7F,high=~low;
+  word^=target;
+  return ((((word&low)+low)|word)&high)==high;
+}
+
 int64_t GrRayLenMinus(CDC *dc, int64_t x, int64_t y)
 {
   int64_t z = 0, res = 0, x3;
@@ -812,10 +821,17 @@ int64_t GrRayLenMinus(CDC *dc, int64_t x, int64_t y)
     return 0;
   const auto *dst = dc->body + y * dc->width_internal;
   const bool not_color = dc->flags & DCF_FILL_NOT_COLOR;
-  while (GrRayX(dc, x, y, (x & 7) == 7, x3) &&
-         ((dst[x3] != dc->color2.c0.color) == not_color)) {
-    res++;
-    x--;
+  const auto target=uint64_t(dc->color2.c0.color)*0x0101010101010101;
+  while (GrRayX(dc,x,y,(x&7)==7,x3)) {
+    // The reference checks window visibility at the start of each cell.
+    if ((x&7)==7 && x3>=7 && GrRayWordMatches(GrRayWord(dst+x3-7),target,not_color)) {
+      res+=8;
+      x-=8;
+    } else if ((dst[x3]!=dc->color2.c0.color)==not_color) {
+      res++;
+      x--;
+    } else
+      break;
   }
   return res;
 }
@@ -831,12 +847,14 @@ int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db)
     db += d;
   const auto color = dc->color;
   const bool not_color = dc->flags & DCF_FILL_NOT_COLOR;
-  const bool words=!db && !(dc->flags&(DCF_SCRN_BITMAP|DCF_FILL_NOT_COLOR|
-                          DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) &&
-      !(color.c1.rop&(ROPBF_DITHER|ROPBF_PROBABILITY_DITHER)) &&
+  const bool words=!db && !(dc->flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) &&
+      !(color.c1.rop&ROPBF_PROBABILITY_DITHER) &&
       (color.c0.rop==ROPB_EQU || color.c0.rop==ROPB_MONO);
   const auto target=uint64_t(dc->color2.c0.color)*0x0101010101010101ULL;
   const auto ink=uint64_t(color.c0.color)*0x0101010101010101ULL;
+  const uint64_t alternate=uint64_t(color.c1.color)*0x0101010101010101ULL;
+  constexpr uint64_t odd=0xFF00FF00FF00FF00;
+  const uint64_t dither=(ink&~odd)|(alternate&odd);
   auto plot = [&](int64_t px) {
     // TempleOS writes depth before checking the boundary color.
     if (db) {
@@ -861,10 +879,12 @@ int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db)
   for (int64_t step=1;step>=-1;step-=2) {
     const auto edge=step<0 ? 7 : 0;
     while (GrRayX(dc,x,y,(x&7)==edge,x3)) {
-      const auto first=x-edge;
-      if (words && (x&7)==edge && first<=dc->width_internal-8 &&
-          GrRayWord(dst+first)==target) {
-        __builtin_memcpy(dst+first,&ink,sizeof(ink));
+      const auto first=x3-edge;
+      if (words && (x&7)==edge && first>=0 && first<=dc->width_internal-8 &&
+          GrRayWordMatches(GrRayWord(dst+first),target,not_color)) {
+        const auto paint=(color.c1.rop&ROPBF_DITHER)
+            ? ((first^y)&1 ? (dither>>8)|(dither<<56) : dither) : ink;
+        __builtin_memcpy(dst+first,&paint,sizeof(paint));
         res+=8;
         x+=8*step;
       } else if (plot(x3))

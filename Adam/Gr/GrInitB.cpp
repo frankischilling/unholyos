@@ -169,5 +169,7 @@ extern "C" bool GrInitStart(CHashTable *table)
     GrBindBlot3Source(*blot3,source("DCTransform"));
   if (line)
     GrBindLineSource(*line);
+  if (auto *fill=source("GrFloodFill"))
+    GrBindFloodFillSource(*fill);
   return true;
 }
