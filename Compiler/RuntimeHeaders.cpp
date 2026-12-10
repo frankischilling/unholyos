@@ -269,6 +269,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"Scale2Mem", I64, FF_RET1,
        {{"min", I64}, {"max", I64}, {"limit", I64, true, 0x80000000}}},
       {"Now", Date, FF_RET1, {}},
+      {"NowDateTimeStruct", U0, FF_RET1, {{"_ds", DateStructPtr}}},
+      {"Bcd2Bin", I64, FF_RET1, {{"b", U64}}},
       {"Struct2Date", Date, FF_RET1, {{"_ds", DateStructPtr}}},
       {"Date2Struct", U0, FF_RET1, {{"_ds", DateStructPtr}, {"cdt", Date}}},
       {"MPrintDate", U8Ptr, FF_RET1, {{"cdt", Date}}},

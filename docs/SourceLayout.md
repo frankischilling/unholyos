@@ -3567,7 +3567,10 @@ calendar expression syntax in `Kernel/StrScan.cpp`.
 `Now` converts the RTC's local time to UTC; date expressions calculate
 local calendar boundaries before subtracting the offset. Date/time
 formatting and directory listings add it back before displaying the
-date. The public calendar records and routines are available to HolyC.
+date. `NowDateTimeStruct` reads the CMOS registers in reference order,
+under `SEMA_SYS_DATE`, and returns the local calendar record. `Bcd2Bin`
+accumulates all sixteen nibbles of its input. Both routines have typed
+HolyC declarations in `Compiler/RuntimeHeaders.cpp`.
 
 The date scanner splits fields before converting numeric prefixes and
 narrows them to the reference record widths. Invalid month indices
