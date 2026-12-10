@@ -197,28 +197,39 @@ static const CHashGeneric *ResidentFile(const char *name, const char *alt)
   return reinterpret_cast<CHashGeneric *>(entry);
 }
 
-static void CacheResidentFile(const char *name, const uint8_t *data,
-                              size_t size, size_t storage)
+static bool CacheResidentFile(const char *name, const uint8_t *data,
+                              size_t size, size_t storage,
+                              CHashGeneric *entry = nullptr)
 {
   auto *hc = adam_task->data_heap;
+  auto *copy = MAlloc(storage, hc);
+  if (!copy)
+    return false;
+  MemCpy(copy, data, size);
+  copy[size] = 0;
+  if (entry) {
+    Free(reinterpret_cast<void *>(entry->user_data0));
+    entry->user_data0 = reinterpret_cast<uintptr_t>(copy);
+    entry->user_data1 = size;
+    return true;
+  }
   size_t len = StrLen(name) + 1;
-  auto *entry =
+  entry =
       reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric), hc));
-  auto *copy = MAlloc(storage, hc), *key = MAlloc(len, hc);
-  if (!entry || !copy || !key) {
+  auto *key = MAlloc(len, hc);
+  if (!entry || !key) {
     Free(entry);
     Free(copy);
     Free(key);
-    return;
+    return false;
   }
-  MemCpy(copy, data, size);
-  copy[size] = 0;
   MemCpy(key, name, len);
   entry->hash.str = reinterpret_cast<char *>(key);
   entry->hash.type = HTT_FILE;
   entry->user_data0 = reinterpret_cast<uintptr_t>(copy);
   entry->user_data1 = size;
   HashAdd(&entry->hash, adam_task->hash_table);
+  return true;
 }
 
 static void RemoveResidentFile(CHash *hash, CHashTable *table)
@@ -345,11 +356,12 @@ extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
         RedSeaFileWrite(*dv,path,data,size,date?date:Now(),attr);
   if (cluster) {
     auto *table = adam_task->hash_table;
-    auto *hash = HashSingleTableFind(absname, table, HTT_FILE);
-    if (attr & RS_ATTR_RESIDENT)
-      CacheResidentFile(absname, data, size, size + 1);
-    if (hash)
-      RemoveResidentFile(hash, table);
+    auto *hash = HashFind(absname, table, HTT_FILE);
+    if (!(attr & RS_ATTR_RESIDENT) ||
+        !CacheResidentFile(absname,data,size,size+1,
+                           reinterpret_cast<CHashGeneric *>(hash)))
+      if (hash)
+        HashRemDelCpp(hash,table,1);
   }
   Free(encoded);
   Free(path);

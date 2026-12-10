@@ -8,6 +8,26 @@ Bool WritePathBytes(U8 *name,U8 *expected,I64 count)
   return okay;
 }
 
+Bool WritePathResident(U8 *name,U8 *buf)
+{
+  CHashGeneric *before,*after;
+  I64 use_cnt;
+  MemCpy(buf,"Resident",8);
+  if (!FileWrite(name,buf,8,0,RS_ATTR_RESIDENT)) return FALSE;
+  before=HashFind(name,adam_task->hash_table,HTT_FILE);
+  if (!before) return FALSE;
+  use_cnt=before->use_cnt;
+  buf[0]='X';
+  if (!FileWrite(name,buf,5,0,RS_ATTR_RESIDENT)) return FALSE;
+  after=HashFind(name,adam_task->hash_table,HTT_FILE);
+  Bool okay=after && after==before && after->use_cnt==use_cnt+2 &&
+      WritePathBytes(name,buf,5);
+  buf[0]='Y';
+  return FileWrite(name,buf,6) &&
+      !HashFind(name,adam_task->hash_table,HTT_FILE) &&
+      WritePathBytes(name,buf,6) && okay;
+}
+
 U0 FileWritePathProbe()
 {
   CBlkDev *bd;
@@ -65,6 +85,8 @@ U0 FileWritePathProbe()
   cwd=DirCur;
   if (!StrCmp(cwd,"B:/WritePath") && !IsSilent) checks|=256;
   Free(cwd);
+  if (WritePathResident("B:/WritePath/Resident.DD",buf)) checks|=512;
+  if (WritePathResident("B:/WritePath/Resident.DD.Z",buf)) checks|=1024;
 done:
   Fs->put_doc=saved_doc;
   Cd(saved);
