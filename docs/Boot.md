@@ -6089,6 +6089,23 @@ build/Linux/TestBoot --dictionary-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/dictionary-reference
 ```
 
+`test-dictionary-marker` checks 32,768 lookups in a packed dictionary
+with marker bytes in the definition indexes. It also checks 32,768
+lookups in the installed dictionary and runs the original
+`Demo/SuggestSpelling.HC` with `Albatros` as input.
+
+```sh
+make -j4 test-dictionary-marker
+build/Linux/TestBoot --dictionary-marker-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/dictionary-marker-reference
+```
+
+Both DVDs produced the packed-dictionary checksum `CC2BEF5A802CB965`
+and the installed-dictionary sum `2416640` with QEMU 8.2.2, `pc`,
+`qemu64`, 512 MiB, and one vCPU. In two GCC comparisons pinned to the
+same host CPU, the installed-dictionary loop took 125–126 ms before
+the change and 107–114 ms with the wider scan.
+
 The writable dictionary test gives both guests a private copy of the
 same FAT32 disk containing the compressed dictionary. It runs `ACInit`
 on that drive, tracks the `Uncompressing Dictionary` bar, and checks

@@ -5705,8 +5705,11 @@ The regular and stock DVDs carry the pinned `ACWords.DATA` and
 Project Gutenberg for the Webster dictionary in [Credits](../Doc/Credits.DD).
 `ACDWordsLoad` expands the word list and installs its case-folded hash
 entries. The loader accepts entries without a marker, as the original
-does. `ACDWordPtAt` searches the original word bytes and distinguishes the
-word marker from the same byte in a block index. Definition lookup reads
+does. `ACDWordPtAt` in `ACFill.cpp` searches the current word list, scanning
+eight bytes at a time for the marker. It applies the same check as
+`ACFill.HC` to distinguish a word marker from the same byte in a block index.
+The DVD includes Terry A. Davis's unmodified public-domain
+`Demo/SuggestSpelling.HC`. Definition lookup reads
 up to two 16 KiB blocks from the uncompressed definition file and clips
 the final read to the file extent.
 

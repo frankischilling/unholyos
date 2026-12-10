@@ -13,55 +13,6 @@ uint8_t *ACDWordNext(uint8_t *record)
   return step < size_t(end - record) ? record + step : end - 1;
 }
 
-static int64_t ACDWordMarker(int64_t i)
-{
-  const auto *list = acd.word_lst;
-  const auto size = acd.word_lst_size;
-  if (i >= size)
-    i = size - 1;
-  while (i > 0) {
-    while (i && list[i] != ACD_WORD_CHAR)
-      i--;
-    // A block index can contain the same byte as the word marker.
-    if (i <= 3 || i + 2 >= size ||
-        (list[i + 1] != ACD_WORD_CHAR && list[i + 2] != ACD_WORD_CHAR))
-      break;
-    i--;
-  }
-  return i;
-}
-
-extern "C" uint8_t *ACDWordPtAtCpp(const char *word)
-{
-  if (!word || !*word || !acd.word_lst_size)
-    return acd.word_lst;
-  auto *list = acd.word_lst;
-  int64_t start = 0, end = acd.word_lst_size;
-  while (start + 3 < end) {
-    auto i = ACDWordMarker((start + end) >> 1);
-    auto *record = list + i;
-    if (*record != ACD_WORD_CHAR)
-      break;
-    auto cmp = StrICmpCpp(word, reinterpret_cast<char *>(record + 1));
-    if (!cmp)
-      return record;
-    if (cmp < 0) {
-      end = i - 1;
-    } else {
-      auto next = ACDWordNext(record) - list;
-      if (next <= start)
-        break;
-      start = next;
-    }
-  }
-  auto *record = list + ACDWordMarker(start + end > 0 ? (start + end) >> 1 : 0);
-  if (*record == ACD_WORD_CHAR &&
-      StrICmpCpp(word, reinterpret_cast<char *>(record + 1)) > 0)
-    record = ACDWordNext(record);
-  return record < list + acd.word_lst_size && *record == ACD_WORD_CHAR ? record
-                                                                       : list;
-}
-
 static void ACDWordsClear()
 {
   auto *words = acd.word_lst;
