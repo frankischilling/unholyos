@@ -1071,6 +1071,10 @@ used by these APIs.
 
 `JobQue` selects the target CPU's Seth queue. `JobRunOne` runs HolyC
 callbacks and completes them through the existing result queue.
+`JobPost` clears the receiving task's idle and awaiting-message flags
+with one atomic update while holding the queue lock. It uses the prior
+awaiting-message bit to decide whether to wake a remote CPU and still
+clears the waiting flag along the popup chain.
 With an explicit CPU, `Spawn` posts a spawn request and waits for the
 new task. A negative CPU selector creates the task directly on the calling
 CPU. Each runnable queue is local to its CPU. A shared lock protects
@@ -2374,6 +2378,11 @@ runs its three million-record sorts with four vCPUs and compares each
 128-byte dump with the stock DVD's output after `Seed(1)`. A separate
 HolyC caller checks the pivot addresses passed to the eight- and sixteen-byte
 record comparators.
+
+The original `Demo/MultiCore/MPAdd.HC` and `Palindrome.HC` are on the
+DVD. The multicore demo tests check addition results and the benchmark
+grid, then compare the original Bible's palindrome records per worker
+with the pinned TempleOS output.
 
 The DVD includes Terry A. Davis's original `Demo/Graphics/PoleZeros.HC`
 (pinned blob `7082eff22197bb697c0c7ad893420741b1e5390f`).

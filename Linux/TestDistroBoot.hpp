@@ -15,6 +15,7 @@
 #include "TestDictionaryMarker.hpp"
 #include "TestSunMoon.hpp"
 #include "TestPrimes.hpp"
+#include "TestMulticoreDemos.hpp"
 #include "TestMPRadix.hpp"
 #include "TestCompilerLectures.hpp"
 #include "TestAssemblerDemos.hpp"
@@ -475,6 +476,7 @@ static bool IsDistroBootCpuMode(std::string_view mode)
     mode.remove_suffix(sizeof("-reference")-1);
   return mode=="--transform-demo" || mode=="--pole-zeros" ||
          mode=="--predator-prey" || mode=="--primes" || mode=="--mp-radix" ||
+         mode=="--multicore-demos" ||
          mode=="--shadow-demo" || mode=="--task-report";
 }
 
@@ -623,6 +625,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Graphics/SunMoon.HC","SunMoon.HC","Demo/Graphics");
     if (mode == "--primes")
       VerifyHostModuleMedia(media,"Demo/MultiCore/Primes.HC","Primes.HC","Demo/MultiCore");
+    if (mode == "--multicore-demos")
+      for (const auto *name:{"MPAdd.HC","Palindrome.HC"})
+        VerifyHostModuleMedia(media,fs::path("Demo/MultiCore")/name,name,"Demo/MultiCore");
     if (mode == "--compiler-lectures")
       for (auto name:{"NegDisp.HC","Optimization.HC","FixedPointAdvanced.HC","AndNotMod.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Lectures")/name,name,"Demo/Lectures");
@@ -766,6 +771,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--primes")) {
       VerifyPrimes(test,cpus);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--multicore-demos")) {
+      VerifyMulticoreDemos(test,cpus);
       vm.Quit();
       return 0;
     }

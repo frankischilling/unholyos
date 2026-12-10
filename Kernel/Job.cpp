@@ -70,8 +70,10 @@ bool JobPost(CJob *job, CTask *task, bool suspend_master)
     if (suspend_master)
       SuspendCpp(job->master_task, true);
     QueIns(*job, *ctrl.last_waiting);
-    previous = __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
-    TaskRstAwaitingMsgCpp(task);
+    previous = __atomic_fetch_and(&task->task_flags,
+        ~(TASKF_IDLE | TASKF_AWAITING_MSG), __ATOMIC_RELAXED);
+    if (auto *popup = task->popup_task)
+      TaskRstAwaitingMsgCpp(popup);
   }
   if ((previous & TASKF_AWAITING_MSG) && target != CurrentCPU()->num)
     MPInt(I_WAKE, target);
