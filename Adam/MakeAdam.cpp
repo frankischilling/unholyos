@@ -154,6 +154,8 @@ bool MakeAdam()
     return fail(ode_source);
   if (const auto *file=MakeGr(table,&retained_code,graphics))
     return fail(file);
+  if (!WinRegistryInit(table))
+    return fail("/Adam/WinRegistry.cpp");
   if (!DolDocHelpInit())
     return fail("/Adam/DolDoc/MakeDocHelp.cpp");
   if (!LoadDocDefines())

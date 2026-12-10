@@ -229,7 +229,6 @@ void SpawnHC(), SpawnQueHC(), TaskValidateHC(), SuspendHC(), IsSuspendedHC();
 void BirthWaitHC(), DeathWaitHC();
 void TaskQueInsHC(), TaskQueRemHC(), SingleUserHC(), IsSingleUserHC(), RebootHC();
 void TaskKillDyingHC();
-void ProgressBarsRstHC();
 void _TASK_CONTEXT_RESTORE(), _TASK_END_NOW();
 void JobDelHC(),TaskRstAwaitingMsgHC(),TaskExeHC(),TaskTextHC();
 void TaskMsgHC(),JobResScanHC(),JobResGetHC(),TaskWaitHC(),JobQueHC();
@@ -322,6 +321,7 @@ void WhoHC(), HashDepthRepHC(), DocHelpIdxHC(), PopUpHelpIndexHC(), MapFileLoadH
 void FunSegFindHC(), SrcLineNumHC(), SrcFileNameHC(), SrcEdLinkHC();
 void EHC(), ManHC(), EdLiteHC(), EdLiteFileLineHC(), ToFileLineHC(), FixHC();
 void RegDftHC(), RegExeHC(), RegWriteHC(), RegCntHC(), RegAppendHC(), AdamHC();
+uint64_t RegWriteCpp(const char *path,const char *fmt,int64_t argc,const uint64_t *argv);
 void InsRegHC(), InsReregHC(), InsUnregHC();
 void AOnceFlushHC(), OnceFlushHC(), AOnceHC(), OnceHC(), AOnceDrvHC(),
     OnceDrvHC(), OnceExeHC(), XTalkHC();
@@ -1790,6 +1790,9 @@ static const CKernelExport native_exports[] asm("kernel_native_exports") {
       {"F64MulBits", reinterpret_cast<uintptr_t>(F64MulBits)},
       {"F64DivBits", reinterpret_cast<uintptr_t>(F64DivBits)},
       {"F64AddBits", reinterpret_cast<uintptr_t>(F64AddBits)},
+      {"F64SubBits", reinterpret_cast<uintptr_t>(F64SubBits)},
+      {"tSCpp", reinterpret_cast<uintptr_t>(tSCpp)},
+      {"RegWriteCpp", reinterpret_cast<uintptr_t>(RegWriteCpp)},
       {"F64CompareBits", reinterpret_cast<uintptr_t>(F64CompareBits)},
       {"F64ToI64", reinterpret_cast<uintptr_t>(F64ToI64)},
       {"Str2ColorU32Cpp", reinterpret_cast<uintptr_t>(Str2ColorU32Cpp)},

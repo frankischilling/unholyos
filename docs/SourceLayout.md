@@ -5574,9 +5574,15 @@ behavior through JIT calls using these declarations and through a compiled
 module with explicit imports.
 The compiler record exposes the four fields from `class_dol_offset` through
 `cur_help_idx` in `KernelA.HH::CCmpCtrl`, with their original offsets.
-`Kernel/KMisc.cpp::ProgressBarsRstCpp` calls the native Adam routine directly.
-`Kernel/KMisc.HC::ProgressBarsRst` looks it up by name in the caller's hash
-table.
+`Kernel/KMisc.asm::ProgressBarsRstHC` resolves `ProgressBarsRegTf` through
+the caller's hash table before clearing the progress records, as in
+`Kernel/KMisc.HC::ProgressBarsRst`. Adam installs the typed callback in its
+own namespace. `Adam/WinRegistry.cpp` holds the registry callback from
+`Adam/Win.HC` in the loaded Adam module so its code stays outside the
+DVD boot kernel. `ProgressResetProbe.HC` checks the inherited
+callback, a missing callback, and a task-local override that can throw.
+The probe also checks the sizes and field offsets of `CHashExport` and
+`CHashImport`, which inherit the `CHashSrcSym` metadata from `KernelA.HH`.
 
 `Kernel/KHashB.cpp` adds `HashLstAdd` and `HashDefineLstAdd` from the
 original kernel. Each name receives its zero-based index in `user_data0`.

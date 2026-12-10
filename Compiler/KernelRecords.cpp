@@ -168,6 +168,10 @@ CHashClass *CmpKernelClass(CHashTable *table, const char *name, size_t size,
   return cls;
 }
 
+static_assert(offsetof(CHashExport,val)==64 &&
+              offsetof(CHashImport,module_base)==64 &&
+              offsetof(CHashImport,module_header_entry)==72);
+
 static bool CmpMemberData(CHashTable *table)
 {
   auto *regs=CmpKernelClass(table,"CRAXRBCRCXRDX",sizeof(CRAXRBCRCXRDX));
@@ -175,6 +179,8 @@ static bool CmpMemberData(CHashTable *table)
   auto *generic = CmpKernelClass(table, "CHashGeneric", sizeof(CHashGeneric));
   auto *dbg_info = CmpKernelClass(table, "CDbgInfo", sizeof(CDbgInfo));
   auto *sym = CmpKernelClass(table, "CHashSrcSym", sizeof(CHashSrcSym));
+  auto *export_sym = CmpKernelClass(table, "CHashExport", sizeof(CHashExport));
+  auto *import_sym = CmpKernelClass(table, "CHashImport", sizeof(CHashImport));
   auto *define = CmpKernelClass(table, "CHashDefineStr", sizeof(CHashDefineStr));
   auto *ht = CmpKernelClass(table, "CHashTable", sizeof(CHashTable));
   auto *dim = CmpKernelClass(table, "CArrayDim", sizeof(CArrayDim));
@@ -189,12 +195,15 @@ static bool CmpMemberData(CHashTable *table)
   auto *pci = CmpKernelClass(table, "CPCIDev", sizeof(CPCIDev));
   auto *range = CmpKernelClass(table, "CMemRange", sizeof(CMemRange));
   auto *dev = CmpKernelClass(table, "CDevGlbls", sizeof(CDevGlbls));
-  if (!regs || !hash || !generic || !dbg_info || !sym || !define || !ht || !dim ||
+  if (!regs || !hash || !generic || !dbg_info || !sym || !export_sym ||
+      !import_sym || !define || !ht || !dim ||
       !meta || !member || !cls || !fun || !glbl || !heap_ref || !heap_glbl ||
       !e820 || !pci || !range || !dev)
     return false;
   generic->base_class = hash;
   sym->base_class = hash;
+  export_sym->base_class = sym;
+  import_sym->base_class = sym;
   define->base_class = sym;
   cls->base_class = sym;
   fun->base_class = cls;
@@ -257,6 +266,9 @@ static bool CmpMemberData(CHashTable *table)
       {"dbg_info", sym, dbg_info + 1, offsetof(CHashSrcSym, dbg_info)},
       {"import_name", sym, ptr, offsetof(CHashSrcSym, import_name)},
       {"ie_lst", sym, ptr, offsetof(CHashSrcSym, ie_lst)},
+      {"val", export_sym, i64, offsetof(CHashExport, val)},
+      {"module_base", import_sym, ptr, offsetof(CHashImport, module_base)},
+      {"module_header_entry", import_sym, ptr, offsetof(CHashImport, module_header_entry)},
       {"min_line", dbg_info, u32, offsetof(CDbgInfo, min_line)},
       {"max_line", dbg_info, u32, offsetof(CDbgInfo, max_line)},
       {"body", dbg_info, u32, offsetof(CDbgInfo, body), 1},

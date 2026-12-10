@@ -9,25 +9,7 @@
 alignas(8) CWinMgrGlbls winmgr{0, 0, 0, std::bit_cast<uint64_t>(WINMGR_FPS),
                    0, 0, nullptr, false, false, false};
 
-extern "C" uint64_t RegWriteCpp(const char *path, const char *fmt, int64_t argc,
-                                const uint64_t *argv);
 extern "C" void WinToTopHC(),WinFocusHC();
-
-void ProgressBarsRegTf(const char *path)
-{
-  if (!path)
-    return;
-  auto t = tSCpp();
-  uint64_t args[PROGRESS_BARS_NUM];
-  for (int64_t i = 0; i < PROGRESS_BARS_NUM; i++) {
-    auto t0 = sys_progresses[i].t0;
-    args[i] = t0 ? F64AddBits(t, t0 ^ (1ULL << 63)) : 0;
-  }
-  RegWriteCpp(path,
-              "progress1_tf=%0.3f;progress2_tf=%0.3f;\n"
-              "progress3_tf=%0.3f;progress4_tf=%0.3f;\n",
-              PROGRESS_BARS_NUM, args);
-}
 
 constexpr int64_t PROGRESS_BAR_HEIGHT = 20,
                   PROGRESS_BAR_WIDTH = 3 * GR_WIDTH / 4;

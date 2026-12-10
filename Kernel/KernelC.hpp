@@ -8,4 +8,4 @@ extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc, CHashSrcSym *sym,
 void HashDel(CHash *entry);
 extern "C" void HashDelCpp(CHash *entry);
 
-extern "C" void ProgressBarsRstCpp(const char *path);
+extern "C" void ProgressBarsRstHC();
