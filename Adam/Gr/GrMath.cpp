@@ -302,8 +302,23 @@ static uint64_t GrF64Sub(uint64_t a, uint64_t b)
   return F64AddBits(a, b ^ (uint64_t{1} << 63));
 }
 
-template<size_t order, class Plot>
-static bool BezierWalk(const CD3I32 *ctrl, Plot plot, bool first)
+// Both callback ABIs traverse the same curve. Keep the native call and the
+// HolyC stack adapter distinct without duplicating the floating-point walker.
+struct CGrCurvePlot
+{
+  uintptr_t aux,fp;
+  bool holyc;
+
+  bool operator()(int64_t x,int64_t y,int64_t z) const
+  {
+    if (holyc)
+      return uint8_t(CallHolyC4(fp,aux,x,y,z))!=0;
+    return reinterpret_cast<GrLinePlotFn>(fp)(reinterpret_cast<CDC *>(aux),x,y,z);
+  }
+};
+
+template<size_t order>
+static bool BezierWalk(const CD3I32 *ctrl,const CGrCurvePlot &plot,bool first)
 {
   constexpr uint64_t one = 0x3FF0000000000000, half = 0x3FE0000000000000;
   constexpr uint64_t grow = 0x3FF199999999999A, shrink = 0x3FECCCCCCCCCCCCD;
@@ -378,8 +393,8 @@ static CD3I32 GrThirdPoint(const CD3I32 &a, const CD3I32 &b, int64_t numerator)
   return {coord(a.x, b.x), coord(a.y, b.y), coord(a.z, b.z)};
 }
 
-template<size_t order, class Plot>
-static bool BSplineWalk(const CD3I32 *ctrl, int64_t cnt, Plot plot, bool closed)
+template<size_t order>
+static bool BSplineWalk(const CD3I32 *ctrl,int64_t cnt,const CGrCurvePlot &plot,bool closed)
 {
   if (cnt < 3 || uint64_t(cnt) > (INT64_MAX / sizeof(CD3I32) - 1) / order)
     return false;
@@ -418,60 +433,48 @@ static bool BSplineWalk(const CD3I32 *ctrl, int64_t cnt, Plot plot, bool closed)
 
 bool Bezier2(CDC *dc, const CD3I32 *ctrl, GrLinePlotFn fp_plot, bool first)
 {
-  return BezierWalk<2>(ctrl, [=](int64_t x, int64_t y, int64_t z) {
-    return fp_plot(dc, x, y, z);
-  }, first);
+  return BezierWalk<2>(ctrl,{reinterpret_cast<uintptr_t>(dc),
+      reinterpret_cast<uintptr_t>(fp_plot),false},first);
 }
 
 bool Bezier3(CDC *dc, const CD3I32 *ctrl, GrLinePlotFn fp_plot, bool first)
 {
-  return BezierWalk<3>(ctrl, [=](int64_t x, int64_t y, int64_t z) {
-    return fp_plot(dc, x, y, z);
-  }, first);
+  return BezierWalk<3>(ctrl,{reinterpret_cast<uintptr_t>(dc),
+      reinterpret_cast<uintptr_t>(fp_plot),false},first);
 }
 
 bool BSpline2(CDC *dc, const CD3I32 *ctrl, int64_t cnt, GrLinePlotFn fp_plot, bool closed)
 {
-  return BSplineWalk<2>(ctrl, cnt, [=](int64_t x, int64_t y, int64_t z) {
-    return fp_plot(dc, x, y, z);
-  }, closed);
+  return BSplineWalk<2>(ctrl,cnt,{reinterpret_cast<uintptr_t>(dc),
+      reinterpret_cast<uintptr_t>(fp_plot),false},closed);
 }
 
 bool BSpline3(CDC *dc, const CD3I32 *ctrl, int64_t cnt, GrLinePlotFn fp_plot, bool closed)
 {
-  return BSplineWalk<3>(ctrl, cnt, [=](int64_t x, int64_t y, int64_t z) {
-    return fp_plot(dc, x, y, z);
-  }, closed);
+  return BSplineWalk<3>(ctrl,cnt,{reinterpret_cast<uintptr_t>(dc),
+      reinterpret_cast<uintptr_t>(fp_plot),false},closed);
 }
 
 extern "C" bool Bezier2Cpp(uintptr_t aux, const CD3I32 *ctrl, uintptr_t fp_plot, bool first)
 {
-  return BezierWalk<2>(ctrl, [=](int64_t x, int64_t y, int64_t z) {
-    return uint8_t(CallHolyC4(fp_plot, aux, x, y, z)) != 0;
-  }, first);
+  return BezierWalk<2>(ctrl,{aux,fp_plot,true},first);
 }
 
 extern "C" bool Bezier3Cpp(uintptr_t aux, const CD3I32 *ctrl, uintptr_t fp_plot, bool first)
 {
-  return BezierWalk<3>(ctrl, [=](int64_t x, int64_t y, int64_t z) {
-    return uint8_t(CallHolyC4(fp_plot, aux, x, y, z)) != 0;
-  }, first);
+  return BezierWalk<3>(ctrl,{aux,fp_plot,true},first);
 }
 
 extern "C" bool BSpline2Cpp(uintptr_t aux, const CD3I32 *ctrl, int64_t cnt,
                             uintptr_t fp_plot, bool closed)
 {
-  return BSplineWalk<2>(ctrl, cnt, [=](int64_t x, int64_t y, int64_t z) {
-    return uint8_t(CallHolyC4(fp_plot, aux, x, y, z)) != 0;
-  }, closed);
+  return BSplineWalk<2>(ctrl,cnt,{aux,fp_plot,true},closed);
 }
 
 extern "C" bool BSpline3Cpp(uintptr_t aux, const CD3I32 *ctrl, int64_t cnt,
                             uintptr_t fp_plot, bool closed)
 {
-  return BSplineWalk<3>(ctrl, cnt, [=](int64_t x, int64_t y, int64_t z) {
-    return uint8_t(CallHolyC4(fp_plot, aux, x, y, z)) != 0;
-  }, closed);
+  return BSplineWalk<3>(ctrl,cnt,{aux,fp_plot,true},closed);
 }
 
 extern "C" int64_t Mat4x4Dot(const int64_t *row,const int64_t *col);
