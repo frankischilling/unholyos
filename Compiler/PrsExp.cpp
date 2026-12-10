@@ -1077,6 +1077,24 @@ CRawType PrsStmtResultType(const CIntermediateCode &node)
   return type;
 }
 
+// AOT literal expressions can be evaluated in the compiling task without
+// resolving unfinished module symbols or accessing module storage.
+static bool AOTLiteralExpression(const CCodeCtrl &coc)
+{
+  if (!coc.has_misc_data)
+    return false;
+  for (uint32_t i=0;i<coc.Count();i++)
+    switch (coc.code[i].code) {
+    case IC_IMM_I64: case IC_IMM_F64: case IC_STR_CONST:
+    case IC_ADD: case IC_SUB: case IC_MUL: case IC_ADD_CONST: case IC_SUB_CONST:
+    case IC_HOLYC_TYPECAST: case IC_TO_I64: case IC_TO_F64:
+      break;
+    default:
+      return false;
+    }
+  return true;
+}
+
 static uint8_t *LexExpressionBin(CCmpState &state, CRawType &type, bool convert,
                                  bool statement = false, bool strings = false,
                                  CAOT *aot = nullptr, size_t *size = nullptr)
@@ -1089,7 +1107,8 @@ static uint8_t *LexExpressionBin(CCmpState &state, CRawType &type, bool convert,
     if (root == NO_IC || coc.code[root].type == RT_AGGREGATE)
       return nullptr;
     if ((cc.flags & CCF_AOT_COMPILE) && !aot &&
-        (coc.code[root].runtime || coc.has_misc_data))
+        (coc.code[root].runtime || coc.has_misc_data) &&
+        !AOTLiteralExpression(coc))
       return nullptr;
     if (!statement || cc.token!=',')
       break;
@@ -1111,7 +1130,7 @@ static uint8_t *LexExpressionBin(CCmpState &state, CRawType &type, bool convert,
 
 static uint8_t *LexExpression2Bin(CCmpState &state,CRawType &type)
 {
-  return LexExpressionBin(state,type,false);
+  return LexExpressionBin(state,type,false,false,true);
 }
 
 uint8_t *LexExpression2Bin(CCmpCtrl &cc,CRawType &type)

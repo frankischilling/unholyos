@@ -136,12 +136,22 @@ static int TestSizeOffset(int argc,char **argv,bool reference)
 static bool IsLexQueryProbe(std::string_view mode)
 {
   return mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
-         mode == "--size-offset" || mode == "--size-offset-reference";
+         mode == "--size-offset" || mode == "--size-offset-reference" ||
+         mode == "--lex-literal" || mode == "--lex-literal-reference";
 }
 
 static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
 {
   const bool reference = mode.ends_with("-reference");
+  if (mode.starts_with("--lex-literal")) {
+    constexpr CTextProbe probe{"lex-literal","/LexLiteralProbe.HC","","Lex literal ",
+        "DONE","Lex literal 7F DONE\n",{},true,"B:/LexLiteralProbe.HC"};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/LexLiteralProbe.HC"),
+                             "LexLiteralProbe.HC","lex-literal-source"};
+    return TestTextProgram(argc,argv,reference,{&probe,1},
+                           reference ? std::span<const CModuleFile>{&source,1} :
+                                       std::span<const CModuleFile>{});
+  }
   return mode.starts_with("--size-offset") ? TestSizeOffset(argc, argv, reference)
                                            : TestLexSavePoints(argc, argv, reference);
 }

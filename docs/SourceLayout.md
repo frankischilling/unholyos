@@ -3545,9 +3545,13 @@ comes from the last explicitly supplied argument's class, before
 parameter conversion. Scalar aliases forward to their internal class,
 and pointer levels are stripped. JIT code uses the live class name;
 AOT code copies it into the module's string data. Explicit arguments
-override the default. Direct string defaults use the same ownership and
-AOT storage rules. Constant metadata expressions work in AOT; expressions
-that require executing or relocating unfinished AOT code remain pending.
+override the default. String defaults are evaluated and copied before the
+temporary expression code is freed, following `PrsVar.HC::PrsVarLst`.
+The AOT evaluator accepts literal-only string address expressions without
+resolving unfinished module symbols. `PrsExp.HC::LexExpression2Bin` also
+accepts string terms, including arguments to JIT compile-time calls.
+Expressions that require executing or relocating unfinished AOT code
+remain pending.
 
 `KernelRecords.cpp` exposes the compiler's member and class records for HolyC
 reflection, including `Fs->hash_table`, `HashFind`, and `MemberFind`.
