@@ -30,6 +30,7 @@ FileWritePathProbe
 KernelHelpersProbe
 DirectoryScanLockProbe
 StorageLifecycleNativeProbe
+ResidentFileNativeProbe
 FileBackedRedSeaProbe
 FileBackedRedSeaWriteProbe
 FileBackedRedSeaNativeProbe

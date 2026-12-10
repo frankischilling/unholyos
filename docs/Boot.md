@@ -5171,6 +5171,13 @@ A writer changes the RedSea directory entry and payload under one drive
 lock. A reader checks that the size and contents agree on every one of
 1,024 reads. All three systems report `Whole file read 7`.
 
+The whole-file case can also run independently with
+`--whole-file-read` or `--whole-file-read-reference`, using the same
+images and arguments as the file-write case below. One stock lifecycle
+run stalled after creating `B:/WholeRead`; a fresh full stock run passed
+all eight reference probes without changing their sources. The intermittent
+stall's cause has not been established.
+
 `FileFindOrderProbe.HC` places a RedSea file before a directory of the
 same name on disk. A lookup with no type filter returns the file.
 `FUF_JUST_DIRS` and `FUF_JUST_FILES` select their respective entries.
@@ -5188,6 +5195,14 @@ hash entry, its use count, the replacement bytes, and removal of the cache
 entry on a nonresident rewrite. GCC, Clang 20 and the pinned stock ISO all
 report `File write path 7FF`. The native implementation retains its existing
 rule that unsuccessful disk writes do not update the resident cache.
+
+`ResidentFileNativeProbe.HC` checks failed resident and nonresident
+rewrites, then drops the cache entry and reads the original bytes from
+disk. A second task repeatedly rewrites plain and compressed resident
+files while the reader checks that each version has consistent bytes,
+size and termination. Both GCC and Clang 20 report `Resident file native F`.
+This additional native-only probe tests failure protection and cache
+ownership; the eight stock probes remain unchanged.
 
 The individual probe can also be run without the other lifecycle cases:
 

@@ -1021,7 +1021,9 @@ constexpr CTextProbe storage_lifecycle_probes[]{
     {"kernel-helpers", "/KernelHelpersProbe.HC", "", "Kernel helpers ",
      "Kernel helpers ", "Kernel helpers FF\n", {}, true},
     {"storage-lifecycle-native", "/StorageLifecycleNativeProbe.HC", "", "Storage lifecycle native ",
-     "Storage lifecycle native ", "Storage lifecycle native 1F\n", storage_lifecycle_exceptions, true}};
+     "Storage lifecycle native ", "Storage lifecycle native 1F\n", storage_lifecycle_exceptions, true},
+    {"resident-file-native", "/ResidentFileNativeProbe.HC", "", "Resident file native ",
+     "Resident file native ", "Resident file native F\n", {}, true}};
 
 constexpr CTextProbe fat_sector_cache_probes[]{
     {"fat-sector-cache", "/FatSectorCacheProbe.HC", "", "FAT sector cache ",
