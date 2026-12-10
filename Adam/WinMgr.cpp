@@ -650,9 +650,7 @@ static void WinScrnCast()
   // A snapshot owns the pixels copied from the live screen alias.
   frame->flags &= ~DCF_ALIAS;
   frame->alias = nullptr;
-  auto dt = F64SubBits(time, scrncast.t0_tS);
-  frame->cdt = scrncast.t0_now +
-               F64ToI64(F64MulBits(std::bit_cast<uint64_t>(49710.0), dt), 0xC00);
+  frame->cdt = scrncast.t0_now + ScrnCastCDateDelta(time,scrncast.t0_tS);
   uint64_t args[] = {frame->cdt};
   auto *name = MStrPrintCpp(scrncast.print_fmt, 1, args);
   bool saved = name && GRWriteFile(name, frame, DCSF_COMPRESSED);

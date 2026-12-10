@@ -25,6 +25,12 @@ inline void CCharacterGraphicsTest::RunScreenCastVideo()
   wait_text_at_column("SC clock 1 ",1,
                       "Screen capture timestamp preceded the drawing callback");
   if (reference)
+    upload(fs::absolute("Linux/Fixtures/ScreenCastDiffProbe.HC"), true);
+  else
+    cmd(R"hc(ExeFile2("::/ScreenCastDiffProbe.HC");0;)hc");
+  wait_text_at_column("SC bounds 729 DONE",1,
+                      "Bitmap difference bounds differ at a word boundary");
+  if (reference)
     upload(fs::absolute("Linux/Fixtures/ScreenCastVideoProbe.HC"), true);
   else
     cmd(R"hc(ExeFile2("::/ScreenCastVideoProbe.HC");0;)hc");

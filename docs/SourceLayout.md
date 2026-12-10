@@ -1223,9 +1223,10 @@ raw bits of `dt`, so negative zero runs the queue check. The AU writer
 includes the queue sentinel and stores a raw CDate followed by one signed
 note byte. `ScrnCast.asm` keeps the subtraction and scaling together
 on the x87 stack, then rounds the product to F64 before `FISTTP`. The
-result matches the AU bytes written by stock TempleOS at
-tick boundaries. `make test-screencast-video` checks the timestamp
-bytes, negative zero, and a NaN in the sound queue.
+window manager uses the same conversion for video timestamps. The
+result matches the AU bytes written by stock TempleOS at tick
+boundaries. `make test-screencast-video` checks the timestamp bytes,
+negative zero, and a NaN in the sound queue.
 
 `Adam/WinMgr.cpp` follows `WinMgrSleep` and `WinMgrTask` in
 `Adam/WinMgr.HC` for video recording. It keeps an alias of the unzoomed
@@ -1295,10 +1296,11 @@ still showing the block's starting address and remaining full-block words.
 `DCExt` and `DCDiff` in `GrBitMap.cpp` follow the reference's inclusive
 rectangle, clipping, and difference bounds. The vertical difference
 scan advances by the logical width even when the bitmap is padded, as
-in `GrBitMap.HC`. It compares eight pixels at a time. The horizontal
+in `GrBitMap.HC`. It skips matching groups of 32 pixels. The horizontal
 scan visits rows in memory order and checks pixels outside the bounds
-found so far. It uses the physical stride and retains the reference's
-last-column result when only padding triggered the vertical scan.
+found so far in eight-byte words, starting at each side. It uses the
+physical stride and retains the reference's last-column result when
+only padding triggered the vertical scan.
 `DC2Sprite` in `SpriteNew.cpp` writes the packed
 bitmap element and terminator, and `DocGR` in `GrDC.cpp` inserts that
 sprite into a document. Invalid geometry and failed allocations return
