@@ -58,13 +58,18 @@ static int TestLexSavePoints(int argc,char **argv,bool reference)
 
 static int TestDocRecalcEntries(int argc,char **argv,bool reference)
 {
-  constexpr CTextProbe probe{
-      "doc-recalc-entries","/DocRecalcEntriesProbe.HC","","Doc recalc entries ","DONE",
-      "Doc recalc entries 3F DONE\n",{},true,"B:/DocRecalcEntriesProbe.HC"};
-  const CModuleFile source{fs::absolute("Linux/Fixtures/DocRecalcEntriesProbe.HC"),
-                           "DocRecalcEntriesProbe.HC","doc-recalc-source"};
-  return TestTextProgram(argc,argv,reference,{&probe,1},
-                         reference ? std::span<const CModuleFile>{&source,1} :
+  constexpr CTextProbe probes[]{
+      {"doc-recalc-entries","/DocRecalcEntriesProbe.HC","","Doc recalc entries ","DONE",
+       "Doc recalc entries 3F DONE\n",{},true,"B:/DocRecalcEntriesProbe.HC"},
+      {"doc-bin-tag","/DocBinTagProbe.HC","","Doc bin tag ","DONE",
+       "Doc bin tag 1F DONE\n",{},true,"B:/DocBinTagProbe.HC"}};
+  const CModuleFile sources[]{
+      {fs::absolute("Linux/Fixtures/DocRecalcEntriesProbe.HC"),
+       "DocRecalcEntriesProbe.HC","doc-recalc-source"},
+      {fs::absolute("Linux/Fixtures/DocBinTagProbe.HC"),
+       "DocBinTagProbe.HC","doc-bin-tag-source"}};
+  return TestTextProgram(argc,argv,reference,probes,
+                         reference ? std::span<const CModuleFile>{sources} :
                                      std::span<const CModuleFile>{});
 }
 

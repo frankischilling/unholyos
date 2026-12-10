@@ -1558,54 +1558,56 @@ void BootProbe()
   BootHexLast(", compiler run level ", SYS_RUN_LEVEL);
   if (auto *menu=MenuEditorTemplate())
     BootHexLine("editor menu template ",reinterpret_cast<uintptr_t>(menu));
-  if (adam_task->cur_dv) {
+  auto &task=*adam_task;
+  if (task.cur_dv) {
+    const auto &dvd=*task.cur_dv;
     // Keep raw fixture traces out of Adam's terminal.
     const auto was_raw=RawCpp(true);
     const auto doc_level=SYS_RUN_LEVEL&RLF_DOC;
     const bool full_screen=FileFindCpp("/RasterProbe.HC",nullptr,FUF_JUST_FILES);
-    const auto left=adam_task->win_left,right=adam_task->win_right;
-    const auto top=adam_task->win_top,bottom=adam_task->win_bottom;
+    const auto left=task.win_left,right=task.win_right;
+    const auto top=task.win_top,bottom=task.win_bottom;
     if (full_screen) {
       // The startup test ISO also runs the pre-DolDoc compiler fixtures.
       SYS_RUN_LEVEL&=~RLF_DOC;
-      WinHorzCpp(0,TEXT_COLS-1,adam_task);
-      WinVertCpp(0,TEXT_ROWS-1,adam_task);
+      WinHorzCpp(0,TEXT_COLS-1,&task);
+      WinVertCpp(0,TEXT_ROWS-1,&task);
     }
     auto *trace=KeyDevAddCpp(reinterpret_cast<uintptr_t>(BootProbePutKeyHC),
                             reinterpret_cast<uintptr_t>(BootProbePutSHC),
                             0x50000000,false);
     size_t groups_size;
-    auto *groups=BootProbeListRead(*adam_task->cur_dv,"/Linux/ProbeGroups.LST",groups_size);
+    auto *groups=BootProbeListRead(dvd,"/Linux/ProbeGroups.LST",groups_size);
     const char *group=groups,*groups_end=groups?groups+groups_size:nullptr;
-    BootProbeList(*adam_task->cur_dv,"/Linux/ProbeFiles.LST",false);
-    BootAOTProgramsReport(*adam_task->cur_dv);
-    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
-    BootLateImportReport(*adam_task->cur_dv, *adam_task);
-    BootHostModuleReport(*adam_task->cur_dv, *adam_task);
-    BootNativeImportReport(*adam_task->cur_dv, *adam_task);
-    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
+    BootProbeList(dvd,"/Linux/ProbeFiles.LST",false);
+    BootAOTProgramsReport(dvd);
+    BootProbeGroup(dvd,group,groups_end);
+    BootLateImportReport(dvd, task);
+    BootHostModuleReport(dvd, task);
+    BootNativeImportReport(dvd, task);
+    BootProbeGroup(dvd,group,groups_end);
     if (MountedDrive('C')) {
-      BootFileProgramReport(*adam_task->cur_dv,"/AtaPartitionsProbe.HC");
-      BootFileProgramReport(*adam_task->cur_dv,"/Fat32ReadProbe.HC");
-      if (BootFileProgramReport(*adam_task->cur_dv,"/AtaWriteProbe.HC").okay)
+      BootFileProgramReport(dvd,"/AtaPartitionsProbe.HC");
+      BootFileProgramReport(dvd,"/Fat32ReadProbe.HC");
+      if (BootFileProgramReport(dvd,"/AtaWriteProbe.HC").okay)
         BootATAByteReport(*MountedDrive('C'));
-      BootProbeList(*adam_task->cur_dv,"/Linux/ProbeStorage.LST",false);
+      BootProbeList(dvd,"/Linux/ProbeStorage.LST",false);
     }
-    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
-    BootStartupReport(*adam_task->cur_dv);
-    BootLexReport(*adam_task->cur_dv);
-    BootDirectiveReport(*adam_task->cur_dv);
-    BootDocLexReport(*adam_task->cur_dv);
-    BootExpressionReport(*adam_task->cur_dv);
-    BootFunctionReport(*adam_task->cur_dv);
-    BootFileProgramReport(*adam_task->cur_dv, "/Print.HC");
-    BootPrintReport(*adam_task->cur_dv, "/PrintSourceProbe.HC");
-    BootStreamReport(*adam_task->cur_dv);
-    BootMemoryReport(*adam_task->cur_dv);
-    BootFileProgramReport(*adam_task->cur_dv, "/SubIntAccess.HC");
-    BootAggregateReport(*adam_task->cur_dv);
-    BootCompoundReport(*adam_task->cur_dv);
-    BootModuleReport(*adam_task->cur_dv, *adam_task);
+    BootProbeGroup(dvd,group,groups_end);
+    BootStartupReport(dvd);
+    BootLexReport(dvd);
+    BootDirectiveReport(dvd);
+    BootDocLexReport(dvd);
+    BootExpressionReport(dvd);
+    BootFunctionReport(dvd);
+    BootFileProgramReport(dvd, "/Print.HC");
+    BootPrintReport(dvd, "/PrintSourceProbe.HC");
+    BootStreamReport(dvd);
+    BootMemoryReport(dvd);
+    BootFileProgramReport(dvd, "/SubIntAccess.HC");
+    BootAggregateReport(dvd);
+    BootCompoundReport(dvd);
+    BootModuleReport(dvd, task);
     BootAdamProbeReport("/RuntimeProbe.BIN",
                     "RuntimeProbeResult", "UnholyOS: runtime probe ");
     BootAdamProbeReport("/FileReadProbe.BIN",
@@ -1615,15 +1617,15 @@ void BootProbe()
     BootAdamProbeReport("/FormatProbe.BIN",
                     "FormatProbeResult", "UnholyOS: format probe ");
     auto *hash_caller =
-        Load(*adam_task->cur_dv, "/HashCaller.BIN", *adam_task, LDF_JUST_LOAD);
+        Load(dvd, "/HashCaller.BIN", task, LDF_JUST_LOAD);
     if (hash_caller &&
-        BootPendingImport(*adam_task, "/HashCaller", "HashTargetFn") &&
-        BootPendingImport(*adam_task, "/HashCaller", "HashTargetVar")) {
+        BootPendingImport(task, "/HashCaller", "HashTargetFn") &&
+        BootPendingImport(task, "/HashCaller", "HashTargetVar")) {
       BootAdamProbeReport("/HashProbe.BIN",
                       "HashProbeResult", "UnholyOS: hash probe ");
-      if (!HashSingleTableFind("HashTargetFn", adam_task->hash_table,
+      if (!HashSingleTableFind("HashTargetFn", task.hash_table,
                                HTT_IMPORT_SYS_SYM) &&
-          !HashSingleTableFind("HashTargetVar", adam_task->hash_table,
+          !HashSingleTableFind("HashTargetVar", task.hash_table,
                                HTT_IMPORT_SYS_SYM) &&
           LoadPass2(*hash_caller))
         BootSerialReport("typed imports resolved\r\n");
@@ -1635,44 +1637,44 @@ void BootProbe()
                     "UnholyOS: compiler runtime probe ");
     BootAdamProbeReport("/FileWriteProbe.BIN",
                     "FileWriteProbeResult", "UnholyOS: write probe ");
-    BootProbeList(*adam_task->cur_dv,"/Linux/ProbeRecords.LST",true);
-    if (HashFind("VarInitStringCheck", adam_task->hash_table, HTT_EXPORT_SYS_SYM) &&
-        HashFind("var_init_rows", adam_task->hash_table, HTT_EXPORT_SYS_SYM))
+    BootProbeList(dvd,"/Linux/ProbeRecords.LST",true);
+    if (HashFind("VarInitStringCheck", task.hash_table, HTT_EXPORT_SYS_SYM) &&
+        HashFind("var_init_rows", task.hash_table, HTT_EXPORT_SYS_SYM))
       BootSerialReport("AOT default exports\r\n");
-    BootStagedLoadReport(*adam_task->cur_dv, "/LoadApiProbe.HC",
+    BootStagedLoadReport(dvd, "/LoadApiProbe.HC",
                          "::/LoadApiConsumer.BIN", "B:/LoadApiConsumer.BIN",
                          "UnholyOS: Load API input bytes verified\r\n");
-    BootStagedLoadReport(*adam_task->cur_dv, "/LoadPass2Probe.HC",
+    BootStagedLoadReport(dvd, "/LoadPass2Probe.HC",
                          "::/LateImportConsumer.BIN",
                          "B:/LateImportConsumer.BIN",
                          "UnholyOS: LoadPass2 input bytes verified\r\n");
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/AssertWarningProbe.HC");
-    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
-    BootClassRecordsReport(*adam_task->cur_dv);
-    BootSourceModuleReport(*adam_task->cur_dv, *adam_task, "/LastClassProbe.HC");
-    BootCmpReport(*adam_task->cur_dv, *adam_task);
-    BootImportReport(*adam_task->cur_dv, *adam_task);
-    BootAsmReport(*adam_task->cur_dv, *adam_task);
-    BootAsmBranchReport(*adam_task->cur_dv, *adam_task);
-    BootAsmListingReport(*adam_task->cur_dv, *adam_task);
-    BootSchedulerReport(*adam_task->cur_dv);
-    BootJobReport(*adam_task->cur_dv);
-    BootKeyboardReport(*adam_task->cur_dv);
-    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
-    if (BootFileProgramReport(*adam_task->cur_dv, "/DCProbe.HC").okay)
+    BootSourceModuleReport(dvd, task, "/AssertWarningProbe.HC");
+    BootProbeGroup(dvd,group,groups_end);
+    BootClassRecordsReport(dvd);
+    BootSourceModuleReport(dvd, task, "/LastClassProbe.HC");
+    BootCmpReport(dvd, task);
+    BootImportReport(dvd, task);
+    BootAsmReport(dvd, task);
+    BootAsmBranchReport(dvd, task);
+    BootAsmListingReport(dvd, task);
+    BootSchedulerReport(dvd);
+    BootJobReport(dvd);
+    BootKeyboardReport(dvd);
+    BootProbeGroup(dvd,group,groups_end);
+    if (BootFileProgramReport(dvd, "/DCProbe.HC").okay)
       if (auto *ram = MountedDrive('B'))
         BootGuestFileReport(*ram, "/DCProbe.GR.Z");
-    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
-    BootRasterReport(*adam_task->cur_dv);
-    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
-    BootProbeList(*adam_task->cur_dv,"/Linux/ProbeFunctions.LST",true);
-    BootGridReport(*adam_task->cur_dv);
-    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
-    BootProbeList(*adam_task->cur_dv,"/Linux/ProbeModules.LST",true);
-    if (BootFileProgramReport(*adam_task->cur_dv, "/FifoProbe.HC").okay) {
+    BootProbeGroup(dvd,group,groups_end);
+    BootRasterReport(dvd);
+    BootProbeGroup(dvd,group,groups_end);
+    BootProbeList(dvd,"/Linux/ProbeFunctions.LST",true);
+    BootGridReport(dvd);
+    BootProbeGroup(dvd,group,groups_end);
+    BootProbeList(dvd,"/Linux/ProbeModules.LST",true);
+    if (BootFileProgramReport(dvd, "/FifoProbe.HC").okay) {
       auto *fun = reinterpret_cast<CHashFun *>(
-          HashFind("FifoProbe", adam_task->hash_table, HTT_FUN));
-      auto *heap = adam_task->data_heap;
+          HashFind("FifoProbe", task.hash_table, HTT_FUN));
+      auto *heap = task.data_heap;
       const auto used = heap->used_u8s;
       uint64_t result = 0;
       bool okay = fun && CallHolyC0Checked(
@@ -1680,43 +1682,43 @@ void BootProbe()
           result == 0x1FF && heap->used_u8s == used;
       BootHexLine("FIFO heap cleanup ",okay);
     }
-    BootTimeClockReport(*adam_task->cur_dv);
-    BootFileProgramReport(*adam_task->cur_dv, "/FileOperationsProbe.HC");
+    BootTimeClockReport(dvd);
+    BootFileProgramReport(dvd, "/FileOperationsProbe.HC");
     {
       auto run_level = SYS_RUN_LEVEL;
       SYS_RUN_LEVEL |= RLF_DOC;
-      BootProbeGroup(*adam_task->cur_dv,group,groups_end);
+      BootProbeGroup(dvd,group,groups_end);
       SYS_RUN_LEVEL = run_level;
     }
-    if (BootFileProgramReport(*adam_task->cur_dv, "/DocCallback.HC").okay) {
+    if (BootFileProgramReport(dvd, "/DocCallback.HC").okay) {
       auto thrown = ExePutS("DocCBThrowTest;", nullptr, 0);
       auto cleanup = ExePutS("DocCBThrowCheck;", nullptr, 0);
       BootHexLine("document callback propagation ",
                   !thrown.okay && thrown.exception==0x4243636F44 &&
                   cleanup.okay && cleanup.value==1);
     }
-    BootTryReport(*adam_task->cur_dv, *adam_task);
-    BootProbeGroup(*adam_task->cur_dv,group,groups_end);
+    BootTryReport(dvd, task);
+    BootProbeGroup(dvd,group,groups_end);
     Free(groups);
-    if (BootFileProgramReport(*adam_task->cur_dv,"/FontTextProbe.HC").okay) {
+    if (BootFileProgramReport(dvd,"/FontTextProbe.HC").okay) {
       auto glyph=text.font[255];
-      BootFileProgramReport(*adam_task->cur_dv,"/Demo/ExtChars.HC");
+      BootFileProgramReport(dvd,"/Demo/ExtChars.HC");
       BootHexLine("extended character glyph ",text.font[255]);
       text.font[255]=glyph;
     }
-    BootSoundReport(*adam_task->cur_dv, *adam_task);
-    BootFileProgramReport(*adam_task->cur_dv, "/DateOffsetProbe.HC");
-    if (BootFileProgramReport(*adam_task->cur_dv,"/PromptProbe.HC").okay)
-      BootFileProgramReport(*adam_task->cur_dv,"/Demo/Prompt.HC");
-    BootFileProgramReport(*adam_task->cur_dv, "/AsmListingScope.HC");
-    BootFixedAsmReport(*adam_task->cur_dv, *adam_task);
-    BootSwitchReport(*adam_task->cur_dv, *adam_task);
-    BootISOReport(*adam_task->cur_dv);
+    BootSoundReport(dvd, task);
+    BootFileProgramReport(dvd, "/DateOffsetProbe.HC");
+    if (BootFileProgramReport(dvd,"/PromptProbe.HC").okay)
+      BootFileProgramReport(dvd,"/Demo/Prompt.HC");
+    BootFileProgramReport(dvd, "/AsmListingScope.HC");
+    BootFixedAsmReport(dvd, task);
+    BootSwitchReport(dvd, task);
+    BootISOReport(dvd);
     if (trace)
       KeyDevRemCpp(trace);
     if (full_screen) {
-      WinHorzCpp(left,right,adam_task);
-      WinVertCpp(top,bottom,adam_task);
+      WinHorzCpp(left,right,&task);
+      WinVertCpp(top,bottom,&task);
       SYS_RUN_LEVEL=(SYS_RUN_LEVEL&~RLF_DOC)|doc_level;
     }
     RawCpp(was_raw);

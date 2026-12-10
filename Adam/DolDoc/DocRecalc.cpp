@@ -348,6 +348,39 @@ static void DocRecalcXY(CDoc &doc, const CTask &task, const CDocEntryBase &entry
     doc.cur_col = entry.max_col ? entry.max_col - 1 : 0;
 }
 
+[[gnu::cold, gnu::noinline]] static int64_t DocRecalcTag(CDoc &doc, CDocEntryBase &entry,
+                                              int64_t len, bool full_refresh)
+{
+  auto *tag = entry.tag;
+  auto *full = reinterpret_cast<CDocEntry *>(&entry);
+  const auto flags = entry.de_flags;
+  if (flags & DOCEF_TREE) {
+    if (len >= 2) {
+      tag[0] = flags & DOCEF_CHECKED_COLLAPSED ? '+' : '-';
+      tag[1] = ']';
+    }
+  } else if (flags & DOCEF_HAS_BIN) {
+    if (full_refresh && len >= 2 && tag[0] == '<' &&
+        static_cast<unsigned>(tag[1] - '0') <= 9) {
+      char number[14];
+      const uint64_t id = full->bin_num;
+      StrPrintJoin(number, "<%d>", 1, &id);
+      if (auto *replacement = StrNew(number, MemTaskHeap(doc.mem_task))) {
+        Free(tag);
+        entry.tag = tag = replacement;
+        len = StrLen(replacement);
+      }
+    }
+  } else if (entry.Type() == DOCT_CHECK_BOX && len >= 3) {
+    tag[0] = '[';
+    tag[1] = flags & DOCEF_CHECKED_COLLAPSED ? 'X' : ' ';
+    tag[2] = ']';
+  }
+  if (len && entry.Type() == DOCT_SPRITE && full->bin_data && !full->bin_data->tag)
+    full->bin_data->tag = StrNew(tag, MemTaskHeap(doc.mem_task));
+  return len;
+}
+
 static uint32_t DocMaxCol(const CDocEntryBase &entry, uint8_t type,
                           uint32_t cols)
 {
@@ -692,14 +725,6 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       DocDataFmt(doc, *reinterpret_cast<CDocEntry *>(entry));
       tag_len = DocTagLength(*entry);
     }
-    if ((entry->de_flags & DOCEF_TREE) && tag_len >= 2) {
-      entry->tag[0] = entry->de_flags & DOCEF_CHECKED_COLLAPSED ? '+' : '-';
-      entry->tag[1] = ']';
-    } else if (type == DOCT_CHECK_BOX && tag_len >= 3) {
-      entry->tag[0] = '[';
-      entry->tag[1] = entry->de_flags & DOCEF_CHECKED_COLLAPSED ? 'X' : ' ';
-      entry->tag[2] = ']';
-    }
     const bool scrolling_x =
         (entry->de_flags & (DOCEF_SCROLLING_X | DOCEF_TAG)) ==
         (DOCEF_SCROLLING_X | DOCEF_TAG);
@@ -717,7 +742,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         entry = newline;
         entry->settings = settings;
         type = DOCT_SOFT_NEW_LINE;
-        len = 0;
+        len = tag_len = 0;
       }
     }
     auto *full = reinterpret_cast<CDocEntry *>(entry);
@@ -754,6 +779,12 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       cursor_y=entry->y;
       if ((recalc_flags & RECALCF_ADD_CURSOR) && !added_cursor)
         added_cursor = DocAddCursor(doc, *entry, len);
+    }
+    if (tag_len && (entry->de_flags & (DOCEF_TREE | DOCEF_HAS_BIN) ||
+                    type == DOCT_CHECK_BOX || sprite)) {
+      tag_len = DocRecalcTag(doc, *entry, scrolling_x ? tag_len : len, full_refresh);
+      if (!scrolling_x)
+        len = tag_len;
     }
     uint32_t *hl = nullptr;
     if (type == DOCT_TEXT && len && !border && !scrolling_x &&
