@@ -378,22 +378,40 @@ void GrBindLineSource(CHashFun &line)
 extern "C" int64_t GrLineSolidCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
                                   int64_t y2, int64_t step, int64_t start)
 {
-  if (!dc || y1 != y2 || step != 1 || start || dc->brush || !dc->body ||
+  if (!dc || (x1 != x2 && y1 != y2) || step != 1 || start || dc->brush || !dc->body ||
       (dc->flags & (DCF_SCRN_BITMAP | DCF_LOCATE_NEAREST |
                     DCF_RECORD_EXTENTS | DCF_DONT_DRAW)))
     return -1;
   const auto color = dc->color;
-  if ((color.c0.rop != ROPB_EQU && color.c0.rop != ROPB_MONO) ||
+  const bool xor_color = color.c0.rop == ROPB_XOR;
+  if ((color.c0.rop != ROPB_EQU && color.c0.rop != ROPB_MONO && !xor_color) ||
       (color.c1.rop & (ROPBF_DITHER | ROPBF_PROBABILITY_DITHER)))
     return -1;
   if (!DCClipLine(dc, &x1, &y1, &x2, &y2))
     return false;
 
+  dc->db_z = 0;
+  if (y1 != y2) {
+    const auto top = y1 < y2 ? y1 : y2;
+    const auto bottom = y1 < y2 ? y2 : y1;
+    if (xor_color) {
+      for (auto y = top; y <= bottom; y++)
+        dc->body[dc->width_internal * y + x1] ^= color.c0.color;
+    } else {
+      for (auto y = top; y <= bottom; y++)
+        dc->body[dc->width_internal * y + x1] = color.c0.color;
+    }
+    return true;
+  }
   const auto left = x1 <= x2 ? x1 : x2;
   const auto right = x1 <= x2 ? x2 : x1;
   auto *dst = dc->body + dc->width_internal * y1 + left;
   auto count = right - left + 1;
-  dc->db_z = 0;
+  if (xor_color) {
+    for (int64_t i = 0; i < count; i++)
+      dst[i] ^= color.c0.color;
+    return true;
+  }
   if (count >= 8) {
     const auto words = count / 4;
     MemSetU32(reinterpret_cast<uint32_t *>(dst), color.c0.color * 0x01010101U,

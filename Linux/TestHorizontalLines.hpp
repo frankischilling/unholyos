@@ -2,7 +2,7 @@
 
 static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
 {
-  test.vm.ResetDeadline(90s);
+  test.vm.ResetDeadline(150s);
   test.cmd("WinMax;AutoComplete(0);");
   if (test.reference)
     test.upload(fs::absolute("Linux/Fixtures/HorizontalLinesProbe.HC"),true);
@@ -28,4 +28,20 @@ static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
   Check(screen.find("Horizontal depth checks 3F DONE")!=screen.npos,
         "Horizontal spans changed depth tests, interpolation, dither or row padding");
   std::cout<<"Horizontal depth checksum "<<match[2]<<" in "<<match[3]<<" us\n";
+
+  const std::regex vertical(R"((^|\n). *Vertical lines (411B8D7ACBC50BA5) ([0-9]+) DONE)");
+  test.wait([&](const auto &cells) {
+    screen=test.visible(cells);
+    return std::regex_search(screen,match,vertical);
+  },"The vertical line benchmark did not produce the expected checksum",1000);
+  Check(screen.find("Axis line checks 7F DONE")!=screen.npos,
+        "Axis lines changed clipping, depth, XOR, extents or dither");
+  std::cout<<"Vertical line checksum "<<match[2]<<" in "<<match[3]<<" us\n";
+
+  const std::regex xor_lines(R"((^|\n). *Axis XOR (BFF773B20ECF6325) ([0-9]+) DONE)");
+  test.wait([&](const auto &cells) {
+    screen=test.visible(cells);
+    return std::regex_search(screen,match,xor_lines);
+  },"The axis XOR benchmark did not produce the expected checksum",1000);
+  std::cout<<"Axis XOR checksum "<<match[2]<<" in "<<match[3]<<" us\n";
 }
