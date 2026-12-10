@@ -5182,6 +5182,22 @@ for direct and parent lookups, a successful alternate after a rejected
 name, and suppression under `Silent`. The reference and both native
 builds report `File name diagnostic 1F`.
 
+`FileWritePathProbe.HC` checks directory context and file-name diagnostics,
+then rewrites plain and compressed resident files. It verifies the original
+hash entry, its use count, the replacement bytes, and removal of the cache
+entry on a nonresident rewrite. GCC, Clang 20 and the pinned stock ISO all
+report `File write path 7FF`. The native implementation retains its existing
+rule that unsuccessful disk writes do not update the resident cache.
+
+The individual probe can also be run without the other lifecycle cases:
+
+```sh
+build/Linux/TestBoot --file-write-path qemu-system-x86_64 \
+  build/storage-lifecycle-test.iso build/file-write-path
+build/Linux/TestBoot --file-write-path-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/file-write-reference
+```
+
 `KernelHelpersProbe.HC` calls `StrPrintHex`, `MPrintDate`,
 `MPrintTime`, and `EdLiteFileLine` directly from HolyC. It checks the
 hex write extent and return pointer, midnight rollover and a negative
