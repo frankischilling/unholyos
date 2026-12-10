@@ -65,7 +65,8 @@ Bool SpriteRasterCompare(CDC *dc,U8 *list,U8 *copy,I64 native,I64 x,I64 y,
   MemCpy(copy,dc->body,bytes);
   dc->flags=flags;
   DCFill(dc,WHITE);
-  U0 (*draw)(CDC *,I64,I64,I64,U8 *,Bool)=native(U0 (*)(CDC *,I64,I64,I64,U8 *,Bool));
+  U0 (*draw)(CDC *dc,I64 x,I64 y,I64 z,U8 *list,Bool one);
+  draw=native;
   draw(dc,x,y,0,list,FALSE);
   return !MemCmp(copy,dc->body,bytes) && dc->flags==flags &&
       dc->r==r && dc->r_norm==norm && dc->thick==thick && dc->color==RED;

@@ -67,6 +67,19 @@ static int TestSizeOffset(int argc,char **argv,bool reference)
                                      std::span<const CModuleFile>{});
 }
 
+static bool IsLexQueryProbe(std::string_view mode)
+{
+  return mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
+         mode == "--size-offset" || mode == "--size-offset-reference";
+}
+
+static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
+{
+  const bool reference = mode.ends_with("-reference");
+  return mode.starts_with("--size-offset") ? TestSizeOffset(argc, argv, reference)
+                                           : TestLexSavePoints(argc, argv, reference);
+}
+
 static int TestDocRecalcEntries(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe probes[]{
