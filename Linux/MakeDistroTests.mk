@@ -71,6 +71,13 @@ $(RANGE_DEMO_TESTS): test-range-demos-%: $(ISO) $(BOOT_TEST)
 
 test: $(RANGE_DEMO_TESTS)
 
+PCI_INTERRUPT_TESTS := test-pci-interrupts-1 test-pci-interrupts-4
+.PHONY: $(PCI_INTERRUPT_TESTS)
+$(PCI_INTERRUPT_TESTS): test-pci-interrupts-%: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --pci-interrupts "$(QEMU)" $(ISO) $(BUILD)/pci-interrupts-$* $*
+
+test: $(PCI_INTERRUPT_TESTS)
+
 .PHONY: test-mp-radix
 test-mp-radix: $(MP_RADIX_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --mp-radix "$(QEMU)" $(MP_RADIX_TEST_ISO) $(BUILD)/mp-radix 4

@@ -30,6 +30,7 @@
 #include "TestCarryDemo.hpp"
 #include "TestTimeIns.hpp"
 #include "TestInterruptDemo.hpp"
+#include "TestPCIInterrupts.hpp"
 #include "TestDolDocConversion.hpp"
 #include "TestDolDocDemos.hpp"
 #include "TestDolDocSpriteMenu.hpp"
@@ -488,6 +489,7 @@ static bool IsDistroBootCpuMode(std::string_view mode)
   return mode=="--transform-demo" || mode=="--pole-zeros" ||
          mode=="--predator-prey" || mode=="--primes" || mode=="--mp-radix" ||
          mode=="--multicore-demos" || mode=="--range-demos" ||
+         mode=="--pci-interrupts" ||
          mode=="--shadow-demo" || mode=="--task-report";
 }
 
@@ -522,6 +524,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--comm") {
       VerifyHostModuleMedia(media,"Doc/Comm.HC","Comm.HC","Doc");
       VerifyHostModuleMedia(media,"Linux/Fixtures/CommProbe.HC","CommProbe.HC");
+    }
+    if (mode=="--pci-interrupts") {
+      VerifyHostModuleMedia(media,"Demo/Lectures/PCIInterrupts.HC",
+                            "PCIInterrupts.HC","Demo/Lectures");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/PCIInterruptsProbe.HC",
+                            "PCIInterruptsProbe.HC","Linux/Fixtures");
     }
     if (mode=="--interrupt-demo")
       VerifyHostModuleMedia(media,"Demo/Lectures/InterruptDemo.HC",
@@ -862,6 +870,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--time-ins")) {
       VerifyTimeIns(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--pci-interrupts")) {
+      VerifyPCIInterrupts(test,cpus);
       vm.Quit();
       return 0;
     }

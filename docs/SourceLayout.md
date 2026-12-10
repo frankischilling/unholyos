@@ -975,6 +975,11 @@ The generated epilogue uses `IRETQ` and drops the CPU error word when present,
 as in `Compiler/OptPass789A.HC`. The handler saves the SysV caller-saved
 registers used by native calls, alongside HolyC's RBX and any registers
 allocated to locals. `IntEntryGet` and `IntEntrySet` follow `Kernel/KInts.HC`.
+`Compiler/AsmInit.cpp` exposes the I/O APIC memory window and register
+indices from `Kernel/KernelA.HH`. The original
+`Demo/Lectures/PCIInterrupts.HC` uses the selectors to route the first
+four pins to its HolyC interrupt handlers and masks them again on return.
+
 `MPInt`, `MPIntAll`, `MPNMInt`, and `MPHalt` follow `Kernel/MultiProc.HC`.
 The multicore test runs Terry A. Davis's unchanged
 `Demo/MultiCore/Interrupts.HC` and reads the note after each handler.

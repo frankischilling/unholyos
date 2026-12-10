@@ -7094,6 +7094,26 @@ build/Linux/TestBoot --interrupt-demo-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/interrupt-demo-reference
 ```
 
+## Original PCI interrupt lecture
+
+`Demo/Lectures/PCIInterrupts.HC` is Terry A. Davis's original source
+from the pinned checkout. The test boots the stock DVD copy and verifies
+the same behavior with the UnholyOS copy. It checks delivery of keyboard
+and timer interrupts to the lecture's HolyC handlers, then checks all four
+IDT gates, APIC destinations, and masked routes after the lecture returns.
+The probe restores the saved gates and routes before leaving the prompt.
+
+Both guests use QEMU 8.2.2 with `pc`, `qemu64`, and 512 MiB. The test runs
+with one and four vCPUs, targeting CPU 0 and CPU 1 respectively.
+
+```sh
+make -j4 test-pci-interrupts-1 test-pci-interrupts-4
+build/Linux/TestBoot --pci-interrupts-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/pci-interrupts-reference-1 1
+build/Linux/TestBoot --pci-interrupts-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/pci-interrupts-reference-4 4
+```
+
 ## Original serial driver
 
 The distribution includes Terry A. Davis's `Doc/Comm.HC` byte for byte
