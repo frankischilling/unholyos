@@ -5914,6 +5914,28 @@ tag length into layout and keeps the caret offset when a join removes
 its entry. `DocWrapRunsProbe.HC` checks the color boundary, held text,
 caret position, and two margin widths.
 
+`DocRecalc.HC::DocWordWrapAdd` also splits editable text with flags such
+as `DOCEF_HOLD`. The inserted soft newline carries layout flags in a base
+entry, with flags for optional payload fields cleared. `DocRecalc`
+rebuilds checkbox brackets, retains the reference foreground byte for
+numeric color arguments, and lets the cursor search select the document
+head when it is strictly closer than the best other entry. Empty
+scrolling tags keep their cursor width and advance by zero columns.
+Drawing a nonempty scrolling tag walks its bytes once per cycle after
+computing the starting pixel offset.
+
+Run `make test-doc-recalc-entries` for the UnholyOS check. Run the same
+HolyC source in TempleOS with:
+
+```sh
+build/Linux/TestBoot --doc-recalc-entries-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/doc-recalc-entries-reference
+```
+
+Both runs use a QEMU PC with a qemu64 CPU, one vCPU, 512 MiB of RAM, and
+DVD boot. The probe checks entry flags, rendered tag bytes, columns,
+color attributes, and the cursor target.
+
 `DocRecalc.cpp` follows `DocRecalc.HC::DocRecalc` by taking document
 minima before laying out each entry and maxima afterward. Empty and
 fully skipped documents have zero bounds. Normal text, tabs, and line

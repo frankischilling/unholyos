@@ -148,6 +148,9 @@ int main(int argc, char **argv)
       (mode == "--doc-print" || mode == "--doc-print-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"), doc_print_probe);
   if ((argc == 4 || argc == 5) &&
+      (mode == "--doc-recalc-entries" || mode == "--doc-recalc-entries-reference"))
+    return TestDocRecalcEntries(argc, argv, mode.ends_with("-reference"));
+  if ((argc == 4 || argc == 5) &&
       (mode == "--compiler-trace" || mode == "--compiler-trace-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"), compiler_trace_probe);
   if ((argc == 4 || argc == 5) &&
