@@ -16,7 +16,8 @@ Disc 1 supplies `Sup1Bin`, `Sup1Blog`, `Sup1CodeScraps`, `Sup1Distro`,
 `Sup1Utils`, `Sup1Videos` and `Sup1Words`. Discs 2 and 3 supply
 `Sup2Hymns` and `Sup3Hymns`.
 
-The 346 files are checked into those same directories in the source tree.
+The 346 files are checked into their original disc directories under
+`Home/Supplemental/` in the source tree.
 The 282 original `.Z` archives are stored expanded so their HolyC and
 DolDoc source can be read and edited with normal tools. The remaining
 64 files retain their original bytes, including scripts and media.
@@ -24,7 +25,8 @@ Git does not convert their line endings. These are unmodified reference
 assets, not maintained UnholyOS implementation files. Original attribution
 and notices are retained in the imported material.
 
-`Linux/SupplementalFiles.mk` records the original compression choices.
+`Linux/SupplementalFiles.mk` records paths relative to `Home/Supplemental/`
+and the original compression choices.
 The common distribution build restores `.Z` names and compresses their
 contents with the native archive format. The rebuilt archives may differ
 in their compressed representation, but the expanded bytes must match.

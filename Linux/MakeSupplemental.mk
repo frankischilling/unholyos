@@ -1,9 +1,10 @@
 include Linux/SupplementalFiles.mk
 
-SUPPLEMENTAL_FILES := $(SUPPLEMENTAL_RAW) $(SUPPLEMENTAL_COMPRESSED)
+SUPPLEMENTAL_ROOT := Home/Supplemental
+SUPPLEMENTAL_FILES := $(addprefix $(SUPPLEMENTAL_ROOT)/,$(SUPPLEMENTAL_RAW) $(SUPPLEMENTAL_COMPRESSED))
 SupplementalDest = Home/$(if $(filter Sup1%,$(1)),Sup1,$(if $(filter Sup2%,$(1)),Sup2,Sup3))/$(1)
-SUPPLEMENTAL_ARGS := $(foreach path,$(SUPPLEMENTAL_RAW),--file-at $(call SupplementalDest,$(path)) $(path)) \
-	$(foreach path,$(SUPPLEMENTAL_COMPRESSED),--compress-at $(call SupplementalDest,$(path)).Z $(path))
+SUPPLEMENTAL_ARGS := $(foreach path,$(SUPPLEMENTAL_RAW),--file-at $(call SupplementalDest,$(path)) $(SUPPLEMENTAL_ROOT)/$(path)) \
+	$(foreach path,$(SUPPLEMENTAL_COMPRESSED),--compress-at $(call SupplementalDest,$(path)).Z $(SUPPLEMENTAL_ROOT)/$(path))
 
 SUPPLEMENTAL_TOOL := $(BUILD)/Linux/SupplementalMedia
 $(SUPPLEMENTAL_TOOL): Linux/SupplementalMedia.cpp Linux/BootMedia.hpp Kernel/Compress.cpp Kernel/Compress.hpp

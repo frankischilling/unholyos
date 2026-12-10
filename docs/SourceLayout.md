@@ -960,6 +960,13 @@ these warnings in its summary. Function headers follow `PrsFunJoin` and
 and numeric and string defaults. The comparison uses the earlier argument
 count and the reference limit for variadic member lists. AOT compilation
 skips the runtime bindings that UnholyOS seeds in its compiler table.
+`PrsVar.HC::PrsVarLst` owns string defaults even when a string address is
+declared as an integer word. `PrsVar.cpp::PrsFunArgs` copies a terminated
+literal address in the generated expression allocation for `I64` and
+`U64` arguments and marks it with `MLF_STR_DFT_AVAILABLE`. The existing
+AOT string-constant emission then places the value in the module instead
+of embedding an address from the compiling task. Scalar expressions and
+the existing AOT restrictions on nonliteral addresses are unchanged.
 `PrsNoWarn` accepts a comma-separated list of local names and marks their
 `CMemberLst` entries. The function parser uses the lexer-maintained use
 counts to report unused locals and unnecessary `no_warn` statements.
@@ -2052,6 +2059,28 @@ the other missing floating-point constants from that header with their
 original binary64 bit patterns, including the infinity character alias.
 The tests accept the stock DVD with `--game-collision-reference` and
 `--whap-reference`.
+The distribution includes Terry A. Davis's original Strut application
+(`Apps/Strut/{Load,Run,Strut}.HC`) and the Zing and ElephantWalk games.
+Their files are byte-for-byte expansions from the pinned TempleOS DVD.
+Strut's main file retains eight hard-space bytes that the Git snapshot
+replaces with spaces. Zing retains four additional embedded sprite bytes.
+The source SHA-256 values for the three main files are
+`497232d6e9059dc72f11b987953ea8f9a0f5efac7ffbf847a768748f2e2af0dc`,
+`1557a3c48635a2dfd746708af35a045a7406949ade38902be8f05ffa777469fe`, and
+`e68378015b665e9cea44e30feacd10bc5f353ee97bef943d94d772dee64f008d`,
+respectively. The unmodified applications retain their original sprite
+records.
+
+`make test-strut test-zing test-elephant-walk` verifies ship editing,
+mass and spring queues, play/edit transitions, arrow velocity and queue
+cleanup, and keyboard movement of the embedded elephant sprite.
+ElephantWalk also checks three fixed seeded raster poses against the
+stock DVD, including a depth-buffer-backed device context. The live
+movement check waits for a complete sprite and measures its centroid,
+so a partially drawn or rotated frame does not count as movement.
+The driver checks the task's callbacks, control queue, ODE queue and
+settings after exit. Reference runs use the same modes with `-reference`
+on the pinned stock DVD.
 The bootstrap puts its first status line in
 `gr.text_base`. `GrUpdateScrn` calls `gr.fp_final_scrn_update` on an
 on-top alias of the composite. `WinFinalUpdate` invokes `DrawMs` before

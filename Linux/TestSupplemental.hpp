@@ -13,7 +13,7 @@ static void VerifySupplementalGuest(CCharacterGraphicsTest &test)
   for (size_t i=0;i<std::size(paths);i++) {
     std::string path=paths[i],source=path;
     if (source.ends_with(".Z")) source.resize(source.size()-2);
-    auto expected=FileRead(source);
+    auto expected=FileRead("Home/Supplemental/"+source);
     const auto marker="SUPMEDIA"+std::to_string(i)+" ";
     // Print the addresses in the same command as the read. Large reads
     // can occupy the task after the next keystrokes have arrived.

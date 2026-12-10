@@ -5,6 +5,7 @@
 #include "TestMassSpring.hpp"
 #include "TestPhysicsGames.hpp"
 #include "TestSupplemental.hpp"
+#include "TestSpriteGames.hpp"
 #include "TestGameLifecycle.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
@@ -43,6 +44,7 @@
 #include "TestStatementDiagnostics.hpp"
 #include "TestCoreLanguageDemos.hpp"
 #include "TestGlobalInitializers.hpp"
+#include "TestWordDefaults.hpp"
 #include "TestStaticInitializers.hpp"
 #include "TestAOTModuleOrder.hpp"
 #include "TestPointerRight.hpp"
@@ -398,6 +400,9 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--mass-spring" || mode == "--mass-spring-reference" ||
       mode == "--game-collision" || mode == "--game-collision-reference" ||
       mode == "--whap" || mode == "--whap-reference" ||
+      mode == "--strut" || mode == "--strut-reference" ||
+      mode == "--zing" || mode == "--zing-reference" ||
+      mode == "--elephant-walk" || mode == "--elephant-walk-reference" ||
       mode == "--game-template" || mode == "--game-template-reference" ||
       mode == "--circle-trace" || mode == "--circle-trace-reference" ||
       mode == "--gr-models" || mode == "--gr-models-reference" ||
@@ -476,6 +481,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--core-language-demos" || mode == "--core-language-demos-reference" ||
       mode == "--keyboard-lookup" || mode == "--keyboard-lookup-reference" ||
       mode == "--global-initializers" || mode == "--global-initializers-reference" ||
+      mode == "--word-defaults" || mode == "--word-defaults-reference" ||
       mode == "--static-initializers" || mode == "--static-initializers-reference" ||
       mode == "--aot-module-order" || mode == "--aot-module-order-reference" ||
       mode == "--aot-import-calls" || mode == "--aot-import-calls-reference" ||
@@ -545,6 +551,13 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Games/Collision.HC","Collision.HC","Demo/Games");
     if (mode == "--whap")
       VerifyHostModuleMedia(media,"Demo/Games/Whap.HC","Whap.HC","Demo/Games");
+    if (mode == "--strut")
+      for (const auto *name:{"Load.HC","Run.HC","Strut.HC"})
+        VerifyHostModuleMedia(media,fs::path("Apps/Strut")/name,name,"Apps/Strut");
+    if (mode == "--zing")
+      VerifyHostModuleMedia(media,"Demo/Games/Zing.HC","Zing.HC","Demo/Games");
+    if (mode == "--elephant-walk")
+      VerifyHostModuleMedia(media,"Demo/Games/ElephantWalk.HC","ElephantWalk.HC","Demo/Games");
     if (mode == "--game-template")
       VerifyHostModuleMedia(media,"Demo/Templates/Game1.HC","Game1.HC","Demo/Templates");
     if (mode == "--circle-trace")
@@ -756,6 +769,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--bitmap-transform")
       VerifyHostModuleMedia(media,"Linux/Fixtures/BitmapTransformProbe.HC",
                             "BitmapTransformProbe.HC","Linux/Fixtures");
+    if (mode == "--word-defaults")
+      VerifyHostModuleMedia(media,"Linux/Fixtures/WordDefaultProbe.HC",
+                            "WordDefaultProbe.HC","Linux/Fixtures");
     if (mode == "--flood-spans")
       VerifyHostModuleMedia(media,"Linux/Fixtures/FloodSpanBench.HC",
                             "FloodSpanBench.HC","Linux/Fixtures");
@@ -995,6 +1011,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--strut") || mode.starts_with("--zing") ||
+        mode.starts_with("--elephant-walk")) {
+      VerifySpriteGame(test,mode);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--game-template") || mode.starts_with("--circle-trace")) {
       VerifyGameLifecycle(test,mode.starts_with("--circle-trace"));
       vm.Quit();
@@ -1037,6 +1059,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--global-initializers")) {
       VerifyGlobalInitializers(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--word-defaults")) {
+      VerifyWordDefaults(test);
       vm.Quit();
       return 0;
     }
