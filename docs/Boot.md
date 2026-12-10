@@ -1037,6 +1037,25 @@ explicit CPU count. The driver compares the guest CPU count with the
 requested count. The GCC build also passed the probe and the original
 demo with eight vCPUs. Physical machines remain unverified.
 
+The distribution also includes Terry A. Davis's unmodified
+`Demo/MultiCore/MPAdd.HC` and `Demo/MultiCore/Palindrome.HC`.
+With one and four vCPUs, both guests reported all ten expected sums,
+and the addition demo drew its benchmark grid and returned to the prompt.
+Each worker in the palindrome demo reported the same sequence of records
+while searching the original Bible. The test checks each worker's sequence
+independently because their output can interleave.
+
+In two paired GCC runs on the same host CPU set, the four-vCPU
+`MPAdd` run at `N=1,000` averaged 345–366 microseconds per sum before
+the job-posting change and 133–193 microseconds after it. The averages
+cover 100 sums per run.
+
+```sh
+make -j4 test-multicore-demos-1 test-multicore-demos-4
+build/Linux/TestBoot --multicore-demos-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/multicore-demos-reference-4 4
+```
+
 ## Ring 3 lecture
 
 The distribution includes Terry A. Davis's unmodified

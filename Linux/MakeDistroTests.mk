@@ -52,6 +52,13 @@ $(PRIMES_TESTS): test-primes-%: $(ISO) $(BOOT_TEST)
 
 test: $(PRIMES_TESTS)
 
+MULTICORE_DEMO_TESTS := test-multicore-demos-1 test-multicore-demos-4
+.PHONY: $(MULTICORE_DEMO_TESTS)
+$(MULTICORE_DEMO_TESTS): test-multicore-demos-%: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --multicore-demos "$(QEMU)" $(ISO) $(BUILD)/multicore-demos-$* $*
+
+test: $(MULTICORE_DEMO_TESTS)
+
 .PHONY: test-mp-radix
 test-mp-radix: $(MP_RADIX_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --mp-radix "$(QEMU)" $(MP_RADIX_TEST_ISO) $(BUILD)/mp-radix 4
