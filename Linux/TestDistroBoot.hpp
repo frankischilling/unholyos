@@ -12,6 +12,7 @@
 #include "TestHanoiMouse.hpp"
 #include "TestMathAudioDemo.hpp"
 #include "TestDiskDemos.hpp"
+#include "TestFileTemplates.hpp"
 #include "TestDictionaryMarker.hpp"
 #include "TestSunMoon.hpp"
 #include "TestPrimes.hpp"
@@ -439,6 +440,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--doldoc-demos" || mode == "--doldoc-demos-reference" ||
       mode == "--doldoc-sprite-menu" || mode == "--doldoc-sprite-menu-reference" ||
       mode == "--disk-demos" || mode == "--disk-demos-reference" ||
+      mode == "--file-templates" || mode == "--file-templates-reference" ||
       mode == "--dictionary-marker" || mode == "--dictionary-marker-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
       mode == "--core-language-demos" || mode == "--core-language-demos-reference" ||
@@ -665,6 +667,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Linux/Fixtures/DiskBlockExceptionProbe.HC",
                             "DiskBlockExceptionProbe.HC","Linux/Fixtures");
     }
+    if (mode == "--file-templates") {
+      for (const auto *name:{"Util1.HC","Util2.HC"})
+        VerifyHostModuleMedia(media,fs::path("Demo/Templates")/name,name,"Demo/Templates");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/FileMaskRetryProbe.HC",
+                            "FileMaskRetryProbe.HC","Linux/Fixtures");
+    }
     if (mode == "--dictionary-marker") {
       VerifyHostModuleMedia(media,"Demo/SuggestSpelling.HC","SuggestSpelling.HC","Demo");
       VerifyHostModuleMedia(media,"Linux/Fixtures/DictionaryMarkerProbe.HC",
@@ -841,6 +849,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--disk-demos")) {
       VerifyDiskDemos(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--file-templates")) {
+      VerifyFileTemplates(test);
       vm.Quit();
       return 0;
     }

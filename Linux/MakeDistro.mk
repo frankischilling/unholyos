@@ -64,6 +64,10 @@ DOLDOC_DEMOS := $(addprefix Demo/DolDoc/,Data.HC DefineStr.HC FileRead.HC TextDe
 DOLDOC_DEMOS += Demo/DolDoc/MenuSprite.HC Demo/DolDoc/NumBible.HC
 DISTRO_MEDIA += $(DOLDOC_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(DOLDOC_DEMOS),--file-at $(asset) $(asset))
+FILE_TEMPLATE_DEMOS := $(addprefix Demo/Templates/,Util1.HC Util2.HC)
+FILE_MASK_RETRY_PROBE := Linux/Fixtures/FileMaskRetryProbe.HC
+DISTRO_MEDIA += $(FILE_TEMPLATE_DEMOS) $(FILE_MASK_RETRY_PROBE)
+DISTRO_ARGS += $(foreach asset,$(FILE_TEMPLATE_DEMOS) $(FILE_MASK_RETRY_PROBE),--file-at $(asset) $(asset))
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
 	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \

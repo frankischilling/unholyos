@@ -3912,6 +3912,13 @@ with a star. `Kernel/BlkDev/DskStrA.cpp::FilesFindMatch` shares the
 matcher and ends each mask at a semicolon. The file-mask list stops
 at its first empty component. The standalone call treats semicolons
 as ordinary bytes.
+On a failed suffix match, the retry resumes after the byte matched by
+the star. A retry before that byte would match it again and repeat the
+same suffix comparison.
+
+The DVD includes Terry A. Davis's original `Demo/Templates/Util1.HC`
+and `Util2.HC`. The file template test follows their recursive file
+listing and DolDoc read/write paths on a RedSea RAM drive.
 
 ## String comparison entries
 
