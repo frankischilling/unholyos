@@ -23,4 +23,18 @@ static void VerifyFloodSpans(CCharacterGraphicsTest &test)
     std::cout<<next->str()<<'\n';
     ++next;
   }
+  const std::regex window(R"(Window fill ([0-4]) ([0-9]+) ([0-9A-F]+) ([0-9A-F]+) 1)");
+  constexpr std::string_view window_count[]{"736","864","736","736","0"};
+  constexpr std::string_view window_hash[]{"7753F6ECE88DFAC5","B02507DADEE84CE5",
+                                           "0814D83C7C70F085","1FFCA1BB4259FF45",
+                                           "3C133B166B7AD125"};
+  next=std::sregex_iterator(terminal.begin(),terminal.end(),window);
+  for (unsigned mode=0;mode<5;mode++) {
+    Check(next!=end && std::stoul((*next)[1])==mode,"Missing window flood result");
+    Check((*next)[2].str()==window_count[mode] && (*next)[3].str()==window_hash[mode] &&
+              (*next)[4]==(mode==2 ? "3BA0FEEEBB5EAEFF" : "3039"),
+          "Window flood count, bitmap or RNG state differs from stock TempleOS");
+    std::cout<<next->str()<<'\n';
+    ++next;
+  }
 }
