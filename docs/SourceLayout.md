@@ -902,6 +902,10 @@ The opcode scan reports `no size specified` when neither operand has
 a size, another form matches, and the first choice has no default size.
 Like `PrsAsmArg` in `Compiler/Asm.HC`, x87 stack registers have size 8
 for this check, including in 16- and 32-bit instruction streams.
+Memory-only `M64` operands also remain valid in `USE16` and `USE32`.
+The assembler directive probe checks `FLD`, `FMUL` and `FSTP` with
+32-bit addresses, including the address-size prefix in `USE16`, in
+both source execution and AOT modules.
 Relative branches keep the requested width. If an
 8-bit form exists, the assembler warns when a wider displacement
 falls in the reference's range of -124 to 123. A target known during
