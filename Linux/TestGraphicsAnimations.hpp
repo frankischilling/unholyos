@@ -280,7 +280,10 @@ static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
 static void MeasureScreenCompose(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
-  test.upload(fs::absolute("Linux/Fixtures/ScreenComposeBench.HC"),true);
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/ScreenComposeBench.HC"),true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("T:/Linux/Fixtures/ScreenComposeBench.HC");)");
   const auto terminal=test.visible(test.wait([](const auto &cells) {
     return CCharacterGraphicsTest::visible(cells).find("Compose done")!=std::string::npos;
   },"Missing screen composition results",2000));

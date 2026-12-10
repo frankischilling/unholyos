@@ -773,7 +773,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
                 hard_drive ? media : fs::path{}, false,
-                reference || mode=="--dirty-vga" || mode=="--screen-compose" ||
+                reference || mode=="--dirty-vga" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
     vm.Connect();
