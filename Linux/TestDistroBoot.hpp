@@ -4,6 +4,7 @@
 #include "TestRainDrops.hpp"
 #include "TestMassSpring.hpp"
 #include "TestPhysicsGames.hpp"
+#include "TestSpriteGames.hpp"
 #include "TestGameLifecycle.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
@@ -397,6 +398,9 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--mass-spring" || mode == "--mass-spring-reference" ||
       mode == "--game-collision" || mode == "--game-collision-reference" ||
       mode == "--whap" || mode == "--whap-reference" ||
+      mode == "--strut" || mode == "--strut-reference" ||
+      mode == "--zing" || mode == "--zing-reference" ||
+      mode == "--elephant-walk" || mode == "--elephant-walk-reference" ||
       mode == "--game-template" || mode == "--game-template-reference" ||
       mode == "--circle-trace" || mode == "--circle-trace-reference" ||
       mode == "--gr-models" || mode == "--gr-models-reference" ||
@@ -544,6 +548,13 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Games/Collision.HC","Collision.HC","Demo/Games");
     if (mode == "--whap")
       VerifyHostModuleMedia(media,"Demo/Games/Whap.HC","Whap.HC","Demo/Games");
+    if (mode == "--strut")
+      for (const auto *name:{"Load.HC","Run.HC","Strut.HC"})
+        VerifyHostModuleMedia(media,fs::path("Apps/Strut")/name,name,"Apps/Strut");
+    if (mode == "--zing")
+      VerifyHostModuleMedia(media,"Demo/Games/Zing.HC","Zing.HC","Demo/Games");
+    if (mode == "--elephant-walk")
+      VerifyHostModuleMedia(media,"Demo/Games/ElephantWalk.HC","ElephantWalk.HC","Demo/Games");
     if (mode == "--game-template")
       VerifyHostModuleMedia(media,"Demo/Templates/Game1.HC","Game1.HC","Demo/Templates");
     if (mode == "--circle-trace")
@@ -978,6 +989,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--game-collision") || mode.starts_with("--whap")) {
       VerifyPhysicsGame(test,mode.starts_with("--whap"));
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--strut") || mode.starts_with("--zing") ||
+        mode.starts_with("--elephant-walk")) {
+      VerifySpriteGame(test,mode);
       vm.Quit();
       return 0;
     }

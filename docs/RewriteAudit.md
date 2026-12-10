@@ -16,15 +16,15 @@ build and runtime evidence.
 | `Compiler` | 37 | 34 | 3 |
 | `Adam` outside DolDoc | 108 | 101 | 7 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
-| `Apps` | 73 | 39 | 34 |
-| `Demo` | 224 | 198 | 26 |
+| `Apps` | 73 | 42 | 31 |
+| `Demo` | 224 | 200 | 24 |
 | `Doc` | 97 | 97 | 0 |
 | `Misc` | 18 | 17 | 1 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **597** | **89** |
+| **Total** | **686** | **602** | **84** |
 
-The missing paths include 68 HolyC source or declaration files and 21 other files. Each is listed below.
+The missing paths include 63 HolyC source or declaration files and 21 other files. Each is listed below.
 
 ## DolDoc
 
@@ -263,7 +263,7 @@ Adam/Gr/GrMV.HC
 </details>
 
 <details>
-<summary>Apps (34)</summary>
+<summary>Apps (31)</summary>
 
 ```text
 Apps/KeepAway/KeepAway.HC
@@ -277,9 +277,6 @@ Apps/Span/SpanBridge.HC
 Apps/Span/SpanDerive.HC
 Apps/Span/SpanMain.HC
 Apps/Span/SpanNew.HC
-Apps/Strut/Load.HC
-Apps/Strut/Run.HC
-Apps/Strut/Strut.HC
 Apps/Titanium/Load.HC
 Apps/Titanium/Run.HC
 Apps/Titanium/Titanium.HC
@@ -305,7 +302,7 @@ Apps/X-Caliber/XCCtrls.HC
 </details>
 
 <details>
-<summary>Demo (26)</summary>
+<summary>Demo (24)</summary>
 
 ```text
 Demo/Games/BattleLines.HC
@@ -314,7 +311,6 @@ Demo/Games/BlackDiamond.HC
 Demo/Games/BomberGolf.HC
 Demo/Games/CastleFrankenstein.HC
 Demo/Games/DunGen.HC
-Demo/Games/ElephantWalk.HC
 Demo/Games/FlapBat.HC
 Demo/Games/FlatTops.HC
 Demo/Games/Halogen.HC
@@ -330,7 +326,6 @@ Demo/Games/TheDead.HC
 Demo/Games/TreeCheckers.HC
 Demo/Games/Varoom.HC
 Demo/Games/Wenceslas.HC
-Demo/Games/Zing.HC
 Demo/Games/ZoneOut.HC
 Demo/MultiCore/LoadTest.HC
 Demo/Templates/InEdUtil.IN
