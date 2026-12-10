@@ -583,3 +583,42 @@ NASM and the host partial linker. The boot kernel and loader are copied
 from the seed image. Compiling rewritten C++20 and assembly sources,
 linking separate ELF objects in the guest, and regenerating the rewritten
 kernel and loader remain necessary for complete self-hosting.
+
+## Guest native kernel packing
+
+The distribution also includes `T:/Compiler/NativeKernelImage.BIN`.
+It converts a fixed-address ELF64 executable produced with the kernel
+linker script to the DVD kernel image, including the production boot
+header and the public and native TOSB export records. It is a build
+extension; the original TempleOS compiler writes its own kernel format.
+
+```c
+Load("T:/Compiler/NativeKernelImage.BIN");
+extern U8 *NativeKernelImage(U8 *elf,I64 elf_size,I64 *size,I64 *error,
+    CHeapCtrl *heap);
+extern I64 NativeKernelImageFile(U8 *elf,U8 *output,CHeapCtrl *heap);
+```
+
+The memory interface returns a heap-owned image; the file interface
+uses the same error codes as NativeLink. Invalid headers, section and
+symbol tables, kernel layout and export records are rejected before
+writing the destination.
+
+`make test-native-kernel-image` compares the production kernel image
+with the host producer and rejects ten malformed ELF variants in the
+host harness. Inside the guest it regenerates the kernel, compiler and
+linker, checks the packed kernel bytes, and verifies that malformed
+inputs leave the existing image unchanged. It then builds a RedSea DVD
+with the three regenerated binaries, captures the image and verifies
+the kernel bytes in its directory. A second VM boots the production
+kernel from that DVD, repeats kernel and module generation and executes
+`6*7` at the HolyC prompt. GCC and Clang 20 pass both stages using
+QEMU's PC machine with 512 MiB of RAM.
+
+The generated kernel and DVD are retained in
+`$(BUILD)/native-kernel-image/0000Kernel.BIN.C` and
+`$(BUILD)/native-kernel-image/KernelBuild.ISO.C`. The guest now packs
+the rewritten kernel as well as the compiler module, but the ELF
+executable still comes from the host static linker. Native compilation
+of the rewritten sources, ELF static linking, and rebuilding the boot
+loader in the guest are unfinished.

@@ -128,6 +128,7 @@ static void PrintBootUsage(const char *program)
             << " --original-startup-hd qemu image.img capture-dir\n"
             << " --original-kernel-project qemu seed.iso stock.iso capture-dir\n"
             << " --native-link qemu seed.iso [capture-dir]\n"
+            << " --native-kernel-image qemu seed.iso capture-dir\n"
             << " --original-distro qemu seed.iso stock.iso capture-dir\n"
             << " --original-install-wizard qemu image.iso capture-dir\n"
             << " --window-drag[-reference] qemu image.iso capture-dir\n"
