@@ -65,10 +65,10 @@ U0 DirectoryPathProbe()
   Free(out);
   DocClear(doc,1);
 
-  Silent(TRUE);
   ctx=DirContextNew("B:/PathDiag/Sub/NewDir",TRUE,TRUE);
-  if (ctx && !StrCmp(ctx->mask,"*") && IsSilent) checks|=128;
+  if (ctx && !StrCmp(ctx->mask,"*") && !IsSilent) checks|=128;
   DirContextDel(ctx);
+  Silent(TRUE);
   found=IsDir("B:/PathDiag/Sub/NewDir") && IsSilent;
   Silent(FALSE);
   path=DirCur;
