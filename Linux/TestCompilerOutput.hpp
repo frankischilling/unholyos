@@ -806,7 +806,7 @@ constexpr CTextProbe uasm_funrep_probe{
 
 constexpr CTextProbe asm_directive_probe{
     "asm-directives", "/AsmDirectiveProbe.HC", "", "Asm directives ", "DONE",
-    "Asm directives 7 DONE\n", {}, true};
+    "Asm directives 3F DONE\n", {}, true};
 
 constexpr CTextProbe asm_float_probe{
     "asm-float", "/AsmFloatProbe.HC", "", "Asm float ", "DONE",
@@ -835,7 +835,7 @@ constexpr CTextProbe uasm_aot_probes[]{
      "UAsm AOT compile 0\nUAsm integer expressions 1F\nUAsm probe FFF\nUAsm AOT load 1\n"
      "Asm data AOT compile 0\nAsm data list 3F DONE\nAsm data AOT load 1\n"
      "Asm members AOT compile 0\nAsm member offsets 7F DONE\nAsm members AOT load 1\n"
-     "Asm directives AOT compile 0\nAsm directives 7 DONE\nAsm directives AOT load 1\n"
+     "Asm directives AOT compile 0\nAsm directives 3F DONE\nAsm directives AOT load 1\n"
      "Asm16 absolute AOT compile 0\nAsm16 absolute 7 DONE\n"
      "Asm forward AOT compile 0\nAsm forward 1F DONE\n"
      "Asm float AOT compile 0\nAsm float 1F DONE\nAsm float AOT load 1\n"
