@@ -587,8 +587,9 @@ layout; byte equality with a host `ld -r` image is not required.
 The converter validates the original object-local section and symbol
 indexes before rebasing them. Aggregate input and payload sizes
 remain bounded by the existing 2 GiB module limit. Duplicate strong
-definitions, conflicting symbol types, non-default global visibility,
-section groups and unsupported ELF symbol/relocation types are rejected.
+definitions outside discarded COMDAT groups, conflicting symbol types,
+non-default global visibility and unsupported ELF symbol/relocation
+types are rejected.
 An unbound, named, default-visibility undefined weak symbol has value
 zero for `R_X86_64_64` (plus its addend) and GOT-based relocations.
 The GOT entry remains zero without a load-time patch. The one-object
@@ -597,6 +598,18 @@ native converter and host MakeBIN apply the same rule. A direct
 is rejected: the current TOSB format cannot encode a displacement to
 absolute zero independently of the load address. An explicit manifest
 import remains required at load time even when its ELF symbol is weak.
+
+For separate objects, the linker validates COMDAT group headers,
+signature symbols, member indexes, membership flags and relocation
+section ownership before selecting the first group for each signature.
+It accepts named global/weak signatures and GCC's local constructor and
+destructor group signatures. Discarded sections do not contribute to
+the payload or its relocations. References from retained sections to
+discarded named definitions resolve to live definitions by name;
+references to discarded local symbols or missing definitions fail.
+Non-COMDAT groups, nonallocated group payload sections and malformed
+group membership are rejected. The one-object converter still expects
+an input with section groups already resolved, as does host MakeBIN.
 
 `make test-host-modules test-native-link` compares the native producer
 with the host producer for the valid fixture and malformed input cases.
@@ -621,24 +634,38 @@ direct weak relocations. The rejected links preserve the prior output.
 `test-native-link` also runs the host linker harness on the weak objects,
 checking one-object byte equality, the explicit weak import patch table,
 undefined-symbol ordering and both unsupported direct relocation types.
-GCC and Clang 20 pass this workflow. The captured DVD and modules are retained under
+The COMDAT probe uses GCC/Clang-generated duplicate inline functions
+and constructors, with deliberately different fixture bodies. Both
+input orders execute the same results as GNU `ld -r` and MakeBIN;
+the native one-object conversion matches the host image byte for byte.
+The host test checks that duplicate group sections occupy no payload,
+repeat linking is deterministic, and malformed groups fail even when
+they would otherwise be discarded. GCC and Clang 20 pass this
+workflow. The captured DVD and modules are retained under
 `$(BUILD)/native-link`.
 
-This removes the host partial linker for the separate-object fixture
-and linker rebuild. The actual compiler still needs host partial
-linking: its 122 input objects contain 197 GCC or 203 Clang COMDAT
-groups, including multiple definitions of the same inline C++ functions
-and constructors. For example, GCC emits seven groups signed
-`_Z8TypeSize8CRawType` and six signed `_Z6StrLenPKc`; Clang emits five
-signed `_Z3LexR8CCmpCtrl`. Individual groups can contain code and
-their relocation sections. Supporting these inputs requires validated
-group membership, consistent selection by signature, and relocation and
-symbol remapping for discarded groups. Weak resolution for non-grouped
-sections is implemented, but it does not select or discard COMDAT groups.
-The input C++ and NASM objects are still
-host-compiled. The native-link test copies the boot kernel and loader
-from its seed image; the kernel-packing test below also regenerates
-the production kernel image from its fixed-address ELF executable.
+### Linking the complete compiler from separate objects
+
+`make test-native-raw-compiler` packages every object from the same
+ordered C++ and NASM compiler input lists used by the normal build.
+The guest rebuilds the linker from its three separate objects, loads
+that linker and links the full compiler directly from the raw objects.
+No host partial-link output is supplied to that conversion. A hosted
+invocation of the same converter supplies a byte comparison image;
+the bootable output must contain the independently guest-produced
+compiler and linker. The test captures those files and the RedSea DVD,
+cold-boots the production kernel with the new compiler, executes a
+HolyC calculation in both JIT and AOT modes, and rebuilds the compiler
+and linker again with byte equality against the installed images.
+
+GCC 13.3 and Clang 20.1.2 each pass this workflow with 122 raw compiler
+objects. These objects contain hundreds of COMDAT groups, including
+multiple definitions of inline functions and constructors. The input
+C++ and NASM objects are still host-compiled, and the boot kernel and
+loader are copied from the seed DVD. The kernel-packing test below
+also regenerates the production kernel image from its fixed-address
+ELF executable. Native source compilation, assembly and static kernel
+linking remain separate prerequisites to a complete self-hosted build.
 
 ## Guest native kernel packing
 
