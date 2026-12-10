@@ -437,6 +437,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--clean-vga" || mode == "--clean-vga-reference" ||
       mode == "--dirty-vga" || mode == "--dirty-vga-reference" ||
       mode == "--screen-overlay" || mode == "--screen-overlay-reference" ||
+      mode == "--screen-compose" || mode == "--screen-compose-reference" ||
       mode == "--horizontal-lines" || mode == "--horizontal-lines-reference" ||
       mode == "--bitmap-transform" || mode == "--bitmap-transform-reference" ||
       mode == "--bitmap-transform-upload" ||
@@ -720,6 +721,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode=="--search-demos") {
       VerifyHostModuleMedia(media,"Demo/PhoneNumWords.HC","PhoneNumWords.HC","Demo");
       VerifyHostModuleMedia(media,"Demo/DolDoc/UnusedDefine.HC","UnusedDefine.HC","Demo/DolDoc");
+      VerifyHostModuleMedia(media,"Demo/WordSearch.HC","WordSearch.HC","Demo");
+      for (const auto *name:{"Load.HC","Run.HC","VocabQuiz.HC"})
+        VerifyHostModuleMedia(media,std::string("Apps/Vocabulary/")+name,name,"Apps/Vocabulary");
       VerifyHostModuleMedia(media,"Linux/Fixtures/SearchDemosProbe.HC",
                             "SearchDemosProbe.HC","Linux/Fixtures");
     }
@@ -777,7 +781,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
                 hard_drive ? media : fs::path{}, false,
-                reference || mode=="--dirty-vga" || mode=="--bitmap-transform-upload", false, {},
+                reference || mode=="--dirty-vga" ||
+                    mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
     vm.Connect();
     if (hard_drive)
@@ -805,8 +810,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--hanoi") || mode.starts_with("--mouse-demo") ||
         mode.starts_with("--clean-vga") || mode.starts_with("--dirty-vga") ||
-        mode.starts_with("--screen-overlay")) {
-      if (mode.starts_with("--screen-overlay"))
+        mode.starts_with("--screen-overlay") || mode.starts_with("--screen-compose")) {
+      if (mode.starts_with("--screen-compose"))
+        MeasureScreenCompose(test);
+      else if (mode.starts_with("--screen-overlay"))
         MeasureScreenOverlay(test);
       else if (mode.starts_with("--clean-vga"))
         MeasureCleanVGA(test);

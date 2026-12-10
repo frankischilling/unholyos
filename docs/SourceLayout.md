@@ -5549,7 +5549,8 @@ their lines. An empty needle returns
 zero before traversal so it cannot advance past the end of a text entry.
 
 The DVD includes the original `Doc/FileUtils.DD`, `Demo/PhoneNumWords.HC`,
-and `Demo/DolDoc/UnusedDefine.HC` by Terry A. Davis from the pinned tree.
+`Demo/DolDoc/UnusedDefine.HC`, `Demo/WordSearch.HC`, and the three
+`Apps/Vocabulary` sources by Terry A. Davis from the pinned tree.
 `Adam/Opt/Utils/FindWiz.cpp` translates `Find.HC::FindWiz`. Ctrl+Shift+F
 opens its `CFind` form using the current document's search settings, then
 opens the file manager's directory picker. Accepting the directory starts
@@ -5898,8 +5899,9 @@ the cursor, and ranks up to ten matching words by hit count.
 suffix through the task input queue. Ctrl-Shift with those keys
 looks up the selected symbol's source link.
 
-The regular and stock DVDs carry the pinned `ACWords.DATA` and
-`ACDefs.DATA` byte for byte before packaging. Terry A. Davis credits
+The regular UnholyOS DVD and HDD image use the paired
+`ACWords.DATA.Z` and `ACDefs.DATA.Z` archives from the pinned TempleOS DVD.
+Terry A. Davis credits
 Project Gutenberg for the Webster dictionary in [Credits](../Doc/Credits.DD).
 `ACDWordsLoad` expands the word list and installs its case-folded hash
 entries. The loader accepts entries without a marker, as the original
@@ -5911,11 +5913,25 @@ The DVD includes Terry A. Davis's unmodified public-domain
 up to two 16 KiB blocks from the uncompressed definition file and clips
 the final read to the file extent.
 
-The source checkout's word list has 1,238,691 bytes. The pinned DVD
-expands its word list to 1,253,930 bytes. Both load 95,293 words.
-The UnholyOS DVD packages definitions uncompressed so they are available
-in a live session. The reference test expands the original DVD archive
+The source checkout's word list has 1,238,691 bytes and lacks 15,199
+record markers. Its word strings and definition offsets also differ.
+The pinned DVD expands its word list to 1,253,930 bytes with all
+95,293 records marked. The checkout's original data remains unchanged
+for the fixed-layout dictionary installation and recovery fixtures.
+Normal distribution media instead use the DVD's paired archives.
+`Linux/ExpandArchive.cpp` uses the shared compression implementation to
+expand definitions at build time, preserving the live DVD's ability to
+look up definitions. The reference test expands the original DVD archive
 to a scratch RAM drive and sets that drive as the popup tasks' home.
+
+The archives come from the pinned `TOS_Distro.ISO` (SHA-256
+`3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b`).
+Their SHA-256 digests are:
+
+| Archive | Stored | Expanded |
+| --- | --- | --- |
+| `ACWords.DATA.Z` | `649c61e15c401948ac72433cd81114f288222c36eb23c5ddced5a3f89eb4f10d` | `11b9b9e48333ba16db4af61126d218ae8db4f5373a445e29442c0808f575c7de` |
+| `ACDefs.DATA.Z` | `6e50035565014cdf5bf451a8eb86a46793128f7e2d9295066731dab8c1f5e33a` | `9a3640279135d84068fe1b851073010ac082178b45d08e64f21f4b854346b702` |
 
 `ACFill.cpp` provides the HolyC definition and popup calls. A typed
 `acd` global exposes the original packed 114-byte record. Ctrl-0 through Ctrl-9
