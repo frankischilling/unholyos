@@ -49,8 +49,9 @@ static void VerifySearchDemos(CCharacterGraphicsTest &test)
            suffix+"\");SearchDemoWordDocEnd;");
   test.wait_text("Word search 15 DONE");
   test.cmd("ExeFile(\"T:/Apps/Vocabulary/Load"+suffix+"\");SearchDemoWordsStart;");
-  test.cmd("U8 *vocab_a=RandVocabWord,*vocab_b=RandVocabWord,*vocab_c=RandVocabWord;");
-  test.cmd(R"("Vocab sample %s %s %s DONE\n",vocab_a,vocab_b,vocab_c;)");
+  test.cmd("DocClear(,1);");
+  test.cmd("U8 *va=RandVocabWord,*vb=RandVocabWord,*vc=RandVocabWord;");
+  test.cmd(R"("Vocab sample %s %s %s DONE\n",va,vb,vc;)");
   test.wait_text("Vocab sample XYHQR WJPWR CQRCQ DONE");
   test.cmd("SearchDemoWordsEnd;Cd(\"T:/Home\");");
   test.cmd(R"("Vocab definitions %d DONE\n",!!FileFind(ACD_DEF_FILENAME);)");
@@ -68,7 +69,7 @@ static void VerifySearchDemos(CCharacterGraphicsTest &test)
     test.wait_text("Vocab def 1 DONE");
   }
   test.cmd("DocClear(,1);");
-  test.cmd("Seed(12345);ExeFile(\"T:/Apps/Vocabulary/Run"+suffix+"\");\"Vocab done %d\\n\",6*7;");
+  test.cmd("Seed(12345);ExeFile(\"T:/Apps/Vocabulary/Run"+suffix+"\");");
   bool missing=false;
   test.wait([&](const auto &cells) {
     const auto visible=test.visible(cells);
@@ -83,6 +84,7 @@ static void VerifySearchDemos(CCharacterGraphicsTest &test)
     test.key("esc");
   } else
     Check(test.reference,"UnholyOS DVD omitted the uncompressed dictionary");
+  test.cmd(R"("Vocab done %d\n",6*7;)");
   test.wait_text("Vocab done 42");
   std::cout<<"WordSearch and Vocabulary loaded and ran unmodified\n";
 }
