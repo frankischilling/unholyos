@@ -229,6 +229,12 @@ bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
           DrvReadBytes(dv, buf, entry.clus * BLK_SIZE + pos, bytes));
 }
 
+extern "C" uint8_t *RedSeaFileReadCpp(CDrv *dv,const char *cur_dir,const char *name,
+                                     size_t *size,uint64_t *attr)
+{
+  return FsRawFileRead(dv,cur_dir,name,size,attr,FSt_REDSEA);
+}
+
 static uint64_t RedSeaBlocks(uint64_t bytes)
 {
   return bytes / BLK_SIZE + (bytes % BLK_SIZE != 0);
@@ -1167,6 +1173,12 @@ uint64_t RedSeaFileWrite(CDrv &dv, const char *path, const uint8_t *data,
                          size_t size, uint64_t date, uint16_t attr)
 {
   return RedSeaWrite(dv, path, data, size, date, attr, false);
+}
+
+extern "C" uint64_t RedSeaFileWriteCpp(CDrv *dv,const char *cur_dir,const char *name,
+                                       const uint8_t *buf,int64_t size,uint64_t date,uint64_t attr)
+{
+  return FsRawFileWrite(dv,cur_dir,name,buf,size,date,attr,FSt_REDSEA);
 }
 
 static CRedSeaDirEntry *RedSeaReadDir(CDrv &dv, uint64_t clus)

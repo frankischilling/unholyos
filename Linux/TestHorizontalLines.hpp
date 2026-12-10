@@ -62,4 +62,6 @@ static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
   std::cout<<"Vertical gradient checksum "<<match[2]<<" in "<<match[3]<<" us\n";
   test.wait_text("Window dither 1 DONE");
   std::cout<<"Window depth dither matched clipped pixels and RNG state\n";
+  test.wait_text("Offscreen dither 1 DONE");
+  std::cout<<"Offscreen depth dither matched both axes, padding and RNG state\n";
 }

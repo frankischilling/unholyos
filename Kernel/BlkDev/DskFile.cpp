@@ -1,6 +1,8 @@
 #include "../Compress.hpp"
 #include "../KernelB.hpp"
 
+extern "C" void PrintErrCpp(const char *,int64_t,const uint64_t *,const uintptr_t *);
+
 bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,
                 CRedSeaDirEntry &entry,uint64_t flags)
 {
@@ -140,8 +142,11 @@ static uint8_t *FileReadFound(const CDrv &dv, const CRedSeaDirEntry &entry,
   if (!data)
     return nullptr;
   bool okay;
-  if (dv.fs_type==FSt_ISO9660)
-    okay=ISO1FileRead(dv,entry,0,data,entry.size);
+  if (dv.fs_type==FSt_ISO9660) {
+    auto extent=entry;
+    extent.size=storage;
+    okay=ISO1FileRead(dv,extent,0,data,storage);
+  }
   else {
     // The guest whole-file API reads complete sectors, including the final
     // partial sector, then terminates the logical file at entry.size.
@@ -156,6 +161,70 @@ static uint8_t *FileReadFound(const CDrv &dv, const CRedSeaDirEntry &entry,
   }
   data[entry.size] = 0;
   return data;
+}
+
+static bool RawFileDrive(CDrv *dv,int64_t fs_type)
+{
+  DrvChkCpp(dv,true);
+  if (dv->fs_type==fs_type)
+    return true;
+  PrintErrCpp(fs_type==FSt_REDSEA?"Not RedSea Drv\n":
+              fs_type==FSt_FAT32?"Not FAT32 Drv\n":"Not ISO9660 Drv\n",0,nullptr,nullptr);
+  return false;
+}
+
+// These internal HolyC entries operate on an explicit directory and exact
+// leaf name. They do not expand archives, search parents or cache payloads.
+uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
+                       size_t *size,uint64_t *attr,int64_t fs_type)
+{
+  if (size) *size=0;
+  if (attr) *attr=0;
+  if (!RawFileDrive(dv,fs_type) || !cur_dir || !name)
+    return nullptr;
+  CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
+  auto dir=Name2DirClusCpp(dv,cur_dir);
+  if (fs_type!=FSt_ISO9660 && !FileNameChk(name)) {
+    FileNameError(name);
+    return nullptr;
+  }
+  CRedSeaDirEntry entry;
+  if (!dir || !FsFileFind(*dv,dir,name,entry,FUF_JUST_FILES))
+    return nullptr;
+  auto *buf=FileReadFound(*dv,entry,CurrentTask()->data_heap,true);
+  if (buf) {
+    if (size) *size=entry.size;
+    if (attr) *attr=FileAttrCpp(entry.name,entry.attr);
+  }
+  return buf;
+}
+
+uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
+                        const uint8_t *buf,int64_t size,uint64_t date,
+                        uint64_t attr,int64_t fs_type)
+{
+  if (!RawFileDrive(dv,fs_type) || !cur_dir)
+    return 0;
+  if (!FileNameChk(name)) {
+    FileNameError(name);
+    return 0;
+  }
+  if (!WritableFS(*dv) || (size>0 && !buf))
+    return 0;
+  CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
+  if (!Name2DirClusCpp(dv,cur_dir))
+    return 0;
+  auto *dir=*cur_dir=='/'?nullptr:DirEntryFullName("/",cur_dir);
+  if (*cur_dir!='/' && !dir)
+    return 0;
+  auto *path=DirEntryFullName(dir?dir:cur_dir,name);
+  Free(dir);
+  if (!path) return 0;
+  const auto c=fs_type==FSt_FAT32?
+      FAT32FileWrite(*dv,path,buf,size>0?size:0,date,attr):
+      RedSeaFileWrite(*dv,path,buf,size>0?size:0,date,attr);
+  Free(path);
+  return c;
 }
 
 static uint8_t *FileReadDisk(const CDrv &dv,const char *path,

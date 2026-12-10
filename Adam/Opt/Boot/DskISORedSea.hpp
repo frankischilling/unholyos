@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../../Kernel/KernelA.hpp"
+#include "../../../Kernel/KStart16.hpp"
 
 constexpr size_t ISO_CATALOG_LBA=20, ISO_LOADER_LBA=21;
 constexpr size_t ISO_DRV_OFFSET=(ISO_LOADER_LBA+1)*DVD_BLK_SIZE/BLK_SIZE;
@@ -12,9 +12,10 @@ struct CDvdExtent
 
 constexpr bool DvdExtentFits(const CDvdExtent &extent)
 {
-  constexpr size_t limit=0x96600-0x7C00;
+  constexpr size_t limit=BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE;
   return extent.lba<=UINT32_MAX && extent.sectors && extent.shift<=3 &&
-         extent.sectors<=limit/DVD_BLK_SIZE;
+         extent.sectors<=limit/DVD_BLK_SIZE &&
+         extent.sectors-1<=UINT32_MAX-extent.lba;
 }
 
 enum CDvdExtentResult

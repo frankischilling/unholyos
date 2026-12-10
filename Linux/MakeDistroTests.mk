@@ -22,6 +22,8 @@ DISTRO_APP_TESTS += test-hanoi test-mouse-demo
 DISTRO_APP_TESTS += test-math-audio-demo test-keyboard-sound-demos
 DISTRO_APP_TESTS += test-game-collision test-whap
 DISTRO_APP_TESTS += test-strut test-zing test-elephant-walk
+DISTRO_APP_TESTS += test-sup1-b17 test-sup1-coach test-sup1-flappy
+DISTRO_APP_TESTS += test-sup1-missile-defense test-sup1-rocks test-sup1-chess
 DISTRO_APP_TESTS += test-sun-moon test-vga-sprite-animations
 DISTRO_APP_TESTS += test-compiler-lectures test-mini-compiler test-fixed-point-lecture
 DISTRO_APP_TESTS += test-assembler-demos
@@ -97,6 +99,14 @@ $(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*
 
 test: test-digital-logic $(DISTRO_APP_TESTS)
+
+.PHONY: test-supplemental-raw
+test-supplemental-raw: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
+	mkdir -p $(BUILD)/supplemental-raw
+	cp $(FAT_WRITE_DISK) $(BUILD)/supplemental-raw/owned.img
+	$(BOOT_TEST) --supplemental-raw "$(QEMU)" $(ISO) $(BUILD)/supplemental-raw
+
+test: test-supplemental-raw
 
 COMM_TEST_ISO := $(BUILD)/comm-test.iso
 $(COMM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(DISTRO_MEDIA) $(AC_STANDBY) Linux/MakeDistro.mk Linux/Fixtures/CommProbe.HC
@@ -206,6 +216,12 @@ test-dvd-supplementary: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
 	$(BOOT_TEST) --dvd-supplementary "$(QEMU)" $(ISO) $(BUILD)/dvd-supplementary $(FAT_WRITE_DISK)
 
 test: test-dvd-supplementary
+
+.PHONY: test-dvd-loader-boundary
+test-dvd-loader-boundary: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(BOOT_TEST)
+	$(BOOT_TEST) --dvd-loader-boundary "$(QEMU)" $(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $(BUILD)/dvd-loader-boundary
+
+test: test-dvd-loader-boundary
 
 ISO9660_TEST_ISO := $(BUILD)/iso9660-writer-test.iso
 ISO9660_TEST_PROBES := Linux/Fixtures/ISO9660WriterProbe.HC Linux/Fixtures/ISO9660ReadProbe.HC

@@ -5,7 +5,9 @@
 #include "TestMassSpring.hpp"
 #include "TestPhysicsGames.hpp"
 #include "TestSupplemental.hpp"
+#include "TestSupplementalRaw.hpp"
 #include "TestSpriteGames.hpp"
+#include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
@@ -403,6 +405,12 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--strut" || mode == "--strut-reference" ||
       mode == "--zing" || mode == "--zing-reference" ||
       mode == "--elephant-walk" || mode == "--elephant-walk-reference" ||
+      mode == "--sup1-b17" || mode == "--sup1-b17-reference" ||
+      mode == "--sup1-coach" || mode == "--sup1-coach-reference" ||
+      mode == "--sup1-flappy" || mode == "--sup1-flappy-reference" ||
+      mode == "--sup1-missile-defense" || mode == "--sup1-missile-defense-reference" ||
+      mode == "--sup1-rocks" || mode == "--sup1-rocks-reference" ||
+      mode == "--sup1-chess" || mode == "--sup1-chess-reference" ||
       mode == "--game-template" || mode == "--game-template-reference" ||
       mode == "--circle-trace" || mode == "--circle-trace-reference" ||
       mode == "--gr-models" || mode == "--gr-models-reference" ||
@@ -472,6 +480,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--doldoc-sprite-menu" || mode == "--doldoc-sprite-menu-reference" ||
       mode == "--disk-demos" || mode == "--disk-demos-reference" ||
       mode == "--file-templates" || mode == "--file-templates-reference" ||
+      mode == "--supplemental-raw" || mode == "--supplemental-raw-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
       mode == "--web-log-demos" || mode == "--web-log-demos-reference" ||
@@ -811,13 +820,18 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       WriteQemuDiskFault(optical_fault, "read_aio", fault_block, true);
     }
     const bool supplemental_install=mode=="--supplemental-install";
+    const bool supplemental_raw=mode.starts_with("--supplemental-raw");
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
-                hard_drive ? media : supplemental_install ? dir/"owned.img" : fs::path{},
+                hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
                 reference || mode=="--dirty-vga" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
     vm.Connect();
+    if (supplemental_raw)
+      vm.ResetDeadline(120s);
+    else if (mode.starts_with("--sup1-"))
+      vm.ResetDeadline(90s);
     if (hard_drive)
       ChooseHDBoot(vm, dir);
     const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
@@ -1017,6 +1031,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--sup1-")) {
+      VerifySupplementalGame(test,mode);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--game-template") || mode.starts_with("--circle-trace")) {
       VerifyGameLifecycle(test,mode.starts_with("--circle-trace"));
       vm.Quit();
@@ -1064,6 +1083,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--word-defaults")) {
       VerifyWordDefaults(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-raw")) {
+      VerifySupplementalRaw(test);
       vm.Quit();
       return 0;
     }

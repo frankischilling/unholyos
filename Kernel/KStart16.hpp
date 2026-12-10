@@ -26,6 +26,11 @@ struct CRAMBoot
 };
 
 constexpr uintptr_t BOOT_RAM_BASE=0x7C00, BOOT_RAM_FILE_LIMIT=0x96600;
+constexpr uintptr_t BOOT_RAM_LIMIT=0x97000, BOOT_STK_SIZE=BLK_SIZE;
+constexpr uintptr_t BOOT_DVD_RELOC_SIZE=BLK_SIZE,
+                    BOOT_DVD_RELOC_BASE=BOOT_RAM_LIMIT-BOOT_STK_SIZE-BOOT_DVD_RELOC_SIZE;
+static_assert(BOOT_RAM_FILE_LIMIT<=BOOT_DVD_RELOC_BASE &&
+              (BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE)%DVD_BLK_SIZE==0);
 constexpr uint32_t RAM_BOOT_SIGNATURE=0x314D4152; // RAM1
 
 static_assert(offsetof(CKernel,boot_src)==36 &&

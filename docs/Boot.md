@@ -2453,6 +2453,29 @@ and port `0xE9` for output. The startup and guest-built ISO test driver
 also checks all four program outputs. The focused kernel ended its BSS
 at `0x9300b`, below the relocated DVD loader limit of `0x96600`.
 
+`make test-word-defaults` also checks the inferred class of pointer
+arithmetic in JIT and AOT. In the order `rec+1`, `1+rec`,
+`1+rec+1`, `2-rec`, `2+(1+rec)`, `2-(1+rec)`, `1+bp`,
+and `2-bp` (where `bp` is a byte pointer), the pinned guest reports:
+
+```text
+WD pointer classes WDRecord WDRecord
+WD chained classes I64i WDRecord
+WD nested classes WDRecord WDRecord
+WD byte classes U8 U8
+```
+
+The GCC and Clang guests must match each line, and the existing
+integer-word string default check must still report `F`. The reference
+mode compiles the same fixture with its project headers:
+
+```sh
+make -j4 test-word-defaults
+make -j4 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-word-defaults
+build/Linux/TestBoot --word-defaults-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/word-defaults-reference
+```
+
 ## Class reports
 
 The original 594-byte [LastClass.HC by Terry A. Davis](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/LastClass.HC)
@@ -6396,6 +6419,23 @@ and that both source and dictionary words are loaded.
 uses a compressed file with repeated words and checks that the pane sorts
 matching words by frequency. Ctrl-F1 inserts the selected suffix into the
 live command line.
+
+The source scan uses a temporary 128 KiB cache for repeated words. A miss
+still uses the original hash lookup and insertion; a hit updates both
+the word frequency and hash use count. The public 2,048-bucket table,
+case-sensitive keys, and bucket traversal order are unchanged. The
+dictionary-marker test creates a RAM text file with 2,048 distinct
+generated words and three repeated, case-sensitive words. Stock TempleOS
+and the GCC and Clang builds all produce `AC scan 2047 2051 2051
+8D5EB8099C9CF2B3 DONE`, hashing the bucket numbers, keys, frequencies,
+and use counts in traversal order.
+
+With the same GCC distribution media and QEMU `pc`, `qemu64`, 512 MiB,
+one vCPU pinned to host CPU 18, the time to the kernel serial boot marker
+fell from 24.831 to 10.967 seconds. An interleaved baseline/cache/baseline
+run under concurrent build load took 38.297, 18.458, and 30.935 seconds.
+These are wall-clock boot measurements, not isolated hash benchmarks;
+the stock DVD contains a different set of source files.
 
 The stock test also runs the HolyC dictionary probe, searches for
 `Albatros`, opens the first definition with Ctrl-Shift-0, and inserts

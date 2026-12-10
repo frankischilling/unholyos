@@ -45,6 +45,7 @@ make -j4 test-supplemental-media
 make -j4 test-distro-boot
 make -j4 test-post-install
 make -j4 test-supplemental-install
+make -j4 test-supplemental-raw
 ```
 
 The media check reads every supplemental file from the generated RedSea DVD
@@ -56,8 +57,47 @@ accounts without the supplemental trees retain the original prompts.
 The installation test copies the DVD tree to a disposable FAT32 disk in
 QEMU using the installer\'s `CopyTree` operation, then verifies every
 supplemental payload on the installed disk.
-This verifies packaging and file access; it does not establish that every
-supplemental application can execute correctly.
+The raw-file test executes the original `Sup1Utils/FileRaw.HC` and checks raw
+archive reads, writes, exact-name lookup, file sizes, attributes and termination
+on RedSea and FAT32. The same probe can be transferred to the pinned stock
+DVD using `TestBoot --supplemental-raw-reference`; place a copy of the writable
+FAT32 test image at `owned.img` in the capture directory first. On UnholyOS the
+test also swaps in a Joliet DVD and reads a file through `ISO1FileRead`.
+
+The kernel exposes the five original low-level read/write interfaces from
+`Kernel/BlkDev/FileSysRedSea.HC`, `FileSysFAT.HC` and `FileSysISO.HC` through
+HolyC stack adapters. The reads bypass archive expansion and the resident-file
+cache, and writes use the existing filesystem's allocation and bounds checks.
+The native writers zero unused sector padding rather than reading past a
+caller's logical buffer. The ISO9660 check is native-only; the reference test
+does not establish parity for that filesystem's raw reader.
+
+These checks establish packaging, file access and the exercised utility
+behavior; they do not establish execution compatibility for every supplemental
+application.
+
+Six unmodified `Sup1Games` programs also have interactive regression tests:
+
+```sh
+make -j4 test-sup1-b17 test-sup1-coach test-sup1-flappy \
+  test-sup1-missile-defense test-sup1-rocks test-sup1-chess
+```
+
+They exercise steering, bomb release, sprite animation, flapping and collision,
+missile launch and restart, Rocks' ODE-driven movement and shield toggle, and
+Chess's player selection and cursor. Each game must restore the terminal and
+its original task callbacks after Escape. B17, Coach and Flappy additionally
+render fixed poses into a 640-by-480 device context. The tests compare the
+entire pixel buffer against fingerprints captured from stock TempleOS 5.03,
+including Flappy's zero and 363 collision counts. These checks do not cover
+every game state, Chess's AI or the remaining supplemental games.
+
+For a stock comparison, append `-reference` to the corresponding `TestBoot`
+mode and supply the pinned `TOS_Distro.ISO` (SHA-256
+`3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b`).
+The test transfers the original expanded game file, including its sprite
+data, into a guest RAM disk. Both systems use QEMU's `pc` machine with one
+`qemu64` CPU and 512 MiB of RAM.
 
 To reproduce the import in an empty directory, build the host
 `SupplementalMedia` tool and extract each of the three verified images:

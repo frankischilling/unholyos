@@ -134,7 +134,7 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     VerifyCompiler(rebuilt, reboot, boot, media, CBootPhase::Desktop,
                    ReadBootSymbols(rebuilt),pml2);
     rebuilt.Command(R"({"execute":"cont"})");
-    DriveUserTask(rebuilt, reboot, boot, true);
+    DriveUserTask(rebuilt, reboot, boot, true, false);
     rebuilt.Command(R"({"execute":"quit"})");
     fs::copy_file(image, source.parent_path() / "unholyos-guest-built.iso",
                   fs::copy_options::overwrite_existing);
@@ -171,7 +171,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
 {
   const bool desktop = phase == CBootPhase::Desktop;
   auto media = VerifyMedia(iso, kernel,
-                           modified_media ? phase : CBootPhase::Desktop);
+                           modified_media ? phase : CBootPhase::Desktop,
+                           !startup);
   char path[] = "/tmp/unholyos-boot-XXXXXX";
   Check(mkdtemp(path), "Cannot create a temporary QEMU directory");
   fs::path dir = path, serial = dir / "serial.log", screen = dir / "screen.ppm";
@@ -773,7 +774,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
                                   std::string_view group = {})
 {
   const auto original = FileRead(iso);
-  const auto media = VerifyMedia(iso, kernel);
+  const auto media = VerifyMedia(iso, kernel, CBootPhase::Desktop, true);
   const auto directory = FindRedSeaEntry(original, media.root, "Compiler");
   const auto compiler_dir = ReadLE(original, directory + 40, 8);
   const auto module_entry = FindRedSeaEntry(original, compiler_dir, "Compiler.BIN");

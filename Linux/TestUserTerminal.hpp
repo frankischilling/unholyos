@@ -305,7 +305,8 @@ static void DriveDataBase(CMonitor &vm, const fs::path &dir,
 }
 
 static void DriveUserTask(CMonitor &vm, const fs::path &dir,
-                          const std::string &boot, bool extended = false)
+                          const std::string &boot, bool extended = false,
+                          bool supplemental = true)
 {
   vm.ResetDeadline(15s);
   std::smatch match;
@@ -406,7 +407,12 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
     wait_text("DATE_ TIME_ SIZE", right_pane, 1, 9, 1);
     wait_text("0200 .", right_pane, 1, 10);
     wait_text("0000 ..", right_pane, 1, 11);
-    wait_text("T:/Home>", right_pane, 1, 12, 1);
+    if (supplemental) {
+      wait_text("Sup1", right_pane, 1, 12);
+      wait_text("Sup2", right_pane, 1, 13);
+      wait_text("Sup3", right_pane, 1, 14);
+    }
+    wait_text("T:/Home>", right_pane, 1, supplemental ? 15 : 12, 1);
   }
   keys({"3", "5", "shift-equal", "8", "backspace", "7", "semicolon", "ret"});
   wait_text("ans=0x0000002A=42");
@@ -533,7 +539,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_text(start_body);
   wait_text("ans=0x00000001=1");
   type_cmd("DocClear(,1);Dir;");
-  wait_text("ans=0x00000002=2");
+  wait_text(supplemental ? "ans=0x00000005=5" : "ans=0x00000002=2");
   wait_text("Directory of T:/Home");
   type_cmd("Dir(\"::/Doc/St?rt.DD*\",1);");
   wait_text("Directory of T:/Doc");

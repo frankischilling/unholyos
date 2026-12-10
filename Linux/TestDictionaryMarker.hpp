@@ -47,4 +47,6 @@ static void VerifyDictionaryMarker(CCharacterGraphicsTest &test)
   test.key("ret");
   test.wait_text_at_column("Spelling done 42",1);
   std::cout<<"SuggestSpelling found Albatross and returned to the HolyC prompt\n";
+  test.cmd("ACScanProbe;");
+  result("AC scan 2047 2051 2051 8D5EB8099C9CF2B3 ");
 }

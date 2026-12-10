@@ -51,6 +51,7 @@ GLOBAL FifoI64NewHC,FifoI64DelHC,FifoI64InsHC,FifoI64RemHC
 GLOBAL FifoI64PeekHC,FifoI64FlushHC,FifoI64CntHC
 GLOBAL QSortHC,QSortI64HC,LstMatchHC
 GLOBAL FileReadHC,FileNameAbsHC,DirNameAbsHC,DirCurHC,DirFileHC,ExtChgHC,ExtDftHC
+GLOBAL RedSeaFileReadHC,FAT32FileReadHC,ISO1FileReadHC,RedSeaFileWriteHC,FAT32FileWriteHC
 GLOBAL FileExtDotHC
 GLOBAL FileExtRemHC
 GLOBAL IsDotZHC
@@ -407,6 +408,7 @@ EXTERN FifoI64NewCpp,FifoI64DelCpp,FifoI64InsCpp,FifoI64RemCpp
 EXTERN FifoI64PeekCpp,FifoI64FlushCpp,FifoI64CntCpp
 EXTERN QSortCpp,QSortI64Cpp,LstMatchCpp
 EXTERN FileReadGuestCpp,FileNameAbsCpp,DirNameAbsCpp,DirCurCpp,DirFileCpp,ExtChgCpp,ExtDftCpp
+EXTERN RedSeaFileReadCpp,FAT32FileReadCpp,ISO1FileReadCpp,RedSeaFileWriteCpp,FAT32FileWriteCpp
 EXTERN FileExtDotCpp
 EXTERN FileExtRemCpp
 EXTERN IsDotZCpp
@@ -921,6 +923,11 @@ HOLYC_CPP QSortHC,QSortCpp,4
 HOLYC_CPP QSortI64HC,QSortI64Cpp,3
 HOLYC_CPP LstMatchHC,LstMatchCpp,3
 HOLYC_CPP FileReadHC,FileReadGuestCpp,3
+HOLYC_CPP RedSeaFileReadHC,RedSeaFileReadCpp,5
+HOLYC_CPP FAT32FileReadHC,FAT32FileReadCpp,5
+HOLYC_CPP ISO1FileReadHC,ISO1FileReadCpp,5
+HOLYC_CPP RedSeaFileWriteHC,RedSeaFileWriteCpp,7
+HOLYC_CPP FAT32FileWriteHC,FAT32FileWriteCpp,7
 HOLYC_CPP FileNameAbsHC,FileNameAbsCpp,2
 HOLYC_CPP DirNameAbsHC,DirNameAbsCpp,1
 HOLYC_CPP DirCurHC,DirCurCpp,2

@@ -42,6 +42,9 @@ DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC)
 include Linux/MakeSupplemental.mk
 DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
+SUPPLEMENTAL_RAW_PROBE := Linux/Fixtures/SupplementalRawProbe.HC
+DISTRO_MEDIA += $(SUPPLEMENTAL_RAW_PROBE)
+DISTRO_ARGS += --file-at $(SUPPLEMENTAL_RAW_PROBE) $(SUPPLEMENTAL_RAW_PROBE)
 DISTRO_MEDIA += Adam/DevInfo.HC
 DISTRO_ARGS += --file-at Adam/DevInfo.HC "$(ADAM_STARTUP_ROOT)Adam/DevInfo.HC"
 CORE_LANGUAGE_DEMOS := $(addprefix Demo/,DateTime.HC Define.HC Exceptions.HC KeyBitMap.HC MemDemo.HC MsgLoop.HC NullCase.HC ParenWarn.HC Print.HC RandDemo.HC ScrnCodes.HC SubSwitch.HC)

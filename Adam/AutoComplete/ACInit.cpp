@@ -108,12 +108,32 @@ extern "C" void ACDWordsLoadCpp()
                  FileFindCpp(ACD_DEF_FILENAME_Z, nullptr, FUF_JUST_FILES);
 }
 
-static CHashAC *ACHashAdd(const char *word)
+// Keep the public 2048-bucket table and its insertion order. The scan's
+// bounded cache avoids repeatedly walking long chains for common words.
+constexpr size_t AC_SCAN_CACHE_SIZE = 16384;
+
+static CHashAC *ACHashAdd(const char *word, CHashAC **cache)
 {
+  CHashAC **slot = nullptr;
+  if (cache) {
+    uint64_t hash = 14695981039346656037ULL;
+    for (auto *p = reinterpret_cast<const uint8_t *>(word); *p; p++)
+      hash = (hash ^ *p) * 1099511628211ULL;
+    slot = &cache[hash & (AC_SCAN_CACHE_SIZE - 1)];
+    if (auto *entry = *slot;
+        entry && !StrCmpCpp(reinterpret_cast<const uint8_t *>(word),
+                            reinterpret_cast<const uint8_t *>(entry->hash.str))) {
+      entry->hash.use_cnt++;
+      entry->hits++;
+      return entry;
+    }
+  }
   auto *entry =
       reinterpret_cast<CHashAC *>(HashFind(word, ac.hash_table, HTT_WORD));
   if (entry) {
     entry->hits++;
+    if (slot)
+      *slot = entry;
     return entry;
   }
   auto *heap = adam_task->data_heap;
@@ -130,6 +150,8 @@ static CHashAC *ACHashAdd(const char *word)
   entry->hits = 1;
   HashAdd(&entry->hash, ac.hash_table);
   ac.num_words++;
+  if (slot)
+    *slot = entry;
   return entry;
 }
 
@@ -138,7 +160,7 @@ bool ACWordChar(uint8_t ch)
   return char_bmp_alpha_numeric[ch / 32] & (1u << (ch % 32));
 }
 
-static void ACSingleFileAdd(uint8_t *ptr)
+static void ACSingleFileAdd(uint8_t *ptr, CHashAC **cache)
 {
   while (*ptr) {
     while (*ptr && !ACWordChar(*ptr))
@@ -155,23 +177,26 @@ static void ACSingleFileAdd(uint8_t *ptr)
     if (*ptr)
       ptr++;
     *end = 0;
-    ACHashAdd(reinterpret_cast<char *>(word));
+    ACHashAdd(reinterpret_cast<char *>(word), cache);
   }
 }
 
 static void ACMainFileLstTraverse(const char *mask)
 {
+  auto **cache = reinterpret_cast<CHashAC **>(
+      CAlloc(AC_SCAN_CACHE_SIZE * sizeof(CHashAC *), adam_task->data_heap));
   auto *files = FilesFindCpp(mask, FUF_RECURSE | FUF_JUST_TXT | FUF_JUST_FILES |
                                        FUF_CLUS_ORDER);
   for (auto *entry = files; entry; entry = entry->next) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(entry->full_name)};
     PrintCpp("%s\n", 1, args);
     if (auto *buf = FileReadCpp(entry->full_name, nullptr, nullptr)) {
-      ACSingleFileAdd(buf);
+      ACSingleFileAdd(buf, cache);
       Free(buf);
     }
   }
   DirTreeDelCpp(files);
+  Free(cache);
 }
 
 // ACInit serializes the worker handshake.

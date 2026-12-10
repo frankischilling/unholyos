@@ -1,0 +1,40 @@
+U0 SupplementalRawProbe()
+{
+  I64 res=0,raw_size=0,attr=0,size=0;
+  U8 *buf,*raw,*expanded,*direct;
+  CDrv *dv=Let2Drv('B');
+  buf=CAlloc(1024);
+  MemSet(buf,'X',513);
+  if (FileWrite("B:/PACK.HC.Z",buf,513)) res|=1;
+  raw=FileReadRaw("B:/PACK.HC.Z",&raw_size,&attr);
+  if (raw && raw_size>0 && raw_size<513 &&
+      attr&RS_ATTR_COMPRESSED && !raw[raw_size]) res|=2;
+  direct=RedSeaFileRead(dv,"/","PACK.HC.Z",&size,&attr);
+  if (direct && raw && size==raw_size && !MemCmp(direct,raw,raw_size)) res|=4;
+  Free(direct);
+  size=123; attr=123;
+  direct=RedSeaFileRead(dv,"/","PACK.HC",&size,&attr);
+  if (!direct && !size && !attr) res|=8;
+  Free(direct);
+  if (raw && FileWriteRaw("B:/COPY.HC.Z",raw,raw_size)) res|=16;
+  expanded=FileRead("B:/COPY.HC.Z",&size);
+  if (expanded && size==513 && !MemCmp(expanded,buf,513)) res|=32;
+  Free(expanded);
+  if (RedSeaFileWrite(dv,"/","RAW.TXT",buf,513,Now,0)) res|=64;
+  direct=FileReadRaw("B:/RAW.TXT",&size,&attr);
+  if (direct && size==513 && !direct[513] && !MemCmp(direct,buf,513)) res|=128;
+  Free(direct); Free(raw);
+  dv=Let2Drv('C');
+  if (FileWrite("C:/PACK.HC.Z",buf,513)) res|=256;
+  raw=FileReadRaw("C:/PACK.HC.Z",&raw_size,&attr);
+  if (raw && raw_size>0 && raw_size<513 && attr&RS_ATTR_COMPRESSED && !raw[raw_size]) res|=512;
+  direct=FAT32FileRead(dv,"/","PACK.HC.Z",&size,&attr);
+  if (direct && raw && size==raw_size && !MemCmp(direct,raw,raw_size)) res|=1024;
+  Free(direct);
+  if (raw && FileWriteRaw("C:/COPY.HC.Z",raw,raw_size)) res|=2048;
+  expanded=FileRead("C:/COPY.HC.Z",&size);
+  if (expanded && size==513 && !MemCmp(expanded,buf,513)) res|=4096;
+  Free(expanded); Free(raw); Free(buf);
+  "Supplemental raw %X DONE\n",res;
+}
+SupplementalRawProbe;

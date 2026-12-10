@@ -65,8 +65,8 @@ int main(int argc, char **argv)
     return TestOriginalDistro(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
   if (argc==5 && mode=="--original-install-wizard")
     return TestOriginalInstall(argv[2],argv[3],fs::absolute(argv[4]));
-  if (argc==6 && mode=="--iso9660-writer")
-    return TestISO9660Writer(argv[2],argv[3],fs::absolute(argv[4]),argv[5]);
+  if (argc==7 && mode=="--dvd-loader-boundary") return TestDVDLoaderBoundary(argv);
+  if (argc==6 && mode=="--iso9660-writer") return TestISO9660Writer(argv[2],argv[3],fs::absolute(argv[4]),argv[5]);
   if (argc==6 && (mode=="--dvd-supplementary" || mode=="--dvd-supplementary-reference"))
     return TestDVDSupplementary(argv[2],argv[3],fs::absolute(argv[4]),argv[5],
                                 mode.ends_with("-reference"));

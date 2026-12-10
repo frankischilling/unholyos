@@ -3,6 +3,7 @@
 #include "BootMedia.hpp"
 #include "../Adam/God/GodBible.hpp"
 #include "../Kernel/KernelA.hpp"
+#include "../Kernel/KStart16.hpp"
 
 #include <algorithm>
 #include <array>
@@ -680,25 +681,52 @@ static void VerifyHostModuleMedia(const fs::path &iso, const fs::path &module,
   std::cout << "Verified " << size << " packaged host module bytes\n";
 }
 
-static void VerifyHome(const Bytes &disc, uint64_t root)
+static uint64_t VerifyMediaDirectory(const Bytes &disc, uint64_t parent,
+                                     std::string_view name)
 {
   constexpr size_t blk = 512;
-  auto record = FindRedSeaEntry(disc, root, "Home");
+  auto record = FindRedSeaEntry(disc, parent, name);
   auto clus = ReadLE(disc, record + 40, 8);
   auto pos = clus * blk;
   auto end = RedSeaDirectory(disc, clus);
   Check(ReadLE(disc, record, 2) == 0x810 &&
-            ReadLE(disc, record + 48, 8) == blk && end - pos == blk &&
-            RedSeaName(disc, pos) == "Home" &&
+            ReadLE(disc, record + 48, 8) == end - pos &&
+            RedSeaName(disc, pos) == name &&
             ReadLE(disc, pos + 40, 8) == clus &&
             RedSeaName(disc, pos + 64) == ".." &&
-            ReadLE(disc, pos + 64 + 40, 8) == root &&
-            RedSeaName(disc, pos + 128).empty(),
-        "Invalid empty RedSea Home directory");
+            ReadLE(disc, pos + 64 + 40, 8) == parent,
+        "Invalid RedSea directory links or extent");
+  return clus;
+}
+
+static void VerifyHome(const Bytes &disc, uint64_t root, bool supplemental)
+{
+  constexpr size_t blk = 512;
+  const auto home = VerifyMediaDirectory(disc, root, "Home");
+  const auto pos = home * blk;
+  const auto end = RedSeaDirectory(disc, home);
+  Check(end - pos == blk, "Invalid RedSea Home directory size");
+  if (!supplemental) {
+    Check(RedSeaName(disc, pos + 128).empty(),
+          "Expected an empty RedSea Home fixture");
+    return;
+  }
+  std::set<std::string_view> expected{"Sup1", "Sup2", "Sup3"};
+  for (size_t entry = pos + 128; entry < end; entry += 64) {
+    const auto name = RedSeaName(disc, entry);
+    if (name.empty())
+      break;
+    Check(expected.erase(name) == 1, "Unexpected RedSea Home entry");
+    const auto child = VerifyMediaDirectory(disc, home, name);
+    Check(!RedSeaName(disc, child * blk + 128).empty(),
+          "Empty supplemental disc directory");
+  }
+  Check(expected.empty(), "Missing supplemental disc directory");
 }
 
 static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
-                              CBootPhase media_phase = CBootPhase::Desktop)
+                              CBootPhase media_phase = CBootPhase::Desktop,
+                              bool supplemental = false)
 {
   constexpr size_t blk = 512, dvd = 4 * blk, primary = 16 * dvd,
                    catalog = 20 * dvd, loader = 21 * dvd, redsea = 88 * blk;
@@ -734,7 +762,7 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
   VerifyStartDoc(disc, root);
   VerifyOpcodeResource(disc, root, media_phase);
   auto compiler = VerifyCompilerMedia(disc, root, kernel_path, media_phase);
-  VerifyHome(disc, root);
+  VerifyHome(disc, root, supplemental);
 
   // TempleOS packs CISOPriDesc and writes the cluster at the record start.
   for (size_t base : {16 * dvd, 18 * dvd}) {
@@ -785,7 +813,7 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
   uint64_t lba = ReadLE(disc, off, 4), sectors = ReadLE(disc, off + 4, 2),
            shift = ReadLE(disc, off + 6, 2);
   const auto prefix=(start%4)*blk;
-  const auto limit=(0x96600-0x7C00)/dvd;
+  const auto limit=(BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE)/dvd;
   auto expected=CeilDiv(size,dvd)+(prefix!=0);
   const auto exact=CeilDiv(prefix+size,dvd);
   if (expected>limit && exact<=limit) expected=exact;
