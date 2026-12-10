@@ -41,7 +41,21 @@ static void VerifyPCIInterrupts(CCharacterGraphicsTest &test,
   std::cout<<cpus<<" vCPUs "<<match[0]<<'\n';
   std::ofstream(test.dir/"pci-lecture.txt")<<screen;
   test.cmd("PCIProbeCheck;");
-  const auto after=test.visible(test.wait_text("PCI after "));
-  Check(after.find("PCI after 1FFF")!=after.npos,after.c_str());
+  const std::regex result(
+      R"(PCI after ([0-9A-F]+) (-?[0-9]+) (-?[0-9]+) (-?[0-9]+) (-?[0-9]+) )");
+  test.wait([&](const auto &cells) {
+    screen=test.visible(cells);
+    return std::regex_search(screen,match,result);
+  },"PCI probe did not report the route checks and final counters");
+  Check(match[1]=="FFF",screen.c_str());
+  const auto keyboard=std::stol(match[3].str());
+  const auto timer=std::stol(match[4].str());
+  // The remote local APIC can have one interrupt in service and one pending
+  // per vector when the lecture masks the pins and clears the counters.
+  const long outstanding=cpus=="1" ? 0 : 2;
+  Check(match[2]=="0" && match[5]=="0" &&
+            0<=keyboard && keyboard<=outstanding &&
+            0<=timer && timer<=outstanding,screen.c_str());
+  std::cout<<match[0].str()<<'\n';
   test.snapshot("pci-lecture");
 }

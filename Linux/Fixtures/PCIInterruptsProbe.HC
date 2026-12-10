@@ -41,9 +41,7 @@ U0 PCIProbeCheck()
         (dev.idt[2*(I_USER+i)]>>40&0xFF)==0x8E)
       mask|=1<<(i+8);
   }
-  if (!progress1 && !progress2 && !progress3 && !progress4)
-    mask|=0x1000;
-  "PCI after %X\n",mask;
+  "PCI after %X %d %d %d %d\n",mask,progress1,progress2,progress3,progress4;
   MemCpy(dev.idt+2*I_USER,pci_probe_gate,8*sizeof(U64));
   for (i=0;i<4;i++) {
     *sel=IOREDTAB+2*i+1;

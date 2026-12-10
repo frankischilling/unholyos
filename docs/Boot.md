@@ -7114,6 +7114,10 @@ The probe restores the saved gates and routes before leaving the prompt.
 
 Both guests use QEMU 8.2.2 with `pc`, `qemu64`, and 512 MiB. The test runs
 with one and four vCPUs, targeting CPU 0 and CPU 1 respectively.
+On four vCPUs, the counter check allows for a keyboard or timer vector
+that the destination APIC already accepted when the lecture masked the
+routes. Each active vector may have one interrupt pending and one in
+service. The inactive counters must still be zero.
 
 ```sh
 make -j4 test-pci-interrupts-1 test-pci-interrupts-4
