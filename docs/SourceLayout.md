@@ -5126,6 +5126,15 @@ Top-level JIT assembly publishes double-colon labels, following
 reuse a private label independently. AOT assembly can still resolve an
 unexported label from a later block in the same module.
 
+`Compiler/Asm.cpp::PrsAsmAddress` follows `PrsAsmArg` and `PrsAsmImm` in
+`Compiler/Asm.HC`. Register and displacement terms may be adjacent, and
+separate plus tokens are optional. One complete immediate expression is
+allowed per operand, including a displacement before the brackets.
+`PrsAsmBlk` accepts optional commas in `IMPORT` lists and rejects `ALIGN`
+within a function. `make test-asm-grammar` compares the equivalent
+instruction bytes, imported addresses in JIT and loaded AOT code, and
+rejected forms against the pinned TempleOS compiler.
+
 `Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
 epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies
 after inline assembly because the jump follows the assembly and its removal

@@ -810,18 +810,17 @@ private:
     return true;
   }
 
-  bool PrsAsmAddress(CAsmArg &arg)
+  bool PrsAsmAddress(CAsmArg &arg, bool has_disp)
   {
     arg.mem = true;
     Lex(state); // Skip '['.
     if (cc.token == ']')
       return false;
-    for (bool first = true;; first = false) {
-      bool negate = cc.token == '-';
-      if (cc.token == '+' || negate)
+    while (cc.token != ']') {
+      if (cc.token == '+') {
         Lex(state);
-      else if (!first)
-        return false;
+        continue;
+      }
       CAsmArg reg;
       if (ReadReg(reg)) {
         bool scaled = cc.token == '*';
@@ -835,15 +834,18 @@ private:
           scale = __builtin_ctzll(value);
           Lex(state);
         }
-        if (negate || !AddAddrReg(arg, reg, scaled, scale))
+        if (!AddAddrReg(arg, reg, scaled, scale))
           return false;
       } else {
-        CAsmNum disp;
-        if (!Expression(disp, PREC_ADD) || !Apply(arg.num, disp, negate ? IC_SUB : IC_ADD))
+        // PrsAsmImm accepts one complete displacement expression per operand.
+        if (has_disp) {
+          state.parse_error = "Already one immediate at ";
           return false;
+        }
+        if (!Expression(arg.num))
+          return false;
+        has_disp = true;
       }
-      if (cc.token == ']')
-        break;
     }
     return arg.index != 4 && Eat(']');
   }
@@ -866,9 +868,10 @@ private:
       if (!arg.width && (arg.width = AsmSize()))
         Lex(state);
     }
-    if (cc.token != '[' && !Expression(arg.num))
+    const bool has_disp=cc.token != '[';
+    if (has_disp && !Expression(arg.num))
       return false;
-    return cc.token == '[' ? PrsAsmAddress(arg) : arg.seg < 0;
+    return cc.token == '[' ? PrsAsmAddress(arg, has_disp) : arg.seg < 0;
   }
 
   void Byte(uint8_t byte, bool list = true)
@@ -1344,6 +1347,10 @@ private:
       return PrsBinFile();
     if (id == AKW_ALIGN) {
       uint64_t align,fill;
+      if (coc) {
+        state.parse_error = "ALIGN not allowed in fun asm blk ";
+        return false;
+      }
       if (!AsmLexExpression(align) || !align || (align & (align-1)) ||
           align > (aot ? 1UL << 20 : 8) || !Eat(',') || !AsmLexExpression(fill))
         return false;
@@ -1357,7 +1364,8 @@ private:
       return !failed;
     }
     if (id == AKW_IMPORT) {
-      do {
+      SkipNewLines();
+      while (cc.token != ';') {
         if (cc.token != TK_IDENT)
           return false;
         if (aot && !coc) {
@@ -1373,19 +1381,23 @@ private:
           entry->sym.hash.str = name;
           entry->sym.hash.type = HTT_EXPORT_SYS_SYM | HTF_IMPORT | HTF_UNRESOLVED;
           HashAdd(&entry->sym.hash, cc.htc.glbl_hash_table);
-          Lex(state);
-          continue;
+        } else {
+          auto *s = Symbol(cc.cur_str);
+          if (!s || s->scope || s->block)
+            return false;
+          if (aot && !s->imported) {
+            s->import_next = root->imports;
+            root->imports = s;
+          }
+          s->imported = true;
         }
-        auto *s = Symbol(cc.cur_str);
-        if (!s || s->scope || s->block)
-          return false;
-        if (aot && !s->imported) {
-          s->import_next = root->imports;
-          root->imports = s;
-        }
-        s->imported = true;
         Lex(state);
-      } while (cc.token == ',' && Eat(','));
+        SkipNewLines();
+        if (cc.token == ',') {
+          Lex(state);
+          SkipNewLines();
+        }
+      }
       return Eat(';');
     }
     return PrsAsmInst(name);

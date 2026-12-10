@@ -67,6 +67,17 @@ static int TestSizeOffset(int argc,char **argv,bool reference)
                                      std::span<const CModuleFile>{});
 }
 
+static int TestAsmGrammar(int argc,char **argv,bool reference)
+{
+  constexpr CTextProbe probe{"asm-grammar","/AsmGrammarProbe.HC","","Asm grammar ",
+      "DONE","Asm grammar FF DONE\n",{},true,"B:/AsmGrammarProbe.HC"};
+  const CModuleFile source{fs::absolute("Linux/Fixtures/AsmGrammarProbe.HC"),
+                           "AsmGrammarProbe.HC","asm-grammar-source"};
+  return TestTextProgram(argc,argv,reference,{&probe,1},
+                         reference ? std::span<const CModuleFile>{&source,1} :
+                                     std::span<const CModuleFile>{});
+}
+
 static bool IsLexQueryProbe(std::string_view mode)
 {
   return mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
