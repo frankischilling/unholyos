@@ -220,9 +220,8 @@ int main(int argc, char **argv)
       (mode == "--source-directives" || mode == "--source-directives-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
                            source_directives_probe);
-  if ((argc == 4 || argc == 5) &&
-      (mode == "--lex-save-points" || mode == "--lex-save-points-reference"))
-    return TestLexSavePoints(argc, argv, mode.ends_with("-reference"));
+  if ((argc == 4 || argc == 5) && IsLexQueryProbe(mode))
+    return TestLexQueryProbe(argc, argv, mode);
   if ((argc == 4 || argc == 5) &&
       (mode == "--lex-expression" || mode == "--lex-expression-reference" ||
        mode == "--fixed-array-init" || mode == "--fixed-array-init-reference"))

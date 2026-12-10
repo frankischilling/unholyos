@@ -56,6 +56,30 @@ static int TestLexSavePoints(int argc,char **argv,bool reference)
   return TestTextProgram(argc,argv,true,{&lex_save_points_probe,1},{&source,1});
 }
 
+static int TestSizeOffset(int argc,char **argv,bool reference)
+{
+  constexpr CTextProbe probe{"size-offset","/SizeOffsetProbe.HC","","Size offset ",
+      "DONE","Size offset FF DONE\n",{},true,"B:/SizeOffsetProbe.HC"};
+  const CModuleFile source{fs::absolute("Linux/Fixtures/SizeOffsetProbe.HC"),
+                           "SizeOffsetProbe.HC","size-offset-source"};
+  return TestTextProgram(argc,argv,reference,{&probe,1},
+                         reference ? std::span<const CModuleFile>{&source,1} :
+                                     std::span<const CModuleFile>{});
+}
+
+static bool IsLexQueryProbe(std::string_view mode)
+{
+  return mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
+         mode == "--size-offset" || mode == "--size-offset-reference";
+}
+
+static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
+{
+  const bool reference = mode.ends_with("-reference");
+  return mode.starts_with("--size-offset") ? TestSizeOffset(argc, argv, reference)
+                                           : TestLexSavePoints(argc, argv, reference);
+}
+
 static int TestDocRecalcEntries(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe probes[]{
