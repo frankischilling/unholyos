@@ -330,7 +330,8 @@ static uint64_t LinkNameHash(const char *name)
 static CNativeLinkError LinkResolveSymbols(CNativeLink &link)
 {
   // Keep file-local names distinct, including assembler labels and section
-  // symbols. One named global definition may satisfy any number of references.
+  // symbols. A strong definition wins over a weak one; otherwise keep the
+  // first weak definition in input order.
   size_t slots=1;
   while (slots<link.symbol_count*2)
     slots*=2;
@@ -347,7 +348,7 @@ static CNativeLinkError LinkResolveSymbols(CNativeLink &link)
     auto &s=link.symbols[i];
     if (!(s.sym.info>>4))
       continue;
-    if ((s.sym.info>>4)!=1 || !*s.name || s.sym.other ||
+    if (!*s.name || s.sym.other ||
         (s.sym.info&15)>2 || s.sym.section==0xFFF1)
       return NL_SYMBOL;
     auto &index=bucket(s.name);
@@ -357,10 +358,13 @@ static CNativeLinkError LinkResolveSymbols(CNativeLink &link)
     }
     auto &prior=link.symbols[index];
     const auto type=s.sym.info&15,prior_type=prior.sym.info&15;
+    const bool strong=(s.sym.info>>4)==1,prior_strong=(prior.sym.info>>4)==1;
     if ((type && prior_type && type!=prior_type) ||
-        (s.sym.section && prior.sym.section))
+        (s.sym.section && prior.sym.section && strong && prior_strong))
       return NL_SYMBOL;
-    if (s.sym.section || (!prior.sym.section && type && !prior_type)) {
+    if ((s.sym.section && !prior.sym.section) ||
+        (strong && !prior_strong && (s.sym.section || !prior.sym.section)) ||
+        (!s.sym.section && !prior.sym.section && strong==prior_strong && type && !prior_type)) {
       if (!type)
         s.sym.info|=prior_type;
       index=i;
@@ -586,6 +590,13 @@ static bool LinkIsGot(uint32_t type)
   return type==LR_GOTPCREL || type==LR_GOTPCRELX || type==LR_REX_GOTPCRELX;
 }
 
+static bool LinkWeakZero(const CLinkSymbolInfo &s)
+{
+  return !s.sym.section && (s.sym.info>>4)==2 && (s.sym.info&15)<=2 &&
+         !s.sym.other && *s.name &&
+         s.import==LINK_NONE;
+}
+
 static void LinkRelSort(CLinkRel *body,size_t count)
 {
   // In-place heapsort keeps large compiler objects off the task stack.
@@ -650,7 +661,12 @@ static CNativeLinkError LinkReadRelocations(CNativeLink &link)
         return NL_RELOCATION;
       const uint32_t symbol=link.symbols[section.symbol_base+local].canonical;
       const auto &s=link.symbols[symbol];
-      if (!s.sym.section) {
+      if (LinkWeakZero(s)) {
+        // TOSB can represent a zero absolute value or GOT slot, but cannot
+        // relocate a direct displacement to address zero at load time.
+        if (type!=LR_64 && !LinkIsGot(type))
+          return NL_RELOCATION;
+      } else if (!s.sym.section) {
         if (s.import==LINK_NONE ||
             (type==LR_64 && rela.addend!=0) ||
             ((type==LR_PC32 || type==LR_PLT32) && rela.addend!=-4) ||
@@ -684,6 +700,8 @@ static CNativeLinkError LinkLayout(CNativeLink &link)
       r.first_got=true;
       if (!LinkAdd(link.payload,8))
         return NL_OVERFLOW;
+      if (LinkWeakZero(s))
+        continue;
       if (!s.sym.section)
         link.bindings[s.import].sites++;
       else
@@ -699,6 +717,9 @@ static CNativeLinkError LinkLayout(CNativeLink &link)
       uint64_t value;
       if (s.sym.section && (!LinkSymbolOffset(link,r.symbol,value) || value>=link.payload))
         return NL_RELOCATION;
+    } else if (LinkWeakZero(s)) {
+      r.value=uint64_t(r.addend);
+      continue;
     } else if (!s.sym.section) {
       r.patch=r.type==LR_64?IET_IMM_I64:IET_REL_I32;
       link.bindings[s.import].sites++;

@@ -578,15 +578,25 @@ one to 512 separate ELF64 relocatable objects. A one-object list uses
 the existing converter and produces the same bytes. The multi-object
 path preserves each object's local symbol and section namespace,
 lays out its allocated sections with their requested alignment, and
-resolves named global references against the unique global definition
-or an explicit manifest import. All references to one imported symbol
+resolves named global references against a strong definition, the first
+weak definition in input order, or an explicit manifest import. A
+strong undefined reference takes precedence over weak undefined
+references if no definition exists. All references to one imported symbol
 use the same binding and GOT entry. Object order can change the
 layout; byte equality with a host `ld -r` image is not required.
 The converter validates the original object-local section and symbol
 indexes before rebasing them. Aggregate input and payload sizes
-remain bounded by the existing 2 GiB module limit. Duplicate global
-definitions, weak symbols, non-default global visibility, section
-groups and unsupported ELF symbol/relocation types are rejected.
+remain bounded by the existing 2 GiB module limit. Duplicate strong
+definitions, conflicting symbol types, non-default global visibility,
+section groups and unsupported ELF symbol/relocation types are rejected.
+An unbound, named, default-visibility undefined weak symbol has value
+zero for `R_X86_64_64` (plus its addend) and GOT-based relocations.
+The GOT entry remains zero without a load-time patch. The one-object
+native converter and host MakeBIN apply the same rule. A direct
+`R_X86_64_PC32` or `R_X86_64_PLT32` relocation to an unbound weak symbol
+is rejected: the current TOSB format cannot encode a displacement to
+absolute zero independently of the load address. An explicit manifest
+import remains required at load time even when its ELF symbol is weak.
 
 `make test-host-modules test-native-link` compares the native producer
 with the host producer for the valid fixture and malformed input cases.
@@ -601,8 +611,17 @@ C++/NASM fixture in both object orders. Both fixtures produce the same
 duplicate definitions leave the existing output unchanged. The guest
 installs the separate-object linker under Compiler/NativeLink.BIN and
 the byte-identical compiler module in a newly generated RedSea DVD,
-cold-boots it and repeats both probes. GCC and Clang 20 pass this
-workflow. The captured DVD and modules are retained under
+cold-boots it and repeats both probes. A weak-symbol probe also runs
+with the rebuilt linker in both guests. It compares execution against
+GNU `ld -r` and MakeBIN images, checks the first weak definition in both
+input orders and strong overrides in both orders, and verifies null
+function/data pointers, absolute addends, GOT resolution, repeatability,
+duplicate strong rejection, strong undefined references and unsupported
+direct weak relocations. The rejected links preserve the prior output.
+`test-native-link` also runs the host linker harness on the weak objects,
+checking one-object byte equality, the explicit weak import patch table,
+undefined-symbol ordering and both unsupported direct relocation types.
+GCC and Clang 20 pass this workflow. The captured DVD and modules are retained under
 `$(BUILD)/native-link`.
 
 This removes the host partial linker for the separate-object fixture
@@ -613,10 +632,10 @@ and constructors. For example, GCC emits seven groups signed
 `_Z8TypeSize8CRawType` and six signed `_Z6StrLenPKc`; Clang emits five
 signed `_Z3LexR8CCmpCtrl`. Individual groups can contain code and
 their relocation sections. Supporting these inputs requires validated
-group membership, consistent selection by signature, relocation and
-symbol remapping for discarded groups, and weak-symbol resolution.
-Simply ignoring the groups or keeping every weak definition would
-change the linker's semantics. The input C++ and NASM objects are still
+group membership, consistent selection by signature, and relocation and
+symbol remapping for discarded groups. Weak resolution for non-grouped
+sections is implemented, but it does not select or discard COMDAT groups.
+The input C++ and NASM objects are still
 host-compiled. The native-link test copies the boot kernel and loader
 from its seed image; the kernel-packing test below also regenerates
 the production kernel image from its fixed-address ELF executable.
