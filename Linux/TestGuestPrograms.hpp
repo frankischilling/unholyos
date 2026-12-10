@@ -1230,6 +1230,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
                 doc.find("Errs:0 Warns:7 ") != std::string::npos,
             "Parser warnings or AOT count differ");
       Check(occurrences("no size specified at A:/Warn.PRJ,0033") == 2 &&
+                occurrences("no size specified at A:/Warn.PRJ,0038") == 2 &&
+                occurrences("no size specified at ") == 4 &&
                 occurrences("could use I8 displacement at ") == 4 &&
                 occurrences(R"(could use I8 displacement at "INC")") == 2 &&
                 occurrences("could use I8 displacement at line:0025 ASM_PW_BRANCH @@near") == 2,
@@ -1247,18 +1249,19 @@ inline void CCharacterGraphicsTest::RunPrograms()
               "Parser warning source link differs");
       cmd("_extern ASM_PW_BRANCH U8 pw_asm_branch;");
       cmd(R"("%s %X %X %X\n","AW",&pw_asm_branch,&pw_asm_branch,&pw_asm_branch;)");
-      const auto code = addresses("AW ", {274, 1, 1})[0];
+      const auto code = addresses("AW ", {280, 1, 1})[0];
       const auto file = dir / "assembler-warning-code.bin";
       vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
-                 std::to_string(code) + R"(,"size":274,"filename":")" +
+                 std::to_string(code) + R"(,"size":280,"filename":")" +
                  file.string() + R"("}})");
       const auto bytes = FileRead(file);
-      Check(bytes.size()==274 && bytes[0]==0xE9 && ReadLE(bytes,1,4)==123 &&
+      Check(bytes.size()==280 && bytes[0]==0xE9 && ReadLE(bytes,1,4)==123 &&
                 bytes[128]==0xE9 && ReadLE(bytes,129,4)==124 &&
                 bytes[257]==0x90 && ReadLE(bytes,258,2)==0x850F &&
                 ReadLE(bytes,260,4)==0xFFFFFFF9 && ReadLE(bytes,264,2)==0x00FE &&
                 ReadLE(bytes,266,2)==0x00FF && bytes[268]==0xE8 &&
-                ReadLE(bytes,269,4)==0 && bytes[273]==0xC3,
+                ReadLE(bytes,269,4)==0 && bytes[273]==0xC3 &&
+                ReadLE(bytes,274,3)==0x011080 && ReadLE(bytes,277,3)==0x011080,
             "Assembler warning probe instruction bytes differ");
       std::cout << "Parser and assembler diagnostics matched\n";
       return;

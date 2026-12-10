@@ -1157,7 +1157,7 @@ private:
         ins.opcode_modifier == OM_CP)
       return;
 
-    if (argc==1 && !a.width && best.inst &&
+    if (argc && !a.width && (argc==1 || !b.width) && best.inst &&
         !(best.inst->flags&IEF_DFT) && !warned_size) {
       const auto *file=cc.lex_include_stk;
       const uint64_t args[]{reinterpret_cast<uintptr_t>(file->full_name),

@@ -6708,8 +6708,8 @@ reports zero counted warnings.
 `ParserWarningProbe.HC` checks duplicate local types, operator precedence,
 and suppression of parenthesis warnings in macro expansions and postfix
 casts. It compares the function and lexer source links. The assembly
-cases check warnings for an unsized memory operand and for explicit
-wide branches to labels within the short-displacement warning range.
+cases check operand size warnings for `INC` and `ADC`. Explicit wide
+branches to nearby labels trigger a short-displacement warning.
 A branch just outside that range keeps its encoding without a warning.
 `Cmp` reports seven counted warnings and no errors. `ExeFile` emits the
 same diagnostics. The probe checks the emitted instructions and still

@@ -37,6 +37,8 @@ U8 *parser_warning_source=
   "  CALL @@finish\n"
   "@@finish:\n"
   "  RET\n"
+  "  ADC [RAX],1\n"
+  "  ADC U8 [RAX],1\n"
   "}\n";
 if (FileWrite("Warn.PRJ",parser_warning_source,StrLen(parser_warning_source)))
   "WW %X\n",1;

@@ -898,8 +898,8 @@ Relative instruction forms follow `PrsAsmInst` and `AsmStoreNum` in
 after labels are resolved, following `Compiler/AsmResolve.HC`.
 Literal targets and local labels use offsets in the assembled image.
 Named imports keep the chosen width in their TOSB relocation records.
-The opcode scan reports `no size specified` for an unsized one-operand
-instruction when another form matches and the first choice has no
+The opcode scan reports `no size specified` when neither operand has
+an explicit size, another form matches, and the first choice has no
 default size. Relative branches keep the requested width. If an
 8-bit form exists, the assembler warns when a wider displacement
 falls in the reference's range of -124 to 123. A target known during
