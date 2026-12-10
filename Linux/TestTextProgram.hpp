@@ -179,7 +179,7 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
   const bool reference = mode.ends_with("-reference");
   if (mode.starts_with("--zero-width")) {
     constexpr CTextProbe probe{"zero-width","/ZeroWidthDeclProbe.HC","","Zero width ",
-        "DONE","Zero width FF DONE\n",{},true,"B:/ZeroWidthDeclProbe.HC"};
+        "DONE","Zero width 1FFF DONE\n",{},true,"B:/ZeroWidthDeclProbe.HC"};
     const CModuleFile source{fs::absolute("Linux/Fixtures/ZeroWidthDeclProbe.HC"),
                              "ZeroWidthDeclProbe.HC","zero-width-source"};
     return TestTextProgram(argc,argv,reference,{&probe,1},
