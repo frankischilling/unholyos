@@ -1011,6 +1011,8 @@ constexpr CTextProbe storage_lifecycle_probes[]{
      "Directory lock ", "Directory lock 3F\n", {}, true},
     {"whole-file-read", "/WholeFileReadProbe.HC", "", "Whole file read ",
      "Whole file read ", "Whole file read 7\n", {}, true},
+    {"whole-file-extent", "/WholeFileExtentProbe.HC", "", "Whole file extent ",
+     "Whole file extent ", "Whole file extent 3F\n", {}, true},
     {"file-find-order", "/FileFindOrderProbe.HC", "", "File find order ",
      "File find order ", "File find order F\n", {}, true},
     {"file-name-diagnostic", "/FileNameDiagnosticProbe.HC", "", "File name diagnostic ",
@@ -1030,6 +1032,8 @@ constexpr CTextProbe fat_sector_cache_probes[]{
      "FAT sector cache ", "FAT sector cache FF 3FF\n", {}, true},
     {"directory-scan-lock", "/DirectoryScanLockProbe.HC", "", "Directory scan lock ",
      "Directory scan lock ", "Directory scan lock 7\n", {}, true},
+    {"fat-whole-file-extent", "/Fat32WholeExtentProbe.HC", "", "FAT whole file extent ",
+     "FAT whole file extent ", "FAT whole file extent 7\n", {}, true},
     {"fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
      "FAT sector native ", "FAT sector native ", "FAT sector native 7F\n", {}, true}};
 
