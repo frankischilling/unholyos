@@ -2453,6 +2453,29 @@ and port `0xE9` for output. The startup and guest-built ISO test driver
 also checks all four program outputs. The focused kernel ended its BSS
 at `0x9300b`, below the relocated DVD loader limit of `0x96600`.
 
+`make test-word-defaults` also checks the inferred class of pointer
+arithmetic in JIT and AOT. In the order `rec+1`, `1+rec`,
+`1+rec+1`, `2-rec`, `2+(1+rec)`, `2-(1+rec)`, `1+bp`,
+and `2-bp` (where `bp` is a byte pointer), the pinned guest reports:
+
+```text
+WD pointer classes WDRecord WDRecord
+WD chained classes I64i WDRecord
+WD nested classes WDRecord WDRecord
+WD byte classes U8 U8
+```
+
+The GCC and Clang guests must match each line, and the existing
+integer-word string default check must still report `F`. The reference
+mode compiles the same fixture with its project headers:
+
+```sh
+make -j4 test-word-defaults
+make -j4 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-word-defaults
+build/Linux/TestBoot --word-defaults-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/word-defaults-reference
+```
+
 ## Class reports
 
 The original 594-byte [LastClass.HC by Terry A. Davis](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/LastClass.HC)

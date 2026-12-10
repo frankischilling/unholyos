@@ -24,6 +24,19 @@ static void VerifyWordDefaults(CCharacterGraphicsTest &test)
       screen=test.visible(cells);
       return std::regex_search(screen,match,line);
     },"Missing word default results",800);
+    constexpr std::pair<std::string_view,std::string_view> classes[]{
+      {"WD pointer classes ","WD pointer classes WDRecord WDRecord"},
+      {"WD chained classes ","WD chained classes I64i WDRecord"},
+      {"WD nested classes ","WD nested classes WDRecord WDRecord"},
+      {"WD byte classes ","WD byte classes U8 U8"}};
+    for (const auto &[prefix,expected]:classes) {
+      const auto begin=screen.find(prefix);
+      Check(begin!=std::string::npos,"Missing lastclass arithmetic results");
+      auto actual=std::string_view(screen).substr(begin,screen.find('\n',begin)-begin);
+      actual=actual.substr(0,actual.find_last_not_of(' ')+1);
+      std::cout<<actual<<std::endl;
+      Check(actual==expected,"Pointer arithmetic lastclass differs from TempleOS");
+    }
     return match.str();
   };
   const auto jit=result();

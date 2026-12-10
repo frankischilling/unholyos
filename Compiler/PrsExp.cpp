@@ -580,7 +580,15 @@ private:
 
   const char *LastClass(const CIntermediateCode &node)
   {
+    // PrsFunCall in PrsExp.HC reads the class after OptFixSizeOf.
+    // Keep the parser's left class for dereference width, but use the
+    // original right-side pointer class for lastclass inference.
     auto *cls = node.cls;
+    if (node.ptr_from_right < coc.Count()) {
+      auto *right = coc.code[node.ptr_from_right].cls;
+      if (right && right->ptr_stars_cnt)
+        cls = right;
+    }
     if (cls) {
       while (cls->fwd_class)
         cls = cls->fwd_class;

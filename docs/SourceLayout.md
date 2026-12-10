@@ -3639,8 +3639,13 @@ comes from the last explicitly supplied argument's class, before
 parameter conversion. Scalar aliases forward to their internal class,
 and pointer levels are stripped. JIT code uses the live class name;
 AOT code copies it into the module's string data. Explicit arguments
-override the default. String defaults are evaluated and copied before the
-temporary expression code is freed, following `PrsVar.HC::PrsVarLst`.
+override the default. Like `PrsExp.HC::PrsFunCall` after
+`OptLib.HC::OptFixSizeOf`, right-hand pointer arithmetic supplies the
+pointer's class for `lastclass`. The parser retains the left-hand
+class for dereference width. A later addition of a scalar on the right
+can still produce an integer class. String defaults are evaluated and
+copied before the temporary expression code is freed, following
+`PrsVar.HC::PrsVarLst`.
 The AOT evaluator accepts literal-only string address expressions without
 resolving unfinished module symbols. `PrsExp.HC::LexExpression2Bin` also
 accepts string terms, including arguments to JIT compile-time calls.
