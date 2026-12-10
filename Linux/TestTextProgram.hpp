@@ -50,6 +50,7 @@ static int TestNativeLink(int argc,char **argv)
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkProbe.HC","NativeLinkProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkMultiProbe.HC","NativeLinkMultiProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeWeakProbe.HC","NativeWeakProbe.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeComdatProbe.HC","NativeComdatProbe.HC");
     {
       CMonitor vm(argv[2],argv[3],first,"pc","512",false,{},false,true);
       vm.Connect();
@@ -64,6 +65,8 @@ static int TestNativeLink(int argc,char **argv)
       test.wait_text("Native multi link FF DONE");
       test.cmd(R"(ExeFile2("::/NativeWeakProbe.HC");)");
       test.wait_text("Native weak FF DONE");
+      test.cmd(R"(ExeFile2("::/NativeComdatProbe.HC");)");
+      test.wait_text("Native COMDAT 3 DONE");
       test.cmd(R"("Native DVD %d DONE\n",NativeMultiBuildDVD;)");
       test.wait_text("Native DVD 1 DONE");
       test.cmd(R"("NATIVEISO %X %X %X\n",multi_dvd,&multi_dvd_size,multi_compiler;)");
@@ -103,6 +106,8 @@ static int TestNativeLink(int argc,char **argv)
     test.wait_text("Native multi link FF DONE");
     test.cmd(R"(ExeFile2("::/NativeWeakProbe.HC");)");
     test.wait_text("Native weak FF DONE");
+    test.cmd(R"(ExeFile2("::/NativeComdatProbe.HC");)");
+    test.wait_text("Native COMDAT 3 DONE");
     vm.Quit();
     std::cout<<"Guest-linked compiler and separate-object linker installed on a guest-built DVD; "
                 "cold boot and second-generation conversion passed\n";

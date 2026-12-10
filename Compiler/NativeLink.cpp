@@ -48,7 +48,7 @@ enum : uint32_t
   LS_DYNSYM=11,LS_INIT_ARRAY=14,LS_FINI_ARRAY=15,LS_PREINIT_ARRAY=16,
   LS_GROUP=17,LS_SYMTAB_SHNDX=18,
   LF_WRITE=1,LF_ALLOC=2,LF_EXEC=4,LF_MERGE=16,LF_STRINGS=32,
-  LF_GROUP=512,LF_TLS=1024,
+  LF_INFO_LINK=64,LF_GROUP=512,LF_TLS=1024,
   LR_64=1,LR_PC32=2,LR_PLT32=4,LR_GOTPCREL=9,LR_GOTPCRELX=41,
   LR_REX_GOTPCRELX=42
 };
@@ -163,6 +163,9 @@ struct CLinkSectionInfo
   uint64_t payload;
   const uint8_t *source;
   uint32_t symtab,symbol_base,symbol_count;
+  uint32_t group;
+  const char *group_name;
+  bool discarded;
 };
 
 struct CLinkSymbolInfo
@@ -207,7 +210,7 @@ struct CNativeLink
   bool multiple=false;
 };
 
-static CNativeLinkError LinkReadSections(CNativeLink &link)
+static CNativeLinkError LinkReadSections(CNativeLink &link,bool groups=false)
 {
   if (!link.bytes || link.size<sizeof(CLinkHeader) || link.size>=LINK_LIMIT)
     return NL_HEADER;
@@ -242,13 +245,14 @@ static CNativeLinkError LinkReadSections(CNativeLink &link)
     auto &s=link.sections[i];
     const auto &sh=s.sh;
     const auto *name=LinkString(link.bytes,names,sh.name);
-    if (!name || (sh.flags&(LF_TLS|LF_GROUP)) || sh.type==LS_GROUP ||
+    if (!name || (sh.flags&LF_TLS) ||
+        (!groups && ((sh.flags&LF_GROUP) || sh.type==LS_GROUP)) ||
         sh.type==LS_INIT_ARRAY || sh.type==LS_FINI_ARRAY ||
         sh.type==LS_PREINIT_ARRAY || sh.type==LS_DYNSYM ||
         sh.type==LS_SYMTAB_SHNDX || sh.type==LS_REL)
       return NL_SECTION;
     if (sh.flags&LF_ALLOC) {
-      if ((sh.flags&~uint64_t(LF_WRITE|LF_ALLOC|LF_EXEC|LF_MERGE|LF_STRINGS)) ||
+      if ((sh.flags&~uint64_t(LF_WRITE|LF_ALLOC|LF_EXEC|LF_MERGE|LF_STRINGS|LF_GROUP)) ||
           sh.addr || (sh.type!=LS_PROGBITS && sh.type!=LS_NOBITS) ||
           LinkEqual(name,".init") || LinkEqual(name,".fini") ||
           LinkPrefix(name,".ctors") || LinkPrefix(name,".dtors") ||
@@ -257,6 +261,8 @@ static CNativeLinkError LinkReadSections(CNativeLink &link)
           ((sh.flags&LF_MERGE) && (!sh.entsize || sh.size%sh.entsize)) ||
           (sh.type==LS_NOBITS && (sh.flags&(LF_EXEC|LF_MERGE))))
         return NL_SECTION;
+      if (groups)
+        continue;
       const auto align=sh.align?sh.align:1;
       if (align>link.alignment)
         link.alignment=align;
@@ -327,6 +333,111 @@ static uint64_t LinkNameHash(const char *name)
   return hash;
 }
 
+static CNativeLinkError LinkReadGroups(CNativeLink &link)
+{
+  for (uint32_t i=1;i<link.header.shnum;i++) {
+    auto &group=link.sections[i];
+    const auto &sh=group.sh;
+    if (sh.type!=LS_GROUP)
+      continue;
+    if (sh.flags || sh.addr || sh.link!=link.symtab || !sh.info ||
+        sh.info>=link.symbol_count || sh.align!=4 || sh.entsize!=4 ||
+        sh.size<8 || sh.size%4 || LinkRecord<uint32_t>(group.source,sh.offset)!=1)
+      return NL_SECTION;
+    const auto &signature=link.symbols[sh.info];
+    const auto &sym=signature.sym;
+    if (!*signature.name || sym.other)
+      return NL_SECTION;
+    bool allocated=false;
+    for (uint64_t p=4;p<sh.size;p+=4) {
+      const auto member=LinkRecord<uint32_t>(group.source,sh.offset+p);
+      if (member<=i || member>=link.header.shnum)
+        return NL_SECTION;
+      auto &section=link.sections[member];
+      const auto &m=section.sh;
+      if (section.group || !(m.flags&LF_GROUP))
+        return NL_SECTION;
+      if (m.type==LS_RELA) {
+        if (m.flags&~uint64_t(LF_GROUP|LF_INFO_LINK))
+          return NL_SECTION;
+      } else {
+        if (!(m.flags&LF_ALLOC) || (m.type!=LS_PROGBITS && m.type!=LS_NOBITS))
+          return NL_SECTION;
+        allocated=true;
+      }
+      section.group=i;
+    }
+    // GCC uses a local, named symbol on the group itself for constructor and
+    // destructor aliases. Other signatures name a definition in a member.
+    const bool local=!(sym.info>>4) && !(sym.info&15) && sym.section==i &&
+                     !sym.value && !sym.size;
+    const bool global=(sym.info>>4) && (sym.info&15)<=2 && sym.section &&
+        sym.section<link.header.shnum && link.sections[sym.section].group==i &&
+        (link.sections[sym.section].sh.flags&LF_ALLOC);
+    if (!allocated || (!local && !global))
+      return NL_SECTION;
+    group.group_name=signature.name;
+  }
+  for (size_t i=1;i<link.header.shnum;i++) {
+    const auto &s=link.sections[i];
+    const auto &sh=s.sh;
+    if (bool(sh.flags&LF_GROUP)!=bool(s.group))
+      return NL_SECTION;
+    if (sh.type==LS_RELA) {
+      if (sh.link!=link.symtab || !sh.info || sh.info>=link.header.shnum)
+        return NL_RELOCATION;
+      if (s.group!=link.sections[sh.info].group)
+        return NL_SECTION;
+    }
+  }
+  return NL_OK;
+}
+
+static CNativeLinkError LinkSelectGroups(CNativeLink &link)
+{
+  size_t count=0,slots=1;
+  for (size_t i=1;i<link.header.shnum;i++)
+    if (link.sections[i].group_name) count++;
+  if (count) {
+    while (slots<count*2) slots*=2;
+    CLinkArray<uint32_t> table;
+    if (!table.Alloc(slots,link.heap)) return NL_MEMORY;
+    for (uint32_t i=1;i<link.header.shnum;i++) {
+      auto &s=link.sections[i];
+      if (!s.group_name) continue;
+      size_t bucket=LinkNameHash(s.group_name)&(slots-1);
+      while (table[bucket] &&
+             !LinkEqual(s.group_name,link.sections[table[bucket]].group_name))
+        bucket=(bucket+1)&(slots-1);
+      if (table[bucket]) {
+        if (link.sections[table[bucket]].symtab==s.symtab)
+          return NL_SECTION;
+        s.discarded=true;
+      }
+      table[bucket]=i;
+    }
+  }
+  for (size_t i=1;i<link.header.shnum;i++) {
+    auto &s=link.sections[i];
+    if (s.group && link.sections[s.group].discarded)
+      s.discarded=true;
+    if (!s.discarded && (s.sh.flags&LF_ALLOC)) {
+      const auto align=s.sh.align?s.sh.align:1;
+      if (align>link.alignment) link.alignment=align;
+      if (!LinkAlign(link.payload,align)) return NL_OVERFLOW;
+      s.payload=link.payload;
+      if (!LinkAdd(link.payload,s.sh.size)) return NL_OVERFLOW;
+    }
+  }
+  return NL_OK;
+}
+
+static bool LinkDiscarded(const CNativeLink &link,const CLinkSymbol &sym)
+{
+  return sym.section && sym.section<link.header.shnum &&
+         link.sections[sym.section].discarded;
+}
+
 static CNativeLinkError LinkResolveSymbols(CNativeLink &link)
 {
   // Keep file-local names distinct, including assembler labels and section
@@ -351,6 +462,8 @@ static CNativeLinkError LinkResolveSymbols(CNativeLink &link)
     if (!*s.name || s.sym.other ||
         (s.sym.info&15)>2 || s.sym.section==0xFFF1)
       return NL_SYMBOL;
+    if (LinkDiscarded(link,s.sym))
+      continue;
     auto &index=bucket(s.name);
     if (!index) {
       index=i;
@@ -371,9 +484,25 @@ static CNativeLinkError LinkResolveSymbols(CNativeLink &link)
     } else if (!prior_type)
       prior.sym.info|=type;
   }
-  for (uint32_t i=1;i<link.symbol_count;i++)
-    if (link.symbols[i].sym.info>>4)
-      link.symbols[i].canonical=bucket(link.symbols[i].name);
+  for (uint32_t i=1;i<link.symbol_count;i++) {
+    auto &s=link.symbols[i];
+    if (!(s.sym.info>>4)) {
+      if (LinkDiscarded(link,s.sym)) s.canonical=LINK_NONE;
+      continue;
+    }
+    const auto index=bucket(s.name);
+    if (LinkDiscarded(link,s.sym)) {
+      // A retained relocation to a discarded definition must resolve to a
+      // live definition, never to a null weak symbol or a manifest import.
+      if (!index || !link.symbols[index].sym.section) {
+        s.canonical=LINK_NONE;
+        continue;
+      }
+      const auto type=s.sym.info&15,other=link.symbols[index].sym.info&15;
+      if (type && other && type!=other) return NL_SYMBOL;
+    }
+    s.canonical=index;
+  }
   return NL_OK;
 }
 
@@ -390,8 +519,9 @@ static CNativeLinkError LinkReadObjects(CNativeLink &link,const CNativeLinkObjec
     object.heap=link.heap;
     if (!LinkAdd(input_size,object.size))
       return NL_OVERFLOW;
-    auto status=LinkReadSections(object);
+    auto status=LinkReadSections(object,true);
     if (status==NL_OK) status=LinkReadSymbols(object);
+    if (status==NL_OK) status=LinkReadGroups(object);
     if (status!=NL_OK) return status;
     if (!LinkAdd(sections,object.header.shnum-1) || sections>=0xFF00 ||
         !LinkAdd(symbols,object.symbol_count-1))
@@ -408,19 +538,14 @@ static CNativeLinkError LinkReadObjects(CNativeLink &link,const CNativeLinkObjec
     object.bytes=objects[i].body;
     object.size=objects[i].size;
     object.heap=link.heap;
-    auto status=LinkReadSections(object);
+    auto status=LinkReadSections(object,true);
     if (status==NL_OK) status=LinkReadSymbols(object);
+    if (status==NL_OK) status=LinkReadGroups(object);
     if (status!=NL_OK) return status;
     for (size_t j=1;j<object.header.shnum;j++) {
       auto &s=link.sections[section_base+j];
       s=object.sections[j];
-      if (s.sh.flags&LF_ALLOC) {
-        const auto align=s.sh.align?s.sh.align:1;
-        if (align>link.alignment) link.alignment=align;
-        if (!LinkAlign(link.payload,align)) return NL_OVERFLOW;
-        s.payload=link.payload;
-        if (!LinkAdd(link.payload,s.sh.size)) return NL_OVERFLOW;
-      }
+      if (s.group) s.group+=section_base;
       if (s.sh.type==LS_RELA) {
         if (s.sh.link!=object.symtab || !s.sh.info ||
             s.sh.info>=object.header.shnum)
@@ -441,14 +566,16 @@ static CNativeLinkError LinkReadObjects(CNativeLink &link,const CNativeLinkObjec
     section_base+=object.header.shnum-1;
     symbol_base+=object.symbol_count-1;
   }
-  return LinkResolveSymbols(link);
+  auto status=LinkSelectGroups(link);
+  return status==NL_OK?LinkResolveSymbols(link):status;
 }
 
 static bool LinkSymbolOffset(const CNativeLink &link,uint32_t index,uint64_t &offset)
 {
   const auto &sym=link.symbols[index].sym;
   if (!sym.section || sym.section>=link.header.shnum ||
-      !(link.sections[sym.section].sh.flags&LF_ALLOC) || (sym.info&15)==4)
+      !(link.sections[sym.section].sh.flags&LF_ALLOC) ||
+      link.sections[sym.section].discarded || (sym.info&15)==4)
     return false;
   offset=link.sections[sym.section].payload+sym.value;
   return true;
@@ -635,7 +762,7 @@ static CNativeLinkError LinkReadRelocations(CNativeLink &link)
     if (sh.link!=section.symtab || !sh.info || sh.info>=link.header.shnum ||
         sh.entsize!=sizeof(CLinkRela) || sh.size%sizeof(CLinkRela))
       return NL_RELOCATION;
-    if ((link.sections[sh.info].sh.flags&LF_ALLOC) &&
+    if (!link.sections[sh.info].discarded && (link.sections[sh.info].sh.flags&LF_ALLOC) &&
         !LinkAdd(count,sh.size/sizeof(CLinkRela)))
       return NL_OVERFLOW;
   }
@@ -659,7 +786,18 @@ static CNativeLinkError LinkReadRelocations(CNativeLink &link)
                       !LinkIsGot(type)) ||
           !LinkRange(rela.offset,width,target.sh.size))
         return NL_RELOCATION;
-      const uint32_t symbol=link.symbols[section.symbol_base+local].canonical;
+      if (target.discarded)
+        continue;
+      const auto &original=link.symbols[section.symbol_base+local];
+      const auto &sym=original.sym;
+      if (!(sym.info>>4) && sym.section && sym.section<link.header.shnum) {
+        const auto group=link.sections[sym.section].group;
+        if (group && group!=target.group)
+          return NL_RELOCATION;
+      }
+      const uint32_t symbol=original.canonical;
+      if (symbol>=link.symbol_count)
+        return NL_RELOCATION;
       const auto &s=link.symbols[symbol];
       if (LinkWeakZero(s)) {
         // TOSB can represent a zero absolute value or GOT slot, but cannot
@@ -803,7 +941,7 @@ static CNativeLinkError LinkImage(CNativeLink &link,uint8_t *&result,size_t &siz
   auto *body=bytes+BIN_HEADER_SIZE;
   for (size_t i=1;i<link.header.shnum;i++) {
     const auto &s=link.sections[i];
-    if ((s.sh.flags&LF_ALLOC) && s.sh.type==LS_PROGBITS)
+    if (!s.discarded && (s.sh.flags&LF_ALLOC) && s.sh.type==LS_PROGBITS)
       LinkCopy(body+s.payload,s.source+s.sh.offset,s.sh.size);
   }
   for (size_t i=0;i<link.rel_count;i++) {
