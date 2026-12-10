@@ -43,6 +43,23 @@ U0 ZeroWidthDeclProbe()
         "return (&p[5])(I64)==p(I64);}"
         "width_result=WidthIndexed;"))
     checks|=64;
+  if (ZeroWidthCompile("I64 WidthVoidUpdates(){U8 b; U0 *p=&b; U0 *q=p;"
+        "return (p++)==q && (++p)==q && (p--)==q && (--p)==q && p==q;}"
+        "width_result=WidthVoidUpdates;"))
+    checks|=256;
+  if (ZeroWidthCompile("I64 WidthClassUpdates(){U8 b; CWidthEmpty *p=&b,*q=p;"
+        "return (p++)==q && (++p)==q && (p--)==q && (--p)==q && p==q;}"
+        "width_result=WidthClassUpdates;"))
+    checks|=512;
+  if (ZeroWidthCompile("I64 WidthMemoryUpdates(){U8 b; U0 *p=&b,**q=&p; U0 *r=p;"
+        "return ((*q)++)==r && (++(*q))==r && ((*q)--) ==r && (--(*q))==r && p==r;}"
+        "width_result=WidthMemoryUpdates;"))
+    checks|=1024;
+  if (ZeroWidthCompile("I64 WidthUpdateCarry(I0 noreg *p){I64 up,down;"
+        "asm { STC } p++; up=GetRFlags&1;"
+        "asm { CLC } --p; down=GetRFlags&1; return up && !down;}"
+        "width_result=WidthUpdateCarry(0x1000);"))
+    checks|=4096;
   CBlkDev *bd;
   U8 *module="class CWidthModuleEmpty {};\nU0 width_aot_mark;\n"
         "CWidthModuleEmpty width_aot_empty;\n"
@@ -50,7 +67,9 @@ U0 ZeroWidthDeclProbe()
         "static U0 marker;\n"
         "return sizeof(width_aot_mark)==0 && sizeof(width_aot_empty)==0 &&"
         "sizeof(marker)==0 && &marker!=0 && &width_aot_mark!=0 &&"
-        "&width_aot_empty!=0 && (&e)(I64i)==(&n)(I64i) && n==42;\n}\n";
+        "&width_aot_empty!=0 && (&e)(I64i)==(&n)(I64i) && n==42;\n}\n"
+        "public I64i WidthModuleUpdates(){U8 b; CWidthModuleEmpty *p=&b,*q=p;"
+        "return (p++)==q && (++p)==q && (p--)==q && (--p)==q && p==q;}\n";
   if (!Let2Drv('B',FALSE)) {
     bd=BlkDevNextFreeSlot('B',BDT_RAM);
     bd->max_blk=511;
@@ -60,8 +79,11 @@ U0 ZeroWidthDeclProbe()
     if (FileWrite("B:/WidthAOT.HC",module,StrLen(module)) &&
         !Cmp("B:/WidthAOT.HC",,"B:/WidthAOT.BIN.Z") &&
         Load("B:/WidthAOT.BIN.Z",LDF_SILENT) &&
-        CallExtStr("WidthModuleCheck")==1)
+        CallExtStr("WidthModuleCheck")==1) {
       checks|=128;
+      if (CallExtStr("WidthModuleUpdates")==1)
+        checks|=2048;
+    }
   } catch {
     Fs->catch_except=TRUE;
   }

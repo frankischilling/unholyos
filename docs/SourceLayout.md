@@ -680,6 +680,13 @@ image. `BackC.cpp::CCodeOut::Convert`
 leaves floating-point results unconverted when either side is `I0` or
 `U0`.
 
+Zero-width pointer increments and decrements compile with a zero stride.
+`BackB.HC::ICPreIncDec` and `ICPostIncDec` use the pointee size, and
+`BackA.HC::ICAddSubEctImm` omits the zero update. `PrsExp.cpp::IncDec`
+and the increment/decrement emitter preserve the pointer value without
+writing it back. `ZeroWidthDeclProbe.HC` exercises prefix and postfix
+updates on local pointers, empty classes, indirect lvalues, and AOT code.
+
 `PrsExp.cpp::Cast` follows `Compiler/PrsExp.HC::PrsUnaryModifier` for
 postfix array casts. It reads the dimensions through `PrsArrayDims` and
 keeps them with the intermediate code until code generation finishes.
@@ -2017,6 +2024,15 @@ field in `CKbdStateGlbls` and copies the frame with an opaque `GrBlot`.
 `make test-raindrops` holds and releases each gate key, restarts the game,
 samples moving drops and checks the HolyC prompt after exit. The same
 driver accepts the stock DVD with `--raindrops-reference`.
+The distribution also includes Terry A. Davis's original
+`Demo/Templates/Game1.HC` and `Demo/Games/CircleTrace.HC`.
+`make test-game-template test-circle-trace` exercises the original
+song and animation tasks, menu stack, keyboard and mouse input,
+draw callbacks, window updates, and restoration of task settings.
+CircleTrace writes the resulting score to a compressed registry
+document on a writable RAM disk, and the test reads the saved score
+back from the file. The driver accepts the stock DVD with
+`--game-template-reference` and `--circle-trace-reference`.
 The bootstrap puts its first status line in
 `gr.text_base`. `GrUpdateScrn` calls `gr.fp_final_scrn_update` on an
 on-top alias of the composite. `WinFinalUpdate` invokes `DrawMs` before

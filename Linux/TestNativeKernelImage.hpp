@@ -26,6 +26,10 @@ static int TestNativeKernelImage(char **argv)
       test.wait_text("Native kernel image 1F DONE");
       test.cmd(R"("Kernel modules %d DONE\n",NativeKernelLinkModules;)");
       test.wait_text("Kernel modules 1 DONE");
+      test.cmd(R"("Kernel packer %d DONE\n",NativeKernelRebuildPacker;)");
+      test.wait_text("Kernel packer 1 DONE");
+      test.cmd(R"(NativeKernelImageProbe("B:/RebuiltPacker.BIN","Rebuilt kernel image");)");
+      test.wait_text("Rebuilt kernel image 1F DONE");
       test.cmd(R"("Kernel DVD %d DONE\n",NativeKernelBuildDVD;)");
       test.wait_text("Kernel DVD 1 DONE");
       test.cmd(R"("KPACKISO %X %X %X\n",kernel_dvd,&kernel_dvd_size,kernel_image;)");
@@ -34,18 +38,24 @@ static int TestNativeKernelImage(char **argv)
       const auto modules=test.addresses("KPACKMOD ",{1,1,8});
       test.cmd(R"("KPACKSIZE %X %X %X\n",&kernel_image_size,&kernel_compiler_size,&kernel_linker_size;)");
       const auto sizes=test.addresses("KPACKSIZE ",{8,8,8});
+      test.cmd(R"("KPACKTOOL %X %X %X\n",kernel_packer,&kernel_packer_size,&kernel_dvd_size;)");
+      const auto tool=test.addresses("KPACKTOOL ",{1,8,8});
+      Check(tool[2]==dvd[1],"Inconsistent native kernel capture addresses");
       const auto dvd_size=ReadPhysical<1>(vm,dvd[1])[0];
       const auto kernel_size=ReadPhysical<1>(vm,sizes[0])[0];
       const auto compiler_size=ReadPhysical<1>(vm,sizes[1])[0];
       const auto linker_size=ReadPhysical<1>(vm,modules[2])[0];
+      const auto packer_size=ReadPhysical<1>(vm,tool[1])[0];
       Check(test.in_memory(dvd[0],dvd_size) && test.in_memory(dvd[2],kernel_size) &&
-            test.in_memory(modules[0],compiler_size) && test.in_memory(modules[1],linker_size),
+            test.in_memory(modules[0],compiler_size) && test.in_memory(modules[1],linker_size) &&
+            test.in_memory(tool[0],packer_size),
             "Invalid native kernel capture extent");
       vm.Command(R"({"execute":"stop"})");
       CaptureGuestFile(vm,image,dvd[0],dvd_size);
       const auto kernel=CaptureGuestFile(vm,dir/"0000Kernel.BIN.C",dvd[2],kernel_size);
       const auto compiler=CaptureGuestFile(vm,dir/"Compiler.BIN",modules[0],compiler_size);
       const auto linker=CaptureGuestFile(vm,dir/"NativeLink.BIN",modules[1],linker_size);
+      const auto packer=CaptureGuestFile(vm,dir/"NativeKernelImage.BIN",tool[0],packer_size);
       const auto disc=FileRead(image);
       constexpr size_t redsea=88*512,dvd_block=2048;
       Check(disc.size()>redsea+512 && disc.size()%dvd_block==0 &&
@@ -55,6 +65,7 @@ static int TestNativeKernelImage(char **argv)
       VerifyOriginalProjectFile(disc,root,"0000Boot","0000Kernel.BIN.C",kernel);
       VerifyOriginalProjectFile(disc,root,"Compiler","Compiler.BIN",compiler);
       VerifyOriginalProjectFile(disc,root,"Compiler","NativeLink.BIN",linker);
+      VerifyOriginalProjectFile(disc,root,"Compiler","NativeKernelImage.BIN",packer);
       VerifyHostModuleMedia(argv[3],kernel,"ExpectedKernel.BIN.C");
       VerifyHostModuleMedia(argv[3],compiler,"Compiler.BIN","Compiler");
       vm.Quit();
@@ -83,12 +94,20 @@ static int TestNativeKernelImage(char **argv)
     test.wait_text("Native kernel image 1F DONE");
     test.cmd(R"("Kernel modules %d DONE\n",NativeKernelLinkModules;)");
     test.wait_text("Kernel modules 1 DONE");
+    test.cmd(R"("Kernel packer %d DONE\n",NativeKernelRebuildPacker;)");
+    test.wait_text("Kernel packer 1 DONE");
+    test.cmd(R"("Installed packer %d DONE\n",KernelBytesMatch("B:/RebuiltPacker.BIN","T:/Compiler/NativeKernelImage.BIN");)");
+    test.wait_text("Installed packer 1 DONE");
+    test.cmd(R"(NativeKernelImageProbe("T:/Compiler/NativeKernelImage.BIN","Installed kernel image");)");
+    test.wait_text("Installed kernel image 1F DONE");
+    test.cmd(R"(NativeKernelImageProbe("B:/RebuiltPacker.BIN","Rebuilt kernel image");)");
+    test.wait_text("Rebuilt kernel image 1F DONE");
     test.cmd(R"("Guest-packed kernel %d DONE\n",6*7;)");
     test.wait_text("Guest-packed kernel 42 DONE");
     test.snapshot("native-kernel-image");
     vm.Quit();
     std::cout<<"Guest-packed native kernel and compiler match host images; "
-                "separately linked linker installed on DVD, cold boot and "
+                "separately linked linker and packer installed on DVD, cold boot and "
                 "second-generation kernel packing and module linking passed\n";
     return 0;
   } catch (const std::exception &error) {
