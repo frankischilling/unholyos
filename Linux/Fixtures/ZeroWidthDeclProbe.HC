@@ -44,13 +44,13 @@ U0 ZeroWidthDeclProbe()
         "width_result=WidthIndexed;"))
     checks|=64;
   CBlkDev *bd;
-  U8 *module="class CWidthModuleEmpty {}; U0 width_aot_mark;"
-        "CWidthModuleEmpty width_aot_empty;"
-        "public I64i WidthModuleCheck(){static U0 marker; I64 noreg n=42;"
-        "CWidthModuleEmpty e;"
+  U8 *module="class CWidthModuleEmpty {};\nU0 width_aot_mark;\n"
+        "CWidthModuleEmpty width_aot_empty;\n"
+        "public I64i WidthModuleCheck(){\nI64i n=42;\nCWidthModuleEmpty e;\n"
+        "static U0 marker;\n"
         "return sizeof(width_aot_mark)==0 && sizeof(width_aot_empty)==0 &&"
         "sizeof(marker)==0 && &marker!=0 && &width_aot_mark!=0 &&"
-        "&width_aot_empty!=0 && (&e)(I64)==(&n)(I64) && n==42;}";
+        "&width_aot_empty!=0 && (&e)(I64i)==(&n)(I64i) && n==42;\n}\n";
   if (!Let2Drv('B',FALSE)) {
     bd=BlkDevNextFreeSlot('B',BDT_RAM);
     bd->max_blk=511;
