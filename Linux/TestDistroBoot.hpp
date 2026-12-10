@@ -411,6 +411,8 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--sup1-missile-defense" || mode == "--sup1-missile-defense-reference" ||
       mode == "--sup1-rocks" || mode == "--sup1-rocks-reference" ||
       mode == "--sup1-chess" || mode == "--sup1-chess-reference" ||
+      mode == "--sup1-dining-stars" || mode == "--sup1-dining-stars-reference" ||
+      mode == "--sup1-pilgrims" || mode == "--sup1-pilgrims-reference" ||
       mode == "--game-template" || mode == "--game-template-reference" ||
       mode == "--circle-trace" || mode == "--circle-trace-reference" ||
       mode == "--gr-models" || mode == "--gr-models-reference" ||
@@ -830,7 +832,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     vm.Connect();
     if (supplemental_raw)
       vm.ResetDeadline(120s);
-    else if (mode.starts_with("--sup1-"))
+    else if (mode.starts_with("--sup1-") || supplemental_install ||
+             mode=="--distro-boot" || mode=="--distro-hd-boot")
       vm.ResetDeadline(90s);
     if (hard_drive)
       ChooseHDBoot(vm, dir);
