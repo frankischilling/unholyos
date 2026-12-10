@@ -3,6 +3,7 @@
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "TestRainDrops.hpp"
 #include "TestMassSpring.hpp"
+#include "TestGameLifecycle.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
 #include "TestPsalmody.hpp"
@@ -392,6 +393,8 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--digital-logic" || mode == "--digital-logic-reference" ||
       mode == "--raindrops" || mode == "--raindrops-reference" ||
       mode == "--mass-spring" || mode == "--mass-spring-reference" ||
+      mode == "--game-template" || mode == "--game-template-reference" ||
+      mode == "--circle-trace" || mode == "--circle-trace-reference" ||
       mode == "--gr-models" || mode == "--gr-models-reference" ||
       mode == "--budget" || mode == "--budget-reference" ||
       mode == "--psalmody" || mode == "--psalmody-reference" ||
@@ -531,6 +534,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--raindrops")
       VerifyHostModuleMedia(media, "Demo/Games/RainDrops.HC", "RainDrops.HC",
                             "Demo/Games");
+    if (mode == "--game-template")
+      VerifyHostModuleMedia(media,"Demo/Templates/Game1.HC","Game1.HC","Demo/Templates");
+    if (mode == "--circle-trace")
+      VerifyHostModuleMedia(media,"Demo/Games/CircleTrace.HC","CircleTrace.HC","Demo/Games");
     if (mode == "--comm") {
       VerifyHostModuleMedia(media,"Doc/Comm.HC","Comm.HC","Doc");
       VerifyHostModuleMedia(media,"Linux/Fixtures/CommProbe.HC","CommProbe.HC");
@@ -945,6 +952,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--search-demos")) {
       VerifySearchDemos(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--game-template") || mode.starts_with("--circle-trace")) {
+      VerifyGameLifecycle(test,mode.starts_with("--circle-trace"));
       vm.Quit();
       return 0;
     }
