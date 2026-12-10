@@ -1487,7 +1487,7 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--disk-cache-reference" ||
        std::string_view(argv[1]) == "--storage-lifecycle" ||
        std::string_view(argv[1]) == "--storage-lifecycle-reference" ||
-       mode == "--file-write-path" || mode == "--file-write-path-reference" ||
+       mode == "--file-write-path" || mode == "--file-write-path-reference" || mode == "--whole-file-read" || mode == "--whole-file-read-reference" ||
        std::string_view(argv[1]) == "--file-backed-redsea" ||
        std::string_view(argv[1]) == "--file-backed-redsea-reference" ||
        std::string_view(argv[1]) == "--nested-redsea" ||
@@ -1584,7 +1584,7 @@ int main(int argc, char **argv)
     bool disk_cache_probe =
         std::string_view(argv[1]).starts_with("--disk-cache");
     bool storage_lifecycle_probe =
-        mode.starts_with("--storage-lifecycle") || mode.starts_with("--file-write-path");
+        mode.starts_with("--storage-lifecycle") || mode.starts_with("--file-write-path") || mode.starts_with("--whole-file-read");
     bool file_backed_redsea_probe =
         std::string_view(argv[1]).starts_with("--file-backed-redsea");
     bool nested_redsea_probe =
@@ -1702,8 +1702,8 @@ int main(int argc, char **argv)
     else if (disk_cache_probe)
       text_probes = disk_cache_probes;
     else if (storage_lifecycle_probe)
-      text_probes = mode.starts_with("--file-write-path")
-          ? std::span(&file_write_path_probe,1) : std::span<const CTextProbe>(storage_lifecycle_probes);
+      text_probes = mode.starts_with("--file-write-path") ? std::span(&file_write_path_probe,1) :
+          mode.starts_with("--whole-file-read") ? std::span(storage_lifecycle_probes+2,1) : std::span<const CTextProbe>(storage_lifecycle_probes);
     else if (file_backed_redsea_probe)
       text_probes = file_backed_redsea_probes;
     else if (nested_redsea_probe)

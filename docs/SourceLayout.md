@@ -4521,6 +4521,16 @@ It releases its ownership before decompression and before the public
 `FileRead` diagnostic from `Kernel/BlkDev/DskFile.HC`. A directory entry
 with an unreadable extent still follows the filesystem's failure path.
 
+Native resident file reads, writes and drive cache removal serialize
+access to the resident entries in Adam's hash table. A disk read holds
+drive ownership until a resident entry has been published; after obtaining
+ownership, it checks the cache again. A disk write similarly retains
+ownership through the cache update. This preserves the reference's hash
+entry identity and alternate compressed-name lookup without allowing a
+failed disk write to replace or remove a resident entry. The lock protects
+these filesystem operations, not arbitrary direct hash-table edits by
+HolyC programs.
+
 `FileFind` and `FileRead` report invalid RedSea and FAT32 names for the
 exact and alternate candidates they try. Parent searches keep the
 reference's candidate order. `FileRead` prints the recorded diagnostics

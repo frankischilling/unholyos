@@ -188,13 +188,28 @@ uint8_t *FileRead(const CDrv &dv, const char *path, size_t &size, CHeapCtrl *hc)
   return FileExpand(data, size, FileAttrCpp(entry.name, entry.attr), hc);
 }
 
-static const CHashGeneric *ResidentFile(const char *name, const char *alt)
+// Protect resident payloads while they are copied, replaced or removed.
+// The disk owner is acquired first when a disk operation is also needed.
+static uint64_t resident_lock_flags;
+
+static bool ReadResidentFile(const char *name,const char *alt,CHeapCtrl *hc,
+                             uint8_t *&data,size_t &size,uint64_t &attr)
 {
+  CMemLock lock(resident_lock_flags);
   auto *table = adam_task->hash_table;
   auto *entry = HashFind(name, table, HTT_FILE);
   if (!entry && alt)
     entry = HashFind(alt, table, HTT_FILE);
-  return reinterpret_cast<CHashGeneric *>(entry);
+  if (!entry) return false;
+  auto *cached=reinterpret_cast<CHashGeneric *>(entry);
+  size=cached->user_data1;
+  if (size<SIZE_MAX) data=MAlloc(size+1,hc);
+  if (data) {
+    MemCpy(data,reinterpret_cast<void *>(cached->user_data0),size);
+    data[size]=0;
+    attr=FileAttrCpp(cached->hash.str,0);
+  } else size=0;
+  return true;
 }
 
 static bool CacheResidentFile(const char *name, const uint8_t *data,
@@ -240,6 +255,7 @@ static void RemoveResidentFile(CHash *hash, CHashTable *table)
 
 void ResidentDriveClear(char letter)
 {
+  CMemLock lock(resident_lock_flags);
   auto *table = adam_task->hash_table;
   for (int64_t i = 0; i <= table->mask; i++) {
     for (auto *entry = table->body[i]; entry;) {
@@ -262,43 +278,36 @@ extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
   uint8_t *data = nullptr;
   size_t size = 0;
   uint64_t attr = 0;
-  if (path) {
-    if (auto *cached = ResidentFile(path, alt)) {
-      size = cached->user_data1;
-      if (size < SIZE_MAX)
-        data = MAlloc(size + 1, hc);
-      if (data) {
-        MemCpy(data, reinterpret_cast<void *>(cached->user_data0), size);
-        data[size] = 0;
-        attr = FileAttrCpp(cached->hash.str, 0);
-      } else {
-        size = 0;
-      }
-    } else if (*path && path[1] == ':') {
-      const auto *dv = PathDrive(task, path[0]);
-      CRedSeaDirEntry entry;
-      bool found=false;
-      const auto offset=PathFileOffset(path);
-      const auto *leaf=path+offset;
-      CFileLookupErrors errors{alt?alt+offset:nullptr};
-      if (dv) {
+  if (path && !ReadResidentFile(path,alt,hc,data,size,attr) &&
+      *path && path[1]==':') {
+    auto *dv=PathDrive(task,path[0]);
+    CRedSeaDirEntry entry;
+    bool found=false;
+    const auto offset=PathFileOffset(path);
+    const auto *leaf=path+offset;
+    CFileLookupErrors errors{alt?alt+offset:nullptr};
+    if (dv) {
+      CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
+      // A writer may have published the entry since the initial lookup.
+      if (ReadResidentFile(path,alt,hc,data,size,attr)) found=true;
+      else {
         data=FileReadDisk(*dv,path+2,entry,hc,true,true,found,
                            dv->fs_type==FSt_ISO9660?nullptr:&errors);
-        FileReadNameErrors(leaf,errors);
-      }
-      if (data) {
-        size = entry.size;
-        attr = FileAttrCpp(entry.name, entry.attr);
-        if (alt && (attr & RS_ATTR_RESIDENT)) {
-          size_t len = StrLen(leaf);
-          bool exact = len == StrLen(entry.name);
-          for (size_t i = 0; exact && i < len; i++)
-            exact = leaf[i] == entry.name[i];
-          CacheResidentFile(exact ? path : alt, data, size, MSize(data));
+        if (data) {
+          size=entry.size;
+          attr=FileAttrCpp(entry.name,entry.attr);
+          if (alt && (attr&RS_ATTR_RESIDENT)) {
+            size_t len=StrLen(leaf);
+            bool exact=len==StrLen(entry.name);
+            for (size_t i=0;exact && i<len;i++) exact=leaf[i]==entry.name[i];
+            CMemLock cache_lock(resident_lock_flags);
+            CacheResidentFile(exact?path:alt,data,size,MSize(data));
+          }
         }
-      } else if (dv && !found)
-        FileNotFoundError(filename);
+      }
     }
+    if (dv) FileReadNameErrors(leaf,errors);
+    if (dv && !found) FileNotFoundError(filename);
   }
   if (data)
     data = FileExpand(data, size, attr, hc);
@@ -350,18 +359,21 @@ extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
   }
 
   uint64_t cluster = 0;
-  if (!(attr & RS_ATTR_COMPRESSED) || size)
+  if (!(attr & RS_ATTR_COMPRESSED) || size) {
+    CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
     cluster = dv->fs_type==FSt_FAT32?
         FAT32FileWrite(*dv,path,data,size,date?date:Now(),attr):
         RedSeaFileWrite(*dv,path,data,size,date?date:Now(),attr);
-  if (cluster) {
-    auto *table = adam_task->hash_table;
-    auto *hash = HashFind(absname, table, HTT_FILE);
-    if (!(attr & RS_ATTR_RESIDENT) ||
-        !CacheResidentFile(absname,data,size,size+1,
-                           reinterpret_cast<CHashGeneric *>(hash)))
-      if (hash)
-        HashRemDelCpp(hash,table,1);
+    if (cluster) {
+      CMemLock cache_lock(resident_lock_flags);
+      auto *table=adam_task->hash_table;
+      auto *hash=HashFind(absname,table,HTT_FILE);
+      if (!(attr&RS_ATTR_RESIDENT) ||
+          !CacheResidentFile(absname,data,size,size+1,
+                             reinterpret_cast<CHashGeneric *>(hash)))
+        if (hash)
+          HashRemDelCpp(hash,table,1);
+    }
   }
   Free(encoded);
   Free(path);
