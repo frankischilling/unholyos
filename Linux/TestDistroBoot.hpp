@@ -718,6 +718,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode=="--search-demos") {
       VerifyHostModuleMedia(media,"Demo/PhoneNumWords.HC","PhoneNumWords.HC","Demo");
       VerifyHostModuleMedia(media,"Demo/DolDoc/UnusedDefine.HC","UnusedDefine.HC","Demo/DolDoc");
+      VerifyHostModuleMedia(media,"Demo/WordSearch.HC","WordSearch.HC","Demo");
+      for (const auto *name:{"Load.HC","Run.HC","VocabQuiz.HC"})
+        VerifyHostModuleMedia(media,std::string("Apps/Vocabulary/")+name,name,"Apps/Vocabulary");
       VerifyHostModuleMedia(media,"Linux/Fixtures/SearchDemosProbe.HC",
                             "SearchDemosProbe.HC","Linux/Fixtures");
     }

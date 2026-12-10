@@ -37,6 +37,77 @@ U0 SearchDemoPhoneEnd()
   Free(search_demo_words);
 }
 
+I64 search_demo_count_saved;
+CDoc *search_demo_word_doc,*search_demo_word_old;
+
+U0 SearchDemoWordsStart()
+{
+  U8 *at;
+  search_demo_words=CAlloc(128);
+  at=SearchDemoWord(search_demo_words,"CQRCQ");
+  at=SearchDemoWord(at,"WJPWR");
+  at=SearchDemoWord(at,"XYHQR");
+  search_demo_words_saved=acd.word_lst;
+  search_demo_size_saved=acd.word_lst_size;
+  search_demo_count_saved=acd.num_words;
+  acd.word_lst=search_demo_words;
+  acd.word_lst_size=at-search_demo_words+1;
+  acd.num_words=3;
+  Seed(12345);
+}
+
+U0 SearchDemoWordsEnd()
+{
+  acd.num_words=search_demo_count_saved;
+  SearchDemoPhoneEnd;
+  Seed(0);
+}
+
+U0 SearchDemoDictionaryStatus()
+{
+  "Vocab dict %d %d DONE\n",acd.num_words,!!acd.word_lst;
+}
+
+U0 SearchDemoWordDocStart()
+{
+  SearchDemoWordsStart;
+  search_demo_word_old=DocPut;
+  search_demo_word_doc=DocNew;
+  Fs->put_doc=search_demo_word_doc;
+}
+
+U0 SearchDemoWordDocEnd()
+{
+  U8 *body,*p;
+  I64 i,n,mask=0;
+  U8 *words[3];
+  words[0]="CQRCQ";
+  words[1]="WJPWR";
+  words[2]="XYHQR";
+  Fs->put_doc=search_demo_word_old;
+  body=DocSave(search_demo_word_doc);
+  if (body && StrMatch("CQRCQDIXOVAVCVDOCXYR",body) &&
+      StrMatch("UVQQJAPHBMHHSOUPBBIE",body))
+    mask|=1;
+  if (body)
+    for (i=0;i<3;i++) {
+      n=0;
+      p=body;
+      while (p=StrMatch(words[i],p)) {
+        n++;
+        p+=5;
+      }
+      if (n==2+(i==0)) // CQRCQ also occurs in the displayed grid.
+        mask|=2<<i;
+    }
+  if (mask!=15 && body)
+    "%Q\n",body;
+  Free(body);
+  DocDel(search_demo_word_doc);
+  SearchDemoWordsEnd;
+  "Word search %d DONE\n",mask;
+}
+
 U0 SearchDemoScan(U8 *source,Bool by_file=TRUE)
 {
   CBlkDev *bd=BlkDevNextFreeSlot('B',BDT_RAM);
