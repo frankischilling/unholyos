@@ -106,6 +106,9 @@ WEB_LOG_DEMOS := $(addprefix Demo/WebLogDemo/,WebLogRep.HC WebLogScramble.HC \
 	access_150211.LOG access_150212.LOG access_150213.LOG \
 	access_170605.log access_170606.log access_170622.log)
 WEB_LOG_PROBE := Linux/Fixtures/WebLogDemoProbe.HC
+SPRITE_GAME_APPS := $(addprefix Apps/Strut/,Load.HC Run.HC Strut.HC) Demo/Games/Zing.HC Demo/Games/ElephantWalk.HC
+DISTRO_MEDIA += $(SPRITE_GAME_APPS)
+DISTRO_ARGS += $(foreach asset,$(SPRITE_GAME_APPS),--file-at $(asset) $(asset))
 DISTRO_MEDIA += $(WEB_LOG_DEMOS) $(WEB_LOG_PROBE)
 DISTRO_ARGS += $(foreach asset,$(WEB_LOG_DEMOS) $(WEB_LOG_PROBE),--file-at $(asset) $(asset))
 HORIZONTAL_LINES_PROBE := Linux/Fixtures/HorizontalLinesProbe.HC
