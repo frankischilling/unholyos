@@ -23,6 +23,7 @@ DiskCacheProbe
 StorageLifecycleProbe
 DirectoryLockProbe
 WholeFileReadProbe
+WholeFileExtentProbe
 FileFindOrderProbe
 FileNameDiagnosticProbe
 DirectoryPathProbe

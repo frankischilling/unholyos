@@ -3125,6 +3125,17 @@ short alias of a valid long name is not an alternate lookup, matching
 the pinned reader. Unicode conversion, longer VFAT names, active FAT
 selection other than FAT 0, and complete error diagnostics remain pending.
 
+The HolyC `FileRead` wrapper follows the whole-block reads in
+`FileSysRedSea.HC` and `FileSysFAT.HC`: the final partial sector is read
+into the returned allocation, then the logical end is set to zero.
+The reported file size is unchanged. A cold resident read retains these
+sector bytes in Adam's cache; a cache hit copies only the logical bytes.
+Internal byte-range reads and ISO9660 reads retain their existing bounds.
+On failure to resolve an intermediate directory, the wrapper records the
+component under the drive lock and emits the reference's direct and
+parent-search diagnostics after unlocking. This avoids printing while
+the file lookup holds drive ownership.
+
 `FAT32AllocClus`, `FAT32FreeClus`, `FAT32DirFill`, `FAT32DirNew`,
 `FAT32MkDir`, `FAT32FilesDel`, and `FAT32FileWrite` follow the corresponding
 reference allocation, directory, and whole-file operations. Allocation

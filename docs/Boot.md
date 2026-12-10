@@ -5108,6 +5108,7 @@ toolchains report:
 ```text
 FAT sector cache FF 3FF
 Directory scan lock 7
+FAT whole file extent 7
 FAT sector native 7F
 ```
 
@@ -5123,6 +5124,13 @@ and `bf7c12870a24e78a2da98dde24280be211df869dfb1a2108267c31fb10a21969`.
 The boot physical verifier also checks each mounted drive's cache
 allocation (528 bytes including allocator overhead), its heap owner
 and clean initial sector state.
+
+`Fat32WholeExtentProbe.HC` writes three sectors across two FAT32
+clusters, sets the logical size to 1,031 bytes, and closes the stream.
+The whole-file read must return the original bytes, place a zero at the
+logical end, and retain the remaining bytes of the third sector. The
+probe also checks file deletion. Its SHA-256 is
+`e2f85b989cb7c5434545bee7443d2aa86085fcbf1994e91fa54d8ebded36d222`.
 
 ```sh
 make -j4 test-fat-sector-cache
@@ -5181,6 +5189,24 @@ images and arguments as the file-write case below. One stock lifecycle
 run stalled after creating `B:/WholeRead`; a fresh full stock run passed
 all eight reference probes without changing their sources. The intermittent
 stall's cause has not been established.
+
+`WholeFileExtentProbe.HC` checks the same whole-sector behavior on RedSea,
+including a resident file's cold read and the subsequent logical-length
+cache hit. It also checks the four directory-component diagnostics for
+missing or invalid intermediate directories, followed by the final
+file-not-found message, with the caller's current directory unchanged.
+The pinned stock ISO reports `Whole file extent 3F`. The GCC build of
+`3dc6fd4af026754fd01da05eb97fb9ddbdf8b28e` with only the probe and
+runner changes reports `9`; both fixed toolchains report `3F`.
+The fixture SHA-256 is
+`a71edb1584fcb121da13e31ee4b150b8ce23df69c7f0e16432dd9ecba46d886d`.
+
+```sh
+make -j4 BUILD=build/gcc test-storage-lifecycle test-fat-sector-cache test-storage-services
+make -j4 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-storage-lifecycle test-fat-sector-cache test-storage-services
+build/gcc/Linux/TestBoot --whole-file-extent-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/whole-file-extent-reference
+```
 
 `FileFindOrderProbe.HC` places a RedSea file before a directory of the
 same name on disk. A lookup with no type filter returns the file.
