@@ -910,8 +910,12 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
   test.key("esc");
   test.wait_text("T:/Demo/Graphics>");
   test.cmd("WinMax;");
-  test.enter_setup(R"(tank_def=MStrPrint("%cundef Refresh\n",35);)");
-  test.enter_setup("ExePutS(tank_def);Free(tank_def);");
+  // The stock compiler expands the macro name in an #undef directive.
+  test.cmd(R"(CHash *tank_macro=HashSingleTableFind("Refresh",Fs->hash_table,HTT_DEFINE_STR);)");
+  test.cmd("if(tank_macro)\"TANKUNDEF %d\\n\",HashRemDel(tank_macro,Fs->hash_table);");
+  test.wait_text("TANKUNDEF 1");
+  test.cmd(R"("TANKRESTORE %d\n",&Refresh==tank_refresh;)");
+  test.wait_text("TANKRESTORE 1");
   test.enter_setup(R"("Tank result %d\n",6*7;)");
   test.wait_text("Tank result 42");
 
@@ -958,7 +962,8 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
            "for(i=0;i<64;i++){DCFill(tank_dc,TRANSPARENT);DCDepthBufRst(tank_dc);"
            "Seed(0x76543210);Sprite3(tank_dc,0,0,0,tank_bin->data);}"
            "tank_mesh_us=ToI64(1000000*(tS-start));}");
-  test.cmd(R"(TankMeshTime;"TANKTIME %X %X %X\n",&tank_mesh_us,tank_dc->body,tank_dc->depth_buf;)");
+  test.enter_setup("TankMeshTime;");
+  test.cmd(R"("TANKTIME %X %X %X\n",&tank_mesh_us,tank_dc->body,tank_dc->depth_buf;)");
   const auto timed=test.addresses("TANKTIME ",{8,pixels,depth_bytes});
   const auto timed_color=CaptureCompilerMemory(vm,test.dir/"tank-timed-color.bin",timed[1],pixels);
   const auto timed_depth=CaptureCompilerMemory(vm,test.dir/"tank-timed-depth.bin",timed[2],depth_bytes);
