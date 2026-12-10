@@ -23,16 +23,16 @@ static void SpritePolyPt(CDC &dc, uint64_t x, uint64_t y, uint64_t z,
 static void SpritePolyline(CDC &dc, uint64_t x, uint64_t y, uint64_t z,
                            const uint8_t *points, int32_t count)
 {
-  int32_t p[2], previous[2];
+  CD2I32 p, previous;
   if (count < 2)
     return;
-  MemCpy(previous, points, sizeof(previous));
+  __builtin_memcpy(&previous, points, sizeof(previous));
   for (int32_t i = 1; i < count; i++) {
     points += sizeof(p);
-    MemCpy(p, points, sizeof(p));
-    GrLine3Cpp(&dc, previous[0] + x, previous[1] + y, z, p[0] + x, p[1] + y, z,
+    __builtin_memcpy(&p, points, sizeof(p));
+    GrLine3Cpp(&dc, previous.x + x, previous.y + y, z, p.x + x, p.y + y, z,
                1, 0);
-    MemCpy(previous, p, sizeof(p));
+    previous = p;
   }
 }
 
@@ -44,11 +44,12 @@ static CD3I32 *SpritePoints(const uint8_t *data, int64_t cnt, uint64_t x,
   if (!p)
     return nullptr;
   MemCpy(p, data, bytes);
-  for (int64_t i = 0; i < cnt; i++) {
-    p[i].x = int32_t(p[i].x + x);
-    p[i].y = int32_t(p[i].y + y);
-    p[i].z = int32_t(p[i].z + z);
-  }
+  if (x || y || z)
+    for (int64_t i = 0; i < cnt; i++) {
+      p[i].x = int32_t(p[i].x + x);
+      p[i].y = int32_t(p[i].y + y);
+      p[i].z = int32_t(p[i].z + z);
+    }
   return p;
 }
 
@@ -156,8 +157,11 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
       const auto *s = reinterpret_cast<const char *>(elem + sizeof(ps));
       auto x1 = x + ps.p.x1, y1 = y + ps.p.y1;
       if (type == SPT_TEXT) {
-        uint64_t arg = reinterpret_cast<uintptr_t>(s);
-        GrPrint3Cpp(&dc, x1, y1, z, "%s", 1, &arg);
+        if (dc.flags & DCF_TRANSFORMATION) {
+          uint64_t arg = reinterpret_cast<uintptr_t>(s);
+          GrPrint3Cpp(&dc, x1, y1, z, "%s", 1, &arg);
+        } else
+          GrPutS(&dc, x1, y1, s);
       } else if (type == SPT_TEXT_BOX)
         GrTextBox3Cpp(&dc, x1, y1, z, s, 2);
       else
@@ -205,23 +209,17 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
       int64_t x1 = x + pp.p.x1, y1 = y + pp.p.y1, z1 = z;
       auto *old_r = dc.r;
       Mat4x4MulXYZCpp(old_r, &x1, &y1, &z1);
-      auto *r2 = Mat4x4IdentNewCpp(nullptr);
-      if (!r2)
-        break;
+      int64_t r2[16], r[16];
+      Mat4x4IdentEquCpp(r2);
       uint64_t angle = SpriteAngle(elem + offsetof(CSpritePtPtAng, angle));
       Mat4x4RotZCpp(r2, angle ^ (1ULL << 63));
       Mat4x4TranslationEquCpp(r2, x1, y1, z1);
-      auto *r = Mat4x4MulMat4x4NewCpp(old_r, r2, nullptr);
-      if (r) {
-        dc.flags |= DCF_TRANSFORMATION;
-        DCMat4x4SetCpp(&dc, r);
-        GrRect3Cpp(&dc, 0, 0, 0, int64_t(pp.x2) - pp.p.x1,
-                   int64_t(pp.y2) - pp.p.y1);
-        Free(dc.r);
-        DCMat4x4SetCpp(&dc, old_r);
-        dc.flags = (dc.flags & ~DCF_TRANSFORMATION) | old_flags;
-      }
-      Free(r2);
+      dc.flags |= DCF_TRANSFORMATION;
+      DCMat4x4SetCpp(&dc, Mat4x4MulMat4x4EquCpp(r, old_r, r2));
+      GrRect3Cpp(&dc, 0, 0, 0, int64_t(pp.x2) - pp.p.x1,
+                 int64_t(pp.y2) - pp.p.y1);
+      DCMat4x4SetCpp(&dc, old_r);
+      dc.flags = (dc.flags & ~DCF_TRANSFORMATION) | old_flags;
       break;
     }
     case SPT_CIRCLE: {

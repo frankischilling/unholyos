@@ -818,6 +818,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
     Check(result.find("CURVES 1FF 9 5120") != std::string::npos,
           ("Sprite curve layout or state differs from TempleOS\n" + result)
               .c_str());
+    const auto raster = visible(wait_text("RASTER "));
+    Check(raster.find(reference ? "RASTER 7F 0" : "RASTER 7F 1") != std::string::npos,
+          ("Native sprite raster or context state differs from source\n" + raster).c_str());
     constexpr size_t frame_size = 80 * 64, pixels = 9 * frame_size;
     cmd(R"("CURVEBUF %X %X %X\n",curve_buf,&curve_n,&curve_buf;)");
     const auto fields = addresses("CURVEBUF ", {pixels, 8, 8});
