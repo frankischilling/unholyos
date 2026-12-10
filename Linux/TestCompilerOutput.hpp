@@ -626,6 +626,10 @@ constexpr CTextProbe gr_math_default_probes[]{
     {"gr-math-aot","/GrMathAOTProbe.HC","","GrMath module "," DONE",
      "GrMath module 1 DONE\n",{},true,nullptr,true}};
 
+constexpr CTextProbe gr_text_composition_probes[]{
+    {"gr-text-composition","/GrTextCompositionProbe.HC","","Gr text composition ","Gr tile callbacks ",
+     "Gr text composition 1F DONE\nGr tile callbacks F DONE\n",{},true}};
+
 constexpr CTextProbe adam_startup_probes[]{
     {"adam-startup","/AdamStartupProbe.HC","","Adam startup ","Adam startup ",
      "Adam startup 3FF\n",{},true},
@@ -667,6 +671,7 @@ constexpr CTextProbe adam_startup_probes[]{
     gr_math_default_probes[1],
     {"gr-screen-blot","/GrScrnBlotProbe.HC","","GrScrn blot "," DONE",
      "GrScrn blot 7 DONE\n",{},true},
+    gr_text_composition_probes[0],
     {"gr-screen-aot","/GrScreenAOTProbe.HC","","GrScreen module "," DONE",
      "GrScreen module 1 DONE\n",{},true,nullptr,true}};
 
