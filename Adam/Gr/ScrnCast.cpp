@@ -2,8 +2,6 @@
 #include "../../Kernel/Compress.hpp"
 #include "GrExt.hpp"
 
-extern "C" int64_t AUCDateDelta(uint64_t tS,uint64_t t0_tS);
-
 constexpr size_t MV_FILE_MAX = 0x007FF000;
 constexpr size_t GR_FILE_MAX = offsetof(CDC, palette) +
                                COLORS_NUM * sizeof(CBGR48) +
@@ -118,7 +116,7 @@ extern "C" int64_t AUWriteCpp(const char *filename, CSndData *head,
   auto *dst = base;
   auto *tmpsd = head;
   do {
-    dst->cdt = t0_now + AUCDateDelta(tmpsd->tS,t0_tS);
+    dst->cdt = t0_now + ScrnCastCDateDelta(tmpsd->tS,t0_tS);
     dst->ona = tmpsd->ona;
     dst++;
     tmpsd = tmpsd->next;

@@ -72,6 +72,7 @@ extern "C" uint8_t *GrBitMap4ToBitMap8(uint8_t *dst,const uint8_t *src,int64_t s
 extern "C" CDC *DCScrnCaptureCpp(uint8_t include_zoom,CTask *task);
 extern "C" CDC *DCCopyCpp(CDC *dc, CTask *task);
 extern "C" CDC *DCDiffCpp(CDC *base, CDC *update);
+extern "C" int64_t ScrnCastCDateDelta(uint64_t tS,uint64_t t0_tS);
 extern "C" uint8_t *DCSaveCpp(CDC *dc, int64_t *size, int64_t dcsf_flags);
 extern "C" CDC *GRReadCpp(const char *filename,CTask *task);
 bool GRWriteFile(const char *filename, CDC *dc, int64_t dcsf_flags,

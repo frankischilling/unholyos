@@ -2916,6 +2916,11 @@ that differ at two distant pixels. The probe checks the resulting
 rectangle and the pinned behavior for a difference in row padding.
 The reported timings are in microseconds.
 
+`ScreenCastDiffProbe.HC` checks 729 comparisons across nine packed
+bitmap widths. It checks the bounds and pixels for every column as a
+single changed pixel and as one of two changes on opposite rows. It
+also checks that each restored pair has no difference.
+
 The native runs also block the recording path, then repair it and
 check that the first successful write is a full frame. Export to the
 read-only DVD keeps the original GR file. Both guests use a private

@@ -430,12 +430,37 @@ static int64_t GrDiffFirst(const uint8_t *base,const uint8_t *update,int64_t wid
   return i;
 }
 
+static int64_t GrDiffLast(const uint8_t *base,const uint8_t *update,
+                         int64_t first,int64_t end)
+{
+  while (end-first>=8) {
+    end-=8;
+    if (auto diff=GrDiffWord(base+end,update+end))
+      return end+7-std::countl_zero(diff)/8;
+  }
+  while (end>first) {
+    --end;
+    if (base[end]!=update[end])
+      return end;
+  }
+  return first-1;
+}
+
 static int64_t GrDiffRows(const uint8_t *base,const uint8_t *update,
                           int64_t width,int64_t height,int64_t step)
 {
-  int64_t row=0;
-  while (row<height && GrDiffFirst(base+row*step,update+row*step,width)==width)
-    row++;
+  int64_t row;
+  for (row=0;row<height;row++,base+=step,update+=step) {
+    int64_t i=0;
+    for (;i+32<=width;i+=32)
+      if (GrDiffWord(base+i,update+i) |
+          GrDiffWord(base+i+8,update+i+8) |
+          GrDiffWord(base+i+16,update+i+16) |
+          GrDiffWord(base+i+24,update+i+24))
+        return row;
+    if (GrDiffFirst(base+i,update+i,width-i)!=width-i)
+      break;
+  }
   return row;
 }
 
@@ -461,13 +486,7 @@ extern "C" CDC *DCDiffCpp(CDC *base,CDC *update)
     const auto *row_base=base->body+y*stride;
     const auto *row_update=update->body+y*stride;
     x1=GrDiffFirst(row_base,row_update,x1);
-    const auto start=x2+1,len=width-start;
-    if (GrDiffFirst(row_base+start,row_update+start,len)<len)
-      for (auto x=width-1;x>x2;x--)
-        if (row_base[x]!=row_update[x]) {
-          x2=x;
-          break;
-        }
+    x2=GrDiffLast(row_base,row_update,x2+1,width);
   }
   if (x2<x1)
     x2=x1; // A difference found only in padding selects the last column.
