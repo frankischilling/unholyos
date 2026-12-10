@@ -110,8 +110,92 @@ U0 SpriteRasterNativeProbe(CDC *dc,U8 *list)
     checks|=32;
   if (SpriteRasterCompare(dc,list,copy,native,3,2,TRUE))
     checks|=64;
+  CurveProbePack(list,6);
+  if (SpriteRasterCompare(dc,list,copy,native,-16,-18,FALSE))
+    checks|=128;
+  CurveProbePack(list,7);
+  if (SpriteRasterCompare(dc,list,copy,native,3,2,TRUE))
+    checks|=256;
+  CurveProbePack(list,8);
+  if (SpriteRasterCompare(dc,list,copy,native,35,21,FALSE))
+    checks|=512;
+  if (SpriteRasterCompare(dc,list,copy,native,-11,-17,TRUE))
+    checks|=1024;
   Free(copy);
   "RASTER %X %d\n",checks,native!=&Sprite3;
+}
+
+class CCurveTrace
+{
+  U64 hash;
+  I64 count,stop,cw;
+  Bool cw_ok;
+};
+
+Bool CurveTracePlot(U8 *aux,I64 x,I64 y,I64 z)
+{
+  CCurveTrace *a=aux;
+  a->hash=(a->hash^x)*0x100000001B3;
+  a->hash=(a->hash^y)*0x100000001B3;
+  a->hash=(a->hash^z)*0x100000001B3;
+  a->cw_ok=a->cw_ok && Fstcw==a->cw;
+  return ++a->count!=a->stop;
+}
+
+I64 CurveTraceExport(U8 *name,I64 source)
+{
+  CHash *entry=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (entry) return HashVal(entry);
+  return source;
+}
+
+U0 CurveTraceProbe()
+{
+  CD3I32 c[12];
+  CCurveTrace a,b;
+  I64 i,frame,checks=0,cnt;
+  Bool source_res,native_res;
+  Bool (*bez)(U8 *aux,CD3I32 *ctrl,I64 fp,Bool first);
+  Bool (*spline)(U8 *aux,CD3I32 *ctrl,I64 cnt,I64 fp,Bool closed);
+  for (i=0;i<12;i++) {
+    c[i].x=9*i-17;
+    c[i].y=7-22*(i&1);
+    c[i].z=3*i-8;
+  }
+  for (frame=0;frame<11;frame++) {
+    if (frame==10)
+      for (i=0;i<12;i++) c[i].z=0;
+    a.hash=0xCBF29CE484222325;
+    a.count=0;
+    a.stop=0;
+    if (frame==2 || frame==7) a.stop=7;
+    a.cw=Fstcw;
+    a.cw_ok=TRUE;
+    MemCpy(&b,&a,sizeof(a));
+    cnt=5;
+    if (frame>=8) cnt=12;
+    if (frame==0) {
+      bez=CurveTraceExport("Bezier2",&Bezier2);
+      source_res=Bezier2(&a,c,&CurveTracePlot);
+      native_res=bez(&b,c,&CurveTracePlot,TRUE);
+    } else if (frame<3) {
+      bez=CurveTraceExport("Bezier3",&Bezier3);
+      source_res=Bezier3(&a,c,&CurveTracePlot,frame==2);
+      native_res=bez(&b,c,&CurveTracePlot,frame==2);
+    } else if (frame==3 || frame==4 || frame==8) {
+      spline=CurveTraceExport("BSpline2",&BSpline2);
+      source_res=BSpline2(&a,c,cnt,&CurveTracePlot,frame==4);
+      native_res=spline(&b,c,cnt,&CurveTracePlot,frame==4);
+    } else {
+      spline=CurveTraceExport("BSpline3",&BSpline3);
+      source_res=BSpline3(&a,c,cnt,&CurveTracePlot,frame==6 || frame==9);
+      native_res=spline(&b,c,cnt,&CurveTracePlot,frame==6 || frame==9);
+    }
+    if (source_res==native_res && a.count==b.count && a.hash==b.hash &&
+        a.cw_ok && b.cw_ok && Fstcw==a.cw)
+      checks|=1<<frame;
+  }
+  "CURVECB %X\n",checks;
 }
 
 U0 SpriteCurvesProbe()
@@ -146,6 +230,7 @@ U0 SpriteCurvesProbe()
     MemCpy(curve_buf+frame*pixels,dc->body,pixels);
   }
   " CURVES %X %d %d\n",checks,frame,pixels;
+  CurveTraceProbe;
   SpriteRasterNativeProbe(dc,list);
   DCDel(dc);
   Free(list);

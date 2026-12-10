@@ -1620,6 +1620,12 @@ and `BSpline3` in `GrMath.HC`. The polygon walks each edge with `Line`.
 The curve walkers keep the reference's adaptive step, coefficient
 expressions, duplicate suppression and endpoint rules. Closed splines
 construct the additional control segment before walking the curves.
+`GrMath.asm` evaluates each sample in one call, retaining the binary64
+rounding of every weight, product and sum. `FISTTP`, also used by the
+reference compiler, truncates each coordinate without changing the x87
+control word. An axis whose coefficients are all zero needs no weighted
+sum. Small splines keep the generated control points on the stack;
+larger splines use the heap.
 `D3I32Dist`, `D3I32DistSqr` and `D3I32NormSqr` expose their native
 return types through the HolyC ABI. The compiler accepts all twelve
 arguments of `RegPoly` and the typed plot callback.

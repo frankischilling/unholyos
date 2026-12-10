@@ -297,11 +297,6 @@ extern "C" int64_t D3I32NormSqrCpp(const CD3I32 *p)
   return D3I32DistSqrCpp(p, &origin);
 }
 
-static uint64_t GrF64Sub(uint64_t a, uint64_t b)
-{
-  return F64AddBits(a, b ^ (uint64_t{1} << 63));
-}
-
 // Both callback ABIs traverse the same curve. Keep the native call and the
 // HolyC stack adapter distinct without duplicating the floating-point walker.
 struct CGrCurvePlot
@@ -317,12 +312,16 @@ struct CGrCurvePlot
   }
 };
 
+extern "C" void GrBezierSample(const uint64_t *coords, int64_t order,
+                               uint64_t t, CD3I64 *point);
+
 template<size_t order>
 static bool BezierWalk(const CD3I32 *ctrl,const CGrCurvePlot &plot,bool first)
 {
   constexpr uint64_t one = 0x3FF0000000000000, half = 0x3FE0000000000000;
   constexpr uint64_t grow = 0x3FF199999999999A, shrink = 0x3FECCCCCCCCCCCCD;
-  uint64_t x[order + 1], y[order + 1], z[order + 1];
+  uint64_t coords[3][order + 1];
+  auto &x = coords[0], &y = coords[1], &z = coords[2];
   x[0] = F64FromI64(ctrl[0].x);
   y[0] = F64FromI64(ctrl[0].y);
   z[0] = F64FromI64(ctrl[0].z);
@@ -341,22 +340,9 @@ static bool BezierWalk(const CD3I32 *ctrl,const CGrCurvePlot &plot,bool first)
   if (first && !plot(xx, yy, zz))
     return false;
   for (uint64_t t = 0; t <= one;) {
-    auto nt = GrF64Sub(one, t), tt = F64MulBits(t, t);
-    uint64_t w[order];
-    w[0] = F64MulBits(t, nt);
-    if constexpr (order == 3) {
-      w[0] = F64MulBits(w[0], nt);
-      w[1] = F64MulBits(tt, nt);
-      w[2] = F64MulBits(tt, t);
-    } else
-      w[1] = tt;
-    auto coord = [&](const uint64_t *a) {
-      uint64_t value = a[0];
-      for (size_t i = 0; i < order; i++)
-        value = F64AddBits(value, F64MulBits(a[i + 1], w[i]));
-      return F64ToI64(value, 0x0C00);
-    };
-    auto nx = coord(x), ny = coord(y), nz = coord(z);
+    CD3I64 p;
+    GrBezierSample(coords[0], order, t, &p);
+    auto nx = p.x, ny = p.y, nz = p.z;
     if (nx == xx && ny == yy && nz == zz)
       s = F64MulBits(s, grow);
     else {
@@ -399,12 +385,13 @@ static bool BSplineWalk(const CD3I32 *ctrl,int64_t cnt,const CGrCurvePlot &plot,
   if (cnt < 3 || uint64_t(cnt) > (INT64_MAX / sizeof(CD3I32) - 1) / order)
     return false;
   int64_t segments = closed ? cnt : cnt - 1;
-  auto *c = reinterpret_cast<CD3I32 *>(MAllocCpp(sizeof(CD3I32) *
-                                                (segments * order + 1), nullptr));
+  CD3I32 local[8 * order + 1];
+  auto *c = segments <= 8 ? local : reinterpret_cast<CD3I32 *>(
+      MAllocCpp(sizeof(CD3I32) * (segments * order + 1), nullptr));
   if (!c)
     return false;
   for (int64_t i = 0; i < segments; i++) {
-    const auto &a = ctrl[i], &b = ctrl[(i + 1) % cnt];
+    const auto &a = ctrl[i], &b = ctrl[i + 1 == cnt ? 0 : i + 1];
     if constexpr (order == 2)
       c[i * order + 1] = GrMidPoint(a, b);
     else {
@@ -427,7 +414,8 @@ static bool BSplineWalk(const CD3I32 *ctrl,int64_t cnt,const CGrCurvePlot &plot,
       res = false;
       break;
     }
-  Free(c);
+  if (c != local)
+    Free(c);
   return res;
 }
 
