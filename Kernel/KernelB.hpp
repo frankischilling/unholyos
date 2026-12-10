@@ -789,6 +789,7 @@ bool BlkDevWriteBytes(CBlkDev &bd, const uint8_t *buf, uint64_t pos,
                       size_t bytes,const CDrv *fat_origin=nullptr,
                       bool raw_ata=false);
 uint64_t Now();
+void NowDateTimeStruct(CDateStruct &ds);
 bool ISOInit(CDrv &dv);
 bool RedSeaInit(CDrv &dv);
 bool RedSeaFormatRAM(CDrv &dv, size_t root_blocks);

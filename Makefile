@@ -103,6 +103,7 @@ BOOT_TEST := $(BUILD)/Linux/TestBoot
 TEST_PLAN := $(BUILD)/Linux/TestPlan
 COMPRESS_TEST := $(BUILD)/Linux/TestCompress
 STR_COMPARE_TEST := $(BUILD)/Linux/TestStrCompare
+DATE_TEST := $(BUILD)/Linux/TestKDate
 OPT_PASS_TEST := $(BUILD)/Linux/TestOptPass012
 OPT_PASS3_TEST := $(BUILD)/Linux/TestOptPass3
 OPERAND_LOWERING_TEST := $(BUILD)/Linux/TestOperandLowering
@@ -666,6 +667,10 @@ $(COMPRESS_TEST): Linux/TestCompress.cpp Linux/BootMedia.hpp Kernel/Compress.cpp
 $(STR_COMPARE_TEST): Linux/TestStrCompare.cpp $(BUILD)/Kernel/StrA.asm.o
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -fno-pie -no-pie -mno-red-zone -o $@ $^
+
+$(DATE_TEST): Linux/TestKDate.cpp $(BUILD)/Kernel/KDate.o $(KERNEL_A_HEADERS)
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -fno-pie -no-pie -Wl,--gc-sections -o $@ Linux/TestKDate.cpp $(BUILD)/Kernel/KDate.o
 
 $(OPT_PASS_TEST): Linux/Fixtures/OptPass012Probe.cpp Compiler/OptPass012.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS) $(BUILD)/Kernel/KMathA.asm.o
 	mkdir -p $(@D)
@@ -1945,9 +1950,10 @@ test-boot: $(BOOT_CASES)
 $(BOOT_CASES): test-boot-case-%: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --boot-case "$(QEMU)" $< $(TEST_KERNEL) $*
 
-test-boot-tools: $(COMPRESS_TEST) $(STR_COMPARE_TEST)
+test-boot-tools: $(COMPRESS_TEST) $(STR_COMPARE_TEST) $(DATE_TEST)
 	$(COMPRESS_TEST) $(STARTUP_FIXTURE) Linux/Fixtures/KDbg.HC.Z
 	$(STR_COMPARE_TEST)
+	$(DATE_TEST)
 
 .PHONY: $(COMPILER_FAILURE_TESTS)
 test-compiler-failures: $(COMPILER_FAILURE_TESTS)

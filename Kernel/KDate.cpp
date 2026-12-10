@@ -14,6 +14,16 @@ static unsigned FromBCD(uint8_t n)
   return (n >> 4) * 10 + (n & 15);
 }
 
+extern "C" int64_t Bcd2BinCpp(uint64_t b)
+{
+  int64_t result = 0;
+  for (int i = 0; i < 16; i++) {
+    result = result * 10 + (b >> 60);
+    b <<= 4;
+  }
+  return result;
+}
+
 int64_t YearStartDate(int64_t year)
 {
   int64_t last = year - 1;
@@ -131,37 +141,46 @@ extern "C" uint64_t NowCpp()
   return Now();
 }
 
+void NowDateTimeStruct(CDateStruct &ds)
+{
+  MemSet(&ds, 0, sizeof(ds));
+  bool is_bcd;
+  {
+    CMemLock lock(sys_semas[SEMA_SYS_DATE].flags);
+    auto *b = reinterpret_cast<uint8_t *>(&ds);
+    // Preserve the reference CMOS register order and the day-of-week byte.
+    do {
+      while (CMOSRead(0x0A) & 0x80)
+        asm volatile("pause");
+      constexpr uint8_t regs[]{0, 2, 4, 6, 7, 8, 9};
+      for (size_t i = 0; i < sizeof(regs); i++)
+        b[i + 2] = CMOSRead(regs[i]);
+    } while (CMOSRead(0x0A) & 0x80);
+    is_bcd = !(CMOSRead(0x0B) & 4);
+  }
+  if (is_bcd) {
+    auto *b = reinterpret_cast<uint8_t *>(&ds);
+    for (int i = 2; i < 9; i++)
+      b[i] = FromBCD(b[i]);
+  }
+  ds.year += 2000;
+  if (ds.mon > 12) ds.mon = 12;
+  if (ds.day_of_mon > 31) ds.day_of_mon = 31;
+  if (ds.day_of_week > 6) ds.day_of_week = 6;
+  if (ds.hour > 23) ds.hour = 23;
+  if (ds.min > 59) ds.min = 59;
+  if (ds.sec > 59) ds.sec = 59;
+}
+
+extern "C" void NowDateTimeStructCpp(CDateStruct *ds)
+{
+  if (ds)
+    NowDateTimeStruct(*ds);
+}
+
 uint64_t Now()
 {
-  static uint64_t locked_flags;
-  CMemLock lock(locked_flags);
-  constexpr uint8_t fields[]{9, 8, 7, 4, 2, 0};
-  uint8_t read[sizeof(fields)];
-  do {
-    while (CMOSRead(0x0A) & 0x80)
-      asm volatile("pause");
-    for (size_t i = 0; i < sizeof(fields); i++)
-      read[i] = CMOSRead(fields[i]);
-  } while ((CMOSRead(0x0A) & 0x80) || read[5] != CMOSRead(0));
-  uint8_t mode = CMOSRead(0x0B);
-  bool pm = read[3] & 0x80;
-  read[3] &= 0x7F;
-  unsigned value[sizeof(fields)];
-  for (size_t i = 0; i < sizeof(fields); i++)
-    value[i] = mode & 4 ? read[i] : FromBCD(read[i]);
-  unsigned year = 2000 + value[0], month = value[1], day = value[2];
-  unsigned hour = value[3], minute = value[4], second = value[5];
-  if (!(mode & 2))
-    hour = hour % 12 + (pm ? 12 : 0);
-  if (!month || month > 12 || !day || day > 31 || hour > 23 || minute > 59 ||
-      second > 59)
-    return 0;
   CDateStruct ds{};
-  ds.year = year;
-  ds.mon = month;
-  ds.day_of_mon = day;
-  ds.hour = hour;
-  ds.min = minute;
-  ds.sec = second;
+  NowDateTimeStruct(ds);
   return DateBits(Struct2Date(ds)) - DateBits(local_time_offset);
 }

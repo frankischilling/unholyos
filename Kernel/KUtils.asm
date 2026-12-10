@@ -202,7 +202,7 @@ GLOBAL WinBorderHC,SettingsPushHC,SettingsPopHC
 GLOBAL HostChgDskHC,HostChgDskBodyHC
 GLOBAL DocLockHC,DocUnlockHC,DocEntryRunHC,DocBottomHC,DocClearHC,NowHC
 GLOBAL DocCursorHC,DocHighlightHC,DocHighlightCursorHC,DocScrollHC
-GLOBAL Struct2DateHC,Date2StructHC,YearStartDateHC,DayOfWeekHC
+GLOBAL Struct2DateHC,Date2StructHC,YearStartDateHC,DayOfWeekHC,NowDateTimeStructHC,Bcd2BinHC
 GLOBAL FirstDayOfMonHC,LastDayOfMonHC,FirstDayOfYearHC,LastDayOfYearHC
 GLOBAL DocTermNewHC,DocGetKeyHC,DocScanLineHC,GetStrHC,GetSHC,UserCmdLineHC
 GLOBAL UserTaskContHC
@@ -569,6 +569,7 @@ EXTERN HostChgDskCpp,HostChgDskBodyCpp
 EXTERN DocLockCpp,DocUnlockCpp,DocEntryRunCpp,DocBottomCpp,DocClearCpp,NowCpp
 EXTERN DocCursorCpp,DocHighlightCpp,DocHighlightCursorCpp,DocScrollCpp
 EXTERN Struct2DateCpp,Date2StructCpp,YearStartDateCpp,DayOfWeekCpp
+EXTERN NowDateTimeStructCpp,Bcd2BinCpp
 EXTERN FirstDayOfMonCpp,LastDayOfMonCpp,FirstDayOfYearCpp,LastDayOfYearCpp
 EXTERN DocTermNewCpp,DocGetKeyCpp,DocScanLineCpp,GetStrCpp,GetSCpp,UserCmdLineCpp
 EXTERN _Z12UserTaskContv
@@ -1276,6 +1277,8 @@ HOLYC_CPP Struct2DateHC,Struct2DateCpp,1
 HOLYC_CPP Date2StructHC,Date2StructCpp,2
 HOLYC_CPP YearStartDateHC,YearStartDateCpp,1
 HOLYC_CPP DayOfWeekHC,DayOfWeekCpp,1
+HOLYC_CPP NowDateTimeStructHC,NowDateTimeStructCpp,1
+HOLYC_CPP Bcd2BinHC,Bcd2BinCpp,1
 HOLYC_CPP FirstDayOfMonHC,FirstDayOfMonCpp,1
 HOLYC_CPP LastDayOfMonHC,LastDayOfMonCpp,1
 HOLYC_CPP FirstDayOfYearHC,FirstDayOfYearCpp,1
