@@ -18,10 +18,14 @@ $(NATIVE_LINK_OBJECT): $(NATIVE_LINK_CPP) $(NATIVE_LINK_ASM)
 $(NATIVE_LINK_MODULE): $(NATIVE_LINK_OBJECT) Compiler/NativeLink.bindings $(BIN_TOOL)
 	$(BIN_TOOL) $(NATIVE_LINK_OBJECT) Compiler/NativeLink.bindings $@
 
-$(NATIVE_LINK_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(NATIVE_LINK_MODULE) $(COMPILER_MODULE) $(HOST_MODULE) Linux/Fixtures/NativeLinkProbe.HC Compiler/MakeNativeLink.mk
+$(NATIVE_LINK_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(NATIVE_LINK_MODULE) $(COMPILER_MODULE) $(HOST_MODULE) Linux/Fixtures/NativeLinkProbe.HC Linux/Fixtures/NativeLinkMultiProbe.HC Compiler/MakeNativeLink.mk
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
 		--file Linux/Fixtures/NativeLinkProbe.HC --file $(NATIVE_LINK_MODULE) --file $(NATIVE_LINK_OBJECT) --file Compiler/NativeLink.bindings \
-		--file $(COMPILER_OBJECT) --file $(COMPILER_BINDINGS) --file $(HOST_MODULE_OBJECT) --file $(HOST_MODULE_BINDINGS) --file $(HOST_MODULE)
+		--file $(COMPILER_OBJECT) --file $(COMPILER_BINDINGS) --file $(HOST_MODULE_OBJECT) --file $(HOST_MODULE_BINDINGS) --file $(HOST_MODULE) \
+		--file Linux/Fixtures/NativeLinkMultiProbe.HC \
+		--file-at Compiler/NativeLink.BIN $(NATIVE_LINK_MODULE) \
+		--file-at NativeLinkCpp.o $(word 1,$(NATIVE_LINK_CPP)) --file-at NativeLinkFile.o $(word 2,$(NATIVE_LINK_CPP)) \
+		--file-at NativeLinkAsm.o $(NATIVE_LINK_ASM) --file-at HostModuleCpp.o $(HOST_MODULE_CPP) --file-at HostModuleAsm.o $(HOST_MODULE_ASM)
 
 .PHONY: test-native-link
 test-native-link: $(NATIVE_LINK_TEST_ISO) $(BOOT_TEST)
