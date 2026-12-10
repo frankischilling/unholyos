@@ -121,6 +121,7 @@ static int TestOriginalInstall(const char *qemu,const fs::path &iso,const fs::pa
     std::cout<<"The original wizard installed the master record and both FAT32 loaders\n";
     BootOriginalInstall(qemu,disk,run/"boot-c",'C');
     BootOriginalInstall(qemu,disk,run/"boot-d",'D');
+    std::ofstream(dir/"installed-disk.txt")<<fs::absolute(disk).string()<<'\n';
     return 0;
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<"\nEvidence: "<<run<<'\n';

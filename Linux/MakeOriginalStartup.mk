@@ -120,8 +120,10 @@ original-startup-iso: $(ORIGINAL_STARTUP_ISO)
 original-startup-hd: $(ORIGINAL_STARTUP_HDD)
 original-install-iso: $(ORIGINAL_INSTALL_ISO)
 
-test-original-install-wizard: $(ORIGINAL_INSTALL_ISO) $(BOOT_TEST)
+test-original-install-wizard: $(ORIGINAL_INSTALL_ISO) $(BOOT_TEST) $(SUPPLEMENTAL_TOOL)
 	$(BOOT_TEST) --original-install-wizard "$(QEMU)" $< $(BUILD)/original-install-wizard
+	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)" 0 $(SUPPLEMENTAL_ARGS)
+	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)" 1 $(SUPPLEMENTAL_ARGS)
 
 test-original-startup: $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(BOOT_TEST)
 	$(BOOT_TEST) --original-startup "$(QEMU)" $(ORIGINAL_STARTUP_ISO) $(BUILD)/original-startup

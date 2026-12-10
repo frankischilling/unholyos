@@ -27,6 +27,8 @@ on the writable boot drive. The DVD ships `/Tmp/ScrnShots` as in
 `Misc/DoDistro.HC`. The test saves
 serial logs and terminal captures in `build/distro-dvd-boot/` and
 `build/distro-hd-boot/`.
+The standard DVD and hard-drive image also include all three
+[TempleOS supplemental discs](Supplemental.md).
 Use the same PC settings and terminal command on the stock TempleOS
 DVD with the reference runner.
 

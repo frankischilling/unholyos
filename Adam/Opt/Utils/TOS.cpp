@@ -26,18 +26,33 @@ static void TOSIns(bool staff)
              "$PURPLE$$TX+CX,\"Complete TOS install from TOS_Distro.ISO\"$$FG$\n\n\n\n");
   TOSInsRereg(0);
 
-  PutS("\nDownload TOS_Supplemental1.ISO.C\tfrom http://www.templeos.org\n"
-       "Download TOS_Supplemental2.ISO.C\tfrom http://www.templeos.org\n"
-       "Download TOS_Supplemental3.ISO.C\tfrom http://www.templeos.org\n");
+  // The distribution includes the supplemental trees at their installed paths.
+  // Keep the original manual installation path for accounts without them.
+  const bool sup1=FileFindCpp("~/Sup1/Sup1Bin",nullptr,FUF_JUST_DIRS) && FileFindCpp("~/Sup1/Sup1Blog",nullptr,FUF_JUST_DIRS) &&
+      FileFindCpp("~/Sup1/Sup1CodeScraps",nullptr,FUF_JUST_DIRS) && FileFindCpp("~/Sup1/Sup1Distro",nullptr,FUF_JUST_DIRS) &&
+      FileFindCpp("~/Sup1/Sup1Games",nullptr,FUF_JUST_DIRS) && FileFindCpp("~/Sup1/Sup1Graphics",nullptr,FUF_JUST_DIRS) &&
+      FileFindCpp("~/Sup1/Sup1HDAudio",nullptr,FUF_JUST_DIRS) && FileFindCpp("~/Sup1/Sup1Hymns",nullptr,FUF_JUST_DIRS) &&
+      FileFindCpp("~/Sup1/Sup1Snd",nullptr,FUF_JUST_DIRS) && FileFindCpp("~/Sup1/Sup1Utils",nullptr,FUF_JUST_DIRS) &&
+      FileFindCpp("~/Sup1/Sup1Videos",nullptr,FUF_JUST_DIRS) && FileFindCpp("~/Sup1/Sup1Words",nullptr,FUF_JUST_DIRS);
+  const bool sup2=FileFindCpp("~/Sup2/Sup2Hymns",nullptr,FUF_JUST_DIRS);
+  const bool sup3=FileFindCpp("~/Sup3/Sup3Hymns",nullptr,FUF_JUST_DIRS);
+  if (sup1 && sup2 && sup3)
+    PutS("\nAll three supplemental discs are installed.\n");
+  if (!sup1)
+    PutS("\nDownload TOS_Supplemental1.ISO.C\tfrom http://www.templeos.org\n");
+  if (!sup2)
+    PutS("Download TOS_Supplemental2.ISO.C\tfrom http://www.templeos.org\n");
+  if (!sup3)
+    PutS("Download TOS_Supplemental3.ISO.C\tfrom http://www.templeos.org\n");
 
   if (TOSPressAKey()!=CH_SHIFT_ESC) {
     if (!staff && FileFindCpp("/Demo/AcctExample",nullptr,0))
       TOSCopyTree("::/Demo/AcctExample","~",true);
-    if (TOSHostChgDsk("/home/tad/Downloads/TOS_Supplemental1.ISO.C"))
+    if (!sup1 && TOSHostChgDsk("/home/tad/Downloads/TOS_Supplemental1.ISO.C"))
       TOSCopyTree("T:/","~/Sup1",true);
-    if (TOSHostChgDsk("/home/tad/Downloads/TOS_Supplemental2.ISO.C"))
+    if (!sup2 && TOSHostChgDsk("/home/tad/Downloads/TOS_Supplemental2.ISO.C"))
       TOSCopyTree("T:/","~/Sup2",true);
-    if (TOSHostChgDsk("/home/tad/Downloads/TOS_Supplemental3.ISO.C"))
+    if (!sup3 && TOSHostChgDsk("/home/tad/Downloads/TOS_Supplemental3.ISO.C"))
       TOSCopyTree("T:/","~/Sup3",true);
 
     TOSOnce("TOSBootHDIns;");
