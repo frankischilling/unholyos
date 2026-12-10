@@ -5566,6 +5566,18 @@ exports and invalid entries without modifying inherited tables.
 native compiler. The original `Adam/Gr/GrAsm.HC` loads `rev_bits_table`
 through its address when converting bitmap rows for VGA output.
 
+`Kernel/KernelC.hpp` holds the native declarations for source links,
+hash-entry deletion, and progress reset. `Compiler/RuntimeHeaders.cpp`
+registers `HashSrcFileSet`, `HashDel`, and `ProgressBarsRst` with the
+types and defaults in `KernelC.HH`. `KernelCProbe.HC` checks the same
+behavior through JIT calls using these declarations and through a compiled
+module with explicit imports.
+The compiler record exposes the four fields from `class_dol_offset` through
+`cur_help_idx` in `KernelA.HH::CCmpCtrl`, with their original offsets.
+`Kernel/KMisc.cpp::ProgressBarsRstCpp` calls the native Adam routine directly.
+`Kernel/KMisc.HC::ProgressBarsRst` looks it up by name in the caller's hash
+table.
+
 `Kernel/KHashB.cpp` adds `HashLstAdd` and `HashDefineLstAdd` from the
 original kernel. Each name receives its zero-based index in `user_data0`.
 An `@` alias shares the preceding index, and a leading alias receives

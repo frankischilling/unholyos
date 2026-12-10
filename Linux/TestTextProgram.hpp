@@ -73,6 +73,19 @@ static int TestDocRecalcEntries(int argc,char **argv,bool reference)
                                      std::span<const CModuleFile>{});
 }
 
+static int TestKernelC(int argc,char **argv,bool reference)
+{
+  if (argc!=4 && argc!=5)
+    return 2;
+  constexpr CTextProbe probe{"kernel-c","/KernelCProbe.HC","","KernelC ABI ","DONE",
+                            "KernelC ABI F 0 F DONE\n",{},true,"B:/KernelCProbe.HC"};
+  const CModuleFile source{fs::absolute("Linux/Fixtures/KernelCProbe.HC"),
+                          "KernelCProbe.HC","kernel-c-source"};
+  return TestTextProgram(argc,argv,reference,{&probe,1},
+                         reference ? std::span<const CModuleFile>{&source,1} :
+                                     std::span<const CModuleFile>{});
+}
+
 static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe probes[]{

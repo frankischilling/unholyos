@@ -143,7 +143,10 @@ static_assert(sizeof(CLexFile) == 80 && offsetof(CLexFile, next) == 0 &&
               offsetof(CLexFile, full_name) == 40 && offsetof(CLexFile, doc) == 56 &&
               offsetof(CLexFile, cur_entry) == 64 && offsetof(CLexFile, last_U16) == 76 &&
               offsetof(CLexFile, pad) == 77);
-static_assert(offsetof(CCmpCtrl, cur_help_idx) == 88 &&
+static_assert(offsetof(CCmpCtrl, class_dol_offset) == 64 &&
+              offsetof(CCmpCtrl, dollar_buf) == 72 &&
+              offsetof(CCmpCtrl, dollar_cnt) == 80 &&
+              offsetof(CCmpCtrl, cur_help_idx) == 88 &&
               offsetof(CCmpCtrl, last_U16) == 96 &&
               offsetof(CCmpCtrl, hash_entry) == 216 &&
               offsetof(CCmpCtrl, cur_buf_ptr) == 256 &&
