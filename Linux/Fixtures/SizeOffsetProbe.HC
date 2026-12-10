@@ -16,7 +16,7 @@ Bool QueryReject(U8 *src)
 {
   CCmpCtrl *cc=CmpCtrlNew(src,CCF_DONT_FREE_BUF);
   U8 *code;
-  Bool rejected=FALSE;
+  Bool rejected=FALSE,old_silent=Silent(TRUE);
   QueIns(cc,Fs->last_cc);
   Lex(cc);
   try {
@@ -31,6 +31,7 @@ Bool QueryReject(U8 *src)
   }
   QueRem(cc);
   CmpCtrlDel(cc);
+  Silent(old_silent);
   return rejected;
 }
 
