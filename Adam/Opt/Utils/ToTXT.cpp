@@ -56,7 +56,7 @@ extern "C" CDoc *Doc2TXTCpp(CDoc *doc_in)
   auto *doc_out = DocNewCpp(nullptr, nullptr);
   if (!doc_out)
     return nullptr;
-  CDocLock lock(*doc_in);
+  const bool unlock_doc_in = DocLock(*doc_in);
   DocRecalc(*doc_in);
   doc_out->flags |= DOCF_PLAIN_TEXT | DOCF_NO_CURSOR;
 
@@ -111,6 +111,8 @@ extern "C" CDoc *Doc2TXTCpp(CDoc *doc_in)
   }
   doc_out->cur_entry = &doc_out->head;
   DocRecalc(*doc_out);
+  if (unlock_doc_in)
+    DocUnlock(*doc_in);
   return doc_out;
 }
 

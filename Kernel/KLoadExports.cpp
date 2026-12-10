@@ -1,3 +1,4 @@
+#include "../Adam/ABlkDev/ADskB.hpp"
 #include "../Adam/AHash.hpp"
 #include "../Adam/AutoComplete/AutoComplete.hpp"
 #include "../Adam/DolDoc/DolDoc.hpp"
@@ -52,6 +53,8 @@ void _D3_ADD_EQU(),_D3_SUB_EQU(),_D3_MUL_EQU(),_D3_DIV_EQU(),_D3_UNIT();
 void _LOG10(),_LOG2(),_LN(),_FLDCW(),_FSTCW(),_FSTSW(),_FCLEX();
 uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
 void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+CTaskSettings *SettingsPushCpp(CTask *task,int64_t flags);
+void SettingsPopCpp(CTask *task,int64_t flags);
 void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                  const uintptr_t *frame);
 void _BEQU(), _LBEQU(), _CALL(), _CLAMP_I64();
@@ -298,7 +301,7 @@ void ScanCharHC(),ScanKeyHC(),GetKeyHC(),GetCharHC();
 void _HASH_REM_DEL(), SysSymImportsResolveHC(), LoadPass2HC(), LoadHC();
 void DocNewHC(), DocRstHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC(),
     DocWriteHC();
-void DocReadHC(), DocTypeHC(), TypeHC(), Doc2TXTHC(), ToTXTHC(), ToDolDocHC();
+void DocReadHC(), DocTypeHC(), TypeHC();
 void KeyMapHC(),TipOfDayHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
 void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineUpHC(), EdLineDownHC();
@@ -1483,9 +1486,6 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"DocSave", reinterpret_cast<uintptr_t>(DocSaveHC)},
       {"DocWrite", reinterpret_cast<uintptr_t>(DocWriteHC)},
       {"DocRead", reinterpret_cast<uintptr_t>(DocReadHC)},
-      {"Doc2TXT", reinterpret_cast<uintptr_t>(Doc2TXTHC)},
-      {"ToTXT", reinterpret_cast<uintptr_t>(ToTXTHC)},
-      {"ToDolDoc", reinterpret_cast<uintptr_t>(ToDolDocHC)},
       {"CursorRem", reinterpret_cast<uintptr_t>(CursorRemHC)},
       {"Collapse", reinterpret_cast<uintptr_t>(CollapseHC)},
       {"DocOpt", reinterpret_cast<uintptr_t>(DocOptHC)},
@@ -1638,6 +1638,7 @@ static const CKernelExport native_exports[] asm("kernel_native_exports") {
        reinterpret_cast<uintptr_t>(DefineLstLoadCpp)},
       {"DirCurCpp", reinterpret_cast<uintptr_t>(DirCurCpp)},
       {"DirFileCpp", reinterpret_cast<uintptr_t>(DirFileCpp)},
+      {"DirTreeDelCpp", reinterpret_cast<uintptr_t>(DirTreeDelCpp)},
       {"Doc2PlainTextCpp",
        reinterpret_cast<uintptr_t>(Doc2PlainTextCpp)},
       {"DocDelCpp", reinterpret_cast<uintptr_t>(DocDelCpp)},
@@ -1645,6 +1646,7 @@ static const CKernelExport native_exports[] asm("kernel_native_exports") {
       {"DocLoadCpp", reinterpret_cast<uintptr_t>(DocLoadCpp)},
       {"DocNewCpp", reinterpret_cast<uintptr_t>(DocNewCpp)},
       {"DocPrintCpp", reinterpret_cast<uintptr_t>(DocPrintCpp)},
+      {"DocReadCpp", reinterpret_cast<uintptr_t>(DocReadCpp)},
       {"DocPutS", reinterpret_cast<uintptr_t>(DocPutS)},
       {"DocSaveCpp", reinterpret_cast<uintptr_t>(DocSaveCpp)},
       {"DocSizeCpp", reinterpret_cast<uintptr_t>(DocSizeCpp)},
@@ -1657,6 +1659,7 @@ static const CKernelExport native_exports[] asm("kernel_native_exports") {
       {"FileReadCpp", reinterpret_cast<uintptr_t>(FileReadCpp)},
       {"FileWriteCpp",
        reinterpret_cast<uintptr_t>(FileWriteCpp)},
+      {"FileUtilityFlags", reinterpret_cast<uintptr_t>(FileUtilityFlags)},
       {"FixSetCpp", reinterpret_cast<uintptr_t>(FixSetCpp)},
       {"Free", reinterpret_cast<uintptr_t>(Free)},
       {"GetStrCpp", reinterpret_cast<uintptr_t>(GetStrCpp)},
@@ -1682,10 +1685,13 @@ static const CKernelExport native_exports[] asm("kernel_native_exports") {
       {"QueVectU8GetCpp", reinterpret_cast<uintptr_t>(QueVectU8GetCpp)},
       {"RegOneTimePopUpCpp", reinterpret_cast<uintptr_t>(RegOneTimePopUpCpp)},
       {"SleepCpp", reinterpret_cast<uintptr_t>(SleepCpp)},
+      {"SettingsPushCpp", reinterpret_cast<uintptr_t>(SettingsPushCpp)},
+      {"SettingsPopCpp", reinterpret_cast<uintptr_t>(SettingsPopCpp)},
       {"SndCpp", reinterpret_cast<uintptr_t>(SndCpp)},
       {"SpawnCpp", reinterpret_cast<uintptr_t>(SpawnCpp)},
       {"SrvCmdLineHC", reinterpret_cast<uintptr_t>(SrvCmdLineHC)},
       {"StrNCmpCpp", reinterpret_cast<uintptr_t>(StrNCmpCpp)},
+      {"StrCpyCpp", reinterpret_cast<uintptr_t>(StrCpyCpp)},
       {"TaskExeCpp", reinterpret_cast<uintptr_t>(TaskExeCpp)},
       {"JobPost", reinterpret_cast<uintptr_t>(JobPost)},
       {"WinHorzCpp", reinterpret_cast<uintptr_t>(WinHorzCpp)},

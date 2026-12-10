@@ -2160,6 +2160,10 @@ expands tabs to eight-column stops, transliterates six CP437 symbols,
 and omits HTML and sprite payloads. `ToTXT` applies the requested wrap
 width, restores the caller's task settings, and writes the converted
 document. It stops if the output path exceeds the filename field.
+The three conversion commands are loaded from `Compiler.BIN` before
+Adam starts. Their HolyC entries live beside each implementation, so
+the low-memory boot image only supplies their shared file and document
+services.
 
 `make test-doc-to-txt` runs the same HolyC probe used on the pinned
 TempleOS disc. The probe checks saved bytes for empty documents, tabs,
