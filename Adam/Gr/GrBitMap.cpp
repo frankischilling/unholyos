@@ -527,51 +527,53 @@ extern "C" int64_t GrPutCharCpp(CDC *dc, int64_t x, int64_t y, uint8_t ch)
   const auto *font=reinterpret_cast<const uint8_t *>(text.font);
   const auto glyph = FONT_HEIGHT * ch;
   if (color.rop == ROPB_COLLISION) {
-    for (auto j = c.h1; j < c.h2; j++) {
-      auto *dst = dc->body + (c.y + j) * dc->width_internal + c.x + c.w1;
-      auto row = font[glyph + j];
-      for (auto i = c.w1; i < c.w2; i++, dst++)
-        if (row & (1U << i))
-          GrWritePixel(*dc, *dst, color);
+    for (auto i=c.w1;i<c.w2;i++) {
+      const auto *dst=dc->body+(c.y+c.h1)*dc->width_internal+c.x+i;
+      for (auto j=c.h1;j<c.h2;j++,dst+=dc->width_internal)
+        if (*dst!=TRANSPARENT && *dst!=dc->bkcolor.c0.color &&
+            (font[glyph+j]&(1U<<i)))
+          dc->collision_cnt++;
     }
     return 1;
   }
-  if (color.rop == ROPB_XOR) {
-    if (!color.color)
-      return 1;
-    color.color = COLOR_MONO;
-  }
+  const bool xor_pixels=color.rop==ROPB_XOR;
+  if (!xor_pixels && color.rop!=ROPB_EQU && color.rop!=ROPB_MONO)
+    return 1;
+  const uint64_t color_mask=gr.to_8_colors[color.color];
+  if (xor_pixels && !color_mask)
+    return 1;
 
   const auto left = c.x + c.w1;
   const auto shift = (-uint64_t(c.x)) & 7;
   const auto leading_pixels = 8 - (left & 7);
   auto trailing_pixels = (c.x + c.w2) & 7;
-  uint8_t leading_mask = 0xFF >> leading_pixels;
-  const uint8_t trailing_mask = 0xFF << trailing_pixels;
+  uint64_t leading_mask=gr.to_8_bits[0xFF>>leading_pixels];
+  const uint64_t trailing_mask=gr.to_8_bits[(0xFF<<trailing_pixels)&0xFF];
   if (leading_pixels + trailing_pixels > c.w2 - c.w1) {
     leading_mask |= trailing_mask;
     trailing_pixels = 0;
   }
   // The leading cell reads from the preceding font byte when the glyph
   // is unaligned, even when left clipping has advanced into the next cell.
-  const int64_t src = glyph - bool(shift);
-  auto font_byte = [&](int64_t i) {
-    return uint64_t(i) < sizeof(sys_font_std) ? font[i] : uint8_t{0};
-  };
-  auto draw_cell = [&](int64_t cell, int64_t y1, int64_t row, uint8_t mask) {
-    if (!GrPixelVisible(dc, cell, y1, false))
-      return;
-    auto bits = (uint16_t(font_byte(row + 1)) << 8 | font_byte(row)) >> shift;
-    bits &= uint8_t(~mask);
-    auto *dst = dc->body + y1 * dc->width_internal + (cell & ~7LL);
-    for (int i = 0; i < 8; i++)
-      if (bits & (1U << i))
-        GrWritePixel(*dc, dst[i], color);
-  };
-  for (auto j = c.h1; j < c.h2; j++) {
-    draw_cell(left, c.y + j, src + j, leading_mask);
-    if (trailing_pixels)
-      draw_cell(left + 8, c.y + j, src + j + 1, trailing_mask);
+  int64_t src=glyph-bool(shift);
+  for (int64_t cell=left;;cell+=8,src++) {
+    auto *dst=dc->body+(c.y+c.h1)*dc->width_internal+(cell&~7LL);
+    for (auto j=c.h1;j<c.h2;j++,dst+=dc->width_internal) {
+      if (!GrPixelVisible(dc,cell,c.y+j,false))
+        continue;
+      const auto i=src+j;
+      const uint16_t bits=(i>=0 ? font[i] : 0)|
+          (i<int64_t(sizeof(sys_font_std))-1 ? uint16_t(font[i+1])<<8 : 0);
+      const auto mask=gr.to_8_bits[(bits>>shift)&0xFF]&~leading_mask;
+      uint64_t old;
+      __builtin_memcpy(&old,dst,sizeof(old));
+      const auto value=xor_pixels ? old^mask : old^((old^color_mask)&mask);
+      __builtin_memcpy(dst,&value,sizeof(value));
+    }
+    if (!trailing_pixels)
+      break;
+    trailing_pixels=0;
+    leading_mask=trailing_mask;
   }
   return 1;
 }
@@ -796,6 +798,13 @@ static bool GrRayX(CDC *dc, int64_t x, int64_t y, bool boundary, int64_t &x3)
   return x3 >= 0 && x3 < dc->width_internal;
 }
 
+static uint64_t GrRayWord(const uint8_t *p)
+{
+  uint64_t word;
+  __builtin_memcpy(&word,p,sizeof(word));
+  return word;
+}
+
 int64_t GrRayLenMinus(CDC *dc, int64_t x, int64_t y)
 {
   int64_t z = 0, res = 0, x3;
@@ -822,6 +831,12 @@ int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db)
     db += d;
   const auto color = dc->color;
   const bool not_color = dc->flags & DCF_FILL_NOT_COLOR;
+  const bool words=!db && !(dc->flags&(DCF_SCRN_BITMAP|DCF_FILL_NOT_COLOR|
+                          DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) &&
+      !(color.c1.rop&(ROPBF_DITHER|ROPBF_PROBABILITY_DITHER)) &&
+      (color.c0.rop==ROPB_EQU || color.c0.rop==ROPB_MONO);
+  const auto target=uint64_t(dc->color2.c0.color)*0x0101010101010101ULL;
+  const auto ink=uint64_t(color.c0.color)*0x0101010101010101ULL;
   auto plot = [&](int64_t px) {
     // TempleOS writes depth before checking the boundary color.
     if (db) {
@@ -843,14 +858,27 @@ int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db)
     res++;
     return true;
   };
-  while (GrRayX(dc, x, y, !(x & 7), x3) && plot(x3))
-    x++;
-  *x1 = x - 1;
-  if (dc->flags & DCF_SCRN_BITMAP)
-    *x1 -= uint64_t(dc->win_task->scroll_x);
-  x = x2 - 1;
-  while (GrRayX(dc, x, y, (x & 7) == 7, x3) && plot(x3))
-    x--;
+  for (int64_t step=1;step>=-1;step-=2) {
+    const auto edge=step<0 ? 7 : 0;
+    while (GrRayX(dc,x,y,(x&7)==edge,x3)) {
+      const auto first=x-edge;
+      if (words && (x&7)==edge && first<=dc->width_internal-8 &&
+          GrRayWord(dst+first)==target) {
+        __builtin_memcpy(dst+first,&ink,sizeof(ink));
+        res+=8;
+        x+=8*step;
+      } else if (plot(x3))
+        x+=step;
+      else
+        break;
+    }
+    if (step>0) {
+      *x1=x-1;
+      if (dc->flags&DCF_SCRN_BITMAP)
+        *x1-=uint64_t(dc->win_task->scroll_x);
+      x=x2-1;
+    }
+  }
   return res;
 }
 

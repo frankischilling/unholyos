@@ -77,6 +77,132 @@ I64 TransparentBlotProbe()
   return errors;
 }
 
+I64 GlyphWordProbe()
+{
+  CDC *dc=DCNew(24,12);
+  CTask *task=CAlloc(sizeof(CTask)),*old_task=dc->win_task;
+  U64 *font=text.font,old_font=font['A'],ink=0x1020304050607080;
+  U64 old_ink=gr.to_8_colors[0xA1],old_zero=gr.to_8_colors[0];
+  U64 old_glyph=gr.to_8_bits[0xA5],old_keep=gr.to_8_bits[0];
+  U64 mask=0x80F00F55AA0100FF,keep=0x0100000000800000;
+  U64 background=0x5353535353535353,want;
+  I64 flags=GetRFlags,old_dc_flags=dc->flags,errors=0,x,y,n;
+  U16 saved_z[4];
+
+  CLI
+  font['A']=0xA5A5A5A5A5A5A5A5;
+  gr.to_8_colors[0xA1]=ink;
+  gr.to_8_bits[0xA5]=mask;
+  gr.to_8_bits[0]=keep;
+  MemSet(dc->body,0x53,24*12);
+  dc->color=0xA1;
+  n=GrPutChar(dc,8,2,'A');
+  if (n!=1) errors++;
+  for (y=0;y<12;y++)
+    for (x=0;x<3;x++) {
+      want=background;
+      if (x==1 && 2<=y<10)
+        want=background^((background^ink)&mask&~keep);
+      if (dc->body(U64 *)[y*3+x]!=want) errors++;
+    }
+  gr.to_8_colors[0]=ink;
+  dc->color=ROP_XOR;
+  MemSet(dc->body,0x53,24*12);
+  GrPutChar(dc,8,2,'A');
+  for (y=2;y<10;y++)
+    if (dc->body(U64 *)[y*3+1]!=(background^(mask&~keep))) errors++;
+  gr.to_8_colors[0xA1]=0;
+  dc->color=ROP_XOR|0xA1;
+  MemSet(dc->body,0x53,24*12);
+  GrPutChar(dc,8,2,'A');
+  for (y=0;y<36;y++)
+    if (dc->body(U64 *)[y]!=background) errors++;
+  gr.to_8_colors[0xA1]=old_ink;
+  gr.to_8_colors[0]=old_zero;
+  gr.to_8_bits[0xA5]=old_glyph;
+  gr.to_8_bits[0]=old_keep;
+
+  font['A']=0xFFFFFFFFFFFFFFFF;
+  dc->win_task=task;
+  task->pix_right=23;
+  task->pix_bottom=11;
+  task->win_z_num=1;
+  dc->flags|=DCF_SCRN_BITMAP;
+  dc->flags&=~DCF_ON_TOP;
+  for (x=0;x<2;x++) {
+    saved_z[x]=gr.win_z_buf[x];
+    saved_z[x+2]=gr.win_z_buf[TEXT_COLS+x];
+    gr.win_z_buf[x]=x+1;
+    gr.win_z_buf[TEXT_COLS+x]=2-x;
+  }
+  MemSet(dc->body,0x53,24*12);
+  dc->color=RED;
+  GrPutChar(dc,5,7,'A');
+  for (y=0;y<12;y++)
+    for (x=0;x<24;x++) {
+      want=0x53;
+      if (y==7 && 5<=x<8 || y>=8 && 8<=x<13) want=RED;
+      if (dc->body[y*24+x]!=want) errors++;
+    }
+  MemSet(dc->body,0x53,24*12);
+  dc->color=ROP_COLLISION;
+  dc->bkcolor=BLUE;
+  dc->collision_cnt=0;
+  dc->body[7*24+5]=TRANSPARENT;
+  dc->body[7*24+6]=BLUE;
+  GrPutChar(dc,5,7,'A');
+  if (dc->collision_cnt!=38) errors++;
+  for (x=0;x<2;x++) {
+    gr.win_z_buf[x]=saved_z[x];
+    gr.win_z_buf[TEXT_COLS+x]=saved_z[x+2];
+  }
+  dc->win_task=old_task;
+  dc->flags=old_dc_flags;
+  font['A']=old_font;
+  SetRFlags(flags);
+  DCDel(dc);
+  Free(task);
+  return errors;
+}
+
+I64 FloodWordProbe()
+{
+  CDC *dc=DCNew(40,5),*padded=DCNew(29,1);
+  I64 mode,left,right,x,y,background,expected,n,errors=0;
+  for (mode=0;mode<2;mode++)
+    for (left=0;left<8;left++) {
+      right=40-left;
+      background=0x11;
+      if (mode) background=0x66;
+      MemSet(dc->body,background,40*5);
+      for (y=1;y<4;y++)
+        for (x=left;x<right;x++) {
+          expected=0xA5;
+          if (mode) expected=(x*17+y*32)&255;
+          if (expected==0x66) expected=0x67;
+          dc->body[y*40+x]=expected;
+        }
+      dc->color=0x66;
+      n=GrFloodFill(dc,left+9,2,mode);
+      if (n!=(right-left)*3) errors++;
+      for (y=0;y<5;y++)
+        for (x=0;x<40;x++) {
+          expected=background;
+          if (1<=y<4 && left<=x<right) expected=0x66;
+          if (dc->body[y*40+x]!=expected) errors++;
+        }
+    }
+  MemSet(padded->body,0xA5,32);
+  padded->color=0x66;
+  n=GrFloodFill(padded,14,0);
+  // The reference checks width at cell boundaries, including final padding.
+  if (n!=32) errors++;
+  for (x=0;x<32;x++) if (padded->body[x]!=0x66) errors++;
+  DCDel(padded);
+  DCDel(dc);
+  return errors;
+}
+
 U0 BlotWordProbe()
 {
   CDC *img=DCNew(32,3),*dc=DCNew(29,4);
@@ -177,6 +303,8 @@ U0 BlotWordProbe()
   DCDel(img);
   DCDel(dc);
   "Transparent blot errors %d\n",TransparentBlotProbe;
+  "Glyph word errors %d\n",GlyphWordProbe;
+  "Flood word errors %d\n",FloodWordProbe;
   "Opaque blot errors %d\n",errors;
 }
 BlotWordProbe;
