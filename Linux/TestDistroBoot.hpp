@@ -20,6 +20,7 @@
 #include "TestPrimes.hpp"
 #include "TestRangeDemos.hpp"
 #include "TestSearchDemos.hpp"
+#include "TestWebLogDemos.hpp"
 #include "TestDebuggerDemos.hpp"
 #include "TestMulticoreDemos.hpp"
 #include "TestMPRadix.hpp"
@@ -450,6 +451,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--file-templates" || mode == "--file-templates-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
+      mode == "--web-log-demos" || mode == "--web-log-demos-reference" ||
       mode == "--debugger-demos" || mode == "--debugger-demos-reference" ||
       mode == "--dictionary-marker" || mode == "--dictionary-marker-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
@@ -711,6 +713,14 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Linux/Fixtures/SearchDemosProbe.HC",
                             "SearchDemosProbe.HC","Linux/Fixtures");
     }
+    if (mode=="--web-log-demos") {
+      for (const auto *name:{"WebLogRep.HC","WebLogScramble.HC","access_150211.LOG",
+                             "access_150212.LOG","access_150213.LOG","access_170605.log",
+                             "access_170606.log","access_170622.log"})
+        VerifyHostModuleMedia(media,std::string("Demo/WebLogDemo/")+name,name,"Demo/WebLogDemo");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/WebLogDemoProbe.HC",
+                            "WebLogDemoProbe.HC","Linux/Fixtures");
+    }
     if (mode == "--horizontal-lines")
       VerifyHostModuleMedia(media,"Linux/Fixtures/HorizontalLinesProbe.HC",
                             "HorizontalLinesProbe.HC","Linux/Fixtures");
@@ -921,6 +931,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--search-demos")) {
       VerifySearchDemos(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--web-log-demos")) {
+      VerifyWebLogDemos(test);
       vm.Quit();
       return 0;
     }
