@@ -321,6 +321,7 @@ static void PrintBootUsage(const char *program)
             << " --pointer-right[-reference] qemu image.iso capture-dir\n"
             << " --comm[-reference] qemu image.iso capture-dir\n"
             << " --interrupt-demo[-reference] qemu image.iso capture-dir\n"
+            << " --pci-interrupts[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --drive-reports[-reference] qemu image.iso capture-dir\n"
             << " --raw-graphics-demos[-reference] qemu image.iso capture-dir\n"
             << " --ring3-demo[-reference] qemu image.iso capture-dir\n"
