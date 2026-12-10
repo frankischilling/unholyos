@@ -2,6 +2,8 @@
 
 GLOBAL DocFileEdHC,EdLinkCvtHC,DocLinkChkTypeHC,DocLinkChkHC,DocLinkFileHC
 EXTERN DocFileEdCpp,EdLinkCvtCpp,DocLinkChkTypeCpp,DocLinkChkCpp,DocLinkFileCpp
+GLOBAL DocFileReadHC
+EXTERN DocFileReadCpp
 
 SECTION .text
 BITS 64
@@ -25,5 +27,6 @@ DocLinkCall:
 HOLYC_CPP DocLinkChkTypeHC,DocLinkChkTypeCpp,1,1
 HOLYC_CPP DocLinkChkHC,DocLinkChkCpp,2,1
 HOLYC_CPP DocLinkFileHC,DocLinkFileCpp,2
+HOLYC_CPP DocFileReadHC,DocFileReadCpp,3
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

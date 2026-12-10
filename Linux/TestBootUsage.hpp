@@ -221,6 +221,7 @@ static void PrintBootUsage(const char *program)
             << " --window-coverage[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-plain-toggle[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-run-key[-reference] qemu image.iso [capture-dir]\n"
+            << " --editor-save qemu image.iso disk.img [capture-dir]\n"
             << " --doc-song[-reference] qemu image.iso [capture-dir]\n"
             << " --waveform[-reference] qemu image.iso [capture-dir]\n"
             << " --snd-wave qemu image.iso [capture-dir]\n"

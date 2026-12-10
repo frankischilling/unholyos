@@ -1750,8 +1750,9 @@ test-doc-plain-toggle: $(DOC_PLAIN_TOGGLE_TEST_ISO) $(BOOT_TEST)
 test: test-doc-plain-toggle
 
 .PHONY: test-doc-run-key
-test-doc-run-key: $(DOC_RUN_KEY_TEST_ISO) $(BOOT_TEST)
+test-doc-run-key: $(DOC_RUN_KEY_TEST_ISO) $(BOOT_TEST) $(TEST_ISO) $(FAT_WRITE_DISK)
 	$(BOOT_TEST) --doc-run-key "$(QEMU)" $(DOC_RUN_KEY_TEST_ISO)
+	$(BOOT_TEST) --editor-save "$(QEMU)" $(TEST_ISO) $(FAT_WRITE_DISK)
 
 test: test-doc-run-key
 
