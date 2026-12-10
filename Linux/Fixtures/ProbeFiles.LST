@@ -9,6 +9,7 @@ ArchiveStreamProbe
 LinkChkProbe
 EdLiteProbe
 ToDolDocProbe
+DocConversionAOTProbe
 ODEProbe
 FindProbe
 DocUtilsProbe

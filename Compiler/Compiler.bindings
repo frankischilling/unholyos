@@ -6,6 +6,9 @@ export BootRAMHC BootRAM
 export BootDVDInsHC BootDVDIns
 export BootHDInsHC BootHDIns
 export ISO9660ISOHC ISO9660ISO
+export ToDolDocHC ToDolDoc
+export Doc2TXTHC Doc2TXT
+export ToTXTHC ToTXT
 export TOSStaffInsHC TOSStaffIns
 export TOSStdInsHC TOSStdIns
 export internal_types_table internal_types_table
@@ -187,6 +190,8 @@ import native DefineCpp __unholyos_sysv.DefineCpp
 import native DirTreeDel2Cpp __unholyos_sysv.DirTreeDel2Cpp
 import native FSizeCpp __unholyos_sysv.FSizeCpp
 import native FilesFindCpp __unholyos_sysv.FilesFindCpp
+import native DirTreeDelCpp __unholyos_sysv.DirTreeDelCpp
+import native _Z16FileUtilityFlagsPKcS0_ __unholyos_sysv.FileUtilityFlags
 import native ScanFlagsCpp __unholyos_sysv.ScanFlagsCpp
 import native StrICmpCpp __unholyos_sysv.StrICmpCpp
 import native DocTermNewCpp __unholyos_sysv.DocTermNewCpp
@@ -230,6 +235,10 @@ import native _Z13DocBinFindNumR4CDocj __unholyos_sysv.DocBinFindNum
 import native DocLoadCpp __unholyos_sysv.DocLoadCpp
 import native DocNewCpp __unholyos_sysv.DocNewCpp
 import native DocPrintCpp __unholyos_sysv.DocPrintCpp
+import native DocReadCpp __unholyos_sysv.DocReadCpp
+import native SettingsPushCpp __unholyos_sysv.SettingsPushCpp
+import native SettingsPopCpp __unholyos_sysv.SettingsPopCpp
+import native StrCpyCpp __unholyos_sysv.StrCpyCpp
 import native DocSaveCpp __unholyos_sysv.DocSaveCpp
 import native DocSizeCpp __unholyos_sysv.DocSizeCpp
 import native ExtChgCpp __unholyos_sysv.ExtChgCpp

@@ -39,7 +39,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Adam/DolDoc/DocChar.cpp Adam/DolDoc/DocPutKey.cpp Adam/DolDoc/DocRun.cpp Adam/DolDoc/DocMacro.cpp Adam/DolDoc/DocInit.cpp Adam/DolDoc/MakeDoc.cpp \
 	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocGr.cpp Adam/DolDoc/DocTerm.cpp \
 	Adam/ABlkDev/ADskA.cpp Adam/ABlkDev/ADskB.cpp Adam/ABlkDev/Mount.cpp Adam/ABlkDev/DskChk.cpp Adam/ABlkDev/DskPrt.cpp \
-	Adam/Opt/Utils/LineRep.cpp Adam/Opt/Utils/LinkChk.cpp Adam/Opt/Utils/ToDolDoc.cpp Adam/Opt/Utils/Find.cpp Adam/Opt/Utils/DocUtils.cpp Adam/Opt/Utils/StrUtils.cpp Adam/Opt/Utils/ToTXT.cpp Adam/Opt/Utils/FileBMP.cpp Adam/Opt/Utils/Diff.cpp Adam/Opt/Utils/Merge.cpp \
+	Adam/Opt/Utils/LineRep.cpp Adam/Opt/Utils/LinkChk.cpp Adam/Opt/Utils/Find.cpp Adam/Opt/Utils/DocUtils.cpp Adam/Opt/Utils/StrUtils.cpp Adam/Opt/Utils/FileBMP.cpp Adam/Opt/Utils/Diff.cpp Adam/Opt/Utils/Merge.cpp \
 	$(KERNEL_BOOT_SRC) StartOS.cpp
 CXX_SRC += Compiler/CHashSize.cpp
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
@@ -47,7 +47,7 @@ GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm Adam/ABlkDev/FileMgr.asm Adam/AutoComplete/ACFill.asm Adam/Ctrls/CtrlsA.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocRecalcLib.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm Adam/WinMgr.asm
 COMPILER_ASM_SRC += Compiler/CHash.asm Compiler/Lex.asm Compiler/OptLib.asm Compiler/PrsExp.asm Adam/DolDoc/DocBin.asm Adam/DolDoc/DocFile.asm Adam/DolDoc/DocPutS.asm Adam/DolDoc/DocDblBufOps.asm Adam/Opt/Utils/FindWiz.asm Kernel/BlkDev/DskCDDVDImage.asm HomeSys.asm
 COMPILER_ASM_SRC += HomeWrappers.asm HomeKeyPlugIns.asm Adam/Opt/Utils/Profiler.asm $(COMPILER_BOOT_ASM)
-COMPILER_ASM_SRC += Adam/Opt/Utils/TOS.asm
+COMPILER_ASM_SRC += Adam/Opt/Utils/ToDolDoc.asm Adam/Opt/Utils/ToTXT.asm Adam/Opt/Utils/TOS.asm
 COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compiler/AsmResolve.cpp Compiler/AsmLib.cpp Compiler/CHash.cpp Compiler/CExcept.cpp Compiler/CMisc.cpp Compiler/Lex.cpp Compiler/LexLib.cpp Compiler/AsmInit.cpp Compiler/KernelRecords.cpp Compiler/AdamRecords.cpp Compiler/RuntimeHeaders.cpp Compiler/PrsLib.cpp \
 	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp Compiler/ODERecords.cpp \
 	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
@@ -55,7 +55,7 @@ COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compi
 COMPILER_CXX_SRC += Adam/MenuParse.cpp Adam/ADefine.cpp Adam/DolDoc/DocHex.cpp Adam/DolDoc/DocPutSExtras.cpp Adam/DolDoc/DocFileStream.cpp Adam/DolDoc/DocFileLines.cpp Adam/DolDoc/DocDblBufOps.cpp Adam/Opt/Utils/FindWiz.cpp Adam/Gr/GrInitA.cpp Kernel/BlkDev/DskCDDVDImage.cpp MakeHome.cpp HomeLocalize.cpp HomeSys.cpp
 COMPILER_CXX_SRC += Adam/DolDoc/MakeDocHelp.cpp
 COMPILER_CXX_SRC += HomeWrappers.cpp HomeKeyPlugIns.cpp Adam/Opt/Utils/Profiler.cpp $(COMPILER_BOOT_SRC)
-COMPILER_CXX_SRC += Adam/Opt/Utils/TOS.cpp
+COMPILER_CXX_SRC += Adam/Opt/Utils/ToDolDoc.cpp Adam/Opt/Utils/ToTXT.cpp Adam/Opt/Utils/TOS.cpp
 WINMGR_KERNEL_OBJ := $(BUILD)/Adam/WinMgrKernel.asm.o
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(WINMGR_KERNEL_OBJ)
 CXX_OBJ := $(CXX_SRC:%.cpp=$(BUILD)/%.o)
@@ -168,6 +168,7 @@ FUNCTION_RECORDS_TEST_ISO := $(BUILD)/function-records-test.iso
 LIST_UTILITIES_PROBE := Linux/Fixtures/ListUtilitiesProbe.HC
 LIST_UTILITIES_TEST_ISO := $(BUILD)/list-utilities-test.iso
 STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/,DriveServicesProbe.HC PathNamesProbe.HC DirectoryServicesProbe.HC FileUtilitiesProbe.HC FileReportsProbe.HC ArchiveStreamProbe.HC LinkChkProbe.HC EdLiteProbe.HC ToDolDocProbe.HC ODEProbe.HC FindProbe.HC DocUtilsProbe.HC StrUtilsProbe.HC TouchProbe.HC ScaleIndentAllocationProbe.HC)
+STORAGE_SERVICES_PROBES += Linux/Fixtures/DocToTXTProbe.HC Linux/Fixtures/DocConversionAOTProbe.HC
 STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
 FILE_BMP_PROBE := Linux/Fixtures/FileBMPProbe.HC
 FILE_BMP_TEST_ISO := $(BUILD)/file-bmp-test.iso
@@ -383,8 +384,6 @@ WAVEFORM_PROBE := Linux/Fixtures/WaveformProbe.HC
 SND_WAVE_PROBE := Linux/Fixtures/SndWaveProbe.HC
 SND_FILE_PROBE := Linux/Fixtures/SndFileProbe.HC
 SND_WAVE_TEST_ISO := $(BUILD)/snd-wave-test.iso
-DOC_TO_TXT_PROBE := Linux/Fixtures/DocToTXTProbe.HC
-DOC_TO_TXT_TEST_ISO := $(BUILD)/doc-to-txt-test.iso
 DOC_PLAIN_TOGGLE_PROBES := $(addprefix Linux/Fixtures/,DocPlainToggleProbe.HC DocFormatKeyProbe.HC \
 	DocLineTreeKeyProbe.HC DocPaginationProbe.HC DocWindowKeyProbe.HC DocDeleteKeyProbe.HC DocCursorNodeProbe.HC DocInsertNodeProbe.HC DocSpecialTextProbe.HC DocDataKeyProbe.HC DocFormParityProbe.HC DocFormZeroWidthProbe.HC DocLayoutBoundsProbe.HC)
 DOC_PLAIN_TOGGLE_TEST_ISO := $(BUILD)/doc-plain-toggle-test.iso
@@ -1094,8 +1093,7 @@ $(FRAME_PTR_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(HASH_LOOKUP_PROBE)
 		--file $(PROCESSOR_INTRINSIC_PROBE) --file $(PUBLIC_CALL_PROBE) $(foreach probe,$(PROCESSOR_SERVICES_PROBES),--file $(probe)) \
 		--file $(SCALAR_DEREF_PROBE) --file $(AGGREGATE_SCALAR_PROBE) --file $(FILE_WRITE_PROBE)
 
-$(DOC_TO_TXT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_TO_TXT_PROBE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_TO_TXT_PROBE)
+include Linux/MakeDocConversion.mk
 
 $(DOC_PLAIN_TOGGLE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_PLAIN_TOGGLE_PROBES) Doc/FileMgrPullDown.DD
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file-at Doc/FileMgrPullDown.DD Doc/FileMgrPullDown.DD $(foreach probe,$(DOC_PLAIN_TOGGLE_PROBES),--file $(probe))
@@ -1738,12 +1736,6 @@ test-processor-services: $(FRAME_PTR_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --processor-services "$(QEMU)" $(FRAME_PTR_TEST_ISO)
 
 test: test-frame-ptr test-hash-lookup test-processor-services
-
-.PHONY: test-doc-to-txt
-test-doc-to-txt: $(DOC_TO_TXT_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --doc-to-txt "$(QEMU)" $(DOC_TO_TXT_TEST_ISO)
-
-test: test-doc-to-txt
 
 .PHONY: test-doc-plain-toggle
 test-doc-plain-toggle: $(DOC_PLAIN_TOGGLE_TEST_ISO) $(BOOT_TEST)

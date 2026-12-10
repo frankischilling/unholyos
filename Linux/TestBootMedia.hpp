@@ -165,7 +165,7 @@ constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCpp"};
 constexpr std::string_view compiler_public_names[]{
     "_HI_CALL", "_HI_MEMCPY", "BootRAM", "BootDVDIns", "BootHDIns", "ISO9660ISO",
-    "TOSStaffIns", "TOSStdIns",
+    "ToDolDoc", "Doc2TXT", "ToTXT", "TOSStaffIns", "TOSStdIns",
     "Cmp", "HashEntrySize2", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
@@ -492,8 +492,11 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view iso_writer_imports[]{
       "Date2Struct", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FSizeCpp",
       "FilesFindCpp", "ScanFlagsCpp", "StrICmpCpp"};
+  constexpr std::string_view doc_conversion_imports[]{
+      "DirTreeDelCpp", "FileUtilityFlags", "DocReadCpp",
+      "SettingsPushCpp", "SettingsPopCpp", "StrCpyCpp"};
   Check(native_imports == 144 + std::size(home_imports) + std::size(doc_output_imports) +
-            std::size(iso_writer_imports) &&
+            std::size(iso_writer_imports) + std::size(doc_conversion_imports) &&
             data_imports == 56 && import_names.contains("doldoc") &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
@@ -502,6 +505,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             std::ranges::all_of(iso_writer_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
+            std::ranges::all_of(doc_conversion_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             import_names.contains("char_bmp_safe_dollar") &&
