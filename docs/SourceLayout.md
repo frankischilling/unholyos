@@ -3202,6 +3202,20 @@ ignores. It can leave a partially written destination on failure and does
 not guarantee transactional replacement. General error diagnostics and
 resident-cache coherence for raw stream writes remain pending.
 
+`Kernel/BlkDev/DskBlk.cpp` exposes the HolyC `BlkRead` and `BlkWrite`
+exceptions from `DskBlk.HC`. A request outside the partition raises
+`Drv`. A protected write raises `BlkDev`. The adapter raises after the
+transfer releases any lock it acquired. A caller that owns the drive
+before the call keeps that lock. Native callers receive a Boolean result.
+
+The DVD includes Terry A. Davis's original `Demo/Dsk/DskRaw.HC` and
+`Demo/Dsk/FPrintF.HC`. `make test-disk-demos` opens the original export
+form, checks the directory macro and file links in the saved tree, and
+reads a known sector beyond the demo's temporary partition boundary.
+Both builds and pinned TempleOS saved the same 168-byte tree and read
+sector 511 in QEMU. The block probe also checks the exception tags,
+preservation of the caller's lock, and zero-block operations.
+
 `Del` in `DskCopy.cpp` resolves a directory context and calls
 `RedSeaFilesDel` in `FileSysRedSea.cpp`. The latter marks matching directory
 entries deleted and releases their contiguous extents in the allocation
