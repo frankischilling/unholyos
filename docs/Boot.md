@@ -1144,6 +1144,25 @@ build/gcc/Linux/TestBoot --popup-menus-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/find-menu-reference
 ```
 
+### Original file utility templates
+
+`test-file-templates` runs Terry A. Davis's unmodified `Util1.HC` and
+`Util2.HC` from the distribution DVD. It checks the recursive file
+listing, verifies the two DolDoc entry counts, and reads back all three
+files to check their contents, including the decompressed document.
+
+```sh
+make -j4 test-file-templates
+build/Linux/TestBoot --file-templates-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/file-templates-reference
+```
+
+Both guests use QEMU 8.2.2, `pc`, `qemu64`, one vCPU and 512 MiB.
+Two paired GCC runs pinned to the same host CPU timed 8,192 mask
+checks on a 51-byte path at 167–168 ms before the retry change and
+27–28 ms after it. The 128 checks on a synthetic 970-byte path
+took 1.05–1.07 seconds before the change and 2.5–2.9 ms after it.
+
 ## DolDoc file utilities
 
 `DocUtilsProbe.HC` removes the cursor from a compressed text file

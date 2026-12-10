@@ -376,13 +376,14 @@ static bool WildMatch(const char *test_str,const char *wild_str,const char *end)
     char ch2=*wild_str++;
     if (ch2=='*') {
       fall_back_wild=wild_str-1;
-      fall_back_src=test_str;
       if (at_end(wild_str,end))
         return true;
       ch2=*wild_str++;
       while (ch2!=ch1)
         if (!(ch1=*test_str++))
           return false;
+      // Any retry before this byte would find the same match for the star.
+      fall_back_src=test_str;
     } else if (ch2!='?' && ch1!=ch2) {
       if (!fall_back_wild)
         return false;

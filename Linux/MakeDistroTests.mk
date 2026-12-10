@@ -27,6 +27,7 @@ DISTRO_APP_TESTS += test-doldoc-conversion
 DISTRO_APP_TESTS += test-doldoc-demos
 DISTRO_APP_TESTS += test-doldoc-sprite-menu
 DISTRO_APP_TESTS += test-disk-demos
+DISTRO_APP_TESTS += test-file-templates
 DISTRO_APP_TESTS += test-dictionary-marker
 DISTRO_APP_TESTS += test-statement-diagnostics test-core-language-demos test-keyboard-lookup
 DISTRO_APP_TESTS += test-global-initializers
