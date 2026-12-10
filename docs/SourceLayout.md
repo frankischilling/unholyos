@@ -3975,8 +3975,9 @@ listing and DolDoc read/write paths on a RedSea RAM drive.
 
 ## String comparison entries
 
-`Kernel/StrA.asm` retains the instruction and label order of `TO_UPPER`,
-`_STRICMP`, `_STRNCMP`, and `_STRNICMP` in `Kernel/StrA.HC`. The counted
+`Kernel/StrA.asm` retains the instruction and label order of `_STRCPY`,
+`_STRCMP`, `TO_UPPER`, `_STRICMP`, `_STRNCMP`, `_STRNICMP`, `_STRMATCH`,
+and `_STRIMATCH` in `Kernel/StrA.HC`. The counted
 comparisons test the count before reading either string, so a zero count
 returns zero even for null pointers. Negative counts continue until a
 mismatch or NUL. Results are exactly -1, 0, or 1, with unsigned byte
@@ -3984,9 +3985,11 @@ ordering and ASCII-only case folding.
 
 The raw `TO_UPPER` entry reads and writes `AL` while preserving the other
 bits of `RAX`. The comparison entries retain their HolyC stack arguments
-and `RET 16` or `RET 24` cleanup. Their explicit C++ adapters preserve
-`RBX`, which the reference routines use as byte scratch, and translate
-the SysV argument registers into that stack layout. `KLoad.cpp` exports
+and `RET 16` or `RET 24` cleanup. The explicit C++ adapters for routines
+that use `BL` as scratch preserve `RBX` and translate the SysV argument
+registers into that stack layout. `_STRCPY` retains its null destination
+and null source behavior. `_STRIMATCH` retains its null and empty needle
+checks and preserves `RSI` and `RDI` at the raw entry. `KLoadExports.cpp` exports
 the original raw symbols and public names; `RuntimeHeaders.cpp` supplies the
 signatures from `Kernel/KernelC.HH`, including required count arguments.
 

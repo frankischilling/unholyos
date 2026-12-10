@@ -78,41 +78,6 @@ extern "C" int64_t ToUpperCpp(uint8_t ch)
   return ToUpper(ch);
 }
 
-extern "C" void StrCpyCpp(char *dst, const char *src)
-{
-  if (!dst)
-    return;
-  if (!src)
-    src = "";
-  while ((*dst++ = *src++))
-    ;
-}
-
-extern "C" int64_t StrCmpCpp(const uint8_t *a, const uint8_t *b)
-{
-  while (*a && *a == *b) {
-    a++;
-    b++;
-  }
-  return (*a > *b) - (*a < *b);
-}
-
-extern "C" const char *StrIMatchCpp(const char *needle, const char *haystack)
-{
-  if (!needle || !haystack)
-    return nullptr;
-  if (!*needle)
-    return haystack;
-  for (; *haystack; haystack++) {
-    size_t i = 0;
-    while (needle[i] && ToUpper(needle[i]) == ToUpper(haystack[i]))
-      i++;
-    if (!needle[i])
-      return haystack;
-  }
-  return nullptr;
-}
-
 extern "C" int64_t StrOccCpp(const uint8_t *src, int64_t ch)
 {
   if (!src)

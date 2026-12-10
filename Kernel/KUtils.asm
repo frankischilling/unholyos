@@ -16,7 +16,7 @@ GLOBAL Mem32DevAllocHC,Mem32DevFreeHC,Mem64DevAllocHC,Mem64DevFreeHC
 GLOBAL MemPageTableHC,Scale2MemHC
 GLOBAL BlkPoolAddHC,BlkPoolInitHC,MemPagAllocHC,MemPagFreeHC
 GLOBAL HeapCtrlInitHC,HeapCtrlDelHC
-GLOBAL _STRCPY,_STRCMP,_STRIMATCH,StrOccHC,LstSubHC
+GLOBAL StrOccHC,LstSubHC
 GLOBAL Spaces2TabsHC,StrUtilHC,StrFirstOccHC,StrFirstRemHC,StrLastOccHC,StrLastRemHC
 GLOBAL StrFindHC,WildMatchHC,Tabs2SpacesHC,ScaleIndentHC,MStrUtilHC
 GLOBAL Str2I64HC,Str2DateHC,StrScanHC
@@ -385,7 +385,7 @@ EXTERN ScanCharCpp,ScanKeyCpp,GetKeyCpp,GetCharCpp
 EXTERN Mem32DevAlloc,Mem32DevFree,Mem64DevAlloc,Mem64DevFree,MemPageTable,Scale2Mem
 EXTERN BlkPoolAddCpp,BlkPoolInitCpp,MemPagAllocCpp,MemPagFree,HeapCtrlInitCpp,HeapCtrlDel
 EXTERN MSizeCpp,MSize2Cpp,MHeapCtrlCpp
-EXTERN StrCpyCpp,StrCmpCpp,StrIMatchCpp,StrOccCpp,LstSub
+EXTERN StrOccCpp,LstSub
 EXTERN Spaces2TabsCpp,StrUtilCpp,StrFirstOccCpp,StrFirstRemCpp,StrLastOccCpp,StrLastRemCpp
 EXTERN StrFindCpp,WildMatchCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilCpp
 EXTERN ext
@@ -850,9 +850,6 @@ HOLYC_CPP MemPagAllocHC,MemPagAllocCpp,2
 HOLYC_CPP MemPagFreeHC,MemPagFree,2
 HOLYC_CPP HeapCtrlInitHC,HeapCtrlInitCpp,3
 HOLYC_CPP HeapCtrlDelHC,HeapCtrlDel,1
-HOLYC_CPP _STRCPY,StrCpyCpp,2
-HOLYC_CPP _STRCMP,StrCmpCpp,2
-HOLYC_CPP _STRIMATCH,StrIMatchCpp,2
 HOLYC_CPP StrOccHC,StrOccCpp,2
 HOLYC_CPP LstSubHC,LstSub,2
 HOLYC_CPP Spaces2TabsHC,Spaces2TabsCpp,2
