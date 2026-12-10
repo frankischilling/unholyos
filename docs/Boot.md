@@ -7103,6 +7103,24 @@ build/Linux/TestBoot --interrupt-demo-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/interrupt-demo-reference
 ```
 
+## Original web log demos
+
+The distribution includes Terry A. Davis's `WebLogRep.HC` and
+`WebLogScramble.HC` with the six sample logs from the pinned source.
+The QEMU probe copies the original programs to a writable RedSea RAM
+drive and gives both guests the same synthetic request log. It accepts
+the report's date range and proposed filename, then reopens the
+compressed DolDoc report to check the file hits and download totals.
+The scrambler gets its own confirmation. The probe checks that matching
+addresses still match, distinct clients stay distinct, and every
+request field after the address is preserved.
+
+```sh
+make -j4 test-web-log-demos
+build/Linux/TestBoot --web-log-demos-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/web-log-demos-reference
+```
+
 ## Original PCI interrupt lecture
 
 `Demo/Lectures/PCIInterrupts.HC` is Terry A. Davis's original source

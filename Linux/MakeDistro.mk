@@ -84,6 +84,12 @@ DISTRO_ARGS += $(foreach asset,$(DEBUGGER_DEMOS),--file-at $(asset) $(asset))
 SEARCH_DEMOS := Demo/PhoneNumWords.HC Demo/DolDoc/UnusedDefine.HC Linux/Fixtures/SearchDemosProbe.HC
 DISTRO_MEDIA += $(SEARCH_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(SEARCH_DEMOS),--file-at $(asset) $(asset))
+WEB_LOG_DEMOS := $(addprefix Demo/WebLogDemo/,WebLogRep.HC WebLogScramble.HC \
+	access_150211.LOG access_150212.LOG access_150213.LOG \
+	access_170605.log access_170606.log access_170622.log)
+WEB_LOG_PROBE := Linux/Fixtures/WebLogDemoProbe.HC
+DISTRO_MEDIA += $(WEB_LOG_DEMOS) $(WEB_LOG_PROBE)
+DISTRO_ARGS += $(foreach asset,$(WEB_LOG_DEMOS) $(WEB_LOG_PROBE),--file-at $(asset) $(asset))
 HORIZONTAL_LINES_PROBE := Linux/Fixtures/HorizontalLinesProbe.HC
 DISTRO_MEDIA += $(HORIZONTAL_LINES_PROBE)
 DISTRO_ARGS += --file-at $(HORIZONTAL_LINES_PROBE) $(HORIZONTAL_LINES_PROBE)
