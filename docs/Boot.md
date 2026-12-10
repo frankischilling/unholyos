@@ -184,7 +184,7 @@ build/Linux/TestBoot --task-output-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/task-output-reference
 ```
 
-## Task birth and death
+## Task birth, death, and job waits
 
 `make test-task-wait` runs the HolyC calls from Terry A. Davis's
 `Kernel/KTask.HC`. A child publishes itself in a shared slot, replaces
@@ -193,8 +193,14 @@ The caller checks both task numbers, waits for the child to exit, and
 uses `DeathWait(&term,TRUE)` to close a separate HolyC terminal.
 Autocomplete uses the same death wait when switched off.
 
+The same test starts two waiters while a target task is busy. One waits
+in `TaskWait` and the other waits for a `TaskExe` result in `JobResGet`.
+It checks that both suspended tasks have valid frame pointers and return
+addresses, then releases the target and checks that both waiters finish
+and the queued HolyC expression returns 42.
+
 GCC and Clang builds and the stock TempleOS V5.03 DVD printed
-`Task waits 1F DONE` on QEMU 8.2.2 with a PC machine, one `qemu64`
+`Task waits FF DONE` on QEMU 8.2.2 with a PC machine, one `qemu64`
 CPU and 512 MiB. The reference runner reads the installation and tour
 questions from the VGA display before answering them.
 

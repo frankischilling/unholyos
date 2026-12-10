@@ -29,7 +29,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Kernel/KTask.cpp Kernel/Sched.cpp Kernel/KHashA.cpp Kernel/KHashB.cpp Kernel/KLoad.cpp Kernel/KLoadExports.cpp Kernel/KMathB.cpp Kernel/StrA.cpp \
 	Kernel/KDataTypes.cpp Kernel/KDate.cpp Kernel/KExcept.cpp Kernel/KExts.cpp Kernel/QSort.cpp \
 	Kernel/StrPrint.cpp Kernel/FunSeg.cpp Kernel/KDefine.cpp Kernel/KeyDev.cpp Kernel/StrB.cpp Kernel/StrScan.cpp \
-	Kernel/EdLite.cpp Kernel/Job.cpp $(KERNEL_SERIAL_SRC) \
+	Kernel/EdLite.cpp Kernel/Job.cpp Kernel/JobWait.cpp $(KERNEL_SERIAL_SRC) \
 	Kernel/PCIBIOS.cpp $(KERNEL_MEM_SRC) $(KERNEL_BLKDEV_SRC) Kernel/Compress.cpp \
 	Adam/AMouse.cpp Adam/ADbg.cpp Adam/ARegistry.cpp Adam/InsReg.cpp Adam/Host.cpp Adam/Training.cpp Adam/InFile.cpp Adam/ASnd.cpp Adam/Snd/SndMath.cpp Adam/Snd/SndMusic.cpp Adam/Snd/SndEffects.cpp Adam/Snd/SndFile.cpp Adam/God/GodExt.cpp Adam/God/GodBible.cpp Adam/God/HolySpirit.cpp Adam/God/GodSong.cpp Adam/God/GodDoodle.cpp Adam/AHash.cpp Adam/TaskSettings.cpp Adam/CPURep.cpp Adam/DevInfo.cpp Adam/AutoComplete/ACTask.cpp Adam/AutoComplete/ACInit.cpp Adam/AutoComplete/ACFill.cpp Adam/Ctrls/CtrlsA.cpp Adam/Ctrls/CtrlsBttn.cpp Adam/Menu.cpp Adam/Win.cpp Adam/WinMgr.cpp Adam/WallPaper.cpp Adam/Gr/GrGlbls.cpp Adam/Gr/GrPalette.cpp Adam/Gr/GrDC.cpp Adam/Gr/GrInitB.cpp Adam/Gr/GrMath.cpp \
 	Adam/AMathODE.cpp Adam/AutoComplete/ACDictGen.cpp Adam/Gr/GrBitMap.cpp Adam/Gr/GrPrimatives.cpp Adam/Gr/GrComposites.cpp Adam/Gr/GrScrn.cpp Adam/Gr/GrEnd.cpp Adam/Gr/GrTextBase.cpp \
@@ -608,6 +608,9 @@ $(WINMGR_KERNEL_OBJ): Adam/WinMgr.asm Kernel/KernelA.inc Makefile
 $(filter-out $(WINMGR_KERNEL_OBJ),$(TEST_ASM_OBJ)) $(COMPILER_ASM_OBJ): $(BUILD)/%.asm.o: %.asm Kernel/KernelA.inc Makefile
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -g -F dwarf -f elf64 -o $@ $<
+
+# TaskWait and JobResGet yield with their frames on the HolyC stack.
+$(BUILD)/Kernel/JobWait.o: private KERNEL_CXXFLAGS += -fno-omit-frame-pointer
 
 $(CXX_OBJ) $(TEST_PROBE_OBJ): $(BUILD)/%.o: %.cpp Makefile
 	mkdir -p $(@D)
