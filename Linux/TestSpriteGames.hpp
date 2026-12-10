@@ -54,6 +54,38 @@ static void VerifySpriteGame(CCharacterGraphicsTest &test,std::string_view mode)
   const bool strut=mode.starts_with("--strut"),zing=mode.starts_with("--zing");
   const std::string path=strut ? "T:/Apps/Strut/Run.HC" :
       zing ? "T:/Demo/Games/Zing.HC" : "T:/Demo/Games/ElephantWalk.HC";
+  if (!strut && !zing) {
+    test.enter_setup("Cd(\"T:/Demo/Games\");");
+    test.enter_setup(test.reference ? "CDoc *ewdoc=DocRead(\"ElephantWalk.HC.Z\");" :
+                                      "CDoc *ewdoc=DocRead(\"ElephantWalk.HC\");");
+    test.enter_setup("CDocBin *ewbin=ewdoc->bin_head.next;");
+    test.enter_setup("CDC *ewdc=DCNew(640,480);");
+    constexpr std::array<uint64_t,3> stock_hash{
+        0x06A52E7FF88B8A38ULL,0x4DE712FC66AFBD17ULL,0x4DE712FC66AFBD17ULL};
+    constexpr std::array<size_t,3> stock_pixels{31088,31457,31457};
+    for (unsigned pose=0;pose<3;pose++) {
+      test.enter_setup("DCFill(ewdc,TRANSPARENT);Seed(12345);");
+      if (pose==2)
+        test.enter_setup("DCDepthBufAlloc(ewdc);");
+      test.enter_setup(pose==0 ? "Sprite3ZB(ewdc,320,240,0,ewbin->data,0.0);" :
+                                "Sprite3ZB(ewdc,320,240,0,ewbin->data,0.125);");
+      test.cmd(R"("ELEPHANT %X %X %X\n",ewdc->body,ewbin->data,&ewbin->size;)");
+      const auto data=test.addresses("ELEPHANT ",{640*480,1,8});
+      const auto image=CaptureCompilerMemory(test.vm,
+          test.dir/("elephant-pose-"+std::to_string(pose)+".bin"),data[0],640*480);
+      uint64_t hash=14695981039346656037ULL;
+      size_t pixels=0;
+      for (auto c:image) {
+        hash=(hash^c)*1099511628211ULL;
+        pixels+=c!=TRANSPARENT;
+      }
+      std::cout<<"Elephant pose "<<pose<<" "<<pixels<<" "<<std::hex<<hash
+               <<std::dec<<'\n';
+      Check(hash==stock_hash[pose] && pixels==stock_pixels[pose],
+            "ElephantWalk fixed pose differs from stock");
+    }
+    test.enter_setup("DCDel(ewdc);DocDel(ewdoc);Cd(\"T:/Home\");");
+  }
   const auto first=read(updates);
   test.cmd("ExeFile(\""+path+(test.reference ? ".Z" : "")+"\");");
   if (strut) {
@@ -144,27 +176,31 @@ static void VerifySpriteGame(CCharacterGraphicsTest &test,std::string_view mode)
   } else {
     const auto body=read(dc+offsetof(CDC,body));
     Check(test.in_memory(body,GR_WIDTH*GR_HEIGHT),"Missing desktop bitmap");
-    const auto bounds=[&]() {
+    const auto centroid=[&]() {
       const auto pixels=CaptureCompilerMemory(test.vm,test.dir/"elephant-body.bin",
                                                body,GR_WIDTH*GR_HEIGHT);
-      std::array<int,4> b{640,480,-1,-1};
+      std::array<int64_t,3> b{};
       for (int y=0;y<480;y++)
         for (int x=0;x<640;x++)
           if (pixels[y*640+x]!=TRANSPARENT) {
-            b[0]=std::min(b[0],x); b[1]=std::min(b[1],y);
-            b[2]=std::max(b[2],x); b[3]=std::max(b[3],y);
+            b[0]+=x; b[1]+=y; ++b[2];
           }
+      if (b[2]) {
+        b[0]/=b[2]; b[1]/=b[2];
+      }
       return b;
     };
-    std::array<int,4> initial{};
+    // A capture can occur while Sprite3ZB is drawing. Require a complete
+    // footprint and compare its center rather than rotation-sensitive edges.
+    std::array<int64_t,3> initial{};
     test.wait([&](const auto &) {
-      initial=bounds();
-      return initial[2]-initial[0]>30 && initial[3]-initial[1]>30;
+      initial=centroid();
+      return initial[2]>28000;
     },"ElephantWalk did not render its sprite",80);
     test.key("down");
     test.wait([&](const auto &) {
-      const auto b=bounds();
-      return b[3]>initial[3]+16 && b[1]>initial[1]+16;
+      const auto b=centroid();
+      return b[2]>28000 && b[1]>initial[1]+20 && b[1]<initial[1]+44;
     },"ElephantWalk did not move its sprite down",80);
     test.key("right");
     test.snapshot("elephant-walk");

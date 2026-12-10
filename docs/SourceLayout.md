@@ -2063,6 +2063,10 @@ records.
 `make test-strut test-zing test-elephant-walk` verifies ship editing,
 mass and spring queues, play/edit transitions, arrow velocity and queue
 cleanup, and keyboard movement of the embedded elephant sprite.
+ElephantWalk also checks three fixed seeded raster poses against the
+stock DVD, including a depth-buffer-backed device context. The live
+movement check waits for a complete sprite and measures its centroid,
+so a partially drawn or rotated frame does not count as movement.
 The driver checks the task's callbacks, control queue, ODE queue and
 settings after exit. Reference runs use the same modes with `-reference`
 on the pinned stock DVD.
