@@ -2560,6 +2560,25 @@ build/Linux/TestBoot --unhandled-exception-reference qemu-system-x86_64 \
 
 Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 
+### Original debugger demos
+
+`test-debugger-demos` runs Terry A. Davis's unmodified `Spy.HC` and
+`DbgDemo.HC`. It selects a sleeping HolyC task in Spy, checks the
+32-word stack window and the caller report, then exits to the prompt.
+In DbgDemo it uses Ctrl+Alt+C to break out of the loop and Ctrl+Alt+D
+to stop inside it. It runs `Dr` and `Uf` in the debugger and uses
+`G2` to resume.
+
+```sh
+make -j4 test-debugger-demos
+build/Linux/TestBoot --debugger-demos-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/debugger-demos-reference
+```
+
+The reference test boots the original compressed copies from the DVD.
+Both expand to the same bytes as the pinned Git checkout. Both guests
+use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
+
 ## PC speaker and recorded sound events
 
 `make -j4 test BUILD=build/pc-speaker` builds

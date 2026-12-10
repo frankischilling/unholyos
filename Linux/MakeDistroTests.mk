@@ -31,6 +31,7 @@ DISTRO_APP_TESTS += test-disk-demos
 DISTRO_APP_TESTS += test-file-templates
 DISTRO_APP_TESTS += test-language-templates
 DISTRO_APP_TESTS += test-search-demos
+DISTRO_APP_TESTS += test-debugger-demos
 DISTRO_APP_TESTS += test-dictionary-marker
 DISTRO_APP_TESTS += test-statement-diagnostics test-core-language-demos test-keyboard-lookup
 DISTRO_APP_TESTS += test-global-initializers

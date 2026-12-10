@@ -20,6 +20,7 @@
 #include "TestPrimes.hpp"
 #include "TestRangeDemos.hpp"
 #include "TestSearchDemos.hpp"
+#include "TestDebuggerDemos.hpp"
 #include "TestMulticoreDemos.hpp"
 #include "TestMPRadix.hpp"
 #include "TestCompilerLectures.hpp"
@@ -448,6 +449,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--file-templates" || mode == "--file-templates-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
+      mode == "--debugger-demos" || mode == "--debugger-demos-reference" ||
       mode == "--dictionary-marker" || mode == "--dictionary-marker-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
       mode == "--core-language-demos" || mode == "--core-language-demos-reference" ||
@@ -691,6 +693,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Templates/MultiCore1.HC","MultiCore1.HC",
                             "Demo/Templates");
     }
+    if (mode=="--debugger-demos") {
+      VerifyHostModuleMedia(media,"Demo/DbgDemo.HC","DbgDemo.HC","Demo");
+      VerifyHostModuleMedia(media,"Demo/Spy.HC","Spy.HC","Demo");
+    }
     if (mode=="--search-demos") {
       VerifyHostModuleMedia(media,"Demo/PhoneNumWords.HC","PhoneNumWords.HC","Demo");
       VerifyHostModuleMedia(media,"Demo/DolDoc/UnusedDefine.HC","UnusedDefine.HC","Demo/DolDoc");
@@ -891,6 +897,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--language-templates")) {
       VerifyLanguageTemplates(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--debugger-demos")) {
+      VerifySpyDemo(test);
+      test.RunDebuggerSession(true);
       vm.Quit();
       return 0;
     }
