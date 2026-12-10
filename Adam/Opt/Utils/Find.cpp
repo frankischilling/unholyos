@@ -80,9 +80,11 @@ static int64_t FindFile(const char *needle_str, const char *haystack_filename,
         cnt++;
         if (first_on_line || (fuf_flags & FUF_REPLACE)) {
           first_on_line = false;
-          PutFileLinkCpp(haystack_filename, nullptr, doc_e->y + 1, true);
-          const uint64_t args[]{reinterpret_cast<uintptr_t>(doc_e->tag)};
-          FindPrint(" %s\n", 1, args);
+          if (!IsSilentCpp()) {
+            PutFileLinkCpp(haystack_filename, nullptr, doc_e->y + 1, true);
+            const uint64_t args[]{reinterpret_cast<uintptr_t>(doc_e->tag)};
+            FindPrint(" %s\n", 1, args);
+          }
         }
         if (!(fuf_flags & FUF_REPLACE)) {
           src++;
