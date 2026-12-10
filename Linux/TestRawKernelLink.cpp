@@ -48,7 +48,13 @@ static void Store(Bytes &bytes,size_t offset,const T &value)
   std::memcpy(bytes.data()+offset,&value,sizeof(value));
 }
 
-static Elf64_Shdr FindSection(const Bytes &elf,const char *name)
+static size_t SectionOffset(const Bytes &elf,unsigned index)
+{
+  const auto h=Record<Elf64_Ehdr>(elf,0);
+  return h.e_shoff+index*sizeof(Elf64_Shdr);
+}
+
+static unsigned FindSectionIndex(const Bytes &elf,const char *name)
 {
   const auto h=Record<Elf64_Ehdr>(elf,0);
   const auto names=Record<Elf64_Shdr>(elf,h.e_shoff+h.e_shstrndx*sizeof(Elf64_Shdr));
@@ -56,9 +62,28 @@ static Elf64_Shdr FindSection(const Bytes &elf,const char *name)
     const auto s=Record<Elf64_Shdr>(elf,h.e_shoff+i*sizeof(Elf64_Shdr));
     if (std::strcmp(reinterpret_cast<const char *>(elf.data()+names.sh_offset+s.sh_name),
                     name)==0)
-      return s;
+      return i;
   }
   throw std::runtime_error("Missing test ELF section "+std::string(name));
+}
+
+static Elf64_Shdr FindSection(const Bytes &elf,const char *name)
+{
+  return Record<Elf64_Shdr>(elf,SectionOffset(elf,FindSectionIndex(elf,name)));
+}
+
+static size_t FindSymbolOffset(const Bytes &elf,const char *name)
+{
+  const auto table=FindSection(elf,".symtab");
+  const auto strings=Record<Elf64_Shdr>(elf,SectionOffset(elf,table.sh_link));
+  for (size_t at=0;at<table.sh_size;at+=sizeof(Elf64_Sym)) {
+    const auto offset=table.sh_offset+at;
+    const auto sym=Record<Elf64_Sym>(elf,offset);
+    if (std::strcmp(reinterpret_cast<const char *>(elf.data()+strings.sh_offset+sym.st_name),
+                    name)==0)
+      return offset;
+  }
+  throw std::runtime_error("Missing test ELF symbol "+std::string(name));
 }
 
 static uint64_t CompileStamp(const Bytes &elf)
@@ -84,7 +109,7 @@ static uint64_t CompileStamp(const Bytes &elf)
 }
 
 static void VerifyRejected(std::vector<CNativeLinkObject> objects,uint64_t stamp,
-                           int64_t expected)
+                           int64_t expected,const char *label="raw kernel input")
 {
   size_t size=1;
   int64_t error=-1;
@@ -92,7 +117,7 @@ static void VerifyRejected(std::vector<CNativeLinkObject> objects,uint64_t stamp
   const bool okay=!result && !size && error==expected;
   NativeLinkFree(result);
   if (!okay)
-    throw std::runtime_error("Malformed raw kernel link result "+std::to_string(error)+
+    throw std::runtime_error(std::string(label)+": malformed raw kernel link result "+std::to_string(error)+
                              ", expected "+std::to_string(expected));
 }
 
@@ -139,6 +164,90 @@ static void VerifyMalformed(const std::vector<CNativeLinkObject> &objects,
   const auto names=FindSection(bad,".shstrtab");
   bad[names.sh_offset+FindSection(bad,".boot16").sh_name+1]='x';
   verify(NL_SECTION);
+}
+
+static void VerifyFixedLayout(const std::vector<CNativeLinkObject> &objects,
+                              const std::vector<Bytes> &inputs,
+                              const std::vector<std::string> &paths,
+                              const Bytes &linked,uint64_t stamp)
+{
+  auto index=[&](const char *name) {
+    const auto path="T:/RawKernel/Kernel/"+std::string(name);
+    const auto it=std::find(paths.begin(),paths.end(),path);
+    if (it==paths.end())
+      throw std::runtime_error("Missing raw kernel test input "+path);
+    return size_t(it-paths.begin());
+  };
+  const auto exports=index("KLoadExports.o"),boot16=index("KStart16.asm.o"),
+             boot32=index("KStart32.asm.o");
+  auto list=objects;
+  bool failed=false;
+  auto reject=[&](size_t i,const Bytes &bad,int64_t error,const char *label) {
+    list[i]={bad.data(),bad.size()};
+    try {
+      VerifyRejected(list,stamp,error,label);
+    } catch (const std::exception &e) {
+      std::cerr<<e.what()<<'\n';
+      failed=true;
+    }
+    list[i]=objects[i];
+  };
+
+  // Keep the actual export records intact but extend their ELF-only section
+  // one byte into the reserved fixed bootstrap area.
+  auto bad=inputs[exports];
+  const auto at=SectionOffset(bad,FindSectionIndex(bad,".kernel_exports"));
+  auto section=Record<Elf64_Shdr>(bad,at);
+  const auto placed=FindSection(linked,".kernel_exports");
+  const auto padding=SYS_FIXED_AREA+1-placed.sh_addr-placed.sh_size;
+  const auto offset=(bad.size()+section.sh_addralign-1)&~(section.sh_addralign-1);
+  bad.resize(offset);
+  bad.insert(bad.end(),inputs[exports].begin()+section.sh_offset,
+             inputs[exports].begin()+section.sh_offset+section.sh_size);
+  section.sh_offset=offset;
+  section.sh_size+=padding;
+  bad.resize(offset+section.sh_size);
+  Store(bad,at,section);
+  reject(exports,bad,NL_OVERFLOW,"Export metadata overlaps fixed bootstrap area");
+
+  auto move=[&](size_t i,const char *name,const char *section_name,uint64_t value,
+                const char *label) {
+    auto object=inputs[i];
+    const auto at=FindSymbolOffset(object,name);
+    auto sym=Record<Elf64_Sym>(object,at);
+    sym.st_shndx=FindSectionIndex(object,section_name);
+    sym.st_value=value;
+    Store(object,at,sym);
+    reject(i,object,NL_SYMBOL,label);
+  };
+  move(boot32,"CORE0_32BIT_INIT",".data",0,"32-bit entry in data");
+  move(boot32,"CORE0_32BIT_INIT",".boot32",
+       FindSection(inputs[boot32],".boot32").sh_size,"32-bit entry past code");
+  move(boot16,"SYS_RUN_LEVEL",".boot16",
+       FindSection(inputs[boot16],".boot16").sh_size-1,"Run-level field crosses section end");
+
+  // The original configuration data is read by packed kernel code. Moving
+  // it into .kernel_exports leaves those relocations targeting ELF metadata
+  // that the packer will replace with its generated patch table.
+  bad=inputs[boot32];
+  const auto h=Record<Elf64_Ehdr>(bad,0);
+  const auto names_at=SectionOffset(bad,h.e_shstrndx);
+  auto names=Record<Elf64_Shdr>(bad,names_at);
+  const auto ro_at=SectionOffset(bad,FindSectionIndex(bad,".rodata"));
+  auto ro=Record<Elf64_Shdr>(bad,ro_at);
+  const auto old_names=names.sh_offset;
+  names.sh_offset=bad.size();
+  bad.insert(bad.end(),inputs[boot32].begin()+old_names,
+             inputs[boot32].begin()+old_names+names.sh_size);
+  constexpr char metadata_name[]=".kernel_exports";
+  ro.sh_name=names.sh_size;
+  bad.insert(bad.end(),metadata_name,metadata_name+sizeof(metadata_name));
+  names.sh_size+=sizeof(metadata_name);
+  Store(bad,names_at,names);
+  Store(bad,ro_at,ro);
+  reject(boot32,bad,NL_RELOCATION,"Packed code references discarded metadata");
+  if (failed)
+    throw std::runtime_error("Fixed kernel layout validation failed");
 }
 
 struct CTestExport
@@ -230,6 +339,7 @@ int main(int argc,char **argv)
     VerifyExports(Bytes(seed_image.get(),seed_image.get()+seed_size),
                   Bytes(image.get(),image.get()+image_size));
     VerifyMalformed(objects,inputs.front(),stamp);
+    VerifyFixedLayout(objects,inputs,paths,Bytes(elf.get(),elf.get()+size),stamp);
     std::ofstream output(argv[3],std::ios::binary);
     output.write(reinterpret_cast<const char *>(elf.get()),size);
     std::ofstream packed(argv[4],std::ios::binary);
@@ -244,7 +354,7 @@ int main(int argc,char **argv)
     if (!output || !packed || !list)
       throw std::runtime_error("Cannot write raw kernel link evidence");
     std::cout<<"Statically linked "<<objects.size()<<" raw kernel objects: "
-             <<size<<" ELF bytes, "<<image_size<<" packed bytes; 7 malformed links rejected\n";
+             <<size<<" ELF bytes, "<<image_size<<" packed bytes; 12 malformed links rejected\n";
     return 0;
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n';

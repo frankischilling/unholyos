@@ -1154,6 +1154,12 @@ static CNativeLinkError KernelReachable(CNativeLink &link)
           auto &dependency=link.sections[section];
           if (!dependency.output_section || dependency.discarded)
             return NL_RELOCATION;
+          // The packer replaces .kernel_exports with the boot patch table.
+          // Its actual input symbols cannot be referenced by packed sections.
+          // The undefined script symbol SYS_KERNEL_END is handled above.
+          if (dependency.output_section==KS_EXPORTS &&
+              link.sections[s.sh.info].output_section!=KS_EXPORTS)
+            return NL_RELOCATION;
           if (!dependency.live) {
             dependency.live=true;
             changed=true;
@@ -1202,8 +1208,12 @@ static CNativeLinkError KernelLayout(CNativeLink &link,CKernelLink &kernel,uint6
       out.align=8;
     if (kind==KS_EXPORTS)
       out.align=16;
-    if (kind==KS_BSS)
+    if (kind==KS_BSS) {
+      // Kernel.ld reserves SYS_FIXED_AREA through the start of BSS.
+      if (at>SYS_FIXED_AREA)
+        return NL_OVERFLOW;
       at=KS_BSS_BASE;
+    }
     if (!LinkAlign(at,out.align))
       return NL_OVERFLOW;
     out.addr=at;
@@ -1244,13 +1254,21 @@ static CNativeLinkError KernelLayout(CNativeLink &link,CKernelLink &kernel,uint6
   const auto boot=kernel.output[KS_BOOT16];
   const auto patch=kernel.output[KS_EXPORTS].addr;
   const auto bss_end=kernel.output[KS_BSS].addr+kernel.output[KS_BSS].size;
-  auto symbol=[&](const char *name,uint64_t &value) {
-    auto index=LinkFindSymbol(link,name);
-    return index!=LINK_NONE && LinkSymbolOffset(link,index,value) &&
-           link.sections[link.symbols[index].sym.section].live;
+  auto symbol=[&](const char *name,unsigned kind,size_t width,uint64_t &value) {
+    const auto index=LinkFindSymbol(link,name);
+    if (index==LINK_NONE || !LinkSymbolOffset(link,index,value))
+      return false;
+    const auto &sym=link.symbols[index].sym;
+    const auto &s=link.sections[sym.section];
+    return s.live && s.output_section==kind &&
+           LinkRange(sym.value,width,s.sh.size);
   };
-  if (!symbol("SYS_KERNEL",base) || !symbol("CORE0_32BIT_INIT",core) ||
-      !symbol("SYS_RUN_LEVEL",run) || !symbol("SYS_COMPILE_TIME",time))
+  // KStart16.asm begins SYS_KERNEL with a near rel16 jump and stores the
+  // run level and timestamp as DD and DQ. KStart32.asm begins executable code.
+  if (!symbol("SYS_KERNEL",KS_BOOT16,3,base) ||
+      !symbol("CORE0_32BIT_INIT",KS_BOOT32,1,core) ||
+      !symbol("SYS_RUN_LEVEL",KS_BOOT16,sizeof(uint32_t),run) ||
+      !symbol("SYS_COMPILE_TIME",KS_BOOT16,sizeof(uint64_t),time))
     return NL_SYMBOL;
   if (boot.addr!=KS_BASE || base!=KS_BASE+BIN_HEADER_SIZE ||
       time<boot.addr || time+8>boot.addr+512 || boot.size>0x10020 ||

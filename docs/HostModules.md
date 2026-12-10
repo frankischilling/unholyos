@@ -677,6 +677,12 @@ garbage collection. It supports the x86-64 absolute, PC-relative and GOT
 relocations used by the production objects. It discards linker-script
 metadata and debug sections, selects COMDAT groups and checks bounds,
 duplicate definitions, relocation overlap and unresolved symbols.
+The startup symbols must reside in their expected boot sections with
+enough input bytes for the entry instruction or data field. The export
+metadata must end before the fixed bootstrap records at 0x100000.
+Packed sections may reference the script's SYS_KERNEL_END symbol,
+but cannot reference input symbols in the export metadata that the
+packer replaces.
 It does not implement a general linker-script interpreter, string
 merging, GOT relaxation, common or TLS symbols, or complete debug tables.
 The resulting addresses and image sizes can differ from GNU ld.
