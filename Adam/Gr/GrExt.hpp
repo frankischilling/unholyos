@@ -66,8 +66,6 @@ extern "C" int64_t GrPeek0Cpp(CDC *dc, int64_t x, int64_t y);
 extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img);
 void GrBindBitmapSource(CHashFun &blot,CHashFun &diff);
 void GrBindBlot3Source(CHashFun &blot,CHashFun *transform);
-void GrBindHLineSource(CHashFun &line);
-void GrBindVLineSource(CHashFun &line);
 void GrBindLineSource(CHashFun &line);
 void GrBindFloodFillSource(CHashFun &fill);
 CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page);

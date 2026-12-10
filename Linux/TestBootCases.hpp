@@ -804,6 +804,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"invalid-ode-factor", "adam", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
       {"failed-graphics-init", "adam", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
       {"malformed-graphics-math", "adam", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
+      {"malformed-graphics-primitives", "adam", CBootPhase::AdamSourceFailed, "Gr/GrPrimatives.HC"},
       {"boot-without-native-adam-sources", "desktop", CBootPhase::Desktop}};
   Check(group.empty() || std::ranges::any_of(cases, [&](const CCase &test) {
     return test.group == group;
@@ -859,10 +860,10 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
           // Preserve the extent and the earlier successful source files.
           constexpr std::string_view malformed = "U0 AdamBad( {";
           auto start = taskrep_start;
-          if (test.adam_source == "Gr/GrMath.HC") {
+          if (test.adam_source.starts_with("Gr/")) {
             const auto gr = FindRedSeaEntry(original, adam_dir, "Gr");
             const auto entry = FindRedSeaEntry(original, ReadLE(original, gr + 40, 8),
-                                               "GrMath.HC");
+                                               test.adam_source.substr(3));
             start = ReadLE(original, entry + 40, 8) * 512;
           }
           std::copy(malformed.begin(), malformed.end(), image.begin() + start);

@@ -153,7 +153,10 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       !AdamGraphicsArrays(table,nullptr,adam_math_arrays))
     return graphics_math;
   constexpr const char *graphics_bitmap="/Adam/Gr/GrBitMap.HC";
-  if (!AdamSourceLoad(graphics_bitmap,retained_code))
+  // Later source files emit direct calls. Bind the depth spans in the private
+  // namespace before compiling those callers; MakeGrAbort restores the bodies.
+  if (!AdamSourceLoad(graphics_bitmap,retained_code) ||
+      !GrStageDepthLineSources(table,startup))
     return graphics_bitmap;
   constexpr const char *graphics_primitives="/Adam/Gr/GrPrimatives.HC";
   if (!AdamSourceLoad(graphics_primitives,retained_code))
@@ -203,15 +206,9 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
 
 const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
 {
-  // Publish native adapters only after all startup source files have loaded.
+  // Finish the remaining native adapters after all startup source files have loaded.
   if (!GrInitStart(table))
     return "/Adam/Gr/GrInitB.HC";
-  auto *line=reinterpret_cast<CHashFun *>(HashSingleTableFind("GrHLine",table,HTT_FUN));
-  if (line && line->exe_addr && line->cls.sym.dbg_info)
-    GrBindHLineSource(*line);
-  line=reinterpret_cast<CHashFun *>(HashSingleTableFind("GrVLine",table,HTT_FUN));
-  if (line && line->exe_addr && line->cls.sym.dbg_info)
-    GrBindVLineSource(*line);
   MeshClipBind(startup.vertices,startup.triangles);
   gr_point_offsets={
       reinterpret_cast<const int64_t *>(AdamSourceGlobal(table,"gr_x_offsets")->data_addr),
@@ -221,6 +218,7 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
 
 void MakeGrAbort(const CGrStartup &startup)
 {
+  GrUnstageDepthLineSources(startup);
   if (startup.prepared)
     GrInitAbort(startup.old_palette);
 }
