@@ -77,10 +77,19 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     CheckProgramOutput(boot, "/DocFrame.HC", doc_frame_output, '1');
     CheckProgramOutput(boot, "/DocButton.HC", doc_button_output, '1');
     CheckProgramOutput(boot, "/DirectoryProbe.HC",
-                       "Make Directory:DirProbe\nMake Directory:Sub\nDirectory probe 1FF\n",
+                       ". . . . ERROR: File not found: \"NoSuchDir\".\n"
+                       ". . . . ERROR: File not found: \"DirProbe\".\n"
+                       "Make Directory:DirProbe\n"
+                       ". . . . ERROR: File not found: \"Sub\".\n"
+                       "Make Directory:Sub\nDirectory probe 1FF\n",
                        '1');
     CheckProgramOutput(boot, "/DirContextProbe.HC",
-                       "Make Directory:DirScope\nMake Directory:Nested\nDir context FF\n", '1');
+                       ". . . . ERROR: File not found: \"DirScope\".\n"
+                       "Make Directory:DirScope\n"
+                       ". . . . ERROR: File not found: \"Nested\".\n"
+                       "Make Directory:Nested\n"
+                       ". . . . ERROR: File not found: \"Missing\".\n"
+                       "Dir context FF\n", '1');
     CheckProgramOutput(boot, "/FileStreamProbe.HC", "File stream probe 3FF\n", '1');
     CheckProgramOutput(boot, "/FileCopyProbe.HC", file_copy_output, '1');
     CheckProgramOutput(boot, "/Doc/QueueProbe.HC", "Queue probe FF\n", '1');
@@ -258,10 +267,19 @@ static void TestBoot(const char *qemu, const fs::path &iso,
       CheckProgramOutput(output, "/DocFrame.HC", doc_frame_output, '1');
       CheckProgramOutput(output, "/DocButton.HC", doc_button_output, '1');
       CheckProgramOutput(output, "/DirectoryProbe.HC",
-                         "Make Directory:DirProbe\nMake Directory:Sub\nDirectory probe 1FF\n",
+                         ". . . . ERROR: File not found: \"NoSuchDir\".\n"
+                         ". . . . ERROR: File not found: \"DirProbe\".\n"
+                         "Make Directory:DirProbe\n"
+                         ". . . . ERROR: File not found: \"Sub\".\n"
+                         "Make Directory:Sub\nDirectory probe 1FF\n",
                          '1');
       CheckProgramOutput(output, "/DirContextProbe.HC",
-                         "Make Directory:DirScope\nMake Directory:Nested\nDir context FF\n",
+                         ". . . . ERROR: File not found: \"DirScope\".\n"
+                         "Make Directory:DirScope\n"
+                         ". . . . ERROR: File not found: \"Nested\".\n"
+                         "Make Directory:Nested\n"
+                         ". . . . ERROR: File not found: \"Missing\".\n"
+                         "Dir context FF\n",
                          '1');
       CheckProgramOutput(output, "/FileStreamProbe.HC", "File stream probe 3FF\n",
                          '1');

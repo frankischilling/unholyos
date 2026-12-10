@@ -402,13 +402,12 @@ extern "C" char *DirFileCpp(const char *dirname, const char *name,
   auto *dir = DirNameAbs(dirname, task);
   if (!dir)
     return nullptr;
-  const auto *dv = *dir && dir[1] == ':' ? PathDrive(task, dir[0]) : nullptr;
   const char *ext = extension ? extension : "";
   auto *suffix = Join(*ext && *ext != '.' ? "." : "", "", ext, "", hc);
   char *fallback = nullptr;
-  if (dv && suffix) {
+  if (suffix) {
     auto *slash = LastSlash(dir);
-    while (slash && !FsIsDir(*dv, dir + 2)) {
+    while (slash && !IsDirCpp(dir)) {
       *slash = 0;
       slash = LastSlash(dir);
     }
@@ -418,11 +417,8 @@ extern "C" char *DirFileCpp(const char *dirname, const char *name,
                           : StrNew(dir, hc);
       if (!candidate)
         break;
-      CRedSeaDirEntry entry;
-      size_t prefix;
       if ((!*suffix && (!name || !*name)) ||
-          FsFileLookup(*dv, candidate + 2, false, false, entry, prefix) ||
-          FsIsDir(*dv, candidate + 2)) {
+          FileFindCpp(candidate, nullptr, 0)) {
         Free(fallback);
         fallback = candidate;
         break;

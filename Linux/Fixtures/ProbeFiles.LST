@@ -25,6 +25,7 @@ DirectoryLockProbe
 WholeFileReadProbe
 FileFindOrderProbe
 FileNameDiagnosticProbe
+DirectoryPathProbe
 KernelHelpersProbe
 DirectoryScanLockProbe
 StorageLifecycleNativeProbe
