@@ -14,7 +14,7 @@ extern "C" void ProgressBarsRegTfCpp(const char *path)
   uint64_t args[PROGRESS_BARS_NUM];
   for (int64_t i=0;i<PROGRESS_BARS_NUM;i++) {
     auto t0=sys_progresses[i].t0;
-    args[i]=(t0<<1) ? F64SubBits(t,t0) : 0;
+    args[i]=t0 ? F64SubBits(t,t0) : 0;
   }
   RegWriteCpp(path,
       "progress1_tf=%0.3f;progress2_tf=%0.3f;\n"

@@ -5579,8 +5579,10 @@ the caller's hash table before clearing the progress records, as in
 `Kernel/KMisc.HC::ProgressBarsRst`. Adam installs the typed callback in its
 own namespace. `Adam/WinRegistry.cpp` holds the registry callback from
 `Adam/Win.HC` in the loaded Adam module so its code stays outside the
-DVD boot kernel. `ProgressResetProbe.HC` checks the inherited
-callback, a missing callback, and a task-local override that can throw.
+DVD boot kernel. The timer check uses the stored bits, so a negative-zero
+start time still records elapsed time. `ProgressResetProbe.HC` checks the
+inherited callback, a missing callback, and a task-local override that can
+throw.
 The probe also checks the sizes and field offsets of `CHashExport` and
 `CHashImport`, which inherit the `CHashSrcSym` metadata from `KernelA.HH`.
 

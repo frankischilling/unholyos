@@ -21,6 +21,7 @@ U0 ProgressResetProbe()
   CHashFun *native=HashFind("ProgressBarsRegTf",saved,HTT_FUN);
   CHashExport *hook;
   I64 checks=0,error=0;
+  F64 reset_time;
   Bool suspended=Suspend(sys_winmgr_task);
 
   if (native && native->exe_addr && native->arg_cnt==1 &&
@@ -29,10 +30,11 @@ U0 ProgressResetProbe()
   try {
     progress1_t0=tS-3.0;
     progress2_t0(U64)=0x8000000000000000;
+    reset_time=tS;
     ProgressBarsRst(path);
     if (!progress1_t0) {
       RegExe(path);
-      if (2.0<progress1_tf<4.0 && !progress2_tf &&
+      if (2.0<progress1_tf<4.0 && reset_time-1.0<progress2_tf<reset_time+1.0 &&
           !progress3_tf && !progress4_tf)
         checks|=2;
     }
