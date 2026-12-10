@@ -1546,7 +1546,11 @@ spans in `GrBitMap.HC`. They interpolate 32.32 depth from the original
 endpoints, apply window scroll and clipping, and keep the reference
 dither sample order even for rejected pixels. Solid copy and mono spans
 in offscreen or on-top contexts check depth and write the source color
-directly. After Adam loads the graphics source, the `GrHLine` adapter in
+directly. Adam stages the `GrHLine` and `GrVLine` adapters immediately after
+loading `GrBitMap.HC`, before compiling callers in `GrPrimatives.HC`.
+The namespace remains private; a startup failure restores both compiled
+entry addresses and fallback pointers before freeing the source code.
+The `GrHLine` adapter in
 `GrBitMapDepth.asm` calls the constant-depth offscreen span path in
 `GrBitMapDepth.cpp`. It tests eight pixels in four independent pairs,
 writes a full color word when all eight pass, skips wholly rejected
