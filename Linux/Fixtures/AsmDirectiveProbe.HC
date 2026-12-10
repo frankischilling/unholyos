@@ -48,6 +48,23 @@ ASM_MOFFS32::
 ASM_MOFFS_END::
 }
 
+asm {
+USE16
+ASM_X87_MEM16::
+  FLD U64 [EAX]
+  FMUL ST0,U64 [ECX]
+  FSTP U64 8[EBX]
+USE32
+ASM_X87_MEM32::
+  FLD U64 [EAX]
+  FMUL ST0,U64 [ECX]
+  FSTP U64 8[EBX]
+ASM_X87_MEM_END::
+}
+
+_extern ASM_X87_MEM16 U8 asm_x87_mem16;
+_extern ASM_X87_MEM32 U8 asm_x87_mem32;
+_extern ASM_X87_MEM_END U8 asm_x87_mem_end;
 _extern ASM_MOFFS16 U8 asm_moffs16;
 _extern ASM_MOFFS32 U8 asm_moffs32;
 _extern ASM_MOFFS_END U8 asm_moffs_end;
@@ -71,6 +88,14 @@ U0 AsmDirectiveCheck()
       p[17](U16)==0x418B && p[19]==0x44 &&
       &asm_moffs_end-&asm_moffs16==30)
     checks|=0x20;
+  p=&asm_x87_mem16;
+  if (&asm_x87_mem32-p==10 && p[0](U32)==0x6700DD67 &&
+      p[4](U16)==0x09DC && p[6](U32)==0x085BDD67)
+    checks|=0x40;
+  p=&asm_x87_mem32;
+  if (&asm_x87_mem_end-p==7 && p[0](U32)==0x09DC00DD &&
+      p[4](U16)==0x5BDD && p[6]==8)
+    checks|=0x80;
   "Asm directives %X DONE\n",checks;
 }
 AsmDirectiveCheck;

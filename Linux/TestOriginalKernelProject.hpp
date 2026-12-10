@@ -92,6 +92,9 @@ static int TestOriginalKernelProject(const char *qemu, const fs::path &seed,
       Check(pos!=std::string::npos,"An installer project did not compile without warnings");
       pos+=clean.size();
     }
+    Check(output.find("no size specified at B:/Compiler/")==std::string::npos &&
+              output.find("no size specified at B:/Kernel/")==std::string::npos,
+          "An original project emitted an assembler size warning");
     vm.Command(R"({"execute":"stop"})");
     const auto kernel=CaptureGuestFile(vm,build,output,"Kernel.BIN.C");
     const auto compiler_file=CaptureGuestFile(vm,build,output,"Compiler.BIN.Z");
