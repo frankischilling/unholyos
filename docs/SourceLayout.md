@@ -6086,6 +6086,10 @@ and skips header and footer adjustment when they leave no content rows.
 which counts a page break as one byte and emits its full markup.
 UnholyOS allocates for the full output. Length-based callers such as
 `DocWrite` still use the shorter count.
+The two save passes process ordinary text in spans. For escaped text,
+each span ends at the next dollar that needs to be doubled. The DVD's
+original `MenuSprite.HC` and `NumBible.HC` exercise embedded sprite
+selection and a multi-megabyte DolDoc save.
 
 `Adam/AHash.cpp` follows `Who`, `HashDepthRep`, `DocHelpIdx`, and
 `PopUpHelpIndex` from `Adam/AHash.HC`. Help reports use topics and help

@@ -131,10 +131,18 @@ static size_t SaveDoc(CDocOut &out, const CDoc &doc)
       break;
     case DOCT_TEXT:
       if (PlainEntry(*entry)) {
-        for (auto *src = entry->tag; src && *src; src++) {
-          out.Put(*src);
-          if (escape_dollars && *src == '$')
-            out.Put('$');
+        auto *src=entry->tag;
+        if (!escape_dollars) {
+          out.Put(src);
+        } else if (src) {
+          auto *start=src;
+          for (;*src;src++)
+            if (*src=='$') {
+              out.Put(start,src-start+1);
+              out.Put('$');
+              start=src+1;
+            }
+          out.Put(start,src-start);
         }
         break;
       }

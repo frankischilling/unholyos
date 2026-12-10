@@ -294,6 +294,7 @@ static void PrintBootUsage(const char *program)
             << " --disk-demos[-reference] qemu image.iso capture-dir\n"
             << " --dictionary-marker[-reference] qemu image.iso capture-dir\n"
             << " --doldoc-demos[-reference] qemu image.iso capture-dir\n"
+            << " --doldoc-sprite-menu[-reference] qemu image.iso capture-dir\n"
             << " --core-language-demos[-reference] qemu image.iso capture-dir\n"
             << " --keyboard-lookup[-reference] qemu image.iso capture-dir\n"
             << " --statement-diagnostics[-reference] qemu image.iso capture-dir\n"
