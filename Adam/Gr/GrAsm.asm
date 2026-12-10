@@ -144,17 +144,6 @@ GrUpdateVGAWords:
 	JE	%%advance
 	MOV	[R8+RCX*8],RAX
 
-	; A solid eight-pixel word needs only one bit in each color plane.
-	MOV	RDX,RAX
-	ROR	RDX,8
-	CMP	RDX,RAX
-	JNE	%%mixed
-	AND	EAX,15
-	LEA	RDX,[REL GrSolidPlanes]
-	MOV	EAX,[RDX+RAX*4]
-	JMP	%%write
-%%mixed:
-
 	GR_TRANSPOSE_BITS 7,R11
 	GR_TRANSPOSE_BITS 14,R12
 	; Only the low four rows are used after the last swap.
@@ -164,7 +153,6 @@ GrUpdateVGAWords:
 	AND	EDX,0xF0F0F0F0
 	XOR	EAX,EDX
 
-%%write:
 	MOV	[RDI+RCX],AL
 	MOV	[RBX+RCX],AH
 	SHR	EAX,16
@@ -180,8 +168,6 @@ DCBlotColor4:
 	PUSH	RBX
 	PUSH	RBP
 	PUSH	R12
-	PUSH	R13
-	PUSH	R14
 	MOV	R11,0x00AA00AA00AA00AA
 	MOV	R12,0x0000CCCC0000CCCC
 	MOV	R8,RDX
@@ -190,58 +176,20 @@ DCBlotColor4:
 	LEA	R10,[RBX+RCX]
 	LEA	RBP,[R10+RCX]
 	XOR	ECX,ECX
-	MOV	R14,R9
-	AND	R14,-8
-	JZ	.tail
-.group:
-	; Clean groups have no stores. Process dirty groups in source order
-	; so an overlapping buffer retains the original forward traversal.
-	MOV	RAX,[RSI+RCX*8]
-	CMP	RAX,[R8+RCX*8]
-	JNE	.dirty
-	MOV	RAX,[RSI+RCX*8+8]
-	XOR	RAX,[R8+RCX*8+8]
-%assign word 2
-%rep 6
-	MOV	RDX,[RSI+RCX*8+word*8]
-	XOR	RDX,[R8+RCX*8+word*8]
-	OR	RAX,RDX
-%assign word word+1
-%endrep
-	JNZ	.dirty
-	ADD	RCX,8
-	JMP	.more
-.dirty:
-	LEA	R13,[RCX+8]
-.pair:
+	; Process an odd first word before the paired loop.
+	TEST	R9B,1
+	JNZ	.second
+.next:
 	GR_PACK_COLOR4_WORD
+.second:
 	GR_PACK_COLOR4_WORD
-	CMP	RCX,R13
-	JB	.pair
-.more:
-	CMP	RCX,R14
-	JB	.group
-.tail:
 	CMP	RCX,R9
-	JAE	.restore
-	GR_PACK_COLOR4_WORD
-	JMP	.tail
-.restore:
-	POP	R14
-	POP	R13
+	JB	.next
 	POP	R12
 	POP	RBP
 	POP	RBX
 .done:
 	RET
-
-ALIGN 4
-GrSolidPlanes:
-%assign color 0
-%rep 16
-	DD ((color&1)*0xFF)|(((color>>1)&1)*0xFF00)|(((color>>2)&1)*0xFF0000)|(((color>>3)&1)*0xFF000000)
-%assign color color+1
-%endrep
 
 ; SysV registers carry task, x and y. The HolyC entry uses the kernel adapter.
 IsPixCovered0Cpp:
