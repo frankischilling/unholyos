@@ -361,39 +361,39 @@ static void WinTile(bool vert)
   } while (task != sys_winmgr_task);
 
   int64_t i = 0;
-  CTask *last_task = nullptr;
+  CTask *last_task = CurrentTask();
   do {
     if (!(task->win_inhibit & WIF_SELF_FOCUS)) {
       int64_t no_border = !!(task->display_flags & DISPLAYF_NO_BORDER);
       int64_t c = cnt - (i & ~3);
-      if (c > 4)
+      if (!c)
+        c = 1;
+      else if (c > 4)
         c = 4;
       if (vert) {
         auto horz_size = TEXT_COLS / c;
         WinHorzCpp((i & 3) * horz_size + 1 - no_border,
-                   (i & 3) == 3 ? TEXT_COLS - 2 :
-                                  ((i & 3) + 1) * horz_size - 1 + no_border,
-                   task);
+                   ((i & 3) + 1) * horz_size - 1 + no_border, task);
         WinVertCpp(2 - no_border, GrTextRows() - 2 + no_border, task);
+        if ((i & 3) == 3)
+          WinHorzCpp(task->win_left, TEXT_COLS - 2, task);
       } else {
         auto vert_size = (GrTextRows() - 1) / c;
         WinHorzCpp(1 - no_border, TEXT_COLS - 2 + no_border, task);
         WinVertCpp((i & 3) * vert_size + 2 - no_border,
-                   (i & 3) == 3 ? GrTextRows() - 2 :
-                                  ((i & 3) + 1) * vert_size + no_border,
-                   task);
+                   ((i & 3) + 1) * vert_size + no_border, task);
+        if ((i & 3) == 3)
+          WinVertCpp(task->win_top, GrTextRows() - 2, task);
       }
       last_task = task;
       ++i;
     }
     task = task->last_task;
   } while (task != sys_winmgr_task);
-  if (last_task) {
-    if (vert)
-      WinHorzCpp(last_task->win_left, TEXT_COLS - 2, last_task);
-    else
-      WinVertCpp(last_task->win_top, GrTextRows() - 2, last_task);
-  }
+  if (vert)
+    WinHorzCpp(last_task->win_left, TEXT_COLS - 2, last_task);
+  else
+    WinVertCpp(last_task->win_top, GrTextRows() - 2, last_task);
   SetRFlags(flags);
 }
 

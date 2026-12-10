@@ -246,6 +246,7 @@ ADAM_STARTUP_PROBES += Linux/Fixtures/AdamPaletteProbe.HC Linux/Fixtures/AdamPal
 ADAM_STARTUP_PROBES += Linux/Fixtures/AdamDCProbe.HC Linux/Fixtures/AdamDCAOTProbe.HC Linux/Fixtures/AdamGrInitProbe.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/GrMathDefaultProbe.HC Linux/Fixtures/GrMathAOTProbe.HC Linux/Fixtures/GrScreenAOTProbe.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/GrScrnBlotProbe.HC
+ADAM_STARTUP_PROBES += Linux/Fixtures/GrTextCompositionProbe.HC
 DEV_INFO_TEST_ISO := $(BUILD)/dev-info-test.iso
 DEV_INFO_PROBES := $(addprefix Linux/Fixtures/,DevInfoProbe.HC DevInfoSource.HC PCIBIOSProbe.HC PCIBIOSBuild.HC)
 CPU_REP_TEST_ISO := $(BUILD)/cpu-rep-test.iso

@@ -15,8 +15,13 @@ static void WinZBufFill(CTask *task)
   auto b = clamp(uint64_t(task->win_bottom) + border, t, GrTextRows() - 1);
   auto l = clamp(uint64_t(task->win_left) - border, 0, TEXT_COLS - 1);
   auto r = clamp(uint64_t(task->win_right) + border, l, TEXT_COLS - 1);
-  for (int64_t y = t; y <= b; y++)
-    MemSetU16(gr.win_z_buf+y*TEXT_COLS+l,task->win_z_num,r-l+1);
+  const auto w=r-l+1;
+  auto *dst=gr.win_z_buf+t*TEXT_COLS+l;
+  if (w==TEXT_COLS)
+    MemSetU16(dst,task->win_z_num,w*(b-t+1));
+  else
+    for (;t<=b;t++)
+      MemSetU16(gr.win_z_buf+t*TEXT_COLS+l,task->win_z_num,w);
 }
 
 extern "C" void WinZBufUpdateCpp()

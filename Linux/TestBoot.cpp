@@ -716,6 +716,7 @@ int main(int argc, char **argv)
   }
   if ((argc == 4 || argc == 5) &&
       (mode == "--adam-startup" || mode == "--adam-startup-reference" ||
+       mode == "--gr-text-composition" || mode == "--gr-text-composition-reference" ||
        mode == "--gr-math-defaults" || mode == "--gr-math-defaults-reference" ||
        mode == "--endian" || mode == "--endian-reference" ||
        mode == "--dev-info" || mode == "--dev-info-reference" ||
@@ -725,10 +726,9 @@ int main(int argc, char **argv)
     const bool reference = mode.ends_with("-reference");
     std::span<const CTextProbe> probes = adam_startup_probes;
     const bool source_report = mode.starts_with("--dev-info-source");
-    if (source_report)
-      probes = dev_info_source_probes;
-    else if (mode.starts_with("--gr-math-defaults"))
-      probes = gr_math_default_probes;
+    if (source_report) probes = dev_info_source_probes;
+    else if (mode.starts_with("--gr-text-composition")) probes = gr_text_composition_probes;
+    else if (mode.starts_with("--gr-math-defaults")) probes = gr_math_default_probes;
     else if (mode.starts_with("--dev-info"))
       probes = dev_info_probes;
     else if (mode.starts_with("--pci-bios"))

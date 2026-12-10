@@ -2223,6 +2223,28 @@ builds ran on the same host CPU. The workload took 8.13 seconds before
 the change and 0.121 seconds after it. Both builds and stock TempleOS
 produced bitmap checksum `6A14D004C93F7AA5`.
 
+The axis-line cases also check vertical clipping, both endpoint orders,
+single pixels, row padding, XOR cancellation, depth preservation,
+extents and dither. For 8,192 clipped vertical lines and 8,192 mixed
+horizontal/vertical XOR lines, the checksums are respectively
+`411B8D7ACBC50BA5` and `BFF773B20ECF6325`. The native GCC and Clang 20
+builds and the pinned stock ISO all match these checksums and pass all
+seven axis-line checks. The fast path applies only to offscreen lines
+with unit step, zero start, no brush, no dither and no recording flags;
+other calls retain the reference line walker.
+
+Single runs pinned to the same host CPU (QEMU 8.2.2, `pc`, `qemu64`, one
+vCPU, 512 MiB), with the expanded fixture on the preceding main revision
+`b1927f28`, the GCC candidate and the pinned TempleOS ISO:
+
+| Workload | Previous main | GCC candidate | Stock TempleOS |
+| --- | ---: | ---: | ---: |
+| Vertical lines | 1,863 ms | 100 ms | 2,199 ms |
+| Axis XOR lines | 1,065 ms | 37 ms | 831 ms |
+
+These are guest drawing times under concurrent host activity, not frame
+rates or guarantees for other applications.
+
 ## VGA screen presentation
 
 `make -j4 test BUILD=build/vga-screen` captures 640×480 QEMU frames

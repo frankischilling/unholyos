@@ -50,7 +50,11 @@ HOLYC_CPP GrPeekWindowHC,GrPeekCpp,3
 GrLineGuestHC:
 	MOV	RAX,[RSP+24]
 	CMP	RAX,[RSP+40]
+	JE	.axis
+	MOV	RAX,[RSP+16]
+	CMP	RAX,[RSP+32]
 	JNE	.source
+.axis:
 	MOV	RAX,[RSP+8]
 	TEST	RAX,RAX
 	JZ	.source
