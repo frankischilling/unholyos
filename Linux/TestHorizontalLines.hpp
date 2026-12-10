@@ -2,7 +2,7 @@
 
 static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
 {
-  test.vm.ResetDeadline(150s);
+  test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);");
   if (test.reference)
     test.upload(fs::absolute("Linux/Fixtures/HorizontalLinesProbe.HC"),true);
@@ -44,4 +44,20 @@ static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
     return std::regex_search(screen,match,xor_lines);
   },"The axis XOR benchmark did not produce the expected checksum",1000);
   std::cout<<"Axis XOR checksum "<<match[2]<<" in "<<match[3]<<" us\n";
+
+  const std::regex gradient_h(R"((^|\n). *Gradient horizontal (3D72FD39F1490325) ([0-9]+) DONE)");
+  test.wait([&](const auto &cells) {
+    screen=test.visible(cells);
+    return std::regex_search(screen,match,gradient_h);
+  },"The horizontal gradient span did not produce the expected checksum",1000);
+  Check(screen.find("Depth span checks 7F DONE")!=screen.npos,
+        "Depth spans changed clipping, interpolation, depth tests or fallback drawing");
+  std::cout<<"Horizontal gradient checksum "<<match[2]<<" in "<<match[3]<<" us\n";
+
+  const std::regex gradient_v(R"((^|\n). *Gradient vertical (94F3B7CD19817325) ([0-9]+) DONE)");
+  test.wait([&](const auto &cells) {
+    screen=test.visible(cells);
+    return std::regex_search(screen,match,gradient_v);
+  },"The vertical gradient span did not produce the expected checksum",1000);
+  std::cout<<"Vertical gradient checksum "<<match[2]<<" in "<<match[3]<<" us\n";
 }

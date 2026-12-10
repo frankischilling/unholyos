@@ -2245,6 +2245,24 @@ vCPU, 512 MiB), with the expanded fixture on the preceding main revision
 These are guest drawing times under concurrent host activity, not frame
 rates or guarantees for other applications.
 
+The depth-span cases exercise clipped and reversed vertical spans, signed
+and fractional 32.32 interpolation, negative and equal depth comparisons,
+row padding, XOR, dither, and suppressed drawing with extent recording.
+For ordinary solid offscreen spans on one CPU, the native adapter retains
+the reference interpolation from the unclipped endpoint and the signed
+depth test. Screen spans, dither, XOR, overlapping buffers and recording
+flags retain the source implementation.
+
+Both native builds and the pinned stock ISO pass all seven depth-span
+checks and match the color/depth digests for 4,096 spans per direction.
+Single runs with GCC and the reference pinned to the same host CPU (QEMU
+8.2.2, `pc`, `qemu64`, one vCPU, 512 MiB):
+
+| Workload | Color/depth digest | GCC candidate | Stock TempleOS |
+| --- | --- | ---: | ---: |
+| Horizontal gradient spans | `3D72FD39F1490325` | 22.2 ms | 58.0 ms |
+| Reversed vertical gradient spans | `94F3B7CD19817325` | 18.3 ms | 69.4 ms |
+
 ## VGA screen presentation
 
 `make -j4 test BUILD=build/vga-screen` captures 640×480 QEMU frames
@@ -5163,6 +5181,22 @@ A lookup with both flags returns false. All three systems report
 for direct and parent lookups, a successful alternate after a rejected
 name, and suppression under `Silent`. The reference and both native
 builds report `File name diagnostic 1F`.
+
+`FileWritePathProbe.HC` checks directory context and file-name diagnostics,
+then rewrites plain and compressed resident files. It verifies the original
+hash entry, its use count, the replacement bytes, and removal of the cache
+entry on a nonresident rewrite. GCC, Clang 20 and the pinned stock ISO all
+report `File write path 7FF`. The native implementation retains its existing
+rule that unsuccessful disk writes do not update the resident cache.
+
+The individual probe can also be run without the other lifecycle cases:
+
+```sh
+build/Linux/TestBoot --file-write-path qemu-system-x86_64 \
+  build/storage-lifecycle-test.iso build/file-write-path
+build/Linux/TestBoot --file-write-path-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/file-write-reference
+```
 
 `KernelHelpersProbe.HC` calls `StrPrintHex`, `MPrintDate`,
 `MPrintTime`, and `EdLiteFileLine` directly from HolyC. It checks the

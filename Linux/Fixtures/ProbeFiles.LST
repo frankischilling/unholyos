@@ -26,6 +26,7 @@ WholeFileReadProbe
 FileFindOrderProbe
 FileNameDiagnosticProbe
 DirectoryPathProbe
+FileWritePathProbe
 KernelHelpersProbe
 DirectoryScanLockProbe
 StorageLifecycleNativeProbe

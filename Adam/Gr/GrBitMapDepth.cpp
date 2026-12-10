@@ -3,17 +3,29 @@
 
 extern "C" {
 uintptr_t gr_hline_source;
+uintptr_t gr_vline_source;
 void GrHLineGuestHC();
+void GrVLineGuestHC();
+}
+
+static void GrBindDepthLineSource(CHashFun &line,uintptr_t &source,void (*entry)())
+{
+  auto *guest=reinterpret_cast<uint8_t *>(entry);
+  if (line.exe_addr!=guest) {
+    __atomic_store_n(&source,reinterpret_cast<uintptr_t>(line.exe_addr),
+                     __ATOMIC_RELEASE);
+    line.exe_addr=guest;
+  }
 }
 
 void GrBindHLineSource(CHashFun &line)
 {
-  auto *guest=reinterpret_cast<uint8_t *>(GrHLineGuestHC);
-  if (line.exe_addr!=guest) {
-    __atomic_store_n(&gr_hline_source,reinterpret_cast<uintptr_t>(line.exe_addr),
-                     __ATOMIC_RELEASE);
-    line.exe_addr=guest;
-  }
+  GrBindDepthLineSource(line,gr_hline_source,GrHLineGuestHC);
+}
+
+void GrBindVLineSource(CHashFun &line)
+{
+  GrBindDepthLineSource(line,gr_vline_source,GrVLineGuestHC);
 }
 
 extern "C" int64_t GrHLineFlatCpp(CDC *dc,int64_t x1,int64_t x2,int64_t y,int64_t z)
@@ -104,4 +116,79 @@ extern "C" int64_t GrHLineFlatCpp(CDC *dc,int64_t x1,int64_t x2,int64_t y,int64_
     result++;
   }
   return result;
+}
+
+static int64_t GrDepthSpanCpp(CDC *dc,int64_t first,int64_t last,
+                              int64_t across,int64_t z1,int64_t z2,bool vertical)
+{
+  if (!dc || !dc->body || !dc->depth_buf ||
+      (dc->flags&(DCF_SCRN_BITMAP|DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW)) ||
+      __atomic_load_n(&mp_cnt,__ATOMIC_RELAXED)!=1)
+    return -1;
+  const auto color=dc->color;
+  if ((color.c0.rop!=ROPB_EQU && color.c0.rop!=ROPB_MONO) ||
+      (color.c1.rop&(ROPBF_DITHER|ROPBF_PROBABILITY_DITHER)) ||
+      dc->width<=0 || dc->height<=0 || dc->width_internal<dc->width ||
+      dc->width_internal>INT32_MAX || dc->height>INT32_MAX)
+    return -1;
+  if (last<first) {
+    auto temp=first;
+    first=last;
+    last=temp;
+    temp=z1;
+    z1=z2;
+    z2=temp;
+  }
+  const auto dist=int64_t(uint64_t(last)-first);
+  if (dist<0)
+    return -1;
+  const int64_t limit=vertical?dc->height:dc->width;
+  const int64_t across_limit=vertical?dc->width:dc->height;
+  if (across<0 || across>=across_limit || last<0 || first>=limit)
+    return 0;
+  // Retain the reference's signed 32.32 slope and unclipped starting depth.
+  const auto dz=dist?int64_t((uint64_t(z2)-z1)<<32)/dist:0;
+  auto z=uint64_t(z1)<<32;
+  if (first<0) {
+    z-=uint64_t(first)*dz;
+    first=0;
+  }
+  if (last>=limit)
+    last=limit-1;
+  const auto count=last-first+1;
+  const int64_t stride=vertical?dc->width_internal:1;
+  const auto offset=vertical?first*dc->width_internal+across:
+                             across*dc->width_internal+first;
+  auto *pixels=dc->body+offset;
+  auto *depth=dc->depth_buf+offset;
+  const auto pixel_addr=reinterpret_cast<uintptr_t>(pixels);
+  const auto depth_addr=reinterpret_cast<uintptr_t>(depth);
+  const auto extent=uint64_t(count-1)*stride+1;
+  if (pixel_addr<depth_addr ? depth_addr-pixel_addr<extent
+       : (pixel_addr-depth_addr)/sizeof(*depth)<extent)
+    return -1;
+  int64_t result=0;
+  for (int64_t n=0,i=0;n<count;n++,i+=stride,z+=uint64_t(dz)) {
+    const auto value=int32_t(z>>32);
+    if (value>=0 && value<=depth[i]) {
+      depth[i]=value;
+      pixels[i]=color.c0.color;
+      result++;
+    }
+  }
+  return result;
+}
+
+extern "C" int64_t GrHLineGuestCpp(CDC *dc,int64_t x1,int64_t x2,int64_t y,
+                                    int64_t z1,int64_t z2)
+{
+  if (z1==z2)
+    return GrHLineFlatCpp(dc,x1,x2,y,z1);
+  return GrDepthSpanCpp(dc,x1,x2,y,z1,z2,false);
+}
+
+extern "C" int64_t GrVLineGuestCpp(CDC *dc,int64_t x,int64_t y1,int64_t y2,
+                                    int64_t z1,int64_t z2)
+{
+  return GrDepthSpanCpp(dc,y1,y2,x,z1,z2,true);
 }

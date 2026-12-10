@@ -246,7 +246,7 @@ private:
     case KW_LOCK: {
       Lex(state);
       ++coc.lock_cnt;
-      bool okay = Statement(depth + 1, brk);
+      bool okay = Statement(depth + 1, NO_IC);
       --coc.lock_cnt;
       return okay;
     }
@@ -280,9 +280,11 @@ private:
     case KW_SWITCH:
       return PrsSwitch(depth);
     case KW_BREAK:
-      if (brk == NO_IC)
-        return false;
       Lex(state);
+      if (brk == NO_IC) {
+        state.parse_error = "'break' not allowed\n";
+        return false;
+      }
       coc.Append(IC_JMP, NO_IC, brk);
       return PrsSemicolon(semicolon);
     case KW_GOTO:

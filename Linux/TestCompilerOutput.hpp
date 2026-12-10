@@ -1001,6 +1001,9 @@ constexpr CTextProbe disk_cache_probes[]{
     {"disk-cache", "/DiskCacheProbe.HC", "", "Disk cache ",
      "Disk cache ", "Disk cache FFFFF\n", disk_cache_exceptions, true}};
 constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv", "Drv"};
+constexpr CTextProbe file_write_path_probe{
+    "file-write-path", "/FileWritePathProbe.HC", "", "File write path ",
+    "File write path ", "File write path 7FF\n", {}, true};
 constexpr CTextProbe storage_lifecycle_probes[]{
     {"storage-lifecycle", "/StorageLifecycleProbe.HC", "", "Storage lifecycle ",
      "Storage lifecycle ", "Storage lifecycle 1FFF\n", {}, true},
@@ -1014,6 +1017,7 @@ constexpr CTextProbe storage_lifecycle_probes[]{
      "File name diagnostic ", "File name diagnostic 1F\n", {}, true},
     {"directory-path", "/DirectoryPathProbe.HC", "", "Directory path ",
      "Directory path ", "Directory path 1FF\n", {}, true},
+    file_write_path_probe,
     {"kernel-helpers", "/KernelHelpersProbe.HC", "", "Kernel helpers ",
      "Kernel helpers ", "Kernel helpers FF\n", {}, true},
     {"storage-lifecycle-native", "/StorageLifecycleNativeProbe.HC", "", "Storage lifecycle native ",

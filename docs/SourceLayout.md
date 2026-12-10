@@ -1761,6 +1761,13 @@ accepted in function bodies, `for` initializers, and `for` increments.
 The increment accepts a statement, including a block or conditional.
 `PrsStmt.cpp::PrsLoop` parses it before the body and links its instructions
 after the body, as `PrsFor` does in `Compiler/PrsStmt.HC`.
+The loop and switch body supply their own `break` target. `if` and ordinary
+blocks retain it, whereas `lock`, `try` and `catch` start without an
+enclosing target. This follows `PrsStmt` and `PrsTryBlk` in the pinned
+compiler. HolyC has no `continue` statement or question-colon operator,
+as `Doc/HolyC.DD` specifies; `continue` remains an ordinary identifier.
+`TopStmt.HC` checks legal breaks and goto, and rejects these unsupported
+forms in JIT and AOT compilation.
 A block with no intermediate instructions returns `INVALID_PTR`. A block
 ending in an expression reports that expression's raw type, including a
 floating-point result after a comma.

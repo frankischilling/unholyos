@@ -209,6 +209,9 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
   auto *line=reinterpret_cast<CHashFun *>(HashSingleTableFind("GrHLine",table,HTT_FUN));
   if (line && line->exe_addr && line->cls.sym.dbg_info)
     GrBindHLineSource(*line);
+  line=reinterpret_cast<CHashFun *>(HashSingleTableFind("GrVLine",table,HTT_FUN));
+  if (line && line->exe_addr && line->cls.sym.dbg_info)
+    GrBindVLineSource(*line);
   MeshClipBind(startup.vertices,startup.triangles);
   gr_point_offsets={
       reinterpret_cast<const int64_t *>(AdamSourceGlobal(table,"gr_x_offsets")->data_addr),

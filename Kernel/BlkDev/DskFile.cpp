@@ -197,28 +197,39 @@ static const CHashGeneric *ResidentFile(const char *name, const char *alt)
   return reinterpret_cast<CHashGeneric *>(entry);
 }
 
-static void CacheResidentFile(const char *name, const uint8_t *data,
-                              size_t size, size_t storage)
+static bool CacheResidentFile(const char *name, const uint8_t *data,
+                              size_t size, size_t storage,
+                              CHashGeneric *entry = nullptr)
 {
   auto *hc = adam_task->data_heap;
+  auto *copy = MAlloc(storage, hc);
+  if (!copy)
+    return false;
+  MemCpy(copy, data, size);
+  copy[size] = 0;
+  if (entry) {
+    Free(reinterpret_cast<void *>(entry->user_data0));
+    entry->user_data0 = reinterpret_cast<uintptr_t>(copy);
+    entry->user_data1 = size;
+    return true;
+  }
   size_t len = StrLen(name) + 1;
-  auto *entry =
+  entry =
       reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric), hc));
-  auto *copy = MAlloc(storage, hc), *key = MAlloc(len, hc);
-  if (!entry || !copy || !key) {
+  auto *key = MAlloc(len, hc);
+  if (!entry || !key) {
     Free(entry);
     Free(copy);
     Free(key);
-    return;
+    return false;
   }
-  MemCpy(copy, data, size);
-  copy[size] = 0;
   MemCpy(key, name, len);
   entry->hash.str = reinterpret_cast<char *>(key);
   entry->hash.type = HTT_FILE;
   entry->user_data0 = reinterpret_cast<uintptr_t>(copy);
   entry->user_data1 = size;
   HashAdd(&entry->hash, adam_task->hash_table);
+  return true;
 }
 
 static void RemoveResidentFile(CHash *hash, CHashTable *table)
@@ -304,17 +315,26 @@ extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
                                  uint64_t count, uint64_t date, uint64_t attr)
 {
   auto &task = *CurrentTask();
-  auto *path = FileNameAbs(filename, task);
-  if (!path)
+  auto *absname = FileNameAbs(filename, task);
+  if (!absname)
     return 0;
-  auto *dv = *path && path[1] == ':' ? PathDrive(task, path[0]) : nullptr;
-  if (!dv || !WritableFS(*dv)) {
-    Free(path);
+  auto *dirc = DirContextNewCpp(filename, false, true, false);
+  auto *dv = dirc ? task.cur_dv : nullptr;
+  char *path = nullptr;
+  if (dv && WritableFS(*dv)) {
+    if (!FileNameChk(dirc->mask))
+      FileNameError(dirc->mask);
+    else if (task.cur_dir)
+      path = DirEntryFullName(task.cur_dir, dirc->mask);
+  }
+  if (!path) {
+    DirContextDelCpp(dirc, true);
+    Free(absname);
     return 0;
   }
 
   size_t size = static_cast<int64_t>(count) >= 0 ? count : 0;
-  attr = FileAttrCpp(path + PathFileOffset(path), attr);
+  attr = FileAttrCpp(dirc->mask, attr);
   uint8_t *encoded = nullptr;
   if (attr & RS_ATTR_COMPRESSED) {
     auto *hc = task.data_heap;
@@ -326,26 +346,26 @@ extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
                                             size + ARC_WRITE_OVERHEAD, *ctrl)
                            : 0;
     Free(ctrl);
-    if (!size) {
-      Free(encoded);
-      Free(path);
-      return 0;
-    }
     data = encoded;
   }
 
-  auto cluster = dv->fs_type==FSt_FAT32?
-      FAT32FileWrite(*dv,path+2,data,size,date?date:Now(),attr):
-      RedSeaFileWrite(*dv,path+2,data,size,date?date:Now(),attr);
+  uint64_t cluster = 0;
+  if (!(attr & RS_ATTR_COMPRESSED) || size)
+    cluster = dv->fs_type==FSt_FAT32?
+        FAT32FileWrite(*dv,path,data,size,date?date:Now(),attr):
+        RedSeaFileWrite(*dv,path,data,size,date?date:Now(),attr);
   if (cluster) {
     auto *table = adam_task->hash_table;
-    auto *hash = HashSingleTableFind(path, table, HTT_FILE);
-    if (attr & RS_ATTR_RESIDENT)
-      CacheResidentFile(path, data, size, size + 1);
-    if (hash)
-      RemoveResidentFile(hash, table);
+    auto *hash = HashFind(absname, table, HTT_FILE);
+    if (!(attr & RS_ATTR_RESIDENT) ||
+        !CacheResidentFile(absname,data,size,size+1,
+                           reinterpret_cast<CHashGeneric *>(hash)))
+      if (hash)
+        HashRemDelCpp(hash,table,1);
   }
   Free(encoded);
   Free(path);
+  DirContextDelCpp(dirc, true);
+  Free(absname);
   return cluster;
 }
