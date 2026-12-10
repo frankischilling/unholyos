@@ -257,7 +257,7 @@ GLOBAL BptFindHC,BptSHC,BptRHC,BHC,B2HC,GHC,G2HC,SHC,PanicHC,DbgHC,HelpHC,DocTop
 GLOBAL DrawStdMsHC,DrawGrabMsHC,WinFinalUpdateHC
 GLOBAL DrawWaitMsHC
 GLOBAL BootTextLayerHC
-GLOBAL SignI64HC,RandI16HC,RandU16HC,RandI32HC
+GLOBAL SignI64HC,RandI16HC,RandI32HC
 GLOBAL RandU32HC,RandI64HC,RandU64HC,RandHC
 GLOBAL SeedHC,IsPixCovered0HC,GrPlot0HC,GrPeek0HC
 GLOBAL GrRectHC,GrRectBHC,GrClampHC
@@ -334,7 +334,7 @@ EXTERN GrPaletteGetCpp,GrPaletteSetCpp,PaletteSetStdCpp
 EXTERN DrawStdMsCpp,DrawGrabMsCpp,WinFinalUpdateCpp
 EXTERN DrawWaitMsCpp
 EXTERN BootTextLayer
-EXTERN SignI64Cpp,RandI16Cpp,RandU16Cpp,RandI32Cpp
+EXTERN SignI64Cpp,RandI16Cpp,RandI32Cpp
 EXTERN RandU32Cpp,RandI64Cpp,RandU64Cpp,RandCpp
 EXTERN SeedCpp,IsPixCovered0Cpp,GrPlot0Cpp,GrPeek0Cpp
 EXTERN GrRectCpp,GrRectBCpp,GrClampCpp
@@ -657,7 +657,6 @@ HOLYC_CPP WinFinalUpdateHC,WinFinalUpdateCpp,1
 HOLYC_CPP BootTextLayerHC,BootTextLayer,1
 HOLYC_CPP SignI64HC,SignI64Cpp,1
 HOLYC_CPP RandI16HC,RandI16Cpp,0
-HOLYC_CPP RandU16HC,RandU16Cpp,0
 HOLYC_CPP RandI32HC,RandI32Cpp,0
 HOLYC_CPP RandU32HC,RandU32Cpp,0
 HOLYC_CPP RandI64HC,RandI64Cpp,0

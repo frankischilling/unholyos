@@ -1603,6 +1603,19 @@ window-manager updates per second in the matched runs.
 The two seeded poses matched the stock guest byte for byte in both
 color and depth with GCC and Clang builds.
 
+With `TANK_PROFILE=1`, the driver also samples the guest instruction
+pointer at 1 kHz during 1,024 repeated seeded draws. It saves the raw
+sample addresses and the profiler report in the capture directory.
+On base `eb019eef`, 2,643 of 8,069 samples (32.8%) fell in the kernel
+`RandU16` adapter, its C++ entry, or the shared random step. The source
+triangle walker still called the original loaded HolyC span bodies.
+The leaf `RandU16` entry removes the two nested calls while retaining
+the reference seed update and timer sample. One sequential, CPU-pinned
+GCC comparison reduced 64 seeded renders from 549,640 to 391,926 us;
+both complete color and depth buffers matched the stock poses. The
+original animation remained near its 30 Hz refresh limit. These times
+are observations for that VM and host load, not a test threshold.
+
 ```sh
 make -j4 test-rotate-tank
 build/Linux/TestBoot --rotate-tank-reference qemu-system-x86_64 \

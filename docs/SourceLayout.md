@@ -3903,6 +3903,12 @@ retain the reference's negative-divisor behavior. `RoundI64` removes the
 signed remainder. `CeilI64` keeps its separate negative-input branch,
 including the result of -10 for `CeilI64(-1,10)`.
 
+`Kernel/KMathB.asm::RandU16HC` and `RandU16Cpp` share a leaf entry for
+the zero-argument `RandU16` in `Kernel/KMathB.HC`. It advances the same
+task-local seed, samples the timestamp counter once when timer randomness
+is enabled, and returns the low unsigned 16 bits. Neither ABI requires
+a stack adapter for this call. The other random widths use `KMathB.cpp`.
+
 The floating-point C++ entry points pass binary64 bits through integer
 registers. `F64CompareBits` in `Kernel/KMathA.asm` uses `FCOMIP`, as emitted
 by `Compiler/BackFB.HC`, and restores the x87 stack depth. The wrappers
