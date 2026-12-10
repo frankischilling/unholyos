@@ -190,6 +190,7 @@ import native _Z11Date2StructR11CDateStruct5CDate __unholyos_sysv.Date2Struct
 import native _Z16DvdPrepareStage1PhRK10CDvdExtent __unholyos_sysv.DvdPrepareStage1
 import native DefineCpp __unholyos_sysv.DefineCpp
 import native DirTreeDel2Cpp __unholyos_sysv.DirTreeDel2Cpp
+import native FOpenCpp __unholyos_sysv.FOpenCpp
 import native FSizeCpp __unholyos_sysv.FSizeCpp
 import native FilesFindCpp __unholyos_sysv.FilesFindCpp
 import native DirTreeDelCpp __unholyos_sysv.DirTreeDelCpp
@@ -478,7 +479,6 @@ import holyc DskChgHC DskChg
 import holyc MountFileHC MountFile
 import holyc Let2BlkDevHC Let2BlkDev
 import holyc Let2DrvHC Let2Drv
-import holyc FOpenHC FOpen
 import holyc FCloseHC FClose
 import holyc FBlkReadHC FBlkRead
 import holyc FBlkWriteHC FBlkWrite

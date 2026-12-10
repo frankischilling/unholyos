@@ -1000,6 +1000,26 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
   Check(hash(timed_color)==color_hash[1] && hash(timed_depth)==depth_hash[1],
         "RotateTank repeated mesh rendering differs from the seeded DVD pose");
   std::cout << "Rendered 64 seeded mesh frames in " << ReadPhysical<1>(vm,timed[0])[0] << " us\n";
+  if (std::getenv("TANK_PROFILE")) {
+    // Stop sampling before returning to the terminal. ProfRep still reports
+    // the retained samples, with its normal inactive-profiler notice.
+    test.cmd("U0 TankProfile(){I64 i;Prof(0);for(i=0;i<16;i++)TankMeshTime;LBtr(&pf_prof_active,0);}");
+    test.cmd(R"(TankProfile;"Tank profile %d DONE\n",pf_buf_in_ptr;)");
+    test.wait([&](const auto &cells) {
+      return std::regex_search(test.visible(cells),std::regex(R"(Tank profile [0-9]+ DONE)"));
+    },"Missing tank profile completion",1600);
+    test.cmd(R"("TANKPF %X %X %X\n",pf_array,&pf_buf_in_ptr,&GrHLine;)");
+    const auto samples=test.addresses("TANKPF ",{1,8,1});
+    const auto count=ReadPhysical<1>(vm,samples[1])[0];
+    Check(count && count<1000000,"Missing tank profiler samples");
+    CaptureCompilerMemory(vm,test.dir/"tank-profile.bin",samples[0],count*8);
+    std::cout<<"Profiled "<<count<<" instruction samples; GrHLine @ "<<std::hex<<samples[2]<<std::dec<<'\n';
+    test.enter_setup("CDoc *pdoc=DocNew,*psave=Fs->put_doc;");
+    test.enter_setup("Fs->put_doc=pdoc;ProfRep(2);Fs->put_doc=psave;");
+    test.enter_setup("I64 dsz;U8 *dout;");
+    std::cout<<test.save_diagnostic("tank-profile.txt",false,"pdoc","TPDOC ")<<'\n';
+    test.enter_setup("DocDel(pdoc);");
+  }
   test.enter_setup("DCDel(tank_dc);DocDel(tank_doc);");
 
   test.enter_setup("CDC *dz=DCNew(637,480);DCDepthBufAlloc(dz);");

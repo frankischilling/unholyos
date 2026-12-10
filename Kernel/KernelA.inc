@@ -75,6 +75,7 @@
 %define TASKf_SUSPENDED		2
 %define TASKf_IDLE		3
 %define TASKf_AWAITING_MSG	9
+%define TASKf_NONTIMER_RAND	14
 %define SEMA_DBG_MODE		4
 %define SEMA_SINGLE_USER	10
 %define DFT_CACHE_LINE_WIDTH	128
@@ -95,6 +96,7 @@
 %define CTask_CATCH_EXCEPT	0x378
 %define CTask_HASH_TABLE	0x3D0
 %define CTask_LAST_FUN		0x410
+%define CTask_RAND_SEED		0x430
 %define CHash_NEXT              0
 %define CHash_STR               8
 %define CHash_USE_CNT           20
