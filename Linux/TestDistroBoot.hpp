@@ -19,6 +19,7 @@
 #include "TestSunMoon.hpp"
 #include "TestPrimes.hpp"
 #include "TestRangeDemos.hpp"
+#include "TestSearchDemos.hpp"
 #include "TestMulticoreDemos.hpp"
 #include "TestMPRadix.hpp"
 #include "TestCompilerLectures.hpp"
@@ -446,6 +447,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--disk-demos" || mode == "--disk-demos-reference" ||
       mode == "--file-templates" || mode == "--file-templates-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
+      mode == "--search-demos" || mode == "--search-demos-reference" ||
       mode == "--dictionary-marker" || mode == "--dictionary-marker-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
       mode == "--core-language-demos" || mode == "--core-language-demos-reference" ||
@@ -689,6 +691,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Templates/MultiCore1.HC","MultiCore1.HC",
                             "Demo/Templates");
     }
+    if (mode=="--search-demos") {
+      VerifyHostModuleMedia(media,"Demo/PhoneNumWords.HC","PhoneNumWords.HC","Demo");
+      VerifyHostModuleMedia(media,"Demo/DolDoc/UnusedDefine.HC","UnusedDefine.HC","Demo/DolDoc");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/SearchDemosProbe.HC",
+                            "SearchDemosProbe.HC","Linux/Fixtures");
+    }
     if (mode == "--horizontal-lines")
       VerifyHostModuleMedia(media,"Linux/Fixtures/HorizontalLinesProbe.HC",
                             "HorizontalLinesProbe.HC","Linux/Fixtures");
@@ -883,6 +891,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--language-templates")) {
       VerifyLanguageTemplates(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--search-demos")) {
+      VerifySearchDemos(test);
       vm.Quit();
       return 0;
     }

@@ -1176,6 +1176,28 @@ checks on a 51-byte path at 167–168 ms before the retry change and
 27–28 ms after it. The 128 checks on a synthetic 970-byte path
 took 1.05–1.07 seconds before the change and 2.5–2.9 ms after it.
 
+### Original search demos
+
+`test-search-demos` runs Terry A. Davis's original `PhoneNumWords.HC`
+and `UnusedDefine.HC`. The phone demo returns four expected matches
+from a fixed dictionary. The define scan reports the single
+case-sensitive whole-label match on a RedSea RAM drive, links to its
+line, and omits the label that occurs twice. The reference run reads
+`PhoneNumWords.HC.Z` from the stock DVD and uploads the exact pinned
+`UnusedDefine.HC` source. The DVD copy uses a shift-space where the
+pinned Git copy uses a normal space.
+
+```sh
+make -j4 test-search-demos
+build/Linux/TestBoot --search-demos-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/search-demos-reference
+```
+
+Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU and 512 MiB.
+A separate loop checks 196,608 matches across 64 scans of a 1,024-line
+RAM-drive file. Two paired GCC runs on the same host CPU took
+5.32–5.78 seconds before the change and 0.70–0.80 seconds after it.
+
 ### Original lexer and registry templates
 
 `test-language-templates` runs Terry A. Davis's unmodified `Lex1.HC`

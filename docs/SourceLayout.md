@@ -5398,10 +5398,13 @@ division. The block count and write bounds remain the same.
 utilities. It reads documents as plain text with tabs, reports the first
 match on each text entry in search mode, and retains the per-match menu
 and its replace, skip, edit and abort actions. `FileOcc` restores
-the caller's silent mode after a caught exception. An empty needle returns
+the caller's silent mode after a caught exception. While output is silent,
+`FindFile` counts matches without constructing match links or formatting
+their lines. An empty needle returns
 zero before traversal so it cannot advance past the end of a text entry.
 
-The DVD includes the original `Doc/FileUtils.DD` from the pinned tree.
+The DVD includes the original `Doc/FileUtils.DD`, `Demo/PhoneNumWords.HC`,
+and `Demo/DolDoc/UnusedDefine.HC` by Terry A. Davis from the pinned tree.
 `Adam/Opt/Utils/FindWiz.cpp` translates `Find.HC::FindWiz`. Ctrl+Shift+F
 opens its `CFind` form using the current document's search settings, then
 opens the file manager's directory picker. Accepting the directory starts
