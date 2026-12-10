@@ -279,7 +279,7 @@ void SpriteExtentsHC(),Sprite2DCHC();
 void SpriteInterpolateHC();
 void SpriteElemSizeHC(),SpriteElem2SummaryHC(),Sprite2CodeHC();
 void DC2SpriteHC(),DCExtHC(),DCDiffHC(),DocGRHC();
-void GrBlot3HC(),DCSymmetry3SetHC(),DCReflectHC();
+void GrBlot3HC(),GrBlot3GuestHC(),DCSymmetry3SetHC(),DCReflectHC();
 void GrBitMap4ToBitMap8HC();
 void GrHLineHC(),GrVLineHC(),GrFillTri0HC(),GrFillPoly3HC(),GrRect3HC();
 void Gr3MeshHC();
@@ -1165,6 +1165,7 @@ static const CKernelExport exports[] asm("kernel_exports") {
       {"SpriteElem2Summary", reinterpret_cast<uintptr_t>(SpriteElem2SummaryHC)},
       {"Sprite2Code", reinterpret_cast<uintptr_t>(Sprite2CodeHC)},
       {"GrBlot3", reinterpret_cast<uintptr_t>(GrBlot3HC)},
+      {"__unholyos_holyc.GrBlot3Guest", reinterpret_cast<uintptr_t>(GrBlot3GuestHC)},
       {"GrBitMap4ToBitMap8", reinterpret_cast<uintptr_t>(GrBitMap4ToBitMap8HC)},
       {"GrHLine", reinterpret_cast<uintptr_t>(GrHLineHC)},
       {"GrVLine", reinterpret_cast<uintptr_t>(GrVLineHC)},

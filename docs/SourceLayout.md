@@ -1504,6 +1504,16 @@ conservative bounds and the whole bitmap lies outside the destination.
 Depth blits continue sampling so they still update `db_z` off screen.
 The fixture checks the transform callbacks, return values, and `db_z`
 on the same input with and without depth.
+The solid offscreen path keeps separate sampling loops for depth and
+ordinary bitmaps. It retains the reference column order and the previous
+destination coordinate across columns, including transparent or rejected
+samples. `db_z` is set before destination clipping and depth rejection.
+Adam binds the compiled `GrBlot3` entry to an adapter after graphics
+startup; custom transforms, symmetry, screen drawing, probability dither,
+extent tracking and multicore drawing keep the compiled HolyC body.
+`test-bitmap-transform` checks seven complete color/depth rasters and
+state records against the pinned DVD, including overlapping source and
+destination, and times three identical 384-blit transformed workloads.
 `DCSymmetry3Set` and `DCReflect` follow `Adam/Gr/GrMath.HC`. The former
 passes ten fixed arguments through the HolyC adapter. Transform
 callbacks run through the HolyC stack convention, including callbacks

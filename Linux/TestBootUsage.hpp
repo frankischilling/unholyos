@@ -274,6 +274,7 @@ static void PrintBootUsage(const char *program)
             << " --dirty-vga[-reference] qemu image.iso capture-dir\n"
             << " --screen-overlay[-reference] qemu image.iso capture-dir\n"
             << " --horizontal-lines[-reference] qemu image.iso capture-dir\n"
+            << " --bitmap-transform[-reference|-upload] qemu image.iso capture-dir\n"
             << " --keyboard-sound-demos[-reference] qemu image.iso capture-dir\n"
             << " --math-audio-demo[-reference] qemu image.iso capture-dir\n"
             << " --sun-moon[-reference] qemu image.iso capture-dir\n"

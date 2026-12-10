@@ -15,6 +15,7 @@
 #include "TestFileTemplates.hpp"
 #include "TestLanguageTemplates.hpp"
 #include "TestHorizontalLines.hpp"
+#include "TestBitmapTransform.hpp"
 #include "TestDictionaryMarker.hpp"
 #include "TestSunMoon.hpp"
 #include "TestPrimes.hpp"
@@ -436,6 +437,8 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--dirty-vga" || mode == "--dirty-vga-reference" ||
       mode == "--screen-overlay" || mode == "--screen-overlay-reference" ||
       mode == "--horizontal-lines" || mode == "--horizontal-lines-reference" ||
+      mode == "--bitmap-transform" || mode == "--bitmap-transform-reference" ||
+      mode == "--bitmap-transform-upload" ||
       mode == "--math-audio-demo" || mode == "--math-audio-demo-reference" ||
       mode == "--keyboard-sound-demos" || mode == "--keyboard-sound-demos-reference" ||
       mode == "--sun-moon" || mode == "--sun-moon-reference" ||
@@ -729,6 +732,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--horizontal-lines")
       VerifyHostModuleMedia(media,"Linux/Fixtures/HorizontalLinesProbe.HC",
                             "HorizontalLinesProbe.HC","Linux/Fixtures");
+    if (mode == "--bitmap-transform")
+      VerifyHostModuleMedia(media,"Linux/Fixtures/BitmapTransformProbe.HC",
+                            "BitmapTransformProbe.HC","Linux/Fixtures");
     if (mode == "--dictionary-marker") {
       VerifyHostModuleMedia(media,"Demo/SuggestSpelling.HC","SuggestSpelling.HC","Demo");
       VerifyHostModuleMedia(media,"Linux/Fixtures/DictionaryMarkerProbe.HC",
@@ -766,7 +772,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
                 hard_drive ? media : fs::path{}, false,
-                reference || mode=="--dirty-vga", false, {},
+                reference || mode=="--dirty-vga" || mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
     vm.Connect();
     if (hard_drive)
@@ -946,6 +952,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--horizontal-lines")) {
       VerifyHorizontalLines(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--bitmap-transform")) {
+      VerifyBitmapTransform(test,mode=="--bitmap-transform-upload");
       vm.Quit();
       return 0;
     }

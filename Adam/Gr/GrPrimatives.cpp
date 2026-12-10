@@ -847,6 +847,83 @@ static_assert(offsetof(CD3I64,x)==0 && offsetof(CD3I64,y)==8);
 extern "C" bool GrBlot3Outside(const CDC *dc,const CDC *img,
                                 const CD3I64 *p,int64_t radius);
 
+static bool GrBlot3Plain(const CDC &dc,const CDC &img,CColorROPU32 color)
+{
+  return dc.body && img.body && dc.width>0 && dc.height>0 &&
+      img.width>0 && img.height>0 && dc.width_internal>=dc.width &&
+      img.width_internal>=img.width &&
+      !(dc.flags&(DCF_SCRN_BITMAP|DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW)) &&
+      !(img.flags&DCF_SCRN_BITMAP) &&
+      dc.color.c0.rop==color.c0.rop &&
+      (color.c0.rop==ROPB_EQU || color.c0.rop==ROPB_MONO) &&
+      !(color.c1.rop&ROPBF_PROBABILITY_DITHER) &&
+      __atomic_load_n(&mp_cnt,__ATOMIC_RELAXED)==1;
+}
+
+template<bool depth>
+static void GrBlot3PlainWalk(CDC &dc,const CDC &img,const CD3I64 &p,
+                             const CD3I64 &dp1,const CD3I64 &dp2,
+                             int64_t d1,int64_t d2,uint64_t dw,uint64_t dh,
+                             CColorROPU32 old_color)
+{
+  const bool mono=old_color.c0.rop==ROPB_MONO;
+  old_color.c1.rop&=~ROPBF_DITHER;
+  const uint32_t w=img.width,h=img.height,dst_w=dc.width,dst_h=dc.height;
+  const auto src_stride=int64_t(img.width_internal),dst_stride=int64_t(dc.width_internal);
+  auto *pixels=dc.body;
+  auto *db=dc.depth_buf;
+  uint64_t x=0,fx=uint64_t(p.x)<<32,fy=uint64_t(p.y)<<32,fz=uint64_t(p.z)<<32;
+  // Start with a different coordinate so the first sample is always considered.
+  uint32_t last_x=(fx>>32)^1,last_y=fy>>32;
+  for (int64_t j=0;j<=d1;j++) {
+    const uint32_t sx=x>>32;
+    if (sx>=w)
+      break; // Only the final source column can reach the exclusive edge.
+    const auto *src=img.body+sx;
+    uint64_t y=0,x2=fx,y2=fy,z2=fz;
+    for (int64_t i=0;i<=d2;i++) {
+      const uint32_t nx=x2>>32,ny=y2>>32,sy=y>>32;
+      if (nx!=last_x || ny!=last_y) {
+        last_x=nx;
+        last_y=ny;
+        if (sy<h) {
+          auto color=src[sy*src_stride];
+          if (mono ? color!=0 : color!=TRANSPARENT) {
+            if (mono) {
+              dc.color=old_color;
+              color=old_color.c0.color;
+            } else
+              dc.color={{color,ROPB_EQU},{0,0}};
+            int64_t z=0;
+            if constexpr(depth) {
+              z=int32_t(z2>>32);
+              dc.db_z=z; // Clipping and depth rejection do not suppress this write.
+            }
+            if (nx<dst_w && ny<dst_h) {
+              const auto offset=ny*dst_stride+nx;
+              if constexpr(depth) {
+                if (z>=0 && z<=db[offset]) {
+                  db[offset]=z;
+                  pixels[offset]=color;
+                }
+              } else
+                pixels[offset]=color;
+            }
+          }
+        }
+      }
+      x2+=dp2.x;
+      y2+=dp2.y;
+      if constexpr(depth) z2+=dp2.z;
+      y+=dh;
+    }
+    fx+=dp1.x;
+    fy+=dp1.y;
+    if constexpr(depth) fz+=dp1.z;
+    x+=dw;
+  }
+}
+
 static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
                         const CD3I64 &p3, CColorROPU32 old_color)
 {
@@ -869,6 +946,13 @@ static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
   dp1 = {fixed(dp1.x) / d1, fixed(dp1.y) / d1, fixed(dp1.z) / d1};
   dp2 = {fixed(dp2.x) / d2, fixed(dp2.y) / d2, fixed(dp2.z) / d2};
   auto dw = fixed(img.width) / d1, dh = fixed(img.height) / d2;
+  if (GrBlot3Plain(dc,img,old_color)) {
+    if (dc.depth_buf)
+      GrBlot3PlainWalk<true>(dc,img,p1,dp1,dp2,d1,d2,dw,dh,old_color);
+    else
+      GrBlot3PlainWalk<false>(dc,img,p1,dp1,dp2,d1,d2,dw,dh,old_color);
+    return true;
+  }
   // The previous destination pixel carries across columns.
   bool first = true;
   int64_t last_x = 0, last_y = 0;
@@ -878,7 +962,7 @@ static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
     for (int64_t i = 0; i <= d2; i++) {
       int64_t nx = int32_t(x2 >> 32), ny = int32_t(y2 >> 32);
       if (first || nx != last_x || ny != last_y) {
-        auto color = GrPeekCpp(&img, int32_t(x >> 32), int32_t(y >> 32));
+        auto color=GrPeekCpp(&img,int32_t(x>>32),int32_t(y>>32));
         const bool mono = dc.color.c0.rop == ROPB_MONO;
         if (color >= 0 && (mono ? color != 0 : color != TRANSPARENT)) {
           if (mono) {
@@ -967,6 +1051,38 @@ extern "C" int64_t GrBlot3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
   dc->color = old_color;
   dc->brush = old_brush;
   return res;
+}
+
+extern "C" {
+uintptr_t gr_blot3_source;
+void GrBlot3GuestHC();
+void DCTransformHC(CDC *,int64_t *,int64_t *,int64_t *);
+}
+static uintptr_t gr_transform_source;
+
+void GrBindBlot3Source(CHashFun &blot,CHashFun *transform)
+{
+  auto *guest=reinterpret_cast<uint8_t *>(GrBlot3GuestHC);
+  if (blot.exe_addr!=guest) {
+    gr_transform_source=transform ? reinterpret_cast<uintptr_t>(transform->exe_addr) : 0;
+    __atomic_store_n(&gr_blot3_source,reinterpret_cast<uintptr_t>(blot.exe_addr),
+                     __ATOMIC_RELEASE);
+    blot.exe_addr=guest;
+  }
+}
+
+extern "C" int64_t GrBlot3GuestCpp(CDC *dc,int64_t x,int64_t y,int64_t z,CDC *img)
+{
+  if (!dc || !img || !GrBlot3Plain(*dc,*img,dc->color) ||
+      (dc->flags&DCF_SYMMETRY) || !(dc->depth_buf || (dc->flags&DCF_TRANSFORMATION)))
+    return -1;
+  if (dc->flags&DCF_TRANSFORMATION) {
+    auto fp=reinterpret_cast<uintptr_t>(dc->transform);
+    if (fp!=reinterpret_cast<uintptr_t>(DCTransformHC) &&
+        (!gr_transform_source || fp!=gr_transform_source))
+      return -1;
+  }
+  return GrBlot3Cpp(dc,x,y,z,img);
 }
 
 struct CGrTriPoint
