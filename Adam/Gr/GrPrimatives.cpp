@@ -362,12 +362,12 @@ static bool GrLinePlot(CDC *dc, int64_t x, int64_t y, int64_t z)
 
 extern "C" {
 uintptr_t gr_line_source;
-void GrLineHC();
+void GrLineGuestHC();
 }
 
 void GrBindLineSource(CHashFun &line)
 {
-  auto *guest = reinterpret_cast<uint8_t *>(GrLineHC);
+  auto *guest = reinterpret_cast<uint8_t *>(GrLineGuestHC);
   if (line.exe_addr != guest) {
     __atomic_store_n(&gr_line_source, reinterpret_cast<uintptr_t>(line.exe_addr),
                      __ATOMIC_RELEASE);

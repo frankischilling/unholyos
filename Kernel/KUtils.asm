@@ -261,7 +261,7 @@ GLOBAL SignI64HC,RandI16HC,RandU16HC,RandI32HC
 GLOBAL RandU32HC,RandI64HC,RandU64HC,RandHC
 GLOBAL SeedHC,IsPixCovered0HC,GrPlot0HC,GrPeek0HC
 GLOBAL GrRectHC,GrRectBHC,GrClampHC
-GLOBAL GrPlotHC,ClipLineHC
+GLOBAL GrPlotHC,GrLineHC,ClipLineHC
 GLOBAL GrFloodFillHC,GrFloodFill3HC
 GLOBAL GrFillCircleHC,GrPlot3BHC,GrPlot3HC,GrLine3HC,DCThickScaleHC
 GLOBAL CircleHC,EllipseHC,GrCircleHC,GrEllipseHC,GrCircle3HC,GrEllipse3HC,ArgHC
@@ -339,7 +339,7 @@ EXTERN SignI64Cpp,RandI16Cpp,RandU16Cpp,RandI32Cpp
 EXTERN RandU32Cpp,RandI64Cpp,RandU64Cpp,RandCpp
 EXTERN SeedCpp,IsPixCovered0Cpp,GrPlot0Cpp,GrPeek0Cpp
 EXTERN GrRectCpp,GrRectBCpp,GrClampCpp
-EXTERN GrPlotCpp,ClipLineCpp
+EXTERN GrPlotCpp,GrLineCpp,ClipLineCpp
 EXTERN GrFloodFillCpp,GrFloodFill3Cpp
 EXTERN GrFillCircleCpp,GrPlot3BCpp,GrPlot3Cpp,GrLine3Cpp,DCThickScaleCpp
 EXTERN CircleCpp,EllipseCpp,GrCircleCpp,GrEllipseCpp,GrCircle3Cpp,GrEllipse3Cpp,F64ArgBits
@@ -734,6 +734,7 @@ HOLYC_CPP DocSpriteHC,DocSpriteCpp,3
 HOLYC_CPP SpriteHC,SpriteCpp,2
 HOLYC_CPP GrFloodFillHC,GrFloodFillCpp,6
 HOLYC_CPP GrFloodFill3HC,GrFloodFill3Cpp,5
+HOLYC_CPP GrLineHC,GrLineCpp,7
 HOLYC_CPP GrLine3HC,GrLine3Cpp,9,1
 HOLYC_CPP CircleHC,CircleCpp,9,1
 HOLYC_CPP EllipseHC,EllipseCpp,11,1

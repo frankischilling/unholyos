@@ -37,7 +37,7 @@ public:
   {
     compiler_payload={compiler.payload_begin,compiler.payload_end};
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
-                    {"GrLine",symbols.exports.at("GrLine")}};
+                    {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")}};
     sound_source=ReadSource("Adam/ASnd.HC");
     shortcut_source=ReadSource("Adam/Gr/GrEnd.HC");
     screen_source=ReadSource("Adam/Gr/GrScrn.HC");

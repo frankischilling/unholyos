@@ -1,7 +1,7 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL GrPeekHC,GrLineHC
-EXTERN GrPeekCpp,GrLineCpp,GrLineSolidCpp,gr_line_source
+GLOBAL GrPeekHC,GrLineGuestHC
+EXTERN GrPeekCpp,GrLineHC,GrLineSolidCpp,gr_line_source
 
 %define CDC_WIDTH	16
 %define CDC_WIDTH_INTERNAL	20
@@ -46,7 +46,7 @@ GrPeekHC:
 
 HOLYC_CPP GrPeekWindowHC,GrPeekCpp,3
 
-GrLineHC:
+GrLineGuestHC:
 	MOV	RAX,[RSP+24]
 	CMP	RAX,[RSP+40]
 	JNE	.source
@@ -69,7 +69,5 @@ GrLineHC:
 .source:
 	MOV	RAX,[REL gr_line_source]
 	TEST	RAX,RAX
-	JZ	GrLineNativeHC
+	JZ	GrLineHC
 	JMP	RAX
-
-HOLYC_CPP GrLineNativeHC,GrLineCpp,7

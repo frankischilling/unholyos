@@ -1548,9 +1548,11 @@ the reference `_ARG` x87 instruction sequence.
 unit-step line before drawing. A solid horizontal line in an offscreen
 bitmap fills the clipped span with wide stores and a byte tail. It
 sets `db_z` to zero.
-The HolyC entry in `GrPrimatives.asm` uses the same fast path and
-passes screen coverage, dithering, extents, collision and other raster
-operations to the saved HolyC body.
+Adam binds its compiled HolyC entry to the adapter in
+`GrPrimatives.asm`. That adapter uses the same fast path and passes
+screen coverage, dithering, extents, collision and other raster
+operations to the saved HolyC body. Kernel imports such as the
+sprite mesh editor still enter through `GrLineHC` in `KUtils.asm`.
 
 ## Regular polygons and splines
 
