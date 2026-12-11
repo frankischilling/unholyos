@@ -14,17 +14,17 @@ build and runtime evidence.
 | `0000Boot` | 1 | 0 | 1 |
 | `Kernel` | 78 | 74 | 4 |
 | `Compiler` | 37 | 34 | 3 |
-| `Adam` outside DolDoc | 108 | 103 | 5 |
+| `Adam` outside DolDoc | 108 | 105 | 3 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
 | `Apps` | 73 | 73 | 0 |
 | `Demo` | 224 | 224 | 0 |
 | `Doc` | 97 | 97 | 0 |
 | `Misc` | 18 | 18 | 0 |
-| `Downloads` | 5 | 0 | 5 |
-| `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **660** | **26** |
+| `Downloads` | 5 | 1 | 4 |
+| `Linux` | 7 | 1 | 6 |
+| **Total** | **686** | **664** | **22** |
 
-The missing paths include 7 HolyC source or declaration files and 19 other files. Each is listed below.
+The missing paths include 5 HolyC source or declaration files and 17 other files. Each is listed below.
 
 ## DolDoc
 
@@ -249,24 +249,21 @@ Compiler/Compiler.PRJ
 </details>
 
 <details>
-<summary>Adam (5)</summary>
+<summary>Adam (3)</summary>
 
 ```text
 Adam/ABlkDev/ChkDsk.HC
-Adam/ABlkDev/MakeABlkDev.HC
 Adam/ABlkDev/PrtDsk.HC
-Adam/AutoComplete/MakeAC.HC
 Adam/Gr/GrMV.HC
 ```
 
 </details>
 
 <details>
-<summary>Downloads (5)</summary>
+<summary>Downloads (4)</summary>
 
 ```text
 Downloads/Linux/TOSZ
-Downloads/Linux/TOSZ.CPP
 Downloads/Linux/gw
 Downloads/Linux/make_tosz
 Downloads/ReadMe.TXT
@@ -275,14 +272,13 @@ Downloads/ReadMe.TXT
 </details>
 
 <details>
-<summary>Linux (7)</summary>
+<summary>Linux (6)</summary>
 
 ```text
 Linux/GodPassage
 Linux/GodWords
 Linux/GodWords100
 Linux/TOSZ
-Linux/TOSZ.CPP
 Linux/gw
 Linux/make_tosz
 ```
@@ -326,6 +322,9 @@ Linux/make_tosz
   source groups in `Kernel/BlkDev/MakeBlkDev.mk`,
   `Kernel/Mem/MakeMem.mk` and `Kernel/SerialDev/MakeSerialDev.mk`.
   These lists preserve the existing UnholyOS object order.
+  `Adam/ABlkDev/MakeABlkDev.mk` and `Adam/AutoComplete/MakeAC.mk`
+  likewise group the native counterparts of the original include files
+  while retaining the kernel/compiler module split and object order.
   The pinned `Kernel/Kernel.PRJ` includes `KMain.HC`. The alternate
   `KEnd.HC` also defines `KMain` and sits outside that project.
   `Kernel/KernelC.hpp` holds the native declarations for source links,
