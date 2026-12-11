@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -34,17 +34,17 @@ jobs:
       - uses: ./.github/actions/install-tools
         with:
           packages: ${{ inputs.packages }}
-      - name: Set compiler cache directory and date
-        id: cache-date
+      - name: Set compiler cache directory and hour
+        id: cache-period
         run: |
           echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
-          echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+          echo "hour=$(date -u +%F-%H)" >> "$GITHUB_OUTPUT"
       - name: Restore compiler cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         id: compiler-cache
         with:
           path: ${{ runner.temp }}/ccache
-          key: ccache-v2-${{ runner.arch }}-${{ inputs.compiler }}-${{ steps.cache-date.outputs.day }}
+          key: ccache-v2-${{ runner.arch }}-${{ inputs.compiler }}-${{ steps.cache-period.outputs.hour }}
           restore-keys: |
             ccache-v2-${{ runner.arch }}-${{ inputs.compiler }}-
             ccache-v1-${{ runner.arch }}-${{ inputs.compiler }}-
