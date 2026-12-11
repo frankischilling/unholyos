@@ -1010,6 +1010,7 @@
       KERNEL_EXPORT("CtrlBttnDel", reinterpret_cast<uintptr_t>(CtrlBttnDelHC))
       KERNEL_EXPORT("AutoComplete", reinterpret_cast<uintptr_t>(AutoCompleteHC))
       KERNEL_EXPORT("ACInit", reinterpret_cast<uintptr_t>(ACInitHC))
+      KERNEL_EXPORT("AutoCompleteSize", reinterpret_cast<uintptr_t>(AutoCompleteSizeHC))
       KERNEL_EXPORT("ACDictGen", reinterpret_cast<uintptr_t>(ACDictGenHC))
       KERNEL_EXPORT("ACDWordsLoad", reinterpret_cast<uintptr_t>(ACDWordsLoadHC))
       KERNEL_EXPORT("ACDWordPtAt", reinterpret_cast<uintptr_t>(ACDWordPtAtHC))

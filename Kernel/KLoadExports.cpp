@@ -351,7 +351,7 @@ void DrawCtrlsCpp(CTask *task);
 CDoc *WinCursorPosSetCpp(CTask *task,int64_t msx,int64_t msy,bool set_cursor);
 void CtrlBttnNewHC(), CtrlBttnDelHC();
 void ViewAnglesNewHC(), ViewAnglesDelHC(), D3I32NormHC(), AutoCompleteHC(),
-     ACInitHC();
+     ACInitHC(), AutoCompleteSizeHC();
 void ACDWordsLoadHC(), ACDWordPtAtHC(), ACDDefGetHC(), ACDDefsGetHC(),
      ACDDefsPutHC(), ACDPopUpDefHC();
 void MenuSubEntryFindHC();

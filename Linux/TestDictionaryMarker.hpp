@@ -49,6 +49,7 @@ static void VerifyDictionaryMarker(CCharacterGraphicsTest &test)
   std::cout<<"SuggestSpelling found Albatross and returned to the HolyC prompt\n";
   test.cmd("ACScanProbe;");
   result("AC scan 2047 2051 2051 8D5EB8099C9CF2B3 ");
+  result("AC memory 3 ");
 }
 
 static void VerifyAutoCompleteReset(CCharacterGraphicsTest &test)
