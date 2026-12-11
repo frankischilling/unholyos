@@ -40,7 +40,7 @@ DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC)
 		--file-at Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/Rev.HC \
 		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD
 include Linux/MakeSupplemental.mk
-DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk
+DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
 SUPPLEMENTAL_RAW_PROBE := Linux/Fixtures/SupplementalRawProbe.HC
 VOID_ARGS_PROBE := Linux/Fixtures/VoidArgsProbe.HC
@@ -69,6 +69,8 @@ DISTRO_MEDIA += Doc/Comm.HC
 DISTRO_ARGS += --file-at Doc/Comm.HC Doc/Comm.HC
 DISTRO_MEDIA += Misc/DoDistro.HC
 DISTRO_ARGS += --compress-at Misc/DoDistro.HC.Z Misc/DoDistro.HC
+DISTRO_MEDIA += Misc/OSTestSuite.HC
+DISTRO_ARGS += --file-at Misc/OSTestSuite.HC Misc/OSTestSuite.HC
 DISTRO_MEDIA += $(NATIVE_LINK_MODULE)
 DISTRO_ARGS += --file-at Compiler/Native/NativeLink.BIN $(NATIVE_LINK_MODULE)
 DISTRO_MEDIA += $(NATIVE_KERNEL_IMAGE_MODULE)

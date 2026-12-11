@@ -1,0 +1,123 @@
+#pragma once
+
+static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view mode)
+{
+  test.vm.ResetDeadline(180s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  test.enter_setup("CBlkDev *tsbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("tsbd->max_blk=4095;BlkDevAdd(tsbd,,FALSE,TRUE);");
+  const auto source=FileRead("Misc/OSTestSuite.HC");
+  test.cmd(R"(I64 tslen;U8 *tssrc=FileRead("T:/Misc/OSTestSuite.HC",&tslen);)");
+  test.cmd(R"("TSSRC %X %X %X\n",tssrc,tslen,Fs;)");
+  const auto [address,size,task]=test.addresses("TSSRC ",{1,1,1});
+  Check(task && size==source.size() && test.in_memory(address,size),
+        "Original OSTestSuite source extent differs from the pinned DVD");
+  Check(CaptureCompilerMemory(test.vm,test.dir/"OSTestSuite.HC",address,size)==source,
+        "Original OSTestSuite bytes differ from the pinned DVD");
+  test.cmd("Free(tssrc);");
+  if (test.reference) {
+    const auto project=fs::path("Linux/Fixtures/OSTestSuite.PRJ");
+    test.upload(project,false,false);
+    test.enter_setup("FileWrite(\"B:/TS.PRJ\",cgprobe,"+
+                     std::to_string(fs::file_size(project))+");Free(cgprobe);");
+  }
+  test.cmd(test.reference ?
+      R"(DocClear(,1);"TS compile %d\n",Cmp("B:/TS.PRJ",,"B:/TS.BIN");)" :
+      R"(DocClear(,1);"TS compile %d\n",Cmp("T:/Misc/OSTestSuite.HC",,"B:/TS.BIN");)");
+  test.wait_text("TS compile 0");
+  test.cmd(R"(I64 tsbinsz;U8 *tsbin=FileRead("B:/TS.BIN",&tsbinsz);)");
+  test.cmd(R"("TSBIN %X %X %X\n",tsbin,tsbinsz,Fs;)");
+  const auto [module,module_size,module_task]=test.addresses("TSBIN ",{1,1,1});
+  Check(module_task && module_size>sizeof(CBinFile) && test.in_memory(module,module_size),
+        "OSTestSuite AOT module has an invalid extent");
+  const auto bin=CaptureCompilerMemory(test.vm,test.dir/"OSTestSuite.BIN",module,module_size);
+  Check(ReadLE(bin,offsetof(CBinFile,bin_signature),4)==BIN_SIGNATURE_VAL &&
+        ReadLE(bin,offsetof(CBinFile,file_size),8)==module_size &&
+        ReadLE(bin,offsetof(CBinFile,patch_table_offset),8)>=sizeof(CBinFile) &&
+        ReadLE(bin,offsetof(CBinFile,patch_table_offset),8)<module_size,
+        "OSTestSuite AOT module header is invalid");
+  test.cmd("Free(tsbin);");
+  test.cmd(R"(6*7;)");
+  test.wait_text("=42");
+  test.snapshot("ostest-build");
+  std::cout<<"Original OSTestSuite compiled to a "<<module_size<<"-byte AOT module\n";
+  if (mode.starts_with("--ostest-build"))
+    return;
+  test.enter_setup(R"(HomeSet("B:/");Drv('B');)");
+  test.cmd(R"("TS writable %d DONE\n",DrvIsWritable('~')&&DrvIsWritable('B');)");
+  test.wait_text("TS writable 1 DONE");
+  test.cmd(R"(I64 tsregsz;U8 *tsreg=DocSave(sys_registry_doc,&tsregsz);)");
+  test.cmd(R"("TS registry %d DONE\n",FileWrite("B:/Registry.HC.Z",tsreg,tsregsz)>0;)");
+  test.wait_text("TS registry 1 DONE");
+  test.cmd(R"(Free(tsreg);sys_registry_doc=DocRead("B:/Registry.HC.Z");)");
+  test.cmd(R"("TSPROG %X %X %X\n",&progress4,progress3_desc,adam_task;)");
+  const auto progress=test.addresses("TSPROG ",{8,48,1});
+  const auto tasks=[&] {
+    std::vector<uint64_t> result;
+    auto task=progress[2];
+    while (result.size()<128 && test.in_memory(task,sizeof(CTask)) &&
+           std::find(result.begin(),result.end(),task)==result.end()) {
+      result.push_back(task);
+      task=ReadPhysical<1>(test.vm,task+offsetof(CTask,next_task))[0];
+    }
+    return result;
+  };
+  const auto initial_tasks=tasks();
+  Check(initial_tasks.size()>1,"Missing OSTestSuite scheduler task chain");
+  test.vm.ResetDeadline(600s);
+  test.cmd(R"(ExeFile("T:/Misc/OSTestSuite.HC");)");
+  const bool prefix=mode.starts_with("--ostest-prefix");
+  constexpr std::string_view names[]{"0. BlackDiamond","1. Talons","2. FlatTops",
+      "3. DunGen","4. FPS","5. ZoneOut"};
+  std::array<bool,std::size(names)> started{};
+  uint64_t last=UINT64_MAX;
+  std::string last_desc;
+  auto changed=Clock::now();
+  while (Clock::now()-changed<120s) {
+    const auto stage=ReadPhysical<1>(test.vm,progress[0])[0];
+    const auto words=ReadPhysical<6>(test.vm,progress[1]);
+    const auto bytes=std::bit_cast<std::array<char,48>>(words);
+    const std::string desc(bytes.begin(),std::find(bytes.begin(),bytes.end(),0));
+    if (stage!=last || desc!=last_desc) {
+      last=stage;
+      last_desc=desc;
+      changed=Clock::now();
+      std::cout<<"OSTestSuite progress "<<stage<<" "<<desc<<std::endl;
+    }
+    const auto cells=test.capture();
+    // An incremented progress counter alone is not evidence that a game ran.
+    // User() creates another task; require the live draw callback as well.
+    if (stage<std::size(names) && desc.find(names[stage])!=std::string::npos &&
+        !started[stage]) {
+      for (const auto task:tasks()) {
+        if (std::find(initial_tasks.begin(),initial_tasks.end(),task)!=initial_tasks.end() ||
+            ReadPhysical<1>(test.vm,task+offsetof(CTask,task_signature),'w')[0]!=
+                TASK_SIGNATURE_VAL)
+          continue;
+        if (ReadPhysical<1>(test.vm,task+offsetof(CTask,draw_it))[0]) {
+          started[stage]=true;
+          std::cout<<"OSTestSuite entered gameplay for "<<names[stage]<<std::endl;
+          break;
+        }
+      }
+    }
+    if (prefix && stage>=std::size(names) && !desc.empty()) {
+      Check(std::all_of(started.begin(),started.end(),[](bool value){return value;}),
+            "OSTestSuite advanced without running all six original games");
+      test.snapshot("ostest-prefix");
+      std::cout<<"Original OSTestSuite ran the first six games and reached Varoom\n";
+      return;
+    }
+    if (test.visible(cells).find("Elapsed Time:")!=std::string::npos && stage==0) {
+      Check(std::all_of(started.begin(),started.end(),[](bool value){return value;}),
+            "OSTestSuite elapsed report appeared without running the original prefix");
+      test.snapshot("ostest-completed");
+      return;
+    }
+    std::this_thread::sleep_for(60ms);
+  }
+  test.capture();
+  test.snapshot("ostest-stalled");
+  throw std::runtime_error("OSTestSuite stopped progressing at stage "+std::to_string(last)+
+                           "\n"+test.visible(test.capture()));
+}
