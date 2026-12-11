@@ -54,6 +54,11 @@ static void VerifySpriteGame(CCharacterGraphicsTest &test,std::string_view mode)
   const bool strut=mode.starts_with("--strut"),zing=mode.starts_with("--zing");
   const std::string path=strut ? "T:/Apps/Strut/Run.HC" :
       zing ? "T:/Demo/Games/Zing.HC" : "T:/Demo/Games/ElephantWalk.HC";
+  uint64_t last_button=0;
+  if (strut) {
+    test.cmd(R"("LASTMOUSE %X %X %X\n",&ms_last.lb,&ms_last.rb,&ms_last.pos.x;)");
+    last_button=test.addresses("LASTMOUSE ",{1,1,16})[0];
+  }
   if (!strut && !zing) {
     test.enter_setup("Cd(\"T:/Demo/Games\");");
     test.enter_setup(test.reference ? "CDoc *ewdoc=DocRead(\"ElephantWalk.HC.Z\");" :
@@ -127,10 +132,25 @@ static void VerifySpriteGame(CCharacterGraphicsTest &test,std::string_view mode)
     test.click_pixel(origin[0]+120,origin[1],mouse);
     test.wait([&](const auto &) {return count(mass)==2;},"Strut did not place the second mass");
     const auto b=read(a);
+    const auto edit_mode=SpriteGameGlobal(test,task,"edit_mode_bttn");
+    const auto waiting=task+offsetof(CTask,srv_ctrl)+offsetof(CJobCtrl,next_waiting);
+    const auto wait_button=[&](bool down) {
+      test.wait([&](const auto &) {
+        return bool(ReadPhysical<1>(test.vm,last_button,'b')[0])==down &&
+               read(waiting)==waiting &&
+               (ReadPhysical<1>(test.vm,task+offsetof(CTask,task_flags),'w')[0]&TASKF_IDLE);
+      },"Strut did not process mouse input");
+    };
+    wait_button(false);
     test.key("s");
+    test.wait([&](const auto &) {return read(edit_mode)==1;},
+              "Strut did not select spring mode");
     const auto pa=position(a),pb=position(b);
     test.move_pointer(pa[0],pa[1],mouse);
     test.pointer_button(true,mouse);
+    // EditShip handles one message per Refresh and uses the live mouse position.
+    // Keep the pointer at the first mass until the down message has been handled.
+    wait_button(true);
     test.move_pointer(pb[0],pb[1],mouse);
     test.pointer_button(false,mouse);
     test.wait([&](const auto &) {return count(spring)==1;},"Strut did not join its masses");
