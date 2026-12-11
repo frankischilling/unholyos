@@ -3609,6 +3609,16 @@ The mixed separators in `KernelC.HH::StrPrintHex` still produce three
 parameter slots. Calls use the same comma syntax and stack layout.
 Unnamed parameters retain the reference name `_anon_` and the
 `MLF_NO_UNUSED_WARN` flag in their member records.
+The `PRS1B_FUN_ARG` branch reserves eight bytes for each argument, including
+`U0` and `I0`. `PrsFunArgs` keeps those zero-sized types in the signature,
+and `PrsFunCall` passes their arguments as integer words. Defaults and
+indirect calls use the same convention. The distribution includes Terry A.
+Davis's original `Apps/ToTheFront` tree, expanded unchanged from the pinned
+TempleOS DVD. Its `BulletPlot` in `TTFFire.HC` and `UnitMovePlot` in
+`TTFMove.HC` use an unnamed `U0` parameter. `make test-void-args` checks
+argument slots, defaults, side effects, JIT and AOT code, the original
+application's load project, and its two callbacks through `Line`. The
+`--void-args-reference` driver mode uses the original DVD.
 Function prototypes can end with their closing parenthesis, as in the
 `B` declaration in `Kernel/KernelC.HH`. The compiler registers the
 declaration before reading the next statement.

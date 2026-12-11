@@ -498,9 +498,12 @@ private:
           (member->flags & MLF_DOT_DOT_DOT))
         return NO_IC;
       auto *cls = member->member_class;
-      if (!TypeSize(ClassRawType(*cls)))
-        return NO_IC;
       auto type = ClassRawType(*cls);
+      // A zero-size formal still consumes an integer argument slot.
+      if (IsVoid(type))
+        type = RT_I64;
+      else if (!TypeSize(type))
+        return NO_IC;
       if (i && paren && cc.token != ')') {
         if (cc.token != ',')
           return NO_IC;

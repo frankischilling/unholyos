@@ -198,7 +198,11 @@ bool PrsFunArgs(CCmpState &state, CHashFun &fun, unsigned depth)
       return false;
     Lex(state);
     if (!PrsType(state, base, decl, 0, CPrsDeclScope::Local, depth) ||
-        !TypeSize(ClassRawType(*decl.cls)) || fun.arg_cnt >= UINT16_MAX / 8)
+        fun.arg_cnt >= UINT16_MAX / 8)
+      return false;
+    const auto arg_type=ClassRawType(*decl.cls);
+    // PrsVarLst (PRS1B_FUN_ARG) reserves a word even for a U0 or I0 argument.
+    if (!TypeSize(arg_type) && !IsVoid(arg_type))
       return false;
     bool anonymous = !decl.name;
     if (anonymous && PrsArgEnd(cc.token))
@@ -224,7 +228,8 @@ bool PrsFunArgs(CCmpState &state, CHashFun &fun, unsigned depth)
       } else {
         const auto old_misc=cc.flags&CCF_HAS_MISC_DATA;
         cc.flags&=~CCF_HAS_MISC_DATA;
-        auto *machine = LexTypedExpression2Bin(state, ClassRawType(*decl.cls), true);
+        const auto value_type=IsVoid(arg_type) ? RT_I64 : arg_type;
+        auto *machine = LexTypedExpression2Bin(state, value_type, true);
         const bool has_misc=cc.flags&CCF_HAS_MISC_DATA;
         cc.flags|=old_misc;
         if (!machine || !PrsArgEnd(cc.token)) {
@@ -236,7 +241,7 @@ bool PrsFunArgs(CCmpState &state, CHashFun &fun, unsigned depth)
         // A 64-bit integer argument can carry a literal address as well.
         if (okay && has_misc && member->dft_val) {
           auto *src=reinterpret_cast<const char *>(member->dft_val);
-          const auto type=ClassRawType(*decl.cls);
+          const auto type=value_type;
           const bool pointer=decl.cls->ptr_stars_cnt;
           const bool word=type==RT_I64 || type==RT_U64;
           const auto offset=member->dft_val-reinterpret_cast<uintptr_t>(machine);

@@ -14,6 +14,7 @@
 #include "TestBoardGames.hpp"
 #include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
+#include "TestVoidArgs.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
 #include "TestPsalmody.hpp"
@@ -422,7 +423,8 @@ static void VerifyRing3Demo(CCharacterGraphicsTest &test)
 
 static bool IsDistroBootMode(std::string_view mode)
 {
-  return mode == "--account-home" || mode == "--account-home-reference" ||
+  return mode == "--void-args" || mode == "--void-args-reference" ||
+      mode == "--account-home" || mode == "--account-home-reference" ||
       mode == "--digital-logic" || mode == "--digital-logic-reference" ||
       mode == "--raindrops" || mode == "--raindrops-reference" ||
       mode == "--mass-spring" || mode == "--mass-spring-reference" ||
@@ -644,6 +646,13 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Templates/Game1.HC","Game1.HC","Demo/Templates");
     if (mode == "--circle-trace")
       VerifyHostModuleMedia(media,"Demo/Games/CircleTrace.HC","CircleTrace.HC","Demo/Games");
+    if (mode == "--void-args") {
+      VerifyHostModuleMedia(media,"Linux/Fixtures/VoidArgsProbe.HC",
+                            "VoidArgsProbe.HC","Linux/Fixtures");
+      for (const auto *name:{"Load.HC","TTFFire.HC","TTFMove.HC"})
+        VerifyHostModuleMedia(media,fs::path("Apps/ToTheFront")/name,
+                              name,"Apps/ToTheFront");
+    }
     if (mode == "--comm") {
       VerifyHostModuleMedia(media,"Doc/Comm.HC","Comm.HC","Doc");
       VerifyHostModuleMedia(media,"Linux/Fixtures/CommProbe.HC","CommProbe.HC");
@@ -929,6 +938,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .desktop = CDesktopTest::None};
     WaitDistroDesktop(test,hard_drive && !reference ? "D:/Home>" : "T:/Home>",
                      mode=="--account-home-reference");
+    if (mode.starts_with("--void-args")) {
+      VerifyVoidArgs(test);
+      vm.Quit();
+      return 0;
+    }
     if (supplemental_install) {
       test.vm.ResetDeadline(300s);
       test.cmd("WinMax;AutoComplete(0);");

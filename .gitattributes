@@ -204,6 +204,9 @@ Demo/Games/Zing.HC binary
 Demo/Games/ElephantWalk.HC binary
 Apps/Strut/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Apps/Strut/Strut.HC binary
+Apps/ToTheFront/**/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
+Linux/Fixtures/VoidArgsProbe.HC text eol=lf
+Linux/Fixtures/VoidArgs.PRJ text eol=lf
 Demo/Games/CircleTrace.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Templates/Game1.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/WinZBuf.HC -text

@@ -16,15 +16,15 @@ build and runtime evidence.
 | `Compiler` | 37 | 34 | 3 |
 | `Adam` outside DolDoc | 108 | 101 | 7 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
-| `Apps` | 73 | 50 | 23 |
+| `Apps` | 73 | 63 | 10 |
 | `Demo` | 224 | 205 | 19 |
 | `Doc` | 97 | 97 | 0 |
 | `Misc` | 18 | 17 | 1 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **615** | **71** |
+| **Total** | **686** | **628** | **58** |
 
-The missing paths include 50 HolyC source or declaration files and 21 other files. Each is listed below.
+The missing paths include 37 HolyC source or declaration files and 21 other files. Each is listed below.
 
 ## DolDoc
 
@@ -263,7 +263,7 @@ Adam/Gr/GrMV.HC
 </details>
 
 <details>
-<summary>Apps (23)</summary>
+<summary>Apps (10)</summary>
 
 ```text
 Apps/KeepAway/KeepAway.HC
@@ -272,19 +272,6 @@ Apps/KeepAway/Run.HC
 Apps/Titanium/Load.HC
 Apps/Titanium/Run.HC
 Apps/Titanium/Titanium.HC
-Apps/ToTheFront/AIs/Human.HC
-Apps/ToTheFront/AIs/SimpleAI.HC
-Apps/ToTheFront/Install.HC
-Apps/ToTheFront/Load.HC
-Apps/ToTheFront/Run.HC
-Apps/ToTheFront/TTFDraw.HC
-Apps/ToTheFront/TTFFire.HC
-Apps/ToTheFront/TTFGlbls.HC
-Apps/ToTheFront/TTFInit.HC
-Apps/ToTheFront/TTFLib.HC
-Apps/ToTheFront/TTFMove.HC
-Apps/ToTheFront/TTFVis.HC
-Apps/ToTheFront/ToTheFront.HC
 Apps/X-Caliber/Load.HC
 Apps/X-Caliber/Run.HC
 Apps/X-Caliber/X-Caliber.HC
