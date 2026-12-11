@@ -5692,9 +5692,9 @@ respectively. `test-supplemental-point-records` compiles the original
 
 `Compiler/AsmInit.cpp` publishes the cache line width and the complete
 semaphore index block from `Kernel/KernelA.HH`. `test-supplemental-hd-compile`
-compiles the original `Mem2Meg.HC`, `HDAudio.HC`, and `HDCfg.HC` without
-running their hardware initialization code, then checks the definitions
-and the size of `CSema`.
+checks the definitions and the size of `CSema`, then compiles the original
+`Mem2Meg.HC`, `HDAudio.HC`, and `HDCfg.HC` without running their hardware
+initialization code.
 
 ## Ordinary differential equations
 

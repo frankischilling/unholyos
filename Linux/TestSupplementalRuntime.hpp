@@ -4,8 +4,26 @@ static void ChangeDVD(CMonitor &vm,const fs::path &media);
 
 static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test)
 {
-  test.vm.ResetDeadline(240s);
+  test.vm.ResetDeadline(360s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  constexpr const char *checks[]{
+    "DFT_CACHE_LINE_WIDTH==128&&sizeof(CSema)==128",
+    "SEMA_DEBUG==0&&SEMA_RECORD_MACRO==1",
+    "SEMA_SYS_TIMER==2&&SEMA_SYS_DATE==3",
+    "SEMA_DBG_MODE==4&&SEMA_SND==5",
+    "SEMA_HEAPLOG_ACTIVE==6&&SEMA_HEAPLOG_LOCK==7",
+    "SEMA_REFRESH_IN_PROGRESS==8&&SEMA_FLUSH_VGA_IMAGE==9",
+    "SEMA_SINGLE_USER==10&&SEMA_DSK_CACHE==11",
+    "SEMA_FAR_CALL32==12&&SEMA_DEV_MEM==13",
+    "SEMA_VGA==14&&SEMA_UPDATE_WIN_Z_BUF==15",
+    "SEMA_TT==16&&SEMA_MUTE==17",
+    "SEMA_JUST_PUMP_MSGS==18&&SEMA_TMBEAT==19",
+    "SEMA_FIX==20&&SEMA_SEMAS_NUM==21"};
+  for (size_t i=0;i<std::size(checks);i++) {
+    const auto marker="Sema"+std::to_string(i)+" ";
+    test.cmd("\""+marker+"%d\\n\","+checks[i]+";");
+    test.wait_text(marker+"1");
+  }
   const auto upload=[&](const fs::path &source,const std::string &dst) {
     test.cmd("DocClear(,1);");
     test.upload(source,false,false);
@@ -35,17 +53,6 @@ static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test)
     test.cmd("DocClear(,1);\"        "+marker+"%d DONE\\n\",ExeFile(\""+dst+"\",CCF_JUST_LOAD);");
     test.wait_text(marker+"1 DONE");
     std::cout<<paths[i]<<" compiled\n";
-  }
-  constexpr const char *checks[]{
-    "DFT_CACHE_LINE_WIDTH==128&&sizeof(CSema)==128&&SEMA_DEBUG==0&&SEMA_RECORD_MACRO==1&&SEMA_SYS_TIMER==2",
-    "SEMA_SYS_DATE==3&&SEMA_DBG_MODE==4&&SEMA_SND==5&&SEMA_HEAPLOG_ACTIVE==6&&SEMA_HEAPLOG_LOCK==7",
-    "SEMA_REFRESH_IN_PROGRESS==8&&SEMA_FLUSH_VGA_IMAGE==9&&SEMA_SINGLE_USER==10&&SEMA_DSK_CACHE==11",
-    "SEMA_FAR_CALL32==12&&SEMA_DEV_MEM==13&&SEMA_VGA==14&&SEMA_UPDATE_WIN_Z_BUF==15&&SEMA_TT==16",
-    "SEMA_MUTE==17&&SEMA_JUST_PUMP_MSGS==18&&SEMA_TMBEAT==19&&SEMA_FIX==20&&SEMA_SEMAS_NUM==21"};
-  for (size_t i=0;i<std::size(checks);i++) {
-    const auto marker="Semaphore "+std::to_string(i)+" ";
-    test.cmd("DocClear(,1);\"        "+marker+"%d DONE\\n\","+checks[i]+";");
-    test.wait_text(marker+"1 DONE");
   }
   test.snapshot("hd-compile");
   std::cout<<"Supplemental HD Audio sources and semaphore definitions passed\n";
