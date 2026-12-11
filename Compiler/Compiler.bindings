@@ -125,6 +125,9 @@ export DocDblBufEndHC DocDblBufEnd
 export DocDblBufSwapHC DocDblBufSwap
 export DocDHC DocD
 export DocDmHC DocDm
+export DBlkHC DBlk
+export DClusHC DClus
+export DumpHC Dump
 export DocRecalcHexCpp __unholyos_sysv.DocRecalcHexCpp
 export DocHexXYCpp __unholyos_sysv.DocHexXYCpp
 export EdHexInsCpp __unholyos_sysv.EdHexInsCpp
@@ -482,6 +485,13 @@ import holyc Let2DrvHC Let2Drv
 import holyc FCloseHC FClose
 import holyc FBlkReadHC FBlkRead
 import holyc FBlkWriteHC FBlkWrite
+import holyc BlkReadHC BlkRead
+import holyc BlkWriteHC BlkWrite
+import holyc ClusNumNextHC ClusNumNext
+import holyc ClusReadHC ClusRead
+import holyc ClusWriteHC ClusWrite
+import holyc FileReadHC FileRead
+import holyc ViewHC View
 import holyc FileAttrHC FileAttr
 import holyc BlkDevInitHC BlkDevInit
 import holyc UnmountHC Unmount

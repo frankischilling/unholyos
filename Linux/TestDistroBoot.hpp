@@ -881,6 +881,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyHostModuleMedia(media,fs::path("Demo/Dsk")/name,name,"Demo/Dsk");
       VerifyHostModuleMedia(media,"Linux/Fixtures/DiskBlockExceptionProbe.HC",
                             "DiskBlockExceptionProbe.HC","Linux/Fixtures");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/DiskDumpProbe.HC",
+                            "DiskDumpProbe.HC","Linux/Fixtures");
     }
     if (mode == "--file-templates") {
       for (const auto *name:{"Util1.HC","Util2.HC"})

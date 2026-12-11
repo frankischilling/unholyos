@@ -69,5 +69,17 @@ $ID,-2$)dd" "\x05";
   test.snapshot("raw-block");
   test.enter_setup("demo_dv->drv_offset=0;demo_dv->size=demo_size;");
   test.enter_setup("Free(demo_sector);");
+  if (test.reference) {
+    test.upload(fs::absolute("Linux/Fixtures/DiskDumpProbe.HC"),false,false);
+    test.enter_setup(R"(FileWrite("B:/DumpProbe.HC",cgprobe,StrLen(cgprobe));)");
+    test.cmd(R"(ExeFile2("B:/DumpProbe.HC");)");
+  } else
+    test.cmd(R"(ExeFile2("::/Linux/Fixtures/DiskDumpProbe.HC");)");
+  const auto dumps=test.visible(test.wait_text_at_column("Disk dump ",1));
+  Check(dumps.find("Disk dump 7F DONE")!=dumps.npos,
+        ("Disk dump commands differ\n"+dumps).c_str());
+  if (test.reference)
+    test.enter_setup(R"(Del("B:/DumpProbe.HC");Free(cgprobe);)");
+  std::cout<<"Disk dump commands returned live buffers, wrote edits and cancelled changes\n";
   std::cout<<"Disk demos wrote "<<doc.size()<<" tree bytes and read sector 511\n";
 }

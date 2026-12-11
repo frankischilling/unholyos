@@ -183,7 +183,8 @@ constexpr std::string_view compiler_public_names[]{
     "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
     "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
-    "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm", "EdSprite", "FindWiz",
+    "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm", "DBlk", "DClus", "Dump",
+    "EdSprite", "FindWiz",
     "DocDblBufStart", "DocDblBufEnd", "DocDblBufSwap", "DocLineRead", "DocLineWrite",
     "ProfTimerInt", "Prof", "ProfCompare", "ProfRep"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
@@ -461,6 +462,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Msg", "DskChg", "MountFile", "Let2BlkDev", "Unmount", "Fmt", "RedSeaISO",
       "BootHDInsRecord", "Let2BlkDevType", "Drv", "PutExcept",
       "Let2Drv", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
+      "BlkRead", "BlkWrite", "ClusNumNext", "ClusRead", "ClusWrite", "FileRead", "View",
       "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
       "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp",
       "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",

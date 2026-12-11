@@ -3509,6 +3509,14 @@ blocks for a specified entry count. As in TempleOS, `Del` on a nonempty
 directory with `del_dir` set is not a recursive deletion; use `DelTree`
 to reclaim the descendant extents as well.
 
+`Adam/ABlkDev/ADskADump.cpp` follows the opening of `ADskA.HC` for `DBlk`,
+`DClus`, and `Dump`. It loads with the compiler module to use `DocD` and
+keeps the public HolyC read and write calls, including their exceptions.
+The dump returns the live hex editor buffer, and `View` accepts Esc to
+write changes or Shift-Esc to leave the disk unchanged. The disk demos
+test exercises block, cluster and file dumps on a scratch RedSea drive,
+including a cluster offset, changed bytes and cancellation.
+
 `Adam/ABlkDev/ADskA.cpp` follows `ADskA.HC` for `Copy`, `Move`, `CopyTree`,
 `DelTree`, and `Touch`. It traverses the actual `FilesFind` lists, preserves their
 ordering, and builds target paths from the directory context. `CopyTree2`
