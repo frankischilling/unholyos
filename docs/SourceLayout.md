@@ -2109,7 +2109,7 @@ TempleOS DVD. The main source SHA-256 values are respectively
 `fd7c92aa35481075188a24c9222420739adf491fcfb54823eabfbe4e3410bd32`.
 X-Caliber's `XCCtrls.HC` has SHA-256
 `9248a6ac5f505c5d049f0e93a5e609266218a05b8163be9f71a92cd75f297a13`.
-Terry A. Davis's `Misc/OSTestSuite.HC` supplies the input sequences for
+Terry A. Davis's [original `Misc/OSTestSuite.HC`](OSTestSuite.md) supplies the input sequences for
 `make test-keep-away test-titanium test-x-caliber` and their stock reference
 modes. The tests launch the original `Run.HC` files, check mouse motion and
 jumping, firing while steering, and the shot panel, thrust and firing,

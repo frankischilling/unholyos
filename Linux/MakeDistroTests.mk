@@ -67,6 +67,7 @@ DISTRO_APP_TESTS += test-asm-label-products
 DISTRO_APP_TESTS += test-asm-label-layout
 DISTRO_APP_TESTS += test-pointer-right
 DISTRO_APP_TESTS += test-float-equality
+DISTRO_APP_TESTS += test-ostest-build test-ostest-prefix
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)

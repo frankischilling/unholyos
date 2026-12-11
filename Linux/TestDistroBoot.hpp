@@ -18,6 +18,7 @@
 #include "TestGameLifecycle.hpp"
 #include "TestVoidArgs.hpp"
 #include "TestToTheFront.hpp"
+#include "TestOSTestSuite.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
 #include "TestPsalmody.hpp"
@@ -427,6 +428,9 @@ static void VerifyRing3Demo(CCharacterGraphicsTest &test)
 static bool IsDistroBootMode(std::string_view mode)
 {
   return mode == "--to-the-front" || mode == "--to-the-front-reference" ||
+      mode == "--ostest-build" || mode == "--ostest-build-reference" ||
+      mode == "--ostest-run" || mode == "--ostest-run-reference" ||
+      mode == "--ostest-prefix" || mode == "--ostest-prefix-reference" ||
       mode == "--void-args" || mode == "--void-args-reference" ||
       mode == "--account-home" || mode == "--account-home-reference" ||
       mode == "--digital-logic" || mode == "--digital-logic-reference" ||
@@ -680,6 +684,13 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       for (const auto *name:{"Human.HC","SimpleAI.HC"})
         VerifyHostModuleMedia(media,fs::path("Apps/ToTheFront/AIs")/name,name,
                               "Apps/ToTheFront/AIs");
+    }
+    if (!reference && mode.starts_with("--ostest-")) {
+      VerifyHostModuleMedia(media,"Misc/OSTestSuite.HC","OSTestSuite.HC","Misc");
+      if (!mode.starts_with("--ostest-build"))
+        for (const auto *name:{"BlackDiamond.HC","Talons.HC","FlatTops.HC",
+                               "DunGen.HC","CastleFrankenstein.HC","ZoneOut.HC"})
+          VerifyHostModuleMedia(media,fs::path("Demo/Games")/name,name,"Demo/Games");
     }
     if (mode == "--void-args") {
       VerifyHostModuleMedia(media,"Linux/Fixtures/VoidArgsProbe.HC",
@@ -975,6 +986,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                      mode=="--account-home-reference");
     if (mode.starts_with("--to-the-front")) {
       VerifyToTheFront(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--ostest-")) {
+      VerifyOSTestSuiteBuild(test,mode);
       vm.Quit();
       return 0;
     }

@@ -17,14 +17,14 @@ build and runtime evidence.
 | `Adam` outside DolDoc | 108 | 101 | 7 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
 | `Apps` | 73 | 73 | 0 |
-| `Demo` | 224 | 208 | 16 |
+| `Demo` | 224 | 211 | 13 |
 | `Doc` | 97 | 97 | 0 |
-| `Misc` | 18 | 17 | 1 |
+| `Misc` | 18 | 18 | 0 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **641** | **45** |
+| **Total** | **686** | **645** | **41** |
 
-The missing paths include 24 HolyC source or declaration files and 21 other files. Each is listed below.
+The missing paths include 20 HolyC source or declaration files and 21 other files. Each is listed below.
 
 ## DolDoc
 
@@ -263,12 +263,11 @@ Adam/Gr/GrMV.HC
 </details>
 
 <details>
-<summary>Demo (16)</summary>
+<summary>Demo (13)</summary>
 
 ```text
 Demo/Games/BattleLines.HC
 Demo/Games/BomberGolf.HC
-Demo/Games/FlatTops.HC
 Demo/Games/RawHide.HC
 Demo/Games/Rocket.HC
 Demo/Games/RocketScience.HC
@@ -276,21 +275,10 @@ Demo/Games/Squirt.HC
 Demo/Games/Stadium/Stadium.HC
 Demo/Games/Stadium/StadiumBG.GR
 Demo/Games/Stadium/StadiumGen.HC
-Demo/Games/Talons.HC
 Demo/Games/Varoom.HC
 Demo/Games/Wenceslas.HC
-Demo/Games/ZoneOut.HC
 Demo/MultiCore/LoadTest.HC
 Demo/Templates/InEdUtil.IN
-```
-
-</details>
-
-<details>
-<summary>Misc (1)</summary>
-
-```text
-Misc/OSTestSuite.HC
 ```
 
 </details>

@@ -123,6 +123,7 @@ Doc/Credits.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Misc/Tour/*.IN -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Misc/DoDistro.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Misc/OSInstall.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Misc/OSTestSuite.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Misc/PCIDevices.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/AMath.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Training.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
@@ -205,6 +206,12 @@ Demo/Games/CastleFrankenstein.HC binary
 Demo/Games/BlackDiamond.HC binary
 Demo/Games/Zing.HC binary
 Demo/Games/ElephantWalk.HC binary
+Demo/Games/BlackDiamond.HC binary
+Demo/Games/Talons.HC binary
+Demo/Games/FlatTops.HC binary
+Demo/Games/DunGen.HC binary
+Demo/Games/CastleFrankenstein.HC binary
+Demo/Games/ZoneOut.HC binary
 Apps/Strut/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Apps/Strut/Strut.HC binary
 Apps/KeepAway/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
@@ -216,6 +223,7 @@ Apps/X-Caliber/X-Caliber.HC binary
 Apps/ToTheFront/**/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
 Linux/Fixtures/VoidArgsProbe.HC text eol=lf
 Linux/Fixtures/VoidArgs.PRJ text eol=lf
+Linux/Fixtures/OSTestSuite.PRJ text eol=lf
 Demo/Games/CircleTrace.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Templates/Game1.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Graphics/WinZBuf.HC -text
