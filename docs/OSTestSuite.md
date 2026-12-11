@@ -50,10 +50,12 @@ build/Linux/TestBoot --ostest-run qemu-system-x86_64 build/unholyos.iso build/os
 The execution modes redirect the guest home directory and a copy of the
 registry to the scratch RAM disk before running the original suite. The
 prefix check observes live game draw callbacks and the suite's progress
-through BlackDiamond, Talons, FlatTops, DunGen, CastleFrankenstein (FPS), and
-ZoneOut, Varoom, Rocket, RocketScience and BattleLines, stopping when the
-original suite reaches BigGuns. The `--ostest-run`
-mode continues to the suite's own completion message or reports a stall.
+through BlackDiamond, Talons, FlatTops, DunGen, CastleFrankenstein (FPS),
+ZoneOut, Varoom, Rocket, RocketScience, BattleLines, BigGuns, FlapBat,
+Titanium and ToTheFront, stopping when the original suite reaches Psalmody.
+The fourteen-game prefix was observed with GCC, Clang and the pinned stock
+DVD. The `--ostest-run` mode continues to the suite's own completion message
+or reports a stall.
 An elapsed-time message alone does not verify the later games.
 
 ## Remaining work
@@ -64,8 +66,12 @@ restoring the first three games, the next missing-source stall was ZoneOut.
 Restoring the six source files fixed those media omissions without changing
 the suite or its assertions. The remaining thirteen demo paths are now
 restored, and the prefix additionally requires actual live draw callbacks
-for Varoom, Rocket, RocketScience and BattleLines. Later demos are packaged
-but not yet individually validated by this test. The multicore load test
+for Varoom, Rocket, RocketScience, BattleLines, BigGuns, FlapBat, Titanium and
+ToTheFront. Later demos are packaged but not yet individually validated by
+this test. The multicore load test
 depends on the native compiler build path, which is still incomplete.
-The full suite has not been validated on either system, and this change does
-not claim a separate compiler or runtime defect was fixed.
+In a native GCC run, the original suite advanced to XCaliber (stage 20)
+and stalled with the solar-storm tip popup visible. `DoXCaliber` checks for
+the popup 100 ms after launching the application asynchronously. Whether
+the popup appeared too late or did not respond to the original input sequence
+is still unverified. The full suite has not been validated.

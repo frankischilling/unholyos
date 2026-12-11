@@ -69,7 +69,8 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   const bool prefix=mode.starts_with("--ostest-prefix");
   constexpr std::string_view names[]{"0. BlackDiamond","1. Talons","2. FlatTops",
       "3. DunGen","4. FPS","5. ZoneOut","6. Varoom","7. Rocket",
-      "8. RocketScience","9. BattleLines"};
+      "8. RocketScience","9. BattleLines","10. BigGuns","11. FlapBat",
+      "12. Titanium","13. ToTheFront"};
   std::array<bool,std::size(names)> started{};
   uint64_t last=UINT64_MAX;
   std::string last_desc;
@@ -104,9 +105,9 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
     }
     if (prefix && stage>=std::size(names) && !desc.empty()) {
       Check(std::all_of(started.begin(),started.end(),[](bool value){return value;}),
-            "OSTestSuite advanced without running all ten original games");
+            "OSTestSuite advanced without running all fourteen original games");
       test.snapshot("ostest-prefix");
-      std::cout<<"Original OSTestSuite ran the first ten games and reached BigGuns\n";
+      std::cout<<"Original OSTestSuite ran the first fourteen games and reached Psalmody\n";
       return;
     }
     if (test.visible(cells).find("Elapsed Time:")!=std::string::npos && stage==0) {
