@@ -105,8 +105,8 @@ int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
   int64_t res=0;
   if (valid && (dirc=DirContextNewCpp(dst,true,true,false))) {
     st2=DirCurCpp(nullptr,nullptr);
-    if (st2 && WritableFS(*dirc->dv) &&
-        dirc->mask[0]=='*' && !dirc->mask[1]) {
+    // CopyTree2 uses the resolved directory, even if a destination mask remains.
+    if (st2 && WritableFS(*dirc->dv) && !CopyTreeContains(st1,st2)) {
       size_t i1=StrLen(st1),i2=StrLen(st2);
       res=CopyTree2(de,i1==3?2:i1,i2==3?2:i2,st2,dvd_aligned);
     }

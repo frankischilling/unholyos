@@ -1472,8 +1472,8 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--uasm-funrep-reference" ||
        std::string_view(argv[1]) == "--uasm-reference" ||
        std::string_view(argv[1]) == "--uasm-aot" ||
-       std::string_view(argv[1]) == "--storage-services" ||
-       std::string_view(argv[1]) == "--storage-services-reference" ||
+       mode == "--storage-services" || mode == "--storage-services-reference" ||
+       mode == "--tree-errors" || mode == "--tree-errors-reference" ||
        std::string_view(argv[1]) == "--file-bmp" ||
        mode == "--doc-callbacks" || mode == "--doc-callbacks-reference" ||
        mode == "--doc-callbacks-aot" ||
@@ -1577,8 +1577,8 @@ int main(int argc, char **argv)
     bool uasm_listing=std::string_view(argv[1]).starts_with("--uasm-listing");
     bool uasm_operand=std::string_view(argv[1]).starts_with("--uasm-operand");
     bool uasm_funrep=std::string_view(argv[1]).starts_with("--uasm-funrep");
-    bool storage_services_probe =
-        std::string_view(argv[1]).starts_with("--storage-services");
+    bool storage_services_probe = mode.starts_with("--storage-services") ||
+        mode.starts_with("--tree-errors");
     bool cluster_entry_probe =
         std::string_view(argv[1]).starts_with("--cluster-entry");
     bool disk_cache_probe =
@@ -1689,7 +1689,8 @@ int main(int argc, char **argv)
       text_probes=uasm_aot?std::span<const CTextProbe>(uasm_aot_probes):
                           std::span<const CTextProbe>(uasm_probes);
     else if (storage_services_probe)
-      text_probes = storage_services_probes;
+      text_probes = mode.starts_with("--tree-errors") ?
+          std::span(&tree_error_probe,1) : std::span<const CTextProbe>(storage_services_probes);
     else if (mode == "--file-bmp")
       text_probes = std::span<const CTextProbe>(&file_bmp_probe,1);
     else if (doc_callbacks)

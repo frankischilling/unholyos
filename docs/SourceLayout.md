@@ -3528,9 +3528,15 @@ in `Kernel/StrB.cpp` uses the file utility flag list from `KDefine.cpp`.
 Read-only devices are refused before mutation. Writable RAM RedSea and
 explicitly writable FAT32 ATA destinations have recursive file-tree
 coverage. The FAT32 probe checks masked copy, move, nested trees, deletion,
-fragmented stream growth, and reclamation across cold boots. Error paths,
-resident-cache deletion behavior, and restoring a deleted current
-directory are not yet fully matched to TempleOS.
+fragmented stream growth, and reclamation across cold boots. Like
+`ADskA.HC`, `CopyTree` uses the directory resolved by the destination
+context even when a mask remains. `TreeErrorProbe.HC` checks the copy
+count and bytes with a wildcard destination, restoration to the nearest
+existing parent after deleting the current directory, and retention of a
+resident file's cached bytes after its directory is deleted. The latter two
+checks also pass on the baseline. Stock TempleOS prints a missing-directory
+error while restoring the deleted current directory; UnholyOS silently
+restores the surviving parent. Other error paths remain partial.
 
 `Touch` lists the attributes of matching files by default. In edit mode it
 applies the requested file flags and writes either the supplied timestamp or

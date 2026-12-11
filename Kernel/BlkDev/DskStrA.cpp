@@ -384,18 +384,38 @@ extern "C" char *FileNameAbsCpp(const char *name, uint64_t flags)
   return FileNameAbs(name, *CurrentTask(), flags);
 }
 
-extern "C" char *DirCurCpp(const CTask *task, void *mem_task)
+static char *DirCurChecked(const CTask *task,void *mem_task,bool *bad_drive)
 {
   if (!task)
     task = CurrentTask();
-  if (!task->cur_dir || !task->cur_dv)
+  if (!task->cur_dir)
     return nullptr;
-  char drive[]{static_cast<char>(task->cur_dv->drv_let), ':', 0};
+  auto *dv=DrvChkCpp(task->cur_dv ? task->cur_dv : CurrentTask()->cur_dv,false);
+  if (!dv) {
+    if (bad_drive)
+      *bad_drive=true;
+    return nullptr;
+  }
+  char drive[]{static_cast<char>(dv->drv_let), ':', 0};
   return Join(drive, "", task->cur_dir, "", MemTaskHeap(mem_task));
 }
 
-extern "C" char *DirFileCpp(const char *dirname, const char *name,
-                            const char *extension)
+extern "C" char *DirCurCpp(const CTask *task,void *mem_task)
+{
+  return DirCurChecked(task,mem_task,nullptr);
+}
+
+extern "C" char *DirCurGuestCpp(const CTask *task,void *mem_task)
+{
+  bool bad_drive=false;
+  auto *res=DirCurChecked(task,mem_task,&bad_drive);
+  if (bad_drive)
+    RaiseHolyC(0x767244); // Drv
+  return res;
+}
+
+static char *DirFileChecked(const char *dirname,const char *name,
+                            const char *extension,bool *bad_drive)
 {
   const auto &task = *CurrentTask();
   auto *hc = task.data_heap;
@@ -407,7 +427,11 @@ extern "C" char *DirFileCpp(const char *dirname, const char *name,
   char *fallback = nullptr;
   if (suffix) {
     auto *slash = LastSlash(dir);
-    while (slash && !IsDirCpp(dir)) {
+    while (slash && !IsDirChecked(dir,bad_drive)) {
+      if (bad_drive && *bad_drive) {
+        slash=nullptr;
+        break;
+      }
       *slash = 0;
       slash = LastSlash(dir);
     }
@@ -434,4 +458,20 @@ extern "C" char *DirFileCpp(const char *dirname, const char *name,
   Free(suffix);
   Free(dir);
   return fallback;
+}
+
+extern "C" char *DirFileCpp(const char *dirname,const char *name,
+                            const char *extension)
+{
+  return DirFileChecked(dirname,name,extension,nullptr);
+}
+
+extern "C" char *DirFileGuestCpp(const char *dirname,const char *name,
+                                 const char *extension)
+{
+  bool bad_drive=false;
+  auto *res=DirFileChecked(dirname,name,extension,&bad_drive);
+  if (bad_drive)
+    RaiseHolyC(0x767244); // Drv
+  return res;
 }

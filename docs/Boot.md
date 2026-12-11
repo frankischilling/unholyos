@@ -5290,16 +5290,20 @@ lock. A reader checks that the size and contents agree on every one of
 1,024 reads. All three systems report `Whole file read 7`.
 
 `DrivePathExceptionProbe.HC` checks invalid drive paths in `Cd`,
-`FileRead`, `FileWrite`, `FilesFind`, `Del`, `DirMk`, `Dir` and `IsDir`.
+`FileRead`, `FileWrite`, `FilesFind`, `Del`, `DirMk`, `Dir`, `IsDir` and
+`DirFile`. It also checks `DirCur` with a task whose current drive is null
+or has an invalid signature.
 The pinned TempleOS source raises `Drv` through `Let2Drv` and
 `DirContextNew`. The guest adapters now raise after releasing temporary
 native resources. Native C++ callers retain their failure returns.
 `FileFind` and `FilesFind` with `FUF_SINGLE` still return false or null.
 The probe also checks the untouched file-read output arguments, current
-directory after each exception, and the silent flag left set by `IsDir`.
+directory after each exception, and the silent flag left set by `IsDir`
+and `DirFile`. `DirCur` falls back to the calling task's drive when the
+supplied task has no drive, as `Drv2Let` does in the reference.
 GCC 13.3.0, Clang 20.1.2 and stock TempleOS on QEMU 8.2.2 report
-`Drive path exceptions 7FF`. Both native storage lifecycle suites also
-check all eight `Drv` diagnostics. The stock case can run on its own:
+`Drive path exceptions 3FFF`. Both native builds also check all ten
+`Drv` diagnostics. The stock case can run on its own:
 
 ```sh
 build/Linux/TestBoot --drive-path-exception-reference qemu-system-x86_64 \

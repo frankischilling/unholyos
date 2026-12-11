@@ -135,7 +135,7 @@ extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
   return res;
 }
 
-static uint64_t IsDirChecked(const char *name,bool *bad_drive)
+uint64_t IsDirChecked(const char *name,bool *bad_drive)
 {
   if (!name)
     return false;
