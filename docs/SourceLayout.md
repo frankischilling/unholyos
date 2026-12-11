@@ -2069,6 +2069,14 @@ are incomplete. The DVD copies have SHA-256 values
 `make test-halogen test-the-dead` checks acceleration, steering, movement,
 firing, enemy creation, frame updates and restoration of the original task
 state. The corresponding `-reference` modes run the games from the stock DVD.
+The distribution includes Terry A. Davis's original Span application in
+`Apps/Span`, with all eight files expanded byte-for-byte from the pinned
+TempleOS DVD. Its source includes the original bridge editor, ODE solver
+callbacks, materials, and packed bridge serialization. The `test-span`
+and `--span-reference` lifecycle tests construct a bridge through mouse
+and keyboard input, save and reopen its data on a writable RedSea RAM
+disk, run and pause the simulation, and verify restoration of the task
+and terminal state. See [Span provenance](Span.md) for the source hashes.
 The distribution includes Terry A. Davis's original Strut application
 (`Apps/Strut/{Load,Run,Strut}.HC`) and the Zing and ElephantWalk games.
 Their files are byte-for-byte expansions from the pinned TempleOS DVD.

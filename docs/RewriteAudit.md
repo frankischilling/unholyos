@@ -16,15 +16,15 @@ build and runtime evidence.
 | `Compiler` | 37 | 34 | 3 |
 | `Adam` outside DolDoc | 108 | 101 | 7 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
-| `Apps` | 73 | 42 | 31 |
+| `Apps` | 73 | 50 | 23 |
 | `Demo` | 224 | 202 | 22 |
 | `Doc` | 97 | 97 | 0 |
 | `Misc` | 18 | 17 | 1 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **604** | **82** |
+| **Total** | **686** | **612** | **74** |
 
-The missing paths include 61 HolyC source or declaration files and 21 other files. Each is listed below.
+The missing paths include 53 HolyC source or declaration files and 21 other files. Each is listed below.
 
 ## DolDoc
 
@@ -263,20 +263,12 @@ Adam/Gr/GrMV.HC
 </details>
 
 <details>
-<summary>Apps (31)</summary>
+<summary>Apps (23)</summary>
 
 ```text
 Apps/KeepAway/KeepAway.HC
 Apps/KeepAway/Load.HC
 Apps/KeepAway/Run.HC
-Apps/Span/Install.HC
-Apps/Span/Load.HC
-Apps/Span/Run.HC
-Apps/Span/Span.HH
-Apps/Span/SpanBridge.HC
-Apps/Span/SpanDerive.HC
-Apps/Span/SpanMain.HC
-Apps/Span/SpanNew.HC
 Apps/Titanium/Load.HC
 Apps/Titanium/Run.HC
 Apps/Titanium/Titanium.HC
