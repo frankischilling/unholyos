@@ -205,3 +205,31 @@ static void VerifySupplementalEditing(CCharacterGraphicsTest &test)
     throw std::runtime_error("Original SortHeader produced different bytes\n"+test.visible(cells));
   std::cout<<"Original SortHeader sorted both sections and declarations (103 bytes, CF69814E91ED21A)\n";
 }
+
+static void VerifySupplementalReindent(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  test.cmd("CBlkDev *ribd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.cmd("ribd->max_blk=511;BlkDevAdd(ribd,,0,1);");
+  const auto source=fs::absolute("Home/Supplemental/Sup1Utils/Reindent.HC");
+  const std::string dest=test.reference ? "B:/Reindent.HC" :
+      "T:/Home/Supplemental/Sup1Utils/Reindent.HC.Z";
+  if (test.reference) {
+    test.cmd("DocClear(,1);");
+    test.upload(source,false,false);
+    test.cmd("\"        RI COPY %d DONE\\n\",!!FileWrite(\""+dest+"\",cgprobe,"+
+             std::to_string(fs::file_size(source))+");Free(cgprobe);");
+    test.wait_text("RI COPY 1 DONE");
+  }
+  test.cmd("DocClear(,1);\"        RI LOAD %d DONE\\n\",ExeFile(\""+dest+"\",CCF_JUST_LOAD);");
+  test.wait_text("RI LOAD 1 DONE");
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/SupplementalReindentProbe.HC"),true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("T:/Linux/Fixtures/SupplementalReindentProbe.HC");)");
+  test.wait_text("RI 229 B1143E1D3AE47D08 DONE");
+  test.wait_text("RIB 1 13 78 58 DONE");
+  std::cout<<"Original Reindent saved 229 bytes (B1143E1D3AE47D08) with reference servant bounds\n";
+  test.snapshot("reindent");
+}

@@ -35,6 +35,7 @@ DISTRO_APP_TESTS += test-sup1-after-egypt
 DISTRO_APP_TESTS += test-supplemental-binrep
 DISTRO_APP_TESTS += test-supplemental-runtime
 DISTRO_APP_TESTS += test-supplemental-editing
+DISTRO_APP_TESTS += test-supplemental-reindent
 DISTRO_APP_TESTS += test-supplemental-sprite-conversion
 DISTRO_APP_TESTS += test-supplemental-processor-defines
 DISTRO_APP_TESTS += test-supplemental-point-records

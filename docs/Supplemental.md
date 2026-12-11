@@ -106,7 +106,13 @@ memory and writes disposable copies on a RedSea RAM disk. It checks the
 conversion counts, saved lengths and fingerprints, then runs the original
 `UnzipCmp270` to rename the copies and checks their contents byte for byte.
 The original sources are never modified.
-The hymn bodies and the reindent command are not executed.
+The hymn bodies are not executed by that test.
+
+`make test-supplemental-reindent` runs the original public `Reindent` command
+on a two-function file on a disposable RedSea RAM disk. It checks the saved
+229-byte file (fingerprint `B1143E1D3AE47D08`) and the spawned Reindent
+Servant's window bounds (1, 13, 78, 58) against stock TempleOS. The fixture
+closes the servant after the command returns.
 
 `make test-supplemental-editing` loads the original `SortHeaders.HC` and calls
 `SortHeader` on a disposable RedSea RAM-disk header. It checks the exact

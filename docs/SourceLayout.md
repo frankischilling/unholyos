@@ -2832,7 +2832,8 @@ Adam normally ends startup in `/Adam`. A child's task-local definition
 can override the inherited hook. `TaskInit` takes the initial window bounds
 from `text.cols` and `text.rows` once graphics is initialized.
 The native user hook in `HomeSys.cpp` loads
-the original `::/Doc/Start.DD`. Boot waits until each user task reaches
+the original `::/Doc/Start.DD` without overriding the window bounds from
+`TaskInit`, as in `HomeSys.HC::UserStartUp`. Boot waits until each user task reaches
 its prompt before raising the first and calling `WinTileVert`.
 `Adam/DolDoc/DocInit.cpp` supplies the native `DD_OS_NAME_VERSION` title
 `UnholyOS` used by the document. The original `ADefine.HC` publishes

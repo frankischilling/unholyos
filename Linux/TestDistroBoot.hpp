@@ -537,6 +537,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--supplemental-binrep" || mode == "--supplemental-binrep-reference" ||
       mode == "--supplemental-runtime" || mode == "--supplemental-runtime-reference" ||
       mode == "--supplemental-editing" || mode == "--supplemental-editing-reference" ||
+      mode == "--supplemental-reindent" || mode == "--supplemental-reindent-reference" ||
       mode == "--supplemental-processor-defines" || mode == "--supplemental-processor-defines-reference" ||
       mode == "--supplemental-point-records" || mode == "--supplemental-point-records-reference" ||
       mode == "--supplemental-sprite-conversion" || mode == "--supplemental-sprite-conversion-reference" ||
@@ -638,6 +639,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                           std::string_view mode, const char *cpus="1")
 {
   try {
+    if (mode == "--supplemental-reindent")
+      VerifyHostModuleMedia(media,"Linux/Fixtures/SupplementalReindentProbe.HC",
+                            "SupplementalReindentProbe.HC","Linux/Fixtures");
     if (mode == "--supplemental-sprite-conversion")
       VerifyHostModuleMedia(media,"Linux/Fixtures/SupplementalSpriteProbe.HC",
                             "SupplementalSpriteProbe.HC","Linux/Fixtures");
@@ -1339,6 +1343,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-editing")) {
       VerifySupplementalEditing(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-reindent")) {
+      VerifySupplementalReindent(test);
       vm.Quit();
       return 0;
     }

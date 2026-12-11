@@ -351,6 +351,7 @@ static void PrintBootUsage(const char *program)
             << " --supplemental-binrep[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-runtime[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-editing[-reference] qemu image.iso capture-dir\n"
+            << " --supplemental-reindent[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-sprite-conversion[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-processor-defines[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-point-records[-reference] qemu image.iso capture-dir\n"
