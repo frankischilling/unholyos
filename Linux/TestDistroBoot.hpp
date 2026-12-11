@@ -534,6 +534,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--supplemental-raw" || mode == "--supplemental-raw-reference" ||
       mode == "--supplemental-binrep" || mode == "--supplemental-binrep-reference" ||
       mode == "--supplemental-runtime" || mode == "--supplemental-runtime-reference" ||
+      mode == "--supplemental-processor-defines" || mode == "--supplemental-processor-defines-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
       mode == "--web-log-demos" || mode == "--web-log-demos-reference" ||
@@ -1292,6 +1293,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-runtime")) {
       VerifySupplementalRuntime(test,media);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-processor-defines")) {
+      VerifySupplementalProcessorDefines(test);
       vm.Quit();
       return 0;
     }
