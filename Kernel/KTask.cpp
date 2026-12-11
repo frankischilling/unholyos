@@ -482,11 +482,14 @@ extern "C" uint64_t SuspendCpp(CTask *task, uint8_t state)
 {
   if (!task)
     task = CurrentTask();
-  if (!TaskValidateCpp(task))
-    return false;
-  auto old = state
-      ? __atomic_fetch_or(&task->task_flags, TASKF_SUSPENDED, __ATOMIC_RELAXED)
-      : __atomic_fetch_and(&task->task_flags, ~TASKF_SUSPENDED, __ATOMIC_RELAXED);
+  const auto flags = GetRFlags();
+  asm volatile("cli" ::: "memory");
+  uint32_t old = 0;
+  if (TaskValidateCpp(task))
+    old = state
+        ? __atomic_fetch_or(&task->task_flags, TASKF_SUSPENDED, __ATOMIC_RELAXED)
+        : __atomic_fetch_and(&task->task_flags, ~TASKF_SUSPENDED, __ATOMIC_RELAXED);
+  SetRFlags(flags);
   return (old & TASKF_SUSPENDED) != 0;
 }
 
@@ -599,6 +602,21 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
   return task;
 }
 
+// Kernel/KernelA.HH: CPUf_DYING_TASK_QUE is distinct from CPUf_RAN_A_TASK.
+constexpr int64_t CPUF_DYING_TASK_QUE = 1 << 1;
+
+static void TaskDyingLock(CCPU *cpu)
+{
+  while (__atomic_fetch_or(&cpu->cpu_flags, CPUF_DYING_TASK_QUE, __ATOMIC_ACQUIRE) &
+         CPUF_DYING_TASK_QUE)
+    asm volatile("pause");
+}
+
+static void TaskDyingUnlock(CCPU *cpu)
+{
+  __atomic_fetch_and(&cpu->cpu_flags, ~CPUF_DYING_TASK_QUE, __ATOMIC_RELEASE);
+}
+
 extern "C" CTask *TaskEnd()
 {
   auto *task = CurrentTask();
@@ -684,7 +702,9 @@ extern "C" CTask *TaskEnd()
 
   task->wake_jiffy = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED) + DYING_JIFFIES;
   auto *cpu = CurrentCPU();
+  TaskDyingLock(cpu);
   QueIns(*reinterpret_cast<CTaskDying *>(task), *cpu->last_dying);
+  TaskDyingUnlock(cpu);
   return next;
 }
 
@@ -696,12 +716,14 @@ extern "C" void TaskKillDying()
     return;
   const auto flags = GetRFlags();
   asm volatile("cli" ::: "memory");
+  TaskDyingLock(cpu);
   auto *head = reinterpret_cast<CTaskDying *>(&cpu->next_dying);
   while (cpu->next_dying != head && cpu->next_dying->wake_jiffy < now) {
     auto *task = cpu->next_dying;
     QueRem(*task);
     TaskDel(reinterpret_cast<CTask *>(task));
   }
+  TaskDyingUnlock(cpu);
   cpu->kill_jiffy = now + DYING_JIFFIES;
   SetRFlags(flags);
 }
