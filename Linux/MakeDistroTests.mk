@@ -51,6 +51,7 @@ DISTRO_APP_TESTS += test-search-demos
 DISTRO_APP_TESTS += test-web-log-demos
 DISTRO_APP_TESTS += test-debugger-demos
 DISTRO_APP_TESTS += test-dictionary-marker
+DISTRO_APP_TESTS += test-autocomplete-reset
 DISTRO_APP_TESTS += test-statement-diagnostics test-core-language-demos test-keyboard-lookup
 DISTRO_APP_TESTS += test-global-initializers
 DISTRO_APP_TESTS += test-word-defaults

@@ -49,6 +49,13 @@ its drawing alias before forwarding the exception. In
 `ACMan` to the native routines in `Adam/AutoComplete/ACFill.cpp`. The original
 declarations supply the optional popup parent. Dictionary choices start at
 zero and symbol choices start at one, as in `Adam/AutoComplete/ACFill.HC`.
+`Adam/AutoComplete/ACTask.cpp::ACDocRst` now resets the document with
+`DocRst`, preserves the task's existing right and bottom bounds when setting
+the new origin, and hides the cursor, following `ACTask.HC`. The
+`test-autocomplete-reset` boot test exercises a stale form flag and visible
+cursor before typing a new prefix. Both native toolchains and the original
+DVD report the same reset flags (`0x1000400C00`); the test checks the form,
+minimum-size and cursor flags, not exact pane dimensions.
 
 `Adam/DolDoc/DocBin.asm` and `Adam/DolDoc/DocPutS.asm` supply the stack adapters
 for `DocBinDel`, `DocDump`, `DocD`, `DocDm` and `DocPutLine`. The binary delete
@@ -1594,6 +1601,14 @@ scan order, while probability dithering still consumes one random value
 per pixel. Adam binds the native `GrFloodFill` entry for ordinary single-CPU
 contexts; depth buffers, unusual window geometry and non-copy raster
 operations retain the loaded HolyC entry.
+For bounded single-CPU solid fills, `GrSkipRaySeeds` in
+`GrPrimatives.cpp` skips consecutive candidates that would return zero
+from `GrRayLenMinus`. It checks the same window-local bounds and
+character-cell coverage as the reference, tests eight nonmatching
+bytes together when aligned, and resumes the original state machine
+at the first matching seed. Successful ray order, count, and drawing
+remain unchanged; depth, dithering, extent tracking, and boundary-color
+fills retain the original per-seed traversal.
 
 ## Round pens and 3D lines
 

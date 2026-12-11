@@ -539,6 +539,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--web-log-demos" || mode == "--web-log-demos-reference" ||
       mode == "--debugger-demos" || mode == "--debugger-demos-reference" ||
       mode == "--dictionary-marker" || mode == "--dictionary-marker-reference" ||
+      mode == "--autocomplete-reset" || mode == "--autocomplete-reset-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
       mode == "--core-language-demos" || mode == "--core-language-demos-reference" ||
       mode == "--keyboard-lookup" || mode == "--keyboard-lookup-reference" ||
@@ -662,8 +663,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       const auto name=DungeonGameName(mode)+".HC";
       VerifyHostModuleMedia(media,fs::path("Demo/Games")/name,name.c_str(),"Demo/Games");
     }
-    if (mode == "--tree-checkers")
+    if (mode == "--tree-checkers") {
       VerifyHostModuleMedia(media,"Demo/Games/TreeCheckers.HC","TreeCheckers.HC","Demo/Games");
+      if (std::getenv("SCHEDULED_FRAMES") || std::getenv("SCHEDULED_PROFILE"))
+        VerifyHostModuleMedia(media,"Linux/Fixtures/ScheduledFramesProbe.HC",
+                              "ScheduledFramesProbe.HC","Linux/Fixtures");
+    }
     if (mode == "--strut")
       for (const auto *name:{"Load.HC","Run.HC","Strut.HC"})
         VerifyHostModuleMedia(media,fs::path("Apps/Strut")/name,name,"Apps/Strut");
@@ -972,7 +977,6 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 reference || mode=="--dirty-vga" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
-    vm.Connect();
     const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot";
     // The full distribution loads Adam and its dictionary before the prompt.
     // Keep that startup budget independent of the test's interaction budget.
@@ -982,8 +986,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
              mode.starts_with("--sprite-raw") || mode.starts_with("--mouse-demo") ||
              distro_boot ||
              mode.starts_with("--adam-help") || mode.starts_with("--doldoc-help") ||
-             mode.starts_with("--range-demos"))
+             mode.starts_with("--range-demos") || mode=="--mass-spring" ||
+             mode=="--predator-prey" || mode=="--flood-spans" ||
+             mode=="--game-template")
       vm.ResetDeadline(90s);
+    vm.Connect();
     if (hard_drive)
       ChooseHDBoot(vm, dir);
     const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
@@ -1263,6 +1270,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--dictionary-marker")) {
       VerifyDictionaryMarker(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--autocomplete-reset")) {
+      VerifyAutoCompleteReset(test);
       vm.Quit();
       return 0;
     }

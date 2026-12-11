@@ -179,18 +179,15 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     Check(terminal.find("!!! Boot Stage 2 !!!")!=std::string::npos &&
           terminal.find("$RED$!!! Boot Stage 2 !!!")==std::string::npos,
           "The stage-two message contains raw DolDoc color commands");
-    const auto capture=[&](std::string name,std::string marker,std::string expr) {
-      test.enter_setup("\""+marker+" %X %X %X\\n\","+expr+",Fs;");
+    const auto capture=[&](std::string name,std::string marker) {
       const auto [address,size,task]=test.addresses(marker+" ",{1,1,1});
       Check(task && size && test.in_memory(address,size),"Invalid authored ISO capture buffer");
       return CaptureCompilerMemory(vm,dir/name,address,size);
     };
-    test.enter_setup("I64 od_size;U8 *od_image=FileRead(\"C:/Ordinary.ISO\",&od_size);");
-    const auto ordinary=capture("ordinary.iso","ODPLAIN","od_image,od_size");
-    test.enter_setup("Free(od_image);od_image=FileRead(\"B:/Bootable.ISO\",&od_size);");
-    const auto bootable=capture("bootable.iso","ODBOOT","od_image,od_size");
-    test.enter_setup("Free(od_image);");
-    const auto kernel=capture("stage2.bin","ODKERNEL","od_kernel,od_kernel_size");
+    const auto ordinary=capture("ordinary.iso","ODPLAIN");
+    const auto bootable=capture("bootable.iso","ODBOOT");
+    const auto kernel=capture("stage2.bin","ODKERNEL");
+    test.enter_setup("Free(od_image);Free(od_boot_image);");
 
     const auto tree=AuthoredISOTrees(ordinary,false);
     Check(tree.files.size()==54 && tree.directories.size()==3 &&
