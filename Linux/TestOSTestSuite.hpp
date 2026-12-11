@@ -67,6 +67,7 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   test.vm.ResetDeadline(600s);
   test.cmd(R"(ExeFile("T:/Misc/OSTestSuite.HC");)");
   const bool prefix=mode.starts_with("--ostest-prefix");
+  const bool titanium_entry=mode.starts_with("--ostest-prefix-titanium");
   constexpr std::string_view names[]{"0. BlackDiamond","1. Talons","2. FlatTops",
       "3. DunGen","4. FPS","5. ZoneOut","6. Varoom","7. Rocket",
       "8. RocketScience","9. BattleLines","10. BigGuns","11. FlapBat",
@@ -103,7 +104,14 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
         }
       }
     }
-    if (prefix && stage>=std::size(names) && !desc.empty()) {
+    if (titanium_entry && stage==12 && started[12]) {
+      Check(std::all_of(started.begin(),started.begin()+13,[](bool value){return value;}),
+            "OSTestSuite reached Titanium without running all preceding games");
+      test.snapshot("ostest-titanium-entry");
+      std::cout<<"Original OSTestSuite ran the first twelve games and entered Titanium\n";
+      return;
+    }
+    if (prefix && !titanium_entry && stage>=std::size(names) && !desc.empty()) {
       Check(std::all_of(started.begin(),started.end(),[](bool value){return value;}),
             "OSTestSuite advanced without running all fourteen original games");
       test.snapshot("ostest-prefix");

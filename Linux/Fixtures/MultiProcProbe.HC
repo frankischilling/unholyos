@@ -11,6 +11,7 @@ I64 mp_probe_queued_cpu,mp_probe_queued_result;
 Bool mp_probe_queued_go;
 CTask *mp_probe_queued_parent;
 U8 mp_probe_queued_data;
+Bool mp_probe_dying_started,mp_probe_dying_go;
 
 I64 MPProbeCall(I64 num)
 {
@@ -208,6 +209,47 @@ Bool MPProbeQueuedInvalid()
   return okay;
 }
 
+U0 MPProbeDyingTask(U8 *)
+{
+  mp_probe_dying_started=TRUE;
+  while (!mp_probe_dying_go) {}
+}
+
+Bool MPProbeDyingQueue()
+{
+  CCPU *cpu;
+  CTask *task;
+  I64 deadline;
+  Bool held=FALSE,queued=FALSE;
+  if (mp_cnt<2) return TRUE;
+  cpu=&cpu_structs[1];
+  mp_probe_dying_started=mp_probe_dying_go=FALSE;
+  task=Spawn(&MPProbeDyingTask,NULL,"Dying queue probe",1);
+  if (!task) return FALSE;
+  deadline=cnts.jiffies+2000;
+  while (!mp_probe_dying_started && cnts.jiffies<deadline) Yield;
+  if (!mp_probe_dying_started) {
+    mp_probe_dying_go=TRUE;
+    return FALSE;
+  }
+  // CPUf_DYING_TASK_QUE is bit 1 in the original CCPU.cpu_flags.
+  while (LBts(&cpu->cpu_flags,1)) PAUSE;
+  mp_probe_dying_go=TRUE;
+  deadline=cnts.jiffies+2000;
+  while (TaskValidate(task) && cnts.jiffies<deadline) Yield;
+  if (!TaskValidate(task)) {
+    Sleep(10);
+    held=cpu->last_dying!=task && cnts.jiffies<task->wake_jiffy;
+  }
+  LBtr(&cpu->cpu_flags,1);
+  deadline=cnts.jiffies+2000;
+  while (cpu->last_dying!=task && cnts.jiffies<deadline) Yield;
+  queued=cpu->last_dying==task;
+  if (!held || !queued)
+    "MP dying queue %d %d\n",held,queued;
+  return held && queued;
+}
+
 U0 MultiProcProbe()
 {
   I64 i,bits=0,ticks[MP_PROCESSORS_NUM];
@@ -278,6 +320,8 @@ U0 MultiProcProbe()
     bits|=2048;
   if (MPProbeQueuedSpawn(Gs->num,,TRUE))
     bits|=4096;
+  if (MPProbeDyingQueue())
+    bits|=8192;
   "MP probe %d %X\n",mp_cnt,bits;
 }
 

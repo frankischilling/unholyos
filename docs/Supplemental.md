@@ -67,6 +67,14 @@ on RedSea and FAT32. The same probe can be transferred to the pinned stock
 DVD using `TestBoot --supplemental-raw-reference`; place a copy of the writable
 FAT32 test image at `owned.img` in the capture directory first. On UnholyOS the
 test also swaps in a Joliet DVD and reads a file through `ISO1FileRead`.
+The probe checks that `DirContextNew`, `FileReadRaw` and `FileWriteRaw`
+raise `Drv` when given an invalid drive letter, as on stock TempleOS.
+Set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing all three
+verified original disc images to extend either raw-file test. The guest
+swaps each disc into drive `T:`, reads a hymn with and without archive
+expansion, and writes a disposable raw copy on the RAM disk. The test
+checks its raw and expanded bytes against the original read and checks
+the expanded length and fingerprint against the checked-in source.
 
 The kernel exposes the five original low-level read/write interfaces from
 `Kernel/BlkDev/FileSysRedSea.HC`, `FileSysFAT.HC` and `FileSysISO.HC` through

@@ -131,3 +131,43 @@ the stock DVD. Two initial concurrent native flood-test boots timed
 out before kernel entry; the sequential retries passed.
 These results cover the measured game and desktop workloads and the
 listed fill cases, not all games or all graphics operations.
+
+## BigGuns
+
+The same scheduled observer also supports `--big-guns` and
+`--big-guns-reference`. In the original `Demo/Games/BigGuns.HC`, `DrawIt`
+blits the opaque scrolling terrain, plots the gun sprites and draws the
+moving dust. The test records 90 consecutive intervals while the game is
+idle, then checks the active terrain bitmap (2048 by 456 pixels, FNV-1a
+`0D130910A2810F49`) before firing. It still checks shot creation, motion,
+recoil, restoration of the task settings and the return to the terminal.
+The original game and refresh policy are unchanged. The terrain check
+does not compare the time-dependent dust or the entire VGA image.
+
+The tested runtime is main `0bff6e5e00491df03e133ac47525ed12856f4b5b`.
+GCC 13.3.0, Clang 20.1.2 and QEMU 8.2.2 were used with the same VM
+configuration and CPU 14 affinity described above. To reproduce, use the
+same build and test commands, replacing `--tree-checkers` with
+`--big-guns` (and `--tree-checkers-reference` with `--big-guns-reference`).
+
+| Guest | Desktop FPS | Desktop p95 ms | Game FPS | Game p95 ms | Game max ms | Game >50 ms | Game work p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| GCC | 29.98 | 35.76 | 29.97 | 35.97 | 36.67 | 0 | 5.48 |
+| Clang | 30.00 | 38.03 | 29.98 | 35.73 | 42.10 | 0 | 7.30 |
+| Stock DVD | 29.99 | 38.38 | 29.97 | 36.96 | 43.21 | 0 | 6.88 |
+
+All three sequential unprofiled runs passed. The captured terrain files
+matched byte for byte, with SHA-256
+`ce0880b524ea2fffd2341e67a245d51c50981e8d380bd91401be8cb5ccb0d316`.
+An earlier stock run had one game interval over 50 ms, illustrating
+the variation on the shared host.
+
+The preliminary GCC profile recorded 2603 of 2959 instruction samples
+at `SYS_IDLE_PT`. The profiled game ran at 29.97 FPS; its pre-presentation
+work p95 was 7.46 ms. On the same main runtime the separate forced
+RotateTank profile completed 128 updates in 962576 us (133.0 updates/s)
+and matched both seeded stock color and depth buffers. Of 959 samples,
+185 landed in `_MEMSET_U32.block`, 178 in `_MEMSET.block` and 133 in
+`GrProbabilityDepthSpan.next`. These are profile timings, not evidence
+of normal 60 Hz display updates. Neither game established a remaining
+frame-rate deficit in these samples. No runtime change was made.

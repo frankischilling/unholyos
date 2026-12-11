@@ -36,7 +36,7 @@ static void PrintBootUsage(const char *program)
             << "       " << program << " --post-install[-reference] qemu image.iso capture-dir\n"
             << "       " << program << " --account-home[-reference] qemu image.iso capture-dir\n"
             << "       " << program << " --account-deferred-install qemu hard-drive.img capture-dir\n"
-            << "       " << program << " --ostest-{build|prefix|run}[-reference] qemu image.iso capture-dir\n"
+            << "       " << program << " --ostest-{build|prefix|prefix-titanium|run}[-reference] qemu image.iso capture-dir\n"
             << "       " << program
             << " --compiler-defines[-reference] qemu image.iso [capture-dir]\n"
             << "       " << program
@@ -158,6 +158,7 @@ static void PrintBootUsage(const char *program)
             << " --mixed-chain[-reference] qemu image.iso [capture-dir]\n"
             << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
             << " --stock-once qemu image.iso [capture-dir]\n"
+            << " --tour-help[-reference] qemu image.iso [capture-dir]\n"
             << " --tour-basics[-reference] qemu image.iso [capture-dir]\n"
             << " --file-manager[-reference] qemu image.iso [capture-dir]\n"
             << " --tour-links[-reference] qemu image.iso [capture-dir]\n"

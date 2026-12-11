@@ -43,6 +43,8 @@ Run the execution tests with the built `Linux/TestBoot` executable:
 ```sh
 build/Linux/TestBoot --ostest-prefix qemu-system-x86_64 build/unholyos.iso build/ostest-prefix
 build/Linux/TestBoot --ostest-prefix-reference qemu-system-x86_64 /path/to/pinned.iso build/ostest-stock
+build/Linux/TestBoot --ostest-prefix-titanium qemu-system-x86_64 build/unholyos.iso build/ostest-entry
+build/Linux/TestBoot --ostest-prefix-titanium-reference qemu-system-x86_64 /path/to/pinned.iso build/ostest-stock-entry
 build/Linux/TestBoot --ostest-run qemu-system-x86_64 build/unholyos.iso build/ostest-run
 ```
 
@@ -62,6 +64,13 @@ DolDoc bin 9 contains a 4042-byte mesh whose final byte is `0x38` instead of
 Titanium's drawing worker clears `mp_not_done_flags` only after sprite
 interpolation and drawing finish. An exception can leave the caller waiting
 for that flag indefinitely. The original asset remains unchanged.
+Routine CI uses `test-ostest-prefix-titanium` to require live gameplay in all
+of the first thirteen games, stopping on entry into Titanium. The independent
+`test-titanium` and `test-to-the-front` checks still require gameplay, input
+and application state, and the Titanium check verifies the malformed frame's
+exception. The strict `test-ostest-prefix` target remains available and still
+requires the original suite to reach Psalmody. Entry into Titanium is not
+evidence that the original suite completed Titanium or ToTheFront.
 The `--ostest-run` mode continues to the suite's own completion message
 or reports a stall.
 An elapsed-time message alone does not verify the later games.

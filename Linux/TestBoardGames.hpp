@@ -122,8 +122,8 @@ static void VerifyBoardGame(CCharacterGraphicsTest &test,bool guns)
   const auto ode_head=task+offsetof(CTask,next_ode);
   const auto old_draw=read(draw),old_settings=read(settings),old_menu=read(menu),
              old_ode=read(ode_head);
-  const bool profile=!guns && std::getenv("SCHEDULED_PROFILE");
-  const bool scheduled=profile || (!guns && std::getenv("SCHEDULED_FRAMES"));
+  const bool profile=std::getenv("SCHEDULED_PROFILE");
+  const bool scheduled=profile || std::getenv("SCHEDULED_FRAMES");
   std::array<uint64_t,3> observations{};
   std::array<uint64_t,2> profiler{};
   uint64_t starts=0;
@@ -218,6 +218,26 @@ static void VerifyBoardGame(CCharacterGraphicsTest &test,bool guns)
   },"Original game did not start",600);
   const auto first=read(updates);
   if (guns) {
+    if (scheduled) {
+      ScheduledFrameReport(test,"big-guns",observations,starts,updates,profiler);
+      const auto active=read(SpriteGameGlobal(test,task,"active_map"));
+      const auto maps=SpriteGameGlobal(test,task,"map_dcs");
+      const auto map=read(maps+(active&1)*8);
+      Check(test.in_memory(map,sizeof(CDC)),"Missing BigGuns map");
+      const auto stride=ReadPhysical<1>(test.vm,map+offsetof(CDC,width_internal),'w')[0];
+      const auto height=ReadPhysical<1>(test.vm,map+offsetof(CDC,height),'w')[0];
+      const auto body=read(map+offsetof(CDC,body));
+      Check(stride==2048 && height==456 && test.in_memory(body,stride*height),
+            "Invalid BigGuns map dimensions");
+      const auto raster=CaptureCompilerMemory(test.vm,test.dir/"big-guns-map.bin",
+                                              body,stride*height);
+      uint64_t hash=14695981039346656037ULL;
+      for (auto pixel:raster)
+        hash=(hash^pixel)*1099511628211ULL;
+      Check(hash==0xd130910a2810f49ULL,
+            "BigGuns map differs from the pinned DVD");
+      std::cout<<"BigGuns map "<<stride<<'x'<<height<<" FNV "<<std::hex<<hash<<std::dec<<'\n';
+    }
     const auto recoil=SpriteGameGlobal(test,task,"gun_recoil");
     const auto ode=read(ode_head);
     const auto mass_head=ode+offsetof(CMathODE,next_mass);
