@@ -539,6 +539,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--web-log-demos" || mode == "--web-log-demos-reference" ||
       mode == "--debugger-demos" || mode == "--debugger-demos-reference" ||
       mode == "--dictionary-marker" || mode == "--dictionary-marker-reference" ||
+      mode == "--autocomplete-reset" || mode == "--autocomplete-reset-reference" ||
       mode == "--statement-diagnostics" || mode == "--statement-diagnostics-reference" ||
       mode == "--core-language-demos" || mode == "--core-language-demos-reference" ||
       mode == "--keyboard-lookup" || mode == "--keyboard-lookup-reference" ||
@@ -1257,6 +1258,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--dictionary-marker")) {
       VerifyDictionaryMarker(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--autocomplete-reset")) {
+      VerifyAutoCompleteReset(test);
       vm.Quit();
       return 0;
     }

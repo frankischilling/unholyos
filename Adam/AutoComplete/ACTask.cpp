@@ -6,7 +6,6 @@
 extern "C" void ACTaskHC(), ACTaskEndCBHC();
 extern "C" int64_t ScanMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
                                CTask *task);
-extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds);
 extern "C" bool DocCursorCpp(bool show, CDoc *doc);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
@@ -31,15 +30,15 @@ static void ACDocRst(int64_t left, int64_t top)
 {
   auto *task = CurrentTask();
   auto *doc = DocPut();
-  DocClearCpp(doc, true);
+  DocRst(*doc, true);
   doc->flags |= DOCF_SIZE_MIN;
   task->border_src = 0; // BDS_CONST
   task->border_attr = (LTGRAY << 4) | (DrvTextAttrGetCpp(':') & 15);
   task->text_attr = (LTGRAY << 4) | BLUE;
   task->display_flags &= ~DISPLAYF_SHOW;
-  WinHorzCpp(left, TEXT_COLS - 2, task);
-  WinVertCpp(top, GrTextRows() - 2, task);
-  DocCursorCpp(true, doc);
+  WinHorzCpp(left, task->win_right, task);
+  WinVertCpp(top, task->win_bottom, task);
+  DocCursorCpp(false, doc);
 }
 
 static void ACDocShow()
@@ -218,6 +217,8 @@ extern "C" void ACTaskCpp()
   DocTermNewCpp();
   if (!DocPut())
     return;
+  task->display_flags |= DISPLAYF_SHOW;
+  WinHorzCpp(51, task->win_right, task);
   task->display_flags |= DISPLAYF_WIN_ON_TOP;
   Free(ac.cur_word);
   ac.cur_word = nullptr;
