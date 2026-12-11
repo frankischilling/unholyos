@@ -541,6 +541,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--supplemental-processor-defines" || mode == "--supplemental-processor-defines-reference" ||
       mode == "--supplemental-point-records" || mode == "--supplemental-point-records-reference" ||
       mode == "--supplemental-sprite-conversion" || mode == "--supplemental-sprite-conversion-reference" ||
+      mode == "--supplemental-key-help" || mode == "--supplemental-key-help-reference" ||
       mode == "--supplemental-hd-compile" || mode == "--supplemental-hd-compile-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
@@ -646,6 +647,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--supplemental-sprite-conversion")
       VerifyHostModuleMedia(media,"Linux/Fixtures/SupplementalSpriteProbe.HC",
                             "SupplementalSpriteProbe.HC","Linux/Fixtures");
+    if (mode == "--supplemental-key-help")
+      VerifyHostModuleMedia(media,"Linux/Fixtures/SupplementalKeyHelpProbe.HC",
+                            "SupplementalKeyHelpProbe.HC","Linux/Fixtures");
     if (mode == "--raindrops")
       VerifyHostModuleMedia(media, "Demo/Games/RainDrops.HC", "RainDrops.HC",
                             "Demo/Games");
@@ -1368,6 +1372,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-sprite-conversion")) {
       VerifySupplementalSpriteConversion(test,media);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-key-help")) {
+      VerifySupplementalKeyHelp(test);
       vm.Quit();
       return 0;
     }

@@ -29,7 +29,7 @@ U0 Fat32TreeProbe()
   CFile *f;
   CDirEntry de;
   I64 i,c,next,last,blocker,flags,res=0,n=777;
-  U8 *buf=MAlloc(5*BLK_SIZE),*tmp=MAlloc(BLK_SIZE),*saved=DirCur,*cwd;
+  U8 *buf=MAlloc(5*BLK_SIZE),*tmp=MAlloc(5*BLK_SIZE),*saved=DirCur,*cwd;
   CDate date=Str2Date("2/29/24");
   if (!dv || dv->fs_type!=FSt_FAT32 || dv->spc!=2) goto done;
   for (i=0;i<5*BLK_SIZE;i++) buf[i]=i*19+(i>>8);
@@ -89,7 +89,9 @@ U0 Fat32TreeProbe()
   }
   f=FOpen("C:/FSTREAM.BIN","r");
   if (f) {
-    if (FBlkRead(f,tmp,4,1) && !MemCmp(tmp,buf+2048,512) &&
+    if (FBlkRead(f,tmp,0,5) && !MemCmp(tmp,buf,5*BLK_SIZE) &&
+        f->file_clus_num==2 && f->fblk_num==5 &&
+        FBlkRead(f,tmp,4,1) && !MemCmp(tmp,buf+2048,512) &&
         FBlkRead(f,tmp,1,1) && !MemCmp(tmp,buf+512,512) &&
         FBlkRead(f,tmp) && !MemCmp(tmp,buf+1024,512)) res|=8;
     FClose(f);

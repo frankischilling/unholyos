@@ -196,6 +196,8 @@ static void PrintBootUsage(const char *program)
             << " --nested-redsea[-reference] qemu image.iso [capture-dir]\n"
             << " --optical-image qemu image.iso [capture-dir]\n"
             << " --fat32-image[-reference] qemu image.iso disk.img [capture-dir]\n"
+            << "       " << program
+            << " --fat32-stream-reference qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-cluster[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --ata-partitions[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --ata-whole-device[-reference] qemu image.iso [capture-dir]\n"
@@ -355,6 +357,7 @@ static void PrintBootUsage(const char *program)
             << " --supplemental-sprite-conversion[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-processor-defines[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-point-records[-reference] qemu image.iso capture-dir\n"
+            << " --supplemental-key-help[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-hd-compile[-reference] qemu image.iso capture-dir\n"
             << " --language-templates[-reference] qemu image.iso capture-dir\n"
             << " --search-demos[-reference] qemu image.iso capture-dir\n"

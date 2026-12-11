@@ -832,6 +832,8 @@ bool FAT32StreamPrepare(CFile &f, const char *path, int64_t cnt);
 bool FAT32StreamCommit(CFile &f, const char *path);
 bool FAT32StreamEnsure(CFile &f, uint64_t blocks, bool grow);
 bool FAT32StreamCluster(CFile &f, uint64_t index, uint32_t &clus);
+int64_t FAT32StreamReadRun(CDrv &dv, uint32_t first, uint8_t *buf,
+                           int64_t blocks);
 int64_t FAT32StreamWriteRun(CDrv &dv, uint32_t first, const uint8_t *buf,
                             int64_t blocks);
 bool FAT32ClusRead(CDrv &dv, uint32_t clus, uint8_t *buf, uint64_t blocks);
