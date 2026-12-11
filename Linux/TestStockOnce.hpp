@@ -79,6 +79,8 @@ static CDesktopTest StockDesktopMode(std::string_view mode)
 {
   if (mode.ends_with("-reference"))
     mode.remove_suffix(sizeof("-reference") - 1);
+  if (mode == "--tour-help")
+    return CDesktopTest::TourHelp;
   if (mode == "--tour-basics")
     return CDesktopTest::TourBasics;
   if (mode == "--tour-links")
