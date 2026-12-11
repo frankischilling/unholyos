@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Adam/AMathODE.hpp"
+#include <optional>
 
 static void VerifySpan(CCharacterGraphicsTest &test)
 {
@@ -19,20 +20,34 @@ static void VerifySpan(CCharacterGraphicsTest &test)
   test.wait_text("Build a bridge to hold-up the");
   const auto menu=test.visible(test.wait_text("OKAY"));
   test.click_cell(menu.find("OKAY")+1,mouse);
-  test.wait([&](const auto &) {
-    return read(head)!=old_ode && read(draw)!=old_draw && read(animate)!=old_animate;
-  },"Span did not initialize its simulation");
-  const auto ode=read(head);
-  const auto masses=ode+offsetof(CMathODE,next_mass),springs=ode+offsetof(CMathODE,next_spring);
-  const auto count=[&](uint64_t list) {
+  // Init() links the new ODE before Refresh(2) and SpanLoad/SpanBridge1Init.
+  // A monitor read can also cross QueIns or SpanDel while the VM is running.
+  const auto count=[&](uint64_t list)->std::optional<unsigned> {
     unsigned n=0;
+    auto prev=list;
     for (auto p=read(list);p!=list;p=read(p)) {
-      Check(n<64 && test.in_memory(p,16),"Invalid Span queue");
+      if (n>=64 || !test.in_memory(p,16) || read(p+8)!=prev)
+        return std::nullopt;
+      prev=p;
       n++;
     }
+    if (read(list+8)!=prev)
+      return std::nullopt;
     return n;
   };
-  Check(count(masses)==15 && count(springs)==0,"Span initial bridge differs");
+  const auto bridge_ready=[&](unsigned mass_count,unsigned spring_count) {
+    const auto current=read(head);
+    if (current==old_ode || !test.in_memory(current,sizeof(CMathODE)))
+      return false;
+    return count(current+offsetof(CMathODE,next_mass))==mass_count &&
+           count(current+offsetof(CMathODE,next_spring))==spring_count &&
+           read(head)==current;
+  };
+  test.wait([&](const auto &) {
+    return read(draw)!=old_draw && read(animate)!=old_animate && bridge_ready(15,0);
+  },"Span did not initialize its simulation with the original bridge");
+  const auto ode=read(head);
+  const auto masses=ode+offsetof(CMathODE,next_mass),springs=ode+offsetof(CMathODE,next_spring);
   test.click_pixel(200,240,mouse);
   test.wait([&](const auto &) { return count(masses)==16; },"Span did not place a mass");
   test.click_pixel(300,240,mouse);
@@ -50,26 +65,17 @@ static void VerifySpan(CCharacterGraphicsTest &test)
   test.key("ctrl-a");
   test.wait_text("FileName:");
   test.key("esc");
-  const auto bridge_ready=[&] {
-    const auto current=read(head);
-    if (!test.in_memory(current,sizeof(CMathODE)) || current==old_ode) return false;
-    return count(current+offsetof(CMathODE,next_mass))==17 &&
-           count(current+offsetof(CMathODE,next_spring))==1;
-  };
   test.wait([&](const auto &cells) {
-    return test.visible(cells).find("FileName:")==std::string::npos && bridge_ready();
+    return test.visible(cells).find("FileName:")==std::string::npos && bridge_ready(17,1);
   },"Span did not save and restore the bridge");
   test.key("ctrl-n");
-  test.wait([&](const auto &) {
-    const auto current=read(head);
-    return current!=old_ode && test.in_memory(current,sizeof(CMathODE)) &&
-           count(current+offsetof(CMathODE,next_mass))==15;
-  },"Span New did not clear the bridge");
+  test.wait([&](const auto &) { return bridge_ready(15,0); },
+            "Span New did not clear the bridge");
   test.key("ctrl-o");
   test.wait_text("Game.DATA");
   test.key("down");
   test.key("esc");
-  test.wait([&](const auto &) { return bridge_ready(); },"Span Open did not reload the bridge");
+  test.wait([&](const auto &) { return bridge_ready(17,1); },"Span Open did not reload the bridge");
   const auto loaded=read(head);
   test.key("spc");
   test.wait([&](const auto &) { return !(read(loaded+offsetof(CMathODE,flags))&ODEF_PAUSED); },
