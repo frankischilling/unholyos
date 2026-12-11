@@ -902,6 +902,10 @@ int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db)
   return res;
 }
 
+extern "C" int64_t GrProbabilityDepthSpan(uint8_t *pixels,int32_t *depth,
+    int64_t count,int64_t stride,uint64_t z,int64_t dz,
+    const uint64_t *probability,uint16_t colors);
+
 static int64_t GrSpan(CDC &dc, int64_t first, int64_t last, int64_t across,
                       int64_t z1, int64_t z2, bool vertical)
 {
@@ -994,22 +998,13 @@ static int64_t GrSpan(CDC &dc, int64_t first, int64_t last, int64_t across,
     }
     return res;
   }
-  if (probability && !screen &&
+  if (probability && (!screen || (dc.flags & DCF_ON_TOP)) &&
       (color.c0.rop == ROPB_EQU || color.c0.rop == ROPB_MONO)) {
-    // Offscreen meshes have no window coverage or raster operation to check.
-    // Keep the initial sample and the sample after every pixel, even when
-    // the depth test fails or the span ends.
-    bool alternate = RandU16Cpp() < dc.dither_probability_u16;
-    for (int64_t along = first; along <= last; along++, d += stride, z += dz) {
-      int32_t depth = z >> 32;
-      if (depth >= 0 && depth <= dc.depth_buf[d]) {
-        dc.depth_buf[d] = depth;
-        dc.body[d] = alternate ? color.c1.color : color.c0.color;
-        res++;
-      }
-      alternate = RandU16Cpp() < dc.dither_probability_u16;
-    }
-    return res;
+    // Offscreen and on-top meshes need no window coverage checks. The
+    // native loop keeps the raster pointers and RNG constants in registers.
+    return GrProbabilityDepthSpan(dc.body+d,dc.depth_buf+d,last-first+1,
+        stride,z,dz,&dc.dither_probability_u16,
+        uint16_t(color.c0.color)|(uint16_t(color.c1.color)<<8));
   }
   bool alternate = probability ? RandU16Cpp() < dc.dither_probability_u16
                                : dither && ((first ^ across) & 1);

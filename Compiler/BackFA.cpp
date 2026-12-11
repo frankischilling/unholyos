@@ -100,8 +100,8 @@ void FltBinary(CCodeOut &out, const CIntermediateCode &node,
     out.RestoreR9(spilled);
     return;
   }
-  if ((!node.runtime || node.chain || node.cmp_link) &&
-      (op==IC_EQU_EQU || op==IC_NOT_EQU)) {
+  // OptPass789A.HC uses ICCmp for both equality operators, including F64.
+  if (op==IC_EQU_EQU || op==IC_NOT_EQU) {
     out.Bytes(0x48, 0x8B, 0x44, 0x24, 8); // MOV RAX,[RSP+8]
     out.Bytes(0x48, 0x3B, 0x04, 0x24); // CMP RAX,[RSP]
     out.SetBool(CmpCondition(op, true));
@@ -120,10 +120,8 @@ void FltBinary(CCodeOut &out, const CIntermediateCode &node,
     out.Bytes(0xDF, 0xE9, 0xDD, 0xD8); // FUCOMIP ST0,ST1 / FSTP ST0
     out.DropPair();
     out.SetBool(CmpCondition(op, true));
-    if (op == IC_LESS || op == IC_LESS_EQU || op == IC_EQU_EQU)
+    if (op == IC_LESS || op == IC_LESS_EQU)
       out.Bytes(0x0F, 0x9B, 0xC2, 0x20, 0xD0); // SETNP DL / AND AL,DL
-    else if (op == IC_NOT_EQU)
-      out.Bytes(0x0F, 0x9A, 0xC2, 0x08, 0xD0); // SETP DL / OR AL,DL
     return;
   }
   if (op == IC_MOD) {

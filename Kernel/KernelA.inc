@@ -99,6 +99,8 @@
 %define CTask_HASH_TABLE	0x3D0
 %define CTask_LAST_FUN		0x410
 %define CTask_RAND_SEED		0x430
+%define LIN_CONGRUE_A		6364136223846793005
+%define LIN_CONGRUE_C		1442695040888963407
 %define CHash_NEXT              0
 %define CHash_STR               8
 %define CHash_USE_CNT           20
@@ -152,6 +154,32 @@
 
 ; C++ ABI additions: the HolyC reference calls its implementations directly.
 ; Adapt HolyC stack arguments and callee cleanup to C++.
+; Kernel/KMathB.HC: update the task seed once, including timer mode.
+; RAX and RDX are scratch; %1 is the task and %4 holds the timer mix.
+%macro RAND_STEP 4
+	MOV	RDX,[%1+CTask_RAND_SEED]
+	MOV	RAX,%2
+	IMUL	RAX,RDX
+	SHR	RDX,16
+	MOV	EDX,EDX
+	XOR	RAX,RDX
+%ifnum %3
+	MOV	RDX,%3
+	ADD	RAX,RDX
+%else
+	ADD	RAX,%3
+%endif
+	BT	DWORD [%1+CTask_FLAGS],TASKf_NONTIMER_RAND
+	JC	%%store
+	MOV	%4,RAX
+	RDTSC
+	SHL	RDX,32
+	OR	RAX,RDX
+	XOR	RAX,%4
+%%store:
+	MOV	[%1+CTask_RAND_SEED],RAX
+%endmacro
+
 %macro HC_FRAME_ENTER 0
 	PUSH	RBP
 	MOV	RBP,RSP

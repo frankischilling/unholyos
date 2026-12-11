@@ -86,6 +86,32 @@ static size_t FindSymbolOffset(const Bytes &elf,const char *name)
   throw std::runtime_error("Missing test ELF symbol "+std::string(name));
 }
 
+static void VerifyExportNames(const Bytes &elf)
+{
+  const auto index=FindSectionIndex(elf,".kernel_exports");
+  const auto metadata=FindSection(elf,".kernel_exports");
+  size_t count=0;
+  for (const auto *name:{"kernel_exports","kernel_native_exports"}) {
+    const auto table=Record<Elf64_Sym>(elf,FindSymbolOffset(elf,name));
+    if (table.st_shndx!=index || table.st_value<metadata.sh_addr ||
+        table.st_size%16 || table.st_value-metadata.sh_addr>metadata.sh_size ||
+        table.st_size>metadata.sh_size-(table.st_value-metadata.sh_addr))
+      throw std::runtime_error("Invalid kernel export table extent");
+    const auto offset=metadata.sh_offset+table.st_value-metadata.sh_addr;
+    for (size_t i=0;i<table.st_size;i+=16) {
+      const auto ptr=Record<uint64_t>(elf,offset+i);
+      if (ptr<metadata.sh_addr || ptr-metadata.sh_addr>=metadata.sh_size)
+        throw std::runtime_error("Kernel export name occupies the live payload");
+      const auto at=metadata.sh_offset+ptr-metadata.sh_addr;
+      const auto end=metadata.sh_offset+metadata.sh_size;
+      if (!elf[at] || std::find(elf.begin()+at,elf.begin()+end,0)==elf.begin()+end)
+        throw std::runtime_error("Invalid kernel export name in ELF metadata");
+      count++;
+    }
+  }
+  std::cout<<"Verified "<<count<<" export names reside in discarded ELF metadata\n";
+}
+
 static uint64_t CompileStamp(const Bytes &elf)
 {
   const auto header=Record<Elf64_Ehdr>(elf,0);
@@ -229,23 +255,25 @@ static void VerifyFixedLayout(const std::vector<CNativeLinkObject> &objects,
   // The original configuration data is read by packed kernel code. Moving
   // it into .kernel_exports leaves those relocations targeting ELF metadata
   // that the packer will replace with its generated patch table.
-  bad=inputs[boot32];
-  const auto h=Record<Elf64_Ehdr>(bad,0);
-  const auto names_at=SectionOffset(bad,h.e_shstrndx);
-  auto names=Record<Elf64_Shdr>(bad,names_at);
-  const auto ro_at=SectionOffset(bad,FindSectionIndex(bad,".rodata"));
-  auto ro=Record<Elf64_Shdr>(bad,ro_at);
-  const auto old_names=names.sh_offset;
-  names.sh_offset=bad.size();
-  bad.insert(bad.end(),inputs[boot32].begin()+old_names,
-             inputs[boot32].begin()+old_names+names.sh_size);
-  constexpr char metadata_name[]=".kernel_exports";
-  ro.sh_name=names.sh_size;
-  bad.insert(bad.end(),metadata_name,metadata_name+sizeof(metadata_name));
-  names.sh_size+=sizeof(metadata_name);
-  Store(bad,names_at,names);
-  Store(bad,ro_at,ro);
-  reject(boot32,bad,NL_RELOCATION,"Packed code references discarded metadata");
+  for (const auto *metadata_name:{".kernel_exports",".kernel_export_names"}) {
+    bad=inputs[boot32];
+    const auto h=Record<Elf64_Ehdr>(bad,0);
+    const auto names_at=SectionOffset(bad,h.e_shstrndx);
+    auto names=Record<Elf64_Shdr>(bad,names_at);
+    const auto ro_at=SectionOffset(bad,FindSectionIndex(bad,".rodata"));
+    auto ro=Record<Elf64_Shdr>(bad,ro_at);
+    const auto old_names=names.sh_offset;
+    names.sh_offset=bad.size();
+    bad.insert(bad.end(),inputs[boot32].begin()+old_names,
+               inputs[boot32].begin()+old_names+names.sh_size);
+    const auto length=std::strlen(metadata_name)+1;
+    ro.sh_name=names.sh_size;
+    bad.insert(bad.end(),metadata_name,metadata_name+length);
+    names.sh_size+=length;
+    Store(bad,names_at,names);
+    Store(bad,ro_at,ro);
+    reject(boot32,bad,NL_RELOCATION,"Packed code references discarded metadata");
+  }
   if (failed)
     throw std::runtime_error("Fixed kernel layout validation failed");
 }
@@ -336,10 +364,13 @@ int main(int argc,char **argv)
                      NativeLinkFree);
     if (!seed_image || error!=NL_OK)
       throw std::runtime_error("Cannot pack the host-linked seed kernel");
+    VerifyExportNames(seed);
+    const Bytes linked(elf.get(),elf.get()+size);
+    VerifyExportNames(linked);
     VerifyExports(Bytes(seed_image.get(),seed_image.get()+seed_size),
                   Bytes(image.get(),image.get()+image_size));
     VerifyMalformed(objects,inputs.front(),stamp);
-    VerifyFixedLayout(objects,inputs,paths,Bytes(elf.get(),elf.get()+size),stamp);
+    VerifyFixedLayout(objects,inputs,paths,linked,stamp);
     std::ofstream output(argv[3],std::ios::binary);
     output.write(reinterpret_cast<const char *>(elf.get()),size);
     std::ofstream packed(argv[4],std::ios::binary);
@@ -354,7 +385,7 @@ int main(int argc,char **argv)
     if (!output || !packed || !list)
       throw std::runtime_error("Cannot write raw kernel link evidence");
     std::cout<<"Statically linked "<<objects.size()<<" raw kernel objects: "
-             <<size<<" ELF bytes, "<<image_size<<" packed bytes; 12 malformed links rejected\n";
+             <<size<<" ELF bytes, "<<image_size<<" packed bytes; 13 malformed links rejected\n";
     return 0;
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n';
