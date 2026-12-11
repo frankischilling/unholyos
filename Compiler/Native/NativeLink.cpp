@@ -1068,6 +1068,7 @@ static unsigned KernelSection(const char *name)
   if (LinkPrefix(name,".text.")) return KS_TEXT;
   if (LinkPrefix(name,".rodata.")) return KS_RODATA;
   if (LinkPrefix(name,".data.")) return KS_DATA;
+  if (LinkEqual(name,".kernel_export_names")) return KS_EXPORTS;
   if (LinkPrefix(name,".bss")) return KS_BSS;
   return 0;
 }
