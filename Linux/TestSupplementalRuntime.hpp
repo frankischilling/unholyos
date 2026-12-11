@@ -125,3 +125,33 @@ static void VerifySupplementalRuntime(CCharacterGraphicsTest &test,const fs::pat
   }
   std::cout<<"Supplemental utilities and three hymn files passed conversion and rename checks\n";
 }
+
+static void VerifySupplementalEditing(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(240s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  test.cmd("CBlkDev *sebd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.cmd("sebd->max_blk=511;BlkDevAdd(sebd,,0,1);");
+  const auto source=fs::absolute("Home/Supplemental/Sup1Utils/SortHeaders.HC");
+  const std::string dest=test.reference ? "B:/SortHeaders.HC" :
+    "T:/Home/Supplemental/Sup1Utils/SortHeaders.HC.Z";
+  if (test.reference) {
+    test.cmd("DocClear(,1);");
+    test.upload(source,false,false);
+    test.cmd("\"        SE COPY %d DONE\\n\",!!FileWrite(\""+dest+"\",cgprobe,"+
+             std::to_string(fs::file_size(source))+");Free(cgprobe);");
+    test.wait_text("SE COPY 1 DONE");
+  }
+  test.cmd("DocClear(,1);\"        SE LOAD %d DONE\\n\",ExeFile(\""+dest+"\",CCF_JUST_LOAD);");
+  test.wait_text("SE LOAD 1 DONE");
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/SupplementalEditingProbe.HC"),true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("T:/Linux/Fixtures/SupplementalEditingProbe.HC");)");
+  const auto cells=test.wait([&](const auto &cells) {
+    return std::regex_search(test.visible(cells),std::regex("SE SORT [01] [0-9]+ [0-9A-F]+ DONE"));
+  },"Supplemental header sort did not finish",900);
+  if (test.visible(cells).find("SE SORT 1 103 CF69814E91ED21A DONE")==std::string::npos)
+    throw std::runtime_error("Original SortHeader produced different bytes\n"+test.visible(cells));
+  std::cout<<"Original SortHeader sorted both sections and declarations (103 bytes, CF69814E91ED21A)\n";
+}
