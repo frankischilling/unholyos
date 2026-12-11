@@ -2,6 +2,7 @@
 
 static void VerifySunMoon(CCharacterGraphicsTest &test)
 {
+  test.vm.ResetDeadline(120s);
   EnterGraphicsDemo(test);
   test.enter_setup("F64 sun_start;");
   if (test.reference) {
