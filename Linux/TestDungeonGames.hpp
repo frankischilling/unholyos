@@ -27,6 +27,25 @@ static void VerifyDungeonGame(CCharacterGraphicsTest &test,std::string_view mode
              song=task+offsetof(CTask,song_task);
   const auto old_draw=read(draw),old_settings=read(settings),old_menu=read(menu),
              old_animate=read(animate),old_song=read(song);
+  const bool profile=!castle && std::getenv("SCHEDULED_PROFILE");
+  const bool scheduled=profile || (!castle && std::getenv("SCHEDULED_FRAMES"));
+  std::array<uint64_t,3> observations{};
+  std::array<uint64_t,2> profiler{};
+  uint64_t starts=0;
+  if (scheduled) {
+    if (test.reference)
+      test.upload("Linux/Fixtures/ScheduledFramesProbe.HC");
+    else
+      test.cmd(R"(ExeFile("::/Linux/Fixtures/ScheduledFramesProbe.HC");)");
+    test.cmd(R"("SFADDR %X %X %X\n",&sf_count,sf_times,sf_updates;)");
+    observations=test.addresses("SFADDR ",{8,91*8,91*8});
+    test.cmd(R"("SFSTART %X %X %X\n",sf_starts,&pf_array,&pf_buf_in_ptr;)");
+    const auto fields=test.addresses("SFSTART ",{91*8,8,8});
+    starts=fields[0];
+    if (profile)
+      profiler={fields[1],fields[2]};
+    test.cmd(profile ? "SFArm(2,TRUE);" : "SFArm(2,FALSE);");
+  }
   test.cmd("ExeFile(\"T:/Demo/Games/"+name+".HC"+(test.reference ? ".Z" : "")+"\");");
   test.wait([&](const auto &) {
     return read(draw)!=old_draw && read(settings)!=old_settings && read(menu)!=old_menu &&
@@ -54,6 +73,8 @@ static void VerifyDungeonGame(CCharacterGraphicsTest &test,std::string_view mode
     if (dungeon) {
       Check(old_x==0 && old_y==4,"DunGen start position differs");
       Check(tiles[old_y*width+old_x+1]==DKGRAY,"DunGen start corridor differs");
+      if (scheduled)
+        ScheduledFrameReport(test,"dun-gen",observations,starts,updates,profiler);
       test.key("right");
       test.wait([&](const auto &) {return read(x)==old_x+1 && read(y)==old_y;},
                 "DunGen did not move into the corridor",800);
@@ -119,6 +140,8 @@ static void VerifyDungeonGame(CCharacterGraphicsTest &test,std::string_view mode
     }
   Check(foreground>(dungeon ? 1000U : castle ? 20000U : 10000U),
         "Original game world was not rendered in VGA");
+  if (scheduled && !dungeon)
+    ScheduledFrameReport(test,"black-diamond",observations,starts,updates,profiler);
   Check(read(updates)>first && read(draw)!=old_draw,"Original game stopped updating");
   test.key("esc");
   test.wait([&](const auto &cells) {
@@ -126,6 +149,10 @@ static void VerifyDungeonGame(CCharacterGraphicsTest &test,std::string_view mode
            read(animate)==old_animate && read(song)==old_song &&
            test.visible(cells).find("T:/Home>")!=std::string::npos;
   },"Original game did not restore its task state",800);
+  if (scheduled) {
+    test.cmd(R"(SFRestore;"SF restored %d\n",gr.fp_final_scrn_update==sf_old_final;)");
+    test.wait_text("SF restored 1");
+  }
   if (dungeon || castle)
     Check(!read(global("map")),"Original dungeon retained its map after cleanup");
   test.cmd(R"(U8 *dgdata=FileRead("B:/DungeonRegistry.HC.Z");)");
