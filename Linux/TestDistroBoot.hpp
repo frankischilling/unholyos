@@ -12,6 +12,7 @@
 #include "TestSupplementalRuntime.hpp"
 #include "TestSpriteGames.hpp"
 #include "TestBoardGames.hpp"
+#include "TestOriginalApps.hpp"
 #include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
 #include "TestVoidArgs.hpp"
@@ -434,6 +435,9 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--halogen" || mode == "--halogen-reference" ||
       mode == "--the-dead" || mode == "--the-dead-reference" ||
       mode == "--flap-bat" || mode == "--flap-bat-reference" ||
+      mode == "--keep-away" || mode == "--keep-away-reference" ||
+      mode == "--titanium" || mode == "--titanium-reference" ||
+      mode == "--x-caliber" || mode == "--x-caliber-reference" ||
       mode == "--big-guns" || mode == "--big-guns-reference" ||
       mode == "--tree-checkers" || mode == "--tree-checkers-reference" ||
       mode == "--strut" || mode == "--strut-reference" ||
@@ -631,6 +635,17 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--flap-bat")
       VerifyHostModuleMedia(media, "Demo/Games/FlapBat.HC",
                              "FlapBat.HC", "Demo/Games");
+    if (mode == "--keep-away" || mode == "--titanium" || mode == "--x-caliber") {
+      const auto app=mode=="--keep-away" ? "KeepAway" :
+          mode=="--titanium" ? "Titanium" : "X-Caliber";
+      const auto directory=std::string("Apps/")+app;
+      for (auto name:{"Run.HC","Load.HC"})
+        VerifyHostModuleMedia(media,fs::path(directory)/name,name,directory.c_str());
+      const auto name=std::string(app)+".HC";
+      VerifyHostModuleMedia(media,fs::path(directory)/name,name.c_str(),directory.c_str());
+      if (mode=="--x-caliber")
+        VerifyHostModuleMedia(media,fs::path(directory)/"XCCtrls.HC","XCCtrls.HC",directory.c_str());
+    }
     if (mode == "--big-guns")
       VerifyHostModuleMedia(media,"Demo/Games/BigGuns.HC","BigGuns.HC","Demo/Games");
     if (mode == "--tree-checkers")
@@ -1136,6 +1151,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--flap-bat")) {
       VerifyFlapBat(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--keep-away") || mode.starts_with("--titanium") ||
+        mode.starts_with("--x-caliber")) {
+      VerifyOriginalApp(test,mode);
       vm.Quit();
       return 0;
     }

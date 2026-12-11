@@ -204,6 +204,12 @@ Demo/Games/Zing.HC binary
 Demo/Games/ElephantWalk.HC binary
 Apps/Strut/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Apps/Strut/Strut.HC binary
+Apps/KeepAway/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
+Apps/KeepAway/KeepAway.HC binary
+Apps/Titanium/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
+Apps/Titanium/Titanium.HC binary
+Apps/X-Caliber/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
+Apps/X-Caliber/X-Caliber.HC binary
 Apps/ToTheFront/**/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
 Linux/Fixtures/VoidArgsProbe.HC text eol=lf
 Linux/Fixtures/VoidArgs.PRJ text eol=lf

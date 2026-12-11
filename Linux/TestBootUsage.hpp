@@ -263,6 +263,9 @@ static void PrintBootUsage(const char *program)
             << "       " << program
             << " --the-dead[-reference] qemu image.iso capture-dir\n"
             << " --flap-bat[-reference] qemu image.iso capture-dir\n"
+            << " --keep-away[-reference] qemu image.iso capture-dir\n"
+            << " --titanium[-reference] qemu image.iso capture-dir\n"
+            << " --x-caliber[-reference] qemu image.iso capture-dir\n"
             << " --big-guns[-reference] qemu image.iso capture-dir\n"
             << " --tree-checkers[-reference] qemu image.iso capture-dir\n"
             << " --strut[-reference] qemu image.iso capture-dir\n"
