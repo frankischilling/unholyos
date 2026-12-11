@@ -789,6 +789,9 @@ void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
                       uint8_t local_reg=0,const COptAddress *frame=nullptr);
 bool ICLockedUpdate(CCodeOut &out, CICode op, CRawType type, bool postfix);
 bool ICUnary(CCodeOut &out,CICode op,CRawType type);
+bool ICDirectIncDec(const CIntermediateCode *code,const CIntermediateCode &node);
+void ICRegIncDec(CCodeOut &out,const CIntermediateCode &node,uint8_t reg,
+                 bool read_old,bool read_new);
 void ICMinMax(CCodeOut &out,CICode op);
 void ICBitOps(CCodeOut &out, CICode op, bool immediate, int64_t bit, bool used);
 void ICModU64(CCodeOut &out);

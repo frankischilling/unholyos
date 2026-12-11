@@ -91,6 +91,30 @@ bool ICUnary(CCodeOut &out,CICode op,CRawType type)
   return true;
 }
 
+bool ICDirectIncDec(const CIntermediateCode *code,const CIntermediateCode &node)
+{
+  return IC__PP<=node.code && node.code<=IC_MM_ && !node.locked &&
+         IsInt(node.type) && (node.data==1 ||
+         (node.data>1 && node.data<=INT32_MAX && TypeSize(node.type)==8 &&
+          code[node.left].local_reg));
+}
+
+void ICRegIncDec(CCodeOut &out,const CIntermediateCode &node,uint8_t reg,
+                 bool read_old,bool read_new)
+{
+  const bool dec=node.code==IC__MM || node.code==IC_MM_;
+  if (read_old) out.LocalLoad(reg);
+  if (node.data==1)
+    out.Bytes(0x48|(reg>=8?1:0),0xFF,0xC0|(dec?8:0)|(reg&7));
+  else {
+    // ICPreIncDec and ICPostIncDec use ICAddSubEctImm for scaled pointers.
+    // A decrement is ADD with a negative immediate, including its flags.
+    const COptRhs rhs{COptRhsKind::Imm32,dec?-int32_t(node.data):int32_t(node.data)};
+    out.Instruction(ICBinaryRhs(IC_ADD,rhs,reg));
+  }
+  if (read_new) out.LocalLoad(reg);
+}
+
 void ICMinMax(CCodeOut &out,CICode op)
 {
   uint8_t condition=op==IC_MIN_I64?0x4F:op==IC_MAX_I64?0x4C:

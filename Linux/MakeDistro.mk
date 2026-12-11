@@ -221,6 +221,7 @@ HOME_DEFAULT_TOOLS_PROBE := Linux/Fixtures/HomeDefaultToolsProbe.HC
 POST_INSTALL_PROBE := Linux/Fixtures/PostInstallProbe.HC
 MP_RADIX_TEST_ISO := $(BUILD)/mp-radix-test.iso
 QSORT4_PROBE := Linux/Fixtures/QSort4Probe.HC
+SCALED_INC_DEC_PROBE := Linux/Fixtures/ScaledIncDecProbe.HC
 $(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): $(AC_STANDBY)
 $(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
 
@@ -232,8 +233,8 @@ $(HOME_DEFAULT_TOOLS_ISO): private BOOT_FIXTURE_ARGS := --file $(HOME_DEFAULT_TO
 $(ACCOUNT_HOME_ISO): $(ACCOUNT_HOME_FILES) $(ACCOUNT_HOME_PROBE)
 $(ACCOUNT_HOME_ISO): private BOOT_FIXTURE_ARGS := --file $(ACCOUNT_HOME_PROBE) $(foreach p,$(ACCOUNT_HOME_FILES),\
 	--compress-at $(patsubst Demo/AcctExample/%,Home/%,$(p)).Z $(p))
-$(MP_RADIX_TEST_ISO): $(QSORT4_PROBE)
-$(MP_RADIX_TEST_ISO): private BOOT_FIXTURE_ARGS := --file $(QSORT4_PROBE)
+$(MP_RADIX_TEST_ISO): $(QSORT4_PROBE) $(SCALED_INC_DEC_PROBE)
+$(MP_RADIX_TEST_ISO): private BOOT_FIXTURE_ARGS := --file $(QSORT4_PROBE) --file $(SCALED_INC_DEC_PROBE)
 
 # Diagnostic media keep the two startup terminals for the task and heap probes.
 WIN_MOUSE_PROBES := $(addprefix Linux/Fixtures/,DocMouseReleaseProbe.HC \
