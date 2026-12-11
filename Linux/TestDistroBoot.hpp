@@ -941,8 +941,13 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     vm.Connect();
     if (supplemental_raw)
       vm.ResetDeadline(120s);
+    // Concurrent TCG guests can spend the entire 30s deadline compiling
+    // Adam before these tests reach the desktop. Their checks set separate
+    // execution deadlines after startup.
     else if (mode.starts_with("--sup1-") || supplemental_install ||
-             mode=="--distro-boot" || mode=="--distro-hd-boot")
+             mode=="--distro-boot" || mode=="--distro-hd-boot" ||
+             mode=="--range-demos" || mode=="--mass-spring" ||
+             mode=="--predator-prey" || mode=="--flood-spans")
       vm.ResetDeadline(90s);
     if (hard_drive)
       ChooseHDBoot(vm, dir);
