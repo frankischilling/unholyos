@@ -940,6 +940,9 @@ void FileNotFoundError(const char *name);
 extern "C" CDirContext *DirContextNewCpp(const char *mask, uint8_t make_mask,
                                          uint8_t make_dirs, uint8_t no_mask);
 extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore);
+CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
+                                  uint8_t make_dirs, uint8_t no_mask,
+                                  bool *bad_drive);
 bool FilesFindMatch(const char *name, const char *mask, uint64_t flags = 0);
 extern "C" uint64_t FilesFindMatchCpp(const char *name, const char *mask,
                                       uint64_t flags);
@@ -988,10 +991,12 @@ extern "C" void DirEntryDel2Cpp(CDirEntry *entry);
 extern "C" void DirTreeDelCpp(CDirEntry *entry);
 extern "C" void DirTreeDel2Cpp(CDirEntry *entry);
 extern "C" CDirEntry *FilesFindCpp(const char *mask, uint64_t flags);
+CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive);
 extern "C" uint64_t FileFindCpp(const char *name, CDirEntry *entry,
                                 uint64_t flags);
 extern "C" int64_t DirCpp(const char *mask, uint8_t full);
 extern "C" uint64_t CdCpp(const char *name, uint8_t make_dirs);
+uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive);
 extern "C" uint64_t IsDirCpp(const char *name);
 extern "C" uint64_t DirMkCpp(const char *filename, int64_t entry_cnt);
 extern "C" void PutDirLinkCpp(const char *name, const char *full_name);

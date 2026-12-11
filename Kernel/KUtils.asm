@@ -462,7 +462,7 @@ EXTERN DrvRepCpp
 EXTERN BlkDevChkCpp
 EXTERN Let2BlkDevCpp
 EXTERN Mount2Cpp,MountCpp,UnmountCpp,MountFileCpp,GetBaseUnitCpp
-EXTERN CdCpp,IsDirCpp,DirCpp,PutDirLinkCpp,FilesFindCpp,FileFindCpp,FilesFindMatchCpp
+EXTERN CdGuestCpp,IsDirGuestCpp,DirGuestCpp,PutDirLinkCpp,FilesFindGuestCpp,FileFindCpp,FilesFindMatchCpp
 EXTERN DirEntryDelCpp,DirEntryDel2Cpp,DirTreeDelCpp,DirTreeDel2Cpp
 EXTERN ClusNumNextCpp
 EXTERN Clus2BlkCpp
@@ -496,12 +496,12 @@ EXTERN DocFindCpp,DocGoToLineCpp,DocAnchorFindCpp,DocCenterCpp,DocCollapseCpp
 EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp,EdFindNextCpp,EdSelAllCpp
 EXTERN EdFindPairedCpp,EdGoToFunCpp,EdSelFunCpp,EdReplaceCpp
 EXTERN GetI64Cpp,GetF64Cpp,GetDateCpp
-EXTERN FileWriteCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
+EXTERN FileWriteGuestCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
 EXTERN ATAReadBlksCpp,ATAWriteBlksCpp
 EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenGuestCpp,FCloseCpp,FBlkReadCpp,FBlkWriteCpp
 EXTERN FileAttrCpp,CopySingleCpp
-EXTERN DelCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,TouchCpp,DirMkCpp,ScanFlagsCpp
+EXTERN DelGuestCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,TouchCpp,DirMkGuestCpp,ScanFlagsCpp
 EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
 EXTERN ATARepCpp,ATARepFindCpp,ATAIDDrvsCpp,ATAMountCpp,MountIDEAutoCpp
 EXTERN ATAPIStartStopCpp,ATAProbeCpp
@@ -992,11 +992,11 @@ HOLYC_CPP MountHC,MountCpp,1
 HOLYC_CPP GetBaseUnitHC,GetBaseUnitCpp,1
 HOLYC_CPP UnmountHC,UnmountCpp,1
 HOLYC_CPP MountFileHC,MountFileCpp,1
-HOLYC_CPP CdHC,CdCpp,2
-HOLYC_CPP IsDirHC,IsDirCpp,1
-HOLYC_CPP DirHC,DirCpp,2
+HOLYC_CPP CdHC,CdGuestCpp,2
+HOLYC_CPP IsDirHC,IsDirGuestCpp,1
+HOLYC_CPP DirHC,DirGuestCpp,2
 HOLYC_CPP PutDirLinkHC,PutDirLinkCpp,2
-HOLYC_CPP FilesFindHC,FilesFindCpp,2
+HOLYC_CPP FilesFindHC,FilesFindGuestCpp,2
 HOLYC_CPP FileFindHC,FileFindCpp,3
 HOLYC_CPP FilesFindMatchHC,FilesFindMatchCpp,3
 HOLYC_CPP DirEntryDelHC,DirEntryDelCpp,1
@@ -1096,7 +1096,7 @@ HOLYC_CPP DocFormBwdHC,DocFormBwdCpp,2
 HOLYC_CPP ViewHC,ViewCpp,0
 HOLYC_CPP HomeSetHC,HomeSetCpp,1
 HOLYC_CPP ToUpperHC,ToUpperCpp,1
-HOLYC_CPP FileWriteHC,FileWriteCpp,5
+HOLYC_CPP FileWriteHC,FileWriteGuestCpp,5
 HOLYC_CPP FSizeHC,FSizeCpp,1
 HOLYC_CPP FOpenHC,FOpenGuestCpp,3
 HOLYC_CPP FCloseHC,FCloseCpp,1
@@ -1104,7 +1104,7 @@ HOLYC_CPP FBlkReadHC,FBlkReadCpp,4
 HOLYC_CPP FBlkWriteHC,FBlkWriteCpp,4
 HOLYC_CPP FileAttrHC,FileAttrCpp,2
 HOLYC_CPP CopySingleHC,CopySingleCpp,2
-HOLYC_CPP DelHC,DelCpp,4
+HOLYC_CPP DelHC,DelGuestCpp,4
 HOLYC_CPP CopyHC,CopyCpp,2
 HOLYC_CPP MoveHC,MoveCpp,2
 HOLYC_CPP DirTreeSerializeHC,DirTreeSerializeCpp,2
@@ -1128,7 +1128,7 @@ HOLYC_CPP UnzipHC,UnzipCpp,2
 HOLYC_CPP CopyTreeHC,CopyTreeCpp,3
 HOLYC_CPP DelTreeHC,DelTreeCpp,2
 HOLYC_CPP TouchHC,TouchCpp,4
-HOLYC_CPP DirMkHC,DirMkCpp,2
+HOLYC_CPP DirMkHC,DirMkGuestCpp,2
 HOLYC_CPP DskChkHC,DskChkCpp,3
 HOLYC_PRINT DskPrtHC,DskPrtCpp,1
 HOLYC_CPP ATARepHC,ATARepCpp,3
