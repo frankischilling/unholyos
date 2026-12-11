@@ -2,6 +2,32 @@
 
 static void ChangeDVD(CMonitor &vm,const fs::path &media);
 
+static void VerifySupplementalPointRecords(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(150s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  constexpr auto path="Sup1CodeScraps/Circuit.HC";
+  const auto source=fs::absolute(fs::path("Home/Supplemental")/path);
+  const auto dst=test.reference ? "B:/Circuit.HC" :
+      "T:/Home/Supplemental/"+std::string(path)+".Z";
+  if (test.reference) {
+    test.cmd("CBlkDev *prbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+    test.cmd("prbd->max_blk=511;BlkDevAdd(prbd,,0,1);");
+    test.cmd("DocClear(,1);");
+    test.upload(source,false,false);
+    test.cmd("\"        Circuit source %d DONE\\n\",!!FileWrite(\""+dst+"\",cgprobe,"+
+             std::to_string(fs::file_size(source))+");Free(cgprobe);");
+    test.wait_text("Circuit source 1 DONE");
+  }
+  test.cmd("DocClear(,1);\"        Circuit compile %d DONE\\n\",ExeFile(\""+dst+"\",CCF_JUST_LOAD);");
+  test.wait_text("Circuit compile 1 DONE");
+  test.cmd("CD2I64 pri;CD2 prf;pri.x=-7;pri.y=13;prf.x=1.25;prf.y=-2.5;");
+  test.cmd("DocClear(,1);\"        Points %d DONE\\n\",sizeof(CD2I64)==16&&sizeof(CD2)==16&&offset(CD2I64.y)==8&&offset(CD2.y)==8&&pri.x==-7&&pri.y==13&&prf.x==1.25&&prf.y==-2.5;");
+  test.wait_text("Points 1 DONE");
+  test.snapshot("point-records");
+  std::cout<<"Original Circuit.HC compile and point record checks passed\n";
+}
+
 static void VerifySupplementalProcessorDefines(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(150s);

@@ -1061,19 +1061,24 @@ static bool CmpQueData(CHashTable *table)
 
 static bool CmpComplexData(CHashTable *table)
 {
+  auto *i_pt=CmpKernelClass(table,"CD2I64",sizeof(CD2I64));
+  auto *f_pt=CmpKernelClass(table,"CD2",sizeof(CD2));
   auto *cls=CmpKernelClass(table,"Complex",sizeof(Complex));
+  auto *i64=FindType("I64",table);
   auto *f64=FindType("F64",table);
-  if (!cls || !f64)
+  if (!i_pt || !f_pt || !cls || !i64 || !f64)
     return false;
-  const char *fields[]{"x","y"};
-  for (const char *field : fields) {
-    auto *name=StrNew(field,CurrentTask()->data_heap);
-    if (!name || !MemberAdd(*cls,name,*f64,*field=='x'?0:8)) {
-      Free(name);
-      return false;
-    }
-  }
-  return true;
+  const CKernelMember i_fields[]{
+    {"x",i64,offsetof(CD2I64,x)}, {"y",i64,offsetof(CD2I64,y)},
+  };
+  const CKernelMember f_fields[]{
+    {"x",f64,offsetof(CD2,x)}, {"y",f64,offsetof(CD2,y)},
+  };
+  const CKernelMember complex_fields[]{
+    {"x",f64,offsetof(Complex,x)}, {"y",f64,offsetof(Complex,y)},
+  };
+  return CmpKernelMembers(*i_pt,i_fields) && CmpKernelMembers(*f_pt,f_fields) &&
+         CmpKernelMembers(*cls,complex_fields);
 }
 
 static bool CmpFifoData(CHashTable *table)
