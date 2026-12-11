@@ -10,8 +10,8 @@
 #include <vector>
 #include <algorithm>
 
-#include "../Kernel/Compress.hpp"
-#include "../Kernel/BlkDev/DskAddDev.hpp"
+#include "../../Kernel/Compress.hpp"
+#include "../../Kernel/BlkDev/DskAddDev.hpp"
 
 // A small, sparse FAT32 disk with two mirrored FATs and a primary MBR partition.
 constexpr uint32_t sector_size=512, spc=2, reserved=32, fat_sects=513,

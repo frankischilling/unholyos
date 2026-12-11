@@ -1,5 +1,5 @@
 #include "NativeLink.hpp"
-#include "../Kernel/KernelA.hpp"
+#include "../../Kernel/KernelA.hpp"
 
 extern "C" uint8_t *NativeLinkAlloc(size_t size,void *heap);
 extern "C" void NativeLinkFree(void *ptr);

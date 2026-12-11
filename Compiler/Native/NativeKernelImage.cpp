@@ -1,5 +1,5 @@
 #include "NativeKernelImage.hpp"
-#include "../Kernel/KernelA.hpp"
+#include "../../Kernel/KernelA.hpp"
 
 extern "C" uint8_t *KernelImageAlloc(size_t size,void *heap);
 extern "C" void KernelImageFree(void *ptr);

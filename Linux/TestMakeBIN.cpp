@@ -1,5 +1,5 @@
 #include "../Kernel/KernelA.hpp"
-#include "../Compiler/NativeLink.hpp"
+#include "../Compiler/Native/NativeLink.hpp"
 #include "BootMedia.hpp"
 
 #include <algorithm>

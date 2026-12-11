@@ -24,7 +24,7 @@ Bool RawCompilerLink()
     bd->max_blk=131071;
     if (BlkDevAdd(bd,,FALSE,TRUE)!=1) return FALSE;
   }
-  if (!Load("T:/Compiler/NativeLink.BIN",LDF_SILENT)) return FALSE;
+  if (!Load("T:/Compiler/Native/NativeLink.BIN",LDF_SILENT)) return FALSE;
   entry=HashFind("NativeLinkFiles",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   if (!entry) return FALSE;
   first=entry->val;
@@ -47,8 +47,8 @@ Bool RawCompilerDVD()
 {
   if (!CopyTree("T:/","B:/RawTree") ||
       !Copy("B:/RawCompiler.BIN","B:/RawTree/Compiler/Compiler.BIN") ||
-      !Copy("B:/RawLinker.BIN","B:/RawTree/Compiler/NativeLink.BIN") ||
-      !Copy("B:/RawPacker.BIN","B:/RawTree/Compiler/NativeKernelImage.BIN") ||
+      !Copy("B:/RawLinker.BIN","B:/RawTree/Compiler/Native/NativeLink.BIN") ||
+      !Copy("B:/RawPacker.BIN","B:/RawTree/Compiler/Native/NativeKernelImage.BIN") ||
       !Copy("B:/RawKernel.BIN.C","B:/RawTree/0000Boot/0000Kernel.BIN.C")) return FALSE;
   if (RedSeaISO("B:/RawBuild.ISO.C","B:/RawTree",
                 "B:/RawTree/0000Boot/0000Kernel.BIN.C")<=0) return FALSE;

@@ -43,11 +43,11 @@ static int TestNativeRawCompiler(char **argv)
       if (generation) {
         test.cmd(R"("Installed raw %d DONE\n",RawBytesMatch("B:/RawCompiler.BIN","T:/Compiler/Compiler.BIN");)");
         done("Installed raw 1 DONE");
-        test.cmd(R"("Installed linker %d DONE\n",RawBytesMatch("B:/RawLinker.BIN","T:/Compiler/NativeLink.BIN");)");
+        test.cmd(R"("Installed linker %d DONE\n",RawBytesMatch("B:/RawLinker.BIN","T:/Compiler/Native/NativeLink.BIN");)");
         done("Installed linker 1 DONE");
         test.cmd(R"("Installed kernel %d DONE\n",RawBytesMatch("B:/RawKernel.BIN.C","T:/0000Boot/0000Kernel.BIN.C");)");
         done("Installed kernel 1 DONE");
-        test.cmd(R"("Installed packer %d DONE\n",RawBytesMatch("B:/RawPacker.BIN","T:/Compiler/NativeKernelImage.BIN");)");
+        test.cmd(R"("Installed packer %d DONE\n",RawBytesMatch("B:/RawPacker.BIN","T:/Compiler/Native/NativeKernelImage.BIN");)");
         done("Installed packer 1 DONE");
       }
       test.cmd(R"(DocClear(,1);ExeFile2("::/NativeRawExecution.HC");)");
@@ -101,8 +101,8 @@ static int TestNativeRawCompiler(char **argv)
             "Invalid raw compiler DVD");
       const auto root=ReadLE(disc,redsea+24,8);
       VerifyOriginalProjectFile(disc,root,"Compiler","Compiler.BIN",compiler);
-      VerifyOriginalProjectFile(disc,root,"Compiler","NativeLink.BIN",linker);
-      VerifyOriginalProjectFile(disc,root,"Compiler","NativeKernelImage.BIN",packer);
+      VerifyOriginalProjectFile(disc,root,"Compiler/Native","NativeLink.BIN",linker);
+      VerifyOriginalProjectFile(disc,root,"Compiler/Native","NativeKernelImage.BIN",packer);
       VerifyOriginalProjectFile(disc,root,"0000Boot","0000Kernel.BIN.C",kernel);
       vm.Quit();
     }

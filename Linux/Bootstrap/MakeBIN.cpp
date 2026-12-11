@@ -1,5 +1,5 @@
-#include "../Kernel/KernelA.hpp"
-#include "BootMedia.hpp"
+#include "../../Kernel/KernelA.hpp"
+#include "../BootMedia.hpp"
 #include "SourceMap.hpp"
 
 #include <algorithm>

@@ -103,10 +103,10 @@ To reproduce the import in an empty directory, build the host
 `SupplementalMedia` tool and extract each of the three verified images:
 
 ```sh
-make build/Linux/SupplementalMedia
-build/Linux/SupplementalMedia extract /path/to/TOS_Supplemental1.ISO.C /path/to/empty-directory
-build/Linux/SupplementalMedia extract /path/to/TOS_Supplemental2.ISO.C /path/to/empty-directory
-build/Linux/SupplementalMedia extract /path/to/TOS_Supplemental3.ISO.C /path/to/empty-directory
+make build/Linux/Bootstrap/SupplementalMedia
+build/Linux/Bootstrap/SupplementalMedia extract /path/to/TOS_Supplemental1.ISO.C /path/to/empty-directory
+build/Linux/Bootstrap/SupplementalMedia extract /path/to/TOS_Supplemental2.ISO.C /path/to/empty-directory
+build/Linux/Bootstrap/SupplementalMedia extract /path/to/TOS_Supplemental3.ISO.C /path/to/empty-directory
 ```
 
 The tool refuses to replace existing files and prints the corresponding

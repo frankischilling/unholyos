@@ -1,5 +1,5 @@
-#include "../Kernel/Compress.hpp"
-#include "BootMedia.hpp"
+#include "../../Kernel/Compress.hpp"
+#include "../BootMedia.hpp"
 
 #include <algorithm>
 #include <iostream>

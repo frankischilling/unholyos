@@ -1,7 +1,7 @@
-NATIVE_LINK_CPP := $(BUILD)/Compiler/NativeLink.cpp.o $(BUILD)/Compiler/NativeLinkFile.cpp.o
-NATIVE_LINK_ASM := $(BUILD)/Compiler/NativeLink.asm.o
-NATIVE_LINK_OBJECT := $(BUILD)/Compiler/NativeLink.o
-NATIVE_LINK_MODULE := $(BUILD)/Compiler/NativeLink.BIN
+NATIVE_LINK_CPP := $(BUILD)/Compiler/Native/NativeLink.cpp.o $(BUILD)/Compiler/Native/NativeLinkFile.cpp.o
+NATIVE_LINK_ASM := $(BUILD)/Compiler/Native/NativeLink.asm.o
+NATIVE_LINK_OBJECT := $(BUILD)/Compiler/Native/NativeLink.o
+NATIVE_LINK_MODULE := $(BUILD)/Compiler/Native/NativeLink.BIN
 NATIVE_LINK_TEST_ISO := $(BUILD)/native-link-test.iso
 NATIVE_WEAK_NAMES := Consumer First Second Strong Required Direct
 NATIVE_WEAK_CPP := $(foreach name,$(NATIVE_WEAK_NAMES),$(BUILD)/Linux/Fixtures/NativeWeak$(name).cpp.o)
@@ -24,19 +24,19 @@ RAW_COMPILER_PATHS := $(BUILD)/RawPaths.HC
 RAW_COMPILER_ISO := $(BUILD)/native-raw-compiler-test.iso
 RAW_COMPILER_OBJECTS := $(COMPILER_CXX_OBJ) $(COMPILER_ASM_OBJ)
 
-$(NATIVE_LINK_CPP): $(BUILD)/Compiler/%.cpp.o: Compiler/%.cpp Compiler/NativeLink.hpp $(KERNEL_A_HEADERS)
+$(NATIVE_LINK_CPP): $(BUILD)/Compiler/Native/%.cpp.o: Compiler/Native/%.cpp Compiler/Native/NativeLink.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -fPIC -fcf-protection=none -c -o $@ $<
 
-$(NATIVE_LINK_ASM): Compiler/NativeLink.asm Kernel/KernelA.inc
+$(NATIVE_LINK_ASM): Compiler/Native/NativeLink.asm Kernel/KernelA.inc
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -f elf64 -o $@ $<
 
 $(NATIVE_LINK_OBJECT): $(NATIVE_LINK_CPP) $(NATIVE_LINK_ASM)
 	$(LD) -m elf_x86_64 -r --no-relax --force-group-allocation -o $@ $^
 
-$(NATIVE_LINK_MODULE): $(NATIVE_LINK_OBJECT) Compiler/NativeLink.bindings $(BIN_TOOL)
-	$(BIN_TOOL) $(NATIVE_LINK_OBJECT) Compiler/NativeLink.bindings $@
+$(NATIVE_LINK_MODULE): $(NATIVE_LINK_OBJECT) Compiler/Native/NativeLink.bindings $(BIN_TOOL)
+	$(BIN_TOOL) $(NATIVE_LINK_OBJECT) Compiler/Native/NativeLink.bindings $@
 
 $(NATIVE_WEAK_CPP): $(BUILD)/Linux/Fixtures/%.cpp.o: Linux/Fixtures/%.cpp
 	mkdir -p $(@D)
@@ -75,7 +75,7 @@ $(NATIVE_COMDAT_DIR)/ComdatJoinedB.o: $(NATIVE_COMDAT_ENTRY) $(word 1,$(NATIVE_C
 $(NATIVE_COMDAT_MODULES): %.BIN: %.o $(NATIVE_COMDAT_BINDINGS) $(BIN_TOOL)
 	$(BIN_TOOL) $< $(NATIVE_COMDAT_BINDINGS) $@
 
-$(NATIVE_COMDAT_TEST): Linux/TestNativeComdat.cpp Compiler/NativeLink.cpp Compiler/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+$(NATIVE_COMDAT_TEST): Linux/TestNativeComdat.cpp Compiler/Native/NativeLink.cpp Compiler/Native/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -83,11 +83,11 @@ NATIVE_LINK_TEST_INPUTS := $(NATIVE_LINK_MODULE) $(COMPILER_MODULE) $(HOST_MODUL
 	$(NATIVE_LINK_CPP) $(NATIVE_LINK_ASM) $(HOST_MODULE_CPP) $(HOST_MODULE_ASM) \
 	$(NATIVE_WEAK_CPP) $(NATIVE_WEAK_ENTRY) $(NATIVE_WEAK_MODULES) $(NATIVE_WEAK_BINDINGS) Linux/Fixtures/NativeWeakProbe.HC \
 	$(NATIVE_COMDAT_CPP) $(NATIVE_COMDAT_ENTRY) $(NATIVE_COMDAT_MODULES) $(NATIVE_COMDAT_BINDINGS) Linux/Fixtures/NativeComdatProbe.HC \
-	Linux/Fixtures/NativeLinkProbe.HC Linux/Fixtures/NativeLinkMultiProbe.HC Compiler/MakeNativeLink.mk
-NATIVE_LINK_TEST_MEDIA := --file Linux/Fixtures/NativeLinkProbe.HC --file $(NATIVE_LINK_MODULE) --file $(NATIVE_LINK_OBJECT) --file Compiler/NativeLink.bindings \
+	Linux/Fixtures/NativeLinkProbe.HC Linux/Fixtures/NativeLinkMultiProbe.HC Compiler/Native/MakeNativeLink.mk
+NATIVE_LINK_TEST_MEDIA := --file Linux/Fixtures/NativeLinkProbe.HC --file $(NATIVE_LINK_MODULE) --file $(NATIVE_LINK_OBJECT) --file Compiler/Native/NativeLink.bindings \
 		--file $(COMPILER_OBJECT) --file $(COMPILER_BINDINGS) --file $(HOST_MODULE_OBJECT) --file $(HOST_MODULE_BINDINGS) --file $(HOST_MODULE) \
 		--file Linux/Fixtures/NativeLinkMultiProbe.HC \
-		--file-at Compiler/NativeLink.BIN $(NATIVE_LINK_MODULE) \
+		--file-at Compiler/Native/NativeLink.BIN $(NATIVE_LINK_MODULE) \
 		--file-at NativeLinkCpp.o $(word 1,$(NATIVE_LINK_CPP)) --file-at NativeLinkFile.o $(word 2,$(NATIVE_LINK_CPP)) \
 		--file-at NativeLinkAsm.o $(NATIVE_LINK_ASM) --file-at HostModuleCpp.o $(HOST_MODULE_CPP) --file-at HostModuleAsm.o $(HOST_MODULE_ASM)
 NATIVE_LINK_TEST_MEDIA += --file Linux/Fixtures/NativeWeakProbe.HC --file $(NATIVE_WEAK_BINDINGS) \
@@ -110,20 +110,20 @@ test-native-link: $(NATIVE_LINK_TEST_ISO) $(BOOT_TEST) $(MAKE_BIN_TEST) $(NATIVE
 
 test: test-native-link
 
-$(RAW_COMPILER_TEST): Linux/TestRawCompilerLink.cpp Compiler/NativeLink.cpp Compiler/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+$(RAW_COMPILER_TEST): Linux/TestRawCompilerLink.cpp Compiler/Native/NativeLink.cpp Compiler/Native/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-$(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) &: $(RAW_COMPILER_TEST) $(RAW_COMPILER_OBJECTS) $(COMPILER_BINDINGS) Compiler/MakeNativeLink.mk
+$(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) &: $(RAW_COMPILER_TEST) $(RAW_COMPILER_OBJECTS) $(COMPILER_BINDINGS) Compiler/Native/MakeNativeLink.mk
 	$(RAW_COMPILER_TEST) $(BUILD) $(COMPILER_BINDINGS) $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) $(RAW_COMPILER_OBJECTS)
 
-$(RAW_COMPILER_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_MODULE) $(NATIVE_LINK_MODULE) $(NATIVE_LINK_CPP) $(NATIVE_LINK_ASM) $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) Linux/Fixtures/NativeRawCompilerProbe.HC Linux/Fixtures/NativeRawExecution.HC Compiler/MakeNativeLink.mk
+$(RAW_COMPILER_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_MODULE) $(NATIVE_LINK_MODULE) $(NATIVE_LINK_CPP) $(NATIVE_LINK_ASM) $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) Linux/Fixtures/NativeRawCompilerProbe.HC Linux/Fixtures/NativeRawExecution.HC Compiler/Native/MakeNativeLink.mk
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
-		--file-at Compiler/NativeLink.BIN $(NATIVE_LINK_MODULE) --file Compiler/NativeLink.bindings --file $(COMPILER_BINDINGS) \
+		--file-at Compiler/Native/NativeLink.BIN $(NATIVE_LINK_MODULE) --file Compiler/Native/NativeLink.bindings --file $(COMPILER_BINDINGS) \
 		--file-at NativeLinkCpp.o $(word 1,$(NATIVE_LINK_CPP)) --file-at NativeLinkFile.o $(word 2,$(NATIVE_LINK_CPP)) --file-at NativeLinkAsm.o $(NATIVE_LINK_ASM) \
 		--file $(RAW_COMPILER_EXPECTED) --file $(RAW_COMPILER_PATHS) --file Linux/Fixtures/NativeRawCompilerProbe.HC --file Linux/Fixtures/NativeRawExecution.HC \
 		$(foreach file,$(RAW_COMPILER_OBJECTS),--file-at Raw/$(patsubst $(BUILD)/%,%,$(file)) $(file)) \
-		--file-at Compiler/NativeKernelImage.BIN $(NATIVE_KERNEL_IMAGE_MODULE) --file Compiler/NativeKernelImage.bindings \
+		--file-at Compiler/Native/NativeKernelImage.BIN $(NATIVE_KERNEL_IMAGE_MODULE) --file Compiler/Native/NativeKernelImage.bindings \
 		--file-at RawKernelImageCpp.o $(word 1,$(NATIVE_KERNEL_IMAGE_CPP)) --file-at RawKernelImageFile.o $(word 2,$(NATIVE_KERNEL_IMAGE_CPP)) \
 		--file-at RawKernelImageAsm.o $(NATIVE_KERNEL_IMAGE_ASM) --file $(RAW_KERNEL_ELF) --file $(RAW_KERNEL_IMAGE) --file $(RAW_KERNEL_PATHS) \
 		--file Linux/Fixtures/NativeRawKernelProbe.HC $(foreach file,$(RAW_KERNEL_OBJECTS),--file-at RawKernel/$(patsubst $(BUILD)/%,%,$(file)) $(file))
