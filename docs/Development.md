@@ -41,6 +41,17 @@ Write all maintained host tools, test drivers, generators, and other executable
 tooling in C++20. Makefiles and CI YAML may orchestrate installed tools. Hosted
 programs may use the standard library and host APIs; guest code stays
 freestanding. Keep guest verification code identifiable as test support.
+
+The root of `Compiler/` follows TempleOS's HolyC compiler and assembler.
+UnholyOS-specific guest build tools belong in `Compiler/Native/`, including
+the ELF linker, kernel image packer, and future C++20 compiler and native
+build machinery. Install their modules under `/Compiler/Native/` in the
+guest. Keep host-only bootstrap producers in `Linux/Bootstrap/`; their
+executables use the corresponding build directory. Host test drivers and
+fixtures remain in `Linux/` and `Linux/Fixtures/`. The reference kernel,
+boot, distribution, and runtime responsibilities stay in their original
+subsystems.
+
 Original HolyC programs and fixtures retain their language, exact bytes,
 provenance, and Terry A. Davis's credit. Add a separate fixture when different
 test input is needed.

@@ -98,7 +98,7 @@ HD_TEST_ISO := $(BUILD)/partition-boot-install-test.iso
 HDD_BOOT_LETTER ?= D
 HDD_KCFG_NASMFLAGS ?= -DKCFG_BOOT_DVD_BASE0=0x170
 HDD_KERNEL_MAP := $(BUILD)/Kernel/KernelHD.MAP
-ISO_TOOL := $(BUILD)/Linux/MakeISO
+ISO_TOOL := $(BUILD)/Linux/Bootstrap/MakeISO
 BOOT_TEST := $(BUILD)/Linux/TestBoot
 TEST_PLAN := $(BUILD)/Linux/TestPlan
 OPT_PASS_TEST := $(BUILD)/Linux/TestOptPass012
@@ -106,7 +106,7 @@ OPT_PASS3_TEST := $(BUILD)/Linux/TestOptPass3
 OPERAND_LOWERING_TEST := $(BUILD)/Linux/TestOperandLowering
 OPT_PASS6_TEST := $(BUILD)/Linux/TestOptPass6
 BRANCH_LAYOUT_TEST := $(BUILD)/Linux/TestBranchLayout
-BIN_TOOL := $(BUILD)/Linux/MakeBIN
+BIN_TOOL := $(BUILD)/Linux/Bootstrap/MakeBIN
 MAKE_BIN_TEST := $(BUILD)/Linux/TestMakeBIN
 HOST_MODULE_CPP := $(BUILD)/Linux/Fixtures/HostModuleProbe.cpp.o
 HOST_MODULE_ASM := $(BUILD)/Linux/Fixtures/HostModuleProbe.asm.o
@@ -348,7 +348,7 @@ OPTICAL_IMAGE_PROBE := Linux/Fixtures/OpticalImageProbe.HC
 OPTICAL_IMAGE_TEST_ISO := $(BUILD)/optical-image-test.iso
 CHARACTER_GRAPHICS_PROBE := Linux/Fixtures/CharPanObserver.HC
 CHARACTER_GRAPHICS_TEST_ISO := $(BUILD)/character-graphics-test.iso
-FAT_TOOL := $(BUILD)/Linux/MakeFAT32
+FAT_TOOL := $(BUILD)/Linux/Bootstrap/MakeFAT32
 FAT_DISK := $(BUILD)/fat32.img
 FAT_INVALID_DISK := $(BUILD)/fat32-invalid.img
 FAT_TEST_ISO := $(BUILD)/fat32-test.iso
@@ -648,7 +648,7 @@ $(KERNEL) $(TEST_KERNEL) $(HDD_KERNEL) $(HDD_TEST_KERNEL):
 	mkdir -p $(@D)
 	$(BIN_TOOL) --kernel-image $< $@
 
-$(ISO_TOOL): Linux/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cpp \
+$(ISO_TOOL): Linux/Bootstrap/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cpp \
 	Adam/Opt/Boot/DskISORedSea.hpp Linux/BootMedia.hpp Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp Kernel/KStart16.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
@@ -720,11 +720,11 @@ $(KERNEL_MAP) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP):
 $(COMPILER_MAP): $(COMPILER_OBJECT) $(COMPILER_BINDINGS) $(BIN_TOOL)
 	$(BIN_TOOL) --compiler-map $< $(COMPILER_BINDINGS) $@ $(ADDR2LINE)
 
-$(BIN_TOOL): Linux/MakeBIN.cpp Linux/BootMedia.hpp Linux/SourceMap.hpp $(KERNEL_A_HEADERS)
+$(BIN_TOOL): Linux/Bootstrap/MakeBIN.cpp Linux/BootMedia.hpp Linux/Bootstrap/SourceMap.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
-$(MAKE_BIN_TEST): Linux/TestMakeBIN.cpp Compiler/NativeLink.cpp Compiler/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+$(MAKE_BIN_TEST): Linux/TestMakeBIN.cpp Compiler/Native/NativeLink.cpp Compiler/Native/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -764,7 +764,7 @@ $(LATE_IMPORT_PROVIDER): $(LATE_IMPORT_PROVIDER_OBJECT) Linux/Fixtures/LateImpor
 $(LOAD_API_CONSUMER): $(LOAD_API_CONSUMER_OBJECT) Linux/Fixtures/LoadApiConsumer.bindings $(BIN_TOOL)
 	$(BIN_TOOL) $(LOAD_API_CONSUMER_OBJECT) Linux/Fixtures/LoadApiConsumer.bindings $@
 
-$(FAT_TOOL): Linux/MakeFAT32.cpp Linux/MakeFAT32Boot.hpp Kernel/Compress.cpp Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp Kernel/BlkDev/DskAddDev.hpp
+$(FAT_TOOL): Linux/Bootstrap/MakeFAT32.cpp Linux/Bootstrap/MakeFAT32Boot.hpp Kernel/Compress.cpp Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp Kernel/BlkDev/DskAddDev.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -1154,8 +1154,8 @@ $(MUSIC_PRECISION_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MU
 $(STRINGS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STRINGS_PROBES) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(STRINGS_PROBES) $(FILE_WRITE_PROBE))
 
-include Compiler/MakeNativeLink.mk
-include Compiler/MakeNativeKernelImage.mk
+include Compiler/Native/MakeNativeLink.mk
+include Compiler/Native/MakeNativeKernelImage.mk
 include Linux/MakeDistro.mk
 
 .PHONY: hard-drive test-hard-drive-boot test-partition-boot-install test-master-boot-install

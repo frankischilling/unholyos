@@ -390,7 +390,7 @@ applications, and writable drives; they were not run.
 
 ## Reading a FAT32 disk
 
-`Linux/MakeFAT32.cpp` generates a deterministic 68,699,136-byte raw disk
+`Linux/Bootstrap/MakeFAT32.cpp` generates a deterministic 68,699,136-byte raw disk
 with one primary MBR partition, 512-byte sectors, two mirrored FATs,
 two sectors per cluster, and 65,536 data clusters. The root directory
 and a 2,501-byte file are fragmented. A two-record VFAT long name crosses
@@ -508,7 +508,7 @@ leaves the channel occupied, the driver resets it before issuing another packet.
 
 ## FAT32 file and directory mutations
 
-The separate `writable` image from `Linux/MakeFAT32.cpp` has valid chains,
+The separate `writable` image from `Linux/Bootstrap/MakeFAT32.cpp` has valid chains,
 two FATs and the same partition geometry as the read fixture. Its SHA-256 is
 `9e458aed28c8cddcada016e182a64135a07b086bdd351de9ddf91a60bc55568e`.
 The driver copies this image into a private temporary file before starting
@@ -681,7 +681,7 @@ The source can be the mounted DVD or a RedSea RAM directory. The guest sizes
 the source tree, sorts each directory, copies file bytes and dates, and
 patches the included `BootDVD` loader to the copied stage-two extent. The
 host builder uses the same descriptor and loader patch code.
-`Linux/MakeISO` uses `--compress-at Doc/Start.DD.Z Doc/Start.DD` to
+`Linux/Bootstrap/MakeISO` uses `--compress-at Doc/Start.DD.Z Doc/Start.DD` to
 encode the source using the same routine as the guest. The 200-byte
 archive matches `/Doc/Start.DD.Z` on the pinned live CD, and the guest
 expands it when opening `::/Doc/Start.DD`. `--dir Home` adds an empty
@@ -2465,7 +2465,7 @@ Both loaded the resulting module and ran its initializer successfully.
 
 The focused UnholyOS build used the default `-O2` flags and
 `make -j2 build/unholyos.iso build/unholyos-startup-test.iso build/Linux/TestBoot`.
-The test ISO was made with `build/Linux/MakeISO`, the built DVD loader
+The test ISO was made with `build/Linux/Bootstrap/MakeISO`, the built DVD loader
 and kernel, `Linux/Fixtures/StartOS.HC.Z`, compressed `Doc/Start.DD`,
 the Home directory, `FileWriteProbe.BIN`, and the three sources above.
 It ran under QEMU 8.2.2 using:
@@ -2847,7 +2847,7 @@ The focused native image was built using GCC 13.3.0:
 
 ```sh
 make -j4 build/unholyos-startup-test.iso build/Linux/TestBoot
-build/Linux/MakeISO build/Adam/Opt/Boot/BootDVD.BIN \
+build/Linux/Bootstrap/MakeISO build/Adam/Opt/Boot/BootDVD.BIN \
   build/0000Boot/0000Kernel.BIN.C build/fifo-focused.iso \
   --compress-at Doc/Start.DD.Z Doc/Start.DD --dir Home \
   --file Linux/Fixtures/FifoProbe.HC
@@ -2923,7 +2923,7 @@ cases and the rebooted guest-built ISO; the latter also drives the
 interactive prompts. The clock times themselves are not fixed.
 
 For focused verification, build with `make -j4 BUILD=build/time-clock all`.
-Use `Linux/MakeISO` with the built loader and kernel, `--dir Home`,
+Use `Linux/Bootstrap/MakeISO` with the built loader and kernel, `--dir Home`,
 `--file Linux/Fixtures/FileWriteProbe.BIN`, both TimeClock fixtures, and
 `--file-at` for each original TimeClock source. The focused image was
 `build/time-clock/app-input-focused.iso`. Both guests ran under QEMU
@@ -3204,7 +3204,7 @@ build/capture-check/Linux/TestBoot --screen-capture-reference qemu-system-x86_64
 ```
 
 The focused native image was built with
-`make -j4 BUILD=build/capture-check all` and `Linux/MakeISO`, adding
+`make -j4 BUILD=build/capture-check all` and `Linux/Bootstrap/MakeISO`, adding
 `Linux/Fixtures/CaptureProbe.HC`, `Linux/Fixtures/FileWriteProbe.BIN`,
 the startup document and a `Home` directory. The reference ran the same
 fixture via `ExePutS` after creating a RAM drive. Both ran under QEMU

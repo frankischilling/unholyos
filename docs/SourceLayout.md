@@ -157,7 +157,7 @@ The reference uses two-space blocks, opening function and class braces on the ne
 
 ## ISO records
 
-The RedSea ISO writer maps to `Adam/Opt/Boot/DskISORedSea.HC`. Its reference symbols include `FillU16Palindrome`, `FillU32Palindrome`, `CElTorito`, `RedSeaISO9660Stage1`, and `RedSeaISO9660`. The shared descriptor records come from `Kernel/KernelA.HH`. The host tool in `Linux/MakeISO.cpp` and the guest use the same descriptor and loader patch functions.
+The RedSea ISO writer maps to `Adam/Opt/Boot/DskISORedSea.HC`. Its reference symbols include `FillU16Palindrome`, `FillU32Palindrome`, `CElTorito`, `RedSeaISO9660Stage1`, and `RedSeaISO9660`. The shared descriptor records come from `Kernel/KernelA.HH`. The host tool in `Linux/Bootstrap/MakeISO.cpp` and the guest use the same descriptor and loader patch functions.
 
 `Adam/Opt/Boot/DskISO9660.HC::ISO9660ISO` takes a file mask and preserves
 the selected names and the reference's order of file and directory
@@ -351,7 +351,7 @@ uses the end label to choose space for the debug distribution image.
 
 `Kernel/KLoad.cpp::LoadKernel` registers the boot module and reads its
 TOSB export records, following `Kernel/KLoad.HC::LoadKernel`. The kernel
-linker keeps the export descriptions in an ELF section. `Linux/MakeBIN.cpp`
+linker keeps the export descriptions in an ELF section. `Linux/Bootstrap/MakeBIN.cpp`
 uses them to write the flat boot image, its patch table, and the final
 `CBinFile` size. Addresses inside the file payload use relative export
 records. Fixed addresses outside the payload, including native BSS, use
@@ -6004,7 +6004,7 @@ The pinned DVD expands its word list to 1,253,930 bytes with all
 95,293 records marked. The checkout's original data remains unchanged
 for the fixed-layout dictionary installation and recovery fixtures.
 Normal distribution media instead use the DVD's paired archives.
-`Linux/ExpandArchive.cpp` uses the shared compression implementation to
+`Linux/Bootstrap/ExpandArchive.cpp` uses the shared compression implementation to
 expand definitions at build time, preserving the live DVD's ability to
 look up definitions. The reference test expands the original DVD archive
 to a scratch RAM drive and sets that drive as the popup tasks' home.
@@ -6474,10 +6474,10 @@ The same map is used for JIT functions and written to disk for AOT
 modules.
 
 The native ISO includes `Kernel/Kernel.MAP.Z`, `Compiler/Compiler.MAP.Z`,
-and their source files. `Linux/MakeBIN.cpp` produces the same DolDoc map
+and their source files. `Linux/Bootstrap/MakeBIN.cpp` produces the same DolDoc map
 format used by `Compiler/CHash.HC`. For the kernel it reads the ELF export
 descriptions that also supply the boot patch table. For the compiler it
-uses the TOSB payload layout and export bindings. `Linux/SourceMap.hpp` reads the
+uses the TOSB payload layout and export bindings. `Linux/Bootstrap/SourceMap.hpp` reads the
 outermost DWARF source positions through binutils. A map uses one file
 per export, so instructions in another file can lack their own line entry.
 
@@ -6883,7 +6883,7 @@ The native compiler loop also calls `DocBottom` through this binding to
 preserve its cursor recovery. The providers still live in the linked
 bootstrap image.
 
-`Linux/MakeBIN.cpp` supplies a C++20 host producer for the native TOSB
+`Linux/Bootstrap/MakeBIN.cpp` supplies a C++20 host producer for the native TOSB
 module format. It converts explicitly bound ELF64 objects and retains
 the patch semantics from `Compiler/CMain.HC` and `Kernel/KLoad.HC`.
 The compiler build now uses this producer and its explicit binding

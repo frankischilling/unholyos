@@ -31,7 +31,7 @@ the selected volume boot record and restores the saved BIOS registers.
 header at `07C0:0000` with `EAX=3` and `EBX=0`.
 
 The assembly uses NASM's far jump syntax and stores the build-time patch
-offsets after each loader template. `Linux/MakeFAT32.cpp` uses these
+offsets after each loader template. `Linux/Bootstrap/MakeFAT32.cpp` uses these
 offsets to patch the contiguous file extents and copies only the loader
 bytes to disk. As in `BootMHDIns.HC`, the image holds `/0000Boot/OldMBR.BIN.C`
 and `/0000Boot/BootMHD2.BIN.C`. The master boot code occupies bytes 0–439.

@@ -1,5 +1,5 @@
-#include "../Compiler/NativeLink.hpp"
-#include "../Compiler/NativeKernelImage.hpp"
+#include "../Compiler/Native/NativeLink.hpp"
+#include "../Compiler/Native/NativeKernelImage.hpp"
 #include "../Kernel/KernelA.hpp"
 #include "BootMedia.hpp"
 

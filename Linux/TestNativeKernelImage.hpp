@@ -64,8 +64,8 @@ static int TestNativeKernelImage(char **argv)
       const auto root=ReadLE(disc,redsea+24,8);
       VerifyOriginalProjectFile(disc,root,"0000Boot","0000Kernel.BIN.C",kernel);
       VerifyOriginalProjectFile(disc,root,"Compiler","Compiler.BIN",compiler);
-      VerifyOriginalProjectFile(disc,root,"Compiler","NativeLink.BIN",linker);
-      VerifyOriginalProjectFile(disc,root,"Compiler","NativeKernelImage.BIN",packer);
+      VerifyOriginalProjectFile(disc,root,"Compiler/Native","NativeLink.BIN",linker);
+      VerifyOriginalProjectFile(disc,root,"Compiler/Native","NativeKernelImage.BIN",packer);
       VerifyHostModuleMedia(argv[3],kernel,"ExpectedKernel.BIN.C");
       VerifyHostModuleMedia(argv[3],compiler,"Compiler.BIN","Compiler");
       vm.Quit();
@@ -88,7 +88,7 @@ static int TestNativeKernelImage(char **argv)
     test.wait_text("Native link FF DONE");
     test.cmd(R"(ExeFile2("::/NativeLinkMultiProbe.HC");)");
     test.wait_text("Native multi link FF DONE");
-    test.cmd(R"("Installed linker %d DONE\n",LinkBytesMatch("B:/MultiLink.BIN","T:/Compiler/NativeLink.BIN");)");
+    test.cmd(R"("Installed linker %d DONE\n",LinkBytesMatch("B:/MultiLink.BIN","T:/Compiler/Native/NativeLink.BIN");)");
     test.wait_text("Installed linker 1 DONE");
     test.cmd(R"(ExeFile2("::/NativeKernelImageProbe.HC");)");
     test.wait_text("Native kernel image 1F DONE");
@@ -96,9 +96,9 @@ static int TestNativeKernelImage(char **argv)
     test.wait_text("Kernel modules 1 DONE");
     test.cmd(R"("Kernel packer %d DONE\n",NativeKernelRebuildPacker;)");
     test.wait_text("Kernel packer 1 DONE");
-    test.cmd(R"("Installed packer %d DONE\n",KernelBytesMatch("B:/RebuiltPacker.BIN","T:/Compiler/NativeKernelImage.BIN");)");
+    test.cmd(R"("Installed packer %d DONE\n",KernelBytesMatch("B:/RebuiltPacker.BIN","T:/Compiler/Native/NativeKernelImage.BIN");)");
     test.wait_text("Installed packer 1 DONE");
-    test.cmd(R"(NativeKernelImageProbe("T:/Compiler/NativeKernelImage.BIN","Installed kernel image");)");
+    test.cmd(R"(NativeKernelImageProbe("T:/Compiler/Native/NativeKernelImage.BIN","Installed kernel image");)");
     test.wait_text("Installed kernel image 1F DONE");
     test.cmd(R"(NativeKernelImageProbe("B:/RebuiltPacker.BIN","Rebuilt kernel image");)");
     test.wait_text("Rebuilt kernel image 1F DONE");

@@ -6,7 +6,7 @@ U0 NativeLinkMultiProbe()
   I64 after_size=0;
   CHashExport *entry;
   I64 (*link_files)(U8 **paths,I64 count,U8 *bindings,U8 *output,CHeapCtrl *heap);
-  if (!Load("T:/Compiler/NativeLink.BIN",LDF_SILENT))
+  if (!Load("T:/Compiler/Native/NativeLink.BIN",LDF_SILENT))
     goto done;
   entry=HashFind("NativeLinkFiles",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   if (!entry)
@@ -87,7 +87,7 @@ Bool NativeMultiBuildDVD()
   if (!CopyTree("T:/","B:/NativeTree") ||
       !Copy("B:/Compiler.BIN","B:/NativeTree/Compiler/Compiler.BIN") ||
       !Copy("B:/NativeLink.BIN","B:/NativeTree/NativeLink.BIN") ||
-      !Copy("B:/MultiLink.BIN","B:/NativeTree/Compiler/NativeLink.BIN"))
+      !Copy("B:/MultiLink.BIN","B:/NativeTree/Compiler/Native/NativeLink.BIN"))
     return FALSE;
   if (RedSeaISO("B:/NativeBuild.ISO.C","B:/NativeTree",
                 "B:/NativeTree/0000Boot/0000Kernel.BIN.C")<=0)

@@ -5,8 +5,12 @@ static void VerifyOriginalProjectFile(const Bytes &disc, uint64_t root,
                                       const fs::path &path)
 {
   constexpr uint64_t block=512;
-  const auto parent=FindRedSeaEntry(disc,root,directory);
-  const auto entry=FindRedSeaEntry(disc,ReadLE(disc,parent+40,8),name);
+  for (const auto &part : fs::path(directory)) {
+    const auto parent=FindRedSeaEntry(disc,root,part.string());
+    Check(ReadLE(disc,parent,2)==0x810,"Expected project directory");
+    root=ReadLE(disc,parent+40,8);
+  }
+  const auto entry=FindRedSeaEntry(disc,root,name);
   const auto start=ReadLE(disc,entry+40,8);
   const auto bytes=ReadLE(disc,entry+48,8);
   const auto file=FileRead(path);
