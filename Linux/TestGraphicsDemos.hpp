@@ -368,10 +368,18 @@ inline void CCharacterGraphicsTest::RunGames()
     play(8, 1, "tic-next-x8");
     play(5, 2, "tic-o-win", true);
     key("ctrl-alt-c");
-    wait_text("T:/Home>");
+    // Printing the prompt can temporarily lock Break through DolDoc.
+    // Check the flags once CmdLinePmt has entered its input wait.
+    constexpr auto ready = TASKF_IDLE | TASKF_CMD_LINE_PMT;
+    uint64_t exit_flags = 0;
+    wait([&](const Cells &cells) {
+      exit_flags = ReadPhysical<1>(vm, flags, 'w')[0];
+      return (exit_flags & ready) == ready &&
+             visible(cells).find("T:/Home>") != std::string::npos;
+    }, "TicTacToe did not return to its idle command prompt");
     Check(ReadPhysical<1>(vm, exception)[0] == 0x6B61657242,
           "TicTacToe exit did not catch Break");
-    Check(!(ReadPhysical<1>(vm, flags)[0] & 0xC00),
+    Check(!(exit_flags & (TASKF_PENDING_BREAK | TASKF_BREAK_LOCKED)),
           "TicTacToe exit left a pending or locked break");
     auto cleared = image_hash();
     Check(cleared != empty, "TicTacToe did not clear graphics on exit");
