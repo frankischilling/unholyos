@@ -125,6 +125,15 @@ the hymn tests). `TestBoot --supplemental-editing-reference` transfers the
 original source and test fixture to the stock guest. The test does not call
 `SortHeaders`, which would rewrite the system headers.
 
+`make test-supplemental-cyrillic-font` copies the original
+`Sup1Utils/CyrillicFont.HC` to a RedSea RAM disk, verifies its expanded bytes
+and executes it through both bitmap views. It checks the generated
+`CyrillicFont.DD` against the stock length (2,209 bytes) and rolling
+fingerprint (`78C169672F1909B7`). The test saves the generated document for
+byte comparisons. For `TestBoot --supplemental-cyrillic-font-reference`,
+set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing the verified
+original disc images.
+
 All nine `Sup1Games` projects have interactive regression tests using their
 unmodified HolyC sources:
 
