@@ -479,7 +479,7 @@ EXTERN RedSeaFreeFreeLstCpp,RedSeaFreeLstBuildCpp,RedSeaValidateCpp,RedSeaFmtCpp
 EXTERN FAT32DirNewCpp
 EXTERN RedSeaDirNewCpp
 EXTERN DirNewCpp
-EXTERN DirContextNewCpp,DirContextDelCpp,Str2I64Cpp,Str2DateCpp,StrScanCpp
+EXTERN DirContextNewGuestCpp,DirContextDelCpp,Str2I64Cpp,Str2DateCpp,StrScanCpp
 EXTERN Str2F64Cpp,ChkPtrCpp,ClassRep2Cpp,ClassRepCpp,ClassRepDCpp,FunRepCpp,UfCpp
 EXTERN DCpp,DmCpp,DaCpp
 EXTERN RawPrintCpp,RawDCpp,RawDmCpp,TaskRegAddr,RawDrCpp,DrCpp
@@ -1020,7 +1020,7 @@ HOLYC_CPP DirNewHC,DirNewCpp,4
 HOLYC_CPP DirEntryDel2HC,DirEntryDel2Cpp,1
 HOLYC_CPP DirTreeDelHC,DirTreeDelCpp,1
 HOLYC_CPP DirTreeDel2HC,DirTreeDel2Cpp,1
-HOLYC_CPP DirContextNewHC,DirContextNewCpp,4
+HOLYC_CPP DirContextNewHC,DirContextNewGuestCpp,4
 HOLYC_CPP DirContextDelHC,DirContextDelCpp,2
 HOLYC_CPP Str2I64HC,Str2I64Cpp,3
 HOLYC_CPP Str2DateHC,Str2DateCpp,1
