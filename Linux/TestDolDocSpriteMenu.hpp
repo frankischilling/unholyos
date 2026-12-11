@@ -6,8 +6,9 @@ static void VerifyDolDocSpriteMenu(CCharacterGraphicsTest &test)
   test.cmd("WinMax;AutoComplete(0);");
   test.cmd(R"("MSPT %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse=test.addresses("MSPT ",{16,1,1});
-  test.cmd(R"("MSON %X %X %X\n",&scrncast.ona,Fs,Fs;)");
-  const auto ona=test.addresses("MSON ",{1,1,1})[0];
+  test.cmd(R"("MSON %X %X %X\n",&scrncast.ona,&winmgr.updates,Fs;)");
+  const auto sound=test.addresses("MSON ",{1,8,1});
+  const auto ona=sound[0],updates=sound[1];
   const auto note=[&] {return ReadPhysical<1>(test.vm,ona,'b')[0];};
   auto command=[&](const char *name) {
     return std::string("ExeFile(\"T:/Demo/DolDoc/")+name+
@@ -16,6 +17,11 @@ static void VerifyDolDocSpriteMenu(CCharacterGraphicsTest &test)
 
   test.cmd(command("MenuSprite.HC"));
   test.wait_text("100 Hz");
+  // The text layer can change before the window manager publishes the VGA frame.
+  const auto first=ReadPhysical<1>(test.vm,updates)[0];
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(test.vm,updates)[0]>=first+2;
+  },"MenuSprite did not complete a new screen refresh");
   const auto rgb=CaptureDemoVGA(test,"menu-sprite");
   // The 17 by 19 pixel sprite crop from the pinned TempleOS DVD.
   uint64_t bitmap=14695981039346656037ULL;
