@@ -89,7 +89,10 @@ downloads and reuse C++ compilation results with ccache. The main branch
 saves one compiler cache per toolchain per UTC hour. The boot test driver
 tracks its headers through compiler-generated dependencies. `Linux/TestPlan.cpp`
 reads the prerequisites of `make test` from GNU Make's database and assigns
-each target to one shard. The serial 512 MiB startup and guest-built DVD
+each target to one shard. The weights use rounded mean timings from the
+December 11, 2026 GCC and Clang main runs (48867238070 and 48867238039).
+They include all TestBoot invocations for each target. Unmeasured targets
+default to 20 seconds. The serial 512 MiB startup and guest-built DVD
 checks start ahead of shorter cases. RAM boot, PoleZeros, function-record,
 assembler, and multicore checks can run in parallel. Compiler failure tests
 run in separate groups for module loading, opcodes, Adam startup, and desktop
