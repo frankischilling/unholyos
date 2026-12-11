@@ -647,6 +647,17 @@ private:
                : nullptr;
   }
 
+  CHashClass *ScalarDerefClass(CRawType raw)
+  {
+    // PrsExpression2 permits explicit dereference of a scalar class.
+    // Arithmetic nodes carry the result type selected by OptFixupBinaryOp1.
+    for (const auto &type : internal_types_table)
+      if (type.type == raw)
+        return FindType(reinterpret_cast<const char *>(type.name),
+                        cc.htc.hash_table_lst);
+    return nullptr;
+  }
+
   uint32_t Deref(uint32_t value, bool unary = false)
   {
     if (value == NO_IC)
@@ -656,6 +667,8 @@ private:
       return Add({0, value, NO_IC, IC_HOLYC_TYPECAST, RT_I64, false, false,
                   true, NO_IC, node.cls, nullptr, signature});
     auto *cls = node.cls;
+    if (unary && !cls && IsInt(node.type))
+      cls = ScalarDerefClass(node.type);
     if (unary && cls && !cls->ptr_stars_cnt && IsInt(node.type))
       return coc.LValue(value, *cls);
     if (!cls || !cls->ptr_stars_cnt || !ClassComplete(*(cls - 1)))

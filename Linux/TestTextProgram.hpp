@@ -185,12 +185,22 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--size-offset" || mode == "--size-offset-reference" ||
          mode == "--lex-literal" || mode == "--lex-literal-reference" ||
          mode == "--zero-width" || mode == "--zero-width-reference" ||
-         mode == "--unary-types" || mode == "--unary-types-reference";
+         mode == "--unary-types" || mode == "--unary-types-reference" ||
+         mode == "--computed-scalar-deref" || mode == "--computed-scalar-deref-reference";
 }
 
 static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
 {
   const bool reference = mode.ends_with("-reference");
+  if (mode.starts_with("--computed-scalar-deref")) {
+    constexpr CTextProbe probe{"computed-scalar-deref","/ComputedScalarDerefProbe.HC","",
+        "Scalar deref ","DONE","Scalar deref 3F DONE\n",{},true,"B:/ComputedScalarDerefProbe.HC"};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/ComputedScalarDerefProbe.HC"),
+                             "ComputedScalarDerefProbe.HC","computed-scalar-deref-source"};
+    return TestTextProgram(argc,argv,reference,{&probe,1},
+                           reference ? std::span<const CModuleFile>{&source,1} :
+                                       std::span<const CModuleFile>{});
+  }
   if (mode.starts_with("--unary-types")) {
     constexpr CTextProbe probe{"unary-types","/UnaryTypesProbe.HC","","UT neg ",
         "DONE","UT neg 1 1 1 1\nUT not 1 0 1 0\n"
