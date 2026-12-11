@@ -147,9 +147,9 @@ SCREEN_COMPOSE_PROBE := Linux/Fixtures/ScreenComposeBench.HC
 DISTRO_MEDIA += $(SCREEN_COMPOSE_PROBE)
 DISTRO_ARGS += --file-at $(SCREEN_COMPOSE_PROBE) $(SCREEN_COMPOSE_PROBE)
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
-	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
-	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \
-	Features.DD FileLowLevel.DD Frame.DD Glossary.DD God.DD GraphicsOverview.DD GuideLines.DD \
+	ChgLog.DD CompilerOverview.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
+	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDocOverview.DD FAQ.DD \
+	Features.DD FileLowLevel.DD Frame.DD Glossary.DD GraphicsOverview.DD GuideLines.DD \
 	Hash.DD HelloWorld.DD HolyC.DD InFile.DD Install.DD Job.DD KeyAlloc.DD \
 	KeyDev.DD Lex.DD MemOverview.DD Menus.DD Mouse.DD Msgs.DD MultiCore.DD \
 	NewASCII.DD Once.DD Options.DD Pags.DD PreProcessor.DD Print.DD Que.DD \
