@@ -1594,8 +1594,11 @@ depth pixels. A task-local forwarding wrapper counts each completed
 demo frame after its original `Refresh` returns, independently of the
 window-manager update counter. The demo file remains unchanged. The
 driver also times 64 repeated seeded draws at the second pose and
-verifies the resulting color and depth buffers. It times 256 depth resets of a 637-by-480 bitmap with
-a physical stride of 640 pixels and checks every depth word.
+verifies the resulting color and depth buffers. It times 256 color fills
+and depth resets of a 637-by-480 bitmap with a physical stride of 640
+pixels, checking every byte and depth word. The byte-fill probe checks
+lengths 0 through 69 at an unaligned address, including the returned
+end pointer, value truncation and guard bytes.
 
 Under QEMU 8.2.2 with a PC machine, one `qemu64` vCPU, and 512 MiB,
 the GCC reset probe took 319 ms with paired stores and 457 ms with the
@@ -1634,6 +1637,32 @@ and depth fingerprints. Live animation remained near 30 frames/s.
 The timing is an observation, not a test threshold. A malformed
 `GrPrimatives.HC` boot image now tests rollback after staging the span
 entries.
+
+On base `177057058`, 1,297 of 4,887 instruction samples (26.55%)
+fell in `MemSetU8`. The kernel's `_MEMSET` entry now processes 16 byte
+stores per loop and uses `REP STOSB` for the tail. It retains the
+reference store width and address order, restores the arithmetic flags,
+clears DF, and returns the advanced destination pointer.
+Sequential GCC runs pinned to host CPU 8 took 816,386 us before the
+change and 456,148 us afterward for 256 padded color fills. A subsequent
+baseline/candidate/baseline sequence measured the following guest times:
+
+| Probe (us) | Baseline | Candidate | Baseline |
+| --- | ---: | ---: | ---: |
+| 64 seeded mesh frames | 698,103 | 231,078 | 238,533 |
+| 256 padded color fills | 848,260 | 437,706 | 578,429 |
+| 256 padded depth resets | 460,991 | 459,848 | 374,239 |
+
+The fill took 48% and 24% less time than the adjacent baselines. Mesh
+timings vary with host load: the earlier pair took 331,758 and 345,038
+us, so these runs do not establish a whole-frame speedup. All runs
+retained the seeded color and depth fingerprints. A Clang build also
+passed the complete probe. The pinned stock DVD matched the seeded
+poses and the repeated mesh result (759,004 us on host CPU 8). A second
+stock run without single-CPU affinity passed the byte-fill boundary
+and padded color checks, taking 707,246 us for the mesh and 560,703 us
+for the color fills. These measurements apply to QEMU 8.2.2 under the
+observed host load; the latter stock timings are not affinity-matched.
 
 ## Character graphics and Maze
 

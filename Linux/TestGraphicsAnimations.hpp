@@ -1022,7 +1022,29 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
   }
   test.enter_setup("DCDel(tank_dc);DocDel(tank_doc);");
 
+  vm.ResetDeadline(180s);
   test.enter_setup("CDC *dz=DCNew(637,480);DCDepthBufAlloc(dz);");
+  test.enter_setup("U8 *tank_fill=MAlloc(80);I64 tank_bad=0;");
+  test.cmd("U0 TankCheckBytes(I64 n){I64 i,v;for(i=0;i<80;i++){v=0xA5;"
+           "if(i>=1 && i<=n)v=0x34;if(tank_fill[i]!=v)tank_bad++;}}");
+  test.cmd("U0 TankFillProbe(){I64 n,i;for(n=0;n<70;n++){"
+           "for(i=0;i<80;i++)tank_fill[i]=0xA5;"
+           "if(MemSetU8(tank_fill+1,0x1234,n)!=tank_fill+1+n)tank_bad++;"
+           "TankCheckBytes(n);}}");
+  test.enter_setup("TankFillProbe;");
+  test.enter_setup(R"("TANKBAD %d\n",tank_bad;)");
+  test.wait_text_at_column("TANKBAD 0 ",1);
+  test.enter_setup("Free(tank_fill);I64 tank_fill_us;");
+  test.cmd("U0 TankFillTime(){I64 i;F64 start=tS;for(i=0;i<256;i++)DCFill(dz,i);"
+           "tank_fill_us=ToI64(1000000*(tS-start));}");
+  test.enter_setup("TankFillTime;");
+  test.enter_setup(R"("TANKFB %X %X %X\n",dz->body,&tank_fill_us,dz;)");
+  const auto fill=test.addresses("TANKFB ",{640*480,8,sizeof(CDC)});
+  const auto filled=CaptureCompilerMemory(vm,test.dir/"tank-fill.bin",fill[0],640*480);
+  Check(std::all_of(filled.begin(),filled.end(),[](auto b){return b==255;}),
+        "Color fill missed a pixel or padding");
+  std::cout << "Filled 256 padded color buffers in "
+            << ReadPhysical<1>(vm,fill[1])[0] << " us\n";
   test.enter_setup("dz->depth_buf[0]=dz->depth_buf[639]=dz->depth_buf[307199]=0;");
   test.enter_setup("I64 tank_us;");
   test.cmd("U0 TankDepthTime() {I64 i;F64 start=tS;"
