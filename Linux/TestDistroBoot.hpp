@@ -663,8 +663,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       const auto name=DungeonGameName(mode)+".HC";
       VerifyHostModuleMedia(media,fs::path("Demo/Games")/name,name.c_str(),"Demo/Games");
     }
-    if (mode == "--tree-checkers")
+    if (mode == "--tree-checkers") {
       VerifyHostModuleMedia(media,"Demo/Games/TreeCheckers.HC","TreeCheckers.HC","Demo/Games");
+      if (std::getenv("SCHEDULED_FRAMES") || std::getenv("SCHEDULED_PROFILE"))
+        VerifyHostModuleMedia(media,"Linux/Fixtures/ScheduledFramesProbe.HC",
+                              "ScheduledFramesProbe.HC","Linux/Fixtures");
+    }
     if (mode == "--strut")
       for (const auto *name:{"Load.HC","Run.HC","Strut.HC"})
         VerifyHostModuleMedia(media,fs::path("Apps/Strut")/name,name,"Apps/Strut");
@@ -966,14 +970,18 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 reference || mode=="--dirty-vga" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
-    vm.Connect();
     if (supplemental_raw)
       vm.ResetDeadline(120s);
+    // Concurrent TCG guests can spend the entire 30s deadline before
+    // reaching the desktop. These tests have separate execution deadlines.
     else if (mode.starts_with("--sup1-") || supplemental_install ||
              mode=="--distro-boot" || mode=="--distro-hd-boot" ||
-             mode.starts_with("--adam-help") || mode.starts_with("--doldoc-help") ||
-             mode.starts_with("--range-demos"))
+             mode.starts_with("--range-demos") || mode=="--mass-spring" ||
+             mode=="--predator-prey" || mode=="--flood-spans" ||
+             mode=="--sprite-raw" || mode=="--game-template" ||
+             mode.starts_with("--adam-help") || mode.starts_with("--doldoc-help"))
       vm.ResetDeadline(90s);
+    vm.Connect();
     if (hard_drive)
       ChooseHDBoot(vm, dir);
     const auto boot = reference ? "" : vm.Boot(dir / "serial.log");

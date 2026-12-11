@@ -114,6 +114,75 @@ struct CFFRay
 };
 static_assert(sizeof(CFFRay)==56 && offsetof(CFFRay,ray_len2)==48);
 
+// GrRayLenMinus has no side effects. In a solid fill, skip consecutive
+// rejected seeds instead of walking the state machine once for each one.
+static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
+{
+  if (x<INT32_MIN || x>INT32_MAX || y<INT32_MIN || y>INT32_MAX ||
+      count>dc->width_internal)
+    return 0;
+  const bool screen=dc->flags&DCF_SCRN_BITMAP;
+  int64_t left=0,right=dc->width-1;
+  if (screen) {
+    auto *task=dc->win_task;
+    if (!task || task->pix_left<0 || (task->pix_left&7) ||
+        task->pix_right<task->pix_left || task->pix_right>=dc->width ||
+        task->pix_top<0 || task->pix_bottom<task->pix_top ||
+        task->pix_bottom>=dc->height ||
+        task->scroll_x<INT32_MIN || task->scroll_x>INT32_MAX ||
+        task->scroll_y<INT32_MIN || task->scroll_y>INT32_MAX)
+      return 0;
+    x+=task->scroll_x;
+    y+=task->scroll_y;
+    if (y<0)
+      return count;
+    left=task->pix_left;
+    right=task->pix_right;
+    x+=left;
+    y+=task->pix_top;
+    if (y>task->pix_bottom)
+      return count;
+  }
+  if (y<0 || y>=dc->height || x<left)
+    return count;
+  int64_t skipped=0;
+  if (x>right) {
+    skipped=x-right;
+    if (skipped>=count)
+      return count;
+    x=right;
+  }
+  const auto *row=dc->body+y*dc->width_internal;
+  const auto target=dc->color2.c0.color;
+  constexpr uint64_t low=0x7F7F7F7F7F7F7F7FULL,high=~low;
+  const uint64_t repeated=uint64_t(target)*0x0101010101010101ULL;
+  while (skipped<count && x>=left) {
+    int64_t n=(x&7)+1;
+    if (n>count-skipped)
+      n=count-skipped;
+    // Each group is contained in one character cell; a covered cell
+    // rejects every candidate start, just as GrRayStart does.
+    if (!screen || GrPixelVisible(dc,x,y,false)) {
+      if (n==8) {
+        uint64_t word;
+        __builtin_memcpy(&word,row+x-7,8);
+        word^=repeated;
+        if (((((word&low)+low)|word)&high)==high) {
+          x-=8;
+          skipped+=8;
+          continue;
+        }
+      }
+      for (int64_t i=0;i<n;i++)
+        if (row[x-i]==target)
+          return skipped+i;
+    }
+    skipped+=n;
+    x-=n;
+  }
+  return x<left ? count : skipped;
+}
+
 static int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z, int32_t *db)
 {
   constexpr size_t count = 0x80000;
@@ -122,6 +191,13 @@ static int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z, int32_t 
     return 0;
   size_t i = 0;
   int64_t res = 0;
+  const bool skip_seeds=!db && !(dc->flags&(DCF_FILL_NOT_COLOR|
+      DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) && dc->body &&
+      dc->width>0 && dc->width<=GR_WIDTH && dc->height>0 && dc->height<=GR_HEIGHT &&
+      dc->width_internal==((dc->width+7)&~7) &&
+      !(dc->color.c1.rop&(ROPBF_DITHER|ROPBF_PROBABILITY_DITHER)) &&
+      (dc->color.c0.rop==ROPB_EQU || dc->color.c0.rop==ROPB_MONO) &&
+      __atomic_load_n(&mp_cnt,__ATOMIC_RELAXED)==1;
   base[0] = {0, x, y, 0, 0, 0, 0};
   for (;;) {
     auto &f = base[i];
@@ -135,6 +211,11 @@ static int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z, int32_t 
       break;
     case 1:
     case 4:
+      if (skip_seeds && f.j>0) {
+        const auto skipped=GrSkipRaySeeds(dc,f.x1,f.y,f.j);
+        f.j-=skipped;
+        f.x1-=skipped;
+      }
       if (f.j > 0) {
         f.state++;
         if ((f.ray_len2 = GrRayLenMinus(dc, f.x1, f.y))) {
