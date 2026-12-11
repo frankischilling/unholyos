@@ -21,7 +21,7 @@ Bool RawCompilerLink()
   U8 *tools[3],*paths[RAW_OBJECT_COUNT];
   if (!Let2Drv('B',FALSE)) {
     bd=BlkDevNextFreeSlot('B',BDT_RAM);
-    bd->max_blk=65535;
+    bd->max_blk=131071;
     if (BlkDevAdd(bd,,FALSE,TRUE)!=1) return FALSE;
   }
   if (!Load("T:/Compiler/NativeLink.BIN",LDF_SILENT)) return FALSE;
@@ -47,7 +47,9 @@ Bool RawCompilerDVD()
 {
   if (!CopyTree("T:/","B:/RawTree") ||
       !Copy("B:/RawCompiler.BIN","B:/RawTree/Compiler/Compiler.BIN") ||
-      !Copy("B:/RawLinker.BIN","B:/RawTree/Compiler/NativeLink.BIN")) return FALSE;
+      !Copy("B:/RawLinker.BIN","B:/RawTree/Compiler/NativeLink.BIN") ||
+      !Copy("B:/RawPacker.BIN","B:/RawTree/Compiler/NativeKernelImage.BIN") ||
+      !Copy("B:/RawKernel.BIN.C","B:/RawTree/0000Boot/0000Kernel.BIN.C")) return FALSE;
   if (RedSeaISO("B:/RawBuild.ISO.C","B:/RawTree",
                 "B:/RawTree/0000Boot/0000Kernel.BIN.C")<=0) return FALSE;
   raw_dvd=FileRead("B:/RawBuild.ISO.C",&raw_dvd_size);

@@ -44,12 +44,12 @@ static_assert(sizeof(CLinkHeader)==64 && sizeof(CLinkSection)==64 &&
 
 enum : uint32_t
 {
-  LS_PROGBITS=1,LS_SYMTAB=2,LS_STRTAB=3,LS_RELA=4,LS_NOBITS=8,LS_REL=9,
+  LS_PROGBITS=1,LS_SYMTAB=2,LS_STRTAB=3,LS_RELA=4,LS_NOTE=7,LS_NOBITS=8,LS_REL=9,
   LS_DYNSYM=11,LS_INIT_ARRAY=14,LS_FINI_ARRAY=15,LS_PREINIT_ARRAY=16,
   LS_GROUP=17,LS_SYMTAB_SHNDX=18,
   LF_WRITE=1,LF_ALLOC=2,LF_EXEC=4,LF_MERGE=16,LF_STRINGS=32,
   LF_INFO_LINK=64,LF_GROUP=512,LF_TLS=1024,
-  LR_64=1,LR_PC32=2,LR_PLT32=4,LR_GOTPCREL=9,LR_GOTPCRELX=41,
+  LR_64=1,LR_PC32=2,LR_PLT32=4,LR_GOTPCREL=9,LR_32=10,LR_32S=11,LR_GOTPCRELX=41,
   LR_REX_GOTPCRELX=42
 };
 constexpr uint32_t LINK_NONE=UINT32_MAX;
@@ -162,10 +162,12 @@ struct CLinkSectionInfo
   CLinkSection sh;
   uint64_t payload;
   const uint8_t *source;
+  const char *name;
   uint32_t symtab,symbol_base,symbol_count;
   uint32_t group;
   const char *group_name;
-  bool discarded;
+  bool discarded,live;
+  uint8_t output_section;
 };
 
 struct CLinkSymbolInfo
@@ -208,6 +210,7 @@ struct CNativeLink
   uint32_t entry=LINK_NONE,absolute_count=0;
   uint64_t payload=0,alignment=16;
   bool multiple=false;
+  bool fixed_kernel=false;
 };
 
 static CNativeLinkError LinkReadSections(CNativeLink &link,bool groups=false)
@@ -244,13 +247,22 @@ static CNativeLinkError LinkReadSections(CNativeLink &link,bool groups=false)
   for (size_t i=1;i<h.shnum;i++) {
     auto &s=link.sections[i];
     const auto &sh=s.sh;
-    const auto *name=LinkString(link.bytes,names,sh.name);
+    const auto *name=s.name=LinkString(link.bytes,names,sh.name);
     if (!name || (sh.flags&LF_TLS) ||
         (!groups && ((sh.flags&LF_GROUP) || sh.type==LS_GROUP)) ||
         sh.type==LS_INIT_ARRAY || sh.type==LS_FINI_ARRAY ||
         sh.type==LS_PREINIT_ARRAY || sh.type==LS_DYNSYM ||
         sh.type==LS_SYMTAB_SHNDX || sh.type==LS_REL)
       return NL_SECTION;
+    // Kernel.ld discards these inputs before placement. GCC can emit an
+    // allocated .note.gnu.property even for freestanding objects.
+    if (link.fixed_kernel && (LinkEqual(name,".comment") ||
+        LinkEqual(name,".eh_frame") || LinkPrefix(name,".note"))) {
+      if ((sh.flags&LF_GROUP) || (sh.type!=LS_PROGBITS && sh.type!=LS_NOTE))
+        return NL_SECTION;
+      s.discarded=true;
+      continue;
+    }
     if (sh.flags&LF_ALLOC) {
       if ((sh.flags&~uint64_t(LF_WRITE|LF_ALLOC|LF_EXEC|LF_MERGE|LF_STRINGS|LF_GROUP)) ||
           sh.addr || (sh.type!=LS_PROGBITS && sh.type!=LS_NOBITS) ||
@@ -303,7 +315,8 @@ static CNativeLinkError LinkReadSymbols(CNativeLink &link)
     s.got=s.import=LINK_NONE;
     s.canonical=i;
     const unsigned type=sym.info&15,binding=sym.info>>4;
-    if (!s.name || type>4 || binding>2 || (sym.other&~3U) ||
+    if (!s.name || type>4 || (binding>2 && !(link.fixed_kernel && binding==10 &&
+        type==1 && sym.section && sym.section!=0xFFF1)) || (sym.other&~3U) ||
         (i<tab.info)!=(binding==0))
       return NL_SYMBOL;
     if (!sym.section) {
@@ -460,7 +473,9 @@ static CNativeLinkError LinkResolveSymbols(CNativeLink &link)
     if (!(s.sym.info>>4))
       continue;
     if (!*s.name || s.sym.other ||
-        (s.sym.info&15)>2 || s.sym.section==0xFFF1)
+        (s.sym.info&15)>2 || (!link.fixed_kernel && s.sym.section==0xFFF1))
+      return NL_SYMBOL;
+    if ((s.sym.info>>4)==10 && !link.sections[s.sym.section].group)
       return NL_SYMBOL;
     if (LinkDiscarded(link,s.sym))
       continue;
@@ -471,7 +486,7 @@ static CNativeLinkError LinkResolveSymbols(CNativeLink &link)
     }
     auto &prior=link.symbols[index];
     const auto type=s.sym.info&15,prior_type=prior.sym.info&15;
-    const bool strong=(s.sym.info>>4)==1,prior_strong=(prior.sym.info>>4)==1;
+    const bool strong=(s.sym.info>>4)!=2,prior_strong=(prior.sym.info>>4)!=2;
     if ((type && prior_type && type!=prior_type) ||
         (s.sym.section && prior.sym.section && strong && prior_strong))
       return NL_SYMBOL;
@@ -517,6 +532,7 @@ static CNativeLinkError LinkReadObjects(CNativeLink &link,const CNativeLinkObjec
     object.bytes=objects[i].body;
     object.size=objects[i].size;
     object.heap=link.heap;
+    object.fixed_kernel=link.fixed_kernel;
     if (!LinkAdd(input_size,object.size))
       return NL_OVERFLOW;
     auto status=LinkReadSections(object,true);
@@ -538,6 +554,7 @@ static CNativeLinkError LinkReadObjects(CNativeLink &link,const CNativeLinkObjec
     object.bytes=objects[i].body;
     object.size=objects[i].size;
     object.heap=link.heap;
+    object.fixed_kernel=link.fixed_kernel;
     auto status=LinkReadSections(object,true);
     if (status==NL_OK) status=LinkReadSymbols(object);
     if (status==NL_OK) status=LinkReadGroups(object);
@@ -1008,6 +1025,495 @@ static CNativeLinkError LinkImage(CNativeLink &link,uint8_t *&result,size_t &siz
   return NL_OK;
 }
 
+// Fixed-address kernel linking shares the ELF reader and COMDAT selection,
+// but has its own section layout and no TOSB load-time relocations.
+enum : uint8_t
+{
+  KS_BOOT16=1,KS_BOOT32,KS_BOOT64,KS_TEXT,KS_RODATA,KS_DATA,KS_EXPORTS,
+  KS_BSS,KS_NAMES,KS_SYMS,KS_STRINGS,KS_COUNT
+};
+
+constexpr const char *kernel_sections[KS_COUNT]={
+  "",".boot16",".boot32",".boot64",".text",".rodata",".data",
+  ".kernel_exports",".bss",".shstrtab",".symtab",".strtab"
+};
+
+constexpr const char *kernel_definitions[]={
+  "SYS_KERNEL_END","__core0_32bit_offset","__sys_run_level_offset",
+  "__patch_table_offset","__kernel_image_limit","__bss_start","__bss_end",
+  "__page_table_base","__kernel_compile_time"
+};
+constexpr size_t KS_DEFINITION_COUNT=sizeof(kernel_definitions)/sizeof(*kernel_definitions);
+constexpr uint64_t KS_BASE=0x7C00,KS_LIMIT=0x96600,KS_BSS_BASE=0x102000;
+
+struct CKernelLink
+{
+  CLinkSection output[KS_COUNT]{};
+  uint64_t definitions[KS_DEFINITION_COUNT]{};
+};
+
+static unsigned KernelDefinition(const char *name)
+{
+  for (unsigned i=0;i<KS_DEFINITION_COUNT;i++)
+    if (LinkEqual(name,kernel_definitions[i]))
+      return i;
+  return KS_DEFINITION_COUNT;
+}
+
+static unsigned KernelSection(const char *name)
+{
+  for (unsigned i=KS_BOOT16;i<=KS_BSS;i++)
+    if (LinkEqual(name,kernel_sections[i]))
+      return i;
+  if (LinkPrefix(name,".text.")) return KS_TEXT;
+  if (LinkPrefix(name,".rodata.")) return KS_RODATA;
+  if (LinkPrefix(name,".data.")) return KS_DATA;
+  if (LinkPrefix(name,".bss")) return KS_BSS;
+  return 0;
+}
+
+static CNativeLinkError KernelReachable(CNativeLink &link)
+{
+  uint64_t capacity=0;
+  for (size_t i=1;i<link.header.shnum;i++) {
+    auto &s=link.sections[i];
+    if (!(s.sh.flags&LF_ALLOC) || s.discarded)
+      continue;
+    const auto kind=KernelSection(s.name);
+    const auto flags=s.sh.flags&(LF_WRITE|LF_EXEC);
+    if (!kind || (kind<=KS_TEXT?flags!=LF_EXEC:
+        (kind==KS_DATA || kind==KS_BSS?flags!=LF_WRITE:flags!=0)) ||
+        ((kind==KS_BSS)!=(s.sh.type==LS_NOBITS)))
+      return NL_SECTION;
+    s.output_section=kind;
+    s.live=kind<=KS_BOOT64 || kind==KS_EXPORTS;
+  }
+  for (size_t i=1;i<link.header.shnum;i++) {
+    const auto &s=link.sections[i];
+    if (s.sh.type!=LS_RELA)
+      continue;
+    if (s.sh.link!=s.symtab || !s.sh.info || s.sh.info>=link.header.shnum ||
+        s.sh.entsize!=sizeof(CLinkRela) || s.sh.size%sizeof(CLinkRela))
+      return NL_RELOCATION;
+    const auto &target=link.sections[s.sh.info];
+    if ((target.sh.flags&LF_ALLOC) && !LinkAdd(capacity,s.sh.size/sizeof(CLinkRela)))
+      return NL_OVERFLOW;
+    for (uint64_t at=0;at<s.sh.size;at+=sizeof(CLinkRela)) {
+      const auto r=LinkRecord<CLinkRela>(s.source,s.sh.offset+at);
+      const uint32_t local=r.info>>32,type=r.info;
+      if (local>=s.symbol_count || r.offset>target.sh.size)
+        return NL_RELOCATION;
+      if (!(target.sh.flags&LF_ALLOC) || !type)
+        continue;
+      const unsigned width=type==LR_64?8:4;
+      if (!local || target.sh.type!=LS_PROGBITS ||
+          !LinkRange(r.offset,width,target.sh.size) ||
+          (type!=LR_64 && type!=LR_PC32 && type!=LR_PLT32 &&
+           type!=LR_32 && type!=LR_32S && !LinkIsGot(type)))
+        return NL_RELOCATION;
+    }
+  }
+  // The linker script keeps the three boot sections and export records.
+  // Follow every retained relocation and retain complete selected groups.
+  bool changed;
+  do {
+    changed=false;
+    for (size_t i=1;i<link.header.shnum;i++) {
+      auto &s=link.sections[i];
+      if (s.live && s.group && !link.sections[s.group].live) {
+        link.sections[s.group].live=true;
+        changed=true;
+      }
+      if (!s.live && !s.discarded && s.output_section && s.group &&
+          link.sections[s.group].live) {
+        s.live=true;
+        changed=true;
+      }
+      if (s.sh.type!=LS_RELA || !link.sections[s.sh.info].output_section ||
+          !link.sections[s.sh.info].live)
+        continue;
+      for (uint64_t at=0;at<s.sh.size;at+=sizeof(CLinkRela)) {
+        const auto r=LinkRecord<CLinkRela>(s.source,s.sh.offset+at);
+        if (!uint32_t(r.info))
+          continue;
+        const auto &original=link.symbols[s.symbol_base+(r.info>>32)];
+        if (!(original.sym.info>>4) && original.sym.section &&
+            original.sym.section<link.header.shnum) {
+          const auto group=link.sections[original.sym.section].group;
+          if (group && group!=link.sections[s.sh.info].group)
+            return NL_RELOCATION;
+        }
+        if (original.canonical>=link.symbol_count)
+          return NL_RELOCATION;
+        const auto &sym=link.symbols[original.canonical];
+        const auto section=sym.sym.section;
+        if (!section) {
+          if ((sym.sym.info>>4)!=2 && KernelDefinition(sym.name)==KS_DEFINITION_COUNT)
+            return NL_SYMBOL;
+        } else if (section!=0xFFF1) {
+          auto &dependency=link.sections[section];
+          if (!dependency.output_section || dependency.discarded)
+            return NL_RELOCATION;
+          // The packer replaces .kernel_exports with the boot patch table.
+          // Its actual input symbols cannot be referenced by packed sections.
+          // The undefined script symbol SYS_KERNEL_END is handled above.
+          if (dependency.output_section==KS_EXPORTS &&
+              link.sections[s.sh.info].output_section!=KS_EXPORTS)
+            return NL_RELOCATION;
+          if (!dependency.live) {
+            dependency.live=true;
+            changed=true;
+          }
+        }
+      }
+    }
+  } while (changed);
+  if (!link.rels.Alloc(capacity,link.heap))
+    return NL_MEMORY;
+  for (size_t i=1;i<link.header.shnum;i++) {
+    const auto &s=link.sections[i];
+    if (s.sh.type!=LS_RELA || !link.sections[s.sh.info].output_section ||
+        !link.sections[s.sh.info].live)
+      continue;
+    for (uint64_t at=0;at<s.sh.size;at+=sizeof(CLinkRela)) {
+      const auto r=LinkRecord<CLinkRela>(s.source,s.sh.offset+at);
+      const uint32_t type=r.info;
+      if (!type)
+        continue;
+      const auto symbol=link.symbols[s.symbol_base+(r.info>>32)].canonical;
+      if (LinkIsGot(type))
+        link.symbols[symbol].got=0;
+      link.rels[link.rel_count++]={s.sh.info,r.addend,uint32_t(r.offset),
+          symbol,type,uint8_t(type==LR_64?8:4),0,false};
+    }
+  }
+  return NL_OK;
+}
+
+static CNativeLinkError KernelLayout(CNativeLink &link,CKernelLink &kernel,uint64_t stamp)
+{
+  uint64_t at=KS_BASE;
+  for (unsigned kind=KS_BOOT16;kind<=KS_BSS;kind++) {
+    auto &out=kernel.output[kind];
+    out.type=kind==KS_BSS?LS_NOBITS:LS_PROGBITS;
+    out.flags=LF_ALLOC|(kind<=KS_TEXT?uint64_t{LF_EXEC}:
+        kind==KS_DATA || kind==KS_BSS?uint64_t{LF_WRITE}:0);
+    out.align=1;
+    for (size_t i=1;i<link.header.shnum;i++) {
+      const auto &s=link.sections[i];
+      if (s.live && s.output_section==kind && s.sh.align>out.align)
+        out.align=s.sh.align;
+    }
+    if (kind==KS_DATA && out.align<8)
+      out.align=8;
+    if (kind==KS_EXPORTS)
+      out.align=16;
+    if (kind==KS_BSS) {
+      // Kernel.ld reserves SYS_FIXED_AREA through the start of BSS.
+      if (at>SYS_FIXED_AREA)
+        return NL_OVERFLOW;
+      at=KS_BSS_BASE;
+    }
+    if (!LinkAlign(at,out.align))
+      return NL_OVERFLOW;
+    out.addr=at;
+    auto place=[&](CLinkSectionInfo &s) {
+      if (!LinkAlign(at,s.sh.align?s.sh.align:1))
+        return false;
+      s.payload=at;
+      return LinkAdd(at,s.sh.size);
+    };
+    if (kind==KS_BSS) {
+      // Kernel.ld sorts the BSS inputs by decreasing alignment.
+      for (auto align=out.align;align;align>>=1)
+        for (size_t i=1;i<link.header.shnum;i++) {
+          auto &s=link.sections[i];
+          if (s.live && s.output_section==kind &&
+              (s.sh.align?s.sh.align:1)==align && !place(s))
+            return NL_OVERFLOW;
+        }
+    } else {
+      for (size_t i=1;i<link.header.shnum;i++) {
+        auto &s=link.sections[i];
+        if (s.live && s.output_section==kind && !place(s))
+          return NL_OVERFLOW;
+      }
+    }
+    if (kind==KS_DATA)
+      for (size_t i=1;i<link.symbol_count;i++)
+        if (link.symbols[i].got==0) {
+          if (!LinkAlign(at,8))
+            return NL_OVERFLOW;
+          link.symbols[i].got=at;
+          if (!LinkAdd(at,8))
+            return NL_OVERFLOW;
+        }
+    out.size=at-out.addr;
+  }
+  uint64_t base=0,core=0,run=0,time=0;
+  const auto boot=kernel.output[KS_BOOT16];
+  const auto patch=kernel.output[KS_EXPORTS].addr;
+  const auto bss_end=kernel.output[KS_BSS].addr+kernel.output[KS_BSS].size;
+  auto symbol=[&](const char *name,unsigned kind,size_t width,uint64_t &value) {
+    const auto index=LinkFindSymbol(link,name);
+    if (index==LINK_NONE || !LinkSymbolOffset(link,index,value))
+      return false;
+    const auto &sym=link.symbols[index].sym;
+    const auto &s=link.sections[sym.section];
+    return s.live && s.output_section==kind &&
+           LinkRange(sym.value,width,s.sh.size);
+  };
+  // KStart16.asm begins SYS_KERNEL with a near rel16 jump and stores the
+  // run level and timestamp as DD and DQ. KStart32.asm begins executable code.
+  if (!symbol("SYS_KERNEL",KS_BOOT16,3,base) ||
+      !symbol("CORE0_32BIT_INIT",KS_BOOT32,1,core) ||
+      !symbol("SYS_RUN_LEVEL",KS_BOOT16,sizeof(uint32_t),run) ||
+      !symbol("SYS_COMPILE_TIME",KS_BOOT16,sizeof(uint64_t),time))
+    return NL_SYMBOL;
+  if (boot.addr!=KS_BASE || base!=KS_BASE+BIN_HEADER_SIZE ||
+      time<boot.addr || time+8>boot.addr+512 || boot.size>0x10020 ||
+      core<base || run<base || patch>=KS_LIMIT ||
+      kernel.output[KS_BSS].addr!=KS_BSS_BASE || bss_end>=0x1000000)
+    return NL_OVERFLOW;
+  kernel.definitions[0]=patch;
+  kernel.definitions[1]=core-base;
+  kernel.definitions[2]=run-base;
+  kernel.definitions[3]=patch-KS_BASE;
+  kernel.definitions[4]=KS_LIMIT;
+  kernel.definitions[5]=KS_BSS_BASE;
+  kernel.definitions[6]=bss_end;
+  kernel.definitions[7]=bss_end;
+  if (!LinkAlign(kernel.definitions[7],4096) || kernel.definitions[7]>=0x1000000)
+    return NL_OVERFLOW;
+  kernel.definitions[8]=stamp;
+  unsigned tables=0;
+  for (size_t i=1;i<link.symbol_count;i++) {
+    const auto &s=link.symbols[i];
+    if (s.canonical==i && (s.sym.info>>4) && s.sym.section &&
+        KernelDefinition(s.name)!=KS_DEFINITION_COUNT)
+      return NL_SYMBOL;
+    unsigned bit=0;
+    if (LinkEqual(s.name,"kernel_exports")) bit=1;
+    else if (LinkEqual(s.name,"kernel_native_exports")) bit=2;
+    if (bit && s.sym.section && s.canonical==i) {
+      if ((tables&bit) || (s.sym.info&15)!=1 || !s.sym.size ||
+          s.sym.size%16 || s.sym.section>=link.header.shnum ||
+          link.sections[s.sym.section].output_section!=KS_EXPORTS ||
+          !link.sections[s.sym.section].live)
+        return NL_SYMBOL;
+      tables|=bit;
+    }
+  }
+  if (tables!=3)
+    return NL_SYMBOL;
+  for (size_t i=0;i<link.rel_count;i++) {
+    auto &r=link.rels[i];
+    r.offset+=link.sections[r.value].payload;
+    r.value=0;
+  }
+  LinkRelSort(link.rels.body,link.rel_count);
+  for (size_t i=1;i<link.rel_count;i++)
+    if (uint64_t(link.rels[i-1].offset)+link.rels[i-1].width>link.rels[i].offset)
+      return NL_RELOCATION;
+  return NL_OK;
+}
+
+static bool KernelValue(const CNativeLink &link,const CKernelLink &kernel,
+                        uint32_t index,uint64_t &value)
+{
+  const auto &s=link.symbols[index];
+  if (s.sym.section==0xFFF1) {
+    value=s.sym.value;
+    return true;
+  }
+  if (s.sym.section)
+    return LinkSymbolOffset(link,index,value) && link.sections[s.sym.section].live;
+  const auto definition=KernelDefinition(s.name);
+  if (definition<KS_DEFINITION_COUNT) {
+    value=kernel.definitions[definition];
+    return true;
+  }
+  value=0;
+  return (s.sym.info>>4)==2;
+}
+
+static uint8_t *KernelAddress(uint8_t *elf,const CKernelLink &kernel,uint64_t addr,unsigned width)
+{
+  for (unsigned i=KS_BOOT16;i<=KS_EXPORTS;i++) {
+    const auto &s=kernel.output[i];
+    if (addr>=s.addr && LinkRange(addr-s.addr,width,s.size))
+      return elf+s.offset+addr-s.addr;
+  }
+  return nullptr;
+}
+
+static CNativeLinkError KernelRelocate(CNativeLink &link,const CKernelLink &kernel,
+                                      uint8_t *elf)
+{
+  for (size_t i=1;i<link.symbol_count;i++) {
+    const auto &s=link.symbols[i];
+    if (s.got==LINK_NONE)
+      continue;
+    uint64_t value;
+    auto *slot=KernelAddress(elf,kernel,s.got,8);
+    if (!slot || !KernelValue(link,kernel,i,value))
+      return NL_RELOCATION;
+    LinkWrite(slot,value,8);
+  }
+  for (size_t i=0;i<link.rel_count;i++) {
+    const auto &r=link.rels[i];
+    uint64_t target;
+    if (LinkIsGot(r.type))
+      target=link.symbols[r.symbol].got;
+    else if (!KernelValue(link,kernel,r.symbol,target))
+      return NL_RELOCATION;
+    auto *where=KernelAddress(elf,kernel,r.offset,r.width);
+    if (!where)
+      return NL_RELOCATION;
+    __int128 value=__int128(target)+r.addend;
+    if (r.type==LR_32) {
+      if (value<0 || value>UINT32_MAX) return NL_OVERFLOW;
+    } else if (r.type!=LR_64) {
+      if (r.type!=LR_32S)
+        value-=r.offset;
+      if (value<INT32_MIN || value>INT32_MAX) return NL_OVERFLOW;
+    }
+    LinkWrite(where,uint64_t(value),r.width);
+  }
+  return NL_OK;
+}
+
+struct CLinkProgram
+{
+  uint32_t type,flags;
+  uint64_t offset,vaddr,paddr,filesz,memsz,align;
+};
+static_assert(sizeof(CLinkProgram)==56);
+
+static CNativeLinkError KernelElf(CNativeLink &link,CKernelLink &kernel,
+                                uint8_t *&result,size_t &size)
+{
+  auto &out=kernel.output;
+  uint64_t end=sizeof(CLinkHeader)+KS_BSS*sizeof(CLinkProgram);
+  uint64_t name_size=1,string_size=1,symbol_count=1,local_count=1;
+  for (unsigned i=1;i<KS_COUNT;i++) {
+    out[i].name=name_size;
+    name_size+=LinkLength(kernel_sections[i])+1;
+  }
+  auto selected=[&](size_t i) {
+    const auto &s=link.symbols[i];
+    const bool global=s.sym.info>>4;
+    if (!*s.name || !s.sym.section || (global && s.canonical!=i) ||
+        (!global && !LinkEqual(s.name,"kernel_exports") &&
+         !LinkEqual(s.name,"kernel_native_exports")))
+      return false;
+    return s.sym.section==0xFFF1 ||
+           (s.sym.section<link.header.shnum && link.sections[s.sym.section].live);
+  };
+  for (size_t i=1;i<link.symbol_count;i++)
+    if (selected(i)) {
+      if (!LinkAdd(string_size,LinkLength(link.symbols[i].name)+1) ||
+          !LinkAdd(symbol_count,1))
+        return NL_OVERFLOW;
+      if (!(link.symbols[i].sym.info>>4)) local_count++;
+    }
+  for (const auto *name:kernel_definitions)
+    if (!LinkAdd(string_size,LinkLength(name)+1) || !LinkAdd(symbol_count,1))
+      return NL_OVERFLOW;
+  if (symbol_count>=LINK_LIMIT/sizeof(CLinkSymbol))
+    return NL_OVERFLOW;
+  out[KS_NAMES].type=out[KS_STRINGS].type=LS_STRTAB;
+  out[KS_NAMES].size=name_size;
+  out[KS_STRINGS].size=string_size;
+  out[KS_NAMES].align=out[KS_STRINGS].align=1;
+  auto &table=out[KS_SYMS];
+  table.type=LS_SYMTAB;
+  table.align=8;
+  table.entsize=sizeof(CLinkSymbol);
+  table.size=symbol_count*sizeof(CLinkSymbol);
+  table.link=KS_STRINGS;
+  table.info=local_count;
+  for (unsigned i=1;i<KS_COUNT;i++) {
+    if (!LinkAlign(end,out[i].align))
+      return NL_OVERFLOW;
+    out[i].offset=end;
+    if (i!=KS_BSS && !LinkAdd(end,out[i].size))
+      return NL_OVERFLOW;
+  }
+  if (!LinkAlign(end,8))
+    return NL_OVERFLOW;
+  const auto shoff=end;
+  if (!LinkAdd(end,sizeof(out)))
+    return NL_OVERFLOW;
+  auto *elf=NativeLinkAlloc(end,link.heap);
+  if (!elf)
+    return NL_MEMORY;
+  CLinkHeader header{};
+  const uint8_t ident[]{0x7F,'E','L','F',2,1,1};
+  LinkCopy(header.ident,ident,sizeof(ident));
+  header.type=2;
+  header.machine=62;
+  header.version=1;
+  header.entry=KS_BASE+BIN_HEADER_SIZE;
+  header.ehsize=sizeof(header);
+  header.phoff=sizeof(header);
+  header.phentsize=sizeof(CLinkProgram);
+  header.phnum=KS_BSS;
+  header.shoff=shoff;
+  header.shentsize=sizeof(CLinkSection);
+  header.shnum=KS_COUNT;
+  header.shstrndx=KS_NAMES;
+  LinkCopy(elf,&header,sizeof(header));
+  for (unsigned i=1;i<=KS_BSS;i++) {
+    const auto &s=out[i];
+    const CLinkProgram program{1,uint32_t(4|((s.flags&LF_WRITE)?2:0)|
+        ((s.flags&LF_EXEC)?1:0)),s.offset,s.addr,s.addr,
+        i==KS_BSS?0:s.size,s.size,1};
+    LinkCopy(elf+header.phoff+(i-1)*sizeof(program),&program,sizeof(program));
+  }
+  for (size_t i=1;i<link.header.shnum;i++) {
+    const auto &s=link.sections[i];
+    if (s.live && s.output_section && s.sh.type==LS_PROGBITS) {
+      const auto &dest=out[s.output_section];
+      LinkCopy(elf+dest.offset+s.payload-dest.addr,s.source+s.sh.offset,s.sh.size);
+    }
+  }
+  for (unsigned i=1;i<KS_COUNT;i++)
+    LinkCopy(elf+out[KS_NAMES].offset+out[i].name,kernel_sections[i],
+             LinkLength(kernel_sections[i])+1);
+  size_t sym_at=1,str_at=1;
+  auto write_symbol=[&](CLinkSymbol sym,const char *name) {
+    sym.name=str_at;
+    const size_t len=LinkLength(name)+1;
+    LinkCopy(elf+out[KS_STRINGS].offset+str_at,name,len);
+    str_at+=len;
+    LinkCopy(elf+table.offset+sym_at*sizeof(sym),&sym,sizeof(sym));
+    sym_at++;
+  };
+  for (unsigned globals=0;globals<2;globals++)
+    for (size_t i=1;i<link.symbol_count;i++)
+      if (selected(i) && bool(link.symbols[i].sym.info>>4)==bool(globals)) {
+        auto sym=link.symbols[i].sym;
+        if (sym.section!=0xFFF1) {
+          const auto &s=link.sections[sym.section];
+          sym.value+=s.payload;
+          sym.section=s.output_section;
+        }
+        write_symbol(sym,link.symbols[i].name);
+      }
+  for (size_t i=0;i<KS_DEFINITION_COUNT;i++)
+    write_symbol({0,16,0,0xFFF1,kernel.definitions[i],0},kernel_definitions[i]);
+  LinkCopy(elf+shoff,out,sizeof(out));
+  const auto status=KernelRelocate(link,kernel,elf);
+  if (status!=NL_OK) {
+    NativeLinkFree(elf);
+    return status;
+  }
+  result=elf;
+  size=end;
+  return NL_OK;
+}
+
 }
 
 extern "C" uint8_t *NativeLinkCpp(const uint8_t *object,size_t object_size,
@@ -1047,6 +1553,25 @@ extern "C" uint8_t *NativeLinkObjectsCpp(const CNativeLinkObject *objects,size_t
   if (status==NL_OK) status=LinkReadRelocations(link);
   if (status==NL_OK) status=LinkLayout(link);
   if (status==NL_OK) status=LinkImage(link,result,length);
+  if (size) *size=length;
+  if (error) *error=status;
+  return result;
+}
+
+extern "C" uint8_t *NativeKernelLinkCpp(const CNativeLinkObject *objects,size_t count,
+                                       uint64_t stamp,size_t *size,int64_t *error,
+                                       void *heap)
+{
+  CNativeLink link;
+  link.heap=heap;
+  link.fixed_kernel=true;
+  CKernelLink kernel;
+  uint8_t *result=nullptr;
+  size_t length=0;
+  auto status=LinkReadObjects(link,objects,count);
+  if (status==NL_OK) status=KernelReachable(link);
+  if (status==NL_OK) status=KernelLayout(link,kernel,stamp);
+  if (status==NL_OK) status=KernelElf(link,kernel,result,length);
   if (size) *size=length;
   if (error) *error=status;
   return result;

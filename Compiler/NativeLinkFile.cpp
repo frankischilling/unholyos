@@ -25,10 +25,12 @@ extern "C" int64_t NativeLinkFileCpp(const char *object,const char *bindings,
   return status;
 }
 
-extern "C" int64_t NativeLinkFilesCpp(const char *const *paths,size_t count,
-                                     const char *bindings,const char *output,void *heap)
+static int64_t LinkFiles(const char *const *paths,size_t count,
+                         const char *bindings,uint64_t stamp,const char *output,
+                         void *heap,bool kernel)
 {
-  if (!paths || !count || count>NATIVE_LINK_MAX_OBJECTS || !bindings || !output)
+  if (!paths || !count || count>NATIVE_LINK_MAX_OBJECTS ||
+      (!kernel && !bindings) || !output || (kernel && count<2))
     return NL_HEADER;
   if (count==1)
     return paths[0]?NativeLinkFileCpp(paths[0],bindings,output,heap):NL_READ;
@@ -55,10 +57,14 @@ extern "C" int64_t NativeLinkFilesCpp(const char *const *paths,size_t count,
   size_t bindings_size=0,length=0;
   uint8_t *manifest=nullptr,*image=nullptr;
   if (loaded==count && status!=NL_OVERFLOW) {
-    manifest=NativeLinkRead(bindings,&bindings_size,nullptr);
-    if (manifest)
-      image=NativeLinkObjectsCpp(objects,count,reinterpret_cast<char *>(manifest),
-                                 bindings_size,&length,&status,heap);
+    if (kernel)
+      image=NativeKernelLinkCpp(objects,count,stamp,&length,&status,heap);
+    else {
+      manifest=NativeLinkRead(bindings,&bindings_size,nullptr);
+      if (manifest)
+        image=NativeLinkObjectsCpp(objects,count,reinterpret_cast<char *>(manifest),
+                                   bindings_size,&length,&status,heap);
+    }
   }
   if (image && !NativeLinkWrite(output,image,length,0,0))
     status=NL_WRITE;
@@ -68,4 +74,16 @@ extern "C" int64_t NativeLinkFilesCpp(const char *const *paths,size_t count,
     NativeLinkFree(const_cast<uint8_t *>(objects[--loaded].body));
   NativeLinkFree(objects);
   return status;
+}
+
+extern "C" int64_t NativeLinkFilesCpp(const char *const *paths,size_t count,
+                                     const char *bindings,const char *output,void *heap)
+{
+  return LinkFiles(paths,count,bindings,0,output,heap,false);
+}
+
+extern "C" int64_t NativeKernelLinkFilesCpp(const char *const *paths,size_t count,
+                                           uint64_t stamp,const char *output,void *heap)
+{
+  return LinkFiles(paths,count,nullptr,stamp,output,heap,true);
 }

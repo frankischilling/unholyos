@@ -122,7 +122,11 @@ $(RAW_COMPILER_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_M
 		--file-at Compiler/NativeLink.BIN $(NATIVE_LINK_MODULE) --file Compiler/NativeLink.bindings --file $(COMPILER_BINDINGS) \
 		--file-at NativeLinkCpp.o $(word 1,$(NATIVE_LINK_CPP)) --file-at NativeLinkFile.o $(word 2,$(NATIVE_LINK_CPP)) --file-at NativeLinkAsm.o $(NATIVE_LINK_ASM) \
 		--file $(RAW_COMPILER_EXPECTED) --file $(RAW_COMPILER_PATHS) --file Linux/Fixtures/NativeRawCompilerProbe.HC --file Linux/Fixtures/NativeRawExecution.HC \
-		$(foreach file,$(RAW_COMPILER_OBJECTS),--file-at Raw/$(patsubst $(BUILD)/%,%,$(file)) $(file))
+		$(foreach file,$(RAW_COMPILER_OBJECTS),--file-at Raw/$(patsubst $(BUILD)/%,%,$(file)) $(file)) \
+		--file-at Compiler/NativeKernelImage.BIN $(NATIVE_KERNEL_IMAGE_MODULE) --file Compiler/NativeKernelImage.bindings \
+		--file-at RawKernelImageCpp.o $(word 1,$(NATIVE_KERNEL_IMAGE_CPP)) --file-at RawKernelImageFile.o $(word 2,$(NATIVE_KERNEL_IMAGE_CPP)) \
+		--file-at RawKernelImageAsm.o $(NATIVE_KERNEL_IMAGE_ASM) --file $(RAW_KERNEL_ELF) --file $(RAW_KERNEL_IMAGE) --file $(RAW_KERNEL_PATHS) \
+		--file Linux/Fixtures/NativeRawKernelProbe.HC $(foreach file,$(RAW_KERNEL_OBJECTS),--file-at RawKernel/$(patsubst $(BUILD)/%,%,$(file)) $(file))
 
 .PHONY: test-native-raw-compiler
 test-native-raw-compiler: $(RAW_COMPILER_ISO) $(BOOT_TEST)

@@ -3,6 +3,8 @@ export NativeLinkHC NativeLink
 export NativeLinkFileHC NativeLinkFile
 export NativeLinkObjectsHC NativeLinkObjects
 export NativeLinkFilesHC NativeLinkFiles
+export NativeKernelLinkHC NativeKernelLink
+export NativeKernelLinkFilesHC NativeKernelLinkFiles
 import native NativeLinkAlloc __unholyos_sysv.CAlloc
 import native NativeLinkFree __unholyos_sysv.Free
 import native NativeLinkRead __unholyos_sysv.FileReadCpp

@@ -5,6 +5,11 @@ NATIVE_KERNEL_IMAGE_MODULE := $(BUILD)/Compiler/NativeKernelImage.BIN
 NATIVE_KERNEL_IMAGE_ISO := $(BUILD)/native-kernel-image-test.iso
 NATIVE_KERNEL_ELF := $(BUILD)/Kernel/Kernel.elf
 NATIVE_KERNEL_IMAGE_TEST := $(BUILD)/Linux/TestNativeKernelImage
+RAW_KERNEL_TEST := $(BUILD)/Linux/TestRawKernelLink
+RAW_KERNEL_OBJECTS := $(ASM_OBJ) $(CXX_OBJ)
+RAW_KERNEL_ELF := $(BUILD)/RawKernelExpected.elf
+RAW_KERNEL_IMAGE := $(BUILD)/RawKernelExpected.BIN.C
+RAW_KERNEL_PATHS := $(BUILD)/RawKernelPaths.HC
 
 $(NATIVE_KERNEL_IMAGE_CPP): $(BUILD)/Compiler/%.cpp.o: Compiler/%.cpp Compiler/NativeKernelImage.hpp Compiler/NativeLink.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
@@ -40,5 +45,16 @@ test-native-kernel-image: $(NATIVE_KERNEL_IMAGE_ISO) $(BOOT_TEST) $(NATIVE_KERNE
 	$(BOOT_TEST) --native-kernel-image "$(QEMU)" $< $(BUILD)/native-kernel-image
 
 test: test-native-kernel-image
+
+$(RAW_KERNEL_TEST): Linux/TestRawKernelLink.cpp Compiler/NativeLink.cpp Compiler/NativeKernelImage.cpp Compiler/NativeLink.hpp Compiler/NativeKernelImage.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+
+$(RAW_KERNEL_ELF) $(RAW_KERNEL_IMAGE) $(RAW_KERNEL_PATHS) &: $(RAW_KERNEL_TEST) $(RAW_KERNEL_OBJECTS) $(NATIVE_KERNEL_ELF) $(BIN_TOOL)
+	$(RAW_KERNEL_TEST) $(BUILD) $(NATIVE_KERNEL_ELF) $(RAW_KERNEL_ELF) $(RAW_KERNEL_IMAGE) $(RAW_KERNEL_PATHS) $(RAW_KERNEL_OBJECTS)
+	$(BIN_TOOL) --kernel-image $(RAW_KERNEL_ELF) $(BUILD)/RawKernelHost.BIN.C
+	cmp $(RAW_KERNEL_IMAGE) $(BUILD)/RawKernelHost.BIN.C
+
+$(RAW_COMPILER_ISO): $(RAW_KERNEL_ELF) $(RAW_KERNEL_IMAGE) $(RAW_KERNEL_PATHS) $(NATIVE_KERNEL_IMAGE_MODULE) $(NATIVE_KERNEL_IMAGE_CPP) $(NATIVE_KERNEL_IMAGE_ASM) Linux/Fixtures/NativeRawKernelProbe.HC Compiler/MakeNativeKernelImage.mk
 
 -include $(NATIVE_KERNEL_IMAGE_CPP:.o=.d)
