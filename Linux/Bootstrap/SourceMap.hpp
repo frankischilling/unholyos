@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../Kernel/KernelA.hpp"
-#include "BootMedia.hpp"
+#include "../../Kernel/KernelA.hpp"
+#include "../BootMedia.hpp"
 
 #include <algorithm>
 #include <array>

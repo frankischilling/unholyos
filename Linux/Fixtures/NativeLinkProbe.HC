@@ -87,7 +87,7 @@ Bool NativeLinkBuildDVD()
   if (!CopyTree("T:/","B:/NativeTree") ||
       !Copy("B:/Compiler.BIN","B:/NativeTree/Compiler/Compiler.BIN") ||
       !Copy("B:/NativeLink.BIN","B:/NativeTree/NativeLink.BIN") ||
-      !Copy("B:/NativeLink.BIN","B:/NativeTree/Compiler/NativeLink.BIN"))
+      !Copy("B:/NativeLink.BIN","B:/NativeTree/Compiler/Native/NativeLink.BIN"))
     return FALSE;
   if (RedSeaISO("B:/NativeBuild.ISO.C","B:/NativeTree",
                  "B:/NativeTree/0000Boot/0000Kernel.BIN.C")<=0)

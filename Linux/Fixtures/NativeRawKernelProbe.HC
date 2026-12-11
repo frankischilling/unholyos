@@ -25,7 +25,7 @@ Bool RawKernelLink()
   paths[1]=original;
   if (!status || !RawBytesMatch("B:/RawKernel.elf","T:/RawKernelExpected.elf"))
     return FALSE;
-  if (!Load("T:/Compiler/NativeKernelImage.BIN",LDF_SILENT)) return FALSE;
+  if (!Load("T:/Compiler/Native/NativeKernelImage.BIN",LDF_SILENT)) return FALSE;
   entry=HashFind("NativeKernelImageFile",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   if (!entry) return FALSE;
   first=entry->val;

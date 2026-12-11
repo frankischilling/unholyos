@@ -22,11 +22,11 @@ GRAPHICS_DEMOS += Demo/Graphics/SunMoon.HC
 
 DISTRO_AC_WORDS := Adam/AutoComplete/ACWords.DATA.Z
 DISTRO_AC_DEFS := $(BUILD)/Adam/AutoComplete/ACDefs.DATA
-EXPAND_ARCHIVE := $(BUILD)/Linux/ExpandArchive
+EXPAND_ARCHIVE := $(BUILD)/Linux/Bootstrap/ExpandArchive
 
-$(EXPAND_ARCHIVE): Linux/ExpandArchive.cpp Linux/BootMedia.hpp Kernel/Compress.cpp Kernel/Compress.hpp
+$(EXPAND_ARCHIVE): Linux/Bootstrap/ExpandArchive.cpp Linux/BootMedia.hpp Kernel/Compress.cpp Kernel/Compress.hpp
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ Linux/ExpandArchive.cpp Kernel/Compress.cpp
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ Linux/Bootstrap/ExpandArchive.cpp Kernel/Compress.cpp
 
 $(DISTRO_AC_DEFS): Adam/AutoComplete/ACDefs.DATA.Z $(EXPAND_ARCHIVE)
 	mkdir -p $(@D)
@@ -45,6 +45,9 @@ DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
 SUPPLEMENTAL_RAW_PROBE := Linux/Fixtures/SupplementalRawProbe.HC
 DISTRO_MEDIA += $(SUPPLEMENTAL_RAW_PROBE)
 DISTRO_ARGS += --file-at $(SUPPLEMENTAL_RAW_PROBE) $(SUPPLEMENTAL_RAW_PROBE)
+BINREP_PATCH_PROBE := Linux/Fixtures/BinRepPatchProbe.HC
+DISTRO_MEDIA += $(BINREP_PATCH_PROBE)
+DISTRO_ARGS += --file-at $(BINREP_PATCH_PROBE) $(BINREP_PATCH_PROBE)
 DISTRO_MEDIA += Adam/DevInfo.HC
 DISTRO_ARGS += --file-at Adam/DevInfo.HC "$(ADAM_STARTUP_ROOT)Adam/DevInfo.HC"
 CORE_LANGUAGE_DEMOS := $(addprefix Demo/,DateTime.HC Define.HC Exceptions.HC KeyBitMap.HC MemDemo.HC MsgLoop.HC NullCase.HC ParenWarn.HC Print.HC RandDemo.HC ScrnCodes.HC SubSwitch.HC)
@@ -64,9 +67,9 @@ DISTRO_ARGS += --file-at Doc/Comm.HC Doc/Comm.HC
 DISTRO_MEDIA += Misc/DoDistro.HC
 DISTRO_ARGS += --compress-at Misc/DoDistro.HC.Z Misc/DoDistro.HC
 DISTRO_MEDIA += $(NATIVE_LINK_MODULE)
-DISTRO_ARGS += --file-at Compiler/NativeLink.BIN $(NATIVE_LINK_MODULE)
+DISTRO_ARGS += --file-at Compiler/Native/NativeLink.BIN $(NATIVE_LINK_MODULE)
 DISTRO_MEDIA += $(NATIVE_KERNEL_IMAGE_MODULE)
-DISTRO_ARGS += --file-at Compiler/NativeKernelImage.BIN $(NATIVE_KERNEL_IMAGE_MODULE)
+DISTRO_ARGS += --file-at Compiler/Native/NativeKernelImage.BIN $(NATIVE_KERNEL_IMAGE_MODULE)
 DISTRO_MEDIA += Demo/Lectures/InterruptDemo.HC
 DISTRO_ARGS += --file-at Demo/Lectures/InterruptDemo.HC Demo/Lectures/InterruptDemo.HC
 PCI_INTERRUPT_FILES := Demo/Lectures/PCIInterrupts.HC Linux/Fixtures/PCIInterruptsProbe.HC

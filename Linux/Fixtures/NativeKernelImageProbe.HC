@@ -88,8 +88,8 @@ Bool NativeKernelBuildDVD()
   if (!CopyTree("T:/","B:/KernelTree") ||
       !Copy("B:/Compiler.BIN","B:/KernelTree/Compiler/Compiler.BIN") ||
       !Copy("B:/NativeLink.BIN","B:/KernelTree/NativeLink.BIN") ||
-      !Copy("B:/MultiLink.BIN","B:/KernelTree/Compiler/NativeLink.BIN") ||
-      !Copy("B:/RebuiltPacker.BIN","B:/KernelTree/Compiler/NativeKernelImage.BIN") ||
+      !Copy("B:/MultiLink.BIN","B:/KernelTree/Compiler/Native/NativeLink.BIN") ||
+      !Copy("B:/RebuiltPacker.BIN","B:/KernelTree/Compiler/Native/NativeKernelImage.BIN") ||
       !Copy("B:/PackedKernel.BIN.C","B:/KernelTree/0000Boot/0000Kernel.BIN.C"))
     return FALSE;
   if (RedSeaISO("B:/KernelBuild.ISO.C","B:/KernelTree",

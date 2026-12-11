@@ -22,16 +22,18 @@ static void VerifySupplementalBinRep(CCharacterGraphicsTest &test)
   }
   test.enter_setup(R"("BinRep loaded %d\n",defined(BinRep);)");
   test.wait_text("BinRep loaded 1");
-  copy("Linux/Fixtures/BinRepPatchProbe.HC","PATCH.HC");
   if (test.reference) {
+    copy("Linux/Fixtures/BinRepPatchProbe.HC","PATCH.HC");
     // Stock AOT starts without the kernel declarations and defines.
     test.enter_setup("U8 *brsrc=CAlloc(128);");
     test.enter_setup(R"(CatPrint(brsrc,"%cinclude \"T:/Kernel/KernelA.HH\"\n",35);)");
     test.enter_setup(R"(CatPrint(brsrc,"%cinclude \"PATCH.HC\"\n",35);)");
     test.enter_setup(R"(FileWrite("PATCH.PRJ",brsrc,StrLen(brsrc));Free(brsrc);)");
     test.enter_setup(R"("Patch compile %d\n",Cmp("PATCH.PRJ",,"PATCH.BIN");)");
-  } else
+  } else {
+    test.enter_setup(R"(Copy("T:/Linux/Fixtures/BinRepPatchProbe.HC","PATCH.HC");)");
     test.enter_setup(R"("Patch compile %d\n",Cmp("PATCH.HC",,"PATCH.BIN");)");
+  }
   test.wait_text("Patch compile 0");
   test.enter_setup(R"(DocClear(,1);"BinRep result %d DONE\n",BinRep("B:/PATCH.BIN");)");
   const auto cells=test.wait_text("BinRep result 1 DONE");

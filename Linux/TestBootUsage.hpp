@@ -257,6 +257,10 @@ static void PrintBootUsage(const char *program)
             << " --mass-spring[-reference] qemu image.iso capture-dir\n"
             << " --game-collision[-reference] qemu image.iso capture-dir\n"
             << " --whap[-reference] qemu image.iso capture-dir\n"
+            << "       " << program
+            << " --halogen[-reference] qemu image.iso capture-dir\n"
+            << "       " << program
+            << " --the-dead[-reference] qemu image.iso capture-dir\n"
             << " --strut[-reference] qemu image.iso capture-dir\n"
             << " --zing[-reference] qemu image.iso capture-dir\n"
             << " --elephant-walk[-reference] qemu image.iso capture-dir\n"
@@ -328,6 +332,7 @@ static void PrintBootUsage(const char *program)
             << " --file-templates[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-raw[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-binrep[-reference] qemu image.iso capture-dir\n"
+            << " --supplemental-runtime[-reference] qemu image.iso capture-dir\n"
             << " --language-templates[-reference] qemu image.iso capture-dir\n"
             << " --search-demos[-reference] qemu image.iso capture-dir\n"
             << " --debugger-demos[-reference] qemu image.iso capture-dir\n"

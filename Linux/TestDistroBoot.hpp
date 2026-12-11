@@ -4,9 +4,11 @@
 #include "TestRainDrops.hpp"
 #include "TestMassSpring.hpp"
 #include "TestPhysicsGames.hpp"
+#include "TestKeyboardGames.hpp"
 #include "TestSupplemental.hpp"
 #include "TestSupplementalRaw.hpp"
 #include "TestSupplementalBinRep.hpp"
+#include "TestSupplementalRuntime.hpp"
 #include "TestSpriteGames.hpp"
 #include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
@@ -403,6 +405,8 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--mass-spring" || mode == "--mass-spring-reference" ||
       mode == "--game-collision" || mode == "--game-collision-reference" ||
       mode == "--whap" || mode == "--whap-reference" ||
+      mode == "--halogen" || mode == "--halogen-reference" ||
+      mode == "--the-dead" || mode == "--the-dead-reference" ||
       mode == "--strut" || mode == "--strut-reference" ||
       mode == "--zing" || mode == "--zing-reference" ||
       mode == "--elephant-walk" || mode == "--elephant-walk-reference" ||
@@ -485,6 +489,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--file-templates" || mode == "--file-templates-reference" ||
       mode == "--supplemental-raw" || mode == "--supplemental-raw-reference" ||
       mode == "--supplemental-binrep" || mode == "--supplemental-binrep-reference" ||
+      mode == "--supplemental-runtime" || mode == "--supplemental-runtime-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
       mode == "--web-log-demos" || mode == "--web-log-demos-reference" ||
@@ -550,6 +555,31 @@ static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
   test.wait_text(prompt);
 }
 
+static void VerifyNativeBuildTools(CCharacterGraphicsTest &test,
+                                   const fs::path &media)
+{
+  test.vm.ResetDeadline(180s);
+  test.cmd("WinMax;DocClear(,1);");
+  test.cmd("I64 native_len;U8 *native_data;");
+  const auto directory=media.parent_path()/"Compiler/Native";
+  constexpr const char *names[]{"NativeLink.BIN","NativeKernelImage.BIN"};
+  for (size_t i=0;i<std::size(names);i++) {
+    const auto expected=FileRead(directory/names[i]);
+    const auto marker="NATIVETOOL"+std::to_string(i)+" ";
+    test.cmd((i?std::string("Free(native_data);"):std::string{})+
+             "native_data=FileRead(\"::/Compiler/Native/"+names[i]+"\",&native_len);\""+
+             marker+R"(%X %X %X\n",native_data,&native_len,&native_data;)");
+    const auto fields=test.addresses(marker,{1,8,8});
+    const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
+    Check(!expected.empty() && size==expected.size() && test.in_memory(fields[0],size),
+          "Invalid native build tool extent");
+    const auto captured=CaptureGuestFile(test.vm,test.dir/names[i],fields[0],size);
+    Check(FileRead(captured)==expected,"Packaged native build tool differs from host image");
+  }
+  test.cmd("Free(native_data);");
+  std::cout<<"Guest read both native build tools under Compiler/Native\n";
+}
+
 #include "TestAccountHome.hpp"
 
 static int TestDistroBoot(const char *qemu, const fs::path &media,
@@ -564,6 +594,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Games/Collision.HC","Collision.HC","Demo/Games");
     if (mode == "--whap")
       VerifyHostModuleMedia(media,"Demo/Games/Whap.HC","Whap.HC","Demo/Games");
+    if (mode == "--halogen")
+      VerifyHostModuleMedia(media,"Demo/Games/Halogen.HC","Halogen.HC","Demo/Games");
+    if (mode == "--the-dead")
+      VerifyHostModuleMedia(media,"Demo/Games/TheDead.HC","TheDead.HC","Demo/Games");
     if (mode == "--strut")
       for (const auto *name:{"Load.HC","Run.HC","Strut.HC"})
         VerifyHostModuleMedia(media,fs::path("Apps/Strut")/name,name,"Apps/Strut");
@@ -828,7 +862,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
-                reference || mode=="--dirty-vga" || mode=="--supplemental-binrep" ||
+                reference || mode=="--dirty-vga" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
     vm.Connect();
@@ -1030,6 +1064,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--halogen") || mode.starts_with("--the-dead")) {
+      VerifyKeyboardGame(test,mode.starts_with("--halogen"));
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--strut") || mode.starts_with("--zing") ||
         mode.starts_with("--elephant-walk")) {
       VerifySpriteGame(test,mode);
@@ -1097,7 +1136,15 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       return 0;
     }
     if (mode.starts_with("--supplemental-binrep")) {
+      if (!reference)
+        VerifyHostModuleMedia(media,"Linux/Fixtures/BinRepPatchProbe.HC",
+                              "BinRepPatchProbe.HC","Linux/Fixtures");
       VerifySupplementalBinRep(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-runtime")) {
+      VerifySupplementalRuntime(test,media);
       vm.Quit();
       return 0;
     }
@@ -1378,8 +1425,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     Check(terminal.find(hard_drive ? "Startup Tmp 1 1 0" : "Startup Tmp 0 1 1") !=
               std::string::npos,
           "Unexpected temporary directory state for the boot drive");
-    if (!reference && (mode=="--distro-boot" || mode=="--distro-hd-boot"))
+    if (!reference && (mode=="--distro-boot" || mode=="--distro-hd-boot")) {
       VerifySupplementalGuest(test);
+      VerifyNativeBuildTools(test,media);
+    }
     if (mode=="--distro-hd-boot")
       VerifyDolDocHelp(test);
     vm.Quit();

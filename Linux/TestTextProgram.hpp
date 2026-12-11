@@ -90,7 +90,7 @@ static int TestNativeLink(int argc,char **argv)
             "Invalid guest-built native DVD");
       const auto root=ReadLE(disc,redsea+24,8);
       VerifyOriginalProjectFile(disc,root,"Compiler","Compiler.BIN",compiler);
-      VerifyOriginalProjectFile(disc,root,"Compiler","NativeLink.BIN",linker);
+      VerifyOriginalProjectFile(disc,root,"Compiler/Native","NativeLink.BIN",linker);
       vm.Quit();
     }
     fs::create_directories(second);

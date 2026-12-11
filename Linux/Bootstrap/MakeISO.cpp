@@ -1,6 +1,6 @@
-#include "../Adam/Opt/Boot/DskISORedSea.hpp"
-#include "../Kernel/Compress.hpp"
-#include "BootMedia.hpp"
+#include "../../Adam/Opt/Boot/DskISORedSea.hpp"
+#include "../../Kernel/Compress.hpp"
+#include "../BootMedia.hpp"
 
 #include <algorithm>
 #include <cerrno>

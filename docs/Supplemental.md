@@ -89,6 +89,17 @@ These checks establish packaging, file access and the exercised utility
 behavior; they do not establish execution compatibility for every supplemental
 application.
 
+`make test-supplemental-runtime` also compiles the original `DblSpaceScan`,
+`Reindent`, `SortHeaders`, `CvtCmp` (including `FileRaw`) and `CvtSong500`
+utilities and three hymn sources from the canonical `/Home/Supplemental`
+directories. It runs `DblSpaceScan` on `Sup1Hymns/age.HC`,
+`Sup2Hymns/deemed.HC` and `Sup3Hymns/allowed.HC`, then converts the songs in
+memory and writes disposable copies on a RedSea RAM disk. It checks the
+conversion counts, saved lengths and fingerprints, then runs the original
+`UnzipCmp270` to rename the copies and checks their contents byte for byte.
+The original sources are never modified.
+The hymn bodies and the header sorting and reindent commands are not executed.
+
 Eight unmodified `Sup1Games` programs also have interactive regression tests:
 
 ```sh
@@ -120,10 +131,10 @@ To reproduce the import in an empty directory, build the host
 `SupplementalMedia` tool and extract each of the three verified images:
 
 ```sh
-make build/Linux/SupplementalMedia
-build/Linux/SupplementalMedia extract /path/to/TOS_Supplemental1.ISO.C /path/to/empty-directory
-build/Linux/SupplementalMedia extract /path/to/TOS_Supplemental2.ISO.C /path/to/empty-directory
-build/Linux/SupplementalMedia extract /path/to/TOS_Supplemental3.ISO.C /path/to/empty-directory
+make build/Linux/Bootstrap/SupplementalMedia
+build/Linux/Bootstrap/SupplementalMedia extract /path/to/TOS_Supplemental1.ISO.C /path/to/empty-directory
+build/Linux/Bootstrap/SupplementalMedia extract /path/to/TOS_Supplemental2.ISO.C /path/to/empty-directory
+build/Linux/Bootstrap/SupplementalMedia extract /path/to/TOS_Supplemental3.ISO.C /path/to/empty-directory
 ```
 
 The tool refuses to replace existing files and prints the corresponding

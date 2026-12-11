@@ -1,6 +1,6 @@
 # Building TOSB modules from host objects
 
-`Linux/MakeBIN.cpp` converts a combined x86-64 ELF relocatable object into
+`Linux/Bootstrap/MakeBIN.cpp` converts a combined x86-64 ELF relocatable object into
 the TOSB format used by TempleOS. It provides a host build path for C++20
 and NASM components without changing the guest loader's records. The
 Makefile now builds the compiler as `build/Compiler/Compiler.BIN` and
@@ -38,7 +38,7 @@ conversion:
 ```sh
 ld -m elf_x86_64 -r --no-relax --force-group-allocation \
   -o component.o component.cpp.o component.asm.o
-build/Linux/MakeBIN component.o component.bindings component.BIN
+build/Linux/Bootstrap/MakeBIN component.o component.bindings component.BIN
 ```
 
 The input must be a little-endian ELF64 `ET_REL` object for x86-64, with
@@ -536,7 +536,7 @@ inside the guest or self-hosting.
 
 ## Guest native linker and rebuilt DVD
 
-`Compiler/NativeLink.cpp` is a freestanding ELF64-to-TOSB producer.
+`Compiler/Native/NativeLink.cpp` is a freestanding ELF64-to-TOSB producer.
 It preserves the loader format described above and handles the current
 relocations, section alignment, explicit bindings, GOT allocation and
 absolute patches. Unlike the host tool, it allocates from a guest heap
@@ -544,11 +544,11 @@ and uses native filesystem calls to read and write modules. This is a
 native build extension, not a translation of an ELF linker from TempleOS;
 the original compiler emits TOSB directly.
 
-The regular distribution includes `T:/Compiler/NativeLink.BIN`. Load
+The regular distribution includes `T:/Compiler/Native/NativeLink.BIN`. Load
 it explicitly and declare the exported functions when using the tool:
 
 ```c
-Load("T:/Compiler/NativeLink.BIN");
+Load("T:/Compiler/Native/NativeLink.BIN");
 extern U8 *NativeLink(U8 *object,I64 object_size,U8 *bindings,
     I64 bindings_size,I64 *size,I64 *error,CHeapCtrl *heap);
 extern I64 NativeLinkFile(U8 *object,U8 *bindings,U8 *output,
@@ -622,7 +622,7 @@ repeats the conversion with identical output, and links the actual
 C++/NASM fixture in both object orders. Both fixtures produce the same
 0x1FF result as the host-linked fixture. Invalid object lists and
 duplicate definitions leave the existing output unchanged. The guest
-installs the separate-object linker under Compiler/NativeLink.BIN and
+installs the separate-object linker under Compiler/Native/NativeLink.BIN and
 the byte-identical compiler module in a newly generated RedSea DVD,
 cold-boots it and repeats both probes. A weak-symbol probe also runs
 with the rebuilt linker in both guests. It compares execution against
@@ -711,14 +711,14 @@ remain prerequisites to a complete self-hosted build.
 
 ## Guest native kernel packing
 
-The distribution also includes `T:/Compiler/NativeKernelImage.BIN`.
+The distribution also includes `T:/Compiler/Native/NativeKernelImage.BIN`.
 It converts a fixed-address ELF64 executable produced with the kernel
 linker script to the DVD kernel image, including the production boot
 header and the public and native TOSB export records. It is a build
 extension; the original TempleOS compiler writes its own kernel format.
 
 ```c
-Load("T:/Compiler/NativeKernelImage.BIN");
+Load("T:/Compiler/Native/NativeKernelImage.BIN");
 extern U8 *NativeKernelImage(U8 *elf,I64 elf_size,I64 *size,I64 *error,
     CHeapCtrl *heap);
 extern I64 NativeKernelImageFile(U8 *elf,U8 *output,CHeapCtrl *heap);
