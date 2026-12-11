@@ -1,9 +1,11 @@
 # TempleOS supplemental discs
 
 The standard DVD, bootable FAT32 image and original install DVD include all
-three supplemental discs by Terry A. Davis. As in the original post-install
-utility, they are installed under `~/Sup1`, `~/Sup2` and `~/Sup3` in the
-default Home account, preserving the original disc trees and relative includes.
+three supplemental discs by Terry A. Davis under `/Home/Supplemental`.
+The original post-install paths `~/Sup1`, `~/Sup2` and `~/Sup3` are also
+installed in the default Home account, preserving original absolute paths,
+disc trees and relative includes. These are independent copies because the
+original filesystems do not provide directory aliases.
 
 | Source image | Files | SHA-256 |
 | --- | ---: | --- |
@@ -48,10 +50,11 @@ make -j4 test-supplemental-install
 make -j4 test-supplemental-raw
 ```
 
-The media check reads every supplemental file from the generated RedSea DVD
-and FAT32 boot image, expands the archives, and compares the bytes against
-the checked-in files. The boot test reads examples from each disc in the
-guest, including the large uncompressed `Sup1Blog/NumBible.TXT` file.
+The media check reads all 346 supplemental files in each layout from the
+generated RedSea DVD and FAT32 boot image, expands the archives, and compares
+the bytes against the checked-in files. The boot test reads examples from each
+disc in both layouts, including the large uncompressed
+`Sup1Blog/NumBible.TXT` file.
 The post-install test checks that bundled accounts skip disc swaps and
 accounts without the supplemental trees retain the original prompts.
 The installation test copies the DVD tree to a disposable FAT32 disk in
@@ -76,16 +79,20 @@ These checks establish packaging, file access and the exercised utility
 behavior; they do not establish execution compatibility for every supplemental
 application.
 
-Six unmodified `Sup1Games` programs also have interactive regression tests:
+Eight unmodified `Sup1Games` programs also have interactive regression tests:
 
 ```sh
 make -j4 test-sup1-b17 test-sup1-coach test-sup1-flappy \
-  test-sup1-missile-defense test-sup1-rocks test-sup1-chess
+  test-sup1-missile-defense test-sup1-rocks test-sup1-chess \
+  test-sup1-dining-stars test-sup1-pilgrims
 ```
 
 They exercise steering, bomb release, sprite animation, flapping and collision,
 missile launch and restart, Rocks' ODE-driven movement and shield toggle, and
-Chess's player selection and cursor. Each game must restore the terminal and
+Chess's player selection and cursor. DiningStars exercises the floor-plan
+editor, wall rendering jobs and forward and backward movement. Pilgrims loads
+its original map and vector-map source, sails, zooms and restarts. Both run
+from `/Home/Supplemental` on UnholyOS. Each game must restore the terminal and
 its original task callbacks after Escape. B17, Coach and Flappy additionally
 render fixed poses into a 640-by-480 device context. The tests compare the
 entire pixel buffer against fingerprints captured from stock TempleOS 5.03,
@@ -95,8 +102,8 @@ every game state, Chess's AI or the remaining supplemental games.
 For a stock comparison, append `-reference` to the corresponding `TestBoot`
 mode and supply the pinned `TOS_Distro.ISO` (SHA-256
 `3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b`).
-The test transfers the original expanded game file, including its sprite
-data, into a guest RAM disk. Both systems use QEMU's `pc` machine with one
+The test transfers the original expanded game files, including their sprite
+data and Pilgrims' map dependencies, into a guest RAM disk. Both systems use QEMU's `pc` machine with one
 `qemu64` CPU and 512 MiB of RAM.
 
 To reproduce the import in an empty directory, build the host

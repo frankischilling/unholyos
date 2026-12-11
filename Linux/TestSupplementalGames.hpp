@@ -6,21 +6,35 @@ static void VerifySupplementalGame(CCharacterGraphicsTest &test,std::string_view
   const bool b17=mode.starts_with("--sup1-b17"),coach=mode.starts_with("--sup1-coach");
   const bool missile=mode.starts_with("--sup1-missile-defense");
   const bool rocks=mode.starts_with("--sup1-rocks"),chess=mode.starts_with("--sup1-chess");
+  const bool dining=mode.starts_with("--sup1-dining-stars");
+  const bool pilgrims=mode.starts_with("--sup1-pilgrims");
   const std::string name=b17 ? "B17" : coach ? "Coach" : missile ? "MissileDefense" :
-      rocks ? "Rocks" : chess ? "Chess" : "Flappy";
-  const auto source=fs::path("Home/Supplemental/Sup1Games")/(name+".HC");
-  std::string path="T:/Home/Sup1/Sup1Games/"+name+".HC.Z";
+      rocks ? "Rocks" : chess ? "Chess" : dining ? "DiningStars" :
+      pilgrims ? "Pilgrims" : "Flappy";
+  const auto relative=pilgrims ? name+"/"+name : name;
+  const auto source=fs::path("Home/Supplemental/Sup1Games")/(relative+".HC");
+  std::string path=std::string(dining || pilgrims ? "T:/Home/Supplemental/Sup1Games/" :
+      "T:/Home/Sup1/Sup1Games/")+relative+".HC.Z";
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);Seed(12345);");
   if (test.reference) {
     test.cmd("CBlkDev *sgbd=BlkDevNextFreeSlot('B',BDT_RAM);");
     test.cmd("sgbd->max_blk=511;BlkDevAdd(sgbd,,0,1);");
-    test.upload(fs::absolute(source),false,false);
-    path="B:/"+name+".HC";
-    test.cmd("\"        Game copied %d\\n\",!!FileWrite(\""+path+"\",cgprobe,"+
-             std::to_string(fs::file_size(source))+ ");Free(cgprobe);");
-    test.wait_text("Game copied 1");
+    const auto copy=[&](const fs::path &file,const std::string &dest) {
+      test.cmd("DocClear(,1);");
+      test.upload(fs::absolute(file),false,false);
+      test.cmd("\"        Game copied %d\\n\",!!FileWrite(\""+dest+"\",cgprobe,"+
+               std::to_string(fs::file_size(file))+ ");Free(cgprobe);");
+      test.wait_text("Game copied 1");
+    };
+    path="B:/"+relative+".HC";
+    if (pilgrims) {
+      test.enter_setup(R"(DirMk("B:/Pilgrims");)");
+      copy(source.parent_path()/"GrVectMap.HC","B:/Pilgrims/GrVectMap.HC");
+      copy(source.parent_path()/"NewEngland.GR","B:/Pilgrims/NewEngland.GR.Z");
+    }
+    copy(source,path);
   }
-  test.cmd(R"("        GAME %X %X %X\n",Fs,&winmgr.updates,gr.dc;)");
+  test.cmd(R"(DocClear(,1);"        GAME %X %X %X\n",Fs,&winmgr.updates,gr.dc;)");
   const auto [task,updates,dc]=test.addresses("GAME ");
   (void)dc;
   const auto read=[&](uint64_t addr) {return ReadPhysical<1>(test.vm,addr)[0];};
@@ -30,6 +44,11 @@ static void VerifySupplementalGame(CCharacterGraphicsTest &test,std::string_view
              song=task+offsetof(CTask,song_task),ode_head=task+offsetof(CTask,next_ode);
   const auto old_animate=read(animate),old_draw=read(draw),old_settings=read(settings),
              old_menu=read(menu),old_song=read(song),old_ode=read(ode_head),first=read(updates);
+  std::array<uint64_t,3> mouse{};
+  if (dining) {
+    test.cmd(R"(DocClear(,1);"        MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+    mouse=test.addresses("MOUSE ",{16,1,1});
+  }
   test.cmd("ExeFile(\""+path+"\");");
   if (missile || rocks) {
     test.wait_text("Write games, don't play them.");
@@ -45,11 +64,41 @@ static void VerifySupplementalGame(CCharacterGraphicsTest &test,std::string_view
     test.wait_text("BLACK is human?");
     test.key("spc");
   }
+  if (pilgrims) {
+    test.wait([&](const auto &cells) {
+      return test.visible(cells).find("try 'z'")!=std::string::npos;
+    },"Pilgrims did not initialize its map and display the introduction",1200);
+    test.key("spc");
+  }
+  const auto global=[&](const char *sym) {return SpriteGameGlobal(test,task,sym);};
+  uint64_t blueprint_draw=0;
+  if (dining) {
+    test.wait_text("Draw Floor Plan:");
+    test.wait([&](const auto &) {return read(draw)!=old_draw;},
+              "Dining Stars did not display its floor plan");
+    blueprint_draw=read(draw);
+    const auto walls=global("walls_head");
+    Check(read(walls)==walls,"Dining Stars initial wall queue");
+    const int64_t x=read(task+offsetof(CTask,pix_left))+
+        read(task+offsetof(CTask,pix_width))/2;
+    const int64_t y=read(task+offsetof(CTask,pix_top))+
+        read(task+offsetof(CTask,pix_height))/2;
+    test.move_pointer(x-32,y,mouse);
+    test.pointer_button(true,mouse);
+    test.move_pointer(x+32,y,mouse);
+    test.pointer_button(false,mouse);
+    test.wait([&](const auto &) {return read(walls)!=walls;},
+              "Dining Stars did not retain the drawn wall");
+    Check(read(read(walls))==walls,"Dining Stars wall queue has an unexpected entry");
+    test.snapshot("DiningStars-blueprint");
+    test.key("spc");
+  }
   test.wait([&](const auto &) {return read(draw)!=old_draw && read(settings)!=old_settings &&
                                     (rocks ? read(ode_head)!=old_ode && read(song)!=old_song :
-                                     chess ? read(menu)!=old_menu : read(animate)!=old_animate);},
+                                     chess ? read(menu)!=old_menu :
+                                     dining ? read(draw)!=blueprint_draw && read(song)!=old_song &&
+                                         read(animate)!=old_animate : read(animate)!=old_animate);},
             "Supplemental game did not install callbacks",400);
-  const auto global=[&](const char *sym) {return SpriteGameGlobal(test,task,sym);};
   if (b17) {
     const auto plane=global("plane"),bomb_in=global("bomb_in"),bombs=global("bombs");
     const auto x=number(plane);
@@ -103,6 +152,32 @@ static void VerifySupplementalGame(CCharacterGraphicsTest &test,std::string_view
     test.wait([&](const auto &) {return read(cursor_y)==4;},"Chess did not move its cursor");
     test.key("left");
     test.wait([&](const auto &) {return read(cursor_y)==3;},"Chess did not return its cursor");
+  } else if (dining) {
+    const auto x=global("man_xx"),y=global("man_yy");
+    Check(read(global("blueprint_width"))==64 && read(x)==1024 && read(y)==62*1024,
+          "Dining Stars initial map and player position");
+    const auto start=read(updates);
+    test.wait([&](const auto &) {return read(updates)>start+1;},
+              "Dining Stars did not finish its wall rendering jobs",600);
+    test.key("up");
+    test.wait([&](const auto &) {return read(x)==1536;},"Dining Stars did not move forward");
+    Check(read(y)==62*1024,"Dining Stars changed the player's other coordinate");
+    test.key("down");
+    test.wait([&](const auto &) {return read(x)==1024;},"Dining Stars did not move backward");
+  } else if (pilgrims) {
+    const auto ship=global("ship"),scale=global("new_view_scale"),view=global("view_scale");
+    Check(read(global("master_map")) && read(global("vm")) && number(scale)==1.0,
+          "Pilgrims did not retain its bitmap and vector map");
+    const auto x=number(ship);
+    test.wait([&](const auto &) {return number(ship)<x;},"Pilgrims ship did not sail");
+    test.key("z");
+    test.wait([&](const auto &) {return number(scale)==1.5 && number(view)>1.0;},
+              "Pilgrims did not zoom toward its new scale");
+    test.key("shift-z");
+    test.wait([&](const auto &) {return number(scale)==1.0;},"Pilgrims did not zoom out");
+    test.key("ret");
+    test.wait([&](const auto &) {return number(scale)==1.0 && number(view)==1.0;},
+              "Pilgrims did not restore its view on restart");
   } else {
     const auto scroll=global("scroll_x"),y=global("y"),dy=global("dy");
     test.wait([&](const auto &) {return number(scroll)>1;},"Flappy did not scroll");
@@ -119,7 +194,7 @@ static void VerifySupplementalGame(CCharacterGraphicsTest &test,std::string_view
     return read(animate)==old_animate && read(draw)==old_draw &&
            read(settings)==old_settings && read(menu)==old_menu &&
            read(song)==old_song && read(ode_head)==old_ode &&
-           test.visible(cells).find("Home>")!=std::string::npos;
+           test.visible(cells).find(pilgrims ? "Pilgrims>" : "Home>")!=std::string::npos;
   },"Supplemental game did not restore task settings",400);
   test.cmd("6*7;");
   test.wait_text("=42");

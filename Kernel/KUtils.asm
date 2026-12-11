@@ -1591,7 +1591,40 @@ _MEMCPY:
 	RET	24
 %endmacro
 
-MEMSET _MEMSET,STOSB
+%define MEMSET_U8_BYTES 16
+_MEMSET:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RDI
+	CLD
+	MOV	RDI,[RBP+16]
+	MOV	RAX,[RBP+24]
+	MOV	RCX,[RBP+32]
+	PUSHFQ
+	AND	RCX,-MEMSET_U8_BYTES
+	JZ	.tail
+.block:
+	; Preserve byte stores in address order, including on device mappings.
+%assign memset_u8_index 0
+%rep MEMSET_U8_BYTES
+	MOV	BYTE [RDI+memset_u8_index],AL
+%assign memset_u8_index memset_u8_index+1
+%endrep
+%undef memset_u8_index
+	ADD	RDI,MEMSET_U8_BYTES
+	SUB	RCX,MEMSET_U8_BYTES
+	JNZ	.block
+.tail:
+	MOV	RCX,[RBP+32]
+	AND	ECX,MEMSET_U8_BYTES-1
+	POPFQ
+	REP STOSB
+	MOV	RAX,RDI
+	POP	RDI
+	POP	RBP
+	RET	24
+%undef MEMSET_U8_BYTES
+
 MEMSET _MEMSET_U16,STOSW
 
 %define MEMSET_U32_WORDS 16

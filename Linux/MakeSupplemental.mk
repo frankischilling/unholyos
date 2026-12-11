@@ -5,6 +5,10 @@ SUPPLEMENTAL_FILES := $(addprefix $(SUPPLEMENTAL_ROOT)/,$(SUPPLEMENTAL_RAW) $(SU
 SupplementalDest = Home/$(if $(filter Sup1%,$(1)),Sup1,$(if $(filter Sup2%,$(1)),Sup2,Sup3))/$(1)
 SUPPLEMENTAL_ARGS := $(foreach path,$(SUPPLEMENTAL_RAW),--file-at $(call SupplementalDest,$(path)) $(SUPPLEMENTAL_ROOT)/$(path)) \
 	$(foreach path,$(SUPPLEMENTAL_COMPRESSED),--compress-at $(call SupplementalDest,$(path)).Z $(SUPPLEMENTAL_ROOT)/$(path))
+# The original programs use ~/Sup1, ~/Sup2 and ~/Sup3. Also install the
+# complete collection under Home/Supplemental as requested for UnholyOS.
+SUPPLEMENTAL_ARGS += $(foreach path,$(SUPPLEMENTAL_RAW),--file-at $(SUPPLEMENTAL_ROOT)/$(path) $(SUPPLEMENTAL_ROOT)/$(path)) \
+	$(foreach path,$(SUPPLEMENTAL_COMPRESSED),--compress-at $(SUPPLEMENTAL_ROOT)/$(path).Z $(SUPPLEMENTAL_ROOT)/$(path))
 
 SUPPLEMENTAL_TOOL := $(BUILD)/Linux/Bootstrap/SupplementalMedia
 $(SUPPLEMENTAL_TOOL): Linux/Bootstrap/SupplementalMedia.cpp Linux/BootMedia.hpp Kernel/Compress.cpp Kernel/Compress.hpp

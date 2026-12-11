@@ -411,8 +411,9 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
       wait_text("Sup1", right_pane, 1, 12);
       wait_text("Sup2", right_pane, 1, 13);
       wait_text("Sup3", right_pane, 1, 14);
+      wait_text("Supplemental", right_pane, 1, 15);
     }
-    wait_text("T:/Home>", right_pane, 1, supplemental ? 15 : 12, 1);
+    wait_text("T:/Home>", right_pane, 1, supplemental ? 16 : 12, 1);
   }
   keys({"3", "5", "shift-equal", "8", "backspace", "7", "semicolon", "ret"});
   wait_text("ans=0x0000002A=42");
@@ -539,7 +540,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_text(start_body);
   wait_text("ans=0x00000001=1");
   type_cmd("DocClear(,1);Dir;");
-  wait_text(supplemental ? "ans=0x00000005=5" : "ans=0x00000002=2");
+  wait_text(supplemental ? "ans=0x00000006=6" : "ans=0x00000002=2");
   wait_text("Directory of T:/Home");
   type_cmd("Dir(\"::/Doc/St?rt.DD*\",1);");
   wait_text("Directory of T:/Doc");
