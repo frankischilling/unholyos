@@ -636,6 +636,42 @@ static void VerifySpritePlot3D(CCharacterGraphicsTest &test)
       hash=(hash^pixel)*1099511628211ULL;
     Check(hash==stock[frame],"SpritePlot3D raster differs from the stock frame");
   }
+  // Time the original callback at the second pose, independently of refresh.
+  vm.ResetDeadline(180s);
+  test.enter_setup("I64 sprite3d_us;");
+  test.cmd("U0 Sprite3DTime(){I64 i;F64 start=tS;"
+           "for(i=0;i<64;i++){DCFill(sd);Seed(0x76543210);DrawIt(Fs,sd);}"
+           "sprite3d_us=ToI64(1000000*(tS-start));}");
+  test.enter_setup("Sprite3DTime;");
+  test.cmd(R"("SPR3TIME %X %X %X\n",&sprite3d_us,sd->body,sd->depth_buf;)");
+  constexpr size_t pixels=400*400,depth_bytes=pixels*sizeof(int32_t);
+  const auto timed=test.addresses("SPR3TIME ",{8,pixels,depth_bytes});
+  const auto raster=CaptureCompilerMemory(vm,test.dir/"sprite3d-timed-color.bin",timed[1],pixels);
+  const auto depth=CaptureCompilerMemory(vm,test.dir/"sprite3d-timed-depth.bin",timed[2],depth_bytes);
+  auto hash=[](const Bytes &bytes) {
+    uint64_t result=14695981039346656037ULL;
+    for (auto byte:bytes)
+      result=(result^byte)*1099511628211ULL;
+    return result;
+  };
+  Check(hash(raster)==stock[1],"Repeated SpritePlot3D raster differs from the stock frame");
+  Check(hash(depth)==0xd76ef2c651446f56ULL,
+        "Repeated SpritePlot3D depth differs from the stock frame");
+  std::cout << "Rendered 64 SpritePlot3D frames in " << ReadPhysical<1>(vm,timed[0])[0]
+            << " us; depth hash " << std::hex << hash(depth) << std::dec << '\n';
+  if (std::getenv("SPRITE3D_PROFILE")) {
+    test.cmd("U0 Sprite3DProfile(){I64 i;Prof(0);for(i=0;i<8;i++)Sprite3DTime;LBtr(&pf_prof_active,0);}");
+    test.cmd(R"(Sprite3DProfile;"Sprite3D profile %d DONE\n",pf_buf_in_ptr;)");
+    test.wait([&](const auto &cells) {
+      return std::regex_search(test.visible(cells),std::regex(R"(Sprite3D profile [0-9]+ DONE)"));
+    },"Missing SpritePlot3D profile completion",1600);
+    test.cmd(R"("SPR3PF %X %X %X\n",pf_array,&pf_buf_in_ptr,&GrHLine;)");
+    const auto samples=test.addresses("SPR3PF ",{1,8,1});
+    const auto count=ReadPhysical<1>(vm,samples[1])[0];
+    Check(count && count<1000000,"Missing SpritePlot3D profiler samples");
+    CaptureCompilerMemory(vm,test.dir/"sprite3d-profile.bin",samples[0],count*8);
+    std::cout << "Profiled " << count << " SpritePlot3D instruction samples\n";
+  }
   test.enter_setup("DCDel(sd);");
   std::cout << "SpritePlot3D animated, matched two stock frames and restored its callback\n";
 }

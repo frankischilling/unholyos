@@ -193,8 +193,8 @@ static bool OptF64Binary(const CIntermediateCode &node,uint64_t a,uint64_t b,
                          uint64_t &res)
 {
   auto op=node.code;
-  // For constant equality the reference compares the encoded values.
-  if ((!node.runtime && (op==IC_EQU_EQU || op==IC_NOT_EQU)) ||
+  // OptPass012.HC compares the encoded values for F64 equality.
+  if (op==IC_EQU_EQU || op==IC_NOT_EQU ||
       op==IC_AND || op==IC_OR || op==IC_XOR || op==IC_SHL || op==IC_SHR)
     return OptIntBinary(op,a,b,false,res);
   COptF64 x,y;

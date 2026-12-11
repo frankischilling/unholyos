@@ -155,6 +155,11 @@ void FloatProbe()
   auto mod=p.Add(IC_MOD,RT_F64,x,y);
   auto eq=p.Add(IC_EQU_EQU,RT_I64,zero,negzero);
   auto req=p.Add(IC_EQU_EQU,RT_I64,zero,negzero,0,true);
+  auto rne=p.Add(IC_NOT_EQU,RT_I64,zero,negzero,0,true);
+  auto qnan=p.Float(std::bit_cast<double>(0x7FF8000000000023ULL));
+  auto qnan2=p.Float(std::bit_cast<double>(0x7FF8000000000024ULL));
+  auto nan_eq=p.Add(IC_EQU_EQU,RT_I64,qnan,qnan,0,true);
+  auto nan_ne=p.Add(IC_NOT_EQU,RT_I64,qnan,qnan2,0,true);
   auto cmp=p.Add(IC_LESS,RT_I64,x,three);
   auto neg=p.Add(IC_UNARY_MINUS,RT_F64,zero);
   auto not_zero=p.Add(IC_NOT,RT_F64,negzero);
@@ -177,7 +182,10 @@ void FloatProbe()
   p.FloatValue(div,1.5,"exact floating divide");
   p.FloatValue(mod,1.0,"exact floating remainder");
   p.Value(eq,0,"constant floating equality is bitwise");
-  p.Value(req,1,"runtime floating equality uses numeric order");
+  p.Value(req,0,"folded runtime floating equality preserves signed zero");
+  p.Value(rne,1,"folded runtime floating inequality preserves signed zero");
+  p.Value(nan_eq,1,"equal NaN encodings compare equal");
+  p.Value(nan_ne,1,"different NaN encodings compare unequal");
   p.Value(cmp,1,"floating comparison");
   p.FloatValue(neg,-0.0,"floating negation sign");
   p.Value(not_zero,0,"raw floating truth");

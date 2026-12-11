@@ -28,6 +28,7 @@ DISTRO_APP_TESTS += test-strut test-zing test-elephant-walk
 DISTRO_APP_TESTS += test-sup1-b17 test-sup1-coach test-sup1-flappy
 DISTRO_APP_TESTS += test-sup1-missile-defense test-sup1-rocks test-sup1-chess
 DISTRO_APP_TESTS += test-sup1-dining-stars test-sup1-pilgrims
+DISTRO_APP_TESTS += test-supplemental-binrep
 DISTRO_APP_TESTS += test-supplemental-runtime
 DISTRO_APP_TESTS += test-sun-moon test-vga-sprite-animations
 DISTRO_APP_TESTS += test-compiler-lectures test-mini-compiler test-fixed-point-lecture
@@ -63,6 +64,7 @@ DISTRO_APP_TESTS += test-asm-label-chains
 DISTRO_APP_TESTS += test-asm-label-products
 DISTRO_APP_TESTS += test-asm-label-layout
 DISTRO_APP_TESTS += test-pointer-right
+DISTRO_APP_TESTS += test-float-equality
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)
