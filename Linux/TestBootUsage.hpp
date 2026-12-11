@@ -36,6 +36,7 @@ static void PrintBootUsage(const char *program)
             << "       " << program << " --post-install[-reference] qemu image.iso capture-dir\n"
             << "       " << program << " --account-home[-reference] qemu image.iso capture-dir\n"
             << "       " << program << " --account-deferred-install qemu hard-drive.img capture-dir\n"
+            << "       " << program << " --ostest-{build|prefix|run}[-reference] qemu image.iso capture-dir\n"
             << "       " << program
             << " --compiler-defines[-reference] qemu image.iso [capture-dir]\n"
             << "       " << program
@@ -267,6 +268,9 @@ static void PrintBootUsage(const char *program)
             << " --titanium[-reference] qemu image.iso capture-dir\n"
             << " --x-caliber[-reference] qemu image.iso capture-dir\n"
             << " --big-guns[-reference] qemu image.iso capture-dir\n"
+            << " --dun-gen[-reference] qemu image.iso capture-dir\n"
+            << " --castle-frankenstein[-reference] qemu image.iso capture-dir\n"
+            << " --black-diamond[-reference] qemu image.iso capture-dir\n"
             << " --tree-checkers[-reference] qemu image.iso capture-dir\n"
             << " --strut[-reference] qemu image.iso capture-dir\n"
             << " --zing[-reference] qemu image.iso capture-dir\n"
@@ -279,6 +283,7 @@ static void PrintBootUsage(const char *program)
             << " --sup1-chess[-reference] qemu image.iso capture-dir\n"
             << " --sup1-dining-stars[-reference] qemu image.iso capture-dir\n"
             << " --sup1-pilgrims[-reference] qemu image.iso capture-dir\n"
+            << " --to-the-front[-reference] qemu image.iso capture-dir\n"
             << " --void-args[-reference] qemu image.iso capture-dir\n"
             << " --game-template[-reference] qemu image.iso capture-dir\n"
             << " --circle-trace[-reference] qemu image.iso capture-dir\n"

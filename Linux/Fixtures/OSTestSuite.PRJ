@@ -1,0 +1,15 @@
+#include "::/Kernel/KernelA.HH"
+#include "::/Compiler/CompilerA.HH"
+#exe {Option(OPTf_EXTERNS_TO_IMPORTS,ON);}
+#include "::/Kernel/KernelB.HH"
+#include "::/Kernel/KernelC.HH"
+#include "::/Compiler/CompilerB.HH"
+#include "::/Adam/AExts.HC"
+// These public functions are defined in ARegistry.HC and InFile.HC,
+// but are not declared by the stock AExts.HC.
+extern I64 RegExe(U8 *path);
+extern U0 InSetMs(I64 mS=7,I64 x=I64_MAX,I64 y=I64_MAX,I64 z=I64_MAX,
+                  I64 l=I64_MAX,I64 r=I64_MAX);
+#define BIBLE_FILENAME "::/Misc/Bible.TXT.Z"
+#exe {Option(OPTf_EXTERNS_TO_IMPORTS,OFF);}
+#include "::/Misc/OSTestSuite.HC"
