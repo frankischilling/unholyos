@@ -291,3 +291,13 @@ extern "C" void ACInitCpp(const char *mask)
   __atomic_fetch_and(&ac.flags, ~ACF_INIT_IN_PROGRESS, __ATOMIC_RELEASE);
   AutoCompleteCpp(true);
 }
+
+extern "C" int64_t AutoCompleteSizeCpp()
+{
+  if (!ac.hash_table)
+    return 0;
+  const auto *size=reinterpret_cast<const CHashExport *>(
+      HashFind("HashTableSize2",adam_task->hash_table,HTT_EXPORT_SYS_SYM));
+  return size ? CallHolyC1(size->val,reinterpret_cast<uintptr_t>(ac.hash_table))+
+                    MSize2(acd.word_lst) : 0;
+}
