@@ -856,8 +856,11 @@ private:
       auto type = coc.code[value].type;
       if (!TypeSize(type))
         return NO_IC;
-      if (token == '-' && type == RT_U64)
-        type = RT_I64;
+      // OptPass012.HC uses the signed peer for runtime unsigned negation.
+      // Preserve the existing literal folding path until its cast semantics match.
+      if (token == '-' && IsUnsigned(type) &&
+          (type == RT_U64 || coc.code[value].runtime))
+        type = static_cast<CRawType>(type - 1);
       auto op = token == '-' ? IC_UNARY_MINUS : token == '!' ? IC_NOT : IC_COM;
       return Add(
           {0, value, NO_IC, op, type, false, false, coc.code[value].runtime});
