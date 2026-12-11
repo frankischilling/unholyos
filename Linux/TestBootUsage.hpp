@@ -158,6 +158,7 @@ static void PrintBootUsage(const char *program)
             << " --mixed-chain[-reference] qemu image.iso [capture-dir]\n"
             << " --compiler-warning[-reference] qemu image.iso [capture-dir]\n"
             << " --stock-once qemu image.iso [capture-dir]\n"
+            << " --tour-help[-reference] qemu image.iso [capture-dir]\n"
             << " --tour-basics[-reference] qemu image.iso [capture-dir]\n"
             << " --file-manager[-reference] qemu image.iso [capture-dir]\n"
             << " --tour-links[-reference] qemu image.iso [capture-dir]\n"

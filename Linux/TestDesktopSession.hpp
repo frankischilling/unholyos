@@ -22,6 +22,7 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,
                                   desktop == CDesktopTest::DocPlainToggle ||
                                   desktop == CDesktopTest::DocRunKey ||
                                   desktop == CDesktopTest::FileManager ||
+                                  desktop == CDesktopTest::TourHelp ||
                                   desktop == CDesktopTest::TourBasics ||
                                   desktop == CDesktopTest::TourLinks ||
                                   desktop == CDesktopTest::DocWidgetContent ||
@@ -99,6 +100,18 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,
 inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
 {
   WaitDesktop(initial_prompt);
+  if (desktop == CDesktopTest::TourHelp) {
+    if (reference)
+      cmd(R"(Cd("::/Misc/Tour");InFile("Tour");)");
+    else {
+      wait_text("Install onto hard drive (y or n)?");
+      key("n");
+      wait_text("Take Tour(y or n)?");
+      key("y");
+    }
+    RunTourHelp();
+    return;
+  }
   if (desktop == CDesktopTest::TourBasics) {
     RunTourBasics();
     return;
@@ -173,71 +186,7 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
       std::cout << "File editor 1FF\n";
     } else {
       key("y");
-      wait([&](const Cells &cells) {
-        const auto menu = visible(cells);
-        return menu.find("TempleOS Tours") != std::string::npos &&
-            menu.find("Part  1: The help system") != std::string::npos &&
-            menu.find("Part 12: Test Suite") != std::string::npos &&
-            menu.find("Done") != std::string::npos;
-      }, "The original tour menu is incomplete");
-      snapshot("tour-menu");
-      key("spc");
-      wait_text("for the main help index.");
-      key("x");
-      wait_text("Press the <F1> key");
-      key("spc");
-      wait([&](const Cells &cells) {
-        const auto screen = visible(cells);
-        return screen.find("Press the <F1> key") == std::string::npos &&
-               screen.find("for the main help index.") != std::string::npos;
-      }, "The F1 training dialog did not close");
-      key("f1");
-      wait_text("Keyboard Ctrls");
-      wait_text("to abort and exit.");
-      snapshot("tour-help-index");
-      key("shift-esc");
-      constexpr const char *mods[]{"ctrl", "ctrl-shift", "alt", "alt-shift",
-                                    "ctrl-alt", "ctrl-alt-shift"};
-      constexpr const char *names[]{"CTRL", "CTRL SHIFT", "ALT", "ALT SHIFT",
-                                     "CTRL ALT", "CTRL ALT SHIFT"};
-      for (size_t i = 0; i < std::size(mods); i++) {
-        wait_text(std::string("hold the <") + names[i] + ">");
-        if (i < 4) {
-          vm.Hmp(std::string("sendkey ") + mods[i] + " 1400");
-          std::this_thread::sleep_for(1575ms);
-          continue;
-        }
-        KeyboardKey(vm, "ctrl", true);
-        KeyboardKey(vm, "alt", true);
-        if (i == 5)
-          KeyboardKey(vm, "shift", true);
-        const auto held_since = std::chrono::steady_clock::now();
-        const auto description = i == 4 ? "CTRL ALT z         Cmd /Zoom In"
-                                        : "CTRL ALT SHIFT z         Cmd /Zoom Out";
-        wait([&](const Cells &cells) {
-          const auto screen = visible(cells);
-          return screen.find(description) != std::string::npos &&
-                 (i == 5 || screen.find("Cmd /Toggle Aux Font") != std::string::npos);
-        }, "Missing held Ctrl-Alt command descriptions");
-        snapshot(i == 4 ? "autocomplete-ctrl-alt" : "autocomplete-ctrl-alt-shift");
-        std::this_thread::sleep_until(held_since + 2s);
-        if (i == 5)
-          KeyboardKey(vm, "shift", false);
-        KeyboardKey(vm, "alt", false);
-        KeyboardKey(vm, "ctrl", false);
-        if (i == 4)
-          wait_text("AutoComplete is in StandBy");
-      }
-      wait_text("TempleOS Tours");
-      snapshot("first-tour-complete");
-      key("shift-esc");
-      wait([&](const Cells &cells) {
-        const auto screen = visible(cells);
-        return screen.find("TempleOS Tours") == std::string::npos &&
-               screen.find("Directory of T:/Home") != std::string::npos &&
-               screen.find("T:/Home>") != std::string::npos;
-      }, "The stock tour did not return to the home prompt");
-      snapshot("tour-exit");
+      RunTourHelp();
       cmd("AutoComplete(0);0;");
       wait([&](const Cells &cells) {
         return visible(cells).find("AutoComplete is in StandBy") == std::string::npos;
@@ -246,7 +195,6 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
       wait_text("AutoComplete is in StandBy");
       snapshot("autocomplete-restarted");
       std::cout << "AutoComplete displayed Ctrl-Alt descriptions and restarted\n";
-      std::cout << "Completed the first tour chapter and returned to the prompt\n";
       cmd(R"(ACInit("::/ACIndex.TXT*");)");
       wait_text("ACIndex.TXT.Z");
       type("AcIndex");
@@ -1163,6 +1111,81 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     cmd(R"(blkdev.home_dir=AStrNew("A:/Home");)");
   }
   RunPrograms();
+}
+
+inline void CCharacterGraphicsTest::RunTourHelp()
+{
+  wait([&](const Cells &cells) {
+    const auto menu = visible(cells);
+    return menu.find("TempleOS Tours") != std::string::npos &&
+           menu.find("Part  1: The help system") != std::string::npos &&
+           menu.find("Part 12: Test Suite") != std::string::npos &&
+           menu.find("Done") != std::string::npos;
+  }, "The original tour menu is incomplete");
+  snapshot("tour-menu");
+  key("spc");
+  wait_text("for the main help index.");
+  key("x");
+  wait_text("Press the <F1> key");
+  key("spc");
+  wait([&](const Cells &cells) {
+    const auto screen = visible(cells);
+    return screen.find("Press the <F1> key") == std::string::npos &&
+           screen.find("for the main help index.") != std::string::npos;
+  }, "The F1 training dialog did not close");
+  key("f1");
+  wait_text("Keyboard Ctrls");
+  wait_text("to abort and exit.");
+  snapshot("tour-help-index");
+  key("shift-esc");
+  constexpr const char *mods[]{"ctrl", "ctrl-shift", "alt", "alt-shift",
+                                "ctrl-alt", "ctrl-alt-shift"};
+  constexpr const char *names[]{"CTRL", "CTRL SHIFT", "ALT", "ALT SHIFT",
+                                 "CTRL ALT", "CTRL ALT SHIFT"};
+  for (size_t i = 0; i < std::size(mods); i++) {
+    wait_text(std::string("hold the <") + names[i] + ">");
+    if (i < 4) {
+      vm.Hmp(std::string("sendkey ") + mods[i] + " 1400");
+      std::this_thread::sleep_for(1575ms);
+      continue;
+    }
+    KeyboardKey(vm, "ctrl", true);
+    KeyboardKey(vm, "alt", true);
+    if (i == 5)
+      KeyboardKey(vm, "shift", true);
+    const auto held_since = Clock::now();
+    const auto description = i == 4 ? "CTRL ALT z         Cmd /Zoom In"
+                                    : "CTRL ALT SHIFT z         Cmd /Zoom Out";
+    // ACTask builds an entire key family synchronously before sampling
+    // the modifiers again. Each of its 256 probes can force a refresh.
+    wait([&](const Cells &cells) {
+      const auto screen = visible(cells);
+      return screen.find(description) != std::string::npos &&
+             (i == 5 || screen.find("Cmd /Toggle Aux Font") != std::string::npos);
+    }, "Missing held Ctrl-Alt command descriptions", 900);
+    std::cout << names[i] << " descriptions appeared after "
+              << std::chrono::duration<double>(Clock::now()-held_since).count()
+              << " s\n";
+    snapshot(i == 4 ? "autocomplete-ctrl-alt" : "autocomplete-ctrl-alt-shift");
+    std::this_thread::sleep_until(held_since + 2s);
+    if (i == 5)
+      KeyboardKey(vm, "shift", false);
+    KeyboardKey(vm, "alt", false);
+    KeyboardKey(vm, "ctrl", false);
+    if (i == 4)
+      wait_text("AutoComplete is in StandBy");
+  }
+  wait_text("TempleOS Tours");
+  snapshot("first-tour-complete");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    const auto screen = visible(cells);
+    return screen.find("TempleOS Tours") == std::string::npos &&
+           screen.find("Directory of T:/Home") != std::string::npos &&
+           screen.find("T:/Home>") != std::string::npos;
+  }, "The stock tour did not return to the home prompt");
+  snapshot("tour-exit");
+  std::cout << "Completed the first tour chapter and returned to the prompt\n";
 }
 
 inline void CCharacterGraphicsTest::RunTourBasics()
