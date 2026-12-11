@@ -174,6 +174,7 @@ static void PrintBootUsage(const char *program)
             << " --asm-calls[-reference] qemu image.iso [capture-dir]\n"
             << " --asm-grammar[-reference] qemu image.iso [capture-dir]\n"
             << " --storage-services[-reference] qemu image.iso [capture-dir]\n"
+            << " --tree-errors[-reference] qemu image.iso [capture-dir]\n"
             << " --file-bmp qemu image.iso [capture-dir]\n"
             << " --doc-callbacks[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-callbacks-aot qemu image.iso [capture-dir]\n"

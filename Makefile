@@ -173,6 +173,7 @@ LIST_UTILITIES_TEST_ISO := $(BUILD)/list-utilities-test.iso
 STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/,DriveServicesProbe.HC PathNamesProbe.HC DirectoryServicesProbe.HC FileUtilitiesProbe.HC FileReportsProbe.HC ArchiveStreamProbe.HC LinkChkProbe.HC EdLiteProbe.HC ToDolDocProbe.HC ODEProbe.HC FindProbe.HC DocUtilsProbe.HC StrUtilsProbe.HC TouchProbe.HC ScaleIndentAllocationProbe.HC)
 STORAGE_SERVICES_PROBES += Linux/Fixtures/DocToTXTProbe.HC Linux/Fixtures/DocConversionAOTProbe.HC
 STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
+STORAGE_SERVICES_PROBES += Linux/Fixtures/TreeErrorProbe.HC
 FILE_BMP_PROBE := Linux/Fixtures/FileBMPProbe.HC
 FILE_BMP_TEST_ISO := $(BUILD)/file-bmp-test.iso
 FILE_DIFF_PROBE := Linux/Fixtures/FileDiffProbe.HC
@@ -1240,6 +1241,10 @@ test-list-utilities: $(LIST_UTILITIES_TEST_ISO) $(BOOT_TEST)
 .PHONY: test-storage-services
 test-storage-services: $(STORAGE_SERVICES_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --storage-services "$(QEMU)" $(STORAGE_SERVICES_TEST_ISO)
+
+.PHONY: test-tree-errors
+test-tree-errors: $(STORAGE_SERVICES_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --tree-errors "$(QEMU)" $(STORAGE_SERVICES_TEST_ISO)
 
 .PHONY: test-strings
 test-strings: $(STRINGS_TEST_ISO) $(BOOT_TEST)

@@ -17,6 +17,7 @@ StrUtilsProbe
 TouchProbe
 FileBMPProbe
 ScaleIndentAllocationProbe
+TreeErrorProbe
 ClusterEntryProbe
 ClusterLockProbe
 DiskCacheProbe

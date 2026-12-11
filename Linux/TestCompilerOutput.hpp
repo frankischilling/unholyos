@@ -851,6 +851,9 @@ constexpr CTextProbe uasm_aot_probes[]{
 constexpr std::string_view link_check_exceptions[]{"BadLink"};
 constexpr std::string_view file_find_exceptions[]{"FUF"};
 constexpr std::string_view touch_exceptions[]{"ScanFlag"};
+constexpr CTextProbe tree_error_probe{
+    "tree-errors", "/TreeErrorProbe.HC", "", "Tree errors ", "DONE",
+    "Tree errors F DONE\n", {}, true};
 constexpr CTextProbe storage_services_probes[]{
     {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
      "Drive services ", "Drive services 7FF\n", {}, true},
@@ -889,7 +892,8 @@ constexpr CTextProbe storage_services_probes[]{
      "B:/TouchProbe/A.TXT                              +R+H+C\nTouch checks FF DONE\n", touch_exceptions, true},
     {"scale-indent-allocation", "/ScaleIndentAllocationProbe.HC", "",
      "ScaleIndent allocation ", "ScaleIndent allocation ",
-     "ScaleIndent allocation 1\n", {}, true, nullptr, true}};
+     "ScaleIndent allocation 1\n", {}, true, nullptr, true},
+    tree_error_probe};
 
 constexpr std::string_view cluster_lock_exceptions[]{"Drv","Drv","Drv"};
 constexpr CTextProbe cluster_entry_probes[]{
