@@ -1,22 +1,28 @@
 #include "DolDoc.hpp"
 
-bool DolDocHelpInit()
+bool DocHelpRegister(const char *index,const char *file,const char *source,
+                     uint64_t line)
 {
-  // MakeDoc.HC registers this document as the heading for HI:DolDoc.
-  const uint64_t line = __LINE__;
   auto *task = CurrentTask();
   auto *entry = reinterpret_cast<CHashSrcSym *>(
       CAlloc(sizeof(CHashSrcSym), task->data_heap));
   if (!entry)
     return false;
   entry->hash.type = HTT_HELP_FILE | HTF_PUBLIC;
-  entry->hash.str = FileNameAbs("::/Doc/DolDoc.DD.Z", *task);
-  entry->src_link = MStrPrintCpp("FL:::/Adam/DolDoc/MakeDocHelp.cpp,%d", 1, &line);
-  entry->idx = StrNew("DolDoc", task->data_heap);
+  entry->hash.str = FileNameAbs(file, *task);
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(source),line};
+  entry->src_link = MStrPrintCpp("FL:::%s,%d",2,args);
+  entry->idx = StrNew(index, task->data_heap);
   if (!entry->hash.str || !entry->src_link || !entry->idx) {
     HashDel(&entry->hash);
     return false;
   }
   HashAdd(&entry->hash, task->hash_table);
   return true;
+}
+
+bool DolDocHelpInit()
+{
+  return DocHelpRegister("DolDoc","::/Doc/DolDoc.DD.Z",
+                         "/Adam/DolDoc/MakeDocHelp.cpp",__LINE__);
 }

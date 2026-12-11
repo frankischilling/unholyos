@@ -158,6 +158,10 @@ bool MakeAdam()
     return fail("/Adam/WinRegistry.cpp");
   if (!DolDocHelpInit())
     return fail("/Adam/DolDoc/MakeDocHelp.cpp");
+  if (!MakeCtrlsHelp())
+    return fail("/Adam/Ctrls/MakeCtrls.cpp");
+  if (!MakeGodHelp())
+    return fail("/Adam/God/MakeGod.cpp");
   if (!LoadDocDefines())
     return fail("/Adam/ADefine.cpp");
   if (const auto *file=MakeGrStart(table,graphics))

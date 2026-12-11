@@ -14,7 +14,7 @@ build and runtime evidence.
 | `0000Boot` | 1 | 0 | 1 |
 | `Kernel` | 78 | 74 | 4 |
 | `Compiler` | 37 | 34 | 3 |
-| `Adam` outside DolDoc | 108 | 101 | 7 |
+| `Adam` outside DolDoc | 108 | 103 | 5 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
 | `Apps` | 73 | 73 | 0 |
 | `Demo` | 224 | 211 | 13 |
@@ -22,9 +22,9 @@ build and runtime evidence.
 | `Misc` | 18 | 18 | 0 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **645** | **41** |
+| **Total** | **686** | **647** | **39** |
 
-The missing paths include 20 HolyC source or declaration files and 21 other files. Each is listed below.
+The missing paths include 18 HolyC source or declaration files and 21 other files. Each is listed below.
 
 ## DolDoc
 
@@ -71,10 +71,11 @@ Of these, 111 have identical Git blobs. [Doc/Boot.DD](../Doc/Boot.DD)
 and [PersonalMenu.DD](../PersonalMenu.DD) differ. Terry A. Davis's
 [Doc/EdPullDown.DD](../Doc/EdPullDown.DD) is one of the identical files.
 The distribution includes the restored documents.
-`Adam/DolDoc/MakeDocHelp.cpp` registers `Doc/DolDoc.DD` as the DolDoc
-help index heading in Adam's namespace, following `MakeDoc.HC`.
-`make test-doldoc-help` opens that index and follows its link to the
-original overview in QEMU.
+`Adam/DolDoc/MakeDocHelp.cpp`, `Adam/Ctrls/MakeCtrls.cpp`, and
+`Adam/God/MakeGod.cpp` register the original DolDoc, Ctrls and God documents
+as help index headings in Adam's namespace, following the reference startup
+directives. `make test-adam-help` opens the Ctrls and God headings in QEMU;
+`make test-doldoc-help` follows the DolDoc link to the original overview.
 
 <details>
 <summary>DolDoc documents with tracked paths (113)</summary>
@@ -248,15 +249,13 @@ Compiler/Compiler.PRJ
 </details>
 
 <details>
-<summary>Adam (7)</summary>
+<summary>Adam (5)</summary>
 
 ```text
 Adam/ABlkDev/ChkDsk.HC
 Adam/ABlkDev/MakeABlkDev.HC
 Adam/ABlkDev/PrtDsk.HC
 Adam/AutoComplete/MakeAC.HC
-Adam/Ctrls/MakeCtrls.HC
-Adam/God/MakeGod.HC
 Adam/Gr/GrMV.HC
 ```
 

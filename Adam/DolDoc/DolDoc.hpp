@@ -73,6 +73,8 @@ inline bool DocDataEntry(const CDocEntryBase &entry)
 bool DocInit();
 void DocInitDefaults();
 bool DolDocHelpInit();
+bool DocHelpRegister(const char *index,const char *file,const char *source,
+                     uint64_t line);
 bool DocCleanScanCode(uint8_t sc);
 bool DocCanLock(const CDoc &doc);
 bool DocLock(CDoc &doc);

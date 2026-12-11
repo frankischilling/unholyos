@@ -180,7 +180,8 @@ public:
               heap_log_globals.size() == (heap_log ? 3u : 0u) &&
               heap_log_help == heap_log,
           "Heap logger records differ from the boot media");
-    Check(doldoc_help, "Missing DolDoc help index heading");
+    Check(doldoc_help && ctrls_help && god_help,
+          "Missing DolDoc, Ctrls or God help index heading");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help && sprite_help && sprite_arrays.size() == 2 &&
@@ -279,6 +280,7 @@ private:
   bool rainbow_init = false;
   bool ode_factor = false, ode_help = false;
   bool heap_log_help = false, doldoc_help = false;
+  bool ctrls_help = false, god_help = false;
   std::set<std::string> heap_log_classes, heap_log_globals;
   std::map<uint64_t, uint64_t> allocations;
   std::map<uint64_t, Bytes> snapshots;
@@ -1308,6 +1310,8 @@ private:
                 {"/Doc/HeapDbg.DD.Z", "/Adam/Opt/Utils/HeapLog.HC,",
                  "Debugging/Heap;Memory/Debugging", &heap_log_help},
                 {"/Doc/DolDoc.DD.Z", "/Adam/DolDoc/MakeDocHelp.cpp,", "DolDoc", &doldoc_help},
+                {"/Doc/Ctrls.DD.Z", "/Adam/Ctrls/MakeCtrls.cpp,", "Ctrls", &ctrls_help},
+                {"/Doc/God.DD.Z", "/Adam/God/MakeGod.cpp,", "God", &god_help},
             };
             const auto *doc=std::find_if(std::begin(docs),std::end(docs),[&](const auto &item) {
               return name.ends_with(item.name);
