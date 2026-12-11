@@ -1639,12 +1639,14 @@ flag after plotting. `F64ArgBits` in `Kernel/KMathA.asm` follows
 the reference `_ARG` x87 instruction sequence.
 
 `GrLineCpp` follows `GrPrimatives.HC::GrLine` and clips an unbrushed,
-unit-step line before drawing. A solid horizontal line in an offscreen
-bitmap fills the clipped span with wide stores and a byte tail. It
-sets `db_z` to zero.
+unit-step line before drawing. Solid lines use the 32.32 walk from
+`GrMath.HC::Line`, including its extra exact endpoint after truncation.
+Offscreen axis lines retain their span fast paths. Window lines test
+coverage at each point as in `GrPrimatives.HC::GrLinePlot0`, setting
+`db_z` to zero only when a point is visible.
 Adam binds its compiled HolyC entry to the adapter in
 `GrPrimatives.asm`. That adapter uses the same fast path and passes
-screen coverage, dithering, extents, collision and other raster
+brushes, nonunit steps, dithering, extents, collision and other raster
 operations to the saved HolyC body. Kernel imports such as the
 sprite mesh editor still enter through `GrLineHC` in `KUtils.asm`.
 

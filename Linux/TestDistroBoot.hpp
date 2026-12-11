@@ -136,6 +136,26 @@ static void VerifyLinesDemo(CCharacterGraphicsTest &test)
   test.enter_setup(R"("Lines result %d\n",6*7;)");
   test.wait_text("Lines result 42");
   std::cout << "Lines drew, cleared, and returned to the HolyC prompt\n";
+  vm.ResetDeadline(180s);
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/DiagonalLineProbe.HC"),true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("::/Linux/Fixtures/DiagonalLineProbe.HC");)");
+  const std::regex result(R"(Diagonal screen (76BFB251E30AFEE2) ([0-9]+) DONE)");
+  std::smatch match;
+  std::string terminal;
+  test.wait([&](const auto &cells) {
+    terminal=test.visible(cells);
+    return std::regex_search(terminal,match,result);
+  },"Diagonal screen raster differs from TempleOS",1000);
+  std::cout<<"Diagonal screen checksum "<<match[1]<<" in "<<match[2]<<" us\n";
+  Check(terminal.find("Diagonal checks 1F DONE")!=terminal.npos,
+        "Diagonal line checks failed");
+  Check(std::regex_search(terminal,match,
+        std::regex(R"(Diagonal offscreen (9E6D9B3BF9562AD1) ([0-9]+) DONE)")),
+        "Diagonal offscreen raster differs from TempleOS");
+  std::cout<<"Diagonal offscreen checksum "<<match[1]<<" in "<<match[2]<<" us\n";
+  test.wait_text("Diagonal window 1 DONE");
 }
 
 static void VerifyNetOfDots(CCharacterGraphicsTest &test)
@@ -653,9 +673,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--grid-demo")
       VerifyHostModuleMedia(media,"Demo/Graphics/Grid.HC","Grid.HC",
                             "Demo/Graphics");
-    if (mode == "--lines-demo")
+    if (mode == "--lines-demo") {
       VerifyHostModuleMedia(media,"Demo/Graphics/Lines.HC","Lines.HC",
                             "Demo/Graphics");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/DiagonalLineProbe.HC",
+                            "DiagonalLineProbe.HC","Linux/Fixtures");
+    }
     if (mode == "--net-of-dots")
       VerifyHostModuleMedia(media,"Demo/Graphics/NetOfDots.HC","NetOfDots.HC",
                             "Demo/Graphics");
