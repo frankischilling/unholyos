@@ -1,5 +1,44 @@
 #pragma once
 
+static int TestFat32ReadOnly(int argc,char **argv,bool reference)
+{
+  constexpr CTextProbe probe{"fat32-readonly","/Fat32ReadOnlyProbe.HC","",
+      "FAT32 readonly attr ","FAT32 readonly attr ","FAT32 readonly attr 7F\n",{},true};
+  char path[]="/tmp/unholyos-fat32-readonly-XXXXXX";
+  if (argc==5 && !mkdtemp(path)) return 1;
+  fs::path dir=argc==6?fs::absolute(argv[5]):fs::path(path),disk=dir/"owned.img";
+  try {
+    fs::create_directories(dir);
+    auto original=FileRead(argv[4]);
+    fs::copy_file(argv[4],disk);
+    if (!reference)
+      VerifyHostModuleMedia(argv[3],"Linux/Fixtures/Fat32ReadOnlyProbe.HC","Fat32ReadOnlyProbe.HC");
+    CMonitor vm(argv[2],argv[3],dir,"pc","512",false,disk,true,reference);
+    vm.Connect();
+    if (reference)
+      DriveCharacterGraphics(vm,dir,"",true,false,false,false,false,false,
+                             false,false,false,std::span(&probe,1));
+    else
+      CheckBootSourceProbe(vm.Boot(dir/"serial.log"),probe,dir);
+    vm.Quit();
+    auto actual=FileRead(disk);
+    constexpr size_t fat1=2080*512,fat2=2593*512,fat_bytes=513*512;
+    Check(actual.size()==68699136,"Wrong FAT32 fixture geometry");
+    Check(std::equal(actual.begin()+fat1,actual.begin()+fat1+fat_bytes,
+                     actual.begin()+fat2),"FAT32 mirrors differ");
+    Check(std::equal(actual.begin()+fat1,actual.begin()+fat1+fat_bytes,
+                     original.begin()+fat1),"FAT32 attribute operations leaked clusters");
+    Check(std::equal(actual.begin(),actual.begin()+2049*512,original.begin()),
+          "FAT32 attribute operations changed the MBR or boot sector");
+    Check(FileRead(argv[4])==original,"Original FAT32 image was modified");
+    if (argc==5) fs::remove_all(dir);
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
+    return 1;
+  }
+}
+
 static void VerifyFAT32StreamOutput(std::string_view output,bool reboot)
 {
   CheckProgramOutput(output,"/Fat32StreamProbe.HC",

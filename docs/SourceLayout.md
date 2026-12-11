@@ -3536,6 +3536,19 @@ applies the requested file flags and writes either the supplied timestamp or
 `Now`. It uses `DirNew` with `free_old_chain` set to `FALSE` to retain the
 existing file data on RedSea and FAT32.
 
+The FAT32 file read-only bit is metadata in the pinned TempleOS reference.
+`FAT32FilesDel` and `FAT32FileWrite` in `Kernel/BlkDev/FileSysFAT.HC` do not
+reject an entry with this bit set; `FOpen` and `FClose` in `DskCFile.HC`
+likewise allow explicit stream changes. The native write, stream and delete
+paths now follow that behavior. The drive's read-only flag, mounted-image
+ownership checks and invalid-chain guards still prevent device writes.
+The scratch FAT32 probe checks the attribute, data and return values for
+whole-file replacement, `Touch`, in-place stream updates, preallocated
+stream replacement and explicit deletion. The host checks that the file
+operations reclaim their allocation chains and leave the original image
+unchanged. The FAT32 nonempty-directory deletion guard remains a separate
+compatibility difference.
+
 `Adam/ABlkDev/ADskB.cpp` follows `ADskB.HC` for the public directory
 tree and file utility operations. Serialization writes a marker and
 the 64-byte `CDirEntry.start` payload for each entry. It emits a zero
