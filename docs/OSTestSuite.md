@@ -1,6 +1,6 @@
 # Original OS test suite
 
-`Misc/OSTestSuite.HC` and the first six games it invokes are restored from
+`Misc/OSTestSuite.HC` and the original games it invokes are restored from
 the expanded files on the pinned TempleOS DVD. Their source bytes, including
 DolDoc binary data, have not been edited. The DVD version of the suite differs
 from the reference Git checkout at two hard-space bytes.
@@ -14,6 +14,19 @@ from the reference Git checkout at two hard-space bytes.
 | `Demo/Games/DunGen.HC` | `eca0cf31068a93d0570683ac16673f7f0d6bb6c8a97b18070d4f706948bd7e28` |
 | `Demo/Games/CastleFrankenstein.HC` | `2eb19bbf98230d18dfafd109e96c350be602a909de25df05ef50d4a5b22d8dc2` |
 | `Demo/Games/ZoneOut.HC` | `fe2a85167b903c845f0ac563a3683ece63b93e6c76a460f93fb98c326149b07f` |
+| `Demo/Games/Varoom.HC` | `e8671b31da6e3ba249780aa277487611296917231ba4b4efb7111549bab4b089` |
+| `Demo/Games/Rocket.HC` | `5097308abd1748b1f797e3d19f4b1579a6858c4ee9087957139591eeed195e4a` |
+| `Demo/Games/RocketScience.HC` | `277d8c826ba7acfe577db89b9cb3bbd811f641e416aa9e9d738da9059ef00ace` |
+| `Demo/Games/BattleLines.HC` | `52ccea640edf696a1b648e60adfb686268036faeb5c0622667eb64b25d247ec0` |
+| `Demo/Games/BomberGolf.HC` | `9a4712a266cd19798a32dbc8406a1b2bb9524d1117abd7b546fffda5fd55023c` |
+| `Demo/Games/RawHide.HC` | `1e13b7a4e75d990bdd96ef2c31e2b507c9caa9107b87f1c7bfbb63902fa8551d` |
+| `Demo/Games/Squirt.HC` | `67f0406f9dc3198e2640afe086ff00647f425e08207013ed0c6814a474c15a39` |
+| `Demo/Games/Stadium/Stadium.HC` | `3cea1de07fe3596e600267abac74416713e6b1378e1295c249767ee48c4ec1f2` |
+| `Demo/Games/Stadium/StadiumBG.GR` | `18bd27ad4817b661e0e05064fca0fcb455bccaeedd770fcc8871d799a6081130` |
+| `Demo/Games/Stadium/StadiumGen.HC` | `b09a62297160727c2909ce205bebbea3606264f8322998bfeb74fe134c2d78b6` |
+| `Demo/Games/Wenceslas.HC` | `019abfdfd387d88b74ee144f8d5be85bfbbcafc30934df3393e5431ad0a6fb25` |
+| `Demo/MultiCore/LoadTest.HC` | `09f23ac0a4cd204e95127274fb6902223ec96bef1dc951de440b661a92f01ca5` |
+| `Demo/Templates/InEdUtil.IN` | `259d0d92417e38602f2136753d736e21a5d73495bd2d3b5d72ccda7358dde58e` |
 
 ## Compile and run
 
@@ -38,7 +51,8 @@ The execution modes redirect the guest home directory and a copy of the
 registry to the scratch RAM disk before running the original suite. The
 prefix check observes live game draw callbacks and the suite's progress
 through BlackDiamond, Talons, FlatTops, DunGen, CastleFrankenstein (FPS), and
-ZoneOut, stopping when the original suite reaches Varoom. The `--ostest-run`
+ZoneOut, Varoom, Rocket, RocketScience and BattleLines, stopping when the
+original suite reaches BigGuns. The `--ostest-run`
 mode continues to the suite's own completion message or reports a stall.
 An elapsed-time message alone does not verify the later games.
 
@@ -47,9 +61,11 @@ An elapsed-time message alone does not verify the later games.
 The baseline native suite advanced past absent BlackDiamond and Talons
 files and then waited for a popup from the missing FlatTops source. After
 restoring the first three games, the next missing-source stall was ZoneOut.
-Restoring the six source files fixes those media omissions without changing
-the suite or its assertions. Subsequent game files, starting with
-`Demo/Games/Varoom.HC`, are still absent; reaching the next progress counter
-does not establish that any of those games executed. The full suite has not
-been validated on either system, and this change does not claim a separate
-compiler or runtime defect was fixed.
+Restoring the six source files fixed those media omissions without changing
+the suite or its assertions. The remaining thirteen demo paths are now
+restored, and the prefix additionally requires actual live draw callbacks
+for Varoom, Rocket, RocketScience and BattleLines. Later demos are packaged
+but not yet individually validated by this test. The multicore load test
+depends on the native compiler build path, which is still incomplete.
+The full suite has not been validated on either system, and this change does
+not claim a separate compiler or runtime defect was fixed.

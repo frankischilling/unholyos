@@ -687,10 +687,17 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (!reference && mode.starts_with("--ostest-")) {
       VerifyHostModuleMedia(media,"Misc/OSTestSuite.HC","OSTestSuite.HC","Misc");
-      if (!mode.starts_with("--ostest-build"))
+      if (!mode.starts_with("--ostest-build")) {
         for (const auto *name:{"BlackDiamond.HC","Talons.HC","FlatTops.HC",
-                               "DunGen.HC","CastleFrankenstein.HC","ZoneOut.HC"})
+                               "DunGen.HC","CastleFrankenstein.HC","ZoneOut.HC",
+                               "Varoom.HC","Rocket.HC","RocketScience.HC","BattleLines.HC",
+                               "BomberGolf.HC","RawHide.HC","Squirt.HC","Wenceslas.HC"})
           VerifyHostModuleMedia(media,fs::path("Demo/Games")/name,name,"Demo/Games");
+        for (const auto *name:{"Stadium.HC","StadiumBG.GR","StadiumGen.HC"})
+          VerifyHostModuleMedia(media,fs::path("Demo/Games/Stadium")/name,name,"Demo/Games/Stadium");
+        VerifyHostModuleMedia(media,"Demo/MultiCore/LoadTest.HC","LoadTest.HC","Demo/MultiCore");
+        VerifyHostModuleMedia(media,"Demo/Templates/InEdUtil.IN","InEdUtil.IN","Demo/Templates");
+      }
     }
     if (mode == "--void-args") {
       VerifyHostModuleMedia(media,"Linux/Fixtures/VoidArgsProbe.HC",
