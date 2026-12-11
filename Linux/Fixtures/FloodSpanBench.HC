@@ -107,6 +107,30 @@ U0 FloodWindowProbe()
   Free(task);
 }
 
+U0 FloodSkipProbe()
+{
+  CDC *dc=DCNew(73,31);
+  I64 mode,x,y,n;
+  U8 target;
+  for (mode=0;mode<2;mode++) {
+    target=0x80*mode;
+    for (y=0;y<dc->height;y++)
+      for (x=0;x<dc->width_internal;x++) {
+        if (!y || x==1 || (y%5 && (x/9+y/5)%3))
+          dc->body[y*dc->width_internal+x]=target;
+        else if (x&1)
+          dc->body[y*dc->width_internal+x]=target^0x80;
+        else
+          dc->body[y*dc->width_internal+x]=target^1;
+      }
+    dc->color=0x7E;
+    n=GrFloodFill(dc,1,0);
+    "Flood skip %d %d %016X\n",mode,n,FloodSpanHash(dc);
+  }
+  DCDel(dc);
+}
+
 FloodSpanBench;
 FloodWindowProbe;
+FloodSkipProbe;
 "Flood benchmark DONE\n";

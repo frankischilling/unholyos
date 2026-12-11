@@ -37,4 +37,14 @@ static void VerifyFloodSpans(CCharacterGraphicsTest &test)
     std::cout<<next->str()<<'\n';
     ++next;
   }
+  const std::regex skip(R"(Flood skip ([0-1]) ([0-9]+) ([0-9A-F]+))");
+  constexpr std::string_view skip_hash[]{"A992A6A367132215","EAF712775AC6FB15"};
+  next=std::sregex_iterator(terminal.begin(),terminal.end(),skip);
+  for (unsigned mode=0;mode<2;mode++) {
+    Check(next!=end && std::stoul((*next)[1])==mode,"Missing rejected-seed flood result");
+    Check((*next)[2].str()=="522" && (*next)[3].str()==skip_hash[mode],
+          "Rejected-seed flood count or bitmap differs from stock TempleOS");
+    std::cout<<next->str()<<'\n';
+    ++next;
+  }
 }

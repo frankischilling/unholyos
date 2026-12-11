@@ -144,6 +144,9 @@ DISTRO_ARGS += --file-at $(FLOOD_SPAN_PROBE) $(FLOOD_SPAN_PROBE)
 SCREEN_COMPOSE_PROBE := Linux/Fixtures/ScreenComposeBench.HC
 DISTRO_MEDIA += $(SCREEN_COMPOSE_PROBE)
 DISTRO_ARGS += --file-at $(SCREEN_COMPOSE_PROBE) $(SCREEN_COMPOSE_PROBE)
+SCHEDULED_FRAMES_PROBE := Linux/Fixtures/ScheduledFramesProbe.HC
+DISTRO_MEDIA += $(SCHEDULED_FRAMES_PROBE)
+DISTRO_ARGS += --file-at $(SCHEDULED_FRAMES_PROBE) $(SCHEDULED_FRAMES_PROBE)
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
 	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \

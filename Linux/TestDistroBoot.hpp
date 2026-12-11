@@ -648,8 +648,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode == "--big-guns")
       VerifyHostModuleMedia(media,"Demo/Games/BigGuns.HC","BigGuns.HC","Demo/Games");
-    if (mode == "--tree-checkers")
+    if (mode == "--tree-checkers") {
       VerifyHostModuleMedia(media,"Demo/Games/TreeCheckers.HC","TreeCheckers.HC","Demo/Games");
+      if (std::getenv("SCHEDULED_FRAMES") || std::getenv("SCHEDULED_PROFILE"))
+        VerifyHostModuleMedia(media,"Linux/Fixtures/ScheduledFramesProbe.HC",
+                              "ScheduledFramesProbe.HC","Linux/Fixtures");
+    }
     if (mode == "--strut")
       for (const auto *name:{"Load.HC","Run.HC","Strut.HC"})
         VerifyHostModuleMedia(media,fs::path("Apps/Strut")/name,name,"Apps/Strut");

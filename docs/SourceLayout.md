@@ -1594,6 +1594,14 @@ scan order, while probability dithering still consumes one random value
 per pixel. Adam binds the native `GrFloodFill` entry for ordinary single-CPU
 contexts; depth buffers, unusual window geometry and non-copy raster
 operations retain the loaded HolyC entry.
+For bounded single-CPU solid fills, `GrSkipRaySeeds` in
+`GrPrimatives.cpp` skips consecutive candidates that would return zero
+from `GrRayLenMinus`. It checks the same window-local bounds and
+character-cell coverage as the reference, tests eight nonmatching
+bytes together when aligned, and resumes the original state machine
+at the first matching seed. Successful ray order, count, and drawing
+remain unchanged; depth, dithering, extent tracking, and boundary-color
+fills retain the original per-seed traversal.
 
 ## Round pens and 3D lines
 
