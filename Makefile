@@ -54,7 +54,7 @@ COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compi
 	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
 	Adam/Gr/SpriteMain.cpp Adam/Gr/SpriteBitMap.cpp Adam/Gr/SpriteMesh.cpp Adam/Gr/SpriteSideBar.cpp Adam/ABlkDev/FileMgr.cpp Adam/DolDoc/DocGetStr.cpp Adam/DolDoc/DocPopUpGet.cpp Adam/DolDoc/DocWidgetWiz.cpp Adam/MakeAdam.cpp Adam/Gr/MakeGr.cpp
 COMPILER_CXX_SRC += Adam/MenuParse.cpp Adam/ADefine.cpp Adam/DolDoc/DocHex.cpp Adam/DolDoc/DocPutSExtras.cpp Adam/DolDoc/DocFileStream.cpp Adam/DolDoc/DocFileLines.cpp Adam/DolDoc/DocDblBufOps.cpp Adam/Opt/Utils/FindWiz.cpp Adam/Gr/GrInitA.cpp Kernel/BlkDev/DskCDDVDImage.cpp MakeHome.cpp HomeLocalize.cpp HomeSys.cpp
-COMPILER_CXX_SRC += Adam/DolDoc/MakeDocHelp.cpp
+COMPILER_CXX_SRC += Adam/DolDoc/MakeDocHelp.cpp Adam/Ctrls/MakeCtrls.cpp Adam/God/MakeGod.cpp
 COMPILER_CXX_SRC += HomeWrappers.cpp HomeKeyPlugIns.cpp Adam/Opt/Utils/Profiler.cpp $(COMPILER_BOOT_SRC)
 COMPILER_CXX_SRC += Adam/Opt/Utils/ToDolDoc.cpp Adam/Opt/Utils/ToTXT.cpp Adam/Opt/Utils/TOS.cpp
 COMPILER_CXX_SRC += Adam/Gr/GrBitMapDepth.cpp Adam/WinRegistry.cpp
@@ -474,26 +474,7 @@ CMP_PROBES := $(addprefix Linux/Fixtures/,CmpProbeRunner.HC CmpProbe.PRJ CmpProb
 	AsmListingProbe.HC AsmListingScope.HC SchedulerProbe.HC JobProbe.HC SoundProbe.HC SoundRecord.HC AUProbe.HC MusicProbe.HC \
 	KeyboardProbe.HC MsgLoop.HC MouseProbe.HC MouseOverlapProbe.HC WinDerivedPassProbe.HC WinInputCycleProbe.HC PaletteProbe.HC DCProbe.HC BitmapDiffProbe.HC CaptureProbe.HC RasterProbe.HC Blot3Probe.HC DepthSpansProbe.HC MatrixProbe.HC PenProbe.HC ArrowProbe.HC ArcProbe.HC SplineProbe.HC TaskSettingsProbe.HC WinScrollProbe.HC ScrollControlsProbe.HC DocRefreshProbe.HC ViewAnglesProbe.HC MenuProbe.HC MenuProbe.DD Lines.HC \
 	ScreenProbe.HC FontTextProbe.HC PromptProbe.HC DateOffsetProbe.HC CursorProbe.HC CursorExcept.HC Grid.HC FunctionPtrProbe.HC VariadicProbe.HC VariadicPtrProbe.HC DocFrame.HC DocButton.HC DocCallback.HC TryProbe.HC Exceptions.HC DirectoryProbe.HC DirContextProbe.HC FileStreamProbe.HC FileCopyProbe.HC FileOperationsProbe.HC DocBinLinkProbe.HC SpriteProbe.HC MemberMetaProbe.HC LastClassProbe.HC)
-DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
-DISK_DEMOS += Demo/Dsk/BlkDevRep.HC Demo/Dsk/UnusedSpaceRep.HC
-DISK_DEMOS += Demo/Dsk/DskRaw.HC Demo/Dsk/FPrintF.HC
-GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC Demo/Games/MassSpring.HC
-GAME_DEMOS += Demo/Games/Collision.HC Demo/Games/Whap.HC
-GAME_DEMOS += Demo/Games/CircleTrace.HC Demo/Templates/Game1.HC
-GAME_DEMOS += Demo/Games/Halogen.HC Demo/Games/TheDead.HC
-GAME_DEMOS += Demo/Games/BigGuns.HC Demo/Games/TreeCheckers.HC Demo/Games/FlapBat.HC
-APP_FILES := $(addprefix Apps/Logic/,Load.HC Logic.HC Run.HC) $(addprefix Apps/TimeClock/,Load.HC Install.HC TimeClk.HC) \
-	$(addprefix Apps/GrModels/,Run.HC Load.HC ManGen.HC BallGen.HC Models.HC)
-APP_FILES += $(addprefix Apps/ToTheFront/,Load.HC Run.HC Install.HC TTFGlbls.HC TTFLib.HC TTFInit.HC TTFVis.HC TTFFire.HC TTFMove.HC TTFDraw.HC ToTheFront.HC AIs/Human.HC AIs/SimpleAI.HC)
-APP_FILES += $(addprefix Apps/Span/,Install.HC Load.HC Run.HC Span.HH SpanDerive.HC SpanBridge.HC SpanNew.HC SpanMain.HC)
-APP_FILES += $(addprefix Apps/KeepAway/,Load.HC Run.HC KeepAway.HC)
-APP_FILES += $(addprefix Apps/Titanium/,Load.HC Run.HC Titanium.HC)
-APP_FILES += $(addprefix Apps/X-Caliber/,Load.HC Run.HC XCCtrls.HC X-Caliber.HC)
-CLASS_META_DEMO := Demo/ClassMeta.HC Demo/LastClass.HC
-FORM_DEMOS := Demo/Dsk/DataBase.HC Demo/DolDoc/Form.HC $(POPUP_DEMO) Demo/DolDoc/ClickCallBack.HC
-FORM_DEMOS += Demo/DolDoc/CursorMove.HC Demo/DolDoc/CallBack.HC
-SOUND_DEMOS := Demo/Snd/OhGreat.HC Demo/Snd/ASCIIOrgan.HC Demo/Snd/MorseCode.HC Demo/Snd/WaterFowl.HC
-DOC_BIN_DEMOS := Demo/Graphics/SpritePut.HC Demo/Graphics/SpritePutExt.HC
+include Linux/MakeDemoAssets.mk
 DOC_BIN_LINK := Linux/Fixtures/DocBinLink.DD
 QUEUE_PROBE := Linux/Fixtures/QueueProbe.HC
 TIME_CLOCK_PROBE := Linux/Fixtures/TimeClockProbe.HC Linux/Fixtures/TimeClockInputProbe.HC
@@ -1193,7 +1174,7 @@ test-master-boot-install: $(MHD_TEST_ISO) $(HDD_TEST_IMAGE) $(BOOT_TEST)
 test: test-hard-drive-boot test-partition-boot-install test-master-boot-install
 
 WORD_GRAPHICS_PROBES := Linux/Fixtures/RectProbe.HC Linux/Fixtures/BlotWordProbe.HC Linux/Fixtures/StoreOrderProbe.HC Linux/Fixtures/WindowCoverageProbe.HC
-$(CHARACTER_GRAPHICS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(GAME_DEMOS) $(CHARACTER_GRAPHICS_PROBE) $(WORD_GRAPHICS_PROBES)
+$(CHARACTER_GRAPHICS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(GAME_DEMOS) $(CHARACTER_GRAPHICS_PROBE) $(WORD_GRAPHICS_PROBES) Linux/MakeDemoAssets.mk
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(CHARACTER_GRAPHICS_PROBE) $(foreach probe,$(WORD_GRAPHICS_PROBES),--file $(probe)) \
 		$(foreach demo,$(GAME_DEMOS),--file-at $(demo) $(demo))
 
@@ -1205,7 +1186,7 @@ STARTUP_FILES := $(TEST_MODULES) $(LEX_PROBES) $(DOC_SOURCE_PROBES) $(CLASS_META
 	Linux/Fixtures/FloodFillProbe.HC Linux/Fixtures/SpriteFloodProbe.HC Linux/Fixtures/FifoProbe.HC $(MATH_PROBE) $(MUSIC_PRECISION_PROBE) $(STRINGS_PROBES) \
 	$(PRINT_SOURCE_PROBES) $(STREAM_PROBES) $(ISO_PROBE) $(MEMORY_PROBES) $(CMP_PROBES) $(TIME_CLOCK_PROBE)
 
-$(STARTUP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_FIXTURE) $(STARTUP_FILES) $(STARTUP_DOC) $(DOC_BIN_DEMOS) $(DOC_BIN_LINK) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(QUEUE_PROBE) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS)
+$(STARTUP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_FIXTURE) $(STARTUP_FILES) $(STARTUP_DOC) $(DOC_BIN_DEMOS) $(DOC_BIN_LINK) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(QUEUE_PROBE) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) Linux/MakeDemoAssets.mk
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(STARTUP_FIXTURE) $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(STARTUP_FILES)) \
 			$(foreach demo,$(DOC_BIN_DEMOS) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(CLASS_META_DEMO) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS),--file-at $(demo) $(demo)) --file-at Demo/Graphics/DocBinLink.DD $(DOC_BIN_LINK) --file-at Doc/QueueProbe.HC $(QUEUE_PROBE)
 

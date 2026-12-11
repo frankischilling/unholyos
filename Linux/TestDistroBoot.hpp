@@ -13,9 +13,12 @@
 #include "TestSpriteGames.hpp"
 #include "TestBoardGames.hpp"
 #include "TestOriginalApps.hpp"
+#include "TestDungeonGames.hpp"
 #include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
 #include "TestVoidArgs.hpp"
+#include "TestToTheFront.hpp"
+#include "TestOSTestSuite.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
 #include "TestPsalmody.hpp"
@@ -424,7 +427,11 @@ static void VerifyRing3Demo(CCharacterGraphicsTest &test)
 
 static bool IsDistroBootMode(std::string_view mode)
 {
-  return mode == "--void-args" || mode == "--void-args-reference" ||
+  return mode == "--to-the-front" || mode == "--to-the-front-reference" ||
+      mode == "--ostest-build" || mode == "--ostest-build-reference" ||
+      mode == "--ostest-run" || mode == "--ostest-run-reference" ||
+      mode == "--ostest-prefix" || mode == "--ostest-prefix-reference" ||
+      mode == "--void-args" || mode == "--void-args-reference" ||
       mode == "--account-home" || mode == "--account-home-reference" ||
       mode == "--digital-logic" || mode == "--digital-logic-reference" ||
       mode == "--raindrops" || mode == "--raindrops-reference" ||
@@ -439,6 +446,9 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--titanium" || mode == "--titanium-reference" ||
       mode == "--x-caliber" || mode == "--x-caliber-reference" ||
       mode == "--big-guns" || mode == "--big-guns-reference" ||
+      mode == "--dun-gen" || mode == "--dun-gen-reference" ||
+      mode == "--castle-frankenstein" || mode == "--castle-frankenstein-reference" ||
+      mode == "--black-diamond" || mode == "--black-diamond-reference" ||
       mode == "--tree-checkers" || mode == "--tree-checkers-reference" ||
       mode == "--strut" || mode == "--strut-reference" ||
       mode == "--zing" || mode == "--zing-reference" ||
@@ -470,6 +480,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
       mode == "--doldoc-help" || mode == "--doldoc-help-reference" ||
+      mode == "--adam-help" || mode == "--adam-help-reference" ||
       mode == "--life-demo" || mode == "--life-demo-reference" ||
       mode == "--life-aot" ||
       mode == "--click-callback" || mode == "--click-callback-reference" ||
@@ -648,6 +659,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode == "--big-guns")
       VerifyHostModuleMedia(media,"Demo/Games/BigGuns.HC","BigGuns.HC","Demo/Games");
+    if (mode=="--dun-gen" || mode=="--castle-frankenstein" || mode=="--black-diamond") {
+      const auto name=DungeonGameName(mode)+".HC";
+      VerifyHostModuleMedia(media,fs::path("Demo/Games")/name,name.c_str(),"Demo/Games");
+    }
     if (mode == "--tree-checkers")
       VerifyHostModuleMedia(media,"Demo/Games/TreeCheckers.HC","TreeCheckers.HC","Demo/Games");
     if (mode == "--strut")
@@ -661,6 +676,23 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Templates/Game1.HC","Game1.HC","Demo/Templates");
     if (mode == "--circle-trace")
       VerifyHostModuleMedia(media,"Demo/Games/CircleTrace.HC","CircleTrace.HC","Demo/Games");
+    if (mode == "--to-the-front") {
+      for (const auto *name:{"Load.HC","Run.HC","Install.HC","TTFGlbls.HC",
+            "TTFLib.HC","TTFInit.HC","TTFVis.HC","TTFFire.HC","TTFMove.HC",
+            "TTFDraw.HC","ToTheFront.HC"})
+        VerifyHostModuleMedia(media,fs::path("Apps/ToTheFront")/name,name,
+                              "Apps/ToTheFront");
+      for (const auto *name:{"Human.HC","SimpleAI.HC"})
+        VerifyHostModuleMedia(media,fs::path("Apps/ToTheFront/AIs")/name,name,
+                              "Apps/ToTheFront/AIs");
+    }
+    if (!reference && mode.starts_with("--ostest-")) {
+      VerifyHostModuleMedia(media,"Misc/OSTestSuite.HC","OSTestSuite.HC","Misc");
+      if (!mode.starts_with("--ostest-build"))
+        for (const auto *name:{"BlackDiamond.HC","Talons.HC","FlatTops.HC",
+                               "DunGen.HC","CastleFrankenstein.HC","ZoneOut.HC"})
+          VerifyHostModuleMedia(media,fs::path("Demo/Games")/name,name,"Demo/Games");
+    }
     if (mode == "--void-args") {
       VerifyHostModuleMedia(media,"Linux/Fixtures/VoidArgsProbe.HC",
                             "VoidArgsProbe.HC","Linux/Fixtures");
@@ -938,7 +970,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (supplemental_raw)
       vm.ResetDeadline(120s);
     else if (mode.starts_with("--sup1-") || supplemental_install ||
-             mode=="--distro-boot" || mode=="--distro-hd-boot")
+             mode=="--distro-boot" || mode=="--distro-hd-boot" ||
+             mode.starts_with("--adam-help") || mode.starts_with("--doldoc-help"))
       vm.ResetDeadline(90s);
     if (hard_drive)
       ChooseHDBoot(vm, dir);
@@ -953,6 +986,16 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .desktop = CDesktopTest::None};
     WaitDistroDesktop(test,hard_drive && !reference ? "D:/Home>" : "T:/Home>",
                      mode=="--account-home-reference");
+    if (mode.starts_with("--to-the-front")) {
+      VerifyToTheFront(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--ostest-")) {
+      VerifyOSTestSuiteBuild(test,mode);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--void-args")) {
       VerifyVoidArgs(test);
       vm.Quit();
@@ -975,7 +1018,14 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       return 0;
     }
     if (mode.starts_with("--doldoc-help")) {
+      vm.ResetDeadline(90s);
       VerifyDolDocHelp(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--adam-help")) {
+      vm.ResetDeadline(90s);
+      VerifyAdamHelp(test);
       vm.Quit();
       return 0;
     }
@@ -1162,6 +1212,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--big-guns") || mode.starts_with("--tree-checkers")) {
       VerifyBoardGame(test,mode.starts_with("--big-guns"));
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--dun-gen") || mode.starts_with("--castle-frankenstein") ||
+        mode.starts_with("--black-diamond")) {
+      VerifyDungeonGame(test,mode);
       vm.Quit();
       return 0;
     }

@@ -2091,6 +2091,16 @@ board turn, respectively. All three verify frame updates and restoration of
 task state and terminal execution after exit. FlapBat uses a writable RAM
 disk for its score registry. The corresponding `-reference` test modes
 run the same lifecycle checks on the original DVD.
+The original DunGen, CastleFrankenstein and BlackDiamond game payloads
+are expanded unchanged from the pinned DVD. Their source SHA-256 values
+are respectively `eca0cf31068a93d0570683ac16673f7f0d6bb6c8a97b18070d4f706948bd7e28`,
+`2eb19bbf98230d18dfafd109e96c350be602a909de25df05ef50d4a5b22d8dc2`, and
+`78534f1bf2d7e174986405db301c74b11c44c54b15d0bf0299d9631e7127e37e`.
+`make test-dun-gen test-castle-frankenstein test-black-diamond` and their
+stock reference modes check the two map rasters, initial monster counts,
+movement, attack mode, rotation and restart, or downhill scrolling,
+steering and seeded obstacle order. They verify world rendering in VGA,
+score-registry writes on a RAM disk and restoration of task state on exit.
 The remaining original applications KeepAway, Titanium and X-Caliber
 are distributed with their ten unchanged files expanded from the pinned
 TempleOS DVD. The main source SHA-256 values are respectively
@@ -2099,7 +2109,7 @@ TempleOS DVD. The main source SHA-256 values are respectively
 `fd7c92aa35481075188a24c9222420739adf491fcfb54823eabfbe4e3410bd32`.
 X-Caliber's `XCCtrls.HC` has SHA-256
 `9248a6ac5f505c5d049f0e93a5e609266218a05b8163be9f71a92cd75f297a13`.
-Terry A. Davis's `Misc/OSTestSuite.HC` supplies the input sequences for
+Terry A. Davis's [original `Misc/OSTestSuite.HC`](OSTestSuite.md) supplies the input sequences for
 `make test-keep-away test-titanium test-x-caliber` and their stock reference
 modes. The tests launch the original `Run.HC` files, check mouse motion and
 jumping, firing while steering, and the shot panel, thrust and firing,
@@ -3633,6 +3643,15 @@ TempleOS DVD. Its `BulletPlot` in `TTFFire.HC` and `UnitMovePlot` in
 argument slots, defaults, side effects, JIT and AOT code, the original
 application's load project, and its two callbacks through `Line`. The
 `--void-args-reference` driver mode uses the original DVD.
+`make test-to-the-front` and `--to-the-front-reference` follow the setup
+sequence in `Misc/OSTestSuite.HC::DoToTheFront` with a fixed seed and two
+human players. They execute the original `Run.HC`, verify the 64 initial
+units and the complete 640-by-464 map (FNV-1a `88dabe733466f129`), queue an
+artillery order with the mouse, advance phases with keyboard and mouse
+input, move infantry to an unoccupied adjacent hex, and switch player
+views. They check hex cursor tracking, window updates, restoration of the
+task's settings and callbacks, and subsequent terminal execution. The
+game does not persist a match on exit.
 Function prototypes can end with their closing parenthesis, as in the
 `B` declaration in `Kernel/KernelC.HH`. The compiler registers the
 declaration before reading the next statement.

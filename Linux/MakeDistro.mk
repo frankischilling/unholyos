@@ -40,7 +40,7 @@ DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC)
 		--file-at Demo/RevFileDemo/Rev.HC Demo/RevFileDemo/Rev.HC \
 		--compress-at Demo/RevFileDemo/DemoPoemBwd.DD.Z Demo/RevFileDemo/DemoPoemBwd.DD
 include Linux/MakeSupplemental.mk
-DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk
+DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
 SUPPLEMENTAL_RAW_PROBE := Linux/Fixtures/SupplementalRawProbe.HC
 VOID_ARGS_PROBE := Linux/Fixtures/VoidArgsProbe.HC
@@ -69,6 +69,8 @@ DISTRO_MEDIA += Doc/Comm.HC
 DISTRO_ARGS += --file-at Doc/Comm.HC Doc/Comm.HC
 DISTRO_MEDIA += Misc/DoDistro.HC
 DISTRO_ARGS += --compress-at Misc/DoDistro.HC.Z Misc/DoDistro.HC
+DISTRO_MEDIA += Misc/OSTestSuite.HC
+DISTRO_ARGS += --file-at Misc/OSTestSuite.HC Misc/OSTestSuite.HC
 DISTRO_MEDIA += $(NATIVE_LINK_MODULE)
 DISTRO_ARGS += --file-at Compiler/Native/NativeLink.BIN $(NATIVE_LINK_MODULE)
 DISTRO_MEDIA += $(NATIVE_KERNEL_IMAGE_MODULE)
@@ -145,9 +147,9 @@ SCREEN_COMPOSE_PROBE := Linux/Fixtures/ScreenComposeBench.HC
 DISTRO_MEDIA += $(SCREEN_COMPOSE_PROBE)
 DISTRO_ARGS += --file-at $(SCREEN_COMPOSE_PROBE) $(SCREEN_COMPOSE_PROBE)
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
-	ChgLog.DD CompilerOverview.DD Ctrls.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
-	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDoc.DD DolDocOverview.DD FAQ.DD \
-	Features.DD FileLowLevel.DD Frame.DD Glossary.DD God.DD GraphicsOverview.DD GuideLines.DD \
+	ChgLog.DD CompilerOverview.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
+	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDocOverview.DD FAQ.DD \
+	Features.DD FileLowLevel.DD Frame.DD Glossary.DD GraphicsOverview.DD GuideLines.DD \
 	Hash.DD HelloWorld.DD HolyC.DD InFile.DD Install.DD Job.DD KeyAlloc.DD \
 	KeyDev.DD Lex.DD MemOverview.DD Menus.DD Mouse.DD Msgs.DD MultiCore.DD \
 	NewASCII.DD Once.DD Options.DD Pags.DD PreProcessor.DD Print.DD Que.DD \
