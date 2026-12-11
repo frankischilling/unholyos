@@ -691,6 +691,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--circle-trace")
       VerifyHostModuleMedia(media,"Demo/Games/CircleTrace.HC","CircleTrace.HC","Demo/Games");
     if (mode == "--to-the-front") {
+      if (std::getenv("SCHEDULED_FRAMES") || std::getenv("SCHEDULED_PROFILE") ||
+          std::getenv("SCHEDULED_LOS"))
+        VerifyHostModuleMedia(media,"Linux/Fixtures/ScheduledFramesProbe.HC",
+                              "ScheduledFramesProbe.HC","Linux/Fixtures");
       for (const auto *name:{"Load.HC","Run.HC","Install.HC","TTFGlbls.HC",
             "TTFLib.HC","TTFInit.HC","TTFVis.HC","TTFFire.HC","TTFMove.HC",
             "TTFDraw.HC","ToTheFront.HC"})

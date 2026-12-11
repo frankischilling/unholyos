@@ -14,7 +14,8 @@ U0 SFObserve(CDC *dc)
   if (!sf_mode || sf_count>=SF_COUNT ||
       sys_focus_task!=sf_owner || sf_owner->popup_task ||
       (sf_mode==1 && sf_owner->draw_it!=sf_old_draw) ||
-      (sf_mode==2 && sf_owner->draw_it==sf_old_draw))
+      (sf_mode>=2 && sf_owner->draw_it==sf_old_draw) ||
+      (sf_mode==3 && !Bt(kbd.down_bitmap,SC_SHIFT)))
     return;
   if (sf_warm<8) {
     sf_warm++;
