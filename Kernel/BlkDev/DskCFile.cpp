@@ -641,8 +641,11 @@ extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt
   return true;
 }
 
-extern "C" uint64_t FBlkWriteCpp(CFile *f, const uint8_t *buf, int64_t blk,
-                                 int64_t cnt)
+extern "C" uint64_t BlkWriteGuestCpp(CDrv *dv,const uint8_t *buf,int64_t blk,
+                                     int64_t cnt);
+
+static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
+                          bool guest)
 {
   if (!FBlkRange(f, blk, cnt) || !(f->flags & FF_WRITE) ||
       (!(f->flags&FF_IMAGE_PREFIX) && DrvHasImageDependents(*f->dv)))
@@ -688,8 +691,22 @@ extern "C" uint64_t FBlkWriteCpp(CFile *f, const uint8_t *buf, int64_t blk,
         if (pos*int64_t(BLK_SIZE)>f->de.size) f->de.size=pos*BLK_SIZE;
       }
     }
-  } else if (!FBlkExtent(f,blk,cnt) || !BlkWriteCpp(f->dv,buf,f->de.clus+blk,cnt))
-    return false;
+  } else {
+    if (!FBlkExtent(f,blk,cnt)) return false;
+    // DskCFile.HC calls BlkWrite directly for contiguous streams.
+    if (!(guest ? BlkWriteGuestCpp(f->dv,buf,f->de.clus+blk,cnt)
+                : BlkWriteCpp(f->dv,buf,f->de.clus+blk,cnt))) return false;
+  }
   f->fblk_num = blk + cnt;
   return true;
+}
+
+extern "C" uint64_t FBlkWriteCpp(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt)
+{
+  return FBlkWrite2(f,buf,blk,cnt,false);
+}
+
+extern "C" uint64_t FBlkWriteGuestCpp(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt)
+{
+  return FBlkWrite2(f,buf,blk,cnt,true);
 }
