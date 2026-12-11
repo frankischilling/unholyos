@@ -121,6 +121,12 @@ $(DISTRO_APP_TESTS) test-ostest-prefix: test-%: $(ISO) $(BOOT_TEST)
 
 test: test-digital-logic $(DISTRO_APP_TESTS)
 
+.PHONY: test-thin-line3
+test-thin-line3: $(ISO) $(BOOT_TEST)
+	THIN_LINE3_BENCH=1 $(BOOT_TEST) --horizontal-lines "$(QEMU)" $(ISO) $(BUILD)/thin-line3
+
+test: test-thin-line3
+
 .PHONY: test-supplemental-raw
 test-supplemental-raw: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
 	mkdir -p $(BUILD)/supplemental-raw

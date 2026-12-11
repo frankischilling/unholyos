@@ -22,6 +22,8 @@ coverage table. Each mode includes reversed endpoints and clipping,
 and EQU and XOR raster operations. Three timed samples must reproduce
 the warm-up's complete 128-by-117 padded raster, count and final Z.
 The host captures each raster and checks the stock hash and count.
+`make test-thin-line3` runs those checks as part of the test suite;
+the elapsed times are reported without imposing a host-dependent limit.
 
 Reference checkout: `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
 Stock DVD SHA-256:
