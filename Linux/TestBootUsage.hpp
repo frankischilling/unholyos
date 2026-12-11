@@ -266,6 +266,8 @@ static void PrintBootUsage(const char *program)
             << " --sup1-missile-defense[-reference] qemu image.iso capture-dir\n"
             << " --sup1-rocks[-reference] qemu image.iso capture-dir\n"
             << " --sup1-chess[-reference] qemu image.iso capture-dir\n"
+            << " --sup1-dining-stars[-reference] qemu image.iso capture-dir\n"
+            << " --sup1-pilgrims[-reference] qemu image.iso capture-dir\n"
             << " --game-template[-reference] qemu image.iso capture-dir\n"
             << " --circle-trace[-reference] qemu image.iso capture-dir\n"
             << " --gr-models[-reference] qemu image.iso capture-dir\n"

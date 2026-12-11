@@ -20,7 +20,8 @@ static bool SupplementalPath(std::string_view parent,std::string_view name,
 {
   if (!installed) return !parent.empty() || SupplementalRoot(name);
   if (parent.empty()) return name=="Home";
-  if (parent=="Home/") return name=="Sup1" || name=="Sup2" || name=="Sup3";
+  if (parent=="Home/") return name=="Sup1" || name=="Sup2" || name=="Sup3" ||
+                              name=="Supplemental";
   return true;
 }
 
