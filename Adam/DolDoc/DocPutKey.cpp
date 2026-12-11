@@ -90,7 +90,7 @@ static bool DocFormatKey(CDoc &doc,int64_t ch,int64_t sc)
     return false;
   }
   if (sc&SCF_KEY_DESC)
-    SetKeyDescription(desc);
+    SetKeyDescription(desc,reinterpret_cast<uintptr_t>(DocPutKeyCpp));
   else {
     DocPutS(doc,command,StrLen(command));
     if (ch==CH_CTRLP)
