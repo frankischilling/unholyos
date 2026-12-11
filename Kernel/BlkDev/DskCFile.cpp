@@ -611,10 +611,10 @@ extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt
       int64_t spc=f->dv->spc;
       for (int64_t pos=blk,left=cnt;left;) {
         uint32_t c;
-        if (!FAT32StreamCluster(*f,pos/spc,c) || !FSetClus(f,c,pos,true))
-          return false;
         int64_t offset=pos%spc,n=spc-offset;
         if (n>left) n=left;
+        if (!FAT32StreamCluster(*f,pos/spc,c) || !FSetClus(f,c,pos,true))
+          return false;
         MemCpy(buf,f->clus_buf+offset*BLK_SIZE,n*BLK_SIZE);
         buf+=n*BLK_SIZE;pos+=n;left-=n;
       }
