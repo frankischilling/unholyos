@@ -1,0 +1,143 @@
+#pragma once
+
+static void VerifyOriginalApp(CCharacterGraphicsTest &test,std::string_view mode)
+{
+  test.vm.ResetDeadline(240s);
+  const bool keep=mode.starts_with("--keep-away");
+  const bool titanium=mode.starts_with("--titanium");
+  const std::string app=keep ? "KeepAway" : titanium ? "Titanium" : "X-Caliber";
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);Seed(12345);");
+  test.enter_setup("CBlkDev *agbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("agbd->max_blk=511;BlkDevAdd(agbd,,FALSE,TRUE);");
+  test.enter_setup("CDoc *agsaved=sys_registry_doc;");
+  test.enter_setup(R"(sys_registry_doc=DocNew("B:/AppGameRegistry.HC.Z");)");
+  test.enter_setup(R"("MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse=test.addresses("MOUSE ",{16,1,1});
+  test.enter_setup(R"("GAME %X %X %X\n",Fs,&winmgr.updates,&Fs->draw_it;)");
+  const auto [task,updates,draw]=test.addresses("GAME ");
+  const auto read=[&](uint64_t addr) {return ReadPhysical<1>(test.vm,addr)[0];};
+  const auto number=[&](uint64_t addr) {return std::bit_cast<double>(read(addr));};
+  const auto byte=[&](uint64_t addr) {return ReadPhysical<1>(test.vm,addr,'b')[0];};
+  const auto global=[&](const char *name) {return SpriteGameGlobal(test,task,name);};
+  const auto settings=task+offsetof(CTask,next_settings);
+  const auto menu=task+offsetof(CTask,cur_menu);
+  const auto animate=task+offsetof(CTask,animate_task);
+  const auto song=task+offsetof(CTask,song_task);
+  const auto ode=task+offsetof(CTask,next_ode);
+  const auto ctrl=task+offsetof(CTask,next_ctrl);
+  const auto last_ctrl=task+offsetof(CTask,last_ctrl);
+  const auto popup=task+offsetof(CTask,popup_task);
+  const auto old_draw=read(draw),old_settings=read(settings),old_menu=read(menu),
+             old_animate=read(animate),old_song=read(song),old_ode=read(ode),
+             old_ctrl=read(ctrl),old_last_ctrl=read(last_ctrl);
+  const auto first=read(updates);
+  test.cmd("ExeFile(\"T:/Apps/"+app+"/Run.HC"+(test.reference ? ".Z" : "")+"\");");
+  if (keep || !titanium) {
+    test.wait_text(keep ? "Right-Click" : "Face away from Sun in solar storm.");
+    const auto cells=test.wait_text("OKAY");
+    test.click_cell(test.visible(cells).find("OKAY"),mouse);
+    test.wait([&](const auto &) {return !read(popup);},
+              "Original application popup did not close",600);
+  } else {
+    test.wait_text("PRESS A KEY");
+    test.key("spc");
+  }
+  test.wait([&](const auto &) {
+    return read(draw)!=old_draw && read(settings)!=old_settings &&
+           read(menu)!=old_menu &&
+           (!keep || read(animate)!=old_animate) &&
+           (keep || titanium || (read(ode)!=old_ode &&
+                                 (read(ctrl)!=old_ctrl || read(last_ctrl)!=old_last_ctrl)));
+  },"Original application did not enter gameplay",1000);
+  if (keep) {
+    // Obj starts with its team, x, y, z and three velocity words.
+    const auto human=read(global("human"));
+    Check(test.in_memory(human,56),"Missing KeepAway player");
+    const auto before=number(human+8);
+    test.move_pointer(100,100,mouse);
+    test.wait([&](const auto &) {
+      return std::abs(number(human+8)-before)>4.0;
+    },"KeepAway did not move the player",800);
+    test.pointer_button(true,mouse,true);
+    test.wait([&](const auto &) {return number(human+24)>4.0;},
+              "KeepAway did not jump",800);
+    test.pointer_button(false,mouse,true);
+    std::cout<<"KeepAway followed the mouse and jumped\n";
+  } else if (titanium) {
+    const auto x=global("x"),dx=global("dx"),passes=global("main_loop_pass"),
+               bullets=global("bullets_fired");
+    const auto initial=read(passes);
+    test.wait([&](const auto &) {return read(passes)>initial+1;},
+              "Titanium did not advance its main loop",800);
+    for (const auto *direction:{"right","left"}) {
+      const int64_t sign=std::string_view(direction)=="right" ? 1 : -1;
+      const auto before=int64_t(read(x));
+      const auto fired=read(bullets);
+      KeyboardKey(test.vm,"spc",true);
+      KeyboardKey(test.vm,direction,true);
+      test.wait([&](const auto &) {
+        return int64_t(read(dx))==sign*2 &&
+               sign*(int64_t(read(x))-before)>=4 && read(bullets)>fired;
+      },"Titanium did not fire while steering",800);
+      KeyboardKey(test.vm,direction,false);
+      KeyboardKey(test.vm,"spc",false);
+      test.wait([&](const auto &) {return read(dx)==0;},
+                "Titanium did not stop steering",800);
+    }
+    std::cout<<"Titanium fired while steering in both directions\n";
+  } else {
+    const auto level_message=global("show_level_msg"),panel=global("ctrl_panel");
+    test.wait([&](const auto &) {return byte(level_message)!=0;},
+              "X-Caliber did not reach its first level",800);
+    test.key("spc");
+    test.wait([&](const auto &) {return !byte(level_message);},
+              "X-Caliber did not start its first level",800);
+    const auto radius=read(panel),fuse=read(panel+8);
+    for (unsigned i=0;i<5;i++) {
+      test.key("shift-up");
+      test.key("shift-right");
+    }
+    test.wait([&](const auto &) {
+      return read(panel)==radius+10 && read(panel+8)==fuse+10;
+    },"X-Caliber did not change the shot radius and fuse",800);
+    const auto thrust=global("human_t_right");
+    test.vm.Hmp("sendkey right 1500");
+    test.wait([&](const auto &) {return number(thrust)==200.0;},
+              "X-Caliber did not apply right thrust",800);
+    test.wait([&](const auto &) {return number(thrust)==0.0;},
+              "X-Caliber did not release right thrust",800);
+    const auto human=read(global("human"));
+    // Ship has five leading words, eight MyMass records, sixteen MySpring
+    // records, then fire_rate and reload_timeout (X-Caliber.HC).
+    constexpr size_t reload_offset=5*8+8*(sizeof(CMass)+4*8+1)+
+                                     16*(sizeof(CSpring)+2*8)+8;
+    Check(test.in_memory(human,reload_offset+8),"Missing X-Caliber ship");
+    Check(number(human+reload_offset-8)==25.0,"X-Caliber ship fire rate differs from source");
+    const auto reload=read(human+reload_offset);
+    test.key("spc");
+    test.wait([&](const auto &) {return read(human+reload_offset)!=reload;},
+              "X-Caliber did not fire its human ship",800);
+    std::cout<<"X-Caliber changed its control panel, thrust and fired\n";
+  }
+  Check(read(updates)>first && read(draw)!=old_draw,
+        "Original application stopped updating its window");
+  test.snapshot(app.c_str());
+  test.key("esc");
+  test.wait([&](const auto &cells) {
+    return read(draw)==old_draw && read(settings)==old_settings &&
+           read(menu)==old_menu && read(animate)==old_animate &&
+           read(song)==old_song && read(ode)==old_ode &&
+           read(ctrl)==old_ctrl && read(last_ctrl)==old_last_ctrl &&
+           test.visible(cells).find("T:/Apps/"+app+">")!=std::string::npos;
+  },"Original application did not restore task state",800);
+  test.cmd("Cd(\"T:/Home\");");
+  test.cmd(R"(U8 *agbody=FileRead("B:/AppGameRegistry.HC.Z");)");
+  const auto entry=keep ? "best_score0=" : "best_score=";
+  test.cmd("\"        App saved %d DONE\\n\",agbody && !!StrMatch(\""+
+           std::string(entry)+"\",agbody);");
+  test.wait_text("App saved 1 DONE");
+  test.cmd("Free(agbody);DocDel(sys_registry_doc);sys_registry_doc=agsaved;");
+  test.cmd("6*7;");
+  test.wait_text("=42");
+  std::cout<<app<<" saved its score and restored the terminal\n";
+}

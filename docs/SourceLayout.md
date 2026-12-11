@@ -2091,6 +2091,20 @@ board turn, respectively. All three verify frame updates and restoration of
 task state and terminal execution after exit. FlapBat uses a writable RAM
 disk for its score registry. The corresponding `-reference` test modes
 run the same lifecycle checks on the original DVD.
+The remaining original applications KeepAway, Titanium and X-Caliber
+are distributed with their ten unchanged files expanded from the pinned
+TempleOS DVD. The main source SHA-256 values are respectively
+`94eeb6d87f66cafb29fa32627df6e8f9fbed62f77ae6dcd55006d820ace4e025`,
+`d1832e5a5f984528d9f87ec19aee4af8927ea23bf2f063e86f67b7fa0a426231`, and
+`fd7c92aa35481075188a24c9222420739adf491fcfb54823eabfbe4e3410bd32`.
+X-Caliber's `XCCtrls.HC` has SHA-256
+`9248a6ac5f505c5d049f0e93a5e609266218a05b8163be9f71a92cd75f297a13`.
+Terry A. Davis's `Misc/OSTestSuite.HC` supplies the input sequences for
+`make test-keep-away test-titanium test-x-caliber` and their stock reference
+modes. The tests launch the original `Run.HC` files, check mouse motion and
+jumping, firing while steering, and the shot panel, thrust and firing,
+respectively. They verify score registry writes on a RAM disk and restoration
+of the original task's callbacks, menus, controls and ODE queue after exit.
 The distribution includes Terry A. Davis's original Strut application
 (`Apps/Strut/{Load,Run,Strut}.HC`) and the Zing and ElephantWalk games.
 Their files are byte-for-byte expansions from the pinned TempleOS DVD.

@@ -7,6 +7,7 @@ DISTRO_APP_TESTS += test-span
 DISTRO_APP_TESTS += test-sprite-plot-3d test-sprite-raw test-speedline-demo test-wait-cursor test-font-editor test-zoom-planes test-text-foreground
 DISTRO_APP_TESTS += test-screen-overlay
 DISTRO_APP_TESTS += test-game-template test-circle-trace test-void-args
+DISTRO_APP_TESTS += test-keep-away test-titanium test-x-caliber
 DISTRO_APP_TESTS += test-screen-compose
 DISTRO_APP_TESTS += test-horizontal-lines
 DISTRO_APP_TESTS += test-bitmap-transform
