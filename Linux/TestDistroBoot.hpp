@@ -3,6 +3,7 @@
 #include "../Adam/Gr/GrGlbls.hpp"
 #include "TestRainDrops.hpp"
 #include "TestMassSpring.hpp"
+#include "TestSpan.hpp"
 #include "TestPhysicsGames.hpp"
 #include "TestKeyboardGames.hpp"
 #include "TestSupplemental.hpp"
@@ -10,6 +11,7 @@
 #include "TestSupplementalBinRep.hpp"
 #include "TestSupplementalRuntime.hpp"
 #include "TestSpriteGames.hpp"
+#include "TestBoardGames.hpp"
 #include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
 #include "TestGrModels.hpp"
@@ -424,10 +426,14 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--digital-logic" || mode == "--digital-logic-reference" ||
       mode == "--raindrops" || mode == "--raindrops-reference" ||
       mode == "--mass-spring" || mode == "--mass-spring-reference" ||
+      mode == "--span" || mode == "--span-reference" ||
       mode == "--game-collision" || mode == "--game-collision-reference" ||
       mode == "--whap" || mode == "--whap-reference" ||
       mode == "--halogen" || mode == "--halogen-reference" ||
       mode == "--the-dead" || mode == "--the-dead-reference" ||
+      mode == "--flap-bat" || mode == "--flap-bat-reference" ||
+      mode == "--big-guns" || mode == "--big-guns-reference" ||
+      mode == "--tree-checkers" || mode == "--tree-checkers-reference" ||
       mode == "--strut" || mode == "--strut-reference" ||
       mode == "--zing" || mode == "--zing-reference" ||
       mode == "--elephant-walk" || mode == "--elephant-walk-reference" ||
@@ -620,6 +626,13 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Games/Halogen.HC","Halogen.HC","Demo/Games");
     if (mode == "--the-dead")
       VerifyHostModuleMedia(media,"Demo/Games/TheDead.HC","TheDead.HC","Demo/Games");
+    if (mode == "--flap-bat")
+      VerifyHostModuleMedia(media, "Demo/Games/FlapBat.HC",
+                             "FlapBat.HC", "Demo/Games");
+    if (mode == "--big-guns")
+      VerifyHostModuleMedia(media,"Demo/Games/BigGuns.HC","BigGuns.HC","Demo/Games");
+    if (mode == "--tree-checkers")
+      VerifyHostModuleMedia(media,"Demo/Games/TreeCheckers.HC","TreeCheckers.HC","Demo/Games");
     if (mode == "--strut")
       for (const auto *name:{"Load.HC","Run.HC","Strut.HC"})
         VerifyHostModuleMedia(media,fs::path("Apps/Strut")/name,name,"Apps/Strut");
@@ -870,6 +883,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--mass-spring")
       VerifyHostModuleMedia(media, "Demo/Games/MassSpring.HC", "MassSpring.HC",
                             "Demo/Games");
+    if (mode=="--span")
+      for (auto name:{"Install.HC","Load.HC","Run.HC","Span.HH","SpanBridge.HC",
+                       "SpanDerive.HC","SpanMain.HC","SpanNew.HC"})
+        VerifyHostModuleMedia(media,fs::path("Apps/Span")/name,name,"Apps/Span");
     if (mode=="--gr-models")
       for (auto name:{"Run.HC","Load.HC","ManGen.HC","BallGen.HC","Models.HC"})
         VerifyHostModuleMedia(media,fs::path("Apps/GrModels")/name,name,"Apps/GrModels");
@@ -1103,6 +1120,16 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--flap-bat")) {
+      VerifyFlapBat(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--big-guns") || mode.starts_with("--tree-checkers")) {
+      VerifyBoardGame(test,mode.starts_with("--big-guns"));
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--sup1-")) {
       VerifySupplementalGame(test,mode);
       vm.Quit();
@@ -1318,6 +1345,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--digital-logic") || mode.starts_with("--raindrops") ||
         mode.starts_with("--mass-spring") || mode.starts_with("--gr-models") ||
+        mode.starts_with("--span") ||
         mode.starts_with("--budget") || mode.starts_with("--psalmody") ||
         mode.starts_with("--pan-text") || mode.starts_with("--palette-demo") ||
         mode.starts_with("--text-foreground") ||
@@ -1352,6 +1380,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyRainDrops(test);
       else if (mode.starts_with("--gr-models"))
         VerifyGrModels(test);
+      else if (mode.starts_with("--span"))
+        VerifySpan(test);
       else if (mode.starts_with("--budget"))
         VerifyBudget(test);
       else if (mode.starts_with("--psalmody"))
