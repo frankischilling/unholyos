@@ -1,0 +1,133 @@
+# Scheduled desktop and TreeCheckers frames
+
+The original `Demo/Games/TreeCheckers.HC` draws its map, fills the
+background and units, and plots the links on each window-manager
+refresh. The desktop case uses 40 lines of fixed terminal text. Neither
+workload forces refreshes or changes the refresh deadline.
+
+`Linux/Fixtures/ScheduledFramesProbe.HC` temporarily chains the original
+final screen callback. After eight warm-up frames, it records 91
+timestamps, refresh-start times, and window update counters. The host
+requires consecutive update counters and observes the final update's
+completion. The intervals measure the cadence at the final screen
+callback; the work interval begins at the window manager's normal
+refresh-start timestamp and ends before VGA presentation. This is not
+a hardware scan-out latency measurement. The callback is restored after
+the game.
+
+The desktop input measurement starts when the host injects the first
+key and ends when the character appears in TextBase. The game input
+measurement starts when the host releases the already-processed mouse
+press and ends when `cur_player` changes. Both include QMP and polling
+latency and should be interpreted as host-observed response times.
+
+The game remains byte-for-byte unchanged. The test selects size five
+through the actual popup, checks 16 units per player, and verifies the
+map hash `C6790E3A6A968265`. While player zero is active, it waits for the
+stock blink-off screen crop (pixels x=64..639, y=8..479, RGB FNV-1a
+`11B699A32AFA4482`). The clock row and the king/pointer region are
+excluded. The original turn, callback, settings, menu, and terminal
+restoration checks remain in place.
+
+## Flood-fill traversal
+
+The initial GCC profile at `ce90f9b35989e3acd3c481ea9fdc8c2ca6545d00`
+recorded 7,772 samples during 90 TreeCheckers frame intervals. The
+leading routines were `GrRayStart` (1,399), `GrFloodFillRay` (1,369),
+`GrRayX` (1,276), `GrRayLenMinus` (1,164), `GrPixelVisible` (1,081),
+`GrRayLen` (545), and `IsPixCovered0Cpp` (245). Together these account
+for 7,079 samples. The desktop profile contained 2,318 idle samples out
+of 2,630; no comparable desktop CPU bottleneck was established.
+
+The reference `Adam/Gr/GrPrimatives.HC::GrFloodFillRay` tries each
+candidate of a preceding span, from right to left. In
+`Adam/Gr/GrBitMap.HC::GrRayLenMinus`, an inaccessible or nonmatching
+initial pixel returns zero and makes no changes. The native
+`GrSkipRaySeeds` batches those zero results for bounded solid fills on
+one CPU. It checks the same initial window and bitmap bounds, skips
+covered character cells, and tests aligned groups of eight nonmatching
+pixels without changing the order of successful rays. All successful
+calls still use `GrRayLenMinus` and `GrRayLen` in the original state
+machine. Depth, boundary-color, dithering, extent and nearest-distance
+cases retain the original traversal.
+
+`FloodSpanBench.HC` checks the existing stock counts, full bitmap
+hashes, RNG state, covered-window behavior, and restored drawing state.
+Two additional patterns exercise rejected seed runs between connected
+spans, with target bytes 0 and 128, differing low/high bits and a padded
+73-pixel stride. The stock DVD returns 522 pixels and hashes
+`A992A6A367132215` and `EAF712775AC6FB15`.
+
+## Reproduction
+
+The reference checkout is `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
+The DVD SHA-256 is
+`3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b`.
+Tests use QEMU 8.2.2, `pc`, `qemu64`, one vCPU, 512 MiB RAM and
+real-time RTC, GCC 13.3.0 and Clang 20.1.2. Scheduled samples were run sequentially on host CPU 14
+with the same VM settings. Other work on the shared host can still
+affect measurements.
+
+```sh
+make -j6 BUILD=build/gcc build/gcc/unholyos.iso build/gcc/Linux/TestBoot
+make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 \
+  build/clang/unholyos.iso build/clang/Linux/TestBoot
+SCHEDULED_FRAMES=1 taskset -c 14 build/gcc/Linux/TestBoot --tree-checkers \
+  qemu-system-x86_64 build/gcc/unholyos.iso build/gcc-scheduled
+SCHEDULED_FRAMES=1 taskset -c 14 build/clang/Linux/TestBoot --tree-checkers \
+  qemu-system-x86_64 build/clang/unholyos.iso build/clang-scheduled
+SCHEDULED_FRAMES=1 taskset -c 14 build/gcc/Linux/TestBoot --tree-checkers-reference \
+  qemu-system-x86_64 /path/to/TempleOS.iso build/stock-scheduled
+SCHEDULED_PROFILE=1 taskset -c 14 build/gcc/Linux/TestBoot --tree-checkers \
+  qemu-system-x86_64 build/gcc/unholyos.iso build/gcc-scheduled-profile
+build/gcc/Linux/TestBoot --flood-spans qemu-system-x86_64 \
+  build/gcc/unholyos.iso build/gcc-flood-spans
+build/gcc/Linux/TestBoot --flood-spans-reference qemu-system-x86_64 \
+  /path/to/TempleOS.iso build/stock-flood-spans
+```
+
+The optional profile records the guest's timer samples in
+`desktop-profile.bin` and `tree-checkers-profile.bin`. Attribute
+little-endian 64-bit addresses using the matching kernel ELF's symbols
+and disassembly. The unprofiled timing cases do not start the profiler.
+The timestamp arrays are saved in each test's capture directory.
+
+## Scheduled measurements
+
+The final paired unprofiled samples were run in this order: GCC
+baseline, GCC candidate, Clang baseline, Clang candidate, stock DVD.
+Each row covers 90 consecutive intervals, not a draw-only loop.
+
+| Guest | Desktop FPS | Desktop p95 ms | Desktop >50 ms | Game FPS | Game p50 ms | Game p95 ms | Game max ms | Game >50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| GCC baseline | 30.02 | 39.58 | 0 | 13.79 | 71.81 | 92.06 | 97.68 | 90 |
+| GCC candidate | 29.95 | 38.85 | 0 | 29.60 | 33.21 | 44.81 | 51.20 | 1 |
+| Clang baseline | 29.96 | 39.73 | 0 | 12.91 | 76.03 | 95.15 | 104.60 | 90 |
+| Clang candidate | 29.97 | 37.84 | 0 | 28.73 | 34.45 | 42.96 | 50.24 | 1 |
+| Stock DVD | 29.87 | 40.01 | 0 | 20.96 | 46.88 | 60.16 | 69.88 | 26 |
+
+| Guest | Desktop key-to-text ms | Game release-to-turn ms | Game pre-presentation p50 ms | Game pre-presentation p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| GCC baseline | 73.08 | 212.85 | 71.34 | 91.44 |
+| GCC candidate | 104.14 | 110.87 | 29.62 | 39.90 |
+| Clang baseline | 138.61 | 216.34 | 75.42 | 94.58 |
+| Clang candidate | 110.38 | 79.63 | 33.08 | 40.84 |
+| Stock DVD | 109.76 | 158.84 | 46.02 | 59.19 |
+
+Earlier unprofiled samples on the same affinity recorded 9.90 FPS
+(GCC baseline), 9.65 FPS (Clang baseline), 15.64 FPS (stock) and
+18.49 FPS (GCC candidate). The first GCC candidate sample had a
+69.06 ms game p95 and 156.19 ms release-to-turn latency. Its desktop
+had two intervals over 50 ms. Shared-host variation is material;
+the paired runs support the game improvement, not a claim of better
+desktop input response. The refresh policy itself is unchanged.
+
+Both compiler builds passed the complete scheduled test, and the
+pinned stock DVD passed the same input, raster, and restoration checks.
+The production and test kernel images built with both compilers.
+The focused flood suite matched all four fill-mode fingerprints, all
+five window cases, and both new rejected-seed cases on GCC, Clang and
+the stock DVD. Two initial concurrent native flood-test boots timed
+out before kernel entry; the sequential retries passed.
+These results cover the measured game and desktop workloads and the
+listed fill cases, not all games or all graphics operations.
