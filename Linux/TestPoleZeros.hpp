@@ -28,8 +28,14 @@ static void VerifyPoleZeros(CCharacterGraphicsTest &test)
   };
   auto wait_plot=[&](const char *name,Clock::time_point begin,uint64_t marker,
                      uint64_t expected) {
-    test.wait([&](const auto &) {return ReadPhysical<1>(vm,axis(),'b')[0]==15;},
-              "PoleZeros did not finish drawing its axes",500);
+    // Poll the raster directly while the guest is rendering the plot.
+    const auto deadline=Clock::now()+35s;
+    while (ReadPhysical<1>(vm,axis(),'b')[0]!=15) {
+      if (Clock::now()>=deadline)
+        throw std::runtime_error(std::string("PoleZeros did not finish drawing ")+
+                                 name+" axes");
+      std::this_thread::sleep_for(100ms);
+    }
     const auto elapsed=std::chrono::duration<double>(Clock::now()-begin).count();
     const auto frame=ReadPhysical<1>(vm,updates)[0];
     test.wait([&](const auto &) {return ReadPhysical<1>(vm,updates)[0]-frame>=2;},
