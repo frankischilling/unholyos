@@ -26,12 +26,22 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive)
   const char *cwd = task.cur_dir ? task.cur_dir : "/";
   if (name[1] == ':') {
     auto *selected = Let2DrvCpp(*name, false);
-    if (!selected && bad_drive)
-      *bad_drive = true;
-    if (!selected || !ReadableFS(*selected))
+    if (!selected) {
+      if (bad_drive)
+        *bad_drive = true;
       return false;
-    if (selected != dv)
+    }
+    if (selected != dv) {
+      if (!BlkDevChkCpp(selected->bd, false)) {
+        if (bad_drive)
+          *bad_drive = true;
+        return false;
+      }
+      // Cd uses Drv when the drive changes, including its failure state.
+      if (!DrvCpp(*name))
+        return false;
       cwd = "/";
+    }
     dv = selected;
     name += 2;
   }
@@ -72,6 +82,20 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive)
     } else if (size == 1 && *part == '~') {
       auto *selected = Let2DrvCpp('~', false);
       if (selected) {
+        if (selected != dv) {
+          if (!BlkDevChkCpp(selected->bd, false)) {
+            if (bad_drive)
+              *bad_drive = true;
+            Free(dir);
+            Free(input);
+            return false;
+          }
+          if (!DrvCpp('~')) {
+            Free(dir);
+            Free(input);
+            return false;
+          }
+        }
         dv = selected;
         len = home_len;
         MemCpy(dir, home, len + 1);

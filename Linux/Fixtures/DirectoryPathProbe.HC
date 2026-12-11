@@ -78,6 +78,23 @@ U0 DirectoryPathProbe()
     checks|=256;
   Free(path);
   Free(out);
+  DocClear(doc,1);
+
+  if (Cd("::/") && Fs->cur_dv!=Let2Drv('B')) {
+    DrvEnable('B',FALSE);
+    found=Cd("B:/");
+    path=DirCur;
+    out=DocSave(doc);
+    if (!found && !StrCmp(path,"B:/") &&
+        StrMatch("File System Not Supported",out)) checks|=512;
+    Free(path);
+    Free(out);
+    if (Cd("B:/") && Fs->cur_dv==Let2Drv('B') &&
+        !StrCmp(Fs->cur_dir,"/")) checks|=1024;
+    DrvEnable('B',TRUE);
+    if (Cd("B:/PathDiag/Sub") && !StrCmp(Fs->cur_dir,"/PathDiag/Sub"))
+      checks|=2048;
+  }
 done:
   Fs->put_doc=saved_doc;
   Cd(saved);
