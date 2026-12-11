@@ -23,7 +23,10 @@ Bool Fat32LongStream(Bool create)
           f->file_clus_num==(blocks-1)/f->dv->spc &&
           !MemCmp(src+bytes-f->dv->spc*BLK_SIZE,f->clus_buf,f->dv->spc*BLK_SIZE) &&
           FBlkRead(f,dst,127,2) && !MemCmp(src+127*BLK_SIZE,dst,2*BLK_SIZE) &&
-          f->fblk_num==129 && f->file_clus_num==128/f->dv->spc;
+          f->fblk_num==129 && f->file_clus_num==128/f->dv->spc &&
+          FBlkRead(f,dst,1,blocks-2) && !MemCmp(src+BLK_SIZE,dst,bytes-2*BLK_SIZE) &&
+          f->fblk_num==blocks-1 && f->file_clus_num==(blocks-2)/f->dv->spc &&
+          FBlkRead(f,dst) && !MemCmp(src+bytes-BLK_SIZE,dst,BLK_SIZE);
       FClose(f);
     }
     if (okay) {
@@ -45,6 +48,14 @@ U0 Fat32LongStreamProbe()
   CBlkDev *bd=Let2BlkDev('C',FALSE);
   I64 flags;
   Bool create,okay=FALSE;
+  if (!bd) {
+    bd=BlkDevNextFreeSlot('C',BDT_ATA);
+    bd->base0=0x1F0;
+    bd->base1=0x3F4;
+    bd->unit=0;
+    BlkDevAdd(bd,,FALSE,FALSE);
+    bd=Let2BlkDev('C',FALSE);
+  }
   if (bd) {
     flags=bd->flags;
     create=!FileFind("C:/LONG.BIN");
