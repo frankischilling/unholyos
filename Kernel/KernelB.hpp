@@ -998,6 +998,7 @@ extern "C" int64_t DirCpp(const char *mask, uint8_t full);
 extern "C" uint64_t CdCpp(const char *name, uint8_t make_dirs);
 uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive);
 extern "C" uint64_t IsDirCpp(const char *name);
+uint64_t IsDirChecked(const char *name,bool *bad_drive);
 extern "C" uint64_t DirMkCpp(const char *filename, int64_t entry_cnt);
 extern "C" void PutDirLinkCpp(const char *name, const char *full_name);
 extern "C" void PutFileLinkCpp(const char *filename, const char *full_name,

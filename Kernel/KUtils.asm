@@ -408,7 +408,7 @@ EXTERN FifoU8PeekCpp,FifoU8FlushCpp,FifoU8CntCpp
 EXTERN FifoI64NewCpp,FifoI64DelCpp,FifoI64InsCpp,FifoI64RemCpp
 EXTERN FifoI64PeekCpp,FifoI64FlushCpp,FifoI64CntCpp
 EXTERN QSortCpp,QSortI64Cpp,LstMatchCpp
-EXTERN FileReadGuestCpp,FileNameAbsCpp,DirNameAbsCpp,DirCurCpp,DirFileCpp,ExtChgCpp,ExtDftCpp
+EXTERN FileReadGuestCpp,FileNameAbsCpp,DirNameAbsCpp,DirCurGuestCpp,DirFileGuestCpp,ExtChgCpp,ExtDftCpp
 EXTERN RedSeaFileReadCpp,FAT32FileReadCpp,ISO1FileReadCpp,RedSeaFileWriteCpp,FAT32FileWriteCpp
 EXTERN FileExtDotCpp
 EXTERN FileExtRemCpp
@@ -932,8 +932,8 @@ HOLYC_CPP RedSeaFileWriteHC,RedSeaFileWriteCpp,7
 HOLYC_CPP FAT32FileWriteHC,FAT32FileWriteCpp,7
 HOLYC_CPP FileNameAbsHC,FileNameAbsCpp,2
 HOLYC_CPP DirNameAbsHC,DirNameAbsCpp,1
-HOLYC_CPP DirCurHC,DirCurCpp,2
-HOLYC_CPP DirFileHC,DirFileCpp,3
+HOLYC_CPP DirCurHC,DirCurGuestCpp,2
+HOLYC_CPP DirFileHC,DirFileGuestCpp,3
 HOLYC_CPP ExtChgHC,ExtChgCpp,2
 HOLYC_CPP ExtDftHC,ExtDftCpp,2
 HOLYC_CPP FileExtDotHC,FileExtDotCpp,1

@@ -1006,10 +1006,10 @@ constexpr CTextProbe file_write_path_probe{
     "file-write-path", "/FileWritePathProbe.HC", "", "File write path ",
     "File write path ", "File write path 7FF\n", {}, true};
 constexpr std::string_view drive_path_exceptions[]{
-    "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv"};
+    "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv"};
 constexpr CTextProbe drive_path_exception_probe{
     "drive-path-exception", "/DrivePathExceptionProbe.HC", "", "Drive path exceptions ",
-    "Drive path exceptions ", "Drive path exceptions 7FF\n", drive_path_exceptions, true};
+    "Drive path exceptions ", "Drive path exceptions 3FFF\n", drive_path_exceptions, true};
 constexpr CTextProbe storage_lifecycle_probes[]{
     {"storage-lifecycle", "/StorageLifecycleProbe.HC", "", "Storage lifecycle ",
      "Storage lifecycle ", "Storage lifecycle 1FFF\n", {}, true},
