@@ -12,10 +12,11 @@ extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc)
     return;
   }
   const char *desc = nullptr;
+  const auto handler = reinterpret_cast<uintptr_t>(DocKeyCommandCpp);
   const bool ctrl = sc & SCF_CTRL, shift = sc & SCF_SHIFT;
   if (sc & SCF_ALT) {
     if (ch == CH_BACKSPACE && !ctrl && !shift)
-      SetKeyDescription("Edit/Undo");
+      SetKeyDescription("Edit/Undo",handler);
     return;
   }
   if (!ctrl && ch >= 0 && ch <= UINT8_MAX &&
@@ -24,7 +25,7 @@ extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc)
     const uint64_t arg = reinterpret_cast<uintptr_t>(name);
     auto *text = name ? MStrPrintCpp("Char  /'%s'", 1, &arg) : nullptr;
     if (text)
-      SetKeyDescription(text);
+      SetKeyDescription(text,handler);
     Free(text);
     Free(name);
     return;
@@ -146,5 +147,5 @@ extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc)
       break;
     }
   if (desc)
-    SetKeyDescription(desc);
+    SetKeyDescription(desc,handler);
 }

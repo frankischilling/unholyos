@@ -205,3 +205,49 @@ static void VerifySupplementalEditing(CCharacterGraphicsTest &test)
     throw std::runtime_error("Original SortHeader produced different bytes\n"+test.visible(cells));
   std::cout<<"Original SortHeader sorted both sections and declarations (103 bytes, CF69814E91ED21A)\n";
 }
+
+static void VerifySupplementalKeyHelp(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/SupplementalKeyHelpProbe.HC"),true);
+  else
+    test.cmd(R"(ExeFile("T:/Linux/Fixtures/SupplementalKeyHelpProbe.HC");)");
+  test.wait_text("KH 15 DONE");
+  const auto source=fs::absolute("Home/Supplemental/Sup1Utils/PressKeyHelp.HC");
+  if (test.reference)
+    test.upload(source,true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("T:/Home/Supplemental/Sup1Utils/PressKeyHelp.HC.Z");)");
+  test.wait_text("Press keys to show hndlr code.");
+  test.key("ctrl-b");
+  const auto command=test.reference ? "KeyDescSet(\"Cmd /Toggle Border\")" :
+    "DocKeyCommandCpp(int64_t ch";
+  test.wait_text(command);
+  test.snapshot("key-help-command");
+  test.key("shift-esc");
+  test.wait([&](const auto &cells) {
+    return test.visible(cells).find(command)==std::string::npos;
+  },"Command source editor did not close");
+  test.key("ctrl-u");
+  // GCC and Clang can map the same native handler entry to different
+  // lines in this translation unit because of inlining.
+  const auto format_open=[&](const auto &cells) {
+    const auto screen=test.visible(cells);
+    if (test.reference)
+      return screen.find("KeyDescSet(\"Dol /Underline On\")")!=std::string::npos;
+    return screen.find("DocPutKeyCpp(CDoc *doc")!=std::string::npos ||
+           screen.find("static bool DocFormatKey(CDoc &doc")!=std::string::npos;
+  };
+  test.wait(format_open,"Formatting handler source did not open");
+  test.snapshot("key-help-format");
+  test.key("shift-esc");
+  test.wait([&](const auto &cells) {
+    return !format_open(cells);
+  },"Formatting source editor did not close");
+  test.key("shift-esc");
+  test.cmd(R"("        KH EXIT DONE\n";)");
+  test.wait_text("KH EXIT DONE");
+  std::cout<<"Original PressKeyHelp opens command and formatting handler sources\n";
+}
