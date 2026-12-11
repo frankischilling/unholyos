@@ -28,6 +28,30 @@ static void VerifySupplementalPointRecords(CCharacterGraphicsTest &test)
   std::cout<<"Original Circuit.HC compile and point record checks passed\n";
 }
 
+static void VerifySupplementalSpriteConversion(CCharacterGraphicsTest &test,const fs::path &media)
+{
+  test.vm.ResetDeadline(240s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  const auto root=test.reference ? "T:/" : "T:/Home/Supplemental/";
+  if (test.reference) {
+    const char *media_dir=std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
+    Check(media_dir,"Missing supplemental reference media directory");
+    ChangeDVD(test.vm,fs::path(media_dir)/"TOS_Supplemental1.ISO.C");
+    test.cmd("DskChg('T');");
+  }
+  test.cmd("DocClear(,1);\"        Sprite source %d DONE\\n\",ExeFile(\""+std::string(root)+"Sup1Utils/CvtSprite300.HC.Z\",CCF_JUST_LOAD);");
+  test.wait_text("Sprite source 1 DONE");
+  if (test.reference) {
+    ChangeDVD(test.vm,media);
+    test.cmd("DskChg('T');");
+    test.upload(fs::absolute("Linux/Fixtures/SupplementalSpriteProbe.HC"),true);
+  } else
+    test.cmd(R"(DocClear(,1);ExeFile("T:/Linux/Fixtures/SupplementalSpriteProbe.HC");)");
+  test.wait_text("Sprite conversion 1 DONE");
+  test.snapshot("sprite-conversion");
+  std::cout<<"Original CvtSprite300.HC converted three packed sprite elements\n";
+}
+
 static void VerifySupplementalProcessorDefines(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(150s);
