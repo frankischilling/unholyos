@@ -479,6 +479,7 @@ DISK_DEMOS += Demo/Dsk/DskRaw.HC Demo/Dsk/FPrintF.HC
 GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC Demo/Games/MassSpring.HC
 GAME_DEMOS += Demo/Games/Collision.HC Demo/Games/Whap.HC
 GAME_DEMOS += Demo/Games/CircleTrace.HC Demo/Templates/Game1.HC
+GAME_DEMOS += Demo/Games/Halogen.HC Demo/Games/TheDead.HC
 APP_FILES := $(addprefix Apps/Logic/,Load.HC Logic.HC Run.HC) $(addprefix Apps/TimeClock/,Load.HC Install.HC TimeClk.HC) \
 	$(addprefix Apps/GrModels/,Run.HC Load.HC ManGen.HC BallGen.HC Models.HC)
 CLASS_META_DEMO := Demo/ClassMeta.HC Demo/LastClass.HC
