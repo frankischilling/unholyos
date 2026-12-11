@@ -48,6 +48,7 @@ make -j4 test-distro-boot
 make -j4 test-post-install
 make -j4 test-supplemental-install
 make -j4 test-supplemental-raw
+make -j4 test-supplemental-binrep
 ```
 
 The media check reads all 346 supplemental files in each layout from the
@@ -74,6 +75,15 @@ cache, and writes use the existing filesystem's allocation and bounds checks.
 The native writers zero unused sector padding rather than reading past a
 caller's logical buffer. The ISO9660 check is native-only; the reference test
 does not establish parity for that filesystem's raw reader.
+
+The BinRep test runs the original `Sup1Utils/BinRep.HC` against a small
+guest-compiled TOSB module. The compiler seeds the patch-table `IET_*`
+tags and `IEF_IMM_NOT_REL` flag from the pinned `Kernel/KernelA.HH`.
+The AOT fixture asserts every value, and BinRep must report the absolute
+address record and both exports before the module is loaded and its function
+called. The stock comparison (`--supplemental-binrep-reference`) transfers
+the same source bytes to a RAM disk and includes the original `KernelA.HH`
+when compiling the fixture, since stock AOT starts without those defines.
 
 These checks establish packaging, file access and the exercised utility
 behavior; they do not establish execution compatibility for every supplemental

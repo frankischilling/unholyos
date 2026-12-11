@@ -7,6 +7,7 @@
 #include "TestKeyboardGames.hpp"
 #include "TestSupplemental.hpp"
 #include "TestSupplementalRaw.hpp"
+#include "TestSupplementalBinRep.hpp"
 #include "TestSupplementalRuntime.hpp"
 #include "TestSpriteGames.hpp"
 #include "TestSupplementalGames.hpp"
@@ -488,6 +489,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--disk-demos" || mode == "--disk-demos-reference" ||
       mode == "--file-templates" || mode == "--file-templates-reference" ||
       mode == "--supplemental-raw" || mode == "--supplemental-raw-reference" ||
+      mode == "--supplemental-binrep" || mode == "--supplemental-binrep-reference" ||
       mode == "--supplemental-runtime" || mode == "--supplemental-runtime-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
@@ -1135,6 +1137,14 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-raw")) {
       VerifySupplementalRaw(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-binrep")) {
+      if (!reference)
+        VerifyHostModuleMedia(media,"Linux/Fixtures/BinRepPatchProbe.HC",
+                              "BinRepPatchProbe.HC","Linux/Fixtures");
+      VerifySupplementalBinRep(test);
       vm.Quit();
       return 0;
     }
