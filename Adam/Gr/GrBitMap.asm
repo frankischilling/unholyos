@@ -8,3 +8,56 @@ EXTERN GrBlotGuestCpp,GrBitMap4ToBitMap8,DCDiffGuestCpp
 HOLYC_CPP GrBlotHC,GrBlotGuestCpp,4
 HOLYC_CPP GrBitMap4ToBitMap8HC,GrBitMap4ToBitMap8,4
 HOLYC_CPP DCDiffHC,DCDiffGuestCpp,2
+
+GLOBAL GrProbabilityDepthSpan
+
+; GrBitMap.HC: GrHLine/GrVLine probability dither on an unobstructed
+; depth span. SysV arguments are pixels, depth, count, stride, z, dz,
+; probability address and packed primary/alternate colors. Sample before
+; drawing and after every position, even if depth rejects the pixel.
+GrProbabilityDepthSpan:
+	PUSH	RBX
+	PUSH	RBP
+	PUSH	R12
+	PUSH	R13
+	PUSH	R14
+	PUSH	R15
+	MOV	R10,RDX
+	MOV	R11,RCX
+	MOV	RBX,[RSP+56]
+	MOVZX	R15D,WORD [RSP+64]
+	MOV	RBP,LIN_CONGRUE_A
+	MOV	R12,LIN_CONGRUE_C
+	MOV	R13,[FS:0]
+	XOR	R14D,R14D
+	RAND_STEP R13,RBP,R12,RCX
+.pixel:
+	MOVZX	EAX,AX
+	MOV	ECX,R15D
+	SHR	ECX,8
+	CMP	RAX,[RBX]
+	CMOVAE	ECX,R15D
+	MOV	RDX,R8
+	SHR	RDX,32
+	TEST	EDX,EDX
+	JS	.next
+	CMP	EDX,[RSI]
+	JG	.next
+	MOV	[RSI],EDX
+	MOV	[RDI],CL
+	INC	R14
+.next:
+	RAND_STEP R13,RBP,R12,RCX
+	ADD	RDI,R11
+	LEA	RSI,[RSI+R11*4]
+	ADD	R8,R9
+	DEC	R10
+	JNZ	.pixel
+	MOV	RAX,R14
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	RBP
+	POP	RBX
+	RET
