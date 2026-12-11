@@ -49,6 +49,13 @@ its drawing alias before forwarding the exception. In
 `ACMan` to the native routines in `Adam/AutoComplete/ACFill.cpp`. The original
 declarations supply the optional popup parent. Dictionary choices start at
 zero and symbol choices start at one, as in `Adam/AutoComplete/ACFill.HC`.
+`Adam/AutoComplete/ACTask.cpp::ACDocRst` now resets the document with
+`DocRst`, preserves the task's existing right and bottom bounds when setting
+the new origin, and hides the cursor, following `ACTask.HC`. The
+`test-autocomplete-reset` boot test exercises a stale form flag and visible
+cursor before typing a new prefix. Both native toolchains and the original
+DVD report the same reset flags (`0x1000400C00`); the test checks the form,
+minimum-size and cursor flags, not exact pane dimensions.
 
 `Adam/DolDoc/DocBin.asm` and `Adam/DolDoc/DocPutS.asm` supply the stack adapters
 for `DocBinDel`, `DocDump`, `DocD`, `DocDm` and `DocPutLine`. The binary delete

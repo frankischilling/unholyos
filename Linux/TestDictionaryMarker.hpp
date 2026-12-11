@@ -50,3 +50,29 @@ static void VerifyDictionaryMarker(CCharacterGraphicsTest &test)
   test.cmd("ACScanProbe;");
   result("AC scan 2047 2051 2051 8D5EB8099C9CF2B3 ");
 }
+
+static void VerifyAutoCompleteReset(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(150s);
+  test.cmd("WinMax;AutoComplete(1);");
+  test.wait_text("AutoComplete is in StandBy");
+  test.cmd("CDoc *ar_doc=DocPut(ac.task);");
+  test.cmd(R"("  ACR %X %X %X\n",ac.task,&ar_doc->flags,&ac.partial_len;)");
+  const auto [task,flags,partial]=test.addresses("ACR ");
+  test.cmd("ar_doc->flags|=DOCF_FORM;ar_doc->flags&=~DOCF_HIDE_CURSOR;");
+  test.type("ACDDef");
+  test.wait([&](const auto &cells) {
+    return test.visible(cells).find("Word:ACDDef")!=std::string::npos &&
+           ReadPhysical<1>(test.vm,partial)[0]==6;
+  },"AutoComplete did not refresh the active prefix",600);
+  const auto doc_flags=ReadPhysical<1>(test.vm,flags)[0];
+  const auto right=ReadPhysical<1>(test.vm,task+offsetof(CTask,win_right))[0];
+  const auto bottom=ReadPhysical<1>(test.vm,task+offsetof(CTask,win_bottom))[0];
+  std::cout<<"AutoComplete reset flags "<<std::hex<<doc_flags<<std::dec
+           <<" right "<<right<<" bottom "<<bottom<<"\n";
+  Check(!(doc_flags&DOCF_FORM) && (doc_flags&DOCF_SIZE_MIN) &&
+        (doc_flags&DOCF_HIDE_CURSOR),"AutoComplete did not reset document flags and hide its cursor");
+  test.key("shift-esc");
+  test.cmd("AutoComplete(0);6*7;");
+  test.wait_text("=42");
+}
