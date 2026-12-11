@@ -40,7 +40,7 @@ constexpr std::string_view string_utilities_output =
     "SU allocated BE99495FCBE0B285\n"
     "SU find 0 0 0 0 6 6 19 15\n"
     "SU empty 0 0 0 0 4 4 -1 -1\n"
-    "String utilities 7FF\n";
+    "String utilities 7FFF\n";
 
 constexpr std::string_view float_scan_output =
     "FS empty 0 0\n"

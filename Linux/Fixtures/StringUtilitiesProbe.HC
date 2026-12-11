@@ -99,6 +99,20 @@ U0 StringUtilitiesProbe()
   p=(*alloc)("  aB  ",SUF_REM_LEADING|SUF_REM_TRAILING|SUF_TO_UPPER,0);
   if (!StrCmp(p,"AB")) res|=1024;
   Free(p);
+  StrCpy(a,"a\x80" "b\x80" "c");
+  if (StrFirstOcc(a,"\x80")==a+1 && StrLastOcc(a,"\x80")==a+3 &&
+      !StrFirstRem(a,"\x80") && !StrCmp(a,"b\x80" "c") &&
+      StrLastRem(a,"\x80",b)==b && !StrCmp(a,"b") && !StrCmp(b,"c"))
+    res|=0x800;
+  StrCpy(a,"a/b");
+  if (!StrFirstOcc(a,NULL) && !StrLastOcc(a,NULL) &&
+      StrFirstRem(a,NULL,b)==b && !*a && !StrCmp(b,"a/b"))
+    res|=0x1000;
+  StrCpy(a,"a/b"); StrCpy(a+32,"/");
+  if (StrFirstRem(a,a+32,a+32)==a+32 && !*a && !StrCmp(a+32,"a/b"))
+    res|=0x2000;
+  StrCpy(a,"x/y/");
+  if (!StrFirstRem(a,a+3) && !StrCmp(a,"y/")) res|=0x4000;
   "String utilities %X\n",res;
 }
 
