@@ -2,6 +2,44 @@
 
 static void ChangeDVD(CMonitor &vm,const fs::path &media);
 
+static void VerifySupplementalProcessorDefines(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(150s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  // Kernel/KernelA.HH, Processor: interrupt vectors and RFLAGS bit positions.
+  constexpr const char *checks[]{
+    "I_DIV_ZERO==0&&I_SINGLE_STEP==1&&I_NMI==2&&I_BPT==3&&I_PAGE_FAULT==14",
+    "I_TIMER==32&&I_MP_CRASH==48&&I_WAKE==49&&I_DBG==50&&I_USER==64",
+    "RFLAGf_CARRY==0&&RFLAGf_PARITY==2&&RFLAGf_AUX_CARRY==4&&RFLAGf_ZERO==6&&RFLAGf_SIGN==7",
+    "RFLAGf_TRAP==8&&RFLAGf_INT==9&&RFLAGf_DIR==10&&RFLAGf_OVERFLOW==11",
+    "RFLAGf_IOPL0==12&&RFLAGf_IOPL1==13&&RFLAGf_NESTED_TASK==14&&RFLAGf_RESUME==16",
+    "RFLAGf_V8086==17&&RFLAGf_ALIGN_CHECK==18&&RFLAGf_VINT==19&&RFLAGf_VINT_PENDING==20&&RFLAGf_ID==21",
+    "RFLAGG_START==0&&RFLAGG_NORMAL==512"};
+  for (size_t i=0;i<std::size(checks);i++) {
+    const auto marker="PD"+std::to_string(i)+" ";
+    test.cmd("DocClear(,1);\"        "+marker+"%d DONE\\n\","+checks[i]+";");
+    test.wait_text(marker+"1 DONE");
+  }
+  constexpr auto path="Sup1CodeScraps/Mem/PageTableEntries.HC";
+  const auto source=fs::absolute(fs::path("Home/Supplemental")/path);
+  const auto dst=test.reference ? "B:/PageTableEntries.HC" :
+      "T:/Home/Supplemental/"+std::string(path)+".Z";
+  if (test.reference) {
+    test.cmd("CBlkDev *pdbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+    test.cmd("pdbd->max_blk=511;BlkDevAdd(pdbd,,0,1);");
+    test.cmd("DocClear(,1);");
+    test.upload(source,false,false);
+    test.cmd("\"        Page source %d DONE\\n\",!!FileWrite(\""+dst+"\",cgprobe,"+
+             std::to_string(fs::file_size(source))+");Free(cgprobe);");
+    test.wait_text("Page source 1 DONE");
+  }
+  // Compile the original interrupt handler without triggering the page fault demo.
+  test.cmd("DocClear(,1);\"        Page compile %d DONE\\n\",ExeFile(\""+dst+"\",CCF_JUST_LOAD);");
+  test.wait_text("Page compile 1 DONE");
+  test.snapshot("page-table-compile");
+  std::cout<<"Processor defines and original PageTableEntries.HC compile passed\n";
+}
+
 static void VerifySupplementalRuntime(CCharacterGraphicsTest &test,const fs::path &boot_media)
 {
   test.vm.ResetDeadline(300s);
