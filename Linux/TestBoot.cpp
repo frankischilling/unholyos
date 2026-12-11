@@ -1165,6 +1165,7 @@ int main(int argc, char **argv)
   }
   if ((argc==5 || argc==6) &&
       (mode=="--fat32-cluster" || mode=="--fat32-cluster-reference" ||
+       mode=="--fat32-cluster-protect" || mode=="--fat32-cluster-protect-reference" ||
        mode=="--fat-sector-cache" || mode=="--fat-sector-cache-reference" ||
        mode=="--disk-check" || mode=="--disk-check-reference" ||
        mode=="--disk-check-source")) {
@@ -1175,14 +1176,13 @@ int main(int argc, char **argv)
     std::span<const CTextProbe> probes=sector_cache
         ? std::span<const CTextProbe>(fat_sector_cache_probes)
         : disk_check ? std::span(&disk_check_probe,1)
-                     : std::span<const CTextProbe>(fat_cluster_probes);
+                     : mode.starts_with("--fat32-cluster-protect") ? std::span(&fat_cluster_protect_probe,1) : std::span<const CTextProbe>(fat_cluster_probes);
     char path[]="/tmp/unholyos-fat32-cluster-XXXXXX";
     if (argc==5 && !mkdtemp(path)) return 1;
     fs::path dir=argc==6 ? fs::absolute(argv[5]) : fs::path(path);
     try {
       fs::create_directories(dir);
-      const auto original=sector_cache || disk_check
-                              ? FileRead(argv[4]) : std::vector<uint8_t>{};
+      const auto original=FileRead(argv[4]);
       if (disk_check_source) {
         VerifyHostModuleMedia(argv[3], "Adam/ABlkDev/DskChk.HC", "DskChk.HC", "Adam/ABlkDev");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DskChkProbe.HC", "DskChkProbe.HC",
@@ -1203,8 +1203,7 @@ int main(int argc, char **argv)
           CheckBootSourceProbe(boot,probe,dir);
       }
       vm.Quit();
-      if (sector_cache || disk_check)
-        Check(FileRead(argv[4])==original,"Original FAT32 snapshot was modified");
+      Check(FileRead(argv[4])==original,"Original FAT32 snapshot was modified");
       if (argc==5) fs::remove_all(dir);
       return 0;
     } catch (const std::exception &error) {

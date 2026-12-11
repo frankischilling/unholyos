@@ -4823,7 +4823,12 @@ or caller-owned locks. `ClusBlkWrite` and `ClusWrite` propagate the
 `BlkDev` write-protection exception from `DskBlk.HC`, including its
 precedence over a block-range error. `ClusterProtectProbe.HC` also
 checks zero-block writes, the read-only override, and unchanged data
-after a rejected write.
+after a rejected write. `Fat32ClusterProtectProbe.HC` checks the same
+exception tags and lock ownership on a fragmented FAT32 chain, checks
+the invalid-chain exception, and verifies that a partial write across
+the cluster boundary preserves the untouched block. The probe restores
+the original bytes and the host verifies the snapshot backing image
+remains unchanged.
 
 The RedSea RAM implementation copies the supplied 64-byte disk record,
 sets the contiguous attribute, preserves or releases the prior extent

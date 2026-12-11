@@ -202,6 +202,7 @@ static void PrintBootUsage(const char *program)
             << " --fat32-readonly[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-stream-reference qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-cluster[-reference] qemu image.iso disk.img [capture-dir]\n"
+            << " --fat32-cluster-protect[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --ata-partitions[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --ata-whole-device[-reference] qemu image.iso [capture-dir]\n"
             << " --dsk-prt[-reference] qemu image.iso [capture-dir]\n"
