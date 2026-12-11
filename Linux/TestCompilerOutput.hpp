@@ -896,9 +896,12 @@ constexpr CTextProbe storage_services_probes[]{
     tree_error_probe};
 
 constexpr std::string_view cluster_lock_exceptions[]{"Drv","Drv","Drv"};
+constexpr std::string_view cluster_protect_exceptions[]{"BlkDev","BlkDev","BlkDev","Drv"};
 constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",
      "Cluster entry ", "Cluster entry FFF\n", {}, true},
+    {"cluster-protect", "/ClusterProtectProbe.HC", "", "Cluster protection ",
+     "DONE", "Cluster protection 3F DONE\n", cluster_protect_exceptions, true},
     {"cluster-lock", "/ClusterLockProbe.HC", "", "Cluster lock ",
      "Cluster lock ", "Cluster lock 7\n", cluster_lock_exceptions, true}};
 
@@ -989,9 +992,13 @@ constexpr CTextProbe task_wait_probe{
     "Task waits FF DONE\n", {}, true};
 
 constexpr std::string_view fat_open_exceptions[]{"File","File","Drv","Drv"};
+constexpr CTextProbe fat_cluster_protect_probe{
+    "fat32-cluster-protect", "/Fat32ClusterProtectProbe.HC", "", "FAT32 cluster protection ",
+    "DONE", "FAT32 cluster protection FF DONE\n", cluster_protect_exceptions, true};
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",
      "FAT32 cluster entry ", "FAT32 cluster entry FFFFF\n", fat_open_exceptions, true},
+    fat_cluster_protect_probe,
     {"fat32-touch", "/Fat32TouchProbe.HC", "", "C:/SUB/Touch Mixed Name.TXT", "DONE",
      "C:/SUB/Touch Mixed Name.TXT                      +R+H\nFAT32 Touch checks F DONE\n", {}, true},
     {"fat32-info", "/Fat32InfoProbe.HC", "", "FAT32 FSInfo ", "DONE",

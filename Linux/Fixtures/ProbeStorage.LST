@@ -9,6 +9,7 @@ Fat32StreamProbe
 Fat32LongStreamProbe
 Fat32TreeProbe
 Fat32ClusterProbe
+Fat32ClusterProtectProbe
 Fat32TouchProbe
 Fat32InfoProbe
 DskChkProbe
