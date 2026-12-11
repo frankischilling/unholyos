@@ -976,7 +976,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     // reaching the desktop. These tests have separate execution deadlines.
     else if (mode.starts_with("--sup1-") || supplemental_install ||
              mode=="--distro-boot" || mode=="--distro-hd-boot" ||
-             mode=="--range-demos" || mode=="--mass-spring" ||
+             mode.starts_with("--range-demos") || mode=="--mass-spring" ||
              mode=="--predator-prey" || mode=="--flood-spans" ||
              mode=="--sprite-raw" || mode=="--game-template" ||
              mode.starts_with("--adam-help") || mode.starts_with("--doldoc-help"))
