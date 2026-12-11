@@ -6,6 +6,7 @@
 #include "TestPhysicsGames.hpp"
 #include "TestSupplemental.hpp"
 #include "TestSupplementalRaw.hpp"
+#include "TestSupplementalBinRep.hpp"
 #include "TestSpriteGames.hpp"
 #include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
@@ -483,6 +484,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--disk-demos" || mode == "--disk-demos-reference" ||
       mode == "--file-templates" || mode == "--file-templates-reference" ||
       mode == "--supplemental-raw" || mode == "--supplemental-raw-reference" ||
+      mode == "--supplemental-binrep" || mode == "--supplemental-binrep-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
       mode == "--web-log-demos" || mode == "--web-log-demos-reference" ||
@@ -826,7 +828,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
-                reference || mode=="--dirty-vga" ||
+                reference || mode=="--dirty-vga" || mode=="--supplemental-binrep" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
     vm.Connect();
@@ -1091,6 +1093,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-raw")) {
       VerifySupplementalRaw(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-binrep")) {
+      VerifySupplementalBinRep(test);
       vm.Quit();
       return 0;
     }
