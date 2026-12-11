@@ -6,6 +6,7 @@
 #include "TestPhysicsGames.hpp"
 #include "TestSupplemental.hpp"
 #include "TestSupplementalRaw.hpp"
+#include "TestSupplementalRuntime.hpp"
 #include "TestSpriteGames.hpp"
 #include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
@@ -483,6 +484,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--disk-demos" || mode == "--disk-demos-reference" ||
       mode == "--file-templates" || mode == "--file-templates-reference" ||
       mode == "--supplemental-raw" || mode == "--supplemental-raw-reference" ||
+      mode == "--supplemental-runtime" || mode == "--supplemental-runtime-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
       mode == "--web-log-demos" || mode == "--web-log-demos-reference" ||
@@ -1091,6 +1093,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-raw")) {
       VerifySupplementalRaw(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-runtime")) {
+      VerifySupplementalRuntime(test,media);
       vm.Quit();
       return 0;
     }
