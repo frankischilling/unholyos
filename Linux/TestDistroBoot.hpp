@@ -480,6 +480,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
       mode == "--doldoc-help" || mode == "--doldoc-help-reference" ||
+      mode == "--adam-help" || mode == "--adam-help-reference" ||
       mode == "--life-demo" || mode == "--life-demo-reference" ||
       mode == "--life-aot" ||
       mode == "--click-callback" || mode == "--click-callback-reference" ||
@@ -979,7 +980,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.ResetDeadline(120s);
     else if (!reference || mode.starts_with("--sup1-") || supplemental_install ||
              mode.starts_with("--sprite-raw") || mode.starts_with("--mouse-demo") ||
-             distro_boot)
+             distro_boot ||
+             mode.starts_with("--adam-help") || mode.starts_with("--doldoc-help"))
       vm.ResetDeadline(90s);
     if (hard_drive)
       ChooseHDBoot(vm, dir);
@@ -1028,7 +1030,14 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       return 0;
     }
     if (mode.starts_with("--doldoc-help")) {
+      vm.ResetDeadline(90s);
       VerifyDolDocHelp(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--adam-help")) {
+      vm.ResetDeadline(90s);
+      VerifyAdamHelp(test);
       vm.Quit();
       return 0;
     }
