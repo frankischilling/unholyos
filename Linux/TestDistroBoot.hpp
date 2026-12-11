@@ -17,6 +17,7 @@
 #include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
 #include "TestVoidArgs.hpp"
+#include "TestToTheFront.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
 #include "TestPsalmody.hpp"
@@ -425,7 +426,8 @@ static void VerifyRing3Demo(CCharacterGraphicsTest &test)
 
 static bool IsDistroBootMode(std::string_view mode)
 {
-  return mode == "--void-args" || mode == "--void-args-reference" ||
+  return mode == "--to-the-front" || mode == "--to-the-front-reference" ||
+      mode == "--void-args" || mode == "--void-args-reference" ||
       mode == "--account-home" || mode == "--account-home-reference" ||
       mode == "--digital-logic" || mode == "--digital-logic-reference" ||
       mode == "--raindrops" || mode == "--raindrops-reference" ||
@@ -669,6 +671,16 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Templates/Game1.HC","Game1.HC","Demo/Templates");
     if (mode == "--circle-trace")
       VerifyHostModuleMedia(media,"Demo/Games/CircleTrace.HC","CircleTrace.HC","Demo/Games");
+    if (mode == "--to-the-front") {
+      for (const auto *name:{"Load.HC","Run.HC","Install.HC","TTFGlbls.HC",
+            "TTFLib.HC","TTFInit.HC","TTFVis.HC","TTFFire.HC","TTFMove.HC",
+            "TTFDraw.HC","ToTheFront.HC"})
+        VerifyHostModuleMedia(media,fs::path("Apps/ToTheFront")/name,name,
+                              "Apps/ToTheFront");
+      for (const auto *name:{"Human.HC","SimpleAI.HC"})
+        VerifyHostModuleMedia(media,fs::path("Apps/ToTheFront/AIs")/name,name,
+                              "Apps/ToTheFront/AIs");
+    }
     if (mode == "--void-args") {
       VerifyHostModuleMedia(media,"Linux/Fixtures/VoidArgsProbe.HC",
                             "VoidArgsProbe.HC","Linux/Fixtures");
@@ -961,6 +973,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .desktop = CDesktopTest::None};
     WaitDistroDesktop(test,hard_drive && !reference ? "D:/Home>" : "T:/Home>",
                      mode=="--account-home-reference");
+    if (mode.starts_with("--to-the-front")) {
+      VerifyToTheFront(test);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--void-args")) {
       VerifyVoidArgs(test);
       vm.Quit();

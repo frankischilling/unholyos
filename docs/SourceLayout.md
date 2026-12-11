@@ -3643,6 +3643,15 @@ TempleOS DVD. Its `BulletPlot` in `TTFFire.HC` and `UnitMovePlot` in
 argument slots, defaults, side effects, JIT and AOT code, the original
 application's load project, and its two callbacks through `Line`. The
 `--void-args-reference` driver mode uses the original DVD.
+`make test-to-the-front` and `--to-the-front-reference` follow the setup
+sequence in `Misc/OSTestSuite.HC::DoToTheFront` with a fixed seed and two
+human players. They execute the original `Run.HC`, verify the 64 initial
+units and the complete 640-by-464 map (FNV-1a `88dabe733466f129`), queue an
+artillery order with the mouse, advance phases with keyboard and mouse
+input, move infantry to an unoccupied adjacent hex, and switch player
+views. They check hex cursor tracking, window updates, restoration of the
+task's settings and callbacks, and subsequent terminal execution. The
+game does not persist a match on exit.
 Function prototypes can end with their closing parenthesis, as in the
 `B` declaration in `Kernel/KernelC.HH`. The compiler registers the
 declaration before reading the next statement.
