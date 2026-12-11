@@ -68,6 +68,11 @@ static void VerifyBoardGame(CCharacterGraphicsTest &test,bool guns)
   const auto ode_head=task+offsetof(CTask,next_ode);
   const auto old_draw=read(draw),old_settings=read(settings),old_menu=read(menu),
              old_ode=read(ode_head);
+  uint64_t focus=0;
+  if (!guns) {
+    test.cmd(R"("TCFOCUS %X %X %X\n",&sys_focus_task,Fs,&Fs->popup_task;)");
+    focus=test.addresses("TCFOCUS ")[0];
+  }
   const std::string path=guns ? "::/Demo/Games/BigGuns.HC" :
                                 "::/Demo/Games/TreeCheckers.HC";
   test.cmd("ExeFile(\""+path+(test.reference ? ".Z" : "")+"\");");
@@ -77,28 +82,48 @@ static void VerifyBoardGame(CCharacterGraphicsTest &test,bool guns)
     cells=test.wait_text("The map scrolls.");
     test.click_cell(test.visible(cells).find("OKAY"),mouse);
   } else {
-    auto cells=test.wait_text("Size");
-    const auto screen=test.visible(cells);
-    auto index=screen.find("Size");
-    const auto column=index%81;
-    index+=81;
-    test.wait([&](const auto &c) {
-      const auto v=test.visible(c);
-      return v.find("Size")!=std::string::npos &&
-             v.find("5",index)!=std::string::npos;
-    },"TreeCheckers did not show its size chooser");
-    // The size menu uses one line per number; click the row displaying 5.
-    const auto text=test.visible(test.capture());
-    for (size_t row=index/81;row<60;row++) {
-      auto line=std::string_view(text).substr(row*81,80);
-      auto five=line.find('5',column>10 ? column-10 : 0);
-      if (five!=std::string::npos && five<column+16) {
-        test.click_cell(row*81+five,mouse);
-        break;
-      }
+    // The popup can become visible while DocEd is still arranging its window.
+    // Read the focused popup's actual selection once it is waiting for input.
+    const auto popup_slot=task+offsetof(CTask,popup_task);
+    const auto selected=[&] {
+      const auto popup=read(popup_slot);
+      if (!test.in_memory(popup,sizeof(CTask)) || read(focus)!=popup ||
+          !(read(popup+offsetof(CTask,task_flags))&TASKF_AWAITING_MSG))
+        return uint64_t{0};
+      const auto doc=read(popup+offsetof(CTask,put_doc));
+      if (!test.in_memory(doc,sizeof(CDoc)) ||
+          read(doc+offsetof(CDoc,desc))!=0x756E654D)
+        return uint64_t{0};
+      const auto entry=read(doc+offsetof(CDoc,cur_entry));
+      if (!test.in_memory(entry,sizeof(CDocEntryBase)) || entry==doc)
+        return uint64_t{0};
+      const auto tag=read(entry+offsetof(CDocEntryBase,tag));
+      return test.in_memory(tag,8) ? read(tag) : uint64_t{0};
+    };
+    int size=0;
+    test.wait([&](const auto &cells) {
+      const auto tag=selected()&0xFFFF;
+      if (test.visible(cells).find("Size")==std::string::npos ||
+          tag<'1' || tag>'9')
+        return false;
+      size=int(tag-'0');
+      return true;
+    },"TreeCheckers size chooser did not become ready",600);
+    while (size!=5) {
+      const int next=size+(size<5 ? 1 : -1);
+      test.key(size<5 ? "down" : "up");
+      test.wait([&](const auto &) {return (selected()&0xFFFF)==uint64_t('0'+next);},
+                "TreeCheckers size chooser did not advance its selection",600);
+      size=next;
     }
-    cells=test.wait_text("Step on the link mid points.");
-    test.click_cell(test.visible(cells).find("OKAY"),mouse);
+    test.key("spc");
+    test.wait([&](const auto &cells) {
+      const auto screen=test.visible(cells);
+      return screen.find("Step on the link mid points.")!=std::string::npos &&
+             screen.find("OKAY")!=std::string::npos &&
+             (selected()&0xFFFFFFFFFFULL)==0x59414B4FULL;
+    },"TreeCheckers instructions did not become ready",600);
+    test.key("spc");
   }
   test.wait([&](const auto &) {
     return read(draw)!=old_draw && read(settings)!=old_settings &&
@@ -125,6 +150,9 @@ static void VerifyBoardGame(CCharacterGraphicsTest &test,bool guns)
   } else {
     const auto player=SpriteGameGlobal(test,task,"cur_player");
     const auto u=SpriteGameGlobal(test,task,"u");
+    const auto alive=SpriteGameGlobal(test,task,"num_alive");
+    Check(ReadPhysical<2>(test.vm,alive)==std::array<uint64_t,2>{16,16},
+          "TreeCheckers did not start with size 5");
     const auto king=ReadPhysical<3>(test.vm,u);
     const auto box=ReadPhysical<8>(test.vm,task+offsetof(CTask,pix_left));
     const auto x=int64_t(king[1]+box[0]+box[6]);
