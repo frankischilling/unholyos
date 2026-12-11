@@ -1,9 +1,15 @@
 #pragma once
 
+static void VerifyScaledIncDec(CCharacterGraphicsTest &test);
+
 static void VerifyMPRadix(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
   test.cmd("WinMax;AutoComplete(0);");
+  if (std::getenv("SCALED_INC_DEC_ONLY")) {
+    VerifyScaledIncDec(test);
+    return;
+  }
   if (test.reference)
     test.upload(fs::absolute("Demo/MultiCore/MPRadix.HC"),false,false);
   test.cmd("DocClear(,1);Seed(1);");
@@ -52,6 +58,20 @@ static void VerifyMPRadix(CCharacterGraphicsTest &test)
   }
   Check(index==std::size(names),"MPRadix omitted a sort stage");
 
+  if (std::getenv("QSORT_CODE")) {
+    test.enter_setup("I64 qrsize=MSize(&QSortU32),qcsize=MSize(&Compare);");
+    test.cmd(R"("QR %X %X %X\n",&QSortU32,&qrsize,&qrsize;)");
+    const auto [qaddr,qsize,_q]=test.addresses("QR ",{1,8,8});
+    const auto qlen=ReadPhysical<1>(test.vm,qsize)[0];
+    Check(qlen && qlen<8192 && test.in_memory(qaddr,qlen),"Invalid QSortU32 code");
+    CaptureCompilerMemory(test.vm,test.dir/"qsort-u32-code.bin",qaddr,qlen);
+    test.cmd(R"("QC %X %X %X\n",&Compare,&qcsize,&qcsize;)");
+    const auto [caddr,csize,_c]=test.addresses("QC ",{1,8,8});
+    const auto clen=ReadPhysical<1>(test.vm,csize)[0];
+    Check(clen && clen<8192 && test.in_memory(caddr,clen),"Invalid comparator code");
+    CaptureCompilerMemory(test.vm,test.dir/"qsort-compare-code.bin",caddr,clen);
+  }
+
   test.cmd("I64 *qp0;I64 qp1,qp2[12],qp_i;");
   test.cmd("I64 Qp(I64 *a,I64 *b){if(!qp0)qp0=b;if(b!=qp0)qp1=1;return *a-*b;}");
   test.cmd("for(qp_i=0;qp_i<12;qp_i++)qp2[qp_i]=qp_i*5%7;");
@@ -70,4 +90,39 @@ static void VerifyMPRadix(CCharacterGraphicsTest &test)
     test.cmd(R"(DocClear(,1);ExeFile("::/QSort4Probe.HC");)");
   const auto records=test.visible(test.wait_text("Sort4 21 562AC48327039BED 0 AB CD 351420"));
   std::ofstream(test.dir/"records.txt")<<records;
+  VerifyScaledIncDec(test);
+}
+
+static void VerifyScaledIncDec(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(120s);
+  test.enter_setup("CBlkDev *sibd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.enter_setup("sibd->max_blk=511;BlkDevAdd(sibd,,0,1);Drv('B');");
+  if (test.reference) {
+    test.upload(fs::absolute("Linux/Fixtures/ScaledIncDecProbe.HC"),false,false);
+    test.enter_setup(R"(FileWrite("SI.HC",cgprobe,StrLen(cgprobe));Free(cgprobe);)");
+  } else {
+    test.enter_setup(R"("SI copy %d\n",Copy("T:/ScaledIncDecProbe.HC","SI.HC");)");
+    test.wait_text("SI copy 1");
+  }
+  test.enter_setup(R"(ExeFile("SI.HC");)");
+  test.enter_setup("I64 sisize=MSize(&SIDiscard);");
+  test.cmd(R"("SIADDR %X %X %X\n",&SIDiscard,&sisize,&sisize;)");
+  const auto [saddr,ssize,_s]=test.addresses("SIADDR ",{1,8,8});
+  const auto slen=ReadPhysical<1>(test.vm,ssize)[0];
+  Check(slen && slen<4096 && test.in_memory(saddr,slen),"Invalid scaled increment code");
+  const auto body=CaptureCompilerMemory(test.vm,test.dir/"scaled-inc-dec-code.bin",saddr,slen);
+  test.enter_setup(R"("SI JIT %X DONE\n",SIProbe;)");
+  test.wait_text("SI JIT 7F DONE");
+  constexpr uint8_t add[]{0x48,0x83,0xC6,0x04};
+  constexpr uint8_t subtract[]{0x48,0x83,0xC6,0xFC};
+  Check(std::search(body.begin(),body.end(),std::begin(add),std::end(add))!=body.end() &&
+        std::search(body.begin(),body.end(),std::begin(subtract),std::end(subtract))!=body.end(),
+        "Scaled pointer increments did not update the register directly");
+  test.enter_setup(R"("SI compile %d\n",Cmp("SI.HC",,"SI.BIN");)");
+  test.wait_text("SI compile 0");
+  test.enter_setup(R"(Load("SI.BIN",LDF_SILENT);)");
+  test.enter_setup(R"("SI AOT %X DONE\n",CallExtStr("SIProbe");)");
+  test.wait_text("SI AOT 7F DONE");
+  std::cout<<"Scaled pointer JIT and AOT updates matched the stock instruction and result checks\n";
 }

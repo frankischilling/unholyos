@@ -642,13 +642,7 @@ static bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
   return !out.failed;
 }
 
-static bool UnitIncDec(const CIntermediateCode &node)
-{
-  return IC__PP<=node.code && node.code<=IC_MM_ &&
-         node.data==1 && !node.locked && IsInt(node.type);
-}
-
-static bool EmitUnitIncDec(CCodeOut &out,const CIntermediateCode *code,
+static bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
                            const CIntermediateCode &node,unsigned depth,
                            unsigned slots,bool result)
 {
@@ -659,11 +653,8 @@ static bool EmitUnitIncDec(CCodeOut &out,const CIntermediateCode *code,
   const bool read_old=result && postfix;
   const bool read_new=result && !postfix;
 
-  // ICPreIncDec and ICPostIncDec update the operand and preserve CF.
   if (const auto reg=target.local_reg) {
-    if (read_old) out.LocalLoad(reg);
-    out.Bytes(0x48|(reg>=8?1:0),0xFF,0xC0|(dec?8:0)|(reg&7));
-    if (read_new) out.LocalLoad(reg);
+    ICRegIncDec(out,node,reg,read_old,read_new);
     return !out.failed;
   }
 
@@ -1139,8 +1130,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (IC__PP <= op && op <= IC_MM_) {
     if (!node.data) // BackA.HC::ICAddSubEctImm omits zero updates.
       return Emit(out,code,node.left,depth+1,stack_slots);
-    if (UnitIncDec(node))
-      return EmitUnitIncDec(out,code,node,depth+1,stack_slots,true);
+    if (ICDirectIncDec(code,node))
+      return EmitDirectIncDec(out,code,node,depth+1,stack_slots,true);
     const auto &target = code[node.left];
     const bool postfix = op == IC_PP_ || op == IC_MM_;
     const bool inc = op == IC__PP || op == IC_PP_;
@@ -1661,8 +1652,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             return false;
           break;
         }
-        if (UnitIncDec(expression)) {
-          if (!EmitUnitIncDec(out,code,expression,1,stack_slots,false))
+        if (ICDirectIncDec(code,expression)) {
+          if (!EmitDirectIncDec(out,code,expression,1,stack_slots,false))
             return false;
           break;
         }

@@ -960,6 +960,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--mp-radix") {
       VerifyHostModuleMedia(media,"Demo/MultiCore/MPRadix.HC","MPRadix.HC","Demo/MultiCore");
       VerifyHostModuleMedia(media,"Linux/Fixtures/QSort4Probe.HC","QSort4Probe.HC");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/ScaledIncDecProbe.HC","ScaledIncDecProbe.HC");
     }
     if (mode == "--scroll-bars")
       VerifyHostModuleMedia(media,"Demo/Graphics/ScrollBars.HC","ScrollBars.HC","Demo/Graphics");
