@@ -1406,10 +1406,9 @@ bool FAT32StreamCluster(CFile &f,uint64_t index,uint32_t &clus)
   return FAT32ValidClus(dv,clus);
 }
 
-int64_t FAT32StreamWriteRun(CDrv &dv,uint32_t first,const uint8_t *buf,int64_t blocks)
+static int64_t FAT32StreamRun(const CDrv &dv,uint32_t first,int64_t blocks)
 {
-  CDiskLock lock(dv);
-  if (!FAT32Writable(dv) || !FAT32ValidClus(dv,first)) return -1;
+  if (!FAT32ValidClus(dv,first)) return -1;
   const uint64_t spc=dv.spc;
   const uint64_t clusters=uint64_t(blocks)/spc;
   uint64_t run=1;
@@ -1420,7 +1419,24 @@ int64_t FAT32StreamWriteRun(CDrv &dv,uint32_t first,const uint8_t *buf,int64_t b
     run++;
   }
   // The last cluster belongs in CFile's ordinary buffer.
-  const auto written=(run-1)*spc;
+  return (run-1)*spc;
+}
+
+int64_t FAT32StreamReadRun(CDrv &dv,uint32_t first,uint8_t *buf,int64_t blocks)
+{
+  CDiskLock lock(dv);
+  const auto read=FAT32StreamRun(dv,first,blocks);
+  if (read<0 || (read && !DrvReadBytes(dv,buf,FAT32ClusPos(dv,first),read*BLK_SIZE)))
+    return -1;
+  return read;
+}
+
+int64_t FAT32StreamWriteRun(CDrv &dv,uint32_t first,const uint8_t *buf,int64_t blocks)
+{
+  CDiskLock lock(dv);
+  if (!FAT32Writable(dv)) return -1;
+  const auto written=FAT32StreamRun(dv,first,blocks);
+  if (written<0) return -1;
   if (written && !BlkDevWriteBytes(*dv.bd,buf,FAT32ClusPos(dv,first),written*BLK_SIZE))
     return -1;
   return written;

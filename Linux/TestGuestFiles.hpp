@@ -39,6 +39,52 @@ static int TestFat32ReadOnly(int argc,char **argv,bool reference)
   }
 }
 
+static int TestFat32StreamReference(int argc,char **argv)
+{
+  constexpr CTextProbe probe{"fat32-long-stream","/Fat32LongStreamProbe.HC","",
+      "FAT32 long stream ","FAT32 long stream ","FAT32 long stream 1\n",{},true};
+  char path[]="/tmp/unholyos-fat32-stream-ref-XXXXXX";
+  if (argc==5 && !mkdtemp(path)) return 1;
+  fs::path dir=argc==6?fs::absolute(argv[5]):fs::path(path),disk=dir/"owned.img";
+  try {
+    fs::create_directories(dir);
+    const auto original=FileRead(argv[4]);
+    fs::copy_file(argv[4],disk);
+    for (unsigned pass=0;pass<2;pass++) {
+      const auto run=dir/(pass?"reboot":"write");
+      fs::create_directory(run);
+      CMonitor vm(argv[2],argv[3],run,"pc","512",false,disk,true,true);
+      vm.Connect();
+      DriveCharacterGraphics(vm,run,"",true,false,false,false,false,false,
+                             false,false,false,std::span(&probe,1));
+      vm.Quit();
+      const auto screen=ReadText(run/"fat32-long-stream-reference-screen.txt");
+      std::smatch times;
+      Check(std::regex_search(screen,times,std::regex("FAT32 read times [0-9]+ [0-9]+ ms")),
+            "Missing FAT32 stream timings");
+      std::cout<<times.str()<<'\n';
+    }
+    Check(FileRead(argv[4])==original,"Original FAT32 image was modified");
+    if (argc==5) fs::remove_all(dir);
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
+    return 1;
+  }
+}
+
+static bool IsFat32ProbeMode(int argc,std::string_view mode)
+{
+  return (argc==5 || argc==6) && (mode=="--fat32-readonly" ||
+      mode=="--fat32-readonly-reference" || mode=="--fat32-stream-reference");
+}
+
+static int TestFat32Probe(int argc,char **argv,std::string_view mode)
+{
+  return mode=="--fat32-stream-reference"?TestFat32StreamReference(argc,argv):
+      TestFat32ReadOnly(argc,argv,mode.ends_with("-reference"));
+}
+
 static void VerifyFAT32StreamOutput(std::string_view output,bool reboot)
 {
   CheckProgramOutput(output,"/Fat32StreamProbe.HC",
