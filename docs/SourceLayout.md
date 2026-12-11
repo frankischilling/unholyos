@@ -1049,7 +1049,12 @@ clears single-user mode only on the boot CPU, as in `Kernel/KTask.HC::Exit`.
 returns the task's pages after the dying queue delay. The bootstrap
 scheduler checks that queue from `Yield` on each core. The HolyC
 `TaskKillDying` entry uses the same per-CPU queue and restores the caller's
-interrupt state after reaping. The original `Adam/WinMgr.HC` calls it in
+interrupt state after reaping. As in `Kernel/KTask.HC`, both insertion and
+reaping acquire bit 1 (`CPUf_DYING_TASK_QUE`) of `CCPU.cpu_flags`. The
+multicore probe holds this bit on a secondary CPU while its task exits;
+the task becomes invalid but joins the dying queue only after release.
+`Suspend` also restores the caller's interrupt state after changing the
+task flag. The original `Adam/WinMgr.HC` calls `TaskKillDying` in
 server mode. `Kernel/KMain.cpp` takes the first `TimeCal` sample when
 interrupts start, then records `cnts.time_stamp_freq_initial` after
 loading the compiler, following `Kernel/KMain.HC`. The window manager
