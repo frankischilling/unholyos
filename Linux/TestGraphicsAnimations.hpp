@@ -916,10 +916,29 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
         "Guest RotateTank source differs from the pinned file");
   test.enter_setup("Free(tank_src);");
   // Count completed demo frames, not unrelated window-manager updates.
+  const bool frame_profile=std::getenv("TANK_FRAME_PROFILE")!=nullptr;
+  const bool frame_bench=frame_profile || std::getenv("TANK_FRAME_BENCH");
   test.enter_setup("I64 tank_rendered=0;");
   test.enter_setup("U0 (*tank_refresh)(I64 cnt,Bool force);");
   test.enter_setup("tank_refresh=&Refresh;");
-  test.enter_setup("U0 TankRefresh(){tank_refresh(1,FALSE);tank_rendered++;}");
+  uint64_t frame_result=0;
+  if (frame_bench) {
+    test.enter_setup("I64 tfr[2],tfs;");
+    test.enter_setup("F64 tft;");
+    test.enter_setup("F64 TankPoseTime(){return tank_rendered/29.97002997;}");
+    test.cmd(std::string("U0 TStart(){")+(frame_profile ? "Prof(0);" : "")+
+        "tfs=winmgr.updates;tft=tS;}");
+    test.cmd(std::string("U0 TEnd(){tfr[0]=ToI64(1000000*(tS-tft));"
+        "tfr[1]=winmgr.updates-tfs;")+
+        (frame_profile ? "LBtr(&pf_prof_active,0);" : "")+"}");
+    test.cmd("U0 TankRefresh(){tank_refresh(1,TRUE);tank_rendered++;"
+             "if(tank_rendered==8)TStart;if(tank_rendered==136)TEnd;}");
+    test.cmd(R"("TANKBENCH %X %X %X\n",tfr,&tank_rendered,Fs;)");
+    frame_result=test.addresses("TANKBENCH ",{16,8,1})[0];
+    test.cmd(R"(U8 *tank_time_def=MStrPrint("%cdefine tS TankPoseTime\n",35);)");
+    test.cmd("ExePutS(tank_time_def);Free(tank_time_def);");
+  } else
+    test.enter_setup("U0 TankRefresh(){tank_refresh(1,FALSE);tank_rendered++;}");
   test.enter_setup(R"("TANKCOUNT %X %X %X\n",&tank_rendered,&winmgr.updates,Fs;)");
   const auto rendered=test.addresses("TANKCOUNT ")[0];
   test.enter_setup(R"(U8 *tank_def=MStrPrint("%cdefine Refresh TankRefresh\n",35);)");
@@ -973,6 +992,18 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
             << " completed demo frames/s, " << count/elapsed
             << " window updates/s\n";
 
+  if (frame_bench) {
+    vm.ResetDeadline(180s);
+    test.wait([&](const auto &) {
+      return ReadPhysical<1>(vm,rendered)[0]>=136;
+    },"RotateTank did not finish the forced refresh sample",1000);
+    const auto sample=ReadPhysical<2>(vm,frame_result);
+    Check(sample[0]>0 && sample[1]>=128,"Incomplete RotateTank frame measurement");
+    std::cout<<"RotateTank 128 complete forced frames in "<<sample[0]
+             <<" us ("<<sample[0]/128.0<<" us/frame, "<<sample[1]
+             <<" window updates)\n";
+  }
+
   test.key("esc");
   test.wait_text("T:/Demo/Graphics>");
   test.cmd("WinMax;");
@@ -980,10 +1011,23 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
   test.cmd(R"(CHash *tank_macro=HashSingleTableFind("Refresh",Fs->hash_table,HTT_DEFINE_STR);)");
   test.cmd("if(tank_macro)\"TANKUNDEF %d\\n\",HashRemDel(tank_macro,Fs->hash_table);");
   test.wait_text("TANKUNDEF 1");
+  if (frame_bench) {
+    test.cmd(R"(tank_macro=HashSingleTableFind("tS",Fs->hash_table,HTT_DEFINE_STR);)");
+    test.cmd(R"hc(if(tank_macro)"TANKTIMEUNDEF %d\n",HashRemDel(tank_macro,Fs->hash_table);)hc");
+    test.wait_text("TANKTIMEUNDEF 1");
+  }
   test.cmd(R"("TANKRESTORE %d\n",&Refresh==tank_refresh;)");
   test.wait_text("TANKRESTORE 1");
   test.enter_setup(R"("Tank result %d\n",6*7;)");
   test.wait_text("Tank result 42");
+  if (frame_profile) {
+    test.cmd(R"("TANKFPF %X %X %X\n",pf_array,&pf_buf_in_ptr,Fs;)");
+    const auto samples=test.addresses("TANKFPF ",{1,8,1});
+    const auto count=ReadPhysical<1>(vm,samples[1])[0];
+    Check(count && count<1000000,"Missing complete frame profiler samples");
+    CaptureCompilerMemory(vm,test.dir/"tank-frame-profile.bin",samples[0],count*8);
+    std::cout<<"Profiled "<<count<<" complete frame instruction samples\n";
+  }
 
   vm.ResetDeadline(180s);
   test.enter_setup("CDoc *tank_doc=DocRead(\""+name+"\");");
@@ -1023,6 +1067,12 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
     Check(hash(z)==depth_hash[frame],"RotateTank depth differs from the seeded DVD pose");
   }
   std::cout << "RotateTank matched both seeded DVD poses in color and depth\n";
+  if (frame_bench) {
+    // The forced-frame mode measures the original animation; the normal test
+    // retains the isolated mesh and buffer-fill regressions below.
+    test.enter_setup("DCDel(tank_dc);DocDel(tank_doc);");
+    return;
+  }
   test.enter_setup("I64 tank_mesh_us;");
   test.cmd("U0 TankMeshTime() {I64 i;F64 start=tS;"
            "for(i=0;i<64;i++){DCFill(tank_dc,TRANSPARENT);DCDepthBufRst(tank_dc);"
