@@ -2,6 +2,7 @@ AtaWriteRejectProbe
 AtaRecoveryProbe
 AtaRawBlocksProbe
 Fat32WriteProbe
+Fat32ReadOnlyProbe
 Fat32FormatProbe
 RedSeaFormatProbe
 Fat32StreamProbe

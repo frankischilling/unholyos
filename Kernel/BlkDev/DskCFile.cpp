@@ -470,7 +470,7 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,
       FileFindCpp(full_name, &f->de, FUF_JUST_FILES)) {
     Free(full_name);
     if (f->de.size < 0 || (write && f->dv->fs_type==FSt_FAT32 &&
-        ((f->de.attr&1) || !FAT32StreamEnsure(*f,0,false)))) {
+        !FAT32StreamEnsure(*f,0,false))) {
       FDel(f);
       return nullptr;
     }

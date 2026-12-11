@@ -1246,7 +1246,8 @@ static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
       path++;
       continue;
     }
-    if (exists && ((old.attr&(RS_ATTR_DIR|1)) || !FAT32ChainSafe(dv,old.clus,dir))) return 0;
+    // TempleOS treats the file's read-only bit as metadata, not as a write lock.
+    if (exists && ((old.attr&RS_ATTR_DIR) || !FAT32ChainSafe(dv,old.clus,dir))) return 0;
     uint64_t clus_size=dv.spc*BLK_SIZE,count=(size+clus_size-1)/clus_size;
     uint32_t c=count?FAT32AllocClus(dv,0,count,attr&RS_ATTR_CONTIGUOUS):0x0FFFFFFF;
     if (!c) return 0;
@@ -1303,7 +1304,7 @@ bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt)
   CRedSeaDirEntry old{},entry{};
   CFATDirPos pos;
   bool exists=FAT32FindPos(dv,dir,name,old,pos);
-  if (exists && ((old.attr&(RS_ATTR_DIR|1)) || !FAT32ChainSafe(dv,old.clus,dir)))
+  if (exists && ((old.attr&RS_ATTR_DIR) || !FAT32ChainSafe(dv,old.clus,dir)))
     return false;
   MemCpy(entry.name,name,StrLen(name)+1);
   if (cnt>0) {
@@ -1350,7 +1351,7 @@ bool FAT32StreamCommit(CFile &f,const char *path)
   bool exists=FAT32FindPos(dv,dir,name,old,pos);
   if (f.flags&FF_NEW_FILE)
     return !exists && FAT32DirNew(dv,dir,entry);
-  if (!exists || (old.attr&(RS_ATTR_DIR|1)) ||
+  if (!exists || (old.attr&RS_ATTR_DIR) ||
       (old.clus!=entry.clus && (old.size || (old.clus && old.clus<FAT32_EOC))))
     return false;
   FAT32DirFields(pos.raw,entry,dv);
@@ -1471,7 +1472,7 @@ int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t fla
   int64_t res=0;
   FAT32Walk(dv,dir,[&](const CRedSeaDirEntry &de,const CFATDirPos &pos) {
     bool is_dir=de.attr&RS_ATTR_DIR;
-    if (de.name[0]=='.' || (de.attr&1) || (!del_dir && is_dir) ||
+    if (de.name[0]=='.' || (!del_dir && is_dir) ||
         !FilesFindMatch(de.name,mask,flags) || !FAT32ChainSafe(dv,de.clus,dir)) return 0;
     if (is_dir) {
       // Refuse nonempty directories; recursive deletion visits children first.

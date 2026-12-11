@@ -49,14 +49,13 @@
 #include "TestWindowDrag.hpp"
 #include "TestKernelMP.hpp"
 #include "TestStaffMode.hpp"
-
 #include <cstdlib>
 int main(int argc, char **argv)
 {
   std::string_view mode = argc > 1 ? argv[1] : "";
   CTestTiming timing{Clock::now(), mode, std::getenv("CI") != nullptr};
   if (IsNativeBuildMode(argc,mode)) return TestNativeBuild(argc,argv,mode);
-  if ((argc==5 || argc==6) && mode=="--fat32-stream-reference") return TestFat32StreamReference(argc,argv);
+  if (IsFat32ProbeMode(argc,mode)) return TestFat32Probe(argc,argv,mode);
   if (argc==6 && mode=="--original-kernel-project")
     return TestOriginalKernelProject(argv[2],argv[3],argv[4],fs::absolute(argv[5]));
   if (argc==5 && mode=="--account-deferred-install")

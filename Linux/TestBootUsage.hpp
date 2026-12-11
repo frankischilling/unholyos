@@ -196,7 +196,7 @@ static void PrintBootUsage(const char *program)
             << " --nested-redsea[-reference] qemu image.iso [capture-dir]\n"
             << " --optical-image qemu image.iso [capture-dir]\n"
             << " --fat32-image[-reference] qemu image.iso disk.img [capture-dir]\n"
-            << "       " << program
+            << " --fat32-readonly[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-stream-reference qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-cluster[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --ata-partitions[-reference] qemu image.iso disk.img [capture-dir]\n"
