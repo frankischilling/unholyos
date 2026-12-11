@@ -50,18 +50,9 @@ GrPeekHC:
 HOLYC_CPP GrPeekWindowHC,GrPeekCpp,3
 
 GrLineGuestHC:
-	MOV	RAX,[RSP+24]
-	CMP	RAX,[RSP+40]
-	JE	.axis
-	MOV	RAX,[RSP+16]
-	CMP	RAX,[RSP+32]
-	JNE	.source
-.axis:
 	MOV	RAX,[RSP+8]
 	TEST	RAX,RAX
 	JZ	.source
-	TEST	DWORD [RAX+CDC_FLAGS],DCF_SCRN_BITMAP
-	JNZ	.source
 	HC_FRAME_ENTER
 	MOV	RDI,[RBP+16]
 	MOV	RSI,[RBP+24]

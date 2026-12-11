@@ -413,12 +413,50 @@ void GrBindLineSource(CHashFun &line)
   }
 }
 
+static void GrLineSolidWalk(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
+                            int64_t y2, uint8_t color, bool xor_color)
+{
+  int64_t dx = x2 - x1, dy = y2 - y1;
+  const auto adx = AbsI64(dx), ady = AbsI64(dy);
+  const auto d = static_cast<int64_t>(adx >= ady ? adx : ady);
+  if (d) {
+    dx = adx >= ady ? (dx < 0 ? -GR_SCALE : GR_SCALE) : GrFixed32(dx) / d;
+    dy = ady > adx ? (dy < 0 ? -GR_SCALE : GR_SCALE) : GrFixed32(dy) / d;
+  }
+  uint64_t fx = GrFixed32(x1), fy = GrFixed32(y1);
+  int64_t x = x1, y = y1;
+  // The major coordinate advances by one, so no sample is duplicated.
+  for (int64_t i = 0;; i++) {
+    if (GrPixelVisible(dc, x, y, true)) {
+      dc->db_z = 0;
+      auto &dst = dc->body[dc->width_internal * y + x];
+      if (xor_color)
+        dst ^= color;
+      else
+        dst = color;
+    }
+    if (x == x2 && y == y2)
+      break;
+    // Line also plots the exact endpoint if division truncated the walk.
+    if (i == d) {
+      x = x2;
+      y = y2;
+    } else {
+      fx += dx;
+      fy += dy;
+      x = static_cast<int32_t>(fx >> 32);
+      y = static_cast<int32_t>(fy >> 32);
+    }
+  }
+}
+
 extern "C" int64_t GrLineSolidCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
                                   int64_t y2, int64_t step, int64_t start)
 {
-  if (!dc || (x1 != x2 && y1 != y2) || step != 1 || start || dc->brush || !dc->body ||
-      (dc->flags & (DCF_SCRN_BITMAP | DCF_LOCATE_NEAREST |
-                    DCF_RECORD_EXTENTS | DCF_DONT_DRAW)))
+  if (!dc || step != 1 || start || dc->brush || !dc->body ||
+      dc->width <= 0 || dc->height <= 0 || dc->width_internal < dc->width ||
+      ((dc->flags & DCF_SCRN_BITMAP) && !dc->win_task) ||
+      (dc->flags & (DCF_LOCATE_NEAREST | DCF_RECORD_EXTENTS | DCF_DONT_DRAW)))
     return -1;
   const auto color = dc->color;
   const bool xor_color = color.c0.rop == ROPB_XOR;
@@ -428,6 +466,10 @@ extern "C" int64_t GrLineSolidCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
   if (!DCClipLine(dc, &x1, &y1, &x2, &y2))
     return false;
 
+  if ((dc->flags & DCF_SCRN_BITMAP) || (x1 != x2 && y1 != y2)) {
+    GrLineSolidWalk(dc, x1, y1, x2, y2, color.c0.color, xor_color);
+    return true;
+  }
   dc->db_z = 0;
   if (y1 != y2) {
     const auto top = y1 < y2 ? y1 : y2;
