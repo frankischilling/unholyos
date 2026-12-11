@@ -39,6 +39,7 @@ DISTRO_APP_TESTS += test-supplemental-sprite-conversion
 DISTRO_APP_TESTS += test-supplemental-processor-defines
 DISTRO_APP_TESTS += test-supplemental-point-records
 DISTRO_APP_TESTS += test-supplemental-key-help
+DISTRO_APP_TESTS += test-supplemental-hd-compile
 DISTRO_APP_TESTS += test-sun-moon test-vga-sprite-animations
 DISTRO_APP_TESTS += test-compiler-lectures test-mini-compiler test-fixed-point-lecture
 DISTRO_APP_TESTS += test-assembler-demos

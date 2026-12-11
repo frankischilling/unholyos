@@ -219,10 +219,12 @@ static void VerifyFixedLayout(const std::vector<CNativeLinkObject> &objects,
     list[i]=objects[i];
   };
 
-  // Keep the actual export records intact but extend their ELF-only section
-  // one byte into the reserved fixed bootstrap area.
+  // Extend the last metadata input so alignment between the export records
+  // and names cannot absorb the byte that crosses the bootstrap boundary.
   auto bad=inputs[exports];
-  const auto at=SectionOffset(bad,FindSectionIndex(bad,".kernel_exports"));
+  const auto last=std::max(FindSectionIndex(bad,".kernel_exports"),
+                           FindSectionIndex(bad,".kernel_export_names"));
+  const auto at=SectionOffset(bad,last);
   auto section=Record<Elf64_Shdr>(bad,at);
   const auto placed=FindSection(linked,".kernel_exports");
   const auto padding=SYS_FIXED_AREA+1-placed.sh_addr-placed.sh_size;

@@ -17,6 +17,28 @@ static void VerifyToTheFront(CCharacterGraphicsTest &test)
   const auto popup=task+offsetof(CTask,popup_task);
   const auto old_draw=read(draw),old_settings=read(settings),old_menu=read(menu),
              old_end=read(end_cb);
+  const bool profile=std::getenv("SCHEDULED_PROFILE");
+  const bool los=std::getenv("SCHEDULED_LOS");
+  const bool scheduled=profile || los || std::getenv("SCHEDULED_FRAMES");
+  std::array<uint64_t,3> observations{};
+  std::array<uint64_t,2> profiler{};
+  uint64_t starts=0;
+  if (scheduled) {
+    if (test.reference)
+      test.upload("Linux/Fixtures/ScheduledFramesProbe.HC");
+    else
+      test.cmd(R"(ExeFile("::/Linux/Fixtures/ScheduledFramesProbe.HC");)");
+    test.cmd(R"("SFADDR %X %X %X\n",&sf_count,sf_times,sf_updates;)");
+    observations=test.addresses("SFADDR ",{8,91*8,91*8});
+    test.cmd(R"("SFSTART %X %X %X\n",sf_starts,&pf_array,&pf_buf_in_ptr;)");
+    const auto fields=test.addresses("SFSTART ",{91*8,8,8});
+    starts=fields[0];
+    if (profile)
+      profiler={fields[1],fields[2]};
+    test.move_pointer(320,240,mouse);
+    test.cmd("SFArm("+std::string(los ? "3" : "2")+","+
+             (profile ? "TRUE);" : "FALSE);"));
+  }
   test.cmd(test.reference ? R"(ExeFile("T:/Apps/ToTheFront/Run.HC.Z");)" :
                             R"(ExeFile("T:/Apps/ToTheFront/Run.HC");)");
   test.wait_text("GameSeed(0x");
@@ -39,6 +61,18 @@ static void VerifyToTheFront(CCharacterGraphicsTest &test)
              view=global("view_player"),map=read(global("map_dc"));
   test.wait([&](const auto &) {return read(turn)==1 && read(phase)==0 && read(player)==0;},
             "ToTheFront did not start its first turn",1200);
+  if (scheduled) {
+    if (los) {
+      test.move_pointer(320,240,mouse);
+      KeyboardKey(test.vm,"shift",true);
+    }
+    ScheduledFrameReport(test,los ? "to-the-front-los" : "to-the-front",
+                         observations,starts,updates,profiler);
+    if (los) {
+      test.snapshot("to-the-front-los");
+      KeyboardKey(test.vm,"shift",false);
+    }
+  }
   const auto alive=global("alive_cnt");
   std::cout<<"ToTheFront initial "<<read(alive)<<" "<<read(alive+8)
            <<" player "<<read(player)<<std::endl;
@@ -173,6 +207,11 @@ static void VerifyToTheFront(CCharacterGraphicsTest &test)
            read(end_cb)==old_end && !read(popup) &&
            test.visible(c).find("T:/Apps/ToTheFront>")!=std::string::npos;
   },"ToTheFront did not restore its task",1200);
+  if (scheduled) {
+    test.enter_setup("SFRestore;");
+    test.cmd(R"("SF %d\n",gr.fp_final_scrn_update==sf_old_final;)");
+    test.wait_text("SF 1");
+  }
   test.cmd("Cd(\"T:/Home\");6*7;");
   test.wait_text("=42");
   std::cout<<"ToTheFront rendered its map, advanced phases and restored its task\n";

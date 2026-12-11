@@ -46,9 +46,10 @@ DictionaryMarkerProbe;
 U0 ACScanProbe()
 {
   U8 *buf=CAlloc(512*1024),*out=buf,*p;
-  I64 i,rep,count=0;
+  I64 i,rep,count=0,bytes,checks=0;
   U64 digest=14695981039346656037;
   CHashAC *word;
+  CHashTable *table;
   CBlkDev *bd=BlkDevNextFreeSlot('B',BDT_RAM);
   bd->max_blk=2047;
   BlkDevAdd(bd,,0,1);
@@ -76,4 +77,12 @@ U0 ACScanProbe()
     }
   }
   "AC scan %d %d %d %016X DONE\n",ac.hash_table->mask,ac.num_words,count,digest;
+  bytes=HashTableSize2(ac.hash_table)+MSize2(acd.word_lst);
+  if (bytes>0 && CallExtStr("AutoCompleteSize")==bytes)
+    checks|=1;
+  table=ac.hash_table;
+  ac.hash_table=NULL;
+  if (!CallExtStr("AutoCompleteSize")) checks|=2;
+  ac.hash_table=table;
+  "AC memory %d DONE\n",checks;
 }

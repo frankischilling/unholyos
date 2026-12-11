@@ -541,6 +541,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--supplemental-point-records" || mode == "--supplemental-point-records-reference" ||
       mode == "--supplemental-sprite-conversion" || mode == "--supplemental-sprite-conversion-reference" ||
       mode == "--supplemental-key-help" || mode == "--supplemental-key-help-reference" ||
+      mode == "--supplemental-hd-compile" || mode == "--supplemental-hd-compile-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
       mode == "--web-log-demos" || mode == "--web-log-demos-reference" ||
@@ -694,6 +695,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--circle-trace")
       VerifyHostModuleMedia(media,"Demo/Games/CircleTrace.HC","CircleTrace.HC","Demo/Games");
     if (mode == "--to-the-front") {
+      if (std::getenv("SCHEDULED_FRAMES") || std::getenv("SCHEDULED_PROFILE") ||
+          std::getenv("SCHEDULED_LOS"))
+        VerifyHostModuleMedia(media,"Linux/Fixtures/ScheduledFramesProbe.HC",
+                              "ScheduledFramesProbe.HC","Linux/Fixtures");
       for (const auto *name:{"Load.HC","Run.HC","Install.HC","TTFGlbls.HC",
             "TTFLib.HC","TTFInit.HC","TTFVis.HC","TTFFire.HC","TTFMove.HC",
             "TTFDraw.HC","ToTheFront.HC"})
@@ -1363,6 +1368,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-key-help")) {
       VerifySupplementalKeyHelp(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-hd-compile")) {
+      VerifySupplementalHDCompile(test);
       vm.Quit();
       return 0;
     }

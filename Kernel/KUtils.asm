@@ -183,6 +183,7 @@ GLOBAL WinScrollsInitHC,ViewAnglesNewHC,ViewAnglesDelHC
 GLOBAL DrawViewAnglesCtrlHC,UpdateDerivedViewAnglesCtrlHC,LeftClickViewAnglesHC
 GLOBAL DrawCtrlBttnHC,LeftClickCtrlBttnHC,CtrlBttnNewHC,CtrlBttnDelHC
 GLOBAL D3I32NormHC,AutoCompleteHC,ACInitHC,ACTaskHC,ACTaskEndCBHC
+GLOBAL AutoCompleteSizeHC
 GLOBAL ACDictGenHC
 GLOBAL ACProgressTaskHC
 GLOBAL ACDWordsLoadHC,ACDWordPtAtHC,ACDDefGetHC,ACDDefsGetHC,ACDDefsPutHC,ACDPopUpDefHC
@@ -551,6 +552,7 @@ EXTERN WinScrollsInitCpp,ViewAnglesNewCpp,ViewAnglesDelCpp
 EXTERN DrawViewAnglesCtrlCpp,UpdateDerivedViewAnglesCtrlCpp,LeftClickViewAnglesCpp
 EXTERN DrawCtrlBttnCpp,LeftClickCtrlBttnCpp,CtrlBttnNewCpp,CtrlBttnDelCpp
 EXTERN D3I32NormCpp,AutoCompleteCpp,ACInitCpp,ACTaskCpp,ACTaskEndCBCpp
+EXTERN AutoCompleteSizeCpp
 EXTERN ACDictGenCpp
 EXTERN ACProgressTaskCpp
 EXTERN ACDWordsLoadCpp,ACDWordPtAtCpp,ACDDefGetCpp,ACDDefsGetCpp,ACDDefsPutCpp,ACDPopUpDefCpp
@@ -1206,6 +1208,7 @@ HOLYC_CPP ViewAnglesDelHC,ViewAnglesDelCpp,1
 HOLYC_CPP AutoCompleteHC,AutoCompleteCpp,1
 HOLYC_CPP ACProgressTaskHC,ACProgressTaskCpp,1
 HOLYC_CPP ACInitHC,ACInitCpp,1
+HOLYC_CPP AutoCompleteSizeHC,AutoCompleteSizeCpp,0
 HOLYC_CPP ACDictGenHC,ACDictGenCpp,0
 HOLYC_CPP ACTaskHC,ACTaskCpp,1
 HOLYC_CPP ACTaskEndCBHC,ACTaskEndCBCpp,0
