@@ -480,6 +480,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
       mode == "--doldoc-help" || mode == "--doldoc-help-reference" ||
+      mode == "--adam-help" || mode == "--adam-help-reference" ||
       mode == "--life-demo" || mode == "--life-demo-reference" ||
       mode == "--life-aot" ||
       mode == "--click-callback" || mode == "--click-callback-reference" ||
@@ -969,17 +970,18 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 reference || mode=="--dirty-vga" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
-    vm.Connect();
     if (supplemental_raw)
       vm.ResetDeadline(120s);
-    // Concurrent TCG guests can spend the entire 30s deadline compiling
-    // Adam before these tests reach the desktop. Their checks set separate
-    // execution deadlines after startup.
+    // Concurrent TCG guests can spend the entire 30s deadline before
+    // reaching the desktop. These tests have separate execution deadlines.
     else if (mode.starts_with("--sup1-") || supplemental_install ||
              mode=="--distro-boot" || mode=="--distro-hd-boot" ||
              mode=="--range-demos" || mode=="--mass-spring" ||
-             mode=="--predator-prey" || mode=="--flood-spans")
+             mode=="--predator-prey" || mode=="--flood-spans" ||
+             mode=="--sprite-raw" || mode=="--game-template" ||
+             mode.starts_with("--adam-help") || mode.starts_with("--doldoc-help"))
       vm.ResetDeadline(90s);
+    vm.Connect();
     if (hard_drive)
       ChooseHDBoot(vm, dir);
     const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
@@ -1025,7 +1027,14 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       return 0;
     }
     if (mode.starts_with("--doldoc-help")) {
+      vm.ResetDeadline(90s);
       VerifyDolDocHelp(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--adam-help")) {
+      vm.ResetDeadline(90s);
+      VerifyAdamHelp(test);
       vm.Quit();
       return 0;
     }

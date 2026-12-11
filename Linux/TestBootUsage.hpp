@@ -303,6 +303,7 @@ static void PrintBootUsage(const char *program)
             << " --task-report[-reference] qemu image.iso capture-dir [cpu-count]\n"
             << " --doc-list[-reference] qemu image.iso capture-dir\n"
             << " --doldoc-help[-reference] qemu image.iso capture-dir\n"
+            << " --adam-help[-reference] qemu image.iso capture-dir\n"
             << " --life-demo[-reference] qemu image.iso capture-dir\n"
             << " --life-aot qemu image.iso capture-dir\n"
             << " --click-callback[-reference] qemu image.iso capture-dir\n"
