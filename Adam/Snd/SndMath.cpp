@@ -29,6 +29,7 @@ static int64_t ToI64(uint64_t value)
 extern "C" int64_t RandI16Cpp();
 extern "C" uint64_t SndWavePhaseStep(int64_t sample_rate,uint64_t freq);
 extern "C" uint64_t SndWaveTrianglePhase(uint64_t phase);
+extern "C" uint64_t SndWaveNoiseY(uint64_t amplitude,int64_t random);
 
 static uint64_t SinPhaseCont(uint64_t last_y,uint64_t last_dydt,
   uint64_t current_amp,uint64_t phase_offset)
@@ -147,7 +148,7 @@ extern "C" void SndWaveAddBufCpp(CSndWaveCtrl *swc,uint8_t *buf,int64_t num_samp
         const auto offset=first ? phase : F64SubBits(phase,PI);
         if (F64Less(offset,f)) {
           swc->last_y=swc->next_y;
-          swc->next_y=F64DivBits(F64MulBits(a,F64FromI64(RandI16Cpp())),F64(65535.0));
+          swc->next_y=SndWaveNoiseY(a,RandI16Cpp());
         }
         j=ToI64(F64AddBits(F64MulBits(swc->last_y,F64SubBits(first ? PI : TAU,phase)),
           F64MulBits(swc->next_y,offset)));

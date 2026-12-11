@@ -6,6 +6,7 @@ extern "C" uint64_t F64MulBits(uint64_t a, uint64_t b);
 extern "C" uint64_t F64DivBits(uint64_t a, uint64_t b);
 extern "C" uint64_t F64Log2Bits(uint64_t value);
 extern "C" uint64_t F64PowerBits(uint64_t base, uint64_t exponent);
+extern "C" int64_t Freq2OnaTrunc(uint64_t logarithm);
 extern "C" uint64_t F64FromI64(int64_t value);
 extern "C" int64_t F64ToI64(uint64_t value, uint16_t rounding);
 
@@ -225,9 +226,7 @@ extern "C" uint64_t Freq2OnaCpp(uint64_t freq)
   if (!freq || freq > infinity)
     return 0;
   constexpr auto scale = std::bit_cast<uint64_t>(32.0 / 440.0);
-  constexpr auto octave = std::bit_cast<uint64_t>(12.0);
-  auto ona = F64ToI64(F64MulBits(octave, F64Log2Bits(F64MulBits(scale, freq))),
-                      0x0C00);
+  auto ona = Freq2OnaTrunc(F64Log2Bits(F64MulBits(scale, freq)));
   return ona < 1 ? 1 : ona > INT8_MAX ? INT8_MAX : ona;
 }
 

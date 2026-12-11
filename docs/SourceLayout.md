@@ -4525,6 +4525,11 @@ between calls. Like the reference, 24-bit samples occupy 32-bit slots
 and the added value has its low byte cleared. `SndMath.asm` keeps the
 phase-step division and multiplication together on the x87 stack. Its
 triangle half-cycle subtraction uses x87 pi to match the observed phase bits.
+The noise mixer also retains x87 precision across the multiplication and
+division in `a*RandI16/U16_MAX` before storing `next_y`. In
+`Kernel/KMisc.cpp`, `Freq2Ona` retains the precision of the final
+`12*Log2(...)` product until conversion to an integer; rounding that
+product to binary64 first can select the next note at a boundary.
 
 The reference leaves the sample unassigned for `WF_NULL` and unknown
 waveform numbers. The translation adds zero in those cases. Its allocator
@@ -4564,7 +4569,9 @@ the six reference file hashes.
 with the pinned TempleOS results. The probe mixes square, sine, triangle,
 sawtooth, and seeded noise into 16-bit mono, 24-bit stereo, and 32-bit
 stereo buffers at 8 and 44.1 kHz. It checks the mixed buffer hashes, final
-phase bits, control defaults and reset behavior. The reference test loads the original
+phase bits, noise continuation state, control defaults and reset behavior.
+It checks a hash of all 256 signed note frequencies and selected
+frequency-to-note boundaries. The reference test loads the original
 `Adam/Snd/SndMath.HC` bytes into the stock DVD's RAM drive before running
 the shared probe.
 
