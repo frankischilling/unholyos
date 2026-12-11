@@ -54,7 +54,15 @@ through BlackDiamond, Talons, FlatTops, DunGen, CastleFrankenstein (FPS),
 ZoneOut, Varoom, Rocket, RocketScience, BattleLines, BigGuns, FlapBat,
 Titanium and ToTheFront, stopping when the original suite reaches Psalmody.
 The fourteen-game prefix was observed with GCC, Clang and the pinned stock
-DVD. The `--ostest-run` mode continues to the suite's own completion message
+DVD. It is not deterministic: a later Clang run and a pinned stock run both
+entered Titanium and then stalled at stage 12. The Clang serial log recorded
+a `Graphics` exception in a queued drawing callback. The original Titanium
+DolDoc bin 9 contains a 4042-byte mesh whose final byte is `0x38` instead of
+`SPT_END` (`0x00`); bin 8 has the same mesh dimensions and a valid terminator.
+Titanium's drawing worker clears `mp_not_done_flags` only after sprite
+interpolation and drawing finish. An exception can leave the caller waiting
+for that flag indefinitely. The original asset remains unchanged.
+The `--ostest-run` mode continues to the suite's own completion message
 or reports a stall.
 An elapsed-time message alone does not verify the later games.
 

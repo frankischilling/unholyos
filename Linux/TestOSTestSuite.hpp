@@ -120,6 +120,30 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   }
   test.capture();
   test.snapshot("ostest-stalled");
+  // Preserve task and queue state when the original input sequence stalls.
+  // Do not inject input or otherwise advance the guest after a failure.
+  for (const auto address:tasks()) {
+    if (ReadPhysical<1>(test.vm,address+offsetof(CTask,task_signature),'w')[0]!=
+        TASK_SIGNATURE_VAL)
+      continue;
+    const auto field=[&](size_t offset) {
+      return ReadPhysical<1>(test.vm,address+offset)[0];
+    };
+    const auto head=address+offsetof(CTask,srv_ctrl)+offsetof(CJobCtrl,next_waiting);
+    const auto next=ReadPhysical<1>(test.vm,head)[0];
+    std::cerr<<"OSTestSuite task "<<std::hex<<address
+             <<" parent="<<field(offsetof(CTask,parent_task))
+             <<" flags="<<ReadPhysical<1>(test.vm,address+offsetof(CTask,task_flags),'w')[0]
+             <<" rip="<<field(offsetof(CTask,rip))
+             <<" rsp="<<field(offsetof(CTask,rsp))
+             <<" draw="<<field(offsetof(CTask,draw_it))
+             <<" wake="<<field(offsetof(CTask,wake_jiffy))
+             <<" waiting="<<next;
+    if (next!=head && test.in_memory(next,sizeof(CJob)))
+      std::cerr<<" job="<<ReadPhysical<1>(test.vm,next+offsetof(CJob,job_code))[0]
+               <<" msg="<<ReadPhysical<1>(test.vm,next+offsetof(CJob,msg_code))[0];
+    std::cerr<<std::dec<<std::endl;
+  }
   throw std::runtime_error("OSTestSuite stopped progressing at stage "+std::to_string(last)+
                            "\n"+test.visible(test.capture()));
 }
