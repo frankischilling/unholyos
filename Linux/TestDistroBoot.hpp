@@ -13,6 +13,7 @@
 #include "TestSpriteGames.hpp"
 #include "TestBoardGames.hpp"
 #include "TestOriginalApps.hpp"
+#include "TestDungeonGames.hpp"
 #include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
 #include "TestVoidArgs.hpp"
@@ -439,6 +440,9 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--titanium" || mode == "--titanium-reference" ||
       mode == "--x-caliber" || mode == "--x-caliber-reference" ||
       mode == "--big-guns" || mode == "--big-guns-reference" ||
+      mode == "--dun-gen" || mode == "--dun-gen-reference" ||
+      mode == "--castle-frankenstein" || mode == "--castle-frankenstein-reference" ||
+      mode == "--black-diamond" || mode == "--black-diamond-reference" ||
       mode == "--tree-checkers" || mode == "--tree-checkers-reference" ||
       mode == "--strut" || mode == "--strut-reference" ||
       mode == "--zing" || mode == "--zing-reference" ||
@@ -648,6 +652,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode == "--big-guns")
       VerifyHostModuleMedia(media,"Demo/Games/BigGuns.HC","BigGuns.HC","Demo/Games");
+    if (mode=="--dun-gen" || mode=="--castle-frankenstein" || mode=="--black-diamond") {
+      const auto name=DungeonGameName(mode)+".HC";
+      VerifyHostModuleMedia(media,fs::path("Demo/Games")/name,name.c_str(),"Demo/Games");
+    }
     if (mode == "--tree-checkers")
       VerifyHostModuleMedia(media,"Demo/Games/TreeCheckers.HC","TreeCheckers.HC","Demo/Games");
     if (mode == "--strut")
@@ -1162,6 +1170,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--big-guns") || mode.starts_with("--tree-checkers")) {
       VerifyBoardGame(test,mode.starts_with("--big-guns"));
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--dun-gen") || mode.starts_with("--castle-frankenstein") ||
+        mode.starts_with("--black-diamond")) {
+      VerifyDungeonGame(test,mode);
       vm.Quit();
       return 0;
     }

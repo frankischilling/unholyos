@@ -2091,6 +2091,16 @@ board turn, respectively. All three verify frame updates and restoration of
 task state and terminal execution after exit. FlapBat uses a writable RAM
 disk for its score registry. The corresponding `-reference` test modes
 run the same lifecycle checks on the original DVD.
+The original DunGen, CastleFrankenstein and BlackDiamond game payloads
+are expanded unchanged from the pinned DVD. Their source SHA-256 values
+are respectively `eca0cf31068a93d0570683ac16673f7f0d6bb6c8a97b18070d4f706948bd7e28`,
+`2eb19bbf98230d18dfafd109e96c350be602a909de25df05ef50d4a5b22d8dc2`, and
+`78534f1bf2d7e174986405db301c74b11c44c54b15d0bf0299d9631e7127e37e`.
+`make test-dun-gen test-castle-frankenstein test-black-diamond` and their
+stock reference modes check the two map rasters, initial monster counts,
+movement, attack mode, rotation and restart, or downhill scrolling,
+steering and seeded obstacle order. They verify world rendering in VGA,
+score-registry writes on a RAM disk and restoration of task state on exit.
 The remaining original applications KeepAway, Titanium and X-Caliber
 are distributed with their ten unchanged files expanded from the pinned
 TempleOS DVD. The main source SHA-256 values are respectively

@@ -25,6 +25,7 @@ DISTRO_APP_TESTS += test-math-audio-demo test-keyboard-sound-demos
 DISTRO_APP_TESTS += test-game-collision test-whap
 DISTRO_APP_TESTS += test-halogen test-the-dead
 DISTRO_APP_TESTS += test-big-guns test-tree-checkers test-flap-bat
+DISTRO_APP_TESTS += test-dun-gen test-castle-frankenstein test-black-diamond
 DISTRO_APP_TESTS += test-strut test-zing test-elephant-walk
 DISTRO_APP_TESTS += test-sup1-b17 test-sup1-coach test-sup1-flappy
 DISTRO_APP_TESTS += test-sup1-missile-defense test-sup1-rocks test-sup1-chess

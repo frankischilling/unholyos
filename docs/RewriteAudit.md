@@ -17,14 +17,14 @@ build and runtime evidence.
 | `Adam` outside DolDoc | 108 | 101 | 7 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
 | `Apps` | 73 | 73 | 0 |
-| `Demo` | 224 | 205 | 19 |
+| `Demo` | 224 | 208 | 16 |
 | `Doc` | 97 | 97 | 0 |
 | `Misc` | 18 | 17 | 1 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **638** | **48** |
+| **Total** | **686** | **641** | **45** |
 
-The missing paths include 27 HolyC source or declaration files and 21 other files. Each is listed below.
+The missing paths include 24 HolyC source or declaration files and 21 other files. Each is listed below.
 
 ## DolDoc
 
@@ -263,14 +263,11 @@ Adam/Gr/GrMV.HC
 </details>
 
 <details>
-<summary>Demo (19)</summary>
+<summary>Demo (16)</summary>
 
 ```text
 Demo/Games/BattleLines.HC
-Demo/Games/BlackDiamond.HC
 Demo/Games/BomberGolf.HC
-Demo/Games/CastleFrankenstein.HC
-Demo/Games/DunGen.HC
 Demo/Games/FlatTops.HC
 Demo/Games/RawHide.HC
 Demo/Games/Rocket.HC
