@@ -30,6 +30,9 @@ U0 SndWaveMix(I64 sample_rate,I64 bits,I64 channels,I64 waveform)
     freq2,waveform,2.0,0.5,1.0);
   "PCM %d %d %d %016X %016X\n",
     bits,channels,waveform,SndWaveHash(buf,sizeof(buf)),swc->phase(U64);
+  if (bits==32 && waveform==WF_NOISE)
+    "PCM state %d %016X %016X %016X\n",waveform,swc->last_y(U64),
+      swc->last_dydt(U64),swc->next_y(U64);
   SndWaveCtrlDel(swc);
 }
 
@@ -41,6 +44,20 @@ U0 SndWaveRate(I64 rate)
     SndWaveMix(rate,24,2,wf);
     SndWaveMix(rate,32,2,wf);
   }
+}
+
+U0 SndWaveNotes()
+{
+  I64 i;
+  U64 h=0xCBF29CE484222325;
+  F64 freq;
+  for (i=-128;i<128;i++) {
+    freq=Ona2Freq(i);
+    h=(h^freq(U64))*0x100000001B3;
+    if (i==13 || i==49 || i==60 || i==61 || i==73 || i==85 || i==97)
+      "PCM note %d %016X %d\n",i,freq(U64),Freq2Ona(freq);
+  }
+  "PCM note hash %016X\n",h;
 }
 
 U0 SndWaveProbe()
@@ -77,6 +94,7 @@ U0 SndWaveProbe()
   Fs->rand_seed=0x44332211;
   "PCM rate 44100\n";
   SndWaveRate(44100);
+  SndWaveNotes;
   Fs->rand_seed=seed;
   LBEqu(&Fs->task_flags,TASKf_NONTIMER_RAND,old);
   "PCM done %X\n",checks;

@@ -2,10 +2,20 @@
 
 GLOBAL SleepUntilHC,SleepUntilCpp
 GLOBAL ProgressBarsRstHC
+GLOBAL Freq2OnaTrunc
 EXTERN _YIELD,_CALLEXTSTR,_MEMSET_I64,SYS_PROGRESSES
 
 SECTION .text
 BITS 64
+
+; Keep the product in x87 precision until the integer argument to ClampI64.
+Freq2OnaTrunc:
+	PUSH	RDI
+	FLD	QWORD [RSP]
+	FIMUL	DWORD [REL semitones_per_octave]
+	FISTTP	QWORD [RSP]
+	POP	RAX
+	RET
 
 ; SysV adapter for the sleep used by the window manager and music task.
 SleepUntilCpp:
@@ -54,4 +64,5 @@ ProgressBarsRstHC:
 	RET	8
 
 SECTION .rodata
+semitones_per_octave: DD 12
 progress_bars_reg_tf: DB "ProgressBarsRegTf",0
