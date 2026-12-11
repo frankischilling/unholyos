@@ -509,6 +509,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--mouse-demo" || mode == "--mouse-demo-reference" ||
       mode == "--clean-vga" || mode == "--clean-vga-reference" ||
       mode == "--dirty-vga" || mode == "--dirty-vga-reference" ||
+      mode == "--dc-callback-identity" || mode == "--dc-callback-identity-reference" ||
       mode == "--screen-overlay" || mode == "--screen-overlay-reference" ||
       mode == "--screen-compose" || mode == "--screen-compose-reference" ||
       mode == "--horizontal-lines" || mode == "--horizontal-lines-reference" ||
@@ -1000,7 +1001,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
-                reference || mode=="--dirty-vga" ||
+                reference || mode=="--dirty-vga" || mode=="--dc-callback-identity" ||
                     (mode=="--horizontal-lines" && std::getenv("COVERED_SPAN_BENCH")) ||
                     mode=="--marker-membership" ||
                     mode=="--bitmap-transform-upload", false, {},
@@ -1074,6 +1075,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode.starts_with("--adam-help")) {
       vm.ResetDeadline(90s);
       VerifyAdamHelp(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--dc-callback-identity")) {
+      VerifyDCCallbackIdentity(test);
       vm.Quit();
       return 0;
     }

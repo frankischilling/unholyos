@@ -212,6 +212,17 @@ static void MeasureDirtyVGA(CCharacterGraphicsTest &test)
   std::cout<<"2000 sparse VGA transfers took "<<times[2]<<" us (median of 5)\n";
 }
 
+static void VerifyDCCallbackIdentity(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.upload(fs::absolute("Linux/Fixtures/DCCallbackIdentityProbe.HC"),true);
+  const auto screen=test.visible(test.wait_text("DCID DONE"));
+  for (auto expected:{"DCID new 1 1","DCID alias 1 1","DCID screen 1 1",
+                      "DCID seen 1 transform 1 lighting 1 call 1"})
+    Check(screen.find(expected)!=std::string::npos,("Unexpected default DC callback:\n"+screen).c_str());
+  std::cout<<"Default DC callbacks matched the public functions in window drawing\n";
+}
+
 static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);

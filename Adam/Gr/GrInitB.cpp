@@ -100,6 +100,7 @@ extern "C" void GrInitAbort(uintptr_t palette)
   Free(gr.to_8_bits);
   GrSpriteHashDel(gr.sprite_hash);
   MemSet(&gr,0,sizeof(gr));
+  GrBindDCSource(nullptr);
 }
 
 static bool GrInitCall(const char *name,CHashTable *table)
@@ -133,7 +134,7 @@ static bool GrInitContexts(CHashTable *table)
 extern "C" bool GrInitPrepare(CHashTable *table,uintptr_t *old_palette)
 {
   *old_palette=fp_set_std_palette;
-  if (!GrInitContexts(table)) {
+  if (!GrBindDCSource(table) || !GrInitContexts(table)) {
     GrInitAbort(*old_palette);
     return false;
   }

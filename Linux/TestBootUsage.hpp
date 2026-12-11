@@ -323,6 +323,7 @@ static void PrintBootUsage(const char *program)
             << " --mouse-demo[-reference] qemu image.iso capture-dir\n"
             << " --clean-vga[-reference] qemu image.iso capture-dir\n"
             << " --dirty-vga[-reference] qemu image.iso capture-dir\n"
+            << " --dc-callback-identity[-reference] qemu image.iso capture-dir\n"
             << " --screen-overlay[-reference] qemu image.iso capture-dir\n"
             << " --screen-compose[-reference] qemu image.iso capture-dir\n"
             << " --horizontal-lines[-reference] qemu image.iso capture-dir\n"
