@@ -1,0 +1,9 @@
+#include "::/Kernel/KernelA.HH"
+#include "::/Compiler/CompilerA.HH"
+#exe {Option(OPTf_EXTERNS_TO_IMPORTS,ON);}
+#include "::/Kernel/KernelB.HH"
+#include "::/Kernel/KernelC.HH"
+#include "::/Compiler/CompilerB.HH"
+#include "::/Adam/AExts.HC"
+#exe {Option(OPTf_EXTERNS_TO_IMPORTS,OFF);}
+#include "B:/VA.HC"

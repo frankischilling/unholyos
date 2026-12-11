@@ -483,6 +483,7 @@ GAME_DEMOS += Demo/Games/CircleTrace.HC Demo/Templates/Game1.HC
 GAME_DEMOS += Demo/Games/Halogen.HC Demo/Games/TheDead.HC
 APP_FILES := $(addprefix Apps/Logic/,Load.HC Logic.HC Run.HC) $(addprefix Apps/TimeClock/,Load.HC Install.HC TimeClk.HC) \
 	$(addprefix Apps/GrModels/,Run.HC Load.HC ManGen.HC BallGen.HC Models.HC)
+APP_FILES += $(addprefix Apps/ToTheFront/,Load.HC Run.HC Install.HC TTFGlbls.HC TTFLib.HC TTFInit.HC TTFVis.HC TTFFire.HC TTFMove.HC TTFDraw.HC ToTheFront.HC AIs/Human.HC AIs/SimpleAI.HC)
 CLASS_META_DEMO := Demo/ClassMeta.HC Demo/LastClass.HC
 FORM_DEMOS := Demo/Dsk/DataBase.HC Demo/DolDoc/Form.HC $(POPUP_DEMO) Demo/DolDoc/ClickCallBack.HC
 FORM_DEMOS += Demo/DolDoc/CursorMove.HC Demo/DolDoc/CallBack.HC
