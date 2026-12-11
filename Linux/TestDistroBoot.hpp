@@ -971,7 +971,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.ResetDeadline(120s);
     else if (mode.starts_with("--sup1-") || supplemental_install ||
              mode=="--distro-boot" || mode=="--distro-hd-boot" ||
-             mode.starts_with("--adam-help") || mode.starts_with("--doldoc-help"))
+             mode.starts_with("--adam-help") || mode.starts_with("--doldoc-help") ||
+             mode.starts_with("--range-demos"))
       vm.ResetDeadline(90s);
     if (hard_drive)
       ChooseHDBoot(vm, dir);
