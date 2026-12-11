@@ -1593,15 +1593,7 @@ static_assert(sizeof(CTextGlbls)==88 &&
               offsetof(CTextGlbls,aux_font)==48 &&
               offsetof(CTextGlbls,border_chars)==72);
 
-struct CD3I64
-{
-  int64_t x, y, z;
-};
-
-struct CD3
-{
-  uint64_t x, y, z;
-};
+#include "KernelAPoints.hpp"
 
 struct Complex
 {
@@ -1704,7 +1696,6 @@ struct CGridGlbls
   uint64_t x, y, z, x_offset, y_offset, z_offset, x_speed, y_speed, z_speed;
 };
 
-static_assert(sizeof(CD3I64) == 24 && sizeof(CD3) == 24);
 static_assert(sizeof(CMsHardStateGlbls) == 131 &&
               offsetof(CMsHardStateGlbls, pkt_size) == 96 &&
               offsetof(CMsHardStateGlbls, bttns) == 120 &&

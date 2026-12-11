@@ -36,6 +36,7 @@ DISTRO_APP_TESTS += test-supplemental-binrep
 DISTRO_APP_TESTS += test-supplemental-runtime
 DISTRO_APP_TESTS += test-supplemental-editing
 DISTRO_APP_TESTS += test-supplemental-processor-defines
+DISTRO_APP_TESTS += test-supplemental-point-records
 DISTRO_APP_TESTS += test-sun-moon test-vga-sprite-animations
 DISTRO_APP_TESTS += test-compiler-lectures test-mini-compiler test-fixed-point-lecture
 DISTRO_APP_TESTS += test-assembler-demos

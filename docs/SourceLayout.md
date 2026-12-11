@@ -5669,6 +5669,12 @@ the JIT and AOT test media, in the native Adam startup namespace, and
 during the original startup from DVD and hard drive. The tested scope
 and reference comparison are in [Boot.md](Boot.md).
 
+`Kernel/KernelAPoints.hpp` holds the 64-bit point records from
+`Kernel/KernelA.HH`. `Compiler/KernelRecords.cpp` publishes `CD2I64` and
+`CD2` with two members at offsets 0 and 8, typed as `I64` and `F64`
+respectively. `test-supplemental-point-records` compiles the original
+`Sup1CodeScraps/Circuit.HC` and checks both record layouts and member values.
+
 ## Ordinary differential equations
 
 `Adam/AMathODE.cpp` follows `Adam/AMathODE.HC`. It provides the

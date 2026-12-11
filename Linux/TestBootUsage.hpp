@@ -352,6 +352,7 @@ static void PrintBootUsage(const char *program)
             << " --supplemental-runtime[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-editing[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-processor-defines[-reference] qemu image.iso capture-dir\n"
+            << " --supplemental-point-records[-reference] qemu image.iso capture-dir\n"
             << " --language-templates[-reference] qemu image.iso capture-dir\n"
             << " --search-demos[-reference] qemu image.iso capture-dir\n"
             << " --debugger-demos[-reference] qemu image.iso capture-dir\n"
