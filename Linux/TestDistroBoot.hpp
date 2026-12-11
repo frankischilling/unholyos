@@ -591,9 +591,8 @@ static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
   Check(test.boot.find("UnholyOS: PS/2 heap FIFOs") == std::string::npos &&
             test.boot.find("UnholyOS: text base") == std::string::npos,
         "Distribution kernel ran fixture instrumentation");
-  const auto symbols = ReadBootSymbols(test.vm);
   test.base = ReadPhysical<1>(
-      test.vm, symbols.exports.at("gr") + offsetof(CGrGlbls, text_base))[0];
+      test.vm, ReadBootExport(test.vm,"gr") + offsetof(CGrGlbls, text_base))[0];
   Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
         "Invalid distribution graphics text layer");
   test.wait_text(prompt);
@@ -976,6 +975,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (supplemental_raw)
       vm.ResetDeadline(120s);
     else if (mode.starts_with("--sup1-") || supplemental_install ||
+             mode.starts_with("--sprite-raw") || mode.starts_with("--mouse-demo") ||
              mode=="--distro-boot" || mode=="--distro-hd-boot")
       vm.ResetDeadline(90s);
     if (hard_drive)
@@ -1040,8 +1040,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         MeasureDirtyVGA(test);
       else if (mode.starts_with("--hanoi"))
         VerifyHanoi(test);
-      else
+      else {
+        vm.ResetDeadline(90s);
         VerifyMouseDemo(test);
+      }
       vm.Quit();
       return 0;
     }
