@@ -3,6 +3,7 @@
 #include "../Kernel/KernelB.hpp"
 #include "../Kernel/KExts.hpp"
 #include "../Adam/Gr/GrGlbls.hpp"
+#include "../Adam/Gr/GrExt.hpp"
 #include "../Adam/DolDoc/DolDoc.hpp"
 #include "../Adam/Menu.hpp"
 #include "../Compiler/CompilerA.hpp"
@@ -690,6 +691,28 @@ static void BootRasterReport(const CDrv &dv)
   BootProbeList(dv,"/Linux/ProbeRaster.LST",false);
   BootHexLine("raster context ",reinterpret_cast<uintptr_t>(gr.dc->body));
   BootFileProgramReport(dv, "/Lines.HC");
+}
+
+static void BootDepthAllocReport()
+{
+  auto *dc = DCNewCpp(13, 5, nullptr, false);
+  bool okay = false;
+  if (dc) {
+    auto *depth = DCDepthBufAllocCpp(dc);
+    if (depth) {
+      const auto address = reinterpret_cast<uintptr_t>(depth);
+      const auto count = dc->width_internal * dc->height;
+      for (int64_t i = 0; i < count; i++)
+        depth[i] = i;
+      depth = DCDepthBufAllocCpp(dc);
+      okay = depth && reinterpret_cast<uintptr_t>(depth) == address &&
+             depth == dc->depth_buf;
+      for (int64_t i = 0; okay && i < count; i++)
+        okay = depth[i] == INT32_MAX;
+    }
+    DCDelCpp(dc);
+  }
+  BootHexLine("depth buffer replacement ", okay);
 }
 
 static void BootGridReport(const CDrv &dv)
@@ -1666,6 +1689,8 @@ void BootProbe()
         BootGuestFileReport(*ram, "/DCProbe.GR.Z");
     BootProbeGroup(dvd,group,groups_end);
     BootRasterReport(dvd);
+    if (full_screen)
+      BootDepthAllocReport();
     BootProbeGroup(dvd,group,groups_end);
     BootProbeList(dvd,"/Linux/ProbeFunctions.LST",true);
     BootGridReport(dvd);

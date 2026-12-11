@@ -407,6 +407,7 @@ struct CCharacterGraphicsTest
                               compiler_warning;
   const bool extern_import = desktop == CDesktopTest::ExternImportOption ||
                              desktop == CDesktopTest::ExternImportOptionJIT;
+  bool quick_commands = true;
 
   bool in_memory(uint64_t addr, uint64_t size) {
     return addr && size <= memory_limit && addr <= memory_limit - size;
@@ -420,7 +421,7 @@ struct CCharacterGraphicsTest
 
   void type(std::string_view text, bool command = false)
   {
-    TypeGuestText(vm, text, command && !reference);
+    TypeGuestText(vm, text, command && !reference && quick_commands);
   }
 
   void cmd(std::string_view text)

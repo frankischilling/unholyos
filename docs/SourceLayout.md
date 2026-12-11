@@ -1359,6 +1359,9 @@ precedes the pixel body. `DCSave` and `DCLoad` use the kernel's TempleOS
 LZW codec. The native `GRRead` checks that the serialized data fits the file.
 `DCAlias` copies the depth pointer along with the pixel pointer. `DCDel`
 keeps the aliased pixel body and releases the depth pointer when present.
+`DCDepthBufAlloc` releases the old allocation before requesting its replacement,
+as in `GrDC.HC`. The native boot probe checks that a small, same-sized
+replacement reuses its address and resets every depth value, including padding.
 `DCDepthBufRst` clears the full physical stride, including padding, to
 `I32_MAX`. The C++ helper uses paired stores. The HolyC `_MEMSET_U32` in
 `Kernel/KUtils.asm` issues ordered 32-bit stores in 16-word blocks and

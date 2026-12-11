@@ -279,12 +279,9 @@ extern "C" int32_t *DCDepthBufRstCpp(CDC *dc)
 
 extern "C" int32_t *DCDepthBufAllocCpp(CDC *dc)
 {
-  auto *depth = reinterpret_cast<int32_t *>(
-      MAllocCpp(DCBodySize(dc) * sizeof(int32_t), dc->mem_task));
-  if (!depth)
-    return nullptr;
   Free(dc->depth_buf);
-  dc->depth_buf = depth;
+  dc->depth_buf = reinterpret_cast<int32_t *>(
+      MAllocCpp(DCBodySize(dc) * sizeof(int32_t), dc->mem_task));
   return DCDepthBufRstCpp(dc);
 }
 

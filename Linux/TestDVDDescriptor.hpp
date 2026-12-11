@@ -212,6 +212,8 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     vm.Connect();
     const auto boot=reference ? "" : vm.Boot(dir/"serial.log");
     auto test=OriginalKernelTerminal(vm,dir,boot,reference);
+    // Use normal key timing while checking disc operations, including command echo.
+    test.quick_commands=false;
     if (reference)
       test.WaitDesktop("T:/Home>");
     else {
