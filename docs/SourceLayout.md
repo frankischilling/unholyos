@@ -3446,7 +3446,10 @@ closing. Reads from the current dirty cluster use the buffered data.
 Close commits size and timestamp changes to the directory entry. An
 explicit contiguous FAT32 stream requires the `.C` extension and checks
 the chain before accessing its blocks. FAT32 mutations remain subject to
-the explicitly writable device policy. Concurrent open-stream coherence,
+the explicitly writable device policy. A writable noncontiguous stream
+can read allocated blocks beyond its logical byte size, within `max_blk`,
+as in `DskCFile.HC::FBlkRead`. The FAT chain must cover the requested blocks;
+read-only opens remain bounded by the file size. Concurrent open-stream coherence,
 general truncation, transactional recovery, and full error-path parity
 remain pending.
 
