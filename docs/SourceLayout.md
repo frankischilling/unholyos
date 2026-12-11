@@ -4818,8 +4818,12 @@ filesystem allocation and free routines.
 `ClusNumNext`, `ClusBlkRead`, and `ClusBlkWrite` hold the drive lock
 across the whole chain walk, as in `Kernel/BlkDev/DskClus.HC`.
 They release ownership they acquired before raising a HolyC exception.
-The RedSea guest probe checks both a failed read that releases the lock
-and a failed read that preserves the caller's lock.
+The RedSea guest probes check failed reads and writes with newly acquired
+or caller-owned locks. `ClusBlkWrite` and `ClusWrite` propagate the
+`BlkDev` write-protection exception from `DskBlk.HC`, including its
+precedence over a block-range error. `ClusterProtectProbe.HC` also
+checks zero-block writes, the read-only override, and unchanged data
+after a rejected write.
 
 The RedSea RAM implementation copies the supplied 64-byte disk record,
 sets the contiguous attribute, preserves or releases the prior extent

@@ -2,6 +2,7 @@
 
 namespace {
 constexpr uint64_t DRV_EXCEPT = 0x767244;
+constexpr uint64_t BLKDEV_EXCEPT = 0x7665446B6C42;
 constexpr uint64_t FILE_EXCEPT = 0x656C6946;
 constexpr int64_t FAT32_EOC = 0x0FFFFFF8;
 }
@@ -19,12 +20,12 @@ static bool FAT32ClusNumNext(const CDrv &dv,int64_t &c,int64_t cnt)
   return true;
 }
 
-static void ClusUnlock(CDrv *dv,bool unlock,bool okay)
+static void ClusUnlock(CDrv *dv,bool unlock,bool okay,uint64_t error=DRV_EXCEPT)
 {
   if (unlock)
     DrvUnlockCpp(dv,false);
   if (!okay)
-    RaiseHolyC(DRV_EXCEPT);
+    RaiseHolyC(error);
 }
 
 extern "C" int64_t ClusNumNextCpp(CDrv *dv,int64_t c,int64_t cnt)
@@ -95,6 +96,16 @@ extern "C" int64_t ClusReadCpp(CDrv *dv,uint8_t *buf,int64_t c,int64_t cnt)
   return ClusBlkReadCpp(dv,buf,c,int64_t(uint64_t(cnt)*dv->spc));
 }
 
+static uint64_t ClusWriteBlocks(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t cnt)
+{
+  if (BlkWriteCpp(dv,buf,blk,cnt))
+    return 0;
+  // BlkWrite checks write protection before the block range.
+  if ((dv->bd->flags&BDF_READ_ONLY) && !(dv->bd->flags&BDF_READ_ONLY_OVERRIDE))
+    return BLKDEV_EXCEPT;
+  return DRV_EXCEPT;
+}
+
 extern "C" int64_t ClusBlkWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,
                                    int64_t blks)
 {
@@ -102,16 +113,19 @@ extern "C" int64_t ClusBlkWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,
   if (blks<=0) return c;
   const bool unlock=DrvLockCpp(dv);
   bool okay=true;
+  uint64_t error=DRV_EXCEPT;
   switch (dv->fs_type) {
     case FSt_REDSEA:
-      okay=BlkWriteCpp(dv,buf,c,blks);
+      error=ClusWriteBlocks(dv,buf,c,blks);
+      okay=!error;
       c=0;
       break;
     case FSt_FAT32:
       while (blks && dv->spc>0 && 0<c && c<FAT32_EOC) {
         int64_t i=blks<dv->spc ? blks : dv->spc;
         const auto blk=int64_t(uint64_t(dv->data_area)+uint64_t(c)*dv->spc);
-        if (!BlkWriteCpp(dv,buf,blk,i) || !FAT32ClusNumNext(*dv,c,1))
+        error=ClusWriteBlocks(dv,buf,blk,i);
+        if (error || !FAT32ClusNumNext(*dv,c,1))
           break;
         buf+=i*BLK_SIZE;
         blks-=i;
@@ -121,7 +135,7 @@ extern "C" int64_t ClusBlkWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,
     default:
       okay=false;
   }
-  ClusUnlock(dv,unlock,okay);
+  ClusUnlock(dv,unlock,okay,error?error:DRV_EXCEPT);
   return c;
 }
 
