@@ -126,6 +126,44 @@ static CBootSymbols ReadBootSymbols(CMonitor &vm)
   return symbols;
 }
 
+// Match SYS_HASH_STR in Kernel/KHashA.HC without modifying the guest's
+// use counts. A desktop test needs only the bucket containing its export.
+static constexpr uint64_t BootSymbolHash(std::string_view name)
+{
+  uint64_t hash=0;
+  for (unsigned char ch:name)
+    hash=std::rotl(hash,1)+ch;
+  return hash+(hash>>16)+((hash>>15)&1);
+}
+
+static_assert(BootSymbolHash("TempleOS")==0x5DC5);
+
+static uint64_t ReadBootExport(CMonitor &vm,std::string_view name)
+{
+  std::set<uint64_t> seen,tables;
+  auto table=ReadPhysical<1>(vm,0x100300+0x3D0)[0];
+  Check(table,"Missing boot hash table");
+  while (table) {
+    Check(table>=16 && tables.size()<16 && tables.insert(table).second,
+          "Invalid or cyclic boot hash table chain");
+    const auto header=ReadPhysical<4>(vm,table);
+    Check(header[1]==1023 && !header[2] && header[3],
+          "Invalid boot hash table during export lookup");
+    auto address=ReadPhysical<1>(vm,header[3]+(BootSymbolHash(name)&header[1])*8)[0];
+    while (address) {
+      Check(address>=16 && seen.size()<8192 && seen.insert(address).second,
+            "Invalid compiler symbol chain");
+      const auto entry=ReadPhysical<3>(vm,address);
+      if ((uint32_t(entry[2])&HTG_TYPE_MASK)==HTT_EXPORT_SYS_SYM &&
+          ReadGuestName(vm,entry[1])==name)
+        return ReadPhysical<1>(vm,address+offsetof(CHashExport,val))[0];
+      address=entry[0];
+    }
+    table=header[0];
+  }
+  throw std::runtime_error("Missing boot export "+std::string(name));
+}
+
 static Bytes CaptureCompilerMemory(CMonitor &vm, const fs::path &path,
                                     uint64_t address, size_t bytes)
 {
@@ -200,6 +238,9 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   const auto ext_addr=ReadPhysical<1>(vm,symbols.exports.at("SYS_EXTERN_TABLE"))[0];
   std::array<uint64_t,5> expected_ext{};
   if (phase==CBootPhase::Desktop) {
+    Check(ReadBootExport(vm,"gr")==symbols.exports.at("gr") &&
+          ReadBootExport(vm,"SYS_RUN_LEVEL")==symbols.exports.at("SYS_RUN_LEVEL"),
+          "Boot export bucket lookup differs from the full symbol census");
     expected_ext[0]=symbols.exports.at("WinToTop");
     expected_ext[1]=symbols.exports.at("WinFocus");
   }

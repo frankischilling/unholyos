@@ -594,9 +594,8 @@ static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
   Check(test.boot.find("UnholyOS: PS/2 heap FIFOs") == std::string::npos &&
             test.boot.find("UnholyOS: text base") == std::string::npos,
         "Distribution kernel ran fixture instrumentation");
-  const auto symbols = ReadBootSymbols(test.vm);
   test.base = ReadPhysical<1>(
-      test.vm, symbols.exports.at("gr") + offsetof(CGrGlbls, text_base))[0];
+      test.vm, ReadBootExport(test.vm,"gr") + offsetof(CGrGlbls, text_base))[0];
   Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
         "Invalid distribution graphics text layer");
   test.wait_text(prompt);
@@ -694,10 +693,17 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (!reference && mode.starts_with("--ostest-")) {
       VerifyHostModuleMedia(media,"Misc/OSTestSuite.HC","OSTestSuite.HC","Misc");
-      if (!mode.starts_with("--ostest-build"))
+      if (!mode.starts_with("--ostest-build")) {
         for (const auto *name:{"BlackDiamond.HC","Talons.HC","FlatTops.HC",
-                               "DunGen.HC","CastleFrankenstein.HC","ZoneOut.HC"})
+                               "DunGen.HC","CastleFrankenstein.HC","ZoneOut.HC",
+                               "Varoom.HC","Rocket.HC","RocketScience.HC","BattleLines.HC",
+                               "BomberGolf.HC","RawHide.HC","Squirt.HC","Wenceslas.HC"})
           VerifyHostModuleMedia(media,fs::path("Demo/Games")/name,name,"Demo/Games");
+        for (const auto *name:{"Stadium.HC","StadiumBG.GR","StadiumGen.HC"})
+          VerifyHostModuleMedia(media,fs::path("Demo/Games/Stadium")/name,name,"Demo/Games/Stadium");
+        VerifyHostModuleMedia(media,"Demo/MultiCore/LoadTest.HC","LoadTest.HC","Demo/MultiCore");
+        VerifyHostModuleMedia(media,"Demo/Templates/InEdUtil.IN","InEdUtil.IN","Demo/Templates");
+      }
     }
     if (mode == "--void-args") {
       VerifyHostModuleMedia(media,"Linux/Fixtures/VoidArgsProbe.HC",
@@ -972,16 +978,18 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 reference || mode=="--dirty-vga" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
+    const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot";
+    // The full distribution loads Adam and its dictionary before the prompt.
+    // Keep that startup budget independent of the test's interaction budget.
     if (supplemental_raw)
       vm.ResetDeadline(120s);
-    // Concurrent TCG guests can spend the entire 30s deadline before
-    // reaching the desktop. These tests have separate execution deadlines.
-    else if (mode.starts_with("--sup1-") || supplemental_install ||
-             mode=="--distro-boot" || mode=="--distro-hd-boot" ||
+    else if (!reference || mode.starts_with("--sup1-") || supplemental_install ||
+             mode.starts_with("--sprite-raw") || mode.starts_with("--mouse-demo") ||
+             distro_boot ||
+             mode.starts_with("--adam-help") || mode.starts_with("--doldoc-help") ||
              mode.starts_with("--range-demos") || mode=="--mass-spring" ||
              mode=="--predator-prey" || mode=="--flood-spans" ||
-             mode=="--sprite-raw" || mode=="--game-template" ||
-             mode.starts_with("--adam-help") || mode.starts_with("--doldoc-help"))
+             mode=="--game-template")
       vm.ResetDeadline(90s);
     vm.Connect();
     if (hard_drive)
@@ -997,6 +1005,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .desktop = CDesktopTest::None};
     WaitDistroDesktop(test,hard_drive && !reference ? "D:/Home>" : "T:/Home>",
                      mode=="--account-home-reference");
+    if (!reference)
+      vm.ResetDeadline(distro_boot ? 90s : 30s);
     if (mode.starts_with("--to-the-front")) {
       VerifyToTheFront(test);
       vm.Quit();
@@ -1053,8 +1063,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         MeasureDirtyVGA(test);
       else if (mode.starts_with("--hanoi"))
         VerifyHanoi(test);
-      else
+      else {
+        vm.ResetDeadline(90s);
         VerifyMouseDemo(test);
+      }
       vm.Quit();
       return 0;
     }

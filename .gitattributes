@@ -212,6 +212,19 @@ Demo/Games/FlatTops.HC binary
 Demo/Games/DunGen.HC binary
 Demo/Games/CastleFrankenstein.HC binary
 Demo/Games/ZoneOut.HC binary
+Demo/Games/Varoom.HC binary
+Demo/Games/Rocket.HC binary
+Demo/Games/RocketScience.HC binary
+Demo/Games/BattleLines.HC binary
+Demo/Games/BomberGolf.HC binary
+Demo/Games/RawHide.HC binary
+Demo/Games/Squirt.HC binary
+Demo/Games/Stadium/Stadium.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Games/Stadium/StadiumBG.GR binary
+Demo/Games/Stadium/StadiumGen.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Games/Wenceslas.HC binary
+Demo/MultiCore/LoadTest.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Demo/Templates/InEdUtil.IN -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Apps/Strut/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Apps/Strut/Strut.HC binary
 Apps/KeepAway/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab

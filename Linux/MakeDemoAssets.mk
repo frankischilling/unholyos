@@ -9,6 +9,8 @@ GAME_DEMOS += Demo/Games/Halogen.HC Demo/Games/TheDead.HC
 GAME_DEMOS += Demo/Games/BigGuns.HC Demo/Games/TreeCheckers.HC Demo/Games/FlapBat.HC
 GAME_DEMOS += Demo/Games/DunGen.HC Demo/Games/CastleFrankenstein.HC Demo/Games/BlackDiamond.HC
 GAME_DEMOS += Demo/Games/Talons.HC Demo/Games/FlatTops.HC Demo/Games/ZoneOut.HC
+GAME_DEMOS += $(addprefix Demo/Games/,Varoom.HC Rocket.HC RocketScience.HC BattleLines.HC BomberGolf.HC RawHide.HC Squirt.HC Wenceslas.HC)
+GAME_DEMOS += $(addprefix Demo/Games/Stadium/,Stadium.HC StadiumBG.GR StadiumGen.HC)
 APP_FILES := $(addprefix Apps/Logic/,Load.HC Logic.HC Run.HC) $(addprefix Apps/TimeClock/,Load.HC Install.HC TimeClk.HC) \
 	$(addprefix Apps/GrModels/,Run.HC Load.HC ManGen.HC BallGen.HC Models.HC)
 APP_FILES += $(addprefix Apps/ToTheFront/,Load.HC Run.HC Install.HC TTFGlbls.HC TTFLib.HC TTFInit.HC TTFVis.HC TTFFire.HC TTFMove.HC TTFDraw.HC ToTheFront.HC AIs/Human.HC AIs/SimpleAI.HC)

@@ -1,5 +1,44 @@
 #pragma once
 
+static void VerifyTitaniumAsset(CCharacterGraphicsTest &test)
+{
+  const auto source=FileRead("Apps/Titanium/Titanium.HC");
+  constexpr size_t header=offsetof(CDocBin,data)-offsetof(CDocBin,num);
+  const auto nul=std::find(source.begin(),source.end(),0);
+  Check(nul!=source.end(),"Missing original Titanium DolDoc bins");
+  std::array<size_t,2> frames{};
+  for (size_t pos=size_t(nul-source.begin())+1;pos+header<=source.size();) {
+    const auto num=ReadLE(source,pos,4),size=ReadLE(source,pos+8,4);
+    pos+=header;
+    Check(size<=source.size()-pos,"Truncated Titanium DolDoc bin");
+    if (num==8 || num==9) {
+      Check(size==4042 && (source[pos]&0x7F)==24 &&
+            ReadLE(source,pos+1,4)==112 && ReadLE(source,pos+5,4)==168 &&
+            source[pos+size-1]==(num==8 ? 0 : 0x38),
+            "Original Titanium mesh frame bytes differ from pinned DVD");
+      frames[num-8]=pos;
+    }
+    pos+=size;
+  }
+  Check(frames[0] && frames[1],"Missing original Titanium mesh frames");
+  test.enter_setup("I64 tasz;U8 *ta;");
+  test.cmd(R"(ta=FileRead("T:/Apps/Titanium/Titanium.HC",&tasz);"        TA read %d DONE\n",!!ta;)");
+  test.wait_text("TA read 1 DONE");
+  test.cmd(R"("        TAS %X %X %X\n",ta,tasz,Fs;)");
+  const auto [address,size,task]=test.addresses("TAS ",{1,1,1});
+  Check(task && size==source.size() && test.in_memory(address,size) &&
+        CaptureCompilerMemory(test.vm,test.dir/"Titanium.HC",address,size)==source,
+        "Guest Titanium source bytes differ from pinned DVD");
+  // At t>=0.5, SpriteInterpolate sizes the valid second frame. The malformed
+  // first frame then reaches its nonzero end byte and raises Graphics.
+  test.enter_setup("Bool tabad=FALSE;U8 *taout;");
+  test.cmd("try{taout=SpriteInterpolate(0.75,ta+"+std::to_string(frames[1])+",ta+"+
+           std::to_string(frames[0])+");Free(taout);}catch{tabad=Fs->except_ch=='Graphics';Fs->catch_except=TRUE;}");
+  test.cmd(R"("        Titanium malformed frame %d DONE\n",tabad;Free(ta);)");
+  test.wait_text("Titanium malformed frame 1 DONE");
+  std::cout<<"Original Titanium frame 9 raised Graphics during interpolation\n";
+}
+
 static void VerifyOriginalApp(CCharacterGraphicsTest &test,std::string_view mode)
 {
   test.vm.ResetDeadline(240s);
@@ -7,6 +46,10 @@ static void VerifyOriginalApp(CCharacterGraphicsTest &test,std::string_view mode
   const bool titanium=mode.starts_with("--titanium");
   const std::string app=keep ? "KeepAway" : titanium ? "Titanium" : "X-Caliber";
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);Seed(12345);");
+  if (titanium) {
+    VerifyTitaniumAsset(test);
+    test.cmd("DocClear(,1);Seed(12345);");
+  }
   test.enter_setup("CBlkDev *agbd=BlkDevNextFreeSlot('B',BDT_RAM);");
   test.enter_setup("agbd->max_blk=511;BlkDevAdd(agbd,,FALSE,TRUE);");
   test.enter_setup("CDoc *agsaved=sys_registry_doc;");

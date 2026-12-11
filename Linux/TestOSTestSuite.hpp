@@ -68,7 +68,9 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   test.cmd(R"(ExeFile("T:/Misc/OSTestSuite.HC");)");
   const bool prefix=mode.starts_with("--ostest-prefix");
   constexpr std::string_view names[]{"0. BlackDiamond","1. Talons","2. FlatTops",
-      "3. DunGen","4. FPS","5. ZoneOut"};
+      "3. DunGen","4. FPS","5. ZoneOut","6. Varoom","7. Rocket",
+      "8. RocketScience","9. BattleLines","10. BigGuns","11. FlapBat",
+      "12. Titanium","13. ToTheFront"};
   std::array<bool,std::size(names)> started{};
   uint64_t last=UINT64_MAX;
   std::string last_desc;
@@ -103,9 +105,9 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
     }
     if (prefix && stage>=std::size(names) && !desc.empty()) {
       Check(std::all_of(started.begin(),started.end(),[](bool value){return value;}),
-            "OSTestSuite advanced without running all six original games");
+            "OSTestSuite advanced without running all fourteen original games");
       test.snapshot("ostest-prefix");
-      std::cout<<"Original OSTestSuite ran the first six games and reached Varoom\n";
+      std::cout<<"Original OSTestSuite ran the first fourteen games and reached Psalmody\n";
       return;
     }
     if (test.visible(cells).find("Elapsed Time:")!=std::string::npos && stage==0) {
@@ -118,6 +120,30 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   }
   test.capture();
   test.snapshot("ostest-stalled");
+  // Preserve task and queue state when the original input sequence stalls.
+  // Do not inject input or otherwise advance the guest after a failure.
+  for (const auto address:tasks()) {
+    if (ReadPhysical<1>(test.vm,address+offsetof(CTask,task_signature),'w')[0]!=
+        TASK_SIGNATURE_VAL)
+      continue;
+    const auto field=[&](size_t offset) {
+      return ReadPhysical<1>(test.vm,address+offset)[0];
+    };
+    const auto head=address+offsetof(CTask,srv_ctrl)+offsetof(CJobCtrl,next_waiting);
+    const auto next=ReadPhysical<1>(test.vm,head)[0];
+    std::cerr<<"OSTestSuite task "<<std::hex<<address
+             <<" parent="<<field(offsetof(CTask,parent_task))
+             <<" flags="<<ReadPhysical<1>(test.vm,address+offsetof(CTask,task_flags),'w')[0]
+             <<" rip="<<field(offsetof(CTask,rip))
+             <<" rsp="<<field(offsetof(CTask,rsp))
+             <<" draw="<<field(offsetof(CTask,draw_it))
+             <<" wake="<<field(offsetof(CTask,wake_jiffy))
+             <<" waiting="<<next;
+    if (next!=head && test.in_memory(next,sizeof(CJob)))
+      std::cerr<<" job="<<ReadPhysical<1>(test.vm,next+offsetof(CJob,job_code))[0]
+               <<" msg="<<ReadPhysical<1>(test.vm,next+offsetof(CJob,msg_code))[0];
+    std::cerr<<std::dec<<std::endl;
+  }
   throw std::runtime_error("OSTestSuite stopped progressing at stage "+std::to_string(last)+
                            "\n"+test.visible(test.capture()));
 }
