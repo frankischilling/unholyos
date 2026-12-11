@@ -20,6 +20,7 @@ SECTIONS
   .kernel_exports ALIGN(16) : {
     SYS_KERNEL_END = .;
     KEEP(*(.kernel_exports))
+    KEEP(*(.kernel_export_names))
   } :data
   __core0_32bit_offset = CORE0_32BIT_INIT - SYS_KERNEL;
   __sys_run_level_offset = SYS_RUN_LEVEL - SYS_KERNEL;
