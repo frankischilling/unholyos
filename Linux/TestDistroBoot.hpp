@@ -4,6 +4,7 @@
 #include "TestRainDrops.hpp"
 #include "TestMassSpring.hpp"
 #include "TestPhysicsGames.hpp"
+#include "TestKeyboardGames.hpp"
 #include "TestSupplemental.hpp"
 #include "TestSupplementalRaw.hpp"
 #include "TestSpriteGames.hpp"
@@ -402,6 +403,8 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--mass-spring" || mode == "--mass-spring-reference" ||
       mode == "--game-collision" || mode == "--game-collision-reference" ||
       mode == "--whap" || mode == "--whap-reference" ||
+      mode == "--halogen" || mode == "--halogen-reference" ||
+      mode == "--the-dead" || mode == "--the-dead-reference" ||
       mode == "--strut" || mode == "--strut-reference" ||
       mode == "--zing" || mode == "--zing-reference" ||
       mode == "--elephant-walk" || mode == "--elephant-walk-reference" ||
@@ -562,6 +565,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Games/Collision.HC","Collision.HC","Demo/Games");
     if (mode == "--whap")
       VerifyHostModuleMedia(media,"Demo/Games/Whap.HC","Whap.HC","Demo/Games");
+    if (mode == "--halogen")
+      VerifyHostModuleMedia(media,"Demo/Games/Halogen.HC","Halogen.HC","Demo/Games");
+    if (mode == "--the-dead")
+      VerifyHostModuleMedia(media,"Demo/Games/TheDead.HC","TheDead.HC","Demo/Games");
     if (mode == "--strut")
       for (const auto *name:{"Load.HC","Run.HC","Strut.HC"})
         VerifyHostModuleMedia(media,fs::path("Apps/Strut")/name,name,"Apps/Strut");
@@ -1025,6 +1032,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--game-collision") || mode.starts_with("--whap")) {
       VerifyPhysicsGame(test,mode.starts_with("--whap"));
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--halogen") || mode.starts_with("--the-dead")) {
+      VerifyKeyboardGame(test,mode.starts_with("--halogen"));
       vm.Quit();
       return 0;
     }

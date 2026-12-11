@@ -2059,6 +2059,16 @@ the other missing floating-point constants from that header with their
 original binary64 bit patterns, including the infinity character alias.
 The tests accept the stock DVD with `--game-collision-reference` and
 `--whap-reference`.
+The distribution also includes the original `Demo/Games/Halogen.HC` and
+`Demo/Games/TheDead.HC`, expanded without modification from the pinned
+TempleOS DVD. Halogen's Git copy has CRLF line endings. TheDead's Git copy
+is 76 bytes shorter than the DVD file and its embedded sprite records
+are incomplete. The DVD copies have SHA-256 values
+`33474f3b6f933f430dca7d67439e9b467547bba665a5d8f9dd59c3235d5d90b5` and
+`b5b99d2d1509d0d4519a25dd13cf82cf528b88c8315f9b2c293c49c403efeadb`.
+`make test-halogen test-the-dead` checks acceleration, steering, movement,
+firing, enemy creation, frame updates and restoration of the original task
+state. The corresponding `-reference` modes run the games from the stock DVD.
 The distribution includes Terry A. Davis's original Strut application
 (`Apps/Strut/{Load,Run,Strut}.HC`) and the Zing and ElephantWalk games.
 Their files are byte-for-byte expansions from the pinned TempleOS DVD.
