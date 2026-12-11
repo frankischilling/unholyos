@@ -614,7 +614,15 @@ extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt
         uint32_t c;
         int64_t offset=pos%spc,n=spc-offset;
         if (n>left) n=left;
-        if (!FAT32StreamCluster(*f,pos/spc,c) || !FSetClus(f,c,pos,true))
+        if (!FAT32StreamCluster(*f,pos/spc,c))
+          return false;
+        if (!(f->flags&(FF_WRITE|FF_BUF_DIRTY)) && !offset && left>=2*spc && f->clus!=c) {
+          const auto read=FAT32StreamReadRun(*f->dv,c,buf,left);
+          if (read<0) return false;
+          buf+=read*BLK_SIZE;pos+=read;left-=read;
+          c+=read/spc;
+        }
+        if (!FSetClus(f,c,pos,true))
           return false;
         MemCpy(buf,f->clus_buf+offset*BLK_SIZE,n*BLK_SIZE);
         buf+=n*BLK_SIZE;pos+=n;left-=n;
