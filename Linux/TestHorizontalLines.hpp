@@ -1,7 +1,43 @@
 #pragma once
 
+static void VerifyCoveredSpanBench(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.type("WinMax;AutoComplete(0);",false);
+  test.key("ret");
+  test.upload(fs::absolute("Linux/Fixtures/CoveredSpanBench.HC"),true,true,true);
+  const auto fields=test.addresses("CSPRESULT ",{24,120,32},2000);
+  const auto dc=ReadPhysical<3>(test.vm,fields[0]);
+  const auto times=ReadPhysical<15>(test.vm,fields[1]);
+  const auto counts=ReadPhysical<4>(test.vm,fields[2]);
+  Check(counts[3]==1,"Repeated span raster or count changed");
+  constexpr uint64_t bytes=128*117;
+  for (unsigned mode=0;mode<3;mode++) {
+    Check(test.in_memory(dc[mode],sizeof(CDC)),"Invalid span benchmark context");
+    const auto body=ReadPhysical<1>(test.vm,dc[mode]+offsetof(CDC,body))[0];
+    const auto depth=ReadPhysical<1>(test.vm,dc[mode]+offsetof(CDC,depth_buf))[0];
+    Check(test.in_memory(body,bytes) && test.in_memory(depth,bytes*4),
+          "Invalid span benchmark buffer");
+    const auto name="covered-span-"+std::to_string(mode);
+    CaptureCompilerMemory(test.vm,test.dir/(name+"-color.bin"),body,bytes);
+    CaptureCompilerMemory(test.vm,test.dir/(name+"-depth.bin"),depth,bytes*4);
+    Check(counts[mode]>0,"No pixels accepted in span benchmark");
+    std::cout<<name<<" count "<<counts[mode]<<" us";
+    for (unsigned i=0;i<5;i++) {
+      const auto time=times[mode*5+i];
+      Check(time>0 && time<10000000,"Invalid span benchmark time");
+      std::cout<<' '<<time;
+    }
+    std::cout<<'\n';
+  }
+}
+
 static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
 {
+  if (std::getenv("COVERED_SPAN_BENCH")) {
+    VerifyCoveredSpanBench(test);
+    return;
+  }
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);");
   if (test.reference)
@@ -64,4 +100,6 @@ static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
   std::cout<<"Window depth dither matched clipped pixels and RNG state\n";
   test.wait_text("Offscreen dither 1 DONE");
   std::cout<<"Offscreen depth dither matched both axes, padding and RNG state\n";
+  test.wait_text("Covered depth spans 1 DONE");
+  std::cout<<"Covered solid depth spans matched both axes and padded buffers\n";
 }

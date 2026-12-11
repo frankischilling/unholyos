@@ -709,15 +709,22 @@ struct CCharacterGraphicsTest
   }
 
   void upload(const fs::path &source, bool clear = false,
-                    bool execute = true) {
+                    bool execute = true, bool slow = false) {
     auto expected = FileRead(source);
     Check(!expected.empty() && expected.size() <= 64 * 1024,
           "Reference transfer must contain at most 64 KiB");
     const size_t allocation = (expected.size() + 1 + 4095) & ~size_t(4095);
-    cmd(std::string(probe_declared ? "cgprobe" : "U8 *cgprobe") + "=CAlloc(" +
+    auto send=[&](std::string_view line) {
+      if (slow) {
+        type(line,false);
+        key("ret");
+      } else
+        cmd(line);
+    };
+    send(std::string(probe_declared ? "cgprobe" : "U8 *cgprobe") + "=CAlloc(" +
         std::to_string(allocation) + ");");
     probe_declared = true;
-    cmd(R"("CGPROBE:%X:END\n",cgprobe;)");
+    send(R"("CGPROBE:%X:END\n",cgprobe;)");
     const std::regex pattern("CGPROBE:([0-9A-Fa-f]+):END");
     std::smatch match;
     std::string screen;
@@ -760,7 +767,7 @@ struct CCharacterGraphicsTest
     Check(FileRead(uploaded) == expected,
           "Reference transfer changed payload bytes");
     if (execute)
-      cmd(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
+      send(clear ? "DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"
                 : "ExePutS(cgprobe);Free(cgprobe);");
   }
 

@@ -586,6 +586,75 @@ U0 WindowDitherSpanProbe()
   "Window dither %d DONE\n",good;
 }
 
+U0 CoveredDepthSpanProbe()
+{
+  CDC *dc=DCNew(37,33),*expected=DCNew(37,33);
+  CTask *task=CAlloc(sizeof(CTask)),*old_task=dc->win_task;
+  I64 x,y,i,h,v,n=0,m=0,z,flags=GetRFlags,old_flags=dc->flags;
+  U16 saved_z[25];
+  Bool good;
+  DCDepthBufAlloc(dc);
+  DCDepthBufAlloc(expected);
+  DCFill(dc,BLUE);
+  DCFill(expected,BLUE);
+  i=8*dc->width_internal+5;
+  dc->depth_buf[i]=expected->depth_buf[i]=7;
+  i=8*dc->width_internal+20;
+  dc->depth_buf[i]=expected->depth_buf[i]=-1;
+  i=7*dc->width_internal+19;
+  dc->depth_buf[i]=expected->depth_buf[i]=7;
+  task->pix_left=3; task->pix_right=34;
+  task->pix_top=2; task->pix_bottom=30;
+  task->scroll_x=-2; task->scroll_y=1; task->scroll_z=5;
+  task->win_z_num=1;
+  dc->win_task=task;
+  dc->flags|=DCF_SCRN_BITMAP;
+  CLI
+  for (y=0;y<5;y++)
+    for (x=0;x<5;x++) {
+      saved_z[y*5+x]=gr.win_z_buf[y*TEXT_COLS+x];
+      gr.win_z_buf[y*TEXT_COLS+x]=1;
+      if (y==1 && (x==1 || x==3) || x==2 && (y==2 || y==3))
+        gr.win_z_buf[y*TEXT_COLS+x]=2;
+    }
+  dc->color=RED;
+  h=GrHLine(dc,32,-3,5,31,-4);
+  dc->color=ROP_MONO|GREEN;
+  v=GrVLine(dc,18,29,-4,28,-5);
+  for (y=0;y<5;y++)
+    for (x=0;x<5;x++)
+      gr.win_z_buf[y*TEXT_COLS+x]=saved_z[y*5+x];
+  SetRFlags(flags);
+  dc->win_task=old_task;
+  dc->flags=old_flags;
+  for (x=3;x<=33;x++) {
+    i=8*expected->width_internal+x;
+    z=x+3;
+    if (x>>3!=1 && x>>3!=3 && z<=expected->depth_buf[i]) {
+      expected->depth_buf[i]=z;
+      expected->body[i]=RED;
+      n++;
+    }
+  }
+  for (y=2;y<=30;y++) {
+    i=y*expected->width_internal+19;
+    z=y+1;
+    if (y>>3!=2 && y>>3!=3 && z<=expected->depth_buf[i]) {
+      expected->depth_buf[i]=z;
+      expected->body[i]=GREEN;
+      m++;
+    }
+  }
+  good=h==n && v==m && n==13 && m==13;
+  for (i=0;i<dc->height*dc->width_internal;i++)
+    good=good && dc->body[i]==expected->body[i] &&
+         dc->depth_buf[i]==expected->depth_buf[i];
+  DCDel(dc);
+  DCDel(expected);
+  Free(task);
+  "Covered depth spans %d DONE\n",good;
+}
+
 HorizontalLinesProbe;
 HorizontalLinesMeasure;
 HorizontalDepthProbe;
@@ -596,3 +665,4 @@ DepthSpanProbe;
 DepthSpanMeasure;
 WindowDitherSpanProbe;
 OffscreenDitherSpanProbe;
+CoveredDepthSpanProbe;
