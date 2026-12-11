@@ -255,12 +255,16 @@ static void PrintBootUsage(const char *program)
             << " --digital-logic[-reference] qemu image.iso capture-dir\n"
             << " --raindrops[-reference] qemu image.iso capture-dir\n"
             << " --mass-spring[-reference] qemu image.iso capture-dir\n"
+            << " --span[-reference] qemu image.iso capture-dir\n"
             << " --game-collision[-reference] qemu image.iso capture-dir\n"
             << " --whap[-reference] qemu image.iso capture-dir\n"
             << "       " << program
             << " --halogen[-reference] qemu image.iso capture-dir\n"
             << "       " << program
             << " --the-dead[-reference] qemu image.iso capture-dir\n"
+            << " --flap-bat[-reference] qemu image.iso capture-dir\n"
+            << " --big-guns[-reference] qemu image.iso capture-dir\n"
+            << " --tree-checkers[-reference] qemu image.iso capture-dir\n"
             << " --strut[-reference] qemu image.iso capture-dir\n"
             << " --zing[-reference] qemu image.iso capture-dir\n"
             << " --elephant-walk[-reference] qemu image.iso capture-dir\n"
