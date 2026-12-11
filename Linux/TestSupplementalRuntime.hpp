@@ -198,10 +198,21 @@ static void VerifySupplementalRuntime(CCharacterGraphicsTest &test,const fs::pat
   }
   for (size_t i=0;i<std::size(paths);i++) {
     if (i==4) continue; // CvtCmp includes FileRaw itself.
+    if (i==3) {
+      test.cmd("DocClear(,1);\"        Cvt directory %d DONE\\n\",Cd(\""+root+"Sup1Utils\");");
+      test.wait_text("Cvt directory 1 DONE");
+    }
     const auto marker="        SR"+std::to_string(i)+" ";
     test.cmd("DocClear(,1);\""+marker+"%d DONE\\n\",ExeFile(\""+root+paths[i]+".Z\""+(i==3 ? "" : ",CCF_JUST_LOAD")+");");
     test.wait_text(marker.substr(8)+"1 DONE");
   }
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/SupplementalCvtCmpProbe.HC"),true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("T:/Linux/Fixtures/SupplementalCvtCmpProbe.HC");)");
+  test.wait_text("CVTRUNTIME 3F DONE");
+  test.snapshot("cvt-cmp");
+  std::cout<<"Original CvtCmp converted both legacy headers and preserved payload bytes\n";
   for (size_t i=5;i<=7;i++) {
     const auto marker="        DS"+std::to_string(i)+" ";
     test.cmd("DocClear(,1);\""+marker+"%d DONE\\n\",DblSpaceScan(\""+root+paths[i]+".Z\");");
