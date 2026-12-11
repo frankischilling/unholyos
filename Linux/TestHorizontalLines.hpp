@@ -1,5 +1,42 @@
 #pragma once
 
+static void VerifyThinLine3Bench(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.type("WinMax;AutoComplete(0);",false);
+  test.key("ret");
+  test.upload(fs::absolute("Linux/Fixtures/ThinLine3Bench.HC"),true,true,true);
+  const auto fields=test.addresses("TL3RESULT ",{24,72,40},2000);
+  const auto dc=ReadPhysical<3>(test.vm,fields[0]);
+  const auto times=ReadPhysical<9>(test.vm,fields[1]);
+  const auto results=ReadPhysical<5>(test.vm,fields[2]);
+  std::cout<<"Thin line checks "<<results[3]<<" native "<<results[4]<<'\n';
+  Check(results[3]==1,"Thin line transform, symmetry, clipping, dither or repeat checks failed");
+  Check(results[4]==!test.reference,"Thin line benchmark must use native export or stock source");
+  constexpr uint64_t bytes=128*117;
+  constexpr uint64_t counts[]{3670,4096,4096};
+  constexpr uint64_t hashes[]{0x11B9F7ECEDE3E8DCULL,0x24C8EED70BDE47A9ULL,
+                              0x809FA31AED1DD834ULL};
+  for (unsigned mode=0;mode<3;mode++) {
+    Check(test.in_memory(dc[mode],sizeof(CDC)),"Invalid thin line context");
+    const auto body=ReadPhysical<1>(test.vm,dc[mode]+offsetof(CDC,body))[0];
+    Check(test.in_memory(body,bytes),"Invalid thin line buffer");
+    const auto name="thin-line3-"+std::to_string(mode);
+    const auto path=test.dir/(name+".bin");
+    CaptureCompilerMemory(test.vm,path,body,bytes);
+    const auto pixels=FileRead(path);
+    uint64_t hash=14695981039346656037ULL;
+    for (const auto pixel:pixels)
+      hash=(hash^pixel)*1099511628211ULL;
+    Check(pixels.size()==bytes && hash==hashes[mode] && results[mode]==counts[mode],
+          "Thin line raster or count differs from TempleOS");
+    std::cout<<name<<" count "<<results[mode]<<" us";
+    for (unsigned i=0;i<3;i++)
+      std::cout<<' '<<times[mode*3+i];
+    std::cout<<'\n';
+  }
+}
+
 static void VerifyCoveredSpanBench(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
@@ -34,6 +71,10 @@ static void VerifyCoveredSpanBench(CCharacterGraphicsTest &test)
 
 static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
 {
+  if (std::getenv("THIN_LINE3_BENCH")) {
+    VerifyThinLine3Bench(test);
+    return;
+  }
   if (std::getenv("COVERED_SPAN_BENCH")) {
     VerifyCoveredSpanBench(test);
     return;

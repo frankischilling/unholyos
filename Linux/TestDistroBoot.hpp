@@ -941,7 +941,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Linux/Fixtures/WebLogDemoProbe.HC",
                             "WebLogDemoProbe.HC","Linux/Fixtures");
     }
-    if (mode == "--horizontal-lines" && !std::getenv("COVERED_SPAN_BENCH"))
+    if (mode == "--horizontal-lines" && !std::getenv("COVERED_SPAN_BENCH") &&
+        !std::getenv("THIN_LINE3_BENCH"))
       VerifyHostModuleMedia(media,"Linux/Fixtures/HorizontalLinesProbe.HC",
                             "HorizontalLinesProbe.HC","Linux/Fixtures");
     if (mode == "--bitmap-transform")
@@ -1002,7 +1003,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
                 reference || mode=="--dirty-vga" || mode=="--dc-callback-identity" ||
-                    (mode=="--horizontal-lines" && std::getenv("COVERED_SPAN_BENCH")) ||
+                    (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
+                                                     std::getenv("THIN_LINE3_BENCH"))) ||
                     mode=="--marker-membership" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
