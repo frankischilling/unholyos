@@ -17,14 +17,14 @@ build and runtime evidence.
 | `Adam` outside DolDoc | 108 | 101 | 7 |
 | `Adam/DolDoc` | 28 | 28 | 0 |
 | `Apps` | 73 | 50 | 23 |
-| `Demo` | 224 | 202 | 22 |
+| `Demo` | 224 | 205 | 19 |
 | `Doc` | 97 | 97 | 0 |
 | `Misc` | 18 | 17 | 1 |
 | `Downloads` | 5 | 0 | 5 |
 | `Linux` | 7 | 0 | 7 |
-| **Total** | **686** | **612** | **74** |
+| **Total** | **686** | **615** | **71** |
 
-The missing paths include 53 HolyC source or declaration files and 21 other files. Each is listed below.
+The missing paths include 50 HolyC source or declaration files and 21 other files. Each is listed below.
 
 ## DolDoc
 
@@ -294,16 +294,14 @@ Apps/X-Caliber/XCCtrls.HC
 </details>
 
 <details>
-<summary>Demo (22)</summary>
+<summary>Demo (19)</summary>
 
 ```text
 Demo/Games/BattleLines.HC
-Demo/Games/BigGuns.HC
 Demo/Games/BlackDiamond.HC
 Demo/Games/BomberGolf.HC
 Demo/Games/CastleFrankenstein.HC
 Demo/Games/DunGen.HC
-Demo/Games/FlapBat.HC
 Demo/Games/FlatTops.HC
 Demo/Games/RawHide.HC
 Demo/Games/Rocket.HC
@@ -313,7 +311,6 @@ Demo/Games/Stadium/Stadium.HC
 Demo/Games/Stadium/StadiumBG.GR
 Demo/Games/Stadium/StadiumGen.HC
 Demo/Games/Talons.HC
-Demo/Games/TreeCheckers.HC
 Demo/Games/Varoom.HC
 Demo/Games/Wenceslas.HC
 Demo/Games/ZoneOut.HC

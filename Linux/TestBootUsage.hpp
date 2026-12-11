@@ -262,6 +262,9 @@ static void PrintBootUsage(const char *program)
             << " --halogen[-reference] qemu image.iso capture-dir\n"
             << "       " << program
             << " --the-dead[-reference] qemu image.iso capture-dir\n"
+            << " --flap-bat[-reference] qemu image.iso capture-dir\n"
+            << " --big-guns[-reference] qemu image.iso capture-dir\n"
+            << " --tree-checkers[-reference] qemu image.iso capture-dir\n"
             << " --strut[-reference] qemu image.iso capture-dir\n"
             << " --zing[-reference] qemu image.iso capture-dir\n"
             << " --elephant-walk[-reference] qemu image.iso capture-dir\n"

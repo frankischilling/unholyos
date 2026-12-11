@@ -94,6 +94,9 @@ static void VerifySpan(CCharacterGraphicsTest &test)
   const auto data=CaptureCompilerMemory(test.vm,test.dir/"span-game.data",file,expected_size);
   Check(ReadLE(data,0,8)==0x3ff0000000000000ULL && ReadLE(data,8,4)==17 &&
         ReadLE(data,12,4)==1,"Span saved a different version or queue counts");
+  uint64_t hash=14695981039346656037ULL;
+  for (auto byte:data) hash=(hash^byte)*1099511628211ULL;
+  Check(hash==0x4b2ea2cff184bec5ULL,"Span saved different bridge bytes than TempleOS");
   test.cmd("Free(spanfile);");
   test.cmd("6*7;");
   test.wait_text("=42");

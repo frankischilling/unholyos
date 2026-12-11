@@ -22,3 +22,7 @@ packed save format, file picker, simulation state, and return to the
 terminal. The host test's `--span-reference` mode runs the same sequence
 against the original DVD. The test uses a writable RedSea RAM disk so
 neither the stock nor the UnholyOS distribution image is modified.
+The 1,812-byte save matched exactly between the GCC and Clang guests and
+the stock DVD (SHA-256
+`763d4bbad656d80bf9bf420f107ddc5cf8a04a8cb43aab81e7f32dd5a031520a`).
+The regression also checks its FNV-1a fingerprint, version and queue counts.

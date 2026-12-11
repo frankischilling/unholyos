@@ -2077,6 +2077,18 @@ and `--span-reference` lifecycle tests construct a bridge through mouse
 and keyboard input, save and reopen its data on a writable RedSea RAM
 disk, run and pause the simulation, and verify restoration of the task
 and terminal state. See [Span provenance](Span.md) for the source hashes.
+The distribution also includes Terry A. Davis's original BigGuns, FlapBat
+and TreeCheckers games, expanded unchanged from the pinned TempleOS DVD.
+Their respective source SHA-256 values are
+`d03a46547f643b5b0b02de2172932a7f3a93f6951fe9125e3a92342185c7c1b4`,
+`b0000d22e8870f7be275f60e9ce98de724582aad3cc0ab5b9dba786ea84e8ad4`, and
+`4dd9e4f5f4426b6b45d8c9ce51f18ecc9aef33969860d4cf8f1f3941af72c439`.
+`make test-big-guns test-flap-bat test-tree-checkers` checks the moving
+projectile and recoil, animation and wing controls, and a mouse-controlled
+board turn, respectively. All three verify frame updates and restoration of
+task state and terminal execution after exit. FlapBat uses a writable RAM
+disk for its score registry. The corresponding `-reference` test modes
+run the same lifecycle checks on the original DVD.
 The distribution includes Terry A. Davis's original Strut application
 (`Apps/Strut/{Load,Run,Strut}.HC`) and the Zing and ElephantWalk games.
 Their files are byte-for-byte expansions from the pinned TempleOS DVD.
