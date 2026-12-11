@@ -431,6 +431,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--ostest-build" || mode == "--ostest-build-reference" ||
       mode == "--ostest-run" || mode == "--ostest-run-reference" ||
       mode == "--ostest-prefix" || mode == "--ostest-prefix-reference" ||
+      mode == "--ostest-prefix-titanium" || mode == "--ostest-prefix-titanium-reference" ||
       mode == "--void-args" || mode == "--void-args-reference" ||
       mode == "--account-home" || mode == "--account-home-reference" ||
       mode == "--digital-logic" || mode == "--digital-logic-reference" ||

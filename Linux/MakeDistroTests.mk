@@ -71,7 +71,7 @@ DISTRO_APP_TESTS += test-asm-label-products
 DISTRO_APP_TESTS += test-asm-label-layout
 DISTRO_APP_TESTS += test-pointer-right
 DISTRO_APP_TESTS += test-float-equality
-DISTRO_APP_TESTS += test-ostest-build test-ostest-prefix
+DISTRO_APP_TESTS += test-ostest-build test-ostest-prefix-titanium
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)
@@ -108,8 +108,8 @@ test-mp-radix: $(MP_RADIX_TEST_ISO) $(BOOT_TEST)
 
 test: test-mp-radix
 
-.PHONY: $(DISTRO_APP_TESTS)
-$(DISTRO_APP_TESTS): test-%: $(ISO) $(BOOT_TEST)
+.PHONY: $(DISTRO_APP_TESTS) test-ostest-prefix
+$(DISTRO_APP_TESTS) test-ostest-prefix: test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*
 
 test: test-digital-logic $(DISTRO_APP_TESTS)
