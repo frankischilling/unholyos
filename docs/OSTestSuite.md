@@ -70,8 +70,8 @@ for Varoom, Rocket, RocketScience, BattleLines, BigGuns, FlapBat, Titanium and
 ToTheFront. Later demos are packaged but not yet individually validated by
 this test. The multicore load test
 depends on the native compiler build path, which is still incomplete.
-In a native GCC run, the original suite advanced to XCaliber (stage 20)
-and stalled with the solar-storm tip popup visible. `DoXCaliber` checks for
+Both the native GCC run and the pinned stock DVD run advanced to XCaliber
+(stage 20) and stalled with the solar-storm tip popup visible. `DoXCaliber` checks for
 the popup 100 ms after launching the application asynchronously. Whether
 the popup appeared too late or did not respond to the original input sequence
 is still unverified. The full suite has not been validated.
