@@ -1,0 +1,89 @@
+#pragma once
+
+static void ChangeDVD(CMonitor &vm,const fs::path &media);
+
+static void VerifySupplementalRuntime(CCharacterGraphicsTest &test,const fs::path &boot_media)
+{
+  test.vm.ResetDeadline(300s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  const std::string root=test.reference ? "B:/" : "T:/Home/Supplemental/";
+  constexpr const char *paths[]{"Sup1Utils/DblSpaceScan.HC", "Sup1Utils/Reindent.HC",
+      "Sup1Utils/SortHeaders.HC", "Sup1Utils/CvtCmp.HC", "Sup1Utils/FileRaw.HC",
+      "Sup1Hymns/age.HC", "Sup2Hymns/deemed.HC", "Sup3Hymns/allowed.HC",
+      "Sup1Utils/CvtSong500.HC"};
+  {
+    test.cmd("CBlkDev *srbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+    test.cmd("srbd->max_blk=511;BlkDevAdd(srbd,,0,1);");
+    for (auto folder:{"Sup1Utils","Sup1Hymns","Sup2Hymns","Sup3Hymns"})
+      test.enter_setup("DirMk(\"B:/"+std::string(folder)+"\");");
+    const char *media_dir=test.reference?std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA"):nullptr;
+    if (media_dir) {
+      test.enter_setup("Drv('B');");
+      for (int disc=1;disc<=3;disc++) {
+        ChangeDVD(test.vm,fs::path(media_dir)/("TOS_Supplemental"+std::to_string(disc)+".ISO.C"));
+        test.cmd("DskChg('T');\"        DVD %d DONE\\n\","+std::to_string(disc)+";");
+        test.wait_text("DVD "+std::to_string(disc)+" DONE");
+        for (size_t i=0;i<std::size(paths);i++) {
+          const auto path=paths[i];
+          if (path[3]!='0'+disc) continue;
+          const auto marker="SC"+std::to_string(i)+" ";
+          test.cmd("DocClear(,1);\"        "+marker+"%d DONE\\n\",Copy(\"T:/"+std::string(path)+".Z\",\"B:/"+path+".Z\");");
+          test.wait_text(marker+"1 DONE");
+        }
+      }
+      ChangeDVD(test.vm,boot_media);
+      test.cmd("DskChg('T');\"        DVD %d DONE\\n\",4;");
+      test.wait_text("DVD 4 DONE");
+    } else for (size_t i=0;i<std::size(paths);i++) {
+      const auto path=paths[i];
+      const auto marker="SC"+std::to_string(i)+" ";
+      const auto source=fs::absolute(fs::path("Home/Supplemental")/path);
+      if (!test.reference) {
+        if (std::string_view(path).find("Hymns/")!=std::string_view::npos) {
+          test.cmd("DocClear(,1);\"        "+marker+"%d DONE\\n\",Copy(\""+root+path+".Z\",\"B:/"+path+".Z\");");
+          test.wait_text(marker+"1 DONE");
+        }
+        continue;
+      }
+      test.cmd("DocClear(,1);");
+      test.upload(source,false,false);
+      test.cmd("\"        "+marker+"%d DONE\\n\",!!FileWrite(\""+root+path+".Z\",cgprobe,"+
+               std::to_string(fs::file_size(source))+");Free(cgprobe);");
+      test.wait_text(marker+"1 DONE");
+    }
+  }
+  for (size_t i=0;i<std::size(paths);i++) {
+    if (i==4) continue; // CvtCmp includes FileRaw itself.
+    const auto marker="        SR"+std::to_string(i)+" ";
+    test.cmd("DocClear(,1);\""+marker+"%d DONE\\n\",ExeFile(\""+root+paths[i]+".Z\""+(i==3 ? "" : ",CCF_JUST_LOAD")+");");
+    test.wait_text(marker.substr(8)+"1 DONE");
+  }
+  for (size_t i=5;i<=7;i++) {
+    const auto marker="        DS"+std::to_string(i)+" ";
+    test.cmd("DocClear(,1);\""+marker+"%d DONE\\n\",DblSpaceScan(\""+root+paths[i]+".Z\");");
+    constexpr int scan_counts[]{10,19,0};
+    test.wait_text(marker.substr(8)+std::to_string(scan_counts[i-5])+" DONE");
+    test.cmd("CDoc *sr_doc=DocRead(\""+root+paths[i]+".Z\");");
+    const auto cvt="        CT"+std::to_string(i)+" ";
+    test.cmd("DocClear(,1);\""+cvt+"%d DONE\\n\",CvtSong500Doc(sr_doc);DocDel(sr_doc);");
+    constexpr int cvt_counts[]{4,8,10};
+    test.wait_text(cvt.substr(8)+std::to_string(cvt_counts[i-5])+" DONE");
+    test.cmd("DocClear(,1);\"        CW"+std::to_string(i)+" %d DONE\\n\",CvtSong500(\"B:/"+paths[i]+".Z\");");
+    test.wait_text("CW"+std::to_string(i)+" "+std::to_string(cvt_counts[i-5])+" DONE");
+    const auto path=std::string("B:/")+paths[i]+".Z";
+    test.cmd("I64 sr_len;U8 *sr_buf=FileRead(\""+path+"\",&sr_len);");
+    const auto hash_marker="HASH"+std::to_string(i)+" ";
+    test.cmd("U64 sr_hash=0;I64 sr_j;for(sr_j=0;sr_j<sr_len;sr_j++) sr_hash=sr_hash*31+sr_buf[sr_j];\"        "+hash_marker+"%d %X DONE\\n\",sr_len,sr_hash;");
+    constexpr const char *fingerprints[]{"1691 FC865B3DC0754DDA", "8149 CA1E20D0DA63136A", "909 6DFF3BD7FD01A072"};
+    test.wait_text(hash_marker+fingerprints[i-5]+" DONE");
+    auto upper=path;
+    for (size_t j=upper.find_last_of('/')+1;j<upper.size();j++)
+      if (upper[j]>='a' && upper[j]<='z') upper[j]+='A'-'a';
+    test.cmd("DocClear(,1);UnzipCmp270(\""+path+"\");");
+    test.cmd("I64 sr_newlen;U8 *sr_new=FileRead(\""+upper+"\",&sr_newlen);");
+    const auto move_marker="MOVE"+std::to_string(i)+" ";
+    test.cmd("\"        "+move_marker+"%d DONE\\n\",sr_new&&sr_len==sr_newlen&&!MemCmp(sr_new,sr_buf,sr_len)&&!FileFind(\""+path+"\");Free(sr_new);Free(sr_buf);");
+    test.wait_text(move_marker+"1 DONE");
+  }
+  std::cout<<"Supplemental utilities and three hymn files passed conversion and rename checks\n";
+}
