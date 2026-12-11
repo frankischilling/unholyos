@@ -1320,7 +1320,7 @@ bool PrsStreamBlk(CCmpState &state)
   cc.htc.old_flags = old_flags;
   QueRem(stream);
   if (okay && stream.body && *stream.body)
-    return LexIncludeStr(cc, StrNew("StreamBlk", task->data_heap), stream.body,
+    return LexIncludeStr(cc, StrNew(blkdev.tmp_filename, task->data_heap), stream.body,
                          0);
   Free(stream.body);
   return okay;

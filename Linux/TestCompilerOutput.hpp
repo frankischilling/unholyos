@@ -959,7 +959,7 @@ constexpr CTextProbe lex_expression_probe{
     "DONE", "Lex expression FF DONE\n", {}, true};
 constexpr CTextProbe source_directives_probe{
     "source-directives", "/SourceDirectivesProbe.HC", "", "Source directives ",
-    "DONE", "Source directives 7F DONE\n", {}, true};
+    "DONE", "Source directives FF DONE\n", {}, true};
 constexpr CTextProbe lex_save_points_probe{
     "lex-save-points", "/LexSavePointProbe.HC", "", "Lex save points ",
     "DONE", "Lex save points FFF DONE\n", {}, true, "B:/LexSavePointProbe.HC"};

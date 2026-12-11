@@ -19,6 +19,14 @@ U0 SourceDirectiveClock(U8 *date,U8 *time,I64 cmd)
     source_directive_checks|=16;
 }
 
+U0 SourceDirectiveGenerated(U8 *file)
+{
+  if (!StrCmp(file,blkdev.tmp_filename))
+    source_directive_checks|=128;
+  else
+    "Generated source metadata %s\n",file;
+}
+
 U0 SourceDirectiveProbe()
 {
   CBlkDev *bd;
@@ -68,6 +76,8 @@ U0 SourceDirectiveProbe()
     return;
 
   ExePutS2(root,"B:/SourceMeta/Root.HC",CCF_CMD_LINE);
+  ExePutS2("#exe {StreamPrint(\"SourceDirectiveGenerated(__FILE__);\\n;\\n\");};",
+    "B:/SourceMeta/Generated.HC");
   before=Now;
   ExePutS2("SourceDirectiveClock(__DATE__,__TIME__,__CMD_LINE__);",
     "B:/SourceMeta/Clock.HC");
