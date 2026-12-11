@@ -98,7 +98,16 @@ memory and writes disposable copies on a RedSea RAM disk. It checks the
 conversion counts, saved lengths and fingerprints, then runs the original
 `UnzipCmp270` to rename the copies and checks their contents byte for byte.
 The original sources are never modified.
-The hymn bodies and the header sorting and reindent commands are not executed.
+The hymn bodies and the reindent command are not executed.
+
+`make test-supplemental-editing` loads the original `SortHeaders.HC` and calls
+`SortHeader` on a disposable RedSea RAM-disk header. It checks the exact
+103-byte result, including the order of the help sections and their
+declarations and the blank line between sections. The result matches the
+pinned stock DVD (`CF69814E91ED21A`, using the same rolling fingerprint as
+the hymn tests). `TestBoot --supplemental-editing-reference` transfers the
+original source and test fixture to the stock guest. The test does not call
+`SortHeaders`, which would rewrite the system headers.
 
 All nine `Sup1Games` projects have interactive regression tests using their
 unmodified HolyC sources:

@@ -43,6 +43,9 @@ include Linux/MakeSupplemental.mk
 DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
 SUPPLEMENTAL_RAW_PROBE := Linux/Fixtures/SupplementalRawProbe.HC
+SUPPLEMENTAL_EDITING_PROBE := Linux/Fixtures/SupplementalEditingProbe.HC
+DISTRO_MEDIA += $(SUPPLEMENTAL_EDITING_PROBE)
+DISTRO_ARGS += --file-at $(SUPPLEMENTAL_EDITING_PROBE) $(SUPPLEMENTAL_EDITING_PROBE)
 VOID_ARGS_PROBE := Linux/Fixtures/VoidArgsProbe.HC
 DISTRO_MEDIA += $(VOID_ARGS_PROBE)
 DISTRO_ARGS += --file-at $(VOID_ARGS_PROBE) $(VOID_ARGS_PROBE)
