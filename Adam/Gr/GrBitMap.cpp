@@ -1014,6 +1014,31 @@ static int64_t GrSpan(CDC &dc, int64_t first, int64_t last, int64_t across,
            !IsPixCovered0Cpp(task, vertical ? across : along,
                              vertical ? along : across);
   };
+  if (!probability && !dither &&
+      (color.c0.rop == ROPB_EQU || color.c0.rop == ROPB_MONO)) {
+    // The reference checks coverage only at the first pixel and at cell
+    // boundaries. Skip covered cells while advancing the same depth slope.
+    for (int64_t along=first;along<=last;) {
+      const auto end=last<(along|7) ? last : (along|7);
+      const auto count=end-along+1;
+      if (visible(along)) {
+        auto *depth=dc.depth_buf+d;
+        auto *pixels=dc.body+d;
+        for (int64_t i=0,n=0;n<count;n++,i+=stride,z+=dz) {
+          const int32_t value=z>>32;
+          if (value>=0 && value<=depth[i]) {
+            depth[i]=value;
+            pixels[i]=color.c0.color;
+            res++;
+          }
+        }
+      } else
+        z+=uint64_t(dz)*count;
+      d+=count*stride;
+      along+=count;
+    }
+    return res;
+  }
   bool char_clear = visible(first);
   for (int64_t along = first; along <= last; along++, d += stride, z += dz) {
     if (along != first && !(along & 7))
