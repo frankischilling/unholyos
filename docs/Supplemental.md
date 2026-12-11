@@ -100,31 +100,40 @@ conversion counts, saved lengths and fingerprints, then runs the original
 The original sources are never modified.
 The hymn bodies and the header sorting and reindent commands are not executed.
 
-Eight unmodified `Sup1Games` programs also have interactive regression tests:
+All nine `Sup1Games` projects have interactive regression tests using their
+unmodified HolyC sources:
 
 ```sh
 make -j4 test-sup1-b17 test-sup1-coach test-sup1-flappy \
   test-sup1-missile-defense test-sup1-rocks test-sup1-chess \
-  test-sup1-dining-stars test-sup1-pilgrims
+  test-sup1-dining-stars test-sup1-pilgrims test-sup1-after-egypt
 ```
 
 They exercise steering, bomb release, sprite animation, flapping and collision,
 missile launch and restart, Rocks' ODE-driven movement and shield toggle, and
 Chess's player selection and cursor. DiningStars exercises the floor-plan
 editor, wall rendering jobs and forward and backward movement. Pilgrims loads
-its original map and vector-map source, sails, zooms and restarts. Both run
-from `/Home/Supplemental` on UnholyOS. Each game must restore the terminal and
-its original task callbacks after Escape. B17, Coach and Flappy additionally
+its original map and vector-map source, sails, zooms and restarts. AfterEgypt
+loads its original `Run.HC` project and sprite data, renders two camp scenes,
+opens the court menu, selects Show Mercy and quits through the turn menu.
+The test checks that the animation, drawing and music tasks and saved task
+settings return to their initial state, and that the terminal still evaluates
+HolyC expressions. These projects run from `/Home/Supplemental` on UnholyOS.
+B17, Coach and Flappy additionally
 render fixed poses into a 640-by-480 device context. The tests compare the
 entire pixel buffer against fingerprints captured from stock TempleOS 5.03,
 including Flappy's zero and 363 collision counts. These checks do not cover
-every game state, Chess's AI or the remaining supplemental games.
+every game state, Chess's AI or AfterEgypt's other turn choices.
 
 For a stock comparison, append `-reference` to the corresponding `TestBoot`
 mode and supply the pinned `TOS_Distro.ISO` (SHA-256
 `3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b`).
 The test transfers the original expanded game files, including their sprite
-data and Pilgrims' map dependencies, into a guest RAM disk. Both systems use QEMU's `pc` machine with one
+data and Pilgrims' map dependencies, into a guest RAM disk. For AfterEgypt,
+set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing the verified
+`TOS_Supplemental1.ISO.C`; the reference test mounts that disc, copies the
+entire 24-file project with `CopyTree`, then restores the stock boot DVD.
+Both systems use QEMU's `pc` machine with one
 `qemu64` CPU and 512 MiB of RAM.
 
 To reproduce the import in an empty directory, build the host

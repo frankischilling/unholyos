@@ -1,5 +1,78 @@
 #pragma once
 
+static void VerifyAfterEgypt(CCharacterGraphicsTest &test,const fs::path &boot_media)
+{
+  test.vm.ResetDeadline(300s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);Seed(12345);");
+  std::string root="T:/Home/Supplemental/Sup1Games/AfterEgypt/";
+  if (test.reference) {
+    const char *media_dir=std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
+    Check(media_dir,"Set UNHOLYOS_SUPPLEMENTAL_MEDIA to the original disc directory");
+    test.cmd("CBlkDev *aebd=BlkDevNextFreeSlot('B',BDT_RAM);");
+    test.cmd("aebd->max_blk=4095;BlkDevAdd(aebd,,0,1);");
+    test.enter_setup("Drv('B');");
+    ChangeDVD(test.vm,fs::path(media_dir)/"TOS_Supplemental1.ISO.C");
+    test.cmd("DskChg('T');\"        AE DISC DONE\\n\";");
+    test.wait_text("AE DISC DONE");
+    test.cmd("I64 ae_count=CopyTree(\"T:/Sup1Games/AfterEgypt\",\"B:/AfterEgypt\");");
+    test.cmd("\"        AE COPY %d DONE\\n\",ae_count;");
+    // Stock CopyTree counts both directories as well as the 24 files.
+    test.wait_text("AE COPY 26 DONE");
+    ChangeDVD(test.vm,boot_media);
+    test.cmd("DskChg('T');\"        AE DVD DONE\\n\";");
+    test.wait_text("AE DVD DONE");
+    root="B:/AfterEgypt/";
+  }
+  test.cmd(R"(DocClear(,1);"        AE %X %X %X\n",Fs,&winmgr.updates,gr.dc;)");
+  const auto [task,updates,dc]=test.addresses("AE ");
+  (void)dc;
+  const auto read=[&](uint64_t addr) {return ReadPhysical<1>(test.vm,addr)[0];};
+  const auto animate=task+offsetof(CTask,animate_task),draw=task+offsetof(CTask,draw_it),
+             settings=task+offsetof(CTask,next_settings),song=task+offsetof(CTask,song_task);
+  const auto old_animate=read(animate),old_draw=read(draw),old_settings=read(settings),
+             old_song=read(song),first=read(updates);
+  test.cmd(R"(DocClear(,1);"        MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse=test.addresses("MOUSE ",{16,1,1});
+  test.cmd("ExeFile(\""+root+"Run.HC.Z\");");
+  test.wait([&](const auto &) {return read(draw)!=old_draw && read(animate)!=old_animate &&
+                                     read(settings)!=old_settings && read(song)!=old_song;},
+            "AfterEgypt did not compile its project and enter Camp",1800);
+  const auto camp_update=read(updates);
+  test.wait([&](const auto &) {return read(updates)>camp_update+1;},
+            "AfterEgypt camp stopped refreshing",600);
+  test.snapshot("AfterEgypt-camp");
+  test.key("spc");
+  auto menu=test.visible(test.wait_text("Break Camp"));
+  if (menu.find("Quit")==std::string::npos)
+    menu=test.visible(test.wait_text("Quit"));
+  test.snapshot("AfterEgypt-turn");
+  test.click_cell(menu.find("Hold Court"),mouse);
+  const auto court=test.visible(test.wait_text("Show Mercy"));
+  Check(court.find("Punish")!=std::string::npos,"AfterEgypt court is missing its choices");
+  test.snapshot("AfterEgypt-court");
+  test.click_cell(court.find("Show Mercy"),mouse);
+  test.wait([&](const auto &) {return read(draw)!=old_draw && read(animate)!=old_animate &&
+                                     read(song)!=old_song;},
+            "AfterEgypt did not start its next turn",600);
+  const auto next_update=read(updates);
+  test.wait([&](const auto &) {return read(updates)>next_update+1;},
+            "AfterEgypt next camp stopped refreshing",600);
+  test.key("spc");
+  menu=test.visible(test.wait_text("Break Camp"));
+  if (menu.find("Quit")==std::string::npos)
+    menu=test.visible(test.wait_text("Quit"));
+  test.click_cell(menu.find("Quit"),mouse);
+  test.wait([&](const auto &cells) {
+    return read(animate)==old_animate && read(draw)==old_draw &&
+           read(settings)==old_settings && read(song)==old_song &&
+           test.visible(cells).find("AfterEgypt>")!=std::string::npos;
+  },"AfterEgypt did not restore the terminal",600);
+  Check(read(updates)>first,"AfterEgypt stopped updating");
+  test.cmd("6*7;");
+  test.wait_text("=42");
+  std::cout<<"AfterEgypt ran its original project, rendered two camps, held court and restored the terminal\n";
+}
+
 static void VerifySupplementalGame(CCharacterGraphicsTest &test,std::string_view mode)
 {
   test.vm.ResetDeadline(160s);

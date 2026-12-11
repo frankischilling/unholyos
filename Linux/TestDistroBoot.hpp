@@ -461,6 +461,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--sup1-chess" || mode == "--sup1-chess-reference" ||
       mode == "--sup1-dining-stars" || mode == "--sup1-dining-stars-reference" ||
       mode == "--sup1-pilgrims" || mode == "--sup1-pilgrims-reference" ||
+      mode == "--sup1-after-egypt" || mode == "--sup1-after-egypt-reference" ||
       mode == "--game-template" || mode == "--game-template-reference" ||
       mode == "--circle-trace" || mode == "--circle-trace-reference" ||
       mode == "--gr-models" || mode == "--gr-models-reference" ||
@@ -1228,6 +1229,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode.starts_with("--dun-gen") || mode.starts_with("--castle-frankenstein") ||
         mode.starts_with("--black-diamond")) {
       VerifyDungeonGame(test,mode);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--sup1-after-egypt")) {
+      VerifyAfterEgypt(test,media);
       vm.Quit();
       return 0;
     }
