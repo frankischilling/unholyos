@@ -29,6 +29,7 @@ FileNameDiagnosticProbe
 DirectoryPathProbe
 FileWritePathProbe
 KernelHelpersProbe
+DrivePathExceptionProbe
 DirectoryScanLockProbe
 StorageLifecycleNativeProbe
 ResidentFileNativeProbe

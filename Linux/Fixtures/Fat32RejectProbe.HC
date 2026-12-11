@@ -4,7 +4,7 @@ U0 Fat32RejectProbe()
   CFile *f;
   CBlkDev *bd;
   I64 res=0,flags;
-  if (!IsDir("C:/")) {
+  if (!Let2Drv('C',FALSE)) {
     "FAT32 invalid geometry rejected\n";
     return;
   }

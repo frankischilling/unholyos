@@ -372,7 +372,7 @@ void ResidentDriveClear(char letter)
 }
 
 static uint8_t *FileRead2(const char *filename,size_t *out_size,
-                          uint64_t *out_attr,bool *bad_archive)
+                          uint64_t *out_attr,bool *bad_archive,bool *bad_drive)
 {
   auto &task = *CurrentTask();
   auto *hc = task.data_heap;
@@ -383,7 +383,9 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
   uint64_t attr = 0;
   if (path && !ReadResidentFile(path,alt,hc,data,size,attr) &&
       *path && path[1]==':') {
-    auto *dv=PathDrive(task,path[0]);
+    auto *dv=DrvChkCpp(PathDrive(task,path[0]),false);
+    if (!dv && bad_drive)
+      *bad_drive=true;
     CRedSeaDirEntry entry;
     bool found=false;
     const auto offset=PathFileOffset(path);
@@ -418,7 +420,7 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
     data = FileExpand(data, size, attr, hc,bad_archive);
   Free(alt);
   Free(path);
-  if (bad_archive && *bad_archive)
+  if ((bad_archive && *bad_archive) || (bad_drive && *bad_drive))
     return data;
   if (out_size)
     *out_size = size;
@@ -430,27 +432,30 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
 extern "C" uint8_t *FileReadCpp(const char *filename,size_t *out_size,
                                 uint64_t *out_attr)
 {
-  return FileRead2(filename,out_size,out_attr,nullptr);
+  return FileRead2(filename,out_size,out_attr,nullptr,nullptr);
 }
 
 extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
                                      uint64_t *out_attr)
 {
-  bool bad_archive=false;
-  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive);
+  bool bad_archive=false,bad_drive=false;
+  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&bad_drive);
+  if (bad_drive)
+    RaiseHolyC(0x767244); // Drv
   if (bad_archive)
     RaiseHolyC(0x73736572706D6F43); // Compress
   return data;
 }
 
-extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
-                                 uint64_t count, uint64_t date, uint64_t attr)
+static uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
+                                 uint64_t count,uint64_t date,uint64_t attr,
+                                 bool *bad_drive)
 {
   auto &task = *CurrentTask();
   auto *absname = FileNameAbs(filename, task);
   if (!absname)
     return 0;
-  auto *dirc = DirContextNewCpp(filename, false, true, false);
+  auto *dirc = DirContextNewChecked(filename,false,true,false,bad_drive);
   auto *dv = dirc ? task.cur_dv : nullptr;
   char *path = nullptr;
   if (dv && WritableFS(*dv)) {
@@ -503,4 +508,20 @@ extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
   DirContextDelCpp(dirc, true);
   Free(absname);
   return cluster;
+}
+
+extern "C" uint64_t FileWriteCpp(const char *filename,const uint8_t *data,
+                                 uint64_t count,uint64_t date,uint64_t attr)
+{
+  return FileWriteChecked(filename,data,count,date,attr,nullptr);
+}
+
+extern "C" uint64_t FileWriteGuestCpp(const char *filename,const uint8_t *data,
+                                      uint64_t count,uint64_t date,uint64_t attr)
+{
+  bool bad_drive=false;
+  auto res=FileWriteChecked(filename,data,count,date,attr,&bad_drive);
+  if (bad_drive)
+    RaiseHolyC(0x767244); // Drv
+  return res;
 }

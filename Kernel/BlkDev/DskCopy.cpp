@@ -87,15 +87,31 @@ extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
   return CopySingle(f1,f2,false);
 }
 
-extern "C" int64_t DelCpp(const char *mask, uint8_t make_mask,
-                           uint8_t del_dir, uint8_t print_msg)
+static int64_t DelChecked(const char *mask,uint8_t make_mask,
+                          uint8_t del_dir,uint8_t print_msg,bool *bad_drive)
 {
   int64_t res = 0;
-  if (auto *dirc = DirContextNewCpp(mask, make_mask, false, false)) {
+  if (auto *dirc = DirContextNewChecked(mask,make_mask,false,false,bad_drive)) {
     res = dirc->dv->fs_type==FSt_FAT32?
         FAT32FilesDel(*dirc->dv,CurrentTask()->cur_dir,dirc->mask,0,del_dir,print_msg):
         RedSeaFilesDel(*dirc->dv,CurrentTask()->cur_dir,dirc->mask,0,del_dir,print_msg);
     DirContextDelCpp(dirc, true);
   }
+  return res;
+}
+
+extern "C" int64_t DelCpp(const char *mask,uint8_t make_mask,
+                           uint8_t del_dir,uint8_t print_msg)
+{
+  return DelChecked(mask,make_mask,del_dir,print_msg,nullptr);
+}
+
+extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,
+                                uint8_t del_dir,uint8_t print_msg)
+{
+  bool bad_drive=false;
+  auto res=DelChecked(mask,make_mask,del_dir,print_msg,&bad_drive);
+  if (bad_drive)
+    RaiseHolyC(0x767244); // Drv
   return res;
 }

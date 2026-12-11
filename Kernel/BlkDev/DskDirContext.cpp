@@ -25,7 +25,7 @@ extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore)
   Free(dirc);
 }
 
-static CDirContext *DirContextNew(const char *name, uint8_t make_mask,
+CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
                                   uint8_t make_dirs, uint8_t no_mask,
                                   bool *bad_drive)
 {
@@ -68,7 +68,12 @@ static CDirContext *DirContextNew(const char *name, uint8_t make_mask,
   if (valid && *buf == '~')
     valid = select('~');
   dirc->dv = task.cur_dv;
-  valid = valid && dirc->dv && ReadableFS(*dirc->dv);
+  if (valid) {
+    auto *drive=DrvChkCpp(dirc->dv,false);
+    if (!drive && bad_drive)
+      *bad_drive=true;
+    valid=drive && ReadableFS(*drive);
+  }
   if (valid) {
     if (no_mask) {
       dirc->mask = StrNew("", heap);
@@ -82,12 +87,12 @@ static CDirContext *DirContextNew(const char *name, uint8_t make_mask,
         split++;
       *(split ? split : buf) = 0;
     }
-    valid = dirc->mask && (!*buf || CdCpp(buf, make_dirs));
+    valid = dirc->mask && (!*buf || CdChecked(buf,make_dirs,bad_drive));
   }
   if (valid && make_mask) {
     const bool old_silent=SilentCpp(true);
     bool is_dir=!*dirc->mask || ((!make_dirs || FileNameChk(dirc->mask)) &&
-                                CdCpp(dirc->mask, make_dirs));
+                                CdChecked(dirc->mask,make_dirs,bad_drive));
     SilentCpp(old_silent);
     if (is_dir) {
       Free(dirc->mask);
@@ -96,7 +101,7 @@ static CDirContext *DirContextNew(const char *name, uint8_t make_mask,
     }
   }
   Free(text);
-  if (!valid) {
+  if (!valid || (bad_drive && *bad_drive)) {
     DirContextDelCpp(dirc, true);
     return nullptr;
   }
@@ -106,7 +111,7 @@ static CDirContext *DirContextNew(const char *name, uint8_t make_mask,
 extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
                                          uint8_t make_dirs, uint8_t no_mask)
 {
-  return DirContextNew(name,make_mask,make_dirs,no_mask,nullptr);
+  return DirContextNewChecked(name,make_mask,make_dirs,no_mask,nullptr);
 }
 
 extern "C" CDirContext *DirContextNewGuestCpp(const char *name, uint8_t make_mask,
@@ -115,7 +120,7 @@ extern "C" CDirContext *DirContextNewGuestCpp(const char *name, uint8_t make_mas
   // DskDirContext.HC selects explicit drives with Let2Drv's default
   // exception behavior. Release the temporary context before throwing.
   bool bad_drive=false;
-  auto *dirc=DirContextNew(name,make_mask,make_dirs,no_mask,&bad_drive);
+  auto *dirc=DirContextNewChecked(name,make_mask,make_dirs,no_mask,&bad_drive);
   if (bad_drive)
     RaiseHolyC(0x767244); // Drv
   return dirc;

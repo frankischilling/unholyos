@@ -15,7 +15,7 @@ extern "C" void HomeSetCpp(const char *dirname)
   }
 }
 
-extern "C" uint64_t CdCpp(const char *name, uint8_t make_dirs)
+uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive)
 {
   if (!name)
     name = "~";
@@ -26,6 +26,8 @@ extern "C" uint64_t CdCpp(const char *name, uint8_t make_dirs)
   const char *cwd = task.cur_dir ? task.cur_dir : "/";
   if (name[1] == ':') {
     auto *selected = Let2DrvCpp(*name, false);
+    if (!selected && bad_drive)
+      *bad_drive = true;
     if (!selected || !ReadableFS(*selected))
       return false;
     if (selected != dv)
@@ -74,6 +76,8 @@ extern "C" uint64_t CdCpp(const char *name, uint8_t make_dirs)
         len = home_len;
         MemCpy(dir, home, len + 1);
       } else {
+        if (bad_drive)
+          *bad_drive = true;
         res = false;
       }
     } else if (size != 1 || *part != '.') {
@@ -117,21 +121,52 @@ extern "C" uint64_t CdCpp(const char *name, uint8_t make_dirs)
   return res;
 }
 
-extern "C" uint64_t IsDirCpp(const char *name)
+extern "C" uint64_t CdCpp(const char *name,uint8_t make_dirs)
+{
+  return CdChecked(name,make_dirs,nullptr);
+}
+
+extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
+{
+  bool bad_drive=false;
+  auto res=CdChecked(name,make_dirs,&bad_drive);
+  if (bad_drive)
+    RaiseHolyC(0x767244); // Drv
+  return res;
+}
+
+static uint64_t IsDirChecked(const char *name,bool *bad_drive)
 {
   if (!name)
     return false;
   const bool old_silent=SilentCpp(true);
-  auto *context = DirContextNewCpp(name, false, false, true);
+  auto *context = DirContextNewChecked(name,false,false,true,bad_drive);
   bool res = context != nullptr;
   DirContextDelCpp(context, true);
-  SilentCpp(old_silent);
+  if (!bad_drive || !*bad_drive)
+    SilentCpp(old_silent);
   return res;
 }
 
-extern "C" int64_t DirCpp(const char *mask, uint8_t full)
+extern "C" uint64_t IsDirCpp(const char *name)
 {
-  auto *entries = FilesFindCpp(mask, 0);
+  return IsDirChecked(name,nullptr);
+}
+
+extern "C" uint64_t IsDirGuestCpp(const char *name)
+{
+  bool bad_drive=false;
+  auto res=IsDirChecked(name,&bad_drive);
+  if (bad_drive)
+    RaiseHolyC(0x767244); // Drv
+  return res;
+}
+
+static int64_t DirChecked(const char *mask,uint8_t full,bool *bad_drive)
+{
+  auto *entries = FilesFindChecked(mask,0,bad_drive);
+  if (bad_drive && *bad_drive)
+    return 0;
   auto *cwd = DirCurCpp(nullptr, nullptr);
   if (!cwd) {
     PutS("Invalid Drive\n");
@@ -200,12 +235,26 @@ extern "C" int64_t DirCpp(const char *mask, uint8_t full)
   return count;
 }
 
-extern "C" uint64_t DirMkCpp(const char *filename, int64_t entry_cnt)
+extern "C" int64_t DirCpp(const char *mask,uint8_t full)
+{
+  return DirChecked(mask,full,nullptr);
+}
+
+extern "C" int64_t DirGuestCpp(const char *mask,uint8_t full)
+{
+  bool bad_drive=false;
+  auto res=DirChecked(mask,full,&bad_drive);
+  if (bad_drive)
+    RaiseHolyC(0x767244); // Drv
+  return res;
+}
+
+static uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,bool *bad_drive)
 {
   if (!filename || FileFindCpp(filename, nullptr, FUF_JUST_DIRS))
     return false;
   bool res = false;
-  if (auto *dirc = DirContextNewCpp(filename, false, false, false)) {
+  if (auto *dirc = DirContextNewChecked(filename,false,false,false,bad_drive)) {
     if (*dirc->mask) {
       if (!FileNameChk(dirc->mask))
         FileNameError(dirc->mask);
@@ -223,5 +272,19 @@ extern "C" uint64_t DirMkCpp(const char *filename, int64_t entry_cnt)
     }
     DirContextDelCpp(dirc, true);
   }
+  return res;
+}
+
+extern "C" uint64_t DirMkCpp(const char *filename,int64_t entry_cnt)
+{
+  return DirMkChecked(filename,entry_cnt,nullptr);
+}
+
+extern "C" uint64_t DirMkGuestCpp(const char *filename,int64_t entry_cnt)
+{
+  bool bad_drive=false;
+  auto res=DirMkChecked(filename,entry_cnt,&bad_drive);
+  if (bad_drive)
+    RaiseHolyC(0x767244); // Drv
   return res;
 }

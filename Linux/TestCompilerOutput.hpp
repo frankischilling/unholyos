@@ -1005,6 +1005,11 @@ constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv", "Drv"
 constexpr CTextProbe file_write_path_probe{
     "file-write-path", "/FileWritePathProbe.HC", "", "File write path ",
     "File write path ", "File write path 7FF\n", {}, true};
+constexpr std::string_view drive_path_exceptions[]{
+    "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv"};
+constexpr CTextProbe drive_path_exception_probe{
+    "drive-path-exception", "/DrivePathExceptionProbe.HC", "", "Drive path exceptions ",
+    "Drive path exceptions ", "Drive path exceptions 7FF\n", drive_path_exceptions, true};
 constexpr CTextProbe storage_lifecycle_probes[]{
     {"storage-lifecycle", "/StorageLifecycleProbe.HC", "", "Storage lifecycle ",
      "Storage lifecycle ", "Storage lifecycle 1FFF\n", {}, true},
@@ -1023,6 +1028,7 @@ constexpr CTextProbe storage_lifecycle_probes[]{
     file_write_path_probe,
     {"kernel-helpers", "/KernelHelpersProbe.HC", "", "Kernel helpers ",
      "Kernel helpers ", "Kernel helpers FF\n", {}, true},
+    drive_path_exception_probe,
     {"storage-lifecycle-native", "/StorageLifecycleNativeProbe.HC", "", "Storage lifecycle native ",
      "Storage lifecycle native ", "Storage lifecycle native 1F\n", storage_lifecycle_exceptions, true},
     {"resident-file-native", "/ResidentFileNativeProbe.HC", "", "Resident file native ",

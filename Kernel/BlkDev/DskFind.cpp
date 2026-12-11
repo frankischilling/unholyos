@@ -59,7 +59,7 @@ extern "C" CDirEntry *FilesFind2Cpp(const char *mask, uint64_t flags)
   return res;
 }
 
-extern "C" CDirEntry *FilesFindCpp(const char *mask, uint64_t flags)
+CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive)
 {
   constexpr uint64_t fuf_error = 'F' | uint64_t('U') << 8 | uint64_t('F') << 16;
   if (flags & ~FUG_FILES_FIND)
@@ -74,11 +74,25 @@ extern "C" CDirEntry *FilesFindCpp(const char *mask, uint64_t flags)
     return nullptr;
   }
 
-  auto *dirc = DirContextNewCpp(mask, true, false, false);
+  auto *dirc = DirContextNewChecked(mask,true,false,false,bad_drive);
   if (!dirc)
     return nullptr;
   auto *res = FilesFind2Cpp(dirc->mask, flags);
   DirContextDelCpp(dirc, true);
+  return res;
+}
+
+extern "C" CDirEntry *FilesFindCpp(const char *mask,uint64_t flags)
+{
+  return FilesFindChecked(mask,flags,nullptr);
+}
+
+extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags)
+{
+  bool bad_drive=false;
+  auto *res=FilesFindChecked(mask,flags,&bad_drive);
+  if (bad_drive)
+    RaiseHolyC(0x767244); // Drv
   return res;
 }
 
