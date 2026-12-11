@@ -45,6 +45,9 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     DriveStartupInput(rebuilt, serial);
     auto boot = rebuilt.Boot(serial);
     CheckProgramOutput(boot, "/DCProbe.HC", dc_output, '1');
+    Check(boot.find("UnholyOS: depth buffer replacement 0x0000000000000001\r\n") !=
+              std::string::npos,
+          "Native depth buffer replacement did not reuse and reset its allocation");
     CheckProgramOutput(boot, "/BitmapDiffProbe.HC", "bitmap diff 7F E76D01B74919B2D4\n", '1');
     CheckProgramOutput(boot, "/CaptureProbe.HC", capture_probe_output, '1');
     CheckProgramOutput(boot, "/RasterProbe.HC", raster_output, '1');
@@ -233,6 +236,9 @@ static void TestBoot(const char *qemu, const fs::path &iso,
             "Opcode resource first load, retry, or cache checks failed");
       CheckAssertWarning(output);
       CheckProgramOutput(output, "/DCProbe.HC", dc_output, '1');
+      Check(output.find("UnholyOS: depth buffer replacement 0x0000000000000001\r\n") !=
+                std::string::npos,
+            "Native depth buffer replacement did not reuse and reset its allocation");
       CheckProgramOutput(output, "/BitmapDiffProbe.HC", "bitmap diff 7F E76D01B74919B2D4\n", '1');
       CheckProgramOutput(output, "/CaptureProbe.HC", capture_probe_output, '1');
       CheckProgramOutput(output, "/RasterProbe.HC", raster_output, '1');
