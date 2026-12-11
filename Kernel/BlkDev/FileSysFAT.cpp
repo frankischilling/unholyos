@@ -562,6 +562,24 @@ extern "C" void FAT32FreeClusCpp(CDrv *dv,int64_t c)
     RaiseHolyC(0x767244);
 }
 
+// Extend a transfer only over verified, physically consecutive FAT links.
+[[gnu::noinline]] static size_t FAT32ChainRun(const CDrv &dv,uint32_t &last,
+                                             size_t pos,size_t limit)
+{
+  const size_t clus_size=uint64_t(dv.spc)*BLK_SIZE;
+  size_t n=clus_size-pos;
+  if (n>limit) n=limit;
+  while (n<limit && n+clus_size<=128*BLK_SIZE) {
+    uint32_t next;
+    if (!FAT32Next(dv,last,next)) return 0;
+    if (next!=last+1) break;
+    last=next;
+    const size_t more=limit-n;
+    n+=more<clus_size?more:clus_size;
+  }
+  return n;
+}
+
 static bool FAT32WriteChain(CDrv &dv,uint32_t c,uint64_t pos,const uint8_t *buf,size_t bytes)
 {
   if (!bytes)
@@ -584,20 +602,9 @@ static bool FAT32WriteChain(CDrv &dv,uint32_t c,uint64_t pos,const uint8_t *buf,
       if (!offset && limit>=BLK_SIZE)
         limit-=limit%BLK_SIZE;
     }
-    size_t n=clus_size-pos;
-    if (n>limit)
-      n=limit;
     uint32_t last=c;
-    while (n<limit && n+clus_size<=128*BLK_SIZE) {
-      uint32_t next;
-      if (!FAT32Next(dv,last,next))
-        return false;
-      if (next!=last+1)
-        break;
-      last=next;
-      size_t more=limit-n;
-      n+=more<clus_size?more:clus_size;
-    }
+    const size_t n=FAT32ChainRun(dv,last,pos,limit);
+    if (!n) return false;
     auto dest=FAT32ClusPos(dv,c)+pos;
     bool okay=!buf && n>sizeof(zero) ?
         BlkWriteZero(dv,dest/BLK_SIZE,n/BLK_SIZE) :
@@ -635,13 +642,13 @@ static bool FAT32ReadChain(const CDrv &dv,uint32_t c,uint64_t pos,
       return false;
   pos%=clus_size;
   while (bytes) {
-    size_t n=clus_size-pos;
-    if (n>bytes)
-      n=bytes;
-    if (!DrvReadBytes(dv,buf,(uint64_t(dv.data_area)+uint64_t(c)*dv.spc)*BLK_SIZE+pos,n))
+    uint32_t last=c;
+    const size_t n=FAT32ChainRun(dv,last,pos,bytes);
+    if (!n || !DrvReadBytes(dv,buf,FAT32ClusPos(dv,c)+pos,n))
       return false;
     bytes-=n;
     buf+=n;
+    c=last;
     pos=0;
     if (bytes && !FAT32Next(dv,c,c))
       return false;
@@ -1411,7 +1418,7 @@ int64_t FAT32StreamWriteRun(CDrv &dv,uint32_t first,const uint8_t *buf,int64_t b
     if (next!=first+run) break;
     run++;
   }
-  // Leave the final cluster in CFile's ordinary dirty buffer.
+  // The last cluster belongs in CFile's ordinary buffer.
   const auto written=(run-1)*spc;
   if (written && !BlkDevWriteBytes(*dv.bd,buf,FAT32ClusPos(dv,first),written*BLK_SIZE))
     return -1;
