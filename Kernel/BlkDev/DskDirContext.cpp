@@ -25,8 +25,9 @@ extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore)
   Free(dirc);
 }
 
-extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
-                                         uint8_t make_dirs, uint8_t no_mask)
+static CDirContext *DirContextNew(const char *name, uint8_t make_mask,
+                                  uint8_t make_dirs, uint8_t no_mask,
+                                  bool *bad_drive)
 {
   auto &task = *CurrentTask();
   auto *heap = task.data_heap;
@@ -48,7 +49,12 @@ extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
   auto *buf = text;
   auto select = [&](uint8_t letter) {
     auto *drive = Let2DrvCpp(letter, false);
-    if (!drive || !ReadableFS(*drive))
+    if (!drive) {
+      if (bad_drive)
+        *bad_drive = true;
+      return false;
+    }
+    if (!ReadableFS(*drive))
       return false;
     if (drive == task.cur_dv)
       return true;
@@ -94,5 +100,23 @@ extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
     DirContextDelCpp(dirc, true);
     return nullptr;
   }
+  return dirc;
+}
+
+extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
+                                         uint8_t make_dirs, uint8_t no_mask)
+{
+  return DirContextNew(name,make_mask,make_dirs,no_mask,nullptr);
+}
+
+extern "C" CDirContext *DirContextNewGuestCpp(const char *name, uint8_t make_mask,
+                                              uint8_t make_dirs, uint8_t no_mask)
+{
+  // DskDirContext.HC selects explicit drives with Let2Drv's default
+  // exception behavior. Release the temporary context before throwing.
+  bool bad_drive=false;
+  auto *dirc=DirContextNew(name,make_mask,make_dirs,no_mask,&bad_drive);
+  if (bad_drive)
+    RaiseHolyC(0x767244); // Drv
   return dirc;
 }

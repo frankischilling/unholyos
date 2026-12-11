@@ -38,3 +38,53 @@ U0 SupplementalRawProbe()
   "Supplemental raw %X DONE\n",res;
 }
 SupplementalRawProbe;
+
+U0 SupplementalRawDriveProbe()
+{
+  I64 noreg res=0;
+  CDirContext *dirc;
+  try {
+    dirc=DirContextNew("?:/Missing.HC");
+    DirContextDel(dirc);
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='Drv')
+      res|=1;
+  }
+  try {
+    Free(FileReadRaw("?:/Missing.HC"));
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='Drv')
+      res|=2;
+  }
+  try {
+    FileWriteRaw("?:/Missing.HC","x",1);
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='Drv')
+      res|=4;
+  }
+  "Raw drive exceptions %X DONE\n",res;
+}
+
+SupplementalRawDriveProbe;
+
+U0 SupplementalRawMediaProbe(U8 *name)
+{
+  I64 n=0,m=0,attr=0,j,c,l=0,k=0,ok=0;
+  U64 hash=0;
+  U8 *raw,*plain,*copy=NULL,*expanded=NULL;
+  raw=FileReadRaw(name,&n,&attr);
+  plain=FileRead(name,&m);
+  if (raw && plain && attr&RS_ATTR_COMPRESSED && !raw[n] && !plain[m]) {
+    for (j=0;j<m;j++) hash=hash*31+plain[j];
+    c=FileWriteRaw("B:/Disc.HC.Z",raw,n);
+    copy=FileReadRaw("B:/Disc.HC.Z",&l);
+    expanded=FileRead("B:/Disc.HC",&k);
+    if (c && copy && expanded && l==n && k==m &&
+        !MemCmp(copy,raw,n) && !MemCmp(expanded,plain,m)) ok=1;
+  }
+  Free(raw); Free(plain); Free(copy); Free(expanded);
+  "Raw disc %d %d %X DONE\n",ok,m,hash;
+}

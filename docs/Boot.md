@@ -6429,10 +6429,39 @@ the zoom-out description. The test then leaves the tour and checks that
 `AutoComplete(0)` closes the pane and `AutoComplete(1)` starts it again.
 These checks use the PS/2 keyboard and the rendered DolDoc text layer.
 
+The first chapter can also run independently on either DVD. The test
+keeps the modifiers down while waiting for the same command descriptions,
+with up to 900 polls at 30 ms intervals. In the pinned reference,
+`Adam/AutoComplete/ACTask.HC::ACTaskCtrl` calls
+`Adam/Training.HC::KeyMapFamily` before reading the modifier state
+again. The 256 key-description probes can each force a screen refresh.
+The earlier Clang shard failure showed CTRL ALT in the status row but
+the CTRL-only map in the pane. This is consistent with delayed map
+generation; the local tests did not reproduce that delay.
+
+On runtime revision `0bff6e5e00491df03e133ac47525ed12856f4b5b`,
+the focused runs observed the following elapsed host seconds from
+modifier injection to the required descriptions:
+
+| Guest | Ctrl-Alt | Ctrl-Alt-Shift |
+| --- | ---: | ---: |
+| GCC 13.3.0 | 0.539 | 0.977 |
+| Clang 20.1.2 | 0.500 | 0.963 |
+| Pinned stock DVD | 0.593 | 1.032 |
+
+All three finished the first chapter and returned to the home prompt
+on QEMU 8.2.2, PC, `qemu64`, one vCPU, 512 MiB. The stock and GCC
+runs used host CPU 14, and Clang used CPU 16. These are observations
+on a shared host, not a latency guarantee. The guest code is unchanged.
+
 ```sh
 make -j4 test-stock-once
 build/Linux/TestBoot --stock-once qemu-system-x86_64 \
   build/stock-once-test.iso build/stock-once-capture
+build/Linux/TestBoot --tour-help qemu-system-x86_64 \
+  build/stock-once-test.iso build/tour-help-capture
+build/Linux/TestBoot --tour-help-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/tour-help-reference
 qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -boot d \
   -cdrom build/stock-once-test.iso -serial stdio
 ```

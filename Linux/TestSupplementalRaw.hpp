@@ -4,7 +4,31 @@ static void ChangeDVD(CMonitor &vm,const fs::path &media);
 static Bytes SupplementaryDVD();
 static void WriteDVDImage(const fs::path &image,const Bytes &disc);
 
-static void VerifySupplementalRaw(CCharacterGraphicsTest &test)
+static void VerifySupplementalRawMedia(CCharacterGraphicsTest &test,const fs::path &boot_media,
+                                      const fs::path &media_dir)
+{
+  test.vm.ResetDeadline(180s);
+  constexpr const char *paths[]{"Sup1Hymns/age.HC","Sup2Hymns/deemed.HC",
+      "Sup3Hymns/allowed.HC"};
+  for (size_t i=0;i<std::size(paths);i++) {
+    ChangeDVD(test.vm,media_dir/("TOS_Supplemental"+std::to_string(i+1)+".ISO.C"));
+    test.enter_setup("DskChg('T');");
+    const std::string path=std::string("T:/")+paths[i];
+    const auto source=FileRead(fs::path("Home/Supplemental")/paths[i]);
+    uint64_t fingerprint=0;
+    for (auto b:source) fingerprint=fingerprint*31+b;
+    std::ostringstream expected;
+    expected<<"Raw disc 1 "<<source.size()<<" "<<std::uppercase<<std::hex<<fingerprint<<" DONE";
+    test.cmd("DocClear(,1);");
+    test.enter_setup("SupplementalRawMediaProbe(\""+path+"\");");
+    test.wait_text(expected.str());
+  }
+  ChangeDVD(test.vm,boot_media);
+  test.enter_setup("DskChg('T');");
+  std::cout<<"Original supplemental discs preserved raw archive and expanded bytes through all three swaps\n";
+}
+
+static void VerifySupplementalRaw(CCharacterGraphicsTest &test,const fs::path &boot_media)
 {
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
@@ -22,6 +46,9 @@ static void VerifySupplementalRaw(CCharacterGraphicsTest &test)
   else
     test.cmd(R"(DocClear(,1);ExeFile("::/Linux/Fixtures/SupplementalRawProbe.HC");)");
   test.wait_text_at_column("Supplemental raw 1FFF DONE",1);
+  test.wait_text_at_column("Raw drive exceptions 7 DONE",1);
+  if (const char *media_dir=std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA"))
+    VerifySupplementalRawMedia(test,boot_media,media_dir);
   if (!test.reference) {
     const auto image=test.dir/"raw-iso9660.iso";
     WriteDVDImage(image,SupplementaryDVD());

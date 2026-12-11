@@ -45,6 +45,39 @@ I64 FatOpenChecks()
   return res;
 }
 
+I64 FatStreamExtentChecks()
+{
+  U8 *name="C:/SUB/StreamExtent.BIN",*buf=MAlloc(2*BLK_SIZE),
+      *out=MAlloc(BLK_SIZE);
+  CFile *f;
+  I64 res=0;
+  MemSet(buf,0x35,BLK_SIZE);
+  MemSet(buf+BLK_SIZE,0xA7,BLK_SIZE);
+  f=FOpen(name,"w",2);
+  if (f && f->dv->spc==2 && FBlkWrite(f,buf,0,2)) {
+    f->de.size=BLK_SIZE;
+    FClose(f);
+    f=FOpen(name,"r");
+    if (f && FSize(f)==BLK_SIZE && f->max_blk==0 &&
+        FBlkRead(f,out,0,1) && !MemCmp(out,buf,BLK_SIZE) &&
+        !FBlkRead(f,out,1,1)) res|=1;
+    FClose(f);
+    f=FOpen(name,"w+",1);
+    if (f && f->max_blk==0 && !FBlkRead(f,out,1,1)) res|=2;
+    FClose(f);
+    f=FOpen(name,"w+",2);
+    if (f && FSize(f)==BLK_SIZE && f->max_blk==1 &&
+        FBlkRead(f,out,1,1) && !MemCmp(out,buf+BLK_SIZE,BLK_SIZE) &&
+        f->fblk_num==2 && FSize(f)==BLK_SIZE &&
+        !FBlkRead(f,out,2,1)) res|=4;
+  }
+  FClose(f);
+  Del(name,,,FALSE);
+  Free(buf);
+  Free(out);
+  return res;
+}
+
 U0 Fat32ClusterProbe()
 {
   CDrv *dv=Let2Drv('C',FALSE);
@@ -126,6 +159,7 @@ U0 Fat32ClusterProbe()
   if (!FatClusterLink(dv,c) && !FatClusterLink(dv,d) &&
       !FatClusterLink(dv,c,1) && !FatClusterLink(dv,d,1)) res|=1024;
   res|=FatOpenChecks<<11;
+  res|=FatStreamExtentChecks<<17;
   dv->bd->flags=flags;
 done:
   Free(buf);

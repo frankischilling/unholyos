@@ -184,12 +184,24 @@ static bool IsLexQueryProbe(std::string_view mode)
   return mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
          mode == "--lex-literal" || mode == "--lex-literal-reference" ||
-         mode == "--zero-width" || mode == "--zero-width-reference";
+         mode == "--zero-width" || mode == "--zero-width-reference" ||
+         mode == "--unary-types" || mode == "--unary-types-reference";
 }
 
 static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
 {
   const bool reference = mode.ends_with("-reference");
+  if (mode.starts_with("--unary-types")) {
+    constexpr CTextProbe probe{"unary-types","/UnaryTypesProbe.HC","","UT neg ",
+        "DONE","UT neg 1 1 1 1\nUT not 1 0 1 0\n"
+        "UT com FFFFFFFFFFFFFFFF FFFFFFFFFFFFFFFF FFFFFFFFFFFFFFFF DONE\n",
+        {},true,"B:/UnaryTypesProbe.HC"};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/UnaryTypesProbe.HC"),
+                             "UnaryTypesProbe.HC","unary-types-source"};
+    return TestTextProgram(argc,argv,reference,{&probe,1},
+                           reference ? std::span<const CModuleFile>{&source,1} :
+                                       std::span<const CModuleFile>{});
+  }
   if (mode.starts_with("--zero-width")) {
     constexpr CTextProbe probe{"zero-width","/ZeroWidthDeclProbe.HC","","Zero width ",
         "DONE","Zero width 1FFF DONE\n",{},true,"B:/ZeroWidthDeclProbe.HC"};

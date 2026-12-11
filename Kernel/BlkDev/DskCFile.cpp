@@ -603,7 +603,8 @@ extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt
     if (!bd || !BlkDevReadBytes(*bd,buf,uint64_t(blk)*BLK_SIZE,size_t(cnt)*BLK_SIZE))
       return false;
   } else if (f->dv->fs_type==FSt_FAT32) {
-    if (f->de.size<0 || __int128(blk)+cnt>(__int128(f->de.size)+BLK_SIZE-1)/BLK_SIZE ||
+    if (f->de.size<0 || (!(f->flags&FF_WRITE) &&
+        __int128(blk)+cnt>(__int128(f->de.size)+BLK_SIZE-1)/BLK_SIZE) ||
         !FAT32StreamEnsure(*f,uint64_t(blk)+cnt,false)) return false;
     if (f->flags&FF_CONTIGUOUS) {
       if (!FAT32ReadBlocks(*f,buf,blk,cnt)) return false;
