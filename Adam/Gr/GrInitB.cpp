@@ -75,9 +75,12 @@ static void GrSpriteHashDel(CHashTable *table)
   HashTableDelCpp(table);
 }
 
+static CBGR48 *old_standard_palette;
+
 extern "C" void GrInitAbort(uintptr_t palette)
 {
-  fp_set_std_palette=palette;
+  fp_set_std_palette = palette;
+  gr_palette_std = old_standard_palette;
   for (unsigned i=0;i<GR_PEN_BRUSHES_NUM;i++) {
     DCDelCpp(gr.pen_brushes[i]);
     DCDelCpp(gr.collision_pen_brushes[i]);
@@ -133,8 +136,11 @@ static bool GrInitContexts(CHashTable *table)
 
 extern "C" bool GrInitPrepare(CHashTable *table,uintptr_t *old_palette)
 {
-  *old_palette=fp_set_std_palette;
-  if (!GrBindDCSource(table) || !GrInitContexts(table)) {
+  *old_palette = fp_set_std_palette;
+  // GrInit2 calls DCNew, which copies gr_palette_std during DCRst.
+  old_standard_palette = gr_palette_std;
+  if (!GrPaletteBind(table) || !GrBindDCSource(table) ||
+      !GrInitContexts(table)) {
     GrInitAbort(*old_palette);
     return false;
   }
@@ -160,7 +166,6 @@ extern "C" bool GrInitStart(CHashTable *table)
       GrInitAbort(old_palette);
     return false;
   }
-  GrPaletteBind(table);
   if (!gr.fp_draw_ms)
     gr.fp_draw_ms=reinterpret_cast<uintptr_t>(DrawStdMsHC);
   gr.fp_final_scrn_update=reinterpret_cast<uintptr_t>(WinFinalUpdateHC);

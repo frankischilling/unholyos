@@ -590,8 +590,10 @@ static_assert(offsetof(CColorROPU16, color) == 0 &&
               offsetof(CColorROPU32, c1) == 2);
 static_assert(sizeof(CDC) == 408 && offsetof(CDC, flags) == 28 &&
               offsetof(CDC, palette) == 32 && offsetof(CDC, color) == 160 &&
-              offsetof(CDC, ls) == 172 && offsetof(CDC, r) == 200 &&
-              offsetof(CDC, transform) == 232 && offsetof(CDC, sym) == 248 &&
+              offsetof(CDC, ls) == 172 &&
+              offsetof(CDC, dither_probability_u16) == 184 &&
+              offsetof(CDC, r) == 200 && offsetof(CDC, transform) == 232 &&
+              offsetof(CDC, lighting) == 240 && offsetof(CDC, sym) == 248 &&
               offsetof(CDC, dc_signature) == 352 &&
               offsetof(CDC, mem_task) == 360 && offsetof(CDC, body) == 384 &&
               offsetof(CDC, depth_buf) == 392 && offsetof(CDC, db_z) == 400);

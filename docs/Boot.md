@@ -1456,6 +1456,28 @@ and display checks after rebooting the guest-built ISO.
 
 ## Graphics device contexts
 
+`DCNativeProbe.HC` captures 17 groups of 32 cases in a 34,816-byte
+buffer. It checks lighting, dither probabilities, palettes, callback
+addresses, resets, aliases, copies, depth buffers, GR serialization
+and color changes. Four large triangle normals distinguish the x87
+square root of a signed integer from the root of a rounded binary64
+value. The driver times 8,192 lighting callbacks and four 640 by 480
+color passes separately from the display refresh.
+It then sets up a RAM drive and runs the unchanged `BitmapDiffProbe.HC`
+and `CaptureProbe.HC` in the same terminal. They check GR file I/O,
+DolDoc insertion, zoomed capture and the return from a missing file.
+
+Run both guests with the QEMU 8.2.2 settings in the matrix comparison
+below. Each boots a DVD on the PC machine with one `qemu64` CPU and
+512 MiB of memory.
+
+```sh
+make -j6 test-dc-native
+build/Linux/TestBoot --dc-native-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/dc-stock
+cmp build/dc-stock/dc.bin build/dc-native/dc.bin
+```
+
 `make -j4 test BUILD=build/gr-dc` runs `DCProbe.HC` at startup and after
 booting from the guest-built ISO. It checks the record offsets,
 screen contexts, row padding, alias and copy behavior, depth,
@@ -6263,13 +6285,14 @@ DAC write and restores the saved palette. It also checks the default task-exit
 hook and rainbow list. `AdamPaletteAOTProbe.HC` compiles and loads a module
 that verifies the addresses of all three shared arrays.
 
-`AdamDCProbe.HC` checks the original device-context functions in an ordinary
-terminal. It exercises shared pixel storage for an alias, private storage
+`AdamDCProbe.HC` checks the device-context functions through their original
+declarations. It exercises shared pixel storage for an alias, private storage
 for a copy, default transform callbacks, padded depth, and a compressed GR
 round trip. It also checks the two help files and the HolyC `MemSetU32`
 return address, flags, and guarded writes across counts from zero to 65.
-`AdamDCAOTProbe.HC` compiles a module that allocates an original device
-context and reads the published `GR_FILE_MAX`.
+`AdamDCAOTProbe.HC` compiles the AOT branch of `AdamDCProbe.HC` and
+loads the module. Its entry allocates a device context, checks the
+transform callback and returns the published `GR_FILE_MAX`.
 
 `AdamStartupProbe.HC` runs in a normal terminal without including those
 files again. It checks inherited source functions, task heap accounting,

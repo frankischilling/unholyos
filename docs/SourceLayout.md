@@ -1373,12 +1373,30 @@ the task tree lock and releases that lock before calling the palette hook.
 rules, fixed-point transforms, depth buffers, lighting, and GR
 serialization. Adam loads the original `GrDC.HC` after the palette,
 together with the original `Transform.DD` and `GRFiles.DD` help. It binds
-`Mat4x4MulXYZ`, both identity routines, `Mat4x4NormSqr65536` and
-`DCMat4x4Set` to kernel exports before loading `GrInitB.HC`. The last
-routine uses `GrDC.asm` to keep the square root and its multiplication
-by 65536 on the x87 stack through truncation. The default `DCTransform`
-and `DCLighting` callbacks retain their HolyC addresses. `GrMath.cpp`
-supplies the matrix copy used by native `DCCopy`.
+the 26 public functions to kernel exports before loading `GrInitB.HC`.
+The original declarations supply the argument defaults and source links.
+`GrInitPrepare` binds the standard palette before `GrInit2` creates
+the screen contexts. Failed startup restores the previous palette
+pointer, palette hook and function addresses. Each new context exposes
+the HolyC entries for `DCTransform` and `DCLighting`, including those
+created for screen buffers, pen brushes and window drawing callbacks.
+
+`DCMat4x4Set` uses `GrDC.asm` to keep the square root and its multiplication
+by 65536 on the x87 stack through truncation. `DCLighting` also takes
+the square root directly from the signed integer sum of squares.
+It stores the root, scale, normal components and products as binary64
+before truncating the products. Rounding the sum before the square
+root changed one test normal's y component from 39642 to 39641.
+`DCRst` resets the colors and light source but leaves the dither
+probability intact. Aliases and copies inherit it.
+
+`DCMono` and `DCColorChg` compare eight pixels per word, including the
+padded part of each row. They compare the full signed search value
+and store the low byte of the replacement. Replacing a color with itself
+still counts each match. An edited stride can leave a partial word, so
+both routines finish with individual byte accesses.
+
+`GrMath.cpp` supplies the matrix copy used by native `DCCopy`.
 `CDC` retains its 32-byte on-disk header and the optional palette that
 precedes the pixel body. `DCSave` and `DCLoad` use the kernel's TempleOS
 LZW codec. The native `GRRead` checks that the serialized data fits the file.

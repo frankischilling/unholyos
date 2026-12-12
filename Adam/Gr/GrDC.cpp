@@ -100,6 +100,10 @@ extern "C" void DCMat4x4SetCpp(CDC *dc, int64_t *r)
   dc->r_norm = DCMat4x4Norm(Mat4x4NormSqr65536Cpp(r));
 }
 
+static_assert(offsetof(CD3I64, x) == 0 && offsetof(CD3I64, y) == 8 &&
+              offsetof(CD3I64, z) == 16);
+extern "C" void DCLightNormal(CD3I64 *vn, int64_t norm_sqr);
+
 extern "C" void DCLightingCpp(CDC *dc, CD3I32 *p1, CD3I32 *p2, CD3I32 *p3,
                               uint32_t color)
 {
@@ -109,23 +113,18 @@ extern "C" void DCLightingCpp(CDC *dc, CD3I32 *p1, CD3I32 *p2, CD3I32 *p3,
   CD3I32 v2{static_cast<int32_t>(static_cast<uint32_t>(p3->x) - p2->x),
             static_cast<int32_t>(static_cast<uint32_t>(p3->y) - p2->y),
             static_cast<int32_t>(static_cast<uint32_t>(p3->z) - p2->z)};
-  int64_t vn_x =
+  CD3I64 vn;
+  vn.x =
       static_cast<uint64_t>(v1.y) * v2.z - static_cast<uint64_t>(v1.z) * v2.y;
-  int64_t vn_y =
+  vn.y =
       static_cast<uint64_t>(v1.z) * v2.x - static_cast<uint64_t>(v1.x) * v2.z;
-  int64_t vn_z =
+  vn.z =
       static_cast<uint64_t>(v1.x) * v2.y - static_cast<uint64_t>(v1.y) * v2.x;
-  auto d = F64SqrtBits(F64FromI64(SqrI64(vn_x) + SqrI64(vn_y) + SqrI64(vn_z)));
-  if (d)
-    d = F64DivBits(F64FromI64(65536), d);
-  auto scale = [d](int64_t n) {
-    return static_cast<uint64_t>(
-        F64ToI64(F64MulBits(F64FromI64(n), d), 0x0C00));
-  };
-  int64_t i =
-      static_cast<int64_t>(scale(vn_x) * dc->ls.x + scale(vn_y) * dc->ls.y +
-                           scale(vn_z) * dc->ls.z) >>
-      16;
+  DCLightNormal(&vn, SqrI64(vn.x) + SqrI64(vn.y) + SqrI64(vn.z));
+  int64_t i = static_cast<int64_t>(uint64_t(vn.x) * dc->ls.x +
+                                   uint64_t(vn.y) * dc->ls.y +
+                                   uint64_t(vn.z) * dc->ls.z) >>
+              16;
   if (color & ROPF_TWO_SIDED) {
     color &= ~ROPF_TWO_SIDED;
     i = (i < 0 ? -static_cast<uint64_t>(i) : static_cast<uint64_t>(i)) * 2;
@@ -334,21 +333,74 @@ extern "C" CDC *DCCopyCpp(CDC *dc, CTask *task)
   return res;
 }
 
+constexpr uint64_t DC_BYTE_ONES = 0x0101010101010101ULL;
+
+// One in each matching byte. Clearing bit seven before the addition
+// prevents a carry from changing the comparison in the next pixel.
+static uint64_t DCMatches(uint64_t pixels, uint64_t target)
+{
+  constexpr uint64_t low = 0x7F7F7F7F7F7F7F7FULL;
+  auto v = pixels ^ target;
+  return (~(((v & low) + low) | v) & ~low) >> 7;
+}
+
 extern "C" void DCMonoCpp(CDC *dc, int64_t quest, int64_t true_color,
                           int64_t false_color)
 {
-  for (size_t i = 0, size = DCBodySize(dc); dc->body && i < size; i++)
-    dc->body[i] = dc->body[i] == quest ? true_color : false_color;
+  auto *dst = dc->body;
+  if (!dst)
+    return;
+  auto size = DCBodySize(dc);
+  if (uint64_t(quest) > UINT8_MAX ||
+      uint8_t(true_color) == uint8_t(false_color)) {
+    MemSet(dst, false_color, size);
+    return;
+  }
+  const auto target = quest * DC_BYTE_ONES;
+  const auto other = uint8_t(false_color) * DC_BYTE_ONES;
+  const auto change = uint8_t(true_color ^ false_color);
+  while (size >= 8) {
+    uint64_t pixels;
+    __builtin_memcpy(&pixels, dst, 8);
+    pixels = other ^ (DCMatches(pixels, target) * change);
+    __builtin_memcpy(dst, &pixels, 8);
+    dst += 8;
+    size -= 8;
+  }
+  while (size--) {
+    *dst = *dst == quest ? true_color : false_color;
+    dst++;
+  }
 }
 
 extern "C" int64_t DCColorChgCpp(CDC *dc, int64_t src_color, int64_t dst_color)
 {
+  auto *dst = dc->body;
+  if (!dst || uint64_t(src_color) > UINT8_MAX)
+    return 0;
+  const auto target = src_color * DC_BYTE_ONES;
+  const auto change = uint8_t(src_color ^ dst_color);
   int64_t res = 0;
-  for (size_t i = 0, size = DCBodySize(dc); dc->body && i < size; i++)
-    if (dc->body[i] == src_color) {
-      dc->body[i] = dst_color;
+  auto size = DCBodySize(dc);
+  while (size >= 8) {
+    uint64_t pixels;
+    __builtin_memcpy(&pixels, dst, 8);
+    if (auto hits = DCMatches(pixels, target)) {
+      // Sum the eight one-byte counts into the high byte.
+      res += (hits * DC_BYTE_ONES) >> 56;
+      pixels ^= hits * change;
+      __builtin_memcpy(dst, &pixels, 8);
+    }
+    dst += 8;
+    size -= 8;
+  }
+  while (size--) {
+    if (*dst == src_color) {
+      *dst = dst_color;
       res++;
     }
+    dst++;
+  }
   return res;
 }
 
