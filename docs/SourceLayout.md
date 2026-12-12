@@ -1802,7 +1802,8 @@ The curve walkers keep the reference's adaptive step, coefficient
 expressions, duplicate suppression and endpoint rules. Closed splines
 construct the additional control segment before walking the curves.
 `GrBezierNext` in `GrMath.asm` advances past duplicate samples and
-returns each changed point to the callback. A completed weight and
+returns each changed point to the callback. If all Z differences are
+zero, each sample keeps the starting depth. A completed weight and
 each partial sum round to binary64. The final sum goes directly to
 `FISTTP`. The cubic curve stores `nt=1-t` as binary64. The quadratic
 curve keeps the subtraction on the x87 stack through multiplication.
@@ -1817,13 +1818,24 @@ arguments of `RegPoly` and the typed plot callback.
 device-context wrappers from `GrPrimatives.HC`. Adam compiles Terry A.
 Davis's unchanged `GrPrimatives.HC` after `GrBitMap.HC`, in the order
 set by `Adam/Gr/MakeGr.HC`. The source supplies HolyC function entries,
-debug information, and the `CFFRay` record for the flood-fill walker.
-`GrLinePlot` sets the
-depth and calls `GrPlot1` before returning TRUE. `GrRegPoly` temporarily
-bypasses the depth buffer; the flat Bezier and spline wrappers retain
-it. The four 3D Bezier and spline wrappers share the control-point
-transform and reflection code. They plot the reflected curve first
-and restore the context flags. `GrRegPoly3` shares the
+debug information and the `CFFRay` record for the flood-fill walker.
+Before loading `GrComposites.HC`, Adam binds all 29 public routines and
+seven private helpers. Seven entries keep the compiled body as a fallback
+for the native point, line, fill and bitmap adapters. A later startup
+failure restores those saved addresses and the original function entries.
+
+`GrPrimatives.asm` supplies the private HolyC stack adapters.
+`DCClipLine` passes both margins to `GrClamp` before converting window
+coordinates. `GrFillSemiCircle` accepts the eight cap selectors that
+`GrLineFat3` uses in the two directions. `GrLinePlot` sets the depth
+and calls `GrPlot1` before returning TRUE. `GrRegPoly` temporarily
+bypasses the depth buffer. The flat Bezier and spline wrappers retain it.
+The four 3D Bezier and spline wrappers share the control-point transform
+and reflection code. They read symmetry after the last transform callback,
+plot the reflected curve first and restore the original flags on exit.
+`GrFloodFill3` also checks the current symmetry after transforming the
+seed. Only a reflected pass can suppress the normal fill.
+`GrRegPoly3` shares the
 ellipse-axis projection. `BSpline2` and `BSpline3` allocate the control
 array on the task heap, even for short splines. Success frees it.
 As in `GrMath.HC`, a callback that returns FALSE leaves the array

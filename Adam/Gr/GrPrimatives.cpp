@@ -39,11 +39,11 @@ static void GrWinCoords(const CTask *task, int64_t &x, int64_t &y)
   y = static_cast<uint64_t>(y) + task->pix_top + task->scroll_y;
 }
 
-static bool DCClipLine(CDC *dc, int64_t *x1, int64_t *y1, int64_t *x2,
-                       int64_t *y2)
+extern "C" bool DCClipLine(CDC *dc, int64_t *x1, int64_t *y1, int64_t *x2,
+                           int64_t *y2, int64_t width = 0, int64_t height = 0)
 {
   int64_t left, top, right, bottom;
-  if (!GrClampCpp(dc, &left, &top, &right, &bottom, 0, 0))
+  if (!GrClampCpp(dc, &left, &top, &right, &bottom, width, height))
     return false;
   if (dc->flags & DCF_SCRN_BITMAP) {
     GrWinCoords(dc->win_task, *x1, *y1);
@@ -183,7 +183,8 @@ static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
   return x<left ? count : skipped;
 }
 
-static int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z, int32_t *db)
+extern "C" int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z,
+                                  int32_t *db)
 {
   constexpr size_t count = 0x80000;
   auto *base = reinterpret_cast<CFFRay *>(MAllocCpp(sizeof(CFFRay) * count, nullptr));
@@ -350,9 +351,12 @@ static int64_t GrFillCircleRows(CDC *dc, int64_t cx, int64_t cy, int64_t z,
   return res;
 }
 
-static int64_t GrFillSemiCircle(CDC *dc, int64_t cx, int64_t cy, int64_t z,
-                                int64_t diameter, bool vertical, bool upper)
+extern "C" int64_t GrFillSemiCircle(CDC *dc, int64_t cx, int64_t cy, int64_t z,
+                                    int64_t diameter, int64_t n)
 {
+  if (diameter < 1 || uint64_t(n) > 7)
+    return 0;
+  const bool vertical = n & 2, upper = !(n & 1);
   const auto end =
       int64_t(uint64_t(diameter) + (diameter >= GR_PEN_BRUSHES_NUM));
   const auto r = diameter >> 1;
@@ -481,7 +485,7 @@ extern "C" bool GrPlot3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z)
   return true;
 }
 
-static bool GrLinePlot0(CDC *dc, int64_t x, int64_t y, int64_t z)
+extern "C" bool GrLinePlot0(CDC *dc, int64_t x, int64_t y, int64_t z)
 {
   if (GrPixelVisible(dc, x, y, true)) {
     dc->db_z = z;
@@ -490,7 +494,7 @@ static bool GrLinePlot0(CDC *dc, int64_t x, int64_t y, int64_t z)
   return true;
 }
 
-static bool GrLinePlot(CDC *dc, int64_t x, int64_t y, int64_t z)
+extern "C" bool GrLinePlot(CDC *dc, int64_t x, int64_t y, int64_t z)
 {
   dc->db_z = z;
   GrPlot1(dc, x, y);
@@ -722,9 +726,9 @@ static int64_t GrLineFat3(CDC *dc, const CD3I64 &p1, const CD3I64 &p2,
   const auto skip = start > 0 ? uint64_t(start) : 0;
   uint64_t x = GrFixed32(p1.x) + skip * dx, y = GrFixed32(p1.y) + skip * dy,
            z = GrFixed32(p1.z) + skip * dz;
-  auto cap = [&](bool upper) {
+  auto cap = [&](int64_t n) {
     return GrFillSemiCircle(dc, int32_t(x >> 32), int32_t(y >> 32),
-                            int32_t(z >> 32), width, vertical, upper);
+                            int32_t(z >> 32), width, n);
   };
   if (start >= d)
     return GrFillCircleCpp(dc, int32_t(x >> 32), int32_t(y >> 32),
@@ -748,7 +752,8 @@ static int64_t GrLineFat3(CDC *dc, const CD3I64 &p1, const CD3I64 &p2,
       0x0C00);
   const int64_t lo = span >> 1, hi = int64_t(uint64_t(span) - 1) >> 1;
   const bool forward = (vertical ? dx : dy) >= 0;
-  res += cap(forward);
+  const int64_t first = (vertical ? 2 : 0) + (forward ? 0 : 5);
+  res += cap(first);
   if (!z_axis && !(vertical ? ady : adx) && start>=0 && span>0 &&
       dc->body && !dc->depth_buf &&
       !(dc->flags&(DCF_DONT_DRAW|DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) &&
@@ -766,7 +771,7 @@ static int64_t GrLineFat3(CDC *dc, const CD3I64 &p1, const CD3I64 &p2,
       res+=GrRectCpp(dc,forward ? ix : int32_t(x>>32),iy-lo,count,span);
     else
       res+=GrRectCpp(dc,ix-lo,forward ? iy : int32_t(y>>32),span,count);
-    return res+cap(!forward);
+    return res + cap(first ^ 1);
   }
   for (int64_t i = start; i <= d; i++) {
     const int64_t ix = int32_t(x >> 32), iy = int32_t(y >> 32),
@@ -780,7 +785,14 @@ static int64_t GrLineFat3(CDC *dc, const CD3I64 &p1, const CD3I64 &p2,
   x -= dx;
   y -= dy;
   z -= dz;
-  return res + cap(!forward);
+  return res + cap(first ^ 1);
+}
+
+extern "C" int64_t GrLineFat3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
+                                 int64_t x2, int64_t y2, int64_t z2,
+                                 int64_t width, int64_t start)
+{
+  return GrLineFat3(dc, {x1, y1, z1}, {x2, y2, z2}, width, start);
 }
 
 static bool GrLine3Pass(CDC *dc, CD3I64 p1, CD3I64 p2, int64_t step,
@@ -971,7 +983,8 @@ using GrCurveDraw = bool (*)(CDC *, const CD3I32 *, int64_t, bool);
     dc->flags &= ~DCF_TRANSFORMATION;
   }
   bool res = false;
-  if (flags & DCF_SYMMETRY) {
+  // A HolyC transform can change symmetry while it visits the controls.
+  if (dc->flags & DCF_SYMMETRY) {
     reflected = reinterpret_cast<CD3I32 *>(MAllocCpp(cnt * sizeof(CD3I32), nullptr));
     if (!reflected) {
       dc->flags = flags;
@@ -986,11 +999,11 @@ using GrCurveDraw = bool (*)(CDC *, const CD3I32 *, int64_t, bool);
     dc->flags &= ~DCF_SYMMETRY;
     res = draw(dc, reflected, cnt, closed);
   }
-  if (!(flags & DCF_SYMMETRY) || !(flags & DCF_JUST_MIRROR))
+  if (!reflected || !(dc->flags & DCF_JUST_MIRROR))
     res |= draw(dc, ctrl, cnt, closed);
-  dc->flags = flags;
-  Free(reflected);
   Free(transformed);
+  Free(reflected);
+  dc->flags = flags;
   return res;
 }
 
@@ -1286,14 +1299,15 @@ extern "C" int64_t GrFloodFill3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
     dc->flags &= ~DCF_TRANSFORMATION;
   }
   int64_t res = 0;
-  if (dc->flags & DCF_SYMMETRY) {
+  const bool mirror = dc->flags & DCF_SYMMETRY;
+  if (mirror) {
     auto reflected = p;
     DCReflectCpp(dc, &reflected.x, &reflected.y, &reflected.z);
     dc->flags &= ~DCF_SYMMETRY;
     res = GrFloodFillCpp(dc, reflected.x, reflected.y, not_color, reflected.z, dc->depth_buf);
   }
   // The non-mirrored pass replaces, rather than adds to, the returned count.
-  if (!(old_flags & DCF_SYMMETRY) || !(dc->flags & DCF_JUST_MIRROR))
+  if (!mirror || !(dc->flags & DCF_JUST_MIRROR))
     res = GrFloodFillCpp(dc, p.x, p.y, not_color, p.z, dc->depth_buf);
   dc->flags = old_flags;
   return res;

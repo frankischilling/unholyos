@@ -221,6 +221,11 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     const auto pml2=VerifyNativeBootStorage(output);
     uint64_t heap = VerifyHandoff(vm,output,media,registers,desktop,pml2);
     const auto symbols = ReadBootSymbols(vm);
+    if (phase == CBootPhase::AdamSourceFailed)
+      for (const auto *slot :
+           {"gr_flood_fill_source", "gr_line_source", "gr_blot3_source"})
+        Check(!ReadPhysical<1>(vm, symbols.exports.at(slot))[0],
+              (std::string(slot) + " retained a discarded HolyC entry").c_str());
     const auto compiler = VerifyCompiler(vm, dir, output, media, phase, symbols,pml2);
     if (!startup)
       VerifyFixedArea(vm, media, dir, heap, registers, output, desktop, compiler,symbols);
