@@ -71,8 +71,11 @@ void SpriteSetSettingsHC(), SpritePolyPtPlotHC();
 void Sprite2SpriteQueHC(), SpriteQue2SpriteHC(), SpriteEdUpdateHC();
 void SpriteSetOriginHC(), SpriteTransformCircleHC(), SpriteTransformEllipseHC();
 void SpriteTransformRectHC(), SpriteTransformBitMapHC(), SpriteTransformQueHC();
-void SpriteQueSelCntHC(), SpriteQueSelAllHC();
-void SpriteTransformHC();
+void SpriteQueSelCntHC(), SpriteQueSelAllHC(), SpriteEdTextHC();
+const char *sprite_edit_menu;
+void GrInit3GuestHC(), PopUpSpriteEdHC(), EdSpriteNewHC(), SpritePtQueNewHC();
+void SpriteCtrlPtsDrawHC(), SpriteCtrlPtsMoveHC(), SpriteSelUnselShiftPtsHC();
+void SpriteEdHC(), SpriteTransformHC();
 }
 
 // GrPrimativesPoints.asm reads the packed HolyC color and context directly.
@@ -519,14 +522,25 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"SpriteTransformQue", 2, SpriteTransformQueHC},
       {"SpriteQueSelCnt", 2, SpriteQueSelCntHC},
       {"SpriteQueSelAll", 2, SpriteQueSelAllHC},
+      {"SpriteEdText", 2, SpriteEdTextHC},
+      {"GrInit3", 0, GrInit3GuestHC},
+      {"PopUpSpriteEd", 2, PopUpSpriteEdHC},
+      {"EdSpriteNew", 2, EdSpriteNewHC},
+      {"SpritePtQueNew", 4, SpritePtQueNewHC},
+      {"SpriteCtrlPtsDraw", 2, SpriteCtrlPtsDrawHC},
+      {"SpriteCtrlPtsMove", 3, SpriteCtrlPtsMoveHC},
+      {"SpriteSelUnselShiftPts", 5, SpriteSelUnselShiftPtsHC},
+      {"SpriteEd", 6, SpriteEdHC},
       {"SpriteTransform", 2, SpriteTransformHC}};
   if (!AdamSourceLoad(sprite_edit, retained_code) ||
       !AdamStageSources(table, startup.edit_queue, edit_queue))
     return sprite_edit;
   auto *edit_menu=reinterpret_cast<const CHashDefineStr *>(
       HashSingleTableFind("ST_SPRITE_ED_MENU",table,HTT_DEFINE_STR));
-  if (!edit_menu || edit_menu->cnt!=15 || !edit_menu->data || !edit_menu->sub_idx)
+  if (!edit_menu || edit_menu->cnt != 15 || !edit_menu->data ||
+      !edit_menu->sub_idx || !edit_menu->sub_idx[0])
     return sprite_edit;
+  startup.edit_menu = edit_menu->sub_idx[0];
   constexpr const char *sprite_main="/Adam/Gr/SpriteMain.HC";
   if (!AdamSourceLoad(sprite_main,retained_code))
     return sprite_main;
@@ -544,6 +558,7 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
     return "/Adam/Gr/GrInitB.HC";
   MeshClipBind(startup.vertices,startup.triangles);
   sprite_bitmap_menu = startup.bitmap_menu;
+  sprite_edit_menu = startup.edit_menu;
   polypt_map = static_cast<const uint8_t *>(
       AdamSourceGlobal(table, "polypt_map")->data_addr);
   gr_point_offsets={

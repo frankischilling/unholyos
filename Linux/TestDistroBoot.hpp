@@ -537,13 +537,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--cells-native" || mode == "--cells-native-reference" ||
       mode == "--shape-native" || mode == "--shape-native-reference" ||
       mode == "--bitmap-native" || mode == "--bitmap-native-reference" ||
-      mode == "--sprite-records" || mode == "--sprite-records-reference" ||
-      mode == "--sprite-native" || mode == "--sprite-native-reference" ||
-      mode == "--sprite-codec" || mode == "--sprite-codec-reference" ||
-      mode == "--mesh-native" || mode == "--mesh-native-reference" ||
-      mode == "--bitmap-editor" || mode == "--bitmap-editor-reference" ||
-      mode == "--sprite-sidebar" || mode == "--sprite-sidebar-reference" ||
-      mode == "--sprite-transform" || mode == "--sprite-transform-reference" ||
+      SpriteProbe(mode) ||
       mode == "--supplemental-hymn-interpolation" ||
       mode == "--supplemental-hymn-interpolation-reference" ||
       mode == "--adam-heap" || mode == "--adam-heap-reference" ||
@@ -1101,13 +1095,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--cells-native" ||
                     mode=="--shape-native" ||
                     mode=="--bitmap-native" ||
-                    mode=="--sprite-records" ||
-                    mode=="--sprite-native" ||
-                    mode=="--sprite-codec" ||
-                    mode=="--mesh-native" ||
-                    mode=="--bitmap-editor" ||
-                    mode=="--sprite-sidebar" ||
-                    mode=="--sprite-transform" ||
+                    SpriteProbe(mode) ||
                     mode=="--supplemental-sprite-conversion" ||
                     mode=="--supplemental-movie-bmp" ||
                     mode=="--supplemental-cyrillic-font" ||
@@ -1486,7 +1474,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
-    if (RunSpriteProbes(mode, test)) {
+    if (auto probe = SpriteProbe(mode)) {
+      probe(test);
       vm.Quit();
       return 0;
     }

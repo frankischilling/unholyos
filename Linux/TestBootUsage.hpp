@@ -334,6 +334,7 @@ static void PrintBootUsage(const char *program)
             << " --bitmap-editor[-reference] qemu image.iso capture-dir\n"
             << " --sprite-sidebar[-reference] qemu image.iso capture-dir\n"
             << " --sprite-transform[-reference] qemu image.iso capture-dir\n"
+            << " --sprite-control[-reference] qemu image.iso capture-dir\n"
             << " --adam-heap[-reference] qemu image.iso capture-dir\n"
             << " --window-points[-reference] qemu image.iso capture-dir\n"
             << " --cartesian[-reference] qemu image.iso capture-dir\n"

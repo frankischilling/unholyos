@@ -2474,6 +2474,35 @@ do
 done
 ```
 
+## Sprite control points
+
+`Linux/Fixtures/SpriteControlProbe.HC` calls the editor functions from
+Terry A. Davis's `Adam/Gr/SpriteEd.HC` through Adam's symbol table. It
+checks the menu pointers after `GrInit3` and catches the `DivZero` that
+HolyC raises when subtracting a byte pointer from a `U0 *` marker.
+
+The probe records the parent and coordinate offsets, list order, selection
+bits and packed bytes for 512 inputs. Another 16 cases cover point and
+rectangle gestures, switching modes, accepting, canceling and empty lists.
+It captures both blink phases and checks 24 identity transforms, including
+three-bit directions that cross a buffer boundary. It times three runs of
+building, moving and freeing 4,096 control points. Each run makes 32 moves.
+
+The last four records use the original sprites in
+`Sup1Games/AfterEgypt/WaterRock.HC`. Set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to
+the directory containing the original discs. The reference run loads the
+first disc. UnholyOS reads its installed copy under `/Home/Supplemental`.
+
+```sh
+make -j6 test-sprite-control test-sprite-code
+build/Linux/TestBoot --sprite-control-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/control-stock
+for f in control.bin handles.raw WaterRock.HC control-rock.bin
+do
+  cmp "build/control-stock/$f" "build/sprite-control/$f"
+done
+```
+
 ## Sprite transforms
 
 `Linux/Fixtures/SpriteTransformProbe.HC` uses the record builder from
