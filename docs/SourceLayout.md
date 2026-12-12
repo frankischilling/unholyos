@@ -1555,9 +1555,8 @@ the expression needs the stored value.
 ## Graphics transforms and refresh
 
 Adam loads the original `Adam/Gr/GrMath.HC` after `GrInitB.HC`. Before
-compiling `GrBitMap.HC`, it binds ten matrix routines, `DCThickScale`,
-the three symmetry routines and the four `D3I32` distance and norm
-routines to kernel exports. The compiler retains the original records,
+compiling `GrBitMap.HC`, it binds all 27 public functions in that file
+to kernel exports. The compiler retains the original records,
 defaults and source maps. A failed startup restores the old entries.
 Calls already compiled within each source file keep their targets. The AOT
 compiler uses the same four point-offset arrays as the live source
@@ -1712,7 +1711,12 @@ use the 3D primitives, including their packed variants.
 `Adam/Gr/GrMath.cpp` follows `Circle` and `Ellipse` in
 `GrMath.HC`. Rotation uses a 24-bit fixed-point coefficient and
 an 8-bit point fraction. The circle calls the plotter at each
-step; the ellipse skips consecutive duplicate coordinates.
+step. The ellipse skips consecutive duplicate coordinates.
+The initial x coordinate uses the integer radius directly, while the
+y coordinate uses the negated radius converted to binary64. The
+reference converts the sine and cosine of the starting angle to
+binary64 before multiplying. The rotation coefficients stay on the
+x87 stack through scaling and truncation.
 The callback adapters use the HolyC stack convention and
 preserve the Boolean return. The public compiler headers describe
 the four-argument plot callback rather than an untyped address.
@@ -1727,6 +1731,12 @@ the reference `_ARG` x87 instruction sequence.
 `GrLineCpp` follows `GrPrimatives.HC::GrLine` and clips an unbrushed,
 unit-step line before drawing. Solid lines use the 32.32 walk from
 `GrMath.HC::Line`, including its extra exact endpoint after truncation.
+For a unit step the dominant coordinate changes on every iteration.
+`GrLinePoints` in `GrMath.asm` keeps one stack frame for the walk and
+passes four arguments to the HolyC plotter for each point. It tests AL
+after each call. The cursor belongs to the current invocation, so the
+callback can start another line. C++ checks the last point against the
+exact endpoint and handles the other step sizes.
 Offscreen axis lines retain their span fast paths. Window lines test
 coverage at each point as in `GrPrimatives.HC::GrLinePlot0`, setting
 `db_z` to zero only when a point is visible.
@@ -1740,15 +1750,20 @@ sprite mesh editor still enter through `GrLineHC` in `KUtils.asm`.
 
 `Adam/Gr/GrMath.cpp` follows `RegPoly`, `Bezier2`, `Bezier3`, `BSpline2`
 and `BSpline3` in `GrMath.HC`. The polygon walks each edge with `Line`.
+The side count stays in extended precision through multiplication
+and division. Rounding the intermediate product to binary64 lost the
+last edge of full polygons with 11, 15, 22 and 30 sides in the probe.
 The curve walkers keep the reference's adaptive step, coefficient
 expressions, duplicate suppression and endpoint rules. Closed splines
 construct the additional control segment before walking the curves.
-`GrMath.asm` evaluates each sample in one call, retaining the binary64
-rounding of every weight, product and sum. `FISTTP`, also used by the
-reference compiler, truncates each coordinate without changing the x87
-control word. An axis whose coefficients are all zero needs no weighted
-sum. Small splines keep the generated control points on the stack;
-larger splines use the heap.
+`GrBezierNext` in `GrMath.asm` advances past duplicate samples and
+returns each changed point to the callback. A completed weight and
+each partial sum round to binary64. The final sum goes directly to
+`FISTTP`. The cubic curve stores `nt=1-t` as binary64. The quadratic
+curve keeps the subtraction on the x87 stack through multiplication.
+The callback runs after the step shrinks and before the next addition
+to `t`. The integer coordinates of the cubic spline's two intermediate
+points use signed 64-bit weighted sums divided by three.
 `D3I32Dist`, `D3I32DistSqr` and `D3I32NormSqr` expose their native
 return types through the HolyC ABI. The compiler accepts all twelve
 arguments of `RegPoly` and the typed plot callback.
@@ -1764,11 +1779,12 @@ bypasses the depth buffer; the flat Bezier and spline wrappers retain
 it. The four 3D Bezier and spline wrappers share the control-point
 transform and reflection code. They plot the reflected curve first
 and restore the context flags. `GrRegPoly3` shares the
-ellipse-axis projection. `BSpline2` and `BSpline3` release their scratch
-allocation on callback refusal in UnholyOS; the reference returns
-before `Free(c)` on that path. Allocation failure and extreme control
-coordinates have not been compared. Additional sprite elements remain
-pending.
+ellipse-axis projection. `BSpline2` and `BSpline3` allocate the control
+array on the task heap, even for short splines. Success frees it.
+As in `GrMath.HC`, a callback that returns FALSE leaves the array
+allocated. Repeated cancellations therefore consume task memory.
+The probe reads the heap counter inside the first callback and again
+after return. Allocation failure remains untested.
 
 ## Arrows and raster text
 

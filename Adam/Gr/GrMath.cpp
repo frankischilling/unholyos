@@ -4,9 +4,36 @@
 
 CGrPointOffsets gr_point_offsets;
 
-template<class Plot>
+struct CGrCurvePlot
+{
+  uintptr_t aux, fp;
+  bool holyc;
+
+  bool operator()(int64_t x, int64_t y, int64_t z) const
+  {
+    if (holyc)
+      return uint8_t(CallHolyC4(fp, aux, x, y, z)) != 0;
+    return reinterpret_cast<GrLinePlotFn>(fp)(reinterpret_cast<CDC *>(aux), x,
+                                              y, z);
+  }
+};
+
+struct CGrLineRun
+{
+  uint64_t x, y, z;
+  int64_t dx, dy, dz;
+  uint64_t count;
+  uintptr_t aux, fp;
+};
+static_assert(sizeof(CGrLineRun) == 72 && offsetof(CGrLineRun, dx) == 24 &&
+              offsetof(CGrLineRun, count) == 48 &&
+              offsetof(CGrLineRun, aux) == 56 &&
+              offsetof(CGrLineRun, fp) == 64);
+extern "C" bool GrLinePoints(CGrLineRun *run);
+
 static bool LineWalk(int64_t x1, int64_t y1, int64_t z1, int64_t x2, int64_t y2,
-                     int64_t z2, Plot plot, int64_t step, int64_t start)
+                     int64_t z2, const CGrCurvePlot &plot, int64_t step,
+                     int64_t start)
 {
   int64_t dx = static_cast<uint64_t>(x2) - x1,
           dy = static_cast<uint64_t>(y2) - y1;
@@ -36,6 +63,17 @@ static bool LineWalk(int64_t x1, int64_t y1, int64_t z1, int64_t x2, int64_t y2,
     dz *= static_cast<uint64_t>(step);
     d /= step;
   }
+  // A unit step always changes the high word on the dominant axis.
+  // The final fractional point can still fall short on a different axis.
+  if (plot.holyc && step == 1 && start >= 0 && start < d) {
+    CGrLineRun run{fx,       fy,     fz, dx, dy, dz, uint64_t(d - start) + 1,
+                   plot.aux, plot.fp};
+    if (!GrLinePoints(&run))
+      return false;
+    return (int32_t(run.x >> 32) == x2 && int32_t(run.y >> 32) == y2 &&
+            int32_t(run.z >> 32) == z2) ||
+           plot(x2, y2, z2);
+  }
   int64_t x = 0, y = 0, z = 0;
   bool first = true;
   for (int64_t i = start; i <= d; i++) {
@@ -62,28 +100,25 @@ bool Line(CDC *dc, int64_t x1, int64_t y1, int64_t z1, int64_t x2, int64_t y2,
           int64_t z2, GrLinePlotFn fp_plot, int64_t step, int64_t start)
 {
   return LineWalk(x1, y1, z1, x2, y2, z2,
-                  [=](int64_t x, int64_t y, int64_t z) {
-                    return fp_plot(dc, x, y, z);
-                  }, step, start);
+                  {reinterpret_cast<uintptr_t>(dc),
+                   reinterpret_cast<uintptr_t>(fp_plot), false},
+                  step, start);
 }
 
 extern "C" bool LineCpp(uintptr_t aux, int64_t x1, int64_t y1, int64_t z1,
                         int64_t x2, int64_t y2, int64_t z2, uintptr_t fp_plot,
                         int64_t step, int64_t start)
 {
-  return LineWalk(x1, y1, z1, x2, y2, z2,
-                  [=](int64_t x, int64_t y, int64_t z) {
-                    return uint8_t(CallHolyC4(fp_plot, aux, x, y, z)) != 0;
-                  }, step, start);
+  return LineWalk(x1, y1, z1, x2, y2, z2, {aux, fp_plot, true}, step, start);
 }
 
 // The arc walkers use a 24-bit rotation and 8-bit point fraction.
 constexpr unsigned GR_SCALE1_BITS = 24, GR_SCALE2_BITS = 8;
 
-static int64_t GrArcMul(int64_t a, uint64_t b)
-{
-  return F64ToI64(F64MulBits(F64FromI64(a), b), 0x0C00);
-}
+extern "C" uint64_t GrArcStep(int64_t radius, uint64_t length, uint64_t *t);
+extern "C" void GrArcAngles(uint64_t angle, int64_t *c, int64_t *s);
+extern "C" void GrArcStart(int64_t radius, uint64_t start, int64_t *x,
+                           int64_t *y);
 
 static int64_t GrArcRotate(int64_t a, int64_t b, int64_t c, int64_t d)
 {
@@ -97,19 +132,16 @@ struct CGrArc
   CGrArc(int64_t radius, int64_t max_radius, int64_t delta,
          uint64_t start, uint64_t length)
   {
-    auto t = F64DivBits(F64FromI64(1), F64FromI64(max_radius));
-    len = F64ToI64(F64MulBits(length, F64FromI64(max_radius)), 0x0800);
-    c = GrArcMul(1 << GR_SCALE1_BITS, F64CosBits(t));
-    s = GrArcMul(1 << GR_SCALE1_BITS, F64SinBits(t));
+    uint64_t t;
+    len = F64ToI64(GrArcStep(max_radius, length, &t), 0x0800);
+    GrArcAngles(t, &c, &s);
     if (delta < 0)
       s = -s;
     step = static_cast<int64_t>(AbsI64(delta));
     x = radius;
     y = 0;
-    if (start & (UINT64_MAX >> 1)) {
-      x = GrArcMul(radius, F64CosBits(start));
-      y = -GrArcMul(radius, F64SinBits(start));
-    }
+    if (start & (UINT64_MAX >> 1))
+      GrArcStart(radius, start, &x, &y);
     x = uint64_t(x) << GR_SCALE2_BITS;
     y = uint64_t(y) << GR_SCALE2_BITS;
   }
@@ -155,8 +187,8 @@ static bool EllipseArc(int64_t cx, int64_t cy, int64_t cz, int64_t xr,
   if (step == INT64_MIN)
     return false;
   CGrArc arc(xr, xr >= yr ? xr : yr, step, start, length);
-  auto c = GrArcMul(1 << GR_SCALE1_BITS, F64CosBits(rotation));
-  auto s = GrArcMul(1 << GR_SCALE1_BITS, F64SinBits(rotation));
+  int64_t c, s;
+  GrArcAngles(rotation, &c, &s);
   int64_t old_x = 0, old_y = 0;
   bool first = true;
   for (int64_t i = 0; i <= arc.len;) {
@@ -217,25 +249,24 @@ extern "C" bool EllipseCpp(uintptr_t aux, int64_t cx, int64_t cy, int64_t cz,
                     }, rotation, step, start, length);
 }
 
-template<class Plot>
+extern "C" int64_t GrRegPolyStep(int64_t sides, uint64_t length,
+                                 uint64_t *angle_step);
+
 static bool RegPolyWalk(int64_t cx, int64_t cy, int64_t cz, int64_t xr,
-                        int64_t yr, int64_t sides, Plot plot, uint64_t rotation,
-                        int64_t step, uint64_t start, uint64_t length)
+                        int64_t yr, int64_t sides, const CGrCurvePlot &plot,
+                        uint64_t rotation, int64_t step, uint64_t start,
+                        uint64_t length)
 {
   if (sides <= 0 || xr <= 0 || yr <= 0)
     return true;
-  constexpr uint64_t tau = 0x401921FB54442D18;
-  auto angle_step = F64DivBits(tau, F64FromI64(sides));
-  auto n = F64ToI64(F64DivBits(F64MulBits(length, F64FromI64(sides)), tau), 0x0C00);
-  auto s1 = GrArcMul(1 << GR_SCALE1_BITS, F64SinBits(angle_step));
-  auto c = GrArcMul(1 << GR_SCALE1_BITS, F64CosBits(angle_step));
-  auto s12 = GrArcMul(1 << GR_SCALE1_BITS, F64SinBits(rotation));
-  auto c2 = GrArcMul(1 << GR_SCALE1_BITS, F64CosBits(rotation));
+  uint64_t angle_step;
+  auto n = GrRegPolyStep(sides, length, &angle_step);
+  int64_t c, s1, c2, s12;
+  GrArcAngles(angle_step, &c, &s1);
+  GrArcAngles(rotation, &c2, &s12);
   int64_t x2 = xr, y2 = 0;
-  if (start & (UINT64_MAX >> 1)) {
-    x2 = GrArcMul(xr, F64CosBits(start));
-    y2 = uint64_t(0) - GrArcMul(xr, F64SinBits(start));
-  }
+  if (start & (UINT64_MAX >> 1))
+    GrArcStart(xr, start, &x2, &y2);
   x2 = uint64_t(x2) << GR_SCALE2_BITS;
   y2 = uint64_t(y2) << GR_SCALE2_BITS;
   auto project = [&](int64_t &x, int64_t &y) {
@@ -263,9 +294,9 @@ bool RegPoly(CDC *dc, int64_t cx, int64_t cy, int64_t cz, int64_t xr,
              int64_t step, uint64_t start, uint64_t length)
 {
   return RegPolyWalk(cx, cy, cz, xr, yr, sides,
-                     [=](int64_t x, int64_t y, int64_t z) {
-                       return fp_plot(dc, x, y, z);
-                     }, rotation, step, start, length);
+                     {reinterpret_cast<uintptr_t>(dc),
+                      reinterpret_cast<uintptr_t>(fp_plot), false},
+                     rotation, step, start, length);
 }
 
 extern "C" bool RegPolyCpp(uintptr_t aux, int64_t cx, int64_t cy, int64_t cz,
@@ -273,10 +304,8 @@ extern "C" bool RegPolyCpp(uintptr_t aux, int64_t cx, int64_t cy, int64_t cz,
                            uint64_t rotation, int64_t step, uint64_t start,
                            uint64_t length)
 {
-  return RegPolyWalk(cx, cy, cz, xr, yr, sides,
-                     [=](int64_t x, int64_t y, int64_t z) {
-                       return uint8_t(CallHolyC4(fp_plot, aux, x, y, z)) != 0;
-                     }, rotation, step, start, length);
+  return RegPolyWalk(cx, cy, cz, xr, yr, sides, {aux, fp_plot, true}, rotation,
+                     step, start, length);
 }
 
 extern "C" int64_t D3I32DistSqrCpp(const CD3I32 *p1, const CD3I32 *p2)
@@ -299,29 +328,22 @@ extern "C" int64_t D3I32NormSqrCpp(const CD3I32 *p)
   return D3I32DistSqrCpp(p, &origin);
 }
 
-// Both callback ABIs traverse the same curve. Keep the native call and the
-// HolyC stack adapter distinct without duplicating the floating-point walker.
-struct CGrCurvePlot
+struct CGrBezierState
 {
-  uintptr_t aux,fp;
-  bool holyc;
-
-  bool operator()(int64_t x,int64_t y,int64_t z) const
-  {
-    if (holyc)
-      return uint8_t(CallHolyC4(fp,aux,x,y,z))!=0;
-    return reinterpret_cast<GrLinePlotFn>(fp)(reinterpret_cast<CDC *>(aux),x,y,z);
-  }
+  CD3I64 p;
+  uint64_t t, s;
 };
+static_assert(sizeof(CGrBezierState) == 40 &&
+              offsetof(CGrBezierState, t) == 24 &&
+              offsetof(CGrBezierState, s) == 32);
 
-extern "C" void GrBezierSample(const uint64_t *coords, int64_t order,
-                               uint64_t t, CD3I64 *point);
+extern "C" bool GrBezierNext(const uint64_t *coords, int64_t order,
+                             CGrBezierState *state);
 
 template<size_t order>
 static bool BezierWalk(const CD3I32 *ctrl,const CGrCurvePlot &plot,bool first)
 {
-  constexpr uint64_t one = 0x3FF0000000000000, half = 0x3FE0000000000000;
-  constexpr uint64_t grow = 0x3FF199999999999A, shrink = 0x3FECCCCCCCCCCCCD;
+  constexpr uint64_t half = 0x3FE0000000000000;
   uint64_t coords[3][order + 1];
   auto &x = coords[0], &y = coords[1], &z = coords[2];
   x[0] = F64FromI64(ctrl[0].x);
@@ -337,30 +359,16 @@ static bool BezierWalk(const CD3I32 *ctrl,const CGrCurvePlot &plot,bool first)
   for (size_t i = 1; i < order; i++)
     d = F64AddBits(d, D3I32DistCpp(ctrl + i, ctrl + i + 1));
   d = F64AddBits(d, D3I32DistCpp(ctrl + order, ctrl));
-  auto s = F64DivBits(half, d);
-  int64_t xx = ctrl[0].x, yy = ctrl[0].y, zz = ctrl[0].z;
-  if (first && !plot(xx, yy, zz))
+  CGrBezierState state{
+      {ctrl[0].x, ctrl[0].y, ctrl[0].z}, 0, F64DivBits(half, d)};
+  const auto &p = state.p;
+  if (first && !plot(p.x, p.y, p.z))
     return false;
-  for (uint64_t t = 0; t <= one;) {
-    CD3I64 p;
-    GrBezierSample(coords[0], order, t, &p);
-    auto nx = p.x, ny = p.y, nz = p.z;
-    if (nx == xx && ny == yy && nz == zz)
-      s = F64MulBits(s, grow);
-    else {
-      s = F64MulBits(s, shrink);
-      if (!plot(nx, ny, nz))
-        return false;
-      xx = nx;
-      yy = ny;
-      zz = nz;
-    }
-    auto next = F64AddBits(t, s);
-    if (next <= t)
-      break;
-    t = next;
-  }
-  return (xx == ctrl[order].x && yy == ctrl[order].y && zz == ctrl[order].z) ||
+  while (GrBezierNext(coords[0], order, &state))
+    if (!plot(p.x, p.y, p.z))
+      return false;
+  return (p.x == ctrl[order].x && p.y == ctrl[order].y &&
+          p.z == ctrl[order].z) ||
          plot(ctrl[order].x, ctrl[order].y, ctrl[order].z);
 }
 
@@ -374,9 +382,9 @@ static CD3I32 GrMidPoint(const CD3I32 &a, const CD3I32 &b)
 static CD3I32 GrThirdPoint(const CD3I32 &a, const CD3I32 &b, int64_t numerator)
 {
   auto coord = [=](int64_t x, int64_t y) {
-    auto d = F64MulBits(F64FromI64(y - x), F64FromI64(numerator));
-    return int32_t(F64ToI64(F64AddBits(F64DivBits(d, F64FromI64(3)),
-                                      F64FromI64(x)), 0x0C00));
+    // The source truncates after adding x. A weighted sum of I32
+    // coordinates fits in I64 and keeps the sign across zero.
+    return int32_t((3 * x + numerator * (y - x)) / 3);
   };
   return {coord(a.x, b.x), coord(a.y, b.y), coord(a.z, b.z)};
 }
@@ -387,8 +395,7 @@ static bool BSplineWalk(const CD3I32 *ctrl,int64_t cnt,const CGrCurvePlot &plot,
   if (cnt < 3 || uint64_t(cnt) > (INT64_MAX / sizeof(CD3I32) - 1) / order)
     return false;
   int64_t segments = closed ? cnt : cnt - 1;
-  CD3I32 local[8 * order + 1];
-  auto *c = segments <= 8 ? local : reinterpret_cast<CD3I32 *>(
+  auto *c = reinterpret_cast<CD3I32 *>(
       MAllocCpp(sizeof(CD3I32) * (segments * order + 1), nullptr));
   if (!c)
     return false;
@@ -410,15 +417,13 @@ static bool BSplineWalk(const CD3I32 *ctrl,int64_t cnt,const CGrCurvePlot &plot,
     c[0] = ctrl[0];
     c[segments * order] = ctrl[cnt - 1];
   }
-  bool res = true;
+  // GrMath.HC returns before Free(c) on callback refusal. The task
+  // can observe the allocation both inside the callback and on return.
   for (int64_t i = 0; i < segments; i++)
-    if (!BezierWalk<order>(&c[i * order], plot, !i)) {
-      res = false;
-      break;
-    }
-  if (c != local)
-    Free(c);
-  return res;
+    if (!BezierWalk<order>(&c[i * order], plot, !i))
+      return false;
+  Free(c);
+  return true;
 }
 
 bool Bezier2(CDC *dc, const CD3I32 *ctrl, GrLinePlotFn fp_plot, bool first)

@@ -76,7 +76,16 @@ public:
                              "D3I32Dist",
                              "D3I32DistSqr",
                              "D3I32Norm",
-                             "D3I32NormSqr"})
+                             "D3I32NormSqr",
+                             "Line",
+                             "Circle",
+                             "Ellipse",
+                             "RegPoly",
+                             "Bezier2",
+                             "Bezier3",
+                             "BSpline2",
+                             "BSpline3",
+                             "ClipLine"})
       native_entries.emplace(name, symbols.exports.at(name));
     for (const auto *name :
          {"GrHLine", "GrVLine", "GrPlot", "GrPeek", "GrPlot3B", "GrPlot3"})

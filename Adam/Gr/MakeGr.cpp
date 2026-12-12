@@ -178,9 +178,10 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
     return graphics_init;
   if (!GrInitPrepare(table,&startup.old_palette))
     return graphics_init;
-  startup.prepared=true;
-  constexpr const char *graphics_math="/Adam/Gr/GrMath.HC";
-  static constexpr CAdamKernelSource geometry[]{{"Mat4x4MulMat4x4Equ", 3},
+  startup.prepared = true;
+  constexpr const char *graphics_math = "/Adam/Gr/GrMath.HC";
+  static constexpr CAdamKernelSource geometry[]{{"Line", 10},
+                                                {"Mat4x4MulMat4x4Equ", 3},
                                                 {"Mat4x4MulMat4x4New", 3},
                                                 {"Mat4x4Equ", 2},
                                                 {"Mat4x4New", 2},
@@ -194,10 +195,18 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
                                                 {"DCSymmetrySet", 5},
                                                 {"DCSymmetry3Set", 10},
                                                 {"DCReflect", 4},
+                                                {"Circle", 9},
+                                                {"Ellipse", 11},
+                                                {"RegPoly", 12},
                                                 {"D3I32Dist", 2},
                                                 {"D3I32DistSqr", 2},
                                                 {"D3I32Norm", 1},
-                                                {"D3I32NormSqr", 1}};
+                                                {"D3I32NormSqr", 1},
+                                                {"Bezier2", 4},
+                                                {"Bezier3", 4},
+                                                {"BSpline2", 5},
+                                                {"BSpline3", 5},
+                                                {"ClipLine", 8}};
   if (!AdamSourceLoad(graphics_math, retained_code) ||
       !AdamGraphicsArrays(table, nullptr, adam_math_arrays) ||
       !AdamStageKernelSources(table, startup.geometry, geometry))

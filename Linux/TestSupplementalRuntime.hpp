@@ -26,6 +26,70 @@ static void LoadReferenceWaveforms(CCharacterGraphicsTest &test)
   test.wait_text("HD waveform 1 DONE");
 }
 
+static void LoadHDAudio(CCharacterGraphicsTest &test, const char *program)
+{
+  const char *paths[]{"Sup1CodeScraps/Mem/Mem2Meg.HC", "Sup1HDAudio/HDAudio.HC",
+                      program};
+  if (test.reference)
+    LoadReferenceWaveforms(test);
+  // Load Mem2Meg first because JUST_LOAD does not execute HDAudio's AdamFile.
+  for (size_t i = 0; i < std::size(paths); i++) {
+    const auto source = fs::absolute(fs::path("Home/Supplemental") / paths[i]);
+    const auto dst =
+        test.reference ? "B:/" + source.filename().string()
+                       : "T:/Home/Supplemental/" + std::string(paths[i]) + ".Z";
+    const auto marker = "HD compile " + std::to_string(i) + " ";
+    if (test.reference)
+      UploadSupplementalSource(test, source);
+    test.cmd("DocClear(,1);\"        " + marker + "%d DONE\\n\",ExeFile(\"" +
+             dst + "\",CCF_JUST_LOAD);");
+    test.wait_text(marker + "1 DONE");
+    std::cout << paths[i] << " compiled\n";
+  }
+}
+
+static void VerifySupplementalSynth(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(360s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  // Synth.HC uses the older mouse names. Limit both aliases to this load.
+  test.cmd(R"(CHash *sx=DefineLoad("msx","ms.pos.x");)");
+  test.cmd(R"(CHash *sy=DefineLoad("msy","ms.pos.y");)");
+  test.cmd(R"("        SYPOS %d DONE\n",&msx==&ms.pos.x && &msy==&ms.pos.y;)");
+  test.wait_text("SYPOS 1 DONE");
+  LoadHDAudio(test, "Sup1HDAudio/Examples/Synth.HC");
+  test.cmd("HashRemDel(sy,Fs->hash_table);HashRemDel(sx,Fs->hash_table);");
+  test.cmd("DocClear(,1);");
+  test.upload(fs::absolute("Linux/Fixtures/SynthProbe.HC"), true, true, true);
+  const auto tables = test.addresses("SYDATA ", {16384, 16384, 16384}, 1200);
+  test.cmd(R"("SYFRAME %X %X %X\n",my_buf,sy_dc->body,sy_times;)");
+  const auto frame = test.addresses("SYFRAME ", {32768, 64000, 24});
+  const struct
+  {
+    const char *name;
+    uint64_t address, size, hash;
+  } expected[]{{"waveform", tables[0], 16384, 0xd051b7694c0b36c7ULL},
+               {"frequency", tables[1], 16384, 0x18656513e1e29f64ULL},
+               {"envelope", tables[2], 16384, 0xaaea6a8e485f4015ULL},
+               {"samples", frame[0], 32768, 0x41113a36fd8f4202ULL},
+               {"drawing", frame[1], 64000, 0x9b90369abff0bff8ULL}};
+  for (const auto &part : expected) {
+    const auto data = FileRead(
+        CaptureGuestFile(test.vm, test.dir / (std::string(part.name) + ".bin"),
+                         part.address, part.size));
+    uint64_t hash = 0;
+    for (auto b : data)
+      hash = hash * 31 + b;
+    Check(hash == part.hash,
+          (std::string("Synth mismatch in ") + part.name).c_str());
+  }
+  const auto times = ReadPhysical<3>(test.vm, frame[2]);
+  std::cout << "Synth frame us " << times[0] << " " << times[1] << " "
+            << times[2] << std::endl;
+  test.cmd(R"(DCDel(sy_dc);"        Synth done %d\n",6*7;)");
+  test.wait_text("Synth done 42");
+}
+
 static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(360s);
@@ -48,22 +112,7 @@ static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test)
     test.cmd("\""+marker+"%d\\n\","+checks[i]+";");
     test.wait_text(marker+"1");
   }
-  constexpr const char *paths[]{"Sup1CodeScraps/Mem/Mem2Meg.HC",
-      "Sup1HDAudio/HDAudio.HC","Sup1HDAudio/HDCfg.HC"};
-  if (test.reference)
-    LoadReferenceWaveforms(test);
-  // Load Mem2Meg first because JUST_LOAD does not execute HDAudio's AdamFile.
-  for (size_t i=0;i<std::size(paths);i++) {
-    const auto source=fs::absolute(fs::path("Home/Supplemental")/paths[i]);
-    const auto dst=test.reference ? "B:/"+source.filename().string() :
-        "T:/Home/Supplemental/"+std::string(paths[i])+".Z";
-    const auto marker="HD compile "+std::to_string(i)+" ";
-    if (test.reference)
-      UploadSupplementalSource(test,source);
-    test.cmd("DocClear(,1);\"        "+marker+"%d DONE\\n\",ExeFile(\""+dst+"\",CCF_JUST_LOAD);");
-    test.wait_text(marker+"1 DONE");
-    std::cout<<paths[i]<<" compiled\n";
-  }
+  LoadHDAudio(test, "Sup1HDAudio/HDCfg.HC");
   test.snapshot("hd-compile");
   test.cmd("DocClear(,1);");
   test.upload(fs::absolute("Linux/Fixtures/HDGraphProbe.HC"), true, true, true);

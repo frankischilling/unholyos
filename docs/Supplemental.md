@@ -97,6 +97,30 @@ These checks establish packaging, file access and the exercised utility
 behavior; they do not establish execution compatibility for every supplemental
 application.
 
+`make -j6 test-supplemental-synth` exercises Terry A. Davis's original
+`Sup1HDAudio/Examples/Synth.HC`. The example reads `msx` and `msy`.
+Both guests reported an invalid lvalue at `msx` when compiling it directly.
+The test uses `DefineLoad` to name `ms.pos.x` and `ms.pos.y` in the
+current task and removes the two definitions after loading the example.
+The file on the disc stays unchanged.
+
+The probe draws four lines through the original waveform, frequency
+and envelope callbacks. It runs `SynthFillBuf` eight times and
+calls `DrawIt` on a 320 by 200 bitmap with the blinking labels disabled.
+The three tables, eight stereo buffers and bitmap matched all 145,920
+bytes from the pinned DVD. The guest loads the sources with `CCF_JUST_LOAD`
+and skips codec initialization, the menu loop and hardware playback.
+
+```sh
+build/Linux/TestBoot --supplemental-synth-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/synth-stock
+cmp build/synth-stock/waveform.bin build/supplemental-synth/waveform.bin
+cmp build/synth-stock/frequency.bin build/supplemental-synth/frequency.bin
+cmp build/synth-stock/envelope.bin build/supplemental-synth/envelope.bin
+cmp build/synth-stock/samples.bin build/supplemental-synth/samples.bin
+cmp build/synth-stock/drawing.bin build/supplemental-synth/drawing.bin
+```
+
 `make test-supplemental-runtime` also compiles the original `DblSpaceScan`,
 `Reindent`, `SortHeaders`, `CvtCmp` (including `FileRaw`) and `CvtSong500`
 utilities and three hymn sources from the canonical `/Home/Supplemental`
