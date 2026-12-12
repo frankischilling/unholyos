@@ -795,13 +795,22 @@ void ICBinaryOperands(CCodeOut &out,bool use_r9);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
 uint8_t FltArithGroup(CICode op,bool reverse);
 uint16_t ICBuiltInFloatConst(uint64_t bits,bool no_builtin_const);
+bool FltConst(const CIntermediateCode &node, uint64_t &bits);
+void FltLoadConst(CCodeOut &out, uint64_t bits);
+bool ICFPush(CCodeOut &out, const CIntermediateCode *code,
+             const CIntermediateCode &node);
+uint8_t FltBranchCondition(CICode op);
 uint8_t FltBranchCompare(CCodeOut &out,CICode op,CRawType left,CRawType right);
 void FltBranchCompareX87(CCodeOut &out,CRawType left,bool keep_right);
 void FltEqualityFlags(CCodeOut &out,CRawType left,CRawType right);
 void FltBinary(CCodeOut &out,const CIntermediateCode &node,
                CRawType left,CRawType right,unsigned stack_slots);
+bool ICFCmpAndBranch(CCodeOut &out, const CIntermediateCode *code,
+                     CIntermediateCode &branch, const CIntermediateCode &cmp);
 void ICFOpEqu(CCodeOut &out,CICode op,uint8_t base,int32_t disp,
               bool stack_result=false);
+bool ICFIncDec(CCodeOut &out, const CIntermediateCode *code,
+               const CIntermediateCode &node, bool used);
 bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
                     const void *rip_symbol,int32_t disp,bool used,uint8_t local_reg=0);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
