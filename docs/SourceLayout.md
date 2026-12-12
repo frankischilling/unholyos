@@ -3242,10 +3242,29 @@ Adam compiles Terry A. Davis's original `SpriteSideBar.HC` after
 `SpriteCode.HC`. Its element list uses `&SPf_SEL` as a bit index.
 `Compiler/PrsExp.cpp` follows the reference's unary `&` on an integer
 literal by preserving the literal's bits and giving the result a pointer type.
+Adam binds all four sidebar functions after that file compiles.
+`SpriteSideBarPickNew` sets both selection bits on each menu entry.
+`SpriteSideBar2SpriteQue` reads the bit in `type`, skips negative and
+out-of-range rows, and makes a separate copy for every repeated row.
+Each successful cursor match changes the index used by later comparisons.
+Without a match the cursor lands on END. A forward walk replaces the
+repeated calls to `SpriteSetSettings` with null outputs. The first backward
+jump builds an index of the original queue. If the index allocation fails,
+the walk restarts at the first element.
+
 Adam then compiles the original `SpriteEd.HC`. Its `GrInit3` creates
 `ST_SPRITE_ED_MENU`, and its sprite transforms and menu functions are
 available to HolyC callers. The boot test checks the source links, menu text,
 and the 88-byte `CEdSprite` record.
+The native adapters cover `SpriteSetSettings`, `SpritePolyPtPlot`,
+`Sprite2SpriteQue`, `SpriteQue2Sprite`, `SpriteEdUpdate`, `SpriteQueSelCnt`
+and `SpriteQueSelAll`. The HolyC queue converters use the current
+`SpriteNew.HC::sprite_elem_base_sizes` through the kernel service table,
+including the END size. The C++ reader for a document attachment still
+checks the on-disk record length against the available bytes.
+`SpritePolyPtPlot` receives a queue head from HolyC. The C++ line callback
+passes that head through the drawing context's `body` field.
+
 Adam next compiles the original `SpriteMain.HC`. It uses the existing
 `AExts.HC` declarations for `EdSprite` and `DocBinsValidate`. The boot test
 checks the source functions and the five private menu constants. The

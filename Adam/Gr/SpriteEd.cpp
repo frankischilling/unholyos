@@ -44,8 +44,9 @@ extern "C" CSprite *SpriteSetSettings(CDC *dc, CSprite *head, int64_t elem_num,
       break;
     case SPT_PLANAR_SYMMETRY:
       if (dc) {
-        const auto x2 = x + xx + res->pp.x2, y2 = y + yy + res->pp.y2;
-        if (SpriteDCSymmetry3Set(dc, x + xx + res->p.x1, y + yy + res->p.y1, 0,
+        const uint64_t dx = uint64_t(x) + xx, dy = uint64_t(y) + yy;
+        const int64_t x2 = dx + res->pp.x2, y2 = dy + res->pp.y2;
+        if (SpriteDCSymmetry3Set(dc, dx + res->p.x1, dy + res->p.y1, 0,
                                  x2, y2, 0, x2, y2, 1))
           dc->flags |= DCF_SYMMETRY;
         else
@@ -65,6 +66,21 @@ extern "C" CSprite *SpriteSetSettings(CDC *dc, CSprite *head, int64_t elem_num,
   return res;
 }
 
+extern "C" bool SpritePolyPtPlotCpp(CSprite *head, int64_t x, int64_t y, int64_t)
+{
+  const auto bytes = SpriteEditorImports()->SpriteElemQuedBaseSize(SPT_PT);
+  if (bytes < int64_t(offsetof(CSprite, type) + sizeof(CSpritePt)))
+    return false;
+  auto *tmpg = reinterpret_cast<CSprite *>(CAlloc(bytes, CurrentTask()->data_heap));
+  if (!tmpg)
+    return false;
+  tmpg->type = SPT_PT;
+  tmpg->p.x1 = x;
+  tmpg->p.y1 = y;
+  QueIns(*tmpg, *head->last);
+  return true;
+}
+
 void SpriteQueClear(CSprite *head)
 {
   for (auto *elem = head->next; elem != head;) {
@@ -81,7 +97,8 @@ void SpriteQueDel(CSprite *head)
   Free(head);
 }
 
-CSprite *Sprite2SpriteQue(const uint8_t *elems, size_t available)
+static CSprite *Sprite2SpriteQue(const uint8_t *elems, size_t available,
+                                  const CSpriteEditorImports *kernel)
 {
   if (!elems)
     return nullptr;
@@ -92,11 +109,12 @@ CSprite *Sprite2SpriteQue(const uint8_t *elems, size_t available)
   head->next = head->last = head;
   constexpr auto prefix = offsetof(CSprite, type);
   while (available) {
-    const auto size = SpriteElemSize(elems, available);
-    if (!size)
-      break;
     if (!(elems[0] & SPG_TYPE_MASK))
       return head;
+    const size_t size = kernel ? size_t(kernel->SpriteRecordStep(elems))
+                               : SpriteElemSize(elems, available);
+    if (!size || size > available || size > INT64_MAX - prefix)
+      break;
     auto *elem = reinterpret_cast<CSprite *>(
         MAlloc(prefix + size, CurrentTask()->data_heap));
     if (!elem)
@@ -113,39 +131,51 @@ CSprite *Sprite2SpriteQue(const uint8_t *elems, size_t available)
   return nullptr;
 }
 
+CSprite *Sprite2SpriteQue(const uint8_t *elems, size_t available)
+{
+  // Document attachments have a byte bound and a fixed on-disk layout.
+  return Sprite2SpriteQue(elems, available, nullptr);
+}
+
 extern "C" CSprite *Sprite2SpriteQueCpp(const uint8_t *elems)
 {
-  return Sprite2SpriteQue(elems, INT64_MAX);
+  return Sprite2SpriteQue(elems, INT64_MAX, SpriteEditorImports());
 }
 
 static uint8_t *SpriteQue2Sprite(CSprite *head, int64_t *size, CHeapCtrl *heap)
 {
-  if (size)
-    *size = 0;
   if (!head)
     return nullptr;
+  const auto &kernel = *SpriteEditorImports();
   constexpr auto prefix = offsetof(CSprite, type);
-  size_t bytes = sizeof(CSpriteBase);
+  const auto end = kernel.SpriteElemQuedBaseSize(SPT_END);
+  if (end <= int64_t(prefix))
+    return nullptr;
+  size_t bytes = end - prefix;
   for (auto *elem = head->next; elem != head; elem = elem->next) {
     const auto *data = reinterpret_cast<const uint8_t *>(elem) + prefix;
-    auto extent = SpriteElemSize(data, INT64_MAX - bytes);
-    if (!extent || !(*data & SPG_TYPE_MASK))
+    const size_t extent = kernel.SpriteRecordStep(data);
+    if (!extent || extent > INT64_MAX - bytes)
       return nullptr;
     bytes += extent;
   }
+  if (size)
+    *size = bytes;
   auto *result = MAlloc(bytes, heap);
   if (!result)
     return nullptr;
   auto *dst = result;
   for (auto *elem = head->next; elem != head; elem = elem->next) {
     const auto *data = reinterpret_cast<const uint8_t *>(elem) + prefix;
-    auto extent = SpriteElemSize(data, bytes - (dst - result));
+    const size_t extent = kernel.SpriteRecordStep(data);
+    if (!extent || extent >= bytes - (dst - result)) {
+      Free(result);
+      return nullptr;
+    }
     MemCpy(dst, data, extent);
     dst += extent;
   }
   *dst = SPT_END;
-  if (size)
-    *size = bytes;
   return result;
 }
 
@@ -451,17 +481,9 @@ static CSprite *SpriteTransformBitMap(int64_t *r, CSprite *tmpg)
   return tmpg1;
 }
 
-bool SpritePolyPtPlot(CDC *aux, int64_t x, int64_t y, int64_t)
+bool SpritePolyPtPlot(CDC *aux, int64_t x, int64_t y, int64_t z)
 {
-  auto *head = reinterpret_cast<CSprite *>(aux->body);
-  auto *tmpg = SpriteElemAlloc(sizeof(CSpritePt));
-  if (!tmpg)
-    return false;
-  tmpg->type = SPT_PT;
-  tmpg->p.x1 = x;
-  tmpg->p.y1 = y;
-  QueIns(*tmpg, *head->last);
-  return true;
+  return SpritePolyPtPlotCpp(reinterpret_cast<CSprite *>(aux->body), x, y, z);
 }
 
 static CSprite *SpriteTransformPolyPt(const int64_t *r, CSprite *tmpg)
@@ -710,16 +732,16 @@ extern "C" bool SpriteEdTextCpp(CSprite **_head, int64_t *_cur_elem_num)
   return accepted;
 }
 
-static int64_t SpriteQueSelCnt(CSprite *head, bool val = true)
+extern "C" int64_t SpriteQueSelCnt(CSprite *head, uint8_t val = true)
 {
   int64_t res = 0;
   for (auto *elem = head->next; elem != head; elem = elem->next)
-    if (bool(elem->type & SPF_SEL) == val)
+    if (bool(elem->type & SPF_SEL) == bool(val))
       ++res;
   return res;
 }
 
-static int64_t SpriteQueSelAll(CSprite *head, bool val = true)
+extern "C" int64_t SpriteQueSelAll(CSprite *head, uint8_t val = true)
 {
   int64_t res = 0;
   for (auto *elem = head->next; elem != head; elem = elem->next, ++res)

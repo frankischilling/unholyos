@@ -77,10 +77,13 @@ struct CSpriteEditorImports
   CSpriteEditorImport<uint64_t, uint64_t, uint64_t> F64Arg, F64Add, F64Div;
   CSpriteEditorImport<bool, CDC *, int64_t, int64_t, int64_t, int64_t, int64_t,
                       int64_t, GrLinePlotFn, int64_t, int64_t> Line;
+  CSpriteEditorImport<int64_t, const uint8_t *> SpriteRecordStep;
+  CSpriteEditorImport<int64_t, int64_t> SpriteElemQuedBaseSize;
 };
 
-static_assert(sizeof(CSpriteEditorImports) == 35 * sizeof(uint32_t) &&
+static_assert(sizeof(CSpriteEditorImports) == 37 * sizeof(uint32_t) &&
               offsetof(CSpriteEditorImports, DCAlias) == 14 * sizeof(uint32_t) &&
               offsetof(CSpriteEditorImports, ScanMsg) == 20 * sizeof(uint32_t) &&
-              offsetof(CSpriteEditorImports, Line) == 34 * sizeof(uint32_t));
+              offsetof(CSpriteEditorImports, Line) == 34 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, SpriteRecordStep) == 35 * sizeof(uint32_t));
 extern "C" const CSpriteEditorImports *SpriteEditorImports();

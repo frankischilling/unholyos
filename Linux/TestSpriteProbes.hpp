@@ -5,11 +5,14 @@
 #include "TestSpriteCodec.hpp"
 #include "TestSpriteNative.hpp"
 #include "TestSpriteRecords.hpp"
+#include "TestSpriteSidebar.hpp"
 
 static bool RunSpriteProbes(std::string_view mode, CCharacterGraphicsTest &test)
 {
   if (mode.starts_with("--bitmap-editor"))
     VerifyBitmapEditor(test);
+  else if (mode.starts_with("--sprite-sidebar"))
+    VerifySpriteSidebar(test);
   else if (mode.starts_with("--mesh-native"))
     VerifyMeshNative(test);
   else if (mode.starts_with("--sprite-codec"))

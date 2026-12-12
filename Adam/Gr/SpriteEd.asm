@@ -6,11 +6,16 @@ GLOBAL Sprite2SpriteQueHC,SpriteQue2SpriteHC,SpriteEdUpdateHC,SpriteEdTextHC,Spr
 EXTERN Sprite2SpriteQueCpp,SpriteQue2SpriteCpp,SpriteEdUpdateCpp,SpriteEdTextCpp,SpriteSetOriginCpp,SpriteSelUnselShiftPtsCpp,SpriteTransformCpp
 GLOBAL SpriteSetSettingsHC
 EXTERN SpriteSetSettings
+GLOBAL SpritePolyPtPlotHC,SpriteQueSelCntHC,SpriteQueSelAllHC
+EXTERN SpritePolyPtPlotCpp,SpriteQueSelCnt,SpriteQueSelAll
 
 HOLYC_CPP SpriteSetSettingsHC,SpriteSetSettings,9
+HOLYC_CPP SpritePolyPtPlotHC,SpritePolyPtPlotCpp,4,1
 HOLYC_CPP Sprite2SpriteQueHC,Sprite2SpriteQueCpp,1
 HOLYC_CPP SpriteQue2SpriteHC,SpriteQue2SpriteCpp,2
 HOLYC_CPP SpriteEdUpdateHC,SpriteEdUpdateCpp,3
+HOLYC_CPP SpriteQueSelCntHC,SpriteQueSelCnt,2
+HOLYC_CPP SpriteQueSelAllHC,SpriteQueSelAll,2
 HOLYC_CPP SpriteSetOriginHC,SpriteSetOriginCpp,4
 HOLYC_CPP SpriteEdTextHC,SpriteEdTextCpp,2,1
 HOLYC_CPP SpriteSelUnselShiftPtsHC,SpriteSelUnselShiftPtsCpp,5,1
