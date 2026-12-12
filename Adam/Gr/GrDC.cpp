@@ -4,9 +4,6 @@
 #include "Gr.hpp"
 #include "GrExt.hpp"
 
-extern "C" void DCTransformHC(CDC *dc, int64_t *x, int64_t *y, int64_t *z);
-extern "C" void DCLightingHC(CDC *dc, CD3I32 *p1, CD3I32 *p2, CD3I32 *p3,
-                             uint32_t color);
 extern "C" int64_t *Mat4x4NewCpp(const int64_t *src, CTask *mem_task);
 
 static decltype(CDC::transform) dc_transform=DCTransformHC;

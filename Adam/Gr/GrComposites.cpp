@@ -242,16 +242,28 @@ static int64_t Gr3MeshPass(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
 {
   int64_t res = 0;
   for (int64_t i = 0; i < tri_cnt; i++, tri++) {
-    int32_t n0 = tri->nums[0], n1 = tri->nums[mirror ? 2 : 1],
-            n2 = tri->nums[mirror ? 1 : 2];
-    if (n0 < 0 || n0 >= vertex_cnt || n1 < 0 || n1 >= vertex_cnt || n2 < 0 ||
-        n2 >= vertex_cnt)
+    int32_t n0, n1, n2;
+    auto indices = [&]() {
+      n0 = tri->nums[0];
+      n1 = tri->nums[mirror ? 2 : 1];
+      n2 = tri->nums[mirror ? 1 : 2];
+      return n0 >= 0 && n0 < vertex_cnt && n1 >= 0 && n1 < vertex_cnt &&
+             n2 >= 0 && n2 < vertex_cnt;
+    };
+    if (!indices())
       continue;
-    CallHolyC5(reinterpret_cast<uintptr_t>(dc->lighting),
-               reinterpret_cast<uintptr_t>(dc),
-               reinterpret_cast<uintptr_t>(p + n0),
-               reinterpret_cast<uintptr_t>(p + n1),
-               reinterpret_cast<uintptr_t>(p + n2), uint32_t(tri->color));
+    if (dc->lighting == DCLightingHC)
+      DCLightingCpp(dc, p + n0, p + n1, p + n2, tri->color);
+    else {
+      CallHolyC5(reinterpret_cast<uintptr_t>(dc->lighting),
+                 reinterpret_cast<uintptr_t>(dc),
+                 reinterpret_cast<uintptr_t>(p + n0),
+                 reinterpret_cast<uintptr_t>(p + n1),
+                 reinterpret_cast<uintptr_t>(p + n2), uint32_t(tri->color));
+      // Gr3Mesh reads the triangle again after a user lighting callback.
+      if (!indices())
+        continue;
+    }
     res += GrFillTri0Cpp(dc, p + n0, p + n1, p + n2);
   }
   return res;

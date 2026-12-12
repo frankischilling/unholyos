@@ -1623,14 +1623,18 @@ The solid offscreen path keeps separate sampling loops for depth and
 ordinary bitmaps. It retains the reference column order and the previous
 destination coordinate across columns, including transparent or rejected
 samples. `db_z` is set before destination clipping and depth rejection.
-Adam binds the compiled `GrBlot3` entry to an adapter after graphics
-startup. For EQU and MONO drawing into a window without depth, it uses
-the window origin, scroll and coverage tests of `GrPlot`. When both
-projected axes advance half a pixel along their positive screen axes,
+Adam binds the `GrBlot3` adapter before compiling `GrSpritePlot.HC`
+so packed bitmaps and direct calls use the same entry. For EQU and MONO
+drawing into a window it applies the origin, scroll and coverage tests
+of `GrPlot1`. With a depth buffer, `db_z` takes the projected depth
+without adding `scroll_z`. Vertical half-pixel steps can skip the repeated
+sample if every column starts on a whole row and the step leaves x fixed.
+For windows without depth, when both projected axes advance half a pixel
+along their positive screen axes,
 `GrBlot3ScaleWindow` clips the sampling grid once. It skips the second
 sample in each vertical pair and keeps both horizontal passes. The second
 column can expose pixels left by the first through transparent samples.
-Custom transforms, symmetry, screen depth, probability dither, extent
+Custom transforms, symmetry, probability dither, extent
 tracking and multicore drawing keep the compiled HolyC body.
 `test-bitmap-transform` checks seven complete color/depth rasters and
 state records against the pinned DVD, including overlapping source and
@@ -1667,9 +1671,17 @@ Unusual window geometry, aliased buffers, extent and collision modes,
 and multicore draws retain the loaded HolyC entry from `GrBitMap.HC`.
 The window dither probe checks reversed, clipped horizontal and vertical
 spans, rejected depth samples, padding and the final random seed.
-`GrFillTri0` in
-`GrPrimatives.cpp` preserves the scan direction and inclusive edges
-from `GrPrimatives.HC`, including the shared row in opposing sweeps.
+After compiling `GrPrimatives.HC`, Adam binds `GrFillCircle`, `GrLine3`
+and `GrFillTri0` before loading `GrComposites.HC`. It then binds
+`GrFillPoly3`, `GrRectB`, `GrRect3`, `GrBorder` and `Gr3Mesh` before
+compiling the sprite functions. A failed startup restores the previous
+entry points and the bitmap adapter's saved HolyC address.
+
+`GrFillTri0` in `GrPrimatives.cpp` preserves the scan direction and
+inclusive edges from `GrPrimatives.HC`, including the shared row in
+opposing sweeps. Descending edges keep the signed divisor. A depth
+difference of either sign with magnitude 2^31 becomes `I64_MIN` when
+shifted left by 32, so reversing both differences can reverse the step.
 `GrFillPoly3` and `GrRect3` in `GrComposites.cpp` follow the triangle
 fan in `GrComposites.HC`. They call the device context's transform
 callback and reflect vertices when symmetry is enabled.
@@ -3007,8 +3019,11 @@ The element removes its context offset after drawing.
 
 `GrComposites.cpp` follows Terry A. Davis's `Gr3Mesh` in
 `Adam/Gr/GrComposites.HC`. It transforms vertices before reflection,
-reverses the reflected triangle winding, and invokes the context's HolyC
-lighting callback before rasterizing each triangle. It restores the
+reverses the reflected triangle winding, and calls the context's lighting
+function before rasterizing each triangle. The default transform and
+lighting callbacks can call their C++ implementations directly. Guest
+callbacks use the HolyC stack convention. A lighting callback can change
+the triangle indices, so the rasterizer reads them again. It restores the
 caller's color and skips triangles whose indices fall outside the vertex
 array. The reference assumes valid indices. The compiler publishes the
 mesh records and their zero-length payload fields from `Gr.HH`, along

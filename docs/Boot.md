@@ -1497,6 +1497,23 @@ boots. This does not verify the remaining sprite editor or movie APIs.
 
 ## 3D bitmap drawing
 
+`FaceNativeProbe.HC` draws triangles in both sweep directions, including
+edges whose depths differ by 2^31. It checks counts, pixel and depth
+hashes, dither seeds, collision counts, clipping, extent tracking and
+callback order. The mesh cases include a lighting callback that changes
+the triangle before drawing. Other groups cover thick lines, round pens,
+borders and direct and packed bitmap draws with a depth buffer. The
+window tests include fractional row offsets and alternating covered cells.
+Each guest writes 34 groups of 32 records to `faces.bin`. Timing samples
+for 512 triangles and 128 four-face meshes stay outside the comparison.
+
+```sh
+make -j6 test-face-native test-supplemental-theme
+build/Linux/TestBoot --face-native-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/face-stock
+cmp build/face-stock/faces.bin build/face-native/faces.bin
+```
+
 `Blot3Probe.HC` checks the bitmap contents and context state after
 matrix transforms, depth rejection, planar reflection, a custom HolyC
 transform callback, and a packed sprite stream that toggles transforms.

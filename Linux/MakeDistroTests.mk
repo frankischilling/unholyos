@@ -46,6 +46,7 @@ DISTRO_APP_TESTS += test-supplemental-hymns
 DISTRO_APP_TESTS += test-fill-tri test-float-branches
 DISTRO_APP_TESTS += test-adam-math-native test-ode-steps
 DISTRO_APP_TESTS += test-matrix-native test-curve-native test-dc-native
+DISTRO_APP_TESTS += test-face-native
 DISTRO_APP_TESTS += test-adam-heap
 DISTRO_APP_TESTS += test-supplemental-debug-adam
 DISTRO_APP_TESTS += test-supplemental-reindent

@@ -758,6 +758,7 @@
       KERNEL_EXPORT("Sprite2Code", reinterpret_cast<uintptr_t>(Sprite2CodeHC))
       KERNEL_EXPORT("GrBlot3", reinterpret_cast<uintptr_t>(GrBlot3HC))
       KERNEL_EXPORT("__unholyos_holyc.GrBlot3Guest", reinterpret_cast<uintptr_t>(GrBlot3GuestHC))
+      KERNEL_EXPORT("gr_blot3_source", reinterpret_cast<uintptr_t>(&gr_blot3_source))
       KERNEL_EXPORT("GrBitMap4ToBitMap8", reinterpret_cast<uintptr_t>(GrBitMap4ToBitMap8HC))
       KERNEL_EXPORT("GrHLine", reinterpret_cast<uintptr_t>(GrHLineHC))
       KERNEL_EXPORT("GrVLine", reinterpret_cast<uintptr_t>(GrVLineHC))
