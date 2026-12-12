@@ -396,6 +396,7 @@ static void PrintBootUsage(const char *program)
             << " --asm-label-layout[-reference] qemu image.iso capture-dir\n"
             << " --pointer-right[-reference] qemu image.iso capture-dir\n"
             << " --assignment-address[-reference] qemu image.iso capture-dir\n"
+            << " --register-arithmetic[-reference] qemu image.iso capture-dir\n"
             << " --float-equality[-reference] qemu image.iso capture-dir\n"
             << " --comm[-reference] qemu image.iso capture-dir\n"
             << " --interrupt-demo[-reference] qemu image.iso capture-dir\n"

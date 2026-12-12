@@ -123,6 +123,27 @@ void ICMinMax(CCodeOut &out,CICode op)
   out.Bytes(0x48,0x0F,condition,0xC1);
 }
 
+bool ICRegBitEqu(CCodeOut &out, CICode op, uint8_t reg, uint64_t value)
+{
+  // ICAndEqu, ICOrEqu and ICXorEqu pass a single bit to ICBitOps.
+  if (op == IC_AND)
+    value = ~value;
+  else if (op == IC_OR) {
+    if (int64_t(value) <= INT8_MAX)
+      return false;
+  } else if (op != IC_XOR)
+    return false;
+  if (!ICSingleBit(value))
+    return false;
+  const auto bit = __builtin_ctzll(value);
+  const auto group = op == IC_AND ? 0xF0 : op == IC_OR ? 0xE8 : 0xF8;
+  // A 32-bit register write clears the upper half, including for BTR.
+  if (bit >= 32 || reg >= 8)
+    out.Bytes((bit >= 32 ? 0x48 : 0x40) | (reg >= 8));
+  out.Bytes(0x0F, 0xBA, group | (reg & 7), bit);
+  return true;
+}
+
 // RAX holds the bit-field address; RCX holds a variable bit index.
 // The reference uses a 32-bit memory operand for immediate indices below 32.
 void ICBitOps(CCodeOut &out, CICode op, bool immediate, int64_t bit, bool used)

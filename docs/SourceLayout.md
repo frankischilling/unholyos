@@ -5184,6 +5184,31 @@ through RBX. It also writes integer immediates directly to the
 destination register, keeping the full value for narrow locals.
 Zero and small positive immediates use the reference XOR sequence and
 its flags. A discarded assignment leaves RAX intact.
+
+`BackA.HC::ICAddEct` combines integer results with ADD, AND, OR or XOR.
+When the left result lives in R9 and the right result arrives in RAX,
+the emitter uses R9 directly. For a discarded compound assignment to a
+64-bit register local, `ICAddSubEctEqu` can then update that register
+from RAX. Used results, locked updates and floating-point conversions
+keep their own paths. The call adapter still aligns the stack and saves
+a live R9 across calls, even when a TempleOS leaf leaves R9 alone.
+
+`OptPass4.HC::OptIC4` and `BackLib.HC::ICLea` distinguish a plain pointer
+store from a folded displacement. For a register plus a small constant
+the former can use RAX, while the latter uses RCX. When
+`BackA.HC::ICAddSubEctImm` updates a narrow memory result directly,
+it first copies the low bytes and then applies the immediate at that
+width. Even adding `0x100000000` can leave an ADD of zero in the code.
+`GetRAX` can observe the earlier expression's value.
+
+`BackC.HC::ICAndEqu`, `ICOrEqu` and `ICXorEqu` can use BTR, BTS and BTC
+for a discarded single-bit update. `BackB.HC::ICBitOps` selects a
+32-bit operand for bits below 32. This clears the upper half of a
+register. OR masks through 127 use ordinary OR and keep those bits.
+`make test-register-arithmetic` checks these cases, register aliasing,
+shifts, nested calls and narrow stores in source and loaded module code.
+The `--register-arithmetic-reference` mode runs the same probe on TempleOS.
+
 The HolyC ABI makes RSI, RDI and R10–R15 callee-saved, as documented in
 `Doc/GuideLines.DD`. The compiler saves assigned local registers in
 ascending order and restores them in reverse, following

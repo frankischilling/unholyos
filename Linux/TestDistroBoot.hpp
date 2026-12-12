@@ -65,6 +65,7 @@
 #include "TestAOTModuleOrder.hpp"
 #include "TestPointerRight.hpp"
 #include "TestAssignmentAddress.hpp"
+#include "TestRegisterArithmetic.hpp"
 #include "TestFloatEquality.hpp"
 #include "TestComm.hpp"
 #include "TestFontEditor.hpp"
@@ -583,6 +584,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--asm-label-layout" || mode == "--asm-label-layout-reference" ||
       mode == "--pointer-right" || mode == "--pointer-right-reference" ||
       mode == "--assignment-address" || mode == "--assignment-address-reference" ||
+      mode == "--register-arithmetic" || mode == "--register-arithmetic-reference" ||
       mode == "--float-equality" || mode == "--float-equality-reference" ||
       mode == "--comm" || mode == "--comm-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
@@ -1024,6 +1026,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--marker-membership" || mode=="--bitmap-points" ||
                     mode=="--bmp-codecs" ||
                     mode=="--assignment-address" ||
+                    mode=="--register-arithmetic" ||
                     mode=="--window-points" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
@@ -1539,6 +1542,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--assignment-address")) {
       VerifyAssignmentAddress(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--register-arithmetic")) {
+      VerifyRegisterArithmetic(test);
       vm.Quit();
       return 0;
     }
