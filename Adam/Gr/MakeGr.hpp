@@ -13,7 +13,7 @@ struct CGrStartup
   uintptr_t old_palette=0;
   CMeshEdVertex *vertices=nullptr;
   CMeshEdTri *triangles=nullptr;
-  CAdamSourceBinding depth_lines[2],points[4];
+  CAdamSourceBinding transforms[5], geometry[18], depth_lines[2], points[4];
   bool prepared=false;
 };
 

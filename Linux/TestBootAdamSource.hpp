@@ -50,10 +50,36 @@ public:
       bind(name);
     for (const auto *name : adam_task_names)
       bind(name);
-    for (const auto *name : {"ODECallDerivative", "ODEOneStep", "ODERK4OneStep",
-                             "ODERK5OneStep"})
+    for (const auto *name : {"ODECallDerivative",
+                             "ODEOneStep",
+                             "ODERK4OneStep",
+                             "ODERK5OneStep",
+                             "Mat4x4MulXYZ",
+                             "Mat4x4IdentEqu",
+                             "Mat4x4IdentNew",
+                             "Mat4x4NormSqr65536",
+                             "DCMat4x4Set",
+                             "Mat4x4MulMat4x4Equ",
+                             "Mat4x4MulMat4x4New",
+                             "Mat4x4Equ",
+                             "Mat4x4New",
+                             "Mat4x4RotX",
+                             "Mat4x4RotY",
+                             "Mat4x4RotZ",
+                             "Mat4x4Scale",
+                             "Mat4x4TranslationEqu",
+                             "Mat4x4TranslationAdd",
+                             "DCThickScale",
+                             "DCSymmetrySet",
+                             "DCSymmetry3Set",
+                             "DCReflect",
+                             "D3I32Dist",
+                             "D3I32DistSqr",
+                             "D3I32Norm",
+                             "D3I32NormSqr"})
       native_entries.emplace(name, symbols.exports.at(name));
-    for (const auto *name:{"GrHLine","GrVLine","GrPlot","GrPeek","GrPlot3B","GrPlot3"})
+    for (const auto *name :
+         {"GrHLine", "GrVLine", "GrPlot", "GrPeek", "GrPlot3B", "GrPlot3"})
       bind(name);
     sound_source=ReadSource("Adam/ASnd.HC");
     shortcut_source=ReadSource("Adam/Gr/GrEnd.HC");

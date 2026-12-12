@@ -1509,6 +1509,37 @@ a sequence of 64 rotation updates, planar symmetry, and the
 refresh counter and flags. Both guests produced the same six
 trace lines under QEMU 9.2.0 with PC, `qemu64`, and 512 MiB.
 
+`MatrixNativeProbe.HC` records 32 cases in each of 16 groups. They
+include large fixed-point products, exact and partial overlap with
+both operands, axis rotations, callback coordinates, symmetry planes,
+reflected points and integer distances. One squared norm is exactly
+one below `(2^29+1)^2`. The scaled result truncates to 35184372154367.
+Rounding the square root to binary64 first would add one.
+
+The following commands compare the full 65,536 bytes. Both guests
+returned to the HolyC prompt and evaluated `6*7` to 42. The driver
+also checks allocation and return values. It prints three guest times
+for 1,024 products and three for 256 sequences of identity, X, Y and Z
+rotations and scaling. Timing does not affect the result.
+
+```sh
+make -j6 test-matrix-native
+build/Linux/TestBoot --matrix-native-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/matrix-stock
+cmp build/matrix-stock/matrix.bin build/matrix-native/matrix.bin
+```
+
+The driver used QEMU 8.2.2 with the following settings, substituting
+the pinned DVD for the reference run and separate output paths for
+each guest.
+
+```sh
+qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -rtc clock=rt \
+  -boot d -cdrom build/unholyos.iso -display none -monitor none \
+  -serial file:serial.log -qmp stdio -debugcon file:debugcon.bin \
+  -gdb unix:gdb.sock,server=on,wait=off -no-reboot
+```
+
 ## Task settings and the rotating box
 
 Both boot discs include Terry A. Davis's unchanged

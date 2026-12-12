@@ -53,6 +53,30 @@ static bool AdamStageSources(CHashTable *table,
   return true;
 }
 
+uintptr_t CmpSysExport(const char *name);
+
+struct CAdamKernelSource
+{
+  const char *name;
+  uint32_t arg_cnt;
+};
+
+template <size_t Count>
+static bool AdamStageKernelSources(CHashTable *table,
+                                   CAdamSourceBinding (&bindings)[Count],
+                                   const CAdamKernelSource (&sources)[Count])
+{
+  CAdamAdapter adapters[Count];
+  for (size_t i = 0; i < Count; i++) {
+    const auto &source = sources[i];
+    auto entry = reinterpret_cast<void (*)()>(CmpSysExport(source.name));
+    if (!entry)
+      return false;
+    adapters[i] = {source.name, source.arg_cnt, entry};
+  }
+  return AdamStageSources(table, bindings, adapters);
+}
+
 template <size_t Count>
 static void AdamUnstageSources(const CAdamSourceBinding (&bindings)[Count])
 {

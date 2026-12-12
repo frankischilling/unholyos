@@ -286,9 +286,11 @@ extern "C" int64_t D3I32DistSqrCpp(const CD3I32 *p1, const CD3I32 *p2)
   return uint64_t(x) * x + uint64_t(y) * y + uint64_t(z) * z;
 }
 
+extern "C" uint64_t GrSqrtI64(int64_t sum);
+
 extern "C" uint64_t D3I32DistCpp(const CD3I32 *p1, const CD3I32 *p2)
 {
-  return F64SqrtBits(F64FromI64(D3I32DistSqrCpp(p1, p2)));
+  return GrSqrtI64(D3I32DistSqrCpp(p1, p2));
 }
 
 extern "C" int64_t D3I32NormSqrCpp(const CD3I32 *p)
@@ -465,14 +467,23 @@ extern "C" bool BSpline3Cpp(uintptr_t aux, const CD3I32 *ctrl, int64_t cnt,
   return BSplineWalk<3>(ctrl,cnt,{aux,fp_plot,true},closed);
 }
 
-extern "C" int64_t Mat4x4Dot(const int64_t *row,const int64_t *col);
+extern "C" int64_t Mat4x4Dot(const int64_t *row, const int64_t *col);
+extern "C" int64_t *Mat4x4Product(int64_t *dst, const int64_t *m1,
+                                  const int64_t *m2);
 
 extern "C" int64_t *Mat4x4MulMat4x4EquCpp(int64_t *dst, const int64_t *m1,
                                           const int64_t *m2)
 {
+  auto overlaps = [dst](const int64_t *src) {
+    const auto a = reinterpret_cast<uintptr_t>(dst),
+               b = reinterpret_cast<uintptr_t>(src);
+    return (a > b ? a - b : b - a) < 16 * sizeof(*src);
+  };
+  if (!overlaps(m1) && !overlaps(m2))
+    return Mat4x4Product(dst, m1, m2);
   for (size_t i = 0; i < 4; i++)
     for (size_t j = 0; j < 4; j++)
-      dst[i+4*j]=Mat4x4Dot(m1+4*j,m2+i);
+      dst[i + 4 * j] = Mat4x4Dot(m1 + 4 * j, m2 + i);
   return dst;
 }
 
@@ -497,17 +508,19 @@ extern "C" int64_t *Mat4x4NewCpp(const int64_t *src, CTask *mem_task)
   return dst ? Mat4x4EquCpp(dst, src) : nullptr;
 }
 
+extern "C" void Mat4x4Angles(uint64_t angle, int64_t *cosine, int64_t *sine,
+                             int64_t *neg_sine);
+extern "C" void Mat4x4RotProduct(int64_t *dst, const int64_t *r,
+                                 const int64_t *m, size_t lo, size_t hi);
+
 static int64_t *Mat4x4Rot(int64_t *m, uint64_t angle, size_t i, size_t j)
 {
   int64_t r[16], r2[16];
   Mat4x4IdentEquCpp(r);
-  const auto scale = F64FromI64(GR_SCALE);
-  auto my_cos = F64ToI64(F64MulBits(F64CosBits(angle), scale), 0x0C00);
-  auto my_sin = F64ToI64(F64MulBits(F64SinBits(angle), scale), 0x0C00);
-  r[5 * i] = r[5 * j] = my_cos;
-  r[4 * j + i] = my_sin;
-  r[4 * i + j] = 0 - uint64_t(my_sin);
-  return Mat4x4EquCpp(m, Mat4x4MulMat4x4EquCpp(r2, r, m));
+  Mat4x4Angles(angle, &r[5 * i], &r[4 * j + i], &r[4 * i + j]);
+  r[5 * j] = r[5 * i];
+  Mat4x4RotProduct(r2, r, m, i < j ? i : j, i < j ? j : i);
+  return Mat4x4EquCpp(m, r2);
 }
 
 extern "C" int64_t *Mat4x4RotXCpp(int64_t *m, uint64_t angle)
@@ -523,13 +536,6 @@ extern "C" int64_t *Mat4x4RotYCpp(int64_t *m, uint64_t angle)
 extern "C" int64_t *Mat4x4RotZCpp(int64_t *m, uint64_t angle)
 {
   return Mat4x4Rot(m, angle, 0, 1);
-}
-
-extern "C" int64_t *Mat4x4ScaleCpp(int64_t *m, uint64_t scale)
-{
-  for (size_t i = 0; i < 16; i++)
-    m[i] = F64ToI64(F64MulBits(F64FromI64(m[i]), scale), 0x0C00);
-  return m;
 }
 
 extern "C" int64_t *Mat4x4TranslationEquCpp(int64_t *r, int64_t x, int64_t y,
@@ -572,6 +578,12 @@ extern "C" void DCThickScaleCpp(CDC *dc)
   }
 }
 
+static_assert(offsetof(CGrSym, snx) == 16 && offsetof(CGrSym, sny) == 24 &&
+              offsetof(CGrSym, snz) == 32);
+extern "C" void GrScaleNormal(int64_t *snx, uint64_t scale);
+extern "C" void GrPlaneNormal(int64_t *snx, const int64_t *r,
+                              const CD3I64 *cross);
+
 extern "C" uint64_t DCSymmetrySetCpp(CDC *dc, int64_t x1, int64_t y1,
                                      int64_t x2, int64_t y2)
 {
@@ -584,12 +596,9 @@ extern "C" uint64_t DCSymmetrySetCpp(CDC *dc, int64_t x1, int64_t y1,
   sym.snx = x;
   sym.sny = y;
   sym.snz = 0;
-  auto d = F64SqrtBits(F64FromI64(x * x + y * y));
-  if (d) {
-    auto scale = F64DivBits(F64FromI64(GR_SCALE), d);
-    sym.snx = F64ToI64(F64MulBits(F64FromI64(sym.snx), scale), 0x0C00);
-    sym.sny = F64ToI64(F64MulBits(F64FromI64(sym.sny), scale), 0x0C00);
-  }
+  auto d = GrSqrtI64(x * x + y * y);
+  if (d)
+    GrScaleNormal(&sym.snx, F64DivBits(F64FromI64(GR_SCALE), d));
   sym.sx = x1;
   sym.sy = y1;
   sym.sz = 0;
@@ -610,28 +619,10 @@ extern "C" uint64_t DCSymmetry3SetCpp(CDC *dc, int64_t x1, int64_t y1,
       (xx1 == xx2 && yy1 == yy2 && zz1 == zz2))
     return false;
 
-  auto x = F64FromI64(yy1 * zz2 - zz1 * yy2),
-       y = F64FromI64(zz1 * xx2 - xx1 * zz2),
-       z = F64FromI64(xx1 * yy2 - yy1 * xx2);
-  if (dc->flags & DCF_TRANSFORMATION) {
-    auto mul = [=](const int64_t *r) {
-      return F64AddBits(F64AddBits(F64MulBits(x, F64FromI64(r[0])),
-                                   F64MulBits(y, F64FromI64(r[1]))),
-                        F64MulBits(z, F64FromI64(r[2])));
-    };
-    auto xx = mul(dc->r), yy = mul(dc->r + 4), zz = mul(dc->r + 8);
-    x = xx;
-    y = yy;
-    z = zz;
-  }
-  auto d = F64SqrtBits(F64AddBits(
-      F64AddBits(F64MulBits(x, x), F64MulBits(y, y)), F64MulBits(z, z)));
-  if (d) {
-    d = F64DivBits(F64FromI64(GR_SCALE), d);
-    dc->sym.snx = F64ToI64(F64MulBits(d, x), 0x0C00);
-    dc->sym.sny = F64ToI64(F64MulBits(d, y), 0x0C00);
-    dc->sym.snz = F64ToI64(F64MulBits(d, z), 0x0C00);
-  }
+  CD3I64 cross{int64_t(yy1 * zz2 - zz1 * yy2), int64_t(zz1 * xx2 - xx1 * zz2),
+               int64_t(xx1 * yy2 - yy1 * xx2)};
+  GrPlaneNormal(&dc->sym.snx, dc->flags & DCF_TRANSFORMATION ? dc->r : nullptr,
+                &cross);
   CD3I64 p{x1, y1, z1};
   if (dc->flags & DCF_TRANSFORMATION)
     DCTransformPoint(*dc, p);
@@ -648,8 +639,9 @@ extern "C" void DCReflectCpp(CDC *dc, int64_t *_x, int64_t *_y, int64_t *_z)
   uint64_t xx = uint64_t(*_x) - s.sx, yy = uint64_t(*_y) - s.sy,
            zz = uint64_t(*_z) - s.sz;
   uint64_t d = int64_t(xx * s.snx + yy * s.sny + zz * s.snz) >> 16;
-  uint64_t xn = int64_t(d * s.snx) >> 15, yn = int64_t(d * s.sny) >> 15,
-           zn = int64_t(d * s.snz) >> 15;
+  // In HolyC the shift in d*dc->sym.snx>>15 binds before the multiply.
+  uint64_t xn = d * (s.snx >> 15), yn = d * (s.sny >> 15),
+           zn = d * (s.snz >> 15);
   xx = x - xn;
   yy = y - yn;
   zz = z - zn;
@@ -673,8 +665,7 @@ extern "C" void DCReflectCpp(CDC *dc, int64_t *_x, int64_t *_y, int64_t *_z)
 
 extern "C" uint64_t D3I32NormCpp(const CD3I32 *p)
 {
-  uint64_t x = int64_t(p->x), y = int64_t(p->y), z = int64_t(p->z);
-  return F64SqrtBits(F64FromI64(x * x + y * y + z * z));
+  return GrSqrtI64(D3I32NormSqrCpp(p));
 }
 
 constexpr unsigned CC_LEFT = 1, CC_RIGHT = 2, CC_TOP = 4, CC_BOTTOM = 8;

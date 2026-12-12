@@ -145,9 +145,10 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
   constexpr const char *sprite_source="/Adam/Gr/GrInitA.HC";
   constexpr const char *graphics_globals="/Adam/Gr/GrGlbls.HC";
   constexpr const char *palette_source="/Adam/Gr/GrPalette.HC";
+  constexpr const char *dc_source="/Adam/Gr/GrDC.HC";
   const char *files[]{sprite_source,"/Adam/Gr/Gr.HH","/Adam/Gr/GrExt.HC",
                       graphics_globals,"/Adam/Gr/GrTextBase.HC","/Adam/Gr/GrAsm.HC",
-                      palette_source,"/Adam/Gr/GrDC.HC"};
+                      palette_source,dc_source};
   if (!AdamGrDimensions(table))
     return graphics_globals;
   for (const char *file : files) {
@@ -156,6 +157,13 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
     if (file==graphics_globals && !AdamGrBind(table,CurrentTask()->data_heap))
       return file;
   }
+  static constexpr CAdamKernelSource transforms[]{{"Mat4x4MulXYZ", 4},
+                                                  {"Mat4x4IdentEqu", 1},
+                                                  {"Mat4x4IdentNew", 1},
+                                                  {"Mat4x4NormSqr65536", 1},
+                                                  {"DCMat4x4Set", 2}};
+  if (!AdamStageKernelSources(table, startup.transforms, transforms))
+    return dc_source;
   if (!GrInitListsReady(table))
     return sprite_source;
   auto *rainbow=reinterpret_cast<const CHashDefineStr *>(
@@ -172,8 +180,27 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
     return graphics_init;
   startup.prepared=true;
   constexpr const char *graphics_math="/Adam/Gr/GrMath.HC";
-  if (!AdamSourceLoad(graphics_math,retained_code) ||
-      !AdamGraphicsArrays(table,nullptr,adam_math_arrays))
+  static constexpr CAdamKernelSource geometry[]{{"Mat4x4MulMat4x4Equ", 3},
+                                                {"Mat4x4MulMat4x4New", 3},
+                                                {"Mat4x4Equ", 2},
+                                                {"Mat4x4New", 2},
+                                                {"Mat4x4RotX", 2},
+                                                {"Mat4x4RotY", 2},
+                                                {"Mat4x4RotZ", 2},
+                                                {"Mat4x4Scale", 2},
+                                                {"DCThickScale", 1},
+                                                {"Mat4x4TranslationEqu", 4},
+                                                {"Mat4x4TranslationAdd", 4},
+                                                {"DCSymmetrySet", 5},
+                                                {"DCSymmetry3Set", 10},
+                                                {"DCReflect", 4},
+                                                {"D3I32Dist", 2},
+                                                {"D3I32DistSqr", 2},
+                                                {"D3I32Norm", 1},
+                                                {"D3I32NormSqr", 1}};
+  if (!AdamSourceLoad(graphics_math, retained_code) ||
+      !AdamGraphicsArrays(table, nullptr, adam_math_arrays) ||
+      !AdamStageKernelSources(table, startup.geometry, geometry))
     return graphics_math;
   constexpr const char *graphics_bitmap="/Adam/Gr/GrBitMap.HC";
   const CAdamAdapter depth_lines[]{
@@ -250,6 +277,8 @@ void MakeGrAbort(const CGrStartup &startup)
 {
   AdamUnstageSources(startup.points);
   AdamUnstageSources(startup.depth_lines);
+  AdamUnstageSources(startup.geometry);
   if (startup.prepared)
     GrInitAbort(startup.old_palette);
+  AdamUnstageSources(startup.transforms);
 }

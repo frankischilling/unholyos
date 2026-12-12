@@ -45,6 +45,7 @@ DISTRO_APP_TESTS += test-supplemental-bmp-view test-supplemental-theme
 DISTRO_APP_TESTS += test-supplemental-hymns
 DISTRO_APP_TESTS += test-fill-tri test-float-branches
 DISTRO_APP_TESTS += test-adam-math-native test-ode-steps
+DISTRO_APP_TESTS += test-matrix-native
 DISTRO_APP_TESTS += test-adam-heap
 DISTRO_APP_TESTS += test-supplemental-debug-adam
 DISTRO_APP_TESTS += test-supplemental-reindent
