@@ -1600,6 +1600,17 @@ inline void CCharacterGraphicsTest::RunPrograms()
                       std::string_view::npos &&
                   diagnostic.find("ERROR:") == std::string_view::npos,
               "Reference failed assertion did not produce exactly one warning");
+      } else if (std::string_view(probe.name) == "kernel-misc" &&
+                 first > terminal_origin) {
+        const auto warning = std::string_view(screen).substr(
+            terminal_origin, first - terminal_origin);
+        Check(first == terminal_origin + 2 * 81 &&
+                  warning.find("WARNING: Using 64-bit reg var.") !=
+                      warning.npos &&
+                  warning.find("'count' in 'KernelMiscProbe'") !=
+                      warning.npos &&
+                  warning.find("ERROR:") == warning.npos,
+              "Unexpected diagnostic in KernelMiscProbe");
       } else if (!probe.allow_prefix)
         Check(
             first / 81 == 2 && first % 81 == 1,

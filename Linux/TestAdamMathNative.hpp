@@ -44,6 +44,29 @@ static void VerifyAdamMathNative(CCharacterGraphicsTest &test)
         "Rising sine differs from Sup1Snd/SndMath.HC");
   Check(checksum(state, 1, 1536) == 0x4A9BB3B698049E17ULL,
         "Falling sine differs from Sup1Snd/SndMath.HC");
+  test.upload(fs::absolute("Linux/Fixtures/AdamComplexProbe.HC"), true, true,
+              true);
+  const auto [aliases, plane, registers] =
+      test.addresses("ACREG ", {2048, 1024, 8}, 1200);
+  const auto alias_data =
+      FileRead(CaptureGuestFile(vm, test.dir / "aliases.bin", aliases, 2048));
+  const auto plane_data =
+      FileRead(CaptureGuestFile(vm, test.dir / "plane.bin", plane, 1024));
+  const auto mask = ReadPhysical<1>(vm, registers)[0];
+  std::cout << "AC flags " << std::hex << mask << " aliases "
+            << checksum(alias_data, 0, 2048) << " plane "
+            << checksum(plane_data, 0, 1024) << std::dec << std::endl;
+  Check(mask == 0xFF, "R2P or P2R changed the result register");
+  Check(checksum(alias_data, 0, 2048) == 0x5DD4C0EE910005E5ULL,
+        "Overlapping complex arguments differ from TempleOS");
+  Check(checksum(plane_data, 0, 1024) == 0x45B6B62285EB2BFDULL,
+        "PoleZeros magnitude or angle differs from TempleOS");
+  test.cmd(R"("ACTIME %X %X %X\n",ac_times,ac_values,ac_plane;)");
+  const auto timing = test.addresses("ACTIME ", {40, 2048, 1024});
+  std::cout << "AC plane us";
+  for (auto t : ReadPhysical<5>(vm, timing[0]))
+    std::cout << " " << t;
+  std::cout << std::endl;
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
   std::cout << "Verified 16 Adam math vectors and 128 sine states\n";

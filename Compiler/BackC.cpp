@@ -292,16 +292,24 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
     out.Bytes(0x5B,0x53); // ICPop(MDF_STK) transfers the result through RBX.
     return true;
   }
+  // OptPass3.HC converts literals before ICPush chooses its encoding.
+  // A runtime FILD or FISTTP here would replace the caller's RAX.
+  if (node.code == IC_IMM_I64 || node.code == IC_IMM_F64) {
+    CCodeOut::CSourceLine line(out, node.line_num);
+    auto bits = node.data;
+    if (IsInt(node.type) && type == RT_F64)
+      bits = F64FromI64(bits);
+    else if (node.type == RT_F64 && IsInt(type))
+      bits = F64ToI64(bits, 0x0C00);
+    out.PushImm(bits);
+    return !out.failed;
+  }
   if (node.type == RT_F64 && IsInt(type) && ICFPush(out, code, node))
     return !out.failed;
   // BackLib.HC::ICPush can pass a ready operand without using RAX.
   // Keep the expression path for operands that need work or conversion.
   if ((node.type==RT_F64)==(type==RT_F64)) {
     CCodeOut::CSourceLine line(out,node.line_num);
-    if (node.code==IC_IMM_I64 || node.code==IC_IMM_F64) {
-      out.PushImm(node.data);
-      return true;
-    }
     if (node.code==IC_STR_CONST) {
       out.PushStringAddress(node.right);
       return !out.failed;

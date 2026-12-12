@@ -20,6 +20,42 @@ static void VerifyHymnSprites(CCharacterGraphicsTest &test)
   }
 }
 
+static void VerifyHymnDraw(CCharacterGraphicsTest &test)
+{
+  test.upload(fs::absolute("Linux/Fixtures/HymnDrawProbe.HC"), true, true,
+              true);
+  const std::string root = test.reference ? "B:/" : "::/Home/Supplemental/";
+  constexpr uint64_t stock[][4]{{0x194194638E56DE06, 0x2CE0418CF5B16E75,
+                                 0x8CA6A71ED6E66E31, 0x78355816C2A5778E},
+                                {0x0FC109E678A34436, 0xF65812BBD1A47017,
+                                 0x2E38248627190AEA, 0x35618996A0219B3B}};
+  unsigned index = 0;
+  for (std::string name : {"abiding", "mightest"}) {
+    const auto id = std::to_string(++index);
+    test.cmd("HymnDraw(\"" + root + "Sup1Hymns/" + name + ".HC.Z\"," + id +
+             ");");
+    constexpr size_t size = 640 * 480;
+    const auto [pixels, frames, note] =
+        test.addresses("HYDRAW" + id + " ", {4 * size, 8, 8}, 1000);
+    Check(ReadPhysical<1>(test.vm, frames)[0] == 4 &&
+              ReadPhysical<1>(test.vm, note)[0],
+          "Hymn preview did not draw or left the speaker on");
+    auto data = FileRead(CaptureGuestFile(test.vm, test.dir / (name + ".raw"),
+                                          pixels, 4 * size));
+    test.cmd("Free(hy_pixels);");
+    std::cout << name << " frames";
+    for (unsigned frame = 0; frame < 4; frame++) {
+      uint64_t hash = 0;
+      for (size_t i = 0; i < size; i++)
+        hash = hash * 31 + data.at(frame * size + i);
+      std::cout << " " << std::hex << hash << std::dec;
+      Check(hash == stock[index - 1][frame],
+            "Hymn drawing differs from TempleOS");
+    }
+    std::cout << std::endl;
+  }
+}
+
 static void VerifySupplementalHymns(CCharacterGraphicsTest &test,
                                     const fs::path &boot)
 {
@@ -62,6 +98,7 @@ static void VerifySupplementalHymns(CCharacterGraphicsTest &test,
     test.enter_setup("DskChg('T');Drv('B');");
   }
   VerifyHymnSprites(test);
+  VerifyHymnDraw(test);
   for (unsigned i = 1; i <= 3; i++) {
     const auto disc = std::to_string(i);
     const auto folder = "Sup" + disc + "Hymns";

@@ -124,11 +124,13 @@ static void VerifySpriteGame(CCharacterGraphicsTest &test,std::string_view mode)
           int64_t(std::bit_cast<double>(v[0]))+int64_t(box[0])+int64_t(box[6]),
           int64_t(std::bit_cast<double>(v[1]))+int64_t(box[3])+int64_t(box[7])};
     };
-    // The original draw callback centers the first mass on every frame.
-    std::this_thread::sleep_for(350ms);
-    const auto origin=position(a);
-    Check(origin[0]>100 && origin[0]<450 && origin[1]>100 && origin[1]<400,
-          "Strut did not center the first mass");
+    // DrawIt changes the scroll offsets after PlaceMass links the first mass.
+    // Wait for that frame before placing the other end of the spring.
+    const auto box = ReadPhysical<6>(test.vm, task + offsetof(CTask, pix_left));
+    const std::array<int64_t, 2> origin{int64_t(box[0] + box[2] / 2),
+                                        int64_t(box[3] + box[5] / 2)};
+    test.wait([&](const auto &) { return position(a) == origin; },
+              "Strut did not center the first mass");
     test.click_pixel(origin[0]+120,origin[1],mouse);
     test.wait([&](const auto &) {return count(mass)==2;},"Strut did not place the second mass");
     const auto b=read(a);
@@ -143,9 +145,12 @@ static void VerifySpriteGame(CCharacterGraphicsTest &test,std::string_view mode)
     };
     wait_button(false);
     test.key("s");
-    test.wait([&](const auto &) {return read(edit_mode)==1;},
+    test.wait([&](const auto &) { return read(edit_mode) == 1; },
               "Strut did not select spring mode");
-    const auto pa=position(a),pb=position(b);
+    const auto pa = position(a), pb = position(b);
+    Check(pa == origin && std::abs(pb[0] - pa[0] - 120) <= 1 &&
+              std::abs(pb[1] - pa[1]) <= 1,
+          "Strut placed its masses away from the requested pixels");
     test.move_pointer(pa[0],pa[1],mouse);
     test.pointer_button(true,mouse);
     // EditShip handles one message per Refresh and uses the live mouse position.

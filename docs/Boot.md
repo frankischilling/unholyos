@@ -5994,6 +5994,13 @@ checks the returned pointers and integer overflow separately from the
 512 binary64 results. Three timings for 16,384 calls to `CPoly` are
 diagnostic and have no pass threshold.
 
+The second fixture checks the result register for omitted and shared
+outputs, 256 binary64 values from overlapping complex arguments and
+64 pairs of magnitude and angle from the polynomials in
+`Demo/Graphics/PoleZeros.HC`. It times five batches of 8,192 evaluations.
+The interactive `test-pole-zeros` checks all 307,200 pixels after drawing
+the magnitude, switching to phase, releasing the button and dragging a zero.
+
 The same test resumes a sine wave from 64 amplitudes on each slope.
 The stock DVD uses the original `Sup1Snd/SndMath.HC` from the first
 supplemental drive with the class declaration in `SndWaveRef.HC`.
@@ -6006,6 +6013,8 @@ build/Linux/TestBoot --adam-math-native-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/adam-math-stock
 cmp build/adam-math-stock/values.bin build/adam-math-native/values.bin
 cmp build/adam-math-stock/sine.bin build/adam-math-native/sine.bin
+cmp build/adam-math-stock/aliases.bin build/adam-math-native/aliases.bin
+cmp build/adam-math-stock/plane.bin build/adam-math-native/plane.bin
 ```
 
 These comparisons cover the selected inputs under QEMU. Other x87
