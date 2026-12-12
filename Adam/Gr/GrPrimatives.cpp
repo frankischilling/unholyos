@@ -1051,17 +1051,17 @@ extern "C" bool GrBlot3Outside(const CDC *dc,const CDC *img,
 
 static bool GrBlot3Plain(const CDC &dc,const CDC &img,CColorROPU32 color)
 {
-  return dc.body && img.body && dc.width>0 && dc.height>0 &&
-      img.width>0 && img.height>0 && dc.width_internal>=dc.width &&
-      img.width_internal>=img.width &&
-      !(dc.flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW)) &&
-      (!(dc.flags&DCF_SCRN_BITMAP) || (dc.win_task && !dc.depth_buf &&
-                                       dc.width<=GR_WIDTH && dc.height<=GR_HEIGHT)) &&
-      !(img.flags&DCF_SCRN_BITMAP) &&
-      dc.color.c0.rop==color.c0.rop &&
-      (color.c0.rop==ROPB_EQU || color.c0.rop==ROPB_MONO) &&
-      !(color.c1.rop&ROPBF_PROBABILITY_DITHER) &&
-      __atomic_load_n(&mp_cnt,__ATOMIC_RELAXED)==1;
+  return dc.body && img.body && dc.width > 0 && dc.height > 0 &&
+         img.width > 0 && img.height > 0 && dc.width_internal >= dc.width &&
+         img.width_internal >= img.width &&
+         !(dc.flags &
+           (DCF_LOCATE_NEAREST | DCF_RECORD_EXTENTS | DCF_DONT_DRAW)) &&
+         (!(dc.flags & DCF_SCRN_BITMAP) ||
+          (dc.win_task && dc.width <= GR_WIDTH && dc.height <= GR_HEIGHT)) &&
+         !(img.flags & DCF_SCRN_BITMAP) && dc.color.c0.rop == color.c0.rop &&
+         (color.c0.rop == ROPB_EQU || color.c0.rop == ROPB_MONO) &&
+         !(color.c1.rop & ROPBF_PROBABILITY_DITHER) &&
+         __atomic_load_n(&mp_cnt, __ATOMIC_RELAXED) == 1;
 }
 
 // GrBlot3 doubles both sampling axes when scaling. For a positive axis-aligned
@@ -1128,6 +1128,12 @@ static void GrBlot3PlainWalk(CDC &dc,const CDC &img,const CD3I64 &p,
   const auto src_stride=int64_t(img.width_internal),dst_stride=int64_t(dc.width_internal);
   auto *pixels=dc.body;
   auto *db=dc.depth_buf;
+  // For columns starting on whole rows, each vertical half-step repeats
+  // the same pixel. GrBlot3 skips it before reading its color or depth.
+  const uint64_t step =
+      !dp2.x && !uint32_t(dp1.y) && dp2.y == GR_SCALE / 2 ? 2 : 1;
+  dh *= step;
+  const auto dx = step * dp2.x, dy = step * dp2.y, dz = step * dp2.z;
   uint64_t x=0,fx=uint64_t(p.x)<<32,fy=uint64_t(p.y)<<32,fz=uint64_t(p.z)<<32;
   // Start with a different coordinate so the first sample is always considered.
   uint32_t last_x=(fx>>32)^1,last_y=fy>>32;
@@ -1137,7 +1143,7 @@ static void GrBlot3PlainWalk(CDC &dc,const CDC &img,const CD3I64 &p,
       break; // Only the final source column can reach the exclusive edge.
     const auto *src=img.body+sx;
     uint64_t y=0,x2=fx,y2=fy,z2=fz;
-    for (int64_t i=0;i<=d2;i++) {
+    for (uint64_t i = 0; i <= uint64_t(d2); i += step) {
       const uint32_t nx=x2>>32,ny=y2>>32,sy=y>>32;
       if (nx!=last_x || ny!=last_y) {
         last_x=nx;
@@ -1155,28 +1161,30 @@ static void GrBlot3PlainWalk(CDC &dc,const CDC &img,const CD3I64 &p,
               z=int32_t(z2>>32);
               dc.db_z=z; // Clipping and depth rejection do not suppress this write.
             }
-            if constexpr(screen) {
-              // Only the store uses screen coordinates. Consecutive samples
-              // compare the original signed window coordinates across columns.
-              int64_t x=int32_t(nx),y=int32_t(ny);
-              if (GrClipPoint(&dc,x,y))
-                pixels[y*dst_stride+x]=color;
-            } else if (nx<dst_w && ny<dst_h) {
-              const auto offset=ny*dst_stride+nx;
-              if constexpr(depth) {
-                if (z>=0 && z<=db[offset]) {
-                  db[offset]=z;
-                  pixels[offset]=color;
+            // Keep the original coordinates for comparison across columns.
+            int64_t px = int32_t(nx), py = int32_t(ny);
+            bool visible;
+            if constexpr (screen)
+              visible = GrClipPoint(&dc, px, py);
+            else
+              visible = nx < dst_w && ny < dst_h;
+            if (visible) {
+              const auto offset = py * dst_stride + px;
+              if constexpr (depth) {
+                if (z >= 0 && z <= db[offset]) {
+                  db[offset] = z;
+                  pixels[offset] = color;
                 }
               } else
-                pixels[offset]=color;
+                pixels[offset] = color;
             }
           }
         }
       }
-      x2+=dp2.x;
-      y2+=dp2.y;
-      if constexpr(depth) z2+=dp2.z;
+      x2 += dx;
+      y2 += dy;
+      if constexpr (depth)
+        z2 += dz;
       y+=dh;
     }
     fx+=dp1.x;
@@ -1210,8 +1218,13 @@ static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
   auto dw = fixed(img.width) / d1, dh = fixed(img.height) / d2;
   if (GrBlot3Plain(dc,img,old_color)) {
     if (dc.flags&DCF_SCRN_BITMAP) {
-      if (!GrBlot3ScaleWindow(dc,img,p1,dp1,dp2,d1,d2,dw,dh,old_color))
-        GrBlot3PlainWalk<false,true>(dc,img,p1,dp1,dp2,d1,d2,dw,dh,old_color);
+      if (dc.depth_buf)
+        GrBlot3PlainWalk<true, true>(dc, img, p1, dp1, dp2, d1, d2, dw, dh,
+                                     old_color);
+      else if (!GrBlot3ScaleWindow(dc, img, p1, dp1, dp2, d1, d2, dw, dh,
+                                   old_color))
+        GrBlot3PlainWalk<false, true>(dc, img, p1, dp1, dp2, d1, d2, dw, dh,
+                                      old_color);
     } else if (dc.depth_buf)
       GrBlot3PlainWalk<true>(dc,img,p1,dp1,dp2,d1,d2,dw,dh,old_color);
     else
@@ -1321,7 +1334,6 @@ extern "C" int64_t GrBlot3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
 extern "C" {
 uintptr_t gr_blot3_source;
 void GrBlot3GuestHC();
-void DCTransformHC(CDC *,int64_t *,int64_t *,int64_t *);
 }
 static uintptr_t gr_transform_source;
 
@@ -1362,9 +1374,12 @@ struct CGrTriEdge
 
   void Step(const CGrTriPoint &from, const CGrTriPoint &to, int64_t count)
   {
-    d_across =
-        count ? int64_t(uint64_t(to.across - from.across) << 32) / count : 0;
-    dz = count ? int64_t(uint64_t(to.z - from.z) << 32) / count : 0;
+    // A difference of 2^31 shifts to I64_MIN in either order. Keep
+    // the reference's negative divisor on descending edges.
+    const auto &p = count < 0 ? to : from;
+    const auto &q = count < 0 ? from : to;
+    d_across = count ? int64_t(uint64_t(q.across - p.across) << 32) / count : 0;
+    dz = count ? int64_t(uint64_t(q.z - p.z) << 32) / count : 0;
   }
 
   void Advance(int64_t count)
@@ -1458,15 +1473,15 @@ extern "C" int64_t GrFillTri0Cpp(CDC *dc, const CD3I32 *p1, const CD3I32 *p2,
     }
     int64_t count = (b.along - a.along) * direction;
     start(a);
-    e1.Step(a, c, (c.along - a.along) * direction);
-    e2.Step(a, b, count);
+    e1.Step(a, c, c.along - a.along);
+    e2.Step(a, b, b.along - a.along);
     if (!clip(count, direction, true))
       return res;
     sweep(count, direction);
 
     count = (c.along - b.along) * direction;
     if (count) {
-      e2.Step(b, c, count);
+      e2.Step(b, c, c.along - b.along);
       if (!clip(count, direction, false))
         return res;
     }
@@ -1475,8 +1490,8 @@ extern "C" int64_t GrFillTri0Cpp(CDC *dc, const CD3I32 *p1, const CD3I32 *p2,
     // The two opposing sweeps can both draw the row through vertex a.
     if (int64_t count = a.along - b.along) {
       start(b);
-      e1.Step(b, a, count);
-      e2.Step(b, c, c.along - b.along);
+      e1.Step(b, a, -count);
+      e2.Step(b, c, b.along - c.along);
       if (scan < min) {
         int64_t skip = uint64_t(min) - scan;
         if (skip > count)

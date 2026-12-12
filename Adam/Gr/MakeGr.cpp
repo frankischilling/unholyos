@@ -240,16 +240,31 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       !AdamStageSources(table,startup.depth_lines,depth_lines))
     return graphics_bitmap;
   constexpr const char *graphics_primitives="/Adam/Gr/GrPrimatives.HC";
+  auto blot3 = reinterpret_cast<void (*)()>(
+      CmpSysExport("__unholyos_holyc.GrBlot3Guest"));
+  auto *blot3_source =
+      reinterpret_cast<uintptr_t *>(CmpSysExport("gr_blot3_source"));
   const CAdamAdapter points[]{
-      {"GrPlot",3,GrPlotGuestHC,&gr_plot_source},
-      {"GrPeek",3,GrPeekGuestHC,&gr_peek_source},
-      {"GrPlot3B",4,GrPlot3BGuestHC,&gr_plot3b_source},
-      {"GrPlot3",4,GrPlot3GuestHC,&gr_plot3_source}};
-  if (!AdamSourceLoad(graphics_primitives,retained_code) ||
-      !AdamStageSources(table,startup.points,points))
+      {"GrPlot", 3, GrPlotGuestHC, &gr_plot_source},
+      {"GrPeek", 3, GrPeekGuestHC, &gr_peek_source},
+      {"GrPlot3B", 4, GrPlot3BGuestHC, &gr_plot3b_source},
+      {"GrPlot3", 4, GrPlot3GuestHC, &gr_plot3_source},
+      {"GrBlot3", 5, blot3, blot3_source}};
+  static constexpr CAdamKernelSource fills[]{
+      {"GrFillCircle", 5}, {"GrLine3", 9}, {"GrFillTri0", 4}};
+  if (!blot3 || !blot3_source ||
+      !AdamSourceLoad(graphics_primitives, retained_code) ||
+      !AdamStageSources(table, startup.points, points) ||
+      !AdamStageKernelSources(table, startup.fills, fills))
     return graphics_primitives;
-  constexpr const char *graphics_composites="/Adam/Gr/GrComposites.HC";
-  if (!AdamSourceLoad(graphics_composites,retained_code))
+  constexpr const char *graphics_composites = "/Adam/Gr/GrComposites.HC";
+  static constexpr CAdamKernelSource composites[]{{"GrFillPoly3", 3},
+                                                  {"GrRectB", 5},
+                                                  {"GrRect3", 6},
+                                                  {"GrBorder", 7},
+                                                  {"Gr3Mesh", 5}};
+  if (!AdamSourceLoad(graphics_composites, retained_code) ||
+      !AdamStageKernelSources(table, startup.composites, composites))
     return graphics_composites;
   constexpr const char *sprite_records="/Adam/Gr/SpriteNew.HC";
   if (!CmpDefine(table,"SPE_ABORT","(-1)") || !CmpDefine(table,"SPE_EXIT","0") ||
@@ -305,6 +320,8 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
 
 void MakeGrAbort(const CGrStartup &startup)
 {
+  AdamUnstageSources(startup.composites);
+  AdamUnstageSources(startup.fills);
   AdamUnstageSources(startup.points);
   AdamUnstageSources(startup.depth_lines);
   AdamUnstageSources(startup.geometry);

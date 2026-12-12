@@ -106,7 +106,15 @@ public:
                              "Bezier3",
                              "BSpline2",
                              "BSpline3",
-                             "ClipLine"})
+                             "ClipLine",
+                             "GrFillCircle",
+                             "GrLine3",
+                             "GrFillTri0",
+                             "GrFillPoly3",
+                             "GrRectB",
+                             "GrRect3",
+                             "GrBorder",
+                             "Gr3Mesh"})
       native_entries.emplace(name, symbols.exports.at(name));
     for (const auto *name :
          {"GrHLine", "GrVLine", "GrPlot", "GrPeek", "GrPlot3B", "GrPlot3"})

@@ -55,6 +55,12 @@ extern "C" int64_t *Mat4x4TranslationAddCpp(int64_t *r, int64_t x, int64_t y,
                                             int64_t z);
 extern "C" void DCExtentsInitCpp(CDC *dc);
 extern "C" int32_t *DCDepthBufAllocCpp(CDC *dc);
+extern "C" void DCTransformHC(CDC *dc, int64_t *x, int64_t *y, int64_t *z);
+extern "C" void DCTransformCpp(CDC *dc, int64_t *x, int64_t *y, int64_t *z);
+extern "C" void DCLightingHC(CDC *dc, CD3I32 *p1, CD3I32 *p2, CD3I32 *p3,
+                             uint32_t color);
+extern "C" void DCLightingCpp(CDC *dc, CD3I32 *p1, CD3I32 *p2, CD3I32 *p3,
+                              uint32_t color);
 void DCTransformPoint(CDC &dc, CD3I64 &p);
 extern "C" void DCThickScaleCpp(CDC *dc);
 extern "C" void DCReflectCpp(CDC *dc, int64_t *x, int64_t *y, int64_t *z);

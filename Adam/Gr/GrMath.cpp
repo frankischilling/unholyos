@@ -565,6 +565,10 @@ extern "C" int64_t *Mat4x4TranslationAddCpp(int64_t *r, int64_t x, int64_t y,
 
 void DCTransformPoint(CDC &dc, CD3I64 &p)
 {
+  if (dc.transform == DCTransformHC) {
+    DCTransformCpp(&dc, &p.x, &p.y, &p.z);
+    return;
+  }
   CallHolyC4(
       reinterpret_cast<uintptr_t>(dc.transform),
       reinterpret_cast<uintptr_t>(&dc), reinterpret_cast<uintptr_t>(&p.x),
