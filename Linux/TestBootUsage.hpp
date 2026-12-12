@@ -360,6 +360,7 @@ static void PrintBootUsage(const char *program)
             << " --supplemental-runtime[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-editing[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-cyrillic-font[-reference] qemu image.iso capture-dir\n"
+            << " --supplemental-movie-bmp[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-reindent[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-sprite-conversion[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-processor-defines[-reference] qemu image.iso capture-dir\n"

@@ -37,6 +37,7 @@ DISTRO_APP_TESTS += test-supplemental-binrep
 DISTRO_APP_TESTS += test-supplemental-runtime
 DISTRO_APP_TESTS += test-supplemental-editing
 DISTRO_APP_TESTS += test-supplemental-cyrillic-font
+DISTRO_APP_TESTS += test-supplemental-movie-bmp
 DISTRO_APP_TESTS += test-supplemental-reindent
 DISTRO_APP_TESTS += test-supplemental-sprite-conversion
 DISTRO_APP_TESTS += test-supplemental-processor-defines
