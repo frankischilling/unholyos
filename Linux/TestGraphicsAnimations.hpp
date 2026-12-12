@@ -288,8 +288,51 @@ static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
   test.cmd("DCDel(ob_src);DCDel(ob_dst);");
 }
 
+static void MeasureGlyphs(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.type("WinMax;AutoComplete(0);",false);
+  test.key("ret");
+  test.upload(fs::absolute("Linux/Fixtures/GlyphBench.HC"),true,true,true);
+  const auto fields=test.addresses("GLYPHRESULT ",{24,120,32},2000);
+  const auto dc=ReadPhysical<3>(test.vm,fields[0]);
+  const auto times=ReadPhysical<15>(test.vm,fields[1]);
+  const auto counts=ReadPhysical<4>(test.vm,fields[2]);
+  Check(counts[3]==1,"Glyph mask semantics or repeated raster changed");
+  Check(test.visible(test.wait([](const auto &cells) {
+          return CCharacterGraphicsTest::visible(cells).find("GLYPHRESULT ")!=std::string::npos;
+        },"Missing glyph result")).find(test.reference ? "GLYPHNATIVE 0" :
+                                        "GLYPHNATIVE 1")!=std::string::npos,
+        "Glyph benchmark must use the native export or stock source");
+  constexpr uint64_t bytes=128*117;
+  constexpr uint64_t hashes[]{0xAD4953A37374DA32ULL,0xB70AC25F9B125A5BULL,
+                              0x85A31E8632617AF0ULL};
+  for (unsigned mode=0;mode<3;mode++) {
+    Check(test.in_memory(dc[mode],sizeof(CDC)),"Invalid glyph benchmark context");
+    const auto body=ReadPhysical<1>(test.vm,dc[mode]+offsetof(CDC,body))[0];
+    Check(test.in_memory(body,bytes),"Invalid glyph benchmark buffer");
+    const auto name="glyph-"+std::to_string(mode);
+    CaptureCompilerMemory(test.vm,test.dir/(name+".bin"),body,bytes);
+    const auto pixels=FileRead(test.dir/(name+".bin"));
+    uint64_t hash=14695981039346656037ULL;
+    for (const auto pixel:pixels)
+      hash=(hash^pixel)*1099511628211ULL;
+    Check(pixels.size()==bytes && hash==hashes[mode] && counts[mode]==32768,
+          "Glyph raster or count differs from TempleOS");
+    std::cout<<name<<" count "<<counts[mode]<<" hash "<<std::hex<<hash
+             <<std::dec<<" us";
+    for (unsigned i=0;i<5;i++)
+      std::cout<<' '<<times[mode*5+i];
+    std::cout<<'\n';
+  }
+}
+
 static void MeasureScreenCompose(CCharacterGraphicsTest &test)
 {
+  if (std::getenv("GLYPH_BENCH")) {
+    MeasureGlyphs(test);
+    return;
+  }
   test.vm.ResetDeadline(180s);
   if (test.reference)
     test.upload(fs::absolute("Linux/Fixtures/ScreenComposeBench.HC"),true);

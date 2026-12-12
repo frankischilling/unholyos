@@ -545,6 +545,20 @@ extern "C" int64_t GrPutCharCpp(CDC *dc, int64_t x, int64_t y, uint8_t ch)
 
   const auto left = c.x + c.w1;
   const auto shift = (-uint64_t(c.x)) & 7;
+  if (!(dc->flags & DCF_SCRN_BITMAP) && !shift && !c.w1 &&
+      c.w2 == FONT_WIDTH) {
+    // Aligned off-screen glyphs need neither edge splitting nor coverage tests.
+    const auto keep=~gr.to_8_bits[0];
+    auto *dst=dc->body+(c.y+c.h1)*dc->width_internal+c.x;
+    for (auto j=c.h1;j<c.h2;j++,dst+=dc->width_internal) {
+      const auto mask=gr.to_8_bits[font[glyph+j]]&keep;
+      uint64_t old;
+      __builtin_memcpy(&old,dst,sizeof(old));
+      const auto value=xor_pixels ? old^mask : old^((old^color_mask)&mask);
+      __builtin_memcpy(dst,&value,sizeof(value));
+    }
+    return 1;
+  }
   const auto leading_pixels = 8 - (left & 7);
   auto trailing_pixels = (c.x + c.w2) & 7;
   uint64_t leading_mask=gr.to_8_bits[0xFF>>leading_pixels];

@@ -1006,6 +1006,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 reference || mode=="--dirty-vga" || mode=="--dc-callback-identity" ||
                     (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
                                                      std::getenv("THIN_LINE3_BENCH"))) ||
+                    (mode=="--screen-compose" && std::getenv("GLYPH_BENCH")) ||
                     mode=="--marker-membership" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
