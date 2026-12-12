@@ -68,6 +68,8 @@ char *LexExtStr(CCmpCtrl &cc, size_t &size, bool lex_next)
   auto *first = const_cast<char *>(cc.cur_str);
   size = cc.cur_str_len;
   cc.cur_str = nullptr;
+  if (cc.token != TK_STR)
+    return first;
   auto token=LexExtStrNext(cc,lex_next);
   if (token == TK_ERROR) {
     Free(first);
@@ -100,7 +102,7 @@ extern "C" char *LexExtStrCpp(CCmpCtrl &cc, int64_t *len, uint8_t lex_next)
   size_t size;
   auto *text=LexExtStr(cc,size,lex_next);
   if (len)
-    *len=text ? size : 0;
+    *len=size;
   return text;
 }
 

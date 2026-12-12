@@ -243,6 +243,67 @@ static void VerifySupplementalRuntime(CCharacterGraphicsTest &test,const fs::pat
   std::cout<<"Supplemental utilities and three hymn files passed conversion and rename checks\n";
 }
 
+static void VerifySupplementalCyrillicFont(CCharacterGraphicsTest &test,const fs::path &boot_media)
+{
+  test.vm.ResetDeadline(180s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  test.cmd("CBlkDev *fontbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.cmd("fontbd->max_blk=4095;BlkDevAdd(fontbd,,0,1);");
+  if (test.reference) {
+    const char *media_dir=std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
+    Check(media_dir,"Missing supplemental reference media directory");
+    ChangeDVD(test.vm,fs::path(media_dir)/"TOS_Supplemental1.ISO.C");
+    test.enter_setup("DskChg('T');");
+  }
+  const std::string root=test.reference ? "T:/" : "T:/Home/Supplemental/";
+  test.cmd("DocClear(,1);\"        FONT COPY %d DONE\\n\",Copy(\""+root+
+           "Sup1Utils/CyrillicFont.HC.Z\",\"B:/CyrillicFont.HC.Z\");");
+  test.wait_text("FONT COPY 1 DONE");
+  if (test.reference) {
+    ChangeDVD(test.vm,boot_media);
+    test.enter_setup("DskChg('T');");
+  }
+  test.enter_setup("Drv('B');");
+  test.wait_text("B:/>");
+  test.cmd("I64 font_len;U8 *font_buf;");
+  const auto capture=[&](const char *name,const char *marker) {
+    test.cmd("font_buf=FileRead(\"B:/"+std::string(name)+"\",&font_len);");
+    test.cmd(std::string("\"")+marker+R"(%X %X %X\n",font_buf,&font_len,&font_buf;)");
+    const auto fields=test.addresses(marker,{1,8,8});
+    const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
+    Check(size && size<=256*1024 && test.in_memory(fields[0],size),
+          "Invalid CyrillicFont file extent");
+    const auto data=FileRead(CaptureGuestFile(test.vm,test.dir/name,fields[0],size));
+    test.cmd("Free(font_buf);");
+    return data;
+  };
+  Check(capture("CyrillicFont.HC.Z","FONT SRC ")==
+        FileRead("Home/Supplemental/Sup1Utils/CyrillicFont.HC"),
+        "CyrillicFont source differs from original");
+  // The original program waits for a key after each of its two bitmap views.
+  test.cmd(R"("FONT TASK %X %X %X\n",&Fs->task_flags,Fs,&Fs->task_flags;)");
+  const auto flags=test.addresses("FONT TASK ",{4,1,4})[0];
+  test.cmd(R"(DocClear(,1);"        FONT EXEC %d DONE\n",ExeFile("B:/CyrillicFont.HC.Z");)");
+  for (int view=0;view<2;view++) {
+    test.wait([&](const auto &) {
+      const auto state=ReadPhysical<1>(test.vm,flags,'w')[0];
+      return (state&(TASKF_IDLE|TASKF_CMD_LINE_PMT))==TASKF_IDLE;
+    },"CyrillicFont did not wait for a key",900);
+    test.key("spc");
+  }
+  test.wait([&](const auto &cells) {
+    return test.visible(cells).find("FONT EXEC 1 DONE")!=std::string::npos;
+  },"CyrillicFont did not finish",900);
+  const auto data=capture("CyrillicFont.DD","FONT OUT ");
+  uint64_t hash=0;
+  for (auto b:data) hash=hash*31+b;
+  std::cout<<"Original CyrillicFont generated "<<data.size()<<" bytes, "
+           <<std::uppercase<<std::hex<<hash<<std::dec<<'\n';
+  Check(data.size()==2209 && hash==0x78C169672F1909B7,
+        "CyrillicFont generated different glyph definitions");
+  test.snapshot("cyrillic-font");
+}
+
 static void VerifySupplementalEditing(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);

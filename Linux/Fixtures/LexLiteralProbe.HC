@@ -26,6 +26,57 @@ U0 LexLiteralExpression(U8 *src,I64 expected,I64 bit,Bool str=FALSE)
   Silent(old_silent);
 }
 
+U0 LexLiteralExtStr()
+{
+  CCmpCtrl *cc;
+  U8 *st,*first,*pos;
+  I64 size;
+
+  cc=CmpCtrlNew("Word \"tail\";",CCF_DONT_FREE_BUF);
+  Lex(cc);
+  first=cc->cur_str;
+  pos=cc->cur_buf_ptr;
+  st=LexExtStr(cc,&size);
+  if (st==first && !StrCmp(st,"Word") && size==5 &&
+      cc->token==TK_IDENT && cc->cur_buf_ptr==pos && !cc->cur_str &&
+      Lex(cc)==TK_STR && !StrCmp(cc->cur_str,"tail"))
+    lex_literal_checks|=128;
+  Free(st);
+  CmpCtrlDel(cc);
+
+  cc=CmpCtrlNew("Word+42;",CCF_DONT_FREE_BUF);
+  Lex(cc);
+  pos=cc->cur_buf_ptr;
+  st=LexExtStr(cc,&size,FALSE);
+  if (st && !StrCmp(st,"Word") && size==5 &&
+      cc->token==TK_IDENT && cc->cur_buf_ptr==pos && !cc->cur_str)
+    lex_literal_checks|=256;
+  Free(st);
+  st=LexExtStr(cc,&size);
+  if (!st && size==5 && cc->token==TK_IDENT && cc->cur_buf_ptr==pos &&
+      Lex(cc)=='+')
+    lex_literal_checks|=512;
+  Free(st);
+  CmpCtrlDel(cc);
+
+  cc=CmpCtrlNew("\"a\\0b\" \"cd\";",CCF_DONT_FREE_BUF);
+  Lex(cc);
+  st=LexExtStr(cc,&size);
+  if (st && size==6 && !MemCmp(st,"a\0bcd",6) && cc->token==';')
+    lex_literal_checks|=1024;
+  Free(st);
+  CmpCtrlDel(cc);
+
+  cc=CmpCtrlNew("\"a\"\\\n\"b\";",CCF_DONT_FREE_BUF);
+  Lex(cc);
+  st=LexExtStr(cc,&size,FALSE);
+  if (st && size==3 && !StrCmp(st,"ab") && cc->token==TK_STR &&
+      Lex(cc)==';')
+    lex_literal_checks|=2048;
+  Free(st);
+  CmpCtrlDel(cc);
+}
+
 U0 LexLiteralProbe()
 {
   Bool old_silent=Silent(TRUE);
@@ -62,6 +113,7 @@ U0 LexLiteralProbe()
   } catch {
     Fs->catch_except=TRUE;
   }
+  LexLiteralExtStr;
   Silent(old_silent);
   "Lex literal %X DONE\n",lex_literal_checks;
 }

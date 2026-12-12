@@ -223,7 +223,7 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
   }
   if (mode.starts_with("--lex-literal")) {
     constexpr CTextProbe probe{"lex-literal","/LexLiteralProbe.HC","","Lex literal ",
-        "DONE","Lex literal 7F DONE\n",{},true,"B:/LexLiteralProbe.HC"};
+        "DONE","Lex literal FFF DONE\n",{},true,"B:/LexLiteralProbe.HC"};
     const CModuleFile source{fs::absolute("Linux/Fixtures/LexLiteralProbe.HC"),
                              "LexLiteralProbe.HC","lex-literal-source"};
     return TestTextProgram(argc,argv,reference,{&probe,1},

@@ -962,7 +962,7 @@ constexpr CTextProbe source_directives_probe{
     "DONE", "Source directives FF DONE\n", {}, true};
 constexpr CTextProbe lex_save_points_probe{
     "lex-save-points", "/LexSavePointProbe.HC", "", "Lex save points ",
-    "DONE", "Lex save points FFF DONE\n", {}, true, "B:/LexSavePointProbe.HC"};
+    "DONE", "Lex save points FFFF DONE\n", {}, true, "B:/LexSavePointProbe.HC"};
 
 constexpr CTextProbe fixed_array_init_probe{
     "fixed-array-init", "/FixedArrayInitProbe.HC", "", "Fixed array init ",

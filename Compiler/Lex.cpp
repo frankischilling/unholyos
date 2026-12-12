@@ -550,7 +550,16 @@ static uint8_t LexEscape(CCmpCtrl &cc)
   }
 }
 
-static int64_t LexCharConst(CCmpCtrl &cc)
+static int64_t LexLimitError(CCmpCtrl &cc, bool raw, const char *message)
+{
+  if (!raw) {
+    LexExceptReport(cc, message);
+    ++cc.error_cnt;
+  }
+  return cc.token = TK_ERROR;
+}
+
+static int64_t LexCharConst(CCmpCtrl &cc, bool raw)
 {
   uint64_t value = 0;
   int64_t ch = LexGetChar(cc);
@@ -564,7 +573,7 @@ static int64_t LexCharConst(CCmpCtrl &cc)
     ch = LexGetChar(cc);
   }
   if (ch && ch != '\'')
-    return cc.token = TK_ERROR;
+    return LexLimitError(cc, raw, "Char const limited to 8 chars at ");
   cc.cur_i64 = static_cast<int64_t>(value);
   return LexEnd(cc, TK_CHAR_CONST);
 }
@@ -653,7 +662,7 @@ static int64_t LexIdent(CCmpCtrl &cc, int64_t ch, bool raw)
   size_t size = 0;
   do {
     if (size == sizeof(buf) - 1)
-      return cc.token = TK_ERROR;
+      return LexLimitError(cc, raw, "Ident limited to STR_LEN chars at ");
     int64_t script = LexScriptChar(ch);
     buf[size++] = static_cast<char>(script ? script : ch);
     const auto *rest=cc.cur_buf_ptr;
@@ -801,7 +810,7 @@ static int64_t LexToken(CCmpCtrl &cc, bool raw)
       return cc.token = ch;
     case '\'':
       if (!(cc.flags & CCF_NO_CHAR_CONST))
-        return LexCharConst(cc);
+        return LexCharConst(cc, raw);
       continue;
     case '.':
       return LexDot(cc);

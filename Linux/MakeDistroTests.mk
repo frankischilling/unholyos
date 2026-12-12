@@ -36,6 +36,7 @@ DISTRO_APP_TESTS += test-sup1-after-egypt
 DISTRO_APP_TESTS += test-supplemental-binrep
 DISTRO_APP_TESTS += test-supplemental-runtime
 DISTRO_APP_TESTS += test-supplemental-editing
+DISTRO_APP_TESTS += test-supplemental-cyrillic-font
 DISTRO_APP_TESTS += test-supplemental-reindent
 DISTRO_APP_TESTS += test-supplemental-sprite-conversion
 DISTRO_APP_TESTS += test-supplemental-processor-defines
@@ -126,6 +127,12 @@ test-thin-line3: $(ISO) $(BOOT_TEST)
 	THIN_LINE3_BENCH=1 $(BOOT_TEST) --horizontal-lines "$(QEMU)" $(ISO) $(BUILD)/thin-line3
 
 test: test-thin-line3
+
+.PHONY: test-glyphs
+test-glyphs: $(ISO) $(BOOT_TEST)
+	GLYPH_BENCH=1 $(BOOT_TEST) --screen-compose "$(QEMU)" $(ISO) $(BUILD)/glyphs
+
+test: test-glyphs
 
 .PHONY: test-supplemental-raw
 test-supplemental-raw: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)

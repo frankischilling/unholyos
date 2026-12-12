@@ -539,6 +539,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--supplemental-binrep" || mode == "--supplemental-binrep-reference" ||
       mode == "--supplemental-runtime" || mode == "--supplemental-runtime-reference" ||
       mode == "--supplemental-editing" || mode == "--supplemental-editing-reference" ||
+      mode == "--supplemental-cyrillic-font" || mode == "--supplemental-cyrillic-font-reference" ||
       mode == "--supplemental-reindent" || mode == "--supplemental-reindent-reference" ||
       mode == "--supplemental-processor-defines" || mode == "--supplemental-processor-defines-reference" ||
       mode == "--supplemental-point-records" || mode == "--supplemental-point-records-reference" ||
@@ -1005,6 +1006,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 reference || mode=="--dirty-vga" || mode=="--dc-callback-identity" ||
                     (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
                                                      std::getenv("THIN_LINE3_BENCH"))) ||
+                    (mode=="--screen-compose" && std::getenv("GLYPH_BENCH")) ||
                     mode=="--marker-membership" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
@@ -1385,6 +1387,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-runtime")) {
       VerifySupplementalRuntime(test,media);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-cyrillic-font")) {
+      VerifySupplementalCyrillicFont(test,media);
       vm.Quit();
       return 0;
     }

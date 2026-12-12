@@ -1,8 +1,30 @@
+Bool LexLimitProbe(U8 *src,I64 expected_token,I64 expected_value=0)
+{
+  CCmpCtrl *cc=CmpCtrlNew(src,CCF_DONT_FREE_BUF,"LexLimitProbe.HC");
+  Bool okay=FALSE,old_silent=Silent(TRUE);
+  QueIns(cc,Fs->last_cc);
+  try {
+    if (Lex(cc)==expected_token && !cc->error_cnt) {
+      if (expected_token==TK_IDENT)
+        okay=cc->cur_str_len==STR_LEN && cc->cur_str[STR_LEN-1]==0;
+      else if (expected_token==TK_CHAR_CONST)
+        okay=cc->cur_i64==expected_value;
+    }
+  } catch {
+    okay=!expected_token && Fs->except_ch=='Compiler' && cc->error_cnt==1;
+    Fs->catch_except=TRUE;
+  }
+  QueRem(cc);
+  CmpCtrlDel(cc);
+  Silent(old_silent);
+  return okay;
+}
+
 U0 LexSavePointProbe()
 {
   CCmpCtrl *cc;
   CLexFile *file,*outer,*inner,*parent;
-  U8 *next,*child_src="Child+23;";
+  U8 *next,*child_src="Child+23;",ident[STR_LEN+1];
   I64 checks=0,before;
 
   cc=CmpCtrlNew("Alpha+17;\nBeta",CCF_DONT_FREE_BUF);
@@ -82,6 +104,14 @@ U0 LexSavePointProbe()
     CmpCtrlDel(cc);
     Del("B:/SavePointChild.HC");
   }
+
+  MemSet(ident,'a',STR_LEN);
+  ident[STR_LEN]=0;
+  if (LexLimitProbe(ident,0)) checks|=4096;
+  ident[STR_LEN-1]=0;
+  if (LexLimitProbe(ident,TK_IDENT)) checks|=8192;
+  if (LexLimitProbe("'ABCDEFGHI'",0)) checks|=16384;
+  if (LexLimitProbe("'ABCDEFGH'",TK_CHAR_CONST,'ABCDEFGH')) checks|=32768;
 
   "Lex save points %X DONE\n",checks;
 }
