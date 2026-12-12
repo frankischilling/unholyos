@@ -348,8 +348,14 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       AdamSourceGlobal(table, "sprite_elem_base_sizes")->data_addr);
   startup.old_sprite_sizes =
       __atomic_exchange_n(startup.sprite_sizes, sizes, __ATOMIC_ACQ_REL);
-  constexpr const char *sprite_plot="/Adam/Gr/GrSpritePlot.HC";
-  if (!AdamSourceLoad(sprite_plot,retained_code))
+  constexpr const char *sprite_plot = "/Adam/Gr/GrSpritePlot.HC";
+  static constexpr CAdamKernelSource plot[]{
+      {"Sprite3", 6},       {"Sprite3B", 5},  {"Sprite3Mat4x4B", 6},
+      {"Sprite3XB", 6},     {"Sprite3YB", 6}, {"Sprite3ZB", 6},
+      {"SpriteExtents", 5}, {"Sprite2DC", 1}, {"SpriteInterpolate", 3},
+      {"DocSprite", 3},     {"Sprite", 2}};
+  if (!AdamSourceLoad(sprite_plot, retained_code) ||
+      !AdamStageKernelSources(table, startup.sprite_plot, plot))
     return sprite_plot;
   constexpr const char *sprite_mesh="/Adam/Gr/SpriteMesh.HC";
   if (!AdamSourceLoad(sprite_mesh,retained_code))
@@ -400,6 +406,7 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
 
 void MakeGrAbort(const CGrStartup &startup)
 {
+  AdamUnstageSources(startup.sprite_plot);
   if (startup.sprite_sizes)
     __atomic_store_n(startup.sprite_sizes, startup.old_sprite_sizes,
                      __ATOMIC_RELEASE);

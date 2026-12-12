@@ -182,7 +182,18 @@ public:
                              "SpriteTypeMask",
                              "SpriteSelAll",
                              "DC2Sprite",
-                             "SpriteElem2Summary"})
+                             "SpriteElem2Summary",
+                             "Sprite3",
+                             "Sprite3B",
+                             "Sprite3Mat4x4B",
+                             "Sprite3XB",
+                             "Sprite3YB",
+                             "Sprite3ZB",
+                             "SpriteExtents",
+                             "Sprite2DC",
+                             "SpriteInterpolate",
+                             "DocSprite",
+                             "Sprite"})
       native_entries.emplace(name, symbols.exports.at(name));
     for (const auto *name :
          {"GrHLine", "GrVLine", "GrPlot", "GrPeek", "GrPlot3B", "GrPlot3"})

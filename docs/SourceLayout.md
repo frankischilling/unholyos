@@ -3071,16 +3071,23 @@ DolDoc keeps the length-checked path with the packed header sizes in
 `Kernel/KernelA.hpp` and
 `Compiler/AdamRecords.cpp` expose the two signed 32-bit fields of
 `Kernel/KernelA.HH`'s `CD2I32` for polyline element lengths. Adam then
-compiles Terry A. Davis's unmodified `Adam/Gr/GrSpritePlot.HC`, including
-the plot, extent, interpolation and DolDoc entry points. The compiler
+compiles Terry A. Davis's unmodified `Adam/Gr/GrSpritePlot.HC`. Before
+loading `SpriteMesh.HC`, Adam binds its eleven functions to the HolyC
+adapters in `GrSpritePlot.asm`. The compiler
 publishes `Kernel/KernelA.HH`'s `COLORROP_COLORS_MASK` and the `U32`
 `CDoc.cur_bin_num` field for that source. The Git snapshot of
 `Demo/Graphics/SpritePlot.HC` omits `0x05` from the `SPT_THICK` record.
 The distribution uses the DVD version with pen width 5. The lexer probe
 keeps the pinned Git bytes in `Linux/Fixtures/SpritePlot.HC`.
-`GrSpritePlot.cpp` uses length-checked readers for native callers. Its
-`DocSprite` and `Sprite` give the document its own copy of the sprite
-data. `Sprite3` draws points, packed point paths, lines,
+`GrSpritePlot.cpp` checks the entire stream before drawing a bounded
+DolDoc attachment. HolyC's `Sprite3` draws one element at a time. It
+reads the size from Adam's table after each drawing callback. With
+`just_one_elem` set, it stops before looking for a terminator, as
+required by the editor's queued records. `DocSprite` and `Sprite` copy
+the attachment to the document's heap before parsing the command.
+`CDocBin.num` and `CDoc.cur_bin_num` are unsigned 32-bit fields.
+`CDocEntry.bin_num` holds the same bits as a signed value.
+`Sprite3` draws points, packed point paths, lines,
 and polylines with the active pen width. `DocRecalc.cpp` draws sprite
 entries through a task alias of `gr.dc2` during screen refresh.
 Bitmap and rectangle elements pass through `GrBlot3` and `GrRect3`.
@@ -3090,7 +3097,9 @@ the next one. These elements support depth, transforms, and planar symmetry.
 `SPT_MESH` and `SPT_SHIFTABLE_MESH` pass the original packed vertex and
 triangle lists to `Gr3Mesh`. Shiftable meshes add their origin to the
 device context when transformation is enabled and to the vertices otherwise.
-The element removes its context offset after drawing.
+As in `GrSpritePlot.HC`, the element tests `DCF_TRANSFORMATION` again
+after drawing. A callback that clears the bit leaves the translation
+in the context.
 
 `GrComposites.cpp` follows Terry A. Davis's `Gr3Mesh` in
 `Adam/Gr/GrComposites.HC`. It transforms vertices before reflection,
@@ -3138,7 +3147,10 @@ and draw the image.
 with 32.32 weights and uses the nearer endpoint for discrete fields.
 The second endpoint supplies those fields at exactly one half. The
 rotated rectangle angle is blended, while ellipse and polygon angles
-come from the chosen endpoint. Incompatible element types raise
+come from the chosen endpoint. `SpriteAngleBlend` rounds the first
+product to F64 when the compiler would convert the second weight.
+The second product stays on the x87 stack through the addition.
+Incompatible element types raise
 `Graphics` as in TempleOS. UnholyOS also rejects mismatched point counts
 and frees its temporary result before raising the exception.
 

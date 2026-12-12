@@ -136,12 +136,14 @@ SpriteStep(const uint8_t *elem, const int64_t *sizes, unsigned type)
   return SpriteElemBytes<false>(elem, 0, sizes, type);
 }
 
+int64_t SpriteRecordStep(const uint8_t *elem)
+{
+  return SpriteStep(elem, SpriteSizes(), *elem & SPG_TYPE_MASK);
+}
+
 extern "C" int64_t SpriteElemSizeCpp(const CSprite *tmpg)
 {
-  if (!tmpg)
-    return 0;
-  const auto *elem = SpriteElem(tmpg);
-  return SpriteStep(elem, SpriteSizes(), *elem & SPG_TYPE_MASK);
+  return tmpg ? SpriteRecordStep(SpriteElem(tmpg)) : 0;
 }
 
 size_t SpriteSize(const uint8_t *elems, size_t available)

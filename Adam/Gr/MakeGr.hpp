@@ -16,7 +16,7 @@ struct CGrStartup
   CAdamSourceBinding text_base[3], palette[6];
   CAdamSourceBinding contexts[26], geometry[27], bitmap_adapters[4], bitmap[13];
   CAdamSourceBinding points[7], primitives[29], composites[8], cursors[2],
-      captures[2], sprite_records[7];
+      captures[2], sprite_records[7], sprite_plot[11];
   const int64_t **sprite_sizes = nullptr, *old_sprite_sizes = nullptr;
   bool prepared=false;
 };
