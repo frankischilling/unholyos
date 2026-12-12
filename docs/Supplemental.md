@@ -167,6 +167,40 @@ then across all three sliders before releasing it. It compares the full
 restores the control list and task settings. `TestBoot --bling-reference`
 transfers the unchanged program to the stock guest.
 
+`make test-supplemental-theme` plays Terry A. Davis's complete
+`Sup1Graphics/TOSTheme.HC`. It checks the tempo and staccato, the order
+of all 252 speaker events, silence at exit and restoration of the desktop
+callbacks and task settings. The window update count covers live playback.
+After playback the test calls the original `DrawIt` at beats 0, 6, 12 and
+28 with `Seed(12345)` and the seven birds back at their initial offsets.
+It checks every pixel and depth value in the four 640 by 480 buffers.
+
+`make test-supplemental-hymns test-supplemental-hymns-hd` runs all 172
+hymns on the RedSea DVD and a snapshot of the FAT32 boot image. Each preview
+uses `SingleSong` from `Apps/Psalmody/JukeBox.HC` in a fresh task. The
+test checks for the compiled `Song` function, records the first sounding
+note, stops the task and checks that the speaker falls silent. It compares
+the sorted filenames and opening notes with the stock results for each
+disc. The previews stop before the rest of each score plays.
+
+`Sup1Hymns/battlehymnsolo.HC` reads binary 1 from
+`::/Demo/Graphics/SpritePut.HC.Z` through `DocBinPtrRst` in
+`Adam/DolDoc/DocBin.HC`. The distribution includes that source and its
+companion `SpritePutExt.HC.Z` on the boot volume. The guest reads both
+archives and the test compares their expanded bytes. The stock test copies
+each hymn directory to a RedSea RAM disk, then restores the boot DVD
+before starting the previews.
+
+To run both comparisons on TempleOS with the original discs, use
+
+```sh
+export UNHOLYOS_SUPPLEMENTAL_MEDIA=/path/to/discs
+build/Linux/TestBoot --supplemental-theme-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/stock-theme
+build/Linux/TestBoot --supplemental-hymns-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/stock-hymns
+```
+
 All nine `Sup1Games` projects have interactive regression tests using their
 unmodified HolyC sources:
 

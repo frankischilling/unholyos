@@ -95,7 +95,7 @@ int main(int argc, char **argv)
     return TestSpriteDrawing(argc, argv, mode.ends_with("-reference"));
   if (argc == 5 && IsDistroBootMode(mode))
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),
-                          mode == "--distro-hd-boot" || mode == "--original-startup-hd",
+                          DistroHardDrive(mode),
                           mode.ends_with("-reference"),mode,
                           mode.starts_with("--light-table") ? "2" : "1");
   if ((argc==4 || argc==5) && (mode=="--file-diff" || mode=="--file-diff-reference"))

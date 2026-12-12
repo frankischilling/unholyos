@@ -1,0 +1,101 @@
+#pragma once
+
+static void VerifyHymnSprites(CCharacterGraphicsTest &test)
+{
+  test.cmd("U8 *spr_file;I64 spr_len;");
+  for (std::string name : {"SpritePut", "SpritePutExt"}) {
+    const auto path = "Demo/Graphics/" + name + ".HC";
+    const auto expected = FileRead(path);
+    const auto marker = "HY" + name + " ";
+    test.cmd("spr_file=FileRead(\"::/" + path + ".Z\",&spr_len);");
+    test.cmd("\"" + marker + R"(%X %X %X\n",spr_file,&spr_len,&spr_file;)");
+    const auto fields = test.addresses(marker, {expected.size(), 8, 8});
+    const auto size = ReadPhysical<1>(test.vm, fields[1])[0];
+    Check(size == expected.size(), "Sprite demo length differs");
+    const auto file = test.dir / (name + ".HC");
+    Check(FileRead(CaptureGuestFile(test.vm, file, fields[0], size)) ==
+              expected,
+          "Sprite demo bytes differ");
+    test.cmd("Free(spr_file);");
+  }
+}
+
+static void VerifySupplementalHymns(CCharacterGraphicsTest &test,
+                                    const fs::path &boot)
+{
+  auto &vm = test.vm;
+  vm.ResetDeadline(420s);
+  test.cmd("WinMax;AutoComplete(0);");
+  test.cmd(R"(ExeFile("::/Apps/Psalmody/JukeBox.HC.Z");)");
+  test.cmd(
+      R"("Preview loaded %d\n",!!HashFind("SingleSong",Fs->hash_table,HTT_FUN);)");
+  test.wait_text("Preview loaded 1");
+  test.upload(fs::absolute("Linux/Fixtures/SupplementalHymnsProbe.HC"), true,
+              true, true);
+  constexpr struct
+  {
+    unsigned count;
+    uint64_t hash;
+  } stock[]{{120, 0x14CD1909267DE14F},
+            {50, 0x000AD2F211C74DE0},
+            {2, 0x59042BD4795E9B9B}};
+  if (test.reference) {
+    // Restore the boot volume for battlehymnsolo's external sprite.
+    test.enter_setup("CBlkDev *hbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+    test.enter_setup("hbd->max_blk=4095;BlkDevAdd(hbd,,0,1);Drv('B');");
+    const char *media = std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
+    Check(media,
+          "Set UNHOLYOS_SUPPLEMENTAL_MEDIA to the original disc directory");
+    for (unsigned i = 1; i <= 3; i++) {
+      const auto disc = std::to_string(i);
+      const auto folder = "Sup" + disc + "Hymns";
+      ChangeDVD(vm, fs::path(media) / ("TOS_Supplemental" + disc + ".ISO.C"));
+      test.enter_setup("DskChg('T');Drv('B');");
+      test.enter_setup("DirMk(\"B:/" + folder + "\");");
+      test.cmd("\"Copied " + disc + " %d\\n\",CopyTree(\"T:/" + folder +
+               "\",\"B:/" + folder + "\");");
+      // CopyTree2 starts its count at one for each directory it visits.
+      test.wait_text("Copied " + disc + " " +
+                     std::to_string(stock[i - 1].count + 1));
+    }
+    ChangeDVD(vm, boot);
+    test.enter_setup("DskChg('T');Drv('B');");
+  }
+  VerifyHymnSprites(test);
+  for (unsigned i = 1; i <= 3; i++) {
+    const auto disc = std::to_string(i);
+    const auto folder = "Sup" + disc + "Hymns";
+    const std::string root = test.reference ? "B:/" : "::/Home/Supplemental/";
+    test.cmd("HymnDisc(\"" + root + folder + "/*.HC.Z\"," + disc + ");");
+    const auto [records, count, errors] =
+        test.addresses("HYMN" + disc + " ", {4096, 8, 8}, 4200);
+    const auto size = ReadPhysical<1>(vm, count)[0],
+               bad = ReadPhysical<1>(vm, errors)[0];
+    std::cout << folder << " previews " << size << " errors " << bad
+              << std::endl;
+    Check(size == stock[i - 1].count, "Invalid hymn count");
+    const auto data = FileRead(
+        CaptureGuestFile(vm, test.dir / (folder + ".bin"), records, 32 * size));
+    std::map<std::string, uint8_t> songs;
+    for (size_t j = 0; j < size; j++) {
+      const auto row = data.begin() + 32 * j;
+      const auto end = std::find(row, row + 30, 0);
+      Check(end != row + 30 && end != row, "Invalid hymn filename");
+      const std::string name(row, end);
+      if (row[30] != 1 || !row[31])
+        throw std::runtime_error("No preview for " + folder + "/" + name);
+      Check(songs.emplace(name, row[31]).second, "Duplicate hymn preview");
+    }
+    uint64_t hash = 0;
+    for (const auto &[name, note] : songs) {
+      for (auto ch : name)
+        hash = hash * 31 + uint8_t(ch);
+      hash = hash * 31 + note;
+    }
+    std::cout << folder << " " << std::hex << hash << std::dec << std::endl;
+    Check(!bad && hash == stock[i - 1].hash,
+          "Hymn playback or cleanup differs from TempleOS");
+  }
+  test.cmd("6*7;");
+  test.wait_text("ans=0x0000002A=42");
+}

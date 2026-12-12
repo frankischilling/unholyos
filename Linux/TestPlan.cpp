@@ -13,6 +13,7 @@ static unsigned Weight(std::string_view target)
 {
   // Mean TestBoot times from the GCC and Clang main runs on 2026-12-11,
   // rounded to five seconds. Sum all invocations belonging to a Make target.
+  // The hymn previews and theme use local QEMU timings.
   constexpr std::pair<std::string_view,unsigned> weights[]{
       {"test-account-home", 5},
       {"test-adam-help", 15},
@@ -291,11 +292,14 @@ static unsigned Weight(std::string_view target)
       {"test-supplemental-bmp-view", 25},
       {"test-supplemental-editing", 15},
       {"test-supplemental-hd-compile", 25},
+      {"test-supplemental-hymns", 35},
+      {"test-supplemental-hymns-hd", 35},
       {"test-supplemental-install", 50},
       {"test-supplemental-key-help", 15},
       {"test-supplemental-point-records", 15},
       {"test-supplemental-processor-defines", 30},
       {"test-supplemental-runtime", 65},
+      {"test-supplemental-theme", 55},
       {"test-system-defines", 5},
       {"test-task-output", 5},
       {"test-task-report", 35},

@@ -41,7 +41,8 @@ DISTRO_APP_TESTS += test-supplemental-runtime
 DISTRO_APP_TESTS += test-supplemental-editing
 DISTRO_APP_TESTS += test-supplemental-cyrillic-font
 DISTRO_APP_TESTS += test-supplemental-movie-bmp
-DISTRO_APP_TESTS += test-supplemental-bmp-view
+DISTRO_APP_TESTS += test-supplemental-bmp-view test-supplemental-theme
+DISTRO_APP_TESTS += test-supplemental-hymns
 DISTRO_APP_TESTS += test-supplemental-reindent
 DISTRO_APP_TESTS += test-supplemental-sprite-conversion
 DISTRO_APP_TESTS += test-supplemental-processor-defines
@@ -250,6 +251,12 @@ test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --distro-hd-boot "$(QEMU)" $(HDD_IMAGE) $(BUILD)/distro-hd-boot
 
 test: test-distro-boot
+
+.PHONY: test-supplemental-hymns-hd
+test-supplemental-hymns-hd: $(HDD_IMAGE) $(BOOT_TEST)
+	$(BOOT_TEST) --supplemental-hymns-hd "$(QEMU)" $(HDD_IMAGE) $(BUILD)/supplemental-hymns-hd
+
+test: test-supplemental-hymns-hd
 
 .PHONY: test-dvd-volume-descriptor
 test-dvd-volume-descriptor: $(ISO) $(BOOT_TEST)
