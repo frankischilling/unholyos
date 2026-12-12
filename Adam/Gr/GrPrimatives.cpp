@@ -401,6 +401,24 @@ extern "C" bool GrPlot3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z)
   if (!dc)
     dc = gr.dc;
   const auto old_color = dc->color;
+  if (dc->thick<2 && !dc->brush && !dc->depth_buf && dc->body &&
+      !(dc->flags&(DCF_TRANSFORMATION|DCF_SYMMETRY|DCF_SCRN_BITMAP|
+                   DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW)) &&
+      !(old_color.c1.rop&(ROPBF_DITHER|ROPBF_PROBABILITY_DITHER)) &&
+      (old_color.c0.rop==ROPB_EQU || old_color.c0.rop==ROPB_MONO ||
+       old_color.c0.rop==ROPB_XOR)) {
+    // GrPlot3 sets db_z even when GrPlot1 clips the sample.
+    dc->db_z=z;
+    if (0<=x && x<dc->width && 0<=y && y<dc->height) {
+      auto &dst=dc->body[dc->width_internal*y+x];
+      if (old_color.c0.rop==ROPB_XOR)
+        dst^=old_color.c0.color;
+      else
+        dst=old_color.c0.color;
+    }
+    dc->color=old_color;
+    return true;
+  }
   CD3I64 p{x, y, z};
   const auto was_transform = dc->flags & DCF_TRANSFORMATION;
   if (was_transform) {

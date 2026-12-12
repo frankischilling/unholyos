@@ -129,6 +129,12 @@ test-thin-line3: $(ISO) $(BOOT_TEST)
 
 test: test-thin-line3
 
+.PHONY: test-thin-plot
+test-thin-plot: $(ISO) $(BOOT_TEST)
+	THIN_PLOT_BENCH=1 $(BOOT_TEST) --horizontal-lines "$(QEMU)" $(ISO) $(BUILD)/thin-plot
+
+test: test-thin-plot
+
 .PHONY: test-glyphs
 test-glyphs: $(ISO) $(BOOT_TEST)
 	GLYPH_BENCH=1 $(BOOT_TEST) --screen-compose "$(QEMU)" $(ISO) $(BUILD)/glyphs
