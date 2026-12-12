@@ -29,8 +29,9 @@ extern "C" bool GrPlot3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z);
 extern "C" int64_t GrFillCircleCpp(CDC *dc, int64_t x, int64_t y, int64_t z,
                                    int64_t diameter);
 extern "C" int64_t GrPeekCpp(CDC *dc, int64_t x, int64_t y);
-int64_t GrRayLenMinus(CDC *dc, int64_t x, int64_t y);
-int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db);
+extern "C" int64_t GrRayLenMinus(CDC *dc, int64_t x, int64_t y);
+extern "C" int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z,
+                            int32_t *db);
 extern "C" int64_t GrFloodFillCpp(CDC *dc, int64_t x, int64_t y,
                                   bool not_color, int64_t z, int32_t *db);
 extern "C" int64_t GrFloodFill3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
@@ -79,6 +80,8 @@ CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page);
 void DCDelForDraw(CDC *dc,bool dedicated_page);
 extern "C" uint8_t *GrBitMap4ToBitMap8(uint8_t *dst,const uint8_t *src,int64_t src_size,
                                        int64_t bkcolor);
+extern "C" uint8_t *GrBitMap1ToBitMap8(uint8_t *dst, const uint8_t *src,
+                                       int64_t src_size, int64_t bkcolor);
 extern "C" CDC *DCScrnCaptureCpp(uint8_t include_zoom,CTask *task);
 extern "C" CDC *DCCopyCpp(CDC *dc, CTask *task);
 extern "C" CDC *DCDiffCpp(CDC *base, CDC *update);

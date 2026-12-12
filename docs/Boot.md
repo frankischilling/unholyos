@@ -1513,6 +1513,44 @@ The comparison used QEMU 8.2.2, PC, `qemu64`, and 512 MiB. The boot
 suite checks the same trace at startup and after the guest-built ISO
 boots. This does not verify the remaining sprite editor or movie APIs.
 
+## Bitmap expansion, blits and movie frames
+
+`BitmapNativeProbe.HC` calls the two plane converters and both fill
+rays through Adam's private function entries. The host checks the
+least-significant bit first for every input byte and compares 4,096
+expanded pixels. The 768 cases in `bitmap.bin` cover overlapping buffers,
+partial planes, background replacement, return pointers, fill boundaries
+with raster flags, depth writes, window clipping, padded differences and
+four raster operations on transparent and opaque images. The timings
+cover batches of eight 640 by 480 draws in memory.
+
+The movie test compares the installed `Sup1Utils/FileBMP.HC` with the
+source from Terry A. Davis's first supplemental disc. Its first run
+checks filename timestamps and deletion of the input files. A separate
+fixture keeps the inputs and writes a full image, a 21 by 9 difference
+and two patches clipped at opposite corners. The host checks each
+packed pixel in all four BMPs, including transparent pixels that leave
+an earlier frame visible.
+
+```sh
+make -j6 test-bitmap-native test-supplemental-movie-bmp test-dc-native
+build/Linux/TestBoot --bitmap-native-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/bitmap-stock
+build/Linux/TestBoot --supplemental-movie-bmp-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/movie-stock
+cmp build/bitmap-stock/planes.bin build/bitmap-native/planes.bin
+cmp build/bitmap-stock/bitmap.bin build/bitmap-native/bitmap.bin
+cmp build/movie-stock/FileBMP.HC build/supplemental-movie-bmp/FileBMP.HC
+for n in 0 1 2 3
+do
+  cmp "build/movie-stock/frame-$n.bmp" "build/supplemental-movie-bmp/frame-$n.bmp"
+done
+```
+
+Use QEMU 8.2.2 with the PC machine, one `qemu64` CPU and 512 MiB for
+both guests. Set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing
+`TOS_Supplemental1.ISO.C` for the reference movie run.
+
 ## Curves, clipping and flood fills
 
 `ShapeNativeProbe.HC` captures 1,088 cases in 87,040 bytes. The records

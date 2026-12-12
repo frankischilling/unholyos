@@ -14,7 +14,7 @@ struct CGrStartup
   CMeshEdVertex *vertices=nullptr;
   CMeshEdTri *triangles=nullptr;
   CAdamSourceBinding text_base[3], palette[6];
-  CAdamSourceBinding contexts[26], geometry[27], depth_lines[2], text[5];
+  CAdamSourceBinding contexts[26], geometry[27], bitmap_adapters[4], bitmap[13];
   CAdamSourceBinding points[7], primitives[29], composites[8], cursors[2],
       captures[2];
   bool prepared=false;

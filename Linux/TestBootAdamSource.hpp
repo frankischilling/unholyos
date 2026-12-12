@@ -40,7 +40,9 @@ public:
                     {"GrFloodFill",symbols.exports.at("__unholyos_holyc.GrFloodFillGuest")},
                     {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")},
                     {"GrBlot3",symbols.exports.at("__unholyos_holyc.GrBlot3Guest")}};
-    saved_entries = {{"GrFloodFill", symbols.exports.at("gr_flood_fill_source")},
+    saved_entries = {{"GrBlot", symbols.exports.at("gr_blot_source")},
+                     {"DCDiff", symbols.exports.at("dc_diff_source")},
+                     {"GrFloodFill", symbols.exports.at("gr_flood_fill_source")},
                      {"GrLine", symbols.exports.at("gr_line_source")},
                      {"GrBlot3", symbols.exports.at("gr_blot3_source")}};
     auto bind=[&](const std::string &name) {
@@ -119,6 +121,14 @@ public:
                              "BSpline2",
                              "BSpline3",
                              "ClipLine",
+                             "GrPlot0",
+                             "GrPeek0",
+                             "GrBitMap4ToBitMap8",
+                             "GrBitMap1ToBitMap8",
+                             "DCExt",
+                             "GrRect",
+                             "GrRayLenMinus",
+                             "GrRayLen",
                              "GrPutChar",
                              "GrPutS",
                              "GrVPutS",

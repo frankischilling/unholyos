@@ -1442,9 +1442,17 @@ bitmap element and terminator, and `DocGR` in `GrDC.cpp` inserts that
 sprite into a document. Invalid geometry and failed allocations return
 without dereferencing a missing buffer.
 
-`GrBitMap.cpp` expands the four screen bitplanes into indexed pixels in
-the same order as `GrBitMap4ToBitMap8` in `GrBitMap.HC`. `DCScrnCapture`
-in `GrDC.cpp` copies either the displayed (possibly zoomed) screen or the
+`GrBitMap.cpp` follows `GrBitMap.HC::GrBitMap4ToBitMap8` and
+`GrBitMap1ToBitMap8`. Bit zero becomes the first pixel. The four-plane
+converter takes the plane spacing from the rounded-down pixel count and
+compares the full background argument with each color. The monochrome
+converter writes `COLOR_MONO` for set bits. It shares the value 255 with
+`TRANSPARENT`, so a black background produces all 255 bytes. Both routines
+return the end pointer. They expand eight pixels together for separate
+buffers and preserve the order of individual bit reads for overlapping
+buffers and partial groups.
+
+`DCScrnCapture` in `GrDC.cpp` copies either the displayed (possibly zoomed) screen or the
 unzoomed composite. `GrComposites.cpp` carries `GRScrnCaptureWrite` and
 `GRScrnCaptureRead`, including the current VGA palette on write and the
 equivalent raster operation on read. Its HolyC adapter widens the SysV
@@ -1495,18 +1503,21 @@ checkerboard of covered cells. It repeats the calls with each coverage
 bypass and compares the color and depth buffers, return values,
 collision counts and final `db_z` with `TestBoot --window-points-reference`.
 
-Adam loads Terry A. Davis's `Adam/Gr/GrBitMap.HC` after `GrScrn.HC`.
-HolyC calls the loaded bitmap routines. The native compositor and C++
-drawing callers use the implementations linked into the kernel and
-compiler module. The HolyC `GrBlot` entry in `Adam/Gr/GrBitMap.asm` uses
-the native word loop for ordinary transparent EQU blits between separate
-device contexts. Other calls through that entry run the compiled
-`Adam/Gr/GrBitMap.HC::GrBlot`, including overlapping and opaque blits,
-extent recording, nearest-point tracking and probability dithering.
-The `DCDiff` entry uses the native word scan for matching, tightly packed
-off-screen bitmaps with ordinary raster flags. Padded and screen bitmaps
-use the compiled `Adam/Gr/GrBitMap.HC::DCDiff`, including its scan across
-row padding. The original line tables describe the compiled HolyC bodies.
+Adam compiles Terry A. Davis's `Adam/Gr/GrBitMap.HC` with the screen
+entries from `GrScrn.asm` already available.
+`MakeGr.cpp` binds all 17 entries before compiling `GrPrimatives.HC`.
+The original line tables describe the HolyC bodies. Four adapters retain
+the original entries for `GrBlot`, `DCDiff`, `GrHLine` and `GrVLine`.
+If startup fails, Adam restores the bindings and clears the saved addresses.
+
+The HolyC `GrBlot` entry uses native copy, MONO and XOR operations on
+separate bitmaps. It also counts collisions when the bitmaps overlap.
+Shifted opaque blits and overlapping drawing calls use the original
+`GrBitMap.HC::GrBlot`. So do transparent window blits that need both
+coverage checks and per-pixel tracking or probability dithering.
+`DCDiff` uses the native scan for equal-sized offscreen bitmaps with
+matching strides, including padded rows. It retains the compiled entry
+for screen or opaque updates and incompatible dimensions.
 
 Opaque blits read a word's source pixels before writing the corresponding
 destination pixels, including when the two contexts share storage.
@@ -1704,7 +1715,9 @@ callback and reflect vertices when symmetry is enabled.
 `GrRayLenMinus` and `GrRayLen` in `Adam/Gr/GrBitMap.cpp` preserve
 the leftward scan and two-direction drawing pass from `GrBitMap.HC`.
 They check window coverage at character-cell boundaries and update
-explicit depth values before testing the boundary color. `GrFloodFill`
+explicit depth values before comparing the pixel byte with the entire
+`CColorROPU32` in `dc->color2`. A boundary with nonzero raster flags
+cannot match a pixel, even when the low bytes agree. `GrFloodFill`
 and `GrFloodFill3` in `GrPrimatives.cpp` follow the reference's
 `CFFRay` state machine and restore the brush, secondary color and flags.
 The mirrored pass in `GrFloodFill3` runs first; the normal pass replaces

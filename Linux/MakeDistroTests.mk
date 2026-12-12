@@ -48,6 +48,7 @@ DISTRO_APP_TESTS += test-adam-math-native test-ode-steps
 DISTRO_APP_TESTS += test-matrix-native test-curve-native test-dc-native
 DISTRO_APP_TESTS += test-face-native test-ink-native test-cells-native
 DISTRO_APP_TESTS += test-shape-native
+DISTRO_APP_TESTS += test-bitmap-native
 DISTRO_APP_TESTS += test-adam-heap
 DISTRO_APP_TESTS += test-supplemental-debug-adam
 DISTRO_APP_TESTS += test-supplemental-reindent
