@@ -13,6 +13,7 @@
 #include "../Adam/Opt/Boot/BootMHDIns.hpp"
 #include "../Adam/Opt/Boot/DskISORedSea.hpp"
 #include "../Adam/Opt/Utils/Find.hpp"
+#include "../Adam/Opt/Utils/FileBMP.hpp"
 #include "../Compiler/CompilerA.hpp"
 #include "KExts.hpp"
 #include "KernelB.hpp"
@@ -396,6 +397,7 @@ void CursorRemHC(),CollapseHC(),DocOptHC();
 void SortHC(),WordsHC(),LongLinesHC(),SUHC(),S2THC();
 void DiffHC(),ZipRepHC(),MergeHC(),NewFilesHC();
 void BMP4ToHC(),BMPRLE4ToHC(),BMP24ToHC(),BMPWriteHC(),BMPReadHC();
+void BMPPaletteNewHC(),BMP24ColorHC();
 void DocBMPHC(),BMPScrnCaptureHC(),GR2BMPLstHC();
 void NoiseHC(), SweepHC();
 void PlayHC(), MusicSettingsRstHC();

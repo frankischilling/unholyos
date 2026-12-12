@@ -468,7 +468,9 @@ static bool CmpBMPRecords(CHashTable *table)
   dim->total_cnt = 1;
   palette->dim = {dim, 1, BMP_COLORS_NUM};
   palette->size = sizeof(CFileBMP::palette);
-  return true;
+  auto *paint = reinterpret_cast<void *>(CmpSysExport("ms_paint_palette"));
+  return paint && CmpKernelGlobal(table, "ms_paint_palette", u8, paint,
+                                  BMP_COLORS_NUM, nullptr, nullptr, false);
 }
 
 static bool CmpSpriteData(CHashTable *table)

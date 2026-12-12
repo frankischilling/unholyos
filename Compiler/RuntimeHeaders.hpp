@@ -6,7 +6,7 @@ bool CmpDefine(CHashTable *table, const char *name, const char *value);
 CHashClass *FindType(const char *name, CHashTable *table);
 bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
                      void *addr, size_t count = 0, CHashFun *fun_ptr = nullptr,
-                     const char *import_name = nullptr);
+                     const char *import_name = nullptr, bool is_public = true);
 CHashClass *CmpKernelClass(CHashTable *table, const char *name, size_t size,
                           bool is_public=true);
 bool CmpKernelCallback(CHashTable *table, CHashClass &record,

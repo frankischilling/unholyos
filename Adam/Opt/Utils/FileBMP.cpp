@@ -9,8 +9,8 @@ constexpr size_t BMP_HEADER_SIZE = offsetof(CFileBMP, palette);
 
 static bool BMPDimensions(const CDC *dc)
 {
-  return dc && dc->body && !(dc->flags & DCF_SCRN_BITMAP) && dc->width > 0 &&
-         dc->height > 0 && dc->width_internal >= dc->width;
+  return dc && dc->body && dc->width > 0 && dc->height > 0 &&
+         dc->width_internal >= dc->width;
 }
 
 static CFileBMP *BMPAlloc(CDC *dc, size_t size, size_t data_offset,
@@ -73,7 +73,9 @@ extern "C" CFileBMP *BMPRLE4ToCpp(CDC *dc)
   for (int64_t y = dc->height - 1; y >= 0; y--) {
     const auto *src = dc->body + y * dc->width_internal;
     for (int64_t x = 0; x < dc->width;) {
-      const uint8_t lo = x + 1 < dc->width_internal ? src[x + 1] & 15 : 0;
+      // BMPRLE4To forms the pair before checking for a one-pixel run.
+      const bool next = x + 1 < dc->width_internal || y + 1 < dc->height;
+      const uint8_t lo = next ? src[x + 1] & 15 : 0;
       const uint8_t hi = src[x] & 15;
       const uint8_t pattern = (hi << 4) | lo;
       int64_t cnt = x + 1 < dc->width ? 2 : 1;
@@ -148,8 +150,12 @@ static int64_t BMPSqr(int64_t x)
   return x * x;
 }
 
-static void BMPPaletteNew(const CBGR24 *src, uint8_t *res)
+extern "C" uint8_t *BMPPaletteNewCpp(const CFileBMP *bmp)
 {
+  auto *res = CAllocCpp(BMP_COLORS_NUM, nullptr);
+  if (!res)
+    return nullptr;
+  const auto *src = bmp->palette;
   CBGR48 palette[COLORS_NUM];
   GrPaletteGetCpp(palette);
   for (size_t i = 0; i < BMP_COLORS_NUM; i++) {
@@ -164,9 +170,10 @@ static void BMPPaletteNew(const CBGR24 *src, uint8_t *res)
       }
     }
   }
+  return res;
 }
 
-static constexpr uint8_t ms_paint_palette[BMP_COLORS_NUM] = {
+uint8_t ms_paint_palette[BMP_COLORS_NUM] = {
     0, 4, 2, 6, 1, 5, 3, 8, 7, 12, 10, 14, 9, 13, 11, 15};
 
 static uint8_t BMP24Color(const uint8_t *ptr, bool dither_probability)
@@ -186,16 +193,16 @@ static uint8_t BMP24Color(const uint8_t *ptr, bool dither_probability)
          (g >= threshold ? GREEN : 0) | (b >= threshold ? BLUE : 0);
 }
 
-static void BMPPlot(CDC *dc, int64_t x, int64_t y, uint8_t color)
+extern "C" int64_t BMP24ColorCpp(const CBGR24 *ptr, uint8_t dither_probability)
 {
-  dc->color.c0.color = color;
-  GrPlotCpp(dc, x, y);
+  return BMP24Color(reinterpret_cast<const uint8_t *>(ptr), dither_probability);
 }
 
 static bool BMPRLE4Read(CDC *dc, const uint8_t *ptr, const uint8_t *end,
                         const uint8_t *palette_map)
 {
   for (int64_t i = dc->height - 1; i >= 0; i--) {
+    auto *dst = dc->body + i * dc->width_internal;
     int64_t j = 0;
     for (;;) {
       if (end - ptr < 2)
@@ -204,15 +211,19 @@ static bool BMPRLE4Read(CDC *dc, const uint8_t *ptr, const uint8_t *end,
       // TempleOS ends a row on a zero count and skips the second byte.
       if (!cnt)
         break;
-      if (cnt > dc->width - j)
-        return false;
+      // GrPlot clips overlong runs but still updates the drawing color.
+      const int64_t left = dc->width - j;
+      const int64_t n = cnt < left ? cnt : left;
+      dc->color.c0.color = palette_map[pattern & 15];
       if (cnt == 2 && (pattern >> 4) != (pattern & 15)) {
-        BMPPlot(dc, j + 1, i, palette_map[pattern & 15]);
-        BMPPlot(dc, j, i, palette_map[pattern >> 4]);
-        j += 2;
-      } else
-        while (cnt--)
-          BMPPlot(dc, j++, i, palette_map[pattern & 15]);
+        if (n == 2)
+          dst[j + 1] = dc->color.c0.color;
+        dc->color.c0.color = palette_map[pattern >> 4];
+        if (n)
+          dst[j] = dc->color.c0.color;
+      } else if (n)
+        MemSet(dst + j, dc->color.c0.color, n);
+      j += n;
     }
   }
   return true;
@@ -226,9 +237,8 @@ extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
   if (!buf)
     return nullptr;
   const auto *bmp = reinterpret_cast<const CFileBMP *>(buf);
-  if (size < BMP_HEADER_SIZE || bmp->type != 0x4D42 || !bmp->width ||
-      bmp->width >= INT32_MAX || !bmp->height || bmp->height >= INT32_MAX ||
-      bmp->data_offset < BMP_HEADER_SIZE || bmp->data_offset > size) {
+  if (size < BMP_HEADER_SIZE || !bmp->width || bmp->width >= INT32_MAX ||
+      !bmp->height || bmp->height >= INT32_MAX || bmp->data_offset > size) {
     PutS("Invalid BMP File\n");
     Free(buf);
     return nullptr;
@@ -248,31 +258,37 @@ extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
   const size_t bytes = size - bmp->data_offset;
   CDC *res = nullptr;
   if ((rle ? h <= bytes / 2 : h <= bytes / stride) &&
-      (!indexed || use_ms_paint_palette ||
-       bmp->data_offset >= sizeof(CFileBMP)))
+      (!indexed || use_ms_paint_palette || size >= sizeof(CFileBMP)))
     res = DCNewCpp(w, h, nullptr, false);
   if (res && indexed) {
-    uint8_t map[BMP_COLORS_NUM];
-    const uint8_t *palette_map = ms_paint_palette;
-    if (!use_ms_paint_palette) {
-      BMPPaletteNew(bmp->palette, map);
-      palette_map = map;
-    }
-    if (rle) {
-      if (!BMPRLE4Read(res, ptr, buf + size, palette_map)) {
-        DCDelCpp(res);
-        res = nullptr;
-      }
-    } else
-      for (int64_t i = h - 1; i >= 0; i--)
-        for (size_t j = 0; j < stride * 2; j += 2) {
-          BMPPlot(res, j + 1, i, palette_map[*ptr & 15]);
-          BMPPlot(res, j, i, palette_map[*ptr++ >> 4]);
+    auto *map = use_ms_paint_palette ? ms_paint_palette : BMPPaletteNewCpp(bmp);
+    if (!map || (rle && !BMPRLE4Read(res, ptr, buf + size, map))) {
+      DCDelCpp(res);
+      res = nullptr;
+    } else if (!rle) {
+      // A new DC has an unclipped EQU bitmap. GrPlot leaves padding clear
+      // but the high nibble of the final pair still sets res->color.
+      for (int64_t i = h - 1; i >= 0; i--, ptr += stride) {
+        auto *dst = res->body + i * res->width_internal;
+        for (size_t j = 0; j < w / 2; j++) {
+          dst[2 * j] = map[ptr[j] >> 4];
+          dst[2 * j + 1] = map[ptr[j] & 15];
         }
-  } else if (res)
-    for (int64_t i = h - 1; i >= 0; i--, ptr += stride)
+        if (w & 1)
+          dst[w - 1] = map[ptr[w / 2] >> 4];
+        res->color.c0.color = map[ptr[stride - 1] >> 4];
+      }
+    }
+    if (!use_ms_paint_palette)
+      Free(map);
+  } else if (res) {
+    for (int64_t i = h - 1; i >= 0; i--, ptr += stride) {
+      auto *dst = res->body + i * res->width_internal;
       for (size_t j = 0; j < w; j++)
-        BMPPlot(res, j, i, BMP24Color(ptr + j * step, dither_probability));
+        dst[j] = BMP24Color(ptr + j * step, dither_probability);
+    }
+    res->color.c0.color = res->body[w - 1];
+  }
   if (!res)
     PutS("Invalid BMP File\n");
   Free(buf);

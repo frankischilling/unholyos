@@ -252,6 +252,26 @@ build/Linux/TestBoot --file-bmp-reference qemu-system-x86_64 \
   /tmp/file-bmp-reference
 ```
 
+`make test-bmp-codecs` boots the normal distribution ISO and calls the
+native bitmap functions from HolyC. The test checks the encoded bytes,
+decoded rows including padding, and final drawing color. It changes and
+restores a palette entry, checks clipping across RLE runs and repeats
+four 320 by 200 reads three times. Each timing covers `BMPRead` from a
+RedSea RAM drive. The checks compare output independently of timing.
+
+For the stock run, use the pinned checkout and original supplemental
+discs. The driver transfers Terry A. Davis's `Adam/Opt/Utils/FileBMP.HC`
+unchanged, verifies the upload and runs the same probe. It mounts disc 1
+to read the five BMP files in `Sup1Graphics` and its `VanGogh` directory.
+UnholyOS reads the installed copies under `/Home/Supplemental`.
+
+```sh
+export UNHOLYOS_TEMPLEOS_SOURCE=/path/to/TempleOS
+export UNHOLYOS_SUPPLEMENTAL_MEDIA=/path/to/discs
+build/Linux/TestBoot --bmp-codecs-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/stock-bmp-codecs
+```
+
 ## HolyC terminal
 
 Startup opens two DolDoc terminals side by side and focuses the left

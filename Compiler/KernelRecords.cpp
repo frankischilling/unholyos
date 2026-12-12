@@ -29,14 +29,15 @@ CHashClass *FindType(const char *name, CHashTable *table)
 }
 
 bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
-                     void *addr, size_t count, CHashFun *fun_ptr,const char *import_name)
+                     void *addr, size_t count, CHashFun *fun_ptr,
+                     const char *import_name, bool is_public)
 {
   auto *heap = CurrentTask()->data_heap;
   auto *var =
       reinterpret_cast<CHashGlblVar *>(CAlloc(sizeof(CHashGlblVar), heap));
   if (!var)
     return false;
-  var->sym.hash.type = HTT_GLBL_VAR | HTF_PUBLIC;
+  var->sym.hash.type = HTT_GLBL_VAR | (is_public ? HTF_PUBLIC : 0);
   var->sym.hash.str = StrNew(name, heap);
   var->sym.import_name = StrNew(import_name ? import_name : name, heap);
   if (!var->sym.hash.str || !var->sym.import_name) {
