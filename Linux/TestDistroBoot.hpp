@@ -543,6 +543,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--mesh-native" || mode == "--mesh-native-reference" ||
       mode == "--bitmap-editor" || mode == "--bitmap-editor-reference" ||
       mode == "--sprite-sidebar" || mode == "--sprite-sidebar-reference" ||
+      mode == "--sprite-transform" || mode == "--sprite-transform-reference" ||
       mode == "--supplemental-hymn-interpolation" ||
       mode == "--supplemental-hymn-interpolation-reference" ||
       mode == "--adam-heap" || mode == "--adam-heap-reference" ||
@@ -1106,6 +1107,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--mesh-native" ||
                     mode=="--bitmap-editor" ||
                     mode=="--sprite-sidebar" ||
+                    mode=="--sprite-transform" ||
                     mode=="--supplemental-sprite-conversion" ||
                     mode=="--supplemental-movie-bmp" ||
                     mode=="--supplemental-cyrillic-font" ||

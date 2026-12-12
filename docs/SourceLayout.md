@@ -3310,9 +3310,27 @@ call keeps the input bytes intact and marks the returned elements selected.
 The menu applies the matrix to the current selection or to every element
 when the selection is empty. The queue rewrite keeps the reference shape
 conversions, 32.32 coordinate transforms, bitmap resampling, and compressed
-point paths. The editor commits the transformed attachment only after it can
-pack the entire result. The bitmap helper frees the temporary packed image
-after copying it.
+point paths. Adam binds both entry points, `SpriteSetOrigin`, and the
+circle, ellipse, rectangle and bitmap helpers after compiling `SpriteEd.HC`.
+The editor commits the transformed attachment only after it can pack the
+entire result. `SpriteTransformBitMap` copies the full `DC2Sprite` allocation,
+including END, before freeing the temporary image.
+
+The kernel entry point in `GrDC.cpp` and the sprite editor use the same
+inline `Mat4x4MulXYZ` in `GrExt.hpp`. It keeps the products and sums modulo
+2^64, then takes the signed high word. The HolyC adapter reads all three
+inputs before writing any output, including when arguments alias.
+
+`SpriteEd.HC::SpriteTransformQue` builds a linked list of points for each
+transformed PolyPt, then removes adjacent duplicates and encodes the path.
+The C++ loop packs each direction as the points arrive. It compares signed
+32-bit coordinates starting at (0,0), reads the live direction and offset
+tables, and uses the original `Line` walk for gaps longer than two pixels.
+The first endpoint duplicates the preceding point. Adjacent endpoints
+require only the final point. For two steps, the arithmetic right shift
+of the endpoints' sum gives the same midpoint as the high word of the
+32.32 line walk, even for negative coordinates. A short path uses 128 bytes
+of local storage. Longer paths grow the buffer as needed.
 
 The sprite-code test compares the complete packed output for two matrices
 against the pinned TempleOS DVD. The matrices exercise rotation, scaling,

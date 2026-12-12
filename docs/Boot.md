@@ -2474,6 +2474,33 @@ do
 done
 ```
 
+## Sprite transforms
+
+`Linux/Fixtures/SpriteTransformProbe.HC` uses the record builder from
+`SpriteNativeProbe.HC` to exercise Terry A. Davis's `Adam/Gr/SpriteEd.HC`.
+Sixteen matrices cover all 29 nonterminal record types, an empty stream,
+a longer PolyPt and a mixed sprite. The probe captures the packed results
+and checks the original input, selection, queue links, origin changes,
+direct shape conversions and caller-supplied direction table entries.
+Each timing sample measures four transforms of an 8,192-step path,
+256 splines or 128 ellipses. The probe saves a result from each batch.
+
+For the drawing comparison, the probe reads both embedded sprites in
+`Sup2Hymns/deemed.HC`. It interpolates, rotates and draws eight frames
+at 640×480. Set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing
+the original discs. The host checks the file from the second disc against
+the installed source before comparing the transformed sprites and pixels.
+
+```sh
+make -j6 test-sprite-transform test-sprite-code
+build/Linux/TestBoot --sprite-transform-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/transform-stock
+for f in transform.bin transform.raw deemed.HC deemed.bin deemed.raw
+do
+  cmp "build/transform-stock/$f" "build/sprite-transform/$f"
+done
+```
+
 ## Sprite sidebar and queue editing
 
 `Linux/Fixtures/SpriteSidebarProbe.HC` calls Terry A. Davis's

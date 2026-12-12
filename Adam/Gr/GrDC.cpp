@@ -38,16 +38,10 @@ static size_t DCBodySize(const CDC *dc)
 extern "C" void Mat4x4MulXYZCpp(const int64_t *r, int64_t *_x, int64_t *_y,
                                 int64_t *_z)
 {
-  uint64_t xx = *_x, yy = *_y, zz = *_z;
-  int64_t x1 =
-      static_cast<int64_t>(r[0] * xx + r[1] * yy + r[2] * zz + r[3]) >> 32;
-  int64_t y1 =
-      static_cast<int64_t>(r[4] * xx + r[5] * yy + r[6] * zz + r[7]) >> 32;
-  int64_t z1 =
-      static_cast<int64_t>(r[8] * xx + r[9] * yy + r[10] * zz + r[11]) >> 32;
-  *_x = x1;
-  *_y = y1;
-  *_z = z1;
+  const auto p = Mat4x4MulXYZ(r, *_x, *_y, *_z);
+  *_x = p.x;
+  *_y = p.y;
+  *_z = p.z;
 }
 
 extern "C" void DCTransformCpp(CDC *dc, int64_t *_x, int64_t *_y, int64_t *_z)

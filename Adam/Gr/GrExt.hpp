@@ -40,6 +40,15 @@ extern "C" int64_t GrBlot3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
                               CDC *img);
 extern "C" int64_t *Mat4x4IdentEquCpp(int64_t *r);
 extern "C" int64_t *Mat4x4IdentNewCpp(CTask *mem_task);
+// Keep the 32.32 products modulo 2^64 until the signed high word is read.
+[[gnu::always_inline]] inline CD3I64 Mat4x4MulXYZ(const int64_t *r, uint64_t x,
+                                                  uint64_t y, uint64_t z = 0)
+{
+  return {int64_t(r[0] * x + r[1] * y + r[2] * z + r[3]) >> 32,
+          int64_t(r[4] * x + r[5] * y + r[6] * z + r[7]) >> 32,
+          int64_t(r[8] * x + r[9] * y + r[10] * z + r[11]) >> 32};
+}
+
 extern "C" void Mat4x4MulXYZCpp(const int64_t *r, int64_t *x, int64_t *y,
                                int64_t *z);
 extern "C" int64_t *Mat4x4MulMat4x4NewCpp(const int64_t *m1, const int64_t *m2,
