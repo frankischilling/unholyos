@@ -33,6 +33,7 @@
 #include "TestLanguageTemplates.hpp"
 #include "TestHorizontalLines.hpp"
 #include "TestBitmapPoints.hpp"
+#include "TestBMPCodecs.hpp"
 #include "TestBitmapTransform.hpp"
 #include "TestDictionaryMarker.hpp"
 #include "TestSunMoon.hpp"
@@ -516,6 +517,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--screen-compose" || mode == "--screen-compose-reference" ||
       mode == "--horizontal-lines" || mode == "--horizontal-lines-reference" ||
       mode == "--bitmap-points" || mode == "--bitmap-points-reference" ||
+      mode == "--bmp-codecs" || mode == "--bmp-codecs-reference" ||
       mode == "--marker-membership" || mode == "--marker-membership-reference" ||
       mode == "--bitmap-transform" || mode == "--bitmap-transform-reference" ||
       mode == "--bitmap-transform-upload" ||
@@ -1014,6 +1016,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                                                      std::getenv("THIN_PLOT_BENCH"))) ||
                     (mode=="--screen-compose" && std::getenv("GLYPH_BENCH")) ||
                     mode=="--marker-membership" || mode=="--bitmap-points" ||
+                    mode=="--bmp-codecs" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
     const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot";
@@ -1304,6 +1307,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--web-log-demos")) {
       VerifyWebLogDemos(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--bmp-codecs")) {
+      VerifyBMPCodecs(test);
       vm.Quit();
       return 0;
     }

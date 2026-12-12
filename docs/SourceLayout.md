@@ -6931,13 +6931,27 @@ with the HolyC calling convention. `CFileBMP` has a 54-byte header and
 16 four-byte palette entries. `Kernel/KernelA.hpp` includes the palette
 records from `Kernel/KernelA.HH` through `Kernel/KernelAGraphics.hpp`.
 
-`BMP24To` writes 32-bit BGR pixels, as in the reference. `BMP4To` packs
+The encoders read the backing bitmap directly, even when the DC has
+`DCF_SCRN_BITMAP` set. `BMP24To` writes 32-bit BGR pixels. `BMP4To` packs
 two pixels per byte and writes rows back to front without alignment
-padding. `BMPRead` follows the reference's padded row stride and limited
-RLE4 run format. It checks the header and pixel bounds before using the
-image. An unpadded file with too few bytes for the expected stride is
-rejected. `GR2BMPLst` uses the same frame timestamps and applies the
-reference's optional deletion flag to source frames.
+padding. `BMPRLE4To` forms a pair before deciding how many pixels to
+encode. After a 255-pixel run, the low nibble of a one-pixel pair may
+come from the next row in memory. At the end of the allocation the
+rewrite uses zero to avoid reading outside the bitmap.
+
+`BMPRead` uses the data offset and bit depth without requiring the
+two-byte signature. It checks that the header, requested palette and
+pixel data fit in the file. This rejects short unpadded rows. A new
+DC starts with an empty bitmap and the EQU raster operation, so the
+reader can fill rows directly. It clips RLE runs at the right edge
+and preserves the last drawing color even when that pixel fell outside
+the row. The palette and dither helpers share the implementation used
+by `BMPRead`. `RuntimeBMP.inc` describes their HolyC argument and return
+types. The mutable `ms_paint_palette` array has 16 byte entries.
+
+The stock DVD needs the optional utility loaded before these symbols
+exist. UnholyOS installs them at startup. `GR2BMPLst` uses the same
+frame timestamps and applies the optional deletion flag to source frames.
 
 ## Remaining structural work
 

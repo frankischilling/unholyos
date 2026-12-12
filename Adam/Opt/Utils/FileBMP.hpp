@@ -3,6 +3,7 @@
 #include "../../../Kernel/KernelA.hpp"
 
 constexpr size_t BMP_COLORS_NUM = 16;
+extern uint8_t ms_paint_palette[BMP_COLORS_NUM];
 
 struct [[gnu::packed]] CFileBMP
 {
