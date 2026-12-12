@@ -5,55 +5,55 @@ GLOBAL R2PGuestHC,P2RGuestHC,WrapGuestHC,DistSqrI64GuestHC
 GLOBAL ASinGuestHC,ACosGuestHC,SinhGuestHC,CoshGuestHC
 GLOBAL CAddGuestHC,CSubGuestHC,CMulGuestHC,CDivGuestHC
 GLOBAL CScaleGuestHC,CCopyGuestHC,CEquGuestHC,CPolyGuestHC
-GLOBAL AMathArg,AMathMag,AMathCos,AMathSin,CSubCpp,CMulCpp
-EXTERN R2PCpp,P2RCpp,DistSqrI64Cpp,_ARG,_EXP
-EXTERN CDivCpp,CCopyCpp,CEquCpp,CPolyCpp
+EXTERN DistSqrI64Cpp,_ARG,_EXP
 
 SECTION .rodata ALIGN=8
 two_pi: DQ 0x401921FB54442D18
 half:   DQ 0x3FE0000000000000
 
 SECTION .text
-HOLYC_CPP R2PGuestHC,R2PCpp,4
-HOLYC_CPP P2RGuestHC,P2RCpp,4
-
-AMathArg:
-	PUSH	RSI
-	PUSH	RDI
+; Both U0 conversions leave the last stored F64 in RAX. Without outputs
+; they preserve the caller's RAX. The order matters for shared outputs.
+R2PGuestHC:
+	MOV	RCX,[RSP+16]
+	TEST	RCX,RCX
+	JZ	.mag
+	PUSH	QWORD [RSP+32]
+	PUSH	QWORD [RSP+32]
 	CALL	_ARG
-	RET
-
-; R2P stores x*x as F64. The sum with y*y stays on the x87 stack.
-AMathMag:
-	PUSH	RDI
-	PUSH	RSI
-	FLD	QWORD [RSP+8]
-	FMUL	QWORD [RSP+8]
-	FSTP	QWORD [RSP+8]
-	FLD	QWORD [RSP]
-	FMUL	QWORD [RSP]
-	FADD	QWORD [RSP+8]
+	MOV	[RCX],RAX
+.mag:
+	MOV	RCX,[RSP+8]
+	TEST	RCX,RCX
+	JZ	.done
+	FLD	QWORD [RSP+24]
+	FMUL	QWORD [RSP+24]
+	FSTP	QWORD [RSP+24]
+	FLD	QWORD [RSP+32]
+	FMUL	QWORD [RSP+32]
+	FADD	QWORD [RSP+24]
 	FSQRT
-	FSTP	QWORD [RSP+8]
-	ADD	RSP,8
-	POP	RAX
-	RET
+	FSTP	QWORD [RCX]
+	MOV	RAX,[RCX]
+.done:
+	RET	32
 
 %macro POLAR_COMPONENT 2
-%1:
-	PUSH	RDI
-	PUSH	RSI
-	FLD	QWORD [RSP]
+	MOV	RCX,[RSP+%1]
+	TEST	RCX,RCX
+	JZ	%%skip
+	FLD	QWORD [RSP+32]
 	%2
-	FMUL	QWORD [RSP+8]
-	FSTP	QWORD [RSP+8]
-	ADD	RSP,8
-	POP	RAX
-	RET
+	FMUL	QWORD [RSP+24]
+	FSTP	QWORD [RCX]
+	MOV	RAX,[RCX]
+%%skip:
 %endmacro
 
-POLAR_COMPONENT AMathCos,FCOS
-POLAR_COMPONENT AMathSin,FSIN
+P2RGuestHC:
+	POLAR_COMPONENT 8,FCOS
+	POLAR_COMPONENT 16,FSIN
+	RET	32
 
 WrapGuestHC:
 	FLD	QWORD [REL two_pi]
@@ -127,13 +127,13 @@ HYPERBOLIC CoshGuestHC,FADD
 	MOV	RDX,[RSP+24]
 %endmacro
 
-%macro COMPLEX_SUM 1
+%macro COMPLEX_SUM 1-2 RAX
 	FLD	QWORD [RCX]
 	%1	QWORD [RDX]
-	FSTP	QWORD [RAX]
+	FSTP	QWORD [%2]
 	FLD	QWORD [RCX+8]
 	%1	QWORD [RDX+8]
-	FSTP	QWORD [RAX+8]
+	FSTP	QWORD [%2+8]
 %endmacro
 
 CAddGuestHC:
@@ -146,11 +146,6 @@ CSubGuestHC:
 	COMPLEX_SUM FSUB
 	RET	24
 
-CSubCpp:
-	MOV	RAX,RDI
-	MOV	RCX,RSI
-	COMPLEX_SUM FSUB
-	RET
 
 ; Round only the first product in each expression. When prod aliases an
 ; operand the imaginary part must read the new x through that pointer.
@@ -178,13 +173,40 @@ CMulGuestHC:
 	COMPLEX_MUL
 	RET	24
 
-CMulCpp:
-	MOV	RAX,RDI
-	MOV	RCX,RSI
-	COMPLEX_MUL
-	RET
+%macro COMPLEX_POLAR 2
+	MOV	RDX,[RBP+%1]
+	PUSH	QWORD [RDX+8]
+	PUSH	QWORD [RDX]
+	LEA	RAX,[RBP-%2-8]
+	PUSH	RAX
+	LEA	RAX,[RBP-%2]
+	PUSH	RAX
+	CALL	R2PGuestHC
+%endmacro
 
-HOLYC_CPP CDivGuestHC,CDivCpp,3
+CDivGuestHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	SUB	RSP,32
+	COMPLEX_POLAR 24,8
+	COMPLEX_POLAR 32,24
+	FLD	QWORD [RBP-24]
+	FDIVR	QWORD [RBP-8]
+	FSTP	QWORD [RBP-8]
+	FLD	QWORD [RBP-32]
+	FSUBR	QWORD [RBP-16]
+	FSTP	QWORD [RBP-16]
+	MOV	RAX,[RBP+16]
+	FLD	QWORD [RBP-16]
+	FCOS
+	FMUL	QWORD [RBP-8]
+	FSTP	QWORD [RAX]
+	FLD	QWORD [RBP-16]
+	FSIN
+	FMUL	QWORD [RBP-8]
+	FSTP	QWORD [RAX+8]
+	LEAVE
+	RET	24
 
 CScaleGuestHC:
 	MOV	RAX,[RSP+8]
@@ -196,8 +218,58 @@ CScaleGuestHC:
 	FSTP	QWORD [RAX+8]
 	RET	16
 
-HOLYC_CPP CCopyGuestHC,CCopyCpp,2
-HOLYC_CPP CEquGuestHC,CEquCpp,3
-HOLYC_CPP CPolyGuestHC,CPolyCpp,4
+CCopyGuestHC:
+	MOV	RAX,[RSP+8]
+	MOV	RCX,[RSP+16]
+	MOV	RDX,[RCX]
+	MOV	[RAX],RDX
+	MOV	RDX,[RCX+8]
+	MOV	[RAX+8],RDX
+	RET	16
+
+CEquGuestHC:
+	MOV	RAX,[RSP+8]
+	MOV	RCX,[RSP+16]
+	MOV	[RAX],RCX
+	MOV	RCX,[RSP+24]
+	MOV	[RAX+8],RCX
+	RET	24
+
+CPolyGuestHC:
+	MOV	RAX,[RSP+8]
+	MOV	R8,[RSP+16]
+	TEST	R8,R8
+	JLE	.one
+	MOV	RDX,[RSP+24]
+	MOV	RCX,[RSP+32]
+	COMPLEX_SUM FSUB
+	DEC	R8
+	JZ	.done
+	; Keep the two temporaries from CPoly. The destination may also
+	; be x or any of the zeros still to be read.
+	SUB	RSP,32
+.loop:
+	MOV	RCX,[RAX]
+	MOV	[RSP],RCX
+	MOV	RCX,[RAX+8]
+	MOV	[RSP+8],RCX
+	MOV	RCX,[RSP+64]
+	ADD	RDX,16
+	COMPLEX_SUM FSUB,RSP+16
+	MOV	R9,RDX
+	MOV	RCX,RSP
+	LEA	RDX,[RSP+16]
+	COMPLEX_MUL
+	MOV	RDX,R9
+	DEC	R8
+	JNZ	.loop
+	ADD	RSP,32
+.done:
+	RET	32
+.one:
+	MOV	RCX,0x3FF0000000000000
+	MOV	[RAX],RCX
+	MOV	QWORD [RAX+8],0
+	RET	32
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

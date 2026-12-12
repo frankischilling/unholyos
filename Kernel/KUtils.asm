@@ -266,7 +266,7 @@ GLOBAL GrRectHC,GrRectBHC,GrClampHC
 GLOBAL GrPlotHC,GrLineHC,ClipLineHC
 GLOBAL GrFloodFillHC,GrFloodFill3HC
 GLOBAL GrFillCircleHC,GrPlot3BHC,GrPlot3HC,GrLine3HC,DCThickScaleHC
-GLOBAL CircleHC,EllipseHC,GrCircleHC,GrEllipseHC,GrCircle3HC,GrEllipse3HC,ArgHC
+GLOBAL CircleHC,EllipseHC,GrCircleHC,GrEllipseHC,GrCircle3HC,GrEllipse3HC
 GLOBAL LineHC
 GLOBAL RegPolyHC
 GLOBAL GrRegPolyHC
@@ -343,7 +343,7 @@ EXTERN GrRectCpp,GrRectBCpp,GrClampCpp
 EXTERN GrPlotCpp,GrLineCpp,ClipLineCpp
 EXTERN GrFloodFillCpp,GrFloodFill3Cpp
 EXTERN GrFillCircleCpp,GrPlot3BCpp,GrPlot3Cpp,GrLine3Cpp,DCThickScaleCpp
-EXTERN CircleCpp,EllipseCpp,GrCircleCpp,GrEllipseCpp,GrCircle3Cpp,GrEllipse3Cpp,F64ArgBits
+EXTERN CircleCpp,EllipseCpp,GrCircleCpp,GrEllipseCpp,GrCircle3Cpp,GrEllipse3Cpp
 EXTERN LineCpp
 EXTERN RegPolyCpp
 EXTERN GrRegPolyCpp
@@ -745,7 +745,6 @@ HOLYC_CPP GrCircleHC,GrCircleCpp,7,1
 HOLYC_CPP GrEllipseHC,GrEllipseCpp,9,1
 HOLYC_CPP GrCircle3HC,GrCircle3Cpp,8,1
 HOLYC_CPP GrEllipse3HC,GrEllipse3Cpp,10,1
-HOLYC_CPP ArgHC,F64ArgBits,2
 HOLYC_CPP LineHC,LineCpp,10,1
 HOLYC_CPP RegPolyHC,RegPolyCpp,12,1
 HOLYC_CPP GrRegPolyHC,GrRegPolyCpp,10,1

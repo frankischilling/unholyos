@@ -5715,9 +5715,12 @@ It uses sign-extended immediate pushes for signed byte and dword values
 and uses RBX for wider constants and narrow memory loads. Call arguments
 use those forms for constants, registers, and memory addressed by the
 frame or assigned registers. A narrow register local passes its full
-register value and leaves RAX intact. Numeric conversions use the
-expression emitter. The argument and backend probes check delivered
-values and RAX at callee entry.
+register value and leaves RAX intact. For an immediate argument,
+`BackC.cpp::EmitArg` applies the integer or floating conversion from
+`OptPass3.HC` before selecting a push instruction. This keeps the
+caller's RAX intact even when the formal parameter has a different
+numeric type. `ArgumentLiteralProbe.HC` checks the incoming bits and RAX
+for zero, signed, wide and fractional arguments in JIT and AOT calls.
 
 `BackLib.HC::ICLea` pushes a string literal's address as a 32-bit
 immediate. The AOT module uses the standard absolute relocation for
@@ -5845,10 +5848,17 @@ parameter lists, default arguments, help entries and source maps stay with
 the records. If startup fails, `AdamUnstageSources` restores the compiled
 addresses before releasing the namespace.
 
-`Adam/AMath.cpp` implements coordinate conversion, squared distance,
-complex division, copying, assignment and polynomial evaluation. The assembly
-keeps x87 intermediates live across operations and returns binary64 bits
-in RAX. In `CMul`, the first product of each expression rounds to binary64.
+`Adam/AMath.cpp` checks the complex record layout, registers the entries
+and implements squared distance. `Adam/AMath.asm` uses HolyC stack arguments
+for the coordinate conversions and complex operations. `R2P` calls
+`Kernel/KMathA.asm::_ARG` with x and y and stores the angle before the
+magnitude. `P2R` stores x before y. Each leaves the last stored value in
+RAX and preserves the incoming RAX if both output pointers are null.
+
+`CDiv` converts both operands to polar form before writing either
+result. `CPoly` keeps the two temporary complex numbers from the HolyC
+loop so that the destination can overlap x or a later zero.
+In `CMul`, the first product of each expression rounds to binary64.
 The imaginary part reads both operands after the real part has been stored,
 which matters when an operand is also the destination.
 

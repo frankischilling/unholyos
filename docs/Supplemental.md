@@ -194,6 +194,13 @@ note, stops the task and checks that the speaker falls silent. It compares
 the sorted filenames and opening notes with the stock results for each
 disc. The previews stop before the rest of each score plays.
 
+`HymnDrawProbe.HC` also starts `abiding.HC` and `mightest.HC` with seed
+12345. At the first note it suspends the preview task and calls the song's
+own drawing function on a 640 by 480 canvas. The test checks the 256 beams
+and the rotating flower against the original DVD at beats 0, 0.125, 0.625
+and 3.375. The raw captures contain four consecutive indexed frames per
+song. The preview resumes before the test stops the task.
+
 `Sup1Hymns/battlehymnsolo.HC` reads binary 1 from
 `::/Demo/Graphics/SpritePut.HC.Z` through `DocBinPtrRst` in
 `Adam/DolDoc/DocBin.HC`. The distribution includes that source and its
