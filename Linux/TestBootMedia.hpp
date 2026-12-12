@@ -195,6 +195,9 @@ constexpr std::string_view compiler_home_startup_name = "__unholyos_sysv.MakeHom
 constexpr const char *adam_math_names[]{
     "R2P","P2R","Wrap","DistSqrI64","ASin","ACos","Sinh","Cosh",
     "CAdd","CSub","CMul","CDiv","CScale","CCopy","CEqu","CPoly"};
+constexpr const char *adam_task_names[]{
+    "TaskMemAlloced", "TaskMemUsed", "HeapRep", "IsInHeapCtrl",
+    "HeapCtrlWalk", "IsInHeap", "HeapWalk", "TaskRepTask", "TaskRep"};
 constexpr std::string_view compiler_status_name =
     "__unholyos_compiler.CInitStatus";
 constexpr std::string_view compiler_types_name = "internal_types_table";
@@ -446,7 +449,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   const auto records = CompilerRecords(expected);
   std::set<std::string> import_names, export_names;
   constexpr std::string_view holyc_import_names[]{
-      "Arg",
+      "Arg", "PutChars",
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
       "GrEllipse3", "GrRegPoly3", "PopUpColor", "PopUpColorDither",
       "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPrint3",
@@ -639,6 +642,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "pf_array", "pf_cpu", "pf_buf_in_ptr", "pf_depth",
                                          "pf_prof_active"};
   for (const std::string name : adam_math_names)
+    expected_exports.insert("__unholyos_holyc."+name+"Guest");
+  for (const std::string name : adam_task_names)
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));

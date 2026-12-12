@@ -27,6 +27,15 @@ export CScaleGuestHC __unholyos_holyc.CScaleGuest
 export CCopyGuestHC __unholyos_holyc.CCopyGuest
 export CEquGuestHC __unholyos_holyc.CEquGuest
 export CPolyGuestHC __unholyos_holyc.CPolyGuest
+export TaskMemAllocedGuestHC __unholyos_holyc.TaskMemAllocedGuest
+export TaskMemUsedGuestHC __unholyos_holyc.TaskMemUsedGuest
+export HeapRepGuestHC __unholyos_holyc.HeapRepGuest
+export IsInHeapCtrlGuestHC __unholyos_holyc.IsInHeapCtrlGuest
+export HeapCtrlWalkGuestHC __unholyos_holyc.HeapCtrlWalkGuest
+export IsInHeapGuestHC __unholyos_holyc.IsInHeapGuest
+export HeapWalkGuestHC __unholyos_holyc.HeapWalkGuest
+export TaskRepTaskGuestHC __unholyos_holyc.TaskRepTaskGuest
+export TaskRepGuestHC __unholyos_holyc.TaskRepGuest
 export GrHLineGuestHC __unholyos_holyc.GrHLineGuest
 export GrVLineGuestHC __unholyos_holyc.GrVLineGuest
 export GrPlotGuestHC __unholyos_holyc.GrPlotGuest
@@ -495,6 +504,7 @@ import holyc ExitHC Exit
 import holyc _LN Ln
 import holyc _EXP Exp
 import holyc _ARG Arg
+import holyc PutCharsHC PutChars
 import holyc SilentHC Silent
 import holyc MoveHC Move
 import holyc CopyTreeHC CopyTree

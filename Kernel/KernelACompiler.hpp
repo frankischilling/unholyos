@@ -73,6 +73,7 @@ struct CExeGlblAlias
   const char *name;
   uint8_t *data;
   int64_t size;
+  const CExeGlblAlias *next = nullptr;
 };
 
 struct CIntermediateCode;

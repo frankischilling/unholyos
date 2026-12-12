@@ -10,6 +10,7 @@
 #include "TestSupplementalRaw.hpp"
 #include "TestSupplementalBinRep.hpp"
 #include "TestSupplementalRuntime.hpp"
+#include "TestSupplementalDebugAdam.hpp"
 #include "TestSupplementalBMPView.hpp"
 #include "TestSpriteGames.hpp"
 #include "TestBoardGames.hpp"
@@ -83,6 +84,7 @@
 #include "TestFillTri.hpp"
 #include "TestFloatBranches.hpp"
 #include "TestAdamMathNative.hpp"
+#include "TestAdamHeap.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
 #include "TestPoleZeros.hpp"
@@ -503,6 +505,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--fill-tri" || mode == "--fill-tri-reference" ||
       mode == "--float-branches" || mode == "--float-branches-reference" ||
       mode == "--adam-math-native" || mode == "--adam-math-native-reference" ||
+      mode == "--adam-heap" || mode == "--adam-heap-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
@@ -576,6 +579,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--supplemental-sprite-conversion" || mode == "--supplemental-sprite-conversion-reference" ||
       mode == "--supplemental-key-help" || mode == "--supplemental-key-help-reference" ||
       mode == "--supplemental-hd-compile" || mode == "--supplemental-hd-compile-reference" ||
+      mode == "--supplemental-debug-adam" || mode == "--supplemental-debug-adam-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
       mode == "--web-log-demos" || mode == "--web-log-demos-reference" ||
@@ -1046,6 +1050,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--register-arithmetic" ||
                     mode=="--float-branches" ||
                     mode=="--adam-math-native" ||
+                    mode=="--adam-heap" ||
                     mode.starts_with("--supplemental-hymns") ||
                     mode=="--window-points" ||
                     mode=="--bitmap-transform-upload", false, {},
@@ -1361,6 +1366,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--adam-heap")) {
+      VerifyAdamHeap(test);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--adam-math-native")) {
       VerifyAdamMathNative(test);
       vm.Quit();
@@ -1520,6 +1530,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--supplemental-debug-adam")) {
+      VerifySupplementalDebugAdam(test,media);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--supplemental-hd-compile")) {
       VerifySupplementalHDCompile(test);
       vm.Quit();
@@ -1664,11 +1679,17 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
             "Original StartOS.HC did not return to the kernel");
       test.wait_text("AutoComplete is in StandBy");
       test.cmd(R"("Adam startup %d %d\n",40+2,Bt(&sys_run_level,RLf_HOME);)");
-      auto cells=test.wait_text("Adam startup 42 1");
+      test.wait_text("Adam startup 42 1");
       if (hard_drive) {
         test.cmd(R"("Adam Tmp %d\n",DrvIsWritable && IsDir("/Tmp");)");
-        cells=test.wait_text("Adam Tmp 1");
+        test.wait_text("Adam Tmp 1");
       }
+      // TermBttnNew gets these bounds from the sprite in WallPaper.HC.
+      test.cmd(
+          "CCtrl *term_ctrl=CtrlFindUnique(sys_winmgr_task,CTRLT_GENERIC);");
+      test.cmd(R"("Term %d %d %d %d\n",term_ctrl->left,term_ctrl->top,)"
+               "term_ctrl->right,term_ctrl->bottom;");
+      const auto cells = test.wait_text("Term 599 455 639 479");
       std::ofstream(dir/"original-startup.txt") << test.visible(cells);
       test.snapshot("original-startup");
       vm.Quit();

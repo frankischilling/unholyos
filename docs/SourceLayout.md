@@ -839,6 +839,16 @@ address. `PrsFunPtrNew` returns the selected companion, while existing
 allocation once. The member-list sentinel uses the same insertion and
 cleanup paths as class records.
 
+`Compiler/PrsVar.HC::PrsType` saves the symbol visible at a declaration's
+identifier. `Compiler/PrsStmt.HC::PrsGlblVarLst` uses it to decide whether
+a plain JIT `extern` already names a system export. The C++ declarator
+remembers that distinction before advancing the lexer. An outer HolyC
+function can hide a system export. In that case a new forward declaration
+in the current table must still participate in the next definition's
+header checks. This occurs when `Sup1Distro/DbgMakeAdam.HC` includes
+`AExts.HC` and later defines `Mount` in `DbgMount.HC`. An explicit
+`_extern` continues to resolve its named alias.
+
 `CmpRuntimeHeaders` also supplies the `I64 HashVal(CHash *tmph)` declaration
 from `Kernel/KernelC.HH`. Its existing kernel export and HolyC adapter now
 have typed metadata in both source execution and AOT compilation tables.
@@ -5956,10 +5966,18 @@ actually emits. A negative scaled width emits no tabs and keeps the
 reference's low-three-bit space count. Including a negative tab count
 in the allocation could leave it too small for the copied text.
 
-## Original Adam task reporting
+## Adam task reporting
 
-`Adam/TaskRep.HC` uses the unchanged recursive report from the pinned
-reference. `Kernel/MultiProc.cpp` initializes the CPU-record pointer and
+`Adam/TaskRep.cpp` follows Terry A. Davis's `Adam/TaskRep.HC`. The
+desktop keeps the original public `TaskRep` and private `TaskRepTask`
+records. Their entries in `Adam/TaskRep.asm` use the HolyC stack ABI.
+The report disables interrupts while it visits each CPU's Seth task and
+recurses over the child lists. Each child list ends at the address of the
+parent's `next_child_task` field minus the offset of `next_sibling_task`.
+The two lines per task retain the original DolDoc macro, title, flags,
+allocation count and indentation.
+
+`Kernel/MultiProc.cpp` initializes the CPU-record pointer and
 active CPU count for core zero. `Kernel/KLoad.cpp` exports both public
 names and their reference system-symbol names. The compiler resolves
 their typed global aliases through the kernel export table. Typed
@@ -6208,6 +6226,13 @@ replace itself at the same priority. The output path looks up the next
 priority again after a callback so a removed entry is never used after
 the callback returns. The input-filter and raw hooks are registered at
 kernel startup. DolDoc joins the chain from `Adam/DolDoc/MakeDoc.cpp`.
+
+`PutKey` and `PutChars` are declared `U0`. Their final RAX is visible
+through `GetRAX` and through `Adam/AMem.HC::HeapRep`. The assembly
+entries in `Kernel/KeyDev.asm` preserve RAX for empty input. A silent
+task leaves the address of its display flags. A handler that accepts
+the key supplies the result. If every handler declines the key, the
+result is the address of `keydev.put_key_head`.
 
 `Adam/Training.HC` and its translation in `Adam/Training.cpp` build
 `KeyMap` by querying the live hooks with `SCF_KEY_DESC`, sorting the
@@ -6811,7 +6836,7 @@ the unregistered defaults only if the registry replay leaves the record
 unregistered. These calls stand in for the `MakeAdam.HC` include and the
 `InsUnreg` call in `StartOS.HC` during the current native boot sequence.
 
-## Original Adam memory inspection
+## Adam memory inspection
 
 `MAlloc`, `CAlloc`, `AMAlloc`, and `ACAlloc` raise `'OutMem'` from
 their HolyC entry points when the backing heap cannot satisfy a
@@ -6831,11 +6856,21 @@ payload.
 `Adam/AMem.HC` is preserved from the pinned reference. `CmpHeapData`
 registers the non-debug `CMemUnused`, `CMemUsed`, `CMemBlk`, `CBlkPool`
 and complete `CHeapCtrl` layouts, including the zero-width aliases and
-typed free-list arrays. The inspection functions operate on the native
-allocator's actual queues and counters. Their original bare assembly
-and locked bit operations preserve interrupt state and caller-held
-locks. `test-adam-mem` runs JIT and AOT probes at 512 and 3072 MiB.
-The debug heap layout and concurrent SMP behavior remain unimplemented.
+typed free-list arrays. `Adam/AMem.cpp` implements the seven desktop
+functions on the native allocator's queues and counters. Shared heaps
+count once. Block membership includes the first byte and excludes the
+end address. `HeapCtrlWalk` checks free-list entries with the lock
+already held. `IsInHeapCtrl` preserves a caller's lock when its third
+argument is false.
+
+`HeapRep` locks the code heap before a separate data heap. It prints the
+combined bucket totals, then the code and data free lists. On success
+the HolyC function falls through after a newline. `Adam/AMem.asm` lets
+the final `PutChars` call return directly to the caller after both locks
+and the interrupt state have been restored. `test-adam-heap` checks
+the native path. `test-adam-mem` compiles the original HolyC in JIT
+and AOT probes at 512 and 3072 MiB. Debug heap traversal and concurrent
+SMP allocation still need separate coverage.
 
 `Kernel/Mem/BlkPool.cpp` exposes `BlkPoolInit` and `BlkPoolAdd` from
 Terry A. Davis's `Kernel/Mem/BlkPool.HC`. The pool reserves enough whole
@@ -7100,7 +7135,13 @@ reads the task and its screen geometry after both user terminals start.
 The original startup images execute `StartOS.HC`, which includes
 `Adam/MakeAdam.HC` and the Home startup sources. `StartOS.cpp` creates an
 Adam symbol table and binds the HolyC `gr` declaration in
-`Adam/Gr/GrGlbls.HC` to the kernel's graphics record. On this path, the
+`Adam/Gr/GrGlbls.HC` to the kernel's graphics record. It also binds
+`doldoc` in `Adam/DolDoc/MakeDoc.HC` to the 588-byte record used by
+the native document reader. After `Adam/DolDoc/DocInit.HC` initializes
+the command flags, `Compiler/Lex.cpp` can read the two references
+to the same embedded sprite in `Adam/WallPaper.HC`. Without the shared
+defaults the reader skipped the tag and binary number, so the lexer
+returned an empty argument to `Sprite3`. On this path, the
 kernel withdraws its `DocTop` export after the compiler module resolves
 its import. `Adam/DolDoc/DocRecalcLib.HC` then supplies the public HolyC
 definition. [Boot.md](Boot.md) records the build and boot checks.
