@@ -90,13 +90,14 @@ extern "C" int64_t Mat4x4NormSqr65536Cpp(const int64_t *r)
          SqrI64(sum(r + 8, 37837));
 }
 
+extern "C" int64_t DCMat4x4Norm(int64_t norm_sqr);
+
 extern "C" void DCMat4x4SetCpp(CDC *dc, int64_t *r)
 {
   if (!dc)
     dc = gr.dc;
   dc->r = r;
-  auto norm = F64SqrtBits(F64FromI64(Mat4x4NormSqr65536Cpp(r)));
-  dc->r_norm = F64ToI64(F64MulBits(norm, F64FromI64(65536)), 0x0C00);
+  dc->r_norm = DCMat4x4Norm(Mat4x4NormSqr65536Cpp(r));
 }
 
 extern "C" void DCLightingCpp(CDC *dc, CD3I32 *p1, CD3I32 *p2, CD3I32 *p3,

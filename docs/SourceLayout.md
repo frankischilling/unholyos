@@ -1371,11 +1371,14 @@ the task tree lock and releases that lock before calling the palette hook.
 
 `Adam/Gr/GrDC.cpp` carries the reference `CDC` allocation and ownership
 rules, fixed-point transforms, depth buffers, lighting, and GR
-serialization. The original `GrDC.HC` supplies those entry points to
-HolyC callers. Adam loads it after the palette, together with the
-original `Transform.DD` and `GRFiles.DD` help. Native renderer calls
-use the C++ implementations. `GrMath.cpp` supplies the matrix copy used
-by native `DCCopy`.
+serialization. Adam loads the original `GrDC.HC` after the palette,
+together with the original `Transform.DD` and `GRFiles.DD` help. It binds
+`Mat4x4MulXYZ`, both identity routines, `Mat4x4NormSqr65536` and
+`DCMat4x4Set` to kernel exports before loading `GrInitB.HC`. The last
+routine uses `GrDC.asm` to keep the square root and its multiplication
+by 65536 on the x87 stack through truncation. The default `DCTransform`
+and `DCLighting` callbacks retain their HolyC addresses. `GrMath.cpp`
+supplies the matrix copy used by native `DCCopy`.
 `CDC` retains its 32-byte on-disk header and the optional palette that
 precedes the pixel body. `DCSave` and `DCLoad` use the kernel's TempleOS
 LZW codec. The native `GRRead` checks that the serialized data fits the file.
@@ -1551,8 +1554,12 @@ the expression needs the stored value.
 
 ## Graphics transforms and refresh
 
-Adam loads the original `Adam/Gr/GrMath.HC` after `GrInitB.HC`. HolyC
-programs can call its geometry, matrix and curve routines. The AOT
+Adam loads the original `Adam/Gr/GrMath.HC` after `GrInitB.HC`. Before
+compiling `GrBitMap.HC`, it binds ten matrix routines, `DCThickScale`,
+the three symmetry routines and the four `D3I32` distance and norm
+routines to kernel exports. The compiler retains the original records,
+defaults and source maps. A failed startup restores the old entries.
+Calls already compiled within each source file keep their targets. The AOT
 compiler uses the same four point-offset arrays as the live source
 namespace. The native sprite decoder, transform editor and bitmap
 outline code also read the live eight-direction arrays.
@@ -1560,20 +1567,22 @@ outline code also read the live eight-direction arrays.
 `Adam/Gr/GrMath.cpp` follows `Mat4x4MulMat4x4Equ`, the three
 `Mat4x4Rot` routines, the scale and translation routines, and
 `DCSymmetrySet` in `GrMath.HC`. Rotations multiply in the reference
-order and store 32.32 matrix elements. Matrix multiplication skips zero
-products when the other coefficient converts exactly to binary64.
-Nonzero products and any potentially inexact conversions follow the
-same order as the reference. The dot product in `Adam/Gr/GrMath.asm`
-stores each conversion, product, and running sum as binary64 and uses
-the kernel's truncating integer conversion for the result.
-`Kernel/KMathA.asm` uses the
-x87 sine and cosine instructions from the HolyC templates. The
+order and store 32.32 matrix elements. `GrMath.asm` rounds the two
+`ToF64` inputs and each running sum to binary64. The product stays on
+the x87 stack through the addition. A separate destination lets the
+routine convert both input matrices once. If either input overlaps the
+destination, it rereads the operands for each result in column order.
+Rotations use the two active rows in increasing term order and retain
+the integer conversion and rounding of both identity rows.
+
+`GrMath.asm` and `Kernel/KMathA.asm` use the x87 sine and cosine
+instructions from the HolyC templates. The
 compiler registers both names for the reference binary64 value of pi.
 `Compiler/PrsExp.cpp` and `Compiler/BackC.cpp` translate the math intrinsics
 `Sin`, `Cos`, `Sqrt`, `SqrI64`, `MinI64`, and `MaxI64` using the opcodes
 declared in `Kernel/KernelB.HH` and emitted by `Compiler/OptPass789A.HC`.
-`D3I32Norm` follows `Adam/Gr/GrMath.HC` and returns binary64 through the
-HolyC ABI.
+`D3I32Norm` and `D3I32Dist` pass the signed integer sum directly to
+`FSQRT` and return the binary64 result through the HolyC ABI.
 
 `Refresh` in `Adam/WinMgr.cpp` waits on the window manager's completed
 frame count. It follows `Refresh` in `WinMgr.HC` for forced wakes,
@@ -1612,7 +1621,10 @@ destination, and times three identical 384-blit transformed workloads.
 `DCSymmetry3Set` and `DCReflect` follow `Adam/Gr/GrMath.HC`. The former
 passes ten fixed arguments through the HolyC adapter. Transform
 callbacks run through the HolyC stack convention, including callbacks
-assigned by guest programs.
+assigned by guest programs. Three distinct collinear points update the
+origin and preserve the previous normal. In `DCReflect` each component
+of the normal shifts right by 15 before multiplication by `d`, as in
+the code emitted for `d*dc->sym.snx>>15`.
 
 `GrHLine` and `GrVLine` in `GrBitMap.cpp` follow the depth-buffered
 spans in `GrBitMap.HC`. They interpolate 32.32 depth from the original

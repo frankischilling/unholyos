@@ -167,13 +167,8 @@ bool MakeAdam()
                        {"ODEOneStep", 1, nullptr},
                        {"ODERK4OneStep", 1, nullptr},
                        {"ODERK5OneStep", 1, nullptr}};
-  for (auto &step : steps) {
-    step.entry = reinterpret_cast<void (*)()>(CmpSysExport(step.name));
-    if (!step.entry)
-      return fail(ode_source);
-  }
   if (!AdamSourceLoad(ode_source, &retained_code) ||
-      !AdamStageSources(table, ode, steps))
+      !AdamStageKernelSources(table, ode, steps))
     return fail(ode_source);
 
   auto *factor = reinterpret_cast<CHashGlblVar *>(
