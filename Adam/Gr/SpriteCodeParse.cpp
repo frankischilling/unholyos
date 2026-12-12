@@ -8,23 +8,21 @@
 
 struct CCode2Sprite
 {
-  CCmpCtrl cc;
-  CLexFile file;
+  CCmpCtrl &cc;
+  int64_t element;
   CLexBuffer output, data, tris, color;
   char *text = nullptr;
+
+  explicit CCode2Sprite(CCmpCtrl &cc, int64_t element = -1)
+      : cc(cc), element(element)
+  {
+  }
 };
 
-[[noreturn]] static void SpriteCodeExcept(const CCmpCtrl &cc, const char *message)
-{
-  LexExceptReport(cc, message);
-  RaiseHolyC(COMPILER_ERROR);
-}
-
-static void SpriteCodeNeed(const CCmpCtrl &cc, int64_t token,
-                           const char *message)
+static void SpriteCodeNeed(CCmpCtrl &cc, int64_t token, const char *message)
 {
   if (cc.token != token)
-    SpriteCodeExcept(cc, message);
+    LexExceptCpp(cc, message);
 }
 
 static void SpriteCodeAppend(CLexBuffer &buffer, const void *data, size_t size)
@@ -74,7 +72,7 @@ static int32_t SpriteCodePoints(CCode2Sprite &source, bool depth)
   int32_t count = 0;
   while (cc.token == '(') {
     if (count == INT32_MAX)
-      SpriteCodeExcept(cc, "Too many sprite points at ");
+      LexExceptCpp(cc, "Too many sprite points at ");
     auto point = SpriteCodePoint(cc, depth);
     SpriteCodeAppend(source.data, &point, depth ? sizeof(point) : offsetof(CD3I32, z));
     ++count;
@@ -111,11 +109,11 @@ static void SpriteCodePolyPt(CCode2Sprite &source, CSprite &g)
   int64_t ch;
   while ((ch = LexGetChar(cc)) != '}') {
     if (!ch)
-      SpriteCodeExcept(cc, "Expecting '}' at ");
+      LexExceptCpp(cc, "Expecting '}' at ");
     if (ch < '0' || ch > '7')
       continue;
     if (g.npu.num == INT32_MAX)
-      SpriteCodeExcept(cc, "Too many sprite points at ");
+      LexExceptCpp(cc, "Too many sprite points at ");
     bits |= unsigned(ch - '0') << pending;
     pending += 3;
     ++g.npu.num;
@@ -139,15 +137,16 @@ static void SpriteCodeBitmap(CCode2Sprite &source, CSprite &g)
   Lex(cc);
   auto size = SpriteCodePoint(cc);
   SpriteCodeNeed(cc, ',', "Expecting ',' at ");
-  if (size.x < 0 || size.y < 0)
-    SpriteCodeExcept(cc, "Invalid bitmap dimensions at ");
+  const bool pack = source.element == -1;
+  if (pack && (size.x < 0 || size.y < 0))
+    LexExceptCpp(cc, "Invalid bitmap dimensions at ");
   const size_t pitch = (size_t(size.x) + 7) & ~size_t{7};
-  const size_t extent = pitch * size.y;
+  const size_t extent = pack ? pitch * size.y : SIZE_MAX;
   g.pwhu.pwh = {{SPT_BITMAP,p.x,p.y},size.x,size.y};
   int64_t ch;
   while ((ch = LexGetChar(cc)) != '}') {
     if (!ch)
-      SpriteCodeExcept(cc, "Expecting '}' at ");
+      LexExceptCpp(cc, "Expecting '}' at ");
     if (source.data.Size() == extent)
       continue;
     if ('0' <= ch && ch <= '9')
@@ -163,8 +162,10 @@ static void SpriteCodeBitmap(CCode2Sprite &source, CSprite &g)
   }
   cc.flags |= CCF_USE_LAST_U16;
   Lex(cc);
-  if (source.data.Size() != extent)
-    SpriteCodeExcept(cc, "Bitmap has too few pixels at ");
+  // Code2SpriteElem returns all supplied pixels. Only the packed stream
+  // needs the full declared extent for SpriteQue2Sprite's copy.
+  if (pack && source.data.Size() != extent)
+    LexExceptCpp(cc, "Bitmap has too few pixels at ");
 }
 
 static void SpriteCodeMesh(CCode2Sprite &source, CSprite &g)
@@ -186,7 +187,7 @@ static void SpriteCodeMesh(CCode2Sprite &source, CSprite &g)
   CLexBuffer &mesh = source.tris;
   while (cc.token == '(') {
     if (triangles == INT32_MAX)
-      SpriteCodeExcept(cc, "Too many mesh triangles at ");
+      LexExceptCpp(cc, "Too many mesh triangles at ");
     CMeshTri tri{int32_t(SpriteCodeColor(source, ',')),{}};
     for (int i = 0; i < 3; ++i) {
       SpriteCodeNeed(cc, ',', "Expecting ',' at ");
@@ -324,7 +325,7 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
       size_t ignored;
       source.text = LexExtStr(cc, ignored);
       if (!source.text)
-        SpriteCodeExcept(cc, "Expecting string at ");
+        LexExceptCpp(cc, "Expecting string at ");
       size_t len = 0;
       while (source.text[len])
         ++len;
@@ -343,7 +344,7 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
       bool spline = type != SPT_POLYLINE;
       auto points = SpriteCodePoints(source, spline);
       if (points < 2)
-        SpriteCodeExcept(cc, "Expecting point at ");
+        LexExceptCpp(cc, "Expecting point at ");
       if (spline) {
         bool closed = SpriteCodeExpression(cc, false);
         bool cubic = type == SPT_BSPLINE3 || type == SPT_BSPLINE3_CLOSED;
@@ -369,7 +370,7 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
       size = g.type == SPT_MESH ? sizeof(g.mu) : sizeof(g.pmu);
       break;
     default:
-      SpriteCodeExcept(cc, "Expecting '}' at ");
+      LexExceptCpp(cc, "Expecting '}' at ");
     }
   }
   SpriteCodeNeed(cc, '}', "Expecting '}' at ");
@@ -382,6 +383,14 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
 
 extern "C" void Code2SpriteBodyCpp(CCode2Sprite *source)
 {
+  if (source->element != -1) {
+    // Single records include the two queue links before CSprite.start.
+    const uint64_t links[2]{};
+    static_assert(sizeof(links) == offsetof(CSprite, type));
+    SpriteCodeAppend(source->output, links, sizeof(links));
+    Code2SpriteElem(*source, source->element);
+    return;
+  }
   auto &cc = source->cc;
   auto *symbols = cc.htc.hash_table_lst;
   do {
@@ -393,7 +402,7 @@ extern "C" void Code2SpriteBodyCpp(CCode2Sprite *source)
                      ? HashFind(cc.cur_str, gr.sprite_hash, SPHT_ELEM_CODE)
                      : nullptr;
     if (!elem)
-      SpriteCodeExcept(cc, "Expecting sprite element type name at ");
+      LexExceptCpp(cc, "Expecting sprite element type name at ");
     cc.htc.hash_table_lst = symbols;
     if (Lex(cc) == '{')
       Code2SpriteElem(*source, reinterpret_cast<CHashGeneric *>(elem)->user_data0);
@@ -402,30 +411,79 @@ extern "C" void Code2SpriteBodyCpp(CCode2Sprite *source)
 
 extern "C" void Code2SpriteBodyHC();
 
+static bool SpriteParse(CCode2Sprite &source)
+{
+  const auto okay =
+      CallHolyC1Checked(reinterpret_cast<uintptr_t>(Code2SpriteBodyHC),
+                        reinterpret_cast<uintptr_t>(&source));
+  Free(source.text);
+  return okay;
+}
+
+extern "C" CSprite *Code2SpriteElemCpp(CCmpCtrl *cc, int64_t type)
+{
+  if (!cc || type <= SPT_END || type >= SPT_TYPES_NUM)
+    RaiseHolyC(COMPILER_ERROR);
+  uint64_t error;
+  {
+    CCode2Sprite source(*cc, type);
+    if (SpriteParse(source)) {
+      if (auto *record = source.output.TakeString())
+        return reinterpret_cast<CSprite *>(record);
+      error = 0x6D654D74754FULL; // OutMem
+    } else
+      error = CurrentTask()->except_ch;
+  }
+  // Code2Sprite catches syntax errors. A direct Code2SpriteElem caller
+  // owns the lexer and expects the exception after the buffers are freed.
+  RaiseHolyC(error);
+}
+
+uint8_t *Code2Sprite(CDoc *&doc, int64_t *size)
+{
+  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL || !gr.sprite_hash) {
+    if (size)
+      *size = 0;
+    return nullptr;
+  }
+  CCmpCtrl cc;
+  CLexFile file;
+  CCode2Sprite source(cc);
+  auto *task = CurrentTask();
+  LexSourceInit(cc, file, nullptr, CCF_DONT_FREE_BUF, nullptr,
+                task->hash_table);
+  bool unlock = DocLock(*doc);
+  bool okay = false;
+  if (LexAttachDoc(cc, *doc)) {
+    // LexFilePop owns a nonempty document above the initial source frame.
+    // An empty attachment is a character buffer in Compiler/Lex.HC.
+    const bool attached = cc.lex_include_stk->flags & LFSF_DOC;
+    if (!attached)
+      cc.lex_include_stk->doc = nullptr;
+    okay = SpriteParse(source);
+    if (attached) {
+      auto *input = cc.lex_include_stk;
+      while (input->next && input->next != &file)
+        input = input->next;
+      if (input == &file)
+        doc = nullptr;
+      else
+        input->doc = nullptr; // A syntax error left the draft in the editor.
+    }
+  }
+  LexSourceDel(cc);
+  if (unlock && doc)
+    DocUnlock(*doc);
+  const auto bytes =
+      okay && source.output.Put(SPT_END) ? source.output.Size() : 0;
+  auto *result =
+      bytes ? reinterpret_cast<uint8_t *>(source.output.TakeString()) : nullptr;
+  if (size)
+    *size = result ? bytes : 0;
+  return result;
+}
+
 extern "C" uint8_t *Code2SpriteCpp(CDoc *doc, int64_t *size)
 {
-  if (size)
-    *size = 0;
-  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL || !gr.sprite_hash)
-    return nullptr;
-  CCode2Sprite source;
-  auto *task = CurrentTask();
-  LexSourceInit(source.cc, source.file, nullptr, 0,
-                doc->filename.name, task->hash_table);
-  bool unlock = DocLock(*doc);
-  const bool attached = LexAttachDoc(source.cc, *doc, &source.file);
-  const bool okay = attached &&
-      CallHolyC1Checked(reinterpret_cast<uintptr_t>(Code2SpriteBodyHC),
-                       reinterpret_cast<uintptr_t>(&source));
-  Free(source.text);
-  LexSourceDel(source.cc);
-  if (unlock)
-    DocUnlock(*doc);
-  if (!okay || !source.output.Put(SPT_END))
-    return nullptr;
-  const auto bytes = source.output.Size();
-  auto *result = reinterpret_cast<uint8_t *>(source.output.TakeString());
-  if (result && size)
-    *size = bytes;
-  return result;
+  return Code2Sprite(doc, size);
 }

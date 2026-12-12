@@ -2444,6 +2444,36 @@ do
 done
 ```
 
+## Sprite text and packed records
+
+`Linux/Fixtures/SpriteCodecProbe.HC` calls the two element functions in
+Terry A. Davis's `Adam/Gr/SpriteCode.HC` through Adam's function table.
+It checks all 29 nonterminal types with eight inputs each. The other 24
+cases cover short documents, exceptions from the element reader and
+errors caught by `Code2Sprite`. Each short document also has a separate
+bitmap input. The probe reads only the bytes supplied, even when the
+dimensions specify a larger bitmap. It checks the next token, queue
+links, element size, packed contents, DolDoc entries and saved text.
+It measures task memory around a marked input buffer to check when the
+lexer releases a document. The timing samples cover a 64×32 bitmap and
+a 3,000-step path in memory.
+
+The guest then loads the original `Sup1Games/AfterEgypt/WaterRock.HC`
+with `CCF_JUST_LOAD`. The host compares the installed source with the
+first supplemental disc. The probe converts all four frames from the
+original `imgs` table to text and parses them back into packed records.
+Set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing the discs.
+
+```sh
+make -j6 test-sprite-codec
+build/Linux/TestBoot --sprite-codec-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/codec-stock
+for f in codec.bin source.bin WaterRock.HC rock-source.bin rock.bin
+do
+  cmp "build/codec-stock/$f" "build/sprite-codec/$f"
+done
+```
+
 ## Mesh sprites
 
 `make -j4 test-sprite-mesh` boots the mesh test ISO and runs

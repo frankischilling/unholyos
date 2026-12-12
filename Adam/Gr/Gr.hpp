@@ -212,7 +212,7 @@ extern "C" int64_t SpriteSizeCpp(const uint8_t *elems);
 extern "C" int64_t SpriteTypeMaskCpp(const uint8_t *elems);
 extern "C" void SpriteSelAllCpp(uint8_t *elems, uint8_t val);
 extern "C" void Sprite2CodeCpp(CDoc *doc, const uint8_t *elems);
-extern "C" uint8_t *Code2SpriteCpp(CDoc *doc, int64_t *size);
+uint8_t *Code2Sprite(CDoc *&doc, int64_t *size);
 extern "C" uint8_t *DC2SpriteCpp(CDC *tmpb);
 extern "C" void Sprite3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
                            const uint8_t *elems, uint8_t just_one_elem);

@@ -3186,19 +3186,37 @@ attachment. Scrolling tags and the sprite editor remain pending.
 `Gr.HH`, including the 16-byte queue prefix and the overlaid element
 records. `SpriteNew.cpp` exposes the queued-element size and summary.
 `SpriteCode.cpp` writes the text form used by the sprite editor.
-`Sprite2Code` validates the packed stream before it writes.
+`Sprite2Code` calls `SpriteElem2Code` for each record and reads the live
+record size after writing it. Each bitmap byte and path digit creates a
+separate DolDoc insertion, including padding and transparent pixels.
 `SpriteCodeParse.cpp` translates `Code2Sprite` and `Code2SpriteElem` from
 `SpriteCode.HC`. `GrInitB.cpp` builds the private 512-bucket name table from
 the reference list. The parser uses the HolyC expression compiler for
 coordinates and reads bitmap and polypoint payloads through the DolDoc lexer.
-Adam compiles Terry A. Davis's original `SpriteCode.HC` after
-`SpriteBitMap.HC`. Its `Sprite2Code` and `Code2Sprite` are available to
-HolyC callers. The compiler module supplies the lexer and expression entry
+After `SpriteBitMap.HC`, Adam compiles Terry A. Davis's original
+`SpriteCode.HC` and binds all four functions. The writers use kernel
+adapters in `Kernel/KUtils.asm`. The readers use the compiler module and
+`SpriteCode.asm`. Only `Sprite2Code` and `Code2Sprite` are public.
+`Code2SpriteElem` uses the caller's lexer, leaves it on the semicolon
+and returns a record with two zeroed queue links. A standalone bitmap
+record keeps the number of pixels in the input, even when the dimensions
+specify a different count. The reader propagates a lexer exception after
+freeing its temporary buffers.
+
+The compiler module supplies the lexer and expression entry
 points in `Compiler/Lex.HC`, `LexLib.HC`, `PrsExp.HC`, `CMisc.HC`, and
 `CExcept.HC` through HolyC stack adapters. The bootstrap compiler keeps its
 native parser state in the active operation's stack frame.
-The C++ editor's parser reports the location, returns null, and clears the
-optional size after a syntax error. It rejects an underfilled bitmap before
+As in `Compiler/Lex.HC`, `Code2Sprite` attaches the document above the
+initial source frame. `LexFilePop` releases a nonempty source when the
+lexer reaches its end. An empty document stays with the caller. An early
+syntax error leaves the unread draft available for editing. The C++ editor
+clears its pointer when the lexer releases the document, so it cannot
+reopen or delete a released draft.
+
+`Code2Sprite` writes the optional size after evaluating all expressions.
+It reports the location, returns null and clears the size after a syntax
+error. It rejects an underfilled bitmap before
 packing it. The reference packer
 copies the full extent declared in the header even when the source supplies
 fewer pixels. The host bootstrap puts the parser in the loaded compiler
@@ -3207,7 +3225,8 @@ module to fit below the DVD loader.
 `SpriteEd.cpp` translates `Sprite2SpriteQue`, `SpriteQue2Sprite`,
 `SpriteEdUpdate`, and `SpriteEdText` from `SpriteEd.HC`. It preserves the
 queue and attachment when the text dialog is canceled. A failed parse opens a
-diagnostic document and returns to the same draft. The in-memory document link
+diagnostic document and returns to the draft if it still exists. The
+in-memory document link
 and Terry A. Davis's `Doc/SpriteEdText.DD` keep the original target and bytes.
 The media builder stores the help document as `Doc/SpriteEdText.DD.Z`.
 It allocates the replacement before releasing the existing attachment.

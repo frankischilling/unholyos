@@ -95,6 +95,7 @@
 #include "TestBitmapNative.hpp"
 #include "TestSpriteRecords.hpp"
 #include "TestSpriteNative.hpp"
+#include "TestSpriteCodec.hpp"
 #include "TestAdamHeap.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
@@ -540,6 +541,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--bitmap-native" || mode == "--bitmap-native-reference" ||
       mode == "--sprite-records" || mode == "--sprite-records-reference" ||
       mode == "--sprite-native" || mode == "--sprite-native-reference" ||
+      mode == "--sprite-codec" || mode == "--sprite-codec-reference" ||
       mode == "--supplemental-hymn-interpolation" ||
       mode == "--supplemental-hymn-interpolation-reference" ||
       mode == "--adam-heap" || mode == "--adam-heap-reference" ||
@@ -1099,6 +1101,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--bitmap-native" ||
                     mode=="--sprite-records" ||
                     mode=="--sprite-native" ||
+                    mode=="--sprite-codec" ||
                     mode=="--supplemental-sprite-conversion" ||
                     mode=="--supplemental-movie-bmp" ||
                     mode=="--supplemental-cyrillic-font" ||
@@ -1474,6 +1477,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-hymn-interpolation")) {
       VerifyHymnInterpolation(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--sprite-codec")) {
+      VerifySpriteCodec(test);
       vm.Quit();
       return 0;
     }

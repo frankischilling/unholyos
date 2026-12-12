@@ -178,7 +178,7 @@ constexpr std::string_view compiler_public_names[]{
     "LexExpressionI64", "LexExpressionF64", "LexExtStr",
     "LexD2I32", "LexD3I32",
     "EdCodeTools2", "EdPopUpChSC", "EdCodeTools", "CtrlSliderGet",
-    "TemplateCtrlSlider", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
+    "TemplateCtrlSlider", "Code2SpriteElem", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
     "SpriteEdUpdate", "SpriteSetOrigin", "SpriteSetSettings", "SpriteEdText", "SpriteSelUnselShiftPts",
     "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",

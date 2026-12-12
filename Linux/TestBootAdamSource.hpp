@@ -193,7 +193,11 @@ public:
                              "Sprite2DC",
                              "SpriteInterpolate",
                              "DocSprite",
-                             "Sprite"})
+                             "Sprite",
+                             "SpriteElem2Code",
+                             "Sprite2Code",
+                             "Code2SpriteElem",
+                             "Code2Sprite"})
       native_entries.emplace(name, symbols.exports.at(name));
     for (const auto *name :
          {"GrHLine", "GrVLine", "GrPlot", "GrPeek", "GrPlot3B", "GrPlot3"})
