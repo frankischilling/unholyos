@@ -40,6 +40,7 @@ public:
                     {"GrFloodFill",symbols.exports.at("__unholyos_holyc.GrFloodFillGuest")},
                     {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")},
                     {"GrBlot3",symbols.exports.at("__unholyos_holyc.GrBlot3Guest")}};
+    sprite_sizes_slot = symbols.exports.at("sprite_source_sizes");
     saved_entries = {{"GrBlot", symbols.exports.at("gr_blot_source")},
                      {"DCDiff", symbols.exports.at("dc_diff_source")},
                      {"GrFloodFill", symbols.exports.at("gr_flood_fill_source")},
@@ -174,7 +175,14 @@ public:
                              "DrawStdMs",
                              "DrawWaitMs",
                              "GRScrnCaptureRead",
-                             "GRScrnCaptureWrite"})
+                             "GRScrnCaptureWrite",
+                             "SpriteElemQuedBaseSize",
+                             "SpriteElemSize",
+                             "SpriteSize",
+                             "SpriteTypeMask",
+                             "SpriteSelAll",
+                             "DC2Sprite",
+                             "SpriteElem2Summary"})
       native_entries.emplace(name, symbols.exports.at(name));
     for (const auto *name :
          {"GrHLine", "GrVLine", "GrPlot", "GrPeek", "GrPlot3B", "GrPlot3"})
@@ -423,6 +431,7 @@ private:
   uint64_t adam_winmgr = 0, native_winmgr = 0;
   std::map<std::string,uint64_t> native_entries;
   std::map<std::string, uint64_t> saved_entries;
+  uint64_t sprite_sizes_slot;
   std::set<std::string> startup_defines;
   std::pair<uint64_t, uint64_t> compiler_payload{};
   std::map<std::string, uint64_t> home_functions, home_exports;
@@ -1131,6 +1140,9 @@ private:
         sizeof(CSpriteMeshU8s), sizeof(CSpritePtMeshU8s), sizeof(CSpritePtPt),
         sizeof(CSpritePtStr), sizeof(CSpritePtStr), sizeof(CSpritePtStr)};
     const bool point_map = name == "polypt_map";
+    if (!point_map)
+      Check(Read<1>(sprite_sizes_slot)[0] == data,
+            "Native sprite routines lost Adam's element sizes");
     const auto count = point_map ? sizeof(points) : sizes.size();
     const auto size = point_map ? sizeof(points) : sizeof(sizes);
     const auto link = ReadGuestName(vm, var[3]);

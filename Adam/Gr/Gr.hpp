@@ -195,6 +195,8 @@ static_assert(offsetof(CSpritePtPtAng, angle) == 17 &&
 static_assert(sizeof(CSpritePtStr) == 9 && offsetof(CSpritePtStr, p) == 0);
 
 extern int64_t sprite_elem_base_sizes[SPT_TYPES_NUM];
+extern const int64_t *sprite_source_sizes;
+extern const uint8_t *polypt_map;
 extern "C" int64_t Gr3MeshCpp(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
                               int64_t tri_cnt, const CMeshTri *tri);
 size_t SpriteElemSize(const uint8_t *elem, size_t available);
@@ -203,7 +205,11 @@ int64_t SpriteTypeMask(const uint8_t *elems, size_t available);
 bool Sprite3(CDC &dc, int64_t x, int64_t y, int64_t z, const uint8_t *elems,
              size_t available, bool just_one_elem = false);
 
+extern "C" int64_t SpriteElemQuedBaseSize(int64_t type);
+extern "C" int64_t SpriteElemSizeCpp(const CSprite *tmpg);
 extern "C" int64_t SpriteSizeCpp(const uint8_t *elems);
+extern "C" int64_t SpriteTypeMaskCpp(const uint8_t *elems);
+extern "C" void SpriteSelAllCpp(uint8_t *elems, uint8_t val);
 extern "C" void Sprite2CodeCpp(CDoc *doc, const uint8_t *elems);
 extern "C" uint8_t *Code2SpriteCpp(CDoc *doc, int64_t *size);
 extern "C" uint8_t *DC2SpriteCpp(CDC *tmpb);

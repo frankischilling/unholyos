@@ -77,6 +77,9 @@ static constexpr CAdamGraphicsArray adam_math_arrays[]{
     {"gr_x_offsets2","I64",4}, {"gr_y_offsets2","I64",4},
 };
 
+static constexpr CAdamGraphicsArray adam_sprite_arrays[]{
+    {"polypt_map", "U8", 9}, {"sprite_elem_base_sizes", "I64", SPT_TYPES_NUM}};
+
 static const CHashGlblVar *AdamSourceGlobal(CHashTable *table,const char *name)
 {
   return reinterpret_cast<const CHashGlblVar *>(
@@ -325,10 +328,26 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
   const auto &cursor = startup.cursors[0];
   if (gr.fp_draw_ms == reinterpret_cast<uintptr_t>(cursor.original))
     gr.fp_draw_ms = reinterpret_cast<uintptr_t>(cursor.fun->exe_addr);
-  constexpr const char *sprite_records="/Adam/Gr/SpriteNew.HC";
-  if (!CmpDefine(table,"SPE_ABORT","(-1)") || !CmpDefine(table,"SPE_EXIT","0") ||
-      !CmpDefine(table,"SPE_CONT","1") || !AdamSourceLoad(sprite_records,retained_code))
+  constexpr const char *sprite_records = "/Adam/Gr/SpriteNew.HC";
+  static constexpr CAdamKernelSource records[]{
+      {"SpriteElemQuedBaseSize", 1}, {"SpriteElemSize", 1}, {"SpriteSize", 1},
+      {"SpriteTypeMask", 1},         {"SpriteSelAll", 2},   {"DC2Sprite", 1},
+      {"SpriteElem2Summary", 1}};
+  if (!CmpDefine(table, "SPE_ABORT", "(-1)") ||
+      !CmpDefine(table, "SPE_EXIT", "0") ||
+      !CmpDefine(table, "SPE_CONT", "1") ||
+      !AdamSourceLoad(sprite_records, retained_code) ||
+      !AdamGraphicsArrays(table, nullptr, adam_sprite_arrays) ||
+      !AdamStageKernelSources(table, startup.sprite_records, records))
     return sprite_records;
+  startup.sprite_sizes =
+      reinterpret_cast<const int64_t **>(CmpSysExport("sprite_source_sizes"));
+  if (!startup.sprite_sizes)
+    return sprite_records;
+  const auto *sizes = reinterpret_cast<const int64_t *>(
+      AdamSourceGlobal(table, "sprite_elem_base_sizes")->data_addr);
+  startup.old_sprite_sizes =
+      __atomic_exchange_n(startup.sprite_sizes, sizes, __ATOMIC_ACQ_REL);
   constexpr const char *sprite_plot="/Adam/Gr/GrSpritePlot.HC";
   if (!AdamSourceLoad(sprite_plot,retained_code))
     return sprite_plot;
@@ -371,6 +390,8 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
   if (!GrInitStart(table))
     return "/Adam/Gr/GrInitB.HC";
   MeshClipBind(startup.vertices,startup.triangles);
+  polypt_map = static_cast<const uint8_t *>(
+      AdamSourceGlobal(table, "polypt_map")->data_addr);
   gr_point_offsets={
       reinterpret_cast<const int64_t *>(AdamSourceGlobal(table,"gr_x_offsets")->data_addr),
       reinterpret_cast<const int64_t *>(AdamSourceGlobal(table,"gr_y_offsets")->data_addr)};
@@ -379,6 +400,10 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
 
 void MakeGrAbort(const CGrStartup &startup)
 {
+  if (startup.sprite_sizes)
+    __atomic_store_n(startup.sprite_sizes, startup.old_sprite_sizes,
+                     __ATOMIC_RELEASE);
+  AdamUnstageSources(startup.sprite_records);
   AdamUnstageSources(startup.captures);
   AdamUnstageSources(startup.cursors);
   AdamUnstageSources(startup.composites);

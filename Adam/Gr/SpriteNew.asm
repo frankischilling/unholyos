@@ -1,0 +1,16 @@
+%include "Kernel/KernelA.inc"
+
+BITS 64
+SECTION .text
+GLOBAL SpriteElemQuedBaseSizeHC,SpriteElemSizeHC,SpriteSizeHC
+GLOBAL SpriteTypeMaskHC,SpriteSelAllHC,DC2SpriteHC,SpriteElem2SummaryHC
+EXTERN SpriteElemQuedBaseSize,SpriteElemSizeCpp,SpriteSizeCpp
+EXTERN SpriteTypeMaskCpp,SpriteSelAllCpp,DC2SpriteCpp,SpriteElem2SummaryCpp
+
+HOLYC_CPP SpriteElemQuedBaseSizeHC,SpriteElemQuedBaseSize,1
+HOLYC_CPP SpriteElemSizeHC,SpriteElemSizeCpp,1
+HOLYC_CPP SpriteSizeHC,SpriteSizeCpp,1
+HOLYC_CPP SpriteTypeMaskHC,SpriteTypeMaskCpp,1
+HOLYC_CPP SpriteSelAllHC,SpriteSelAllCpp,2
+HOLYC_CPP DC2SpriteHC,DC2SpriteCpp,1
+HOLYC_CPP SpriteElem2SummaryHC,SpriteElem2SummaryCpp,1
