@@ -5582,7 +5582,8 @@ Integer chains compare promoted 64-bit locals in their assigned
 registers. Other paths save the left operand before evaluating the
 right. Equality uses the integer bits as in
 `Compiler/OptPass789A.HC`, including floating signed zero. Floating
-relational branches follow `BackFB.HC::ICFCmpAndBranch` in `BackFA.cpp`.
+relational branches follow `BackFB.HC::ICFCmpAndBranch` in `BackFB.cpp`
+and `BackFA.cpp`.
 The selected x87 operand order governs unordered comparisons. The
 branch can compare a computed right operand while it is still on the
 x87 stack, then store it for the next comparison. Value comparisons
@@ -5591,6 +5592,28 @@ operand-lifetime model and machine-code layout remain incomplete.
 
 `ComparisonBranchProbe.HC` and `IntegerBranchProbe.HC` check branch
 results, operand visits and flags in source and guest-compiled modules.
+
+When both operands are directly addressable F64 values or literals,
+`ICFCmpAndBranch` loads the left operand first and compares the right
+against it with `FCOMIP`. The branch uses those flags after `FFREE` and
+`FINCSTP`. This leaves RAX intact. An unordered pair takes the same
+branches as a greater left operand in this sequence. The separate
+signed-bit tests against positive zero still follow `OptPass012.HC`.
+
+`BackC.cpp` follows `BackLib.HC::ICMov` for direct F64 copies and literal
+stores. It uses RBX for a memory copy or a large immediate. For a direct
+F64 argument to an integer parameter, `BackFA.cpp` pushes the source
+qword and truncates it in place with `FISTTP`. The converted argument
+also passes through RAX. `BackFB.cpp::ICFIncDec` follows `ICFPreIncDec`
+and `ICFPostIncDec` for direct operands. A used postfix expression saves
+the old value in RDX. A discarded increment leaves the new value in RAX.
+
+`make test-float-branches` checks six complete functions against stock
+machine code and runs 16 checks as source and as a loaded HolyC module.
+They cover both operand orders, infinities, NaNs, signed zero, register
+values, indexed updates and a global limit. Use
+`TestBoot --float-branches-reference` with the stock DVD to repeat the
+comparison.
 
 ## Backend instruction selection and templates
 

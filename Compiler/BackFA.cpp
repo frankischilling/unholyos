@@ -10,6 +10,39 @@ uint8_t FltArithGroup(CICode op,bool reverse)
   }
 }
 
+bool FltConst(const CIntermediateCode &node, uint64_t &bits)
+{
+  if (node.code == IC_IMM_F64)
+    bits = node.data;
+  else if (node.code == IC_IMM_I64 && IsInt(node.type))
+    bits = F64FromI64(node.data); // OptPass3.HC promotes integer literals.
+  else
+    return false;
+  return true;
+}
+
+void FltLoadConst(CCodeOut &out, uint64_t bits)
+{
+  if (auto op = ICBuiltInFloatConst(bits, GetOptionCpp(OPTf_NO_BUILTIN_CONST)))
+    out.Bytes(op & 255, op >> 8);
+  else
+    out.FloatConstant(0xDD, 0, bits); // FLD
+}
+
+bool ICFPush(CCodeOut &out, const CIntermediateCode *code,
+             const CIntermediateCode &node)
+{
+  CBranchMemory mem;
+  if (!ICBranchMemory(out, code, node, mem))
+    return false;
+  CCodeOut::CSourceLine line(out, node.line_num);
+  ICBranchMemOp(out, CMemOp::Push, RT_F64, mem);
+  out.FloatMem(0xDD, 0, 0); // FLD qword [RSP]
+  out.FloatMem(0xDD, 1, 0); // FISTTP qword [RSP]
+  out.Bytes(0x58, 0x50);    // The conversion also leaves the argument in RAX.
+  return true;
+}
+
 static void FltCompareStack(CCodeOut &out,bool reverse)
 {
   out.FloatMem(0xDD,0,reverse?1:0);
@@ -18,19 +51,29 @@ static void FltCompareStack(CCodeOut &out,bool reverse)
   out.DropPair();
 }
 
-uint8_t FltBranchCompare(CCodeOut &out,CICode op,CRawType left,CRawType right)
+uint8_t FltBranchCondition(CICode op)
 {
-  // ICFCmpAndBranch loads the right operand on top of the left.
-  out.Bytes(0x50,0x51); // PUSH RAX / PUSH RCX
-  out.ToFloat(left,1);
-  out.ToFloat(right,0);
-  FltCompareStack(out,true);
+  // ICFCmpAndBranch compares the right operand against the left.
   switch (op) {
-  case IC_LESS: return 7;        // JA
-  case IC_GREATER_EQU: return 6; // JBE
-  case IC_GREATER: return 2;     // JB
-  default: return 3;            // JAE for <=
+  case IC_LESS:
+    return 7; // JA
+  case IC_GREATER_EQU:
+    return 6; // JBE
+  case IC_GREATER:
+    return 2; // JB
+  default:
+    return 3; // JAE for <=
   }
+}
+
+uint8_t FltBranchCompare(CCodeOut &out, CICode op, CRawType left,
+                         CRawType right)
+{
+  out.Bytes(0x50, 0x51); // PUSH RAX / PUSH RCX
+  out.ToFloat(left, 1);
+  out.ToFloat(right, 0);
+  FltCompareStack(out, true);
+  return FltBranchCondition(op);
 }
 
 void FltEqualityFlags(CCodeOut &out,CRawType left,CRawType right)

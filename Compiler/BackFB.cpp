@@ -2,6 +2,36 @@
 
 extern "C" const uint32_t CMP_TEMPLATES[];
 
+bool ICFCmpAndBranch(CCodeOut &out, const CIntermediateCode *code,
+                     CIntermediateCode &branch, const CIntermediateCode &cmp)
+{
+  const auto &left = code[ICF64Value(code, cmp.left)];
+  const auto &right = code[ICF64Value(code, cmp.right)];
+  CBranchMemory lhs, rhs;
+  uint64_t a, b;
+  const bool imm1 = FltConst(left, a), imm2 = FltConst(right, b);
+  // Check both addresses before emitting either load. A computed address
+  // can call a function and must go through the expression path.
+  if ((!imm1 &&
+       (left.type != RT_F64 || !ICBranchMemory(out, code, left, lhs))) ||
+      (!imm2 &&
+       (right.type != RT_F64 || !ICBranchMemory(out, code, right, rhs))))
+    return false;
+  CCodeOut::CSourceLine line(out, cmp.line_num);
+  if (imm1)
+    FltLoadConst(out, a);
+  else
+    ICBranchMemOp(out, CMemOp::FltLoad, RT_F64, lhs);
+  if (imm2)
+    FltLoadConst(out, b);
+  else
+    ICBranchMemOp(out, CMemOp::FltLoad, RT_F64, rhs);
+  out.Bytes(0xDF, 0xF1, 0xDD, 0xC0, 0xD9, 0xF7); // FCOMIP / FFREE / FINCSTP
+  const auto cc = FltBranchCondition(cmp.code) ^ (branch.code == IC_BR_ZERO);
+  out.LabelConditionBranch(branch, cc, code[branch.right].data);
+  return true;
+}
+
 void ICFOpEqu(CCodeOut &out,CICode op,uint8_t base,int32_t disp,bool stack_result)
 {
   // ST0 already holds the right operand. FSUBR and FDIVR keep the
@@ -13,6 +43,29 @@ void ICFOpEqu(CCodeOut &out,CICode op,uint8_t base,int32_t disp,bool stack_resul
     out.Bytes(0x58);
   } else
     out.Memory(CMemOp::FltStore,RT_F64,base,16,0,disp);
+}
+
+bool ICFIncDec(CCodeOut &out, const CIntermediateCode *code,
+               const CIntermediateCode &node, bool used)
+{
+  if (node.code < IC__PP || node.code > IC_MM_ || node.locked || !node.data ||
+      node.type != RT_F64)
+    return false;
+  const auto &target = code[node.left];
+  CBranchMemory mem;
+  if (target.type != RT_F64 || !ICBranchMemory(out, code, target, mem))
+    return false;
+  CCodeOut::CSourceLine line(out, node.line_num);
+  const bool save_old = used && (node.code == IC_PP_ || node.code == IC_MM_);
+  const bool inc = node.code == IC_PP_ || node.code == IC__PP;
+  ICBranchMemOp(out, CMemOp::Load, RT_F64, mem);
+  if (save_old)
+    out.Bytes(0x48, 0x8B, 0xD0); // MOV RDX,RAX
+  ICCopyTemplate(out, inc ? CMP_TEMPLATE_INC : CMP_TEMPLATE_DEC);
+  ICBranchMemOp(out, CMemOp::Store, RT_F64, mem);
+  if (save_old)
+    out.Bytes(0x48, 0x8B, 0xC2); // MOV RAX,RDX
+  return true;
 }
 
 bool ICCopyTemplate(CCodeOut &out,CmpTemplate id)

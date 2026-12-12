@@ -167,6 +167,17 @@ then across all three sliders before releasing it. It compares the full
 restores the control list and task settings. `TestBoot --bling-reference`
 transfers the unchanged program to the stock guest.
 
+`make test-fill-tri` runs Terry A. Davis's `Sup1Videos/FillTri.HC` with
+three mouse clicks at (160,120), (172,124) and (163,130). The program
+times two passes each of 10,000 floating-point and fixed-point fills.
+The test checks the bitmap before and after Space, then draws two larger
+triangles that extend beyond the window. The floating-point version
+colors 81,906 pixels and the fixed-point version colors 82,206. Each
+640 by 480 bitmap has its own stock fingerprint. The test also checks
+the x87 comparison, argument conversion and increment in both scanline
+loops. `TestBoot --fill-tri-reference` runs the unchanged source on the
+stock DVD.
+
 `make test-supplemental-theme` plays Terry A. Davis's complete
 `Sup1Graphics/TOSTheme.HC`. It checks the tempo and staccato, the order
 of all 252 speaker events, silence at exit and restoration of the desktop

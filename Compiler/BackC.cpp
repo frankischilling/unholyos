@@ -72,17 +72,6 @@ static bool FltMemOperand(const CIntermediateCode *code,const CIntermediateCode 
   return base.code==IC_DEREF && (base.local_reg || FrameAddress(base.address));
 }
 
-static bool FltConst(const CIntermediateCode &node,uint64_t &bits)
-{
-  if (node.code==IC_IMM_F64)
-    bits=node.data;
-  else if (node.code==IC_IMM_I64 && IsInt(node.type))
-    bits=F64FromI64(node.data); // OptPass3.HC promotes integer literals.
-  else
-    return false;
-  return true;
-}
-
 static bool FltMemoryChain(const CIntermediateCode *code,uint32_t index,unsigned &budget)
 {
   if (index==NO_IC || !budget)
@@ -109,10 +98,7 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
     return EmitFloat(out,code,node.left,depth+1,slots);
   uint64_t bits;
   if (FltConst(node,bits)) {
-    if (auto op=ICBuiltInFloatConst(bits,GetOptionCpp(OPTf_NO_BUILTIN_CONST)))
-      out.Bytes(op&255,op>>8);
-    else
-      out.FloatConstant(0xDD,0,bits); // FLD
+    FltLoadConst(out,bits);
     return true;
   }
   if (node.code==IC_DEREF && node.type==RT_F64 && !node.local_reg)
@@ -306,6 +292,8 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
     out.Bytes(0x5B,0x53); // ICPop(MDF_STK) transfers the result through RBX.
     return true;
   }
+  if (node.type == RT_F64 && IsInt(type) && ICFPush(out, code, node))
+    return !out.failed;
   // BackLib.HC::ICPush can pass a ready operand without using RAX.
   // Keep the expression path for operands that need work or conversion.
   if ((node.type==RT_F64)==(type==RT_F64)) {
@@ -329,19 +317,13 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
         out.PushReg(reg);
         return true;
       }
-      if (!node.local_reg) {
-        const auto &addr=node.address;
-        CDirectAddress direct;
-        if (DirectAddress(code,node,direct)) {
-          out.PushMem(node.type,direct.base,direct.index,direct.shift,direct.disp);
-          return !out.failed;
-        }
-        if (addr.index==NO_IC) {
-          const auto base_index=addr.valid?addr.base:node.left;
-          if (const auto *symbol=RipSymbol(code,base_index,out.AOT());
-              symbol && out.PushRip(node.type,symbol,addr.disp))
-            return !out.failed;
-        }
+      CBranchMemory mem;
+      if (ICBranchMemory(out, code, node, mem)) {
+        const auto &addr = mem.address;
+        if (mem.symbol)
+          return out.PushRip(node.type, mem.symbol, addr.disp) && !out.failed;
+        out.PushMem(node.type, addr.base, addr.index, addr.shift, addr.disp);
+        return !out.failed;
       }
     }
   }
@@ -389,11 +371,14 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
   const auto &target = code[node.left], &source = code[node.right];
   auto reg = ICLocalReg(source);
   CDirectAddress dst, src;
-  if (node.type != target.type || !IsInt(target.type) || !IsInt(source.type) ||
-      !DirectAddress(code, target, dst))
+  if (node.type != target.type || !DirectAddress(code, target, dst))
     return false;
 
   const bool memory = !reg && DirectAddress(code, source, src);
+  const bool copy_float =
+      memory && target.type == RT_F64 && source.type == RT_F64;
+  if (!copy_float && (!IsInt(target.type) || !IsInt(source.type)))
+    return false;
   CCodeOut::CSourceLine line(out, node.line_num);
   if (!reg && !memory) {
     if (ICAddSubStore(out, code, source, target.type, dst))
@@ -428,8 +413,10 @@ static bool EmitMemImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
   if (node.code!=IC_ASSIGN || node.locked)
     return false;
   const auto &target=code[node.left],&source=code[node.right];
-  if (target.local_reg || node.type!=target.type || !IsInt(target.type) ||
-      source.code!=IC_IMM_I64 || !IsInt(source.type))
+  const bool fp = target.type == RT_F64 && source.code == IC_IMM_F64;
+  if (target.local_reg || node.type != target.type ||
+      (!fp && (!IsInt(target.type) || source.code != IC_IMM_I64 ||
+               !IsInt(source.type))))
     return false;
   COptAddress address=target.address;
   if (!address.valid)
@@ -442,9 +429,9 @@ static bool EmitMemImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
   const auto width=TypeSize(target.type);
   const auto value=int64_t(source.data);
   // ICMov uses a sign-extended imm32 for qwords or stages the literal in RBX.
-  if (width<8 || (INT32_MIN<=value && value<=INT32_MAX)) {
-    out.Memory(CMemOp::StoreImm,target.type,direct.base,direct.index,direct.shift,
-               direct.disp);
+  if (width < 8 || (INT32_MIN <= value && value <= INT32_MAX)) {
+    out.Memory(CMemOp::StoreImm, fp ? RT_I64 : target.type, direct.base,
+               direct.index, direct.shift, direct.disp);
     out.Immediate(source.data,width==8?4:width);
   } else {
     out.MoveImmediate(3,source.data);
@@ -1152,6 +1139,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       return Emit(out,code,node.left,depth+1,stack_slots);
     if (ICDirectIncDec(code,node))
       return EmitDirectIncDec(out,code,node,depth+1,stack_slots,true);
+    if (ICFIncDec(out, code, node, true))
+      return !out.failed;
     const auto &target = code[node.left];
     const bool postfix = op == IC_PP_ || op == IC_MM_;
     const bool inc = op == IC__PP || op == IC_PP_;
@@ -1569,6 +1558,9 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
         return !out.failed;
       }
     }
+    if (!integer && condition.code >= IC_LESS && !condition.cmp_f64_zero &&
+        ICFCmpAndBranch(out, code, branch, condition))
+      return !out.failed;
     if (integer ||
         (condition.code>=IC_LESS && !condition.cmp_f64_zero &&
          KeepFloatBranchRhs(code,code[ICF64Value(code,condition.right)]))) {
@@ -1691,7 +1683,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             break;
           }
         }
-        if (EmitLocalRegAssign(out,code,expression,false) ||
+        if (ICFIncDec(out,code,expression,false) ||
+            EmitLocalRegAssign(out,code,expression,false) ||
             EmitDirectMemAssign(out,code,expression,stack_slots) ||
             EmitMemImmediateAssign(out,code,expression,false) ||
             EmitRaxAssign(out,code,expression,false) ||
