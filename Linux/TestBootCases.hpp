@@ -215,6 +215,9 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                             std::string(failed_adam_source) + "\r\n") != std::string::npos &&
                 output.find("UnholyOS: Adam source rollback, code bytes 0x0000000000000000, data bytes 0x0000000000000000\r\n") != std::string::npos,
             "Failed Adam startup did not discard its private source namespace");
+    if (failed_adam_source == "Gr/GrBitMap.HC")
+      Check(output.find("ERROR:") == std::string::npos,
+            "The fixed-argument GrVPrint must compile before binding fails");
     const auto pml2=VerifyNativeBootStorage(output);
     uint64_t heap = VerifyHandoff(vm,output,media,registers,desktop,pml2);
     const auto symbols = ReadBootSymbols(vm);
@@ -811,7 +814,9 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"invalid-ode-factor", "adam", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
       {"failed-graphics-init", "adam", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
       {"malformed-graphics-math", "adam", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
+      {"fixed-argument-print", "adam", CBootPhase::AdamSourceFailed, "Gr/GrBitMap.HC"},
       {"malformed-graphics-primitives", "adam", CBootPhase::AdamSourceFailed, "Gr/GrPrimatives.HC"},
+      {"malformed-sprite-records", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteNew.HC"},
       {"boot-without-native-adam-sources", "desktop", CBootPhase::Desktop}};
   Check(group.empty() || std::ranges::any_of(cases, [&](const CCase &test) {
     return test.group == group;
@@ -846,6 +851,27 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
           const auto type = std::search(begin, end, definition.begin(), definition.end());
           Check(type != end, "Missing source definition of the ODE time budget");
           *type = 'I';
+        } else if (test.adam_source == "Gr/GrBitMap.HC") {
+          // In the private DVD copy, keep all four declared arguments but
+          // change who removes the argument list from the stack.
+          const auto gr = FindRedSeaEntry(original, adam_dir, "Gr");
+          const auto entry = FindRedSeaEntry(
+              original, ReadLE(original, gr + 40, 8), "GrBitMap.HC");
+          const auto begin =
+              image.begin() + ReadLE(original, entry + 40, 8) * 512;
+          const auto end = begin + ReadLE(original, entry + 48, 8);
+          constexpr std::string_view signature =
+              "public I64 GrVPrint(CDC *dc=gr.dc,I64 x,I64 y,U8 *fmt";
+          const auto start =
+              std::search(begin, end, signature.begin(), signature.end());
+          Check(start != end, "Missing GrVPrint definition");
+          const auto args = start + signature.size();
+          const auto close = std::find(args, end, '}');
+          constexpr std::string_view fixed = ") {return 0;";
+          Check(close != end && size_t(close - args) >= fixed.size(),
+                "Incomplete GrVPrint body");
+          std::fill(args, close, ' ');
+          std::copy(fixed.begin(), fixed.end(), args);
         } else if (test.adam_source == "Gr/GrInitB.HC") {
           const auto gr = FindRedSeaEntry(original, adam_dir, "Gr");
           const auto gr_dir = ReadLE(original, gr + 40, 8);

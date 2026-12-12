@@ -107,14 +107,29 @@ public:
                              "BSpline2",
                              "BSpline3",
                              "ClipLine",
+                             "GrPutChar",
+                             "GrPutS",
+                             "GrVPutS",
+                             "GrPrint",
+                             "GrVPrint",
                              "GrFillCircle",
                              "GrLine3",
+                             "GrPutChar3",
+                             "GrPrint3",
+                             "GrVPrint3",
                              "GrFillTri0",
                              "GrFillPoly3",
                              "GrRectB",
                              "GrRect3",
                              "GrBorder",
-                             "Gr3Mesh"})
+                             "GrArrow3",
+                             "GrTextBox3",
+                             "GrTextDiamond3",
+                             "Gr3Mesh",
+                             "DrawStdMs",
+                             "DrawWaitMs",
+                             "GRScrnCaptureRead",
+                             "GRScrnCaptureWrite"})
       native_entries.emplace(name, symbols.exports.at(name));
     for (const auto *name :
          {"GrHLine", "GrVLine", "GrPlot", "GrPeek", "GrPlot3B", "GrPlot3"})

@@ -1821,6 +1821,10 @@ after return. Allocation failure remains untested.
 Adam compiles Terry A. Davis's unchanged `GrComposites.HC` immediately
 after `GrPrimatives.HC`, following `Adam/Gr/MakeGr.HC`. Its top-level
 assignment installs the original HolyC `DrawStdMs` cursor callback.
+Once the 12 functions in that file have native entries, Adam updates
+`gr.fp_draw_ms` if it still points at that original body. A custom cursor
+keeps its address. `DrawWaitMs` saves and restores the color and pen
+width, and the two screen capture entries use the GR reader and writer.
 
 `GrBorder` and `GrArrow3` in `Adam/Gr/GrComposites.cpp` follow
 `GrComposites.HC`. Each arrow uses the native line walker for the shaft
@@ -1833,6 +1837,16 @@ the wings, and the shaft alone uses the caller's start offset.
 stops, and `SX` and `SY` offsets. The leading cell keeps the reference's
 preceding-byte read when a glyph is unaligned. Both raster and screen
 renderers read glyphs through the writable `text.font` pointer.
+
+Adam binds the five text routines in `GrBitMap.HC` before compiling
+`GrPrimatives.HC`, including the private `GrPutS` and `GrVPutS` helpers.
+It binds the transformed versions before compiling `GrComposites.HC`.
+The loader checks the declared argument count, ellipsis flag and stack
+cleanup convention. The four variadic print entries in `Kernel/KUtils.asm`
+pass the argument count and a pointer to the trailing slots to C++.
+Their callers remove the entire argument list. Fixed-argument entries
+remove their own slots. The compiled bodies remain available for source
+lookup, and failed startup restores the previous function addresses.
 
 `PressAKey` in `Kernel/StrB.cpp` prints the blinking prompt and
 reads a nonzero character without echo, as in `StrB.HC`.

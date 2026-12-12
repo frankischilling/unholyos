@@ -89,6 +89,7 @@
 #include "TestCurveNative.hpp"
 #include "TestDCNative.hpp"
 #include "TestFaceNative.hpp"
+#include "TestInkNative.hpp"
 #include "TestAdamHeap.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
@@ -527,6 +528,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--curve-native" || mode == "--curve-native-reference" ||
       mode == "--dc-native" || mode == "--dc-native-reference" ||
       mode == "--face-native" || mode == "--face-native-reference" ||
+      mode == "--ink-native" || mode == "--ink-native-reference" ||
       mode == "--adam-heap" || mode == "--adam-heap-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
@@ -1078,6 +1080,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--curve-native" ||
                     mode=="--dc-native" ||
                     mode=="--face-native" ||
+                    mode=="--ink-native" ||
+                    mode=="--supplemental-cyrillic-font" ||
                     mode=="--supplemental-hd-compile" ||
                     mode=="--supplemental-synth" ||
                     mode=="--adam-heap" ||
@@ -1428,6 +1432,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--face-native")) {
       VerifyFaceNative(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--ink-native")) {
+      VerifyInkNative(test);
       vm.Quit();
       return 0;
     }

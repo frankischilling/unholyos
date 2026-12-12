@@ -512,13 +512,27 @@ extern "C" CDC *DCDiffGuestCpp(CDC *base,CDC *update)
                                            reinterpret_cast<uintptr_t>(update)));
 }
 
+static inline void GrGlyphWord(uint8_t *dst, uint64_t mask, uint64_t ink,
+                               bool xor_pixels)
+{
+  uint64_t old;
+  __builtin_memcpy(&old, dst, sizeof(old));
+  const auto value = xor_pixels ? old ^ mask : old ^ ((old ^ ink) & mask);
+  __builtin_memcpy(dst, &value, sizeof(value));
+}
+
 extern "C" int64_t GrPutCharCpp(CDC *dc, int64_t x, int64_t y, uint8_t ch)
 {
   if (!dc)
     dc = gr.dc;
   constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
   CGrClip c;
-  if (!GrClipArea(dc, x, y, FONT_WIDTH, FONT_HEIGHT, false, c))
+  if (!(dc->flags &
+        (DCF_SCRN_BITMAP | DCF_LOCATE_NEAREST | DCF_RECORD_EXTENTS)) &&
+      x >= 0 && x <= dc->width - FONT_WIDTH && y >= 0 &&
+      y <= dc->height - FONT_HEIGHT)
+    c = {x, y, 0, 0, FONT_WIDTH, FONT_HEIGHT};
+  else if (!GrClipArea(dc, x, y, FONT_WIDTH, FONT_HEIGHT, false, c))
     return 0;
   if ((dc->flags & DCF_DONT_DRAW) || !dc->body)
     return 1;
@@ -545,17 +559,14 @@ extern "C" int64_t GrPutCharCpp(CDC *dc, int64_t x, int64_t y, uint8_t ch)
 
   const auto left = c.x + c.w1;
   const auto shift = (-uint64_t(c.x)) & 7;
-  if (!(dc->flags & DCF_SCRN_BITMAP) && !shift && !c.w1 &&
-      c.w2 == FONT_WIDTH) {
-    // Aligned off-screen glyphs need neither edge splitting nor coverage tests.
-    const auto keep=~gr.to_8_bits[0];
-    auto *dst=dc->body+(c.y+c.h1)*dc->width_internal+c.x;
-    for (auto j=c.h1;j<c.h2;j++,dst+=dc->width_internal) {
-      const auto mask=gr.to_8_bits[font[glyph+j]]&keep;
-      uint64_t old;
-      __builtin_memcpy(&old,dst,sizeof(old));
-      const auto value=xor_pixels ? old^mask : old^((old^color_mask)&mask);
-      __builtin_memcpy(dst,&value,sizeof(value));
+  const bool check_coverage =
+      (dc->flags & DCF_SCRN_BITMAP) && !(dc->flags & DCF_ON_TOP);
+  if (!check_coverage && !shift && !c.w1 && c.w2 == FONT_WIDTH) {
+    const auto keep = ~gr.to_8_bits[0];
+    auto *dst = dc->body + (c.y + c.h1) * dc->width_internal + c.x;
+    for (auto j = c.h1; j < c.h2; j++, dst += dc->width_internal) {
+      const auto mask = gr.to_8_bits[font[glyph + j]] & keep;
+      GrGlyphWord(dst, mask, color_mask, xor_pixels);
     }
     return 1;
   }
@@ -572,17 +583,28 @@ extern "C" int64_t GrPutCharCpp(CDC *dc, int64_t x, int64_t y, uint8_t ch)
   int64_t src=glyph-bool(shift);
   for (int64_t cell=left;;cell+=8,src++) {
     auto *dst=dc->body+(c.y+c.h1)*dc->width_internal+(cell&~7LL);
-    for (auto j=c.h1;j<c.h2;j++,dst+=dc->width_internal) {
-      if (!GrPixelVisible(dc,cell,c.y+j,false))
-        continue;
-      const auto i=src+j;
-      const uint16_t bits=(i>=0 ? font[i] : 0)|
-          (i<int64_t(sizeof(sys_font_std))-1 ? uint16_t(font[i+1])<<8 : 0);
-      const auto mask=gr.to_8_bits[(bits>>shift)&0xFF]&~leading_mask;
-      uint64_t old;
-      __builtin_memcpy(&old,dst,sizeof(old));
-      const auto value=xor_pixels ? old^mask : old^((old^color_mask)&mask);
-      __builtin_memcpy(dst,&value,sizeof(value));
+    // GrPutChar reads a little-endian word for each row. At the ends of
+    // the font, keep the single-byte loads to avoid crossing its bounds.
+    if (!check_coverage && src + c.h1 >= 0 &&
+        src + c.h2 < int64_t(sizeof(sys_font_std))) {
+      for (auto j = c.h1; j < c.h2; j++, dst += dc->width_internal) {
+        uint16_t bits;
+        __builtin_memcpy(&bits, font + src + j, sizeof(bits));
+        const auto mask = gr.to_8_bits[uint8_t(bits >> shift)] & ~leading_mask;
+        GrGlyphWord(dst, mask, color_mask, xor_pixels);
+      }
+    } else {
+      for (auto j = c.h1; j < c.h2; j++, dst += dc->width_internal) {
+        if (check_coverage && IsPixCovered0Cpp(dc->win_task, cell, c.y + j))
+          continue;
+        const auto i = src + j;
+        const uint16_t bits =
+            (i >= 0 ? font[i] : 0) |
+            (i < int64_t(sizeof(sys_font_std)) - 1 ? uint16_t(font[i + 1]) << 8
+                                                   : 0);
+        const auto mask = gr.to_8_bits[(bits >> shift) & 0xFF] & ~leading_mask;
+        GrGlyphWord(dst, mask, color_mask, xor_pixels);
+      }
     }
     if (!trailing_pixels)
       break;
@@ -592,7 +614,7 @@ extern "C" int64_t GrPutCharCpp(CDC *dc, int64_t x, int64_t y, uint8_t ch)
   return 1;
 }
 
-int64_t GrPutS(CDC *dc, int64_t x, int64_t y, const char *s)
+extern "C" int64_t GrPutS(CDC *dc, int64_t x, int64_t y, const char *s)
 {
   constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
   int64_t x0 = x, sx = 0, sy = 0, res = 0;
@@ -620,7 +642,7 @@ int64_t GrPutS(CDC *dc, int64_t x, int64_t y, const char *s)
   return res;
 }
 
-int64_t GrVPutS(CDC *dc, int64_t x, int64_t y, const char *s)
+extern "C" int64_t GrVPutS(CDC *dc, int64_t x, int64_t y, const char *s)
 {
   constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
   int64_t y0 = y, res = 0;

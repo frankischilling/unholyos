@@ -236,8 +236,14 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
   const CAdamAdapter depth_lines[]{
       {"GrHLine",6,GrHLineGuestHC,&gr_hline_source},
       {"GrVLine",6,GrVLineGuestHC,&gr_vline_source}};
-  if (!AdamSourceLoad(graphics_bitmap,retained_code) ||
-      !AdamStageSources(table,startup.depth_lines,depth_lines))
+  static constexpr CAdamKernelSource glyphs[]{{"GrPutChar", 4},
+                                              {"GrPutS", 4},
+                                              {"GrVPutS", 4},
+                                              {"GrPrint", 4, true},
+                                              {"GrVPrint", 4, true}};
+  if (!AdamSourceLoad(graphics_bitmap, retained_code) ||
+      !AdamStageSources(table, startup.depth_lines, depth_lines) ||
+      !AdamStageKernelSources(table, startup.text, glyphs))
     return graphics_bitmap;
   constexpr const char *graphics_primitives="/Adam/Gr/GrPrimatives.HC";
   auto blot3 = reinterpret_cast<void (*)()>(
@@ -250,22 +256,32 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"GrPlot3B", 4, GrPlot3BGuestHC, &gr_plot3b_source},
       {"GrPlot3", 4, GrPlot3GuestHC, &gr_plot3_source},
       {"GrBlot3", 5, blot3, blot3_source}};
-  static constexpr CAdamKernelSource fills[]{
-      {"GrFillCircle", 5}, {"GrLine3", 9}, {"GrFillTri0", 4}};
+  static constexpr CAdamKernelSource primitives[]{
+      {"GrFillCircle", 5},   {"GrLine3", 9},         {"GrPutChar3", 5},
+      {"GrPrint3", 5, true}, {"GrVPrint3", 5, true}, {"GrFillTri0", 4}};
   if (!blot3 || !blot3_source ||
       !AdamSourceLoad(graphics_primitives, retained_code) ||
       !AdamStageSources(table, startup.points, points) ||
-      !AdamStageKernelSources(table, startup.fills, fills))
+      !AdamStageKernelSources(table, startup.primitives, primitives))
     return graphics_primitives;
   constexpr const char *graphics_composites = "/Adam/Gr/GrComposites.HC";
-  static constexpr CAdamKernelSource composites[]{{"GrFillPoly3", 3},
-                                                  {"GrRectB", 5},
-                                                  {"GrRect3", 6},
-                                                  {"GrBorder", 7},
-                                                  {"Gr3Mesh", 5}};
+  static constexpr CAdamKernelSource composites[]{
+      {"GrFillPoly3", 3},    {"GrRectB", 5},   {"GrRect3", 6},
+      {"GrBorder", 7},       {"GrArrow3", 10}, {"GrTextBox3", 6},
+      {"GrTextDiamond3", 6}, {"Gr3Mesh", 5}};
+  static constexpr CAdamKernelSource cursors[]{{"DrawStdMs", 3},
+                                               {"DrawWaitMs", 3}};
+  static constexpr CAdamKernelSource captures[]{{"GRScrnCaptureRead", 4},
+                                                {"GRScrnCaptureWrite", 2}};
   if (!AdamSourceLoad(graphics_composites, retained_code) ||
-      !AdamStageKernelSources(table, startup.composites, composites))
+      !AdamStageKernelSources(table, startup.composites, composites) ||
+      !AdamStageKernelSources(table, startup.cursors, cursors) ||
+      !AdamStageKernelSources(table, startup.captures, captures))
     return graphics_composites;
+  // GrComposites.HC installed the original DrawStdMs while it loaded.
+  const auto &cursor = startup.cursors[0];
+  if (gr.fp_draw_ms == reinterpret_cast<uintptr_t>(cursor.original))
+    gr.fp_draw_ms = reinterpret_cast<uintptr_t>(cursor.fun->exe_addr);
   constexpr const char *sprite_records="/Adam/Gr/SpriteNew.HC";
   if (!CmpDefine(table,"SPE_ABORT","(-1)") || !CmpDefine(table,"SPE_EXIT","0") ||
       !CmpDefine(table,"SPE_CONT","1") || !AdamSourceLoad(sprite_records,retained_code))
@@ -320,9 +336,12 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
 
 void MakeGrAbort(const CGrStartup &startup)
 {
+  AdamUnstageSources(startup.captures);
+  AdamUnstageSources(startup.cursors);
   AdamUnstageSources(startup.composites);
-  AdamUnstageSources(startup.fills);
+  AdamUnstageSources(startup.primitives);
   AdamUnstageSources(startup.points);
+  AdamUnstageSources(startup.text);
   AdamUnstageSources(startup.depth_lines);
   AdamUnstageSources(startup.geometry);
   if (startup.prepared)

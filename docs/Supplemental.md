@@ -153,8 +153,13 @@ original source and test fixture to the stock guest. The test does not call
 `Sup1Utils/CyrillicFont.HC` to a RedSea RAM disk, verifies its expanded bytes
 and executes it through both bitmap views. It checks the generated
 `CyrillicFont.DD` against the stock length (2,209 bytes) and rolling
-fingerprint (`78C169672F1909B7`). The test saves the generated document for
-byte comparisons. For `TestBoot --supplemental-cyrillic-font-reference`,
+fingerprint (`78C169672F1909B7`). A separate HolyC probe reads those 96
+definitions from the RAM disk, temporarily installs the font and draws
+characters 0xA0 through 0xFF at all eight horizontal alignments. The
+driver checks that the previous font returns and compares the 192 by 96
+image with the individual bits of the generated definitions. It saves
+the document and `cyrillic.raw` for byte comparisons.
+For `TestBoot --supplemental-cyrillic-font-reference`,
 set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing the verified
 original disc images.
 
