@@ -769,6 +769,8 @@
       KERNEL_EXPORT("GrBorder", reinterpret_cast<uintptr_t>(GrBorderHC))
       KERNEL_EXPORT("GrArrow3", reinterpret_cast<uintptr_t>(GrArrow3HC))
       KERNEL_EXPORT("GrPutChar", reinterpret_cast<uintptr_t>(GrPutCharHC))
+      KERNEL_EXPORT("GrPutS", reinterpret_cast<uintptr_t>(GrPutSHC))
+      KERNEL_EXPORT("GrVPutS", reinterpret_cast<uintptr_t>(GrVPutSHC))
       KERNEL_EXPORT("GrPrint", reinterpret_cast<uintptr_t>(GrPrintHC))
       KERNEL_EXPORT("GrVPrint", reinterpret_cast<uintptr_t>(GrVPrintHC))
       KERNEL_EXPORT("GrPutChar3", reinterpret_cast<uintptr_t>(GrPutChar3HC))

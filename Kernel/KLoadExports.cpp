@@ -287,6 +287,7 @@ void GrBitMap4ToBitMap8HC();
 void GrHLineHC(),GrVLineHC(),GrFillTri0HC(),GrFillPoly3HC(),GrRect3HC();
 void Gr3MeshHC();
 void GrBorderHC(),GrArrow3HC(),GrPutCharHC(),GrPrintHC(),PressAKeyHC();
+void GrPutSHC(),GrVPutSHC();
 void GrVPrintHC(),GrPutChar3HC(),GrPrint3HC(),GrVPrint3HC();
 void GrTextBox3HC(),GrTextDiamond3HC();
 void Mat4x4MulXYZHC(), Mat4x4IdentEquHC(), Mat4x4IdentNewHC();

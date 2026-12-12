@@ -385,6 +385,30 @@ static void VerifySupplementalCyrillicFont(CCharacterGraphicsTest &test,const fs
   Check(data.size()==2209 && hash==0x78C169672F1909B7,
         "CyrillicFont generated different glyph definitions");
   test.snapshot("cyrillic-font");
+  test.upload(fs::absolute("Linux/Fixtures/CyrillicRasterProbe.HC"), true, true,
+              true);
+  const auto [body, count, restored] =
+      test.addresses("CYRASTER ", {192 * 96, 8, 8});
+  Check(ReadPhysical<1>(test.vm, count)[0] == 96 &&
+            ReadPhysical<1>(test.vm, restored)[0] == 1,
+        "Cyrillic font draw count or font restoration failed");
+  std::vector<uint8_t> expected(192 * 96, 15);
+  for (unsigned i = 0; i < 96; i++) {
+    const auto *line = reinterpret_cast<const char *>(data.data() + i * 23);
+    const auto glyph = std::stoull(std::string(line, 18), nullptr, 16);
+    Check(data[i * 23 + 21] == 0xA0 + i, "Unexpected Cyrillic character order");
+    const auto left = i % 12 * 16 + (i & 7), top = i / 12 * 12 + 2;
+    for (unsigned b = 0; b < 64; b++)
+      if ((glyph >> b) & 1)
+        expected[(top + b / 8) * 192 + left + b % 8] = 1;
+  }
+  const auto pixels = FileRead(CaptureGuestFile(
+      test.vm, test.dir / "cyrillic.raw", body, expected.size()));
+  Check(pixels == expected,
+        "Cyrillic raster differs from the generated glyphs");
+  test.cmd("DCDel(cy_dc);");
+  test.cmd("6*7;");
+  test.wait_text("ans=0x0000002A=42");
 }
 
 static void VerifySupplementalMovieBMP(CCharacterGraphicsTest &test,const fs::path &boot_media)

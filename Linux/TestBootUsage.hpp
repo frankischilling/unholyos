@@ -321,6 +321,7 @@ static void PrintBootUsage(const char *program)
             << " --curve-native[-reference] qemu image.iso capture-dir\n"
             << " --dc-native[-reference] qemu image.iso capture-dir\n"
             << " --face-native[-reference] qemu image.iso capture-dir\n"
+            << " --ink-native[-reference] qemu image.iso capture-dir\n"
             << " --adam-heap[-reference] qemu image.iso capture-dir\n"
             << " --window-points[-reference] qemu image.iso capture-dir\n"
             << " --cartesian[-reference] qemu image.iso capture-dir\n"

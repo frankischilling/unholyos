@@ -19,6 +19,7 @@ struct CAdamAdapter
   uint32_t arg_cnt;
   void (*entry)();
   uintptr_t *source = nullptr;
+  bool variadic = false;
 };
 
 // Bind before later files emit direct calls. Keep the compiled HolyC bodies
@@ -33,9 +34,11 @@ static bool AdamStageSources(CHashTable *table,
     const auto &a = adapters[i];
     auto *fun = reinterpret_cast<CHashFun *>(
         HashSingleTableFind(a.name, table, HTT_FUN));
+    // The caller removes the fixed arguments, argc and argv for GrPrint.
     if (!fun || !fun->exe_addr || !fun->cls.sym.dbg_info ||
-        fun->arg_cnt != a.arg_cnt || (fun->cls.flags & FF_DOT_DOT_DOT) ||
-        (fun->arg_cnt && !FunPopsArgs(*fun)) ||
+        fun->arg_cnt != a.arg_cnt ||
+        bool(fun->cls.flags & FF_DOT_DOT_DOT) != a.variadic ||
+        (a.variadic ? FunPopsArgs(*fun) : fun->arg_cnt && !FunPopsArgs(*fun)) ||
         fun->exe_addr == reinterpret_cast<uint8_t *>(a.entry))
       return false;
     functions[i] = fun;
@@ -59,6 +62,7 @@ struct CAdamKernelSource
 {
   const char *name;
   uint32_t arg_cnt;
+  bool variadic = false;
 };
 
 template <size_t Count>
@@ -72,7 +76,8 @@ static bool AdamStageKernelSources(CHashTable *table,
     auto entry = reinterpret_cast<void (*)()>(CmpSysExport(source.name));
     if (!entry)
       return false;
-    adapters[i] = {source.name, source.arg_cnt, entry};
+    adapters[i] = {source.name, source.arg_cnt, entry, nullptr,
+                   source.variadic};
   }
   return AdamStageSources(table, bindings, adapters);
 }

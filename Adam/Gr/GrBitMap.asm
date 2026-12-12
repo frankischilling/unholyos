@@ -9,6 +9,11 @@ HOLYC_CPP GrBlotHC,GrBlotGuestCpp,4
 HOLYC_CPP GrBitMap4ToBitMap8HC,GrBitMap4ToBitMap8,4
 HOLYC_CPP DCDiffHC,DCDiffGuestCpp,2
 
+GLOBAL GrPutSHC,GrVPutSHC
+EXTERN GrPutS,GrVPutS
+HOLYC_CPP GrPutSHC,GrPutS,4
+HOLYC_CPP GrVPutSHC,GrVPutS,4
+
 GLOBAL GrProbabilityDepthSpan
 
 ; GrBitMap.HC: GrHLine/GrVLine probability dither on an unobstructed
