@@ -92,6 +92,7 @@
 #include "TestInkNative.hpp"
 #include "TestCellsNative.hpp"
 #include "TestShapeNative.hpp"
+#include "TestBitmapNative.hpp"
 #include "TestAdamHeap.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
@@ -534,6 +535,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--ink-native" || mode == "--ink-native-reference" ||
       mode == "--cells-native" || mode == "--cells-native-reference" ||
       mode == "--shape-native" || mode == "--shape-native-reference" ||
+      mode == "--bitmap-native" || mode == "--bitmap-native-reference" ||
       mode == "--adam-heap" || mode == "--adam-heap-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
@@ -1088,6 +1090,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--ink-native" ||
                     mode=="--cells-native" ||
                     mode=="--shape-native" ||
+                    mode=="--bitmap-native" ||
+                    mode=="--supplemental-movie-bmp" ||
                     mode=="--supplemental-cyrillic-font" ||
                     mode=="--supplemental-hd-compile" ||
                     mode=="--supplemental-synth" ||
@@ -1450,6 +1454,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--shape-native")) {
       VerifyShapeNative(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--bitmap-native")) {
+      VerifyBitmapNative(test);
       vm.Quit();
       return 0;
     }

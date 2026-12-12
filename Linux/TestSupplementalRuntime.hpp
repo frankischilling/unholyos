@@ -1,4 +1,5 @@
 #pragma once
+#include "TestBitmapMovie.hpp"
 
 static void ChangeDVD(CMonitor &vm,const fs::path &media);
 
@@ -454,6 +455,7 @@ static void VerifySupplementalMovieBMP(CCharacterGraphicsTest &test,const fs::pa
   },"Supplemental FileBMP frame count, composite or deletion differs",900);
   test.snapshot("supplemental-movie-bmp");
   std::cout<<"Original supplemental FileBMP generated three frames from filename timestamps\n";
+  VerifyBitmapMovie(test);
 }
 
 static void VerifySupplementalEditing(CCharacterGraphicsTest &test)

@@ -223,7 +223,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     const auto symbols = ReadBootSymbols(vm);
     if (phase == CBootPhase::AdamSourceFailed)
       for (const auto *slot :
-           {"gr_flood_fill_source", "gr_line_source", "gr_blot3_source"})
+           {"gr_blot_source", "dc_diff_source", "gr_flood_fill_source",
+            "gr_line_source", "gr_blot3_source"})
         Check(!ReadPhysical<1>(vm, symbols.exports.at(slot))[0],
               (std::string(slot) + " retained a discarded HolyC entry").c_str());
     const auto compiler = VerifyCompiler(vm, dir, output, media, phase, symbols,pml2);

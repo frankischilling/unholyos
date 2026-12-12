@@ -3,11 +3,16 @@
 BITS 64
 SECTION .text
 GLOBAL GrBlotHC,GrBitMap4ToBitMap8HC,DCDiffHC
+GLOBAL GrBitMap1ToBitMap8HC,GrRayLenMinusHC,GrRayLenHC
 EXTERN GrBlotGuestCpp,GrBitMap4ToBitMap8,DCDiffGuestCpp
+EXTERN GrBitMap1ToBitMap8,GrRayLenMinus,GrRayLen
 
 HOLYC_CPP GrBlotHC,GrBlotGuestCpp,4
 HOLYC_CPP GrBitMap4ToBitMap8HC,GrBitMap4ToBitMap8,4
+HOLYC_CPP GrBitMap1ToBitMap8HC,GrBitMap1ToBitMap8,4
 HOLYC_CPP DCDiffHC,DCDiffGuestCpp,2
+HOLYC_CPP GrRayLenMinusHC,GrRayLenMinus,3
+HOLYC_CPP GrRayLenHC,GrRayLen,5
 
 GLOBAL GrPutSHC,GrVPutSHC
 EXTERN GrPutS,GrVPutS

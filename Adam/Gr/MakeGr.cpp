@@ -245,26 +245,39 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       !AdamGraphicsArrays(table, nullptr, adam_math_arrays) ||
       !AdamStageKernelSources(table, startup.geometry, geometry))
     return graphics_math;
-  constexpr const char *graphics_bitmap="/Adam/Gr/GrBitMap.HC";
-  const CAdamAdapter depth_lines[]{
-      {"GrHLine",6,GrHLineGuestHC,&gr_hline_source},
-      {"GrVLine",6,GrVLineGuestHC,&gr_vline_source}};
-  static constexpr CAdamKernelSource glyphs[]{{"GrPutChar", 4},
-                                              {"GrPutS", 4},
-                                              {"GrVPutS", 4},
-                                              {"GrPrint", 4, true},
-                                              {"GrVPrint", 4, true}};
-  if (!AdamSourceLoad(graphics_bitmap, retained_code) ||
-      !AdamStageSources(table, startup.depth_lines, depth_lines) ||
-      !AdamStageKernelSources(table, startup.text, glyphs))
-    return graphics_bitmap;
-  constexpr const char *graphics_primitives="/Adam/Gr/GrPrimatives.HC";
+  constexpr const char *graphics_bitmap = "/Adam/Gr/GrBitMap.HC";
   auto kernel_adapter = [](const char *name, uint32_t argc, const char *entry,
                            const char *source) {
     return CAdamAdapter{name, argc,
                         reinterpret_cast<void (*)()>(CmpSysExport(entry)),
                         reinterpret_cast<uintptr_t *>(CmpSysExport(source))};
   };
+  const CAdamAdapter bitmap_adapters[]{
+      kernel_adapter("GrBlot", 4, "GrBlot", "gr_blot_source"),
+      kernel_adapter("DCDiff", 2, "DCDiff", "dc_diff_source"),
+      {"GrHLine", 6, GrHLineGuestHC, &gr_hline_source},
+      {"GrVLine", 6, GrVLineGuestHC, &gr_vline_source}};
+  for (const auto &adapter : bitmap_adapters)
+    if (!adapter.entry || !adapter.source)
+      return graphics_bitmap;
+  static constexpr CAdamKernelSource bitmap[]{{"GrPlot0", 3},
+                                              {"GrPeek0", 3},
+                                              {"GrBitMap4ToBitMap8", 4},
+                                              {"GrBitMap1ToBitMap8", 4},
+                                              {"DCExt", 6},
+                                              {"GrPutChar", 4},
+                                              {"GrPutS", 4},
+                                              {"GrVPutS", 4},
+                                              {"GrPrint", 4, true},
+                                              {"GrVPrint", 4, true},
+                                              {"GrRect", 5},
+                                              {"GrRayLenMinus", 3},
+                                              {"GrRayLen", 5}};
+  if (!AdamSourceLoad(graphics_bitmap, retained_code) ||
+      !AdamStageSources(table, startup.bitmap_adapters, bitmap_adapters) ||
+      !AdamStageKernelSources(table, startup.bitmap, bitmap))
+    return graphics_bitmap;
+  constexpr const char *graphics_primitives="/Adam/Gr/GrPrimatives.HC";
   const CAdamAdapter points[]{
       {"GrPlot", 3, GrPlotGuestHC, &gr_plot_source},
       {"GrPeek", 3, GrPeekGuestHC, &gr_peek_source},
@@ -371,8 +384,8 @@ void MakeGrAbort(const CGrStartup &startup)
   AdamUnstageSources(startup.composites);
   AdamUnstageSources(startup.primitives);
   AdamUnstageSources(startup.points);
-  AdamUnstageSources(startup.text);
-  AdamUnstageSources(startup.depth_lines);
+  AdamUnstageSources(startup.bitmap);
+  AdamUnstageSources(startup.bitmap_adapters);
   AdamUnstageSources(startup.geometry);
   if (startup.prepared)
     GrInitAbort(startup.old_palette);

@@ -285,7 +285,9 @@ void SpriteElemSizeHC(),SpriteElem2SummaryHC(),Sprite2CodeHC();
 void DC2SpriteHC(),DCExtHC(),DCDiffHC(),DocGRHC();
 void GrBlot3HC(),GrBlot3GuestHC(),DCSymmetry3SetHC(),DCReflectHC();
 extern uintptr_t gr_flood_fill_source, gr_line_source, gr_blot3_source;
-void GrBitMap4ToBitMap8HC();
+extern uintptr_t gr_blot_source, dc_diff_source;
+void GrBitMap4ToBitMap8HC(), GrBitMap1ToBitMap8HC(), GrRayLenMinusHC(),
+    GrRayLenHC();
 void GrHLineHC(),GrVLineHC(),GrFillTri0HC(),GrFillPoly3HC(),GrRect3HC();
 void Gr3MeshHC();
 void GrBorderHC(),GrArrow3HC(),GrPutCharHC(),GrPrintHC(),PressAKeyHC();
