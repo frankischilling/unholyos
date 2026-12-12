@@ -78,6 +78,8 @@
 #include "TestWallPaperCtrl.hpp"
 #include "TestSliderDemo.hpp"
 #include "TestBling.hpp"
+#include "TestSupplementalTheme.hpp"
+#include "TestSupplementalHymns.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
 #include "TestPoleZeros.hpp"
@@ -432,6 +434,12 @@ static void VerifyRing3Demo(CCharacterGraphicsTest &test)
   std::cout << "Ring3.HC completed two round trips and restored the GP handler\n";
 }
 
+static bool DistroHardDrive(std::string_view mode)
+{
+  return mode == "--distro-hd-boot" || mode == "--original-startup-hd" ||
+         mode == "--supplemental-hymns-hd";
+}
+
 static bool IsDistroBootMode(std::string_view mode)
 {
   return mode == "--to-the-front" || mode == "--to-the-front-reference" ||
@@ -486,6 +494,9 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--wallpaper-ctrl" || mode == "--wallpaper-ctrl-reference" ||
       mode == "--slider-demo" || mode == "--slider-demo-reference" ||
       mode == "--bling" || mode == "--bling-reference" ||
+      mode == "--supplemental-theme" || mode == "--supplemental-theme-reference" ||
+      mode == "--supplemental-hymns" || mode == "--supplemental-hymns-reference" ||
+      mode == "--supplemental-hymns-hd" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
@@ -1027,6 +1038,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--bmp-codecs" ||
                     mode=="--assignment-address" ||
                     mode=="--register-arithmetic" ||
+                    mode.starts_with("--supplemental-hymns") ||
                     mode=="--window-points" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
@@ -1323,6 +1335,16 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--bling")) {
       VerifyBling(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-theme")) {
+      VerifySupplementalTheme(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-hymns")) {
+      VerifySupplementalHymns(test,media);
       vm.Quit();
       return 0;
     }

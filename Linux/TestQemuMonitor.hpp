@@ -117,6 +117,15 @@ public:
       // Keep the guest RTC running through host wall-clock corrections.
       constexpr auto rtc = "clock=rt";
       if (iso.empty() && !disk.empty()) {
+        if (debugcon) {
+          execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp",
+                 cpus, "-m", memory, "-rtc", rtc, "-boot", "c", "-drive",
+                 ata.c_str(), "-display", "none", "-monitor", "none", "-serial",
+                 serial.c_str(), "-qmp", "stdio", "-debugcon", debug.c_str(),
+                 "-gdb", gdb_server.c_str(), no_reboot,
+                 static_cast<char *>(nullptr));
+          _exit(127);
+        }
         execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
                "-rtc",rtc,"-boot","c","-drive",ata.c_str(),"-display","none","-monitor",
                "none","-serial",serial.c_str(),"-qmp","stdio",no_reboot,
