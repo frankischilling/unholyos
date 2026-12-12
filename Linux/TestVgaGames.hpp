@@ -347,13 +347,22 @@ static void DriveDigits(CMonitor &vm, const fs::path &dir,
         "Digits introduction did not wrap at the reference word boundary");
   constexpr const char *names[]{"BLACK", "BROWN", "RED", "LTRED", "YELLOW",
                                 "GREEN", "BLUE", "PURPLE", "LTGRAY", "WHITE"};
+  size_t cursor_cells = 0;
   for (size_t i = 0; i < std::size(names); ++i) {
     auto legend = std::to_string(i) + ": " + names[i];
     auto pos = find(legend);
     Check(pos == intro + (i + 2) * 80 * 4, "Digits rainbow legend differs");
-    for (size_t j = 0; j < legend.size(); ++j)
-      Check(cells[pos + 4 * j + 1] == (0x80 | rainbow[i]),
+    for (size_t j = 0; j < legend.size(); ++j) {
+      const auto cell = ReadLE(cells, pos + 4 * j, 4);
+      const auto expected = uint8_t(0x80 | rainbow[i]);
+      const auto color = uint8_t(cell >> 8);
+      if (color == expected)
+        continue;
+      // DocRecalc inverts the document cursor and sets DOCET_BLINK.
+      Check((cell & 0x10000000) && color == uint8_t(expected ^ 0xFF) &&
+                ++cursor_cells == 1,
             "Digits legend colors differ");
+    }
   }
   key("spc");
   check_pattern("4");
