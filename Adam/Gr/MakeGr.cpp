@@ -65,6 +65,11 @@ void GrBitMapEdTrimToExtentsGuestHC();
 void GrBitMapEdAddOutlineGuestHC();
 void GrBitMapEdEtchGuestHC();
 void SpriteBitMapEdGuestHC();
+void SpriteSideBar2SpriteQueHC(), SpriteSideBarPickNewHC();
+void SpriteSideBarTask2HC(), SpriteSideBarTaskHC();
+void SpriteSetSettingsHC(), SpritePolyPtPlotHC();
+void Sprite2SpriteQueHC(), SpriteQue2SpriteHC(), SpriteEdUpdateHC();
+void SpriteQueSelCntHC(), SpriteQueSelAllHC();
 }
 
 // GrPrimativesPoints.asm reads the packed HolyC color and context directly.
@@ -487,11 +492,26 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       !AdamStageKernelSources(table, startup.sprite_write, write) ||
       !AdamStageSources(table, startup.sprite_read, read))
     return sprite_code;
-  constexpr const char *sprite_sidebar="/Adam/Gr/SpriteSideBar.HC";
-  if (!AdamSourceLoad(sprite_sidebar,retained_code))
+  constexpr const char *sprite_sidebar = "/Adam/Gr/SpriteSideBar.HC";
+  static constexpr CAdamAdapter sidebar[]{
+      {"SpriteSideBar2SpriteQue", 3, SpriteSideBar2SpriteQueHC},
+      {"SpriteSideBarPickNew", 3, SpriteSideBarPickNewHC},
+      {"SpriteSideBarTask2", 1, SpriteSideBarTask2HC},
+      {"SpriteSideBarTask", 3, SpriteSideBarTaskHC}};
+  if (!AdamSourceLoad(sprite_sidebar, retained_code) ||
+      !AdamStageSources(table, startup.sidebar, sidebar))
     return sprite_sidebar;
-  constexpr const char *sprite_edit="/Adam/Gr/SpriteEd.HC";
-  if (!AdamSourceLoad(sprite_edit,retained_code))
+  constexpr const char *sprite_edit = "/Adam/Gr/SpriteEd.HC";
+  static constexpr CAdamAdapter edit_queue[]{
+      {"SpriteSetSettings", 9, SpriteSetSettingsHC},
+      {"SpritePolyPtPlot", 4, SpritePolyPtPlotHC},
+      {"Sprite2SpriteQue", 1, Sprite2SpriteQueHC},
+      {"SpriteQue2Sprite", 2, SpriteQue2SpriteHC},
+      {"SpriteEdUpdate", 3, SpriteEdUpdateHC},
+      {"SpriteQueSelCnt", 2, SpriteQueSelCntHC},
+      {"SpriteQueSelAll", 2, SpriteQueSelAllHC}};
+  if (!AdamSourceLoad(sprite_edit, retained_code) ||
+      !AdamStageSources(table, startup.edit_queue, edit_queue))
     return sprite_edit;
   auto *edit_menu=reinterpret_cast<const CHashDefineStr *>(
       HashSingleTableFind("ST_SPRITE_ED_MENU",table,HTT_DEFINE_STR));
@@ -524,6 +544,8 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
 
 void MakeGrAbort(const CGrStartup &startup)
 {
+  AdamUnstageSources(startup.edit_queue);
+  AdamUnstageSources(startup.sidebar);
   AdamUnstageSources(startup.sprite_read);
   AdamUnstageSources(startup.sprite_write);
   AdamUnstageSources(startup.bitmap_editor);

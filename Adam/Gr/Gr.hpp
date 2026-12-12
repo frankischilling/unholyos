@@ -199,7 +199,7 @@ extern const int64_t *sprite_source_sizes;
 extern const uint8_t *polypt_map;
 extern "C" int64_t Gr3MeshCpp(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
                               int64_t tri_cnt, const CMeshTri *tri);
-int64_t SpriteRecordStep(const uint8_t *elem);
+extern "C" int64_t SpriteRecordStep(const uint8_t *elem);
 size_t SpriteElemSize(const uint8_t *elem, size_t available);
 size_t SpriteSize(const uint8_t *elems, size_t available);
 int64_t SpriteTypeMask(const uint8_t *elems, size_t available);

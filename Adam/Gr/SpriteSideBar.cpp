@@ -17,17 +17,43 @@ static CSprite *SpriteSideBar2SpriteQue(CDoc &doc, CSprite *head,
   res->next = res->last = res;
   int64_t num = 0, cur_elem_num = *_cur_elem_num;
   bool found = false;
+  // SpriteSetSettings with a null DC and no outputs only returns the nth
+  // element. Walk the usual ordered menu once. Index a reordered menu on
+  // the first backward jump, keeping repeated entries independent.
+  auto *elem = head->next;
+  CSprite **index = nullptr;
+  int64_t pos = 0, count = 0;
   for (auto *entry = doc.head.next; entry != &doc.head; entry = entry->next) {
     if (entry->Type() != DOCT_MENU_VAL)
       continue;
     const auto n = reinterpret_cast<const CDocEntry *>(entry)->left_exp;
     if (n < 0)
       continue;
-    auto *elem = SpriteSetSettings(nullptr, head, n);
+    if (!index && n < pos) {
+      if (!count) {
+        for (auto *p = head->next; p != head; p = p->next)
+          ++count;
+        index = reinterpret_cast<CSprite **>(
+            MAlloc(count * sizeof(CSprite *), CurrentTask()->data_heap));
+        if (index) {
+          int64_t i = 0;
+          for (auto *p = head->next; p != head; p = p->next)
+            index[i++] = p;
+        }
+      }
+      elem = head->next;
+      pos = 0;
+    }
+    if (index)
+      elem = n < count ? index[n] : head;
+    else
+      for (; pos < n && elem != head; ++pos)
+        elem = elem->next;
     if (elem == head)
       continue;
     auto *copy = reinterpret_cast<CSprite *>(kernel.MAllocIdent(elem, mem_task));
     if (!copy) {
+      Free(index);
       SpriteQueDel(res);
       return head;
     }
@@ -41,11 +67,18 @@ static CSprite *SpriteSideBar2SpriteQue(CDoc &doc, CSprite *head,
     ++num;
   }
   *_cur_elem_num = found ? cur_elem_num : num;
+  Free(index);
   SpriteQueDel(head);
   return res;
 }
 
-static void SpriteSideBarPickNew(CDoc &doc, CSprite *head, int64_t old_num)
+extern "C" CSprite *SpriteSideBar2SpriteQueCpp(CDoc &doc, CSprite *head,
+                                               int64_t *_cur_elem_num)
+{
+  return SpriteSideBar2SpriteQue(doc, head, _cur_elem_num, CurrentTask());
+}
+
+extern "C" void SpriteSideBarPickNewCpp(CDoc &doc, CSprite *head, int64_t old_num)
 {
   const auto &kernel = *SpriteEditorImports();
   const bool unlock = DocLock(doc);
@@ -65,10 +98,9 @@ static void SpriteSideBarPickNew(CDoc &doc, CSprite *head, int64_t old_num)
     Free(st);
     if (!entry)
       continue;
-    if (elem->type & SPF_SEL) {
-      entry->de_flags |= ATTRF_SEL;
-      entry->type |= ATTRF_SEL;
-    }
+    const auto selected = elem->type & SPF_SEL ? ATTRF_SEL : 0;
+    entry->de_flags = (entry->de_flags & ~uint64_t(ATTRF_SEL)) | selected;
+    entry->type = (entry->type & ~ATTRF_SEL) | selected;
     if (num == old_num)
       doc_cur_e = entry;
   }
@@ -78,10 +110,8 @@ static void SpriteSideBarPickNew(CDoc &doc, CSprite *head, int64_t old_num)
                           1, &arg);
   if (num == old_num)
     doc_cur_e = end;
-  if (doc_cur_e) {
+  if (doc_cur_e)
     doc.cur_entry = doc_cur_e;
-    doc.cur_col = 0;
-  }
   if (unlock)
     DocUnlock(doc);
 }
@@ -94,9 +124,10 @@ extern "C" void SpriteSideBarTask2Cpp(CTask *grand_parent)
     auto *pu_task = __atomic_load_n(&grand_parent->popup_task, __ATOMIC_ACQUIRE);
     if (kernel.TaskValidate(pu_task)) {
       const auto w = parent->win_right - parent->win_left;
-      const auto h = parent->win_bottom - parent->win_top;
-      const auto x = pu_task->win_right + 2, y = pu_task->win_top;
+      const auto x = pu_task->win_right + 2;
       WinHorzCpp(x, x + w, parent);
+      const auto h = parent->win_bottom - parent->win_top;
+      const auto y = pu_task->win_top;
       WinVertCpp(y, y + h, parent);
     }
     kernel.Refresh(1, false);
@@ -115,7 +146,7 @@ extern "C" void SpriteSideBarTaskCpp(CTask *parent, CSprite **_head,
            CurrentTask(), 0, JOBF_ADD_TO_QUE);
   doc->flags |= DOCF_SIZE_MIN | DOCF_FORM;
   for (;;) {
-    SpriteSideBarPickNew(*doc, *_head, *_cur_elem_num);
+    SpriteSideBarPickNewCpp(*doc, *_head, *_cur_elem_num);
     kernel.DocHighlightCursor(true, doc);
     kernel.View();
     const bool unlock = DocLock(*doc);

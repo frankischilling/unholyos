@@ -2,10 +2,14 @@ BITS 64
 %include "Kernel/KernelA.inc"
 SECTION .text
 
+GLOBAL SpriteSideBar2SpriteQueHC,SpriteSideBarPickNewHC
+EXTERN SpriteSideBar2SpriteQueCpp,SpriteSideBarPickNewCpp
 GLOBAL SpriteSideBarTaskHC,SpriteSideBarTask2HC
 EXTERN SpriteSideBarTaskCpp,SpriteSideBarTask2Cpp
 
-HOLYC_CPP SpriteSideBarTaskHC,SpriteSideBarTaskCpp,3
+HOLYC_CPP SpriteSideBar2SpriteQueHC,SpriteSideBar2SpriteQueCpp,3
+HOLYC_CPP SpriteSideBarPickNewHC,SpriteSideBarPickNewCpp,3
 HOLYC_CPP SpriteSideBarTask2HC,SpriteSideBarTask2Cpp,1
+HOLYC_CPP SpriteSideBarTaskHC,SpriteSideBarTaskCpp,3
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

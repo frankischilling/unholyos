@@ -60,6 +60,8 @@ public:
       bind(name);
     for (const auto *name : adam_bitmap_editor_names)
       bind(name);
+    for (const auto *name : adam_sidebar_names)
+      bind(name);
     for (const auto *name : {"ODECallDerivative",
                              "ODEOneStep",
                              "ODERK4OneStep",
@@ -201,7 +203,12 @@ public:
                              "SpriteElem2Code",
                              "Sprite2Code",
                              "Code2SpriteElem",
-                             "Code2Sprite"})
+                             "Code2Sprite",
+                             "SpriteSideBarTask",
+                             "SpriteSetSettings",
+                             "Sprite2SpriteQue",
+                             "SpriteQue2Sprite",
+                             "SpriteEdUpdate"})
       native_entries.emplace(name, symbols.exports.at(name));
     for (const auto *name :
          {"GrHLine", "GrVLine", "GrPlot", "GrPeek", "GrPlot3B", "GrPlot3"})

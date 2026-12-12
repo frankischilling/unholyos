@@ -2474,6 +2474,33 @@ do
 done
 ```
 
+## Sprite sidebar and queue editing
+
+`Linux/Fixtures/SpriteSidebarProbe.HC` calls Terry A. Davis's
+`Adam/Gr/SpriteSideBar.HC` and `Adam/Gr/SpriteEd.HC` entry points through
+Adam's function table. The 256 cases check menu text and selection bits,
+current rows, drawing settings, point insertion, queued records, and the
+updated DolDoc attachment. They include repeated, reversed, missing and
+out-of-range rows. Sixteen cases also change the color, point and END
+record sizes with interrupts disabled, then restore the table.
+
+The guest compiles the unchanged `Sup1Games/AfterEgypt/WaterRock.HC`
+and edits all four frames. TempleOS reads the first supplemental disc.
+UnholyOS reads the installed copy. Set `UNHOLYOS_SUPPLEMENTAL_MEDIA`
+to the directory containing the discs. The two runs print separate
+timings for creating a 1,024-row menu and rebuilding its queue in
+forward and reverse order. The timings measure individual edits.
+
+```sh
+make -j6 test-sprite-sidebar test-sprite-code
+build/Linux/TestBoot --sprite-sidebar-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/sidebar-stock
+for f in sidebar.bin sidebar.raw sidebar-rock.bin sidebar-rock.raw WaterRock.HC
+do
+  cmp "build/sidebar-stock/$f" "build/sprite-sidebar/$f"
+done
+```
+
 ## Sprite bitmap editor
 
 `Linux/Fixtures/BitmapEditorProbe.HC` calls the editor functions from
