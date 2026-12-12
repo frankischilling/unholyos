@@ -64,10 +64,12 @@ static_assert(sizeof(CMeshEdVertex) == 68 && sizeof(CMeshEdTri) == 64 &&
               offsetof(CMeshFrame, tri_head) == 200 &&
               offsetof(CMeshFrame, cur_snap) == 304);
 
+extern "C" {
 CMeshEdVertex *MeshVertexNew(CMeshFrame &e, int64_t x, int64_t y, int64_t z);
 CMeshEdTri *MeshTriNew(CMeshFrame &e, CColorROPU32 color, CMeshEdVertex *v1,
                        CMeshEdVertex *v2, CMeshEdVertex *v3);
 CMeshEdVertex *MeshVertexFindScrPt(CMeshFrame &e, int64_t x, int64_t y);
+CMeshEdVertex *MeshVertexFindNum(CMeshFrame &e, int64_t needle_num);
 void MeshTriDel(CMeshFrame &e, CMeshEdTri *tmpt);
 void MeshVertexDel(CMeshFrame &e, CMeshEdVertex *tmpv);
 void MeshFence(CMeshFrame &e);
@@ -96,13 +98,18 @@ int64_t *MeshSetW2S(CMeshFrame &e, CTask *task);
 void MeshCursorW(CMeshFrame &e, CTask *task, int64_t *x, int64_t *y,
                  int64_t *z);
 void MeshClipBind(CMeshEdVertex *vertices, CMeshEdTri *triangles);
+void MeshClipInit();
+void MeshClipRst();
 bool MeshClipCopy(CMeshFrame &e);
 void MeshClipCut(CMeshFrame &e);
 void MeshClipDel(CMeshFrame &e);
 void MeshClipPaste(CMeshFrame &e);
 void MeshInit(CMeshFrame &e, bool flip_y);
 bool MeshLoad(CMeshFrame &e, const uint8_t *src, size_t available);
+size_t MeshSize(CMeshFrame &e);
 int32_t *MeshSave(CMeshFrame &e, int64_t *_size = nullptr);
 void MeshCleanUp(CMeshFrame &e);
+void MeshUpdateMenu(CMeshFrame &e);
 int32_t *SpriteMeshEd(const uint8_t *head, size_t available, int64_t *_size,
                       bool flip_y);
+}

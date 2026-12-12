@@ -198,6 +198,18 @@ constexpr const char *adam_math_names[]{
 constexpr const char *adam_task_names[]{
     "TaskMemAlloced", "TaskMemUsed", "HeapRep", "IsInHeapCtrl",
     "HeapCtrlWalk", "IsInHeap", "HeapWalk", "TaskRepTask", "TaskRep"};
+constexpr const char *adam_mesh_names[]{
+    "MeshVertexNew", "MeshTriNew", "MeshVertexFindScrPt", "MeshVertexFindNum",
+    "MeshTriDel", "MeshVertexDel", "MeshFence", "MeshPolygon",
+    "MeshPrism", "MeshVertexSelAll", "MeshTriSelAll", "MeshVertexIgnoreSet",
+    "MeshP0Capture", "MeshP0Offset", "MeshVertexSelRect", "MeshTriSelRect",
+    "MeshSelCnt", "MeshSwapAxes", "MeshInvertAxis", "MeshTransformSel",
+    "MeshColorTris", "MeshRevTris", "MeshRecalcCxCy", "MeshCurSnap",
+    "MeshScaleZoom", "MPDrawIt", "MeshW2S", "MeshS2W",
+    "MeshSetW2S", "MeshCursorW", "MeshClipInit", "MeshClipRst",
+    "MeshClipCopy", "MeshClipCut", "MeshClipDel", "MeshClipPaste",
+    "DrawIt", "MeshInit", "MeshLoad", "MeshSize",
+    "MeshSave", "MeshCleanUp", "MeshUpdateMenu", "SpriteMeshEd"};
 constexpr std::string_view compiler_status_name =
     "__unholyos_compiler.CInitStatus";
 constexpr std::string_view compiler_types_name = "internal_types_table";
@@ -462,7 +474,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "GrFillTri0", "DCDepthBufAlloc", "D3I32Norm", "GrCircle", "MenuPush",
       "MenuPop", "MenuEntryFind", "ViewAnglesNew", "ViewAnglesDel", "WinBorder",
       "PopUp2", "PopUpColorLighting", "Noise", "Beep", "Freq2Ona",
-      "JobResGet", "FilesFind", "DirTreeDel", "DocTop", "DocRead", "DocPutKey", "DocPut", "DocDisplay",
+      "FilesFind", "DirTreeDel", "DocTop", "DocRead", "DocPutKey", "DocPut", "DocDisplay",
       "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Move", "CopyTree",
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
@@ -644,6 +656,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   for (const std::string name : adam_math_names)
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
   for (const std::string name : adam_task_names)
+    expected_exports.insert("__unholyos_holyc."+name+"Guest");
+  for (const std::string name : adam_mesh_names)
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));

@@ -3380,22 +3380,39 @@ vertex, triangle, and frame records occupy 68, 64, and 312 bytes.
 `Adam/Gr/SpriteMesh.cpp` translates the mesh viewport, viewing angles,
 selection, placement, clipboard, and transforms from `SpriteMesh.HC`.
 Adam compiles Terry A. Davis's original `Adam/Gr/SpriteMesh.HC` after
-`GrSpritePlot.HC`, as in `MakeGr.HC`. The compiler publishes
-`Kernel/KernelA.HH`'s `ARf_MESH_ED` for the editor tutorial. The HolyC
-`MeshClipInit` initializes `sys_clip_vertex_head` and `sys_clip_tri_head`
-at startup. The C++ editor uses those same queues for copy and paste.
-The compiler module invokes the graphics callbacks through HolyC adapters.
-It holds the frame while queued rendering jobs use it and releases it
-while the editor waits for popup or mouse input.
+`GrSpritePlot.HC`, as in `MakeGr.HC`. Its startup call to `MeshClipInit`
+initializes `sys_clip_vertex_head` and `sys_clip_tri_head`. The editor
+shares these queues with HolyC callers. Before loading `SpriteBitMap.HC`,
+Adam binds all 44 mesh functions to the native entries in `SpriteMesh.asm`.
+The original definitions and source maps stay available. If startup fails
+later, `MakeGrAbort` restores the prior entries.
+
+`MeshLoad` numbers vertices in queue order. A temporary array maps each
+triangle index to its vertex. If that allocation fails, the loader uses
+the original `MeshVertexFindNum` search. The standalone HolyC function
+has no length argument and an unknown index yields a null vertex. The
+editor rejects invalid indices before drawing. The menu also checks the
+packed byte count. `MeshSave` resets the frame counts as it copies each
+queue. Canceling `SpriteMeshEd` leaves the caller's byte count untouched.
+
+`MeshCursorW` stops when the rounded correction is zero. At that point
+the next iteration would repeat the same matrix operations. Other
+positions keep the 128-iteration limit. `DrawIt` accepts a caller's
+312-byte frame. Only the interactive editor keeps a lock outside the
+frame. Each worker draws its share of the grid and triangles, then uses
+`LOCK BTR` to clear its bit in the packed completion word. The drawing
+task yields until the posted workers finish. A wrapper clears the bit
+if a callback throws, so an interrupted draw can still release its frame.
 
 `make test-sprite-mesh-editor` checks an existing mesh after swapping and
 inverting axes and reversing its triangle. The probe also places vertices
 in a shiftable mesh, forms a triangle, and duplicates it through the
 clipboard. A direct HolyC call to `SpriteMeshEd` transforms its own
 triangle and pastes the menu clipboard into the same mesh. The test
-checks the resulting 112-byte mesh and that the direct editor restores
-the draw callback. QEMU 8.2.2 used PC, `qemu64`, and 512 MiB. GCC matched the
-pinned TempleOS DVD with one vCPU, and Clang matched it with two. Both
+checks the resulting 112-byte mesh, the restored draw callback and a
+second edit canceled with Shift-Esc. QEMU 8.2.2 used PC, `qemu64`, and
+512 MiB. GCC matched the pinned TempleOS DVD with one vCPU, and Clang
+matched it with two. Both
 comparisons produced identical 71-byte and 135-byte sprite streams.
 The probe checks the guest's processor count. Run `build/Linux/TestBoot --sprite-mesh-editor-reference
 qemu-system-x86_64 TOS_Distro.ISO capture-dir 2` to repeat the reference

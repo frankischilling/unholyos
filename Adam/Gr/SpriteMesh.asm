@@ -8,9 +8,75 @@ EXTERN MeshDrawItCpp,MeshDrawFrameCpp,MeshMPDrawItCpp,MeshEditLoopCpp,GrPrintHC
 HOLYC_CPP MeshDrawItHC,MeshDrawItCpp,2
 HOLYC_CPP MeshDrawFrameHC,MeshDrawFrameCpp,1
 HOLYC_CPP MeshMPDrawItHC,MeshMPDrawItCpp,1
+GLOBAL MeshQueuedDrawHC
+EXTERN MeshQueuedDrawCpp
+HOLYC_CPP MeshQueuedDrawHC,MeshQueuedDrawCpp,1
 HOLYC_CPP MeshEditLoopHC,MeshEditLoopCpp,1
 CALL_HOLYC_CALLBACK MeshCallHolyC4,4
 CALL_HOLYC_CALLBACK MeshCallHolyC5,5
+
+; These private HolyC functions use the frame and queue layouts in Gr.HH
+; and SpriteMesh.HC. The caller supplies no byte count for MeshLoad.
+%macro MESH_ENTRY 3
+GLOBAL %1
+EXTERN %2
+HOLYC_CPP %1,%2,%3
+%endmacro
+
+MESH_ENTRY MeshVertexNewGuestHC,MeshVertexNew,4
+MESH_ENTRY MeshTriNewGuestHC,MeshTriNew,5
+MESH_ENTRY MeshVertexFindScrPtGuestHC,MeshVertexFindScrPt,3
+MESH_ENTRY MeshVertexFindNumGuestHC,MeshVertexFindNum,2
+MESH_ENTRY MeshTriDelGuestHC,MeshTriDel,2
+MESH_ENTRY MeshVertexDelGuestHC,MeshVertexDel,2
+MESH_ENTRY MeshFenceGuestHC,MeshFence,1
+MESH_ENTRY MeshPolygonGuestHC,MeshPolygon,4
+MESH_ENTRY MeshPrismGuestHC,MeshPrism,1
+MESH_ENTRY MeshVertexSelAllGuestHC,MeshVertexSelAll,2
+MESH_ENTRY MeshTriSelAllGuestHC,MeshTriSelAll,2
+MESH_ENTRY MeshVertexIgnoreSetGuestHC,MeshVertexIgnoreSet,2
+MESH_ENTRY MeshP0CaptureGuestHC,MeshP0Capture,1
+MESH_ENTRY MeshP0OffsetGuestHC,MeshP0Offset,4
+MESH_ENTRY MeshVertexSelRectGuestHC,MeshVertexSelRect,6
+MESH_ENTRY MeshTriSelRectGuestHC,MeshTriSelRect,6
+MESH_ENTRY MeshSelCntGuestHC,MeshSelCnt,1
+MESH_ENTRY MeshSwapAxesGuestHC,MeshSwapAxes,3
+MESH_ENTRY MeshInvertAxisGuestHC,MeshInvertAxis,2
+MESH_ENTRY MeshTransformSelGuestHC,MeshTransformSelCpp,1
+MESH_ENTRY MeshColorTrisGuestHC,MeshColorTris,1
+MESH_ENTRY MeshRevTrisGuestHC,MeshRevTris,1
+MESH_ENTRY MeshRecalcCxCyGuestHC,MeshRecalcCxCy,2
+MESH_ENTRY MeshCurSnapGuestHC,MeshCurSnap,1
+MESH_ENTRY MeshScaleZoomGuestHC,MeshScaleZoom,2
+MESH_ENTRY MeshW2SGuestHC,MeshW2SCpp,2
+MESH_ENTRY MeshS2WGuestHC,MeshS2WCpp,2
+MESH_ENTRY MeshSetW2SGuestHC,MeshSetW2S,2
+MESH_ENTRY MeshCursorWGuestHC,MeshCursorW,5
+MESH_ENTRY MeshClipInitGuestHC,MeshClipInit,0
+MESH_ENTRY MeshClipRstGuestHC,MeshClipRst,0
+MESH_ENTRY MeshClipCopyGuestHC,MeshClipCopy,1
+MESH_ENTRY MeshClipCutGuestHC,MeshClipCut,1
+MESH_ENTRY MeshClipDelGuestHC,MeshClipDel,1
+MESH_ENTRY MeshClipPasteGuestHC,MeshClipPaste,1
+MESH_ENTRY MeshDrawGuestHC,MeshDrawGuestCpp,2
+MESH_ENTRY MeshInitGuestHC,MeshInit,2
+MESH_ENTRY MeshLoadGuestHC,MeshLoadCpp,2
+MESH_ENTRY MeshSizeGuestHC,MeshSize,1
+MESH_ENTRY MeshSaveGuestHC,MeshSave,2
+MESH_ENTRY MeshCleanUpGuestHC,MeshCleanUp,1
+MESH_ENTRY MeshUpdateMenuGuestHC,MeshUpdateMenu,1
+MESH_ENTRY SpriteMeshEdGuestHC,SpriteMeshEdCpp,3
+
+; The packed CMeshFrame can put mp_not_done_flags on a four-byte boundary.
+GLOBAL MeshJobDone
+MeshJobDone:
+		LOCK BTR QWORD [RDI],RSI
+		RET
+
+GLOBAL MeshJobsPending
+MeshJobsPending:
+		MOV	RAX,[RDI]
+		RET
 
 SPRITE_DRAW_IMPORT MeshCtrlFindUnique,CtrlFindUniqueHC,2
 SPRITE_DRAW_IMPORT MeshMat4x4IdentNew,Mat4x4IdentNewHC,1
@@ -23,7 +89,6 @@ SPRITE_DRAW_IMPORT MeshFramePtr,FramePtrHC,2
 SPRITE_DRAW_IMPORT MeshFramePtrAdd,FramePtrAddHC,3
 SPRITE_DRAW_IMPORT MeshFramePtrDel,FramePtrDelHC,2
 SPRITE_DRAW_IMPORT MeshJobQue,JobQueHC,8
-SPRITE_DRAW_IMPORT MeshJobResGet,JobResGetHC,1
 SPRITE_DRAW_IMPORT MeshTaskDerivedValsUpdate,TaskDerivedValsUpdateHC,2
 SPRITE_DRAW_IMPORT MeshGridInit,GridInitHC,0
 SPRITE_DRAW_IMPORT MeshYield,YieldHC,0

@@ -184,4 +184,15 @@ inline void CCharacterGraphicsTest::RunSpriteMesh(bool multicore)
     Check(words[i] == uint32_t(direct_fields[i]), "The direct editor changed the saved mesh");
   cmd("Free(mout);");
   std::cout << "The direct mesh editor transformed its triangle and pasted the menu clipboard\n";
+
+  cmd("msz=12345;mout=SpriteMeshEd(mseed,&msz,TRUE);");
+  wait_text("Jump cursor Z");
+  choose("OKAY");
+  wait_for_editor();
+  key("shift-esc");
+  wait([&](const Cells &) { return ReadPhysical<1>(vm, draw)[0] == old_draw; },
+       "Canceling the mesh edit did not restore the draw callback");
+  cmd(R"("Mesh cancel %d %d\n",!mout,msz;)");
+  wait_text("Mesh cancel 1 12345");
+  std::cout << "Cancel returned NULL and preserved the caller's size\n";
 }
