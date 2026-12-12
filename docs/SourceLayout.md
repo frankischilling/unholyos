@@ -1408,11 +1408,24 @@ blits, and filled rectangles. `GrAsm.asm` reads the text-cell window
 depth buffer. The bootstrap gives Adam the full screen and initializes
 the depth buffer to zero until the window manager owns it.
 
-`Adam/Gr/GrPrimatives.asm::GrPeekHC` reads off-screen pixels using the
-HolyC stack convention throughout. It checks both coordinates, uses the
-bitmap stride, and returns `-1` outside the bitmap. Window and default
-device contexts use the C++ clipping and occlusion logic translated from
-`Adam/Gr/GrPrimatives.HC::GrPeek`.
+`Adam/Gr/MakeGr.cpp` binds four point routines after loading
+`GrPrimatives.HC`, before compiling the composite and sprite callers.
+The adapters in `GrPrimativesPoints.asm` live in the compiler module
+alongside the depth spans to leave space below the relocated DVD loader.
+Both groups keep the original HolyC code and line tables. A startup
+failure restores the entry points before Adam releases the source table.
+
+For offscreen reads, `GrPeekGuestHC` uses `GrPrimatives.asm::GrPeekHC`.
+It checks both coordinates, uses the bitmap stride and returns `-1`
+outside the logical bounds. The offscreen `GrPlot`, `GrPlot3B` and
+`GrPlot3` adapters combine clipping with the pixel operations from
+`GrBitMap.HC::GrPlot0`. Both 3D calls set `db_z` before clipping.
+Only `GrPlot3` considers thickness. Window points, brushes, probability
+dither, extent tracking and transformed 3D points use the compiled source.
+`make test-bitmap-points` exercises the public functions, compares the
+padded color and depth rasters with stock TempleOS and checks eight
+transformed window draws. The same fixture runs on the original DVD
+with `TestBoot --bitmap-points-reference`.
 
 Adam loads Terry A. Davis's `Adam/Gr/GrBitMap.HC` after `GrScrn.HC`.
 HolyC calls the loaded bitmap routines. The native compositor and C++
@@ -1553,8 +1566,14 @@ ordinary bitmaps. It retains the reference column order and the previous
 destination coordinate across columns, including transparent or rejected
 samples. `db_z` is set before destination clipping and depth rejection.
 Adam binds the compiled `GrBlot3` entry to an adapter after graphics
-startup; custom transforms, symmetry, screen drawing, probability dither,
-extent tracking and multicore drawing keep the compiled HolyC body.
+startup. For EQU and MONO drawing into a window without depth, it uses
+the window origin, scroll and coverage tests of `GrPlot`. When both
+projected axes advance half a pixel along their positive screen axes,
+`GrBlot3ScaleWindow` clips the sampling grid once. It skips the second
+sample in each vertical pair and keeps both horizontal passes. The second
+column can expose pixels left by the first through transparent samples.
+Custom transforms, symmetry, screen depth, probability dither, extent
+tracking and multicore drawing keep the compiled HolyC body.
 `test-bitmap-transform` checks seven complete color/depth rasters and
 state records against the pinned DVD, including overlapping source and
 destination, and times three identical 384-blit transformed workloads.

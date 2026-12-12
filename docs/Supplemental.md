@@ -142,6 +142,24 @@ ticks apart produce three BMP frames at 10 fps. The test checks the final
 640-by-480 composite, both source deletions and the absence of a fourth
 frame. The reference mode uses the verified supplemental disc.
 
+`make test-supplemental-bmp-view` runs Terry A. Davis's original
+`Sup1Graphics/VanGogh/BMPView.HC` with its relative include of
+`Sup1Utils/FileBMP.HC`. With `Seed(12345)`, the test checks all four
+dithered buffers for each image, including row padding. It also checks
+the 300 by 215 pixel interior at (40,40) in all four VGA phases of each
+view. Space advances from Cafe to Elephants and returns to the terminal.
+The test checks the saved task settings and draw callback after exit.
+
+To repeat the comparison on the pinned stock DVD, set
+`UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing the original
+disc images and run the following command. It copies the viewer, both
+bitmaps and FileBMP from disc 1 to a temporary RedSea RAM disk.
+
+```sh
+build/Linux/TestBoot --supplemental-bmp-view-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/stock-bmp-view
+```
+
 All nine `Sup1Games` projects have interactive regression tests using their
 unmodified HolyC sources:
 
