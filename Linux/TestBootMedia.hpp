@@ -210,8 +210,10 @@ constexpr const char *adam_mesh_names[]{
     "MeshClipCopy", "MeshClipCut", "MeshClipDel", "MeshClipPaste",
     "DrawIt", "MeshInit", "MeshLoad", "MeshSize",
     "MeshSave", "MeshCleanUp", "MeshUpdateMenu", "SpriteMeshEd"};
-constexpr const char *adam_sidebar_names[]{
+constexpr const char *adam_sprite_edit_names[]{
     "SpriteSideBar2SpriteQue", "SpriteSideBarPickNew", "SpriteSideBarTask2",
+    "SpriteTransformCircle", "SpriteTransformEllipse", "SpriteTransformRect",
+    "SpriteTransformBitMap", "SpriteTransformQue",
     "SpritePolyPtPlot", "SpriteQueSelCnt", "SpriteQueSelAll"};
 constexpr const char *adam_bitmap_editor_names[]{
     "GrInit4", "PopUpSpriteBitMap", "GrBitMapEdPrepPersistentDC",
@@ -668,7 +670,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
   for (const std::string name : adam_bitmap_editor_names)
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
-  for (const std::string name : adam_sidebar_names)
+  for (const std::string name : adam_sprite_edit_names)
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));

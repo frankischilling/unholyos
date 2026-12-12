@@ -6,6 +6,7 @@
 #include "TestSpriteNative.hpp"
 #include "TestSpriteRecords.hpp"
 #include "TestSpriteSidebar.hpp"
+#include "TestSpriteTransform.hpp"
 
 static bool RunSpriteProbes(std::string_view mode, CCharacterGraphicsTest &test)
 {
@@ -13,6 +14,8 @@ static bool RunSpriteProbes(std::string_view mode, CCharacterGraphicsTest &test)
     VerifyBitmapEditor(test);
   else if (mode.starts_with("--sprite-sidebar"))
     VerifySpriteSidebar(test);
+  else if (mode.starts_with("--sprite-transform"))
+    VerifySpriteTransform(test);
   else if (mode.starts_with("--mesh-native"))
     VerifyMeshNative(test);
   else if (mode.starts_with("--sprite-codec"))

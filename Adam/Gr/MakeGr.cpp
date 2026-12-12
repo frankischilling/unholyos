@@ -69,7 +69,10 @@ void SpriteSideBar2SpriteQueHC(), SpriteSideBarPickNewHC();
 void SpriteSideBarTask2HC(), SpriteSideBarTaskHC();
 void SpriteSetSettingsHC(), SpritePolyPtPlotHC();
 void Sprite2SpriteQueHC(), SpriteQue2SpriteHC(), SpriteEdUpdateHC();
+void SpriteSetOriginHC(), SpriteTransformCircleHC(), SpriteTransformEllipseHC();
+void SpriteTransformRectHC(), SpriteTransformBitMapHC(), SpriteTransformQueHC();
 void SpriteQueSelCntHC(), SpriteQueSelAllHC();
+void SpriteTransformHC();
 }
 
 // GrPrimativesPoints.asm reads the packed HolyC color and context directly.
@@ -508,8 +511,15 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"Sprite2SpriteQue", 1, Sprite2SpriteQueHC},
       {"SpriteQue2Sprite", 2, SpriteQue2SpriteHC},
       {"SpriteEdUpdate", 3, SpriteEdUpdateHC},
+      {"SpriteSetOrigin", 4, SpriteSetOriginHC},
+      {"SpriteTransformCircle", 2, SpriteTransformCircleHC},
+      {"SpriteTransformEllipse", 2, SpriteTransformEllipseHC},
+      {"SpriteTransformRect", 3, SpriteTransformRectHC},
+      {"SpriteTransformBitMap", 2, SpriteTransformBitMapHC},
+      {"SpriteTransformQue", 2, SpriteTransformQueHC},
       {"SpriteQueSelCnt", 2, SpriteQueSelCntHC},
-      {"SpriteQueSelAll", 2, SpriteQueSelAllHC}};
+      {"SpriteQueSelAll", 2, SpriteQueSelAllHC},
+      {"SpriteTransform", 2, SpriteTransformHC}};
   if (!AdamSourceLoad(sprite_edit, retained_code) ||
       !AdamStageSources(table, startup.edit_queue, edit_queue))
     return sprite_edit;
