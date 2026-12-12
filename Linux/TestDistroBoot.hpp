@@ -87,6 +87,7 @@
 #include "TestODESteps.hpp"
 #include "TestMatrixNative.hpp"
 #include "TestCurveNative.hpp"
+#include "TestDCNative.hpp"
 #include "TestAdamHeap.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
@@ -523,6 +524,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--ode-steps" || mode == "--ode-steps-reference" ||
       mode == "--matrix-native" || mode == "--matrix-native-reference" ||
       mode == "--curve-native" || mode == "--curve-native-reference" ||
+      mode == "--dc-native" || mode == "--dc-native-reference" ||
       mode == "--adam-heap" || mode == "--adam-heap-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
@@ -1072,6 +1074,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--ode-steps" ||
                     mode=="--matrix-native" ||
                     mode=="--curve-native" ||
+                    mode=="--dc-native" ||
                     mode=="--supplemental-hd-compile" ||
                     mode=="--supplemental-synth" ||
                     mode=="--adam-heap" ||
@@ -1412,6 +1415,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--curve-native")) {
       VerifyCurveNative(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--dc-native")) {
+      VerifyDCNative(test);
       vm.Quit();
       return 0;
     }

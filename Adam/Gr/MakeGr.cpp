@@ -157,12 +157,33 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
     if (file==graphics_globals && !AdamGrBind(table,CurrentTask()->data_heap))
       return file;
   }
-  static constexpr CAdamKernelSource transforms[]{{"Mat4x4MulXYZ", 4},
-                                                  {"Mat4x4IdentEqu", 1},
-                                                  {"Mat4x4IdentNew", 1},
-                                                  {"Mat4x4NormSqr65536", 1},
-                                                  {"DCMat4x4Set", 2}};
-  if (!AdamStageKernelSources(table, startup.transforms, transforms))
+  static constexpr CAdamKernelSource contexts[]{{"Mat4x4MulXYZ", 4},
+                                                {"DCTransform", 4},
+                                                {"Mat4x4IdentEqu", 1},
+                                                {"Mat4x4IdentNew", 1},
+                                                {"Mat4x4NormSqr65536", 1},
+                                                {"DCMat4x4Set", 2},
+                                                {"DCLighting", 5},
+                                                {"DCFill", 2},
+                                                {"DCClear", 1},
+                                                {"DCRst", 1},
+                                                {"DCExtentsInit", 1},
+                                                {"DCAlias", 2},
+                                                {"DCNew", 4},
+                                                {"DCDel", 1},
+                                                {"DCSize", 1},
+                                                {"DCDepthBufRst", 1},
+                                                {"DCDepthBufAlloc", 1},
+                                                {"DCCopy", 2},
+                                                {"DCMono", 4},
+                                                {"DCColorChg", 3},
+                                                {"DCSave", 3},
+                                                {"DCLoad", 3},
+                                                {"GRWrite", 3},
+                                                {"GRRead", 2},
+                                                {"DocGR", 2},
+                                                {"DCScrnCapture", 2}};
+  if (!AdamStageKernelSources(table, startup.contexts, contexts))
     return dc_source;
   if (!GrInitListsReady(table))
     return sprite_source;
@@ -289,5 +310,5 @@ void MakeGrAbort(const CGrStartup &startup)
   AdamUnstageSources(startup.geometry);
   if (startup.prepared)
     GrInitAbort(startup.old_palette);
-  AdamUnstageSources(startup.transforms);
+  AdamUnstageSources(startup.contexts);
 }

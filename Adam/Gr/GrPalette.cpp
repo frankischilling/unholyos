@@ -64,11 +64,15 @@ extern "C" void PaletteSetStdCpp()
     GrPaletteSetCpp(gr_palette_std);
 }
 
-void GrPaletteBind(CHashTable *table)
+bool GrPaletteBind(CHashTable *table)
 {
-  auto *standard=reinterpret_cast<const CHashGlblVar *>(
-      HashSingleTableFind("gr_palette_std",table,HTT_GLBL_VAR));
-  gr_palette_std=reinterpret_cast<CBGR48 *>(standard->data_addr);
+  auto *standard = reinterpret_cast<const CHashGlblVar *>(
+      HashSingleTableFind("gr_palette_std", table, HTT_GLBL_VAR));
+  if (!standard || !standard->data_addr ||
+      standard->size != COLORS_NUM * sizeof(CBGR48))
+    return false;
+  gr_palette_std = reinterpret_cast<CBGR48 *>(standard->data_addr);
+  return true;
 }
 
 extern "C" uint64_t GrPaletteColorGetCpp(int64_t color_num)

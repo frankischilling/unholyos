@@ -1,16 +1,49 @@
 BITS 64
 SECTION .text
-GLOBAL DCMat4x4Norm
+GLOBAL DCMat4x4Norm,DCLightNormal
 
 ; DCMat4x4Set keeps the square root on the x87 stack until conversion.
 DCMat4x4Norm:
 	PUSH	RDI
 	FILD	QWORD [RSP]
 	FSQRT
-	FMUL	QWORD [REL .scale]
+	FMUL	QWORD [REL DCScale]
 	FISTTP	QWORD [RSP]
 	POP	RAX
 	RET
-.scale:	DQ 65536.0
+DCScale:	DQ 65536.0
+
+; DCLighting takes Sqrt directly from the signed sum of squares.
+; Store the root, reciprocal scale, components and products as F64.
+DCLightNormal:
+	TEST	RSI,RSI
+	JZ	.zero
+	PUSH	RSI
+	SUB	RSP,8
+	FILD	QWORD [RSP+8]
+	FSQRT
+	FSTP	QWORD [RSP+8]
+	FLD	QWORD [REL DCScale]
+	FDIV	QWORD [RSP+8]
+	FSTP	QWORD [RSP+8]
+%assign axis 0
+%rep 3
+	FILD	QWORD [RDI+8*axis]
+	FSTP	QWORD [RSP]
+	FLD	QWORD [RSP+8]
+	FMUL	QWORD [RSP]
+	FSTP	QWORD [RSP]
+	FLD	QWORD [RSP]
+	FISTTP	QWORD [RDI+8*axis]
+%assign axis axis+1
+%endrep
+%undef axis
+	ADD	RSP,16
+	RET
+.zero:
+	MOV	[RDI],RSI
+	MOV	[RDI+8],RSI
+	MOV	[RDI+16],RSI
+	RET
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
