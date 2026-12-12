@@ -91,6 +91,7 @@
 #include "TestFaceNative.hpp"
 #include "TestInkNative.hpp"
 #include "TestCellsNative.hpp"
+#include "TestShapeNative.hpp"
 #include "TestAdamHeap.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
@@ -520,6 +521,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--bling" || mode == "--bling-reference" ||
       mode == "--supplemental-theme" || mode == "--supplemental-theme-reference" ||
       mode == "--supplemental-hymns" || mode == "--supplemental-hymns-reference" ||
+      mode == "--supplemental-awake" || mode == "--supplemental-awake-reference" ||
       mode == "--supplemental-hymns-hd" ||
       mode == "--fill-tri" || mode == "--fill-tri-reference" ||
       mode == "--float-branches" || mode == "--float-branches-reference" ||
@@ -531,6 +533,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--face-native" || mode == "--face-native-reference" ||
       mode == "--ink-native" || mode == "--ink-native-reference" ||
       mode == "--cells-native" || mode == "--cells-native-reference" ||
+      mode == "--shape-native" || mode == "--shape-native-reference" ||
       mode == "--adam-heap" || mode == "--adam-heap-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
@@ -1084,11 +1087,13 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--face-native" ||
                     mode=="--ink-native" ||
                     mode=="--cells-native" ||
+                    mode=="--shape-native" ||
                     mode=="--supplemental-cyrillic-font" ||
                     mode=="--supplemental-hd-compile" ||
                     mode=="--supplemental-synth" ||
                     mode=="--adam-heap" ||
                     mode.starts_with("--supplemental-hymns") ||
+                    mode=="--supplemental-awake" ||
                     mode=="--window-points" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
@@ -1443,8 +1448,18 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--shape-native")) {
+      VerifyShapeNative(test);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--cells-native")) {
       VerifyCellsNative(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-awake")) {
+      VerifySupplementalAwake(test);
       vm.Quit();
       return 0;
     }

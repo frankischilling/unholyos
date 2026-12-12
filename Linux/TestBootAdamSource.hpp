@@ -40,6 +40,9 @@ public:
                     {"GrFloodFill",symbols.exports.at("__unholyos_holyc.GrFloodFillGuest")},
                     {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")},
                     {"GrBlot3",symbols.exports.at("__unholyos_holyc.GrBlot3Guest")}};
+    saved_entries = {{"GrFloodFill", symbols.exports.at("gr_flood_fill_source")},
+                     {"GrLine", symbols.exports.at("gr_line_source")},
+                     {"GrBlot3", symbols.exports.at("gr_blot3_source")}};
     auto bind=[&](const std::string &name) {
       const auto entry=symbols.exports.at("__unholyos_holyc."+name+"Guest");
       Check(Contains(compiler_payload,entry,1),
@@ -121,11 +124,34 @@ public:
                              "GrVPutS",
                              "GrPrint",
                              "GrVPrint",
+                             "GrClamp",
+                             "DCClipLine",
+                             "GrPlot1",
+                             "GrFloodFillRay",
+                             "GrFillSemiCircle",
                              "GrFillCircle",
+                             "GrLinePlot0",
+                             "GrLinePlot",
+                             "GrCircle",
+                             "GrEllipse",
+                             "GrRegPoly",
+                             "Gr2Bezier",
+                             "Gr3Bezier",
+                             "Gr2BSpline",
+                             "Gr3BSpline",
+                             "GrLineFat3",
                              "GrLine3",
                              "GrPutChar3",
                              "GrPrint3",
                              "GrVPrint3",
+                             "GrEllipse3",
+                             "GrCircle3",
+                             "GrRegPoly3",
+                             "GrFloodFill3",
+                             "Gr2Bezier3",
+                             "Gr3Bezier3",
+                             "Gr2BSpline3",
+                             "Gr3BSpline3",
                              "GrFillTri0",
                              "GrFillPoly3",
                              "GrRectB",
@@ -386,6 +412,7 @@ private:
   std::set<std::string> adam_declarations, adam_bound, adam_runtime;
   uint64_t adam_winmgr = 0, native_winmgr = 0;
   std::map<std::string,uint64_t> native_entries;
+  std::map<std::string, uint64_t> saved_entries;
   std::set<std::string> startup_defines;
   std::pair<uint64_t, uint64_t> compiler_payload{};
   std::map<std::string, uint64_t> home_functions, home_exports;
@@ -859,6 +886,9 @@ private:
     const auto code_size = Allocation(first, 0);
     Check(entry && entry == fun[19] && end > first && end - first <= code_size,
           "Adam source line table has the wrong code extent");
+    if (auto saved = saved_entries.find(name); saved != saved_entries.end())
+      Check(ReadPhysical<1>(vm, saved->second)[0] == first,
+            (name + " lost its compiled HolyC fallback").c_str());
     if (name == "GrInit1")
       sprite_init = {first, end};
     if (name == "GrInit4")

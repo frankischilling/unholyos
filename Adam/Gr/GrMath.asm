@@ -414,8 +414,9 @@ GrBezierNext:
 	MOV	R10,[RDX+16]
 	LEA	RAX,[RDI+RSI*8+8]
 	LEA	RAX,[RAX+RSI*8+8]
-	MOV	R11,[RAX]
-	OR	R11,[RAX+8]
+	; The first coefficient is the initial Z already in state.p.z.
+	; With zero deltas every sample keeps it, including nonzero depths.
+	MOV	R11,[RAX+8]
 	OR	R11,[RAX+16]
 	CMP	ESI,2
 	JE	.first

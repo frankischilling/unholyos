@@ -2,6 +2,10 @@
 
 GLOBAL GrPeekHC,GrLineGuestHC,GrBlot3GuestHC
 GLOBAL GrFloodFillGuestHC
+GLOBAL DCClipLineHC,GrPlot1HC,GrFloodFillRayHC,GrFillSemiCircleHC
+GLOBAL GrLinePlot0HC,GrLinePlotHC,GrLineFat3HC
+EXTERN DCClipLine,GrPlot1,GrFloodFillRay,GrFillSemiCircle,GrLinePlot0,GrLinePlot
+EXTERN GrLineFat3Cpp
 EXTERN GrPeekCpp,GrLineHC,GrLineSolidCpp,gr_line_source
 EXTERN GrBlot3HC,GrBlot3GuestCpp,gr_blot3_source
 EXTERN GrFloodFillHC,GrFloodFillGuestCpp,gr_flood_fill_source
@@ -15,6 +19,14 @@ EXTERN GrFloodFillHC,GrFloodFillGuestCpp,gr_flood_fill_source
 
 SECTION .text
 BITS 64
+
+HOLYC_CPP DCClipLineHC,DCClipLine,7,1
+HOLYC_CPP GrPlot1HC,GrPlot1,3,1
+HOLYC_CPP GrFloodFillRayHC,GrFloodFillRay,5
+HOLYC_CPP GrFillSemiCircleHC,GrFillSemiCircle,6
+HOLYC_CPP GrLinePlot0HC,GrLinePlot0,4,1
+HOLYC_CPP GrLinePlotHC,GrLinePlot,4,1
+HOLYC_CPP GrLineFat3HC,GrLineFat3Cpp,9
 
 ; Read an off-screen bitmap without switching calling conventions.
 ; Null and window device contexts use the same clipping and occlusion logic

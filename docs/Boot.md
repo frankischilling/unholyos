@@ -1513,6 +1513,34 @@ The comparison used QEMU 8.2.2, PC, `qemu64`, and 512 MiB. The boot
 suite checks the same trace at startup and after the guest-built ISO
 boots. This does not verify the remaining sprite editor or movie APIs.
 
+## Curves, clipping and flood fills
+
+`ShapeNativeProbe.HC` captures 1,088 cases in 87,040 bytes. The records
+include the return value, color and depth hashes, random seed, collision
+count, closest distance, flags and transform order. A HolyC callback
+changes the mirror flags while transforming a control point or a fill
+seed. Two more groups exercise constant positive, zero and negative
+depths. The test calls all seven private helpers through the original
+function entries in Adam's hash table.
+
+`AwakeDrawProbe.HC` loads the unchanged `Sup1Hymns/awake.HC` from the
+first supplemental disc or its installed copy. The driver compares the
+decompressed file with the packaged source. The fixture uses
+`CCF_JUST_LOAD` to call `DrawIt` at six fixed beats before any live
+preview can advance its static angle. The last two frames cross beat 16.
+The separate hymn preview tests run the song with its normal entry point.
+
+```sh
+make -j6 test-shape-native test-supplemental-awake test-flood-spans
+build/Linux/TestBoot --shape-native-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/shape-stock
+build/Linux/TestBoot --supplemental-awake-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/awake-stock
+cmp build/shape-stock/shape.bin build/shape-native/shape.bin
+cmp build/awake-stock/awake.HC build/supplemental-awake/awake.HC
+cmp build/awake-stock/awake.raw build/supplemental-awake/awake.raw
+```
+
 ## 3D bitmap drawing
 
 `FaceNativeProbe.HC` draws triangles in both sweep directions, including

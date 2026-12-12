@@ -1,5 +1,51 @@
 #pragma once
 
+static void VerifySupplementalAwake(CCharacterGraphicsTest &test)
+{
+  auto &vm = test.vm;
+  vm.ResetDeadline(180s);
+  test.cmd("WinMax;AutoComplete(0);");
+  test.upload(fs::absolute("Linux/Fixtures/AwakeDrawProbe.HC"), true, true,
+              true);
+  if (test.reference) {
+    const char *media = std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
+    Check(media, "Missing supplemental reference media directory");
+    ChangeDVD(vm, fs::path(media) / "TOS_Supplemental1.ISO.C");
+    test.enter_setup("DskChg('T');");
+  }
+  const std::string root = test.reference ? "T:/" : "::/Home/Supplemental/";
+  const auto path = root + "Sup1Hymns/awake.HC.Z";
+  const auto expected = FileRead("Home/Supplemental/Sup1Hymns/awake.HC");
+  test.cmd("I64 aw_len;U8 *aw_buf=FileRead(\"" + path + "\",&aw_len);");
+  test.cmd(R"("AWSOURCE %X %X %X\n",aw_buf,&aw_len,&aw_buf;)");
+  const auto fields = test.addresses("AWSOURCE ", {expected.size(), 8, 8});
+  Check(ReadPhysical<1>(vm, fields[1])[0] == expected.size() &&
+            FileRead(CaptureGuestFile(vm, test.dir / "awake.HC", fields[0],
+                                      expected.size())) == expected,
+        "Sup1Hymns/awake.HC differs from the installed source");
+  test.cmd("Free(aw_buf);AwakeDraw(\"" + path + "\");");
+  constexpr size_t size = 640 * 480;
+  const auto [pixels, times, draw] =
+      test.addresses("AWAKEDATA ", {6 * size, 48, 1}, 1600);
+  const auto data =
+      FileRead(CaptureGuestFile(vm, test.dir / "awake.raw", pixels, 6 * size));
+  const auto us = ReadPhysical<6>(vm, times);
+  constexpr uint64_t stock[]{0x7818a8c8109d9e1dULL, 0xc667efcfe2c4712bULL,
+                             0x233ccb7e0899befbULL, 0xaaa3a781c5eaa6f3ULL,
+                             0x81f60e5d2235ab4aULL, 0xe6d51c514c9990dfULL};
+  for (size_t frame = 0; frame < std::size(stock); frame++) {
+    uint64_t hash = 0;
+    for (size_t i = 0; i < size; i++)
+      hash = hash * 31 + data[frame * size + i];
+    std::cout << "Awake frame " << frame << " " << std::hex << hash << std::dec
+              << " in us " << us[frame] << std::endl;
+    Check(hash == stock[frame],
+          "Sup1Hymns/awake.HC drawing differs from TempleOS");
+  }
+  test.cmd("Free(awake_pixels);6*7;");
+  test.wait_text("ans=0x0000002A=42");
+}
+
 static void VerifyHymnSprites(CCharacterGraphicsTest &test)
 {
   test.cmd("U8 *spr_file;I64 spr_len;");

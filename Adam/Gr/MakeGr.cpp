@@ -259,21 +259,38 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       !AdamStageKernelSources(table, startup.text, glyphs))
     return graphics_bitmap;
   constexpr const char *graphics_primitives="/Adam/Gr/GrPrimatives.HC";
-  auto blot3 = reinterpret_cast<void (*)()>(
-      CmpSysExport("__unholyos_holyc.GrBlot3Guest"));
-  auto *blot3_source =
-      reinterpret_cast<uintptr_t *>(CmpSysExport("gr_blot3_source"));
+  auto kernel_adapter = [](const char *name, uint32_t argc, const char *entry,
+                           const char *source) {
+    return CAdamAdapter{name, argc,
+                        reinterpret_cast<void (*)()>(CmpSysExport(entry)),
+                        reinterpret_cast<uintptr_t *>(CmpSysExport(source))};
+  };
   const CAdamAdapter points[]{
       {"GrPlot", 3, GrPlotGuestHC, &gr_plot_source},
       {"GrPeek", 3, GrPeekGuestHC, &gr_peek_source},
       {"GrPlot3B", 4, GrPlot3BGuestHC, &gr_plot3b_source},
       {"GrPlot3", 4, GrPlot3GuestHC, &gr_plot3_source},
-      {"GrBlot3", 5, blot3, blot3_source}};
+      kernel_adapter("GrFloodFill", 6, "__unholyos_holyc.GrFloodFillGuest",
+                     "gr_flood_fill_source"),
+      kernel_adapter("GrLine", 7, "__unholyos_holyc.GrLineGuest",
+                     "gr_line_source"),
+      kernel_adapter("GrBlot3", 5, "__unholyos_holyc.GrBlot3Guest",
+                     "gr_blot3_source")};
+  for (const auto &adapter : points)
+    if (!adapter.entry || !adapter.source)
+      return graphics_primitives;
   static constexpr CAdamKernelSource primitives[]{
-      {"GrFillCircle", 5},   {"GrLine3", 9},         {"GrPutChar3", 5},
-      {"GrPrint3", 5, true}, {"GrVPrint3", 5, true}, {"GrFillTri0", 4}};
-  if (!blot3 || !blot3_source ||
-      !AdamSourceLoad(graphics_primitives, retained_code) ||
+      {"GrClamp", 7},        {"DCClipLine", 7},       {"GrPlot1", 3},
+      {"GrFloodFillRay", 5}, {"GrFillSemiCircle", 6}, {"GrFillCircle", 5},
+      {"GrLinePlot0", 4},    {"GrLinePlot", 4},       {"GrCircle", 7},
+      {"GrEllipse", 9},      {"GrRegPoly", 10},       {"Gr2Bezier", 2},
+      {"Gr3Bezier", 2},      {"Gr2BSpline", 4},       {"Gr3BSpline", 4},
+      {"GrLineFat3", 9},     {"GrLine3", 9},          {"GrPutChar3", 5},
+      {"GrPrint3", 5, true}, {"GrVPrint3", 5, true},  {"GrEllipse3", 10},
+      {"GrCircle3", 8},      {"GrRegPoly3", 11},      {"GrFloodFill3", 5},
+      {"Gr2Bezier3", 2},     {"Gr3Bezier3", 2},       {"Gr2BSpline3", 4},
+      {"Gr3BSpline3", 4},    {"GrFillTri0", 4}};
+  if (!AdamSourceLoad(graphics_primitives, retained_code) ||
       !AdamStageSources(table, startup.points, points) ||
       !AdamStageKernelSources(table, startup.primitives, primitives))
     return graphics_primitives;

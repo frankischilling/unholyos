@@ -20,7 +20,7 @@ bool GrPixelVisible(const CDC *dc, int64_t x, int64_t y, bool skip_top_task);
 extern "C" uint64_t IsPixCovered0Cpp(CTask *task, int64_t x, int64_t y);
 extern "C" uint64_t GrPlot0Cpp(CDC *dc, int64_t x, int64_t y);
 extern "C" uint64_t GrPlotCpp(CDC *dc, int64_t x, int64_t y);
-bool GrPlot1(CDC *dc, int64_t x, int64_t y);
+extern "C" bool GrPlot1(CDC *dc, int64_t x, int64_t y);
 void GrNearest(CDC *dc, int64_t x, int64_t y);
 void GrExtents(CDC *dc, int64_t left, int64_t top, int64_t right,
                int64_t bottom);
