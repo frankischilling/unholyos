@@ -36,15 +36,16 @@ public:
                                  bool heap_log,bool mem_rep)
   {
     compiler_payload={compiler.payload_begin,compiler.payload_end};
-    const auto hline=symbols.exports.at("__unholyos_holyc.GrHLineGuest");
-    const auto vline=symbols.exports.at("__unholyos_holyc.GrVLineGuest");
-    Check(Contains(compiler_payload,hline,1), "GrHLine adapter is outside the compiler module");
-    Check(Contains(compiler_payload,vline,1), "GrVLine adapter is outside the compiler module");
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
                     {"GrFloodFill",symbols.exports.at("__unholyos_holyc.GrFloodFillGuest")},
                     {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")},
-                    {"GrBlot3",symbols.exports.at("__unholyos_holyc.GrBlot3Guest")},
-                    {"GrHLine",hline},{"GrVLine",vline}};
+                    {"GrBlot3",symbols.exports.at("__unholyos_holyc.GrBlot3Guest")}};
+    for (const std::string name:{"GrHLine","GrVLine","GrPlot","GrPeek","GrPlot3B","GrPlot3"}) {
+      const auto entry=symbols.exports.at("__unholyos_holyc."+name+"Guest");
+      Check(Contains(compiler_payload,entry,1),
+            (name+" adapter is outside the compiler module").c_str());
+      native_entries.emplace(name,entry);
+    }
     sound_source=ReadSource("Adam/ASnd.HC");
     shortcut_source=ReadSource("Adam/Gr/GrEnd.HC");
     screen_source=ReadSource("Adam/Gr/GrScrn.HC");

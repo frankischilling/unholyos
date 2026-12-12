@@ -1,47 +1,5 @@
 #include "../../Kernel/KernelB.hpp"
 #include "GrExt.hpp"
-#include "MakeGr.hpp"
-
-extern "C" {
-uintptr_t gr_hline_source;
-uintptr_t gr_vline_source;
-void GrHLineGuestHC();
-void GrVLineGuestHC();
-}
-
-bool GrStageDepthLineSources(CHashTable *table,CGrStartup &startup)
-{
-  const char *names[]{"GrHLine","GrVLine"};
-  uintptr_t *sources[]{&gr_hline_source,&gr_vline_source};
-  void (*entries[])(){GrHLineGuestHC,GrVLineGuestHC};
-  CHashFun *lines[2];
-  for (unsigned i=0;i<2;i++) {
-    lines[i]=reinterpret_cast<CHashFun *>(HashSingleTableFind(names[i],table,HTT_FUN));
-    if (!lines[i] || !lines[i]->exe_addr || !lines[i]->cls.sym.dbg_info ||
-        lines[i]->arg_cnt!=6 || lines[i]->exe_addr==reinterpret_cast<uint8_t *>(entries[i]))
-      return false;
-  }
-  for (unsigned i=0;i<2;i++) {
-    auto *line=lines[i];
-    startup.depth_lines[i]={line,line->exe_addr,
-                            __atomic_load_n(sources[i],__ATOMIC_ACQUIRE)};
-    __atomic_store_n(sources[i],reinterpret_cast<uintptr_t>(line->exe_addr),__ATOMIC_RELEASE);
-    line->exe_addr=reinterpret_cast<uint8_t *>(entries[i]);
-  }
-  return true;
-}
-
-void GrUnstageDepthLineSources(const CGrStartup &startup)
-{
-  uintptr_t *sources[]{&gr_hline_source,&gr_vline_source};
-  for (unsigned i=0;i<2;i++) {
-    const auto &binding=startup.depth_lines[i];
-    if (binding.fun) {
-      binding.fun->exe_addr=binding.original;
-      __atomic_store_n(sources[i],binding.previous_source,__ATOMIC_RELEASE);
-    }
-  }
-}
 
 extern "C" int64_t GrHLineFlatCpp(CDC *dc,int64_t x1,int64_t x2,int64_t y,int64_t z)
 {

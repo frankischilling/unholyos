@@ -1054,7 +1054,9 @@ static bool GrBlot3Plain(const CDC &dc,const CDC &img,CColorROPU32 color)
   return dc.body && img.body && dc.width>0 && dc.height>0 &&
       img.width>0 && img.height>0 && dc.width_internal>=dc.width &&
       img.width_internal>=img.width &&
-      !(dc.flags&(DCF_SCRN_BITMAP|DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW)) &&
+      !(dc.flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW)) &&
+      (!(dc.flags&DCF_SCRN_BITMAP) || (dc.win_task && !dc.depth_buf &&
+                                       dc.width<=GR_WIDTH && dc.height<=GR_HEIGHT)) &&
       !(img.flags&DCF_SCRN_BITMAP) &&
       dc.color.c0.rop==color.c0.rop &&
       (color.c0.rop==ROPB_EQU || color.c0.rop==ROPB_MONO) &&
@@ -1062,7 +1064,59 @@ static bool GrBlot3Plain(const CDC &dc,const CDC &img,CColorROPU32 color)
       __atomic_load_n(&mp_cnt,__ATOMIC_RELAXED)==1;
 }
 
-template<bool depth>
+// GrBlot3 doubles both sampling axes when scaling. For a positive axis-aligned
+// projection, each pair of vertical samples lands on one destination pixel.
+// The horizontal pair still visits two complete columns in source order.
+static bool GrBlot3ScaleWindow(CDC &dc, const CDC &img, const CD3I64 &p,
+                               const CD3I64 &dp1, const CD3I64 &dp2, int64_t d1,
+                               int64_t d2, uint64_t dw, uint64_t dh,
+                               CColorROPU32 old_color)
+{
+  if (dp1.y || dp2.x || dp1.x != GR_SCALE / 2 || dp2.y != GR_SCALE / 2 ||
+      (d1 & 1) || (d2 & 1) || d1 > INT32_MAX || d2 > INT32_MAX)
+    return false;
+  int64_t x = int32_t(p.x), y = int32_t(p.y);
+  if (x + d1 / 2 > INT32_MAX || y + d2 / 2 > INT32_MAX)
+    return false;
+  auto *task = dc.win_task;
+  GrWinCoords(task, x, y);
+  int64_t left, top, right, bottom;
+  if (!GrClampCpp(&dc, &left, &top, &right, &bottom, 0, 0) || x > right ||
+      y > bottom || x < left - d1 / 2 || y < top - d2 / 2)
+    return true;
+  const auto first_col = x < left ? 2 * (left - x) : 0;
+  const auto last_col = x + d1 / 2 > right ? 2 * (right - x) + 1 : d1;
+  if (top < y)
+    top = y;
+  if (bottom > y + d2 / 2)
+    bottom = y + d2 / 2;
+  const bool on_top =
+      (dc.flags & DCF_ON_TOP) || task->next_task == sys_winmgr_task;
+  const bool mono = old_color.c0.rop == ROPB_MONO;
+  const uint64_t first_row = (top - y) * 2 * dh;
+  for (auto j = first_col; j <= last_col; j++) {
+    const auto sx = (j * dw) >> 32;
+    if (sx >= uint32_t(img.width))
+      break;
+    const auto col = x + j / 2;
+    const auto *src = img.body + sx;
+    auto dst = top * dc.width_internal + col;
+    auto fy = first_row;
+    for (auto row = top; row <= bottom; row++, fy += 2 * dh) {
+      const auto sy = fy >> 32;
+      if (sy >= uint32_t(img.height))
+        break;
+      const auto color = src[sy * img.width_internal];
+      if ((mono ? color != 0 : color != TRANSPARENT) &&
+          (on_top || !IsPixCovered0Cpp(task, col, row)))
+        dc.body[dst] = mono ? old_color.c0.color : color;
+      dst += dc.width_internal;
+    }
+  }
+  return true;
+}
+
+template<bool depth,bool screen=false>
 static void GrBlot3PlainWalk(CDC &dc,const CDC &img,const CD3I64 &p,
                              const CD3I64 &dp1,const CD3I64 &dp2,
                              int64_t d1,int64_t d2,uint64_t dw,uint64_t dh,
@@ -1101,7 +1155,13 @@ static void GrBlot3PlainWalk(CDC &dc,const CDC &img,const CD3I64 &p,
               z=int32_t(z2>>32);
               dc.db_z=z; // Clipping and depth rejection do not suppress this write.
             }
-            if (nx<dst_w && ny<dst_h) {
+            if constexpr(screen) {
+              // Only the store uses screen coordinates. Consecutive samples
+              // compare the original signed window coordinates across columns.
+              int64_t x=int32_t(nx),y=int32_t(ny);
+              if (GrClipPoint(&dc,x,y))
+                pixels[y*dst_stride+x]=color;
+            } else if (nx<dst_w && ny<dst_h) {
               const auto offset=ny*dst_stride+nx;
               if constexpr(depth) {
                 if (z>=0 && z<=db[offset]) {
@@ -1149,7 +1209,10 @@ static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
   dp2 = {fixed(dp2.x) / d2, fixed(dp2.y) / d2, fixed(dp2.z) / d2};
   auto dw = fixed(img.width) / d1, dh = fixed(img.height) / d2;
   if (GrBlot3Plain(dc,img,old_color)) {
-    if (dc.depth_buf)
+    if (dc.flags&DCF_SCRN_BITMAP) {
+      if (!GrBlot3ScaleWindow(dc,img,p1,dp1,dp2,d1,d2,dw,dh,old_color))
+        GrBlot3PlainWalk<false,true>(dc,img,p1,dp1,dp2,d1,d2,dw,dh,old_color);
+    } else if (dc.depth_buf)
       GrBlot3PlainWalk<true>(dc,img,p1,dp1,dp2,d1,d2,dw,dh,old_color);
     else
       GrBlot3PlainWalk<false>(dc,img,p1,dp1,dp2,d1,d2,dw,dh,old_color);

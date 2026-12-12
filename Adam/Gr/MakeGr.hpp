@@ -8,10 +8,11 @@ struct CExeCode;
 struct CMeshEdVertex;
 struct CMeshEdTri;
 
-struct CGrDepthLineBinding
+struct CGrSourceBinding
 {
   CHashFun *fun=nullptr;
   uint8_t *original=nullptr;
+  uintptr_t *source=nullptr;
   uintptr_t previous_source=0;
 };
 
@@ -20,12 +21,10 @@ struct CGrStartup
   uintptr_t old_palette=0;
   CMeshEdVertex *vertices=nullptr;
   CMeshEdTri *triangles=nullptr;
-  CGrDepthLineBinding depth_lines[2];
+  CGrSourceBinding depth_lines[2],points[4];
   bool prepared=false;
 };
 
-bool GrStageDepthLineSources(CHashTable *table,CGrStartup &startup);
-void GrUnstageDepthLineSources(const CGrStartup &startup);
 const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startup);
 const char *MakeGrStart(CHashTable *table,const CGrStartup &startup);
 void MakeGrAbort(const CGrStartup &startup);

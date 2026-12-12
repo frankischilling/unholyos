@@ -8,6 +8,73 @@
 #include "GrGlbls.hpp"
 #include "SpriteMesh.hpp"
 
+extern "C" {
+uintptr_t gr_hline_source, gr_vline_source;
+uintptr_t gr_plot_source, gr_peek_source, gr_plot3b_source, gr_plot3_source;
+void GrHLineGuestHC(), GrVLineGuestHC();
+void GrPlotGuestHC(), GrPeekGuestHC(), GrPlot3BGuestHC(), GrPlot3GuestHC();
+}
+
+struct CGrAdapter
+{
+  const char *name;
+  uint32_t arg_cnt;
+  void (*entry)();
+  uintptr_t *source;
+};
+
+// GrPrimativesPoints.asm reads the packed HolyC color and context directly.
+static_assert(offsetof(CDC, bkcolor) == 164 && offsetof(CDC, brush) == 192 &&
+              offsetof(CDC, thick) == 228 &&
+              offsetof(CDC, collision_cnt) == 304);
+static_assert(DCF_TRANSFORMATION == 0x100 && DCF_SYMMETRY == 0x200 &&
+              DCF_LOCATE_NEAREST == 0x800 && DCF_DONT_DRAW == 0x1000 &&
+              DCF_SCRN_BITMAP == 0x4000 && DCF_RECORD_EXTENTS == 0x10000);
+static_assert(ROPB_EQU == 0 && ROPB_XOR == 1 && ROPB_COLLISION == 2 &&
+              ROPB_MONO == 3 && ROPF_DITHER == 0x40000000 &&
+              ROPF_PROBABILITY_DITHER == 0x80000000 && TRANSPARENT == 0xFF);
+
+// Bind before later files emit direct calls. Keep the compiled HolyC bodies
+// for cases the native adapters pass through.
+template <size_t Count>
+static bool GrStageSources(CHashTable *table,
+                           CGrSourceBinding (&bindings)[Count],
+                           const CGrAdapter (&adapters)[Count])
+{
+  CHashFun *functions[Count];
+  for (size_t i = 0; i < Count; i++) {
+    const auto &a = adapters[i];
+    auto *fun = reinterpret_cast<CHashFun *>(
+        HashSingleTableFind(a.name, table, HTT_FUN));
+    if (!fun || !fun->exe_addr || !fun->cls.sym.dbg_info ||
+        fun->arg_cnt != a.arg_cnt ||
+        fun->exe_addr == reinterpret_cast<uint8_t *>(a.entry))
+      return false;
+    functions[i] = fun;
+  }
+  for (size_t i = 0; i < Count; i++) {
+    auto *fun = functions[i];
+    const auto &a = adapters[i];
+    bindings[i] = {fun, fun->exe_addr, a.source,
+                   __atomic_load_n(a.source, __ATOMIC_ACQUIRE)};
+    __atomic_store_n(a.source, reinterpret_cast<uintptr_t>(fun->exe_addr),
+                     __ATOMIC_RELEASE);
+    fun->exe_addr = reinterpret_cast<uint8_t *>(a.entry);
+  }
+  return true;
+}
+
+template <size_t Count>
+static void GrUnstageSources(const CGrSourceBinding (&bindings)[Count])
+{
+  for (const auto &binding : bindings)
+    if (binding.fun) {
+      binding.fun->exe_addr = binding.original;
+      __atomic_store_n(binding.source, binding.previous_source,
+                       __ATOMIC_RELEASE);
+    }
+}
+
 static bool AdamGrDimensions(CHashTable *table)
 {
   char text[16];
@@ -153,13 +220,20 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       !AdamGraphicsArrays(table,nullptr,adam_math_arrays))
     return graphics_math;
   constexpr const char *graphics_bitmap="/Adam/Gr/GrBitMap.HC";
-  // Later source files emit direct calls. Bind the depth spans in the private
-  // namespace before compiling those callers; MakeGrAbort restores the bodies.
+  const CGrAdapter depth_lines[]{
+      {"GrHLine",6,GrHLineGuestHC,&gr_hline_source},
+      {"GrVLine",6,GrVLineGuestHC,&gr_vline_source}};
   if (!AdamSourceLoad(graphics_bitmap,retained_code) ||
-      !GrStageDepthLineSources(table,startup))
+      !GrStageSources(table,startup.depth_lines,depth_lines))
     return graphics_bitmap;
   constexpr const char *graphics_primitives="/Adam/Gr/GrPrimatives.HC";
-  if (!AdamSourceLoad(graphics_primitives,retained_code))
+  const CGrAdapter points[]{
+      {"GrPlot",3,GrPlotGuestHC,&gr_plot_source},
+      {"GrPeek",3,GrPeekGuestHC,&gr_peek_source},
+      {"GrPlot3B",4,GrPlot3BGuestHC,&gr_plot3b_source},
+      {"GrPlot3",4,GrPlot3GuestHC,&gr_plot3_source}};
+  if (!AdamSourceLoad(graphics_primitives,retained_code) ||
+      !GrStageSources(table,startup.points,points))
     return graphics_primitives;
   constexpr const char *graphics_composites="/Adam/Gr/GrComposites.HC";
   if (!AdamSourceLoad(graphics_composites,retained_code))
@@ -218,7 +292,8 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
 
 void MakeGrAbort(const CGrStartup &startup)
 {
-  GrUnstageDepthLineSources(startup);
+  GrUnstageSources(startup.points);
+  GrUnstageSources(startup.depth_lines);
   if (startup.prepared)
     GrInitAbort(startup.old_palette);
 }

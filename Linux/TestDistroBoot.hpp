@@ -10,6 +10,7 @@
 #include "TestSupplementalRaw.hpp"
 #include "TestSupplementalBinRep.hpp"
 #include "TestSupplementalRuntime.hpp"
+#include "TestSupplementalBMPView.hpp"
 #include "TestSpriteGames.hpp"
 #include "TestBoardGames.hpp"
 #include "TestOriginalApps.hpp"
@@ -31,6 +32,7 @@
 #include "TestFileTemplates.hpp"
 #include "TestLanguageTemplates.hpp"
 #include "TestHorizontalLines.hpp"
+#include "TestBitmapPoints.hpp"
 #include "TestBitmapTransform.hpp"
 #include "TestDictionaryMarker.hpp"
 #include "TestSunMoon.hpp"
@@ -513,6 +515,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--screen-overlay" || mode == "--screen-overlay-reference" ||
       mode == "--screen-compose" || mode == "--screen-compose-reference" ||
       mode == "--horizontal-lines" || mode == "--horizontal-lines-reference" ||
+      mode == "--bitmap-points" || mode == "--bitmap-points-reference" ||
       mode == "--marker-membership" || mode == "--marker-membership-reference" ||
       mode == "--bitmap-transform" || mode == "--bitmap-transform-reference" ||
       mode == "--bitmap-transform-upload" ||
@@ -540,6 +543,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--supplemental-runtime" || mode == "--supplemental-runtime-reference" ||
       mode == "--supplemental-editing" || mode == "--supplemental-editing-reference" ||
       mode == "--supplemental-movie-bmp" || mode == "--supplemental-movie-bmp-reference" ||
+      mode == "--supplemental-bmp-view" || mode == "--supplemental-bmp-view-reference" ||
       mode == "--supplemental-cyrillic-font" || mode == "--supplemental-cyrillic-font-reference" ||
       mode == "--supplemental-reindent" || mode == "--supplemental-reindent-reference" ||
       mode == "--supplemental-processor-defines" || mode == "--supplemental-processor-defines-reference" ||
@@ -1009,7 +1013,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                                                      std::getenv("THIN_LINE3_BENCH") ||
                                                      std::getenv("THIN_PLOT_BENCH"))) ||
                     (mode=="--screen-compose" && std::getenv("GLYPH_BENCH")) ||
-                    mode=="--marker-membership" ||
+                    mode=="--marker-membership" || mode=="--bitmap-points" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
     const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot";
@@ -1303,6 +1307,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--bitmap-points")) {
+      VerifyBitmapPoints(test);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--horizontal-lines")) {
       VerifyHorizontalLines(test);
       vm.Quit();
@@ -1389,6 +1398,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-runtime")) {
       VerifySupplementalRuntime(test,media);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-bmp-view")) {
+      VerifySupplementalBMPView(test,media);
       vm.Quit();
       return 0;
     }
