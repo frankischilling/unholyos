@@ -668,6 +668,7 @@
       KERNEL_EXPORT("GridInit", reinterpret_cast<uintptr_t>(GridInitHC))
       KERNEL_EXPORT("MsUpdate", reinterpret_cast<uintptr_t>(MsUpdateHC))
       KERNEL_EXPORT("MsSet", reinterpret_cast<uintptr_t>(MsSetHC))
+      KERNEL_EXPORT("GrPaletteIndicesSet", reinterpret_cast<uintptr_t>(GrPaletteIndicesSetHC))
       KERNEL_EXPORT("GrPaletteColorSet", reinterpret_cast<uintptr_t>(GrPaletteColorSetHC))
       KERNEL_EXPORT("GrPaletteColorGet", reinterpret_cast<uintptr_t>(GrPaletteColorGetHC))
       KERNEL_EXPORT("GrPaletteGet", reinterpret_cast<uintptr_t>(GrPaletteGetHC))

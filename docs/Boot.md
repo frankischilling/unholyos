@@ -1445,6 +1445,24 @@ pending.
 
 ## VGA palette
 
+`CellsNativeProbe.HC` records 32,768 bytes of text and palette results
+on each guest. It scrolls a window, replaces the writable border characters,
+draws clipped and reversed spans, and mixes formatted labels with attribute
+runs. It reverses the VGA attribute indices and calls the private
+`GrPaletteIndicesSet` entry to restore them. With the VGA run-level flag
+clear, reads return zero and writes leave the index and DAC unchanged.
+The driver checks all 16
+indices and all 64 levels of each DAC channel against the raw registers.
+It times separate batches of 4,096 borders, rectangle fills and formatted
+labels drawn in memory.
+
+```sh
+make -j6 test-cells-native test-palette-demo test-bmp-codecs
+build/Linux/TestBoot --cells-native-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/cells-stock
+cmp build/cells-stock/cells.bin build/cells-native/cells.bin
+```
+
 `make -j4 test BUILD=build/palette` runs `PaletteProbe.HC` in QEMU.
 The same probe produced matching traces on pinned TempleOS and
 UnholyOS under QEMU 9.2.0 with the PC machine, `qemu64`, and 512 MiB.

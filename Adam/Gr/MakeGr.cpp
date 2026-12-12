@@ -144,17 +144,30 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
 {
   constexpr const char *sprite_source="/Adam/Gr/GrInitA.HC";
   constexpr const char *graphics_globals="/Adam/Gr/GrGlbls.HC";
-  constexpr const char *palette_source="/Adam/Gr/GrPalette.HC";
-  constexpr const char *dc_source="/Adam/Gr/GrDC.HC";
-  const char *files[]{sprite_source,"/Adam/Gr/Gr.HH","/Adam/Gr/GrExt.HC",
-                      graphics_globals,"/Adam/Gr/GrTextBase.HC","/Adam/Gr/GrAsm.HC",
-                      palette_source,dc_source};
+  constexpr const char *text_base_source = "/Adam/Gr/GrTextBase.HC";
+  constexpr const char *palette_source = "/Adam/Gr/GrPalette.HC";
+  constexpr const char *dc_source = "/Adam/Gr/GrDC.HC";
+  const char *files[]{sprite_source,    "/Adam/Gr/Gr.HH", "/Adam/Gr/GrExt.HC",
+                      graphics_globals, text_base_source, "/Adam/Gr/GrAsm.HC",
+                      palette_source,   dc_source};
+  static constexpr CAdamKernelSource text_base[]{
+      {"TextPrint", 5, true}, {"TextBorder", 7}, {"TextRect", 5}};
+  static constexpr CAdamKernelSource palette[]{
+      {"GrPaletteIndicesSet", 0}, {"GrPaletteColorSet", 2},
+      {"GrPaletteColorGet", 1},   {"GrPaletteGet", 1},
+      {"GrPaletteSet", 1},        {"PaletteSetStd", 0}};
   if (!AdamGrDimensions(table))
     return graphics_globals;
   for (const char *file : files) {
     if (!AdamSourceLoad(file,retained_code))
       return file;
     if (file==graphics_globals && !AdamGrBind(table,CurrentTask()->data_heap))
+      return file;
+    if (file == text_base_source &&
+        !AdamStageKernelSources(table, startup.text_base, text_base))
+      return file;
+    if (file == palette_source &&
+        !AdamStageKernelSources(table, startup.palette, palette))
       return file;
   }
   static constexpr CAdamKernelSource contexts[]{{"Mat4x4MulXYZ", 4},
@@ -347,4 +360,6 @@ void MakeGrAbort(const CGrStartup &startup)
   if (startup.prepared)
     GrInitAbort(startup.old_palette);
   AdamUnstageSources(startup.contexts);
+  AdamUnstageSources(startup.palette);
+  AdamUnstageSources(startup.text_base);
 }

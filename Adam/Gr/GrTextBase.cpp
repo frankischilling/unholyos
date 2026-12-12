@@ -18,8 +18,42 @@ extern "C" void TextBorderCpp(CTask *task, int64_t l, int64_t r, int64_t t,
   if (!task)
     task = CurrentTask();
   attr <<= 8;
+  // TextBorder adds the Bool byte to each index. Values 2 and 3 also
+  // select valid entries in the writable 16-byte character table.
+  if (12 + solid >= int(sizeof(text.border_chars)))
+    solid = 1;
+  auto cell = [&](unsigned index) {
+    return attr | text.border_chars[index + solid];
+  };
+  const int64_t sx = task->scroll_x >> 3, sy = task->scroll_y >> 3;
+  const auto x_offset = static_cast<__int128>(task->win_left) + sx;
+  const auto y_offset = static_cast<__int128>(task->win_top) + sy;
+  const auto x0 = x_offset + l - 1, y0 = y_offset + t - 1;
+  const auto x1 = x_offset + r + 1, y1 = y_offset + b + 1;
+  // When all four corners pass TextChar's window and screen tests, every
+  // cell between them is visible. Keep its corner, row and column order.
+  if (l <= r && t <= b && l > -sx && t > -sy && x0 >= 0 && y0 >= 0 &&
+      x1 < TEXT_COLS && y1 < GrTextRows() && x1 <= task->win_right &&
+      y1 <= task->win_bottom) {
+    auto *top_row = gr.text_base + int64_t(y0) * TEXT_COLS + int64_t(x0);
+    auto *bottom_row = gr.text_base + int64_t(y1) * TEXT_COLS + int64_t(x0);
+    const auto w = int64_t(x1 - x0);
+    top_row[0] = cell(6);
+    top_row[w] = cell(8);
+    bottom_row[0] = cell(10);
+    bottom_row[w] = cell(12);
+    for (int64_t i = 1; i < w; i++) {
+      top_row[i] = cell(2);
+      bottom_row[i] = cell(2);
+    }
+    for (auto *row = top_row + TEXT_COLS; row < bottom_row; row += TEXT_COLS) {
+      row[0] = cell(4);
+      row[w] = cell(4);
+    }
+    return;
+  }
   auto put = [&](int64_t x, int64_t y, unsigned index) {
-    TextCharCpp(task,false,x,y,attr|text.border_chars[index+(solid!=0)]);
+    TextCharCpp(task, false, x, y, cell(index));
   };
   const int64_t left = uint64_t(l) - 1, right = uint64_t(r) + 1;
   const int64_t top = uint64_t(t) - 1, bottom = uint64_t(b) + 1;
@@ -29,10 +63,6 @@ extern "C" void TextBorderCpp(CTask *task, int64_t l, int64_t r, int64_t t,
   put(right, bottom, 12);
 
   // Clip the spans without moving a border onto the edge of the screen.
-  const auto x_offset =
-      static_cast<__int128>(task->win_left) + (task->scroll_x >> 3);
-  const auto y_offset =
-      static_cast<__int128>(task->win_top) + (task->scroll_y >> 3);
   for (auto x = x_offset + l < 0 ? -x_offset : l;
        x <= r && x + x_offset < TEXT_COLS; x++) {
     put(x, top, 2);
