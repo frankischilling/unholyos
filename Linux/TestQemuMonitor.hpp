@@ -202,6 +202,10 @@ public:
       output.erase(0, offset);
       if (output.find(marker) != std::string::npos)
         return output;
+      if (marker == BOOT_MARKER &&
+          output.find("UnholyOS: Original StartOS.HC failed") !=
+              std::string::npos)
+        throw std::runtime_error(output);
       if (output.find(BOOT_MARKER) != std::string::npos)
         throw std::runtime_error("Guest finished before " + std::string(marker));
       if (waitpid(pid, nullptr, WNOHANG) == pid) {

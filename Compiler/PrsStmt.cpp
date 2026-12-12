@@ -1228,11 +1228,11 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
     var->flags |= GVF_DATA_HEAP;
   if (var->dim.next)
     var->flags |= GVF_ARRAY;
-  const auto *alias = state.glbl_alias;
-  const bool bootstrap_alias = alias && !aot && definition &&
-      !StrCmpCpp(reinterpret_cast<const uint8_t *>(name),
-                 reinterpret_cast<const uint8_t *>(alias->name));
-  if (bootstrap_alias) {
+  const auto *alias = !aot && definition ? state.glbl_alias : nullptr;
+  while (alias && StrCmpCpp(reinterpret_cast<const uint8_t *>(name),
+                            reinterpret_cast<const uint8_t *>(alias->name)))
+    alias = alias->next;
+  if (alias) {
     if (!alias->data || var->flags || var->size != alias->size ||
         !(var->sym.import_name = StrNew(name, task->data_heap))) {
       state.parse_error = "Invalid bootstrap global alias ";
@@ -1274,7 +1274,7 @@ static bool PrsGlobal(CCmpState &state, CPrsDeclarator &parsed, uint32_t visibil
     if (!slot)
       return false;
   }
-  if (definition && !aot_heap && !bootstrap_alias &&
+  if (definition && !aot_heap && !alias &&
       !PrsVarInit(state, type, var->dim, var->data_addr, slot))
     return false;
   if (definition && !aot) {

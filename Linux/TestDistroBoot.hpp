@@ -1679,11 +1679,17 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
             "Original StartOS.HC did not return to the kernel");
       test.wait_text("AutoComplete is in StandBy");
       test.cmd(R"("Adam startup %d %d\n",40+2,Bt(&sys_run_level,RLf_HOME);)");
-      auto cells=test.wait_text("Adam startup 42 1");
+      test.wait_text("Adam startup 42 1");
       if (hard_drive) {
         test.cmd(R"("Adam Tmp %d\n",DrvIsWritable && IsDir("/Tmp");)");
-        cells=test.wait_text("Adam Tmp 1");
+        test.wait_text("Adam Tmp 1");
       }
+      // TermBttnNew gets these bounds from the sprite in WallPaper.HC.
+      test.cmd(
+          "CCtrl *term_ctrl=CtrlFindUnique(sys_winmgr_task,CTRLT_GENERIC);");
+      test.cmd(R"("Term %d %d %d %d\n",term_ctrl->left,term_ctrl->top,)"
+               "term_ctrl->right,term_ctrl->bottom;");
+      const auto cells = test.wait_text("Term 599 455 639 479");
       std::ofstream(dir/"original-startup.txt") << test.visible(cells);
       test.snapshot("original-startup");
       vm.Quit();

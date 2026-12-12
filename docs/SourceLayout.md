@@ -7123,7 +7123,13 @@ reads the task and its screen geometry after both user terminals start.
 The original startup images execute `StartOS.HC`, which includes
 `Adam/MakeAdam.HC` and the Home startup sources. `StartOS.cpp` creates an
 Adam symbol table and binds the HolyC `gr` declaration in
-`Adam/Gr/GrGlbls.HC` to the kernel's graphics record. On this path, the
+`Adam/Gr/GrGlbls.HC` to the kernel's graphics record. It also binds
+`doldoc` in `Adam/DolDoc/MakeDoc.HC` to the 588-byte record used by
+the native document reader. After `Adam/DolDoc/DocInit.HC` initializes
+the command flags, `Compiler/Lex.cpp` can read the two references
+to the same embedded sprite in `Adam/WallPaper.HC`. Without the shared
+defaults the reader skipped the tag and binary number, so the lexer
+returned an empty argument to `Sprite3`. On this path, the
 kernel withdraws its `DocTop` export after the compiler module resolves
 its import. `Adam/DolDoc/DocRecalcLib.HC` then supplies the public HolyC
 definition. [Boot.md](Boot.md) records the build and boot checks.

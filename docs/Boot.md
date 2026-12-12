@@ -58,9 +58,12 @@ setting builds `build/unholyos-original-startup.iso` and
 test uses QEMU PC with a `qemu64` CPU, one vCPU and 512 MiB of RAM. It
 checks that Home and AutoComplete start and evaluates `40+2` at the
 active terminal. The UnholyOS runs check that `StartOS.HC` returned
-to the kernel. The hard-drive test also checks that startup created
-`/Tmp`. The standard DVD and hard-drive images use the native startup
-sequence.
+to the kernel. On all three boots the test looks up the window manager's
+terminal button and checks its bounds from (599, 455) to (639, 479).
+`Adam/WallPaper.HC` uses the same 55-byte embedded sprite in
+`DrawTermBttn` and `TermBttnNew`. The hard-drive test also checks that
+startup created `/Tmp`. The standard DVD and hard-drive images use the
+native startup sequence.
 
 ## Boot tests
 

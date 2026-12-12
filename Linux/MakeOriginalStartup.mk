@@ -39,7 +39,7 @@ ORIGINAL_MEDIA_ARGS = $(DISTRO_ARGS) $(subst $(KERNEL_MAP),$(ORIGINAL_MEDIA_MAP)
 	$(foreach path,$(ORIGINAL_ADAM_EXTRA) $(ORIGINAL_STARTUP_SOURCES),--file-at $(path) "$(ADAM_STARTUP_ROOT)$(path)") \
 	$(foreach path,$(ORIGINAL_HOME_SOURCES),--file-at Home/$(path) "$(ADAM_STARTUP_ROOT)$(path)")
 
-$(ORIGINAL_STARTUP_OBJ): StartOS.cpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp Adam/Gr/GrGlbls.hpp Compiler/CompilerA.hpp Makefile Linux/MakeOriginalStartup.mk
+$(ORIGINAL_STARTUP_OBJ): StartOS.cpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp Adam/Gr/GrGlbls.hpp Adam/DolDoc/DolDoc.hpp Compiler/CompilerA.hpp Makefile Linux/MakeOriginalStartup.mk
 	mkdir -p $(@D)
 	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections -g1 -DUNHOLYOS_ORIGINAL_STARTUP -c -o $@ $<
 

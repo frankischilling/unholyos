@@ -1,4 +1,5 @@
 #ifdef UNHOLYOS_ORIGINAL_STARTUP
+#include "Adam/DolDoc/DolDoc.hpp"
 #include "Adam/Gr/GrGlbls.hpp"
 #include "Compiler/CompilerA.hpp"
 #include "Kernel/KernelB.hpp"
@@ -20,9 +21,13 @@ bool StartOS()
     HashDel(doc_top);
   }
 
-  // GrGlbls.HC and the kernel's VGA routines share this record.
-  const CExeGlblAlias graphics{"gr",reinterpret_cast<uint8_t *>(&gr),sizeof(gr)};
-  const auto result=ExeFile("::/StartOS.HC",0,&graphics);
+  // DocInit.HC supplies the command flags used by LexIncludeFile when
+  // it loads embedded binaries. GrGlbls.HC shares gr with the VGA code.
+  const CExeGlblAlias docs{"doldoc", reinterpret_cast<uint8_t *>(&doldoc),
+                           sizeof(doldoc)};
+  const CExeGlblAlias graphics{"gr", reinterpret_cast<uint8_t *>(&gr),
+                               sizeof(gr), &docs};
+  const auto result = ExeFile("::/StartOS.HC", 0, &graphics);
   if (!result.okay) {
     SerialPutS("UnholyOS: Original StartOS.HC failed ");
     SerialPutHex(result.exception);
