@@ -16,8 +16,8 @@ static void QueueAccountInstall(const char *qemu,const fs::path &disk,
   test.cmd(R"("Account before %d DONE\n",FileFind("~/TOS/TOSDistro.HC.Z");)");
   test.wait_text("Account before 0 DONE");
   test.cmd("ins_reg.host_vm=VM_QEMU;TOSStdIns;");
-  WaitPostInstallStart(test,false);
-  DeclinePostInstallExtras(test);
+  WaitPostInstallStart(test, false, true);
+  DeclinePostInstallExtras(test, true);
   test.wait_text("C:/Home>");
   test.cmd(R"("Account after %d DONE\n",FileFind("~/TOS/TOSDistro.HC.Z");)");
   test.wait_text("Account after 1 DONE");
@@ -104,6 +104,7 @@ static int TestAccountDeferredInstall(const char *qemu,const fs::path &image,
     BootDeferredAccount(qemu,disk,dir/"cold");
     Check(MasterBootSector(image)==mbr && HDDiskSector(image,hd_first)==pbr,
           "The account test changed the source image boot records");
+    std::ofstream(root / "installed-disk.txt") << fs::absolute(disk).string() << '\n';
     std::cout<<"The queued account install updated both boot records, cleared the queue, "
                 "and cold-booted to HolyC (42)\n";
     return 0;

@@ -315,8 +315,12 @@ static bool ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t
   for (unsigned i=0;i<cnt;i++) {
     if (!ATAWaitDRQ(bd,ATADeadline(1000)))
       return false;
-    size_t words=BLK_SIZE/2;
-    asm volatile("cld; rep outsw" : "+S"(buf), "+c"(words) : "d"(port) : "memory");
+    // ATAWriteBlks sends one sector per DRQ with RepOutU32.
+    size_t U32s_avail = BLK_SIZE / sizeof(uint32_t);
+    asm volatile("cld; rep outsl"
+                 : "+S"(buf), "+c"(U32s_avail)
+                 : "d"(port)
+                 : "memory");
     // Allow the next sector's BSY/DRQ transition before polling it.
     for (unsigned j=0;j<4;j++)
       InU8(bd.base0+ATAR0_STAT);

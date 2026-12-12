@@ -180,7 +180,10 @@ static void VerifyLinesDemo(CCharacterGraphicsTest &test)
 static void VerifyNetOfDots(CCharacterGraphicsTest &test)
 {
   EnterGraphicsDemo(test);
-  test.enter_setup(R"("DOT %X %X %X\n",gr.dc->body,gr.dc2->body,&winmgr.updates;)");
+  // GrUpdateScrn clears and repaints dc2 on each pass. DCBlotColor4
+  // records all eight bits of the composed pixels before packing VGA.
+  test.cmd(
+      R"("DOT %X %X %X\n",gr.dc->body,gr.dc_cache->body,&winmgr.updates;)");
   constexpr size_t screen_bytes=640*480;
   const auto [canvas,composed,updates]=test.addresses("DOT ",{screen_bytes,screen_bytes,8});
   auto pixels=[&](uint64_t addr,size_t size,std::string_view name) {
@@ -230,13 +233,22 @@ static void VerifyNetOfDots(CCharacterGraphicsTest &test)
   test.enter_setup("for(doti=32;doti<64;doti++) dotp[doti]=doti&15;");
   test.enter_setup("for(doti=0;doti<256;doti++) dotp[64+doti]=doti;");
   test.enter_setup("for(doti=320;doti<384;doti+=3) dotp[doti]=0x80+doti%64;");
-  auto wanted=background;
-  for (size_t i=32;i<64;i++)
-    wanted[i]=i&15;
-  for (size_t i=0;i<255;i++)
-    wanted[64+i]=i;
-  for (size_t i=320;i<384;i+=3)
-    wanted[i]=0x80+i%64;
+  Bytes source(length, 0xFF);
+  for (size_t i = 32; i < 64; i++)
+    source[i] = i & 15;
+  for (size_t i = 0; i < 256; i++)
+    source[64 + i] = i;
+  for (size_t i = 320; i < 384; i += 3)
+    source[i] = 0x80 + i % 64;
+  test.wait(
+      [&](const auto &) {
+        return pixels(canvas + offset, length, "canvas-source") == source;
+      },
+      "The terminal did not finish writing the indexed pixels", 100);
+  auto wanted = background;
+  for (size_t i = 0; i < length; i++)
+    if (source[i] != 0xFF)
+      wanted[i] = source[i];
   const auto first=ReadPhysical<1>(test.vm,updates)[0];
   test.wait([&](const auto &) {
     return ReadPhysical<1>(test.vm,updates)[0]>first+2 &&

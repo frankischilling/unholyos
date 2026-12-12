@@ -3302,8 +3302,9 @@ keep their reference drive records for low-level access. ATA devices
 retain the caller's write-protection flag, as in TempleOS. `DskBlk.cpp` dispatches reads and protected
 block writes to that device. `DskATA.cpp` implements `ATABlkSel` and
 `ATAWriteBlks` using LBA28 PIO sector transfers, with channel-wide
-serialization, bounded status polling, and a cache flush. The routines
-follow the three-retry limit in `Kernel/BlkDev/DskATA.HC`. The native PIO
+serialization, bounded status polling, and a cache flush. Each write
+sends 128 doublewords per sector, matching the `RepOutU32` call in
+`Kernel/BlkDev/DskATA.HC`. Both drivers allow three retries. The native PIO
 loop restarts each failed batch from its original sector and buffer.
 If a failed command leaves the channel occupied, the driver resets it
 under the same channel lock and reselects the drive before returning or
@@ -3312,7 +3313,7 @@ sectors. Raw writes require
 the device to be writable or `BDF_READ_ONLY_OVERRIDE` to be set; the
 read-only flag remains in effect for filesystem mutations.
 Extended partitions, general automatic IDE discovery, LBA48, multiple
-mode, disk caches, and physical-sector sizes other than 512 bytes remain
+mode and physical-sector sizes other than 512 bytes remain
 pending.
 
 The generic path and lookup helpers in `DskFile.cpp` dispatch to either
@@ -3322,7 +3323,9 @@ the reference's case-sensitive lookup and limited long-name support:
 ASCII VFAT names of up to 25 characters, validated sequence and checksum,
 or the short name when no supported valid long name is present. The
 short alias of a valid long name is not an alternate lookup, matching
-the pinned reader. Unicode conversion, longer VFAT names, active FAT
+the pinned reader. `FAT32FileFind` and the write path share a directory
+scan. They check the attributes and name before decoding the matching
+entry's cluster and timestamp. Unicode conversion, longer VFAT names, active FAT
 selection other than FAT 0, and complete error diagnostics remain pending.
 
 The HolyC `FileRead` wrapper follows the whole-block reads in
@@ -4876,6 +4879,12 @@ the filesystem implementations. Native exports and HolyC declarations
 include the public cluster calls, directory publication and private
 filesystem allocation and free routines.
 
+The FAT32 stream reader and writer check consecutive links one sector
+at a time under the drive lock. Each walk discards its copy of the FAT
+sector before releasing the lock. A fragmented link ends the transfer
+and the final cluster stays in the `CFile` buffer, as in
+`Kernel/BlkDev/DskCFile.HC`.
+
 `ClusNumNext`, `ClusBlkRead`, and `ClusBlkWrite` hold the drive lock
 across the whole chain walk, as in `Kernel/BlkDev/DskClus.HC`.
 They release ownership they acquired before raising a HolyC exception.
@@ -4920,6 +4929,12 @@ invalidation, and `RCache`. The cache key is the drive pointer and
 absolute 512-byte block number. Cache hits do not promote entries;
 `RCache` consumes cached prefixes and suffixes. DVD startup selects
 the pinned distribution's `Scale2Mem(2048,0x40000)` configuration.
+
+The native byte-range write path also keeps other drive views of the
+same device coherent. `DskCacheWriteThrough` checks the affected hash
+buckets for small writes and leaves the LRU order intact. It walks the
+queue backwards for large transfers, input that overlaps cached records
+and failed writes. A failed write invalidates the affected entries.
 
 `Kernel/Mem/MemPhysical.cpp` exposes Terry A. Davis's `Scale2Mem`
 to HolyC and uses it during disk-cache initialization. It takes the
