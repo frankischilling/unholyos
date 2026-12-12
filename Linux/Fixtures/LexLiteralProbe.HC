@@ -77,6 +77,43 @@ U0 LexLiteralExtStr()
   CmpCtrlDel(cc);
 }
 
+U0 LexLiteralAttachDoc()
+{
+  CCmpCtrl *cc;
+  CLexFile *file;
+  CDoc *doc;
+
+  cc=CmpCtrlNew("Old+7;",CCF_DONT_FREE_BUF);
+  Lex(cc);
+  file=cc->lex_include_stk;
+  doc=DocNew("B:/LexLiteralAttach.HC");
+  DocPrint(doc,"NewName;");
+  DocRecalc(doc);
+  Free(file->full_name);
+  LexAttachDoc(cc,file,doc);
+  if (cc->flags&CCF_USE_LAST_U16 && cc->last_U16=='+' &&
+      LexGetChar(cc)=='+' && Lex(cc)==TK_IDENT &&
+      !StrCmp(cc->cur_str,"NewName") && Lex(cc)==';')
+    lex_literal_checks|=4096;
+  CmpCtrlDel(cc);
+  DocDel(doc);
+
+  cc=CmpCtrlNew("Head+9;",CCF_DONT_FREE_BUF);
+  Lex(cc);
+  file=cc->lex_include_stk;
+  doc=DocNew("B:/LexLiteralNested.HC");
+  DocPrint(doc,"Child;");
+  DocRecalc(doc);
+  LexAttachDoc(cc,,doc);
+  if (cc->lex_include_stk->next==file && file->last_U16=='+' &&
+      !(cc->flags&CCF_USE_LAST_U16) && Lex(cc)==TK_IDENT &&
+      !StrCmp(cc->cur_str,"Child") && Lex(cc)==';' &&
+      cc->lex_include_stk==file && Lex(cc)=='+' &&
+      Lex(cc)==TK_I64 && cc->cur_i64==9)
+    lex_literal_checks|=8192;
+  CmpCtrlDel(cc);
+}
+
 U0 LexLiteralProbe()
 {
   Bool old_silent=Silent(TRUE);
@@ -114,6 +151,7 @@ U0 LexLiteralProbe()
     Fs->catch_except=TRUE;
   }
   LexLiteralExtStr;
+  LexLiteralAttachDoc;
   Silent(old_silent);
   "Lex literal %X DONE\n",lex_literal_checks;
 }

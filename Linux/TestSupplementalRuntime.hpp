@@ -304,6 +304,51 @@ static void VerifySupplementalCyrillicFont(CCharacterGraphicsTest &test,const fs
   test.snapshot("cyrillic-font");
 }
 
+static void VerifySupplementalMovieBMP(CCharacterGraphicsTest &test,const fs::path &boot_media)
+{
+  test.vm.ResetDeadline(180s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  test.cmd("CBlkDev *mbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.cmd("mbd->max_blk=4095;BlkDevAdd(mbd,,0,1);");
+  if (test.reference) {
+    const char *media_dir=std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
+    Check(media_dir,"Missing supplemental reference media directory");
+    ChangeDVD(test.vm,fs::path(media_dir)/"TOS_Supplemental1.ISO.C");
+    test.enter_setup("DskChg('T');");
+  }
+  const std::string root=test.reference ? "T:/" : "T:/Home/Supplemental/";
+  test.cmd("DocClear(,1);\"        MOVIE COPY %d DONE\\n\",Copy(\""+root+
+           "Sup1Utils/FileBMP.HC.Z\",\"B:/FileBMP.HC.Z\");");
+  test.wait_text("MOVIE COPY 1 DONE");
+  if (test.reference) {
+    ChangeDVD(test.vm,boot_media);
+    test.enter_setup("DskChg('T');");
+  }
+  test.enter_setup("Drv('B');");
+  test.wait_text("B:/>");
+  test.cmd("I64 movie_len;U8 *movie_buf=FileRead(\"B:/FileBMP.HC.Z\",&movie_len);");
+  test.cmd(R"("MOVIE SRC %X %X %X\n",movie_buf,&movie_len,&movie_buf;)");
+  const auto fields=test.addresses("MOVIE SRC ",{1,8,8});
+  const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
+  Check(size && size<=65536 && test.in_memory(fields[0],size),
+        "Invalid supplemental FileBMP source extent");
+  Check(FileRead(CaptureGuestFile(test.vm,test.dir/"FileBMP.HC",fields[0],size))==
+        FileRead("Home/Supplemental/Sup1Utils/FileBMP.HC"),
+        "Supplemental FileBMP source differs");
+  test.cmd("Free(movie_buf);");
+  test.cmd(R"(DocClear(,1);"        MOVIE COMPILE %d DONE\n",ExeFile("B:/FileBMP.HC.Z",CCF_JUST_LOAD);)");
+  test.wait_text("MOVIE COMPILE 1 DONE");
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/SupplementalFileBMPProbe.HC"),true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("T:/Linux/Fixtures/SupplementalFileBMPProbe.HC");)");
+  test.wait([&](const auto &cells) {
+    return test.visible(cells).find("MOVIE RESULT 3 1 1 1 1 DONE")!=std::string::npos;
+  },"Supplemental FileBMP frame count, composite or deletion differs",900);
+  test.snapshot("supplemental-movie-bmp");
+  std::cout<<"Original supplemental FileBMP generated three frames from filename timestamps\n";
+}
+
 static void VerifySupplementalEditing(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);

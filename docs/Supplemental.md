@@ -134,6 +134,14 @@ byte comparisons. For `TestBoot --supplemental-cyrillic-font-reference`,
 set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing the verified
 original disc images.
 
+`make test-supplemental-movie-bmp` compiles the original
+`Sup1Utils/FileBMP.HC` after verifying its expanded bytes. Unlike the
+core version, its `GR2BMPLst` reads timestamps from hexadecimal GR
+filenames. Two GR files with equal record timestamps but filenames 9,942
+ticks apart produce three BMP frames at 10 fps. The test checks the final
+640-by-480 composite, both source deletions and the absence of a fourth
+frame. The reference mode uses the verified supplemental disc.
+
 All nine `Sup1Games` projects have interactive regression tests using their
 unmodified HolyC sources:
 

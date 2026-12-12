@@ -973,7 +973,7 @@ extern "C" int64_t DelTreeCpp(const char *mask, const char *fu_flags);
 extern "C" void GetOutOfDollarCpp();
 extern "C" uint64_t AreYouSureCpp();
 inline constexpr uint64_t SCAN_FLAG_EXCEPTION=0x67616C466E616353ULL; // ScanFlag
-bool TryScanFlags(uint8_t *dst,const uint8_t *list,const char *src);
+uint64_t ScanFlagsError(uint8_t *dst,const uint8_t *list,const char *src);
 extern "C" void ScanFlagsCpp(uint8_t *dst, const uint8_t *list,
                              const char *src);
 int64_t DirEntryCompareName(const CRedSeaDirEntry &a, const CRedSeaDirEntry &b);

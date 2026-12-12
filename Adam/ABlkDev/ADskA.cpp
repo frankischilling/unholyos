@@ -170,20 +170,21 @@ extern "C" int64_t DelTreeCpp(const char *mask,const char *fu_flags)
   return res;
 }
 
-static bool TouchFile(const char *filename,const char *attr,const char *attr_list,
-                      uint64_t cdt,bool query)
+static uint64_t TouchFile(const char *filename,const char *attr,const char *attr_list,
+                          uint64_t cdt,bool query)
 {
   CDirEntry de;
-  bool found=false,okay=true;
+  bool found=false;
+  uint64_t error=0;
   if (auto *dv=Let2DrvCpp(*filename,false)) {
     // Hold the drive through lookup and write to preserve the current extent.
     CDiskLock lock(*dv);
     found=FileFindCpp(filename,&de,FUF_JUST_FILES);
     if (found && !query) {
       uint64_t flags=de.attr;
-      okay=TryScanFlags(reinterpret_cast<uint8_t *>(&flags),
-                        reinterpret_cast<const uint8_t *>(attr_list),attr);
-      if (okay) {
+      error=ScanFlagsError(reinterpret_cast<uint8_t *>(&flags),
+                           reinterpret_cast<const uint8_t *>(attr_list),attr);
+      if (!error) {
         constexpr uint8_t slash[]{'/',0};
         auto *dir=de.full_name+2;
         StrLastRemCpp(dir,slash,nullptr);
@@ -205,7 +206,7 @@ static bool TouchFile(const char *filename,const char *attr,const char *attr_lis
       PrintCpp("%-48ts %s\n",2,args);
     }
   }
-  return okay;
+  return error;
 }
 
 extern "C" void TouchCpp(const char *files_find_mask,const char *attr,
@@ -216,10 +217,10 @@ extern "C" void TouchCpp(const char *files_find_mask,const char *attr,
   const bool query=attr && !StrCmpCpp(reinterpret_cast<const uint8_t *>(attr),
                                      reinterpret_cast<const uint8_t *>("+?"));
   auto *tmpde1=FilesFindCpp(files_find_mask,fuf_flags);
-  bool okay=true;
-  for (auto *tmpde=tmpde1;tmpde && okay;tmpde=tmpde->next)
-    okay=TouchFile(tmpde->full_name,attr,attr_list,cdt,query);
+  uint64_t error=0;
+  for (auto *tmpde=tmpde1;tmpde && !error;tmpde=tmpde->next)
+    error=TouchFile(tmpde->full_name,attr,attr_list,cdt,query);
   DirTreeDelCpp(tmpde1);
-  if (!okay)
-    RaiseHolyC(SCAN_FLAG_EXCEPTION);
+  if (error)
+    RaiseHolyC(error);
 }

@@ -79,7 +79,6 @@ bool LexIncludeStr(CCmpCtrl &cc, char *name, char *src, int64_t flags)
 static void LexDocSource(CCmpCtrl &cc,CLexFile &file,CDoc &doc,
                          CDocEntryBase *entry,uint32_t col)
 {
-  cc.flags &= ~CCF_USE_LAST_U16;
   file.doc = &doc;
   file.buf = nullptr;
   file.last_U16 = 0;

@@ -74,6 +74,25 @@ int main()
   check(LastDayOfYearCpp(leap) == YearStartDateCpp(2025) - 1,
         "year ending");
 
+  ds = {};
+  ds.year = 2023;
+  ds.day_of_mon = 5;
+  ds.hour = 6;
+  auto zero_mon = DateFromBits(Struct2DateCpp(&ds));
+  check(zero_mon.date == YearStartDateCpp(2023) + 4 &&
+            zero_mon.time == 0x40000000,
+        "reference common-year month zero");
+  ds.year = 2024;
+  zero_mon = DateFromBits(Struct2DateCpp(&ds));
+  check(zero_mon.date == YearStartDateCpp(2024) + 338 &&
+            zero_mon.time == 0x40000000,
+        "reference leap-year month zero");
+  check(LastDayOfMonCpp(YearStartDateCpp(2023) + 334) ==
+            YearStartDateCpp(2024) + 333 &&
+            LastDayOfMonCpp(YearStartDateCpp(2024) + 335) ==
+                YearStartDateCpp(2025) - 1,
+        "reference December month boundary");
+
   std::printf("KDate checks: %s (%d failures)\n",
               failures ? "FAIL" : "PASS", failures);
   return failures ? 1 : 0;

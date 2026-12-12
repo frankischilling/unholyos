@@ -32,7 +32,7 @@ int64_t YearStartDate(int64_t year)
 
 CDate Struct2Date(const CDateStruct &ds)
 {
-  if (!ds.mon || ds.mon > 12)
+  if (ds.mon > 12)
     return {};
   auto start = YearStartDate(ds.year);
   const auto *months = YearStartDate(int64_t(ds.year) + 1) - start == 365
@@ -40,8 +40,13 @@ CDate Struct2Date(const CDateStruct &ds)
                            : mon_start_days2;
   uint64_t ticks = ds.sec10000 + 100 * (ds.sec100 + 100 * (ds.sec +
                     60 * (ds.min + 60 * uint64_t(ds.hour))));
+  // TempleOS LastDayOfMon advances December to month zero. In the pinned
+  // image, the word before the common table is zero and the word before
+  // the leap table is the final entry of the common table.
+  auto month_start = ds.mon ? months[ds.mon - 1]
+                            : months == mon_start_days1 ? 0 : mon_start_days1[11];
   return {uint32_t((ticks << 21) / 421875),
-          int32_t(start + months[ds.mon - 1] + ds.day_of_mon - 1)};
+          int32_t(start + month_start + ds.day_of_mon - 1)};
 }
 
 int64_t DayOfWeek(int64_t date)
@@ -90,12 +95,8 @@ int64_t LastDayOfMon(int64_t date)
   CDateStruct ds;
   Date2Struct(ds, {0, int32_t(date)});
   if (++ds.mon == 13) {
-    // The pinned LastDayOfMon sets mon to zero when advancing the year.
-    // Its leap table's preceding word is mon_start_days1[11]; the
-    // common-year table's preceding word is zero in the pinned image.
-    auto start = YearStartDate(++ds.year);
-    auto days = YearStartDate(int64_t(ds.year) + 1) - start;
-    return int32_t(start + (days == 365 ? 0 : mon_start_days1[11])) - int64_t{1};
+    ds.mon = 0;
+    ds.year++;
   }
   ds.day_of_mon = 1;
   return int64_t(Struct2Date(ds).date) - 1;
