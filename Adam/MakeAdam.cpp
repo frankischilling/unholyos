@@ -163,10 +163,10 @@ bool MakeAdam()
       !AdamStageSources(table, tasks, adam_task_adapters))
     return fail(task_source);
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
-  CAdamAdapter steps[]{{"ODECallDerivative", 4, nullptr},
-                       {"ODEOneStep", 1, nullptr},
-                       {"ODERK4OneStep", 1, nullptr},
-                       {"ODERK5OneStep", 1, nullptr}};
+  static constexpr CAdamKernelSource steps[]{{"ODECallDerivative", 4},
+                                             {"ODEOneStep", 1},
+                                             {"ODERK4OneStep", 1},
+                                             {"ODERK5OneStep", 1}};
   if (!AdamSourceLoad(ode_source, &retained_code) ||
       !AdamStageKernelSources(table, ode, steps))
     return fail(ode_source);

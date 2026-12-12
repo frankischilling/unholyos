@@ -157,11 +157,11 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
     if (file==graphics_globals && !AdamGrBind(table,CurrentTask()->data_heap))
       return file;
   }
-  CAdamAdapter transforms[]{{"Mat4x4MulXYZ", 4, nullptr},
-                            {"Mat4x4IdentEqu", 1, nullptr},
-                            {"Mat4x4IdentNew", 1, nullptr},
-                            {"Mat4x4NormSqr65536", 1, nullptr},
-                            {"DCMat4x4Set", 2, nullptr}};
+  static constexpr CAdamKernelSource transforms[]{{"Mat4x4MulXYZ", 4},
+                                                  {"Mat4x4IdentEqu", 1},
+                                                  {"Mat4x4IdentNew", 1},
+                                                  {"Mat4x4NormSqr65536", 1},
+                                                  {"DCMat4x4Set", 2}};
   if (!AdamStageKernelSources(table, startup.transforms, transforms))
     return dc_source;
   if (!GrInitListsReady(table))
@@ -180,24 +180,24 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
     return graphics_init;
   startup.prepared=true;
   constexpr const char *graphics_math="/Adam/Gr/GrMath.HC";
-  CAdamAdapter geometry[]{{"Mat4x4MulMat4x4Equ", 3, nullptr},
-                          {"Mat4x4MulMat4x4New", 3, nullptr},
-                          {"Mat4x4Equ", 2, nullptr},
-                          {"Mat4x4New", 2, nullptr},
-                          {"Mat4x4RotX", 2, nullptr},
-                          {"Mat4x4RotY", 2, nullptr},
-                          {"Mat4x4RotZ", 2, nullptr},
-                          {"Mat4x4Scale", 2, nullptr},
-                          {"DCThickScale", 1, nullptr},
-                          {"Mat4x4TranslationEqu", 4, nullptr},
-                          {"Mat4x4TranslationAdd", 4, nullptr},
-                          {"DCSymmetrySet", 5, nullptr},
-                          {"DCSymmetry3Set", 10, nullptr},
-                          {"DCReflect", 4, nullptr},
-                          {"D3I32Dist", 2, nullptr},
-                          {"D3I32DistSqr", 2, nullptr},
-                          {"D3I32Norm", 1, nullptr},
-                          {"D3I32NormSqr", 1, nullptr}};
+  static constexpr CAdamKernelSource geometry[]{{"Mat4x4MulMat4x4Equ", 3},
+                                                {"Mat4x4MulMat4x4New", 3},
+                                                {"Mat4x4Equ", 2},
+                                                {"Mat4x4New", 2},
+                                                {"Mat4x4RotX", 2},
+                                                {"Mat4x4RotY", 2},
+                                                {"Mat4x4RotZ", 2},
+                                                {"Mat4x4Scale", 2},
+                                                {"DCThickScale", 1},
+                                                {"Mat4x4TranslationEqu", 4},
+                                                {"Mat4x4TranslationAdd", 4},
+                                                {"DCSymmetrySet", 5},
+                                                {"DCSymmetry3Set", 10},
+                                                {"DCReflect", 4},
+                                                {"D3I32Dist", 2},
+                                                {"D3I32DistSqr", 2},
+                                                {"D3I32Norm", 1},
+                                                {"D3I32NormSqr", 1}};
   if (!AdamSourceLoad(graphics_math, retained_code) ||
       !AdamGraphicsArrays(table, nullptr, adam_math_arrays) ||
       !AdamStageKernelSources(table, startup.geometry, geometry))
