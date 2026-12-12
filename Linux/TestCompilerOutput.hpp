@@ -91,10 +91,12 @@ constexpr std::string_view system_defines_output =
     "SY consumers FF\n"
     "SY flags 2003 1A00000\n"
     "SY date Sat|Feb\n"
+    "SY wide 8000000000000001 21 4000000000000001 3 A5A5A5A5A5A5A5A5 1\n"
     "SY DONE\n";
+constexpr std::string_view system_defines_exceptions[]{"ScanFlag"};
 constexpr CTextProbe system_defines_probes[]{
     {"system-defines", "/SystemDefinesProbe.HC", "", "SY lists ", "SY DONE",
-     system_defines_output}};
+     system_defines_output, system_defines_exceptions}};
 
 constexpr std::string_view color_conversions_exceptions[]{"StrPrint"};
 constexpr std::string_view color_conversions_output = "CC abi 3F\n"

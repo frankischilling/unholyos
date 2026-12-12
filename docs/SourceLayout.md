@@ -3528,6 +3528,9 @@ counts one for each visited directory, including the destination root, as
 the reference does despite its files-only API comment. A same-drive
 destination inside the resolved source directory is rejected. `ScanFlags`
 in `Kernel/StrB.cpp` uses the file utility flag list from `KDefine.cpp`.
+It updates arbitrary-length flag arrays with locked bit operations, as
+in `StrB.HC`. The native `Touch` adapter propagates allocation and flag
+errors after releasing its disk lock and directory entries.
 Read-only devices are refused before mutation. Writable RAM RedSea and
 explicitly writable FAT32 ATA destinations have recursive file-tree
 coverage. The FAT32 probe checks masked copy, move, nested trees, deletion,
@@ -3854,11 +3857,11 @@ accumulates all sixteen nibbles of its input. Both routines have typed
 HolyC declarations in `Compiler/RuntimeHeaders.cpp`.
 
 The date scanner splits fields before converting numeric prefixes and
-narrows them to the reference record widths. Invalid month indices
-return zero instead of reading outside the month tables. The pinned
-`LastDayOfMon` advances December to month zero; the resulting date is
-reproduced explicitly for common and leap years without an out-of-bounds
-read. CPU fault recovery, full compiler diagnostics, and unordered
+narrows them to the reference record widths. `Struct2Date` reproduces
+the pinned month-zero result for common and leap years without reading
+outside the month tables, including direct calls and parsed dates.
+`LastDayOfMon` advances December to month zero as in `KDate.HC`.
+Month indices above twelve still return zero. CPU fault recovery, full compiler diagnostics, and unordered
 floating-point comparisons remain outside this prompt implementation.
 
 ## Queue primitives and source paths

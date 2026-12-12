@@ -151,6 +151,33 @@ U64 SystemDefinesConsumers(U8 **date_text)
   return checks;
 }
 
+U0 SystemDefinesWideFlags()
+{
+  U8 *list="F00\0F01\0F02\0F03\0F04\0F05\0F06\0F07\0F08\0F09\0"
+      "F10\0F11\0F12\0F13\0F14\0F15\0F16\0F17\0F18\0F19\0"
+      "F20\0F21\0F22\0F23\0F24\0F25\0F26\0F27\0F28\0F29\0"
+      "F30\0F31\0F32\0F33\0F34\0F35\0F36\0F37\0F38\0F39\0"
+      "F40\0F41\0F42\0F43\0F44\0F45\0F46\0F47\0F48\0F49\0"
+      "F50\0F51\0F52\0F53\0F54\0F55\0F56\0F57\0F58\0F59\0"
+      "F60\0F61\0F62\0F63\0F64\0F65\0F66\0F67\0F68\0F69\0";
+  U64 words[3],first0,first1;
+  Bool caught=FALSE;
+  words[0]=words[1]=0;
+  words[2]=0xA5A5A5A5A5A5A5A5;
+  ScanFlags(words,list,"+F00+F63+F64+F69");
+  first0=words[0];
+  first1=words[1];
+  ScanFlags(words,list,"-F63-F69+F65");
+  try {
+    ScanFlags(words,list,"+F62+Missing-F00");
+  } catch {
+    caught=Fs->except_ch=='ScanFlag';
+    Fs->catch_except=TRUE;
+  }
+  "SY wide %X %X %X %X %X %d\n",first0,first1,words[0],words[1],
+      words[2],caught;
+}
+
 U0 SystemDefinesProbe()
 {
   U64 lists,copied=0,indexed=0,consumers=0,flags=0,first_flags=0;
@@ -170,6 +197,7 @@ U0 SystemDefinesProbe()
   "SY consumers %X\n",consumers;
   "SY flags %X %X\n",first_flags,flags;
   "SY date %s\n",date_text;
+  SystemDefinesWideFlags;
   Free(date_text);
   "SY DONE\n";
 }

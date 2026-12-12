@@ -2,6 +2,7 @@ U0 DateScanProbe()
 {
   I64 res=0,i;
   CDate old_offset=local_time_offset,base=0,a,b,c,d,before,after,cdt;
+  CDateStruct ds;
 
   local_time_offset=0;
   base.date=YearStartDate(2024);
@@ -69,6 +70,22 @@ U0 DateScanProbe()
       break;
     }
   }
+  local_time_offset=0;
+  MemSet(&ds,0,sizeof(ds));
+  ds.day_of_mon=5;
+  ds.hour=6;
+  ds.year=2023;
+  a=Struct2Date(&ds);
+  ds.year=2024;
+  b=Struct2Date(&ds);
+  c=Str2Date("0/5/2023");
+  d=Str2Date("0/5/2024");
+  "DS zero month %d %d %X %X %d %d\n",a.date-YearStartDate(2023),
+      b.date-YearStartDate(2024),a.time,b.time,c.date-YearStartDate(2023),
+      d.date-YearStartDate(2024);
+  if (a==c+0x40000000 && b==d+0x40000000 &&
+      c.date==YearStartDate(2023)+4 && d.date==YearStartDate(2024)+338)
+    res|=64;
   local_time_offset=old_offset;
   "Date scan %X\n",res;
 }

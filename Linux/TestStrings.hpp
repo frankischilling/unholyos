@@ -95,7 +95,8 @@ constexpr std::string_view date_scan_output =
     "DS suffix B47F000000000 B47B100000000 B47B100000000 B492000000000\n"
     "DS positive B47D3C0000000 B47EBC0000000 B47D0C0000000 B491CC0000000\n"
     "DS negative B47D440000000 B47EC40000000 B47D140000000 B491D40000000\n"
-    "Date scan 3F\n";
+    "DS zero month 4 338 40000000 40000000 4 338\n"
+    "Date scan 7F\n";
 
 constexpr std::string_view string_compare_output =
     "SC empty 0 0 0 1\n"

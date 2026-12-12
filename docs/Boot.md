@@ -3326,8 +3326,8 @@ Five separate HolyC fixtures exercise the translated routines in
 entry in `StrA.asm`, and `DocDataScan` in `Adam/DolDoc/DocForm.cpp`.
 The native guest executes each source, compiles it with `Cmp`, and loads
 the resulting TOSB module. All ten native traces match the corresponding
-fresh TempleOS trace byte for byte: 71 lines for source execution and
-the same 71 lines for module execution.
+fresh TempleOS trace byte for byte, including the month-zero date cases
+in the extended date scanner fixture.
 
 | Fixture | Compared output | Covered behavior |
 | --- | --- | --- |
@@ -3335,7 +3335,7 @@ the same 71 lines for module execution.
 | `DocScanProbe.HC` | 1 line; `DocScan probe 3FFF` | Adjacent-byte preservation, list and define fields, floating fields, string pointers, reallocation and `MSize`, terminator restoration, exception propagation, and lists and checkboxes with null tags |
 | `StringUtilitiesProbe.HC` | 5 lines; `String utilities 7FFF` | All 2,048 flag combinations on two `StrUtil` inputs and one `MStrUtil` input; 400 space/tab cases; 40 growing tab expansions; 120 indentation cases; marker removal, null and high-byte markers, overlapping buffers, label boundaries, indirect calls, and heap accounting |
 | `FloatScanProbe.HC` | 44 data lines and `FS DONE` | Binary64 results and end-pointer offsets for whitespace, signs, decimal fractions, infinity lookahead, signed zero, overflowing integers and exponents, and x87 rounding |
-| `DateScanProbe.HC` | 6 lines; `Date scan 3F` | Leap-year boundaries, whitespace and case normalization, suffix arithmetic, positive and negative local-time offsets, and a clock-bracketed relative-date expression |
+| `DateScanProbe.HC` | 7 lines; `Date scan 7F` | Leap-year boundaries, whitespace and case normalization, suffix arithmetic, positive and negative local-time offsets, a clock-bracketed relative-date expression, and direct and parsed month-zero dates |
 
 Fixture SHA-256 values are:
 
@@ -3345,7 +3345,7 @@ Fixture SHA-256 values are:
 | `DocScanProbe.HC` | 3,153 | `4f403181c729562466686ac95d5a725e70b48ceb5889737c995169bf34d0f961` |
 | `StringUtilitiesProbe.HC` | 3,492 | `ae112f4d36a98faba88f448e2a34b1a679d3df239b92878b3060b061bd36bfa0` |
 | `FloatScanProbe.HC` | 1,762 | `0f8baca7578760e49afe0e04e17c5c70e5d6f1bb98f4c586257030fdcb808458` |
-| `DateScanProbe.HC` | 2,261 | `6a9a07286117eb7962670dddaa7f005a08a4c39bf686fd54806f143523e6c8bd` |
+| `DateScanProbe.HC` | 2,794 | `34fe0cbe90b98c38ff0479891c7e8ea7ecd6ab61eb3d953d1c51dc4e2b474338` |
 
 The five complete reference traces, including their final newline, have
 these SHA-256 values:
@@ -3356,7 +3356,7 @@ these SHA-256 values:
 | Document scanner | 19 | `9b7a0c9eb5cf80c0e330572a2cfbde72dceb2aa18756da611769848961e99352` |
 | String utilities | 182 | `a9b05f449eea96a7de4b5279f6441a51bb80bbeeb83ccd96f0ee72a028a7c2fa` |
 | Floating scanner | 1,204 | `d3ca3067b33c56ab8f5a2678852aa0c710fb0633435a5ee5c5500163dcd47048` |
-| Date scanner | 348 | `63501b6560dfd85b726a9287c1606c58a93e5f1ca6796f3272fc0b8843a8624f` |
+| Date scanner | 392 | `60193093855dd6233205558b806c5f48e57b67eff7f00a3f9c2ed06bc9b951bc` |
 
 `Linux/TestStrings.hpp` contains the full expected traces. Native
 exception diagnostics include task-dependent caller addresses. The
@@ -4354,7 +4354,7 @@ the GCC and Clang native builds. Its ten lists come from Terry A. Davis's
 `Kernel/KDefine.HC::SysDefinesLoad`: on/off names, hash types, weekdays,
 months, file attributes, file utility flags, block device types, drive
 types, colors, and interrupt names. All three runs produced these exact
-116 normalized output bytes:
+182 normalized output bytes:
 
 ```text
 SY lists 3FF entries 170 bytes 980
@@ -4362,6 +4362,7 @@ SY storage 3FF 3FF
 SY consumers FF
 SY flags 2003 1A00000
 SY date Sat|Feb
+SY wide 8000000000000001 21 4000000000000001 3 A5A5A5A5A5A5A5A5 1
 SY DONE
 ```
 
@@ -4377,7 +4378,9 @@ Public `Define`, `DefineCnt`, `DefineSub`, and `DefineMatch` calls feed
 the checks. `%Z` formats color and interrupt names, including `Page
 Fault`, `MP Crash`, `Wake`, and `Dbg`. `ScanFlags` first enables `r`, `d`,
 and the dollar flag, then enables `la`, `lb`, and `f` while clearing the
-first three. The weekday and month consumers use the `%03tZ` pattern
+first three. A 70-name list exercises bits 0, 62, 63, 64, 65 and 69,
+preserves an adjacent guard word, and verifies that a bad flag raises
+`ScanFlag` after the preceding valid update. The weekday and month consumers use the `%03tZ` pattern
 from the untouched `Demo/DateTime.HC` with a fixed 2020-02-29 date. This
 tests name lookup and formatting; it does not inject an interrupt fault.
 
@@ -4398,9 +4401,9 @@ address. Allocation failures are not injected.
 
 | Artifact | Bytes | SHA-256 |
 | --- | ---: | --- |
-| Common `SystemDefinesProbe.HC` | 6,687 | `5b4f0cfb74a55ea47c88b6a58fed7798a91da93276cded118e295fd577d2d51b` |
-| Reference source readback, including NUL | 6,688 | `8df3111fd81fc7199ce58282e11e0d39e4c0dec81a7c081ef4f134c7f7530a40` |
-| Normalized trace | 116 | `ff104984a43876c58455dba96d195b9a15e0b04b1239e69e689490d54fe83083` |
+| Common `SystemDefinesProbe.HC` | 7,615 | `13c3d9b5d9bdafa98bfe8fb2503b965264284a18f3540d9d65e8ad9f73d1bd19` |
+| Reference source readback, including NUL | 7,616 | `53759fe02a84d0de6f6092d294e79ef72e7fd0aa5242f61407e6fdcd682497b9` |
+| Normalized trace | 182 | `374bf38615131d20919c749152c8559fefac9430fc941da70e064624b1c58c3b` |
 
 ```sh
 make -j4 test-system-defines

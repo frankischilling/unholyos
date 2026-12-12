@@ -150,13 +150,13 @@ extern "C" void HelpCpp()
 extern "C" int64_t LstMatchCpp(const uint8_t *needle, const uint8_t *list,
                                uint64_t flags);
 
-bool TryScanFlags(uint8_t *dst,const uint8_t *list,const char *src)
+uint64_t ScanFlagsError(uint8_t *dst,const uint8_t *list,const char *src)
 {
-  if (!src || !*src || !dst || !list)
-    return true;
+  if (!src || !dst || !list)
+    return 0;
   auto *buf = MAlloc(StrLen(src) + 1, CurrentTask()->data_heap);
   if (!buf)
-    return true;
+    return 0x6D654D74754FULL; // OutMem
   while (*src) {
     while (*src && *src != '+' && *src != '-')
       src++;
@@ -173,22 +173,22 @@ bool TryScanFlags(uint8_t *dst,const uint8_t *list,const char *src)
     auto i = LstMatchCpp(buf, list, 0);
     if (i < 0) {
       Free(buf);
-      return false;
+      return SCAN_FLAG_EXCEPTION;
     }
-    auto bit = uint8_t{1} << (i & 7);
+    // Kernel/StrB.HC uses LBts/LBtr on an arbitrary-length bit field.
     if (set)
-      dst[i >> 3] |= bit;
+      asm volatile("lock btsq %1,(%0)" : : "r"(dst), "r"(i) : "cc", "memory");
     else
-      dst[i >> 3] &= ~bit;
+      asm volatile("lock btrq %1,(%0)" : : "r"(dst), "r"(i) : "cc", "memory");
   }
   Free(buf);
-  return true;
+  return 0;
 }
 
 extern "C" void ScanFlagsCpp(uint8_t *dst,const uint8_t *list,const char *src)
 {
-  if (!TryScanFlags(dst,list,src))
-    RaiseHolyC(SCAN_FLAG_EXCEPTION);
+  if (auto error=ScanFlagsError(dst,list,src))
+    RaiseHolyC(error);
 }
 
 extern "C" char *StrPrintFlagsCpp(char *dst, const char *list, uint64_t flags)
