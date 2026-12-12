@@ -13,6 +13,50 @@ uintptr_t gr_plot_source, gr_peek_source, gr_plot3b_source, gr_plot3_source;
 void GrHLineGuestHC(), GrVLineGuestHC();
 void GrPlotGuestHC(), GrPeekGuestHC(), GrPlot3BGuestHC(), GrPlot3GuestHC();
 void Code2SpriteElemHC(), Code2SpriteHC();
+void MeshVertexNewGuestHC();
+void MeshTriNewGuestHC();
+void MeshVertexFindScrPtGuestHC();
+void MeshVertexFindNumGuestHC();
+void MeshTriDelGuestHC();
+void MeshVertexDelGuestHC();
+void MeshFenceGuestHC();
+void MeshPolygonGuestHC();
+void MeshPrismGuestHC();
+void MeshVertexSelAllGuestHC();
+void MeshTriSelAllGuestHC();
+void MeshVertexIgnoreSetGuestHC();
+void MeshP0CaptureGuestHC();
+void MeshP0OffsetGuestHC();
+void MeshVertexSelRectGuestHC();
+void MeshTriSelRectGuestHC();
+void MeshSelCntGuestHC();
+void MeshSwapAxesGuestHC();
+void MeshInvertAxisGuestHC();
+void MeshTransformSelGuestHC();
+void MeshColorTrisGuestHC();
+void MeshRevTrisGuestHC();
+void MeshRecalcCxCyGuestHC();
+void MeshCurSnapGuestHC();
+void MeshScaleZoomGuestHC();
+void MeshMPDrawItHC();
+void MeshW2SGuestHC();
+void MeshS2WGuestHC();
+void MeshSetW2SGuestHC();
+void MeshCursorWGuestHC();
+void MeshClipInitGuestHC();
+void MeshClipRstGuestHC();
+void MeshClipCopyGuestHC();
+void MeshClipCutGuestHC();
+void MeshClipDelGuestHC();
+void MeshClipPasteGuestHC();
+void MeshDrawGuestHC();
+void MeshInitGuestHC();
+void MeshLoadGuestHC();
+void MeshSizeGuestHC();
+void MeshSaveGuestHC();
+void MeshCleanUpGuestHC();
+void MeshUpdateMenuGuestHC();
+void SpriteMeshEdGuestHC();
 }
 
 // GrPrimativesPoints.asm reads the packed HolyC color and context directly.
@@ -358,8 +402,54 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
   if (!AdamSourceLoad(sprite_plot, retained_code) ||
       !AdamStageKernelSources(table, startup.sprite_plot, plot))
     return sprite_plot;
-  constexpr const char *sprite_mesh="/Adam/Gr/SpriteMesh.HC";
-  if (!AdamSourceLoad(sprite_mesh,retained_code))
+  constexpr const char *sprite_mesh = "/Adam/Gr/SpriteMesh.HC";
+  static constexpr CAdamAdapter mesh[]{
+      {"MeshVertexNew", 4, MeshVertexNewGuestHC},
+      {"MeshTriNew", 5, MeshTriNewGuestHC},
+      {"MeshVertexFindScrPt", 3, MeshVertexFindScrPtGuestHC},
+      {"MeshVertexFindNum", 2, MeshVertexFindNumGuestHC},
+      {"MeshTriDel", 2, MeshTriDelGuestHC},
+      {"MeshVertexDel", 2, MeshVertexDelGuestHC},
+      {"MeshFence", 1, MeshFenceGuestHC},
+      {"MeshPolygon", 4, MeshPolygonGuestHC},
+      {"MeshPrism", 1, MeshPrismGuestHC},
+      {"MeshVertexSelAll", 2, MeshVertexSelAllGuestHC},
+      {"MeshTriSelAll", 2, MeshTriSelAllGuestHC},
+      {"MeshVertexIgnoreSet", 2, MeshVertexIgnoreSetGuestHC},
+      {"MeshP0Capture", 1, MeshP0CaptureGuestHC},
+      {"MeshP0Offset", 4, MeshP0OffsetGuestHC},
+      {"MeshVertexSelRect", 6, MeshVertexSelRectGuestHC},
+      {"MeshTriSelRect", 6, MeshTriSelRectGuestHC},
+      {"MeshSelCnt", 1, MeshSelCntGuestHC},
+      {"MeshSwapAxes", 3, MeshSwapAxesGuestHC},
+      {"MeshInvertAxis", 2, MeshInvertAxisGuestHC},
+      {"MeshTransformSel", 1, MeshTransformSelGuestHC},
+      {"MeshColorTris", 1, MeshColorTrisGuestHC},
+      {"MeshRevTris", 1, MeshRevTrisGuestHC},
+      {"MeshRecalcCxCy", 2, MeshRecalcCxCyGuestHC},
+      {"MeshCurSnap", 1, MeshCurSnapGuestHC},
+      {"MeshScaleZoom", 2, MeshScaleZoomGuestHC},
+      {"MPDrawIt", 1, MeshMPDrawItHC},
+      {"MeshW2S", 2, MeshW2SGuestHC},
+      {"MeshS2W", 2, MeshS2WGuestHC},
+      {"MeshSetW2S", 2, MeshSetW2SGuestHC},
+      {"MeshCursorW", 5, MeshCursorWGuestHC},
+      {"MeshClipInit", 0, MeshClipInitGuestHC},
+      {"MeshClipRst", 0, MeshClipRstGuestHC},
+      {"MeshClipCopy", 1, MeshClipCopyGuestHC},
+      {"MeshClipCut", 1, MeshClipCutGuestHC},
+      {"MeshClipDel", 1, MeshClipDelGuestHC},
+      {"MeshClipPaste", 1, MeshClipPasteGuestHC},
+      {"DrawIt", 2, MeshDrawGuestHC},
+      {"MeshInit", 2, MeshInitGuestHC},
+      {"MeshLoad", 2, MeshLoadGuestHC},
+      {"MeshSize", 1, MeshSizeGuestHC},
+      {"MeshSave", 2, MeshSaveGuestHC},
+      {"MeshCleanUp", 1, MeshCleanUpGuestHC},
+      {"MeshUpdateMenu", 1, MeshUpdateMenuGuestHC},
+      {"SpriteMeshEd", 3, SpriteMeshEdGuestHC}};
+  if (!AdamSourceLoad(sprite_mesh, retained_code) ||
+      !AdamStageSources(table, startup.mesh, mesh))
     return sprite_mesh;
   constexpr const char *sprite_bitmap="/Adam/Gr/SpriteBitMap.HC";
   if (!AdamSourceLoad(sprite_bitmap,retained_code))
@@ -416,6 +506,7 @@ void MakeGrAbort(const CGrStartup &startup)
 {
   AdamUnstageSources(startup.sprite_read);
   AdamUnstageSources(startup.sprite_write);
+  AdamUnstageSources(startup.mesh);
   AdamUnstageSources(startup.sprite_plot);
   if (startup.sprite_sizes)
     __atomic_store_n(startup.sprite_sizes, startup.old_sprite_sizes,

@@ -56,6 +56,8 @@ public:
       bind(name);
     for (const auto *name : adam_task_names)
       bind(name);
+    for (const auto *name : adam_mesh_names)
+      bind(name);
     for (const auto *name : {"ODECallDerivative",
                              "ODEOneStep",
                              "ODERK4OneStep",

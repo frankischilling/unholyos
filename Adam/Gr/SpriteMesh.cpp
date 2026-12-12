@@ -15,7 +15,6 @@ extern "C" int64_t *MeshMat4x4Scale(int64_t *m, uint64_t scale);
 extern "C" decltype(CtrlInsideCpp) MeshCtrlInside;
 extern "C" decltype(FramePtrCpp) MeshFramePtr;
 extern "C" decltype(JobQueCpp) MeshJobQue;
-extern "C" decltype(JobResGetCpp) MeshJobResGet;
 extern "C" decltype(TaskDerivedValsUpdateCpp) MeshTaskDerivedValsUpdate;
 extern "C" decltype(GridInitCpp) MeshGridInit;
 extern "C" decltype(_YIELD) MeshYield;
@@ -28,6 +27,7 @@ extern "C" bool MeshGrCircle(CDC *dc, int64_t x, int64_t y, int64_t radius,
 extern "C" int64_t MeshGrPrint(CDC *dc, uint64_t scale, int64_t x, int64_t y,
                                int64_t z);
 extern "C" void MeshMPDrawItHC();
+extern "C" void MeshQueuedDrawHC();
 extern "C" decltype(CallHolyC4) MeshCallHolyC4;
 extern "C" decltype(CallHolyC5) MeshCallHolyC5;
 extern "C" void MeshDrawItHC(CTask *task, CDC *dc);
@@ -65,12 +65,13 @@ static_assert(
     (offsetof(CMeshEditor, e) + offsetof(CMeshFrame, mp_not_done_flags)) % 8 ==
     0);
 
-static uint64_t *MeshMPFlags(CMeshFrame &e)
+extern "C" void MeshJobDone(uint8_t *flags, int64_t cpu_num);
+extern "C" uint64_t MeshJobsPending(const uint8_t *flags);
+
+static uint8_t *MeshMPFlags(CMeshFrame &e)
 {
-  // Align this field without adding padding to the HolyC frame.
-  auto *addr =
-      reinterpret_cast<uint8_t *>(&e) + offsetof(CMeshFrame, mp_not_done_flags);
-  return static_cast<uint64_t *>(__builtin_assume_aligned(addr, 8));
+  return reinterpret_cast<uint8_t *>(&e) +
+         offsetof(CMeshFrame, mp_not_done_flags);
 }
 
 class CMeshLock
@@ -166,7 +167,7 @@ CMeshEdVertex *MeshVertexFindScrPt(CMeshFrame &e, int64_t x, int64_t y)
   return res;
 }
 
-static CMeshEdVertex *MeshVertexFindNum(CMeshFrame &e, int64_t needle_num)
+CMeshEdVertex *MeshVertexFindNum(CMeshFrame &e, int64_t needle_num)
 {
   for (auto *tmpv = e.vertex_head.next; tmpv != &e.vertex_head;
        tmpv = tmpv->next)
@@ -351,9 +352,11 @@ void MeshSwapAxes(CMeshFrame &e, size_t o1, size_t o2)
     if (all || (tmpv->flags & VF_SEL)) {
       auto *p = reinterpret_cast<uint8_t *>(&tmpv->p);
       int32_t a;
-      MemCpy(&a, p + o1, sizeof(a));
-      MemCpy(p + o1, p + o2, sizeof(a));
-      MemCpy(p + o2, &a, sizeof(a));
+      int32_t b;
+      __builtin_memcpy(&a, p + o1, sizeof(a));
+      __builtin_memcpy(&b, p + o2, sizeof(b));
+      __builtin_memcpy(p + o1, &b, sizeof(b));
+      __builtin_memcpy(p + o2, &a, sizeof(a));
     }
   }
 }
@@ -366,9 +369,9 @@ void MeshInvertAxis(CMeshFrame &e, size_t o)
     if (all || (tmpv->flags & VF_SEL)) {
       auto *p = reinterpret_cast<uint8_t *>(&tmpv->p) + o;
       uint32_t a;
-      MemCpy(&a, p, sizeof(a));
+      __builtin_memcpy(&a, p, sizeof(a));
       a = -a;
-      MemCpy(p, &a, sizeof(a));
+      __builtin_memcpy(p, &a, sizeof(a));
     }
   }
 }
@@ -384,6 +387,13 @@ void MeshTransformSel(CMeshFrame &e, const int64_t *r)
       grf.Mat4x4MulXYZ(r, &x, &y, &z);
       tmpv->p = {int32_t(x), int32_t(y), int32_t(z)};
     }
+}
+
+extern "C" void MeshTransformSelCpp(CMeshFrame &e)
+{
+  int64_t r[16];
+  if (SpriteEditorImports()->PopUpTransform(r))
+    MeshTransformSel(e, r);
 }
 
 void MeshColorTris(CMeshFrame &e)
@@ -493,20 +503,20 @@ static void MPDrawIt(CMeshFrame &e, int64_t cpu_num)
     color(ROPF_DITHER | GREEN);
     line(0, 0, -500, 0, 0, 0);
   }
-  const bool blink = grf.Blink(std::bit_cast<uint64_t>(2.5));
   for (auto *tmpt = e.tri_head.next; tmpt != &e.tri_head; tmpt = tmpt->next) {
     if (tmpt->cpu_num == cpu_num) {
-      auto *p1 = &tmpt->t[0]->pt, *p2 = &tmpt->t[1]->pt, *p3 = &tmpt->t[2]->pt;
-      if (tmpt->flags & TF_SEL)
+      if (tmpt->flags & TF_SEL) {
+        const bool blink = grf.Blink(std::bit_cast<uint64_t>(2.5));
         color(ROPF_DITHER |
               (blink ? (WHITE << 16) | RED : (RED << 16) | WHITE));
-      else
+      } else
         MeshCallHolyC5(reinterpret_cast<uintptr_t>(dc->lighting),
                        reinterpret_cast<uintptr_t>(dc),
-                       reinterpret_cast<uintptr_t>(p1),
-                       reinterpret_cast<uintptr_t>(p2),
-                       reinterpret_cast<uintptr_t>(p3), tmpt->mt.color);
-      MeshGrFillTri0(dc, p1, p2, p3);
+                       reinterpret_cast<uintptr_t>(&tmpt->t[0]->pt),
+                       reinterpret_cast<uintptr_t>(&tmpt->t[1]->pt),
+                       reinterpret_cast<uintptr_t>(&tmpt->t[2]->pt),
+                       tmpt->mt.color);
+      MeshGrFillTri0(dc, &tmpt->t[0]->pt, &tmpt->t[1]->pt, &tmpt->t[2]->pt);
     }
   }
   dc->r = old_r;
@@ -518,9 +528,16 @@ extern "C" uint64_t MeshMPDrawItCpp(CMeshFrame *e)
 {
   const auto cpu_num = CurrentCPU()->num;
   MPDrawIt(*e, cpu_num);
-  __atomic_fetch_and(MeshMPFlags(*e), ~(uint64_t{1} << cpu_num),
-                     __ATOMIC_RELEASE);
+  MeshJobDone(MeshMPFlags(*e), cpu_num);
   return 1;
+}
+
+extern "C" void MeshQueuedDrawCpp(CMeshFrame *e)
+{
+  // A throwing lighting callback must not leave DrawIt waiting for this CPU.
+  if (!CallHolyC1Checked(reinterpret_cast<uintptr_t>(MeshMPDrawItHC),
+                         reinterpret_cast<uintptr_t>(e)))
+    MeshJobDone(MeshMPFlags(*e), CurrentCPU()->num);
 }
 
 static int64_t *MeshW2S(CMeshFrame &e, CTask *task, const CViewAngles &s)
@@ -555,6 +572,20 @@ static int64_t *MeshS2W(CMeshFrame &e, CTask *task, const CViewAngles &s)
   return r;
 }
 
+extern "C" int64_t *MeshW2SCpp(CMeshFrame &e, CTask *task)
+{
+  auto *c = MeshCtrlFindUnique(task, CTRLT_VIEWING_ANGLES);
+  return c ? MeshW2S(e, task, *reinterpret_cast<CViewAngles *>(c->state))
+           : nullptr;
+}
+
+extern "C" int64_t *MeshS2WCpp(CMeshFrame &e, CTask *task)
+{
+  auto *c = MeshCtrlFindUnique(task, CTRLT_VIEWING_ANGLES);
+  return c ? MeshS2W(e, task, *reinterpret_cast<CViewAngles *>(c->state))
+           : nullptr;
+}
+
 int64_t *MeshSetW2S(CMeshFrame &e, CTask *task)
 {
   auto *c = MeshCtrlFindUnique(task, CTRLT_VIEWING_ANGLES);
@@ -583,19 +614,22 @@ void MeshCursorW(CMeshFrame &e, CTask *task, int64_t *_x, int64_t *_y,
                  int64_t *_z)
 {
   const auto &grf = *SpriteEditorImports();
-  const auto xc = ms.pos.x - task->pix_left - task->scroll_x - e.cx;
-  const auto yc = ms.pos.y - task->pix_top - task->scroll_y - e.cy;
-  int64_t x = 0, y = 0, z = e.ms_z, zc = 0;
+  const auto xc = uint64_t(ms.pos.x) - task->pix_left - task->scroll_x - e.cx;
+  const auto yc = uint64_t(ms.pos.y) - task->pix_top - task->scroll_y - e.cy;
+  uint64_t zc = 0;
+  int64_t x = 0, y = 0, z = e.ms_z;
   if (e.w2s) {
     grf.Mat4x4MulXYZ(e.w2s, &x, &y, &z);
     for (unsigned i = 0; i < 128; ++i) {
       int64_t x_shadow = xc - x, y_shadow = yc - y, z_shadow = zc - z;
       grf.Mat4x4MulXYZ(e.s2w, &x_shadow, &y_shadow, &z_shadow);
-      int64_t x2 = 0, y2 = 0, z2 = -z_shadow;
+      int64_t x2 = 0, y2 = 0, z2 = -uint64_t(z_shadow);
       grf.Mat4x4MulXYZ(e.w2s, &x2, &y2, &z2);
       const auto sq = uint64_t(x2) * x2 + uint64_t(y2) * y2 + uint64_t(z2) * z2;
       const auto dz = F64ToI64(grf.F64Sqrt(F64FromI64(sq)), 0);
-      zc += (z2 > 0) ? dz : (z2 < 0) ? -dz : 0;
+      if (!z2 || !dz)
+        break; // The next iteration would use the same three coordinates.
+      zc += z2 > 0 ? uint64_t(dz) : -uint64_t(dz);
     }
     x = xc - x;
     y = yc - y;
@@ -624,6 +658,20 @@ template <typename T> static void MeshClipQueDel(T &head)
     QueRem(*node);
     Free(node);
   }
+}
+
+void MeshClipInit()
+{
+  CMeshLock lock(sys_clip_busy, true);
+  QueInit(sys_clip_vertex_head->next, sys_clip_vertex_head->last);
+  QueInit(sys_clip_tri_head->next, sys_clip_tri_head->last);
+}
+
+void MeshClipRst()
+{
+  CMeshLock lock(sys_clip_busy, true);
+  MeshClipQueDel(*sys_clip_vertex_head);
+  MeshClipQueDel(*sys_clip_tri_head);
 }
 
 template <typename T> static void MeshClipQueReplace(T &dest, T &copy)
@@ -762,8 +810,7 @@ struct CMeshDraw
   CTask *task;
   CDC *dc;
   CMeshFrame *frame;
-  CJob *jobs[64];
-  int64_t count;
+  uint64_t issued;
 };
 
 extern "C" void MeshDrawFrameCpp(CMeshDraw *request)
@@ -816,45 +863,43 @@ extern "C" void MeshDrawFrameCpp(CMeshDraw *request)
     tmpv->pt = {int32_t(x), int32_t(y), int32_t(z)};
   }
   const auto count = __atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE);
-  request->count = count;
   e.dc = dc;
   e.depth_buf = dc->depth_buf;
-  __atomic_store_n(MeshMPFlags(e),
-                   count == 64 ? UINT64_MAX : (uint64_t{1} << count) - 1,
-                   __ATOMIC_RELEASE);
+  e.mp_not_done_flags = count == 64 ? UINT64_MAX : (uint64_t{1} << count) - 1;
   for (int64_t i = 0; i < count; ++i) {
-    request->jobs[i] = MeshJobQue(reinterpret_cast<uintptr_t>(MeshMPDrawItHC),
-                                  reinterpret_cast<uint8_t *>(&e), i, 0,
-                                  JOBT_CALL, nullptr, 0, 0);
-    if (!request->jobs[i]) {
+    if (MeshJobQue(reinterpret_cast<uintptr_t>(MeshQueuedDrawHC),
+                   reinterpret_cast<uint8_t *>(&e), i, JOBF_FREE_ON_COMPLETE,
+                   JOBT_CALL, nullptr, 0, 0))
+      request->issued |= uint64_t{1} << i;
+    else {
       MPDrawIt(e, i);
-      __atomic_fetch_and(MeshMPFlags(e), ~(uint64_t{1} << i), __ATOMIC_RELEASE);
+      MeshJobDone(MeshMPFlags(e), i);
     }
   }
 
   const auto color = [&](uint32_t n) {
     dc->color = std::bit_cast<CColorROPU32>(n);
   };
-  const bool flash = grf.Blink(std::bit_cast<uint64_t>(10.0));
-  const bool blink = grf.Blink(std::bit_cast<uint64_t>(2.5));
+  const auto flash = [&] { return grf.Blink(std::bit_cast<uint64_t>(10.0)); };
+  const auto blink = [&] { return grf.Blink(std::bit_cast<uint64_t>(2.5)); };
   for (auto *tmpv = e.vertex_head.next; tmpv != &e.vertex_head;
        tmpv = tmpv->next) {
     x = tmpv->pt.x;
     y = tmpv->pt.y;
     if (e.vertex_on) {
       color(ROPF_DITHER |
-            (flash ? (BLACK << 16) | WHITE : (WHITE << 16) | BLACK));
+            (flash() ? (BLACK << 16) | WHITE : (WHITE << 16) | BLACK));
       MeshGrLine(dc, x - 3, y - 3, x + 3, y + 3, 1, 0);
       MeshGrLine(dc, x - 3, y + 3, x + 3, y - 3, 1, 0);
     }
     if (tmpv->flags & VF_SEL) {
       if (e.ed_mode == 't') {
-        const auto c0 = std::bit_cast<uint32_t>(e.cur_color) & 15;
+        const uint32_t c0 = e.cur_color.c0.color;
         color(ROPF_DITHER |
-              (flash ? (c0 << 16) | (c0 ^ 8) : ((c0 ^ 8) << 16) | c0));
+              (flash() ? (c0 << 16) | (c0 ^ 8) : ((c0 ^ 8) << 16) | c0));
       } else
         color(ROPF_DITHER |
-              (blink ? (RED << 16) | WHITE : (WHITE << 16) | RED));
+              (blink() ? (RED << 16) | WHITE : (WHITE << 16) | RED));
       MeshGrCircle(dc, x, y, 3, 1, 0,
                    std::bit_cast<uint64_t>(6.283185307179586));
     }
@@ -874,39 +919,43 @@ extern "C" void MeshDrawFrameCpp(CMeshDraw *request)
   MeshGrPrint(dc, F64MulBits(e.view_scale, F64FromI64(100)), x, y, z);
   dc->thick = 1;
   const auto mouse_color = std::bit_cast<uint32_t>(dc->color) & 15;
-  color(flash ? mouse_color ^ 15 : mouse_color);
+  color(flash() ? mouse_color ^ 15 : mouse_color);
   SpriteGrLine3(dc, x, y, z, x, y, 0, 1, 0);
   if (e.sel_rect) {
     dc->flags &= ~DCF_TRANSFORMATION;
     dc->thick = 1;
-    color(ROPF_DITHER | (blink ? (RED << 16) | WHITE : (WHITE << 16) | RED));
+    color(ROPF_DITHER | (blink() ? (RED << 16) | WHITE : (WHITE << 16) | RED));
     grf.GrBorder(dc, e.x1, e.y1, e.x2, e.y2, 1, 0);
   }
 }
 
-extern "C" void MeshDrawItCpp(CTask *task, CDC *dc)
+static void DrawIt(CTask *task, CDC *dc, CMeshFrame *frame)
 {
-  const auto frame = MeshFramePtr("CMeshFrame", task);
-  if (!frame)
-    return;
-  auto *editor =
-      reinterpret_cast<CMeshEditor *>(frame - offsetof(CMeshEditor, e));
-  CMeshLock lock(editor->busy, false);
-  if (!lock)
-    return;
-  CMeshDraw request;
-  request.task = task;
-  request.dc = dc;
-  request.frame = &editor->e;
-  MemSet(request.jobs, 0, sizeof(request.jobs));
-  request.count = 0;
+  CMeshDraw request{task, dc, frame, 0};
   CallHolyC1Checked(reinterpret_cast<uintptr_t>(MeshDrawFrameHC),
                     reinterpret_cast<uintptr_t>(&request));
-  // Keep the framebuffer and the queued mesh alive even if drawing raised.
-  for (int64_t i = 0; i < request.count; ++i)
-    if (request.jobs[i])
-      MeshJobResGet(request.jobs[i]);
-  __atomic_store_n(MeshMPFlags(editor->e), 0, __ATOMIC_RELEASE);
+  // If a callback raised during dispatch, wait only for jobs already posted.
+  while (MeshJobsPending(MeshMPFlags(*frame)) & request.issued)
+    MeshYield();
+  frame->mp_not_done_flags = 0;
+}
+
+extern "C" void MeshDrawGuestCpp(CTask *task, CDC *dc)
+{
+  // An independent HolyC frame has no CMeshEditor lock after its last field.
+  if (auto frame = MeshFramePtr("CMeshFrame", task))
+    DrawIt(task, dc, reinterpret_cast<CMeshFrame *>(frame));
+}
+
+extern "C" void MeshDrawItCpp(CTask *task, CDC *dc)
+{
+  if (auto frame = MeshFramePtr("CMeshFrame", task)) {
+    auto *editor =
+        reinterpret_cast<CMeshEditor *>(frame - offsetof(CMeshEditor, e));
+    CMeshLock lock(editor->busy, false);
+    if (lock)
+      DrawIt(task, dc, &editor->e);
+  }
 }
 
 void MeshInit(CMeshFrame &e, bool flip_y)
@@ -928,44 +977,72 @@ void MeshInit(CMeshFrame &e, bool flip_y)
 bool MeshLoad(CMeshFrame &e, const uint8_t *src, size_t available)
 {
   int32_t counts[2];
-  if (available < sizeof(counts))
+  if (!src || available < sizeof(counts))
     return false;
-  MemCpy(counts, src, sizeof(counts));
-  if (counts[0] < 0 || counts[1] < 0 ||
-      sizeof(counts) + sizeof(CD3I32) * counts[0] +
-              sizeof(CMeshTri) * counts[1] >
-          available)
+  __builtin_memcpy(counts, src, sizeof(counts));
+  const bool bounded = available != SIZE_MAX;
+  if (bounded && (counts[0] < 0 || counts[1] < 0 ||
+                  sizeof(counts) + sizeof(CD3I32) * counts[0] +
+                          sizeof(CMeshTri) * counts[1] >
+                      available))
     return false;
+  QueInit(e.vertex_head.next, e.vertex_head.last);
+  QueInit(e.tri_head.next, e.tri_head.last);
   e.vertex_cnt = counts[0];
   e.tri_cnt = counts[1];
   src += sizeof(counts);
   for (int64_t i = 0; i < e.vertex_cnt; ++i, src += sizeof(CD3I32)) {
     CD3I32 p;
-    MemCpy(&p, src, sizeof(p));
+    __builtin_memcpy(&p, src, sizeof(p));
     auto *tmpv = MeshVertexNew(e, p.x, p.y, p.z);
     if (!tmpv)
       return false;
     tmpv->num = i;
   }
+  // MeshLoad numbers vertices in list order. Resolve triangle indices in
+  // one pass and keep the original list search if scratch space runs out.
+  CMeshEdVertex **index = nullptr;
+  if (e.tri_cnt > 0 && e.vertex_cnt > 0) {
+    index = reinterpret_cast<CMeshEdVertex **>(
+        MAlloc(e.vertex_cnt * sizeof(*index), CurrentTask()->data_heap));
+    if (index)
+      for (auto *v = e.vertex_head.next; v != &e.vertex_head; v = v->next)
+        index[v->num] = v;
+  }
+  auto vertex = [&](int32_t num) -> CMeshEdVertex * {
+    if (num < 0 || num >= e.vertex_cnt)
+      return nullptr;
+    return index ? index[num] : MeshVertexFindNum(e, num);
+  };
+  bool okay = true;
   for (int64_t i = 0; i < e.tri_cnt; ++i, src += sizeof(CMeshTri)) {
     CMeshTri mt;
-    MemCpy(&mt, src, sizeof(mt));
-    auto *v1 = MeshVertexFindNum(e, mt.nums[0]);
-    auto *v2 = MeshVertexFindNum(e, mt.nums[1]);
-    auto *v3 = MeshVertexFindNum(e, mt.nums[2]);
-    if (!v1 || !v2 || !v3 ||
-        !MeshTriNew(e, std::bit_cast<CColorROPU32>(mt.color), v1, v2, v3))
-      return false;
+    __builtin_memcpy(&mt, src, sizeof(mt));
+    auto *v1 = vertex(mt.nums[0]), *v2 = vertex(mt.nums[1]),
+         *v3 = vertex(mt.nums[2]);
+    if ((bounded && (!v1 || !v2 || !v3)) ||
+        !MeshTriNew(e, std::bit_cast<CColorROPU32>(mt.color), v1, v2, v3)) {
+      okay = false;
+      break;
+    }
   }
-  return true;
+  Free(index);
+  return okay;
 }
 
-static size_t MeshSize(CMeshFrame &e)
+extern "C" void MeshLoadCpp(CMeshFrame &e, const uint8_t *src)
 {
-  e.vertex_cnt = e.tri_cnt = 0;
+  if (!MeshLoad(e, src, SIZE_MAX))
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+}
+
+size_t MeshSize(CMeshFrame &e)
+{
+  e.vertex_cnt = 0;
   for (auto *tmpv = e.vertex_head.next; tmpv != &e.vertex_head;
        tmpv = tmpv->next)
     tmpv->num = e.vertex_cnt++;
+  e.tri_cnt = 0;
   for (auto *tmpt = e.tri_head.next; tmpt != &e.tri_head; tmpt = tmpt->next) {
     ++e.tri_cnt;
     for (unsigned j = 0; j < 3; ++j)
@@ -985,14 +1062,15 @@ int32_t *MeshSave(CMeshFrame &e, int64_t *_size)
   res[0] = e.vertex_cnt;
   res[1] = e.tri_cnt;
   auto *dst = reinterpret_cast<uint8_t *>(res + 2);
-  e.vertex_cnt = e.tri_cnt = 0;
+  e.vertex_cnt = 0;
   for (auto *tmpv = e.vertex_head.next; tmpv != &e.vertex_head;
        tmpv = tmpv->next) {
-    MemCpy(dst, &tmpv->p, sizeof(tmpv->p));
+    __builtin_memcpy(dst, &tmpv->p, sizeof(tmpv->p));
     dst += sizeof(tmpv->p);
   }
+  e.tri_cnt = 0;
   for (auto *tmpt = e.tri_head.next; tmpt != &e.tri_head; tmpt = tmpt->next) {
-    MemCpy(dst, &tmpt->mt, sizeof(tmpt->mt));
+    __builtin_memcpy(dst, &tmpt->mt, sizeof(tmpt->mt));
     dst += sizeof(tmpt->mt);
   }
   if (_size)
@@ -1002,18 +1080,13 @@ int32_t *MeshSave(CMeshFrame &e, int64_t *_size)
 
 void MeshCleanUp(CMeshFrame &e)
 {
-  while (e.vertex_head.next != &e.vertex_head) {
-    auto *tmpv = e.vertex_head.next;
-    QueRem(*tmpv);
-    Free(tmpv);
-  }
-  while (e.tri_head.next != &e.tri_head)
-    MeshTriDel(e, e.tri_head.next);
+  MeshClipQueDel(e.vertex_head);
+  MeshClipQueDel(e.tri_head);
   Free(e.w2s);
   Free(e.s2w);
 }
 
-static void MeshUpdateMenu(CMeshFrame &e)
+void MeshUpdateMenu(CMeshFrame &e)
 {
   auto *menu = CurrentTask()->cur_menu;
   const auto check = [&](const char *name, bool checked) {
@@ -1458,8 +1531,6 @@ extern "C" void MeshEditLoopCpp(CMeshEdInput *input)
 int32_t *SpriteMeshEd(const uint8_t *head, size_t available, int64_t *_size,
                       bool flip_y)
 {
-  if (_size)
-    *_size = 0;
   auto *task = CurrentTask();
   auto *c = MeshCtrlFindUnique(task, CTRLT_VIEWING_ANGLES);
   const bool had_ctrl = c != nullptr;
@@ -1582,4 +1653,10 @@ int32_t *SpriteMeshEd(const uint8_t *head, size_t available, int64_t *_size,
   else
     MeshViewAnglesDel(task);
   return result;
+}
+
+extern "C" int32_t *SpriteMeshEdCpp(const uint8_t *head, int64_t *size,
+                                    uint8_t flip_y)
+{
+  return SpriteMeshEd(head, INT64_MAX, size, flip_y != 0);
 }

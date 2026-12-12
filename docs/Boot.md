@@ -2497,6 +2497,52 @@ The capture SHA-256 was
 `2b87c55e03f3616a09bd1bbfa4ceefbf8f084e1c6f2f939552585822af867b07`.
 The mesh editor and GrModels application remain outside this test.
 
+### Mesh editor
+
+`Linux/Fixtures/MeshNativeProbe.HC` runs 256 cases against the mesh
+functions in Terry A. Davis's `Adam/Gr/SpriteMesh.HC`. It checks vertex
+and triangle selection, fences, prisms, polygons, transforms, deletion,
+clipboard operations, cursor positions and packed records. Eight prism
+views include the worker's color output, depth checksum and completion
+word. Sixteen viewing angles check both transform matrices, zoom,
+scroll positions and grid snapping. A direct call to the mesh editor's
+`DrawIt` checks job completion and a guard word after the HolyC frame.
+The probe also times loading 1,024 vertices and 2,048 triangles,
+eight saves and 128 cursor projections. It compares each save with the
+original 45,064 bytes.
+
+The same guest opens `Sup1Hymns/doing.HC` and `Sup2Hymns/internal.HC`
+as DolDocs, saves each embedded mesh unchanged, swaps X and Z, inverts Y,
+reverses the triangles and saves again. It loads the unmodified programs
+with `CCF_JUST_LOAD` and calls each original `DrawIt` at beats 0, 15.875,
+16 and 24.5. Each frame contains 640×480 color bytes followed by the
+32-bit depth buffer. This exercises the drawing callbacks without playing
+the songs. Set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing
+the original supplemental discs for the reference run.
+
+```sh
+make -j6 test-mesh-native test-sprite-mesh-editor
+build/Linux/TestBoot --mesh-native-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/mesh-stock
+for f in mesh.bin mesh.raw mesh-view.bin doing.HC doing.bin doing.raw \
+         internal.HC internal.bin internal.raw
+do
+  cmp "build/mesh-stock/$f" "build/mesh-native/$f"
+done
+build/Linux/TestBoot --sprite-mesh-editor-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/editor-stock 2
+build/Linux/TestBoot --sprite-mesh-editor qemu-system-x86_64 \
+  build/sprite-code-test.iso build/editor-native 2
+for f in sprite-mesh.bin sprite-mesh-created.bin
+do
+  cmp "build/editor-stock/$f" "build/editor-native/$f"
+done
+```
+
+Omit the final `2` on both editor commands to compare single-CPU guests.
+The two-second update count measures the window manager. Consecutive
+updates can display the same frame.
+
 ## Sprite curves and rotated rectangles
 
 `make -j4 test-sprite-curves` runs the same HolyC probe on nine canvases.
