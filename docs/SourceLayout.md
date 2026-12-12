@@ -5656,6 +5656,14 @@ values, indexed updates and a global limit. Use
 `TestBoot --float-branches-reference` with the stock DVD to repeat the
 comparison.
 
+`FloatChainProbe.HC` also checks 16 binary64 results in both compilation
+paths. `BackC.cpp` passes adjacent unary floating operations to
+`BackFB.cpp::ICFTemplateFun` with the operand still in ST0.
+`CMP_TEMPLATES_DONT_PUSH_POP` in `Compiler/Templates.asm` follows the
+table of the same name in `Compiler/Templates.HC`. This preserves the
+intermediate precision of the nested squares in
+`Sup1HDAudio/HDCfg.HC::MyDerivative`. An explicit F64 store still rounds.
+
 ## Backend instruction selection and templates
 
 Unlocked integer unit increments and decrements follow
@@ -5690,6 +5698,14 @@ and the integer assignment stores the raw bits in an F64 variable.
 `make test-assignment-address` checks the results in both source and
 loaded module code, including an index with a side effect. The same
 probe runs on the original DVD with `TestBoot --assignment-address-reference`.
+
+For a two-dimensional F64 array, stock `rows[i]+3` advances three bytes
+while `&rows[i][3]` advances three elements from the start of the row.
+`PrsExp.HC` leaves the partial index as an addition with a remaining
+dimension. `PrsExp.cpp` records that distinction for `PrsBinaryValue`
+while retaining the stride for the next subscript. `RowOffsetsProbe.HC`
+checks 16 offsets in the same test, including global and local arrays,
+an explicit pointer cast, and the last dimension of a U16 cube.
 
 `OptPass789A.HC` uses a relative call for a reachable direct target
 and RBX for a distant target or a JIT extern slot. UnholyOS resolves
@@ -5888,7 +5904,10 @@ respectively. `test-supplemental-point-records` compiles the original
 semaphore index block from `Kernel/KernelA.HH`. `test-supplemental-hd-compile`
 checks the definitions and the size of `CSema`, then compiles the original
 `Mem2Meg.HC`, `HDAudio.HC`, and `HDCfg.HC` without running their hardware
-initialization code.
+initialization code. `HDGraphProbe.HC` uses the original configuration
+graph routines to place four masses and connect them through the mixer
+and selector. It checks the spring colors, four Euler steps, eight RK5
+steps and removal of the solver from the task queue.
 
 ## Ordinary differential equations
 
@@ -5909,9 +5928,23 @@ tasks. The source owns `ode_alloced_factor`. `Adam/MakeAdam.cpp` passes its
 address to the native `ODEsUpdateCpp` and `GrUpdateTasks`, so the solver and
 the window manager use the same budget that HolyC reads and updates.
 
-The native arithmetic helpers round each operator result to binary64.
-Expressions that stay in x87 registers in the reference can retain
-extra precision between operations. The solver handles callback
+Adam binds `ODECallDerivative`, `ODEOneStep`, `ODERK4OneStep` and
+`ODERK5OneStep` to the kernel's HolyC entries after compiling their
+declarations. Startup retains the original line tables and restores the
+compiled addresses if a later file fails. The window manager calls the
+native update loop directly.
+
+The step loops in `AMathODE.asm` keep products in ST0 until each store
+observed in the stock code. Cash–Karp rounds each partial sum except the
+last, which feeds the step multiplication. The first stage rounds
+`ODEb21*h` before multiplying by the derivative. The coefficients in
+`AMathODE.cpp` follow the decimal conversion in `Compiler/Lex.HC`.
+In particular, stock `0.25` is one binary64 step above an exact quarter.
+This affects both the error estimate and the exponent used on a retry.
+Spring, drag and acceleration calculations use the original x87 norm
+operations in `Kernel/KMathA.asm`.
+
+The solver handles callback
 failures through the existing HolyC exception bridge. Worker failures
 clear the worker completion bits and propagate an `ODEMP` exception
 on the calling task so the window manager can continue.

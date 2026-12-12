@@ -56,13 +56,264 @@ HOLYC_CPP SpringFindHC,SpringFindCpp,4
 HOLYC_CPP MassOrSpringFindHC,MassOrSpringFindCpp,6
 HOLYC_CPP MassFindNumHC,MassFindNumCpp,2
 HOLYC_CPP ODERstInactiveHC,ODERstInactiveCpp,1
+
+; ODECalcDrag stores d after each compound assignment. The square root
+; feeds the first multiply directly. The caller skips zero-speed masses.
+GLOBAL ODEDragFactor
+ODEDragFactor:
+  PUSH RDI
+  PUSH RSI
+  PUSH RDX
+  PUSH RCX
+  TEST RSI,RSI
+  JZ .cubic
+  FLD QWORD [RSP]
+  FSQRT
+  FMUL QWORD [RSP+16]
+  FADD QWORD [RSP+24]
+  FSTP QWORD [RSP+24]
+.cubic:
+  TEST RDX,RDX
+  JZ .done
+  FLD QWORD [RSP]
+  FMUL QWORD [RSP+8]
+  FADD QWORD [RSP+24]
+  FSTP QWORD [RSP+24]
+.done:
+  ADD RSP,24
+  POP RAX
+  RET
+
 HOLYC_CPP ODEMPTaskHC,ODEMPTaskCpp,1
 HOLYC_CPP ODEMPDeriveHC,ODEMPDeriveCpp,2
 HOLYC_CPP ODEAdvanceHC,ODEAdvanceCpp,3
 HOLYC_CPP ODECallDerivativeHC,ODECallDerivativeCpp,4
 HOLYC_CPP ODEOneStepHC,ODEOneStepCpp,1
+
+; SysV arguments are n, destination, state, step and slope. The product
+; stays on the x87 stack through the addition, even for an in-place step.
+GLOBAL ODEAddScaled, ODERK4Middle, ODERK4Finish
+%macro ODE_SCALE 2
+%1:
+  TEST RDI,RDI
+  JLE %%done
+  PUSH RCX
+  XOR EAX,EAX
+%%next:
+  FLD QWORD [RSP]
+  FMUL QWORD [R8+RAX*8]
+  FADD QWORD [RDX+RAX*8]
+  FSTP QWORD [RSI+RAX*8]
+%if %2
+  FLD QWORD [R9+RAX*8]
+  FADD QWORD [R8+RAX*8]
+  FSTP QWORD [R8+RAX*8]
+%endif
+  INC RAX
+  CMP RAX,RDI
+  JL %%next
+  POP RCX
+%%done:
+  RET
+%endmacro
+ODE_SCALE ODEAddScaled,0
+ODE_SCALE ODERK4Middle,1
+
+; n, state, h6, DstateDt, dyt, dym. Only the first sum spills to F64.
+ODERK4Finish:
+  TEST RDI,RDI
+  JLE .done
+  PUSH RDX
+  PUSH RAX
+  XOR EAX,EAX
+.next:
+  FLD QWORD [RCX+RAX*8]
+  FADD QWORD [R8+RAX*8]
+  FSTP QWORD [RSP]
+  FLD QWORD [R9+RAX*8]
+  FADD ST0,ST0
+  FADD QWORD [RSP]
+  FMUL QWORD [RSP+8]
+  FADD QWORD [RSI+RAX*8]
+  FSTP QWORD [RSI+RAX*8]
+  INC RAX
+  CMP RAX,RDI
+  JL .next
+  ADD RSP,16
+.done:
+  RET
+
 HOLYC_CPP ODERK4OneStepHC,ODERK4OneStepCpp,1
+
+GLOBAL ODEStageTime, ODEKarp3, ODEKarp4, ODEKarp5, ODEKarp6, ODEKarpOut, ODEKarpErr
+ODEStageTime:
+  PUSH RDI
+  PUSH RSI
+  PUSH RDX
+  FLD QWORD [RSP+8]
+  FMUL QWORD [RSP]
+  FADD QWORD [RSP+16]
+  FSTP QWORD [RSP]
+  POP RAX
+  ADD RSP,16
+  RET
+
+; n, destination, state, h, slopes, coefficients. Each partial sum in
+; ODECashKarp rounds to F64 except the last, which continues through
+; multiplication by h and (except for the error estimate) addition of state.
+%macro ODE_KARP 3
+%1:
+  TEST RDI,RDI
+  JLE %%done
+  PUSH RBX
+  PUSH RBP
+  PUSH RCX
+  PUSH RAX
+  MOV R10,[R8]
+  MOV R11,[R8+8]
+%if %2 >= 3
+  MOV RCX,[R8+16]
+%endif
+%if %2 >= 4
+  MOV RBX,[R8+24]
+%endif
+%if %2 >= 5
+  MOV RBP,[R8+32]
+%endif
+  XOR EAX,EAX
+%%next:
+  FLD QWORD [R9]
+  FMUL QWORD [R10+RAX*8]
+%assign i 1
+%rep %2-1
+  FSTP QWORD [RSP]
+  FLD QWORD [R9+i*8]
+%if i == 1
+  FMUL QWORD [R11+RAX*8]
+%elif i == 2
+  FMUL QWORD [RCX+RAX*8]
+%elif i == 3
+  FMUL QWORD [RBX+RAX*8]
+%else
+  FMUL QWORD [RBP+RAX*8]
+%endif
+  FADD QWORD [RSP]
+%assign i i+1
+%endrep
+%undef i
+  FMUL QWORD [RSP+8]
+%if %3
+  FADD QWORD [RDX+RAX*8]
+%endif
+  FSTP QWORD [RSI+RAX*8]
+  INC RAX
+  CMP RAX,RDI
+  JL %%next
+  ADD RSP,16
+  POP RBP
+  POP RBX
+%%done:
+  RET
+%endmacro
+ODE_KARP ODEKarp3,2,1
+ODE_KARP ODEKarp4,3,1
+ODEKarpOut:
+ODE_KARP ODEKarp5,4,1
+ODE_KARP ODEKarp6,5,1
+ODE_KARP ODEKarpErr,5,0
+
+GLOBAL ODEMaxError, ODEGrow
+ODEMaxError:
+  XOR EAX,EAX
+  TEST RDI,RDI
+  JLE .done
+  PUSH RAX
+  PUSH RAX
+.next:
+  FLD QWORD [RSI+RAX*8]
+  FDIV QWORD [RDX+RAX*8]
+  FABS
+  FSTP QWORD [RSP]
+  FLD QWORD [RSP]
+  FLD QWORD [RSP+8]
+  FCOMIP ST0,ST1
+  FSTP ST0
+  JAE .skip
+  MOV RCX,[RSP]
+  MOV [RSP+8],RCX
+.skip:
+  INC RAX
+  CMP RAX,RDI
+  JL .next
+  POP RCX
+  POP RAX
+.done:
+  RET
+
+ODEGrow:
+  PUSH RDI
+  PUSH RSI
+  PUSH RDX
+  FLD QWORD [RSP+8]
+  FMUL QWORD [RSP]
+  FMUL QWORD [RSP+16]
+  FSTP QWORD [RSP]
+  POP RAX
+  ADD RSP,16
+  RET
+
 HOLYC_CPP ODERK5OneStepHC,ODERK5OneStepCpp,1
+
+; ODEsUpdate rounds Abs(state)+Abs(DstateDt*h) before adding tolerance.
+GLOBAL ODEStateScale, ODEInterpolate
+ODEStateScale:
+  TEST RDI,RDI
+  JLE .done
+  PUSH R9
+  PUSH R8
+  PUSH RAX
+  XOR EAX,EAX
+.next:
+  FLD QWORD [RDX+RAX*8]
+  FABS
+  FSTP QWORD [RSP]
+  FLD QWORD [RCX+RAX*8]
+  FMUL QWORD [RSP+8]
+  FABS
+  FADD QWORD [RSP]
+  FSTP QWORD [RSP]
+  FLD QWORD [RSP]
+  FADD QWORD [RSP+16]
+  FSTP QWORD [RSI+RAX*8]
+  INC RAX
+  CMP RAX,RDI
+  JL .next
+  ADD RSP,24
+.done:
+  RET
+
+; Keep the difference in ST0 until after multiplication by interpolation.
+ODEInterpolate:
+  TEST RDI,RDI
+  JLE .done
+  PUSH RCX
+  PUSH RAX
+  XOR EAX,EAX
+.next:
+  FLD QWORD [RSI+RAX*8]
+  FSUB QWORD [RDX+RAX*8]
+  FMUL QWORD [RSP+8]
+  FSTP QWORD [RSP]
+  FLD QWORD [RDX+RAX*8]
+  FADD QWORD [RSP]
+  FSTP QWORD [RSI+RAX*8]
+  INC RAX
+  CMP RAX,RDI
+  JL .next
+  ADD RSP,16
+.done:
+  RET
+
 HOLYC_CPP ODEsUpdateHC,ODEsUpdateCpp,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

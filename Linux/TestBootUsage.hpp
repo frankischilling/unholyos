@@ -316,6 +316,7 @@ static void PrintBootUsage(const char *program)
             << " --fill-tri[-reference] qemu image.iso capture-dir\n"
             << " --float-branches[-reference] qemu image.iso capture-dir\n"
             << " --adam-math-native[-reference] qemu image.iso capture-dir\n"
+            << " --ode-steps[-reference] qemu image.iso capture-dir\n"
             << " --adam-heap[-reference] qemu image.iso capture-dir\n"
             << " --window-points[-reference] qemu image.iso capture-dir\n"
             << " --cartesian[-reference] qemu image.iso capture-dir\n"

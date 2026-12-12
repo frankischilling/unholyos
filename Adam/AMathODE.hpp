@@ -73,6 +73,13 @@ static_assert(sizeof(CMathODE)==368 && offsetof(CMathODE,next_mass)==40 &&
               offsetof(CMathODE,array_base)==176 && offsetof(CMathODE,DstateDt)==200 &&
               offsetof(CMathODE,tmp7)==280 && offsetof(CMathODE,derive)==304 &&
               offsetof(CMathODE,mp_not_done_flags)==328 && offsetof(CMathODE,user_data)==360);
+static_assert(offsetof(CMathODE, n_internal) == 32 &&
+              offsetof(CMathODE, h) == 128 &&
+              offsetof(CMathODE, state_internal) == 192 &&
+              offsetof(CMathODE, state_scale) == 208 &&
+              offsetof(CMathODE, tmp0) == 224 &&
+              offsetof(CMathODE, tmp3) == 248 &&
+              offsetof(CMathODE, tmp6) == 272);
 
 extern "C" uint64_t LowPass1Cpp(uint64_t a,uint64_t y0,uint64_t y,uint64_t dt);
 extern "C" void ODEsUpdateCpp(CTask *task);

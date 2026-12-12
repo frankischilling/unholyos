@@ -163,4 +163,52 @@ CMP_TEMPLATES:
   POP RAX
 .end:
 
+; Compiler/Templates.HC keeps the operand and the result in ST0 when
+; adjacent floating-point operations share the x87 stack.
+GLOBAL CMP_TEMPLATES_DONT_PUSH_POP
+CMP_TEMPLATES_DONT_PUSH_POP:
+  DD .inc-CMP_TEMPLATES_DONT_PUSH_POP,.dec-CMP_TEMPLATES_DONT_PUSH_POP
+  TIMES 10 DD .sqr-CMP_TEMPLATES_DONT_PUSH_POP
+  DD .sqr-CMP_TEMPLATES_DONT_PUSH_POP,.abs-CMP_TEMPLATES_DONT_PUSH_POP
+  DD .sqrt-CMP_TEMPLATES_DONT_PUSH_POP,.sin-CMP_TEMPLATES_DONT_PUSH_POP
+  DD .cos-CMP_TEMPLATES_DONT_PUSH_POP,.tan-CMP_TEMPLATES_DONT_PUSH_POP
+  DD .atan-CMP_TEMPLATES_DONT_PUSH_POP,.end-CMP_TEMPLATES_DONT_PUSH_POP
+.inc:
+  SUB RSP,8
+  FLD1
+  FADDP ST1,ST0
+  FST QWORD [RSP]
+  POP RAX
+.dec:
+  SUB RSP,8
+  FLD1
+  FSUBP ST1,ST0
+  FST QWORD [RSP]
+  POP RAX
+.sqr:
+  FMUL ST0,ST0
+.abs:
+  FABS
+.sqrt:
+  FSQRT
+.sin:
+  FSIN
+.cos:
+  FCOS
+.tan:
+  FPTAN
+  FSTSW AX
+  TEST AX,0x400
+  JNZ .tan
+  FFREE ST0
+  FINCSTP
+.atan:
+  FLD1
+.atan_retry:
+  FPATAN
+  FSTSW AX
+  TEST AX,0x400
+  JNZ .atan_retry
+.end:
+
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

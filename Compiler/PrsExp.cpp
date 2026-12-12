@@ -250,7 +250,10 @@ uint32_t PrsBinaryValue(CCodeCtrl &coc, CHashTable *table, uint32_t left,
   auto *right_cls = coc.code[right].cls;
   const bool add_sub = op == IC_ADD || op == IC_SUB;
   if (add_sub && cls && cls->ptr_stars_cnt && IsInt(type2)) {
-    auto step = (cls - 1)->size;
+    // PrsExpression2 leaves a partially indexed array as an IC_ADD.
+    // A further subscript still has a stride, but OptFixSizeOf treats
+    // ordinary arithmetic on this intermediate address as byte offsets.
+    auto step = coc.code[left].subarray ? 1 : (cls - 1)->size;
     if (right_cls && right_cls->ptr_stars_cnt) {
       if (op == IC_SUB && step > 1) {
         auto bytes =
@@ -268,7 +271,8 @@ uint32_t PrsBinaryValue(CCodeCtrl &coc, CHashTable *table, uint32_t left,
   if (right_ptr == NO_IC && right_cls && right_cls->ptr_stars_cnt)
     right_ptr = right;
   if (add_sub && right_ptr != NO_IC && IsInt(type1)) {
-    auto step = (coc.code[right_ptr].cls - 1)->size;
+    const auto &pointer = coc.code[right_ptr];
+    auto step = pointer.subarray ? 1 : (pointer.cls - 1)->size;
     if (step != 1) {
       left = coc.Add({0, left, Int(step), IC_MUL, RT_I64, false, false, true});
       if (left == NO_IC)
@@ -702,8 +706,11 @@ private:
     auto offset =
         Add({0, index, Int(size), IC_MUL, RT_I64, false, false, true});
     auto address = Add({0, base, offset, IC_ADD, RT_I64, false, false, true});
-    return coc.LValue(address, *(cls - 1), node.dim ? node.dim->next : nullptr,
-                      node.fun_ptr);
+    auto *remaining = node.dim ? node.dim->next : nullptr;
+    const auto value = coc.LValue(address, *(cls - 1), remaining, node.fun_ptr);
+    if (remaining && value != NO_IC)
+      coc.code[value].subarray = true;
+    return value;
   }
 
   uint32_t Member(uint32_t value)

@@ -1162,9 +1162,45 @@ qemu-system-x86_64 -machine pc -cpu qemu64 -smp <cpus> -m 512 \
   -serial file:<log> -qmp stdio -no-reboot
 ```
 
-The reference runs also use the GDB stub to upload the probe. The
-GCC 13.3.0 kernel ends at `0x8e3c0` and the Clang 20.1.2 kernel
-ends at `0x91c30`, both below the DVD loader boundary at `0x96600`.
+The reference runs also use the GDB stub to upload the probe.
+
+### Desktop solver and supplemental graph
+
+`test-ode-steps` records all twelve working arrays, time, step size,
+tolerance and derivative calls for Euler, RK4, fixed RK5 and adaptive
+RK5. The last case takes 11 calls including the initial derivative and
+one retry. `window.bin` records the scaling vector, state and slope at
+the first intermediate stage of `ODEsUpdate`. The test calls the kernel
+update entry used by the window manager. Its timing samples cover 32
+fixed RK5 steps on 256 variables with no user callback.
+
+The HD Audio test loads the original supplemental sources with
+`CCF_JUST_LOAD`. It compares the state and derivative at 12 steps of
+the configuration graph. It leaves codec initialization and playback
+untested.
+
+```sh
+make -j6 test-ode-steps test-supplemental-hd-compile test-assignment-address test-float-branches
+build/Linux/TestBoot --ode-steps-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/ode-stock
+build/Linux/TestBoot --supplemental-hd-compile-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/hd-stock
+cmp build/ode-stock/steps.bin build/ode-steps/steps.bin
+cmp build/ode-stock/window.bin build/ode-steps/window.bin
+cmp build/hd-stock/hd-graph.bin build/supplemental-hd-compile/hd-graph.bin
+```
+
+The driver boots `build/unholyos.iso` or the pinned DVD under QEMU 8.2.2
+with one CPU. The solver returns to the prompt and evaluates `6*7` to
+42. The captures matched the stock DVD byte for byte. The driver creates
+the log paths and a temporary Unix socket for each run.
+
+```sh
+qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -rtc clock=rt \
+  -boot d -cdrom build/unholyos.iso -display none -monitor none \
+  -serial file:serial.log -qmp stdio -debugcon file:debugcon.bin \
+  -gdb unix:gdb.sock,server=on,wait=off -no-reboot
+```
 
 ## File search and replacement
 

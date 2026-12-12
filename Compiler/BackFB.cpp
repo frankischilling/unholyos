@@ -1,6 +1,6 @@
 #include "CompilerB.hpp"
 
-extern "C" const uint32_t CMP_TEMPLATES[];
+extern "C" const uint32_t CMP_TEMPLATES[], CMP_TEMPLATES_DONT_PUSH_POP[];
 
 bool ICFCmpAndBranch(CCodeOut &out, const CIntermediateCode *code,
                      CIntermediateCode &branch, const CIntermediateCode &cmp)
@@ -68,26 +68,27 @@ bool ICFIncDec(CCodeOut &out, const CIntermediateCode *code,
   return true;
 }
 
-bool ICCopyTemplate(CCodeOut &out,CmpTemplate id)
+bool ICCopyTemplate(CCodeOut &out, CmpTemplate id, bool dont_push_pop)
 {
-  if (id>=CMP_TEMPLATE_COUNT) {
-    out.failed=true;
+  if (id >= CMP_TEMPLATE_COUNT) {
+    out.failed = true;
     return false;
   }
-  uint32_t start=CMP_TEMPLATES[id],end=CMP_TEMPLATES[id+1];
-  if (start<sizeof(uint32_t)*(CMP_TEMPLATE_COUNT+1) ||
-      end<=start || end>CMP_TEMPLATES[CMP_TEMPLATE_COUNT] ||
-      end-start>128) {
-    out.failed=true;
+  const auto *table =
+      dont_push_pop ? CMP_TEMPLATES_DONT_PUSH_POP : CMP_TEMPLATES;
+  uint32_t start = table[id], end = table[id + 1];
+  if (start < sizeof(uint32_t) * (CMP_TEMPLATE_COUNT + 1) || end <= start ||
+      end > table[CMP_TEMPLATE_COUNT] || end - start > 128) {
+    out.failed = true;
     return false;
   }
-  auto *bytes=reinterpret_cast<const uint8_t *>(CMP_TEMPLATES);
+  auto *bytes = reinterpret_cast<const uint8_t *>(table);
   for (auto i=start;i<end;i++)
     out.Bytes(bytes[i]);
   return true;
 }
 
-bool ICFTemplateFun(CCodeOut &out,CICode op,CRawType type)
+bool ICFTemplateFun(CCodeOut &out, CICode op, CRawType type, bool dont_push_pop)
 {
   CmpTemplate id;
   switch (op) {
@@ -100,6 +101,8 @@ bool ICFTemplateFun(CCodeOut &out,CICode op,CRawType type)
     case IC_ATAN: id=CMP_TEMPLATE_ATAN; break;
     default: return false;
   }
+  if (dont_push_pop)
+    return ICCopyTemplate(out, id, true);
   // Keep the earlier direct FILD path for existing integer trig operands.
   // New intrinsic operands enter as binary64 values.
   if (type!=RT_F64 && (op==IC_SQRT || op==IC_SIN || op==IC_COS)) {

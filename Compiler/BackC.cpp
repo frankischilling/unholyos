@@ -54,7 +54,8 @@ static bool FloatOp(const CIntermediateCode &node)
   switch (node.code) {
     case IC_ADD: case IC_SUB: case IC_MUL: case IC_DIV:
     case IC_ADD_CONST: case IC_SUB_CONST: case IC_F64_SUBR_CONST: case IC_F64_MUL_CONST:
-    case IC_SIN: case IC_COS: case IC_SQRT:
+    case IC_SQR: case IC_ABS: case IC_SQRT:
+    case IC_SIN: case IC_COS: case IC_TAN: case IC_ATAN:
       return true;
     default:
       return false;
@@ -113,10 +114,10 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   }
   CCodeOut::CSourceLine line(out,node.line_num);
   const auto op=node.code;
-  if (op==IC_SIN || op==IC_COS || op==IC_SQRT) {
-    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
-    out.Bytes(0xD9,op==IC_SIN ? 0xFE : op==IC_COS ? 0xFF : 0xFA);
-    return true;
+  if (IC_SQR <= op && op <= IC_ATAN) {
+    if (!EmitFloat(out, code, node.left, depth + 1, slots))
+      return false;
+    return ICFTemplateFun(out, op, RT_F64, true);
   }
   if (op==IC_ADD_CONST || op==IC_SUB_CONST ||
       op==IC_F64_SUBR_CONST || op==IC_F64_MUL_CONST) {
