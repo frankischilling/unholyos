@@ -58,6 +58,11 @@ static void VerifyOriginalApp(CCharacterGraphicsTest &test,std::string_view mode
   const auto mouse=test.addresses("MOUSE ",{16,1,1});
   test.enter_setup(R"("GAME %X %X %X\n",Fs,&winmgr.updates,&Fs->draw_it;)");
   const auto [task,updates,draw]=test.addresses("GAME ");
+  uint64_t keys=0;
+  if (!keep && !titanium) {
+    test.enter_setup(R"("KEYS %X %X %X\n",kbd.down_bitmap,&kbd.cnt,&kbd.scan_code;)");
+    keys=test.addresses("KEYS ",{32,8,8})[0];
+  }
   const auto read=[&](uint64_t addr) {return ReadPhysical<1>(test.vm,addr)[0];};
   const auto number=[&](uint64_t addr) {return std::bit_cast<double>(read(addr));};
   const auto byte=[&](uint64_t addr) {return ReadPhysical<1>(test.vm,addr,'b')[0];};
@@ -136,18 +141,37 @@ static void VerifyOriginalApp(CCharacterGraphicsTest &test,std::string_view mode
     test.wait([&](const auto &) {return !byte(level_message);},
               "X-Caliber did not start its first level",800);
     const auto radius=read(panel),fuse=read(panel+8);
+    const auto pressed=[&](unsigned sc) {
+      return (ReadPhysical<1>(test.vm,keys+4*(sc/32),'w')[0]>>(sc%32))&1;
+    };
+    const auto change=[&](const char *key,unsigned sc,uint64_t addr,uint64_t expected) {
+      KeyboardKey(test.vm,key,true);
+      test.wait([&](const auto &) {return pressed(sc);},
+                "X-Caliber did not receive the arrow press",800);
+      KeyboardKey(test.vm,key,false);
+      test.wait([&](const auto &) {return !pressed(sc) && read(addr)==expected;},
+                "X-Caliber did not apply the shifted arrow press",800);
+    };
+    // XCaliber consumes queued key-down messages between game updates. Wait
+    // for each change before sending the next arrow, with Shift held throughout.
+    KeyboardKey(test.vm,"shift",true);
+    test.wait([&](const auto &) {return pressed(SC_SHIFT);},
+              "X-Caliber did not receive Shift",800);
     for (unsigned i=0;i<5;i++) {
-      test.key("shift-up");
-      test.key("shift-right");
+      change("up",SC_CURSOR_UP,panel,radius+2*(i+1));
+      change("right",SC_CURSOR_RIGHT,panel+8,fuse+2*(i+1));
     }
-    test.wait([&](const auto &) {
-      return read(panel)==radius+10 && read(panel+8)==fuse+10;
-    },"X-Caliber did not change the shot radius and fuse",800);
+    KeyboardKey(test.vm,"shift",false);
+    test.wait([&](const auto &) {return !pressed(SC_SHIFT);},
+              "X-Caliber did not release Shift",800);
+    Check(read(panel)==radius+10 && read(panel+8)==fuse+10,
+          "X-Caliber did not change the shot radius and fuse");
     const auto thrust=global("human_t_right");
-    test.vm.Hmp("sendkey right 1500");
+    KeyboardKey(test.vm,"right",true);
     test.wait([&](const auto &) {return number(thrust)==200.0;},
               "X-Caliber did not apply right thrust",800);
-    test.wait([&](const auto &) {return number(thrust)==0.0;},
+    KeyboardKey(test.vm,"right",false);
+    test.wait([&](const auto &) {return !pressed(SC_CURSOR_RIGHT) && number(thrust)==0.0;},
               "X-Caliber did not release right thrust",800);
     const auto human=read(global("human"));
     // Ship has five leading words, eight MyMass records, sixteen MySpring

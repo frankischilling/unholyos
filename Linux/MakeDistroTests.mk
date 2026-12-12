@@ -11,6 +11,7 @@ DISTRO_APP_TESTS += test-keep-away test-titanium test-x-caliber
 DISTRO_APP_TESTS += test-screen-compose
 DISTRO_APP_TESTS += test-horizontal-lines
 DISTRO_APP_TESTS += test-bitmap-transform
+DISTRO_APP_TESTS += test-dc-callback-identity
 DISTRO_APP_TESTS += test-flood-spans
 DISTRO_APP_TESTS += test-sprite-collision
 DISTRO_APP_TESTS += test-sprite-outline
@@ -119,6 +120,12 @@ $(DISTRO_APP_TESTS) test-ostest-prefix: test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*
 
 test: test-digital-logic $(DISTRO_APP_TESTS)
+
+.PHONY: test-thin-line3
+test-thin-line3: $(ISO) $(BOOT_TEST)
+	THIN_LINE3_BENCH=1 $(BOOT_TEST) --horizontal-lines "$(QEMU)" $(ISO) $(BUILD)/thin-line3
+
+test: test-thin-line3
 
 .PHONY: test-supplemental-raw
 test-supplemental-raw: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)

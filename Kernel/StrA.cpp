@@ -240,9 +240,16 @@ extern "C" char *StrUtilCpp(char *_src, int64_t flags)
 
 extern "C" char *StrFirstOccCpp(char *src, const uint8_t *marker)
 {
+  if (!*src || !marker || !*marker)
+    return nullptr;
   uint8_t ch;
-  while ((ch = *src++) && !StrOccCpp(marker, ch))
-    ;
+  if (!marker[1]) {
+    const auto match = *marker;
+    while ((ch = *src++) && ch != match)
+      ;
+  } else
+    while ((ch = *src++) && !StrOccCpp(marker, ch))
+      ;
   return ch ? src - 1 : nullptr;
 }
 
@@ -251,12 +258,14 @@ extern "C" char *StrFirstRemCpp(char *src, const uint8_t *marker, char *dst)
   uint8_t ch;
   char *ptr = src, *res = dst;
   if (dst) {
+    // The destination can overlap the marker, so test its current bytes.
     while ((ch = *ptr++) && !StrOccCpp(marker, ch))
       *dst++ = ch;
     *dst = 0;
-  } else
-    while ((ch = *ptr++) && !StrOccCpp(marker, ch))
-      ;
+  } else {
+    ptr = StrFirstOccCpp(src, marker);
+    ch = ptr ? *ptr++ : 0;
+  }
   if (ch)
     StrCpyCpp(src, ptr);
   else
@@ -266,11 +275,19 @@ extern "C" char *StrFirstRemCpp(char *src, const uint8_t *marker, char *dst)
 
 extern "C" char *StrLastOccCpp(char *src, const uint8_t *marker)
 {
+  if (!*src || !marker || !*marker)
+    return nullptr;
   uint8_t ch;
   char *res = nullptr;
-  while ((ch = *src++))
-    if (StrOccCpp(marker, ch))
-      res = src - 1;
+  if (!marker[1]) {
+    const auto match = *marker;
+    while ((ch = *src++))
+      if (ch == match)
+        res = src - 1;
+  } else
+    while ((ch = *src++))
+      if (StrOccCpp(marker, ch))
+        res = src - 1;
   return res;
 }
 

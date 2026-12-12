@@ -749,6 +749,7 @@ struct CCharacterGraphicsTest
       execlp("gdb", "gdb", "-q", "-nx", "-batch", "-ex",
              target.c_str(), "-ex", restore.str().c_str(),
              "-ex", "detach", static_cast<char *>(nullptr));
+      perror("gdb");
       _exit(127);
     }
     int status;

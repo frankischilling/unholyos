@@ -9,6 +9,27 @@ extern "C" void DCLightingHC(CDC *dc, CD3I32 *p1, CD3I32 *p2, CD3I32 *p3,
                              uint32_t color);
 extern "C" int64_t *Mat4x4NewCpp(const int64_t *src, CTask *mem_task);
 
+static decltype(CDC::transform) dc_transform=DCTransformHC;
+static decltype(CDC::lighting) dc_lighting=DCLightingHC;
+
+bool GrBindDCSource(CHashTable *table)
+{
+  if (!table) {
+    dc_transform=DCTransformHC;
+    dc_lighting=DCLightingHC;
+    return true;
+  }
+  auto *transform=reinterpret_cast<CHashFun *>(HashSingleTableFind("DCTransform",table,HTT_FUN));
+  auto *lighting=reinterpret_cast<CHashFun *>(HashSingleTableFind("DCLighting",table,HTT_FUN));
+  if (!transform || !transform->exe_addr || transform->arg_cnt!=4 ||
+      !lighting || !lighting->exe_addr || lighting->arg_cnt!=5)
+    return false;
+  // Native aliases must expose the same default callback addresses as HolyC DCRst.
+  dc_transform=reinterpret_cast<decltype(dc_transform)>(transform->exe_addr);
+  dc_lighting=reinterpret_cast<decltype(dc_lighting)>(lighting->exe_addr);
+  return true;
+}
+
 constexpr uint64_t GRAPHICS_EXCEPTION = 0x7363696870617247;
 constexpr size_t DC_HEADER_SIZE = offsetof(CDC, palette);
 
@@ -150,8 +171,8 @@ extern "C" void DCRstCpp(CDC *dc)
   dc->thick = 1;
   dc->ls = {37837, 37837, 37837};
   dc->x = dc->y = dc->z = 0;
-  dc->transform = DCTransformHC;
-  dc->lighting = DCLightingHC;
+  dc->transform = dc_transform;
+  dc->lighting = dc_lighting;
   Mat4x4IdentEquCpp(dc->r);
   dc->r_norm = GR_SCALE;
   dc->flags &= ~(DCF_SYMMETRY | DCF_TRANSFORMATION | DCF_JUST_MIRROR);

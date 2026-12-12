@@ -309,6 +309,11 @@ Linux/make_tosz
   general ISO9660 filesystem support remain open.
   `DskCluster.HC` is present in the reference tree but not included by
   its `MakeBlkDev.HC`; the active cluster implementation is `DskClus.HC`.
+  The older `ChkDsk.HC` and `PrtDsk.HC` are also outside the active
+  Adam block-device include list, which uses `DskChk.HC` and `DskPrt.HC`.
+  Likewise, `GrMV.HC` duplicates the `GR2MV` routine in `ScrnCast.HC`,
+  which is included by the reference `MakeGr.HC`. The active counterparts
+  are translated in `DskChk.cpp`, `DskPrt.cpp` and `ScrnCast.cpp`.
 - `Kernel/KCfg.inc` and `Kernel/KCfg.hpp` implement host-build configuration
   with actual memory, heap, and variable initialization; boot and home drive
   selection; primary IDE discovery; disk cache sizing; and single-CPU startup. The five focused

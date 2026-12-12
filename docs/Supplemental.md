@@ -105,6 +105,8 @@ directories. It runs `DblSpaceScan` on `Sup1Hymns/age.HC`,
 memory and writes disposable copies on a RedSea RAM disk. It checks the
 conversion counts, saved lengths and fingerprints, then runs the original
 `UnzipCmp270` to rename the copies and checks their contents byte for byte.
+It also calls the original `CvtCmp1` and `CvtCmp2` on disposable legacy
+archives and checks each 21-byte result, including the header and payload.
 The original sources are never modified.
 The hymn bodies are not executed by that test.
 

@@ -3333,7 +3333,7 @@ the same 71 lines for module execution.
 | --- | --- | --- |
 | `StrScanProbe.HC` | 14 lines; `StrScan probe 7FFF` | Integer, float, date, string, character, list, and define conversions; fixed and runtime widths; precision quirks; pointer advancement; narrow stores; 16 caught errors; indirect variadic calls |
 | `DocScanProbe.HC` | 1 line; `DocScan probe 3FFF` | Adjacent-byte preservation, list and define fields, floating fields, string pointers, reallocation and `MSize`, terminator restoration, exception propagation, and lists and checkboxes with null tags |
-| `StringUtilitiesProbe.HC` | 5 lines; `String utilities 7FF` | All 2,048 flag combinations on two `StrUtil` inputs and one `MStrUtil` input; 400 space/tab cases; 40 growing tab expansions; 120 indentation cases; marker removal, label boundaries, indirect calls, and heap accounting |
+| `StringUtilitiesProbe.HC` | 5 lines; `String utilities 7FFF` | All 2,048 flag combinations on two `StrUtil` inputs and one `MStrUtil` input; 400 space/tab cases; 40 growing tab expansions; 120 indentation cases; marker removal, null and high-byte markers, overlapping buffers, label boundaries, indirect calls, and heap accounting |
 | `FloatScanProbe.HC` | 44 data lines and `FS DONE` | Binary64 results and end-pointer offsets for whitespace, signs, decimal fractions, infinity lookahead, signed zero, overflowing integers and exponents, and x87 rounding |
 | `DateScanProbe.HC` | 6 lines; `Date scan 3F` | Leap-year boundaries, whitespace and case normalization, suffix arithmetic, positive and negative local-time offsets, and a clock-bracketed relative-date expression |
 
@@ -3343,7 +3343,7 @@ Fixture SHA-256 values are:
 | --- | ---: | --- |
 | `StrScanProbe.HC` | 4,447 | `c6812ec950717996dc340a378e3c8ea4a56b1f311e13bc4b1948bc218496583c` |
 | `DocScanProbe.HC` | 3,153 | `4f403181c729562466686ac95d5a725e70b48ceb5889737c995169bf34d0f961` |
-| `StringUtilitiesProbe.HC` | 2,902 | `d9fb57d7fb909f358479fbbda0aad74b6858c0473db96f968ffdfca93781e0e7` |
+| `StringUtilitiesProbe.HC` | 3,492 | `ae112f4d36a98faba88f448e2a34b1a679d3df239b92878b3060b061bd36bfa0` |
 | `FloatScanProbe.HC` | 1,762 | `0f8baca7578760e49afe0e04e17c5c70e5d6f1bb98f4c586257030fdcb808458` |
 | `DateScanProbe.HC` | 2,261 | `6a9a07286117eb7962670dddaa7f005a08a4c39bf686fd54806f143523e6c8bd` |
 
@@ -3354,7 +3354,7 @@ these SHA-256 values:
 | --- | ---: | --- |
 | String scanner | 466 | `d43947b011d53ed71e4b772567edac217f8533a1f15e4cd00935dd297c2443a3` |
 | Document scanner | 19 | `9b7a0c9eb5cf80c0e330572a2cfbde72dceb2aa18756da611769848961e99352` |
-| String utilities | 181 | `35b88b4e06d9c55524d7227da96e3dd6afb8623296f77a5f1a1cec0fd0a0b3da` |
+| String utilities | 182 | `a9b05f449eea96a7de4b5279f6441a51bb80bbeeb83ccd96f0ee72a028a7c2fa` |
 | Floating scanner | 1,204 | `d3ca3067b33c56ab8f5a2678852aa0c710fb0633435a5ee5c5500163dcd47048` |
 | Date scanner | 348 | `63501b6560dfd85b726a9287c1606c58a93e5f1ca6796f3272fc0b8843a8624f` |
 

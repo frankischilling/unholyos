@@ -509,9 +509,11 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--mouse-demo" || mode == "--mouse-demo-reference" ||
       mode == "--clean-vga" || mode == "--clean-vga-reference" ||
       mode == "--dirty-vga" || mode == "--dirty-vga-reference" ||
+      mode == "--dc-callback-identity" || mode == "--dc-callback-identity-reference" ||
       mode == "--screen-overlay" || mode == "--screen-overlay-reference" ||
       mode == "--screen-compose" || mode == "--screen-compose-reference" ||
       mode == "--horizontal-lines" || mode == "--horizontal-lines-reference" ||
+      mode == "--marker-membership" || mode == "--marker-membership-reference" ||
       mode == "--bitmap-transform" || mode == "--bitmap-transform-reference" ||
       mode == "--bitmap-transform-upload" ||
       mode == "--math-audio-demo" || mode == "--math-audio-demo-reference" ||
@@ -939,7 +941,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Linux/Fixtures/WebLogDemoProbe.HC",
                             "WebLogDemoProbe.HC","Linux/Fixtures");
     }
-    if (mode == "--horizontal-lines" && !std::getenv("COVERED_SPAN_BENCH"))
+    if (mode == "--horizontal-lines" && !std::getenv("COVERED_SPAN_BENCH") &&
+        !std::getenv("THIN_LINE3_BENCH"))
       VerifyHostModuleMedia(media,"Linux/Fixtures/HorizontalLinesProbe.HC",
                             "HorizontalLinesProbe.HC","Linux/Fixtures");
     if (mode == "--bitmap-transform")
@@ -999,8 +1002,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
-                reference || mode=="--dirty-vga" ||
-                    (mode=="--horizontal-lines" && std::getenv("COVERED_SPAN_BENCH")) ||
+                reference || mode=="--dirty-vga" || mode=="--dc-callback-identity" ||
+                    (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
+                                                     std::getenv("THIN_LINE3_BENCH"))) ||
+                    mode=="--marker-membership" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
     const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot";
@@ -1072,6 +1077,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode.starts_with("--adam-help")) {
       vm.ResetDeadline(90s);
       VerifyAdamHelp(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--dc-callback-identity")) {
+      VerifyDCCallbackIdentity(test);
       vm.Quit();
       return 0;
     }
@@ -1291,6 +1301,32 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--horizontal-lines")) {
       VerifyHorizontalLines(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--marker-membership")) {
+      test.vm.ResetDeadline(180s);
+      test.type("WinMax;AutoComplete(0);",false);
+      test.key("ret");
+      test.upload(fs::absolute("Linux/Fixtures/MarkerMembershipProbe.HC"),true,true,true);
+      const auto fields=test.addresses("MMRESULT ",{48,200,8},4000);
+      const auto results=ReadPhysical<6>(test.vm,fields[0]);
+      const auto times=ReadPhysical<25>(test.vm,fields[1]);
+      Check(fields[2]==fields[0]+40,"Invalid marker benchmark result extent");
+      // Captured from the pinned stock TempleOS DVD using the same probe.
+      constexpr std::array<uint64_t,6> expected{
+          0x39e000,0x398000,0x39d000,0x3ae000,0x15e000,0xbbfb6c434404da81ULL};
+      Check(results==expected,"Marker search or overlapping removal differs from TempleOS");
+      for (unsigned mode=0;mode<5;mode++) {
+        std::cout<<"marker "<<mode<<" result "<<std::hex<<results[mode]<<std::dec<<" us";
+        for (unsigned sample=0;sample<5;sample++) {
+          const auto time=times[mode*5+sample];
+          Check(time>0 && time<10000000,"Invalid marker benchmark time");
+          std::cout<<' '<<time;
+        }
+        std::cout<<'\n';
+      }
+      std::cout<<"marker alias "<<std::hex<<results[5]<<std::dec<<'\n';
       vm.Quit();
       return 0;
     }

@@ -771,9 +771,14 @@ static bool GrLine3Pass(CDC *dc, CD3I64 p1, CD3I64 p2, int64_t step,
   if (step != 1 || dc->brush)
     return Line(dc, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, GrPlot3Cpp, step,
                 start);
-  if (!start && dc->thick < 2 && !dc->depth_buf)
+  if (!start && dc->thick < 2 && !dc->depth_buf) {
+    // The thin 3D path ignores Z after transformation, just like GrLine.
+    const auto solid = GrLineSolidCpp(dc, p1.x, p1.y, p2.x, p2.y, step, start);
+    if (solid >= 0)
+      return solid;
     return DCClipLine(dc, &p1.x, &p1.y, &p2.x, &p2.y) &&
            Line(dc, p1.x, p1.y, 0, p2.x, p2.y, 0, GrLinePlot0, step, start);
+  }
   return GrLineFat3(dc, p1, p2, dc->thick, start) != 0;
 }
 
