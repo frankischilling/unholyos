@@ -325,9 +325,12 @@ static int TestSpriteDrawing(int argc, char **argv, bool reference)
     if (!reference) {
       VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures/") + fixture,
                             fixture);
-      if (bitmap)
+      if (bitmap) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteBitMapOpsProbe.HC",
                               "SpriteBitMapOpsProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteBitMapCancelProbe.HC",
+                              "SpriteBitMapCancelProbe.HC");
+      }
     }
     CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
                 reference, false, {}, argc == 6 ? argv[5] : "1");

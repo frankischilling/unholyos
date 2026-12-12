@@ -2474,6 +2474,40 @@ do
 done
 ```
 
+## Sprite bitmap editor
+
+`Linux/Fixtures/BitmapEditorProbe.HC` calls the editor functions from
+Terry A. Davis's `Adam/Gr/SpriteBitMap.HC`. It checks the menu string
+addresses after a second `GrInit4` call. The 256 image cases cover
+clipping, transparency, changed neighbor offsets, brushes, raster
+operations, dithering, extents and nearest-point tracking. The guest
+also tests every 3×3 binary neighborhood at three pairs of color indices.
+The host captures the state records and all 256 persistent canvases.
+
+For the full-image test, TempleOS reads `Sup1Games/Pilgrims/NewEngland.GR`
+on the first supplemental disc. UnholyOS reads the installed copy.
+The host checks the original file, then compares all 1,449,832 bytes of
+the outlined and etched map, including five padding bytes per row.
+Set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing the discs.
+
+```sh
+make -j6 test-bitmap-editor test-sprite-bitmap
+build/Linux/TestBoot --bitmap-editor-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/paint-stock
+for f in paint.bin paint.raw NewEngland.GR NewEngland.raw
+do
+  cmp "build/paint-stock/$f" "build/bitmap-editor/$f"
+done
+build/Linux/TestBoot --sprite-bitmap-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/menu-stock
+build/Linux/TestBoot --sprite-bitmap qemu-system-x86_64 \
+  build/sprite-code-test.iso build/menu-native
+for f in sprite-bitmap.bin sprite-bitmap-abort.bin
+do
+  cmp "build/menu-stock/$f" "build/menu-native/$f"
+done
+```
+
 ## Mesh sprites
 
 `make -j4 test-sprite-mesh` boots the mesh test ISO and runs

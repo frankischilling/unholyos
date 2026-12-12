@@ -57,6 +57,14 @@ void MeshSaveGuestHC();
 void MeshCleanUpGuestHC();
 void MeshUpdateMenuGuestHC();
 void SpriteMeshEdGuestHC();
+const char *sprite_bitmap_menu;
+void GrInit4GuestHC();
+void PopUpSpriteBitMapGuestHC();
+void GrBitMapEdPrepPersistentDCGuestHC();
+void GrBitMapEdTrimToExtentsGuestHC();
+void GrBitMapEdAddOutlineGuestHC();
+void GrBitMapEdEtchGuestHC();
+void SpriteBitMapEdGuestHC();
 }
 
 // GrPrimativesPoints.asm reads the packed HolyC color and context directly.
@@ -451,13 +459,24 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
   if (!AdamSourceLoad(sprite_mesh, retained_code) ||
       !AdamStageSources(table, startup.mesh, mesh))
     return sprite_mesh;
-  constexpr const char *sprite_bitmap="/Adam/Gr/SpriteBitMap.HC";
-  if (!AdamSourceLoad(sprite_bitmap,retained_code))
+  constexpr const char *sprite_bitmap = "/Adam/Gr/SpriteBitMap.HC";
+  static constexpr CAdamAdapter bitmap_editor[]{
+      {"GrInit4", 0, GrInit4GuestHC},
+      {"PopUpSpriteBitMap", 2, PopUpSpriteBitMapGuestHC},
+      {"GrBitMapEdPrepPersistentDC", 4, GrBitMapEdPrepPersistentDCGuestHC},
+      {"GrBitMapEdTrimToExtents", 6, GrBitMapEdTrimToExtentsGuestHC},
+      {"GrBitMapEdAddOutline", 4, GrBitMapEdAddOutlineGuestHC},
+      {"GrBitMapEdEtch", 3, GrBitMapEdEtchGuestHC},
+      {"SpriteBitMapEd", 9, SpriteBitMapEdGuestHC}};
+  if (!AdamSourceLoad(sprite_bitmap, retained_code) ||
+      !AdamStageSources(table, startup.bitmap_editor, bitmap_editor))
     return sprite_bitmap;
   auto *bitmap_menu=reinterpret_cast<const CHashDefineStr *>(
       HashSingleTableFind("ST_SPRITE_BITMAP_MENU",table,HTT_DEFINE_STR));
-  if (!bitmap_menu || bitmap_menu->cnt!=27 || !bitmap_menu->data || !bitmap_menu->sub_idx)
+  if (!bitmap_menu || bitmap_menu->cnt != 27 || !bitmap_menu->data ||
+      !bitmap_menu->sub_idx || !bitmap_menu->sub_idx[0])
     return sprite_bitmap;
+  startup.bitmap_menu = bitmap_menu->sub_idx[0];
   constexpr const char *sprite_code = "/Adam/Gr/SpriteCode.HC";
   static constexpr CAdamKernelSource write[]{
       {"SpriteElem2Code", 2}, {"Sprite2Code", 2}};
@@ -494,6 +513,7 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
   if (!GrInitStart(table))
     return "/Adam/Gr/GrInitB.HC";
   MeshClipBind(startup.vertices,startup.triangles);
+  sprite_bitmap_menu = startup.bitmap_menu;
   polypt_map = static_cast<const uint8_t *>(
       AdamSourceGlobal(table, "polypt_map")->data_addr);
   gr_point_offsets={
@@ -506,6 +526,7 @@ void MakeGrAbort(const CGrStartup &startup)
 {
   AdamUnstageSources(startup.sprite_read);
   AdamUnstageSources(startup.sprite_write);
+  AdamUnstageSources(startup.bitmap_editor);
   AdamUnstageSources(startup.mesh);
   AdamUnstageSources(startup.sprite_plot);
   if (startup.sprite_sizes)

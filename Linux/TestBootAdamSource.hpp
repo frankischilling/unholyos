@@ -58,6 +58,8 @@ public:
       bind(name);
     for (const auto *name : adam_mesh_names)
       bind(name);
+    for (const auto *name : adam_bitmap_editor_names)
+      bind(name);
     for (const auto *name : {"ODECallDerivative",
                              "ODEOneStep",
                              "ODERK4OneStep",

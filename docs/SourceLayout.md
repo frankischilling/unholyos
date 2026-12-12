@@ -3351,8 +3351,22 @@ passes, and GR export from `SpriteBitMap.HC`. It runs in the compiler module
 and calls the resident graphics routines through HolyC adapters. The DVD
 includes Terry A. Davis's unchanged `Doc/SpriteBitMap.DD` as the menu help.
 Adam compiles his original `Adam/Gr/SpriteBitMap.HC` after `SpriteMesh.HC`
-in `MakeGr.HC` order. The source's `GrInit4` supplies `ST_SPRITE_BITMAP_MENU`
-for both editors. The `SPE_*` results come from `MakeGr.HC`.
+in `MakeGr.HC` order. The source's `GrInit4` installs `ST_SPRITE_BITMAP_MENU`.
+Adam then binds all seven functions to `SpriteBitMap.asm`. Calling
+`GrInit4` again creates a list in the caller's task and keeps the same
+27 string addresses. The nine arguments to `SpriteBitMapEd` include the
+unused document pointer, four separate bounds and the image pointer.
+The adapter copies the image and bounds back on every return, including
+`SPE_ABORT`. The `SPE_*` results come from `MakeGr.HC`.
+
+`GrBitMapEdAddOutline` and `GrBitMapEdEtch` take a new `DCExt` snapshot
+for each pass. In the interior, three eight-byte reads cover the
+neighborhoods of six adjacent pixels. The editor uses the individual
+offsets at the edges and whenever a program changes `gr_x_offsets` or
+`gr_y_offsets`. Every selected pixel still goes through `GrPlot` in scan
+order. This preserves brush placement, collision counts and the random
+sequence used for dithering. `GrBitMapEdTrimToExtents` reads screen
+bitmaps through `GrPeek` for window clipping and coverage.
 
 `make test-sprite-bitmap` drives the editor from a DolDoc sprite. GCC and
 Clang builds and the pinned TempleOS DVD wrote the same 162-byte sprite
@@ -3360,11 +3374,13 @@ after dragging extents, undoing a point, drawing a rectangle, pasting a
 transparent clip, and trimming. The three runs also wrote the same 59-byte
 sprite after selecting an existing bitmap, accepting the proposed extents,
 and aborting a point edit. The replacement kept the following point element
-and its coordinates. A HolyC probe also calls the original outline,
+and its coordinates. A HolyC probe also calls the outline,
 trim, and etch functions and checks the resulting pixels and bounds.
-It opens the original bitmap menu directly, selects Trim to Extents,
+It opens the bitmap menu directly, selects Trim to Extents,
 and verifies the resulting pixel, bounds, and restored DolDoc entry flags
-after returning to the Sprite Main Menu.
+after returning to the Sprite Main Menu. A second direct edit trims the
+image and then cancels the Line tool with Shift-Esc. The caller receives
+the trimmed 1×1 image and its updated bounds alongside the abort result.
 The probes used QEMU 8.2.2 with `-machine pc -cpu qemu64
 -smp 1 -m 512 -boot d`, booting `build/sprite-code-test.iso` or the TempleOS
 DVD through `Linux/TestBoot`. Use `--sprite-bitmap-reference` with the TempleOS

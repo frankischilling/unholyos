@@ -53,7 +53,7 @@ constexpr uint32_t bm_border_color =
     ROPF_DITHER | (uint32_t(WHITE) << 16) | BLACK;
 constexpr int64_t bm_draw = 2;
 
-static int64_t PopUpSpriteBitMap(uint32_t color, int64_t width)
+extern "C" int64_t PopUpSpriteBitMapCpp(uint32_t color, int64_t width)
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
@@ -117,7 +117,7 @@ static int64_t PopUpSpriteBitMap(uint32_t color, int64_t width)
   const uint64_t done[]{uint64_t(SPBM_MAIN_MENU), uint64_t(SPBM_EXIT),
                         uint64_t(DOCM_CANCEL)};
   DocPrintCpp(doc,
-              "\n$PURPLE$$MU-UL,\"]+ Sprite Main Menu\",LE=%d$$LTBLUE$\n"
+              "\n$PURPLE$$MU-UL,\"+] Sprite Main Menu\",LE=%d$$LTBLUE$\n"
               "$MU-UL,\"Exit  Sprite\",LE=%d$\n"
               "$MU-UL,\"Abort Sprite\",LE=%d$\n"
               "\nRight-Click to get back to this menu.",
@@ -127,19 +127,23 @@ static int64_t PopUpSpriteBitMap(uint32_t color, int64_t width)
   return result;
 }
 
-static void GrBitMapEdPrepPersistentDC(CDC *dc, const CSpriteBitMapExtents &a,
-                                       CDC *img)
+extern "C" void GrBitMapEdPrepPersistentDCCpp(CDC *dc, int64_t xx1, int64_t yy1,
+                                              CDC *img)
 {
   SpriteEditorImports()->DCFill(dc, TRANSPARENT);
-  SpriteGrBlot(dc, a.x1, a.y1, img);
+  SpriteGrBlot(dc, xx1, yy1, img);
 }
 
-static void GrBitMapEdTrimToExtents(CDC *&img, CSpriteBitMapExtents &extents,
-                                    uint32_t bkcolor)
+extern "C" void GrBitMapEdTrimToExtentsCpp(CDC **_img, int64_t *xx1,
+                                           int64_t *yy1, int64_t *xx2,
+                                           int64_t *yy2, uint32_t bkcolor)
 {
+  auto *img = *_img;
   int64_t x1 = 0, y1 = 0, x2 = img->width - 1, y2 = img->height - 1;
   const auto filled = [&](int64_t x, int64_t y) {
-    const auto c = SpriteGrPeek(img, x, y);
+    const auto c = (img->flags & DCF_SCRN_BITMAP) || !img->body
+                       ? SpriteGrPeek(img, x, y)
+                       : img->body[y * img->width_internal + x];
     return c != bkcolor && c != TRANSPARENT;
   };
   for (; y1 < y2; ++y1)
@@ -163,38 +167,108 @@ tr_x2:
         goto tr_done;
 tr_done:
   if (auto *next = SpriteDCExt(img, x1, y1, x2, y2, nullptr)) {
-    extents.x1 += x1;
-    extents.y1 += y1;
-    extents.x2 += x2 - (img->width - 1);
-    extents.y2 += y2 - (img->height - 1);
+    *_img = next;
+    *xx1 += uint64_t(x1);
+    *yy1 += uint64_t(y1);
+    *xx2 += uint64_t(x2) - (img->width - 1);
+    *yy2 += uint64_t(y2) - (img->height - 1);
     SpriteEditorImports()->DCDel(img);
-    img = next;
   }
+}
+
+static bool GrBitMapEdStandardOffsets()
+{
+  // HolyC programs can change both of GrMath.HC's coordinate arrays.
+  constexpr int64_t dx[]{-1, 0, 1, -1, 1, -1, 0, 1};
+  constexpr int64_t dy[]{-1, -1, -1, 0, 0, 1, 1, 1};
+  for (unsigned k = 0; k < 8; ++k)
+    if (gr_point_offsets.x[k] != dx[k] || gr_point_offsets.y[k] != dy[k])
+      return false;
+  return true;
+}
+
+static uint64_t GrBitMapEdMatches(const uint8_t *src, uint64_t background,
+                                  uint64_t invert)
+{
+  uint64_t pixels;
+  __builtin_memcpy(&pixels, src, sizeof(pixels));
+  pixels ^= background;
+  // Set bit 7 in each matching byte. Masking before the add prevents a
+  // carry into the next pixel. Etch tests for the opposite color class.
+  constexpr uint64_t low = 0x7F7F7F7F7F7F7F7FULL;
+  return ~(((pixels & low) + low) | pixels | low) ^ invert;
 }
 
 static void GrBitMapEdOutline(CDC *img, int64_t width, uint32_t color,
                               uint32_t bkcolor, bool etch)
 {
+  if (!img->width || !img->height)
+    return;
   const auto old_color = img->color;
   img->color = std::bit_cast<CColorROPU32>(etch ? bkcolor : color);
-  while (width-- > 0) {
+  for (; width > 0; --width) {
     auto *src =
         SpriteDCExt(img, 0, 0, img->width - 1, img->height - 1, nullptr);
     if (!src)
       break;
-    for (int64_t y = 0; y < img->height; ++y)
-      for (int64_t x = 0; x < img->width; ++x)
-        if ((SpriteGrPeek(src, x, y) == bkcolor) != etch)
-          for (unsigned i = 0; i < 8; ++i) {
-            const auto c=SpriteGrPeek(src,x+gr_point_offsets.x[i],y+gr_point_offsets.y[i]);
-            if ((c >= 0 && c != bkcolor) != etch) {
+    // DCExt gives each pass a fresh off-screen image. GrPeek only tests
+    // its bounds. GrPlot still handles the destination brush and raster op.
+    const auto w = uint64_t(src->width), h = uint64_t(src->height);
+    const auto stride = src->width_internal;
+    const bool standard = bkcolor <= 255 && GrBitMapEdStandardOffsets();
+    const uint64_t background = bkcolor * 0x0101010101010101ULL;
+    const uint64_t invert = etch ? 0x8080808080808080ULL : 0;
+    for (uint64_t y = 0; y < h; ++y) {
+      const auto *row = src->body + y * stride;
+      const bool interior = standard && y && y + 1 < h;
+      for (uint64_t x = 0; x < w;) {
+        if (interior && x && x + 6 < w) {
+          // Each eight-byte read covers six centers and both neighbors.
+          const auto *p = row + x - 1;
+          const auto center = GrBitMapEdMatches(p, background, invert);
+          auto plot = center & 0x0080808080808000ULL;
+          if (plot) {
+            const auto columns =
+                center & GrBitMapEdMatches(p - stride, background, invert) &
+                GrBitMapEdMatches(p + stride, background, invert);
+            plot &= ~(columns & (columns << 8) & (columns >> 8));
+            // Keep brush, collision and probability dither in scan order.
+            while (plot) {
+              SpriteGrPlot(img, x - 1 + std::countr_zero(plot) / 8, y);
+              plot &= plot - 1;
+            }
+          }
+          x += 6;
+          continue;
+        }
+        if ((row[x] == bkcolor) != etch) {
+          for (unsigned k = 0; k < 8; ++k) {
+            const auto nx = x + gr_point_offsets.x[k],
+                       ny = y + gr_point_offsets.y[k];
+            const bool outside = nx >= w || ny >= h;
+            if ((outside || src->body[ny * stride + nx] == bkcolor) == etch) {
               SpriteGrPlot(img, x, y);
               break;
             }
           }
+        }
+        ++x;
+      }
+    }
     SpriteEditorImports()->DCDel(src);
   }
   img->color = old_color;
+}
+
+extern "C" void GrBitMapEdAddOutlineCpp(CDC *img, int64_t width, uint32_t color,
+                                        uint32_t bkcolor)
+{
+  GrBitMapEdOutline(img, width, color, bkcolor, false);
+}
+
+extern "C" void GrBitMapEdEtchCpp(CDC *img, int64_t width, uint32_t bkcolor)
+{
+  GrBitMapEdOutline(img, width, bkcolor, bkcolor, true);
 }
 
 struct CSpriteBitMapEd
@@ -293,7 +367,7 @@ static int64_t GrBitMapEdMenu(CSpriteBitMapEd &ed)
     grf.DCFill(ed.dc, TRANSPARENT);
     constexpr char title[] = "Sprite BitMap Menu";
     MemCpy(task->task_title, title, sizeof(title));
-    const auto action = PopUpSpriteBitMap(ed.color, ed.width);
+    const auto action = PopUpSpriteBitMapCpp(ed.color, ed.width);
     if (action >= 0) {
       const auto *name = DefineSubCpp(action, "ST_SPRITE_BITMAP_MENU");
       MemCpy(task->task_title, name, StrLen(name) + 1);
@@ -318,21 +392,31 @@ static int64_t GrBitMapEdMenu(CSpriteBitMapEd &ed)
       const auto old = SpritePopUpColor("Find Color\n", true, false);
       if (old >= 0) {
         const auto c = SpritePopUpColor("Replace Color\n", true, false);
-        if (c >= 0)
+        if (c >= 0) {
           SpriteDCColorChg(ed.img, old, c);
+          GrBitMapEdPrepPersistentDCCpp(ed.dc, ed.extents.x1, ed.extents.y1,
+                                        ed.img);
+        }
       }
       break;
     }
-    case SPBM_TRIM_TO_EXTENTS:
-      GrBitMapEdTrimToExtents(ed.img, ed.extents, ed.bkcolor);
+    case SPBM_TRIM_TO_EXTENTS: {
+      auto &a = ed.extents;
+      GrBitMapEdTrimToExtentsCpp(&ed.img, &a.x1, &a.y1, &a.x2, &a.y2,
+                                 ed.bkcolor);
+      GrBitMapEdPrepPersistentDCCpp(ed.dc, a.x1, a.y1, ed.img);
       break;
+    }
     case SPBM_ADD_OUTLINE:
     case SPBM_ETCH: {
       const bool etch = action == SPBM_ETCH;
       const auto n =
           SpritePopUpRange(1, 16, etch ? "Etch Width\n" : "Outline Width\n");
-      if (n >= 0)
+      if (n >= 0) {
         GrBitMapEdOutline(ed.img, n, ed.color, ed.bkcolor, etch);
+        GrBitMapEdPrepPersistentDCCpp(ed.dc, ed.extents.x1, ed.extents.y1,
+                                      ed.img);
+      }
       break;
     }
     case SPBM_SAVE_GR: {
@@ -374,7 +458,8 @@ static int64_t GrBitMapEdMenu(CSpriteBitMapEd &ed)
       if (ed.undo)
         ed.undo->bkcolor = std::bit_cast<CColorROPU32>(ed.bkcolor);
       grf.Refresh(2, true);
-      GrBitMapEdPrepPersistentDC(ed.dc, ed.extents, ed.img);
+      GrBitMapEdPrepPersistentDCCpp(ed.dc, ed.extents.x1, ed.extents.y1,
+                                    ed.img);
       ed.down = false;
       return bm_draw;
     }
@@ -391,7 +476,9 @@ int64_t SpriteBitMapEd(CDocEntry *doc_e, CDC *dc, CSpriteBitMapExtents &extents,
   const auto old_de_flags = doc_e->base.de_flags;
   doc_e->base.de_flags |= DOCEF_DONT_DRAW;
   CSpriteBitMapEd ed{dc, img, extents, bkcolor};
-  const auto prep = [&] { GrBitMapEdPrepPersistentDC(dc, extents, img); };
+  const auto prep = [&] {
+    GrBitMapEdPrepPersistentDCCpp(dc, extents.x1, extents.y1, img);
+  };
   int64_t res;
   constexpr uint64_t messages =
       (1ull << MSG_MS_L_DOWN) | (1ull << MSG_MS_L_UP) |
@@ -523,4 +610,19 @@ bm_done:
   grf.SettingsPop(task, 0);
   doc_e->base.de_flags = old_de_flags;
   return res;
+}
+
+extern "C" int64_t SpriteBitMapEdCpp(CDoc *, CDocEntry *doc_e, CDC *dc,
+                                     int64_t *xx1, int64_t *yy1, int64_t *xx2,
+                                     int64_t *yy2, CDC **_img, uint32_t bkcolor)
+{
+  CSpriteBitMapExtents a{*xx1, *yy1, *xx2, *yy2};
+  auto *img = *_img;
+  const auto result = SpriteBitMapEd(doc_e, dc, a, img, bkcolor);
+  *_img = img;
+  *xx1 = a.x1;
+  *yy1 = a.y1;
+  *xx2 = a.x2;
+  *yy2 = a.y2;
+  return result;
 }

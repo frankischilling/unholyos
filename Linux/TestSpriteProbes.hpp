@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TestBitmapEditor.hpp"
 #include "TestMeshNative.hpp"
 #include "TestSpriteCodec.hpp"
 #include "TestSpriteNative.hpp"
@@ -7,7 +8,9 @@
 
 static bool RunSpriteProbes(std::string_view mode, CCharacterGraphicsTest &test)
 {
-  if (mode.starts_with("--mesh-native"))
+  if (mode.starts_with("--bitmap-editor"))
+    VerifyBitmapEditor(test);
+  else if (mode.starts_with("--mesh-native"))
     VerifyMeshNative(test);
   else if (mode.starts_with("--sprite-codec"))
     VerifySpriteCodec(test);
