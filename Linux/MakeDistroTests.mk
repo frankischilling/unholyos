@@ -54,6 +54,7 @@ DISTRO_APP_TESTS += test-sprite-records
 DISTRO_APP_TESTS += test-sprite-native
 DISTRO_APP_TESTS += test-sprite-codec
 DISTRO_APP_TESTS += test-mesh-native
+DISTRO_APP_TESTS += test-bitmap-editor
 DISTRO_APP_TESTS += test-adam-heap
 DISTRO_APP_TESTS += test-supplemental-debug-adam
 DISTRO_APP_TESTS += test-supplemental-reindent

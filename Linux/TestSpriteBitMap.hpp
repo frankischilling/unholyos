@@ -6,9 +6,11 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
   if (reference) {
     upload("Linux/Fixtures/SpriteBitMapProbe.HC", true);
     upload("Linux/Fixtures/SpriteBitMapOpsProbe.HC", true);
+    upload("Linux/Fixtures/SpriteBitMapCancelProbe.HC", true);
   } else {
     cmd(R"hc(ExeFile2("::/SpriteBitMapProbe.HC");0;)hc");
     cmd(R"hc(ExeFile2("::/SpriteBitMapOpsProbe.HC");0;)hc");
+    cmd(R"hc(ExeFile2("::/SpriteBitMapCancelProbe.HC");0;)hc");
   }
   cmd(R"hc("BMPTR %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)hc");
   const auto mouse = addresses("BMPTR ", {16, 1, 1});
@@ -180,4 +182,18 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
   choose("+] Sprite Main Menu");
   wait_text("Bitmap direct 1");
   std::cout << "The direct bitmap menu trimmed its image and restored the entry flags\n";
+
+  vm.ResetDeadline(160s);
+  cmd("DocClear(,1);SpriteBitMapCancelProbe;");
+  wait_text("Sprite BitMap Menu");
+  choose("Trim to Extents");
+  wait_text("Sprite BitMap Menu");
+  choose("Line");
+  mode("Line");
+  key("shift-esc");
+  wait_text("Trim cancel -1 13 24 14 25");
+  wait_text("Trim image 1 1 4 1");
+  cmd("6*7;");
+  wait_text("ans=0x0000002A=42");
+  std::cout << "Shift-Esc returned the trimmed image and bounds to the caller\n";
 }

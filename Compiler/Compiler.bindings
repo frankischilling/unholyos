@@ -80,6 +80,13 @@ export MeshSaveGuestHC __unholyos_holyc.MeshSaveGuest
 export MeshCleanUpGuestHC __unholyos_holyc.MeshCleanUpGuest
 export MeshUpdateMenuGuestHC __unholyos_holyc.MeshUpdateMenuGuest
 export SpriteMeshEdGuestHC __unholyos_holyc.SpriteMeshEdGuest
+export GrInit4GuestHC __unholyos_holyc.GrInit4Guest
+export PopUpSpriteBitMapGuestHC __unholyos_holyc.PopUpSpriteBitMapGuest
+export GrBitMapEdPrepPersistentDCGuestHC __unholyos_holyc.GrBitMapEdPrepPersistentDCGuest
+export GrBitMapEdTrimToExtentsGuestHC __unholyos_holyc.GrBitMapEdTrimToExtentsGuest
+export GrBitMapEdAddOutlineGuestHC __unholyos_holyc.GrBitMapEdAddOutlineGuest
+export GrBitMapEdEtchGuestHC __unholyos_holyc.GrBitMapEdEtchGuest
+export SpriteBitMapEdGuestHC __unholyos_holyc.SpriteBitMapEdGuest
 export GrHLineGuestHC __unholyos_holyc.GrHLineGuest
 export GrVLineGuestHC __unholyos_holyc.GrVLineGuest
 export GrPlotGuestHC __unholyos_holyc.GrPlotGuest
@@ -468,6 +475,7 @@ import holyc GrEllipse3HC GrEllipse3
 import holyc GrRegPoly3HC GrRegPoly3
 import holyc PopUpColorHC PopUpColor
 import holyc DefineHC Define
+import holyc DefineLstLoadHC DefineLstLoad
 import holyc PopUpOkHC PopUpOk
 import holyc PopUpColorDitherHC PopUpColorDither
 import holyc DCScrnCaptureHC DCScrnCapture
