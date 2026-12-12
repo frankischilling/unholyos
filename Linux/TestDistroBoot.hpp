@@ -94,6 +94,7 @@
 #include "TestShapeNative.hpp"
 #include "TestBitmapNative.hpp"
 #include "TestSpriteRecords.hpp"
+#include "TestSpriteNative.hpp"
 #include "TestAdamHeap.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
@@ -538,6 +539,9 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--shape-native" || mode == "--shape-native-reference" ||
       mode == "--bitmap-native" || mode == "--bitmap-native-reference" ||
       mode == "--sprite-records" || mode == "--sprite-records-reference" ||
+      mode == "--sprite-native" || mode == "--sprite-native-reference" ||
+      mode == "--supplemental-hymn-interpolation" ||
+      mode == "--supplemental-hymn-interpolation-reference" ||
       mode == "--adam-heap" || mode == "--adam-heap-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
@@ -1094,6 +1098,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--shape-native" ||
                     mode=="--bitmap-native" ||
                     mode=="--sprite-records" ||
+                    mode=="--sprite-native" ||
                     mode=="--supplemental-sprite-conversion" ||
                     mode=="--supplemental-movie-bmp" ||
                     mode=="--supplemental-cyrillic-font" ||
@@ -1102,6 +1107,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--adam-heap" ||
                     mode.starts_with("--supplemental-hymns") ||
                     mode=="--supplemental-awake" ||
+                    mode=="--supplemental-hymn-interpolation" ||
                     mode=="--window-points" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
@@ -1463,6 +1469,16 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--bitmap-native")) {
       VerifyBitmapNative(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-hymn-interpolation")) {
+      VerifyHymnInterpolation(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--sprite-native")) {
+      VerifySpriteNative(test);
       vm.Quit();
       return 0;
     }

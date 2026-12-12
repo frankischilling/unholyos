@@ -67,7 +67,7 @@ static void SpriteMesh(CDC &dc, const uint8_t *data, int64_t vertex_cnt,
 static uint64_t SpriteAngle(const uint8_t *angle)
 {
   uint64_t bits;
-  MemCpy(&bits, angle, sizeof(bits));
+  __builtin_memcpy(&bits, angle, sizeof(bits));
   return bits;
 }
 
@@ -78,10 +78,14 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
   constexpr uint64_t tau = 0x401921FB54442D18;
   if (!elems || !available)
     return false;
-  size_t size = just_one_elem ? SpriteElemSize(elems, available)
-                              : SpriteSize(elems, available);
-  if (!size)
+  // Validate a complete DolDoc attachment before changing its destination.
+  // Sprite3 in HolyC has no length and reads the next record only after
+  // drawing this one. A transform callback can change the stream.
+  const bool bounded = available != INT64_MAX;
+  if (bounded && !(just_one_elem ? SpriteElemSize(elems, available)
+                                 : SpriteSize(elems, available)))
     return false;
+  bool valid = true;
   uint64_t x = x0, y = y0, z = z0;
   auto old_color = dc.color;
   auto old_flags = dc.flags;
@@ -89,11 +93,15 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
   auto old_thick = dc.thick;
   if (dc.flags & DCF_LOCATE_NEAREST)
     dc.nearest_dist = INT64_MAX;
-  for (size_t pos = 0; pos < size;) {
-    auto *elem = elems + pos;
+  for (auto *elem = elems;;) {
     auto type = *elem & SPG_TYPE_MASK;
     if (type == SPT_END)
       break;
+    size_t step = 0;
+    if (bounded && !(step = SpriteElemSize(elem, available))) {
+      valid = false;
+      break;
+    }
     switch (type) {
     case SPT_COLOR:
       dc.color.c1.rop &= ~ROPBF_DITHER;
@@ -107,7 +115,7 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
       break;
     case SPT_THICK: {
       CSpriteT t;
-      MemCpy(&t, elem, sizeof(t));
+      __builtin_memcpy(&t, elem, sizeof(t));
       dc.thick = t.thick;
       DCThickScaleCpp(&dc);
       break;
@@ -130,7 +138,7 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
       break;
     case SPT_PLANAR_SYMMETRY: {
       CSpritePtPt pp;
-      MemCpy(&pp, elem, sizeof(pp));
+      __builtin_memcpy(&pp, elem, sizeof(pp));
       if (DCSymmetry3SetCpp(&dc, pp.p.x1 + x, pp.p.y1 + y, z, pp.x2 + x,
                             pp.y2 + y, z, pp.x2 + x, pp.y2 + y, z + 1))
         dc.flags |= DCF_SYMMETRY;
@@ -141,7 +149,7 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     case SPT_SHIFT:
     case SPT_PT: {
       CSpritePt pt;
-      MemCpy(&pt, elem, sizeof(pt));
+      __builtin_memcpy(&pt, elem, sizeof(pt));
       if (type == SPT_SHIFT) {
         x += pt.x1;
         y += pt.y1;
@@ -153,7 +161,7 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     case SPT_TEXT_BOX:
     case SPT_TEXT_DIAMOND: {
       CSpritePtStr ps;
-      MemCpy(&ps, elem, sizeof(ps));
+      __builtin_memcpy(&ps, elem, sizeof(ps));
       const auto *s = reinterpret_cast<const char *>(elem + sizeof(ps));
       auto x1 = x + ps.p.x1, y1 = y + ps.p.y1;
       if (type == SPT_TEXT) {
@@ -171,7 +179,7 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     case SPT_FLOOD_FILL:
     case SPT_FLOOD_FILL_NOT: {
       CSpritePt pt;
-      MemCpy(&pt, elem, sizeof(pt));
+      __builtin_memcpy(&pt, elem, sizeof(pt));
       if (type == SPT_FLOOD_FILL) {
         GrFloodFill3Cpp(&dc, pt.x1 + x, pt.y1 + y, z, false);
       } else {
@@ -184,7 +192,7 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     }
     case SPT_POLYPT: {
       CSpriteNumPtU8s points;
-      MemCpy(&points, elem, sizeof(points));
+      __builtin_memcpy(&points, elem, sizeof(points));
       SpritePolyPt(dc, x, y, z, points, elem + sizeof(points));
       break;
     }
@@ -192,7 +200,7 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     case SPT_ARROW:
     case SPT_RECT: {
       CSpritePtPt pp;
-      MemCpy(&pp, elem, sizeof(pp));
+      __builtin_memcpy(&pp, elem, sizeof(pp));
       if (type == SPT_LINE)
         GrLine3Cpp(&dc, pp.p.x1 + x, pp.p.y1 + y, z, pp.x2 + x, pp.y2 + y, z, 1,
                    0);
@@ -205,7 +213,7 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     }
     case SPT_ROTATED_RECT: {
       CSpritePtPt pp;
-      MemCpy(&pp, elem, sizeof(pp));
+      __builtin_memcpy(&pp, elem, sizeof(pp));
       int64_t x1 = x + pp.p.x1, y1 = y + pp.p.y1, z1 = z;
       auto *old_r = dc.r;
       Mat4x4MulXYZCpp(old_r, &x1, &y1, &z1);
@@ -224,21 +232,22 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     }
     case SPT_CIRCLE: {
       CSpritePtRad pr;
-      MemCpy(&pr, elem, sizeof(pr));
+      __builtin_memcpy(&pr, elem, sizeof(pr));
       GrCircle3Cpp(&dc, x + pr.p.x1, y + pr.p.y1, z, pr.radius, 1, 0, tau);
       break;
     }
     case SPT_ELLIPSE:
     case SPT_POLYGON: {
       CSpritePtWH pwh;
-      MemCpy(&pwh, elem, sizeof(pwh));
+      __builtin_memcpy(&pwh, elem, sizeof(pwh));
       uint64_t angle = SpriteAngle(elem + offsetof(CSpritePtWHAng, angle));
       if (type == SPT_ELLIPSE)
         GrEllipse3Cpp(&dc, x + pwh.p.x1, y + pwh.p.y1, z, pwh.width, pwh.height,
                       angle, 1, 0, tau);
       else {
         int32_t sides;
-        MemCpy(&sides, elem + offsetof(CSpritePtWHAngSides, sides), sizeof(sides));
+        __builtin_memcpy(&sides, elem + offsetof(CSpritePtWHAngSides, sides),
+                         sizeof(sides));
         GrRegPoly3Cpp(&dc, x + pwh.p.x1, y + pwh.p.y1, z, pwh.width, pwh.height,
                       sides, angle, 1, 0, tau);
       }
@@ -246,7 +255,7 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     }
     case SPT_POLYLINE: {
       CSpriteNumU8s line;
-      MemCpy(&line, elem, sizeof(line));
+      __builtin_memcpy(&line, elem, sizeof(line));
       SpritePolyline(dc, x, y, z, elem + sizeof(line), line.num);
       break;
     }
@@ -255,7 +264,7 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     case SPT_BSPLINE3:
     case SPT_BSPLINE3_CLOSED: {
       CSpriteNumU8s spline;
-      MemCpy(&spline, elem, sizeof(spline));
+      __builtin_memcpy(&spline, elem, sizeof(spline));
       auto *p = SpritePoints(elem + sizeof(spline), spline.num, x, y, z);
       if (!p)
         break;
@@ -268,7 +277,7 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     }
     case SPT_BITMAP: {
       CSpritePtWH pwh;
-      MemCpy(&pwh, elem, sizeof(pwh));
+      __builtin_memcpy(&pwh, elem, sizeof(pwh));
       CDC img;
       MemSet(&img, 0, sizeof(img));
       img.width = pwh.width;
@@ -281,36 +290,58 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     }
     case SPT_MESH: {
       CSpriteMeshU8s mesh;
-      MemCpy(&mesh, elem, sizeof(mesh));
+      __builtin_memcpy(&mesh, elem, sizeof(mesh));
       SpriteMesh(dc, elem + sizeof(mesh), mesh.vertex_cnt, mesh.tri_cnt, x, y,
                  z);
       break;
     }
     case SPT_SHIFTABLE_MESH: {
       CSpritePtMeshU8s mesh;
-      MemCpy(&mesh, elem, sizeof(mesh));
+      __builtin_memcpy(&mesh, elem, sizeof(mesh));
       const uint8_t *data = elem + sizeof(mesh);
+      auto x1 = x, y1 = y, z1 = z;
       if (dc.flags & DCF_TRANSFORMATION) {
         dc.x = int32_t(uint32_t(dc.x) + mesh.x);
         dc.y = int32_t(uint32_t(dc.y) + mesh.y);
         dc.z = int32_t(uint32_t(dc.z) + mesh.z);
-        SpriteMesh(dc, data, mesh.vertex_cnt, mesh.tri_cnt, x, y, z);
+      } else {
+        x1 += mesh.x;
+        y1 += mesh.y;
+        z1 += mesh.z;
+      }
+      SpriteMesh(dc, data, mesh.vertex_cnt, mesh.tri_cnt, x1, y1, z1);
+      if (dc.flags & DCF_TRANSFORMATION) {
+        __builtin_memcpy(&mesh, elem, sizeof(mesh));
         dc.x = int32_t(uint32_t(dc.x) - mesh.x);
         dc.y = int32_t(uint32_t(dc.y) - mesh.y);
         dc.z = int32_t(uint32_t(dc.z) - mesh.z);
-      } else
-        SpriteMesh(dc, data, mesh.vertex_cnt, mesh.tri_cnt, x + mesh.x,
-                   y + mesh.y, z + mesh.z);
+      }
       break;
     }
     }
-    pos += SpriteElemSize(elem, size - pos);
+    if (just_one_elem)
+      break;
+    if (bounded) {
+      if (step >= available) {
+        valid = false;
+        break;
+      }
+      available -= step;
+    } else {
+      const auto bytes = SpriteRecordStep(elem);
+      if (bytes <= 0) {
+        valid = false;
+        break;
+      }
+      step = bytes;
+    }
+    elem += step;
   }
   dc.sym = old_sym;
   dc.thick = old_thick;
   dc.color = old_color;
   dc.flags = (dc.flags & ~flags_3d) | (old_flags & flags_3d);
-  return true;
+  return valid;
 }
 
 extern "C" void Sprite3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
@@ -434,22 +465,27 @@ extern "C" CDC *Sprite2DCCpp(const uint8_t *elems)
   return res;
 }
 
+extern "C" uint64_t SpriteAngleBlend(const uint8_t *a, const uint8_t *b,
+                                     int64_t t0, int64_t t1);
+
 extern "C" uint8_t *SpriteInterpolateCpp(uint64_t t, const uint8_t *elems0,
                                          const uint8_t *elems1)
 {
   constexpr uint64_t GRAPHICS_EXCEPTION = 0x7363696870617247;
-  size_t size0 = SpriteSize(elems0, INT64_MAX);
-  size_t size1 = SpriteSize(elems1, INT64_MAX);
-  if (!size0 || !size1)
+  if (!elems0 || !elems1)
     RaiseHolyC(GRAPHICS_EXCEPTION);
   const auto scale = F64FromI64(GR_SCALE);
   int64_t t1 = F64ToI64(F64MulBits(scale, t), 0x0C00);
   int64_t t0 = uint64_t(GR_SCALE) - t1;
   const bool first = F64CompareBits(t, 0x3FE0000000000000) < 0;
-  auto *res = MAlloc(first ? size0 : size1, CurrentTask()->data_heap);
+  const auto *src = first ? elems0 : elems1;
+  const auto size = SpriteSizeCpp(src);
+  if (size <= 0)
+    RaiseHolyC(GRAPHICS_EXCEPTION);
+  auto *res = MAlloc(size, CurrentTask()->data_heap);
   if (!res)
     return nullptr;
-  MemCpy(res, first ? elems0 : elems1, first ? size0 : size1);
+  MemCpy(res, src, size);
 
   const auto *p0 = elems0, *p1 = elems1;
   auto *p = res;
@@ -460,27 +496,26 @@ extern "C" uint8_t *SpriteInterpolateCpp(uint64_t t, const uint8_t *elems0,
   auto blend = [&](size_t offset, size_t count) {
     for (size_t i = 0; i < count; i++, offset += sizeof(int32_t)) {
       int32_t a, b;
-      MemCpy(&a, p0 + offset, sizeof(a));
-      MemCpy(&b, p1 + offset, sizeof(b));
+      __builtin_memcpy(&a, p0 + offset, sizeof(a));
+      __builtin_memcpy(&b, p1 + offset, sizeof(b));
       int64_t scaled = uint64_t(a) * t0 + uint64_t(b) * t1;
       int32_t value = scaled >> 32;
-      MemCpy(p + offset, &value, sizeof(value));
+      __builtin_memcpy(p + offset, &value, sizeof(value));
     }
   };
   while (*p0 & SPG_TYPE_MASK) {
     auto type = *p0 & SPG_TYPE_MASK;
     if (type != (*p1 & SPG_TYPE_MASK))
       fail();
-    size_t step0 = SpriteElemSize(p0, size0 - (p0 - elems0));
-    size_t step1 = SpriteElemSize(p1, size1 - (p1 - elems1));
+    const auto step0 = SpriteRecordStep(p0), step1 = SpriteRecordStep(p1);
+    if (step0 <= 0 || step1 <= 0)
+      fail();
     constexpr size_t pt = offsetof(CSpritePt, x1);
     switch (type) {
     case SPT_ROTATED_RECT: {
       constexpr size_t offset = offsetof(CSpritePtPtAng, angle);
-      auto a = F64MulBits(SpriteAngle(p0 + offset), F64FromI64(t0));
-      auto b = F64MulBits(SpriteAngle(p1 + offset), F64FromI64(t1));
-      auto angle = F64DivBits(F64AddBits(a, b), scale);
-      MemCpy(p + offset, &angle, sizeof(angle));
+      auto angle = SpriteAngleBlend(p0 + offset, p1 + offset, t0, t1);
+      __builtin_memcpy(p + offset, &angle, sizeof(angle));
       [[fallthrough]];
     }
     case SPT_RECT:
@@ -516,16 +551,19 @@ extern "C" uint8_t *SpriteInterpolateCpp(uint64_t t, const uint8_t *elems0,
     case SPT_BSPLINE3_CLOSED:
     case SPT_MESH:
     case SPT_SHIFTABLE_MESH: {
-      size_t base = sprite_elem_base_sizes[type];
+      size_t base = sizeof(CSpriteNumU8s);
       size_t offset = offsetof(CSpriteNumU8s, num);
-      if (type == SPT_MESH)
+      if (type == SPT_MESH) {
+        base = sizeof(CSpriteMeshU8s);
         offset = offsetof(CSpriteMeshU8s, vertex_cnt);
-      else if (type == SPT_SHIFTABLE_MESH)
+      } else if (type == SPT_SHIFTABLE_MESH) {
+        base = sizeof(CSpritePtMeshU8s);
         offset = offsetof(CSpritePtMeshU8s, vertex_cnt);
+      }
       int32_t a, b;
-      MemCpy(&a, p0 + offset, sizeof(a));
-      MemCpy(&b, p1 + offset, sizeof(b));
-      if (a != b)
+      __builtin_memcpy(&a, p0 + offset, sizeof(a));
+      __builtin_memcpy(&b, p1 + offset, sizeof(b));
+      if (a < 0 || a != b)
         fail();
       blend(base, size_t(a) * (type == SPT_POLYLINE ? 2 : 3));
       break;
@@ -545,11 +583,9 @@ extern "C" CDocEntryBase *DocSpriteCpp(CDoc *doc, const uint8_t *elems,
     doc = DocPut();
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return nullptr;
-  auto size = SpriteSize(elems, INT64_MAX);
-  if (!size || size > UINT32_MAX)
-    return nullptr;
   CDocLock lock(*doc);
-  if (doc->cur_bin_num >= INT32_MAX)
+  const auto size = SpriteSizeCpp(elems);
+  if (size <= 0 || size > UINT32_MAX)
     return nullptr;
   auto *heap = MemTaskHeap(doc->mem_task);
   auto *bin = reinterpret_cast<CDocBin *>(CAlloc(sizeof(CDocBin), heap));
@@ -560,7 +596,11 @@ extern "C" CDocEntryBase *DocSpriteCpp(CDoc *doc, const uint8_t *elems,
     Free(bin);
     return nullptr;
   }
+  bin->size = size;
+  MemCpy(bin->data, elems, size);
   bin->num = doc->cur_bin_num++;
+  bin->use_cnt = 1;
+  QueIns(*bin, *doc->bin_head.last);
   const uint64_t arg = bin->num;
   auto *text = StrPrintJoin(nullptr, fmt ? fmt : "$SP,\"\",BI=%d$", 1, &arg);
   auto *base = text ? DocPutS(*doc, text, StrLen(text)) : nullptr;
@@ -568,17 +608,14 @@ extern "C" CDocEntryBase *DocSpriteCpp(CDoc *doc, const uint8_t *elems,
   auto *entry = reinterpret_cast<CDocEntry *>(base);
   if (!base || !(base->de_flags & DOCEF_HAS_BIN) || entry->bin_data ||
       uint32_t(entry->bin_num) != bin->num) {
+    QueRem(*bin);
     Free(bin->data);
     Free(bin);
     return nullptr;
   }
-  MemCpy(bin->data, elems, size);
-  bin->size = size;
-  bin->use_cnt = 1;
+  entry->bin_data = bin;
   if (base->tag && *base->tag && (base->de_flags & DOCEF_TAG))
     bin->tag = StrNew(base->tag, heap);
-  QueIns(*bin, *doc->bin_head.last);
-  entry->bin_data = bin;
   return base;
 }
 

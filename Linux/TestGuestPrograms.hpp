@@ -822,8 +822,14 @@ inline void CCharacterGraphicsTest::RunPrograms()
     Check(trace.find("CURVECB 7FF") != std::string::npos,
           ("Curve callback sequence or control word differs from source\n" + trace).c_str());
     const auto raster = visible(wait_text("RASTER "));
-    Check(raster.find(reference ? "RASTER 7FF 0" : "RASTER 7FF 1") != std::string::npos,
-          ("Native sprite raster or context state differs from source\n" + raster).c_str());
+    Check(raster.find("RASTER 7FF 0") != std::string::npos,
+          ("Sprite3 changed raster state or used a different entry\n" + raster).c_str());
+    if (!reference) {
+      cmd(R"hc(ExeFile2("::/SpriteCurveSourceProbe.HC");0;)hc");
+      const auto source = visible(wait_text("SOURCECURVES "));
+      Check(source.find("SOURCECURVES 7FF") != std::string::npos,
+            ("Sprite3 differs from Adam's compiled HolyC body\n" + source).c_str());
+    }
     constexpr size_t frame_size = 80 * 64, pixels = 9 * frame_size;
     cmd(R"("CURVEBUF %X %X %X\n",curve_buf,&curve_n,&curve_buf;)");
     const auto fields = addresses("CURVEBUF ", {pixels, 8, 8});

@@ -825,6 +825,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"malformed-graphics-primitives", "adam", CBootPhase::AdamSourceFailed, "Gr/GrPrimatives.HC"},
       {"malformed-sprite-records", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteNew.HC"},
       {"malformed-sprite-plot", "adam", CBootPhase::AdamSourceFailed, "Gr/GrSpritePlot.HC"},
+      {"malformed-sprite-mesh", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteMesh.HC"},
       {"boot-without-native-adam-sources", "desktop", CBootPhase::Desktop}};
   Check(group.empty() || std::ranges::any_of(cases, [&](const CCase &test) {
     return test.group == group;

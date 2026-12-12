@@ -2410,6 +2410,40 @@ The startup test checks Adam's live size table address. A separate
 failure test damages `GrSpritePlot.HC` in a temporary DVD copy and
 checks that the kernel drops the discarded table.
 
+## Sprite drawing and interpolation
+
+`SpriteNativeProbe.HC` draws all 30 element types and checks the five
+translation and rotation wrappers. Its 768 cases include a callback
+that ends a stream early and one that clears the transform flag while
+drawing a shiftable mesh. The probe saves color and depth hashes,
+callback order, pen width, symmetry, cursor distance and translation.
+It also checks extents, conversion to a device context, interpolation
+and the document's copy of an attachment. The timing samples cover
+32,768 individual points, 2,048 packed paths and 512 rotated sprites
+in memory. They measure drawing time without screen refresh.
+
+`HymnInterpolateProbe.HC` loads Terry A. Davis's `Sup1Hymns/worship.HC`
+and `Sup2Hymns/deemed.HC` from the original discs in TempleOS and from
+`/Home/Supplemental` in UnholyOS. The host checks both source files
+before the guest runs their original `DrawIt` functions. The probe
+sets the beat and seeds the random number generator before each frame
+so the lighting callbacks use the same dither sequence. It captures
+eight 640×480 frames per hymn and all eight 32-bit depth buffers for
+`worship.HC`.
+
+```sh
+make -j6 test-sprite-native test-supplemental-hymn-interpolation
+build/Linux/TestBoot --sprite-native-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/draw-stock
+build/Linux/TestBoot --supplemental-hymn-interpolation-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/hymn-blend-stock
+cmp build/draw-stock/draw.bin build/sprite-native/draw.bin
+for f in worship.HC worship.raw worship.depth deemed.HC deemed.raw
+do
+  cmp "build/hymn-blend-stock/$f" "build/supplemental-hymn-interpolation/$f"
+done
+```
+
 ## Mesh sprites
 
 `make -j4 test-sprite-mesh` boots the mesh test ISO and runs
@@ -2439,6 +2473,11 @@ The mesh editor and GrModels application remain outside this test.
 It checks both rotated rectangle transform modes, the circle, ellipse,
 regular polygon, and four B-spline element types. It also checks that
 the original matrix, flags, and color are restored.
+
+In UnholyOS the HolyC function and the `Sprite3` export share an
+address. `SpriteCurveSourceProbe.HC` also finds the compiled HolyC
+body in Adam's source line table. It runs eleven comparisons against
+that distinct address, including transformed text and clipped splines.
 
 `TestBoot --sprite-curves-reference` runs the unchanged probe on the
 pinned TempleOS ISO. Compare its `sprite-curves.bin` with the capture

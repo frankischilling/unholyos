@@ -46,6 +46,73 @@ static void VerifySupplementalAwake(CCharacterGraphicsTest &test)
   test.wait_text("ans=0x0000002A=42");
 }
 
+static void VerifyHymnInterpolation(CCharacterGraphicsTest &test)
+{
+  auto &vm = test.vm;
+  vm.ResetDeadline(300s);
+  test.cmd("WinMax;AutoComplete(0);");
+  test.upload(fs::absolute("Linux/Fixtures/HymnInterpolateProbe.HC"), true,
+              true, true);
+  test.cmd("I64 hi_len;U8 *hi_src;");
+  constexpr size_t size = 640 * 480;
+  // Sup1Hymns/worship.HC produces color and depth. Sup2Hymns/deemed.HC
+  // uses a flat canvas. Each row follows the beat order in the probe.
+  constexpr uint64_t stock[2][8]{
+      {0x2fd374194531d1e5ULL, 0x79ac809fa4de758eULL, 0x9241855e62f4585dULL,
+       0x6d566132424cf533ULL, 0xf9ece0858d54d7e9ULL, 0x0bbdca9fabaa1184ULL,
+       0x8f5f9801cb38fc91ULL, 0x22d23d6b217e8010ULL},
+      {0x0941324ff13147b4ULL, 0x59d01317703d8533ULL, 0x07dab1ef55fe6b90ULL,
+       0xc43a30def1cb9157ULL, 0xa41ac3c3a492c8aaULL, 0x71607bdb648a9fd0ULL,
+       0x76f2883506f1a741ULL, 0x0941324ff13147b4ULL}};
+  for (unsigned i = 0; i < 2; i++) {
+    const auto disc = std::to_string(i + 1), id = std::to_string(i);
+    const std::string name = i ? "deemed" : "worship";
+    const auto file = "Sup" + disc + "Hymns/" + name + ".HC";
+    const auto path =
+        (test.reference ? "T:/" : "::/Home/Supplemental/") + file + ".Z";
+    if (test.reference) {
+      const char *media = std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
+      Check(media, "Missing supplemental reference media directory");
+      ChangeDVD(vm, fs::path(media) / ("TOS_Supplemental" + disc + ".ISO.C"));
+      test.enter_setup("DskChg('T');");
+    }
+    const auto expected = FileRead("Home/Supplemental/" + file);
+    test.cmd("hi_src=FileRead(\"" + path + "\",&hi_len);");
+    test.cmd("\"HYSRC" + id + R"( %X %X %X\n",hi_src,&hi_len,&hi_src;)");
+    const auto src =
+        test.addresses("HYSRC" + id + " ", {expected.size(), 8, 8});
+    Check(ReadPhysical<1>(vm, src[1])[0] == expected.size() &&
+              FileRead(CaptureGuestFile(vm, test.dir / (name + ".HC"), src[0],
+                                        expected.size())) == expected,
+          "Hymn source differs from the installed file");
+    test.cmd("Free(hi_src);HymnBlend(\"" + path + "\"," + id + ");");
+    const auto [pixels, times, depth] = test.addresses(
+        "HYBLEND" + id + " ", {8 * size, 64, i ? 1 : 32 * size}, 1800);
+    const auto data = FileRead(
+        CaptureGuestFile(vm, test.dir / (name + ".raw"), pixels, 8 * size));
+    std::vector<uint8_t> z;
+    if (!i)
+      z = FileRead(
+          CaptureGuestFile(vm, test.dir / "worship.depth", depth, 32 * size));
+    const auto us = ReadPhysical<8>(vm, times);
+    for (unsigned f = 0; f < 8; f++) {
+      uint64_t hash = 0;
+      for (size_t j = 0; j < size; j++)
+        hash = hash * 31 + data[f * size + j];
+      if (!i)
+        for (size_t j = 0; j < 4 * size; j++)
+          hash = hash * 31 + z[f * 4 * size + j];
+      std::cout << "Hymn " << name << " " << f << " " << std::hex << hash
+                << std::dec << " in us " << us[f] << std::endl;
+      Check(hash == stock[i][f],
+            (file + " differs at frame " + std::to_string(f)).c_str());
+    }
+    test.cmd("Free(hi_pixels);Free(hi_depth);");
+  }
+  test.cmd("6*7;");
+  test.wait_text("ans=0x0000002A=42");
+}
+
 static void VerifyHymnSprites(CCharacterGraphicsTest &test)
 {
   test.cmd("U8 *spr_file;I64 spr_len;");
