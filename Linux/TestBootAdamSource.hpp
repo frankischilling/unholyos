@@ -1141,7 +1141,7 @@ private:
         sizeof(CSpritePtStr), sizeof(CSpritePtStr), sizeof(CSpritePtStr)};
     const bool point_map = name == "polypt_map";
     if (!point_map)
-      Check(Read<1>(sprite_sizes_slot)[0] == data,
+      Check(ReadPhysical<1>(vm, sprite_sizes_slot)[0] == data,
             "Native sprite routines lost Adam's element sizes");
     const auto count = point_map ? sizeof(points) : sizes.size();
     const auto size = point_map ? sizeof(points) : sizeof(sizes);
