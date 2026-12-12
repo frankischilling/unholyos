@@ -1,5 +1,47 @@
 #pragma once
 
+static void VerifyThinPlotBench(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.type("WinMax;AutoComplete(0);",false);
+  test.key("ret");
+  test.upload(fs::absolute("Linux/Fixtures/ThinPlotBench.HC"),true,true,true);
+  const auto fields=test.addresses("TPRESULT ",{24,120,40},2000);
+  const auto dc=ReadPhysical<3>(test.vm,fields[0]);
+  const auto times=ReadPhysical<15>(test.vm,fields[1]);
+  const auto results=ReadPhysical<5>(test.vm,fields[2]);
+  Check(results[3]==1,"Thin point clipping, depth, extents or repeat checks failed");
+  Check(results[4]==!test.reference,"Thin point benchmark must use native export or stock source");
+  constexpr uint64_t bytes=128*117;
+  constexpr uint64_t hashes[]{0x7AA31437AC4E8686ULL,0xDB699551FB50E848ULL,
+                              0xC1BB758D234CD4B8ULL};
+  auto capture=[&](const std::string &name,uint64_t addr,uint64_t size,uint64_t expected) {
+    Check(test.in_memory(addr,size),"Invalid thin point buffer");
+    const auto path=test.dir/(name+".bin");
+    CaptureCompilerMemory(test.vm,path,addr,size);
+    const auto pixels=FileRead(path);
+    uint64_t hash=14695981039346656037ULL;
+    for (const auto pixel:pixels)
+      hash=(hash^pixel)*1099511628211ULL;
+    Check(pixels.size()==size && hash==expected,"Thin point raster differs from TempleOS");
+  };
+  for (unsigned mode=0;mode<3;mode++) {
+    Check(test.in_memory(dc[mode],sizeof(CDC)),"Invalid thin point context");
+    const auto body=ReadPhysical<1>(test.vm,dc[mode]+offsetof(CDC,body))[0];
+    const auto name="thin-plot-"+std::to_string(mode);
+    capture(name,body,bytes,hashes[mode]);
+    if (mode==2) {
+      const auto depth=ReadPhysical<1>(test.vm,dc[mode]+offsetof(CDC,depth_buf))[0];
+      capture(name+"-depth",depth,bytes*4,0x2A28F96DC8B08797ULL);
+    }
+    Check(results[mode]==65536,"Thin point return count differs from TempleOS");
+    std::cout<<name<<" count "<<results[mode]<<" us";
+    for (unsigned i=0;i<5;i++)
+      std::cout<<' '<<times[mode*5+i];
+    std::cout<<'\n';
+  }
+}
+
 static void VerifyThinLine3Bench(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
@@ -71,6 +113,10 @@ static void VerifyCoveredSpanBench(CCharacterGraphicsTest &test)
 
 static void VerifyHorizontalLines(CCharacterGraphicsTest &test)
 {
+  if (std::getenv("THIN_PLOT_BENCH")) {
+    VerifyThinPlotBench(test);
+    return;
+  }
   if (std::getenv("THIN_LINE3_BENCH")) {
     VerifyThinLine3Bench(test);
     return;
