@@ -2,7 +2,7 @@
 
 static void VerifyFloatBranches(CCharacterGraphicsTest &test)
 {
-  test.vm.ResetDeadline(210s);
+  test.vm.ResetDeadline(300s);
   test.enter_setup("WinMax;AutoComplete(0);");
   test.enter_setup("CBlkDev *fbd=BlkDevNextFreeSlot('B',BDT_RAM);");
   test.enter_setup("fbd->max_blk=511;BlkDevAdd(fbd,,0,1);Drv('B');");
@@ -49,4 +49,36 @@ static void VerifyFloatBranches(CCharacterGraphicsTest &test)
   test.cmd(R"("FB module %X\n",FBLoaded;)");
   test.wait_text("FB module FFFF");
   std::cout << "Float branches matched in source and module code\n";
+  test.enter_setup("Free(cgprobe);DocClear(,1);");
+  test.upload(fs::absolute("Linux/Fixtures/FloatChainProbe.HC"), false, false,
+              true);
+  test.enter_setup(
+      R"(FileWrite("Chain.HC",cgprobe,StrLen(cgprobe));Free(cgprobe);)");
+  test.enter_setup(R"(ExeFile("Chain.HC");)");
+  test.enter_setup(
+      "F64 fc_src[16],fc_mod[16];_FloatChain(fc_src,-1.2,3.7,2.3);");
+  test.cmd(R"("FC compile %d\n",Cmp("Chain.HC",,"Chain.BIN");)");
+  test.wait_text("FC compile 0");
+  test.enter_setup(R"(Load("Chain.BIN",LDF_SILENT);)");
+  test.enter_setup(
+      "_extern _FloatChain U0 FCLoaded(F64 *p,F64 a,F64 b,F64 c);");
+  test.enter_setup("FCLoaded(fc_mod,-1.2,3.7,2.3);");
+  test.cmd(R"("FCCODE %X %X %X\n",fc_src,fc_mod,&_FloatChain;)");
+  const auto addr = test.addresses("FCCODE ", {128, 128, 1});
+  constexpr std::array<uint64_t, 16> expected{
+      0x4019000000000000ULL, 0x4033b6ae7d566cf6ULL, 0x3fbaed7cba3ff40aULL,
+      0x40154fdf3b645a1fULL, 0x40146e2eb1c432c9ULL, 0x40a304c2978d4fdeULL,
+      0x401af5c28f5c28f7ULL, 0x3fe7deca084d7deeULL, 0x4038028f5c28f5c4ULL,
+      0x4002147ae147ae14ULL, 0x4019000000000000ULL, 0x3fe7deca084d7deeULL,
+      0xbffb7d8c334da3f3ULL, 0xbfe7151d68d41953ULL, 0x40020ec020391d4dULL,
+      0xbffd7b69ed0cc6ceULL};
+  for (auto a : {addr[0], addr[1]}) {
+    const auto bits = ReadPhysical<16>(test.vm, a);
+    for (size_t i = 0; i < expected.size(); i++)
+      Check(bits[i] == expected[i],
+            ("Floating expression differs at index " + std::to_string(i))
+                .c_str());
+  }
+  std::cout
+      << "All 16 floating expressions matched in source and module code\n";
 }

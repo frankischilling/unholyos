@@ -65,7 +65,31 @@ static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test)
     std::cout<<paths[i]<<" compiled\n";
   }
   test.snapshot("hd-compile");
-  std::cout<<"Supplemental HD Audio sources and semaphore definitions passed\n";
+  test.cmd("DocClear(,1);");
+  test.upload(fs::absolute("Linux/Fixtures/HDGraphProbe.HC"), true, true, true);
+  const auto [graph, colors, clean] =
+      test.addresses("HDGRAPH ", {4608, 8, 8}, 800);
+  const auto data = FileRead(
+      CaptureGuestFile(test.vm, test.dir / "hd-graph.bin", graph, 4608));
+  Check(ReadPhysical<1>(test.vm, colors)[0] == 0x274,
+        "HD configuration mixer or selector spring has the wrong color");
+  Check(ReadPhysical<1>(test.vm, clean)[0] == 1,
+        "HD configuration left a solver on the task queue");
+  constexpr uint64_t expected[]{
+      0xdc14ca71ee646f92ULL, 0x4a591e51f4581f30ULL, 0x97b0f9cbf23051d8ULL,
+      0xebbd6da2a9d2b2fdULL, 0xf0a8c98607eaad50ULL, 0x16915881963a9f9eULL,
+      0x29d11ee2df2caba2ULL, 0xddc65b68c864b908ULL, 0xa101f9a009ef4e9cULL,
+      0x6c572a4bbb9a14f2ULL, 0x564889e5ace3c190ULL, 0x83615f0f10bef9c3ULL};
+  for (size_t i = 0; i < std::size(expected); i++) {
+    uint64_t hash = 0;
+    for (size_t j = 0; j < 384; j++)
+      hash = hash * 31 + data[384 * i + j];
+    Check(hash == expected[i],
+          ("HD configuration graph differs at step " + std::to_string(i))
+              .c_str());
+  }
+  std::cout << "Supplemental HD Audio sources, semaphores and 12 graph steps "
+               "passed\n";
 }
 
 static void VerifySupplementalPointRecords(CCharacterGraphicsTest &test)

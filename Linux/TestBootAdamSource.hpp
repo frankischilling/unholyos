@@ -50,6 +50,9 @@ public:
       bind(name);
     for (const auto *name : adam_task_names)
       bind(name);
+    for (const auto *name : {"ODECallDerivative", "ODEOneStep", "ODERK4OneStep",
+                             "ODERK5OneStep"})
+      native_entries.emplace(name, symbols.exports.at(name));
     for (const auto *name:{"GrHLine","GrVLine","GrPlot","GrPeek","GrPlot3B","GrPlot3"})
       bind(name);
     sound_source=ReadSource("Adam/ASnd.HC");

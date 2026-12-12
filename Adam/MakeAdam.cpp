@@ -114,11 +114,12 @@ bool MakeAdam()
   table->next = kernel;
   task->hash_table = table;
   CExeCode *retained_code = nullptr;
-  CAdamSourceBinding math[16], mem[7], tasks[2];
+  CAdamSourceBinding math[16], mem[7], tasks[2], ode[4];
   CGrStartup graphics;
 
   auto fail = [&](const char *file) {
     MakeGrAbort(graphics);
+    AdamUnstageSources(ode);
     AdamUnstageSources(tasks);
     AdamUnstageSources(mem);
     AdamUnstageSources(math);
@@ -162,7 +163,17 @@ bool MakeAdam()
       !AdamStageSources(table, tasks, adam_task_adapters))
     return fail(task_source);
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
-  if (!AdamSourceLoad(ode_source, &retained_code))
+  CAdamAdapter steps[]{{"ODECallDerivative", 4, nullptr},
+                       {"ODEOneStep", 1, nullptr},
+                       {"ODERK4OneStep", 1, nullptr},
+                       {"ODERK5OneStep", 1, nullptr}};
+  for (auto &step : steps) {
+    step.entry = reinterpret_cast<void (*)()>(CmpSysExport(step.name));
+    if (!step.entry)
+      return fail(ode_source);
+  }
+  if (!AdamSourceLoad(ode_source, &retained_code) ||
+      !AdamStageSources(table, ode, steps))
     return fail(ode_source);
 
   auto *factor = reinterpret_cast<CHashGlblVar *>(

@@ -672,6 +672,7 @@ struct CIntermediateCode
   bool locked = false;
   bool to_i64_call = false;
   bool asm_distance = false;
+  bool subarray = false;
 };
 
 struct CICTraceSpan

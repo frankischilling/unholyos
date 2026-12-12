@@ -827,6 +827,7 @@ void ICBitOps(CCodeOut &out, CICode op, bool immediate, int64_t bit, bool used);
 void ICModU64(CCodeOut &out);
 void ICSwap(CCodeOut &out,CICode op,uint8_t left,uint8_t right);
 void ICPort(CCodeOut &out,CICode op,bool immediate,uint8_t port);
-bool ICCopyTemplate(CCodeOut &out,CmpTemplate id);
-bool ICFTemplateFun(CCodeOut &out,CICode op,CRawType type);
+bool ICCopyTemplate(CCodeOut &out, CmpTemplate id, bool dont_push_pop = false);
+bool ICFTemplateFun(CCodeOut &out, CICode op, CRawType type,
+                    bool dont_push_pop = false);
 uintptr_t CmpSysExport(const char *name);

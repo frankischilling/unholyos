@@ -84,6 +84,7 @@
 #include "TestFillTri.hpp"
 #include "TestFloatBranches.hpp"
 #include "TestAdamMathNative.hpp"
+#include "TestODESteps.hpp"
 #include "TestAdamHeap.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
@@ -517,6 +518,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--fill-tri" || mode == "--fill-tri-reference" ||
       mode == "--float-branches" || mode == "--float-branches-reference" ||
       mode == "--adam-math-native" || mode == "--adam-math-native-reference" ||
+      mode == "--ode-steps" || mode == "--ode-steps-reference" ||
       mode == "--adam-heap" || mode == "--adam-heap-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
@@ -1062,6 +1064,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--register-arithmetic" ||
                     mode=="--float-branches" ||
                     mode=="--adam-math-native" ||
+                    mode=="--ode-steps" ||
+                    mode=="--supplemental-hd-compile" ||
                     mode=="--adam-heap" ||
                     mode.starts_with("--supplemental-hymns") ||
                     mode=="--window-points" ||
@@ -1385,6 +1389,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--adam-math-native")) {
       VerifyAdamMathNative(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--ode-steps")) {
+      VerifyODESteps(test);
       vm.Quit();
       return 0;
     }
