@@ -34,7 +34,8 @@ static bool AdamStageSources(CHashTable *table,
     auto *fun = reinterpret_cast<CHashFun *>(
         HashSingleTableFind(a.name, table, HTT_FUN));
     if (!fun || !fun->exe_addr || !fun->cls.sym.dbg_info ||
-        fun->arg_cnt != a.arg_cnt || !FunPopsArgs(*fun) ||
+        fun->arg_cnt != a.arg_cnt || (fun->cls.flags & FF_DOT_DOT_DOT) ||
+        (fun->arg_cnt && !FunPopsArgs(*fun)) ||
         fun->exe_addr == reinterpret_cast<uint8_t *>(a.entry))
       return false;
     functions[i] = fun;
@@ -65,6 +66,8 @@ static void AdamUnstageSources(const CAdamSourceBinding (&bindings)[Count])
 }
 
 extern const CAdamAdapter adam_math_adapters[16];
+extern const CAdamAdapter adam_mem_adapters[7], adam_task_adapters[2];
+extern "C" uint64_t TaskMemAllocedCpp(CTask *task, uint8_t override_validate);
 bool AdamSourceLoad(const char *file, CExeCode **retained_code,
                     int64_t flags = 0);
 bool WinRegistryInit(CHashTable *table);

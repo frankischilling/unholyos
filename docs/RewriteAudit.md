@@ -379,13 +379,14 @@ Linux/make_tosz
   sine continuation against the supplemental waveform library.
   `test-adam-math` compiles and runs the original HolyC bodies in JIT
   and AOT modes.
-- Original `Adam/AMem.HC` also runs unchanged. The non-debug heap
+- `Adam/AMem.cpp` and `Adam/AMem.asm` implement all seven heap inspection
+  functions. The original HolyC also runs unchanged. The non-debug heap
   metadata now includes memory blocks, used/unused allocations, block
   pools, complete heap-controller fields and the free-list arrays.
   Single- and separate-heap checks exercise its allocation accounting,
   membership traversal and lock/interrupt restoration.
-- Original `Adam/TaskRep.HC` traverses live CPU and task records with
-  the native allocator's counters. The shared probe checks recursive
+- `Adam/TaskRep.cpp` traverses live CPU and task records with
+  the native allocator's counters. The original HolyC probe checks recursive
   task ordering, rendered report contents, interrupt restoration and
   child cleanup. The distribution test checks the processor headings
   with one and four vCPUs and clicks the report's Kill macro to delete a

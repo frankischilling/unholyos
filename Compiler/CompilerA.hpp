@@ -320,6 +320,7 @@ struct CPrsDeclarator
   const char *name = nullptr;
   CHashFun *fun_ptr = nullptr;
   int8_t reg = REG_UNDEF;
+  bool named_export = false;
 };
 
 inline CHashFun *FunPtrBase(CHashFun *fun)

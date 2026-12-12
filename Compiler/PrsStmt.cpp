@@ -846,6 +846,7 @@ struct CPrsDecl
   int64_t mode = -1;
   char *alias = nullptr;
   uint64_t internal_op = 0;
+  bool named_export = false;
 };
 
 // Only admit opcodes with an implemented intrinsic expression lowering.
@@ -931,7 +932,10 @@ static bool PrsFunDecl(CCmpState &state, CHashFun &fun, const CPrsDecl &decl,
         return false;
     }
     const char *name = decl.alias ? decl.alias : sym.hash.str;
-    auto *external = aot && !decl.alias ? nullptr : PrsExternSym(name, table);
+    // PrsGlblVarLst uses the symbol PrsType saw at the identifier. A
+    // visible HolyC function can hide a system export of the same name.
+    auto *external = decl.alias || (!aot && decl.named_export)
+                         ? PrsExternSym(name, table) : nullptr;
     if (decl.alias && (!external || *name != '_'))
       return false;
     if (external) {
@@ -1440,9 +1444,11 @@ static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type,
         state.parse_error = "import not needed at ";
         return false;
       }
-      if (!parsed.fun_ptr && first && cc.token == '(')
+      if (!parsed.fun_ptr && first && cc.token == '(') {
+        decl.named_export = parsed.named_export;
         return PrsFun(state, *parsed.cls, parsed.TakeName(), visibility, flags,
                       aot, decl);
+      }
       if ((!parsed.fun_ptr && flags) || cc.token == '(')
         return false;
       if (!PrsGlobal(state, parsed, visibility, aot, decl))

@@ -109,6 +109,8 @@ bool PrsType(CCmpState &state, CHashClass *&base, CPrsDeclarator &decl,
       return false;
   }
   if (scope != CPrsDeclScope::Cast && cc.token == TK_IDENT) {
+    decl.named_export =
+        cc.hash_entry && (cc.hash_entry->type & HTT_EXPORT_SYS_SYM);
     decl.name = cc.cur_str;
     cc.cur_str = nullptr;
     Lex(state);

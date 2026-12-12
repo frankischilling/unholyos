@@ -6027,8 +6027,29 @@ build/Linux/TestBoot --adam-mem-large-reference qemu-system-x86_64 \
 
 Run the reference probes serially because the reference GDB injection
 uses a shared port. These checks cover the non-debug heap layout on
-one CPU; they do not establish remote `HeapRep` presentation, debug
-heap integrity checking, or SMP allocator parity.
+one CPU. Debug heap integrity and simultaneous allocator activity on
+multiple processors need separate tests.
+
+`test-adam-heap` calls the desktop entries without including the HolyC
+implementations again. It checks live allocations and two private heap
+records. The latter let the probe test the end of a block, an entry in
+the wrong free list and a caller-held lock without changing the running
+allocator's lists. Three 40-byte entries in bucket five produce
+`028:00000078`. The code and data free lists print `123, 456,` in that
+order. The 24 checks also cover the RAX values visible after a successful
+`HeapRep`, a callback, silent output and empty calls.
+
+```sh
+make -j6 test-adam-heap
+build/Linux/TestBoot --adam-heap-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/adam-heap-reference
+```
+
+The desktop probe uses the active task's types and functions. Compiling
+it as a standalone project requires declarations. Stock `Cmp` rejected
+the initial `I64` declaration in a standalone trial. UnholyOS accepted
+it and stopped at `IsInHeapCtrl`. The separate AOT test above includes
+the original `AMem.HC`.
 
 ## Original Adam task reporting
 
@@ -6054,8 +6075,31 @@ build/Linux/TestBoot --adam-task-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/adam-task-reference
 ```
 
-This exercises single-CPU task reporting, not SMP initialization or
-graphical activation of the interactive Kill links.
+The source probe uses one CPU. `test-task-report` runs the desktop
+implementation on one and four CPUs. It checks each CPU heading, follows
+the link for the child it created and checks the next report for removal.
+
+## Supplemental debug Adam
+
+`test-supplemental-debug-adam` assembles the seven files listed in
+`Demo/AcctExample/TOS/TOSDistro.HC` under `B:/Adam` on a temporary RAM
+drive. It loads the original `Sup1Distro/DbgMakeAdam.HC` as `MakeAdam.HC`
+with `DbgMount.HC` and the five ordinary Adam includes. The forward
+declaration in `AExts.HC` returns `U8` and names its argument
+`caller_is_prtdsk`. The debug definition returns `I64` and names the
+argument `repartition`. The test checks the unused extern, return type
+and argument warnings. It also verifies
+that the addresses of `HeapWalk`, `TaskRep` and `Mount` change before it
+calls them. The debug version of `Mount` creates RAM drive A and returns
+one. The test writes and reads a file there. It leaves the normal boot
+sequence in place, so this covers the Adam portion of the debug project.
+
+```sh
+make -j6 test-task-report test-supplemental-debug-adam
+UNHOLYOS_SUPPLEMENTAL_MEDIA=/path/to/discs \
+  build/Linux/TestBoot --supplemental-debug-adam-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/debug-adam-reference
+```
 
 ## Adam startup source ownership
 

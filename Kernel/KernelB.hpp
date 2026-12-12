@@ -157,8 +157,8 @@ extern CTextGlbls text;
 extern CMsHardStateGlbls ms_hard, ms_hard_last;
 extern CMsStateGlbls ms, ms_last, old_ms;
 extern CGridGlbls ms_grid;
-extern "C" void PutKeyCpp(int64_t ch, int64_t sc);
-extern "C" void PutCharsCpp(uint64_t chars);
+extern "C" uint64_t PutKeyCpp(int64_t ch, int64_t sc);
+extern "C" uint64_t PutCharsCpp(uint64_t chars);
 extern "C" CKeyDevGlbls keydev;
 bool KeyDevInit();
 extern "C" CKeyDevEntry *KeyDevAddCpp(uintptr_t put_key, uintptr_t put_s,

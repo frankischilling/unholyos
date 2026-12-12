@@ -48,6 +48,8 @@ public:
     };
     for (const auto *name : adam_math_names)
       bind(name);
+    for (const auto *name : adam_task_names)
+      bind(name);
     for (const auto *name:{"GrHLine","GrVLine","GrPlot","GrPeek","GrPlot3B","GrPlot3"})
       bind(name);
     sound_source=ReadSource("Adam/ASnd.HC");

@@ -164,22 +164,29 @@ extern "C" void PutS(const char *text)
   }
 }
 
-extern "C" void PutKeyCpp(int64_t ch, int64_t sc)
+// Although PutKey is U0, HeapRep falls through after PutChars and exposes
+// the final handler's RAX or the address of the list head.
+extern "C" uint64_t PutKeyCpp(int64_t ch, int64_t sc)
 {
   auto &task = *CurrentTask();
-  if ((!ch && !sc) || (task.display_flags & DISPLAYF_SILENT))
-    return;
-  while (!(sc & SCF_KEY_DESC) && (kbd.scan_code & SCF_SCROLL) &&
-         sys_focus_task == &task)
-    _YIELD();
+  if (!ch && !sc)
+    return 0;
+  if (task.display_flags & DISPLAYF_SILENT)
+    return reinterpret_cast<uintptr_t>(&task.display_flags);
+  if ((kbd.scan_code & SCF_SCROLL) && sys_focus_task == &task)
+    while (kbd.scan_code & SCF_SCROLL)
+      _YIELD();
   for (auto *entry = KeyDevNext(true, 0); entry;) {
     auto priority = entry->priority;
     if (entry->put_key &&
-        (!(sc & SCF_KEY_DESC) || (entry->flags & KDF_HAS_DESCS)) &&
-        uint8_t(CallHolyC2(entry->put_key, ch, sc)))
-      break;
+        (!(sc & SCF_KEY_DESC) || (entry->flags & KDF_HAS_DESCS))) {
+      const auto result = CallHolyC2(entry->put_key, ch, sc);
+      if (result)
+        return result;
+    }
     entry = KeyDevNext(false, priority);
   }
+  return reinterpret_cast<uintptr_t>(&keydev.put_key_head);
 }
 
 extern "C" bool KDInputFilterPutKeyCpp(int64_t ch, int64_t sc)
@@ -225,12 +232,14 @@ extern "C" bool KDRawPutKeyCpp(int64_t ch, int64_t)
   return true;
 }
 
-extern "C" void PutCharsCpp(uint64_t chars)
+extern "C" uint64_t PutCharsCpp(uint64_t chars)
 {
+  uint64_t result = 0;
   while (chars) {
-    PutKeyCpp(chars & 255, 0);
+    result = PutKeyCpp(chars & 255, 0);
     chars >>= 8;
   }
+  return result;
 }
 
 void CtrlAltF(int64_t)
