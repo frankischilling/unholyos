@@ -1,0 +1,203 @@
+%include "Kernel/KernelA.inc"
+
+BITS 64
+GLOBAL R2PGuestHC,P2RGuestHC,WrapGuestHC,DistSqrI64GuestHC
+GLOBAL ASinGuestHC,ACosGuestHC,SinhGuestHC,CoshGuestHC
+GLOBAL CAddGuestHC,CSubGuestHC,CMulGuestHC,CDivGuestHC
+GLOBAL CScaleGuestHC,CCopyGuestHC,CEquGuestHC,CPolyGuestHC
+GLOBAL AMathArg,AMathMag,AMathCos,AMathSin,CSubCpp,CMulCpp
+EXTERN R2PCpp,P2RCpp,DistSqrI64Cpp,_ARG,_EXP
+EXTERN CDivCpp,CCopyCpp,CEquCpp,CPolyCpp
+
+SECTION .rodata ALIGN=8
+two_pi: DQ 0x401921FB54442D18
+half:   DQ 0x3FE0000000000000
+
+SECTION .text
+HOLYC_CPP R2PGuestHC,R2PCpp,4
+HOLYC_CPP P2RGuestHC,P2RCpp,4
+
+AMathArg:
+	PUSH	RSI
+	PUSH	RDI
+	CALL	_ARG
+	RET
+
+; R2P stores x*x as F64. The sum with y*y stays on the x87 stack.
+AMathMag:
+	PUSH	RDI
+	PUSH	RSI
+	FLD	QWORD [RSP+8]
+	FMUL	QWORD [RSP+8]
+	FSTP	QWORD [RSP+8]
+	FLD	QWORD [RSP]
+	FMUL	QWORD [RSP]
+	FADD	QWORD [RSP+8]
+	FSQRT
+	FSTP	QWORD [RSP+8]
+	ADD	RSP,8
+	POP	RAX
+	RET
+
+%macro POLAR_COMPONENT 2
+%1:
+	PUSH	RDI
+	PUSH	RSI
+	FLD	QWORD [RSP]
+	%2
+	FMUL	QWORD [RSP+8]
+	FSTP	QWORD [RSP+8]
+	ADD	RSP,8
+	POP	RAX
+	RET
+%endmacro
+
+POLAR_COMPONENT AMathCos,FCOS
+POLAR_COMPONENT AMathSin,FSIN
+
+WrapGuestHC:
+	FLD	QWORD [REL two_pi]
+	FLD	QWORD [RSP+8]
+.rem:
+	FPREM
+	FNSTSW	AX
+	TEST	AX,0x400
+	JNZ	.rem
+	FSTP	QWORD [RSP+8]
+	FFREE	ST0
+	FINCSTP
+	FLD	QWORD [RSP+16]
+	FADD	QWORD [REL two_pi]
+	FLD	QWORD [RSP+8]
+	FCOMIP	ST0,ST1
+	FFREE	ST0
+	FINCSTP
+	JB	.lower
+	FLD	QWORD [REL two_pi]
+	FSUBR	QWORD [RSP+8]
+	JMP	.store
+.lower:
+	FLD	QWORD [RSP+8]
+	FLD	QWORD [RSP+16]
+	FCOMIP	ST0,ST1
+	FFREE	ST0
+	FINCSTP
+	JBE	.done
+	FLD	QWORD [REL two_pi]
+	FADD	QWORD [RSP+8]
+.store:
+	FSTP	QWORD [RSP+8]
+.done:
+	MOV	RAX,[RSP+8]
+	RET	16
+
+HOLYC_CPP DistSqrI64GuestHC,DistSqrI64Cpp,4
+
+%include "Adam/AMath.inc"
+AMATH_INVERSE ASinGuestHC,0
+AMATH_INVERSE ACosGuestHC,1
+
+%macro HYPERBOLIC 2
+%1:
+	PUSH	QWORD [RSP+8]
+	CALL	_EXP
+	PUSH	RAX
+	FLD	QWORD [RSP+16]
+	FCHS
+	SUB	RSP,8
+	FSTP	QWORD [RSP]
+	CALL	_EXP
+	PUSH	RAX
+	FLD	QWORD [RSP+8]
+	%2	QWORD [RSP]
+	FMUL	QWORD [REL half]
+	FSTP	QWORD [RSP+8]
+	ADD	RSP,8
+	POP	RAX
+	RET	8
+%endmacro
+
+HYPERBOLIC SinhGuestHC,FSUB
+HYPERBOLIC CoshGuestHC,FADD
+
+; RAX holds the destination. RCX and RDX point to the two operands.
+%macro COMPLEX_ARGS 0
+	MOV	RAX,[RSP+8]
+	MOV	RCX,[RSP+16]
+	MOV	RDX,[RSP+24]
+%endmacro
+
+%macro COMPLEX_SUM 1
+	FLD	QWORD [RCX]
+	%1	QWORD [RDX]
+	FSTP	QWORD [RAX]
+	FLD	QWORD [RCX+8]
+	%1	QWORD [RDX+8]
+	FSTP	QWORD [RAX+8]
+%endmacro
+
+CAddGuestHC:
+	COMPLEX_ARGS
+	COMPLEX_SUM FADD
+	RET	24
+
+CSubGuestHC:
+	COMPLEX_ARGS
+	COMPLEX_SUM FSUB
+	RET	24
+
+CSubCpp:
+	MOV	RAX,RDI
+	MOV	RCX,RSI
+	COMPLEX_SUM FSUB
+	RET
+
+; Round only the first product in each expression. When prod aliases an
+; operand the imaginary part must read the new x through that pointer.
+%macro COMPLEX_MUL 0
+	PUSH	RAX
+	FLD	QWORD [RCX]
+	FMUL	QWORD [RDX]
+	FSTP	QWORD [RSP]
+	FLD	QWORD [RCX+8]
+	FMUL	QWORD [RDX+8]
+	FSUBR	QWORD [RSP]
+	FSTP	QWORD [RAX]
+	FLD	QWORD [RCX]
+	FMUL	QWORD [RDX+8]
+	FSTP	QWORD [RSP]
+	FLD	QWORD [RCX+8]
+	FMUL	QWORD [RDX]
+	FADD	QWORD [RSP]
+	FSTP	QWORD [RAX+8]
+	ADD	RSP,8
+%endmacro
+
+CMulGuestHC:
+	COMPLEX_ARGS
+	COMPLEX_MUL
+	RET	24
+
+CMulCpp:
+	MOV	RAX,RDI
+	MOV	RCX,RSI
+	COMPLEX_MUL
+	RET
+
+HOLYC_CPP CDivGuestHC,CDivCpp,3
+
+CScaleGuestHC:
+	MOV	RAX,[RSP+8]
+	FLD	QWORD [RSP+16]
+	FMUL	QWORD [RAX]
+	FSTP	QWORD [RAX]
+	FLD	QWORD [RSP+16]
+	FMUL	QWORD [RAX+8]
+	FSTP	QWORD [RAX+8]
+	RET	16
+
+HOLYC_CPP CCopyGuestHC,CCopyCpp,2
+HOLYC_CPP CEquGuestHC,CEquCpp,3
+HOLYC_CPP CPolyGuestHC,CPolyCpp,4
+
+SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -11,6 +11,22 @@ export Doc2TXTHC Doc2TXT
 export ToTXTHC ToTXT
 export TOSStaffInsHC TOSStaffIns
 export TOSStdInsHC TOSStdIns
+export R2PGuestHC __unholyos_holyc.R2PGuest
+export P2RGuestHC __unholyos_holyc.P2RGuest
+export WrapGuestHC __unholyos_holyc.WrapGuest
+export DistSqrI64GuestHC __unholyos_holyc.DistSqrI64Guest
+export ASinGuestHC __unholyos_holyc.ASinGuest
+export ACosGuestHC __unholyos_holyc.ACosGuest
+export SinhGuestHC __unholyos_holyc.SinhGuest
+export CoshGuestHC __unholyos_holyc.CoshGuest
+export CAddGuestHC __unholyos_holyc.CAddGuest
+export CSubGuestHC __unholyos_holyc.CSubGuest
+export CMulGuestHC __unholyos_holyc.CMulGuest
+export CDivGuestHC __unholyos_holyc.CDivGuest
+export CScaleGuestHC __unholyos_holyc.CScaleGuest
+export CCopyGuestHC __unholyos_holyc.CCopyGuest
+export CEquGuestHC __unholyos_holyc.CEquGuest
+export CPolyGuestHC __unholyos_holyc.CPolyGuest
 export GrHLineGuestHC __unholyos_holyc.GrHLineGuest
 export GrVLineGuestHC __unholyos_holyc.GrVLineGuest
 export GrPlotGuestHC __unholyos_holyc.GrPlotGuest
@@ -478,6 +494,7 @@ import holyc DocEntryRunHC DocEntryRun
 import holyc ExitHC Exit
 import holyc _LN Ln
 import holyc _EXP Exp
+import holyc _ARG Arg
 import holyc SilentHC Silent
 import holyc MoveHC Move
 import holyc CopyTreeHC CopyTree

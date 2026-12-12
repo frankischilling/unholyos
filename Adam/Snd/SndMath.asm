@@ -1,7 +1,25 @@
 BITS 64
 SECTION .text
 
+GLOBAL SndWaveASin,SndWaveDescendingPhase
 GLOBAL SndWavePhaseStep,SndWaveTrianglePhase,SndWaveNoiseY
+
+%include "Adam/AMath.inc"
+AMATH_INVERSE SndWaveASinHC,0
+SndWaveASin:
+  PUSH RDI
+  CALL SndWaveASinHC
+  RET
+
+; SinPhaseCont subtracts ASin's binary64 result from the x87 value of pi.
+SndWaveDescendingPhase:
+  PUSH RDI
+  FLDPI
+  FSUB QWORD [RSP]
+  FSTP QWORD [RSP]
+  POP RAX
+  RET
+
 SndWavePhaseStep:
   ; Adam/Snd/SndMath.HC keeps the divide on the x87 stack through the multiply.
   PUSH RDI

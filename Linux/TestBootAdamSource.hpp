@@ -40,12 +40,16 @@ public:
                     {"GrFloodFill",symbols.exports.at("__unholyos_holyc.GrFloodFillGuest")},
                     {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")},
                     {"GrBlot3",symbols.exports.at("__unholyos_holyc.GrBlot3Guest")}};
-    for (const std::string name:{"GrHLine","GrVLine","GrPlot","GrPeek","GrPlot3B","GrPlot3"}) {
+    auto bind=[&](const std::string &name) {
       const auto entry=symbols.exports.at("__unholyos_holyc."+name+"Guest");
       Check(Contains(compiler_payload,entry,1),
             (name+" adapter is outside the compiler module").c_str());
       native_entries.emplace(name,entry);
-    }
+    };
+    for (const auto *name : adam_math_names)
+      bind(name);
+    for (const auto *name:{"GrHLine","GrVLine","GrPlot","GrPeek","GrPlot3B","GrPlot3"})
+      bind(name);
     sound_source=ReadSource("Adam/ASnd.HC");
     shortcut_source=ReadSource("Adam/Gr/GrEnd.HC");
     screen_source=ReadSource("Adam/Gr/GrScrn.HC");

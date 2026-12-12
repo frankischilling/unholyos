@@ -114,10 +114,12 @@ bool MakeAdam()
   table->next = kernel;
   task->hash_table = table;
   CExeCode *retained_code = nullptr;
+  CAdamSourceBinding math[16];
   CGrStartup graphics;
 
   auto fail = [&](const char *file) {
     MakeGrAbort(graphics);
+    AdamUnstageSources(math);
     // No child may inherit partially initialized compiler symbols.
     task->hash_table = kernel;
     task->last_fun = old_fun;
@@ -139,11 +141,18 @@ bool MakeAdam()
     return false;
   };
 
+  constexpr const char *exts_source = "/Adam/AExts.HC";
+  constexpr const char *math_source = "/Adam/AMath.HC";
+  if (!AdamSourceLoad(exts_source, &retained_code))
+    return fail(exts_source);
+  if (!AdamSourceLoad(math_source, &retained_code) ||
+      !AdamStageSources(table, math, adam_math_adapters))
+    return fail(math_source);
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
-  const char *files[]{"/Adam/AExts.HC", "/Adam/AMath.HC", "/Adam/Training.HC",
-                      "/Adam/AMem.HC", "/Adam/TaskRep.HC", ode_source};
+  const char *files[]{"/Adam/Training.HC", "/Adam/AMem.HC", "/Adam/TaskRep.HC",
+                      ode_source};
   for (const char *file : files)
-    if (!AdamSourceLoad(file,&retained_code))
+    if (!AdamSourceLoad(file, &retained_code))
       return fail(file);
 
   auto *factor = reinterpret_cast<CHashGlblVar *>(
