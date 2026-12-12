@@ -5212,9 +5212,10 @@ lock reentry, reset, explicit release and release after a contending
 child task exits. They also check I/O while the caller retains a
 drive lock and zeroing across block boundaries. `DiskCacheWrap.HC`
 checks a three-sector write across buckets 8191 and 0, its two neighbors,
-two colliding entries and the LRU order. The fixtures have these SHA-256 hashes.
+two colliding entries and the LRU order. The sizes and SHA-256 hashes
+below use the repository's LF line endings.
 
-* `DiskCacheProbe.HC` (10659 bytes) `ce6d8540072f63746b615265c4e2b00583cdb5c6226ab6d58d8910417278afbe`
+* `DiskCacheProbe.HC` (10313 bytes) `6ef40452b5be630228a2e10a37ddc83c254c342bf43b596f5de695ddc249d4d3`
 * `DiskCacheWrap.HC` (1901 bytes) `b43231d16a4bdce21d27cdd0532ee4eff11f224e958b9c867052aef075c4ff0f`
 
 The reference read-back includes the terminating NUL, and native
