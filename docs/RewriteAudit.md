@@ -373,10 +373,12 @@ Linux/make_tosz
   `_intern` declarations work for the supported opcode and arity set in
   JIT and AOT. Remaining intrinsic opcodes and complete operand-location
   selection are still needed for the original headers and startup.
-- Original `Adam/AMath.HC` is included without source changes and runs
-  in both native JIT and AOT probes. Kernel floating math entries and
-  `Complex` metadata supply its dependencies. This is not yet execution
-  of the complete original Adam startup sequence.
+- The 16 functions from `Adam/AMath.HC` have C++ and x87 implementations.
+  Desktop startup retains the original source records and binds the native
+  addresses. `test-adam-math-native` checks the desktop functions and
+  sine continuation against the supplemental waveform library.
+  `test-adam-math` compiles and runs the original HolyC bodies in JIT
+  and AOT modes.
 - Original `Adam/AMem.HC` also runs unchanged. The non-debug heap
   metadata now includes memory blocks, used/unused allocations, block
   pools, complete heap-controller fields and the free-list arrays.

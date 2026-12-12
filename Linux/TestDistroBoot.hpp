@@ -82,6 +82,7 @@
 #include "TestSupplementalHymns.hpp"
 #include "TestFillTri.hpp"
 #include "TestFloatBranches.hpp"
+#include "TestAdamMathNative.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
 #include "TestPoleZeros.hpp"
@@ -501,6 +502,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--supplemental-hymns-hd" ||
       mode == "--fill-tri" || mode == "--fill-tri-reference" ||
       mode == "--float-branches" || mode == "--float-branches-reference" ||
+      mode == "--adam-math-native" || mode == "--adam-math-native-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
@@ -1043,6 +1045,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--assignment-address" ||
                     mode=="--register-arithmetic" ||
                     mode=="--float-branches" ||
+                    mode=="--adam-math-native" ||
                     mode.starts_with("--supplemental-hymns") ||
                     mode=="--window-points" ||
                     mode=="--bitmap-transform-upload", false, {},
@@ -1355,6 +1358,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--float-branches")) {
       VerifyFloatBranches(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--adam-math-native")) {
+      VerifyAdamMathNative(test);
       vm.Quit();
       return 0;
     }

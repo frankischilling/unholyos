@@ -315,6 +315,7 @@ static void PrintBootUsage(const char *program)
             << " --supplemental-hymns-hd qemu drive.img capture-dir\n"
             << " --fill-tri[-reference] qemu image.iso capture-dir\n"
             << " --float-branches[-reference] qemu image.iso capture-dir\n"
+            << " --adam-math-native[-reference] qemu image.iso capture-dir\n"
             << " --window-points[-reference] qemu image.iso capture-dir\n"
             << " --cartesian[-reference] qemu image.iso capture-dir\n"
             << " --task-report[-reference] qemu image.iso capture-dir [cpu-count]\n"

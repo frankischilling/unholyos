@@ -44,6 +44,7 @@ DISTRO_APP_TESTS += test-supplemental-movie-bmp
 DISTRO_APP_TESTS += test-supplemental-bmp-view test-supplemental-theme
 DISTRO_APP_TESTS += test-supplemental-hymns
 DISTRO_APP_TESTS += test-fill-tri test-float-branches
+DISTRO_APP_TESTS += test-adam-math-native
 DISTRO_APP_TESTS += test-supplemental-reindent
 DISTRO_APP_TESTS += test-supplemental-sprite-conversion
 DISTRO_APP_TESTS += test-supplemental-processor-defines

@@ -2,6 +2,30 @@
 
 static void ChangeDVD(CMonitor &vm,const fs::path &media);
 
+static void UploadSupplementalSource(CCharacterGraphicsTest &test,
+                                     const fs::path &source)
+{
+  test.cmd("DocClear(,1);");
+  test.upload(source, false, false);
+  test.cmd("\"        HD source %d DONE\\n\",!!FileWrite(\"B:/" +
+           source.filename().string() + "\",cgprobe," +
+           std::to_string(fs::file_size(source)) + ");Free(cgprobe);");
+  test.wait_text("HD source 1 DONE");
+}
+
+static void LoadReferenceWaveforms(CCharacterGraphicsTest &test)
+{
+  // Stock ASnd.HC lacks the split waveform library's class and routines.
+  test.cmd("CBlkDev *hdbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.cmd("hdbd->max_blk=1023;BlkDevAdd(hdbd,,0,1);");
+  UploadSupplementalSource(
+      test, fs::absolute("Home/Supplemental/Sup1Snd/SndMath.HC"));
+  UploadSupplementalSource(test, fs::absolute("Linux/Fixtures/SndWaveRef.HC"));
+  test.cmd("DocClear(,1);\"        HD waveform %d "
+           "DONE\\n\",ExeFile(\"B:/SndWaveRef.HC\",CCF_JUST_LOAD);");
+  test.wait_text("HD waveform 1 DONE");
+}
+
 static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(360s);
@@ -24,24 +48,10 @@ static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test)
     test.cmd("\""+marker+"%d\\n\","+checks[i]+";");
     test.wait_text(marker+"1");
   }
-  const auto upload=[&](const fs::path &source,const std::string &dst) {
-    test.cmd("DocClear(,1);");
-    test.upload(source,false,false);
-    test.cmd("\"        HD source %d DONE\\n\",!!FileWrite(\""+dst+"\",cgprobe,"+
-        std::to_string(fs::file_size(source))+");Free(cgprobe);");
-    test.wait_text("HD source 1 DONE");
-  };
   constexpr const char *paths[]{"Sup1CodeScraps/Mem/Mem2Meg.HC",
       "Sup1HDAudio/HDAudio.HC","Sup1HDAudio/HDCfg.HC"};
-  if (test.reference) {
-    test.cmd("CBlkDev *hdbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-    test.cmd("hdbd->max_blk=1023;BlkDevAdd(hdbd,,0,1);");
-    // Stock ASnd.HC lacks the split waveform library's class and routines.
-    upload(fs::absolute("Home/Supplemental/Sup1Snd/SndMath.HC"),"B:/SndMath.HC");
-    upload(fs::absolute("Linux/Fixtures/SndWaveRef.HC"),"B:/SndWaveRef.HC");
-    test.cmd("DocClear(,1);\"        HD waveform %d DONE\\n\",ExeFile(\"B:/SndWaveRef.HC\",CCF_JUST_LOAD);");
-    test.wait_text("HD waveform 1 DONE");
-  }
+  if (test.reference)
+    LoadReferenceWaveforms(test);
   // Load Mem2Meg first because JUST_LOAD does not execute HDAudio's AdamFile.
   for (size_t i=0;i<std::size(paths);i++) {
     const auto source=fs::absolute(fs::path("Home/Supplemental")/paths[i]);
@@ -49,7 +59,7 @@ static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test)
         "T:/Home/Supplemental/"+std::string(paths[i])+".Z";
     const auto marker="HD compile "+std::to_string(i)+" ";
     if (test.reference)
-      upload(source,dst);
+      UploadSupplementalSource(test,source);
     test.cmd("DocClear(,1);\"        "+marker+"%d DONE\\n\",ExeFile(\""+dst+"\",CCF_JUST_LOAD);");
     test.wait_text(marker+"1 DONE");
     std::cout<<paths[i]<<" compiled\n";

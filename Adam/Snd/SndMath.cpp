@@ -27,6 +27,8 @@ static int64_t ToI64(uint64_t value)
 }
 
 extern "C" int64_t RandI16Cpp();
+extern "C" uint64_t SndWaveASin(uint64_t phase);
+extern "C" uint64_t SndWaveDescendingPhase(uint64_t phase);
 extern "C" uint64_t SndWavePhaseStep(int64_t sample_rate,uint64_t freq);
 extern "C" uint64_t SndWaveTrianglePhase(uint64_t phase);
 extern "C" uint64_t SndWaveNoiseY(uint64_t amplitude,int64_t random);
@@ -38,16 +40,9 @@ static uint64_t SinPhaseCont(uint64_t last_y,uint64_t last_dydt,
   if (F64Less(F64(1.0),phase)) phase=F64(1.0);
   if (F64Less(phase,F64(-1.0))) phase=F64(-1.0);
 
-  // AMath.HC::ASin returns pi/2 at both endpoints.
-  uint64_t c=F64MulBits(phase,phase);
-  if (F64AtLeast(c,F64(1.0)))
-    phase=F64(1.57079632679489661923);
-  else {
-    c=F64SqrtBits(F64SubBits(F64(1.0),c));
-    phase=F64ArgBits(F64(1.0),F64DivBits(phase,c));
-  }
-  if (F64Less(last_dydt,0))
-    phase=F64SubBits(PI,phase);
+  phase = SndWaveASin(phase);
+  if (F64Less(last_dydt, 0))
+    phase = SndWaveDescendingPhase(phase);
   return F64SubBits(phase,phase_offset);
 }
 

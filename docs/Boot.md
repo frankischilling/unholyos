@@ -5976,9 +5976,30 @@ build/Linux/TestBoot --adam-math-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/adam-math-reference
 ```
 
-This validates the selected math behavior and the original source's
-execution, not the entire `MakeAdam.HC` startup or every exceptional
-floating-point input.
+`test-adam-startup` checks the addresses of the 16 native math entries.
+`test-adam-math-native` calls the public functions from the desktop.
+Its 16 input pairs cover signed zero, values on either side of one,
+aliased destinations, a quiet NaN and negative polynomial counts. It
+checks the returned pointers and integer overflow separately from the
+512 binary64 results. Three timings for 16,384 calls to `CPoly` are
+diagnostic and have no pass threshold.
+
+The same test resumes a sine wave from 64 amplitudes on each slope.
+The stock DVD uses the original `Sup1Snd/SndMath.HC` from the first
+supplemental drive with the class declaration in `SndWaveRef.HC`.
+UnholyOS uses its native mixer. Each zero-sample call updates the phase,
+last value and derivative without advancing into the next sample.
+
+```sh
+make -j6 test-adam-startup test-adam-math-native
+build/Linux/TestBoot --adam-math-native-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/adam-math-stock
+cmp build/adam-math-stock/values.bin build/adam-math-native/values.bin
+cmp build/adam-math-stock/sine.bin build/adam-math-native/sine.bin
+```
+
+These comparisons cover the selected inputs under QEMU. Other x87
+control words and exceptional inputs remain untested by this probe.
 
 ## Original Adam memory inspection
 

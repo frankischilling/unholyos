@@ -1,6 +1,6 @@
 #pragma once
 
-#include <stdint.h>
+#include "../MakeAdam.hpp"
 
 struct CHashTable;
 struct CHashFun;
@@ -8,20 +8,12 @@ struct CExeCode;
 struct CMeshEdVertex;
 struct CMeshEdTri;
 
-struct CGrSourceBinding
-{
-  CHashFun *fun=nullptr;
-  uint8_t *original=nullptr;
-  uintptr_t *source=nullptr;
-  uintptr_t previous_source=0;
-};
-
 struct CGrStartup
 {
   uintptr_t old_palette=0;
   CMeshEdVertex *vertices=nullptr;
   CMeshEdTri *triangles=nullptr;
-  CGrSourceBinding depth_lines[2],points[4];
+  CAdamSourceBinding depth_lines[2],points[4];
   bool prepared=false;
 };
 

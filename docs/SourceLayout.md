@@ -4580,6 +4580,10 @@ between calls. Like the reference, 24-bit samples occupy 32-bit slots
 and the added value has its low byte cleared. `SndMath.asm` keeps the
 phase-step division and multiplication together on the x87 stack. Its
 triangle half-cycle subtraction uses x87 pi to match the observed phase bits.
+`SinPhaseCont` uses the same `ASin` instructions as the desktop. On a
+falling slope, `SndWaveDescendingPhase` subtracts the binary64 angle from
+x87 pi before storing the phase. Using binary64 pi here changes the next
+sample and slope for some inputs.
 The noise mixer also retains x87 precision across the multiplication and
 division in `a*RandI16/U16_MAX` before storing `next_y`. In
 `Kernel/KMisc.cpp`, `Freq2Ona` retains the precision of the final
@@ -5795,12 +5799,31 @@ free it. Unsupported opcodes, wrong arities and variadic or array arguments
 are rejected. Full reference intrinsic declarations and operand-selection
 parity remain incomplete.
 
-## Original Adam math
+## Adam math
 
-`Adam/AMath.HC` is an unchanged reference source. `Kernel/KMathA.asm`
-provides its missing exponential and logarithmic operations and related
+The desktop compiles Terry A. Davis's unchanged `Adam/AMath.HC` after
+`AExts.HC`. Before loading the next source, `Adam/MakeAdam.cpp` points the
+16 function records at the HolyC entries in `Adam/AMath.asm`. The original
+parameter lists, default arguments, help entries and source maps stay with
+the records. If startup fails, `AdamUnstageSources` restores the compiled
+addresses before releasing the namespace.
+
+`Adam/AMath.cpp` implements coordinate conversion, squared distance,
+complex division, copying, assignment and polynomial evaluation. The assembly
+keeps x87 intermediates live across operations and returns binary64 bits
+in RAX. In `CMul`, the first product of each expression rounds to binary64.
+The imaginary part reads both operands after the real part has been stored,
+which matters when an operand is also the destination.
+
+`Adam/AMath.inc` shares the inverse functions between the compiler module
+and the kernel sound mixer. `ASin` and `ACos` round the square and square
+root before division and pass the extended quotient to `FPATAN`.
+`ASin(-1.0)` returns positive pi over two, `ACos(-1.0)` returns zero and
+the zero test in `ACos` distinguishes the sign bit.
+
+`Kernel/KMathA.asm` provides exponential and logarithmic operations and related
 rounding, sign, power and x87 control entries using the HolyC stack-call
-ABI. `Kernel/KLoad.cpp` exports the assembly labels and public aliases;
+ABI. `Kernel/KLoad.cpp` exports the assembly labels and public aliases.
 `Compiler/RuntimeHeaders.cpp` registers their typed headers.
 `Compiler/KernelRecords.cpp` registers the two-member `Complex` class. The class occupies 16 bytes with binary64 members at
 offsets 0 and 8. The native compiler processes the original math file in
