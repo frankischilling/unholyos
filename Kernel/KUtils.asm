@@ -603,6 +603,18 @@ EXTERN CurSongTaskCpp
 SECTION .text
 BITS 64
 
+; Keep the direct call and its return address in each adapter. Share the
+; register pops and RET only for fixed calls with the same stack cleanup.
+%assign HC_ARG_COUNT 0
+%rep 7
+HC_RETURN_%+HC_ARG_COUNT:
+	HC_FRAME_LEAVE
+	RET	HC_ARG_COUNT*8
+%assign HC_ARG_COUNT HC_ARG_COUNT+1
+%endrep
+%undef HC_ARG_COUNT
+
+%define HC_SHARED_RETURNS
 HOLYC_CPP CPUStructInit,CPUStructInitCpp,3
 HOLYC_CPP TaskInit,TaskInitCpp,2
 HOLYC_CPP TaskValidateHC,TaskValidateCpp,1
@@ -649,6 +661,8 @@ HOLYC_CPP KbdMsgsQueHC,KbdMsgsQue,0
 HOLYC_CPP GridInitHC,GridInitCpp,0
 HOLYC_CPP MsUpdateHC,MsUpdate,5
 HOLYC_CPP MsSetHC,MsSetCpp,5
+; Keep the drawing loops' returns inline.
+%undef HC_SHARED_RETURNS
 HOLYC_CPP GrPaletteIndicesSetHC,GrPaletteIndicesSetCpp,0
 HOLYC_CPP GrPaletteColorSetHC,GrPaletteColorSetCpp,2
 HOLYC_CPP GrPaletteColorGetHC,GrPaletteColorGetCpp,1
@@ -807,6 +821,7 @@ HOLYC_CPP DCSymmetrySetHC,DCSymmetrySetCpp,5
 HOLYC_CPP RefreshHC,RefreshCpp,2
 HOLYC_CPP Mat4x4EquHC,Mat4x4EquCpp,2
 HOLYC_CPP Mat4x4NewHC,Mat4x4NewCpp,2
+%define HC_SHARED_RETURNS
 HOLYC_PRINT KeyDescSetHC,KeyDescSetCpp,1,1
 HOLYC_CPP KeyDevAddHC,KeyDevAddCpp,4
 HOLYC_CPP KeyDevRemHC,KeyDevRemCpp,1
@@ -1495,6 +1510,7 @@ HOLYC_PRINT InUntilCharHC,InUntilCharCpp,0
 HOLYC_CPP InViewHC,InViewCpp,0,1
 HOLYC_CPP InSetMsPlotHC,InSetMsPlotCpp,4,1
 HOLYC_CPP InSetMsHC,InSetMsCpp,6
+%undef HC_SHARED_RETURNS
 
 DefineLoadHC:
 	HC_FRAME_ENTER

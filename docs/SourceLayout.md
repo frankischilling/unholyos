@@ -326,9 +326,19 @@ saved registers, and stack cleanup.
 
 The shared `HC_FRAME_ENTER`, `HC_FRAME_CALL`, `HOLYC_CPP`, and
 `HOLYC_PRINT` macros are in `Kernel/KernelA.inc`.
-`Kernel/KUtils.asm` includes them for its remaining adapters;
-it no longer owns the compiler adapters. The definitions emit
-instructions only where an adapter invokes them.
+`Kernel/KUtils.asm` includes them for its remaining adapters. The test
+kernel reached the DVD loader at `0x96600` when the native palette and
+text functions were added. The address follows the boot stack and loader
+sizes in `Adam/Opt/Boot/BootDVD.HC::BOOT_HIGH_LOC_DVD`.
+
+To keep that boundary, selected fixed-argument wrappers in `KUtils.asm`
+share the last five register pops and the return instruction. Each direct
+call still returns into its own wrapper. A jump selects one of seven
+epilogues by argument count. Each restores RSP from RBP, pops R11, R10,
+RDI, RSI and RBP and removes exactly eight bytes per argument. The main
+graphics group, calls that widen the result and calls with more than six
+arguments keep their inline epilogues. Variadic wrappers still leave
+argument cleanup to the caller.
 
 `Kernel/KLoad.cpp` publishes 45 explicit native function addresses
 under `__unholyos_sysv.`. Their suffixes follow the source entry

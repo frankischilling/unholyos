@@ -193,7 +193,7 @@
 	PUSH	R11
 %endmacro
 
-%macro HC_FRAME_CALL 1-2 0
+%macro HC_FRAME_INVOKE 1-2 0
 	AND	RSP,-16
 %if %2>6
 	SUB	RSP,((%2-6)*8+15)&~15
@@ -205,12 +205,20 @@
 %endrep
 %endif
 	CALL	%1
+%endmacro
+
+%macro HC_FRAME_LEAVE 0
 	LEA	RSP,[RBP-32]
 	POP	R11
 	POP	R10
 	POP	RDI
 	POP	RSI
 	POP	RBP
+%endmacro
+
+%macro HC_FRAME_CALL 1-2 0
+	HC_FRAME_INVOKE %1,%2
+	HC_FRAME_LEAVE
 %endmacro
 
 ; Widen unsigned SysV results for HolyC. 1 selects the byte form.
@@ -235,7 +243,14 @@
 %if %3>=6
 	MOV	R9,[RBP+56]
 %endif
-	HC_FRAME_CALL %2,%3
+	HC_FRAME_INVOKE %2,%3
+%ifdef HC_SHARED_RETURNS
+%if %3<=6 && !%4
+	JMP	HC_RETURN_%3
+%exitmacro
+%endif
+%endif
+	HC_FRAME_LEAVE
 %if %4=16
 	MOVZX	EAX,AX
 %elif %4=32
