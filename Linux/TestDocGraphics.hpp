@@ -374,6 +374,20 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
   color("second\"; int",10,1);
   snapshot("doc-cpp");
 
+  for (std::string ext : {"UCPP","uHpP"}) {
+    cmd("DocClear(,1);StrCpy(DocPut->filename.name,\"Source."+ext+"\");"
+        R"(DocPrint(,"constexpr U64 count=42; // )"+ext+R"(\n");DocPut->line_start_col=0;0;)");
+    screen=wait([&](const Cells &cells) {
+      const auto lines=visible(cells);
+      return lines.find("constexpr U64 count=42; // "+ext)!=std::string::npos &&
+             lines.find(ext+"\\n")==std::string::npos;
+    },"UnholyC++ source did not draw");
+    text=visible(screen);
+    color("constexpr U64",1,1);
+    color("constexpr U64",11,1);
+    color("42; //",0,13);
+    color("42; //",5,2);
+  }
   cmd(R"(DocClear(,1);StrCpy(DocPut->filename.name,"Source.asm");)"
       R"(DocPrint(,"%%macro demo 1\n.loop: MOV rax, 42 ; end\ndb 'a;b'\n");DocPut->line_start_col=0;0;)");
   screen=wait([](const Cells &cells) {

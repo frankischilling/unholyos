@@ -57,10 +57,13 @@ cursor before typing a new prefix. Both native toolchains and the original
 DVD report the same reset flags (`0x1000400C00`); the test checks the form,
 minimum-size and cursor flags, not exact pane dimensions.
 
-UnholyOS extends `Adam/DolDoc/DocRecalc.HC::DocRecalc` for C++ and NASM.
+UnholyOS extends `Adam/DolDoc/DocRecalc.HC::DocRecalc` for C++, UnholyC++
+and NASM. Files ending in `.UCPP` or `.UHPP` use C++ highlighting plus
+guest types such as `U64`, `I64` and `F64` and constants such as `TRUE`.
+Extension matching ignores case.
 `DocSource.hpp` selects the mode by the last extension. `DocHighlight.cpp`
 uses the existing cell palette and carries comment and quote state between
-entries. In these two modes the comment depth byte holds the opening quote
+entries. In these source modes the comment depth byte holds the opening quote
 while a string is active. HolyC keeps the original `DocHighlight` interface
 and nested comments. `DocFile.cpp::DocRead` treats dollars as text, omits
 cursor markers and chooses LF or CRLF from the first newline. Saving a file

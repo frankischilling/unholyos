@@ -235,8 +235,10 @@ template<unsigned capacity> struct SourceWords {
   }
 };
 
+constexpr int unholy_type=16;
+
 constexpr auto cpp_words=[] {
-  SourceWords<1100> table;
+  SourceWords<1250> table;
   table.Add(BLUE,
     "alignas alignof and and_eq asm auto bitand bitor bool break case catch char "
     "char8_t char16_t char32_t class compl concept const consteval constexpr constinit "
@@ -247,6 +249,7 @@ constexpr auto cpp_words=[] {
     "static_assert static_cast struct switch template this thread_local throw true try "
     "typedef typeid typename union unsigned using virtual void volatile wchar_t while "
     "xor xor_eq final override import module");
+  table.Add(unholy_type,"U0 U8 I8 U16 I16 U32 I32 U64 I64 F64 Bool TRUE FALSE NULL");
   return table;
 }();
 
@@ -356,9 +359,13 @@ uint32_t *DocSourceHighlight(DocSource mode,CDocSettings &s,const char *src,
                Lower(next)=='m' && Lower(src[start+2])=='m' && Digit(src[start+3]) &&
                Digit(src[i-1]))
         color=LTRED;
-      else
-        color=nasm ? nasm_words.Find(src+start,i-start,true)
-                   : cpp_words.Find(src+start,i-start,false);
+      else if (nasm)
+        color=nasm_words.Find(src+start,i-start,true);
+      else {
+        color=cpp_words.Find(src+start,i-start,false);
+        if (color==unholy_type)
+          color=mode==DocSource::UnholyCpp ? int(BLUE) : -1;
+      }
     } else
       i++;
     const auto style=color<0 ? attr : (attr&0xFFFFF000)|(uint32_t(color)<<8);
