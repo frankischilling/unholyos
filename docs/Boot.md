@@ -2111,6 +2111,25 @@ reference run uses `build/Linux/TestBoot --blot-reference qemu-system-x86_64
 
 ## Regular polygons, Bezier curves, and B-splines
 
+`make -j6 test-curve-native` boots `build/unholyos.iso` and runs
+`CurveNativeProbe.HC`. Its 45,056-byte capture covers 22 groups of
+32 cases. It checks ordered coordinate hashes, counts,
+endpoints and return values for lines, clipping, arcs, polygons,
+Bezier curves and splines. It also checks cancellation, nested line
+callbacks, heap usage and coordinates near the signed 32-bit limits.
+The timing loops issue 340,608 callbacks over three runs. The first
+loop draws 128 line and ellipse pairs per run. The second draws 32
+closed cubic splines. The timings exclude display refresh.
+
+Use the same QEMU 8.2.2 settings as the matrix comparison above
+with one `qemu64` CPU, the PC machine and 512 MiB.
+
+```sh
+build/Linux/TestBoot --curve-native-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/curve-stock
+cmp build/curve-stock/curve.bin build/curve-native/curve.bin
+```
+
 `SplineProbe.HC` exercises the typed callbacks, distance helpers,
 partial and complete polygons, early callback refusal, open and closed
 splines, short control arrays, and flat, depth-buffered and transformed

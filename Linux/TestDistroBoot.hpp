@@ -86,6 +86,7 @@
 #include "TestAdamMathNative.hpp"
 #include "TestODESteps.hpp"
 #include "TestMatrixNative.hpp"
+#include "TestCurveNative.hpp"
 #include "TestAdamHeap.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
@@ -521,6 +522,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--adam-math-native" || mode == "--adam-math-native-reference" ||
       mode == "--ode-steps" || mode == "--ode-steps-reference" ||
       mode == "--matrix-native" || mode == "--matrix-native-reference" ||
+      mode == "--curve-native" || mode == "--curve-native-reference" ||
       mode == "--adam-heap" || mode == "--adam-heap-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
@@ -595,6 +597,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--supplemental-sprite-conversion" || mode == "--supplemental-sprite-conversion-reference" ||
       mode == "--supplemental-key-help" || mode == "--supplemental-key-help-reference" ||
       mode == "--supplemental-hd-compile" || mode == "--supplemental-hd-compile-reference" ||
+      mode == "--supplemental-synth" || mode == "--supplemental-synth-reference" ||
       mode == "--supplemental-debug-adam" || mode == "--supplemental-debug-adam-reference" ||
       mode == "--language-templates" || mode == "--language-templates-reference" ||
       mode == "--search-demos" || mode == "--search-demos-reference" ||
@@ -1068,7 +1071,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--adam-math-native" ||
                     mode=="--ode-steps" ||
                     mode=="--matrix-native" ||
+                    mode=="--curve-native" ||
                     mode=="--supplemental-hd-compile" ||
+                    mode=="--supplemental-synth" ||
                     mode=="--adam-heap" ||
                     mode.starts_with("--supplemental-hymns") ||
                     mode=="--window-points" ||
@@ -1405,6 +1410,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--curve-native")) {
+      VerifyCurveNative(test);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--supplemental-hymns")) {
       VerifySupplementalHymns(test,media);
       vm.Quit();
@@ -1566,6 +1576,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-hd-compile")) {
       VerifySupplementalHDCompile(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-synth")) {
+      VerifySupplementalSynth(test);
       vm.Quit();
       return 0;
     }

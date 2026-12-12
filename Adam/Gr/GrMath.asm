@@ -1,9 +1,129 @@
 BITS 64
 SECTION .text
+GLOBAL GrLinePoints
 GLOBAL Mat4x4Dot,Mat4x4Product,Mat4x4Angles,Mat4x4ScaleCpp
 GLOBAL Mat4x4RotProduct
 GLOBAL GrScaleNormal,GrPlaneNormal
-GLOBAL GrBezierSample,GrSqrtI64
+GLOBAL GrBezierNext,GrSqrtI64
+GLOBAL GrRegPolyStep
+GLOBAL GrArcStep,GrArcAngles,GrArcStart
+
+; One SysV frame for the whole line. Each HolyC plotter pops four
+; arguments and returns its decision in AL. Reload the cursor after
+; each callback, which can draw another line or use the scratch registers.
+GrLinePoints:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RBX
+	PUSH	R12
+	PUSH	R13
+	PUSH	R14
+	PUSH	R15
+	PUSH	RDI
+.plot:
+	MOVSXD	RAX,DWORD [RDI+20]
+	MOVSXD	RCX,DWORD [RDI+12]
+	MOVSXD	RDX,DWORD [RDI+4]
+	PUSH	RAX
+	PUSH	RCX
+	PUSH	RDX
+	PUSH	QWORD [RDI+56]
+	CALL	QWORD [RDI+64]
+	CLD
+	TEST	AL,AL
+	JZ	.done
+	MOV	RDI,[RSP]
+	DEC	QWORD [RDI+48]
+	JZ	.done
+	MOV	RAX,[RDI+24]
+	MOV	RCX,[RDI+32]
+	MOV	RDX,[RDI+40]
+	ADD	[RDI],RAX
+	ADD	[RDI+8],RCX
+	ADD	[RDI+16],RDX
+	JMP	.plot
+.done:
+	TEST	AL,AL
+	SETNZ	AL
+	ADD	RSP,8
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	RBX
+	POP	RBP
+	RET
+
+; Circle and Ellipse pass the rounded arc length to Ceil. The step
+; angle uses the full integer radius as its denominator.
+GrArcStep:
+	PUSH	RDI
+	PUSH	RSI
+	FLD1
+	FILD	QWORD [RSP+8]
+	FDIVP	ST1,ST0
+	FSTP	QWORD [RDX]
+	FILD	QWORD [RSP+8]
+	FMUL	QWORD [RSP]
+	FSTP	QWORD [RSP]
+	POP	RAX
+	ADD	RSP,8
+	RET
+
+GrArcAngles:
+	PUSH	RDI
+	FLD	QWORD [RSP]
+	FCOS
+	FMUL	QWORD [REL .scale]
+	FISTTP	QWORD [RSI]
+	FLD	QWORD [RSP]
+	FSIN
+	FMUL	QWORD [REL .scale]
+	FISTTP	QWORD [RDX]
+	ADD	RSP,8
+	RET
+.scale:	DQ 16777216.0
+
+; x=radius*Cos(start) and y=-radius*Sin(start). HolyC stores both
+; trig results and the negated radius as F64 before multiplying.
+GrArcStart:
+	PUSH	RDI
+	PUSH	RSI
+	SUB	RSP,16
+	FLD	QWORD [RSP+16]
+	FCOS
+	FSTP	QWORD [RSP]
+	FILD	QWORD [RSP+24]
+	FMUL	QWORD [RSP]
+	FISTTP	QWORD [RDX]
+	FILD	QWORD [RSP+24]
+	FCHS
+	FSTP	QWORD [RSP+8]
+	FLD	QWORD [RSP+16]
+	FSIN
+	FSTP	QWORD [RSP]
+	FLD	QWORD [RSP]
+	FMUL	QWORD [RSP+8]
+	FISTTP	QWORD [RCX]
+	ADD	RSP,32
+	RET
+
+; RegPoly stores angle_step as F64. The number of sides stays on the
+; x87 stack through the division, including for a complete turn.
+GrRegPolyStep:
+	PUSH	RDI
+	PUSH	RSI
+	FILD	QWORD [RSP+8]
+	FDIVR	QWORD [REL .tau]
+	FSTP	QWORD [RDX]
+	FILD	QWORD [RSP+8]
+	FMUL	QWORD [RSP]
+	FDIV	QWORD [REL .tau]
+	FISTTP	QWORD [RSP]
+	POP	RAX
+	ADD	RSP,8
+	RET
+.tau:	DQ 0x401921FB54442D18
 
 ; Mat4x4MulMat4x4Equ converts both integers to F64, then adds the x87
 ; product to sum before storing it. Read each term afresh for aliases.
@@ -255,69 +375,117 @@ GrSqrtI64:
 	POP	RAX
 	RET
 
-; RDI: three rows of order+1 binary64 coefficients; RSI: 2 or 3;
-; RDX: binary64 t; RCX: three I64 coordinates. Round each weight, product
-; and sum to binary64, as in the separate F64 helpers. FISTTP truncates
-; as the reference compiler does, without changing the control word.
-GrBezierSample:
-	SUB	RSP,64
-	MOV	[RSP],RDX
+; RDI points to the coefficient rows for x, y and z. Each partial
+; sum goes to F64. The final addition goes straight to FISTTP.
+%macro BEZIER_AXES 1
+%assign axis 0
+%rep 3
+%assign row (8*axis*(%1+1))
+%if axis = 2
+	TEST	R11,R11
+	JZ	.changed
+%endif
+	FLD	QWORD [RDI+row+8]
+	FMUL	QWORD [RSP+16]
+	FADD	QWORD [RDI+row]
+	FSTP	QWORD [RSP+8]
+	FLD	QWORD [RDI+row+16]
+	FMUL	QWORD [RSP+24]
+	FADD	QWORD [RSP+8]
+%if %1 = 3
+	FSTP	QWORD [RSP+8]
+	FLD	QWORD [RDI+row+24]
+	FMUL	QWORD [RSP+32]
+	FADD	QWORD [RSP+8]
+%endif
+	FISTTP	QWORD [RDX+axis*8]
+%assign axis axis+1
+%endrep
+%undef row
+%undef axis
+%endmacro
+
+; RDX points to CGrBezierState. A duplicate does not call the plotter.
+; On a new point return after s*=0.9 so the callback runs before t+=s.
+GrBezierNext:
+	SUB	RSP,40
+	MOV	R8,[RDX]
+	MOV	R9,[RDX+8]
+	MOV	R10,[RDX+16]
+	LEA	RAX,[RDI+RSI*8+8]
+	LEA	RAX,[RAX+RSI*8+8]
+	MOV	R11,[RAX]
+	OR	R11,[RAX+8]
+	OR	R11,[RAX+16]
+	CMP	ESI,2
+	JE	.first
+	OR	R11,[RAX+24]
+.first:
+	; At t=0 the sample is always ctrl[0], even if first was false.
+	CMP	QWORD [RDX+24],0
+	JNE	.advance
+.duplicate:
+	FLD	QWORD [REL .grow]
+	FMUL	QWORD [RDX+32]
+	FSTP	QWORD [RDX+32]
+.advance:
+	MOV	RAX,[RDX+24]
+	FLD	QWORD [RDX+32]
+	FADD	QWORD [RDX+24]
+	FSTP	QWORD [RDX+24]
+	CMP	[RDX+24],RAX
+	JBE	.done
+	MOV	RAX,[RDX+24]
+	CMP	RAX,[REL .one]
+	JA	.done
+	MOV	[RSP],RAX
 	FLD1
 	FSUB	QWORD [RSP]
+	CMP	ESI,2
+	JNE	.cubic
+	FMUL	QWORD [RSP]
+	FSTP	QWORD [RSP+16]
+	FLD	QWORD [RSP]
+	FMUL	QWORD [RSP]
+	FSTP	QWORD [RSP+24]
+	BEZIER_AXES 2
+	JMP	.changed
+.cubic:
+	; Bezier3 names nt=1-t. Only the completed weights round to F64.
 	FSTP	QWORD [RSP+8]
 	FLD	QWORD [RSP]
-	FMUL	QWORD [RSP]
-	FSTP	QWORD [RSP+32]
+	FMUL	QWORD [RSP+8]
+	FMUL	QWORD [RSP+8]
+	FSTP	QWORD [RSP+16]
 	FLD	QWORD [RSP]
-	FMUL	QWORD [RSP+8]
-	FSTP	QWORD [RSP+24]
-	CMP	ESI,2
-	JE	.weights_done
-	FLD	QWORD [RSP+24]
-	FMUL	QWORD [RSP+8]
-	FSTP	QWORD [RSP+24]
-	FLD	QWORD [RSP+32]
-	FST	QWORD [RSP+16]
-	FMUL	QWORD [RSP+8]
-	FSTP	QWORD [RSP+32]
-	FLD	QWORD [RSP+16]
 	FMUL	QWORD [RSP]
-	FSTP	QWORD [RSP+40]
-.weights_done:
-	MOV	R8D,3
-.axis:
-	MOV	RAX,[RDI]
-	MOV	[RSP+56],RAX
-	TEST	RAX,RAX
-	JNZ	.terms
-	MOV	RAX,[RDI+8]
-	OR	RAX,[RDI+16]
-	CMP	ESI,2
-	JE	.zero_test
-	OR	RAX,[RDI+24]
-.zero_test:
-	TEST	RAX,RAX
-	JZ	.convert
-.terms:
-	XOR	R9D,R9D
-.term:
-	FLD	QWORD [RDI+R9*8+8]
-	FMUL	QWORD [RSP+R9*8+24]
-	FSTP	QWORD [RSP+48]
-	FLD	QWORD [RSP+56]
-	FADD	QWORD [RSP+48]
-	FSTP	QWORD [RSP+56]
-	INC	R9D
-	CMP	R9D,ESI
-	JB	.term
-.convert:
-	FLD	QWORD [RSP+56]
-	FISTTP	QWORD [RCX]
-	ADD	RCX,8
-	LEA	RDI,[RDI+RSI*8+8]
-	DEC	R8D
-	JNZ	.axis
-	ADD	RSP,64
+	FLD	ST0
+	FMUL	QWORD [RSP+8]
+	FSTP	QWORD [RSP+24]
+	FMUL	QWORD [RSP]
+	FSTP	QWORD [RSP+32]
+	BEZIER_AXES 3
+.changed:
+	CMP	R8,[RDX]
+	JNE	.plot
+	CMP	R9,[RDX+8]
+	JNE	.plot
+	CMP	R10,[RDX+16]
+	JE	.duplicate
+.plot:
+	FLD	QWORD [REL .shrink]
+	FMUL	QWORD [RDX+32]
+	FSTP	QWORD [RDX+32]
+	MOV	EAX,1
+	ADD	RSP,40
 	RET
+.done:
+	XOR	EAX,EAX
+	ADD	RSP,40
+	RET
+.one:	DQ 1.0
+.grow:	DQ 0x3FF199999999999A
+.shrink: DQ 0x3FECCCCCCCCCCCCD
+%unmacro BEZIER_AXES 1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
