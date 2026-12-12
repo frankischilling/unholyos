@@ -12,6 +12,7 @@ uintptr_t gr_hline_source, gr_vline_source;
 uintptr_t gr_plot_source, gr_peek_source, gr_plot3b_source, gr_plot3_source;
 void GrHLineGuestHC(), GrVLineGuestHC();
 void GrPlotGuestHC(), GrPeekGuestHC(), GrPlot3BGuestHC(), GrPlot3GuestHC();
+void Code2SpriteElemHC(), Code2SpriteHC();
 }
 
 // GrPrimativesPoints.asm reads the packed HolyC color and context directly.
@@ -367,8 +368,15 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       HashSingleTableFind("ST_SPRITE_BITMAP_MENU",table,HTT_DEFINE_STR));
   if (!bitmap_menu || bitmap_menu->cnt!=27 || !bitmap_menu->data || !bitmap_menu->sub_idx)
     return sprite_bitmap;
-  constexpr const char *sprite_code="/Adam/Gr/SpriteCode.HC";
-  if (!AdamSourceLoad(sprite_code,retained_code))
+  constexpr const char *sprite_code = "/Adam/Gr/SpriteCode.HC";
+  static constexpr CAdamKernelSource write[]{
+      {"SpriteElem2Code", 2}, {"Sprite2Code", 2}};
+  static constexpr CAdamAdapter read[]{
+      {"Code2SpriteElem", 2, Code2SpriteElemHC},
+      {"Code2Sprite", 2, Code2SpriteHC}};
+  if (!AdamSourceLoad(sprite_code, retained_code) ||
+      !AdamStageKernelSources(table, startup.sprite_write, write) ||
+      !AdamStageSources(table, startup.sprite_read, read))
     return sprite_code;
   constexpr const char *sprite_sidebar="/Adam/Gr/SpriteSideBar.HC";
   if (!AdamSourceLoad(sprite_sidebar,retained_code))
@@ -406,6 +414,8 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
 
 void MakeGrAbort(const CGrStartup &startup)
 {
+  AdamUnstageSources(startup.sprite_read);
+  AdamUnstageSources(startup.sprite_write);
   AdamUnstageSources(startup.sprite_plot);
   if (startup.sprite_sizes)
     __atomic_store_n(startup.sprite_sizes, startup.old_sprite_sizes,

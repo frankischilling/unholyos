@@ -6,7 +6,7 @@
 static uint64_t SpriteCodeI32(const uint8_t *src)
 {
   int32_t n;
-  MemCpy(&n, src, sizeof(n));
+  __builtin_memcpy(&n, src, sizeof(n));
   return int64_t(n);
 }
 
@@ -15,7 +15,7 @@ static uint64_t SpriteCodeDegrees(const uint8_t *src)
   constexpr auto pi = std::bit_cast<uint64_t>(3.141592653589793);
   constexpr auto tau = std::bit_cast<uint64_t>(6.283185307179586);
   uint64_t angle;
-  MemCpy(&angle, src, sizeof(angle));
+  __builtin_memcpy(&angle, src, sizeof(angle));
   angle = F64RemBits(angle, tau);
   if (F64CompareBits(angle, pi) >= 0)
     angle = F64SubBits(angle, tau);
@@ -27,9 +27,16 @@ static uint64_t SpriteCodeDegrees(const uint8_t *src)
 static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
 {
   char buf[144];
+  if (!doc)
+    doc = DocPut();
+  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
+    return;
   auto type = *elem & SPG_TYPE_MASK;
   auto print = [&](const char *fmt, std::initializer_list<uint64_t> args = {}) {
-    DocPrintCpp(doc, fmt, args.size(), args.begin());
+    if (args.size())
+      DocPrintCpp(doc, fmt, args.size(), args.begin());
+    else
+      DocPutS(*doc, fmt, StrLen(fmt));
   };
   auto n = [elem](size_t offset) { return SpriteCodeI32(elem + offset); };
   constexpr auto x1 = offsetof(CSpritePt, x1), y1 = offsetof(CSpritePt, y1);
@@ -100,10 +107,10 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
   case SPT_BSPLINE2_CLOSED:
   case SPT_BSPLINE3_CLOSED: {
     bool spline = type != SPT_POLYLINE;
-    auto num = n(offsetof(CSpriteNumU8s, num));
+    int64_t num = n(offsetof(CSpriteNumU8s, num));
     auto *p = elem + sizeof(CSpriteNumU8s);
     print("{");
-    for (uint64_t i = 0; i < num; i++, p += spline ? 12 : 8) {
+    for (int64_t i = 0; i < num; i++, p += spline ? 12 : 8) {
       uint64_t x = SpriteCodeI32(p), y = SpriteCodeI32(p + 4);
       if (spline)
         print("(%d,%d,%d)", {x, y, SpriteCodeI32(p + 8)});
@@ -124,15 +131,16 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
     print("{(%d,%d),",
           {n(offsetof(CSpriteNumPtU8s, x)), n(offsetof(CSpriteNumPtU8s, y))});
     auto *p = elem + sizeof(CSpriteNumPtU8s);
-    auto num = n(offsetof(CSpriteNumPtU8s, num));
+    int64_t num = n(offsetof(CSpriteNumPtU8s, num));
     int col = 16;
-    for (uint64_t i = 0; i < num; i++) {
+    for (int64_t i = 0; i < num; i++) {
       unsigned shift = i * 3 & 7;
       auto *byte = p + i * 3 / 8;
       uint64_t value = *byte >> shift;
       if (shift > 5)
         value |= uint64_t(byte[1]) << (8 - shift);
-      print("%d", {value & 7});
+      char digit = '0' + (value & 7);
+      DocPutS(*doc, &digit, 1);
       if (++col >= 64 && i + 1 < num) {
         print("\n");
         col = 0;
@@ -142,19 +150,19 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
     break;
   }
   case SPT_BITMAP: {
-    uint64_t width = n(w), height = n(h), width_internal = (width + 7) & ~7ULL;
-    print("{(%d,%d):(%d,%d),\n", {n(x1), n(y1), width, height});
+    int64_t width = n(w), height = n(h), width_internal = (width + 7) & ~7LL;
+    print("{(%d,%d):(%d,%d),\n",
+          {n(x1), n(y1), uint64_t(width), uint64_t(height)});
     auto k = width_internal < 80 ? width_internal : 64;
     auto *p = elem + sizeof(CSpritePtWHU8s);
-    uint64_t col = 0;
-    for (uint64_t j = 0; j < height; j++)
-      for (uint64_t i = 0; i < width_internal; i++, p++) {
-        if (i >= width)
-          print("_");
-        else if (*p < 16)
-          print("%X", {*p});
-        else
-          print("%c", {CH_SHIFT_SPACE});
+    int64_t col = 0;
+    for (int64_t j = 0; j < height; j++)
+      for (int64_t i = 0; i < width_internal; i++, p++) {
+        // Each byte is a separate DolDoc insertion in SpriteElem2Code.
+        char ch = i >= width ? '_'
+                  : *p < 16  ? "0123456789ABCDEF"[*p]
+                             : CH_SHIFT_SPACE;
+        DocPutS(*doc, &ch, 1);
         if (++col >= k && (i + 1 < width_internal || j + 1 < height)) {
           print("\n");
           col = 0;
@@ -172,24 +180,24 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
              n(offsetof(CSpritePtMeshU8s, z))});
     else
       print("{FALSE,");
-    auto vertex_cnt = n(shift ? offsetof(CSpritePtMeshU8s, vertex_cnt)
+    int64_t vertex_cnt = n(shift ? offsetof(CSpritePtMeshU8s, vertex_cnt)
                               : offsetof(CSpriteMeshU8s, vertex_cnt));
-    auto tri_cnt = n(shift ? offsetof(CSpritePtMeshU8s, tri_cnt)
+    int64_t tri_cnt = n(shift ? offsetof(CSpritePtMeshU8s, tri_cnt)
                            : offsetof(CSpriteMeshU8s, tri_cnt));
     auto *p = elem + (shift ? sizeof(CSpritePtMeshU8s) : sizeof(CSpriteMeshU8s));
     int col = shift ? 1 : 0;
-    for (uint64_t i = 0; i < vertex_cnt; i++, p += 12) {
+    for (int64_t i = 0; i < vertex_cnt; i++, p += sizeof(CD3I32)) {
       print("(%d,%d,%d)",
             {SpriteCodeI32(p), SpriteCodeI32(p + 4), SpriteCodeI32(p + 8)});
       if (i + 1 < vertex_cnt)
         print(",");
       if (++col == 4) {
-        print("\t//%d\n", {i});
+        print("\t//%d\n", {uint64_t(i)});
         col = 0;
       }
     }
     print(":");
-    for (uint64_t i = 0; i < tri_cnt; i++, p += sizeof(CMeshTri)) {
+    for (int64_t i = 0; i < tri_cnt; i++, p += sizeof(CMeshTri)) {
       print("(%s,%d,%d,%d)",
             {reinterpret_cast<uintptr_t>(Color2StrCpp(buf, SpriteCodeI32(p))),
              SpriteCodeI32(p + 4), SpriteCodeI32(p + 8), SpriteCodeI32(p + 12)});
@@ -207,11 +215,19 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
   print(";\n");
 }
 
+extern "C" void SpriteElem2CodeCpp(CDoc *doc, const CSprite *tmpg)
+{
+  if (tmpg)
+    SpriteElem2Code(doc, &tmpg->type);
+}
+
 extern "C" void Sprite2CodeCpp(CDoc *doc, const uint8_t *elems)
 {
-  size_t available = SpriteSize(elems, INT64_MAX);
-  for (size_t pos = 0; pos < available && (elems[pos] & SPG_TYPE_MASK);) {
-    SpriteElem2Code(doc, elems + pos);
-    pos += SpriteElemSize(elems + pos, available - pos);
+  while (elems && (*elems & SPG_TYPE_MASK)) {
+    SpriteElem2Code(doc, elems);
+    const auto bytes = SpriteRecordStep(elems);
+    if (bytes <= 0)
+      break;
+    elems += bytes;
   }
 }

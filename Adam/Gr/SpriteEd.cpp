@@ -682,14 +682,14 @@ extern "C" bool SpriteEdTextCpp(CSprite **_head, int64_t *_cur_elem_num)
   Free(elems);
 
   bool accepted = false;
-  while (SpriteEdTextPopUp(doc)) {
+  while (doc && SpriteEdTextPopUp(doc)) {
     auto *errors = DocNewCpp(nullptr, nullptr);
     if (!errors)
       break;
     task->put_doc = errors;
     DocPrintCpp(errors, "$WW,1$", 0, nullptr);
     int64_t size;
-    elems = Code2SpriteCpp(doc, &size);
+    elems = Code2Sprite(doc, &size);
     auto *head = Sprite2SpriteQue(elems, size);
     Free(elems);
     if (!head)
