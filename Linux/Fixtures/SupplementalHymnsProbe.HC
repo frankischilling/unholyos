@@ -18,7 +18,8 @@ U0 HymnPreview(CDirEntry *de)
   MusicSettingsRst;
   task=SingleSong(msg,"Hymn");
   Free(msg);
-  limit=tS+4.0;
+  // Some songs open a document and read a passage before calling Play.
+  limit=tS+20.0;
   while (TaskValidate(task) && tS<limit && !record[31]) {
     while (event->next!=head && !record[31]) {
       event=event->next;
