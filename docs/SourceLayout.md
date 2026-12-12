@@ -57,6 +57,15 @@ cursor before typing a new prefix. Both native toolchains and the original
 DVD report the same reset flags (`0x1000400C00`); the test checks the form,
 minimum-size and cursor flags, not exact pane dimensions.
 
+UnholyOS extends `Adam/DolDoc/DocRecalc.HC::DocRecalc` for C++ and NASM.
+`DocSource.hpp` selects the mode by the last extension. `DocHighlight.cpp`
+uses the existing cell palette and carries comment and quote state between
+entries. In these two modes the comment depth byte holds the opening quote
+while a string is active. HolyC keeps the original `DocHighlight` interface
+and nested comments. `DocFile.cpp::DocRead` treats dollars as text, omits
+cursor markers and chooses LF or CRLF from the first newline. Saving a file
+with mixed line endings normalizes them to that choice.
+
 `Adam/DolDoc/DocBin.asm` and `Adam/DolDoc/DocPutS.asm` supply the stack adapters
 for `DocBinDel`, `DocDump`, `DocD`, `DocDm` and `DocPutLine`. The binary delete
 operation releases the resource when the last user drops it. `DocHex.cpp`
