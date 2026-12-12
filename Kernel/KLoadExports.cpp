@@ -242,7 +242,7 @@ void KbdMsEvtTimeHC(),KbdMsHndlrHC(),KbdMsgsQueHC();
 void KeyDescSetHC(),KeyDevAddHC(),KeyDevRemHC(),CtrlAltCBSetHC();
 void CtrlAltZHC(),Scrn2ClipHC(),CtrlAltSHC();
 void GridInitHC(),MsUpdateHC(),MsSetHC();
-void GrPaletteColorSetHC(),GrPaletteColorGetHC();
+void GrPaletteIndicesSetHC(), GrPaletteColorSetHC(), GrPaletteColorGetHC();
 void GrPaletteGetHC(),GrPaletteSetHC(),PaletteSetStdHC();
 void GrUpdateTaskODEsHC(),GrUpdateTaskWinHC(),GrUpdateTasksHC();
 void GrFixZoomScaleHC(),GrZoomInScrnHC(),GrUpdateTextBGHC(),GrUpdateTextFGHC();

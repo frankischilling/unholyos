@@ -326,9 +326,19 @@ saved registers, and stack cleanup.
 
 The shared `HC_FRAME_ENTER`, `HC_FRAME_CALL`, `HOLYC_CPP`, and
 `HOLYC_PRINT` macros are in `Kernel/KernelA.inc`.
-`Kernel/KUtils.asm` includes them for its remaining adapters;
-it no longer owns the compiler adapters. The definitions emit
-instructions only where an adapter invokes them.
+`Kernel/KUtils.asm` includes them for its remaining adapters. The test
+kernel reached the DVD loader at `0x96600` when the native palette and
+text functions were added. The address follows the boot stack and loader
+sizes in `Adam/Opt/Boot/BootDVD.HC::BOOT_HIGH_LOC_DVD`.
+
+To keep that boundary, selected fixed-argument wrappers in `KUtils.asm`
+share the last five register pops and the return instruction. Each direct
+call still returns into its own wrapper. A jump selects one of seven
+epilogues by argument count. Each restores RSP from RBP, pops R11, R10,
+RDI, RSI and RBP and removes exactly eight bytes per argument. The main
+graphics group, calls that widen the result and calls with more than six
+arguments keep their inline epilogues. Variadic wrappers still leave
+argument cleanup to the caller.
 
 `Kernel/KLoad.cpp` publishes 45 explicit native function addresses
 under `__unholyos_sysv.`. Their suffixes follow the source entry
@@ -1352,10 +1362,15 @@ range. `CBGR48` preserves the blue, green, red, and padding words and
 crosses the HolyC call boundary in one 64-bit argument slot or return register.
 
 The original `GrPalette.HC` owns the standard, grayscale, and rainbow
-arrays and defines `ST_RAINBOW_10` during Adam startup. `GrInit2` uses the
-source-owned standard palette and installs the original `PaletteSetStd`
-entry in `fp_set_std_palette`. Native device contexts copy and compare the
-same standard palette array when they reset, save, and load. AOT modules
+arrays and defines `ST_RAINBOW_10` during Adam startup. Adam binds all six
+functions to native entries before loading `GrDC.HC`. The private
+`GrPaletteIndicesSet` resets the attribute controller's index latch,
+writes the 16 identity pairs and finishes with the original dummy write
+and status read. It holds `SEMA_VGA` through the last read.
+`GrInit2` uses the source-owned standard palette and installs the native
+`PaletteSetStd` entry in `fp_set_std_palette`. Native device contexts copy
+and compare the same standard palette array when they reset, save, and
+load. AOT modules
 resolve the three arrays by name through Adam's namespace at load time.
 `Kernel/KTask.HC::TaskEnd` calls that hook when the focused task exits.
 UnholyOS exposes the same slot and restores the palette after it clears focus.
@@ -2833,6 +2848,13 @@ the control in the desktop task's queue. A click reaches it only where a
 foreground window leaves the desktop uncovered.
 `Adam/Gr/GrTextBase.asm` clips and writes text cells.
 `Adam/Gr/GrTextBase.cpp` fills rectangles and draws the original CP437 frame.
+`TextBorder` writes the four corners, the horizontal edges and then the
+vertical edges. A frame entirely inside the scrolled window and screen
+needs just one bounds check. Clipped frames still go through `TextChar`.
+The `solid` byte in `GrTextBase.HC::TextBorder` selects an offset in
+`text.border_chars`. Offsets 2 and 3 work alongside 0 and 1. Larger
+offsets would read past the 16-byte table for the last corner. The
+native routine uses offset 1 for those out-of-range inputs.
 `Adam/Gr/GrInitB.cpp` builds the byte masks and repeated colors from
 `GrSetUpTables`. `GrUpdateTextFG` in `Adam/Gr/GrScrn.cpp` passes visible
 glyphs to `Adam/Gr/GrAsm.asm::GrRopEquU8NoClipping`. It blends eight
@@ -6159,12 +6181,14 @@ string literals, and releases them along with the private tables if
 startup fails.
 
 The original `Gr/GrTextBase.HC` assembles the four `_TEXT_*` labels
-against the live `gr.text_base` member and supplies `TextPrint`,
-`TextBorder`, and `TextRect` in HolyC. The compiler resolves typed
+against the live `gr.text_base` member. Their typed aliases keep the
+assembled entry points. Adam binds `TextPrint`, `TextBorder` and
+`TextRect` to native code before it loads `GrAsm.HC`. The caller cleans
+up the variable argument list for `TextPrint`. The compiler resolves typed
 global member addresses in JIT assembly and for data in an AOT module.
 External AOT relocations still use the original patch format, which
 has no field for an imported member offset. The native rectangle fill
-uses the same row-wise `MemSetU32` operation as the original routine.
+uses `MemSetU32` once per clipped row and combines consecutive full rows.
 
 The original `Gr/GrAsm.HC` assembles the scanline copy and flush,
 four-plane packing, window coverage, and foreground glyph routines during
@@ -6172,7 +6196,8 @@ Adam startup. The five `_extern` declarations bind to labels in its retained
 machine code. Guest calls use the original HolyC stack conventions. The
 native renderer uses `Gr/GrAsm.asm` and `Gr/GrScrn.cpp` for its optimized
 packing and batched VGA writes. `Gr/GrPalette.HC` publishes the source-owned
-arrays and DAC routines. `Gr/GrDC.HC` follows it and supplies device
+arrays and the signatures for the native DAC routines. `Gr/GrDC.HC`
+follows it and supplies device
 contexts, transforms, and GR file routines. The AOT compiler can use
 the original `GR_FILE_MAX` definition. Adam includes the original
 `Gr/GrInitB.HC` next. It compiles the whole file before calling
