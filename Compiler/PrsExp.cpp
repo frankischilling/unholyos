@@ -581,6 +581,14 @@ private:
     return value != NO_IC && coc.code[value].code == IC_DEREF;
   }
 
+  bool AssignmentTarget(uint32_t value) const
+  {
+    if (!IsLValue(value))
+      return false;
+    auto *cls = coc.code[value].cls;
+    return !cls || ClassRawType(*cls) != RT_AGGREGATE;
+  }
+
   const char *LastClass(const CIntermediateCode &node)
   {
     // PrsFunCall in PrsExp.HC reads the class after OptFixSizeOf.
@@ -1020,8 +1028,7 @@ private:
       expr.max = expr.left;
     const bool assignment = op.code == IC_ASSIGN || ICIsCompoundAssign(op.code);
     auto *left_cls = coc.code[left].cls;
-    if (assignment && (!IsLValue(left) ||
-                       (left_cls && ClassRawType(*left_cls) == RT_AGGREGATE)))
+    if (assignment && !AssignmentTarget(left))
       return Error("Invalid lval at ");
     uint32_t right = Expression(op.precedence, depth + 1, expr);
     if (right == NO_IC)
@@ -1040,6 +1047,21 @@ private:
       }
       return Add({0, left, right, op.code, coc.code[left].type, false, false,
                   true, NO_IC, cls});
+    }
+    // PrsExpression2 replaces the final dereference with IC_NOP1 before
+    // PE_POP_HIGHER reduces pending arithmetic. The resulting integer is
+    // the address of the assignment, with offsets measured in bytes.
+    if ((op.code == IC_SHL || op.code == IC_SHR ||
+         (IC_MUL <= op.code && op.code <= IC_SUB)) &&
+        AssignmentTarget(right) &&
+        PrsBinaryOp(cc.token).precedence == PREC_ASSIGN &&
+        IsInt(coc.code[left].type) && !(left_cls && left_cls->ptr_stars_cnt)) {
+      auto *cls = FindType("I64", cc.htc.hash_table_lst);
+      if (!cls)
+        return NO_IC;
+      auto addr = Add(
+          {0, left, coc.code[right].left, op.code, RT_I64, false, false, true});
+      return coc.LValue(addr, *cls);
     }
     return PrsBinaryValue(coc, cc.htc.hash_table_lst, left, right, op.code);
   }

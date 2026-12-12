@@ -412,6 +412,7 @@ import holyc Sprite3HC Sprite3
 import holyc SpriteExtentsHC SpriteExtents
 import holyc GrBlotHC GrBlot
 import holyc GrPlotHC GrPlot
+import holyc GrPlot3BHC GrPlot3B
 import holyc GrPlot3HC GrPlot3
 import holyc GrFloodFillHC GrFloodFill
 import holyc DCCopyHC DCCopy

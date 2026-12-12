@@ -26,10 +26,16 @@ struct CGrAdapter
 // GrPrimativesPoints.asm reads the packed HolyC color and context directly.
 static_assert(offsetof(CDC, bkcolor) == 164 && offsetof(CDC, brush) == 192 &&
               offsetof(CDC, thick) == 228 &&
-              offsetof(CDC, collision_cnt) == 304);
+              offsetof(CDC, collision_cnt) == 304 &&
+              offsetof(CDC, win_task) == 368);
+static_assert(offsetof(CTask, pix_left) == 0xD0 &&
+              offsetof(CTask, pix_right) == 0xD8 &&
+              offsetof(CTask, pix_top) == 0xE8 &&
+              offsetof(CTask, pix_bottom) == 0xF0);
 static_assert(DCF_TRANSFORMATION == 0x100 && DCF_SYMMETRY == 0x200 &&
               DCF_LOCATE_NEAREST == 0x800 && DCF_DONT_DRAW == 0x1000 &&
-              DCF_SCRN_BITMAP == 0x4000 && DCF_RECORD_EXTENTS == 0x10000);
+              DCF_SCRN_BITMAP == 0x4000 && DCF_RECORD_EXTENTS == 0x10000 &&
+              DCF_ON_TOP == 0x20000);
 static_assert(ROPB_EQU == 0 && ROPB_XOR == 1 && ROPB_COLLISION == 2 &&
               ROPB_MONO == 3 && ROPF_DITHER == 0x40000000 &&
               ROPF_PROBABILITY_DITHER == 0x80000000 && TRANSPARENT == 0xFF);

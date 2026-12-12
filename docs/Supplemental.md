@@ -160,6 +160,13 @@ build/Linux/TestBoot --supplemental-bmp-view-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/stock-bmp-view
 ```
 
+`make test-bling` runs the original `Sup1Graphics/Bling.HC` with
+`Seed(12345)`. The test drags the mouse beyond the control's upper edge,
+then across all three sliders before releasing it. It compares the full
+640 by 480 bitmap at startup, after the drag and after Space. Escape
+restores the control list and task settings. `TestBoot --bling-reference`
+transfers the unchanged program to the stock guest.
+
 All nine `Sup1Games` projects have interactive regression tests using their
 unmodified HolyC sources:
 
