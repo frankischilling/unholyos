@@ -114,6 +114,36 @@ static void ICModr2(CCodeBytes &code,const CModr &modr,int32_t disp)
   ICImm(code,static_cast<uint32_t>(disp),modr.disp_size);
 }
 
+static uint8_t ICUpdateOpcode(uint8_t op)
+{
+  switch (op) {
+  case IC_AND:
+    return 0x21;
+  case IC_OR:
+    return 0x09;
+  case IC_XOR:
+    return 0x31;
+  case IC_ADD:
+    return 0x01;
+  case IC_SUB:
+    return 0x29;
+  default:
+    return 0;
+  }
+}
+
+CCodeBytes ICUpdateReg(CICode op, uint8_t dst, uint8_t src)
+{
+  const auto opcode = ICUpdateOpcode(op);
+  if (!opcode || dst >= 16 || src >= 16)
+    return {};
+  CCodeBytes code{};
+  ICU8(code, 0x48 | (src >= 8 ? 4 : 0) | (dst >= 8));
+  ICU8(code, opcode);
+  ICU8(code, 0xC0 | ((src & 7) << 3) | (dst & 7));
+  return code;
+}
+
 CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
                     uint8_t shift,int32_t disp,uint8_t group,uint8_t update_reg)
 {
@@ -150,6 +180,8 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       break;
     case CMemOp::CmpImm8:
     case CMemOp::CmpImmFull:
+    case CMemOp::AddImm8:
+    case CMemOp::AddImmFull:
       if (!IsInt(type))
         return {};
       break;
@@ -162,16 +194,9 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
         return {};
       break;
     case CMemOp::Update:
-      if (!wide || !IsInt(type))
+      update_opcode=ICUpdateOpcode(group);
+      if (!wide || !IsInt(type) || !update_opcode)
         return {};
-      switch (group) {
-        case IC_AND: update_opcode=0x21; break;
-        case IC_OR:  update_opcode=0x09; break;
-        case IC_XOR: update_opcode=0x31; break;
-        case IC_ADD: update_opcode=0x01; break;
-        case IC_SUB: update_opcode=0x29; break;
-        default: return {};
-      }
       break;
     case CMemOp::FltLoad:
     case CMemOp::FltStore:
@@ -196,6 +221,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
 
   CCodeBytes code{};
   if (width==2 && (op==CMemOp::Store || op==CMemOp::StoreImm || op==CMemOp::IncDec ||
+                   op==CMemOp::AddImm8 || op==CMemOp::AddImmFull ||
                    op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull))
     ICU8(code,0x66);
   if (modr.rex)
@@ -243,7 +269,9 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       break;
     case CMemOp::CmpImm8:
     case CMemOp::CmpImmFull:
-      ICU8(code,width==1?0x80:op==CMemOp::CmpImm8?0x83:0x81);
+    case CMemOp::AddImm8:
+    case CMemOp::AddImmFull:
+      ICU8(code,width==1?0x80:op==CMemOp::CmpImm8 || op==CMemOp::AddImm8?0x83:0x81);
       break;
     case CMemOp::CmpRegMem:
     case CMemOp::CmpMemReg:

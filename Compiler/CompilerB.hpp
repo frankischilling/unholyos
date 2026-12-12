@@ -770,6 +770,27 @@ bool ICLoadAsmAddr(CCodeOut &out,const CIntermediateCode &node,uint8_t reg=0);
 void ICBinaryAsmAddr(CCodeOut &out,CICode op,const CIntermediateCode &left,
                      const CIntermediateCode &right);
 bool ICAsmDistanceResult(CCodeOut &out,CICode op,bool use_r9);
+enum class CValueUse
+{
+  Value,
+  ToI64,
+  Convert
+};
+bool EmitValue(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
+               unsigned depth, unsigned slots, CRawType type,
+               CValueUse use = CValueUse::Value);
+constexpr bool ICIsAddEct(CICode op)
+{
+  return op == IC_ADD || op == IC_AND || op == IC_OR || op == IC_XOR;
+}
+bool ICAddSubStore(CCodeOut &out, const CIntermediateCode *code,
+                   const CIntermediateCode &rhs, CRawType type,
+                   const CDirectAddress &dst);
+bool ICRegBitEqu(CCodeOut &out, CICode op, uint8_t reg, uint64_t value);
+bool ICRegArithmetic(CCodeOut &out, const CIntermediateCode *code,
+                     const CIntermediateCode &rhs, uint8_t reg);
+bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
+                    const CIntermediateCode &node, unsigned stack_slots);
 void ICBinaryOperands(CCodeOut &out,bool use_r9);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
 uint8_t FltArithGroup(CICode op,bool reverse);

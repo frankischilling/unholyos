@@ -226,8 +226,6 @@ static bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index
   return true;
 }
 
-enum class CValueUse { Value, ToI64, Convert };
-
 static bool ForwardLoad(const CIntermediateCode *code,
                         const CIntermediateCode &source)
 {
@@ -256,9 +254,8 @@ static bool ForwardLoad(const CIntermediateCode *code,
          node.code==IC_DATA_ADDR || (node.code==IC_IMM_I64 && node.data<=INT32_MAX);
 }
 
-static bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
-                      unsigned depth,unsigned slots,CRawType type,
-                      CValueUse use=CValueUse::Value)
+bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
+               unsigned depth,unsigned slots,CRawType type,CValueUse use)
 {
   index=ICF64Value(code,index);
   const auto &node=code[index];
@@ -365,9 +362,6 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
     return false;
   CDirectAddress direct;
   const bool memory=DirectAddress(code,source,direct);
-  if (!memory && !source.local_reg && source.code!=IC_IMM_I64)
-    return false;
-
   // ICAssign writes the destination register directly. ICMov drops a self-copy.
   CCodeOut::CSourceLine line(out,node.line_num);
   if (memory) {
@@ -376,6 +370,9 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
                direct.disp,target.local_reg);
   } else if (source.code==IC_IMM_I64)
     out.MoveImmediate(target.local_reg,source.data);
+  else if (!source.local_reg)
+    return !used && TypeSize(target.type)==8 &&
+           ICRegArithmetic(out,code,source,target.local_reg);
   else if (target.local_reg!=source.local_reg)
     out.LocalMove(target.local_reg,source.local_reg);
   if (used)
@@ -383,26 +380,45 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
-static bool EmitDirectMemAssign(CCodeOut &out,const CIntermediateCode *code,
-                                 const CIntermediateCode &node)
+static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
+                                const CIntermediateCode &node,
+                                unsigned stack_slots)
 {
-  if (node.code!=IC_ASSIGN || node.locked)
+  if (node.code != IC_ASSIGN || node.locked)
     return false;
-  const auto &target=code[node.left],&source=code[node.right];
-  auto reg=ICLocalReg(source);
-  CDirectAddress dst,src;
-  if (node.type!=target.type || !IsInt(target.type) || !IsInt(source.type) ||
-      !DirectAddress(code,target,dst) || (!reg && !DirectAddress(code,source,src)))
+  const auto &target = code[node.left], &source = code[node.right];
+  auto reg = ICLocalReg(source);
+  CDirectAddress dst, src;
+  if (node.type != target.type || !IsInt(target.type) || !IsInt(source.type) ||
+      !DirectAddress(code, target, dst))
     return false;
 
-  // ICMov stages a memory source through RBX and leaves RAX alone.
-  CCodeOut::CSourceLine line(out,node.line_num);
-  if (!reg) {
-    reg=3;
-    CCodeOut::CSourceLine source_line(out,source.line_num);
-    out.Memory(CMemOp::Load,source.type,src.base,src.index,src.shift,src.disp,reg);
+  const bool memory = !reg && DirectAddress(code, source, src);
+  CCodeOut::CSourceLine line(out, node.line_num);
+  if (!reg && !memory) {
+    if (ICAddSubStore(out, code, source, target.type, dst))
+      return true;
+    unsigned budget = 128;
+    if ((!ICIsAddEct(source.code) && source.code != IC_SUB &&
+         source.code != IC_SHL_CONST && source.code != IC_SHR_CONST) ||
+        !OptStableStoreValue(code, node.right, budget))
+      return false;
   }
-  out.Memory(CMemOp::Store,target.type,dst.base,dst.index,dst.shift,dst.disp,reg);
+  if (memory) {
+    // ICMov stages a memory source through RBX and leaves RAX alone.
+    reg = 3;
+    CCodeOut::CSourceLine source_line(out, source.line_num);
+    out.Memory(CMemOp::Load, source.type, src.base, src.index, src.shift,
+               src.disp, reg);
+  } else if (!reg && !ICRegArithmetic(out, code, source, 0)) {
+    // ICAssign stores the low bytes directly. The arithmetic result stays in
+    // RAX.
+    if (!EmitValue(out, code, node.right, 1, stack_slots, target.type,
+                   CValueUse::Convert))
+      out.failed = true;
+  }
+  out.Memory(CMemOp::Store, target.type, dst.base, dst.index, dst.shift,
+             dst.disp, reg);
   return true;
 }
 
@@ -796,6 +812,10 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op==IC_GET_RAX) return true;
+  if (op==IC_SET_RAX && code[node.left].code==IC_IMM_I64) {
+    out.MoveImmediate(0,code[node.left].data);
+    return true;
+  }
   if (op == IC_RIP) {
     out.RipAddress();
     return !out.failed;
@@ -1335,6 +1355,11 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (node.asm_distance && IsInt(left) && IsInt(right) &&
       ICAsmDistanceResult(out,op,use_r9))
     return true;
+  if (use_r9 && ICIsAddEct(op)) {
+    out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,9}));
+    out.r9_live=false;
+    return true;
+  }
   ICBinaryOperands(out,use_r9);
   if (!logical && (left == RT_F64 || right == RT_F64 || op == IC_POWER))
     FltBinary(out, node, left, right, stack_slots);
@@ -1667,40 +1692,14 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
           }
         }
         if (EmitLocalRegAssign(out,code,expression,false) ||
-            EmitDirectMemAssign(out,code,expression) ||
+            EmitDirectMemAssign(out,code,expression,stack_slots) ||
             EmitMemImmediateAssign(out,code,expression,false) ||
             EmitRaxAssign(out,code,expression,false) ||
-            EmitLocalAddSubConst(out,code,expression,false,1,stack_slots)) {
+            EmitLocalAddSubConst(out,code,expression,false,1,stack_slots) ||
+            ICAddSubEctEqu(out,code,expression,stack_slots)) {
           if (out.failed)
             return false;
           break;
-        }
-        if (IC_AND_EQU<=expression.code && expression.code<=IC_SUB_EQU &&
-            !expression.locked) {
-          const auto &target=code[expression.left],&rhs=code[expression.right];
-          const auto rhs_reg=ICLocalReg(rhs);
-          const bool qword=expression.type==target.type &&
-              IsInt(target.type) && TypeSize(target.type)==8 &&
-              IsInt(rhs.type) && TypeSize(rhs.type)==8;
-          CDirectAddress direct;
-          if (qword && rhs_reg && DirectAddress(code,target,direct)) {
-            CCodeOut::CSourceLine source(out,expression.line_num);
-            out.Memory(CMemOp::Update,target.type,direct.base,direct.index,direct.shift,
-                       direct.disp,ICCompoundOp(expression.code),rhs_reg);
-            if (out.failed) return false;
-            break;
-          }
-          if (qword && target.local_reg &&
-              (rhs_reg || rhs.code==IC_CALL || rhs.code==IC_CALL_INDIRECT)) {
-            CCodeOut::CSourceLine source(out,expression.line_num);
-            if (!rhs_reg && !EmitValue(out,code,expression.right,1,stack_slots,rhs.type))
-              return false;
-            // ICAddSubEctEqu writes the destination register in place.
-            const COptRhs arg{COptRhsKind::Reg,0,rhs_reg};
-            out.Instruction(ICBinaryRhs(ICCompoundOp(expression.code),arg,
-                                        target.local_reg));
-            break;
-          }
         }
       }
       [[fallthrough]];

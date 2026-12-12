@@ -1,5 +1,120 @@
 #include "CompilerB.hpp"
 
+static bool ICAddSubEctImm(CCodeOut &out, CICode op, uint8_t reg,
+                           uint64_t value)
+{
+  if (op == IC_SUB) {
+    value = 0 - value;
+    op = IC_ADD;
+  }
+  if (value != uint64_t(int64_t(int32_t(value))))
+    return false;
+  if (!value && op != IC_AND)
+    return true;
+  if (op == IC_ADD && (value == 1 || value == UINT64_MAX))
+    out.Bytes(reg >= 8 ? 0x49 : 0x48, 0xFF,
+              (value == 1 ? 0xC0 : 0xC8) | (reg & 7));
+  else
+    out.Instruction(
+        ICBinaryRhs(op, {COptRhsKind::Imm32, int32_t(value), 0}, reg));
+  return true;
+}
+
+bool ICAddSubStore(CCodeOut &out, const CIntermediateCode *code,
+                   const CIntermediateCode &rhs, CRawType type,
+                   const CDirectAddress &dst)
+{
+  const auto width = TypeSize(type);
+  if (rhs.left == NO_IC || rhs.locked)
+    return false;
+  uint64_t delta;
+  if (rhs.code == IC_ADD_CONST || rhs.code == IC_SUB_CONST)
+    delta = rhs.data;
+  else if ((rhs.code == IC_ADD || rhs.code == IC_SUB) && rhs.right != NO_IC &&
+           code[rhs.right].code == IC_IMM_I64)
+    delta = code[rhs.right].data;
+  else
+    return false;
+  const auto reg = ICLocalReg(code[rhs.left]);
+  if (!reg || TypeSize(code[rhs.left].type) != 8)
+    return false;
+  if (rhs.code == IC_SUB || rhs.code == IC_SUB_CONST)
+    delta = 0 - delta;
+  // OptIC4 folds addition from a pointer-capable register into IC_LEA.
+  // ICLea uses RCX for a folded memory destination. A plain pointer
+  // dereference still receives the expression result in RAX.
+  const bool indirect = dst.base != 5 && dst.index == 16 && !dst.disp;
+  if (reg != 12 && reg != 13 && delta == uint64_t(int64_t(int32_t(delta))) &&
+      (rhs.code == IC_ADD_CONST || indirect)) {
+    const uint8_t tmp = indirect ? 0 : 1;
+    out.Memory(CMemOp::Lea, RT_I64, reg, 16, 0, int32_t(delta), tmp);
+    out.Memory(CMemOp::Store, type, dst.base, dst.index, dst.shift, dst.disp,
+               tmp);
+    return true;
+  }
+  if (width >= 8 || indirect)
+    return false;
+  // ICAddSubEctImm copies the register at the result width before the update.
+  out.Memory(CMemOp::Store, type, dst.base, dst.index, dst.shift, dst.disp,
+             reg);
+  if (delta == 1 || delta == UINT64_MAX)
+    out.Memory(CMemOp::IncDec, type, dst.base, dst.index, dst.shift, dst.disp,
+               delta != 1);
+  else if (delta) {
+    const bool short_imm =
+        width == 1 || delta == uint64_t(int64_t(int8_t(delta)));
+    out.Memory(short_imm ? CMemOp::AddImm8 : CMemOp::AddImmFull, type, dst.base,
+               dst.index, dst.shift, dst.disp);
+    out.Immediate(delta, short_imm ? 1 : width);
+  }
+  return true;
+}
+
+bool ICRegArithmetic(CCodeOut &out, const CIntermediateCode *code,
+                     const CIntermediateCode &rhs, uint8_t reg)
+{
+  const auto op = rhs.code;
+  if (TypeSize(rhs.type) != 8 || rhs.locked || rhs.left == NO_IC ||
+      (!ICIsAddEct(op) && op != IC_SHL_CONST && op != IC_SHR_CONST))
+    return false;
+  const auto left = ICLocalReg(code[rhs.left]);
+  if (!left || TypeSize(code[rhs.left].type) != 8)
+    return false;
+  if (op == IC_SHL_CONST || op == IC_SHR_CONST) {
+    if (left != reg)
+      out.LocalMove(reg, left);
+    const auto group = op == IC_SHL_CONST     ? 0xE0
+                       : IsUnsigned(rhs.type) ? 0xE8
+                                              : 0xF8;
+    out.Bytes(reg >= 8 ? 0x49 : 0x48, rhs.data == 1 ? 0xD1 : 0xC1,
+              group | (reg & 7));
+    if (rhs.data != 1)
+      out.Bytes(rhs.data);
+    return true;
+  }
+  if (rhs.right == NO_IC || !IsInt(code[rhs.right].type))
+    return false;
+  const auto &right = code[rhs.right];
+  if (right.code == IC_IMM_I64) {
+    if (reg == left)
+      return ICAddSubEctImm(out, op, reg, right.data);
+    if (op == IC_ADD)
+      return false;
+    out.MoveImmediate(reg, right.data);
+    out.Instruction(ICBinaryRhs(op, {COptRhsKind::Reg, 0, left}, reg));
+    return true;
+  }
+  auto src = ICLocalReg(right);
+  if (!src || TypeSize(right.type) != 8)
+    return false;
+  if (reg == src && reg != left)
+    src = left;
+  else if (reg != left)
+    out.LocalMove(reg, left);
+  out.Instruction(ICBinaryRhs(op, {COptRhsKind::Reg, 0, src}, reg));
+  return true;
+}
+
 uint8_t CmpCondition(CICode op, bool uns)
 {
   switch (op) {
@@ -126,6 +241,44 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
   }
 }
 
+bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
+                    const CIntermediateCode &node, unsigned stack_slots)
+{
+  if (node.code < IC_AND_EQU || node.code > IC_SUB_EQU || node.locked)
+    return false;
+  const auto &target = code[node.left], &rhs = code[node.right];
+  if (node.type != target.type || !IsInt(target.type) ||
+      TypeSize(target.type) != 8 || !IsInt(rhs.type) || TypeSize(rhs.type) != 8)
+    return false;
+  const auto reg = ICLocalReg(rhs), dst = ICLocalReg(target);
+  const auto op = ICCompoundOp(node.code);
+  CDirectAddress direct;
+  if (!dst) {
+    if (!reg || !DirectAddress(code, target, direct))
+      return false;
+    CCodeOut::CSourceLine line(out, node.line_num);
+    out.Memory(CMemOp::Update, target.type, direct.base, direct.index,
+               direct.shift, direct.disp, op, reg);
+    return true;
+  }
+  CCodeOut::CSourceLine line(out, node.line_num);
+  if (rhs.code == IC_IMM_I64)
+    return ICRegBitEqu(out, op, dst, rhs.data) ||
+           ICAddSubEctImm(out, op, dst, rhs.data);
+  if (!reg) {
+    if (rhs.code != IC_CALL && rhs.code != IC_CALL_INDIRECT &&
+        !ICIsAddEct(rhs.code) && rhs.code != IC_SUB &&
+        rhs.code != IC_SHL_CONST && rhs.code != IC_SHR_CONST)
+      return false;
+    if (!EmitValue(out, code, node.right, 1, stack_slots, rhs.type)) {
+      out.failed = true;
+      return true;
+    }
+  }
+  out.Instruction(ICUpdateReg(op, dst, reg));
+  return true;
+}
+
 bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
                     const void *rip_symbol,int32_t disp,bool used,uint8_t local_reg)
 {
@@ -169,7 +322,10 @@ bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
     result=local_reg?local_reg:1;
     if (!local_reg && !memory(CMemOp::Load,result))
       return false;
-    out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,0},result));
+    if (local_reg && !used && TypeSize(type)==8)
+      out.Instruction(ICUpdateReg(op,result,0));
+    else
+      out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,0},result));
   }
   if ((!local_reg || result!=local_reg) && !memory(CMemOp::Store,result))
     return false;

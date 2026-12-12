@@ -93,7 +93,24 @@ void AddressBytes()
         {0x48,0xC7,0x85,0,0xFF,0xFF,0xFF},"MOV qword [RBP-256],imm32");
   Check(!ICModr1(store_imm,RT_F64,5,16,0,-8).count,
         "Reject floating immediate store");
-  const auto update=CMemOp::Update;
+  const auto add8 = CMemOp::AddImm8, add_full = CMemOp::AddImmFull;
+  Bytes(ICModr1(add8, RT_U8, 7, 16, 0, 1), {0x80, 0x47, 0x01},
+        "ADD byte [RDI+1],imm8");
+  Bytes(ICModr1(add_full, RT_U16, 7, 12, 1, 0), {0x66, 0x42, 0x81, 0x04, 0x67},
+        "ADD word [RDI+R12*2],imm16");
+  Bytes(ICModr1(add8, RT_I32, 13, 16, 0, 0), {0x41, 0x83, 0x45, 0x00},
+        "ADD dword [R13],imm8");
+  Bytes(ICModr1(add_full, RT_U32, 7, 16, 0, 4), {0x81, 0x47, 0x04},
+        "ADD dword [RDI+4],imm32");
+  Check(!ICModr1(add_full, RT_F64, 7, 16, 0, 0).count,
+        "Reject floating immediate add");
+  const auto update = CMemOp::Update;
+  Bytes(ICUpdateReg(IC_ADD, 11, 0), {0x49, 0x01, 0xC3}, "ADD R11,RAX");
+  Bytes(ICUpdateReg(IC_SUB, 6, 15), {0x4C, 0x29, 0xFE}, "SUB RSI,R15");
+  Bytes(ICUpdateReg(IC_AND, 14, 10), {0x4D, 0x21, 0xD6}, "AND R14,R10");
+  Check(!ICUpdateReg(IC_MUL, 6, 7).count && !ICUpdateReg(IC_ADD, 6, 16).count &&
+            !ICUpdateReg(IC_SUB, 16, 7).count,
+        "Reject invalid register updates");
   Bytes(ICModr1(update,RT_I64,CMEM_RIP,16,0,-8,IC_ADD),
         {0x48,0x01,0x05,0xF8,0xFF,0xFF,0xFF},"ADD qword [RIP-8],RAX");
   Bytes(ICModr1(update,RT_U64,CMEM_RIP,16,0,128,IC_XOR),
