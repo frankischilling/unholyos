@@ -134,56 +134,111 @@ static void VerifyOriginalApp(CCharacterGraphicsTest &test,std::string_view mode
     }
     std::cout<<"Titanium fired while steering in both directions\n";
   } else {
-    const auto level_message=global("show_level_msg"),panel=global("ctrl_panel");
-    test.wait([&](const auto &) {return byte(level_message)!=0;},
-              "X-Caliber did not reach its first level",800);
-    test.key("spc");
-    test.wait([&](const auto &) {return !byte(level_message);},
-              "X-Caliber did not start its first level",800);
-    const auto radius=read(panel),fuse=read(panel+8);
+    const auto level_message=global("show_level_msg"),panel=global("ctrl_panel"),
+               game_over=global("game_over"),thrust=global("human_t_right"),
+               human_ptr=global("human");
     const auto pressed=[&](unsigned sc) {
       return (ReadPhysical<1>(test.vm,keys+4*(sc/32),'w')[0]>>(sc%32))&1;
     };
+    const auto start_level=[&] {
+      test.wait([&](const auto &) {return !byte(game_over) && byte(level_message);},
+                "X-Caliber did not reach its first level",800);
+      test.key("spc");
+      test.wait([&](const auto &) {return !byte(level_message);},
+                "X-Caliber did not start its first level",800);
+    };
+    start_level();
+    const auto radius=read(panel),fuse=read(panel+8);
+    bool shift_down=false;
+    const auto shift=[&](bool down) {
+      if (shift_down!=down) {
+        KeyboardKey(test.vm,"shift",down);
+        shift_down=down;
+        test.wait([&](const auto &) {return bool(pressed(SC_SHIFT))==down;},
+                  down ? "X-Caliber did not receive Shift" :
+                         "X-Caliber did not release Shift",800);
+      }
+    };
+    unsigned restarts=0;
+    const auto live=[&] {
+      // XCaliber calls ScanChar rather than processing arrow messages after
+      // CheckDamage sets game_over. Enter starts a new ship and retains the
+      // control panel values. Only retry controls after an observed death.
+      while (byte(game_over)) {
+        Check(restarts++<3,"X-Caliber repeatedly ended before controls could be tested");
+        shift(false);
+        std::cout<<"X-Caliber game ended; restarting for remaining controls\n";
+        test.key("ret");
+        // The initial OKAY leaves the one-time warning unchecked, so
+        // InitLevel displays it again when a new game starts.
+        test.wait_text("Face away from Sun in solar storm.");
+        const auto cells=test.wait_text("OKAY");
+        test.click_cell(test.visible(cells).find("OKAY"),mouse);
+        test.wait([&](const auto &) {return !read(popup);},
+                  "X-Caliber restart popup did not close",600);
+        start_level();
+      }
+    };
+    const auto wait_live=[&](auto predicate,const char *message) {
+      bool ready=false;
+      test.wait([&](const auto &) {
+        ready=predicate();
+        return ready || byte(game_over);
+      },message,800);
+      return ready;
+    };
     const auto change=[&](const char *key,unsigned sc,uint64_t addr,uint64_t expected) {
-      KeyboardKey(test.vm,key,true);
-      test.wait([&](const auto &) {return pressed(sc);},
-                "X-Caliber did not receive the arrow press",800);
-      KeyboardKey(test.vm,key,false);
-      test.wait([&](const auto &) {return !pressed(sc) && read(addr)==expected;},
-                "X-Caliber did not apply the shifted arrow press",800);
+      for (;;) {
+        live();
+        shift(true);
+        KeyboardKey(test.vm,key,true);
+        test.wait([&](const auto &) {return pressed(sc);},
+                  "X-Caliber did not receive the arrow press",800);
+        KeyboardKey(test.vm,key,false);
+        test.wait([&](const auto &) {return !pressed(sc);},
+                  "X-Caliber did not release the arrow key",800);
+        if (wait_live([&] {return read(addr)==expected;},
+                      "X-Caliber did not apply the shifted arrow press"))
+          return;
+        Check(read(addr)==expected-2,"X-Caliber changed a control by an unexpected amount");
+      }
     };
     // XCaliber consumes queued key-down messages between game updates. Wait
     // for each change before sending the next arrow, with Shift held throughout.
-    KeyboardKey(test.vm,"shift",true);
-    test.wait([&](const auto &) {return pressed(SC_SHIFT);},
-              "X-Caliber did not receive Shift",800);
     for (unsigned i=0;i<5;i++) {
       change("up",SC_CURSOR_UP,panel,radius+2*(i+1));
       change("right",SC_CURSOR_RIGHT,panel+8,fuse+2*(i+1));
     }
-    KeyboardKey(test.vm,"shift",false);
-    test.wait([&](const auto &) {return !pressed(SC_SHIFT);},
-              "X-Caliber did not release Shift",800);
+    shift(false);
     Check(read(panel)==radius+10 && read(panel+8)==fuse+10,
           "X-Caliber did not change the shot radius and fuse");
-    const auto thrust=global("human_t_right");
-    KeyboardKey(test.vm,"right",true);
-    test.wait([&](const auto &) {return number(thrust)==200.0;},
-              "X-Caliber did not apply right thrust",800);
-    KeyboardKey(test.vm,"right",false);
-    test.wait([&](const auto &) {return !pressed(SC_CURSOR_RIGHT) && number(thrust)==0.0;},
-              "X-Caliber did not release right thrust",800);
-    const auto human=read(global("human"));
+    for (;;) {
+      live();
+      KeyboardKey(test.vm,"right",true);
+      const bool applied=wait_live([&] {return pressed(SC_CURSOR_RIGHT) && number(thrust)==200.0;},
+                                   "X-Caliber did not apply right thrust");
+      KeyboardKey(test.vm,"right",false);
+      test.wait([&](const auto &) {return !pressed(SC_CURSOR_RIGHT);},
+                "X-Caliber did not release the right arrow key",800);
+      if (applied && wait_live([&] {return number(thrust)==0.0;},
+                               "X-Caliber did not release right thrust"))
+        break;
+    }
     // Ship has five leading words, eight MyMass records, sixteen MySpring
     // records, then fire_rate and reload_timeout (X-Caliber.HC).
     constexpr size_t reload_offset=5*8+8*(sizeof(CMass)+4*8+1)+
                                      16*(sizeof(CSpring)+2*8)+8;
-    Check(test.in_memory(human,reload_offset+8),"Missing X-Caliber ship");
-    Check(number(human+reload_offset-8)==25.0,"X-Caliber ship fire rate differs from source");
-    const auto reload=read(human+reload_offset);
-    test.key("spc");
-    test.wait([&](const auto &) {return read(human+reload_offset)!=reload;},
-              "X-Caliber did not fire its human ship",800);
+    for (;;) {
+      live();
+      const auto human=read(human_ptr);
+      Check(test.in_memory(human,reload_offset+8),"Missing X-Caliber ship");
+      Check(number(human+reload_offset-8)==25.0,"X-Caliber ship fire rate differs from source");
+      const auto reload=read(human+reload_offset);
+      test.key("spc");
+      if (wait_live([&] {return read(human+reload_offset)!=reload;},
+                    "X-Caliber did not fire its human ship"))
+        break;
+    }
     std::cout<<"X-Caliber changed its control panel, thrust and fired\n";
   }
   Check(read(updates)>first && read(draw)!=old_draw,
