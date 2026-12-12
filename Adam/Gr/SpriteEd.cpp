@@ -503,9 +503,11 @@ static CSprite *SpriteTransformPolyPt(const int64_t *r, CSprite *tmpg)
   return tmpg3;
 }
 
+static constexpr uint8_t default_polypt_map[]{0, 1, 2, 3, 0, 4, 5, 6, 7};
+const uint8_t *polypt_map = default_polypt_map;
+
 CSprite *SpritePolyPtEncode(CSprite *head, int32_t x, int32_t y)
 {
-  constexpr uint8_t polypt_map[]{0, 1, 2, 3, 0, 4, 5, 6, 7};
   int32_t x3 = x, y3 = y;
   uint64_t num = 0;
   for (auto *tmpg1 = head->next; tmpg1 != head;) {

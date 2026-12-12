@@ -282,6 +282,7 @@ void Sprite3Mat4x4BHC(),Sprite3XBHC(),Sprite3YBHC(),Sprite3ZBHC();
 void SpriteExtentsHC(),Sprite2DCHC();
 void SpriteInterpolateHC();
 void SpriteElemSizeHC(),SpriteElem2SummaryHC(),Sprite2CodeHC();
+void SpriteElemQuedBaseSizeHC(), SpriteTypeMaskHC(), SpriteSelAllHC();
 void DC2SpriteHC(),DCExtHC(),DCDiffHC(),DocGRHC();
 void GrBlot3HC(),GrBlot3GuestHC(),DCSymmetry3SetHC(),DCReflectHC();
 extern uintptr_t gr_flood_fill_source, gr_line_source, gr_blot3_source;

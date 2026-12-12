@@ -2374,6 +2374,42 @@ UnholyOS under QEMU 9.2.0 with PC, `qemu64`, and 512 MiB. The boot
 suite checks those lines at each tested RAM size and on the ISO
 built in the guest.
 
+## Packed sprite records
+
+`SpriteRecordsProbe.HC` checks all 30 element types, including text,
+bitmap rows with padding, meshes and packed three-bit points. The 512
+cases include changes to Adam's element size table, signed counts, type
+masks, selection and queued sizes. The probe saves and restores the table
+with interrupts disabled. It records the complete summary strings in
+`summaries.bin` and times 64 passes over 1,024 point elements.
+
+The supplemental test reads `Sup1Utils/CvtSprite300.HC` from the first
+disc or the installed copy and compares its bytes before loading it.
+The original three-element check runs first. `SpriteConvertProbe.HC`
+adds 16 streams with selected elements, text and bitmaps. The host
+checks every byte against the expected coordinate swaps. In particular,
+the converter finds the ellipse using the bitmap's original dimensions.
+
+```sh
+make -j6 test-sprite-records test-supplemental-sprite-conversion test-compiler-failures-adam
+build/Linux/TestBoot --sprite-records-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/records-stock
+build/Linux/TestBoot --supplemental-sprite-conversion-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/convert-stock
+cmp build/records-stock/records.bin build/sprite-records/records.bin
+cmp build/records-stock/summaries.bin build/sprite-records/summaries.bin
+for f in CvtSprite300.HC original.bin converted.bin
+do
+  cmp "build/convert-stock/$f" "build/supplemental-sprite-conversion/$f"
+done
+```
+
+Use the same PC machine, one `qemu64` CPU and 512 MiB for both guests.
+Set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory with the three discs.
+The startup test checks Adam's live size table address. A separate
+failure test damages `GrSpritePlot.HC` in a temporary DVD copy and
+checks that the kernel drops the discarded table.
+
 ## Mesh sprites
 
 `make -j4 test-sprite-mesh` boots the mesh test ISO and runs

@@ -35,25 +35,43 @@ int64_t sprite_elem_base_sizes[SPT_TYPES_NUM]{
     sizeof(CSpritePtStr),        // SPT_TEXT_DIAMOND
 };
 
+const int64_t *sprite_source_sizes;
+
+static const int64_t *SpriteSizes()
+{
+  const auto *sizes = __atomic_load_n(&sprite_source_sizes, __ATOMIC_ACQUIRE);
+  return sizes ? sizes : sprite_elem_base_sizes;
+}
+
+extern "C" int64_t SpriteElemQuedBaseSize(int64_t type)
+{
+  type &= SPG_TYPE_MASK;
+  return type < SPT_TYPES_NUM
+             ? uint64_t(SpriteSizes()[type]) + offsetof(CSprite, type)
+             : 0;
+}
+
 static const uint8_t *SpriteElem(const CSprite *tmpg)
 {
   return reinterpret_cast<const uint8_t *>(reinterpret_cast<uintptr_t>(tmpg) +
-                                            offsetof(CSprite, type));
+                                           offsetof(CSprite, type));
 }
 
-size_t SpriteElemSize(const uint8_t *elem, size_t available)
+// A document supplies the attachment size. HolyC's SpriteElemSize only
+// receives the record and computes a signed length from the live table.
+template <bool Bounded>
+static int64_t SpriteElemBytes(const uint8_t *elem, size_t available,
+                               const int64_t *sizes, unsigned type)
 {
-  if (!elem || !available)
-    return 0;
-  auto type = *elem & SPG_TYPE_MASK;
   if (type >= SPT_TYPES_NUM)
     return 0;
-  size_t base = sprite_elem_base_sizes[type], extra = 0;
-  if (base > available)
+  const uint64_t base = sizes[type];
+  uint64_t extra = 0;
+  if (Bounded && base > available)
     return 0;
   auto number = [elem](size_t offset) {
     int32_t res;
-    MemCpy(&res, elem + offset, sizeof(res));
+    __builtin_memcpy(&res, elem + offset, sizeof(res));
     return int64_t(res);
   };
   switch (type) {
@@ -64,9 +82,9 @@ size_t SpriteElemSize(const uint8_t *elem, size_t available)
   case SPT_BSPLINE3:
   case SPT_BSPLINE3_CLOSED: {
     auto count = number(1);
-    if (count < 0)
+    if (Bounded && count < 0)
       return 0;
-    extra = type == SPT_POLYPT     ? (count * 3 + 7) / 8
+    extra = type == SPT_POLYPT     ? (count * 3 + 7) >> 3
             : type == SPT_POLYLINE ? count * sizeof(CD2I32)
                                    : count * sizeof(CD3I32);
     break;
@@ -74,14 +92,14 @@ size_t SpriteElemSize(const uint8_t *elem, size_t available)
   case SPT_TEXT:
   case SPT_TEXT_BOX:
   case SPT_TEXT_DIAMOND:
-    while (extra < available - base)
-      if (!elem[base + extra++])
+    while (!Bounded || extra < available - base)
+      if (!elem[sizeof(CSpritePtStr) + extra++])
         return base + extra;
     return 0;
   case SPT_BITMAP: {
     int64_t w = number(offsetof(CSpritePtWH, width)),
             h = number(offsetof(CSpritePtWH, height));
-    if (w < 0 || h < 0 || w > INT32_MAX - 7)
+    if (Bounded && (w < 0 || h < 0 || w > INT32_MAX - 7))
       return 0;
     extra = ((w + 7) & ~7) * h;
     break;
@@ -91,18 +109,39 @@ size_t SpriteElemSize(const uint8_t *elem, size_t available)
     size_t offset = type == SPT_MESH ? offsetof(CSpriteMeshU8s, vertex_cnt)
                                      : offsetof(CSpritePtMeshU8s, vertex_cnt);
     auto vertices = number(offset), triangles = number(offset + 4);
-    if (vertices < 0 || triangles < 0)
+    if (Bounded && (vertices < 0 || triangles < 0))
       return 0;
     extra = vertices * sizeof(CD3I32) + triangles * sizeof(CMeshTri);
     break;
   }
   }
-  return extra <= available - base ? base + extra : 0;
+  return !Bounded || extra <= available - base ? base + extra : 0;
+}
+
+size_t SpriteElemSize(const uint8_t *elem, size_t available)
+{
+  if (!elem || !available)
+    return 0;
+  return SpriteElemBytes<true>(elem, available, sprite_elem_base_sizes,
+                               *elem & SPG_TYPE_MASK);
+}
+
+[[gnu::always_inline]] static inline int64_t
+SpriteStep(const uint8_t *elem, const int64_t *sizes, unsigned type)
+{
+  // The drawing settings, shifts and points before SPT_POLYPT have no
+  // payload. Their entire length comes from the table in SpriteNew.HC.
+  if (type < SPT_POLYPT)
+    return sizes[type];
+  return SpriteElemBytes<false>(elem, 0, sizes, type);
 }
 
 extern "C" int64_t SpriteElemSizeCpp(const CSprite *tmpg)
 {
-  return tmpg ? SpriteElemSize(SpriteElem(tmpg), INT64_MAX) : 0;
+  if (!tmpg)
+    return 0;
+  const auto *elem = SpriteElem(tmpg);
+  return SpriteStep(elem, SpriteSizes(), *elem & SPG_TYPE_MASK);
 }
 
 size_t SpriteSize(const uint8_t *elems, size_t available)
@@ -121,7 +160,17 @@ size_t SpriteSize(const uint8_t *elems, size_t available)
 
 extern "C" int64_t SpriteSizeCpp(const uint8_t *elems)
 {
-  return SpriteSize(elems, INT64_MAX);
+  if (!elems)
+    return 0;
+  const auto *sizes = SpriteSizes();
+  const auto *p = elems;
+  while (auto type = *p & SPG_TYPE_MASK) {
+    const auto step = SpriteStep(p, sizes, type);
+    if (step <= 0)
+      return 0;
+    p += step;
+  }
+  return uint64_t(p - elems) + sizes[SPT_END];
 }
 
 int64_t SpriteTypeMask(const uint8_t *elems, size_t available)
@@ -140,17 +189,52 @@ int64_t SpriteTypeMask(const uint8_t *elems, size_t available)
   return int64_t{1} << SPT_TYPES_NUM;
 }
 
+extern "C" int64_t SpriteTypeMaskCpp(const uint8_t *elems)
+{
+  constexpr int64_t invalid = int64_t{1} << SPT_TYPES_NUM;
+  if (!elems)
+    return invalid;
+  const auto *sizes = SpriteSizes();
+  int64_t res = 0;
+  while (auto type = *elems & SPG_TYPE_MASK) {
+    const auto step = SpriteStep(elems, sizes, type);
+    if (step <= 0)
+      return invalid;
+    res |= int64_t{1} << type;
+    elems += step;
+  }
+  return res;
+}
+
+extern "C" void SpriteSelAllCpp(uint8_t *elems, uint8_t val)
+{
+  const auto *sizes = SpriteSizes();
+  while (elems && (*elems & SPG_TYPE_MASK)) {
+    const auto type = *elems & SPG_TYPE_MASK;
+    *elems = type | (val ? SPF_SEL : 0);
+    const auto step = SpriteStep(elems, sizes, type);
+    if (step <= 0)
+      return;
+    elems += step;
+  }
+}
+
 extern "C" uint8_t *DC2SpriteCpp(CDC *tmpb)
 {
-  if (!tmpb || !tmpb->body || tmpb->width<0 || tmpb->height<0 ||
-      tmpb->width_internal<tmpb->width)
+  if (!tmpb || !tmpb->body || tmpb->width < 0 || tmpb->height < 0 ||
+      tmpb->width_internal < tmpb->width)
     return nullptr;
-  size_t size=uint64_t(tmpb->width_internal)*tmpb->height;
-  auto *elems=CAllocCpp(sizeof(CSpritePtWH)+size+sizeof(CSpriteBase),nullptr);
+  size_t size = uint64_t(tmpb->width_internal) * tmpb->height;
+  const auto *sizes = SpriteSizes();
+  const uint64_t extra = uint64_t(sizes[SPT_BITMAP]) + sizes[SPT_END];
+  if (extra < sizeof(CSpritePtWH) + sizeof(CSpriteBase) ||
+      extra > INT64_MAX - size)
+    return nullptr;
+  auto *elems = CAllocCpp(extra + size, nullptr);
   if (elems) {
-    CSpritePtWH tmpg{{SPT_BITMAP,0,0},tmpb->width,tmpb->height};
-    MemCpy(elems,&tmpg,sizeof(tmpg));
-    MemCpy(elems+sizeof(tmpg),tmpb->body,size);
+    CSpritePtWH tmpg{{SPT_BITMAP, 0, 0}, tmpb->width, tmpb->height};
+    MemCpy(elems, &tmpg, sizeof(tmpg));
+    MemCpy(elems + sizeof(tmpg), tmpb->body, size);
   }
   return elems;
 }
@@ -168,7 +252,7 @@ extern "C" char *SpriteElem2SummaryCpp(const CSprite *tmpg)
   };
   auto n = [elem](size_t offset) -> uint64_t {
     int32_t value;
-    MemCpy(&value, elem + offset, sizeof(value));
+    __builtin_memcpy(&value, elem + offset, sizeof(value));
     return int64_t(value);
   };
   switch (type) {

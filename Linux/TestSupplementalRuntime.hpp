@@ -179,7 +179,20 @@ static void VerifySupplementalSpriteConversion(CCharacterGraphicsTest &test,cons
     ChangeDVD(test.vm,fs::path(media_dir)/"TOS_Supplemental1.ISO.C");
     test.cmd("DskChg('T');");
   }
-  test.cmd("DocClear(,1);\"        Sprite source %d DONE\\n\",ExeFile(\""+std::string(root)+"Sup1Utils/CvtSprite300.HC.Z\",CCF_JUST_LOAD);");
+  const auto path = std::string(root) + "Sup1Utils/CvtSprite300.HC.Z";
+  test.cmd("I64 cvt_len;U8 *cvt_buf=FileRead(\"" + path + "\",&cvt_len);");
+  test.cmd(
+      R"(DocClear(,1);"        CONVERTSRC %X %X %X\n",cvt_buf,&cvt_len,&cvt_buf;)");
+  const auto source = test.addresses("CONVERTSRC ", {1, 8, 8});
+  const auto bytes = ReadPhysical<1>(test.vm, source[1])[0];
+  const auto disc = FileRead("Home/Supplemental/Sup1Utils/CvtSprite300.HC");
+  Check(bytes == disc.size() && test.in_memory(source[0], bytes) &&
+            FileRead(CaptureGuestFile(test.vm, test.dir / "CvtSprite300.HC",
+                                      source[0], bytes)) == disc,
+        "The supplemental sprite converter differs from disc one");
+  test.cmd("Free(cvt_buf);");
+  test.cmd("DocClear(,1);\"        Sprite source %d DONE\\n\",ExeFile(\"" +
+           path + "\",CCF_JUST_LOAD);");
   test.wait_text("Sprite source 1 DONE");
   if (test.reference) {
     ChangeDVD(test.vm,media);
@@ -190,6 +203,37 @@ static void VerifySupplementalSpriteConversion(CCharacterGraphicsTest &test,cons
   test.wait_text("Sprite conversion 1 DONE");
   test.snapshot("sprite-conversion");
   std::cout<<"Original CvtSprite300.HC converted three packed sprite elements\n";
+
+  test.cmd("DocClear(,1);");
+  test.upload(fs::absolute("Linux/Fixtures/SpriteConvertProbe.HC"), true, true,
+              true);
+  test.cmd("    ConvertRecords;");
+  const auto [before, after, count] =
+      test.addresses("CONVERTDATA ", {4096, 4096, 128}, 1500);
+  auto expected = FileRead(
+      CaptureGuestFile(test.vm, test.dir / "original.bin", before, 4096));
+  const auto converted = FileRead(
+      CaptureGuestFile(test.vm, test.dir / "converted.bin", after, 4096));
+  const auto counts = ReadPhysical<16>(test.vm, count);
+  for (unsigned i = 0; i < 16; i++) {
+    // The converter advances by the old bitmap size before swapping fields.
+    const size_t bitmap = i * 256 + 2;
+    const size_t ellipse = bitmap + 17 + ((i + 16) & ~7U) * (2 + i % 3);
+    const size_t polygon = ellipse + 25 + 9 + 6;
+    uint64_t changed = 0;
+    for (auto pos : {bitmap, ellipse, polygon}) {
+      if (expected[pos] & SPF_SEL)
+        continue;
+      auto first = expected.begin() + pos + 1;
+      std::swap_ranges(first, first + 8, first + 8);
+      changed++;
+    }
+    Check(counts[i] == changed, "Wrong number of converted sprite records");
+  }
+  Check(expected == converted, "Sprite conversion changed other record bytes");
+  test.cmd("6*7;");
+  test.wait_text("ans=0x0000002A=42");
+  std::cout << "Converted 16 streams with selected and unselected records\n";
 }
 
 static void VerifySupplementalProcessorDefines(CCharacterGraphicsTest &test)
