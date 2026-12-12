@@ -1,4 +1,4 @@
-#include "DolDoc.hpp"
+#include "DocSource.hpp"
 
 constexpr size_t DOC_BIN_HEADER_BYTES =
     offsetof(CDocBin, data) - offsetof(CDocBin, num);
@@ -78,9 +78,19 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
   auto *doc = DocNewCpp(path, task);
   if (doc) {
     doc->flags |= flags;
+    // Source dollars (including NASM $ and $$) are literal text.
+    if (DocSourceMode(doc->filename.name)!=DocSource::Default)
+      doc->flags |= DOCF_PLAIN_TEXT | DOCF_NO_CURSOR;
     size_t size = 0;
     auto *src = path ? FileReadCpp(path, &size, &doc->file_attr) : nullptr;
     if (src && size <= INT64_MAX) {
+      if (DocSourceMode(doc->filename.name)!=DocSource::Default)
+        for (size_t i=0;i<size;i++) {
+          if (src[i]==13)
+            doc->flags |= DOCF_CARRIAGE_RETURN;
+          if (src[i]==10 || src[i]==13)
+            break;
+        }
       auto *dirc = DirContextNewCpp(path, false, false, false);
       if (dirc) {
         const CDocReadContext context{path, parent};

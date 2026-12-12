@@ -309,14 +309,14 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
       R"(DocPrint(,"\x24\x46G,15\x24U0 hp() {\nif ((1)) 'x'; // U0\n/* outer\n)"
       R"(/* inner */ still\n*/ U0\n\"first\nsecond\"; U0\n\x24HL,0\x24U0 plain)"
       R"(\x24HL,1\x24 U0\n}\n");DocPut->line_start_col=0;0;)");
-  const auto screen = wait(
+  auto screen = wait(
       [&](const Cells &cells) {
         const auto text = visible(cells);
         return text.find("second\"; U0") != std::string::npos &&
                text.find("U0 plain U0") != std::string::npos;
       },
       "The syntax highlight document did not draw", 200);
-  const auto text = visible(screen);
+  auto text = visible(screen);
   auto color = [&](std::string_view line, size_t col, uint32_t expected) {
     const size_t at = text.rfind(line);
     if (at == std::string::npos)
@@ -351,6 +351,71 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
   wait_text("HLC 5F155 5F130 0");
   cmd("Free(ha);Free(he);0;");
   std::cout << "HolyC keyword, comment and quote colors, highlight toggles and API matched\n";
+  if (reference)
+    return;
+
+  vm.ResetDeadline(100s);
+  cmd(R"(DocClear(,1);StrCpy(DocPut->filename.name,"Source.CpP");)"
+      R"(DocPrint(,"\x23include <bit>\nconstexpr int n=0x2a; /* open\nstill */ return \"//\";\n\"first\nsecond\"; int\n");DocPut->line_start_col=0;0;)");
+  screen=wait([](const Cells &cells) {
+    const auto lines=visible(cells);
+    return lines.find("#include <bit>")!=std::string::npos &&
+           lines.find("still */ return")!=std::string::npos &&
+           lines.find("\\nconstexpr")==std::string::npos;
+  },"C++ source did not draw");
+  text=visible(screen);
+  color("#include <bit>",1,3);
+  color("constexpr int",1,1);
+  color("0x2a; /* open",2,13);
+  color("still */ return",1,2);
+  color("still */ return",10,1);
+  color("still */ return",17,6);
+  color("second\"; int",1,6);
+  color("second\"; int",10,1);
+  snapshot("doc-cpp");
+
+  for (std::string ext : {"UCPP","uHpP"}) {
+    cmd("DocClear(,1);StrCpy(DocPut->filename.name,\"Source."+ext+"\");"
+        R"(DocPrint(,"constexpr U64 count=42; // )"+ext+R"(\n");DocPut->line_start_col=0;0;)");
+    screen=wait([&](const Cells &cells) {
+      const auto lines=visible(cells);
+      return lines.find("constexpr U64 count=42; // "+ext)!=std::string::npos &&
+             lines.find(ext+"\\n")==std::string::npos;
+    },"UnholyC++ source did not draw");
+    text=visible(screen);
+    color("constexpr U64",1,1);
+    color("constexpr U64",11,1);
+    color("42; //",0,13);
+    color("42; //",5,2);
+  }
+  cmd(R"(DocClear(,1);StrCpy(DocPut->filename.name,"Source.asm");)"
+      R"(DocPrint(,"%%macro demo 1\n.loop: MOV rax, 42 ; end\ndb 'a;b'\n");DocPut->line_start_col=0;0;)");
+  screen=wait([](const Cells &cells) {
+    const auto lines=visible(cells);
+    return lines.find("%macro demo")!=std::string::npos &&
+           lines.find(".loop: MOV rax")!=std::string::npos &&
+           lines.find("\\n.loop")==std::string::npos;
+  },"NASM source did not draw");
+  text=visible(screen);
+  color("%macro demo",1,3);
+  color(".loop: MOV",1,5);
+  color(".loop: MOV",8,1);
+  color("rax, 42 ; end",1,12);
+  color("rax, 42 ; end",10,2);
+  color("db 'a;b'",0,3);
+  color("db 'a;b'",5,6);
+  snapshot("doc-asm");
+
+  cmd(R"(StrCpy(DocPut->filename.name,"Highlight.HC");I64 dsz;U8 *dout;CDoc *sd;0;)");
+  for (std::string path : {"Adam/DolDoc/DocGet.asm","Adam/DolDoc/DocNew.cpp"}) {
+    cmd("sd=DocRead(\"::/"+path+"\");0;");
+    const auto original=ReadText(path);
+    Check(save_diagnostic("original",true,"sd")==original,("Source changed on read "+path).c_str());
+    cmd(R"(DocPrint(sd,"  ");0;)");
+    Check(save_diagnostic("edited",true,"sd","EDT ")=="  "+original,("Source edit changed "+path).c_str());
+    cmd("DocDel(sd);0;");
+  }
+  std::cout << "C++ and NASM colors and source edits matched\n";
 }
 
 inline void CCharacterGraphicsTest::RunDocMouseRelease()

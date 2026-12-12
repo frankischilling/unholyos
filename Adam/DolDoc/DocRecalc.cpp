@@ -1,4 +1,4 @@
-#include "DolDoc.hpp"
+#include "DocSource.hpp"
 #include "../ASnd.hpp"
 #include "../Gr/Gr.hpp"
 #include "../Gr/GrExt.hpp"
@@ -632,7 +632,9 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   auto *entry = head.next;
   entry->de_flags &= ~layout_flags;
   doc.flags &= ~(DOCF_BWD_MOVEMENT | DOCF_WORD_WRAP | DOCG_BL_IV_UL);
-  if (!(doc.flags & DOCG_PLAIN) && FilesFindMatch(doc.filename.name, FILEMASK_SRC))
+  const auto source=DocSourceMode(doc.filename.name);
+  if (source!=DocSource::Default ||
+      (!(doc.flags & DOCG_PLAIN) && FilesFindMatch(doc.filename.name, FILEMASK_SRC)))
     doc.flags |= DOCF_HIGHLIGHT;
   else
     doc.flags &= ~DOCF_HIGHLIGHT;
@@ -789,7 +791,8 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     uint32_t *hl = nullptr;
     if (type == DOCT_TEXT && len && !border && !scrolling_x &&
         (entry->de_flags & DOCEF_HIGHLIGHT)) {
-      hl = DocHighlight(*entry, entry->tag, len, attr);
+      hl = source==DocSource::Default ? DocHighlight(*entry, entry->tag, len, attr)
+          : DocSourceHighlight(source,entry->settings,entry->tag,len,attr);
       settings.state = entry->settings.state;
       settings.comment_depth = entry->settings.comment_depth;
       settings.paren_depth = entry->settings.paren_depth;
