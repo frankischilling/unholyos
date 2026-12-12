@@ -128,6 +128,12 @@ test-thin-line3: $(ISO) $(BOOT_TEST)
 
 test: test-thin-line3
 
+.PHONY: test-glyphs
+test-glyphs: $(ISO) $(BOOT_TEST)
+	GLYPH_BENCH=1 $(BOOT_TEST) --screen-compose "$(QEMU)" $(ISO) $(BUILD)/glyphs
+
+test: test-glyphs
+
 .PHONY: test-supplemental-raw
 test-supplemental-raw: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
 	mkdir -p $(BUILD)/supplemental-raw

@@ -15,6 +15,8 @@ Baseline: 170675716f95bce5c39e3d10d05c5a48156c4ec9. GCC 13.3.0, Clang 20.1.2, QE
 
 The same uploaded fixture explicitly selects the native export on UnholyOS and the original function on stock. The driver checks that selection, raster hashes and counts. It runs a warm-up and five timed samples of 32,768 calls per mode with mixed EQU, MONO and XOR, then checks the entire padded raster against the warm-up. Separate checks exercise modified public font, mask and ink tables, zero-ink XOR and top clipping. An initial benchmark of the ordinary public call was discarded because it did not establish that the native path was running.
 
+`make test-glyphs` runs the same correctness checks as part of `make test`. Timing is recorded without imposing host-dependent limits.
+
 The final fixture passed on GCC baseline, GCC candidate, Clang candidate and stock. Each of the three 14,976-byte raster buffers and the uploaded fixture matched stock byte for byte.
 
 | Mode | Raster SHA-256 |
