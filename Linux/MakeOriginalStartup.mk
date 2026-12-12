@@ -60,6 +60,12 @@ $(ORIGINAL_STARTUP_HDD_MAP): $(ORIGINAL_STARTUP_HDD_ELF) $(BIN_TOOL)
 $(ORIGINAL_STARTUP_MAP) $(ORIGINAL_STARTUP_HDD_MAP):
 	$(BIN_TOOL) --kernel-map $< $@ $(ADDR2LINE)
 
+# Keep the two supplemental layouts out of the shell's single -c argument.
+# These paths are already separate make words and need no shell quoting.
+ORIGINAL_IMAGES := $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO) $(ACCOUNT_DEFERRED_HDD)
+$(ORIGINAL_IMAGES): private export ORIGINAL_SUPPLEMENTAL := $(SUPPLEMENTAL_ARGS)
+$(ORIGINAL_IMAGES): private SUPPLEMENTAL_ARGS := $$ORIGINAL_SUPPLEMENTAL
+
 $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO): private ADAM_STARTUP_ROOT := $(TEMPLEOS_STARTUP_ROOT)/
 $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
 $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO): $(DISTRO_MEDIA) $(AC_STANDBY) \
@@ -113,8 +119,9 @@ $(ACCOUNT_DEFERRED_HDD): $(ACCOUNT_DEFERRED_KERNEL) $(ACCOUNT_DEFERRED_MAP) $(HD
 		--file-at StartOS.HC "$(ADAM_STARTUP_ROOT)StartOS.HC" --compress-at Once.HC.Z Once.HC \
 		$(foreach path,$(ORIGINAL_ADAM_EXTRA) $(ORIGINAL_PROJECT_FILES),--file-at $(path) "$(ADAM_STARTUP_ROOT)$(path)")
 
-test-account-deferred-install: $(ACCOUNT_DEFERRED_HDD) $(BOOT_TEST)
+test-account-deferred-install: $(ACCOUNT_DEFERRED_HDD) $(BOOT_TEST) $(SUPPLEMENTAL_TOOL)
 	$(BOOT_TEST) --account-deferred-install "$(QEMU)" $< $(BUILD)/account-deferred-install
+	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/account-deferred-install/installed-disk.txt)" 0 $(SUPPLEMENTAL_ARGS)
 
 original-startup-iso: $(ORIGINAL_STARTUP_ISO)
 original-startup-hd: $(ORIGINAL_STARTUP_HDD)

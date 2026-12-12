@@ -16,10 +16,10 @@ static void WaitPostInstallStart(CCharacterGraphicsTest &test,bool staff,bool bu
           "Missing bundled supplemental status");
 }
 
-static void DeclinePostInstallExtras(CCharacterGraphicsTest &test)
+static void DeclinePostInstallExtras(CCharacterGraphicsTest &test, bool bundled = false)
 {
   test.key("spc");
-  for (int i=1;i<=3;i++) {
+  for (int i = 1; !bundled && i <= 3; i++) {
     const auto image="TOS_Supplemental"+std::to_string(i)+".ISO.C";
     test.wait([&](const auto &cells) {
       const auto screen=test.visible(cells);
@@ -46,11 +46,7 @@ static void VerifyPostInstall(CCharacterGraphicsTest &test)
   if (!test.reference) {
     test.cmd("PostInstallProbe(TRUE,TRUE);");
     WaitPostInstallStart(test,true,true);
-    test.key("spc");
-    test.wait_text("the distro ISO's");
-    test.key("n");
-    test.wait_text("Reboot (y or n)?");
-    test.key("n");
+    DeclinePostInstallExtras(test, true);
     test.wait_text("Post install 33 DONE");
   }
 

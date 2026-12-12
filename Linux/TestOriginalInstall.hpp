@@ -26,25 +26,25 @@ static void OriginalInstallClick(CMonitor &vm,int horizontal,int vertical=0)
   vm.Hmp("mouse_button 0");
 }
 
+static bool OriginalPartitionLoader(const fs::path &disk,
+                                    std::span<const uint8_t> mbr, unsigned i)
+{
+  const size_t entry = 446 + 16 * i;
+  if (mbr[entry + 4] != MBR_PT_FAT32a)
+    return false;
+  const auto pbr = HDDiskSector(disk, ReadLE(mbr, entry + 8, 4));
+  return HasBytes(pbr, 0, "\xEB\x58\x90") && pbr[hd_code] &&
+         ReadLE(pbr, hd_signature, 2) == 0xAA55;
+}
+
 static void VerifyOriginalInstallRecords(const fs::path &disk)
 {
-  std::ifstream file(disk,std::ios::binary);
-  const auto sector=[&](uint64_t lba) {
-    Bytes data(BLK_SIZE);
-    file.seekg(lba*BLK_SIZE);
-    Check(bool(file.read(reinterpret_cast<char *>(data.data()),data.size())),
-          "Incomplete installer disk sector");
-    return data;
-  };
-  const auto mbr=sector(0);
-  Check(mbr[0] && ReadLE(mbr,510,2)==0xAA55,"Missing installed master boot record");
-  for (unsigned i=0;i<2;i++) {
-    const size_t entry=446+16*i;
-    Check(mbr[entry+4]==MBR_PT_FAT32a,"Expected a FAT32 partition");
-    const auto pbr=sector(ReadLE(mbr,entry+8,4));
-    Check(HasBytes(pbr,0,"\xEB\x58\x90") && pbr[90] && ReadLE(pbr,510,2)==0xAA55,
+  const auto mbr = MasterBootSector(disk);
+  Check(mbr[0] && ReadLE(mbr, 510, 2) == 0xAA55,
+        "Missing installed master boot record");
+  for (unsigned i = 0; i < 2; i++)
+    Check(OriginalPartitionLoader(disk, mbr, i),
           "Missing installed FAT32 partition loader");
-  }
 }
 
 static void BootOriginalInstall(const char *qemu,const fs::path &disk,
@@ -113,9 +113,27 @@ static int TestOriginalInstall(const char *qemu,const fs::path &iso,const fs::pa
     WaitOriginalInstall(vm,screen,"machine? (y or n)?",30s);
     vm.Hmp("sendkey y 150");
     WaitOriginalInstall(vm,screen,"It's normal for this to freeze",30s);
+    const auto start = Clock::now();
     vm.Hmp("sendkey spc 150");
+    // VMInstallWiz runs CopyTree and BootHDIns once per partition.
+    // The first terminal closes before the reboot prompt appears.
     vm.ResetDeadline(300s);
-    WaitOriginalInstall(vm,screen,"Reboot Now (y or n)?",260s,1s);
+    while (!OriginalPartitionLoader(disk, MasterBootSector(disk), 0)) {
+      if (Clock::now() - start >= 260s) {
+        vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
+                   screen.string() + R"("}})");
+        throw std::runtime_error("Timed out installing the C partition loader");
+      }
+      std::this_thread::sleep_for(1s);
+    }
+    const auto first = Clock::now();
+    vm.ResetDeadline(300s);
+    WaitOriginalInstall(vm, screen, "Reboot Now (y or n)?", 260s, 1s);
+    const auto end = Clock::now();
+    std::cout << "VMInstallWiz reached the first loader in "
+              << std::chrono::duration<double>(first - start).count()
+              << " s and the reboot prompt in "
+              << std::chrono::duration<double>(end - start).count() << " s\n";
     vm.Quit();
     VerifyOriginalInstallRecords(disk);
     std::cout<<"The original wizard installed the master record and both FAT32 loaders\n";

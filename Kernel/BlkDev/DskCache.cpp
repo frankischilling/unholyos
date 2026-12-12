@@ -182,6 +182,30 @@ void DskCacheWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
   if (!bytes) return;
   CMemLock lock(sys_semas[SEMA_DSK_CACHE].flags);
   if (!blkdev.cache_base) return;
+  // Small writes to directory entries and FAT links usually touch one
+  // bucket. Keep the reverse LRU walk for failures and overlapping input.
+  const auto src_addr = reinterpret_cast<uintptr_t>(buf);
+  const auto base = reinterpret_cast<uintptr_t>(blkdev.cache_base);
+  const size_t blocks = blkdev.cache_size / BLK_SIZE;
+  const bool separate = src_addr < base
+                            ? bytes <= base - src_addr
+                            : src_addr - base >= blocks * sizeof(CCacheBlk);
+  if (okay && separate && bytes - 1 <= UINT64_MAX - pos &&
+      bytes <= blocks * BLK_SIZE && bytes <= BLK_SIZE * DSK_CACHE_HASH_SIZE) {
+    while (bytes) {
+      const auto blk = int64_t(pos / BLK_SIZE);
+      const auto offset = pos % BLK_SIZE;
+      const auto n = bytes < BLK_SIZE - offset ? bytes : BLK_SIZE - offset;
+      auto *head = DskCacheHash(blk);
+      for (auto *tmpc = NextHash(head); tmpc != head; tmpc = tmpc->next_hash)
+        if (tmpc->blk == blk && tmpc->dv && tmpc->dv->bd == bd)
+          MemCpy(tmpc->body + offset, buf, n);
+      buf += n;
+      pos += n;
+      bytes -= n;
+    }
+    return;
+  }
   auto *ctrl=blkdev.cache_ctrl;
   for (auto *tmpc=LastLRU(ctrl);tmpc!=ctrl;) {
     auto *prev=tmpc->last_lru;
