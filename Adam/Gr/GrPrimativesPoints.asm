@@ -1,7 +1,10 @@
+%include "Kernel/KernelA.inc"
+
 BITS 64
 
 GLOBAL GrPlotGuestHC,GrPeekGuestHC,GrPlot3BGuestHC,GrPlot3GuestHC
-EXTERN GrPeekHC
+EXTERN GrPeekHC,GrPlotHC,GrPlot3BHC,GrPlot3HC
+EXTERN sys_winmgr_task
 EXTERN gr_plot_source,gr_peek_source,gr_plot3b_source,gr_plot3_source
 
 %define CDC_WIDTH             16
@@ -13,6 +16,7 @@ EXTERN gr_plot_source,gr_peek_source,gr_plot3b_source,gr_plot3_source
 %define CDC_BRUSH             192
 %define CDC_THICK             228
 %define CDC_COLLISION_CNT     304
+%define CDC_WIN_TASK          368
 %define CDC_BODY              384
 %define CDC_DEPTH_BUF         392
 %define CDC_DB_Z              400
@@ -23,7 +27,8 @@ EXTERN gr_plot_source,gr_peek_source,gr_plot3b_source,gr_plot3_source
 %define DCF_DONT_DRAW         0x1000
 %define DCF_SCRN_BITMAP       0x4000
 %define DCF_RECORD_EXTENTS    0x10000
-%define POINT_FLAGS (DCF_SCRN_BITMAP|DCF_LOCATE_NEAREST|DCF_DONT_DRAW|DCF_RECORD_EXTENTS)
+%define DCF_ON_TOP            0x20000
+%define POINT_FLAGS (DCF_LOCATE_NEAREST|DCF_DONT_DRAW|DCF_RECORD_EXTENTS)
 %define ROPB_XOR              1
 %define ROPB_COLLISION        2
 %define ROPB_MONO             3
@@ -33,19 +38,71 @@ EXTERN gr_plot_source,gr_peek_source,gr_plot3b_source,gr_plot3_source
 
 SECTION .text
 
+; RAX is the DC. Leave the HolyC arguments intact for the native entry
+; when the window needs the per-cell IsPixCovered0 test.
+%macro GR_WINDOW 2
+	MOV	R9,[RAX+CDC_WIN_TASK]
+	TEST	DWORD [RAX+CDC_FLAGS],DCF_ON_TOP
+	JNZ	%%translate
+	MOV	RDX,[REL sys_winmgr_task]
+	CMP	[R9+CTask_NEXT_TASK],RDX
+	JNE	%1
+%%translate:
+	MOV	RCX,[RSP+16]
+	ADD	RCX,[R9+CTask_PIX_LEFT]
+	ADD	RCX,[R9+CTask_SCROLL_X]
+	CMP	RCX,[R9+CTask_PIX_LEFT]
+	JL	%2
+	CMP	RCX,[R9+CTask_PIX_RIGHT]
+	JG	%2
+	MOV	RDX,[RSP+24]
+	ADD	RDX,[R9+CTask_PIX_TOP]
+	ADD	RDX,[R9+CTask_SCROLL_Y]
+	CMP	RDX,[R9+CTask_PIX_TOP]
+	JL	%2
+	CMP	RDX,[R9+CTask_PIX_BOTTOM]
+	JG	%2
+%endmacro
+
+; Clip RCX,RDX to the logical bitmap. R9 receives the padded index.
+%macro GR_INDEX 1
+	MOV	R9D,[RAX+CDC_WIDTH]
+	TEST	R9D,R9D
+	JLE	%1
+	CMP	RCX,R9
+	JAE	%1
+	MOV	R9D,[RAX+CDC_HEIGHT]
+	TEST	R9D,R9D
+	JLE	%1
+	CMP	RDX,R9
+	JAE	%1
+	MOVSXD	R9,DWORD [RAX+CDC_WIDTH_INTERNAL]
+	IMUL	R9,RDX
+	ADD	R9,RCX
+%endmacro
+
 GrPeekGuestHC:
 	MOV	RAX,[RSP+8]
 	TEST	RAX,RAX
 	JZ	.source
 	TEST	DWORD [RAX+CDC_FLAGS],DCF_SCRN_BITMAP
-	JNZ	.source
-	JMP	GrPeekHC
+	JZ	GrPeekHC
+	GR_WINDOW GrPeekHC,.outside
+	GR_INDEX .outside
+	MOV	RAX,[RAX+CDC_BODY]
+	TEST	RAX,RAX
+	JZ	.outside
+	MOVZX	EAX,BYTE [RAX+R9]
+	RET	24
+.outside:
+	MOV	RAX,-1
+	RET	24
 .source:
 	JMP	[REL gr_peek_source]
 
 ; GrPlot ignores depth and thickness. GrPlot3B ignores thickness alone.
 ; Keep the original stack intact until all checks for a HolyC fallback pass.
-%macro GR_POINT 4
+%macro GR_POINT 5
 %1:
 	MOV	RAX,[RSP+8]
 	TEST	RAX,RAX
@@ -60,8 +117,6 @@ GrPeekGuestHC:
 %else
 	TEST	DWORD [RAX+CDC_FLAGS],POINT_FLAGS
 	JNZ	.source
-	CMP	QWORD [RAX+CDC_DEPTH_BUF],0
-	JNE	.source
 %endif
 	CMP	QWORD [RAX+CDC_BRUSH],0
 	JNE	.source
@@ -77,59 +132,57 @@ GrPeekGuestHC:
 	MOV	R9,[RSP+32]
 	MOV	[RAX+CDC_DB_Z],R9
 %endif
-	MOV	ECX,[RAX+CDC_WIDTH]
-	TEST	ECX,ECX
-	JLE	.done
-	CMP	[RSP+16],RCX
-	JAE	.done
-	MOV	EDX,[RAX+CDC_HEIGHT]
-	TEST	EDX,EDX
-	JLE	.done
-	CMP	[RSP+24],RDX
-	JAE	.done
-	MOVSXD	RCX,DWORD [RAX+CDC_WIDTH_INTERNAL]
-	IMUL	RCX,[RSP+24]
-	ADD	RCX,[RSP+16]
+	TEST	DWORD [RAX+CDC_FLAGS],DCF_SCRN_BITMAP
+	JNZ	.window
+	MOV	RCX,[RSP+16]
+	MOV	RDX,[RSP+24]
+	JMP	.index
+.window:
+	GR_WINDOW %5,.done
+.index:
+	GR_INDEX .done
+	XOR	ECX,EDX	; Screen coordinates determine dither parity.
 %if %3 == 4
 	MOV	RDX,[RAX+CDC_DEPTH_BUF]
 	TEST	RDX,RDX
 	JZ	.color
 	; Only a nonnegative I64 within the signed depth range can pass.
-	CMP	R9,0x7FFFFFFF
+	MOV	RAX,[RSP+32]
+	CMP	RAX,0x7FFFFFFF
 	JA	.done
-	CMP	R9D,[RDX+RCX*4]
+	CMP	EAX,[RDX+R9*4]
 	JG	.done
-	MOV	[RDX+RCX*4],R9D
+	MOV	[RDX+R9*4],EAX
+	MOV	RAX,[RSP+8]
 %endif
 .color:
-	ADD	RCX,[RAX+CDC_BODY]
+	ADD	R9,[RAX+CDC_BODY]
 	MOV	EDX,R8D
 	TEST	R8D,ROPF_DITHER
 	JZ	.write
-	MOV	R9,[RSP+16]
-	XOR	R9,[RSP+24]
-	TEST	R9B,1
+	TEST	CL,1
 	JZ	.write
-	MOV	R9D,R8D
-	SHR	R9D,16
-	MOV	DL,R9B
+	MOV	ECX,R8D
+	SHR	ECX,16
+	MOV	DL,CL
 .write:
 	CMP	DH,ROPB_XOR
 	JE	.xor
 	CMP	DH,ROPB_COLLISION
 	JE	.collision
-	MOV	[RCX],DL
+	MOV	[R9],DL
 .done:
 %if %4
+	MOV	RAX,[RSP+8]
 	MOV	[RAX+CDC_COLOR],R8D
 %endif
 	MOV	EAX,1
 	RET	%3*8
 .xor:
-	XOR	[RCX],DL
+	XOR	[R9],DL
 	JMP	.done
 .collision:
-	MOV	DL,[RCX]
+	MOV	DL,[R9]
 	CMP	DL,TRANSPARENT
 	JE	.done
 	CMP	DL,[RAX+CDC_BKCOLOR]
@@ -140,8 +193,8 @@ GrPeekGuestHC:
 	JMP	[REL %2]
 %endmacro
 
-GR_POINT GrPlotGuestHC,gr_plot_source,3,0
-GR_POINT GrPlot3BGuestHC,gr_plot3b_source,4,0
-GR_POINT GrPlot3GuestHC,gr_plot3_source,4,1
+GR_POINT GrPlotGuestHC,gr_plot_source,3,0,GrPlotHC
+GR_POINT GrPlot3BGuestHC,gr_plot3b_source,4,0,GrPlot3BHC
+GR_POINT GrPlot3GuestHC,gr_plot3_source,4,1,GrPlot3HC
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

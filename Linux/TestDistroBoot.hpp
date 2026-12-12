@@ -33,6 +33,7 @@
 #include "TestLanguageTemplates.hpp"
 #include "TestHorizontalLines.hpp"
 #include "TestBitmapPoints.hpp"
+#include "TestWindowPoints.hpp"
 #include "TestBMPCodecs.hpp"
 #include "TestBitmapTransform.hpp"
 #include "TestDictionaryMarker.hpp"
@@ -63,6 +64,7 @@
 #include "TestStaticInitializers.hpp"
 #include "TestAOTModuleOrder.hpp"
 #include "TestPointerRight.hpp"
+#include "TestAssignmentAddress.hpp"
 #include "TestFloatEquality.hpp"
 #include "TestComm.hpp"
 #include "TestFontEditor.hpp"
@@ -74,6 +76,7 @@
 #include "TestWallPaperFish.hpp"
 #include "TestWallPaperCtrl.hpp"
 #include "TestSliderDemo.hpp"
+#include "TestBling.hpp"
 #include "TestDriveReports.hpp"
 #include "TestCartesian.hpp"
 #include "TestPoleZeros.hpp"
@@ -481,6 +484,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--wallpaper-fish" || mode == "--wallpaper-fish-reference" ||
       mode == "--wallpaper-ctrl" || mode == "--wallpaper-ctrl-reference" ||
       mode == "--slider-demo" || mode == "--slider-demo-reference" ||
+      mode == "--bling" || mode == "--bling-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
@@ -517,6 +521,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--screen-compose" || mode == "--screen-compose-reference" ||
       mode == "--horizontal-lines" || mode == "--horizontal-lines-reference" ||
       mode == "--bitmap-points" || mode == "--bitmap-points-reference" ||
+      mode == "--window-points" || mode == "--window-points-reference" ||
       mode == "--bmp-codecs" || mode == "--bmp-codecs-reference" ||
       mode == "--marker-membership" || mode == "--marker-membership-reference" ||
       mode == "--bitmap-transform" || mode == "--bitmap-transform-reference" ||
@@ -577,6 +582,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--asm-label-products" || mode == "--asm-label-products-reference" ||
       mode == "--asm-label-layout" || mode == "--asm-label-layout-reference" ||
       mode == "--pointer-right" || mode == "--pointer-right-reference" ||
+      mode == "--assignment-address" || mode == "--assignment-address-reference" ||
       mode == "--float-equality" || mode == "--float-equality-reference" ||
       mode == "--comm" || mode == "--comm-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
@@ -1017,6 +1023,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     (mode=="--screen-compose" && std::getenv("GLYPH_BENCH")) ||
                     mode=="--marker-membership" || mode=="--bitmap-points" ||
                     mode=="--bmp-codecs" ||
+                    mode=="--assignment-address" ||
+                    mode=="--window-points" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
     const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot";
@@ -1310,8 +1318,18 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--bling")) {
+      VerifyBling(test);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--bmp-codecs")) {
       VerifyBMPCodecs(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--window-points")) {
+      VerifyWindowPoints(test);
       vm.Quit();
       return 0;
     }
@@ -1516,6 +1534,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--asm-label-layout")) {
       VerifyAsmLabelLayout(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--assignment-address")) {
+      VerifyAssignmentAddress(test);
       vm.Quit();
       return 0;
     }

@@ -1420,12 +1420,22 @@ It checks both coordinates, uses the bitmap stride and returns `-1`
 outside the logical bounds. The offscreen `GrPlot`, `GrPlot3B` and
 `GrPlot3` adapters combine clipping with the pixel operations from
 `GrBitMap.HC::GrPlot0`. Both 3D calls set `db_z` before clipping.
-Only `GrPlot3` considers thickness. Window points, brushes, probability
-dither, extent tracking and transformed 3D points use the compiled source.
+Only `GrPlot3` considers thickness. For the top task or a DC with
+`DCF_ON_TOP`, the NASM adapters translate by the task's pixel origin
+and scroll offsets, clip to both rectangles and use screen coordinates
+for dither. Other windows use the native HolyC entries and
+`GrClipPoint` to test the coverage map as well.
+Brushes, probability dither, extent tracking and transformed 3D points
+still use the compiled source.
 `make test-bitmap-points` exercises the public functions, compares the
 padded color and depth rasters with stock TempleOS and checks eight
 transformed window draws. The same fixture runs on the original DVD
 with `TestBoot --bitmap-points-reference`.
+
+`make test-window-points` checks all four point functions against a
+checkerboard of covered cells. It repeats the calls with each coverage
+bypass and compares the color and depth buffers, return values,
+collision counts and final `db_z` with `TestBoot --window-points-reference`.
 
 Adam loads Terry A. Davis's `Adam/Gr/GrBitMap.HC` after `GrScrn.HC`.
 HolyC calls the loaded bitmap routines. The native compositor and C++
@@ -5579,6 +5589,18 @@ the left of addition or subtraction. `OptLib.HC::OptFixSizeOf` fills it
 from the right operand's pointed-to class. The parser has already chosen
 the dereference width from the left class. Chained arithmetic such as
 `(n+p)-p` can likewise treat the left side as an integer.
+
+`PrsExpression2` checks the last dereference before it reduces pending
+arithmetic for an assignment. In `8+slots[0]=42`, the addition operates
+on the byte address of `slots[0]`. For an I64 array this writes 42 to
+`slots[1]`. Parentheses around the entire sum finish the addition before
+the check and produce an invalid lvalue. The integer case in
+`PrsExp.cpp` also handles the assignment to `ROP_EQU+color` in
+`Sup1Graphics/Bling.HC`. The zero offset leaves the address unchanged
+and the integer assignment stores the raw bits in an F64 variable.
+`make test-assignment-address` checks the results in both source and
+loaded module code, including an index with a side effect. The same
+probe runs on the original DVD with `TestBoot --assignment-address-reference`.
 
 `OptPass789A.HC` uses a relative call for a reachable direct target
 and RBX for a distant target or a JIT extern slot. UnholyOS resolves

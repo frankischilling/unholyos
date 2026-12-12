@@ -149,6 +149,10 @@
 %define CTask_WIN_RIGHT 0x50
 %define CTask_WIN_TOP 0x58
 %define CTask_WIN_BOTTOM 0x60
+%define CTask_PIX_LEFT 0xD0
+%define CTask_PIX_RIGHT 0xD8
+%define CTask_PIX_TOP 0xE8
+%define CTask_PIX_BOTTOM 0xF0
 %define CTask_SCROLL_X 0x100
 %define CTask_SCROLL_Y 0x108
 
