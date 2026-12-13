@@ -1,5 +1,44 @@
 #pragma once
 
+static void VerifySpritePaths(CCharacterGraphicsTest &test)
+{
+  auto &vm = test.vm;
+  vm.ResetDeadline(240s);
+  test.upload(fs::absolute("Linux/Fixtures/SpritePathProbe.HC"), true, true,
+              true);
+  test.cmd("    PathRun;");
+  constexpr size_t group = 16 * 112 * sizeof(uint64_t), bytes = 16 * group;
+  const auto [values, times, entry] =
+      test.addresses("PATHDATA ", {bytes, 80, 1}, 2400);
+  const auto data =
+      FileRead(CaptureGuestFile(vm, test.dir / "paths.bin", values, bytes));
+  const auto us = ReadPhysical<10>(vm, times);
+  for (size_t i = 0; i < std::size(us); i++) {
+    if (i % 5 == 0)
+      std::cout << (i ? ", extents" : "32768 packed steps in us, XOR");
+    std::cout << " " << us[i];
+  }
+  std::cout << std::endl;
+  // Each group covers 16 padded bitmaps with the depth, clipping and
+  // callback state left by GrSpritePlot.HC on the stock DVD.
+  constexpr uint64_t stock[]{
+      0x9c22d69ad9c28929ULL, 0xc415d86c58a12b82ULL, 0xca1cfd4d790e9e55ULL,
+      0xac561201ccec559dULL, 0x9a1e13a07976a65dULL, 0x5019f0ed3a438800ULL,
+      0xaa9187ecf6675d34ULL, 0x5c0e747225252bdbULL, 0x82fd03ae7d04a9edULL,
+      0x608a2f500631ca4cULL, 0x740322841c79c822ULL, 0x7828f62639c426ceULL,
+      0x4dfe1248f4cb910fULL, 0x209a15e70d842058ULL, 0x50c59fa98ab7d41eULL,
+      0xb77683bfa582efb2ULL};
+  static_assert(bytes == std::size(stock) * group);
+  for (size_t i = 0; i < std::size(stock); i++) {
+    uint64_t hash = 0;
+    for (size_t j = 0; j < group; j++)
+      hash = hash * 31 + data[i * group + j];
+    Check(hash == stock[i],
+          ("Sprite path mismatch in group " + std::to_string(i)).c_str());
+  }
+  std::cout << "Matched 256 sprite paths and overlapping text draws\n";
+}
+
 static void VerifySpriteNative(CCharacterGraphicsTest &test)
 {
   auto &vm = test.vm;
@@ -45,6 +84,7 @@ static void VerifySpriteNative(CCharacterGraphicsTest &test)
             << us[2] << ", paths " << us[3] << " " << us[4] << " " << us[5]
             << ", matrices " << us[6] << " " << us[7] << " " << us[8]
             << std::endl;
+  VerifySpritePaths(test);
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
 }

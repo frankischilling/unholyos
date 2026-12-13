@@ -3093,9 +3093,17 @@ required by the editor's queued records. `DocSprite` and `Sprite` copy
 the attachment to the document's heap before parsing the command.
 `CDocBin.num` and `CDoc.cur_bin_num` are unsigned 32-bit fields.
 `CDocEntry.bin_num` holds the same bits as a signed value.
-`Sprite3` draws points, packed point paths, lines,
-and polylines with the active pen width. `DocRecalc.cpp` draws sprite
-entries through a task alias of `gr.dc2` during screen refresh.
+`Sprite3` draws points, packed point paths, lines and polylines with
+the active pen width. In `Adam/Gr/GrSpritePlot.HC`, a polyline keeps
+the last endpoint but reads the count and next pair again after each
+`GrLine3`. The bounded DolDoc path caps that count at the original
+record length. A packed point path takes its step count before the
+first plot. Thin offscreen paths can read eight directions from three
+bytes at a time. Transforms and writes that overlap the directions
+still read each step after the previous plot. `SPT_TEXT` goes through
+`GrPrint3` so the first glyph cannot change the remaining text.
+`DocRecalc.cpp` draws sprite entries through a task alias of `gr.dc2`
+during screen refresh.
 Bitmap and rectangle elements pass through `GrBlot3` and `GrRect3`.
 The two flood-fill elements pass through `GrFloodFill3`; the boundary-color
 variant clears the secondary color for that element and restores it before

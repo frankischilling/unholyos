@@ -3,13 +3,74 @@
 #include "GrExt.hpp"
 #include "GrGlbls.hpp"
 
+static bool SpriteOverlap(const void *a, size_t n, const void *b, size_t m)
+{
+  auto x = uintptr_t(a), y = uintptr_t(b);
+  return x <= y ? y - x < n : x - y < m;
+}
+
+template <class Plot>
+static void SpriteThinPath(const uint8_t *points, int32_t count, uint64_t x,
+                           uint64_t y, Plot plot)
+{
+  auto *dx = gr_point_offsets.x, *dy = gr_point_offsets.y;
+  plot(x, y);
+  // Eight successive BFieldExtU32 values occupy exactly three bytes.
+  while (count > 0) {
+    unsigned bits = *points++;
+    if (count > 2)
+      bits |= unsigned(*points++) << 8;
+    if (count > 5)
+      bits |= unsigned(*points++) << 16;
+    const int n = count < 8 ? count : 8;
+    for (int i = 0; i < n; i++) {
+      x += dx[bits & 7];
+      y += dy[bits & 7];
+      bits >>= 3;
+      plot(x, y);
+    }
+    count -= n;
+  }
+}
+
 static void SpritePolyPt(CDC &dc, uint64_t x, uint64_t y, uint64_t z,
                          const CSpriteNumPtU8s &elem, const uint8_t *points)
 {
   x += elem.x;
   y += elem.y;
+  const auto count = elem.num;
+  const auto path_size = (uint64_t(count) * 3 + 7) / 8;
+  if (count >= 8 && GrThinOffscreen(dc) && dc.width > 0 && dc.height > 0 &&
+      !SpriteOverlap(&dc, sizeof(dc), points, path_size)) {
+    const uint64_t width = dc.width, height = dc.height;
+    if ((dc.flags & (DCF_DONT_DRAW | DCF_RECORD_EXTENTS)) ==
+        (DCF_DONT_DRAW | DCF_RECORD_EXTENTS)) {
+      // SpriteExtents uses a null bitmap. GrPlot0 records only visible points.
+      dc.db_z = z;
+      SpriteThinPath(points, count, x, y, [&](uint64_t px, uint64_t py) {
+        if (px < width && py < height)
+          GrExtents(&dc, px, py, px, py);
+      });
+      return;
+    }
+    if (GrThinDirect(dc) && dc.width_internal >= dc.width) {
+      auto *body = dc.body;
+      const uint64_t stride = dc.width_internal, bytes = height * stride;
+      // A write into the path can change the very next three-bit direction.
+      if (!SpriteOverlap(body, bytes, points, path_size) &&
+          !SpriteOverlap(body, bytes, &dc, sizeof(dc))) {
+        dc.db_z = z;
+        const auto color = dc.color.c0;
+        SpriteThinPath(points, count, x, y, [&](uint64_t px, uint64_t py) {
+          if (px < width && py < height)
+            GrThinPixel(body[py * stride + px], color);
+        });
+        return;
+      }
+    }
+  }
   GrPlot3Cpp(&dc, x, y, z);
-  for (int64_t i = 0; i < int64_t(elem.num) * 3; i += 3) {
+  for (int64_t i = 0; i < int64_t(count) * 3; i += 3) {
     uint16_t bits = points[i / 8];
     if (i % 8 > 5)
       bits |= uint16_t(points[i / 8 + 1]) << 8;
@@ -21,18 +82,24 @@ static void SpritePolyPt(CDC &dc, uint64_t x, uint64_t y, uint64_t z,
 }
 
 static void SpritePolyline(CDC &dc, uint64_t x, uint64_t y, uint64_t z,
-                           const uint8_t *points, int32_t count)
+                           const uint8_t *elem, bool bounded)
 {
+  CSpriteNumU8s line;
+  __builtin_memcpy(&line, elem, sizeof(line));
+  const auto limit = bounded ? line.num : INT32_MAX;
+  auto *points = elem + sizeof(line);
   CD2I32 p, previous;
-  if (count < 2)
+  if (line.num < 2)
     return;
   __builtin_memcpy(&previous, points, sizeof(previous));
-  for (int32_t i = 1; i < count; i++) {
+  for (int32_t i = 1; i < line.num && i < limit; i++) {
     points += sizeof(p);
     __builtin_memcpy(&p, points, sizeof(p));
-    GrLine3Cpp(&dc, previous.x + x, previous.y + y, z, p.x + x, p.y + y, z,
-               1, 0);
+    GrLine3Cpp(&dc, previous.x + x, previous.y + y, z, p.x + x, p.y + y, z, 1,
+               0);
     previous = p;
+    // GrLine3 callbacks can edit the count and the next pair of coordinates.
+    __builtin_memcpy(&line, elem, sizeof(line));
   }
 }
 
@@ -165,11 +232,9 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
       const auto *s = reinterpret_cast<const char *>(elem + sizeof(ps));
       auto x1 = x + ps.p.x1, y1 = y + ps.p.y1;
       if (type == SPT_TEXT) {
-        if (dc.flags & DCF_TRANSFORMATION) {
-          uint64_t arg = reinterpret_cast<uintptr_t>(s);
-          GrPrint3Cpp(&dc, x1, y1, z, "%s", 1, &arg);
-        } else
-          GrPutS(&dc, x1, y1, s);
+        // GrPrint3 copies the string before the first glyph can overwrite it.
+        uint64_t arg = reinterpret_cast<uintptr_t>(s);
+        GrPrint3Cpp(&dc, x1, y1, z, "%s", 1, &arg);
       } else if (type == SPT_TEXT_BOX)
         GrTextBox3Cpp(&dc, x1, y1, z, s, 2);
       else
@@ -253,12 +318,9 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
       }
       break;
     }
-    case SPT_POLYLINE: {
-      CSpriteNumU8s line;
-      __builtin_memcpy(&line, elem, sizeof(line));
-      SpritePolyline(dc, x, y, z, elem + sizeof(line), line.num);
+    case SPT_POLYLINE:
+      SpritePolyline(dc, x, y, z, elem, bounded);
       break;
-    }
     case SPT_BSPLINE2:
     case SPT_BSPLINE2_CLOSED:
     case SPT_BSPLINE3:
