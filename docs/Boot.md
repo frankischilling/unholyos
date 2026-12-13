@@ -2422,6 +2422,23 @@ and the document's copy of an attachment. The timing samples cover
 32,768 individual points, 2,048 packed paths and 512 rotated sprites
 in memory. They measure drawing time without screen refresh.
 
+`SpritePathProbe.HC` adds 256 cases for Terry A. Davis's
+`Adam/Gr/GrSpritePlot.HC`. The 29×24 bitmap has three padding bytes
+per row. The probe saves all 768 bytes per case along with the pen,
+depth hash, extents, collision count, nearest distance and callback
+order. It covers every tail length for three-bit steps, coordinates
+near `I64_MAX`, depth near `I64_MIN`, thick pens, dither,
+changing a polyline during a transform and drawing over the sprite
+itself. The last two cases exposed differences in the number of
+segments drawn and which letters appeared after the first glyph.
+
+On the stock DVD with SHA-256 starting `3c68ca39`, `paths.bin` has
+229,376 bytes and SHA-256
+`58b11c618c5ef032bce935177ee3f30f52582a172515c21dbd2c8ca18b857d5c`.
+The five samples for each 32,768-step path time XOR drawing and
+extent recording separately. The test checks the results without
+setting a time limit on either operation.
+
 `HymnInterpolateProbe.HC` loads Terry A. Davis's `Sup1Hymns/worship.HC`
 and `Sup2Hymns/deemed.HC` from the original discs in TempleOS and from
 `/Home/Supplemental` in UnholyOS. The host checks both source files
@@ -2438,6 +2455,7 @@ build/Linux/TestBoot --sprite-native-reference qemu-system-x86_64 \
 build/Linux/TestBoot --supplemental-hymn-interpolation-reference qemu-system-x86_64 \
   "$TEMPLEOS_REFERENCE_ISO" build/hymn-blend-stock
 cmp build/draw-stock/draw.bin build/sprite-native/draw.bin
+cmp build/draw-stock/paths.bin build/sprite-native/paths.bin
 for f in worship.HC worship.raw worship.depth deemed.HC deemed.raw
 do
   cmp "build/hymn-blend-stock/$f" "build/supplemental-hymn-interpolation/$f"

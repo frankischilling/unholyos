@@ -26,6 +26,32 @@ void GrExtents(CDC *dc, int64_t left, int64_t top, int64_t right,
                int64_t bottom);
 extern "C" bool GrPlot3BCpp(CDC *dc, int64_t x, int64_t y, int64_t z);
 extern "C" bool GrPlot3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z);
+
+inline bool GrThinOffscreen(const CDC &dc)
+{
+  return dc.thick < 2 && !dc.brush &&
+         !(dc.flags & (DCF_TRANSFORMATION | DCF_SYMMETRY | DCF_SCRN_BITMAP |
+                       DCF_LOCATE_NEAREST));
+}
+
+inline bool GrThinDirect(const CDC &dc)
+{
+  const auto color = dc.color;
+  return !dc.depth_buf && dc.body &&
+         !(dc.flags & (DCF_RECORD_EXTENTS | DCF_DONT_DRAW)) &&
+         !(color.c1.rop & (ROPBF_DITHER | ROPBF_PROBABILITY_DITHER)) &&
+         (color.c0.rop == ROPB_EQU || color.c0.rop == ROPB_MONO ||
+          color.c0.rop == ROPB_XOR);
+}
+
+inline void GrThinPixel(uint8_t &dst, CColorROPU16 color)
+{
+  if (color.rop == ROPB_XOR)
+    dst ^= color.color;
+  else
+    dst = color.color;
+}
+
 extern "C" int64_t GrFillCircleCpp(CDC *dc, int64_t x, int64_t y, int64_t z,
                                    int64_t diameter);
 extern "C" int64_t GrPeekCpp(CDC *dc, int64_t x, int64_t y);
