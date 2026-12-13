@@ -252,6 +252,13 @@ test-task-report: $(ISO) $(BOOT_TEST)
 
 test: test-task-report
 
+.PHONY: test-memory-report
+test-memory-report: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --memory-report "$(QEMU)" $(ISO) $(BUILD)/memory-report-1 1
+	$(BOOT_TEST) --memory-report "$(QEMU)" $(ISO) $(BUILD)/memory-report-4 4
+
+test: test-memory-report
+
 POLE_ZEROS_TESTS := test-pole-zeros-1 test-pole-zeros-4
 .PHONY: test-pole-zeros $(POLE_ZEROS_TESTS)
 test-pole-zeros: $(POLE_ZEROS_TESTS)

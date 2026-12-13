@@ -54,6 +54,10 @@ void _D3_ADD_EQU(),_D3_SUB_EQU(),_D3_MUL_EQU(),_D3_DIV_EQU(),_D3_UNIT();
 void _LOG10(),_LOG2(),_LN(),_FLDCW(),_FSTCW(),_FSTSW(),_FCLEX();
 uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
 void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+int64_t DCSizeCpp(CDC *dc);
+int64_t DrvUnusedCpp(uint8_t drv_let);
+int64_t ODESizeCpp(const CMathODE *ode);
+int64_t UnusedStkCpp(const CTask *task, uintptr_t rsp);
 CTaskSettings *SettingsPushCpp(CTask *task,int64_t flags);
 void SettingsPopCpp(CTask *task,int64_t flags);
 void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,

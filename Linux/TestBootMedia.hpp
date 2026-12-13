@@ -197,7 +197,9 @@ constexpr const char *adam_math_names[]{
     "CAdd","CSub","CMul","CDiv","CScale","CCopy","CEqu","CPoly"};
 constexpr const char *adam_task_names[]{
     "TaskMemAlloced", "TaskMemUsed", "HeapRep", "IsInHeapCtrl",
-    "HeapCtrlWalk", "IsInHeap", "HeapWalk", "TaskRepTask", "TaskRep"};
+    "HeapCtrlWalk", "IsInHeap", "HeapWalk", "TaskRepTask", "TaskRep",
+    "TSSSize", "PenBrushesSize", "ScrnZoomTablesSize", "TaskStkSize",
+    "TaskQueSize", "BlkDevsSize", "DrvsSize", "MemRepTask", "MemRep"};
 constexpr const char *adam_mesh_names[]{
     "MeshVertexNew", "MeshTriNew", "MeshVertexFindScrPt", "MeshVertexFindNum",
     "MeshTriDel", "MeshVertexDel", "MeshFence", "MeshPolygon",
@@ -524,7 +526,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "KeyDevAddCpp", "MapFileLoad", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
       "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk",
-      "JobPost"};
+      "JobPost", "CallExtStr0", "DCSizeCpp", "DocBorderCpp", "DrvUnusedCpp",
+      "ODESizeCpp", "UnusedStkCpp"};
   constexpr std::string_view doc_output_imports[]{
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_writer_imports[]{

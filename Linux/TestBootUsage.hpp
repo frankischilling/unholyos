@@ -341,6 +341,7 @@ static void PrintBootUsage(const char *program)
             << " --window-points[-reference] qemu image.iso capture-dir\n"
             << " --cartesian[-reference] qemu image.iso capture-dir\n"
             << " --task-report[-reference] qemu image.iso capture-dir [cpu-count]\n"
+            << " --memory-report[-reference] qemu image.iso capture-dir [cpu-count]\n"
             << " --doc-list[-reference] qemu image.iso capture-dir\n"
             << " --doldoc-help[-reference] qemu image.iso capture-dir\n"
             << " --adam-help[-reference] qemu image.iso capture-dir\n"

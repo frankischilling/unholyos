@@ -36,6 +36,15 @@ export IsInHeapGuestHC __unholyos_holyc.IsInHeapGuest
 export HeapWalkGuestHC __unholyos_holyc.HeapWalkGuest
 export TaskRepTaskGuestHC __unholyos_holyc.TaskRepTaskGuest
 export TaskRepGuestHC __unholyos_holyc.TaskRepGuest
+export TSSSizeGuestHC __unholyos_holyc.TSSSizeGuest
+export PenBrushesSizeGuestHC __unholyos_holyc.PenBrushesSizeGuest
+export ScrnZoomTablesSizeGuestHC __unholyos_holyc.ScrnZoomTablesSizeGuest
+export TaskStkSizeGuestHC __unholyos_holyc.TaskStkSizeGuest
+export TaskQueSizeGuestHC __unholyos_holyc.TaskQueSizeGuest
+export BlkDevsSizeGuestHC __unholyos_holyc.BlkDevsSizeGuest
+export DrvsSizeGuestHC __unholyos_holyc.DrvsSizeGuest
+export MemRepTaskGuestHC __unholyos_holyc.MemRepTaskGuest
+export MemRepGuestHC __unholyos_holyc.MemRepGuest
 export MeshVertexNewGuestHC __unholyos_holyc.MeshVertexNewGuest
 export MeshTriNewGuestHC __unholyos_holyc.MeshTriNewGuest
 export MeshVertexFindScrPtGuestHC __unholyos_holyc.MeshVertexFindScrPtGuest
@@ -369,6 +378,12 @@ import native SettingsPopCpp __unholyos_sysv.SettingsPopCpp
 import native StrCpyCpp __unholyos_sysv.StrCpyCpp
 import native DocSaveCpp __unholyos_sysv.DocSaveCpp
 import native DocSizeCpp __unholyos_sysv.DocSizeCpp
+import native CallExtStr0 __unholyos_sysv.CallExtStr0
+import native DCSizeCpp __unholyos_sysv.DCSizeCpp
+import native DocBorderCpp __unholyos_sysv.DocBorderCpp
+import native DrvUnusedCpp __unholyos_sysv.DrvUnusedCpp
+import native ODESizeCpp __unholyos_sysv.ODESizeCpp
+import native UnusedStkCpp __unholyos_sysv.UnusedStkCpp
 import native ExtChgCpp __unholyos_sysv.ExtChgCpp
 import native ExtDftCpp __unholyos_sysv.ExtDftCpp
 import native FileReadCpp __unholyos_sysv.FileReadCpp

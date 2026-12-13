@@ -203,6 +203,7 @@ static unsigned Weight(std::string_view target)
       {"test-master-boot-install", 10},
       {"test-math-audio-demo", 15},
       {"test-memory-dump", 5},
+      {"test-memory-report", 35},
       {"test-menu-diagnostic", 10},
       {"test-mixed-chain", 10},
       {"test-mount-partition", 15},
