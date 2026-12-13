@@ -16,8 +16,9 @@ message queue. A release handler can change one without changing the other.
 
 `Adam/WinMgr.cpp` keeps the state of a drag or pending document release
 across loop iterations. The original keeps much of it in local variables
-across nested calls to `WinMgrSleep`. The native startup code sets window
-geometry in `WinMgrInit` and creates the screen alias in the manager task.
+across nested calls to `WinMgrSleep`. The manager sets its geometry, calls
+`GrSetUpTables`, creates the screen alias and updates window coverage before
+setting `RLf_WINMGR`. Adam waits for that flag during native startup.
 `Adam/WinRegistry.cpp` makes the existing `winmgr` binding public at the
 point where `Adam/Win.HC` defines it after the extern in `Adam/AExts.HC`.
 
@@ -32,10 +33,21 @@ From the repository root, run both commands with a stock TempleOS DVD.
 ```sh
 make test-window-pump
 build/Linux/TestBoot --window-pump-reference qemu-system-x86_64 "$TEMPLEOS_REFERENCE_ISO" build/window-pump-reference
+make test-window-startup
+build/Linux/TestBoot --window-startup-reference qemu-system-x86_64 "$TEMPLEOS_REFERENCE_ISO" build/window-startup-reference
 ```
 
-Both runs upload `Linux/Fixtures/WindowPumpProbe.HC`. Compare `checks.bin`
+The pump tests upload `Linux/Fixtures/WindowPumpProbe.HC`. Compare `checks.bin`
 and `messages.bin` in the two output directories. The driver also checks
 the native entry addresses against the boot exports, closes the character
 chooser with Escape and evaluates `6*7` at the prompt. Separate graphics
 and unwind tests cover dragging, focus changes and exceptions in callbacks.
+
+The startup tests upload `Linux/Fixtures/WindowStartupProbe.HC` and save
+their results in `checks.bin`. The probe checks geometry, the heaps of all
+four families of pens, the zoom tables and the shared screen buffers.
+The screen alias shares its bitmap with `gr.dc2` and has its own matrix.
+
+`make test-compiler-failures-adam` also boots a temporary DVD copy that
+throws at the first zoom allocation. The driver checks the exception,
+the cleared graphics record and manager pointer, and the startup flags.

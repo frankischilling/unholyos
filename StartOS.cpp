@@ -55,6 +55,7 @@ bool StartOS()
     return false;
   }
   auto *kernel_symbols = adam_task->hash_table;
+  const auto old_palette = fp_set_std_palette;
   if (!MakeAdam()) {
     BootPutS("Could not load Adam sources");
     SerialPutS("UnholyOS: Could not load Adam sources\r\n");
@@ -101,6 +102,7 @@ bool StartOS()
   }
   WinVertCpp(2,10,adam_task);
   if (!WinMgrInit()) {
+    GrInitAbort(old_palette);
     SerialPutS("UnholyOS: Could not start the window manager\r\n");
     return false;
   }

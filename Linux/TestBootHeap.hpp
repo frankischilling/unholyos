@@ -510,8 +510,10 @@ static void ReadCachedFreePages(CMonitor &vm, uint64_t pool,
 }
 
 static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
-                                       uint64_t owner, bool desktop)
+                                       uint64_t owner, uint64_t winmgr)
 {
+  const auto manager_heap = ReadPhysical<1>(vm, winmgr + offsetof(CTask, data_heap))[0];
+  Check(manager_heap && manager_heap != owner, "Missing window manager heap");
   const auto contexts = ReadPhysical<8>(vm, graphics);
   auto z_buf = ReadPhysical<1>(vm, graphics + 72)[0];
   Check(z_buf >= 16 && ReadPhysical<2>(vm, z_buf - 16) ==
@@ -530,17 +532,13 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
       ReadPhysical<1>(vm, z_buf + (2 * 80 + 41) * 2, 'h')[0],
       ReadPhysical<1>(vm, z_buf + 9592)[0]};
   // The tiled terminals cover Adam at depth 2 after desktop startup.
-  const auto expected_depth =
-      desktop ? std::array<uint64_t, 4>{0x0001000100010001, 4, 3,
-                                        0x0003000300030003}
-              : std::array<uint64_t, 4>{};
+  constexpr std::array<uint64_t, 4> expected_depth{
+      0x0001000100010001, 4, 3, 0x0003000300030003};
   auto coverage = ReadPhysical<1>(vm, bitmap)[0];
   auto highest = ReadPhysical<1>(vm, graphics + 96)[0];
-  if (depth != expected_depth || coverage != (desktop ? 0x1A : 0) ||
-      highest != (desktop ? 4u : 0u)) {
+  if (depth != expected_depth || coverage != 0x1A || highest != 4) {
     std::ostringstream message;
-    message << "Invalid startup window depth or coverage ("
-            << (desktop ? "desktop" : "compiler unavailable") << ", depth"
+    message << "Invalid startup window depth or coverage (desktop, depth"
             << std::hex << std::uppercase;
     for (auto value : depth)
       message << ' ' << value;
@@ -583,19 +581,14 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
                 std::array<uint64_t, 2>{owner, 19 * 512 - 24},
         "Invalid graphics text layer");
   used += (38 + 19) * 512 - 48;
-  const auto tables = ReadPhysical<9>(vm, graphics + 10408);
+  const auto tables = ReadPhysical<GR_SCRN_ZOOM_MAX + 1>(
+      vm, graphics + offsetof(CGrGlbls, scrn_zoom_tables));
   Check(!tables[0], "Unexpected zoom level zero");
   for (size_t zoom = 1; zoom < tables.size(); zoom++) {
-    uint64_t size = 256 * zoom + 16;
-    if (size >= 1024)
-      size = CeilDiv(size + 24, 512) * 512 - 24;
-    Check(tables[zoom] >= 16 &&
-              ReadPhysical<2>(vm, tables[zoom] - 16) ==
-                  std::array<uint64_t, 2>{owner, size} &&
-              (ReadPhysical<1>(vm, tables[zoom])[0] & 0xFFFF) ==
-                  (((1ULL << zoom) - 1) << 8),
+    VerifyCompilerAllocation(vm, tables[zoom], manager_heap, 256 * zoom);
+    Check((ReadPhysical<1>(vm, tables[zoom])[0] & 0xFFFF) ==
+              (((1ULL << zoom) - 1) << 8),
           "Invalid screen zoom table");
-    used += size;
   }
   for (size_t i = 0; i < std::size(flags); ++i) {
     uint64_t dc = contexts[i + 2];
@@ -629,14 +622,11 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
       Check(!first && !last, "The unused zoom buffer did not start empty");
     used += context_alloc[1] + matrix_alloc[1] + body_alloc[1];
   }
-  // Each diameter has four pen contexts with their own matrices and bodies.
-  for (uint64_t diameter = 0; diameter < 64; diameter++) {
-    const auto stride = (diameter + 7) & ~7ULL;
-    uint64_t body = stride * diameter + 16;
-    if (body >= 1024)
-      body = CeilDiv(body + 24, 512) * 512 - 24;
-    used += 4 * (424 + 144 + body);
-  }
+  // GrSetUpTables runs on the manager. Only Adam's allocations count in used.
+  const auto brushes = ReadPhysical<4 * GR_PEN_BRUSHES_NUM>(
+      vm, graphics + offsetof(CGrGlbls, pen_brushes));
+  for (auto brush : brushes)
+    VerifyCompilerAllocation(vm, brush, manager_heap, sizeof(CDC));
   return used;
 }
 
@@ -1058,7 +1048,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   }
   uint64_t graphics_used = 0;
   if (desktop) {
-    graphics_used = VerifyGraphicsContexts(vm, graphics, expected_data_hc, true);
+    graphics_used = VerifyGraphicsContexts(vm, graphics, expected_data_hc, winmgr);
     const auto head = winmgr + offsetof(CTask, next_ctrl);
     const auto links = ReadPhysical<2>(vm, head);
     Check(links[0] != head && links[0] == links[1],

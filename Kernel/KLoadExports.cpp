@@ -321,7 +321,7 @@ void Mat4x4RotXHC(),Mat4x4RotYHC(),Mat4x4RotZHC(),Mat4x4ScaleHC();
 void Mat4x4TranslationEquHC(),Mat4x4TranslationAddHC(),DCSymmetrySetHC();
 void RefreshHC(),WinQueIPMsgsHC(),WinCalcIdlesHC();
 void WinMgrSleepHC(),WinKeyNavMenuHC();
-[[noreturn]] void WinMgrTaskEntry();
+void WinMgrTaskEntry();
 void ScanCharHC(),ScanKeyHC(),GetKeyHC(),GetCharHC();
 void _HASH_REM_DEL(), SysSymImportsResolveHC(), LoadPass2HC(), LoadHC();
 void DocNewHC(), DocRstHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC(),

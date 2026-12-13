@@ -785,6 +785,55 @@ static void TestBoot(const char *qemu, const fs::path &iso,
   fs::remove_all(dir);
 }
 
+static void TestWindowSetupFailure(const char *qemu, const fs::path &dir,
+                                   Bytes image, uint64_t adam_dir)
+{
+  // Fail the first zoom allocation in a private DVD copy, after all four
+  // families of brushes exist and before the manager publishes its alias.
+  const auto gr = FindRedSeaEntry(image, adam_dir, "Gr");
+  const auto entry =
+      FindRedSeaEntry(image, ReadLE(image, gr + 40, 8), "GrInitB.HC");
+  const auto begin = image.begin() + ReadLE(image, entry + 40, 8) * 512;
+  const auto end = begin + ReadLE(image, entry + 48, 8);
+  constexpr std::string_view alloc =
+      "dst=gr.scrn_zoom_tables[i]=MAlloc(256*i);";
+  constexpr std::string_view fail = "throw('WinInit');";
+  static_assert(fail.size() <= alloc.size());
+  const auto at = std::search(begin, end, alloc.begin(), alloc.end());
+  Check(at != end, "Missing zoom allocation in GrSetUpTables");
+  std::fill_n(at, alloc.size(), ' ');
+  std::copy(fail.begin(), fail.end(), at);
+  const auto variant = dir / "failed-window-setup.iso";
+  std::ofstream file(variant, std::ios::binary);
+  file.write(reinterpret_cast<const char *>(image.data()), image.size());
+  file.close();
+  Check(bool(file), "Could not write the window startup test image");
+
+  CMonitor vm(qemu, variant, dir, "pc", "512", false);
+  vm.Connect();
+  const auto output = vm.WaitSerial(
+      dir / "serial.log", "UnholyOS: Could not start the window manager");
+  Check(output.find("UnholyOS: Adam source ready") != std::string::npos &&
+            output.find("Except:WinInit:") != std::string::npos &&
+            output.find(BOOT_MARKER) == std::string::npos,
+        "The graphics exception stopped startup at the wrong phase");
+  vm.Hmp("stop");
+  const auto symbols = ReadBootSymbols(vm);
+  const auto level =
+      ReadPhysical<1>(vm, symbols.exports.at("SYS_RUN_LEVEL"), 'w')[0];
+  Check((level & RLF_DOC) &&
+            !(level & (RLF_WINMGR | RLF_HOME | RLF_ADAM_SERVER)) &&
+            !ReadPhysical<1>(vm, symbols.exports.at("sys_winmgr_task"))[0],
+        "Failed window manager was published");
+  const auto state = FileRead(CaptureGuestFile(
+      vm, dir / "graphics.bin", symbols.exports.at("gr"), sizeof(CGrGlbls)));
+  Check(std::ranges::all_of(state, [](uint8_t b) { return !b; }),
+        "Failed window startup retained graphics state");
+  vm.Quit();
+  std::cout << "Window setup exception cleared the graphics state before "
+               "desktop startup\n";
+}
+
 static void TestCompilerFailures(const char *qemu, const fs::path &iso,
                                   const fs::path &kernel,
                                   std::string_view group = {})
@@ -840,6 +889,8 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
   Check(mkdtemp(path), "Cannot create compiler failure-test directory");
   const fs::path dir = path;
   try {
+    if (group.empty() || group == "adam")
+      TestWindowSetupFailure(qemu, dir, original, adam_dir);
     for (const auto &test : cases) {
       if (!group.empty() && test.group != group)
         continue;
