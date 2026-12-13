@@ -274,101 +274,179 @@ static void VerifySupplementalProcessorDefines(CCharacterGraphicsTest &test)
   std::cout<<"Processor defines and original PageTableEntries.HC compile passed\n";
 }
 
-static void VerifySupplementalRuntime(CCharacterGraphicsTest &test,const fs::path &boot_media)
+struct CHymnDisc
+{
+  size_t count;
+  uint64_t hash;
+  const char *sample;
+  uint64_t spaces, edits, size, fingerprint;
+};
+
+static constexpr CHymnDisc hymn_discs[]{
+    {120, 0xA3C9ECD4C011870E, "age.HC.Z", 10, 4, 1691, 0xFC865B3DC0754DDA},
+    {50, 0x6CB9535758E11727, "deemed.HC.Z", 19, 8, 8149, 0xCA1E20D0DA63136A},
+    {2, 0x18BEA6A2C3D34409, "allowed.HC.Z", 0, 10, 909, 0x6DFF3BD7FD01A072}};
+
+static void CopyConversionFolder(CCharacterGraphicsTest &test,
+                                 const std::string &root,
+                                 const std::string &folder, size_t count)
+{
+  test.cmd("DocClear(,1);\"        Copied " + folder +
+           " %d DONE\\n\",CopyTree(\"" + root + folder + "\",\"B:/" + folder +
+           "\");");
+  // CopyTree2 starts the count at one for the directory.
+  test.wait_text("Copied " + folder + " " + std::to_string(count + 1) +
+                 " DONE");
+}
+
+static void StageConversionFiles(CCharacterGraphicsTest &test,
+                                 const fs::path &boot_media,
+                                 const char *media_dir)
+{
+  if (test.reference)
+    test.enter_setup("Drv('B');");
+  for (size_t i = 0; i < std::size(hymn_discs); i++) {
+    const auto disc = std::to_string(i + 1);
+    if (test.reference) {
+      ChangeDVD(test.vm,
+                fs::path(media_dir) / ("TOS_Supplemental" + disc + ".ISO.C"));
+      test.cmd("DskChg('T');\"        DVD %d DONE\\n\"," + disc + ";");
+      test.wait_text("DVD " + disc + " DONE");
+      if (!i)
+        CopyConversionFolder(test, "T:/", "Sup1Utils", 12);
+    }
+    CopyConversionFolder(test, test.reference ? "T:/" : "T:/Home/Supplemental/",
+                         "Sup" + disc + "Hymns", hymn_discs[i].count);
+  }
+  if (test.reference) {
+    ChangeDVD(test.vm, boot_media);
+    test.cmd("DskChg('T');\"        DVD %d DONE\\n\",4;");
+    test.wait_text("DVD 4 DONE");
+  }
+}
+
+static void CheckConvertedHymns(CCharacterGraphicsTest &test,
+                                const std::string &root, bool full_disc)
+{
+  test.vm.ResetDeadline(180s);
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/SupplementalHymnCheck.HC"), true);
+  else
+    test.cmd(
+        R"(DocClear(,1);ExeFile("T:/Linux/Fixtures/SupplementalHymnCheck.HC");)");
+  test.wait_text("Hymn check ready");
+
+  // CHymnCheck contains a 32-byte name followed by six 64-bit fields.
+  constexpr size_t scan = 32, changes = 40, written = 48, length = 56,
+                   hash_offset = 64, renamed = 72, stride = 80;
+  for (size_t i = 0; i < std::size(hymn_discs); i++) {
+    const auto &stock = hymn_discs[i];
+    const auto disc = std::to_string(i + 1);
+    test.cmd("CheckHymnDisc(" + disc + ",\"" + root + "\");");
+    const auto [records, count, width] =
+        test.addresses("HYMN" + disc + " ", {128 * stride, 8, 8}, 1800);
+    const auto n = ReadPhysical<1>(test.vm, count)[0];
+    Check(ReadPhysical<1>(test.vm, width)[0] == stride,
+          "Wrong hymn record size");
+    Check(n == (full_disc ? stock.count : 1), "Wrong converted hymn count");
+    const auto data = FileRead(
+        CaptureGuestFile(test.vm, test.dir / ("converted-" + disc + ".bin"),
+                         records, n * stride));
+    std::map<std::string, size_t> songs;
+    for (size_t off = 0; off < data.size(); off += stride) {
+      const auto start = data.begin() + off;
+      const auto end = std::find(start, start + 32, 0);
+      Check(end != start && end != start + 32, "Invalid converted hymn name");
+      const std::string name(start, end);
+      Check(songs.emplace(name, off).second, "Duplicate converted hymn");
+      if (ReadLE(data, off + changes, 8) != ReadLE(data, off + written, 8) ||
+          !ReadLE(data, off + length, 8) || ReadLE(data, off + renamed, 8) != 1)
+        throw std::runtime_error("Conversion or rename failed for " + name);
+    }
+    Check(songs.contains(stock.sample), "Missing hymn sample");
+    const auto sample = songs.at(stock.sample);
+    Check(ReadLE(data, sample + scan, 8) == stock.spaces &&
+              ReadLE(data, sample + changes, 8) == stock.edits &&
+              ReadLE(data, sample + length, 8) == stock.size &&
+              ReadLE(data, sample + hash_offset, 8) == stock.fingerprint,
+          "Hymn sample differs from TempleOS");
+
+    // File enumeration order can differ between the DVD and RAM disk.
+    uint64_t hash = 0;
+    for (const auto &[name, off] : songs)
+      for (size_t j = 0; j < stride; j++)
+        hash = hash * 31 + data[off + j];
+    std::cout << "Sup" << disc << "Hymns converted " << n << " hash "
+              << std::hex << hash << std::dec << std::endl;
+    if (full_disc)
+      Check(hash == stock.hash, "Converted hymns differ from TempleOS");
+  }
+}
+
+static void VerifySupplementalRuntime(CCharacterGraphicsTest &test,
+                                      const fs::path &boot_media)
 {
   test.vm.ResetDeadline(300s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  const std::string root=test.reference ? "B:/" : "T:/Home/Supplemental/";
-  constexpr const char *paths[]{"Sup1Utils/DblSpaceScan.HC", "Sup1Utils/Reindent.HC",
-      "Sup1Utils/SortHeaders.HC", "Sup1Utils/CvtCmp.HC", "Sup1Utils/FileRaw.HC",
-      "Sup1Hymns/age.HC", "Sup2Hymns/deemed.HC", "Sup3Hymns/allowed.HC",
+  const char *media_dir =
+      test.reference ? std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA") : nullptr;
+  const std::string root = test.reference ? "B:/" : "T:/Home/Supplemental/";
+  constexpr const char *paths[]{
+      "Sup1Utils/DblSpaceScan.HC", "Sup1Utils/Reindent.HC",
+      "Sup1Utils/SortHeaders.HC",  "Sup1Utils/CvtCmp.HC",
+      "Sup1Utils/FileRaw.HC",      "Sup1Hymns/age.HC",
+      "Sup2Hymns/deemed.HC",       "Sup3Hymns/allowed.HC",
       "Sup1Utils/CvtSong500.HC"};
+  const bool full_disc = !test.reference || media_dir;
   {
     test.cmd("CBlkDev *srbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-    test.cmd("srbd->max_blk=511;BlkDevAdd(srbd,,0,1);");
-    for (auto folder:{"Sup1Utils","Sup1Hymns","Sup2Hymns","Sup3Hymns"})
-      test.enter_setup("DirMk(\"B:/"+std::string(folder)+"\");");
-    const char *media_dir=test.reference?std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA"):nullptr;
-    if (media_dir) {
-      test.enter_setup("Drv('B');");
-      for (int disc=1;disc<=3;disc++) {
-        ChangeDVD(test.vm,fs::path(media_dir)/("TOS_Supplemental"+std::to_string(disc)+".ISO.C"));
-        test.cmd("DskChg('T');\"        DVD %d DONE\\n\","+std::to_string(disc)+";");
-        test.wait_text("DVD "+std::to_string(disc)+" DONE");
-        for (size_t i=0;i<std::size(paths);i++) {
-          const auto path=paths[i];
-          if (path[3]!='0'+disc) continue;
-          const auto marker="SC"+std::to_string(i)+" ";
-          test.cmd("DocClear(,1);\"        "+marker+"%d DONE\\n\",Copy(\"T:/"+std::string(path)+".Z\",\"B:/"+path+".Z\");");
-          test.wait_text(marker+"1 DONE");
-        }
+    test.cmd("srbd->max_blk=4095;BlkDevAdd(srbd,,0,1);");
+    for (auto folder : {"Sup1Utils", "Sup1Hymns", "Sup2Hymns", "Sup3Hymns"})
+      test.enter_setup("DirMk(\"B:/" + std::string(folder) + "\");");
+    if (full_disc)
+      StageConversionFiles(test, boot_media, media_dir);
+    else {
+      // Without the discs the stock guest gets one sample from each directory.
+      for (size_t i = 0; i < std::size(paths); i++) {
+        const auto path = paths[i];
+        const auto marker = "SC" + std::to_string(i) + " ";
+        const auto source = fs::absolute(fs::path("Home/Supplemental") / path);
+        test.cmd("DocClear(,1);");
+        test.upload(source, false, false);
+        test.cmd("\"        " + marker + "%d DONE\\n\",!!FileWrite(\"" + root +
+                 path + ".Z\",cgprobe," +
+                 std::to_string(fs::file_size(source)) + ");Free(cgprobe);");
+        test.wait_text(marker + "1 DONE");
       }
-      ChangeDVD(test.vm,boot_media);
-      test.cmd("DskChg('T');\"        DVD %d DONE\\n\",4;");
-      test.wait_text("DVD 4 DONE");
-    } else for (size_t i=0;i<std::size(paths);i++) {
-      const auto path=paths[i];
-      const auto marker="SC"+std::to_string(i)+" ";
-      const auto source=fs::absolute(fs::path("Home/Supplemental")/path);
-      if (!test.reference) {
-        if (std::string_view(path).find("Hymns/")!=std::string_view::npos) {
-          test.cmd("DocClear(,1);\"        "+marker+"%d DONE\\n\",Copy(\""+root+path+".Z\",\"B:/"+path+".Z\");");
-          test.wait_text(marker+"1 DONE");
-        }
-        continue;
-      }
-      test.cmd("DocClear(,1);");
-      test.upload(source,false,false);
-      test.cmd("\"        "+marker+"%d DONE\\n\",!!FileWrite(\""+root+path+".Z\",cgprobe,"+
-               std::to_string(fs::file_size(source))+");Free(cgprobe);");
-      test.wait_text(marker+"1 DONE");
     }
   }
-  for (size_t i=0;i<std::size(paths);i++) {
-    if (i==4) continue; // CvtCmp includes FileRaw itself.
-    if (i==3) {
-      test.cmd("DocClear(,1);\"        Cvt directory %d DONE\\n\",Cd(\""+root+"Sup1Utils\");");
+  test.vm.ResetDeadline(180s);
+  for (size_t i = 0; i < std::size(paths); i++) {
+    if (i == 4)
+      continue; // CvtCmp includes FileRaw itself.
+    if (i == 3) {
+      test.cmd("DocClear(,1);\"        Cvt directory %d DONE\\n\",Cd(\"" +
+               root + "Sup1Utils\");");
       test.wait_text("Cvt directory 1 DONE");
     }
-    const auto marker="        SR"+std::to_string(i)+" ";
-    test.cmd("DocClear(,1);\""+marker+"%d DONE\\n\",ExeFile(\""+root+paths[i]+".Z\""+(i==3 ? "" : ",CCF_JUST_LOAD")+");");
-    test.wait_text(marker.substr(8)+"1 DONE");
+    const auto marker = "        SR" + std::to_string(i) + " ";
+    test.cmd("DocClear(,1);\"" + marker + "%d DONE\\n\",ExeFile(\"" + root +
+             paths[i] + ".Z\"" + (i == 3 ? "" : ",CCF_JUST_LOAD") + ");");
+    test.wait_text(marker.substr(8) + "1 DONE");
   }
   if (test.reference)
-    test.upload(fs::absolute("Linux/Fixtures/SupplementalCvtCmpProbe.HC"),true);
+    test.upload(fs::absolute("Linux/Fixtures/SupplementalCvtCmpProbe.HC"),
+                true);
   else
-    test.cmd(R"(DocClear(,1);ExeFile("T:/Linux/Fixtures/SupplementalCvtCmpProbe.HC");)");
+    test.cmd(
+        R"(DocClear(,1);ExeFile("T:/Linux/Fixtures/SupplementalCvtCmpProbe.HC");)");
   test.wait_text("CVTRUNTIME 3F DONE");
   test.snapshot("cvt-cmp");
-  std::cout<<"Original CvtCmp converted both legacy headers and preserved payload bytes\n";
-  for (size_t i=5;i<=7;i++) {
-    const auto marker="        DS"+std::to_string(i)+" ";
-    test.cmd("DocClear(,1);\""+marker+"%d DONE\\n\",DblSpaceScan(\""+root+paths[i]+".Z\");");
-    constexpr int scan_counts[]{10,19,0};
-    test.wait_text(marker.substr(8)+std::to_string(scan_counts[i-5])+" DONE");
-    test.cmd("CDoc *sr_doc=DocRead(\""+root+paths[i]+".Z\");");
-    const auto cvt="        CT"+std::to_string(i)+" ";
-    test.cmd("DocClear(,1);\""+cvt+"%d DONE\\n\",CvtSong500Doc(sr_doc);DocDel(sr_doc);");
-    constexpr int cvt_counts[]{4,8,10};
-    test.wait_text(cvt.substr(8)+std::to_string(cvt_counts[i-5])+" DONE");
-    test.cmd("DocClear(,1);\"        CW"+std::to_string(i)+" %d DONE\\n\",CvtSong500(\"B:/"+paths[i]+".Z\");");
-    test.wait_text("CW"+std::to_string(i)+" "+std::to_string(cvt_counts[i-5])+" DONE");
-    const auto path=std::string("B:/")+paths[i]+".Z";
-    test.cmd("I64 sr_len;U8 *sr_buf=FileRead(\""+path+"\",&sr_len);");
-    const auto hash_marker="HASH"+std::to_string(i)+" ";
-    test.cmd("U64 sr_hash=0;I64 sr_j;for(sr_j=0;sr_j<sr_len;sr_j++) sr_hash=sr_hash*31+sr_buf[sr_j];\"        "+hash_marker+"%d %X DONE\\n\",sr_len,sr_hash;");
-    constexpr const char *fingerprints[]{"1691 FC865B3DC0754DDA", "8149 CA1E20D0DA63136A", "909 6DFF3BD7FD01A072"};
-    test.wait_text(hash_marker+fingerprints[i-5]+" DONE");
-    auto upper=path;
-    for (size_t j=upper.find_last_of('/')+1;j<upper.size();j++)
-      if (upper[j]>='a' && upper[j]<='z') upper[j]+='A'-'a';
-    test.cmd("DocClear(,1);UnzipCmp270(\""+path+"\");");
-    test.cmd("I64 sr_newlen;U8 *sr_new=FileRead(\""+upper+"\",&sr_newlen);");
-    const auto move_marker="MOVE"+std::to_string(i)+" ";
-    test.cmd("\"        "+move_marker+"%d DONE\\n\",sr_new&&sr_len==sr_newlen&&!MemCmp(sr_new,sr_buf,sr_len)&&!FileFind(\""+path+"\");Free(sr_new);Free(sr_buf);");
-    test.wait_text(move_marker+"1 DONE");
-  }
-  std::cout<<"Supplemental utilities and three hymn files passed conversion and rename checks\n";
+  std::cout << "Original CvtCmp converted both legacy headers and preserved "
+               "payload bytes\n";
+  CheckConvertedHymns(test, root, full_disc);
+  test.cmd("6*7;");
+  test.wait_text("ans=0x0000002A=42");
 }
 
 static void VerifySupplementalCyrillicFont(CCharacterGraphicsTest &test,const fs::path &boot_media)

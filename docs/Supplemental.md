@@ -121,18 +121,34 @@ cmp build/synth-stock/samples.bin build/supplemental-synth/samples.bin
 cmp build/synth-stock/drawing.bin build/supplemental-synth/drawing.bin
 ```
 
-`make test-supplemental-runtime` also compiles the original `DblSpaceScan`,
-`Reindent`, `SortHeaders`, `CvtCmp` (including `FileRaw`) and `CvtSong500`
-utilities and three hymn sources from the canonical `/Home/Supplemental`
-directories. It runs `DblSpaceScan` on `Sup1Hymns/age.HC`,
-`Sup2Hymns/deemed.HC` and `Sup3Hymns/allowed.HC`, then converts the songs in
-memory and writes disposable copies on a RedSea RAM disk. It checks the
-conversion counts, saved lengths and fingerprints, then runs the original
-`UnzipCmp270` to rename the copies and checks their contents byte for byte.
-It also calls the original `CvtCmp1` and `CvtCmp2` on disposable legacy
-archives and checks each 21-byte result, including the header and payload.
-The original sources are never modified.
-The hymn bodies are not executed by that test.
+Running `make test-supplemental-runtime` compiles the original
+`DblSpaceScan`, `Reindent`, `SortHeaders`, `CvtCmp` (including `FileRaw`)
+and `CvtSong500` utilities. It also compiles `age.HC`, `deemed.HC` and
+`allowed.HC` without starting playback. The original `CvtCmp1` and
+`CvtCmp2` convert two legacy archives. The test checks the header and
+payload of each 21-byte result.
+
+`SupplementalHymnCheck.HC` runs the utilities on all 172 hymns. It counts
+blank lines with `DblSpaceScan`, checks the edit count from
+`CvtSong500Doc` against the count from `CvtSong500` and reads the saved
+file. It then runs `UnzipCmp270` and checks that the uppercase name holds
+the same bytes and the old name is gone. All writes go to a RedSea RAM
+disk. The host reads one 80-byte record per file from guest memory. It
+sorts the records by filename and compares the counts, lengths, content
+fingerprints and rename results with TempleOS. Long utility output can
+scroll past the left edge of the terminal without hiding the results.
+
+For the full comparison on the stock DVD, set
+`UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory containing the three
+original discs and run the following command.
+
+```sh
+build/Linux/TestBoot --supplemental-runtime-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/stock-supplemental-runtime
+```
+
+Without that variable the stock test uploads the utilities and checks
+only the three sample hymns from the source tree.
 
 `make test-supplemental-reindent` runs the original public `Reindent` command
 on a two-function file on a disposable RedSea RAM disk. It checks the saved
