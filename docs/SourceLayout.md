@@ -2387,6 +2387,25 @@ coordinates by the old speed divided by the new speed.
 `Compiler/AdamRecords.cpp` supplies the field formats from `CGridGlbls`
 in `Kernel/KernelA.HH` to the native compiler.
 
+`Adam/Win.asm` contains the HolyC adapters for `Adam/Win.HC`. The window
+calls share register restores by argument count using the same NASM macro
+as `Kernel/KUtils.asm`. `DrawMs`, `WinFinalUpdate` and `WinMsUpdate` keep
+their returns inline. `DrawMs` assigns all 32 bits of the XOR color before
+calling the cursor routine. Leaving the upper half intact would carry
+dithering flags from the previous drawing operation into that callback.
+The final update draws progress bars on the supplied bitmap even when the
+presenter will use text mode.
+
+The window manager uses the value of `Pow10I64(-2)` from
+`Kernel/KMathB.HC` when translating two-place decimal literals from
+`Adam/Win.HC` and `Adam/WinMgr.HC`. The scales in `WinMsUpdate`,
+`WinCalcIdles` and `WinMgrSleep` follow `Compiler/Lex.HC` and round at
+compile time. `make test-window-overlays` checks the raw speed and idle
+values, window order, cursor callbacks and text attributes. It captures
+four 640 by 480 bitmaps for the bars, grid, combined overlays and text-mode
+update. Run the same fixture on the stock DVD with
+`TestBoot --window-overlays-reference`.
+
 `GrAsm.asm::GrUpdateTextBGRow` decodes background attributes in the
 packed text cell. At the desktop's 640-byte stride it writes the eight
 scanlines with fixed offsets. Other strides use the reference's pointer

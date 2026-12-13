@@ -975,26 +975,21 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
   test.enter_setup("I64 tank_rendered=0;");
   test.enter_setup("U0 (*tank_refresh)(I64 cnt,Bool force);");
   test.enter_setup("tank_refresh=&Refresh;");
-  uint64_t frame_result=0;
+  uint64_t frame_result=0,rendered=0;
   if (frame_bench) {
-    test.enter_setup("I64 tfr[2],tfs;");
-    test.enter_setup("F64 tft;");
-    test.enter_setup("F64 TankPoseTime(){return tank_rendered/29.97002997;}");
-    test.cmd(std::string("U0 TStart(){")+(frame_profile ? "Prof(0);" : "")+
-        "tfs=winmgr.updates;tft=tS;}");
-    test.cmd(std::string("U0 TEnd(){tfr[0]=ToI64(1000000*(tS-tft));"
-        "tfr[1]=winmgr.updates-tfs;")+
-        (frame_profile ? "LBtr(&pf_prof_active,0);" : "")+"}");
-    test.cmd("U0 TankRefresh(){tank_refresh(1,TRUE);tank_rendered++;"
-             "if(tank_rendered==8)TStart;if(tank_rendered==136)TEnd;}");
-    test.cmd(R"("TANKBENCH %X %X %X\n",tfr,&tank_rendered,Fs;)");
-    frame_result=test.addresses("TANKBENCH ",{16,8,1})[0];
+    test.enter_setup(frame_profile ? "Bool frame_profile=TRUE;" :
+                                     "Bool frame_profile=FALSE;");
+    test.upload(fs::absolute("Linux/Fixtures/WindowRefreshBench.HC"),true);
+    const auto counters=test.addresses("TANKBENCH ",{16,8,1});
+    frame_result=counters[0];
+    rendered=counters[1];
     test.cmd(R"(U8 *tank_time_def=MStrPrint("%cdefine tS TankPoseTime\n",35);)");
     test.cmd("ExePutS(tank_time_def);Free(tank_time_def);");
-  } else
+  } else {
     test.enter_setup("U0 TankRefresh(){tank_refresh(1,FALSE);tank_rendered++;}");
-  test.enter_setup(R"("TANKCOUNT %X %X %X\n",&tank_rendered,&winmgr.updates,Fs;)");
-  const auto rendered=test.addresses("TANKCOUNT ")[0];
+    test.enter_setup(R"("  TANKCOUNT %X %X %X\n",&tank_rendered,&winmgr.updates,Fs;)");
+    rendered=test.addresses("TANKCOUNT ")[0];
+  }
   test.enter_setup(R"(U8 *tank_def=MStrPrint("%cdefine Refresh TankRefresh\n",35);)");
   test.enter_setup("ExePutS(tank_def);Free(tank_def);");
   test.enter_setup("ExeFile(\""+name+"\");");
@@ -1062,20 +1057,21 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
   test.wait_text("T:/Demo/Graphics>");
   test.cmd("WinMax;");
   // The stock compiler expands the macro name in an #undef directive.
-  test.cmd(R"(CHash *tank_macro=HashSingleTableFind("Refresh",Fs->hash_table,HTT_DEFINE_STR);)");
-  test.cmd("if(tank_macro)\"TANKUNDEF %d\\n\",HashRemDel(tank_macro,Fs->hash_table);");
-  test.wait_text("TANKUNDEF 1");
   if (frame_bench) {
-    test.cmd(R"(tank_macro=HashSingleTableFind("tS",Fs->hash_table,HTT_DEFINE_STR);)");
-    test.cmd(R"hc(if(tank_macro)"TANKTIMEUNDEF %d\n",HashRemDel(tank_macro,Fs->hash_table);)hc");
+    test.enter_setup("RestoreFrameMacros;");
+    test.wait_text("TANKUNDEF 1");
     test.wait_text("TANKTIMEUNDEF 1");
+  } else {
+    test.cmd(R"(CHash *tank_macro=HashSingleTableFind("Refresh",Fs->hash_table,HTT_DEFINE_STR);)");
+    test.cmd("if(tank_macro)\"TANKUNDEF %d\\n\",HashRemDel(tank_macro,Fs->hash_table);");
+    test.wait_text("TANKUNDEF 1");
   }
-  test.cmd(R"("TANKRESTORE %d\n",&Refresh==tank_refresh;)");
+  test.cmd(R"("  TANKRESTORE %d\n",&Refresh==tank_refresh;)");
   test.wait_text("TANKRESTORE 1");
-  test.enter_setup(R"("Tank result %d\n",6*7;)");
+  test.enter_setup(R"("  Tank result %d\n",6*7;)");
   test.wait_text("Tank result 42");
   if (frame_profile) {
-    test.cmd(R"("TANKFPF %X %X %X\n",pf_array,&pf_buf_in_ptr,Fs;)");
+    test.cmd(R"("  TANKFPF %X %X %X\n",pf_array,&pf_buf_in_ptr,Fs;)");
     const auto samples=test.addresses("TANKFPF ",{1,8,1});
     const auto count=ReadPhysical<1>(vm,samples[1])[0];
     Check(count && count<1000000,"Missing complete frame profiler samples");
@@ -1111,7 +1107,7 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
     test.enter_setup("DCMat4x4Set(tank_dc,tank_dc->r);");
     test.enter_setup("Seed(0x76543210);Sprite3(tank_dc,0,0,0,tank_bin->data);");
     const auto tag="TANKFRAME"+std::to_string(frame)+" ";
-    test.cmd("\""+tag+"%X %X %X\\n\",tank_dc->body,tank_dc->depth_buf,tank_bin->data;");
+    test.cmd("\"  "+tag+"%X %X %X\\n\",tank_dc->body,tank_dc->depth_buf,tank_bin->data;");
     const auto addr=test.addresses(tag,{pixels,depth_bytes,1});
     const auto raster=CaptureCompilerMemory(vm,test.dir/("tank-color-"+std::to_string(frame)+".bin"),
                                              addr[0],pixels);

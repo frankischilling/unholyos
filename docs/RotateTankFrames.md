@@ -14,10 +14,19 @@ The original demo still performs every depth reset, matrix transform,
 mesh draw, complete desktop refresh and clear. After eight warm-up
 frames, the guest measures the elapsed time for 128 more completed
 frames and reports the number of window-manager updates. The wrapper
-and pose-time macro are removed after the demo exits. This is a forced
-refresh workload, not a measurement of normal scheduled display FPS.
+and pose-time macro are removed after the demo exits. The timing
+measures forced refresh throughput. For scheduled display FPS, use
+the normal refresh policy.
 The default test continues to exercise the normal refresh policy and
 the separate mesh and buffer-fill probes.
+
+In benchmark and profile mode, `TestBoot` uploads
+`Linux/Fixtures/WindowRefreshBench.HC` to a guest buffer on both
+systems and checks every byte before running the probe. This keeps
+the timer setup and macro cleanup independent of terminal line wrapping.
+The probe returns the addresses of the timing results and frame count
+together. The host checks that both macros were removed, that `Refresh`
+has its original address and that both seeded poses still match.
 
 `TANK_FRAME_PROFILE=1` also starts the guest profiler after warm-up and
 stops it at the end of the same 128-frame interval. The captured

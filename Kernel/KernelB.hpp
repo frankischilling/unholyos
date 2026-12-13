@@ -124,11 +124,13 @@ bool MsHardDrvrInstall();
 extern "C" void MsInit();
 void MsHardService();
 bool WinMsInput();
-void WinMsUpdate();
+extern "C" void WinMsUpdate();
 extern CAutoCompleteGlbls ac;
 extern CAutoCompleteDictGlbls acd;
 extern "C" uint64_t AutoCompleteCpp(uint8_t val);
 alignas(8) extern CWinMgrGlbls winmgr;
+// Compiler/Lex.HC scales two fractional digits by this Pow10I64(-2) entry.
+constexpr double WIN_HUNDREDTH = 0x1.47ae147ae147cp-7;
 int64_t WinQueueMouseMsgs();
 extern "C" void GridInitCpp();
 extern "C" void MsSetCpp(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r);

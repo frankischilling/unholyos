@@ -15,7 +15,7 @@ extern "C" void WinToTopHC(),WinFocusHC();
 constexpr int64_t PROGRESS_BAR_HEIGHT = 20,
                   PROGRESS_BAR_WIDTH = 3 * GR_WIDTH / 4;
 
-static void DrawProgressBars(CDC *dc)
+extern "C" void DrawProgressBars(CDC *dc)
 {
   constexpr auto x = (GR_WIDTH - PROGRESS_BAR_WIDTH) / 2;
   for (int64_t i = 0; i < PROGRESS_BARS_NUM; i++) {
@@ -72,7 +72,7 @@ static void DrawProgressBars(CDC *dc)
   }
 }
 
-static void DrawWinGrid(CDC *dc)
+extern "C" void DrawWinGrid(CDC *dc)
 {
   constexpr auto width = std::bit_cast<uint64_t>(double(GR_WIDTH));
   constexpr auto height = std::bit_cast<uint64_t>(double(GR_HEIGHT));
@@ -203,7 +203,7 @@ extern "C" CTask *WinRefocusCpp(CTask *task)
   return sys_focus_task;
 }
 
-static int64_t WinOnTopWindows()
+extern "C" int64_t WinOnTopWindows()
 {
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
@@ -469,26 +469,25 @@ extern "C" void WinScrollRestoreCpp(CTask *task, CD3I64 *s)
   task->scroll_z = s->z;
 }
 
-static void DrawMs(CDC *dc)
+extern "C" void DrawMs(CDC *dc)
 {
+  auto flags = GetRFlags();
+  asm volatile("cli" : : : "memory");
+  auto x = ms.pos.x, y = ms.pos.y;
+  SetRFlags(flags);
   if (!ms.show || !ms_hard.installed)
     return;
   if (!(SYS_RUN_LEVEL & RLF_VGA)) {
-    const auto cell=uint64_t(ms.pos_text.y)*TEXT_COLS+ms.pos_text.x;
-    if (cell<uint64_t(GrTextCells()))
-      gr.text_base[cell]^=0x7F00;
+    const auto cell = uint64_t(ms.pos_text.y) * TEXT_COLS + ms.pos_text.x;
+    if (cell < uint64_t(GrTextCells()))
+      gr.text_base[cell] ^= 0x7F00;
     return;
   }
   if (!gr.fp_draw_ms)
     return;
 
-  auto flags = GetRFlags();
-  asm volatile("cli" : : : "memory");
-  auto x = ms.pos.x, y = ms.pos.y;
-  auto color = ms.lb ? LTPURPLE : ms.rb ? LTCYAN : BLACK;
-  SetRFlags(flags);
-  dc->color.c0.rop = ROPB_XOR;
-  dc->color.c0.color = color ^ TRANSPARENT;
+  const auto color = ms.lb ? LTPURPLE : ms.rb ? LTCYAN : BLACK;
+  dc->color = {{uint8_t(color ^ TRANSPARENT), ROPB_XOR}, {0, 0}};
   auto addr = reinterpret_cast<uintptr_t>(dc);
   if (winmgr.grab_scroll && gr.fp_draw_grab_ms)
     CallHolyC4(gr.fp_draw_grab_ms, addr, x, y, winmgr.grab_scroll_closed);
@@ -505,8 +504,7 @@ extern "C" void WinFinalUpdateCpp(CDC *dc)
     GrPrintCpp(dc, GR_WIDTH - FONT_WIDTH * 10, FONT_HEIGHT * 3,
                "(%03d,%03d)", 2, args);
   }
-  if (SYS_RUN_LEVEL & RLF_VGA)
-    DrawProgressBars(dc);
+  DrawProgressBars(dc);
   if (winmgr.show_menu)
     DrawMenu(dc);
   else
@@ -529,10 +527,11 @@ bool WinMsInput()
   return true;
 }
 
-void WinMsUpdate()
+extern "C" void WinMsUpdate()
 {
   if (!WinMsInput())
-    ms.speed = F64MulBits(ms.speed, std::bit_cast<uint64_t>(0.95));
+    ms.speed =
+        F64MulBits(ms.speed, std::bit_cast<uint64_t>(95 * WIN_HUNDREDTH));
   if (gr.scrn_zoom != 1) {
     auto x = (uint64_t(ms.pos.x) - gr.sx) * gr.scrn_zoom;
     auto y = (uint64_t(ms.pos.y) - gr.sy) * gr.scrn_zoom;
