@@ -6317,6 +6317,15 @@ existing optimization settings. In `Kernel/BlkDev/DskCFile.cpp`,
 and remainder to avoid a compiler runtime dependency on 128-bit
 division. The block count and write bounds remain the same.
 
+`Kernel/KUtils.asm` shares return sequences for fixed calls with up to
+eight arguments outside the drawing loops. An unsigned byte result enters
+at `MOVZX EAX,AL` before the common register restores. The final `RET`
+removes eight bytes per fixed HolyC argument. Variadic print calls share
+the zero-argument return so their callers still remove the arguments, as
+in `Compiler/OptPass789A.HC::IC_LEAVE`. Each adapter retains its own call
+to C++ and return address. This saves space in the two IDE test kernels
+without changing the DVD loader address or the packed export format.
+
 ## File search and replacement
 
 `Adam/Opt/Utils/Find.cpp` follows Terry A. Davis's `Find.HC`.

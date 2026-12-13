@@ -589,13 +589,19 @@ EXTERN CurSongTaskCpp
 SECTION .text
 BITS 64
 
-; Keep the direct call and its return address in each adapter. Share the
-; register pops and RET only for fixed calls with the same stack cleanup.
+; Each adapter keeps its direct call. Widen byte results before restoring
+; the saved registers. Variadic calls leave all arguments with the caller.
 %assign HC_ARG_COUNT 0
-%rep 7
+%rep 9
+HC_RETURN_U8_%+HC_ARG_COUNT:
+	MOVZX	EAX,AL
 HC_RETURN_%+HC_ARG_COUNT:
 	HC_FRAME_LEAVE
+%if HC_ARG_COUNT
 	RET	HC_ARG_COUNT*8
+%else
+	RET
+%endif
 %assign HC_ARG_COUNT HC_ARG_COUNT+1
 %endrep
 %undef HC_ARG_COUNT

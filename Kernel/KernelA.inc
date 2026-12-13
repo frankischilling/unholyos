@@ -245,8 +245,12 @@
 %endif
 	HC_FRAME_INVOKE %2,%3
 %ifdef HC_SHARED_RETURNS
-%if %3<=6 && !%4
+%if %3<=8 && (%4=0 || %4=1)
+%if %4=1
+	JMP	HC_RETURN_U8_%3
+%else
 	JMP	HC_RETURN_%3
+%endif
 %exitmacro
 %endif
 %endif
@@ -355,6 +359,11 @@ EXTERN %2
 %endif
 %endif
 %endif
+%ifdef HC_SHARED_RETURNS
+	HC_FRAME_INVOKE %2
+	JMP	HC_RETURN_0
+%else
 	HC_FRAME_CALL %2
 	RET
+%endif
 %endmacro
