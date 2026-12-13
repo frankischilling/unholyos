@@ -58,6 +58,30 @@ spans, with target bytes 0 and 128, differing low/high bits and a padded
 73-pixel stride. The stock DVD returns 522 pixels and hashes
 `A992A6A367132215` and `EAF712775AC6FB15`.
 
+## Horizontal ray ends
+
+`Adam/Gr/GrBitMap.HC::GrRayLen` checks the seed and then checks window
+coverage at the start of each eight-pixel cell. A ray can write the
+padding at the end of a row even though a seed there would be rejected.
+`GrRayLenMinus` walks left from the seed without drawing.
+
+The C++ versions compare the bytes in a cell together. The first
+rejected byte ends the run. A partial run writes only its accepted
+pixels. The same byte comparison lets `GrSkipRaySeeds` find the next
+candidate when the search starts in the middle of a cell. These paths
+require the usual padded stride and an aligned window origin. With
+multiple CPUs the optimization is limited to a task's own offscreen
+bitmap. Depth writes, dithering, collision and XOR drawing, nearest
+points and recorded extents keep their existing drawing paths.
+
+`RayEdgesProbe.HC` calls both rays directly. It varies the start, both
+ends of the run, the comparison direction and the window offset. Each
+of 4,096 records contains the left count, the number of pixels drawn,
+the final horizontal coordinate and all 72 bytes of a three-row bitmap.
+The host checks them against a pixel-by-pixel calculation. The stock
+DVD's 393,216-byte `ray-edges.bin` has SHA-256
+`15a571f7667eb90ae38c25f01ddbce74ff8b38de34d2d0568aeec00e86031697`.
+
 ## Reproduction
 
 The reference checkout is `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
