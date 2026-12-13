@@ -102,6 +102,7 @@
 #include "TestPredatorPrey.hpp"
 #include "TestTaskReport.hpp"
 #include "TestMemoryReport.hpp"
+#include "TestHeapLog.hpp"
 #include "TestDocList.hpp"
 #include "TestDolDocHelp.hpp"
 #include "TestLife.hpp"
@@ -547,6 +548,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
       mode == "--memory-report" || mode == "--memory-report-reference" ||
+      mode == "--heap-log-native" || mode == "--heap-log-native-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
       mode == "--doldoc-help" || mode == "--doldoc-help-reference" ||
       mode == "--adam-help" || mode == "--adam-help-reference" ||
@@ -668,7 +670,8 @@ static bool IsDistroBootCpuMode(std::string_view mode)
          mode=="--predator-prey" || mode=="--primes" || mode=="--mp-radix" ||
          mode=="--multicore-demos" || mode=="--range-demos" ||
          mode=="--pci-interrupts" || mode=="--flood-spans" ||
-         mode=="--shadow-demo" || mode=="--task-report" || mode=="--memory-report";
+         mode=="--shadow-demo" || mode=="--task-report" || mode=="--memory-report" ||
+         mode=="--heap-log-native";
 }
 
 static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
@@ -686,31 +689,6 @@ static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
   Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
         "Invalid distribution graphics text layer");
   test.wait_text(prompt);
-}
-
-static void VerifyNativeBuildTools(CCharacterGraphicsTest &test,
-                                   const fs::path &media)
-{
-  test.vm.ResetDeadline(180s);
-  test.cmd("WinMax;DocClear(,1);");
-  test.cmd("I64 native_len;U8 *native_data;");
-  const auto directory=media.parent_path()/"Compiler/Native";
-  constexpr const char *names[]{"NativeLink.BIN","NativeKernelImage.BIN"};
-  for (size_t i=0;i<std::size(names);i++) {
-    const auto expected=FileRead(directory/names[i]);
-    const auto marker="NATIVETOOL"+std::to_string(i)+" ";
-    test.cmd((i?std::string("Free(native_data);"):std::string{})+
-             "native_data=FileRead(\"::/Compiler/Native/"+names[i]+"\",&native_len);\""+
-             marker+R"(%X %X %X\n",native_data,&native_len,&native_data;)");
-    const auto fields=test.addresses(marker,{1,8,8});
-    const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
-    Check(!expected.empty() && size==expected.size() && test.in_memory(fields[0],size),
-          "Invalid native build tool extent");
-    const auto captured=CaptureGuestFile(test.vm,test.dir/names[i],fields[0],size);
-    Check(FileRead(captured)==expected,"Packaged native build tool differs from host image");
-  }
-  test.cmd("Free(native_data);");
-  std::cout<<"Guest read both native build tools under Compiler/Native\n";
 }
 
 #include "TestAccountHome.hpp"
@@ -1093,6 +1071,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--adam-math-native" ||
                     mode=="--training-native" ||
                     mode=="--memory-report" ||
+                    mode=="--heap-log-native" ||
                     mode=="--ode-steps" ||
                     mode=="--matrix-native" ||
                     mode=="--curve-native" ||
@@ -1429,6 +1408,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--adam-heap")) {
       VerifyAdamHeap(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--heap-log-native")) {
+      VerifyHeapLog(test);
       vm.Quit();
       return 0;
     }

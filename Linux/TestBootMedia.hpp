@@ -198,6 +198,7 @@ constexpr const char *adam_math_names[]{
 constexpr const char *adam_task_names[]{
     "TaskMemAlloced", "TaskMemUsed", "HeapRep", "IsInHeapCtrl",
     "HeapCtrlWalk", "IsInHeap", "HeapWalk", "TaskRepTask", "TaskRep",
+    "HeapLogMAlloc", "HeapLogFree", "HeapLog", "HeapLogAddrRep", "HeapLogSizeRep",
     "TSSSize", "PenBrushesSize", "ScrnZoomTablesSize", "TaskStkSize",
     "TaskQueSize", "BlkDevsSize", "DrvsSize", "MemRepTask", "MemRep"};
 constexpr const char *adam_mesh_names[]{
@@ -537,10 +538,10 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DirTreeDelCpp", "FileUtilityFlags", "DocReadCpp",
       "SettingsPushCpp", "SettingsPopCpp", "StrCpyCpp"};
   constexpr std::string_view win_registry_imports[]{"F64SubBits", "tSCpp", "RegWriteCpp"};
-  Check(native_imports == 146 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 150 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) &&
-            data_imports == 56 && import_names.contains("doldoc") &&
+            data_imports == 57 && import_names.contains("doldoc") &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
@@ -631,6 +632,11 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("sys_clip_doc") &&
             import_names.contains("ode_alloced_factor_ptr") &&
             import_names.contains("dbg") && import_names.contains("sys_semas") &&
+            import_names.contains("SYS_EXTERN_TABLE") &&
+            import_names.contains("__unholyos_sysv.CallerCpp") &&
+            import_names.contains("__unholyos_sysv.HeapCtrlInitCpp") &&
+            import_names.contains("__unholyos_sysv.HeapCtrlDel") &&
+            import_names.contains("__unholyos_sysv.MHeapCtrlCpp") &&
             import_names.contains("char_bmp_white_space") &&
             import_names.contains("char_bmp_displayable") &&
             !import_names.contains("gr_palette_std") &&

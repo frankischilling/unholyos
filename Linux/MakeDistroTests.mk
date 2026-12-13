@@ -252,6 +252,13 @@ test-task-report: $(ISO) $(BOOT_TEST)
 
 test: test-task-report
 
+.PHONY: test-heap-log-native
+test-heap-log-native: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --heap-log-native "$(QEMU)" $(ISO) $(BUILD)/heap-log-native-1 1
+	$(BOOT_TEST) --heap-log-native "$(QEMU)" $(ISO) $(BUILD)/heap-log-native-4 4
+
+test: test-heap-log-native
+
 .PHONY: test-memory-report
 test-memory-report: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --memory-report "$(QEMU)" $(ISO) $(BUILD)/memory-report-1 1

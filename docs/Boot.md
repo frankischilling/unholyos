@@ -6688,6 +6688,32 @@ The source probe uses one CPU. `test-task-report` runs the desktop
 implementation on one and four CPUs. It checks each CPU heading, follows
 the link for the child it created and checks the next report for removal.
 
+### Heap log
+
+`make test-heap-log-native` runs the installed heap logger on the DVD
+with one and four CPUs. `Linux/Fixtures/HeapLogNativeProbe.HC` checks
+the two allocator callbacks, all five caller addresses, aligned blocks,
+heap selection and shutdown. The probe keeps 4,097 blocks live at once
+to force at least one collision, then frees alternate blocks and checks
+the queue links and the remaining entries.
+
+The report test allocates 48 blocks of 64 bytes at two call sites.
+It checks 48 address rows, groups of 32 and 16 blocks, and totals of
+3,072 bytes before freeing 47 blocks and 64 bytes afterward. Return
+addresses and the names of deeper native frames can differ between
+builds. Compare the 160 bytes of results in `checks.bin` and inspect
+the DolDoc links in `report.bin` separately.
+
+```sh
+make -j6 test-heap-log-native
+build/Linux/TestBoot --heap-log-native-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/heap-stock-1 1
+build/Linux/TestBoot --heap-log-native-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/heap-stock-4 4
+cmp build/heap-stock-1/checks.bin build/heap-log-native-1/checks.bin
+cmp build/heap-stock-4/checks.bin build/heap-log-native-4/checks.bin
+```
+
 ### Memory report
 
 `test-memory-report` boots the distribution DVD on one and four CPUs.

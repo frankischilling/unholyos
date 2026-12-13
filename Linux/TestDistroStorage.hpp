@@ -1,5 +1,30 @@
 #pragma once
 
+static void VerifyNativeBuildTools(CCharacterGraphicsTest &test,
+                                   const fs::path &media)
+{
+  test.vm.ResetDeadline(180s);
+  test.cmd("WinMax;DocClear(,1);");
+  test.cmd("I64 native_len;U8 *native_data;");
+  const auto directory=media.parent_path()/"Compiler/Native";
+  constexpr const char *names[]{"NativeLink.BIN","NativeKernelImage.BIN"};
+  for (size_t i=0;i<std::size(names);i++) {
+    const auto expected=FileRead(directory/names[i]);
+    const auto marker="NATIVETOOL"+std::to_string(i)+" ";
+    test.cmd((i?std::string("Free(native_data);"):std::string{})+
+             "native_data=FileRead(\"::/Compiler/Native/"+names[i]+"\",&native_len);\""+
+             marker+R"(%X %X %X\n",native_data,&native_len,&native_data;)");
+    const auto fields=test.addresses(marker,{1,8,8});
+    const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
+    Check(!expected.empty() && size==expected.size() && test.in_memory(fields[0],size),
+          "Invalid native build tool extent");
+    const auto captured=CaptureGuestFile(test.vm,test.dir/names[i],fields[0],size);
+    Check(FileRead(captured)==expected,"Packaged native build tool differs from host image");
+  }
+  test.cmd("Free(native_data);");
+  std::cout<<"Guest read both native build tools under Compiler/Native\n";
+}
+
 static void VerifyDistroStorage(CCharacterGraphicsTest &test)
 {
   auto &vm = test.vm;
