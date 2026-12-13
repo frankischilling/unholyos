@@ -1,6 +1,26 @@
 // Exercise the order of events in Terry A. Davis's Adam/WinMgr.HC.
 I64 wp_mouse[11],wp_mgr_inhibit,wp_focus_inhibit;
 CCtrl *wp_bar,*wp_window;
+U8 *wp_draw,*wp_grab;
+
+U0 PointerRect(CDC *dc,I64 x,I64 y,I64 w,I64 h)
+{
+  I64 color=dc->color;
+  dc->color=BLUE;
+  GrRect(dc,x,y,10,10);
+  dc->color=color;
+  GrRect(dc,x,y,w,h);
+}
+
+U0 PointerBox(CDC *dc,I64 x,I64 y)
+{
+  PointerRect(dc,x,y,5,4);
+}
+
+U0 PointerGrab(CDC *dc,I64 x,I64 y,Bool closed)
+{
+  PointerRect(dc,x,y,3,3+closed);
+}
 
 U0 PointerBar(CCtrl *c,I64 x,I64 y,Bool down)
 {
@@ -76,7 +96,15 @@ U0 PointerStart()
   wp_mouse[10]=!sys_focus_task && !msg && old_ms.presnap.x!=ms.presnap.x;
   old_ms.presnap.x=old_x;
   sys_focus_task=focus;
+  wp_draw=gr.fp_draw_ms;
+  wp_grab=gr.fp_draw_grab_ms;
+  gr.fp_draw_ms=&PointerBox;
+  gr.fp_draw_grab_ms=&PointerGrab;
+  winmgr.grab_scroll=TRUE;
+  winmgr.grab_scroll_closed=TRUE;
   POPFD
+  Sleep(110);
+  winmgr.grab_scroll_closed=FALSE;
   "\nPTRA %X %X %X\n",wp_mouse,&mgr->scroll_x,&winmgr.grab_scroll;
   "PTRB %X %X %X\n",&Fs->win_left,&Fs->win_top,&winmgr.show_menu;
 }
@@ -85,6 +113,8 @@ U0 PointerEnd()
 {
   PUSHFD
   CLI
+  gr.fp_draw_ms=wp_draw;
+  gr.fp_draw_grab_ms=wp_grab;
   QueRem(wp_bar);
   QueRem(wp_window);
   sys_winmgr_task->win_inhibit=wp_mgr_inhibit;

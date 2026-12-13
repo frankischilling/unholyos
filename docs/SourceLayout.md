@@ -2567,7 +2567,9 @@ document in place during a pan. The visible AutoComplete pane, including its
 border, ends an open grab and blocks a new one. A left drag already in progress
 keeps its original window until release, following the inner loop in
 `Adam/WinMgr.HC::WinMgrTask`. `make test-window-grab` drives these transitions
-on the distribution DVD. The same runner accepts `--window-grab-reference`
+on the distribution DVD. It waits for the guest to finish setting up
+the pane before pressing Ctrl so buffered keystrokes cannot open a dialog.
+The same runner accepts `--window-grab-reference`
 with the stock TempleOS DVD.
 
 `Adam/Menu.cpp` follows the allocation and drawing code in `Adam/Menu.HC`.

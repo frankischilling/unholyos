@@ -1748,8 +1748,8 @@ text cells and stays where you release it.
 The terminal border shows `MENU` and `[X]`. Clicking `[X]` sends
 Shift+Escape to a document-backed task. A task without a put document
 is marked for termination. The `MENU` area posts the reference Ctrl+M
-key message. The Personal Menu dialog still needs its DolDoc command
-handler.
+key message. Run `make test-personal-menu` to open the Personal Menu
+from the keyboard and the title bar, then run its `Cd;Dir;` macro.
 
 Run `make test-window-pointer` to exercise the two move handles and
 three resize handles. The test changes a window's pixel bounds from
@@ -1757,7 +1757,11 @@ inside a control hit callback and checks that the title bar still
 receives the press. It also clears focus during the message pump,
 captures a right click over the menu bar and enables Ctrl-drag on
 the desktop. Both guests should scroll 48 pixels across and 24 down
-and return to the origin on Ctrl-right.
+and return to the origin on Ctrl-right. The runner also checks three VGA
+snapshots. Without Ctrl, the next window manager pass clears a synthetic
+grab and draws the normal 5 by 4 cursor. The open grab draws a 3 by 3
+box. The held grab draws a 3 by 4 box at (396,52) because the desktop
+scroll offsets apply to the drawing context at (348,28).
 
 For the same input on the stock DVD, run
 

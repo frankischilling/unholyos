@@ -34,7 +34,9 @@ static void VerifyWindowGrab(CCharacterGraphicsTest &test,
   test.cmd("I64 *gx=&Fs->scroll_x,*gq=&pane->scroll_x;");
   test.cmd(R"("GRAB %X %X %X\n",gp,gx,gq;)");
   const auto [grab, scroll, pane_scroll] = test.addresses("GRAB ", {2, 24, 24});
-  test.cmd("Bts(&pane->display_flags,DISPLAYf_SHOW);WinZBufUpdate;0;");
+  // Wait for the last scan codes to reach the guest before holding Ctrl.
+  test.cmd(R"(Bts(&pane->display_flags,DISPLAYf_SHOW);WinZBufUpdate;"Grab ready %d\n",6*7;)");
+  test.wait_text("Grab ready 42");
 
   auto wait_grab = [&](bool open, bool closed, const char *message) {
     test.wait([&](const auto &) {

@@ -22,6 +22,10 @@ static void VerifyWindowPointer(CCharacterGraphicsTest &t,
   t.move_pointer(300, 4, mouse, 0);
   t.wait([&](const auto &) { return ReadPhysical<1>(vm, menu, 'b')[0]; },
          "The top row did not open the menu bar");
+  constexpr std::array<uint8_t, 3> blue{0, 0, 168}, yellow{255, 255, 87},
+      cyan{0, 168, 168};
+  Check(flags() == std::array<uint64_t, 2>{}, "A grab survived without Ctrl");
+  CheckCursorPhase(vm, t.dir, {"idle", nullptr, 300, 4, 1, blue, yellow, 5, 4});
   t.pointer_button(true, mouse, true);
   t.move_pointer(356, 52, mouse, 0);
   t.pointer_button(false, mouse, true);
@@ -39,6 +43,7 @@ static void VerifyWindowPointer(CCharacterGraphicsTest &t,
          "Ctrl did not arm the desktop grab");
   t.wait([&](const auto &) { return seen()[8] != 0; },
          "An open grab skipped the focused control hit test");
+  CheckCursorPhase(vm, t.dir, {"open", nullptr, 300, 4, 1, blue, yellow, 3, 3});
   t.pointer_button(true, mouse);
   t.move_pointer(348, 28, mouse, 0);
   t.wait(
@@ -47,6 +52,10 @@ static void VerifyWindowPointer(CCharacterGraphicsTest &t,
                position() == std::array<uint64_t, 3>{48, 24, 0};
       },
       "The grab did not stay with the desktop over the terminal");
+  // GrRect draws through the desktop context, including its scroll offsets.
+  CheckCursorPhase(vm, t.dir,
+                   {"held", nullptr, 348 + 48, 28 + 24, 1, blue, cyan, 3, 4});
+  std::cout << "Idle, open and scrolled grab cursors matched\n";
   t.pointer_button(false, mouse);
   t.pointer_button(true, mouse, true);
   t.wait([&](const auto &) { return position() == std::array<uint64_t, 3>{}; },
