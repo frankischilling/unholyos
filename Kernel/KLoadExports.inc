@@ -345,6 +345,8 @@
       KERNEL_EXPORT("QSortI64", reinterpret_cast<uintptr_t>(QSortI64HC))
       KERNEL_EXPORT("LstMatch", reinterpret_cast<uintptr_t>(LstMatchHC))
       KERNEL_EXPORT("FileRead", reinterpret_cast<uintptr_t>(FileReadHC))
+      KERNEL_EXPORT("RedSeaFileFind", reinterpret_cast<uintptr_t>(RedSeaFileFindHC))
+      KERNEL_EXPORT("FAT32FileFind", reinterpret_cast<uintptr_t>(FAT32FileFindHC))
       KERNEL_EXPORT("RedSeaFileRead", reinterpret_cast<uintptr_t>(RedSeaFileReadHC))
       KERNEL_EXPORT("FAT32FileRead", reinterpret_cast<uintptr_t>(FAT32FileReadHC))
       KERNEL_EXPORT("ISO1FileRead", reinterpret_cast<uintptr_t>(ISO1FileReadHC))

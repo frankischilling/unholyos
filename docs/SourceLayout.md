@@ -3695,8 +3695,19 @@ or the short name when no supported valid long name is present. The
 short alias of a valid long name is not an alternate lookup, matching
 the pinned reader. `FAT32FileFind` and the write path share a directory
 scan. They check the attributes and name before decoding the matching
-entry's cluster and timestamp. Unicode conversion, longer VFAT names, active FAT
-selection other than FAT 0, and complete error diagnostics remain pending.
+entry's cluster and timestamp. The HolyC entries `FAT32FileFind` and
+`RedSeaFileFind` accept a drive, directory cluster, leaf name, result
+pointer and flags. Unlike the higher-level `FileFind`, neither allocates
+a full path. Both raise `FUF` before clearing the result if the flag
+mask is invalid. Unicode conversion, longer VFAT names, boot-time
+selection of the active FAT and complete diagnostics remain pending.
+
+On a mounted FAT32 drive, exact lookups and whole-file reads use the
+selected FAT sector. `Kernel/BlkDev/FileSysFAT.HC::FAT32FileFind` calls
+`ClusRead` for each directory cluster. `FAT32FileRead` calls
+`ClusBlkRead` for the sectors covered by the file size. Both follow
+the full 32-bit links. See [FAT32 reads](FAT32StreamRuns.md) for
+the comparison with the original DVD.
 
 The HolyC `FileRead` wrapper follows the whole-block reads in
 `FileSysRedSea.HC` and `FileSysFAT.HC`: the final partial sector is read

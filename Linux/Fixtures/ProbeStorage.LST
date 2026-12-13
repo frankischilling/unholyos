@@ -8,6 +8,7 @@ RedSeaFormatProbe
 Fat32StreamProbe
 Fat32LongStreamProbe
 Fat32TreeProbe
+Fat32WholeProbe
 Fat32WalkProbe
 Fat32BufferProbe
 Fat32ChainCacheProbe

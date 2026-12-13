@@ -57,6 +57,31 @@ and both on-disk copies. The stock DVD prints
 `FAT32 chain cache 7FF DONE` with the same fixture. The driver compares
 the original disk image byte for byte after the VM exits.
 
+## Directory lookup and whole files
+
+The original `FAT32FileRead` in `Kernel/BlkDev/FileSysFAT.HC` reads the
+number of sectors implied by the directory entry. It looks up the link
+in the final cluster but never reads the next cluster just to check
+where the chain ends. That distinction matters when another sector
+would replace the selected FAT copy. The native code groups adjacent
+clusters into transfers of up to 128 sectors. It checks the visited
+links for invalid addresses, free clusters and cycles. Writes, mounted
+image checks and internal byte-range reads retain full-chain validation.
+
+`Fat32WholeProbe.HC` changes only the clean in-memory copy of the FAT.
+The 2,501-byte test file normally occupies clusters 5, 12 and 7. After
+selecting the second copy, the probe changes the order to 5, 7 and 12.
+It checks the bytes returned by `FileRead` and `FAT32FileRead`, including
+the terminator and the rest of the final sector. It also tests a link
+past the logical end and a long name split between directory clusters
+2 and 9. An end marker in the first cluster hides that name.
+
+The same probe calls `FAT32FileFind` and `RedSeaFileFind` with the
+original five-argument signatures. It checks names, attributes, result
+clearing, directory filters and exceptions on invalid flags. The
+reference and native guests both print `FAT32 whole reads FFFFF DONE`.
+The native driver also checks both `FUF` exceptions in the serial log.
+
 ## Buffered seeks and failed reads
 
 `DskCFile.HC::FBlkRead` starts a forward seek from the cluster in the
