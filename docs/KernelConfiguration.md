@@ -24,8 +24,8 @@ values to NASM when building the kernel.
 | `KCFG_FIRST_DVD_DRV_LET` | `'T'` | First drive letter for automatically mounted ATAPI drives (T through Z). |
 | `KCFG_MOUNT_IDE_AUTO` | `0` | Mount legacy IDE drives before registering the explicit boot DVD. |
 | `KCFG_MOUNT_PRIMARY_HD` | `1` | Discover and mount supported partitions of the primary IDE disk when IDE auto-mount is disabled. |
-| `KCFG_CACHE_MIN` | `2048` | Minimum disk cache request in bytes. |
-| `KCFG_CACHE_MAX` | `0x40000` | Maximum disk cache request in bytes. |
+| `KCFG_CACHE_MIN` | `0x80000` | Minimum disk cache request in bytes. |
+| `KCFG_CACHE_MAX` | `0x8000000` | Maximum disk cache request in bytes. |
 | `KCFG_CACHE_LIMIT` | `0x80000000` | Pool size at which the cache reaches its maximum. |
 
 The three initialization settings accept -1 (disabled) or a byte from 0
@@ -39,6 +39,16 @@ The selected drive and directory must be available when tasks use them.
 Set both cache bounds to the same value to request a fixed cache size.
 The cache allocator still determines its actual size and can decline
 requests below its minimum.
+
+The DVD answers two separate size prompts. In `Misc/DoDistro.HC`,
+`STD_DISTRO_DVD_CFG` selects T as the boot drive and asks for B with
+an empty RAM address. `Adam/ABlkDev/Mount.HC::Mount2` reads
+`Scale2Mem(2048,0x40000)` as a count of 512-byte blocks for B. The
+script then selects the boot DVD and leaves the disk cache prompt
+blank. `Kernel/KCfg.HC::KCfgNew` supplies the default byte count
+`Scale2Mem(0x80000,0x8000000)` for `DskCacheInit`. Changing the
+cache bounds leaves the RAM drive request alone. Installed disks
+use the fixed `0x20000` blocks from `Misc/OSInstall.HC::VMInstallDrv`.
 
 Edit `Kernel/KCfg.inc` and rebuild to change the configuration. NASM
 defines in `KCFG_NASMFLAGS` can also override the settings; use a fresh

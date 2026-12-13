@@ -178,9 +178,9 @@ static Bytes CaptureCompilerMemory(CMonitor &vm, const fs::path &path,
   return result;
 }
 
-static uint64_t CompilerAllocationSize(uint64_t bytes)
+static uint64_t BootAllocationSize(uint64_t bytes)
 {
-  Check(bytes < 16 * 1024 * 1024, "Compiler allocation is too large");
+  Check(bytes <= 0x8000000, "Boot allocation is too large");
   bytes = (bytes + 23) & ~uint64_t{7};
   if (bytes < 1024)
     return bytes;
@@ -190,6 +190,12 @@ static uint64_t CompilerAllocationSize(uint64_t bytes)
   if (pages >= 256)
     pages = (uint64_t{1} << std::bit_width(pages - 2)) + 2;
   return pages * 512 - 24;
+}
+
+static uint64_t CompilerAllocationSize(uint64_t bytes)
+{
+  Check(bytes < 16 * 1024 * 1024, "Compiler allocation is too large");
+  return BootAllocationSize(bytes);
 }
 
 static uint64_t VerifyCompilerAllocation(CMonitor &vm, uint64_t pointer,

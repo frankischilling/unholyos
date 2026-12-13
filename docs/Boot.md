@@ -27,6 +27,16 @@ on the writable boot drive. The DVD ships `/Tmp/ScrnShots` as in
 `Misc/DoDistro.HC`. The test saves
 serial logs and terminal captures in `build/distro-dvd-boot/` and
 `build/distro-hd-boot/`.
+
+The same test reads drive B's RedSea boot sector, checks the cache
+allocation and writes six bytes to `B:/DriveProbe.TXT`. Reading the
+file back and deleting it must restore the original free space after
+one 512-byte allocation. At 512 MiB, the distribution DVD, installed
+disk and stock DVD all report 130,985 sectors starting at block 88,
+67,046,912 free bytes and 61,357,568 bytes of usable disk cache.
+`boot-storage.txt` records these values. When comparing the three
+`ram-boot.bin` sectors, skip the eight-byte volume ID at offset 40.
+
 The standard DVD and hard-drive image also include all three
 [TempleOS supplemental discs](Supplemental.md).
 Use the same PC settings and terminal command on the stock TempleOS
@@ -4481,7 +4491,7 @@ observe that intermediate pointer. The relevant reference paths are
 | Normalized trace | 104 | `3524cc30c398264f08e29dc34d621f47a3b6c63dc31a05d2cd475d62ab52864f` |
 
 The native driver compares all three packaged files with the host inputs.
-The gated boot probe creates a fresh B: RAM drive, copies both BINs, and
+The gated boot probe copies both BINs to the startup RAM drive B and
 compares every byte read back before running the common source through
 `ExeFile`. The driver requires that staging marker, the complete trace,
 and `/LoadApiProbe.HC` completion with `checks 1`. The reference transport
@@ -5776,7 +5786,7 @@ operations, not full equivalence under device errors or concurrent access.
 ## Block cache and task-owned drive locks
 
 The pinned reference DVD configuration sizes the cache with
-`Scale2Mem(2048,0x40000)`. Native boot allocates the controller,
+`Scale2Mem(0x80000,0x8000000)` bytes. Native boot allocates the controller,
 block records and compact hash table from Adam's data heap. The
 two fixtures print the same results in all three guests.
 

@@ -763,12 +763,7 @@ static void BootStagedLoadReport(const CDrv &dvd, const char *probe,
 {
   CRedSeaDirEntry entry;
   size_t prefix;
-  if (!RedSeaFileLookup(dvd, probe, false, false, entry, prefix) ||
-      MountedDrive('B'))
-    return;
-  auto *bd = BlkDevNextFreeSlotCpp('B', BDT_RAM);
-  bd->max_blk = 2047;
-  if (BlkDevAddCpp(bd, INT64_MIN, false, true) != 1)
+  if (!RedSeaFileLookup(dvd, probe, false, false, entry, prefix))
     return;
   auto *ram = MountedDrive('B');
   if (!ram || ram->bd->type != BDT_RAM || ram->fs_type != FSt_REDSEA)

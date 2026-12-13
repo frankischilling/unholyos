@@ -714,6 +714,7 @@ static void VerifyNativeBuildTools(CCharacterGraphicsTest &test,
 }
 
 #include "TestAccountHome.hpp"
+#include "TestDistroStorage.hpp"
 
 static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const fs::path &dir, bool hard_drive, bool reference,
@@ -1976,6 +1977,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     Check(terminal.find(hard_drive ? "Startup Tmp 1 1 0" : "Startup Tmp 0 1 1") !=
               std::string::npos,
           "Unexpected temporary directory state for the boot drive");
+    if (distro_boot || mode == "--distro-boot-reference")
+      VerifyDistroStorage(test);
     if (!reference && (mode=="--distro-boot" || mode=="--distro-hd-boot")) {
       VerifySupplementalGuest(test);
       VerifyNativeBuildTools(test,media);

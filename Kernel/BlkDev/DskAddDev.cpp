@@ -794,6 +794,18 @@ CDrv *BlkDevsInitAll()
     return nullptr;
   if (kcfg_mount_ide_auto)
     MountIDEAutoCpp();
+  // The B prompt in Misc/DoDistro.HC takes blocks. Misc/OSInstall.HC
+  // supplies a fixed block count for a hard-drive installation.
+  auto *ram = BlkDevNextFreeSlot('B', BDT_RAM);
+  if (!ram)
+    return nullptr;
+  const int64_t blks = blkdev.boot_drv_let <= 'L'
+                           ? 0x20000
+                           : Scale2Mem(2048, 0x40000, 0x80000000);
+  ram->max_blk = blks - 1;
+  ram->drv_offset = ISO_DRV_OFFSET;
+  if (!BlkDevAddCpp(ram, INT64_MIN, false, false))
+    return nullptr;
   if (blkdev.boot_drv_let<='L')
     return BootHDMount();
   auto *dvd = BlkDevNextFreeSlot(blkdev.boot_drv_let, BDT_ATAPI);

@@ -42,7 +42,9 @@ static void VerifyMemoryReport(CCharacterGraphicsTest &test, unsigned cpus)
         "$LK,\"SYS_FIXED_AREA\",A=\"MN:CSysFixedArea\"$"
         "\t:0000100000-0000101FFF\n",
         "HeapCtrls", "TSSes", "HashTable", "AutoComplete",
-        "FPU\t\t:0000000228\n", "BlkDevs", "Drvs", "CmpCtrl",
+        "FPU\t\t:0000000228\n", "RAMDsk B\t:000000F400/0004000200\n",
+        "BlkDevs\t:0000000DE8\n", "Drvs\t:0000001608\n",
+        "DskCache\t:0004020810\n", "CmpCtrl",
         "CMathODE\t:00000004E0\n", "gr.pen_brushes\t:000007D900\n",
         "gr.scrn_zoom_tbles\t:0000002BB8\n", "gr.win_z_buf\t:00000047D0\n",
         "gr.zoomed_dc\t:0000080590\n"})

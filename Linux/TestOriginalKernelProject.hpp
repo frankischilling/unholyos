@@ -124,6 +124,7 @@ static int TestOriginalKernelProject(const char *qemu, const fs::path &seed,
   if (const int result=TestDistroBoot(qemu,stock,dir/"stock-boot",false,true,
                                       "--distro-boot-reference"))
     return result;
+  // KernelProjectCfg.HC configures T alone so the same kernel can use BootRAM.
   return TestDistroBoot(qemu,image,dir/"rebuilt-boot",false,true,
-                        "--distro-boot-reference");
+                        "--project-boot-reference");
 }
