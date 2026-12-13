@@ -62,7 +62,16 @@ public:
       bind(name);
     for (const auto *name : adam_sprite_edit_names)
       bind(name);
-    for (const auto *name : {"ODECallDerivative",
+    for (const auto *name : {"KeyMapKeyMStrPrint",
+                             "KeyMapKeyPrint",
+                             "KeyMapCtrlAltFamily",
+                             "KMComparePrepare",
+                             "KMCompare",
+                             "KeyMapFamily2",
+                             "KeyMapFamily",
+                             "KeyMap",
+                             "TipOfDay",
+                             "ODECallDerivative",
                              "ODEOneStep",
                              "ODERK4OneStep",
                              "ODERK5OneStep",
@@ -858,6 +867,12 @@ private:
         name != "GrPaletteIndicesSet" &&
         (source != "Gr/GrInitB" || name == "WinZBufUpdate") &&
         (source != "Training" || name == "KeyMap" || name == "TipOfDay");
+    if (source == "Training") {
+      const auto help =
+          name == "TipOfDay" ? "Help System/Training" : "Help System";
+      Check(fun[4] && ReadGuestName(vm, fun[4]) == help,
+            "Invalid training help index");
+    }
     if (source == "AMathODE")
       is_public = name == "ODENew" || name == "ODEPause" || name == "ODEDel" ||
           name == "ODESize" || name == "ODERenum" || name == "MassFind" ||

@@ -114,7 +114,7 @@ bool MakeAdam()
   table->next = kernel;
   task->hash_table = table;
   CExeCode *retained_code = nullptr;
-  CAdamSourceBinding math[16], mem[7], tasks[2], ode[4];
+  CAdamSourceBinding math[16], training[9], mem[7], tasks[2], ode[4];
   CGrStartup graphics;
 
   auto fail = [&](const char *file) {
@@ -122,6 +122,7 @@ bool MakeAdam()
     AdamUnstageSources(ode);
     AdamUnstageSources(tasks);
     AdamUnstageSources(mem);
+    AdamUnstageSources(training);
     AdamUnstageSources(math);
     // No child may inherit partially initialized compiler symbols.
     task->hash_table = kernel;
@@ -152,7 +153,18 @@ bool MakeAdam()
       !AdamStageSources(table, math, adam_math_adapters))
     return fail(math_source);
   constexpr const char *training_source = "/Adam/Training.HC";
-  if (!AdamSourceLoad(training_source, &retained_code))
+  static constexpr CAdamKernelSource training_functions[]{
+      {"KeyMapKeyMStrPrint", 4},
+      {"KeyMapKeyPrint", 4},
+      {"KeyMapCtrlAltFamily", 2},
+      {"KMComparePrepare", 2},
+      {"KMCompare", 2},
+      {"KeyMapFamily2", 3},
+      {"KeyMapFamily", 4},
+      {"KeyMap", 1},
+      {"TipOfDay", 1}};
+  if (!AdamSourceLoad(training_source, &retained_code) ||
+      !AdamStageKernelSources(table, training, training_functions))
     return fail(training_source);
   constexpr const char *mem_source = "/Adam/AMem.HC";
   if (!AdamSourceLoad(mem_source, &retained_code) ||

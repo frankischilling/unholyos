@@ -84,6 +84,7 @@
 #include "TestFillTri.hpp"
 #include "TestFloatBranches.hpp"
 #include "TestAdamMathNative.hpp"
+#include "TestTrainingNative.hpp"
 #include "TestODESteps.hpp"
 #include "TestMatrixNative.hpp"
 #include "TestCurveNative.hpp"
@@ -528,6 +529,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--fill-tri" || mode == "--fill-tri-reference" ||
       mode == "--float-branches" || mode == "--float-branches-reference" ||
       mode == "--adam-math-native" || mode == "--adam-math-native-reference" ||
+      mode == "--training-native" || mode == "--training-native-reference" ||
       mode == "--ode-steps" || mode == "--ode-steps-reference" ||
       mode == "--matrix-native" || mode == "--matrix-native-reference" ||
       mode == "--curve-native" || mode == "--curve-native-reference" ||
@@ -1086,6 +1088,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--register-arithmetic" ||
                     mode=="--float-branches" ||
                     mode=="--adam-math-native" ||
+                    mode=="--training-native" ||
                     mode=="--ode-steps" ||
                     mode=="--matrix-native" ||
                     mode=="--curve-native" ||
@@ -1421,6 +1424,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--adam-heap")) {
       VerifyAdamHeap(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--training-native")) {
+      VerifyTrainingNative(test);
       vm.Quit();
       return 0;
     }

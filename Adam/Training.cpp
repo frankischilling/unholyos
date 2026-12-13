@@ -6,8 +6,8 @@ extern "C" void RebootHC(), UserHC(), WinToTopHC();
 extern "C" void PostMsgCpp(CTask *task, int64_t code, int64_t arg1,
                            int64_t arg2, int64_t flags);
 
-static char *KeyMapKeyMStrPrint(int64_t sc, uintptr_t hndlr,
-                               const char *desc, CTask *task)
+extern "C" char *KeyMapKeyMStrPrint(int64_t sc, uintptr_t hndlr,
+                                    const char *desc, CTask *task)
 {
   int64_t width = 9;
   if (sc & SCF_CTRL) width += 5;
@@ -20,7 +20,7 @@ static char *KeyMapKeyMStrPrint(int64_t sc, uintptr_t hndlr,
   auto *old_hash = caller->hash_table;
   if (TaskValidateCpp(task))
     caller->hash_table = task->hash_table;
-  auto *link = hndlr ? SrcEdLink(hndlr, 256) : nullptr;
+  auto *link = SrcEdLink(hndlr, 256);
   caller->hash_table = old_hash;
   int64_t color = BLACK;
   if (!StrNCmpCpp(desc, "Edit", 4))
@@ -30,11 +30,10 @@ static char *KeyMapKeyMStrPrint(int64_t sc, uintptr_t hndlr,
   else if (!StrNCmpCpp(desc, "Cmd ", 4))
     color = RED;
   const uint64_t args[]{uint64_t(width), reinterpret_cast<uintptr_t>(name),
-                         uint64_t(color), reinterpret_cast<uintptr_t>(desc),
-                         reinterpret_cast<uintptr_t>(link)};
-  auto *res = link
-      ? MStrPrintCpp("%-*s $FG,%d$$TX+UL+L+PU,\"%$Q\",A=\"%s\"$$FG$\n", 5, args)
-      : MStrPrintCpp("%-*s $FG,%d$$TX,\"%$Q\"$$FG$\n", 4, args);
+                        uint64_t(color), reinterpret_cast<uintptr_t>(desc),
+                        reinterpret_cast<uintptr_t>(link)};
+  auto *res =
+      MStrPrintCpp("%-*s $FG,%d$$TX+UL+L+PU,\"%$Q\",A=\"%s\"$$FG$\n", 5, args);
   Free(name);
   Free(link);
   if (res)
@@ -44,17 +43,18 @@ static char *KeyMapKeyMStrPrint(int64_t sc, uintptr_t hndlr,
   return res;
 }
 
-static void KeyMapKeyPrint(int64_t sc, uintptr_t hndlr, const char *desc)
+extern "C" void KeyMapKeyPrint(int64_t sc, uintptr_t hndlr, const char *desc,
+                               CTask *task = nullptr)
 {
-  auto *text = KeyMapKeyMStrPrint(sc, hndlr, desc, nullptr);
+  auto *text = KeyMapKeyMStrPrint(sc, hndlr, desc, task);
   PutS(text);
   Free(text);
 }
 
-void KeyMapCtrlAltFamily(bool no_shift, bool shift)
+extern "C" void KeyMapCtrlAltFamily(uint8_t no_shift, uint8_t shift)
 {
-  const auto flags = SCF_CTRL | SCF_ALT |
-                     (no_shift && shift ? SCF_NO_SHIFT : 0);
+  const auto flags =
+      SCF_CTRL | SCF_ALT | (no_shift && shift ? SCF_NO_SHIFT : 0);
   if (no_shift) {
     KeyMapKeyPrint(SC_DELETE | flags, reinterpret_cast<uintptr_t>(RebootHC),
                    "Cmd /Reboot");
@@ -76,14 +76,14 @@ void KeyMapCtrlAltFamily(bool no_shift, bool shift)
   }
 }
 
-static void KMComparePrepare(char (&buf)[33], const char *src)
+extern "C" void KMComparePrepare(char *buf, const char *src)
 {
-  size_t n = src ? StrLen(src) : 0;
-  if (n > 32)
-    n = 32;
-  if (n)
-    MemCpy(buf, src, n);
-  buf[n] = 0;
+  if (!src) {
+    *buf = 0;
+    return;
+  }
+  MemCpy(buf, src, 32);
+  buf[32] = 0;
   if (auto *shift = StrMatchCpp("SHIFT", buf)) {
     MemSet(const_cast<char *>(shift), CH_SHIFT_SPACE, 5);
     if (auto *dollar = StrMatchCpp("$", buf))
@@ -91,7 +91,7 @@ static void KMComparePrepare(char (&buf)[33], const char *src)
   }
 }
 
-static int64_t KMCompare(int64_t left, int64_t right)
+extern "C" int64_t KMCompare(int64_t left, int64_t right)
 {
   char a[33], b[33];
   KMComparePrepare(a, reinterpret_cast<const char *>(left));
@@ -100,7 +100,7 @@ static int64_t KMCompare(int64_t left, int64_t right)
                    reinterpret_cast<const uint8_t *>(b));
 }
 
-static void KeyMapFamily2(int64_t *entries, CTask *task, int64_t scf)
+extern "C" void KeyMapFamily2(int64_t *entries, CTask *task, int64_t scf)
 {
   for (int64_t i = 0; i < 256; i++) {
     const auto sc = scf | i | SCF_KEY_DESC;
@@ -120,7 +120,8 @@ static void KeyMapFamily2(int64_t *entries, CTask *task, int64_t scf)
   }
 }
 
-void KeyMapFamily(CTask *task, int64_t scf, bool no_shift, bool shift)
+extern "C" void KeyMapFamily(CTask *task, int64_t scf, uint8_t no_shift,
+                             uint8_t shift)
 {
   int64_t count = 0;
   auto *entries = reinterpret_cast<int64_t *>(
@@ -128,11 +129,11 @@ void KeyMapFamily(CTask *task, int64_t scf, bool no_shift, bool shift)
   if (!entries)
     return;
   if (no_shift) {
-    KeyMapFamily2(entries, task, scf | (shift ? SCF_NO_SHIFT : 0));
+    KeyMapFamily2(entries, task, uint64_t(scf) + (shift ? SCF_NO_SHIFT : 0));
     count += 256;
   }
   if (shift) {
-    KeyMapFamily2(entries + count, task, scf | SCF_SHIFT);
+    KeyMapFamily2(entries + count, task, uint64_t(scf) + SCF_SHIFT);
     count += 256;
   }
   QSortI64Native(entries, count, KMCompare);
@@ -159,8 +160,14 @@ extern "C" void KeyMapCpp(CTask *task)
   KeyMapFamily(task, SCF_CTRL, true, true);
   KeyMapFamily(task, SCF_ALT, true, true);
   KeyMapCtrlAltFamily(true, true);
-  if (TaskValidateCpp(task) && (old & WIF_SELF_KEY_DESC))
-    __atomic_fetch_or(&task->win_inhibit, WIF_SELF_KEY_DESC, __ATOMIC_RELAXED);
+  if (TaskValidateCpp(task)) {
+    if (old & WIF_SELF_KEY_DESC)
+      __atomic_fetch_or(&task->win_inhibit, WIF_SELF_KEY_DESC,
+                        __ATOMIC_RELAXED);
+    else
+      __atomic_fetch_and(&task->win_inhibit, ~WIF_SELF_KEY_DESC,
+                         __ATOMIC_RELAXED);
+  }
   PutS("\nKeyMap Completed.\n");
 }
 
