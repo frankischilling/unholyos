@@ -55,6 +55,13 @@ inline void GrThinPixel(uint8_t &dst, CColorROPU16 color)
 extern "C" int64_t GrFillCircleCpp(CDC *dc, int64_t x, int64_t y, int64_t z,
                                    int64_t diameter);
 extern "C" int64_t GrPeekCpp(CDC *dc, int64_t x, int64_t y);
+// Set bit 7 of each nonzero byte. Masking first keeps carries in that byte.
+inline uint64_t GrRayDiff(uint64_t word)
+{
+  constexpr uint64_t low = 0x7F7F7F7F7F7F7F7FULL;
+  return (((word & low) + low) | word) & ~low;
+}
+
 extern "C" int64_t GrRayLenMinus(CDC *dc, int64_t x, int64_t y);
 extern "C" int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z,
                             int32_t *db);

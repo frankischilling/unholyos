@@ -155,7 +155,6 @@ static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
   const auto *row = dc->body + y * dc->width_internal;
   const bool not_color = dc->flags & DCF_FILL_NOT_COLOR;
   const auto target = dc->color2.c0.color;
-  constexpr uint64_t low=0x7F7F7F7F7F7F7F7FULL,high=~low;
   const uint64_t repeated=uint64_t(target)*0x0101010101010101ULL;
   while (skipped<count && x>=left) {
     int64_t n=(x&7)+1;
@@ -164,20 +163,17 @@ static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
     // Each group is contained in one character cell; a covered cell
     // rejects every candidate start, just as GrRayStart does.
     if (!screen || GrPixelVisible(dc,x,y,false)) {
-      if (n==8) {
-        uint64_t word;
-        __builtin_memcpy(&word, row + x - 7, 8);
-        word ^= repeated;
-        if (not_color ? !word
-                      : ((((word & low) + low) | word) & high) == high) {
-          x -= 8;
-          skipped += 8;
-          continue;
-        }
+      uint64_t word;
+      __builtin_memcpy(&word, row + (x & ~7), 8);
+      auto matches = GrRayDiff(word ^ repeated);
+      if (!not_color)
+        matches ^= 0x8080808080808080ULL;
+      matches <<= (7 - (x & 7)) * 8;
+      if (matches) {
+        const auto before = __builtin_clzll(matches) / 8;
+        if (before < n)
+          return skipped + before;
       }
-      for (int64_t i = 0; i < n; i++)
-        if ((row[x - i] != target) == not_color)
-          return skipped + i;
     }
     skipped+=n;
     x-=n;

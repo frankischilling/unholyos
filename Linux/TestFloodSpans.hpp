@@ -1,5 +1,63 @@
 #pragma once
 
+static void VerifyRayEdges(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.upload(fs::absolute("Linux/Fixtures/RayEdgesProbe.HC"), true, true,
+              true);
+  test.cmd("RayEdges;");
+  constexpr size_t stride = 96, cases = 4096;
+  const auto [records, minus, ray] =
+      test.addresses("RAYEDGE ", {cases * stride, 1, 1}, 1800);
+  if (!test.reference) {
+    const auto symbols = ReadBootSymbols(test.vm);
+    Check(minus == symbols.exports.at("GrRayLenMinus") &&
+              ray == symbols.exports.at("GrRayLen"),
+          "Horizontal rays did not resolve to the native entries");
+  }
+  const auto data = FileRead(CaptureGuestFile(
+      test.vm, test.dir / "ray-edges.bin", records, cases * stride));
+  for (int i = 0; i < int(cases); i++) {
+    const bool screen = i & 2048, invert = i & 1024;
+    const int origin = screen ? 8 : 0, seed = origin + ((i >> 6) & 15);
+    const int left = origin + (i & 7), right = origin + 8 + ((i >> 3) & 7);
+    const int target = (i & 1) * 127 + ((i >> 3) & 1) * 128;
+    const int other = target ^ (1 << ((i >> 6) & 7));
+    std::array<uint8_t, 72> pixels;
+    pixels.fill(0x69);
+    for (int x = 0; x < 24; ++x)
+      pixels[24 + x] = ((left <= x && x <= right) != invert) ? target : other;
+    int back = 0, count = 0, end = seed - origin + (screen ? 3 : 0);
+    // Only the initial seed is clipped to width 23. An accepted ray
+    // may reach the last padding byte before the next cell check.
+    if (seed < 23) {
+      const auto inside = [&](int x) { return left <= x && x <= right; };
+      for (int x = seed; inside(x); --x)
+        ++back;
+      int x = seed;
+      while (inside(x)) {
+        pixels[24 + x++] = 5;
+        ++count;
+      }
+      end += count - 1;
+      for (x = seed - 1; inside(x); --x) {
+        pixels[24 + x] = 5;
+        ++count;
+      }
+    }
+    const auto row = stride * i;
+    if (ReadLE(data, row, 8) != uint64_t(back) ||
+        ReadLE(data, row + 8, 8) != uint64_t(count) ||
+        ReadLE(data, row + 16, 8) != uint64_t(end) ||
+        !std::equal(pixels.begin(), pixels.end(), data.begin() + row + 24))
+      throw std::runtime_error("Horizontal ray differs in case " +
+                               std::to_string(i));
+  }
+  test.cmd("Free(re_rows);6*8;");
+  test.wait_text("ans=0x00000030=48");
+  std::cout << "Verified 4096 horizontal ray records including padding\n";
+}
+
 static void VerifyFloodRays(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
@@ -107,4 +165,5 @@ static void VerifyFloodSpans(CCharacterGraphicsTest &test, std::string cpus)
     ++next;
   }
   VerifyFloodRays(test);
+  VerifyRayEdges(test);
 }
