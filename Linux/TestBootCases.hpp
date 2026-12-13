@@ -169,13 +169,13 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                      bool hpet_enabled, bool secondary_slave = false,
                      bool startup = false,
                      CBootPhase phase = CBootPhase::Desktop,
-                     bool modified_media = false,
+                     const Bytes *modified_media = nullptr,
                      std::string_view failed_adam_source = {})
 {
   const bool desktop = phase == CBootPhase::Desktop;
   auto media = VerifyMedia(iso, kernel,
                            modified_media ? phase : CBootPhase::Desktop,
-                           !startup);
+                           !startup, modified_media);
   char path[] = "/tmp/unholyos-boot-XXXXXX";
   Check(mkdtemp(path), "Cannot create a temporary QEMU directory");
   fs::path dir = path, serial = dir / "serial.log", screen = dir / "screen.ppm";
@@ -785,8 +785,73 @@ static void TestBoot(const char *qemu, const fs::path &iso,
   fs::remove_all(dir);
 }
 
+// Each group has its own temporary directory. TestBoot waits for QEMU to
+// exit before the next case changes the DVD.
+class CCompilerFailureDVD
+{
+public:
+  CCompilerFailureDVD(const fs::path &dir, const Bytes &original)
+      : path(dir / "compiler-failure.iso"), original(original),
+        dirty(original.size() / DVD_BLK_SIZE, true)
+  {
+    Check(!original.empty() && original.size() % DVD_BLK_SIZE == 0,
+          "Incomplete compiler test DVD");
+  }
+
+  const fs::path &Write(const Bytes &image)
+  {
+    Check(image.size() == original.size(),
+          "Compiler test changed the DVD size");
+    std::ofstream file(path, std::ios::binary |
+                                 (count ? std::ios::in : std::ios::trunc));
+    Check(bool(file), "Cannot open the private compiler test DVD");
+    size_t first = image.size();
+    auto flush = [&](size_t end) {
+      if (first >= end)
+        return;
+      file.seekp(first);
+      file.write(reinterpret_cast<const char *>(image.data() + first),
+                 end - first);
+      written += end - first;
+      first = image.size();
+    };
+    for (size_t i = 0; i < dirty.size(); ++i) {
+      const size_t pos = i * DVD_BLK_SIZE;
+      const bool changed =
+          !std::equal(image.data() + pos, image.data() + pos + DVD_BLK_SIZE,
+                      original.data() + pos);
+      // Restore the previous case's sectors even if this case leaves them
+      // alone.
+      const bool write = dirty[i] || changed;
+      dirty[i] = changed;
+      if (write)
+        first = std::min(first, pos);
+      else
+        flush(pos);
+    }
+    flush(image.size());
+    file.close();
+    Check(bool(file), "Cannot write the private compiler test DVD");
+    ++count;
+    return path;
+  }
+
+  void Report() const
+  {
+    std::cout << "Compiler failure DVDs checked " << count << ", bytes written "
+              << written << ", private image size " << original.size() << '\n';
+  }
+
+private:
+  fs::path path;
+  const Bytes &original;
+  std::vector<bool> dirty;
+  size_t count = 0, written = 0;
+};
+
 static void TestWindowSetupFailure(const char *qemu, const fs::path &dir,
-                                   Bytes image, uint64_t adam_dir)
+                                   Bytes image, uint64_t adam_dir,
+                                   CCompilerFailureDVD &dvd)
 {
   // Fail the first zoom allocation in a private DVD copy, after all four
   // families of brushes exist and before the manager publishes its alias.
@@ -803,11 +868,9 @@ static void TestWindowSetupFailure(const char *qemu, const fs::path &dir,
   Check(at != end, "Missing zoom allocation in GrSetUpTables");
   std::fill_n(at, alloc.size(), ' ');
   std::copy(fail.begin(), fail.end(), at);
-  const auto variant = dir / "failed-window-setup.iso";
-  std::ofstream file(variant, std::ios::binary);
-  file.write(reinterpret_cast<const char *>(image.data()), image.size());
-  file.close();
-  Check(bool(file), "Could not write the window startup test image");
+  const auto &variant = dvd.Write(image);
+  Check(FileRead(variant) == image,
+        "Window setup DVD differs from the requested case");
 
   CMonitor vm(qemu, variant, dir, "pc", "512", false);
   vm.Connect();
@@ -889,8 +952,9 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
   Check(mkdtemp(path), "Cannot create compiler failure-test directory");
   const fs::path dir = path;
   try {
+    CCompilerFailureDVD dvd(dir, original);
     if (group.empty() || group == "adam")
-      TestWindowSetupFailure(qemu, dir, original, adam_dir);
+      TestWindowSetupFailure(qemu, dir, original, adam_dir, dvd);
     for (const auto &test : cases) {
       if (!group.empty() && test.group != group)
         continue;
@@ -997,15 +1061,12 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
               "Compiler failure mutation changed the file extent");
         std::copy(module.begin(), module.end(), image.begin() + module_start);
       }
-      const auto variant = dir / (std::string(test.name) + ".iso");
-      std::ofstream file(variant, std::ios::binary);
-      file.write(reinterpret_cast<const char *>(image.data()), image.size());
-      file.close();
-      Check(bool(file), "Could not write private compiler failure image");
+      const auto &variant = dvd.Write(image);
       std::cout << "Compiler failure case: " << test.name << '\n';
       TestBoot(qemu, variant, kernel, "pc", "512", 0x12378086, true, false,
-                false, test.phase, true, test.adam_source);
+                false, test.phase, &image, test.adam_source);
     }
+    dvd.Report();
   } catch (...) {
     std::error_code ignored;
     fs::remove_all(dir, ignored);
