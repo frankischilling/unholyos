@@ -98,6 +98,7 @@ extern const CAdamAdapter adam_math_adapters[16];
 extern const CAdamAdapter adam_mem_adapters[7], adam_task_adapters[2];
 extern "C" uint64_t TaskMemAllocedCpp(CTask *task, uint8_t override_validate);
 extern "C" uint64_t TaskMemUsedCpp(CTask *task, uint8_t override_validate);
+bool HeapLogBind(CHashTable *table);
 bool MemRepBind(CHashTable *table);
 bool AdamSourceLoad(const char *file, CExeCode **retained_code,
                     int64_t flags = 0);

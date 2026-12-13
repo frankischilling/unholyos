@@ -36,6 +36,11 @@ export IsInHeapGuestHC __unholyos_holyc.IsInHeapGuest
 export HeapWalkGuestHC __unholyos_holyc.HeapWalkGuest
 export TaskRepTaskGuestHC __unholyos_holyc.TaskRepTaskGuest
 export TaskRepGuestHC __unholyos_holyc.TaskRepGuest
+export HeapLogMAllocGuestHC __unholyos_holyc.HeapLogMAllocGuest
+export HeapLogFreeGuestHC __unholyos_holyc.HeapLogFreeGuest
+export HeapLogGuestHC __unholyos_holyc.HeapLogGuest
+export HeapLogAddrRepGuestHC __unholyos_holyc.HeapLogAddrRepGuest
+export HeapLogSizeRepGuestHC __unholyos_holyc.HeapLogSizeRepGuest
 export TSSSizeGuestHC __unholyos_holyc.TSSSizeGuest
 export PenBrushesSizeGuestHC __unholyos_holyc.PenBrushesSizeGuest
 export ScrnZoomTablesSizeGuestHC __unholyos_holyc.ScrnZoomTablesSizeGuest
@@ -415,6 +420,10 @@ import native PutFileLinkCpp __unholyos_sysv.PutFileLinkCpp
 import native PutS __unholyos_sysv.PutS
 import native RaiseHolyC __unholyos_sysv.RaiseHolyC
 import native StrCmpCpp __unholyos_sysv.StrCmpCpp
+import native CallerCpp __unholyos_sysv.CallerCpp
+import native HeapCtrlInitCpp __unholyos_sysv.HeapCtrlInitCpp
+import native HeapCtrlDel __unholyos_sysv.HeapCtrlDel
+import native MHeapCtrlCpp __unholyos_sysv.MHeapCtrlCpp
 import native TaskCallerCpp __unholyos_sysv.TaskCallerCpp
 import native _Z14QSortI64NativePllPFlllE __unholyos_sysv.QSortI64Native
 import native CallHolyC1Checked __unholyos_sysv.CallHolyC1Checked
@@ -675,7 +684,8 @@ import data char_bmp_non_eol char_bmp_non_eol
 import data char_bmp_non_eol_white_space char_bmp_non_eol_white_space
 import data char_bmp_white_space char_bmp_white_space
 import data dbg dbg
-import data sys_semas sys_semas
+import data SYS_SEMAS sys_semas
+import data ext SYS_EXTERN_TABLE
 import data cnts cnts
 import data doldoc doldoc
 import data cpu_structs cpu_structs

@@ -352,7 +352,7 @@ extern "C" void EdCodeTools2Cpp(CDoc *doc, int64_t tool_action, bool beep)
       int64_t line = goto_line_num;
       char *filename;
       {
-        CMemLock fix_lock(sys_semas[SEMA_FIX].flags);
+        CMemLock fix_lock(SYS_SEMAS[SEMA_FIX].flags);
         filename = ToFileLine(dbg.fix_file_line, line);
       }
       if (filename && !StrNCmpCpp(filename, doc->filename.name, STR_LEN))

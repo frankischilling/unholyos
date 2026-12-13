@@ -1,10 +1,9 @@
 #include "HomeSys.hpp"
 #include "Adam/AHash.hpp"
-#include "Adam/MakeAdam.hpp"
 #include "Compiler/CompilerA.hpp"
 #include "Kernel/KernelB.hpp"
 
-static bool HomeInclude(const char *name,bool *found=nullptr)
+bool HomeInclude(const char *name, bool *found)
 {
   CDirEntry file;
   const bool present=FileFindCpp(name,&file,
@@ -75,13 +74,7 @@ extern "C" bool MakeHome(CHashTable *kernel)
     HomeLocalize();
   if (!MakeBoot())
     return false;
-  // The reference MakeBoot and MakeUtils both return to /Adam/Opt.
-  if (FileFindCpp("/Adam/Opt",nullptr,FUF_JUST_DIRS))
-    CdCpp("/Adam/Opt",false);
-  if (!HomeInclude("::/Adam/Opt/Utils/HeapLog.HC") ||
-      !HomeInclude("::/Adam/Opt/Utils/MemRep.HC", &found))
-    return false;
-  if (found && !MemRepBind(CurrentTask()->hash_table))
+  if (!MakeUtils())
     return false;
   if (!HomeInclude("~/HomeWrappers.HC.Z",&found) || (!found && !HomeWrappers()))
     return false;

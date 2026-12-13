@@ -150,6 +150,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.cpp`, `BootHDIns.asm`, `BootHDInsCmd.cpp`, `BootHDInsCmd.asm` | Builds the original HolyC projects and installs a partition boot record |
 | `Adam/Opt/Boot/BootDVDIns.HC` | `Adam/Opt/Boot/BootDVDIns.cpp`, `BootDVDIns.asm` | Shares the installer build sequence and stages the DVD kernel |
 | `Adam/Opt/Boot/MakeBoot.HC` | `Adam/Opt/Boot/MakeBoot.cpp`, `MakeBoot.mk` | Loads HolyC boot path definitions and groups the native installer sources |
+| `Adam/Opt/Utils/MakeUtils.HC` | `Adam/Opt/Utils/MakeUtils.cpp`, `MakeUtils.mk` | Groups the native utilities and binds HeapLog and MemRep from the original source files |
 | `Adam/Opt/Utils/TOS.HC` | `Adam/Opt/Utils/TOS.cpp`, `TOS.asm` | Post-install registration, supplemental media, account setup, and deferred boot |
 | `Adam/Opt/Boot/BootMHDIns.HC` | `Adam/Opt/Boot/BootMHDIns.cpp`, `BootMHDIns.asm` | Guest installation, backup, restoration, and clearing of the master boot record |
 | `Adam/Opt/Boot/DskISORedSea.HC` | `Adam/Opt/Boot/DskISORedSea.cpp`, `DskISORedSea.asm` | RedSea ISO construction and the guest's stage-one image |
@@ -2994,8 +2995,9 @@ formats optional startup text before passing it to `XTalk`, as in
 `UserStartUp` and `SrvStartUp` hooks through `_CALLEXTSTR` in the current
 task's hash chain. The loaded compiler module runs `MakeHome.cpp`,
 which first looks for the complete `~/MakeHome` override. The native
-sequence runs `HomeLocalize`, enters `/Adam/Opt` as the reference boot and
-utility includes do, runs `HomeWrappers`, loads both symbol maps, then
+sequence runs `HomeLocalize`, `MakeBoot` and `MakeUtils`. The utility
+loader enters `/Adam/Opt/Utils` and returns to `/Adam/Opt` before the
+wrappers load. Startup runs `HomeWrappers`, loads both symbol maps, then
 runs `HomeKeyPlugIns` and `HomeSys`. Each source search prefers
 the Home directory and also checks the drive root for regular and
 compressed source. `HomeLocalize.cpp` supplies the default keyboard
@@ -7288,14 +7290,34 @@ Their deeper frames depend on the host compiler's frame layout.
 
 `Adam/Opt/Utils/HeapLog.HC` and `Doc/HeapDbg.DD` are unchanged from
 the pinned TempleOS source by Terry A. Davis. The default
-`MakeHome` loads the utility at the startup stage where
-`MakeHome.HC` includes `Adam/Opt/Utils/MakeUtils.HC`.
+`MakeHome` calls `Adam/Opt/Utils/MakeUtils.cpp` where the original
+includes `Adam/Opt/Utils/MakeUtils.HC`.
+`HeapLog.cpp` checks the two class layouts, the three pointer variables
+and the calling conventions of all five functions. It binds the
+entries in `HeapLog.asm` and uses the original variables for the watched
+heap, private heap and 4,096 queue heads. The HolyC bodies keep their
+source line tables. Both callbacks use the live extension table.
+
+`HeapLogMAllocGuestHC` passes the callback frame to `CallerCpp`.
+Depth one in this frame corresponds to `Caller(2)` in the HolyC body,
+which has an extra frame for `Caller` itself. The address report walks
+the buckets in order. The size report groups blocks by their actual
+allocation size and all five saved return addresses. The native
+callbacks hold the heap log lock while allocating or freeing a record
+so shutdown cannot release the private heap mid-operation. Reports
+clear the active bit and wait for pending changes before reading the
+queues. They leave interrupts enabled for printing when the caller did.
+
+The kernel exports `sys_semas` at the start of the semaphore array.
+The compiler module imports it as `SYS_SEMAS`. This also fixes the
+`SEMA_FIX` lock in `Adam/DolDoc/DocCodeTools.cpp`, where the old
+pointer declaration treated the first semaphore's flags as an address.
 
 ## Memory usage report
 
 `Adam/Opt/Utils/MemRep.HC` retains Terry A. Davis's source from the
 pinned TempleOS tree (blob `d63ea62edbfb0444fb6a7ebcc9fafe216edaded1`).
-The default `MakeHome` loads it after `HeapLog`. When the file is present,
+The default `MakeUtils` loads it after `HeapLog`. When the file is present,
 `Adam/Opt/Utils/MemRep.cpp` checks all nine argument counts and calling
 conventions before binding the entries in `MemRep.asm`. The declarations
 keep their original help index,
