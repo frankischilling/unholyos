@@ -77,7 +77,8 @@ public:
     while (symbols) {
       auto *sym = symbols;
       symbols = sym->next;
-      if (sym->entry)
+      // The AOT table owns top-level labels, even after a parse error.
+      if (sym->entry && (!aot || coc))
         HashDel(&sym->entry->sym.hash);
       LinkedLstDelCpp(sym->import_sites);
       Free(sym->name);
@@ -210,7 +211,10 @@ public:
       s->entry->val = base + s->block->origin + s->offset;
       if (!aot)
         sym.hash.type |= HTF_IMM;
-      HashAdd(&sym.hash, cc.htc.glbl_hash_table);
+      if (aot && !coc)
+        sym.hash.type &= ~HTF_UNRESOLVED;
+      else
+        HashAdd(&sym.hash, cc.htc.glbl_hash_table);
       if (!aot)
         SysSymImportsResolveCpp(sym.hash.str, 0);
       s->entry = nullptr;
@@ -322,6 +326,44 @@ private:
                ? &reinterpret_cast<CHashExport *>(entry)->sym : nullptr;
   }
 
+  // PrsExp.HC gives an unknown global its bucket position on first use.
+  // A later block can define it without moving it past intervening labels.
+  CHashExport *GlobalLabel(const char *name)
+  {
+    auto *table = cc.htc.glbl_hash_table;
+    if (auto *prior = HashSingleTableFind(name, table, HTT_EXPORT_SYS_SYM)) {
+      if (!aot || coc ||
+          (prior->type & (HTF_IMPORT | HTF_UNRESOLVED)) != HTF_UNRESOLVED)
+        return nullptr;
+      return reinterpret_cast<CHashExport *>(prior);
+    }
+    auto *entry =
+        reinterpret_cast<CHashExport *>(CAlloc(sizeof(CHashExport), hc));
+    if (!entry)
+      return nullptr;
+    auto &hash = entry->sym.hash;
+    hash.str = StrNew(name, hc);
+    if (!hash.str) {
+      Free(entry);
+      return nullptr;
+    }
+    hash.type = HTT_EXPORT_SYS_SYM;
+    if (aot && !coc) {
+      hash.type |= HTF_UNRESOLVED;
+      HashAdd(&hash, table);
+    }
+    return entry;
+  }
+
+  CAsmSymbol *SymbolRef(const CHashGlblVar *var = nullptr)
+  {
+    auto *s = Symbol(cc.cur_str, var, ImportDecl(cc.hash_entry));
+    if (s && aot && !coc && !s->scope && !s->block && !cc.hash_entry &&
+        !GlobalLabel(s->name))
+      return nullptr;
+    return s;
+  }
+
   bool Label(const char *name)
   {
     bool exported = cc.token == TK_DBL_COLON;
@@ -341,21 +383,18 @@ private:
       s->label = label;
     }
     if (!s->scope && !s->entry && (!coc || exported)) {
-      if (HashSingleTableFind(name, cc.htc.glbl_hash_table, HTT_EXPORT_SYS_SYM))
-        return false;
       // CmpFixUpJITAsm publishes only labels declared with a double colon.
       if (!aot && !exported)
-        return Eat(cc.token);
-      s->entry = reinterpret_cast<CHashExport *>(
-          CAlloc(sizeof(CHashExport), hc));
-      auto *key = s->entry ? StrNew(name, hc) : nullptr;
-      if (!key)
+        return !HashSingleTableFind(name, cc.htc.glbl_hash_table,
+                                    HTT_EXPORT_SYS_SYM) &&
+               Eat(cc.token);
+      s->entry = GlobalLabel(name);
+      if (!s->entry)
         return false;
-      auto &sym = s->entry->sym;
-      sym.hash.str = key;
-      sym.hash.type = HTT_EXPORT_SYS_SYM | (exported ? HTF_PUBLIC : 0);
-      if (exported)
-        HashSrcFileSetCpp(&cc, &sym, 0);
+      if (exported) {
+        s->entry->sym.hash.type |= HTF_PUBLIC;
+        HashSrcFileSetCpp(&cc, &s->entry->sym, 0);
+      }
     }
     if (exported) {
       last_export = s;
@@ -640,7 +679,7 @@ private:
                         : nullptr;
         if (aot && var && (var->sym.hash.type & HTF_IMPORT))
           imported = var;
-        else if (!(n.plus = Symbol(cc.cur_str, var, ImportDecl(cc.hash_entry))))
+        else if (!(n.plus = SymbolRef(var)))
           return false;
         if (var)
           cls = var->var_class;
@@ -719,7 +758,7 @@ private:
         n.c_address = true;
         Lex(state);
       } else {
-        if (!(n.plus = Symbol(cc.cur_str, nullptr, ImportDecl(entry))))
+        if (!(n.plus = SymbolRef()))
           return false;
         Lex(state);
       }
