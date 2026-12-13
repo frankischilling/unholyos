@@ -892,14 +892,16 @@ static const CHashExport *PrsExternSym(const char *name, CHashTable *table)
 // separate record so a failed definition can restore the declaration.
 static void PrsFunJoin(CHashFun &entry, CHashFun &incoming)
 {
-  auto saved = entry;
-  entry = incoming;
-  incoming = saved;
-  incoming.cls.sym.hash.str = entry.cls.sym.hash.str;
-  entry.cls.sym.hash.str = saved.cls.sym.hash.str;
-  entry.cls.sym.hash.next = saved.cls.sym.hash.next;
+  CHashFun saved;
+  MemCpy(&saved, &entry, sizeof(saved));
+  auto *name = incoming.cls.sym.hash.str;
+  incoming.cls.sym.hash.str = saved.cls.sym.hash.str;
+  incoming.cls.sym.hash.next = saved.cls.sym.hash.next;
+  incoming.cls.sym.ie_lst = saved.cls.sym.ie_lst;
+  MemCpy(&entry, &incoming, sizeof(entry));
+  MemCpy(&incoming, &saved, sizeof(incoming));
+  incoming.cls.sym.hash.str = name;
   incoming.cls.sym.hash.next = nullptr;
-  entry.cls.sym.ie_lst = saved.cls.sym.ie_lst;
   incoming.cls.sym.ie_lst = nullptr;
 
   // The empty list tail points into its own class record.
