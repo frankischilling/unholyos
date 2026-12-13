@@ -140,12 +140,14 @@ extern "C" void DCLightingCpp(CDC *dc, CD3I32 *p1, CD3I32 *p2, CD3I32 *p3,
   }
 }
 
+extern "C" void DCFillBody(uint8_t *body, uint32_t val, size_t count);
+
 extern "C" void DCFillCpp(CDC *dc, uint32_t val)
 {
   if (!dc)
     dc = gr.dc;
   if (dc->body)
-    MemSet(dc->body, val, DCBodySize(dc));
+    DCFillBody(dc->body, val, DCBodySize(dc));
 }
 
 extern "C" void DCClearCpp(CDC *dc)
@@ -281,11 +283,12 @@ extern "C" int64_t DCSizeCpp(CDC *dc)
   return dc ? MSize2(dc) + MSize2(dc->body) + MSize2(dc->depth_buf) : 0;
 }
 
+extern "C" void DCFillDepth(int32_t *depth, uint32_t val, size_t count);
+
 extern "C" int32_t *DCDepthBufRstCpp(CDC *dc)
 {
   if (dc->depth_buf)
-    MemSetU32(reinterpret_cast<uint32_t *>(dc->depth_buf), INT32_MAX,
-              DCBodySize(dc));
+    DCFillDepth(dc->depth_buf, INT32_MAX, DCBodySize(dc));
   return dc->depth_buf;
 }
 

@@ -1454,14 +1454,27 @@ keeps the aliased pixel body and releases the depth pointer when present.
 `DCDepthBufAlloc` releases the old allocation before requesting its replacement,
 as in `GrDC.HC`. The native boot probe checks that a small, same-sized
 replacement reuses its address and resets every depth value, including padding.
-`DCDepthBufRst` clears the full physical stride, including padding, to
-`I32_MAX`. The C++ helper uses paired stores. The HolyC `_MEMSET_U32` in
-`Kernel/KUtils.asm` issues ordered 32-bit stores in 16-word blocks and
-uses `REP STOSD` for the remainder. It preserves the advanced-pointer
-result, other flags, and callee stack cleanup of `Kernel/KUtils.HC`.
+`DCFill` writes the low color byte across the full physical stride,
+including padding. `DCClear` uses the same path with black.
+`DCDepthBufRst` fills that many 32-bit depth values with `I32_MAX`.
+The two adapters in `Adam/Gr/GrDC.asm` pass the pixel count unchanged to
+`_MEMSET` and `_MEMSET_U32` in `Kernel/KUtils.asm`, matching the calls in
+`Adam/Gr/GrDC.HC`. The HolyC entries pop the three arguments. The color
+path uses byte stores. The depth path issues ordered 32-bit stores in
+16-word blocks and uses `REP STOSD` for the remainder. It preserves the
+advanced-pointer result, other flags, and callee stack cleanup of
+`Kernel/KUtils.HC`.
 The block loop advances `RDI` and `RCX` at the end of each block. A fault
 within a block resumes at the individual store, with those registers
 still showing the block's starting address and remaining full-block words.
+
+`make test-dc-native` runs `Linux/Fixtures/DCFillProbe.HC` after the
+device context and capture checks. It compares every byte of 528
+color and depth buffers, including the guards around each fill. The
+fixture uses strides from zero through 65, one or three rows and four
+starting offsets. It also checks the missing depth buffer case and
+the returned pointers. Run `TestBoot --dc-native-reference` on the
+stock DVD to capture the same buffers.
 
 `DCExt` and `DCDiff` in `GrBitMap.cpp` follow the reference's inclusive
 rectangle, clipping, and difference bounds. The vertical difference

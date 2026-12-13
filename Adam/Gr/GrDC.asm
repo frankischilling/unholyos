@@ -1,6 +1,8 @@
 BITS 64
 SECTION .text
 GLOBAL DCMat4x4Norm,DCLightNormal
+GLOBAL DCFillBody,DCFillDepth
+EXTERN _MEMSET,_MEMSET_U32
 
 ; DCMat4x4Set keeps the square root on the x87 stack until conversion.
 DCMat4x4Norm:
@@ -44,6 +46,22 @@ DCLightNormal:
 	MOV	[RDI],RSI
 	MOV	[RDI+8],RSI
 	MOV	[RDI+16],RSI
+	RET
+
+; GrDC.HC calls the kernel fills with a pixel count in both cases.
+; Push the System V arguments in reverse order. Each HolyC RET removes 24 bytes.
+DCFillBody:
+	PUSH	RDX
+	PUSH	RSI
+	PUSH	RDI
+	CALL	_MEMSET
+	RET
+
+DCFillDepth:
+	PUSH	RDX
+	PUSH	RSI
+	PUSH	RDI
+	CALL	_MEMSET_U32
 	RET
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

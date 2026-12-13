@@ -1,5 +1,47 @@
 #pragma once
 
+static void VerifyDCFills(CCharacterGraphicsTest &test)
+{
+  auto &vm = test.vm;
+  test.upload(fs::absolute("Linux/Fixtures/DCFillProbe.HC"), true, true, true);
+  constexpr size_t cases = 2 * 66 * 4, colors = 208, depths = 800;
+  const auto [body, depth, meta] =
+      test.addresses("DFFILLS ", {cases * colors, cases * depths, 5 * 8});
+  const auto entries = ReadPhysical<5>(vm, meta);
+  if (!test.reference) {
+    const auto symbols = ReadBootSymbols(vm);
+    Check(entries[0] == symbols.exports.at("DCFill") &&
+              entries[1] == symbols.exports.at("DCClear") &&
+              entries[2] == symbols.exports.at("DCDepthBufRst"),
+          "Wrong native fill entry");
+  }
+  Check(entries[3] == 1 && entries[4] == cases,
+        "DCDepthBufRst changed a depth pointer");
+  const auto pixels = CaptureCompilerMemory(vm, test.dir / "fill-color.bin",
+                                            body, cases * colors);
+  const auto z = CaptureCompilerMemory(vm, test.dir / "fill-depth.bin", depth,
+                                       cases * depths);
+  for (size_t i = 0; i < cases; i++) {
+    const size_t offset = i % 4 + 1, stride = i / 4 % 66;
+    const auto count = stride * (i < cases / 2 ? 1 : 3);
+    const uint8_t color = offset == 1 ? 0 : offset == 2 ? 255 : i & 255;
+    for (size_t j = 0; j < colors; j++) {
+      const bool inside = j >= offset && j < offset + count;
+      Check(pixels[i * colors + j] == (inside ? color : 0xA5),
+            "DCFill or DCClear missed a byte or crossed the bitmap");
+    }
+    for (size_t j = 0; j < depths; j++) {
+      const bool inside = j >= offset && j < offset + 4 * count;
+      const auto byte = (j - offset) % 4 == 3 ? 0x7F : 0xFF;
+      Check(z[i * depths + j] == (inside ? byte : 0x5A),
+            "DCDepthBufRst missed a byte or crossed the depth buffer");
+    }
+  }
+  test.cmd("Free(df_color);Free(df_depth);");
+  std::cout << "DC fills matched " << cases
+            << " guarded color and depth buffers\n";
+}
+
 static void VerifyDCNative(CCharacterGraphicsTest &test)
 {
   auto &vm = test.vm;
@@ -67,6 +109,7 @@ static void VerifyDCNative(CCharacterGraphicsTest &test)
   test.cmd("DocClear(,1);");
   test.upload(fs::absolute("Linux/Fixtures/CaptureProbe.HC"), true, true, true);
   test.wait_text("capture probe 7F");
+  VerifyDCFills(test);
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
 }
