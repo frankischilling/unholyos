@@ -183,6 +183,7 @@ extern "C" char *SysGetStr2Cpp(int64_t flags);
 void JobCtrlInit(CJobCtrl *ctrl);
 bool JobPost(CJob *job, CTask *task, bool suspend_master = false);
 bool TaskJobIdle(CTask *task);
+int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl);
 void JobQueDel(CJob *head);
 extern "C" void JobDelCpp(CJob *job);
 extern "C" void TaskRstAwaitingMsgCpp(CTask *task);
@@ -210,12 +211,13 @@ extern uint64_t task_tree_flags;
 bool TaskCanParent(CTask *task);
 bool TaskQueInsChild(CTask *task);
 void TaskDel(CTask *task);
+extern "C" void TaskKillDying();
 extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
                           const char *task_name, int64_t target_cpu,
                           CTask *parent, int64_t stk_size, uint64_t flags);
 bool Core0TaskInit();
 void Core0Init();
-void Core0StartMP();
+extern "C" void Core0StartMP();
 extern "C" void CPUId(uint32_t rax,CRAXRBCRCXRDX *res);
 extern "C" void MPInt(uint8_t num, int64_t cpu_num);
 extern "C" void MPHalt();

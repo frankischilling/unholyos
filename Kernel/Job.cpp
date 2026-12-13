@@ -251,7 +251,7 @@ bool TaskJobIdle(CTask *task)
   return true;
 }
 
-static int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
+int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
 {
   CJob *job;
   {

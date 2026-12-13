@@ -1278,7 +1278,8 @@ static void BootSchedulerReport(const CDrv &dvd)
   if (!ram)
     return;
   SleepCpp(2 * DYING_JIFFIES + 10);
-  _YIELD();
+  // This probe runs before the Adam server enables WinMgrTask's cleanup.
+  TaskKillDying();
   auto *cpu = CurrentCPU();
   if (cpu->next_dying == reinterpret_cast<CTaskDying *>(&cpu->next_dying) &&
       adam_task->next_task == sys_winmgr_task &&

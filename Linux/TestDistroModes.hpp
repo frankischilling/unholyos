@@ -209,6 +209,7 @@ static bool IsDistroBootCpuMode(std::string_view mode)
   return mode=="--transform-demo" || mode=="--pole-zeros" ||
          mode=="--predator-prey" || mode=="--primes" || mode=="--mp-radix" ||
          mode=="--multicore-demos" || mode=="--range-demos" ||
+         mode=="--task-cleanup" ||
          mode=="--pci-interrupts" || mode=="--flood-spans" ||
          mode=="--shadow-demo" || mode=="--task-report" || mode=="--memory-report" ||
          mode=="--heap-log-native";

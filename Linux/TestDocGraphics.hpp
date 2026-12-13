@@ -744,7 +744,12 @@ inline void CCharacterGraphicsTest::RunKeyboardMenuFocus()
             std::to_string(x)+", "+std::to_string(y)+"), got ("+
             std::to_string(actual[0])+", "+std::to_string(actual[1])+")");
     };
-    cmd("FocusProbeStart("+std::to_string(close_origin)+");0;");
+    // While the menu owns WinMgrSleep, drive disposal from this test task.
+    // The fixture waits for the old window's heap to go away before release.
+    if (close_origin==2)
+      cmd("FocusProbeStart(2);while (!focus_results[4]) {TaskKillDying;Sleep(5);}0;");
+    else
+      cmd("FocusProbeStart("+std::to_string(close_origin)+");0;");
     std::array<uint64_t,2> tasks{};
     wait([&](const Cells &) {
       tasks=ReadPhysical<2>(vm, fields[0]);

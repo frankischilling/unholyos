@@ -141,6 +141,8 @@
       KERNEL_EXPORT("_CALL_IND", reinterpret_cast<uintptr_t>(_CALL_IND))
       KERNEL_EXPORT("SYS_EXTERN_TABLE", reinterpret_cast<uintptr_t>(&ext))
       KERNEL_EXPORT("_CALLEXTNUM", reinterpret_cast<uintptr_t>(_CALLEXTNUM))
+      KERNEL_EXPORT("Core0StartMP", reinterpret_cast<uintptr_t>(Core0StartMPHC))
+      KERNEL_EXPORT("CoreAPSethTask", reinterpret_cast<uintptr_t>(CoreAPSethTaskHC))
       KERNEL_EXPORT("MPInt", reinterpret_cast<uintptr_t>(MPIntHC))
       KERNEL_EXPORT("MPIntAll", reinterpret_cast<uintptr_t>(MPIntAllHC))
       KERNEL_EXPORT("MPNMInt", reinterpret_cast<uintptr_t>(MPNMIntHC))

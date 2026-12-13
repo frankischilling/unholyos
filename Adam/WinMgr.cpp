@@ -847,6 +847,10 @@ static bool WinTaskDerivedValsUpdate()
 extern "C" [[noreturn]] void WinMgrLoopCpp()
 {
   for (;;) {
+    const bool nested = win_border.task || WinCtrlsCaptured() ||
+                        winmgr.grab_scroll || win_doc_release.task;
+    if (!nested && (SYS_RUN_LEVEL & RLF_ADAM_SERVER))
+      TaskKillDying();
     const auto msg_code = WinMgrSleepCpp(
         grab_task && (kbd.scan_code & SCF_CTRL) && (ms.lb || ms.rb));
     if (!win_border.task && !WinCtrlsCaptured() && !winmgr.grab_scroll &&

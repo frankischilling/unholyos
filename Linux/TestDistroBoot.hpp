@@ -107,6 +107,7 @@
 #include "TestMouseState.hpp"
 #include "TestWindowOverlays.hpp"
 #include "TestWindowPump.hpp"
+#include "TestTaskCleanup.hpp"
 #include "TestDistroModes.hpp"
 #include "TestDocList.hpp"
 #include "TestDolDocHelp.hpp"
@@ -873,6 +874,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--mouse-state" ||
                     mode=="--window-overlays" ||
                     mode=="--window-pump" ||
+                    mode=="--task-cleanup" ||
                     mode=="--ode-steps" ||
                     mode=="--matrix-native" ||
                     mode=="--curve-native" ||
@@ -1030,6 +1032,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--range-demos")) {
       VerifyRangeDemos(test,cpus);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--task-cleanup")) {
+      VerifyTaskCleanup(test,std::stoul(cpus));
       vm.Quit();
       return 0;
     }
