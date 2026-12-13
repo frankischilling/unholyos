@@ -633,7 +633,7 @@ static void WinBorderMouse()
   WinToTopCpp(task, true);
 }
 
-extern "C" [[noreturn]] void WinMgrTaskEntry();
+extern "C" void WinMgrTaskEntry();
 
 static void WinScrnCast()
 {
@@ -860,9 +860,22 @@ extern "C" [[noreturn]] void WinMgrLoopCpp()
   }
 }
 
-extern "C" void WinMgrTaskInitCpp()
+extern "C" bool WinMgrTaskInitCpp()
 {
-  scrncast.dc2_alias=DCAliasCpp(gr.dc2,CurrentTask());
+  auto *task = CurrentTask();
+  WinHorzCpp(0, TEXT_COLS - 1, task);
+  WinVertCpp(0, GrTextRows() - 1, task);
+  task->display_flags |= DISPLAYF_NO_BORDER | DISPLAYF_SHOW;
+  gr.dc->win_task = task;
+  task->win_inhibit &= ~WIF_SELF_CTRLS;
+  if (!GrSetUpTables())
+    return false;
+  scrncast.dc2_alias = DCAliasCpp(gr.dc2, task);
+  if (!scrncast.dc2_alias)
+    return false;
+  WinZBufUpdateCpp();
+  __atomic_fetch_or(&SYS_RUN_LEVEL, RLF_WINMGR, __ATOMIC_RELEASE);
+  return true;
 }
 
 extern "C" void WinMgrCatchCpp()
@@ -889,17 +902,12 @@ bool WinMgrInit()
   sys_winmgr_task =
       SpawnCpp(reinterpret_cast<uintptr_t>(WinMgrTaskEntry), nullptr,
                "Window Mgr", -1, adam_task, 0, JOBF_ADD_TO_QUE);
-  auto *task = sys_winmgr_task;
-  if (!task)
-    return false;
-  task->win_left = task->win_top = 0;
-  task->win_right = TEXT_COLS - 1;
-  task->win_bottom = GrTextRows() - 1;
-  WinDerivedValsUpdate(task);
-  task->display_flags |= DISPLAYF_NO_BORDER | DISPLAYF_SHOW;
-  task->win_inhibit &= ~WIF_SELF_CTRLS;
-  gr.dc->win_task = task;
-  WinZBufUpdateCpp();
-  SYS_RUN_LEVEL |= RLF_WINMGR;
+  while (!(__atomic_load_n(&SYS_RUN_LEVEL, __ATOMIC_ACQUIRE) & RLF_WINMGR)) {
+    if (!TaskValidateCpp(sys_winmgr_task)) {
+      sys_winmgr_task = nullptr;
+      return false;
+    }
+    _YIELD();
+  }
   return true;
 }

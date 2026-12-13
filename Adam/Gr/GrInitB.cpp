@@ -114,6 +114,12 @@ static bool GrInitCall(const char *name,CHashTable *table)
   return fun && fun->exe_addr && CallHolyC0Checked(fun->exe_addr,&result);
 }
 
+bool GrSetUpTables()
+{
+  // The definition lives in Adam's table. DCNew and MAlloc use the caller's heap.
+  return GrInitCall("GrSetUpTables",adam_task->hash_table);
+}
+
 static bool GrInitContexts(CHashTable *table)
 {
   if (!GrInitCall("GrInit2",table) ||
@@ -154,18 +160,12 @@ extern "C" bool GrInitStart(CHashTable *table)
     return fun && fun->exe_addr && fun->cls.sym.dbg_info ? fun : nullptr;
   };
   auto *blot=source("GrBlot"),*diff=source("DCDiff"),*line=source("GrLine");
-  if (!blot || !diff)
+  if (!blot || !diff || !source("GrSetUpTables"))
     return false;
   // Older compiler modules call this entry directly.
-  const bool prepare=!gr.dc2;
   uintptr_t old_palette=0;
-  if (prepare && !GrInitPrepare(table,&old_palette))
+  if (!gr.dc2 && !GrInitPrepare(table,&old_palette))
     return false;
-  if (!GrInitCall("GrSetUpTables",table)) {
-    if (prepare)
-      GrInitAbort(old_palette);
-    return false;
-  }
   if (!gr.fp_draw_ms)
     gr.fp_draw_ms=reinterpret_cast<uintptr_t>(DrawStdMsHC);
   gr.fp_final_scrn_update=reinterpret_cast<uintptr_t>(WinFinalUpdateHC);

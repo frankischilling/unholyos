@@ -89,6 +89,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--mouse-state" || mode == "--mouse-state-reference" ||
       mode == "--window-overlays" || mode == "--window-overlays-reference" ||
       mode == "--window-pump" || mode == "--window-pump-reference" ||
+      mode == "--window-startup" || mode == "--window-startup-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
       mode == "--doldoc-help" || mode == "--doldoc-help-reference" ||
       mode == "--adam-help" || mode == "--adam-help-reference" ||

@@ -628,14 +628,14 @@ HOLYC_CPP KbdTypeMaticHC,KbdTypeMaticCpp,1
 HOLYC_CPP KbdMsEvtTimeHC,KbdMsEvtTimeCpp,0
 HOLYC_CPP KbdMsHndlrHC,KbdMsHndlr,2
 HOLYC_CPP KbdMsgsQueHC,KbdMsgsQue,0
-; Keep the drawing loops' returns inline.
-%undef HC_SHARED_RETURNS
 HOLYC_CPP GrPaletteIndicesSetHC,GrPaletteIndicesSetCpp,0
 HOLYC_CPP GrPaletteColorSetHC,GrPaletteColorSetCpp,2
 HOLYC_CPP GrPaletteColorGetHC,GrPaletteColorGetCpp,1
 HOLYC_CPP GrPaletteGetHC,GrPaletteGetCpp,1
 HOLYC_CPP GrPaletteSetHC,GrPaletteSetCpp,1
 HOLYC_CPP PaletteSetStdHC,PaletteSetStdCpp,0
+; Keep the drawing loops' returns inline.
+%undef HC_SHARED_RETURNS
 HOLYC_CPP DrawStdMsHC,DrawStdMsCpp,3
 HOLYC_CPP DrawWaitMsHC,DrawWaitMsCpp,3
 HOLYC_CPP DrawGrabMsHC,DrawGrabMsCpp,4
@@ -754,6 +754,7 @@ HOLYC_CPP DCDepthBufAllocHC,DCDepthBufAllocCpp,1
 HOLYC_CPP DCCopyHC,DCCopyCpp,2
 HOLYC_CPP DCMonoHC,DCMonoCpp,4
 HOLYC_CPP DCColorChgHC,DCColorChgCpp,3
+%define HC_SHARED_RETURNS
 HOLYC_CPP DCSaveHC,DCSaveCpp,3
 HOLYC_CPP DCLoadHC,DCLoadCpp,3
 HOLYC_CPP GRWriteHC,GRWriteCpp,3
@@ -761,6 +762,7 @@ HOLYC_CPP GRReadHC,GRReadCpp,2
 HOLYC_CPP DCScrnCaptureHC,DCScrnCaptureCpp,2
 HOLYC_CPP GRScrnCaptureReadHC,GRScrnCaptureReadCpp,4,1
 HOLYC_CPP GRScrnCaptureWriteHC,GRScrnCaptureWriteCpp,2
+%undef HC_SHARED_RETURNS
 HOLYC_CPP Mat4x4MulMat4x4EquHC,Mat4x4MulMat4x4EquCpp,3
 HOLYC_CPP Mat4x4MulMat4x4NewHC,Mat4x4MulMat4x4NewCpp,3
 HOLYC_CPP Mat4x4RotXHC,Mat4x4RotXCpp,2

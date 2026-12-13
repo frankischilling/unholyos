@@ -25,6 +25,11 @@ WinMgrTaskEntry:
 	MOV	RBP,RSP
 	AND	RSP,-16
 	CALL	WinMgrTaskInitCpp
+	TEST	AL,AL
+	JNZ	.try
+	; Return to the exit address supplied by Spawn if setup failed.
+	LEAVE
+	RET	8
 .try:
 	; Kernel handlers are linked below 1 MiB.
 	PUSH	.untry

@@ -277,6 +277,12 @@ test-window-pump: $(ISO) $(BOOT_TEST)
 
 test: test-window-pump
 
+.PHONY: test-window-startup
+test-window-startup: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --window-startup "$(QEMU)" $(ISO) $(BUILD)/window-startup
+
+test: test-window-startup
+
 .PHONY: test-directory-reports
 test-directory-reports: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --directory-reports "$(QEMU)" $(ISO) $(BUILD)/directory-reports

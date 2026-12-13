@@ -107,6 +107,7 @@
 #include "TestMouseState.hpp"
 #include "TestWindowOverlays.hpp"
 #include "TestWindowPump.hpp"
+#include "TestWindowStartup.hpp"
 #include "TestTaskCleanup.hpp"
 #include "TestDistroModes.hpp"
 #include "TestDocList.hpp"
@@ -874,6 +875,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--mouse-state" ||
                     mode=="--window-overlays" ||
                     mode=="--window-pump" ||
+                    mode=="--window-startup" ||
                     mode=="--task-cleanup" ||
                     mode=="--ode-steps" ||
                     mode=="--matrix-native" ||
@@ -1216,6 +1218,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--adam-heap")) {
       VerifyAdamHeap(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--window-startup")) {
+      VerifyWindowStartup(test);
       vm.Quit();
       return 0;
     }

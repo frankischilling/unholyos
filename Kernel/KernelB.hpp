@@ -305,6 +305,7 @@ bool GrInitListsReady(CHashTable *table);
 extern "C" bool GrInitPrepare(CHashTable *table,uintptr_t *old_palette);
 extern "C" void GrInitAbort(uintptr_t palette);
 extern "C" bool GrInitStart(CHashTable *table);
+bool GrSetUpTables();
 void AMouseInit();
 bool GrUpdateScrn();
 extern "C" void WinZBufUpdateCpp();

@@ -1794,11 +1794,12 @@ calling task, with no alias flag and the same memory and window task.
 
 The original `Adam/Gr/GrInitB.HC::GrSetUpTables` builds the glyph masks,
 color and zoom tables, circle spans, and four sets of pen bitmaps.
-UnholyOS calls it once from Adam before publishing the startup namespace.
-TempleOS calls it later from `Adam/WinMgr.HC::WinMgrTask`. UnholyOS keeps
-the setup synchronous so the native display task starts with complete
-tables. Adam releases the tables and graphics contexts reachable from
-`gr` if the source raises a startup exception.
+As in `Adam/WinMgr.HC::WinMgrTask`, the window manager calls the original
+HolyC function after setting its geometry. Adam owns the screen contexts
+and the storage for the glyph masks and colors. The manager owns the pen
+contexts, their bitmaps and matrices, the zoom tables and its screen alias.
+`WinMgrInit` waits for the manager to set `RLf_WINMGR` so native startup
+can report a failure and release the graphics allocations.
 
 `GrFillCircle`, `GrPlot3B`, `GrPlot3`, and `GrLine3` in
 `GrPrimatives.cpp` follow `GrPrimatives.HC`. Small pens use the
