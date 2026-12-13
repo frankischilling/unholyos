@@ -1410,45 +1410,82 @@ bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow)
   return true;
 }
 
-bool FAT32StreamCluster(CFile &f,uint64_t index,uint32_t &clus)
+uint64_t FAT32StreamCluster(CFile &f, uint64_t index, int64_t &clus, bool read)
 {
-  auto &dv=*f.dv;
-  if (index>=FAT32ClusLimit(dv)) return false;
-  clus=f.de.clus;
-  if (f.file_clus_num>=0 && uint64_t(f.file_clus_num)<=index &&
-      FAT32ValidClus(dv,f.clus)) {
-    index-=f.file_clus_num;
-    clus=f.clus;
+  constexpr uint64_t drv = 0x767244;
+  auto &dv = *f.dv;
+  const auto limit = FAT32ClusLimit(dv);
+  if (index >= limit)
+    return drv;
+  clus = f.de.clus;
+  if (f.file_clus_num >= 0 && uint64_t(f.file_clus_num) <= index) {
+    index -= f.file_clus_num;
+    clus = f.clus;
+    if (read && clus == int64_t(INVALID_CLUS))
+      return 0;
   }
-  while (index--)
-    if (!FAT32Next(dv,clus,clus)) return false;
-  return FAT32ValidClus(dv,clus);
+  if (clus < 2 || uint64_t(clus) >= limit)
+    return drv;
+  if (!index)
+    return 0;
+  CDiskLock lock(dv);
+  while (index--) {
+    if (read) {
+      if (auto error = FAT32ClusNumNext(dv, clus, 1))
+        return error;
+      // FSetClus records the attempted position before ClusBlkRead fails.
+      if (clus == int64_t(INVALID_CLUS))
+        return 0;
+    } else {
+      uint32_t next;
+      if (!FAT32Next(dv, clus, next))
+        return drv;
+      clus = next;
+    }
+    if (clus < 2 || uint64_t(clus) >= limit)
+      return drv;
+  }
+  return 0;
 }
 
-static int64_t FAT32StreamRun(const CDrv &dv,uint32_t first,int64_t blocks)
+template <bool read>
+static int64_t FAT32StreamRun(CDrv &dv, uint32_t first, int64_t blocks)
 {
   const auto limit = FAT32ClusLimit(dv);
   if (first < 2 || first >= limit)
     return -1;
   CFAT32StreamLinks links;
-  const uint64_t spc=dv.spc;
-  const uint64_t clusters=uint64_t(blocks)/spc;
-  uint64_t run=1;
-  while (run<clusters && run*spc<=128) {
-    uint32_t next;
-    if (!FAT32StreamNext(dv, links, first + run - 1, limit, next))
-      return -1;
-    if (next!=first+run) break;
+  const int64_t spc = dv.spc, clusters = blocks / spc;
+  int64_t run = 1;
+  while (run < clusters && run * spc <= 128 && uint64_t(first + run) < limit) {
+    if constexpr (read) {
+      // Follow the selected copy, including a clean in-memory link.
+      int64_t next = first + run - 1;
+      if (FAT32ClusNumNext(dv, next, 1))
+        break;
+      if (next != first + run)
+        break;
+    } else {
+      uint32_t next;
+      if (!FAT32StreamNext(dv, links, first + run - 1, limit, next))
+        return -1;
+      if (next != first + run)
+        break;
+    }
     run++;
   }
   // The last cluster belongs in CFile's ordinary buffer.
-  return (run-1)*spc;
+  return (run - 1) * spc;
 }
 
 int64_t FAT32StreamReadRun(CDrv &dv,uint32_t first,uint8_t *buf,int64_t blocks)
 {
   CDiskLock lock(dv);
-  const auto read=FAT32StreamRun(dv,first,blocks);
+  // A dirty sector can fail to flush. Let FSetClus expose the exact
+  // cluster and bytes read before raising that error.
+  if (dv.fat_blk_dirty & 1)
+    return 0;
+  const auto read = FAT32StreamRun<true>(dv, first, blocks);
   if (read<0 || (read && !DrvReadBytes(dv,buf,FAT32ClusPos(dv,first),read*BLK_SIZE)))
     return -1;
   return read;
@@ -1458,17 +1495,21 @@ int64_t FAT32StreamWriteRun(CDrv &dv,uint32_t first,const uint8_t *buf,int64_t b
 {
   CDiskLock lock(dv);
   if (!FAT32Writable(dv)) return -1;
-  const auto written=FAT32StreamRun(dv,first,blocks);
+  const auto written = FAT32StreamRun<false>(dv, first, blocks);
   if (written<0) return -1;
   if (written && !BlkDevWriteBytes(*dv.bd,buf,FAT32ClusPos(dv,first),written*BLK_SIZE))
     return -1;
   return written;
 }
 
-bool FAT32ClusRead(CDrv &dv,uint32_t clus,uint8_t *buf,uint64_t blocks)
+uint64_t FAT32ClusRead(CDrv &dv, int64_t &clus, uint8_t *buf, uint64_t blocks)
 {
-  return FAT32ValidClus(dv,clus) && blocks<=uint64_t(dv.spc) &&
-         DrvReadBytes(dv,buf,FAT32ClusPos(dv,clus),blocks*BLK_SIZE);
+  CDiskLock lock(dv);
+  if (!FAT32ValidClus(dv, clus) || blocks > uint64_t(dv.spc) ||
+      !DrvReadBytes(dv, buf, FAT32ClusPos(dv, clus), blocks * BLK_SIZE))
+    return 0x767244; // Drv
+  // ClusBlkRead also selects the FAT sector for the last cluster read.
+  return FAT32ClusNumNext(dv, clus, 1);
 }
 
 bool FAT32ClusWrite(CDrv &dv,uint32_t clus,const uint8_t *buf,uint64_t blocks)

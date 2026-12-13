@@ -7,7 +7,7 @@ constexpr uint64_t FILE_EXCEPT = 0x656C6946;
 constexpr int64_t FAT32_EOC = 0x0FFFFFF8;
 }
 
-static uint64_t FAT32ClusNumNext(CDrv &dv, int64_t &c, int64_t cnt)
+uint64_t FAT32ClusNumNext(CDrv &dv, int64_t &c, int64_t cnt)
 {
   constexpr int64_t links = BLK_SIZE / sizeof(*dv.cur_fat_blk);
   while (cnt-- > 0 && 0 < c && c < FAT32_EOC) {
