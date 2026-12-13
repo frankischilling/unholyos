@@ -7284,8 +7284,20 @@ the pinned TempleOS source by Terry A. Davis. The default
 
 `Adam/Opt/Utils/MemRep.HC` retains Terry A. Davis's source from the
 pinned TempleOS tree (blob `d63ea62edbfb0444fb6a7ebcc9fafe216edaded1`).
-The default `MakeHome` loads it after `HeapLog`. HolyC reads
-`CTask.fpu_mmx` at byte `0x1B0` to account for the task's live FPU
+The default `MakeHome` loads it after `HeapLog`. When the file is present,
+`Adam/Opt/Utils/MemRep.cpp` checks all nine argument counts and calling
+conventions before binding the entries in `MemRep.asm`. The declarations
+keep their original help index,
+argument defaults, visibility and source maps. A custom `~/MakeHome.HC`
+still controls its own includes.
+
+`TaskQueSize` counts waiting and completed jobs, including their auxiliary
+strings. It holds the job lock with interrupts masked, then restores the
+previous flags. `MemRepTask` counts a shared output and display document
+once. It follows the reference's separate-heap branch, which counts the
+code heap control twice. The report reads the live drive, cache and
+task allocations, so their totals depend on the boot configuration.
+HolyC reads `CTask.fpu_mmx` at byte `0x1B0` to count the task's live FPU
 save area. The compiler also declares the native `DocSize` and
 `DocEntrySize` entries. The latter counts the entry allocation and
 its owned payloads, leaving binary allocations to the document total.
@@ -7328,7 +7340,7 @@ control bytes, lookahead, echo and transitions between input buffers.
 
 `Adam/MakeAdam.cpp` supplies the AOT signatures of `TaskMemAlloced`
 and `TaskMemUsed` from `Adam/AMem.HC`. A loaded module resolves
-those names to the original HolyC functions compiled during startup.
+those names to the native entries bound to the Adam source declarations.
 
 ## Adam CPU report and server loop
 

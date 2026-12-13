@@ -6678,6 +6678,32 @@ The source probe uses one CPU. `test-task-report` runs the desktop
 implementation on one and four CPUs. It checks each CPU heading, follows
 the link for the child it created and checks the next report for removal.
 
+### Memory report
+
+`test-memory-report` boots the distribution DVD on one and four CPUs.
+It checks the nine entry addresses from `Adam/Opt/Utils/MemRep.HC`.
+`Linux/Fixtures/MemRepNativeProbe.HC` runs 64 cases with different
+stack chains, TSS stacks, waiting and completed jobs, and auxiliary
+strings. It also checks invalid tasks and the interrupt and job lock
+flags. Compare the 2,048 bytes in `sizes.bin` with the same cases on
+Terry A. Davis's original system.
+
+```sh
+make -j6 test-memory-report
+build/Linux/TestBoot --memory-report-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/memory-stock-1 1
+build/Linux/TestBoot --memory-report-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/memory-stock-4 4
+cmp build/memory-stock-1/sizes.bin build/memory-report-1/sizes.bin
+cmp build/memory-stock-4/sizes.bin build/memory-report-4/sizes.bin
+```
+
+`report.bin` contains the saved DolDoc report padded to 64 KiB. The
+driver checks each CPU heading, the fixed area link and address range,
+the FPU allocation, graphics sizes and entries for a live compiler
+control and a paused ODE. Task addresses and live heap totals vary
+between boots.
+
 ## Supplemental debug Adam
 
 `test-supplemental-debug-adam` assembles the seven files listed in

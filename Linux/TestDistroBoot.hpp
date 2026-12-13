@@ -101,6 +101,7 @@
 #include "TestPoleZeros.hpp"
 #include "TestPredatorPrey.hpp"
 #include "TestTaskReport.hpp"
+#include "TestMemoryReport.hpp"
 #include "TestDocList.hpp"
 #include "TestDolDocHelp.hpp"
 #include "TestLife.hpp"
@@ -545,6 +546,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--adam-heap" || mode == "--adam-heap-reference" ||
       mode == "--cartesian" || mode == "--cartesian-reference" ||
       mode == "--task-report" || mode == "--task-report-reference" ||
+      mode == "--memory-report" || mode == "--memory-report-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
       mode == "--doldoc-help" || mode == "--doldoc-help-reference" ||
       mode == "--adam-help" || mode == "--adam-help-reference" ||
@@ -666,7 +668,7 @@ static bool IsDistroBootCpuMode(std::string_view mode)
          mode=="--predator-prey" || mode=="--primes" || mode=="--mp-radix" ||
          mode=="--multicore-demos" || mode=="--range-demos" ||
          mode=="--pci-interrupts" || mode=="--flood-spans" ||
-         mode=="--shadow-demo" || mode=="--task-report";
+         mode=="--shadow-demo" || mode=="--task-report" || mode=="--memory-report";
 }
 
 static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
@@ -1089,6 +1091,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--float-branches" ||
                     mode=="--adam-math-native" ||
                     mode=="--training-native" ||
+                    mode=="--memory-report" ||
                     mode=="--ode-steps" ||
                     mode=="--matrix-native" ||
                     mode=="--curve-native" ||
@@ -1425,6 +1428,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--adam-heap")) {
       VerifyAdamHeap(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--memory-report")) {
+      VerifyMemoryReport(test, std::stoul(cpus));
       vm.Quit();
       return 0;
     }

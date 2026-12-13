@@ -1,5 +1,6 @@
 #include "HomeSys.hpp"
 #include "Adam/AHash.hpp"
+#include "Adam/MakeAdam.hpp"
 #include "Compiler/CompilerA.hpp"
 #include "Kernel/KernelB.hpp"
 
@@ -78,7 +79,9 @@ extern "C" bool MakeHome(CHashTable *kernel)
   if (FileFindCpp("/Adam/Opt",nullptr,FUF_JUST_DIRS))
     CdCpp("/Adam/Opt",false);
   if (!HomeInclude("::/Adam/Opt/Utils/HeapLog.HC") ||
-      !HomeInclude("::/Adam/Opt/Utils/MemRep.HC"))
+      !HomeInclude("::/Adam/Opt/Utils/MemRep.HC", &found))
+    return false;
+  if (found && !MemRepBind(CurrentTask()->hash_table))
     return false;
   if (!HomeInclude("~/HomeWrappers.HC.Z",&found) || (!found && !HomeWrappers()))
     return false;
