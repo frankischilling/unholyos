@@ -1,13 +1,36 @@
 # FAT32 buffered stream reads
 
-`Kernel/BlkDev/DskCFile.HC::FBlkRead` in the pinned TempleOS reference
-keeps the last cluster in `CFile.clus_buf` and updates `file_clus_num` and
-`fblk_num`. UnholyOS now reads verified consecutive FAT32 clusters directly
-into the caller's buffer for aligned read-only stream requests. The final
-cluster of each run still passes through the ordinary file buffer. Fragmented
-chains, partial clusters, dirty buffers, and writable streams retain the
-existing buffered path. The read and write paths share the bounded run
-selection in `Kernel/BlkDev/FileSysFAT.cpp`.
+In `Kernel/BlkDev/DskCFile.HC`, `FBlkRead` assigns the result of
+`FSetClus` to its local cluster number. A load calls `ClusBlkRead`, which
+returns the next link. A cache hit returns the current cluster. That
+difference is visible when a read starts in the cached cluster and spans
+a boundary.
+
+For example, on a drive with two sectors per cluster, read block 2 and
+then request four blocks starting at block 3. TempleOS returns blocks
+3, 2, 3 and 2. The next block number becomes 7. The buffer still holds
+blocks 2 and 3, and `file_clus_num` remains 1. A dirty buffer stays dirty
+until the stream changes clusters or closes.
+
+UnholyOS uses the same buffer on a hit. For a fresh aligned read,
+`Kernel/BlkDev/FileSysFAT.cpp` can copy consecutive whole clusters
+directly to the caller. This displaces the previous cached cluster.
+The last full cluster of the run still loads into `CFile.clus_buf`,
+even if its cluster number matches the one cached before the read.
+
+## Partial clusters and bounded writes
+
+`FSetClus` reads only as far as `max_blk`. The remaining bytes in the
+cluster buffer keep their previous values. When a dirty stream changes
+clusters, the write also stops at that limit. `FClose` instead calls
+`ClusWrite` for one complete cluster.
+
+This can change data past the requested block limit. In the test a
+three-block `w+` handle opens a seven-block file. After reading blocks 0
+and 1 and writing block 2, closing the handle writes the buffered bytes
+from block 1 over block 3. Seeking back to block 0 before closing flushes
+only block 2 and preserves block 3. Both guests reproduce this behavior
+on the scratch disk.
 
 ## Cluster calls and the selected FAT
 
@@ -34,6 +57,19 @@ and both on-disk copies. The stock DVD prints
 the original disk image byte for byte after the VM exits.
 
 ## Verification
+
+`make test-cluster-entry` includes `Fat32BufferProbe.HC`. The probe
+compares every starting block and positive in-range length for a
+seven-block file. It tests each request with the starting cluster
+already buffered and with another cluster buffered. The 56 combinations
+run once on consecutive clusters and once on a fragmented chain. The
+probe checks all returned bytes, a guard sector, both cursors and the
+physical cluster number. It also covers 15 individual buffer and cursor
+checks, four bounded-write checks and four cache checks.
+
+The stock DVD and the native test kernel both return
+`FAT32 stream buffer 7FFF 56 56 F F DONE`. The host runs both guests
+against a snapshot and compares the original image after exit.
 
 The native `--fat32-stream` and `--fat32-tree` tests create a scratch FAT32
 ATA disk and reboot it. They check full-file contents, a 300-block stream,
