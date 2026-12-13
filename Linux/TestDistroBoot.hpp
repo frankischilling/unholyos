@@ -104,6 +104,7 @@
 #include "TestMemoryReport.hpp"
 #include "TestHeapLog.hpp"
 #include "TestDirectoryReports.hpp"
+#include "TestMouseState.hpp"
 #include "TestDocList.hpp"
 #include "TestDolDocHelp.hpp"
 #include "TestLife.hpp"
@@ -551,6 +552,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--memory-report" || mode == "--memory-report-reference" ||
       mode == "--heap-log-native" || mode == "--heap-log-native-reference" ||
       mode == "--directory-reports" || mode == "--directory-reports-reference" ||
+      mode == "--mouse-state" || mode == "--mouse-state-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
       mode == "--doldoc-help" || mode == "--doldoc-help-reference" ||
       mode == "--adam-help" || mode == "--adam-help-reference" ||
@@ -1075,6 +1077,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--memory-report" ||
                     mode=="--heap-log-native" ||
                     mode=="--directory-reports" ||
+                    mode=="--mouse-state" ||
                     mode=="--ode-steps" ||
                     mode=="--matrix-native" ||
                     mode=="--curve-native" ||
@@ -1411,6 +1414,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--adam-heap")) {
       VerifyAdamHeap(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--mouse-state")) {
+      VerifyMouseState(test);
       vm.Quit();
       return 0;
     }

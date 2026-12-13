@@ -1611,10 +1611,13 @@ struct [[gnu::packed]] CMsHardStateGlbls
   uint64_t speed;
   int64_t timestamp, install_attempts, pkt_size;
   CFifoU8 *fifo, *fifo2;
-  bool bttns[5], has_wheel, has_ext_bttns, evt, installed, install_in_progress,
+  uint8_t bttns[5];
+  bool has_wheel, has_ext_bttns, evt, installed, install_in_progress,
        irqs_working;
 };
 
+// Compiler/Lex.HC reads 0.350 as 350 times Pow10I64(-3).
+constexpr double MS_DBL_TIME = 350 * 0.001;
 struct CMsStateGlbls
 {
   CD3I64 pos, pos_text, presnap, offset;
@@ -1622,7 +1625,7 @@ struct CMsStateGlbls
   uint64_t speed;
   int64_t timestamp;
   uint64_t dbl_time, left_dbl_time, right_dbl_time;
-  bool lb, rb, show, has_wheel, left_dbl, right_dbl, left_down_sent,
+  bool lb, rb, show, has_wheel, left_dbl, left_down_sent, right_dbl,
        right_down_sent;
 };
 
@@ -1705,7 +1708,11 @@ static_assert(sizeof(CMsHardStateGlbls) == 131 &&
               offsetof(CMsHardStateGlbls, irqs_working) == 130);
 static_assert(sizeof(CMsStateGlbls) == 168 &&
               offsetof(CMsStateGlbls, scale) == 96 &&
-              offsetof(CMsStateGlbls, lb) == 160);
+              offsetof(CMsStateGlbls, lb) == 160 &&
+              offsetof(CMsStateGlbls, left_dbl) == 164 &&
+              offsetof(CMsStateGlbls, left_down_sent) == 165 &&
+              offsetof(CMsStateGlbls, right_dbl) == 166 &&
+              offsetof(CMsStateGlbls, right_down_sent) == 167);
 static_assert(sizeof(CGridGlbls) == 80 && offsetof(CGridGlbls, x) == 8 &&
               offsetof(CGridGlbls, x_offset) == 32 &&
               offsetof(CGridGlbls, x_speed) == 56);

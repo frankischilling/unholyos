@@ -1,3 +1,7 @@
+      {.name="WinQueIPMsgs", .result=I64, .flags=FF_RET1, .args={{"que", Bool}},
+       .help_index=WINDOWS_HELP_INDEX, .published=false},
+      {.name="WinCalcIdles", .result=U0, .flags=FF_RET1, .args={},
+       .help_index=WINDOWS_HELP_INDEX, .published=false},
       {"WinHorz", Bool, FF_RET1, {{"left", I64}, {"right", I64}, {"task", TaskPtr, true}}},
       {"WinVert", Bool, FF_RET1, {{"top", I64}, {"bottom", I64}, {"task", TaskPtr, true}}},
       {"WinRefocus", TaskPtr, FF_RET1, {{"task", TaskPtr, true}}},

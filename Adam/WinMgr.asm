@@ -4,6 +4,12 @@ SECTION .text
 BITS 64
 
 %ifdef WINMGR_KERNEL
+GLOBAL RefreshHC,WinQueIPMsgsHC,WinCalcIdlesHC
+EXTERN RefreshCpp,WinQueIPMsgsCpp,WinCalcIdles
+HOLYC_CPP RefreshHC,RefreshCpp,2
+HOLYC_CPP WinQueIPMsgsHC,WinQueIPMsgsCpp,1
+HOLYC_CPP WinCalcIdlesHC,WinCalcIdles,0
+
 GLOBAL WinMgrTaskEntry
 EXTERN WinMgrTaskInitCpp,WinMgrLoopCpp,WinMgrCatchCpp,SysTryHC,SysUntryCpp
 

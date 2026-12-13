@@ -1,0 +1,67 @@
+#pragma once
+
+static void VerifyMouseState(CCharacterGraphicsTest &test)
+{
+  auto &vm = test.vm;
+  vm.ResetDeadline(180s);
+  test.cmd("WinMax;AutoComplete(0);");
+  test.upload(fs::absolute("Linux/Fixtures/MouseStateProbe.HC"), true, true,
+              true);
+  test.cmd("    MSPRun;");
+  const auto output = test.visible(test.wait(
+      [&](const auto &cells) {
+        const auto screen = test.visible(cells);
+        return screen.find("MSPRESULT ") != screen.npos ||
+               screen.find("Except:Compiler") != screen.npos;
+      },
+      "Mouse state probe did not finish", 800));
+  if (output.find("Except:Compiler") != output.npos) {
+    test.cmd("U8 *dout;I64 dsz;");
+    throw std::runtime_error(test.save_diagnostic("mouse-state-error.txt"));
+  }
+  const auto [values, entries, clicks] =
+      test.addresses("MSPRESULT ", {40 * 8, 10 * 8, 16 * 8}, 1600);
+  const auto data =
+      FileRead(CaptureGuestFile(vm, test.dir / "checks.bin", values, 40 * 8));
+  const auto messages =
+      FileRead(CaptureGuestFile(vm, test.dir / "clicks.bin", clicks, 16 * 8));
+  if (!test.reference) {
+    const auto symbols = ReadBootSymbols(vm);
+    const auto code = ReadPhysical<10>(vm, entries);
+    const char *names[]{"MsInit",        "MsHardSpeedSet", "MsHardSetPre",
+                        "MsHardSetPost", "MsHardSet",      "WinQueIPMsgs",
+                        "WinCalcIdles",  "old_ms",         "ms_hard_last",
+                        "MsHardHndlr"};
+    for (size_t i = 0; i < std::size(names); i++)
+      Check(code[i] == symbols.exports.at(names[i]),
+            (std::string("Unexpected mouse entry for ") + names[i]).c_str());
+  }
+  auto verify = [](const Bytes &bytes, const auto &expected, const char *name) {
+    for (size_t i = 0; i < std::size(expected); i++) {
+      const auto result = ReadLE(bytes, 8 * i, 8);
+      Check(result == expected[i],
+            (std::string(name) + " " + std::to_string(i) + " returned " +
+             std::to_string(result))
+                .c_str());
+    }
+  };
+  constexpr auto expected = [] {
+    std::array<uint64_t, 40> fields{168, 128, 136, 144, 152,
+                                    164, 165, 166, 167};
+    std::fill(fields.begin() + 9, fields.end(), 1);
+    fields[11] = 0x3fd6666666666667ULL; // HolyC 0.350
+    fields[30] = 0x3fd0000000000000ULL; // 25 idle hits in 100 jiffies
+    fields[32] = 2;
+    fields[33] = 255;
+    return fields;
+  }();
+  constexpr uint64_t events[]{4, 0, 5, 6, 9, 10, 0,  0,
+                              0, 7, 8, 0, 0, 0,  11, 12};
+  static_assert(std::size(expected) == 40 && std::size(events) == 16);
+  verify(data, expected, "Mouse state check");
+  verify(messages, events, "Mouse message");
+  test.cmd("6*7;");
+  test.wait_text("ans=0x0000002A=42");
+  std::cout << "Mouse reset, motion, click state and idle accounting matched "
+               "the stock DVD\n";
+}

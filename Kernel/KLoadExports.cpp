@@ -250,7 +250,9 @@ void Char2ScanCodeHC(),ScanCode2CharHC(),KbdTypeMaticHC(),PutKeyHC();
 void KbdMsEvtTimeHC(),KbdMsHndlrHC(),KbdMsgsQueHC();
 void KeyDescSetHC(),KeyDevAddHC(),KeyDevRemHC(),CtrlAltCBSetHC();
 void CtrlAltZHC(),Scrn2ClipHC(),CtrlAltSHC();
-void GridInitHC(),MsUpdateHC(),MsSetHC();
+void GridInitHC(), MsUpdateHC(), MsSetHC(), MsInitHC();
+void MsHardSpeedSetHC(), MsHardSetPreHC(), MsHardSetPostHC(), MsHardHndlrHC(),
+    MsHardSetHC();
 void GrPaletteIndicesSetHC(), GrPaletteColorSetHC(), GrPaletteColorGetHC();
 void GrPaletteGetHC(),GrPaletteSetHC(),PaletteSetStdHC();
 void GrUpdateTaskODEsHC(),GrUpdateTaskWinHC(),GrUpdateTasksHC();
@@ -313,7 +315,8 @@ void DCSaveHC(),DCLoadHC(),GRWriteHC(),GRReadHC();
 void DCScrnCaptureHC(),GRScrnCaptureReadHC(),GRScrnCaptureWriteHC();
 void Mat4x4EquHC(),Mat4x4NewHC(),Mat4x4MulMat4x4EquHC(),Mat4x4MulMat4x4NewHC();
 void Mat4x4RotXHC(),Mat4x4RotYHC(),Mat4x4RotZHC(),Mat4x4ScaleHC();
-void Mat4x4TranslationEquHC(),Mat4x4TranslationAddHC(),DCSymmetrySetHC(),RefreshHC();
+void Mat4x4TranslationEquHC(),Mat4x4TranslationAddHC(),DCSymmetrySetHC();
+void RefreshHC(),WinQueIPMsgsHC(),WinCalcIdlesHC();
 void ScanCharHC(),ScanKeyHC(),GetKeyHC(),GetCharHC();
 void _HASH_REM_DEL(), SysSymImportsResolveHC(), LoadPass2HC(), LoadHC();
 void DocNewHC(), DocRstHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC(),

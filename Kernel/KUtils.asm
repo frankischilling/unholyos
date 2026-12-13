@@ -248,7 +248,6 @@ GLOBAL CtrlAltAHC,ExtendedASCIIHC
 GLOBAL CtrlAltGHC,WinGridHC
 GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
 GLOBAL KDDocPutKeyHC,KDDocPutSHC
-GLOBAL GridInitHC,MsUpdateHC,MsSetHC
 GLOBAL GrPaletteIndicesSetHC,GrPaletteColorSetHC,GrPaletteColorGetHC
 GLOBAL GrPaletteGetHC,GrPaletteSetHC,PaletteSetStdHC
 GLOBAL CallHolyC1,CallHolyC3,CallHolyC4,CallHolyC5
@@ -300,7 +299,7 @@ GLOBAL DCScrnCaptureHC,GRScrnCaptureReadHC,GRScrnCaptureWriteHC
 GLOBAL Mat4x4EquHC,Mat4x4NewHC
 GLOBAL Mat4x4MulMat4x4EquHC,Mat4x4MulMat4x4NewHC,Mat4x4RotXHC,Mat4x4RotYHC
 GLOBAL Mat4x4RotZHC,Mat4x4ScaleHC,Mat4x4TranslationEquHC,Mat4x4TranslationAddHC
-GLOBAL DCSymmetrySetHC,RefreshHC
+GLOBAL DCSymmetrySetHC
 GLOBAL ScanCharHC,ScanKeyHC,GetKeyHC,GetCharHC
 EXTERN CPUStructInitCpp,TaskInitCpp
 EXTERN SpawnCpp,SpawnQueCpp,TaskValidateCpp,SuspendCpp,IsSuspendedCpp,TaskQueInsCpp,TaskQueRemCpp
@@ -324,7 +323,6 @@ EXTERN CtrlAltACpp,ExtendedASCIICpp
 EXTERN CtrlAltGCpp,WinGridCpp
 EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
 EXTERN KDDocPutKeyCpp,KDDocPutSCpp
-EXTERN GridInitCpp,MsUpdate,MsSetCpp
 EXTERN GrPaletteIndicesSetCpp,GrPaletteColorSetCpp,GrPaletteColorGetCpp
 EXTERN GrPaletteGetCpp,GrPaletteSetCpp,PaletteSetStdCpp
 EXTERN DrawStdMsCpp,DrawGrabMsCpp,WinFinalUpdateCpp
@@ -373,7 +371,7 @@ EXTERN DCScrnCaptureCpp,GRScrnCaptureReadCpp,GRScrnCaptureWriteCpp
 EXTERN Mat4x4EquCpp,Mat4x4NewCpp
 EXTERN Mat4x4MulMat4x4EquCpp,Mat4x4MulMat4x4NewCpp,Mat4x4RotXCpp,Mat4x4RotYCpp
 EXTERN Mat4x4RotZCpp,Mat4x4ScaleCpp,Mat4x4TranslationEquCpp,Mat4x4TranslationAddCpp
-EXTERN DCSymmetrySetCpp,RefreshCpp
+EXTERN DCSymmetrySetCpp
 EXTERN ScanCharCpp,ScanKeyCpp,GetKeyCpp,GetCharCpp
 EXTERN Mem32DevAlloc,Mem32DevFree,Mem64DevAlloc,Mem64DevFree,MemPageTable,Scale2Mem
 EXTERN BlkPoolAddCpp,BlkPoolInitCpp,MemPagAllocCpp,MemPagFree,HeapCtrlInitCpp,HeapCtrlDel
@@ -591,13 +589,19 @@ EXTERN CurSongTaskCpp
 SECTION .text
 BITS 64
 
-; Keep the direct call and its return address in each adapter. Share the
-; register pops and RET only for fixed calls with the same stack cleanup.
+; Each adapter keeps its direct call. Widen byte results before restoring
+; the saved registers. Variadic calls leave all arguments with the caller.
 %assign HC_ARG_COUNT 0
-%rep 7
+%rep 9
+HC_RETURN_U8_%+HC_ARG_COUNT:
+	MOVZX	EAX,AL
 HC_RETURN_%+HC_ARG_COUNT:
 	HC_FRAME_LEAVE
+%if HC_ARG_COUNT
 	RET	HC_ARG_COUNT*8
+%else
+	RET
+%endif
 %assign HC_ARG_COUNT HC_ARG_COUNT+1
 %endrep
 %undef HC_ARG_COUNT
@@ -646,9 +650,6 @@ HOLYC_CPP KbdTypeMaticHC,KbdTypeMaticCpp,1
 HOLYC_CPP KbdMsEvtTimeHC,KbdMsEvtTimeCpp,0
 HOLYC_CPP KbdMsHndlrHC,KbdMsHndlr,2
 HOLYC_CPP KbdMsgsQueHC,KbdMsgsQue,0
-HOLYC_CPP GridInitHC,GridInitCpp,0
-HOLYC_CPP MsUpdateHC,MsUpdate,5
-HOLYC_CPP MsSetHC,MsSetCpp,5
 ; Keep the drawing loops' returns inline.
 %undef HC_SHARED_RETURNS
 HOLYC_CPP GrPaletteIndicesSetHC,GrPaletteIndicesSetCpp,0
@@ -792,7 +793,6 @@ HOLYC_CPP Mat4x4ScaleHC,Mat4x4ScaleCpp,2
 HOLYC_CPP Mat4x4TranslationEquHC,Mat4x4TranslationEquCpp,4
 HOLYC_CPP Mat4x4TranslationAddHC,Mat4x4TranslationAddCpp,4
 HOLYC_CPP DCSymmetrySetHC,DCSymmetrySetCpp,5
-HOLYC_CPP RefreshHC,RefreshCpp,2
 HOLYC_CPP Mat4x4EquHC,Mat4x4EquCpp,2
 HOLYC_CPP Mat4x4NewHC,Mat4x4NewCpp,2
 %define HC_SHARED_RETURNS
