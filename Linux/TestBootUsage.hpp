@@ -134,6 +134,7 @@ static void PrintBootUsage(const char *program)
             << " --original-distro qemu seed.iso stock.iso capture-dir\n"
             << " --original-install-wizard qemu image.iso capture-dir\n"
             << " --window-drag[-reference] qemu image.iso capture-dir\n"
+            << " --window-pointer[-reference] qemu image.iso capture-dir\n"
             << " --window-grab[-reference] qemu image.iso capture-dir\n"
             << " --window-zbuf[-reference] qemu image.iso capture-dir\n"
             << " --transform-demo[-reference] qemu image.iso capture-dir cpu-count\n"

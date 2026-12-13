@@ -14,4 +14,3 @@ extern "C" void WinScrollsInitCpp(CTask *task);
 void CtrlsInit();
 extern "C" void CtrlsUpdate(CTask *task), CtrlsUpdateHC();
 bool DrawCtrls(CTask *task);
-bool WinCtrlsCaptured();

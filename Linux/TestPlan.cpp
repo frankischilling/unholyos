@@ -341,6 +341,7 @@ static unsigned Weight(std::string_view target)
       {"test-window-grab-unwind", 10},
       {"test-window-overlays", 20},
       {"test-window-pixel-bounds", 10},
+      {"test-window-pointer", 25},
       {"test-window-pump", 20},
       {"test-window-startup", 20},
       {"test-window-zbuf", 25},

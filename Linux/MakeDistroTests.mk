@@ -203,6 +203,12 @@ test-window-border-unwind: $(TEST_ISO) $(BOOT_TEST)
 
 test: test-window-border-unwind
 
+.PHONY: test-window-pointer
+test-window-pointer: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --window-pointer "$(QEMU)" $(TEST_ISO) $(BUILD)/window-pointer
+
+test: test-window-pointer
+
 .PHONY: test-window-doc-release-unwind
 test-window-doc-release-unwind: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --window-doc-release-unwind "$(QEMU)" $(TEST_ISO) $(BUILD)/window-doc-release-unwind
