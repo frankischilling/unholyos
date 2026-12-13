@@ -7,18 +7,18 @@ static_assert(CDIR_SIZE == 64 && CDIR_SIZE == sizeof(CRedSeaDirEntry));
 
 extern "C" uint64_t CeilU64Cpp(uint64_t num, uint64_t to);
 
-static size_t DirTreeSerializeSize(const CDirEntry *tmpde)
+extern "C" size_t DirTreeSerializeSizeCpp(const CDirEntry *tmpde)
 {
   size_t res = 1;
   for (; tmpde; tmpde = tmpde->next) {
     res += CDIR_SIZE + 1;
     if (tmpde->attr & RS_ATTR_DIR)
-      res += DirTreeSerializeSize(tmpde->sub);
+      res += DirTreeSerializeSizeCpp(tmpde->sub);
   }
   return res;
 }
 
-static size_t DirTreeSerializeFill(const CDirEntry *tmpde, uint8_t *dst)
+extern "C" size_t DirTreeSerializeFillCpp(const CDirEntry *tmpde, uint8_t *dst)
 {
   auto *start = dst;
   for (; tmpde; tmpde = tmpde->next) {
@@ -27,7 +27,7 @@ static size_t DirTreeSerializeFill(const CDirEntry *tmpde, uint8_t *dst)
            CDIR_SIZE);
     dst += CDIR_SIZE;
     if (tmpde->attr & RS_ATTR_DIR)
-      dst += DirTreeSerializeFill(tmpde->sub, dst);
+      dst += DirTreeSerializeFillCpp(tmpde->sub, dst);
   }
   *dst++ = 0;
   return dst - start;
@@ -35,17 +35,18 @@ static size_t DirTreeSerializeFill(const CDirEntry *tmpde, uint8_t *dst)
 
 extern "C" uint8_t *DirTreeSerializeCpp(const CDirEntry *tmpde, int64_t *_size)
 {
-  size_t size = DirTreeSerializeSize(tmpde);
+  size_t size = DirTreeSerializeSizeCpp(tmpde);
   auto *buf = MAlloc(size, CurrentTask()->data_heap);
   if (!buf)
     return nullptr;
-  DirTreeSerializeFill(tmpde, buf);
+  DirTreeSerializeFillCpp(tmpde, buf);
   if (_size)
     *_size = size;
   return buf;
 }
 
-static const uint8_t *DirTreeUnserialize2(const uint8_t *src, CDirEntry **tmpde)
+extern "C" const uint8_t *DirTreeUnserialize2Cpp(const uint8_t *src,
+                                                 CDirEntry **tmpde)
 {
   while (*src++) {
     auto *tmpde1 = reinterpret_cast<CDirEntry *>(
@@ -56,7 +57,7 @@ static const uint8_t *DirTreeUnserialize2(const uint8_t *src, CDirEntry **tmpde)
     MemCpy(reinterpret_cast<uint8_t *>(tmpde1) + CDIR_START, src, CDIR_SIZE);
     src += CDIR_SIZE;
     if (tmpde1->attr & RS_ATTR_DIR) {
-      src = DirTreeUnserialize2(src, &tmpde1->sub);
+      src = DirTreeUnserialize2Cpp(src, &tmpde1->sub);
       if (!src)
         return nullptr;
     }
@@ -69,10 +70,25 @@ static const uint8_t *DirTreeUnserialize2(const uint8_t *src, CDirEntry **tmpde)
 extern "C" CDirEntry *DirTreeUnserializeCpp(const uint8_t *src)
 {
   CDirEntry *tmpde = nullptr;
-  if (src && DirTreeUnserialize2(src, &tmpde))
+  if (src && DirTreeUnserialize2Cpp(src, &tmpde))
     return tmpde;
   DirTreeDelCpp(tmpde);
   return nullptr;
+}
+
+extern "C" void FOFlattenCpp(CDirEntry *tmpde, CDirEntry **a, int64_t *i)
+{
+  while (tmpde) {
+    auto *tmpde1 = tmpde->next;
+    if (tmpde->attr & RS_ATTR_DIR) {
+      FOFlattenCpp(tmpde->sub, a, i);
+      DirEntryDelCpp(tmpde);
+    } else {
+      a[*i] = tmpde;
+      (*i)++;
+    }
+    tmpde = tmpde1;
+  }
 }
 
 uint64_t FileUtilityFlags(const char *dft, const char *fu_flags)
@@ -85,9 +101,9 @@ uint64_t FileUtilityFlags(const char *dft, const char *fu_flags)
   return flags;
 }
 
-uint64_t FileEntrySize(const CDirEntry &de, uint64_t flags)
+uint64_t FileEntrySize(const CDirEntry &de, const uint64_t *flags)
 {
-  if (de.size && (flags & FUF_EXPAND) && !(de.attr & RS_ATTR_DIR) &&
+  if (de.size && (*flags & FUF_EXPAND) && !(de.attr & RS_ATTR_DIR) &&
       (FileAttrCpp(de.name, 0) & RS_ATTR_COMPRESSED)) {
     uint8_t buf[BLK_SIZE];
     auto *dv = Let2DrvCpp(*de.full_name, false);
@@ -100,15 +116,16 @@ uint64_t FileEntrySize(const CDirEntry &de, uint64_t flags)
   return de.size;
 }
 
-static uint64_t Size1(CDirEntry *tmpde, uint64_t flags, uint64_t round_to)
+extern "C" uint64_t Size1Cpp(CDirEntry *tmpde, const uint64_t *_fuf_flags,
+                             uint64_t round_to)
 {
   uint64_t res = 0;
   for (; tmpde; tmpde = tmpde->next) {
-    uint64_t size = FileEntrySize(*tmpde, flags);
+    uint64_t size = FileEntrySize(*tmpde, _fuf_flags);
     if (round_to)
       size = CeilU64Cpp(tmpde->size, round_to);
     if (tmpde->attr & RS_ATTR_DIR)
-      size += Size1(tmpde->sub, flags, round_to);
+      size += Size1Cpp(tmpde->sub, _fuf_flags, round_to);
     tmpde->user_data = size;
     res += size;
   }
@@ -120,7 +137,8 @@ extern "C" uint64_t SizeCpp(const char *files_find_mask, const char *fu_flags,
 {
   auto flags = FileUtilityFlags("+r", fu_flags);
   auto *tmpde = FilesFindCpp(files_find_mask, flags & FUG_FILES_FIND);
-  auto res = Size1(tmpde, flags & FUF_EXPAND, round_to);
+  flags &= FUF_EXPAND;
+  auto res = Size1Cpp(tmpde, &flags, round_to);
   DirTreeDelCpp(tmpde);
   return res;
 }

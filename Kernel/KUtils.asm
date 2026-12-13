@@ -132,8 +132,7 @@ GLOBAL DelHC,CopyHC,MoveHC,CopyTreeHC,DelTreeHC,TouchHC,DirMkHC,ScanFlagsHC
 GLOBAL DskChkHC,DskPrtHC,DrvViewHC,DskViewHC,DrvUnusedHC
 GLOBAL ATARepHC,ATARepFindHC,ATAIDDrvsHC,ATAMountHC,MountIDEAutoHC
 GLOBAL ATAPIStartStopHC,ATAProbeHC
-GLOBAL DirTreeSerializeHC,DirTreeUnserializeHC,SizeHC,FileCntHC,FFHC,ZipHC,UnzipHC
-GLOBAL LineRep1HC,LineRep2HC,LineRepHC,SizeRepHC,CompressBufHC,ExpandBufHC
+GLOBAL CompressBufHC,ExpandBufHC
 GLOBAL ArcCompressBufHC,ArcFinishCompressionHC,ArcExpandBufHC,ArcCtrlNewHC,ArcCtrlDelHC
 GLOBAL RedSeaISOHC,RedSeaISO9660HC
 GLOBAL SysUntryHC,PutExceptHC,YorNHC,StrPrintFlagsHC,GetOutOfDollarHC,AreYouSureHC
@@ -496,8 +495,7 @@ EXTERN DelGuestCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,TouchCpp,DirMkGuestCpp
 EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
 EXTERN ATARepCpp,ATARepFindCpp,ATAIDDrvsCpp,ATAMountCpp,MountIDEAutoCpp
 EXTERN ATAPIStartStopCpp,ATAProbeCpp
-EXTERN DirTreeSerializeCpp,DirTreeUnserializeCpp,SizeCpp,FileCntCpp,FFCpp,ZipCpp,UnzipCpp
-EXTERN LineRep1Cpp,LineRep2Cpp,LineRepCpp,SizeRepCpp,CompressBufCpp,ExpandBufCpp
+EXTERN CompressBufCpp,ExpandBufCpp
 EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
 EXTERN SysUntryCpp,PutExceptCpp,YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
@@ -1097,14 +1095,6 @@ HOLYC_CPP CopySingleHC,CopySingleCpp,2
 HOLYC_CPP DelHC,DelGuestCpp,4
 HOLYC_CPP CopyHC,CopyCpp,2
 HOLYC_CPP MoveHC,MoveCpp,2
-HOLYC_CPP DirTreeSerializeHC,DirTreeSerializeCpp,2
-HOLYC_CPP DirTreeUnserializeHC,DirTreeUnserializeCpp,1
-HOLYC_CPP SizeHC,SizeCpp,3
-HOLYC_CPP FileCntHC,FileCntCpp,1
-HOLYC_CPP LineRep1HC,LineRep1Cpp,1
-HOLYC_CPP LineRep2HC,LineRep2Cpp,2
-HOLYC_CPP LineRepHC,LineRepCpp,2
-HOLYC_CPP SizeRepHC,SizeRepCpp,2
 HOLYC_CPP CompressBufHC,CompressBufCpp,3
 HOLYC_CPP ExpandBufHC,ExpandBufCpp,2
 HOLYC_CPP ArcCompressBufHC,ArcCompressBufCpp,1
@@ -1112,9 +1102,6 @@ HOLYC_CPP ArcFinishCompressionHC,ArcFinishCompressionCpp,1,1
 HOLYC_CPP ArcExpandBufHC,ArcExpandBufCpp,1
 HOLYC_CPP ArcCtrlNewHC,ArcCtrlNewCpp,2
 HOLYC_CPP ArcCtrlDelHC,ArcCtrlDelCpp,1
-HOLYC_CPP FFHC,FFCpp,2
-HOLYC_CPP ZipHC,ZipCpp,2
-HOLYC_CPP UnzipHC,UnzipCpp,2
 HOLYC_CPP CopyTreeHC,CopyTreeCpp,3
 HOLYC_CPP DelTreeHC,DelTreeCpp,2
 HOLYC_CPP TouchHC,TouchCpp,4

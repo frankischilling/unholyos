@@ -56,19 +56,19 @@ extern "C" uint64_t LineRepCpp(const char *files_find_mask,
   return res;
 }
 
-static uint64_t SizeRep1(CDirEntry *tmpde, uint64_t flags)
+extern "C" uint64_t SizeRep1Cpp(CDirEntry *tmpde, const uint64_t *_fuf_flags)
 {
   uint64_t res = 0;
   for (; tmpde; tmpde = tmpde->next) {
-    uint64_t i = tmpde->attr & RS_ATTR_DIR ? SizeRep1(tmpde->sub, flags)
-                                           : FileEntrySize(*tmpde, flags);
+    uint64_t i = tmpde->attr & RS_ATTR_DIR ? SizeRep1Cpp(tmpde->sub, _fuf_flags)
+                                           : FileEntrySize(*tmpde, _fuf_flags);
     tmpde->user_data = i;
     res += i;
   }
   return res;
 }
 
-static void SizeRep2(CDoc *doc, const CDirEntry *tmpde)
+extern "C" void SizeRep2Cpp(CDoc *doc, const CDirEntry *tmpde)
 {
   for (; tmpde; tmpde = tmpde->next) {
     uint64_t args[]{uint64_t(tmpde->user_data),
@@ -76,7 +76,7 @@ static void SizeRep2(CDoc *doc, const CDirEntry *tmpde)
                     reinterpret_cast<uintptr_t>(tmpde->full_name)};
     if (tmpde->attr & RS_ATTR_DIR) {
       DocPrintCpp(doc, "%10,d $TR+C,\"%s\"$\n$ID,2$", 2, args);
-      SizeRep2(doc, tmpde->sub);
+      SizeRep2Cpp(doc, tmpde->sub);
       DocPrintCpp(doc, "$ID,-2$", 0, nullptr);
     } else {
       DocPrintCpp(doc, "%10,d ", 1, args);
@@ -93,10 +93,11 @@ extern "C" uint64_t SizeRepCpp(const char *files_find_mask,
   auto *doc = DocNewCpp(nullptr, nullptr);
   uint64_t res = 0;
   if (doc && tmpde1) {
-    res = SizeRep1(tmpde1, flags & FUF_EXPAND);
+    flags &= FUF_EXPAND;
+    res = SizeRep1Cpp(tmpde1, &flags);
     uint64_t args[]{res, reinterpret_cast<uintptr_t>(files_find_mask)};
     DocPrintCpp(doc, "%10,d $TR+C,\"%s\"$\n$ID,2$", 2, args);
-    SizeRep2(doc, tmpde1);
+    SizeRep2Cpp(doc, tmpde1);
     DocPrintCpp(doc, "$ID,-2$", 0, nullptr);
   }
   DirTreeDelCpp(tmpde1);
