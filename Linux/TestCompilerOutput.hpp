@@ -1008,6 +1008,8 @@ constexpr CTextProbe fat_cluster_protect_probe{
     "fat32-cluster-protect", "/Fat32ClusterProtectProbe.HC", "", "FAT32 cluster protection ",
     "DONE", "FAT32 cluster protection FF DONE\n", cluster_protect_exceptions, true};
 constexpr CTextProbe fat_cluster_probes[]{
+    {"fat32-buffer", "/Fat32BufferProbe.HC", "", "FAT32 stream buffer ",
+     "DONE", "FAT32 stream buffer 7FFF 56 56 F F DONE\n", {}, true},
     {"fat32-chain-cache", "/Fat32ChainCacheProbe.HC", "", "FAT32 chain cache ",
      "DONE", "FAT32 chain cache 7FF DONE\n", fat_chain_exceptions, true},
     {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",
