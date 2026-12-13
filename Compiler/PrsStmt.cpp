@@ -200,8 +200,11 @@ public:
   CPrsStmt(CCmpState &state, CCodeCtrl &coc) : state(state), cc(state.cc), coc(coc)
   {
     coc.cmp=&cc;
-    if (cc.htc.fun)
+    if (cc.htc.fun) {
       leave = coc.LabelNew();
+      if (leave != NO_IC)
+        coc.enter_line = coc.code[leave].line_num;
+    }
   }
 
   bool Body()
@@ -1132,8 +1135,15 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
         coc.max_line = cc.lex_include_stk->line_num;
     }
     // AOT lookahead can run a following #exe before code generation.
-    if (!aot || Lex(state) != TK_ERROR)
+    if (!aot || Lex(state) != TK_ERROR) {
+      // PrsStmt.HC adds the exit label after consuming '}'. A following
+      // directive can change last_line_num while returning to a parent file.
+      const auto line = aot ? cc.last_line_num : cc.lex_include_stk->line_num;
+      if (coc.last != NO_IC)
+        coc.code[coc.last].line_num =
+            line > 0 && uint64_t(line) <= UINT32_MAX ? line : 0;
       machine = COCCompile(coc, NO_IC, ClassValueType(type), fun, aot, &size);
+    }
   }
   cc.htc.local_var_lst = old_local;
   cc.htc.fun = old_fun;
