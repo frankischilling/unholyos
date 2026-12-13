@@ -185,6 +185,7 @@ DOC_CALLBACKS_PROBE += Linux/Fixtures/DocCompilerQueueProbe.HC Linux/Fixtures/Do
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocPageRolloverProbe.HC Linux/Fixtures/DocOffscreenRefreshProbe.HC Linux/Fixtures/DocFullScreenRefreshProbe.HC Linux/Fixtures/DocStyleFlagsProbe.HC Linux/Fixtures/DocPageRelativeProbe.HC Linux/Fixtures/DocLinkCallProbe.HC Linux/Fixtures/DocPrintProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/DocRecalcEntriesProbe.HC Linux/Fixtures/DocBinTagProbe.HC Linux/Fixtures/KernelCProbe.HC Linux/Fixtures/ProgressResetProbe.HC
+DOC_CALLBACKS_PROBE += Linux/Fixtures/DocKeySwapProbe.HC
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
 TASK_PROBES := Linux/Fixtures/TaskOutputProbe.HC Linux/Fixtures/TaskWaitProbe.HC
 CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC ClusterLockProbe.HC)
@@ -1269,6 +1270,7 @@ test-doc-callbacks: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-callbacks "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 	$(BOOT_TEST) --doc-callbacks-aot "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 	$(BOOT_TEST) --doc-dbl-buf "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
+	$(BOOT_TEST) --doc-key-swap "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 
 test: test-doc-callbacks
 

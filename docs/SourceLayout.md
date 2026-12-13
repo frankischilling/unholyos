@@ -2644,6 +2644,20 @@ while holding its lock and restores the caller's cursor flag.
 `make test-doc-print` checks these paths in the shell.
 `make test-doc-callbacks` also checks the AOT imports.
 
+`Adam/DolDoc/DocPutKey.cpp` follows the lock and scheduling order in
+`Adam/DolDoc/DocPutKey.HC::DocPutKey`. The user hook runs before the
+document lock. A nonzero return consumes the key. The stock guest also
+consumes a test callback's I64 result of 0x100 through the Bool slot.
+The handler captures undo state and dispatches under the same lock.
+Commands that open the file picker, AutoComplete help or a widget editor
+temporarily release it. The handler drops only its own lock before yielding
+and skips that yield for `DOCF_DONT_SWAP_OUT`.
+
+The scan-code switch reads all eight low bits. The raw E0 prefix in bit
+seven distinguishes a supplied code from a mapped cursor key. The key-up
+flag in bit eight leaves that byte intact. These rules apply to direct
+HolyC calls as well as keys passed in by the editor.
+
 `Adam/Opt/Utils/ToDolDoc.cpp` follows Terry A. Davis's `ToDolDoc.HC`.
 It opens each selected file as plain text and writes it back with doubled
 dollar signs so the DolDoc parser will display them literally. The file

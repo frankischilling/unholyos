@@ -1,5 +1,24 @@
 #pragma once
 
+constexpr CTextProbe doc_dbl_buf_probe{
+    "doc-dbl-buf", "/DocDblBufProbe.HC", "", "Double buffer ",
+    "DONE", "Double buffer 7F DONE\n", {}, true};
+constexpr CTextProbe doc_key_swap_probe{
+    "doc-key-swap", "/DocKeySwapProbe.HC", "", "Key swaps ",
+    "DONE", "Key swaps 7F 0 2 codes FF DONE\n", {}, true};
+
+static const CTextProbe *DocCallbackProbe(std::string_view mode)
+{
+  constexpr std::string_view suffix = "-reference";
+  if (mode.ends_with(suffix))
+    mode.remove_suffix(suffix.size());
+  if (mode == "--doc-dbl-buf")
+    return &doc_dbl_buf_probe;
+  if (mode == "--doc-key-swap")
+    return &doc_key_swap_probe;
+  return nullptr;
+}
+
 static int TestTextProgram(int argc, char **argv, bool reference,
                            std::span<const CTextProbe> probes,
                            std::span<const CModuleFile> sources={})

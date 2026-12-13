@@ -211,11 +211,10 @@ int main(int argc, char **argv)
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-plain-toggle" || mode == "--doc-plain-toggle-reference"))
     return TestDocPlainToggle(argc, argv, mode.ends_with("-reference"));
-  if ((argc == 4 || argc == 5) &&
-      (mode == "--doc-dbl-buf" || mode == "--doc-dbl-buf-reference"))
-    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
-                           {"doc-dbl-buf", "/DocDblBufProbe.HC", "", "Double buffer ",
-                            "DONE", "Double buffer 7F DONE\n", {}, true});
+  if (argc == 4 || argc == 5) {
+    if (const auto *probe = DocCallbackProbe(mode))
+      return TestTextProgram(argc, argv, mode.ends_with("-reference"), *probe);
+  }
   if ((argc == 4 || argc == 5) &&
       (mode == "--source-directives" || mode == "--source-directives-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
