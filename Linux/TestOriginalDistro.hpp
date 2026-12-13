@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TestDistroMaps.hpp"
+
 static fs::path CaptureDistroFile(CCharacterGraphicsTest &test,const std::string &screen,
                                  const char *tag,const char *name)
 {
@@ -73,8 +75,11 @@ static int TestOriginalDistro(const char *qemu,const fs::path &seed,
                                        "--distro-boot-reference"))
       return result;
     const auto reference=BuildOriginalDistro(qemu,stock,dir/"stock-build",true);
-    return TestDistroBoot(qemu,reference,dir/"stock-dvd",false,true,
-                          "--distro-boot-reference");
+    if (const int result=TestDistroBoot(qemu,reference,dir/"stock-dvd",false,true,
+                                       "--distro-boot-reference"))
+      return result;
+    VerifyDistroMaps(FileRead(reference),FileRead(native));
+    return 0;
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
     return 1;

@@ -898,10 +898,21 @@ checks, and outstanding reference fixture are recorded in
 `Compiler/Asm.cpp` follows `PrsAsmBlk` and `PrsAsmInst` in
 `Compiler/Asm.HC`. `Compiler/AsmResolve.cpp` holds `AsmResolve` and
 `AsmUnresolvedAdd`, corresponding to the routines in
-`Compiler/AsmResolve.HC`. The current compiler resolves references
-when emitting each assembly block; the reference has separate
-`AOTLocalsResolve` and `AOTGlblsResolve` passes. JIT assembly publishes
-its labels after resolving the block.
+`Compiler/AsmResolve.HC`. The compiler resolves known addresses as it
+emits each block. `AOTGlblsResolve` handles references to later blocks.
+JIT assembly publishes its labels after resolving the block.
+
+In top-level AOT assembly, `CAsm::SymbolRef` and `GlobalLabel` follow
+`Compiler/PrsExp.HC` at `pu_new_sys_sym` and `Compiler/Asm.HC::PrsAsmBlk`.
+The first reference or definition puts the label in the project hash
+table. The definition provides the source link and the emitter fills in
+the address. This preserves the order of labels that share a hash
+bucket, including forward references across assembly blocks.
+`AsmMapOrderProbe.HC` checks both cases and the loaded displacement.
+`test-original-distro` compares the ordered links, binary table numbers
+and function line ranges in the two guest-built compiler and kernel
+maps. Machine addresses depend on the emitted code and can differ.
+
 For assembly inside a function, `Compiler/PrsStmt.cpp` records
 `IC_ASM` as in `PrsStmt` in `Compiler/PrsStmt.HC`. The assembler
 retains the references until `Compiler/BackC.cpp` assigns code
