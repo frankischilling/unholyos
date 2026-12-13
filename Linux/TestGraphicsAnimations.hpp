@@ -1086,6 +1086,8 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
   test.enter_setup("tank_dc->flags|=DCF_TRANSFORMATION;");
   test.enter_setup("tank_dc->x=100;tank_dc->y=100;");
   test.enter_setup("tank_dc->z=GR_Z_ALL;");
+  // A long command scrolls the stock terminal past the start of its reply.
+  test.enter_setup("CDC *tfd=tank_dc;U8 *tfb=tank_bin->data;");
   constexpr size_t pixels=200*200,depth_bytes=pixels*sizeof(int32_t);
   constexpr std::array<uint64_t,2> color_hash{0x6d02bd401a9d31f5,0xede5655b2f903dc9};
   constexpr std::array<uint64_t,2> depth_hash{0x7487ff9ff8b33f45,0x9e90947ef4f0f3ee};
@@ -1107,7 +1109,7 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
     test.enter_setup("DCMat4x4Set(tank_dc,tank_dc->r);");
     test.enter_setup("Seed(0x76543210);Sprite3(tank_dc,0,0,0,tank_bin->data);");
     const auto tag="TANKFRAME"+std::to_string(frame)+" ";
-    test.cmd("\"  "+tag+"%X %X %X\\n\",tank_dc->body,tank_dc->depth_buf,tank_bin->data;");
+    test.enter_setup("\"  "+tag+"%X %X %X\\n\",tfd->body,tfd->depth_buf,tfb;");
     const auto addr=test.addresses(tag,{pixels,depth_bytes,1});
     const auto raster=CaptureCompilerMemory(vm,test.dir/("tank-color-"+std::to_string(frame)+".bin"),
                                              addr[0],pixels);
