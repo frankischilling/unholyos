@@ -70,10 +70,53 @@ HOLYC_CPP ODECalcSpringsHC,ODECalcSprings,1
 HOLYC_CPP ODECalcDragHC,ODECalcDrag,1
 HOLYC_CPP ODEApplyAccelerationLimitHC,ODEApplyAccelerationLimit,1
 
+; ODECalcSprings rounds displacement, force and scale separately.
+; RDI is the spring, RSI holds distance bits and RDX receives the scale.
+GLOBAL ODESpringForce
+ODESpringForce:
+  PUSH RSI
+  FLD QWORD [RSP]
+  FSUB QWORD [RDI+72]
+  FSTP QWORD [RDI+40]
+  FLD QWORD [RDI+40]
+  FMUL QWORD [RDI+64]
+  FSTP QWORD [RDI+32]
+  FLDZ
+  FLD QWORD [RDI+32]
+  FCOMIP ST0,ST1
+  FSTP ST0
+  JA .tension
+  ; OptFixupBinaryOp1 tests the stored sign for f<0, including -0.0.
+  BT QWORD [RDI+32],63
+  JNC .distance
+  TEST BYTE [RDI+48],2
+  JZ .distance
+  JMP .zero
+.tension:
+  TEST BYTE [RDI+48],4
+  JZ .distance
+.zero:
+  MOV QWORD [RDI+32],0
+.distance:
+  XOR EAX,EAX
+  FLDZ
+  FLD QWORD [RSP]
+  FCOMIP ST0,ST1
+  FSTP ST0
+  JBE .done
+  FLD QWORD [RDI+32]
+  FDIV QWORD [RSP]
+  FSTP QWORD [RDX]
+  INC EAX
+.done:
+  POP RSI
+  RET
+
 ; ODECalcDrag stores d after each compound assignment. The square root
 ; feeds the first multiply directly. The caller skips zero-speed masses.
 GLOBAL ODEDragFactor
 ODEDragFactor:
+  PUSH R8
   PUSH RDI
   PUSH RSI
   PUSH RDX
@@ -93,7 +136,10 @@ ODEDragFactor:
   FADD QWORD [RSP+24]
   FSTP QWORD [RSP+24]
 .done:
-  ADD RSP,24
+  FLD QWORD [RSP+24]
+  FMUL QWORD [RSP+32]
+  FSTP QWORD [RSP+32]
+  ADD RSP,32
   POP RAX
   RET
 

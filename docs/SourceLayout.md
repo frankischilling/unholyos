@@ -610,6 +610,9 @@ the cross product when the destination aliases an operand. Scalar results
 return binary64 bits in `RAX`. Vector results return the destination in
 `RAX`, and each entry removes its own arguments. The bootstrap compiler
 binds the public names and uses the `_D3_*` labels for AOT imports.
+The C++ solver passes registers to separate SysV entries. NASM expands
+the same x87 instructions for both calling conventions. The SysV entries
+leave RBX alone and return directly to C++.
 
 `Kernel/KStart32.asm` supplies the heap debug and staff-mode bytes from
 `Kernel/KStart32.HC`. Both have the pinned image's default value. The
@@ -6224,8 +6227,14 @@ last, which feeds the step multiplication. The first stage rounds
 In particular, stock `0.25` is one binary64 step above an exact quarter.
 This affects both the error estimate and the exponent used on a retry.
 The solver calls the x87 vector operations in `Kernel/KMathA.asm` for
-spring forces, drag, mass division and acceleration limits. The SysV
-adapters preserve RBX across the HolyC calls.
+spring forces, drag, mass division and acceleration limits.
+`AMathODE.asm::ODESpringForce` rounds displacement, force and scale
+separately. In `Adam/AMathODE.HC::ODECalcSprings`, the two comparisons
+of the stored force with zero differ. The tension test uses a floating
+comparison. The compression test checks the sign bit, following
+`Compiler/OptLib.HC::OptFixupBinaryOp1` for a loaded `F64` less than zero.
+With negative displacement and zero stiffness, a spring retains negative
+zero unless `SSF_NO_COMPRESSION` clears it.
 
 `ODEMPWake` allocates the task list on the caller's heap. `ODEMPSleep`
 waits for outstanding derivatives before suspending the workers.

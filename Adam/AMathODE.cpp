@@ -269,30 +269,35 @@ extern "C" F64 *D3SubEquCpp(F64 *diff, const F64 *d);
 extern "C" F64 *D3MulEquCpp(F64 *prod, F64 s);
 extern "C" F64 *D3DivEquCpp(F64 *quot, F64 s);
 
+static_assert(offsetof(CSpring, f) == 32 &&
+              offsetof(CSpring, displacement) == 40 &&
+              offsetof(CSpring, flags) == 48 &&
+              offsetof(CSpring, constant) == 64 &&
+              offsetof(CSpring, rest_len) == 72 && SSF_NO_COMPRESSION == 2 &&
+              SSF_NO_TENSION == 4);
+extern "C" bool ODESpringForce(CSpring *tmps, F64 d, F64 *scale);
+
 extern "C" void ODECalcSprings(CMathODE &ode)
 {
-  for (auto *tmps=ode.next_spring;tmps!=SpringHead(ode);tmps=tmps->next) {
-    if (tmps->flags&SSF_INACTIVE) {
-      tmps->displacement=tmps->f=0.0;
+  for (auto *tmps = ode.next_spring; tmps != SpringHead(ode);
+       tmps = tmps->next) {
+    if (tmps->flags & SSF_INACTIVE) {
+      tmps->displacement = tmps->f = 0.0;
       continue;
     }
-    auto &a=*tmps->end1->state,&b=*tmps->end2->state;
-    F64 p[3];
+    auto &a = *tmps->end1->state, &b = *tmps->end2->state;
+    F64 p[3], scale;
     const auto d = F64::FromBits(D3NormBits(D3SubCpp(p, &b.x, &a.x)));
-    tmps->displacement = d - tmps->rest_len;
-    tmps->f=tmps->displacement*tmps->constant;
-    if ((0.0<tmps->f && (tmps->flags&SSF_NO_TENSION)) ||
-        (tmps->f<0.0 && (tmps->flags&SSF_NO_COMPRESSION)))
-      tmps->f=0.0;
-    if (0.0 < d) {
-      D3MulEquCpp(p, tmps->f / d);
+    if (ODESpringForce(tmps, d, &scale)) {
+      D3MulEquCpp(p, scale);
       D3AddEquCpp(&tmps->end1->DstateDt->DxDt, p);
       D3SubEquCpp(&tmps->end2->DstateDt->DxDt, p);
     }
   }
 }
 
-extern "C" F64 ODEDragFactor(F64 drag_v, F64 drag_v2, F64 drag_v3, F64 dd);
+extern "C" F64 ODEDragFactor(F64 drag_v, F64 drag_v2, F64 drag_v3, F64 dd,
+                             F64 drag_profile_factor);
 
 extern "C" void ODECalcDrag(CMathODE &ode)
 {
@@ -305,8 +310,8 @@ extern "C" void ODECalcDrag(CMathODE &ode)
     const auto dd = F64::FromBits(D3NormSqrBits(&a.DxDt));
     if (!dd.bits)
       continue;
-    const auto d = ODEDragFactor(ode.drag_v, ode.drag_v2, ode.drag_v3, dd) *
-                   tmpm->drag_profile_factor;
+    const auto d = ODEDragFactor(ode.drag_v, ode.drag_v2, ode.drag_v3, dd,
+                                 tmpm->drag_profile_factor);
     F64 p[3];
     D3SubEquCpp(&tmpm->DstateDt->DxDt, D3MulCpp(p, d, &a.DxDt));
   }
