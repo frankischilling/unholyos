@@ -752,6 +752,7 @@ private:
 extern "C" CDrv *DrvMakeFreeSlotCpp(uint8_t drv_let);
 extern "C" void DrvFATBlkAllocCpp(CDrv *dv);
 extern "C" void DrvFATBlkCleanCpp(CDrv *dv,int64_t fat_sel=3);
+uint64_t DrvFATBlkSelect(CDrv &dv,int64_t c,int64_t fat_sel);
 extern "C" void DrvFATBlkSetCpp(CDrv *dv,int64_t c,int64_t fat_sel=3);
 bool DrvFATCacheInit(CDrv &dv);
 void DrvFATCacheDrop(CDrv &dv);

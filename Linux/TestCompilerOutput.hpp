@@ -1002,11 +1002,14 @@ constexpr CTextProbe task_wait_probe{
     "task-wait", "/TaskWaitProbe.HC", "", "Task waits ", "DONE",
     "Task waits FF DONE\n", {}, true};
 
+constexpr std::string_view fat_chain_exceptions[]{"BlkDev","BlkDev","BlkDev"};
 constexpr std::string_view fat_open_exceptions[]{"File","File","Drv","Drv"};
 constexpr CTextProbe fat_cluster_protect_probe{
     "fat32-cluster-protect", "/Fat32ClusterProtectProbe.HC", "", "FAT32 cluster protection ",
     "DONE", "FAT32 cluster protection FF DONE\n", cluster_protect_exceptions, true};
 constexpr CTextProbe fat_cluster_probes[]{
+    {"fat32-chain-cache", "/Fat32ChainCacheProbe.HC", "", "FAT32 chain cache ",
+     "DONE", "FAT32 chain cache 7FF DONE\n", fat_chain_exceptions, true},
     {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",
      "FAT32 cluster entry ", "FAT32 cluster entry FFFFF\n", fat_open_exceptions, true},
     fat_cluster_protect_probe,

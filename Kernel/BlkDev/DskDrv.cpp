@@ -556,30 +556,44 @@ extern "C" void DrvFATBlkCleanCpp(CDrv *dv,int64_t fat_sel)
   if (!okay) RaiseHolyC(0x767244); // Drv
 }
 
-extern "C" void DrvFATBlkSetCpp(CDrv *dv,int64_t c,int64_t fat_sel)
+// Callers can hold a drive lock across several links. Return the exception
+// code so the owner can release that lock before raising it.
+uint64_t DrvFATBlkSelect(CDrv &dv, int64_t c, int64_t fat_sel)
 {
-  DrvChkCpp(dv,true);
-  BlkDevChkCpp(dv->bd,true);
-  if (!DrvFATSelector(fat_sel) || c<0) RaiseHolyC(0x767244);
-  bool okay=false;
-  {
-    CDiskLock lock(*dv);
-    if (BlkDevEnsureInitialized(*dv->bd)) {
-      int64_t index=-1;
-      if (dv->fs_type==FSt_FAT32) index=c/(BLK_SIZE/4);
-      else if (dv->fs_type==FSt_REDSEA && c>=dv->data_area && dv->data_area>=0)
-        index=(c-dv->data_area)/(BLK_SIZE*8);
-      uint64_t blk;
-      uint8_t copy=fat_sel==1;
-      if (DrvFATSector(*dv,index,copy,blk) &&
-          (dv->cur_fat_blk || DrvFATCacheInit(*dv))) {
-        // The reference does not switch copies when the sector index matches.
-        okay=dv->cur_fat_blk_num==index ||
-             (DrvFATClean(*dv,fat_sel) && DrvFATLoad(*dv,index,copy));
-      }
-    }
+  constexpr uint64_t drv = 0x767244, blkdev = 0x7665446B6C42;
+  if (!DrvFATSelector(fat_sel) || c < 0 || !BlkDevChkCpp(dv.bd, false))
+    return drv;
+  CDiskLock lock(dv);
+  if (!BlkDevEnsureInitialized(*dv.bd))
+    return drv;
+  int64_t index = -1;
+  if (dv.fs_type == FSt_FAT32)
+    index = c / (BLK_SIZE / 4);
+  else if (dv.fs_type == FSt_REDSEA && c >= dv.data_area && dv.data_area >= 0)
+    index = (c - dv.data_area) / (BLK_SIZE * 8);
+  uint64_t blk;
+  const uint8_t copy = fat_sel == 1;
+  if (!DrvFATSector(dv, index, copy, blk) ||
+      (!dv.cur_fat_blk && !DrvFATCacheInit(dv)))
+    return drv;
+  // DrvFATBlkSet keeps the selected copy until the sector changes.
+  if (dv.cur_fat_blk_num == index)
+    return 0;
+  if (!DrvFATClean(dv, fat_sel)) {
+    if ((dv.bd->flags & BDF_READ_ONLY) &&
+        !(dv.bd->flags & BDF_READ_ONLY_OVERRIDE))
+      return blkdev;
+    return drv;
   }
-  if (!okay) RaiseHolyC(0x767244); // Drv
+  return DrvFATLoad(dv, index, copy) ? 0 : drv;
+}
+
+extern "C" void DrvFATBlkSetCpp(CDrv *dv, int64_t c, int64_t fat_sel)
+{
+  DrvChkCpp(dv, true);
+  BlkDevChkCpp(dv->bd, true);
+  if (auto error = DrvFATBlkSelect(*dv, c, fat_sel))
+    RaiseHolyC(error);
 }
 
 extern "C" CDrv *DrvChkCpp(CDrv *dv,uint8_t except)

@@ -9,6 +9,30 @@ chains, partial clusters, dirty buffers, and writable streams retain the
 existing buffered path. The read and write paths share the bounded run
 selection in `Kernel/BlkDev/FileSysFAT.cpp`.
 
+## Cluster calls and the selected FAT
+
+`Kernel/BlkDev/DskClus.HC::ClusNumNext` calls `DrvFATBlkSet` and reads
+the full 32-bit entry in `CDrv.cur_fat_blk`. A link of `0x1000000C`
+ends the chain even though its low 28 bits would point at cluster 12.
+The drive keeps the selected FAT copy while the sector number stays
+the same. Moving to another sector flushes a pending change to both
+copies and loads the new sector from the first FAT.
+
+The C++ cluster calls follow links in the locked sector directly.
+`DrvFATBlkSelect` handles a sector change for both the HolyC setter
+and the cluster calls. It returns an error code so the caller can
+release any lock it acquired before raising the exception. The
+separate stream and allocation routines retain their own checks for
+malformed chains.
+
+`make test-cluster-entry` runs `Fat32ChainCacheProbe.HC` on a QEMU
+snapshot. The probe selects a different link in the second FAT,
+follows it through a read and a write, then crosses from entry 127 to
+128 with a dirty sector. It checks write protection, lock ownership
+and both on-disk copies. The stock DVD prints
+`FAT32 chain cache 7FF DONE` with the same fixture. The driver compares
+the original disk image byte for byte after the VM exits.
+
 ## Verification
 
 The native `--fat32-stream` and `--fat32-tree` tests create a scratch FAT32
