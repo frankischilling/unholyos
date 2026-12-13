@@ -6198,11 +6198,18 @@ tasks. The source owns `ode_alloced_factor`. `Adam/MakeAdam.cpp` passes its
 address to the native `ODEsUpdateCpp` and `GrUpdateTasks`, so the solver and
 the window manager use the same budget that HolyC reads and updates.
 
-Adam binds `ODECallDerivative`, `ODEOneStep`, `ODERK4OneStep` and
-`ODERK5OneStep` to the kernel's HolyC entries after compiling their
-declarations. Startup retains the original line tables and restores the
-compiled addresses if a later file fails. The window manager calls the
-native update loop directly.
+Adam checks the argument counts and stack cleanup of all 28 functions in
+`Adam/AMathODE.HC` before binding them to the kernel's HolyC entries.
+Startup keeps the source links, line tables and `Math/ODE` help index.
+It restores the compiled addresses if a later file fails. HolyC tasks
+inherit the same native `ODEsUpdate` that the window manager calls.
+
+`ODENew` reads its step and both limits from the power table used by
+`Compiler/Lex.HC`. C++ rounds the literals `1e-64` and `1e32` differently.
+`ODEState2Internal` adds six values per mass and initially points both
+mass buffers at the same record. When the caller also passes a shared
+buffer to `ODECallDerivative`, clearing acceleration before copying
+velocity affects the result.
 
 The step loops in `AMathODE.asm` keep products in ST0 until each store
 observed in the stock code. Cash–Karp rounds each partial sum except the
@@ -6211,13 +6218,15 @@ last, which feeds the step multiplication. The first stage rounds
 `AMathODE.cpp` follow the decimal conversion in `Compiler/Lex.HC`.
 In particular, stock `0.25` is one binary64 step above an exact quarter.
 This affects both the error estimate and the exponent used on a retry.
-Spring, drag and acceleration calculations use the original x87 norm
-operations in `Kernel/KMathA.asm`.
+The solver calls the x87 vector operations in `Kernel/KMathA.asm` for
+spring forces, drag, mass division and acceleration limits. The SysV
+adapters preserve RBX across the HolyC calls.
 
-The solver handles callback
-failures through the existing HolyC exception bridge. Worker failures
-clear the worker completion bits and propagate an `ODEMP` exception
-on the calling task so the window manager can continue.
+`ODEMPWake` allocates the task list on the caller's heap. `ODEMPSleep`
+waits for outstanding derivatives before suspending the workers.
+The solver handles callback failures through the HolyC exception bridge.
+A failed worker clears its completion bit and raises `ODEMP` on the
+calling task so the window manager can continue.
 
 HolyC can call `ODECallDerivative`, the Euler `ODEOneStep`,
 `ODERK4OneStep`, and `ODERK5OneStep` on an initialized solver record.

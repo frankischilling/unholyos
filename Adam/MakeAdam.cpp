@@ -114,7 +114,7 @@ bool MakeAdam()
   table->next = kernel;
   task->hash_table = table;
   CExeCode *retained_code = nullptr;
-  CAdamSourceBinding math[16], training[9], mem[7], tasks[2], ode[4];
+  CAdamSourceBinding math[16], training[9], mem[7], tasks[2], ode[28];
   CGrStartup graphics;
 
   auto fail = [&](const char *file) {
@@ -175,12 +175,37 @@ bool MakeAdam()
       !AdamStageSources(table, tasks, adam_task_adapters))
     return fail(task_source);
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
-  static constexpr CAdamKernelSource steps[]{{"ODECallDerivative", 4},
-                                             {"ODEOneStep", 1},
-                                             {"ODERK4OneStep", 1},
-                                             {"ODERK5OneStep", 1}};
+  static constexpr CAdamKernelSource ode_functions[]{
+      {"LowPass1", 4},
+      {"ODERstPtrs", 1},
+      {"ODENew", 3},
+      {"ODEPause", 2},
+      {"ODEDel", 1},
+      {"ODESize", 1},
+      {"ODESetMassesPtrs", 3},
+      {"ODEState2Internal", 1},
+      {"ODEInternal2State", 1},
+      {"ODERenum", 1},
+      {"MassFind", 4},
+      {"SpringFind", 4},
+      {"MassOrSpringFind", 6},
+      {"MassFindNum", 2},
+      {"ODERstInactive", 1},
+      {"ODECalcSprings", 1},
+      {"ODECalcDrag", 1},
+      {"ODEApplyAccelerationLimit", 1},
+      {"ODEMPTask", 1},
+      {"ODEMPWake", 1},
+      {"ODEMPSleep", 1},
+      {"ODECallMPDerivative", 4},
+      {"ODECallDerivative", 4},
+      {"ODEOneStep", 1},
+      {"ODERK4OneStep", 1},
+      {"ODECashKarp", 1},
+      {"ODERK5OneStep", 1},
+      {"ODEsUpdate", 1}};
   if (!AdamSourceLoad(ode_source, &retained_code) ||
-      !AdamStageKernelSources(table, ode, steps))
+      !AdamStageKernelSources(table, ode, ode_functions))
     return fail(ode_source);
 
   auto *factor = reinterpret_cast<CHashGlblVar *>(

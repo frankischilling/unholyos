@@ -1,5 +1,66 @@
 #pragma once
 
+static void VerifyODEState(CCharacterGraphicsTest &test,
+                           const CBootSymbols &symbols)
+{
+  auto &vm = test.vm;
+  vm.ResetDeadline(240s);
+  test.upload(fs::absolute("Linux/Fixtures/ODEStateProbe.HC"), true, true,
+              true);
+  test.cmd("    OSTRun;");
+  constexpr size_t row = 160 * 8, size = row * 32;
+  const auto [values, times, entry] =
+      test.addresses("OSTATE ", {size, 40, 1}, 1800);
+  if (!test.reference)
+    Check(entry == symbols.exports.at("ODENew"), "Unexpected ODENew entry");
+  const auto data =
+      FileRead(CaptureGuestFile(vm, test.dir / "state.bin", values, size));
+  // The second half passes the same array as state and DstateDt.
+  constexpr uint64_t stock[]{
+      0x73c0af07338edacfULL, 0x7c049b86bde4558aULL, 0x9982b25b9fa2160aULL,
+      0x98b48c981e8f75b5ULL, 0x8c82f4f4023744abULL, 0x3ae8ccf92fbff06aULL,
+      0x69843c5890a75283ULL, 0x197cd31958575ec2ULL, 0xbf541cb92cc41cfeULL,
+      0xfcf71b04cadfce47ULL, 0xc8e23ee2bb55ca6eULL, 0x751d65aadd15e23aULL,
+      0x90ed00794dc3cc4aULL, 0xe8e895f7ff100a5fULL, 0xf51afef4bfd65d03ULL,
+      0x28954a38bfd6487ULL,  0x8e10dc7220cdeb13ULL, 0x734251fda5177cd8ULL,
+      0x608325d644751d99ULL, 0x18810cc2d6018f68ULL, 0xb8f9ed39be4b3fd2ULL,
+      0x7fd2a5260fd9db07ULL, 0x4d62048d20fcdedULL,  0xa96af107b8de18feULL,
+      0x3058caabc8c0ce87ULL, 0x427644237fc2c54cULL, 0x2df63058e8ba025cULL,
+      0x3cc4c4e32e628807ULL, 0x9f211d45cb5c379cULL, 0xec47c7617a6d3d5cULL,
+      0x97d8b6d0e1f89765ULL, 0x4664240dcf5db34aULL};
+  static_assert(size == std::size(stock) * row);
+  for (size_t i = 0; i < std::size(stock); i++) {
+    uint64_t hash = 0;
+    for (size_t j = 0; j < row; j++)
+      hash = hash * 31 + data[i * row + j];
+    Check(hash == stock[i],
+          ("ODE state differs in case " + std::to_string(i)).c_str());
+  }
+  std::cout << "ODE mass and spring batch in us";
+  for (auto us : ReadPhysical<5>(vm, times))
+    std::cout << " " << us;
+  std::cout << std::endl;
+  test.cmd("OSTRing;");
+  constexpr size_t bytes = 64 * 6 * 8;
+  const auto [ring, samples, springs] =
+      test.addresses("OSRING ", {bytes, 40, 1}, 1800);
+  if (!test.reference)
+    Check(springs == symbols.exports.at("ODECalcSprings"),
+          "Unexpected ODECalcSprings entry");
+  uint64_t hash = 0;
+  for (auto byte :
+       FileRead(CaptureGuestFile(vm, test.dir / "ring.bin", ring, bytes)))
+    hash = hash * 31 + byte;
+  Check(hash == 0x97c22af3e64c2667ULL,
+        "ODE spring ring derivatives differ from stock");
+  std::cout << "ODE spring ring " << std::hex << hash << std::dec << " us";
+  for (auto us : ReadPhysical<5>(vm, samples))
+    std::cout << " " << us;
+  std::cout << std::endl;
+  test.cmd("OSTWorkers;");
+  test.wait_text("ODE workers 1 DONE");
+}
+
 static void VerifyODESteps(CCharacterGraphicsTest &test)
 {
   auto &vm = test.vm;
@@ -8,13 +69,8 @@ static void VerifyODESteps(CCharacterGraphicsTest &test)
   test.upload(fs::absolute("Linux/Fixtures/ODEStepsProbe.HC"), true, true,
               true);
   CBootSymbols symbols{};
-  if (!test.reference) {
-    // The window manager calls the kernel directly. The other four
-    // entries must resolve through the names inherited from Adam.
+  if (!test.reference)
     symbols = ReadBootSymbols(vm);
-    test.cmd("os_update=" + std::to_string(symbols.exports.at("ODEsUpdate")) +
-             ";");
-  }
   test.cmd("OSCheck;");
   const auto [values, times, calls] =
       test.addresses("OSDATA ", {4096, 24, 8}, 1200);
@@ -57,6 +113,7 @@ static void VerifyODESteps(CCharacterGraphicsTest &test)
               code[2] == symbols.exports.at("ODERK5OneStep"),
           "Unexpected native ODE entry point");
   }
+  VerifyODEState(test, symbols);
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
 }

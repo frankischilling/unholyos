@@ -4,10 +4,16 @@ GLOBAL LowPass1HC, LowPass1Cpp, ODENewHC, ODEPauseHC, ODEDelHC, ODESizeHC, ODERe
 GLOBAL MassFindHC, SpringFindHC, MassOrSpringFindHC, MassFindNumHC, ODERstInactiveHC
 GLOBAL ODEMPTaskHC, ODEMPDeriveHC, ODEAdvanceHC, ODEsUpdateHC
 GLOBAL ODECallDerivativeHC, ODEOneStepHC, ODERK4OneStepHC, ODERK5OneStepHC
+GLOBAL ODERstPtrsHC, ODESetMassesPtrsHC, ODEState2InternalHC, ODEInternal2StateHC
+GLOBAL ODECalcSpringsHC, ODECalcDragHC, ODEApplyAccelerationLimitHC
+GLOBAL ODEMPWakeHC, ODEMPSleepHC, ODECallMPDerivativeHC, ODECashKarpHC
 EXTERN ODENewCpp, ODEPauseCpp, ODEDelCpp, ODESizeCpp, ODERenumCpp
 EXTERN MassFindCpp, SpringFindCpp, MassOrSpringFindCpp, MassFindNumCpp, ODERstInactiveCpp
 EXTERN ODEMPTaskCpp, ODEMPDeriveCpp, ODEAdvanceCpp, ODEsUpdateCpp, _EXP
 EXTERN ODECallDerivativeCpp, ODEOneStepCpp, ODERK4OneStepCpp, ODERK5OneStepCpp
+EXTERN ODERstPtrs, ODESetMassesPtrs, ODEState2InternalCpp, ODEInternal2State
+EXTERN ODECalcSprings, ODECalcDrag, ODEApplyAccelerationLimit
+EXTERN ODEMPWakeCpp, ODEMPSleep, ODECallMPDerivative, ODECashKarp
 
 SECTION .text
 BITS 64
@@ -46,16 +52,23 @@ LowPass1Cpp:
   CALL LowPass1HC
   RET
 
+HOLYC_CPP ODERstPtrsHC,ODERstPtrs,1
 HOLYC_CPP ODENewHC,ODENewCpp,3
 HOLYC_CPP ODEPauseHC,ODEPauseCpp,2,1
 HOLYC_CPP ODEDelHC,ODEDelCpp,1
 HOLYC_CPP ODESizeHC,ODESizeCpp,1
+HOLYC_CPP ODESetMassesPtrsHC,ODESetMassesPtrs,3
+HOLYC_CPP ODEState2InternalHC,ODEState2InternalCpp,1
+HOLYC_CPP ODEInternal2StateHC,ODEInternal2State,1
 HOLYC_CPP ODERenumHC,ODERenumCpp,1
 HOLYC_CPP MassFindHC,MassFindCpp,4
 HOLYC_CPP SpringFindHC,SpringFindCpp,4
 HOLYC_CPP MassOrSpringFindHC,MassOrSpringFindCpp,6
 HOLYC_CPP MassFindNumHC,MassFindNumCpp,2
 HOLYC_CPP ODERstInactiveHC,ODERstInactiveCpp,1
+HOLYC_CPP ODECalcSpringsHC,ODECalcSprings,1
+HOLYC_CPP ODECalcDragHC,ODECalcDrag,1
+HOLYC_CPP ODEApplyAccelerationLimitHC,ODEApplyAccelerationLimit,1
 
 ; ODECalcDrag stores d after each compound assignment. The square root
 ; feeds the first multiply directly. The caller skips zero-speed masses.
@@ -85,6 +98,9 @@ ODEDragFactor:
   RET
 
 HOLYC_CPP ODEMPTaskHC,ODEMPTaskCpp,1
+HOLYC_CPP ODEMPWakeHC,ODEMPWakeCpp,1
+HOLYC_CPP ODEMPSleepHC,ODEMPSleep,1
+HOLYC_CPP ODECallMPDerivativeHC,ODECallMPDerivative,4
 HOLYC_CPP ODEMPDeriveHC,ODEMPDeriveCpp,2
 HOLYC_CPP ODEAdvanceHC,ODEAdvanceCpp,3
 HOLYC_CPP ODECallDerivativeHC,ODECallDerivativeCpp,4
@@ -262,6 +278,7 @@ ODEGrow:
   ADD RSP,16
   RET
 
+HOLYC_CPP ODECashKarpHC,ODECashKarp,1
 HOLYC_CPP ODERK5OneStepHC,ODERK5OneStepCpp,1
 
 ; ODEsUpdate rounds Abs(state)+Abs(DstateDt*h) before adding tolerance.

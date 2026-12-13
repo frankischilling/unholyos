@@ -397,6 +397,11 @@ void CurSongTaskHC(), SoundEffectEndTaskCBHC(), SoundEffectTaskHC();
 void MusicSetNoteLenHC(), Note2OnaHC(), Ona2NoteHC(), Ona2OctaveHC();
 void SndWaveCtrlNewHC(), SndWaveCtrlDelHC(), SndWaveAddBufHC();
 void SndFileCreateHC();
+void ODERstPtrsHC(), ODESetMassesPtrsHC(), ODEState2InternalHC(),
+    ODEInternal2StateHC();
+void ODECalcSpringsHC(), ODECalcDragHC(), ODEApplyAccelerationLimitHC();
+void ODEMPTaskHC(), ODEMPWakeHC(), ODEMPSleepHC(), ODECallMPDerivativeHC(),
+    ODECashKarpHC();
 void LowPass1HC(),ODENewHC(),ODEPauseHC(),ODEDelHC(),ODESizeHC(),ODERenumHC();
 void MassFindHC(),SpringFindHC(),MassOrSpringFindHC(),MassFindNumHC();
 void ODERstInactiveHC(),ODEsUpdateHC();

@@ -71,10 +71,34 @@ public:
                              "KeyMapFamily",
                              "KeyMap",
                              "TipOfDay",
+                             "LowPass1",
+                             "ODERstPtrs",
+                             "ODENew",
+                             "ODEPause",
+                             "ODEDel",
+                             "ODESize",
+                             "ODESetMassesPtrs",
+                             "ODEState2Internal",
+                             "ODEInternal2State",
+                             "ODERenum",
+                             "MassFind",
+                             "SpringFind",
+                             "MassOrSpringFind",
+                             "MassFindNum",
+                             "ODERstInactive",
+                             "ODECalcSprings",
+                             "ODECalcDrag",
+                             "ODEApplyAccelerationLimit",
+                             "ODEMPTask",
+                             "ODEMPWake",
+                             "ODEMPSleep",
+                             "ODECallMPDerivative",
                              "ODECallDerivative",
                              "ODEOneStep",
                              "ODERK4OneStep",
+                             "ODECashKarp",
                              "ODERK5OneStep",
+                             "ODEsUpdate",
                              "TextPrint",
                              "TextBorder",
                              "TextRect",
@@ -873,11 +897,15 @@ private:
       Check(fun[4] && ReadGuestName(vm, fun[4]) == help,
             "Invalid training help index");
     }
-    if (source == "AMathODE")
+    if (source == "AMathODE") {
+      Check(fun[4] && ReadGuestName(vm, fun[4]) == "Math/ODE",
+            "Invalid ODE help index");
       is_public = name == "ODENew" || name == "ODEPause" || name == "ODEDel" ||
-          name == "ODESize" || name == "ODERenum" || name == "MassFind" ||
-          name == "SpringFind" || name == "MassOrSpringFind" ||
-          name == "MassFindNum" || name == "ODERstInactive";
+                  name == "ODESize" || name == "ODERenum" ||
+                  name == "MassFind" || name == "SpringFind" ||
+                  name == "MassOrSpringFind" || name == "MassFindNum" ||
+                  name == "ODERstInactive";
+    }
     if (source == "Opt/Utils/HeapLog") {
       is_public = name != "HeapLogMAlloc" && name != "HeapLogFree";
       Check(fun[4] && ReadGuestName(vm, fun[4]) == "Debugging/Heap;Memory/Debugging",
