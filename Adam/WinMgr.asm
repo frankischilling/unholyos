@@ -5,10 +5,17 @@ BITS 64
 
 %ifdef WINMGR_KERNEL
 GLOBAL RefreshHC,WinQueIPMsgsHC,WinCalcIdlesHC
+GLOBAL WinMgrSleepHC,WinKeyNavMenuHC
 EXTERN RefreshCpp,WinQueIPMsgsCpp,WinCalcIdles
+EXTERN WinMgrSleepCpp,WinKeyNavMenu
+HC_RETURN_TABLE 1
+%define HC_SHARED_RETURNS
 HOLYC_CPP RefreshHC,RefreshCpp,2
 HOLYC_CPP WinQueIPMsgsHC,WinQueIPMsgsCpp,1
 HOLYC_CPP WinCalcIdlesHC,WinCalcIdles,0
+HOLYC_CPP WinMgrSleepHC,WinMgrSleepCpp,1
+HOLYC_CPP WinKeyNavMenuHC,WinKeyNavMenu,0,1
+%undef HC_SHARED_RETURNS
 
 GLOBAL WinMgrTaskEntry
 EXTERN WinMgrTaskInitCpp,WinMgrLoopCpp,WinMgrCatchCpp,SysTryHC,SysUntryCpp

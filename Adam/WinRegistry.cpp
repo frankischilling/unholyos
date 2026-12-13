@@ -24,6 +24,14 @@ extern "C" void ProgressBarsRegTfCpp(const char *path)
 
 bool WinRegistryInit(CHashTable *table)
 {
+  // Win.HC defines winmgr publicly after the private extern in AExts.HC.
+  auto *wm = reinterpret_cast<CHashGlblVar *>(
+      HashSingleTableFind("winmgr", table, HTT_GLBL_VAR));
+  if (!wm || wm->data_addr != reinterpret_cast<uint8_t *>(&winmgr) ||
+      wm->size != sizeof(CWinMgrGlbls))
+    return false;
+  wm->sym.hash.type |= HTF_PUBLIC;
+
   auto *result=FindType("U0",table),*byte=FindType("U8",table);
   auto *fun=result && byte ? PrsFunNew() : nullptr;
   if (!fun)

@@ -106,6 +106,7 @@
 #include "TestDirectoryReports.hpp"
 #include "TestMouseState.hpp"
 #include "TestWindowOverlays.hpp"
+#include "TestWindowPump.hpp"
 #include "TestDistroModes.hpp"
 #include "TestDocList.hpp"
 #include "TestDolDocHelp.hpp"
@@ -871,6 +872,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--directory-reports" ||
                     mode=="--mouse-state" ||
                     mode=="--window-overlays" ||
+                    mode=="--window-pump" ||
                     mode=="--ode-steps" ||
                     mode=="--matrix-native" ||
                     mode=="--curve-native" ||
@@ -1207,6 +1209,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--adam-heap")) {
       VerifyAdamHeap(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--window-pump")) {
+      VerifyWindowPump(test);
       vm.Quit();
       return 0;
     }

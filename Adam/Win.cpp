@@ -119,13 +119,13 @@ extern "C" void CtrlAltGCpp(int64_t sc)
   PopUpCpp(sc & SCF_SHIFT ? "WinGrid(OFF);" : "WinGrid(ON);", nullptr, nullptr);
 }
 
-static CTask *ext_ASCII_task;
+CTask *ext_ASCII_task;
 extern "C" void ExtendedASCIIHC();
 extern "C" void CtrlAltAHC();
 extern "C" void PostMsgCpp(CTask *task, int64_t msg_code, int64_t arg1,
                           int64_t arg2, int64_t flags);
 
-extern "C" void ExtendedASCIICpp(int64_t)
+extern "C" void ExtendedASCIICpp()
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)

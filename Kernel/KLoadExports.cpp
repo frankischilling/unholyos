@@ -25,6 +25,8 @@ static_assert(offsetof(CTask, hash_table) == 0x3D0 &&
 static_assert(sizeof(CD3) == 24 && offsetof(CD3, x) == 0 &&
               offsetof(CD3, y) == 8 && offsetof(CD3, z) == 16);
 
+extern CTask *ext_ASCII_task;
+
 extern "C" {
 extern uint8_t SYS_STAFF_MODE_FLAG, SYS_HEAP_DBG_FLAG;
 extern const uint8_t SYS_KERNEL_END[];
@@ -317,6 +319,8 @@ void Mat4x4EquHC(),Mat4x4NewHC(),Mat4x4MulMat4x4EquHC(),Mat4x4MulMat4x4NewHC();
 void Mat4x4RotXHC(),Mat4x4RotYHC(),Mat4x4RotZHC(),Mat4x4ScaleHC();
 void Mat4x4TranslationEquHC(),Mat4x4TranslationAddHC(),DCSymmetrySetHC();
 void RefreshHC(),WinQueIPMsgsHC(),WinCalcIdlesHC();
+void WinMgrSleepHC(),WinKeyNavMenuHC();
+[[noreturn]] void WinMgrTaskEntry();
 void ScanCharHC(),ScanKeyHC(),GetKeyHC(),GetCharHC();
 void _HASH_REM_DEL(), SysSymImportsResolveHC(), LoadPass2HC(), LoadHC();
 void DocNewHC(), DocRstHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC(),
@@ -367,6 +371,7 @@ void WinHorzHC(), WinVertHC(), TextCharHC(), TextLenStrHC(), TextLenAttrHC(),
     TextLenAttrStrHC(), TextPrintHC(), TextRectHC(), TextBorderHC(), WinZBufUpdateHC();
 void WinRefocusHC(), WinToTopHC(), WinFocusHC(), WinTileHorzHC(), WinTileVertHC(), WinMaxHC();
 void DrawProgressBarsHC(), DrawWinGridHC(), WinGridHC(), DrawMsHC();
+void CtrlAltGHC(),ExtendedASCIIHC(),CtrlAltAHC();
 void WinFinalUpdateHC(), WinMsUpdateHC(), WinOnTopWindowsHC();
 void WinScrollNullHC(), WinScrollRestoreHC();
 void CtrlFindUniqueHC(), CtrlInsideHC(), WinScrollsInitHC();

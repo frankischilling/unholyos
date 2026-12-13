@@ -343,6 +343,7 @@ static void PrintBootUsage(const char *program)
             << " --task-report[-reference] qemu image.iso capture-dir [cpu-count]\n"
             << " --mouse-state[-reference] qemu image.iso capture-dir\n"
             << " --window-overlays[-reference] qemu image.iso capture-dir\n"
+            << " --window-pump[-reference] qemu image.iso capture-dir\n"
             << " --directory-reports[-reference] qemu image.iso capture-dir\n"
             << " --heap-log-native[-reference] qemu image.iso capture-dir [cpu-count]\n"
             << " --memory-report[-reference] qemu image.iso capture-dir [cpu-count]\n"
