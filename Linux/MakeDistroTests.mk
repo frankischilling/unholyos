@@ -128,6 +128,13 @@ $(MULTICORE_DEMO_TESTS): test-multicore-demos-%: $(ISO) $(BOOT_TEST)
 
 test: $(MULTICORE_DEMO_TESTS)
 
+TASK_CLEANUP_TESTS := test-task-cleanup-1 test-task-cleanup-2
+.PHONY: $(TASK_CLEANUP_TESTS)
+$(TASK_CLEANUP_TESTS): test-task-cleanup-%: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --task-cleanup "$(QEMU)" $(ISO) $(BUILD)/task-cleanup-$* $*
+
+test: $(TASK_CLEANUP_TESTS)
+
 RANGE_DEMO_TESTS := test-range-demos-1 test-range-demos-4
 .PHONY: $(RANGE_DEMO_TESTS)
 $(RANGE_DEMO_TESTS): test-range-demos-%: $(ISO) $(BOOT_TEST)

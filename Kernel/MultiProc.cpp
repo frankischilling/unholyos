@@ -5,7 +5,6 @@ constexpr uint32_t LAPIC_APIC_ID = 0xFEE00020, LAPIC_LDR = 0xFEE000D0,
                    LAPIC_ICR_LOW = 0xFEE00300, LAPIC_ICR_HIGH = 0xFEE00310,
                    LAPIC_LVT_ERR = 0xFEE00370;
 constexpr uint32_t LAPICF_APIC_ENABLED = 0x100;
-constexpr uint64_t RFLAGG_NORMAL = 0x202;
 constexpr size_t MEM_INTERRUPT_STK = MEM_DFT_STK;
 
 extern "C" {
@@ -13,7 +12,8 @@ extern uint8_t COREAP_16BIT_INIT[], AP_GDT_PTR[], COREAP_16BIT_INIT_END[];
 uint64_t mp_cnt_initial = 1, mp_cnt_lock = 1;
 uint32_t mp_admission_closed, mp_start_ready;
 CCPU *mp_sipi_cpus;
-void CoreAPSethInitHC();
+void CoreAPSethInitHC(), CoreAPSethTaskHC();
+[[noreturn]] void _TASK_CONTEXT_RESTORE();
 }
 
 static volatile uint32_t &LAPIC(uint32_t reg)
@@ -162,18 +162,28 @@ bool Core0TaskInit()
   return true;
 }
 
+extern "C" [[noreturn]] void CoreAPSethTaskCpp()
+{
+  auto *task = CurrentTask();
+  for (;;) {
+    asm volatile("sti" : : : "memory");
+    do {
+      TaskKillDying();
+    } while (JobRunOne(GetRFlags(), task->srv_ctrl));
+    asm volatile("cli" : : : "memory");
+    // Check the queue again under the lock before marking Seth asleep.
+    if (TaskJobIdle(task)) {
+      _YIELD();
+      __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
+    }
+  }
+}
+
 extern "C" [[noreturn]] void CoreAPSethInitCpp()
 {
   MPAPICInit();
-  auto *task = CurrentTask();
-  // Each application processor waits on its own Seth task and run queue.
-  for (;;) {
-    asm volatile("sti" : : : "memory");
-    JobsHndlrCpp(RFLAGG_NORMAL, task);
-    asm volatile("cli" : : : "memory");
-    if (TaskJobIdle(task))
-      _YIELD();
-  }
+  CurrentTask()->rip = reinterpret_cast<uintptr_t>(CoreAPSethTaskHC);
+  _TASK_CONTEXT_RESTORE();
 }
 
 void Core0Init()
@@ -194,7 +204,7 @@ void Core0Init()
   MPAPICInit();
 }
 
-void Core0StartMP()
+extern "C" void Core0StartMP()
 {
   auto *bsp = CurrentCPU();
   if (!bsp->tss)

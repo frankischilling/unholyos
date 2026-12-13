@@ -7,7 +7,7 @@ HOSTCXX := g++
 QEMU := qemu-system-x86_64
 QEMU_AUDIODEV ?= sdl,id=spk
 HOSTCXXFLAGS := -std=c++20 -O2 -Wall -Wextra -Werror
-KERNEL_A_HEADERS := Kernel/KernelA.hpp Kernel/KernelAGraphics.hpp Kernel/KernelAPoints.hpp
+KERNEL_A_HEADERS := Kernel/KernelA.hpp Kernel/KernelAMultiProc.hpp Kernel/KernelAGraphics.hpp Kernel/KernelAPoints.hpp
 KERNEL_SOURCE_LISTS := Kernel/BlkDev/MakeBlkDev.mk Kernel/Mem/MakeMem.mk Kernel/SerialDev/MakeSerialDev.mk Adam/Opt/Boot/MakeBoot.mk
 ADAM_SOURCE_LISTS := Adam/AutoComplete/MakeAC.mk Adam/ABlkDev/MakeABlkDev.mk Adam/Opt/Utils/MakeUtils.mk
 include $(KERNEL_SOURCE_LISTS) $(ADAM_SOURCE_LISTS)

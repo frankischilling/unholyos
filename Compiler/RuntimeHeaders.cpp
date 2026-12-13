@@ -109,6 +109,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     SortPtrCmpFn,
     VoidFn,
     SpawnFn,
+    JobFn,
     VariadicI64Fn,
   };
   CHashClass *types[]{
@@ -218,10 +219,12 @@ bool CmpRuntimeHeaders(CHashTable *table)
   static_assert(sizeof(CHeaderArg) == 19);
   enum : uint8_t {
     NO_HELP_INDEX, TOS_HELP_INDEX, WINDOWS_HELP_INDEX, MOUSE_HELP_INDEX,
-    MOUSE_PTR_HELP_INDEX
+    MOUSE_PTR_HELP_INDEX, MULTICORE_HELP_INDEX, MP_BOOT_HELP_INDEX,
+    MP_JOB_HELP_INDEX, TASK_HELP_INDEX
   };
   constexpr const char *help_indexes[]{nullptr, "Misc/TOS", "Windows", "Mouse",
-                                       "Mouse/Ptr"};
+                                       "Mouse/Ptr", "MultiCore", "MultiCore;Boot",
+                                       "MultiCore;Job/Exe;Task/Job/Exe", "Task"};
   static constexpr struct
   {
     const char *name;
@@ -799,10 +802,6 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"TaskMsg", JobPtr, FF_RET1, {{"srv", TaskPtr}, {"master", TaskPtr}, {"msg_code", I64}, {"arg1", I64}, {"arg2", I64}, {"flags", I64}}},
       {"JobResScan", Bool, FF_RET1, {{"rqst", JobPtr, true}, {"_res", I64Ptr, true}}},
       {"JobResGet", I64, FF_RET1, {{"rqst", JobPtr, true}}},
-      {"JobQue", JobPtr, FF_RET1,
-       {{"fp_addr", U8Ptr}, {"data", U8Ptr, true}, {"target_cpu", I64, true, 1},
-        {"flags", I64, true, JOBF_FREE_ON_COMPLETE}, {"job_code", I64, true, JOBT_CALL},
-        {"aux_str", U8Ptr, true}, {"aux1", I64, true}, {"aux2", I64, true}}},
       {"TaskWait", U0, FF_RET1, {{"task", TaskPtr, true}, {"cmd_line_pmt", Bool, true}}},
       {"PostMsg", U0, FF_RET1, {{"task", TaskPtr}, {"msg_code", I64}, {"arg1", I64}, {"arg2", I64}, {"flags", I64, true}}},
       {"PostMsgWait", U0, FF_RET1, {{"task", TaskPtr}, {"msg_code", I64}, {"arg1", I64}, {"arg2", I64}, {"flags", I64, true}}},
@@ -849,10 +848,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"ProfCompare", I64, FF_RET1, {{"i1", U8Ptr}, {"i2", U8Ptr}}},
       {"ProfRep", U0, FF_RET1, {{"filter_cnt", I64, true, 1}, {"leave_it", Bool, true}}},
       {"PCIRep", U0, FF_RET1, {}},
-      {"MPInt", U0, FF_RET1, {{"num", U8}, {"cpu_num", I64, true, 1}}},
-      {"MPIntAll", U0, FF_RET1, {{"num", U8}}},
-      {"MPNMInt", U0, FF_RET1, {}},
-      {"MPHalt", U0, FF_RET1, {}},
+#include "RuntimeMultiProc.inc"
       {"TSSBusy", U0, FF_RET1, {{"tr", I64}, {"val", Bool, true}}},
       {"IntEntryGet", U8Ptr, FF_RET1, {{"irq", I64}}},
       {"IntEntrySet", U8Ptr, FF_RET1,
@@ -1683,10 +1679,6 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"fp_addr", U8Ptr}, {"data", U8Ptr, true}, {"task_name", U8Ptr, true},
         {"target_cpu", I64, true, UINT64_MAX}, {"parent", TaskPtr, true},
         {"stk_size", I64, true}, {"flags", I64, true, JOBF_ADD_TO_QUE}}},
-      {"SpawnQue", TaskPtr, FF_RET1,
-       {{"fp_addr", SpawnFn}, {"data", U8Ptr, true}, {"task_name", U8Ptr, true},
-        {"target_cpu", I64}, {"parent", TaskPtr, true}, {"stk_size", I64, true},
-        {"flags", I64, true, JOBF_ADD_TO_QUE}}},
       {"Exit", U0, FF_RET1, {}},
       {"Help", U0, FF_RET1, {}},
       {"TaskValidate", Bool, FF_RET1, {{"task", TaskPtr}}},
@@ -1699,7 +1691,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"IsSuspended", Bool, FF_RET1, {{"task", TaskPtr, true}}},
       {"TaskQueIns", U0, FF_RET1, {{"task", TaskPtr}, {"pred", TaskPtr, true}}},
       {"TaskQueRem", U0, FF_RET1, {{"task", TaskPtr}}},
-      {"TaskKillDying", U0, FF_RET1, {}},
+      {.name="TaskKillDying", .result=U0, .flags=FF_RET1, .args={},
+       .help_index=TASK_HELP_INDEX, .published=false},
       {"SingleUser", Bool, FF_RET1, {{"val", Bool}}},
       {"IsSingleUser", Bool, FF_RET1, {}},
       {"LowPass1", F64, FF_RET1,
@@ -1921,9 +1914,9 @@ bool CmpRuntimeHeaders(CHashTable *table)
         } else if (arg.type == VoidFn) {
           result = types[U0];
           count = 0;
-        } else if (arg.type == SpawnFn) {
+        } else if (arg.type == SpawnFn || arg.type == JobFn) {
           names[0] = "data";
-          result = types[U0];
+          result = types[arg.type == SpawnFn ? U0 : I64];
           count = 1;
         } else if (arg.type == VariadicI64Fn) {
           result = types[I64];

@@ -1367,7 +1367,7 @@ static bool CmpCtrlData(CHashTable *table, CHashClass *task)
 static bool CmpClassReportData(CHashTable *table, CHashClass &task)
 {
   auto *cpu = CmpKernelClass(table, "CCPU", sizeof(CCPU));
-  auto *dying = CmpKernelClass(table, "CTaskDying", sizeof(CTaskDying));
+  auto *dying = CmpKernelClass(table, "CTaskDying", sizeof(CTaskDying), false);
   auto *tss = CmpKernelClass(table, "CTSS", sizeof(CTSS));
   auto *fpu = CmpKernelClass(table, "CFPU", sizeof(CFPU), false);
   auto *fixed = CmpKernelClass(table, "CSysFixedArea", sizeof(CSysFixedArea));

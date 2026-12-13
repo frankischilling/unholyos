@@ -578,6 +578,8 @@ static bool CmpFillHash(CHashTable *table)
       {"SPT_ARROW","26"}, {"SPT_TEXT","27"}, {"SPT_TEXT_BOX","28"},
       {"SPT_TEXT_DIAMOND","29"},
       {"JIFFY_FREQ","1000"}, {"TASKf_NONTIMER_RAND","14"},
+      {"DYING_JIFFIES","ToI64(JIFFY_FREQ/5)"},
+      {"CPUf_RAN_A_TASK","0"}, {"CPUf_DYING_TASK_QUE","1"},
       {"RLf_16BIT","0"}, {"RLf_VGA","1"}, {"RLf_32BIT","2"}, {"RLf_PATCHED","3"},
       {"RLf_16MEG_SYS_CODE_BP","4"}, {"RLf_64BIT","5"}, {"RLf_16MEG_ADAM_HEAP_CTRL","6"},
       {"RLf_FULL_HEAPS","7"}, {"RLf_RAW","8"}, {"RLf_INTERRUPTS","9"}, {"RLf_BLKDEV","10"},

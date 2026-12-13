@@ -242,6 +242,7 @@ void SpawnHC(), SpawnQueHC(), TaskValidateHC(), SuspendHC(), IsSuspendedHC();
 void BirthWaitHC(), DeathWaitHC();
 void TaskQueInsHC(), TaskQueRemHC(), SingleUserHC(), IsSingleUserHC(), RebootHC();
 void TaskKillDyingHC();
+void Core0StartMPHC(), CoreAPSethTaskHC();
 void _TASK_CONTEXT_RESTORE(), _TASK_END_NOW();
 void JobDelHC(),TaskRstAwaitingMsgHC(),TaskExeHC(),TaskTextHC();
 void TaskMsgHC(),JobResScanHC(),JobResGetHC(),TaskWaitHC(),JobQueHC();

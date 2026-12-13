@@ -373,6 +373,7 @@ static void PrintBootUsage(const char *program)
             << " --primes[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --range-demos[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --multicore-demos[-reference] qemu image.iso capture-dir cpu-count\n"
+            << " --task-cleanup[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --mp-radix[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --compiler-lectures[-reference] qemu image.iso capture-dir\n"
             << " --mini-compiler[-reference] qemu image.iso capture-dir\n"
