@@ -1753,6 +1753,7 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
   const bool interrupt = fun && (fun->cls.flags & FF_INTERRUPT);
   const auto frame_size=fun ? static_cast<int32_t>(-fun->cls.size) : 0;
   if (fun) {
+    CCodeOut::CSourceLine line(out, coc.enter_line);
     out.Bytes(0x55,0x48,0x8B,0xEC); // PUSH RBP / MOV RBP,RSP
     if (frame_size)
       out.StackAdjust(-frame_size);

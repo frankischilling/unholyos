@@ -773,7 +773,7 @@ struct CCodeCtrl
   CIntermediateCode *code = nullptr;
   CAsm *asm_first = nullptr;
   CCmpCtrl *cmp = nullptr;
-  uint32_t min_line = 0, max_line = 0, lock_cnt = 0;
+  uint32_t min_line = 0, max_line = 0, enter_line = 0, lock_cnt = 0;
   uint32_t first = NO_IC, last = NO_IC;
   bool failed = false, has_misc_data = false, trace_present = false;
 

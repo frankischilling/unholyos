@@ -200,8 +200,11 @@ public:
   CPrsStmt(CCmpState &state, CCodeCtrl &coc) : state(state), cc(state.cc), coc(coc)
   {
     coc.cmp=&cc;
-    if (cc.htc.fun)
+    if (cc.htc.fun) {
       leave = coc.LabelNew();
+      if (leave != NO_IC)
+        coc.enter_line = coc.code[leave].line_num;
+    }
   }
 
   bool Body()
@@ -211,6 +214,11 @@ public:
     if (cc.htc.fun->return_class->size && !has_return)
       LexWarn(cc, "Function should return val ");
     coc.Append(leave);
+    // PrsStmt.HC consumes '}' before adding the common exit label. Our
+    // parser delays Lex so a following #exe runs at the right time.
+    const auto line = cc.lex_include_stk->line_num;
+    if (leave != NO_IC && line > 0 && uint64_t(line) <= UINT32_MAX)
+      coc.code[leave].line_num = line;
     return !coc.failed;
   }
 

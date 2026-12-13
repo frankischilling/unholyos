@@ -235,6 +235,17 @@ table starts at the function entry and ends with the code-size sentinel
 used by `Compiler/OptPass789A.HC`. Expression-level addresses and assembly
 source maps still need coverage.
 
+`Compiler/PrsStmt.HC::PrsFun` emits `IC_ENTER` after parsing the
+arguments. It emits the common exit label and `IC_LEAVE` after
+`PrsStmt` consumes the closing brace. `CPrsStmt` saves the lexer line
+for entry before parsing the body. It takes the exit line from the
+input position after the brace, preserving the timing of a following
+`#exe`. `EmitFunction` in `Compiler/BackC.cpp` associates the prologue
+with the saved line. This lets a split signature and its opening brace
+share an address. As in `Adam/AHash.HC::MapFileLoad`, a zero offset
+stays zero when a module loads. `FrameLineProbe.HC` checks both the
+first function at offset zero and a later function with a split header.
+
 `Compiler/PrsStmt.cpp` follows `PrsFunJoin` and `PrsGlblVarLst` for
 typed declarations. The expression parser and back end retain the
 declared types at call and data access sites. The AOT writer uses
