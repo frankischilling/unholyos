@@ -34,48 +34,65 @@ static void AdamSourceDel(CHashTable *table, CHashTable *kernel)
   }
 }
 
-static bool AdamMemAOTHeaders(CHashTable *table)
+// Cmp owns its class records. Resolve the scalar and pointer types again
+// in its table, keeping the parameter names and defaults from Adam.
+static CHashClass *AdamAOTType(CHashTable *table,const CHashClass *cls)
 {
+  if (!cls)
+    return nullptr;
+  const auto stars=cls->ptr_stars_cnt;
+  const auto *name=(cls-stars)->sym.hash.str;
+  auto *type=name ? FindType(name,table) : nullptr;
+  return type ? type+stars : nullptr;
+}
+
+static bool AdamAOTHeader(CHashTable *table,const char *name,uint32_t argc)
+{
+  const auto *source=reinterpret_cast<const CHashFun *>(
+      HashSingleTableFind(name,adam_source_table,HTT_FUN));
+  if (!source || !source->exe_addr || source->arg_cnt!=argc ||
+      !FunPopsArgs(*source) || (source->cls.flags&FF_DOT_DOT_DOT))
+    return false;
+  auto *result=AdamAOTType(table,source->return_class);
+  auto *fun=result ? PrsFunNew() : nullptr;
+  if (!fun)
+    return false;
   auto *heap=CurrentTask()->data_heap;
-  CHashClass *types[]{FindType("CTask",table)+1,FindType("Bool",table)};
-  const char *names[]{"TaskMemAlloced","TaskMemUsed"};
-  for (const auto *name : names) {
-    auto *source=reinterpret_cast<const CHashFun *>(
-        HashSingleTableFind(name,adam_source_table,HTT_FUN));
-    if (!source || !source->exe_addr || source->arg_cnt!=2 || !FunPopsArgs(*source))
+  auto &hash=fun->cls.sym.hash;
+  hash.type=HTT_FUN|(source->cls.sym.hash.type&HTF_PUBLIC);
+  hash.str=StrNew(name,heap);
+  const auto *arg=source->cls.member_lst_and_root;
+  for (;fun->arg_cnt<argc;fun->arg_cnt++,arg=arg->next) {
+    auto *type=arg ? AdamAOTType(table,arg->member_class) : nullptr;
+    auto *str=type && hash.str && arg->str ? StrNew(arg->str,heap) : nullptr;
+    auto *member=str ? MemberAdd(fun->cls,str,*type,16+8*fun->arg_cnt) : nullptr;
+    if (!member) {
+      Free(str);
+      HashDel(&hash);
       return false;
-    auto *fun=PrsFunNew();
-    if (!fun)
-      return false;
-    auto &hash=fun->cls.sym.hash;
-    hash.type=HTT_FUN|HTF_PUBLIC;
-    hash.str=StrNew(name,heap);
-    const auto *arg=source->cls.member_lst_and_root;
-    for (auto *type : types) {
-      auto *str=arg && hash.str ? StrNew(arg->str,heap) : nullptr;
-      auto *member=str ? MemberAdd(fun->cls,str,*type,16+8*fun->arg_cnt) : nullptr;
-      if (!member) {
-        Free(str);
-        HashDel(&hash);
-        return false;
-      }
-      member->flags|=arg->flags&MLF_DFT_AVAILABLE;
-      member->dft_val=arg->dft_val;
-      arg=arg->next;
-      fun->arg_cnt++;
     }
-    fun->cls.flags=FF__EXTERN|FF_RET1;
-    fun->return_class=FindType("I64",table);
-    fun->exe_addr=source->exe_addr;
-    HashAdd(&hash,table);
+    member->flags|=arg->flags&MLF_DFT_AVAILABLE;
+    member->dft_val=arg->dft_val;
   }
+  fun->cls.flags=FF__EXTERN|FF_RET1;
+  fun->return_class=result;
+  fun->exe_addr=source->exe_addr;
+  HashAdd(&hash,table);
   return true;
 }
 
 bool AdamAOTHeaders(CHashTable *table)
 {
-  return !adam_source_table || (GrAOTHeaders(adam_source_table,table) &&
-                                AdamMemAOTHeaders(table));
+  if (!adam_source_table)
+    return true;
+  if (!GrAOTHeaders(adam_source_table,table) ||
+      !AdamAOTHeader(table,"TaskMemAlloced",2) ||
+      !AdamAOTHeader(table,"TaskMemUsed",2))
+    return false;
+  for (const auto &adapter : adam_ode_adapters)
+    if (!AdamAOTHeader(table,adapter.name,adapter.arg_cnt))
+      return false;
+  return true;
 }
 
 bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags)

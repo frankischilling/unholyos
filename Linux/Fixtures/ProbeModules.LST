@@ -21,6 +21,7 @@ PagePoolProbe
 DefaultHeapPoolProbe
 HeapLogProbe
 MemoryReportProbe
+ODEImportProbe
 PromptCompilerProbe
 CmpControlProbe
 StackGrowthProbe

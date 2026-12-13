@@ -7463,9 +7463,14 @@ control bytes, lookahead, echo and transitions between input buffers.
 `Lex`. The DVD includes Terry A. Davis's original
 `Demo/Templates/Lex1.HC` and `Demo/Templates/Registry1.HC`.
 
-`Adam/MakeAdam.cpp` supplies the AOT signatures of `TaskMemAlloced`
-and `TaskMemUsed` from `Adam/AMem.HC`. A loaded module resolves
-those names to the native entries bound to the Adam source declarations.
+`Adam/MakeAdam.cpp` imports `TaskMemAlloced` and `TaskMemUsed` from
+`Adam/AMem.HC` along with `LowPass1` and the 27 solver routines
+from `Adam/AMathODE.HC`.
+`Cmp` has its own class table. `AdamAOTHeaders` looks up each return
+and argument type in that table, preserving pointer depth, parameter
+names and default values. The loader resolves the imports to Adam's
+native entries. In particular, `Adam/Opt/Utils/MemRep.HC` calls
+`ODESize` when counting memory used by an active solver.
 
 ## Adam CPU report and server loop
 

@@ -107,11 +107,12 @@ static std::string_view ProgramOutput(std::string_view serial, const char *path,
   auto finish = std::string("UnholyOS: finished ") + path +
                 ", checks 0x000000000000000" + checks + "\r\n";
   auto begin = serial.find(start);
-  Check(begin != std::string::npos, "Missing native HolyC source program");
+  Check(begin != std::string::npos,
+        (std::string("Missing execution marker for ") + path).c_str());
   begin += start.size();
   auto end = serial.find(finish, begin);
   Check(end != std::string::npos,
-        "The native HolyC source program or heap cleanup failed");
+        (std::string("Execution or heap cleanup failed for ") + path).c_str());
   return serial.substr(begin, end - begin);
 }
 

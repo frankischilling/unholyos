@@ -357,6 +357,8 @@ constexpr CTextProbe processor_services_probes[]{
      "Heap log ", "DONE", "Heap log 7F DONE\n"},
     {"memory-report", "/MemoryReportProbe.HC", "/MemoryReportProbe.BIN.Z",
      "Memory report ", "DONE", "Memory report FF DONE\n"},
+    {"ode-imports", "/ODEImportProbe.HC", "/ODEImportProbe.BIN.Z",
+     "ODE imports ", "DONE", "ODE imports 7F DONE\n"},
     {"prompt-compiler", "/PromptCompilerProbe.HC", "/PromptCompilerProbe.BIN.Z",
      "Prompt compiler ", "DONE", "Prompt compiler 7F DONE\n"},
     {"cmp-control", "/CmpControlProbe.HC", "/CmpControlProbe.BIN.Z",
