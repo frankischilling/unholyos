@@ -2088,6 +2088,15 @@ accepted in function bodies, `for` initializers, and `for` increments.
 The increment accepts a statement, including a block or conditional.
 `PrsStmt.cpp::PrsLoop` parses it before the body and links its instructions
 after the body, as `PrsFor` does in `Compiler/PrsStmt.HC`.
+
+The lexer position determines which line the debugger marks for a branch.
+`PrsIf` reads the first token after `else` before it emits the jump and
+the alternative label. `PrsFor` emits its conditional branch at the second
+semicolon. `PrsDoWhile` records the branch and the break label at the
+closing parenthesis. `BranchLineProbe.HC` puts those tokens on separate
+lines, compares the JIT and loaded module maps with TempleOS and runs
+both paths through the generated code.
+
 The loop and switch body supply their own `break` target. `if` and ordinary
 blocks retain it, whereas `lock`, `try` and `catch` start without an
 enclosing target. This follows `PrsStmt` and `PrsTryBlk` in the pinned
