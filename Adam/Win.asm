@@ -24,7 +24,7 @@ HOLYC_CPP DrawProgressBarsHC,DrawProgressBars,1
 HOLYC_CPP DrawWinGridHC,DrawWinGrid,1
 HOLYC_CPP WinGridHC,WinGridCpp,1
 HOLYC_CPP CtrlAltGHC,CtrlAltGCpp,1
-HOLYC_CPP ExtendedASCIIHC,ExtendedASCIICpp,1
+HOLYC_CPP ExtendedASCIIHC,ExtendedASCIICpp,0
 HOLYC_CPP CtrlAltAHC,CtrlAltACpp,1
 HOLYC_CPP WinScrollNullHC,WinScrollNullCpp,2
 HOLYC_CPP WinScrollRestoreHC,WinScrollRestoreCpp,2

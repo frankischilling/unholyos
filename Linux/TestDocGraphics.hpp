@@ -554,7 +554,8 @@ inline void CCharacterGraphicsTest::RunControlCaptureOrigin()
     upload("Linux/Fixtures/ControlCaptureOriginProbe.HC", true);
   else
     cmd(R"(ExeFile2("::/ControlCaptureOriginProbe.HC");0;)");
-  cmd("CaptureAddresses;");
+  // JIT globals can reuse heap bytes. Only the later E key should arm a throw.
+  cmd("MemSet(capture_abort,0,sizeof(capture_abort));CaptureAddresses;");
   const auto mouse = addresses("CAPMS ", {16, 1, 1});
   const auto fields = addresses("CAPST ", {128, 8, 8});
   const auto abort = addresses("CAPEX ", {72, 1, 8});

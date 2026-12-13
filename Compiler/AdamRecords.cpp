@@ -380,10 +380,13 @@ static bool CmpMouseData(CHashTable *table)
       return false;
   }
   return CmpKernelGlobal(table, "ms", state, &ms) &&
-         CmpKernelGlobal(table, "ms_last", state, last) &&
-         CmpKernelGlobal(table, "old_ms", state, old) &&
+         CmpKernelGlobal(table, "ms_last", state, last, 0, nullptr, nullptr,
+                         false) &&
+         CmpKernelGlobal(table, "old_ms", state, old, 0, nullptr, nullptr,
+                         false) &&
          CmpKernelGlobal(table, "ms_hard", hard, &ms_hard) &&
-         CmpKernelGlobal(table, "ms_hard_last", hard, hard_last) &&
+         CmpKernelGlobal(table, "ms_hard_last", hard, hard_last, 0, nullptr,
+                         nullptr, false) &&
          CmpKernelGlobal(table, "ms_grid", grid, &ms_grid);
 }
 
@@ -793,7 +796,10 @@ static bool CmpDCData(CHashTable *table)
       return false;
     }
   }
-  return CmpKernelGlobal(table, "winmgr", wm, &winmgr);
+  auto *ascii_task = reinterpret_cast<CTask **>(CmpSysExport("ext_ASCII_task"));
+  return CmpKernelGlobal(table, "winmgr", wm, &winmgr) && ascii_task &&
+         CmpKernelGlobal(table, "ext_ASCII_task", task, ascii_task, 0, nullptr,
+                         nullptr, false);
 }
 
 static bool CmpScrnCastData(CHashTable *table)

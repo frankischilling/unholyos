@@ -227,9 +227,6 @@ static int64_t MenuEntryWidth(const CMenuEntry *entry)
 bool MenuKeyStart()
 {
   CMemLock lock(menu_flags);
-  auto *focus=sys_focus_task;
-  if (!TaskValidateCpp(focus) || (focus->win_inhibit & WIF_FOCUS_TASK_MENU))
-    return false;
   auto *task=MenuTask();
   key_menu=task ? task->cur_menu : nullptr;
   return key_menu!=nullptr;

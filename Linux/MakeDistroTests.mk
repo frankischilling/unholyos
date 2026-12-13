@@ -264,6 +264,12 @@ test-window-overlays: $(ISO) $(BOOT_TEST)
 
 test: test-window-overlays
 
+.PHONY: test-window-pump
+test-window-pump: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --window-pump "$(QEMU)" $(ISO) $(BUILD)/window-pump
+
+test: test-window-pump
+
 .PHONY: test-directory-reports
 test-directory-reports: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --directory-reports "$(QEMU)" $(ISO) $(BUILD)/directory-reports
