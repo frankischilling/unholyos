@@ -141,20 +141,16 @@ static uint8_t *FileReadFound(const CDrv &dv, const CRedSeaDirEntry &entry,
   auto *data = MAlloc(storage + 1, hc);
   if (!data)
     return nullptr;
+  // The guest reads complete sectors and then terminates at the logical size.
+  auto extent = entry;
+  extent.size = storage;
   bool okay;
-  if (dv.fs_type==FSt_ISO9660) {
-    auto extent=entry;
-    extent.size=storage;
-    okay=ISO1FileRead(dv,extent,0,data,storage);
-  }
-  else {
-    // The guest whole-file API reads complete sectors, including the final
-    // partial sector, then terminates the logical file at entry.size.
-    auto extent=entry;
-    extent.size=storage;
-    okay=dv.fs_type==FSt_FAT32?FAT32FileRead(dv,extent,0,data,storage):
-                              RedSeaFileRead(dv,extent,0,data,storage);
-  }
+  if (dv.fs_type == FSt_ISO9660)
+    okay = ISO1FileRead(dv, extent, 0, data, storage);
+  else if (dv.fs_type == FSt_FAT32)
+    okay = FAT32FileRead(dv, extent, 0, data, storage, block_storage);
+  else
+    okay = RedSeaFileRead(dv, extent, 0, data, storage);
   if (!okay) {
     Free(data);
     return nullptr;
@@ -175,6 +171,27 @@ static bool RawFileDrive(CDrv *dv,int64_t fs_type)
 
 // These internal HolyC entries operate on an explicit directory and exact
 // leaf name. They do not expand archives, search parents or cache payloads.
+uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
+                       uint64_t flags, int64_t fs_type)
+{
+  if (flags & ~FUG_FILE_FIND)
+    RaiseHolyC(0x465546); // FUF
+  if (!res)
+    return false;
+  MemSet(res, 0, sizeof(*res));
+  if (!RawFileDrive(dv, fs_type) || !name)
+    return false;
+  if (!FileNameChk(name)) {
+    FileNameError(name);
+    return false;
+  }
+  CRedSeaDirEntry entry;
+  if (!FsFileFind(*dv, dir, name, entry, flags))
+    return false;
+  MemCpy(&res->attr, &entry, sizeof(entry));
+  return true;
+}
+
 uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
                        size_t *size,uint64_t *attr,int64_t fs_type)
 {

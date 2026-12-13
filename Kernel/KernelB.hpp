@@ -810,6 +810,8 @@ bool RedSeaFileFind(const CDrv &dv, uint64_t dir, const char *name,
                     CRedSeaDirEntry &entry,uint64_t flags);
 bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
                     uint8_t *buf, size_t bytes);
+uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
+                       uint64_t flags, int64_t fs_type);
 uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
                        size_t *size,uint64_t *attr,int64_t fs_type);
 uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
@@ -828,7 +830,7 @@ bool BlkWriteZero(CDrv &dv, uint64_t blk, uint64_t cnt);
 bool FAT32FileFind(const CDrv &dv, uint64_t dir, const char *name,
                    CRedSeaDirEntry &entry,uint64_t flags);
 bool FAT32FileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
-                   uint8_t *buf, size_t bytes);
+                   uint8_t *buf, size_t bytes, bool whole = false);
 bool FAT32FilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, const char *directory,
                     const char *mask, uint64_t flags, CDirEntry *parent,
                     CDirEntry *&res, uint64_t &dir_size);

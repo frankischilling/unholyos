@@ -229,6 +229,12 @@ bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
           DrvReadBytes(dv, buf, entry.clus * BLK_SIZE + pos, bytes));
 }
 
+extern "C" uint64_t RedSeaFileFindCpp(CDrv *dv, int64_t dir, const char *name,
+                                      CDirEntry *res, uint64_t flags)
+{
+  return FsRawFileFind(dv, dir, name, res, flags, FSt_REDSEA);
+}
+
 extern "C" uint8_t *RedSeaFileReadCpp(CDrv *dv,const char *cur_dir,const char *name,
                                      size_t *size,uint64_t *attr)
 {
