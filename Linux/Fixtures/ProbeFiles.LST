@@ -43,6 +43,7 @@ FileBackedRedSeaNativeProbe
 NestedRedSeaProbe
 RedSeaFreeListProbe
 RedSeaISOImageProbe
+NestedRedSeaSetup
 NestedRedSeaNativeProbe
 OpticalImageProbe
 ListUtilitiesProbe

@@ -763,12 +763,7 @@ static void BootStagedLoadReport(const CDrv &dvd, const char *probe,
 {
   CRedSeaDirEntry entry;
   size_t prefix;
-  if (!RedSeaFileLookup(dvd, probe, false, false, entry, prefix) ||
-      MountedDrive('B'))
-    return;
-  auto *bd = BlkDevNextFreeSlotCpp('B', BDT_RAM);
-  bd->max_blk = 2047;
-  if (BlkDevAddCpp(bd, INT64_MIN, false, true) != 1)
+  if (!RedSeaFileLookup(dvd, probe, false, false, entry, prefix))
     return;
   auto *ram = MountedDrive('B');
   if (!ram || ram->bd->type != BDT_RAM || ram->fs_type != FSt_REDSEA)
@@ -1357,8 +1352,11 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
 static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
+  CRedSeaDirEntry fixture;
+  size_t prefix;
   constexpr uint8_t payload[]{0xB8, 42, 0, 0, 0, 0xC3};
   if (!ram ||
+      !RedSeaFileLookup(dvd, "/FixedAsm.HC", false, false, fixture, prefix) ||
       !RedSeaFileWrite(*ram, "/FixedPayload.BIN", payload, sizeof(payload), 0,
                        0) ||
       !BootFileProgramReport(dvd, "/FixedAsm.HC").okay)

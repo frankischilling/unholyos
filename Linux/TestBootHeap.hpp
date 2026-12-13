@@ -648,16 +648,11 @@ static uint64_t VerifyDiskCache(CMonitor &vm, uint64_t disk, uint64_t owner,
                      buckets = 0x2000;
   const uint64_t request =
       pool_bytes >= scale_limit
-          ? 0x40000
-          : 2048 + (0x40000 - 2048) * pool_bytes / scale_limit;
+          ? 0x8000000
+          : 0x80000 + (0x8000000 - 0x80000) * pool_bytes / scale_limit;
   const auto cache = ReadPhysical<4>(vm, disk + 40);
-  if (request < 0x2000) {
-    Check(cache == std::array<uint64_t, 4>{},
-          "Unexpected disk cache allocation below the initialization threshold");
-    return 0;
-  }
   const std::array<uint64_t, 3> sizes{
-      CompilerAllocationSize(request), CompilerAllocationSize(cache_header),
+      BootAllocationSize(request), CompilerAllocationSize(cache_header),
       CompilerAllocationSize(buckets * 2 * 8)};
   BlockRanges allocations;
   for (size_t i = 0; i < sizes.size(); ++i) {
@@ -695,14 +690,14 @@ static uint64_t VerifyDiskCache(CMonitor &vm, uint64_t disk, uint64_t owner,
 }
 
 static uint64_t VerifyDriveSectorCaches(CMonitor &vm, uint64_t disk,
-                                         uint64_t owner,
+                                         uint64_t owner, uint64_t pool_bytes,
                                          const BlockRanges &ranges)
 {
   constexpr uint64_t drive_count = 26, drive_size = 160, sector_size = 512;
   const auto drives = ReadPhysical<1>(vm, disk + 88)[0];
   const auto boot_drive = ReadPhysical<1>(vm, 0x100368)[0];
   auto allocation = [&](uint64_t ptr, uint64_t bytes) {
-    const auto size = CompilerAllocationSize(bytes);
+    const auto size = BootAllocationSize(bytes);
     Check(ptr >= 16 && !(ptr & 7) &&
               std::any_of(ranges.begin(), ranges.end(), [&](const auto &range) {
                 return ptr - 16 >= range.first && ptr - 16 <= range.second &&
@@ -722,8 +717,28 @@ static uint64_t VerifyDriveSectorCaches(CMonitor &vm, uint64_t disk,
       Check(!drv[14] && !drv[17], "Unmounted drive retains a FAT sector allocation");
       continue;
     }
-    // The fixed-area boot tests have no attached writable IDE disk.
-    Check(addr == boot_drive && (drv[1] >> 48) == 1 &&
+    // The fixed-area DVD tests have the RAM drive and no writable IDE disk.
+    if (i == 'B' - 'A') {
+      const auto device = drv[13];
+      Check(device &&
+                ReadPhysical<1>(vm, device + offsetof(CBlkDev, type), 'w')[0] == BDT_RAM,
+            "Expected the startup RAM device on B");
+      const auto ram =
+          ReadPhysical<1>(vm, device + offsetof(CBlkDev, RAM_dsk))[0];
+      const auto blocks = pool_bytes >= 0x80000000
+                              ? 0x40000
+                              : 2048 + (0x40000 - 2048) * pool_bytes / 0x80000000;
+      const auto bytes = allocation(ram, blocks * sector_size);
+      Check(drv[2] == 88 && drv[2] + drv[3] == (bytes - 16) / sector_size &&
+                drv[8] == drv[9] + 1 && drv[9] == drv[2] + CeilDiv(drv[3], 4096),
+            "Invalid boot RAM drive size or RedSea layout");
+      used += bytes;
+      // The fixed-area boot media have no probes that write to B.
+      const auto links = ReadPhysical<2>(vm, addr + offsetof(CDrv, next_free));
+      Check(!links[0] && !links[1], "Unexpected allocation on the startup RAM drive");
+    } else
+      Check(addr == boot_drive, "Unexpected mounted drive");
+    Check((drv[1] >> 48) == 1 &&
               drv[6] == drv[7] && drv[6] > drv[2] &&
               drv[9] >= drv[6] && !drv[14] && !drv[15] &&
               drv[16] <= drv[9] - drv[6],
@@ -731,7 +746,7 @@ static uint64_t VerifyDriveSectorCaches(CMonitor &vm, uint64_t disk,
     used += allocation(drv[17], sector_size);
     ++mounted;
   }
-  Check(mounted == (boot_drive ? 1u : 0u),
+  Check(mounted == (boot_drive ? 2u : 1u),
         "Missing boot drive FAT sector cache");
   std::cout << "Verified mounted drive sector caches " << mounted
             << ", heap bytes " << used << '\n';
@@ -1106,6 +1121,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                       pool ? data.ranges : code.ranges);
   const uint64_t sector_cache_used =
       VerifyDriveSectorCaches(vm, disk, expected_data_hc,
+                              pool ? data_bytes : code_bytes,
                               pool ? data.ranges : code.ranges);
   const uint64_t registry_used =
       desktop ? VerifyRegistryHeap(vm, expected_data_hc, adam) : 0;
@@ -1218,7 +1234,9 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   VerifyCoverage(std::move(code.ranges), {{heap, ram_end}, {code_base, limit}});
 
   if (pool) {
-    Check(data.used == data_used, "Invalid Adam data heap usage");
+    if (data.used != data_used)
+      throw std::runtime_error("Adam data heap used " + std::to_string(data.used) +
+                               " bytes, expected " + std::to_string(data_used));
     data.ranges.insert(data.ranges.end(), data_used_ranges.begin(),
                        data_used_ranges.end());
     uint64_t prev = 0;

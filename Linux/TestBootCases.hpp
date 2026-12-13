@@ -1081,7 +1081,7 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
     Check(std::regex_search(output,match,cache),"Missing default cache report");
     const auto request=std::stoull(match[1].str(),nullptr,16);
     const auto pool=std::stoull(match[2].str(),nullptr,16);
-    constexpr uint64_t min=2048,max=0x40000,limit=0x80000000;
+    constexpr uint64_t min=0x80000,max=0x8000000,limit=0x80000000;
     Check(pool && request==(pool>=limit?max:min+(max-min)*pool/limit),
           "Default cache request did not scale with the available pool");
   }

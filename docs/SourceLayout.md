@@ -5205,8 +5205,19 @@ file-backed images; FAT32 mutation supports explicitly writable ATA devices.
 LRU queue, compact hash sentinels, initialization, insertion and
 invalidation, and `RCache`. The cache key is the drive pointer and
 absolute 512-byte block number. Cache hits do not promote entries;
-`RCache` consumes cached prefixes and suffixes. DVD startup selects
-the pinned distribution's `Scale2Mem(2048,0x40000)` configuration.
+`RCache` consumes cached prefixes and suffixes. The blank cache answer
+in `Misc/DoDistro.HC` selects `Scale2Mem(0x80000,0x8000000)` bytes in
+`Kernel/KCfg.HC::KCfgNew`. The native cache setup in `DskAddDev.cpp`
+uses that request for the call emitted by `Kernel/KMain.HC::SysGlblsInit`.
+
+`Kernel/BlkDev/DskAddDev.cpp::BlkDevsInitAll` mounts drive B before the
+explicit boot device, following the device list in `DskAddDev.HC`.
+`Adam/ABlkDev/Mount.HC::Mount2` sets the RedSea offset to sector 88
+and requests `Scale2Mem(2048,0x40000)` blocks for the DVD configuration.
+`BlkDevAddCpp` derives the last block from `MSize` as in
+`Kernel/BlkDev/DskBlkDev.HC::BlkDevInit`. It formats newly allocated
+memory on cold boot. The reference also checks for an existing volume
+at the allocated address on warm boot. That reuse remains unverified.
 
 The native byte-range write path also keeps other drive views of the
 same device coherent. `DskCacheWriteThrough` checks the affected hash
