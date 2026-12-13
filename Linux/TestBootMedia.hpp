@@ -216,7 +216,12 @@ constexpr const char *adam_sprite_edit_names[]{
     "SpriteTransformBitMap", "SpriteTransformQue",
     "SpritePolyPtPlot", "SpriteQueSelCnt", "SpriteQueSelAll", "GrInit3",
     "PopUpSpriteEd", "EdSpriteNew", "SpritePtQueNew", "SpriteCtrlPtsDraw",
-    "SpriteCtrlPtsMove", "SpriteEd"};
+    "SpriteCtrlPtsMove", "SpriteEd",
+    "PopUpSpriteMain", "PopUpExtents", "SpriteScrnInit", "SMLine", "SMArrow",
+    "SMPlanarSymmetry", "SMRect", "SMScrnBitMap", "SMCircle", "SMEllipse",
+    "SMPolygon", "SMPolyLineFamily", "SMPolyPoint", "SMTextFamily", "SMBitMap",
+    "SMMesh", "SMShiftableMesh", "SMTaskTitleSet", "SpriteMainEd",
+    "EdSpriteIns", "EdSpriteEd"};
 constexpr const char *adam_bitmap_editor_names[]{
     "GrInit4", "PopUpSpriteBitMap", "GrBitMapEdPrepPersistentDC",
     "GrBitMapEdTrimToExtents", "GrBitMapEdAddOutline", "GrBitMapEdEtch",

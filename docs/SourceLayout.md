@@ -3268,15 +3268,17 @@ the 88-byte `CEdSprite` record. The HolyC queue converters use the current
 `SpriteNew.HC::sprite_elem_base_sizes` through the kernel service table,
 including the END size. The C++ reader for a document attachment still
 checks the on-disk record length against the available bytes.
-`SpritePolyPtPlot` receives a queue head from HolyC. The C++ line callback
-passes that head through the drawing context's `body` field.
+`SpritePolyPtPlot` receives a queue head from HolyC and appends a point.
+The freehand and transform loops use a separate `Line` callback that stores
+the path encoder in the drawing context's `body` field.
 
-Adam next compiles the original `SpriteMain.HC`. It uses the existing
-`AExts.HC` declarations for `EdSprite` and `DocBinsValidate`. The boot test
-checks the source functions and the five private menu constants. The
-direct menu test saves Transform On after a color and a point, then checks
-the packed attachment and the restored DolDoc flags. Ctrl+R still enters the
-C++ editor through `DocPutKey.cpp`.
+Adam compiles the original `SpriteMain.HC` with the `AExts.HC` declarations
+for `EdSprite` and `DocBinsValidate`. `MakeGr.cpp` then binds all 21 private
+functions to their native entries in `SpriteMain.asm`. The boot test checks
+the addresses, source links and five private menu constants. The HolyC
+entries keep their full argument lists, including the two unused coordinates
+in `SpriteScrnInit`. `SMTextFamily` takes 12 stack slots and `SMBitMap` takes
+16. Ctrl+R enters the same editor through `DocPutKey.cpp`.
 Both command evaluators in `Kernel/KTask.cpp` follow
 `Kernel/KTask.HC::ExeCmdLine` for the task title. The sidebar shows the
 running `SpriteSideBarTask` command in its title bar. The evaluator
@@ -3358,9 +3360,18 @@ count in `max_col`. The editor uses that width to place its origin at
 the end of the tag.
 Point and flood fill add one element on a click. Lines, arrows, rectangles,
 and circles finish on release. Ellipse and polygon collect extents before
-rotation. Freehand paths use the same direction encoder as `SpriteTransform`,
-and the polyline and spline tools collect points until the right button is
-released. The drawing calls go through the kernel's existing HolyC exports
+rotation. The second drag reads the center, radii and side count back from
+the packed I32 fields. The editor reapplies the current settings before
+the final refresh on Exit or Abort.
+
+`SMPolyPoint` uses the same direction encoder as `SpriteTransform`. Its
+first comparison uses the full I64 starting position relative to the
+origin. Subsequent points have the I32 values that `SpritePolyPtPlot`
+would store in the queue. `SMPolyLineFamily` collects pairs of coordinates
+until right-button release, then writes either pairs or triples with zero
+Z. It restores the pen even when there are too few points to save. Both
+tools read the current `SpriteElemQuedBaseSize` for the final allocation.
+The drawing calls go through the kernel's existing HolyC exports
 using module-side adapters in `SpriteMain.asm`. The drawing test compares
 the saved attachment against TempleOS after changing color and thickness,
 drawing around a sub-origin, and enabling and clearing symmetry. Run it
@@ -3392,7 +3403,9 @@ renders and replaces that element alone. The editor stores the position,
 dimensions, and eight-byte-aligned pixel rows in the original packed format.
 Aborting from the bitmap menu discards the bitmap edits and keeps the
 conversion. Aborting from the Sprite Main Menu restores the attachment
-from before the editing session.
+from before the editing session. For a whole-sprite conversion after
+`SPT_SHIFT`, Abort retains the position relative to the shifted origin.
+Exit and Continue use the original document origin.
 
 `Adam/Gr/SpriteBitMap.cpp` translates the bitmap menu, drawing tools,
 clipboard, undo snapshot, color replacement, trimming, outline and etch

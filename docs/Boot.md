@@ -2474,6 +2474,60 @@ do
 done
 ```
 
+## Sprite drawing tools
+
+`Linux/Fixtures/SpriteMainProbe.HC` looks up the private drawing functions
+in Adam's hash table. The host checks the guest copy of Terry A. Davis's
+`Adam/Gr/SpriteMain.HC` before running the probe. UnholyOS carries the
+pinned Git bytes. The stock DVD has 22 shifted spaces at known positions.
+Both lexers read `CH_SHIFT_SPACE` as a space in `Compiler/Lex.HC` and
+`Compiler/Lex.cpp`. The test checks each version and saves the raw file.
+
+It records the pen, symmetry flag, allocation size, packed bytes and 64×48
+canvas after each of 64 gestures. The cases cover lines, arrows, rectangles,
+circles, planar symmetry, ellipse and polygon rotation, polylines, all four
+B-spline tools and freehand strokes. One line uses a larger entry in
+`sprite_elem_base_sizes`. The last freehand case times five 32,768-step
+strokes. The timer includes drawing and packing the path.
+
+The same session calls `SMBitMap` with explicit bounds and with a reverse
+drag. The bitmap contains a red point at (2,2) in both cases. With a
+preceding shift of (4,3), Continue saves (12,13) and Abort saves (8,10).
+The final call inserts `a%b` between the color and the shift with
+`SMTextFamily`. It checks the insertion index, attachment and entry flags.
+
+```sh
+make -j12 BUILD=build/gcc all build/gcc/Linux/TestBoot
+build/gcc/Linux/TestBoot --sprite-main-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/gcc/main-stock
+make BUILD=build/gcc test-sprite-main
+for f in strokes.bin strokes.raw
+do
+  cmp "build/gcc/main-stock/$f" "build/gcc/sprite-main/$f"
+done
+```
+
+The driver starts each DVD from a clean VM with QEMU 8.2.2. It supplies
+the ISO path, capture directory and a temporary GDB socket for each run.
+The UnholyOS image is `build/gcc/unholyos.iso`.
+
+```sh
+qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -rtc clock=rt \
+  -boot d -cdrom "$iso" -display none -monitor none \
+  -serial "file:$dir/serial.log" -qmp stdio -debugcon "file:$dir/debugcon.bin" \
+  -gdb "unix:$socket,server=on,wait=off" -no-reboot
+```
+
+The GCC 13.3 build reached `UnholyOS: kernel entered in 64-bit mode`,
+ran the probe and returned 42 for `6*7` at the prompt. The packed records
+and state occupied 1,048,576 bytes and the canvases occupied 196,608 bytes.
+Both files matched the TempleOS captures byte for byte. With the guests
+run separately, the median of five long strokes was 3.77 ms on UnholyOS
+and 76.45 ms on the TempleOS DVD with SHA-256
+`5d0fc944e5d89c155c0fc17c148646715bc1db6fa5750c0b913772cfec19ba26`.
+This measures a single drawing operation on a small canvas. The desktop
+still uses the original 1001/30000-second refresh period.
+
 ## Sprite control points
 
 `Linux/Fixtures/SpriteControlProbe.HC` calls the editor functions from

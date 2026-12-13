@@ -2,6 +2,39 @@ BITS 64
 %include "Kernel/KernelA.inc"
 SECTION .text
 
+GLOBAL PopUpSpriteMainHC,PopUpExtentsHC,SpriteScrnInitHC,SMLineHC,SMArrowHC
+GLOBAL SMPlanarSymmetryHC,SMRectHC,SMScrnBitMapHC,SMCircleHC,SMEllipseHC
+GLOBAL SMPolygonHC,SMPolyLineFamilyHC,SMPolyPointHC,SMTextFamilyHC
+GLOBAL SMBitMapHC,SMMeshHC,SMShiftableMeshHC,SMTaskTitleSetHC
+GLOBAL SpriteMainEdHC,EdSpriteInsHC,EdSpriteEdHC
+EXTERN PopUpSpriteMainCpp,PopUpExtentsCpp,SpriteScrnInitCpp,SMLineCpp
+EXTERN SMArrowCpp,SMPlanarSymmetryCpp,SMRectCpp,SMScrnBitMapCpp,SMCircleCpp
+EXTERN SMEllipseCpp,SMPolygonCpp,SMPolyLineFamilyCpp,SMPolyPointCpp
+EXTERN SMTextFamilyCpp,SMBitMapCpp,SMMeshCpp,SMShiftableMeshCpp
+EXTERN SMTaskTitleSetCpp,SpriteMainEdCpp,EdSpriteInsCpp,EdSpriteEdCpp
+
+HOLYC_CPP PopUpSpriteMainHC,PopUpSpriteMainCpp,4
+HOLYC_CPP PopUpExtentsHC,PopUpExtentsCpp,4,1
+HOLYC_CPP SpriteScrnInitHC,SpriteScrnInitCpp,3
+HOLYC_CPP SMLineHC,SMLineCpp,6
+HOLYC_CPP SMArrowHC,SMArrowCpp,6
+HOLYC_CPP SMPlanarSymmetryHC,SMPlanarSymmetryCpp,5
+HOLYC_CPP SMRectHC,SMRectCpp,6
+HOLYC_CPP SMScrnBitMapHC,SMScrnBitMapCpp,8
+HOLYC_CPP SMCircleHC,SMCircleCpp,6
+HOLYC_CPP SMEllipseHC,SMEllipseCpp,6
+HOLYC_CPP SMPolygonHC,SMPolygonCpp,7
+HOLYC_CPP SMPolyLineFamilyHC,SMPolyLineFamilyCpp,7
+HOLYC_CPP SMPolyPointHC,SMPolyPointCpp,6
+HOLYC_CPP SMTextFamilyHC,SMTextFamilyCpp,12
+HOLYC_CPP SMBitMapHC,SMBitMapCpp,16
+HOLYC_CPP SMMeshHC,SMMeshCpp,4
+HOLYC_CPP SMShiftableMeshHC,SMShiftableMeshCpp,8
+HOLYC_CPP SMTaskTitleSetHC,SMTaskTitleSetCpp,1
+HOLYC_CPP SpriteMainEdHC,SpriteMainEdCpp,1
+HOLYC_CPP EdSpriteInsHC,EdSpriteInsCpp,1
+HOLYC_CPP EdSpriteEdHC,EdSpriteEdCpp,1
+
 SPRITE_DRAW_IMPORT SpriteDCRst,DCRstHC,1
 SPRITE_DRAW_IMPORT SpriteDCSymmetry3Set,DCSymmetry3SetHC,10
 SPRITE_DRAW_IMPORT SpriteGrLine3,GrLine3HC,9
