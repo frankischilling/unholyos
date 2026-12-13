@@ -194,11 +194,16 @@ extern "C" int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z,
     return 0;
   size_t i = 0;
   int64_t res = 0;
+  // A task's own offscreen bitmap needs no window coverage checks. Keep
+  // checking each seed on shared screens and drawing aliases under SMP.
+  const bool own_bitmap = !(dc->flags & (DCF_SCRN_BITMAP | DCF_ALIAS)) &&
+                          dc->mem_task == CurrentTask() &&
+                          dc->win_task == dc->mem_task;
   const bool skip_seeds =
       dc->body && dc->width > 0 && dc->width <= GR_WIDTH && dc->height > 0 &&
       dc->height <= GR_HEIGHT && dc->width_internal == ((dc->width + 7) & ~7) &&
       __builtin_bit_cast(uint32_t, dc->color2) <= UINT8_MAX &&
-      __atomic_load_n(&mp_cnt, __ATOMIC_RELAXED) == 1;
+      (own_bitmap || __atomic_load_n(&mp_cnt, __ATOMIC_RELAXED) == 1);
   base[0] = {0, x, y, 0, 0, 0, 0};
   for (;;) {
     auto &f = base[i];

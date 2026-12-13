@@ -1740,12 +1740,14 @@ collision counts still run pixel by pixel. Nearest-point tracking uses
 the closest pixel in each accepted cell when the squared distance fits
 in a signed 64-bit integer.
 
-On one CPU, `GrSkipRaySeeds` in `GrPrimatives.cpp` skips runs of candidates
+`GrSkipRaySeeds` in `GrPrimatives.cpp` skips runs of candidates
 that would return zero from `GrRayLenMinus`. It checks the window bounds
 and coverage map before testing the target byte. Boundary fills skip
 matching bytes. Ordinary fills skip nonmatching bytes. Both resume the
 state machine at the first eligible seed. The shortcut requires a standard
 row stride, a byte-sized target and a bitmap no larger than the screen.
+With multiple CPUs it also requires an offscreen context owned by the
+calling task, with no alias flag and the same memory and window task.
 
 ## Round pens and 3D lines
 
