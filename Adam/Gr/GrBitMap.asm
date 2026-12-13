@@ -14,6 +14,30 @@ HOLYC_CPP DCDiffHC,DCDiffGuestCpp,2
 HOLYC_CPP GrRayLenMinusHC,GrRayLenMinus,3
 HOLYC_CPP GrRayLenHC,GrRayLen,5
 
+GLOBAL GrProbabilityRay8
+; GrRayLen has accepted a complete cell. Sample once per pixel in
+; scan order, including the right-to-left half of the ray.
+GrProbabilityRay8:
+	PUSH	RBX
+	MOVZX	R9D,CL
+	MOVZX	R10D,CX
+	SHR	R10D,8
+	MOV	RCX,RDX
+	MOV	R8,[FS:0]
+	MOV	EBX,8
+.pixel:
+	RAND_STEP R8,LIN_CONGRUE_A,LIN_CONGRUE_C,R11
+	MOVZX	EAX,AX
+	CMP	RAX,[RCX]
+	MOV	EAX,R9D
+	CMOVB	EAX,R10D
+	MOV	[RDI],AL
+	ADD	RDI,RSI
+	DEC	EBX
+	JNZ	.pixel
+	POP	RBX
+	RET
+
 GLOBAL GrPutSHC,GrVPutSHC
 EXTERN GrPutS,GrVPutS
 HOLYC_CPP GrPutSHC,GrPutS,4

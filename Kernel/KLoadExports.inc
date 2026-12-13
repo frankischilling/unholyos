@@ -803,7 +803,7 @@
       KERNEL_EXPORT("Sprite", reinterpret_cast<uintptr_t>(SpriteHC))
       KERNEL_EXPORT("GrPeek", reinterpret_cast<uintptr_t>(GrPeekHC))
       KERNEL_EXPORT("GrFloodFill", reinterpret_cast<uintptr_t>(GrFloodFillHC))
-      KERNEL_EXPORT("__unholyos_holyc.GrFloodFillGuest", reinterpret_cast<uintptr_t>(GrFloodFillGuestHC))
+      KERNEL_EXPORT("__unholyos_holyc.GrFloodFillGuest", reinterpret_cast<uintptr_t>(GrFloodFillHC))
       KERNEL_EXPORT("gr_flood_fill_source", reinterpret_cast<uintptr_t>(&gr_flood_fill_source))
       KERNEL_EXPORT("GrFloodFill3", reinterpret_cast<uintptr_t>(GrFloodFill3HC))
       KERNEL_EXPORT("GrLine", reinterpret_cast<uintptr_t>(GrLineHC))

@@ -255,7 +255,7 @@ void GrBlotHC(),GrRectHC(),GrRectBHC(),GrClampHC();
 void DCClipLineHC(), GrPlot1HC(), GrFloodFillRayHC(), GrFillSemiCircleHC();
 void GrLinePlot0HC(), GrLinePlotHC(), GrLineFat3HC();
 void GrPlotHC(),GrPeekHC(),GrLineHC(),GrLineGuestHC(),ClipLineHC();
-void GrFloodFillHC(),GrFloodFillGuestHC(),GrFloodFill3HC();
+void GrFloodFillHC(), GrFloodFill3HC();
 void GrFillCircleHC(),GrPlot3BHC(),GrPlot3HC(),GrLine3HC(),DCThickScaleHC();
 void CircleHC(),EllipseHC(),GrCircleHC(),GrEllipseHC(),GrCircle3HC(),GrEllipse3HC(),ArgHC();
 void LineHC();

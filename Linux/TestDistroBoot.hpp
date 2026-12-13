@@ -665,7 +665,7 @@ static bool IsDistroBootCpuMode(std::string_view mode)
   return mode=="--transform-demo" || mode=="--pole-zeros" ||
          mode=="--predator-prey" || mode=="--primes" || mode=="--mp-radix" ||
          mode=="--multicore-demos" || mode=="--range-demos" ||
-         mode=="--pci-interrupts" ||
+         mode=="--pci-interrupts" || mode=="--flood-spans" ||
          mode=="--shadow-demo" || mode=="--task-report";
 }
 
@@ -1097,6 +1097,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--ink-native" ||
                     mode=="--cells-native" ||
                     mode=="--shape-native" ||
+                    mode=="--flood-spans" ||
                     mode=="--bitmap-native" ||
                     SpriteProbe(mode) ||
                     mode=="--supplemental-sprite-conversion" ||
@@ -1234,7 +1235,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       return 0;
     }
     if (mode.starts_with("--flood-spans")) {
-      VerifyFloodSpans(test);
+      VerifyFloodSpans(test, cpus);
       vm.Quit();
       return 0;
     }

@@ -106,6 +106,12 @@ DISTRO_APP_TESTS += test-pointer-right
 DISTRO_APP_TESTS += test-assignment-address test-register-arithmetic test-bling
 DISTRO_APP_TESTS += test-float-equality
 DISTRO_APP_TESTS += test-ostest-build test-ostest-prefix-titanium
+.PHONY: test-flood-spans-4
+test-flood-spans-4: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --flood-spans "$(QEMU)" $(ISO) $(BUILD)/flood-spans-4 4
+
+test: test-flood-spans-4
+
 PRIMES_TESTS := test-primes-1 test-primes-4
 .PHONY: test-primes $(PRIMES_TESTS)
 test-primes: $(PRIMES_TESTS)

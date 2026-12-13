@@ -114,8 +114,8 @@ struct CFFRay
 };
 static_assert(sizeof(CFFRay)==56 && offsetof(CFFRay,ray_len2)==48);
 
-// GrRayLenMinus has no side effects. In a solid fill, skip consecutive
-// rejected seeds instead of walking the state machine once for each one.
+// GrRayLenMinus only reads the raster and coverage map. Skip consecutive
+// rejected starts without advancing depth, color or random state.
 static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
 {
   if (x<INT32_MIN || x>INT32_MAX || y<INT32_MIN || y>INT32_MAX ||
@@ -152,8 +152,9 @@ static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
       return count;
     x=right;
   }
-  const auto *row=dc->body+y*dc->width_internal;
-  const auto target=dc->color2.c0.color;
+  const auto *row = dc->body + y * dc->width_internal;
+  const bool not_color = dc->flags & DCF_FILL_NOT_COLOR;
+  const auto target = dc->color2.c0.color;
   constexpr uint64_t low=0x7F7F7F7F7F7F7F7FULL,high=~low;
   const uint64_t repeated=uint64_t(target)*0x0101010101010101ULL;
   while (skipped<count && x>=left) {
@@ -165,17 +166,18 @@ static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
     if (!screen || GrPixelVisible(dc,x,y,false)) {
       if (n==8) {
         uint64_t word;
-        __builtin_memcpy(&word,row+x-7,8);
-        word^=repeated;
-        if (((((word&low)+low)|word)&high)==high) {
-          x-=8;
-          skipped+=8;
+        __builtin_memcpy(&word, row + x - 7, 8);
+        word ^= repeated;
+        if (not_color ? !word
+                      : ((((word & low) + low) | word) & high) == high) {
+          x -= 8;
+          skipped += 8;
           continue;
         }
       }
-      for (int64_t i=0;i<n;i++)
-        if (row[x-i]==target)
-          return skipped+i;
+      for (int64_t i = 0; i < n; i++)
+        if ((row[x - i] != target) == not_color)
+          return skipped + i;
     }
     skipped+=n;
     x-=n;
@@ -192,13 +194,16 @@ extern "C" int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z,
     return 0;
   size_t i = 0;
   int64_t res = 0;
-  const bool skip_seeds=!db && !(dc->flags&(DCF_FILL_NOT_COLOR|
-      DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) && dc->body &&
-      dc->width>0 && dc->width<=GR_WIDTH && dc->height>0 && dc->height<=GR_HEIGHT &&
-      dc->width_internal==((dc->width+7)&~7) &&
-      !(dc->color.c1.rop&(ROPBF_DITHER|ROPBF_PROBABILITY_DITHER)) &&
-      (dc->color.c0.rop==ROPB_EQU || dc->color.c0.rop==ROPB_MONO) &&
-      __atomic_load_n(&mp_cnt,__ATOMIC_RELAXED)==1;
+  // A task's own offscreen bitmap needs no window coverage checks. Keep
+  // checking each seed on shared screens and drawing aliases under SMP.
+  const bool own_bitmap = !(dc->flags & (DCF_SCRN_BITMAP | DCF_ALIAS)) &&
+                          dc->mem_task == CurrentTask() &&
+                          dc->win_task == dc->mem_task;
+  const bool skip_seeds =
+      dc->body && dc->width > 0 && dc->width <= GR_WIDTH && dc->height > 0 &&
+      dc->height <= GR_HEIGHT && dc->width_internal == ((dc->width + 7) & ~7) &&
+      __builtin_bit_cast(uint32_t, dc->color2) <= UINT8_MAX &&
+      (own_bitmap || __atomic_load_n(&mp_cnt, __ATOMIC_RELAXED) == 1);
   base[0] = {0, x, y, 0, 0, 0, 0};
   for (;;) {
     auto &f = base[i];
@@ -287,42 +292,20 @@ extern "C" int64_t GrFloodFillCpp(CDC *dc, int64_t x, int64_t y,
   return res;
 }
 
-extern "C" void GrFloodFillHC(),GrFloodFillGuestHC();
+extern "C" void GrFloodFillHC();
 extern "C" {
 uintptr_t gr_flood_fill_source;
 }
 
 void GrBindFloodFillSource(CHashFun &fill)
 {
-  auto *entry=reinterpret_cast<uint8_t *>(GrFloodFillGuestHC);
-  if (fill.exe_addr!=entry) {
-    __atomic_store_n(&gr_flood_fill_source,reinterpret_cast<uintptr_t>(fill.exe_addr),
+  auto *entry = reinterpret_cast<uint8_t *>(GrFloodFillHC);
+  if (fill.exe_addr != entry) {
+    __atomic_store_n(&gr_flood_fill_source,
+                     reinterpret_cast<uintptr_t>(fill.exe_addr),
                      __ATOMIC_RELEASE);
-    fill.exe_addr=entry;
+    fill.exe_addr = entry;
   }
-}
-
-extern "C" int64_t GrFloodFillGuestCpp(CDC *dc,int64_t x,int64_t y,
-                                      bool not_color,int64_t z,int32_t *db)
-{
-  if (!dc || !dc->body || db ||
-      (dc->flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW)) ||
-      __atomic_load_n(&mp_cnt,__ATOMIC_RELAXED)!=1 ||
-      dc->width<=0 || dc->width>32760 || dc->height<=0 || dc->height>32767 ||
-      dc->width_internal!=((dc->width+7)&~7) ||
-      (dc->color.c0.rop!=ROPB_EQU && dc->color.c0.rop!=ROPB_MONO))
-    return -1;
-  if (dc->flags&DCF_SCRN_BITMAP) {
-    const auto *t=dc->win_task;
-    auto bounded=[](int64_t n) { return n>=INT32_MIN && n<=INT32_MAX; };
-    if (!t || t->pix_left<0 || (t->pix_left&7) || t->pix_top<0 ||
-        t->pix_right<t->pix_left || t->pix_right>=dc->width ||
-        t->pix_bottom<t->pix_top || t->pix_bottom>=dc->height ||
-        !bounded(t->scroll_x) || !bounded(t->scroll_y) ||
-        !bounded(x) || !bounded(y))
-      return -1;
-  }
-  return GrFloodFillCpp(dc,x,y,not_color,z,db);
 }
 
 static int64_t GrFillCircleRows(CDC *dc, int64_t cx, int64_t cy, int64_t z,

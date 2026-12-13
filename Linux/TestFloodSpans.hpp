@@ -1,9 +1,68 @@
 #pragma once
 
-static void VerifyFloodSpans(CCharacterGraphicsTest &test)
+static void VerifyFloodRays(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.upload(fs::absolute("Linux/Fixtures/FloodRayProbe.HC"), true, true,
+              true);
+  test.cmd("    FRRun;");
+  constexpr size_t row = 2328, bytes = 65 * row;
+  const auto [records, fill, ray] =
+      test.addresses("FRDATA ", {bytes, 1, 1}, 1800);
+  if (!test.reference) {
+    const auto symbols = ReadBootSymbols(test.vm);
+    Check(fill == symbols.exports.at("GrFloodFill") &&
+              ray == symbols.exports.at("GrFloodFillRay"),
+          "Flood fill did not resolve to the native entries");
+  }
+  const auto data = FileRead(
+      CaptureGuestFile(test.vm, test.dir / "rays.bin", records, bytes));
+  // Per-case records from the original DVD include the entire padded raster,
+  // depth, extents, nearest distance, collision count and final random seed.
+  constexpr uint64_t stock[]{
+      0x079c92492ece5404ULL, 0x248a43a82766cac7ULL, 0x9f38d729888d7ee7ULL,
+      0x65b59ea19c6558f3ULL, 0x0826e152d41bb7c6ULL, 0xa75c3065f732512fULL,
+      0x60c462dc1fcdceedULL, 0x079c92492ece5404ULL, 0x2a8686ef94b100a4ULL,
+      0x4774384e8d497767ULL, 0xd11e9092cfc28047ULL, 0x98a784d958695cc7ULL,
+      0xdda4549cf99db9e6ULL, 0xb70eb84aac539134ULL, 0x58be765ac796e161ULL,
+      0x58be765ac796e161ULL, 0xe7f01346dbaef193ULL, 0x04ddc4a5d4476856ULL,
+      0xa55e01a0e89f7afeULL, 0x4aa9d9e38c5f8112ULL, 0xff738c251c0b99bdULL,
+      0xfc77b9fe61ea0892ULL, 0x60c462dc1fcdceedULL, 0xe7f01346dbaef193ULL,
+      0x5db6b56dd54933a7ULL, 0x7aa466cccde1aa6aULL, 0x9f13fc7a48ab5bebULL,
+      0x6125bdddfd087690ULL, 0xd1249b8c547d7997ULL, 0xf23c515d5e1aa298ULL,
+      0x58be765ac796e161ULL, 0x345f560bfabd763aULL, 0x079c92492ece5404ULL,
+      0x248a43a82766cac7ULL, 0x079c92492ece5404ULL, 0x079c92492ece5404ULL,
+      0x079c92492ece5404ULL, 0xa75c3065f732512fULL, 0xe8b397be051a30a3ULL,
+      0x079c92492ece5404ULL, 0xd79b0b9a14dab96eULL, 0xf488bcf90d733031ULL,
+      0xd79b0b9a14dab96eULL, 0xd79b0b9a14dab96eULL, 0xd79b0b9a14dab96eULL,
+      0xb70eb84aac539134ULL, 0xe0adab3cace34317ULL, 0xe0adab3cace34317ULL,
+      0xe7f01346dbaef193ULL, 0x04ddc4a5d4476856ULL, 0xe7f01346dbaef193ULL,
+      0xe7f01346dbaef193ULL, 0xe7f01346dbaef193ULL, 0xfc77b9fe61ea0892ULL,
+      0xe8b397be051a30a3ULL, 0xe7f01346dbaef193ULL, 0x0acb3a185572ec71ULL,
+      0x27b8eb774e0b6334ULL, 0x0acb3a185572ec71ULL, 0x0acb3a185572ec71ULL,
+      0x0acb3a185572ec71ULL, 0xf23c515d5e1aa298ULL, 0xe0adab3cace34317ULL,
+      0x345f560bfabd763aULL, 0x95cad87eafff3463ULL};
+  static_assert(std::size(stock) * row == bytes);
+  for (size_t i = 0; i < std::size(stock); i++) {
+    uint64_t hash = 0;
+    for (size_t j = 0; j < row; j++)
+      hash = hash * 31 + data[i * row + j];
+    Check(hash == stock[i],
+          ("Flood ray differs in case " + std::to_string(i)).c_str());
+  }
+  Check(ReadLE(data, 64 * row, 8) == 1 && data[64 * row + 128] == 4,
+        "Overlapping depth changed the boundary test");
+  std::cout << "Verified 65 flood ray records" << std::endl;
+  test.cmd("6*7;");
+  test.wait_text("ans=0x0000002A=42");
+}
+
+static void VerifyFloodSpans(CCharacterGraphicsTest &test, std::string cpus)
 {
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);ms.show=FALSE;");
+  test.cmd(R"("Flood CPUs %d DONE\n",mp_cnt;)");
+  test.wait_text("Flood CPUs " + cpus + " DONE");
   if (test.reference)
     test.upload(fs::absolute("Linux/Fixtures/FloodSpanBench.HC"),true);
   else
@@ -47,4 +106,5 @@ static void VerifyFloodSpans(CCharacterGraphicsTest &test)
     std::cout<<next->str()<<'\n';
     ++next;
   }
+  VerifyFloodRays(test);
 }

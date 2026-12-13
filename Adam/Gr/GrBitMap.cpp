@@ -999,6 +999,9 @@ int64_t GrRayLenMinus(CDC *dc, int64_t x, int64_t y)
   return res;
 }
 
+extern "C" void GrProbabilityRay8(uint8_t *pixels, int64_t step,
+                                  const uint64_t *probability, uint16_t colors);
+
 int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db)
 {
   int64_t x = *x1, res = 0, x3;
@@ -1010,28 +1013,37 @@ int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db)
     db += d;
   const auto color = dc->color;
   const bool not_color = dc->flags & DCF_FILL_NOT_COLOR;
-  const bool words=!db && !(dc->flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) &&
-      !(color.c1.rop&ROPBF_PROBABILITY_DITHER) &&
-      (color.c0.rop==ROPB_EQU || color.c0.rop==ROPB_MONO);
+  const bool probability = color.c1.rop & ROPBF_PROBABILITY_DITHER;
+  const bool nearest = dc->flags & DCF_LOCATE_NEAREST;
+  // Clamp the cursor to a cell only when squared distance cannot wrap.
+  const bool bounded =
+      !nearest ||
+      (dc->width_internal <= GR_WIDTH && dc->height <= GR_HEIGHT &&
+       dc->cur_x >= GR_WIDTH - INT32_MAX && dc->cur_y >= GR_HEIGHT - INT32_MAX);
+  const bool words = !db && bounded &&
+                     (color.c0.rop == ROPB_EQU || color.c0.rop == ROPB_MONO ||
+                      (color.c0.rop == ROPB_XOR && !probability));
   const auto boundary = __builtin_bit_cast(uint32_t, dc->color2);
-  const auto ink=uint64_t(color.c0.color)*0x0101010101010101ULL;
-  const uint64_t alternate=uint64_t(color.c1.color)*0x0101010101010101ULL;
-  constexpr uint64_t odd=0xFF00FF00FF00FF00;
-  const uint64_t dither=(ink&~odd)|(alternate&odd);
+  const auto ink = uint64_t(color.c0.color) * 0x0101010101010101ULL;
+  const uint64_t alternate = uint64_t(color.c1.color) * 0x0101010101010101ULL;
+  constexpr uint64_t odd = 0xFF00FF00FF00FF00;
+  const uint64_t dither = (ink & ~odd) | (alternate & odd);
   auto plot = [&](int64_t px) {
-    // TempleOS writes depth before checking the boundary color.
+    // GrRayLen reads the pixel before the depth write, even when these
+    // buffers overlap. A rejected boundary still receives the depth.
+    const auto c = dst[px];
     if (db) {
       if (z < 0 || z > db[px])
         return false;
       db[px] = z;
     }
-    if ((dst[px] != boundary) != not_color)
+    if ((c != boundary) != not_color)
       return false;
     if (dc->flags & DCF_LOCATE_NEAREST)
       GrNearest(dc, px, y);
     if (dc->flags & DCF_RECORD_EXTENTS)
       GrExtents(dc, px, y, px, y);
-    bool alternate = color.c1.rop & ROPBF_PROBABILITY_DITHER
+    bool alternate = probability
                          ? RandU16Cpp() < dc->dither_probability_u16
                          : (color.c1.rop & ROPBF_DITHER) && ((px ^ y) & 1);
     GrWritePixel(*dc, dst[px],
@@ -1039,28 +1051,45 @@ int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db)
     res++;
     return true;
   };
-  for (int64_t step=1;step>=-1;step-=2) {
-    const auto edge=step<0 ? 7 : 0;
-    while (GrRayX(dc,x,y,(x&7)==edge,x3)) {
+  for (int64_t step = 1; step >= -1; step -= 2) {
+    const auto edge = step < 0 ? 7 : 0;
+    while (GrRayX(dc, x, y, (x & 7) == edge, x3)) {
       const auto first = x3 - edge;
       if (words && (x & 7) == edge && first >= 0 &&
           first <= dc->width_internal - 8 &&
           GrRayWordMatches(GrRayWord(dst + first), boundary, not_color)) {
-        const auto paint =
-            (color.c1.rop & ROPBF_DITHER)
-                ? ((first ^ y) & 1 ? (dither >> 8) | (dither << 56) : dither)
-                : ink;
-        __builtin_memcpy(dst+first,&paint,sizeof(paint));
-        res+=8;
-        x+=8*step;
+        if (nearest) {
+          const int64_t cx = dc->cur_x;
+          GrNearest(dc,
+                    cx < first       ? first
+                    : cx > first + 7 ? first + 7
+                                     : cx,
+                    y);
+        }
+        if (dc->flags & DCF_RECORD_EXTENTS)
+          GrExtents(dc, first, y, first + 7, y);
+        if (probability)
+          GrProbabilityRay8(dst + x3, step, &dc->dither_probability_u16,
+                            color.c0.color | (color.c1.color << 8));
+        else {
+          auto paint =
+              (color.c1.rop & ROPBF_DITHER)
+                  ? ((first ^ y) & 1 ? (dither >> 8) | (dither << 56) : dither)
+                  : ink;
+          if (color.c0.rop == ROPB_XOR)
+            paint ^= GrRayWord(dst + first);
+          __builtin_memcpy(dst + first, &paint, sizeof(paint));
+        }
+        res += 8;
+        x += 8 * step;
       } else if (plot(x3))
-        x+=step;
+        x += step;
       else
         break;
     }
-    if (step>0) {
-      *x1=x-1;
-      if (dc->flags&DCF_SCRN_BITMAP)
+    if (step > 0) {
+      *x1 = x - 1;
+      if (dc->flags & DCF_SCRN_BITMAP)
         *x1-=uint64_t(dc->win_task->scroll_x);
       x=x2-1;
     }

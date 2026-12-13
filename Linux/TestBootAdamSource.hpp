@@ -37,7 +37,7 @@ public:
   {
     compiler_payload={compiler.payload_begin,compiler.payload_end};
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
-                    {"GrFloodFill",symbols.exports.at("__unholyos_holyc.GrFloodFillGuest")},
+                    {"GrFloodFill",symbols.exports.at("GrFloodFill")},
                     {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")},
                     {"GrBlot3",symbols.exports.at("__unholyos_holyc.GrBlot3Guest")}};
     sprite_sizes_slot = symbols.exports.at("sprite_source_sizes");
