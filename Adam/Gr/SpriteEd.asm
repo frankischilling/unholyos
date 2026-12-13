@@ -27,5 +27,30 @@ HOLYC_CPP SpriteTransformQueHC,SpriteTransformQue,2
 HOLYC_CPP SpriteQueSelCntHC,SpriteQueSelCnt,2
 HOLYC_CPP SpriteQueSelAllHC,SpriteQueSelAll,2
 HOLYC_CPP SpriteEdTextHC,SpriteEdTextCpp,2,1
+
+; Reuse the source literal so a new list points at the same 15 strings.
+GLOBAL GrInit3GuestHC
+EXTERN sprite_edit_menu,DefineLstLoadHC
+GrInit3GuestHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	QWORD [REL sprite_edit_menu]
+	LEA	RAX,[REL .name]
+	PUSH	RAX
+	CALL	DefineLstLoadHC
+	POP	RBP
+	RET
+.name:	DB	"ST_SPRITE_ED_MENU",0
+
+GLOBAL PopUpSpriteEdHC,EdSpriteNewHC,SpritePtQueNewHC
+EXTERN PopUpSpriteEd,EdSpriteNew,SpritePtQueNewCpp
+GLOBAL SpriteCtrlPtsDrawHC,SpriteCtrlPtsMoveHC,SpriteEdHC
+EXTERN SpriteCtrlPtsDraw,SpriteCtrlPtsMove,SpriteEdCpp
+HOLYC_CPP PopUpSpriteEdHC,PopUpSpriteEd,2
+HOLYC_CPP EdSpriteNewHC,EdSpriteNew,2
+HOLYC_CPP SpritePtQueNewHC,SpritePtQueNewCpp,4
+HOLYC_CPP SpriteCtrlPtsDrawHC,SpriteCtrlPtsDraw,2
+HOLYC_CPP SpriteCtrlPtsMoveHC,SpriteCtrlPtsMove,3
 HOLYC_CPP SpriteSelUnselShiftPtsHC,SpriteSelUnselShiftPtsCpp,5,1
+HOLYC_CPP SpriteEdHC,SpriteEdCpp,6
 HOLYC_CPP SpriteTransformHC,SpriteTransformCpp,2

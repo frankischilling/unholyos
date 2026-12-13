@@ -210,6 +210,8 @@ public:
                              "SpriteQue2Sprite",
                              "SpriteEdUpdate",
                              "SpriteSetOrigin",
+                             "SpriteEdText",
+                             "SpriteSelUnselShiftPts",
                              "SpriteTransform"})
       native_entries.emplace(name, symbols.exports.at(name));
     for (const auto *name :

@@ -3,28 +3,31 @@
 #include "TestBitmapEditor.hpp"
 #include "TestMeshNative.hpp"
 #include "TestSpriteCodec.hpp"
+#include "TestSpriteControl.hpp"
 #include "TestSpriteNative.hpp"
 #include "TestSpriteRecords.hpp"
 #include "TestSpriteSidebar.hpp"
 #include "TestSpriteTransform.hpp"
 
-static bool RunSpriteProbes(std::string_view mode, CCharacterGraphicsTest &test)
+using CSpriteProbe = void (*)(CCharacterGraphicsTest &);
+
+static CSpriteProbe SpriteProbe(std::string_view mode)
 {
-  if (mode.starts_with("--bitmap-editor"))
-    VerifyBitmapEditor(test);
-  else if (mode.starts_with("--sprite-sidebar"))
-    VerifySpriteSidebar(test);
-  else if (mode.starts_with("--sprite-transform"))
-    VerifySpriteTransform(test);
-  else if (mode.starts_with("--mesh-native"))
-    VerifyMeshNative(test);
-  else if (mode.starts_with("--sprite-codec"))
-    VerifySpriteCodec(test);
-  else if (mode.starts_with("--sprite-native"))
-    VerifySpriteNative(test);
-  else if (mode.starts_with("--sprite-records"))
-    VerifySpriteRecords(test);
-  else
-    return false;
-  return true;
+  constexpr std::string_view suffix = "-reference";
+  if (mode.ends_with(suffix))
+    mode.remove_suffix(suffix.size());
+  static constexpr std::pair<std::string_view, CSpriteProbe> probes[]{
+      {"--bitmap-editor", VerifyBitmapEditor},
+      {"--sprite-sidebar", VerifySpriteSidebar},
+      {"--sprite-transform", VerifySpriteTransform},
+      {"--sprite-control", VerifySpriteControl},
+      {"--mesh-native", VerifyMeshNative},
+      {"--sprite-codec", VerifySpriteCodec},
+      {"--sprite-native", VerifySpriteNative},
+      {"--sprite-records", VerifySpriteRecords},
+  };
+  for (auto [option, probe] : probes)
+    if (option == mode)
+      return probe;
+  return nullptr;
 }

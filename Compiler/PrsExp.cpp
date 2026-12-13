@@ -255,7 +255,9 @@ uint32_t PrsBinaryValue(CCodeCtrl &coc, CHashTable *table, uint32_t left,
     // ordinary arithmetic on this intermediate address as byte offsets.
     auto step = coc.code[left].subarray ? 1 : (cls - 1)->size;
     if (right_cls && right_cls->ptr_stars_cnt) {
-      if (op == IC_SUB && step > 1) {
+      // PrsExp.HC divides by the left element size even for a U0 marker.
+      // Keep the division so IntDivZero reaches the enclosing HolyC catch.
+      if (op == IC_SUB && step != 1) {
         auto bytes =
             coc.Add({0, left, right, IC_SUB, RT_I64, false, false, true});
         return coc.Add({0, bytes, Int(step), IC_DIV, RT_I64, false, false, true});

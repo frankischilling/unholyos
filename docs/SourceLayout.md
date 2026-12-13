@@ -1012,6 +1012,12 @@ counts to report unused locals and unnecessary `no_warn` statements.
 These messages follow `Compiler/PrsStmt.HC::PrsFun` and leave the
 `Cmp` warning total unchanged.
 
+`Compiler/PrsExp.HC::PrsAddOp` divides a pointer difference by the size
+of the left element unless that size is one. `PrsBinaryValue` keeps the
+division when the left pointer names a zero-byte marker. In particular,
+subtracting a byte pointer from `&g->start` for a `CSprite` raises
+`DivZero`. Cast to `U8 *` before subtracting to measure the byte offset.
+
 `Compiler/PrsExp.cpp` follows `PrsExpression2` in `Compiler/PrsExp.HC`
 for `OPTf_WARN_PAREN`. It tracks surrounding operators through the
 expression parser and suppresses the warning in macro expansion, as in
@@ -3253,12 +3259,12 @@ jump builds an index of the original queue. If the index allocation fails,
 the walk restarts at the first element.
 
 Adam then compiles the original `SpriteEd.HC`. Its `GrInit3` creates
-`ST_SPRITE_ED_MENU`, and its sprite transforms and menu functions are
-available to HolyC callers. The boot test checks the source links, menu text,
-and the 88-byte `CEdSprite` record.
-The native adapters cover `SpriteSetSettings`, `SpritePolyPtPlot`,
-`Sprite2SpriteQue`, `SpriteQue2Sprite`, `SpriteEdUpdate`, `SpriteQueSelCnt`
-and `SpriteQueSelAll`. The HolyC queue converters use the current
+`ST_SPRITE_ED_MENU`. After startup, all 23 functions in the file have
+native entry points. Calling `GrInit3` again installs a fresh list in
+the caller's task with the same 15 string addresses. `SpriteEd` reads
+the current list for the task title, including the return to Main Menu.
+The boot test checks the source links, native addresses, menu text and
+the 88-byte `CEdSprite` record. The HolyC queue converters use the current
 `SpriteNew.HC::sprite_elem_base_sizes` through the kernel service table,
 including the END size. The C++ reader for a document attachment still
 checks the on-disk record length against the available bytes.
@@ -3299,10 +3305,13 @@ while dragging. The width and height handle adjusts ellipse and polygon
 dimensions separately from the center point. The editor displays a working
 attachment during the gesture. It replaces the queue on accept and restores
 the previous attachment on Shift+Esc or allocation failure. The control-point
-record keeps the reference layout. Its `g` field points directly at the
-packed type byte so the C++ port can avoid building a pointer before the
-attachment. The resident editor service table uses 32-bit addresses to fit
-below the DVD loader.
+record keeps the reference layout. `SpritePtQueNew` stores the address of
+the parent `CSprite` in `g`, 16 bytes before the packed type byte. Only
+the bytes from `CSprite.start` onward belong to that element. The C++
+editor computes the address of the type byte without accessing either
+queue link. It reads and writes unaligned I32 coordinates with fixed-size
+copies. HolyC calls use the live size table to find the next record.
+Document attachments also have a bounded reader.
 
 The HolyC `SpriteTransform` export and the Transform Selected Elems command
 follow `SpriteEd.HC::SpriteTransform` and `SpriteTransformQue`. The public
@@ -3312,8 +3321,9 @@ when the selection is empty. The queue rewrite keeps the reference shape
 conversions, 32.32 coordinate transforms, bitmap resampling, and compressed
 point paths. Adam binds both entry points, `SpriteSetOrigin`, and the
 circle, ellipse, rectangle and bitmap helpers after compiling `SpriteEd.HC`.
-The editor commits the transformed attachment only after it can pack the
-entire result. `SpriteTransformBitMap` copies the full `DC2Sprite` allocation,
+The editor transforms the selected elements in the existing queue. It
+replaces the attachment only after it can pack the entire result.
+`SpriteTransformBitMap` copies the full `DC2Sprite` allocation,
 including END, before freeing the temporary image.
 
 The kernel entry point in `GrDC.cpp` and the sprite editor use the same
@@ -3329,8 +3339,10 @@ tables, and uses the original `Line` walk for gaps longer than two pixels.
 The first endpoint duplicates the preceding point. Adjacent endpoints
 require only the final point. For two steps, the arithmetic right shift
 of the endpoints' sum gives the same midpoint as the high word of the
-32.32 line walk, even for negative coordinates. A short path uses 128 bytes
-of local storage. Longer paths grow the buffer as needed.
+32.32 line walk, even for negative coordinates. The encoder writes each
+complete byte once. Any final partial byte goes directly into the sprite.
+A short path uses 128 bytes of local storage. Longer paths grow the buffer
+as needed.
 
 The sprite-code test compares the complete packed output for two matrices
 against the pinned TempleOS DVD. The matrices exercise rotation, scaling,
