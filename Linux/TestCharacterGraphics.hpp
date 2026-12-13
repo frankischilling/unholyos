@@ -206,6 +206,8 @@ constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    {"extern-map", "/ExternMapProbe.HC", "", "Joined functions ",
+     "DONE", "Joined functions 3F 3F F DONE\n", {}, true},
     {"source-map", "/SourceMapProbe.HC", "", "Source map checks ",
      "Address map editor ", "Source map checks 7FF\nAddress map editor 1\n", {}, true},
     {"expression-map", "/ExprMapProbe.HC", "", "Expression JIT ",

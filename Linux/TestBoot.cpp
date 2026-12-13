@@ -578,14 +578,9 @@ int main(int argc, char **argv)
                               "Kernel/Mem");
         VerifyHostModuleMedia(argv[3], "Compiler/CMain.cpp", "CMain.cpp", "Compiler");
       } else if (!reference && source_map) {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SourceMapProbe.HC",
-                              "SourceMapProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ExprMapProbe.HC",
-                              "ExprMapProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/FunSegCacheProbe.HC",
-                              "FunSegCacheProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/StackProbe.HC",
-                              "StackProbe.HC");
+        for (const auto &probe : source_map_probes)
+          VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,
+                                probe.source + 1);
       } else if (!reference && help_idx) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/HelpIdxProbe.HC",
                               "HelpIdxProbe.HC");
