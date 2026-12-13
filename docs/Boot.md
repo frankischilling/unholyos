@@ -1170,9 +1170,17 @@ The reference runs also use the GDB stub to upload the probe.
 tolerance and derivative calls for Euler, RK4, fixed RK5 and adaptive
 RK5. The last case takes 11 calls including the initial derivative and
 one retry. `window.bin` records the scaling vector, state and slope at
-the first intermediate stage of `ODEsUpdate`. The test calls the kernel
-update entry used by the window manager. Its timing samples cover 32
-fixed RK5 steps on 256 variables with no user callback.
+the first intermediate stage of `ODEsUpdate`. The test checks that Adam
+passes the window manager's native entry to HolyC tasks. Its timing
+samples cover 32 fixed RK5 steps on 256 variables with no user callback.
+
+`Linux/Fixtures/ODEStateProbe.HC` saves 32 cases in `state.bin`. They
+cover allocation, pause and resume, queue searches, force limits and
+state transfer as masses enter and leave the system. Half the cases pass
+one array as both state and derivative. `ring.bin` holds all 384 derivative
+values from a ring of 64 masses and springs. The probe times five batches
+of 32 derivative calls and checks that a pending callback finishes before
+the worker goes to sleep.
 
 The HD Audio test loads the original supplemental sources with
 `CCF_JUST_LOAD`. It compares the state and derivative at 12 steps of
@@ -1187,6 +1195,8 @@ build/Linux/TestBoot --supplemental-hd-compile-reference qemu-system-x86_64 \
   "$TEMPLEOS_REFERENCE_ISO" build/hd-stock
 cmp build/ode-stock/steps.bin build/ode-steps/steps.bin
 cmp build/ode-stock/window.bin build/ode-steps/window.bin
+cmp build/ode-stock/state.bin build/ode-steps/state.bin
+cmp build/ode-stock/ring.bin build/ode-steps/ring.bin
 cmp build/hd-stock/hd-graph.bin build/supplemental-hd-compile/hd-graph.bin
 ```
 

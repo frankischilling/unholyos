@@ -19,6 +19,28 @@ BITS 64
 
 ; CD3 routines from Kernel/KMathA.HC by Terry A. Davis.
 ; SysV callers pass the same three consecutive binary64 values.
+; Preserve RBX across HolyC's vector operations.
+%macro D3_SYSV 3
+GLOBAL %1
+%1:
+	PUSH	RBX
+%if %3 = 3
+	PUSH	RDX
+%endif
+	PUSH	RSI
+	PUSH	RDI
+	CALL	%2
+	POP	RBX
+	RET
+%endmacro
+
+D3_SYSV D3SubCpp,_D3_SUB,3
+D3_SYSV D3MulCpp,_D3_MUL,3
+D3_SYSV D3AddEquCpp,_D3_ADD_EQU,2
+D3_SYSV D3SubEquCpp,_D3_SUB_EQU,2
+D3_SYSV D3MulEquCpp,_D3_MUL_EQU,2
+D3_SYSV D3DivEquCpp,_D3_DIV_EQU,2
+
 D3NormBits:
 	PUSH	RDI
 	CALL	_D3_NORM

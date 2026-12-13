@@ -379,6 +379,11 @@ Linux/make_tosz
   sine continuation against the supplemental waveform library.
   `test-adam-math` compiles and runs the original HolyC bodies in JIT
   and AOT modes.
+- `Adam/AMathODE.cpp` and `Adam/AMathODE.asm` supply all 28 solver entries.
+  `test-ode-steps` checks integrator stages, force calculations, shared
+  state buffers and worker reuse against the original DVD. The interactive
+  `MassSpring.HC` and supplemental HD Audio graph tests exercise the
+  solver through original callers.
 - `Adam/AMem.cpp` and `Adam/AMem.asm` implement all seven heap inspection
   functions. The original HolyC also runs unchanged. The non-debug heap
   metadata now includes memory blocks, used/unused allocations, block
