@@ -43,13 +43,26 @@ The reference `Adam/Gr/GrPrimatives.HC::GrFloodFillRay` tries each
 candidate of a preceding span, from right to left. In
 `Adam/Gr/GrBitMap.HC::GrRayLenMinus`, an inaccessible or nonmatching
 initial pixel returns zero and makes no changes. The native
-`GrSkipRaySeeds` batches those zero results for bounded solid fills on
-one CPU. It checks the same initial window and bitmap bounds, skips
-covered character cells, and tests aligned groups of eight nonmatching
-pixels without changing the order of successful rays. All successful
-calls still use `GrRayLenMinus` and `GrRayLen` in the original state
-machine. Depth, boundary-color, dithering, extent and nearest-distance
-cases retain the original traversal.
+`GrSkipRaySeeds` batches those zero results for bounded bitmaps. It checks
+a cell's coverage only when the search reaches a matching color. On
+multiple CPUs, this optimization applies only to the drawing task's own
+offscreen bitmap.
+
+Once the search confirms a visible seed, a fill without a depth buffer
+can recover the left count from `GrRayLen`. The reference includes the
+seed in the left count, so subtract the distance from the seed to the
+right endpoint from the total number of pixels drawn. Both coordinates
+include the same scroll adjustment. The child saves that count in its
+parent before visiting either adjacent row. Depth can stop a drawing
+pass before the color boundary. Those calls and unconfirmed seeds still
+use `GrRayLenMinus` before drawing.
+
+`FloodBranchesProbe.HC` varies the seed across 32 columns, normal and
+inverted color tests, a scrolled window and a depth buffer. The host
+follows the recursive version of `GrFloodFillRay` one pixel at a time.
+It checks the count, restored boundary color, all 720 pixels and every
+depth value in each of 256 cases. The stock DVD's `branches.bin` has
+SHA-256 `9346c7201b150179b97ccd8a49ae9777b0df73da2d4cd4073e333254387d4a62`.
 
 `FloodSpanBench.HC` checks the existing stock counts, full bitmap
 hashes, RNG state, covered-window behavior, and restored drawing state.

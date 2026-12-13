@@ -1,5 +1,95 @@
 #pragma once
 
+static void VerifyFloodBranches(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.upload(fs::absolute("Linux/Fixtures/FloodBranchesProbe.HC"), true, true,
+              true);
+  test.cmd("FloodBranches;");
+  constexpr size_t stride = 3616, cases = 256;
+  const auto [records, fill, ray] =
+      test.addresses("FBROWS ", {cases * stride, 1, 1}, 1800);
+  if (!test.reference) {
+    const auto symbols = ReadBootSymbols(test.vm);
+    Check(fill == symbols.exports.at("GrFloodFill") &&
+              ray == symbols.exports.at("GrFloodFillRay"),
+          "Branching fills did not resolve to the native entries");
+  }
+  const auto data = FileRead(CaptureGuestFile(
+      test.vm, test.dir / "branches.bin", records, cases * stride));
+  for (int i = 0; i < int(cases); ++i) {
+    const bool invert = i & 32, screen = i & 64, depth = i & 128;
+    const int seed = 8 + (i & 31), left = screen ? 8 : 0;
+    const uint32_t z = screen ? 6 : 4;
+    std::array<uint8_t, 720> pixels;
+    std::array<uint32_t, 720> db;
+    pixels.fill(4);
+    db.fill(9);
+    for (int y = 1; y <= 16; ++y)
+      for (int x = 8; x < 40; ++x) {
+        const int pos = y * 40 + x, k = x * 5 + y * 3 + (i & 31);
+        if (!(y & 3) || (k & 15) < 9 || x == seed)
+          pixels[pos] = invert && (k & 1) ? 9 : 15;
+        if (y != 8 && k % 11 == 0)
+          db[pos] = 1;
+      }
+
+    // Follow the recursive version in GrPrimatives.HC one pixel at a
+    // time. Only the drawing pass tests depth, even at a color boundary.
+    const auto matches = [&](int pos) {
+      return invert ? pixels[pos] != 4 : pixels[pos] == 15;
+    };
+    uint64_t count = 0;
+    auto visit = [&](auto &&self, int x, int y) -> void {
+      auto paint = [&](int col) {
+        const int pos = y * 40 + col;
+        if (depth) {
+          if (db[pos] < z)
+            return false;
+          db[pos] = z;
+        }
+        if (!matches(pos))
+          return false;
+        pixels[pos] = 4;
+        ++count;
+        return true;
+      };
+      int lo = x, hi = x;
+      while (hi < 40 && paint(hi))
+        ++hi;
+      while (lo > left && paint(lo - 1))
+        --lo;
+      for (int row : {y - 1, y + 1}) {
+        if (row < 1 || row > 16)
+          continue;
+        for (int col = hi - 1; col >= lo;) {
+          int start = col;
+          while (start >= left && matches(row * 40 + start))
+            --start;
+          if (start < col)
+            self(self, col, row);
+          col = start - 1;
+        }
+      }
+    };
+    visit(visit, seed, 8);
+    const auto offset = i * stride;
+    if (ReadLE(data, offset, 8) != count ||
+        ReadLE(data, offset + 8, 8) != 0x05060708 ||
+        !std::equal(pixels.begin(), pixels.end(), data.begin() + offset + 16))
+      throw std::runtime_error("Branching fill differs in case " +
+                               std::to_string(i));
+    for (size_t p = 0; p < db.size(); ++p)
+      if (ReadLE(data, offset + 736 + 4 * p, 4) != db[p])
+        throw std::runtime_error("Branching fill depth differs in case " +
+                                 std::to_string(i) + " at " +
+                                 std::to_string(p));
+  }
+  test.cmd("Free(fb_rows);7*8;");
+  test.wait_text("ans=0x00000038=56");
+  std::cout << "Verified 256 branching fills including depth and scroll\n";
+}
+
 static void VerifyRayEdges(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
@@ -166,4 +256,5 @@ static void VerifyFloodSpans(CCharacterGraphicsTest &test, std::string cpus)
   }
   VerifyFloodRays(test);
   VerifyRayEdges(test);
+  VerifyFloodBranches(test);
 }

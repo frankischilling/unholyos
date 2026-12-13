@@ -116,11 +116,12 @@ static_assert(sizeof(CFFRay)==56 && offsetof(CFFRay,ray_len2)==48);
 
 // GrRayLenMinus only reads the raster and coverage map. Skip consecutive
 // rejected starts without advancing depth, color or random state.
+// Return -1 if only GrRayLenMinus can decide whether the seed matches.
 static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
 {
   if (x<INT32_MIN || x>INT32_MAX || y<INT32_MIN || y>INT32_MAX ||
       count>dc->width_internal)
-    return 0;
+    return -1;
   const bool screen=dc->flags&DCF_SCRN_BITMAP;
   int64_t left=0,right=dc->width-1;
   if (screen) {
@@ -131,7 +132,7 @@ static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
         task->pix_bottom>=dc->height ||
         task->scroll_x<INT32_MIN || task->scroll_x>INT32_MAX ||
         task->scroll_y<INT32_MIN || task->scroll_y>INT32_MAX)
-      return 0;
+      return -1;
     x+=task->scroll_x;
     y+=task->scroll_y;
     if (y<0)
@@ -159,21 +160,19 @@ static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
   while (skipped<count && x>=left) {
     int64_t n=(x&7)+1;
     if (n>count-skipped)
-      n=count-skipped;
-    // Each group is contained in one character cell; a covered cell
-    // rejects every candidate start, just as GrRayStart does.
-    if (!screen || GrPixelVisible(dc,x,y,false)) {
-      uint64_t word;
-      __builtin_memcpy(&word, row + (x & ~7), 8);
-      auto matches = GrRayDiff(word ^ repeated);
-      if (!not_color)
-        matches ^= 0x8080808080808080ULL;
-      matches <<= (7 - (x & 7)) * 8;
-      if (matches) {
-        const auto before = __builtin_clzll(matches) / 8;
-        if (before < n)
-          return skipped + before;
-      }
+      n = count - skipped;
+    uint64_t word;
+    __builtin_memcpy(&word, row + (x & ~7), 8);
+    auto matches = GrRayDiff(word ^ repeated);
+    if (!not_color)
+      matches ^= 0x8080808080808080ULL;
+    matches <<= (7 - (x & 7)) * 8;
+    if (matches) {
+      // Coverage is constant within a cell. Look it up only if the
+      // search range contains a matching pixel.
+      const auto before = __builtin_clzll(matches) / 8;
+      if (before < n && (!screen || GrPixelVisible(dc, x - before, y, false)))
+        return skipped + before;
     }
     skipped+=n;
     x-=n;
@@ -207,20 +206,31 @@ extern "C" int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z,
     case 0:
       f.state++;
       res += f.ray_len = GrRayLen(dc, &f.x, f.y, z, db);
+      if (i && !base[i - 1].ray_len2) {
+        // The left count includes the seed. Subtract only the pixels
+        // to its right, using the endpoint in the parent's coordinates.
+        auto &parent = base[i - 1];
+        parent.ray_len2 = f.ray_len - (f.x - parent.x1);
+      }
       f.y--;
       f.j = f.ray_len;
       f.x1 = f.x;
-      break;
+      [[fallthrough]];
     case 1:
-    case 4:
-      if (skip_seeds && f.j>0) {
-        const auto skipped=GrSkipRaySeeds(dc,f.x1,f.y,f.j);
-        f.j-=skipped;
-        f.x1-=skipped;
+    case 4: {
+      const auto skipped =
+          skip_seeds && f.j > 0 ? GrSkipRaySeeds(dc, f.x1, f.y, f.j) : -1;
+      if (skipped > 0) {
+        f.j -= skipped;
+        f.x1 -= skipped;
       }
       if (f.j > 0) {
         f.state++;
-        if ((f.ray_len2 = GrRayLenMinus(dc, f.x1, f.y))) {
+        // A depth rejection can shorten the painted ray independently
+        // of the color scan. Only reuse a confirmed, depth-free run.
+        const bool reuse = skipped >= 0 && !db;
+        f.ray_len2 = reuse ? 0 : GrRayLenMinus(dc, f.x1, f.y);
+        if (reuse || f.ray_len2) {
           if (i + 1 == count)
             goto done;
           base[i + 1] = {0, f.x1, f.y, 0, 0, 0, 0};
@@ -229,6 +239,7 @@ extern "C" int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z,
       } else
         f.state += 2;
       break;
+    }
     case 2:
     case 5:
       f.state--;
