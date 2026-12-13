@@ -216,8 +216,12 @@ bool CmpRuntimeHeaders(CHashTable *table)
         : name(name), type(type), has_default(true), kind(kind), dft_str(symbol) {}
   };
   static_assert(sizeof(CHeaderArg) == 19);
-  enum : uint8_t { NO_HELP_INDEX, TOS_HELP_INDEX };
-  constexpr const char *help_indexes[]{nullptr,"Misc/TOS"};
+  enum : uint8_t {
+    NO_HELP_INDEX, TOS_HELP_INDEX, WINDOWS_HELP_INDEX, MOUSE_HELP_INDEX,
+    MOUSE_PTR_HELP_INDEX
+  };
+  constexpr const char *help_indexes[]{nullptr, "Misc/TOS", "Windows", "Mouse",
+                                       "Mouse/Ptr"};
   static constexpr struct
   {
     const char *name;
@@ -838,7 +842,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"KbdMsEvtTime", I64, FF_RET1, {}},
       {"KbdMsHndlr", U0, FF_RET1, {{"poll_kbd", Bool}, {"poll_ms", Bool}}},
       {"KbdMsgsQue", I64, FF_RET1, {}},
-      {"GridInit", U0, FF_RET1, {}},
+#include "RuntimeMouse.inc"
       {"CPURep", U0, FF_RET1, {{"full", Bool, true}}},
       {"ProfTimerInt", U0, FF_RET1, {{"task", TaskPtr}}},
       {"Prof", U0, FF_RET1, {{"depth", I64, true}, {"cpu_num", I64, true}}},
@@ -866,12 +870,6 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"bus", I64}, {"dev", I64}, {"fun", I64}, {"rg", I64}, {"val", I64}}},
       {"MemBIOSRep", U0, FF_RET1, {}},
       {"MemPageRep", U0, FF_RET1, {}},
-      {"MsUpdate", U0, FF_RET1,
-       {{"x", I64}, {"y", I64}, {"z", I64}, {"l", Bool}, {"r", Bool}}},
-      {"MsSet", U0, FF_RET1,
-       {{"x", I64, true, INT64_MAX}, {"y", I64, true, INT64_MAX},
-        {"z", I64, true, INT64_MAX}, {"l", I64, true, INT64_MAX},
-        {"r", I64, true, INT64_MAX}}},
       {"GrPaletteColorSet", U0, FF_RET1, {{"color_num", I64}, {"bgr48", BGR48}}},
       {"GrPaletteColorGet", BGR48, FF_RET1, {{"color_num", I64}}},
       {"GrPaletteGet", U0, FF_RET1, {{"bgr48", BGR48Ptr}}},

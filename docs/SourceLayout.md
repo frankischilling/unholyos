@@ -1286,6 +1286,30 @@ and text extents. `CMsHardStateGlbls.bttns` exposes the original five
 button slots to HolyC callers, and `ms_last` exposes the previous mouse
 state used by `Adam/WinMgr.HC::WinQueIPMsgs`.
 
+`MsInit` clears both `ms` and `ms_last` before it sets the scale, timestamp,
+visibility and click threshold. `Adam/Win.cpp::WinInit` initializes `old_ms`
+from the initializer in `Adam/Win.HC`. Both thresholds use the product
+`350 * 0.001` because `Compiler/Lex.HC` reads the digits of `0.350` as an
+integer and multiplies by `Pow10I64(-3)`. The nearest C++ literal differs
+by one bit. The last four bytes of `CMsStateGlbls` hold the double-click
+and down-sent flags for the left button, then the same pair for the right.
+
+`Kernel/SerialDev/Mouse.asm` adapts HolyC stack arguments to the C++ mouse
+functions. As in `Kernel/KernelC.HH`, callers need explicit declarations
+for the five exported `MsHard` routines that read a packet, set the position
+and update motion. `MsHardHndlr` takes one packet and treats missing bytes
+as zero. `MsHardService` shares the drain loop in `Mouse.HC::KbdMsHndlr`
+with the startup scheduler. It resets the controller queues if a pending
+packet has an unsupported size. The driver uses three or four bytes.
+
+`Adam/WinMgr.asm` supplies the HolyC entries for `Refresh`, `WinQueIPMsgs`
+and `WinCalcIdles`. The window manager tests controls before it calls
+`WinQueIPMsgs`. A direct caller chooses whether to queue the messages.
+`make test-mouse-state` runs `Linux/Fixtures/MouseStateProbe.HC` against
+the installed functions. The same probe runs on the stock DVD with
+`TestBoot --mouse-state-reference`. It checks the mouse records, packet
+and button state, click sequences, queued coordinates and idle sampling.
+
 `Adam/WinMgr.cpp::WinMgrSleep` queues keyboard and mouse messages
 for the focused task, transfers the decoded mouse state through
 `WinMsUpdate`, and calls `KbdMsHndlr(FALSE,TRUE)` after drawing, in

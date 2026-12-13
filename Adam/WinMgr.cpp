@@ -115,18 +115,11 @@ static CCtrl *WinCtrlAt(CTask *task, int64_t x, int64_t y)
   return nullptr;
 }
 
-int64_t WinQueIPMsgs(bool que)
+static int64_t WinQueIPMsgs(CTask *task, bool que)
 {
   static CD3I64 single_ms;
-  auto *task = sys_focus_task;
-  if (winmgr.grab_scroll || !TaskValidateCpp(task))
-    return MSG_NULL;
   bool moved =
       old_ms.presnap.x != ms.presnap.x || old_ms.presnap.y != ms.presnap.y;
-  if (que && !(task->win_inhibit & WIF_FOCUS_TASK_CTRLS) &&
-      WinCtrlAt(task, ms.pos.x, ms.pos.y))
-    que = false;
-
   auto time = tSCpp();
   const auto pix_left = uint64_t(task->pix_left) + task->scroll_x;
   const auto pix_top = uint64_t(task->pix_top) + task->scroll_y;
@@ -141,6 +134,24 @@ int64_t WinQueIPMsgs(bool que)
   MemCpy(&ms_last, &ms, sizeof(ms));
   MemCpy(&old_ms, &ms, sizeof(ms));
   return right ? right : left ? left : moved ? MSG_MS_MOVE : MSG_NULL;
+}
+
+extern "C" int64_t WinQueIPMsgsCpp(uint8_t que)
+{
+  auto *task = sys_focus_task;
+  if (winmgr.grab_scroll || !TaskValidateCpp(task))
+    return MSG_NULL;
+  return WinQueIPMsgs(task, que);
+}
+
+int64_t WinQueueMouseMsgs()
+{
+  auto *task = sys_focus_task;
+  if (winmgr.grab_scroll || !TaskValidateCpp(task))
+    return MSG_NULL;
+  const bool que = (task->win_inhibit & WIF_FOCUS_TASK_CTRLS) ||
+                   !WinCtrlAt(task, ms.pos.x, ms.pos.y);
+  return WinQueIPMsgs(task, que);
 }
 
 static CTask *WinTaskAt(int64_t x, int64_t y)
@@ -666,7 +677,7 @@ static void WinScrnCast()
     scrncast.dc = frame;
 }
 
-static void WinCalcIdles()
+extern "C" void WinCalcIdles()
 {
   auto *t = winmgr.t;
   const auto calc_idle_time = tSCpp();
@@ -771,7 +782,7 @@ static void WinMgrSleep(bool menu_navigation)
     FifoFlush(*kbd.scan_code_fifo);
   else if (TaskValidateCpp(sys_focus_task)) {
     KbdMsgsQue();
-    msg_code = WinQueIPMsgs(true);
+    msg_code = WinQueueMouseMsgs();
   } else {
     WinRefocusCpp(sys_focus_task);
     if (!TaskValidateCpp(sys_focus_task))

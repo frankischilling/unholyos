@@ -285,9 +285,12 @@ static bool CmpMouseData(CHashTable *table)
   auto *f_pt = CmpKernelClass(table, "CD3", sizeof(CD3));
   auto *state = CmpKernelClass(table, "CMsStateGlbls", sizeof(CMsStateGlbls));
   auto *last = reinterpret_cast<CMsStateGlbls *>(CmpSysExport("ms_last"));
+  auto *old = reinterpret_cast<CMsStateGlbls *>(CmpSysExport("old_ms"));
+  auto *hard_last =
+      reinterpret_cast<CMsHardStateGlbls *>(CmpSysExport("ms_hard_last"));
   auto *hard = CmpKernelClass(table, "CMsHardStateGlbls", sizeof(CMsHardStateGlbls));
   auto *grid = CmpKernelClass(table, "CGridGlbls", sizeof(CGridGlbls));
-  if (!i_pt || !f_pt || !state || !last || !hard || !grid)
+  if (!i_pt || !f_pt || !state || !last || !old || !hard || !hard_last || !grid)
     return false;
   auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
@@ -312,17 +315,17 @@ static bool CmpMouseData(CHashTable *table)
       {"offset", state, i_pt, offsetof(CMsStateGlbls, offset)},
       {"scale", state, f_pt, offsetof(CMsStateGlbls, scale)},
       {"speed", state, f64, offsetof(CMsStateGlbls, speed)},
+      {"timestamp", state, i64, offsetof(CMsStateGlbls, timestamp)},
       {"dbl_time", state, f64, offsetof(CMsStateGlbls, dbl_time)},
       {"left_dbl_time", state, f64, offsetof(CMsStateGlbls, left_dbl_time)},
       {"right_dbl_time", state, f64, offsetof(CMsStateGlbls, right_dbl_time)},
-      {"timestamp", state, i64, offsetof(CMsStateGlbls, timestamp)},
       {"lb", state, boolean, offsetof(CMsStateGlbls, lb)},
       {"rb", state, boolean, offsetof(CMsStateGlbls, rb)},
       {"show", state, boolean, offsetof(CMsStateGlbls, show)},
       {"has_wheel", state, boolean, offsetof(CMsStateGlbls, has_wheel)},
       {"left_dbl", state, boolean, offsetof(CMsStateGlbls, left_dbl)},
-      {"right_dbl", state, boolean, offsetof(CMsStateGlbls, right_dbl)},
       {"left_down_sent", state, boolean, offsetof(CMsStateGlbls, left_down_sent)},
+      {"right_dbl", state, boolean, offsetof(CMsStateGlbls, right_dbl)},
       {"right_down_sent", state, boolean, offsetof(CMsStateGlbls, right_down_sent)},
       {"pos", hard, i_pt, offsetof(CMsHardStateGlbls, pos)},
       {"prescale", hard, i_pt, offsetof(CMsHardStateGlbls, prescale)},
@@ -378,7 +381,9 @@ static bool CmpMouseData(CHashTable *table)
   }
   return CmpKernelGlobal(table, "ms", state, &ms) &&
          CmpKernelGlobal(table, "ms_last", state, last) &&
+         CmpKernelGlobal(table, "old_ms", state, old) &&
          CmpKernelGlobal(table, "ms_hard", hard, &ms_hard) &&
+         CmpKernelGlobal(table, "ms_hard_last", hard, hard_last) &&
          CmpKernelGlobal(table, "ms_grid", grid, &ms_grid);
 }
 

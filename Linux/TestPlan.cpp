@@ -212,6 +212,7 @@ static unsigned Weight(std::string_view target)
       {"test-mount-whole", 30},
       {"test-mouse-demo", 15},
       {"test-mouse-grid", 10},
+      {"test-mouse-state", 15},
       {"test-mp-radix", 25},
       {"test-multicore-demos-1", 30},
       {"test-multiproc-1", 10},

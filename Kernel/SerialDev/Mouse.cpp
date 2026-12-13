@@ -69,7 +69,7 @@ extern "C" void MsUpdate(int64_t x, int64_t y, int64_t z, bool l, bool r)
                   (l ? SCF_MS_L_DOWN : 0) | (r ? SCF_MS_R_DOWN : 0);
 }
 
-static void MsHardSet(int64_t x, int64_t y, int64_t z, bool l, bool r);
+extern "C" void MsHardSet(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r);
 
 extern "C" void MsSetCpp(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r)
 {
@@ -91,12 +91,14 @@ extern "C" void MsSetCpp(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r)
   MsHardSet(x, y, z, l, r);
 }
 
-void MsInit()
+extern "C" void MsInit()
 {
+  MemSet(&ms, 0, sizeof(ms));
+  MemSet(&ms_last, 0, sizeof(ms_last));
   ms.scale.x = ms.scale.y = ms.scale.z = F64(1.0);
   ms.show = true;
   ms.timestamp = GetTSC();
-  ms.dbl_time = F64(0.350);
+  ms.dbl_time = F64(MS_DBL_TIME);
   GridInitCpp();
 }
 
@@ -212,12 +214,12 @@ static bool MsHardRst()
   return okay;
 }
 
-static void MsHardSpeedSet()
+extern "C" void MsHardSpeedSet()
 {
   auto dx = uint64_t(ms_hard_last.pos.x) - uint64_t(ms_hard.pos.x);
   auto dy = uint64_t(ms_hard_last.pos.y) - uint64_t(ms_hard.pos.y);
   auto dd = int64_t(dx * dx + dy * dy);
-  auto elapsed = ms_hard.timestamp - ms_hard_last.timestamp;
+  auto elapsed = int64_t(uint64_t(ms_hard.timestamp) - ms_hard_last.timestamp);
   if (dd && elapsed)
     ms_hard.speed = F64DivBits(F64MulBits(F64SqrtBits(F64FromI64(dd)),
                                          F64FromI64(cnts.time_stamp_freq)),
@@ -225,7 +227,7 @@ static void MsHardSpeedSet()
   ms_hard_last.timestamp = ms_hard.timestamp;
 }
 
-static void MsHardSetPre()
+extern "C" void MsHardSetPre()
 {
   auto timestamp = ms_hard_last.timestamp;
   MemCpy(&ms_hard_last, &ms_hard, sizeof(ms_hard));
@@ -237,7 +239,7 @@ static int64_t MsHardScale(int64_t pos, uint64_t scale, uint64_t speed)
   return Trunc(F64MulBits(F64MulBits(F64FromI64(pos), scale), speed));
 }
 
-static void MsHardSetPost()
+extern "C" void MsHardSetPost()
 {
   ms_hard.pos.x = MsHardScale(ms_hard.prescale.x, ms_hard.scale.x, ms_grid.x_speed);
   ms_hard.pos.y = MsHardScale(ms_hard.prescale.y, ms_hard.scale.y, ms_grid.y_speed);
@@ -268,30 +270,25 @@ static void MsHardSetPost()
       }
 }
 
-void MsHardHndlr()
+extern "C" void MsHardHndlr()
 {
-  auto pkt_size = ms_hard.pkt_size;
-  if (!ms_hard.installed || (pkt_size != 3 && pkt_size != 4))
-    return;
-  while (FifoCnt(*ms_hard.fifo2) >= pkt_size) {
-    MsHardSetPre();
-    uint8_t buf[4]{};
-    for (int64_t i = 0; i < pkt_size; ++i)
-      FifoRem(*ms_hard.fifo2, buf[i]);
+  MsHardSetPre();
+  uint8_t ms_buf[4]{};
+  for (int64_t i = 0; i < ms_hard.pkt_size && i < 4; ++i)
+    FifoRem(*ms_hard.fifo2, ms_buf[i]);
 
-    ms_hard.bttns[0] = buf[0] & 1;
-    ms_hard.bttns[1] = buf[0] & 2;
-    ms_hard.bttns[2] = buf[0] & 4;
-    ms_hard.bttns[3] = buf[3] & 0x10;
-    ms_hard.bttns[4] = buf[3] & 0x20;
-    int64_t dx = int64_t(buf[1]) - (buf[0] & 0x10 ? 256 : 0);
-    int64_t dy = (buf[0] & 0x20 ? 256 : 0) - int64_t(buf[2]);
-    int64_t dz = int64_t(buf[3] & 7) - (buf[3] & 8 ? 8 : 0);
-    ms_hard.prescale.x += dx;
-    ms_hard.prescale.y += dy;
-    ms_hard.prescale.z += dz;
-    MsHardSetPost();
-  }
+  ms_hard.bttns[0] = ms_buf[0] & 1;
+  ms_hard.bttns[1] = (ms_buf[0] & 2) >> 1;
+  ms_hard.bttns[2] = (ms_buf[0] & 4) >> 2;
+  ms_hard.bttns[3] = (ms_buf[3] & 0x10) >> 4;
+  ms_hard.bttns[4] = (ms_buf[3] & 0x20) >> 5;
+  const int64_t dx = int64_t(ms_buf[1]) - (ms_buf[0] & 0x10 ? 256 : 0);
+  const int64_t dy = (ms_buf[0] & 0x20 ? 256 : 0) - int64_t(ms_buf[2]);
+  const int64_t dz = int64_t(ms_buf[3] & 7) - (ms_buf[3] & 8 ? 8 : 0);
+  ms_hard.prescale.x = uint64_t(ms_hard.prescale.x) + dx;
+  ms_hard.prescale.y = uint64_t(ms_hard.prescale.y) + dy;
+  ms_hard.prescale.z = uint64_t(ms_hard.prescale.z) + dz;
+  MsHardSetPost();
 }
 
 static int64_t MsHardUnscale(int64_t pos, uint64_t scale, uint64_t speed)
@@ -299,7 +296,7 @@ static int64_t MsHardUnscale(int64_t pos, uint64_t scale, uint64_t speed)
   return Trunc(F64DivBits(F64DivBits(F64FromI64(pos), scale), speed));
 }
 
-static void MsHardSet(int64_t x, int64_t y, int64_t z, bool l, bool r)
+extern "C" void MsHardSet(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r)
 {
   ms_hard.timestamp = GetTSC();
   MsHardSetPre();
@@ -351,6 +348,18 @@ bool MsHardDrvrInstall()
   return okay;
 }
 
+void MsHardService()
+{
+  while (ms_hard.fifo2 && FifoCnt(*ms_hard.fifo2)) {
+    if (!ms_hard.installed ||
+        (ms_hard.pkt_size != 3 && ms_hard.pkt_size != 4)) {
+      KbdMsRst();
+      return;
+    }
+    MsHardHndlr();
+  }
+}
+
 extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms)
 {
   if (ms_hard.install_in_progress) {
@@ -371,8 +380,5 @@ extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms)
     return;
   }
   KbdInputService(true);
-  if (ms_hard.installed)
-    MsHardHndlr();
-  else if (FifoCnt(*ms_hard.fifo2))
-    KbdMsRst();
+  MsHardService();
 }

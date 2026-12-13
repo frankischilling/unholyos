@@ -16,7 +16,7 @@ CScrnCastGlbls scrncast;
 CKbdStateGlbls kbd;
 CTextGlbls text;
 CMsHardStateGlbls ms_hard, ms_hard_last;
-CMsStateGlbls ms, ms_last, old_ms;
+CMsStateGlbls ms, ms_last;
 CGridGlbls ms_grid;
 CJob sys_macro_head;
 CTask *sys_macro_task;

@@ -497,10 +497,10 @@ extern "C" void KbdMsService()
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
   KbdInputService(false);
-  MsHardHndlr();
+  MsHardService();
   WinMsInput();
   KbdMsgsQue();
-  WinQueIPMsgs(true);
+  WinQueueMouseMsgs();
   SetRFlags(flags);
 }
 

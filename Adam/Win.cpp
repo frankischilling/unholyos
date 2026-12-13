@@ -6,6 +6,7 @@
 
 #include <bit>
 
+CMsStateGlbls old_ms;
 alignas(8) CWinMgrGlbls winmgr{0, 0, 0, std::bit_cast<uint64_t>(WINMGR_FPS),
                    0, 0, nullptr, false, false, false};
 
@@ -163,6 +164,13 @@ extern "C" void CtrlAltACpp(int64_t)
 
 bool WinInit()
 {
+  old_ms = {};
+  old_ms.pos = old_ms.pos_text = old_ms.presnap = {-1000, -1000, 0};
+  old_ms.scale.x = old_ms.scale.y = old_ms.scale.z =
+      std::bit_cast<uint64_t>(1.0);
+  old_ms.timestamp = GetTSC();
+  old_ms.dbl_time = std::bit_cast<uint64_t>(MS_DBL_TIME);
+  old_ms.show = true;
   winmgr.ideal_refresh_tS = tSCpp();
   winmgr.last_refresh_tS = tSCpp();
   winmgr.t = reinterpret_cast<CWinMgrTimingGlbls *>(

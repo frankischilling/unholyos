@@ -252,6 +252,12 @@ test-task-report: $(ISO) $(BOOT_TEST)
 
 test: test-task-report
 
+.PHONY: test-mouse-state
+test-mouse-state: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --mouse-state "$(QEMU)" $(ISO) $(BUILD)/mouse-state
+
+test: test-mouse-state
+
 .PHONY: test-directory-reports
 test-directory-reports: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --directory-reports "$(QEMU)" $(ISO) $(BUILD)/directory-reports
