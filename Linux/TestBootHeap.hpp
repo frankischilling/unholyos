@@ -733,20 +733,9 @@ static uint64_t VerifyDriveSectorCaches(CMonitor &vm, uint64_t disk,
                 drv[8] == drv[9] + 1 && drv[9] == drv[2] + CeilDiv(drv[3], 4096),
             "Invalid boot RAM drive size or RedSea layout");
       used += bytes;
-      const auto head = addr + offsetof(CDrv, next_free);
-      const auto links = ReadPhysical<2>(vm, head);
-      // RedSea builds its free list on the first allocation. The startup
-      // probes leave one contiguous extent after the root and first file.
-      if (links[0]) {
-        Check(links[0] == links[1], "Fragmented startup RAM drive");
-        used += allocation(links[0], sizeof(CFreeLst));
-        const auto extent = ReadPhysical<4>(vm, links[0]);
-        Check(extent[0] == head && extent[1] == head &&
-                  extent[2] == drv[8] + 2 && extent[2] < drv[2] + drv[3] &&
-                  extent[3] == drv[2] + drv[3] - extent[2],
-              "Invalid startup RAM drive free extent");
-      } else
-        Check(!links[1], "Uninitialized RAM drive retained a free list tail");
+      // The fixed-area boot media have no probes that write to B.
+      const auto links = ReadPhysical<2>(vm, addr + offsetof(CDrv, next_free));
+      Check(!links[0] && !links[1], "Unexpected allocation on the startup RAM drive");
     } else
       Check(addr == boot_drive, "Unexpected mounted drive");
     Check((drv[1] >> 48) == 1 &&

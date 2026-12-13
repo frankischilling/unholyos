@@ -1352,8 +1352,11 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
 static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
+  CRedSeaDirEntry fixture;
+  size_t prefix;
   constexpr uint8_t payload[]{0xB8, 42, 0, 0, 0, 0xC3};
   if (!ram ||
+      !RedSeaFileLookup(dvd, "/FixedAsm.HC", false, false, fixture, prefix) ||
       !RedSeaFileWrite(*ram, "/FixedPayload.BIN", payload, sizeof(payload), 0,
                        0) ||
       !BootFileProgramReport(dvd, "/FixedAsm.HC").okay)
