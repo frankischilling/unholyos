@@ -175,37 +175,8 @@ bool MakeAdam()
       !AdamStageSources(table, tasks, adam_task_adapters))
     return fail(task_source);
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
-  static constexpr CAdamKernelSource ode_functions[]{
-      {"LowPass1", 4},
-      {"ODERstPtrs", 1},
-      {"ODENew", 3},
-      {"ODEPause", 2},
-      {"ODEDel", 1},
-      {"ODESize", 1},
-      {"ODESetMassesPtrs", 3},
-      {"ODEState2Internal", 1},
-      {"ODEInternal2State", 1},
-      {"ODERenum", 1},
-      {"MassFind", 4},
-      {"SpringFind", 4},
-      {"MassOrSpringFind", 6},
-      {"MassFindNum", 2},
-      {"ODERstInactive", 1},
-      {"ODECalcSprings", 1},
-      {"ODECalcDrag", 1},
-      {"ODEApplyAccelerationLimit", 1},
-      {"ODEMPTask", 1},
-      {"ODEMPWake", 1},
-      {"ODEMPSleep", 1},
-      {"ODECallMPDerivative", 4},
-      {"ODECallDerivative", 4},
-      {"ODEOneStep", 1},
-      {"ODERK4OneStep", 1},
-      {"ODECashKarp", 1},
-      {"ODERK5OneStep", 1},
-      {"ODEsUpdate", 1}};
   if (!AdamSourceLoad(ode_source, &retained_code) ||
-      !AdamStageKernelSources(table, ode, ode_functions))
+      !AdamStageSources(table, ode, adam_ode_adapters))
     return fail(ode_source);
 
   auto *factor = reinterpret_cast<CHashGlblVar *>(
@@ -228,7 +199,8 @@ bool MakeAdam()
     return fail("/Adam/ADefine.cpp");
   if (const auto *file=MakeGrStart(table,graphics))
     return fail(file);
-  // The native window manager smooths the budget in Adam's HolyC storage.
+  // Publish the solver and the original HolyC budget together after startup.
+  ode_update = reinterpret_cast<uintptr_t>(ODEsUpdateHC);
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);
 
   // The idle task was created before the compiler was loaded.

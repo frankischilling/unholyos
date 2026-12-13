@@ -5,7 +5,8 @@
 #include "../Ctrls/CtrlsA.hpp"
 #include "../AMathODE.hpp"
 
-extern "C" void ODEsUpdateHC();
+uintptr_t ode_update;
+COdeF64 *ode_alloced_factor_ptr;
 extern "C" uint64_t ClampCpp(uint64_t,uint64_t,uint64_t);
 
 constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
@@ -403,13 +404,11 @@ static bool GrUpdateTaskWin(CTask *task)
 
 extern "C" void GrUpdateTaskODEsCpp(CTask *task)
 {
-  if (task->next_ode==reinterpret_cast<CMathODE *>(&task->next_ode)) {
-    ODEsUpdateCpp(task);
-    return;
-  }
   sys_task_being_scrn_updated=task;
-  if (!CallHolyC1Checked(reinterpret_cast<uintptr_t>(ODEsUpdateHC),
-                         reinterpret_cast<uintptr_t>(task))) {
+  if (task->next_ode==reinterpret_cast<CMathODE *>(&task->next_ode)) {
+    const uint64_t zero=0;
+    MemCpy(&task->last_ode_time,&zero,sizeof(zero));
+  } else if (!CallHolyC1Checked(ode_update,reinterpret_cast<uintptr_t>(task))) {
     if (TaskValidateCpp(task))
       task->win_inhibit|=WIF_SELF_ODE;
     GrTaskUpdateError(": Update Task ODEs\n");

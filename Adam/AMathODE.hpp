@@ -82,5 +82,6 @@ static_assert(offsetof(CMathODE, n_internal) == 32 &&
               offsetof(CMathODE, tmp6) == 272);
 
 extern "C" uint64_t LowPass1Cpp(uint64_t a,uint64_t y0,uint64_t y,uint64_t dt);
-extern "C" void ODEsUpdateCpp(CTask *task);
+extern "C" void ODEsUpdateHC();
+extern uintptr_t ode_update;
 extern COdeF64 *ode_alloced_factor_ptr;

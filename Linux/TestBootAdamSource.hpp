@@ -54,6 +54,13 @@ public:
     };
     for (const auto *name : adam_math_names)
       bind(name);
+    for (const auto *name : adam_ode_names) {
+      Check(!symbols.exports.contains(name),"Unexpected kernel ODE export");
+      bind(name);
+    }
+    Check(ReadPhysical<1>(vm,symbols.exports.at("ode_update"))[0] ==
+              native_entries.at("ODEsUpdate"),
+          "The screen uses a different ODE solver from Adam");
     for (const auto *name : adam_task_names)
       bind(name);
     for (const auto *name : adam_mesh_names)
@@ -72,33 +79,6 @@ public:
                              "KeyMap",
                              "TipOfDay",
                              "LowPass1",
-                             "ODERstPtrs",
-                             "ODENew",
-                             "ODEPause",
-                             "ODEDel",
-                             "ODESize",
-                             "ODESetMassesPtrs",
-                             "ODEState2Internal",
-                             "ODEInternal2State",
-                             "ODERenum",
-                             "MassFind",
-                             "SpringFind",
-                             "MassOrSpringFind",
-                             "MassFindNum",
-                             "ODERstInactive",
-                             "ODECalcSprings",
-                             "ODECalcDrag",
-                             "ODEApplyAccelerationLimit",
-                             "ODEMPTask",
-                             "ODEMPWake",
-                             "ODEMPSleep",
-                             "ODECallMPDerivative",
-                             "ODECallDerivative",
-                             "ODEOneStep",
-                             "ODERK4OneStep",
-                             "ODECashKarp",
-                             "ODERK5OneStep",
-                             "ODEsUpdate",
                              "TextPrint",
                              "TextBorder",
                              "TextRect",

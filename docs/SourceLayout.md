@@ -6291,10 +6291,22 @@ address to the native `ODEsUpdateCpp` and `GrUpdateTasks`, so the solver and
 the window manager use the same budget that HolyC reads and updates.
 
 Adam checks the argument counts and stack cleanup of all 28 functions in
-`Adam/AMathODE.HC` before binding them to the kernel's HolyC entries.
-Startup keeps the source links, line tables and `Math/ODE` help index.
-It restores the compiled addresses if a later file fails. HolyC tasks
-inherit the same native `ODEsUpdate` that the window manager calls.
+`Adam/AMathODE.HC`. The compiler module carries 27 native adapters, as it
+does for Adam's other math functions. The kernel keeps `LowPass1` for
+`GrUpdateTasks` and the sound file routines. The HolyC definitions supply
+the defaults, visibility, source links, line tables and `Math/ODE` help
+index. Startup restores the compiled addresses if a later file fails.
+Once graphics startup succeeds, `MakeAdam` publishes the same `ODEsUpdate`
+entry for `GrUpdateTaskODEs` that HolyC tasks inherit. The empty queue path
+clears both the task's elapsed time and `sys_task_being_scrn_updated`.
+
+`MassFind`, `SpringFind` and `MassOrSpringFind` compare squared distances.
+The two loops in `Adam/AMathODE.asm` keep each midpoint and coordinate
+difference in the x87 register through the square. The stock compiler
+stores the running sum as F64 after each axis. Equal distances keep the
+first node, with masses visited before springs. Rounding at the earlier
+subtraction can select a different node. The solver also calls
+`Kernel/KMathA.HC::SYS_POW` with the base in RDX and exponent in RAX.
 
 `ODENew` reads its step and both limits from the power table used by
 `Compiler/Lex.HC`. C++ rounds the literals `1e-64` and `1e32` differently.

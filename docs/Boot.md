@@ -1184,6 +1184,17 @@ the first intermediate stage of `ODEsUpdate`. The test checks that Adam
 passes the window manager's native entry to HolyC tasks. Its timing
 samples cover 32 fixed RK5 steps on 256 variables with no user callback.
 
+`Linux/Fixtures/ODEWindowProbe.HC` checks function metadata and calls
+`GrUpdateTaskODEs` with an empty queue and with an inhibited, paused or
+active equation. The derivative records which task the screen is updating.
+Compare the 16 results in `update.bin` on both systems.
+
+`Linux/Fixtures/ODEFindProbe.HC` saves 384 selections in `find.bin`.
+Each of 128 cases perturbs nearly coincident coordinates by a few units
+in the last place. The probe queries the closest mass, spring midpoint
+and either kind of object. Each of five timing samples then covers 64
+combined searches over 48 masses and 48 springs.
+
 `Linux/Fixtures/ODEStateProbe.HC` saves 32 cases in `state.bin`. They
 cover allocation, pause and resume, queue searches, force limits and
 state transfer as masses enter and leave the system. Half the cases pass
@@ -1216,6 +1227,8 @@ cmp build/ode-stock/window.bin build/ode-steps/window.bin
 cmp build/ode-stock/state.bin build/ode-steps/state.bin
 cmp build/ode-stock/ring.bin build/ode-steps/ring.bin
 cmp build/ode-stock/forces.bin build/ode-steps/forces.bin
+cmp build/ode-stock/update.bin build/ode-steps/update.bin
+cmp build/ode-stock/find.bin build/ode-steps/find.bin
 cmp build/hd-stock/hd-graph.bin build/supplemental-hd-compile/hd-graph.bin
 ```
 

@@ -195,6 +195,14 @@ constexpr std::string_view compiler_home_startup_name = "__unholyos_sysv.MakeHom
 constexpr const char *adam_math_names[]{
     "R2P","P2R","Wrap","DistSqrI64","ASin","ACos","Sinh","Cosh",
     "CAdd","CSub","CMul","CDiv","CScale","CCopy","CEqu","CPoly"};
+constexpr const char *adam_ode_names[]{
+    "ODERstPtrs", "ODENew", "ODEPause", "ODEDel",
+    "ODESize", "ODESetMassesPtrs", "ODEState2Internal", "ODEInternal2State",
+    "ODERenum", "MassFind", "SpringFind", "MassOrSpringFind",
+    "MassFindNum", "ODERstInactive", "ODECalcSprings", "ODECalcDrag",
+    "ODEApplyAccelerationLimit", "ODEMPTask", "ODEMPWake", "ODEMPSleep",
+    "ODECallMPDerivative", "ODECallDerivative", "ODEOneStep", "ODERK4OneStep",
+    "ODECashKarp", "ODERK5OneStep", "ODEsUpdate"};
 constexpr const char *adam_task_names[]{
     "TaskMemAlloced", "TaskMemUsed", "HeapRep", "IsInHeapCtrl",
     "HeapCtrlWalk", "IsInHeap", "HeapWalk", "TaskRepTask", "TaskRep",
@@ -502,7 +510,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Let2Drv", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "BlkRead", "BlkWrite", "ClusNumNext", "ClusRead", "ClusWrite", "FileRead", "View",
       "GrPutChar", "WinToTop", "FlushMsgs", "DocGetKey", "DocScanLine",
-      "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp",
+      "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",
       "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",
       "HostChgDsk", "Once", "YorN", "Reboot"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
@@ -528,7 +536,12 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
       "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk",
       "JobPost", "CallExtStr0", "DCSizeCpp", "DocBorderCpp", "DrvUnusedCpp",
-      "ODESizeCpp", "UnusedStkCpp"};
+      "UnusedStkCpp"};
+  constexpr std::string_view ode_imports[]{
+      "CallHolyC2Checked", "CallHolyC3Checked", "CallHolyC4", "CallHolyC5",
+      "ClampCpp", "D3AddEquCpp", "D3DivEquCpp", "D3MulCpp",
+      "D3MulEquCpp", "D3NormBits", "D3NormSqrBits", "D3SubCpp",
+      "D3SubEquCpp", "KillCpp", "MPInt", "SuspendCpp"};
   constexpr std::string_view doc_output_imports[]{
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_writer_imports[]{
@@ -540,8 +553,12 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view win_registry_imports[]{"F64SubBits", "tSCpp", "RegWriteCpp"};
   Check(native_imports == 150 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
-            std::size(win_registry_imports) &&
-            data_imports == 57 && import_names.contains("doldoc") &&
+            std::size(win_registry_imports) + std::size(ode_imports) &&
+            data_imports == 58 && import_names.contains("doldoc") &&
+            import_names.contains("ode_update") &&
+            std::ranges::all_of(ode_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
             std::ranges::all_of(home_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
@@ -679,6 +696,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "pf_array", "pf_cpu", "pf_buf_in_ptr", "pf_depth",
                                          "pf_prof_active"};
   for (const std::string name : adam_math_names)
+    expected_exports.insert("__unholyos_holyc."+name+"Guest");
+  for (const std::string name : adam_ode_names)
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
   for (const std::string name : adam_task_names)
     expected_exports.insert("__unholyos_holyc."+name+"Guest");

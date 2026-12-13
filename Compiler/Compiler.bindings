@@ -36,6 +36,33 @@ export IsInHeapGuestHC __unholyos_holyc.IsInHeapGuest
 export HeapWalkGuestHC __unholyos_holyc.HeapWalkGuest
 export TaskRepTaskGuestHC __unholyos_holyc.TaskRepTaskGuest
 export TaskRepGuestHC __unholyos_holyc.TaskRepGuest
+export ODERstPtrsHC __unholyos_holyc.ODERstPtrsGuest
+export ODENewHC __unholyos_holyc.ODENewGuest
+export ODEPauseHC __unholyos_holyc.ODEPauseGuest
+export ODEDelHC __unholyos_holyc.ODEDelGuest
+export ODESizeHC __unholyos_holyc.ODESizeGuest
+export ODESetMassesPtrsHC __unholyos_holyc.ODESetMassesPtrsGuest
+export ODEState2InternalHC __unholyos_holyc.ODEState2InternalGuest
+export ODEInternal2StateHC __unholyos_holyc.ODEInternal2StateGuest
+export ODERenumHC __unholyos_holyc.ODERenumGuest
+export MassFindHC __unholyos_holyc.MassFindGuest
+export SpringFindHC __unholyos_holyc.SpringFindGuest
+export MassOrSpringFindHC __unholyos_holyc.MassOrSpringFindGuest
+export MassFindNumHC __unholyos_holyc.MassFindNumGuest
+export ODERstInactiveHC __unholyos_holyc.ODERstInactiveGuest
+export ODECalcSpringsHC __unholyos_holyc.ODECalcSpringsGuest
+export ODECalcDragHC __unholyos_holyc.ODECalcDragGuest
+export ODEApplyAccelerationLimitHC __unholyos_holyc.ODEApplyAccelerationLimitGuest
+export ODEMPTaskHC __unholyos_holyc.ODEMPTaskGuest
+export ODEMPWakeHC __unholyos_holyc.ODEMPWakeGuest
+export ODEMPSleepHC __unholyos_holyc.ODEMPSleepGuest
+export ODECallMPDerivativeHC __unholyos_holyc.ODECallMPDerivativeGuest
+export ODECallDerivativeHC __unholyos_holyc.ODECallDerivativeGuest
+export ODEOneStepHC __unholyos_holyc.ODEOneStepGuest
+export ODERK4OneStepHC __unholyos_holyc.ODERK4OneStepGuest
+export ODECashKarpHC __unholyos_holyc.ODECashKarpGuest
+export ODERK5OneStepHC __unholyos_holyc.ODERK5OneStepGuest
+export ODEsUpdateHC __unholyos_holyc.ODEsUpdateGuest
 export HeapLogMAllocGuestHC __unholyos_holyc.HeapLogMAllocGuest
 export HeapLogFreeGuestHC __unholyos_holyc.HeapLogFreeGuest
 export HeapLogGuestHC __unholyos_holyc.HeapLogGuest
@@ -387,7 +414,22 @@ import native CallExtStr0 __unholyos_sysv.CallExtStr0
 import native DCSizeCpp __unholyos_sysv.DCSizeCpp
 import native DocBorderCpp __unholyos_sysv.DocBorderCpp
 import native DrvUnusedCpp __unholyos_sysv.DrvUnusedCpp
-import native ODESizeCpp __unholyos_sysv.ODESizeCpp
+import native CallHolyC2Checked __unholyos_sysv.CallHolyC2Checked
+import native CallHolyC3Checked __unholyos_sysv.CallHolyC3Checked
+import native CallHolyC4 __unholyos_sysv.CallHolyC4
+import native CallHolyC5 __unholyos_sysv.CallHolyC5
+import native ClampCpp __unholyos_sysv.ClampCpp
+import native D3AddEquCpp __unholyos_sysv.D3AddEquCpp
+import native D3DivEquCpp __unholyos_sysv.D3DivEquCpp
+import native D3MulCpp __unholyos_sysv.D3MulCpp
+import native D3MulEquCpp __unholyos_sysv.D3MulEquCpp
+import native D3NormBits __unholyos_sysv.D3NormBits
+import native D3NormSqrBits __unholyos_sysv.D3NormSqrBits
+import native D3SubCpp __unholyos_sysv.D3SubCpp
+import native D3SubEquCpp __unholyos_sysv.D3SubEquCpp
+import native KillCpp __unholyos_sysv.KillCpp
+import native MPInt __unholyos_sysv.MPInt
+import native SuspendCpp __unholyos_sysv.SuspendCpp
 import native UnusedStkCpp __unholyos_sysv.UnusedStkCpp
 import native ExtChgCpp __unholyos_sysv.ExtChgCpp
 import native ExtDftCpp __unholyos_sysv.ExtDftCpp
@@ -618,6 +660,8 @@ import holyc DocEntryRunHC DocEntryRun
 import holyc ExitHC Exit
 import holyc _LN Ln
 import holyc _EXP Exp
+import holyc LowPass1HC LowPass1
+import holyc SYS_POW SYS_POW
 import holyc _ARG Arg
 import holyc PutCharsHC PutChars
 import holyc SilentHC Silent
@@ -712,6 +756,7 @@ import data ms_grid ms_grid
 import data ms_hard ms_hard
 import data music music
 import data ode_alloced_factor_ptr ode_alloced_factor_ptr
+import data ode_update ode_update
 import data scrncast scrncast
 import data sys_cur_submenu_entry sys_cur_submenu_entry
 import data sys_focus_task sys_focus_task

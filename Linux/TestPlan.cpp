@@ -224,7 +224,7 @@ static unsigned Weight(std::string_view target)
       {"test-native-raw-compiler", 35},
       {"test-native-source-map", 5},
       {"test-nested-redsea", 5},
-      {"test-ode-steps", 20},
+      {"test-ode-steps", 35},
       {"test-once", 5},
       {"test-optical-image", 5},
       {"test-optimizer", 5},

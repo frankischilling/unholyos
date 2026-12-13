@@ -1,23 +1,31 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL LowPass1HC, LowPass1Cpp, ODENewHC, ODEPauseHC, ODEDelHC, ODESizeHC, ODERenumHC
+%ifdef ODE_KERNEL
+GLOBAL LowPass1HC, LowPass1Cpp
+EXTERN _EXP
+%else
+GLOBAL ODENewHC, ODEPauseHC, ODEDelHC, ODESizeHC, ODERenumHC
 GLOBAL MassFindHC, SpringFindHC, MassOrSpringFindHC, MassFindNumHC, ODERstInactiveHC
 GLOBAL ODEMPTaskHC, ODEMPDeriveHC, ODEAdvanceHC, ODEsUpdateHC
 GLOBAL ODECallDerivativeHC, ODEOneStepHC, ODERK4OneStepHC, ODERK5OneStepHC
 GLOBAL ODERstPtrsHC, ODESetMassesPtrsHC, ODEState2InternalHC, ODEInternal2StateHC
 GLOBAL ODECalcSpringsHC, ODECalcDragHC, ODEApplyAccelerationLimitHC
 GLOBAL ODEMPWakeHC, ODEMPSleepHC, ODECallMPDerivativeHC, ODECashKarpHC
+EXTERN SYS_POW
 EXTERN ODENewCpp, ODEPauseCpp, ODEDelCpp, ODESizeCpp, ODERenumCpp
 EXTERN MassFindCpp, SpringFindCpp, MassOrSpringFindCpp, MassFindNumCpp, ODERstInactiveCpp
-EXTERN ODEMPTaskCpp, ODEMPDeriveCpp, ODEAdvanceCpp, ODEsUpdateCpp, _EXP
+EXTERN ODEMPTaskCpp, ODEMPDeriveCpp, ODEAdvanceCpp, ODEsUpdateCpp
 EXTERN ODECallDerivativeCpp, ODEOneStepCpp, ODERK4OneStepCpp, ODERK5OneStepCpp
 EXTERN ODERstPtrs, ODESetMassesPtrs, ODEState2InternalCpp, ODEInternal2State
 EXTERN ODECalcSprings, ODECalcDrag, ODEApplyAccelerationLimit
 EXTERN ODEMPWakeCpp, ODEMPSleep, ODECallMPDerivative, ODECashKarp
+%endif
 
 SECTION .text
 BITS 64
 
+%ifdef ODE_KERNEL
+; The display and sound code call this filter directly.
 ; The stock compiler rounds y0*dt to F64 before adding the x87 y*(1-dt).
 LowPass1HC:
   PUSH RBP
@@ -52,6 +60,13 @@ LowPass1Cpp:
   CALL LowPass1HC
   RET
 
+%else
+GLOBAL ODEPower
+ODEPower:
+  MOV RDX,RDI
+  MOV RAX,RSI
+  JMP SYS_POW
+
 HOLYC_CPP ODERstPtrsHC,ODERstPtrs,1
 HOLYC_CPP ODENewHC,ODENewCpp,3
 HOLYC_CPP ODEPauseHC,ODEPauseCpp,2,1
@@ -61,6 +76,70 @@ HOLYC_CPP ODESetMassesPtrsHC,ODESetMassesPtrs,3
 HOLYC_CPP ODEState2InternalHC,ODEState2InternalCpp,1
 HOLYC_CPP ODEInternal2StateHC,ODEInternal2State,1
 HOLYC_CPP ODERenumHC,ODERenumCpp,1
+
+; The reference stores the running distance after each axis. Subtraction,
+; squaring and the spring midpoint calculation use the x87 register value.
+; RDI is the queue head, RSI/RDX/RCX hold x/y/z and R8 points to best_dd.
+%macro ODE_NEAREST 1
+  PUSH RCX
+  PUSH RDX
+  PUSH RSI
+  SUB RSP,8
+  XOR EAX,EAX
+  MOV R9,[RDI]
+  CMP R9,RDI
+  JE .done
+.next:
+%if %1
+  MOV R10,[R9+16]
+  MOV R11,[R9+24]
+%endif
+%assign axis 0
+%rep 3
+%if %1
+  FLD QWORD [R10+56+axis]
+  FADD QWORD [R11+56+axis]
+  FDIV QWORD [REL .two]
+%else
+  FLD QWORD [R9+56+axis]
+%endif
+  FSUB QWORD [RSP+8+axis]
+  FMUL ST0,ST0
+%if axis
+  FADD QWORD [RSP]
+%endif
+  FSTP QWORD [RSP]
+%assign axis axis+8
+%endrep
+%undef axis
+  FLD QWORD [RSP]
+  FLD QWORD [R8]
+  FCOMIP ST0,ST1
+  FSTP ST0
+  JBE .skip
+  MOV RCX,[RSP]
+  MOV [R8],RCX
+  MOV RAX,R9
+.skip:
+  MOV R9,[R9]
+  CMP R9,RDI
+  JNE .next
+.done:
+  ADD RSP,32
+  RET
+%if %1
+ALIGN 8
+.two: DQ 2.0
+%endif
+%endmacro
+
+GLOBAL ODEMassFind,ODESpringFind
+ODEMassFind:
+  ODE_NEAREST 0
+
+ODESpringFind:
+  ODE_NEAREST 1
+
 HOLYC_CPP MassFindHC,MassFindCpp,4
 HOLYC_CPP SpringFindHC,SpringFindCpp,4
 HOLYC_CPP MassOrSpringFindHC,MassOrSpringFindCpp,6
@@ -378,5 +457,6 @@ ODEInterpolate:
   RET
 
 HOLYC_CPP ODEsUpdateHC,ODEsUpdateCpp,1
+%endif
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
