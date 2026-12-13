@@ -99,6 +99,8 @@ static bool DocFormatKey(CDoc &doc,int64_t ch,int64_t sc)
   return true;
 }
 
+static void DocKeyDispatch(CDoc *doc, int64_t ch, int64_t sc);
+
 extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
 {
   if (!doc)
@@ -114,46 +116,61 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     if (!DocCleanScanCode(uint8_t(sc)))
       doc->flags |= DOCF_UNDO_DIRTY;
     DocCaptureUndo(*doc);
-    if (CH_CTRLI<=ch && ch<=CH_CTRLZ && !(sc&(SCF_ALT|SCF_KEY_UP)) &&
-        DocFormatKey(*doc,ch,sc))
-      return;
+    DocKeyDispatch(doc, ch, sc);
   }
-  if ((sc&SCF_KEY_DESC) || (ch==CH_CTRLF &&
-      (sc&(SCF_CTRL|SCF_ALT|SCF_SHIFT|SCF_KEY_UP))==(SCF_CTRL|SCF_SHIFT))) {
-    DocKeyCommandCpp(ch,sc);
+  if (!(doc->flags & DOCF_DONT_SWAP_OUT))
+    _YIELD();
+}
+
+static void DocKeyDispatch(CDoc *doc, int64_t ch, int64_t sc)
+{
+  if (CH_CTRLI <= ch && ch <= CH_CTRLZ && !(sc & SCF_ALT) &&
+      DocFormatKey(*doc, ch, sc))
+    return;
+  if ((sc & SCF_KEY_DESC) ||
+      (ch == CH_CTRLF &&
+       (sc & (SCF_CTRL | SCF_ALT | SCF_SHIFT)) == (SCF_CTRL | SCF_SHIFT))) {
+    DocKeyCommandCpp(ch, sc);
     return;
   }
   if (sc & SCF_ALT) {
-    if (ch == CH_BACKSPACE && !(sc & (SCF_CTRL | SCF_SHIFT | SCF_KEY_UP)))
+    if (ch == CH_BACKSPACE && !(sc & (SCF_CTRL | SCF_SHIFT)))
       DocUndoRestore(*doc);
     return;
   }
+  const bool ctrl = sc & SCF_CTRL, shift = sc & SCF_SHIFT;
+  const auto key = uint8_t(sc);
   if (DocACKey(ch, sc)) {
+    DocUnlock(*doc);
     if (AutoCompleteCpp(true)) {
-      auto choice = uint8_t(sc) - SC_F1 + 1;
+      auto choice = key - SC_F1 + 1;
       if (sc & SCF_SHIFT)
         ACMan(choice, CurrentTask());
       else
         ACFillIn(choice);
     }
+    DocLock(*doc);
     return;
   }
   if (DocACDigit(ch, sc)) {
     if (AutoCompleteCpp(true)) {
+      DocUnlock(*doc);
       if (sc & SCF_SHIFT)
         ACDDef(ch - '0', CurrentTask());
       else
         ACDFillin(ch - '0');
+      DocLock(*doc);
     }
     return;
   }
-  if (!ch && uint8_t(sc) == SC_F1 &&
-      !(sc & (SCF_CTRL | SCF_ALT | SCF_KEY_DESC))) {
-    EdCpp(sc & SCF_SHIFT ? "::/Doc/AboutTempleOS.DD.Z" : "::/Doc/HelpIndex.DD.Z", 0);
+  if (!ch && key == SC_F1 && !ctrl) {
+    EdCpp(sc & SCF_SHIFT ? "::/Doc/AboutTempleOS.DD.Z"
+                         : "::/Doc/HelpIndex.DD.Z",
+          0);
     return;
   }
-  if (!ch && uint8_t(sc) == SC_F2 && !(sc & (SCF_CTRL | SCF_ALT | SCF_KEY_UP))) {
-    const bool unlock = DocUnlock(*doc);
+  if (!ch && key == SC_F2 && !ctrl) {
+    DocUnlock(*doc);
     if (sc & SCF_SHIFT) {
       auto *task = __atomic_load_n(&sys_macro_task, __ATOMIC_ACQUIRE);
       if (TaskValidateCpp(task))
@@ -163,22 +180,20 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     } else {
       EdMacroUtilCpp();
     }
-    if (unlock)
-      DocLock(*doc);
+    DocLock(*doc);
     return;
   }
-  if (!ch && uint8_t(sc) == SC_F4 && !(sc & (SCF_CTRL | SCF_ALT | SCF_KEY_UP))) {
-    const bool unlock = DocUnlock(*doc);
+  if (!ch && key == SC_F4 && !ctrl) {
+    DocUnlock(*doc);
     auto *name = DocPickNameCpp(sc & SCF_SHIFT);
-    if (unlock)
-      DocLock(*doc);
+    DocLock(*doc);
     if (name) {
       DocPrintPartialData(*doc, name);
       Free(name);
     }
     return;
   }
-  if (!ch && uint8_t(sc) == SC_F5 && !(sc & (SCF_CTRL | SCF_ALT | SCF_KEY_UP))) {
+  if (!ch && key == SC_F5 && !ctrl) {
     char *name;
     if (auto *link = DocEntryLinkCpp(doc, doc->cur_entry)) {
       name = DocLinkFileCpp(link, nullptr);
@@ -204,19 +219,16 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     }
     return;
   }
-  if (!ch && uint8_t(sc) == SC_F6 &&
-      !(sc & (SCF_CTRL | SCF_ALT | SCF_KEY_UP))) {
+  if (!ch && key == SC_F6 && !ctrl) {
     if (sc & SCF_SHIFT) {
-      const bool unlock = DocUnlock(*doc);
+      DocUnlock(*doc);
       GodDoodleCpp(nullptr);
-      if (unlock)
-        DocLock(*doc);
+      DocLock(*doc);
     } else
       GodSongCpp();
     return;
   }
-  if (!ch && uint8_t(sc) == SC_F7 &&
-      !(sc & (SCF_CTRL | SCF_ALT | SCF_KEY_UP))) {
+  if (!ch && key == SC_F7 && !ctrl) {
     FifoFlush(*god.fifo);
     GodBitsInsCpp(GOD_GOOD_BITS, KbdMsEvtTimeCpp() >> GOD_BAD_BITS);
     if (sc & SCF_SHIFT)
@@ -225,7 +237,7 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       GodWordCpp(17);
     return;
   }
-  if (!(sc & (SCF_ALT | SCF_SHIFT | SCF_KEY_UP))) {
+  if (!shift) {
     if (ch == CH_CTRLF) {
       EdFindReplace(*doc);
       return;
@@ -234,25 +246,23 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       EdGoToLine(*doc);
       return;
     }
-    if (ch == CH_CTRLR) {
-      const bool unlock = DocUnlock(*doc);
+    if (ch == CH_CTRLR && !(doc->flags & (DOCF_FORM | DOCG_PLAIN))) {
+      DocUnlock(*doc);
       DocSpriteResourceCpp(doc);
-      if (unlock)
-        DocLock(*doc);
+      DocLock(*doc);
       return;
     }
   }
-  if (ch == CH_CTRLL && !(sc & SCF_KEY_UP)) {
-    const bool unlock = DocUnlock(*doc);
+  if (ch == CH_CTRLL) {
+    DocUnlock(*doc);
     if (sc & SCF_SHIFT)
       EdCodeToolsCpp(doc);
     else
       EdInsWidgetWizCpp(doc);
-    if (unlock)
-      DocLock(*doc);
+    DocLock(*doc);
     return;
   }
-  if (ch == CH_CTRLM && (sc & (SCF_CTRL | SCF_KEY_UP)) == SCF_CTRL) {
+  if (ch == CH_CTRLM && ctrl) {
     if (sc & SCF_SHIFT) {
       EdCpp("~/PersonalNotes.DD.Z", 0);
     } else if (auto *menu = DocReadCpp("~/PersonalMenu.DD.Z", 0)) {
@@ -261,12 +271,7 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     }
     return;
   }
-  CDocLock lock(*doc);
-  if (sc & (SCF_ALT | SCF_KEY_DESC))
-    return;
-  const bool ctrl = sc & SCF_CTRL, shift = sc & SCF_SHIFT;
-  const auto key = sc & 0x7F;
-  if (!ch && uint8_t(sc)==SC_DELETE && !ctrl && !shift) {
+  if (!ch && key == SC_DELETE && !ctrl && !shift) {
     EdCharDel(*doc);
     return;
   }
@@ -291,71 +296,69 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     EdCharDel(*doc);
     return;
   }
-  if (!(sc & SCF_KEY_UP)) {
-    if (!shift && ch == CH_CTRLA) {
-      if (DocWriteCpp(doc, true)) {
-        if (auto *name = FileNameAbs(doc->filename.name, *CurrentTask())) {
-          DirContextDelCpp(doc->filename.dirc, true);
-          doc->filename.dirc = DirContextNewCpp(name, false, false, false);
-          Free(name);
-        }
+  if (!shift && ch == CH_CTRLA) {
+    if (DocWriteCpp(doc, true)) {
+      if (auto *name = FileNameAbs(doc->filename.name, *CurrentTask())) {
+        DirContextDelCpp(doc->filename.dirc, true);
+        doc->filename.dirc = DirContextNewCpp(name, false, false, false);
+        Free(name);
       }
-      return;
     }
-    if (!shift && ch==CH_CTRLB) {
-      if (auto *task=doc->win_task)
-        WinBorderCpp(!!(task->display_flags&DISPLAYF_NO_BORDER),task);
-      return;
-    }
-    if ((!shift && ch == CH_CTRLC) || (!ch && key == SC_INS && ctrl && !shift)) {
-      ClipCopyCpp(doc);
-      return;
-    }
-    if (!shift && ch==CH_CTRLD) {
-      const bool unlocked=DocUnlock(*doc);
-      DocKeyCommandCpp(ch,sc);
-      if (unlocked)
-        DocLock(*doc);
-      return;
-    }
-    if ((!shift && ch == CH_CTRLX) || (!ch && key == SC_DELETE && shift && !ctrl)) {
-      ClipCutCpp(doc);
-      return;
-    }
-    if ((!shift && ch == CH_CTRLV) || (!ch && key == SC_INS && shift && !ctrl)) {
-      ClipPasteCpp(doc);
-      return;
-    }
-    if (ch == CH_CTRLO) {
-      DocCollapseCpp(shift, doc);
-      return;
-    }
-    if (ch == CH_CTRLS) {
-      if (shift)
-        doc->flags ^= DOCF_AUTO_SAVE;
-      else
-        DocWriteCpp(doc, false);
-      return;
-    }
-    if (ctrl && ch == CH_CTRLT) {
-      DocPlainToggleCpp(doc, shift);
-      return;
-    }
-    if (!shift && ch == CH_CTRLY) {
-      EdLineDel(*doc);
-      return;
-    }
-    if (!ch && key == SC_F3 && !ctrl) {
-      doc->find_replace->scan_fwd = !shift;
-      EdFindNextCpp(doc);
-      return;
-    }
-    if (ctrl && (ch == '[' || ch == ']')) {
-      const bool fwd = ch == ']';
-      const uint8_t open = shift ? '{' : '[', close = shift ? '}' : ']';
-      EdFindPairedCpp(doc, fwd ? open : close, fwd ? close : open, fwd, false);
-      return;
-    }
+    return;
+  }
+  if (!shift && ch == CH_CTRLB) {
+    if (auto *task = doc->win_task)
+      WinBorderCpp(!!(task->display_flags & DISPLAYF_NO_BORDER), task);
+    return;
+  }
+  if ((!shift && ch == CH_CTRLC) || (!ch && key == SC_INS && ctrl && !shift)) {
+    ClipCopyCpp(doc);
+    return;
+  }
+  if (!shift && ch == CH_CTRLD) {
+    DocUnlock(*doc);
+    DocKeyCommandCpp(ch, sc);
+    DocLock(*doc);
+    return;
+  }
+  if ((!shift && ch == CH_CTRLX) ||
+      (!ch && key == SC_DELETE && shift && !ctrl)) {
+    ClipCutCpp(doc);
+    return;
+  }
+  if ((!shift && ch == CH_CTRLV) || (!ch && key == SC_INS && shift && !ctrl)) {
+    ClipPasteCpp(doc);
+    return;
+  }
+  if (ch == CH_CTRLO) {
+    DocCollapseCpp(shift, doc);
+    return;
+  }
+  if (ch == CH_CTRLS) {
+    if (shift)
+      __atomic_fetch_xor(&doc->flags, DOCF_AUTO_SAVE, __ATOMIC_SEQ_CST);
+    else
+      DocWriteCpp(doc, false);
+    return;
+  }
+  if (ctrl && ch == CH_CTRLT) {
+    DocPlainToggleCpp(doc, shift);
+    return;
+  }
+  if (!shift && ch == CH_CTRLY) {
+    EdLineDel(*doc);
+    return;
+  }
+  if (!ch && key == SC_F3 && !ctrl) {
+    doc->find_replace->scan_fwd = !shift;
+    EdFindNextCpp(doc);
+    return;
+  }
+  if (ctrl && (ch == '[' || ch == ']')) {
+    const bool fwd = ch == ']';
+    const uint8_t open = shift ? '{' : '[', close = shift ? '}' : ']';
+    EdFindPairedCpp(doc, fwd ? open : close, fwd ? close : open, fwd, false);
+    return;
   }
   if ((doc->flags & DOCF_FORM) &&
       !(ch=='$' && !ctrl && !(doc->flags&DOCG_PLAIN)) &&
@@ -363,7 +366,7 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       DocFormKey(*doc, ch, sc))
     return;
   if (!ch) {
-    switch (sc & 0x7F) {
+    switch (key) {
     case SC_CURSOR_LEFT:  EdCursorLeft(*doc, sc); break;
     case SC_CURSOR_RIGHT: EdCursorRight(*doc, sc); break;
     case SC_CURSOR_DOWN:

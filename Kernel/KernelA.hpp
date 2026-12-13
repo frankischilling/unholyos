@@ -1361,12 +1361,16 @@ static_assert(sizeof(CDocEntryBase) == 88 &&
               offsetof(CDocEntry, scroll_len) == 176 &&
               offsetof(CDocEntry, bin_data) == 192);
 static_assert(sizeof(CDoc) == 768 && offsetof(CDoc, head) == 0 &&
+              offsetof(CDoc, flags) == 88 && offsetof(CDoc, locked_flags) == 96 &&
               offsetof(CDoc, cur_entry) == 104 &&
               offsetof(CDoc, dollar_buf_ptr) == 140 &&
               offsetof(CDoc, dollar_buf) == 144 &&
+              offsetof(CDoc, owning_task) == 168 &&
               offsetof(CDoc, x) == 184 && offsetof(CDoc, y) == 188 &&
               offsetof(CDoc, best_d) == 224 &&
               offsetof(CDoc, filename) == 304 &&
+              offsetof(CDoc, user_put_data) == 592 &&
+              offsetof(CDoc, user_put_key) == 600 &&
               offsetof(CDoc, user_put_s) == 608 &&
               offsetof(CDoc, bin_head) == 632);
 

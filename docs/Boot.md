@@ -192,6 +192,19 @@ build/Linux/TestBoot --doc-callbacks-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/doc-callbacks-reference
 ```
 
+The same make target runs `DocKeySwapProbe.HC`. It reads
+`Fs->swap_cnter` with interrupts disabled around the calls so timer
+interrupts cannot add a task switch. It checks a consumed key, a caller
+that already holds the document lock, suppressed yields, an unhandled
+command and partial output with a newline. It also sends raw and mapped
+scan codes directly to `DocPutKey`. The expected line is
+`Key swaps 7F 0 2 codes FF DONE`.
+
+```sh
+build/Linux/TestBoot --doc-key-swap-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/doc-key-swap-reference
+```
+
 `make test-task-output` boots the same test ISO and checks `AdamLog`
 and `AdamErr` from a user task and from Adam. A HolyC keyboard output
 hook verifies the formatted text and the executing task. The test
