@@ -544,29 +544,39 @@ private:
     return Consume(';');
   }
 
-  bool Condition(int64_t end, CICode branch, uint32_t target)
+  bool Condition(int64_t keyword, uint32_t target)
   {
     auto value = PrsExpression(state, coc);
-    if (value == NO_IC || !TypeSize(coc.code[value].type) ||
-        !Consume(end, end == ';' ? "Missing ';' at" : "Missing ')' at "))
+    if (value == NO_IC || !TypeSize(coc.code[value].type))
       return false;
-    return OptBranch(coc, value, branch, target);
+    // PrsFor emits the branch at the second semicolon. PrsDoWhile
+    // emits it at ')' and binds the break label before advancing.
+    if (keyword == KW_FOR)
+      return OptBranch(coc, value, IC_BR_ZERO, target) &&
+             Consume(';', "Missing ';' at");
+    if (cc.token != ')') {
+      state.parse_error = "Missing ')' at ";
+      return false;
+    }
+    if (keyword == KW_DO)
+      return OptBranch(coc, value, IC_BR_NOT_ZERO, target);
+    return Lex(state) != TK_ERROR && OptBranch(coc, value, IC_BR_ZERO, target);
   }
 
   bool PrsIf(unsigned depth, uint32_t brk)
   {
     auto otherwise = coc.LabelNew();
-    if (!Consume('(', "Expecting '(' at ") || !Condition(')', IC_BR_ZERO, otherwise) ||
+    if (!Consume('(', "Expecting '(' at ") || !Condition(KW_IF, otherwise) ||
         !Statement(depth + 1, brk))
       return false;
     if (PrsKeyWord(cc) != KW_ELSE) {
       coc.Append(otherwise);
       return true;
     }
+    Lex(state);
     auto done = coc.LabelNew();
     coc.Append(IC_JMP, NO_IC, done);
     coc.Append(otherwise);
-    Lex(state);
     if (!Statement(depth + 1, brk))
       return false;
     coc.Append(done);
@@ -585,16 +595,17 @@ private:
         return false;
       }
       Lex(state);
-      if (!Consume('(', "Expecting '(' at ") ||
-          !Condition(')', IC_BR_NOT_ZERO, start) || !Consume(';', "Missing ';' at"))
+      if (!Consume('(', "Expecting '(' at ") || !Condition(keyword, start))
         return false;
+      coc.Append(done);
+      return Lex(state) != TK_ERROR && Consume(';', "Missing ';' at");
     } else {
       if (!Consume('(', "Expecting '(' at "))
         return false;
       if (keyword == KW_FOR && !Statement(depth + 1, NO_IC))
         return false;
       coc.Append(start);
-      if (!Condition(keyword == KW_FOR ? ';' : ')', IC_BR_ZERO, done))
+      if (!Condition(keyword, done))
         return false;
       uint32_t step_first = NO_IC, step_last = NO_IC;
       if (keyword == KW_FOR) {

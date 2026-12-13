@@ -206,6 +206,8 @@ constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    {"branch-line", "/BranchLineProbe.HC", "", "Branch lines ",
+     "DONE", "Branch lines D7FA D7FA DONE\n", {}, true},
     {"frame-line", "/FrameLineProbe.HC", "", "Frame maps ",
      "DONE", "Frame maps FFF FFF FFF DONE\n", {}, true},
     {"asm-map-order", "/AsmMapOrderProbe.HC", "", "Assembly map ",
