@@ -3886,7 +3886,12 @@ boundaries without walking further links. Read-only opens remain bounded
 by the file size. A finite cluster load leaves the rest of the buffer
 unchanged. Closing a dirty handle writes the whole cluster, including
 those leftover bytes. [FAT32 stream reads](FAT32StreamRuns.md) gives
-examples for both behaviors from `DskCFile.HC`. Concurrent open-stream coherence,
+examples for both behaviors from `DskCFile.HC`.
+
+Buffered FAT32 reads follow the selected FAT copy in
+`DskClus.cpp::FAT32ClusNumNext`. The HolyC `FBlkRead` adapter raises
+after releasing the locks it acquired. The native C++ path returns a
+failure to the copy or image caller. Concurrent open-stream coherence,
 general truncation, transactional recovery, and full error-path parity
 remain pending.
 

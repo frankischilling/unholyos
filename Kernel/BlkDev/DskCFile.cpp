@@ -535,23 +535,21 @@ static bool FFlush(CFile *f, bool closing)
   return true;
 }
 
-static bool FSetClus(CFile *f, uint32_t c, int64_t blk, bool read)
+static uint64_t FSetClus(CFile *f, int64_t &c, int64_t blk, bool read)
 {
   if (f->clus == c)
-    return true;
+    return 0;
   if (!FFlush(f, false))
-    return false;
-  f->clus = f->file_clus_num = INVALID_CLUS;
-  const auto index = blk / f->dv->spc;
-  if (read) {
-    // FSetClus leaves the previous buffer bytes past the finite block limit.
-    const auto blocks = FClusBlocks(f, index);
-    if (blocks <= 0 || !FAT32ClusRead(*f->dv, c, f->clus_buf, blocks))
-      return false;
-  }
+    return 0x656C6946; // File
   f->clus = c;
-  f->file_clus_num = index;
-  return true;
+  f->file_clus_num = blk / f->dv->spc;
+  if (!read)
+    return 0;
+  // FSetClus leaves the previous buffer bytes past the finite block limit.
+  const auto blocks = FClusBlocks(f, f->file_clus_num);
+  if (blocks <= 0)
+    return 0x767244; // Drv
+  return FAT32ClusRead(*f->dv, c, f->clus_buf, blocks);
 }
 
 extern "C" void FCloseCpp(CFile *f)
@@ -598,26 +596,27 @@ static bool FBlkExtent(CFile *f, int64_t blk, int64_t cnt)
              __int128(f->dv->drv_offset) + f->dv->size;
 }
 
-static bool FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt)
+static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
+                              bool guest)
 {
   const int64_t spc = f->dv->spc;
   if (spc <= 0 || spc > 128)
-    return false;
-  // DskCFile.HC only gets the next link when FSetClus calls ClusBlkRead.
-  // A cache hit keeps returning the same cluster for this entire request.
-  const bool cached = f->file_clus_num == blk / spc && f->clus >= 2;
-  if (!cached && !FAT32StreamEnsure(*f, uint64_t(blk) + cnt, false))
-    return false;
-  uint32_t c;
-  if (!FAT32StreamCluster(*f, blk / spc, c) || (cached && f->clus != c))
-    return false;
+    return 0x767244; // Drv
+  int64_t c;
+  if (auto error = FAT32StreamCluster(*f, blk / spc, c, true))
+    return error;
   while (cnt) {
+    // Native copies must fail on a short chain. The HolyC entry compares
+    // even INVALID_CLUS against the previous cluster in FSetClus.
+    if (!guest && c == int64_t(INVALID_CLUS))
+      return 0x767244; // Drv
     const int64_t offset = blk % spc;
-    if (!cached && !(f->flags & (FF_WRITE | FF_BUF_DIRTY)) && !offset &&
-        cnt >= 2 * spc) {
+    // FSetClus leaves c unchanged on a hit, even across a boundary.
+    if (c >= 2 && c != f->clus && !(f->flags & (FF_WRITE | FF_BUF_DIRTY)) &&
+        !offset && cnt >= 2 * spc) {
       const auto read = FAT32StreamReadRun(*f->dv, c, buf, cnt);
       if (read < 0)
-        return false;
+        return 0x767244; // Drv
       if (read) {
         buf += read * BLK_SIZE;
         blk += read;
@@ -627,20 +626,19 @@ static bool FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt)
         f->clus = f->file_clus_num = INVALID_CLUS;
       }
     }
-    if (!FSetClus(f, c, blk, true))
-      return false;
+    if (auto error = FSetClus(f, c, blk, true))
+      return error;
     const auto n = cnt < spc - offset ? cnt : spc - offset;
     MemCpy(buf, f->clus_buf + offset * BLK_SIZE, n * BLK_SIZE);
     buf += n * BLK_SIZE;
     blk += n;
     cnt -= n;
-    if (cnt && !cached && !FAT32StreamCluster(*f, blk / spc, c))
-      return false;
   }
-  return true;
+  return 0;
 }
 
-extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt)
+static uint64_t FBlkRead2(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
+                          bool guest)
 {
   if (!FBlkRange(f, blk, cnt))
     return false;
@@ -660,8 +658,11 @@ extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt
     if (f->flags&FF_CONTIGUOUS) {
       if (!FAT32StreamEnsure(*f,blk+cnt,false) ||
           !FAT32ReadBlocks(*f,buf,blk,cnt)) return false;
-    } else if (!FReadBuffered(f,buf,blk,cnt))
+    } else if (auto error = FReadBuffered(f, buf, blk, cnt, guest)) {
+      if (guest)
+        RaiseHolyC(error);
       return false;
+    }
   } else if (f->dv->fs_type==FSt_ISO9660) {
     if (f->de.clus<0 || f->de.clus>UINT32_MAX)
       return false;
@@ -673,6 +674,18 @@ extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt
     return false;
   f->fblk_num = blk + cnt;
   return true;
+}
+
+extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk,
+                                int64_t cnt)
+{
+  return FBlkRead2(f, buf, blk, cnt, false);
+}
+
+extern "C" uint64_t FBlkReadGuestCpp(CFile *f, uint8_t *buf, int64_t blk,
+                                     int64_t cnt)
+{
+  return FBlkRead2(f, buf, blk, cnt, true);
 }
 
 extern "C" uint64_t BlkWriteGuestCpp(CDrv *dv,const uint8_t *buf,int64_t blk,
@@ -705,10 +718,9 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
       if (!FAT32StreamEnsure(*f,uint64_t(blk)+cnt,true)) return false;
       int64_t spc=f->dv->spc;
       for (int64_t pos=blk,left=cnt;left;) {
-        uint32_t c;
-        int64_t offset=pos%spc,n=spc-offset;
+        int64_t c, offset = pos % spc, n = spc - offset;
         if (n>left) n=left;
-        if (!FAT32StreamCluster(*f,pos/spc,c))
+        if (FAT32StreamCluster(*f, pos / spc, c, false))
           return false;
         if (!offset && left>=2*spc && f->clus!=c) {
           if (!FFlush(f,false)) return false;
@@ -717,7 +729,7 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
           buf+=written*BLK_SIZE;pos+=written;left-=written;
           c+=written/spc;
         }
-        if (!FSetClus(f,c,pos,n!=spc))
+        if (FSetClus(f, c, pos, n != spc))
           return false;
         MemCpy(f->clus_buf+offset*BLK_SIZE,buf,n*BLK_SIZE);
         f->flags|=FF_BUF_DIRTY;

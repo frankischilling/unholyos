@@ -45,8 +45,9 @@ The C++ cluster calls follow links in the locked sector directly.
 `DrvFATBlkSelect` handles a sector change for both the HolyC setter
 and the cluster calls. It returns an error code so the caller can
 release any lock it acquired before raising the exception. The
-separate stream and allocation routines retain their own checks for
-malformed chains.
+buffered read path uses the same selected sector. Allocation, writes
+and contiguous images still check the chain before changing a file
+or using a contiguous extent.
 
 `make test-cluster-entry` runs `Fat32ChainCacheProbe.HC` on a QEMU
 snapshot. The probe selects a different link in the second FAT,
@@ -56,7 +57,45 @@ and both on-disk copies. The stock DVD prints
 `FAT32 chain cache 7FF DONE` with the same fixture. The driver compares
 the original disk image byte for byte after the VM exits.
 
+## Buffered seeks and failed reads
+
+`DskCFile.HC::FBlkRead` starts a forward seek from the cluster in the
+file buffer. A backward seek starts from the directory entry. Each
+fresh load follows the last link even when the caller only requested
+one sector. A cache hit leaves the selected FAT sector alone. Checking
+the whole chain before a read used to select a different sector and
+discard a clean change to the second copy.
+
+The C++ path checks the drive geometry and the cluster numbers it
+visits. It follows the same links for direct reads of consecutive
+clusters. When the selected sector is dirty, the stream loads one
+cluster at a time. That keeps the file buffer and both cursors in the
+right state if the drive cannot flush the sector.
+
+On the scratch disk the guest can read a cluster, then raise `BlkDev`
+on the FAT switch. The new cluster stays in the buffer and the next
+block number stays unchanged. Repeating the read serves the buffer.
+When a link ends early, changing to `INVALID_CLUS` raises `Drv` after
+recording the attempted cluster index. Bytes already copied remain in
+the destination. A subsequent request for the same invalid cluster can
+reuse the old buffer. On a fresh handle the buffer contains zeros.
+
+`Kernel/KUtils.asm` passes the four HolyC arguments to
+`FBlkReadGuestCpp`. The adapter raises after the drive lock goes out
+of scope. A lock already held by the caller stays held. Native C++
+copies use `FBlkReadCpp` and return failure on a short chain so that
+the caller can close the files.
+
 ## Verification
+
+`Fat32WalkProbe.HC` creates a 300-block file on the disposable disk.
+It compares all 153,600 bytes, checks the selected FAT sector after
+each single-block read and exercises the errors above. It also changes
+a clean link in memory, checks seeks and aligned reads, then restores
+the link. The original DVD and native kernel both print
+`FAT32 stream walk FFFFF DONE`. The timer line reports one sample and
+is excluded from the byte comparison. The native driver separately
+checks the exception order of `BlkDev`, `Drv`, `Drv`.
 
 `make test-cluster-entry` includes `Fat32BufferProbe.HC`. The probe
 compares every starting block and positive in-range length for a
