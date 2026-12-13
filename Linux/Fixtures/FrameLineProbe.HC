@@ -1,6 +1,6 @@
 // Terry A. Davis's Compiler/PrsStmt.HC adds IC_ENTER at the opening
 // token and the shared IC_LABEL and IC_LEAVE after the closing brace.
-I64 FrameLineCheck(U8 *name,I64 mask,I64 line)
+I64 FrameLineCheck(U8 *name,I64 mask,I64 line,Bool another=FALSE)
 {
   CHashSrcSym *sym=HashFind(name,Fs->hash_table,mask);
   CDbgInfo *map;
@@ -23,17 +23,21 @@ I64 FrameLineCheck(U8 *name,I64 mask,I64 line)
   if ((line==1 && map->body[2]>entry || line!=1 && !map->body[1]) &&
       map->body[3]>entry) checks|=4;
   if (!map->body[4]) checks|=8;
-  if (map->body[5]>map->body[3] && map->body[6]>map->body[5]) {
+  if (another) {
+    if (!map->body[5]) checks|=16;
+    if (map->body[6]>map->body[3]) checks|=32;
+  } else if (map->body[5]>map->body[3] && map->body[6]>map->body[5]) {
     checks|=16;
     if (SrcLineNum(map->body[5])==line+5) checks|=32;
   }
   return checks;
 }
 
-I64 FrameLineRun(Bool aot,Bool reference_headers)
+I64 FrameLineRun(Bool aot,Bool reference_headers,Bool another=FALSE)
 {
   U8 *first="FrameJIT",*second="SplitJIT";
   if (aot) {first="FrameAOT";second="SplitAOT";}
+  if (another) {first="FrameMore";second="SplitMore";}
   U8 *src=MStrPrint("public I64 %s(I64 x)\n"
                     "{\n"
                     "  x=x*3;\n"
@@ -50,22 +54,32 @@ I64 FrameLineRun(Bool aot,Bool reference_headers)
   if (!okay) return 0;
   I64 mask=HTT_FUN;
   if (aot) {
-    U8 *project="#include \"B:/FrameLines.HC\"\n";
+    U8 *prelude="",*tail="",*project,*extra=";\n";
+    U8 *base="B:/FrameLines",*module="B:/FrameLines.BIN.Z";
     if (reference_headers)
-      project="#include \"::/Kernel/KernelA.HH\"\n#include \"B:/FrameLines.HC\"\n";
-    if (!FileWrite("B:/FrameLines.PRJ",project,StrLen(project)) ||
-        Cmp("B:/FrameLines.PRJ","B:/FrameLines","B:/FrameLines.BIN.Z") ||
-        !Load("B:/FrameLines.BIN.Z",LDF_SILENT)) return 0;
-    MapFileLoad("B:/FrameLines");
+      prelude="#include \"::/Kernel/KernelA.HH\"\n";
+    if (another) {
+      if (!FileWrite("B:/Tail.HC",extra,StrLen(extra))) return 0;
+      tail="#include \"B:/Tail.HC\"\n";
+      base="B:/FrameMore";
+      module="B:/FrameMore.BIN.Z";
+    }
+    project=MStrPrint("%s#include \"B:/FrameLines.HC\"\n%s",prelude,tail);
+    okay=FileWrite("B:/FrameLines.PRJ",project,StrLen(project))>0;
+    Free(project);
+    if (!okay || Cmp("B:/FrameLines.PRJ",base,module) ||
+        !Load(module,LDF_SILENT)) return 0;
+    MapFileLoad(base);
     mask=HTT_EXPORT_SYS_SYM;
   } else
     ExeFile2("B:/FrameLines.HC");
-  return FrameLineCheck(first,mask,1)+(FrameLineCheck(second,mask,7)<<6);
+  return FrameLineCheck(first,mask,1)+(FrameLineCheck(second,mask,7,another)<<6);
 }
 
 U0 FrameLineProbe(Bool reference_headers=FALSE)
 {
   I64 jit=FrameLineRun(FALSE,reference_headers);
   I64 aot=FrameLineRun(TRUE,reference_headers);
-  "Frame maps %X %X DONE\n",jit,aot;
+  I64 more=FrameLineRun(TRUE,reference_headers,TRUE);
+  "Frame maps %X %X %X DONE\n",jit,aot,more;
 }

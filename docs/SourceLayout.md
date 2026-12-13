@@ -238,9 +238,11 @@ source maps still need coverage.
 `Compiler/PrsStmt.HC::PrsFun` emits `IC_ENTER` after parsing the
 arguments. It emits the common exit label and `IC_LEAVE` after
 `PrsStmt` consumes the closing brace. `CPrsStmt` saves the lexer line
-for entry before parsing the body. It takes the exit line from the
-input position after the brace, preserving the timing of a following
-`#exe`. `EmitFunction` in `Compiler/BackC.cpp` associates the prologue
+for entry before parsing the body. For AOT code, `PrsFun` takes the
+exit line after lookahead. A following `#include` can make this the
+parent file's line, outside the function's range. JIT code still uses
+the position after the brace because it delays lookahead until after
+compilation. `EmitFunction` in `Compiler/BackC.cpp` associates the prologue
 with the saved line. This lets a split signature and its opening brace
 share an address. As in `Adam/AHash.HC::MapFileLoad`, a zero offset
 stays zero when a module loads. `FrameLineProbe.HC` checks both the

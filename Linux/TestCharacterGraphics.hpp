@@ -207,7 +207,7 @@ constexpr CTextProbe help_idx_probes[]{
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
     {"frame-line", "/FrameLineProbe.HC", "", "Frame maps ",
-     "DONE", "Frame maps FFF FFF DONE\n", {}, true},
+     "DONE", "Frame maps FFF FFF FFF DONE\n", {}, true},
     {"asm-map-order", "/AsmMapOrderProbe.HC", "", "Assembly map ",
      "DONE", "Assembly map 3F DONE\n", {}, true},
     {"extern-map", "/ExternMapProbe.HC", "", "Joined functions ",

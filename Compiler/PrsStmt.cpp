@@ -214,11 +214,6 @@ public:
     if (cc.htc.fun->return_class->size && !has_return)
       LexWarn(cc, "Function should return val ");
     coc.Append(leave);
-    // PrsStmt.HC consumes '}' before adding the common exit label. Our
-    // parser delays Lex so a following #exe runs at the right time.
-    const auto line = cc.lex_include_stk->line_num;
-    if (leave != NO_IC && line > 0 && uint64_t(line) <= UINT32_MAX)
-      coc.code[leave].line_num = line;
     return !coc.failed;
   }
 
@@ -1140,8 +1135,15 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
         coc.max_line = cc.lex_include_stk->line_num;
     }
     // AOT lookahead can run a following #exe before code generation.
-    if (!aot || Lex(state) != TK_ERROR)
+    if (!aot || Lex(state) != TK_ERROR) {
+      // PrsStmt.HC adds the exit label after consuming '}'. A following
+      // directive can change last_line_num while returning to a parent file.
+      const auto line = aot ? cc.last_line_num : cc.lex_include_stk->line_num;
+      if (coc.last != NO_IC)
+        coc.code[coc.last].line_num =
+            line > 0 && uint64_t(line) <= UINT32_MAX ? line : 0;
       machine = COCCompile(coc, NO_IC, ClassValueType(type), fun, aot, &size);
+    }
   }
   cc.htc.local_var_lst = old_local;
   cc.htc.fun = old_fun;
