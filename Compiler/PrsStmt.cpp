@@ -887,8 +887,42 @@ static const CHashExport *PrsExternSym(const char *name, CHashTable *table)
              : nullptr;
 }
 
+// PrsFunJoin keeps an extern's address. Earlier calls, the hash bucket and
+// pending relocations all refer to that record. Parse new arguments in a
+// separate record so a failed definition can restore the declaration.
+static void PrsFunJoin(CHashFun &entry, CHashFun &incoming)
+{
+  auto saved = entry;
+  entry = incoming;
+  incoming = saved;
+  incoming.cls.sym.hash.str = entry.cls.sym.hash.str;
+  entry.cls.sym.hash.str = saved.cls.sym.hash.str;
+  entry.cls.sym.hash.next = saved.cls.sym.hash.next;
+  incoming.cls.sym.hash.next = nullptr;
+  entry.cls.sym.ie_lst = saved.cls.sym.ie_lst;
+  incoming.cls.sym.ie_lst = nullptr;
+
+  // The empty list tail points into its own class record.
+  if (!entry.cls.member_lst_and_root)
+    entry.cls.last_in_member_lst =
+        reinterpret_cast<CMemberLst *>(&entry.cls.member_lst_and_root);
+  if (!incoming.cls.member_lst_and_root)
+    incoming.cls.last_in_member_lst =
+        reinterpret_cast<CMemberLst *>(&incoming.cls.member_lst_and_root);
+}
+
+static CHashFun *PrsFunForward(CHash *prior)
+{
+  if (!prior || !(prior->type & HTF_UNRESOLVED) || (prior->type & HTF_IMPORT))
+    return nullptr;
+  auto *header = reinterpret_cast<CHashFun *>(prior);
+  if (!(header->cls.flags & CF_EXTERN) || !header->cls.sym.src_link)
+    return nullptr;
+  return header;
+}
+
 static bool PrsFunDecl(CCmpState &state, CHashFun &fun, const CPrsDecl &decl,
-                       CAOT *aot)
+                       CAOT *aot, CHash *prior)
 {
   auto &cc=state.cc;
   auto &sym = fun.cls.sym;
@@ -912,7 +946,6 @@ static bool PrsFunDecl(CCmpState &state, CHashFun &fun, const CPrsDecl &decl,
       return false;
     sym.hash.type |= HTF_IMPORT;
   } else {
-    auto *prior = HashSingleTableFind(sym.hash.str, table, HTT_FUN);
     const auto *header = reinterpret_cast<const CHashFun *>(prior);
     // A source extern can declare a function that this AOT project defines.
     const bool runtime_header = aot && header && !header->cls.sym.src_link &&
@@ -954,6 +987,11 @@ static bool PrsFunDecl(CCmpState &state, CHashFun &fun, const CPrsDecl &decl,
       sym.hash.type |= HTF_UNRESOLVED;
       if (!aot)
         fun.exe_addr = reinterpret_cast<uint8_t *>(UndefinedExternHC);
+      if (auto *forward = PrsFunForward(prior)) {
+        PrsFunJoin(*forward, fun);
+        HashDel(&sym.hash);
+        return true;
+      }
     }
   }
   HashAdd(&sym.hash, table);
@@ -1049,8 +1087,11 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
     return false;
   }
   auto *table = cc.htc.glbl_hash_table;
-  if (auto *prior = aot ? HashFind(name, table, HTT_FUN)
-                       : HashSingleTableFind(name, table, HTT_FUN)) {
+  auto *local = HashSingleTableFind(name, table, HTT_FUN);
+  auto *prior = local;
+  if (!prior && aot)
+    prior = HashFind(name, table->next, HTT_FUN);
+  if (prior) {
     const auto *header = reinterpret_cast<const CHashFun *>(prior);
     // Cmp seeds its table with native runtime bindings without source links.
     if (aot ? !(prior->type & HTF_IMPORT) && header->cls.sym.src_link
@@ -1058,7 +1099,7 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
       PrsFunHeader(cc, *fun, *header);
   }
   if (decl.mode >= 0) {
-    if (PrsFunDecl(state, *fun, decl, aot)) {
+    if (PrsFunDecl(state, *fun, decl, aot, local)) {
       if (Lex(state) == ';')
         Lex(state);
       return true;
@@ -1066,7 +1107,13 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
     HashDel(&symbol.hash);
     return false;
   }
-  HashAdd(&symbol.hash, table);
+  CHashFun *saved = nullptr;
+  if (auto *forward = PrsFunForward(local)) {
+    saved = fun;
+    fun = forward;
+    PrsFunJoin(*fun, *saved);
+  } else
+    HashAdd(&symbol.hash, table);
   auto *old_local = cc.htc.local_var_lst, *old_fun = cc.htc.fun;
   cc.htc.local_var_lst = cc.htc.fun = fun;
   CCodeCtrl coc;
@@ -1093,17 +1140,27 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
          member = member->next)
       if (member->flags & MLF_STATIC)
         Free(member->static_data);
-    HashRemove(&symbol.hash, table);
+    if (saved)
+      PrsFunJoin(*fun, *saved);
+    else
+      HashRemove(&symbol.hash, table);
     HashDel(&symbol.hash);
     return false;
   }
   fun->exe_addr = machine;
   fun->cls.flags &= ~CF_EXTERN;
-  if (aot && !AOTStore(*aot, fun, name, machine, size))
+  if (saved) {
+    // Earlier calls keep their symbol but need local address fixups.
+    if (aot)
+      AOTRelResolve(*aot, fun, fun);
+    HashDel(&saved->cls.sym.hash);
+  }
+  const auto *resolved_name = fun->cls.sym.hash.str;
+  if (aot && !AOTStore(*aot, fun, resolved_name, machine, size))
     return false;
   PrsFunResolve(*fun, table, aot);
   if (!aot) {
-    SysSymImportsResolveCpp(name, 0);
+    SysSymImportsResolveCpp(resolved_name, 0);
     CurrentTask()->last_fun = fun;
     Lex(state);
   }

@@ -243,6 +243,21 @@ reads the function address from its declaration, and the later
 definition updates that slot. `Compiler/CExcept.cpp` and its assembly
 adapter implement the reference's `UndefinedExtern` path.
 
+For an unresolved source `extern` in the current hash table,
+`PrsFunJoin` keeps the original `CHashFun` through repeated declarations
+and the definition. The body supplies the argument list, help index and
+source link. This leaves one entry for `MapFileWrite` and keeps calls
+compiled before the body bound to the same record. `AOTRelResolve`
+converts pending references through a runtime header into local address
+fixups even when the record address stays the same.
+
+Unlike `Compiler/PrsStmt.HC::PrsFunJoin`, the C++ parser reads arguments
+into a temporary record. It can restore the declaration if compiling the
+body fails. Imports, inherited symbols and runtime headers without a
+source link keep their separate binding paths. `ExternMapProbe.HC` checks
+record identity, the links in the saved map, calls across declarations
+and a retry after a syntax error.
+
 `PrsTopLevel` follows the `sm_import` and `sm_underscore_import` paths
 in `Compiler/PrsStmt.HC` when `OPTf_EXTERNS_TO_IMPORTS` is enabled.
 Typed `extern` and `_extern` declarations use the existing import paths.

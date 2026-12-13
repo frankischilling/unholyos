@@ -1397,13 +1397,14 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool god_doodle = std::string_view(probe.name) == "god-doodle";
       const bool help_idx = std::string_view(probe.name) == "help-idx";
       const bool source_map = std::string_view(probe.name) == "source-map";
+      const bool extern_map = std::string_view(probe.name) == "extern-map";
       const bool expression_map = std::string_view(probe.name) == "expression-map";
       const bool funseg_cache = std::string_view(probe.name) == "funseg-cache";
       const bool stack_probe = std::string_view(probe.name) == "stack-probe";
       const bool raw_vga = std::string_view(probe.name) == "raw-vga";
       const bool raw_report = std::string_view(probe.name) == "raw-report";
-      const bool debugger_probe = source_map || expression_map || funseg_cache ||
-                                  stack_probe || raw_vga || raw_report;
+      const bool debugger_probe = source_map || expression_map || extern_map ||
+                                  funseg_cache || stack_probe || raw_vga || raw_report;
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
         cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
@@ -1431,7 +1432,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
               std::to_string(fs::file_size(source)) + ");");
         }
         cmd("ExeFile2(\"" + name + "\");0;");
-        if (expression_map)
+        if (extern_map)
+          cmd(reference ? "ExternMapProbe(TRUE);0;" : "ExternMapProbe;0;");
+        else if (expression_map)
           cmd(reference ? "ExprMapProbe(TRUE);0;" : "ExprMapProbe;0;");
         else if (funseg_cache)
           cmd("FunSegCacheProbe;0;");
