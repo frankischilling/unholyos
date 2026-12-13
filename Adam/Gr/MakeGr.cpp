@@ -76,6 +76,12 @@ const char *sprite_edit_menu;
 void GrInit3GuestHC(), PopUpSpriteEdHC(), EdSpriteNewHC(), SpritePtQueNewHC();
 void SpriteCtrlPtsDrawHC(), SpriteCtrlPtsMoveHC(), SpriteSelUnselShiftPtsHC();
 void SpriteEdHC(), SpriteTransformHC();
+void PopUpSpriteMainHC(), PopUpExtentsHC(), SpriteScrnInitHC(), SMLineHC();
+void SMArrowHC(), SMPlanarSymmetryHC(), SMRectHC(), SMScrnBitMapHC();
+void SMCircleHC(), SMEllipseHC(), SMPolygonHC(), SMPolyLineFamilyHC();
+void SMPolyPointHC(), SMTextFamilyHC(), SMBitMapHC(), SMMeshHC();
+void SMShiftableMeshHC(), SMTaskTitleSetHC(), SpriteMainEdHC(), EdSpriteInsHC();
+void EdSpriteEdHC();
 }
 
 // GrPrimativesPoints.asm reads the packed HolyC color and context directly.
@@ -541,8 +547,31 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       !edit_menu->sub_idx || !edit_menu->sub_idx[0])
     return sprite_edit;
   startup.edit_menu = edit_menu->sub_idx[0];
-  constexpr const char *sprite_main="/Adam/Gr/SpriteMain.HC";
-  if (!AdamSourceLoad(sprite_main,retained_code))
+  constexpr const char *sprite_main = "/Adam/Gr/SpriteMain.HC";
+  static constexpr CAdamAdapter main_editor[]{
+      {"PopUpSpriteMain", 4, PopUpSpriteMainHC},
+      {"PopUpExtents", 4, PopUpExtentsHC},
+      {"SpriteScrnInit", 3, SpriteScrnInitHC},
+      {"SMLine", 6, SMLineHC},
+      {"SMArrow", 6, SMArrowHC},
+      {"SMPlanarSymmetry", 5, SMPlanarSymmetryHC},
+      {"SMRect", 6, SMRectHC},
+      {"SMScrnBitMap", 8, SMScrnBitMapHC},
+      {"SMCircle", 6, SMCircleHC},
+      {"SMEllipse", 6, SMEllipseHC},
+      {"SMPolygon", 7, SMPolygonHC},
+      {"SMPolyLineFamily", 7, SMPolyLineFamilyHC},
+      {"SMPolyPoint", 6, SMPolyPointHC},
+      {"SMTextFamily", 12, SMTextFamilyHC},
+      {"SMBitMap", 16, SMBitMapHC},
+      {"SMMesh", 4, SMMeshHC},
+      {"SMShiftableMesh", 8, SMShiftableMeshHC},
+      {"SMTaskTitleSet", 1, SMTaskTitleSetHC},
+      {"SpriteMainEd", 1, SpriteMainEdHC},
+      {"EdSpriteIns", 1, EdSpriteInsHC},
+      {"EdSpriteEd", 1, EdSpriteEdHC}};
+  if (!AdamSourceLoad(sprite_main, retained_code) ||
+      !AdamStageSources(table, startup.main_editor, main_editor))
     return sprite_main;
   startup.vertices=AdamMeshClipboard<CMeshEdVertex>(table,"sys_clip_vertex_head","CMeshEdVertex");
   startup.triangles=AdamMeshClipboard<CMeshEdTri>(table,"sys_clip_tri_head","CMeshEdTri");
@@ -569,6 +598,7 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
 
 void MakeGrAbort(const CGrStartup &startup)
 {
+  AdamUnstageSources(startup.main_editor);
   AdamUnstageSources(startup.edit_queue);
   AdamUnstageSources(startup.sidebar);
   AdamUnstageSources(startup.sprite_read);

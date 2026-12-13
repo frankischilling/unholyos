@@ -4,6 +4,7 @@
 #include "TestMeshNative.hpp"
 #include "TestSpriteCodec.hpp"
 #include "TestSpriteControl.hpp"
+#include "TestSpriteMain.hpp"
 #include "TestSpriteNative.hpp"
 #include "TestSpriteRecords.hpp"
 #include "TestSpriteSidebar.hpp"
@@ -21,6 +22,7 @@ static CSpriteProbe SpriteProbe(std::string_view mode)
       {"--sprite-sidebar", VerifySpriteSidebar},
       {"--sprite-transform", VerifySpriteTransform},
       {"--sprite-control", VerifySpriteControl},
+      {"--sprite-main", VerifySpriteMain},
       {"--mesh-native", VerifyMeshNative},
       {"--sprite-codec", VerifySpriteCodec},
       {"--sprite-native", VerifySpriteNative},

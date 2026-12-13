@@ -17,9 +17,20 @@ extern "C" CSprite *SpriteSetSettings(CDC *dc, CSprite *head, int64_t elem_num,
                                       int64_t *_xx = nullptr, int64_t *_yy = nullptr);
 void SpriteQueClear(CSprite *head);
 void SpriteQueDel(CSprite *head);
-CSprite *SpriteElemAlloc(size_t size);
-bool SpritePolyPtPlot(CDC *aux, int64_t x, int64_t y, int64_t z);
-CSprite *SpritePolyPtEncode(CSprite *head, int32_t x, int32_t y);
+CSprite *SpriteElemAlloc(uint8_t type, size_t min_size, size_t extra = 0);
+
+struct CSpritePolyPt
+{
+  int64_t x = 0, y = 0;
+  uint32_t pending = 0;
+  size_t num = 0, capacity = sizeof(buf);
+  uint8_t buf[128], *data = buf;
+};
+
+bool SpritePathPlot(CDC *aux, int64_t x, int64_t y, int64_t z);
+void SpritePathFree(CSpritePolyPt &path);
+CSprite *SpritePolyPtEncode(CSpritePolyPt &path, int32_t x, int32_t y,
+                            uint8_t flags = 0);
 CSprite *Sprite2SpriteQue(const uint8_t *elems, size_t available);
 extern "C" void SpriteEdUpdateCpp(CDoc *doc, CDocEntry *doc_ce, CSprite *head);
 extern "C" bool SpriteEdTextCpp(CSprite **_head, int64_t *_cur_elem_num);

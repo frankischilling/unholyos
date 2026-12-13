@@ -300,12 +300,6 @@ static uint8_t *SpriteBody(CSprite *elem)
   return reinterpret_cast<uint8_t *>(elem) + offsetof(CSprite, type);
 }
 
-CSprite *SpriteElemAlloc(size_t size)
-{
-  return reinterpret_cast<CSprite *>(
-      CAlloc(offsetof(CSprite, type) + size, CurrentTask()->data_heap));
-}
-
 static void SpriteR2P(CD3I64 p, uint64_t &mag, uint64_t &arg)
 {
   const auto &kernel = *SpriteEditorImports();
@@ -343,18 +337,19 @@ static CSpriteTransformAxes SpriteTransformAxes(const int64_t *r, int64_t width,
           F64ToI64(m2, 0x0C00) / sprite_axis_scale, arg1 ^ sprite_f64_sign};
 }
 
-static CSprite *SpriteTransformAlloc(uint8_t type, size_t min_size,
-                                     size_t extra = 0)
+CSprite *SpriteElemAlloc(uint8_t type, size_t min_size, size_t extra)
 {
   const size_t size = SpriteEditorImports()->SpriteElemQuedBaseSize(type);
-  if (size < offsetof(CSprite, type) + min_size || size > INT64_MAX - extra)
+  if (size < offsetof(CSprite, type) + min_size || size > INT64_MAX ||
+      extra > INT64_MAX - size)
     return nullptr;
-  return reinterpret_cast<CSprite *>(CAlloc(size + extra, CurrentTask()->data_heap));
+  return reinterpret_cast<CSprite *>(
+      CAlloc(size + extra, CurrentTask()->data_heap));
 }
 
 extern "C" CSprite *SpriteTransformCircle(int64_t *r, CSprite *tmpg)
 {
-  auto *tmpg1 = SpriteTransformAlloc(SPT_ELLIPSE, sizeof(CSpritePtWHAng));
+  auto *tmpg1 = SpriteElemAlloc(SPT_ELLIPSE, sizeof(CSpritePtWHAng));
   if (!tmpg1)
     return nullptr;
   tmpg1->type = SPT_ELLIPSE | (tmpg->type & SPF_SEL);
@@ -379,8 +374,9 @@ extern "C" CSprite *SpriteTransformCircle(int64_t *r, CSprite *tmpg)
 extern "C" CSprite *SpriteTransformEllipse(int64_t *r, CSprite *tmpg)
 {
   const bool polygon = (tmpg->type & SPG_TYPE_MASK) == SPT_POLYGON;
-  auto *tmpg1 = SpriteTransformAlloc(tmpg->type, polygon ? sizeof(CSpritePtWHAngSides)
-                                                        : sizeof(CSpritePtWHAng));
+  auto *tmpg1 =
+      SpriteElemAlloc(tmpg->type, polygon ? sizeof(CSpritePtWHAngSides)
+                                          : sizeof(CSpritePtWHAng));
   if (!tmpg1)
     return nullptr;
   tmpg1->type = tmpg->type;
@@ -404,7 +400,7 @@ extern "C" CSprite *SpriteTransformEllipse(int64_t *r, CSprite *tmpg)
 
 extern "C" CSprite *SpriteTransformRect(int64_t *r, CSprite *tmpg, uint64_t angle)
 {
-  auto *tmpg1 = SpriteTransformAlloc(SPT_ROTATED_RECT, sizeof(CSpritePtPtAng));
+  auto *tmpg1 = SpriteElemAlloc(SPT_ROTATED_RECT, sizeof(CSpritePtPtAng));
   if (!tmpg1)
     return nullptr;
   tmpg1->type = SPT_ROTATED_RECT | (tmpg->type & SPF_SEL);
@@ -473,7 +469,10 @@ extern "C" CSprite *SpriteTransformBitMap(int64_t *r, CSprite *tmpg)
     return nullptr;
   // The queued bitmap includes the END byte from DC2Sprite.
   const auto size = MSize(elems);
-  auto *tmpg1 = size ? SpriteElemAlloc(size) : nullptr;
+  auto *tmpg1 =
+      size ? reinterpret_cast<CSprite *>(CAlloc(offsetof(CSprite, type) + size,
+                                                CurrentTask()->data_heap))
+           : nullptr;
   if (tmpg1) {
     MemCpy(SpriteBody(tmpg1), elems, size);
     tmpg1->type = tmpg->type;
@@ -484,28 +483,24 @@ extern "C" CSprite *SpriteTransformBitMap(int64_t *r, CSprite *tmpg)
   return tmpg1;
 }
 
-bool SpritePolyPtPlot(CDC *aux, int64_t x, int64_t y, int64_t z)
-{
-  return SpritePolyPtPlotCpp(reinterpret_cast<CSprite *>(aux->body), x, y, z);
-}
-
 static constexpr uint8_t default_polypt_map[]{0, 1, 2, 3, 0, 4, 5, 6, 7};
 const uint8_t *polypt_map = default_polypt_map;
 
-static uint8_t SpriteDirection(int32_t x, int32_t y, int32_t last_x,
-                               int32_t last_y)
+static uint8_t SpriteDirection(int32_t x, int32_t y, int64_t last_x,
+                               int64_t last_y)
 {
-  const auto sign = [](int32_t a, int32_t b) { return (a > b) - (a < b); };
+  const auto sign = [](int32_t a, int64_t b) {
+    const int64_t d = uint64_t(a) - b;
+    return (d > 0) - (d < 0);
+  };
   return polypt_map[sign(x, last_x) + 1 + 3 * (sign(y, last_y) + 1)];
 }
 
-struct CSpritePolyPt
+void SpritePathFree(CSpritePolyPt &path)
 {
-  int32_t x = 0, y = 0;
-  uint32_t pending = 0;
-  size_t num = 0, capacity = sizeof(buf);
-  uint8_t buf[128], *data = buf;
-};
+  if (path.data != path.buf)
+    Free(path.data);
+}
 
 [[gnu::noinline]] static bool SpritePathGrow(CSpritePolyPt &path)
 {
@@ -513,18 +508,16 @@ struct CSpritePolyPt
   if (!data)
     return false;
   MemCpy(data, path.data, path.capacity);
-  if (path.data != path.buf)
-    Free(path.data);
+  SpritePathFree(path);
   path.data = data;
   path.capacity *= 2;
   return true;
 }
 
-[[gnu::always_inline]] static inline bool
-SpriteTransformStep(CSpritePolyPt &path, int32_t xx, int32_t yy)
+[[gnu::always_inline]] static inline bool SpritePathStep(CSpritePolyPt &path,
+                                                         int32_t xx, int32_t yy)
 {
-  // SpriteEd.HC stores I32 points, then drops consecutive duplicates
-  // starting at (0,0). Pack each surviving step as Line produces it.
+  // The first comparison uses the full origin. Queued points are I32.
   if (xx == path.x && yy == path.y)
     return true;
   if (path.num == INT32_MAX)
@@ -544,9 +537,9 @@ SpriteTransformStep(CSpritePolyPt &path, int32_t xx, int32_t yy)
   return true;
 }
 
-static bool SpriteTransformPlot(CDC *aux, int64_t x, int64_t y, int64_t)
+bool SpritePathPlot(CDC *aux, int64_t x, int64_t y, int64_t)
 {
-  return SpriteTransformStep(*reinterpret_cast<CSpritePolyPt *>(aux->body), x, y);
+  return SpritePathStep(*reinterpret_cast<CSpritePolyPt *>(aux->body), x, y);
 }
 
 [[gnu::noinline]] static CSprite *SpriteTransformPolyPt(const int64_t *r,
@@ -578,80 +571,39 @@ static bool SpriteTransformPlot(CDC *aux, int64_t x, int64_t y, int64_t)
     if (dx <= 2 && dy <= 2) {
       okay = true;
       if (dx == 2 || dy == 2)
-        okay = SpriteTransformStep(path, (x + x3) >> 1, (y + y3) >> 1);
+        okay = SpritePathStep(path, (x + x3) >> 1, (y + y3) >> 1);
       if (okay)
-        okay = SpriteTransformStep(path, x, y);
+        okay = SpritePathStep(path, x, y);
     } else
-      okay = kernel.Line(&aux, x3, y3, 0, x, y, 0, SpriteTransformPlot, 1, 0);
+      okay = kernel.Line(&aux, x3, y3, 0, x, y, 0, SpritePathPlot, 1, 0);
     if (!okay) {
-      if (path.data != path.buf)
-        Free(path.data);
+      SpritePathFree(path);
       return nullptr;
     }
     x3 = x;
     y3 = y;
   }
 
+  return SpritePolyPtEncode(path, start.x, start.y, tmpg->type & SPF_SEL);
+}
+
+CSprite *SpritePolyPtEncode(CSpritePolyPt &path, int32_t x, int32_t y,
+                            uint8_t flags)
+{
   const auto whole = path.num * 3 >> 3;
   const auto bytes = (path.num * 3 + 7) >> 3;
-  auto *tmpg3 =
-      SpriteTransformAlloc(SPT_POLYPT, sizeof(CSpriteNumPtU8s), bytes);
+  auto *tmpg3 = SpriteElemAlloc(SPT_POLYPT, sizeof(CSpriteNumPtU8s), bytes);
   if (tmpg3) {
     tmpg3->npu.num = path.num;
-    tmpg3->npu.x = start.x;
-    tmpg3->npu.y = start.y;
-    tmpg3->type = SPT_POLYPT | (tmpg->type & SPF_SEL);
+    tmpg3->npu.x = x;
+    tmpg3->npu.y = y;
+    tmpg3->type = SPT_POLYPT | flags;
     auto *dst = SpriteBody(tmpg3) + sizeof(CSpriteNumPtU8s);
     MemCpy(dst, path.data, whole);
     if (bytes > whole)
       dst[whole] = path.pending;
   }
-  if (path.data != path.buf)
-    Free(path.data);
-  return tmpg3;
-}
-
-CSprite *SpritePolyPtEncode(CSprite *head, int32_t x, int32_t y)
-{
-  int32_t x3 = x, y3 = y;
-  uint64_t num = 0;
-  for (auto *tmpg1 = head->next; tmpg1 != head;) {
-    auto *next = tmpg1->next;
-    if (tmpg1->p.x1 == x3 && tmpg1->p.y1 == y3) {
-      QueRem(*tmpg1);
-      Free(tmpg1);
-    } else {
-      ++num;
-      x3 = tmpg1->p.x1;
-      y3 = tmpg1->p.y1;
-    }
-    tmpg1 = next;
-  }
-
-  auto *tmpg3 =
-      num <= INT32_MAX
-          ? SpriteElemAlloc(sizeof(CSpriteNumPtU8s) + ((num * 3 + 7) >> 3))
-          : nullptr;
-  if (tmpg3) {
-    tmpg3->type = SPT_POLYPT;
-    tmpg3->npu.num = num;
-    tmpg3->npu.x = x;
-    tmpg3->npu.y = y;
-    auto *dst = SpriteBody(tmpg3) + sizeof(CSpriteNumPtU8s);
-    x3 = x;
-    y3 = y;
-    uint64_t i = 0;
-    for (auto *tmpg1 = head->next; tmpg1 != head; tmpg1 = tmpg1->next, i += 3) {
-      const auto value = SpriteDirection(tmpg1->p.x1, tmpg1->p.y1, x3, y3);
-      const unsigned shift = i & 7;
-      dst[i >> 3] |= value << shift;
-      if (shift > 5)
-        dst[(i >> 3) + 1] |= value >> (8 - shift);
-      x3 = tmpg1->p.x1;
-      y3 = tmpg1->p.y1;
-    }
-  }
-  SpriteQueClear(head);
+  SpritePathFree(path);
   return tmpg3;
 }
 
@@ -1385,7 +1337,7 @@ extern "C" int64_t SpriteEdCpp(CDoc *doc, CDocEntry *doc_ce, int64_t x, int64_t 
       case SPED_SHIFT_SUB_ORIGIN: {
         doc_ce->base.de_flags = old_de_flags;
         auto *insert_pt = SpriteSetSettings(nullptr, *_head, *_cur_elem_num);
-        auto *tmpg = SpriteTransformAlloc(SPT_SHIFT, sizeof(CSpritePt));
+        auto *tmpg = SpriteElemAlloc(SPT_SHIFT, sizeof(CSpritePt));
         if (!tmpg)
           break;
         tmpg->type = SPT_SHIFT;

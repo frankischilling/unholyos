@@ -27,8 +27,8 @@ constexpr int64_t SPT_MENU = -2, SPT_INS_SCRN_BITMAP = -3,
                   SPT_INS_TRANSPARENT_SCRN_BITMAP = -4, SPT_ED_MENU = -5,
                   SPT_EXIT = -6;
 
-static int64_t PopUpSpriteMain(CSprite **_head, int64_t *_cur_elem_num,
-                               CDoc *doc, CDocEntry *doc_e)
+extern "C" int64_t PopUpSpriteMainCpp(CSprite **_head, int64_t *_cur_elem_num,
+                                     CDoc *doc, CDocEntry *doc_e)
 {
   auto *menu = DocNewCpp(nullptr, nullptr);
   if (!menu)
@@ -129,7 +129,8 @@ int64_t SpritePopUpRange(int64_t lo, int64_t hi, const char *header)
   return result;
 }
 
-static bool PopUpExtents(CSpriteBitMapExtents &a)
+extern "C" bool PopUpExtentsCpp(int64_t *x1, int64_t *x2, int64_t *y1,
+                                int64_t *y2)
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
@@ -137,7 +138,7 @@ static bool PopUpExtents(CSpriteBitMapExtents &a)
   constexpr const char *fields[]{
       "  $DA,A=\"x1:%%d\"$\n", "  $DA,A=\"x2:%%d\"$\n", "  $DA,A=\"y1:%%d\"$\n",
       "  $DA,A=\"y2:%%d\"$\n\n"};
-  int64_t *positions[]{&a.x1, &a.x2, &a.y1, &a.y2};
+  int64_t *positions[]{x1, x2, y1, y2};
   for (unsigned i = 0; i < 4; ++i) {
     auto *entry =
         reinterpret_cast<CDocEntry *>(DocPrintCpp(doc, fields[i], 0, nullptr));
@@ -160,26 +161,26 @@ static bool PopUpExtents(CSpriteBitMapExtents &a)
   return res != 0;
 }
 
-static void SpriteScrnInit(CDC *dc)
+extern "C" void SpriteScrnInitCpp(CDC *dc, int64_t = 0, int64_t = 0)
 {
   const auto &kernel = *SpriteEditorImports();
-  kernel.Refresh(1, false);
-  kernel.DCFill(dc, TRANSPARENT);
-  if (!(dc->flags & DCF_SYMMETRY))
-    return;
   const auto old_pen_width = dc->thick;
   const auto old_color = dc->color;
-  dc->flags &= ~DCF_SYMMETRY;
-  dc->thick = 1;
-  const auto xx = (int64_t(dc->sym.sny) * 8192) >> 32;
-  const auto yy = (-int64_t(dc->sym.snx) * 8192) >> 32;
-  constexpr uint32_t colors[]{RED, WHITE, BLACK};
-  for (int64_t i = 0; i < 3; ++i) {
-    dc->color = std::bit_cast<CColorROPU32>(colors[i]);
-    SpriteGrLine3(dc, dc->sym.sx - xx, dc->sym.sy - yy, 0, dc->sym.sx + xx,
-                  dc->sym.sy + yy, 0, 3, i);
+  kernel.Refresh(1, false);
+  kernel.DCFill(dc, TRANSPARENT);
+  if (dc->flags & DCF_SYMMETRY) {
+    dc->flags &= ~DCF_SYMMETRY;
+    dc->thick = 1;
+    const auto xx = (int64_t(dc->sym.sny) * 8192) >> 32;
+    const auto yy = (-int64_t(dc->sym.snx) * 8192) >> 32;
+    constexpr uint32_t colors[]{RED, WHITE, BLACK};
+    for (int64_t i = 0; i < 3; ++i) {
+      dc->color = std::bit_cast<CColorROPU32>(colors[i]);
+      SpriteGrLine3(dc, dc->sym.sx - xx, dc->sym.sy - yy, 0, dc->sym.sx + xx,
+                    dc->sym.sy + yy, 0, 3, i);
+    }
+    dc->flags |= DCF_SYMMETRY;
   }
-  dc->flags |= DCF_SYMMETRY;
   dc->color = old_color;
   dc->thick = old_pen_width;
 }
@@ -191,7 +192,7 @@ static CSpriteXY SMDrag(CDC *dc, CSpriteXY pt, Draw draw, bool final = true)
   do {
     draw(pt);
     msg_code = GetMsgCpp(&pt.x, &pt.y, sprite_drag, nullptr);
-    SpriteScrnInit(dc);
+    SpriteScrnInitCpp(dc);
   } while (msg_code != MSG_MS_L_UP);
   if (final)
     draw(pt);
@@ -228,24 +229,51 @@ static CSprite *SMLineFamily(int64_t type, CDC *dc, CSpriteXY org, CSpriteXY p1,
         }
       },
       !symmetry);
-  if (symmetry)
+  if (symmetry) {
     hi = end;
-  dc->flags = (flags & DCF_SYMMETRY) | (dc->flags & ~DCF_SYMMETRY);
-  dc->thick = thick;
-  auto *res = SpriteElemAlloc(sizeof(CSpritePtPt));
+    dc->flags = (flags & DCF_SYMMETRY) | (dc->flags & ~DCF_SYMMETRY);
+    dc->thick = thick;
+  }
+  auto *res = SpriteElemAlloc(type, sizeof(CSpritePtPt));
   if (res) {
     res->type = type;
-    res->p.x1 = lo.x - org.x;
-    res->p.y1 = lo.y - org.y;
-    res->pp.x2 = hi.x - org.x;
-    res->pp.y2 = hi.y - org.y;
+    res->p.x1 = uint64_t(lo.x) - org.x;
+    res->p.y1 = uint64_t(lo.y) - org.y;
+    res->pp.x2 = uint64_t(hi.x) - org.x;
+    res->pp.y2 = uint64_t(hi.y) - org.y;
   }
   return res;
 }
 
-static CSprite *SMScrnBitMap(int64_t eletype, CDC *dc, CDC *dc2, CSpriteXY p1,
-                             int64_t bm_bkcolor)
+extern "C" CSprite *SMLineCpp(CDC *dc, int64_t x, int64_t y, int64_t arg1,
+                              int64_t arg2, uint32_t color)
 {
+  return SMLineFamily(SPT_LINE, dc, {x, y}, {arg1, arg2}, color);
+}
+
+extern "C" CSprite *SMArrowCpp(CDC *dc, int64_t x, int64_t y, int64_t arg1,
+                               int64_t arg2, uint32_t color)
+{
+  return SMLineFamily(SPT_ARROW, dc, {x, y}, {arg1, arg2}, color);
+}
+
+extern "C" CSprite *SMPlanarSymmetryCpp(CDC *dc, int64_t x, int64_t y,
+                                        int64_t arg1, int64_t arg2)
+{
+  return SMLineFamily(SPT_PLANAR_SYMMETRY, dc, {x, y}, {arg1, arg2}, 0);
+}
+
+extern "C" CSprite *SMRectCpp(CDC *dc, int64_t x, int64_t y, int64_t arg1,
+                              int64_t arg2, uint32_t color)
+{
+  return SMLineFamily(SPT_RECT, dc, {x, y}, {arg1, arg2}, color);
+}
+
+extern "C" CSprite *SMScrnBitMapCpp(int64_t eletype, CDC *dc, CDC *dc2,
+                                    int64_t, int64_t, int64_t arg1,
+                                    int64_t arg2, uint32_t bm_bkcolor)
+{
+  const CSpriteXY p1{arg1, arg2};
   const auto &kernel = *SpriteEditorImports();
   auto *task = CurrentTask();
   const auto old_width = dc2->thick;
@@ -269,7 +297,7 @@ static CSprite *SMScrnBitMap(int64_t eletype, CDC *dc, CDC *dc2, CSpriteXY p1,
       },
       false);
 
-  SpriteScrnInit(dc);
+  SpriteScrnInitCpp(dc);
   const auto zoom = F64FromI64(gr.scrn_zoom);
   SpriteGrScaleZoom(kernel.F64Div(std::bit_cast<uint64_t>(1.0), zoom));
   kernel.Refresh(2, true);
@@ -283,7 +311,7 @@ static CSprite *SMScrnBitMap(int64_t eletype, CDC *dc, CDC *dc2, CSpriteXY p1,
   CSprite *res = nullptr;
   if (img) {
     const auto size = size_t(img->width_internal) * img->height;
-    res = SpriteElemAlloc(sizeof(CSpritePtWHU8s) + size);
+    res = SpriteElemAlloc(SPT_BITMAP, sizeof(CSpritePtWHU8s), size);
     if (res) {
       res->pwhu.pwh = {{SPT_BITMAP, 0, 0}, img->width, img->height};
       MemCpy(reinterpret_cast<uint8_t *>(&res->pwhu) + sizeof(res->pwhu),
@@ -298,28 +326,30 @@ static CSprite *SMScrnBitMap(int64_t eletype, CDC *dc, CDC *dc2, CSpriteXY p1,
   return res;
 }
 
-static CSprite *SMCircle(CDC *dc, CSpriteXY org, CSpriteXY pt, uint32_t color)
+extern "C" CSprite *SMCircleCpp(CDC *dc, int64_t x, int64_t y, int64_t arg1,
+                                int64_t arg2, uint32_t color)
 {
+  const CSpriteXY pt{arg1, arg2};
   int64_t radius = 0;
   SMDrag(dc, pt, [&](CSpriteXY end) {
-    const auto dx = pt.x - end.x, dy = pt.y - end.y;
+    const auto dx = uint64_t(pt.x) - end.x, dy = uint64_t(pt.y) - end.y;
     radius = F64ToI64(
         SpriteEditorImports()->F64Sqrt(F64FromI64(dx * dx + dy * dy)), 0x0C00);
     dc->color = std::bit_cast<CColorROPU32>(color & COLORROP_NO_ROP0_MASK);
     SpriteGrCircle3(dc, pt.x, pt.y, 0, radius, 1, 0, sprite_tau);
   });
-  auto *res = SpriteElemAlloc(sizeof(CSpritePtRad));
+  auto *res = SpriteElemAlloc(SPT_CIRCLE, sizeof(CSpritePtRad));
   if (res) {
     res->type = SPT_CIRCLE;
-    res->p.x1 = pt.x - org.x;
-    res->p.y1 = pt.y - org.y;
+    res->p.x1 = uint64_t(pt.x) - x;
+    res->p.y1 = uint64_t(pt.y) - y;
     res->pr.radius = radius;
   }
   return res;
 }
 
-static CSprite *SMEllipse(int64_t type, CDC *dc, CSpriteXY org, CSpriteXY pt,
-                          int64_t sides, uint32_t color)
+static CSprite *SMOval(int64_t type, CDC *dc, CSpriteXY org, CSpriteXY pt,
+                       int64_t sides, uint32_t color)
 {
   const auto &kernel = *SpriteEditorImports();
   const bool polygon = type == SPT_POLYGON;
@@ -347,10 +377,28 @@ static CSprite *SMEllipse(int64_t type, CDC *dc, CSpriteXY org, CSpriteXY pt,
       },
       false);
   extents(last);
+  auto *res = SpriteElemAlloc(type, polygon ? sizeof(CSpritePtWHAngSides)
+                                            : sizeof(CSpritePtWHAng));
+  if (!res)
+    return nullptr;
+  res->type = type;
+  res->p.x1 = uint64_t(center.x) - org.x;
+  res->p.y1 = uint64_t(center.y) - org.y;
+  res->pwha.pwh.width = width;
+  res->pwha.pwh.height = height;
+  if (polygon)
+    res->pwhas.sides = sides;
 
+  // The second drag uses the fields after narrowing to the packed record.
+  center.x = uint64_t(org.x) + res->p.x1;
+  center.y = uint64_t(org.y) + res->p.y1;
+  width = res->pwha.pwh.width;
+  height = res->pwha.pwh.height;
+  if (polygon)
+    sides = res->pwhas.sides;
   const auto arg = [&](CSpriteXY p2) {
-    return kernel.F64Arg(F64FromI64(p2.x - center.x),
-                         F64FromI64(p2.y - center.y));
+    return kernel.F64Arg(F64FromI64(uint64_t(p2.x) - center.x),
+                         F64FromI64(uint64_t(p2.y) - center.y));
   };
   const bool tall = width < height;
   auto angle2 = arg(last);
@@ -363,27 +411,30 @@ static CSprite *SMEllipse(int64_t type, CDC *dc, CSpriteXY org, CSpriteXY pt,
       angle = kernel.F64Add(angle, sprite_half_pi);
     draw(angle);
   });
-  auto *res = SpriteElemAlloc(polygon ? sizeof(CSpritePtWHAngSides)
-                                      : sizeof(CSpritePtWHAng));
-  if (res) {
-    res->type = type;
-    res->p.x1 = center.x - org.x;
-    res->p.y1 = center.y - org.y;
-    res->pwha.pwh.width = width;
-    res->pwha.pwh.height = height;
-    auto *data = reinterpret_cast<uint8_t *>(res) + offsetof(CSprite, type);
-    MemCpy(data + offsetof(CSpritePtWHAng, angle), &angle, sizeof(angle));
-    if (polygon)
-      res->pwhas.sides = sides;
-  }
+  auto *data = reinterpret_cast<uint8_t *>(res) + offsetof(CSprite, type);
+  MemCpy(data + offsetof(CSpritePtWHAng, angle), &angle, sizeof(angle));
   return res;
 }
 
-static CSprite *SMPolyLineFamily(int64_t type, CDC *dc, CSpriteXY org,
-                                 CSpriteXY pt, uint32_t color)
+extern "C" CSprite *SMEllipseCpp(CDC *dc, int64_t x, int64_t y, int64_t arg1,
+                                 int64_t arg2, uint32_t color)
 {
-  CSprite head2;
-  head2.next = head2.last = &head2;
+  return SMOval(SPT_ELLIPSE, dc, {x, y}, {arg1, arg2}, 0, color);
+}
+
+extern "C" CSprite *SMPolygonCpp(CDC *dc, int64_t x, int64_t y, int64_t arg1,
+                                 int64_t arg2, int64_t sides, uint32_t color)
+{
+  return SMOval(SPT_POLYGON, dc, {x, y}, {arg1, arg2}, sides, color);
+}
+
+extern "C" CSprite *SMPolyLineFamilyCpp(int64_t type, CDC *dc, int64_t x,
+                                        int64_t y, int64_t arg1, int64_t arg2,
+                                        uint32_t color)
+{
+  CD2I32 local[16], *points = local;
+  int64_t capacity = 16;
+  CSpriteXY pt{arg1, arg2};
   auto last = pt;
   int64_t num = 0, msg_code;
   const auto pen = std::bit_cast<CColorROPU32>(color & COLORROP_NO_ROP0_MASK);
@@ -400,79 +451,90 @@ static CSprite *SMPolyLineFamily(int64_t type, CDC *dc, CSpriteXY org,
         SpriteGrLine3(dc, pt.x, pt.y, 0, last.x, last.y, 0, 1, 0);
       last = next;
     } while (msg_code != MSG_MS_L_UP && msg_code != MSG_MS_R_UP);
+    dc->color = pen;
     if (msg_code == MSG_MS_L_UP) {
-      dc->color = pen;
       if (num)
         SpriteGrLine3(dc, pt.x, pt.y, 0, last.x, last.y, 0, 1, 0);
-      auto *elem = SpriteElemAlloc(sizeof(CSpritePt));
-      if (!elem) {
-        SpriteQueClear(&head2);
-        return nullptr;
+      if (num == capacity) {
+        auto *more = reinterpret_cast<CD2I32 *>(
+            MAlloc(2 * capacity * sizeof(CD2I32), CurrentTask()->data_heap));
+        if (!more) {
+          if (points != local)
+            Free(points);
+          return nullptr;
+        }
+        MemCpy(more, points, capacity * sizeof(CD2I32));
+        if (points != local)
+          Free(points);
+        points = more;
+        capacity *= 2;
       }
-      elem->type = SPT_PT;
-      elem->p.x1 = last.x - org.x;
-      elem->p.y1 = last.y - org.y;
-      QueIns(*elem, *head2.last);
+      points[num++] = {int32_t(uint64_t(last.x) - x),
+                       int32_t(uint64_t(last.y) - y)};
       pt = last;
-      ++num;
     }
   } while (msg_code != MSG_MS_R_UP);
 
   const bool line = type == SPT_POLYLINE;
-  const size_t stride = line ? 2 * sizeof(int32_t) : sizeof(CD3I32);
+  const size_t stride = line ? sizeof(CD2I32) : sizeof(CD3I32);
   auto *res =
       num > (line ? 1 : 2) && num <= INT32_MAX
-          ? SpriteElemAlloc(sizeof(CSpriteNumU8s) + size_t(num) * stride)
+          ? SpriteElemAlloc(type, sizeof(CSpriteNumU8s), size_t(num) * stride)
           : nullptr;
   if (res) {
     res->type = type;
     res->nu.num = num;
     auto *dst = reinterpret_cast<uint8_t *>(res) + offsetof(CSprite, type) +
                 sizeof(CSpriteNumU8s);
-    for (auto *elem = head2.next; elem != &head2;
-         elem = elem->next, dst += stride) {
-      const CD3I32 p{elem->p.x1, elem->p.y1, 0};
-      MemCpy(dst, &p, stride);
-    }
+    if (line)
+      MemCpy(dst, points, num * stride);
+    else
+      for (int64_t i = 0; i < num; ++i, dst += stride)
+        __builtin_memcpy(dst, points + i, sizeof(CD2I32));
   }
-  SpriteQueClear(&head2);
+  if (points != local)
+    Free(points);
   return res;
 }
 
-static CSprite *SMPolyPoint(CDC *dc, CSpriteXY org, CSpriteXY pt,
-                            uint32_t color)
+extern "C" CSprite *SMPolyPointCpp(CDC *dc, int64_t x, int64_t y, int64_t arg1,
+                                   int64_t arg2, uint32_t color)
 {
-  CSprite head2;
-  head2.next = head2.last = &head2;
+  CSpriteXY pt{arg1, arg2};
+  const int64_t x3 = uint64_t(arg1) - x, y3 = uint64_t(arg2) - y;
+  CSpritePolyPt path;
+  path.x = x3;
+  path.y = y3;
   CDC aux;
-  aux.body = reinterpret_cast<uint8_t *>(&head2);
-  const auto start = pt;
+  aux.body = reinterpret_cast<uint8_t *>(&path);
   dc->color = std::bit_cast<CColorROPU32>(color & COLORROP_NO_ROP0_MASK);
   int64_t msg_code;
   do {
     CSpriteXY next;
     msg_code = GetMsgCpp(&next.x, &next.y, sprite_drag, nullptr);
     SpriteGrLine3(dc, pt.x, pt.y, 0, next.x, next.y, 0, 1, 0);
-    if (!SpriteEditorImports()->Line(&aux, pt.x - org.x, pt.y - org.y, 0,
-                                     next.x - org.x, next.y - org.y, 0,
-                                     SpritePolyPtPlot, 1, 0)) {
-      SpriteQueClear(&head2);
+    if (!SpriteEditorImports()->Line(&aux, uint64_t(pt.x) - x,
+                                     uint64_t(pt.y) - y, 0,
+                                     uint64_t(next.x) - x, uint64_t(next.y) - y,
+                                     0, SpritePathPlot, 1, 0)) {
+      SpritePathFree(path);
       return nullptr;
     }
     pt = next;
   } while (msg_code != MSG_MS_L_UP);
-  return SpritePolyPtEncode(&head2, start.x - org.x, start.y - org.y);
+  return SpritePolyPtEncode(path, x3, y3);
 }
 
-static CSprite *SMTextFamily(int64_t eletype, CDocEntry *doc_ce, CDC *dc,
-                             CSpriteXY org, uint32_t color)
+extern "C" void SMTextFamilyCpp(int64_t eletype, CDoc *doc, CDocEntry *doc_ce,
+                                CSprite *head, CDC *dc, int64_t x, int64_t y,
+                                int64_t, int64_t, uint32_t color,
+                                int64_t *_cur_elem_num, int64_t old_de_flags)
 {
-  const auto old_de_flags = doc_ce->base.de_flags;
+  auto *insert_pt = SpriteSetSettings(nullptr, head, *_cur_elem_num);
   doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
   auto *st = PopUpGetStrCpp("Enter text and press <ESC>.\n");
   doc_ce->base.de_flags = old_de_flags;
 
-  CSprite *res = nullptr;
   if (st && *st) {
     const auto end = SMDrag(
         dc, {0, 0},
@@ -493,22 +555,24 @@ static CSprite *SMTextFamily(int64_t eletype, CDocEntry *doc_ce, CDC *dc,
         },
         false);
     const auto size = StrLen(st) + 1;
-    res = SpriteElemAlloc(sizeof(CSpritePtStr) + size);
-    if (res) {
-      res->p = {uint8_t(eletype), int32_t(end.x - org.x),
-                int32_t(end.y - org.y)};
-      MemCpy(reinterpret_cast<uint8_t *>(&res->ps) + sizeof(res->ps), st, size);
+    if (auto *elem = SpriteElemAlloc(eletype, sizeof(CSpritePtStr), size)) {
+      elem->p = {uint8_t(eletype), int32_t(uint64_t(end.x) - x),
+                 int32_t(uint64_t(end.y) - y)};
+      MemCpy(reinterpret_cast<uint8_t *>(&elem->ps) + sizeof(elem->ps), st,
+             size);
+      QueIns(*elem, *insert_pt->last);
+      SpriteEdUpdateCpp(doc, doc_ce, head);
+      ++*_cur_elem_num;
     }
   }
   Free(st);
-  return res;
 }
 
 static CSprite *SMBitMapElem(CDC *img, const CSpriteBitMapExtents &a,
                              CSpriteXY org)
 {
   const auto size = size_t(img->width_internal) * img->height;
-  auto *elem = SpriteElemAlloc(sizeof(CSpritePtWHU8s) + size);
+  auto *elem = SpriteElemAlloc(SPT_BITMAP, sizeof(CSpritePtWHU8s), size);
   if (elem) {
     elem->pwhu.pwh = {
         {SPT_BITMAP, int32_t(a.x1 - org.x), int32_t(a.y1 - org.y)},
@@ -520,12 +584,23 @@ static CSprite *SMBitMapElem(CDC *img, const CSpriteBitMapExtents &a,
   return elem;
 }
 
-static int64_t SMBitMap(CDoc *doc, CDocEntry *doc_ce, CSprite *head, CDC *dc,
-                        CSpriteXY doc_org, CSpriteXY org,
-                        CSpriteBitMapExtents a, int64_t &cur_elem_num,
-                        uint32_t bkcolor)
+static CSpriteBitMapExtents SMDragBitMap(CDC *dc, CSpriteXY pt);
+
+extern "C" int64_t SMBitMapCpp(int64_t eletype, CDoc *doc, CDocEntry *doc_ce,
+                               CSprite *head, CDC *dc, int64_t xx, int64_t yy,
+                               int64_t arg1, int64_t arg2, uint32_t bkcolor,
+                               uint8_t sel, int64_t xx1, int64_t yy1,
+                               int64_t xx2, int64_t yy2, int64_t *_cur_elem_num)
 {
   const auto &grf = *SpriteEditorImports();
+  const CSpriteXY doc_org{xx, yy};
+  CSpriteXY org;
+  auto *selected = SpriteSetSettings(nullptr, head, *_cur_elem_num, xx, yy,
+                                     nullptr, nullptr, &org.x, &org.y);
+  org.x = uint64_t(org.x) + xx;
+  org.y = uint64_t(org.y) + yy;
+  auto a = sel ? SMDragBitMap(dc, {arg1, arg2})
+               : CSpriteBitMapExtents{xx1, yy1, xx2, yy2};
   const auto w = uint64_t(a.x2) - a.x1 + 1, h = uint64_t(a.y2) - a.y1 + 1;
   if (a.x1 > a.x2 || a.y1 > a.y2 || !w || !h || w > INT32_MAX - 7 ||
       h > INT32_MAX || a.x2 == INT64_MAX || a.y2 == INT64_MAX)
@@ -537,12 +612,11 @@ static int64_t SMBitMap(CDoc *doc, CDocEntry *doc_ce, CSprite *head, CDC *dc,
   ++a.y2;
   img->color = std::bit_cast<CColorROPU32>(bkcolor);
   grf.GrRect(img, 0, 0, w, h);
-  auto *selected = SpriteSetSettings(nullptr, head, cur_elem_num);
   const bool replace =
       selected != head && (selected->type & SPG_TYPE_MASK) == SPT_BITMAP;
   const auto x = org.x - a.x1, y = org.y - a.y1;
   auto *elems = replace ? &selected->type : doc_ce->bin_data->data;
-  SpriteSetSettings(img, head, replace ? cur_elem_num : 0, x, y);
+  SpriteSetSettings(img, head, replace ? *_cur_elem_num : 0, x, y);
   const auto draw_org = replace ? org : doc_org;
   Sprite3Draw(img, draw_org.x - a.x1, draw_org.y - a.y1, 0, elems, replace);
 
@@ -556,6 +630,7 @@ static int64_t SMBitMap(CDoc *doc, CDocEntry *doc_ce, CSprite *head, CDC *dc,
     if (auto *edited = SMBitMapElem(img, a, draw_org)) {
       Free(elem);
       elem = edited;
+      elem->type = eletype;
     }
   }
   if (replace) {
@@ -565,7 +640,7 @@ static int64_t SMBitMap(CDoc *doc, CDocEntry *doc_ce, CSprite *head, CDC *dc,
   } else {
     SpriteQueClear(head);
     QueIns(*elem, *head);
-    cur_elem_num = 1;
+    *_cur_elem_num = 1;
   }
   grf.DCDel(img);
   SpriteEdUpdateCpp(doc, doc_ce, head);
@@ -639,8 +714,12 @@ static void SMEditMesh(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
   if (!mesh)
     return;
   const size_t header = shiftable ? offsetof(CSpritePtMeshU8s, vertex_cnt)
-                                 : offsetof(CSpriteMeshU8s, vertex_cnt);
-  auto *next = SpriteElemAlloc(header + size);
+                                  : offsetof(CSpriteMeshU8s, vertex_cnt);
+  constexpr size_t counts = 2 * sizeof(int32_t);
+  auto *next = size >= int64_t(counts)
+                   ? SpriteElemAlloc(shiftable ? SPT_SHIFTABLE_MESH : SPT_MESH,
+                                     header + counts, size - counts)
+                   : nullptr;
   if (next) {
     if (shiftable) {
       next->type = SPT_SHIFTABLE_MESH;
@@ -661,21 +740,23 @@ static void SMEditMesh(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
   Free(mesh);
 }
 
-static void SMMesh(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
-                    int64_t &cur_elem_num)
+extern "C" void SMMeshCpp(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
+                          int64_t *_cur_elem_num)
 {
-  SMEditMesh(doc, doc_ce, head, cur_elem_num, false, 0, 0);
+  SMEditMesh(doc, doc_ce, head, *_cur_elem_num, false, 0, 0);
 }
 
-static void SMShiftableMesh(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
-                             CSpriteXY org, CSpriteXY pt,
-                             int64_t &cur_elem_num)
+extern "C" void SMShiftableMeshCpp(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
+                                   int64_t x, int64_t y, int64_t arg1,
+                                   int64_t arg2, int64_t *_cur_elem_num)
 {
-  SMEditMesh(doc, doc_ce, head, cur_elem_num, true, pt.x - org.x, pt.y - org.y);
+  SMEditMesh(doc, doc_ce, head, *_cur_elem_num, true, uint64_t(arg1) - x,
+             uint64_t(arg2) - y);
 }
 
-static void SMTaskTitleSet(CTask *task, int64_t eletype)
+extern "C" void SMTaskTitleSetCpp(int64_t eletype)
 {
+  auto *task = CurrentTask();
   task->title_src = TTS_CONST;
   task->border_src = BDS_CONST;
   const char *title = nullptr;
@@ -696,18 +777,18 @@ static void SMTaskTitleSet(CTask *task, int64_t eletype)
 
 static CSprite *SMPoint(int64_t type, CSpriteXY org, CSpriteXY pt)
 {
-  auto *elem = SpriteElemAlloc(sizeof(CSpritePt));
+  auto *elem = SpriteElemAlloc(type, sizeof(CSpritePt));
   if (elem) {
     elem->type = type;
-    elem->p.x1 = pt.x - org.x;
-    elem->p.y1 = pt.y - org.y;
+    elem->p.x1 = uint64_t(pt.x) - org.x;
+    elem->p.y1 = uint64_t(pt.y) - org.y;
   }
   return elem;
 }
 
 static CSprite *SMColor(uint32_t color)
 {
-  auto *elem = SpriteElemAlloc(sizeof(CSpriteColor));
+  auto *elem = SpriteElemAlloc(SPT_COLOR, sizeof(CSpriteColor));
   if (elem) {
     elem->type = SPT_COLOR;
     elem->c.color = color;
@@ -751,15 +832,19 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
       FONT_WIDTH;
   const int64_t yy = (doc_ce->base.y - doc->top_line_num) * FONT_HEIGHT;
 
-  int64_t eletype = SPT_MENU, sides = 0, res = SPE_EXIT;
+  int64_t eletype = SPT_MENU, res = SPE_EXIT;
   int64_t bm_bkcolor = TRANSPARENT;
+  CSpriteXY org;
+  uint32_t color;
+  const auto settings_at = [&](int64_t x, int64_t y) {
+    auto *at = SpriteSetSettings(dc, head, cur_elem_num, x, y, &color, nullptr,
+                                 &org.x, &org.y);
+    org.x = uint64_t(org.x) + xx;
+    org.y = uint64_t(org.y) + yy;
+    return at;
+  };
   for (;;) {
-    CSpriteXY org;
-    uint32_t color;
-    auto *insert_pt = SpriteSetSettings(dc, head, cur_elem_num, xx, yy, &color,
-                                        nullptr, &org.x, &org.y);
-    org.x += xx;
-    org.y += yy;
+    auto *insert_pt = settings_at(xx, yy);
     kernel.DCFill(nullptr, TRANSPARENT);
     if (eletype == SPT_MENU) {
       task->win_inhibit = WIG_TASK_DFT - WIF_SELF_FOCUS - WIF_SELF_BORDER -
@@ -771,13 +856,10 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
       task->title_src = settings->title_src;
       if (doc_ce->base.tag)
         xx -= StrLen(doc_ce->base.tag) * FONT_WIDTH;
-      eletype = PopUpSpriteMain(&head, &cur_elem_num, doc, doc_ce);
+      eletype = PopUpSpriteMainCpp(&head, &cur_elem_num, doc, doc_ce);
       if (doc_ce->base.tag)
         xx += StrLen(doc_ce->base.tag) * FONT_WIDTH;
-      insert_pt = SpriteSetSettings(dc, head, cur_elem_num, xx, yy, &color,
-                                    nullptr, &org.x, &org.y);
-      org.x += xx;
-      org.y += yy;
+      insert_pt = settings_at(org.x, org.y);
       SpriteEdUpdateCpp(doc, doc_ce, head);
       if (eletype == SPT_FLOOD_FILL || eletype == SPT_FLOOD_FILL_NOT)
         RegOneTimePopUpCpp(0, "$RED$$BK,1$WARNING:$FG$$BK,0$ This is affected "
@@ -791,20 +873,18 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
         RegOneTimePopUpCpp(2, "Right-click to turn-off symmetry.\n");
       doc_ce->base.de_flags = old_de_flags;
     }
-    SMTaskTitleSet(task, eletype);
+    SMTaskTitleSetCpp(eletype);
     if (eletype == SPT_ED_MENU) {
       res = SpriteEdCpp(doc, doc_ce, org.x, org.y, &head, &cur_elem_num);
       doc_ce->base.de_flags = old_de_flags;
-      if (res != SPE_CONT)
-        break;
-      eletype = SPT_MENU;
-      continue;
-    }
-    if (eletype == SPT_EXIT || eletype == DOCM_CANCEL) {
-      res = eletype == SPT_EXIT ? SPE_EXIT : SPE_ABORT;
-      break;
+      if (res == SPE_CONT) {
+        eletype = SPT_MENU;
+        continue;
+      }
+      eletype = res == SPE_EXIT ? SPT_EXIT : DOCM_CANCEL;
     }
 
+    int64_t sides = 0;
     CSprite *elem = nullptr;
     switch (eletype) {
     case SPT_COLOR: {
@@ -820,7 +900,7 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
       const auto selected = SpritePopUpColorDither(nullptr);
       if (selected >= 0) {
         const auto pen = std::bit_cast<CColorROPU32>(uint32_t(selected));
-        elem = SpriteElemAlloc(sizeof(CSpriteDitherColor));
+        elem = SpriteElemAlloc(SPT_DITHER_COLOR, sizeof(CSpriteDitherColor));
         if (elem) {
           elem->type = SPT_DITHER_COLOR;
           elem->d.dither_color = pen.c0.color | (uint16_t(pen.c1.color) << 8);
@@ -833,7 +913,7 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
       doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
       const auto selected = SpritePopUpRange(1, 16, "Thick\n");
       if (selected >= 1) {
-        elem = SpriteElemAlloc(sizeof(CSpriteT));
+        elem = SpriteElemAlloc(SPT_THICK, sizeof(CSpriteT));
         if (elem) {
           elem->type = SPT_THICK;
           elem->t.thick = selected;
@@ -859,30 +939,27 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
       break;
     case SPT_TRANSFORM_ON:
     case SPT_TRANSFORM_OFF:
-      elem = SpriteElemAlloc(sizeof(CSpriteBase));
+      elem = SpriteElemAlloc(SPT_TRANSFORM_ON, sizeof(CSpriteBase));
       if (elem)
         elem->type = eletype;
       eletype = SPT_MENU;
       break;
     case SPT_POLYGON:
-      if (!sides) {
-        doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
-        sides = SpritePopUpRange(3, 16, "Num of Sides\n");
-        if (sides < 3) {
-          sides = 0;
-          eletype = SPT_MENU;
-        }
-      }
+      doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
+      sides = SpritePopUpRange(3, 16, "Num of Sides\n");
+      if (sides < 3)
+        eletype = SPT_MENU;
       break;
     case SPT_TEXT:
     case SPT_TEXT_BOX:
     case SPT_TEXT_DIAMOND:
-      elem = SMTextFamily(eletype, doc_ce, dc, {xx, yy}, color);
+      SMTextFamilyCpp(eletype, doc, doc_ce, head, dc, xx, yy, 0, 0, color,
+                      &cur_elem_num, old_de_flags);
       eletype = SPT_MENU;
       break;
     case SPT_MESH:
       doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
-      SMMesh(doc, doc_ce, head, cur_elem_num);
+      SMMeshCpp(doc, doc_ce, head, &cur_elem_num);
       eletype = SPT_MENU;
       break;
     case SPT_SHIFTABLE_MESH: {
@@ -902,7 +979,8 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
           "shift the mesh origin point in the sprite edit menu.\n";
       if (MeshPopUp2("YES", 1, "NO", 0, prompt, nullptr) > 0) {
         doc_ce->base.de_flags = old_de_flags;
-        SMShiftableMesh(doc, doc_ce, head, org, org, cur_elem_num);
+        SMShiftableMeshCpp(doc, doc_ce, head, org.x, org.y, org.x, org.y,
+                           &cur_elem_num);
         eletype = SPT_MENU;
       } else
         PopUpOkCpp("Select Origin.\n", nullptr);
@@ -919,20 +997,23 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
       SpriteExtentsDraw(bin->data, &a.x1, &a.x2, &a.y1, &a.y2);
       if (a.x1 > a.x2 || a.y1 > a.y2)
         a = {};
-      if (PopUpExtents(a)) {
+      if (PopUpExtentsCpp(&a.x1, &a.x2, &a.y1, &a.y2)) {
         doc_ce->base.de_flags = old_de_flags;
         a.x1 = uint64_t(a.x1) + xx;
         a.x2 = uint64_t(a.x2) + xx;
         a.y1 = uint64_t(a.y1) + yy;
         a.y2 = uint64_t(a.y2) + yy;
-        res = SMBitMap(doc, doc_ce, head, dc, {xx, yy}, org, a, cur_elem_num,
-                       bm_bkcolor);
+        res = SMBitMapCpp(eletype, doc, doc_ce, head, dc, xx, yy, 0, 0,
+                          bm_bkcolor, false, a.x1, a.y1, a.x2, a.y2,
+                          &cur_elem_num);
         if (res == SPE_EXIT)
           goto ei_done;
         eletype = SPT_MENU;
       }
       break;
     }
+    case SPT_EXIT:
+    case DOCM_CANCEL:
     case SPT_PT:
     case SPT_LINE:
     case SPT_ARROW:
@@ -956,7 +1037,12 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
     doc_ce->base.de_flags = old_de_flags;
 
     if (eletype != SPT_MENU) {
-      SpriteScrnInit(dc);
+      insert_pt = settings_at(xx, yy);
+      SpriteScrnInitCpp(dc, org.x, org.y);
+      if (eletype == SPT_EXIT || eletype == DOCM_CANCEL) {
+        res = eletype == SPT_EXIT ? SPE_EXIT : SPE_ABORT;
+        break;
+      }
       CSpriteXY pt;
       constexpr uint64_t mask = (1ull << MSG_KEY_DOWN) | (1ull << MSG_MS_R_UP) |
                                 (1ull << MSG_MS_L_DOWN);
@@ -976,7 +1062,7 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
         }
       } else if (msg_code == MSG_MS_R_UP) {
         if (eletype == SPT_PLANAR_SYMMETRY) {
-          elem = SpriteElemAlloc(sizeof(CSpritePtPt));
+          elem = SpriteElemAlloc(SPT_PLANAR_SYMMETRY, sizeof(CSpritePtPt));
           if (elem)
             elem->type = SPT_PLANAR_SYMMETRY;
         }
@@ -992,23 +1078,24 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
             eletype = SPT_MENU;
           break;
         case SPT_CIRCLE:
-          elem = SMCircle(dc, org, pt, color);
+          elem = SMCircleCpp(dc, org.x, org.y, pt.x, pt.y, color);
           break;
         case SPT_BITMAP:
-          res = SMBitMap(doc, doc_ce, head, dc, {xx, yy}, org,
-                         SMDragBitMap(dc, pt), cur_elem_num, bm_bkcolor);
+          res = SMBitMapCpp(eletype, doc, doc_ce, head, dc, xx, yy, pt.x, pt.y,
+                            bm_bkcolor, true, 0, 0, 0, 0, &cur_elem_num);
           if (res == SPE_EXIT)
             goto ei_done;
           eletype = SPT_MENU;
           break;
         case SPT_INS_SCRN_BITMAP:
         case SPT_INS_TRANSPARENT_SCRN_BITMAP:
-          elem = SMScrnBitMap(eletype, dc, dc2, pt, bm_bkcolor);
+          elem = SMScrnBitMapCpp(eletype, dc, dc2, org.x, org.y, pt.x, pt.y,
+                                 bm_bkcolor);
           eletype = SPT_MENU;
           break;
         case SPT_ELLIPSE:
         case SPT_POLYGON:
-          elem = SMEllipse(eletype, dc, org, pt, sides, color);
+          elem = SMOval(eletype, dc, org, pt, sides, color);
           if (eletype == SPT_POLYGON)
             eletype = SPT_MENU;
           break;
@@ -1022,15 +1109,17 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
         case SPT_BSPLINE3:
         case SPT_BSPLINE2_CLOSED:
         case SPT_BSPLINE3_CLOSED:
-          elem = SMPolyLineFamily(eletype, dc, org, pt, color);
+          elem =
+              SMPolyLineFamilyCpp(eletype, dc, org.x, org.y, pt.x, pt.y, color);
           break;
         case SPT_POLYPT:
-          elem = SMPolyPoint(dc, org, pt, color);
+          elem = SMPolyPointCpp(dc, org.x, org.y, pt.x, pt.y, color);
           break;
         case SPT_SHIFTABLE_MESH:
           GetMsgCpp(nullptr, nullptr, 1ull << MSG_MS_L_UP, task);
           doc_ce->base.de_flags |= DOCEF_DONT_DRAW;
-          SMShiftableMesh(doc, doc_ce, head, org, pt, cur_elem_num);
+          SMShiftableMeshCpp(doc, doc_ce, head, org.x, org.y, pt.x, pt.y,
+                             &cur_elem_num);
           doc_ce->base.de_flags = old_de_flags;
           eletype = SPT_MENU;
           break;
@@ -1042,8 +1131,6 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
       SpriteEdUpdateCpp(doc, doc_ce, head);
       ++cur_elem_num;
     }
-    if (eletype == SPT_MENU)
-      sides = 0;
   }
 ei_done:
   kernel.DCFill(nullptr, TRANSPARENT);
