@@ -1182,6 +1182,14 @@ values from a ring of 64 masses and springs. The probe times five batches
 of 32 derivative calls and checks that a pending callback finishes before
 the worker goes to sleep.
 
+`Linux/Fixtures/ODEForceProbe.HC` connects 128 masses with 256 springs.
+It includes fixed masses, zero stiffness, coincident endpoints and a
+spring that connects a mass to itself. `forces.bin` records the six
+derivatives of each mass and both the force and displacement of every
+spring. The driver checks the sign of zero on seven springs, the full
+10,240-byte result, and the x87 stack position and control word. Each
+of five timing samples covers 128 derivative calls.
+
 The HD Audio test loads the original supplemental sources with
 `CCF_JUST_LOAD`. It compares the state and derivative at 12 steps of
 the configuration graph. It leaves codec initialization and playback
@@ -1197,6 +1205,7 @@ cmp build/ode-stock/steps.bin build/ode-steps/steps.bin
 cmp build/ode-stock/window.bin build/ode-steps/window.bin
 cmp build/ode-stock/state.bin build/ode-steps/state.bin
 cmp build/ode-stock/ring.bin build/ode-steps/ring.bin
+cmp build/ode-stock/forces.bin build/ode-steps/forces.bin
 cmp build/hd-stock/hd-graph.bin build/supplemental-hd-compile/hd-graph.bin
 ```
 

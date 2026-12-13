@@ -1,5 +1,40 @@
 #pragma once
 
+static void VerifyODEForces(CCharacterGraphicsTest &test)
+{
+  auto &vm = test.vm;
+  vm.ResetDeadline(180s);
+  test.upload(fs::absolute("Linux/Fixtures/ODEForceProbe.HC"), true, true,
+              true);
+  test.cmd("    OFRun;");
+  constexpr size_t bytes = 128 * 10 * 8;
+  const auto [values, times, stack] =
+      test.addresses("OFFORCE ", {bytes, 40, 8}, 1800);
+  Check(ReadPhysical<1>(vm, stack)[0] == 1,
+        "ODE changed the x87 stack or control word");
+  const auto data =
+      FileRead(CaptureGuestFile(vm, test.dir / "forces.bin", values, bytes));
+  auto force = [&](size_t spring) {
+    const size_t field = spring < 128 ? 6 : 8;
+    return ReadLE(data, ((spring % 128) * 10 + field) * 8, 8);
+  };
+  // Zero stiffness and negative displacement yield -0.0. Only springs
+  // with SSF_NO_COMPRESSION replace that value with positive zero.
+  for (auto spring : {19, 38, 114})
+    Check(force(spring) == 0x8000000000000000ULL, "Lost negative spring zero");
+  for (auto spring : {57, 76, 152, 190})
+    Check(!force(spring), "No-compression spring retained negative zero");
+  uint64_t hash = 0;
+  for (auto byte : data)
+    hash = hash * 31 + byte;
+  Check(hash == 0xcceb57a7a4968716ULL,
+        "Spring forces or mass derivatives differ from stock");
+  std::cout << "ODE forces " << std::hex << hash << std::dec << " us";
+  for (auto us : ReadPhysical<5>(vm, times))
+    std::cout << " " << us;
+  std::cout << std::endl;
+}
+
 static void VerifyODEState(CCharacterGraphicsTest &test,
                            const CBootSymbols &symbols)
 {
@@ -114,6 +149,7 @@ static void VerifyODESteps(CCharacterGraphicsTest &test)
           "Unexpected native ODE entry point");
   }
   VerifyODEState(test, symbols);
+  VerifyODEForces(test);
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
 }
