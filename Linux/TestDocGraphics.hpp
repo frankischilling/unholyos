@@ -555,7 +555,9 @@ inline void CCharacterGraphicsTest::RunControlCaptureOrigin()
   else
     cmd(R"(ExeFile2("::/ControlCaptureOriginProbe.HC");0;)");
   // JIT globals can reuse heap bytes. Only the later E key should arm a throw.
-  cmd("MemSet(capture_abort,0,sizeof(capture_abort));CaptureAddresses;");
+  // A long command at the graphics prompt scrolls the address labels left.
+  cmd("MemSet(capture_abort,0,sizeof(capture_abort));");
+  cmd("CaptureAddresses;DocPut->line_start_col=0;0;");
   const auto mouse = addresses("CAPMS ", {16, 1, 1});
   const auto fields = addresses("CAPST ", {128, 8, 8});
   const auto abort = addresses("CAPEX ", {72, 1, 8});
