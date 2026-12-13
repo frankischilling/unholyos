@@ -258,6 +258,12 @@ test-mouse-state: $(ISO) $(BOOT_TEST)
 
 test: test-mouse-state
 
+.PHONY: test-window-overlays
+test-window-overlays: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --window-overlays "$(QEMU)" $(ISO) $(BUILD)/window-overlays
+
+test: test-window-overlays
+
 .PHONY: test-directory-reports
 test-directory-reports: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --directory-reports "$(QEMU)" $(ISO) $(BUILD)/directory-reports

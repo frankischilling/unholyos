@@ -682,7 +682,8 @@ extern "C" void WinCalcIdles()
   auto *t = winmgr.t;
   const auto calc_idle_time = tSCpp();
   t->calc_idle_delta_time = F64AddBits(calc_idle_time, t->last_calc_idle_time ^ (1ull << 63));
-  if (F64CompareBits(t->calc_idle_delta_time, std::bit_cast<uint64_t>(0.25)) <= 0)
+  constexpr auto interval = std::bit_cast<uint64_t>(25 * WIN_HUNDREDTH);
+  if (F64CompareBits(t->calc_idle_delta_time, interval) <= 0)
     return;
 
   int64_t idle_pt_hits[MP_PROCESSORS_NUM];
@@ -695,7 +696,8 @@ extern "C" void WinCalcIdles()
 
   const auto total_jiffies_delta = total_jiffies - t->last_total_jiffies;
   for (int64_t i = 0; i < mp_cnt; ++i) {
-    constexpr auto lo = std::bit_cast<uint64_t>(0.01), hi = std::bit_cast<uint64_t>(0.99);
+    constexpr auto lo = std::bit_cast<uint64_t>(WIN_HUNDREDTH);
+    constexpr auto hi = std::bit_cast<uint64_t>(99 * WIN_HUNDREDTH);
     auto factor = lo;
     const auto k = idle_pt_hits[i] - t->last_idle_pt_hits[i];
     if (total_jiffies_delta && k >= 0) {
@@ -763,7 +765,7 @@ static void WinMgrSleep(bool menu_navigation)
 {
   TimeCal();
   constexpr auto one = std::bit_cast<uint64_t>(1.0);
-  constexpr auto hundredth = std::bit_cast<uint64_t>(0.01);
+  constexpr auto hundredth = std::bit_cast<uint64_t>(WIN_HUNDREDTH);
   constexpr uint64_t sign = uint64_t{1} << 63;
   auto time = tSCpp();
   auto delta = F64AddBits(time, winmgr.last_refresh_tS ^ sign);

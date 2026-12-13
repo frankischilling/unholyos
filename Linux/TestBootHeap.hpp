@@ -1340,10 +1340,10 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
             cpu[8] && cpu[8] != adam &&
             cpu[12] == boot_cpu + 0x60 && cpu[13] == cpu[12],
         "Invalid bootstrap CPU record");
-  // WinCalcIdles replaces the bootstrap value while the desktop is running.
-  const auto idle_factor = std::bit_cast<double>(cpu[5]);
-  Check(desktop ? 0.01 <= idle_factor && idle_factor <= 0.99
-                : cpu[5] == 0x3F847AE147AE147C,
+  // Positive F64 values sort by their bits. Use the stock WinCalcIdles
+  // endpoints captured by WindowOverlaysProbe.HC, including HolyC rounding.
+  constexpr uint64_t idle_min = 0x3F847AE147AE147C, idle_max = 0x3FEFAE147AE147B0;
+  Check(idle_min <= cpu[5] && cpu[5] <= (desktop ? idle_max : idle_min),
         "Invalid bootstrap CPU idle factor");
   uint64_t idle = cpu[8];
   auto idle_task = ReadPhysical<4>(vm, idle);

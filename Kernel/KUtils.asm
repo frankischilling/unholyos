@@ -171,9 +171,7 @@ GLOBAL InGetStrHC,InPrintHC,InGetKeyHC,InGetCharHC,InUntilKeyHC,InUntilCharHC,In
 GLOBAL InSetMsPlotHC,InSetMsHC
 GLOBAL DocCompileHC
 GLOBAL DocPrintHC,Doc2PlainTextHC,DocBinsValidateHC,DocPutKeyHC
-GLOBAL DocDisplayHC,DocBorderHC,DocRecalcHC,WinHorzHC,WinVertHC
-GLOBAL WinRefocusHC,WinToTopHC,WinFocusHC,WinTileHorzHC,WinTileVertHC,WinMaxHC
-GLOBAL WinScrollNullHC,WinScrollRestoreHC
+GLOBAL DocDisplayHC,DocBorderHC,DocRecalcHC
 GLOBAL CtrlFindUniqueHC
 GLOBAL CtrlsUpdateHC
 GLOBAL CtrlInsideHC
@@ -199,7 +197,7 @@ GLOBAL MenuPushHC
 GLOBAL MenuFilePushHC
 GLOBAL MenuPopHC
 GLOBAL Char2KeyNameHC,ScanCode2KeyNameHC
-GLOBAL WinBorderHC,SettingsPushHC,SettingsPopHC
+GLOBAL SettingsPushHC,SettingsPopHC
 GLOBAL HostChgDskHC,HostChgDskBodyHC
 GLOBAL DocLockHC,DocUnlockHC,DocEntryRunHC,DocBottomHC,DocClearHC,NowHC
 GLOBAL DocCursorHC,DocHighlightHC,DocHighlightCursorHC,DocScrollHC
@@ -244,8 +242,6 @@ GLOBAL KeyDescSetHC,KeyDevAddHC,KeyDevRemHC
 GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
 GLOBAL CtrlAltNHC,CtrlAltTHC,CtrlAltVHC,CtrlAltXHC,CtrlAltZHC
 GLOBAL Scrn2ClipHC,CtrlAltSHC
-GLOBAL CtrlAltAHC,ExtendedASCIIHC
-GLOBAL CtrlAltGHC,WinGridHC
 GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
 GLOBAL KDDocPutKeyHC,KDDocPutSHC
 GLOBAL GrPaletteIndicesSetHC,GrPaletteColorSetHC,GrPaletteColorGetHC
@@ -253,7 +249,7 @@ GLOBAL GrPaletteGetHC,GrPaletteSetHC,PaletteSetStdHC
 GLOBAL CallHolyC1,CallHolyC3,CallHolyC4,CallHolyC5
 GLOBAL RawPrintHC,RawDHC,RawDmHC,TaskRegAddrHC,RawDrHC,DrHC
 GLOBAL BptFindHC,BptSHC,BptRHC,BHC,B2HC,GHC,G2HC,SHC,PanicHC,DbgHC,HelpHC,DocTopHC
-GLOBAL DrawStdMsHC,DrawGrabMsHC,WinFinalUpdateHC
+GLOBAL DrawStdMsHC,DrawGrabMsHC
 GLOBAL DrawWaitMsHC
 GLOBAL BootTextLayerHC
 GLOBAL SignI64HC,RandI16HC,RandI32HC
@@ -319,13 +315,11 @@ EXTERN KeyDescSetCpp,KeyDevAddCpp,KeyDevRemCpp
 EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
 EXTERN CtrlAltNCpp,CtrlAltTCpp,CtrlAltVCpp,CtrlAltXCpp,CtrlAltZCpp
 EXTERN Scrn2ClipCpp,CtrlAltSCpp
-EXTERN CtrlAltACpp,ExtendedASCIICpp
-EXTERN CtrlAltGCpp,WinGridCpp
 EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
 EXTERN KDDocPutKeyCpp,KDDocPutSCpp
 EXTERN GrPaletteIndicesSetCpp,GrPaletteColorSetCpp,GrPaletteColorGetCpp
 EXTERN GrPaletteGetCpp,GrPaletteSetCpp,PaletteSetStdCpp
-EXTERN DrawStdMsCpp,DrawGrabMsCpp,WinFinalUpdateCpp
+EXTERN DrawStdMsCpp,DrawGrabMsCpp
 EXTERN DrawWaitMsCpp
 EXTERN BootTextLayer
 EXTERN SignI64Cpp,RandI16Cpp,RandI32Cpp
@@ -528,9 +522,7 @@ EXTERN InGetStrCpp,InPrintCpp,InGetKeyCpp,InGetCharCpp,InUntilKeyCpp,InUntilChar
 EXTERN InSetMsPlotCpp,InSetMsCpp
 EXTERN DocCompileCpp
 EXTERN DocPrintCpp,Doc2PlainTextCpp,DocBinsValidateCpp,DocPutKeyCpp
-EXTERN DocDisplayCpp,DocBorderCpp,DocRecalcCpp,WinHorzCpp,WinVertCpp
-EXTERN WinRefocusCpp,WinToTopCpp,WinFocusCpp,WinTileHorzCpp,WinTileVertCpp,WinMaxCpp
-EXTERN WinScrollNullCpp,WinScrollRestoreCpp
+EXTERN DocDisplayCpp,DocBorderCpp,DocRecalcCpp
 EXTERN CtrlFindUniqueCpp
 EXTERN CtrlsUpdate
 EXTERN CtrlInsideCpp
@@ -556,7 +548,7 @@ EXTERN MenuPushCpp
 EXTERN MenuFilePushCpp
 EXTERN MenuPopCpp
 EXTERN Char2KeyNameCpp,ScanCode2KeyNameCpp
-EXTERN WinBorderCpp,SettingsPushCpp,SettingsPopCpp
+EXTERN SettingsPushCpp,SettingsPopCpp
 EXTERN HostChgDskCpp,HostChgDskBodyCpp
 EXTERN DocLockCpp,DocUnlockCpp,DocEntryRunCpp,DocBottomCpp,DocClearCpp,NowCpp
 EXTERN DocCursorCpp,DocHighlightCpp,DocHighlightCursorCpp,DocScrollCpp
@@ -589,23 +581,7 @@ EXTERN CurSongTaskCpp
 SECTION .text
 BITS 64
 
-; Each adapter keeps its direct call. Widen byte results before restoring
-; the saved registers. Variadic calls leave all arguments with the caller.
-%assign HC_ARG_COUNT 0
-%rep 9
-HC_RETURN_U8_%+HC_ARG_COUNT:
-	MOVZX	EAX,AL
-HC_RETURN_%+HC_ARG_COUNT:
-	HC_FRAME_LEAVE
-%if HC_ARG_COUNT
-	RET	HC_ARG_COUNT*8
-%else
-	RET
-%endif
-%assign HC_ARG_COUNT HC_ARG_COUNT+1
-%endrep
-%undef HC_ARG_COUNT
-
+HC_RETURN_TABLE 8
 %define HC_SHARED_RETURNS
 HOLYC_CPP CPUStructInit,CPUStructInitCpp,3
 HOLYC_CPP TaskInit,TaskInitCpp,2
@@ -661,7 +637,6 @@ HOLYC_CPP PaletteSetStdHC,PaletteSetStdCpp,0
 HOLYC_CPP DrawStdMsHC,DrawStdMsCpp,3
 HOLYC_CPP DrawWaitMsHC,DrawWaitMsCpp,3
 HOLYC_CPP DrawGrabMsHC,DrawGrabMsCpp,4
-HOLYC_CPP WinFinalUpdateHC,WinFinalUpdateCpp,1
 HOLYC_CPP BootTextLayerHC,BootTextLayer,1
 HOLYC_CPP SignI64HC,SignI64Cpp,1
 HOLYC_CPP RandI16HC,RandI16Cpp,0
@@ -811,10 +786,6 @@ HOLYC_CPP CtrlAltXHC,CtrlAltXCpp,1
 HOLYC_CPP CtrlAltZHC,CtrlAltZCpp,1
 HOLYC_CPP Scrn2ClipHC,Scrn2ClipCpp,1
 HOLYC_CPP CtrlAltSHC,CtrlAltSCpp,1
-HOLYC_CPP CtrlAltAHC,CtrlAltACpp,1
-HOLYC_CPP ExtendedASCIIHC,ExtendedASCIICpp,1
-HOLYC_CPP CtrlAltGHC,CtrlAltGCpp,1
-HOLYC_CPP WinGridHC,WinGridCpp,1
 HOLYC_CPP KDInputFilterPutKeyHC,KDInputFilterPutKeyCpp,2,1
 HOLYC_CPP KDInputFilterPutSHC,KDInputFilterPutSCpp,1,1
 HOLYC_CPP KDRawPutKeyHC,KDRawPutKeyCpp,2,1
@@ -1160,16 +1131,6 @@ HOLYC_PRINT DefinePrintHC,DefinePrintCpp,2
 HOLYC_CPP Color2StrHC,Color2StrCpp,2
 HOLYC_CPP Str2ColorU16HC,Str2ColorU16Cpp,1
 HOLYC_CPP Str2ColorU32HC,Str2ColorU32Cpp,1
-HOLYC_CPP WinHorzHC,WinHorzCpp,3
-HOLYC_CPP WinVertHC,WinVertCpp,3
-HOLYC_CPP WinRefocusHC,WinRefocusCpp,1
-HOLYC_CPP WinToTopHC,WinToTopCpp,2
-HOLYC_CPP WinFocusHC,WinFocusCpp,1
-HOLYC_CPP WinTileHorzHC,WinTileHorzCpp,0
-HOLYC_CPP WinTileVertHC,WinTileVertCpp,0
-HOLYC_CPP WinMaxHC,WinMaxCpp,1
-HOLYC_CPP WinScrollNullHC,WinScrollNullCpp,2
-HOLYC_CPP WinScrollRestoreHC,WinScrollRestoreCpp,2
 HOLYC_CPP CtrlFindUniqueHC,CtrlFindUniqueCpp,2
 HOLYC_CPP CtrlsUpdateHC,CtrlsUpdate,1
 HOLYC_CPP CtrlInsideHC,CtrlInsideCpp,3
@@ -1211,7 +1172,6 @@ HOLYC_CPP MenuFilePushHC,MenuFilePushCpp,1
 HOLYC_CPP MenuPopHC,MenuPopCpp,0
 HOLYC_CPP Char2KeyNameHC,Char2KeyNameCpp,2
 HOLYC_CPP ScanCode2KeyNameHC,ScanCode2KeyNameCpp,1
-HOLYC_CPP WinBorderHC,WinBorderCpp,2,1
 HOLYC_CPP SettingsPushHC,SettingsPushCpp,2
 HOLYC_CPP SettingsPopHC,SettingsPopCpp,2
 HOLYC_CPP HostChgDskHC,HostChgDskCpp,1,1

@@ -221,6 +221,24 @@
 	HC_FRAME_LEAVE
 %endmacro
 
+; Keep the call site in each adapter. Variadic calls use the plain RET.
+%macro HC_RETURN_TABLE 1
+%assign %%argc 0
+%rep %1+1
+HC_RETURN_U8_%+%%argc:
+	MOVZX	EAX,AL
+HC_RETURN_%+%%argc:
+	HC_FRAME_LEAVE
+%if %%argc
+	RET	%%argc*8
+%else
+	RET
+%endif
+%assign %%argc %%argc+1
+%endrep
+%define HC_MAX_RETURN_ARGS %1
+%endmacro
+
 ; Widen unsigned SysV results for HolyC. 1 selects the byte form.
 %macro HOLYC_CPP 3-4 0
 %1:
@@ -245,7 +263,7 @@
 %endif
 	HC_FRAME_INVOKE %2,%3
 %ifdef HC_SHARED_RETURNS
-%if %3<=8 && (%4=0 || %4=1)
+%if %3<=HC_MAX_RETURN_ARGS && (%4=0 || %4=1)
 %if %4=1
 	JMP	HC_RETURN_U8_%3
 %else

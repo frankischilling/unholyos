@@ -366,7 +366,8 @@ void DocBorderNewHC(), DocTermNewHC(), DocGetKeyHC(), DocScanLineHC(), GetStrHC(
 void WinHorzHC(), WinVertHC(), TextCharHC(), TextLenStrHC(), TextLenAttrHC(),
     TextLenAttrStrHC(), TextPrintHC(), TextRectHC(), TextBorderHC(), WinZBufUpdateHC();
 void WinRefocusHC(), WinToTopHC(), WinFocusHC(), WinTileHorzHC(), WinTileVertHC(), WinMaxHC();
-void WinGridHC();
+void DrawProgressBarsHC(), DrawWinGridHC(), WinGridHC(), DrawMsHC();
+void WinFinalUpdateHC(), WinMsUpdateHC(), WinOnTopWindowsHC();
 void WinScrollNullHC(), WinScrollRestoreHC();
 void CtrlFindUniqueHC(), CtrlInsideHC(), WinScrollsInitHC();
 void DrawCtrlsCpp(CTask *task);
