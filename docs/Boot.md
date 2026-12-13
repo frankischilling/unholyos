@@ -2203,11 +2203,23 @@ cells. The checks cover solid, checkerboard, probability dither and
 mixed-color boundary fills, the on-top override, rejected seeds, and
 restoration of the flags, secondary color and brush. These use a
 controlled coverage map rather than live overlapping windows.
-To compare the same probe on the stock DVD, run:
+The driver then uploads `Linux/Fixtures/FloodRayProbe.HC` on each guest.
+The 65 records in `rays.bin` include row padding, depth values, extents,
+nearest distance, collision count, random seed and restored drawing
+settings. The final case passes the raster itself as the depth buffer.
+TempleOS draws the first pixel and reports one change. A depth write
+before the pixel read would give zero.
+
+Run the comparisons with one and four CPUs under the same QEMU settings.
 
 ```sh
+make -j2 test-flood-spans test-flood-spans-4
 build/Linux/TestBoot --flood-spans-reference qemu-system-x86_64 \
-  <reference.iso> build/flood-spans-reference
+  "$TEMPLEOS_REFERENCE_ISO" build/flood-spans-reference
+build/Linux/TestBoot --flood-spans-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/flood-spans-reference-4 4
+cmp build/flood-spans-reference/rays.bin build/flood-spans/rays.bin
+cmp build/flood-spans-reference-4/rays.bin build/flood-spans-4/rays.bin
 ```
 
 `SpriteFloodProbe.HC` exercises both sprite flood-fill elements in a packed

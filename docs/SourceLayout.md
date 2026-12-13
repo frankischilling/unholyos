@@ -1720,29 +1720,32 @@ callback and reflect vertices when symmetry is enabled.
 
 `GrRayLenMinus` and `GrRayLen` in `Adam/Gr/GrBitMap.cpp` preserve
 the leftward scan and two-direction drawing pass from `GrBitMap.HC`.
-They check window coverage at character-cell boundaries and update
-explicit depth values before comparing the pixel byte with the entire
-`CColorROPU32` in `dc->color2`. A boundary with nonzero raster flags
+They check window coverage at character-cell boundaries. `GrRayLen` reads
+the pixel, updates depth, then compares the saved byte with the entire
+`CColorROPU32` in `dc->color2`. That order matters when the depth array
+overlaps the raster. A boundary with nonzero raster flags
 cannot match a pixel, even when the low bytes agree. `GrFloodFill`
 and `GrFloodFill3` in `GrPrimatives.cpp` follow the reference's
 `CFFRay` state machine and restore the brush, secondary color and flags.
 The mirrored pass in `GrFloodFill3` runs first; the normal pass replaces
 its returned count. The C++ traversal stops at the reference's fixed
 stack allocation limit rather than writing outside it.
+Adam binds `GrFloodFill` directly to the native entry. Older modules can
+still resolve `__unholyos_holyc.GrFloodFillGuest` to that address.
 The ray scanners compare eight adjacent pixels together when possible.
-Solid and checkerboard writes can use the same groups without changing
-scan order, while probability dithering still consumes one random value
-per pixel. Adam binds the native `GrFloodFill` entry for ordinary single-CPU
-contexts; depth buffers, unusual window geometry and non-copy raster
-operations retain the loaded HolyC entry.
-For bounded single-CPU solid fills, `GrSkipRaySeeds` in
-`GrPrimatives.cpp` skips consecutive candidates that would return zero
-from `GrRayLenMinus`. It checks the same window-local bounds and
-character-cell coverage as the reference, tests eight nonmatching
-bytes together when aligned, and resumes the original state machine
-at the first matching seed. Successful ray order, count, and drawing
-remain unchanged; depth, dithering, extent tracking, and boundary-color
-fills retain the original per-seed traversal.
+Solid, checkerboard and XOR fills can write a whole cell. For probability
+dithering, `GrProbabilityRay8` in `GrBitMap.asm` takes one `RandU16`
+sample per accepted pixel in the direction of the scan. Depth tests and
+collision counts still run pixel by pixel. Nearest-point tracking uses
+the closest pixel in each accepted cell when the squared distance fits
+in a signed 64-bit integer.
+
+On one CPU, `GrSkipRaySeeds` in `GrPrimatives.cpp` skips runs of candidates
+that would return zero from `GrRayLenMinus`. It checks the window bounds
+and coverage map before testing the target byte. Boundary fills skip
+matching bytes. Ordinary fills skip nonmatching bytes. Both resume the
+state machine at the first eligible seed. The shortcut requires a standard
+row stride, a byte-sized target and a bitmap no larger than the screen.
 
 ## Round pens and 3D lines
 
