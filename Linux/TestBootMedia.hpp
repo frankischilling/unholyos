@@ -806,11 +806,15 @@ static void VerifyHome(const Bytes &disc, uint64_t root, bool supplemental)
 
 static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
                               CBootPhase media_phase = CBootPhase::Desktop,
-                              bool supplemental = false)
+                              bool supplemental = false,
+                              const Bytes *expected_disc = nullptr)
 {
   constexpr size_t blk = 512, dvd = 4 * blk, primary = 16 * dvd,
                    catalog = 20 * dvd, loader = 21 * dvd, redsea = 88 * blk;
   Bytes disc = FileRead(iso);
+  if (expected_disc)
+    Check(disc == *expected_disc,
+          "Compiler test DVD differs from the requested case");
   Check(disc.size() % dvd == 0, "CD ends on a partial sector");
   Check(HasBytes(disc, primary,
                  "\x01"
