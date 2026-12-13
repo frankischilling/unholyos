@@ -1,5 +1,52 @@
 #pragma once
 
+static void VerifyODEWindow(CCharacterGraphicsTest &test,
+                            const CBootSymbols &symbols)
+{
+  test.vm.ResetDeadline(120s);
+  test.upload(fs::absolute("Linux/Fixtures/ODEWindowProbe.HC"), true, true,
+              true);
+  test.cmd("    OWRun;");
+  constexpr size_t count = 16;
+  const auto [checks, update, screen] =
+      test.addresses("OWRESULT ", {count * 8, 1, 1}, 800);
+  if (!test.reference)
+    Check(update == symbols.exports.at("__unholyos_holyc.ODEsUpdateGuest") &&
+              screen == symbols.exports.at("GrUpdateTaskODEs") &&
+              update == ReadPhysical<1>(test.vm, symbols.exports.at("ode_update"))[0],
+          "Adam and the screen use different ODE entry points");
+  const auto data = FileRead(CaptureGuestFile(
+      test.vm, test.dir / "update.bin", checks, count * 8));
+  for (size_t i = 0; i < count; i++)
+    Check(ReadLE(data, i * 8, 8) == 1,
+          ("ODE window check " + std::to_string(i) + " failed").c_str());
+  std::cout << "ODE window matched 16 declaration and update checks\n";
+}
+
+static void VerifyODEFind(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(120s);
+  test.upload(fs::absolute("Linux/Fixtures/ODEFindProbe.HC"), true, true,
+              true);
+  test.cmd("    OFDRun;");
+  constexpr size_t bytes = 128 * 3 * 8;
+  const auto [values, times, sum] =
+      test.addresses("OFDRESULT ", {bytes, 40, 8}, 800);
+  const auto data = FileRead(CaptureGuestFile(
+      test.vm, test.dir / "find.bin", values, bytes));
+  uint64_t hash = 0;
+  for (auto byte : data)
+    hash = hash * 31 + byte;
+  const auto hits = ReadPhysical<1>(test.vm, sum)[0];
+  Check(hash == 0x1ec5502bc28b6b4cULL && hits == 15205,
+        "Mass or spring selection differs from stock");
+  std::cout << "ODE nearest " << std::hex << hash << std::dec
+            << " sum " << hits << " us";
+  for (auto us : ReadPhysical<5>(test.vm, times))
+    std::cout << " " << us;
+  std::cout << std::endl;
+}
+
 static void VerifyODEForces(CCharacterGraphicsTest &test)
 {
   auto &vm = test.vm;
@@ -47,7 +94,7 @@ static void VerifyODEState(CCharacterGraphicsTest &test,
   const auto [values, times, entry] =
       test.addresses("OSTATE ", {size, 40, 1}, 1800);
   if (!test.reference)
-    Check(entry == symbols.exports.at("ODENew"), "Unexpected ODENew entry");
+    Check(entry == symbols.exports.at("__unholyos_holyc.ODENewGuest"), "Unexpected ODENew entry");
   const auto data =
       FileRead(CaptureGuestFile(vm, test.dir / "state.bin", values, size));
   // The second half passes the same array as state and DstateDt.
@@ -80,7 +127,7 @@ static void VerifyODEState(CCharacterGraphicsTest &test,
   const auto [ring, samples, springs] =
       test.addresses("OSRING ", {bytes, 40, 1}, 1800);
   if (!test.reference)
-    Check(springs == symbols.exports.at("ODECalcSprings"),
+    Check(springs == symbols.exports.at("__unholyos_holyc.ODECalcSpringsGuest"),
           "Unexpected ODECalcSprings entry");
   uint64_t hash = 0;
   for (auto byte :
@@ -141,15 +188,17 @@ static void VerifyODESteps(CCharacterGraphicsTest &test)
   test.cmd(R"("OSCODE %X %X %X\n",os_euler,os_four,os_five;)");
   const auto code = test.addresses("OSCODE ", {1, 1, 1});
   if (!test.reference) {
-    Check(window[1] == symbols.exports.at("ODEsUpdate") &&
-              window[2] == symbols.exports.at("ODECallDerivative") &&
-              code[0] == symbols.exports.at("ODEOneStep") &&
-              code[1] == symbols.exports.at("ODERK4OneStep") &&
-              code[2] == symbols.exports.at("ODERK5OneStep"),
+    Check(window[1] == symbols.exports.at("__unholyos_holyc.ODEsUpdateGuest") &&
+              window[2] == symbols.exports.at("__unholyos_holyc.ODECallDerivativeGuest") &&
+              code[0] == symbols.exports.at("__unholyos_holyc.ODEOneStepGuest") &&
+              code[1] == symbols.exports.at("__unholyos_holyc.ODERK4OneStepGuest") &&
+              code[2] == symbols.exports.at("__unholyos_holyc.ODERK5OneStepGuest"),
           "Unexpected native ODE entry point");
   }
   VerifyODEState(test, symbols);
   VerifyODEForces(test);
+  VerifyODEWindow(test, symbols);
+  VerifyODEFind(test);
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
 }

@@ -1,7 +1,7 @@
 #include "AMathODE.hpp"
-#include "../Kernel/KernelB.hpp"
+#include "MakeAdam.hpp"
 
-extern "C" uint64_t F64PowerBits(uint64_t,uint64_t);
+extern "C" uint64_t ODEPower(uint64_t,uint64_t);
 extern "C" uint64_t ClampCpp(uint64_t,uint64_t,uint64_t);
 extern "C" uint64_t KillCpp(CTask *,uint8_t,uint8_t);
 extern "C" void ODEMPTaskHC(),ODEMPDeriveHC(),ODEAdvanceHC();
@@ -36,9 +36,8 @@ using F64=COdeF64;
 {
   return F64CompareBits(a.bits, b.bits) == 0;
 }
-static F64 Pow(F64 a,F64 b) { return F64::FromBits(F64PowerBits(a.bits,b.bits)); }
+static F64 Pow(F64 a,F64 b) { return F64::FromBits(ODEPower(a.bits,b.bits)); }
 static F64 Clamp(F64 a,F64 b,F64 c) { return F64::FromBits(ClampCpp(a.bits,b.bits,c.bits)); }
-static F64 Sqr(F64 a) { return a*a; }
 static F64 TS() { return F64::FromBits(tSCpp()); }
 
 extern "C" void ODERstPtrs(CMathODE &ode)
@@ -190,54 +189,33 @@ extern "C" void ODERenumCpp(CMathODE *ode)
   }
 }
 
-static CMass *MassFind(CMathODE &ode,F64 x,F64 y,F64 z,F64 &best_dd)
-{
-  CMass *best=nullptr;
-  for (auto *tmpm=ode.next_mass;tmpm!=MassHead(ode);tmpm=tmpm->next) {
-    const auto &s=tmpm->saved_state;
-    const auto dd=Sqr(s.x-x)+Sqr(s.y-y)+Sqr(s.z-z);
-    if (dd<best_dd) {
-      best_dd=dd;
-      best=tmpm;
-    }
-  }
-  return best;
-}
-
-static CSpring *SpringFind(CMathODE &ode,F64 x,F64 y,F64 z,F64 &best_dd)
-{
-  CSpring *best=nullptr;
-  for (auto *tmps=ode.next_spring;tmps!=SpringHead(ode);tmps=tmps->next) {
-    const auto &a=tmps->end1->saved_state,&b=tmps->end2->saved_state;
-    const auto dd=Sqr((a.x+b.x)/2.0-x)+Sqr((a.y+b.y)/2.0-y)+Sqr((a.z+b.z)/2.0-z);
-    if (dd<best_dd) {
-      best_dd=dd;
-      best=tmps;
-    }
-  }
-  return best;
-}
+static_assert(offsetof(CMass,next)==0 && offsetof(CSpring,next)==0 &&
+              offsetof(CSpring,end1)==16 && offsetof(CSpring,end2)==24 &&
+              offsetof(COrder2D3,x)==0 && offsetof(COrder2D3,y)==8 &&
+              offsetof(COrder2D3,z)==16);
+extern "C" CMass *ODEMassFind(CMass *head,F64 x,F64 y,F64 z,F64 &best_dd);
+extern "C" CSpring *ODESpringFind(CSpring *head,F64 x,F64 y,F64 z,F64 &best_dd);
 
 constexpr auto F64_MAX_ODE=F64::FromBits(0x7fefffffffffffff);
 
 extern "C" CMass *MassFindCpp(CMathODE *ode,F64 x,F64 y,F64 z)
 {
   auto best=F64_MAX_ODE;
-  return MassFind(*ode,x,y,z,best);
+  return ODEMassFind(MassHead(*ode),x,y,z,best);
 }
 
 extern "C" CSpring *SpringFindCpp(CMathODE *ode,F64 x,F64 y,F64 z)
 {
   auto best=F64_MAX_ODE;
-  return SpringFind(*ode,x,y,z,best);
+  return ODESpringFind(SpringHead(*ode),x,y,z,best);
 }
 
 extern "C" void MassOrSpringFindCpp(CMathODE *ode,CMass **res_mass,CSpring **res_spring,
                                     F64 x,F64 y,F64 z)
 {
   auto best=F64_MAX_ODE;
-  auto *mass=MassFind(*ode,x,y,z,best);
-  auto *spring=SpringFind(*ode,x,y,z,best);
+  auto *mass=ODEMassFind(MassHead(*ode),x,y,z,best);
+  auto *spring=ODESpringFind(SpringHead(*ode),x,y,z,best);
   if (res_mass)
     *res_mass=spring ? nullptr : mass;
   if (res_spring)
@@ -577,8 +555,6 @@ extern "C" void ODERK5OneStepCpp(CMathODE *o)
   MemCpy(ode.state_internal, tmpstate, ode.n_internal * sizeof(F64));
 }
 
-F64 *ode_alloced_factor_ptr;
-
 extern "C" void ODEStateScale(int64_t n, F64 *scale, const F64 *state,
                               const F64 *DstateDt, F64 h, F64 tolerance);
 extern "C" void ODEInterpolate(int64_t n, F64 *state, const F64 *initial,
@@ -680,3 +656,43 @@ extern "C" void ODEsUpdateCpp(CTask *task)
   MemCpy(&task->last_ode_time,&elapsed.bits,sizeof(elapsed.bits));
   winmgr.ode_time=F64AddBits(winmgr.ode_time,elapsed.bits);
 }
+
+extern "C" void LowPass1HC(), ODERstPtrsHC(), ODENewHC();
+extern "C" void ODEPauseHC(), ODEDelHC(), ODESizeHC();
+extern "C" void ODESetMassesPtrsHC(), ODEState2InternalHC(), ODEInternal2StateHC();
+extern "C" void ODERenumHC(), MassFindHC(), SpringFindHC();
+extern "C" void MassOrSpringFindHC(), MassFindNumHC(), ODERstInactiveHC();
+extern "C" void ODECalcSpringsHC(), ODECalcDragHC(), ODEApplyAccelerationLimitHC();
+extern "C" void ODEMPWakeHC(), ODEMPSleepHC(), ODECallMPDerivativeHC();
+extern "C" void ODECallDerivativeHC(), ODEOneStepHC(), ODERK4OneStepHC();
+extern "C" void ODECashKarpHC(), ODERK5OneStepHC();
+
+const CAdamAdapter adam_ode_adapters[28]{
+    {"LowPass1", 4, LowPass1HC},
+    {"ODERstPtrs", 1, ODERstPtrsHC},
+    {"ODENew", 3, ODENewHC},
+    {"ODEPause", 2, ODEPauseHC},
+    {"ODEDel", 1, ODEDelHC},
+    {"ODESize", 1, ODESizeHC},
+    {"ODESetMassesPtrs", 3, ODESetMassesPtrsHC},
+    {"ODEState2Internal", 1, ODEState2InternalHC},
+    {"ODEInternal2State", 1, ODEInternal2StateHC},
+    {"ODERenum", 1, ODERenumHC},
+    {"MassFind", 4, MassFindHC},
+    {"SpringFind", 4, SpringFindHC},
+    {"MassOrSpringFind", 6, MassOrSpringFindHC},
+    {"MassFindNum", 2, MassFindNumHC},
+    {"ODERstInactive", 1, ODERstInactiveHC},
+    {"ODECalcSprings", 1, ODECalcSpringsHC},
+    {"ODECalcDrag", 1, ODECalcDragHC},
+    {"ODEApplyAccelerationLimit", 1, ODEApplyAccelerationLimitHC},
+    {"ODEMPTask", 1, ODEMPTaskHC},
+    {"ODEMPWake", 1, ODEMPWakeHC},
+    {"ODEMPSleep", 1, ODEMPSleepHC},
+    {"ODECallMPDerivative", 4, ODECallMPDerivativeHC},
+    {"ODECallDerivative", 4, ODECallDerivativeHC},
+    {"ODEOneStep", 1, ODEOneStepHC},
+    {"ODERK4OneStep", 1, ODERK4OneStepHC},
+    {"ODECashKarp", 1, ODECashKarpHC},
+    {"ODERK5OneStep", 1, ODERK5OneStepHC},
+    {"ODEsUpdate", 1, ODEsUpdateHC}};

@@ -25,7 +25,7 @@ ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KU
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/KMathB.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KMisc.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/KTask.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
 	$(KERNEL_MEM_ASM) $(KERNEL_SERIAL_ASM) $(KERNEL_BOOT_ASM) $(ADAM_BLKDEV_ASM) Adam/Training.asm Adam/Win.asm \
 	Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Snd/SndMusic.asm Adam/Snd/SndEffects.asm Adam/Gr/GrAsm.asm Adam/Gr/GrDC.asm Adam/Gr/GrPrimatives.asm Adam/Gr/GrTextBase.asm Adam/Gr/GrScrn.asm Adam/Gr/ScrnCast.asm Adam/Gr/SpriteNew.asm Adam/Gr/GrSpritePlot.asm \
-	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocRecalc.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm $(KERNEL_UTILS_ASM) Adam/Opt/Utils/FileBMP.asm Adam/AMathODE.asm
+	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocRecalc.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm $(KERNEL_UTILS_ASM) Adam/Opt/Utils/FileBMP.asm
 CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp Kernel/KDbg.cpp Kernel/MultiProc.cpp Kernel/Display.cpp Kernel/FontStd.cpp Kernel/FontCyrillic.cpp Kernel/SerialDev/Serial.cpp \
 	Kernel/KTask.cpp Kernel/Sched.cpp Kernel/KHashA.cpp Kernel/KHashB.cpp Kernel/KLoad.cpp Kernel/KLoadExports.cpp Kernel/KMathB.cpp Kernel/StrA.cpp \
 	Kernel/KDataTypes.cpp Kernel/KDate.cpp Kernel/KExcept.cpp Kernel/KExts.cpp Kernel/QSort.cpp \
@@ -33,7 +33,7 @@ CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp 
 	Kernel/EdLite.cpp Kernel/Job.cpp Kernel/JobWait.cpp $(KERNEL_SERIAL_SRC) \
 	Kernel/PCIBIOS.cpp $(KERNEL_MEM_SRC) $(KERNEL_BLKDEV_SRC) Kernel/Compress.cpp \
 	Adam/AMouse.cpp Adam/ADbg.cpp Adam/ARegistry.cpp Adam/InsReg.cpp Adam/Host.cpp Adam/Training.cpp Adam/InFile.cpp Adam/ASnd.cpp Adam/Snd/SndMath.cpp Adam/Snd/SndMusic.cpp Adam/Snd/SndEffects.cpp Adam/Snd/SndFile.cpp Adam/God/GodExt.cpp Adam/God/GodBible.cpp Adam/God/HolySpirit.cpp Adam/God/GodSong.cpp Adam/God/GodDoodle.cpp Adam/AHash.cpp Adam/TaskSettings.cpp Adam/CPURep.cpp Adam/DevInfo.cpp $(ADAM_AC_SRC) Adam/Ctrls/CtrlsA.cpp Adam/Ctrls/CtrlsBttn.cpp Adam/Menu.cpp Adam/Win.cpp Adam/WinMgr.cpp Adam/WallPaper.cpp Adam/Gr/GrGlbls.cpp Adam/Gr/GrPalette.cpp Adam/Gr/GrDC.cpp Adam/Gr/GrInitB.cpp Adam/Gr/GrMath.cpp \
-	Adam/AMathODE.cpp Adam/AutoComplete/ACDictGen.cpp Adam/Gr/GrBitMap.cpp Adam/Gr/GrPrimatives.cpp Adam/Gr/GrComposites.cpp Adam/Gr/GrScrn.cpp Adam/Gr/GrEnd.cpp Adam/Gr/GrTextBase.cpp \
+	Adam/AutoComplete/ACDictGen.cpp Adam/Gr/GrBitMap.cpp Adam/Gr/GrPrimatives.cpp Adam/Gr/GrComposites.cpp Adam/Gr/GrScrn.cpp Adam/Gr/GrEnd.cpp Adam/Gr/GrTextBase.cpp \
 	Adam/Gr/SpriteNew.cpp Adam/Gr/GrSpritePlot.cpp Adam/Gr/SpriteCode.cpp Adam/Gr/ScrnCast.cpp \
 	Adam/DolDoc/DocNew.cpp Adam/DolDoc/DocDblBuf.cpp Adam/DolDoc/DocHighlight.cpp Adam/DolDoc/DocRecalc.cpp Adam/DolDoc/DocRecalcLib.cpp \
 	Adam/DolDoc/DocPlain.cpp Adam/DolDoc/DocBin.cpp Adam/DolDoc/DocPutS.cpp Adam/DolDoc/DocFile.cpp Adam/DolDoc/DocClipBoard.cpp Adam/DolDoc/DocTree.cpp \
@@ -50,7 +50,7 @@ COMPILER_ASM_SRC += Compiler/CHash.asm Compiler/Lex.asm Compiler/OptLib.asm Comp
 COMPILER_ASM_SRC += HomeWrappers.asm HomeKeyPlugIns.asm $(COMPILER_BOOT_ASM)
 COMPILER_ASM_SRC += $(COMPILER_UTILS_ASM)
 COMPILER_ASM_SRC += Adam/Gr/GrBitMapDepth.asm Adam/Gr/GrPrimativesPoints.asm Adam/WinRegistry.asm
-COMPILER_ASM_SRC += Adam/ABlkDev/ADskADump.asm Adam/AMath.asm Adam/AMem.asm Adam/TaskRep.asm
+COMPILER_ASM_SRC += Adam/ABlkDev/ADskADump.asm Adam/AMath.asm Adam/AMem.asm Adam/TaskRep.asm Adam/AMathODE.asm
 COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compiler/AsmResolve.cpp Compiler/AsmLib.cpp Compiler/CHash.cpp Compiler/CExcept.cpp Compiler/CMisc.cpp Compiler/Lex.cpp Compiler/LexLib.cpp Compiler/AsmInit.cpp Compiler/KernelRecords.cpp Compiler/AdamRecords.cpp Compiler/RuntimeHeaders.cpp Compiler/PrsLib.cpp \
 	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp Compiler/ODERecords.cpp \
 	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
@@ -60,9 +60,10 @@ COMPILER_CXX_SRC += Adam/DolDoc/MakeDocHelp.cpp Adam/Ctrls/MakeCtrls.cpp Adam/Go
 COMPILER_CXX_SRC += HomeWrappers.cpp HomeKeyPlugIns.cpp $(COMPILER_BOOT_SRC)
 COMPILER_CXX_SRC += $(COMPILER_UTILS_SRC)
 COMPILER_CXX_SRC += Adam/Gr/GrBitMapDepth.cpp Adam/WinRegistry.cpp
-COMPILER_CXX_SRC += Adam/ABlkDev/ADskADump.cpp Adam/AMath.cpp Adam/AMem.cpp Adam/TaskRep.cpp
+COMPILER_CXX_SRC += Adam/ABlkDev/ADskADump.cpp Adam/AMath.cpp Adam/AMem.cpp Adam/TaskRep.cpp Adam/AMathODE.cpp
 WINMGR_KERNEL_OBJ := $(BUILD)/Adam/WinMgrKernel.asm.o
-ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(WINMGR_KERNEL_OBJ)
+ODE_KERNEL_OBJ := $(BUILD)/Adam/AMathODEKernel.asm.o
+ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(WINMGR_KERNEL_OBJ) $(ODE_KERNEL_OBJ)
 CXX_OBJ := $(CXX_SRC:%.cpp=$(BUILD)/%.o)
 TEST_STARTUP_OBJ := $(BUILD)/Linux/KernelTest/Kernel/KMain.o $(BUILD)/Linux/KernelTest/StartOS.o
 TEST_PROBE_OBJ := $(GUEST_TEST_SRC:%.cpp=$(BUILD)/%.o)
@@ -436,7 +437,7 @@ SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
 HASH_LOOKUP_PROBE := Linux/Fixtures/HashLookupProbe.HC
 FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
 PROCESSOR_INTRINSIC_PROBE := Linux/Fixtures/ProcessorIntrinsicProbe.HC
-PROCESSOR_SERVICES_PROBES := $(addprefix Linux/Fixtures/,ProcessorServices.HC ConfigGlobalsProbe.HC BootGlobalsProbe.HC RepOutByte.HC DebugExtensionProbe.HC TimerProfilerProbe.HC KernelMiscProbe.HC MemPhysicalProbe.HC PagePoolProbe.HC DefaultHeapPoolProbe.HC HeapLogProbe.HC MemoryReportProbe.HC PromptCompilerProbe.HC CmpControlProbe.HC StackGrowthProbe.HC ComparisonBranchProbe.HC IntegerBranchProbe.HC UnitIncDecProbe.HC CallEncodingProbe.HC CompoundCallProbe.HC ArgumentPushProbe.HC ArgumentValueProbe.HC ArgumentLiteralProbe.HC GlobalOperandProbe.HC StackOperandProbe.HC FrameLayoutProbe.HC LocalInitProbe.HC LocalInitAOTProbe.HC RaxStoreProbe.HC FrameRaxStoreProbe.HC FrameImmediateProbe.HC RaxUpdateProbe.HC RaxMathProbe.HC RaxFrameProbe.HC RaxRegisterProbe.HC RegisterEntryProbe.HC RegisterCopyProbe.HC RecursiveCallProbe.HC RegisterImmediateProbe.HC)
+PROCESSOR_SERVICES_PROBES := $(addprefix Linux/Fixtures/,ProcessorServices.HC ConfigGlobalsProbe.HC BootGlobalsProbe.HC RepOutByte.HC DebugExtensionProbe.HC TimerProfilerProbe.HC KernelMiscProbe.HC MemPhysicalProbe.HC PagePoolProbe.HC DefaultHeapPoolProbe.HC HeapLogProbe.HC MemoryReportProbe.HC ODEImportProbe.HC PromptCompilerProbe.HC CmpControlProbe.HC StackGrowthProbe.HC ComparisonBranchProbe.HC IntegerBranchProbe.HC UnitIncDecProbe.HC CallEncodingProbe.HC CompoundCallProbe.HC ArgumentPushProbe.HC ArgumentValueProbe.HC ArgumentLiteralProbe.HC GlobalOperandProbe.HC StackOperandProbe.HC FrameLayoutProbe.HC LocalInitProbe.HC LocalInitAOTProbe.HC RaxStoreProbe.HC FrameRaxStoreProbe.HC FrameImmediateProbe.HC RaxUpdateProbe.HC RaxMathProbe.HC RaxFrameProbe.HC RaxRegisterProbe.HC RegisterEntryProbe.HC RegisterCopyProbe.HC RecursiveCallProbe.HC RegisterImmediateProbe.HC)
 PUBLIC_CALL_PROBE := Linux/Fixtures/PublicCallProbe.HC
 SCALAR_DEREF_PROBE := Linux/Fixtures/ScalarDerefProbe.HC
 AGGREGATE_SCALAR_PROBE := Linux/Fixtures/AggregateScalarProbe.HC
@@ -599,13 +600,9 @@ test-kernel-cfg-explicit-ide: $(BUILD)/kernel-cfg-explicit-ide-test.iso $(FAT_WR
 
 test: test-kernel-cfg-ide test-kernel-cfg-explicit-ide
 
-$(WINMGR_KERNEL_OBJ): Adam/WinMgr.asm Kernel/KernelA.inc Makefile
-	mkdir -p $(@D)
-	$(NASM) $(NASMFLAGS) -DWINMGR_KERNEL -g -F dwarf -f elf64 -o $@ $<
+include Adam/MakeAdamAsm.mk
 
-$(BUILD)/Adam/AMath.asm.o $(BUILD)/Adam/Snd/SndMath.asm.o: Adam/AMath.inc
-
-$(filter-out $(WINMGR_KERNEL_OBJ),$(TEST_ASM_OBJ)) $(COMPILER_ASM_OBJ): $(BUILD)/%.asm.o: %.asm Kernel/KernelA.inc Makefile
+$(filter-out $(WINMGR_KERNEL_OBJ) $(ODE_KERNEL_OBJ),$(TEST_ASM_OBJ)) $(COMPILER_ASM_OBJ): $(BUILD)/%.asm.o: %.asm Kernel/KernelA.inc Makefile
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -g -F dwarf -f elf64 -o $@ $<
 

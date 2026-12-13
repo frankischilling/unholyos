@@ -94,7 +94,7 @@ static void AdamUnstageSources(const CAdamSourceBinding (&bindings)[Count])
     }
 }
 
-extern const CAdamAdapter adam_math_adapters[16];
+extern const CAdamAdapter adam_math_adapters[16], adam_ode_adapters[28];
 extern const CAdamAdapter adam_mem_adapters[7], adam_task_adapters[2];
 extern "C" uint64_t TaskMemAllocedCpp(CTask *task, uint8_t override_validate);
 extern "C" uint64_t TaskMemUsedCpp(CTask *task, uint8_t override_validate);

@@ -34,48 +34,65 @@ static void AdamSourceDel(CHashTable *table, CHashTable *kernel)
   }
 }
 
-static bool AdamMemAOTHeaders(CHashTable *table)
+// Cmp owns its class records. Resolve the scalar and pointer types again
+// in its table, keeping the parameter names and defaults from Adam.
+static CHashClass *AdamAOTType(CHashTable *table,const CHashClass *cls)
 {
+  if (!cls)
+    return nullptr;
+  const auto stars=cls->ptr_stars_cnt;
+  const auto *name=(cls-stars)->sym.hash.str;
+  auto *type=name ? FindType(name,table) : nullptr;
+  return type ? type+stars : nullptr;
+}
+
+static bool AdamAOTHeader(CHashTable *table,const char *name,uint32_t argc)
+{
+  const auto *source=reinterpret_cast<const CHashFun *>(
+      HashSingleTableFind(name,adam_source_table,HTT_FUN));
+  if (!source || !source->exe_addr || source->arg_cnt!=argc ||
+      !FunPopsArgs(*source) || (source->cls.flags&FF_DOT_DOT_DOT))
+    return false;
+  auto *result=AdamAOTType(table,source->return_class);
+  auto *fun=result ? PrsFunNew() : nullptr;
+  if (!fun)
+    return false;
   auto *heap=CurrentTask()->data_heap;
-  CHashClass *types[]{FindType("CTask",table)+1,FindType("Bool",table)};
-  const char *names[]{"TaskMemAlloced","TaskMemUsed"};
-  for (const auto *name : names) {
-    auto *source=reinterpret_cast<const CHashFun *>(
-        HashSingleTableFind(name,adam_source_table,HTT_FUN));
-    if (!source || !source->exe_addr || source->arg_cnt!=2 || !FunPopsArgs(*source))
+  auto &hash=fun->cls.sym.hash;
+  hash.type=HTT_FUN|(source->cls.sym.hash.type&HTF_PUBLIC);
+  hash.str=StrNew(name,heap);
+  const auto *arg=source->cls.member_lst_and_root;
+  for (;fun->arg_cnt<argc;fun->arg_cnt++,arg=arg->next) {
+    auto *type=arg ? AdamAOTType(table,arg->member_class) : nullptr;
+    auto *str=type && hash.str && arg->str ? StrNew(arg->str,heap) : nullptr;
+    auto *member=str ? MemberAdd(fun->cls,str,*type,16+8*fun->arg_cnt) : nullptr;
+    if (!member) {
+      Free(str);
+      HashDel(&hash);
       return false;
-    auto *fun=PrsFunNew();
-    if (!fun)
-      return false;
-    auto &hash=fun->cls.sym.hash;
-    hash.type=HTT_FUN|HTF_PUBLIC;
-    hash.str=StrNew(name,heap);
-    const auto *arg=source->cls.member_lst_and_root;
-    for (auto *type : types) {
-      auto *str=arg && hash.str ? StrNew(arg->str,heap) : nullptr;
-      auto *member=str ? MemberAdd(fun->cls,str,*type,16+8*fun->arg_cnt) : nullptr;
-      if (!member) {
-        Free(str);
-        HashDel(&hash);
-        return false;
-      }
-      member->flags|=arg->flags&MLF_DFT_AVAILABLE;
-      member->dft_val=arg->dft_val;
-      arg=arg->next;
-      fun->arg_cnt++;
     }
-    fun->cls.flags=FF__EXTERN|FF_RET1;
-    fun->return_class=FindType("I64",table);
-    fun->exe_addr=source->exe_addr;
-    HashAdd(&hash,table);
+    member->flags|=arg->flags&MLF_DFT_AVAILABLE;
+    member->dft_val=arg->dft_val;
   }
+  fun->cls.flags=FF__EXTERN|FF_RET1;
+  fun->return_class=result;
+  fun->exe_addr=source->exe_addr;
+  HashAdd(&hash,table);
   return true;
 }
 
 bool AdamAOTHeaders(CHashTable *table)
 {
-  return !adam_source_table || (GrAOTHeaders(adam_source_table,table) &&
-                                AdamMemAOTHeaders(table));
+  if (!adam_source_table)
+    return true;
+  if (!GrAOTHeaders(adam_source_table,table) ||
+      !AdamAOTHeader(table,"TaskMemAlloced",2) ||
+      !AdamAOTHeader(table,"TaskMemUsed",2))
+    return false;
+  for (const auto &adapter : adam_ode_adapters)
+    if (!AdamAOTHeader(table,adapter.name,adapter.arg_cnt))
+      return false;
+  return true;
 }
 
 bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags)
@@ -175,37 +192,8 @@ bool MakeAdam()
       !AdamStageSources(table, tasks, adam_task_adapters))
     return fail(task_source);
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
-  static constexpr CAdamKernelSource ode_functions[]{
-      {"LowPass1", 4},
-      {"ODERstPtrs", 1},
-      {"ODENew", 3},
-      {"ODEPause", 2},
-      {"ODEDel", 1},
-      {"ODESize", 1},
-      {"ODESetMassesPtrs", 3},
-      {"ODEState2Internal", 1},
-      {"ODEInternal2State", 1},
-      {"ODERenum", 1},
-      {"MassFind", 4},
-      {"SpringFind", 4},
-      {"MassOrSpringFind", 6},
-      {"MassFindNum", 2},
-      {"ODERstInactive", 1},
-      {"ODECalcSprings", 1},
-      {"ODECalcDrag", 1},
-      {"ODEApplyAccelerationLimit", 1},
-      {"ODEMPTask", 1},
-      {"ODEMPWake", 1},
-      {"ODEMPSleep", 1},
-      {"ODECallMPDerivative", 4},
-      {"ODECallDerivative", 4},
-      {"ODEOneStep", 1},
-      {"ODERK4OneStep", 1},
-      {"ODECashKarp", 1},
-      {"ODERK5OneStep", 1},
-      {"ODEsUpdate", 1}};
   if (!AdamSourceLoad(ode_source, &retained_code) ||
-      !AdamStageKernelSources(table, ode, ode_functions))
+      !AdamStageSources(table, ode, adam_ode_adapters))
     return fail(ode_source);
 
   auto *factor = reinterpret_cast<CHashGlblVar *>(
@@ -228,7 +216,8 @@ bool MakeAdam()
     return fail("/Adam/ADefine.cpp");
   if (const auto *file=MakeGrStart(table,graphics))
     return fail(file);
-  // The native window manager smooths the budget in Adam's HolyC storage.
+  // Publish the solver and the original HolyC budget together after startup.
+  ode_update = reinterpret_cast<uintptr_t>(ODEsUpdateHC);
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);
 
   // The idle task was created before the compiler was loaded.
