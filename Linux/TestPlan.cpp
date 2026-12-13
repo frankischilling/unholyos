@@ -98,6 +98,7 @@ static unsigned Weight(std::string_view target)
       {"test-dictionary-install", 25},
       {"test-dictionary-recovery", 45},
       {"test-digital-logic", 15},
+      {"test-directory-reports", 15},
       {"test-disk-cache", 5},
       {"test-disk-check", 5},
       {"test-disk-check-source", 5},

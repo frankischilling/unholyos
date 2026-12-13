@@ -252,6 +252,12 @@ test-task-report: $(ISO) $(BOOT_TEST)
 
 test: test-task-report
 
+.PHONY: test-directory-reports
+test-directory-reports: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --directory-reports "$(QEMU)" $(ISO) $(BUILD)/directory-reports
+
+test: test-directory-reports
+
 .PHONY: test-heap-log-native
 test-heap-log-native: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --heap-log-native "$(QEMU)" $(ISO) $(BUILD)/heap-log-native-1 1

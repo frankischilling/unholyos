@@ -3903,6 +3903,14 @@ marker at the end of each sibling list. Deserialization rebuilds the
 sibling and child links and leaves the fields before `start` zeroed,
 including the parent link and absolute name. The original API takes
 a pointer to a terminated tree and expects complete input.
+`ADskB.asm` exposes the HolyC entry points. `DirTreeSerializeSize`
+and `DirTreeSerializeFill` include the final zero in their byte counts.
+`DirTreeUnserialize2` returns the address just past that zero. It walks
+siblings in a loop and recurses into subdirectories. `FOFlatten`
+consumes the tree, frees each directory after visiting its children
+and appends the original file pointers starting at the caller's index.
+The caller owns those files and frees each one with `DirEntryDel`.
+
 `Size` counts directory entries returned by the recursive search even
 when their children do not match the mask. It uses the compressed
 header with `+x` and rounds the stored size when a nonzero rounding
@@ -3934,11 +3942,17 @@ the block device fields, free-space display, both diagnostics, and
 the restored current directory.
 
 `Adam/Opt/Utils/LineRep.cpp` follows `LineRep1`, `LineRep2`,
-`LineRep`, and `SizeRep` in Terry A. Davis's `LineRep.HC`.
+`LineRep`, `SizeRep1`, `SizeRep2` and `SizeRep` in Terry A. Davis's
+`LineRep.HC`. The six HolyC stack adapters live in `LineRep.asm`.
 The line report uses the last entry's DolDoc row plus two, and
 both reports build collapsed directory sections with file links.
 `SizeRep` accumulates file sizes without adding directory storage.
 It shares the compressed-file length lookup with `ADskB.cpp`.
+`Size1` and `SizeRep1` take a pointer to the flags and write each
+subtotal to `CDirEntry.user_data`. `SizeRep2` reads those subtotals
+when it builds the document. `make test-directory-reports` checks
+the saved DolDoc text against the original DVD, exercises a nested
+tree on drive B and checks the serialized bytes of 128 siblings.
 
 `Adam/Opt/Utils/LinkChk.cpp` follows Terry A. Davis's `LinkChk.HC`.
 It scans DolDoc files in cluster order by default and reports broken

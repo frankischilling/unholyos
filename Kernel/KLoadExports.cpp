@@ -186,9 +186,11 @@ void DelHC(),CopyHC(),MoveHC(),CopyTreeHC(),DelTreeHC(),TouchHC(),DirMkHC(),Scan
 void DskChkHC(),DskPrtHC(),DrvViewHC(),DskViewHC(),DrvUnusedHC();
 void ATARepHC(),ATARepFindHC(),ATAIDDrvsHC(),ATAMountHC(),MountIDEAutoHC();
 void ATAPIStartStopHC(),ATAProbeHC();
-void DirTreeSerializeHC(), DirTreeUnserializeHC(), SizeHC(), FileCntHC(),
-    FFHC(), ZipHC(), UnzipHC();
-void LineRep1HC(), LineRep2HC(), LineRepHC(), SizeRepHC();
+void DirTreeSerializeSizeHC(), DirTreeSerializeFillHC(), DirTreeSerializeHC(),
+    DirTreeUnserialize2HC(), DirTreeUnserializeHC(), FOFlattenHC(), Size1HC(),
+    SizeHC(), FileCntHC(), FFHC(), ZipHC(), UnzipHC();
+void LineRep1HC(), LineRep2HC(), LineRepHC(), SizeRep1HC(), SizeRep2HC(),
+    SizeRepHC();
 void LinkChkHC();
 void CompressBufHC(), ExpandBufHC();
 void _ARC_ENTRY_GET(), ArcCompressBufHC(), ArcFinishCompressionHC(),
