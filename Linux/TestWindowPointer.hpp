@@ -15,6 +15,24 @@ static void VerifyWindowPointer(CCharacterGraphicsTest &t,
   const auto seen = [&] { return ReadPhysical<11>(vm, events); };
   const auto flags = [&] { return ReadPhysical<2>(vm, grab, 'b'); };
   const auto position = [&] { return ReadPhysical<3>(vm, scroll); };
+  const auto manager = grab - offsetof(CWinMgrGlbls, grab_scroll);
+  Check(t.in_memory(manager, sizeof(CWinMgrGlbls)) &&
+            manager + offsetof(CWinMgrGlbls, show_menu) == menu,
+        "Pointer probe returned inconsistent window manager addresses");
+  const auto updates = manager + offsetof(CWinMgrGlbls, updates);
+  const auto cursor = [&](CCursorPhase phase, bool armed, bool held) {
+    // A hit callback can run before GrUpdateScrn. Allow the current
+    // refresh to finish and one complete frame to reach VGA.
+    const auto start = ReadPhysical<1>(vm, updates)[0];
+    t.wait(
+        [&](const auto &) {
+          return ReadPhysical<1>(vm, updates)[0] - start >= 2;
+        },
+        "The window manager stopped before presenting the cursor");
+    Check(flags() == std::array<uint64_t, 2>{armed, held},
+          "Grab state changed before cursor capture");
+    CheckCursorPhase(vm, t.dir, phase);
+  };
   const auto queue = seen();
   Check(queue[9] == 2 && queue[10] == 1,
         "The pump consumed movement after a hit callback cleared focus");
@@ -25,7 +43,7 @@ static void VerifyWindowPointer(CCharacterGraphicsTest &t,
   constexpr std::array<uint8_t, 3> blue{0, 0, 168}, yellow{255, 255, 87},
       cyan{0, 168, 168};
   Check(flags() == std::array<uint64_t, 2>{}, "A grab survived without Ctrl");
-  CheckCursorPhase(vm, t.dir, {"idle", nullptr, 300, 4, 1, blue, yellow, 5, 4});
+  cursor({"idle", nullptr, 300, 4, 1, blue, yellow, 5, 4}, false, false);
   t.pointer_button(true, mouse, true);
   t.move_pointer(356, 52, mouse, 0);
   t.pointer_button(false, mouse, true);
@@ -43,7 +61,7 @@ static void VerifyWindowPointer(CCharacterGraphicsTest &t,
          "Ctrl did not arm the desktop grab");
   t.wait([&](const auto &) { return seen()[8] != 0; },
          "An open grab skipped the focused control hit test");
-  CheckCursorPhase(vm, t.dir, {"open", nullptr, 300, 4, 1, blue, yellow, 3, 3});
+  cursor({"open", nullptr, 300, 4, 1, blue, yellow, 3, 3}, true, false);
   t.pointer_button(true, mouse);
   t.move_pointer(348, 28, mouse, 0);
   t.wait(
@@ -53,8 +71,7 @@ static void VerifyWindowPointer(CCharacterGraphicsTest &t,
       },
       "The grab did not stay with the desktop over the terminal");
   // GrRect draws through the desktop context, including its scroll offsets.
-  CheckCursorPhase(vm, t.dir,
-                   {"held", nullptr, 348 + 48, 28 + 24, 1, blue, cyan, 3, 4});
+  cursor({"held", nullptr, 348 + 48, 28 + 24, 1, blue, cyan, 3, 4}, true, true);
   std::cout << "Idle, open and scrolled grab cursors matched\n";
   t.pointer_button(false, mouse);
   t.pointer_button(true, mouse, true);

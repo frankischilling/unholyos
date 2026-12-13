@@ -1167,7 +1167,10 @@ inline void CCharacterGraphicsTest::RunTourHelp()
               << std::chrono::duration<double>(Clock::now()-held_since).count()
               << " s\n";
     snapshot(i == 4 ? "autocomplete-ctrl-alt" : "autocomplete-ctrl-alt-shift");
-    std::this_thread::sleep_until(held_since + 2s);
+    // Tour1.IN times the hold after the guest sees the modifiers.
+    // A busy guest may spend most of the host interval drawing the list.
+    std::this_thread::sleep_until(
+        std::max(held_since + 2s, Clock::now() + 1200ms));
     if (i == 5)
       KeyboardKey(vm, "shift", false);
     KeyboardKey(vm, "alt", false);

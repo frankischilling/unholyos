@@ -628,7 +628,30 @@ struct CCharacterGraphicsTest
     while (bool(ReadPhysical<1>(vm, mouse[right ? 2 : 1], 'b')[0]) != down &&
            ++i < 100)
       std::this_thread::sleep_for(25ms);
-    Check(i < 100, "Mouse button state did not change");
+    if (i == 100) {
+      const auto pos = ReadPhysical<2>(vm, mouse[0]);
+      const auto button = right ? "right" : "left";
+      const auto action = down ? "press" : "release";
+      std::ostringstream error;
+      error << "Missing " << button << " button " << action << " at "
+            << int64_t(pos[0]) << ',' << int64_t(pos[1]);
+      if (!reference) {
+        const auto symbols = ReadBootSymbols(vm);
+        const auto hard = symbols.exports.at("ms_hard");
+        const auto buttons =
+            ReadPhysical<2>(vm, hard + offsetof(CMsHardStateGlbls, bttns), 'b');
+        const auto queues =
+            ReadPhysical<2>(vm, hard + offsetof(CMsHardStateGlbls, fifo));
+        error << ", hardware buttons " << buttons[0] << ',' << buttons[1];
+        for (auto queue : queues) {
+          if (!in_memory(queue, sizeof(CFifoU8)))
+            continue;
+          const auto fifo = ReadPhysical<4>(vm, queue);
+          error << ", FIFO in " << fifo[2] << " out " << fifo[3];
+        }
+      }
+      throw std::runtime_error(error.str());
+    }
     std::this_thread::sleep_for(down ? 180ms : 400ms);
   }
 
