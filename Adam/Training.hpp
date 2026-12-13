@@ -4,5 +4,6 @@
 
 struct CTask;
 
-void KeyMapFamily(CTask *task, int64_t scf, bool no_shift, bool shift);
-void KeyMapCtrlAltFamily(bool no_shift, bool shift);
+extern "C" void KeyMapFamily(CTask *task, int64_t scf, uint8_t no_shift,
+                             uint8_t shift);
+extern "C" void KeyMapCtrlAltFamily(uint8_t no_shift, uint8_t shift);

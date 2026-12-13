@@ -318,6 +318,7 @@ static void PrintBootUsage(const char *program)
             << " --fill-tri[-reference] qemu image.iso capture-dir\n"
             << " --float-branches[-reference] qemu image.iso capture-dir\n"
             << " --adam-math-native[-reference] qemu image.iso capture-dir\n"
+            << " --training-native[-reference] qemu image.iso capture-dir\n"
             << " --ode-steps[-reference] qemu image.iso capture-dir\n"
             << " --matrix-native[-reference] qemu image.iso capture-dir\n"
             << " --curve-native[-reference] qemu image.iso capture-dir\n"

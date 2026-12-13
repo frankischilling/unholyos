@@ -818,6 +818,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"malformed-opcodes", "opcodes", CBootPhase::OpcodeInvalid},
       {"missing-adam-source", "adam", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
       {"malformed-adam-source", "adam", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
+      {"wrong-tip-arguments", "adam", CBootPhase::AdamSourceFailed, "Training.HC"},
       {"invalid-ode-factor", "adam", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
       {"failed-graphics-init", "adam", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
       {"malformed-graphics-math", "adam", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
@@ -857,6 +858,19 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
           std::fill(image.begin() + taskrep_entry + 2,
                     image.begin() + taskrep_entry + 40, 0);
           std::copy(name.begin(), name.end(), image.begin() + taskrep_entry + 2);
+        } else if (test.adam_source == "Training.HC") {
+          const auto entry = FindRedSeaEntry(original, adam_dir, "Training.HC");
+          const auto begin =
+              image.begin() + ReadLE(original, entry + 40, 8) * 512;
+          const auto end = begin + ReadLE(original, entry + 48, 8);
+          // Keep this copy compilable and change the callee's stack cleanup.
+          constexpr std::string_view signature =
+              "public U0 TipOfDay(U8 *tip_file=\"::/Doc/Tips.DD\"";
+          constexpr std::string_view extra = ",I64 extra=0)\n{//";
+          auto at = std::search(begin, end, signature.begin(), signature.end());
+          Check(end - at >= int64_t(signature.size() + extra.size()),
+                "Missing TipOfDay declaration");
+          std::copy(extra.begin(), extra.end(), at + signature.size());
         } else if (test.adam_source == "AMathODE.HC") {
           const auto entry = FindRedSeaEntry(original, adam_dir, "AMathODE.HC");
           const auto begin = image.begin() + ReadLE(original, entry + 40, 8) * 512;

@@ -147,7 +147,6 @@ GLOBAL Color2StrHC,Str2ColorU16HC,Str2ColorU32HC
 GLOBAL DocNewHC,DocRstHC,DocDelHC,DocLoadHC,DocSizeHC,DocSaveHC,DocWriteHC
 GLOBAL DocEntrySizeHC
 GLOBAL DocReadHC,DocTypeHC,TypeHC
-GLOBAL KeyMapHC,TipOfDayHC
 GLOBAL DocCutHC,DocCopyHC,DocTreeFindHC,DocTreeFFindHC,DocTreeMakeHC
 GLOBAL DocInsDocHC,ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC,EdLineUpHC,EdLineDownHC
 GLOBAL SysMacroStripKeyHC,SysMacro2StrHC,PlaySysMacroHC,EdInsCapturedMacroHC
@@ -510,7 +509,6 @@ EXTERN Color2StrCpp,Str2ColorU16Cpp,Str2ColorU32Cpp
 EXTERN DocNewCpp,DocRstCpp,DocDelCpp,DocLoadCpp,DocSizeCpp,DocSaveCpp,DocWriteCpp
 EXTERN DocEntrySizeCpp
 EXTERN DocReadCpp,DocTypeCpp,TypeCpp
-EXTERN KeyMapCpp,TipOfDayCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
 EXTERN DocInsDocCpp,ClipDelCpp,ClipCopyCpp,ClipCutCpp,ClipPasteCpp,EdLineUpCpp,EdLineDownCpp
 EXTERN SysMacroStripKeyCpp,SysMacro2StrCpp,PlaySysMacroCpp,EdInsCapturedMacroCpp
@@ -1378,8 +1376,6 @@ DOC_TREE_PRINT DocTreeFWriteHC,DocTreeFWriteCpp,3
 DOC_TREE_PRINT DocTreeFAppendHC,DocTreeFAppendCpp,3
 HOLYC_CPP DocTypeHC,DocTypeCpp,3
 HOLYC_CPP TypeHC,TypeCpp,2
-HOLYC_CPP KeyMapHC,KeyMapCpp,1
-HOLYC_CPP TipOfDayHC,TipOfDayCpp,1
 HOLYC_CPP Doc2PlainTextHC,Doc2PlainTextCpp,2
 HOLYC_CPP DocBinsValidateHC,DocBinsValidateCpp,1
 HOLYC_PRINT DocPrintHC,DocPrintCpp,2

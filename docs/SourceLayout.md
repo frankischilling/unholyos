@@ -6532,9 +6532,16 @@ exports TempleOS's locked bit assignment as `_LBEQU` and returns
 the previous bit.
 
 `Kernel/KLoad.cpp` exports `SYS_BOOT_SRC` for the typed `U32 sys_boot_src`
-alias used by `Once.HC`. Ordinary HolyC sessions call the `TipOfDay`
-defined by the original `Adam/Training.HC`. The native translation in
-`Adam/Training.cpp` uses the same random draw and selects the same
+alias used by `Once.HC`. Adam compiles Terry A. Davis's original
+`Adam/Training.HC` and binds all nine functions to the HolyC stack
+adapters in `Adam/Training.asm`. The source records keep their argument
+defaults, visibility, help headings and line tables. For a native entry
+point, `Kernel/FunSeg.cpp` looks up the first address in the retained
+HolyC table. Offsets within the adapter have no corresponding HolyC
+line. A startup failure restores the compiled entry points before
+discarding the private namespace.
+
+`TipOfDay` in `Adam/Training.cpp` uses the same random draw and selects the same
 star-delimited DolDoc section. Counting the sections first avoids the
 reference's unbounded traversal for a file with no tips. The copy skips
 error entries and preserves the remaining DolDoc entries and links.
@@ -6568,6 +6575,10 @@ result is the address of `keydev.put_key_head`.
 `Adam/Training.HC` and its translation in `Adam/Training.cpp` build
 `KeyMap` by querying the live hooks with `SCF_KEY_DESC`, sorting the
 results, and linking to guest callback source when it is available.
+`KeyMapKeyMStrPrint` keeps the popup link with an empty address when
+lookup fails. `KMComparePrepare` copies the first 32 bytes, including
+bytes after a zero, before replacing SHIFT with five shifted spaces.
+`KeyMap` restores the original self-description bit when the scan ends.
 `Compiler/KernelRecords.cpp` exposes the live `CKeyDevGlbls.fp_ctrl_alt_cbs`
 table as `U0 (**)(I64 sc)`, matching `Kernel/KernelA.HH`.
 `DocGet` temporarily enables description

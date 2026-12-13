@@ -252,6 +252,20 @@ const CHashSrcSym *HashSourceSymbol(const CHash *entry)
   return sym;
 }
 
+static uintptr_t SourceMapAddress(const CHashSrcSym &sym, uintptr_t addr)
+{
+  // Adam keeps the HolyC line table when it binds a native entry. Only
+  // the entry itself corresponds to the start of the original function.
+  if (sym.hash.type & HTT_FUN) {
+    const auto &fun = reinterpret_cast<const CHashFun &>(sym);
+    uintptr_t first, end;
+    if (addr == reinterpret_cast<uintptr_t>(fun.exe_addr) &&
+        FunSourceRange(fun, first, end) && (addr < first || addr >= end))
+      return first;
+  }
+  return addr;
+}
+
 extern "C" int64_t SrcLineNumCpp(uintptr_t addr, int64_t count)
 {
   uint64_t offset;
@@ -259,7 +273,7 @@ extern "C" int64_t SrcLineNumCpp(uintptr_t addr, int64_t count)
   if (!sym)
     return -1;
   if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info))
-    return LineFromMap(*map, addr, count);
+    return LineFromMap(*map, SourceMapAddress(*sym, addr), count);
   if (!sym->src_link)
     return -1;
   const char *line = sym->src_link;
@@ -276,7 +290,7 @@ extern "C" char *SrcFileNameCpp(uintptr_t addr, int64_t count, CTask *mem_task)
   if (!sym || !sym->src_link)
     return nullptr;
   if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info))
-    if (!HasMappedSource(*map, addr, count))
+    if (!HasMappedSource(*map, SourceMapAddress(*sym, addr), count))
       return nullptr;
   auto *file = StrNew(sym->src_link, MemTaskHeap(mem_task));
   if (file) {

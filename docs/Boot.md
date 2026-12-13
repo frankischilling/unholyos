@@ -6683,10 +6683,13 @@ original function definitions. It also checks that the forward
 declarations are present in the shared Adam namespace and that the
 `winmgr` declaration aliases the same global as the native header.
 
-`AdamTrainingProbe.HC` checks that `KeyMap` and `TipOfDay` resolve to machine
-code from the original `Adam/Training.HC` in an ordinary terminal. The key map
-test exercises a guest-defined key description and Ctrl+Alt callback, and the
-stock startup test selects a tip from the unchanged `Tips.DD`.
+`AdamTrainingProbe.HC` checks that `KeyMap` and `TipOfDay` still resolve
+to the original `Adam/Training.HC` from a terminal. Boot inspection
+compares all nine function addresses with their kernel exports and
+checks the retained line tables and help headings. The
+`wrong-tip-arguments` test adds an optional argument to `TipOfDay` on a
+temporary DVD. Adam rejects the stack mismatch and frees the private
+namespace.
 
 `AdamODEStartupProbe.HC` checks that `ODENew` and `ODEsUpdate` resolve to
 `AMathODE.HC` and that the window manager updates the original source's
@@ -6949,6 +6952,25 @@ build/Linux/TestBoot --file-editor-reference qemu-system-x86_64 \
 ```
 
 ## Keyboard output hooks and key maps
+
+`make test-training-native` compares 256 scan codes with different
+modifiers, description colors, quote escaping and 32-byte sort keys.
+`TrainingNativeProbe.HC` calls the private functions through Adam's
+hash table, records 128 comparisons and saves four DolDoc documents
+from `Tips.DD` with seeds 12345 through 12348. The captures include
+shifted spaces and link markup. The first nine descriptions link to
+all nine functions in `Training.HC`. The stock DVD names the file
+`Training.HC.Z`. The driver checks the original stock bytes and
+compares a copy without those nine archive suffixes. Both
+`keys.bin` files retain the actual names.
+
+```sh
+make -j4 test-training-native
+build/Linux/TestBoot --training-native-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/training-stock
+cmp build/training-stock/sort.bin build/training-native/sort.bin
+cmp build/training-stock/tips.bin build/training-native/tips.bin
+```
 
 `make test-key-map` boots `build/key-map-test.iso` and runs
 `KeyMapProbe.HC`. The probe checks output-hook priority and replacement,

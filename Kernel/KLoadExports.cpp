@@ -311,6 +311,8 @@ void DocNewHC(), DocRstHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC(),
     DocWriteHC();
 void DocEntrySizeHC();
 void DocReadHC(), DocTypeHC(), TypeHC();
+void KeyMapKeyMStrPrintHC(),KeyMapKeyPrintHC(),KeyMapCtrlAltFamilyHC();
+void KMComparePrepareHC(),KMCompareHC(),KeyMapFamily2HC(),KeyMapFamilyHC();
 void KeyMapHC(),TipOfDayHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
 void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineUpHC(), EdLineDownHC();
