@@ -464,11 +464,11 @@ struct CCharacterGraphicsTest
     throw std::runtime_error(std::string(message) + "\n" + visible(cells));
   }
 
-  Cells wait_text(std::string_view wanted) {
+  Cells wait_text(std::string_view wanted, unsigned attempts = 180) {
     const auto message = "Missing character graphics terminal output " + std::string(wanted);
     return wait([&](const Cells &cells) {
       return visible(cells).find(wanted) != std::string::npos;
-    }, message.c_str());
+    }, message.c_str(), attempts);
   }
 
   Cells wait_text_at_column(std::string_view wanted, size_t column,

@@ -524,9 +524,13 @@ inline void CCharacterGraphicsTest::RunGames()
           return false;
     return true;
   };
-  auto scroll = [&](const Cells &before, const char *button, int dx, int dy,
-                    const char *name) {
+  // A capture can include unfinished rows outside the checked rectangle.
+  // Compare each viewport with the initial terrain, never those outer rows.
+  int offset_x = 0, offset_y = 0;
+  auto scroll = [&](const char *button, int dx, int dy, const char *name) {
     const size_t axis = dx ? 0 : 1;
+    offset_x += dx;
+    offset_y += dy;
     const auto start = ReadPhysical<4>(vm, pan_watch);
     key(button);
     std::array<uint64_t, 2> pan{};
@@ -537,7 +541,7 @@ inline void CCharacterGraphicsTest::RunGames()
       cells = wait([&](const Cells &now) {
         pan = ReadPhysical<2>(vm, pan_slot);
         observed = ReadPhysical<4>(vm, pan_watch);
-        shifted = matches_shift(before, now, dx, dy);
+        shifted = matches_shift(initial, now, offset_x, offset_y);
         return observed[axis] > start[axis] && pan[0] == 7 && pan[1] == 7 && shifted;
       }, "CharDemo did not scroll exactly four cells");
     } catch (...) {
@@ -550,10 +554,10 @@ inline void CCharacterGraphicsTest::RunGames()
     snapshot(name);
     return cells;
   };
-  auto right = scroll(initial, "right", 4, 0, "char-right");
-  auto down = scroll(right, "down", 0, 4, "char-down");
-  auto left = scroll(down, "left", -4, 0, "char-left");
-  auto up = scroll(left, "up", 0, -4, "char-up");
+  auto right = scroll("right", 4, 0, "char-right");
+  auto down = scroll("down", 0, 4, "char-down");
+  auto left = scroll("left", -4, 0, "char-left");
+  auto up = scroll("up", 0, -4, "char-up");
   Check(terrain_hash(right) == 0x60215F375DAD5EB8 &&
             terrain_hash(down) == 0xE000320614958604 &&
             terrain_hash(left) == 0x25FF83C4E708EFD8 &&

@@ -1322,6 +1322,12 @@ Wheel changes are available through `ms.pos.z`.
 leaves input pending, that a refresh sends a key and the latest mouse
 position in order, and that a wheel-only update reaches `ms_last`.
 
+`WinMgrSleep` runs the focused control hit tests even on a pass where
+an open grab prevents mouse messages. A HolyC hit callback can change
+`sys_focus_task`. `WinQueIPMsgs` reads it again after the callback.
+If the callback cleared focus, that pass leaves the saved position and
+button state alone.
+
 `Adam/WinMgr.cpp::WinQueIPMsgs` takes the saved click position before
 processing either button, as in `Adam/WinMgr.HC::WinQueIPMsgs`.
 `MouseOverlapProbe.HC` checks the delayed right press when a left press
@@ -2085,8 +2091,15 @@ and `UserCmdLine` switches to `WIG_USER_TASK_DFT`, as in `KTask.HC`.
 `Demo/Graphics/Symmetry.HC` uses the same mask expression as the
 reference to receive left and right mouse drags while drawing.
 
-The border handling from `Adam/WinMgr.HC`'s `WinMgrTask` lives in
-`Adam/WinMgr.cpp`. It uses the same hit order for title, left, lower
+`Adam/WinMgr.cpp` follows the two passes in `Adam/WinMgr.HC::WinMgrTask`.
+After updating task geometry, it walks the windows from front to back
+through the desktop. It disables interrupts while checking each task and
+following its link. A failed validation restarts the outer loop. The first
+window containing the pointer and its border flag stay fixed for the
+dispatch, even if a control's HolyC hit test changes the pixel bounds.
+Showing the menu bar still allows right clicks on desktop controls.
+
+The border handler uses the same hit order for title, left, lower
 right, bottom, and right edges. The held drag keeps its task through
 successive refreshes, using `WinHorz` and `WinVert` for bounds and
 raising the task with `WinToTop` at the start. `WIF_SELF_BORDER`
@@ -2100,7 +2113,11 @@ using the geometry already established by that pass.
 The control dispatch in `Adam/WinMgr.cpp` checks control rectangles or
 their HolyC hit-test callbacks before the border hit zones. It keeps a
 captured control until release and applies wheel changes to the
-focused window under the pointer. During a capture the local
+focused window under the pointer. The grab, control, document release
+and border loops call `WinMgrSleep` directly. This keeps the window
+and the original pointer offset on the task stack until release or an
+exception. The C++ loops also check the task number and skip callbacks
+on a control that the task unlinked during capture. During a capture the local
 thumb rectangle moves while the screen hit bounds stay cached
 until the control is released. As in `Adam/WinMgr.HC::WinMgrTask`, a
 throwing control callback reaches the window manager catch, which beeps
@@ -2542,15 +2559,17 @@ checks the mouse scale, the captured color strip, and the pasted sprite.
 `Adam/WinMgr.cpp` implements Ctrl grab scrolling from `WinMgrTask` in
 `Adam/WinMgr.HC`. It captures the eligible window at the pointer,
 snaps horizontal and vertical drag offsets to eight pixels, and resets
-all three offsets on Ctrl-right. The PS/2 input pump captures the grab
-before queuing task messages. The window manager applies the offsets
+all three offsets on Ctrl-right. The selected task may be the desktop
+if its `WIF_SELF_GRAB_SCROLL` flag is clear. The window manager applies the offsets
 before drawing the next frame. `WinScrollNull` and `WinScrollRestore`
 in `Adam/Win.cpp` expose the reference HolyC ABI and keep the border
 document in place during a pan. The visible AutoComplete pane, including its
 border, ends an open grab and blocks a new one. A left drag already in progress
 keeps its original window until release, following the inner loop in
 `Adam/WinMgr.HC::WinMgrTask`. `make test-window-grab` drives these transitions
-on the distribution DVD. The same runner accepts `--window-grab-reference`
+on the distribution DVD. It waits for the guest to finish setting up
+the pane before pressing Ctrl so buffered keystrokes cannot open a dialog.
+The same runner accepts `--window-grab-reference`
 with the stock TempleOS DVD.
 
 `Adam/Menu.cpp` follows the allocation and drawing code in `Adam/Menu.HC`.

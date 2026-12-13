@@ -126,6 +126,29 @@ struct CCursorPhase
   size_t box_w, box_h;
 };
 
+static void CheckCursorPhase(CMonitor &vm, const fs::path &dir,
+                             const CCursorPhase &phase)
+{
+  const auto path = dir / (std::string("cursor-") + phase.name + ".ppm");
+  vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
+             path.string() + R"("}})");
+  const auto image = ReadVGA(path);
+  for (size_t y = 0; y < 10 * phase.zoom; ++y)
+    for (size_t x = 0; x < 10 * phase.zoom; ++x) {
+      auto px = x / phase.zoom, py = y / phase.zoom;
+      const bool cursor =
+          phase.box_w
+              ? px < phase.box_w && py < phase.box_h
+              : (px == py && px <= 8) || (!px && py <= 4) || (!py && px <= 4);
+      const auto &color = cursor ? phase.fg : phase.bg;
+      auto offset = ((phase.y + y) * 640 + phase.x + x) * 3;
+      if (!std::equal(color.begin(), color.end(), image.begin() + offset))
+        throw std::runtime_error(std::string("The VGA cursor differs during ") +
+                                 phase.name + " at " + std::to_string(x) + "," +
+                                 std::to_string(y));
+    }
+}
+
 static void DriveCursor(CMonitor &vm, const fs::path &serial)
 {
   constexpr std::array<uint8_t, 3> blue{0, 0, 168}, yellow{255, 255, 87},
@@ -136,7 +159,8 @@ static void DriveCursor(CMonitor &vm, const fs::path &serial)
       {"right", "r", 184, 142, 1, blue, purple, 0, 0},
       {"hidden", "h", 184, 142, 1, blue, blue, 0, 0},
       {"custom", "c", 160, 128, 1, blue, yellow, 5, 4},
-      {"grab", "g", 160, 128, 1, blue, yellow, 3, 4},
+      // WinMgrTask clears the synthetic grab during CursorWait. Ctrl is up.
+      {"grab", "g", 160, 128, 1, blue, yellow, 5, 4},
       {"shortcut", "ctrl-alt-z", 0, 0, 0, {}, {}, 0, 0},
       {"zoom", "z", 320, 240, 2, blue, yellow, 0, 0},
       {"recenter", "m", 324, 240, 2, black, white, 0, 0},
@@ -144,26 +168,8 @@ static void DriveCursor(CMonitor &vm, const fs::path &serial)
 
   for (const auto &phase : phases) {
     vm.WaitSerial(serial, std::string("cursor ") + phase.name + "\n");
-    if (phase.zoom) {
-      auto path =
-          serial.parent_path() / (std::string("cursor-") + phase.name + ".ppm");
-      vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
-                 path.string() + R"("}})");
-      const auto image = ReadVGA(path);
-      for (size_t y = 0; y < 10 * phase.zoom; ++y)
-        for (size_t x = 0; x < 10 * phase.zoom; ++x) {
-          auto px = x / phase.zoom, py = y / phase.zoom;
-          const bool cursor = phase.box_w
-                                  ? px < phase.box_w && py < phase.box_h
-                                  : (px == py && px <= 8) || (!px && py <= 4) ||
-                                        (!py && px <= 4);
-          const auto &color = cursor ? phase.fg : phase.bg;
-          auto offset = ((phase.y + y) * 640 + phase.x + x) * 3;
-          if (!std::equal(color.begin(), color.end(), image.begin() + offset))
-            throw std::runtime_error(
-                std::string("The VGA cursor differs during ") + phase.name);
-        }
-    }
+    if (phase.zoom)
+      CheckCursorPhase(vm, serial.parent_path(), phase);
     vm.Command(
         R"({"execute":"human-monitor-command","arguments":{"command-line":"sendkey )" +
         std::string(phase.key) + R"( 65"}})");

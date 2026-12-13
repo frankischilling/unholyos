@@ -7,12 +7,13 @@ static void VerifyWindowControlPass(CCharacterGraphicsTest &test)
   test.enter_setup("I64 df_calls,df_draw,df_task;");
   test.cmd("U0 CountControlUpdate(CCtrl *c){if(c)df_calls++;}");
   test.enter_setup("df_ctrl->update_derived_vals=&CountControlUpdate;");
-  test.cmd("U0 ControlFrames(){U0 (*old_update)(CTask *task)=fp_update_ctrls;"
+  test.cmd("U0 ControlFrames(){U8 *old_update=fp_update_ctrls;"
            "PUSHFD CLI df_calls=0;fp_update_ctrls=NULL;"
            "QueIns(df_ctrl,Fs->last_ctrl);POPFD Refresh(3);"
            "PUSHFD CLI df_draw=df_calls;fp_update_ctrls=old_update;"
            "TaskDerivedValsUpdate(Fs,FALSE);df_task=df_calls-df_draw;"
-           "QueRem(df_ctrl);POPFD}");
+           R"(QueRem(df_ctrl);POPFD}"Control ready %d\n",6*7;)");
+  test.wait_text("Control ready 42", 600);
   test.enter_setup("ControlFrames;Free(df_ctrl);");
   test.cmd(R"("%s %d %d DONE\n","Frame ctrl",df_draw,df_task;)");
   const auto result=test.visible(test.wait_text("Frame ctrl "));
@@ -34,7 +35,9 @@ static void VerifyWindowGrab(CCharacterGraphicsTest &test,
   test.cmd("I64 *gx=&Fs->scroll_x,*gq=&pane->scroll_x;");
   test.cmd(R"("GRAB %X %X %X\n",gp,gx,gq;)");
   const auto [grab, scroll, pane_scroll] = test.addresses("GRAB ", {2, 24, 24});
-  test.cmd("Bts(&pane->display_flags,DISPLAYf_SHOW);WinZBufUpdate;0;");
+  // Wait for the last scan codes to reach the guest before holding Ctrl.
+  test.cmd(R"(Bts(&pane->display_flags,DISPLAYf_SHOW);WinZBufUpdate;"Grab ready %d\n",6*7;)");
+  test.wait_text("Grab ready 42");
 
   auto wait_grab = [&](bool open, bool closed, const char *message) {
     test.wait([&](const auto &) {

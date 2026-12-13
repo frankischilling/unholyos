@@ -31,7 +31,8 @@ static int TestNativeKernelImage(char **argv)
       test.cmd(R"(NativeKernelImageProbe("B:/RebuiltPacker.BIN","Rebuilt kernel image");)");
       test.wait_text("Rebuilt kernel image 1F DONE");
       test.cmd(R"("Kernel DVD %d DONE\n",NativeKernelBuildDVD;)");
-      test.wait_text("Kernel DVD 1 DONE");
+      // This command copies the whole tree and packs a new DVD in the guest.
+      test.wait_text("Kernel DVD 1 DONE", 1000);
       test.cmd(R"("KPACKISO %X %X %X\n",kernel_dvd,&kernel_dvd_size,kernel_image;)");
       const auto dvd=test.addresses("KPACKISO ",{1,8,1});
       test.cmd(R"("KPACKMOD %X %X %X\n",kernel_compiler,kernel_linker,&kernel_linker_size;)");
