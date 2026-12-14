@@ -229,7 +229,8 @@ static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
   test.cmd("WinMax;AutoComplete(0);ms.show=FALSE;");
   test.enter_setup("CDC *ob_dst=DCNew(640,480),*ob_src=DCNew(640,480);");
   test.enter_setup("I64 ob_i,ob_pixels=640*480;");
-  test.cmd(R"hc("OB %X %X %X\n",ob_dst->body,ob_src->body,&DCBlotColor8;)hc");
+  // The stock menu can cover the first few columns of a result line.
+  test.cmd(R"hc("        OB %X %X %X\n",ob_dst->body,ob_src->body,&DCBlotColor8;)hc");
   constexpr size_t pixels=640*480;
   const auto fields=test.addresses("OB ",{pixels,pixels,1});
   if (!test.reference)
@@ -240,7 +241,7 @@ static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
   };
   test.cmd("U0 OBTime(I64 n){I64 i;F64 start=tS;"
            "for(i=0;i<400;i++)DCBlotColor8(ob_dst,ob_src);"
-           R"hc("Overlay %d %d us\n",n,ToI64((tS-start)*1000000);})hc");
+           R"hc("        Overlay %d %d us\n",n,ToI64((tS-start)*1000000);})hc");
   struct COverlayPattern {
     const char *name;
     std::string_view setup;
@@ -258,7 +259,7 @@ static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
     test.enter_setup("MemSet(ob_src->body,TRANSPARENT,ob_pixels);");
     test.enter_setup("MemSet(ob_dst->body,0x45,ob_pixels);");
     test.enter_setup(pattern.setup);
-    test.cmd(R"hc(DCBlotColor8(ob_dst,ob_src);"Overlay pixels %s\n","ready";)hc");
+    test.cmd(R"hc(DCBlotColor8(ob_dst,ob_src);"        Overlay pixels %s\n","ready";)hc");
     test.wait_text("Overlay pixels ready");
     const std::string name=pattern.name;
     const auto source=capture(name+"-source",fields[1]);
@@ -294,11 +295,14 @@ static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
   test.enter_setup("MemSet(ob_dst->body,0x45,ob_pixels);");
   test.enter_setup("for(ob_i=0;ob_i<2048;ob_i++)"
                    "ob_src->body[ob_i]=254+((ob_i>>3)>>(ob_i&7)&1);");
-  test.cmd(R"hc(DCBlotColor8(ob_dst,ob_src);"Overlay masks %s\n","ready";)hc");
+  test.cmd(R"hc(DCBlotColor8(ob_dst,ob_src);"        Overlay masks %s\n","ready";)hc");
   test.wait_text("Overlay masks ready");
+  const auto source = capture("Masks-source", fields[1]);
   const auto masks = capture("Masks-destination", fields[0]);
   for (size_t i = 0; i < 2048; ++i) {
     const auto transparent = (i >> 3) & (1U << (i & 7));
+    if (source[i] != (transparent ? 0xFF : 0xFE))
+      throw std::runtime_error("Overlay input mask differs at byte " + std::to_string(i));
     if (masks[i] != (transparent ? 0x45 : 0xFE))
       throw std::runtime_error("Overlay mask differs at byte " + std::to_string(i));
   }
