@@ -569,8 +569,26 @@ void AddressSelection()
     CProbe q;
     auto a=q.Frame(RT_I64,-8);
     q.Add(op,RT_U0);
+    auto base=q.Add(IC_GLBL_ADDR,RT_I64);
+    auto field=q.Add(IC_ADD_CONST,RT_I64,base,q.Int(17),17);
+    auto byte=q.Add(IC_DEREF,RT_U8,field);
+    auto word=q.Add(IC_DEREF,RT_I64,field);
+    auto flags=q.Add(IC_AND,RT_I64,word,q.Int(4));
+    auto other=q.Add(IC_DEREF,RT_I64,field);
+    auto indexed=q.Add(IC_ADD,RT_I64,field,a);
+    auto array=q.Add(IC_DEREF,RT_U8,indexed);
+    q.Add(IC_BR_ZERO,RT_U0,byte);
+    q.Add(IC_BR_NOT_ZERO,RT_U0,flags);
+    q.Add(IC_BR_NOT_ZERO,RT_U0,array);
     OptPass4(q.code.data(),q.code.size());
     Check(!q.code[a].address.valid,"Flag observer disables address folding");
+    for (auto i:{byte,word}) {
+      const auto &addr=q.code[i].address;
+      Check(addr.valid && addr.base==base && addr.disp==17 && addr.index==NO_IC,
+            "Fold a fixed field into a branch around a flag observer");
+    }
+    Check(!q.code[other].address.valid && !q.code[array].address.valid,
+          "Keep other loads and computed indices explicit");
   }
 }
 }

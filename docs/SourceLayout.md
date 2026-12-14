@@ -6327,12 +6327,12 @@ falls through to the switch exit before the compiler follows a jump
 at that exit. A folded condition can still write RAX, so a jump that
 evaluates one remains an execution point.
 
-`Compiler/OptPass4.cpp` drops statements after a jump or return up to
-the next label. It keeps inline assembly and stack boundaries for catch
-blocks and shared switch bodies. The reference tracks label use counts
-and can discard more code beyond an unused label. `LabelFlowProbe.HC`
-checks the resulting source lines and return values for a jump chain,
-a loop and a switch in both JIT and loaded code.
+`Compiler/OptPass4.cpp` drops unreachable statements after a jump or
+return. An unused label keeps its address. A label with a live reference
+resumes execution. The pass keeps inline assembly and stack boundaries
+for catch blocks and shared switch bodies. `LabelFlowProbe.HC` and
+`DeadLabelProbe.HC` check source lines and return values across jump
+chains, loops, switches, assembly and exception handlers.
 
 `OptPass789A.cpp` selects rel8 branches from recorded branch ends and
 label offsets. The backend first measures all branches in their near
@@ -6343,10 +6343,15 @@ Unconditional jumps to the next instruction disappear, including returns
 that fall through to the epilogue. This follows the zero-displacement
 `IC_JMP` case in `OptPass789A.HC`. The return expression still runs.
 The final emitter checks signed displacement ranges and total code size
-before publication. Inline assembly and opaque code addresses retain the
-near layout; subroutine calls and switch-table branches are not relaxed.
-The reference's other late optimization and instruction selection work
-remains incomplete.
+before publication. The switch bounds check can also use a short branch.
+Subroutine calls keep their five-byte encoding.
+
+`Compiler/Asm.HC` rejects ALIGN inside a function. Each inline assembly
+block has a fixed byte count, so the compiler can shorten jumps that
+cross it. `AsmLayout` updates the block origin on each pass. The emitter
+resolves fixups after the last pass, as in `OptPass789A.HC::IC_ASM`.
+An address taken for a catch or untry label uses a fixed-width LEA.
+The displacement changes when earlier branches shrink.
 
 ## Conditional comparisons
 
@@ -6373,6 +6378,12 @@ immediate, the displacement includes the immediate's width so it
 points to the same bytes after JIT emission or AOT relocation.
 Imports without a fixed local address and heap-relative globals keep
 their address evaluation path.
+
+Even in a function with inline assembly, a conditional branch can
+test a fixed global field directly. A byte test or low bit mask uses
+`TEST byte [RIP+disp32],imm8` and preserves RAX. `ConditionFieldProbe.HC`
+checks RAX on both paths, reads a full word, and checks the source lines
+for a break and a goto in loops with inline assembly.
 
 The DVD includes Terry A. Davis's original `Demo/Carry.HC`.
 `make test-carry-demo` captures the whole output to a DolDoc document

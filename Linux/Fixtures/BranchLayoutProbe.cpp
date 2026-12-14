@@ -226,15 +226,24 @@ void SwitchProbe()
   }
 }
 
-void BarrierProbe()
+void FixedLayoutProbe()
 {
   for (auto op:{IC_ASM,IC_ASM_ADDR,IC_GET_LABEL}) {
     CProbe p;
-    auto label=p.Add(IC_LABEL,100);
+    auto begin=p.Add(IC_LABEL,0);
+    auto label=p.Add(IC_LABEL,132);
     auto branch=p.Add(IC_JMP,0,label,5);
-    p.Add(op);
-    Check(!p.Run() && !p.code[branch].short_branch,
-          "opaque layout disables relaxation for the entire block");
+    auto location=p.Add(op,0,label);
+    auto back=p.Add(IC_BR_ZERO,0,begin,131);
+    auto next=p.Add(IC_LABEL,137);
+    auto skip=p.Add(IC_JMP,0,next,137);
+    auto far=p.Add(IC_BR_NOT_ZERO,0,begin,144);
+    Check(p.Run() && p.code[branch].short_branch && p.code[back].short_branch,
+          "shorten jumps across fixed assembly and label addresses");
+    Check(p.code[skip].elide_branch && !p.code[far].short_branch,
+          "drop a jump to the next instruction and keep the long branch");
+    Check(!p.code[location].short_branch && !p.code[location].elide_branch &&
+          p.code[location].right==label,"keep the location fixup intact");
   }
 }
 } // namespace
@@ -246,7 +255,7 @@ int main()
     LayoutProbe();
     InvalidProbe();
     SwitchProbe();
-    BarrierProbe();
+    FixedLayoutProbe();
     std::cout<<"Branch layout: "<<checks<<" checks passed\n";
   } catch (const std::exception &e) {
     std::cerr<<"Branch layout: "<<e.what()<<'\n';
