@@ -678,7 +678,8 @@ struct CIntermediateCode
   bool locked = false;
   bool to_i64_call = false;
   bool asm_distance = false;
-  bool subarray = false;
+  bool subarray:1 = false;
+  bool asm_reg_safe:1 = false;
 };
 
 struct CICTraceSpan
@@ -1005,6 +1006,7 @@ inline void OptPass012(CIntermediateCode *code,uint32_t count)
   OptPass02(code,count);
 }
 bool OptIntBinary(CICode op, uint64_t a, uint64_t b, bool uns, uint64_t &res);
+bool OptAsmRegSafe(const uint8_t *bytes,size_t size);
 void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,
               COptRegPlan &plan, bool no_reg_var);
 bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr,

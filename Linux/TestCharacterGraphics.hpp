@@ -206,6 +206,8 @@ constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    {"asm-local", "/AsmLocalProbe.HC", "", "Assembly locals ",
+     "DONE", "Assembly locals 29E77777 29E11111 DONE\n", {}, true},
     {"condition-field", "/ConditionFieldProbe.HC", "", "Condition fields ",
      "DONE", "Condition fields 73F094691B2367F 73F094691B2367F DONE\n", {}, true},
     {"dead-label", "/DeadLabelProbe.HC", "", "Dead labels ",

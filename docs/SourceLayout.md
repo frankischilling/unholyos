@@ -5870,8 +5870,19 @@ it writes jump tables. `FrameViewProbe.HC` checks mixed byte and word
 stores alongside a local bit mask in JIT and loaded AOT code.
 Register sharing also lets
 the HolyC and assembly in `Adam/Gr/GrScrn.HC::GrUpdateTextBG` share `dst`
-in RSI, `w1` in R12, and `c` in R13. `OPTf_NO_REG_VAR` and inline assembly
-disable automatic allocation while preserving explicit assignments.
+in RSI, `w1` in R12, and `c` in R13. `OPTf_NO_REG_VAR` disables automatic
+allocation while preserving explicit assignments.
+
+`Compiler/OptPass3.HC` can allocate registers in functions with inline
+assembly. For example, the job queue functions in `Kernel/Job.HC` save
+and restore flags and use PAUSE in their wait loops. In the C++ compiler,
+`PrsAsmBlk` checks each block before passing it to the optimizer. A block
+made up of NOP, PAUSE, PUSHFD, POPFD, CLI and STI can keep automatic
+register locals, folded operands and the R9 temporary. A pending fixup
+or any other instruction disables those choices for the function.
+`AsmLocalProbe.HC` checks function results and source lines in both
+compiler modes and inspects local register assignments after JIT compilation.
+
 Try/catch, known context transfers, label addresses, explicit flag reads
 and variadic functions keep the memory lowering. The allocator checks
 that sub-switch calls target a group entry and that group entries and
@@ -5982,8 +5993,9 @@ uses the operand order in `BackB.HC::ICCmpAndBranch`. The native trace
 identifies the folded operand as ARG1. A computed left value can still
 need R9 across a call. `LeftOperandProbe.HC` checks both compiler modes
 and `StackTempLiveProbe.HC` checks the spill and restore around calls.
-This selection excludes comparison chains, inline assembly, explicit
-processor state and addresses that need a computed base or index.
+This selection excludes comparison chains, assembly that can touch
+register locals, explicit processor state and addresses that need a
+computed base or index.
 
 `Compiler/OptPass4.HC::OptIC4` uses displacement zero for a register
 pointer. In `Kernel/KDate.HC::Struct2Date` this includes the first
@@ -6312,8 +6324,8 @@ evaluated right subtree, including folded address operands. The emitter
 tracks whether R9 is live: nested expressions use the stack while the
 slot is occupied. Before evaluating an ordinary call's arguments or
 indirect target, it spills a live R9 and includes the spill in stack
-alignment; it restores the slot after call cleanup. Inline assembly,
-variadic functions, flag observation and nonlocal control flow disable
+alignment and restores the slot after call cleanup. Unrecognized assembly,
+variadic functions, explicit flag reads and nonlocal control flow disable
 selection. Function metadata records the additional used and clobbered
 register bit without clearing other bits. The full register-lifetime
 model and selection of more reference operand forms remain incomplete.

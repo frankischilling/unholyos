@@ -674,6 +674,36 @@ void NamedAssemblyProbe()
         !p.code[automatic].local_reg,"only the addressed named local falls back");
 }
 
+void AssemblyLocalsProbe()
+{
+  constexpr uint8_t block[]{0x9C,0xFA,0xF3,0x90,0xFB,0x9D,0x90};
+  Check(OptAsmRegSafe(block,sizeof(block)),"flag save, wait and restore");
+  Check(!OptAsmRegSafe(block,3),"reject a truncated PAUSE");
+  for (unsigned i=0;i<256;i++) {
+    uint8_t bytes[]{0x90,uint8_t(i),0x9D};
+    Check(OptAsmRegSafe(bytes,sizeof(bytes))==
+          (i==0x90 || i==0x9C || i==0x9D || i==0xFA || i==0xFB),
+          "unknown instructions keep the frame");
+    bytes[0]=0xF3;
+    Check(OptAsmRegSafe(bytes,sizeof(bytes))==(i==0x90),
+          "only accept the complete PAUSE encoding");
+  }
+  for (unsigned mode=0;mode<4;mode++) {
+    CProbe p;
+    auto &a=p.Member(p.i64,-8);
+    auto before=p.Access(a);
+    auto first=p.Add(IC_ASM,RT_U0);
+    auto after=p.Access(a);
+    auto last=p.Add(IC_ASM,RT_U0);
+    p.code[first].asm_reg_safe=mode!=1;
+    p.code[last].asm_reg_safe=mode!=2;
+    p.Run(mode==3);
+    Check(p.Promoted(a)==(mode==0) && p.code[before].local_reg==(mode?0:6) &&
+          p.code[after].local_reg==p.code[before].local_reg,
+          "all assembly blocks must preserve register locals");
+  }
+}
+
 void LabelUseProbe()
 {
   CProbe p;
@@ -748,6 +778,7 @@ int main()
     SubSwitchProbe();
     ControlProbe();
     NamedAssemblyProbe();
+    AssemblyLocalsProbe();
     LabelUseProbe();
     std::cout<<"OptPass3: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {

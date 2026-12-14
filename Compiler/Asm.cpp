@@ -133,6 +133,12 @@ public:
     return !failed && (bare ? cc.token != TK_ERROR : cc.token == '}');
   }
 
+  bool RegSafe() const
+  {
+    // A pending fixup can change the bytes after register allocation.
+    return !fixups && !rip && !expressions && OptAsmRegSafe(buf,size);
+  }
+
   size_t Layout(size_t offset)
   {
     origin = offset + (aot ? aot->size : 0);
@@ -1508,6 +1514,7 @@ bool PrsAsmBlk(CCmpState &state, CAOT *aot, CCodeCtrl *coc, bool bare)
     auto index = coc->Add({reinterpret_cast<uintptr_t>(as), NO_IC, NO_IC,
                            IC_ASM, RT_U0, false, false, false});
     if (index != NO_IC) {
+      coc->code[index].asm_reg_safe=as->RegSafe();
       if (!coc->asm_first)
         coc->asm_first = as;
       coc->Append(index);
