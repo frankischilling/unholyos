@@ -68,7 +68,13 @@ bool ICTestAndBranch(CCodeOut &out,const CIntermediateCode *code,
   CBranchMemory mem;
   if (const auto reg=ICLocalReg(condition))
     out.Test(reg);
-  else if (TypeSize(condition.type)==1 && ICBranchMemory(out,code,condition,mem,1)) {
+  else if (condition.type==RT_F64 && condition.code==IC_DEREF && condition.local_reg)
+    out.Test(condition.local_reg);
+  else if (condition.type==RT_F64 && ICBranchMemory(out,code,condition,mem)) {
+    // ICTestAndBranch tests the raw bits, including the sign of zero.
+    ICBranchMemOp(out,CMemOp::Load,RT_F64,mem);
+    out.Test();
+  } else if (TypeSize(condition.type)==1 && ICBranchMemory(out,code,condition,mem,1)) {
     // TEST byte [mem],0xFF leaves RAX intact.
     ICBranchMemOp(out,CMemOp::TestBit,condition.type,mem,0,1);
     out.Bytes(UINT8_MAX);

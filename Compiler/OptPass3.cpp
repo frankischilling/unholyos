@@ -9,7 +9,10 @@ static bool OptFrameMember(const CHashFun &fun,const CMemberLst &m)
       m.reg==REG_NONE)
     return false;
   auto type=ClassRawType(*m.member_class);
-  if (type<RT_I8 || type>RT_U64)
+  // OptPass3.HC considers F64 only for a named register or an
+  // explicit reg request. Ordinary F64 locals stay in their frame.
+  const bool requested=m.reg==REG_ALLOC || (m.reg>=0 && m.reg<16);
+  if (!IsInt(type) && !(type==RT_F64 && requested))
     return false;
   int64_t width=TypeSize(type);
   if (m.offset<0)
@@ -58,7 +61,7 @@ static bool OptFrameAccess(const CIntermediateCode &node,const CMemberLst &m)
     return true;
   // OptPass4.HC maps by frame displacement. The lvalue's class still
   // selects signedness, pointer stride or the floating-point operation.
-  return IsInt(type) && TypeSize(type)==8 && TypeSize(node.type)==8 &&
+  return (IsInt(type) || type==RT_F64) && TypeSize(type)==8 && TypeSize(node.type)==8 &&
          node.type==ClassRawType(*node.cls);
 }
 

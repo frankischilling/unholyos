@@ -347,8 +347,9 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
   if (node.code!=IC_ASSIGN || node.locked)
     return false;
   const auto &target=code[node.left],&source=code[node.right];
+  const bool copy_float=target.type==RT_F64 && source.type==RT_F64;
   if (!target.local_reg || node.type!=target.type ||
-      !IsInt(target.type) || !IsInt(source.type))
+      (!copy_float && (!IsInt(target.type) || !IsInt(source.type))))
     return false;
   CDirectAddress direct;
   const bool memory=DirectAddress(code,source,direct);
@@ -361,10 +362,10 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
   } else if (source.code==IC_STR_CONST && TypeSize(target.type)==8) {
     CCodeOut::CSourceLine source_line(out,source.line_num);
     out.StringAddress(source.right,target.local_reg);
-  } else if (source.code==IC_IMM_I64)
+  } else if (source.code==IC_IMM_I64 || source.code==IC_IMM_F64)
     out.MoveImmediate(target.local_reg,source.data);
   else if (!source.local_reg)
-    return !used && TypeSize(target.type)==8 &&
+    return !copy_float && !used && TypeSize(target.type)==8 &&
            ICRegArithmetic(out,code,source,target.local_reg);
   else if (target.local_reg!=source.local_reg)
     out.LocalMove(target.local_reg,source.local_reg);
@@ -383,7 +384,9 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
   if (node.code != IC_ASSIGN || node.locked || depth>=128)
     return false;
   const auto &target = code[node.left], &source = code[node.right];
-  auto reg = ICLocalReg(source);
+  const bool copy_float=target.type==RT_F64 && source.type==RT_F64;
+  const bool copy_int=IsInt(target.type) && IsInt(source.type);
+  auto reg=copy_float?source.local_reg:ICLocalReg(source);
   CDirectAddress dst, src;
   if (node.type != target.type)
     return false;
@@ -391,7 +394,7 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
     // OptIC4 folds a fixed symbol into ICAssign. Saving its address on
     // the stack would change RSP for calls that produce the value.
     CBranchMemory mem;
-    if (!IsInt(target.type) || !IsInt(source.type) ||
+    if ((!copy_int && !(copy_float && reg)) ||
         !ICBranchMemory(out,code,target,mem))
       return false;
     CCodeOut::CSourceLine line(out,node.line_num);
@@ -403,7 +406,7 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
     return true;
   }
 
-  if (source.code==IC_ASSIGN && IsInt(target.type) && IsInt(source.type) &&
+  if (source.code==IC_ASSIGN && copy_int &&
       source.type==code[source.left].type && DirectAddress(code,code[source.left],src)) {
     // OptIC4 forwards the address as a pointer. CmpMinTypePointed
     // writes pt back unchanged, so ICAssign still copies a full qword.
@@ -416,9 +419,7 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
     return true;
   }
   const bool memory = !reg && DirectAddress(code, source, src);
-  const bool copy_float =
-      memory && target.type == RT_F64 && source.type == RT_F64;
-  if (!copy_float && (!IsInt(target.type) || !IsInt(source.type)))
+  if (!copy_int && !(copy_float && (memory || reg)))
     return false;
   CCodeOut::CSourceLine line(out, node.line_num);
   if (!reg && !memory) {
