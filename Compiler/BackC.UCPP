@@ -458,6 +458,30 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
   return true;
 }
 
+// OptPass4.HC folds fixed destinations into ICF_BY_VAL. RIP is relative
+// to the end of the instruction, including any trailing immediate.
+static bool FixedDestination(CCodeOut &out,const CIntermediateCode *code,
+                             const CIntermediateCode &target,CBranchMemory &mem,
+                             unsigned suffix=0)
+{
+  if (target.code!=IC_DEREF || target.local_reg)
+    return false;
+  COptAddress address=target.address;
+  if (!address.valid)
+    OptAddress(code,target.left,address);
+  if (address.index!=NO_IC)
+    return false;
+  if (FrameAddress(address)) {
+    mem={{5,16,0,address.disp},nullptr};
+    return true;
+  }
+  const auto *symbol=RipSymbol(code,address.valid?address.base:target.left,out.AOT());
+  if (!symbol || !out.RipAddressable(symbol,address.disp,suffix))
+    return false;
+  mem={{CMEM_RIP,16,0,address.disp},symbol};
+  return true;
+}
+
 static bool EmitMemImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
                                    const CIntermediateCode &node,bool used)
 {
@@ -469,28 +493,24 @@ static bool EmitMemImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
       (!fp && (!IsInt(target.type) || source.code != IC_IMM_I64 ||
                !IsInt(source.type))))
     return false;
-  COptAddress address=target.address;
-  if (!address.valid)
-    OptAddress(code,target.left,address);
-  CDirectAddress direct{5,16,0,address.disp};
-  if (!FrameAddress(address) && (used || !DirectAddress(code,target,direct)))
-    return false;
-
-  CCodeOut::CSourceLine line(out,node.line_num);
   const auto width=TypeSize(target.type);
   const auto value=int64_t(source.data);
   // ICMov uses a sign-extended imm32 for qwords or stages the literal in RBX.
-  if (width < 8 || (INT32_MIN <= value && value <= INT32_MAX)) {
-    out.Memory(CMemOp::StoreImm, fp ? RT_I64 : target.type, direct.base,
-               direct.index, direct.shift, direct.disp);
-    out.Immediate(source.data,width==8?4:width);
+  const unsigned suffix=width<8?width:(INT32_MIN<=value && value<=INT32_MAX?4:0);
+  CBranchMemory mem{};
+  if (!FixedDestination(out,code,target,mem,suffix) &&
+      (used || !DirectAddress(code,target,mem.address)))
+    return false;
+  CCodeOut::CSourceLine line(out,node.line_num);
+  if (suffix) {
+    ICBranchMemOp(out,CMemOp::StoreImm,fp?RT_I64:target.type,mem,0,suffix);
+    out.Immediate(source.data,suffix);
   } else {
     out.MoveImmediate(3,source.data);
-    out.Memory(CMemOp::Store,target.type,direct.base,direct.index,direct.shift,
-               direct.disp,3);
+    ICBranchMemOp(out,CMemOp::Store,target.type,mem,3);
   }
   if (used)
-    out.Memory(CMemOp::Load,target.type,5,16,0,address.disp);
+    ICBranchMemOp(out,CMemOp::Load,target.type,mem);
   return true;
 }
 
@@ -516,32 +536,16 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
     return true;
   }
 
-  // OptPass4.HC folds frame and RIP-relative destinations into ICF_BY_VAL.
-  // BackC.HC::ICAssign then stores the incoming RAX at the destination width.
-  COptAddress address=target.address;
-  if (!address.valid)
-    OptAddress(code,target.left,address);
-  const bool frame=FrameAddress(address);
-  if (address.index!=NO_IC)
-    return false;
-  const auto *symbol=frame?nullptr:
-      RipSymbol(code,address.valid?address.base:target.left,out.AOT());
-  if (!frame && (!symbol || !out.RipAddressable(symbol,address.disp)))
+  CBranchMemory mem;
+  if (!FixedDestination(out,code,target,mem))
     return false;
   CCodeOut::CSourceLine line(out,node.line_num);
   if (plain) {
     out.Convert(RT_I64,target.type);
-    if (frame) {
-      out.Memory(CMemOp::Store,target.type,5,16,0,address.disp);
-      if (used)
-        out.Memory(CMemOp::Load,target.type,5,16,0,address.disp);
-    } else {
-      if (!out.RipMemory(CMemOp::Store,target.type,symbol,address.disp))
-        out.failed=true;
-      if (used && !out.RipMemory(CMemOp::Load,target.type,symbol,address.disp))
-        out.failed=true;
-    }
-  } else if (!ICRaxCompound(out,node.code,target.type,symbol,address.disp,used))
+    ICBranchMemOp(out,CMemOp::Store,target.type,mem);
+    if (used)
+      ICBranchMemOp(out,CMemOp::Load,target.type,mem);
+  } else if (!ICRaxCompound(out,node.code,target.type,mem.symbol,mem.address.disp,used))
     out.failed=true;
   return true;
 }
@@ -1867,8 +1871,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
         if (ICFIncDec(out,code,expression,false) ||
             ICFOpStore(out,code,expression) ||
             EmitLocalRegAssign(out,code,expression,false) ||
-            EmitDirectMemAssign(out,code,expression,stack_slots) ||
             EmitMemImmediateAssign(out,code,expression,false) ||
+            EmitDirectMemAssign(out,code,expression,stack_slots) ||
             EmitRaxAssign(out,code,expression,false) ||
             EmitLocalAddSubConst(out,code,expression,false,1,stack_slots) ||
             ICAddSubEctEqu(out,code,expression,stack_slots)) {

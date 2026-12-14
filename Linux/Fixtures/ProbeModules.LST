@@ -40,6 +40,7 @@ FrameLayoutProbe
 RaxStoreProbe
 FrameRaxStoreProbe
 FrameImmediateProbe
+GlobalImmediateProbe
 RaxUpdateProbe
 RaxMathProbe
 RaxFrameProbe

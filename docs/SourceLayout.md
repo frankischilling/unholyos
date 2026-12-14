@@ -6670,6 +6670,14 @@ narrow assignment leaves the full RAX value intact. A consumed
 assignment loads the stored value at its declared width. Assigning
 to F64 converts the incoming integer before the store.
 
+`BackLib.HC::ICMov` also stores integer literals directly in fixed
+destinations. The RIP displacement accounts for the one, two or four
+immediate bytes that follow it. An eight-byte value outside the signed
+32-bit range goes through RBX, preserving RAX. `GlobalImmediateProbe.HC`
+checks narrow writes, adjacent array elements, signed limits, a static
+local, an F64 constant and the result of a word assignment in JIT and
+loaded code.
+
 For a discarded integer assignment to a fixed symbol, the compiler
 can evaluate the right operand without pushing the destination address.
 This matters when a call reads RSP. In `make test-window-pump`, the
