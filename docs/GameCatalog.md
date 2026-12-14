@@ -55,9 +55,25 @@ slowdowns separately with the same host CPU affinity. For example,
 taskset -c 6 make -j1 CATALOG_SECONDS=12 catalog/Demo/Games/Talons catalog-reference/Demo/Games/Talons
 ```
 
+## What rate should I expect?
+
+The window manager schedules one update every 1001/30000 seconds.
+`Demo/Games/TheDead.HC` and `Demo/Graphics/SpritePlot.HC` describe
+the drawing callback as running at 30 FPS. `Demo/Graphics/SunMoon.HC`
+calls `Refresh` once per step. BlackDiamond counts penalty time in
+drawing callbacks and explicitly warns that the timing is irregular.
+
+Other programs do work between refreshes. Talons gives terrain drawing
+a budget of `JIFFY_FREQ/40` ticks and waits for a refresh. That budget
+alone does not set the frame rate. Bounce yields after plotting 16 pixels.
+PredatorPrey waits for the participating processors to finish each step.
+Compare each program with the same source, input and CPU count on the
+stock DVD. Keep any local timing or input waits when investigating a
+result below 30.
+
 ## Interpreting a row
 
-The stock `Kernel/KernelA.HH` defines `WINMGR_PERIOD` as 1001/30000 seconds.
+The stock period comes from `WINMGR_PERIOD` in `Kernel/KernelA.HH`.
 The rate counts `winmgr.updates` over three host seconds by default.
 Set `CATALOG_SECONDS` to a positive whole number for a longer sample.
 Talons, X-Caliber and ToTheFront wait for the drawing callback and two
@@ -85,3 +101,11 @@ stock DVD. On the tested Core i7-13700H, the 2,778-byte ball produced by
 TempleOS has FNV-1a hash `40D5250A76D4F521` under KVM and
 `3C7D782B6A51B090` under TCG. The driver checks the corresponding stock
 hash. The catalog itself captures the model generator's visible result.
+
+## Check the VGA conversion loop
+
+Run `make test-color-planes` to compare the guest assembly with a
+byte-by-byte conversion. It checks shared and unaligned buffers, sparse
+lists of changed screen words and alternate byte tables. The list
+timings use ordinary RAM as the destination. They exclude the VM's
+VGA device and cannot predict a game's FPS.
