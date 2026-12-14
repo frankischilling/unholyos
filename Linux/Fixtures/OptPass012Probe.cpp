@@ -220,6 +220,45 @@ void FloatChainProbe()
         "folding does not modify shared operands");
 }
 
+void LabelProbe()
+{
+  CProbe p;
+  const auto done=p.Add(IC_LABEL,RT_U0),alias=p.Add(IC_LABEL,RT_U0);
+  const auto other=p.Add(IC_LABEL,RT_U0),loop=p.Add(IC_LABEL,RT_U0);
+  const auto exit=p.Add(IC_LABEL,RT_U0);
+  const auto branch=p.Add(IC_BR_ZERO,RT_U0,p.Int(1),alias);
+  const auto skip=p.Add(IC_JMP,RT_U0,NO_IC,done);
+  const auto back=p.Add(IC_JMP,RT_U0,NO_IC,loop);
+  const auto repeat=p.Add(IC_JMP,RT_U0,NO_IC,other);
+  const auto observe=p.Add(IC_JMP,RT_U0,p.Int(42),done);
+  const auto jump=p.Add(IC_JMP,RT_U0,NO_IC,exit);
+  uint32_t last=NO_IC;
+  for (auto i:{branch,jump,alias,skip,exit,observe,other,back,loop,repeat,done}) {
+    if (last!=NO_IC) p.code[last].next=i;
+    last=i;
+  }
+  OptLabelLinks(p.code.data(),branch);
+  Check(p.code[branch].right==done,"forward conditional through an unconditional jump");
+  Check(p.code[jump].right==exit,"keep the value of a folded branch");
+  Check(p.code[back].right==loop && p.code[repeat].right==loop,"stop at a jump cycle");
+  Check(p.code[alias].right==NO_IC && p.code[other].right==NO_IC,"release label links");
+
+  CProbe q;
+  const auto first=q.Add(IC_LABEL,RT_U0);
+  const auto test=q.Add(IC_BR_NOT_ZERO,RT_U0,q.Int(1),first);
+  q.code[test].next=first;
+  last=first;
+  for (unsigned i=0;i<4096;i++) {
+    auto label=q.Add(IC_LABEL,RT_U0);
+    q.code[last].next=label;
+    last=label;
+  }
+  OptLabelLinks(q.code.data(),test);
+  Check(q.code[test].right==last,"coalesce adjacent labels without recursive descent");
+  OptLabelLinks(q.code.data(),test);
+  Check(q.code[test].right==last,"repeat forwarding after a second layout");
+}
+
 void ControlProbe()
 {
   CProbe p;
@@ -332,6 +371,7 @@ int main()
     FloatProbe();
     FloatPrecisionProbe();
     FloatChainProbe();
+    LabelProbe();
     ControlProbe();
     std::cout<<"OptPass012: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {

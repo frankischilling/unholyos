@@ -399,6 +399,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   };
   trace_pass(0);
   OptPass01(coc.code,coc.Count());
+  OptLabelLinks(coc.code,coc.first);
   trace_pass(1);
   OptPass02(coc.code,coc.Count());
   trace_pass(2);

@@ -6318,6 +6318,20 @@ selection. Function metadata records the additional used and clobbered
 register bit without clearing other bits. The full register-lifetime
 model and selection of more reference operand forms remain incomplete.
 
+`Compiler/OptPass012.HC` forwards adjacent labels and branches to a
+label that immediately jumps elsewhere. `OptLabelLinks` follows the
+statement list because a loop step can appear earlier in the node array
+than the body. It uses the unused right operand of each label for the
+forward link and clears it before register allocation. A folded condition
+can still write RAX, so its jump remains an execution point.
+
+`Compiler/OptPass4.cpp` drops statements after a jump or return up to
+the next label. It keeps inline assembly and stack boundaries for catch
+blocks and shared switch bodies. The reference tracks label use counts
+and can discard more code beyond an unused label. `LabelFlowProbe.HC`
+checks the resulting source lines and return values for a jump chain,
+a loop and a switch in both JIT and loaded code.
+
 `OptPass789A.cpp` selects rel8 branches from recorded branch ends and
 label offsets. The backend first measures all branches in their near
 forms, then repeats layout for up to 32 rounds, selecting short jumps

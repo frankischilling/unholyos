@@ -206,6 +206,8 @@ constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    {"label-flow", "/LabelFlowProbe.HC", "", "Label flow ",
+     "DONE", "Label flow 6FDF1787CB8 6FDF1787CB8 DONE\n", {}, true},
     {"bit-operand", "/BitOperandProbe.HC", "", "Bit operands ",
      "DONE", "Bit operands FFFFF FFFFF DONE\n", {}, true},
     {"pointer-operand", "/PointerOperandProbe.HC", "", "Pointer operands ",
