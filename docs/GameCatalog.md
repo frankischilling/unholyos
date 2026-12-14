@@ -1,0 +1,66 @@
+# Game and graphics comparisons
+
+Terry A. Davis's `PersonalMenu.DD` has 11 entries under Fun Games and 12
+under Unfun Games, including Models. The catalog covers the 16 menu
+entries in `Demo/Games` and the seven in `Apps`. It also runs the other
+14 top-level game files, Stadium and all 50 programs in `Demo/Graphics`.
+That makes 88 distinct launches per DVD. StadiumGen builds an asset.
+It is separate from the playable Stadium program.
+
+The driver opens a fresh DVD session per entry. It types the source
+include at the HolyC prompt, checks the typed line, handles startup
+dialogs and saves two VGA images with the intervening window update
+count. It enters the same program as the menu shortcut without testing
+the icon hitbox. Models gets a ball with the default dimensions.
+ToTheFront gets two human players and seed 12345.
+
+## Run the catalog
+
+Use Linux QEMU with access to `/dev/kvm`. The driver requires KVM and
+checks `query-kvm` after connecting. It uses the PC machine, one qemu64
+vCPU, 512 MiB RAM, real-time RTC and a 640 by 480 VGA display. See
+[Scheduled frames](ScheduledFrames.md) for the stock DVD hash and the
+pinned source revision.
+
+```sh
+make -j8 all build/Linux/TestBoot build/Linux/CatalogReport
+export TEMPLEOS_REFERENCE_ISO=/path/to/TOS_Distro.ISO
+make -j1 -k catalog catalog-reference
+make catalog-report
+```
+
+Open `build/catalog/index.html`. Each capture directory has the guest
+text layer, the original first and last PPM images, QEMU and serial
+logs and a tab-separated sample. Use a fresh `CATALOG_DIR` per build.
+The report command fails on missing records and still lists the gaps.
+For a quick coverage pass, use parallel Make jobs. Run suspected
+slowdowns separately with the same host CPU affinity. For example,
+
+```sh
+taskset -c 6 make -j1 catalog/Demo/Games/Talons catalog-reference/Demo/Games/Talons
+```
+
+## Interpreting a row
+
+The stock `Kernel/KernelA.HH` defines `WINMGR_PERIOD` as 1001/30000 seconds.
+The rate counts `winmgr.updates` over three host seconds. Guest scheduling,
+the timing of two monitor reads and other VMs affect the result. A
+`draw` label means the owner installed a drawing callback. `settings`
+records a change in saved task settings. `screen` means the driver
+observed the screen without either signal. The report omits a rate
+when it sees a return to the prompt. Two identical captures can be a
+stationary board, a prompt or two frames at the same animation phase.
+
+The rate is a window manager measurement. It cannot establish display
+latency, unique animation frames, simulation rate, completion of a game
+or equality of its rules. Use the individual input and raster tests for
+those checks. The scheduled frame probes measure consecutive callbacks
+and time spent drawing before presentation. The desktop period stays
+unchanged even when a game updates its simulation more frequently.
+
+For the generated Models meshes run `FRAME_ACCEL=kvm make test-gr-models`
+and use `FRAME_ACCEL=kvm` with `TestBoot --gr-models-reference` on the
+stock DVD. On the tested Core i7-13700H, the 2,778-byte ball produced by
+TempleOS has FNV-1a hash `40D5250A76D4F521` under KVM and
+`3C7D782B6A51B090` under TCG. The driver checks the corresponding stock
+hash. The catalog itself captures the model generator's visible result.

@@ -1903,6 +1903,7 @@ test-sprite-mesh-editor: $(SPRITE_CODE_TEST_ISO) $(BOOT_TEST)
 test: test-sprite-mesh-editor
 
 include Linux/MakeQemu.mk
+include Linux/MakeCatalog.mk
 
 include Linux/MakeDistroTests.mk
 

@@ -138,11 +138,14 @@ GrUpdateVGAWords:
 	XOR	RAX,RDX
 %endmacro
 
-%macro GR_PACK_COLOR4_WORD 0
-	MOV	RAX,[RSI+RCX*8]
-	CMP	RAX,[R8+RCX*8]
+%macro GR_PACK_COLOR4_WORD 1
+%if %1 != 0
+	MOV	RAX,[RSI+RCX*8+%1*8]
+	CMP	RAX,[R8+RCX*8+%1*8]
 	JE	%%advance
-	MOV	[R8+RCX*8],RAX
+.changed%1:
+%endif
+	MOV	[R8+RCX*8+%1*8],RAX
 
 	GR_TRANSPOSE_BITS 7,R11
 	GR_TRANSPOSE_BITS 14,R12
@@ -153,13 +156,12 @@ GrUpdateVGAWords:
 	AND	EDX,0xF0F0F0F0
 	XOR	EAX,EDX
 
-	MOV	[RDI+RCX],AL
-	MOV	[RBX+RCX],AH
+	MOV	[RDI+RCX+%1],AL
+	MOV	[RBX+RCX+%1],AH
 	SHR	EAX,16
-	MOV	[R10+RCX],AL
-	MOV	[RBP+RCX],AH
+	MOV	[R10+RCX+%1],AL
+	MOV	[RBP+RCX+%1],AH
 %%advance:
-	INC	RCX
 %endmacro
 
 DCBlotColor4:
@@ -176,15 +178,49 @@ DCBlotColor4:
 	LEA	R10,[RBX+RCX]
 	LEA	RBP,[R10+RCX]
 	XOR	ECX,ECX
-	; Process an odd first word before the paired loop.
-	TEST	R9B,1
-	JNZ	.second
+	; Keep the word order when the cache and source overlap.
+	; Handle the short prefix before processing 32 pixels per loop.
+	TEST	R9B,3
+	JZ	.next
+.prefix:
+	MOV	RAX,[RSI+RCX*8]
+	CMP	RAX,[R8+RCX*8]
+	JE	.skip
+	GR_PACK_COLOR4_WORD 0
+.skip:
+	INC	RCX
+	CMP	RCX,R9
+	JE	.restore
+	MOV	EAX,R9D
+	SUB	EAX,ECX
+	TEST	AL,3
+	JNZ	.prefix
 .next:
-	GR_PACK_COLOR4_WORD
-.second:
-	GR_PACK_COLOR4_WORD
+	; Keep all four cache hits together. On a later miss, enter at
+	; that word so an earlier store can still affect a later load.
+	MOV	RAX,[RSI+RCX*8]
+	CMP	RAX,[R8+RCX*8]
+	JNE	.dirty
+	MOV	RAX,[RSI+RCX*8+8]
+	CMP	RAX,[R8+RCX*8+8]
+	JNE	.changed1
+	MOV	RAX,[RSI+RCX*8+16]
+	CMP	RAX,[R8+RCX*8+16]
+	JNE	.changed2
+	MOV	RAX,[RSI+RCX*8+24]
+	CMP	RAX,[R8+RCX*8+24]
+	JE	.advance
+	JMP	.changed3
+.dirty:
+	GR_PACK_COLOR4_WORD 0
+	GR_PACK_COLOR4_WORD 1
+	GR_PACK_COLOR4_WORD 2
+	GR_PACK_COLOR4_WORD 3
+.advance:
+	ADD	RCX,4
 	CMP	RCX,R9
 	JB	.next
+.restore:
 	POP	R12
 	POP	RBP
 	POP	RBX
@@ -211,7 +247,8 @@ IsPixCovered0Cpp:
 ; TempleOS GrUpdateTextBG writes eight scanlines for each text cell.
 GrUpdateTextBGRow:
 .cell:
-	LODSD
+	MOV	EAX,[RSI]
+	ADD	RSI,4
 	TEST	EAX,0x70000000
 	JZ	.color
 	BT	EAX,30

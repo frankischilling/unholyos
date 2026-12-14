@@ -19,6 +19,8 @@ struct CTestTiming
 static void PrintBootUsage(const char *program)
 {
   std::cerr << "Usage: " << program
+            << " --catalog[-reference] qemu image.iso capture-dir source.HC\n"
+            << "       " << program
             << " qemu image.iso kernel [startup-test.iso]\n"
             << "       " << program
             << " --boot-startup qemu startup-test.iso kernel memory-MiB\n"

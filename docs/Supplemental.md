@@ -242,6 +242,13 @@ After playback the test calls the original `DrawIt` at beats 0, 6, 12 and
 28 with `Seed(12345)` and the seven birds back at their initial offsets.
 It checks every pixel and depth value in the four 640 by 480 buffers.
 
+For a hardware comparison set `FRAME_ACCEL=kvm` for both runs. On a
+Core i7-13700H with QEMU 8.2.2, stock TempleOS produced different
+color and depth hashes under KVM at beats 12 and 28, when the title
+appears. The KVM test uses those DVD captures. The original TCG
+expectations remain in place. UnholyOS matched all four KVM color
+buffers and all four depth buffers byte for byte on that host.
+
 `make test-supplemental-hymns test-supplemental-hymns-hd` runs all 172
 hymns on the RedSea DVD and a snapshot of the FAT32 boot image. Each preview
 uses `SingleSong` from `Apps/Psalmody/JukeBox.HC` in a fresh task. The

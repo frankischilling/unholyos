@@ -99,14 +99,22 @@ static void VerifySupplementalTheme(CCharacterGraphicsTest &test)
 
   // Replay DrawIt offscreen at fixed beats after normal playback has finished.
   // Reset the seven birds' offsets and random seed for each independent frame.
-  constexpr struct
+  // The original DVD gives different title rasters on KVM and TCG.
+  // TestDistroBoot confirms the requested accelerator through QMP.
+  const auto *accel=std::getenv("FRAME_ACCEL");
+  const bool kvm=accel && std::string_view(accel)=="kvm";
+  struct CThemeFrame
   {
     unsigned beat;
     uint64_t color, depth;
-  } stock[]{{0, 0x8C964F57D5EE4151, 0x140818E65EE6A20C},
-            {6, 0xC3204E66CBAB2B12, 0xFDD02582BBF9F76F},
-            {12, 0xF9DFC674CE18088B, 0x8A988A1B541EB42D},
-            {28, 0x39FD4A934327C170, 0x23115AF62FE64E60}};
+  };
+  const CThemeFrame stock[]{
+      {0, 0x8C964F57D5EE4151, 0x140818E65EE6A20C},
+      {6, 0xC3204E66CBAB2B12, 0xFDD02582BBF9F76F},
+      kvm ? CThemeFrame{12, 0x141FB5FE3CA9BAB3, 0xD9805D559013ECA7}
+          : CThemeFrame{12, 0xF9DFC674CE18088B, 0x8A988A1B541EB42D},
+      kvm ? CThemeFrame{28, 0x974B79028549726A, 0xF6920481C5799ABC}
+          : CThemeFrame{28, 0x39FD4A934327C170, 0x23115AF62FE64E60}};
   test.cmd(
       "CTask *th=CAlloc(sizeof(CTask));th->pix_width=640;th->pix_height=480;");
   test.cmd("CDC *td;music.tempo=0.0;t0=100.0;");

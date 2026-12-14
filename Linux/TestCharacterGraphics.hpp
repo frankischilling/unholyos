@@ -409,6 +409,7 @@ static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
       case ':': tap("shift-semicolon"); break;
       case ';': tap("semicolon"); break;
       case '?': tap("shift-slash"); break;
+      case '#': tap("shift-3"); break;
       case '"': tap("shift-apostrophe"); break;
       case '\'': tap("apostrophe"); break;
       case '\\': tap("backslash"); break;

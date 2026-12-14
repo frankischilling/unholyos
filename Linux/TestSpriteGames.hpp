@@ -117,9 +117,8 @@ static void VerifySpriteGame(CCharacterGraphicsTest &test,std::string_view mode)
     test.click_pixel(220,240,mouse);
     test.wait([&](const auto &) {return count(mass)==1;},"Strut did not place the first mass");
     const auto a=read(mass);
-    const auto position=[&](uint64_t p) {
+    const auto position=[&](uint64_t p,const auto &box) {
       const auto v=ReadPhysical<2>(test.vm,p+offsetof(CMass,saved_state));
-      const auto box=ReadPhysical<8>(test.vm,task+offsetof(CTask,pix_left));
       return std::array<int64_t,2>{
           int64_t(std::bit_cast<double>(v[0]))+int64_t(box[0])+int64_t(box[6]),
           int64_t(std::bit_cast<double>(v[1]))+int64_t(box[3])+int64_t(box[7])};
@@ -129,8 +128,17 @@ static void VerifySpriteGame(CCharacterGraphicsTest &test,std::string_view mode)
     const auto box = ReadPhysical<6>(test.vm, task + offsetof(CTask, pix_left));
     const std::array<int64_t, 2> origin{int64_t(box[0] + box[2] / 2),
                                         int64_t(box[3] + box[5] / 2)};
-    test.wait([&](const auto &) { return position(a) == origin; },
-              "Strut did not center the first mass");
+    const auto centered=[&] {
+      // GrUpdateTaskWin temporarily clears scroll_x and scroll_y for
+      // DrawCtrls. Use one restored viewport for both world positions.
+      std::array<uint64_t,8> viewport{};
+      test.wait([&](const auto &) {
+        viewport=ReadPhysical<8>(test.vm,task+offsetof(CTask,pix_left));
+        return position(a,viewport)==origin;
+      },"Strut did not center the first mass");
+      return viewport;
+    };
+    centered();
     test.click_pixel(origin[0]+120,origin[1],mouse);
     test.wait([&](const auto &) {return count(mass)==2;},"Strut did not place the second mass");
     const auto b=read(a);
@@ -147,7 +155,8 @@ static void VerifySpriteGame(CCharacterGraphicsTest &test,std::string_view mode)
     test.key("s");
     test.wait([&](const auto &) { return read(edit_mode) == 1; },
               "Strut did not select spring mode");
-    const auto pa = position(a), pb = position(b);
+    const auto viewport=centered();
+    const auto pa=position(a,viewport),pb=position(b,viewport);
     Check(pa == origin && std::abs(pb[0] - pa[0] - 120) <= 1 &&
               std::abs(pb[1] - pa[1]) <= 1,
           "Strut placed its masses away from the requested pixels");

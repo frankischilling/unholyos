@@ -12,8 +12,10 @@ to software emulation if the device is unavailable. Use
 `make run QEMU_ACCEL=kvm` to require acceleration or
 `make run QEMU_ACCEL=tcg` to reproduce a software run.
 
-From a Windows drive in WSL, use `make run-windows` to start the native
-Windows QEMU executable with Windows Hypervisor Platform (WHPX).
+In WSL, `make run` prefers native Windows QEMU with Windows Hypervisor
+Platform (WHPX) when the project is on a Windows drive under `/mnt`
+and the executable is on PATH. Use `make run-windows` to request it
+explicitly. Setting `QEMU_ACCEL=kvm` selects Linux QEMU instead.
 Both run targets accept `RUN_ISO=path/to/disc.iso` to boot another DVD.
 To start the same Windows VM from PowerShell after building in WSL, run
 
@@ -25,6 +27,7 @@ The Windows command requires WHPX. If it is unavailable, replace
 `-accel whpx,kernel-irqchip=off` with `-accel tcg`. See the
 [VM comparison](ScheduledFrames.md#comparing-vm-accelerators) for the
 interrupt setting and how to check frame timing against the host clock.
+The [game and graphics catalog](GameCatalog.md) covers both DVDs.
 
 Both commands send the emulated PC speaker to SDL. Adjust QEMU's app volume
 in the Windows Volume Mixer if the tone is too loud. To run without audio,

@@ -2627,6 +2627,18 @@ sequencer, as in `Adam/Gr/GrScrn.HC::GrUpdateVGAGraphics`. The graphics
 controller retains its index, enable set/reset, data rotate, and bit mask.
 The redirected VGA probe checks those registers across a forced flush.
 
+For the grouped hardware path, one 16-bit write to the VGA sequencer
+sets register 2 in the low byte and the map mask in the high byte.
+This saves one port instruction per selection. A flush or redirected
+framebuffer still uses the original pair of byte writes. In
+`Adam/Gr/GrAsm.HC::_DC_BLOT_COLOR4`, each unchanged word skips all four
+plane stores. The NASM loop checks four successive words together and
+enters the converter at the first difference. It loads subsequent words
+after the preceding writes so overlapping buffers retain forward order.
+`make test-color-planes` compares the entire allocation with a scalar
+implementation for every combination of changed words, including short
+prefixes and unaligned buffers.
+
 `GrUpdateVGAGraphics` takes the destination from `text.vga_alias`, as
 TempleOS does. Grouped writes require the standard 640 by 480 display,
 the hardware aperture, and disjoint
