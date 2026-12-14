@@ -669,28 +669,25 @@ static bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
     return !out.failed;
   }
 
-  const auto &address=code[target.left];
-  const auto &mem=target.address;
-  uint8_t base=5;
-  int32_t disp=0;
-  if (FrameAddress(mem))
-    disp=mem.disp;
-  else if (!mem.valid && address.code==IC_RBP)
-    disp=int32_t(address.data);
-  else {
-    if (!result)
-      return EmitAddress(out,code,target,CMemOp::IncDec,depth,slots,dec);
-    if (!EmitAddress(out,code,target,CMemOp::Lea,depth,slots))
-      return false;
-    base=0;
-    if (read_old) {
-      base=1;
-      out.LocalMove(base,0); // Preserve the address while loading the result.
-    }
+  // BackB.HC updates addressable operands in place. A discarded result
+  // leaves RAX intact, including for RIP-relative globals and statics.
+  CBranchMemory mem;
+  if (ICBranchMemory(out,code,target,mem)) {
+    if (read_old) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
+    ICBranchMemOp(out,CMemOp::IncDec,target.type,mem,dec);
+    if (read_new) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
+    return !out.failed;
   }
-  if (read_old) out.Memory(CMemOp::Load,target.type,base,16,0,disp);
-  out.Memory(CMemOp::IncDec,target.type,base,16,0,disp,dec);
-  if (read_new) out.Memory(CMemOp::Load,target.type,base,16,0,disp);
+  if (!result)
+    return EmitAddress(out,code,target,CMemOp::IncDec,depth,slots,dec);
+  if (!EmitAddress(out,code,target,CMemOp::Lea,depth,slots))
+    return false;
+  if (read_old) {
+    out.LocalMove(1,0); // Preserve the address while loading the result.
+    out.Memory(CMemOp::Load,target.type,1,16,0,0);
+  }
+  out.Memory(CMemOp::IncDec,target.type,read_old?1:0,16,0,0,dec);
+  if (read_new) out.Memory(CMemOp::Load,target.type,0,16,0,0);
   return !out.failed;
 }
 
@@ -1844,7 +1841,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
         return false;
       break;
     case IC_END_EXP:
-      if (function_body && node.left != NO_IC) {
+      // LexStmt2Bin clears ICF_RES_NOT_USED only on the last top-level node.
+      if ((function_body || node.next!=NO_IC) && node.left!=NO_IC) {
         const auto &expression=code[node.left];
         if (expression.code>=IC_BT && expression.code<=IC_LBTC) {
           CCodeOut::CSourceLine source(out,expression.line_num);

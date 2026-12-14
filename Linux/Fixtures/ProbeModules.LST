@@ -28,6 +28,7 @@ StackGrowthProbe
 ComparisonBranchProbe
 IntegerBranchProbe
 UnitIncDecProbe
+GlobalIncDecProbe
 CallEncodingProbe
 CompoundCallProbe
 ArgumentPushProbe
