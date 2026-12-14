@@ -857,9 +857,6 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     const char *machine = "pc";
     const auto *accel = catalog ? "kvm" : std::getenv("FRAME_ACCEL");
     if (accel) {
-      Check(catalog || std::getenv("SCHEDULED_FRAMES") || std::getenv("SCHEDULED_PROFILE") ||
-            std::getenv("SCHEDULED_LOS"),
-            "FRAME_ACCEL requires SCHEDULED_FRAMES, SCHEDULED_PROFILE or SCHEDULED_LOS");
       Check(std::string_view(accel) == "tcg" || std::string_view(accel) == "kvm",
             "FRAME_ACCEL must be tcg or kvm");
       machine = std::string_view(accel) == "kvm" ? "pc,accel=kvm" : "pc,accel=tcg";

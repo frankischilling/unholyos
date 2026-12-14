@@ -41,7 +41,11 @@ static void VerifyGrModels(CCharacterGraphicsTest &test)
               << std::hex << hash << std::dec << '\n';
     return hash;
   };
-  Check(capture("Ball") == 0x3c7d782b6a51b090ULL,
+  // BallGen uses trigonometry when it quantizes vertex coordinates.
+  // Compare with the stock mesh on the same QEMU accelerator.
+  const auto *accel=std::getenv("FRAME_ACCEL");
+  const bool kvm=accel && std::string_view(accel)=="kvm";
+  Check(capture("Ball") == (kvm ? 0x40d5250a76d4f521ULL : 0x3c7d782b6a51b090ULL),
         "GrModels ball mesh differs from the reference DVD");
   test.cmd(R"(DocClear(,1);"Next %s\n","model";)");
   test.wait_text("Next model");

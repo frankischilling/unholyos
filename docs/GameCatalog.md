@@ -57,3 +57,10 @@ or equality of its rules. Use the individual input and raster tests for
 those checks. The scheduled frame probes measure consecutive callbacks
 and time spent drawing before presentation. The desktop period stays
 unchanged even when a game updates its simulation more frequently.
+
+For the generated Models meshes run `FRAME_ACCEL=kvm make test-gr-models`
+and use `FRAME_ACCEL=kvm` with `TestBoot --gr-models-reference` on the
+stock DVD. On the tested Core i7-13700H, the 2,778-byte ball produced by
+TempleOS has FNV-1a hash `40D5250A76D4F521` under KVM and
+`3C7D782B6A51B090` under TCG. The driver checks the corresponding stock
+hash. The catalog itself captures the model generator's visible result.
