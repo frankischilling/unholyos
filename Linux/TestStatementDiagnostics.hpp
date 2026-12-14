@@ -21,6 +21,8 @@ static void VerifyStatementDiagnostics(CCharacterGraphicsTest &test)
       {"switch(1){case 1;}", "Expecting ':' at ", ";"},
       {"try {;} {;}", "Missing 'catch' at", "{"},
       {"SDPair DiagPair=1;", "Expecting '{' at ", "INT:1"},
+      {"U0 SDLabel(){again: ;again: ;}", "Duplicate goto label at ", "again"},
+      {"U0 SDColon(){missing;}", "Undefined identifier at ", ";"},
   };
   test.vm.ResetDeadline(210s);
   test.enter_setup("WinMax;AutoComplete(0);");

@@ -1398,7 +1398,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool help_idx = std::string_view(probe.name) == "help-idx";
       const bool source_map = std::string_view(probe.name) == "source-map";
       const std::string_view probe_name=probe.name;
-      const bool map_project=probe_name=="branch-line" || probe_name=="fold-line" ||
+      const bool map_project=probe_name=="branch-line" || probe_name=="label-line" ||
+          probe_name=="fold-line" ||
           probe_name=="inline-map" || probe_name=="call-frame" || probe_name=="frame-view" ||
           probe_name=="switch-map" || probe_name=="frame-line" || probe_name=="sub-reg" ||
           probe_name=="extern-map" || probe_name=="expression-map" ||
