@@ -4791,8 +4791,8 @@ publish a partial table. These are native failure checks, not claims
 about how the pinned system handles deliberately corrupted media.
 
 Source review establishes the corresponding compiler load boundary.
-The current `CInitCpp` calls `CmpLoadDefines` before `AsmHashLoad`; the
-reference's `CmpFillTables` and `cmp.ic_nop` setup remain incomplete.
+`CInitCpp` loads definitions, fills the lexer, operator and register
+tables and initializes `cmp.ic_nop` before `AsmHashLoad`.
 `AsmHashLoad` now initializes the disassembler's opcode views before
 publishing the dictionary. Native parts of Adam remain linked into the
 kernel. The original-startup images test the guest's execution of

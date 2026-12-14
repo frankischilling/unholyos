@@ -666,14 +666,16 @@ and all ten kernel system definition lists already exist. Adam's palette
 and DolDoc definitions, graphics contexts, the window manager, and user
 tasks have not been initialized yet.
 `CInitCpp` sets `CInitStatus` from zero to `-1` on entry and to `1`
-only if both `CmpLoadDefines` and `AsmHashLoad` succeed. KMain sets
+only after loading definitions, filling the compiler tables and building
+the assembler dictionary and disassembler views. KMain sets
 `RLF_COMPILER` only after the entry completes successfully and reports
 status `1`.
 
-This C++ entry does not reproduce all of pinned `Compiler/CMain.HC`'s
-`CInit`: it omits that routine's `CmpFillTables` and
-`cmp.ic_nop` setup. `AsmHashLoad` now calls `UAsmHashLoad` before publishing
-the opcode dictionary. GCC and Clang have built
+As in `Compiler/CMain.HC::CInit`, the initial `cmp.ic_nop` links point
+back to the node and its opcode is `IC_NOP1`. The assignment to
+`ic_class` reads a null slot because it runs before `AsmHashLoad`.
+`AsmHashLoad` calls `UAsmHashLoad` before publishing the opcode
+dictionary. GCC and Clang have built
 the separate module successfully, and both guest builds passed all seven
 focused compiler failure cases and the boot and startup matrices,
 including a cold boot of the ISO built in the guest.
@@ -763,14 +765,22 @@ execution and `Cmp`. The minimum signed values retain the reference's
 parenthesized negative expressions. The probe includes `KernelA.HH` when
 the compile environment needs those definitions, as in stock `Cmp`.
 
-The reference registers these primitives once in `AsmHashLoad` and
-stores their addresses in `cmp.internal_types`. The native compiler
-still initializes separate child hash tables on first use. The table
-migration restores the listed fields and registration inputs; shared
-compiler ownership, `CmpFillTables` and `cmp.ic_nop` remain unfinished.
-`Compiler/CInit.UCPP` registers `CCmpGlbls.compiled_lines` at its original
-offset. The preceding fields remain reserved for the reference's compiler
-tables. As in `Compiler/Lex.HC::LexGetChar`, the lexer counts newlines
+As in `Compiler/AsmInit.HC`, the last registration for a raw type wins.
+`cmp.internal_types[RT_I8]` points to `Bool` in `cmp.asm_hash` and
+`RT_PTR` shares the `I64i` entry. The native compiler still creates
+separately owned type records for temporary compilation scopes.
+Destroying a scope leaves the dictionary and its type slots intact.
+
+`Kernel/KernelACompiler.UHPP` preserves the 536-byte `CCmpGlbls` and
+56-byte `CUAsmGlbls` from `Kernel/KernelA.HH`. The 232-byte embedded
+`CIntermediateCode` uses a packed ABI record. The native optimizer
+continues to use indexed nodes. `Compiler/CInit.UCPP::CmpFillTables`
+builds the three character-pair tables for `Lex`, the packed precedence
+and opcode table for `PrsBinaryOp`, and the two register maps for
+`OptPass3`. The lexer uses the first two slash entries for block and
+line comments and the third for division assignment.
+`compiled_lines` remains at byte 528.
+As in `Compiler/Lex.HC::LexGetChar`, the lexer counts newlines
 from plain source and DolDoc entries before returning the character.
 
 `Compiler/UAsm.UCPP` follows `Compiler/UAsm.HC` to build separate
@@ -784,6 +794,13 @@ HolyC assembler selects that zero-length form and emits the zero count
 byte as its final opcode, as in `Compiler/Asm.HC`. The
 disassembler preserves the table's tie order, including the `XCHG`
 forms selected for `0x90` and the position of `FWAIT`.
+
+`Linux/Fixtures/CompilerTablesProbe.HC` checks every byte of the 924
+16/32-bit and 909 64-bit instruction records in sorted order through
+`uasm`. It also hashes all 295 entries of each operator and lexer
+table. Both VMware guests produced the same six hashes with one CPU
+and 1 GiB of RAM. `test-uasm-jit` and `test-uasm-aot` exercise the
+same checks through source execution and a loaded module.
 
 `Ui` uses the register and interrupt definition lists, preserves repeated
 segment overrides, and formats x87, absolute memory and branch operands.

@@ -250,6 +250,49 @@ struct CCompilerState
   std::string unresolved;
 };
 
+static void VerifyCompilerTables(CMonitor &vm, CCompilerState &state,
+                                 const CBootSymbols &symbols, uint64_t owner)
+{
+  const auto addr = symbols.exports.at("cmp"),
+             uasm = symbols.exports.at("uasm");
+  Check(addr >= state.payload_begin && addr + 536 <= state.payload_end &&
+            uasm >= state.payload_begin && uasm + 56 <= state.payload_end,
+        "Compiler tables fall outside the loaded module");
+  const auto c = ReadPhysical<67>(vm, addr);
+  const auto u = ReadPhysical<7>(vm, uasm);
+  if (state.init_started) {
+    Check(c[17] == addr + 136 && c[18] == addr + 136 && c[19] == 1 && !c[23],
+          "Invalid initial compiler NOP queue");
+    for (unsigned i = 46; i <= 49; i++)
+      state.data_used += VerifyCompilerAllocation(vm, c[i], owner, 0x127 * 4);
+    Check(c[50] == 6 && c[51] == 2 && c[53] == 0xCCC0 && c[54] == 0x3000,
+          "Compiler register counts or masks differ");
+    for (unsigned i = 55; i <= 56; i++)
+      state.data_used += VerifyCompilerAllocation(vm, c[i], owner, 16);
+    Check(ReadPhysical<2>(vm, c[55]) ==
+                  std::array<uint64_t, 2>{0x0F0E0B0A0706, 0} &&
+              ReadPhysical<2>(vm, c[56]) == std::array<uint64_t, 2>{0x0D0C, 0},
+          "Compiler register order differs");
+  }
+  if (!state.initialized) {
+    Check(std::all_of(c.begin(), c.begin() + 17, [](auto x) { return !x; }) &&
+              u == std::array<uint64_t, 7>{},
+          "Failed compiler published assembler tables");
+    return;
+  }
+  Check(c[0] && ReadPhysical<4>(vm, c[0])[1] == 1023 && u[2] == 924 &&
+            u[3] == 909 && u[4] == 0xC00880888880 && u[5] == 0xFE &&
+            u[6] == 0xF00000,
+        "Invalid assembler or disassembler tables");
+  state.data_used += VerifyCompilerAllocation(vm, u[0], owner, 924 * 8);
+  state.data_used += VerifyCompilerAllocation(vm, u[1], owner, 909 * 8);
+  for (const auto &type : compiler_internal_types) {
+    state.code_used += CompilerAllocationSize(5 * 128);
+    state.data_used +=
+        CompilerAllocationSize(std::string_view(type.name).size() + 1);
+  }
+}
+
 static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
                                       const std::string &output,
                                       const CBootMedia &media, CBootPhase phase,
@@ -496,6 +539,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   result.payload_end = image + patch;
   result.init_started = CompilerBound(phase);
   result.initialized = CompilerInitialized(phase);
+  VerifyCompilerTables(vm,result,symbols,owner);
   result.unresolved = unresolved;
   std::cout << "Verified compiler module " << size << " bytes, " << records.size()
             << " patch records, imports " << (bindings ? 16 : 0)

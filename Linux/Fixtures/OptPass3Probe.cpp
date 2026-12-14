@@ -1,5 +1,6 @@
 #include "../../Compiler/CompilerA.UHPP"
 
+#include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 #include <utility>
@@ -114,6 +115,18 @@ void AllocationProbe()
   Check(p.code[a].local_reg==arg.reg && p.code[h].local_reg==hot.reg &&
         p.code[d].local_reg==ptr.reg && p.code[f].local_reg==fixed.reg,
         "register operand tags");
+}
+
+void RegisterTableProbe()
+{
+  CProbe p;
+  auto &word = p.Member(p.i64, -8, REG_ALLOC);
+  p.Access(word);
+  std::swap(cmp.to_reg_vars_map[0], cmp.to_reg_vars_map[1]);
+  p.Run();
+  std::swap(cmp.to_reg_vars_map[0], cmp.to_reg_vars_map[1]);
+  Check(p.Promoted(word) && word.reg == 7,
+        "register order follows cmp.to_reg_vars_map");
 }
 
 void PressureProbe()
@@ -872,6 +885,8 @@ void LabelUseProbe()
 int main()
 {
   try {
+    Check(CmpFillTables(nullptr),"Compiler register tables");
+    RegisterTableProbe();
     AllocationProbe();
     PressureProbe();
     RankProbe();
@@ -891,6 +906,12 @@ int main()
     NamedAssemblyProbe();
     AssemblyLocalsProbe();
     LabelUseProbe();
+    std::free(cmp.to_reg_vars_map);
+    std::free(cmp.non_ptr_vars_map);
+    std::free(cmp.dual_U16_tokens1);
+    std::free(cmp.dual_U16_tokens2);
+    std::free(cmp.dual_U16_tokens3);
+    std::free(cmp.binary_ops);
     std::cout<<"OptPass3: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n';

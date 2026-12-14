@@ -48,7 +48,9 @@ enum CLexToken : int64_t
   TK_ELLIPSIS,
   TK_INS_BIN,
   TK_INS_BIN_SIZE,
+  TK_TKS_NUM,
 };
+static_assert(TK_TKS_NUM==0x127);
 
 enum CKeyword : int64_t
 {
@@ -429,6 +431,7 @@ constexpr size_t TypeSize(CRawType type)
 
 enum CICode : uint8_t
 {
+  IC_NOP1 = 0x01,
   IC_END_EXP = 0x02,
   IC_LABEL = 0x04,
   IC_RETURN_VAL = 0x08,
@@ -637,17 +640,10 @@ enum class CMemOp : uint8_t {
 };
 constexpr uint8_t CMEM_RIP=16;
 
-struct CCmpGlbls
-{
-  // The native optimizer uses the CIntermediateCode below. Keep the
-  // original space for the compiler tables so compiled_lines retains its ABI.
-  uint8_t tables[528];
-  int64_t compiled_lines;
-};
-
-static_assert(sizeof(CCmpGlbls) == 536 &&
-              offsetof(CCmpGlbls, compiled_lines) == 528);
 extern "C" CCmpGlbls cmp;
+extern "C" CUAsmGlbls uasm;
+bool CmpFillTables(CHeapCtrl *heap);
+bool CmpInitTables();
 bool CmpGlblsInit(CHashTable *table);
 int64_t HashEntrySize2(const CHash &entry);
 int64_t MemberLstSize(const CHashClass &cls);
@@ -690,7 +686,8 @@ struct CICTraceSpan
   size_t start,bytes;
 };
 
-constexpr uint16_t OPT_LOCAL_REGS=0xFCC0; // REGG_LOCAL_* in KernelA.HH.
+constexpr uint16_t REGG_LOCAL_VARS=0xCCC0, REGG_LOCAL_NON_PTR_VARS=0x3000;
+constexpr uint16_t OPT_LOCAL_REGS=REGG_LOCAL_VARS|REGG_LOCAL_NON_PTR_VARS;
 
 constexpr uint8_t ICLocalReg(const CIntermediateCode &node)
 {
@@ -986,11 +983,13 @@ enum CPrecedence : uint8_t
   PREC_MAX = 0x40,
 };
 
+constexpr unsigned ASSOCF_LEFT=1,ASSOCF_RIGHT=2,ASSOC_MASK=3;
+
 struct CBinaryOp
 {
   CICode code;
   uint8_t precedence;
-  bool right_assoc;
+  uint8_t assoc;
 };
 
 CBinaryOp PrsBinaryOp(int64_t token);

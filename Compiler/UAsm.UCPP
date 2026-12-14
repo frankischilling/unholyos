@@ -8,13 +8,7 @@ struct CInstSearchRange
   size_t first,last;
 };
 
-struct CUAsmGlbls
-{
-  const CInst **table_16_32,**table_64;
-  size_t table_16_32_entries,table_64_entries;
-  uint64_t ins64_arg_mask,signed_arg_mask,mem_arg_mask;
-};
-static CUAsmGlbls uasm;
+CUAsmGlbls uasm;
 static CInstSearchRange ranges_16_32[256],ranges_64[256];
 constexpr uint64_t INS64_ARG_MASK =
     0x0880888880ULL | (1ULL << ARGT_ST0) | (1ULL << ARGT_STI);

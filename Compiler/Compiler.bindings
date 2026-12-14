@@ -175,6 +175,7 @@ export GrPlot3BGuestHC __unholyos_holyc.GrPlot3BGuest
 export GrPlot3GuestHC __unholyos_holyc.GrPlot3Guest
 export internal_types_table internal_types_table
 export cmp cmp
+export uasm uasm
 export ProfTimerIntHC ProfTimerInt
 export ProfHC Prof
 export ProfCompareHC ProfCompare

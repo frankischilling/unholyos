@@ -6,6 +6,101 @@ extern "C" {
 CCmpGlbls cmp;
 }
 
+// Compiler/CInit.HC packs the second character or opcode into the low word.
+bool CmpFillTables(CHeapCtrl *heap)
+{
+  auto *regs = CAlloc(REG_REGS_NUM, heap);
+  auto *non_ptr = CAlloc(REG_REGS_NUM, heap);
+  auto tokens = [&] {
+    return reinterpret_cast<uint32_t *>(
+        CAlloc(TK_TKS_NUM * sizeof(uint32_t), heap));
+  };
+  auto *first = tokens(), *second = tokens(), *third = tokens(),
+       *ops = tokens();
+  if (!regs || !non_ptr || !first || !second || !third || !ops) {
+    Free(regs);
+    Free(non_ptr);
+    Free(first);
+    Free(second);
+    Free(third);
+    Free(ops);
+    return false;
+  }
+  cmp.to_reg_vars_map = regs;
+  cmp.non_ptr_vars_map = non_ptr;
+  cmp.reg_vars_mask = REGG_LOCAL_VARS;
+  cmp.non_ptr_vars_mask = REGG_LOCAL_NON_PTR_VARS;
+  for (unsigned i = 0; i < REG_REGS_NUM; i++) {
+    if (cmp.reg_vars_mask & (1 << i))
+      regs[cmp.num_reg_vars++] = i;
+    if (cmp.non_ptr_vars_mask & (1 << i))
+      non_ptr[cmp.num_non_ptr_vars++] = i;
+  }
+  cmp.dual_U16_tokens1 = first;
+  first['!'] = TK_NOT_EQU << 16 | '=';
+  first['&'] = TK_AND_AND << 16 | '&';
+  first['*'] = TK_MUL_EQU << 16 | '=';
+  first['+'] = TK_PLUS_PLUS << 16 | '+';
+  first['-'] = TK_DEREFERENCE << 16 | '>';
+  first['/'] = '*';
+  first[':'] = TK_DBL_COLON << 16 | ':';
+  first['<'] = TK_LESS_EQU << 16 | '=';
+  first['='] = TK_EQU_EQU << 16 | '=';
+  first['>'] = TK_GREATER_EQU << 16 | '=';
+  first['^'] = TK_XOR_EQU << 16 | '=';
+  first['|'] = TK_OR_OR << 16 | '|';
+  first['%'] = TK_MOD_EQU << 16 | '=';
+
+  cmp.dual_U16_tokens2 = second;
+  second['&'] = TK_AND_EQU << 16 | '=';
+  second['+'] = TK_ADD_EQU << 16 | '=';
+  second['-'] = TK_MINUS_MINUS << 16 | '-';
+  second['/'] = '/';
+  second['<'] = TK_SHL << 16 | '<';
+  second['>'] = TK_SHR << 16 | '>';
+  second['^'] = TK_XOR_XOR << 16 | '^';
+  second['|'] = TK_OR_EQU << 16 | '=';
+
+  cmp.dual_U16_tokens3 = third;
+  third['-'] = TK_SUB_EQU << 16 | '=';
+  third['/'] = TK_DIV_EQU << 16 | '=';
+
+  ops['`'] = (PREC_EXP | ASSOCF_RIGHT) << 16 | IC_POWER;
+  ops[TK_SHL] = (PREC_EXP | ASSOCF_LEFT) << 16 | IC_SHL;
+  ops[TK_SHR] = (PREC_EXP | ASSOCF_LEFT) << 16 | IC_SHR;
+  ops['*'] = PREC_MUL << 16 | IC_MUL;
+  ops['/'] = (PREC_MUL | ASSOCF_LEFT) << 16 | IC_DIV;
+  ops['%'] = (PREC_MUL | ASSOCF_LEFT) << 16 | IC_MOD;
+  ops['&'] = PREC_AND << 16 | IC_AND;
+  ops['^'] = PREC_XOR << 16 | IC_XOR;
+  ops['|'] = PREC_OR << 16 | IC_OR;
+  ops['+'] = PREC_ADD << 16 | IC_ADD;
+  ops['-'] = (PREC_ADD | ASSOCF_LEFT) << 16 | IC_SUB;
+  ops['<'] = PREC_CMP << 16 | IC_LESS;
+  ops['>'] = PREC_CMP << 16 | IC_GREATER;
+  ops[TK_LESS_EQU] = PREC_CMP << 16 | IC_LESS_EQU;
+  ops[TK_GREATER_EQU] = PREC_CMP << 16 | IC_GREATER_EQU;
+  ops[TK_EQU_EQU] = PREC_CMP2 << 16 | IC_EQU_EQU;
+  ops[TK_NOT_EQU] = PREC_CMP2 << 16 | IC_NOT_EQU;
+  ops[TK_AND_AND] = PREC_AND_AND << 16 | IC_AND_AND;
+  ops[TK_XOR_XOR] = PREC_XOR_XOR << 16 | IC_XOR_XOR;
+  ops[TK_OR_OR] = PREC_OR_OR << 16 | IC_OR_OR;
+  constexpr unsigned assign = (PREC_ASSIGN | ASSOCF_RIGHT) << 16;
+  ops['='] = assign | IC_ASSIGN;
+  ops[TK_SHL_EQU] = assign | IC_SHL_EQU;
+  ops[TK_SHR_EQU] = assign | IC_SHR_EQU;
+  ops[TK_MUL_EQU] = assign | IC_MUL_EQU;
+  ops[TK_DIV_EQU] = assign | IC_DIV_EQU;
+  ops[TK_MOD_EQU] = assign | IC_MOD_EQU;
+  ops[TK_AND_EQU] = assign | IC_AND_EQU;
+  ops[TK_OR_EQU] = assign | IC_OR_EQU;
+  ops[TK_XOR_EQU] = assign | IC_XOR_EQU;
+  ops[TK_ADD_EQU] = assign | IC_ADD_EQU;
+  ops[TK_SUB_EQU] = assign | IC_SUB_EQU;
+  cmp.binary_ops = ops;
+  return true;
+}
+
 // Diagnostic names from Terry A. Davis's Compiler/CInit.HC.
 static constexpr const char *intermediate_code_names[]{
     "END","NOP1","END_EXP","NOP2","LABEL",
@@ -62,18 +157,145 @@ const char *ICName(CICode code)
   return "";
 }
 
+struct CCmpField
+{
+  const char *name;
+  CHashClass *record, *type;
+  size_t offset, count = 0;
+};
+
+template <size_t N> static bool CmpFields(const CCmpField (&members)[N])
+{
+  auto *heap = CurrentTask()->data_heap;
+  for (const auto &member : members) {
+    auto *name = StrNew(member.name, heap);
+    auto *m = name
+                  ? MemberAdd(*member.record, name, *member.type, member.offset)
+                  : nullptr;
+    if (!m) {
+      Free(name);
+      return false;
+    }
+    if (member.count) {
+      auto *axis =
+          reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
+      if (!axis)
+        return false;
+      axis->cnt = member.count;
+      axis->total_cnt = 1;
+      m->dim.next = axis;
+      m->dim.total_cnt = member.count;
+      m->size = member.count * member.type->size;
+    }
+  }
+  return true;
+}
+
 bool CmpGlblsInit(CHashTable *table)
 {
-  auto *record = CmpKernelClass(table, "CCmpGlbls", sizeof(CCmpGlbls));
-  if (!record)
+  auto *reg = CmpKernelClass(table, "CHashReg", sizeof(CHashReg));
+  auto *inst = CmpKernelClass(table, "CInst", sizeof(CInst), false);
+  auto *op = CmpKernelClass(table, "CHashOpcode", sizeof(CHashOpcode));
+  auto *type = CmpKernelClass(table, "CICType", sizeof(CICType), false);
+  auto *arg = CmpKernelClass(table, "CICArg", sizeof(CICArg), false);
+  auto *tree =
+      CmpKernelClass(table, "CICTreeLinks", sizeof(CICTreeLinks), false);
+  auto *base = CmpKernelClass(table, "CIntermediateCodeBase",
+                              sizeof(CIntermediateCodeBase), false);
+  auto *ic = CmpKernelClass(table, "CIntermediateCode",
+                            sizeof(CIntermediateCodeABI), false);
+  auto *c = CmpKernelClass(table, "CCmpGlbls", sizeof(CCmpGlbls));
+  auto *u = CmpKernelClass(table, "CUAsmGlbls", sizeof(CUAsmGlbls), false);
+  if (!reg || !inst || !op || !type || !arg || !tree || !base || !ic || !c ||
+      !u)
     return false;
-  auto *name = StrNew("compiled_lines", CurrentTask()->data_heap);
-  if (!name || !MemberAdd(*record, name, *FindType("I64", table),
-                         offsetof(CCmpGlbls, compiled_lines))) {
-    Free(name);
-    return false;
-  }
-  return CmpKernelGlobal(table, "cmp", record, &cmp);
+  reg->base_class = op->base_class = FindType("CHash", table);
+  ic->base_class = base;
+  type->raw_type = RT_U16;
+  auto *cls = FindType("CHashClass", table) + 1;
+  auto *u8 = FindType("U8", table);
+  auto *u16 = FindType("U16", table);
+  auto *i16 = FindType("I16", table);
+  auto *u32 = FindType("U32", table);
+  auto *i64 = FindType("I64", table);
+  const CCmpField fields[]{
+      {"reg_num", reg, u8, offsetof(CHashReg, reg_num)},
+      {"reg_type", reg, u8, offsetof(CHashReg, reg_type)},
+      {"ins_entry_num", inst, u8, offsetof(CInst, ins_entry_num)},
+      {"opcode_cnt", inst, u8, offsetof(CInst, opcode_cnt)},
+      {"opcode", inst, u8, offsetof(CInst, opcode), 4},
+      {"flags", inst, u16, offsetof(CInst, flags)},
+      {"slash_val", inst, u8, offsetof(CInst, slash_val)},
+      {"uasm_slash_val", inst, u8, offsetof(CInst, uasm_slash_val)},
+      {"opcode_modifier", inst, u8, offsetof(CInst, opcode_modifier)},
+      {"arg1", inst, u8, offsetof(CInst, arg1)},
+      {"arg2", inst, u8, offsetof(CInst, arg2)},
+      {"size1", inst, u8, offsetof(CInst, size1)},
+      {"size2", inst, u8, offsetof(CInst, size2)},
+      {"pad", inst, u8, offsetof(CInst, pad)},
+      {"inst_entry_cnt", op, u16, offsetof(CHashOpcode, inst_entry_cnt)},
+      {"oc_flags", op, u16, offsetof(CHashOpcode, oc_flags)},
+      {"pad", op, u16, offsetof(CHashOpcode, pad), 2},
+      {"ins", op, inst, offsetof(CHashOpcode, ins), 1},
+      {"raw_type", type, u8, offsetof(CICType, raw_type)},
+      {"mode", type, u8, offsetof(CICType, mode)},
+      {"type", arg, type, offsetof(CICArg, type)},
+      {"reg", arg, u16, offsetof(CICArg, reg)},
+      {"disp", arg, i64, offsetof(CICArg, disp)},
+      {"arg1_class", tree, cls, offsetof(CICTreeLinks, arg1_class)},
+      {"arg2_class", tree, cls, offsetof(CICTreeLinks, arg2_class)},
+      {"arg1_tree", tree, ic + 1, offsetof(CICTreeLinks, arg1_tree)},
+      {"arg2_tree", tree, ic + 1, offsetof(CICTreeLinks, arg2_tree)},
+      {"class2", tree, cls, offsetof(CICTreeLinks, class2)},
+      {"next", base, ic + 1, offsetof(CIntermediateCodeBase, next)},
+      {"last", base, ic + 1, offsetof(CIntermediateCodeBase, last)},
+      {"ic_code", base, u16, offsetof(CIntermediateCodeBase, ic_code)},
+      {"ic_precedence", base, u16,
+       offsetof(CIntermediateCodeBase, ic_precedence)},
+      {"ic_cnt", base, i16, offsetof(CIntermediateCodeBase, ic_cnt)},
+      {"ic_last_start", base, i16,
+       offsetof(CIntermediateCodeBase, ic_last_start)},
+      {"ic_flags", ic, i64, offsetof(CIntermediateCodeABI, ic_flags)},
+      {"ic_data", ic, i64, offsetof(CIntermediateCodeABI, ic_data)},
+      {"ic_line", ic, i64, offsetof(CIntermediateCodeABI, ic_line)},
+      {"ic_class", ic, cls, offsetof(CIntermediateCodeABI, ic_class)},
+      {"ic_class2", ic, cls, offsetof(CIntermediateCodeABI, ic_class2)},
+      {"arg1", ic, arg, offsetof(CIntermediateCodeABI, arg1)},
+      {"arg2", ic, arg, offsetof(CIntermediateCodeABI, arg2)},
+      {"res", ic, arg, offsetof(CIntermediateCodeABI, res)},
+      {"arg1_type_pointed_to", ic, u8,
+       offsetof(CIntermediateCodeABI, arg1_type_pointed_to)},
+      {"ic_body", ic, u8, offsetof(CIntermediateCodeABI, ic_body), 0x83},
+      {"t", ic, tree, offsetof(CIntermediateCodeABI, t)},
+      {"asm_hash", c, FindType("CHashTable", table) + 1,
+       offsetof(CCmpGlbls, asm_hash)},
+      {"internal_types", c, cls, offsetof(CCmpGlbls, internal_types),
+       RT_RTS_NUM},
+      {"ic_nop", c, ic, offsetof(CCmpGlbls, ic_nop)},
+      {"dual_U16_tokens1", c, u32 + 1, offsetof(CCmpGlbls, dual_U16_tokens1)},
+      {"dual_U16_tokens2", c, u32 + 1, offsetof(CCmpGlbls, dual_U16_tokens2)},
+      {"dual_U16_tokens3", c, u32 + 1, offsetof(CCmpGlbls, dual_U16_tokens3)},
+      {"binary_ops", c, u32 + 1, offsetof(CCmpGlbls, binary_ops)},
+      {"num_reg_vars", c, i64, offsetof(CCmpGlbls, num_reg_vars)},
+      {"num_non_ptr_vars", c, i64, offsetof(CCmpGlbls, num_non_ptr_vars)},
+      {"stk_tmps_mask", c, i64, offsetof(CCmpGlbls, stk_tmps_mask)},
+      {"reg_vars_mask", c, i64, offsetof(CCmpGlbls, reg_vars_mask)},
+      {"non_ptr_vars_mask", c, i64, offsetof(CCmpGlbls, non_ptr_vars_mask)},
+      {"to_reg_vars_map", c, u8 + 1, offsetof(CCmpGlbls, to_reg_vars_map)},
+      {"non_ptr_vars_map", c, u8 + 1, offsetof(CCmpGlbls, non_ptr_vars_map)},
+      {"size_arg_mask", c, i64, offsetof(CCmpGlbls, size_arg_mask), 9},
+      {"compiled_lines", c, i64, offsetof(CCmpGlbls, compiled_lines)},
+      {"table_16_32", u, inst + 2, offsetof(CUAsmGlbls, table_16_32)},
+      {"table_64", u, inst + 2, offsetof(CUAsmGlbls, table_64)},
+      {"table_16_32_entries", u, i64,
+       offsetof(CUAsmGlbls, table_16_32_entries)},
+      {"table_64_entries", u, i64, offsetof(CUAsmGlbls, table_64_entries)},
+      {"ins64_arg_mask", u, i64, offsetof(CUAsmGlbls, ins64_arg_mask)},
+      {"signed_arg_mask", u, i64, offsetof(CUAsmGlbls, signed_arg_mask)},
+      {"mem_arg_mask", u, i64, offsetof(CUAsmGlbls, mem_arg_mask)},
+  };
+  return CmpFields(fields) && CmpKernelGlobal(table, "cmp", c, &cmp) &&
+         CmpKernelGlobal(table, "uasm", u, &uasm, 0, nullptr, nullptr, false);
 }
 
 bool CmpLexData(CHashTable *table, CHashClass *task)
@@ -90,13 +312,7 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
   auto *generic=FindType("CHashGeneric",table)+1;
   auto *doc=FindType("CDoc",table)+1;
   auto *entry=FindType("CDocEntry",table)+1;
-  auto *heap=CurrentTask()->data_heap;
-  const struct
-  {
-    const char *name;
-    CHashClass *record,*type;
-    size_t offset,count=0;
-  } members[]{
+  const CCmpField members[]{
     {"next",file,file+1,offsetof(CLexFile,next)},
     {"buf",file,u8+1,offsetof(CLexFile,buf)},
     {"buf_ptr",file,u8+1,offsetof(CLexFile,buf_ptr)},
@@ -142,25 +358,7 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
     {"next_cc",task,cc+1,offsetof(CTask,next_cc)},
     {"last_cc",task,cc+1,offsetof(CTask,last_cc)},
   };
-  for (const auto &member : members) {
-    auto *name=StrNew(member.name,heap);
-    auto *m=name ? MemberAdd(*member.record,name,*member.type,member.offset) : nullptr;
-    if (!m) {
-      Free(name);
-      return false;
-    }
-    if (member.count) {
-      auto *axis=reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim),heap));
-      if (!axis)
-        return false;
-      axis->cnt=member.count;
-      axis->total_cnt=1;
-      m->dim.next=axis;
-      m->dim.total_cnt=member.count;
-      m->size=member.count*member.type->size;
-    }
-  }
-  return true;
+  return CmpFields(members);
 }
 
 // TempleOS Compiler/CInit.HC, internal_types_table (Terry A. Davis).

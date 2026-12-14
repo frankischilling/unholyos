@@ -375,18 +375,17 @@ static void OptRegAdd(COptRegPlan &plan,CMemberLst &m,uint8_t reg)
   plan.regs[pos]={&m,m.offset,reg,m.reg==REG_UNDEF || m.reg==REG_ALLOC};
 }
 
-template<size_t N>
 static void OptRegAssign(COptRegPlan &plan,COptMemberVar *mv,size_t count,
-                         const uint8_t (&regs)[N],bool non_ptr)
+                         const uint8_t *regs,size_t num_regs,bool non_ptr)
 {
   size_t pos=0;
-  for (size_t i=0;i<count && pos<N;i++) {
+  for (size_t i=0;i<count && pos<num_regs;i++) {
     auto &m=*mv[i].m;
     if (!mv[i].offset_start || (non_ptr && m.member_class->ptr_stars_cnt))
       continue;
-    while (pos<N && OptRegUsed(plan,nullptr,regs[pos]))
+    while (pos<num_regs && OptRegUsed(plan,nullptr,regs[pos]))
       ++pos;
-    if (pos<N) {
+    if (pos<num_regs) {
       OptRegAdd(plan,m,regs[pos++]);
       mv[i].offset_start=0;
     }
@@ -432,11 +431,9 @@ static void OptRegVars(const CIntermediateCode *code,uint32_t count,
     }
     mv[j++]=mv[i];
   }
-  constexpr uint8_t reg_vars[]{6,7,10,11,14,15};
-  constexpr uint8_t non_ptr_vars[]{12,13};
-  if (j>sizeof(reg_vars))
-    OptRegAssign(plan,mv,j,non_ptr_vars,true);
-  OptRegAssign(plan,mv,j,reg_vars,false);
+  if (j>size_t(cmp.num_reg_vars))
+    OptRegAssign(plan,mv,j,cmp.non_ptr_vars_map,cmp.num_non_ptr_vars,true);
+  OptRegAssign(plan,mv,j,cmp.to_reg_vars_map,cmp.num_reg_vars,false);
   if (mv!=local)
     Free(mv);
 }
