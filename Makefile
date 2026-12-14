@@ -7,12 +7,12 @@ HOSTCXX := g++
 QEMU := qemu-system-x86_64
 QEMU_AUDIODEV ?= sdl,id=spk
 HOSTCXXFLAGS := -std=c++20 -O2 -Wall -Wextra -Werror
-KERNEL_A_HEADERS := Kernel/KernelA.hpp Kernel/KernelAMultiProc.hpp Kernel/KernelAGraphics.hpp Kernel/KernelAPoints.hpp
+KERNEL_A_HEADERS := Kernel/KernelA.UHPP Kernel/KernelAMultiProc.UHPP Kernel/KernelAGraphics.UHPP Kernel/KernelAPoints.UHPP
 KERNEL_SOURCE_LISTS := Kernel/BlkDev/MakeBlkDev.mk Kernel/Mem/MakeMem.mk Kernel/SerialDev/MakeSerialDev.mk Adam/Opt/Boot/MakeBoot.mk
 ADAM_SOURCE_LISTS := Adam/AutoComplete/MakeAC.mk Adam/ABlkDev/MakeABlkDev.mk Adam/Opt/Utils/MakeUtils.mk
 include $(KERNEL_SOURCE_LISTS) $(ADAM_SOURCE_LISTS)
 
-CXXFLAGS := -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie \
+CXXFLAGS := -x c++ -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie \
 	-fno-exceptions -fno-rtti -fno-stack-protector -fno-asynchronous-unwind-tables \
 	-mno-red-zone -mgeneral-regs-only -MMD -MP
 KERNEL_CXXFLAGS = $(CXXFLAGS:-Os=-Oz)
@@ -26,23 +26,23 @@ ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KU
 	$(KERNEL_MEM_ASM) $(KERNEL_SERIAL_ASM) $(KERNEL_BOOT_ASM) $(ADAM_BLKDEV_ASM) Adam/Training.asm Adam/Win.asm \
 	Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Snd/SndMusic.asm Adam/Snd/SndEffects.asm Adam/Gr/GrAsm.asm Adam/Gr/GrDC.asm Adam/Gr/GrPrimatives.asm Adam/Gr/GrTextBase.asm Adam/Gr/GrScrn.asm Adam/Gr/ScrnCast.asm Adam/Gr/SpriteNew.asm Adam/Gr/GrSpritePlot.asm \
 	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocRecalc.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm $(KERNEL_UTILS_ASM) Adam/Opt/Utils/FileBMP.asm
-CXX_SRC := Kernel/KMain.cpp Kernel/KGlbls.cpp Kernel/KInts.cpp Kernel/KMisc.cpp Kernel/KDbg.cpp Kernel/MultiProc.cpp Kernel/Display.cpp Kernel/FontStd.cpp Kernel/FontCyrillic.cpp Kernel/SerialDev/Serial.cpp \
-	Kernel/KTask.cpp Kernel/Sched.cpp Kernel/KHashA.cpp Kernel/KHashB.cpp Kernel/KLoad.cpp Kernel/KLoadExports.cpp Kernel/KMathB.cpp Kernel/StrA.cpp \
-	Kernel/KDataTypes.cpp Kernel/KDate.cpp Kernel/KExcept.cpp Kernel/KExts.cpp Kernel/QSort.cpp \
-	Kernel/StrPrint.cpp Kernel/FunSeg.cpp Kernel/KDefine.cpp Kernel/KeyDev.cpp Kernel/StrB.cpp Kernel/StrScan.cpp \
-	Kernel/EdLite.cpp Kernel/Job.cpp Kernel/JobWait.cpp $(KERNEL_SERIAL_SRC) \
-	Kernel/PCIBIOS.cpp $(KERNEL_MEM_SRC) $(KERNEL_BLKDEV_SRC) Kernel/Compress.cpp \
-	Adam/AMouse.cpp Adam/ADbg.cpp Adam/ARegistry.cpp Adam/InsReg.cpp Adam/Host.cpp Adam/Training.cpp Adam/InFile.cpp Adam/ASnd.cpp Adam/Snd/SndMath.cpp Adam/Snd/SndMusic.cpp Adam/Snd/SndEffects.cpp Adam/Snd/SndFile.cpp Adam/God/GodExt.cpp Adam/God/GodBible.cpp Adam/God/HolySpirit.cpp Adam/God/GodSong.cpp Adam/God/GodDoodle.cpp Adam/AHash.cpp Adam/TaskSettings.cpp Adam/CPURep.cpp Adam/DevInfo.cpp $(ADAM_AC_SRC) Adam/Ctrls/CtrlsA.cpp Adam/Ctrls/CtrlsBttn.cpp Adam/Menu.cpp Adam/Win.cpp Adam/WinMgr.cpp Adam/WallPaper.cpp Adam/Gr/GrGlbls.cpp Adam/Gr/GrPalette.cpp Adam/Gr/GrDC.cpp Adam/Gr/GrInitB.cpp Adam/Gr/GrMath.cpp \
-	Adam/AutoComplete/ACDictGen.cpp Adam/Gr/GrBitMap.cpp Adam/Gr/GrPrimatives.cpp Adam/Gr/GrComposites.cpp Adam/Gr/GrScrn.cpp Adam/Gr/GrEnd.cpp Adam/Gr/GrTextBase.cpp \
-	Adam/Gr/SpriteNew.cpp Adam/Gr/GrSpritePlot.cpp Adam/Gr/SpriteCode.cpp Adam/Gr/ScrnCast.cpp \
-	Adam/DolDoc/DocNew.cpp Adam/DolDoc/DocDblBuf.cpp Adam/DolDoc/DocHighlight.cpp Adam/DolDoc/DocRecalc.cpp Adam/DolDoc/DocRecalcLib.cpp \
-	Adam/DolDoc/DocPlain.cpp Adam/DolDoc/DocBin.cpp Adam/DolDoc/DocPutS.cpp Adam/DolDoc/DocFile.cpp Adam/DolDoc/DocClipBoard.cpp Adam/DolDoc/DocTree.cpp \
-	Adam/DolDoc/DocChar.cpp Adam/DolDoc/DocPutKey.cpp Adam/DolDoc/DocRun.cpp Adam/DolDoc/DocMacro.cpp Adam/DolDoc/DocInit.cpp Adam/DolDoc/MakeDoc.cpp \
-	Adam/DolDoc/DocGet.cpp Adam/DolDoc/DocForm.cpp Adam/DolDoc/DocEd.cpp Adam/DolDoc/DocFind.cpp Adam/DolDoc/DocLink.cpp Adam/DolDoc/DocPopUp.cpp Adam/DolDoc/DocGr.cpp Adam/DolDoc/DocTerm.cpp \
+CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.UCPP Kernel/KDbg.UCPP Kernel/MultiProc.UCPP Kernel/Display.UCPP Kernel/FontStd.UCPP Kernel/FontCyrillic.UCPP Kernel/SerialDev/Serial.UCPP \
+	Kernel/KTask.UCPP Kernel/Sched.UCPP Kernel/KHashA.UCPP Kernel/KHashB.UCPP Kernel/KLoad.UCPP Kernel/KLoadExports.UCPP Kernel/KMathB.UCPP Kernel/StrA.UCPP \
+	Kernel/KDataTypes.UCPP Kernel/KDate.UCPP Kernel/KExcept.UCPP Kernel/KExts.UCPP Kernel/QSort.UCPP \
+	Kernel/StrPrint.UCPP Kernel/FunSeg.UCPP Kernel/KDefine.UCPP Kernel/KeyDev.UCPP Kernel/StrB.UCPP Kernel/StrScan.UCPP \
+	Kernel/EdLite.UCPP Kernel/Job.UCPP Kernel/JobWait.UCPP $(KERNEL_SERIAL_SRC) \
+	Kernel/PCIBIOS.UCPP $(KERNEL_MEM_SRC) $(KERNEL_BLKDEV_SRC) Kernel/Compress.UCPP \
+	Adam/AMouse.UCPP Adam/ADbg.UCPP Adam/ARegistry.UCPP Adam/InsReg.UCPP Adam/Host.UCPP Adam/Training.UCPP Adam/InFile.UCPP Adam/ASnd.UCPP Adam/Snd/SndMath.UCPP Adam/Snd/SndMusic.UCPP Adam/Snd/SndEffects.UCPP Adam/Snd/SndFile.UCPP Adam/God/GodExt.UCPP Adam/God/GodBible.UCPP Adam/God/HolySpirit.UCPP Adam/God/GodSong.UCPP Adam/God/GodDoodle.UCPP Adam/AHash.UCPP Adam/TaskSettings.UCPP Adam/CPURep.UCPP Adam/DevInfo.UCPP $(ADAM_AC_SRC) Adam/Ctrls/CtrlsA.UCPP Adam/Ctrls/CtrlsBttn.UCPP Adam/Menu.UCPP Adam/Win.UCPP Adam/WinMgr.UCPP Adam/WallPaper.UCPP Adam/Gr/GrGlbls.UCPP Adam/Gr/GrPalette.UCPP Adam/Gr/GrDC.UCPP Adam/Gr/GrInitB.UCPP Adam/Gr/GrMath.UCPP \
+	Adam/AutoComplete/ACDictGen.UCPP Adam/Gr/GrBitMap.UCPP Adam/Gr/GrPrimatives.UCPP Adam/Gr/GrComposites.UCPP Adam/Gr/GrScrn.UCPP Adam/Gr/GrEnd.UCPP Adam/Gr/GrTextBase.UCPP \
+	Adam/Gr/SpriteNew.UCPP Adam/Gr/GrSpritePlot.UCPP Adam/Gr/SpriteCode.UCPP Adam/Gr/ScrnCast.UCPP \
+	Adam/DolDoc/DocNew.UCPP Adam/DolDoc/DocDblBuf.UCPP Adam/DolDoc/DocHighlight.UCPP Adam/DolDoc/DocRecalc.UCPP Adam/DolDoc/DocRecalcLib.UCPP \
+	Adam/DolDoc/DocPlain.UCPP Adam/DolDoc/DocBin.UCPP Adam/DolDoc/DocPutS.UCPP Adam/DolDoc/DocFile.UCPP Adam/DolDoc/DocClipBoard.UCPP Adam/DolDoc/DocTree.UCPP \
+	Adam/DolDoc/DocChar.UCPP Adam/DolDoc/DocPutKey.UCPP Adam/DolDoc/DocRun.UCPP Adam/DolDoc/DocMacro.UCPP Adam/DolDoc/DocInit.UCPP Adam/DolDoc/MakeDoc.UCPP \
+	Adam/DolDoc/DocGet.UCPP Adam/DolDoc/DocForm.UCPP Adam/DolDoc/DocEd.UCPP Adam/DolDoc/DocFind.UCPP Adam/DolDoc/DocLink.UCPP Adam/DolDoc/DocPopUp.UCPP Adam/DolDoc/DocGr.UCPP Adam/DolDoc/DocTerm.UCPP \
 	$(ADAM_BLKDEV_SRC) \
-	$(KERNEL_UTILS_SRC) Adam/Opt/Utils/FileBMP.cpp \
-	$(KERNEL_BOOT_SRC) StartOS.cpp
-CXX_SRC += Compiler/CHashSize.cpp
+	$(KERNEL_UTILS_SRC) Adam/Opt/Utils/FileBMP.UCPP \
+	$(KERNEL_BOOT_SRC) StartOS.UCPP
+CXX_SRC += Compiler/CHashSize.UCPP
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm $(COMPILER_BLKDEV_ASM) $(COMPILER_AC_ASM) Adam/Ctrls/CtrlsA.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocRecalcLib.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteBitMap.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm Adam/WinMgr.asm
@@ -51,27 +51,27 @@ COMPILER_ASM_SRC += HomeWrappers.asm HomeKeyPlugIns.asm $(COMPILER_BOOT_ASM)
 COMPILER_ASM_SRC += $(COMPILER_UTILS_ASM)
 COMPILER_ASM_SRC += Adam/Gr/GrBitMapDepth.asm Adam/Gr/GrPrimativesPoints.asm Adam/WinRegistry.asm
 COMPILER_ASM_SRC += Adam/ABlkDev/ADskADump.asm Adam/AMath.asm Adam/AMem.asm Adam/TaskRep.asm Adam/AMathODE.asm
-COMPILER_CXX_SRC := Compiler/CInit.cpp Compiler/CMain.cpp Compiler/Asm.cpp Compiler/AsmResolve.cpp Compiler/AsmLib.cpp Compiler/CHash.cpp Compiler/CExcept.cpp Compiler/CMisc.cpp Compiler/Lex.cpp Compiler/LexLib.cpp Compiler/AsmInit.cpp Compiler/KernelRecords.cpp Compiler/AdamRecords.cpp Compiler/RuntimeHeaders.cpp Compiler/PrsLib.cpp \
-	Compiler/PrsExp.cpp Compiler/PrsStmt.cpp Compiler/PrsVar.cpp Compiler/OptLib.cpp Compiler/OptPass012.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptPass5.cpp Compiler/OptPass6.cpp Compiler/OptPass789A.cpp Compiler/CExts.cpp Compiler/BackLib.cpp Compiler/BackA.cpp Compiler/BackB.cpp Compiler/BackFA.cpp Compiler/BackFB.cpp Compiler/BackC.cpp Compiler/UAsm.cpp Compiler/ODERecords.cpp \
-	Adam/DolDoc/DocCodeTools.cpp Adam/DolDoc/DocCodeToolsLex.cpp Adam/DolDoc/DocPlainFlags.cpp Adam/DolDoc/DocPutKeyDesc.cpp Adam/Ctrls/CtrlsSlider.cpp Adam/Ctrls/CtrlsSliderTemplate.cpp Adam/Gr/SpriteCodeParse.cpp Adam/Gr/SpriteEd.cpp \
-	Adam/Gr/SpriteMain.cpp Adam/Gr/SpriteBitMap.cpp Adam/Gr/SpriteMesh.cpp Adam/Gr/SpriteSideBar.cpp $(COMPILER_BLKDEV_SRC) Adam/DolDoc/DocGetStr.cpp Adam/DolDoc/DocPopUpGet.cpp Adam/DolDoc/DocWidgetWiz.cpp Adam/MakeAdam.cpp Adam/Gr/MakeGr.cpp
-COMPILER_CXX_SRC += Adam/MenuParse.cpp Adam/ADefine.cpp Adam/DolDoc/DocHex.cpp Adam/DolDoc/DocPutSExtras.cpp Adam/DolDoc/DocFileStream.cpp Adam/DolDoc/DocFileLines.cpp Adam/DolDoc/DocDblBufOps.cpp Adam/Gr/GrInitA.cpp Kernel/BlkDev/DskCDDVDImage.cpp MakeHome.cpp HomeLocalize.cpp HomeSys.cpp
-COMPILER_CXX_SRC += Adam/DolDoc/MakeDocHelp.cpp Adam/Ctrls/MakeCtrls.cpp Adam/God/MakeGod.cpp
-COMPILER_CXX_SRC += HomeWrappers.cpp HomeKeyPlugIns.cpp $(COMPILER_BOOT_SRC)
+COMPILER_CXX_SRC := Compiler/CInit.UCPP Compiler/CMain.UCPP Compiler/Asm.UCPP Compiler/AsmResolve.UCPP Compiler/AsmLib.UCPP Compiler/CHash.UCPP Compiler/CExcept.UCPP Compiler/CMisc.UCPP Compiler/Lex.UCPP Compiler/LexLib.UCPP Compiler/AsmInit.UCPP Compiler/KernelRecords.UCPP Compiler/AdamRecords.UCPP Compiler/RuntimeHeaders.UCPP Compiler/PrsLib.UCPP \
+	Compiler/PrsExp.UCPP Compiler/PrsStmt.UCPP Compiler/PrsVar.UCPP Compiler/OptLib.UCPP Compiler/OptPass012.UCPP Compiler/OptPass3.UCPP Compiler/OptPass4.UCPP Compiler/OptPass5.UCPP Compiler/OptPass6.UCPP Compiler/OptPass789A.UCPP Compiler/CExts.UCPP Compiler/BackLib.UCPP Compiler/BackA.UCPP Compiler/BackB.UCPP Compiler/BackFA.UCPP Compiler/BackFB.UCPP Compiler/BackC.UCPP Compiler/UAsm.UCPP Compiler/ODERecords.UCPP \
+	Adam/DolDoc/DocCodeTools.UCPP Adam/DolDoc/DocCodeToolsLex.UCPP Adam/DolDoc/DocPlainFlags.UCPP Adam/DolDoc/DocPutKeyDesc.UCPP Adam/Ctrls/CtrlsSlider.UCPP Adam/Ctrls/CtrlsSliderTemplate.UCPP Adam/Gr/SpriteCodeParse.UCPP Adam/Gr/SpriteEd.UCPP \
+	Adam/Gr/SpriteMain.UCPP Adam/Gr/SpriteBitMap.UCPP Adam/Gr/SpriteMesh.UCPP Adam/Gr/SpriteSideBar.UCPP $(COMPILER_BLKDEV_SRC) Adam/DolDoc/DocGetStr.UCPP Adam/DolDoc/DocPopUpGet.UCPP Adam/DolDoc/DocWidgetWiz.UCPP Adam/MakeAdam.UCPP Adam/Gr/MakeGr.UCPP
+COMPILER_CXX_SRC += Adam/MenuParse.UCPP Adam/ADefine.UCPP Adam/DolDoc/DocHex.UCPP Adam/DolDoc/DocPutSExtras.UCPP Adam/DolDoc/DocFileStream.UCPP Adam/DolDoc/DocFileLines.UCPP Adam/DolDoc/DocDblBufOps.UCPP Adam/Gr/GrInitA.UCPP Kernel/BlkDev/DskCDDVDImage.UCPP MakeHome.UCPP HomeLocalize.UCPP HomeSys.UCPP
+COMPILER_CXX_SRC += Adam/DolDoc/MakeDocHelp.UCPP Adam/Ctrls/MakeCtrls.UCPP Adam/God/MakeGod.UCPP
+COMPILER_CXX_SRC += HomeWrappers.UCPP HomeKeyPlugIns.UCPP $(COMPILER_BOOT_SRC)
 COMPILER_CXX_SRC += $(COMPILER_UTILS_SRC)
-COMPILER_CXX_SRC += Adam/Gr/GrBitMapDepth.cpp Adam/WinRegistry.cpp
-COMPILER_CXX_SRC += Adam/ABlkDev/ADskADump.cpp Adam/AMath.cpp Adam/AMem.cpp Adam/TaskRep.cpp Adam/AMathODE.cpp
+COMPILER_CXX_SRC += Adam/Gr/GrBitMapDepth.UCPP Adam/WinRegistry.UCPP
+COMPILER_CXX_SRC += Adam/ABlkDev/ADskADump.UCPP Adam/AMath.UCPP Adam/AMem.UCPP Adam/TaskRep.UCPP Adam/AMathODE.UCPP
 WINMGR_KERNEL_OBJ := $(BUILD)/Adam/WinMgrKernel.asm.o
 ODE_KERNEL_OBJ := $(BUILD)/Adam/AMathODEKernel.asm.o
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(WINMGR_KERNEL_OBJ) $(ODE_KERNEL_OBJ)
-CXX_OBJ := $(CXX_SRC:%.cpp=$(BUILD)/%.o)
+CXX_OBJ := $(CXX_SRC:%.UCPP=$(BUILD)/%.o)
 TEST_STARTUP_OBJ := $(BUILD)/Linux/KernelTest/Kernel/KMain.o $(BUILD)/Linux/KernelTest/StartOS.o
 TEST_PROBE_OBJ := $(GUEST_TEST_SRC:%.cpp=$(BUILD)/%.o)
 TEST_ASM_OBJ := $(ASM_OBJ) $(GUEST_TEST_ASM_SRC:%.asm=$(BUILD)/%.asm.o)
 TEST_CXX_OBJ := $(subst $(BUILD)/StartOS.o,$(BUILD)/Linux/KernelTest/StartOS.o,\
 	$(subst $(BUILD)/Kernel/KMain.o,$(BUILD)/Linux/KernelTest/Kernel/KMain.o,$(CXX_OBJ))) $(TEST_PROBE_OBJ)
 COMPILER_ASM_OBJ := $(COMPILER_ASM_SRC:%.asm=$(BUILD)/%.asm.o)
-COMPILER_CXX_OBJ := $(COMPILER_CXX_SRC:%.cpp=$(BUILD)/%.o)
+COMPILER_CXX_OBJ := $(COMPILER_CXX_SRC:%.UCPP=$(BUILD)/%.o)
 COMPILER_OBJECT := $(BUILD)/Compiler/Compiler.o
 COMPILER_MODULE := $(BUILD)/Compiler/Compiler.BIN
 COMPILER_BINDINGS := Compiler/Compiler.bindings
@@ -85,7 +85,7 @@ COMPILER_MAP := $(BUILD)/Compiler/Compiler.MAP
 NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
 NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) Kernel/KernelA.inc \
 	Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc \
-	$(patsubst ./%,%,$(wildcard $(addsuffix *.hpp,$(sort $(dir $(NATIVE_CODE)))))))
+	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(sort $(dir $(NATIVE_CODE)))))))
 NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES)
 NATIVE_MAP_ARGS := --compress-at Kernel/Kernel.MAP.Z $(KERNEL_MAP) \
 	--compress-at Compiler/Compiler.MAP.Z $(COMPILER_MAP) \
@@ -178,7 +178,7 @@ STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
 STORAGE_SERVICES_PROBES += Linux/Fixtures/TreeErrorProbe.HC
 FILE_BMP_PROBE := Linux/Fixtures/FileBMPProbe.HC
 FILE_BMP_TEST_ISO := $(BUILD)/file-bmp-test.iso
-FILE_DIFF_PROBE := Linux/Fixtures/FileDiffProbe.HC
+FILE_DIFF_PROBE := Linux/Fixtures/FileDiffProbe.HC Linux/Fixtures/UnholyCPPSource.HC
 FILE_DIFF_TEST_ISO := $(BUILD)/file-diff-test.iso
 DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallbacksBuild.HC DocDblBufProbe.HC DocFormCursorProbe.HC DocLayoutProbe.HC DocFileLinesProbe.HC DocCodeLexProbe.HC DocTagLengthProbe.HC DocPruneProbe.HC DocWrapRunsProbe.HC DocColumnRefreshProbe.HC)
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocCompilerQueueProbe.HC Linux/Fixtures/DocDefinesProbe.HC Linux/Fixtures/DocTagSettingsProbe.HC Linux/Fixtures/DocRefreshWaitProbe.HC Linux/Fixtures/DocOrdinaryLayoutProbe.HC
@@ -556,7 +556,7 @@ $(BUILD)/Linux/KernelCfgTest.asm.o $(BUILD)/Linux/KernelCfgExplicitTest.asm.o: K
 		-D'KCFG_HOME_DIR="::/Account"' -DKCFG_CACHE_MIN=32768 -DKCFG_CACHE_MAX=32768 \
 		-DKCFG_CACHE_LIMIT=0x80000000 -f elf64 -o $@ $<
 
-$(BUILD)/Linux/TestKernelCfg: Linux/TestKernelCfg.cpp Kernel/KCfg.hpp $(BUILD)/Linux/KernelCfgTest.asm.o
+$(BUILD)/Linux/TestKernelCfg: Linux/TestKernelCfg.cpp Kernel/KCfg.UHPP $(BUILD)/Linux/KernelCfgTest.asm.o
 	$(HOSTCXX) $(HOSTCXXFLAGS) -no-pie -Wl,--gc-sections -o $@ $< $(BUILD)/Linux/KernelCfgTest.asm.o
 
 .PHONY: test-kernel-cfg
@@ -606,15 +606,17 @@ $(filter-out $(WINMGR_KERNEL_OBJ) $(ODE_KERNEL_OBJ),$(TEST_ASM_OBJ)) $(COMPILER_
 # TaskWait and JobResGet yield with their frames on the HolyC stack.
 $(BUILD)/Kernel/JobWait.o: private KERNEL_CXXFLAGS += -fno-omit-frame-pointer
 
-$(CXX_OBJ) $(TEST_PROBE_OBJ): $(BUILD)/%.o: %.cpp Makefile
+$(CXX_OBJ): $(BUILD)/%.o: %.UCPP Makefile
+$(TEST_PROBE_OBJ): $(BUILD)/%.o: %.cpp Makefile
+$(CXX_OBJ) $(TEST_PROBE_OBJ):
 	mkdir -p $(@D)
 	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections -g1 -c -o $@ $<
 
-$(TEST_STARTUP_OBJ): $(BUILD)/Linux/KernelTest/%.o: %.cpp Makefile
+$(TEST_STARTUP_OBJ): $(BUILD)/Linux/KernelTest/%.o: %.UCPP Makefile
 	mkdir -p $(@D)
 	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections -g1 -DUNHOLYOS_BOOT_TESTS -c -o $@ $<
 
-$(COMPILER_CXX_OBJ): $(BUILD)/%.o: %.cpp Makefile
+$(COMPILER_CXX_OBJ): $(BUILD)/%.o: %.UCPP Makefile
 	mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -g1 -fPIC -fcf-protection=none -c -o $@ $<
 
@@ -639,10 +641,10 @@ $(KERNEL) $(TEST_KERNEL) $(HDD_KERNEL) $(HDD_TEST_KERNEL):
 	mkdir -p $(@D)
 	$(BIN_TOOL) --kernel-image $< $@
 
-$(ISO_TOOL): Linux/Bootstrap/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.cpp Kernel/Compress.cpp \
-	Adam/Opt/Boot/DskISORedSea.hpp Linux/BootMedia.hpp Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp Kernel/KStart16.hpp
+$(ISO_TOOL): Linux/Bootstrap/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.UCPP Kernel/Compress.UCPP \
+	Adam/Opt/Boot/DskISORedSea.UHPP Linux/BootMedia.hpp Kernel/Compress.UHPP $(KERNEL_A_HEADERS) Kernel/KernelB.UHPP Kernel/KStart16.UHPP
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 include Linux/MakeTestBoot.mk
 
@@ -652,9 +654,9 @@ $(TEST_PLAN): Linux/TestPlan.cpp
 
 include Linux/MakeBootTools.mk
 
-$(OPT_PASS_TEST): Linux/Fixtures/OptPass012Probe.cpp Compiler/OptPass012.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS) $(BUILD)/Kernel/KMathA.asm.o
+$(OPT_PASS_TEST): Linux/Fixtures/OptPass012Probe.cpp Compiler/OptPass012.UCPP Compiler/CompilerA.UHPP $(KERNEL_A_HEADERS) $(BUILD)/Kernel/KMathA.asm.o
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp %.o,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^) -x none $(filter %.o,$^)
 
 .PHONY: test-opt-pass012
 test-opt-pass012: $(OPT_PASS_TEST)
@@ -662,12 +664,12 @@ test-opt-pass012: $(OPT_PASS_TEST)
 
 test: test-opt-pass012
 
-OPT_REG_SOURCES := Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptLib.cpp Kernel/QSort.cpp \
-	Linux/Fixtures/OptMemory.cpp Compiler/CompilerA.hpp Kernel/KernelB.hpp $(KERNEL_A_HEADERS)
+OPT_REG_SOURCES := Compiler/OptPass3.UCPP Compiler/OptPass4.UCPP Compiler/OptLib.UCPP Kernel/QSort.UCPP \
+	Linux/Fixtures/OptMemory.cpp Compiler/CompilerA.UHPP Kernel/KernelB.UHPP $(KERNEL_A_HEADERS)
 
 $(OPT_PASS3_TEST): Linux/Fixtures/OptPass3Probe.cpp $(OPT_REG_SOURCES)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -ffunction-sections -Wl,--gc-sections -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -ffunction-sections -Wl,--gc-sections -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 .PHONY: test-opt-pass3
 test-opt-pass3: $(OPT_PASS3_TEST)
@@ -675,9 +677,9 @@ test-opt-pass3: $(OPT_PASS3_TEST)
 
 test: test-opt-pass3
 
-$(OPERAND_LOWERING_TEST): Linux/Fixtures/OperandLoweringProbe.cpp Compiler/BackLib.cpp Compiler/OptPass5.cpp Compiler/OptPass4.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
+$(OPERAND_LOWERING_TEST): Linux/Fixtures/OperandLoweringProbe.cpp Compiler/BackLib.UCPP Compiler/OptPass5.UCPP Compiler/OptPass4.UCPP Compiler/CompilerA.UHPP $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 .PHONY: test-operand-lowering
 test-operand-lowering: $(OPERAND_LOWERING_TEST)
@@ -685,9 +687,9 @@ test-operand-lowering: $(OPERAND_LOWERING_TEST)
 
 test: test-operand-lowering
 
-$(OPT_PASS6_TEST): Linux/Fixtures/OptPass6Probe.cpp Compiler/OptPass6.cpp $(OPT_REG_SOURCES)
+$(OPT_PASS6_TEST): Linux/Fixtures/OptPass6Probe.cpp Compiler/OptPass6.UCPP $(OPT_REG_SOURCES)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -ffunction-sections -Wl,--gc-sections -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -ffunction-sections -Wl,--gc-sections -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 .PHONY: test-opt-pass6
 test-opt-pass6: $(OPT_PASS6_TEST)
@@ -695,9 +697,9 @@ test-opt-pass6: $(OPT_PASS6_TEST)
 
 test: test-opt-pass6
 
-$(BRANCH_LAYOUT_TEST): Linux/Fixtures/BranchLayoutProbe.cpp Compiler/OptPass789A.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
+$(BRANCH_LAYOUT_TEST): Linux/Fixtures/BranchLayoutProbe.cpp Compiler/OptPass789A.UCPP Compiler/CompilerA.UHPP $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 .PHONY: test-branch-layout
 test-branch-layout: $(BRANCH_LAYOUT_TEST)
@@ -718,9 +720,9 @@ $(BIN_TOOL): Linux/Bootstrap/MakeBIN.cpp Linux/BootMedia.hpp Linux/Bootstrap/Sou
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
-$(MAKE_BIN_TEST): Linux/TestMakeBIN.cpp Compiler/Native/NativeLink.cpp Compiler/Native/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+$(MAKE_BIN_TEST): Linux/TestMakeBIN.cpp Compiler/Native/NativeLink.UCPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 $(HOST_MODULE_CPP) $(NATIVE_IMPORT_CPP): $(BUILD)/Linux/Fixtures/%.cpp.o: Linux/Fixtures/%.cpp
 	mkdir -p $(@D)
@@ -730,9 +732,9 @@ $(HOST_MODULE_ASM) $(NATIVE_IMPORT_ASM) $(NATIVE_IMPORT_REFERENCE_OBJECT) $(LATE
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -f elf64 -o $@ $<
 
-$(BUILD)/Adam/DolDoc/DocPutKey.o $(BUILD)/Adam/DolDoc/DocPutKeyDesc.o: Adam/DolDoc/DocPutKey.hpp
-$(BUILD)/Adam/ABlkDev/FileMgr.o $(BUILD)/Adam/DolDoc/DocPopUpGet.o: Adam/ABlkDev/FileMgr.hpp
-$(BUILD)/Adam/ABlkDev/FileMgr.o $(BUILD)/Kernel/BlkDev/DskCDDVDImage.o: Kernel/BlkDev/DskCDDVDImage.hpp
+$(BUILD)/Adam/DolDoc/DocPutKey.o $(BUILD)/Adam/DolDoc/DocPutKeyDesc.o: Adam/DolDoc/DocPutKey.UHPP
+$(BUILD)/Adam/ABlkDev/FileMgr.o $(BUILD)/Adam/DolDoc/DocPopUpGet.o: Adam/ABlkDev/FileMgr.UHPP
+$(BUILD)/Adam/ABlkDev/FileMgr.o $(BUILD)/Kernel/BlkDev/DskCDDVDImage.o: Kernel/BlkDev/DskCDDVDImage.UHPP
 
 $(HOST_MODULE_OBJECT): $(HOST_MODULE_CPP) $(HOST_MODULE_ASM)
 	$(LD) -m elf_x86_64 -r --no-relax --force-group-allocation -o $@ $^
@@ -758,9 +760,9 @@ $(LATE_IMPORT_PROVIDER): $(LATE_IMPORT_PROVIDER_OBJECT) Linux/Fixtures/LateImpor
 $(LOAD_API_CONSUMER): $(LOAD_API_CONSUMER_OBJECT) Linux/Fixtures/LoadApiConsumer.bindings $(BIN_TOOL)
 	$(BIN_TOOL) $(LOAD_API_CONSUMER_OBJECT) Linux/Fixtures/LoadApiConsumer.bindings $@
 
-$(FAT_TOOL): Linux/Bootstrap/MakeFAT32.cpp Linux/Bootstrap/MakeFAT32Boot.hpp Kernel/Compress.cpp Kernel/Compress.hpp $(KERNEL_A_HEADERS) Kernel/KernelB.hpp Kernel/BlkDev/DskAddDev.hpp
+$(FAT_TOOL): Linux/Bootstrap/MakeFAT32.cpp Linux/Bootstrap/MakeFAT32Boot.hpp Kernel/Compress.UCPP Kernel/Compress.UHPP $(KERNEL_A_HEADERS) Kernel/KernelB.UHPP Kernel/BlkDev/DskAddDev.UHPP
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 $(FAT_DISK): $(FAT_TOOL)
 	$(FAT_TOOL) $@
@@ -845,7 +847,7 @@ $(FILE_BMP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FILE
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FILE_BMP_PROBE)
 
 $(FILE_DIFF_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FILE_DIFF_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(FILE_DIFF_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(FILE_DIFF_PROBE))
 
 $(DOC_CALLBACKS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_CALLBACKS_PROBE) $(TASK_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_CALLBACKS_PROBE) $(TASK_PROBES))

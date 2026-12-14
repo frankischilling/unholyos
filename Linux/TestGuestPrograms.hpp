@@ -1000,7 +1000,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
           std::to_string(fs::file_size(fixture)) + ");");
       cmd(R"hc(ExeFile2("B:/NativeSourceMapProbe.HC");0;)hc");
     } else
-      cmd(R"hc(ExeFile2("::/NativeSourceMapProbe.HC");0;)hc");
+      cmd(R"hc(ExeFile2("::/UnholyCPPMapProbe.HC");0;)hc");
     cmd(reference ? "NativeMapProbe(TRUE);0;" : "NativeMapProbe;0;");
     wait_text_at_column("Native boot maps F", 1, "Boot source map lookup failed");
     cmd("NativeMapOpen;0;");

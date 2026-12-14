@@ -4,7 +4,7 @@ Compared all tracked files in [pinned TempleOS](https://github.com/cia-foundatio
 with the UnholyOS tree for this revision of the audit.
 The comparison uses case-sensitive paths from `git ls-tree -r --name-only`.
 For `.HC` and `.HH`, an exact path or a same-directory, same-basename
-`.cpp`, `.hpp`, `.asm`, or `.mk` counts as a correspondence. Other files
+`.UCPP`, `.UHPP`, `.asm`, or `.mk` counts as a correspondence. Other files
 require the exact tracked path. See [Booting from DVD](Boot.md) for
 build and runtime evidence.
 
@@ -30,49 +30,50 @@ The missing paths include 5 HolyC source or declaration files and 17 other files
 
 ### Runtime files
 
-All rows refer to `Adam/DolDoc/`. [DocExt.hpp](../Adam/DolDoc/DocExt.hpp)
+All rows refer to `Adam/DolDoc/`. [DocExt.UHPP](../Adam/DolDoc/DocExt.UHPP)
 holds the native counterparts of the reference forward declarations.
 
 | TempleOS file | UnholyOS path |
 | --- | --- |
-| `DocBin.HC` | [DocBin.cpp](../Adam/DolDoc/DocBin.cpp), [DocBin.asm](../Adam/DolDoc/DocBin.asm) |
-| `DocChar.HC` | [DocChar.cpp](../Adam/DolDoc/DocChar.cpp) |
-| `DocClipBoard.HC` | [DocClipBoard.cpp](../Adam/DolDoc/DocClipBoard.cpp) |
-| `DocCodeTools.HC` | [DocCodeTools.cpp](../Adam/DolDoc/DocCodeTools.cpp), [DocCodeTools.asm](../Adam/DolDoc/DocCodeTools.asm) |
-| `DocDblBuf.HC` | [DocDblBuf.cpp](../Adam/DolDoc/DocDblBuf.cpp), [DocDblBuf.asm](../Adam/DolDoc/DocDblBuf.asm) |
-| `DocEd.HC` | [DocEd.cpp](../Adam/DolDoc/DocEd.cpp), [DocEd.asm](../Adam/DolDoc/DocEd.asm) |
-| `DocExt.HC` | [DocExt.hpp](../Adam/DolDoc/DocExt.hpp) |
-| `DocFile.HC` | [DocFile.cpp](../Adam/DolDoc/DocFile.cpp), [DocFile.asm](../Adam/DolDoc/DocFile.asm) |
-| `DocFind.HC` | [DocFind.cpp](../Adam/DolDoc/DocFind.cpp) |
-| `DocForm.HC` | [DocForm.cpp](../Adam/DolDoc/DocForm.cpp) |
-| `DocGet.HC` | [DocGet.cpp](../Adam/DolDoc/DocGet.cpp), [DocGet.asm](../Adam/DolDoc/DocGet.asm) |
-| `DocGr.HC` | [DocGr.cpp](../Adam/DolDoc/DocGr.cpp), [DocGr.hpp](../Adam/DolDoc/DocGr.hpp) |
-| `DocHighlight.HC` | [DocHighlight.cpp](../Adam/DolDoc/DocHighlight.cpp) |
-| `DocInit.HC` | [DocInit.cpp](../Adam/DolDoc/DocInit.cpp) |
-| `DocLink.HC` | [DocLink.cpp](../Adam/DolDoc/DocLink.cpp), [DocLink.asm](../Adam/DolDoc/DocLink.asm) |
-| `DocMacro.HC` | [DocMacro.cpp](../Adam/DolDoc/DocMacro.cpp) |
-| `DocNew.HC` | [DocNew.cpp](../Adam/DolDoc/DocNew.cpp), [DocNew.asm](../Adam/DolDoc/DocNew.asm) |
-| `DocPlain.HC` | [DocPlain.cpp](../Adam/DolDoc/DocPlain.cpp) |
-| `DocPopUp.HC` | [DocPopUp.cpp](../Adam/DolDoc/DocPopUp.cpp), [DocPopUp.asm](../Adam/DolDoc/DocPopUp.asm) |
-| `DocPutKey.HC` | [DocPutKey.cpp](../Adam/DolDoc/DocPutKey.cpp), [DocPutKey.hpp](../Adam/DolDoc/DocPutKey.hpp) |
-| `DocPutS.HC` | [DocPutS.cpp](../Adam/DolDoc/DocPutS.cpp), [DocPutS.asm](../Adam/DolDoc/DocPutS.asm) |
-| `DocRecalc.HC` | [DocRecalc.cpp](../Adam/DolDoc/DocRecalc.cpp), [DocRecalc.asm](../Adam/DolDoc/DocRecalc.asm) |
-| `DocRecalcLib.HC` | [DocRecalcLib.cpp](../Adam/DolDoc/DocRecalcLib.cpp), [DocRecalcLib.asm](../Adam/DolDoc/DocRecalcLib.asm) |
-| `DocRun.HC` | [DocRun.cpp](../Adam/DolDoc/DocRun.cpp) |
-| `DocTerm.HC` | [DocTerm.cpp](../Adam/DolDoc/DocTerm.cpp), [DocTerm.asm](../Adam/DolDoc/DocTerm.asm) |
-| `DocTree.HC` | [DocTree.cpp](../Adam/DolDoc/DocTree.cpp) |
-| `DocWidgetWiz.HC` | [DocWidgetWiz.cpp](../Adam/DolDoc/DocWidgetWiz.cpp), [DocWidgetWiz.hpp](../Adam/DolDoc/DocWidgetWiz.hpp), [DocWidgetWiz.asm](../Adam/DolDoc/DocWidgetWiz.asm) |
-| `MakeDoc.HC` | [MakeDoc.cpp](../Adam/DolDoc/MakeDoc.cpp), [MakeDocHelp.cpp](../Adam/DolDoc/MakeDocHelp.cpp) |
+| `DocBin.HC` | [DocBin.UCPP](../Adam/DolDoc/DocBin.UCPP), [DocBin.asm](../Adam/DolDoc/DocBin.asm) |
+| `DocChar.HC` | [DocChar.UCPP](../Adam/DolDoc/DocChar.UCPP) |
+| `DocClipBoard.HC` | [DocClipBoard.UCPP](../Adam/DolDoc/DocClipBoard.UCPP) |
+| `DocCodeTools.HC` | [DocCodeTools.UCPP](../Adam/DolDoc/DocCodeTools.UCPP), [DocCodeTools.asm](../Adam/DolDoc/DocCodeTools.asm) |
+| `DocDblBuf.HC` | [DocDblBuf.UCPP](../Adam/DolDoc/DocDblBuf.UCPP), [DocDblBuf.asm](../Adam/DolDoc/DocDblBuf.asm) |
+| `DocEd.HC` | [DocEd.UCPP](../Adam/DolDoc/DocEd.UCPP), [DocEd.asm](../Adam/DolDoc/DocEd.asm) |
+| `DocExt.HC` | [DocExt.UHPP](../Adam/DolDoc/DocExt.UHPP) |
+| `DocFile.HC` | [DocFile.UCPP](../Adam/DolDoc/DocFile.UCPP), [DocFile.asm](../Adam/DolDoc/DocFile.asm) |
+| `DocFind.HC` | [DocFind.UCPP](../Adam/DolDoc/DocFind.UCPP) |
+| `DocForm.HC` | [DocForm.UCPP](../Adam/DolDoc/DocForm.UCPP) |
+| `DocGet.HC` | [DocGet.UCPP](../Adam/DolDoc/DocGet.UCPP), [DocGet.asm](../Adam/DolDoc/DocGet.asm) |
+| `DocGr.HC` | [DocGr.UCPP](../Adam/DolDoc/DocGr.UCPP), [DocGr.UHPP](../Adam/DolDoc/DocGr.UHPP) |
+| `DocHighlight.HC` | [DocHighlight.UCPP](../Adam/DolDoc/DocHighlight.UCPP) |
+| `DocInit.HC` | [DocInit.UCPP](../Adam/DolDoc/DocInit.UCPP) |
+| `DocLink.HC` | [DocLink.UCPP](../Adam/DolDoc/DocLink.UCPP), [DocLink.asm](../Adam/DolDoc/DocLink.asm) |
+| `DocMacro.HC` | [DocMacro.UCPP](../Adam/DolDoc/DocMacro.UCPP) |
+| `DocNew.HC` | [DocNew.UCPP](../Adam/DolDoc/DocNew.UCPP), [DocNew.asm](../Adam/DolDoc/DocNew.asm) |
+| `DocPlain.HC` | [DocPlain.UCPP](../Adam/DolDoc/DocPlain.UCPP) |
+| `DocPopUp.HC` | [DocPopUp.UCPP](../Adam/DolDoc/DocPopUp.UCPP), [DocPopUp.asm](../Adam/DolDoc/DocPopUp.asm) |
+| `DocPutKey.HC` | [DocPutKey.UCPP](../Adam/DolDoc/DocPutKey.UCPP), [DocPutKey.UHPP](../Adam/DolDoc/DocPutKey.UHPP) |
+| `DocPutS.HC` | [DocPutS.UCPP](../Adam/DolDoc/DocPutS.UCPP), [DocPutS.asm](../Adam/DolDoc/DocPutS.asm) |
+| `DocRecalc.HC` | [DocRecalc.UCPP](../Adam/DolDoc/DocRecalc.UCPP), [DocRecalc.asm](../Adam/DolDoc/DocRecalc.asm) |
+| `DocRecalcLib.HC` | [DocRecalcLib.UCPP](../Adam/DolDoc/DocRecalcLib.UCPP), [DocRecalcLib.asm](../Adam/DolDoc/DocRecalcLib.asm) |
+| `DocRun.HC` | [DocRun.UCPP](../Adam/DolDoc/DocRun.UCPP) |
+| `DocTerm.HC` | [DocTerm.UCPP](../Adam/DolDoc/DocTerm.UCPP), [DocTerm.asm](../Adam/DolDoc/DocTerm.asm) |
+| `DocTree.HC` | [DocTree.UCPP](../Adam/DolDoc/DocTree.UCPP) |
+| `DocWidgetWiz.HC` | [DocWidgetWiz.UCPP](../Adam/DolDoc/DocWidgetWiz.UCPP), [DocWidgetWiz.UHPP](../Adam/DolDoc/DocWidgetWiz.UHPP), [DocWidgetWiz.asm](../Adam/DolDoc/DocWidgetWiz.asm) |
+| `MakeDoc.HC` | [MakeDoc.UCPP](../Adam/DolDoc/MakeDoc.UCPP), [MakeDocHelp.UCPP](../Adam/DolDoc/MakeDocHelp.UCPP) |
 
 ### Documents and menus
 
 All 113 reference `.DD` files have the original tracked path.
-Of these, 111 have identical Git blobs. [Doc/Boot.DD](../Doc/Boot.DD)
-and [PersonalMenu.DD](../PersonalMenu.DD) differ. Terry A. Davis's
+Of these, 110 have identical Git blobs. [Doc/Boot.DD](../Doc/Boot.DD),
+[Doc/FileUtils.DD](../Doc/FileUtils.DD) and [PersonalMenu.DD](../PersonalMenu.DD)
+differ. Terry A. Davis's
 [Doc/EdPullDown.DD](../Doc/EdPullDown.DD) is one of the identical files.
 The distribution includes the restored documents.
-`Adam/DolDoc/MakeDocHelp.cpp`, `Adam/Ctrls/MakeCtrls.cpp`, and
-`Adam/God/MakeGod.cpp` register the original DolDoc, Ctrls and God documents
+`Adam/DolDoc/MakeDocHelp.UCPP`, `Adam/Ctrls/MakeCtrls.UCPP`, and
+`Adam/God/MakeGod.UCPP` register the original DolDoc, Ctrls and God documents
 as help index headings in Adam's namespace, following the reference startup
 directives. `make test-adam-help` opens the Ctrls and God headings in QEMU;
 `make test-doldoc-help` follows the DolDoc link to the original overview.
@@ -294,8 +295,8 @@ Linux/make_tosz
   and writable RedSea file-backed devices are implemented, including
   contiguous FAT32 files, nested images, optical backing pins, and
   the mounted-image guest ISO builder.
-  `DskCache.cpp` now supplies the block cache and drive and device
-  locking use task ownership. `DskClus.cpp` supplies cluster traversal, allocation,
+  `DskCache.UCPP` now supplies the block cache and drive and device
+  locking use task ownership. `DskClus.UCPP` supplies cluster traversal, allocation,
   reads and writes, and `DirNew` publishes RedSea and FAT32 directory
   entries. RedSea retains the reference free-extent queue and uses its
   best-fit selection. Drive and device deletion, enabling/disabling, and initial
@@ -313,8 +314,8 @@ Linux/make_tosz
   Adam block-device include list, which uses `DskChk.HC` and `DskPrt.HC`.
   Likewise, `GrMV.HC` duplicates the `GR2MV` routine in `ScrnCast.HC`,
   which is included by the reference `MakeGr.HC`. The active counterparts
-  are translated in `DskChk.cpp`, `DskPrt.cpp` and `ScrnCast.cpp`.
-- `Kernel/KCfg.inc` and `Kernel/KCfg.hpp` implement host-build configuration
+  are translated in `DskChk.UCPP`, `DskPrt.UCPP` and `ScrnCast.UCPP`.
+- `Kernel/KCfg.inc` and `Kernel/KCfg.UHPP` implement host-build configuration
   with actual memory, heap, and variable initialization; boot and home drive
   selection; primary IDE discovery; disk cache sizing; and single-CPU startup. The five focused
   boot profiles in [KernelConfiguration.md](KernelConfiguration.md) cover
@@ -332,7 +333,7 @@ Linux/make_tosz
   while retaining the kernel/compiler module split and object order.
   The pinned `Kernel/Kernel.PRJ` includes `KMain.HC`. The alternate
   `KEnd.HC` also defines `KMain` and sits outside that project.
-  `Kernel/KernelC.hpp` holds the native declarations for source links,
+  `Kernel/KernelC.UHPP` holds the native declarations for source links,
   hash-entry deletion, and progress reset from `KernelC.HH`. The rest
   of the native declaration split remains open.
 - Review existing scheduler, interrupt, device, memory and exception
@@ -341,7 +342,7 @@ Linux/make_tosz
 
 ## Remaining compiler and Adam work
 
-- `UAsm.cpp` supplies the last missing corresponding compiler path,
+- `UAsm.UCPP` supplies the last missing corresponding compiler path,
   building immutable opcode-table views at compiler initialization and
   exposing `Ui`, `U` and `Un` through the loaded compiler module. It
   decodes selected integer, control-transfer and x87 forms; complete
@@ -353,15 +354,15 @@ Linux/make_tosz
   Continue translating the
   intermediate-code, optimization and code-generation pipeline as
   connected work, preserving the reference's representation and ABI.
-  `OptPass012.cpp` implements typed simplification and immediate lowering
-  in the current indexed expression IR. `OptPass3.cpp` assigns eligible
+  `OptPass012.UCPP` implements typed simplification and immediate lowering
+  in the current indexed expression IR. `OptPass3.UCPP` assigns eligible
   frame members to RSI, RDI, R10, R11, R14 and R15. R12 and R13 can
   hold nonpointer members under register pressure. Explicit `reg`
   requests also allow floating-point locals. The backend emits their
-  loads, stores and updates. `OptPass4.cpp` folds eligible addresses,
-  `OptPass5.cpp` selects simple right operands, and `BackLib.cpp` encodes
-  their memory and arithmetic instructions. `OptPass6.cpp` selects a single
-  R9 temporary for compatible expression trees; `OptPass789A.cpp` relaxes
+  loads, stores and updates. `OptPass4.UCPP` folds eligible addresses,
+  `OptPass5.UCPP` selects simple right operands, and `BackLib.UCPP` encodes
+  their memory and arithmetic instructions. `OptPass6.UCPP` selects a single
+  R9 temporary for compatible expression trees; `OptPass789A.UCPP` relaxes
   ordinary local branches during repeated layout. Full operand-location
   analysis, register selection, stack layout, remaining backend optimizations
   and reference code-generation parity remain outstanding. R9 is spilled
@@ -381,39 +382,39 @@ Linux/make_tosz
   sine continuation against the supplemental waveform library.
   `test-adam-math` compiles and runs the original HolyC bodies in JIT
   and AOT modes.
-- `Adam/AMathODE.cpp` and `Adam/AMathODE.asm` supply all 28 solver entries.
+- `Adam/AMathODE.UCPP` and `Adam/AMathODE.asm` supply all 28 solver entries.
   `test-ode-steps` checks integrator stages, force calculations, shared
   state buffers and worker reuse against the original DVD. The interactive
   `MassSpring.HC` and supplemental HD Audio graph tests exercise the
   solver through original callers.
-- `Adam/AMem.cpp` and `Adam/AMem.asm` implement all seven heap inspection
+- `Adam/AMem.UCPP` and `Adam/AMem.asm` implement all seven heap inspection
   functions. The original HolyC also runs unchanged. The non-debug heap
   metadata now includes memory blocks, used/unused allocations, block
   pools, complete heap-controller fields and the free-list arrays.
   Single- and separate-heap checks exercise its allocation accounting,
   membership traversal and lock/interrupt restoration.
-- `Adam/TaskRep.cpp` traverses live CPU and task records with
+- `Adam/TaskRep.UCPP` traverses live CPU and task records with
   the native allocator's counters. The original HolyC probe checks recursive
   task ordering, rendered report contents, interrupt restoration and
   child cleanup. The distribution test checks the processor headings
   with one and four vCPUs and clicks the report's Kill macro to delete a
   sleeping child.
-- `Adam/DevInfo.cpp` restores the three public device reports. The
+- `Adam/DevInfo.UCPP` restores the three public device reports. The
   standard DVD includes the pinned PCI database, and the memory reports
   read the kernel's live boot and page-table records.
-- `Adam/CPURep.cpp` reports clock frequency and samples CPU yields and
+- `Adam/CPURep.UCPP` reports clock frequency and samples CPU yields and
   TSC cycles. Adam enters the server loop after terminal startup so it can
   service jobs. Application processors start their own Seth tasks and
   service explicitly assigned jobs. The kernel broadcasts interrupts and
   halts other cores before reboot. Restarting application processors
   within the same boot and routing cross-core faults into the debugger
   remain open.
-- `Adam/MakeAdam.cpp` compiles the unchanged `Adam/AExts.HC` declarations
+- `Adam/MakeAdam.UCPP` compiles the unchanged `Adam/AExts.HC` declarations
   before the math, training, memory, task-report and ODE sources during ordinary boot.
   The boot probe verifies all 88 declarations resolve to callable entries.
   Child tasks inherit the Adam namespace. Missing and malformed source
   tests verify rollback before the desktop starts.
-  `Adam/Gr/MakeGr.cpp` owns the graphics startup sequence. Its first eight
+  `Adam/Gr/MakeGr.UCPP` owns the graphics startup sequence. Its first eight
   includes follow `Adam/Gr/MakeGr.HC` and supply the original
   sprite lists and packed classes, bind the five graphics declarations,
   publish the graphics state and display dimensions, and compile the
@@ -427,21 +428,21 @@ Linux/make_tosz
   optimization gate, and `HashTablePurge` removes superseded entries in
   its own table. Complete option effects and source header support remain
   outstanding.
-- `Adam/DolDoc/DocTree.cpp` implements nested branch lookup, creation,
+- `Adam/DolDoc/DocTree.UCPP` implements nested branch lookup, creation,
   replacement, append, file persistence and execution from the actual
-  document entries. `DocClipBoard.cpp` supplies inclusive range copy and
+  document entries. `DocClipBoard.UCPP` supplies inclusive range copy and
   cut and the shared clipboard used by the editor. Both native toolchains
   execute the tree fixture in JIT and AOT mode, including a caught Break
   and read-only media. `Linux/TestFileManager.hpp` checks copying a
   selected file into another directory with Shift+Insert.
   `Linux/TestGuestPrograms.hpp` checks the sprite editor's Insert Clip
   command and compares the resulting sprite bytes.
-- `Adam/ARegistry.cpp` initializes the registry before user startup and
+- `Adam/ARegistry.UCPP` initializes the registry before user startup and
   implements the original branch defaults, execution, counts, writes,
   and appends. The Once queue uses the original branch and run-level
   transitions. The first user terminal runs the home script through
   `XTalk`. The registry's one-time notice uses a modal servant and writes
-  the selected suppression bit. `Adam/InsReg.cpp` runs the registration
+  the selected suppression bit. `Adam/InsReg.UCPP` runs the registration
   form and replays its saved registry branch during startup. The stock
   startup test DVD runs the install prompt and opens the original tour
   menu. The original installer profile also runs the VM branch of Terry A.

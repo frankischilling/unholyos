@@ -1,4 +1,4 @@
-NATIVE_KERNEL_IMAGE_CPP := $(BUILD)/Compiler/Native/NativeKernelImage.cpp.o $(BUILD)/Compiler/Native/NativeKernelImageFile.cpp.o
+NATIVE_KERNEL_IMAGE_CPP := $(BUILD)/Compiler/Native/NativeKernelImage.UCPP.o $(BUILD)/Compiler/Native/NativeKernelImageFile.UCPP.o
 NATIVE_KERNEL_IMAGE_ASM := $(BUILD)/Compiler/Native/NativeKernelImage.asm.o
 NATIVE_KERNEL_IMAGE_OBJECT := $(BUILD)/Compiler/Native/NativeKernelImage.o
 NATIVE_KERNEL_IMAGE_MODULE := $(BUILD)/Compiler/Native/NativeKernelImage.BIN
@@ -11,7 +11,7 @@ RAW_KERNEL_ELF := $(BUILD)/RawKernelExpected.elf
 RAW_KERNEL_IMAGE := $(BUILD)/RawKernelExpected.BIN.C
 RAW_KERNEL_PATHS := $(BUILD)/RawKernelPaths.HC
 
-$(NATIVE_KERNEL_IMAGE_CPP): $(BUILD)/Compiler/Native/%.cpp.o: Compiler/Native/%.cpp Compiler/Native/NativeKernelImage.hpp Compiler/Native/NativeLink.hpp $(KERNEL_A_HEADERS)
+$(NATIVE_KERNEL_IMAGE_CPP): $(BUILD)/Compiler/Native/%.UCPP.o: Compiler/Native/%.UCPP Compiler/Native/NativeKernelImage.UHPP Compiler/Native/NativeLink.UHPP $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -fPIC -fcf-protection=none -c -o $@ $<
 
@@ -35,9 +35,9 @@ $(NATIVE_KERNEL_IMAGE_ISO): $(LOADER) $(TEST_KERNEL) $(KERNEL) $(ISO_TOOL) $(STA
 		--file $(NATIVE_KERNEL_ELF) --file-at ExpectedKernel.BIN.C $(KERNEL) \
 		$(NATIVE_LINK_TEST_MEDIA)
 
-$(NATIVE_KERNEL_IMAGE_TEST): Linux/TestNativeKernelImage.cpp Compiler/Native/NativeKernelImage.cpp Compiler/Native/NativeKernelImage.hpp Compiler/Native/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+$(NATIVE_KERNEL_IMAGE_TEST): Linux/TestNativeKernelImage.cpp Compiler/Native/NativeKernelImage.UCPP Compiler/Native/NativeKernelImage.UHPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ Linux/TestNativeKernelImage.cpp Compiler/Native/NativeKernelImage.cpp
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ Linux/TestNativeKernelImage.cpp Compiler/Native/NativeKernelImage.UCPP
 
 .PHONY: test-native-kernel-image
 test-native-kernel-image: $(NATIVE_KERNEL_IMAGE_ISO) $(BOOT_TEST) $(NATIVE_KERNEL_IMAGE_TEST)
@@ -46,9 +46,9 @@ test-native-kernel-image: $(NATIVE_KERNEL_IMAGE_ISO) $(BOOT_TEST) $(NATIVE_KERNE
 
 test: test-native-kernel-image
 
-$(RAW_KERNEL_TEST): Linux/TestRawKernelLink.cpp Compiler/Native/NativeLink.cpp Compiler/Native/NativeKernelImage.cpp Compiler/Native/NativeLink.hpp Compiler/Native/NativeKernelImage.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+$(RAW_KERNEL_TEST): Linux/TestRawKernelLink.cpp Compiler/Native/NativeLink.UCPP Compiler/Native/NativeKernelImage.UCPP Compiler/Native/NativeLink.UHPP Compiler/Native/NativeKernelImage.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 $(RAW_KERNEL_ELF) $(RAW_KERNEL_IMAGE) $(RAW_KERNEL_PATHS) &: $(RAW_KERNEL_TEST) $(RAW_KERNEL_OBJECTS) $(NATIVE_KERNEL_ELF) $(BIN_TOOL)
 	$(RAW_KERNEL_TEST) $(BUILD) $(NATIVE_KERNEL_ELF) $(RAW_KERNEL_ELF) $(RAW_KERNEL_IMAGE) $(RAW_KERNEL_PATHS) $(RAW_KERNEL_OBJECTS)

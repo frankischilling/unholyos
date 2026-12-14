@@ -14,12 +14,12 @@ message queue. A release handler can change one without changing the other.
 
 ## Native implementation
 
-`Adam/WinMgr.cpp` keeps the state of a drag or pending document release
+`Adam/WinMgr.UCPP` keeps the state of a drag or pending document release
 across loop iterations. The original keeps much of it in local variables
 across nested calls to `WinMgrSleep`. The manager sets its geometry, calls
 `GrSetUpTables`, creates the screen alias and updates window coverage before
 setting `RLf_WINMGR`. Adam waits for that flag during native startup.
-`Adam/WinRegistry.cpp` makes the existing `winmgr` binding public at the
+`Adam/WinRegistry.UCPP` makes the existing `winmgr` binding public at the
 point where `Adam/Win.HC` defines it after the extern in `Adam/AExts.HC`.
 
 `Adam/WinMgr.asm` and `Adam/Win.asm` adapt HolyC stack arguments to the

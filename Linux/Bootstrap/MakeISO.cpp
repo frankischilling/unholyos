@@ -1,5 +1,5 @@
-#include "../../Adam/Opt/Boot/DskISORedSea.hpp"
-#include "../../Kernel/Compress.hpp"
+#include "../../Adam/Opt/Boot/DskISORedSea.UHPP"
+#include "../../Kernel/Compress.UHPP"
 #include "../BootMedia.hpp"
 
 #include <algorithm>

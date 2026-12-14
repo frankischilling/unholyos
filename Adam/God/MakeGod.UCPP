@@ -1,0 +1,7 @@
+#include "../DolDoc/DolDoc.UHPP"
+
+bool MakeGodHelp()
+{
+  return DocHelpRegister("God","::/Doc/God.DD.Z",
+                         "/Adam/God/MakeGod.UCPP",__LINE__);
+}

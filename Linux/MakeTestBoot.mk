@@ -10,12 +10,12 @@ $(BUILD)/Linux/TestBoot.o: Linux/TestBoot.cpp Linux/MakeTestBoot.mk
 	mkdir -p $(@D)
 	$(HOSTCXX) $(BOOT_TEST_CXXFLAGS) -MMD -MP -c -o $@ $<
 
-$(BUILD)/Linux/TestBootFont.o: Kernel/FontStd.cpp Linux/MakeTestBoot.mk
+$(BUILD)/Linux/TestBootFont.o: Kernel/FontStd.UCPP Linux/MakeTestBoot.mk
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -MMD -MP -c -o $@ $<
+	$(HOSTCXX) $(HOSTCXXFLAGS) -MMD -MP -x c++ -c -o $@ $<
 
-$(BUILD)/Linux/TestBootCompress.o: Kernel/Compress.cpp Linux/MakeTestBoot.mk
+$(BUILD)/Linux/TestBootCompress.o: Kernel/Compress.UCPP Linux/MakeTestBoot.mk
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -MMD -MP -c -o $@ $<
+	$(HOSTCXX) $(HOSTCXXFLAGS) -MMD -MP -x c++ -c -o $@ $<
 
 -include $(BOOT_TEST_OBJECTS:.o=.d)

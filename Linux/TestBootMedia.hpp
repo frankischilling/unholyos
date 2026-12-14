@@ -1,9 +1,9 @@
 #pragma once
 
 #include "BootMedia.hpp"
-#include "../Adam/God/GodBible.hpp"
-#include "../Kernel/KernelA.hpp"
-#include "../Kernel/KStart16.hpp"
+#include "../Adam/God/GodBible.UHPP"
+#include "../Kernel/KernelA.UHPP"
+#include "../Kernel/KStart16.UHPP"
 
 #include <algorithm>
 #include <array>

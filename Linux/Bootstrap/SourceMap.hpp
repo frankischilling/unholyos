@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../Kernel/KernelA.hpp"
+#include "../../Kernel/KernelA.UHPP"
 #include "../BootMedia.hpp"
 
 #include <algorithm>
@@ -40,7 +40,8 @@ static std::string SourceMapPath(std::string_view path)
   if (name.empty() || *name.begin() == "..")
     return {};
   const auto ext = name.extension();
-  if (ext != ".cpp" && ext != ".hpp" && ext != ".asm" && ext != ".inc")
+  if (ext != ".UCPP" && ext != ".UHPP" && ext != ".cpp" && ext != ".hpp" &&
+      ext != ".asm" && ext != ".inc")
     return {};
   if (std::filesystem::is_regular_file(root / name))
     return name.generic_string();

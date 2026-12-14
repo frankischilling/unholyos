@@ -1,4 +1,4 @@
-#include "../Compiler/Native/NativeLink.hpp"
+#include "../Compiler/Native/NativeLink.UHPP"
 #include "BootMedia.hpp"
 
 #include <cstdlib>

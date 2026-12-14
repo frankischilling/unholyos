@@ -7,6 +7,10 @@ static void VerifySpriteRecords(CCharacterGraphicsTest &test)
   test.cmd("WinMax;AutoComplete(0);");
   test.upload(fs::absolute("Linux/Fixtures/SpriteRecordsProbe.HC"), true, true,
               true);
+  // JIT globals can reuse heap contents. The hashes include unused fields
+  // in the last two groups and the bytes after each summary's terminator.
+  test.cmd("MemSet(record_data,0,sizeof(record_data));");
+  test.cmd("MemSet(record_text,0,sizeof(record_text));");
   test.cmd("    RecordRun;");
   constexpr size_t group = 16 * 10 * sizeof(uint64_t), bytes = 32 * group,
                    length = 30 * 16 * 96;

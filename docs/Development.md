@@ -21,10 +21,25 @@ tests also do not establish that the system can rebuild itself.
 
 Read each reference implementation and its callers before translating it.
 Preserve directory names, case, basenames, symbols, record fields, and their
-order. Translate runtime `.HC` implementations to `.cpp`, `.HH` declarations
-to `.hpp`, and assembly portions to `.asm` at the corresponding path. Keep
+order. Translate runtime `.HC` implementations to `.UCPP`, `.HH` declarations
+to `.UHPP`, and assembly portions to `.asm` at the corresponding path. Keep
 runtime responsibilities in their reference subsystems. Record necessary
 differences by source path and symbol in [Source layout](SourceLayout.md).
+
+### UnholyC++ and HolyC
+
+The native kernel, compiler and Adam sources use `.UCPP` and `.UHPP`.
+The build passes `-x c++` to GCC or Clang and keeps the C++20 flags.
+Standard C++ tools and test code under `Linux/` keep `.cpp` and `.hpp`.
+The guest HolyC compiler still handles `.HC` and `.HH`.
+
+Open `Ed("::/Compiler/CMain.UCPP");` on the DVD to inspect the compiler.
+The editor reads `.UCPP.Z` and `.UHPP.Z` as compressed source and treats
+dollar signs as literal text. The shared `+S` filter includes all four
+UnholyC++ forms alongside HolyC. The [File Utils guide](../Doc/FileUtils.DD)
+shows how to count source lines and exclude subdirectories.
+
+### Coding conventions
 
 Use procedural C++20 with the reference's two-space blocks, brace placement,
 pointer spelling, and compact expressions where the language permits. Apply

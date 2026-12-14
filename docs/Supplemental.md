@@ -67,7 +67,7 @@ file with the DVD, then checks the supplemental payloads against the source.
 Terry A. Davis's `Misc/DoDistro.HC` selects the directories to ship.
 The UnholyOS distribution DVD and hard disk leave out `Linux/Fixtures`.
 The installer copies the whole disc, and some test filenames exceed the
-25 characters accepted by `Kernel/BlkDev/FileSysFAT.cpp` in `FAT32NameValid`.
+25 characters accepted by `Kernel/BlkDev/FileSysFAT.UCPP` in `FAT32NameValid`.
 Tests that read these files use `build/unholyos-probes.iso` with the same
 kernel. Run `make test-distro-probes` to compare its contents with the
 distribution DVD and the original test inputs.

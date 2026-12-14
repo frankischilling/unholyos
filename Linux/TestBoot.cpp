@@ -574,12 +574,13 @@ int main(int argc, char **argv)
           VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,
                                 probe.source + 1);
       } else if (!reference && native_source_map) {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/NativeSourceMapProbe.HC",
-                              "NativeSourceMapProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/UnholyCPPMapProbe.HC",
+                              "UnholyCPPMapProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Kernel/KernelA.UHPP", "KernelA.UHPP", "Kernel");
         VerifyHostModuleMedia(argv[3], "Kernel/KernelA.inc", "KernelA.inc", "Kernel");
-        VerifyHostModuleMedia(argv[3], "Kernel/Mem/MAllocFree.cpp", "MAllocFree.cpp",
+        VerifyHostModuleMedia(argv[3], "Kernel/Mem/MAllocFree.UCPP", "MAllocFree.UCPP",
                               "Kernel/Mem");
-        VerifyHostModuleMedia(argv[3], "Compiler/CMain.cpp", "CMain.cpp", "Compiler");
+        VerifyHostModuleMedia(argv[3], "Compiler/CMain.UCPP", "CMain.UCPP", "Compiler");
       } else if (!reference && source_map) {
         for (const auto &probe : source_map_probes)
           VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,

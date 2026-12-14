@@ -3,7 +3,7 @@
 The pinned TempleOS `Adam/Gr/GrBitMap.HC::GrHLine` and `GrVLine`
 check window visibility at the first pixel and at each eight-pixel
 character-cell boundary. The solid EQU and MONO depth-span path in
-`Adam/Gr/GrBitMap.cpp::GrSpan` now processes one such run at a time.
+`Adam/Gr/GrBitMap.UCPP::GrSpan` now processes one such run at a time.
 It skips covered cells while advancing the same signed 32.32 depth
 slope, and writes the color directly for accepted pixels. Clipping,
 depth rejection, extents, and the returned count are unchanged.

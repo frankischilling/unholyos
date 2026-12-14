@@ -144,7 +144,7 @@ checks on their own, use `make test-boot-startup-512`.
 
 The [kernel source structure verification](SourceStructureVerification.md)
 records the build and boot checks for the extraction of guest probes from
-`Kernel/KMain.cpp` into `Linux/BootProbe.cpp`.
+`Kernel/KMain.UCPP` into `Linux/BootProbe.cpp`.
 
 The freestanding kernel uses `-Os`; the host tools retain `-O2`. The DVD
 loader relocates to physical address `0x96600`, as in the pinned TempleOS
@@ -567,7 +567,7 @@ make -j4 BUILD=build/ata-check test-ata-recovery
 ```
 
 `test-atapi-retry-read` injects one read error into an optical data sector and
-compares the returned bytes with the DVD image. `Kernel/BlkDev/DskATA.cpp`
+compares the returned bytes with the DVD image. `Kernel/BlkDev/DskATA.UCPP`
 retries the packet from the same sector and buffer, following
 `DskATA.HC::ATAPIReadBlks`. Each retry has a deadline. If a failed transfer
 leaves the channel occupied, the driver resets it before issuing another packet.
@@ -2602,7 +2602,7 @@ in Adam's hash table. The host checks the guest copy of Terry A. Davis's
 `Adam/Gr/SpriteMain.HC` before running the probe. UnholyOS carries the
 pinned Git bytes. The stock DVD has 22 shifted spaces at known positions.
 Both lexers read `CH_SHIFT_SPACE` as a space in `Compiler/Lex.HC` and
-`Compiler/Lex.cpp`. The test checks each version and saves the raw file.
+`Compiler/Lex.UCPP`. The test checks each version and saves the raw file.
 
 It records the pen, symmetry flag, allocation size, packed bytes and 64×48
 canvas after each of 64 gestures. The cases cover lines, arrows, rectangles,
@@ -3997,8 +3997,8 @@ build/Linux/TestBoot --memory-dump-reference qemu-system-x86_64 \
 ## String scanning and transformations
 
 Five separate HolyC fixtures exercise the translated routines in
-`Kernel/StrA.cpp`, `StrB.cpp`, and `StrScan.cpp`, the original comparison
-entry in `StrA.asm`, and `DocDataScan` in `Adam/DolDoc/DocForm.cpp`.
+`Kernel/StrA.UCPP`, `StrB.UCPP`, and `StrScan.UCPP`, the original comparison
+entry in `StrA.asm`, and `DocDataScan` in `Adam/DolDoc/DocForm.UCPP`.
 The native guest executes each source, compiles it with `Cmp`, and loads
 the resulting TOSB module. All ten native traces match the corresponding
 fresh TempleOS trace byte for byte, including the month-zero date cases
@@ -4291,7 +4291,7 @@ into the boot image, and the guest C++20 build toolchain remains unfinished.
 
 `make -j4 test-native-imports` builds `build/native-import-test.iso`
 and loads a freestanding C++/NASM module through the existing loader.
-`Kernel/KLoad.cpp` now publishes 44 explicitly named System V entries
+`Kernel/KLoad.UCPP` now publishes 44 explicitly named System V entries
 under `__unholyos_sysv.`. Public HolyC names retain their stack-call
 adapters. The focused fixture exercises two private entries, `PutS`
 and `StrCmpCpp`, and the public HolyC `PutS` in the same module.
@@ -4355,7 +4355,7 @@ named above. The compiler still links into the kernel at this stage.
 
 ## Failed assertion warnings
 
-`Compiler/Lex.cpp` previously called the four-argument `PrintWarnCpp`
+`Compiler/Lex.UCPP` previously called the four-argument `PrintWarnCpp`
 through a three-argument declaration. Its shared declaration now
 matches the definition, and the lexer supplies a null caller frame.
 The existing caller formatter handles that null frame without reading
@@ -4803,7 +4803,7 @@ the guest remains a later milestone.
 
 ## Compiler definition lists
 
-`Compiler/CInit.cpp::CmpLoadDefines` installs the 14 lists from Terry A.
+`Compiler/CInit.UCPP::CmpLoadDefines` installs the 14 lists from Terry A.
 Davis's pinned `Compiler/CInit.HC::CmpLoadDefines` before `AsmHashLoad`.
 The common `CompilerDefinesProbe.HC` ran unchanged in the pinned guest
 and the GCC 13.3.0 and Clang 20.1.2 native builds. All three produced
@@ -7325,7 +7325,7 @@ qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -boot d \
 ```
 
 The regular DVD and hard-drive images start AutoComplete after opening the
-terminals. `HomeSys.cpp::StartUpTasks` follows `HomeSys.HC` by indexing the
+terminals. `HomeSys.UCPP::StartUpTasks` follows `HomeSys.HC` by indexing the
 boot drive while Adam's output is silent. A boot image can supply its own
 `Once.HC` independently of AutoComplete. Small test media without the standby
 document skip pane startup. `make test-distro-boot` checks that the pane appears
@@ -8150,7 +8150,7 @@ build/Linux/TestBoot --dirty-vga-reference qemu-system-x86_64 \
 ```
 
 Reading the source words and plane masks in groups of eight in
-`Adam/Gr/GrScrn.cpp::GrUpdateVGAPlanes` reduced the sparse median from
+`Adam/Gr/GrScrn.UCPP::GrUpdateVGAPlanes` reduced the sparse median from
 120.5 ms on `03be101` to 110.8 ms. The pinned TempleOS DVD took 496.6 ms.
 All three used QEMU 8.2.2, `pc`, `qemu64`, one vCPU, 512 MiB, and the
 same WSL CPU affinity. The zoom tests matched all pixels from 2× through

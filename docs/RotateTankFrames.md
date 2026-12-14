@@ -37,7 +37,7 @@ attribute kernel samples.
 ## Rejected checked callback experiment
 
 The wallpaper, task drawing, ODE, and final screen callbacks in
-`Adam/Gr/GrScrn.cpp` enter HolyC through checked call bridges. They save
+`Adam/Gr/GrScrn.UCPP` enter HolyC through checked call bridges. They save
 an exception frame so that a callback can throw without leaving the
 window manager's state inconsistent. In the baseline GCC profile,
 120 of 1,543 samples landed on the `REP MOVSB` in `SysTryCpp`.

@@ -3,7 +3,7 @@
 For interactive comparisons, start [VMware Workstation](VMware.md) with
 `make run` and `make run-vmware-reference`. The automated catalog below
 uses QEMU's monitor to read the window update counters on both DVDs.
-The desktop FPS indicator in `Adam/WinMgr.HC` and `Adam/WinMgr.cpp` uses
+The desktop FPS indicator in `Adam/WinMgr.HC` and `Adam/WinMgr.UCPP` uses
 the time since the preceding update. One reading cannot establish a
 sustained frame rate.
 

@@ -1,4 +1,4 @@
-#include "../../Kernel/Compress.hpp"
+#include "../../Kernel/Compress.UHPP"
 #include "../BootMedia.hpp"
 
 #include <algorithm>

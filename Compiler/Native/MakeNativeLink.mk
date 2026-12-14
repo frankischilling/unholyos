@@ -1,4 +1,4 @@
-NATIVE_LINK_CPP := $(BUILD)/Compiler/Native/NativeLink.cpp.o $(BUILD)/Compiler/Native/NativeLinkFile.cpp.o
+NATIVE_LINK_CPP := $(BUILD)/Compiler/Native/NativeLink.UCPP.o $(BUILD)/Compiler/Native/NativeLinkFile.UCPP.o
 NATIVE_LINK_ASM := $(BUILD)/Compiler/Native/NativeLink.asm.o
 NATIVE_LINK_OBJECT := $(BUILD)/Compiler/Native/NativeLink.o
 NATIVE_LINK_MODULE := $(BUILD)/Compiler/Native/NativeLink.BIN
@@ -24,7 +24,7 @@ RAW_COMPILER_PATHS := $(BUILD)/RawPaths.HC
 RAW_COMPILER_ISO := $(BUILD)/native-raw-compiler-test.iso
 RAW_COMPILER_OBJECTS := $(COMPILER_CXX_OBJ) $(COMPILER_ASM_OBJ)
 
-$(NATIVE_LINK_CPP): $(BUILD)/Compiler/Native/%.cpp.o: Compiler/Native/%.cpp Compiler/Native/NativeLink.hpp $(KERNEL_A_HEADERS)
+$(NATIVE_LINK_CPP): $(BUILD)/Compiler/Native/%.UCPP.o: Compiler/Native/%.UCPP Compiler/Native/NativeLink.UHPP $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -fPIC -fcf-protection=none -c -o $@ $<
 
@@ -75,9 +75,9 @@ $(NATIVE_COMDAT_DIR)/ComdatJoinedB.o: $(NATIVE_COMDAT_ENTRY) $(word 1,$(NATIVE_C
 $(NATIVE_COMDAT_MODULES): %.BIN: %.o $(NATIVE_COMDAT_BINDINGS) $(BIN_TOOL)
 	$(BIN_TOOL) $< $(NATIVE_COMDAT_BINDINGS) $@
 
-$(NATIVE_COMDAT_TEST): Linux/TestNativeComdat.cpp Compiler/Native/NativeLink.cpp Compiler/Native/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+$(NATIVE_COMDAT_TEST): Linux/TestNativeComdat.cpp Compiler/Native/NativeLink.UCPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 NATIVE_LINK_TEST_INPUTS := $(NATIVE_LINK_MODULE) $(COMPILER_MODULE) $(HOST_MODULE) \
 	$(NATIVE_LINK_CPP) $(NATIVE_LINK_ASM) $(HOST_MODULE_CPP) $(HOST_MODULE_ASM) \
@@ -110,9 +110,9 @@ test-native-link: $(NATIVE_LINK_TEST_ISO) $(BOOT_TEST) $(MAKE_BIN_TEST) $(NATIVE
 
 test: test-native-link
 
-$(RAW_COMPILER_TEST): Linux/TestRawCompilerLink.cpp Compiler/Native/NativeLink.cpp Compiler/Native/NativeLink.hpp Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+$(RAW_COMPILER_TEST): Linux/TestRawCompilerLink.cpp Compiler/Native/NativeLink.UCPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) &: $(RAW_COMPILER_TEST) $(RAW_COMPILER_OBJECTS) $(COMPILER_BINDINGS) Compiler/Native/MakeNativeLink.mk
 	$(RAW_COMPILER_TEST) $(BUILD) $(COMPILER_BINDINGS) $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) $(RAW_COMPILER_OBJECTS)

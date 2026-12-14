@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../Adam/AMathODE.hpp"
-#include "../Adam/Ctrls/CtrlsBttn.hpp"
+#include "../Adam/AMathODE.UHPP"
+#include "../Adam/Ctrls/CtrlsBttn.UHPP"
 #include <cmath>
 
 // Read short original HolyC global names from the task's own hash table.

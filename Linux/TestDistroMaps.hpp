@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Kernel/Compress.hpp"
+#include "../Kernel/Compress.UHPP"
 
 static Bytes DistroMapRead(const Bytes &disc, const std::string &project)
 {

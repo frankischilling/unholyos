@@ -11,9 +11,9 @@ SUPPLEMENTAL_ARGS += $(foreach path,$(SUPPLEMENTAL_RAW),--file-at $(SUPPLEMENTAL
 	$(foreach path,$(SUPPLEMENTAL_COMPRESSED),--compress-at $(SUPPLEMENTAL_ROOT)/$(path).Z $(SUPPLEMENTAL_ROOT)/$(path))
 
 SUPPLEMENTAL_TOOL := $(BUILD)/Linux/Bootstrap/SupplementalMedia
-$(SUPPLEMENTAL_TOOL): Linux/Bootstrap/SupplementalMedia.cpp Linux/BootMedia.hpp Kernel/Compress.cpp Kernel/Compress.hpp
+$(SUPPLEMENTAL_TOOL): Linux/Bootstrap/SupplementalMedia.cpp Linux/BootMedia.hpp Kernel/Compress.UCPP Kernel/Compress.UHPP
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ Linux/Bootstrap/SupplementalMedia.cpp Kernel/Compress.cpp
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ Linux/Bootstrap/SupplementalMedia.cpp Kernel/Compress.UCPP
 
 .PHONY: test-supplemental-media
 test-supplemental-media: $(ISO) $(HDD_IMAGE) $(SUPPLEMENTAL_TOOL)

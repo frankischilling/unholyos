@@ -13,7 +13,7 @@ blocks 2 and 3, and `file_clus_num` remains 1. A dirty buffer stays dirty
 until the stream changes clusters or closes.
 
 UnholyOS uses the same buffer on a hit. For a fresh aligned read,
-`Kernel/BlkDev/FileSysFAT.cpp` can copy consecutive whole clusters
+`Kernel/BlkDev/FileSysFAT.UCPP` can copy consecutive whole clusters
 directly to the caller. This displaces the previous cached cluster.
 The last full cluster of the run still loads into `CFile.clus_buf`,
 even if its cluster number matches the one cached before the read.

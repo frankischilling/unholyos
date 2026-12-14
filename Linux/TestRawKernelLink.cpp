@@ -1,6 +1,6 @@
-#include "../Compiler/Native/NativeLink.hpp"
-#include "../Compiler/Native/NativeKernelImage.hpp"
-#include "../Kernel/KernelA.hpp"
+#include "../Compiler/Native/NativeLink.UHPP"
+#include "../Compiler/Native/NativeKernelImage.UHPP"
+#include "../Kernel/KernelA.UHPP"
 #include "BootMedia.hpp"
 
 #include <algorithm>

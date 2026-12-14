@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../Kernel/KExts.hpp"
-#include "../Kernel/KMisc.hpp"
+#include "../Kernel/KExts.UHPP"
+#include "../Kernel/KMisc.UHPP"
 
 // Advance one tick per MMIO transaction, including the high-word reads.
 static constexpr uint64_t TestHPETRead(uint64_t start)
