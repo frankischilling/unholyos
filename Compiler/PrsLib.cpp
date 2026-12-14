@@ -258,9 +258,10 @@ void CCodeCtrl::Append(CICode op, uint32_t left, uint32_t right)
   Append(Add({0, left, right, op, RT_U0, false, false, false}));
 }
 
-uint32_t CCodeCtrl::LabelNew()
+uint32_t CCodeCtrl::LabelNew(uint32_t use_cnt)
 {
-  return Add({0, NO_IC, NO_IC, IC_LABEL, RT_U0, false, false, false});
+  // IC_LABEL holds the use count until the layout passes set its address.
+  return Add({use_cnt, NO_IC, NO_IC, IC_LABEL, RT_U0, false, false, false});
 }
 
 CCodeLabel *CCodeCtrl::GoToLabelFind(const char *name, bool create)
@@ -293,6 +294,19 @@ bool CCodeCtrl::GoToLabelsDefined() const
     if (!label->defined)
       return false;
   return true;
+}
+
+void CCodeCtrl::WarnUnusedLabels() const
+{
+  // COCDel checks the final use counts. Layout reuses IC_LABEL.data for
+  // addresses, so issue the warnings before that field changes meaning.
+  if (cmp)
+    for (auto *label=labels;label;label=label->next)
+      if (label->defined && !code[label->ic].data) {
+        const uint64_t name=reinterpret_cast<uintptr_t>(label->name);
+        PrintWarnCpp("Unused label %s\n",1,&name,nullptr);
+        LexWarn(*cmp,"Unused label at ");
+      }
 }
 
 CArrayDim *CCodeCtrl::ArrayDimNew()
@@ -412,8 +426,12 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
         if (locals.regs[i].automatic && locals.regs[i].m->size<8)
           NarrowRegWarning(*coc.cmp,*locals.regs[i].m,*fun);
   }
+  OptLabelUses(coc.code,coc.Count());
+  if (coc.asm_first)
+    AsmLabelUses(*coc.asm_first);
   trace_pass(3);
   OptPass4(coc);
+  coc.WarnUnusedLabels();
   trace_pass(4);
   OptPass5(coc.code,coc.Count());
   trace_pass(5);

@@ -145,27 +145,40 @@ static CRawType OptAssignType(CICode op, CRawType left, CRawType right)
   return right;
 }
 
+void OptDeadCode(CIntermediateCode *code,uint32_t first,uint32_t &last)
+{
+  // A label still receives an address, but only a used one ends dead code.
+  // Keep assembly and the emitter's stack boundaries in statement order.
+  bool dead=false;
+  uint32_t prev=NO_IC;
+  for (auto i=first;i!=NO_IC;i=code[i].next) {
+    auto &node=code[i];
+    const auto op=node.code;
+    if (op==IC_LABEL) {
+      if (node.data)
+        dead=false;
+    } else if (op==IC_ASM || op==IC_SUB_ENTRY || op==IC_CATCH_ENTRY)
+      dead=false;
+    else if (op==IC_RET)
+      dead=true;
+    else if (dead) {
+      // IC_RETURN_VAL includes the reference's jump to lb_leave.
+      if ((op==IC_JMP || op==IC_SUB_CALL || op==IC_RETURN_VAL) &&
+          node.right!=NO_IC && code[node.right].data)
+        --code[node.right].data;
+      code[prev].next=node.next;
+      continue;
+    } else if (op==IC_JMP || op==IC_RETURN_VAL)
+      dead=true;
+    prev=i;
+  }
+  last=prev;
+}
+
 void OptPass4(CCodeCtrl &coc)
 {
-  auto *code=coc.code;
-  // OptPass4.HC drops dead statements. Leave labels in the stream for
-  // switch tables, inline assembly and exception entries. The C++ emitter
-  // also tracks the stack depth at subroutine and catch boundaries.
-  for (auto i=coc.first;i!=NO_IC;i=code[i].next) {
-    auto &node=code[i];
-    if (node.code!=IC_JMP && node.code!=IC_RET && node.code!=IC_RETURN_VAL)
-      continue;
-    while (node.next!=NO_IC) {
-      const auto op=code[node.next].code;
-      if (op==IC_LABEL || op==IC_ASM || op==IC_SUB_ENTRY ||
-          op==IC_CATCH_ENTRY || op==IC_RET)
-        break;
-      if (node.next==coc.last)
-        coc.last=i;
-      node.next=code[node.next].next;
-    }
-  }
-  OptPass4(code,coc.Count());
+  OptDeadCode(coc.code,coc.first,coc.last);
+  OptPass4(coc.code,coc.Count());
 }
 
 static bool OptNonPtrReg(uint8_t reg)

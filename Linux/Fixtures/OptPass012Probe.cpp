@@ -271,6 +271,27 @@ void LabelProbe()
   OptLabelLinks(r.code.data(),end_case);
   Check(r.code[end_case].code==IC_END_EXP && r.code[end_if].right==outer,
         "drop a final break before forwarding the enclosing jump");
+
+  CProbe s;
+  const auto brk=s.Add(IC_LABEL,RT_U0);
+  auto first_break=s.Add(IC_JMP,RT_U0,NO_IC,brk);
+  last=first_break;
+  for (unsigned i=0;i<512;i++) {
+    auto entry=s.Add(IC_LABEL,RT_U0);
+    auto jump=s.Add(IC_JMP,RT_U0,NO_IC,brk);
+    s.code[last].next=entry;
+    s.code[entry].next=jump;
+    last=jump;
+  }
+  auto body=s.Add(IC_END_EXP,RT_U0,s.Int(1));
+  s.code[last].next=body;
+  s.code[body].next=brk;
+  OptLabelLinks(s.code.data(),first_break);
+  unsigned jumps=0;
+  for (auto i=first_break;i!=NO_IC;i=s.code[i].next)
+    jumps+=s.code[i].code==IC_JMP;
+  Check(jumps==1 && s.code[last].code==IC_JMP && s.code[last].right==brk,
+        "successive empty switch cases keep only the last break");
 }
 
 void ControlProbe()
