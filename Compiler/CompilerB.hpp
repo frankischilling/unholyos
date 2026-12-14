@@ -558,7 +558,8 @@ public:
     PatchBranch(end,target,node.short_branch);
   }
 
-  void ICSwitch(CIntermediateCode &node,const CIntermediateCode *code);
+  bool ICSwitch(CIntermediateCode &node,const CIntermediateCode *code,
+                unsigned stack_slots);
 
   void Extend(CRawType type, uint8_t modrm)
   {

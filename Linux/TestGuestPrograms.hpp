@@ -1397,23 +1397,17 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool god_doodle = std::string_view(probe.name) == "god-doodle";
       const bool help_idx = std::string_view(probe.name) == "help-idx";
       const bool source_map = std::string_view(probe.name) == "source-map";
-      const bool branch_line = std::string_view(probe.name) == "branch-line";
-      const bool fold_line = std::string_view(probe.name) == "fold-line";
-      const bool inline_map = std::string_view(probe.name) == "inline-map";
-      const bool call_frame = std::string_view(probe.name) == "call-frame";
-      const bool frame_view = std::string_view(probe.name) == "frame-view";
-      const bool switch_map = std::string_view(probe.name) == "switch-map";
-      const bool frame_line = std::string_view(probe.name) == "frame-line";
+      const std::string_view probe_name=probe.name;
+      const bool map_project=probe_name=="branch-line" || probe_name=="fold-line" ||
+          probe_name=="inline-map" || probe_name=="call-frame" || probe_name=="frame-view" ||
+          probe_name=="switch-map" || probe_name=="frame-line" || probe_name=="sub-reg" ||
+          probe_name=="extern-map" || probe_name=="expression-map";
       const bool asm_map = std::string_view(probe.name) == "asm-map-order";
-      const bool extern_map = std::string_view(probe.name) == "extern-map";
-      const bool expression_map = std::string_view(probe.name) == "expression-map";
       const bool funseg_cache = std::string_view(probe.name) == "funseg-cache";
       const bool stack_probe = std::string_view(probe.name) == "stack-probe";
       const bool raw_vga = std::string_view(probe.name) == "raw-vga";
       const bool raw_report = std::string_view(probe.name) == "raw-report";
-      const bool map_compile = source_map || asm_map || extern_map || switch_map ||
-                               expression_map || frame_line || branch_line || fold_line ||
-                               inline_map || call_frame || frame_view;
+      const bool map_compile = source_map || asm_map || map_project;
       const bool debugger_probe = map_compile || funseg_cache || stack_probe ||
                                   raw_vga || raw_report;
       // Stock Cmp can take longer than the editor wait on a busy QEMU host.
@@ -1445,26 +1439,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
               std::to_string(fs::file_size(source)) + ");");
         }
         cmd("ExeFile2(\"" + name + "\");0;");
-        if (frame_view)
-          cmd(reference ? "FrameViewProbe(TRUE);0;" : "FrameViewProbe;0;");
-        else if (call_frame)
-          cmd(reference ? "CallFrameProbe(TRUE);0;" : "CallFrameProbe;0;");
-        else if (inline_map)
-          cmd(reference ? "InlineMapProbe(TRUE);0;" : "InlineMapProbe;0;");
-        else if (fold_line)
-          cmd(reference ? "FoldLineProbe(TRUE);0;" : "FoldLineProbe;0;");
-        else if (switch_map)
-          cmd(reference ? "SwitchMapProbe(TRUE);0;" : "SwitchMapProbe;0;");
-        else if (branch_line)
-          cmd(reference ? "BranchLineProbe(TRUE);0;" : "BranchLineProbe;0;");
-        else if (frame_line)
-          cmd(reference ? "FrameLineProbe(TRUE);0;" : "FrameLineProbe;0;");
+        if (map_project)
+          cmd(fs::path(probe.source).stem().string()+(reference?"(TRUE);0;":";0;"));
         else if (asm_map)
           cmd("AsmMapOrderProbe;0;");
-        else if (extern_map)
-          cmd(reference ? "ExternMapProbe(TRUE);0;" : "ExternMapProbe;0;");
-        else if (expression_map)
-          cmd(reference ? "ExprMapProbe(TRUE);0;" : "ExprMapProbe;0;");
         else if (funseg_cache)
           cmd("FunSegCacheProbe;0;");
         else if (stack_probe)

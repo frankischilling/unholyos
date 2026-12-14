@@ -1685,16 +1685,40 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
-void CCodeOut::ICSwitch(CIntermediateCode &node,const CIntermediateCode *code)
+bool CCodeOut::ICSwitch(CIntermediateCode &node,const CIntermediateCode *code,
+                        unsigned stack_slots)
 {
   const auto &sw=*reinterpret_cast<const CSwitchTable *>(node.data);
-  if (sw.lo)
-    AddSub(false,sw.lo);
+  const auto &value=code[node.left];
+  uint8_t r=ICLocalReg(value);
+  CBranchMemory mem;
+  if (sw.lo || !IsInt(value.type)) {
+    if (!EmitValue(*this,code,node.left,0,stack_slots,RT_I64))
+      return false;
+    r=0;
+    if (sw.lo)
+      AddSub(false,sw.lo);
+  } else if (r) {
+    // BackC.HC avoids a SIB escape in the byte-table form for R12.
+    if ((r&7)==4) {
+      LocalMove(2,r);
+      r=2;
+    }
+  } else if (ICBranchMemory(*this,code,value,mem)) {
+    r=2;
+    ICBranchMemOp(*this,CMemOp::Load,value.type,mem,r);
+  } else if (value.code==IC_IMM_I64) {
+    r=2;
+    MoveImmediate(r,value.data);
+  } else if (!EmitValue(*this,code,node.left,0,stack_slots,RT_I64))
+    return false;
+  const auto low=r&7;
+  const bool high=r>=8;
   if (node.code==IC_SWITCH) {
     if (sw.range<=INT8_MAX)
-      Bytes(0x48,0x83,0xF8,sw.range); // CMP RAX,imm8
+      Bytes(high?0x49:0x48,0x83,0xF8+low,sw.range);
     else {
-      Bytes(0x48,0x81,0xF8); // CMP RAX,imm32
+      Bytes(high?0x49:0x48,0x81,0xF8+low);
       Immediate(sw.range,4);
     }
     LabelConditionBranch(node,3,code[sw.dft].data); // JAE default
@@ -1709,11 +1733,21 @@ void CCodeOut::ICSwitch(CIntermediateCode &node,const CIntermediateCode *code)
   // padding lets layout choose a narrower table without moving any label.
   const auto start=size;
   switch (sw.flags) {
-    case CMF_I8_JMP_TABLE:  Bytes(0x48,0x0F,0xBE,0x98); break;
-    case CMF_U8_JMP_TABLE:  Bytes(0x0F,0xB6,0x98); break;
-    case CMF_I16_JMP_TABLE: Bytes(0x48,0x0F,0xBF,0x1C,0x45); break;
-    case CMF_U16_JMP_TABLE: Bytes(0x0F,0xB7,0x1C,0x45); break;
-    default:                Bytes(0x8B,0x1C,0x85); break;
+    case CMF_I8_JMP_TABLE: case CMF_U8_JMP_TABLE:
+      if (high || sw.flags==CMF_I8_JMP_TABLE)
+        Byte(high?0x49:0x48);
+      Bytes(0x0F,sw.flags==CMF_I8_JMP_TABLE?0xBE:0xB6,0x98+low);
+      break;
+    case CMF_I16_JMP_TABLE: case CMF_U16_JMP_TABLE:
+      if (high || sw.flags==CMF_I16_JMP_TABLE)
+        Byte(high?0x4A:0x48);
+      Bytes(0x0F,sw.flags==CMF_I16_JMP_TABLE?0xBF:0xB7,0x1C,0x45+(low<<3));
+      break;
+    default:
+      if (high)
+        Byte(0x42);
+      Bytes(0x8B,0x1C,0x85+(low<<3));
+      break;
   }
   address(sw.addr);
   if (sw.flags) {
@@ -1723,6 +1757,7 @@ void CCodeOut::ICSwitch(CIntermediateCode &node,const CIntermediateCode *code)
   Bytes(0xFF,0xE3); // JMP RBX
   while (size-start<17)
     Byte(0x90);
+  return !failed;
 }
 
 static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
@@ -1777,9 +1812,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
       break;
     case IC_SWITCH:
     case IC_NOBOUND_SWITCH:
-      if (!EmitValue(out,code,node.left,0,stack_slots,RT_I64))
+      if (!out.ICSwitch(node,code,stack_slots))
         return false;
-      out.ICSwitch(node,code);
       break;
     case IC_BR_ZERO:
     case IC_BR_NOT_ZERO:

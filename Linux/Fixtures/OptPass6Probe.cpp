@@ -185,6 +185,31 @@ void AddressProbe()
   }
 }
 
+void SubSwitchProbe()
+{
+  CProbe p;
+  auto before=p.Binary();
+  auto label=p.Add(IC_LABEL);
+  p.code[label].next=p.Add(IC_SUB_ENTRY);
+  auto body=p.Binary();
+  auto ret=p.Add(IC_RET);
+  auto call=p.Add(IC_SUB_CALL,RT_U0,NO_IC,label);
+  auto after=p.Binary();
+  p.Run();
+  Check(p.Mask() && p.Selected(before) && p.Selected(body) && p.Selected(after),
+        "independent R9 lifetimes in the caller and shared switch block");
+  p.code[ret].right=label;
+  p.Run();
+  Check(!p.Selected(body),"a catch return is not a group return");
+  p.code[ret].right=NO_IC;
+  p.code[label].next=NO_IC;
+  p.Run();
+  Check(!p.Selected(after),"a group label must lead to the entry marker");
+  p.code[call].right=p.code.size();
+  p.Run();
+  Check(!p.Selected(before),"out-of-bounds group call target");
+}
+
 void BarrierProbe()
 {
   constexpr CICode barriers[]{
@@ -318,6 +343,7 @@ int main()
     SelectionProbe();
     LifetimeProbe();
     AddressProbe();
+    SubSwitchProbe();
     BarrierProbe();
     BoundsProbe();
     std::cout<<"OptPass6: "<<checks<<" checks passed\n";

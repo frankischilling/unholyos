@@ -191,6 +191,31 @@ bool OptContextTransfer(const CIntermediateCode &node)
   return false;
 }
 
+// PrsSwitch emits a local CALL and RET around a start block. They share
+// the caller's frame. A catch return instead names its IC_CATCH_ENTRY.
+bool OptSubSwitch(const CIntermediateCode *code,uint32_t count,
+                  const CIntermediateCode &node,unsigned &depth)
+{
+  switch (node.code) {
+    case IC_SUB_ENTRY:
+      ++depth;
+      return true;
+    case IC_RET:
+      if (!depth || node.right!=NO_IC)
+        return false;
+      --depth;
+      return true;
+    case IC_SUB_CALL:
+      if (node.right<count && code[node.right].code==IC_LABEL) {
+        const auto entry=code[node.right].next;
+        return entry<count && code[entry].code==IC_SUB_ENTRY;
+      }
+      return false;
+    default:
+      return false;
+  }
+}
+
 static uint32_t OptMemberScore(const CIntermediateCode *code,uint32_t count,
                                const CMemberLst &m)
 {
@@ -278,6 +303,7 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
   fun.used_reg_mask&=~OPT_LOCAL_REGS;
   fun.clobbered_reg_mask&=~OPT_LOCAL_REGS;
   bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT), has_asm=false;
+  unsigned sub_depth=0;
   for (uint32_t i=0;i<count;i++) {
     code[i].local_reg=0;
     switch (code[i].code) {
@@ -287,9 +313,11 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
       case IC_GET_RAX: case IC_SET_RAX:
         // OptPass3.HC allows register locals around the accumulator.
         break;
-      case IC_CALL_TRY: case IC_CATCH_ENTRY:
       case IC_SUB_CALL: case IC_SUB_ENTRY: case IC_RET:
-      case IC_GET_LABEL:
+        if (!OptSubSwitch(code,count,code[i],sub_depth))
+          safe=false;
+        break;
+      case IC_CALL_TRY: case IC_CATCH_ENTRY: case IC_GET_LABEL:
         safe=false;
         break;
       default:
@@ -299,6 +327,8 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     }
   }
 
+  if (sub_depth)
+    safe=false;
   bool bounded_access=false;
   const bool frame_exposed=safe && !has_asm &&
       OptFrameExposed(code,count,fun,nullptr,&bounded_access);
