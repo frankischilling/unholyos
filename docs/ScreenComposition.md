@@ -49,3 +49,38 @@ Both builds rendered the foreground faster than stock. The GCC candidate
 falls between the adjacent GCC baseline measurements, so these timings do
 not establish a repeatable improvement over the already optimized baseline.
 No Clang baseline was measured.
+
+## Graphics overlay and flood fills
+
+`DCBlotColor8` overlays the graphics canvas on the text surface before
+the final screen callback. The sparse case changes one byte every 128
+pixels. The mixed case cycles through all 256 byte values. The opaque
+case copies a solid color. The driver checks the native entry address
+on UnholyOS and compares every output pixel with the expected value.
+After timing, it checks all 256 ways to arrange transparent and opaque
+pixels in a word. An opaque pixel has value 254 so a carry from a
+neighboring 255 would change the result.
+
+Run each guest separately. The stock DVD and VM settings are listed in
+[Scheduled frames](ScheduledFrames.md). The production DVD runs the
+overlay and window pump tests. The probe DVD also carries the fill and
+frame fixtures.
+
+```sh
+make -j6 BUILD=build/final build/final/unholyos.iso \
+  build/final/unholyos-probes.iso build/final/Linux/TestBoot
+taskset -c 6 build/final/Linux/TestBoot --screen-overlay qemu-system-x86_64 \
+  build/final/unholyos.iso build/final-screen-overlay
+taskset -c 6 build/final/Linux/TestBoot --window-pump qemu-system-x86_64 \
+  build/final/unholyos.iso build/final-window-pump
+taskset -c 6 build/final/Linux/TestBoot --flood-spans qemu-system-x86_64 \
+  build/final/unholyos-probes.iso build/final-flood-spans
+SCHEDULED_FRAMES=1 taskset -c 6 build/final/Linux/TestBoot --tree-checkers \
+  qemu-system-x86_64 build/final/unholyos-probes.iso build/final-tree-checkers
+```
+
+For stock runs, append `-reference` to the test mode, pass the stock DVD
+and use a separate capture directory. Compare the fill records in
+`rays.bin`, `ray-edges.bin` and `branches.bin` and the window results in
+`checks.bin` and `messages.bin`. The overlay timings cover 400 calls per
+sample. Only the scheduled test measures desktop and game frame intervals.

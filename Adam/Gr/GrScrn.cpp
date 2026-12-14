@@ -162,36 +162,53 @@ static inline uint64_t GrLoadPixels(const uint8_t *src)
   return pixels;
 }
 
-static void DCBlotColor8(CDC *dc, const CDC *img)
+static inline __attribute__((always_inline)) void GrOverlayWord(uint8_t *dst,
+                                                                uint64_t pixels)
 {
-  size_t len = img->width_internal * img->height;
+  if (pixels == UINT64_MAX)
+    return;
+  constexpr uint64_t high = 0x8080808080808080ULL, one = 0x0101010101010101ULL;
+  // Adding one to each low seven-bit lane carries only at 0x7F.
+  const auto carry = ((pixels & ~high) + one) & pixels & high;
+  if (carry) {
+    const auto mask = (carry >> 7) * 255;
+    pixels ^= (GrLoadPixels(dst) ^ pixels) & mask;
+  }
+  __builtin_memcpy(dst, &pixels, 8);
+}
+
+extern "C" void DCBlotColor8Cpp(CDC *dc, CDC *img)
+{
+  auto len = static_cast<int64_t>(uint64_t(img->width_internal) * img->height);
+  if (len <= 0)
+    return;
   const uint8_t *src = img->body;
   uint8_t *dst = dc->body;
-  constexpr uint64_t high=0x8080808080808080ULL,one=0x0101010101010101ULL;
+  // Forward writes can feed later reads, even in the final screen overlay.
+  const auto distance =
+      reinterpret_cast<uintptr_t>(dst) - reinterpret_cast<uintptr_t>(src);
+  const bool overlap = distance && distance < uint64_t(len);
+  constexpr uint64_t high = 0x8080808080808080ULL;
   // Skip transparent spans and copy ordinary opaque palette colors together.
-  while (len>=32) {
-    const auto a=GrLoadPixels(src),b=GrLoadPixels(src+8);
-    const auto c=GrLoadPixels(src+16),d=GrLoadPixels(src+24);
-    if ((a&b&c&d)!=UINT64_MAX) {
-      if (!((a|b|c|d)&high)) {
-        __builtin_memcpy(dst,&a,8);
-        __builtin_memcpy(dst+8,&b,8);
-        __builtin_memcpy(dst+16,&c,8);
-        __builtin_memcpy(dst+24,&d,8);
+  while (!overlap && len >= 32) {
+    const auto a = GrLoadPixels(src), b = GrLoadPixels(src + 8);
+    const auto c = GrLoadPixels(src + 16), d = GrLoadPixels(src + 24);
+    if ((a & b & c & d) != UINT64_MAX) {
+      if (!((a | b | c | d) & high)) {
+        __builtin_memcpy(dst, &a, 8);
+        __builtin_memcpy(dst + 8, &b, 8);
+        __builtin_memcpy(dst + 16, &c, 8);
+        __builtin_memcpy(dst + 24, &d, 8);
       } else {
-        for (unsigned i=0;i<32;i+=8) {
-          auto pixels=GrLoadPixels(src+i);
-          // Adding one to each low seven-bit lane carries only at 0x7F.
-          const auto carry=((pixels&~high)+one)&pixels&high;
-          const auto mask=(carry>>7)*255;
-          pixels^=(GrLoadPixels(dst+i)^pixels)&mask;
-          __builtin_memcpy(dst+i,&pixels,8);
-        }
+        GrOverlayWord(dst, a);
+        GrOverlayWord(dst + 8, b);
+        GrOverlayWord(dst + 16, c);
+        GrOverlayWord(dst + 24, d);
       }
     }
-    src+=32;
-    dst+=32;
-    len-=32;
+    src += 32;
+    dst += 32;
+    len -= 32;
   }
   while (len--) {
     if (*src != TRANSPARENT)
@@ -475,7 +492,7 @@ bool GrUpdateScrn()
   }
   GrUpdateTasksCpp();
   if (graphics)
-    DCBlotColor8(gr.dc2, gr.dc);
+    DCBlotColor8Cpp(gr.dc2, gr.dc);
 
   if (sys_winmgr_task && gr.fp_final_scrn_update) {
     if (auto *dc = DCAliasCpp(gr.dc2, CurrentTask())) {
@@ -514,22 +531,6 @@ extern "C" void GrUpdateTextFGCpp()
 {
   const auto view=GrTextView();
   GrUpdateTextFG(view,GrTextBlink());
-}
-
-extern "C" void DCBlotColor8Cpp(CDC *dc,CDC *img)
-{
-  const auto len=static_cast<int64_t>(uint64_t(img->width_internal)*img->height);
-  if (len<=0)
-    return;
-  const auto dst=reinterpret_cast<uintptr_t>(dc->body);
-  const auto src=reinterpret_cast<uintptr_t>(img->body);
-  if (dst>src && dst-src<uint64_t(len)) {
-    // Forward writes to an overlapping image can change later source bytes.
-    for (int64_t i=0;i<len;i++)
-      if (img->body[i]!=TRANSPARENT)
-        dc->body[i]=img->body[i];
-  } else
-    DCBlotColor8(dc,img);
 }
 
 extern "C" void GrUpdateTextModeTextCpp()
