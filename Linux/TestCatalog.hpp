@@ -1,5 +1,7 @@
 #pragma once
 
+#include <charconv>
+
 // Run a single catalog entry in a fresh VM. Some of these programs end
 // after drawing once. Never attribute subsequent terminal updates to them.
 static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
@@ -7,7 +9,15 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
   Check(std::regex_match(source,std::regex(
       R"((Demo/(Games/(Stadium/)?|Graphics/|Lectures/)|Apps/[A-Za-z-]+/)[A-Za-z0-9-]+\.HC)")) &&
       fs::is_regular_file(source),"Invalid catalog source");
-  test.vm.ResetDeadline(90s);
+  unsigned seconds=3;
+  if (const auto *setting=std::getenv("CATALOG_SECONDS")) {
+    const std::string_view value(setting);
+    const auto end=setting+value.size();
+    const auto result=std::from_chars(setting,end,seconds);
+    Check(result.ec==std::errc{} && result.ptr==end && seconds,
+          "CATALOG_SECONDS must be a positive whole number");
+  }
+  test.vm.ResetDeadline(90s+std::chrono::seconds(seconds));
   std::ofstream sample(test.dir/"sample.tsv");
   Check(bool(sample),"Cannot create the catalog record");
   auto enter=[&](const std::string &line) {
@@ -90,9 +100,16 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
       file=="Demo/Games/RocketScience")
     key("spc");
   std::this_thread::sleep_for(350ms);
-  if (file=="Apps/X-Caliber/Run" || file=="Apps/ToTheFront/Run")
+  if (file=="Apps/X-Caliber/Run" || file=="Apps/ToTheFront/Run" ||
+      file=="Demo/Games/Talons") {
+    // Talons installs DrawIt only after PreInit and Init. The first
+    // completed frame can still belong to the initialization screen.
     test.wait([&](const auto &){return !read(popup) && read(draw)!=old_draw;},
-              "Game did not enter its first turn");
+              "Game did not install its drawing callback");
+    const auto installed=read(updates);
+    test.wait([&](const auto &){return read(updates)-installed>=2;},
+              "Game did not finish drawing its first frame");
+  }
 
   auto state=[&](const char *name) {
     const auto screen=test.visible(test.capture());
@@ -115,7 +132,7 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
   const auto initial=state("first");
   const auto start=Clock::now();
   const auto count=read(updates);
-  std::this_thread::sleep_for(3000ms);
+  std::this_thread::sleep_for(std::chrono::seconds(seconds));
   const auto end=read(updates);
   const auto elapsed=std::chrono::duration<double>(Clock::now()-start).count();
   const auto final=state("last");
