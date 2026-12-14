@@ -220,6 +220,32 @@ void FloatChainProbe()
         "folding does not modify shared operands");
 }
 
+void SegmentProbe()
+{
+  for (auto op:{IC_FS,IC_GS}) {
+    CProbe p;
+    auto base=p.Add(op,RT_I64,NO_IC,NO_IC,0,true);
+    auto addr=p.Add(IC_ADD,RT_I64,base,p.Int(0x3D0));
+    auto field=p.Add(IC_DEREF,RT_I64,addr);
+    auto indirect=p.Add(IC_DEREF,RT_I64,field);
+    auto index=p.Add(IC_CALL,RT_I64,NO_IC,0);
+    auto sum=p.Add(IC_ADD,RT_I64,base,index);
+    auto dynamic=p.Add(IC_DEREF,RT_U32,sum);
+    auto far=p.Add(IC_ADD,RT_I64,base,p.Int(0x80000000));
+    auto wide=p.Add(IC_DEREF,RT_U8,far);
+    p.Run();
+    auto select=[&](uint32_t i) {return OptSegmentLoad(p.code.data(),p.code[i]);};
+    Check(select(base)==op,"plain segment read");
+    Check(select(field)==(op==IC_FS?IC_MOV_FS:IC_MOV_GS) &&
+          p.code[addr].data==0x3D0 && p.code[field].left==addr,
+          "fixed segment load retains the address for stores");
+    for (auto i:{indirect,dynamic,wide})
+      Check(select(i)==IC_DEREF,"keep a computed or indirect address");
+    p.code[field].locked=true;
+    Check(select(field)==IC_DEREF,"lock needs the address");
+  }
+}
+
 void LabelProbe()
 {
   CProbe p;
@@ -406,6 +432,7 @@ int main()
     FloatProbe();
     FloatPrecisionProbe();
     FloatChainProbe();
+    SegmentProbe();
     LabelProbe();
     ControlProbe();
     std::cout<<"OptPass012: "<<checks<<" checks passed\n";

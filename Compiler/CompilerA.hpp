@@ -438,7 +438,9 @@ enum CICode : uint8_t
   IC_GET_LABEL = 0x12,
   IC_RBP = 0x13,
   IC_FS = 0x15,
+  IC_MOV_FS = 0x16,
   IC_GS = 0x17,
+  IC_MOV_GS = 0x18,
   IC_TO_I64 = 0x1B,
   IC_TO_F64 = 0x1C,
   IC_TO_BOOL = 0x1D,
@@ -997,6 +999,7 @@ void COCTracePass(const CCodeCtrl &coc,unsigned pass);
 void COCTraceCode(unsigned pass,const CICTraceSpan *spans,size_t count,
                   const uint8_t *image=nullptr);
 void OptPass01(CIntermediateCode *code,uint32_t count);
+CICode OptSegmentLoad(const CIntermediateCode *code,const CIntermediateCode &load);
 void OptLabelLinks(CIntermediateCode *code,uint32_t first);
 void OptPass02(CIntermediateCode *code,uint32_t count);
 

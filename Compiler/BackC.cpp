@@ -420,15 +420,22 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
     out.Memory(CMemOp::Store,target.type,dst.base,dst.index,dst.shift,dst.disp,3);
     return true;
   }
-  const bool memory = !reg && DirectAddress(code, source, src);
+  CBranchMemory input;
+  const bool memory=!reg && ICBranchMemory(out,code,source,input);
   if (!copy_int && !(copy_float && (memory || reg)))
     return false;
   CCodeOut::CSourceLine line(out, node.line_num);
   if (!reg && !memory) {
+    if (copy_int && (source.code==IC_DEREF || source.code==IC_FS || source.code==IC_GS) &&
+        out.MovSegment(code,source)) {
+      out.Memory(CMemOp::Store,target.type,dst.base,dst.index,dst.shift,dst.disp);
+      return true;
+    }
     if (ICAddSubStore(out, code, source, target.type, dst))
       return true;
     unsigned budget = 128;
     if ((!ICIsAddEct(source.code) && source.code != IC_SUB &&
+         source.code!=IC_ADD_CONST && source.code!=IC_SUB_CONST &&
          source.code != IC_MUL && source.code != IC_DIV && source.code != IC_MOD &&
          source.code != IC_SHL_CONST && source.code != IC_SHR_CONST) ||
         !OptStableStoreValue(code, node.right, budget))
@@ -438,8 +445,7 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
     // ICMov stages a memory source through RBX and leaves RAX alone.
     reg = 3;
     CCodeOut::CSourceLine source_line(out, source.line_num);
-    out.Memory(CMemOp::Load, source.type, src.base, src.index, src.shift,
-               src.disp, reg);
+    ICBranchMemOp(out,CMemOp::Load,source.type,input,reg);
   } else if (!reg && !ICRegArithmetic(out, code, source, 0)) {
     // ICAssign stores the low bytes directly. The arithmetic result stays in
     // RAX.
@@ -860,11 +866,8 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     else ICSwap(out,op,0,1);
     return !out.failed;
   }
-  if (op == IC_FS || op == IC_GS) {
-    out.Bytes(op == IC_FS ? 0x64 : 0x65, 0x48, 0x8B, 0x04, 0x25);
-    out.Immediate(0, 4);
-    return true;
-  }
+  if ((op==IC_FS || op==IC_GS || op==IC_DEREF) && out.MovSegment(code,node))
+    return !out.failed;
   if (op == IC_QUE_INS || op == IC_QUE_INS_REV) {
     if (!Emit(out, code, node.right, depth + 1, stack_slots))
       return false;

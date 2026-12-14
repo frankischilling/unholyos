@@ -1257,11 +1257,14 @@ full counter in ticks. `SysDbg` changes bit zero of
 semaphore. `KernelMiscProbe.HC` checks these calls from HolyC source
 and from a compiled module.
 
-`Compiler/PrsExp.cpp` and `Compiler/BackC.cpp` emit an inline FS read for
-`Fs` and relocate a function address taken with `&`. The bootstrap
-headers expose the task fields used by the scheduler. Full function
-pointer declarations and the rest of the HolyC `CTask` members remain
-pending.
+`Compiler/OptPass012.HC` folds a constant field offset and a dereference
+after `Fs` or `Gs` into `IC_MOV_FS` or `IC_MOV_GS`. The indexed compiler
+recognizes the load in `OptSegmentLoad` and retains the address tree for
+stores. As in `Compiler/OptPass789A.HC`, the emitter clears EAX before
+the segment read. The following MOV preserves the zero flag and leaves
+carry clear. A plain `Fs` or `Gs` reads the self pointer at offset zero.
+`SegmentStoreProbe.HC` checks the flags, task signature, CPU number and
+chained field stores in JIT and loaded code.
 
 ## Task jobs and messages
 
@@ -6229,8 +6232,12 @@ the assignment writes `pt` back unchanged. A chained store from an I8
 slot to an I64 slot therefore reads eight bytes starting at the I8 slot.
 `StoreLineProbe.HC` initializes those bytes and checks the qword, the
 surrounding bytes and RAX in both JIT and loaded code. The C++ emitter
-handles direct integer destinations in discarded chains. It keeps the
-general expression path when an address needs evaluation.
+handles direct integer destinations in discarded chains. A fixed global
+source can load directly into RBX, preserving RAX. The hash table chain
+in `Compiler/Lex.HC::CmpCtrlNew` instead loads through FS into RAX and
+copies the stored value through RBX. The compiler also accepts a stable
+address plus or minus a constant, as in `Kernel/KTask.HC::TaskInit`.
+It keeps the general expression path when an address needs evaluation.
 
 `Compiler/OptPass6.HC::OptPass6` can give the arithmetic instruction
 the destination of an unused F64 assignment. For direct operands,
